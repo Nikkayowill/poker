@@ -2,7 +2,7 @@ import Phaser from "phaser";
 import type { Dir } from "@/lib/stackacres-td/npc-routine";
 import type { Tile, WalkerView } from "@/lib/stackacres-td/work-board";
 import type { Mood } from "@/lib/stackacres-td/work-store";
-import type { Worksite } from "@/lib/stackacres-td/worksite";
+import type { Worksite, WorksiteEvent } from "@/lib/stackacres-td/worksite";
 
 /** The pace each walk was timed for, px a second: the NPC sheets' four-frame walk (npc-walkers.ts), and the
  *  eight-frame stride the grocery's people have (art/stackacres-td/lpc/build.py STRIDE_MS, the farmer's pace).
@@ -49,12 +49,16 @@ export class WorksiteCrew {
     private readonly site: Worksite,
     private readonly tile: number,
     private readonly standing: Record<Dir, string>,
+    /** Told what happened in the shop each frame (a sale, a delivery), for its sounds. */
+    private readonly onEvents: (events: WorksiteEvent[]) => void = () => {},
   ) {}
 
   update(delta: number, reducedMotion: boolean): void {
     this.clock += delta;
     this.owed = Math.min(this.owed + delta, MAX_CATCH_UP_MS);
-    for (; this.owed >= SIM_STEP_MS; this.owed -= SIM_STEP_MS) this.site.step(SIM_STEP_MS);
+    const happened: WorksiteEvent[] = [];
+    for (; this.owed >= SIM_STEP_MS; this.owed -= SIM_STEP_MS) happened.push(...this.site.step(SIM_STEP_MS));
+    if (happened.length > 0) this.onEvents(happened);
     const view = this.site.view();
     const seen = new Set<string>();
     for (const walker of [...view.workers, ...view.customers]) {
@@ -66,6 +70,11 @@ export class WorksiteCrew {
       this.remove(node);
       this.nodes.delete(id);
     }
+  }
+
+  /** The shop as it stands now: who is on, who is in, whether it is open. */
+  view(): ReturnType<Worksite["view"]> {
+    return this.site.view();
   }
 
   /** The member of staff drawn under a map point, if any: their name and where they stand. */

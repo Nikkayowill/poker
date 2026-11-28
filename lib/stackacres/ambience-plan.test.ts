@@ -6,7 +6,13 @@ import {
   livestockCue,
   riverBedGain,
   rollGapMs,
+  roomCues,
+  roomHearsLivestock,
+  roomMix,
+  roomOf,
+  roomRiverGain,
   type AmbienceTimeOfDay,
+  type SoundRoom,
 } from "./ambience-plan";
 
 const TIMES: AmbienceTimeOfDay[] = ["day", "dusk", "night"];
@@ -162,5 +168,50 @@ describe("rollGapMs", () => {
 
   it("copes with a zero-width range without returning NaN", () => {
     expect(rollGapMs({ minGapMs: 3_000, maxGapMs: 3_000 }, () => 0.7)).toBe(3_000);
+  });
+});
+
+describe("rooms", () => {
+  const INDOORS: SoundRoom[] = ["house", "barn", "workshop", "grocery"];
+
+  it("knows the buildings and treats every other area as outdoors", () => {
+    expect(roomOf("farmhouse")).toBe("house");
+    expect(roomOf("barn")).toBe("barn");
+    expect(roomOf("workshop")).toBe("workshop");
+    expect(roomOf("grocery")).toBe("grocery");
+    for (const area of ["homestead", "city", "empire"]) expect(roomOf(area)).toBe("outdoors");
+  });
+
+  it("is the farm's own mix and cues outdoors", () => {
+    for (const tod of TIMES) {
+      expect(roomMix("outdoors", tod)).toEqual(ambienceMix(tod));
+      expect(roomCues("outdoors", tod)).toEqual(ambienceCues(tod));
+    }
+  });
+
+  it("lets none of the outside in once the door is shut", () => {
+    const outside = new Set(ambienceCues("day").map((c) => c.cue));
+    for (const room of INDOORS) {
+      for (const tod of TIMES) {
+        for (const bed of AMBIENCE_BEDS) expect(roomMix(room, tod)[bed], `${room}/${tod}/${bed}`).toBe(0);
+        for (const cue of roomCues(room, tod)) expect(outside.has(cue.cue), `${room}/${cue.cue}`).toBe(false);
+      }
+      expect(roomRiverGain(room, true), room).toBe(0);
+    }
+    expect(roomRiverGain("outdoors", true)).toBe(riverBedGain(true));
+  });
+
+  it("keeps the house and workshop quiet, and gives the grocery its fridges", () => {
+    for (const tod of TIMES) {
+      expect(roomCues("house", tod)).toEqual([]);
+      expect(roomCues("workshop", tod)).toEqual([]);
+      expect(roomCues("grocery", tod).map((c) => c.cue)).toEqual(["fridge-hum"]);
+    }
+  });
+
+  it("hears the animals outdoors and in the barn only", () => {
+    expect(roomHearsLivestock("outdoors")).toBe(true);
+    expect(roomHearsLivestock("barn")).toBe(true);
+    for (const room of ["house", "workshop", "grocery"] as const) expect(roomHearsLivestock(room), room).toBe(false);
   });
 });

@@ -174,11 +174,18 @@ export function townFavorSound() {
 /**
  * One footstep indoors, on the floorboards of the house, barn or workshop.
  * `loudness` is 1 for the farmer's own feet and less for someone else's.
+ *
+ * The recordings are a low thud (nearly all of it under 200Hz) and peak about 12dB hotter than the grass
+ * steps, so on a phone they knocked. The thud is filtered off and the level brought down to the grass steps'
+ * (measured: both land about -47dB rms).
  */
 export function floorStepSound(step: number, loudness = 1) {
   const names = ["step-floor-1", "step-floor-2", "step-floor-3", "step-floor-4"] as const;
-  playFarmSample(names[step % names.length], (step % 2 ? 0.14 : 0.17) * loudness, 0.06, 1200);
+  playFarmSample(names[step % names.length], (step % 2 ? 0.1 : 0.12) * loudness, 0.06, 1800, FLOOR_THUMP_HZ);
 }
+
+/** Below this the floor recordings are a thud, not a footstep. */
+const FLOOR_THUMP_HZ = 200;
 
 /**
  * One footstep outdoors, on grass and dirt: real left/right foot recordings,
@@ -188,6 +195,16 @@ export function floorStepSound(step: number, loudness = 1) {
 export function grassStepSound(step: number, loudness = 1) {
   const names = ["step-grass-l", "step-grass-r"] as const;
   playFarmSample(names[step % names.length], (step % 2 ? 0.14 : 0.18) * loudness, 0.16, 1400);
+}
+
+/** A till scanner reading a code, as a shopper's basket is rung up in the grocery. */
+export function scannerBeepSound() {
+  playFarmVoice("scanner-beep", 1);
+}
+
+/** The shop's speaker, before an announcement. */
+export function storeChimeSound() {
+  playFarmVoice("store-chime", 1);
 }
 
 /** Walking into or out of a building. */

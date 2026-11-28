@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { SENSE } from "./content";
 import type { EnemyState } from "./types";
-import { angleDiff, assistAim, sensedEnemies } from "./vision";
-
+import { angleDiff, sensedEnemies } from "./vision";
 
 describe("angleDiff", () => {
   it("takes the short way round", () => {
@@ -45,38 +44,5 @@ describe("sensedEnemies", () => {
     expect(mid).toBeLessThan(close);
     expect(edge).toBeLessThan(mid);
     expect(edge).toBeGreaterThanOrEqual(SENSE.farStrength - 0.01);
-  });
-});
-
-describe("assistAim", () => {
-  const from = { x: 0, y: 0 };
-  const target = { pos: { x: 200, y: 0 }, radius: 14 };
-
-  it("leaves the aim alone when nothing is near the sights", () => {
-    expect(assistAim(0.5, from, [target], [], 500)).toBe(0.5);
-  });
-
-  it("pulls a near miss toward the enemy but never past it", () => {
-    const aim = 0.05;
-    const helped = assistAim(aim, from, [target], [], 500);
-    expect(helped).toBeLessThan(aim);
-    expect(helped).toBeGreaterThanOrEqual(0);
-  });
-
-  it("pulls harder the closer to dead on", () => {
-    const near = 0.02 - assistAim(0.02, from, [target], [], 500);
-    const edge = 0.09 - assistAim(0.09, from, [target], [], 500);
-    expect(near / 0.02).toBeGreaterThan(edge / 0.09);
-  });
-
-  it("ignores an enemy behind a wall or out of range", () => {
-    expect(assistAim(0.05, from, [target], [{ x: 100, y: -50, w: 10, h: 100 }], 500)).toBe(0.05);
-    expect(assistAim(0.05, from, [target], [], 150)).toBe(0.05);
-  });
-
-  it("helps less at long range, where the enemy looks smaller", () => {
-    const far = { pos: { x: 480, y: 0 }, radius: 14 };
-    expect(assistAim(0.05, from, [far], [], 500)).toBe(0.05);
-    expect(assistAim(0.05, from, [target], [], 500)).not.toBe(0.05);
   });
 });

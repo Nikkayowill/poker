@@ -24,8 +24,13 @@ export interface WeaponDefinition {
   /** Spare rounds carried beyond the magazine. */
   reserve: number;
   reloadDuration: number;
-  /** Total cone width in radians. */
+  /**
+   * Total cone width in radians once the trigger has been held a few shots. A single-pellet gun's
+   * first shot goes exactly where it is aimed; a shotgun always throws its full cone.
+   */
   spread: number;
+  /** Fires on its own while the trigger is held. Otherwise one shot per tap. */
+  automatic: boolean;
   /** Projectiles per shot. */
   pellets: number;
 }
@@ -204,6 +209,10 @@ export interface PlayerState {
   interactHeld: boolean;
   reloadLeft: number;
   cooldown: number;
+  /** Shots fired in the current burst. The first is dead accurate and spread builds from there. */
+  burst: number;
+  /** Seconds since the last shot, so a burst ends when the trigger has rested. */
+  sinceShot: number;
   /** Seconds of hit flash left, for rendering only. */
   hurt: number;
   /** Seconds since a zombie last hit the player, for health regeneration. */

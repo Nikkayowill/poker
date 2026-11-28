@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ARENA, BARRELS, BARRICADE, ENEMIES, HORDE, PICKUPS, POINTS, REGEN, SHOP, WEAPONS } from "./content";
+import { ARENA, BARRELS, BARRICADE, ENEMIES, HORDE, PICKUPS, POINTS, REGEN, SHOP, SPREAD_BLOOM, WEAPONS } from "./content";
 import { activeBarricades, boardsAt, createState, currentWeapon, interactionFor, NO_INPUT, roomOpen, step, STEP_SECONDS } from "./sim";
 import type { Arena, EnemyState, PlayerInput, SimState } from "./types";
 import { isHoundRound, roundHealth, roundSize } from "./waves";
@@ -396,6 +396,69 @@ describe("doors", () => {
     const walker = zombie(state, "walker", 1700, 650);
     run(state, 45);
     expect(Math.hypot(walker.pos.x - state.player.pos.x, walker.pos.y - state.player.pos.y)).toBeLessThan(60);
+  });
+});
+
+describe("spread", () => {
+  /** The angles, off the aim, of every bullet in the air. */
+  const offAim = (state: SimState, aim: number): number[] => state.projectiles.map((shot) => Math.atan2(shot.vel.y, shot.vel.x) - aim);
+
+  it("sends the first shot of a burst exactly where it was aimed", () => {
+    for (let seed = 1; seed <= 20; seed += 1) {
+      const state = noWaves(createState(seed, "vanguard", field()));
+      state.player.weaponIds = ["smg"];
+      state.player.ammo = [30];
+      state.player.reserve = [120];
+      step(state, { ...NO_INPUT, aim: 0.7, fire: true });
+      expect(offAim(state, 0.7)[0]).toBeCloseTo(0, 9);
+    }
+  });
+
+  it("opens up while an automatic gun is held, never past its spread", () => {
+    const state = noWaves(createState(3, "vanguard", field()));
+    state.player.weaponIds = ["smg"];
+    state.player.ammo = [30];
+    state.player.reserve = [120];
+    const off: number[] = [];
+    for (let n = 0; n < 60; n += 1) {
+      const before = state.shotsFired;
+      step(state, { ...NO_INPUT, aim: 0, fire: true });
+      if (state.shotsFired > before) off.push(Math.atan2(state.projectiles.at(-1)!.vel.y, state.projectiles.at(-1)!.vel.x));
+    }
+    expect(off.length).toBeGreaterThan(6);
+    expect(Math.abs(off[0])).toBeLessThan(1e-9);
+    const settled = off.slice(SPREAD_BLOOM.shots).map(Math.abs);
+    expect(Math.max(...settled)).toBeGreaterThan(0.005);
+    expect(Math.max(...off.map(Math.abs))).toBeLessThanOrEqual(WEAPONS.smg.spread / 2 + 1e-9);
+  });
+
+  it("is dead accurate again once the trigger has rested", () => {
+    const state = noWaves(createState(4, "vanguard", field()));
+    state.player.weaponIds = ["smg"];
+    state.player.ammo = [30];
+    state.player.reserve = [120];
+    run(state, 0.6, { ...NO_INPUT, aim: 0, fire: true });
+    run(state, 0.5);
+    state.projectiles = [];
+    step(state, { ...NO_INPUT, aim: 0, fire: true });
+    expect(offAim(state, 0)[0]).toBeCloseTo(0, 9);
+  });
+
+  it("keeps a shotgun's full cone even on its first shot", () => {
+    const state = noWaves(createState(5, "vanguard", field()));
+    state.player.weaponIds = ["shotgun"];
+    state.player.ammo = [6];
+    state.player.reserve = [54];
+    step(state, { ...NO_INPUT, aim: 0, fire: true });
+    const off = offAim(state, 0);
+    expect(off).toHaveLength(WEAPONS.shotgun.pellets);
+    expect(Math.max(...off.map(Math.abs))).toBeGreaterThan(0.02);
+  });
+
+  it("marks the SMG as automatic and the others as one shot per press", () => {
+    expect(WEAPONS.smg.automatic).toBe(true);
+    expect(WEAPONS.pistol.automatic).toBe(false);
+    expect(WEAPONS.shotgun.automatic).toBe(false);
   });
 });
 

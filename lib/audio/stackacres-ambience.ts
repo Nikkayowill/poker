@@ -23,15 +23,17 @@
  */
 
 import {
-  ambienceCues,
-  ambienceMix,
   livestockCue,
-  riverBedGain,
   rollGapMs,
+  roomCues,
+  roomHearsLivestock,
+  roomMix,
+  roomRiverGain,
   type AmbienceBed,
   type AmbienceCue,
   type AmbienceCueName,
   type AmbienceTimeOfDay,
+  type SoundRoom,
 } from "@/lib/stackacres/ambience-plan";
 import { RandomWalk, noiseSource, playVoice, type SynthVoice } from "./synth-voices";
 import { respectSilentSwitch } from "./audio-session";
@@ -115,6 +117,19 @@ const TICK_MS = 250;
 
 /** Gestures a browser lets resume a suspended AudioContext. */
 const UNLOCK_EVENTS = ["pointerdown", "touchend", "keydown"] as const;
+/**
+ * Ramps `param` to `value` over `seconds`, from where it is now. Any ramp already booked is dropped first,
+ * or an older, longer one (the dusk handover, the river coming in) would carry on past a door and bring the
+ * outdoor sounds back inside.
+ */
+function rampTo(param: AudioParam, value: number, now: number, seconds: number): void {
+  param.cancelScheduledValues(now);
+  param.setValueAtTime(param.value, now);
+  param.linearRampToValueAtTime(value, now + seconds);
+}
+
+/** Seconds the outdoor sounds take to fade out at a door, and back in. */
+const ROOM_FADE_S = 1.2;
 const LOOKAHEAD_S = 0.6;
 
 /**
@@ -180,6 +195,8 @@ class Ambience {
   private livestock: ScheduledAnimal[] = [];
 
   private tod: AmbienceTimeOfDay = "day";
+  /** Where the listener is: outdoors, or shut in a building, which keeps the outside out. */
+  private room: SoundRoom = "outdoors";
   private riverUnlocked = false;
   private herd: Partial<Record<SampleName, number>> = {};
   private muted = false;
@@ -329,7 +346,7 @@ class Ambience {
    * same bus as the synth voices. A small pitch spread keeps a repeated tap
    * (a footstep, a hoe stroke) from sounding like one sample on a loop.
    */
-  playFarmSample(name: FarmSample, gain = 1, spread = 0.06, softenHz?: number): void {
+  playFarmSample(name: FarmSample, gain = 1, spread = 0.06, softenHz?: number, thumpHz?: number): void {
     const ctx = this.ctx;
     const bus = this.sfxBus;
     if (!ctx || !bus || this.sfxMuted || ctx.state !== "running") return;
@@ -344,16 +361,24 @@ class Ambience {
     const source = ctx.createBufferSource();
     source.buffer = buffer;
     source.playbackRate.value = 1 - spread / 2 + Math.random() * spread;
+    let tail: AudioNode = source;
+    if (thumpHz) {
+      // Takes the low thud off a recording that plays all the time: a phone speaker turns it into a knock.
+      const thump = ctx.createBiquadFilter();
+      thump.type = "highpass";
+      thump.frequency.value = thumpHz;
+      tail.connect(thump);
+      tail = thump;
+    }
     if (softenHz) {
       // Takes the crisp top off a recording that plays all the time.
       const soften = ctx.createBiquadFilter();
       soften.type = "lowpass";
       soften.frequency.value = softenHz;
-      source.connect(soften);
-      soften.connect(level);
-    } else {
-      source.connect(level);
+      tail.connect(soften);
+      tail = soften;
     }
+    tail.connect(level);
     source.start(ctx.currentTime + 0.005);
     source.onended = () => level.disconnect();
   }
@@ -452,6 +477,18 @@ class Ambience {
     this.applyPlan();
   }
 
+  /**
+   * Walking into or out of a building. The outdoor beds and cues fade out over a second or so on the way
+   * in (and back on the way out); the building's own sounds take over.
+   */
+  setRoom(room: SoundRoom): void {
+    if (room === this.room) return;
+    this.room = room;
+    this.applyPlan(ROOM_FADE_S);
+    const ctx = this.ctx;
+    if (ctx && this.riverBed) rampTo(this.riverBed.gain.gain, roomRiverGain(room, this.riverUnlocked), ctx.currentTime, ROOM_FADE_S);
+  }
+
 
   /**
    * Whether the farm's one wet sector (the Sheep Pens' mud hollow, `wallow`
@@ -466,7 +503,7 @@ class Ambience {
     this.riverUnlocked = unlocked;
     const ctx = this.ctx;
     if (!ctx || !this.riverBed) return;
-    this.riverBed.gain.gain.linearRampToValueAtTime(riverBedGain(unlocked), ctx.currentTime + 8);
+    rampTo(this.riverBed.gain.gain, roomRiverGain(this.room, unlocked), ctx.currentTime, 8);
   }
 
   /**
@@ -607,19 +644,19 @@ class Ambience {
 
   // -- planning ------------------------------------------------------------
 
-  private applyPlan(): void {
+  private applyPlan(fadeS = 4): void {
     const ctx = this.ctx;
     if (!ctx) return;
 
-    const mix = ambienceMix(this.tod);
+    const mix = roomMix(this.room, this.tod);
     for (const [name, bed] of this.beds) {
-      // Four seconds: the day/night handover is gradual on purpose, never a
-      // cut between rooms.
-      bed.gain.gain.linearRampToValueAtTime(mix[name], ctx.currentTime + 4);
+      // Four seconds by default: the day/night handover is gradual on purpose, never a
+      // cut between rooms. Going through a door is quicker.
+      rampTo(bed.gain.gain, mix[name], ctx.currentTime, fadeS);
     }
 
     const now = ctx.currentTime;
-    this.cues = ambienceCues(this.tod).map((cue) => ({
+    this.cues = roomCues(this.room, this.tod).map((cue) => ({
       cue,
       // Stagger the first firing across the whole range rather than starting
       // every cue at once, or the hour turning over sets off every cue at
@@ -634,6 +671,7 @@ class Ambience {
     if (!ctx) return;
     const now = ctx.currentTime;
     this.livestock = [];
+    if (!roomHearsLivestock(this.room)) return;
     for (const kind of ["hen", "pig", "cattle"] as const) {
       const timing = livestockCue(this.herd[kind] ?? 0, this.tod);
       if (!timing) continue;
@@ -799,6 +837,11 @@ export function setAmbienceHerd(herd: { hen?: number; pig?: number; cattle?: num
   ambience.setHerd(herd);
 }
 
+/** Which room the listener is in: shut in a building, the outdoor sounds stop. */
+export function setAmbienceRoom(room: SoundRoom): void {
+  ambience.setRoom(room);
+}
+
 export function setAmbienceMuted(muted: boolean): void {
   ambience.setMuted(muted);
 }
@@ -818,8 +861,8 @@ export function playFarmVoice(voice: SynthVoice, gain?: number): void {
 }
 
 /** Fires one action recording. See ./stackacres-sfx.ts for the intent-named callers. */
-export function playFarmSample(name: FarmSample, gain?: number, spread?: number, softenHz?: number): void {
-  ambience.playFarmSample(name, gain, spread, softenHz);
+export function playFarmSample(name: FarmSample, gain?: number, spread?: number, softenHz?: number, thumpHz?: number): void {
+  ambience.playFarmSample(name, gain, spread, softenHz, thumpHz);
 }
 
 /** Fires one animal recording in the foreground, as an answer to a press. */

@@ -11,8 +11,7 @@ function field(over: Partial<Arena> = {}): Arena {
     height: 1000,
     walls: [],
     rooms: [],
-    lights: [],
-    ambient: 1,
+    props: [],
     spawns: [{ x: 900, y: 900 }],
     playerSpawn: { x: 100, y: 100 },
     ...over,
@@ -154,7 +153,7 @@ describe("rounds", () => {
     expect(state.enemies.length).toBeGreaterThan(0);
     const open = new Set(activeBarricades(state).map((barricade) => barricade.id));
     expect([...open].sort()).toEqual(["w1", "w2", "w3"]);
-    for (const enemy of state.enemies) expect(enemy.pos.x).toBeLessThan(800);
+    for (const enemy of state.enemies) expect(enemy.pos.x).toBeLessThan(1138);
   });
 
   it("makes the last zombie of a hound round drop Max Ammo", () => {
@@ -360,15 +359,15 @@ describe("doors", () => {
   const atDoor = (points: number): SimState => {
     const state = noWaves(createState(40));
     state.points = points;
-    state.player.pos = { x: 770, y: 500 };
+    state.player.pos = { x: 1106, y: 650 };
     return state;
   };
 
   it("are solid until paid for", () => {
     const state = atDoor(0);
     run(state, 2, { ...NO_INPUT, move: { x: 1, y: 0 } });
-    expect(state.player.pos.x).toBeLessThan(800);
-    expect(roomOpen(state, "east")).toBe(false);
+    expect(state.player.pos.x).toBeLessThan(1138);
+    expect(roomOpen(state, "field")).toBe(false);
   });
 
   it("cost points, open the room for good, and let the player through", () => {
@@ -377,9 +376,9 @@ describe("doors", () => {
     step(state, press);
     expect(state.points).toBe(0);
     expect(state.doorsOpen).toEqual(["d1"]);
-    expect(roomOpen(state, "east")).toBe(true);
+    expect(roomOpen(state, "field")).toBe(true);
     run(state, 2, { ...NO_INPUT, move: { x: 1, y: 0 } });
-    expect(state.player.pos.x).toBeGreaterThan(830);
+    expect(state.player.pos.x).toBeGreaterThan(1170);
   });
 
   it("bring the room's windows into play, and not before", () => {
@@ -394,7 +393,7 @@ describe("doors", () => {
     state.player.health = state.player.maxHealth = 1e9;
     step(state, press);
     for (const barricade of state.barricades) barricade.boards = 0;
-    const walker = zombie(state, "walker", 1460, 500);
+    const walker = zombie(state, "walker", 1700, 650);
     run(state, 45);
     expect(Math.hypot(walker.pos.x - state.player.pos.x, walker.pos.y - state.player.pos.y)).toBeLessThan(60);
   });

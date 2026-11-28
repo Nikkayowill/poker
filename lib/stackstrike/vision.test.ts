@@ -1,9 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { PLAYER_GLOW, SENSE } from "./content";
-import type { Arena, EnemyState } from "./types";
-import { angleDiff, glowPolygon, roomAt, sensedEnemies } from "./vision";
-
-const origin = { x: 500, y: 500 };
+import { SENSE } from "./content";
+import type { EnemyState } from "./types";
+import { angleDiff, sensedEnemies } from "./vision";
 
 describe("angleDiff", () => {
   it("takes the short way round", () => {
@@ -13,41 +11,9 @@ describe("angleDiff", () => {
   });
 });
 
-describe("glowPolygon", () => {
-  it("is a ring of the glow radius in the open and shrinks against a wall", () => {
-    const open = glowPolygon(origin, []);
-    for (const p of open) expect(Math.hypot(p.x - origin.x, p.y - origin.y)).toBeCloseTo(PLAYER_GLOW.radius, 3);
-    const walled = glowPolygon(origin, [{ x: 520, y: 0, w: 10, h: 1000 }]);
-    expect(Math.max(...walled.map((p) => p.x))).toBeLessThanOrEqual(520.001);
-  });
-});
-
-const twoRooms: Arena = {
-  width: 1000,
-  height: 400,
-  walls: [{ x: 490, y: 0, w: 20, h: 400 }],
-  rooms: [
-    { id: "left", rect: { x: 0, y: 0, w: 490, h: 400 } },
-    { id: "right", rect: { x: 510, y: 0, w: 490, h: 400 } },
-  ],
-  lights: [],
-  ambient: 1,
-  spawns: [],
-  playerSpawn: { x: 100, y: 200 },
-};
-
 function enemyAt(x: number, y: number): EnemyState {
   return { pos: { x, y } } as EnemyState;
 }
-
-describe("roomAt", () => {
-  it("names the room a point is in, and the nearest one from a doorway", () => {
-    expect(roomAt(twoRooms, { x: 100, y: 100 })?.id).toBe("left");
-    expect(roomAt(twoRooms, { x: 800, y: 100 })?.id).toBe("right");
-    expect(roomAt(twoRooms, { x: 497, y: 100 })?.id).toBe("left");
-    expect(roomAt(twoRooms, { x: 506, y: 100 })?.id).toBe("right");
-  });
-});
 
 describe("sensedEnemies", () => {
   const me = { x: 100, y: 200 };

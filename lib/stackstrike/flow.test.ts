@@ -4,7 +4,7 @@ import { buildNavGrid } from "./pathfinding";
 import type { Arena } from "./types";
 
 function arena(walls: Arena["walls"]): Arena {
-  return { width: 600, height: 600, walls, rooms: [], lights: [], ambient: 1, spawns: [], playerSpawn: { x: 300, y: 300 } };
+  return { width: 600, height: 600, walls, rooms: [], props: [], spawns: [], playerSpawn: { x: 300, y: 300 } };
 }
 
 describe("flow field", () => {

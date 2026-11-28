@@ -135,8 +135,8 @@ test("desktop: holding E at a window puts the boards back, and a zombie outside 
     const state = (window as unknown as { __stackstrike: Handle }).__stackstrike.state();
     state.wave.breakLeft = 1e9;
     state.barricades[0].boards = 2;
-    state.player.pos.x = 470;
-    state.player.pos.y = 285;
+    state.player.pos.x = 630;
+    state.player.pos.y = 262;
   });
   await expect.poll(async () => (await page.evaluate(() => (window as unknown as { __stackstrike: Handle }).__stackstrike.interaction()))?.kind, { timeout: 20_000 }).toBe("repair");
   await page.keyboard.down("e");
@@ -154,8 +154,8 @@ test("desktop: pressing E at a wall gun buys it, and a pauper is turned away", a
     const state = (window as unknown as { __stackstrike: Handle }).__stackstrike.state();
     state.wave.breakLeft = 1e9;
     state.points = 300;
-    state.player.pos.x = 330;
-    state.player.pos.y = 650;
+    state.player.pos.x = 470;
+    state.player.pos.y = 1152;
   });
   await expect.poll(async () => (await page.evaluate(() => (window as unknown as { __stackstrike: Handle }).__stackstrike.interaction()))?.kind, { timeout: 20_000 }).toBe("gun");
   await page.keyboard.press("e");
@@ -402,8 +402,8 @@ test("phone landscape: holding the USE button at a window rebuilds it, and tappi
     const s = (window as unknown as { __stackstrike: Handle }).__stackstrike.state();
     s.wave.breakLeft = 1e9;
     s.barricades[0].boards = 4;
-    s.player.pos.x = 470;
-    s.player.pos.y = 285;
+    s.player.pos.x = 630;
+    s.player.pos.y = 262;
   });
   await expect.poll(async () => (await page.evaluate(() => (window as unknown as { __stackstrike: Handle }).__stackstrike.interaction()))?.kind, { timeout: 20_000 }).toBe("repair");
   await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: use.x, y: use.y, id: 3 }] });
@@ -413,8 +413,8 @@ test("phone landscape: holding the USE button at a window rebuilds it, and tappi
   await page.evaluate(() => {
     const s = (window as unknown as { __stackstrike: Handle }).__stackstrike.state();
     s.points = 1000;
-    s.player.pos.x = 330;
-    s.player.pos.y = 650;
+    s.player.pos.x = 470;
+    s.player.pos.y = 1152;
   });
   await expect.poll(async () => (await page.evaluate(() => (window as unknown as { __stackstrike: Handle }).__stackstrike.interaction()))?.kind, { timeout: 20_000 }).toBe("gun");
   await page.touchscreen.tap(use.x, use.y);

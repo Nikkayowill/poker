@@ -235,6 +235,23 @@ export function describeSharedRoutineChecks(): void {
       });
     });
 
+    describe("on market day", () => {
+      const MARKET = 6;
+      const at = (name: string, day: number, hour: number) =>
+        poseAt(planDay(NPC_ROUTINES[name], NPC_STATIONS, areas, 3_600_000, daySeed(name, day), day), hour).area;
+
+      it("takes Pierre and Ivy to the Town Square at midday, and leaves them home on other days", () => {
+        for (const name of ["pierre", "ivy"]) {
+          for (const day of [MARKET, MARKET + 7, MARKET + 70]) expect(at(name, day, 12.5), `${name} day ${day}`).toBe("city");
+          for (const day of [MARKET - 1, MARKET + 1]) expect(at(name, day, 12.5), `${name} day ${day}`).toBe("homestead");
+        }
+      });
+
+      it("has them back on the Homestead for the evening", () => {
+        for (const name of ["pierre", "ivy"]) expect(at(name, MARKET, 19.5), name).toBe("homestead");
+      });
+    });
+
     it("has Ray on the Homestead at mid-morning and turned in for the night by the east gate", () => {
       const plan = planDay(NPC_ROUTINES.ray, NPC_STATIONS, areas, 3_600_000);
       expect(poseAt(plan, 8).area).toBe("homestead");

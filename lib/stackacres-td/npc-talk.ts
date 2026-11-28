@@ -9,7 +9,7 @@
  * Pure and seedable, tested without Phaser (npc-talk.test.ts).
  */
 
-export type Topic = "hens" | "well" | "pond" | "sky" | "supper" | "farmer" | "work" | "pair";
+export type Topic = "hens" | "well" | "pond" | "sky" | "supper" | "farmer" | "work" | "pair" | "town";
 
 export interface Line {
   /** Who says it. */
@@ -26,7 +26,7 @@ export interface Chat {
   duration: number;
 }
 
-type SharedTopic = Exclude<Topic, "pair">;
+type SharedTopic = Exclude<Topic, "pair" | "town">;
 interface Voice {
   topics: Record<SharedTopic, { open: string[]; reply: string[] }>;
   /** Short acknowledgements, the "mm" of someone listening. */

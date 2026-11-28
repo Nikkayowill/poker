@@ -128,6 +128,47 @@ describe("steer", () => {
     expect(steer(g, from, { x: 0, y: 1 }, 6).y).toBeGreaterThan(from.y);
   });
 
+  it("does not shuffle to and fro when a slanted push runs into a wall and a corner at once", () => {
+    // The camera follows him every frame, so a pixel of back-and-forth here shakes the whole view.
+    const g = grid(["#.......", "#.......", "#.......", "...#....", "........"]);
+    let from = { x: 12, y: 52 };
+    const trail: { x: number; y: number }[] = [];
+    for (let frame = 0; frame < 90; frame++) {
+      from = steer(g, from, { x: -0.7071, y: -0.7071 }, 1.2);
+      trail.push(from);
+    }
+    let reversals = 0;
+    for (let i = 2; i < trail.length; i++) {
+      const [a, b, c] = [trail[i - 2], trail[i - 1], trail[i]];
+      if (Math.sign(b.x - a.x) * Math.sign(c.x - b.x) < 0 || Math.sign(b.y - a.y) * Math.sign(c.y - b.y) < 0) reversals++;
+    }
+    expect(reversals).toBeLessThanOrEqual(2);
+  });
+
+  it("never shuffles to and fro on a slanted push, across a few thousand random walls and corners", () => {
+    let seed = 11;
+    const random = () => (seed = (seed * 1664525 + 1013904223) % 4294967296) / 4294967296;
+    for (let n = 0; n < 1500; n++) {
+      const blocked = new Set<string>();
+      for (let y = 0; y < 6; y++) for (let x = 0; x < 8; x++) if (random() < 0.25) blocked.add(tileKey(x, y));
+      const g: Grid = { width: 8, height: 6, tile: 16, blocked };
+      let from = { x: 8 + Math.floor(random() * 100), y: 8 + Math.floor(random() * 70) };
+      const lean = (random() < 0.5 ? -1 : 1) * (0.26 + random() * 0.5);
+      const dir = random() < 0.5 ? { x: 1, y: lean } : { x: lean, y: -1 };
+      const trail: { x: number; y: number }[] = [];
+      for (let frame = 0; frame < 90; frame++) {
+        from = steer(g, from, dir, 1.2);
+        trail.push(from);
+      }
+      let reversals = 0;
+      for (let i = 2; i < trail.length; i++) {
+        const [a, b, c] = [trail[i - 2], trail[i - 1], trail[i]];
+        if (Math.sign(b.x - a.x) * Math.sign(c.x - b.x) < 0 || Math.sign(b.y - a.y) * Math.sign(c.y - b.y) < 0) reversals++;
+      }
+      expect(reversals, `case ${n}`).toBeLessThanOrEqual(4);
+    }
+  });
+
   it("never leaves the map", () => {
     const g = grid(["...", "...", "..."]);
     const to = steer(g, at(0, 1), { x: -1, y: 0 }, 50);

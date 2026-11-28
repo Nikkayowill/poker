@@ -5,7 +5,7 @@
  * tends the greenhouse beds, minds his counter in the barn, feeds the hens at noon, picks berries in
  * the afternoon, sits on the porch at dusk and turns in by the east road again at night. Pierre and
  * Ivy work their corner but break at midday and wander for the evening. On day 6 of each week Ray
- * keeps a rest day (Routine.weekly).
+ * keeps a rest day (Routine.weekly) and Pierre and Ivy go over the bridge to the Town Square's market.
  *
  * Every spot is a map point on open ground (npc-schedules.test.ts checks each one against the
  * exported area.json, and that every walk between them can be made). When the Homestead is redrawn,
@@ -73,6 +73,12 @@ export const NPC_STATIONS: Record<string, Station> = {
   },
   "ivy-rest": { area: "homestead", spots: [spot(690, 370, "down", "idle", 60_000)] },
 
+  // Market day, the weekly rest day: Pierre and Ivy walk over the west bridge to the Town Square.
+  "pierre-market": { area: "city", spots: [spot(346, 510, "up", "idle", 9000), spot(396, 510, "up", "idle", 9000)] },
+  "pierre-bakery": { area: "city", spots: [spot(644, 412, "up", "idle", 12_000)] },
+  "ivy-market": { area: "city", spots: [spot(532, 472, "up", "idle", 9000), spot(556, 480, "left", "idle", 7000)] },
+  "ivy-allotments": { area: "city", spots: [spot(500, 700, "up", "idle", 9000), spot(440, 704, "up", "idle", 9000)] },
+
   // The Town Square's shopkeepers (lib/stackacres/town-buyers.ts, seed-seller.ts). Each keeps a stall or a
   // doorstep through the day, breaks for an hour at midday, and goes in at their own door at night, when
   // the shop is shut. The spots are open ground in the City's own area.json.
@@ -86,7 +92,7 @@ export const NPC_STATIONS: Record<string, Station> = {
   "iris-store": { area: "city", spots: [spot(472, 392, "down", "idle", 9000), spot(440, 392, "right", "idle", 5000)] },
   "iris-lunch": { area: "city", spots: [spot(632, 404, "up", "idle", 60_000)] },
   "iris-home": { area: "city", spots: [{ ...spot(440, 664, "up", "idle", 60_000), indoors: true }] },
-  "gus-quay": { area: "city", spots: [spot(746, 568, "left", "idle", 9000), spot(746, 590, "up", "harvest", 4000)] },
+  "gus-quay": { area: "city", spots: [spot(700, 542, "right", "idle", 9000), spot(692, 614, "right", "harvest", 4000)] },
   "gus-lunch": { area: "city", spots: [spot(232, 376, "right", "idle", 60_000)] },
   "gus-home": { area: "city", spots: [{ ...spot(280, 184, "up", "idle", 60_000), indoors: true }] },
 
@@ -199,6 +205,19 @@ export const NPC_ROUTINES: Record<string, Routine> = {
       { hour: 19, station: "pierre-yard" },
       { hour: 21, station: "pierre-rest" },
     ],
+    // Market day (day 6, Ray's rest day): out over the bridge to the stalls and the bakery, home by the
+    // afternoon.
+    weekly: {
+      6: [
+        { hour: 7, station: "pierre-yard" },
+        { hour: 9, station: "pierre-market" },
+        { hour: 11.5, station: "pierre-bakery" },
+        { hour: 14, station: "pierre-yard" },
+        { hour: 17, station: "well-bench" },
+        { hour: 19, station: "pierre-yard" },
+        { hour: 21, station: "pierre-rest" },
+      ],
+    },
   },
   ivy: {
     speed: 38,
@@ -210,6 +229,18 @@ export const NPC_ROUTINES: Record<string, Routine> = {
       { hour: 19, station: "ivy-greenhouse" },
       { hour: 21, station: "ivy-rest" },
     ],
+    // Market day: the stalls, then the town's allotments, which a botanist would want to see.
+    weekly: {
+      6: [
+        { hour: 7, station: "ivy-greenhouse" },
+        { hour: 9.5, station: "ivy-market" },
+        { hour: 12, station: "ivy-allotments" },
+        { hour: 14.5, station: "ivy-greenhouse" },
+        { hour: 17, station: "ray-hens" },
+        { hour: 19, station: "ivy-greenhouse" },
+        { hour: 21, station: "ivy-rest" },
+      ],
+    },
   },
   // The Town Square. Shops open about six and shut about half past seven; whoever is not behind a stall
   // is at their lunch or at the inn, or indoors for the night. Lunches are staggered so the square is

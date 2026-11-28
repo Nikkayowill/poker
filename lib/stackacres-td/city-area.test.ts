@@ -91,3 +91,10 @@ describe("the City's townsfolk", () => {
     for (const person of city.npcs) expect(isWalkable(city, person.x, person.y), person.name).toBe(true);
   });
 });
+
+describe("the City's river", () => {
+  it("is not walkable south of the bridge, where the quay meets the water", () => {
+    // Open water: the quay's edge, and the middle of the river a little further out.
+    for (const [x, y] of [[746, 568], [746, 590], [770, 600], [780, 560], [760, 520]]) expect(isWalkable(city, x, y), `${x},${y}`).toBe(false);
+  });
+});

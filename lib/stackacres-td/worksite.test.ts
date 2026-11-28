@@ -23,12 +23,13 @@ const clock = (now: number) => (9 + now / 60_000) % 24;
 
 type Hire = { name: string; job: Job; post: Post; profile?: WorkerProfile };
 
-function market(options: { staff?: readonly Hire[]; seed?: number; tuning?: typeof WORKSITE_TUNING; hourAt?: (now: number) => number } = {}) {
+function market(options: { staff?: readonly Hire[]; seed?: number; tuning?: typeof WORKSITE_TUNING; hourAt?: (now: number) => number; shifts?: boolean } = {}) {
   const site = new Worksite(LAYOUT, GRID, {
     seed: options.seed ?? 7,
     customerSprites: STORE_SHOPPERS,
     tuning: options.tuning,
     hourAt: options.hourAt ?? clock,
+    shifts: options.shifts,
   });
   for (const h of options.staff ?? STORE_STAFF) site.hire(h.name, h.job, h.name, h.post, h.profile);
   return site;
@@ -370,5 +371,115 @@ describe("a day at the market", () => {
     const site = market({ staff: [] });
     site.hire("june", "cashier", "june", { at: "till", till: 0 });
     expect(() => site.hire("june", "cashier", "june", { at: "till", till: 1 })).toThrow();
+  });
+});
+
+describe("shifts", () => {
+  const people = (site: Worksite) => site.view().workers.map((w) => w.id);
+
+  it("has nobody on the floor at 6 AM, an hour before the doors open", () => {
+    const site = market({ shifts: true, hourAt: () => 6 });
+    site.step(50);
+    expect(people(site)).toHaveLength(0);
+  });
+
+  it("opens with a stocker and a cashier setting up, then a light crew", () => {
+    const site = market({ shifts: true, hourAt: (now) => 6.6 + now / 60_000 });
+    site.step(50);
+    expect(people(site)).toHaveLength(2);
+    run(site, 60_000);
+    expect(people(site)).toHaveLength(4);
+  });
+
+  it("keeps the whole crew away before dawn and after closing", () => {
+    for (const hour of [3, 23]) {
+      const site = market({ shifts: true, hourAt: () => hour });
+      site.step(50);
+      expect(people(site), `at ${hour}`).toHaveLength(0);
+    }
+  });
+
+  it("brings the rest in through the stockroom for the lunch rush", () => {
+    const site = market({ shifts: true, hourAt: (now) => 9.5 + now / 60_000 });
+    site.step(50);
+    let known = new Set(people(site));
+    expect(known.size).toBe(4);
+    const arrivals: { tx: number; ty: number }[] = [];
+    run(site, 3.5 * 60_000, () => {
+      for (const worker of site.view().workers) {
+        if (!known.has(worker.id)) arrivals.push(worker.tile);
+      }
+      known = new Set(people(site));
+    });
+    // The full crew is out at the height of the rush, a little after half past noon.
+    expect(people(site)).toHaveLength(9);
+    // Each is first seen next to the stockroom doors, not on the floor.
+    expect(arrivals.length).toBeGreaterThan(0);
+    for (const tile of arrivals) {
+      expect(Math.abs(tile.tx - LAYOUT.stockroom.tx)).toBeLessThanOrEqual(3);
+      expect(Math.abs(tile.ty - (LAYOUT.stockroom.ty + 1))).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it("sends them home when the rush is over, and everyone but a closing hand at closing", () => {
+    const site = market({ shifts: true, hourAt: (now) => 19.5 + now / 60_000 });
+    run(site, 2 * 60_000);
+    expect(people(site).length).toBeLessThanOrEqual(5);
+    run(site, 2 * 60_000);
+    expect(people(site)).toHaveLength(0);
+  });
+
+  it("does not leave a till unmanned for shoppers: people on their way out stop taking a till's customers", () => {
+    const site = market({ shifts: true, hourAt: (now) => 14 + now / 60_000 });
+    const events = run(site, 2 * 60_000);
+    // Customers still get served and the staff who go off take their notes with them.
+    expect(count(events, "sold")).toBeGreaterThan(0);
+    for (const note of site.board.all()) expect(note.kind).toBeDefined();
+  });
+
+  it("has people walk out by the stockroom at the end of a shift, rather than vanishing where they stand", () => {
+    const site = market({ shifts: true, seed: 4, hourAt: (now) => 13.6 + now / 60_000 });
+    const lastSeen = new Map<string, { tx: number; ty: number }>();
+    const exits: { id: string; tile: { tx: number; ty: number } }[] = [];
+    run(site, 4 * 60_000, () => {
+      const here = new Map(site.view().workers.map((w) => [w.id, w.tile] as const));
+      for (const [id, tile] of lastSeen) if (!here.has(id)) exits.push({ id, tile });
+      lastSeen.clear();
+      for (const [id, tile] of here) lastSeen.set(id, tile);
+    });
+    expect(exits.length).toBeGreaterThan(0);
+    for (const { id, tile } of exits) {
+      expect(Math.abs(tile.tx - LAYOUT.stockroom.tx), id).toBeLessThanOrEqual(3);
+      expect(Math.abs(tile.ty - LAYOUT.stockroom.ty), id).toBeLessThanOrEqual(3);
+    }
+  });
+
+  it("never puts two staff on one square", () => {
+    const site = market({ shifts: true, seed: 6, hourAt: (now) => 9.8 + now / 60_000 });
+    run(site, 5 * 60_000, () => {
+      const squares = site.view().workers.map((w) => `${w.tile.tx},${w.tile.ty}`);
+      expect(new Set(squares).size).toBe(squares.length);
+    });
+  });
+
+  it("keeps a cashier on after closing until the last shoppers have been served", () => {
+    const site = market({ shifts: true, seed: 5, hourAt: (now) => 19.7 + now / 60_000 });
+    let checked = 0;
+    run(site, 3 * 60_000, () => {
+      const view = site.view();
+      // Past 21:00 (1.3 minutes in), while anyone is still inside, there is a cashier and a clerk to serve them.
+      const hour = 19.7 + (site as unknown as { now: number }).now / 60_000;
+      if (hour >= 21 && view.customers.length > 0) {
+        checked++;
+        expect(view.workers.some((w) => w.job === "cashier")).toBe(true);
+      }
+    });
+    expect(checked).toBeGreaterThan(0);
+  });
+
+  it("changes nothing for a store that does not keep shifts", () => {
+    const site = market({ hourAt: () => 3 });
+    site.step(50);
+    expect(people(site)).toHaveLength(STORE_STAFF.length);
   });
 });

@@ -1,13 +1,15 @@
 import Phaser from "phaser";
 import type { Grid, Point } from "@/lib/stackacres-td/movement";
 import { Mind, NOTICE_REACH, GREET_REACH, pickChat, facingToward, type Other } from "@/lib/stackacres-td/npc-mind";
-import { composeChat, type Chat, type Topic } from "@/lib/stackacres-td/npc-talk";
+import { composeChat, talkers, type Chat, type Topic } from "@/lib/stackacres-td/npc-talk";
+import { TownTalk, type Moment, type Nearby } from "@/lib/stackacres-td/town-talk";
 import {
   areaMapOf,
   daySeed,
   planDay,
   poseOn,
   seededRandom,
+  stepsFor,
   type AreaMap,
   type AreaSpecForRoutines,
   type DayPlan,
@@ -21,6 +23,13 @@ const WALK_TIMED_FOR = 40;
 /** How often two people who happen to be near each other think about stopping for a word. */
 const CHAT_CHECK_MS = 1000;
 const GREET_COOLDOWN_MS = 90_000;
+/** Two people walking this close to each other (map px) may say good morning in passing. */
+const PASSING_REACH = 40;
+/** The same two don't greet in passing again for this long. */
+const PASSING_COOLDOWN_MS = 70_000;
+/** Someone this close to a chat can be talked about, and the farmer this close overhears it. */
+const NEARBY_REACH = 150;
+const OVERHEAR_REACH = 120;
 /** Talking holds someone only while the farmer stays with them. */
 const TALK_REACH = 48;
 
@@ -84,12 +93,49 @@ export class NpcWalkers {
   /** The current farm day, used to keep all NPC improvisation reproducible. */
   private mindDay: number | null = null;
   private socialRandom = seededRandom(0);
+  /** What the townsfolk say when they have no written lines: made up from the moment (town-talk.ts). */
+  private townTalk = new TownTalk(() => this.socialRandom());
+  private passedAt = new Map<string, number>();
+  /** Greetings in passing: lines waiting their turn, none of which hold anyone still. */
+  private passing: { lines: { who: string; partner: string; text: string; at: number }[]; started: number; said: number }[] = [];
+  private lastDay = 0;
+  private lastHour = 12;
 
   private setDay(day: number): void {
     if (this.mindDay === day) return;
     this.mindDay = day;
     this.minds.clear();
     this.socialRandom = seededRandom(daySeed("npc-social", day));
+    this.townTalk.setDay(day);
+  }
+
+  /** The kind of place someone is keeping at `hour` on `day`, by the end of their station's name ("stalls"), or undefined. */
+  private placeOf(name: string, day: number, hour: number): string | undefined {
+    const routine = NPC_ROUTINES[name];
+    if (!routine) return undefined;
+    const steps = stepsFor(routine, day);
+    let at = steps[steps.length - 1];
+    for (const step of steps) if (step.hour <= hour) at = step;
+    // "mabel-stalls-2" is the second spot at the stalls.
+    const tail = at?.station.split("-").slice(1).join("-").replace(/-\d+$/, "");
+    return tail || undefined;
+  }
+
+  /** Something to say as the farmer comes near a townsperson, or null: their trade, or a greeting for the hour. */
+  farmerLine(name: string): string | null {
+    if (talkers().includes(name)) return null;
+    return this.townTalk.toFarmer(name, this.momentFor(name, [], true));
+  }
+
+  private momentFor(name: string, nearby: Nearby[], farmerNear: boolean, partner?: string): Moment {
+    return {
+      hour: this.lastHour,
+      day: this.lastDay,
+      place: this.placeOf(name, this.lastDay, this.lastHour),
+      nearby,
+      farmerNear,
+      metToday: partner ? this.townTalk.metTimes(name, partner) : 0,
+    };
   }
 
   constructor(
@@ -231,12 +277,14 @@ export class NpcWalkers {
     // later in this frame (chat setup and speech completion) use the same
     // seeded social stream.
     this.setDay(day);
+    this.lastDay = day;
+    this.lastHour = hour;
 
     if (this.talk && (now > this.talk.until || (farmer.walking && Math.hypot(farmer.x - this.talk.at.x, farmer.y - this.talk.at.y) > TALK_REACH))) {
       this.talk = null;
     }
 
-    const shown: { name: string; x: number; y: number; mind: Mind }[] = [];
+    const shown: { name: string; x: number; y: number; mind: Mind; doing: string }[] = [];
     for (const name of this.names()) {
       const node = nodes.get(name);
       if (!node) continue;
@@ -294,7 +342,7 @@ export class NpcWalkers {
         continue;
       }
       this.place(node, look.x, look.y);
-      shown.push({ name, x: look.x, y: look.y, mind });
+      shown.push({ name, x: look.x, y: look.y, mind, doing: look.anim });
       if (look.says) say(name, look.says);
 
       const key = `${look.anim}_${look.facing}`;
@@ -332,15 +380,35 @@ export class NpcWalkers {
     if (!reducedMotion && !night && now >= this.nextChatCheck) {
       this.nextChatCheck = now + CHAT_CHECK_MS;
       const chat = pickChat(shown, now, this.lastTalked, this.socialRandom, (p) => this.open(area, p));
-      if (chat) this.beginChat(chat, hour, now);
+      if (chat) this.beginChat(chat, hour, now, shown, farmer);
+      else this.maybeGreet(shown, now);
     }
     this.speakLines(now, speak);
+    this.speakPassing(now, speak);
   }
 
   /** Two people set off to meet: what they will say is settled now, and starts when they are face to face. */
-  private beginChat(pair: { a: string; b: string; meetA: Point; meetB: Point }, hour: number, now: number): void {
+  private beginChat(
+    pair: { a: string; b: string; meetA: Point; meetB: Point },
+    hour: number,
+    now: number,
+    shown: { name: string; x: number; y: number; doing: string }[],
+    farmer: FarmerView,
+  ): void {
     const pairKey = [pair.a, pair.b].sort().join("|");
-    const script = composeChat(pair.a, pair.b, hour, this.socialRandom, this.lastTopic.get(pairKey));
+    // Ray, Pierre and Ivy have their own written lines for each other; everyone else is made up on the spot.
+    const written = talkers().includes(pair.a) && talkers().includes(pair.b);
+    let script: Chat | null;
+    if (written) {
+      script = composeChat(pair.a, pair.b, hour, this.socialRandom, this.lastTopic.get(pairKey));
+    } else {
+      const at = { x: (pair.meetA.x + pair.meetB.x) / 2, y: (pair.meetA.y + pair.meetB.y) / 2 };
+      const nearby: Nearby[] = shown
+        .filter((p) => p.name !== pair.a && p.name !== pair.b && Math.hypot(p.x - at.x, p.y - at.y) < NEARBY_REACH)
+        .map((p) => ({ name: p.name, doing: p.doing, place: this.placeOf(p.name, this.lastDay, hour) }));
+      const farmerNear = Math.hypot(farmer.x - at.x, farmer.y - at.y) < OVERHEAR_REACH;
+      script = this.townTalk.chat(pair.a, pair.b, this.momentFor(pair.a, nearby, farmerNear, pair.b));
+    }
     // Anyone without lines just turns to each other for a moment, as before.
     const talkMs = script ? script.duration + 1500 : 2500 + this.socialRandom() * 2000;
     this.mind(pair.a).startChat(pair.b, talkMs, now, pair.meetA);
@@ -349,6 +417,48 @@ export class NpcWalkers {
       this.lastTopic.set(pairKey, script.topic);
       this.conversations.push({ a: pair.a, b: pair.b, chat: script, startedAt: null, said: 0 });
     }
+  }
+
+  /** Two people walking past each other say a word, without stopping. */
+  private maybeGreet(shown: { name: string; x: number; y: number; mind: Mind }[], now: number): void {
+    // Not anyone already stopped for a chat, or waiting on the farmer: their bubbles are spoken for.
+    const about = shown.filter((p) => !p.mind.chatting() && !p.mind.talking());
+    for (let i = 0; i < about.length; i++) {
+      for (let j = i + 1; j < about.length; j++) {
+        const a = about[i];
+        const b = about[j];
+        if (Math.hypot(a.x - b.x, a.y - b.y) > PASSING_REACH) continue;
+        const key = [a.name, b.name].sort().join("|");
+        if (now - (this.passedAt.get(key) ?? Number.NEGATIVE_INFINITY) < PASSING_COOLDOWN_MS) continue;
+        this.passedAt.set(key, now);
+        if (this.socialRandom() > 0.5) continue;
+        const lines = this.townTalk.greeting(a.name, b.name, this.momentFor(a.name, [], false, b.name));
+        if (lines.length === 0) continue;
+        this.townTalk.noteMet(a.name, b.name);
+        let at = 0;
+        this.passing.push({
+          lines: lines.map(({ who, text }) => {
+            const line = { who, partner: who === a.name ? b.name : a.name, text, at };
+            at += 1500;
+            return line;
+          }),
+          started: now,
+          said: 0,
+        });
+        return;
+      }
+    }
+  }
+
+  private speakPassing(now: number, speak: (name: string, partner: string, text: string, ms: number) => void): void {
+    this.passing = this.passing.filter((p) => {
+      while (p.said < p.lines.length && now - p.started >= p.lines[p.said].at) {
+        const line = p.lines[p.said];
+        speak(line.who, line.partner, line.text, 1400);
+        p.said += 1;
+      }
+      return p.said < p.lines.length;
+    });
   }
 
   /** Each line of every chat in turn, once both have walked up; a chat that falls through is dropped. */

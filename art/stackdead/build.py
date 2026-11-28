@@ -36,7 +36,7 @@ CAST = {
     "survivor": dict(items=[BODY, ("heads_human_male", None), ("hair_plain", None),
                             ("torso_clothes_longsleeve", "tan"), ("torso_armour_leather", None),
                             ("legs_pants2", "gray"), ("feet_boots_revised", "black"), ("hat_cap_bonnie", "red")],
-                     palette={"hair": "light_brown", "eye": "blue"}),
+                     palette={"hair": "light_brown", "eye": "blue"}, aim=True),
     # Walkers: whatever they were wearing when it happened.
     "walker-0": dict(items=[BODY, HEAD, ("hair_plain", None), ("torso_clothes_longsleeve", "maroon"), ("legs_pants2", "navy"),
                             ("feet_boots_revised", "charcoal")], palette={**DEAD, "hair": "gray"}, blood=3),
@@ -81,6 +81,21 @@ def bloody(sheet, seed):
                             px[at] = BLOOD[1] if (x + y) % 3 == 0 else BLOOD[0]
 
 
+# Rows above this line of the frame come from the bow-draw pose (front arm out at shoulder height, a gun arm);
+# everything below is the walk, so the legs still stride. Lower than this the pose and the walk disagree about hands.
+AIM_SPLIT = 53
+AIM_FRAME = 12
+
+
+def aim_upper(sheet, c):
+    """Swaps every frame's head, chest and arms for the aiming pose, keeping the walking legs."""
+    for row, direction in enumerate(lpc.DIRS):
+        pose = c.frames("shoot", direction)[AIM_FRAME].crop((0, 0, lpc.FRAME, AIM_SPLIT))
+        for col in range(9):
+            sheet.paste((0, 0, 0, 0), (col * lpc.FRAME, row * lpc.FRAME, (col + 1) * lpc.FRAME, row * lpc.FRAME + AIM_SPLIT))
+            sheet.alpha_composite(pose, (col * lpc.FRAME, row * lpc.FRAME))
+
+
 def build_sheet(spec):
     c = lpc.Character(spec["items"], body=spec.get("body", "male"), palette=spec.get("palette"))
     problems = c.license_problems()
@@ -100,6 +115,8 @@ def build_sheet(spec):
             sheet.alpha_composite(frame, ((col + 1) * lpc.FRAME, row * lpc.FRAME))
     if spec.get("blood"):
         bloody(sheet, spec["blood"])
+    if spec.get("aim"):
+        aim_upper(sheet, c)
     return sheet, c
 
 
@@ -148,6 +165,9 @@ def main():
     for name, spec in CAST.items():
         sheet, character = build_sheet(spec)
         sheet.save(os.path.join(people, f"{name}.png"))
+        if name == "survivor":
+            # The fist that wraps the grip: the real one from the right-facing aim pose.
+            sheet.crop((44, 3 * lpc.FRAME + 31, 50, 3 * lpc.FRAME + 37)).save(os.path.join(OUT, "fist.png"))
         for row in character.credits():
             credits[(row.get("file"), tuple(row.get("authors", [])))] = row
         print("built", name)

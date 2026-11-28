@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { ARENA, ENEMIES, WEAPONS } from "./content";
-import { COLUMNS, FRAME, frameFor, facingFor, GUN_ART, gunBehind, handAt, LOOKS, muzzleAt, SHEETS, sheetFor, STRIDE_PER_FRAME, WALK_FRAMES } from "./people";
+import { COLUMNS, FRAME, frameFor, facingFor, GUN_ART, handAt, LOOKS, muzzleAt, SHEETS, sheetFor, STRIDE_PER_FRAME, WALK_FRAMES } from "./people";
 import { readPng } from "./png-size";
 
 describe("facing", () => {
@@ -35,10 +35,13 @@ describe("the gun in hand", () => {
     expect(Math.abs(handAt(Math.PI / 2).y - handAt(0).y)).toBeLessThan(Math.abs(handAt(0).x));
   });
 
-  it("goes behind the body only when facing away", () => {
-    expect(gunBehind(-Math.PI / 2)).toBe(true);
-    expect(gunBehind(Math.PI / 2)).toBe(false);
-    expect(gunBehind(0)).toBe(false);
+  it("holds it in a different hand place for each way the survivor faces, always inside the frame", () => {
+    for (const aim of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
+      const hand = handAt(aim);
+      expect(Math.abs(hand.x)).toBeLessThan(FRAME);
+      expect(Math.abs(hand.y)).toBeLessThan(FRAME);
+    }
+    expect(handAt(0).x).toBeGreaterThan(handAt(Math.PI).x);
   });
 
   it("lets the shot leave past the hand, along the aim", () => {

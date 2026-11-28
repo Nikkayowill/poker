@@ -78,17 +78,21 @@ export const GUN_ART: Record<string, GunArt> = {
 export const GUN_SCALE = PEOPLE_SCALE;
 
 /**
- * Where the hands hold the gun, relative to the body's middle: out toward the aim, a little higher on the body
- * than the hit circle because the chest is above the hips. The reach is longer sideways than up and down, since
- * the screen is a tilted view.
+ * Where the front hand is in the 64 px frame for each way the survivor faces. The aiming pose has that arm out
+ * at shoulder height (or, facing the camera or away from it, bent in front of the chest), and the gun is
+ * pinned to this point and turned about it, so it is always in a hand.
  */
-export function handAt(aim: number): Vec {
-  return { x: Math.cos(aim) * 13, y: -5 + Math.sin(aim) * 9 };
-}
+export const AIM_HAND: Record<Facing, Vec> = {
+  right: { x: 47, y: 34 },
+  left: { x: 17, y: 34 },
+  down: { x: 32, y: 44 },
+  up: { x: 40, y: 41 },
+};
 
-/** The gun is behind the body when the player faces away from the viewer, and over it otherwise. */
-export function gunBehind(aim: number): boolean {
-  return Math.sin(aim) < -0.55;
+/** Where the hand holds the gun, relative to the body's middle, in world units. */
+export function handAt(aim: number): Vec {
+  const hand = AIM_HAND[facingFor(aim)];
+  return { x: (hand.x - FRAME * BODY_ORIGIN.x) * PEOPLE_SCALE, y: (hand.y - FRAME * BODY_ORIGIN.y) * PEOPLE_SCALE };
 }
 
 /** Where a shot leaves the drawn gun, in world units, for the muzzle flash. */

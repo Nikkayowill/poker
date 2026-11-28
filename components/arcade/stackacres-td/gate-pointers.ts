@@ -97,7 +97,8 @@ export class GatePointers {
       // Whole, so the gate is inside the box: the label stands over it, pointing the way through.
       const over = t === 1;
       pointer.el.style.left = `${Math.round(cx + dx * t)}px`;
-      pointer.el.style.top = `${Math.round(cy + dy * t - (over ? LIFT : 0))}px`;
+      const lifted = cy + dy * t - (over ? LIFT : 0);
+      pointer.el.style.top = `${Math.round(over ? Math.max(lifted, INSET.top + halfH) : lifted)}px`;
       const angle = over ? Math.atan2(target.out.y, target.out.x) : Math.atan2(dy, dx);
       pointer.arrow.style.transform = `rotate(${angle}rad)`;
     }

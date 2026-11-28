@@ -72,12 +72,12 @@ test("the whole square is out at midday and indoors at night", async ({ context,
   expect(await outAndAbout(page)).toEqual([]);
 });
 
-test("a stall with nobody minding it says when it opens", async ({ context, page }) => {
+test("a stall with nobody minding it says it is closed", async ({ context, page }) => {
   await openFarm(context, page);
   await inTown(page, 2);
 
   // The second stall, Cora's, from the pavement in front of it.
   const at = await page.evaluate(() => (window as unknown as Handle).__stackacres.scene.clientPointFor(318, 470));
   await page.mouse.click(at.x, at.y);
-  await expect(page.getByText("Closed. Back at 6 in the morning")).toBeVisible();
+  await expect(page.getByText("Closed for now. Opens in the morning")).toBeVisible();
 });

@@ -54,6 +54,7 @@ import {
   type WalkerView,
 } from "./work-board";
 import type { Leg, Plan, Worker } from "./work-crew";
+import { rushShape } from "./shifts";
 
 export interface Spot extends Tile {
   facing: Dir;
@@ -534,8 +535,7 @@ export class GroceryMarket {
   rush(now: number): number {
     if (!this.hourAt) return 1;
     const hour = this.hourAt(now);
-    const bump = (peak: number) => Math.exp(-(((hour - peak) / 1.2) ** 2));
-    return 1 + this.tuning.rushLift * Math.max(bump(12.5), bump(18));
+    return 1 + this.tuning.rushLift * rushShape(hour);
   }
 
   /** In through the door with a short list. It's a produce market: fresh produce is what most come for. */

@@ -272,7 +272,10 @@ export const AREA_NAMES: Record<TopdownArea, string> = {
   city: "Town Square",
 };
 /** What a stall says when nobody is minding it. */
-const STALL_CLOSED = "Closed. Back at 6 in the morning";
+const STALL_CLOSED = "Closed for now. Opens in the morning";
+const STALL_AWAY = "Stepped away. Back soon";
+/** A keeper this close (map px) to a stall they were tapped at is minding it. */
+const STALL_REACH = 90;
 /** Walking through a door or a gate: the old view pushes in (or pulls back on the way out) and dissolves. */
 const TRAVEL_MS = 320;
 /** How far off, in world pixels, someone else's footsteps can still be heard, and how loud the nearest are next to the farmer's own. */
@@ -953,7 +956,13 @@ export class TopdownScene extends Phaser.Scene {
       this.reducedMotion,
       this.pending?.kind === "npc" ? this.pending.name : null,
       (name, what) => {
-        if (!isEmoteTarget(name)) return;
+        if (!isEmoteTarget(name)) {
+          // Someone in town says a word as the farmer comes up, made up for the hour and their trade.
+          const line = this.walkers.farmerLine(name);
+          const node = this.npcSprites.get(name);
+          if (line && node) this.speech.say(name, "farmer", line, 2600, time, () => (node.sprite.visible ? { x: node.sprite.x, y: node.sprite.y } : null));
+          return;
+        }
         this.people.emote(name, greeting(name, this.daylight.hour()), time, this.player);
       },
       (name, partner, text, ms) => {
@@ -2274,11 +2283,12 @@ export class TopdownScene extends Phaser.Scene {
     this.gates.update(targets, free);
   }
 
-  /** A tap on a market stall: when its keeper is not there, say when the market opens. */
-  private stallTap(stall: string | undefined): void {
-    const keeper = Number(stall) >= 5 ? "hank" : SEED_SELLER;
-    if (this.npcSprites.get(keeper)?.sprite.visible) return;
-    this.floatAt(this.mapToCss({ x: this.pos.x, y: this.pos.y - 40 }), STALL_CLOSED, "deny");
+  /** A tap on a market stall with nobody at it: away on a break, or closed for the night. */
+  private stallTap(stall: string | undefined, at: Point): void {
+    const keeper = this.npcSprites.get(Number(stall) >= 5 ? "hank" : SEED_SELLER)?.sprite;
+    const out = keeper?.visible ?? false;
+    if (out && Math.hypot(keeper!.x - at.x, keeper!.y - at.y) < STALL_REACH) return;
+    this.floatAt(this.mapToCss({ x: this.pos.x, y: this.pos.y - 40 }), out ? STALL_AWAY : STALL_CLOSED, "deny");
   }
 
   /** The way through a gate on the edge of the map: out, away from the middle. */
@@ -2941,7 +2951,7 @@ export class TopdownScene extends Phaser.Scene {
         if (!this.swingAt(target.tag, at)) return;
         return cb.onLandTap(detail ?? "", at);
       case "stall":
-        return this.stallTap(detail);
+        return this.stallTap(detail, at);
       case "greenhouse":
         return cb.onGreenhouseTap();
       case "farmhouse":
@@ -4471,6 +4481,8 @@ export class TopdownScene extends Phaser.Scene {
       // The store keeps the farm clock's hours, rushes and all: the hour it opened on, carried forward by
       // site time, so the site itself never reads the wall clock.
       hourAt: (now) => (startHour + now / STACKACRES_HOUR_MS) % 24,
+      // Not the whole crew all day: a few open, more come in for the rushes, one closes up (shifts.ts).
+      shifts: true,
     });
     const names = this.grocery?.staff ?? STORE_STAFF.map((member) => member.name);
     for (const { name, job, post, profile } of staffAtPosts(names, layout.tills.length, layout.counters.length)) {

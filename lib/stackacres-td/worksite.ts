@@ -17,8 +17,9 @@
 import { mulberry32 } from "@/lib/seeded-random";
 import { tileKey, type Grid } from "./movement";
 import type { Dir } from "./npc-routine";
-import { Board, Crowd, faceToward, gridRouter, keyOf, sameTile, type Job, type Router, type Task, type Tile, type WalkerView } from "./work-board";
+import { Board, Crowd, faceToward, gridRouter, keyOf, sameTile, walkAmong, type Job, type Router, type Task, type Tile, type WalkerView } from "./work-board";
 import { DEFAULT_PROFILE, Worker, type Plan, type WorkerProfile } from "./work-crew";
+import { onDuty } from "./shifts";
 import {
   GroceryMarket,
   type CustomerView,
@@ -198,13 +199,23 @@ export function marketLayout(area: MarketArea): MarketLayout {
   };
 }
 
+/** A member of staff stuck on the way out is taken off the floor after this long. */
+const LEAVING_MS = 20_000;
+
+/** On the floor, on their way out the back at the end of a shift, or off. */
+type Shift = "on" | "leaving" | "off";
+
 /** Where each member of staff works from. */
 export type Post = { at: "till"; till: number } | { at: "produce"; counter: number } | { at: "stockroom" };
 
 export class Worksite {
   readonly board = new Board();
   readonly store: GroceryMarket;
-  private readonly workers: { worker: Worker; post: Post }[] = [];
+  private readonly workers: { worker: Worker; post: Post; shift: Shift; exit: Tile | null; leftAt: number }[] = [];
+  /** Whether the crew keep shifts (see shifts.ts) rather than all standing at their posts all day. */
+  private readonly shifts: boolean;
+  private readonly hourAt: ((now: number) => number) | null;
+  private shiftsStarted = false;
   private readonly route: Router;
   /** How staff get about: never down a checkout lane, where they'd meet the queue head on. */
   private readonly staffRoute: Router;
@@ -222,6 +233,8 @@ export class Worksite {
       tuning?: WorksiteTuning;
       /** The hour of the day (0 to 24) at a given site time, for opening hours, deliveries and the rush; none means always open. */
       hourAt?: (now: number) => number;
+      /** Staff keep shifts (shifts.ts) and come and go by the stockroom. Needs `hourAt`. */
+      shifts?: boolean;
     },
   ) {
     if (layout.tills.length === 0 || layout.displays.length === 0) throw new Error("A market needs a till and something to sell");
@@ -231,6 +244,8 @@ export class Worksite {
     this.staffRoute =
       lanes.size === 0 ? site : (from, to, avoid) => (lanes.has(keyOf(to)) ? null : site(from, to, avoid ? new Set([...avoid, ...lanes]) : lanes));
     this.random = mulberry32(options.seed);
+    this.hourAt = options.hourAt ?? null;
+    this.shifts = options.shifts === true && this.hourAt !== null;
     this.store = new GroceryMarket(
       layout,
       tuning,
@@ -267,15 +282,64 @@ export class Worksite {
         : post.at === "produce"
           ? (task: Task) => task.kind !== "serve" || task.key === `serve:${post.counter}`
           : undefined;
-    this.workers.push({ worker: new Worker(name, job, sprite, start, this.now + (this.workers.length % 4) * 125, profile, at, mine), post });
+    this.workers.push({ worker: new Worker(name, job, sprite, start, this.now + (this.workers.length % 4) * 125, profile, at, mine), post, shift: "on", exit: null, leftAt: 0 });
+  }
+
+  /** Where staff come in and go home by: a free square just out from the stockroom doors. */
+  private stockroomEntry(worker: Worker): Tile {
+    const { tx, ty } = this.layout.stockroom;
+    const squares = [0, 1, 2].flatMap((dx) => [1, 2].map((dy) => ({ tx: tx + dx, ty: ty + dy })));
+    const busy = (square: Tile) =>
+      this.workers.some((entry) => entry.shift !== "off" && entry.worker !== worker && sameTile(entry.worker.walker.tile, square)) ||
+      this.store.walkers().some((walker) => sameTile(walker.tile, square));
+    const reachable = squares.filter((square) => this.staffRoute(squares[0], square) !== null);
+    return reachable.find((square) => !busy(square)) ?? reachable[0] ?? squares[0];
+  }
+
+  /**
+   * Who is on the floor by the clock. The first look puts whoever is wanted at their post, as if they had been
+   * there all morning; after that, a member of staff turns up through the stockroom and walks to their post, and
+   * goes home the same way.
+   */
+  private changeShifts(): void {
+    if (!this.hourAt) return;
+    const wanted = onDuty(this.workers.map(({ worker }) => ({ name: worker.name, job: worker.job })), this.hourAt(this.now), this.tuning);
+    // After closing, the last shoppers still get served: the first cashier and produce clerk stay until they have gone.
+    if (this.store.walkers().length > 0 && !this.store.isOpen(this.now)) {
+      for (const job of ["cashier", "produce"] as const) {
+        const lead = this.workers.find(({ worker, shift }) => worker.job === job && shift === "on");
+        if (lead) wanted.add(lead.worker.name);
+      }
+    }
+    const first = !this.shiftsStarted;
+    this.shiftsStarted = true;
+    for (const entry of this.workers) {
+      const here = wanted.has(entry.worker.name);
+      if (first) {
+        entry.shift = here ? "on" : "off";
+      } else if (here && entry.shift === "off") {
+        entry.worker.clockIn(this.stockroomEntry(entry.worker), this.now);
+        entry.shift = "on";
+        entry.exit = null;
+      } else if (here && entry.shift === "leaving") {
+        entry.shift = "on";
+      } else if (!here && entry.shift === "on") {
+        entry.worker.clockOut(this.board, this.now);
+        entry.shift = "leaving";
+        entry.leftAt = this.now;
+        entry.exit = this.stockroomEntry(entry.worker);
+        // Out the back the way they came in: they walk to the doors, then are off the floor.
+        entry.worker.walker.path = this.staffRoute(entry.worker.walker.tile, entry.exit) ?? [];
+      }
+    }
   }
 
   /** Tills with a cashier on duty, and places at the produce counter with a clerk on duty. */
   private openStations(): Record<QueueKind, number[]> {
     const till = new Set<number>();
     const produce = new Set<number>();
-    for (const { worker, post } of this.workers) {
-      if (worker.onBreak) continue;
+    for (const { worker, post, shift } of this.workers) {
+      if (worker.onBreak || shift !== "on") continue;
       if (post.at === "till" && worker.job === "cashier") till.add(post.till);
       if (post.at === "produce" && worker.job === "produce") produce.add(post.counter);
     }
@@ -286,12 +350,21 @@ export class Worksite {
   /** Move the site on by `dt` ms. Returns what happened, oldest first. */
   step(dt: number): WorksiteEvent[] {
     this.now += dt;
-    const staff = this.workers.map(({ worker }) => worker);
+    if (this.shifts) this.changeShifts();
+    const staff = this.workers.filter(({ shift }) => shift !== "off").map(({ worker }) => worker);
     this.store.tick(this.board, this.now, dt, this.route, new Crowd([...staff.map((w) => w.walker), ...this.store.walkers()]), this.openStations());
     const planner = (task: Task, worker: Worker): Plan | null => this.store.plan(task, worker, this.route);
     // Rebuilt after the store's turn: people came in and left.
     const everyone = new Crowd([...staff.map((w) => w.walker), ...this.store.walkers()]);
-    for (const worker of staff) {
+    for (const entry of this.workers) {
+      const { worker, shift } = entry;
+      if (shift === "off") continue;
+      if (shift === "leaving") {
+        const arrived = walkAmong(worker.walker, entry.exit ?? worker.walker.tile, dt, this.tuning.msPerTile * worker.profile.walk, everyone, this.staffRoute);
+        // Gone once at the doors, or if the way is blocked for too long.
+        if (arrived || this.now - entry.leftAt > LEAVING_MS) entry.shift = "off";
+        continue;
+      }
       // A brisk colleague wears everyone else out a fifth faster.
       const wear = staff.some((w) => w !== worker && w.has("brisk")) ? 1.2 : 1;
       worker.step(this.now, dt, {
@@ -313,7 +386,9 @@ export class Worksite {
 
   view(): WorksiteView {
     return {
-      workers: this.workers.map(({ worker }) => ({ ...worker.view(), job: worker.job, energy: worker.energy, onBreak: worker.onBreak })),
+      workers: this.workers
+        .filter(({ shift }) => shift !== "off")
+        .map(({ worker }) => ({ ...worker.view(), job: worker.job, energy: worker.energy, onBreak: worker.onBreak })),
       customers: this.store.view(this.now),
       displays: this.store.displayView(),
       stockroom: this.store.stockroom,

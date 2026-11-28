@@ -432,6 +432,20 @@ export class Worker {
     this.rest(now);
   }
 
+  /** Their shift is over: the job in hand comes down and anything they were carrying goes back. */
+  clockOut(board: Board, now: number): void {
+    this.abandon(board, now);
+  }
+
+  /** Their shift starts at `at`: nothing in hand, rested, and a first look at the board due. */
+  clockIn(at: Tile, now: number): void {
+    this.clear();
+    this.carrying = 0;
+    this.energy = 1;
+    Object.assign(this.walker, standingAt(at));
+    this.rest(now);
+  }
+
   private clear(): void {
     this.tasks = [];
     this.started.clear();

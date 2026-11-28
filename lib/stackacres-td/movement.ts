@@ -225,11 +225,16 @@ function stepOnce(grid: Grid, from: Point, dir: Point, distance: number): Point 
   const horizontal = Math.abs(dir.x) > Math.abs(dir.y);
   const forward = horizontal ? { x: Math.sign(dir.x) * distance, y: 0 } : { x: 0, y: Math.sign(dir.y) * distance };
   const assist = CORNER_ASSIST(grid);
+  const lean = horizontal ? dir.y : dir.x;
+  // Never eased the other way: a push that slides one way one frame and is eased back the next shuffles a
+  // pixel to and fro and shakes the view. At worst he stops at the corner until he lets go of the lean.
+  const side = Math.sign(lean);
+  const sides = Math.abs(lean) > 0.25 ? [side] : [-1, 1];
   for (let offset = 1; offset <= assist; offset++) {
-    for (const side of [-1, 1]) {
-      const shifted = horizontal ? { x: from.x, y: from.y + side * offset } : { x: from.x + side * offset, y: from.y };
+    for (const way of sides) {
+      const shifted = horizontal ? { x: from.x, y: from.y + way * offset } : { x: from.x + way * offset, y: from.y };
       if (!fits(shifted) || !fits({ x: shifted.x + forward.x, y: shifted.y + forward.y })) continue;
-      const nudge = Math.min(distance, offset) * side;
+      const nudge = Math.min(distance, offset) * way;
       return horizontal ? { x: from.x, y: from.y + nudge } : { x: from.x + nudge, y: from.y };
     }
   }

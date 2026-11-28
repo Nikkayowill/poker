@@ -34,6 +34,7 @@ export const WEAPONS: Record<string, WeaponDefinition> = {
     reserve: 80,
     reloadDuration: 1.4,
     spread: 0.04,
+    automatic: false,
     pellets: 1,
   },
   smg: {
@@ -47,6 +48,7 @@ export const WEAPONS: Record<string, WeaponDefinition> = {
     reserve: 120,
     reloadDuration: 2,
     spread: 0.1,
+    automatic: true,
     pellets: 1,
   },
   shotgun: {
@@ -60,6 +62,7 @@ export const WEAPONS: Record<string, WeaponDefinition> = {
     reserve: 54,
     reloadDuration: 2.4,
     spread: 0.4,
+    automatic: false,
     pellets: 8,
   },
 };
@@ -241,16 +244,13 @@ export const PLAYER_GLOW = {
 };
 
 /**
- * Aim assist for a thumb on a glass screen. A zombie that is nearly in the
- * sights pulls the aim the rest of the way, more the closer to dead on.
+ * Spread builds while the trigger is held. A burst starts dead accurate, reaches the
+ * weapon's full spread after `shots` rounds, and ends once the trigger has rested `reset` seconds,
+ * which is shorter than the gap between two taps on the pistol.
  */
-export const AIM_ASSIST = {
-  /** Never wider than this either side of the zombie, in radians. */
-  maxCone: 0.2,
-  /** Added to the zombie's radius when working out how wide it looks. */
-  slack: 6,
-  /** Share of the gap to the zombie that is closed when dead on. */
-  pull: 0.65,
+export const SPREAD_BLOOM = {
+  shots: 4,
+  reset: 0.18,
 };
 
 const WALL = 24;

@@ -104,13 +104,15 @@ export interface Poly {
 /** Anything solid: blocks bullets, sight and light, and walkers go round it. */
 export type Wall = Block | Disc | Poly;
 
-export type LightTone = "warm" | "cool" | "red" | "blue";
+/** The pictures the farmstead is dressed with. Each is a file in public/stackstrike/art/world. */
+export type PropArt = "barn" | "farmhouse" | "workshop" | "pine" | "tree" | "bush-a" | "bush-b" | "bush-c" | "well" | "shed" | "bus" | "tractor-left" | "tractor-right" | "stump";
 
-/** A lamp, window or screen that lights the floor. Walls and props block it, so it leaves shadows behind them. */
-export interface Light {
-  pos: Vec;
-  radius: number;
-  tone: LightTone;
+/** A picture standing on the map. It only draws: what blocks is in `Arena.walls`. `x`,`y` is the middle of its base, where it meets the ground. */
+export interface Prop {
+  art: PropArt;
+  x: number;
+  y: number;
+  scale: number;
 }
 
 /** A window in the outer wall. Boards keep zombies out; they tear them off one by one, and the player puts them back. */
@@ -154,10 +156,10 @@ export interface Arena {
   height: number;
   walls: Wall[];
   rooms: Room[];
-  /** Every fixed light. Where none reaches, the floor is as dark as `ambient`. */
-  lights: Light[];
-  /** Light on the floor where no lamp reaches, 0 to 1. */
-  ambient: number;
+  /** The wooden fence, drawn along these. They are also in `walls`: the fence blocks like any wall. */
+  fences?: Rect[];
+  /** Buildings, trees and vehicles, drawn in front of or behind whoever walks past by how far down the map their base is. */
+  props: Prop[];
   /** Where zombies come in: breaches in the outer walls and the far corners of rooms. */
   spawns: Vec[];
   /** Where explosive barrels stand at the start of every wave. */

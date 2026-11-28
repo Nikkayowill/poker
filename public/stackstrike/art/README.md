@@ -1,5 +1,5 @@
-StackStrike art. All drawn by script: smooth, outlined, seen from straight above (no faces).
+StackDead art.
 
-- operative.png, guard.png: scripts/stackstrike-bodies.py. One picture each facing east; the game turns it.
-- gun-*.png: scripts/stackstrike-guns.py, with the gloved hands on them. guns.json holds each grip point.
-- scripts/stackstrike_art.py: the drawing helpers (supersampled, so edges are smooth).
+- people/: the survivor and the zombies, 64 px frames in a nine by four sheet (rows up, left, down, right; column 0 standing, 1 to 8 the walk). Built by art/stackdead/build.py from the LPC generator through the same compositor the StackAcres cast uses. CREDITS.md in that folder names the artists. LPC's own zombie head and wounds are share-alike only, so the skin is LPC's grey-green palette on a licensed head and the blood is added by the script.
+- gun-*.png and guns.json: small side-on pixel guns facing right, drawn by art/stackdead/build.py. guns.json holds each grip and muzzle point.
+- world/: the farm, cut from the StackAcres art by art/stackdead/world.py (buildings, trees, bus, tractor, fence), plus a seamless grass tile and mud decals.

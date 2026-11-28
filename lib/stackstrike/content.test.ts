@@ -14,18 +14,18 @@ describe("arena", () => {
   const doors = ARENA.doors ?? [];
   const buys = ARENA.buys ?? [];
 
-  it("is a building of two rooms in a yard, with windows in both", () => {
-    expect(ARENA.rooms.map((room) => room.id)).toEqual(["west", "east"]);
-    expect(ARENA.startRoom).toBe("west");
-    expect(windows.filter((window) => window.room === "west").length).toBeGreaterThanOrEqual(3);
-    expect(windows.filter((window) => window.room === "east").length).toBeGreaterThanOrEqual(3);
+  it("is a fenced lot in two halves, with a boarded gap in the fence of both", () => {
+    expect(ARENA.rooms.map((room) => room.id)).toEqual(["farm", "field"]);
+    expect(ARENA.startRoom).toBe("farm");
+    expect(windows.filter((window) => window.room === "farm").length).toBeGreaterThanOrEqual(3);
+    expect(windows.filter((window) => window.room === "field").length).toBeGreaterThanOrEqual(3);
   });
 
-  it("keeps the player start, every yard spawn and every wall-buy spot out of the walls", () => {
+  it("keeps the player start, every spawn and every wall-buy spot out of the walls", () => {
     for (const point of [ARENA.playerSpawn, ...ARENA.spawns, ...buys.map((buy) => buy.pos)]) expect(touchesWall(point, 22), `${point.x},${point.y}`).toBe(false);
   });
 
-  it("puts every window in a gap of the outer wall, facing out into the yard", () => {
+  it("puts every window in a gap of the fence, facing out into the country", () => {
     for (const window of windows) {
       const centre = { x: window.rect.x + window.rect.w / 2, y: window.rect.y + window.rect.h / 2 };
       expect(touchesWall(centre, 4), window.id).toBe(false);
@@ -37,7 +37,7 @@ describe("arena", () => {
     }
   });
 
-  it("starts every yard spawn outside the building, in line with its window", () => {
+  it("starts every spawn outside the fence, in line with its window", () => {
     for (const window of windows) {
       for (const { rect } of ARENA.rooms) {
         const inside = window.spawn.x > rect.x && window.spawn.x < rect.x + rect.w && window.spawn.y > rect.y && window.spawn.y < rect.y + rect.h;
@@ -57,9 +57,9 @@ describe("arena", () => {
     }
   });
 
-  it("has a door that is the short way into the east room: shut, the way round through the yard is far longer", () => {
+  it("has a gate that is the short way into the back field: shut, the way round through the country is far longer", () => {
     expect(doors).toHaveLength(1);
-    const at = { x: 1000, y: 500 };
+    const at = { x: 1300, y: 650 };
     const distanceTo = (walls: typeof ARENA.walls): number => {
       const field = buildFlow(buildNavGrid(ARENA, 20, 18, walls), ARENA.playerSpawn);
       return field.dist[Math.floor(at.y / field.grid.cell) * field.grid.cols + Math.floor(at.x / field.grid.cell)];
@@ -76,13 +76,6 @@ describe("arena", () => {
     for (const spot of spots) {
       expect(touchesWall(spot, BARRELS.radius + 18), `${spot.x},${spot.y}`).toBe(false);
       expect(Math.hypot(spot.x - ARENA.playerSpawn.x, spot.y - ARENA.playerSpawn.y), `${spot.x},${spot.y}`).toBeGreaterThan(BARRELS.blastRadius * 0.6);
-    }
-  });
-
-  it("keeps every light on open floor", () => {
-    for (const light of ARENA.lights) {
-      const inside = ARENA.walls.some((wall) => distanceToWall(light.pos.x, light.pos.y, wall) === 0);
-      expect(inside, `${light.pos.x},${light.pos.y}`).toBe(false);
     }
   });
 });
@@ -116,11 +109,11 @@ describe("content tables", () => {
     expect(OPERATORS.vanguard.startingWeapons).toEqual(["pistol"]);
   });
 
-  it("makes every zombie slower than the player, so running away works", () => {
+  it("makes every zombie well slower than the player, so a crowd can be run in a loop", () => {
     const player = OPERATORS.vanguard.moveSpeed;
     for (const def of Object.values(ENEMIES)) {
       for (const difficulty of Object.values(DIFFICULTIES)) {
-        expect(def.moveSpeed * difficulty.speed, `${def.id} on ${difficulty.id}`).toBeLessThan(player);
+        expect(def.moveSpeed * difficulty.speed, `${def.id} on ${difficulty.id}`).toBeLessThan(player * 0.8);
       }
     }
   });
@@ -160,10 +153,10 @@ describe("content tables", () => {
     expect(easy.speed).toBeLessThan(hard.speed);
   });
 
-  it("makes a window take real time to tear and rebuild: six boards, a couple of seconds each", () => {
+  it("lets a window be rebuilt several times faster than one zombie tears it down", () => {
     expect(BARRICADE.boards).toBe(6);
     expect(BARRICADE.tearSeconds).toBeGreaterThan(1);
-    expect(BARRICADE.fixSeconds).toBeLessThan(BARRICADE.tearSeconds);
+    expect(BARRICADE.fixSeconds * 4).toBeLessThan(BARRICADE.tearSeconds);
   });
 
   it("weights the power-ups to sum above zero, with the five Call of Duty ones", () => {

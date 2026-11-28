@@ -1,12 +1,8 @@
-import { AIM_ASSIST, PLAYER_GLOW, SENSE } from "./content";
-import { distance, lineOfSight, segmentWallHit } from "./geometry";
-import type { Arena, EnemyState, Room, Vec, Wall } from "./types";
+import { AIM_ASSIST, SENSE } from "./content";
+import { distance, lineOfSight } from "./geometry";
+import type { EnemyState, Vec, Wall } from "./types";
 
-/**
- * Light and sight shapes. The scene draws the pool of light round the player
- * from these polygons, cut short by walls the same way the sim's line of sight
- * is, so what is drawn and what counts as lit agree.
- */
+/** Aiming and awareness helpers: aim assist, and which zombies are near enough to point an arrow at. */
 
 /** Shortest signed angle from `from` to `to`, in -PI..PI. */
 export function angleDiff(from: number, to: number): number {
@@ -14,42 +10,6 @@ export function angleDiff(from: number, to: number): number {
   if (diff > Math.PI) diff -= Math.PI * 2;
   if (diff < -Math.PI) diff += Math.PI * 2;
   return diff;
-}
-
-function castRay(origin: Vec, angle: number, range: number, walls: readonly Wall[]): Vec {
-  const end = { x: origin.x + Math.cos(angle) * range, y: origin.y + Math.sin(angle) * range };
-  let nearest = 1;
-  for (const wall of walls) {
-    const t = segmentWallHit(origin, end, wall);
-    if (t !== null && t < nearest) nearest = t;
-  }
-  return { x: origin.x + (end.x - origin.x) * nearest, y: origin.y + (end.y - origin.y) * nearest };
-}
-
-/** A full circle of sight around the origin, cut short by walls. */
-export function glowPolygon(origin: Vec, walls: readonly Wall[], radius: number = PLAYER_GLOW.radius, rays = 32): Vec[] {
-  const points: Vec[] = [];
-  for (let n = 0; n < rays; n += 1) {
-    points.push(castRay(origin, (n / rays) * Math.PI * 2, radius, walls));
-  }
-  return points;
-}
-
-/** The room a point is in, or the nearest one when it stands in a doorway. */
-export function roomAt(arena: Arena, point: Vec): Room | null {
-  let best: Room | null = null;
-  let bestDistance = Infinity;
-  for (const room of arena.rooms) {
-    const { x, y, w, h } = room.rect;
-    const dx = Math.max(x - point.x, 0, point.x - (x + w));
-    const dy = Math.max(y - point.y, 0, point.y - (y + h));
-    const dist = Math.hypot(dx, dy);
-    if (dist < bestDistance) {
-      best = room;
-      bestDistance = dist;
-    }
-  }
-  return best;
 }
 
 /**
@@ -82,9 +42,8 @@ export function assistAim(
 }
 
 /**
- * The zombies the player can make out: everyone within `SENSE.range`, walls or
- * no walls. They are fully clear when close and fade toward the edge of the
- * range, and anyone farther off is not shown at all until the player gets closer.
+ * The zombies near enough to matter: everyone within `SENSE.range`. The scene points an arrow at the ones just
+ * off screen, stronger the closer they are.
  */
 export function sensedEnemies(player: Vec, enemies: readonly EnemyState[]): { enemy: EnemyState; strength: number }[] {
   const out: { enemy: EnemyState; strength: number }[] = [];

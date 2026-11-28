@@ -95,6 +95,8 @@ export const AMBIENCE_CUES = [
   "straw-rustle",
   "windmill-creak",
   "gate-creak",
+  // Indoors, in the grocery: the fridges cycling on and off.
+  "fridge-hum",
 ] as const;
 export type AmbienceCueName = (typeof AMBIENCE_CUES)[number];
 
@@ -261,4 +263,47 @@ export function rollGapMs(cue: { minGapMs: number; maxGapMs: number }, random: (
  */
 export function riverBedGain(unlocked: boolean): number {
   return unlocked ? 0.32 : 0;
+}
+
+/**
+ * Where the listener is standing, as far as sound goes. Outdoors is the whole map (the Homestead, the Town
+ * Square, the Far Field); each building has its own room.
+ */
+export type SoundRoom = "outdoors" | "house" | "barn" | "workshop" | "grocery";
+
+const ROOMS: Readonly<Record<string, SoundRoom>> = {
+  farmhouse: "house",
+  barn: "barn",
+  workshop: "workshop",
+  grocery: "grocery",
+};
+
+/** The room an area is: its own for a building, outdoors for anywhere else. */
+export function roomOf(area: string): SoundRoom {
+  return ROOMS[area] ?? "outdoors";
+}
+
+/** Shut inside, none of the outdoor beds (water, insects) reach the listener. */
+export function roomMix(room: SoundRoom, tod: AmbienceTimeOfDay): AmbienceMix {
+  return room === "outdoors" ? ambienceMix(tod) : SILENT;
+}
+
+/**
+ * The cues for a room. Outdoors is the farm's own table. Indoors none of the birds, crickets, frogs or creaks
+ * come through the walls; the grocery has its fridges instead, a hum that swells and fades now and then.
+ */
+export function roomCues(room: SoundRoom, tod: AmbienceTimeOfDay): AmbienceCue[] {
+  if (room === "outdoors") return ambienceCues(tod);
+  if (room === "grocery") return [{ cue: "fridge-hum", minGapMs: 14_000, maxGapMs: 32_000, gain: 0.5 }];
+  return [];
+}
+
+/** The river is only heard outdoors. */
+export function roomRiverGain(room: SoundRoom, unlocked: boolean): number {
+  return room === "outdoors" ? riverBedGain(unlocked) : 0;
+}
+
+/** Animals are heard outdoors and in the barn, where they live. */
+export function roomHearsLivestock(room: SoundRoom): boolean {
+  return room === "outdoors" || room === "barn";
 }

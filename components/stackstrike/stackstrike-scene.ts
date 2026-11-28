@@ -1,9 +1,9 @@
 import * as Phaser from "phaser";
 import { ARENA, BARRELS, BARRICADE, PICKUPS, PLAYER_GLOW, SENSE } from "@/lib/stackstrike/content";
 import { StackStrikeAudio } from "./stackstrike-audio";
-import { recordAim, releaseShot, type AimSample } from "@/lib/stackstrike/aim";
+import { aimToward, leadPoint, newTrigger, readTrigger, shotFired, targetUnder, updateLock, type Lock, type Target } from "@/lib/stackstrike/aim";
 import { PLAYER_STRIDE, playerStep, readStrain, StepCounter, cuesFor, type Cue, type CueContext } from "@/lib/stackstrike/audio";
-import { isDisc, isPoly, lineOfSight, segmentWallHit } from "@/lib/stackstrike/geometry";
+import { isDisc, isPoly, lineOfSight } from "@/lib/stackstrike/geometry";
 import { applyRun, loadProgress, saveProgress, type Progress, type RunResult } from "@/lib/stackstrike/progress";
 import {
   accuracy,
@@ -20,7 +20,7 @@ import {
 } from "@/lib/stackstrike/sim";
 import type { DifficultyId, EnemyState, Light, LightTone, PickupKind, PlayerInput, SimEvent, SimState } from "@/lib/stackstrike/types";
 import { ARM_PX, bodyToWorld, FISTS, GUN_ART, handOffset, handsOnGun, pixelScale, segmentBetween, SHOULDERS, solveArm, walkSway, type Pt as BodyPt } from "@/lib/stackstrike/sprites";
-import { angleDiff, assistAim, glowPolygon, roomAt, sensedEnemies } from "@/lib/stackstrike/vision";
+import { glowPolygon, roomAt, sensedEnemies } from "@/lib/stackstrike/vision";
 import { isHoundRound } from "@/lib/stackstrike/waves";
 
 /**
@@ -30,11 +30,11 @@ import { isHoundRound } from "@/lib/stackstrike/waves";
  * exist.
  *
  * Built for a phone held sideways, laid out like StackAcres: fixed controls in
- * the bottom corners. Left thumb: a move stick. Right thumb: an aim pad that
- * points the gun and its red laser sight. Drag to aim, let go to fire (along the
- * aim from just before the lift, since a thumb rolls as it leaves the glass);
- * slide back to the middle first to cancel. A tap aims where it lands and fires.
- * Resting a thumb on the pad never fires. Reload and the weapon button sit around it.
+ * the bottom corners. Left thumb: a move stick. Right thumb: the rest of the screen
+ * is the trigger. Touch where you want to shoot and the gun fires from the player toward that
+ * spot; hold and slide to keep firing and aiming (an automatic gun sprays, any other fires once
+ * per tap). A thumb that lands on a zombie locks on to it. The reload and
+ * weapon buttons sit in the bottom right corner and win over a touch that lands on them.
  * There is no hide button: pressing into a corner is hiding. Desktop is the
  * same game with WASD, mouse, R and 1-3.
  *
@@ -45,7 +45,7 @@ import { isHoundRound } from "@/lib/stackstrike/waves";
  * points on guns, ammo and a door. Power-ups drop and sit for a while. Zombies
  * within sensing range are drawn glowing green over the dark, through walls,
  * fading toward the edge of the range; near ones just off screen get an arrow
- * on the edge. The laser is draw-only.
+ * on the edge.
  *
  * The canvas is drawn at device resolution, so every screen size below is in
  * device pixels: `u` is one CSS pixel's worth.
@@ -83,7 +83,7 @@ const COLORS = {
   playerShot: 0xffe066,
   enemyShot: 0xff5d5d,
   beamTint: 0xffd98a,
-  laser: 0xff3b3b,
+  lock: 0xff3b3b,
   door: 0x4a3a22,
   doorEdge: 0xd9a441,
   hud: "#e6edf3",
@@ -117,34 +117,28 @@ const DARK_SCALE = 0.5;
 const STICK_RADIUS = 54;
 /** How big the knob is drawn. Small and faint: the thumb is the control, the glass only hints where. */
 const KNOB_RADIUS = 15;
-/** The aim pad is a little bigger than the move stick: the same thumb travel turns the gun through a smaller angle. */
-const AIM_RADIUS = 70;
-/** A thumb landing within this many pad radii of a pad uses the pad; farther out it floats from where it landed. */
+/** How far the reload and weapon buttons sit above the bottom corner, so they clear the thumb. */
+const BUTTON_RISE = 70;
+/** A thumb landing within this many stick radii of the move stick's base uses the base; farther out it floats from where it landed. */
 const PAD_GRAB = 1.5;
-/** Thumb offsets inside this share of the pad radius are ignored, so a resting thumb does not wobble the gun. */
-const AIM_DEADZONE = 0.16;
-/** How quickly the gun settles on where the thumb points, per second. Higher is snappier, lower is smoother. */
-const AIM_SMOOTHING = 26;
-/** The thumb's own jitter is averaged out: this share of the way to the new position each step. */
-const THUMB_FILTER = 0.55;
+/** A thumb this close (CSS pixels) to the player on screen gives no direction, so the gun keeps its aim. */
+const AIM_MIN_REACH = 30;
+/** A touch this close (CSS pixels) to a zombie's edge counts as on it, since a thumb covers what it shoots at. */
+const LOCK_SLACK = 20;
+/** A locked thumb that slides this far (CSS pixels) lets go of its zombie. */
+const LOCK_BREAK = 28;
+/** How much of each step's change a zombie's measured speed takes up, so a shove does not read as a sprint. */
+const VELOCITY_BLEND = 0.25;
 const BUTTON_RADIUS = 30;
 /** The pause button is small to look at and generous to hit. */
 const PAUSE_RADIUS = 24;
 /** Buttons are drawn smaller than they are to touch. */
 const BUTTON_DRAW_RADIUS = 18;
-/** A thumb has to move this far (CSS pixels) from where it landed before it counts as a drag. */
-const DRAG_SLOP = 10;
-/** A touch on the aim pad this short, with no drag, is a tap: one shot. */
-const TAP_MS = 260;
-/** A tap keeps asking to fire this long, so the weapon's cooldown cannot swallow it. */
-const FIRE_BUFFER_SECONDS = 0.1;
 const MAX_FRAME_SECONDS = 0.1;
 const RESTART_LOCKOUT_MS = 700;
 /** World units the phone view fits top to bottom: a whole room, so everyone in it is on screen. */
 const PHONE_VIEW_HEIGHT = 500;
 const CAMERA_FOLLOW_RATE = 12;
-/** How far the laser sight reaches, in world units. */
-const LASER_RANGE = 520;
 /** Floor of the room the player is in is lit this much, so the layout can be read. */
 const ROOM_LIGHT = 0.12;
 /** Rings a lamp's pool is drawn in, outermost first, each clearing a little more of the dark. */
@@ -163,26 +157,23 @@ interface Particle {
   size: number;
 }
 
-/** A thumb on the move stick or the aim pad. */
+/** A thumb on the move stick. */
 interface Pad {
   id: number;
   originX: number;
   originY: number;
   x: number;
   y: number;
-  /** The thumb's position with its jitter averaged out. This is what aims. */
-  fx: number;
-  fy: number;
-  downAt: number;
-  /** Where the thumb first landed. A tap is judged from here, not from the pad's centre. */
-  downX: number;
-  downY: number;
-  /** Moved well away from where it landed: it is aiming, not tapping. */
-  dragged: boolean;
   /** Started on the pad's fixed base, rather than floating from where it landed. */
   fixed: boolean;
-  /** Where the gun pointed over the last few frames, so a lift can fire from before the thumb rolled off. */
-  history: AimSample[];
+}
+
+/** A thumb on the right half of the screen: the trigger. */
+interface FireTouch {
+  id: number;
+  x: number;
+  y: number;
+  lock: Lock | null;
 }
 
 interface Point {
@@ -199,7 +190,6 @@ interface Layout {
   height: number;
   insets: Insets;
   moveHome: Point;
-  aimHome: Point;
   pauseHome: Point;
   buttons: Record<ButtonName, Point>;
 }
@@ -221,7 +211,6 @@ export class StackStrikeScene extends Phaser.Scene {
     height: 0,
     insets: { top: 0, right: 0, bottom: 0, left: 0 },
     moveHome: { x: 0, y: 0 },
-    aimHome: { x: 0, y: 0 },
     pauseHome: { x: 0, y: 0 },
     buttons: { reload: { x: 0, y: 0 }, swap: { x: 0, y: 0 }, use: { x: 0, y: 0 } },
   };
@@ -276,11 +265,14 @@ export class StackStrikeScene extends Phaser.Scene {
   /** What the use control would do right now, worked out once a frame. */
   private nearby: Interaction | null = null;
   private moveStick: Pad | null = null;
-  private aimPad: Pad | null = null;
-  /** Where the gun and the laser point. Stays where the thumb left it. */
+  private fireTouch: FireTouch | null = null;
+  /** A tap on the screen that was over before the next step ran. */
+  private fireTapped = false;
+  private trigger = newTrigger();
+  /** Where the gun points. Stays where the thumb left it. */
   private aimAngle = 0;
-  /** Seconds a tap on the aim pad still asks to fire. */
-  private fireBuffer = 0;
+  /** How fast each zombie is moving, measured between steps, so a shot can lead it. */
+  private motion = new Map<number, { x: number; y: number; vx: number; vy: number }>();
   private hint = { text: "", left: 0 };
   /** `?fps` in the address shows the frame rate, for checking a real phone. */
   private showFps = typeof window !== "undefined" && new URLSearchParams(window.location.search).has("fps");
@@ -430,7 +422,7 @@ export class StackStrikeScene extends Phaser.Scene {
   private showFirstRunHint(): void {
     if (this.progress.runs > 0) return;
     this.banner = {
-      text: this.touch ? "LEFT THUMB MOVES · RIGHT THUMB AIMS, LET GO TO FIRE\nHOLD USE AT A WINDOW TO REBUILD IT" : "WASD MOVES · MOUSE AIMS · CLICK FIRES\nHOLD E AT A WINDOW TO REBUILD IT",
+      text: this.touch ? "LEFT THUMB MOVES · RIGHT THUMB: TOUCH WHERE YOU WANT TO SHOOT\nHOLD USE AT A WINDOW TO REBUILD IT" : "WASD MOVES · MOUSE AIMS · CLICK FIRES\nHOLD E AT A WINDOW TO REBUILD IT",
       left: 3,
       size: 16,
     };
@@ -449,7 +441,7 @@ export class StackStrikeScene extends Phaser.Scene {
     this.accumulator = 0;
     if (paused) {
       this.moveStick = null;
-      this.aimPad = null;
+      this.fireTouch = null;
     }
   }
 
@@ -461,8 +453,8 @@ export class StackStrikeScene extends Phaser.Scene {
     this.accumulator = 0;
     if (on) {
       this.moveStick = null;
-      this.aimPad = null;
-      this.fireBuffer = 0;
+      this.fireTouch = null;
+      this.trigger = newTrigger();
       this.drawHud();
     }
   }
@@ -473,11 +465,16 @@ export class StackStrikeScene extends Phaser.Scene {
     return { x: buttons[name].x / u, y: buttons[name].y / u };
   }
 
-  /** Where a pad's fixed base sits, in CSS pixels. For tests. */
-  padCentre(which: "move" | "aim"): Point {
-    const { moveHome, aimHome, u } = this.layoutNow;
-    const home = which === "move" ? moveHome : aimHome;
-    return { x: home.x / u, y: home.y / u };
+  /** Where the move stick's fixed base sits, in CSS pixels. For tests. */
+  moveStickCentre(): Point {
+    const { moveHome, u } = this.layoutNow;
+    return { x: moveHome.x / u, y: moveHome.y / u };
+  }
+
+  /** Where the player is on screen, in CSS pixels. A touch aims from here. For tests. */
+  playerScreenCentre(): Point {
+    const at = this.worldToScreen(this.sim.player.pos.x, this.sim.player.pos.y);
+    return { x: at.x / this.layoutNow.u, y: at.y / this.layoutNow.u };
   }
 
   update(_time: number, deltaMs: number): void {
@@ -495,7 +492,9 @@ export class StackStrikeScene extends Phaser.Scene {
       this.selectQueued = null;
       const before = this.sim.status;
       step(this.sim, input);
+      this.trackMotion();
       for (const event of this.sim.events) {
+        if (event.type === "shot") shotFired(this.trigger);
         this.react(event);
         this.hear(this.cueContext(), event);
       }
@@ -508,7 +507,6 @@ export class StackStrikeScene extends Phaser.Scene {
     }
 
     this.updateAudio(frame);
-    this.fireBuffer = Math.max(0, this.fireBuffer - frame);
     this.flash = Math.max(0, this.flash - frame);
     if (this.hint.left > 0) this.hint.left -= frame;
     this.updateParticles(frame);
@@ -618,86 +616,49 @@ export class StackStrikeScene extends Phaser.Scene {
         return;
       }
 
-      // A thumb near a pad's base uses the pad as drawn; one farther out floats from where it landed.
-      const { moveHome, aimHome, u } = this.layoutNow;
-      const left = pointer.x < this.scale.width / 2;
-      const home = left ? moveHome : aimHome;
-      const near = Math.hypot(pointer.x - home.x, pointer.y - home.y) <= (left ? STICK_RADIUS : AIM_RADIUS) * PAD_GRAB * u;
-      const pad: Pad = {
-        id: pointer.id,
-        originX: near ? home.x : pointer.x,
-        originY: near ? home.y : pointer.y,
-        x: pointer.x,
-        y: pointer.y,
-        fx: pointer.x,
-        fy: pointer.y,
-        downAt: this.time.now,
-        downX: pointer.x,
-        downY: pointer.y,
-        dragged: false,
-        fixed: near,
-        history: [],
-      };
-      if (left) {
-        if (!this.moveStick) this.moveStick = pad;
-      } else if (!this.aimPad) {
-        this.aimPad = pad;
-        // A tap on the pad aims where it landed, so a tap off-centre shoots that way.
-        this.aimFromPad(pad);
-        this.sampleThumb(pad, pointer);
+      // The left half is the move stick: a thumb near its base uses the base as drawn, one farther out floats from where it landed.
+      if (pointer.x < this.scale.width / 2) {
+        if (this.moveStick) return;
+        const { moveHome, u } = this.layoutNow;
+        const near = Math.hypot(pointer.x - moveHome.x, pointer.y - moveHome.y) <= STICK_RADIUS * PAD_GRAB * u;
+        this.moveStick = {
+          id: pointer.id,
+          originX: near ? moveHome.x : pointer.x,
+          originY: near ? moveHome.y : pointer.y,
+          x: pointer.x,
+          y: pointer.y,
+          fixed: near,
+        };
+        return;
+      }
+
+      // The right half is the trigger, aimed at the touch.
+      if (!this.fireTouch) {
+        this.fireTouch = { id: pointer.id, x: pointer.x, y: pointer.y, lock: null };
+        // Aimed now, not on the next step: a quick tap can be over before one runs.
+        this.aimFromTouch(this.fireTouch);
+        this.fireTapped = true;
       }
     });
 
     this.input.on("pointermove", (pointer: Phaser.Input.Pointer) => {
-      for (const pad of [this.moveStick, this.aimPad]) {
-        if (pad?.id === pointer.id) {
-          pad.x = pointer.x;
-          pad.y = pointer.y;
-          // Judged here, not on the next step, so a flick that is over within a frame still counts as aiming.
-          if (Math.hypot(pad.x - pad.downX, pad.y - pad.downY) > DRAG_SLOP * this.layoutNow.u) pad.dragged = true;
-          if (pad === this.aimPad) this.sampleThumb(pad, pointer);
-        }
+      if (this.moveStick?.id === pointer.id) {
+        this.moveStick.x = pointer.x;
+        this.moveStick.y = pointer.y;
+      }
+      if (this.fireTouch?.id === pointer.id) {
+        this.fireTouch.x = pointer.x;
+        this.fireTouch.y = pointer.y;
       }
     });
 
     const release = (pointer: Phaser.Input.Pointer): void => {
       if (this.usePointer === pointer.id) this.usePointer = null;
       if (this.moveStick?.id === pointer.id) this.moveStick = null;
-      if (this.aimPad?.id === pointer.id) {
-        if (this.aimPad.dragged) {
-          // Letting go of an aimed thumb shoots, along the aim from just before the lift (the thumb
-          // rolls as it leaves the glass). Slid back to the middle, it is a cancel.
-          const end = this.padVector(this.aimPad, AIM_RADIUS);
-          const shot = releaseShot(this.aimPad.history, pointer.event?.timeStamp ?? performance.now(), {
-            angle: Math.atan2(end.y, end.x),
-            reach: Math.hypot(end.x, end.y),
-          });
-          if (shot) {
-            this.aimAngle = shot.angle;
-            this.fireBuffer = FIRE_BUFFER_SECONDS;
-          }
-        } else if (this.time.now - this.aimPad.downAt <= TAP_MS) {
-          // A quick touch that never dragged is a tap: fire once, where it landed.
-          this.fireBuffer = FIRE_BUFFER_SECONDS;
-        }
-        this.aimPad = null;
-      }
+      if (this.fireTouch?.id === pointer.id) this.fireTouch = null;
     };
     this.input.on("pointerup", release);
     this.input.on("pointerupoutside", release);
-  }
-
-  /**
-   * Remembers where the thumb was and when, stamped by the browser when the touch happened
-   * rather than when a frame got round to it, so a slow frame cannot smear the lift-off lookback.
-   */
-  private sampleThumb(pad: Pad, pointer: Phaser.Input.Pointer): void {
-    const vector = this.padVector(pad, AIM_RADIUS);
-    recordAim(pad.history, {
-      at: pointer.event?.timeStamp ?? performance.now(),
-      angle: Math.atan2(vector.y, vector.x),
-      reach: Math.hypot(vector.x, vector.y),
-    });
   }
 
   private pressButton(name: ButtonName, pointerId: number): void {
@@ -716,11 +677,11 @@ export class StackStrikeScene extends Phaser.Scene {
     }
   }
 
-  private padVector(pad: Pad | null, radiusCss: number = STICK_RADIUS, filtered = false): Point {
+  private padVector(pad: Pad | null): Point {
     if (!pad) return { x: 0, y: 0 };
-    const radius = radiusCss * this.layoutNow.u;
-    const dx = ((filtered ? pad.fx : pad.x) - pad.originX) / radius;
-    const dy = ((filtered ? pad.fy : pad.y) - pad.originY) / radius;
+    const radius = STICK_RADIUS * this.layoutNow.u;
+    const dx = (pad.x - pad.originX) / radius;
+    const dy = (pad.y - pad.originY) / radius;
     const length = Math.hypot(dx, dy);
     return length > 1 ? { x: dx / length, y: dy / length } : { x: dx, y: dy };
   }
@@ -732,29 +693,23 @@ export class StackStrikeScene extends Phaser.Scene {
     if (this.moveStick) move = this.padVector(this.moveStick);
 
     const player = this.sim.player;
-    let fire = this.fireBuffer > 0;
+    let held = this.fireTapped;
+    this.fireTapped = false;
 
-    if (this.aimPad) {
-      // The gun and the laser follow the thumb wherever it is on the pad, eased so a shaky thumb does not shake the gun.
-      this.aimPad.fx += (this.aimPad.x - this.aimPad.fx) * THUMB_FILTER;
-      this.aimPad.fy += (this.aimPad.y - this.aimPad.fy) * THUMB_FILTER;
-      this.aimFromPad(this.aimPad, false);
-      const slop = DRAG_SLOP * this.layoutNow.u;
-      if (Math.hypot(this.aimPad.x - this.aimPad.downX, this.aimPad.y - this.aimPad.downY) > slop) {
-        this.aimPad.dragged = true;
-      }
+    if (this.fireTouch) {
+      this.aimFromTouch(this.fireTouch);
+      held = true;
     } else if (!this.touch) {
       const pointer = this.input.mousePointer;
       const world = this.screenToWorld(pointer.x, pointer.y);
       this.aimAngle = Math.atan2(world.y - player.pos.y, world.x - player.pos.x);
-      fire = fire || pointer.leftButtonDown();
+      held = held || pointer.leftButtonDown();
     }
 
-    // A thumb that is nearly right is helped the rest of the way. The laser and the shot both use it.
-    const aim = this.assistedAim();
+    const fire = readTrigger(this.trigger, held, currentWeapon(this.sim).automatic, STEP_SECONDS);
     return {
       move,
-      aim,
+      aim: this.aimAngle,
       fire,
       reload: this.reloadQueued,
       interact: key("E") + key("F") > 0 || this.usePointer !== null || this.useQueued,
@@ -763,27 +718,52 @@ export class StackStrikeScene extends Phaser.Scene {
   }
 
   /**
-   * Turns the gun toward where the thumb is, unless it is on the pad's centre.
-   * `snap` jumps straight there (a tap), otherwise the gun eases round.
+   * Points the gun where the thumb is: at the zombie it is locked on to (led, since bullets take time to arrive),
+   * otherwise at the spot it is touching.
    */
-  private aimFromPad(pad: Pad, snap = true): void {
-    const vector = this.padVector(pad, AIM_RADIUS, !snap);
-    if (Math.hypot(vector.x, vector.y) <= AIM_DEADZONE) return;
-    const wanted = Math.atan2(vector.y, vector.x);
-    if (snap) {
-      this.aimAngle = wanted;
+  private aimFromTouch(touch: FireTouch): void {
+    const { player, walls } = this.sim;
+    const { u } = this.layoutNow;
+    const thumb = { x: touch.x, y: touch.y };
+    const targets = this.targets();
+    const over = targetUnder(this.screenToWorld(touch.x, touch.y), targets, (LOCK_SLACK * u) / this.zoom, player.pos, walls);
+    touch.lock = updateLock(touch.lock, thumb, over, targets, (target) => lineOfSight(player.pos, target.pos, walls), LOCK_BREAK * u);
+    const locked = touch.lock ? targets.find((target) => target.id === touch.lock?.id) : undefined;
+    if (locked) {
+      const at = leadPoint(player.pos, locked, currentWeapon(this.sim).projectileSpeed);
+      this.aimAngle = Math.atan2(at.y - player.pos.y, at.x - player.pos.x);
       return;
     }
-    const blend = 1 - Math.exp(-AIM_SMOOTHING * STEP_SECONDS);
-    this.aimAngle += angleDiff(this.aimAngle, wanted) * blend;
+    const me = this.worldToScreen(player.pos.x, player.pos.y);
+    this.aimAngle = aimToward(me, thumb, AIM_MIN_REACH * u, this.aimAngle);
   }
 
-  /** The thumb's aim, pulled onto a visible enemy that is nearly in the sights. */
-  private assistedAim(): number {
-    if (!this.touch) return this.aimAngle;
-    const { player, enemies } = this.sim;
-    const targets = enemies.map((enemy) => ({ pos: enemy.pos, radius: enemyDef(enemy.defId).radius }));
-    return assistAim(this.aimAngle, player.pos, targets, this.sim.walls, Math.min(currentWeapon(this.sim).range, LASER_RANGE));
+  /** Every zombie as aiming sees it. */
+  private targets(): Target[] {
+    return this.sim.enemies.map((enemy) => {
+      const seen = this.motion.get(enemy.id);
+      return { id: enemy.id, pos: enemy.pos, radius: enemyDef(enemy.defId).radius, vel: { x: seen?.vx ?? 0, y: seen?.vy ?? 0 } };
+    });
+  }
+
+  /** After a step: how far each zombie moved, as a speed, kept smooth. Zombies that are gone are forgotten. */
+  private trackMotion(): void {
+    const live = new Set<number>();
+    for (const enemy of this.sim.enemies) {
+      live.add(enemy.id);
+      const before = this.motion.get(enemy.id);
+      if (!before) {
+        this.motion.set(enemy.id, { x: enemy.pos.x, y: enemy.pos.y, vx: 0, vy: 0 });
+        continue;
+      }
+      const vx = (enemy.pos.x - before.x) / STEP_SECONDS;
+      const vy = (enemy.pos.y - before.y) / STEP_SECONDS;
+      before.vx += (vx - before.vx) * VELOCITY_BLEND;
+      before.vy += (vy - before.vy) * VELOCITY_BLEND;
+      before.x = enemy.pos.x;
+      before.y = enemy.pos.y;
+    }
+    for (const id of this.motion.keys()) if (!live.has(id)) this.motion.delete(id);
   }
 
   private cycleWeapon(direction: number): void {
@@ -823,7 +803,10 @@ export class StackStrikeScene extends Phaser.Scene {
     this.lastPlayerPos = null;
     this.lastWeapon = this.sim.player.weaponIndex;
     this.aimAngle = 0;
-    this.fireBuffer = 0;
+    this.fireTouch = null;
+    this.fireTapped = false;
+    this.trigger = newTrigger();
+    this.motion.clear();
     this.usePointer = null;
     this.useQueued = false;
     this.hint.left = 0;
@@ -1041,12 +1024,11 @@ export class StackStrikeScene extends Phaser.Scene {
       height,
       insets,
       moveHome: { x: insets.left + 100 * u, y: padY },
-      aimHome: { x: right - 104 * u, y: padY },
       pauseHome: { x: right - 22 * u, y: insets.top + 86 * u },
       buttons: {
-        reload: { x: right - 46 * u, y: padY - (AIM_RADIUS + 46) * u },
-        swap: { x: right - 130 * u, y: padY - (AIM_RADIUS + 50) * u },
-        use: { x: right - 130 * u, y: padY - (AIM_RADIUS + 50) * u - 74 * u },
+        reload: { x: right - 46 * u, y: padY - (BUTTON_RISE + 46) * u },
+        swap: { x: right - 130 * u, y: padY - (BUTTON_RISE + 50) * u },
+        use: { x: right - 130 * u, y: padY - (BUTTON_RISE + 50) * u - 74 * u },
       },
     };
 
@@ -1509,7 +1491,6 @@ export class StackStrikeScene extends Phaser.Scene {
     erase(glow, 0.85);
     erase(glowPolygon(player.pos, this.sim.walls, PLAYER_GLOW.radius * 0.5), 0.9);
 
-    this.drawLaser();
   }
 
   /**
@@ -1547,42 +1528,6 @@ export class StackStrikeScene extends Phaser.Scene {
       this.tint.fillPoints(shapes.edge.map((p) => this.worldToScreen(p.x, p.y)), true);
       this.tint.fillPoints(shapes.core.map((p) => this.worldToScreen(p.x, p.y)), true);
     }
-  }
-
-  /**
-   * A laser sight, so the player can see where a shot will go on a dark map.
-   * It is drawn over the darkness and only on this screen: the sim never reads
-   * it, so no enemy can see it. Stops at the first wall.
-   */
-  private drawLaser(): void {
-    const { player } = this.sim;
-    if (this.sim.status !== "playing") return;
-    const reach = Math.min(currentWeapon(this.sim).range, LASER_RANGE);
-    const from = {
-      x: player.pos.x + Math.cos(player.aim) * (player.radius + 4),
-      y: player.pos.y + Math.sin(player.aim) * (player.radius + 4),
-    };
-    const far = { x: player.pos.x + Math.cos(player.aim) * reach, y: player.pos.y + Math.sin(player.aim) * reach };
-    let nearest = 1;
-    for (const wall of this.sim.walls) {
-      const t = segmentWallHit(from, far, wall);
-      if (t !== null && t < nearest) nearest = t;
-    }
-    const end = { x: from.x + (far.x - from.x) * nearest, y: from.y + (far.y - from.y) * nearest };
-
-    const { u } = this.layoutNow;
-    const a = this.worldToScreen(from.x, from.y);
-    const b = this.worldToScreen(end.x, end.y);
-    const g = this.tint;
-    // Brightest at the gun, fading toward the far end, in three steps.
-    for (let n = 0; n < 3; n += 1) {
-      const t0 = n / 3;
-      const t1 = (n + 1) / 3;
-      g.lineStyle(1.6 * u, COLORS.laser, 0.8 - n * 0.22);
-      g.lineBetween(a.x + (b.x - a.x) * t0, a.y + (b.y - a.y) * t0, a.x + (b.x - a.x) * t1, a.y + (b.y - a.y) * t1);
-    }
-    g.fillStyle(COLORS.laser, nearest < 1 ? 0.95 : 0.5);
-    g.fillCircle(b.x, b.y, (nearest < 1 ? 3 : 2) * u);
   }
 
   private drawHud(): void {
@@ -1668,15 +1613,12 @@ export class StackStrikeScene extends Phaser.Scene {
     for (const label of Object.values(this.buttonLabels)) label.setVisible(showControls);
     if (!showControls) return;
 
-    this.drawPad(g, this.layoutNow.moveHome, this.moveStick?.fixed ? this.moveStick : null, "move");
-    this.drawPad(g, this.layoutNow.aimHome, this.aimPad?.fixed ? this.aimPad : null, "aim");
+    this.drawPad(g, this.layoutNow.moveHome, this.moveStick?.fixed ? this.moveStick : null);
     // A thumb that landed off the base gets its own floating pad.
     if (this.moveStick && !this.moveStick.fixed) {
-      this.drawPad(g, { x: this.moveStick.originX, y: this.moveStick.originY }, this.moveStick, "move");
+      this.drawPad(g, { x: this.moveStick.originX, y: this.moveStick.originY }, this.moveStick);
     }
-    if (this.aimPad && !this.aimPad.fixed) {
-      this.drawPad(g, { x: this.aimPad.originX, y: this.aimPad.originY }, this.aimPad, "aim");
-    }
+    this.drawTouch(g);
 
     const canSwap = this.sim.player.weaponIds.length > 1;
     this.buttonLabels.swap.setText(weapon.name.toUpperCase()).setVisible(canSwap);
@@ -1783,27 +1725,35 @@ export class StackStrikeScene extends Phaser.Scene {
     for (const pickup of this.sim.pickups) point(pickup.pos, PICKUP_COLORS[pickup.kind], 0.9);
   }
 
-  /**
-   * A pad's base ring and knob, kept faint so the map shows through. Idle, it is a
-   * thin ring and a dot; held, it brightens. The aim dot rests toward where the gun points.
-   */
-  private drawPad(g: Phaser.GameObjects.Graphics, home: Point, pad: Pad | null, kind: "move" | "aim"): void {
+  /** The move stick's base ring and knob, kept faint so the map shows through. Idle, it is a thin ring and a dot; held, it brightens. */
+  private drawPad(g: Phaser.GameObjects.Graphics, home: Point, pad: Pad | null): void {
     const { u } = this.layoutNow;
     const held = pad !== null;
-    const radius = kind === "aim" ? AIM_RADIUS : STICK_RADIUS;
-    const rest = kind === "aim" ? { x: Math.cos(this.aimAngle) * 0.5, y: Math.sin(this.aimAngle) * 0.5 } : { x: 0, y: 0 };
-    const vector = held ? this.padVector(pad, radius) : rest;
+    const vector = this.padVector(pad);
     g.lineStyle(1.5 * u, 0xffffff, held ? 0.4 : 0.16);
-    g.strokeCircle(home.x, home.y, radius * u);
+    g.strokeCircle(home.x, home.y, STICK_RADIUS * u);
 
-    const kx = home.x + vector.x * radius * u;
-    const ky = home.y + vector.y * radius * u;
-    const tint = kind === "aim" ? COLORS.laser : 0xffffff;
-    g.fillStyle(tint, held ? 0.5 : 0.22);
+    const kx = home.x + vector.x * STICK_RADIUS * u;
+    const ky = home.y + vector.y * STICK_RADIUS * u;
+    g.fillStyle(0xffffff, held ? 0.5 : 0.22);
     g.fillCircle(kx, ky, (held ? KNOB_RADIUS : KNOB_RADIUS * 0.45) * u);
     if (held) {
       g.lineStyle(1.5 * u, 0xffffff, 0.6);
       g.strokeCircle(kx, ky, KNOB_RADIUS * u);
     }
+  }
+
+  /** A faint ring under the firing thumb, and a red one round the zombie it is locked on to. */
+  private drawTouch(g: Phaser.GameObjects.Graphics): void {
+    const touch = this.fireTouch;
+    if (!touch) return;
+    const { u } = this.layoutNow;
+    g.lineStyle(1.5 * u, 0xffffff, 0.3);
+    g.strokeCircle(touch.x, touch.y, KNOB_RADIUS * u);
+    const locked = touch.lock ? this.sim.enemies.find((enemy) => enemy.id === touch.lock?.id) : undefined;
+    if (!locked) return;
+    const at = this.worldToScreen(locked.pos.x, locked.pos.y);
+    g.lineStyle(2 * u, COLORS.lock, 0.85);
+    g.strokeCircle(at.x, at.y, enemyDef(locked.defId).radius * this.zoom + 5 * u);
   }
 }

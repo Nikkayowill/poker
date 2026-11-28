@@ -1,101 +1,38 @@
-import type { DifficultyId, SimState } from "./types";
+import type { SimState } from "./types";
 
 /**
- * Rank. Every run earns XP from its score and how many waves it lasted, and
- * harder difficulties pay better, so rank is how well you fought and not time
- * spent. Rank opens up guns. It lives in the player's browser for now: there
- * is no account or Gold behind it.
+ * What the player keeps between runs: how many they have played and their best
+ * wave and score. It lives in the browser for now: there is no account or Gold
+ * behind it. (Older saves also had XP and a rank; those are ignored.)
  */
 
-export const MAX_LEVEL = 10;
-/** The XP step grows by this much each level. */
-const LEVEL_STEP = 250;
-
-/** The level at which each gun is handed over, in the order they sit in the kit. */
-export const WEAPON_UNLOCKS: readonly { id: string; level: number }[] = [
-  { id: "pistol", level: 1 },
-  { id: "smg", level: 3 },
-  { id: "shotgun", level: 5 },
-];
-
-const DIFFICULTY_XP: Record<DifficultyId, number> = { easy: 0.8, normal: 1, hard: 1.4 };
-/** Every wave reached is worth this much, on top of a tenth of the score. */
-const WAVE_XP = 20;
-/** Dying still pays a little, so a bad run is never nothing. */
-const MIN_RUN_XP = 10;
-
 export interface Progress {
-  xp: number;
   runs: number;
   bestWave: number;
   bestScore: number;
 }
 
-export const NEW_PROGRESS: Progress = { xp: 0, runs: 0, bestWave: 0, bestScore: 0 };
-
-/** Total XP needed to be at `level`. */
-export function xpToReach(level: number): number {
-  const n = Math.max(1, Math.min(MAX_LEVEL, Math.floor(level)));
-  return (LEVEL_STEP * (n - 1) * n) / 2;
-}
-
-export interface Rank {
-  level: number;
-  /** XP earned since this level began, and what the next level needs on top of that. Both 0 at the cap. */
-  into: number;
-  needed: number;
-  /** 0..1 toward the next level. 1 at the cap. */
-  fraction: number;
-}
-
-export function rankFor(xp: number): Rank {
-  let level = 1;
-  while (level < MAX_LEVEL && xp >= xpToReach(level + 1)) level += 1;
-  if (level >= MAX_LEVEL) return { level, into: 0, needed: 0, fraction: 1 };
-  const into = xp - xpToReach(level);
-  const needed = xpToReach(level + 1) - xpToReach(level);
-  return { level, into, needed, fraction: Math.min(1, into / needed) };
-}
-
-/** The guns carried at this level, in kit order. */
-export function loadoutFor(level: number): string[] {
-  return WEAPON_UNLOCKS.filter((unlock) => unlock.level <= level).map((unlock) => unlock.id);
-}
-
-/** What a run was worth, once it has ended. */
-export function runXp(state: SimState): number {
-  const xp = Math.round(state.score / 10) + WAVE_XP * state.wave.number;
-  return Math.max(MIN_RUN_XP, Math.round(xp * DIFFICULTY_XP[state.difficulty]));
-}
-
-/** What reaching `to` from `from` hands over, as short names for the screen. */
-export function unlocksBetween(from: number, to: number): string[] {
-  const names: string[] = [];
-  for (const unlock of WEAPON_UNLOCKS) {
-    if (unlock.level > from && unlock.level <= to) names.push(unlock.id === "smg" ? "SMG" : unlock.id[0].toUpperCase() + unlock.id.slice(1));
-  }
-  return names;
-}
+export const NEW_PROGRESS: Progress = { runs: 0, bestWave: 0, bestScore: 0 };
 
 export interface RunResult {
   progress: Progress;
-  xp: number;
-  from: number;
-  to: number;
-  unlocked: string[];
+  /** Reached a higher round than any earlier run. The very first run does not count: there was nothing to beat. */
+  newBest: boolean;
+  /** Scored more than any earlier run, first run excluded. */
+  newBestScore: boolean;
 }
 
 export function applyRun(progress: Progress, state: SimState): RunResult {
-  const xp = runXp(state);
   const next: Progress = {
-    xp: progress.xp + xp,
     runs: progress.runs + 1,
     bestWave: Math.max(progress.bestWave, state.wave.number),
     bestScore: Math.max(progress.bestScore, state.score),
   };
-  const from = rankFor(progress.xp).level;
-  const to = rankFor(next.xp).level;
-  return { progress: next, xp, from, to, unlocked: unlocksBetween(from, to) };
+  return {
+    progress: next,
+    newBest: progress.runs > 0 && state.wave.number > progress.bestWave,
+    newBestScore: progress.runs > 0 && state.score > progress.bestScore,
+  };
 }
 
 const STORAGE_KEY = "stackstrike:progress";
@@ -112,7 +49,7 @@ export function loadProgress(storage: Pick<Storage, "getItem"> | null = safeStor
     const data: unknown = JSON.parse(raw);
     if (typeof data !== "object" || data === null) return { ...NEW_PROGRESS };
     const record = data as Record<string, unknown>;
-    return { xp: count(record.xp), runs: count(record.runs), bestWave: count(record.bestWave), bestScore: count(record.bestScore) };
+    return { runs: count(record.runs), bestWave: count(record.bestWave), bestScore: count(record.bestScore) };
   } catch {
     return { ...NEW_PROGRESS };
   }

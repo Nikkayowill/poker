@@ -26,7 +26,7 @@ const NEIGHBOURS: [number, number, number][] = [
   [-1, -1, Math.SQRT2],
 ];
 
-export function buildNavGrid(arena: Arena, cell = 20, clearance = 18): NavGrid {
+export function buildNavGrid(arena: Arena, cell = 20, clearance = 18, walls: readonly Wall[] = arena.walls): NavGrid {
   const cols = Math.ceil(arena.width / cell);
   const rows = Math.ceil(arena.height / cell);
   const blocked = new Uint8Array(cols * rows);
@@ -34,19 +34,20 @@ export function buildNavGrid(arena: Arena, cell = 20, clearance = 18): NavGrid {
     for (let col = 0; col < cols; col += 1) {
       const cx = (col + 0.5) * cell;
       const cy = (row + 0.5) * cell;
-      if (arena.walls.some((wall) => distanceToWall(cx, cy, wall) < clearance)) blocked[row * cols + col] = 1;
+      if (walls.some((wall) => distanceToWall(cx, cy, wall) < clearance)) blocked[row * cols + col] = 1;
     }
   }
   return { cell, cols, rows, blocked };
 }
 
-const gridCache = new WeakMap<Arena, NavGrid>();
+const gridCache = new WeakMap<readonly Wall[], NavGrid>();
 
-export function navGridFor(arena: Arena): NavGrid {
-  let grid = gridCache.get(arena);
+/** The map for these walls (the arena's own unless a door has changed them). Cached by the wall list, so opening a door builds it once. */
+export function navGridFor(arena: Arena, walls: readonly Wall[] = arena.walls): NavGrid {
+  let grid = gridCache.get(walls);
   if (!grid) {
-    grid = buildNavGrid(arena);
-    gridCache.set(arena, grid);
+    grid = buildNavGrid(arena, 20, 18, walls);
+    gridCache.set(walls, grid);
   }
   return grid;
 }

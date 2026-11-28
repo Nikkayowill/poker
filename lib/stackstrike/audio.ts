@@ -132,13 +132,27 @@ export function cuesFor(event: SimEvent, ctx: CueContext): Cue[] {
       return [cue(name, 0.7)];
     }
     case "pickup":
-      return [event.kind === "health" ? cue("pickup-small", 0.6) : cue("pickup-main", 0.8)];
+      return [cue("pickup-main", 0.8)];
     case "wave":
       return [cue("alarm", 0.4)];
-    case "levelup":
-      return [cue("ui-confirm", 0.7)];
-    case "bomb":
-      return [cue(pick("shot-shotgun", ctx.roll()), 1, { rate: 0.55 })];
+    case "nuke":
+      return [cue(pick("shot-shotgun", ctx.roll()), 1, { rate: 0.55 }), cue("alarm", 0.5, { delay: 0.15 })];
+    case "maxammo":
+      return [cue("ui-confirm", 0.7), cue("reload-smg", 0.5, { delay: 0.1 })];
+    case "carpenter":
+      return [cue("pickup-small", 0.7), cue("swap", 0.7, { delay: 0.12 }), cue("swap", 0.7, { delay: 0.3 })];
+    case "board": {
+      const h = near(event.pos);
+      if (event.kind === "fix") return [cue("swap", 0.7, { rate: 0.75 + ctx.roll() * 0.2 })];
+      if (h.gain < AUDIBLE) return [];
+      // A board splintering, and a crash when the last one goes.
+      if (event.kind === "gone") return [cue(pick("shot-shotgun", ctx.roll()), 0.55 * h.gain, { rate: 1.3, pan: h.pan })];
+      return [cue(pick("hit-enemy", ctx.roll()), 0.7 * h.gain, { rate: 0.55 + ctx.roll() * 0.1, pan: h.pan })];
+    }
+    case "buy":
+      return [cue("pickup-main", 0.7, { rate: 0.9 })];
+    case "denied":
+      return [cue("empty-click", 0.7)];
     case "barrel": {
       // Heard from where it went off, and always at least faintly: a blast is felt through the floor.
       const h = near(event.pos);

@@ -1,56 +1,64 @@
 import type {
   Arena,
+  Barricade,
   DifficultyDefinition,
   DifficultyId,
+  Door,
   EnemyDefinition,
   Light,
   OperatorDefinition,
-  PerkDefinition,
   PickupKind,
   Rect,
   Room,
+  WallBuy,
   WeaponDefinition,
 } from "./types";
 
 /**
  * All tuning lives here. The sim reads these tables and never names a weapon
- * or zombie, so a new one is a new row. Numbers are first guesses for feel.
+ * or zombie, so a new one is a new row. The shape follows Call of Duty's round
+ * based zombies (World at War, Black Ops): you start with a pistol and 500
+ * points, zombies tear boards off the windows, you rebuild them, and points buy
+ * guns off the wall and open new rooms.
  */
 
 export const WEAPONS: Record<string, WeaponDefinition> = {
   pistol: {
     id: "pistol",
     name: "Pistol",
-    damage: 34,
+    damage: 50,
     fireRate: 4.5,
     range: 700,
     projectileSpeed: 900,
-    magazineSize: 12,
-    reloadDuration: 1.1,
+    magazineSize: 8,
+    reserve: 80,
+    reloadDuration: 1.4,
     spread: 0.04,
     pellets: 1,
   },
   smg: {
     id: "smg",
     name: "SMG",
-    damage: 22,
-    fireRate: 9,
+    damage: 32,
+    fireRate: 10,
     range: 460,
     projectileSpeed: 850,
     magazineSize: 30,
-    reloadDuration: 1.6,
+    reserve: 120,
+    reloadDuration: 2,
     spread: 0.1,
     pellets: 1,
   },
   shotgun: {
     id: "shotgun",
     name: "Shotgun",
-    damage: 26,
-    fireRate: 1.1,
+    damage: 40,
+    fireRate: 1.2,
     range: 340,
     projectileSpeed: 800,
     magazineSize: 6,
-    reloadDuration: 2.2,
+    reserve: 54,
+    reloadDuration: 2.4,
     spread: 0.4,
     pellets: 8,
   },
@@ -63,82 +71,68 @@ export const OPERATORS: Record<string, OperatorDefinition> = {
     maxHealth: 100,
     moveSpeed: 135,
     radius: 14,
-    startingWeapons: ["pistol", "smg", "shotgun"],
+    startingWeapons: ["pistol"],
   },
 };
 
-/** Zombies. Walkers are the crowd, runners punish standing still, brutes soak up a lot of lead. */
+/**
+ * Zombies. `health` is what one has in round 1 (150, as in Call of Duty); every
+ * round after that multiplies it by `roundHealth`. Walkers are the crowd and
+ * runners are the ones that sprint.
+ */
 export const ENEMIES: Record<string, EnemyDefinition> = {
   walker: {
     id: "walker",
     name: "Walker",
-    health: 60,
+    health: 150,
     moveSpeed: 58,
     radius: 13,
     attackRange: 8,
-    damage: 10,
+    damage: 12,
     fireRate: 1,
-    score: 100,
-    xp: 10,
-    dropChance: 0.05,
+    score: 60,
+    dropChance: 0.035,
     armor: 1,
   },
   runner: {
     id: "runner",
     name: "Runner",
-    health: 40,
+    health: 110,
     moveSpeed: 112,
     radius: 11,
     attackRange: 8,
-    damage: 8,
+    damage: 10,
     fireRate: 1.4,
-    score: 150,
-    xp: 14,
-    dropChance: 0.06,
+    score: 70,
+    dropChance: 0.035,
     armor: 1,
   },
   bloater: {
     id: "bloater",
     name: "Bloater",
-    health: 90,
+    health: 200,
     moveSpeed: 52,
     radius: 16,
     attackRange: 9,
-    damage: 12,
+    damage: 14,
     fireRate: 0.9,
-    score: 200,
-    xp: 20,
-    dropChance: 0.1,
+    score: 90,
+    dropChance: 0.05,
     armor: 1,
-    burst: { radius: 110, damage: 26 },
+    burst: { radius: 110, damage: 30 },
   },
   armored: {
     id: "armored",
     name: "Riot Zombie",
-    health: 240,
+    health: 320,
     moveSpeed: 50,
     radius: 15,
     attackRange: 9,
-    damage: 16,
+    damage: 18,
     fireRate: 1,
-    score: 300,
-    xp: 30,
-    dropChance: 0.2,
+    score: 130,
+    dropChance: 0.1,
     armor: 0.5,
-  },
-  brute: {
-    id: "brute",
-    name: "Brute",
-    health: 600,
-    moveSpeed: 46,
-    radius: 20,
-    attackRange: 10,
-    damage: 28,
-    fireRate: 0.8,
-    score: 800,
-    xp: 80,
-    dropChance: 1,
-    armor: 1,
   },
 };
 
@@ -154,14 +148,12 @@ export const BARRELS = {
   playerFloor: 6,
 };
 const BARREL_SPOTS = [
-  { x: 590, y: 390 },
-  { x: 400, y: 200 },
-  { x: 420, y: 700 },
-  { x: 640, y: 690 },
-  { x: 900, y: 650 },
-  { x: 1400, y: 200 },
-  { x: 1100, y: 500 },
-  { x: 1260, y: 640 },
+  { x: 380, y: 670 },
+  { x: 700, y: 330 },
+  { x: 980, y: 470 },
+  { x: 1230, y: 340 },
+  { x: 1220, y: 660 },
+  { x: 740, y: 680 },
 ];
 
 export const DIFFICULTIES: Record<DifficultyId, DifficultyDefinition> = {
@@ -172,85 +164,65 @@ export const DIFFICULTIES: Record<DifficultyId, DifficultyDefinition> = {
 
 export const DEFAULT_DIFFICULTY: DifficultyId = "normal";
 
-/** How the waves come and how a run is scored. */
+/** How the rounds come. */
 export const HORDE = {
-  /** Quiet before the first wave, and between waves. */
-  startDelay: 3,
-  breakSeconds: 5,
-  /** Every wave after the first makes each zombie this much tougher, up to the cap (a multiple of its base health). */
-  healthPerWave: 0.07,
-  healthCap: 3,
-  /** Never more than this many zombies alive at once, so a phone can keep up. */
-  maxAlive: 40,
-  /** Zombies come in this far from the player at least. */
-  spawnMinDistance: 360,
-  /** Seconds between batches, easing from the first value to the second over `rampWaves` waves. */
-  spawnInterval: { start: 0.9, end: 0.3 },
-  rampWaves: 12,
-  batch: { min: 1, max: 3 },
-  /** Paid at the end of every wave, times the wave number. */
-  waveBonus: 100,
-  /** Kills this close together keep a streak going. */
-  comboWindow: 2.2,
-  /** Every this many kills in a streak adds half a point to the multiplier, up to the cap. */
-  comboStep: 5,
-  comboMax: 4,
+  /** Quiet before the first round, and between rounds. */
+  startDelay: 5,
+  breakSeconds: 8,
+  /** Never more than this many zombies alive at once. */
+  maxAlive: 24,
+  /** Seconds between zombies coming into the yard: it starts at `start` and shrinks by `factor` every round, down to `min`. */
+  spawnDelay: { start: 1.8, factor: 0.95, min: 0.45 },
+  /** Every this many rounds is a hound round: a pack that sprints, and the last one down drops Max Ammo. */
+  houndEvery: 5,
 };
 
-/** XP for the next perk card: it takes `base` for level 2, and each level after costs `step` more. */
-export const LEVELING = { base: 70, step: 45, redraws: 3 };
+/** Points, as in Call of Duty: a hit that does not kill is worth 10, and the killing shot pays the zombie's `score`. */
+export const POINTS = {
+  start: 500,
+  hit: 10,
+  /** For every board put back on a window. */
+  board: 10,
+};
 
+/** Windows. */
+export const BARRICADE = {
+  boards: 6,
+  /** A zombie takes a board off this often while it is tearing at the window. */
+  tearSeconds: 2.2,
+  /** Holding the button this long puts one board back. */
+  fixSeconds: 0.8,
+  /** How close the player has to be to the window to rebuild it, from the edge of the window. */
+  reach: 34,
+};
+
+/** Spending. */
+export const SHOP = {
+  /** How close the player stands to a wall gun or a door. */
+  reach: 64,
+  /** Guns carried at once. Buying a third swaps the one in hand. */
+  maxGuns: 2,
+};
+
+/** Power-ups a zombie can drop. They sit for `life` seconds (and blink at the end), so you have to go and get them. */
 export const PICKUPS = {
-  life: 14,
+  life: 30,
   radius: 24,
-  healAmount: 35,
   /** What a drop turns out to be. */
-  weights: { health: 0.4, bomb: 0.12, frenzy: 0.2, double: 0.16, shield: 0.12 } satisfies Record<PickupKind, number>,
-  bombRadius: 560,
-  bombDamage: 700,
-  frenzySeconds: 12,
-  doubleSeconds: 15,
-  shieldSeconds: 6,
+  weights: { instakill: 0.22, nuke: 0.2, double: 0.22, maxammo: 0.22, carpenter: 0.14 } satisfies Record<PickupKind, number>,
+  /** No more than this many drop in one round. */
+  maxPerWave: 4,
+  instaSeconds: 30,
+  doubleSeconds: 30,
+  /** Flat points: a nuke is worth this, and so is a carpenter. */
+  nukeBonus: 400,
+  carpenterBonus: 200,
 };
 
-/** The level-up cards. Each can be taken up to `max` times in a run and stacks. */
-export const PERKS: Record<string, PerkDefinition> = {
-  "hot-barrel": { id: "hot-barrel", name: "Hot Barrel", blurb: "Fire 15% faster", kind: "combat", max: 5 },
-  "hollow-points": { id: "hollow-points", name: "Hollow Points", blurb: "Bullets hit 20% harder", kind: "combat", max: 5 },
-  "quick-hands": { id: "quick-hands", name: "Quick Hands", blurb: "Reload 25% faster", kind: "combat", max: 3 },
-  "thick-skin": { id: "thick-skin", name: "Thick Skin", blurb: "+25 max health, and heal 25", kind: "survival", max: 5 },
-  "second-wind": { id: "second-wind", name: "Second Wind", blurb: "Slowly heal when nothing is biting you", kind: "survival", max: 3 },
-  leech: { id: "leech", name: "Leech", blurb: "Heal 2 for every kill", kind: "survival", max: 3 },
-  "fast-feet": { id: "fast-feet", name: "Fast Feet", blurb: "Move 8% faster", kind: "mobility", max: 4 },
-  scavenger: { id: "scavenger", name: "Scavenger", blurb: "25% more XP from kills", kind: "economy", max: 4 },
-  "big-drops": { id: "big-drops", name: "Big Drops", blurb: "Zombies drop pickups more often", kind: "economy", max: 3 },
-  magnet: { id: "magnet", name: "Magnet", blurb: "Pick up drops from much farther away", kind: "economy", max: 3 },
-  "big-mags": { id: "big-mags", name: "Big Mags", blurb: "+25% rounds in every magazine", kind: "combat", max: 4 },
-  piercing: { id: "piercing", name: "Piercing Rounds", blurb: "Bullets go through one more zombie", kind: "combat", max: 2 },
-  frenzy: { id: "frenzy", name: "Adrenaline", blurb: "Double fire rate for 12 seconds", kind: "chaos", max: 99 },
-  nuke: { id: "nuke", name: "Dead Air", blurb: "Blow up every zombie nearby", kind: "chaos", max: 99 },
-};
-
-/**
- * What a perk is worth per card taken. The sim multiplies or adds these up
- * from `state.perks`.
- */
-export const PERK_VALUES = {
-  fireRate: 0.15,
-  damage: 0.2,
-  reload: 0.25,
-  health: 25,
-  regenPerSecond: 1.5,
-  /** Seconds without being hit before regeneration starts. */
-  regenDelay: 3,
-  leechHeal: 2,
-  speed: 0.08,
-  xp: 0.25,
-  drops: 0.4,
-  /** Each Magnet card makes pickups reachable from this much farther off (a share of the base reach). */
-  magnet: 0.7,
-  /** Each Big Mags card adds this share to every magazine. */
-  mags: 0.25,
+/** Health: out of reach of a zombie for this long, it comes back, fast. */
+export const REGEN = {
+  delay: 4.5,
+  perSecond: 24,
 };
 
 /**
@@ -297,127 +269,92 @@ function wallLine(axis: "h" | "v", fixed: number, from: number, to: number, gaps
 }
 
 /**
- * The compound, drawn as a floor plan (x across, y down, 1500 x 900):
+ * The map, a floor plan (x across, y down, 1600 x 1000). One building in a
+ * yard. Zombies come into the yard and crowd the boarded windows; the west room
+ * is where you start, and the door in the middle opens the east room.
  *
- *   NW office      | north lobby  | NE server room
- *   ---------------+==checkpoint==+---------------
- *   SW storeroom   | south lobby  | east control room
- *                  |              +---------------
- *                  |              | SE workshop
- *
- * Rooms are joined by doorways one body wide, so every doorway is a choke point
- * that a crowd has to squeeze through, and the wings loop back on themselves so
- * there is always a way round. Cover breaks up the rooms and gives you something
- * to kite a crowd around.
+ *        W1                    W4
+ *   +----[==]-------------+--[==]-----+
+ *   |                     |           |
+ *  W2 [                door           ] W5
+ *   |   west room      (750)  east    |
+ *   |                     |   room    |
+ *   +----[==]-------------+--[==]-----+
+ *        W3                    W6
  */
 const ROOMS: Room[] = [
-  { id: "office", rect: { x: 32, y: 32, w: 464, h: 398 } },
-  { id: "storeroom", rect: { x: 32, y: 454, w: 464, h: 414 } },
-  { id: "north-lobby", rect: { x: 520, y: 32, w: 460, h: 398 } },
-  { id: "south-lobby", rect: { x: 520, y: 454, w: 460, h: 414 } },
-  { id: "servers", rect: { x: 1004, y: 32, w: 464, h: 268 } },
-  { id: "control", rect: { x: 1004, y: 324, w: 464, h: 252 } },
-  { id: "workshop", rect: { x: 1004, y: 600, w: 464, h: 268 } },
+  { id: "west", rect: { x: 284, y: 244, w: 516, h: 512 } },
+  { id: "east", rect: { x: 824, y: 244, w: 492, h: 512 } },
 ];
 
 const COVER: Rect[] = [
-  // Office: a desk, a pillar that shields the lobby doorway, and a locker nook along the west wall.
-  { x: 150, y: 110, w: 150, h: 26 },
-  { x: 330, y: 250, w: 26, h: 100 },
-  { x: 32, y: 236, w: 64, h: 22 },
-  { x: 32, y: 318, w: 64, h: 22 },
-  // Storeroom: crates and shelving between the west door and the lobby.
-  { x: 130, y: 540, w: 70, h: 70 },
-  { x: 330, y: 520, w: 24, h: 120 },
-  { x: 150, y: 780, w: 200, h: 24 },
-  // North lobby: crates and a pillar that stops the north door seeing straight down the room.
-  { x: 600, y: 260, w: 90, h: 50 },
-  { x: 840, y: 150, w: 90, h: 50 },
-  { x: 710, y: 170, w: 80, h: 80 },
-  { x: 760, y: 330, w: 100, h: 24 },
-  // South lobby.
-  { x: 700, y: 740, w: 80, h: 80 },
-  { x: 580, y: 560, w: 90, h: 50 },
-  { x: 840, y: 560, w: 24, h: 110 },
-  // Server room: three racks make two aisles.
-  { x: 1090, y: 90, w: 24, h: 120 },
-  { x: 1200, y: 90, w: 24, h: 120 },
-  { x: 1310, y: 90, w: 24, h: 120 },
-  // Control room.
-  { x: 1180, y: 400, w: 100, h: 70 },
-  { x: 1330, y: 350, w: 24, h: 90 },
-  { x: 1300, y: 510, w: 90, h: 24 },
-  // Workshop.
-  { x: 1100, y: 700, w: 140, h: 26 },
-  { x: 1300, y: 700, w: 26, h: 120 },
-  { x: 1380, y: 780, w: 70, h: 70 },
+  // West room: a crate, a pillar between the start and the door, and a bench.
+  { x: 340, y: 330, w: 70, h: 60 },
+  { x: 650, y: 420, w: 26, h: 110 },
+  { x: 560, y: 600, w: 100, h: 26 },
+  // East room.
+  { x: 900, y: 330, w: 100, h: 26 },
+  { x: 1140, y: 430, w: 26, h: 120 },
+  { x: 900, y: 610, w: 90, h: 50 },
+];
+
+const WINDOW_GAP = 100;
+
+/** The windows: a gap in the outer wall of each room, boarded up. */
+const BARRICADES: Barricade[] = [
+  { id: "w1", rect: { x: 420, y: 220, w: WINDOW_GAP, h: WALL }, normal: { x: 0, y: -1 }, room: "west", spawn: { x: 470, y: 110 } },
+  { id: "w2", rect: { x: 260, y: 450, w: WALL, h: WINDOW_GAP }, normal: { x: -1, y: 0 }, room: "west", spawn: { x: 140, y: 500 } },
+  { id: "w3", rect: { x: 420, y: 756, w: WINDOW_GAP, h: WALL }, normal: { x: 0, y: 1 }, room: "west", spawn: { x: 470, y: 890 } },
+  { id: "w4", rect: { x: 1000, y: 220, w: WINDOW_GAP, h: WALL }, normal: { x: 0, y: -1 }, room: "east", spawn: { x: 1050, y: 110 } },
+  { id: "w5", rect: { x: 1316, y: 450, w: WALL, h: WINDOW_GAP }, normal: { x: 1, y: 0 }, room: "east", spawn: { x: 1460, y: 500 } },
+  { id: "w6", rect: { x: 1000, y: 756, w: WINDOW_GAP, h: WALL }, normal: { x: 0, y: 1 }, room: "east", spawn: { x: 1050, y: 890 } },
+];
+
+const DOORS: Door[] = [{ id: "d1", rect: { x: 800, y: 450, w: WALL, h: WINDOW_GAP }, cost: 750, opens: "east", label: "Open the east room" }];
+
+const BUYS: WallBuy[] = [
+  { id: "b-pistol", weaponId: "pistol", pos: { x: 650, y: 282 }, face: { x: 650, y: 252 }, cost: 500, ammoCost: 250, room: "west" },
+  { id: "b-smg", weaponId: "smg", pos: { x: 318, y: 650 }, face: { x: 288, y: 650 }, cost: 1000, ammoCost: 500, room: "west" },
+  { id: "b-shotgun", weaponId: "shotgun", pos: { x: 1282, y: 660 }, face: { x: 1312, y: 660 }, cost: 1500, ammoCost: 750, room: "east" },
 ];
 
 const WALLS: Rect[] = [
-  // Outer shell. The west door is drawn on it: the way in and out.
-  { x: 0, y: 0, w: 1500, h: SHELL },
-  { x: 0, y: 868, w: 1500, h: SHELL },
-  { x: 0, y: 0, w: SHELL, h: 900 },
-  { x: 1468, y: 0, w: SHELL, h: 900 },
-  // Between the west wing and the lobbies: one doorway into each room.
-  ...wallLine("v", 496, SHELL, 868, [[140, 244], [640, 744]]),
-  // Between the lobbies and the east wing: a doorway into each room.
-  ...wallLine("v", 980, SHELL, 868, [[100, 204], [336, 440], [690, 794]]),
-  // Checkpoint between the lobbies, and the west wing's own loop round it.
-  ...wallLine("h", 430, 520, 980, [[560, 664]]),
-  ...wallLine("h", 430, SHELL, 496, [[90, 194]]),
-  // East wing floors.
-  ...wallLine("h", 300, 1004, 1468, [[1290, 1394]]),
-  ...wallLine("h", 576, 1004, 1468, [[1060, 1164]]),
+  // The world's edge.
+  { x: 0, y: 0, w: 1600, h: SHELL },
+  { x: 0, y: 1000 - SHELL, w: 1600, h: SHELL },
+  { x: 0, y: 0, w: SHELL, h: 1000 },
+  { x: 1600 - SHELL, y: 0, w: SHELL, h: 1000 },
+  // The building's outer wall, with a gap for each window.
+  ...wallLine("h", 220, 260, 1340, [[420, 520], [1000, 1100]]),
+  ...wallLine("h", 756, 260, 1340, [[420, 520], [1000, 1100]]),
+  ...wallLine("v", 260, 220, 780, [[450, 550]]),
+  ...wallLine("v", 1316, 220, 780, [[450, 550]]),
+  // The wall between the two rooms, with the door's gap in it.
+  ...wallLine("v", 800, 244, 756, [[450, 550]]),
   ...COVER,
 ];
 
-/**
- * One lamp or two per room, set so each pool leaves the corners dark. Where a
- * crate or a rack stands between a lamp and the floor, that floor is in shadow too.
- */
+/** One lamp or two per room, set so each pool leaves the corners dark. */
 const LIGHTS: Light[] = [
-  { pos: { x: 260, y: 190 }, radius: 200, tone: "cool" },
-  { pos: { x: 230, y: 650 }, radius: 190, tone: "warm" },
-  { pos: { x: 80, y: 580 }, radius: 150, tone: "warm" },
-  { pos: { x: 650, y: 215 }, radius: 230, tone: "warm" },
-  { pos: { x: 750, y: 650 }, radius: 230, tone: "warm" },
-  { pos: { x: 1240, y: 200 }, radius: 190, tone: "blue" },
-  { pos: { x: 1230, y: 525 }, radius: 210, tone: "blue" },
-  { pos: { x: 1230, y: 760 }, radius: 190, tone: "warm" },
-];
-
-
-/**
- * Where zombies come in: breaches near the corners of every room, spread so
- * a crowd can arrive from any side and the player can never watch them all.
- */
-const SPAWNS = [
-  { x: 70, y: 70 },
-  { x: 450, y: 390 },
-  { x: 70, y: 830 },
-  { x: 450, y: 500 },
-  { x: 560, y: 70 },
-  { x: 940, y: 400 },
-  { x: 560, y: 830 },
-  { x: 940, y: 500 },
-  { x: 1440, y: 70 },
-  { x: 1040, y: 270 },
-  { x: 1440, y: 550 },
-  { x: 1040, y: 540 },
-  { x: 1230, y: 835 },
-  { x: 1040, y: 830 },
+  { pos: { x: 440, y: 400 }, radius: 230, tone: "warm" },
+  { pos: { x: 660, y: 650 }, radius: 200, tone: "warm" },
+  { pos: { x: 1060, y: 420 }, radius: 230, tone: "cool" },
+  { pos: { x: 1210, y: 640 }, radius: 200, tone: "blue" },
 ];
 
 export const ARENA: Arena = {
-  width: 1500,
-  height: 900,
+  width: 1600,
+  height: 1000,
   walls: WALLS,
   rooms: ROOMS,
   lights: LIGHTS,
   ambient: 0.1,
-  spawns: SPAWNS,
+  // Where zombies come into the yard, one point outside every window.
+  spawns: BARRICADES.map((barricade) => barricade.spawn),
   barrels: BARREL_SPOTS,
-  // The north lobby: a doorway out of every side, and cover to dodge round.
-  playerSpawn: { x: 900, y: 280 },
+  barricades: BARRICADES,
+  doors: DOORS,
+  buys: BUYS,
+  startRoom: "west",
+  playerSpawn: { x: 520, y: 500 },
 };

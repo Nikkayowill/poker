@@ -98,7 +98,7 @@ describe("what an event sounds like", () => {
 
   it("sounds an alarm when a wave starts, and a chime for a level-up", () => {
     expect(cuesFor({ type: "wave", number: 2 }, ctx()).map((c) => c.name)).toEqual(["alarm"]);
-    expect(cuesFor({ type: "levelup", level: 3 }, ctx()).map((c) => c.name)).toEqual(["ui-confirm"]);
+    expect(cuesFor({ type: "waveclear", number: 3 }, ctx()).map((c) => c.name)).toEqual(["ui-confirm"]);
   });
 
   it("makes a barrel blast a deep boom that is still felt from across the building", () => {
@@ -110,8 +110,8 @@ describe("what an event sounds like", () => {
     expect(far.volume).toBeLessThan(near.volume);
   });
 
-  it("makes a bomb a deep shotgun boom", () => {
-    const [boom] = cuesFor({ type: "bomb", pos: { x: 0, y: 0 } }, ctx());
+  it("makes a nuke a deep shotgun boom", () => {
+    const [boom] = cuesFor({ type: "nuke", pos: { x: 0, y: 0 } }, ctx());
     expect(boom.name).toMatch(/^shot-shotgun/);
     expect(boom.rate).toBeLessThan(0.7);
     expect(boom.volume).toBe(1);
@@ -124,15 +124,20 @@ describe("what an event sounds like", () => {
       { type: "wall", pos: { x: 10, y: 0 } },
       { type: "kill", pos: { x: 10, y: 0 }, defId: "walker", points: 100 },
       { type: "reload" },
-      { type: "pickup", pos: { x: 0, y: 0 }, kind: "health" },
-      { type: "pickup", pos: { x: 0, y: 0 }, kind: "bomb" },
-      { type: "pickup", pos: { x: 0, y: 0 }, kind: "frenzy" },
+      { type: "pickup", pos: { x: 0, y: 0 }, kind: "nuke" },
+      { type: "pickup", pos: { x: 0, y: 0 }, kind: "instakill" },
       { type: "wave", number: 1 },
-      { type: "levelup", level: 2 },
-      { type: "bomb", pos: { x: 0, y: 0 } },
+      { type: "nuke", pos: { x: 0, y: 0 } },
+      { type: "maxammo" },
+      { type: "carpenter" },
+      { type: "board", pos: { x: 10, y: 0 }, kind: "tear" },
+      { type: "board", pos: { x: 10, y: 0 }, kind: "gone" },
+      { type: "board", pos: { x: 10, y: 0 }, kind: "fix" },
+      { type: "buy", pos: { x: 10, y: 0 }, what: "gun" },
+      { type: "denied", pos: { x: 10, y: 0 } },
       { type: "barrel", pos: { x: 0, y: 0 } },
       { type: "burst", pos: { x: 10, y: 0 }, radius: 110 },
-      { type: "waveclear", number: 1, bonus: 100 },
+      { type: "waveclear", number: 1 },
       { type: "dead" },
     ];
     for (const event of events) {
@@ -148,10 +153,19 @@ describe("what an event sounds like", () => {
     }
   });
 
-  it("plays a health pickup small and the power pickups bigger", () => {
-    expect(cuesFor({ type: "pickup", pos: { x: 0, y: 0 }, kind: "health" }, ctx())[0].name).toBe("pickup-small");
-    expect(cuesFor({ type: "pickup", pos: { x: 0, y: 0 }, kind: "bomb" }, ctx())[0].name).toBe("pickup-main");
-    expect(cuesFor({ type: "pickup", pos: { x: 0, y: 0 }, kind: "frenzy" }, ctx())[0].name).toBe("pickup-main");
+  it("plays a power-up pickup as the big chime", () => {
+    expect(cuesFor({ type: "pickup", pos: { x: 0, y: 0 }, kind: "nuke" }, ctx())[0].name).toBe("pickup-main");
+    expect(cuesFor({ type: "pickup", pos: { x: 0, y: 0 }, kind: "instakill" }, ctx())[0].name).toBe("pickup-main");
+  });
+
+  it("hears boards torn off a far window faintly or not at all, but always hears its own rebuilding", () => {
+    expect(cuesFor({ type: "board", pos: { x: 5000, y: 0 }, kind: "tear" }, ctx())).toEqual([]);
+    expect(cuesFor({ type: "board", pos: { x: 5000, y: 0 }, kind: "fix" }, ctx()).length).toBeGreaterThan(0);
+    expect(cuesFor({ type: "board", pos: { x: 100, y: 0 }, kind: "tear" }, ctx()).length).toBeGreaterThan(0);
+  });
+
+  it("clicks when a purchase is refused", () => {
+    expect(cuesFor({ type: "denied", pos: { x: 0, y: 0 } }, ctx())[0].name).toBe("empty-click");
   });
 });
 

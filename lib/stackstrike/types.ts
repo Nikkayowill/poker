@@ -21,6 +21,8 @@ export interface WeaponDefinition {
   range: number;
   projectileSpeed: number;
   magazineSize: number;
+  /** Spare rounds carried beyond the magazine. */
+  reserve: number;
   reloadDuration: number;
   /** Total cone width in radians. */
   spread: number;
@@ -47,10 +49,8 @@ export interface EnemyDefinition {
   attackRange: number;
   damage: number;
   fireRate: number;
-  /** Points for a kill, before the streak multiplier. */
+  /** Points for the killing shot. Every other hit on it is worth `POINTS.hit`. */
   score: number;
-  /** XP toward the next perk card. */
-  xp: number;
   /** Chance a kill leaves a pickup behind, 0 to 1. */
   dropChance: number;
   /** Bursts when it dies: everything within `radius` takes `damage` (half at the edge), the player included. */
@@ -113,6 +113,42 @@ export interface Light {
   tone: LightTone;
 }
 
+/** A window in the outer wall. Boards keep zombies out; they tear them off one by one, and the player puts them back. */
+export interface Barricade {
+  id: string;
+  /** The gap in the wall that the boards fill. */
+  rect: Rect;
+  /** Unit vector pointing out into the yard. */
+  normal: Vec;
+  /** Which room it opens into. Zombies only come to windows of rooms the player has opened. */
+  room: string;
+  /** Where zombies come into the yard to head for it. */
+  spawn: Vec;
+}
+
+/** Debris or a locked door: solid until the player pays, then gone for good. It opens up a room. */
+export interface Door {
+  id: string;
+  rect: Rect;
+  cost: number;
+  /** The room it opens. */
+  opens: string;
+  label: string;
+}
+
+/** A gun on the wall. Buy it for `cost`; if you already carry it, buy ammo for `ammoCost`. */
+export interface WallBuy {
+  id: string;
+  weaponId: string;
+  /** Where the player stands to use it. */
+  pos: Vec;
+  /** Where its panel hangs on the wall, for drawing. */
+  face: Vec;
+  cost: number;
+  ammoCost: number;
+  room: string;
+}
+
 export interface Arena {
   width: number;
   height: number;
@@ -126,6 +162,12 @@ export interface Arena {
   spawns: Vec[];
   /** Where explosive barrels stand at the start of every wave. */
   barrels?: Vec[];
+  /** The windows, if the map has them. Without any, zombies walk in from `spawns`. */
+  barricades?: Barricade[];
+  doors?: Door[];
+  buys?: WallBuy[];
+  /** The room the player starts in; its windows are live from the first wave. */
+  startRoom?: string;
   playerSpawn: Vec;
 }
 
@@ -137,6 +179,8 @@ export interface PlayerInput {
   fire: boolean;
   /** True only on the step the reload key went down. */
   reload: boolean;
+  /** Held while the player is rebuilding a window; the step it goes down also buys. */
+  interact: boolean;
   /** Weapon slot to switch to, or null. */
   selectWeapon: number | null;
 }
@@ -152,6 +196,10 @@ export interface PlayerState {
   weaponIds: string[];
   /** Rounds left in each carried weapon's magazine. */
   ammo: number[];
+  /** Spare rounds for each carried weapon. */
+  reserve: number[];
+  /** The interact control was down on the last step, so a buy only happens once per press. */
+  interactHeld: boolean;
   reloadLeft: number;
   cooldown: number;
   /** Seconds of hit flash left, for rendering only. */
@@ -173,12 +221,14 @@ export interface EnemyState {
   cooldown: number;
   /** Seconds of hit flash left, for rendering only. */
   hurt: number;
+  /** Set while it is tearing boards off a window. */
+  breaching?: string;
   /** Seconds spent inside a small circle round `anchor` while still out of reach of the player. A zombie stuck this long is moved to a spawn. */
   stuck?: number;
   anchor?: Vec;
 }
 
-export type PickupKind = "health" | "bomb" | "frenzy" | "double" | "shield";
+export type PickupKind = "instakill" | "nuke" | "double" | "maxammo" | "carpenter";
 
 export interface BarrelState {
   id: number;
@@ -196,36 +246,23 @@ export interface PickupState {
   left: number;
 }
 
-export type PerkKind = "combat" | "survival" | "mobility" | "economy" | "chaos";
-
-/** A card offered at a level-up. `max` is how many times it can be taken in one run. */
-export interface PerkDefinition {
-  id: string;
-  name: string;
-  blurb: string;
-  kind: PerkKind;
-  max: number;
-}
-
-/** Three cards on the table, and how many times the hand can still be redrawn. */
-export interface PerkOffer {
-  cards: string[];
-  redraws: number;
-}
-
 export type SimEvent =
   | { type: "shot"; from: "player"; pos: Vec }
   | { type: "hit"; pos: Vec; target: "player" | "enemy" }
   | { type: "wall"; pos: Vec }
   | { type: "kill"; pos: Vec; defId: string; points: number }
+  | { type: "board"; pos: Vec; kind: "tear" | "fix" | "gone" }
+  | { type: "buy"; pos: Vec; what: "gun" | "ammo" | "door" }
+  | { type: "denied"; pos: Vec }
+  | { type: "maxammo" }
+  | { type: "carpenter" }
   | { type: "reload" }
   | { type: "pickup"; pos: Vec; kind: PickupKind }
   | { type: "wave"; number: number }
-  | { type: "levelup"; level: number }
-  | { type: "bomb"; pos: Vec }
+  | { type: "nuke"; pos: Vec }
   | { type: "barrel"; pos: Vec }
   | { type: "burst"; pos: Vec; radius: number }
-  | { type: "waveclear"; number: number; bonus: number }
+  | { type: "waveclear"; number: number }
   | { type: "dead" };
 
 export interface ProjectileState {
@@ -235,10 +272,6 @@ export interface ProjectileState {
   damage: number;
   travelled: number;
   maxRange: number;
-  /** How many more zombies it can go through. Missing means none. */
-  pierce?: number;
-  /** Zombies it has already gone through, so it does not hit one twice. */
-  hit?: number[];
 }
 
 /** Where the wave director is: zombies still to send in, and the pause between waves. */
@@ -252,44 +285,32 @@ export interface WaveState {
   breakLeft: number;
 }
 
-/** Kills in quick succession build a streak, and the streak multiplies the score. */
-export interface ComboState {
-  count: number;
-  /** Seconds left to land the next kill and keep it going. */
-  left: number;
-}
-
-export interface LevelState {
-  level: number;
-  /** XP earned since this level began. */
-  into: number;
-  /** XP the next level needs on top of that. */
-  needed: number;
+/** How many boards a window has left (0 to `BARRICADE.boards`), and how far the player is through putting the next one up. */
+export interface BarricadeState {
+  id: string;
+  boards: number;
+  fix: number;
 }
 
 export interface SimState {
   arena: Arena;
+  /** Every wall that blocks right now: the map's walls plus any door still shut. Rebuilt when a door opens. */
+  walls: Wall[];
   time: number;
-  /** `perk` is the game paused on a level-up card choice. */
-  status: "playing" | "perk" | "dead";
+  status: "playing" | "dead";
   difficulty: DifficultyId;
   wave: WaveState;
-  combo: ComboState;
-  best: { combo: number };
-  xp: LevelState;
-  /** Level-ups waiting for a card, beyond the one on the table. */
-  pendingLevels: number;
-  /** Redraws left for the whole run. */
-  redraws: number;
-  offer: PerkOffer | null;
-  /** How many times each card has been taken this run. */
-  perks: Record<string, number>;
-  /** Seconds left of doubled fire rate. */
-  frenzyLeft: number;
-  /** Seconds left of double points. */
+  /** What the player can spend. Points earned for the run are in `score`. */
+  points: number;
+  barricades: BarricadeState[];
+  /** Doors the player has paid for. */
+  doorsOpen: string[];
+  /** Seconds left of Insta-Kill: every hit kills. */
+  instaLeft: number;
+  /** Seconds left of Double Points. */
   doubleLeft: number;
-  /** Seconds left of taking no damage. */
-  shieldLeft: number;
+  /** Power-ups dropped so far this wave. */
+  dropsThisWave: number;
   player: PlayerState;
   enemies: EnemyState[];
   projectiles: ProjectileState[];
@@ -297,6 +318,7 @@ export interface SimState {
   barrels: BarrelState[];
   /** What happened during the latest step. Cleared at the start of each step. */
   events: SimEvent[];
+  /** Everything earned this run, spent or not. */
   score: number;
   kills: number;
   shotsFired: number;

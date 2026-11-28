@@ -16,17 +16,22 @@ interface Handle {
   state: () => {
     status: string;
     time: number;
+    pickups: { id: number; kind: string; pos: Point; left: number }[];
     difficulty: string;
     wave: { number: number; queue: string[]; breakLeft: number };
     enemies: { defId: string }[];
-    offer: { cards: string[]; redraws: number } | null;
-    perks: Record<string, number>;
-    pendingLevels: number;
+    points: number;
+    barricades: { id: string; boards: number; fix: number }[];
+    doorsOpen: string[];
+    instaLeft: number;
+    doubleLeft: number;
     score: number;
     kills: number;
     shotsFired: number;
     player: {
       weaponIds: string[];
+      ammo: number[];
+      reserve: number[];
       pos: Point;
       health: number;
       maxHealth: number;
@@ -38,10 +43,10 @@ interface Handle {
     sound: { mute: boolean; get: (key: string) => { volume: number; isPlaying: boolean } | null };
     audio: { update: (dt: number, input: { hunted: boolean; strain: number; ending: "none" | "dead" }) => unknown };
     readInput: () => { aim: number; fire: boolean };
-    buttonCentre: (name: "reload" | "swap") => Point;
+    buttonCentre: (name: "reload" | "swap" | "use") => Point;
     padCentre: (which: "move" | "aim") => Point;
   };
-  offerRects: () => { cards: { x: number; y: number; w: number; h: number }[]; redraw: { x: number; y: number; w: number; h: number }; skip: { x: number; y: number; w: number; h: number } };
+  interaction: () => { kind: string; id: string; label: string; cost: number; affordable: boolean } | null;
 }
 
 type Win = { __stackstrike?: Handle };
@@ -52,7 +57,7 @@ const centre = (page: Page, kind: "button" | "pad", name: string) =>
     ([k, n]) => {
       const { scene } = (window as unknown as { __stackstrike: Handle }).__stackstrike;
       return k === "button"
-        ? scene.buttonCentre(n as "reload" | "swap")
+        ? scene.buttonCentre(n as "reload" | "swap" | "use")
         : scene.padCentre(n as "move" | "aim");
     },
     [kind, name] as const,
@@ -100,6 +105,69 @@ test("desktop: start screen, then boots into a quiet first moment, then a wave, 
   await page.mouse.up();
 
   await expect(page.getByTestId("stackstrike-host").locator("canvas")).toHaveCount(1);
+});
+
+test("desktop: P pauses the fight and a click carries on", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto("/stackstrike");
+  await page.getByTestId("stackstrike-play").click();
+  await readyToPlay(page);
+  await expect.poll(async () => (await read(page)).time, { timeout: 20_000 }).toBeGreaterThan(0.5);
+
+  await page.keyboard.press("p");
+  await page.waitForTimeout(300);
+  const frozen = (await read(page)).time;
+  await page.waitForTimeout(1500);
+  expect((await read(page)).time).toBe(frozen);
+
+  await page.mouse.click(640, 360);
+  await expect.poll(async () => (await read(page)).time, { timeout: 20_000 }).toBeGreaterThan(frozen);
+});
+
+test("desktop: holding E at a window puts the boards back, and a zombie outside tears them off", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto("/stackstrike");
+  await page.getByTestId("stackstrike-play").click();
+  await readyToPlay(page);
+  await page.evaluate(() => {
+    const state = (window as unknown as { __stackstrike: Handle }).__stackstrike.state();
+    state.wave.breakLeft = 1e9;
+    state.barricades[0].boards = 2;
+    state.player.pos.x = 470;
+    state.player.pos.y = 285;
+  });
+  await expect.poll(async () => (await page.evaluate(() => (window as unknown as { __stackstrike: Handle }).__stackstrike.interaction()))?.kind, { timeout: 20_000 }).toBe("repair");
+  await page.keyboard.down("e");
+  await expect.poll(async () => (await read(page)).barricades[0].boards, { timeout: 30_000 }).toBe(6);
+  await page.keyboard.up("e");
+  expect((await read(page)).points).toBeGreaterThanOrEqual(500 + 40);
+});
+
+test("desktop: pressing E at a wall gun buys it, and a pauper is turned away", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto("/stackstrike");
+  await page.getByTestId("stackstrike-play").click();
+  await readyToPlay(page);
+  await page.evaluate(() => {
+    const state = (window as unknown as { __stackstrike: Handle }).__stackstrike.state();
+    state.wave.breakLeft = 1e9;
+    state.points = 300;
+    state.player.pos.x = 330;
+    state.player.pos.y = 650;
+  });
+  await expect.poll(async () => (await page.evaluate(() => (window as unknown as { __stackstrike: Handle }).__stackstrike.interaction()))?.kind, { timeout: 20_000 }).toBe("gun");
+  await page.keyboard.press("e");
+  await page.waitForTimeout(400);
+  expect((await read(page)).player.weaponIds).toEqual(["pistol"]);
+  expect((await read(page)).points).toBe(300);
+
+  await page.evaluate(() => {
+    const state = (window as unknown as { __stackstrike: Handle }).__stackstrike.state();
+    state.points = 1000;
+  });
+  await page.keyboard.press("e");
+  await expect.poll(async () => (await read(page)).player.weaponIds, { timeout: 20_000 }).toEqual(["pistol", "smg"]);
+  expect((await read(page)).points).toBe(0);
 });
 
 test("desktop: the mouse aims at the right place on a high-density screen", async ({ browser }) => {
@@ -150,6 +218,7 @@ test("phone landscape: the controls sit where the thumbs are, and the run is onl
   const start = await read(page);
   expect(start.wave.number).toBe(0);
   expect(start.score).toBe(0);
+  expect(start.points).toBe(500);
 
   // Pads in the bottom corners, buttons clear of them and of each other.
   const move = await centre(page, "pad", "move");
@@ -157,7 +226,7 @@ test("phone landscape: the controls sit where the thumbs are, and the run is onl
   expect(move.x).toBeLessThan(844 / 2);
   expect(aim.x).toBeGreaterThan(844 / 2);
   expect(move.y).toBeGreaterThan(390 / 2);
-  const names = ["reload", "swap"] as const;
+  const names = ["reload", "swap", "use"] as const;
   const buttons = await Promise.all(names.map((name) => centre(page, "button", name)));
   for (const [index, at] of buttons.entries()) {
     expect(at.x, names[index]).toBeGreaterThan(844 / 2);
@@ -244,15 +313,15 @@ test("phone landscape: a tap off the middle of the aim pad fires, and fires that
   await context.close();
 });
 
-test("a new player starts at rank 1 with just the pistol, and a restart starts the run over", async ({ browser }) => {
+test("a new run starts with just the pistol and 500 points, and a restart starts it over", async ({ browser }) => {
   const context = await browser.newContext(PHONE);
   const page = await context.newPage();
   await page.goto("/stackstrike");
-  await expect(page.getByTestId("stackstrike-rank")).toContainText("RANK 1");
   await page.getByTestId("stackstrike-play").tap();
   await readyToPlay(page);
 
   expect((await read(page)).player.weaponIds).toEqual(["pistol"]);
+  expect((await read(page)).points).toBe(500);
 
   await page.evaluate(() => {
     const s = (window as unknown as { __stackstrike: Handle }).__stackstrike.state();
@@ -265,7 +334,9 @@ test("a new player starts at rank 1 with just the pistol, and a restart starts t
   await expect.poll(async () => (await read(page)).status, { timeout: 20_000 }).toBe("playing");
   const fresh = await read(page);
   expect(fresh.score).toBe(0);
+  expect(fresh.points).toBe(500);
   expect(fresh.wave.number).toBe(0);
+  expect(fresh.barricades.every((barricade) => barricade.boards === 6)).toBe(true);
   await context.close();
 });
 
@@ -277,7 +348,7 @@ test("the title screen shows your best run once you have played one", async ({ b
   await expect(page.getByTestId("stackstrike-best")).toHaveCount(0);
   await page.evaluate(() => localStorage.setItem("stackstrike:progress", JSON.stringify({ xp: 300, runs: 3, bestWave: 9, bestScore: 12345 })));
   await page.reload();
-  await expect(page.getByTestId("stackstrike-best")).toHaveText("Best: wave 9 · 12,345 pts");
+  await expect(page.getByTestId("stackstrike-best")).toHaveText("Best: round 9 · 12,345 pts");
   await context.close();
 });
 
@@ -296,32 +367,49 @@ test("phone landscape: the left stick walks", async ({ browser }) => {
   await context.close();
 });
 
-test("phone landscape: a level-up stops the fight on three cards, and a tap takes one", async ({ browser }) => {
+test("phone landscape: holding the USE button at a window rebuilds it, and tapping it at a gun buys", async ({ browser }) => {
   const context = await browser.newContext(PHONE);
   const page = await context.newPage();
   await openOnPhone(page);
+  const cdp = await context.newCDPSession(page);
+  const use = await centre(page, "button", "use");
 
   await page.evaluate(() => {
     const s = (window as unknown as { __stackstrike: Handle }).__stackstrike.state();
-    s.pendingLevels = 1;
+    s.wave.breakLeft = 1e9;
+    s.barricades[0].boards = 4;
+    s.player.pos.x = 470;
+    s.player.pos.y = 285;
   });
-  await expect.poll(async () => (await read(page)).status, { timeout: 20_000 }).toBe("perk");
-  const offer = (await read(page)).offer;
-  expect(offer?.cards).toHaveLength(3);
+  await expect.poll(async () => (await page.evaluate(() => (window as unknown as { __stackstrike: Handle }).__stackstrike.interaction()))?.kind, { timeout: 20_000 }).toBe("repair");
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: use.x, y: use.y, id: 3 }] });
+  await expect.poll(async () => (await read(page)).barricades[0].boards, { timeout: 30_000 }).toBe(6);
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
 
-  // The fight is frozen while the cards are up.
-  const frozen = (await read(page)).time;
-  await page.waitForTimeout(800);
-  expect((await read(page)).time).toBe(frozen);
+  await page.evaluate(() => {
+    const s = (window as unknown as { __stackstrike: Handle }).__stackstrike.state();
+    s.points = 1000;
+    s.player.pos.x = 330;
+    s.player.pos.y = 650;
+  });
+  await expect.poll(async () => (await page.evaluate(() => (window as unknown as { __stackstrike: Handle }).__stackstrike.interaction()))?.kind, { timeout: 20_000 }).toBe("gun");
+  await page.touchscreen.tap(use.x, use.y);
+  await expect.poll(async () => (await read(page)).player.weaponIds, { timeout: 20_000 }).toEqual(["pistol", "smg"]);
+  expect((await read(page)).points).toBe(0);
+  await context.close();
+});
 
-  // Taps right after the cards appear are ignored, so a thumb still down from the fight cannot pick one.
-  await page.waitForTimeout(500);
-  const rects = await page.evaluate(() => (window as unknown as { __stackstrike: Handle }).__stackstrike.offerRects());
-  const card = rects.cards[1];
-  await page.touchscreen.tap(card.x + card.w / 2, card.y + card.h / 2);
-  await expect.poll(async () => (await read(page)).status, { timeout: 20_000 }).toBe("playing");
-  const picked = offer?.cards[1] as string;
-  expect((await read(page)).perks[picked]).toBe(1);
+test("phone landscape: zombies queue outside a boarded window instead of walking in, and the window gives way", async ({ browser }) => {
+  const context = await browser.newContext(PHONE);
+  const page = await context.newPage();
+  await openOnPhone(page);
+  await page.evaluate(() => {
+    const s = (window as unknown as { __stackstrike: Handle }).__stackstrike.state();
+    s.wave.breakLeft = 0.1;
+  });
+  await expect.poll(async () => (await read(page)).enemies.length, { timeout: 60_000 }).toBeGreaterThan(0);
+  expect((await read(page)).player.health).toBe(1e9);
+  await expect.poll(async () => Math.min(...(await read(page)).barricades.map((barricade) => barricade.boards)), { timeout: 90_000 }).toBeLessThan(6);
   await context.close();
 });
 

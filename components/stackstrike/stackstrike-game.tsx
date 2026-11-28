@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { DEFAULT_DIFFICULTY, DIFFICULTIES } from "@/lib/stackstrike/content";
-import { loadProgress, NEW_PROGRESS, rankFor, unlocksBetween, type Progress } from "@/lib/stackstrike/progress";
+import { loadProgress, NEW_PROGRESS, type Progress } from "@/lib/stackstrike/progress";
 import type { DifficultyId } from "@/lib/stackstrike/types";
 import type { Insets, StackStrikeScene } from "./stackstrike-scene";
 
@@ -339,17 +339,18 @@ export function StackStrikeGame() {
 }
 
 const HOW_TO_TOUCH = [
-  "Left thumb moves.",
-  "Right thumb: drag to aim the red laser, let go to fire. Slide back to the middle first to cancel.",
-  "Zombies come in waves, and every wave is bigger. Kill them for XP: each level, pick one of three cards.",
-  "Walk over pickups. Green heals, orange is a bomb that clears the screen, yellow doubles your fire rate.",
-  "Keep killing to build a streak and a bigger score. Rank carries over between runs and unlocks guns.",
+  "Left thumb moves. Right thumb: drag to aim the red laser, let go to fire.",
+  "Zombies come into the yard and tear the boards off the windows. Stand at a window and hold USE to put the boards back: 10 points each.",
+  "Points buy things. Walk up to a gun on the wall and tap USE to buy it (or its ammo). The boarded door opens the east room. You carry two guns.",
+  "Zombies drop power-ups that only sit for a while. Walk over them: Insta-Kill, Double Points, Max Ammo, Carpenter (fixes every window) and Kaboom (kills them all).",
+  "Hold out as many rounds as you can. Your health comes back if you stay out of reach.",
 ];
 const HOW_TO_DESKTOP = [
-  "WASD moves, the mouse aims the red laser, click fires, R reloads, 1-3 or the wheel swaps guns.",
-  "Zombies come in waves, and every wave is bigger. Kill them for XP: each level, pick one of three cards (1-3, R to redraw, X to skip).",
-  "Walk over pickups. Green heals, orange is a bomb that clears the screen, yellow doubles your fire rate.",
-  "Keep killing to build a streak and a bigger score. Rank carries over between runs and unlocks guns.",
+  "WASD moves, the mouse aims the red laser, click fires, R reloads, 1-2 or the wheel swaps guns.",
+  "Zombies come into the yard and tear the boards off the windows. Stand at a window and hold E to put the boards back: 10 points each.",
+  "Points buy things. Walk up to a gun on the wall and press E to buy it (or its ammo). The boarded door opens the east room. You carry two guns.",
+  "Zombies drop power-ups that only sit for a while. Walk over them: Insta-Kill, Double Points, Max Ammo, Carpenter (fixes every window) and Kaboom (kills them all).",
+  "Hold out as many rounds as you can. Your health comes back if you stay out of reach.",
 ];
 
 const TITLE_CSS = `
@@ -378,8 +379,6 @@ function TitleScreen({
 }) {
   const [help, setHelp] = useState(false);
   const lines = touch ? HOW_TO_TOUCH : HOW_TO_DESKTOP;
-  const rank = rankFor(progress.xp);
-  const next = unlocksBetween(rank.level, rank.level + 1);
   return (
     <div data-testid="stackstrike-gate" style={{ ...COVER, alignItems: "stretch", justifyContent: "center", padding: 0, overflow: "hidden", textAlign: "left" }}>
       <style>{TITLE_CSS}</style>
@@ -413,22 +412,9 @@ function TitleScreen({
           <div style={{ marginTop: 8, fontSize: "clamp(10px, 2.4vh, 13px)", fontWeight: 700, letterSpacing: "0.32em", color: "#9aa3af" }}>HOLD THE LINE. SURVIVE THE WAVES.</div>
         </div>
 
-        <div data-testid="stackstrike-rank" style={{ display: "flex", alignItems: "center", gap: 10, maxWidth: 340 }}>
-          <div style={{ flex: "none", padding: "4px 10px", borderRadius: 6, background: "rgba(125,255,106,.14)", border: "1px solid rgba(125,255,106,.45)", color: "#7dff6a", fontSize: 12, fontWeight: 900, letterSpacing: "0.1em" }}>
-            RANK {rank.level}
-          </div>
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ height: 5, borderRadius: 3, background: "rgba(255,255,255,.12)", overflow: "hidden" }}>
-              <div style={{ width: `${Math.round(rank.fraction * 100)}%`, height: "100%", background: "#7dff6a" }} />
-            </div>
-            <div style={{ marginTop: 4, fontSize: 11, color: "#8b93a1", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-              {rank.needed === 0 ? "Top rank" : next.length > 0 ? `Next: ${next.join(", ")}` : `${rank.needed - rank.into} XP to rank ${rank.level + 1}`}
-            </div>
-          </div>
-        </div>
         {progress.runs > 0 && (
           <div data-testid="stackstrike-best" style={{ marginTop: -6, fontSize: 12, fontWeight: 700, letterSpacing: "0.04em", color: "#9aa3af" }}>
-            Best: wave {progress.bestWave} · {progress.bestScore.toLocaleString("en-US")} pts
+            Best: round {progress.bestWave} · {progress.bestScore.toLocaleString("en-US")} pts
           </div>
         )}
 

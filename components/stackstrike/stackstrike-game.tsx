@@ -339,7 +339,7 @@ export function StackStrikeGame() {
 }
 
 const HOW_TO_TOUCH = [
-  "Left thumb moves. Right thumb: touch where you want to shoot. Hold to keep firing and slide to turn. A touch on a zombie locks on to it.",
+  "Left thumb moves. Touch the middle or right of the screen to shoot there. Hold to keep firing and slide to turn. A touch on a zombie locks on to it.",
   "Zombies come into the yard and tear the boards off the windows. Stand at a window and hold USE to put the boards back: 10 points each.",
   "Points buy things. Walk up to a gun on the wall and tap USE to buy it (or its ammo). The boarded door opens the east room. You carry two guns.",
   "Zombies drop power-ups that only sit for a while. Walk over them: Insta-Kill, Double Points, Max Ammo, Carpenter (fixes every window) and Kaboom (kills them all).",

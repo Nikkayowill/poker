@@ -5,6 +5,10 @@ import {
   cuesFor,
   FADE_IN,
   FADE_OUT,
+  CueLimiter,
+  Groaner,
+  PAIN_CHANCE,
+  voiceRate,
   HEARING_RANGE,
   HUNT_HOLD,
   hearing,
@@ -21,6 +25,8 @@ import {
 } from "./audio";
 import { WEAPONS } from "./content";
 import type { SimEvent } from "./types";
+
+const walkers = (count: number, at = 200) => Array.from({ length: count }, (_, i) => ({ pos: { x: at + i * 10, y: 0 }, defId: "walker" }));
 
 const ctx = (over: Partial<CueContext> = {}): CueContext => ({
   weaponId: "pistol",
@@ -96,9 +102,9 @@ describe("what an event sounds like", () => {
     expect(cuesFor({ type: "hit", pos: { x: 3000, y: 0 }, target: "enemy" }, ctx())).toEqual([]);
   });
 
-  it("sounds an alarm when a wave starts, and a chime for a level-up", () => {
-    expect(cuesFor({ type: "wave", number: 2 }, ctx()).map((c) => c.name)).toEqual(["alarm"]);
-    expect(cuesFor({ type: "waveclear", number: 3 }, ctx()).map((c) => c.name)).toEqual(["ui-confirm"]);
+  it("sounds a low swell when a round starts, and a bell when it is survived", () => {
+    expect(cuesFor({ type: "wave", number: 2 }, ctx()).map((c) => c.name)).toEqual(["round-start"]);
+    expect(cuesFor({ type: "waveclear", number: 3 }, ctx()).map((c) => c.name)).toEqual(["round-end"]);
   });
 
   it("makes a barrel blast a deep boom that is still felt from across the building", () => {
@@ -197,23 +203,23 @@ describe("the music", () => {
 
   it("starts silent and brings the calm track in", () => {
     const director = new MusicDirector();
-    expect(director.update(0, calm).stealth).toBe(0);
+    expect(director.update(0, calm).calm).toBe(0);
     const mix = run(director, FADE_IN + 0.2, calm);
-    expect(mix.stealth).toBe(1);
-    expect(mix.hunted).toBe(0);
+    expect(mix.calm).toBe(1);
+    expect(mix.fight).toBe(0);
   });
 
   it("swaps to the fight track while a wave is on, and holds it a while after", () => {
     const director = new MusicDirector();
     run(director, 3, calm);
     const chased = run(director, FADE_OUT + 0.3, { ...calm, hunted: true });
-    expect(chased.hunted).toBe(1);
-    expect(chased.stealth).toBe(0);
+    expect(chased.fight).toBe(1);
+    expect(chased.calm).toBe(0);
     const justAfter = run(director, HUNT_HOLD - 1, calm);
-    expect(justAfter.hunted).toBeGreaterThan(0.9);
+    expect(justAfter.fight).toBeGreaterThan(0.9);
     const later = run(director, 8, calm);
-    expect(later.hunted).toBe(0);
-    expect(later.stealth).toBe(1);
+    expect(later.fight).toBe(0);
+    expect(later.calm).toBe(1);
   });
 
   it("does not drop the fight track for a one-second lull", () => {
@@ -221,7 +227,7 @@ describe("the music", () => {
     run(director, 3, { ...calm, hunted: true });
     run(director, 1, calm);
     const back = run(director, 2, { ...calm, hunted: true });
-    expect(back.hunted).toBe(1);
+    expect(back.fight).toBe(1);
   });
 
   it("brings a heartbeat in as the player gets hurt, and speeds it up", () => {
@@ -237,7 +243,7 @@ describe("the music", () => {
 
   it("dips the music when the run ends, and stops the heart", () => {
     const dead = run(new MusicDirector(), 6, { hunted: true, strain: 1, ending: "dead" });
-    expect(dead.hunted).toBeLessThan(0.2);
+    expect(dead.fight).toBeLessThan(0.2);
     expect(dead.heartFast).toBe(0);
     expect(dead.heartSlow).toBe(0);
   });
@@ -259,5 +265,67 @@ describe("the music", () => {
     expect(readStrain(0, 100)).toBe(1);
     expect(readStrain(150, 100)).toBe(0);
     expect(readStrain(10, 0)).toBe(0);
+  });
+});
+
+describe("the dead", () => {
+  it("snarls when one bites you, on top of the hit", () => {
+    const names = cuesFor({ type: "hit", pos: { x: 0, y: 0 }, target: "player" }, ctx()).map((c) => c.name);
+    expect(names[0]).toMatch(/^hit-player/);
+    expect(names.some((n) => n.startsWith("zombie-snarl"))).toBe(true);
+  });
+
+  it("cries out for some bullets that land and not all of them", () => {
+    const hit = (roll: number) => cuesFor({ type: "hit", pos: { x: 100, y: 0 }, target: "enemy" }, ctx({ roll: () => roll })).map((c) => c.name);
+    expect(hit(PAIN_CHANCE - 0.01).some((n) => n.startsWith("zombie-pain"))).toBe(true);
+    expect(hit(PAIN_CHANCE + 0.2).some((n) => n.startsWith("zombie-pain"))).toBe(false);
+  });
+
+  it("gives a kill a last breath pitched to the zombie's size, and nothing when it is out of earshot", () => {
+    const die = (defId: string, x = 100) => cuesFor({ type: "kill", pos: { x, y: 0 }, defId, points: 60 }, ctx()).find((c) => c.name.startsWith("zombie-die"));
+    expect(die("bloater")?.rate).toBeLessThan(die("walker")?.rate ?? 0);
+    expect(die("runner")?.rate).toBeGreaterThan(die("walker")?.rate ?? 99);
+    expect(die("walker", HEARING_RANGE + 50)).toBeUndefined();
+    expect(voiceRate("something-new")).toBe(1);
+  });
+
+  it("makes boards crack when torn and knock when put back", () => {
+    const board = (kind: "tear" | "fix" | "gone") => cuesFor({ type: "board", pos: { x: 100, y: 0 }, kind }, ctx()).map((c) => c.name);
+    expect(board("fix")[0]).toMatch(/^plank-knock/);
+    expect(board("tear")[0]).toMatch(/^plank-crack/);
+    expect(board("gone")[0]).toMatch(/^plank-crack/);
+  });
+
+  it("groans now and then, from the zombie that made it, and never when none are near", () => {
+    const groaner = new Groaner();
+    const heard: string[] = [];
+    for (let t = 0; t < 30; t += 0.1) heard.push(...groaner.update(0.1, walkers(3), ctx({ roll: Math.random })).map((c) => c.name));
+    expect(heard.length).toBeGreaterThan(3);
+    expect(heard.every((n) => n.startsWith("zombie-groan"))).toBe(true);
+
+    const quiet = new Groaner();
+    let count = 0;
+    for (let t = 0; t < 30; t += 0.1) count += quiet.update(0.1, walkers(3, HEARING_RANGE + 500), ctx({ roll: Math.random })).length;
+    expect(count).toBe(0);
+  });
+
+  it("groans more often in a crowd, but never faster than a few a second", () => {
+    const count = (n: number) => {
+      const groaner = new Groaner();
+      let total = 0;
+      for (let t = 0; t < 60; t += 0.05) total += groaner.update(0.05, walkers(n), ctx({ roll: () => 0.5 })).length;
+      return total;
+    };
+    expect(count(12)).toBeGreaterThan(count(1));
+    expect(count(40)).toBeLessThanOrEqual(60 / 0.7 + 1);
+  });
+
+  it("keeps a spray of fire from turning one cry into a buzz", () => {
+    const limiter = new CueLimiter();
+    expect(limiter.allow("zombie-pain-1", 1)).toBe(true);
+    expect(limiter.allow("zombie-pain-3", 1.05)).toBe(false);
+    expect(limiter.allow("zombie-pain-3", 1.3)).toBe(true);
+    expect(limiter.allow("shot-smg-1", 1.3)).toBe(true);
+    expect(limiter.allow("shot-smg-1", 1.3)).toBe(true);
   });
 });

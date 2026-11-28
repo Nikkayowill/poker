@@ -2,7 +2,7 @@ import * as Phaser from "phaser";
 import { ARENA, BARRELS, BARRICADE, PICKUPS } from "@/lib/stackstrike/content";
 import { StackStrikeAudio } from "./stackstrike-audio";
 import { aimToward, leadPoint, newTrigger, readTrigger, shotFired, targetUnder, updateLock, type Lock, type Target } from "@/lib/stackstrike/aim";
-import { PLAYER_STRIDE, playerStep, readStrain, StepCounter, cuesFor, type Cue, type CueContext } from "@/lib/stackstrike/audio";
+import { Groaner, PLAYER_STRIDE, playerStep, readStrain, StepCounter, cuesFor, type Cue, type CueContext } from "@/lib/stackstrike/audio";
 import { lineOfSight } from "@/lib/stackstrike/geometry";
 import { applyRun, loadProgress, saveProgress, type Progress, type RunResult } from "@/lib/stackstrike/progress";
 import {
@@ -19,7 +19,7 @@ import {
   type Interaction,
 } from "@/lib/stackstrike/sim";
 import type { DifficultyId, EnemyState, PickupKind, PlayerInput, PropArt, Rect, SimEvent, SimState } from "@/lib/stackstrike/types";
-import { BODY_ORIGIN, FRAME, frameFor, facingFor, GUN_ART, GUN_SCALE, gunBehind, handAt, LOOKS, muzzleAt, PEOPLE_SCALE, SHEETS, sheetFor, SURVIVOR } from "@/lib/stackstrike/people";
+import { BODY_ORIGIN, FRAME, frameFor, facingFor, GUN_ART, GUN_SCALE, handAt, LOOKS, muzzleAt, PEOPLE_SCALE, SHEETS, sheetFor, SURVIVOR } from "@/lib/stackstrike/people";
 import { stickMove } from "@/lib/stackstrike/stick";
 import { sensedEnemies } from "@/lib/stackstrike/vision";
 import { isHoundRound } from "@/lib/stackstrike/waves";
@@ -144,7 +144,7 @@ const BUTTON_DRAW_RADIUS = 18;
 const MAX_FRAME_SECONDS = 0.1;
 const RESTART_LOCKOUT_MS = 700;
 /** World units the phone view fits top to bottom: a whole room, so everyone in it is on screen. */
-const PHONE_VIEW_HEIGHT = 440;
+const PHONE_VIEW_HEIGHT = 520;
 const CAMERA_FOLLOW_RATE = 12;
 interface Particle {
   x: number;
@@ -228,6 +228,7 @@ export class StackStrikeScene extends Phaser.Scene {
   private shadowGfx!: Phaser.GameObjects.Graphics;
   private playerSprite!: Phaser.GameObjects.Image;
   private playerGun!: Phaser.GameObjects.Image;
+  private playerFist!: Phaser.GameObjects.Image;
   /** Where the player was last frame, and how far they have walked, for the step of their walk. */
   private strideAt: Point | null = null;
   private playerWalked = 0;
@@ -241,6 +242,7 @@ export class StackStrikeScene extends Phaser.Scene {
   private audio!: StackStrikeAudio;
   private muted = false;
   private playerSteps = new StepCounter(PLAYER_STRIDE);
+  private groaner = new Groaner();
   private lastPlayerPos: Point | null = null;
   private lastWeapon = 0;
   /** The names of the last sounds played, for tests. */
@@ -313,6 +315,7 @@ export class StackStrikeScene extends Phaser.Scene {
   preload(): void {
     for (const name of SHEETS) this.load.spritesheet(`sheet-${name}`, `${ART}/people/${name}.png`, { frameWidth: FRAME, frameHeight: FRAME });
     for (const id of Object.keys(GUN_ART)) this.load.image(`gun-${id}`, `${ART}/gun-${id}.png`);
+    this.load.image("fist", `${ART}/fist.png`);
     for (const art of WORLD_ART) this.load.image(`world-${art}`, `${ART}/world/${art}.png`);
     for (const name of ["grass", "fence", "post", "mud-0", "mud-1", "mud-2"]) this.load.image(`world-${name}`, `${ART}/world/${name}.png`);
     StackStrikeAudio.preload(this);
@@ -329,7 +332,7 @@ export class StackStrikeScene extends Phaser.Scene {
 
     // Pixel art is drawn with hard edges at any zoom.
     for (const key of this.textures.getTextureKeys()) {
-      if (key.startsWith("sheet-") || key.startsWith("gun-") || key.startsWith("world-")) this.textures.get(key).setFilter(Phaser.Textures.FilterMode.NEAREST);
+      if (key.startsWith("sheet-") || key.startsWith("gun-") || key === "fist" || key.startsWith("world-")) this.textures.get(key).setFilter(Phaser.Textures.FilterMode.NEAREST);
     }
 
     this.world = this.add.graphics().setDepth(DEPTH.flat);
@@ -340,7 +343,8 @@ export class StackStrikeScene extends Phaser.Scene {
     // The first draw of the first frame needs these to exist; they are placed every frame.
     this.playerSprite = this.add.image(0, 0, `sheet-${SURVIVOR}`, 0).setOrigin(BODY_ORIGIN.x, BODY_ORIGIN.y);
     this.playerGun = this.add.image(0, 0, "gun-pistol");
-    this.worldLayer.add([this.playerSprite, this.playerGun]);
+    this.playerFist = this.add.image(0, 0, "fist");
+    this.worldLayer.add([this.playerSprite, this.playerGun, this.playerFist]);
 
     this.dusk = this.add.graphics().setBlendMode(Phaser.BlendModes.MULTIPLY);
     this.dusk.fillStyle(DUSK, 1);
@@ -553,6 +557,8 @@ export class StackStrikeScene extends Phaser.Scene {
     const moved = this.lastPlayerPos ? Math.hypot(player.pos.x - this.lastPlayerPos.x, player.pos.y - this.lastPlayerPos.y) : 0;
     this.lastPlayerPos = { x: player.pos.x, y: player.pos.y };
     if (playing && player.moving && this.playerSteps.advance(moved) > 0) this.playCues([playerStep(ctx.roll)]);
+
+    if (playing) this.playCues(this.groaner.update(frame, enemies, ctx));
 
     if (player.weaponIndex !== this.lastWeapon) {
       this.lastWeapon = player.weaponIndex;
@@ -796,6 +802,7 @@ export class StackStrikeScene extends Phaser.Scene {
     this.strideAt = null;
     this.result = null;
     this.audio.reset();
+    this.groaner.reset();
     this.playerSteps.reset();
     this.lastPlayerPos = null;
     this.lastWeapon = this.sim.player.weaponIndex;
@@ -1035,7 +1042,7 @@ export class StackStrikeScene extends Phaser.Scene {
     // A phone shows about one room, so everyone in it is on screen; a desktop window shows more.
     const zoom = this.touch
       ? Phaser.Math.Clamp(height / PHONE_VIEW_HEIGHT, 0.6 * u, 3 * u)
-      : Phaser.Math.Clamp(Math.min(width / 1200, height / 700), 0.45 * u, 2 * u);
+      : Phaser.Math.Clamp(Math.min(width / 1500, height / 880), 0.4 * u, 2 * u);
     this.cameras.main.setZoom(zoom);
 
     const small = Math.round(15 * u);
@@ -1415,9 +1422,16 @@ export class StackStrikeScene extends Phaser.Scene {
       .setRotation(player.aim)
       .setScale(GUN_SCALE)
       .setFlipY(Math.cos(player.aim) < 0)
-      .setDepth(depth + (gunBehind(player.aim) ? -0.5 : 0.5));
+      .setDepth(depth + 0.5);
     if (player.hurt > 0) this.playerGun.setTintFill(0xff8080);
     else this.playerGun.clearTint();
+    // The fist closes over the grip, so the gun is held and not stuck on.
+    this.playerFist
+      .setPosition(player.pos.x + hand.x, player.pos.y + hand.y)
+      .setScale(PEOPLE_SCALE)
+      .setDepth(depth + 0.6);
+    if (player.hurt > 0) this.playerFist.setTintFill(0xff8080);
+    else this.playerFist.clearTint();
 
     for (const enemy of enemies) {
       let sprite = this.enemySprites.get(enemy.id);

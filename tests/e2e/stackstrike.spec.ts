@@ -182,8 +182,8 @@ test("desktop: the mouse aims at the right place on a high-density screen", asyn
   // The camera centres on the player except near the arena's edge, so stand mid-arena and let it settle.
   await page.evaluate(() => {
     const s = (window as unknown as { __stackstrike: Handle }).__stackstrike.state();
-    s.player.pos.x = 750;
-    s.player.pos.y = 450;
+    s.player.pos.x = 1150;
+    s.player.pos.y = 725;
   });
   await page.mouse.move(640, 360 - 100);
   // A point straight above the screen centre is then straight up.
@@ -539,16 +539,16 @@ test("sound: your shots and footsteps are heard, a fight brings the fight music,
   await page.mouse.up();
 
   // The calm track fades up on its own once the music has loaded.
-  await expect.poll(async () => (await sound("ss-music-stealth"))?.volume ?? 0, { timeout: 30_000 }).toBeGreaterThan(0.1);
-  expect((await sound("ss-music-hunted"))?.volume ?? 0).toBeLessThan(0.05);
+  await expect.poll(async () => (await sound("ss-music-calm"))?.volume ?? 0, { timeout: 30_000 }).toBeGreaterThan(0.1);
+  expect((await sound("ss-music-fight"))?.volume ?? 0).toBeLessThan(0.05);
 
   // A wave swaps it for the fight music. The wave timing is unit tested; this drives the music as the scene would.
   await page.evaluate(() => {
     const { scene } = (window as unknown as { __stackstrike: Handle }).__stackstrike;
     for (let i = 0; i < 40; i += 1) scene.audio.update(0.1, { hunted: true, strain: 0.2, ending: "none" });
   });
-  expect((await sound("ss-music-hunted"))?.volume ?? 0).toBeGreaterThan(0.3);
-  expect((await sound("ss-music-stealth"))?.volume ?? 1).toBeLessThan(0.1);
+  expect((await sound("ss-music-fight"))?.volume ?? 0).toBeGreaterThan(0.3);
+  expect((await sound("ss-music-calm"))?.volume ?? 1).toBeLessThan(0.1);
 
   const toggle = page.getByTestId("stackstrike-sound");
   await expect(toggle).toHaveText("Sound on");

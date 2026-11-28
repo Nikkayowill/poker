@@ -1,52 +1,66 @@
 import { HORDE } from "./content";
 
 /**
- * What each wave sends in. Walkers are the crowd and grow every wave, runners
- * join from wave 3 to punish standing still, bloaters (they burst when they
- * die) come from wave 4, riot zombies (they stop half of
- * every bullet) come from wave 6, and a brute lumbers in every fifth wave (two
- * on the tenth, and so on). `horde` is the difficulty's crowd size.
+ * What each round sends in, after Call of Duty's zombies. Zombie health follows
+ * its curve (150 in round 1, +100 a round up to round 9, then 10% more every
+ * round), the crowd is 6, 8, 13, 18 and 24 for the first five rounds and keeps
+ * growing, and every fifth round is a hound round: a pack of sprinters, and the
+ * last one down drops Max Ammo. `horde` is the difficulty's crowd size.
  */
 export interface WaveMix {
   walker: number;
   runner: number;
   bloater: number;
   armored: number;
-  brute: number;
+}
+
+const OPENING_ROUNDS = [6, 8, 13, 18, 24];
+
+/** How many zombies a round has before the difficulty scales it. */
+export function roundSize(wave: number): number {
+  const n = Math.max(1, Math.floor(wave));
+  return n <= OPENING_ROUNDS.length ? OPENING_ROUNDS[n - 1] : 24 + 5 * (n - 5);
+}
+
+export function isHoundRound(wave: number): boolean {
+  return wave > 0 && wave % HORDE.houndEvery === 0;
+}
+
+/** Health of a zombie in `wave`, as a multiple of its round 1 health. */
+export function roundHealth(wave: number): number {
+  const n = Math.max(1, Math.floor(wave));
+  const health = n <= 9 ? 150 + 100 * (n - 1) : 950 * 1.1 ** (n - 9);
+  return health / 150;
 }
 
 export function waveMix(wave: number, horde: number): WaveMix {
   const n = Math.max(1, Math.floor(wave));
-  return {
-    walker: Math.max(1, Math.round((8 + 3 * n) * horde)),
-    runner: n >= 3 ? Math.round(Math.floor(1.4 * (n - 2)) * horde) : 0,
-    bloater: n >= 4 ? Math.round(Math.floor((n - 2) / 2) * horde) : 0,
-    armored: n >= 6 ? Math.round(Math.floor((n - 4) / 2) * horde) : 0,
-    brute: n % 5 === 0 ? n / 5 : 0,
-  };
+  const total = Math.max(1, Math.round(roundSize(n) * horde));
+  if (isHoundRound(n)) return { walker: 0, runner: Math.round(total * 0.6), bloater: 0, armored: 0 };
+  const runner = n >= 3 ? Math.floor(total * Math.min(0.6, 0.08 * (n - 2))) : 0;
+  const bloater = n >= 4 ? Math.floor(total * 0.07) : 0;
+  const armored = n >= 8 ? Math.floor(total * 0.06) : 0;
+  return { walker: Math.max(1, total - runner - bloater - armored), runner, bloater, armored };
 }
 
-/** Seconds between batches walking in: quick at the start of a run, frantic later. */
+/** Seconds between zombies coming into the yard: slow in round 1, quicker every round. */
 export function spawnInterval(wave: number): number {
-  const { start, end } = HORDE.spawnInterval;
-  const t = Math.min(1, Math.max(0, (wave - 1) / HORDE.rampWaves));
-  return start + (end - start) * t;
+  const { start, factor, min } = HORDE.spawnDelay;
+  return Math.max(min, start * factor ** Math.max(0, wave - 1));
 }
 
-/** A shuffled list of zombie kinds for the wave, with any brutes held back to the second half so the crowd comes first. */
+/** A shuffled list of zombie kinds for the round. */
 export function waveQueue(wave: number, horde: number, roll: () => number): string[] {
   const mix = waveMix(wave, horde);
-  const crowd: string[] = [
+  const queue: string[] = [
     ...Array<string>(mix.walker).fill("walker"),
     ...Array<string>(mix.runner).fill("runner"),
     ...Array<string>(mix.bloater).fill("bloater"),
     ...Array<string>(mix.armored).fill("armored"),
   ];
-  for (let i = crowd.length - 1; i > 0; i -= 1) {
+  for (let i = queue.length - 1; i > 0; i -= 1) {
     const j = Math.floor(roll() * (i + 1));
-    [crowd[i], crowd[j]] = [crowd[j], crowd[i]];
+    [queue[i], queue[j]] = [queue[j], queue[i]];
   }
-  const half = Math.floor(crowd.length / 2);
-  const brutes = Array<string>(mix.brute).fill("brute");
-  return [...crowd.slice(0, half), ...brutes, ...crowd.slice(half)];
+  return queue;
 }

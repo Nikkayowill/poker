@@ -1,27 +1,27 @@
 import * as Phaser from "phaser";
-import { ARENA, BARRELS, PICKUPS, PLAYER_GLOW, SENSE } from "@/lib/stackstrike/content";
+import { ARENA, BARRELS, BARRICADE, PICKUPS, PLAYER_GLOW, SENSE } from "@/lib/stackstrike/content";
 import { StackStrikeAudio } from "./stackstrike-audio";
 import { recordAim, releaseShot, type AimSample } from "@/lib/stackstrike/aim";
 import { PLAYER_STRIDE, playerStep, readStrain, StepCounter, cuesFor, type Cue, type CueContext } from "@/lib/stackstrike/audio";
 import { isDisc, isPoly, lineOfSight, segmentWallHit } from "@/lib/stackstrike/geometry";
-import { PERKS } from "@/lib/stackstrike/content";
-import { applyRun, loadoutFor, loadProgress, rankFor, saveProgress, type Progress, type RunResult } from "@/lib/stackstrike/progress";
+import { applyRun, loadProgress, saveProgress, type Progress, type RunResult } from "@/lib/stackstrike/progress";
 import {
   accuracy,
-  choosePerk,
-  comboMultiplier,
+  boardsAt,
   createState,
   currentWeapon,
   enemyDef,
-  magazineSize,
-  redrawOffer,
-  skipOffer,
+  interactionFor,
+  rectCentre,
+  roomOpen,
   STEP_SECONDS,
   step,
+  type Interaction,
 } from "@/lib/stackstrike/sim";
 import type { DifficultyId, EnemyState, Light, LightTone, PickupKind, PlayerInput, SimEvent, SimState } from "@/lib/stackstrike/types";
 import { ARM_PX, bodyToWorld, FISTS, GUN_ART, handOffset, handsOnGun, pixelScale, segmentBetween, SHOULDERS, solveArm, walkSway, type Pt as BodyPt } from "@/lib/stackstrike/sprites";
 import { angleDiff, assistAim, glowPolygon, roomAt, sensedEnemies } from "@/lib/stackstrike/vision";
+import { isHoundRound } from "@/lib/stackstrike/waves";
 
 /**
  * The Phaser side of StackStrike: reads input, runs lib/stackstrike/sim.ts at
@@ -39,12 +39,13 @@ import { angleDiff, assistAim, glowPolygon, roomAt, sensedEnemies } from "@/lib/
  * same game with WASD, mouse, R and 1-3.
  *
  * The world is dark, lit only by a small glow round the player, the room they
- * stand in and the lamps. It is a wave shooter: zombies walk in from the
- * spawns in numbered waves, the crowd grows every wave, and a brute lumbers in
- * every fifth. Kills fill an XP bar; each level pauses the fight on three cards
- * (three redraws a run, or skip). Zombies within sensing range are drawn glowing
- * green over the dark, through walls, fading toward the edge of the range; near
- * ones just off screen get an arrow on the edge. The laser is draw-only.
+ * stand in and the lamps. It plays like Call of Duty's zombies: rounds of
+ * zombies come into the yard and tear the boards off the windows, and the
+ * player shoots them, holds the use control to put the boards back, and spends
+ * points on guns, ammo and a door. Power-ups drop and sit for a while. Zombies
+ * within sensing range are drawn glowing green over the dark, through walls,
+ * fading toward the edge of the range; near ones just off screen get an arrow
+ * on the edge. The laser is draw-only.
  *
  * The canvas is drawn at device resolution, so every screen size below is in
  * device pixels: `u` is one CSS pixel's worth.
@@ -69,6 +70,9 @@ export interface SceneOptions {
 
 const COLORS = {
   void: 0x000000,
+  yard: 0x101812,
+  wood: 0x8a5a2b,
+  woodEdge: 0x2e1c0c,
   floor: 0x24262a,
   grid: 0x30333a,
   wall: 0x4a4e57,
@@ -85,12 +89,13 @@ const COLORS = {
   hud: "#e6edf3",
 };
 
-const ENEMY_COLORS: Record<string, number> = { walker: 0x7fbf6a, runner: 0xc9d96a, bloater: 0xb7e05a, armored: 0x8fb4d8, brute: 0x4f8a48 };
+const ENEMY_COLORS: Record<string, number> = { walker: 0x7fbf6a, runner: 0xc9d96a, bloater: 0xb7e05a, armored: 0x8fb4d8 };
 
 const ART = "/stackstrike/art";
 /** Every zombie is one grey drawing with its arms out (made from the guard art by scripts/stackstrike-zombies.py), tinted green; the kind changes the shade. */
-const ENEMY_TINT: Record<string, number> = { walker: 0x86d46a, runner: 0xcfe85a, bloater: 0xd2f06a, armored: 0xa9c7e6, brute: 0x4fa84a };
-const PICKUP_COLORS: Record<PickupKind, number> = { health: 0x5ee0a0, bomb: 0xff9f43, frenzy: 0xffe066, double: 0xd58cff, shield: 0x63e6ff };
+const ENEMY_TINT: Record<string, number> = { walker: 0x86d46a, runner: 0xcfe85a, bloater: 0xd2f06a, armored: 0xa9c7e6 };
+const PICKUP_COLORS: Record<PickupKind, number> = { instakill: 0xff4d4d, nuke: 0xff9f43, double: 0xffe066, maxammo: 0x7ee787, carpenter: 0x63b3ff };
+const PICKUP_NAMES: Record<PickupKind, string> = { instakill: "INSTA-KILL", nuke: "KABOOM", double: "DOUBLE POINTS", maxammo: "MAX AMMO", carpenter: "CARPENTER" };
 
 /** Leading upper arm, trigger upper arm, leading forearm, trigger forearm. Forearms end in a glove. */
 type ArmRig = Phaser.GameObjects.Image[];
@@ -123,6 +128,8 @@ const AIM_SMOOTHING = 26;
 /** The thumb's own jitter is averaged out: this share of the way to the new position each step. */
 const THUMB_FILTER = 0.55;
 const BUTTON_RADIUS = 30;
+/** The pause button is small to look at and generous to hit. */
+const PAUSE_RADIUS = 24;
 /** Buttons are drawn smaller than they are to touch. */
 const BUTTON_DRAW_RADIUS = 18;
 /** A thumb has to move this far (CSS pixels) from where it landed before it counts as a drag. */
@@ -183,8 +190,8 @@ interface Point {
   y: number;
 }
 
-export type ButtonName = "reload" | "swap";
-const BUTTON_NAMES: readonly ButtonName[] = ["reload", "swap"];
+export type ButtonName = "reload" | "swap" | "use";
+const BUTTON_NAMES: readonly ButtonName[] = ["reload", "swap", "use"];
 
 interface Layout {
   u: number;
@@ -193,6 +200,7 @@ interface Layout {
   insets: Insets;
   moveHome: Point;
   aimHome: Point;
+  pauseHome: Point;
   buttons: Record<ButtonName, Point>;
 }
 
@@ -200,9 +208,11 @@ export class StackStrikeScene extends Phaser.Scene {
   private sim: SimState;
   private accumulator = 0;
   private diedAt = 0;
-  /** When the card choice came up, so a thumb still down from the fight cannot pick one by accident. */
-  private offerShownAt = 0;
   private paused = false;
+  /** Paused by the player (button, P, or the tab going to the background). Separate from `paused`, which the page controls for a phone held upright. */
+  private manualPause = false;
+  /** Seconds the muzzle flash still shows. */
+  private flash = 0;
   private touch: boolean;
 
   private layoutNow: Layout = {
@@ -212,7 +222,8 @@ export class StackStrikeScene extends Phaser.Scene {
     insets: { top: 0, right: 0, bottom: 0, left: 0 },
     moveHome: { x: 0, y: 0 },
     aimHome: { x: 0, y: 0 },
-    buttons: { reload: { x: 0, y: 0 }, swap: { x: 0, y: 0 } },
+    pauseHome: { x: 0, y: 0 },
+    buttons: { reload: { x: 0, y: 0 }, swap: { x: 0, y: 0 }, use: { x: 0, y: 0 } },
   };
 
   /** Where the camera looks, in world units. Smoothed, and shared by the world and the dark. */
@@ -246,14 +257,24 @@ export class StackStrikeScene extends Phaser.Scene {
   private statusText!: Phaser.GameObjects.Text;
   private weaponText!: Phaser.GameObjects.Text;
   private objectiveText!: Phaser.GameObjects.Text;
-  private levelText!: Phaser.GameObjects.Text;
-  private offerTexts!: { header: Phaser.GameObjects.Text; titles: Phaser.GameObjects.Text[]; blurbs: Phaser.GameObjects.Text[]; redraw: Phaser.GameObjects.Text; skip: Phaser.GameObjects.Text };
+  private promptText!: Phaser.GameObjects.Text;
+  /** Prices hung over the wall guns and the door. */
+  private priceTags: { text: Phaser.GameObjects.Text; id: string }[] = [];
+  /** The panels of the guns on the wall. */
+  private wallGuns: Phaser.GameObjects.Image[] = [];
+  /** The thumb on the use button, if there is one. */
+  private usePointer: number | null = null;
+  /** A tap on the use button that was over before the next step ran. */
+  private useQueued = false;
+  private doorsSeen = 0;
   private bannerText!: Phaser.GameObjects.Text;
   private buttonLabels!: Record<ButtonName, Phaser.GameObjects.Text>;
 
   private keys!: Record<string, Phaser.Input.Keyboard.Key>;
   private reloadQueued = false;
   private selectQueued: number | null = null;
+  /** What the use control would do right now, worked out once a frame. */
+  private nearby: Interaction | null = null;
   private moveStick: Pad | null = null;
   private aimPad: Pad | null = null;
   /** Where the gun and the laser point. Stays where the thumb left it. */
@@ -288,11 +309,10 @@ export class StackStrikeScene extends Phaser.Scene {
     this.sim = this.newRun();
   }
 
-  /** A fresh run in the compound, with the guns this rank has earned. */
+  /** A fresh run: a pistol, 500 points and every window boarded. */
   private newRun(): SimState {
     const seed = (Math.random() * 2 ** 31) >>> 0;
-    const level = rankFor(this.progress.xp).level;
-    return createState(seed, "vanguard", ARENA, this.options.difficulty, loadoutFor(level));
+    return createState(seed, "vanguard", ARENA, this.options.difficulty);
   }
 
   preload(): void {
@@ -321,6 +341,17 @@ export class StackStrikeScene extends Phaser.Scene {
     this.playerArms = this.makeArms("operative");
     this.playerGun = this.add.image(0, 0, "gun-pistol");
     this.worldLayer.add([floor, this.world, this.playerSprite, ...this.playerArms, this.playerGun]);
+    // The guns hung on the wall, with their prices, and the price of the door.
+    for (const buy of arena.buys ?? []) {
+      const gun = this.add.image(buy.face.x, buy.face.y, `gun-${buy.weaponId}`).setScale(0.42).setAlpha(0.95);
+      this.wallGuns.push(gun);
+      this.worldLayer.add(gun);
+      this.addPriceTag(buy.id, buy.face.x, buy.face.y + (buy.face.y > arena.height / 2 ? -22 : 22) + (buy.face.x < 300 || buy.face.x > 1300 ? 0 : 0), String(buy.cost));
+    }
+    for (const door of arena.doors ?? []) {
+      const centre = rectCentre(door.rect);
+      this.addPriceTag(door.id, centre.x - 34, centre.y, String(door.cost));
+    }
 
     // Darkness first in the HUD layer so the controls draw on top of it.
     // Origin at the corner: a render texture otherwise centres on its position.
@@ -340,18 +371,12 @@ export class StackStrikeScene extends Phaser.Scene {
     this.weaponText = text().setOrigin(0.5, 1);
     this.objectiveText = text().setOrigin(1, 0).setAlign("right");
     this.bannerText = text().setOrigin(0.5).setAlign("center");
-    this.levelText = text().setOrigin(0.5, 0);
-    this.offerTexts = {
-      header: text().setOrigin(0.5),
-      titles: [0, 1, 2].map(() => text().setOrigin(0.5, 0).setAlign("center")),
-      blurbs: [0, 1, 2].map(() => text().setOrigin(0.5, 0).setAlign("center").setFontStyle("normal")),
-      redraw: text().setOrigin(0.5),
-      skip: text().setOrigin(0.5),
-    };
+    this.promptText = text().setOrigin(0.5, 1).setAlign("center");
     for (let n = 0; n < 10; n += 1) this.popups.push({ text: text().setOrigin(0.5).setVisible(false), x: 0, y: 0, life: 0 });
     this.buttonLabels = {
       reload: text().setOrigin(0.5).setText(""),
       swap: text().setOrigin(0.5),
+      use: text().setOrigin(0.5).setText("USE"),
     };
     this.hudLayer.add([
       this.dark,
@@ -364,12 +389,7 @@ export class StackStrikeScene extends Phaser.Scene {
       this.weaponText,
       this.objectiveText,
       this.bannerText,
-      this.levelText,
-      this.offerTexts.header,
-      ...this.offerTexts.titles,
-      ...this.offerTexts.blurbs,
-      this.offerTexts.redraw,
-      this.offerTexts.skip,
+      this.promptText,
       ...this.popups.map((popup) => popup.text),
       ...Object.values(this.buttonLabels),
     ]);
@@ -380,7 +400,13 @@ export class StackStrikeScene extends Phaser.Scene {
     this.cameras.main.ignore(this.hudLayer);
     this.hudCamera.ignore(this.worldLayer);
 
+    this.showFirstRunHint();
     this.setupInput();
+    const onHidden = (): void => {
+      if (document.hidden && this.sim.status === "playing") this.setManualPause(true);
+    };
+    document.addEventListener("visibilitychange", onHidden);
+    this.events.once("shutdown", () => document.removeEventListener("visibilitychange", onHidden));
     this.scale.on("resize", this.onResize, this);
     this.events.once("shutdown", () => this.scale.off("resize", this.onResize, this));
     this.onResize();
@@ -395,9 +421,19 @@ export class StackStrikeScene extends Phaser.Scene {
         scene: this,
         state: () => this.sim,
         heard: () => [...this.heard],
-        offerRects: () => this.offerRects(),
+        interaction: () => this.nearby,
       };
     }
+  }
+
+  /** On a player's very first run, the quiet before wave 1 says how the controls work. */
+  private showFirstRunHint(): void {
+    if (this.progress.runs > 0) return;
+    this.banner = {
+      text: this.touch ? "LEFT THUMB MOVES · RIGHT THUMB AIMS, LET GO TO FIRE\nHOLD USE AT A WINDOW TO REBUILD IT" : "WASD MOVES · MOUSE AIMS · CLICK FIRES\nHOLD E AT A WINDOW TO REBUILD IT",
+      left: 3,
+      size: 16,
+    };
   }
 
   /** Mutes or unmutes all sound. Can be called before the scene has started. */
@@ -417,6 +453,20 @@ export class StackStrikeScene extends Phaser.Scene {
     }
   }
 
+  /** Pauses or resumes from inside the game. Draws the paused screen once, since frames stop while it is up. */
+  private setManualPause(on: boolean): void {
+    if (this.manualPause === on) return;
+    this.manualPause = on;
+    this.audio?.setPaused(on || this.paused);
+    this.accumulator = 0;
+    if (on) {
+      this.moveStick = null;
+      this.aimPad = null;
+      this.fireBuffer = 0;
+      this.drawHud();
+    }
+  }
+
   /** Where a button sits, in CSS pixels. For tests. */
   buttonCentre(name: ButtonName): Point {
     const { buttons, u } = this.layoutNow;
@@ -431,7 +481,7 @@ export class StackStrikeScene extends Phaser.Scene {
   }
 
   update(_time: number, deltaMs: number): void {
-    if (this.paused) return;
+    if (this.paused || this.manualPause) return;
     const frame = Math.min(deltaMs / 1000, MAX_FRAME_SECONDS);
     // Frames slower than about 30 fps for two seconds' worth: draw cheaper.
     this.slowFor = deltaMs > 34 ? this.slowFor + frame : Math.max(0, this.slowFor - frame * 2);
@@ -441,6 +491,7 @@ export class StackStrikeScene extends Phaser.Scene {
       this.accumulator -= STEP_SECONDS;
       const input = this.readInput();
       this.reloadQueued = false;
+      this.useQueued = false;
       this.selectQueued = null;
       const before = this.sim.status;
       step(this.sim, input);
@@ -454,22 +505,16 @@ export class StackStrikeScene extends Phaser.Scene {
         this.progress = this.result.progress;
         saveProgress(this.progress);
       }
-      if (before === "playing" && this.sim.status === "perk") {
-        // Hands off the glass: whatever the thumbs were doing, the cards take over.
-        this.moveStick = null;
-        this.aimPad = null;
-        this.fireBuffer = 0;
-        this.offerShownAt = this.time.now;
-        break;
-      }
     }
 
     this.updateAudio(frame);
     this.fireBuffer = Math.max(0, this.fireBuffer - frame);
+    this.flash = Math.max(0, this.flash - frame);
     if (this.hint.left > 0) this.hint.left -= frame;
     this.updateParticles(frame);
     this.updateCamera(frame);
     this.sensed = sensedEnemies(this.sim.player.pos, this.sim.enemies);
+    this.nearby = this.sim.status === "playing" ? interactionFor(this.sim) : null;
     this.updatePopups(frame);
     this.drawWorld();
     this.drawDark();
@@ -482,11 +527,11 @@ export class StackStrikeScene extends Phaser.Scene {
   /* ----------------------------------------------------------------- sound */
 
   private cueContext(): CueContext {
-    const { player, arena } = this.sim;
+    const { player } = this.sim;
     return {
       weaponId: currentWeapon(this.sim).id,
       listener: player.pos,
-      blocked: (point) => !lineOfSight(player.pos, point, arena.walls),
+      blocked: (point) => !lineOfSight(player.pos, point, this.sim.walls),
       roll: Math.random,
     };
   }
@@ -532,22 +577,18 @@ export class StackStrikeScene extends Phaser.Scene {
 
     const keyboard = this.input.keyboard;
     if (keyboard) {
-      this.keys = keyboard.addKeys("W,A,S,D,UP,DOWN,LEFT,RIGHT") as Record<string, Phaser.Input.Keyboard.Key>;
+      this.keys = keyboard.addKeys("W,A,S,D,UP,DOWN,LEFT,RIGHT,E,F") as Record<string, Phaser.Input.Keyboard.Key>;
       keyboard.on("keydown-R", () => {
         if (this.sim.status === "dead") this.restart();
-        else if (this.sim.status === "perk") redrawOffer(this.sim);
         else this.reloadQueued = true;
       });
-      keyboard.on("keydown-X", () => {
-        if (this.sim.status === "perk") skipOffer(this.sim);
-      });
-      const number = (index: number): void => {
-        if (this.sim.status === "perk") choosePerk(this.sim, index);
-        else this.selectQueued = index;
+      const togglePause = (): void => {
+        if (this.sim.status === "playing" || this.manualPause) this.setManualPause(!this.manualPause);
       };
-      keyboard.on("keydown-ONE", () => number(0));
-      keyboard.on("keydown-TWO", () => number(1));
-      keyboard.on("keydown-THREE", () => number(2));
+      keyboard.on("keydown-P", togglePause);
+      keyboard.on("keydown-ESC", togglePause);
+      keyboard.on("keydown-ONE", () => (this.selectQueued = 0));
+      keyboard.on("keydown-TWO", () => (this.selectQueued = 1));
     }
 
     this.input.on("wheel", (_pointer: Phaser.Input.Pointer, _over: unknown, _dx: number, dy: number) => {
@@ -556,8 +597,12 @@ export class StackStrikeScene extends Phaser.Scene {
 
     this.input.on("pointerdown", (pointer: Phaser.Input.Pointer) => {
       if (this.paused) return;
-      if (this.sim.status === "perk") {
-        this.tapOffer(pointer.x, pointer.y);
+      if (this.manualPause) {
+        this.setManualPause(false);
+        return;
+      }
+      if (this.sim.status === "playing" && Math.hypot(pointer.x - this.layoutNow.pauseHome.x, pointer.y - this.layoutNow.pauseHome.y) <= PAUSE_RADIUS * this.layoutNow.u) {
+        this.setManualPause(true);
         return;
       }
       if (this.sim.status === "dead") {
@@ -569,7 +614,7 @@ export class StackStrikeScene extends Phaser.Scene {
 
       const button = this.buttonAt(pointer.x, pointer.y);
       if (button) {
-        this.pressButton(button);
+        this.pressButton(button, pointer.id);
         return;
       }
 
@@ -616,6 +661,7 @@ export class StackStrikeScene extends Phaser.Scene {
     });
 
     const release = (pointer: Phaser.Input.Pointer): void => {
+      if (this.usePointer === pointer.id) this.usePointer = null;
       if (this.moveStick?.id === pointer.id) this.moveStick = null;
       if (this.aimPad?.id === pointer.id) {
         if (this.aimPad.dragged) {
@@ -641,36 +687,6 @@ export class StackStrikeScene extends Phaser.Scene {
     this.input.on("pointerupoutside", release);
   }
 
-  /** Where the three cards and the two buttons sit on screen. */
-  private offerRects(): { cards: { x: number; y: number; w: number; h: number }[]; redraw: { x: number; y: number; w: number; h: number }; skip: { x: number; y: number; w: number; h: number } } {
-    const { u, width, height } = this.layoutNow;
-    const gap = 12 * u;
-    const w = Math.min(190 * u, (width - 48 * u - gap * 2) / 3);
-    const h = 118 * u;
-    const left = (width - (w * 3 + gap * 2)) / 2;
-    const top = height / 2 - 78 * u;
-    const cards = [0, 1, 2].map((n) => ({ x: left + n * (w + gap), y: top, w, h }));
-    const bw = 130 * u;
-    const bh = 34 * u;
-    const by = top + h + 16 * u;
-    return {
-      cards,
-      redraw: { x: width / 2 - bw - gap / 2, y: by, w: bw, h: bh },
-      skip: { x: width / 2 + gap / 2, y: by, w: bw, h: bh },
-    };
-  }
-
-  /** A tap on the card screen: pick a card, redraw the hand, or skip. */
-  private tapOffer(x: number, y: number): void {
-    if (this.time.now - this.offerShownAt < 350) return;
-    const inside = (r: { x: number; y: number; w: number; h: number }): boolean => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
-    const rects = this.offerRects();
-    const card = rects.cards.findIndex(inside);
-    if (card >= 0) choosePerk(this.sim, card);
-    else if (inside(rects.redraw)) redrawOffer(this.sim);
-    else if (inside(rects.skip)) skipOffer(this.sim);
-  }
-
   /**
    * Remembers where the thumb was and when, stamped by the browser when the touch happened
    * rather than when a frame got round to it, so a slow frame cannot smear the lift-off lookback.
@@ -684,13 +700,18 @@ export class StackStrikeScene extends Phaser.Scene {
     });
   }
 
-  private pressButton(name: ButtonName): void {
+  private pressButton(name: ButtonName, pointerId: number): void {
     switch (name) {
       case "reload":
         this.reloadQueued = true;
         return;
       case "swap":
         this.cycleWeapon(1);
+        return;
+      case "use":
+        // Held: it rebuilds a window while it is down, and buys on the touch.
+        this.usePointer = pointerId;
+        this.useQueued = true;
         return;
     }
   }
@@ -736,6 +757,7 @@ export class StackStrikeScene extends Phaser.Scene {
       aim,
       fire,
       reload: this.reloadQueued,
+      interact: key("E") + key("F") > 0 || this.usePointer !== null || this.useQueued,
       selectWeapon: this.selectQueued,
     };
   }
@@ -759,9 +781,9 @@ export class StackStrikeScene extends Phaser.Scene {
   /** The thumb's aim, pulled onto a visible enemy that is nearly in the sights. */
   private assistedAim(): number {
     if (!this.touch) return this.aimAngle;
-    const { player, arena, enemies } = this.sim;
+    const { player, enemies } = this.sim;
     const targets = enemies.map((enemy) => ({ pos: enemy.pos, radius: enemyDef(enemy.defId).radius }));
-    return assistAim(this.aimAngle, player.pos, targets, arena.walls, Math.min(currentWeapon(this.sim).range, LASER_RANGE));
+    return assistAim(this.aimAngle, player.pos, targets, this.sim.walls, Math.min(currentWeapon(this.sim).range, LASER_RANGE));
   }
 
   private cycleWeapon(direction: number): void {
@@ -795,11 +817,15 @@ export class StackStrikeScene extends Phaser.Scene {
     this.enemySprites.clear();
     this.result = null;
     this.audio.reset();
+    this.lampCache.clear();
+    this.doorsSeen = 0;
     this.playerSteps.reset();
     this.lastPlayerPos = null;
     this.lastWeapon = this.sim.player.weaponIndex;
     this.aimAngle = 0;
     this.fireBuffer = 0;
+    this.usePointer = null;
+    this.useQueued = false;
     this.hint.left = 0;
     this.particles = [];
     this.splats = [];
@@ -855,10 +881,14 @@ export class StackStrikeScene extends Phaser.Scene {
     switch (event.type) {
       case "shot":
         this.burst(event.pos.x, event.pos.y, 3, 0xffe066, 60, 0.08);
+        this.flash = 0.06;
         break;
       case "hit":
         this.burst(event.pos.x, event.pos.y, 5, event.target === "enemy" ? 0xc8ffb8 : 0xff4d4d, 120, 0.25);
-        if (event.target === "player") this.cameras.main.shake(90, 0.004);
+        if (event.target === "player") {
+          this.cameras.main.shake(90, 0.004);
+          this.buzz(28);
+        }
         break;
       case "wall":
         this.burst(event.pos.x, event.pos.y, 3, 0x9fb0c8, 80, 0.2);
@@ -868,14 +898,14 @@ export class StackStrikeScene extends Phaser.Scene {
         this.burst(event.pos.x, event.pos.y, 12, color, 200, 0.5);
         const def = enemyDef(event.defId);
         this.addSplat(event.pos.x, event.pos.y, def.radius * 1.2, color, 0.3, 7);
-        const mult = event.points / def.score;
-        this.popup(event.pos, `+${event.points}`, mult >= 3 ? "#ffd23f" : mult >= 2 ? "#ffe9a8" : "#d9ffcf", def.id === "brute" ? 22 : 14);
+        if (event.points > 0) this.popup(event.pos, `+${event.points}`, event.points > def.score ? "#ffe9a8" : "#d9ffcf", 14);
         break;
       }
       case "barrel":
         this.burst(event.pos.x, event.pos.y, 50, 0xff8a3d, 460, 0.65);
         this.addSplat(event.pos.x, event.pos.y, BARRELS.blastRadius * 0.45, 0x0b0b0b, 0.55, 14);
         this.cameras.main.shake(220, 0.008);
+        this.buzz(70);
         break;
       case "burst":
         this.burst(event.pos.x, event.pos.y, this.lowQuality ? 14 : 30, 0xb7e05a, 300, 0.55);
@@ -883,33 +913,53 @@ export class StackStrikeScene extends Phaser.Scene {
         this.cameras.main.shake(120, 0.005);
         break;
       case "waveclear":
-        this.banner = { text: `WAVE ${event.number} CLEARED\n+${event.bonus}`, left: 2.4, size: 26 };
+        this.banner = { text: `ROUND ${event.number} OVER`, left: 2.4, size: 26 };
         break;
-      case "pickup": {
+      case "pickup":
         this.burst(event.pos.x, event.pos.y, 14, PICKUP_COLORS[event.kind], 150, 0.6);
-        const text = { health: "+HEALTH", bomb: "BOOM", frenzy: "ADRENALINE", double: "DOUBLE POINTS", shield: "SHIELD" }[event.kind];
-        this.hint = { text, left: 1.6 };
+        this.hint = { text: PICKUP_NAMES[event.kind], left: 1.8 };
         break;
-      }
-      case "wave": {
-        const brute = event.number % 5 === 0;
-        this.banner = { text: brute ? `WAVE ${event.number}\nA BRUTE IS COMING` : `WAVE ${event.number}`, left: 2.2, size: 30 };
+      case "wave":
+        this.banner = { text: isHoundRound(event.number) ? `ROUND ${event.number}\nSPRINTERS` : `ROUND ${event.number}`, left: 2.4, size: 30 };
         break;
-      }
-      case "levelup":
-        this.hint = { text: `LEVEL ${event.level}`, left: 1.6 };
+      case "board":
+        // Splinters, and a bigger crash when the last board goes.
+        this.burst(event.pos.x, event.pos.y, event.kind === "gone" ? 18 : 7, COLORS.wood, event.kind === "gone" ? 240 : 130, 0.45);
+        if (event.kind === "gone") this.cameras.main.shake(100, 0.004);
         break;
-      case "bomb":
+      case "buy":
+        this.hint = { text: event.what === "door" ? "DOOR OPENED" : event.what === "gun" ? "NEW GUN" : "AMMO", left: 1.4 };
+        this.buzz(25);
+        break;
+      case "denied":
+        this.hint = { text: "NOT ENOUGH POINTS", left: 1.4 };
+        break;
+      case "maxammo":
+        this.hint = { text: "MAX AMMO", left: 1.8 };
+        break;
+      case "carpenter":
+        this.hint = { text: "CARPENTER", left: 1.8 };
+        break;
+      case "nuke":
         this.burst(event.pos.x, event.pos.y, 60, 0xffb347, 520, 0.7);
         this.cameras.main.shake(260, 0.01);
         this.cameras.main.flash(180, 255, 220, 160);
+        this.buzz(90);
         break;
       case "dead":
         this.cameras.main.shake(300, 0.012);
+        this.buzz(220);
         break;
       case "reload":
         break;
     }
+  }
+
+  /** A short buzz on phones that can do it, for hits and blasts. Not on desktop, and not for anyone who asked for less motion. */
+  private buzz(ms: number): void {
+    if (!this.touch || typeof navigator === "undefined" || typeof navigator.vibrate !== "function") return;
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    navigator.vibrate(ms);
   }
 
   private addSplat(x: number, y: number, r: number, color: number, alpha: number, life: number): void {
@@ -992,9 +1042,11 @@ export class StackStrikeScene extends Phaser.Scene {
       insets,
       moveHome: { x: insets.left + 100 * u, y: padY },
       aimHome: { x: right - 104 * u, y: padY },
+      pauseHome: { x: right - 22 * u, y: insets.top + 86 * u },
       buttons: {
         reload: { x: right - 46 * u, y: padY - (AIM_RADIUS + 46) * u },
         swap: { x: right - 130 * u, y: padY - (AIM_RADIUS + 50) * u },
+        use: { x: right - 130 * u, y: padY - (AIM_RADIUS + 50) * u - 74 * u },
       },
     };
 
@@ -1014,16 +1066,7 @@ export class StackStrikeScene extends Phaser.Scene {
     this.statusText.setFontSize(Math.round(12 * u)).setPosition(left, insets.top + 76 * u);
     this.objectiveText.setFontSize(small).setPosition(width - insets.right - 16 * u, insets.top + 12 * u);
     this.bannerText.setPosition(width / 2, height * 0.3);
-    this.levelText.setFontSize(Math.round(11 * u)).setOrigin(0.5, 1).setPosition(width / 2, height - insets.bottom - 22 * u);
-    const rects = this.offerRects();
-    this.offerTexts.header.setFontSize(Math.round(16 * u)).setPosition(width / 2, rects.cards[0].y - 24 * u);
-    rects.cards.forEach((card, n) => {
-      const pad = 10 * u;
-      this.offerTexts.titles[n].setFontSize(Math.round(15 * u)).setPosition(card.x + card.w / 2, card.y + 14 * u).setWordWrapWidth(card.w - pad * 2);
-      this.offerTexts.blurbs[n].setFontSize(Math.round(12 * u)).setPosition(card.x + card.w / 2, card.y + 46 * u).setWordWrapWidth(card.w - pad * 2);
-    });
-    this.offerTexts.redraw.setFontSize(Math.round(13 * u)).setPosition(rects.redraw.x + rects.redraw.w / 2, rects.redraw.y + rects.redraw.h / 2);
-    this.offerTexts.skip.setFontSize(Math.round(13 * u)).setPosition(rects.skip.x + rects.skip.w / 2, rects.skip.y + rects.skip.h / 2);
+    this.promptText.setFontSize(Math.round(14 * u)).setPosition(width / 2, height - insets.bottom - 14 * u);
     for (const name of BUTTON_NAMES) {
       this.buttonLabels[name].setFontSize(Math.round(9 * u)).setAlpha(0.6).setPosition(this.layoutNow.buttons[name].x, this.layoutNow.buttons[name].y);
     }
@@ -1033,8 +1076,12 @@ export class StackStrikeScene extends Phaser.Scene {
 
   private drawArena(g: Phaser.GameObjects.Graphics): void {
     const arena = this.sim.arena;
-    g.fillStyle(COLORS.floor, 1);
+    // The yard outside, then the floor of each room on top of it, and under any door so it has a floor once it is gone.
+    g.fillStyle(COLORS.yard, 1);
     g.fillRect(0, 0, arena.width, arena.height);
+    g.fillStyle(COLORS.floor, 1);
+    for (const room of arena.rooms) g.fillRect(room.rect.x, room.rect.y, room.rect.w, room.rect.h);
+    for (const door of arena.doors ?? []) g.fillRect(door.rect.x, door.rect.y, door.rect.w, door.rect.h);
     g.lineStyle(1, COLORS.grid, 0.8);
     for (let x = 0; x <= arena.width; x += 64) g.lineBetween(x, 0, x, arena.height);
     for (let y = 0; y <= arena.height; y += 64) g.lineBetween(0, y, arena.width, y);
@@ -1056,6 +1103,84 @@ export class StackStrikeScene extends Phaser.Scene {
 
   }
 
+  /** A price hung in the world, over a wall gun or a door. */
+  private addPriceTag(id: string, x: number, y: number, label: string): void {
+    const text = this.add
+      .text(x, y, label, { fontFamily: "system-ui, sans-serif", fontStyle: "bold", fontSize: "11px", color: "#ffd98a", stroke: "#000000", strokeThickness: 3 })
+      .setOrigin(0.5);
+    this.priceTags.push({ text, id });
+    this.worldLayer.add(text);
+  }
+
+  /**
+   * Boards on every window (a few angled, as nailed by hand, and none where a zombie has torn them off), the door
+   * while it is shut, and a bar over a window being rebuilt.
+   */
+  private drawDoorsAndWindows(g: Phaser.GameObjects.Graphics): void {
+    const { arena, barricades } = this.sim;
+    for (const barricade of arena.barricades ?? []) {
+      const { rect } = barricade;
+      const boards = boardsAt(this.sim, barricade.id);
+      const horizontal = rect.w >= rect.h;
+      // The opening itself is dark; boards cross it, side to side along the wall.
+      g.fillStyle(0x07090b, 1);
+      g.fillRect(rect.x, rect.y, rect.w, rect.h);
+      const slots = BARRICADE.boards;
+      const thickness = horizontal ? rect.h : rect.w;
+      const slot = thickness / slots;
+      for (let n = 0; n < boards; n += 1) {
+        // A little crooked, the same way every frame.
+        const skew = (((n * 7 + rect.x + rect.y) % 5) - 2) * 0.9;
+        g.fillStyle(COLORS.wood, 1);
+        g.lineStyle(1, COLORS.woodEdge, 1);
+        if (horizontal) {
+          const y = rect.y + n * slot + 0.5;
+          g.fillRect(rect.x + 2, y + skew * 0.3, rect.w - 4, slot - 1);
+          g.strokeRect(rect.x + 2, y + skew * 0.3, rect.w - 4, slot - 1);
+        } else {
+          const x = rect.x + n * slot + 0.5;
+          g.fillRect(x + skew * 0.3, rect.y + 2, slot - 1, rect.h - 4);
+          g.strokeRect(x + skew * 0.3, rect.y + 2, slot - 1, rect.h - 4);
+        }
+      }
+      const entry = barricades.find((candidate) => candidate.id === barricade.id);
+      if (entry && entry.fix > 0) {
+        const centre = rectCentre(rect);
+        const w = 44;
+        const y = centre.y + (horizontal ? (barricade.normal.y < 0 ? 24 : -24) : 0);
+        const x = centre.x + (horizontal ? 0 : barricade.normal.x < 0 ? 24 : -24);
+        g.fillStyle(0x000000, 0.6);
+        g.fillRect(x - w / 2, y - 3, w, 6);
+        g.fillStyle(0xffd98a, 1);
+        g.fillRect(x - w / 2, y - 3, w * (entry.fix / BARRICADE.fixSeconds), 6);
+      }
+    }
+    for (const door of arena.doors ?? []) {
+      const open = this.sim.doorsOpen.includes(door.id);
+      const tag = this.priceTags.find((entry) => entry.id === door.id);
+      tag?.text.setVisible(!open);
+      if (open) continue;
+      const { rect } = door;
+      g.fillStyle(COLORS.door, 1);
+      g.fillRect(rect.x, rect.y, rect.w, rect.h);
+      g.lineStyle(2, COLORS.doorEdge, 0.9);
+      g.strokeRect(rect.x, rect.y, rect.w, rect.h);
+      // Planks nailed across it, in an X.
+      g.lineStyle(4, COLORS.wood, 1);
+      g.lineBetween(rect.x, rect.y + 6, rect.x + rect.w, rect.y + rect.h - 6);
+      g.lineBetween(rect.x + rect.w, rect.y + 6, rect.x, rect.y + rect.h - 6);
+    }
+    // A gun on the wall shows its price only while it is in a room the player can get to.
+    for (const buy of arena.buys ?? []) {
+      const here = roomOpen(this.sim, buy.room);
+      this.priceTags.find((entry) => entry.id === buy.id)?.text.setVisible(here);
+      g.fillStyle(0x000000, here ? 0.35 : 0.15);
+      g.fillRect(buy.face.x - 30, buy.face.y - 13, 60, 26);
+      g.lineStyle(1.5, 0xffffff, here ? 0.55 : 0.2);
+      g.strokeRect(buy.face.x - 30, buy.face.y - 13, 60, 26);
+    }
+  }
+
   private drawWorld(): void {
     const g = this.world;
     const { projectiles, player } = this.sim;
@@ -1068,6 +1193,7 @@ export class StackStrikeScene extends Phaser.Scene {
       g.fillCircle(splat.x + splat.r * 0.7, splat.y - splat.r * 0.3, splat.r * 0.45);
       g.fillCircle(splat.x - splat.r * 0.5, splat.y + splat.r * 0.6, splat.r * 0.35);
     }
+    this.drawDoorsAndWindows(g);
     for (const barrel of this.sim.barrels) {
       const { x, y } = barrel.pos;
       g.fillStyle(0x000000, 0.35);
@@ -1084,11 +1210,18 @@ export class StackStrikeScene extends Phaser.Scene {
     }
 
     this.drawPlayerSprite();
-    // A faint ring round the player, in the frenzy colour while adrenaline lasts.
-    const shielded = this.sim.shieldLeft > 0;
-    const ringColor = shielded ? PICKUP_COLORS.shield : this.sim.frenzyLeft > 0 ? PICKUP_COLORS.frenzy : 0xffffff;
-    g.lineStyle(shielded ? 4 : 2, ringColor, shielded ? 0.55 + 0.4 * Math.sin(this.time.now / 90) ** 2 : this.sim.frenzyLeft > 0 ? 0.7 : 0.12);
-    g.strokeCircle(player.pos.x, player.pos.y, player.radius + (shielded ? 12 : 9));
+    if (this.flash > 0 && this.sim.status === "playing") {
+      const { player: shooter } = this.sim;
+      const tip = { x: shooter.pos.x + Math.cos(shooter.aim) * (shooter.radius + 30), y: shooter.pos.y + Math.sin(shooter.aim) * (shooter.radius + 30) };
+      g.fillStyle(0xfff1a8, Math.min(1, this.flash / 0.03) * 0.9);
+      g.fillCircle(tip.x, tip.y, 7);
+      g.fillStyle(0xffffff, 0.9);
+      g.fillCircle(tip.x, tip.y, 3.5);
+    }
+    // A faint ring round the player, red while Insta-Kill lasts.
+    const insta = this.sim.instaLeft > 0;
+    g.lineStyle(insta ? 3 : 2, insta ? PICKUP_COLORS.instakill : 0xffffff, insta ? 0.5 + 0.35 * Math.sin(this.time.now / 110) ** 2 : 0.12);
+    g.strokeCircle(player.pos.x, player.pos.y, player.radius + (insta ? 11 : 9));
 
     // Bullets are bright whatever the light, so they can be followed.
     for (const shot of projectiles) {
@@ -1136,7 +1269,8 @@ export class StackStrikeScene extends Phaser.Scene {
     const { player } = this.sim;
     const sway = walkSway(this.time.now / 1000, player.moving);
     const scale = pixelScale(player.radius);
-    const gunId = this.currentGunId();
+    // The chaingun has no drawing of its own: it is the SMG, held the same way.
+    const gunId = GUN_ART[this.currentGunId()] ? this.currentGunId() : "smg";
     const art = GUN_ART[gunId];
     const hands = handOffset(player.aim, player.radius, art.hold);
     const alpha = 1;
@@ -1245,32 +1379,49 @@ export class StackStrikeScene extends Phaser.Scene {
     const pulse = 0.5 + 0.5 * Math.sin(this.time.now / 220);
 
     for (const pickup of pickups) {
-      // Blinks over the last few seconds before it is gone.
-      if (pickup.left < 3 && Math.floor(pickup.left * 6) % 2 === 0) continue;
+      // Sits for a while, then blinks, faster as it runs out.
+      if (pickup.left < 8 && Math.floor(pickup.left * (pickup.left < 3 ? 8 : 4)) % 2 === 0) continue;
       const color = PICKUP_COLORS[pickup.kind];
       const { x, y } = pickup.pos;
       g.fillStyle(color, 0.1 + 0.1 * pulse);
       g.fillCircle(x, y, PICKUPS.radius * 2.2);
       g.fillStyle(color, 0.95);
-      g.fillCircle(x, y, PICKUPS.radius * 0.55);
+      g.fillCircle(x, y, PICKUPS.radius * 0.7);
       g.lineStyle(2, 0xffffff, 0.8);
-      g.strokeCircle(x, y, PICKUPS.radius * 0.55);
+      g.strokeCircle(x, y, PICKUPS.radius * 0.7);
+      // How long it has left, as a ring.
+      g.lineStyle(3, 0xffffff, 0.7);
+      g.beginPath();
+      g.arc(x, y, PICKUPS.radius * 0.95, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0.02, pickup.left / PICKUPS.life), false);
+      g.strokePath();
       g.fillStyle(0x10141a, 1);
-      const r = PICKUPS.radius * 0.3;
-      if (pickup.kind === "health") {
-        g.fillRect(x - r, y - r * 0.3, r * 2, r * 0.6);
-        g.fillRect(x - r * 0.3, y - r, r * 0.6, r * 2);
-      } else if (pickup.kind === "bomb") {
-        g.fillCircle(x, y, r);
+      const r = PICKUPS.radius * 0.38;
+      if (pickup.kind === "instakill") {
+        // A skull's two eyes and jaw.
+        g.fillCircle(x - r * 0.5, y - r * 0.2, r * 0.32);
+        g.fillCircle(x + r * 0.5, y - r * 0.2, r * 0.32);
+        g.fillRect(x - r * 0.55, y + r * 0.35, r * 1.1, r * 0.5);
+      } else if (pickup.kind === "nuke") {
+        g.fillCircle(x, y, r * 0.35);
+        for (const a of [-Math.PI / 2, Math.PI / 6, (5 * Math.PI) / 6]) {
+          g.fillTriangle(x + Math.cos(a - 0.5) * r * 1.1, y + Math.sin(a - 0.5) * r * 1.1, x + Math.cos(a + 0.5) * r * 1.1, y + Math.sin(a + 0.5) * r * 1.1, x, y);
+        }
       } else if (pickup.kind === "double") {
         // Two stacked bars: x2.
         g.fillRect(x - r, y - r * 0.9, r * 2, r * 0.6);
         g.fillRect(x - r, y + r * 0.3, r * 2, r * 0.6);
-      } else if (pickup.kind === "shield") {
-        g.fillTriangle(x - r, y - r * 0.8, x + r, y - r * 0.8, x, y + r);
+      } else if (pickup.kind === "maxammo") {
+        // Three rounds standing up.
+        for (const dx of [-0.8, 0, 0.8]) {
+          g.fillRect(x + dx * r - r * 0.25, y - r * 0.5, r * 0.5, r * 1.3);
+          g.fillCircle(x + dx * r, y - r * 0.5, r * 0.25);
+        }
       } else {
-        g.fillTriangle(x + r * 0.2, y - r, x - r * 0.8, y + r * 0.2, x + r * 0.1, y + r * 0.2);
-        g.fillTriangle(x - r * 0.2, y + r, x + r * 0.8, y - r * 0.2, x - r * 0.1, y - r * 0.2);
+        // A board with its nails.
+        g.fillRect(x - r, y - r * 0.5, r * 2, r);
+        g.fillStyle(color, 1);
+        g.fillCircle(x - r * 0.6, y, r * 0.15);
+        g.fillCircle(x + r * 0.6, y, r * 0.15);
       }
     }
 
@@ -1306,7 +1457,7 @@ export class StackStrikeScene extends Phaser.Scene {
         g.lineStyle(3, 0xa9c7e6, 0.95 * fade);
         g.strokeCircle(x, y, def.radius + 4);
       }
-      if (def.id === "brute" && enemy.health < enemy.maxHealth) {
+      if ((def.id === "armored" || enemy.maxHealth >= 900) && enemy.health < enemy.maxHealth) {
         const w = def.radius * 2;
         top.fillStyle(0x000000, 0.7);
         top.fillRect(x - w / 2 - 1, y - def.radius - 12, w + 2, 6);
@@ -1354,9 +1505,9 @@ export class StackStrikeScene extends Phaser.Scene {
     this.drawLamps(erase);
 
     // The glow keeps the area right around the player readable.
-    const glow = glowPolygon(player.pos, arena.walls);
+    const glow = glowPolygon(player.pos, this.sim.walls);
     erase(glow, 0.85);
-    erase(glowPolygon(player.pos, arena.walls, PLAYER_GLOW.radius * 0.5), 0.9);
+    erase(glowPolygon(player.pos, this.sim.walls, PLAYER_GLOW.radius * 0.5), 0.9);
 
     this.drawLaser();
   }
@@ -1366,16 +1517,21 @@ export class StackStrikeScene extends Phaser.Scene {
    * on top shows its colour. The sim's `lightAt` uses the same lamps, so the dark you see is the dark you can hide in.
    */
   private drawLamps(erase: (poly: Point[], alpha: number) => void): void {
-    const { arena } = this.sim;
+    const { arena, walls } = this.sim;
+    // A door opening changes where the light reaches.
+    if (this.sim.doorsOpen.length !== this.doorsSeen) {
+      this.doorsSeen = this.sim.doorsOpen.length;
+      this.lampCache.clear();
+    }
     const reach = Math.hypot(this.scale.width, this.scale.height) / (2 * this.zoom);
     for (const light of arena.lights) {
       if (Math.hypot(light.pos.x - this.cam.x, light.pos.y - this.cam.y) > reach + light.radius) continue;
       let shapes = this.lampCache.get(light);
       if (!shapes) {
         shapes = {
-          rings: LAMP_RINGS.map((ring) => glowPolygon(light.pos, arena.walls, light.radius * ring, 40)),
-          edge: glowPolygon(light.pos, arena.walls, light.radius, 40),
-          core: glowPolygon(light.pos, arena.walls, light.radius * 0.45, 32),
+          rings: LAMP_RINGS.map((ring) => glowPolygon(light.pos, walls, light.radius * ring, 40)),
+          edge: glowPolygon(light.pos, walls, light.radius, 40),
+          core: glowPolygon(light.pos, walls, light.radius * 0.45, 32),
         };
         this.lampCache.set(light, shapes);
       }
@@ -1399,7 +1555,7 @@ export class StackStrikeScene extends Phaser.Scene {
    * it, so no enemy can see it. Stops at the first wall.
    */
   private drawLaser(): void {
-    const { player, arena } = this.sim;
+    const { player } = this.sim;
     if (this.sim.status !== "playing") return;
     const reach = Math.min(currentWeapon(this.sim).range, LASER_RANGE);
     const from = {
@@ -1408,7 +1564,7 @@ export class StackStrikeScene extends Phaser.Scene {
     };
     const far = { x: player.pos.x + Math.cos(player.aim) * reach, y: player.pos.y + Math.sin(player.aim) * reach };
     let nearest = 1;
-    for (const wall of arena.walls) {
+    for (const wall of this.sim.walls) {
       const t = segmentWallHit(from, far, wall);
       if (t !== null && t < nearest) nearest = t;
     }
@@ -1431,7 +1587,7 @@ export class StackStrikeScene extends Phaser.Scene {
 
   private drawHud(): void {
     const g = this.hud;
-    const { player, status, wave, combo, xp } = this.sim;
+    const { player, status, wave } = this.sim;
     const weapon = currentWeapon(this.sim);
     const { u, width, height, insets, buttons } = this.layoutNow;
     g.clear();
@@ -1448,7 +1604,8 @@ export class StackStrikeScene extends Phaser.Scene {
 
     // Weapon and ammo under the health bar, with the reload bar beneath when reloading.
     const ammo = player.ammo[player.weaponIndex];
-    this.weaponText.setText(player.reloadLeft > 0 ? `${weapon.name}  RELOADING` : `${weapon.name}  ${ammo}/${magazineSize(this.sim, weapon)}`);
+    const reserve = player.reserve[player.weaponIndex];
+    this.weaponText.setText(player.reloadLeft > 0 ? `${weapon.name}  RELOADING` : ammo <= 0 && reserve <= 0 ? `${weapon.name}  NO AMMO` : `${weapon.name}  ${ammo} / ${reserve}`);
     if (player.reloadLeft > 0) {
       const progress = 1 - player.reloadLeft / weapon.reloadDuration;
       const reloadY = insets.top + 54 * u + 18 * u;
@@ -1458,50 +1615,51 @@ export class StackStrikeScene extends Phaser.Scene {
       g.fillRect(barX, reloadY, barWidth * progress, 5 * u);
     }
 
-    // Streak and power-ups, under the weapon.
+    // Power-ups running, under the weapon, with the seconds they have left.
     const parts: string[] = [];
-    if (combo.count >= 2) parts.push(`${combo.count} STREAK x${comboMultiplier(combo.count)}`);
-    if (this.sim.frenzyLeft > 0) parts.push(`ADRENALINE ${Math.ceil(this.sim.frenzyLeft)}s`);
+    if (this.sim.instaLeft > 0) parts.push(`INSTA-KILL ${Math.ceil(this.sim.instaLeft)}s`);
     if (this.sim.doubleLeft > 0) parts.push(`DOUBLE POINTS ${Math.ceil(this.sim.doubleLeft)}s`);
-    if (this.sim.shieldLeft > 0) parts.push(`SHIELD ${Math.ceil(this.sim.shieldLeft)}s`);
     if (this.hint.left > 0) parts.push(this.hint.text);
     if (this.showFps) parts.push(`${Math.round(this.game.loop.actualFps)} fps${this.lowQuality ? " low" : ""}`);
     this.statusText.setText(parts.join("  ·  "));
-    this.statusText.setColor(this.sim.shieldLeft > 0 ? "#63e6ff" : this.sim.doubleLeft > 0 ? "#d58cff" : this.sim.frenzyLeft > 0 ? "#ffe066" : "#9fe870");
+    this.statusText.setColor(this.hint.left > 0 && this.hint.text === "NOT ENOUGH POINTS" ? "#ff7d7d" : this.sim.instaLeft > 0 ? "#ff7d7d" : this.sim.doubleLeft > 0 ? "#ffe066" : "#9fe870");
 
     // Wave and score, top right.
     const left = wave.queue.length + this.sim.enemies.length;
-    const next = left === 0 && wave.breakLeft > 0 ? `WAVE ${wave.number + 1} IN ${Math.ceil(wave.breakLeft)}` : `${left} zombie${left === 1 ? "" : "s"} left`;
-    this.objectiveText.setText(`WAVE ${Math.max(1, wave.number)}\n${this.sim.score} pts\n${next}`);
+    const next = left === 0 && wave.breakLeft > 0 ? `ROUND ${wave.number + 1} IN ${Math.ceil(wave.breakLeft)}` : `${left} zombie${left === 1 ? "" : "s"} left`;
+    this.objectiveText.setText(`ROUND ${Math.max(1, wave.number)}\n${this.sim.points} pts\n${next}`);
 
-    // XP bar along the bottom, between the two pads.
-    const bw = Math.min(260 * u, width * 0.3);
-    const bx = (width - bw) / 2;
-    const by = height - insets.bottom - 18 * u;
-    g.fillStyle(0x000000, 0.55);
-    g.fillRect(bx, by, bw, 8 * u);
-    g.fillStyle(0x63e6ff, 1);
-    g.fillRect(bx, by, bw * Math.min(1, xp.into / xp.needed), 8 * u);
-    this.levelText.setText(`LEVEL ${xp.level}`);
+    // The prompt for whatever the use control would do, low and in the middle where a thumb is not.
+    this.drawPrompt();
 
     // Banner: wave starts flash briefly; the end screen says how it went.
     const ended = status === "dead";
-    if (ended) {
+    if (this.manualPause) {
+      this.bannerText.setText(`PAUSED\n${this.touch ? "Tap" : "Press P or click"} to resume`);
+    } else if (ended) {
       this.bannerText.setText(
-        `OVERRUN\nWave ${wave.number}  ·  ${this.sim.score} pts  ·  ${this.sim.kills} down\nBest streak ${this.sim.best.combo}  ·  ${Math.round(accuracy(this.sim) * 100)}% accuracy\n${this.rankLine()}\n${this.touch ? "Tap" : "Press R or click"} to try again`,
+        `${this.result?.newBest ? "NEW BEST ROUND!\n" : this.result?.newBestScore ? "NEW BEST SCORE!\n" : ""}YOU SURVIVED ${Math.max(0, wave.number - 1)} ROUND${wave.number === 2 ? "" : "S"}\nRound ${wave.number}  ·  ${this.sim.score} pts  ·  ${this.sim.kills} down\n${Math.round(accuracy(this.sim) * 100)}% accuracy\nBest: round ${this.progress.bestWave}  ·  ${this.progress.bestScore} pts\n${this.touch ? "Tap" : "Press R or click"} to try again`,
       );
     } else {
       this.bannerText.setText(this.banner.left > 0 && status === "playing" ? this.banner.text : "");
     }
-    this.bannerText.setFontSize(Math.round((ended ? 22 : this.banner.size ?? 28) * u));
-    if (ended) {
+    this.bannerText.setFontSize(Math.round((ended ? 22 : this.manualPause ? 26 : this.banner.size ?? 28) * u));
+    if (ended || this.manualPause) {
       g.fillStyle(0x000000, 0.5);
       g.fillRect(0, 0, width, height);
     }
-    this.bannerText.setAlpha(ended ? 1 : Math.min(1, this.banner.left * 2));
+    this.bannerText.setAlpha(ended || this.manualPause ? 1 : Math.min(1, this.banner.left * 2));
+    if (status === "playing" && !this.manualPause) {
+      // Two bars in a faint ring, under the wave count.
+      const p = this.layoutNow.pauseHome;
+      g.lineStyle(1.5 * u, 0xffffff, 0.3);
+      g.strokeCircle(p.x, p.y, 13 * u);
+      g.fillStyle(0xffffff, 0.55);
+      g.fillRect(p.x - 5 * u, p.y - 6 * u, 3.5 * u, 12 * u);
+      g.fillRect(p.x + 1.5 * u, p.y - 6 * u, 3.5 * u, 12 * u);
+    }
 
     this.drawVignette(g);
-    this.drawOffer(g);
     this.drawPointers(g);
 
     // Touch controls.
@@ -1525,10 +1683,20 @@ export class StackStrikeScene extends Phaser.Scene {
     this.buttonLabels.reload.setVisible(false);
     for (const name of BUTTON_NAMES) {
       if (name === "swap" && !canSwap) continue;
+      if (name === "use") continue;
       const at = buttons[name];
       g.lineStyle(1.5 * u, 0xffffff, 0.3);
       g.strokeCircle(at.x, at.y, BUTTON_DRAW_RADIUS * u);
     }
+    // The use button is the one that matters at a window or a shop: big, and lit when there is something to do.
+    const use = buttons.use;
+    const live = this.nearby !== null;
+    const held = this.usePointer !== null;
+    g.fillStyle(live ? (this.nearby?.affordable ? 0xffd98a : 0xff7d7d) : 0xffffff, held ? 0.55 : live ? 0.28 : 0.06);
+    g.fillCircle(use.x, use.y, (BUTTON_DRAW_RADIUS + 6) * u);
+    g.lineStyle(2 * u, live ? 0xffd98a : 0xffffff, live ? 0.95 : 0.3);
+    g.strokeCircle(use.x, use.y, (BUTTON_DRAW_RADIUS + 6) * u);
+    this.buttonLabels.use.setVisible(true).setFontSize(Math.round(10 * u)).setAlpha(live ? 1 : 0.5).setColor(live ? "#ffffff" : "#9aa3af");
     // Reload is an arrow chasing its tail; the weapon button names the gun.
     const r = buttons.reload;
     const arrow = 7 * u;
@@ -1563,56 +1731,18 @@ export class StackStrikeScene extends Phaser.Scene {
     }
   }
 
-  /** The level-up card screen: a dimmed field, three cards, and redraw and skip. */
-  private drawOffer(g: Phaser.GameObjects.Graphics): void {
-    const { offer, status } = this.sim;
-    const show = status === "perk" && offer !== null;
-    const { header, titles, blurbs, redraw, skip } = this.offerTexts;
-    for (const text of [header, ...titles, ...blurbs, redraw, skip]) text.setVisible(show);
-    if (!show || !offer) return;
-    const { u, width, height } = this.layoutNow;
-    const rects = this.offerRects();
-    g.fillStyle(0x000000, 0.62);
-    g.fillRect(0, 0, width, height);
-    header.setText(`LEVEL ${this.sim.xp.level}  ·  PICK ONE`);
-    rects.cards.forEach((card, n) => {
-      const perk = PERKS[offer.cards[n]];
-      const present = perk !== undefined;
-      titles[n].setVisible(present);
-      blurbs[n].setVisible(present);
-      if (!perk) return;
-      const owned = this.sim.perks[perk.id] ?? 0;
-      g.fillStyle(0x1b2733, 0.95);
-      g.fillRoundedRect(card.x, card.y, card.w, card.h, 10 * u);
-      g.lineStyle(2 * u, perk.kind === "chaos" ? 0xffd23f : 0x63e6ff, 0.9);
-      g.strokeRoundedRect(card.x, card.y, card.w, card.h, 10 * u);
-      titles[n].setText(owned > 0 ? `${perk.name}\nLv ${owned + 1}` : perk.name);
-      blurbs[n].setText(perk.blurb).setY(card.y + (owned > 0 ? 64 : 46) * u);
-      if (this.touch === false) {
-        g.fillStyle(0x63e6ff, 0.9);
-        g.fillCircle(card.x + 14 * u, card.y + card.h - 14 * u, 8 * u);
-      }
-    });
-    const button = (rect: { x: number; y: number; w: number; h: number }, on: boolean): void => {
-      g.fillStyle(0x1b2733, on ? 0.95 : 0.5);
-      g.fillRoundedRect(rect.x, rect.y, rect.w, rect.h, 8 * u);
-      g.lineStyle(1.5 * u, 0xffffff, on ? 0.7 : 0.25);
-      g.strokeRoundedRect(rect.x, rect.y, rect.w, rect.h, 8 * u);
-    };
-    const canRedraw = this.sim.redraws > 0;
-    button(rects.redraw, canRedraw);
-    button(rects.skip, true);
-    redraw.setText(`REDRAW (${this.sim.redraws})`).setAlpha(canRedraw ? 1 : 0.4);
-    skip.setText("SKIP");
-  }
-
-  /** What the run earned, for the end screen. */
-  private rankLine(): string {
-    const result = this.result;
-    if (!result) return "";
-    const rank = rankFor(result.progress.xp);
-    const head = `+${result.xp} XP  ·  RANK ${rank.level}${rank.needed > 0 ? `  (${rank.needed - rank.into} to go)` : "  (MAX)"}`;
-    return result.unlocked.length > 0 ? `${head}\nUNLOCKED: ${result.unlocked.join(", ")}` : head;
+  /** The words for what the use control would do here, with the price, and red when you cannot afford it. */
+  private drawPrompt(): void {
+    const near = this.nearby;
+    if (!near || this.sim.status !== "playing") {
+      this.promptText.setVisible(false);
+      return;
+    }
+    const what =
+      near.kind === "repair"
+        ? `HOLD ${this.touch ? "USE" : "E"} TO REBUILD`
+        : `${this.touch ? "TAP USE" : "PRESS E"} · ${near.label.toUpperCase()}  ${near.cost}`;
+    this.promptText.setText(what).setVisible(true).setColor(near.affordable ? "#ffd98a" : "#ff7d7d").setStroke("#000000", Math.round(3 * this.layoutNow.u));
   }
 
   /** Arrows on the screen edge for the zombies and pickups just out of view. */

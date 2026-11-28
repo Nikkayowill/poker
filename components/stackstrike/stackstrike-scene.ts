@@ -31,8 +31,8 @@ import { isHoundRound } from "@/lib/stackstrike/waves";
  * exist.
  *
  * Built for a phone held sideways, laid out like StackAcres: fixed controls in
- * the bottom corners. Left thumb: a move stick. Right thumb: the rest of the screen
- * is the trigger. Touch where you want to shoot and the gun fires from the player toward that
+ * the bottom corners. Left thumb: a move stick. Anywhere else but the
+ * left third is the trigger. Touch where you want to shoot and the gun fires from the player toward that
  * spot; hold and slide to keep firing and aiming (an automatic gun sprays, any other fires once
  * per tap). A thumb that lands on a zombie locks on to it. The reload and
  * weapon buttons sit in the bottom right corner and win over a touch that lands on them.
@@ -126,6 +126,8 @@ const KNOB_RADIUS = 15;
 const BUTTON_RISE = 70;
 /** A thumb landing within this many stick radii of the move stick's base uses the base; farther out it floats from where it landed. */
 const PAD_GRAB = 1.5;
+/** The move stick owns this share of the screen's width from the left. The rest fires. */
+const STICK_ZONE = 0.3;
 /** A thumb this close (CSS pixels) to the player on screen gives no direction, so the gun keeps its aim. */
 const AIM_MIN_REACH = 30;
 /** A touch this close (CSS pixels) to a zombie's edge counts as on it, since a thumb covers what it shoots at. */
@@ -166,7 +168,7 @@ interface Pad {
   fixed: boolean;
 }
 
-/** A thumb on the right half of the screen: the trigger. */
+/** A thumb off the move stick's side of the screen: the trigger. */
 interface FireTouch {
   id: number;
   x: number;
@@ -422,7 +424,7 @@ export class StackStrikeScene extends Phaser.Scene {
   private showFirstRunHint(): void {
     if (this.progress.runs > 0) return;
     this.banner = {
-      text: this.touch ? "LEFT THUMB MOVES · RIGHT THUMB: TOUCH WHERE YOU WANT TO SHOOT\nHOLD USE AT A WINDOW TO REBUILD IT" : "WASD MOVES · MOUSE AIMS · CLICK FIRES\nHOLD E AT A WINDOW TO REBUILD IT",
+      text: this.touch ? "LEFT THUMB MOVES · TOUCH THE MIDDLE OR RIGHT TO SHOOT THERE\nHOLD USE AT A WINDOW TO REBUILD IT" : "WASD MOVES · MOUSE AIMS · CLICK FIRES\nHOLD E AT A WINDOW TO REBUILD IT",
       left: 3,
       size: 16,
     };
@@ -619,8 +621,8 @@ export class StackStrikeScene extends Phaser.Scene {
         return;
       }
 
-      // The left half is the move stick: a thumb near its base uses the base as drawn, one farther out floats from where it landed.
-      if (pointer.x < this.scale.width / 2) {
+      // The left third is the move stick: a thumb near its base uses the base as drawn, one farther out floats from where it landed.
+      if (pointer.x < this.scale.width * STICK_ZONE) {
         if (this.moveStick) return;
         const { moveHome, u } = this.layoutNow;
         const near = Math.hypot(pointer.x - moveHome.x, pointer.y - moveHome.y) <= STICK_RADIUS * PAD_GRAB * u;
@@ -635,7 +637,7 @@ export class StackStrikeScene extends Phaser.Scene {
         return;
       }
 
-      // The right half is the trigger, aimed at the touch.
+      // Everywhere else, the middle included, is the trigger, aimed at the touch.
       if (!this.fireTouch) {
         this.fireTouch = { id: pointer.id, x: pointer.x, y: pointer.y, lock: null };
         // Aimed now, not on the next step: a quick tap can be over before one runs.

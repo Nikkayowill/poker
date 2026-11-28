@@ -267,6 +267,19 @@ test("phone landscape: touching the screen fires from the player toward the touc
   await context.close();
 });
 
+test("phone landscape: a touch in the middle of the screen, left of the player, fires there and not into the move stick", async ({ browser }) => {
+  const context = await browser.newContext(PHONE);
+  const page = await context.newPage();
+  await openOnPhone(page);
+  const me = await playerAt(page);
+  const spot = { x: 300, y: 90 };
+
+  await page.touchscreen.tap(spot.x, spot.y);
+  await expect.poll(async () => (await read(page)).shotsFired, { timeout: 20_000 }).toBeGreaterThan(0);
+  expect((await read(page)).player.aim).toBeCloseTo(Math.atan2(spot.y - me.y, spot.x - me.x), 1);
+  await context.close();
+});
+
 test("phone landscape: holding fires an automatic gun, and a pistol still fires once per press", async ({ browser }) => {
   const context = await browser.newContext(PHONE);
   const page = await context.newPage();

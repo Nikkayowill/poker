@@ -60,18 +60,19 @@ export function sheetFor(defId: string, id: number): string {
 /** Where the body's middle sits in the 64 px frame: the sprite is pinned so this point lies on the hit circle's centre. */
 export const BODY_ORIGIN = { x: 0.5, y: 0.62 };
 
-/** The guns. Each is a small side-on drawing facing right; `grip` is where the hand holds it and `muzzle` where the shot leaves, in its own pixels. */
+/** The guns. Each is a small side-on drawing facing right; `grip` is where the hand holds it, `muzzle` where the shot leaves and `port` where the spent case comes out, in its own pixels. */
 export interface GunArt {
   w: number;
   h: number;
   grip: Vec;
   muzzle: Vec;
+  port: Vec;
 }
 
 export const GUN_ART: Record<string, GunArt> = {
-  pistol: { w: 14, h: 11, grip: { x: 5, y: 6 }, muzzle: { x: 14, y: 3 } },
-  smg: { w: 29, h: 14, grip: { x: 10, y: 7 }, muzzle: { x: 29, y: 5 } },
-  shotgun: { w: 34, h: 8, grip: { x: 11, y: 5 }, muzzle: { x: 34, y: 4 } },
+  pistol: { w: 17, h: 13, grip: { x: 5, y: 8 }, muzzle: { x: 17, y: 3 }, port: { x: 8, y: 3 } },
+  smg: { w: 31, h: 14, grip: { x: 9, y: 8 }, muzzle: { x: 28, y: 4 }, port: { x: 14, y: 3 } },
+  shotgun: { w: 35, h: 10, grip: { x: 11, y: 5 }, muzzle: { x: 33, y: 3 }, port: { x: 9, y: 3 } },
 };
 
 /** The gun is drawn at the same pixel size as the people. */
@@ -95,12 +96,32 @@ export function handAt(aim: number): Vec {
   return { x: (hand.x - FRAME * BODY_ORIGIN.x) * PEOPLE_SCALE, y: (hand.y - FRAME * BODY_ORIGIN.y) * PEOPLE_SCALE };
 }
 
+/**
+ * Where a pixel of the drawn gun is in the world, for a gun held at `hand` and turned to `rotation`. A gun
+ * facing left is drawn flipped, so what is above the grip stays above it.
+ */
+export function gunPointAt(hand: Vec, rotation: number, flipped: boolean, id: string, pixel: Vec): Vec {
+  const art = GUN_ART[id] ?? GUN_ART.pistol;
+  const reach = (pixel.x - art.grip.x) * GUN_SCALE;
+  const lift = (pixel.y - art.grip.y) * GUN_SCALE * (flipped ? -1 : 1);
+  return {
+    x: hand.x + Math.cos(rotation) * reach - Math.sin(rotation) * lift,
+    y: hand.y + Math.sin(rotation) * reach + Math.cos(rotation) * lift,
+  };
+}
+
+/** Where a pixel of the drawn gun is in the world, for a gun held with its grip in the hand and turned to the aim. */
+export function gunPoint(body: Vec, aim: number, id: string, pixel: Vec): Vec {
+  const hand = handAt(aim);
+  return gunPointAt({ x: body.x + hand.x, y: body.y + hand.y }, aim, Math.cos(aim) < 0, id, pixel);
+}
+
 /** Where a shot leaves the drawn gun, in world units, for the muzzle flash. */
 export function muzzleAt(body: Vec, aim: number, id: string): Vec {
-  const art = GUN_ART[id] ?? GUN_ART.pistol;
-  const hand = handAt(aim);
-  const reach = (art.muzzle.x - art.grip.x) * GUN_SCALE;
-  const lift = (art.muzzle.y - art.grip.y) * GUN_SCALE * (Math.cos(aim) < 0 ? -1 : 1);
-  const across = { x: -Math.sin(aim) * lift, y: Math.cos(aim) * lift };
-  return { x: body.x + hand.x + Math.cos(aim) * reach + across.x, y: body.y + hand.y + Math.sin(aim) * reach + across.y };
+  return gunPoint(body, aim, id, (GUN_ART[id] ?? GUN_ART.pistol).muzzle);
+}
+
+/** Where the spent case comes out of the drawn gun. */
+export function portAt(body: Vec, aim: number, id: string): Vec {
+  return gunPoint(body, aim, id, (GUN_ART[id] ?? GUN_ART.pistol).port);
 }

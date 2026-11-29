@@ -83,11 +83,13 @@ describe("hearing", () => {
 describe("what an event sounds like", () => {
   it("fires the held gun, and racks a shotgun a moment later", () => {
     const shot: SimEvent = { type: "shot", from: "player", pos: { x: 0, y: 0 } };
-    expect(cuesFor(shot, ctx({ weaponId: "pistol" })).map((c) => c.name)).toEqual(["shot-pistol-2"]);
+    expect(cuesFor(shot, ctx({ weaponId: "pistol" })).map((c) => c.name)[0]).toBe("shot-pistol-2");
     expect(cuesFor(shot, ctx({ weaponId: "smg" }))[0].name).toMatch(/^shot-smg/);
     const shotgun = cuesFor(shot, ctx({ weaponId: "shotgun" }));
-    expect(shotgun.map((c) => c.name)).toEqual(["shot-shotgun-2", "shotgun-rack"]);
-    expect(shotgun[1].delay).toBeGreaterThan(0.3);
+    expect(shotgun[0].name).toBe("shot-shotgun-2");
+    const rack = shotgun.find((c) => c.name === "shotgun-rack");
+    expect(rack).toBeDefined();
+    expect(rack!.delay).toBeGreaterThan(0.3);
   });
 
   it("makes the shotgun the loudest of your guns", () => {

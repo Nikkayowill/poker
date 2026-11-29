@@ -4,7 +4,7 @@ import type { HeldWeapon, PerkId, WeaponDefinition } from "./types";
 const cache = new Map<string, HeldWeapon>();
 
 /**
- * A gun as the player has it: the base gun, or its Pack-a-Punched self at tier 1, with the perks that change a
+ * A gun as the player has it: the base gun, or its upgraded self at tier 1, with the perks that change a
  * gun folded in (Speed Reload, Double Tap). Pure and cached, so the sim can ask for it every step. Everything the
  * sim reads about the gun in hand comes from here, never from the table directly.
  */

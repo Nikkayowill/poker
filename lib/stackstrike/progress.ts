@@ -10,9 +10,11 @@ export interface Progress {
   runs: number;
   bestWave: number;
   bestScore: number;
+  /** Runs that ended on the bus rather than in the dirt. */
+  escapes: number;
 }
 
-export const NEW_PROGRESS: Progress = { runs: 0, bestWave: 0, bestScore: 0 };
+export const NEW_PROGRESS: Progress = { runs: 0, bestWave: 0, bestScore: 0, escapes: 0 };
 
 export interface RunResult {
   progress: Progress;
@@ -27,6 +29,7 @@ export function applyRun(progress: Progress, state: SimState): RunResult {
     runs: progress.runs + 1,
     bestWave: Math.max(progress.bestWave, state.wave.number),
     bestScore: Math.max(progress.bestScore, state.score),
+    escapes: progress.escapes + (state.status === "won" ? 1 : 0),
   };
   return {
     progress: next,
@@ -49,7 +52,7 @@ export function loadProgress(storage: Pick<Storage, "getItem"> | null = safeStor
     const data: unknown = JSON.parse(raw);
     if (typeof data !== "object" || data === null) return { ...NEW_PROGRESS };
     const record = data as Record<string, unknown>;
-    return { runs: count(record.runs), bestWave: count(record.bestWave), bestScore: count(record.bestScore) };
+    return { runs: count(record.runs), bestWave: count(record.bestWave), bestScore: count(record.bestScore), escapes: count(record.escapes) };
   } catch {
     return { ...NEW_PROGRESS };
   }

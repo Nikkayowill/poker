@@ -407,7 +407,7 @@ function TitleScreen({ touch, progress, onPlay }: { touch: boolean; progress: Pr
         <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "clamp(4px, 1.4vh, 10px)" }}>
           {progress.runs > 0 && (
             <div data-testid="stackstrike-best" style={{ fontSize: 12, fontWeight: 700, letterSpacing: "0.04em", color: "#d6dce6", textShadow: "0 1px 4px rgba(0,0,0,.9)" }}>
-              Best: round {progress.bestWave} · {progress.bestScore.toLocaleString("en-US")} pts
+              Best: round {progress.bestWave} · {progress.bestScore.toLocaleString("en-US")} pts{progress.escapes > 0 ? ` · got out ${progress.escapes}×` : ""}
             </div>
           )}
           <button

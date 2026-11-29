@@ -1,5 +1,5 @@
 import { mulberry32Step } from "@/lib/seeded-random";
-import { ARENA, BARRELS, BARRICADE, ENEMIES, HORDE, LOCKDOWN, MELEE, OPERATORS, PACK, PERKS, PICKUPS, POINTS, PRECISION, REGEN, SHOP, SPREAD_BLOOM, WEAPONS } from "./content";
+import { ARENA, BARRELS, BARRICADE, BOSS, ENEMIES, HORDE, LOCKDOWN, MELEE, OPERATORS, PACK, PERKS, PICKUPS, POINTS, PRECISION, REGEN, SHOP, SPREAD_BLOOM, WEAPONS } from "./content";
 import { buildFlow, flowDirection, type FlowField } from "./flow";
 import {
   distance,
@@ -15,6 +15,7 @@ import type {
   Arena,
   BarrelState,
   Barricade,
+  BossTraits,
   EnemyDefinition,
   EnemyState,
   HeldWeapon,
@@ -99,10 +100,10 @@ export function createState(
     points: POINTS.start,
     barricades: (arena.barricades ?? []).map((barricade) => ({ id: barricade.id, boards: BARRICADE.boards, fix: 0 })),
     doorsOpen: [],
-    // A map with no switch has its machines running from the start.
-    power: arena.power === undefined,
+    // A map with no generator has its machines running from the start; on one with a generator they are dead until it runs.
+    power: arena.egg === undefined,
     logs: [],
-    egg: { fuses: [], stage: "hunting", left: 0, spawnIn: 0 },
+    egg: { fuses: [], stage: "hunting", left: 0, spawnIn: 0, bossRisen: false },
     instaLeft: 0,
     doubleLeft: 0,
     dropsThisWave: 0,
@@ -430,7 +431,7 @@ function zombieAtWindow(state: SimState, barricade: Barricade): boolean {
   return state.enemies.some((enemy) => rectDistance(enemy.pos, barricade.rect) < enemyDef(enemy.defId).radius + 8);
 }
 
-export type InteractionKind = "repair" | "gun" | "ammo" | "door" | "pack" | "perk" | "power" | "log" | "fuse" | "generator";
+export type InteractionKind = "repair" | "gun" | "ammo" | "door" | "pack" | "perk" | "log" | "fuse" | "generator" | "exit";
 
 /** What the use control would do right now, for the prompt on screen. */
 export interface Interaction {
@@ -477,10 +478,6 @@ export function interactionFor(state: SimState): Interaction | null {
     if (away <= SHOP.reach) consider(away, describeBuy(state, buy));
   }
   const deadMachine = (kind: InteractionKind, id: string, pos: Vec): Interaction => ({ kind, id, label: "Needs power", cost: 0, affordable: false, locked: "power", pos });
-  if (arena.power && !state.power && roomOpen(state, arena.power.room)) {
-    const away = distance(player.pos, arena.power.pos);
-    if (away <= SHOP.reach) consider(away, { kind: "power", id: arena.power.id, label: "Turn on the power", cost: 0, affordable: true, pos: arena.power.pos });
-  }
   for (const machine of arena.packs ?? []) {
     if (!roomOpen(state, machine.room)) continue;
     const held = currentWeapon(state);
@@ -516,13 +513,18 @@ export function interactionFor(state: SimState): Interaction | null {
       consider(distance(player.pos, gen.pos), {
         kind: "generator",
         id: "generator",
-        label: ready ? "Install the fuses" : `Generator needs fuses ${have}/${egg.fuses.length}`,
+        label: ready ? "Install the fuses: power on, lockdown starts" : `Generator needs fuses ${have}/${egg.fuses.length}`,
         cost: 0,
         affordable: ready,
         locked: ready ? undefined : "fuses",
         pos: gen.pos,
       });
     }
+  }
+  // Once the story is finished the bus will take you out of the valley. Walking away from it keeps the rounds going.
+  if (egg?.exit && state.egg.stage === "done" && roomOpen(state, egg.exit.room)) {
+    const away = distance(player.pos, egg.exit.pos);
+    if (away <= SHOP.reach) consider(away, { kind: "exit", id: "exit", label: "Leave the valley", cost: 0, affordable: true, pos: egg.exit.pos });
   }
   for (const door of arena.doors ?? []) {
     if (state.doorsOpen.includes(door.id)) continue;
@@ -580,9 +582,8 @@ function interactWithNearby(state: SimState, held: boolean, dt: number): void {
     startLockdown(state);
     return;
   }
-  if (target.kind === "power") {
-    state.power = true;
-    state.events.push({ type: "power", pos: { x: target.pos.x, y: target.pos.y } });
+  if (target.kind === "exit") {
+    leaveValley(state);
     return;
   }
   if (target.kind === "perk") {
@@ -642,6 +643,10 @@ function startLockdown(state: SimState): void {
   const egg = state.arena.egg;
   if (!egg || state.egg.stage !== "hunting" || state.egg.fuses.length < egg.fuses.length) return;
   state.egg = { ...state.egg, stage: "lockdown", left: LOCKDOWN.seconds, spawnIn: 0.5 };
+  // The generator is the only thing that gives the machines power: it comes on as the lockdown starts.
+  state.power = true;
+  const at = egg.generator.pos;
+  state.events.push({ type: "power", pos: { x: at.x, y: at.y } });
   state.events.push({ type: "lockdown", seconds: LOCKDOWN.seconds });
 }
 
@@ -651,6 +656,10 @@ function startLockdown(state: SimState): void {
  */
 function updateLockdown(state: SimState, dt: number): void {
   const egg = state.egg;
+  if (egg.stage === "boss") {
+    updateBossRise(state, dt);
+    return;
+  }
   if (egg.stage !== "lockdown") return;
   egg.left = Math.max(0, egg.left - dt);
   if (egg.left <= 0) {
@@ -665,7 +674,9 @@ function updateLockdown(state: SimState, dt: number): void {
 
 function finishLockdown(state: SimState): void {
   const gen = state.arena.egg?.generator;
-  state.egg.stage = "done";
+  // A map with a boss is not finished yet: the Foreman is next.
+  state.egg.stage = state.arena.egg?.boss ? "boss" : "done";
+  state.egg.spawnIn = BOSS.riseDelay;
   const player = state.player;
   player.tiers = player.tiers.map(() => 1);
   player.weaponIds.forEach((_id, slot) => {
@@ -678,6 +689,37 @@ function finishLockdown(state: SimState): void {
   state.events.push({ type: "eggdone", pos: { x: at.x, y: at.y } });
   nuke(state, at);
   awardPoints(state, LOCKDOWN.reward.points);
+}
+
+/** The Foreman shut in its yard: it is not a zombie of the round, and nothing can hurt it until it wakes. */
+export function isDormant(enemy: EnemyState): boolean {
+  return enemy.act?.mode === "dormant";
+}
+
+/** The boss is up and fighting. */
+export function bossAwake(state: SimState): boolean {
+  return state.egg.stage === "boss" && state.enemies.some((enemy) => enemy.act !== undefined && enemy.act.mode !== "dormant");
+}
+
+/** The beat between the lockdown and the boss, then the boss comes up where the map says. */
+function updateBossRise(state: SimState, dt: number): void {
+  const egg = state.egg;
+  const place = state.arena.egg?.boss;
+  if (!place || egg.bossRisen) return;
+  egg.spawnIn -= dt;
+  if (egg.spawnIn > 0) return;
+  egg.bossRisen = true;
+  const def = enemyDef(place.enemy);
+  spawnEnemy(state, def.id, place.spawn, 0);
+  state.events.push({ type: "bossrise", pos: { x: place.spawn.x, y: place.spawn.y }, title: def.boss?.title ?? def.name });
+}
+
+/** Taking the bus: the run ends here and it counts as a win. */
+function leaveValley(state: SimState): void {
+  if (state.egg.stage !== "done") return;
+  state.status = "won";
+  state.endedAt = state.time;
+  state.events.push({ type: "won" });
 }
 
 /** A perk is the player's for the run. Health Boost raises max health and fills it; the others change every gun through `resolveWeapon`. */
@@ -736,6 +778,9 @@ function refillAmmo(state: SimState): void {
 /* ------------------------------------------------------------------ waves */
 
 function updateWaves(state: SimState, dt: number): void {
+  // The rounds wait for the beat before the Foreman shows, and while he is awake: he is the only thing on the map
+  // that matters. While he sleeps in his yard they go on as usual, so the walk to his gate is a fight too.
+  if (state.egg.stage === "boss" && (!state.egg.bossRisen || bossAwake(state))) return;
   const wave = state.wave;
   if (wave.breakLeft > 0) {
     wave.breakLeft -= dt;
@@ -750,7 +795,7 @@ function updateWaves(state: SimState, dt: number): void {
     }
     return;
   }
-  if (state.enemies.length === 0) {
+  if (state.enemies.every(isDormant)) {
     state.events.push({ type: "waveclear", number: wave.number });
     wave.breakLeft = HORDE.breakSeconds;
   }
@@ -781,15 +826,19 @@ function pickSpawn(state: SimState): Vec {
 }
 
 function spawnZombie(state: SimState, defId: string | undefined): void {
-  const wave = state.wave;
   if (!defId) return;
+  spawnEnemy(state, defId, pickSpawn(state), 34);
+}
+
+/** Puts a zombie within `spread` of `at`. A boss has its own health; everyone else has the round's. */
+function spawnEnemy(state: SimState, defId: string, at: Vec, spread: number): void {
   const def = enemyDef(defId);
-  const at = pickSpawn(state);
   const angle = random(state) * Math.PI * 2;
-  const away = random(state) * 34;
+  const away = random(state) * spread;
   const pos = { x: at.x + Math.cos(angle) * away, y: at.y + Math.sin(angle) * away };
   resolveCircleAgainstWalls(pos, def.radius, state.walls);
-  const health = Math.round(def.health * roundHealth(wave.number));
+  const health = def.boss ? def.health : Math.round(def.health * roundHealth(state.wave.number));
+  const boss = def.boss;
   state.enemies.push({
     id: state.nextId++,
     defId,
@@ -800,6 +849,8 @@ function spawnZombie(state: SimState, defId: string | undefined): void {
     cooldown: 0.5,
     hurt: 0,
     stagger: 0,
+    // It sleeps in its yard until the gate is opened, and then lets the player see it before it does anything: the first roar and charge are a few seconds out.
+    act: boss ? { mode: "dormant", left: 0, nextRoar: boss.roarEvery * 0.6, nextCharge: boss.chargeEvery * 0.7, heading: 0, struck: false, phase: 0 } : undefined,
   });
 }
 
@@ -858,6 +909,10 @@ function updateEnemies(state: SimState, dt: number): void {
       enemy.stagger = Math.max(0, enemy.stagger - dt);
       continue;
     }
+    if (def.boss && updateBoss(state, enemy, def, def.boss, solids, dt)) {
+      if (state.status !== "playing") return;
+      continue;
+    }
 
     const dx = player.pos.x - enemy.pos.x;
     const dy = player.pos.y - enemy.pos.y;
@@ -887,7 +942,8 @@ function updateEnemies(state: SimState, dt: number): void {
     enemy.facing += Math.max(-TURN_RATE * dt, Math.min(TURN_RATE * dt, turn));
 
     if (dist > reach) {
-      const speed = def.moveSpeed;
+      const rage = def.boss && enemy.act ? def.boss.rage.speed ** enemy.act.phase : 1;
+      const speed = def.moveSpeed * rage;
       enemy.pos.x += Math.cos(enemy.facing) * speed * dt;
       enemy.pos.y += Math.sin(enemy.facing) * speed * dt;
     } else if (enemy.cooldown <= 0) {
@@ -898,6 +954,106 @@ function updateEnemies(state: SimState, dt: number): void {
   }
   separateEnemies(state, solids);
   freeStuckZombies(state, dt);
+}
+
+/**
+ * The boss's routine on top of the ordinary chase and bite. Walking, it counts down to its next roar and its
+ * next charge (a charge needs some room to run). Returns true on a tick where it did something of its own and
+ * the ordinary chase should be skipped.
+ */
+function updateBoss(state: SimState, enemy: EnemyState, def: EnemyDefinition, traits: BossTraits, solids: Wall[], dt: number): boolean {
+  const act = enemy.act;
+  if (!act) return false;
+  const { player } = state;
+  const toPlayer = Math.atan2(player.pos.y - enemy.pos.y, player.pos.x - enemy.pos.x);
+  const away = distance(enemy.pos, player.pos);
+
+  // Shut in: it waits, and nothing about the fight starts, until the gate to its yard is open.
+  if (act.mode === "dormant") {
+    const room = state.arena.egg?.boss?.room;
+    if (room !== undefined && !roomOpen(state, room)) return true;
+    act.mode = "walk";
+    state.events.push({ type: "bosswake", pos: { x: enemy.pos.x, y: enemy.pos.y }, title: traits.title });
+    return true;
+  }
+
+  // Every threshold of health it falls through makes it angrier, and drops a Max Ammo for the fight ahead.
+  const phase = traits.rage.at.filter((share) => enemy.health / enemy.maxHealth <= share).length;
+  if (phase > act.phase) {
+    act.phase = phase;
+    act.nextRoar = 0;
+    state.events.push({ type: "rage", pos: { x: enemy.pos.x, y: enemy.pos.y }, phase });
+    dropPickup(state, enemy.pos, "maxammo");
+  }
+  const calmer = traits.rage.cooldown ** act.phase;
+
+  if (act.mode === "walk") {
+    act.nextRoar -= dt;
+    act.nextCharge -= dt;
+    if (act.nextRoar <= 0) {
+      act.mode = "roar";
+      act.left = traits.roarSeconds;
+      state.events.push({ type: "roar", pos: { x: enemy.pos.x, y: enemy.pos.y } });
+      return true;
+    }
+    if (act.nextCharge <= 0 && away > BOSS.chargeMinRange) {
+      act.mode = "windup";
+      act.left = traits.windup;
+      act.heading = toPlayer;
+      act.struck = false;
+      enemy.facing = toPlayer;
+      state.events.push({ type: "charge", pos: { x: enemy.pos.x, y: enemy.pos.y }, heading: toPlayer });
+      return true;
+    }
+    return false;
+  }
+
+  act.left -= dt;
+  if (act.mode === "roar") {
+    enemy.facing = toPlayer;
+    if (act.left > 0) return true;
+    // The ground gives up a few walkers in a ring round it, as many as the crowd limit has room for.
+    const room = Math.max(0, HORDE.maxAlive - state.enemies.length);
+    const wanted = traits.adds + traits.rage.adds * act.phase;
+    const count = Math.min(wanted, room);
+    for (let n = 0; n < count; n += 1) {
+      const angle = (n / wanted) * Math.PI * 2 + enemy.facing;
+      // From the second phase on, every other one is a riot zombie.
+      const kind = act.phase >= 2 && n % 2 === 1 ? "armored" : "walker";
+      spawnEnemy(state, kind, { x: enemy.pos.x + Math.cos(angle) * BOSS.addsRing, y: enemy.pos.y + Math.sin(angle) * BOSS.addsRing }, 0);
+    }
+    act.mode = "walk";
+    act.nextRoar = traits.roarEvery * calmer;
+    return true;
+  }
+  if (act.mode === "windup") {
+    enemy.facing = act.heading;
+    if (act.left <= 0) {
+      act.mode = "charge";
+      act.left = traits.chargeSeconds;
+    }
+    return true;
+  }
+
+  // Charging: a straight run along the heading it picked, at whatever is in the way.
+  const speed = traits.chargeSpeed;
+  const wantX = enemy.pos.x + Math.cos(act.heading) * speed * dt;
+  const wantY = enemy.pos.y + Math.sin(act.heading) * speed * dt;
+  enemy.pos.x = wantX;
+  enemy.pos.y = wantY;
+  resolveCircleAgainstWalls(enemy.pos, def.radius, solids);
+  const crashed = Math.hypot(enemy.pos.x - wantX, enemy.pos.y - wantY) > 0.5;
+  if (!act.struck && distance(enemy.pos, player.pos) <= def.radius + player.radius + BOSS.chargeReach) {
+    act.struck = true;
+    damagePlayer(state, traits.chargeDamage, enemy.pos);
+  }
+  if (crashed || act.left <= 0) {
+    // Winded at the end of a run, a crash or a miss alike: the player's opening.
+    act.mode = "walk";
+    act.nextCharge = traits.chargeEvery * calmer;
+    enemy.stagger = traits.winded;
+  }
+  return true;
 }
 
 function tearBoard(state: SimState, barricade: Barricade, by: EnemyState): void {
@@ -924,6 +1080,8 @@ function freeStuckZombies(state: SimState, dt: number): void {
   const windowsHold = (state.arena.barricades ?? []).some((barricade) => boardsAt(state, barricade.id) > 0 && roomOpen(state, barricade.room));
   for (const enemy of state.enemies) {
     const def = enemyDef(enemy.defId);
+    // The boss is never carried off to a window: where it stands is where the fight is.
+    if (def.boss) continue;
     const waiting = windowsHold && inYard(state, enemy.pos);
     const outOfReach = distance(enemy.pos, player.pos) > STUCK_MIN_DISTANCE;
     if (waiting || !outOfReach || !enemy.anchor || distance(enemy.pos, enemy.anchor) > STUCK_RADIUS) {
@@ -987,12 +1145,13 @@ interface HitKind {
 const PLAIN_HIT: HitKind = { how: "body", knockback: 0, stagger: 0 };
 
 function damageEnemy(state: SimState, enemy: EnemyState, amount: number, at: Vec, push: Vec | null, kind: HitKind = PLAIN_HIT): void {
+  if (isDormant(enemy)) return;
   const def = enemyDef(enemy.defId);
-  // Insta-Kill: whatever lands, kills.
-  enemy.health -= state.instaLeft > 0 ? Math.max(amount, enemy.health) : amount;
+  // Insta-Kill: whatever lands, kills. Not the boss: it takes the hit like any other.
+  enemy.health -= state.instaLeft > 0 && !def.boss ? Math.max(amount, enemy.health) : amount;
   enemy.hurt = ENEMY_HURT_FLASH;
   state.events.push({ type: "hit", pos: { x: at.x, y: at.y }, target: "enemy", precision: kind.how !== "body" });
-  if (enemy.health > 0) {
+  if (enemy.health > 0 && !def.boss) {
     enemy.stagger = Math.max(enemy.stagger, kind.stagger);
     if (push) {
       // Heavier zombies get shoved less.
@@ -1011,13 +1170,21 @@ function kill(state: SimState, enemy: EnemyState, paid: boolean, how: KillHow = 
   const points = paid ? awardPoints(state, def.score + bonus) : 0;
   state.kills += 1;
   state.events.push({ type: "kill", pos: { x: enemy.pos.x, y: enemy.pos.y }, defId: enemy.defId, points, how });
+  if (def.boss) bossDown(state, enemy, def.boss);
   if (!paid) return;
   if (def.burst) burstZombie(state, enemy, def.burst);
 
   // The last zombie of a hound round always leaves Max Ammo.
-  const lastOfRound = state.wave.queue.length === 0 && !state.enemies.some((other) => other !== enemy && other.health > 0);
+  const lastOfRound = state.wave.queue.length === 0 && !state.enemies.some((other) => other !== enemy && other.health > 0 && !isDormant(other));
   if (isHoundRound(state.wave.number) && lastOfRound) dropPickup(state, enemy.pos, "maxammo");
   else if (state.dropsThisWave < PICKUPS.maxPerWave && random(state) < def.dropChance) dropPickup(state, enemy.pos);
+}
+
+/** The boss is dead: the story is finished, it leaves a Max Ammo, and the bus can take the player out. */
+function bossDown(state: SimState, enemy: EnemyState, traits: BossTraits): void {
+  state.egg.stage = "done";
+  state.events.push({ type: "bossdown", pos: { x: enemy.pos.x, y: enemy.pos.y }, title: traits.title });
+  if (BOSS.dropsMaxAmmo) dropPickup(state, enemy.pos, "maxammo");
 }
 
 /** A bloater bursts: nearby zombies take the blast (and may burst too), and so does the player if they were too close. */
@@ -1204,10 +1371,17 @@ function nuke(state: SimState, at: Vec): void {
   state.events.push({ type: "nuke", pos: { x: at.x, y: at.y } });
   for (const enemy of state.enemies) {
     if (enemy.health <= 0) continue;
+    const boss = enemyDef(enemy.defId).boss;
+    // A boss is hurt by a blast but never finished by one, and a sleeping one is not touched at all.
+    if (boss) {
+      if (isDormant(enemy)) continue;
+      damageEnemy(state, enemy, enemy.maxHealth * boss.blastShare, enemy.pos, null);
+      continue;
+    }
     enemy.health = 0;
     kill(state, enemy, false);
   }
-  state.enemies = [];
+  state.enemies = state.enemies.filter((enemy) => enemy.health > 0);
   awardPoints(state, PICKUPS.nukeBonus);
 }
 

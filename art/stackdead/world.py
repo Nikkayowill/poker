@@ -39,6 +39,60 @@ CUTS = {
 }
 
 
+# The machines are the StackAcres workshop's own benches and stove, cut from its prop sheet.
+WORKSHOP_PROPS = os.path.join(AREAS, "workshop", "props.png")
+WORKSHOP_CUTS = {
+    # The bench with the grinding wheel.
+    "machine-grinder": (206, 0, 272, 60),
+    # The big workbench with the vise.
+    "machine-bench": (302, 0, 378, 58),
+    # The wood stove with its tall pipe.
+    "machine-stove": (0, 0, 34, 123),
+}
+
+
+def keep_main_object(img):
+    """Drops the specks a loose crop picks up from the prop next door: keeps the biggest connected piece.
+    Pixels within two of each other count as joined, so a thin leg or a gap in the shadow does not split a machine."""
+    alpha = img.getchannel("A").point(lambda v: 255 if v > 0 else 0)
+    near = alpha.filter(ImageFilter.MaxFilter(5)).load()
+    w, h = img.size
+    seen = {}
+    best, best_label = 0, None
+    label = 0
+    for y in range(h):
+        for x in range(w):
+            if not near[x, y] or (x, y) in seen:
+                continue
+            label += 1
+            stack, size = [(x, y)], 0
+            seen[(x, y)] = label
+            while stack:
+                cx, cy = stack.pop()
+                size += 1
+                for nx, ny in ((cx + 1, cy), (cx - 1, cy), (cx, cy + 1), (cx, cy - 1)):
+                    if 0 <= nx < w and 0 <= ny < h and near[nx, ny] and (nx, ny) not in seen:
+                        seen[(nx, ny)] = label
+                        stack.append((nx, ny))
+            if size > best:
+                best, best_label = size, label
+    out = img.copy()
+    px = out.load()
+    for y in range(h):
+        for x in range(w):
+            if seen.get((x, y)) != best_label:
+                px[x, y] = (0, 0, 0, 0)
+    return out
+
+
+def workshop_pieces():
+    """Writes the machine pieces only, so the rest of the world art is left exactly as it is."""
+    sheet = Image.open(WORKSHOP_PROPS).convert("RGBA")
+    os.makedirs(OUT, exist_ok=True)
+    for name, box in WORKSHOP_CUTS.items():
+        trim(keep_main_object(sheet.crop(box))).save(os.path.join(OUT, f"{name}.png"))
+
+
 def trim(img):
     box = img.getbbox()
     return img.crop(box) if box else img
@@ -115,6 +169,7 @@ def main():
     sheet = Image.open(PROPS).convert("RGBA")
     for name, box in CUTS.items():
         trim(sheet.crop(box)).save(os.path.join(OUT, f"{name}.png"))
+    workshop_pieces()
     grass().save(os.path.join(OUT, "grass.png"))
     for n in range(3):
         mud(7 + n * 13).save(os.path.join(OUT, f"mud-{n}.png"))

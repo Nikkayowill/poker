@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ARENA, BARRELS, BARRICADE, ENEMIES, HORDE, LOCKDOWN, MELEE, PACK, PERKS, PICKUPS, PLAIN_LOOK, POINTS, PRECISION, REGEN, SHOP, SPREAD_BLOOM, WEAPONS } from "./content";
+import { ARENA, BARRELS, BARRICADE, BOSS, ENEMIES, HORDE, LOCKDOWN, MELEE, PACK, PERKS, PICKUPS, PLAIN_LOOK, POINTS, PRECISION, REGEN, SHOP, SPREAD_BLOOM, WEAPONS } from "./content";
 import { activeBarricades, boardsAt, createState, currentWeapon, heldWeapon, interactionFor, NO_INPUT, roomOpen, step, STEP_SECONDS } from "./sim";
 import type { Arena, EnemyState, PlayerInput, SimState } from "./types";
 import { isHoundRound, roundHealth, roundSize } from "./waves";
@@ -948,7 +948,7 @@ describe("a zombie's bite", () => {
   });
 });
 
-describe("Pack-a-Punch", () => {
+describe("Chop Shop", () => {
   const machine = { id: "pap", pos: { x: 500, y: 540 }, face: { x: 500, y: 676 }, cost: PACK.cost, room: "in" };
   const packer = (points: number): SimState => {
     const state = noWaves(createState(40, "vanguard", house({ packs: [machine] })));
@@ -1075,11 +1075,18 @@ describe("Pack-a-Punch", () => {
 });
 
 describe("power and perks", () => {
-  const power = { id: "power", pos: { x: 500, y: 400 }, face: { x: 500, y: 330 }, room: "in" };
+  const egg = {
+    fuses: [
+      { id: "f1", pos: { x: 360, y: 340 }, room: "in" },
+      { id: "f2", pos: { x: 640, y: 340 }, room: "in" },
+      { id: "f3", pos: { x: 360, y: 400 }, room: "in" },
+    ],
+    generator: { pos: { x: 640, y: 400 }, face: { x: 676, y: 400 }, room: "in" },
+  };
   const perkAt = (id: string, perk: "health" | "reload" | "tap", x: number) => ({ id, perk, pos: { x, y: 600 }, face: { x, y: 676 }, room: "in" });
   const map = () =>
     house({
-      power,
+      egg,
       perks: [perkAt("p-health", "health", 400), perkAt("p-reload", "reload", 500), perkAt("p-tap", "tap", 600)],
       packs: [{ id: "pap", pos: { x: 500, y: 520 }, face: { x: 500, y: 676 }, cost: PACK.cost, room: "in" }],
     });
@@ -1089,21 +1096,59 @@ describe("power and perks", () => {
     state.player.pos = { x, y };
     return state;
   };
+  const grab = (state: SimState, ids: string[]): void => {
+    for (const id of ids) {
+      state.player.pos = { ...egg.fuses.find((fuse) => fuse.id === id)!.pos };
+      step(state, press);
+      step(state, NO_INPUT);
+    }
+  };
+  const feedGenerator = (state: SimState): void => {
+    state.player.pos = { ...egg.generator.pos };
+    step(state, press);
+  };
 
-  it("starts dead on a map with a switch, and running on one without", () => {
+  it("starts dead on a map with a generator, and running on one without", () => {
     expect(createState(1, "vanguard", map()).power).toBe(false);
     expect(createState(1, "vanguard", house()).power).toBe(true);
   });
 
-  it("offers the switch for free, and throwing it turns the power on for good", () => {
+  it("has no switch to throw: a player with the points and no fuses cannot wake anything", () => {
+    const state = at(500, 440, 1e6);
+    for (let x = 340; x <= 660; x += 40) {
+      state.player.pos = { x, y: 440 };
+      step(state, press);
+      step(state, NO_INPUT);
+    }
+    expect(state.power).toBe(false);
+    expect(state.egg.stage).toBe("hunting");
+  });
+
+  it("will not run the generator with two of the three fuses, however many points there are", () => {
+    const state = at(500, 440, 1e6);
+    grab(state, ["f1", "f2"]);
+    feedGenerator(state);
+    expect(state.power).toBe(false);
+    expect(state.egg.stage).toBe("hunting");
+    expect(state.events.some((event) => event.type === "denied" && event.reason === "fuses")).toBe(true);
+    for (const [x, y] of [[400, 600], [500, 520]]) {
+      state.player.pos = { x, y };
+      expect(interactionFor(state)).toMatchObject({ locked: "power" });
+    }
+  });
+
+  it("gives the machines power when the third fuse goes in, and only then", () => {
     const state = at(500, 440);
-    expect(interactionFor(state)).toMatchObject({ kind: "power", cost: 0, affordable: true });
-    step(state, press);
+    grab(state, ["f1", "f2", "f3"]);
+    expect(state.power).toBe(false);
+    feedGenerator(state);
     expect(state.power).toBe(true);
+    expect(state.egg.stage).toBe("lockdown");
     expect(state.points).toBe(10_000);
     expect(state.events.some((event) => event.type === "power")).toBe(true);
+    state.player.pos = { x: 400, y: 600 };
     run(state, 0.1);
-    expect(interactionFor(state)).toBeNull();
+    expect(interactionFor(state)).toMatchObject({ kind: "perk", label: PERKS.health.name });
   });
 
   it("keeps every machine dead until then: nothing is sold, and nothing is charged", () => {
@@ -1195,9 +1240,9 @@ describe("power and perks", () => {
     expect(currentWeapon(state).reloadDuration).toBeCloseTo(WEAPONS.pistol.reloadDuration / 2, 6);
   });
 
-  it("is on the real map: a switch in the pasture and a machine for every perk", () => {
-    expect(ARENA.power?.room).toBe("pasture");
+  it("is on the real map: a machine for every perk, all dead at the start, and no switch anywhere", () => {
     expect((ARENA.perks ?? []).map((machine) => machine.perk).sort()).toEqual(["health", "reload", "tap"]);
+    expect("power" in ARENA).toBe(false);
     expect(createState(1).power).toBe(false);
   });
 });
@@ -1333,6 +1378,627 @@ describe("notes and the fuse hunt", () => {
     expect(ARENA.logs).toHaveLength(5);
     expect(ARENA.egg?.fuses).toHaveLength(3);
     expect(createState(1).egg.stage).toBe("hunting");
+  });
+});
+
+describe("the Foreman and the bus", () => {
+  const foreman = ENEMIES.foreman;
+  const traits = foreman.boss!;
+  const yard = { id: "yard", rect: { x: 0, y: 0, w: 1000, h: 1000 } };
+  const egg = {
+    fuses: [],
+    generator: { pos: { x: 500, y: 100 }, face: { x: 500, y: 60 }, room: "yard" },
+    boss: { enemy: "foreman", spawn: { x: 800, y: 200 }, room: "yard" },
+    exit: { pos: { x: 150, y: 850 }, face: { x: 150, y: 890 }, room: "yard" },
+  };
+  const arena = (over: Partial<Arena> = {}): Arena => field({ rooms: [yard], startRoom: "yard", egg, ...over });
+  const fresh = (): SimState => {
+    const state = noWaves(createState(90, "vanguard", arena()));
+    state.player.health = state.player.maxHealth = 1e9;
+    state.player.pos = { x: 400, y: 600 };
+    return state;
+  };
+  /** The lockdown has just ended on this map. */
+  const afterLockdown = (state: SimState = fresh()): SimState => {
+    state.egg.stage = "lockdown";
+    state.egg.left = 0.01;
+    run(state, 0.1);
+    return state;
+  };
+  const risen = (state: SimState = fresh()): EnemyState => {
+    afterLockdown(state);
+    run(state, BOSS.riseDelay + 0.2);
+    return state.enemies.find((enemy) => enemy.defId === "foreman")!;
+  };
+  /** Keeps the boss from starting a roar or a charge by itself, so a scenario sets one up on purpose. */
+  const calm = (boss: EnemyState): void => {
+    boss.act!.nextRoar = 1e9;
+    boss.act!.nextCharge = 1e9;
+  };
+
+  it("does not come the moment the lockdown ends: the round clock stops and there is a beat first", () => {
+    const state = afterLockdown();
+    expect(state.egg.stage).toBe("boss");
+    expect(state.egg.bossRisen).toBe(false);
+    expect(state.enemies.some((enemy) => enemy.defId === "foreman")).toBe(false);
+    state.wave.breakLeft = 0.05;
+    run(state, 1);
+    expect(state.wave.number).toBe(0);
+  });
+
+  it("rises where the map says, with its own health however far into the rounds it is", () => {
+    const state = fresh();
+    state.wave.number = 12;
+    afterLockdown(state);
+    let boss: EnemyState | undefined;
+    for (let i = 0; i < 60 * (BOSS.riseDelay + 1) && !boss; i += 1) {
+      step(state, NO_INPUT);
+      if (state.events.some((event) => event.type === "bossrise")) boss = state.enemies.find((enemy) => enemy.defId === "foreman");
+    }
+    expect(boss).toBeDefined();
+    expect(boss!.maxHealth).toBe(foreman.health);
+    expect(boss!.health).toBe(foreman.health);
+    // Put where the map says (a step of walking aside).
+    expect(Math.hypot(boss!.pos.x - 800, boss!.pos.y - 200)).toBeLessThan(5);
+    expect(state.egg.bossRisen).toBe(true);
+  });
+
+  it("announces itself once", () => {
+    const state = afterLockdown();
+    const seen: string[] = [];
+    for (let i = 0; i < 60 * 6; i += 1) {
+      step(state, NO_INPUT);
+      for (const event of state.events) if (event.type === "bossrise") seen.push(event.title);
+    }
+    expect(seen).toEqual([traits.title]);
+    expect(state.enemies.filter((enemy) => enemy.defId === "foreman")).toHaveLength(1);
+  });
+
+  it("keeps the rounds stopped for as long as it lives", () => {
+    const state = fresh();
+    const boss = risen(state);
+    calm(boss);
+    state.wave.breakLeft = 0.05;
+    run(state, 3);
+    expect(state.wave.number).toBe(0);
+    expect(state.egg.stage).toBe("boss");
+  });
+
+  it("is not finished by Insta-Kill: a hit hurts it like any other", () => {
+    const state = fresh();
+    const boss = risen(state);
+    calm(boss);
+    boss.pos = { x: 520, y: 600 };
+    state.instaLeft = 30;
+    run(state, 0.6, { ...NO_INPUT, aim: 0, fire: true });
+    expect(boss.health).toBeLessThan(boss.maxHealth);
+    expect(boss.health).toBeGreaterThan(0);
+    expect(state.enemies).toContain(boss);
+  });
+
+  it("is hurt by a Kaboom but not killed by it, while everything else is", () => {
+    const state = fresh();
+    const boss = risen(state);
+    calm(boss);
+    boss.pos = { x: 900, y: 900 };
+    zombie(state, "walker", 600, 650);
+    state.pickups.push({ id: state.nextId++, kind: "nuke", pos: { ...state.player.pos }, left: 30 });
+    step(state, NO_INPUT);
+    expect(state.enemies.map((enemy) => enemy.defId)).toEqual(["foreman"]);
+    expect(boss.health).toBeCloseTo(boss.maxHealth * (1 - traits.blastShare), 3);
+  });
+
+  it("is never stunned or shoved by a hit", () => {
+    const state = fresh();
+    const boss = risen(state);
+    calm(boss);
+    boss.pos = { x: 480, y: 600 };
+    state.player.weaponIds = ["shotgun"];
+    state.player.tiers = [0];
+    state.player.ammo = [WEAPONS.shotgun.magazineSize];
+    state.player.reserve = [WEAPONS.shotgun.reserve];
+    state.player.weaponIndex = 0;
+    const from = { ...boss.pos };
+    step(state, { ...NO_INPUT, aim: 0, fire: true });
+    run(state, 0.1);
+    expect(boss.health).toBeLessThan(boss.maxHealth);
+    expect(boss.stagger).toBe(0);
+    expect(boss.pos.x).toBeLessThanOrEqual(from.x + 0.001);
+  });
+
+  it("roars, then walkers climb out of the ground round it", () => {
+    const state = fresh();
+    const boss = risen(state);
+    calm(boss);
+    boss.pos = { x: 700, y: 400 };
+    boss.act!.nextRoar = 0;
+    let roared = false;
+    step(state, NO_INPUT);
+    roared = state.events.some((event) => event.type === "roar");
+    expect(roared).toBe(true);
+    expect(boss.act?.mode).toBe("roar");
+    expect(state.enemies).toHaveLength(1);
+    run(state, traits.roarSeconds + 0.1);
+    expect(state.enemies.filter((enemy) => enemy.defId === "walker")).toHaveLength(traits.adds);
+    expect(boss.act?.mode).toBe("walk");
+    expect(boss.act!.nextRoar).toBeGreaterThan(traits.roarEvery - 1);
+  });
+
+  it("does not call up more walkers than the crowd limit has room for", () => {
+    const state = fresh();
+    const boss = risen(state);
+    calm(boss);
+    boss.pos = { x: 700, y: 400 };
+    for (let n = 0; n < HORDE.maxAlive - 2; n += 1) zombie(state, "walker", 900, 900 - n);
+    boss.act!.nextRoar = 0;
+    run(state, traits.roarSeconds + 0.2);
+    expect(state.enemies.length).toBeLessThanOrEqual(HORDE.maxAlive + 1);
+  });
+
+  describe("a charge", () => {
+    const setUp = (): { state: SimState; boss: EnemyState } => {
+      const state = fresh();
+      const boss = risen(state);
+      calm(boss);
+      boss.pos = { x: 100, y: 600 };
+      // A charge runs chargeSpeed x chargeSeconds (255): the player is far enough to be worth it and close enough to be caught.
+      state.player.pos = { x: 100 + 230, y: 600 };
+      boss.act!.nextCharge = 0;
+      return { state, boss };
+    };
+
+    it("winds up in place and fixes its line before it runs", () => {
+      const { state, boss } = setUp();
+      step(state, NO_INPUT);
+      expect(boss.act?.mode).toBe("windup");
+      expect(boss.act?.heading).toBeCloseTo(0, 3);
+      const event = state.events.find((entry) => entry.type === "charge");
+      expect(event).toMatchObject({ type: "charge" });
+      const at = { ...boss.pos };
+      run(state, traits.windup * 0.5);
+      expect(boss.pos).toEqual(at);
+    });
+
+    it("runs a straight line and hits whoever stays in it, once", () => {
+      const { state, boss } = setUp();
+      state.player.health = state.player.maxHealth = 400;
+      run(state, traits.windup + traits.chargeSeconds + 0.4);
+      expect(state.player.health).toBe(400 - traits.chargeDamage);
+      expect(boss.act?.mode).toBe("walk");
+      expect(boss.stagger).toBeGreaterThan(0);
+    });
+
+    it("misses a player who steps out of the lane, and is left winded either way", () => {
+      const { state, boss } = setUp();
+      step(state, NO_INPUT);
+      state.player.pos = { x: 330, y: 760 };
+      state.player.health = state.player.maxHealth = 400;
+      let reach = 0;
+      for (let i = 0; i < 60 * (traits.windup + traits.chargeSeconds + 0.1); i += 1) {
+        step(state, NO_INPUT);
+        reach = Math.max(reach, boss.pos.x);
+      }
+      expect(state.player.health).toBe(400);
+      expect(reach).toBeGreaterThan(300);
+      expect(reach).toBeLessThan(100 + traits.chargeSpeed * traits.chargeSeconds + 1);
+      expect(boss.act?.mode).toBe("walk");
+      expect(boss.stagger).toBeGreaterThan(0);
+    });
+
+    it("stops dead against a wall and is winded", () => {
+      const state = noWaves(createState(91, "vanguard", arena({ walls: [{ x: 300, y: 500, w: 24, h: 200 }] })));
+      state.player.health = state.player.maxHealth = 1e9;
+      const boss = risen(state);
+      calm(boss);
+      boss.pos = { x: 100, y: 600 };
+      state.player.pos = { x: 560, y: 600 };
+      boss.act!.nextCharge = 0;
+      run(state, traits.windup + traits.chargeSeconds + 0.2);
+      expect(boss.pos.x).toBeLessThan(300);
+      expect(boss.act?.mode).toBe("walk");
+      expect(boss.stagger).toBeGreaterThan(0);
+    });
+
+    it("is not started from point-blank range", () => {
+      const { state, boss } = setUp();
+      boss.pos = { x: 330, y: 600 };
+      run(state, 0.2);
+      expect(boss.act?.mode).toBe("walk");
+    });
+  });
+
+  it("bites like a zombie when it catches up", () => {
+    const state = fresh();
+    const boss = risen(state);
+    calm(boss);
+    boss.pos = { x: 440, y: 600 };
+    state.player.health = state.player.maxHealth = 400;
+    run(state, 0.3);
+    expect(state.player.health).toBeLessThanOrEqual(400 - foreman.damage);
+  });
+
+  describe("when it falls", () => {
+    const killIt = (state: SimState, boss: EnemyState): void => {
+      boss.health = 1;
+      state.player.pos = { x: 400, y: 600 };
+      boss.pos = { x: 520, y: 600 };
+      run(state, 0.5, { ...NO_INPUT, aim: 0, fire: true });
+    };
+
+    it("finishes the story, pays out, leaves a Max Ammo and lets the rounds go on", () => {
+      const state = fresh();
+      const boss = risen(state);
+      calm(boss);
+      const before = state.points;
+      let down = false;
+      boss.health = 1;
+      boss.pos = { x: 520, y: 600 };
+      for (let i = 0; i < 30; i += 1) {
+        step(state, { ...NO_INPUT, aim: 0, fire: true });
+        down ||= state.events.some((event) => event.type === "bossdown");
+      }
+      expect(down).toBe(true);
+      expect(state.egg.stage).toBe("done");
+      expect(state.enemies.some((enemy) => enemy.defId === "foreman")).toBe(false);
+      expect(state.points - before).toBeGreaterThanOrEqual(foreman.score);
+      expect(state.pickups.some((pickup) => pickup.kind === "maxammo")).toBe(true);
+      state.wave.breakLeft = 0.05;
+      run(state, 1);
+      expect(state.wave.number).toBe(1);
+    });
+
+    it("opens the bus, which only a finished story does", () => {
+      const state = fresh();
+      state.player.pos = { x: 150, y: 850 };
+      expect(interactionFor(state)).toBeNull();
+      const boss = risen(state);
+      calm(boss);
+      state.player.pos = { x: 150, y: 850 };
+      expect(interactionFor(state)).toBeNull();
+      killIt(state, boss);
+      state.player.pos = { x: 150, y: 850 };
+      expect(interactionFor(state)).toMatchObject({ kind: "exit", cost: 0, affordable: true });
+    });
+
+    it("ends the run as a win when the player takes the bus, and nothing moves after", () => {
+      const state = fresh();
+      const boss = risen(state);
+      calm(boss);
+      killIt(state, boss);
+      state.player.pos = { x: 150, y: 850 };
+      step(state, press);
+      expect(state.status).toBe("won");
+      expect(state.events.some((event) => event.type === "won")).toBe(true);
+      expect(state.endedAt).toBe(state.time);
+      const time = state.time;
+      run(state, 2, press);
+      expect(state.time).toBe(time);
+      expect(state.status).toBe("won");
+    });
+
+    it("lets the player walk away from the bus and keep playing", () => {
+      const state = fresh();
+      const boss = risen(state);
+      calm(boss);
+      killIt(state, boss);
+      state.player.pos = { x: 150, y: 850 };
+      run(state, 1);
+      expect(state.status).toBe("playing");
+    });
+  });
+
+  it("goes straight to done on a map with no boss, and the bus works there too", () => {
+    const bare = arena({ egg: { fuses: [], generator: egg.generator, exit: egg.exit } });
+    const state = noWaves(createState(92, "vanguard", bare));
+    state.player.health = state.player.maxHealth = 1e9;
+    afterLockdown(state);
+    expect(state.egg.stage).toBe("done");
+    state.player.pos = { x: 150, y: 850 };
+    step(state, press);
+    expect(state.status).toBe("won");
+  });
+
+  it("does not offer the bus before the lockdown is over", () => {
+    const state = fresh();
+    state.egg.stage = "lockdown";
+    state.egg.left = 1e6;
+    state.player.pos = { x: 150, y: 850 };
+    expect(interactionFor(state)).toBeNull();
+  });
+
+  describe("shut in his yard", () => {
+    const gate = { id: "g", rect: { x: 900, y: 400, w: 24, h: 140 }, cost: 4000, opens: "lair", label: "Open the yard" };
+    const walled = (): SimState => {
+      const state = noWaves(createState(94, "vanguard", arena({ doors: [gate], egg: { ...egg, boss: { ...egg.boss, room: "lair" } } })));
+      state.player.health = state.player.maxHealth = 1e9;
+      state.player.pos = { x: 400, y: 600 };
+      return state;
+    };
+    const sleeper = (state: SimState = walled()): EnemyState => {
+      afterLockdown(state);
+      run(state, BOSS.riseDelay + 0.2);
+      return state.enemies.find((enemy) => enemy.defId === "foreman")!;
+    };
+
+    it("shows up when the lockdown ends, but sleeps where the map put it while the gate is shut", () => {
+      const state = walled();
+      const boss = sleeper(state);
+      expect(boss).toBeDefined();
+      expect(boss.act!.mode).toBe("dormant");
+      expect(state.events.some((event) => event.type === "bosswake")).toBe(false);
+      const start = { ...boss.pos };
+      run(state, 20);
+      expect(boss.pos).toEqual(start);
+      expect(boss.act!.mode).toBe("dormant");
+    });
+
+    it("cannot be hurt, shoved or blasted through the fence while it sleeps", () => {
+      const state = walled();
+      const boss = sleeper(state);
+      boss.pos = { x: 520, y: 600 };
+      state.instaLeft = 30;
+      run(state, 0.6, { ...NO_INPUT, aim: 0, fire: true });
+      state.pickups.push({ id: state.nextId++, kind: "nuke", pos: { ...state.player.pos }, left: 30 });
+      step(state, NO_INPUT);
+      expect(boss.health).toBe(boss.maxHealth);
+      expect(state.enemies).toContain(boss);
+    });
+
+    it("lets the rounds carry on, so the walk to its gate is a fight", () => {
+      const state = walled();
+      sleeper(state);
+      state.wave.breakLeft = 0.05;
+      run(state, 2);
+      expect(state.wave.number).toBe(1);
+      expect(state.enemies.some((enemy) => enemy.defId === "walker")).toBe(true);
+    });
+
+    it("does not count as a zombie left, so a round can end while it sleeps", () => {
+      const state = walled();
+      sleeper(state);
+      state.wave.number = 1;
+      state.wave.queue = [];
+      state.wave.breakLeft = 0;
+      state.enemies = state.enemies.filter((enemy) => enemy.defId === "foreman");
+      step(state, NO_INPUT);
+      expect(state.events.some((event) => event.type === "waveclear")).toBe(true);
+    });
+
+    it("wakes the moment the gate is paid for, and then it comes", () => {
+      const state = walled();
+      const boss = sleeper(state);
+      state.points = 4000;
+      state.player.pos = { x: gate.rect.x - 40, y: gate.rect.y + 70 };
+      step(state, press);
+      expect(state.doorsOpen).toEqual(["g"]);
+      expect(state.points).toBe(0);
+      run(state, 0.2);
+      expect(boss.act!.mode).not.toBe("dormant");
+      expect(state.events.some((event) => event.type === "bosswake") || boss.act!.mode !== "dormant").toBe(true);
+      const start = { ...boss.pos };
+      run(state, 2);
+      expect(Math.hypot(boss.pos.x - start.x, boss.pos.y - start.y)).toBeGreaterThan(40);
+    });
+
+    it("freezes the rounds once it is awake, as before", () => {
+      const state = walled();
+      sleeper(state);
+      state.doorsOpen = ["g"];
+      run(state, 0.2);
+      state.wave.breakLeft = 0.05;
+      const before = state.wave.number;
+      run(state, 1);
+      expect(state.wave.number).toBe(before);
+    });
+  });
+
+  describe("rage", () => {
+    const rage = traits.rage;
+    const hurtTo = (boss: EnemyState, share: number): void => {
+      boss.health = boss.maxHealth * share;
+    };
+
+    it("starts calm: no phase, base speed, roars at the base pace", () => {
+      const boss = risen();
+      expect(boss.act!.phase).toBe(0);
+    });
+
+    it("gets a phase at each threshold of health it falls through, drops a Max Ammo for each, and never goes back", () => {
+      const state = fresh();
+      const boss = risen(state);
+      calm(boss);
+      state.pickups = [];
+      const heard: number[] = [];
+      const watch = (seconds: number): void => {
+        for (let i = 0; i < Math.round(seconds / STEP_SECONDS); i += 1) {
+          step(state, NO_INPUT);
+          for (const event of state.events) if (event.type === "rage") heard.push(event.phase);
+        }
+      };
+      hurtTo(boss, rage.at[0] - 0.01);
+      watch(0.1);
+      expect(boss.act!.phase).toBe(1);
+      expect(heard).toEqual([1]);
+      expect(state.pickups.filter((pickup) => pickup.kind === "maxammo")).toHaveLength(1);
+      hurtTo(boss, rage.at[1] - 0.01);
+      watch(0.1);
+      expect(boss.act!.phase).toBe(2);
+      expect(heard).toEqual([1, 2]);
+      expect(state.pickups.filter((pickup) => pickup.kind === "maxammo")).toHaveLength(2);
+      boss.health = boss.maxHealth;
+      run(state, 0.1);
+      expect(boss.act!.phase).toBe(2);
+    });
+
+    it("walks faster in each phase", () => {
+      const speedAt = (share: number): number => {
+        const state = fresh();
+        const boss = risen(state);
+        calm(boss);
+        state.player.pos = { x: 100, y: 900 };
+        boss.pos = { x: 900, y: 900 };
+        boss.stagger = 0;
+        hurtTo(boss, share);
+        // A new phase starts with a roar; let it finish and the walking begin.
+        run(state, traits.roarSeconds + 0.3);
+        boss.pos = { x: 900, y: 900 };
+        state.enemies = [boss];
+        calm(boss);
+        const from = boss.pos.x;
+        run(state, 1);
+        return from - boss.pos.x;
+      };
+      const calmSpeed = speedAt(1);
+      const angry = speedAt(rage.at[0] - 0.01);
+      const enraged = speedAt(rage.at[1] - 0.01);
+      expect(angry / calmSpeed).toBeCloseTo(rage.speed, 1);
+      expect(enraged / calmSpeed).toBeCloseTo(rage.speed ** 2, 1);
+    });
+
+    it("roars up more walkers each phase, and from the second one riot zombies among them", () => {
+      const countAt = (share: number): EnemyState[] => {
+        const state = fresh();
+        const boss = risen(state);
+        hurtTo(boss, share);
+        run(state, 0.1);
+        state.enemies = [boss];
+        boss.act!.mode = "roar";
+        boss.act!.left = 0.01;
+        run(state, 0.1);
+        return state.enemies.filter((enemy) => enemy !== boss);
+      };
+      const calm0 = countAt(1);
+      const first = countAt(rage.at[0] - 0.01);
+      const second = countAt(rage.at[1] - 0.01);
+      expect(calm0).toHaveLength(traits.adds);
+      expect(first).toHaveLength(traits.adds + rage.adds);
+      expect(second).toHaveLength(traits.adds + rage.adds * 2);
+      expect(calm0.some((enemy) => enemy.defId === "armored")).toBe(false);
+      expect(first.some((enemy) => enemy.defId === "armored")).toBe(false);
+      expect(second.some((enemy) => enemy.defId === "armored")).toBe(true);
+    });
+
+    it("roars and charges more often, and is angrier than it was at the start", () => {
+      expect(rage.cooldown).toBeLessThan(1);
+      expect(rage.speed).toBeGreaterThan(1);
+      expect(rage.at).toEqual([...rage.at].sort((a, b) => b - a));
+      expect(rage.at.every((share) => share > 0 && share < 1)).toBe(true);
+    });
+  });
+
+  describe("on the real map", () => {
+    const real = (): SimState => {
+      const state = noWaves(createState(93));
+      state.player.health = state.player.maxHealth = 1e9;
+      // Pay for the gates the way a player does, so the walls and the zombies' map are rebuilt.
+      state.points = 1e6;
+      for (const door of ARENA.doors ?? []) {
+        state.player.pos = { x: door.rect.x + door.rect.w / 2 - 40, y: door.rect.y + door.rect.h / 2 };
+        step(state, press);
+        step(state, NO_INPUT);
+      }
+      expect(state.doorsOpen).toEqual(["d1", "d2", "d3"]);
+      return state;
+    };
+    const spot = (x: number, y: number): { x: number; y: number } => ({ x, y });
+
+    it("has a boss that can walk from his yard to the bus, the generator and the start", () => {
+      for (const [name, target] of [
+        ["the bus", ARENA.egg!.exit!.pos],
+        ["the generator", ARENA.egg!.generator.pos],
+        ["the start", ARENA.playerSpawn],
+        ["the first fuse", ARENA.egg!.fuses[0].pos],
+      ] as const) {
+        const state = real();
+        state.player.pos = spot(target.x, target.y);
+        state.egg.stage = "lockdown";
+        state.egg.left = 0.01;
+        run(state, BOSS.riseDelay + 0.3);
+        const boss = state.enemies.find((enemy) => enemy.defId === "foreman");
+        expect(boss, name).toBeDefined();
+        calm(boss!);
+        let closest = Infinity;
+        for (let i = 0; i < 60 * 90; i += 1) {
+          step(state, NO_INPUT);
+          closest = Math.min(closest, Math.hypot(boss!.pos.x - state.player.pos.x, boss!.pos.y - state.player.pos.y));
+          if (closest < 60) break;
+        }
+        expect(closest, name).toBeLessThan(60);
+      }
+    });
+
+    it("lets a player with upgraded guns carry enough ammo to kill it, and the two best guns to do it twice over", () => {
+      const budgets: number[] = [];
+      for (const id of Object.keys(WEAPONS)) {
+        const upgraded = createState(1, "vanguard", ARENA, [id]);
+        upgraded.player.tiers = [1];
+        const gun = heldWeapon(upgraded, 0);
+        // Every pellet that lands, through its armor, with no precision bonus at all. A Max Ammo drops at each rage
+        // threshold, so one gun's ammo has to cover a phase of the fight with room to miss, not the whole thing.
+        const total = gun.damage * gun.pellets * ENEMIES.foreman.armor * (gun.magazineSize + gun.reserve);
+        const phase = ENEMIES.foreman.health / (ENEMIES.foreman.boss!.rage.at.length + 1);
+        expect(total, gun.name).toBeGreaterThan(phase * 1.3);
+        budgets.push(total);
+      }
+      // Two guns together should cover the whole fight, so a player who has no Max Ammo left is not stranded.
+      const best = budgets.sort((a, b) => b - a).slice(0, 2);
+      expect(best[0] + best[1]).toBeGreaterThan(ENEMIES.foreman.health * 1.1);
+    });
+
+    it("puts the Foreman's yard behind a third gate that costs more than anything else on the map", () => {
+      const gate = (ARENA.doors ?? []).find((door) => door.opens === ARENA.egg!.boss!.room)!;
+      expect(gate).toBeDefined();
+      for (const other of ARENA.doors ?? []) if (other !== gate) expect(gate.cost).toBeGreaterThan(other.cost);
+      expect(gate.cost).toBeGreaterThanOrEqual(PACK.cost * 0.8);
+      expect(ARENA.egg!.boss!.room).toBe("lair");
+    });
+
+    it("keeps every fuse and note out of the yard, so the hunt never needs the Foreman's gate", () => {
+      const shut = createState(95);
+      const reachable = (room: string): boolean => room !== "lair";
+      for (const fuse of ARENA.egg!.fuses) expect(reachable(fuse.room), fuse.id).toBe(true);
+      for (const log of ARENA.logs ?? []) expect(reachable(log.room), log.id).toBe(true);
+      expect(roomOpen(shut, "lair")).toBe(false);
+    });
+
+    it("starts the lockdown only from the generator with all three fuses, however much the player has", () => {
+      const state = noWaves(createState(96));
+      state.points = 1e7;
+      state.player.health = state.player.maxHealth = 1e9;
+      for (const door of ARENA.doors ?? []) {
+        state.player.pos = { x: door.rect.x + door.rect.w / 2 - 40, y: door.rect.y + door.rect.h / 2 };
+        step(state, press);
+        step(state, NO_INPUT);
+      }
+      expect(state.power).toBe(false);
+      for (const fuse of ARENA.egg!.fuses.slice(0, 2)) {
+        state.player.pos = { ...fuse.pos };
+        step(state, press);
+        step(state, NO_INPUT);
+      }
+      state.player.pos = { ...ARENA.egg!.generator.pos };
+      step(state, press);
+      step(state, NO_INPUT);
+      expect(state.power).toBe(false);
+      expect(state.egg.stage).toBe("hunting");
+      state.player.pos = { ...ARENA.egg!.fuses[2].pos };
+      step(state, press);
+      step(state, NO_INPUT);
+      state.player.pos = { ...ARENA.egg!.generator.pos };
+      step(state, press);
+      expect(state.power).toBe(true);
+      expect(state.egg.stage).toBe("lockdown");
+    });
+
+    it("takes a real fight: at least fifteen seconds of fire for any upgraded gun, before precision", () => {
+      for (const id of Object.keys(WEAPONS)) {
+        const upgraded = createState(1, "vanguard", ARENA, [id]);
+        upgraded.player.tiers = [1];
+        const gun = heldWeapon(upgraded, 0);
+        const perShot = gun.damage * gun.pellets * ENEMIES.foreman.armor;
+        expect(ENEMIES.foreman.health / perShot / gun.fireRate, gun.name).toBeGreaterThan(15);
+      }
+    });
   });
 });
 

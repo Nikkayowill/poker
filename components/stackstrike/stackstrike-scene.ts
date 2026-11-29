@@ -80,7 +80,7 @@ const COLORS = {
 };
 
 const ART = "/stackstrike/art";
-const WORLD_ART: PropArt[] = ["barn", "farmhouse", "workshop", "pine", "tree", "bush-a", "bush-b", "bush-c", "well", "shed", "bus", "tractor-left", "tractor-right", "stump"];
+const WORLD_ART: PropArt[] = ["barn", "farmhouse", "workshop", "pine", "tree", "bush-a", "bush-b", "bush-c", "well", "shed", "bus", "tractor-left", "tractor-right", "stump", "machine-bench", "machine-grinder", "machine-stove"];
 /** What a zombie leaves where it falls. A bloater leaks something else. */
 const KILL_COLOR: Record<string, number> = { walker: 0x8f1d22, runner: 0x8f1d22, armored: 0x8f1d22, bloater: 0x9fb23a };
 const PICKUP_COLORS: Record<PickupKind, number> = { instakill: 0xff4d4d, nuke: 0xff9f43, double: 0xffe066, maxammo: 0x7ee787, carpenter: 0x63b3ff };
@@ -243,8 +243,6 @@ export class StackStrikeScene extends Phaser.Scene {
   private gateGfx = new Map<string, Phaser.GameObjects.Graphics>();
   private barrelGfx = new Map<number, Phaser.GameObjects.Graphics>();
   private buyBoards = new Map<string, Phaser.GameObjects.Graphics>();
-  /** The panel on the shed: a lever sign that goes from dead to lit when the power comes on. */
-  private powerBoard: Phaser.GameObjects.Graphics | null = null;
   private buyGuns = new Map<string, Phaser.GameObjects.Image>();
 
   private audio!: StackStrikeAudio;
@@ -267,6 +265,8 @@ export class StackStrikeScene extends Phaser.Scene {
   private statusText!: Phaser.GameObjects.Text;
   private weaponText!: Phaser.GameObjects.Text;
   private objectiveText!: Phaser.GameObjects.Text;
+  /** The boss's name, over its health bar at the top of the screen. */
+  private bossText!: Phaser.GameObjects.Text;
   private promptText!: Phaser.GameObjects.Text;
   /** The note being read, shown in a panel near the top for a few seconds. */
   private logText!: Phaser.GameObjects.Text;
@@ -394,6 +394,7 @@ export class StackStrikeScene extends Phaser.Scene {
     this.statusText = text();
     this.weaponText = text().setOrigin(0.5, 1);
     this.objectiveText = text().setOrigin(1, 0).setAlign("right");
+    this.bossText = text().setOrigin(0.5, 0).setAlign("center").setVisible(false);
     this.bannerText = text().setOrigin(0.5).setAlign("center");
     this.promptText = text().setOrigin(0.5, 1).setAlign("center");
     this.logText = text().setOrigin(0.5, 0).setAlign("left").setVisible(false);
@@ -412,6 +413,7 @@ export class StackStrikeScene extends Phaser.Scene {
       this.statusText,
       this.weaponText,
       this.objectiveText,
+      this.bossText,
       this.bannerText,
       this.promptText,
       this.logText,
@@ -531,7 +533,7 @@ export class StackStrikeScene extends Phaser.Scene {
         this.react(event);
         this.hear(this.cueContext(), event);
       }
-      if (before !== "dead" && this.sim.status === "dead") {
+      if (before === "playing" && this.sim.status !== "playing") {
         this.diedAt = this.time.now;
         this.result = applyRun(this.progress, this.sim);
         this.progress = this.result.progress;
@@ -603,9 +605,9 @@ export class StackStrikeScene extends Phaser.Scene {
     }
 
     this.audio.update(frame, {
-      hunted: enemies.length > 0,
+      hunted: enemies.some((enemy) => enemy.act?.mode !== "dormant") && status !== "won",
       strain: readStrain(player.health, player.maxHealth),
-      ending: status === "dead" ? "dead" : "none",
+      ending: status === "dead" ? "dead" : status === "won" ? "won" : "none",
     });
   }
 
@@ -619,7 +621,7 @@ export class StackStrikeScene extends Phaser.Scene {
     if (keyboard) {
       this.keys = keyboard.addKeys("W,A,S,D,UP,DOWN,LEFT,RIGHT,E,F") as Record<string, Phaser.Input.Keyboard.Key>;
       keyboard.on("keydown-R", () => {
-        if (this.sim.status === "dead") this.restart();
+        if (this.sim.status !== "playing") this.restart();
         else this.reloadQueued = true;
       });
       const togglePause = (): void => {
@@ -646,7 +648,7 @@ export class StackStrikeScene extends Phaser.Scene {
         this.setManualPause(true);
         return;
       }
-      if (this.sim.status === "dead") {
+      if (this.sim.status !== "playing") {
         if (this.time.now - this.diedAt > RESTART_LOCKOUT_MS) this.restart();
         return;
       }
@@ -982,7 +984,7 @@ export class StackStrikeScene extends Phaser.Scene {
         this.burst(event.pos.x, event.pos.y, 40, 0xffe066, 380, 0.7);
         this.cameras.main.flash(220, 255, 240, 160);
         this.cameras.main.shake(160, 0.006);
-        this.banner = { text: "POWER ON", left: 2.4, size: 30 };
+        this.hint = { text: "THE MACHINES HAVE POWER", left: 3 };
         this.buzz(70);
         break;
       case "log":
@@ -1004,6 +1006,41 @@ export class StackStrikeScene extends Phaser.Scene {
         this.cameras.main.shake(260, 0.01);
         this.banner = { text: "SYSTEM RESET\nGUNS UPGRADED", left: 3.5, size: 28 };
         this.buzz(160);
+        break;
+      case "bossrise":
+        this.cameras.main.shake(500, 0.008);
+        this.banner = { text: `${event.title} IS WAITING\nIN THE EAST YARD`, left: 4, size: 24 };
+        this.buzz(160);
+        break;
+      case "bosswake":
+        this.burst(event.pos.x, event.pos.y, 60, 0x8f1d22, 420, 0.8);
+        this.cameras.main.shake(700, 0.012);
+        this.banner = { text: `${event.title}\nIS COMING`, left: 3.5, size: 30 };
+        this.buzz(240);
+        break;
+      case "rage":
+        this.burst(event.pos.x, event.pos.y, 50, 0xff3b30, 380, 0.7);
+        this.cameras.main.flash(180, 255, 80, 60);
+        this.cameras.main.shake(600, 0.011);
+        this.banner = { text: event.phase >= 2 ? "IT IS ENRAGED" : "IT IS ANGRY", left: 2.4, size: 28 };
+        this.buzz(200);
+        break;
+      case "roar":
+        this.cameras.main.shake(500, 0.009);
+        this.burst(event.pos.x, event.pos.y, 22, 0x6b1b1f, 260, 0.6);
+        this.hint = { text: "IT ROARS", left: 1.6 };
+        this.buzz(120);
+        break;
+      case "charge":
+        this.hint = { text: "CHARGE: MOVE SIDEWAYS", left: 1.2 };
+        break;
+      case "bossdown":
+        this.burst(event.pos.x, event.pos.y, 90, 0xb0262d, 560, 0.9);
+        this.addSplat(event.pos.x, event.pos.y, 70, 0x8f1d22, 0.4, 16);
+        this.cameras.main.flash(300, 255, 235, 200);
+        this.cameras.main.shake(500, 0.012);
+        this.banner = { text: `${event.title} IS DOWN\nTHE BUS IS WAITING`, left: 4, size: 28 };
+        this.buzz(260);
         break;
       case "perk":
         this.burst(event.pos.x, event.pos.y, 28, PERKS[event.perk].color, 300, 0.6);
@@ -1148,6 +1185,7 @@ export class StackStrikeScene extends Phaser.Scene {
     this.weaponText.setFontSize(Math.round(13 * u)).setOrigin(0, 0).setPosition(left, insets.top + 54 * u);
     this.statusText.setFontSize(Math.round(12 * u)).setPosition(left, insets.top + 76 * u);
     this.objectiveText.setFontSize(small).setPosition(width - insets.right - 16 * u, insets.top + 12 * u);
+    this.bossText.setFontSize(Math.round(12 * u)).setPosition(width / 2, insets.top + 38 * u);
     this.bannerText.setPosition(width / 2, height * 0.3);
     this.promptText.setFontSize(Math.round(14 * u)).setPosition(width / 2, height - insets.bottom - 14 * u);
     this.logText.setFontSize(Math.round(13 * u)).setWordWrapWidth(Math.min(width * 0.7, 560 * u)).setPosition(width / 2, insets.top + 64 * u);
@@ -1241,16 +1279,11 @@ export class StackStrikeScene extends Phaser.Scene {
       this.addPriceTag(machine.id, machine.face.x, machine.face.y - 7, perk.name.toUpperCase());
       this.addPriceTag(`${machine.id}-price`, machine.face.x, machine.face.y + 10, String(perk.cost));
     }
+    if (arena.egg?.exit) this.addPriceTag("exit", arena.egg.exit.face.x, arena.egg.exit.face.y, "THE BUS");
     if (arena.egg) {
       const { face } = arena.egg.generator;
       this.generatorBoard = place(this.add.graphics().setDepth(face.y + 40));
       this.addPriceTag("generator", face.x, face.y - 2, "GENERATOR");
-    }
-    if (arena.power) {
-      const { face } = arena.power;
-      const board = place(this.add.graphics().setDepth(face.y + 40));
-      this.powerBoard = board;
-      this.addPriceTag(arena.power.id, face.x, face.y - 2, "POWER");
     }
     for (const machine of arena.packs ?? []) {
       // The upgrade machine's panel: the same board as a wall gun, in purple, with its name and price.
@@ -1363,6 +1396,7 @@ export class StackStrikeScene extends Phaser.Scene {
       this.priceTags.find((entry) => entry.id === `${machine.id}-price`)?.text.setVisible(here && !owned);
       this.buyBoards.get(machine.id)?.setAlpha(here ? (live ? 1 : 0.5) : 0.4);
     }
+    if (arena.egg?.exit) this.priceTags.find((entry) => entry.id === "exit")?.text.setVisible(this.sim.egg.stage === "done" && roomOpen(this.sim, arena.egg.exit.room)).setColor("#9fe870");
     if (arena.egg && this.generatorBoard) {
       const { face, room } = arena.egg.generator;
       const here = roomOpen(this.sim, room);
@@ -1376,18 +1410,6 @@ export class StackStrikeScene extends Phaser.Scene {
       g.strokeRoundedRect(face.x - 40, face.y - 18, 80, 36, 5);
       g.setAlpha(here ? 1 : 0.4);
       this.priceTags.find((entry) => entry.id === "generator")?.text.setVisible(here).setColor(stage === "lockdown" ? "#ff7d7d" : stage === "done" ? "#ffe066" : "#9aa3af");
-    }
-    if (arena.power && this.powerBoard) {
-      const { face, room } = arena.power;
-      const here = roomOpen(this.sim, room);
-      const g = this.powerBoard;
-      g.clear();
-      g.fillStyle(live ? 0x2c2a10 : 0x1a1a1a, 0.96);
-      g.fillRoundedRect(face.x - 32, face.y - 18, 64, 36, 5);
-      g.lineStyle(2, live ? 0xffe066 : 0x777777, 1);
-      g.strokeRoundedRect(face.x - 32, face.y - 18, 64, 36, 5);
-      g.setAlpha(here ? 1 : 0.4);
-      this.priceTags.find((entry) => entry.id === arena.power?.id)?.text.setVisible(here).setColor(live ? "#ffe066" : "#9aa3af");
     }
     for (const machine of arena.packs ?? []) {
       const here = roomOpen(this.sim, machine.room);
@@ -1457,6 +1479,25 @@ export class StackStrikeScene extends Phaser.Scene {
         fx.lineStyle(2, 0xd2f06a, 0.25 + 0.2 * (0.5 + 0.5 * Math.sin(this.time.now / 220)));
         fx.strokeCircle(x, y, def.burst.radius);
       }
+      // The lane a charge will run down, drawn from the moment it winds up so a sidestep is fair.
+      if (def.boss && enemy.act?.mode === "windup") {
+        const length = def.boss.chargeSpeed * def.boss.chargeSeconds;
+        const half = def.radius + 4;
+        const dx = Math.cos(enemy.act.heading);
+        const dy = Math.sin(enemy.act.heading);
+        const ready = 1 - enemy.act.left / def.boss.windup;
+        const lane = [
+          new Phaser.Geom.Point(x - dy * half, y + dx * half),
+          new Phaser.Geom.Point(x + dy * half, y - dx * half),
+          new Phaser.Geom.Point(x + dy * half + dx * length, y - dx * half + dy * length),
+          new Phaser.Geom.Point(x - dy * half + dx * length, y + dx * half + dy * length),
+        ];
+        fx.fillStyle(0xff2a1f, 0.28 + 0.3 * ready);
+        fx.fillPoints(lane, true);
+        fx.lineStyle(2, 0xff6a5a, 0.55 + 0.4 * ready);
+        fx.strokePoints(lane, true);
+      }
+      if (def.boss) continue;
       if ((def.id === "armored" || enemy.maxHealth >= 900) && enemy.health < enemy.maxHealth) {
         const w = def.radius * 2.4;
         const top = y - def.radius - 34;
@@ -1510,8 +1551,8 @@ export class StackStrikeScene extends Phaser.Scene {
     }
     for (const buy of arena.buys ?? []) if (open(buy.room)) glows.push({ x: buy.face.x, y: buy.face.y + 20, r: GLOW.machine });
     for (const machine of [...(arena.perks ?? []), ...(arena.packs ?? [])]) if (open(machine.room)) glows.push({ x: machine.face.x, y: machine.face.y + 20, r: GLOW.machine });
-    if (arena.power && open(arena.power.room)) glows.push({ x: arena.power.face.x, y: arena.power.face.y + 20, r: GLOW.machine });
     if (arena.egg && open(arena.egg.generator.room)) glows.push({ x: arena.egg.generator.face.x, y: arena.egg.generator.face.y + 20, r: this.sim.egg.stage === "lockdown" ? GLOW.machine * 2 : GLOW.machine });
+    if (arena.egg?.exit && this.sim.egg.stage === "done" && open(arena.egg.exit.room)) glows.push({ x: arena.egg.exit.pos.x, y: arena.egg.exit.pos.y - 30, r: GLOW.machine * 1.8 });
     for (const log of arena.logs ?? []) if (open(log.room) && !this.sim.logs.includes(log.id)) glows.push({ x: log.pos.x, y: log.pos.y, r: GLOW.note });
     for (const fuse of arena.egg?.fuses ?? []) if (open(fuse.room) && !this.sim.egg.fuses.includes(fuse.id)) glows.push({ x: fuse.pos.x, y: fuse.pos.y, r: GLOW.fuse });
     for (const pickup of this.sim.pickups) glows.push({ x: pickup.pos.x, y: pickup.pos.y, r: GLOW.pickup + PICKUPS.radius });
@@ -1718,6 +1759,10 @@ export class StackStrikeScene extends Phaser.Scene {
         .setScale(scale)
         .setDepth(enemy.pos.y + FEET * (scale / PEOPLE_SCALE));
       if (enemy.hurt > 0) sprite.body.setTintFill(0xffffff);
+      else if (enemy.act?.mode === "windup") sprite.body.setTint(Math.sin(this.time.now / 45) > 0 ? 0xff3b30 : 0xffd0c8);
+      else if (enemy.act?.mode === "roar") sprite.body.setTint(0xffa07a);
+      else if (enemy.act?.mode === "dormant") sprite.body.setTint(0x6a4a48);
+      else if (enemy.defId === "foreman") sprite.body.setTint(enemy.act && enemy.act.phase >= 2 ? 0xff4a3a : enemy.act && enemy.act.phase === 1 ? 0xff6050 : 0xff7a66);
       else if (enemy.defId === "bloater") sprite.body.setTint(0xe2ffb4);
       else sprite.body.clearTint();
       shadows.fillEllipse(enemy.pos.x, enemy.pos.y + FEET * (scale / PEOPLE_SCALE) - 2, 30 * (scale / PEOPLE_SCALE), 11 * (scale / PEOPLE_SCALE));
@@ -1766,10 +1811,15 @@ export class StackStrikeScene extends Phaser.Scene {
     }
 
     // Power-ups running, under the weapon, with the seconds they have left.
+    const boss = status === "playing" ? this.sim.enemies.find((enemy) => enemyDef(enemy.defId).boss && enemy.act?.mode !== "dormant") : undefined;
+    const sleeping = this.sim.enemies.some((enemy) => enemy.act?.mode === "dormant");
     const parts: string[] = [];
     if (this.sim.instaLeft > 0) parts.push(`INSTA-KILL ${Math.ceil(this.sim.instaLeft)}s`);
     if (this.sim.doubleLeft > 0) parts.push(`DOUBLE POINTS ${Math.ceil(this.sim.doubleLeft)}s`);
     if (this.sim.egg.stage === "lockdown") parts.push(`LOCKDOWN ${Math.ceil(this.sim.egg.left)}s`);
+    else if (this.sim.egg.stage === "boss" && sleeping) parts.push("THE FOREMAN WAITS IN THE EAST YARD");
+    else if (this.sim.egg.stage === "boss" && !boss) parts.push("SOMETHING IS COMING");
+    else if (this.sim.egg.stage === "done" && this.sim.arena.egg?.exit) parts.push("THE BUS IS RUNNING");
     else if (this.sim.egg.fuses.length > 0 && this.sim.egg.stage === "hunting") parts.push(`FUSES ${this.sim.egg.fuses.length}/${this.sim.arena.egg?.fuses.length ?? 0}`);
     if (this.sim.logs.length > 0) parts.push(`NOTES ${this.sim.logs.length}/${this.sim.arena.logs?.length ?? 0}`);
     if (player.perks.length > 0) parts.push(player.perks.map((id) => PERKS[id].name.toUpperCase()).join(" · "));
@@ -1779,9 +1829,21 @@ export class StackStrikeScene extends Phaser.Scene {
     this.statusText.setColor(this.hint.left > 0 && this.hint.text === "NOT ENOUGH POINTS" ? "#ff7d7d" : this.sim.egg.stage === "lockdown" ? "#ff7d7d" : this.sim.instaLeft > 0 ? "#ff7d7d" : this.sim.doubleLeft > 0 ? "#ffe066" : "#9fe870");
 
     // Wave and score, top right.
-    const left = wave.queue.length + this.sim.enemies.length;
+    const left = wave.queue.length + this.sim.enemies.filter((enemy) => enemy.act?.mode !== "dormant").length;
     const next = left === 0 && wave.breakLeft > 0 ? `ROUND ${wave.number + 1} IN ${Math.ceil(wave.breakLeft)}` : `${left} zombie${left === 1 ? "" : "s"} left`;
     this.objectiveText.setText(`ROUND ${Math.max(1, wave.number)}\n${this.sim.points} pts\n${next}`);
+
+    // The boss: its name and a wide bar across the top while it is up.
+    if (boss) {
+      const barWidth = Math.min(width * 0.34, 320 * u);
+      const x = width / 2 - barWidth / 2;
+      const y = insets.top + 56 * u;
+      g.fillStyle(0x000000, 0.7);
+      g.fillRect(x - 2 * u, y - 2 * u, barWidth + 4 * u, 12 * u);
+      g.fillStyle(boss.act?.mode === "windup" ? 0xff3b30 : 0xc2282f, 1);
+      g.fillRect(x, y, barWidth * Math.max(0, boss.health / boss.maxHealth), 8 * u);
+      this.bossText.setText(enemyDef(boss.defId).boss?.title ?? "").setVisible(true);
+    } else this.bossText.setVisible(false);
 
     // A note being read: its title and words on a dark panel.
     if (this.reading.left > 0 && status === "playing") {
@@ -1797,13 +1859,21 @@ export class StackStrikeScene extends Phaser.Scene {
     this.drawPrompt();
 
     // Banner: wave starts flash briefly; the end screen says how it went.
-    const ended = status === "dead";
+    const ended = status !== "playing";
     if (this.manualPause) {
       this.bannerText.setText(`PAUSED\n${this.touch ? "Tap" : "Press P or click"} to resume`);
     } else if (ended) {
-      this.bannerText.setText(
-        `${this.result?.newBest ? "NEW BEST ROUND!\n" : this.result?.newBestScore ? "NEW BEST SCORE!\n" : ""}YOU SURVIVED ${Math.max(0, wave.number - 1)} ROUND${wave.number === 2 ? "" : "S"}\nRound ${wave.number}  ·  ${this.sim.score} pts  ·  ${this.sim.kills} down\n${Math.round(accuracy(this.sim) * 100)}% accuracy\nBest: round ${this.progress.bestWave}  ·  ${this.progress.bestScore} pts\n${this.touch ? "Tap" : "Press R or click"} to try again`,
-      );
+      const record = `${this.result?.newBest ? "NEW BEST ROUND!\n" : this.result?.newBestScore ? "NEW BEST SCORE!\n" : ""}`;
+      const again = this.touch ? "Tap" : "Press R or click";
+      if (status === "won") {
+        this.bannerText.setText(
+          `${record}YOU GOT OUT\nThe bus pulls away and the valley goes quiet.\nRound ${wave.number}  ·  ${this.sim.score} pts  ·  ${this.sim.kills} down\n${Math.round(accuracy(this.sim) * 100)}% accuracy\nEscapes: ${this.progress.escapes}  ·  Best: round ${this.progress.bestWave}  ·  ${this.progress.bestScore} pts\n${again} to go again`,
+        );
+      } else {
+        this.bannerText.setText(
+          `${record}YOU SURVIVED ${Math.max(0, wave.number - 1)} ROUND${wave.number === 2 ? "" : "S"}\nRound ${wave.number}  ·  ${this.sim.score} pts  ·  ${this.sim.kills} down\n${Math.round(accuracy(this.sim) * 100)}% accuracy\nBest: round ${this.progress.bestWave}  ·  ${this.progress.bestScore} pts\n${again} to try again`,
+        );
+      }
     } else {
       this.bannerText.setText(this.banner.left > 0 && status === "playing" ? this.banner.text : "");
     }

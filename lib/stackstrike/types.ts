@@ -39,7 +39,7 @@ export interface WeaponDefinition {
   stagger: number;
   /** Damage multiplier on a precision hit: dead centre, or from up close. */
   precision: number;
-  /** What Pack-a-Punch turns this gun into. Every gun has one. */
+  /** What Chop Shop turns this gun into. Every gun has one. */
   upgrade: WeaponUpgrade;
 }
 
@@ -57,7 +57,7 @@ export interface WeaponLook {
 }
 
 /**
- * What Pack-a-Punch does to a gun. Every multiplier is on the base gun's number, so retuning a base gun
+ * What Chop Shop does to a gun. Every multiplier is on the base gun's number, so retuning a base gun
  * retunes its upgrade with it. A field left out stays as it was.
  */
 export interface WeaponUpgrade {
@@ -77,7 +77,7 @@ export interface WeaponUpgrade {
 
 /** A gun as it is in the player's hands: the base gun with its upgrade (if any) folded in. `id` is always the base gun's, for art and sound. */
 export interface HeldWeapon extends WeaponDefinition {
-  /** 0 is as bought, 1 is Pack-a-Punched. */
+  /** 0 is as bought, 1 is upgraded. */
   tier: number;
   look: WeaponLook;
 }
@@ -109,6 +109,39 @@ export interface EnemyDefinition {
   burst?: { radius: number; damage: number };
   /** Share of a bullet's damage that gets through: 1 is none stopped, 0.5 takes half. Blasts ignore it. */
   armor: number;
+  /** Set on the one zombie that ends the story. It plays by different rules. */
+  boss?: BossTraits;
+}
+
+/**
+ * What makes the boss a boss. It has a fixed health that no round scales, Insta-Kill does not end it, a
+ * blast takes only `blastShare` of its full health, and nothing staggers or shoves it. On top of the bite it
+ * roars, which calls walkers out of the ground, and charges, which is a straight run that is easy to sidestep
+ * once you have seen the lane it draws on the ground.
+ */
+export interface BossTraits {
+  /** The name over its health bar. */
+  title: string;
+  /** The most one blast (a nuke, a barrel is not counted) takes off it, as a share of its full health. */
+  blastShare: number;
+  /**
+   * It gets angrier as it is hurt. Each health share in `at` it falls below is one more phase, and every phase
+   * multiplies its walking speed by `speed`, its roar and charge gaps by `cooldown`, and adds `adds` walkers to a
+   * roar (the second phase on, a share of them are riot zombies). Each phase also drops a Max Ammo.
+   */
+  rage: { at: number[]; speed: number; cooldown: number; adds: number };
+  /** Seconds between roars, how long it stands roaring, and how many walkers answer. */
+  roarEvery: number;
+  roarSeconds: number;
+  adds: number;
+  /** Seconds between charges, how long it winds up (the lane shows), how fast and how long it runs, and what it does on contact. */
+  chargeEvery: number;
+  windup: number;
+  chargeSpeed: number;
+  chargeSeconds: number;
+  chargeDamage: number;
+  /** Seconds it stands winded after a charge: the opening. */
+  winded: number;
 }
 
 /** A walled room, for lighting it as the player enters. */
@@ -143,7 +176,7 @@ export interface Poly {
 export type Wall = Block | Disc | Poly;
 
 /** The pictures the farmstead is dressed with. Each is a file in public/stackstrike/art/world. */
-export type PropArt = "barn" | "farmhouse" | "workshop" | "pine" | "tree" | "bush-a" | "bush-b" | "bush-c" | "well" | "shed" | "bus" | "tractor-left" | "tractor-right" | "stump";
+export type PropArt = "barn" | "farmhouse" | "workshop" | "pine" | "tree" | "bush-a" | "bush-b" | "bush-c" | "well" | "shed" | "bus" | "tractor-left" | "tractor-right" | "stump" | "machine-bench" | "machine-grinder" | "machine-stove";
 
 /** A picture standing on the map. It only draws: what blocks is in `Arena.walls`. `x`,`y` is the middle of its base, where it meets the ground. */
 export interface Prop {
@@ -192,18 +225,10 @@ export interface PerkDefinition {
   fireRateMult?: number;
 }
 
-/** A machine that sells one perk. It only works while the power is on. */
+/** A machine that sells one perk. It only works once the generator has been run. */
 export interface PerkMachine {
   id: string;
   perk: PerkId;
-  pos: Vec;
-  face: Vec;
-  room: string;
-}
-
-/** The lever that turns the power on for good. Until it is thrown the perk machines and the upgrade machine are dead. */
-export interface PowerSwitch {
-  id: string;
   pos: Vec;
   face: Vec;
   room: string;
@@ -236,11 +261,19 @@ export interface FusePlace {
 
 /**
  * The easter egg: find every fuse, put them in the generator, and hold out through the lockdown it sets off.
- * The generator only takes the fuses once they are all in hand.
+ * The generator only takes the fuses once they are all in hand. A map with a `boss` sends it up once the
+ * lockdown is over, and one with an `exit` lets the player leave for good once the story is finished.
  */
 export interface EasterEgg {
   fuses: FusePlace[];
   generator: { pos: Vec; face: Vec; room: string };
+  /**
+   * The boss: which zombie it is, where it waits, and the room it is shut in. It stays dormant, and the rounds go
+   * on as usual, until the player pays for the door that opens `room`; then it wakes and comes for them.
+   */
+  boss?: { enemy: string; spawn: Vec; room: string };
+  /** The way out: stand at `pos` and use. `face` is where its label hangs. */
+  exit?: { pos: Vec; face: Vec; room: string };
 }
 
 /** The machine that upgrades the gun in your hands for `cost`. It works once per gun. */
@@ -290,8 +323,6 @@ export interface Arena {
   egg?: EasterEgg;
   /** The lights that are still on, besides the ones on the machines. */
   lamps?: Lamp[];
-  /** If the map has one, the machines are dead until it is thrown. A map without one has them running from the start. */
-  power?: PowerSwitch;
   /** The room the player starts in; its windows are live from the first wave. */
   startRoom?: string;
   playerSpawn: Vec;
@@ -322,7 +353,7 @@ export interface PlayerState {
   moveSpeed: number;
   weaponIndex: number;
   weaponIds: string[];
-  /** Upgrade tier of each carried weapon: 0 as bought, 1 Pack-a-Punched. */
+  /** Upgrade tier of each carried weapon: 0 as bought, 1 upgraded. */
   tiers: number[];
   /** The perks bought this run. */
   perks: PerkId[];
@@ -363,11 +394,28 @@ export interface EnemyState {
   hurt: number;
   /** Seconds left reeling from a heavy hit: it stands still and does not bite. */
   stagger: number;
+  /** What the boss is in the middle of. Only the boss has one. */
+  act?: BossAct;
   /** Set while it is tearing boards off a window. */
   breaching?: string;
   /** Seconds spent inside a small circle round `anchor` while still out of reach of the player. A zombie stuck this long is moved to a spawn. */
   stuck?: number;
   anchor?: Vec;
+}
+
+/** Where the boss is in its routine: walking at the player, roaring, winding up a charge, or running one. */
+export interface BossAct {
+  mode: "dormant" | "walk" | "roar" | "windup" | "charge";
+  /** Seconds left in the current mode (not used while walking). */
+  left: number;
+  nextRoar: number;
+  nextCharge: number;
+  /** The way a charge runs, fixed when the wind-up starts so a sidestep works. */
+  heading: number;
+  /** The charge has already hit the player. */
+  struck: boolean;
+  /** How many of its rage thresholds it has fallen through. */
+  phase: number;
 }
 
 export type PickupKind = "instakill" | "nuke" | "double" | "maxammo" | "carpenter";
@@ -406,6 +454,13 @@ export type SimEvent =
   | { type: "fuse"; pos: Vec; have: number; of: number }
   | { type: "lockdown"; seconds: number }
   | { type: "eggdone"; pos: Vec }
+  | { type: "bossrise"; pos: Vec; title: string }
+  | { type: "bosswake"; pos: Vec; title: string }
+  | { type: "rage"; pos: Vec; phase: number }
+  | { type: "roar"; pos: Vec }
+  | { type: "charge"; pos: Vec; heading: number }
+  | { type: "bossdown"; pos: Vec; title: string }
+  | { type: "won" }
   | { type: "denied"; pos: Vec; reason?: "points" | "power" | "fuses" }
   | { type: "maxammo" }
   | { type: "carpenter" }
@@ -457,11 +512,13 @@ export interface BarricadeState {
 /** Where the easter egg is: the fuses in hand, and the generator's lockdown. */
 export interface EggState {
   fuses: string[];
-  stage: "hunting" | "lockdown" | "done";
+  stage: "hunting" | "lockdown" | "boss" | "done";
   /** Seconds of lockdown still to survive. */
   left: number;
-  /** Seconds until the next extra zombie is let in during the lockdown. */
+  /** Seconds until the next extra zombie is let in during the lockdown, or until the boss rises once it is over. */
   spawnIn: number;
+  /** The boss has risen. It is dead when this is set and no boss is alive. */
+  bossRisen: boolean;
 }
 
 export interface SimState {
@@ -469,14 +526,14 @@ export interface SimState {
   /** Every wall that blocks right now: the map's walls plus any door still shut. Rebuilt when a door opens. */
   walls: Wall[];
   time: number;
-  status: "playing" | "dead";
+  status: "playing" | "dead" | "won";
   wave: WaveState;
   /** What the player can spend. Points earned for the run are in `score`. */
   points: number;
   barricades: BarricadeState[];
   /** Doors the player has paid for. */
   doorsOpen: string[];
-  /** The power switch has been thrown. */
+  /** The generator has been run. A map without one has its machines on from the start. */
   power: boolean;
   /** Ids of the notes the player has read. */
   logs: string[];

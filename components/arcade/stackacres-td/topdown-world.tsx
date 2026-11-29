@@ -198,6 +198,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
           onRayTap: (at) => p().onRayTap(at),
           onHouseTap: (at) => p().onHouseTap(at),
           onBedTap: (at) => p().onBedTap(at),
+          onMirrorTap: () => p().onMirrorTap(),
           onTravelerTap: (traveler, at) => p().onTravelerTap(traveler, at),
           onSecretZoneTap: (zoneId, at) => p().onSecretZoneTap(zoneId, at),
           onQuestPlaceTap: (placeId, at) => p().onQuestPlaceTap(placeId, at),
@@ -337,6 +338,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
         });
       },
       skipOpening: () => sceneRef.current?.skipOpening(),
+      setFarmerSheet: (image) => sceneRef.current?.setFarmerSheet(image),
       emote: (who, kind) => sceneRef.current?.emote(who, kind),
       getOffTractor: () => sceneRef.current?.getOffTractor(),
       sleep: async (whileDark) => {

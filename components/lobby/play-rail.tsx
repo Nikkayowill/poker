@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { StackAcresLogo } from "@/components/brand/stackacres-logo";
+import { StackDeadLogo } from "@/components/brand/stackdead-logo";
 import { seatArtSrc } from "@/lib/scene/seat-art";
 import { selectSound, tapSound } from "@/lib/audio/ui-sounds";
 import type { ArcadeGame, ArcadeWallet } from "@/lib/arcade/games";
@@ -115,7 +116,7 @@ export function PlayRail({
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img className="mshell-play-art mshell-play-art-soft" src={STRIKE_ART} alt="" width={64} height={64} draggable={false} />
-            <strong>StackDead</strong>
+            <strong><StackDeadLogo className="mshell-play-wordmark" /></strong>
             <small>Zombie survival · Private preview</small>
           </Link>
         ) : (
@@ -123,7 +124,7 @@ export function PlayRail({
             <span className="mshell-premium-badge">Coming soon</span>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img className="mshell-play-art mshell-play-art-soft" src={STRIKE_ART} alt="" width={64} height={64} draggable={false} />
-            <strong>StackDead</strong>
+            <strong><StackDeadLogo className="mshell-play-wordmark" /></strong>
             <small>Zombie survival</small>
           </div>
         )}

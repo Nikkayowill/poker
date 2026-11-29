@@ -388,6 +388,7 @@
   }
   /* Smooth artwork, not pixel art, so it is not drawn with hard edges. */
   .mshell-play-art-soft { image-rendering: auto; }
+  .mshell-play-wordmark { display: block; width: min(100%, 98px); height: auto; }
   /* Coming soon: not a link, so a tap does nothing and the card does not press. */
   .mshell-play-soon { pointer-events: none; cursor: default; }
   .mshell-play-mid strong,

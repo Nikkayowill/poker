@@ -203,6 +203,8 @@ export interface StackAcresWorldApi {
   startOpening: (hooks: { onLine: (text: string | null) => void; onStaged: () => void; onDone: () => void }) => void;
   /** Cuts the opening short: the scene jumps to where it ends. */
   skipOpening: () => void;
+  /** Draw the farmer from a sheet baked from the player's look, or the shipped sheet with null. */
+  setFarmerSheet: (image: HTMLImageElement | null) => void;
   /** A small emote bubble over someone's head for a moment: a heart when a gift lands, a note when a
    *  traveler's story moves on. Nothing happens when that person isn't on the map the player is looking at. */
   emote: (who: EmoteTarget, kind: EmoteKind) => void;
@@ -460,6 +462,8 @@ export interface StackAcresWorldProps {
   /** The farm clock's game day number (lib/stackacres/clock.ts): the people on
    *  their rounds keep a slightly different day each day. */
   clockDay: () => number;
+  /** The looking-glass in the farmhouse: the shell opens the wardrobe. */
+  onMirrorTap: () => void;
   /** A finger landed on one of the eleven story travelers (see
    *  lib/stackacres/story/placement.ts). `at` is the point over their head,
    *  where the dialogue bubble hangs; see stackacres-farm.tsx's

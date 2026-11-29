@@ -10,6 +10,7 @@ import {
   segmentWallHit,
 } from "./geometry";
 import { cellOf, navGridFor } from "./pathfinding";
+import { muzzleAt } from "./people";
 import type {
   Arena,
   BarrelState,
@@ -272,11 +273,19 @@ function updatePlayer(state: SimState, input: PlayerInput, dt: number, solids: W
   if (input.fire && player.cooldown <= 0) {
     if (player.ammo[index] <= 0) {
       if (canReload(state, index)) startReload(state, weapon);
+      else {
+        // Nothing left to load: the hammer falls on an empty chamber, once a beat and not once a tick.
+        player.cooldown = DRY_CLICK_GAP;
+        state.events.push({ type: "dry" });
+      }
       return;
     }
     fireWeapon(state, weapon);
   }
 }
+
+/** Seconds between clicks while the trigger is held on an empty gun. */
+const DRY_CLICK_GAP = 0.4;
 
 function canReload(state: SimState, index: number): boolean {
   const weapon = heldWeapon(state, index);
@@ -288,17 +297,52 @@ function startReload(state: SimState, weapon: WeaponDefinition): void {
   state.events.push({ type: "reload" });
 }
 
+/**
+ * Where a shot leaves the drawn gun and which way it flies from there. The gun is held out to the side of the
+ * body, so a bullet sent along the aim line from the muzzle would miss what the player aimed at. It is sent
+ * toward the first thing the aim line from the body meets instead, so what you point at is what you hit.
+ */
+function muzzleShot(state: SimState, weaponId: string, range: number): { tip: Vec; heading: number } {
+  const { pos, aim } = state.player;
+  const tip = muzzleAt(pos, aim, weaponId);
+  const reach = Math.hypot(tip.x - pos.x, tip.y - pos.y);
+  const far = { x: pos.x + Math.cos(aim) * range, y: pos.y + Math.sin(aim) * range };
+  let nearest = 1;
+  for (const wall of state.walls) {
+    const t = segmentWallHit(pos, far, wall);
+    if (t !== null && t < nearest) nearest = t;
+  }
+  for (const enemy of state.enemies) {
+    if (enemy.health <= 0) continue;
+    const t = segmentCircleHit(pos, far, enemy.pos, enemyDef(enemy.defId).radius);
+    if (t !== null && t < nearest) nearest = t;
+  }
+  for (const barrel of state.barrels) {
+    const t = segmentCircleHit(pos, far, barrel.pos, BARRELS.radius);
+    if (t !== null && t < nearest) nearest = t;
+  }
+  // Nothing in the way: the bullet flies as far as the aim line goes, side by side with it.
+  if (nearest >= 1) return { tip, heading: aim };
+  const distance = nearest * range;
+  // Closer than the muzzle (a zombie at the gun's end, a wall at the shoulder): fire straight and let the first step find it.
+  if (distance <= reach + 4) return { tip, heading: aim };
+  const at = { x: pos.x + Math.cos(aim) * distance, y: pos.y + Math.sin(aim) * distance };
+  return { tip, heading: Math.atan2(at.y - tip.y, at.x - tip.x) };
+}
+
 function fireWeapon(state: SimState, weapon: HeldWeapon): void {
   const player = state.player;
   if (player.sinceShot > SPREAD_BLOOM.reset) player.burst = 0;
   const bloom = weapon.pellets > 1 ? 1 : Math.min(1, player.burst / SPREAD_BLOOM.shots);
   player.burst += 1;
   player.sinceShot = 0;
+  const { tip, heading } = muzzleShot(state, weapon.id, weapon.range);
   for (let pellet = 0; pellet < weapon.pellets; pellet += 1) {
-    const angle = player.aim + (random(state) - 0.5) * weapon.spread * bloom;
+    const angle = heading + (random(state) - 0.5) * weapon.spread * bloom;
     state.projectiles.push({
       id: state.nextId++,
-      pos: { x: player.pos.x, y: player.pos.y },
+      pos: { x: tip.x, y: tip.y },
+      from: { x: player.pos.x, y: player.pos.y },
       vel: { x: Math.cos(angle) * weapon.projectileSpeed, y: Math.sin(angle) * weapon.projectileSpeed },
       damage: weapon.damage,
       travelled: 0,
@@ -312,7 +356,7 @@ function fireWeapon(state: SimState, weapon: HeldWeapon): void {
   state.shotsFired += weapon.pellets;
   player.ammo[player.weaponIndex] -= 1;
   player.cooldown = 1 / weapon.fireRate;
-  state.events.push({ type: "shot", from: "player", pos: { x: player.pos.x, y: player.pos.y } });
+  state.events.push({ type: "shot", from: "player", pos: { x: tip.x, y: tip.y } });
   if (player.ammo[player.weaponIndex] <= 0 && canReload(state, player.weaponIndex)) startReload(state, weapon);
 }
 
@@ -1027,8 +1071,9 @@ function updateProjectiles(state: SimState, dt: number): void {
     const speed = Math.hypot(shot.vel.x, shot.vel.y);
     const stepLength = Math.min(speed * dt, shot.maxRange - shot.travelled);
     const scale = speed > 0 ? stepLength / speed : 0;
-    const from = shot.pos;
-    const to = { x: from.x + shot.vel.x * scale, y: from.y + shot.vel.y * scale };
+    const from = shot.from ?? shot.pos;
+    const to = { x: shot.pos.x + shot.vel.x * scale, y: shot.pos.y + shot.vel.y * scale };
+    shot.from = undefined;
 
     // The nearest thing along this step wins, so a wall shields what is behind it.
     let wallT = Infinity;

@@ -206,6 +206,11 @@ import { NOT_SLEEPY, canSleepAt, clockLabel, gameDayAt, gameHourAt, isNightHour,
 import { AXE_SWING_ENERGY, TOO_TIRED_TO_CHOP, type AxeLevel, type AxePayment } from "@/lib/stackacres/axe";
 import { shelfFeedFor } from "@/lib/stackacres/feeding";
 import { StackAcresHouse } from "./stackacres-house";
+import { WardrobeSheet } from "./wardrobe-sheet";
+import { bakeLookImage, lookPreviewFrames } from "./wardrobe-bake";
+import { WARDROBE_CATALOGUE } from "@/lib/stackacres/wardrobe/catalogue";
+import { lookKey, sameLook } from "@/lib/stackacres/wardrobe/look";
+import type { FarmerLook, FarmerWardrobeState } from "@/lib/stackacres/wardrobe/types";
 import { isActiveStock } from "@/lib/stackacres/scope";
 import { isSeedUnlocked, seedLockLine } from "@/lib/stackacres/seed-unlocks";
 import { SEED_SELLER_NAME } from "@/lib/stackacres/seed-seller";
@@ -1257,6 +1262,57 @@ export function StackAcresFarm() {
   const openingOn = opening.active;
   const rayCheckDone = opening.checked;
 
+  // The farmer's look (the wardrobe, ./wardrobe-sheet.tsx): read once the farm starts. `chosen` false means this
+  // player has never saved one, which offers "make your farmer" once, right after the opening.
+  const [wardrobe, setWardrobe] = useState<{ state: FarmerWardrobeState; owned: string[]; chosen: boolean } | null>(null);
+  const [wardrobeSettled, setWardrobeSettled] = useState(false);
+  const [wardrobeOpen, setWardrobeOpen] = useState<"first" | "mirror" | null>(null);
+  useEffect(() => {
+    if (!hasStarted) return;
+    let live = true;
+    void fetch("/api/stackacres/wardrobe", { cache: "no-store" })
+      .then(async (response) => (response.ok ? response.json() : null))
+      .then((data: { wardrobe: FarmerWardrobeState; owned: string[]; chosen: boolean } | null) => {
+        if (!live) return;
+        if (data) setWardrobe({ state: data.wardrobe, owned: data.owned, chosen: data.chosen });
+        setWardrobeSettled(true);
+      })
+      .catch(() => {
+        if (live) setWardrobeSettled(true);
+      });
+    return () => {
+      live = false;
+    };
+  }, [hasStarted]);
+  // Draw him in his look once the map is up. Today's farmer keeps the shipped sheet.
+  const wornLook: FarmerLook | null = wardrobe?.state.look ?? null;
+  // Which look is on which map, so buying a hat or saving an outfit (a new state object, the same look) leaves
+  // his sprite alone.
+  const drawnLook = useRef<string | null>(null);
+  useEffect(() => {
+    if (!worldReady || !wornLook) return;
+    const want = `${worldEpoch}:${lookKey(wornLook)}`;
+    if (drawnLook.current === want) return;
+    if (sameLook(wornLook, WARDROBE_CATALOGUE.defaultLook)) {
+      world.current?.setFarmerSheet(null);
+      drawnLook.current = want;
+      return;
+    }
+    let live = true;
+    void bakeLookImage(wornLook)
+      .then((image) => {
+        if (!live) return;
+        world.current?.setFarmerSheet(image);
+        drawnLook.current = want;
+      })
+      .catch(() => {
+        // A bake that fails leaves him as he was, never blank.
+      });
+    return () => {
+      live = false;
+    };
+  }, [worldReady, wornLook, worldEpoch]);
+
   // "While you were away": read once per visit, after the welcome and the world
   // are out of the way. `sa-last-seen` is bumped while the farm is open, so the
   // gap it measures is the real time since the player last looked.
@@ -1305,7 +1361,27 @@ export function StackAcresFarm() {
   // side, across all three screens. Gated on the world actually being loaded
   // and Ray's hello either dismissed or never owed, so it never races either
   // splash for the player's attention.
-  useOnboardingTour(profile, STACKACRES_TOUR_STEPS, hasStarted && loaded && rayCheckDone && !openingOn);
+  // "Make your farmer" comes straight after the opening, before the tour. The specs skip it with the opening;
+  // `?farmer=1` asks for it again.
+  const owesFirstLook = !OPENING_OFF && wardrobe !== null && !wardrobe.chosen;
+  const askedForFirstLook = useRef(false);
+  useEffect(() => {
+    if (!hasStarted || !rayCheckDone || openingOn || wardrobe === null || wardrobeOpen !== null) return;
+    // Offered once a visit: a player who skipped it (a save that would not go through) is not asked again.
+    if (askedForFirstLook.current) return;
+    const asked = new URLSearchParams(window.location.search).get("farmer") === "1";
+    if (!owesFirstLook && !asked) return;
+    const timer = window.setTimeout(() => {
+      askedForFirstLook.current = true;
+      setWardrobeOpen("first");
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [hasStarted, rayCheckDone, openingOn, wardrobe, owesFirstLook, wardrobeOpen]);
+  useOnboardingTour(
+    profile,
+    STACKACRES_TOUR_STEPS,
+    hasStarted && loaded && rayCheckDone && !openingOn && wardrobeSettled && !owesFirstLook && wardrobeOpen === null,
+  );
 
   useStackAcresMusic(hasStarted, gameHourNow);
 
@@ -2676,6 +2752,27 @@ export function StackAcresFarm() {
     },
     [story],
   );
+
+  /** The looking-glass by the bed opens the wardrobe. */
+  const onWorldMirrorTap = useCallback(() => {
+    panelSound();
+    setWardrobeOpen("mirror");
+  }, []);
+
+  const wardrobeAct = useCallback(async (body: Record<string, unknown>): Promise<string | null> => {
+    const response = await fetch("/api/stackacres/wardrobe", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const data = (await response.json().catch(() => null)) as
+      | { wardrobe?: FarmerWardrobeState; owned?: string[]; chosen?: boolean; profile?: PlayerProfile; error?: string }
+      | null;
+    if (!response.ok || !data?.wardrobe) return data?.error ?? "That did not go through.";
+    setWardrobe({ state: data.wardrobe, owned: data.owned ?? [], chosen: data.chosen ?? true });
+    if (data.profile) setProfile(data.profile);
+    return null;
+  }, []);
 
   /** The player's house: its own panel, nothing to do with Ray. */
   const onWorldHouseTap = useCallback(() => {
@@ -4446,6 +4543,7 @@ export function StackAcresFarm() {
               onBedTap={onWorldBedTap}
               clockHour={gameHourNow}
               clockDay={gameDayNow}
+              onMirrorTap={onWorldMirrorTap}
               onTravelerTap={onWorldTravelerTap}
               onSecretZoneTap={onWorldSecretZoneTap}
               onQuestPlaceTap={onWorldQuestPlaceTap}
@@ -5150,6 +5248,26 @@ export function StackAcresFarm() {
         </div>
       )}
 
+      {wardrobeOpen && wardrobe && (
+        <WardrobeSheet
+          catalogue={WARDROBE_CATALOGUE}
+          state={wardrobe.state}
+          owned={new Set(wardrobe.owned)}
+          gold={profile?.unlimitedGold ? Number.POSITIVE_INFINITY : (profile?.goldBalance ?? 0)}
+          first={wardrobeOpen === "first"}
+          renderPreview={lookPreviewFrames}
+          onSave={(look) => wardrobeAct({ action: "save-look", look })}
+          onSaveOutfit={(slot, look) => wardrobeAct({ action: "save-outfit", slot, look })}
+          onBuy={(item) => {
+            buySound();
+            return wardrobeAct({ action: "buy", item });
+          }}
+          onClose={() => {
+            panelSound();
+            setWardrobeOpen(null);
+          }}
+        />
+      )}
       {showHouse && (
         <StackAcresHouse
           onClose={() => { panelSound(); setShowHouse(false); }}

@@ -424,6 +424,7 @@ export type SimEvent =
   | { type: "maxammo" }
   | { type: "carpenter" }
   | { type: "reload" }
+  | { type: "dry" }
   | { type: "pickup"; pos: Vec; kind: PickupKind }
   | { type: "wave"; number: number }
   | { type: "nuke"; pos: Vec }
@@ -435,6 +436,8 @@ export type SimEvent =
 export interface ProjectileState {
   id: number;
   pos: Vec;
+  /** Where the bullet's first step starts when that is behind `pos`: the body, so a wall or a zombie between it and the muzzle still counts. */
+  from?: Vec;
   vel: Vec;
   damage: number;
   travelled: number;

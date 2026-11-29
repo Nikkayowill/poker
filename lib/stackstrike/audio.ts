@@ -1,3 +1,5 @@
+import { WEAPONS } from "./content";
+import { reloadTimeline } from "./reload";
 import type { SimEvent, Vec } from "./types";
 
 /**
@@ -24,6 +26,8 @@ export const SOUND_GROUPS = {
   "zombie-snarl": ["zombie-snarl-1", "zombie-snarl-2", "zombie-snarl-3", "zombie-snarl-4", "zombie-snarl-5"],
   "zombie-pain": ["zombie-pain-1", "zombie-pain-2", "zombie-pain-3", "zombie-pain-4", "zombie-pain-5"],
   "zombie-die": ["zombie-die-1", "zombie-die-2", "zombie-die-3", "zombie-die-4"],
+  /** A spent case hitting the ground after a shot. */
+  casing: ["casing-1", "casing-2", "casing-3"],
   /** A board hammered home, and a board torn off or split. */
   "plank-knock": ["plank-knock-1", "plank-knock-2", "plank-knock-3"],
   "plank-crack": ["plank-crack-1", "plank-crack-2", "plank-crack-3"],
@@ -36,6 +40,12 @@ export const SINGLE_SOUNDS = [
   "reload-pistol",
   "reload-smg",
   "reload-shotgun",
+  "tail-pistol",
+  "tail-smg",
+  "tail-shotgun",
+  "draw-pistol",
+  "draw-smg",
+  "draw-shotgun",
   "shotgun-rack",
   "empty-click",
   "swap",
@@ -105,6 +115,8 @@ export interface CueContext {
   /** How that gun sounds: an upgraded gun is lower and louder. Leave out for an ordinary gun. */
   shot?: { rate: number; volume: number };
   listener: Vec;
+  /** Rounds left in the held gun's magazine after the event, and how many it holds. Leave out when it does not matter. */
+  ammo?: { left: number; size: number };
   /** True when walls stand between the listener and the point. */
   blocked: (point: Vec) => boolean;
   /** A random number from 0 up to but not including 1. */
@@ -123,8 +135,29 @@ export function voiceRate(defId: string): number {
 
 const PLAYER_GUN_VOLUME: Record<string, number> = { pistol: 0.6, smg: 0.65, shotgun: 0.9 };
 
+/** How loud the echo is next to the shot, and which guns have their own (anything else borrows the pistol's). */
+const TAIL_VOLUME = 0.42;
+const TAIL: Record<string, SoundName> = { pistol: "tail-pistol", smg: "tail-smg", shotgun: "tail-shotgun" };
+const DRAW: Record<string, SoundName> = { pistol: "draw-pistol", smg: "draw-smg", shotgun: "draw-shotgun" };
+
 function jitter(roll: () => number, spread = 0.08): number {
   return 1 - spread / 2 + roll() * spread;
+}
+
+/**
+ * Something that fell from the gun hitting the ground: a case, a shotgun hull or a magazine. The scene asks for
+ * this when it lands, so the sound comes from the picture. `speed` is how hard it came down (0 to 1).
+ */
+export function landingCues(roll: () => number, speed: number, kind: "brass" | "shell" | "mag"): Cue[] {
+  const loud = Math.max(0.12, Math.min(1, speed));
+  if (kind === "mag") return [cue(pick("casing", roll()), 0.4 * loud, { rate: 0.42 + roll() * 0.08 })];
+  if (kind === "shell") return [cue(pick("casing", roll()), 0.2 * loud, { rate: 0.62 + roll() * 0.1 })];
+  return [cue(pick("casing", roll()), 0.26 * loud, { rate: 0.92 + roll() * 0.22 })];
+}
+
+/** The sound of bringing a gun up. */
+export function drawCues(weaponId: string): Cue[] {
+  return [cue(DRAW[weaponId] ?? DRAW.pistol, 0.7)];
 }
 
 /** Everything an event makes you hear, in order. Often one sound, sometimes two. */
@@ -137,7 +170,13 @@ export function cuesFor(event: SimEvent, ctx: CueContext): Cue[] {
       const out = [cue(pick(group, ctx.roll()), (PLAYER_GUN_VOLUME[ctx.weaponId] ?? 0.6) * (ctx.shot?.volume ?? 1), { rate: rate * jitter(ctx.roll) })];
       // An upgraded gun rings: a metallic ping on top of the shot.
       if (ctx.shot) out.push(cue(pick("ricochet", ctx.roll()), 0.3, { rate: 1.5 + ctx.roll() * 0.2, delay: 0.02 }));
+      // The farm gives the shot back: the barn, then the tree line. One tail a beat, so a burst of fire is one long echo.
+      out.push(cue(TAIL[ctx.weaponId] ?? TAIL.pistol, TAIL_VOLUME));
       if (ctx.weaponId === "shotgun") out.push(cue("shotgun-rack", 0.5, { delay: 0.5 }));
+      // The last rounds ring a little: the spring runs out and the gun sounds lighter.
+      if (ctx.ammo && ctx.weaponId !== "shotgun" && ctx.ammo.left <= Math.max(2, Math.floor(ctx.ammo.size * 0.2))) {
+        out.push(cue("empty-click", 0.3, { rate: 1.9 - 0.15 * ctx.ammo.left, delay: 0.07 }));
+      }
       return out;
     }
     case "hit": {
@@ -166,8 +205,12 @@ export function cuesFor(event: SimEvent, ctx: CueContext): Cue[] {
     }
     case "reload": {
       const name = ctx.weaponId === "smg" ? "reload-smg" : ctx.weaponId === "shotgun" ? "reload-shotgun" : "reload-pistol";
-      return [cue(name, 0.7)];
+      // Started late enough that its last click is the magazine going in, where the animation puts it.
+      const line = reloadTimeline(ctx.weaponId, WEAPONS[ctx.weaponId]?.reloadDuration ?? 1.4);
+      return [cue(name, 0.7, { delay: line.delay })];
     }
+    case "dry":
+      return [cue("empty-click", 0.8)];
     case "pickup":
       return [cue("pickup-main", 0.8)];
     case "wave":
@@ -255,7 +298,18 @@ export class Groaner {
 }
 
 /** The least time between two plays of one sound, so a burst of fire does not turn a cry into a buzz. */
-const MIN_GAP: Partial<Record<SoundGroup, number>> = { "zombie-pain": 0.16, "zombie-snarl": 0.2, "zombie-die": 0.08, "zombie-groan": 0.25, "hit-enemy": 0.03 };
+const MIN_GAP: Record<string, number> = {
+  "zombie-pain": 0.16,
+  "zombie-snarl": 0.2,
+  "zombie-die": 0.08,
+  "zombie-groan": 0.25,
+  "hit-enemy": 0.03,
+  /** One echo a beat, so ten shots a second do not stack ten tails. */
+  "tail-pistol": 0.2,
+  "tail-smg": 0.5,
+  "tail-shotgun": 0.3,
+  casing: 0.04,
+};
 
 export class CueLimiter {
   private last = new Map<string, number>();
@@ -263,7 +317,7 @@ export class CueLimiter {
   /** True if this sound may play now (seconds on any steady clock). */
   allow(name: string, now: number): boolean {
     const group = name.replace(/-\d+$/, "");
-    const gap = MIN_GAP[group as SoundGroup];
+    const gap = MIN_GAP[group];
     if (gap === undefined) return true;
     const before = this.last.get(group);
     if (before !== undefined && now - before < gap) return false;

@@ -849,7 +849,7 @@ describe("precision hits", () => {
   });
 
   it("apply to any shot that lands from up close, even off centre", () => {
-    const { target } = pistolShot(PRECISION.closeRange / 4, ENEMIES.walker.radius * 0.85);
+    const { target } = pistolShot(PRECISION.closeRange * 0.8, ENEMIES.walker.radius * 0.85);
     expect(target.maxHealth - target.health).toBeCloseTo(pistol.damage * pistol.precision, 5);
   });
 

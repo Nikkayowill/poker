@@ -335,6 +335,7 @@ def house():
     P.append(Prop(piece(F + "End Table.png", 0, 2), 478, 148))
     P.append(Prop(piece(SI + "Lighting, Table.png", 0, 0), 478, 149, lights=((10, 8, "lamp"),), lift=16))
     P.append(Prop(piece(F + "Cabinet.png", 1, 0, 1, 2), 604, 190))                   # the wardrobe
+    P.append(Prop(piece(F + "Mirror, Standing.png", 0, 0, 2, 2), 606, 262, tag="mirror", solid=10))  # the looking-glass
     P.append(Prop(piece(F + "Chest.png", 0, 0, 2, 1), 560, 304, tag="farmhouse"))
     # plants in every corner and either side of the door
     for (tx, ty, tw, th), x, y in (((0, 1, 1, 2), 40, 316), ((2, 0, 1, 3), 606, 128), ((4, 1, 1, 2), 262, 318),

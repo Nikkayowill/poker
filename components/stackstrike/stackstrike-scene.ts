@@ -1,8 +1,9 @@
 import * as Phaser from "phaser";
 import { ARENA, BARRELS, BARRICADE, PICKUPS } from "@/lib/stackstrike/content";
+import { GunFx } from "./gun-fx";
 import { StackStrikeAudio } from "./stackstrike-audio";
 import { aimToward, leadPoint, newTrigger, readTrigger, shotFired, targetUnder, updateLock, type Lock, type Target } from "@/lib/stackstrike/aim";
-import { Groaner, PLAYER_STRIDE, playerStep, readStrain, StepCounter, cuesFor, type Cue, type CueContext } from "@/lib/stackstrike/audio";
+import { Groaner, PLAYER_STRIDE, playerStep, readStrain, StepCounter, cuesFor, drawCues, landingCues, type Cue, type CueContext } from "@/lib/stackstrike/audio";
 import { lineOfSight } from "@/lib/stackstrike/geometry";
 import { applyRun, loadProgress, saveProgress, type Progress, type RunResult } from "@/lib/stackstrike/progress";
 import {
@@ -19,7 +20,8 @@ import {
   type Interaction,
 } from "@/lib/stackstrike/sim";
 import type { DifficultyId, EnemyState, PickupKind, PlayerInput, PropArt, Rect, SimEvent, SimState } from "@/lib/stackstrike/types";
-import { BODY_ORIGIN, FRAME, frameFor, facingFor, GUN_ART, GUN_SCALE, handAt, LOOKS, muzzleAt, PEOPLE_SCALE, SHEETS, sheetFor, SURVIVOR } from "@/lib/stackstrike/people";
+import { holdPose } from "@/lib/stackstrike/hold";
+import { BODY_ORIGIN, FRAME, frameFor, facingFor, GUN_ART, GUN_SCALE, handAt, LOOKS, PEOPLE_SCALE, SHEETS, sheetFor, SURVIVOR } from "@/lib/stackstrike/people";
 import { stickMove } from "@/lib/stackstrike/stick";
 import { sensedEnemies } from "@/lib/stackstrike/vision";
 import { isHoundRound } from "@/lib/stackstrike/waves";
@@ -201,8 +203,8 @@ export class StackStrikeScene extends Phaser.Scene {
   private paused = false;
   /** Paused by the player (button, P, or the tab going to the background). Separate from `paused`, which the page controls for a phone held upright. */
   private manualPause = false;
-  /** Seconds the muzzle flash still shows. */
-  private flash = 0;
+  /** The flash, smoke, cases, magazines and streaks a gun throws off, and the camera nudge from a shot. */
+  private gunFx!: GunFx;
   private touch: boolean;
 
   private layoutNow: Layout = {
@@ -245,6 +247,8 @@ export class StackStrikeScene extends Phaser.Scene {
   private groaner = new Groaner();
   private lastPlayerPos: Point | null = null;
   private lastWeapon = 0;
+  /** When the player last switched guns (scene clock, ms), for the raise of the new gun. */
+  private swapAt = -1e9;
   /** The names of the last sounds played, for tests. */
   private heard: string[] = [];
   private enemySprites = new Map<number, EnemySprite>();
@@ -316,6 +320,7 @@ export class StackStrikeScene extends Phaser.Scene {
     for (const name of SHEETS) this.load.spritesheet(`sheet-${name}`, `${ART}/people/${name}.png`, { frameWidth: FRAME, frameHeight: FRAME });
     for (const id of Object.keys(GUN_ART)) this.load.image(`gun-${id}`, `${ART}/gun-${id}.png`);
     this.load.image("fist", `${ART}/fist.png`);
+    for (const size of ["small", "mid", "big"]) for (const frame of [0, 1]) this.load.image(`flash-${size}-${frame}`, `${ART}/flash-${size}-${frame}.png`);
     for (const art of WORLD_ART) this.load.image(`world-${art}`, `${ART}/world/${art}.png`);
     for (const name of ["grass", "fence", "post", "mud-0", "mud-1", "mud-2"]) this.load.image(`world-${name}`, `${ART}/world/${name}.png`);
     StackStrikeAudio.preload(this);
@@ -332,7 +337,7 @@ export class StackStrikeScene extends Phaser.Scene {
 
     // Pixel art is drawn with hard edges at any zoom.
     for (const key of this.textures.getTextureKeys()) {
-      if (key.startsWith("sheet-") || key.startsWith("gun-") || key === "fist" || key.startsWith("world-")) this.textures.get(key).setFilter(Phaser.Textures.FilterMode.NEAREST);
+      if (key.startsWith("sheet-") || key.startsWith("gun-") || key === "fist" || key.startsWith("flash-") || key.startsWith("world-")) this.textures.get(key).setFilter(Phaser.Textures.FilterMode.NEAREST);
     }
 
     this.world = this.add.graphics().setDepth(DEPTH.flat);
@@ -345,6 +350,15 @@ export class StackStrikeScene extends Phaser.Scene {
     this.playerGun = this.add.image(0, 0, "gun-pistol");
     this.playerFist = this.add.image(0, 0, "fist");
     this.worldLayer.add([this.playerSprite, this.playerGun, this.playerFist]);
+    const flash = this.add.image(0, 0, "flash-small-0");
+    this.worldLayer.add(flash);
+    this.gunFx = new GunFx(this, flash, (speed, kind) => {
+      if (this.sim.status === "playing") this.playCues(landingCues(Math.random, speed, kind));
+    }, {
+      lowQuality: () => this.lowQuality,
+      reducedMotion: () => typeof window !== "undefined" && Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches),
+      holder: () => ({ pos: this.sim.player.pos, aim: this.sim.player.aim, weaponId: currentWeapon(this.sim).id, reloading: this.sim.player.reloadLeft > 0, reloadDuration: currentWeapon(this.sim).reloadDuration }),
+    });
 
     this.dusk = this.add.graphics().setBlendMode(Phaser.BlendModes.MULTIPLY);
     this.dusk.fillStyle(DUSK, 1);
@@ -509,9 +523,9 @@ export class StackStrikeScene extends Phaser.Scene {
     }
 
     this.updateAudio(frame);
-    this.flash = Math.max(0, this.flash - frame);
     if (this.hint.left > 0) this.hint.left -= frame;
     this.updateParticles(frame);
+    this.gunFx.update(frame);
     this.updateCamera(frame);
     this.sensed = sensedEnemies(this.sim.player.pos, this.sim.enemies);
     this.nearby = this.sim.status === "playing" ? interactionFor(this.sim) : null;
@@ -531,6 +545,7 @@ export class StackStrikeScene extends Phaser.Scene {
     const { player } = this.sim;
     return {
       weaponId: currentWeapon(this.sim).id,
+      ammo: { left: player.ammo[player.weaponIndex], size: currentWeapon(this.sim).magazineSize },
       listener: player.pos,
       blocked: (point) => !lineOfSight(player.pos, point, this.sim.walls),
       roll: Math.random,
@@ -562,7 +577,8 @@ export class StackStrikeScene extends Phaser.Scene {
 
     if (player.weaponIndex !== this.lastWeapon) {
       this.lastWeapon = player.weaponIndex;
-      if (playing) this.playCues([{ name: "swap", volume: 0.6, rate: 1, pan: 0, delay: 0 }]);
+      this.swapAt = this.time.now;
+      if (playing) this.playCues(drawCues(currentWeapon(this.sim).id));
     }
 
     this.audio.update(frame, {
@@ -816,6 +832,7 @@ export class StackStrikeScene extends Phaser.Scene {
     this.hint.left = 0;
     this.particles = [];
     this.splats = [];
+    this.gunFx.clear();
     for (const entry of this.popups) {
       entry.life = 0;
       entry.text.setVisible(false);
@@ -849,17 +866,19 @@ export class StackStrikeScene extends Phaser.Scene {
     this.cam.x += (target.x - this.cam.x) * blend;
     this.cam.y += (target.y - this.cam.y) * blend;
     const { width, height } = this.layoutNow;
-    this.cameras.main.setScroll(this.cam.x - width / 2, this.cam.y - height / 2);
+    this.cameras.main.setScroll(this.cam.x + this.gunFx.kick.x - width / 2, this.cam.y + this.gunFx.kick.y - height / 2);
   }
 
   private worldToScreen(x: number, y: number): Point {
     const { width, height } = this.layoutNow;
-    return { x: (x - this.cam.x) * this.zoom + width / 2, y: (y - this.cam.y) * this.zoom + height / 2 };
+    const kick = this.gunFx?.kick ?? { x: 0, y: 0 };
+    return { x: (x - this.cam.x - kick.x) * this.zoom + width / 2, y: (y - this.cam.y - kick.y) * this.zoom + height / 2 };
   }
 
   private screenToWorld(x: number, y: number): Point {
     const { width, height } = this.layoutNow;
-    return { x: (x - width / 2) / this.zoom + this.cam.x, y: (y - height / 2) / this.zoom + this.cam.y };
+    const kick = this.gunFx?.kick ?? { x: 0, y: 0 };
+    return { x: (x - width / 2) / this.zoom + this.cam.x + kick.x, y: (y - height / 2) / this.zoom + this.cam.y + kick.y };
   }
 
   /* --------------------------------------------------------------- reactions */
@@ -868,7 +887,9 @@ export class StackStrikeScene extends Phaser.Scene {
     switch (event.type) {
       case "shot":
         this.burst(event.pos.x, event.pos.y, 3, 0xffe066, 60, 0.08);
-        this.flash = 0.06;
+        this.gunFx.shot();
+        // A phone's thumb feels the pistol and the shotgun, not every round of a spray.
+        this.buzz(currentWeapon(this.sim).id === "shotgun" ? 30 : currentWeapon(this.sim).id === "pistol" ? 14 : 0);
         break;
       case "hit":
         this.burst(event.pos.x, event.pos.y, 5, event.target === "enemy" ? 0xc8ffb8 : 0xff4d4d, 120, 0.25);
@@ -938,12 +959,14 @@ export class StackStrikeScene extends Phaser.Scene {
         this.buzz(220);
         break;
       case "reload":
+        this.gunFx.reload();
         break;
     }
   }
 
   /** A short buzz on phones that can do it, for hits and blasts. Not on desktop, and not for anyone who asked for less motion. */
   private buzz(ms: number): void {
+    if (ms <= 0) return;
     if (!this.touch || typeof navigator === "undefined" || typeof navigator.vibrate !== "function") return;
     if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
     navigator.vibrate(ms);
@@ -1258,24 +1281,16 @@ export class StackStrikeScene extends Phaser.Scene {
 
     const fx = this.fx;
     fx.clear();
-    if (this.flash > 0 && this.sim.status === "playing") {
-      const tip = muzzleAt(player.pos, player.aim, currentWeapon(this.sim).id);
-      fx.fillStyle(0xfff1a8, Math.min(1, this.flash / 0.03) * 0.9);
-      fx.fillCircle(tip.x, tip.y, 7);
-      fx.fillStyle(0xffffff, 0.9);
-      fx.fillCircle(tip.x, tip.y, 3.5);
-    }
+    this.gunFx.drawDebris(g, fx);
+    this.gunFx.drawSmoke(fx);
     // While Insta-Kill lasts a red ring pulses round the player.
     if (this.sim.instaLeft > 0) {
       fx.lineStyle(3, PICKUP_COLORS.instakill, 0.5 + 0.35 * Math.sin(this.time.now / 110) ** 2);
       fx.strokeCircle(player.pos.x, player.pos.y + 6, player.radius + 11);
     }
 
-    for (const shot of projectiles) {
-      const tail = 0.025;
-      fx.lineStyle(2.5, COLORS.playerShot, 1);
-      fx.lineBetween(shot.pos.x - shot.vel.x * tail, shot.pos.y - shot.vel.y * tail, shot.pos.x, shot.pos.y);
-    }
+    const pellets = currentWeapon(this.sim).pellets > 1;
+    for (const shot of projectiles) this.gunFx.drawTracer(fx, shot.pos, shot.vel, pellets, COLORS.playerShot);
 
     for (const particle of this.particles) {
       fx.fillStyle(particle.color, particle.life / particle.max);
@@ -1414,15 +1429,21 @@ export class StackStrikeScene extends Phaser.Scene {
 
     const gunId = GUN_ART[this.currentGunId()] ? this.currentGunId() : "smg";
     const art = GUN_ART[gunId];
-    const hand = handAt(player.aim);
+    const held = handAt(player.aim);
+    const weapon = currentWeapon(this.sim);
+    const pose = holdPose({ weaponId: gunId, sinceShot: player.sinceShot, reloadLeft: player.reloadLeft, reloadDuration: weapon.reloadDuration, sinceSwap: (this.time.now - this.swapAt) / 1000 });
+    // The hand moves with the pose: pulled back along the aim by a kick, lowered by a reload.
+    const hand = { x: held.x - Math.cos(player.aim) * pose.back, y: held.y - Math.sin(player.aim) * pose.back + pose.drop };
+    const rotation = player.aim + pose.raise * (Math.cos(player.aim) >= 0 ? -1 : 1) * (0.4 + 0.6 * Math.abs(Math.cos(player.aim)));
     this.playerGun
       .setTexture(`gun-${gunId}`)
       .setOrigin(art.grip.x / art.w, art.grip.y / art.h)
       .setPosition(player.pos.x + hand.x, player.pos.y + hand.y)
-      .setRotation(player.aim)
+      .setRotation(rotation)
       .setScale(GUN_SCALE)
       .setFlipY(Math.cos(player.aim) < 0)
       .setDepth(depth + 0.5);
+    this.gunFx.place({ x: player.pos.x + hand.x, y: player.pos.y + hand.y }, rotation, Math.cos(player.aim) < 0, gunId);
     if (player.hurt > 0) this.playerGun.setTintFill(0xff8080);
     else this.playerGun.clearTint();
     // The fist closes over the grip, so the gun is held and not stuck on.

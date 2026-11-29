@@ -31,7 +31,7 @@ and encoded as 112 kbps MP3.
 attack into idle groans (`zombie-groan-*`), snarls when one bites or tears a board (`zombie-snarl-*`), cries when shot
 (`zombie-pain-*`) and a last breath (`zombie-die-*`). The game pitches them by zombie size.
 
-Made in code, so nothing to credit: the planks (`plank-knock-*`, `plank-crack-*`), the round stings (`round-start`,
+Made in code, so nothing to credit: the shell casings, the echo of each shot off the farm (`tail-*`, the recorded shot run through an echo pattern), the draw sounds (`casing-*`, `tail-*`, `draw-*`, `scripts/stackdead-gun-foley.py`), the planks (`plank-knock-*`, `plank-crack-*`), the round stings (`round-start`,
 `round-end`) and the wind and crickets loop (`ambient-night`). `scripts/stackdead-audio.py` builds all of the above.
 
 ## Footsteps, hits and menu sounds

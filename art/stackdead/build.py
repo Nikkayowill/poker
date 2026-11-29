@@ -8,8 +8,8 @@ same drawn-by-hand pixel people as the rest of the app: a face, hands, clothes a
     python3 art/stackdead/build.py        # writes public/stackstrike/art/people/ and guns/
 
 One sheet per character, 64x64 frames, nine columns by four rows. The rows are up, left, down, right
-(LPC's order); column 0 is the standing pose and columns 1 to 8 are the walk. The guns are small
-side-on pixel drawings facing right; the game turns them to the aim.
+(LPC's order); column 0 is the standing pose and columns 1 to 8 are the walk. The guns and muzzle flashes
+are drawn in guns.py (run it alone to redraw them); the game turns them to the aim.
 """
 import json
 import os
@@ -21,7 +21,9 @@ from PIL import Image
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, "..", ".."))
 sys.path.insert(0, os.path.join(REPO, "art", "stackacres-td", "lpc"))
+sys.path.insert(0, HERE)
 import lpc  # noqa: E402
+import guns  # noqa: E402
 
 OUT = os.path.join(REPO, "public", "stackstrike", "art")
 
@@ -120,44 +122,6 @@ def build_sheet(spec):
     return sheet, c
 
 
-INK = (22, 22, 28, 255)
-PALETTE = {
-    "m": (92, 98, 110, 255),   # metal
-    "l": (150, 158, 172, 255),  # light metal
-    "w": (148, 96, 48, 255),    # wood
-    "d": (98, 62, 30, 255),     # dark wood
-}
-
-# Each part is (colour, x, y, w, h). Guns face right; `grip` is where the hand holds it and `muzzle` where the shot leaves.
-GUNS = {
-    "pistol": dict(parts=[("m", 1, 1, 11, 3), ("l", 2, 1, 9, 1), ("m", 2, 4, 6, 1), ("w", 3, 4, 3, 5)], grip=(4, 5), muzzle=(13, 2)),
-    "smg": dict(parts=[("m", 7, 2, 14, 4), ("l", 8, 2, 12, 1), ("m", 21, 3, 6, 2), ("m", 11, 6, 3, 6), ("w", 8, 6, 3, 4), ("w", 0, 2, 7, 3), ("d", 0, 4, 6, 2)],
-                grip=(9, 6), muzzle=(28, 4)),
-    "shotgun": dict(parts=[("m", 12, 2, 20, 2), ("l", 12, 2, 20, 1), ("w", 15, 4, 8, 2), ("m", 8, 2, 5, 4), ("w", 0, 3, 9, 3), ("d", 0, 5, 8, 1)],
-                    grip=(10, 4), muzzle=(33, 3)),
-}
-
-
-def draw_gun(spec):
-    parts = spec["parts"]
-    width = max(x + w for _c, x, _y, w, _h in parts) + 2
-    height = max(y + h for _c, _x, y, _w, h in parts) + 2
-    fill = {}
-    for colour, x, y, w, h in parts:
-        for dx in range(w):
-            for dy in range(h):
-                fill[(x + dx + 1, y + dy + 1)] = PALETTE[colour]
-    img = Image.new("RGBA", (width, height))
-    px = img.load()
-    for (x, y), colour in fill.items():
-        px[x, y] = colour
-    for x, y in fill:
-        for nx, ny in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
-            if (nx, ny) not in fill and 0 <= nx < width and 0 <= ny < height:
-                px[nx, ny] = INK
-    return img
-
-
 def main():
     people = os.path.join(OUT, "people")
     os.makedirs(people, exist_ok=True)
@@ -172,14 +136,7 @@ def main():
             credits[(row.get("file"), tuple(row.get("authors", [])))] = row
         print("built", name)
 
-    guns = {}
-    for name, spec in GUNS.items():
-        img = draw_gun(spec)
-        img.save(os.path.join(OUT, f"gun-{name}.png"))
-        guns[name] = {"w": img.width, "h": img.height, "grip": {"x": spec["grip"][0] + 1, "y": spec["grip"][1] + 1},
-                      "muzzle": {"x": spec["muzzle"][0] + 1, "y": spec["muzzle"][1] + 1}}
-    with open(os.path.join(OUT, "guns.json"), "w") as fh:
-        json.dump(guns, fh, indent=2)
+    guns.build(OUT)
 
     with open(os.path.join(people, "CREDITS.md"), "w") as fh:
         fh.write("StackDead people, from the Universal LPC Spritesheet Character Generator "

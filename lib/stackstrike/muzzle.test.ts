@@ -74,7 +74,7 @@ describe("a shot leaves the muzzle", () => {
   });
 
   it("sends every shotgun pellet from the muzzle", () => {
-    const state = createState(5, "vanguard", field(), undefined, ["shotgun"]);
+    const state = createState(5, "vanguard", field(), ["shotgun"]);
     fireOnce(state, 0);
     expect(state.projectiles).toHaveLength(WEAPONS.shotgun.pellets);
     // The bullets have already flown one step, so each is a step's flight from the muzzle.

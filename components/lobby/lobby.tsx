@@ -12,6 +12,7 @@ import { accountsEnabled } from "@/lib/auth/client";
 import { selectSound, tapSound } from "@/lib/audio/ui-sounds";
 import { usePhoneViewport } from "@/components/use-phone-viewport";
 import { StackAcresLogo } from "@/components/brand/stackacres-logo";
+import { StackDeadLogo } from "@/components/brand/stackdead-logo";
 import { STACKACRES_TILE_ADVERTISED } from "@/lib/stackacres/tile-advertised";
 import { AccountEntryCard } from "@/components/auth/account-entry-card";
 import { useEntryOrb } from "@/components/loading/use-entry-orb";
@@ -523,14 +524,14 @@ export function Lobby({
               prefetch={false}
             >
               <span className="hub-tile-body">
-                <strong>StackDead</strong>
+                <StackDeadLogo className="hub-tile-strike-logo" />
                 <small>Zombie survival · Private preview</small>
               </span>
             </Link>
           ) : (
             <div className="hub-tile hub-tile-strike hub-tile-locked" style={tileIndexStyle(9)}>
               <span className="hub-tile-body">
-                <strong>StackDead</strong>
+                <StackDeadLogo className="hub-tile-strike-logo" />
                 <small className="hub-tile-soon">Coming soon</small>
               </span>
             </div>

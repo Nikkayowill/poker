@@ -23,7 +23,7 @@ export const metadata: Metadata = {
   icons: { icon: "/stackstrike/icon-512.png", apple: "/stackstrike/apple-touch-icon.png" },
   openGraph: {
     title: "StackDead",
-    description: "Hold the line. Survive the waves.",
+    description: "Survive the night.",
     images: [{ url: "/stackstrike/thumbnail.png", width: 1200, height: 630 }],
   },
   twitter: { card: "summary_large_image", images: ["/stackstrike/thumbnail.png"] },

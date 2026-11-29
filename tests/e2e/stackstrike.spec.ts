@@ -17,7 +17,6 @@ interface Handle {
     status: string;
     time: number;
     pickups: { id: number; kind: string; pos: Point; left: number }[];
-    difficulty: string;
     wave: { number: number; queue: string[]; breakLeft: number };
     enemies: { id: number; defId: string; pos: Point; facing: number; health: number; maxHealth: number; cooldown: number; hurt: number; act?: { mode: string; phase: number } }[];
     walls: unknown[];
@@ -427,7 +426,7 @@ test("desktop: the mouse aims at the right place on a high-density screen", asyn
   await context.close();
 });
 
-test("start screen: no difficulty to pick, the game plays on normal", async ({ browser }) => {
+test("start screen: shows the logo, with no difficulty to pick", async ({ browser }) => {
   const context = await browser.newContext(PHONE);
   const page = await context.newPage();
   await page.goto("/stackstrike");
@@ -436,7 +435,6 @@ test("start screen: no difficulty to pick, the game plays on normal", async ({ b
   await expect(page.getByRole("group", { name: "Difficulty" })).toHaveCount(0);
   await page.getByTestId("stackstrike-play").tap();
   await readyToPlay(page);
-  expect((await read(page)).difficulty).toBe("normal");
   await context.close();
 });
 

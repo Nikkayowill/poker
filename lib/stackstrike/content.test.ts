@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { roundHealth } from "./waves";
-import { ARENA, BARRELS, BARRICADE, DIFFICULTIES, ENEMIES, HORDE, LOCKDOWN, MELEE, OPERATORS, PACK, PERKS, PICKUPS, POINTS, PRECISION, SHOP, WEAPONS } from "./content";
+import { ARENA, BARRELS, BARRICADE, ENEMIES, HORDE, LOCKDOWN, MELEE, OPERATORS, PACK, PERKS, PICKUPS, POINTS, PRECISION, SHOP, WEAPONS } from "./content";
 import { buildFlow } from "./flow";
 import { distanceToWall } from "./geometry";
 import { buildNavGrid } from "./pathfinding";
@@ -285,9 +285,7 @@ describe("content tables", () => {
   it("makes every zombie well slower than the player, so a crowd can be run in a loop", () => {
     const player = OPERATORS.vanguard.moveSpeed;
     for (const def of Object.values(ENEMIES)) {
-      for (const difficulty of Object.values(DIFFICULTIES)) {
-        expect(def.moveSpeed * difficulty.speed, `${def.id} on ${difficulty.id}`).toBeLessThan(player * 0.8);
-      }
+      expect(def.moveSpeed, def.id).toBeLessThan(player * 0.8);
     }
   });
 
@@ -336,14 +334,6 @@ describe("content tables", () => {
 
   it("lets a point-blank shotgun blast kill a round 1 walker outright", () => {
     expect(WEAPONS.shotgun.damage * WEAPONS.shotgun.pellets).toBeGreaterThan(ENEMIES.walker.health);
-  });
-
-  it("has harder difficulties bring more, faster, harder-hitting zombies", () => {
-    const { easy, normal, hard } = DIFFICULTIES;
-    expect(easy.horde).toBeLessThan(normal.horde);
-    expect(normal.horde).toBeLessThan(hard.horde);
-    expect(easy.damage).toBeLessThan(hard.damage);
-    expect(easy.speed).toBeLessThan(hard.speed);
   });
 
   it("lets a window be rebuilt several times faster than one zombie tears it down", () => {

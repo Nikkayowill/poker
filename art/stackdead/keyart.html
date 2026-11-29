@@ -1,0 +1,376 @@
+<!doctype html>
+<!-- StackDead brand art: the gooey wordmark, the title-screen key art, the share
+     thumbnail and the menu icon. Rendered by art/stackdead/keyart.mjs:
+       ?scene=logo | key | thumb | icon
+     Characters and buildings are the game's own sprites, so the key art shows
+     what the game looks like. -->
+<meta charset="utf-8" />
+<style>
+  @font-face { font-family: "Baloo 2"; font-weight: 400 800; src: url("../../app/fonts/baloo2-latin-variable.woff2") format("woff2"); }
+  html, body { margin: 0; background: transparent; overflow: hidden; }
+  .px { image-rendering: pixelated; position: absolute; }
+  #root { position: relative; overflow: hidden; }
+  svg text { font-family: "Baloo 2", sans-serif; font-weight: 800; }
+</style>
+<div id="root"></div>
+<script>
+const params = new URLSearchParams(location.search);
+const scene = params.get("scene") || "key";
+const root = document.getElementById("root");
+const ART = "../../public/stackstrike/art/";
+const NS = "http://www.w3.org/2000/svg";
+
+let seed = 7;
+const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+const between = (a, b) => a + (b - a) * rnd();
+
+function el(tag, attrs = {}, parent) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+
+/* ---------- the wordmark ---------- */
+
+/** "StackDead" in slime. Returns an <svg> sized w x h with a transparent background. */
+function logoSvg(w, h, { tagline = false } = {}) {
+  const svg = el("svg", { width: w, height: h, viewBox: `0 0 ${w} ${h}` });
+  root.appendChild(svg); // text has no letter boxes until it is in the page
+  const defs = el("defs", {}, svg);
+  // Everything is sized from the letter height, and the canvas has room around it for the
+  // glow and the longest drip, so nothing is cut off. keyart.mjs trims the empty margin.
+  const size = w * 0.165;
+  const hh = size * 1.8;
+  const baseline = size * 1.35;
+
+  // The goo: blur and threshold so the letters and drips melt into one blob, then
+  // a dark outline, a wet highlight and a soft green glow.
+  const f = el("filter", { id: "goo", x: "-20%", y: "-40%", width: "140%", height: "190%", "color-interpolation-filters": "sRGB" }, defs);
+  el("feGaussianBlur", { in: "SourceGraphic", stdDeviation: hh * 0.014, result: "b" }, f);
+  el("feColorMatrix", { in: "b", type: "matrix", values: "1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 26 -10", result: "g" }, f);
+  el("feGaussianBlur", { in: "g", stdDeviation: hh * 0.026, result: "dblur" }, f);
+  el("feColorMatrix", { in: "dblur", type: "matrix", values: "0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 30 -1.2", result: "d" }, f);
+  el("feFlood", { "flood-color": "#06210f" }, f);
+  el("feComposite", { in2: "d", operator: "in", result: "outline" }, f);
+  el("feGaussianBlur", { in: "d", stdDeviation: hh * 0.05, result: "glowb" }, f);
+  el("feFlood", { "flood-color": "#7dff3a", "flood-opacity": ".55" }, f);
+  el("feComposite", { in2: "glowb", operator: "in", result: "glow" }, f);
+  el("feGaussianBlur", { in: "g", stdDeviation: hh * 0.03, result: "gb" }, f);
+  const spec = el("feSpecularLighting", { in: "gb", surfaceScale: hh * 0.05, specularConstant: ".85", specularExponent: "26", "lighting-color": "#f4ffd8", result: "spec" }, f);
+  el("fePointLight", { x: -w * 0.2, y: -hh * 1.2, z: hh * 1.6 }, spec);
+  el("feComposite", { in: "spec", in2: "g", operator: "in", result: "specIn" }, f);
+  const m = el("feMerge", {}, f);
+  for (const n of ["glow", "outline", "g", "specIn"]) el("feMergeNode", { in: n }, m);
+
+  const grad = el("linearGradient", { id: "slime", x1: 0, y1: 0, x2: 0, y2: 1 }, defs);
+  el("stop", { offset: "0", "stop-color": "#d7ff5a" }, grad);
+  el("stop", { offset: ".5", "stop-color": "#7be820" }, grad);
+  el("stop", { offset: "1", "stop-color": "#2faa1c" }, grad);
+
+  const g = el("g", { filter: "url(#goo)" }, svg);
+  const text = el("text", {
+    x: w / 2, y: baseline, "text-anchor": "middle", "font-size": size, fill: "url(#slime)",
+    "letter-spacing": -size * 0.01,
+  }, g);
+  text.textContent = "StackDead";
+
+  // Drips hang from the baseline of chosen letters.
+  const picks = [0, 2, 3, 5, 6, 8];
+  const lens = [0.30, 0.16, 0.36, 0.2, 0.28, 0.4];
+  picks.forEach((i, k) => {
+    const ext = text.getExtentOfChar(i);
+    const cx = ext.x + ext.width * (i === 8 ? 0.62 : 0.5) + between(-3, 3);
+    const top = baseline - size * 0.015;
+    const len = lens[k] * hh;
+    const r = size * 0.05 * (1 + 0.35 * (k % 2));
+    el("rect", { x: cx - r * 0.6, y: top, width: r * 1.2, height: len, rx: r * 0.6, fill: "#46bb1f" }, g);
+    el("circle", { cx, cy: top + len, r, fill: "#46bb1f" }, g);
+  });
+  // A couple of drops that have already let go.
+  for (const [fx, dy, fr] of [[0.18, 0.75, 0.04], [0.56, 0.95, 0.03], [0.83, 0.68, 0.037]]) {
+    el("circle", { cx: w * fx, cy: baseline + size * dy, r: size * fr, fill: "#46bb1f" }, g);
+  }
+  return svg;
+}
+
+/* ---------- the zombie face ---------- */
+
+function faceSvg(size) {
+  const svg = el("svg", { width: size, height: size, viewBox: "0 0 512 512" });
+  const defs = el("defs", {}, svg);
+  const bg = el("linearGradient", { id: "bg", x1: 0, y1: 0, x2: 1, y2: 1 }, defs);
+  el("stop", { offset: "0", "stop-color": "#24133f" }, bg);
+  el("stop", { offset: "1", "stop-color": "#120a26" }, bg);
+  const skin = el("radialGradient", { id: "skin", cx: ".42", cy: ".3", r: ".8" }, defs);
+  el("stop", { offset: "0", "stop-color": "#d9ff6a" }, skin);
+  el("stop", { offset: ".55", "stop-color": "#86e832" }, skin);
+  el("stop", { offset: "1", "stop-color": "#3aa81f" }, skin);
+  const glow = el("radialGradient", { id: "glow", cx: ".5", cy: ".5", r: ".5" }, defs);
+  el("stop", { offset: "0", "stop-color": "#7dff3a", "stop-opacity": ".55" }, glow);
+  el("stop", { offset: "1", "stop-color": "#7dff3a", "stop-opacity": "0" }, glow);
+
+  el("rect", { width: 512, height: 512, rx: params.get("square") ? 0 : 112, fill: "url(#bg)" }, svg);
+  el("circle", { cx: 256, cy: 262, r: 250, fill: "url(#glow)" }, svg);
+
+  const face = el("g", {}, svg);
+  const OUT = "#06210f";
+  // head: a rounded, slightly lopsided skull with a dripping chin
+  el("path", {
+    d: "M256 70 C360 70 428 138 428 238 C428 300 408 340 380 366 L380 392 C380 412 352 412 352 392 L352 380 C336 386 318 390 300 391 L300 428 C300 454 266 454 266 428 L266 394 C240 394 214 392 192 384 L192 408 C192 428 162 428 162 408 L162 366 C110 336 84 296 84 238 C84 138 152 70 256 70 Z",
+    fill: "url(#skin)", stroke: OUT, "stroke-width": 20, "stroke-linejoin": "round",
+  }, face);
+  // stitched scar over the brow
+  el("path", { d: "M150 152 C190 130 232 132 262 146", fill: "none", stroke: "#2a7a14", "stroke-width": 11, "stroke-linecap": "round" }, face);
+  for (const x of [168, 190, 212, 234]) {
+    el("path", { d: `M${x} 134 L${x + 9} 164`, stroke: OUT, "stroke-width": 8, "stroke-linecap": "round" }, face);
+  }
+  // eyes: one big and wild, one small and sunk
+  const eye = (cx, cy, r, px, py, pr) => {
+    el("circle", { cx, cy, r, fill: "#fff7d6", stroke: OUT, "stroke-width": 14 }, face);
+    el("circle", { cx: cx + px, cy: cy + py, r: pr, fill: "#e8231d" }, face);
+    el("circle", { cx: cx + px, cy: cy + py, r: pr * 0.42, fill: "#2a0606" }, face);
+    el("circle", { cx: cx + px - pr * 0.3, cy: cy + py - pr * 0.35, r: pr * 0.2, fill: "#fff" }, face);
+  };
+  eye(200, 232, 50, 8, 6, 24);
+  eye(322, 240, 36, -6, 5, 17);
+  // sunken brow shadow
+  el("path", { d: "M288 206 C310 198 336 202 352 214", fill: "none", stroke: "#2a7a14", "stroke-width": 11, "stroke-linecap": "round" }, face);
+  // nose holes
+  el("ellipse", { cx: 252, cy: 282, rx: 7, ry: 11, fill: OUT }, face);
+  el("ellipse", { cx: 276, cy: 284, rx: 7, ry: 11, fill: OUT }, face);
+  // mouth: wide grin of crooked teeth
+  el("path", { d: "M156 322 C210 356 318 360 372 316 C380 350 352 392 262 394 C176 394 142 358 156 322 Z", fill: "#3a0a16", stroke: OUT, "stroke-width": 14, "stroke-linejoin": "round" }, face);
+  const teeth = [[178, 336, 26, 34], [212, 346, 26, 40], [246, 350, 24, 34], [278, 350, 26, 40], [312, 342, 24, 34], [340, 330, 22, 30]];
+  teeth.forEach(([x, y, w, hgt], i) => {
+    el("rect", { x, y: y + (i % 2 ? 2 : -2), width: w, height: hgt, rx: 7, fill: "#f6efc8", stroke: OUT, "stroke-width": 6 }, face);
+  });
+  // a highlight on the dome
+  el("path", { d: "M156 150 C176 112 214 92 250 92", fill: "none", stroke: "rgba(255,255,230,.65)", "stroke-width": 14, "stroke-linecap": "round" }, face);
+  return svg;
+}
+
+/* ---------- the scene ---------- */
+
+function sprite(src, x, y, w, h, extra = {}) {
+  const i = document.createElement("img");
+  i.src = src;
+  i.className = "px";
+  Object.assign(i.style, { left: x + "px", top: y + "px", width: w + "px", height: h + "px" }, extra);
+  return i;
+}
+
+/** One 64px frame of a character sheet, drawn at `s`x with its feet at (fx, fy). */
+function person(sheet, col, row, s, fx, fy, filter = "", flip = false) {
+  const d = document.createElement("div");
+  d.className = "px";
+  Object.assign(d.style, {
+    left: fx - 32 * s + "px", top: fy - 60 * s + "px", width: 64 * s + "px", height: 64 * s + "px",
+    backgroundImage: `url(${ART}people/${sheet}.png)`,
+    backgroundSize: `${576 * s}px ${256 * s}px`,
+    backgroundPosition: `${-col * 64 * s}px ${-row * 64 * s}px`,
+    filter, transform: flip ? "scaleX(-1)" : "none",
+  });
+  return d;
+}
+
+function deadTree(parent, x, y, h) {
+  const svg = el("svg", { width: h, height: h, viewBox: "0 0 100 100", style: `position:absolute;left:${x - h / 2}px;top:${y - h}px;overflow:visible` }, parent);
+  const g = el("g", { stroke: "#0a0614", "stroke-linecap": "round", fill: "none" }, svg);
+  const branch = (bx, by, ang, len, wd, depth) => {
+    const ex = bx + Math.cos(ang) * len, ey = by + Math.sin(ang) * len;
+    el("line", { x1: bx, y1: by, x2: ex, y2: ey, "stroke-width": wd }, g);
+    if (depth > 0) {
+      branch(ex, ey, ang - between(0.3, 0.7), len * 0.72, wd * 0.7, depth - 1);
+      branch(ex, ey, ang + between(0.3, 0.7), len * 0.72, wd * 0.7, depth - 1);
+    }
+  };
+  branch(50, 100, -Math.PI / 2 + between(-0.08, 0.08), 30, 5, 5);
+}
+
+function buildScene(W, H, { logo = false } = {}) {
+  root.style.width = W + "px";
+  root.style.height = H + "px";
+  const horizon = H * 0.5;
+
+  // sky
+  const sky = document.createElement("div");
+  Object.assign(sky.style, {
+    position: "absolute", inset: 0,
+    background: `linear-gradient(180deg, #0a0820 0%, #1d0f3a 28%, #4a1f5e 52%, #a2454a ${(horizon / H) * 100}%, #f08a3c ${(horizon / H) * 100 + 4}%, #2a1236 ${(horizon / H) * 100 + 14}%)`,
+  });
+  root.appendChild(sky);
+
+  // stars
+  const stars = el("svg", { width: W, height: H, style: "position:absolute;left:0;top:0" }, root);
+  for (let i = 0; i < 90; i++) {
+    const y = rnd() * horizon * 0.8;
+    el("circle", { cx: rnd() * W, cy: y, r: between(0.6, 1.6), fill: "#fff", opacity: between(0.25, 0.9) * (1 - y / horizon * 0.6) }, stars);
+  }
+
+  // moon and its halo
+  const mx = W * 0.5, my = H * 0.3, mr = H * 0.15;
+  const halo = document.createElement("div");
+  Object.assign(halo.style, {
+    position: "absolute", left: mx - mr * 4 + "px", top: my - mr * 4 + "px", width: mr * 8 + "px", height: mr * 8 + "px",
+    background: "radial-gradient(circle, rgba(255,236,190,.5) 0%, rgba(255,170,120,.18) 30%, rgba(255,120,120,0) 62%)",
+  });
+  root.appendChild(halo);
+  const moon = el("svg", { width: mr * 2, height: mr * 2, style: `position:absolute;left:${mx - mr}px;top:${my - mr}px` }, root);
+  el("circle", { cx: mr, cy: mr, r: mr, fill: "#fff1cf" }, moon);
+  for (const [cx, cy, r] of [[0.7, 0.5, 0.2], [1.25, 0.8, 0.16], [0.9, 1.3, 0.24], [1.45, 1.35, 0.1], [0.55, 0.95, 0.09]]) {
+    el("circle", { cx: cx * mr, cy: cy * mr, r: r * mr, fill: "#e6c995", opacity: 0.55 }, moon);
+  }
+
+  // far hills
+  const hills = el("svg", { width: W, height: H, style: "position:absolute;left:0;top:0" }, root);
+  const hill = (base, amp, col, ph) => {
+    let d = `M0 ${H}`;
+    for (let x = 0; x <= W; x += 20) d += ` L${x} ${base - Math.sin(x / W * 5 + ph) * amp - Math.sin(x / W * 11 + ph * 2) * amp * 0.35}`;
+    d += ` L${W} ${H} Z`;
+    el("path", { d, fill: col }, hills);
+  };
+  hill(horizon + 4, H * 0.05, "#2b1440", 1);
+  hill(horizon + H * 0.03, H * 0.035, "#1c0d2e", 3);
+
+  // dead trees on the ridge
+  const trees = document.createElementNS(NS, "g");
+  const treeLayer = el("svg", { width: W, height: H, style: "position:absolute;left:0;top:0;overflow:visible" }, root);
+  for (const [fx, th] of [[0.04, 0.34], [0.1, 0.24], [0.9, 0.3], [0.96, 0.4], [0.32, 0.14], [0.7, 0.13]]) {
+    deadTree(treeLayer.parentNode === root ? root : root, W * fx, horizon + H * 0.04, H * th);
+  }
+
+  // ground
+  const ground = document.createElement("div");
+  Object.assign(ground.style, {
+    position: "absolute", left: 0, right: 0, top: horizon + H * 0.03 + "px", bottom: 0,
+    backgroundImage: `url(${ART}world/grass.png)`, backgroundSize: "256px 256px", imageRendering: "pixelated",
+    filter: "brightness(.34) saturate(.85) hue-rotate(-10deg)",
+  });
+  root.appendChild(ground);
+  const gshade = document.createElement("div");
+  Object.assign(gshade.style, {
+    position: "absolute", left: 0, right: 0, top: horizon + H * 0.03 + "px", bottom: 0,
+    background: "linear-gradient(180deg, rgba(60,24,80,.55) 0%, rgba(20,8,34,.1) 40%, rgba(6,3,14,.55) 100%)",
+  });
+  root.appendChild(gshade);
+
+  // the farm, small and far
+  const dusk = "brightness(.42) saturate(.7) hue-rotate(12deg) sepia(.25)";
+  const place = (name, w0, h0, fx, s, lift = 0) => {
+    const w = w0 * s, h = h0 * s;
+    const img = sprite(`${ART}world/${name}.png`, fx - w / 2, horizon + H * 0.075 - h + lift, w, h, { filter: dusk });
+    root.appendChild(img);
+    return [fx - w / 2, horizon + H * 0.075 - h + lift, w, h];
+  };
+  const [bx, by, bw, bh] = place("barn", 205, 208, W * 0.86, 1.15 * (H / 540), 0);
+  const [fhx, fhy, fhw, fhh] = place("farmhouse", 199, 186, W * 0.3, 1.05 * (H / 540), 0);
+  // lit windows
+  for (const [wx, wy] of [[fhx + fhw * 0.3, fhy + fhh * 0.62], [fhx + fhw * 0.62, fhy + fhh * 0.62], [bx + bw * 0.5, by + bh * 0.42]]) {
+    const w = document.createElement("div");
+    Object.assign(w.style, {
+      position: "absolute", left: wx - 14 + "px", top: wy - 14 + "px", width: "28px", height: "28px",
+      background: "radial-gradient(circle, rgba(255,214,120,.95) 0%, rgba(255,160,60,.55) 35%, rgba(255,120,40,0) 70%)",
+    });
+    root.appendChild(w);
+  }
+
+  // low green mist behind the horde
+  const mist = document.createElement("div");
+  Object.assign(mist.style, {
+    position: "absolute", left: 0, right: 0, top: horizon + H * 0.02 + "px", height: H * 0.22 + "px",
+    background: "linear-gradient(180deg, rgba(120,255,90,0) 0%, rgba(120,255,90,.16) 55%, rgba(120,255,90,0) 100%)", filter: "blur(6px)",
+  });
+  root.appendChild(mist);
+
+  // the horde, back to front
+  const Z = "walker-";
+  const horde = [
+    // sheet, frame, scale, feet x, feet y (fractions of W, H)
+    ["walker-3", 2, 2.4, 0.34, 0.585], ["walker-1", 5, 2.4, 0.43, 0.595], ["walker-2", 3, 2.5, 0.53, 0.59], ["walker-0", 6, 2.4, 0.64, 0.595],
+    ["walker-3", 7, 2.4, 0.75, 0.59], ["walker-1", 2, 2.5, 0.86, 0.6], ["walker-0", 4, 2.4, 0.96, 0.59], ["walker-2", 8, 2.2, 0.05, 0.58],
+    ["runner-0", 4, 3.6, 0.5, 0.69], ["walker-2", 7, 3.8, 0.7, 0.71], ["bloater", 3, 4.2, 0.93, 0.74], ["walker-0", 3, 3.6, 0.36, 0.7],
+    ["riot", 5, 5.4, 0.6, 0.88], ["walker-1", 1, 5.8, 0.83, 0.94], ["walker-3", 8, 5.4, 0.99, 0.97],
+  ].sort((a, b) => a[4] - b[4]);
+  for (const [sheet, col, s0, fx, fy] of horde) {
+    const s = Math.round(s0 * (H / 540) * 2) / 2;
+    const sh = document.createElement("div");
+    const sw = 22 * s;
+    Object.assign(sh.style, {
+      position: "absolute", left: W * fx - sw + "px", top: H * fy - sw * 0.14 + "px", width: sw * 2 + "px", height: sw * 0.34 + "px",
+      background: "radial-gradient(ellipse, rgba(0,0,0,.7), rgba(0,0,0,0) 70%)",
+    });
+    root.appendChild(sh);
+    const depth = (fy - 0.6) / 0.4;
+    root.appendChild(person(sheet, col, 1, s, W * fx, H * fy,
+      `brightness(${0.7 + depth * 0.3}) saturate(1.15) drop-shadow(0 0 ${6 + depth * 10}px rgba(125,255,60,.55))`));
+  }
+
+  // the survivor, front and left, shotgun up
+  const s = Math.round(6 * (H / 540) * 2) / 2;
+  const sx = W * 0.17, sy = H * 0.95;
+  const sh = document.createElement("div");
+  Object.assign(sh.style, {
+    position: "absolute", left: sx - 24 * s + "px", top: sy - 3 * s + "px", width: 48 * s + "px", height: 8 * s + "px",
+    background: "radial-gradient(ellipse, rgba(0,0,0,.75), rgba(0,0,0,0) 70%)",
+  });
+  root.appendChild(sh);
+  root.appendChild(person("survivor", 0, 3, s, sx, sy, "drop-shadow(0 0 10px rgba(255,200,120,.35))"));
+  // gun in the extended hand; grip at (49, 35) in the 64px frame
+  const gs = s;
+  const gunLeft = sx - 32 * s + 49 * s - 11 * gs, gunTop = sy - 60 * s + 36 * s - 5 * gs;
+  root.appendChild(sprite(`${ART}gun-shotgun.png`, gunLeft, gunTop, 35 * gs, 10 * gs));
+  // muzzle flash
+  const mxp = gunLeft + 33 * gs, myp = gunTop + 3 * gs;
+  const fl = document.createElement("div");
+  Object.assign(fl.style, {
+    position: "absolute", left: mxp - 70 + "px", top: myp - 90 + "px", width: "280px", height: "180px",
+    background: "radial-gradient(ellipse closest-side at 25% 50%, rgba(255,250,200,1) 0%, rgba(255,200,90,.8) 22%, rgba(255,120,30,.3) 55%, rgba(255,80,0,0) 100%)",
+  });
+  root.appendChild(fl);
+  root.appendChild(sprite(`${ART}flash-big-0.png`, mxp - 4, myp - 9.5 * gs, 25 * gs, 19 * gs));
+  // tracer
+  const tr = document.createElement("div");
+  Object.assign(tr.style, {
+    position: "absolute", left: mxp + 25 * gs + "px", top: myp - 1 + "px", width: W * 0.24 + "px", height: "3px",
+    background: "linear-gradient(90deg, rgba(255,240,170,.9), rgba(255,200,90,0))",
+  });
+  root.appendChild(tr);
+
+  // fog in front, vignette over everything
+  const fog = document.createElement("div");
+  Object.assign(fog.style, {
+    position: "absolute", left: 0, right: 0, bottom: 0, height: H * 0.28 + "px",
+    background: "linear-gradient(0deg, rgba(10,6,22,.85) 0%, rgba(30,20,50,.35) 60%, rgba(30,20,50,0) 100%)",
+  });
+  root.appendChild(fog);
+  const vig = document.createElement("div");
+  Object.assign(vig.style, {
+    position: "absolute", inset: 0,
+    background: "radial-gradient(ellipse at 50% 55%, rgba(0,0,0,0) 45%, rgba(4,2,12,.7) 100%)",
+  });
+  root.appendChild(vig);
+
+  if (logo) {
+    const lw = Math.min(W * 0.78, H * 1.9);
+    const lh = lw * 0.43;
+    const l = logoSvg(lw, lh);
+    // The canvas has an empty margin above the letters; pull it up so the letters sit near the top.
+    Object.assign(l.style, { position: "absolute", left: (W - lw) / 2 + "px", top: H * 0.02 - lw * 0.07 + "px" });
+    root.appendChild(l);
+  }
+}
+
+if (scene === "logo") {
+  root.style.width = "1400px"; root.style.height = "600px";
+  root.appendChild(logoSvg(1400, 600));
+} else if (scene === "key") {
+  buildScene(1200, 540);
+} else if (scene === "thumb") {
+  buildScene(1200, 630, { logo: true });
+} else if (scene === "icon") {
+  root.style.width = root.style.height = "512px";
+  root.appendChild(faceSvg(512));
+}
+document.documentElement.dataset.ready = "1";
+</script>

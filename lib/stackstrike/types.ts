@@ -144,20 +144,6 @@ export interface BossTraits {
   winded: number;
 }
 
-export type DifficultyId = "easy" | "normal" | "hard";
-
-export interface DifficultyDefinition {
-  id: DifficultyId;
-  label: string;
-  blurb: string;
-  /** Multiplier on how many zombies a wave has. */
-  horde: number;
-  /** Multiplier on how fast they walk. */
-  speed: number;
-  /** Multiplier on how hard they hit. */
-  damage: number;
-}
-
 /** A walled room, for lighting it as the player enters. */
 export interface Room {
   id: string;
@@ -541,7 +527,6 @@ export interface SimState {
   walls: Wall[];
   time: number;
   status: "playing" | "dead" | "won";
-  difficulty: DifficultyId;
   wave: WaveState;
   /** What the player can spend. Points earned for the run are in `score`. */
   points: number;

@@ -1,5 +1,5 @@
 import { mulberry32Step } from "@/lib/seeded-random";
-import { ARENA, BARRELS, BARRICADE, BOSS, DEFAULT_DIFFICULTY, DIFFICULTIES, ENEMIES, HORDE, LOCKDOWN, MELEE, OPERATORS, PACK, PERKS, PICKUPS, POINTS, PRECISION, REGEN, SHOP, SPREAD_BLOOM, WEAPONS } from "./content";
+import { ARENA, BARRELS, BARRICADE, BOSS, ENEMIES, HORDE, LOCKDOWN, MELEE, OPERATORS, PACK, PERKS, PICKUPS, POINTS, PRECISION, REGEN, SHOP, SPREAD_BLOOM, WEAPONS } from "./content";
 import { buildFlow, flowDirection, type FlowField } from "./flow";
 import {
   distance,
@@ -16,8 +16,6 @@ import type {
   BarrelState,
   Barricade,
   BossTraits,
-  DifficultyDefinition,
-  DifficultyId,
   EnemyDefinition,
   EnemyState,
   HeldWeapon,
@@ -86,7 +84,6 @@ export function createState(
   seed: number,
   operatorId = "vanguard",
   arena: Arena = ARENA,
-  difficulty: DifficultyId = DEFAULT_DIFFICULTY,
   /** The guns carried to start with. Defaults to the operator's own. */
   loadout: string[] = OPERATORS[operatorId]?.startingWeapons ?? [],
 ): SimState {
@@ -99,7 +96,6 @@ export function createState(
     walls: wallsWithDoors(arena, []),
     time: 0,
     status: "playing",
-    difficulty,
     wave: { number: 0, queue: [], spawnIn: 0, breakLeft: HORDE.startDelay },
     points: POINTS.start,
     barricades: (arena.barricades ?? []).map((barricade) => ({ id: barricade.id, boards: BARRICADE.boards, fix: 0 })),
@@ -155,12 +151,6 @@ export function createState(
 function wallsWithDoors(arena: Arena, open: readonly string[]): Wall[] {
   const shut = (arena.doors ?? []).filter((door) => !open.includes(door.id)).map((door) => door.rect);
   return [...arena.walls, ...shut];
-}
-
-export function difficultyDef(id: DifficultyId): DifficultyDefinition {
-  const difficulty = DIFFICULTIES[id];
-  if (!difficulty) throw new Error(`Unknown difficulty ${id}`);
-  return difficulty;
 }
 
 export function weaponDef(id: string): WeaponDefinition {
@@ -814,7 +804,7 @@ function updateWaves(state: SimState, dt: number): void {
 function startWave(state: SimState): void {
   const wave = state.wave;
   wave.number += 1;
-  wave.queue = waveQueue(wave.number, difficultyDef(state.difficulty).horde, () => random(state));
+  wave.queue = waveQueue(wave.number, () => random(state));
   wave.spawnIn = 0.4;
   state.dropsThisWave = 0;
   restockBarrels(state);
@@ -907,7 +897,6 @@ function gateAt(state: SimState, enemy: EnemyState, radius: number): Barricade |
 function updateEnemies(state: SimState, dt: number): void {
   if (state.enemies.length === 0) return;
   const { player } = state;
-  const difficulty = difficultyDef(state.difficulty);
   const field = flowFor(state, dt);
   const solids = enemySolids(state);
 
@@ -954,11 +943,11 @@ function updateEnemies(state: SimState, dt: number): void {
 
     if (dist > reach) {
       const rage = def.boss && enemy.act ? def.boss.rage.speed ** enemy.act.phase : 1;
-      const speed = def.moveSpeed * difficulty.speed * rage;
+      const speed = def.moveSpeed * rage;
       enemy.pos.x += Math.cos(enemy.facing) * speed * dt;
       enemy.pos.y += Math.sin(enemy.facing) * speed * dt;
     } else if (enemy.cooldown <= 0) {
-      damagePlayer(state, def.damage * difficulty.damage, enemy.pos);
+      damagePlayer(state, def.damage, enemy.pos);
       enemy.cooldown = 1 / def.fireRate;
       if (state.status !== "playing") return;
     }
@@ -976,7 +965,6 @@ function updateBoss(state: SimState, enemy: EnemyState, def: EnemyDefinition, tr
   const act = enemy.act;
   if (!act) return false;
   const { player } = state;
-  const difficulty = difficultyDef(state.difficulty);
   const toPlayer = Math.atan2(player.pos.y - enemy.pos.y, player.pos.x - enemy.pos.x);
   const away = distance(enemy.pos, player.pos);
 
@@ -1048,7 +1036,7 @@ function updateBoss(state: SimState, enemy: EnemyState, def: EnemyDefinition, tr
   }
 
   // Charging: a straight run along the heading it picked, at whatever is in the way.
-  const speed = traits.chargeSpeed * difficulty.speed;
+  const speed = traits.chargeSpeed;
   const wantX = enemy.pos.x + Math.cos(act.heading) * speed * dt;
   const wantY = enemy.pos.y + Math.sin(act.heading) * speed * dt;
   enemy.pos.x = wantX;
@@ -1057,7 +1045,7 @@ function updateBoss(state: SimState, enemy: EnemyState, def: EnemyDefinition, tr
   const crashed = Math.hypot(enemy.pos.x - wantX, enemy.pos.y - wantY) > 0.5;
   if (!act.struck && distance(enemy.pos, player.pos) <= def.radius + player.radius + BOSS.chargeReach) {
     act.struck = true;
-    damagePlayer(state, traits.chargeDamage * difficulty.damage, enemy.pos);
+    damagePlayer(state, traits.chargeDamage, enemy.pos);
   }
   if (crashed || act.left <= 0) {
     // Winded at the end of a run, a crash or a miss alike: the player's opening.

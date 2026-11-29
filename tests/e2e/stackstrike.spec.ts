@@ -17,7 +17,6 @@ interface Handle {
     status: string;
     time: number;
     pickups: { id: number; kind: string; pos: Point; left: number }[];
-    difficulty: string;
     wave: { number: number; queue: string[]; breakLeft: number };
     enemies: { id: number; defId: string; pos: Point; facing: number; health: number; maxHealth: number; cooldown: number; hurt: number }[];
     walls: unknown[];
@@ -79,10 +78,9 @@ async function readyToPlay(page: Page) {
   });
 }
 
-async function openOnPhone(page: Page, difficulty?: "easy" | "normal" | "hard") {
+async function openOnPhone(page: Page) {
   await page.goto("/stackstrike");
   await expect(page.getByTestId("stackstrike-gate")).toBeVisible();
-  if (difficulty) await page.getByTestId(`stackstrike-difficulty-${difficulty}`).tap();
   await page.getByTestId("stackstrike-play").tap();
   await readyToPlay(page);
 }
@@ -341,17 +339,15 @@ test("desktop: the mouse aims at the right place on a high-density screen", asyn
   await context.close();
 });
 
-test("start screen: the difficulty chosen is the difficulty played", async ({ browser }) => {
+test("start screen: shows the logo, with no difficulty to pick", async ({ browser }) => {
   const context = await browser.newContext(PHONE);
   const page = await context.newPage();
-  await openOnPhone(page, "hard");
-  expect((await read(page)).difficulty).toBe("hard");
-  await page.evaluate(() => localStorage.setItem("stackstrike:difficulty", "easy"));
-  await page.reload();
-  await page.getByTestId("stackstrike-difficulty-easy").tap();
+  await page.goto("/stackstrike");
+  await expect(page.getByTestId("stackstrike-gate")).toBeVisible();
+  await expect(page.getByRole("img", { name: "StackDead" })).toBeVisible();
+  await expect(page.getByRole("group", { name: "Difficulty" })).toHaveCount(0);
   await page.getByTestId("stackstrike-play").tap();
   await readyToPlay(page);
-  expect((await read(page)).difficulty).toBe("easy");
   await context.close();
 });
 
@@ -598,7 +594,7 @@ test("phone landscape: zombies queue outside a boarded window instead of walking
 test("phone landscape: the next wave walks in when the rest is over", async ({ browser }) => {
   const context = await browser.newContext(PHONE);
   const page = await context.newPage();
-  await openOnPhone(page, "easy");
+  await openOnPhone(page);
   await page.evaluate(() => {
     const s = (window as unknown as { __stackstrike: Handle }).__stackstrike.state();
     s.wave.breakLeft = 0.1;

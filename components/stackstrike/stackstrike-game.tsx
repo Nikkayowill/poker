@@ -2,16 +2,15 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { DEFAULT_DIFFICULTY, DIFFICULTIES } from "@/lib/stackstrike/content";
+import { StackDeadLogo } from "@/components/brand/stackdead-logo";
 import { loadProgress, NEW_PROGRESS, type Progress } from "@/lib/stackstrike/progress";
-import type { DifficultyId } from "@/lib/stackstrike/types";
 import type { Insets, StackStrikeScene } from "./stackstrike-scene";
 
 /**
  * Mounts StackStrike full screen. It is a phone game played sideways, so:
  *
- * - A start screen comes first, where the player picks a difficulty. On a
- *   touch device its button is the user gesture browsers require before they
+ * - A title screen comes first. On a touch device its Play button is the
+ *   user gesture browsers require before they
  *   will go fullscreen and lock the screen to landscape. Where locking is not
  *   possible (iPhone Safari), the game pauses behind a "rotate your phone"
  *   screen while held upright.
@@ -25,8 +24,6 @@ import type { Insets, StackStrikeScene } from "./stackstrike-scene";
 
 const MAX_PIXEL_RATIO = 2;
 
-const DIFFICULTY_KEY = "stackstrike:difficulty";
-const DIFFICULTY_IDS = Object.keys(DIFFICULTIES) as DifficultyId[];
 const MUTE_KEY = "stackstrike:muted";
 
 /** Whether sound was turned off last time, if the browser lets us remember. */
@@ -36,17 +33,6 @@ function rememberedMuted(): boolean {
   } catch {
     return false;
   }
-}
-
-/** The last difficulty picked, if the browser lets us remember it. A convenience only. */
-function rememberedDifficulty(): DifficultyId {
-  try {
-    const saved = window.localStorage.getItem(DIFFICULTY_KEY);
-    if (saved && (DIFFICULTY_IDS as string[]).includes(saved)) return saved as DifficultyId;
-  } catch {
-    // Storage can be blocked; the default is fine.
-  }
-  return DEFAULT_DIFFICULTY;
 }
 
 function pixelRatio(): number {
@@ -115,11 +101,6 @@ export function StackStrikeGame() {
   const touch = useMedia("(pointer: coarse)");
   const portrait = useMedia("(orientation: portrait)") === true;
   const [begun, setBegun] = useState(false);
-  // The start screen only shows once the client has asked the screen (touch is null until then),
-  // so reading storage here cannot disagree with the server's markup.
-  const [difficulty, setDifficulty] = useState<DifficultyId>(() =>
-    typeof window === "undefined" ? DEFAULT_DIFFICULTY : rememberedDifficulty(),
-  );
   const started = begun;
   // Only shown once play has started, which is on the client, so reading storage here is safe.
   const [muted, setMuted] = useState<boolean>(() => (typeof window === "undefined" ? false : rememberedMuted()));
@@ -185,7 +166,7 @@ export function StackStrikeGame() {
       ]);
       if (cancelled) return;
 
-      const scene = new SceneClass({ touch, difficulty, pixelRatio, insets: readInsets });
+      const scene = new SceneClass({ touch, pixelRatio, insets: readInsets });
       sceneRef.current = scene;
       scene.setPaused(heldUpright.current);
       scene.setMuted(mutedRef.current);
@@ -233,16 +214,9 @@ export function StackStrikeGame() {
       game = null;
       sceneRef.current = null;
     };
-    // The difficulty is fixed once play starts, so it is not a reason to rebuild the game.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [touch, started]);
 
   const begin = () => {
-    try {
-      window.localStorage.setItem(DIFFICULTY_KEY, difficulty);
-    } catch {
-      // Not remembered; nothing is lost.
-    }
     // A desktop has nothing to unlock. A phone goes fullscreen and locks to landscape.
     if (touch) {
       const page = pageRef.current;
@@ -320,9 +294,7 @@ export function StackStrikeGame() {
       {touch !== null && !started && (
         <TitleScreen
           touch={touch}
-          difficulty={difficulty}
           progress={progress}
-          onDifficulty={setDifficulty}
           onPlay={begin}
         />
       )}
@@ -354,42 +326,33 @@ const HOW_TO_DESKTOP = [
 ];
 
 const TITLE_CSS = `
-@keyframes ss-drift { from { transform: scale(1.04) translate3d(0,0,0); } to { transform: scale(1.14) translate3d(-2.2%, -1.4%, 0); } }
-@keyframes ss-glow { 0%,100% { box-shadow: 0 0 0 0 rgba(125,255,106,.0), 0 8px 26px rgba(0,0,0,.55); } 50% { box-shadow: 0 0 26px 2px rgba(125,255,106,.45), 0 8px 26px rgba(0,0,0,.55); } }
+@keyframes ss-drift { from { transform: scale(1.03) translate3d(0,0,0); } to { transform: scale(1.1) translate3d(-1.6%, -1%, 0); } }
+@keyframes ss-glow { 0%,100% { box-shadow: 0 0 0 0 rgba(125,255,60,0), 0 6px 0 #1b6a12, 0 12px 24px rgba(0,0,0,.55); } 50% { box-shadow: 0 0 28px 4px rgba(125,255,60,.5), 0 6px 0 #1b6a12, 0 12px 24px rgba(0,0,0,.55); } }
 @keyframes ss-rise { from { opacity: 0; transform: translate3d(0,14px,0); } to { opacity: 1; transform: none; } }
-.ss-title-bg { animation: ss-drift 22s ease-in-out infinite alternate; }
+@keyframes ss-bob { 0%,100% { transform: translate3d(0,0,0); } 50% { transform: translate3d(0,-5px,0); } }
+.ss-title-bg { animation: ss-drift 24s ease-in-out infinite alternate; }
 .ss-rise { animation: ss-rise .6s ease-out both; }
+.ss-logo { animation: ss-bob 5s ease-in-out infinite; }
 .ss-play { animation: ss-glow 2.4s ease-in-out infinite; }
-.ss-play:active { transform: scale(.97); }
-@media (prefers-reduced-motion: reduce) { .ss-title-bg, .ss-rise, .ss-play { animation: none; } }
+.ss-play:active { transform: translate3d(0,4px,0); }
+@media (prefers-reduced-motion: reduce) { .ss-title-bg, .ss-rise, .ss-logo, .ss-play { animation: none; } }
 `;
 
-function TitleScreen({
-  touch,
-  difficulty,
-  progress,
-  onDifficulty,
-  onPlay,
-}: {
-  touch: boolean;
-  difficulty: DifficultyId;
-  progress: Progress;
-  onDifficulty: (id: DifficultyId) => void;
-  onPlay: () => void;
-}) {
+function TitleScreen({ touch, progress, onPlay }: { touch: boolean; progress: Progress; onPlay: () => void }) {
   const [help, setHelp] = useState(false);
   const lines = touch ? HOW_TO_TOUCH : HOW_TO_DESKTOP;
   return (
-    <div data-testid="stackstrike-gate" style={{ ...COVER, alignItems: "stretch", justifyContent: "center", padding: 0, overflow: "hidden", textAlign: "left" }}>
+    <div data-testid="stackstrike-gate" style={{ ...COVER, justifyContent: "flex-end", gap: 0, padding: 0, overflow: "hidden", background: "#0a0820" }}>
       <style>{TITLE_CSS}</style>
       <div
         className="ss-title-bg"
         aria-hidden
-        style={{ position: "absolute", inset: 0, backgroundImage: "url(/stackstrike/keyart.svg)", backgroundSize: "cover", backgroundPosition: "62% 50%" }}
+        style={{ position: "absolute", inset: 0, backgroundImage: "url(/stackstrike/keyart.webp)", backgroundSize: "cover", backgroundPosition: "50% 60%" }}
       />
+      {/* Dark at the top and bottom where the logo and the button sit, clear in the middle where the fight is. */}
       <div
         aria-hidden
-        style={{ position: "absolute", inset: 0, background: "linear-gradient(90deg, rgba(5,5,6,.95) 0%, rgba(5,5,6,.9) 44%, rgba(5,5,6,.15) 76%, rgba(5,5,6,.35) 100%)" }}
+        style={{ position: "absolute", inset: 0, background: "linear-gradient(180deg, rgba(6,4,18,.55) 0%, rgba(6,4,18,0) 34%, rgba(6,4,18,0) 58%, rgba(6,4,18,.8) 100%)" }}
       />
       <div
         className="ss-rise"
@@ -397,59 +360,71 @@ function TitleScreen({
           position: "relative",
           display: "flex",
           flexDirection: "column",
-          justifyContent: "center",
-          gap: "clamp(8px, 2.2vh, 16px)",
-          width: "min(460px, 92vw)",
+          alignItems: "center",
+          justifyContent: "space-between",
+          width: "100%",
           height: "100%",
           boxSizing: "border-box",
-          padding: "max(16px, env(safe-area-inset-top)) 20px max(16px, env(safe-area-inset-bottom)) max(28px, env(safe-area-inset-left))",
+          padding: "max(10px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left))",
         }}
       >
         <div>
-          <div style={{ fontSize: "clamp(34px, 11vh, 60px)", fontWeight: 900, letterSpacing: "0.04em", lineHeight: 1, color: "#f4f1ea", textShadow: "0 3px 0 #000, 0 0 24px rgba(0,0,0,.6)" }}>
-            STACK<span style={{ color: "#7dff6a" }}>DEAD</span>
-          </div>
-          <div style={{ marginTop: 8, fontSize: "clamp(10px, 2.4vh, 13px)", fontWeight: 700, letterSpacing: "0.32em", color: "#9aa3af" }}>HOLD THE LINE. SURVIVE THE WAVES.</div>
+          <StackDeadLogo
+            variant="title"
+            className="ss-logo"
+            style={{ width: "min(480px, 60vw, 100vh)", height: "auto", filter: "drop-shadow(0 6px 14px rgba(0,0,0,.6))" }}
+          />
         </div>
 
-        {progress.runs > 0 && (
-          <div data-testid="stackstrike-best" style={{ marginTop: -6, fontSize: 12, fontWeight: 700, letterSpacing: "0.04em", color: "#9aa3af" }}>
-            Best: round {progress.bestWave} · {progress.bestScore.toLocaleString("en-US")} pts
-          </div>
+        {help ? (
+          <ul
+            style={{
+              margin: 0,
+              padding: "12px 16px 12px 30px",
+              width: "min(560px, 90vw)",
+              boxSizing: "border-box",
+              fontSize: 12,
+              lineHeight: 1.45,
+              textAlign: "left",
+              color: "#e3e8ef",
+              background: "rgba(8,6,20,.88)",
+              border: "1px solid rgba(255,255,255,.14)",
+              borderRadius: 12,
+              maxHeight: "50vh",
+              overflowY: "auto",
+            }}
+          >
+            {lines.map((line) => (
+              <li key={line} style={{ marginBottom: 4 }}>
+                {line}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <div />
         )}
 
-        <div role="group" aria-label="Difficulty" style={{ display: "flex", background: "rgba(255,255,255,.07)", borderRadius: 999, padding: 3, width: "fit-content", border: "1px solid rgba(255,255,255,.12)" }}>
-          {DIFFICULTY_IDS.map((id) => (
-            <button
-              key={id}
-              type="button"
-              data-testid={`stackstrike-difficulty-${id}`}
-              aria-pressed={difficulty === id}
-              onClick={() => onDifficulty(id)}
-              style={{
-                padding: "9px 20px",
-                fontSize: 13,
-                fontWeight: 800,
-                letterSpacing: "0.04em",
-                border: 0,
-                borderRadius: 999,
-                background: difficulty === id ? "#7dff6a" : "transparent",
-                color: difficulty === id ? "#1a1204" : "#b6bdc8",
-              }}
-            >
-              {DIFFICULTIES[id].label}
-            </button>
-          ))}
-        </div>
-        <div style={{ fontSize: 12, color: "#9aa3af", minHeight: 16, marginTop: -4 }}>{DIFFICULTIES[difficulty].blurb}</div>
-
-        <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
+        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "clamp(4px, 1.4vh, 10px)" }}>
+          {progress.runs > 0 && (
+            <div data-testid="stackstrike-best" style={{ fontSize: 12, fontWeight: 700, letterSpacing: "0.04em", color: "#d6dce6", textShadow: "0 1px 4px rgba(0,0,0,.9)" }}>
+              Best: round {progress.bestWave} · {progress.bestScore.toLocaleString("en-US")} pts
+            </div>
+          )}
           <button
             type="button"
             className="ss-play"
             data-testid="stackstrike-play"
             onClick={onPlay}
-            style={{ padding: "clamp(11px, 3vh, 15px) 44px", fontSize: 19, fontWeight: 900, letterSpacing: "0.08em", color: "#07160a", background: "linear-gradient(#b6ffa6, #5fe04a)", border: 0, borderRadius: 12 }}
+            style={{
+              padding: "clamp(8px, 2.2vh, 14px) 64px",
+              fontSize: "clamp(18px, 4.6vh, 24px)",
+              fontWeight: 900,
+              letterSpacing: "0.1em",
+              color: "#06210f",
+              background: "linear-gradient(#d7ff5a, #7be820 55%, #46bb1f)",
+              border: "3px solid #06210f",
+              borderRadius: 999,
+            }}
           >
             PLAY
           </button>
@@ -457,22 +432,12 @@ function TitleScreen({
             type="button"
             aria-expanded={help}
             onClick={() => setHelp((open) => !open)}
-            style={{ background: "transparent", border: 0, color: "#b6bdc8", fontSize: 13, fontWeight: 700, padding: "10px 6px", textDecoration: "underline", textUnderlineOffset: 4 }}
+            style={{ background: "transparent", border: 0, color: "#e3e8ef", fontSize: 13, fontWeight: 700, padding: "4px 8px", textDecoration: "underline", textUnderlineOffset: 4, textShadow: "0 1px 4px rgba(0,0,0,.9)" }}
           >
             {help ? "Hide" : "How to play"}
           </button>
+          {touch && !help && <div style={{ fontSize: 11, color: "#aab2bf", textShadow: "0 1px 4px rgba(0,0,0,.9)" }}>Plays in landscape.</div>}
         </div>
-        {touch && !help && <div style={{ fontSize: 11, color: "#6b7280" }}>Plays in landscape.</div>}
-
-        {help && (
-          <ul style={{ margin: 0, padding: "10px 14px 10px 28px", fontSize: 12, lineHeight: 1.45, color: "#cfd5de", background: "rgba(0,0,0,.55)", border: "1px solid rgba(255,255,255,.12)", borderRadius: 10, maxHeight: "44vh", overflowY: "auto" }}>
-            {lines.map((line) => (
-              <li key={line} style={{ marginBottom: 4 }}>
-                {line}
-              </li>
-            ))}
-          </ul>
-        )}
       </div>
     </div>
   );

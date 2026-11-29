@@ -45,12 +45,14 @@ export const LOOKS: Record<string, LookDefinition> = {
   runner: { sheets: ["runner-0", "runner-1"], scale: PEOPLE_SCALE * 0.95 },
   bloater: { sheets: ["bloater"], scale: PEOPLE_SCALE * 1.3 },
   armored: { sheets: ["riot"], scale: PEOPLE_SCALE * 1.12 },
+  // The boss wears the riot zombie's sheet, twice the size and red in the scene.
+  foreman: { sheets: ["riot"], scale: PEOPLE_SCALE * 1.8 },
 };
 
 export const SURVIVOR = "survivor";
 
 /** Every sheet the game loads. */
-export const SHEETS: string[] = [SURVIVOR, ...Object.values(LOOKS).flatMap((look) => look.sheets)];
+export const SHEETS: string[] = [...new Set([SURVIVOR, ...Object.values(LOOKS).flatMap((look) => look.sheets)])];
 
 export function sheetFor(defId: string, id: number): string {
   const look = LOOKS[defId];

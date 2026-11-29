@@ -25,9 +25,9 @@ function memory(initial: string | null = null) {
 describe("a finished run", () => {
   it("counts the run and keeps the best wave and score", () => {
     const first = applyRun(NEW_PROGRESS, finished({ wave: 4, score: 900 }));
-    expect(first.progress).toEqual({ runs: 1, bestWave: 4, bestScore: 900 });
+    expect(first.progress).toEqual({ runs: 1, bestWave: 4, bestScore: 900, escapes: 0 });
     const worse = applyRun(first.progress, finished({ wave: 2, score: 300 }));
-    expect(worse.progress).toEqual({ runs: 2, bestWave: 4, bestScore: 900 });
+    expect(worse.progress).toEqual({ runs: 2, bestWave: 4, bestScore: 900, escapes: 0 });
   });
 
   it("flags a new best round, but not the first run and not a worse one", () => {
@@ -47,11 +47,21 @@ describe("a finished run", () => {
   });
 });
 
+describe("a run that ended on the bus", () => {
+  it("counts as an escape, and a death does not", () => {
+    const won = finished({ wave: 9, score: 7000 });
+    won.status = "won";
+    const out = applyRun(NEW_PROGRESS, won);
+    expect(out.progress.escapes).toBe(1);
+    expect(applyRun(out.progress, finished()).progress.escapes).toBe(1);
+  });
+});
+
 describe("saved progress", () => {
   it("round-trips", () => {
     const storage = memory();
-    saveProgress({ runs: 3, bestWave: 9, bestScore: 12345 }, storage);
-    expect(loadProgress(storage)).toEqual({ runs: 3, bestWave: 9, bestScore: 12345 });
+    saveProgress({ runs: 3, bestWave: 9, bestScore: 12345, escapes: 1 }, storage);
+    expect(loadProgress(storage)).toEqual({ runs: 3, bestWave: 9, bestScore: 12345, escapes: 1 });
   });
 
   it("starts fresh when nothing is saved or the save is junk", () => {
@@ -62,6 +72,6 @@ describe("saved progress", () => {
   });
 
   it("reads an older save that had XP, and drops the XP", () => {
-    expect(loadProgress(memory('{"xp":700,"runs":5,"bestWave":8,"bestScore":4000}'))).toEqual({ runs: 5, bestWave: 8, bestScore: 4000 });
+    expect(loadProgress(memory('{"xp":700,"runs":5,"bestWave":8,"bestScore":4000}'))).toEqual({ runs: 5, bestWave: 8, bestScore: 4000, escapes: 0 });
   });
 });

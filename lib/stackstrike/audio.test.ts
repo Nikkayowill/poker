@@ -119,6 +119,25 @@ describe("what an event sounds like", () => {
     expect(cuesFor({ type: "hit", pos: { x: 3000, y: 0 }, target: "enemy" }, ctx())).toEqual([]);
   });
 
+  it("gives the boss's rise, roar, charge and fall, and the way out, each a sound of their own", () => {
+    const at = { x: 0, y: 0 };
+    const events: SimEvent[] = [
+      { type: "bossrise", pos: at, title: "THE FOREMAN" },
+      { type: "roar", pos: at },
+      { type: "charge", pos: at, heading: 0 },
+      { type: "bossdown", pos: at, title: "THE FOREMAN" },
+      { type: "won" },
+    ];
+    for (const event of events) expect(cuesFor(event, ctx()).length, event.type).toBeGreaterThan(0);
+  });
+
+  it("makes a roar low and keeps it audible even from across the map, since it matters", () => {
+    const near = cuesFor({ type: "roar", pos: { x: 0, y: 0 } }, ctx());
+    const far = cuesFor({ type: "roar", pos: { x: 3000, y: 0 } }, ctx());
+    expect(near[0].rate ?? 1).toBeLessThan(0.7);
+    expect(far[0].volume).toBeGreaterThanOrEqual(0.5);
+  });
+
   it("sounds a low swell when a round starts, and a bell when it is survived", () => {
     expect(cuesFor({ type: "wave", number: 2 }, ctx()).map((c) => c.name)).toEqual(["round-start"]);
     expect(cuesFor({ type: "waveclear", number: 3 }, ctx()).map((c) => c.name)).toEqual(["round-end"]);
@@ -263,6 +282,14 @@ describe("the music", () => {
     expect(dead.fight).toBeLessThan(0.2);
     expect(dead.heartFast).toBe(0);
     expect(dead.heartSlow).toBe(0);
+  });
+
+  it("lets the calm track carry on when the player gets out, with no fight music or heartbeat", () => {
+    const won = run(new MusicDirector(), 6, { hunted: false, strain: 0.8, ending: "won" });
+    expect(won.calm).toBeGreaterThan(0.5);
+    expect(won.fight).toBe(0);
+    expect(won.heartFast).toBe(0);
+    expect(won.heartSlow).toBe(0);
   });
 
   it("only ever asks for levels from 0 to 1", () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { roundHealth } from "./waves";
-import { ARENA, BARRELS, BARRICADE, DIFFICULTIES, ENEMIES, HORDE, LOCKDOWN, MELEE, OPERATORS, PERKS, PICKUPS, POINTS, PRECISION, SHOP, WEAPONS } from "./content";
+import { ARENA, BARRELS, BARRICADE, DIFFICULTIES, ENEMIES, HORDE, LOCKDOWN, MELEE, OPERATORS, PACK, PERKS, PICKUPS, POINTS, PRECISION, SHOP, WEAPONS } from "./content";
 import { buildFlow } from "./flow";
 import { distanceToWall } from "./geometry";
 import { buildNavGrid } from "./pathfinding";
@@ -15,12 +15,13 @@ describe("arena", () => {
   const doors = ARENA.doors ?? [];
   const buys = ARENA.buys ?? [];
 
-  it("is a fenced lot in three parts, with a boarded gap in the fence of each", () => {
-    expect(ARENA.rooms.map((room) => room.id)).toEqual(["farm", "field", "pasture"]);
+  it("is a fenced lot in four parts, with a boarded gap in the fence of each", () => {
+    expect(ARENA.rooms.map((room) => room.id)).toEqual(["farm", "field", "pasture", "lair"]);
     expect(ARENA.startRoom).toBe("farm");
     expect(windows.filter((window) => window.room === "farm").length).toBeGreaterThanOrEqual(3);
     expect(windows.filter((window) => window.room === "field").length).toBeGreaterThanOrEqual(2);
     expect(windows.filter((window) => window.room === "pasture").length).toBeGreaterThanOrEqual(3);
+    expect(windows.filter((window) => window.room === "lair").length).toBeGreaterThanOrEqual(1);
   });
 
   it("is lit by a few lamps and nothing else: every lamp is on the map", () => {
@@ -72,7 +73,7 @@ describe("arena", () => {
   });
 
   it("has a gate that is the short way into the back field: shut, the way round through the country is far longer", () => {
-    expect(doors.map((door) => door.id)).toEqual(["d1", "d2"]);
+    expect(doors.map((door) => door.id)).toEqual(["d1", "d2", "d3"]);
     const at = { x: 1300, y: 650 };
     const distanceTo = (walls: typeof ARENA.walls): number => {
       const field = buildFlow(buildNavGrid(ARENA, 20, 18, walls), ARENA.playerSpawn);
@@ -106,16 +107,12 @@ describe("arena", () => {
   });
 });
 
-describe("the power switch and perk machines", () => {
-  const { power, perks = [], packs = [] } = ARENA;
+describe("the perk machines", () => {
+  const { perks = [], packs = [] } = ARENA;
 
-  it("puts the switch behind both gates, each of which costs less than any machine it wakes", () => {
-    expect(power).toBeDefined();
-    const door = (ARENA.doors ?? []).find((entry) => entry.opens === power?.room);
-    expect(door).toBeDefined();
+  it("keeps every gate that leads to a machine cheaper than the machine", () => {
     const cheapest = Math.min(...perks.map((machine) => PERKS[machine.perk].cost), ...packs.map((machine) => machine.cost));
-    for (const gate of ARENA.doors ?? []) expect(gate.cost, gate.id).toBeLessThan(cheapest);
-    expect(power?.room).toBe("pasture");
+    for (const gate of ARENA.doors ?? []) if (gate.opens !== ARENA.egg?.boss?.room) expect(gate.cost, gate.id).toBeLessThan(cheapest);
   });
 
   it("has a machine for each perk, in rooms that exist", () => {
@@ -128,7 +125,7 @@ describe("the power switch and perk machines", () => {
   });
 
   it("keeps every stand-here spot clear of walls and farther than a reach from every other", () => {
-    const spots = [{ id: power?.id ?? "power", pos: power?.pos ?? { x: 0, y: 0 } }, ...perks, ...packs, ...(ARENA.buys ?? [])].map((entry) => ({ id: entry.id, pos: entry.pos }));
+    const spots = [...perks, ...packs, ...(ARENA.buys ?? [])].map((entry) => ({ id: entry.id, pos: entry.pos }));
     for (const spot of spots) expect(touchesWall(spot.pos, 22), spot.id).toBe(false);
     for (let a = 0; a < spots.length; a += 1) {
       for (let b = a + 1; b < spots.length; b += 1) {
@@ -181,7 +178,7 @@ describe("notes and the fuse hunt", () => {
       ...(ARENA.buys ?? []).map((buy) => ({ id: buy.id, pos: buy.pos })),
       ...(ARENA.perks ?? []).map((machine) => ({ id: machine.id, pos: machine.pos })),
       ...(ARENA.packs ?? []).map((machine) => ({ id: machine.id, pos: machine.pos })),
-      { id: "power", pos: ARENA.power?.pos ?? { x: 0, y: 0 } },
+      { id: "exit", pos: egg?.exit?.pos ?? { x: 0, y: 0 } },
     ];
     for (const spot of spots) expect(touchesWall(spot.pos, 20), spot.id).toBe(false);
     for (let a = 0; a < spots.length; a += 1) {
@@ -189,6 +186,35 @@ describe("notes and the fuse hunt", () => {
         expect(Math.hypot(spots[a].pos.x - spots[b].pos.x, spots[a].pos.y - spots[b].pos.y), `${spots[a].id} / ${spots[b].id}`).toBeGreaterThan(SHOP.reach);
       }
     }
+  });
+
+  it("sends the Foreman up out of the press house and gives the story an exit in the farmyard", () => {
+    const boss = egg?.boss;
+    expect(boss?.enemy).toBe("foreman");
+    expect(ENEMIES[boss?.enemy ?? ""]?.boss).toBeDefined();
+    // Room for a body of its size, well clear of the wall that is the press house.
+    expect(touchesWall(boss?.spawn ?? { x: 0, y: 0 }, ENEMIES.foreman.radius + 4)).toBe(false);
+    expect(egg?.exit?.room).toBe(ARENA.startRoom);
+    expect(ARENA.rooms.some((room) => room.id === egg?.exit?.room)).toBe(true);
+  });
+
+  it("makes the Foreman a boss: its own health, tougher than a riot zombie, no drops of its own", () => {
+    const foreman = ENEMIES.foreman;
+    expect(foreman.health).toBeGreaterThan(ENEMIES.armored.health * 50);
+    expect(foreman.armor).toBeLessThan(1);
+    expect(foreman.dropChance).toBe(0);
+    expect(foreman.radius).toBeGreaterThan(ENEMIES.bloater.radius);
+    const traits = foreman.boss!;
+    expect(traits.blastShare).toBeGreaterThan(0);
+    expect(traits.blastShare).toBeLessThan(0.2);
+    // The lane is long enough to matter and short enough to leave.
+    expect(traits.chargeSpeed * traits.chargeSeconds).toBeGreaterThan(150);
+    expect(traits.windup).toBeGreaterThanOrEqual(0.7);
+    expect(traits.chargeSpeed).toBeGreaterThan(OPERATORS.vanguard.moveSpeed);
+  });
+
+  it("calls the upgrade machine the Chop Shop", () => {
+    expect(PACK.label).toBe("Chop Shop");
   });
 
   it("makes a lockdown a minute long and worth a thousand", () => {

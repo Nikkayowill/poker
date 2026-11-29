@@ -19,7 +19,6 @@ import type {
   PerkDefinition,
   PerkId,
   PerkMachine,
-  PowerSwitch,
   WallBuy,
   WeaponDefinition,
   WeaponLook,
@@ -36,12 +35,12 @@ import type {
 /** How an ordinary gun looks and sounds. */
 export const PLAIN_LOOK: WeaponLook = { projectile: 0xffe066, flash: 0xfff1a8, shotRate: 1, shotVolume: 1, tint: null };
 
-/** Pack-a-Punch. */
+/** Chop Shop. */
 export const PACK = {
   /** What the machine charges. */
   cost: 5000,
   /** What the player sees it called. */
-  label: "Pack-a-Punch",
+  label: "Chop Shop",
 };
 
 /** The perks, at Call of Duty's prices. Health Boost doubles your health, Speed Reload halves every reload, Double Tap fires a third faster. */
@@ -202,6 +201,37 @@ export const ENEMIES: Record<string, EnemyDefinition> = {
     score: 130,
     dropChance: 0.1,
     armor: 0.5,
+  },
+  // The one at the end. Its health is its own and no round scales it. Through its armor, and before any
+  // precision bonus, 16000 is about 250 Chatterbox hits (25 s of fire), 120 Dead Eye or 24 Gravedigger
+  // blasts. Each upgraded gun carries more than that in ammo. Everything else about it is in `boss`.
+  foreman: {
+    id: "foreman",
+    name: "The Foreman",
+    health: 28000,
+    moveSpeed: 64,
+    radius: 24,
+    attackRange: 14,
+    damage: 60,
+    fireRate: 0.8,
+    score: 5000,
+    dropChance: 0,
+    armor: 0.75,
+    boss: {
+      title: "THE FOREMAN",
+      blastShare: 0.08,
+      roarEvery: 16,
+      roarSeconds: 1.3,
+      adds: 4,
+      chargeEvery: 9,
+      windup: 1,
+      chargeSpeed: 300,
+      chargeSeconds: 0.85,
+      chargeDamage: 70,
+      winded: 1.4,
+      // Below two thirds of its health, then a third: faster, roars and charges more often, calls more, riot zombies from the second.
+      rage: { at: [0.66, 0.33], speed: 1.18, cooldown: 0.72, adds: 2 },
+    },
   },
 };
 
@@ -369,13 +399,15 @@ function wallLine(axis: "h" | "v", fixed: number, from: number, to: number, gaps
  *   +----[==]-------+----[==]--------+----[==]--------+
  *        W3                W6                 W8
  */
-const LOT = { left: 300, right: 3000, top: 200, bottom: 1250, mid: 1138, mid2: 2000 };
+const LOT = { left: 300, right: 3000, top: 200, bottom: 1250, mid: 1138, mid2: 2000, mid3: 2560 };
 const WORLD = { width: 3300, height: 1450 };
 
 const ROOMS: Room[] = [
   { id: "farm", rect: { x: LOT.left + WALL, y: LOT.top + WALL, w: LOT.mid - LOT.left - WALL, h: LOT.bottom - LOT.top - 2 * WALL } },
   { id: "field", rect: { x: LOT.mid + WALL, y: LOT.top + WALL, w: LOT.mid2 - LOT.mid - WALL, h: LOT.bottom - LOT.top - 2 * WALL } },
-  { id: "pasture", rect: { x: LOT.mid2 + WALL, y: LOT.top + WALL, w: LOT.right - WALL - LOT.mid2 - WALL, h: LOT.bottom - LOT.top - 2 * WALL } },
+  { id: "pasture", rect: { x: LOT.mid2 + WALL, y: LOT.top + WALL, w: LOT.mid3 - LOT.mid2 - WALL, h: LOT.bottom - LOT.top - 2 * WALL } },
+  // The Foreman's yard: the far east end of the lot, shut off by a third gate.
+  { id: "lair", rect: { x: LOT.mid3 + WALL, y: LOT.top + WALL, w: LOT.right - WALL - LOT.mid3 - WALL, h: LOT.bottom - LOT.top - 2 * WALL } },
 ];
 
 const GAP = 140;
@@ -386,15 +418,18 @@ const BARRICADES: Barricade[] = [
   { id: "w2", rect: { x: LOT.left, y: 580, w: WALL, h: GAP }, normal: { x: -1, y: 0 }, room: "farm", spawn: { x: 150, y: 650 } },
   { id: "w3", rect: { x: 560, y: LOT.bottom - WALL, w: GAP, h: WALL }, normal: { x: 0, y: 1 }, room: "farm", spawn: { x: 630, y: 1360 } },
   { id: "w4", rect: { x: 1450, y: LOT.top, w: GAP, h: WALL }, normal: { x: 0, y: -1 }, room: "field", spawn: { x: 1520, y: 90 } },
-  { id: "w5", rect: { x: LOT.right - WALL, y: 580, w: WALL, h: GAP }, normal: { x: 1, y: 0 }, room: "pasture", spawn: { x: 3150, y: 650 } },
+  { id: "w5", rect: { x: LOT.right - WALL, y: 580, w: WALL, h: GAP }, normal: { x: 1, y: 0 }, room: "lair", spawn: { x: 3150, y: 650 } },
   { id: "w6", rect: { x: 1450, y: LOT.bottom - WALL, w: GAP, h: WALL }, normal: { x: 0, y: 1 }, room: "field", spawn: { x: 1520, y: 1360 } },
   { id: "w7", rect: { x: 2400, y: LOT.top, w: GAP, h: WALL }, normal: { x: 0, y: -1 }, room: "pasture", spawn: { x: 2470, y: 90 } },
   { id: "w8", rect: { x: 2400, y: LOT.bottom - WALL, w: GAP, h: WALL }, normal: { x: 0, y: 1 }, room: "pasture", spawn: { x: 2470, y: 1360 } },
+  { id: "w9", rect: { x: 2150, y: LOT.top, w: GAP, h: WALL }, normal: { x: 0, y: -1 }, room: "pasture", spawn: { x: 2220, y: 90 } },
 ];
 
 const DOORS: Door[] = [
   { id: "d1", rect: { x: LOT.mid, y: 580, w: WALL, h: GAP }, cost: 750, opens: "field", label: "Open the back field" },
   { id: "d2", rect: { x: LOT.mid2, y: 580, w: WALL, h: GAP }, cost: 1250, opens: "pasture", label: "Open the pasture" },
+  // The dear one: nothing in the yard is worth the price until the Foreman is in it, and then it is the only way to him.
+  { id: "d3", rect: { x: LOT.mid3, y: 580, w: WALL, h: GAP }, cost: 4000, opens: "lair", label: "Open the Foreman's yard" },
 ];
 
 /** How big each picture is drawn: StackAcres art is made for a 31 px farmer, and the people here are about 75. */
@@ -415,6 +450,14 @@ function plant(art: PropArt, x: number, y: number, scale: number, radius: number
   SOLIDS.push({ x, y: y - radius, r: radius });
 }
 
+// The machines Dr. Marsh built, standing where the player buys from them: workbenches and grinders, and the
+// stove that is the generator. Big enough to show above the price plate that hangs on each. Each stands 24 in front of the spot the player uses it from, so its footprint
+// never blocks the button.
+structure("machine-bench", 556, 1128, 1.7, 110, 18);
+structure("machine-grinder", 850, 722, 1.8, 100, 18);
+structure("machine-grinder", 1450, 718, 1.8, 100, 18);
+structure("machine-bench", 1670, 718, 2.2, 150, 20);
+structure("machine-stove", 1850, 312, 1.2, 36, 16);
 // The farmyard.
 structure("farmhouse", 760, 700, BUILDING_SCALE, 290, 110);
 structure("workshop", 470, 1110, 1.5, 230, 90);
@@ -439,8 +482,9 @@ plant("tree", 1730, 340, BUILDING_SCALE, 28);
 plant("bush-a", 1450, 960, 1.05, 25);
 plant("bush-b", 1650, 1010, 1.05, 25);
 plant("bush-c", 1370, 560, 1.05, 23);
-// The pasture: the old press house, the shed with the power switch on it, and what the farm left out here.
-structure("workshop", 2420, 700, 1.7, 260, 100);
+// The pasture: the old press house and what the farm left out here. The lair beyond the third gate has the shed and the Foreman.
+// Pulled back from the third gate, so the way through it stays wide enough for the Foreman.
+structure("workshop", 2330, 700, 1.7, 260, 100);
 structure("shed", 2800, 330, 2, 70, 28);
 structure("tractor-left", 2230, 1010, 2.2, 120, 34);
 structure("tractor-right", 2700, 1060, 2.2, 120, 34);
@@ -449,7 +493,7 @@ plant("pine", 2070, 300, BUILDING_SCALE, 13);
 plant("pine", 2930, 300, BUILDING_SCALE, 13);
 plant("pine", 2070, 1170, BUILDING_SCALE, 13);
 plant("pine", 2930, 1170, BUILDING_SCALE, 13);
-plant("tree", 2560, 340, BUILDING_SCALE, 28);
+plant("tree", 2480, 340, BUILDING_SCALE, 28);
 plant("tree", 2650, 1000, BUILDING_SCALE, 28);
 plant("bush-a", 2200, 780, 1.05, 25);
 plant("bush-b", 2860, 820, 1.05, 25);
@@ -468,12 +512,10 @@ for (let x = 90; x < WORLD.width; x += 150) {
 }
 
 /**
- * The power switch is on the shed in the pasture, so it takes both gates (750 and 1250) to reach it. Throwing it wakes
- * everything: Health Boost on the workshop and Speed Reload on the farmhouse, which sends you back through the
- * yard, Double Tap on the barn's west end, and the upgrade machine beside it.
+ * The machines have no power until the generator is run: Health Boost on the workshop and Speed Reload on the
+ * farmhouse, Double Tap on the barn's west end, and the upgrade machine beside it. The generator wants all three
+ * fuses, so the hunt comes first and the machines come after it.
  */
-const POWER: PowerSwitch = { id: "power", pos: { x: 2800, y: 372 }, face: { x: 2800, y: 318 }, room: "pasture" };
-
 const PERK_MACHINES: PerkMachine[] = [
   { id: "perk-health", perk: "health", pos: { x: 556, y: 1152 }, face: { x: 556, y: 1096 }, room: "farm" },
   { id: "perk-reload", perk: "reload", pos: { x: 850, y: 746 }, face: { x: 850, y: 686 }, room: "farm" },
@@ -507,20 +549,20 @@ const LOGS: LoreLog[] = [
     id: "journal",
     title: "Dr. Marsh's journal",
     text: "Day 31. The additive was never for animals. It tells tissue to keep working after it should stop. The grain, the water, the animals, and now the people who ate the bread. I cannot stop what is already in the ground, so I built three presses in the barn. The same compound makes steel remember what it was. Guns, tools, anything.",
-    pos: { x: 2420, y: 790 },
+    pos: { x: 2330, y: 790 },
     room: "pasture",
   },
   {
     id: "radio",
     title: "Radio log",
-    text: "County dispatch, last transmission. Quarantine at dusk, roads closed both ways. The plant is shutting the grid down at midnight. Anyone left in the valley, the old co-op switch on the pasture shed will wake the presses. Do not drink from the well. Do not wait for us.",
+    text: "County dispatch, last transmission. Quarantine at dusk, roads closed both ways. The plant is shutting the grid down at midnight. Anyone left in the valley, the presses run off the co-op generator in the field, and it will not start without its fuses. Do not drink from the well. Do not wait for us.",
     pos: { x: 1560, y: 830 },
     room: "field",
   },
   {
     id: "page",
     title: "The last page",
-    text: "I split the fuses up so no one could start the generator alone, and so no one who was already turned could. There are three, hidden at the edges of the property. Put them all in the box behind the barn and it will hold the line for a minute while the whole system runs hot. When it is over the presses will give you what they gave us. Good luck.",
+    text: "I split the fuses up so no one could start the generator alone, and so no one who was already turned could. There are three: one on the tractor in the farmyard, one beside the bus, one on the tractor out in the pasture. Put them all in the box behind the barn and it will hold the line for a minute while the whole system runs hot. When it is over the presses will give you what they gave us. Good luck.",
     pos: { x: 1185, y: 420 },
     room: "field",
   },
@@ -529,11 +571,17 @@ const LOGS: LoreLog[] = [
 /** The fuse hunt, and the generator it feeds. */
 const EGG: EasterEgg = {
   fuses: [
-    { id: "fuse-1", pos: { x: 350, y: 252 }, room: "farm" },
-    { id: "fuse-2", pos: { x: 1000, y: 1190 }, room: "farm" },
-    { id: "fuse-3", pos: { x: 2900, y: 1100 }, room: "pasture" },
+    // Each one sits against a prop the page names: the farmyard tractor, the bus, the pasture tractor.
+    { id: "fuse-1", pos: { x: 430, y: 332 }, room: "farm" },
+    { id: "fuse-2", pos: { x: 1000, y: 1120 }, room: "farm" },
+    { id: "fuse-3", pos: { x: 2230, y: 1065 }, room: "pasture" },
   ],
-  generator: { pos: { x: 1850, y: 336 }, face: { x: 1850, y: 280 }, room: "field" },
+  // The sign hangs on the stove's cooktop, so the fire door below it stays in view.
+  generator: { pos: { x: 1850, y: 336 }, face: { x: 1850, y: 232 }, room: "field" },
+  // He waits in the yard at the far end of the lot, behind the third gate.
+  boss: { enemy: "foreman", spawn: { x: 2800, y: 720 }, room: "lair" },
+  // The bus in the farmyard, where the story started.
+  exit: { pos: { x: 1000, y: 1032 }, face: { x: 1000, y: 1054 }, room: "farm" },
 };
 
 /** The generator's lockdown: for `seconds` the dead come in extra, one every `every` seconds, on top of the round. */
@@ -548,16 +596,33 @@ export const LOCKDOWN = {
   reward: { points: 1000 },
 };
 
+/** The boss fight that follows the lockdown. */
+export const BOSS = {
+  /** Seconds between the lockdown ending and the Foreman showing in his yard: time to breathe and to read the screen. */
+  riseDelay: 4,
+  /** How far from the boss the walkers it roars up appear. */
+  addsRing: 90,
+  /** It will not start a charge from closer than this: a run needs room, and up close it bites. */
+  chargeMinRange: 140,
+  /** How far past touching a charge still counts as a hit. */
+  chargeReach: 6,
+  /** The Max Ammo it leaves where it falls, so the walk to the bus is not on an empty gun. */
+  dropsMaxAmmo: true,
+};
+
 /** The few lights still on: porches, doorways, the sheds. Everything else is dark. */
 const LAMPS: Lamp[] = [
   { x: 690, y: 760, r: 210 },
   { x: 480, y: 1150, r: 170, flicker: true },
   { x: 1560, y: 750, r: 230 },
   { x: 1250, y: 380, r: 120, flicker: true },
-  { x: 2420, y: 750, r: 200, flicker: true },
+  { x: 2330, y: 750, r: 200, flicker: true },
   { x: 2800, y: 380, r: 130 },
   { x: LOT.mid + WALL / 2, y: 650, r: 95 },
   { x: LOT.mid2 + WALL / 2, y: 650, r: 95 },
+  { x: LOT.mid3 + WALL / 2, y: 650, r: 95 },
+  // The yard's one light, on the far side of the gate.
+  { x: 2780, y: 940, r: 240, flicker: true },
 ];
 
 const BUYS: WallBuy[] = [
@@ -568,12 +633,13 @@ const BUYS: WallBuy[] = [
 
 /** The fence round the lot with a gap for each window, and the cross fence with the gate's gap in it. */
 const FENCES: Rect[] = [
-  ...wallLine("h", LOT.top, LOT.left, LOT.right, [[560, 560 + GAP], [1450, 1450 + GAP], [2400, 2400 + GAP]]),
+  ...wallLine("h", LOT.top, LOT.left, LOT.right, [[560, 560 + GAP], [1450, 1450 + GAP], [2150, 2150 + GAP], [2400, 2400 + GAP]]),
   ...wallLine("h", LOT.bottom - WALL, LOT.left, LOT.right, [[560, 560 + GAP], [1450, 1450 + GAP], [2400, 2400 + GAP]]),
   ...wallLine("v", LOT.left, LOT.top, LOT.bottom, [[580, 580 + GAP]]),
   ...wallLine("v", LOT.right - WALL, LOT.top, LOT.bottom, [[580, 580 + GAP]]),
   ...wallLine("v", LOT.mid, LOT.top + WALL, LOT.bottom - WALL, [[580, 580 + GAP]]),
   ...wallLine("v", LOT.mid2, LOT.top + WALL, LOT.bottom - WALL, [[580, 580 + GAP]]),
+  ...wallLine("v", LOT.mid3, LOT.top + WALL, LOT.bottom - WALL, [[580, 580 + GAP]]),
 ];
 
 const WALLS: Wall[] = [
@@ -604,7 +670,6 @@ export const ARENA: Arena = {
   logs: LOGS,
   egg: EGG,
   lamps: LAMPS,
-  power: POWER,
   startRoom: "farm",
   playerSpawn: { x: 520, y: 800 },
 };

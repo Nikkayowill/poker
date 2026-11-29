@@ -127,7 +127,7 @@ export interface CueContext {
 export const PAIN_CHANCE = 0.3;
 
 /** A zombie's voice is pitched by its size: a bloater is a low gurgle, a runner a higher rasp. */
-const VOICE_RATE: Record<string, number> = { walker: 1, runner: 1.22, bloater: 0.72, armored: 0.85 };
+const VOICE_RATE: Record<string, number> = { walker: 1, runner: 1.22, bloater: 0.72, armored: 0.85, foreman: 0.55 };
 
 export function voiceRate(defId: string): number {
   return VOICE_RATE[defId] ?? 1;
@@ -247,6 +247,24 @@ export function cuesFor(event: SimEvent, ctx: CueContext): Cue[] {
       return [cue("alarm", 0.8), cue("round-start", 0.8, { rate: 0.8, delay: 0.3 })];
     case "eggdone":
       return [cue("round-end", 0.9), cue("ui-confirm", 0.9, { delay: 0.2 }), cue("pickup-main", 0.8, { rate: 1.2, delay: 0.5 })];
+    case "bossrise":
+      return [cue("alarm", 0.7, { rate: 0.7 }), cue(pick("zombie-snarl", ctx.roll()), 0.8, { rate: 0.5, delay: 0.25 })];
+    case "bosswake":
+      return [cue("alarm", 0.9, { rate: 0.7 }), cue(pick("zombie-snarl", ctx.roll()), 1, { rate: 0.5, delay: 0.25 }), cue(pick("shot-shotgun", ctx.roll()), 0.8, { rate: 0.5, delay: 0.1 })];
+    case "rage":
+      return [cue(pick("zombie-snarl", ctx.roll()), 1, { rate: 0.4 }), cue("alarm", 0.7, { rate: 0.55, delay: 0.15 }), cue(pick("shot-shotgun", ctx.roll()), 0.7, { rate: 0.45, delay: 0.3 })];
+    case "roar": {
+      const h = near(event.pos);
+      return [cue(pick("zombie-snarl", ctx.roll()), Math.max(0.5, h.gain), { rate: 0.45, pan: h.pan }), cue(pick("zombie-snarl", ctx.roll()), Math.max(0.4, 0.8 * h.gain), { rate: 0.6, pan: h.pan, delay: 0.18 })];
+    }
+    case "charge": {
+      const h = near(event.pos);
+      return [cue(pick("zombie-snarl", ctx.roll()), Math.max(0.4, h.gain), { rate: 0.7, pan: h.pan }), cue("alarm", 0.35 * Math.max(0.5, h.gain), { rate: 1.6, delay: 0.1 })];
+    }
+    case "bossdown":
+      return [cue(pick("shot-shotgun", ctx.roll()), 1, { rate: 0.5 }), cue("round-end", 0.9, { delay: 0.3 }), cue("ui-confirm", 0.9, { delay: 0.7 }), cue("pickup-main", 0.8, { rate: 1.2, delay: 1 })];
+    case "won":
+      return [cue("round-end", 0.9), cue("ui-confirm", 0.9, { delay: 0.4 })];
     case "pack":
       return [cue("ui-confirm", 0.9), cue("shotgun-rack", 0.7, { delay: 0.2 }), cue("pickup-main", 0.7, { rate: 1.3, delay: 0.45 })];
     case "denied":
@@ -374,7 +392,7 @@ export interface MusicInput {
   hunted: boolean;
   /** How hurt the player is, 0 untouched to 1 nearly dead. */
   strain: number;
-  ending: "none" | "dead";
+  ending: "none" | "dead" | "won";
 }
 
 /** Seconds to bring a track in and to let it go. */
@@ -418,7 +436,8 @@ export class MusicDirector {
       if (this.calm >= HUNT_HOLD) this.hunting = false;
     }
     const over = input.ending !== "none";
-    const duck = input.ending === "dead" ? 0.12 : 1;
+    // Dying dips everything so the sting is heard; getting out leaves the calm track playing underneath.
+    const duck = input.ending === "dead" ? 0.12 : input.ending === "won" ? 0.7 : 1;
     const tension = Math.max(0, Math.min(1, (input.strain - 0.08) / 0.92));
 
     const target: MusicMix = {

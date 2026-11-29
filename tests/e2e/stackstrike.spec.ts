@@ -19,14 +19,14 @@ interface Handle {
     pickups: { id: number; kind: string; pos: Point; left: number }[];
     difficulty: string;
     wave: { number: number; queue: string[]; breakLeft: number };
-    enemies: { id: number; defId: string; pos: Point; facing: number; health: number; maxHealth: number; cooldown: number; hurt: number }[];
+    enemies: { id: number; defId: string; pos: Point; facing: number; health: number; maxHealth: number; cooldown: number; hurt: number; act?: { mode: string; phase: number } }[];
     walls: unknown[];
     points: number;
     barricades: { id: string; boards: number; fix: number }[];
     doorsOpen: string[];
     power: boolean;
     logs: string[];
-    egg: { fuses: string[]; stage: string; left: number };
+    egg: { fuses: string[]; stage: string; left: number; bossRisen: boolean };
     instaLeft: number;
     doubleLeft: number;
     score: number;
@@ -79,10 +79,9 @@ async function readyToPlay(page: Page) {
   });
 }
 
-async function openOnPhone(page: Page, difficulty?: "easy" | "normal" | "hard") {
+async function openOnPhone(page: Page) {
   await page.goto("/stackstrike");
   await expect(page.getByTestId("stackstrike-gate")).toBeVisible();
-  if (difficulty) await page.getByTestId(`stackstrike-difficulty-${difficulty}`).tap();
   await page.getByTestId("stackstrike-play").tap();
   await readyToPlay(page);
 }
@@ -177,7 +176,7 @@ test("desktop: pressing E at a wall gun buys it, and a pauper is turned away", a
   expect((await read(page)).points).toBe(0);
 });
 
-test("desktop: the Pack-a-Punch machine upgrades the gun in hand for 5000, once", async ({ page }) => {
+test("desktop: the Chop Shop machine upgrades the gun in hand for 5000, once", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto("/stackstrike");
   await page.getByTestId("stackstrike-play").click();
@@ -211,7 +210,7 @@ test("desktop: the Pack-a-Punch machine upgrades the gun in hand for 5000, once"
   await expect.poll(async () => (await page.evaluate(() => (window as unknown as { __stackstrike: Handle }).__stackstrike.interaction()))?.kind ?? null, { timeout: 20_000 }).toBeNull();
 });
 
-test("desktop: the machines are dead until the shed's switch is thrown, then a perk can be bought", async ({ page }) => {
+test("desktop: the machines are dead until the generator runs on all three fuses, then a perk can be bought", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto("/stackstrike");
   await page.getByTestId("stackstrike-play").click();
@@ -223,6 +222,7 @@ test("desktop: the machines are dead until the shed's switch is thrown, then a p
         state.wave.breakLeft = 1e9;
         state.doorsOpen = ["d1", "d2"];
         state.points = pts;
+        state.player.health = state.player.maxHealth = 1e9;
         state.player.pos.x = px;
         state.player.pos.y = py;
       },
@@ -238,9 +238,32 @@ test("desktop: the machines are dead until the shed's switch is thrown, then a p
   expect((await read(page)).player.perks).toEqual([]);
   expect((await read(page)).points).toBe(2500);
 
-  // Throw the switch on the pasture shed.
-  await teleport(2800, 372, 2500);
-  await expect.poll(async () => (await kind())?.kind, { timeout: 20_000 }).toBe("power");
+  // There is no switch on the pasture shed any more: nothing to do there, with the points to spare.
+  await teleport(2800, 372, 50_000);
+  await page.waitForTimeout(400);
+  expect((await kind())?.kind ?? null).toBeNull();
+
+  // Two fuses is not enough, however many points there are.
+  for (const [x, y] of [[430, 332], [1000, 1120]]) {
+    await teleport(x, y, 50_000);
+    await expect.poll(async () => (await kind())?.kind, { timeout: 20_000 }).toBe("fuse");
+    await page.keyboard.press("e");
+    await page.waitForTimeout(300);
+  }
+  expect((await read(page)).egg.fuses).toEqual(["fuse-1", "fuse-2"]);
+  await teleport(1850, 336, 50_000);
+  await expect.poll(async () => (await kind())?.label, { timeout: 20_000 }).toContain("2/3");
+  await page.keyboard.press("e");
+  await page.waitForTimeout(400);
+  expect((await read(page)).power).toBe(false);
+
+  // The third is out in the pasture, by the tractor. With it the generator runs, and that is what wakes the machines.
+  await teleport(2230, 1065, 50_000);
+  await expect.poll(async () => (await kind())?.kind, { timeout: 20_000 }).toBe("fuse");
+  await page.keyboard.press("e");
+  await expect.poll(async () => (await read(page)).egg.fuses.length, { timeout: 20_000 }).toBe(3);
+  await teleport(1850, 336, 2500);
+  await expect.poll(async () => (await kind())?.kind, { timeout: 20_000 }).toBe("generator");
   await page.keyboard.press("e");
   await expect.poll(async () => (await read(page)).power, { timeout: 20_000 }).toBe(true);
 
@@ -275,7 +298,7 @@ test("desktop: a note can be read, fuses picked up, and a full generator starts 
   await page.keyboard.press("e");
   await expect.poll(async () => (await read(page)).logs, { timeout: 20_000 }).toEqual(["memo"]);
 
-  await teleport(350, 252);
+  await teleport(430, 332);
   await expect.poll(async () => (await kind())?.kind, { timeout: 20_000 }).toBe("fuse");
   await page.keyboard.press("e");
   await expect.poll(async () => (await read(page)).egg.fuses, { timeout: 20_000 }).toEqual(["fuse-1"]);
@@ -291,9 +314,72 @@ test("desktop: a note can be read, fuses picked up, and a full generator starts 
     const state = (window as unknown as { __stackstrike: Handle }).__stackstrike.state();
     state.egg.fuses = ["fuse-1", "fuse-2", "fuse-3"];
   });
-  await expect.poll(async () => (await kind())?.label, { timeout: 20_000 }).toBe("Install the fuses");
+  await expect.poll(async () => (await kind())?.label, { timeout: 20_000 }).toContain("Install the fuses");
   await page.keyboard.press("e");
   await expect.poll(async () => (await read(page)).egg.stage, { timeout: 20_000 }).toBe("lockdown");
+});
+
+test("desktop: the Foreman rises after the lockdown, and once it is down the bus ends the run as a win", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto("/stackstrike");
+  await page.getByTestId("stackstrike-play").click();
+  await readyToPlay(page);
+  const interaction = () => page.evaluate(() => (window as unknown as { __stackstrike: Handle }).__stackstrike.interaction());
+
+  // The lockdown is about to end: the boss comes up a few seconds later, and the rounds stop.
+  await page.evaluate(() => {
+    const state = (window as unknown as { __stackstrike: Handle }).__stackstrike.state();
+    state.wave.breakLeft = 1e9;
+    state.egg.stage = "lockdown";
+    state.egg.left = 0.05;
+  });
+  await expect.poll(async () => (await read(page)).egg.stage, { timeout: 20_000 }).toBe("boss");
+  await expect.poll(async () => (await read(page)).enemies.some((enemy) => enemy.defId === "foreman"), { timeout: 30_000 }).toBe(true);
+  const boss = (await read(page)).enemies.find((enemy) => enemy.defId === "foreman")!;
+  expect(boss.maxHealth).toBe(28000);
+
+  // He sleeps in his yard behind the third gate: he does not move and nothing hurts him.
+  expect(boss.act?.mode).toBe("dormant");
+  await page.waitForTimeout(1500);
+  const asleep = (await read(page)).enemies.find((enemy) => enemy.defId === "foreman")!;
+  expect(asleep.pos).toEqual(boss.pos);
+  expect(asleep.health).toBe(boss.maxHealth);
+
+  // Paying for the gate wakes him.
+  await page.evaluate(() => {
+    const state = (window as unknown as { __stackstrike: Handle }).__stackstrike.state();
+    state.doorsOpen = ["d1", "d2", "d3"];
+  });
+  await expect.poll(async () => (await read(page)).enemies.find((enemy) => enemy.defId === "foreman")?.act?.mode, { timeout: 20_000 }).not.toBe("dormant");
+
+  // Taking the bus before the story is done does nothing.
+  await page.evaluate(() => {
+    const state = (window as unknown as { __stackstrike: Handle }).__stackstrike.state();
+    state.player.health = state.player.maxHealth = 1e9;
+    state.player.pos.x = 1000;
+    state.player.pos.y = 1032;
+  });
+  await page.waitForTimeout(500);
+  expect((await interaction())?.kind ?? null).toBeNull();
+
+  // The Foreman falls: the story is done and the bus offers a way out.
+  await page.evaluate(() => {
+    const state = (window as unknown as { __stackstrike: Handle }).__stackstrike.state();
+    state.enemies.length = 0;
+    state.egg.stage = "done";
+  });
+  await expect.poll(async () => (await interaction())?.kind, { timeout: 20_000 }).toBe("exit");
+  await page.keyboard.press("e");
+  await expect.poll(async () => (await read(page)).status, { timeout: 20_000 }).toBe("won");
+  expect(await page.evaluate(() => JSON.parse(window.localStorage.getItem("stackstrike:progress") ?? "{}").escapes)).toBe(1);
+  expect(errors).toEqual([]);
+
+  // R starts a new run from the win screen.
+  await page.waitForTimeout(1200);
+  await page.keyboard.press("r");
+  await expect.poll(async () => (await read(page)).status, { timeout: 20_000 }).toBe("playing");
 });
 
 test("desktop: V swings the knife and kills a zombie that is right up against you", async ({ page }) => {
@@ -341,17 +427,16 @@ test("desktop: the mouse aims at the right place on a high-density screen", asyn
   await context.close();
 });
 
-test("start screen: the difficulty chosen is the difficulty played", async ({ browser }) => {
+test("start screen: no difficulty to pick, the game plays on normal", async ({ browser }) => {
   const context = await browser.newContext(PHONE);
   const page = await context.newPage();
-  await openOnPhone(page, "hard");
-  expect((await read(page)).difficulty).toBe("hard");
-  await page.evaluate(() => localStorage.setItem("stackstrike:difficulty", "easy"));
-  await page.reload();
-  await page.getByTestId("stackstrike-difficulty-easy").tap();
+  await page.goto("/stackstrike");
+  await expect(page.getByTestId("stackstrike-gate")).toBeVisible();
+  await expect(page.getByRole("img", { name: "StackDead" })).toBeVisible();
+  await expect(page.getByRole("group", { name: "Difficulty" })).toHaveCount(0);
   await page.getByTestId("stackstrike-play").tap();
   await readyToPlay(page);
-  expect((await read(page)).difficulty).toBe("easy");
+  expect((await read(page)).difficulty).toBe("normal");
   await context.close();
 });
 
@@ -598,7 +683,7 @@ test("phone landscape: zombies queue outside a boarded window instead of walking
 test("phone landscape: the next wave walks in when the rest is over", async ({ browser }) => {
   const context = await browser.newContext(PHONE);
   const page = await context.newPage();
-  await openOnPhone(page, "easy");
+  await openOnPhone(page);
   await page.evaluate(() => {
     const s = (window as unknown as { __stackstrike: Handle }).__stackstrike.state();
     s.wave.breakLeft = 0.1;

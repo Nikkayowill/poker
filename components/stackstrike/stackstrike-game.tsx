@@ -414,7 +414,7 @@ function TitleScreen({
 
         {progress.runs > 0 && (
           <div data-testid="stackstrike-best" style={{ marginTop: -6, fontSize: 12, fontWeight: 700, letterSpacing: "0.04em", color: "#9aa3af" }}>
-            Best: round {progress.bestWave} · {progress.bestScore.toLocaleString("en-US")} pts
+            Best: round {progress.bestWave} · {progress.bestScore.toLocaleString("en-US")} pts{progress.escapes > 0 ? ` · got out ${progress.escapes}×` : ""}
           </div>
         )}
 

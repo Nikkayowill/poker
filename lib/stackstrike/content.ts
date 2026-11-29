@@ -12,8 +12,17 @@ import type {
   Rect,
   Room,
   Wall,
+  EasterEgg,
+  Lamp,
+  LoreLog,
+  PackMachine,
+  PerkDefinition,
+  PerkId,
+  PerkMachine,
+  PowerSwitch,
   WallBuy,
   WeaponDefinition,
+  WeaponLook,
 } from "./types";
 
 /**
@@ -24,39 +33,79 @@ import type {
  * guns off the wall and open new rooms.
  */
 
+/** How an ordinary gun looks and sounds. */
+export const PLAIN_LOOK: WeaponLook = { projectile: 0xffe066, flash: 0xfff1a8, shotRate: 1, shotVolume: 1, tint: null };
+
+/** Pack-a-Punch. */
+export const PACK = {
+  /** What the machine charges. */
+  cost: 5000,
+  /** What the player sees it called. */
+  label: "Pack-a-Punch",
+};
+
+/** The perks, at Call of Duty's prices. Health Boost doubles your health, Speed Reload halves every reload, Double Tap fires a third faster. */
+export const PERKS: Record<PerkId, PerkDefinition> = {
+  health: { id: "health", name: "Health Boost", cost: 2500, blurb: "Twice the health", color: 0xe84a5f, maxHealthMult: 2 },
+  reload: { id: "reload", name: "Speed Reload", cost: 3000, blurb: "Reloads in half the time", color: 0x4ad6a7, reloadMult: 0.5 },
+  tap: { id: "tap", name: "Double Tap", cost: 2000, blurb: "Fires a third faster", color: 0xf2b134, fireRateMult: 4 / 3 },
+};
+
 export const WEAPONS: Record<string, WeaponDefinition> = {
   pistol: {
     id: "pistol",
     name: "Pistol",
-    damage: 50,
+    damage: 60,
     fireRate: 4.5,
     range: 700,
     projectileSpeed: 900,
-    magazineSize: 8,
-    reserve: 80,
+    magazineSize: 10,
+    reserve: 100,
     reloadDuration: 1.4,
     spread: 0.04,
     automatic: false,
     pellets: 1,
+    knockback: 5,
+    stagger: 0,
+    precision: 2.5,
+    upgrade: {
+      name: "Dead Eye",
+      damageMult: 3,
+      magazineMult: 1.6,
+      reserveMult: 1.6,
+      ammoCostMult: 2,
+      look: { projectile: 0x7be8ff, flash: 0x9ff0ff, shotRate: 0.8, shotVolume: 1.2, tint: 0x9fe8ff },
+    },
   },
   smg: {
     id: "smg",
     name: "SMG",
-    damage: 32,
+    damage: 34,
     fireRate: 10,
     range: 460,
     projectileSpeed: 850,
-    magazineSize: 30,
-    reserve: 120,
+    magazineSize: 40,
+    reserve: 240,
     reloadDuration: 2,
     spread: 0.1,
     automatic: true,
     pellets: 1,
+    knockback: 3,
+    stagger: 0,
+    precision: 2.5,
+    upgrade: {
+      name: "Chatterbox",
+      damageMult: 2.5,
+      magazineMult: 1.5,
+      reserveMult: 1.5,
+      ammoCostMult: 2,
+      look: { projectile: 0xff7bd5, flash: 0xffa6e6, shotRate: 0.85, shotVolume: 1.2, tint: 0xffb3ec },
+    },
   },
   shotgun: {
     id: "shotgun",
     name: "Shotgun",
-    damage: 40,
+    damage: 45,
     fireRate: 1.2,
     range: 340,
     projectileSpeed: 800,
@@ -66,6 +115,20 @@ export const WEAPONS: Record<string, WeaponDefinition> = {
     spread: 0.4,
     automatic: false,
     pellets: 8,
+    knockback: 6,
+    stagger: 0.35,
+    precision: 1.5,
+    upgrade: {
+      name: "Gravedigger",
+      damageMult: 2.5,
+      magazineMult: 1.5,
+      reserveMult: 1.5,
+      fireRateMult: 1.15,
+      knockbackMult: 1.5,
+      staggerMult: 1.4,
+      ammoCostMult: 2,
+      look: { projectile: 0xb583ff, flash: 0xcdaaff, shotRate: 0.75, shotVolume: 1.15, tint: 0xd2b8ff },
+    },
   },
 };
 
@@ -81,19 +144,20 @@ export const OPERATORS: Record<string, OperatorDefinition> = {
 };
 
 /**
- * Zombies. `health` is what one has in round 1 (150, as in Call of Duty); every
- * round after that multiplies it by `roundHealth`. Walkers are the crowd and
- * runners are the ones that sprint.
+ * Zombies. `health` is what one has in round 1 (100 for a walker); every round
+ * after that multiplies it by `roundHealth`. Walkers are the crowd and runners are
+ * the ones that sprint. `damage` is one swipe: three of a walker's take a player
+ * down from full health, so a zombie in reach is a reason to move.
  */
 export const ENEMIES: Record<string, EnemyDefinition> = {
   walker: {
     id: "walker",
     name: "Walker",
-    health: 150,
+    health: 100,
     moveSpeed: 58,
     radius: 13,
     attackRange: 8,
-    damage: 12,
+    damage: 45,
     fireRate: 1,
     score: 60,
     dropChance: 0.035,
@@ -102,11 +166,11 @@ export const ENEMIES: Record<string, EnemyDefinition> = {
   runner: {
     id: "runner",
     name: "Runner",
-    health: 110,
+    health: 75,
     moveSpeed: 100,
     radius: 11,
     attackRange: 8,
-    damage: 10,
+    damage: 35,
     fireRate: 1.4,
     score: 70,
     dropChance: 0.035,
@@ -115,11 +179,11 @@ export const ENEMIES: Record<string, EnemyDefinition> = {
   bloater: {
     id: "bloater",
     name: "Bloater",
-    health: 200,
+    health: 135,
     moveSpeed: 52,
     radius: 16,
     attackRange: 9,
-    damage: 14,
+    damage: 50,
     fireRate: 0.9,
     score: 90,
     dropChance: 0.05,
@@ -129,11 +193,11 @@ export const ENEMIES: Record<string, EnemyDefinition> = {
   armored: {
     id: "armored",
     name: "Riot Zombie",
-    health: 320,
+    health: 215,
     moveSpeed: 50,
     radius: 15,
     attackRange: 9,
-    damage: 18,
+    damage: 50,
     fireRate: 1,
     score: 130,
     dropChance: 0.1,
@@ -186,6 +250,9 @@ export const HORDE = {
 export const POINTS = {
   start: 500,
   hit: 10,
+  /** Added to a zombie's `score` for a precision kill (60 becomes 100) and for a knife kill (60 becomes 130). */
+  precisionBonus: 40,
+  meleeBonus: 70,
   /** For every board put back on a window. */
   board: 10,
 };
@@ -226,8 +293,34 @@ export const PICKUPS = {
 
 /** Health: out of reach of a zombie for this long, it comes back, fast. */
 export const REGEN = {
-  delay: 4.5,
-  perSecond: 24,
+  delay: 3.5,
+  perSecond: 35,
+};
+
+/**
+ * A precision hit is worth the weapon's `precision` multiplier. The sim has no head, so it counts two ways:
+ * a shot whose line runs through the middle of a zombie (inside `core` of its radius), and any shot that
+ * lands from up close (it travelled less than `closeRange` before it hit).
+ */
+export const PRECISION = {
+  core: 0.5,
+  closeRange: 46,
+};
+
+/**
+ * The knife. It reaches only a few pixels beyond a zombie's own bite, closer than a precision shot, so using it
+ * means standing in the fight. `reach` is the gap between the two bodies, `cone` how wide in front it swings.
+ * Armor does not stop it.
+ */
+export const MELEE = {
+  reach: 18,
+  /** Half-angle of the swing, radians. */
+  cone: 1.05,
+  damage: 150,
+  cooldown: 0.55,
+  swingSeconds: 0.18,
+  knockback: 12,
+  stagger: 0.4,
 };
 
 /** Off-screen arrows point at zombies this close, so nothing arrives from a direction the player was not warned about. */
@@ -263,24 +356,26 @@ function wallLine(axis: "h" | "v", fixed: number, from: number, to: number, gaps
 }
 
 /**
- * The map: an abandoned farm at dusk (2300 x 1450). A fenced lot in open country, split by a cross fence into
- * the farmyard, where you start, and the back field behind a gate. Zombies come out of the country and crowd the
- * boarded gaps in the fence; the farmhouse and the barn each stand in the middle of their half, with wide lanes
- * round them to run a crowd around.
+ * The map: an abandoned farm at night (3300 x 1450). A fenced lot in open country, split by two cross fences
+ * into the farmyard, where you start, the back field behind the first gate, and the pasture behind the second.
+ * Zombies come out of the country and crowd the boarded gaps in the fence; each half has a building or two in
+ * the middle with wide lanes round them to run a crowd around.
  *
- *        W1                        W4
- *   +----[==]---------+----------[==]----+
- *   |   farmhouse     |        barn       |
- *  W2 [               gate               ] W5
- *   |   workshop  bus |    tractor        |
- *   +----[==]---------+----------[==]----+
- *        W3                        W6
+ *        W1                W4                 W7
+ *   +----[==]-------+----[==]--------+----[==]--------+
+ *   |  farmhouse    |      barn      |   press house  |
+ *  W2 [            gate1            gate2            ] W5
+ *   |  workshop bus |    tractor     |     shed       |
+ *   +----[==]-------+----[==]--------+----[==]--------+
+ *        W3                W6                 W8
  */
-const LOT = { left: 300, right: 2000, top: 200, bottom: 1250, mid: 1138 };
+const LOT = { left: 300, right: 3000, top: 200, bottom: 1250, mid: 1138, mid2: 2000 };
+const WORLD = { width: 3300, height: 1450 };
 
 const ROOMS: Room[] = [
   { id: "farm", rect: { x: LOT.left + WALL, y: LOT.top + WALL, w: LOT.mid - LOT.left - WALL, h: LOT.bottom - LOT.top - 2 * WALL } },
-  { id: "field", rect: { x: LOT.mid + WALL, y: LOT.top + WALL, w: LOT.right - WALL - LOT.mid - WALL, h: LOT.bottom - LOT.top - 2 * WALL } },
+  { id: "field", rect: { x: LOT.mid + WALL, y: LOT.top + WALL, w: LOT.mid2 - LOT.mid - WALL, h: LOT.bottom - LOT.top - 2 * WALL } },
+  { id: "pasture", rect: { x: LOT.mid2 + WALL, y: LOT.top + WALL, w: LOT.right - WALL - LOT.mid2 - WALL, h: LOT.bottom - LOT.top - 2 * WALL } },
 ];
 
 const GAP = 140;
@@ -291,11 +386,16 @@ const BARRICADES: Barricade[] = [
   { id: "w2", rect: { x: LOT.left, y: 580, w: WALL, h: GAP }, normal: { x: -1, y: 0 }, room: "farm", spawn: { x: 150, y: 650 } },
   { id: "w3", rect: { x: 560, y: LOT.bottom - WALL, w: GAP, h: WALL }, normal: { x: 0, y: 1 }, room: "farm", spawn: { x: 630, y: 1360 } },
   { id: "w4", rect: { x: 1450, y: LOT.top, w: GAP, h: WALL }, normal: { x: 0, y: -1 }, room: "field", spawn: { x: 1520, y: 90 } },
-  { id: "w5", rect: { x: LOT.right - WALL, y: 580, w: WALL, h: GAP }, normal: { x: 1, y: 0 }, room: "field", spawn: { x: 2150, y: 650 } },
+  { id: "w5", rect: { x: LOT.right - WALL, y: 580, w: WALL, h: GAP }, normal: { x: 1, y: 0 }, room: "pasture", spawn: { x: 3150, y: 650 } },
   { id: "w6", rect: { x: 1450, y: LOT.bottom - WALL, w: GAP, h: WALL }, normal: { x: 0, y: 1 }, room: "field", spawn: { x: 1520, y: 1360 } },
+  { id: "w7", rect: { x: 2400, y: LOT.top, w: GAP, h: WALL }, normal: { x: 0, y: -1 }, room: "pasture", spawn: { x: 2470, y: 90 } },
+  { id: "w8", rect: { x: 2400, y: LOT.bottom - WALL, w: GAP, h: WALL }, normal: { x: 0, y: 1 }, room: "pasture", spawn: { x: 2470, y: 1360 } },
 ];
 
-const DOORS: Door[] = [{ id: "d1", rect: { x: LOT.mid, y: 580, w: WALL, h: GAP }, cost: 750, opens: "field", label: "Open the back field" }];
+const DOORS: Door[] = [
+  { id: "d1", rect: { x: LOT.mid, y: 580, w: WALL, h: GAP }, cost: 750, opens: "field", label: "Open the back field" },
+  { id: "d2", rect: { x: LOT.mid2, y: 580, w: WALL, h: GAP }, cost: 1250, opens: "pasture", label: "Open the pasture" },
+];
 
 /** How big each picture is drawn: StackAcres art is made for a 31 px farmer, and the people here are about 75. */
 const BUILDING_SCALE = 1.7;
@@ -339,11 +439,126 @@ plant("tree", 1730, 340, BUILDING_SCALE, 28);
 plant("bush-a", 1450, 960, 1.05, 25);
 plant("bush-b", 1650, 1010, 1.05, 25);
 plant("bush-c", 1370, 560, 1.05, 23);
+// The pasture: the old press house, the shed with the power switch on it, and what the farm left out here.
+structure("workshop", 2420, 700, 1.7, 260, 100);
+structure("shed", 2800, 330, 2, 70, 28);
+structure("tractor-left", 2230, 1010, 2.2, 120, 34);
+structure("tractor-right", 2700, 1060, 2.2, 120, 34);
+plant("well", 2280, 460, 2, 22);
+plant("pine", 2070, 300, BUILDING_SCALE, 13);
+plant("pine", 2930, 300, BUILDING_SCALE, 13);
+plant("pine", 2070, 1170, BUILDING_SCALE, 13);
+plant("pine", 2930, 1170, BUILDING_SCALE, 13);
+plant("tree", 2560, 340, BUILDING_SCALE, 28);
+plant("tree", 2650, 1000, BUILDING_SCALE, 28);
+plant("bush-a", 2200, 780, 1.05, 25);
+plant("bush-b", 2860, 820, 1.05, 25);
+plant("bush-c", 2480, 1150, 1.05, 23);
+// Stumps left about, in every part of the lot.
+plant("stump", 640, 560, 1.4, 14);
+plant("stump", 820, 1080, 1.4, 14);
+plant("stump", 1320, 900, 1.4, 14);
+plant("stump", 1760, 560, 1.4, 14);
+plant("stump", 2380, 940, 1.4, 14);
+plant("stump", 2780, 560, 1.4, 14);
 // Trees along the edge of the world, behind where the zombies come in. They never get in anyone's way.
-for (let x = 90; x < 2300; x += 150) {
+for (let x = 90; x < WORLD.width; x += 150) {
   PROPS.push({ art: "pine", x: x + ((x * 7) % 40), y: 46, scale: BUILDING_SCALE });
   PROPS.push({ art: "pine", x: x + ((x * 11) % 40), y: 1440, scale: BUILDING_SCALE });
 }
+
+/**
+ * The power switch is on the shed in the pasture, so it takes both gates (750 and 1250) to reach it. Throwing it wakes
+ * everything: Health Boost on the workshop and Speed Reload on the farmhouse, which sends you back through the
+ * yard, Double Tap on the barn's west end, and the upgrade machine beside it.
+ */
+const POWER: PowerSwitch = { id: "power", pos: { x: 2800, y: 372 }, face: { x: 2800, y: 318 }, room: "pasture" };
+
+const PERK_MACHINES: PerkMachine[] = [
+  { id: "perk-health", perk: "health", pos: { x: 556, y: 1152 }, face: { x: 556, y: 1096 }, room: "farm" },
+  { id: "perk-reload", perk: "reload", pos: { x: 850, y: 746 }, face: { x: 850, y: 686 }, room: "farm" },
+  { id: "perk-tap", perk: "tap", pos: { x: 1450, y: 742 }, face: { x: 1450, y: 686 }, room: "field" },
+];
+
+/** The upgrade machine hangs on the barn's east end, in the back field: it takes a gate, and the points that go with it, to get there. */
+const PACKS: PackMachine[] = [{ id: "pap", pos: { x: 1670, y: 742 }, face: { x: 1670, y: 686 }, cost: PACK.cost, room: "field" }];
+
+/**
+ * The story, found in pieces. A feed co-op took a free additive from a company, the animals went wrong first, the
+ * company's own doctor built the machines that harden steel with the same compound, and he hid the fuses that run
+ * them so nobody could start the generator alone.
+ */
+const LOGS: LoreLog[] = [
+  {
+    id: "memo",
+    title: "Co-op memo",
+    text: "To all members. Calloway Biotech will supply the co-op with Compound 9 feed additive, free of charge, for one season. Early trials show forty percent more yield and no downside. Three farms have signed. Pick up your first drums at the loading dock on Monday.",
+    pos: { x: 770, y: 772 },
+    room: "farm",
+  },
+  {
+    id: "vet",
+    title: "Vet's note",
+    text: "Called out to the Tanner place again. The herd stands in the corner and will not eat. One cow bit my hand when I reached for her and would not let go. Calloway says it is nerves. I think it is the feed. I am keeping the hand wrapped and my mouth shut.",
+    pos: { x: 430, y: 440 },
+    room: "farm",
+  },
+  {
+    id: "journal",
+    title: "Dr. Marsh's journal",
+    text: "Day 31. The additive was never for animals. It tells tissue to keep working after it should stop. The grain, the water, the animals, and now the people who ate the bread. I cannot stop what is already in the ground, so I built three presses in the barn. The same compound makes steel remember what it was. Guns, tools, anything.",
+    pos: { x: 2420, y: 790 },
+    room: "pasture",
+  },
+  {
+    id: "radio",
+    title: "Radio log",
+    text: "County dispatch, last transmission. Quarantine at dusk, roads closed both ways. The plant is shutting the grid down at midnight. Anyone left in the valley, the old co-op switch on the pasture shed will wake the presses. Do not drink from the well. Do not wait for us.",
+    pos: { x: 1560, y: 830 },
+    room: "field",
+  },
+  {
+    id: "page",
+    title: "The last page",
+    text: "I split the fuses up so no one could start the generator alone, and so no one who was already turned could. There are three, hidden at the edges of the property. Put them all in the box behind the barn and it will hold the line for a minute while the whole system runs hot. When it is over the presses will give you what they gave us. Good luck.",
+    pos: { x: 1185, y: 420 },
+    room: "field",
+  },
+];
+
+/** The fuse hunt, and the generator it feeds. */
+const EGG: EasterEgg = {
+  fuses: [
+    { id: "fuse-1", pos: { x: 350, y: 252 }, room: "farm" },
+    { id: "fuse-2", pos: { x: 1000, y: 1190 }, room: "farm" },
+    { id: "fuse-3", pos: { x: 2900, y: 1100 }, room: "pasture" },
+  ],
+  generator: { pos: { x: 1850, y: 336 }, face: { x: 1850, y: 280 }, room: "field" },
+};
+
+/** The generator's lockdown: for `seconds` the dead come in extra, one every `every` seconds, on top of the round. */
+export const LOCKDOWN = {
+  seconds: 60,
+  every: 0.9,
+  /** How many more than the usual limit may be alive at once while it lasts. */
+  extraAlive: 8,
+  /** Who comes: mostly walkers, a good share of runners, a few riot zombies. */
+  crowd: ["walker", "walker", "walker", "runner", "runner", "armored"],
+  /** What holding out earns: every carried gun upgraded and refilled, and these points. */
+  reward: { points: 1000 },
+};
+
+/** The few lights still on: porches, doorways, the sheds. Everything else is dark. */
+const LAMPS: Lamp[] = [
+  { x: 690, y: 760, r: 210 },
+  { x: 480, y: 1150, r: 170, flicker: true },
+  { x: 1560, y: 750, r: 230 },
+  { x: 1250, y: 380, r: 120, flicker: true },
+  { x: 2420, y: 750, r: 200, flicker: true },
+  { x: 2800, y: 380, r: 130 },
+  { x: LOT.mid + WALL / 2, y: 650, r: 95 },
+  { x: LOT.mid2 + WALL / 2, y: 650, r: 95 },
+];
 
 const BUYS: WallBuy[] = [
   { id: "b-pistol", weaponId: "pistol", pos: { x: 690, y: 746 }, face: { x: 690, y: 684 }, cost: 500, ammoCost: 250, room: "farm" },
@@ -353,26 +568,27 @@ const BUYS: WallBuy[] = [
 
 /** The fence round the lot with a gap for each window, and the cross fence with the gate's gap in it. */
 const FENCES: Rect[] = [
-  ...wallLine("h", LOT.top, LOT.left, LOT.right, [[560, 560 + GAP], [1450, 1450 + GAP]]),
-  ...wallLine("h", LOT.bottom - WALL, LOT.left, LOT.right, [[560, 560 + GAP], [1450, 1450 + GAP]]),
+  ...wallLine("h", LOT.top, LOT.left, LOT.right, [[560, 560 + GAP], [1450, 1450 + GAP], [2400, 2400 + GAP]]),
+  ...wallLine("h", LOT.bottom - WALL, LOT.left, LOT.right, [[560, 560 + GAP], [1450, 1450 + GAP], [2400, 2400 + GAP]]),
   ...wallLine("v", LOT.left, LOT.top, LOT.bottom, [[580, 580 + GAP]]),
   ...wallLine("v", LOT.right - WALL, LOT.top, LOT.bottom, [[580, 580 + GAP]]),
   ...wallLine("v", LOT.mid, LOT.top + WALL, LOT.bottom - WALL, [[580, 580 + GAP]]),
+  ...wallLine("v", LOT.mid2, LOT.top + WALL, LOT.bottom - WALL, [[580, 580 + GAP]]),
 ];
 
 const WALLS: Wall[] = [
   // The world's edge.
-  { x: 0, y: 0, w: 2300, h: SHELL },
-  { x: 0, y: 1450 - SHELL, w: 2300, h: SHELL },
-  { x: 0, y: 0, w: SHELL, h: 1450 },
-  { x: 2300 - SHELL, y: 0, w: SHELL, h: 1450 },
+  { x: 0, y: 0, w: WORLD.width, h: SHELL },
+  { x: 0, y: WORLD.height - SHELL, w: WORLD.width, h: SHELL },
+  { x: 0, y: 0, w: SHELL, h: WORLD.height },
+  { x: WORLD.width - SHELL, y: 0, w: SHELL, h: WORLD.height },
   ...FENCES,
   ...SOLIDS,
 ];
 
 export const ARENA: Arena = {
-  width: 2300,
-  height: 1450,
+  width: WORLD.width,
+  height: WORLD.height,
   walls: WALLS,
   fences: FENCES,
   rooms: ROOMS,
@@ -383,6 +599,12 @@ export const ARENA: Arena = {
   barricades: BARRICADES,
   doors: DOORS,
   buys: BUYS,
+  packs: PACKS,
+  perks: PERK_MACHINES,
+  logs: LOGS,
+  egg: EGG,
+  lamps: LAMPS,
+  power: POWER,
   startRoom: "farm",
   playerSpawn: { x: 520, y: 800 },
 };

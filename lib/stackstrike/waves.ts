@@ -1,11 +1,14 @@
 import { HORDE } from "./content";
 
 /**
- * What each round sends in, after Call of Duty's zombies. Zombie health follows
- * its curve (150 in round 1, +100 a round up to round 9, then 10% more every
- * round), the crowd is 6, 8, 13, 18 and 24 for the first five rounds and keeps
- * growing, and every fifth round is a hound round: a pack of sprinters, and the
- * last one down drops Max Ammo. `horde` is the difficulty's crowd size.
+ * What each round sends in, after Call of Duty's solo zombies. The crowd is
+ * 6, 8, 13, 18, 24, 27, 28, 28 and 29 for the first nine rounds and then
+ * grows with the square of the round, as it does there. Health follows the same
+ * shape at about half the size, since a top-down thumb cannot place a headshot
+ * the way a controller can: a walker has 100 in round 1, 45 more every round up
+ * to round 9, then 12% more every round. Every fifth round is a hound round: a
+ * pack of sprinters, and the last one down drops Max Ammo. `horde` is the
+ * difficulty's crowd size.
  */
 export interface WaveMix {
   walker: number;
@@ -14,23 +17,27 @@ export interface WaveMix {
   armored: number;
 }
 
-const OPENING_ROUNDS = [6, 8, 13, 18, 24];
+const OPENING_ROUNDS = [6, 8, 13, 18, 24, 27, 28, 28, 29];
 
 /** How many zombies a round has before the difficulty scales it. */
 export function roundSize(wave: number): number {
   const n = Math.max(1, Math.floor(wave));
-  return n <= OPENING_ROUNDS.length ? OPENING_ROUNDS[n - 1] : 24 + 5 * (n - 5);
+  return n <= OPENING_ROUNDS.length ? OPENING_ROUNDS[n - 1] : 24 + Math.floor(0.09 * n * n);
 }
 
 export function isHoundRound(wave: number): boolean {
   return wave > 0 && wave % HORDE.houndEvery === 0;
 }
 
+/** Health of a walker in `wave`: 100, 145, 190 ... 460 in round 9, then 12% more a round. */
+function walkerHealth(wave: number): number {
+  return wave <= 9 ? 100 + 45 * (wave - 1) : 460 * 1.12 ** (wave - 9);
+}
+
 /** Health of a zombie in `wave`, as a multiple of its round 1 health. */
 export function roundHealth(wave: number): number {
   const n = Math.max(1, Math.floor(wave));
-  const health = n <= 9 ? 150 + 100 * (n - 1) : 950 * 1.1 ** (n - 9);
-  return health / 150;
+  return walkerHealth(n) / 100;
 }
 
 export function waveMix(wave: number, horde: number): WaveMix {

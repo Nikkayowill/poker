@@ -1,5 +1,5 @@
 import { mulberry32Step } from "@/lib/seeded-random";
-import { ARENA, BARRELS, BARRICADE, DEFAULT_DIFFICULTY, DIFFICULTIES, ENEMIES, HORDE, OPERATORS, PICKUPS, POINTS, REGEN, SHOP, SPREAD_BLOOM, WEAPONS } from "./content";
+import { ARENA, BARRELS, BARRICADE, DEFAULT_DIFFICULTY, DIFFICULTIES, ENEMIES, HORDE, LOCKDOWN, MELEE, OPERATORS, PACK, PERKS, PICKUPS, POINTS, PRECISION, REGEN, SHOP, SPREAD_BLOOM, WEAPONS } from "./content";
 import { buildFlow, flowDirection, type FlowField } from "./flow";
 import {
   distance,
@@ -18,6 +18,8 @@ import type {
   DifficultyId,
   EnemyDefinition,
   EnemyState,
+  HeldWeapon,
+  KillHow,
   PickupKind,
   PlayerInput,
   Rect,
@@ -27,6 +29,7 @@ import type {
   WallBuy,
   WeaponDefinition,
 } from "./types";
+import { weaponAt } from "./weapons";
 import { isHoundRound, roundHealth, spawnInterval, waveQueue } from "./waves";
 
 /**
@@ -53,8 +56,8 @@ const DIRECT_RANGE = 260;
 const TURN_RATE = 9;
 /** The "which way" map is rebuilt when the player changes cell, or at least this often. */
 const FLOW_REFRESH = 0.25;
-/** A shot pushes a zombie back this far (a heavy one shrugs most of it off). */
-const KNOCKBACK = 5;
+/** A zombie of this radius is shoved the weapon's full `knockback`; bigger ones are shoved less, smaller ones more. */
+const KNOCKBACK_RADIUS = 13;
 /** Zombies lean a little to one side or the other (each its own way), so two meeting head-on slide past instead of standing off. */
 const LEAN = 0.15;
 /** Only far from the player: close in, a zombie heads straight at them. */
@@ -74,6 +77,7 @@ export const NO_INPUT: PlayerInput = {
   reload: false,
   interact: false,
   selectWeapon: null,
+  melee: false,
 };
 
 export function createState(
@@ -98,6 +102,10 @@ export function createState(
     points: POINTS.start,
     barricades: (arena.barricades ?? []).map((barricade) => ({ id: barricade.id, boards: BARRICADE.boards, fix: 0 })),
     doorsOpen: [],
+    // A map with no switch has its machines running from the start.
+    power: arena.power === undefined,
+    logs: [],
+    egg: { fuses: [], stage: "hunting", left: 0, spawnIn: 0 },
     instaLeft: 0,
     doubleLeft: 0,
     dropsThisWave: 0,
@@ -110,6 +118,8 @@ export function createState(
       moveSpeed: operator.moveSpeed,
       weaponIndex: 0,
       weaponIds: [...loadout],
+      tiers: loadout.map(() => 0),
+      perks: [],
       ammo: weapons.map((weapon) => weapon.magazineSize),
       reserve: weapons.map((weapon) => weapon.reserve),
       interactHeld: false,
@@ -119,6 +129,8 @@ export function createState(
       sinceShot: 99,
       hurt: 0,
       sinceHurt: 99,
+      meleeCooldown: 0,
+      meleeSwing: 0,
       moving: false,
     },
     enemies: [],
@@ -161,8 +173,13 @@ export function enemyDef(id: string): EnemyDefinition {
   return enemy;
 }
 
-export function currentWeapon(state: SimState): WeaponDefinition {
-  return weaponDef(state.player.weaponIds[state.player.weaponIndex]);
+/** The gun in the given slot, as the player has it: upgraded or not. */
+export function heldWeapon(state: SimState, index: number): HeldWeapon {
+  return weaponAt(state.player.weaponIds[index], state.player.tiers[index] ?? 0, state.player.perks);
+}
+
+export function currentWeapon(state: SimState): HeldWeapon {
+  return heldWeapon(state, state.player.weaponIndex);
 }
 
 function random(state: SimState): number {
@@ -189,6 +206,7 @@ export function step(state: SimState, input: PlayerInput, dt: number = STEP_SECO
   updateEnemies(state, dt);
   updateProjectiles(state, dt);
   updatePickups(state, dt);
+  updateLockdown(state, dt);
 }
 
 /* ----------------------------------------------------------------- player */
@@ -201,6 +219,8 @@ function updatePlayer(state: SimState, input: PlayerInput, dt: number, solids: W
   player.cooldown = Math.max(0, player.cooldown - dt);
   player.sinceShot += dt;
   player.sinceHurt += dt;
+  player.meleeCooldown = Math.max(0, player.meleeCooldown - dt);
+  player.meleeSwing = Math.max(0, player.meleeSwing - dt);
   state.instaLeft = Math.max(0, state.instaLeft - dt);
   state.doubleLeft = Math.max(0, state.doubleLeft - dt);
   // Out of reach of the zombies for a few seconds and the wounds close up.
@@ -228,6 +248,7 @@ function updatePlayer(state: SimState, input: PlayerInput, dt: number, solids: W
   resolveCircleAgainstWalls(player.pos, player.radius, solids);
 
   interactWithNearby(state, input.interact, dt);
+  if (input.melee && player.meleeCooldown <= 0) swingKnife(state);
 
   const weapon = currentWeapon(state);
   const index = player.weaponIndex;
@@ -258,7 +279,7 @@ function updatePlayer(state: SimState, input: PlayerInput, dt: number, solids: W
 }
 
 function canReload(state: SimState, index: number): boolean {
-  const weapon = weaponDef(state.player.weaponIds[index]);
+  const weapon = heldWeapon(state, index);
   return state.player.ammo[index] < weapon.magazineSize && state.player.reserve[index] > 0;
 }
 
@@ -267,7 +288,7 @@ function startReload(state: SimState, weapon: WeaponDefinition): void {
   state.events.push({ type: "reload" });
 }
 
-function fireWeapon(state: SimState, weapon: WeaponDefinition): void {
+function fireWeapon(state: SimState, weapon: HeldWeapon): void {
   const player = state.player;
   if (player.sinceShot > SPREAD_BLOOM.reset) player.burst = 0;
   const bloom = weapon.pellets > 1 ? 1 : Math.min(1, player.burst / SPREAD_BLOOM.shots);
@@ -282,6 +303,10 @@ function fireWeapon(state: SimState, weapon: WeaponDefinition): void {
       damage: weapon.damage,
       travelled: 0,
       maxRange: weapon.range,
+      precision: weapon.precision,
+      knockback: weapon.knockback,
+      stagger: weapon.stagger,
+      tint: weapon.look.projectile,
     });
   }
   state.shotsFired += weapon.pellets;
@@ -289,6 +314,37 @@ function fireWeapon(state: SimState, weapon: WeaponDefinition): void {
   player.cooldown = 1 / weapon.fireRate;
   state.events.push({ type: "shot", from: "player", pos: { x: player.pos.x, y: player.pos.y } });
   if (player.ammo[player.weaponIndex] <= 0 && canReload(state, player.weaponIndex)) startReload(state, weapon);
+}
+
+/**
+ * The knife: the nearest zombie in front and within `MELEE.reach` takes a heavy hit that armor does not
+ * stop. It swings whether or not anything is there, and cannot swing again for a moment.
+ */
+function swingKnife(state: SimState): void {
+  const player = state.player;
+  player.meleeCooldown = MELEE.cooldown;
+  player.meleeSwing = MELEE.swingSeconds;
+  let target: EnemyState | null = null;
+  let nearest = Infinity;
+  for (const enemy of state.enemies) {
+    if (enemy.health <= 0) continue;
+    const gap = distance(enemy.pos, player.pos) - enemyDef(enemy.defId).radius - player.radius;
+    if (gap > MELEE.reach || gap >= nearest) continue;
+    const toward = Math.atan2(enemy.pos.y - player.pos.y, enemy.pos.x - player.pos.x);
+    const off = Math.atan2(Math.sin(toward - player.aim), Math.cos(toward - player.aim));
+    // Inside the zombie's own body the angle means little, so anything touching is always in reach.
+    if (Math.abs(off) > MELEE.cone && gap > 0) continue;
+    target = enemy;
+    nearest = gap;
+  }
+  state.events.push({ type: "melee", pos: { x: player.pos.x, y: player.pos.y }, aim: player.aim, hit: target !== null });
+  if (!target) return;
+  const away = Math.atan2(target.pos.y - player.pos.y, target.pos.x - player.pos.x);
+  const hurt = { x: target.pos.x, y: target.pos.y };
+  state.shotsHit += 1;
+  damageEnemy(state, target, MELEE.damage, hurt, { x: Math.cos(away), y: Math.sin(away) }, { how: "melee", knockback: MELEE.knockback, stagger: MELEE.stagger });
+  if (target.health > 0) awardPoints(state, POINTS.hit);
+  state.enemies = state.enemies.filter((enemy) => enemy.health > 0);
 }
 
 function damagePlayer(state: SimState, amount: number, at: Vec): void {
@@ -340,7 +396,7 @@ function zombieAtWindow(state: SimState, barricade: Barricade): boolean {
   return state.enemies.some((enemy) => rectDistance(enemy.pos, barricade.rect) < enemyDef(enemy.defId).radius + 8);
 }
 
-export type InteractionKind = "repair" | "gun" | "ammo" | "door";
+export type InteractionKind = "repair" | "gun" | "ammo" | "door" | "pack" | "perk" | "power" | "log" | "fuse" | "generator";
 
 /** What the use control would do right now, for the prompt on screen. */
 export interface Interaction {
@@ -351,15 +407,27 @@ export interface Interaction {
   /** Points it costs; 0 for a repair. */
   cost: number;
   affordable: boolean;
+  /** Set when what is in the way is the power, not the price. */
+  locked?: "power" | "fuses";
   pos: Vec;
 }
 
+/** What a refill of the gun in `slot` costs at this wall: more for an upgraded gun. */
+function ammoPrice(state: SimState, slot: number, base: number): number {
+  const weapon = heldWeapon(state, slot);
+  return weapon.tier > 0 ? Math.round(base * weapon.upgrade.ammoCostMult) : base;
+}
+
 function describeBuy(state: SimState, buy: WallBuy): Interaction {
-  const weapon = weaponDef(buy.weaponId);
   const at = state.player.weaponIds.indexOf(buy.weaponId);
-  if (at < 0) return { kind: "gun", id: buy.id, label: weapon.name, cost: buy.cost, affordable: state.points >= buy.cost, pos: buy.pos };
+  if (at < 0) {
+    const weapon = weaponDef(buy.weaponId);
+    return { kind: "gun", id: buy.id, label: weapon.name, cost: buy.cost, affordable: state.points >= buy.cost, pos: buy.pos };
+  }
+  const weapon = heldWeapon(state, at);
+  const cost = ammoPrice(state, at, buy.ammoCost);
   const full = state.player.ammo[at] >= weapon.magazineSize && state.player.reserve[at] >= weapon.reserve;
-  return { kind: "ammo", id: buy.id, label: `${weapon.name} ammo`, cost: buy.ammoCost, affordable: !full && state.points >= buy.ammoCost, pos: buy.pos };
+  return { kind: "ammo", id: buy.id, label: `${weapon.name} ammo`, cost, affordable: !full && state.points >= cost, pos: buy.pos };
 }
 
 /** The nearest thing the player can use where they stand: a gun on the wall, a door, or a window to rebuild. */
@@ -373,6 +441,54 @@ export function interactionFor(state: SimState): Interaction | null {
     if (!roomOpen(state, buy.room)) continue;
     const away = distance(player.pos, buy.pos);
     if (away <= SHOP.reach) consider(away, describeBuy(state, buy));
+  }
+  const deadMachine = (kind: InteractionKind, id: string, pos: Vec): Interaction => ({ kind, id, label: "Needs power", cost: 0, affordable: false, locked: "power", pos });
+  if (arena.power && !state.power && roomOpen(state, arena.power.room)) {
+    const away = distance(player.pos, arena.power.pos);
+    if (away <= SHOP.reach) consider(away, { kind: "power", id: arena.power.id, label: "Turn on the power", cost: 0, affordable: true, pos: arena.power.pos });
+  }
+  for (const machine of arena.packs ?? []) {
+    if (!roomOpen(state, machine.room)) continue;
+    const held = currentWeapon(state);
+    // One upgrade per gun: a gun that has had it is not offered again.
+    if (held.tier > 0) continue;
+    const away = distance(player.pos, machine.pos);
+    if (away > SHOP.reach) continue;
+    consider(away, state.power ? { kind: "pack", id: machine.id, label: `${PACK.label} ${held.upgrade.name}`, cost: machine.cost, affordable: state.points >= machine.cost, pos: machine.pos } : deadMachine("pack", machine.id, machine.pos));
+  }
+  for (const machine of arena.perks ?? []) {
+    if (!roomOpen(state, machine.room) || player.perks.includes(machine.perk)) continue;
+    const away = distance(player.pos, machine.pos);
+    if (away > SHOP.reach) continue;
+    const perk = PERKS[machine.perk];
+    consider(away, state.power ? { kind: "perk", id: machine.id, label: perk.name, cost: perk.cost, affordable: state.points >= perk.cost, pos: machine.pos } : deadMachine("perk", machine.id, machine.pos));
+  }
+  for (const log of arena.logs ?? []) {
+    if (!roomOpen(state, log.room)) continue;
+    const away = distance(player.pos, log.pos);
+    if (away <= SHOP.reach) consider(away, { kind: "log", id: log.id, label: `Read ${log.title}`, cost: 0, affordable: true, pos: log.pos });
+  }
+  const egg = arena.egg;
+  if (egg) {
+    for (const fuse of egg.fuses) {
+      if (state.egg.fuses.includes(fuse.id) || !roomOpen(state, fuse.room)) continue;
+      const away = distance(player.pos, fuse.pos);
+      if (away <= SHOP.reach) consider(away, { kind: "fuse", id: fuse.id, label: "Take the fuse", cost: 0, affordable: true, pos: fuse.pos });
+    }
+    const gen = egg.generator;
+    if (state.egg.stage === "hunting" && roomOpen(state, gen.room) && distance(player.pos, gen.pos) <= SHOP.reach) {
+      const have = state.egg.fuses.length;
+      const ready = have >= egg.fuses.length;
+      consider(distance(player.pos, gen.pos), {
+        kind: "generator",
+        id: "generator",
+        label: ready ? "Install the fuses" : `Generator needs fuses ${have}/${egg.fuses.length}`,
+        cost: 0,
+        affordable: ready,
+        locked: ready ? undefined : "fuses",
+        pos: gen.pos,
+      });
+    }
   }
   for (const door of arena.doors ?? []) {
     if (state.doorsOpen.includes(door.id)) continue;
@@ -414,10 +530,35 @@ function interactWithNearby(state: SimState, held: boolean, dt: number): void {
   }
   if (!pressed) return;
   if (!target.affordable) {
-    state.events.push({ type: "denied", pos: target.pos });
+    state.events.push({ type: "denied", pos: target.pos, reason: target.locked ?? "points" });
     return;
   }
   state.points -= target.cost;
+  if (target.kind === "log") {
+    readLog(state, target.id);
+    return;
+  }
+  if (target.kind === "fuse") {
+    takeFuse(state, target.id, target.pos);
+    return;
+  }
+  if (target.kind === "generator") {
+    startLockdown(state);
+    return;
+  }
+  if (target.kind === "power") {
+    state.power = true;
+    state.events.push({ type: "power", pos: { x: target.pos.x, y: target.pos.y } });
+    return;
+  }
+  if (target.kind === "perk") {
+    buyPerk(state, target.id, target.pos);
+    return;
+  }
+  if (target.kind === "pack") {
+    packHeldGun(state, target.pos);
+    return;
+  }
   if (target.kind === "door") openDoor(state, target.id);
   else buyGun(state, target.id, target.kind === "ammo");
   state.events.push({ type: "buy", pos: target.pos, what: target.kind === "door" ? "door" : target.kind });
@@ -427,21 +568,109 @@ function buyGun(state: SimState, buyId: string, ammoOnly: boolean): void {
   const buy = (state.arena.buys ?? []).find((entry) => entry.id === buyId);
   if (!buy) return;
   const player = state.player;
-  const weapon = weaponDef(buy.weaponId);
   const owned = player.weaponIds.indexOf(buy.weaponId);
   if (ammoOnly && owned >= 0) {
-    player.ammo[owned] = weapon.magazineSize;
-    player.reserve[owned] = weapon.reserve;
+    const held = heldWeapon(state, owned);
+    player.ammo[owned] = held.magazineSize;
+    player.reserve[owned] = held.reserve;
     return;
   }
-  // A third gun takes the place of the one in hand.
+  // A third gun takes the place of the one in hand, and comes as bought: the upgrade stays with the old gun.
+  const weapon = weaponDef(buy.weaponId);
   const slot = player.weaponIds.length < SHOP.maxGuns ? player.weaponIds.length : player.weaponIndex;
   player.weaponIds[slot] = buy.weaponId;
+  player.tiers[slot] = 0;
   player.ammo[slot] = weapon.magazineSize;
   player.reserve[slot] = weapon.reserve;
   player.weaponIndex = slot;
   player.reloadLeft = 0;
   player.cooldown = WEAPON_SWAP_DELAY;
+}
+
+/** Reading a note: the first time it is kept, and every time the words come up again. */
+function readLog(state: SimState, id: string): void {
+  const log = (state.arena.logs ?? []).find((entry) => entry.id === id);
+  if (!log) return;
+  const first = !state.logs.includes(id);
+  if (first) state.logs = [...state.logs, id];
+  state.events.push({ type: "log", id: log.id, title: log.title, text: log.text, first });
+}
+
+function takeFuse(state: SimState, id: string, at: Vec): void {
+  const egg = state.arena.egg;
+  if (!egg || state.egg.fuses.includes(id)) return;
+  state.egg.fuses = [...state.egg.fuses, id];
+  state.events.push({ type: "fuse", pos: { x: at.x, y: at.y }, have: state.egg.fuses.length, of: egg.fuses.length });
+}
+
+/** The generator takes its fuses and the lockdown starts: the dead pour in extra for `LOCKDOWN.seconds`. */
+function startLockdown(state: SimState): void {
+  const egg = state.arena.egg;
+  if (!egg || state.egg.stage !== "hunting" || state.egg.fuses.length < egg.fuses.length) return;
+  state.egg = { ...state.egg, stage: "lockdown", left: LOCKDOWN.seconds, spawnIn: 0.5 };
+  state.events.push({ type: "lockdown", seconds: LOCKDOWN.seconds });
+}
+
+/**
+ * While the lockdown lasts extra zombies come in on top of the round. Surviving it ends it: the surge kills
+ * everything on the map and every gun the player carries comes out upgraded and full.
+ */
+function updateLockdown(state: SimState, dt: number): void {
+  const egg = state.egg;
+  if (egg.stage !== "lockdown") return;
+  egg.left = Math.max(0, egg.left - dt);
+  if (egg.left <= 0) {
+    finishLockdown(state);
+    return;
+  }
+  egg.spawnIn -= dt;
+  if (egg.spawnIn > 0 || state.enemies.length >= HORDE.maxAlive + LOCKDOWN.extraAlive) return;
+  egg.spawnIn = LOCKDOWN.every;
+  spawnZombie(state, LOCKDOWN.crowd[Math.floor(random(state) * LOCKDOWN.crowd.length)]);
+}
+
+function finishLockdown(state: SimState): void {
+  const gen = state.arena.egg?.generator;
+  state.egg.stage = "done";
+  const player = state.player;
+  player.tiers = player.tiers.map(() => 1);
+  player.weaponIds.forEach((_id, slot) => {
+    const held = heldWeapon(state, slot);
+    player.ammo[slot] = held.magazineSize;
+    player.reserve[slot] = held.reserve;
+  });
+  player.reloadLeft = 0;
+  const at = gen?.pos ?? player.pos;
+  state.events.push({ type: "eggdone", pos: { x: at.x, y: at.y } });
+  nuke(state, at);
+  awardPoints(state, LOCKDOWN.reward.points);
+}
+
+/** A perk is the player's for the run. Health Boost raises max health and fills it; the others change every gun through `resolveWeapon`. */
+function buyPerk(state: SimState, machineId: string, at: Vec): void {
+  const machine = (state.arena.perks ?? []).find((entry) => entry.id === machineId);
+  if (!machine || state.player.perks.includes(machine.perk)) return;
+  const perk = PERKS[machine.perk];
+  const player = state.player;
+  player.perks = [...player.perks, machine.perk];
+  if (perk.maxHealthMult) {
+    player.maxHealth *= perk.maxHealthMult;
+    player.health = player.maxHealth;
+  }
+  state.events.push({ type: "perk", pos: { x: at.x, y: at.y }, perk: machine.perk, name: perk.name });
+}
+
+/** The machine upgrades the gun in hand and hands it back full: the bigger magazine and reserve are filled at once. */
+function packHeldGun(state: SimState, at: Vec): void {
+  const player = state.player;
+  const slot = player.weaponIndex;
+  player.tiers[slot] = 1;
+  const held = heldWeapon(state, slot);
+  player.ammo[slot] = held.magazineSize;
+  player.reserve[slot] = held.reserve;
+  player.reloadLeft = 0;
+  player.cooldown = WEAPON_SWAP_DELAY;
+  state.events.push({ type: "pack", pos: { x: at.x, y: at.y }, name: held.name });
 }
 
 function openDoor(state: SimState, doorId: string): void {
@@ -462,8 +691,8 @@ function repairEverything(state: SimState): void {
 
 function refillAmmo(state: SimState): void {
   const player = state.player;
-  player.weaponIds.forEach((id, index) => {
-    const weapon = weaponDef(id);
+  player.weaponIds.forEach((_id, index) => {
+    const weapon = heldWeapon(state, index);
     player.ammo[index] = weapon.magazineSize;
     player.reserve[index] = weapon.reserve;
   });
@@ -482,7 +711,7 @@ function updateWaves(state: SimState, dt: number): void {
   if (wave.queue.length > 0) {
     wave.spawnIn -= dt;
     if (wave.spawnIn <= 0 && state.enemies.length < HORDE.maxAlive) {
-      spawnZombie(state);
+      spawnZombie(state, wave.queue.shift());
       wave.spawnIn = spawnInterval(wave.number);
     }
     return;
@@ -517,9 +746,8 @@ function pickSpawn(state: SimState): Vec {
   return spawns.reduce((best, spawn) => (distance(spawn, player) > distance(best, player) ? spawn : best), spawns[0]);
 }
 
-function spawnZombie(state: SimState): void {
+function spawnZombie(state: SimState, defId: string | undefined): void {
   const wave = state.wave;
-  const defId = wave.queue.shift();
   if (!defId) return;
   const def = enemyDef(defId);
   const at = pickSpawn(state);
@@ -537,6 +765,7 @@ function spawnZombie(state: SimState): void {
     maxHealth: health,
     cooldown: 0.5,
     hurt: 0,
+    stagger: 0,
   });
 }
 
@@ -591,6 +820,11 @@ function updateEnemies(state: SimState, dt: number): void {
     const def = enemyDef(enemy.defId);
     enemy.hurt = Math.max(0, enemy.hurt - dt);
     enemy.cooldown = Math.max(0, enemy.cooldown - dt);
+    if (enemy.stagger > 0) {
+      // Reeling from a heavy hit: no walking, no biting, no tearing boards.
+      enemy.stagger = Math.max(0, enemy.stagger - dt);
+      continue;
+    }
 
     const dx = player.pos.x - enemy.pos.x;
     const dy = player.pos.y - enemy.pos.y;
@@ -709,27 +943,41 @@ function separateEnemies(state: SimState, solids: Wall[]): void {
   for (const enemy of enemies) resolveCircleAgainstWalls(enemy.pos, enemyDef(enemy.defId).radius, solids);
 }
 
-function damageEnemy(state: SimState, enemy: EnemyState, amount: number, at: Vec, push: Vec | null): void {
+interface HitKind {
+  how: KillHow;
+  /** Pixels the hit shoves the zombie, for a zombie of `KNOCKBACK_RADIUS`. */
+  knockback: number;
+  /** Seconds the hit leaves it reeling. */
+  stagger: number;
+}
+
+const PLAIN_HIT: HitKind = { how: "body", knockback: 0, stagger: 0 };
+
+function damageEnemy(state: SimState, enemy: EnemyState, amount: number, at: Vec, push: Vec | null, kind: HitKind = PLAIN_HIT): void {
   const def = enemyDef(enemy.defId);
   // Insta-Kill: whatever lands, kills.
   enemy.health -= state.instaLeft > 0 ? Math.max(amount, enemy.health) : amount;
   enemy.hurt = ENEMY_HURT_FLASH;
-  state.events.push({ type: "hit", pos: { x: at.x, y: at.y }, target: "enemy" });
-  if (push && enemy.health > 0) {
-    // Heavier zombies get shoved less.
-    const shove = (KNOCKBACK * 13) / def.radius;
-    enemy.pos.x += push.x * shove;
-    enemy.pos.y += push.y * shove;
+  state.events.push({ type: "hit", pos: { x: at.x, y: at.y }, target: "enemy", precision: kind.how !== "body" });
+  if (enemy.health > 0) {
+    enemy.stagger = Math.max(enemy.stagger, kind.stagger);
+    if (push) {
+      // Heavier zombies get shoved less.
+      const shove = (kind.knockback * KNOCKBACK_RADIUS) / def.radius;
+      enemy.pos.x += push.x * shove;
+      enemy.pos.y += push.y * shove;
+    }
   }
-  if (enemy.health <= 0) kill(state, enemy, true);
+  if (enemy.health <= 0) kill(state, enemy, true, kind.how);
 }
 
 /** `paid` is false for a nuke: it clears the zombies but only pays its flat bonus. */
-function kill(state: SimState, enemy: EnemyState, paid: boolean): void {
+function kill(state: SimState, enemy: EnemyState, paid: boolean, how: KillHow = "body"): void {
   const def = enemyDef(enemy.defId);
-  const points = paid ? awardPoints(state, def.score) : 0;
+  const bonus = how === "melee" ? POINTS.meleeBonus : how === "precision" ? POINTS.precisionBonus : 0;
+  const points = paid ? awardPoints(state, def.score + bonus) : 0;
   state.kills += 1;
-  state.events.push({ type: "kill", pos: { x: enemy.pos.x, y: enemy.pos.y }, defId: enemy.defId, points });
+  state.events.push({ type: "kill", pos: { x: enemy.pos.x, y: enemy.pos.y }, defId: enemy.defId, points, how });
   if (!paid) return;
   if (def.burst) burstZombie(state, enemy, def.burst);
 
@@ -822,7 +1070,17 @@ function updateProjectiles(state: SimState, dt: number): void {
     if (hit) {
       const at = { x: from.x + (to.x - from.x) * targetT, y: from.y + (to.y - from.y) * targetT };
       state.shotsHit += 1;
-      damageEnemy(state, hit, shot.damage * enemyDef(hit.defId).armor, at, { x: shot.vel.x / speed, y: shot.vel.y / speed });
+      const dir = { x: shot.vel.x / speed, y: shot.vel.y / speed };
+      const def = enemyDef(hit.defId);
+      // How far the line of the shot runs from the middle of the zombie.
+      const offCentre = Math.abs((hit.pos.x - from.x) * dir.y - (hit.pos.y - from.y) * dir.x);
+      const upClose = shot.travelled + stepLength * targetT < PRECISION.closeRange;
+      const precise = offCentre <= def.radius * PRECISION.core || upClose;
+      damageEnemy(state, hit, shot.damage * (precise ? shot.precision : 1) * def.armor, at, dir, {
+        how: precise ? "precision" : "body",
+        knockback: shot.knockback,
+        stagger: shot.stagger,
+      });
       // A hit that does not kill pays a little; the kill itself paid already.
       if (hit.health > 0) awardPoints(state, POINTS.hit);
       continue;

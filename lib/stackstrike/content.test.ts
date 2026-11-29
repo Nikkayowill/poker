@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { ARENA, BARRELS, BARRICADE, DIFFICULTIES, ENEMIES, HORDE, OPERATORS, PICKUPS, POINTS, SHOP, WEAPONS } from "./content";
+import { roundHealth } from "./waves";
+import { ARENA, BARRELS, BARRICADE, DIFFICULTIES, ENEMIES, HORDE, LOCKDOWN, MELEE, OPERATORS, PERKS, PICKUPS, POINTS, PRECISION, SHOP, WEAPONS } from "./content";
 import { buildFlow } from "./flow";
 import { distanceToWall } from "./geometry";
 import { buildNavGrid } from "./pathfinding";
@@ -14,15 +15,28 @@ describe("arena", () => {
   const doors = ARENA.doors ?? [];
   const buys = ARENA.buys ?? [];
 
-  it("is a fenced lot in two halves, with a boarded gap in the fence of both", () => {
-    expect(ARENA.rooms.map((room) => room.id)).toEqual(["farm", "field"]);
+  it("is a fenced lot in three parts, with a boarded gap in the fence of each", () => {
+    expect(ARENA.rooms.map((room) => room.id)).toEqual(["farm", "field", "pasture"]);
     expect(ARENA.startRoom).toBe("farm");
     expect(windows.filter((window) => window.room === "farm").length).toBeGreaterThanOrEqual(3);
-    expect(windows.filter((window) => window.room === "field").length).toBeGreaterThanOrEqual(3);
+    expect(windows.filter((window) => window.room === "field").length).toBeGreaterThanOrEqual(2);
+    expect(windows.filter((window) => window.room === "pasture").length).toBeGreaterThanOrEqual(3);
+  });
+
+  it("is lit by a few lamps and nothing else: every lamp is on the map", () => {
+    const lamps = ARENA.lamps ?? [];
+    expect(lamps.length).toBeGreaterThanOrEqual(5);
+    for (const lamp of lamps) {
+      expect(lamp.x, `${lamp.x},${lamp.y}`).toBeGreaterThan(0);
+      expect(lamp.x, `${lamp.x},${lamp.y}`).toBeLessThan(ARENA.width);
+      expect(lamp.y, `${lamp.x},${lamp.y}`).toBeGreaterThan(0);
+      expect(lamp.y, `${lamp.x},${lamp.y}`).toBeLessThan(ARENA.height);
+      expect(lamp.r).toBeGreaterThan(60);
+    }
   });
 
   it("keeps the player start, every spawn and every wall-buy spot out of the walls", () => {
-    for (const point of [ARENA.playerSpawn, ...ARENA.spawns, ...buys.map((buy) => buy.pos)]) expect(touchesWall(point, 22), `${point.x},${point.y}`).toBe(false);
+    for (const point of [ARENA.playerSpawn, ...ARENA.spawns, ...buys.map((buy) => buy.pos), ...(ARENA.packs ?? []).map((pack) => pack.pos)]) expect(touchesWall(point, 22), `${point.x},${point.y}`).toBe(false);
   });
 
   it("puts every window in a gap of the fence, facing out into the country", () => {
@@ -58,7 +72,7 @@ describe("arena", () => {
   });
 
   it("has a gate that is the short way into the back field: shut, the way round through the country is far longer", () => {
-    expect(doors).toHaveLength(1);
+    expect(doors.map((door) => door.id)).toEqual(["d1", "d2"]);
     const at = { x: 1300, y: 650 };
     const distanceTo = (walls: typeof ARENA.walls): number => {
       const field = buildFlow(buildNavGrid(ARENA, 20, 18, walls), ARENA.playerSpawn);
@@ -70,12 +84,145 @@ describe("arena", () => {
     expect(shut).toBeGreaterThan(open * 2);
   });
 
+  it("has a second gate in front of the pasture, the same way", () => {
+    const at = { x: 2160, y: 650 };
+    const distanceTo = (walls: typeof ARENA.walls): number => {
+      const field = buildFlow(buildNavGrid(ARENA, 20, 18, walls), ARENA.playerSpawn);
+      return field.dist[Math.floor(at.y / field.grid.cell) * field.grid.cols + Math.floor(at.x / field.grid.cell)];
+    };
+    const open = distanceTo(ARENA.walls);
+    const shut = distanceTo([...ARENA.walls, ...doors.map((door) => door.rect)]);
+    expect(Number.isFinite(open)).toBe(true);
+    expect(shut).toBeGreaterThan(open * 1.5);
+  });
+
   it("puts every barrel on open floor, clear of the start and of the walls", () => {
     const spots = ARENA.barrels ?? [];
     expect(spots.length).toBeGreaterThanOrEqual(5);
     for (const spot of spots) {
       expect(touchesWall(spot, BARRELS.radius + 18), `${spot.x},${spot.y}`).toBe(false);
       expect(Math.hypot(spot.x - ARENA.playerSpawn.x, spot.y - ARENA.playerSpawn.y), `${spot.x},${spot.y}`).toBeGreaterThan(BARRELS.blastRadius * 0.6);
+    }
+  });
+});
+
+describe("the power switch and perk machines", () => {
+  const { power, perks = [], packs = [] } = ARENA;
+
+  it("puts the switch behind both gates, each of which costs less than any machine it wakes", () => {
+    expect(power).toBeDefined();
+    const door = (ARENA.doors ?? []).find((entry) => entry.opens === power?.room);
+    expect(door).toBeDefined();
+    const cheapest = Math.min(...perks.map((machine) => PERKS[machine.perk].cost), ...packs.map((machine) => machine.cost));
+    for (const gate of ARENA.doors ?? []) expect(gate.cost, gate.id).toBeLessThan(cheapest);
+    expect(power?.room).toBe("pasture");
+  });
+
+  it("has a machine for each perk, in rooms that exist", () => {
+    expect(perks.map((machine) => machine.perk).sort()).toEqual(["health", "reload", "tap"]);
+    for (const machine of perks) expect(ARENA.rooms.some((room) => room.id === machine.room), machine.id).toBe(true);
+  });
+
+  it("spreads the machines over both halves, so the power sends the player back through the yard", () => {
+    expect(new Set(perks.map((machine) => machine.room)).size).toBe(2);
+  });
+
+  it("keeps every stand-here spot clear of walls and farther than a reach from every other", () => {
+    const spots = [{ id: power?.id ?? "power", pos: power?.pos ?? { x: 0, y: 0 } }, ...perks, ...packs, ...(ARENA.buys ?? [])].map((entry) => ({ id: entry.id, pos: entry.pos }));
+    for (const spot of spots) expect(touchesWall(spot.pos, 22), spot.id).toBe(false);
+    for (let a = 0; a < spots.length; a += 1) {
+      for (let b = a + 1; b < spots.length; b += 1) {
+        expect(Math.hypot(spots[a].pos.x - spots[b].pos.x, spots[a].pos.y - spots[b].pos.y), `${spots[a].id} / ${spots[b].id}`).toBeGreaterThan(SHOP.reach);
+      }
+    }
+  });
+
+  it("gives every perk one real effect", () => {
+    for (const perk of Object.values(PERKS)) expect(Boolean(perk.maxHealthMult) || Boolean(perk.reloadMult) || Boolean(perk.fireRateMult), perk.id).toBe(true);
+    expect(PERKS.health.maxHealthMult).toBe(2);
+  });
+});
+
+describe("notes and the fuse hunt", () => {
+  const logs = ARENA.logs ?? [];
+  const egg = ARENA.egg;
+
+  it("has five notes, each with a title and real words, in rooms that exist", () => {
+    expect(logs.length).toBeGreaterThanOrEqual(3);
+    expect(logs.length).toBeLessThanOrEqual(5);
+    expect(new Set(logs.map((log) => log.id)).size).toBe(logs.length);
+    for (const log of logs) {
+      expect(log.title.length, log.id).toBeGreaterThan(3);
+      expect(log.text.length, log.id).toBeGreaterThan(80);
+      expect(log.text, log.id).not.toContain("\u2014");
+      expect(ARENA.rooms.some((room) => room.id === log.room), log.id).toBe(true);
+    }
+  });
+
+  it("tells why it happened and who built the machines", () => {
+    const all = logs.map((log) => `${log.title} ${log.text}`.toLowerCase()).join(" ");
+    expect(all).toContain("compound 9");
+    expect(all).toContain("press");
+    expect(all).toContain("marsh");
+  });
+
+  it("hides three fuses and one generator in rooms that exist, with fuses in both halves", () => {
+    expect(egg?.fuses).toHaveLength(3);
+    for (const fuse of egg?.fuses ?? []) expect(ARENA.rooms.some((room) => room.id === fuse.room), fuse.id).toBe(true);
+    expect(new Set((egg?.fuses ?? []).map((fuse) => fuse.room)).size).toBe(2);
+    expect(ARENA.rooms.some((room) => room.id === egg?.generator.room)).toBe(true);
+  });
+
+  it("keeps every spot clear of walls and farther than a reach from every other spot", () => {
+    const spots = [
+      ...logs.map((log) => ({ id: log.id, pos: log.pos })),
+      ...(egg?.fuses ?? []).map((fuse) => ({ id: fuse.id, pos: fuse.pos })),
+      { id: "generator", pos: egg?.generator.pos ?? { x: 0, y: 0 } },
+      ...(ARENA.buys ?? []).map((buy) => ({ id: buy.id, pos: buy.pos })),
+      ...(ARENA.perks ?? []).map((machine) => ({ id: machine.id, pos: machine.pos })),
+      ...(ARENA.packs ?? []).map((machine) => ({ id: machine.id, pos: machine.pos })),
+      { id: "power", pos: ARENA.power?.pos ?? { x: 0, y: 0 } },
+    ];
+    for (const spot of spots) expect(touchesWall(spot.pos, 20), spot.id).toBe(false);
+    for (let a = 0; a < spots.length; a += 1) {
+      for (let b = a + 1; b < spots.length; b += 1) {
+        expect(Math.hypot(spots[a].pos.x - spots[b].pos.x, spots[a].pos.y - spots[b].pos.y), `${spots[a].id} / ${spots[b].id}`).toBeGreaterThan(SHOP.reach);
+      }
+    }
+  });
+
+  it("makes a lockdown a minute long and worth a thousand", () => {
+    expect(LOCKDOWN.seconds).toBe(60);
+    expect(LOCKDOWN.reward.points).toBe(1000);
+    for (const id of LOCKDOWN.crowd) expect(ENEMIES[id], id).toBeDefined();
+  });
+});
+
+describe("the upgrade machine", () => {
+  const [pack] = ARENA.packs ?? [];
+
+  it("stands in a room that exists, behind a door that costs less than it does", () => {
+    expect(ARENA.rooms.some((room) => room.id === pack.room)).toBe(true);
+    const door = (ARENA.doors ?? []).find((entry) => entry.opens === pack.room);
+    expect(door).toBeDefined();
+    expect(door?.cost ?? Infinity).toBeLessThan(pack.cost);
+  });
+
+  it("keeps clear of every wall gun, so a press cannot mean the wrong thing", () => {
+    for (const buy of ARENA.buys ?? []) expect(Math.hypot(buy.pos.x - pack.pos.x, buy.pos.y - pack.pos.y), buy.id).toBeGreaterThan(SHOP.reach);
+  });
+
+  it("is within reach of where the player stands to use it", () => {
+    expect(Math.hypot(pack.face.x - pack.pos.x, pack.face.y - pack.pos.y)).toBeLessThanOrEqual(SHOP.reach);
+  });
+
+  it("lets a packed gun cut down a round 10 walker in a few shots, where a plain one needs many more", () => {
+    const hp = ENEMIES.walker.health * roundHealth(10);
+    for (const gun of Object.values(WEAPONS)) {
+      const plain = Math.ceil(hp / (gun.damage * gun.pellets * (gun.pellets > 1 ? 0.6 : 1)));
+      const packed = Math.ceil(hp / (gun.damage * gun.upgrade.damageMult * gun.pellets * (gun.pellets > 1 ? 0.6 : 1)));
+      expect(packed, gun.id).toBeLessThan(plain);
+      expect(packed, gun.id).toBeLessThanOrEqual(8);
     }
   });
 });
@@ -118,11 +265,31 @@ describe("content tables", () => {
     }
   });
 
-  it("starts a round 1 zombie at 150 health, and the pistol kills one in a few shots", () => {
-    expect(ENEMIES.walker.health).toBe(150);
+  it("starts a round 1 zombie at 100 health: a couple of pistol shots, or one precision shot", () => {
+    expect(ENEMIES.walker.health).toBe(100);
     const shots = Math.ceil(ENEMIES.walker.health / WEAPONS.pistol.damage);
     expect(shots).toBeGreaterThanOrEqual(2);
-    expect(shots).toBeLessThanOrEqual(4);
+    expect(shots).toBeLessThanOrEqual(3);
+    expect(WEAPONS.pistol.damage * WEAPONS.pistol.precision).toBeGreaterThanOrEqual(ENEMIES.walker.health);
+  });
+
+  it("downs a player in two or three swipes, and Health Boost room is left for later", () => {
+    const { maxHealth } = OPERATORS.vanguard;
+    for (const def of Object.values(ENEMIES)) {
+      const swipes = Math.ceil(maxHealth / def.damage);
+      expect(swipes, def.id).toBeGreaterThanOrEqual(2);
+      expect(swipes, def.id).toBeLessThanOrEqual(3);
+    }
+  });
+
+  it("keeps the knife closer than a precision shot, and closer than the zombie's own bite is a reach away", () => {
+    const biteGap = ENEMIES.walker.attackRange;
+    expect(MELEE.reach).toBeGreaterThanOrEqual(biteGap);
+    expect(MELEE.reach).toBeLessThan(PRECISION.closeRange);
+  });
+
+  it("lets a knife kill a round 1 zombie in one blow", () => {
+    expect(MELEE.damage).toBeGreaterThanOrEqual(ENEMIES.walker.health * 1.4);
   });
 
   it("gives every gun a reserve of rounds", () => {

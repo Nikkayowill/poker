@@ -52,6 +52,21 @@ describe("the sound files", () => {
     }
   });
 
+  it("makes an upgraded gun lower, louder and ringing, and a packed gun a fanfare", () => {
+    const plain = cuesFor({ type: "shot", from: "player", pos: { x: 0, y: 0 } }, ctx());
+    const packed = cuesFor({ type: "shot", from: "player", pos: { x: 0, y: 0 } }, ctx({ shot: { rate: 0.8, volume: 1.2 } }));
+    expect(packed[0].rate).toBeLessThan(plain[0].rate);
+    expect(packed[0].volume).toBeGreaterThan(plain[0].volume);
+    expect(packed.length).toBeGreaterThan(plain.length);
+    expect(cuesFor({ type: "pack", pos: { x: 0, y: 0 }, name: "Dead Eye" }, ctx()).length).toBeGreaterThan(1);
+    expect(cuesFor({ type: "perk", pos: { x: 0, y: 0 }, perk: "tap", name: "Double Tap" }, ctx()).length).toBeGreaterThan(1);
+    expect(cuesFor({ type: "power", pos: { x: 0, y: 0 } }, ctx()).length).toBeGreaterThan(1);
+    expect(cuesFor({ type: "log", id: "a", title: "A", text: "b", first: true }, ctx()).length).toBe(1);
+    expect(cuesFor({ type: "fuse", pos: { x: 0, y: 0 }, have: 1, of: 3 }, ctx()).length).toBeGreaterThan(1);
+    expect(cuesFor({ type: "lockdown", seconds: 60 }, ctx()).length).toBeGreaterThan(1);
+    expect(cuesFor({ type: "eggdone", pos: { x: 0, y: 0 } }, ctx()).length).toBeGreaterThan(1);
+  });
+
   it("picks every take of a group across a range of rolls and never runs off the end", () => {
     const seen = new Set<string>();
     for (let roll = 0; roll < 1; roll += 0.01) seen.add(pick("shot-pistol", roll));
@@ -128,7 +143,7 @@ describe("what an event sounds like", () => {
       { type: "shot", from: "player", pos: { x: 0, y: 0 } },
       { type: "hit", pos: { x: 0, y: 0 }, target: "enemy" },
       { type: "wall", pos: { x: 10, y: 0 } },
-      { type: "kill", pos: { x: 10, y: 0 }, defId: "walker", points: 100 },
+      { type: "kill", pos: { x: 10, y: 0 }, defId: "walker", points: 100, how: "body" },
       { type: "reload" },
       { type: "pickup", pos: { x: 0, y: 0 }, kind: "nuke" },
       { type: "pickup", pos: { x: 0, y: 0 }, kind: "instakill" },
@@ -282,7 +297,7 @@ describe("the dead", () => {
   });
 
   it("gives a kill a last breath pitched to the zombie's size, and nothing when it is out of earshot", () => {
-    const die = (defId: string, x = 100) => cuesFor({ type: "kill", pos: { x, y: 0 }, defId, points: 60 }, ctx()).find((c) => c.name.startsWith("zombie-die"));
+    const die = (defId: string, x = 100) => cuesFor({ type: "kill", pos: { x, y: 0 }, defId, points: 60, how: "body" }, ctx()).find((c) => c.name.startsWith("zombie-die"));
     expect(die("bloater")?.rate).toBeLessThan(die("walker")?.rate ?? 0);
     expect(die("runner")?.rate).toBeGreaterThan(die("walker")?.rate ?? 99);
     expect(die("walker", HEARING_RANGE + 50)).toBeUndefined();

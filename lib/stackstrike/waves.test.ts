@@ -3,13 +3,14 @@ import { HORDE } from "./content";
 import { isHoundRound, roundHealth, roundSize, spawnInterval, waveMix, waveQueue } from "./waves";
 
 describe("round health", () => {
-  it("follows Call of Duty: 150 in round 1, 100 more each round to round 9, then 10% more each round", () => {
-    expect(roundHealth(1) * 150).toBe(150);
-    expect(roundHealth(2) * 150).toBe(250);
-    expect(roundHealth(9) * 150).toBe(950);
-    expect(Math.round(roundHealth(10) * 150)).toBe(1045);
-    expect(Math.round(roundHealth(20) * 150)).toBe(2710);
-    expect(Math.round(roundHealth(30) * 150)).toBe(7030);
+  it("gives a walker 100 in round 1, 45 more each round to round 9, then 12% more each round", () => {
+    expect([1, 2, 3, 9].map((n) => Math.round(roundHealth(n) * 100))).toEqual([100, 145, 190, 460]);
+    expect(Math.round(roundHealth(10) * 100)).toBe(515);
+    expect(Math.round(roundHealth(15) * 100)).toBe(908);
+  });
+
+  it("stays well under Call of Duty's health, which assumes headshots", () => {
+    for (const n of [5, 10, 15, 20]) expect(roundHealth(n) * 100).toBeLessThan(((n <= 9 ? 150 + 100 * (n - 1) : 950 * 1.1 ** (n - 9)) * 3) / 4);
   });
 
   it("only ever goes up", () => {
@@ -18,10 +19,13 @@ describe("round health", () => {
 });
 
 describe("round size", () => {
-  it("opens 6, 8, 13, 18, 24 and keeps growing", () => {
-    expect([1, 2, 3, 4, 5].map(roundSize)).toEqual([6, 8, 13, 18, 24]);
-    expect(roundSize(6)).toBeGreaterThan(roundSize(5));
-    expect(roundSize(12)).toBeGreaterThan(roundSize(8));
+  it("follows Call of Duty's solo crowd: 6, 8, 13, 18, 24, 27, 28, 28, 29 and then the square of the round", () => {
+    expect([1, 2, 3, 4, 5, 6, 7, 8, 9].map(roundSize)).toEqual([6, 8, 13, 18, 24, 27, 28, 28, 29]);
+    expect([10, 12, 15, 20].map(roundSize)).toEqual([33, 36, 44, 60]);
+  });
+
+  it("never shrinks", () => {
+    for (let n = 1; n < 40; n += 1) expect(roundSize(n + 1)).toBeGreaterThanOrEqual(roundSize(n));
   });
 
   it("scales with the difficulty's crowd", () => {

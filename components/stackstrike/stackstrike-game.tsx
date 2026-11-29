@@ -346,7 +346,7 @@ const HOW_TO_TOUCH = [
   "Hold out as many rounds as you can. Your health comes back if you stay out of reach.",
 ];
 const HOW_TO_DESKTOP = [
-  "WASD moves, the mouse aims, click fires (hold for automatic guns), R reloads, 1-2 or the wheel swaps guns.",
+  "WASD moves, the mouse aims, click fires (hold for automatic guns), R reloads, V knifes, 1-2 or the wheel swaps guns.",
   "Zombies come into the yard and tear the boards off the windows. Stand at a window and hold E to put the boards back: 10 points each.",
   "Points buy things. Walk up to a gun on the wall and press E to buy it (or its ammo). The boarded door opens the east room. You carry two guns.",
   "Zombies drop power-ups that only sit for a while. Walk over them: Insta-Kill, Double Points, Max Ammo, Carpenter (fixes every window) and Kaboom (kills them all).",

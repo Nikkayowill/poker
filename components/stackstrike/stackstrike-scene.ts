@@ -1,9 +1,9 @@
 import * as Phaser from "phaser";
-import { ARENA, BARRELS, BARRICADE, PICKUPS, PLAYER_GLOW, SENSE } from "@/lib/stackstrike/content";
+import { ARENA, BARRELS, BARRICADE, PICKUPS } from "@/lib/stackstrike/content";
 import { StackStrikeAudio } from "./stackstrike-audio";
-import { recordAim, releaseShot, type AimSample } from "@/lib/stackstrike/aim";
-import { PLAYER_STRIDE, playerStep, readStrain, StepCounter, cuesFor, type Cue, type CueContext } from "@/lib/stackstrike/audio";
-import { isDisc, isPoly, lineOfSight, segmentWallHit } from "@/lib/stackstrike/geometry";
+import { aimToward, leadPoint, newTrigger, readTrigger, shotFired, targetUnder, updateLock, type Lock, type Target } from "@/lib/stackstrike/aim";
+import { Groaner, PLAYER_STRIDE, playerStep, readStrain, StepCounter, cuesFor, type Cue, type CueContext } from "@/lib/stackstrike/audio";
+import { lineOfSight } from "@/lib/stackstrike/geometry";
 import { applyRun, loadProgress, saveProgress, type Progress, type RunResult } from "@/lib/stackstrike/progress";
 import {
   accuracy,
@@ -18,9 +18,10 @@ import {
   step,
   type Interaction,
 } from "@/lib/stackstrike/sim";
-import type { DifficultyId, EnemyState, Light, LightTone, PickupKind, PlayerInput, SimEvent, SimState } from "@/lib/stackstrike/types";
-import { ARM_PX, bodyToWorld, FISTS, GUN_ART, handOffset, handsOnGun, pixelScale, segmentBetween, SHOULDERS, solveArm, walkSway, type Pt as BodyPt } from "@/lib/stackstrike/sprites";
-import { angleDiff, assistAim, glowPolygon, roomAt, sensedEnemies } from "@/lib/stackstrike/vision";
+import type { DifficultyId, EnemyState, PickupKind, PlayerInput, PropArt, Rect, SimEvent, SimState } from "@/lib/stackstrike/types";
+import { BODY_ORIGIN, FRAME, frameFor, facingFor, GUN_ART, GUN_SCALE, handAt, LOOKS, muzzleAt, PEOPLE_SCALE, SHEETS, sheetFor, SURVIVOR } from "@/lib/stackstrike/people";
+import { stickMove } from "@/lib/stackstrike/stick";
+import { sensedEnemies } from "@/lib/stackstrike/vision";
 import { isHoundRound } from "@/lib/stackstrike/waves";
 
 /**
@@ -30,22 +31,22 @@ import { isHoundRound } from "@/lib/stackstrike/waves";
  * exist.
  *
  * Built for a phone held sideways, laid out like StackAcres: fixed controls in
- * the bottom corners. Left thumb: a move stick. Right thumb: an aim pad that
- * points the gun and its red laser sight. Drag to aim, let go to fire (along the
- * aim from just before the lift, since a thumb rolls as it leaves the glass);
- * slide back to the middle first to cancel. A tap aims where it lands and fires.
- * Resting a thumb on the pad never fires. Reload and the weapon button sit around it.
+ * the bottom corners. Left thumb: a move stick. Anywhere else but the
+ * left third is the trigger. Touch where you want to shoot and the gun fires from the player toward that
+ * spot; hold and slide to keep firing and aiming (an automatic gun sprays, any other fires once
+ * per tap). A thumb that lands on a zombie locks on to it. The reload and
+ * weapon buttons sit in the bottom right corner and win over a touch that lands on them.
  * There is no hide button: pressing into a corner is hiding. Desktop is the
  * same game with WASD, mouse, R and 1-3.
  *
- * The world is dark, lit only by a small glow round the player, the room they
- * stand in and the lamps. It plays like Call of Duty's zombies: rounds of
- * zombies come into the yard and tear the boards off the windows, and the
- * player shoots them, holds the use control to put the boards back, and spends
- * points on guns, ammo and a door. Power-ups drop and sit for a while. Zombies
- * within sensing range are drawn glowing green over the dark, through walls,
- * fading toward the edge of the range; near ones just off screen get an arrow
- * on the edge. The laser is draw-only.
+ * The world is an abandoned farm at dusk, in the open: grass, a fenced lot, a
+ * farmhouse and a barn, with people drawn as small pixel characters that face
+ * the way they are heading and are sorted by how far down the map they stand.
+ * It plays like Call of Duty's zombies: rounds of zombies come out of the country
+ * and tear the boards off the gaps in the fence, and the player shoots them,
+ * holds the use control to put the boards back, and spends points on guns, ammo
+ * and a gate. Power-ups drop and sit for a while. Zombies just off screen get an
+ * arrow on the edge.
  *
  * The canvas is drawn at device resolution, so every screen size below is in
  * device pixels: `u` is one CSS pixel's worth.
@@ -69,89 +70,82 @@ export interface SceneOptions {
 }
 
 const COLORS = {
-  void: 0x000000,
-  yard: 0x101812,
   wood: 0x8a5a2b,
   woodEdge: 0x2e1c0c,
-  floor: 0x24262a,
-  grid: 0x30333a,
-  wall: 0x4a4e57,
-  wallEdge: 0xa3a9b4,
-  shadow: 0x3fae8c,
-  player: 0xe6edf3,
-  playerHurt: 0xff5d5d,
   playerShot: 0xffe066,
-  enemyShot: 0xff5d5d,
-  beamTint: 0xffd98a,
-  laser: 0xff3b3b,
+  lock: 0xff3b3b,
   door: 0x4a3a22,
   doorEdge: 0xd9a441,
-  hud: "#e6edf3",
+  hud: "#f4f1e8",
 };
 
-const ENEMY_COLORS: Record<string, number> = { walker: 0x7fbf6a, runner: 0xc9d96a, bloater: 0xb7e05a, armored: 0x8fb4d8 };
-
 const ART = "/stackstrike/art";
-/** Every zombie is one grey drawing with its arms out (made from the guard art by scripts/stackstrike-zombies.py), tinted green; the kind changes the shade. */
-const ENEMY_TINT: Record<string, number> = { walker: 0x86d46a, runner: 0xcfe85a, bloater: 0xd2f06a, armored: 0xa9c7e6 };
+const WORLD_ART: PropArt[] = ["barn", "farmhouse", "workshop", "pine", "tree", "bush-a", "bush-b", "bush-c", "well", "shed", "bus", "tractor-left", "tractor-right", "stump"];
+/** What a zombie leaves where it falls. A bloater leaks something else. */
+const KILL_COLOR: Record<string, number> = { walker: 0x8f1d22, runner: 0x8f1d22, armored: 0x8f1d22, bloater: 0x9fb23a };
 const PICKUP_COLORS: Record<PickupKind, number> = { instakill: 0xff4d4d, nuke: 0xff9f43, double: 0xffe066, maxammo: 0x7ee787, carpenter: 0x63b3ff };
 const PICKUP_NAMES: Record<PickupKind, string> = { instakill: "INSTA-KILL", nuke: "KABOOM", double: "DOUBLE POINTS", maxammo: "MAX AMMO", carpenter: "CARPENTER" };
+const POINTER = 0xff6b5a;
 
-/** Leading upper arm, trigger upper arm, leading forearm, trigger forearm. Forearms end in a glove. */
-type ArmRig = Phaser.GameObjects.Image[];
-const ARM_TEXTURE_WIDTH = ARM_PX + 18;
+/** What is drawn in front of what: the ground, then marks lying on it, then everything standing up sorted by how far down the map it is, then effects. */
+const DEPTH = { ground: -1000, decals: -900, flat: -500, effects: 100000 };
+/** The grass tile and the fence are drawn at twice their pixel size, like the rest of the farm art. */
+const GROUND_SCALE = 2;
+const FENCE_SCALE = 2;
+/** A person's feet are this far below the middle of their body, which is where the hit circle is. */
+const FEET = 20;
+/** How thick a boarded gap is drawn, across the fence. */
+const PLANK_THICKNESS = 32;
+/** Pictures taller than this go see-through while someone stands behind them. */
+const TALL_PROP = 110;
+const ROOF_FADE = 0.4;
+/** How wide each picture's shadow is, as a share of the picture. */
+const SHADOW_SPREAD: Partial<Record<PropArt, number>> = { barn: 0.95, farmhouse: 0.95, workshop: 0.95, pine: 0.5, tree: 0.6, well: 0.8, bus: 0.95, "tractor-left": 0.95, "tractor-right": 0.95 };
+/** Multiplied over the whole screen: the low warm light of the end of the day. */
+const DUSK = 0xf2dcc0;
 
 interface EnemySprite {
   body: Phaser.GameObjects.Image;
-  arms: ArmRig;
   last: Point;
-  moving: boolean;
+  /** How far it has walked, which picks the step of its walk. */
+  walked: number;
 }
-const ENEMY_GLOW = 0x7dff6a;
 
-const DARKNESS = 0.95;
-/** The dark is drawn at this share of screen resolution and stretched back up: light is soft anyway, and it is a full-screen fill. */
-const DARK_SCALE = 0.5;
+interface Roof {
+  sprite: Phaser.GameObjects.Image;
+  box: { x: number; y: number; w: number; h: number };
+  /** Where its base meets the ground. */
+  base: number;
+}
 
 /** Sizes below are CSS pixels; multiply by `u` for the canvas. */
 const STICK_RADIUS = 54;
 /** How big the knob is drawn. Small and faint: the thumb is the control, the glass only hints where. */
 const KNOB_RADIUS = 15;
-/** The aim pad is a little bigger than the move stick: the same thumb travel turns the gun through a smaller angle. */
-const AIM_RADIUS = 70;
-/** A thumb landing within this many pad radii of a pad uses the pad; farther out it floats from where it landed. */
+/** How far the reload and weapon buttons sit above the bottom corner, so they clear the thumb. */
+const BUTTON_RISE = 70;
+/** A thumb landing within this many stick radii of the move stick's base uses the base; farther out it floats from where it landed. */
 const PAD_GRAB = 1.5;
-/** Thumb offsets inside this share of the pad radius are ignored, so a resting thumb does not wobble the gun. */
-const AIM_DEADZONE = 0.16;
-/** How quickly the gun settles on where the thumb points, per second. Higher is snappier, lower is smoother. */
-const AIM_SMOOTHING = 26;
-/** The thumb's own jitter is averaged out: this share of the way to the new position each step. */
-const THUMB_FILTER = 0.55;
+/** The move stick owns this share of the screen's width from the left. The rest fires. */
+const STICK_ZONE = 0.3;
+/** A thumb this close (CSS pixels) to the player on screen gives no direction, so the gun keeps its aim. */
+const AIM_MIN_REACH = 30;
+/** A touch this close (CSS pixels) to a zombie's edge counts as on it, since a thumb covers what it shoots at. */
+const LOCK_SLACK = 20;
+/** A locked thumb that slides this far (CSS pixels) lets go of its zombie. */
+const LOCK_BREAK = 28;
+/** How much of each step's change a zombie's measured speed takes up, so a shove does not read as a sprint. */
+const VELOCITY_BLEND = 0.25;
 const BUTTON_RADIUS = 30;
 /** The pause button is small to look at and generous to hit. */
 const PAUSE_RADIUS = 24;
 /** Buttons are drawn smaller than they are to touch. */
 const BUTTON_DRAW_RADIUS = 18;
-/** A thumb has to move this far (CSS pixels) from where it landed before it counts as a drag. */
-const DRAG_SLOP = 10;
-/** A touch on the aim pad this short, with no drag, is a tap: one shot. */
-const TAP_MS = 260;
-/** A tap keeps asking to fire this long, so the weapon's cooldown cannot swallow it. */
-const FIRE_BUFFER_SECONDS = 0.1;
 const MAX_FRAME_SECONDS = 0.1;
 const RESTART_LOCKOUT_MS = 700;
 /** World units the phone view fits top to bottom: a whole room, so everyone in it is on screen. */
-const PHONE_VIEW_HEIGHT = 500;
+const PHONE_VIEW_HEIGHT = 520;
 const CAMERA_FOLLOW_RATE = 12;
-/** How far the laser sight reaches, in world units. */
-const LASER_RANGE = 520;
-/** Floor of the room the player is in is lit this much, so the layout can be read. */
-const ROOM_LIGHT = 0.12;
-/** Rings a lamp's pool is drawn in, outermost first, each clearing a little more of the dark. */
-const LAMP_RINGS = [1, 0.8, 0.6, 0.4, 0.2];
-const LAMP_RING_ALPHA = 0.17;
-const LAMP_TINT: Record<LightTone, number> = { warm: 0xffc880, cool: 0x9db8ff, red: 0xff4a38, blue: 0x62c8ff };
-
 interface Particle {
   x: number;
   y: number;
@@ -163,26 +157,23 @@ interface Particle {
   size: number;
 }
 
-/** A thumb on the move stick or the aim pad. */
+/** A thumb on the move stick. */
 interface Pad {
   id: number;
   originX: number;
   originY: number;
   x: number;
   y: number;
-  /** The thumb's position with its jitter averaged out. This is what aims. */
-  fx: number;
-  fy: number;
-  downAt: number;
-  /** Where the thumb first landed. A tap is judged from here, not from the pad's centre. */
-  downX: number;
-  downY: number;
-  /** Moved well away from where it landed: it is aiming, not tapping. */
-  dragged: boolean;
   /** Started on the pad's fixed base, rather than floating from where it landed. */
   fixed: boolean;
-  /** Where the gun pointed over the last few frames, so a lift can fire from before the thumb rolled off. */
-  history: AimSample[];
+}
+
+/** A thumb off the move stick's side of the screen: the trigger. */
+interface FireTouch {
+  id: number;
+  x: number;
+  y: number;
+  lock: Lock | null;
 }
 
 interface Point {
@@ -199,7 +190,6 @@ interface Layout {
   height: number;
   insets: Insets;
   moveHome: Point;
-  aimHome: Point;
   pauseHome: Point;
   buttons: Record<ButtonName, Point>;
 }
@@ -221,7 +211,6 @@ export class StackStrikeScene extends Phaser.Scene {
     height: 0,
     insets: { top: 0, right: 0, bottom: 0, left: 0 },
     moveHome: { x: 0, y: 0 },
-    aimHome: { x: 0, y: 0 },
     pauseHome: { x: 0, y: 0 },
     buttons: { reload: { x: 0, y: 0 }, swap: { x: 0, y: 0 }, use: { x: 0, y: 0 } },
   };
@@ -232,26 +221,36 @@ export class StackStrikeScene extends Phaser.Scene {
   private worldLayer!: Phaser.GameObjects.Layer;
   private hudLayer!: Phaser.GameObjects.Layer;
   private hudCamera!: Phaser.Cameras.Scene2D.Camera;
+  /** What lies on the ground: blood and power-ups. */
   private world!: Phaser.GameObjects.Graphics;
-  private dark!: Phaser.GameObjects.RenderTexture;
-  private lightBrush!: Phaser.GameObjects.Graphics;
-  /** Enemies, drawn over the dark in world coordinates (it is moved and scaled to match the camera). */
-  private enemyGfx!: Phaser.GameObjects.Graphics;
-  /** Rings and marks, drawn over the zombies' sprites. */
-  private enemyTop!: Phaser.GameObjects.Graphics;
+  /** Flashes, bullets, sparks and health bars, over everything. */
+  private fx!: Phaser.GameObjects.Graphics;
+  private shadowGfx!: Phaser.GameObjects.Graphics;
   private playerSprite!: Phaser.GameObjects.Image;
   private playerGun!: Phaser.GameObjects.Image;
-  private playerArms!: ArmRig;
+  private playerFist!: Phaser.GameObjects.Image;
+  /** Where the player was last frame, and how far they have walked, for the step of their walk. */
+  private strideAt: Point | null = null;
+  private playerWalked = 0;
+  private roofs: Roof[] = [];
+  private boardGfx = new Map<string, Phaser.GameObjects.Graphics>();
+  private gateGfx = new Map<string, Phaser.GameObjects.Graphics>();
+  private barrelGfx = new Map<number, Phaser.GameObjects.Graphics>();
+  private buyBoards = new Map<string, Phaser.GameObjects.Graphics>();
+  private buyGuns = new Map<string, Phaser.GameObjects.Image>();
 
   private audio!: StackStrikeAudio;
   private muted = false;
   private playerSteps = new StepCounter(PLAYER_STRIDE);
+  private groaner = new Groaner();
   private lastPlayerPos: Point | null = null;
   private lastWeapon = 0;
   /** The names of the last sounds played, for tests. */
   private heard: string[] = [];
   private enemySprites = new Map<number, EnemySprite>();
-  private tint!: Phaser.GameObjects.Graphics;
+  /** The warm light of the end of the day, multiplied over the screen, and the dark edges. */
+  private dusk!: Phaser.GameObjects.Graphics;
+  private vignette!: Phaser.GameObjects.Image;
   private hud!: Phaser.GameObjects.Graphics;
   private healthText!: Phaser.GameObjects.Text;
   private statusText!: Phaser.GameObjects.Text;
@@ -260,13 +259,10 @@ export class StackStrikeScene extends Phaser.Scene {
   private promptText!: Phaser.GameObjects.Text;
   /** Prices hung over the wall guns and the door. */
   private priceTags: { text: Phaser.GameObjects.Text; id: string }[] = [];
-  /** The panels of the guns on the wall. */
-  private wallGuns: Phaser.GameObjects.Image[] = [];
   /** The thumb on the use button, if there is one. */
   private usePointer: number | null = null;
   /** A tap on the use button that was over before the next step ran. */
   private useQueued = false;
-  private doorsSeen = 0;
   private bannerText!: Phaser.GameObjects.Text;
   private buttonLabels!: Record<ButtonName, Phaser.GameObjects.Text>;
 
@@ -276,11 +272,14 @@ export class StackStrikeScene extends Phaser.Scene {
   /** What the use control would do right now, worked out once a frame. */
   private nearby: Interaction | null = null;
   private moveStick: Pad | null = null;
-  private aimPad: Pad | null = null;
-  /** Where the gun and the laser point. Stays where the thumb left it. */
+  private fireTouch: FireTouch | null = null;
+  /** A tap on the screen that was over before the next step ran. */
+  private fireTapped = false;
+  private trigger = newTrigger();
+  /** Where the gun points. Stays where the thumb left it. */
   private aimAngle = 0;
-  /** Seconds a tap on the aim pad still asks to fire. */
-  private fireBuffer = 0;
+  /** How fast each zombie is moving, measured between steps, so a shot can lead it. */
+  private motion = new Map<number, { x: number; y: number; vx: number; vy: number }>();
   private hint = { text: "", left: 0 };
   /** `?fps` in the address shows the frame rate, for checking a real phone. */
   private showFps = typeof window !== "undefined" && new URLSearchParams(window.location.search).has("fps");
@@ -292,11 +291,9 @@ export class StackStrikeScene extends Phaser.Scene {
   private popups: { text: Phaser.GameObjects.Text; x: number; y: number; life: number }[] = [];
   /** Who can be made out this frame, worked out once and shared by everything that draws zombies. */
   private sensed: { enemy: EnemyState; strength: number }[] = [];
-  /** Lamp light shapes. The lamps and walls never move, so each is cut once. */
-  /** Set when frames have been slow for a while: the scene then draws cheaper (fewer lamp rings and particles) for the rest of the session. */
+  /** Set when frames have been slow for a while: the scene then draws cheaper (fewer particles) for the rest of the session. */
   private lowQuality = false;
   private slowFor = 0;
-  private lampCache = new Map<Light, { rings: Point[][]; edge: Point[]; core: Point[] }>();
   private banner: { text: string; left: number; size?: number } = { text: "", left: 0 };
   private progress: Progress;
   /** What the run that just ended earned. Null while playing. */
@@ -316,56 +313,56 @@ export class StackStrikeScene extends Phaser.Scene {
   }
 
   preload(): void {
-    this.load.image("operative", `${ART}/operative.png`);
-    this.load.image("zombie", `${ART}/zombie.png`);
-    for (const kind of ["operative", "zombie"]) {
-      for (const part of ["upper", "fore"]) this.load.image(`arm-${kind}-${part}`, `${ART}/arm-${kind}-${part}.png`);
-    }
+    for (const name of SHEETS) this.load.spritesheet(`sheet-${name}`, `${ART}/people/${name}.png`, { frameWidth: FRAME, frameHeight: FRAME });
     for (const id of Object.keys(GUN_ART)) this.load.image(`gun-${id}`, `${ART}/gun-${id}.png`);
+    this.load.image("fist", `${ART}/fist.png`);
+    for (const art of WORLD_ART) this.load.image(`world-${art}`, `${ART}/world/${art}.png`);
+    for (const name of ["grass", "fence", "post", "mud-0", "mud-1", "mud-2"]) this.load.image(`world-${name}`, `${ART}/world/${name}.png`);
     StackStrikeAudio.preload(this);
   }
 
   create(): void {
     const arena = this.sim.arena;
-    this.cameras.main.setBackgroundColor(COLORS.void);
+    this.cameras.main.setBackgroundColor(0x233814);
     this.cam = { x: arena.playerSpawn.x, y: arena.playerSpawn.y };
 
     this.worldLayer = this.add.layer();
     this.hudLayer = this.add.layer();
     this.hudLayer.setDepth(100);
 
-    const floor = this.add.graphics();
-    this.drawArena(floor);
-    this.world = this.add.graphics();
-    this.playerSprite = this.add.image(0, 0, "operative");
-    this.playerArms = this.makeArms("operative");
-    this.playerGun = this.add.image(0, 0, "gun-pistol");
-    this.worldLayer.add([floor, this.world, this.playerSprite, ...this.playerArms, this.playerGun]);
-    // The guns hung on the wall, with their prices, and the price of the door.
-    for (const buy of arena.buys ?? []) {
-      const gun = this.add.image(buy.face.x, buy.face.y, `gun-${buy.weaponId}`).setScale(0.42).setAlpha(0.95);
-      this.wallGuns.push(gun);
-      this.worldLayer.add(gun);
-      this.addPriceTag(buy.id, buy.face.x, buy.face.y + (buy.face.y > arena.height / 2 ? -22 : 22) + (buy.face.x < 300 || buy.face.x > 1300 ? 0 : 0), String(buy.cost));
-    }
-    for (const door of arena.doors ?? []) {
-      const centre = rectCentre(door.rect);
-      this.addPriceTag(door.id, centre.x - 34, centre.y, String(door.cost));
+    // Pixel art is drawn with hard edges at any zoom.
+    for (const key of this.textures.getTextureKeys()) {
+      if (key.startsWith("sheet-") || key.startsWith("gun-") || key === "fist" || key.startsWith("world-")) this.textures.get(key).setFilter(Phaser.Textures.FilterMode.NEAREST);
     }
 
-    // Darkness first in the HUD layer so the controls draw on top of it.
-    // Origin at the corner: a render texture otherwise centres on its position.
-    this.dark = this.add
-      .renderTexture(0, 0, Math.ceil(this.scale.width * DARK_SCALE), Math.ceil(this.scale.height * DARK_SCALE))
-      .setOrigin(0, 0)
-      .setScale(1 / DARK_SCALE);
-    this.lightBrush = this.make.graphics({ x: 0, y: 0 }, false);
-    this.enemyGfx = this.add.graphics();
-    this.enemyTop = this.add.graphics();
-    this.tint = this.add.graphics();
+    this.world = this.add.graphics().setDepth(DEPTH.flat);
+    this.shadowGfx = this.add.graphics().setDepth(DEPTH.decals + 2);
+    this.fx = this.add.graphics().setDepth(DEPTH.effects);
+    this.worldLayer.add([this.world, this.shadowGfx, this.fx]);
+    this.buildWorld();
+    // The first draw of the first frame needs these to exist; they are placed every frame.
+    this.playerSprite = this.add.image(0, 0, `sheet-${SURVIVOR}`, 0).setOrigin(BODY_ORIGIN.x, BODY_ORIGIN.y);
+    this.playerGun = this.add.image(0, 0, "gun-pistol");
+    this.playerFist = this.add.image(0, 0, "fist");
+    this.worldLayer.add([this.playerSprite, this.playerGun, this.playerFist]);
+
+    this.dusk = this.add.graphics().setBlendMode(Phaser.BlendModes.MULTIPLY);
+    this.dusk.fillStyle(DUSK, 1);
+    this.dusk.fillRect(0, 0, 4096, 4096);
+    const vignette = this.textures.createCanvas("vignette", 256, 256);
+    if (vignette) {
+      const context = vignette.getContext();
+      const gradient = context.createRadialGradient(128, 128, 84, 128, 128, 182);
+      gradient.addColorStop(0, "rgba(8, 4, 16, 0)");
+      gradient.addColorStop(1, "rgba(8, 4, 16, 0.5)");
+      context.fillStyle = gradient;
+      context.fillRect(0, 0, 256, 256);
+      vignette.refresh();
+    }
+    this.vignette = this.add.image(0, 0, "vignette").setOrigin(0, 0);
     this.hud = this.add.graphics();
     const text = (): Phaser.GameObjects.Text =>
-      this.add.text(0, 0, "", { fontFamily: "system-ui, sans-serif", fontStyle: "bold", color: COLORS.hud });
+      this.add.text(0, 0, "", { fontFamily: "system-ui, sans-serif", fontStyle: "bold", color: COLORS.hud, stroke: "#000000", strokeThickness: 3 });
     this.healthText = text();
     this.statusText = text();
     this.weaponText = text().setOrigin(0.5, 1);
@@ -379,10 +376,8 @@ export class StackStrikeScene extends Phaser.Scene {
       use: text().setOrigin(0.5).setText("USE"),
     };
     this.hudLayer.add([
-      this.dark,
-      this.enemyGfx,
-      this.enemyTop,
-      this.tint,
+      this.dusk,
+      this.vignette,
       this.hud,
       this.healthText,
       this.statusText,
@@ -394,8 +389,7 @@ export class StackStrikeScene extends Phaser.Scene {
       ...Object.values(this.buttonLabels),
     ]);
 
-    // The HUD and the dark are drawn by their own camera at 1:1 so the world
-    // camera's zoom never scales them.
+    // The HUD is drawn by its own camera at 1:1 so the world camera's zoom never scales it.
     this.hudCamera = this.cameras.add(0, 0, this.scale.width, this.scale.height);
     this.cameras.main.ignore(this.hudLayer);
     this.hudCamera.ignore(this.worldLayer);
@@ -430,7 +424,7 @@ export class StackStrikeScene extends Phaser.Scene {
   private showFirstRunHint(): void {
     if (this.progress.runs > 0) return;
     this.banner = {
-      text: this.touch ? "LEFT THUMB MOVES · RIGHT THUMB AIMS, LET GO TO FIRE\nHOLD USE AT A WINDOW TO REBUILD IT" : "WASD MOVES · MOUSE AIMS · CLICK FIRES\nHOLD E AT A WINDOW TO REBUILD IT",
+      text: this.touch ? "LEFT THUMB MOVES · TOUCH THE MIDDLE OR RIGHT TO SHOOT THERE\nHOLD USE AT A WINDOW TO REBUILD IT" : "WASD MOVES · MOUSE AIMS · CLICK FIRES\nHOLD E AT A WINDOW TO REBUILD IT",
       left: 3,
       size: 16,
     };
@@ -449,7 +443,7 @@ export class StackStrikeScene extends Phaser.Scene {
     this.accumulator = 0;
     if (paused) {
       this.moveStick = null;
-      this.aimPad = null;
+      this.fireTouch = null;
     }
   }
 
@@ -461,8 +455,8 @@ export class StackStrikeScene extends Phaser.Scene {
     this.accumulator = 0;
     if (on) {
       this.moveStick = null;
-      this.aimPad = null;
-      this.fireBuffer = 0;
+      this.fireTouch = null;
+      this.trigger = newTrigger();
       this.drawHud();
     }
   }
@@ -473,11 +467,16 @@ export class StackStrikeScene extends Phaser.Scene {
     return { x: buttons[name].x / u, y: buttons[name].y / u };
   }
 
-  /** Where a pad's fixed base sits, in CSS pixels. For tests. */
-  padCentre(which: "move" | "aim"): Point {
-    const { moveHome, aimHome, u } = this.layoutNow;
-    const home = which === "move" ? moveHome : aimHome;
-    return { x: home.x / u, y: home.y / u };
+  /** Where the move stick's fixed base sits, in CSS pixels. For tests. */
+  moveStickCentre(): Point {
+    const { moveHome, u } = this.layoutNow;
+    return { x: moveHome.x / u, y: moveHome.y / u };
+  }
+
+  /** Where the player is on screen, in CSS pixels. A touch aims from here. For tests. */
+  playerScreenCentre(): Point {
+    const at = this.worldToScreen(this.sim.player.pos.x, this.sim.player.pos.y);
+    return { x: at.x / this.layoutNow.u, y: at.y / this.layoutNow.u };
   }
 
   update(_time: number, deltaMs: number): void {
@@ -495,7 +494,9 @@ export class StackStrikeScene extends Phaser.Scene {
       this.selectQueued = null;
       const before = this.sim.status;
       step(this.sim, input);
+      this.trackMotion();
       for (const event of this.sim.events) {
+        if (event.type === "shot") shotFired(this.trigger);
         this.react(event);
         this.hear(this.cueContext(), event);
       }
@@ -508,7 +509,6 @@ export class StackStrikeScene extends Phaser.Scene {
     }
 
     this.updateAudio(frame);
-    this.fireBuffer = Math.max(0, this.fireBuffer - frame);
     this.flash = Math.max(0, this.flash - frame);
     if (this.hint.left > 0) this.hint.left -= frame;
     this.updateParticles(frame);
@@ -516,10 +516,11 @@ export class StackStrikeScene extends Phaser.Scene {
     this.sensed = sensedEnemies(this.sim.player.pos, this.sim.enemies);
     this.nearby = this.sim.status === "playing" ? interactionFor(this.sim) : null;
     this.updatePopups(frame);
+    this.updateRoofs(frame);
+    this.drawBarricades();
+    this.syncBarrels();
     this.drawWorld();
-    this.drawDark();
-    this.drawEnemies();
-    this.syncEnemySprites();
+    this.syncPeople();
     this.drawHud();
     if (this.banner.left > 0) this.banner.left -= frame;
   }
@@ -556,6 +557,8 @@ export class StackStrikeScene extends Phaser.Scene {
     const moved = this.lastPlayerPos ? Math.hypot(player.pos.x - this.lastPlayerPos.x, player.pos.y - this.lastPlayerPos.y) : 0;
     this.lastPlayerPos = { x: player.pos.x, y: player.pos.y };
     if (playing && player.moving && this.playerSteps.advance(moved) > 0) this.playCues([playerStep(ctx.roll)]);
+
+    if (playing) this.playCues(this.groaner.update(frame, enemies, ctx));
 
     if (player.weaponIndex !== this.lastWeapon) {
       this.lastWeapon = player.weaponIndex;
@@ -618,86 +621,49 @@ export class StackStrikeScene extends Phaser.Scene {
         return;
       }
 
-      // A thumb near a pad's base uses the pad as drawn; one farther out floats from where it landed.
-      const { moveHome, aimHome, u } = this.layoutNow;
-      const left = pointer.x < this.scale.width / 2;
-      const home = left ? moveHome : aimHome;
-      const near = Math.hypot(pointer.x - home.x, pointer.y - home.y) <= (left ? STICK_RADIUS : AIM_RADIUS) * PAD_GRAB * u;
-      const pad: Pad = {
-        id: pointer.id,
-        originX: near ? home.x : pointer.x,
-        originY: near ? home.y : pointer.y,
-        x: pointer.x,
-        y: pointer.y,
-        fx: pointer.x,
-        fy: pointer.y,
-        downAt: this.time.now,
-        downX: pointer.x,
-        downY: pointer.y,
-        dragged: false,
-        fixed: near,
-        history: [],
-      };
-      if (left) {
-        if (!this.moveStick) this.moveStick = pad;
-      } else if (!this.aimPad) {
-        this.aimPad = pad;
-        // A tap on the pad aims where it landed, so a tap off-centre shoots that way.
-        this.aimFromPad(pad);
-        this.sampleThumb(pad, pointer);
+      // The left third is the move stick: a thumb near its base uses the base as drawn, one farther out floats from where it landed.
+      if (pointer.x < this.scale.width * STICK_ZONE) {
+        if (this.moveStick) return;
+        const { moveHome, u } = this.layoutNow;
+        const near = Math.hypot(pointer.x - moveHome.x, pointer.y - moveHome.y) <= STICK_RADIUS * PAD_GRAB * u;
+        this.moveStick = {
+          id: pointer.id,
+          originX: near ? moveHome.x : pointer.x,
+          originY: near ? moveHome.y : pointer.y,
+          x: pointer.x,
+          y: pointer.y,
+          fixed: near,
+        };
+        return;
+      }
+
+      // Everywhere else, the middle included, is the trigger, aimed at the touch.
+      if (!this.fireTouch) {
+        this.fireTouch = { id: pointer.id, x: pointer.x, y: pointer.y, lock: null };
+        // Aimed now, not on the next step: a quick tap can be over before one runs.
+        this.aimFromTouch(this.fireTouch);
+        this.fireTapped = true;
       }
     });
 
     this.input.on("pointermove", (pointer: Phaser.Input.Pointer) => {
-      for (const pad of [this.moveStick, this.aimPad]) {
-        if (pad?.id === pointer.id) {
-          pad.x = pointer.x;
-          pad.y = pointer.y;
-          // Judged here, not on the next step, so a flick that is over within a frame still counts as aiming.
-          if (Math.hypot(pad.x - pad.downX, pad.y - pad.downY) > DRAG_SLOP * this.layoutNow.u) pad.dragged = true;
-          if (pad === this.aimPad) this.sampleThumb(pad, pointer);
-        }
+      if (this.moveStick?.id === pointer.id) {
+        this.moveStick.x = pointer.x;
+        this.moveStick.y = pointer.y;
+      }
+      if (this.fireTouch?.id === pointer.id) {
+        this.fireTouch.x = pointer.x;
+        this.fireTouch.y = pointer.y;
       }
     });
 
     const release = (pointer: Phaser.Input.Pointer): void => {
       if (this.usePointer === pointer.id) this.usePointer = null;
       if (this.moveStick?.id === pointer.id) this.moveStick = null;
-      if (this.aimPad?.id === pointer.id) {
-        if (this.aimPad.dragged) {
-          // Letting go of an aimed thumb shoots, along the aim from just before the lift (the thumb
-          // rolls as it leaves the glass). Slid back to the middle, it is a cancel.
-          const end = this.padVector(this.aimPad, AIM_RADIUS);
-          const shot = releaseShot(this.aimPad.history, pointer.event?.timeStamp ?? performance.now(), {
-            angle: Math.atan2(end.y, end.x),
-            reach: Math.hypot(end.x, end.y),
-          });
-          if (shot) {
-            this.aimAngle = shot.angle;
-            this.fireBuffer = FIRE_BUFFER_SECONDS;
-          }
-        } else if (this.time.now - this.aimPad.downAt <= TAP_MS) {
-          // A quick touch that never dragged is a tap: fire once, where it landed.
-          this.fireBuffer = FIRE_BUFFER_SECONDS;
-        }
-        this.aimPad = null;
-      }
+      if (this.fireTouch?.id === pointer.id) this.fireTouch = null;
     };
     this.input.on("pointerup", release);
     this.input.on("pointerupoutside", release);
-  }
-
-  /**
-   * Remembers where the thumb was and when, stamped by the browser when the touch happened
-   * rather than when a frame got round to it, so a slow frame cannot smear the lift-off lookback.
-   */
-  private sampleThumb(pad: Pad, pointer: Phaser.Input.Pointer): void {
-    const vector = this.padVector(pad, AIM_RADIUS);
-    recordAim(pad.history, {
-      at: pointer.event?.timeStamp ?? performance.now(),
-      angle: Math.atan2(vector.y, vector.x),
-      reach: Math.hypot(vector.x, vector.y),
-    });
   }
 
   private pressButton(name: ButtonName, pointerId: number): void {
@@ -716,11 +682,11 @@ export class StackStrikeScene extends Phaser.Scene {
     }
   }
 
-  private padVector(pad: Pad | null, radiusCss: number = STICK_RADIUS, filtered = false): Point {
+  private padVector(pad: Pad | null): Point {
     if (!pad) return { x: 0, y: 0 };
-    const radius = radiusCss * this.layoutNow.u;
-    const dx = ((filtered ? pad.fx : pad.x) - pad.originX) / radius;
-    const dy = ((filtered ? pad.fy : pad.y) - pad.originY) / radius;
+    const radius = STICK_RADIUS * this.layoutNow.u;
+    const dx = (pad.x - pad.originX) / radius;
+    const dy = (pad.y - pad.originY) / radius;
     const length = Math.hypot(dx, dy);
     return length > 1 ? { x: dx / length, y: dy / length } : { x: dx, y: dy };
   }
@@ -729,32 +695,26 @@ export class StackStrikeScene extends Phaser.Scene {
   readInput(): PlayerInput {
     const key = (name: string): number => (this.keys?.[name]?.isDown ? 1 : 0);
     let move = { x: key("D") + key("RIGHT") - key("A") - key("LEFT"), y: key("S") + key("DOWN") - key("W") - key("UP") };
-    if (this.moveStick) move = this.padVector(this.moveStick);
+    if (this.moveStick) move = stickMove(this.padVector(this.moveStick));
 
     const player = this.sim.player;
-    let fire = this.fireBuffer > 0;
+    let held = this.fireTapped;
+    this.fireTapped = false;
 
-    if (this.aimPad) {
-      // The gun and the laser follow the thumb wherever it is on the pad, eased so a shaky thumb does not shake the gun.
-      this.aimPad.fx += (this.aimPad.x - this.aimPad.fx) * THUMB_FILTER;
-      this.aimPad.fy += (this.aimPad.y - this.aimPad.fy) * THUMB_FILTER;
-      this.aimFromPad(this.aimPad, false);
-      const slop = DRAG_SLOP * this.layoutNow.u;
-      if (Math.hypot(this.aimPad.x - this.aimPad.downX, this.aimPad.y - this.aimPad.downY) > slop) {
-        this.aimPad.dragged = true;
-      }
+    if (this.fireTouch) {
+      this.aimFromTouch(this.fireTouch);
+      held = true;
     } else if (!this.touch) {
       const pointer = this.input.mousePointer;
       const world = this.screenToWorld(pointer.x, pointer.y);
       this.aimAngle = Math.atan2(world.y - player.pos.y, world.x - player.pos.x);
-      fire = fire || pointer.leftButtonDown();
+      held = held || pointer.leftButtonDown();
     }
 
-    // A thumb that is nearly right is helped the rest of the way. The laser and the shot both use it.
-    const aim = this.assistedAim();
+    const fire = readTrigger(this.trigger, held, currentWeapon(this.sim).automatic, STEP_SECONDS);
     return {
       move,
-      aim,
+      aim: this.aimAngle,
       fire,
       reload: this.reloadQueued,
       interact: key("E") + key("F") > 0 || this.usePointer !== null || this.useQueued,
@@ -763,27 +723,52 @@ export class StackStrikeScene extends Phaser.Scene {
   }
 
   /**
-   * Turns the gun toward where the thumb is, unless it is on the pad's centre.
-   * `snap` jumps straight there (a tap), otherwise the gun eases round.
+   * Points the gun where the thumb is: at the zombie it is locked on to (led, since bullets take time to arrive),
+   * otherwise at the spot it is touching.
    */
-  private aimFromPad(pad: Pad, snap = true): void {
-    const vector = this.padVector(pad, AIM_RADIUS, !snap);
-    if (Math.hypot(vector.x, vector.y) <= AIM_DEADZONE) return;
-    const wanted = Math.atan2(vector.y, vector.x);
-    if (snap) {
-      this.aimAngle = wanted;
+  private aimFromTouch(touch: FireTouch): void {
+    const { player, walls } = this.sim;
+    const { u } = this.layoutNow;
+    const thumb = { x: touch.x, y: touch.y };
+    const targets = this.targets();
+    const over = targetUnder(this.screenToWorld(touch.x, touch.y), targets, (LOCK_SLACK * u) / this.zoom, player.pos, walls);
+    touch.lock = updateLock(touch.lock, thumb, over, targets, (target) => lineOfSight(player.pos, target.pos, walls), LOCK_BREAK * u);
+    const locked = touch.lock ? targets.find((target) => target.id === touch.lock?.id) : undefined;
+    if (locked) {
+      const at = leadPoint(player.pos, locked, currentWeapon(this.sim).projectileSpeed);
+      this.aimAngle = Math.atan2(at.y - player.pos.y, at.x - player.pos.x);
       return;
     }
-    const blend = 1 - Math.exp(-AIM_SMOOTHING * STEP_SECONDS);
-    this.aimAngle += angleDiff(this.aimAngle, wanted) * blend;
+    const me = this.worldToScreen(player.pos.x, player.pos.y);
+    this.aimAngle = aimToward(me, thumb, AIM_MIN_REACH * u, this.aimAngle);
   }
 
-  /** The thumb's aim, pulled onto a visible enemy that is nearly in the sights. */
-  private assistedAim(): number {
-    if (!this.touch) return this.aimAngle;
-    const { player, enemies } = this.sim;
-    const targets = enemies.map((enemy) => ({ pos: enemy.pos, radius: enemyDef(enemy.defId).radius }));
-    return assistAim(this.aimAngle, player.pos, targets, this.sim.walls, Math.min(currentWeapon(this.sim).range, LASER_RANGE));
+  /** Every zombie as aiming sees it. */
+  private targets(): Target[] {
+    return this.sim.enemies.map((enemy) => {
+      const seen = this.motion.get(enemy.id);
+      return { id: enemy.id, pos: enemy.pos, radius: enemyDef(enemy.defId).radius, vel: { x: seen?.vx ?? 0, y: seen?.vy ?? 0 } };
+    });
+  }
+
+  /** After a step: how far each zombie moved, as a speed, kept smooth. Zombies that are gone are forgotten. */
+  private trackMotion(): void {
+    const live = new Set<number>();
+    for (const enemy of this.sim.enemies) {
+      live.add(enemy.id);
+      const before = this.motion.get(enemy.id);
+      if (!before) {
+        this.motion.set(enemy.id, { x: enemy.pos.x, y: enemy.pos.y, vx: 0, vy: 0 });
+        continue;
+      }
+      const vx = (enemy.pos.x - before.x) / STEP_SECONDS;
+      const vy = (enemy.pos.y - before.y) / STEP_SECONDS;
+      before.vx += (vx - before.vx) * VELOCITY_BLEND;
+      before.vy += (vy - before.vy) * VELOCITY_BLEND;
+      before.x = enemy.pos.x;
+      before.y = enemy.pos.y;
+    }
+    for (const id of this.motion.keys()) if (!live.has(id)) this.motion.delete(id);
   }
 
   private cycleWeapon(direction: number): void {
@@ -810,20 +795,22 @@ export class StackStrikeScene extends Phaser.Scene {
 
   private restart(): void {
     this.sim = this.newRun();
-    for (const sprite of this.enemySprites.values()) {
-      sprite.body.destroy();
-      for (const arm of sprite.arms) arm.destroy();
-    }
+    for (const sprite of this.enemySprites.values()) sprite.body.destroy();
     this.enemySprites.clear();
+    for (const g of this.barrelGfx.values()) g.destroy();
+    this.barrelGfx.clear();
+    this.strideAt = null;
     this.result = null;
     this.audio.reset();
-    this.lampCache.clear();
-    this.doorsSeen = 0;
+    this.groaner.reset();
     this.playerSteps.reset();
     this.lastPlayerPos = null;
     this.lastWeapon = this.sim.player.weaponIndex;
     this.aimAngle = 0;
-    this.fireBuffer = 0;
+    this.fireTouch = null;
+    this.fireTapped = false;
+    this.trigger = newTrigger();
+    this.motion.clear();
     this.usePointer = null;
     this.useQueued = false;
     this.hint.left = 0;
@@ -894,7 +881,7 @@ export class StackStrikeScene extends Phaser.Scene {
         this.burst(event.pos.x, event.pos.y, 3, 0x9fb0c8, 80, 0.2);
         break;
       case "kill": {
-        const color = ENEMY_COLORS[event.defId] ?? 0x7fbf6a;
+        const color = KILL_COLOR[event.defId] ?? 0x8f1d22;
         this.burst(event.pos.x, event.pos.y, 12, color, 200, 0.5);
         const def = enemyDef(event.defId);
         this.addSplat(event.pos.x, event.pos.y, def.radius * 1.2, color, 0.3, 7);
@@ -1041,22 +1028,21 @@ export class StackStrikeScene extends Phaser.Scene {
       height,
       insets,
       moveHome: { x: insets.left + 100 * u, y: padY },
-      aimHome: { x: right - 104 * u, y: padY },
       pauseHome: { x: right - 22 * u, y: insets.top + 86 * u },
       buttons: {
-        reload: { x: right - 46 * u, y: padY - (AIM_RADIUS + 46) * u },
-        swap: { x: right - 130 * u, y: padY - (AIM_RADIUS + 50) * u },
-        use: { x: right - 130 * u, y: padY - (AIM_RADIUS + 50) * u - 74 * u },
+        reload: { x: right - 46 * u, y: padY - (BUTTON_RISE + 46) * u },
+        swap: { x: right - 130 * u, y: padY - (BUTTON_RISE + 50) * u },
+        use: { x: right - 130 * u, y: padY - (BUTTON_RISE + 50) * u - 74 * u },
       },
     };
 
     this.hudCamera.setSize(width, height);
-    this.dark.resize(Math.ceil(width * DARK_SCALE), Math.ceil(height * DARK_SCALE));
+    this.vignette.setDisplaySize(width, height);
 
     // A phone shows about one room, so everyone in it is on screen; a desktop window shows more.
     const zoom = this.touch
       ? Phaser.Math.Clamp(height / PHONE_VIEW_HEIGHT, 0.6 * u, 3 * u)
-      : Phaser.Math.Clamp(Math.min(width / 1200, height / 700), 0.45 * u, 2 * u);
+      : Phaser.Math.Clamp(Math.min(width / 1500, height / 880), 0.4 * u, 2 * u);
     this.cameras.main.setZoom(zoom);
 
     const small = Math.round(15 * u);
@@ -1074,113 +1060,188 @@ export class StackStrikeScene extends Phaser.Scene {
 
   /* ------------------------------------------------------------------ draw */
 
-  private drawArena(g: Phaser.GameObjects.Graphics): void {
+  /** Everything that never changes: the ground, the fence, the farm, the signs on the walls and the shadows under them. */
+  private buildWorld(): void {
     const arena = this.sim.arena;
-    // The yard outside, then the floor of each room on top of it, and under any door so it has a floor once it is gone.
-    g.fillStyle(COLORS.yard, 1);
-    g.fillRect(0, 0, arena.width, arena.height);
-    g.fillStyle(COLORS.floor, 1);
-    for (const room of arena.rooms) g.fillRect(room.rect.x, room.rect.y, room.rect.w, room.rect.h);
-    for (const door of arena.doors ?? []) g.fillRect(door.rect.x, door.rect.y, door.rect.w, door.rect.h);
-    g.lineStyle(1, COLORS.grid, 0.8);
-    for (let x = 0; x <= arena.width; x += 64) g.lineBetween(x, 0, x, arena.height);
-    for (let y = 0; y <= arena.height; y += 64) g.lineBetween(0, y, arena.width, y);
+    const fences = arena.fences ?? [];
+    const place = <T extends Phaser.GameObjects.GameObject>(object: T): T => {
+      this.worldLayer.add(object);
+      return object;
+    };
 
-    for (const wall of arena.walls) {
-      g.fillStyle(COLORS.wall, 1);
-      g.lineStyle(2, COLORS.wallEdge, 1);
-      if (isDisc(wall)) {
-        g.fillCircle(wall.x, wall.y, wall.r);
-        g.strokeCircle(wall.x, wall.y, wall.r);
-      } else if (isPoly(wall)) {
-        g.fillPoints(wall.points, true);
-        g.strokePoints(wall.points, true);
-      } else {
-        g.fillRect(wall.x, wall.y, wall.w, wall.h);
-        g.strokeRect(wall.x, wall.y, wall.w, wall.h);
-      }
+    place(this.add.tileSprite(0, 0, arena.width, arena.height, "world-grass").setOrigin(0, 0).setTileScale(GROUND_SCALE).setDepth(DEPTH.ground));
+
+    // The country outside the fence is duller than the lot.
+    if (fences.length > 0) {
+      const left = Math.min(...fences.map((rect) => rect.x));
+      const top = Math.min(...fences.map((rect) => rect.y));
+      const right = Math.max(...fences.map((rect) => rect.x + rect.w));
+      const bottom = Math.max(...fences.map((rect) => rect.y + rect.h));
+      const outside = place(this.add.graphics().setDepth(DEPTH.ground + 1));
+      outside.fillStyle(0x1d2a0e, 0.28);
+      outside.fillRect(0, 0, arena.width, top);
+      outside.fillRect(0, bottom, arena.width, arena.height - bottom);
+      outside.fillRect(0, top, left, bottom - top);
+      outside.fillRect(right, top, arena.width - right, bottom - top);
     }
 
+    // Trampled earth where the crowd stands at each gap.
+    (arena.barricades ?? []).forEach((barricade, index) => {
+      const centre = rectCentre(barricade.rect);
+      place(this.add.image(centre.x + barricade.normal.x * 70, centre.y + barricade.normal.y * 70, `world-mud-${index % 3}`).setScale(1.5).setDepth(DEPTH.decals));
+    });
+
+    // The farm, each picture standing on its base, and its shadow on the grass.
+    const shadows = place(this.add.graphics().setDepth(DEPTH.decals + 1));
+    shadows.fillStyle(0x000000, 0.24);
+    for (const prop of arena.props) {
+      const source = this.textures.get(`world-${prop.art}`).getSourceImage();
+      const width = source.width * prop.scale;
+      const height = source.height * prop.scale;
+      const spread = SHADOW_SPREAD[prop.art] ?? 0.8;
+      shadows.fillEllipse(prop.x + width * 0.08, prop.y - 3, width * spread, Math.max(10, width * 0.17));
+      const sprite = place(this.add.image(prop.x, prop.y, `world-${prop.art}`).setOrigin(0.5, 1).setScale(prop.scale).setDepth(prop.y));
+      if (height > TALL_PROP) this.roofs.push({ sprite, box: { x: prop.x - width / 2, y: prop.y - height, w: width, h: height }, base: prop.y });
+    }
+
+    for (const rect of fences) this.buildFence(rect, place);
+
+    // The wooden gate, planks for each window, and the sign hung on the wall for each gun.
+    for (const barricade of arena.barricades ?? []) {
+      const horizontal = barricade.rect.w >= barricade.rect.h;
+      const depth = horizontal ? barricade.rect.y + barricade.rect.h + 3 : barricade.rect.y + barricade.rect.h / 2;
+      this.boardGfx.set(barricade.id, place(this.add.graphics().setDepth(depth)));
+    }
+    for (const door of arena.doors ?? []) {
+      this.gateGfx.set(door.id, place(this.add.graphics().setDepth(door.rect.y + door.rect.h / 2)));
+      const centre = rectCentre(door.rect);
+      this.addPriceTag(door.id, centre.x, centre.y - 52, String(door.cost));
+    }
+    for (const buy of arena.buys ?? []) {
+      // Over the building it hangs on, which is sorted at the foot of its wall.
+      const depth = buy.face.y + 40;
+      const board = place(this.add.graphics().setDepth(depth));
+      board.fillStyle(0x1b2820, 0.94);
+      board.fillRoundedRect(buy.face.x - 40, buy.face.y - 20, 80, 40, 5);
+      board.lineStyle(2, 0xd9a441, 1);
+      board.strokeRoundedRect(buy.face.x - 40, buy.face.y - 20, 80, 40, 5);
+      this.buyBoards.set(buy.id, board);
+      const art = GUN_ART[buy.weaponId];
+      const gun = place(this.add.image(buy.face.x, buy.face.y - 5, `gun-${buy.weaponId}`).setScale(Math.min(2, 60 / (art?.w ?? 30))).setDepth(depth + 0.1));
+      this.buyGuns.set(buy.id, gun);
+      this.addPriceTag(buy.id, buy.face.x, buy.face.y + 12, String(buy.cost));
+    }
   }
 
-  /** A price hung in the world, over a wall gun or a door. */
+  /** One run of fence: a row of the fence picture when it runs across the screen, posts and two rails when it runs down it. */
+  private buildFence(rect: Rect, place: <T extends Phaser.GameObjects.GameObject>(object: T) => T): void {
+    if (rect.w >= rect.h) {
+      const count = Math.max(1, Math.round(rect.w / (32 * FENCE_SCALE)));
+      const width = rect.w / count;
+      for (let n = 0; n < count; n += 1) {
+        place(this.add.image(rect.x + n * width, rect.y + rect.h + 3, "world-fence").setOrigin(0, 1).setDisplaySize(width, 16 * FENCE_SCALE).setDepth(rect.y + rect.h + 3));
+      }
+      return;
+    }
+    const count = Math.max(1, Math.round(rect.h / 52));
+    const step = rect.h / count;
+    const x = rect.x + rect.w / 2;
+    for (let n = 0; n <= count; n += 1) {
+      const y = rect.y + n * step;
+      place(this.add.image(x, y, "world-post").setOrigin(0.5, 1).setScale(FENCE_SCALE).setDepth(y + 0.1));
+      if (n === 0) continue;
+      for (const lift of [9, 21]) {
+        place(this.add.rectangle(x, y - step / 2 - lift, 9, step, 0x8a5a2b).setStrokeStyle(1, 0x2e1c0c).setDepth(y));
+      }
+    }
+  }
+
+  /** A price hung in the world, over a wall gun or a gate. */
   private addPriceTag(id: string, x: number, y: number, label: string): void {
     const text = this.add
-      .text(x, y, label, { fontFamily: "system-ui, sans-serif", fontStyle: "bold", fontSize: "11px", color: "#ffd98a", stroke: "#000000", strokeThickness: 3 })
-      .setOrigin(0.5);
+      .text(x, y, label, { fontFamily: "system-ui, sans-serif", fontStyle: "bold", fontSize: "12px", color: "#ffd98a", stroke: "#000000", strokeThickness: 3 })
+      .setOrigin(0.5)
+      .setDepth(DEPTH.effects - 1);
     this.priceTags.push({ text, id });
     this.worldLayer.add(text);
   }
 
-  /**
-   * Boards on every window (a few angled, as nailed by hand, and none where a zombie has torn them off), the door
-   * while it is shut, and a bar over a window being rebuilt.
-   */
-  private drawDoorsAndWindows(g: Phaser.GameObjects.Graphics): void {
+  /** Planks across every gap (a few crooked, as nailed by hand, none where a zombie has torn them off), the gate while it is shut, and a bar over a window being rebuilt. */
+  private drawBarricades(): void {
     const { arena, barricades } = this.sim;
     for (const barricade of arena.barricades ?? []) {
+      const g = this.boardGfx.get(barricade.id);
+      if (!g) continue;
+      g.clear();
       const { rect } = barricade;
       const boards = boardsAt(this.sim, barricade.id);
       const horizontal = rect.w >= rect.h;
-      // The opening itself is dark; boards cross it, side to side along the wall.
-      g.fillStyle(0x07090b, 1);
-      g.fillRect(rect.x, rect.y, rect.w, rect.h);
-      const slots = BARRICADE.boards;
-      const thickness = horizontal ? rect.h : rect.w;
-      const slot = thickness / slots;
+      const slot = PLANK_THICKNESS / BARRICADE.boards;
+      const centre = rectCentre(rect);
       for (let n = 0; n < boards; n += 1) {
-        // A little crooked, the same way every frame.
-        const skew = (((n * 7 + rect.x + rect.y) % 5) - 2) * 0.9;
+        const skew = (((n * 7 + rect.x + rect.y) % 5) - 2) * 0.8;
         g.fillStyle(COLORS.wood, 1);
         g.lineStyle(1, COLORS.woodEdge, 1);
         if (horizontal) {
-          const y = rect.y + n * slot + 0.5;
-          g.fillRect(rect.x + 2, y + skew * 0.3, rect.w - 4, slot - 1);
-          g.strokeRect(rect.x + 2, y + skew * 0.3, rect.w - 4, slot - 1);
+          const y = rect.y + rect.h - PLANK_THICKNESS + 3 + n * slot;
+          g.fillRect(rect.x + 1, y + skew * 0.3, rect.w - 2, slot - 0.8);
+          g.strokeRect(rect.x + 1, y + skew * 0.3, rect.w - 2, slot - 0.8);
         } else {
-          const x = rect.x + n * slot + 0.5;
-          g.fillRect(x + skew * 0.3, rect.y + 2, slot - 1, rect.h - 4);
-          g.strokeRect(x + skew * 0.3, rect.y + 2, slot - 1, rect.h - 4);
+          const x = centre.x - PLANK_THICKNESS / 2 + n * slot;
+          g.fillRect(x + skew * 0.3, rect.y - 8, slot - 0.8, rect.h);
+          g.strokeRect(x + skew * 0.3, rect.y - 8, slot - 0.8, rect.h);
         }
       }
       const entry = barricades.find((candidate) => candidate.id === barricade.id);
       if (entry && entry.fix > 0) {
-        const centre = rectCentre(rect);
-        const w = 44;
-        const y = centre.y + (horizontal ? (barricade.normal.y < 0 ? 24 : -24) : 0);
-        const x = centre.x + (horizontal ? 0 : barricade.normal.x < 0 ? 24 : -24);
-        g.fillStyle(0x000000, 0.6);
-        g.fillRect(x - w / 2, y - 3, w, 6);
+        const w = 56;
+        const y = centre.y + (horizontal ? (barricade.normal.y < 0 ? 30 : -30) : 0);
+        const x = centre.x + (horizontal ? 0 : barricade.normal.x < 0 ? 30 : -30);
+        g.fillStyle(0x000000, 0.65);
+        g.fillRect(x - w / 2, y - 4, w, 8);
         g.fillStyle(0xffd98a, 1);
-        g.fillRect(x - w / 2, y - 3, w * (entry.fix / BARRICADE.fixSeconds), 6);
+        g.fillRect(x - w / 2, y - 4, w * (entry.fix / BARRICADE.fixSeconds), 8);
       }
     }
     for (const door of arena.doors ?? []) {
       const open = this.sim.doorsOpen.includes(door.id);
-      const tag = this.priceTags.find((entry) => entry.id === door.id);
-      tag?.text.setVisible(!open);
+      this.priceTags.find((entry) => entry.id === door.id)?.text.setVisible(!open);
+      const g = this.gateGfx.get(door.id);
+      if (!g) continue;
+      g.clear();
       if (open) continue;
       const { rect } = door;
+      const x = rect.x + rect.w / 2;
+      // A gate: two posts, a rail between them top and bottom, and a brace across.
       g.fillStyle(COLORS.door, 1);
-      g.fillRect(rect.x, rect.y, rect.w, rect.h);
+      g.fillRect(x - 5, rect.y - 6, 10, rect.h);
       g.lineStyle(2, COLORS.doorEdge, 0.9);
-      g.strokeRect(rect.x, rect.y, rect.w, rect.h);
-      // Planks nailed across it, in an X.
+      g.strokeRect(x - 5, rect.y - 6, 10, rect.h);
       g.lineStyle(4, COLORS.wood, 1);
-      g.lineBetween(rect.x, rect.y + 6, rect.x + rect.w, rect.y + rect.h - 6);
-      g.lineBetween(rect.x + rect.w, rect.y + 6, rect.x, rect.y + rect.h - 6);
+      g.lineBetween(x - 8, rect.y + 2, x + 8, rect.y + rect.h - 12);
+      g.lineBetween(x + 8, rect.y + 2, x - 8, rect.y + rect.h - 12);
     }
-    // A gun on the wall shows its price only while it is in a room the player can get to.
+    // A wall gun's sign is bright while it is in a half of the lot the player can reach, and dim while it is behind the gate.
     for (const buy of arena.buys ?? []) {
       const here = roomOpen(this.sim, buy.room);
       this.priceTags.find((entry) => entry.id === buy.id)?.text.setVisible(here);
-      g.fillStyle(0x000000, here ? 0.35 : 0.15);
-      g.fillRect(buy.face.x - 30, buy.face.y - 13, 60, 26);
-      g.lineStyle(1.5, 0xffffff, here ? 0.55 : 0.2);
-      g.strokeRect(buy.face.x - 30, buy.face.y - 13, 60, 26);
+      this.buyBoards.get(buy.id)?.setAlpha(here ? 1 : 0.45);
+      this.buyGuns.get(buy.id)?.setAlpha(here ? 1 : 0.4);
     }
   }
 
+  /** The pictures that are tall enough to hide someone go see-through while anyone stands behind them. */
+  private updateRoofs(frame: number): void {
+    const behind = [this.sim.player.pos, ...this.sim.enemies.map((enemy) => enemy.pos)];
+    for (const roof of this.roofs) {
+      const { x, y, w } = roof.box;
+      const hiding = behind.some((at) => at.x > x - 12 && at.x < x + w + 12 && at.y - 34 > y && at.y + FEET < roof.base + 2);
+      const target = hiding ? ROOF_FADE : 1;
+      roof.sprite.setAlpha(roof.sprite.alpha + (target - roof.sprite.alpha) * Math.min(1, 10 * frame));
+    }
+  }
+
+  /** What lies on the ground (blood, the power-ups waiting to be picked up), then what flies and flashes over everything. */
   private drawWorld(): void {
     const g = this.world;
     const { projectiles, player } = this.sim;
@@ -1193,204 +1254,68 @@ export class StackStrikeScene extends Phaser.Scene {
       g.fillCircle(splat.x + splat.r * 0.7, splat.y - splat.r * 0.3, splat.r * 0.45);
       g.fillCircle(splat.x - splat.r * 0.5, splat.y + splat.r * 0.6, splat.r * 0.35);
     }
-    this.drawDoorsAndWindows(g);
-    for (const barrel of this.sim.barrels) {
-      const { x, y } = barrel.pos;
-      g.fillStyle(0x000000, 0.35);
-      g.fillCircle(x + 2, y + 3, BARRELS.radius);
-      g.fillStyle(0xc4532a, 1);
-      g.fillCircle(x, y, BARRELS.radius);
-      g.lineStyle(2, 0x3a1608, 1);
-      g.strokeCircle(x, y, BARRELS.radius);
-      g.fillStyle(0xe8793a, 1);
-      g.fillCircle(x, y, BARRELS.radius * 0.62);
-      g.fillStyle(0xffd23f, 1);
-      g.fillRect(x - 2, y - 6, 4, 8);
-      g.fillCircle(x, y + 6, 2);
-    }
+    this.drawPickups(g);
 
-    this.drawPlayerSprite();
+    const fx = this.fx;
+    fx.clear();
     if (this.flash > 0 && this.sim.status === "playing") {
-      const { player: shooter } = this.sim;
-      const tip = { x: shooter.pos.x + Math.cos(shooter.aim) * (shooter.radius + 30), y: shooter.pos.y + Math.sin(shooter.aim) * (shooter.radius + 30) };
-      g.fillStyle(0xfff1a8, Math.min(1, this.flash / 0.03) * 0.9);
-      g.fillCircle(tip.x, tip.y, 7);
-      g.fillStyle(0xffffff, 0.9);
-      g.fillCircle(tip.x, tip.y, 3.5);
+      const tip = muzzleAt(player.pos, player.aim, currentWeapon(this.sim).id);
+      fx.fillStyle(0xfff1a8, Math.min(1, this.flash / 0.03) * 0.9);
+      fx.fillCircle(tip.x, tip.y, 7);
+      fx.fillStyle(0xffffff, 0.9);
+      fx.fillCircle(tip.x, tip.y, 3.5);
     }
-    // A faint ring round the player, red while Insta-Kill lasts.
-    const insta = this.sim.instaLeft > 0;
-    g.lineStyle(insta ? 3 : 2, insta ? PICKUP_COLORS.instakill : 0xffffff, insta ? 0.5 + 0.35 * Math.sin(this.time.now / 110) ** 2 : 0.12);
-    g.strokeCircle(player.pos.x, player.pos.y, player.radius + (insta ? 11 : 9));
+    // While Insta-Kill lasts a red ring pulses round the player.
+    if (this.sim.instaLeft > 0) {
+      fx.lineStyle(3, PICKUP_COLORS.instakill, 0.5 + 0.35 * Math.sin(this.time.now / 110) ** 2);
+      fx.strokeCircle(player.pos.x, player.pos.y + 6, player.radius + 11);
+    }
 
-    // Bullets are bright whatever the light, so they can be followed.
     for (const shot of projectiles) {
       const tail = 0.025;
-      g.lineStyle(2.5, COLORS.playerShot, 1);
-      g.lineBetween(shot.pos.x - shot.vel.x * tail, shot.pos.y - shot.vel.y * tail, shot.pos.x, shot.pos.y);
+      fx.lineStyle(2.5, COLORS.playerShot, 1);
+      fx.lineBetween(shot.pos.x - shot.vel.x * tail, shot.pos.y - shot.vel.y * tail, shot.pos.x, shot.pos.y);
     }
 
     for (const particle of this.particles) {
-      g.fillStyle(particle.color, particle.life / particle.max);
-      g.fillRect(particle.x - particle.size / 2, particle.y - particle.size / 2, particle.size, particle.size);
+      fx.fillStyle(particle.color, particle.life / particle.max);
+      fx.fillRect(particle.x - particle.size / 2, particle.y - particle.size / 2, particle.size, particle.size);
     }
-  }
 
-  /** The four arm pieces for one character, hidden until posed. */
-  private makeArms(kind: "operative" | "zombie"): ArmRig {
-    return [`${kind}-upper`, `${kind}-upper`, `${kind}-fore`, `${kind}-fore`].map((name) =>
-      this.add.image(0, 0, `arm-${name}`).setOrigin(9 / ARM_TEXTURE_WIDTH, 0.5),
-    );
-  }
-
-  /**
-   * Stretches the arms from the shoulders to the hands. `centre` and `scale` are in whatever space the
-   * sprites are drawn in (world, or screen for guards). The shoulders turn with the body, the hands with the aim.
-   */
-  private poseArms(arms: ArmRig, centre: Point, bodyAngle: number, aim: number, scale: number, hands: { lead: BodyPt; rear: BodyPt }): void {
-    const sides = [
-      ["lead", -1],
-      ["rear", 1],
-    ] as const;
-    sides.forEach(([side, outward], index) => {
-      const pose = solveArm(SHOULDERS[side], hands[side], outward);
-      const shoulder = bodyToWorld(centre, bodyAngle, scale, pose.shoulder);
-      const elbow = bodyToWorld(centre, bodyAngle, scale, pose.elbow);
-      const hand = bodyToWorld(centre, aim, scale, pose.hand);
-      const upper = segmentBetween(shoulder, elbow, ARM_PX * scale);
-      const fore = segmentBetween(elbow, hand, ARM_PX * scale);
-      arms[index].setVisible(true).setPosition(upper.x, upper.y).setRotation(upper.rotation).setScale(scale * upper.stretch, scale);
-      arms[2 + index].setVisible(true).setPosition(fore.x, fore.y).setRotation(fore.rotation).setScale(scale * fore.stretch, scale);
-    });
-  }
-
-  /** The operative from above, turned to where the gun points, with both hands on the gun. */
-  private drawPlayerSprite(): void {
-    const { player } = this.sim;
-    const sway = walkSway(this.time.now / 1000, player.moving);
-    const scale = pixelScale(player.radius);
-    // The chaingun has no drawing of its own: it is the SMG, held the same way.
-    const gunId = GUN_ART[this.currentGunId()] ? this.currentGunId() : "smg";
-    const art = GUN_ART[gunId];
-    const hands = handOffset(player.aim, player.radius, art.hold);
-    const alpha = 1;
-    this.playerSprite.setPosition(player.pos.x, player.pos.y).setRotation(player.aim + sway).setScale(scale).setAlpha(alpha);
-    this.poseArms(this.playerArms, player.pos, player.aim + sway, player.aim, scale, handsOnGun(art));
-    for (const part of [this.playerSprite, ...this.playerArms]) {
-      part.setAlpha(alpha);
-      if (player.hurt > 0) part.setTintFill(0xff8080);
-      else part.clearTint();
-    }
-    this.placeGun(this.playerGun, gunId, { x: player.pos.x + hands.x, y: player.pos.y + hands.y }, player.aim, scale, alpha);
-  }
-
-  private currentGunId(): string {
-    return currentWeapon(this.sim).id;
-  }
-
-  /** Pins a gun's grip to the hands and turns it to the aim. Left-facing guns are flipped so the top stays up. */
-  private placeGun(gun: Phaser.GameObjects.Image, id: string, at: Point, aim: number, scale: number, alpha: number): void {
-    const art = GUN_ART[id];
-    if (!art) {
-      gun.setVisible(false);
-      return;
-    }
-    gun
-      .setVisible(true)
-      .setTexture(`gun-${id}`)
-      .setOrigin(art.grip.x / art.w, art.grip.y / art.h)
-      .setPosition(at.x, at.y)
-      .setRotation(aim)
-      .setScale(scale)
-      .setFlipY(Math.cos(aim) < 0)
-      .setAlpha(alpha);
-  }
-
-  /**
-   * One sprite per zombie that can be made out: the guard's drawing tinted green,
-   * arms out in front, shuffling a little as it walks. They sit over the dark in
-   * screen space, like the glows beneath them.
-   */
-  private syncEnemySprites(): void {
-    const zoom = this.zoom;
-    const seconds = this.time.now / 1000;
-    const visible = new Map<number, number>();
-    for (const { enemy, strength } of this.sensed) visible.set(enemy.id, strength);
-
+    // A bloater's burst, while it is near enough to matter; a brute's health.
     for (const enemy of this.sim.enemies) {
-      let sprite = this.enemySprites.get(enemy.id);
-      if (!sprite) {
-        const body = this.add.image(0, 0, "zombie");
-        const arms = this.makeArms("zombie");
-        const at = this.hudLayer.getIndex(this.enemyTop);
-        this.hudLayer.addAt(body, at);
-        arms.forEach((arm, index) => this.hudLayer.addAt(arm, at + 1 + index));
-        sprite = { body, arms, last: { ...enemy.pos }, moving: false };
-        this.enemySprites.set(enemy.id, sprite);
-      }
-      const fade = visible.get(enemy.id);
-      if (fade === undefined) {
-        sprite.body.setVisible(false);
-        for (const arm of sprite.arms) arm.setVisible(false);
-        sprite.last = { ...enemy.pos };
-        continue;
-      }
       const def = enemyDef(enemy.defId);
-      const moved = Math.hypot(enemy.pos.x - sprite.last.x, enemy.pos.y - sprite.last.y) > 0.05;
-      sprite.moving = moved;
-      sprite.last = { ...enemy.pos };
-      const sway = walkSway(seconds + enemy.id * 0.37, moved) * 1.6;
-      const scale = pixelScale(def.radius) * zoom;
-      const at = this.worldToScreen(enemy.pos.x, enemy.pos.y);
-      const bodyAngle = enemy.facing + sway;
-      sprite.body.setVisible(true).setPosition(at.x, at.y).setRotation(bodyAngle).setScale(scale).setAlpha(fade);
-      this.poseArms(sprite.arms, at, bodyAngle, enemy.facing, scale, FISTS);
-      const tint = ENEMY_TINT[enemy.defId] ?? 0x9fd18a;
-      for (const part of [sprite.body, ...sprite.arms]) {
-        part.setAlpha(fade);
-        if (enemy.hurt > 0) part.setTintFill(0xffffff);
-        else part.setTint(tint);
+      const { x, y } = enemy.pos;
+      if (def.burst && Math.hypot(x - player.pos.x, y - player.pos.y) < def.burst.radius * 3) {
+        fx.lineStyle(2, 0xd2f06a, 0.25 + 0.2 * (0.5 + 0.5 * Math.sin(this.time.now / 220)));
+        fx.strokeCircle(x, y, def.burst.radius);
       }
-    }
-
-    const alive = new Set(this.sim.enemies.map((enemy) => enemy.id));
-    for (const [id, sprite] of this.enemySprites) {
-      if (alive.has(id)) continue;
-      sprite.body.destroy();
-      for (const arm of sprite.arms) arm.destroy();
-      this.enemySprites.delete(id);
+      if ((def.id === "armored" || enemy.maxHealth >= 900) && enemy.health < enemy.maxHealth) {
+        const w = def.radius * 2.4;
+        const top = y - def.radius - 34;
+        fx.fillStyle(0x000000, 0.7);
+        fx.fillRect(x - w / 2 - 1, top, w + 2, 6);
+        fx.fillStyle(0xff6b6b, 1);
+        fx.fillRect(x - w / 2, top + 1, w * (enemy.health / enemy.maxHealth), 4);
+      }
     }
   }
 
-  /**
-   * Every zombie within sensing range glows green over the dark, and the pickups
-   * on the floor glow in their own colour, so the player is never guessing where
-   * things are. A brute carries a health bar, since it takes a lot of shooting.
-   */
-  private drawEnemies(): void {
-    const g = this.enemyGfx;
-    const { pickups, barrels, player } = this.sim;
-    const { width, height } = this.layoutNow;
-    const zoom = this.zoom;
-    const top = this.enemyTop;
-    for (const layer of [g, top]) layer.setPosition(width / 2 - this.cam.x * zoom, height / 2 - this.cam.y * zoom).setScale(zoom);
-    g.clear();
-    top.clear();
+  /** The power-ups on the ground, each in its own colour with a ring for how long it has left. */
+  private drawPickups(g: Phaser.GameObjects.Graphics): void {
     const pulse = 0.5 + 0.5 * Math.sin(this.time.now / 220);
-
-    for (const pickup of pickups) {
+    for (const pickup of this.sim.pickups) {
       // Sits for a while, then blinks, faster as it runs out.
       if (pickup.left < 8 && Math.floor(pickup.left * (pickup.left < 3 ? 8 : 4)) % 2 === 0) continue;
       const color = PICKUP_COLORS[pickup.kind];
       const { x, y } = pickup.pos;
-      g.fillStyle(color, 0.1 + 0.1 * pulse);
+      g.fillStyle(color, 0.16 + 0.12 * pulse);
       g.fillCircle(x, y, PICKUPS.radius * 2.2);
       g.fillStyle(color, 0.95);
       g.fillCircle(x, y, PICKUPS.radius * 0.7);
-      g.lineStyle(2, 0xffffff, 0.8);
+      g.lineStyle(2, 0xffffff, 0.9);
       g.strokeCircle(x, y, PICKUPS.radius * 0.7);
-      // How long it has left, as a ring.
-      g.lineStyle(3, 0xffffff, 0.7);
+      g.lineStyle(3, 0xffffff, 0.8);
       g.beginPath();
       g.arc(x, y, PICKUPS.radius * 0.95, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0.02, pickup.left / PICKUPS.life), false);
       g.strokePath();
@@ -1424,165 +1349,123 @@ export class StackStrikeScene extends Phaser.Scene {
         g.fillCircle(x + r * 0.6, y, r * 0.15);
       }
     }
-
-    // A barrel in the dark is easy to miss and easy to wreck, so it glows warning-orange when it is near.
-    for (const barrel of barrels) {
-      const away = Math.hypot(barrel.pos.x - player.pos.x, barrel.pos.y - player.pos.y);
-      if (away > SENSE.range) continue;
-      g.fillStyle(0xff8a3d, 0.08 + 0.06 * pulse);
-      g.fillCircle(barrel.pos.x, barrel.pos.y, BARRELS.radius * 2.6);
-      g.lineStyle(2, 0xffb36b, 0.55);
-      g.strokeCircle(barrel.pos.x, barrel.pos.y, BARRELS.radius + 4);
-    }
-
-    for (const { enemy, strength: fade } of this.sensed) {
-      const def = enemyDef(enemy.defId);
-      const { x, y } = enemy.pos;
-      for (const [scale, alpha] of [
-        [2.4, 0.1],
-        [1.5, 0.2],
-      ] as const) {
-        g.fillStyle(ENEMY_GLOW, alpha * fade);
-        g.fillCircle(x, y, def.radius * scale);
-      }
-      g.lineStyle(2, ENEMY_GLOW, 0.8 * fade);
-      g.strokeCircle(x, y, def.radius + 1);
-      if (def.burst && Math.hypot(x - player.pos.x, y - player.pos.y) < def.burst.radius * 3) {
-        // How far its burst reaches, drawn while it is near enough to matter.
-        g.lineStyle(2, 0xd2f06a, (0.25 + 0.2 * pulse) * fade);
-        g.strokeCircle(x, y, def.burst.radius);
-      }
-      if (def.armor < 1) {
-        // Riot gear: a steel ring that says shots will not all count.
-        g.lineStyle(3, 0xa9c7e6, 0.95 * fade);
-        g.strokeCircle(x, y, def.radius + 4);
-      }
-      if ((def.id === "armored" || enemy.maxHealth >= 900) && enemy.health < enemy.maxHealth) {
-        const w = def.radius * 2;
-        top.fillStyle(0x000000, 0.7);
-        top.fillRect(x - w / 2 - 1, y - def.radius - 12, w + 2, 6);
-        top.fillStyle(0xff6b6b, 1);
-        top.fillRect(x - w / 2, y - def.radius - 11, w * (enemy.health / enemy.maxHealth), 4);
-      }
-    }
   }
 
-  /** Blacks the screen out, then erases the lamps, the room the player is in and the glow around them. */
-  private drawDark(): void {
-    const { player, arena } = this.sim;
-    const dark = this.dark;
-    dark.clear();
-    dark.fill(COLORS.void, DARKNESS);
-
-    const erase = (poly: Point[], alpha: number): void => {
-      const screen = poly.map((p) => {
-        const at = this.worldToScreen(p.x, p.y);
-        return { x: at.x * DARK_SCALE, y: at.y * DARK_SCALE };
-      });
-      this.lightBrush.clear();
-      this.lightBrush.fillStyle(0xffffff, alpha);
-      this.lightBrush.fillPoints(screen, true);
-      dark.erase(this.lightBrush);
-    };
-
-    this.tint.clear();
-
-    // The room you are standing in is dimly lit, so you can read the layout. Rooms you are not in stay black.
-    const here = roomAt(arena, player.pos);
-    if (here) {
-      const { x, y, w, h } = here.rect;
-      erase(
-        [
-          { x, y },
-          { x: x + w, y },
-          { x: x + w, y: y + h },
-          { x, y: y + h },
-        ],
-        ROOM_LIGHT,
-      );
-    }
-
-    this.drawLamps(erase);
-
-    // The glow keeps the area right around the player readable.
-    const glow = glowPolygon(player.pos, this.sim.walls);
-    erase(glow, 0.85);
-    erase(glowPolygon(player.pos, this.sim.walls, PLAYER_GLOW.radius * 0.5), 0.9);
-
-    this.drawLaser();
-  }
-
-  /**
-   * Every lamp that is on screen: its pool clears the dark in rings that stop at walls, and a faint tint
-   * on top shows its colour. The sim's `lightAt` uses the same lamps, so the dark you see is the dark you can hide in.
-   */
-  private drawLamps(erase: (poly: Point[], alpha: number) => void): void {
-    const { arena, walls } = this.sim;
-    // A door opening changes where the light reaches.
-    if (this.sim.doorsOpen.length !== this.doorsSeen) {
-      this.doorsSeen = this.sim.doorsOpen.length;
-      this.lampCache.clear();
-    }
-    const reach = Math.hypot(this.scale.width, this.scale.height) / (2 * this.zoom);
-    for (const light of arena.lights) {
-      if (Math.hypot(light.pos.x - this.cam.x, light.pos.y - this.cam.y) > reach + light.radius) continue;
-      let shapes = this.lampCache.get(light);
-      if (!shapes) {
-        shapes = {
-          rings: LAMP_RINGS.map((ring) => glowPolygon(light.pos, walls, light.radius * ring, 40)),
-          edge: glowPolygon(light.pos, walls, light.radius, 40),
-          core: glowPolygon(light.pos, walls, light.radius * 0.45, 32),
-        };
-        this.lampCache.set(light, shapes);
+  /** The barrels stand up, so each is drawn at its own depth: people walk in front of one and behind it. */
+  private syncBarrels(): void {
+    const live = new Set<number>();
+    for (const barrel of this.sim.barrels) {
+      live.add(barrel.id);
+      let g = this.barrelGfx.get(barrel.id);
+      if (!g) {
+        g = this.add.graphics();
+        this.worldLayer.add(g);
+        this.barrelGfx.set(barrel.id, g);
+        const { x, y } = barrel.pos;
+        g.fillStyle(0x000000, 0.28);
+        g.fillEllipse(x + 2, y + 12, BARRELS.radius * 2.2, BARRELS.radius * 0.8);
+        g.fillStyle(0x8c3a1c, 1);
+        g.fillRect(x - BARRELS.radius + 1, y - 12, BARRELS.radius * 2 - 2, 24);
+        g.fillEllipse(x, y + 12, BARRELS.radius * 2 - 2, 10);
+        g.fillStyle(0xc4532a, 1);
+        g.fillRect(x - BARRELS.radius + 3, y - 12, BARRELS.radius * 2 - 6, 22);
+        g.fillStyle(0xe8793a, 1);
+        g.fillEllipse(x, y - 12, BARRELS.radius * 2 - 2, 11);
+        g.lineStyle(2, 0x3a1608, 1);
+        g.strokeEllipse(x, y - 12, BARRELS.radius * 2 - 2, 11);
+        g.lineBetween(x - BARRELS.radius + 1, y - 12, x - BARRELS.radius + 1, y + 12);
+        g.lineBetween(x + BARRELS.radius - 1, y - 12, x + BARRELS.radius - 1, y + 12);
+        g.fillStyle(0xffd23f, 1);
+        g.fillRect(x - 2, y - 4, 4, 7);
+        g.fillCircle(x, y + 7, 2);
+        g.setDepth(y + 12);
       }
-      if (this.lowQuality) {
-        // Half the rings, each twice as strong, and no colour wash: the pool looks much the same for far less work.
-        shapes.rings.forEach((ring, index) => {
-          if (index % 2 === 0) erase(ring, LAMP_RING_ALPHA * 2);
-        });
-        continue;
-      }
-      for (const ring of shapes.rings) erase(ring, LAMP_RING_ALPHA);
-      this.tint.fillStyle(LAMP_TINT[light.tone], 0.07);
-      this.tint.fillPoints(shapes.edge.map((p) => this.worldToScreen(p.x, p.y)), true);
-      this.tint.fillPoints(shapes.core.map((p) => this.worldToScreen(p.x, p.y)), true);
+    }
+    for (const [id, g] of this.barrelGfx) {
+      if (live.has(id)) continue;
+      g.destroy();
+      this.barrelGfx.delete(id);
     }
   }
 
   /**
-   * A laser sight, so the player can see where a shot will go on a dark map.
-   * It is drawn over the darkness and only on this screen: the sim never reads
-   * it, so no enemy can see it. Stops at the first wall.
+   * The survivor and every zombie: a picture of a person facing the nearest of four ways, walking when they
+   * move. Each is sorted by how far down the map it stands, so whoever is lower is drawn in front. The gun
+   * is a small drawing held in the hands, turned to the exact aim.
    */
-  private drawLaser(): void {
-    const { player } = this.sim;
-    if (this.sim.status !== "playing") return;
-    const reach = Math.min(currentWeapon(this.sim).range, LASER_RANGE);
-    const from = {
-      x: player.pos.x + Math.cos(player.aim) * (player.radius + 4),
-      y: player.pos.y + Math.sin(player.aim) * (player.radius + 4),
-    };
-    const far = { x: player.pos.x + Math.cos(player.aim) * reach, y: player.pos.y + Math.sin(player.aim) * reach };
-    let nearest = 1;
-    for (const wall of this.sim.walls) {
-      const t = segmentWallHit(from, far, wall);
-      if (t !== null && t < nearest) nearest = t;
-    }
-    const end = { x: from.x + (far.x - from.x) * nearest, y: from.y + (far.y - from.y) * nearest };
+  private syncPeople(): void {
+    const { player, enemies } = this.sim;
+    const shadows = this.shadowGfx;
+    shadows.clear();
+    shadows.fillStyle(0x000000, 0.3);
 
-    const { u } = this.layoutNow;
-    const a = this.worldToScreen(from.x, from.y);
-    const b = this.worldToScreen(end.x, end.y);
-    const g = this.tint;
-    // Brightest at the gun, fading toward the far end, in three steps.
-    for (let n = 0; n < 3; n += 1) {
-      const t0 = n / 3;
-      const t1 = (n + 1) / 3;
-      g.lineStyle(1.6 * u, COLORS.laser, 0.8 - n * 0.22);
-      g.lineBetween(a.x + (b.x - a.x) * t0, a.y + (b.y - a.y) * t0, a.x + (b.x - a.x) * t1, a.y + (b.y - a.y) * t1);
+    const moved = this.strideAt ? Math.hypot(player.pos.x - this.strideAt.x, player.pos.y - this.strideAt.y) : 0;
+    this.strideAt = { x: player.pos.x, y: player.pos.y };
+    this.playerWalked += moved;
+    const depth = player.pos.y + FEET;
+    this.playerSprite
+      .setFrame(frameFor(facingFor(player.aim), this.playerWalked, player.moving))
+      .setPosition(player.pos.x, player.pos.y)
+      .setScale(PEOPLE_SCALE)
+      .setDepth(depth);
+    if (player.hurt > 0) this.playerSprite.setTintFill(0xff8080);
+    else this.playerSprite.clearTint();
+    shadows.fillEllipse(player.pos.x, player.pos.y + FEET - 2, 30, 11);
+
+    const gunId = GUN_ART[this.currentGunId()] ? this.currentGunId() : "smg";
+    const art = GUN_ART[gunId];
+    const hand = handAt(player.aim);
+    this.playerGun
+      .setTexture(`gun-${gunId}`)
+      .setOrigin(art.grip.x / art.w, art.grip.y / art.h)
+      .setPosition(player.pos.x + hand.x, player.pos.y + hand.y)
+      .setRotation(player.aim)
+      .setScale(GUN_SCALE)
+      .setFlipY(Math.cos(player.aim) < 0)
+      .setDepth(depth + 0.5);
+    if (player.hurt > 0) this.playerGun.setTintFill(0xff8080);
+    else this.playerGun.clearTint();
+    // The fist closes over the grip, so the gun is held and not stuck on.
+    this.playerFist
+      .setPosition(player.pos.x + hand.x, player.pos.y + hand.y)
+      .setScale(PEOPLE_SCALE)
+      .setDepth(depth + 0.6);
+    if (player.hurt > 0) this.playerFist.setTintFill(0xff8080);
+    else this.playerFist.clearTint();
+
+    for (const enemy of enemies) {
+      let sprite = this.enemySprites.get(enemy.id);
+      if (!sprite) {
+        const body = this.add.image(0, 0, `sheet-${sheetFor(enemy.defId, enemy.id)}`, 0).setOrigin(BODY_ORIGIN.x, BODY_ORIGIN.y);
+        this.worldLayer.add(body);
+        sprite = { body, last: { ...enemy.pos }, walked: enemy.id * 13 };
+        this.enemySprites.set(enemy.id, sprite);
+      }
+      const step = Math.hypot(enemy.pos.x - sprite.last.x, enemy.pos.y - sprite.last.y);
+      sprite.last = { ...enemy.pos };
+      sprite.walked += step;
+      const scale = LOOKS[enemy.defId]?.scale ?? PEOPLE_SCALE;
+      sprite.body
+        .setFrame(frameFor(facingFor(enemy.facing), sprite.walked, step > 0.05 && !enemy.breaching))
+        .setPosition(enemy.pos.x, enemy.pos.y)
+        .setScale(scale)
+        .setDepth(enemy.pos.y + FEET * (scale / PEOPLE_SCALE));
+      if (enemy.hurt > 0) sprite.body.setTintFill(0xffffff);
+      else if (enemy.defId === "bloater") sprite.body.setTint(0xe2ffb4);
+      else sprite.body.clearTint();
+      shadows.fillEllipse(enemy.pos.x, enemy.pos.y + FEET * (scale / PEOPLE_SCALE) - 2, 30 * (scale / PEOPLE_SCALE), 11 * (scale / PEOPLE_SCALE));
     }
-    g.fillStyle(COLORS.laser, nearest < 1 ? 0.95 : 0.5);
-    g.fillCircle(b.x, b.y, (nearest < 1 ? 3 : 2) * u);
+
+    const alive = new Set(enemies.map((enemy) => enemy.id));
+    for (const [id, sprite] of this.enemySprites) {
+      if (alive.has(id)) continue;
+      sprite.body.destroy();
+      this.enemySprites.delete(id);
+    }
+  }
+
+  private currentGunId(): string {
+    return currentWeapon(this.sim).id;
   }
 
   private drawHud(): void {
@@ -1668,15 +1551,12 @@ export class StackStrikeScene extends Phaser.Scene {
     for (const label of Object.values(this.buttonLabels)) label.setVisible(showControls);
     if (!showControls) return;
 
-    this.drawPad(g, this.layoutNow.moveHome, this.moveStick?.fixed ? this.moveStick : null, "move");
-    this.drawPad(g, this.layoutNow.aimHome, this.aimPad?.fixed ? this.aimPad : null, "aim");
+    this.drawPad(g, this.layoutNow.moveHome, this.moveStick?.fixed ? this.moveStick : null);
     // A thumb that landed off the base gets its own floating pad.
     if (this.moveStick && !this.moveStick.fixed) {
-      this.drawPad(g, { x: this.moveStick.originX, y: this.moveStick.originY }, this.moveStick, "move");
+      this.drawPad(g, { x: this.moveStick.originX, y: this.moveStick.originY }, this.moveStick);
     }
-    if (this.aimPad && !this.aimPad.fixed) {
-      this.drawPad(g, { x: this.aimPad.originX, y: this.aimPad.originY }, this.aimPad, "aim");
-    }
+    this.drawTouch(g);
 
     const canSwap = this.sim.player.weaponIds.length > 1;
     this.buttonLabels.swap.setText(weapon.name.toUpperCase()).setVisible(canSwap);
@@ -1779,31 +1659,39 @@ export class StackStrikeScene extends Phaser.Scene {
       );
     };
 
-    for (const { enemy, strength } of this.sensed) point(enemy.pos, ENEMY_GLOW, 0.85 * strength);
+    for (const { enemy, strength } of this.sensed) point(enemy.pos, POINTER, 0.85 * strength);
     for (const pickup of this.sim.pickups) point(pickup.pos, PICKUP_COLORS[pickup.kind], 0.9);
   }
 
-  /**
-   * A pad's base ring and knob, kept faint so the map shows through. Idle, it is a
-   * thin ring and a dot; held, it brightens. The aim dot rests toward where the gun points.
-   */
-  private drawPad(g: Phaser.GameObjects.Graphics, home: Point, pad: Pad | null, kind: "move" | "aim"): void {
+  /** The move stick's base ring and knob, kept faint so the map shows through. Idle, it is a thin ring and a dot; held, it brightens. */
+  private drawPad(g: Phaser.GameObjects.Graphics, home: Point, pad: Pad | null): void {
     const { u } = this.layoutNow;
     const held = pad !== null;
-    const radius = kind === "aim" ? AIM_RADIUS : STICK_RADIUS;
-    const rest = kind === "aim" ? { x: Math.cos(this.aimAngle) * 0.5, y: Math.sin(this.aimAngle) * 0.5 } : { x: 0, y: 0 };
-    const vector = held ? this.padVector(pad, radius) : rest;
+    const vector = this.padVector(pad);
     g.lineStyle(1.5 * u, 0xffffff, held ? 0.4 : 0.16);
-    g.strokeCircle(home.x, home.y, radius * u);
+    g.strokeCircle(home.x, home.y, STICK_RADIUS * u);
 
-    const kx = home.x + vector.x * radius * u;
-    const ky = home.y + vector.y * radius * u;
-    const tint = kind === "aim" ? COLORS.laser : 0xffffff;
-    g.fillStyle(tint, held ? 0.5 : 0.22);
+    const kx = home.x + vector.x * STICK_RADIUS * u;
+    const ky = home.y + vector.y * STICK_RADIUS * u;
+    g.fillStyle(0xffffff, held ? 0.5 : 0.22);
     g.fillCircle(kx, ky, (held ? KNOB_RADIUS : KNOB_RADIUS * 0.45) * u);
     if (held) {
       g.lineStyle(1.5 * u, 0xffffff, 0.6);
       g.strokeCircle(kx, ky, KNOB_RADIUS * u);
     }
+  }
+
+  /** A faint ring under the firing thumb, and a red one round the zombie it is locked on to. */
+  private drawTouch(g: Phaser.GameObjects.Graphics): void {
+    const touch = this.fireTouch;
+    if (!touch) return;
+    const { u } = this.layoutNow;
+    g.lineStyle(1.5 * u, 0xffffff, 0.3);
+    g.strokeCircle(touch.x, touch.y, KNOB_RADIUS * u);
+    const locked = touch.lock ? this.sim.enemies.find((enemy) => enemy.id === touch.lock?.id) : undefined;
+    if (!locked) return;
+    const at = this.worldToScreen(locked.pos.x, locked.pos.y);
+    g.lineStyle(2 * u, COLORS.lock, 0.85);
+    g.strokeCircle(at.x, at.y, enemyDef(locked.defId).radius * this.zoom + 5 * u);
   }
 }

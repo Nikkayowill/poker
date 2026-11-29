@@ -339,14 +339,14 @@ export function StackStrikeGame() {
 }
 
 const HOW_TO_TOUCH = [
-  "Left thumb moves. Right thumb: drag to aim the red laser, let go to fire.",
+  "Left thumb moves. Touch the middle or right of the screen to shoot there. Hold to keep firing and slide to turn. A touch on a zombie locks on to it.",
   "Zombies come into the yard and tear the boards off the windows. Stand at a window and hold USE to put the boards back: 10 points each.",
   "Points buy things. Walk up to a gun on the wall and tap USE to buy it (or its ammo). The boarded door opens the east room. You carry two guns.",
   "Zombies drop power-ups that only sit for a while. Walk over them: Insta-Kill, Double Points, Max Ammo, Carpenter (fixes every window) and Kaboom (kills them all).",
   "Hold out as many rounds as you can. Your health comes back if you stay out of reach.",
 ];
 const HOW_TO_DESKTOP = [
-  "WASD moves, the mouse aims the red laser, click fires, R reloads, 1-2 or the wheel swaps guns.",
+  "WASD moves, the mouse aims, click fires (hold for automatic guns), R reloads, 1-2 or the wheel swaps guns.",
   "Zombies come into the yard and tear the boards off the windows. Stand at a window and hold E to put the boards back: 10 points each.",
   "Points buy things. Walk up to a gun on the wall and press E to buy it (or its ammo). The boarded door opens the east room. You carry two guns.",
   "Zombies drop power-ups that only sit for a while. Walk over them: Insta-Kill, Double Points, Max Ammo, Carpenter (fixes every window) and Kaboom (kills them all).",

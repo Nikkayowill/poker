@@ -19,9 +19,20 @@ A little compression and a short low thump are added under each shot (see `punch
 
 ## Music
 
-[Electric City](https://opengameart.org/content/electric-city) by glitchart, CC0. Two loops of one theme:
-part 1 ("relaxed, exploring, stealth") is `music-stealth.mp3`, part 2 ("combat, action") is `music-hunted.mp3`.
-Both are leveled with ffmpeg `loudnorm` (hunted is louder on purpose) and encoded as 112 kbps MP3.
+[Post-Apocalyptic Morning, Afternoon and Night](https://opengameart.org/content/post-apocalyptic-morning-afternoon-and-night) by MintoDog, CC0.
+The morning track is the calm one between rounds (`music-calm.mp3`) and the night track plays while zombies are alive
+(`music-fight.mp3`). Both are bar-aligned loops, leveled with ffmpeg `loudnorm` (the fight track is louder on purpose)
+and encoded as 112 kbps MP3.
+
+## The dead
+
+[Zombies Sound Pack](https://opengameart.org/content/zombies-sound-pack) by artisticdude, CC0, and
+[Zomby sfx pack](https://opengameart.org/content/zomby-sfx-pack) by saturn91, CC0. The voices are sorted by length and
+attack into idle groans (`zombie-groan-*`), snarls when one bites or tears a board (`zombie-snarl-*`), cries when shot
+(`zombie-pain-*`) and a last breath (`zombie-die-*`). The game pitches them by zombie size.
+
+Made in code, so nothing to credit: the planks (`plank-knock-*`, `plank-crack-*`), the round stings (`round-start`,
+`round-end`) and the wind and crickets loop (`ambient-night`). `scripts/stackdead-audio.py` builds all of the above.
 
 ## Footsteps, hits and menu sounds
 

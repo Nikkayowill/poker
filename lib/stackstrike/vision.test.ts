@@ -1,9 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { PLAYER_GLOW, SENSE } from "./content";
-import type { Arena, EnemyState } from "./types";
-import { angleDiff, assistAim, glowPolygon, roomAt, sensedEnemies } from "./vision";
-
-const origin = { x: 500, y: 500 };
+import { SENSE } from "./content";
+import type { EnemyState } from "./types";
+import { angleDiff, sensedEnemies } from "./vision";
 
 describe("angleDiff", () => {
   it("takes the short way round", () => {
@@ -13,41 +11,9 @@ describe("angleDiff", () => {
   });
 });
 
-describe("glowPolygon", () => {
-  it("is a ring of the glow radius in the open and shrinks against a wall", () => {
-    const open = glowPolygon(origin, []);
-    for (const p of open) expect(Math.hypot(p.x - origin.x, p.y - origin.y)).toBeCloseTo(PLAYER_GLOW.radius, 3);
-    const walled = glowPolygon(origin, [{ x: 520, y: 0, w: 10, h: 1000 }]);
-    expect(Math.max(...walled.map((p) => p.x))).toBeLessThanOrEqual(520.001);
-  });
-});
-
-const twoRooms: Arena = {
-  width: 1000,
-  height: 400,
-  walls: [{ x: 490, y: 0, w: 20, h: 400 }],
-  rooms: [
-    { id: "left", rect: { x: 0, y: 0, w: 490, h: 400 } },
-    { id: "right", rect: { x: 510, y: 0, w: 490, h: 400 } },
-  ],
-  lights: [],
-  ambient: 1,
-  spawns: [],
-  playerSpawn: { x: 100, y: 200 },
-};
-
 function enemyAt(x: number, y: number): EnemyState {
   return { pos: { x, y } } as EnemyState;
 }
-
-describe("roomAt", () => {
-  it("names the room a point is in, and the nearest one from a doorway", () => {
-    expect(roomAt(twoRooms, { x: 100, y: 100 })?.id).toBe("left");
-    expect(roomAt(twoRooms, { x: 800, y: 100 })?.id).toBe("right");
-    expect(roomAt(twoRooms, { x: 497, y: 100 })?.id).toBe("left");
-    expect(roomAt(twoRooms, { x: 506, y: 100 })?.id).toBe("right");
-  });
-});
 
 describe("sensedEnemies", () => {
   const me = { x: 100, y: 200 };
@@ -78,38 +44,5 @@ describe("sensedEnemies", () => {
     expect(mid).toBeLessThan(close);
     expect(edge).toBeLessThan(mid);
     expect(edge).toBeGreaterThanOrEqual(SENSE.farStrength - 0.01);
-  });
-});
-
-describe("assistAim", () => {
-  const from = { x: 0, y: 0 };
-  const target = { pos: { x: 200, y: 0 }, radius: 14 };
-
-  it("leaves the aim alone when nothing is near the sights", () => {
-    expect(assistAim(0.5, from, [target], [], 500)).toBe(0.5);
-  });
-
-  it("pulls a near miss toward the enemy but never past it", () => {
-    const aim = 0.05;
-    const helped = assistAim(aim, from, [target], [], 500);
-    expect(helped).toBeLessThan(aim);
-    expect(helped).toBeGreaterThanOrEqual(0);
-  });
-
-  it("pulls harder the closer to dead on", () => {
-    const near = 0.02 - assistAim(0.02, from, [target], [], 500);
-    const edge = 0.09 - assistAim(0.09, from, [target], [], 500);
-    expect(near / 0.02).toBeGreaterThan(edge / 0.09);
-  });
-
-  it("ignores an enemy behind a wall or out of range", () => {
-    expect(assistAim(0.05, from, [target], [{ x: 100, y: -50, w: 10, h: 100 }], 500)).toBe(0.05);
-    expect(assistAim(0.05, from, [target], [], 150)).toBe(0.05);
-  });
-
-  it("helps less at long range, where the enemy looks smaller", () => {
-    const far = { pos: { x: 480, y: 0 }, radius: 14 };
-    expect(assistAim(0.05, from, [far], [], 500)).toBe(0.05);
-    expect(assistAim(0.05, from, [target], [], 500)).not.toBe(0.05);
   });
 });

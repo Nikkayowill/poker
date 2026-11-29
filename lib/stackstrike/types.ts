@@ -24,8 +24,13 @@ export interface WeaponDefinition {
   /** Spare rounds carried beyond the magazine. */
   reserve: number;
   reloadDuration: number;
-  /** Total cone width in radians. */
+  /**
+   * Total cone width in radians once the trigger has been held a few shots. A single-pellet gun's
+   * first shot goes exactly where it is aimed; a shotgun always throws its full cone.
+   */
   spread: number;
+  /** Fires on its own while the trigger is held. Otherwise one shot per tap. */
+  automatic: boolean;
   /** Projectiles per shot. */
   pellets: number;
 }
@@ -104,13 +109,15 @@ export interface Poly {
 /** Anything solid: blocks bullets, sight and light, and walkers go round it. */
 export type Wall = Block | Disc | Poly;
 
-export type LightTone = "warm" | "cool" | "red" | "blue";
+/** The pictures the farmstead is dressed with. Each is a file in public/stackstrike/art/world. */
+export type PropArt = "barn" | "farmhouse" | "workshop" | "pine" | "tree" | "bush-a" | "bush-b" | "bush-c" | "well" | "shed" | "bus" | "tractor-left" | "tractor-right" | "stump";
 
-/** A lamp, window or screen that lights the floor. Walls and props block it, so it leaves shadows behind them. */
-export interface Light {
-  pos: Vec;
-  radius: number;
-  tone: LightTone;
+/** A picture standing on the map. It only draws: what blocks is in `Arena.walls`. `x`,`y` is the middle of its base, where it meets the ground. */
+export interface Prop {
+  art: PropArt;
+  x: number;
+  y: number;
+  scale: number;
 }
 
 /** A window in the outer wall. Boards keep zombies out; they tear them off one by one, and the player puts them back. */
@@ -154,10 +161,10 @@ export interface Arena {
   height: number;
   walls: Wall[];
   rooms: Room[];
-  /** Every fixed light. Where none reaches, the floor is as dark as `ambient`. */
-  lights: Light[];
-  /** Light on the floor where no lamp reaches, 0 to 1. */
-  ambient: number;
+  /** The wooden fence, drawn along these. They are also in `walls`: the fence blocks like any wall. */
+  fences?: Rect[];
+  /** Buildings, trees and vehicles, drawn in front of or behind whoever walks past by how far down the map their base is. */
+  props: Prop[];
   /** Where zombies come in: breaches in the outer walls and the far corners of rooms. */
   spawns: Vec[];
   /** Where explosive barrels stand at the start of every wave. */
@@ -202,6 +209,10 @@ export interface PlayerState {
   interactHeld: boolean;
   reloadLeft: number;
   cooldown: number;
+  /** Shots fired in the current burst. The first is dead accurate and spread builds from there. */
+  burst: number;
+  /** Seconds since the last shot, so a burst ends when the trigger has rested. */
+  sinceShot: number;
   /** Seconds of hit flash left, for rendering only. */
   hurt: number;
   /** Seconds since a zombie last hit the player, for health regeneration. */

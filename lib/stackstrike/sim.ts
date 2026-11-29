@@ -1,5 +1,5 @@
 import { mulberry32Step } from "@/lib/seeded-random";
-import { ARENA, BARRELS, BARRICADE, DEFAULT_DIFFICULTY, DIFFICULTIES, ENEMIES, HORDE, OPERATORS, PICKUPS, POINTS, REGEN, SHOP, WEAPONS } from "./content";
+import { ARENA, BARRELS, BARRICADE, DEFAULT_DIFFICULTY, DIFFICULTIES, ENEMIES, HORDE, OPERATORS, PICKUPS, POINTS, REGEN, SHOP, SPREAD_BLOOM, WEAPONS } from "./content";
 import { buildFlow, flowDirection, type FlowField } from "./flow";
 import {
   distance,
@@ -115,6 +115,8 @@ export function createState(
       interactHeld: false,
       reloadLeft: 0,
       cooldown: 0,
+      burst: 0,
+      sinceShot: 99,
       hurt: 0,
       sinceHurt: 99,
       moving: false,
@@ -197,6 +199,7 @@ function updatePlayer(state: SimState, input: PlayerInput, dt: number, solids: W
   player.aim = input.aim;
   player.hurt = Math.max(0, player.hurt - dt);
   player.cooldown = Math.max(0, player.cooldown - dt);
+  player.sinceShot += dt;
   player.sinceHurt += dt;
   state.instaLeft = Math.max(0, state.instaLeft - dt);
   state.doubleLeft = Math.max(0, state.doubleLeft - dt);
@@ -266,8 +269,12 @@ function startReload(state: SimState, weapon: WeaponDefinition): void {
 
 function fireWeapon(state: SimState, weapon: WeaponDefinition): void {
   const player = state.player;
+  if (player.sinceShot > SPREAD_BLOOM.reset) player.burst = 0;
+  const bloom = weapon.pellets > 1 ? 1 : Math.min(1, player.burst / SPREAD_BLOOM.shots);
+  player.burst += 1;
+  player.sinceShot = 0;
   for (let pellet = 0; pellet < weapon.pellets; pellet += 1) {
-    const angle = player.aim + (random(state) - 0.5) * weapon.spread;
+    const angle = player.aim + (random(state) - 0.5) * weapon.spread * bloom;
     state.projectiles.push({
       id: state.nextId++,
       pos: { x: player.pos.x, y: player.pos.y },

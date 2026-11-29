@@ -5,11 +5,13 @@ import type {
   DifficultyId,
   Door,
   EnemyDefinition,
-  Light,
   OperatorDefinition,
   PickupKind,
+  Prop,
+  PropArt,
   Rect,
   Room,
+  Wall,
   WallBuy,
   WeaponDefinition,
 } from "./types";
@@ -34,6 +36,7 @@ export const WEAPONS: Record<string, WeaponDefinition> = {
     reserve: 80,
     reloadDuration: 1.4,
     spread: 0.04,
+    automatic: false,
     pellets: 1,
   },
   smg: {
@@ -47,6 +50,7 @@ export const WEAPONS: Record<string, WeaponDefinition> = {
     reserve: 120,
     reloadDuration: 2,
     spread: 0.1,
+    automatic: true,
     pellets: 1,
   },
   shotgun: {
@@ -60,6 +64,7 @@ export const WEAPONS: Record<string, WeaponDefinition> = {
     reserve: 54,
     reloadDuration: 2.4,
     spread: 0.4,
+    automatic: false,
     pellets: 8,
   },
 };
@@ -69,7 +74,7 @@ export const OPERATORS: Record<string, OperatorDefinition> = {
     id: "vanguard",
     name: "Vanguard",
     maxHealth: 100,
-    moveSpeed: 135,
+    moveSpeed: 165,
     radius: 14,
     startingWeapons: ["pistol"],
   },
@@ -98,7 +103,7 @@ export const ENEMIES: Record<string, EnemyDefinition> = {
     id: "runner",
     name: "Runner",
     health: 110,
-    moveSpeed: 112,
+    moveSpeed: 100,
     radius: 11,
     attackRange: 8,
     damage: 10,
@@ -148,12 +153,12 @@ export const BARRELS = {
   playerFloor: 6,
 };
 const BARREL_SPOTS = [
-  { x: 380, y: 670 },
-  { x: 700, y: 330 },
-  { x: 980, y: 470 },
-  { x: 1230, y: 340 },
-  { x: 1220, y: 660 },
-  { x: 740, y: 680 },
+  { x: 470, y: 480 },
+  { x: 1040, y: 890 },
+  { x: 760, y: 960 },
+  { x: 1330, y: 820 },
+  { x: 1840, y: 880 },
+  { x: 1460, y: 440 },
 ];
 
 export const DIFFICULTIES: Record<DifficultyId, DifficultyDefinition> = {
@@ -189,11 +194,11 @@ export const POINTS = {
 export const BARRICADE = {
   boards: 6,
   /** A zombie takes a board off this often while it is tearing at the window. */
-  tearSeconds: 2.2,
-  /** Holding the button this long puts one board back. */
-  fixSeconds: 0.8,
+  tearSeconds: 2.4,
+  /** Holding the button this long puts one board back: quick, so a window can be held while the crowd is at it. */
+  fixSeconds: 0.35,
   /** How close the player has to be to the window to rebuild it, from the edge of the window. */
-  reach: 34,
+  reach: 56,
 };
 
 /** Spending. */
@@ -225,32 +230,21 @@ export const REGEN = {
   perSecond: 24,
 };
 
-/**
- * How far away the player can make out a zombie, through walls. Inside
- * `clearRange` they are drawn in full; out to `range` they fade to `farStrength`.
- */
+/** Off-screen arrows point at zombies this close, so nothing arrives from a direction the player was not warned about. */
 export const SENSE = {
   range: 700,
   clearRange: 460,
   farStrength: 0.35,
 };
 
-/** The soft pool of light the player carries, so the ground right around them stays readable. */
-export const PLAYER_GLOW = {
-  radius: 230,
-};
-
 /**
- * Aim assist for a thumb on a glass screen. A zombie that is nearly in the
- * sights pulls the aim the rest of the way, more the closer to dead on.
+ * Spread builds while the trigger is held. A burst starts dead accurate, reaches the
+ * weapon's full spread after `shots` rounds, and ends once the trigger has rested `reset` seconds,
+ * which is shorter than the gap between two taps on the pistol.
  */
-export const AIM_ASSIST = {
-  /** Never wider than this either side of the zombie, in radians. */
-  maxCone: 0.2,
-  /** Added to the zombie's radius when working out how wide it looks. */
-  slack: 6,
-  /** Share of the gap to the zombie that is closed when dead on. */
-  pull: 0.65,
+export const SPREAD_BLOOM = {
+  shots: 4,
+  reset: 0.18,
 };
 
 const WALL = 24;
@@ -269,92 +263,126 @@ function wallLine(axis: "h" | "v", fixed: number, from: number, to: number, gaps
 }
 
 /**
- * The map, a floor plan (x across, y down, 1600 x 1000). One building in a
- * yard. Zombies come into the yard and crowd the boarded windows; the west room
- * is where you start, and the door in the middle opens the east room.
+ * The map: an abandoned farm at dusk (2300 x 1450). A fenced lot in open country, split by a cross fence into
+ * the farmyard, where you start, and the back field behind a gate. Zombies come out of the country and crowd the
+ * boarded gaps in the fence; the farmhouse and the barn each stand in the middle of their half, with wide lanes
+ * round them to run a crowd around.
  *
- *        W1                    W4
- *   +----[==]-------------+--[==]-----+
- *   |                     |           |
- *  W2 [                door           ] W5
- *   |   west room      (750)  east    |
- *   |                     |   room    |
- *   +----[==]-------------+--[==]-----+
- *        W3                    W6
+ *        W1                        W4
+ *   +----[==]---------+----------[==]----+
+ *   |   farmhouse     |        barn       |
+ *  W2 [               gate               ] W5
+ *   |   workshop  bus |    tractor        |
+ *   +----[==]---------+----------[==]----+
+ *        W3                        W6
  */
+const LOT = { left: 300, right: 2000, top: 200, bottom: 1250, mid: 1138 };
+
 const ROOMS: Room[] = [
-  { id: "west", rect: { x: 284, y: 244, w: 516, h: 512 } },
-  { id: "east", rect: { x: 824, y: 244, w: 492, h: 512 } },
+  { id: "farm", rect: { x: LOT.left + WALL, y: LOT.top + WALL, w: LOT.mid - LOT.left - WALL, h: LOT.bottom - LOT.top - 2 * WALL } },
+  { id: "field", rect: { x: LOT.mid + WALL, y: LOT.top + WALL, w: LOT.right - WALL - LOT.mid - WALL, h: LOT.bottom - LOT.top - 2 * WALL } },
 ];
 
-const COVER: Rect[] = [
-  // West room: a crate, a pillar between the start and the door, and a bench.
-  { x: 340, y: 330, w: 70, h: 60 },
-  { x: 650, y: 420, w: 26, h: 110 },
-  { x: 560, y: 600, w: 100, h: 26 },
-  // East room.
-  { x: 900, y: 330, w: 100, h: 26 },
-  { x: 1140, y: 430, w: 26, h: 120 },
-  { x: 900, y: 610, w: 90, h: 50 },
-];
+const GAP = 140;
 
-const WINDOW_GAP = 100;
-
-/** The windows: a gap in the outer wall of each room, boarded up. */
+/** The gaps in the fence, boarded up. */
 const BARRICADES: Barricade[] = [
-  { id: "w1", rect: { x: 420, y: 220, w: WINDOW_GAP, h: WALL }, normal: { x: 0, y: -1 }, room: "west", spawn: { x: 470, y: 110 } },
-  { id: "w2", rect: { x: 260, y: 450, w: WALL, h: WINDOW_GAP }, normal: { x: -1, y: 0 }, room: "west", spawn: { x: 140, y: 500 } },
-  { id: "w3", rect: { x: 420, y: 756, w: WINDOW_GAP, h: WALL }, normal: { x: 0, y: 1 }, room: "west", spawn: { x: 470, y: 890 } },
-  { id: "w4", rect: { x: 1000, y: 220, w: WINDOW_GAP, h: WALL }, normal: { x: 0, y: -1 }, room: "east", spawn: { x: 1050, y: 110 } },
-  { id: "w5", rect: { x: 1316, y: 450, w: WALL, h: WINDOW_GAP }, normal: { x: 1, y: 0 }, room: "east", spawn: { x: 1460, y: 500 } },
-  { id: "w6", rect: { x: 1000, y: 756, w: WINDOW_GAP, h: WALL }, normal: { x: 0, y: 1 }, room: "east", spawn: { x: 1050, y: 890 } },
+  { id: "w1", rect: { x: 560, y: LOT.top, w: GAP, h: WALL }, normal: { x: 0, y: -1 }, room: "farm", spawn: { x: 630, y: 90 } },
+  { id: "w2", rect: { x: LOT.left, y: 580, w: WALL, h: GAP }, normal: { x: -1, y: 0 }, room: "farm", spawn: { x: 150, y: 650 } },
+  { id: "w3", rect: { x: 560, y: LOT.bottom - WALL, w: GAP, h: WALL }, normal: { x: 0, y: 1 }, room: "farm", spawn: { x: 630, y: 1360 } },
+  { id: "w4", rect: { x: 1450, y: LOT.top, w: GAP, h: WALL }, normal: { x: 0, y: -1 }, room: "field", spawn: { x: 1520, y: 90 } },
+  { id: "w5", rect: { x: LOT.right - WALL, y: 580, w: WALL, h: GAP }, normal: { x: 1, y: 0 }, room: "field", spawn: { x: 2150, y: 650 } },
+  { id: "w6", rect: { x: 1450, y: LOT.bottom - WALL, w: GAP, h: WALL }, normal: { x: 0, y: 1 }, room: "field", spawn: { x: 1520, y: 1360 } },
 ];
 
-const DOORS: Door[] = [{ id: "d1", rect: { x: 800, y: 450, w: WALL, h: WINDOW_GAP }, cost: 750, opens: "east", label: "Open the east room" }];
+const DOORS: Door[] = [{ id: "d1", rect: { x: LOT.mid, y: 580, w: WALL, h: GAP }, cost: 750, opens: "field", label: "Open the back field" }];
+
+/** How big each picture is drawn: StackAcres art is made for a 31 px farmer, and the people here are about 75. */
+const BUILDING_SCALE = 1.7;
+
+const PROPS: Prop[] = [];
+const SOLIDS: Wall[] = [];
+
+/** A building or vehicle: the picture, and a footprint along the bottom of it that blocks. */
+function structure(art: PropArt, x: number, y: number, scale: number, footW: number, footH: number): void {
+  PROPS.push({ art, x, y, scale });
+  SOLIDS.push({ x: x - footW / 2, y: y - footH, w: footW, h: footH });
+}
+
+/** A tree or bush: the picture, and a round trunk or clump that blocks. */
+function plant(art: PropArt, x: number, y: number, scale: number, radius: number): void {
+  PROPS.push({ art, x, y, scale });
+  SOLIDS.push({ x, y: y - radius, r: radius });
+}
+
+// The farmyard.
+structure("farmhouse", 760, 700, BUILDING_SCALE, 290, 110);
+structure("workshop", 470, 1110, 1.5, 230, 90);
+structure("bus", 1000, 1000, 2.2, 190, 38);
+structure("tractor-left", 430, 390, 2.2, 120, 34);
+plant("well", 430, 700, 2, 22);
+plant("pine", 370, 300, BUILDING_SCALE, 13);
+plant("pine", 1085, 300, BUILDING_SCALE, 13);
+plant("pine", 1090, 1170, BUILDING_SCALE, 13);
+plant("tree", 930, 340, BUILDING_SCALE, 28);
+plant("bush-a", 680, 920, 1.05, 25);
+plant("bush-b", 580, 850, 1.05, 25);
+plant("bush-c", 900, 1120, 1.05, 23);
+// The back field.
+structure("barn", 1560, 700, BUILDING_SCALE, 320, 100);
+structure("tractor-right", 1800, 1040, 2.2, 120, 34);
+structure("shed", 1250, 330, 2, 70, 28);
+plant("pine", 1225, 1170, BUILDING_SCALE, 13);
+plant("pine", 1925, 300, BUILDING_SCALE, 13);
+plant("pine", 1900, 1170, BUILDING_SCALE, 13);
+plant("tree", 1730, 340, BUILDING_SCALE, 28);
+plant("bush-a", 1450, 960, 1.05, 25);
+plant("bush-b", 1650, 1010, 1.05, 25);
+plant("bush-c", 1370, 560, 1.05, 23);
+// Trees along the edge of the world, behind where the zombies come in. They never get in anyone's way.
+for (let x = 90; x < 2300; x += 150) {
+  PROPS.push({ art: "pine", x: x + ((x * 7) % 40), y: 46, scale: BUILDING_SCALE });
+  PROPS.push({ art: "pine", x: x + ((x * 11) % 40), y: 1440, scale: BUILDING_SCALE });
+}
 
 const BUYS: WallBuy[] = [
-  { id: "b-pistol", weaponId: "pistol", pos: { x: 650, y: 282 }, face: { x: 650, y: 252 }, cost: 500, ammoCost: 250, room: "west" },
-  { id: "b-smg", weaponId: "smg", pos: { x: 318, y: 650 }, face: { x: 288, y: 650 }, cost: 1000, ammoCost: 500, room: "west" },
-  { id: "b-shotgun", weaponId: "shotgun", pos: { x: 1282, y: 660 }, face: { x: 1312, y: 660 }, cost: 1500, ammoCost: 750, room: "east" },
+  { id: "b-pistol", weaponId: "pistol", pos: { x: 690, y: 746 }, face: { x: 690, y: 684 }, cost: 500, ammoCost: 250, room: "farm" },
+  { id: "b-smg", weaponId: "smg", pos: { x: 470, y: 1152 }, face: { x: 470, y: 1096 }, cost: 1000, ammoCost: 500, room: "farm" },
+  { id: "b-shotgun", weaponId: "shotgun", pos: { x: 1560, y: 742 }, face: { x: 1560, y: 686 }, cost: 1500, ammoCost: 750, room: "field" },
 ];
 
-const WALLS: Rect[] = [
+/** The fence round the lot with a gap for each window, and the cross fence with the gate's gap in it. */
+const FENCES: Rect[] = [
+  ...wallLine("h", LOT.top, LOT.left, LOT.right, [[560, 560 + GAP], [1450, 1450 + GAP]]),
+  ...wallLine("h", LOT.bottom - WALL, LOT.left, LOT.right, [[560, 560 + GAP], [1450, 1450 + GAP]]),
+  ...wallLine("v", LOT.left, LOT.top, LOT.bottom, [[580, 580 + GAP]]),
+  ...wallLine("v", LOT.right - WALL, LOT.top, LOT.bottom, [[580, 580 + GAP]]),
+  ...wallLine("v", LOT.mid, LOT.top + WALL, LOT.bottom - WALL, [[580, 580 + GAP]]),
+];
+
+const WALLS: Wall[] = [
   // The world's edge.
-  { x: 0, y: 0, w: 1600, h: SHELL },
-  { x: 0, y: 1000 - SHELL, w: 1600, h: SHELL },
-  { x: 0, y: 0, w: SHELL, h: 1000 },
-  { x: 1600 - SHELL, y: 0, w: SHELL, h: 1000 },
-  // The building's outer wall, with a gap for each window.
-  ...wallLine("h", 220, 260, 1340, [[420, 520], [1000, 1100]]),
-  ...wallLine("h", 756, 260, 1340, [[420, 520], [1000, 1100]]),
-  ...wallLine("v", 260, 220, 780, [[450, 550]]),
-  ...wallLine("v", 1316, 220, 780, [[450, 550]]),
-  // The wall between the two rooms, with the door's gap in it.
-  ...wallLine("v", 800, 244, 756, [[450, 550]]),
-  ...COVER,
-];
-
-/** One lamp or two per room, set so each pool leaves the corners dark. */
-const LIGHTS: Light[] = [
-  { pos: { x: 440, y: 400 }, radius: 230, tone: "warm" },
-  { pos: { x: 660, y: 650 }, radius: 200, tone: "warm" },
-  { pos: { x: 1060, y: 420 }, radius: 230, tone: "cool" },
-  { pos: { x: 1210, y: 640 }, radius: 200, tone: "blue" },
+  { x: 0, y: 0, w: 2300, h: SHELL },
+  { x: 0, y: 1450 - SHELL, w: 2300, h: SHELL },
+  { x: 0, y: 0, w: SHELL, h: 1450 },
+  { x: 2300 - SHELL, y: 0, w: SHELL, h: 1450 },
+  ...FENCES,
+  ...SOLIDS,
 ];
 
 export const ARENA: Arena = {
-  width: 1600,
-  height: 1000,
+  width: 2300,
+  height: 1450,
   walls: WALLS,
+  fences: FENCES,
   rooms: ROOMS,
-  lights: LIGHTS,
-  ambient: 0.1,
-  // Where zombies come into the yard, one point outside every window.
+  props: PROPS,
+  // Where zombies come in, one point out in the country beyond every gap.
   spawns: BARRICADES.map((barricade) => barricade.spawn),
   barrels: BARREL_SPOTS,
   barricades: BARRICADES,
   doors: DOORS,
   buys: BUYS,
-  startRoom: "west",
-  playerSpawn: { x: 520, y: 500 },
+  startRoom: "farm",
+  playerSpawn: { x: 520, y: 800 },
 };

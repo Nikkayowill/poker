@@ -1,10 +1,12 @@
 import * as Phaser from "phaser";
-import { ALL_SOUNDS, MUSIC_TRACKS, MusicDirector, type Cue, type MusicInput, type MusicMix } from "@/lib/stackstrike/audio";
+import { ALL_SOUNDS, CueLimiter, MUSIC_TRACKS, MusicDirector, type Cue, type MusicInput, type MusicMix } from "@/lib/stackstrike/audio";
 
 const DIR = "/stackstrike/audio";
 /** Loudest the music gets, before the master mute. Sound effects sit above it. */
 const MUSIC_VOLUME = 0.5;
 const HEART_VOLUME = 0.55;
+/** Wind and crickets sit well under everything else. */
+const AMBIENT_VOLUME = 0.4;
 /** Most sounds that may be playing at once; a long burst of fire is cut off here rather than choking a phone. */
 const MAX_VOICES = 24;
 
@@ -14,8 +16,10 @@ const MAX_VOICES = 24;
  */
 export class StackStrikeAudio {
   private readonly director = new MusicDirector();
-  private stealth: Phaser.Sound.BaseSound | null = null;
-  private hunted: Phaser.Sound.BaseSound | null = null;
+  private calm: Phaser.Sound.BaseSound | null = null;
+  private fight: Phaser.Sound.BaseSound | null = null;
+  private ambient: Phaser.Sound.BaseSound | null = null;
+  private readonly limiter = new CueLimiter();
   private heartSlow: Phaser.Sound.BaseSound | null = null;
   private heartFast: Phaser.Sound.BaseSound | null = null;
   private voices = 0;
@@ -34,8 +38,9 @@ export class StackStrikeAudio {
     this.musicRequested = true;
     for (const name of MUSIC_TRACKS) this.scene.load.audio(`ss-${name}`, `${DIR}/${name}.mp3`);
     this.scene.load.once(Phaser.Loader.Events.COMPLETE, () => {
-      this.stealth = this.loop("music-stealth");
-      this.hunted = this.loop("music-hunted");
+      this.calm = this.loop("music-calm");
+      this.fight = this.loop("music-fight");
+      this.ambient = this.loop("ambient-night");
       this.heartSlow = this.loop("heart-slow");
       this.heartFast = this.loop("heart-fast");
     });
@@ -55,6 +60,7 @@ export class StackStrikeAudio {
       const key = `ss-${cue.name}`;
       if (!this.scene.cache.audio.exists(key)) continue;
       if (this.voices >= MAX_VOICES) return;
+      if (!this.limiter.allow(cue.name, this.scene.time.now / 1000)) continue;
       const config = { volume: cue.volume, rate: cue.rate, pan: cue.pan };
       const start = () => {
         this.voices += 1;
@@ -73,8 +79,9 @@ export class StackStrikeAudio {
   /** Moves the music layers toward where the game says they should be. */
   update(dt: number, input: MusicInput): MusicMix {
     const mix = this.director.update(dt, input);
-    this.set(this.stealth, mix.stealth * MUSIC_VOLUME);
-    this.set(this.hunted, mix.hunted * MUSIC_VOLUME);
+    this.set(this.calm, mix.calm * MUSIC_VOLUME);
+    this.set(this.fight, mix.fight * MUSIC_VOLUME);
+    this.set(this.ambient, mix.ambient * AMBIENT_VOLUME);
     this.set(this.heartSlow, mix.heartSlow * HEART_VOLUME);
     this.set(this.heartFast, mix.heartFast * HEART_VOLUME);
     return mix;

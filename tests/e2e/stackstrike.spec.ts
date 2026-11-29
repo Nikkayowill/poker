@@ -19,7 +19,8 @@ interface Handle {
     pickups: { id: number; kind: string; pos: Point; left: number }[];
     difficulty: string;
     wave: { number: number; queue: string[]; breakLeft: number };
-    enemies: { defId: string }[];
+    enemies: { id: number; defId: string; pos: Point; facing: number; health: number; maxHealth: number; cooldown: number; hurt: number }[];
+    walls: unknown[];
     points: number;
     barricades: { id: string; boards: number; fix: number }[];
     doorsOpen: string[];
@@ -44,7 +45,10 @@ interface Handle {
     audio: { update: (dt: number, input: { hunted: boolean; strain: number; ending: "none" | "dead" }) => unknown };
     readInput: () => { aim: number; fire: boolean };
     buttonCentre: (name: "reload" | "swap" | "use") => Point;
-    padCentre: (which: "move" | "aim") => Point;
+    moveStickCentre: () => Point;
+    playerScreenCentre: () => Point;
+    cameras: { main: { zoom: number } };
+    layoutNow: { u: number };
   };
   interaction: () => { kind: string; id: string; label: string; cost: number; affordable: boolean } | null;
 }
@@ -56,9 +60,7 @@ const centre = (page: Page, kind: "button" | "pad", name: string) =>
   page.evaluate(
     ([k, n]) => {
       const { scene } = (window as unknown as { __stackstrike: Handle }).__stackstrike;
-      return k === "button"
-        ? scene.buttonCentre(n as "reload" | "swap" | "use")
-        : scene.padCentre(n as "move" | "aim");
+      return k === "button" ? scene.buttonCentre(n as "reload" | "swap" | "use") : scene.moveStickCentre();
     },
     [kind, name] as const,
   );
@@ -133,8 +135,8 @@ test("desktop: holding E at a window puts the boards back, and a zombie outside 
     const state = (window as unknown as { __stackstrike: Handle }).__stackstrike.state();
     state.wave.breakLeft = 1e9;
     state.barricades[0].boards = 2;
-    state.player.pos.x = 470;
-    state.player.pos.y = 285;
+    state.player.pos.x = 630;
+    state.player.pos.y = 262;
   });
   await expect.poll(async () => (await page.evaluate(() => (window as unknown as { __stackstrike: Handle }).__stackstrike.interaction()))?.kind, { timeout: 20_000 }).toBe("repair");
   await page.keyboard.down("e");
@@ -152,8 +154,8 @@ test("desktop: pressing E at a wall gun buys it, and a pauper is turned away", a
     const state = (window as unknown as { __stackstrike: Handle }).__stackstrike.state();
     state.wave.breakLeft = 1e9;
     state.points = 300;
-    state.player.pos.x = 330;
-    state.player.pos.y = 650;
+    state.player.pos.x = 470;
+    state.player.pos.y = 1152;
   });
   await expect.poll(async () => (await page.evaluate(() => (window as unknown as { __stackstrike: Handle }).__stackstrike.interaction()))?.kind, { timeout: 20_000 }).toBe("gun");
   await page.keyboard.press("e");
@@ -180,8 +182,8 @@ test("desktop: the mouse aims at the right place on a high-density screen", asyn
   // The camera centres on the player except near the arena's edge, so stand mid-arena and let it settle.
   await page.evaluate(() => {
     const s = (window as unknown as { __stackstrike: Handle }).__stackstrike.state();
-    s.player.pos.x = 750;
-    s.player.pos.y = 450;
+    s.player.pos.x = 1150;
+    s.player.pos.y = 725;
   });
   await page.mouse.move(640, 360 - 100);
   // A point straight above the screen centre is then straight up.
@@ -220,11 +222,9 @@ test("phone landscape: the controls sit where the thumbs are, and the run is onl
   expect(start.score).toBe(0);
   expect(start.points).toBe(500);
 
-  // Pads in the bottom corners, buttons clear of them and of each other.
+  // The move stick in the bottom left, buttons clear of it and of each other on the right.
   const move = await centre(page, "pad", "move");
-  const aim = await centre(page, "pad", "aim");
   expect(move.x).toBeLessThan(844 / 2);
-  expect(aim.x).toBeGreaterThan(844 / 2);
   expect(move.y).toBeGreaterThan(390 / 2);
   const names = ["reload", "swap", "use"] as const;
   const buttons = await Promise.all(names.map((name) => centre(page, "button", name)));
@@ -232,7 +232,6 @@ test("phone landscape: the controls sit where the thumbs are, and the run is onl
     expect(at.x, names[index]).toBeGreaterThan(844 / 2);
     expect(at.y, names[index]).toBeGreaterThan(60);
     expect(at.y, names[index]).toBeLessThan(390 - 20);
-    expect(Math.hypot(at.x - aim.x, at.y - aim.y), names[index]).toBeGreaterThan(70 + 30 - 2);
     for (const other of buttons.slice(index + 1)) {
       expect(Math.hypot(at.x - other.x, at.y - other.y)).toBeGreaterThan(60);
     }
@@ -240,76 +239,114 @@ test("phone landscape: the controls sit where the thumbs are, and the run is onl
   await context.close();
 });
 
-test("phone landscape: dragging the right pad aims, letting go fires along that aim", async ({ browser }) => {
+/** Where the player is on screen right now, in CSS pixels. */
+const playerAt = (page: Page) => page.evaluate(() => (window as unknown as { __stackstrike: Handle }).__stackstrike.scene.playerScreenCentre());
+
+/** The pistol swapped for another gun, so a test can tell an automatic weapon from a semi-automatic one. */
+const carry = (page: Page, gun: string) =>
+  page.evaluate((id) => {
+    const { player } = (window as unknown as { __stackstrike: Handle }).__stackstrike.state();
+    player.weaponIds = [id];
+    player.ammo = [999];
+    player.reserve = [999];
+  }, gun);
+
+const touchAt = (cdp: Awaited<ReturnType<import("@playwright/test").BrowserContext["newCDPSession"]>>, type: "touchStart" | "touchMove", at: Point) =>
+  cdp.send("Input.dispatchTouchEvent", { type, touchPoints: [{ x: at.x, y: at.y, id: 2 }] });
+
+test("phone landscape: touching the screen fires from the player toward the touch", async ({ browser }) => {
   const context = await browser.newContext(PHONE);
   const page = await context.newPage();
   await openOnPhone(page);
-  const aim = await centre(page, "pad", "aim");
-  const cdp = await context.newCDPSession(page);
-  const wanted = Math.atan2(-20, 40);
+  const me = await playerAt(page);
+  const spot = { x: 620, y: 110 };
 
-  // Drag up and to the right: the gun and laser turn, and nothing is fired while the thumb is down.
-  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: aim.x, y: aim.y, id: 2 }] });
-  await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: aim.x + 40, y: aim.y - 20, id: 2 }] });
-  await expect.poll(async () => (await read(page)).player.aim, { timeout: 20_000 }).toBeCloseTo(wanted, 1);
-  await page.waitForTimeout(900);
-  expect((await read(page)).shotsFired).toBe(0);
-
-  // The thumb rolls as it leaves the glass: the last touch point is a little way off the aim.
-  // Stamped 16ms apart: the software-rendered test browser is slow to take the two calls, and
-  // the lookback goes by when the touch happened.
-  const now = Date.now() / 1000;
-  await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: aim.x + 36, y: aim.y - 2, id: 2 }], timestamp: now });
-  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [], timestamp: now + 0.016 });
+  await page.touchscreen.tap(spot.x, spot.y);
   await expect.poll(async () => (await read(page)).shotsFired, { timeout: 20_000 }).toBeGreaterThan(0);
-  expect((await read(page)).player.aim).toBeCloseTo(wanted, 1);
+  expect((await read(page)).player.aim).toBeCloseTo(Math.atan2(spot.y - me.y, spot.x - me.x), 1);
   await context.close();
 });
 
-test("phone landscape: a flick that is over within a frame still fires where it went", async ({ browser }) => {
+test("phone landscape: a touch in the middle of the screen, left of the player, fires there and not into the move stick", async ({ browser }) => {
   const context = await browser.newContext(PHONE);
   const page = await context.newPage();
   await openOnPhone(page);
-  const aim = await centre(page, "pad", "aim");
-  const cdp = await context.newCDPSession(page);
+  const me = await playerAt(page);
+  const spot = { x: 300, y: 90 };
 
-  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: aim.x, y: aim.y, id: 2 }] });
-  await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: aim.x - 40, y: aim.y + 40, id: 2 }] });
-  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await page.touchscreen.tap(spot.x, spot.y);
   await expect.poll(async () => (await read(page)).shotsFired, { timeout: 20_000 }).toBeGreaterThan(0);
-  expect((await read(page)).player.aim).toBeCloseTo(Math.atan2(40, -40), 1);
+  expect((await read(page)).player.aim).toBeCloseTo(Math.atan2(spot.y - me.y, spot.x - me.x), 1);
   await context.close();
 });
 
-test("phone landscape: sliding the thumb back to the middle cancels the shot", async ({ browser }) => {
+test("phone landscape: holding fires an automatic gun, and a pistol still fires once per press", async ({ browser }) => {
   const context = await browser.newContext(PHONE);
   const page = await context.newPage();
   await openOnPhone(page);
-  const aim = await centre(page, "pad", "aim");
   const cdp = await context.newCDPSession(page);
+  const spot = { x: 640, y: 200 };
 
-  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: aim.x, y: aim.y, id: 2 }] });
-  await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: aim.x + 40, y: aim.y - 20, id: 2 }] });
-  await expect.poll(async () => (await read(page)).player.aim, { timeout: 20_000 }).toBeCloseTo(Math.atan2(-20, 40), 1);
-  await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: aim.x + 3, y: aim.y - 2, id: 2 }] });
-  // Long enough for the lookback to see only the thumb back in the middle.
-  await page.waitForTimeout(1200);
+  await touchAt(cdp, "touchStart", spot);
+  await page.waitForTimeout(1500);
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  expect((await read(page)).shotsFired).toBe(1);
+
+  await carry(page, "smg");
+  await touchAt(cdp, "touchStart", spot);
+  await expect.poll(async () => (await read(page)).shotsFired, { timeout: 20_000 }).toBeGreaterThan(5);
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await context.close();
+});
+
+test("phone landscape: sliding a held thumb turns the gun at once, and letting go stops the fire", async ({ browser }) => {
+  const context = await browser.newContext(PHONE);
+  const page = await context.newPage();
+  await openOnPhone(page);
+  await carry(page, "smg");
+  const cdp = await context.newCDPSession(page);
+  const me = await playerAt(page);
+  const first = { x: 640, y: 120 };
+  const second = { x: 560, y: 330 };
+
+  await touchAt(cdp, "touchStart", first);
+  await expect.poll(async () => (await read(page)).player.aim, { timeout: 20_000 }).toBeCloseTo(Math.atan2(first.y - me.y, first.x - me.x), 1);
+  await touchAt(cdp, "touchMove", second);
+  await expect.poll(async () => (await read(page)).player.aim, { timeout: 20_000 }).toBeCloseTo(Math.atan2(second.y - me.y, second.x - me.x), 1);
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+
+  const fired = (await read(page)).shotsFired;
+  expect(fired).toBeGreaterThan(0);
   await page.waitForTimeout(600);
-  expect((await read(page)).shotsFired).toBe(0);
+  expect((await read(page)).shotsFired).toBeLessThanOrEqual(fired + 1);
   await context.close();
 });
 
-test("phone landscape: a tap off the middle of the aim pad fires, and fires that way", async ({ browser }) => {
+test("phone landscape: a thumb that lands on a zombie shoots the zombie, not the spot beside it", async ({ browser }) => {
   const context = await browser.newContext(PHONE);
   const page = await context.newPage();
   await openOnPhone(page);
-  const aim = await centre(page, "pad", "aim");
+  const cdp = await context.newCDPSession(page);
 
-  // Down and to the left of the pad's middle: the knob does not have to be centred to shoot.
-  await page.touchscreen.tap(aim.x - 30, aim.y + 30);
+  // One walker due east of the player in the open, and no walls to cut the line.
+  const at = await page.evaluate(() => {
+    const { scene, state } = (window as unknown as { __stackstrike: Handle }).__stackstrike;
+    const sim = state();
+    sim.walls = [];
+    sim.wave.breakLeft = 1e9;
+    const { pos } = sim.player;
+    sim.enemies.push({ id: 9001, defId: "walker", pos: { x: pos.x + 120, y: pos.y }, facing: 0, health: 1e9, maxHealth: 1e9, cooldown: 1e9, hurt: 0 });
+    const me = scene.playerScreenCentre();
+    const px = (120 * scene.cameras.main.zoom) / scene.layoutNow.u;
+    return { x: me.x + px, y: me.y, me };
+  });
+  // The thumb is 20px above the zombie's middle. Aimed at that spot the gun would be well off the zombie.
+  await touchAt(cdp, "touchStart", { x: at.x, y: at.y - 20 });
   await expect.poll(async () => (await read(page)).shotsFired, { timeout: 20_000 }).toBeGreaterThan(0);
-  expect((await read(page)).player.aim).toBeCloseTo(Math.atan2(30, -30), 1);
+  const aim = (await read(page)).player.aim;
+  const spotAim = Math.atan2(at.y - 20 - at.me.y, at.x - at.me.x);
+  expect(Math.abs(aim)).toBeLessThan(Math.abs(spotAim) / 2);
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   await context.close();
 });
 
@@ -378,8 +415,8 @@ test("phone landscape: holding the USE button at a window rebuilds it, and tappi
     const s = (window as unknown as { __stackstrike: Handle }).__stackstrike.state();
     s.wave.breakLeft = 1e9;
     s.barricades[0].boards = 4;
-    s.player.pos.x = 470;
-    s.player.pos.y = 285;
+    s.player.pos.x = 630;
+    s.player.pos.y = 262;
   });
   await expect.poll(async () => (await page.evaluate(() => (window as unknown as { __stackstrike: Handle }).__stackstrike.interaction()))?.kind, { timeout: 20_000 }).toBe("repair");
   await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: use.x, y: use.y, id: 3 }] });
@@ -389,8 +426,8 @@ test("phone landscape: holding the USE button at a window rebuilds it, and tappi
   await page.evaluate(() => {
     const s = (window as unknown as { __stackstrike: Handle }).__stackstrike.state();
     s.points = 1000;
-    s.player.pos.x = 330;
-    s.player.pos.y = 650;
+    s.player.pos.x = 470;
+    s.player.pos.y = 1152;
   });
   await expect.poll(async () => (await page.evaluate(() => (window as unknown as { __stackstrike: Handle }).__stackstrike.interaction()))?.kind, { timeout: 20_000 }).toBe("gun");
   await page.touchscreen.tap(use.x, use.y);
@@ -502,16 +539,16 @@ test("sound: your shots and footsteps are heard, a fight brings the fight music,
   await page.mouse.up();
 
   // The calm track fades up on its own once the music has loaded.
-  await expect.poll(async () => (await sound("ss-music-stealth"))?.volume ?? 0, { timeout: 30_000 }).toBeGreaterThan(0.1);
-  expect((await sound("ss-music-hunted"))?.volume ?? 0).toBeLessThan(0.05);
+  await expect.poll(async () => (await sound("ss-music-calm"))?.volume ?? 0, { timeout: 30_000 }).toBeGreaterThan(0.1);
+  expect((await sound("ss-music-fight"))?.volume ?? 0).toBeLessThan(0.05);
 
   // A wave swaps it for the fight music. The wave timing is unit tested; this drives the music as the scene would.
   await page.evaluate(() => {
     const { scene } = (window as unknown as { __stackstrike: Handle }).__stackstrike;
     for (let i = 0; i < 40; i += 1) scene.audio.update(0.1, { hunted: true, strain: 0.2, ending: "none" });
   });
-  expect((await sound("ss-music-hunted"))?.volume ?? 0).toBeGreaterThan(0.3);
-  expect((await sound("ss-music-stealth"))?.volume ?? 1).toBeLessThan(0.1);
+  expect((await sound("ss-music-fight"))?.volume ?? 0).toBeGreaterThan(0.3);
+  expect((await sound("ss-music-calm"))?.volume ?? 1).toBeLessThan(0.1);
 
   const toggle = page.getByTestId("stackstrike-sound");
   await expect(toggle).toHaveText("Sound on");

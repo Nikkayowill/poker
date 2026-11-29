@@ -218,6 +218,10 @@ export type SynthVoice =
   | "water-drop"
   | "farm-bell"
   | "straw-rustle"
+  // The grocery
+  | "fridge-hum"
+  | "store-chime"
+  | "scanner-beep"
   // Action cues
   | "sow-seed"
   | "harvest-pour"
@@ -264,6 +268,11 @@ const VOICE_TRIM: Record<SynthVoice, number> = {
   "water-drop": 0.76,
   "farm-bell": 0.5,
   "straw-rustle": 2.27,
+  // The grocery. Set from each recipe's peak amplitude rather than rendered: the hum to the ambience level
+  // (-18dBFS), the chime and the beep a little under it so a busy shop stays easy on the ear.
+  "fridge-hum": 0.7,
+  "store-chime": 0.38,
+  "scanner-beep": 0.4,
   // Action sounds, referenced to about -14dBFS.
   "sow-seed": 5,
   "harvest-pour": 4.8,
@@ -451,6 +460,28 @@ export function playVoice(
         );
       });
       parts.push(noiseBurst(ctx, at, { freq: 3000, q: 1, env: { attack: 0.001, decay: 0.03, peak: 0.06 } }));
+      break;
+    }
+    case "fridge-hum": {
+      // A compressor cycling: a mains hum (120Hz and its harmonics) that swells in over a couple of seconds
+      // and fades away, like the fridges in a shop switching on and off.
+      const base = rand(112, 124);
+      [1, 2, 3].forEach((n, i) => {
+        parts.push(tone(ctx, at, { freq: base * n, env: { attack: 1.8, decay: 3.4, peak: 0.09 / (1 + i * 0.9) } }));
+      });
+      break;
+    }
+    case "store-chime": {
+      // The shop's speaker before an announcement: two soft bell notes, the second lower.
+      [[659, 0], [523, 0.5]].forEach(([freq, delay]) => {
+        parts.push(tone(ctx, at + delay, { freq, env: { attack: 0.004, decay: 1.1, peak: 0.2 } }));
+        parts.push(tone(ctx, at + delay, { freq: freq * 2, env: { attack: 0.004, decay: 0.5, peak: 0.06 } }));
+      });
+      break;
+    }
+    case "scanner-beep": {
+      // A till scanner reading a code: one short bright beep, a little different each time.
+      parts.push(tone(ctx, at, { freq: rand(2300, 2700), env: { attack: 0.003, decay: 0.09, peak: 0.2 } }));
       break;
     }
     case "straw-rustle": {

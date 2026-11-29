@@ -92,6 +92,8 @@ import {
   reelSpeed,
   reelStart,
   reelStop,
+  scannerBeepSound,
+  storeChimeSound,
   treeFallSound,
   waterSound,
 } from "@/lib/audio/stackacres-sfx";
@@ -153,9 +155,12 @@ import { NpcWalkers, keepsRoutine } from "./npc-walkers";
 import { GatePointers, type GateTarget } from "./gate-pointers";
 import { SpeechBubbles } from "./npc-speech";
 import { WorksiteCrew } from "./worksite-crew";
+import { setAmbienceRoom } from "@/lib/audio/stackacres-ambience";
+import { roomOf } from "@/lib/stackacres/ambience-plan";
+import { StoreAnnouncer } from "@/lib/stackacres-td/store-announcements";
 import { EMPIRE_BUILDINGS, buildingTiles, doorTile, type PlacedEmpireBuilding, type Tile } from "@/lib/stackacres/empire-buildings";
 import type { BuildGhost, GroceryGhost, GroceryScene } from "../stackacres/world-contract";
-import { Worksite, marketLayout, type MarketArea } from "@/lib/stackacres-td/worksite";
+import { WORKSITE_TUNING, Worksite, marketLayout, type MarketArea, type WorksiteEvent } from "@/lib/stackacres-td/worksite";
 import { STAFF_SPRITES, STORE_SHOPPERS, STORE_STAFF, staffAtPosts } from "@/lib/stackacres-td/store-cast";
 import { SEED_SELLER } from "@/lib/stackacres/seed-seller";
 import { townBuyerOfNpc, type TownBuyerId } from "@/lib/stackacres/town-buyers";
@@ -278,6 +283,15 @@ const STALL_AWAY = "Stepped away. Back soon";
 const STALL_REACH = 90;
 /** Walking through a door or a gate: the old view pushes in (or pulls back on the way out) and dissolves. */
 const TRAVEL_MS = 320;
+/** The shop's speaker: how often the scene looks for something to say, and the gap between general announcements (ms). */
+const PA_CHECK_MS = 1000;
+const PA_GAP_MS = [45_000, 100_000] as const;
+/** The first general announcement of a visit comes this long after walking in (ms). */
+const PA_FIRST_MS = [20_000, 45_000] as const;
+/** The words come this long after the chime starts. */
+const PA_WORDS_AFTER_MS = 1100;
+/** Scanner beeps are at least this far apart (ms). */
+const BEEP_GAP_MS = 350;
 /** How far off, in world pixels, someone else's footsteps can still be heard, and how loud the nearest are next to the farmer's own. */
 const NPC_STEP_HEARD_PX = 140;
 const NPC_STEP_LOUDNESS = 0.4;
@@ -985,6 +999,7 @@ export class TopdownScene extends Phaser.Scene {
     }
     this.seeThrough.update(this.pos, delta, this.reducedMotion);
     this.worksite?.update(delta, this.reducedMotion);
+    this.storeSpeaker(time);
   }
 
   private walk(delta: number): void {
@@ -1315,6 +1330,8 @@ export class TopdownScene extends Phaser.Scene {
     this.marker = null;
 
     this.areaName = name;
+    // Shut inside a building the outdoor sounds stop (and the grocery gets its own).
+    setAmbienceRoom(roomOf(name));
     this.area = this.specs.get(name)!;
     // Before any tree is built: each canopy hands the sun its top as it is made.
     this.sunlight.build(this.area.width * this.area.tile, this.area.height * this.area.tile, this.area.indoor);
@@ -4541,8 +4558,64 @@ export class TopdownScene extends Phaser.Scene {
     for (const { name, job, post, profile } of staffAtPosts(names, layout.tills.length, layout.counters.length)) {
       site.hire(name, job, name, post, profile);
     }
-    this.worksite = new WorksiteCrew(this, site, this.area.tile, STANDING);
+    this.worksite = new WorksiteCrew(this, site, this.area.tile, STANDING, (events) => this.onStoreEvents(events));
+    // A fresh visit: nothing left over from the last, and the first announcement a little after walking in.
+    this.paDelivered = false;
+    this.paNextAt = this.time.now + PA_FIRST_MS[0] + Math.random() * (PA_FIRST_MS[1] - PA_FIRST_MS[0]);
     return true;
+  }
+
+  /** The shop's speaker: announcements for what is happening in the shop, and the real hours. */
+  private readonly storePa = new StoreAnnouncer(() => Math.random(), { opens: WORKSITE_TUNING.opens, closes: WORKSITE_TUNING.closes });
+  private paNextAt = 0;
+  private paCheckedAt = 0;
+  private paDelivered = false;
+  /** A chime has gone and its words have not yet. */
+  private paPending = false;
+  private lastBeepAt = 0;
+
+  /** What the shop's sounds follow: a sale is a scanner beep, a delivery is noted for the next announcement. */
+  private onStoreEvents(events: WorksiteEvent[]): void {
+    const now = this.time.now;
+    for (const event of events) {
+      if (event.kind === "delivered") this.paDelivered = true;
+      // One beep at a time: at the rush a sale lands every second or two, but never two in the same moment.
+      if (event.kind === "sold" && now - this.lastBeepAt > BEEP_GAP_MS) {
+        this.lastBeepAt = now;
+        scannerBeepSound();
+      }
+    }
+  }
+
+  /** Every second or so, whether the speaker has something to say: a chime, then the words over the shop. */
+  private storeSpeaker(time: number): void {
+    if (!this.worksite || this.areaName !== "grocery" || this.paPending || time - this.paCheckedAt < PA_CHECK_MS) return;
+    this.paCheckedAt = time;
+    const view = this.worksite.view();
+    const state = {
+      hour: this.daylight.hour(),
+      day: this.routineDay(),
+      open: view.open,
+      shoppers: view.customers.length,
+      impatient: view.customers.filter((c) => c.mood !== "calm").length,
+      delivered: this.paDelivered,
+    };
+    const timed = this.storePa.due(state);
+    const line = timed?.text ?? (time >= this.paNextAt ? this.storePa.next(state) : null);
+    if (!line) return;
+    this.paDelivered = false;
+    this.paPending = true;
+    this.paNextAt = time + PA_GAP_MS[0] + Math.random() * (PA_GAP_MS[1] - PA_GAP_MS[0]);
+    storeChimeSound();
+    // The words follow the chime.
+    this.time.delayedCall(PA_WORDS_AFTER_MS, () => {
+      this.paPending = false;
+      if (this.areaName !== "grocery") return;
+      timed?.confirm();
+      const x = (this.area.width * this.area.tile) / 2;
+      const y = this.area.tile * 3;
+      this.speech.say("store-speaker", "store-speaker", line, 1500 + line.length * 55, this.time.now, () => ({ x, y }));
+    });
   }
 
   /** Opens the grocery for the day: its staff come on and the shoppers start coming in. */

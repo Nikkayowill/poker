@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { DEFAULT_DIFFICULTY } from "@/lib/stackstrike/content";
 import { StackDeadLogo } from "@/components/brand/stackdead-logo";
 import { loadProgress, NEW_PROGRESS, type Progress } from "@/lib/stackstrike/progress";
 import type { Insets, StackStrikeScene } from "./stackstrike-scene";
@@ -167,7 +166,7 @@ export function StackStrikeGame() {
       ]);
       if (cancelled) return;
 
-      const scene = new SceneClass({ touch, difficulty: DEFAULT_DIFFICULTY, pixelRatio, insets: readInsets });
+      const scene = new SceneClass({ touch, pixelRatio, insets: readInsets });
       sceneRef.current = scene;
       scene.setPaused(heldUpright.current);
       scene.setMuted(mutedRef.current);

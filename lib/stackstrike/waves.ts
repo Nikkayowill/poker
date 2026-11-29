@@ -7,8 +7,8 @@ import { HORDE } from "./content";
  * shape at about half the size, since a top-down thumb cannot place a headshot
  * the way a controller can: a walker has 100 in round 1, 45 more every round up
  * to round 9, then 12% more every round. Every fifth round is a hound round: a
- * pack of sprinters, and the last one down drops Max Ammo. `horde` is the
- * difficulty's crowd size.
+ * pack of sprinters, and the last one down drops Max Ammo. There is no difficulty
+ * setting: the game gets harder by itself, round by round.
  */
 export interface WaveMix {
   walker: number;
@@ -19,7 +19,7 @@ export interface WaveMix {
 
 const OPENING_ROUNDS = [6, 8, 13, 18, 24, 27, 28, 28, 29];
 
-/** How many zombies a round has before the difficulty scales it. */
+/** How many zombies a round has. */
 export function roundSize(wave: number): number {
   const n = Math.max(1, Math.floor(wave));
   return n <= OPENING_ROUNDS.length ? OPENING_ROUNDS[n - 1] : 24 + Math.floor(0.09 * n * n);
@@ -40,9 +40,9 @@ export function roundHealth(wave: number): number {
   return walkerHealth(n) / 100;
 }
 
-export function waveMix(wave: number, horde: number): WaveMix {
+export function waveMix(wave: number): WaveMix {
   const n = Math.max(1, Math.floor(wave));
-  const total = Math.max(1, Math.round(roundSize(n) * horde));
+  const total = Math.max(1, roundSize(n));
   if (isHoundRound(n)) return { walker: 0, runner: Math.round(total * 0.6), bloater: 0, armored: 0 };
   const runner = n >= 3 ? Math.floor(total * Math.min(0.6, 0.08 * (n - 2))) : 0;
   const bloater = n >= 4 ? Math.floor(total * 0.07) : 0;
@@ -57,8 +57,8 @@ export function spawnInterval(wave: number): number {
 }
 
 /** A shuffled list of zombie kinds for the round. */
-export function waveQueue(wave: number, horde: number, roll: () => number): string[] {
-  const mix = waveMix(wave, horde);
+export function waveQueue(wave: number, roll: () => number): string[] {
+  const mix = waveMix(wave);
   const queue: string[] = [
     ...Array<string>(mix.walker).fill("walker"),
     ...Array<string>(mix.runner).fill("runner"),

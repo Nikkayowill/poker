@@ -19,7 +19,7 @@ import {
   step,
   type Interaction,
 } from "@/lib/stackstrike/sim";
-import type { DifficultyId, EnemyState, PickupKind, PlayerInput, PropArt, Rect, SimEvent, SimState } from "@/lib/stackstrike/types";
+import type { EnemyState, PickupKind, PlayerInput, PropArt, Rect, SimEvent, SimState } from "@/lib/stackstrike/types";
 import { holdPose } from "@/lib/stackstrike/hold";
 import { BODY_ORIGIN, FRAME, frameFor, facingFor, GUN_ART, GUN_SCALE, handAt, LOOKS, PEOPLE_SCALE, SHEETS, sheetFor, SURVIVOR } from "@/lib/stackstrike/people";
 import { stickMove } from "@/lib/stackstrike/stick";
@@ -64,7 +64,6 @@ export interface Insets {
 export interface SceneOptions {
   /** True on a coarse-pointer device, so the touch controls show from the start. */
   touch: boolean;
-  difficulty: DifficultyId;
   /** Device pixels per CSS pixel the canvas is drawn at. */
   pixelRatio: () => number;
   /** Safe-area insets in CSS pixels, for notches and rounded corners. */
@@ -328,7 +327,7 @@ export class StackStrikeScene extends Phaser.Scene {
   /** A fresh run: a pistol, 500 points and every window boarded. */
   private newRun(): SimState {
     const seed = (Math.random() * 2 ** 31) >>> 0;
-    return createState(seed, "vanguard", ARENA, this.options.difficulty);
+    return createState(seed, "vanguard", ARENA);
   }
 
   preload(): void {

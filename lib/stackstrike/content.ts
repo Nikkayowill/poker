@@ -1,8 +1,6 @@
 import type {
   Arena,
   Barricade,
-  DifficultyDefinition,
-  DifficultyId,
   Door,
   EnemyDefinition,
   OperatorDefinition,
@@ -224,14 +222,6 @@ const BARREL_SPOTS = [
   { x: 1840, y: 880 },
   { x: 1460, y: 440 },
 ];
-
-export const DIFFICULTIES: Record<DifficultyId, DifficultyDefinition> = {
-  easy: { id: "easy", label: "Easy", blurb: "Smaller crowds, slower and softer hitting.", horde: 0.8, speed: 0.92, damage: 0.8 },
-  normal: { id: "normal", label: "Normal", blurb: "The full horde.", horde: 1, speed: 1, damage: 1 },
-  hard: { id: "hard", label: "Hard", blurb: "A bigger crowd that is quicker and hits hard.", horde: 1.25, speed: 1.08, damage: 1.25 },
-};
-
-export const DEFAULT_DIFFICULTY: DifficultyId = "normal";
 
 /** How the rounds come. */
 export const HORDE = {

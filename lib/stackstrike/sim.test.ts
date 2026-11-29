@@ -87,7 +87,7 @@ describe("a new run", () => {
   });
 
   it("insists on a weapon", () => {
-    expect(() => createState(1, "vanguard", field(), "normal", [])).toThrow();
+    expect(() => createState(1, "vanguard", field(), [])).toThrow();
   });
 
   it("starts with the real map's windows boarded and its door shut", () => {
@@ -796,16 +796,6 @@ describe("zombies", () => {
     }
   });
 
-  it("hit harder and bite faster on hard", () => {
-    const damage = (difficulty: "easy" | "hard") => {
-      const state = createState(9, "vanguard", field(), difficulty);
-      zombie(state, "walker", state.player.pos.x + 20, state.player.pos.y);
-      run(state, 3);
-      return state.damageTaken;
-    };
-    expect(damage("hard")).toBeGreaterThan(damage("easy"));
-  });
-
   it("end the run when the player runs out of health", () => {
     const state = createState(10, "vanguard", field());
     state.player.health = 5;
@@ -931,7 +921,7 @@ describe("the knife", () => {
 
 describe("stagger", () => {
   it("holds a zombie still and stops its bite while it reels from a shotgun blast", () => {
-    const state = createState(320, "vanguard", field({ playerSpawn: { x: 100, y: 500 } }), "normal", ["shotgun"]);
+    const state = createState(320, "vanguard", field({ playerSpawn: { x: 100, y: 500 } }), ["shotgun"]);
     const target = zombie(state, "walker", 220, 500);
     target.health = target.maxHealth = 1e6;
     step(state, { ...NO_INPUT, aim: 0, fire: true });
@@ -1031,7 +1021,7 @@ describe("Pack-a-Punch", () => {
   });
 
   it("charges double at a wall for ammo for an upgraded gun, and fills to its bigger size", () => {
-    const state = noWaves(createState(41, "vanguard", house({ packs: [machine] }), "normal", ["smg"]));
+    const state = noWaves(createState(41, "vanguard", house({ packs: [machine] }), ["smg"]));
     state.player.tiers[0] = 1;
     state.player.ammo[0] = 0;
     state.player.reserve[0] = 0;
@@ -1184,7 +1174,7 @@ describe("power and perks", () => {
 
   it("makes Double Tap fire a third faster", () => {
     const shots = (perks: boolean): number => {
-      const state = createState(51, "vanguard", field(), "normal", ["smg"]);
+      const state = createState(51, "vanguard", field(), ["smg"]);
       noWaves(state);
       if (perks) state.player.perks = ["tap"];
       const before = state.shotsFired;
@@ -1309,7 +1299,7 @@ describe("notes and the fuse hunt", () => {
   });
 
   it("pays the reward for holding out: every gun upgraded and full, the zombies gone, a thousand points", () => {
-    const state = createState(61, "vanguard", map(), "normal", ["pistol", "smg"]);
+    const state = createState(61, "vanguard", map(), ["pistol", "smg"]);
     noWaves(state);
     state.player.health = state.player.maxHealth = 1e9;
     state.player.ammo = [0, 0];

@@ -268,6 +268,7 @@ export function StackAcresVisit({ profileId }: { profileId: string }) {
               onRayTap={noop}
               onHouseTap={noop}
               onBedTap={noop}
+              onMirrorTap={noop}
               onTravelerTap={noop}
               onSecretZoneTap={noop}
               onQuestPlaceTap={noop}

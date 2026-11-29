@@ -15,7 +15,7 @@ function field(over: Partial<Arena> = {}): Arena {
 function zombieAt(state: SimState, x: number, y: number): EnemyState {
   const def = ENEMIES.walker;
   state.wave.breakLeft = 1e9;
-  const enemy: EnemyState = { id: state.nextId++, defId: "walker", pos: { x, y }, facing: 0, health: def.health, maxHealth: def.health, cooldown: 0, hurt: 0 };
+  const enemy: EnemyState = { id: state.nextId++, defId: "walker", pos: { x, y }, facing: 0, health: def.health, maxHealth: def.health, cooldown: 0, hurt: 0, stagger: 0 };
   state.enemies.push(enemy);
   return enemy;
 }

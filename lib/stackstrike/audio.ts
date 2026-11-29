@@ -112,6 +112,8 @@ const AUDIBLE = 0.04;
 export interface CueContext {
   /** The gun the player is holding when the event happens. */
   weaponId: string;
+  /** How that gun sounds: an upgraded gun is lower and louder. Leave out for an ordinary gun. */
+  shot?: { rate: number; volume: number };
   listener: Vec;
   /** Rounds left in the held gun's magazine after the event, and how many it holds. Leave out when it does not matter. */
   ammo?: { left: number; size: number };
@@ -164,7 +166,10 @@ export function cuesFor(event: SimEvent, ctx: CueContext): Cue[] {
   switch (event.type) {
     case "shot": {
       const group: SoundGroup = ctx.weaponId === "smg" ? "shot-smg" : ctx.weaponId === "shotgun" ? "shot-shotgun" : "shot-pistol";
-      const out = [cue(pick(group, ctx.roll()), PLAYER_GUN_VOLUME[ctx.weaponId] ?? 0.6, { rate: jitter(ctx.roll) })];
+      const rate = ctx.shot?.rate ?? 1;
+      const out = [cue(pick(group, ctx.roll()), (PLAYER_GUN_VOLUME[ctx.weaponId] ?? 0.6) * (ctx.shot?.volume ?? 1), { rate: rate * jitter(ctx.roll) })];
+      // An upgraded gun rings: a metallic ping on top of the shot.
+      if (ctx.shot) out.push(cue(pick("ricochet", ctx.roll()), 0.3, { rate: 1.5 + ctx.roll() * 0.2, delay: 0.02 }));
       // The farm gives the shot back: the barn, then the tree line. One tail a beat, so a burst of fire is one long echo.
       out.push(cue(TAIL[ctx.weaponId] ?? TAIL.pistol, TAIL_VOLUME));
       if (ctx.weaponId === "shotgun") out.push(cue("shotgun-rack", 0.5, { delay: 0.5 }));
@@ -183,6 +188,8 @@ export function cuesFor(event: SimEvent, ctx: CueContext): Cue[] {
       if (ctx.roll() < PAIN_CHANCE) out.push(cue(pick("zombie-pain", ctx.roll()), 0.7 * h.gain, { rate: 0.85 + ctx.roll() * 0.3, pan: h.pan, delay: 0.02 }));
       return out;
     }
+    case "melee":
+      return [cue("swap", 0.9, { rate: event.hit ? 0.55 : 0.8 })];
     case "wall": {
       const h = near(event.pos);
       return h.gain < AUDIBLE ? [] : [cue(pick("ricochet", ctx.roll()), 0.5 * h.gain, { rate: 0.9 + ctx.roll() * 0.25, pan: h.pan })];
@@ -228,6 +235,20 @@ export function cuesFor(event: SimEvent, ctx: CueContext): Cue[] {
     }
     case "buy":
       return [cue("pickup-main", 0.7, { rate: 0.9 })];
+    case "perk":
+      return [cue("ui-confirm", 0.9), cue("pickup-main", 0.7, { rate: 0.8, delay: 0.12 }), cue("reload-smg", 0.5, { delay: 0.3 })];
+    case "power":
+      return [cue("alarm", 0.45), cue("ui-confirm", 0.9, { rate: 0.8, delay: 0.1 }), cue("round-start", 0.6, { rate: 1.1, delay: 0.5 })];
+    case "log":
+      return [cue("pickup-small", 0.7, { rate: 0.9 })];
+    case "fuse":
+      return [cue("pickup-main", 0.8, { rate: 1.4 }), cue("ui-confirm", 0.6, { delay: 0.08 })];
+    case "lockdown":
+      return [cue("alarm", 0.8), cue("round-start", 0.8, { rate: 0.8, delay: 0.3 })];
+    case "eggdone":
+      return [cue("round-end", 0.9), cue("ui-confirm", 0.9, { delay: 0.2 }), cue("pickup-main", 0.8, { rate: 1.2, delay: 0.5 })];
+    case "pack":
+      return [cue("ui-confirm", 0.9), cue("shotgun-rack", 0.7, { delay: 0.2 }), cue("pickup-main", 0.7, { rate: 1.3, delay: 0.45 })];
     case "denied":
       return [cue("empty-click", 0.7)];
     case "barrel": {

@@ -24,6 +24,9 @@ interface Handle {
     points: number;
     barricades: { id: string; boards: number; fix: number }[];
     doorsOpen: string[];
+    power: boolean;
+    logs: string[];
+    egg: { fuses: string[]; stage: string; left: number };
     instaLeft: number;
     doubleLeft: number;
     score: number;
@@ -31,6 +34,8 @@ interface Handle {
     shotsFired: number;
     player: {
       weaponIds: string[];
+      tiers: number[];
+      perks: string[];
       ammo: number[];
       reserve: number[];
       pos: Point;
@@ -170,6 +175,146 @@ test("desktop: pressing E at a wall gun buys it, and a pauper is turned away", a
   await page.keyboard.press("e");
   await expect.poll(async () => (await read(page)).player.weaponIds, { timeout: 20_000 }).toEqual(["pistol", "smg"]);
   expect((await read(page)).points).toBe(0);
+});
+
+test("desktop: the Pack-a-Punch machine upgrades the gun in hand for 5000, once", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto("/stackstrike");
+  await page.getByTestId("stackstrike-play").click();
+  await readyToPlay(page);
+  await page.evaluate(() => {
+    const state = (window as unknown as { __stackstrike: Handle }).__stackstrike.state();
+    state.wave.breakLeft = 1e9;
+    state.doorsOpen = ["d1"];
+    (state as unknown as { power: boolean }).power = true;
+    state.points = 4000;
+    state.player.pos.x = 1670;
+    state.player.pos.y = 742;
+  });
+  await expect.poll(async () => (await page.evaluate(() => (window as unknown as { __stackstrike: Handle }).__stackstrike.interaction()))?.kind, { timeout: 20_000 }).toBe("pack");
+  await page.keyboard.press("e");
+  await page.waitForTimeout(400);
+  expect((await read(page)).player.tiers).toEqual([0]);
+  expect((await read(page)).points).toBe(4000);
+
+  await page.evaluate(() => {
+    const state = (window as unknown as { __stackstrike: Handle }).__stackstrike.state();
+    state.points = 5200;
+  });
+  await page.keyboard.press("e");
+  await expect.poll(async () => (await read(page)).player.tiers, { timeout: 20_000 }).toEqual([1]);
+  const after = await read(page);
+  expect(after.points).toBe(200);
+  expect(after.player.ammo[0]).toBe(16);
+  expect(after.player.reserve[0]).toBe(160);
+  // Used once: the machine has nothing more to offer this gun.
+  await expect.poll(async () => (await page.evaluate(() => (window as unknown as { __stackstrike: Handle }).__stackstrike.interaction()))?.kind ?? null, { timeout: 20_000 }).toBeNull();
+});
+
+test("desktop: the machines are dead until the shed's switch is thrown, then a perk can be bought", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto("/stackstrike");
+  await page.getByTestId("stackstrike-play").click();
+  await readyToPlay(page);
+  const teleport = (x: number, y: number, points: number) =>
+    page.evaluate(
+      ([px, py, pts]) => {
+        const state = (window as unknown as { __stackstrike: Handle }).__stackstrike.state();
+        state.wave.breakLeft = 1e9;
+        state.doorsOpen = ["d1", "d2"];
+        state.points = pts;
+        state.player.pos.x = px;
+        state.player.pos.y = py;
+      },
+      [x, y, points] as const,
+    );
+  const kind = () => page.evaluate(() => (window as unknown as { __stackstrike: Handle }).__stackstrike.interaction());
+
+  // Double Tap on the barn: dead, so nothing is sold and nothing is charged.
+  await teleport(1450, 742, 2500);
+  await expect.poll(async () => (await kind())?.label, { timeout: 20_000 }).toBe("Needs power");
+  await page.keyboard.press("e");
+  await page.waitForTimeout(400);
+  expect((await read(page)).player.perks).toEqual([]);
+  expect((await read(page)).points).toBe(2500);
+
+  // Throw the switch on the pasture shed.
+  await teleport(2800, 372, 2500);
+  await expect.poll(async () => (await kind())?.kind, { timeout: 20_000 }).toBe("power");
+  await page.keyboard.press("e");
+  await expect.poll(async () => (await read(page)).power, { timeout: 20_000 }).toBe(true);
+
+  // Now the barn sells Double Tap.
+  await teleport(1450, 742, 2500);
+  await expect.poll(async () => (await kind())?.kind, { timeout: 20_000 }).toBe("perk");
+  await page.keyboard.press("e");
+  await expect.poll(async () => (await read(page)).player.perks, { timeout: 20_000 }).toEqual(["tap"]);
+  expect((await read(page)).points).toBe(500);
+});
+
+test("desktop: a note can be read, fuses picked up, and a full generator starts the lockdown", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto("/stackstrike");
+  await page.getByTestId("stackstrike-play").click();
+  await readyToPlay(page);
+  const teleport = (x: number, y: number) =>
+    page.evaluate(
+      ([px, py]) => {
+        const state = (window as unknown as { __stackstrike: Handle }).__stackstrike.state();
+        state.wave.breakLeft = 1e9;
+        state.doorsOpen = ["d1"];
+        state.player.pos.x = px;
+        state.player.pos.y = py;
+      },
+      [x, y] as const,
+    );
+  const kind = () => page.evaluate(() => (window as unknown as { __stackstrike: Handle }).__stackstrike.interaction());
+
+  await teleport(770, 772);
+  await expect.poll(async () => (await kind())?.kind, { timeout: 20_000 }).toBe("log");
+  await page.keyboard.press("e");
+  await expect.poll(async () => (await read(page)).logs, { timeout: 20_000 }).toEqual(["memo"]);
+
+  await teleport(350, 252);
+  await expect.poll(async () => (await kind())?.kind, { timeout: 20_000 }).toBe("fuse");
+  await page.keyboard.press("e");
+  await expect.poll(async () => (await read(page)).egg.fuses, { timeout: 20_000 }).toEqual(["fuse-1"]);
+
+  // Not all three yet: the generator is turned down.
+  await teleport(1850, 336);
+  await expect.poll(async () => (await kind())?.label, { timeout: 20_000 }).toContain("1/3");
+  await page.keyboard.press("e");
+  await page.waitForTimeout(400);
+  expect((await read(page)).egg.stage).toBe("hunting");
+
+  await page.evaluate(() => {
+    const state = (window as unknown as { __stackstrike: Handle }).__stackstrike.state();
+    state.egg.fuses = ["fuse-1", "fuse-2", "fuse-3"];
+  });
+  await expect.poll(async () => (await kind())?.label, { timeout: 20_000 }).toBe("Install the fuses");
+  await page.keyboard.press("e");
+  await expect.poll(async () => (await read(page)).egg.stage, { timeout: 20_000 }).toBe("lockdown");
+});
+
+test("desktop: V swings the knife and kills a zombie that is right up against you", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto("/stackstrike");
+  await page.getByTestId("stackstrike-play").click();
+  await readyToPlay(page);
+  await page.evaluate(() => {
+    const state = (window as unknown as { __stackstrike: Handle }).__stackstrike.state() as unknown as {
+      wave: { breakLeft: number };
+      enemies: unknown[];
+      nextId: number;
+      player: { pos: Point; aim: number };
+    };
+    state.wave.breakLeft = 1e9;
+    state.enemies.push({ id: state.nextId++, defId: "walker", pos: { x: state.player.pos.x + 30, y: state.player.pos.y }, facing: Math.PI, health: 100, maxHealth: 100, cooldown: 0, hurt: 0, stagger: 5 });
+  });
+  const kills = (await read(page)).kills;
+  await page.mouse.move(1000, 360);
+  await page.keyboard.press("v");
+  await expect.poll(async () => (await read(page)).kills, { timeout: 20_000 }).toBe(kills + 1);
 });
 
 test("desktop: the mouse aims at the right place on a high-density screen", async ({ browser }) => {

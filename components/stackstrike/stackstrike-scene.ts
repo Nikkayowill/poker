@@ -1,5 +1,5 @@
 import * as Phaser from "phaser";
-import { ARENA, BARRELS, BARRICADE, PICKUPS } from "@/lib/stackstrike/content";
+import { ARENA, BARRELS, BARRICADE, PACK, PERKS, PICKUPS } from "@/lib/stackstrike/content";
 import { GunFx } from "./gun-fx";
 import { StackStrikeAudio } from "./stackstrike-audio";
 import { aimToward, leadPoint, newTrigger, readTrigger, shotFired, targetUnder, updateLock, type Lock, type Target } from "@/lib/stackstrike/aim";
@@ -74,7 +74,6 @@ export interface SceneOptions {
 const COLORS = {
   wood: 0x8a5a2b,
   woodEdge: 0x2e1c0c,
-  playerShot: 0xffe066,
   lock: 0xff3b3b,
   door: 0x4a3a22,
   doorEdge: 0xd9a441,
@@ -103,8 +102,14 @@ const TALL_PROP = 110;
 const ROOF_FADE = 0.4;
 /** How wide each picture's shadow is, as a share of the picture. */
 const SHADOW_SPREAD: Partial<Record<PropArt, number>> = { barn: 0.95, farmhouse: 0.95, workshop: 0.95, pine: 0.5, tree: 0.6, well: 0.8, bus: 0.95, "tractor-left": 0.95, "tractor-right": 0.95 };
-/** Multiplied over the whole screen: the low warm light of the end of the day. */
-const DUSK = 0xf2dcc0;
+/**
+ * Night: a dark blue sheet over the whole screen with a soft hole cut for every light. It is a small canvas
+ * drawn every frame and stretched to the screen, since light is soft anyway. How far you see is the player's
+ * own light; the rest of the farm is lit by what still works.
+ */
+const NIGHT = { color: "6, 9, 22", alpha: 0.88, scale: 0.4, playerLight: 330, muzzleLight: 300, warm: "255, 176, 90" };
+/** How far the light round something to take or read reaches. */
+const GLOW = { machine: 120, note: 80, fuse: 100, window: 110, pickup: 70 };
 
 interface EnemySprite {
   body: Phaser.GameObjects.Image;
@@ -183,8 +188,8 @@ interface Point {
   y: number;
 }
 
-export type ButtonName = "reload" | "swap" | "use";
-const BUTTON_NAMES: readonly ButtonName[] = ["reload", "swap", "use"];
+export type ButtonName = "reload" | "swap" | "use" | "melee";
+const BUTTON_NAMES: readonly ButtonName[] = ["reload", "swap", "use", "melee"];
 
 interface Layout {
   u: number;
@@ -214,7 +219,7 @@ export class StackStrikeScene extends Phaser.Scene {
     insets: { top: 0, right: 0, bottom: 0, left: 0 },
     moveHome: { x: 0, y: 0 },
     pauseHome: { x: 0, y: 0 },
-    buttons: { reload: { x: 0, y: 0 }, swap: { x: 0, y: 0 }, use: { x: 0, y: 0 } },
+    buttons: { reload: { x: 0, y: 0 }, swap: { x: 0, y: 0 }, use: { x: 0, y: 0 }, melee: { x: 0, y: 0 } },
   };
 
   /** Where the camera looks, in world units. Smoothed, and shared by the world and the dark. */
@@ -239,6 +244,8 @@ export class StackStrikeScene extends Phaser.Scene {
   private gateGfx = new Map<string, Phaser.GameObjects.Graphics>();
   private barrelGfx = new Map<number, Phaser.GameObjects.Graphics>();
   private buyBoards = new Map<string, Phaser.GameObjects.Graphics>();
+  /** The panel on the shed: a lever sign that goes from dead to lit when the power comes on. */
+  private powerBoard: Phaser.GameObjects.Graphics | null = null;
   private buyGuns = new Map<string, Phaser.GameObjects.Image>();
 
   private audio!: StackStrikeAudio;
@@ -253,7 +260,8 @@ export class StackStrikeScene extends Phaser.Scene {
   private heard: string[] = [];
   private enemySprites = new Map<number, EnemySprite>();
   /** The warm light of the end of the day, multiplied over the screen, and the dark edges. */
-  private dusk!: Phaser.GameObjects.Graphics;
+  private dark!: Phaser.GameObjects.Image;
+  private night!: Phaser.Textures.CanvasTexture;
   private vignette!: Phaser.GameObjects.Image;
   private hud!: Phaser.GameObjects.Graphics;
   private healthText!: Phaser.GameObjects.Text;
@@ -261,6 +269,11 @@ export class StackStrikeScene extends Phaser.Scene {
   private weaponText!: Phaser.GameObjects.Text;
   private objectiveText!: Phaser.GameObjects.Text;
   private promptText!: Phaser.GameObjects.Text;
+  /** The note being read, shown in a panel near the top for a few seconds. */
+  private logText!: Phaser.GameObjects.Text;
+  private reading: { title: string; text: string; left: number } = { title: "", text: "", left: 0 };
+  /** The generator's sign: dead until the fuses are in hand, red and pulsing during the lockdown. */
+  private generatorBoard: Phaser.GameObjects.Graphics | null = null;
   /** Prices hung over the wall guns and the door. */
   private priceTags: { text: Phaser.GameObjects.Text; id: string }[] = [];
   /** The thumb on the use button, if there is one. */
@@ -272,6 +285,8 @@ export class StackStrikeScene extends Phaser.Scene {
 
   private keys!: Record<string, Phaser.Input.Keyboard.Key>;
   private reloadQueued = false;
+  /** A knife press that was over before the next step ran. */
+  private meleeQueued = false;
   private selectQueued: number | null = null;
   /** What the use control would do right now, worked out once a frame. */
   private nearby: Interaction | null = null;
@@ -360,9 +375,8 @@ export class StackStrikeScene extends Phaser.Scene {
       holder: () => ({ pos: this.sim.player.pos, aim: this.sim.player.aim, weaponId: currentWeapon(this.sim).id, reloading: this.sim.player.reloadLeft > 0, reloadDuration: currentWeapon(this.sim).reloadDuration }),
     });
 
-    this.dusk = this.add.graphics().setBlendMode(Phaser.BlendModes.MULTIPLY);
-    this.dusk.fillStyle(DUSK, 1);
-    this.dusk.fillRect(0, 0, 4096, 4096);
+    this.night = this.textures.createCanvas("night", 64, 64) as Phaser.Textures.CanvasTexture;
+    this.dark = this.add.image(0, 0, "night").setOrigin(0, 0);
     const vignette = this.textures.createCanvas("vignette", 256, 256);
     if (vignette) {
       const context = vignette.getContext();
@@ -383,14 +397,16 @@ export class StackStrikeScene extends Phaser.Scene {
     this.objectiveText = text().setOrigin(1, 0).setAlign("right");
     this.bannerText = text().setOrigin(0.5).setAlign("center");
     this.promptText = text().setOrigin(0.5, 1).setAlign("center");
+    this.logText = text().setOrigin(0.5, 0).setAlign("left").setVisible(false);
     for (let n = 0; n < 10; n += 1) this.popups.push({ text: text().setOrigin(0.5).setVisible(false), x: 0, y: 0, life: 0 });
     this.buttonLabels = {
       reload: text().setOrigin(0.5).setText(""),
       swap: text().setOrigin(0.5),
       use: text().setOrigin(0.5).setText("USE"),
+      melee: text().setOrigin(0.5).setText("KNIFE"),
     };
     this.hudLayer.add([
-      this.dusk,
+      this.dark,
       this.vignette,
       this.hud,
       this.healthText,
@@ -399,6 +415,7 @@ export class StackStrikeScene extends Phaser.Scene {
       this.objectiveText,
       this.bannerText,
       this.promptText,
+      this.logText,
       ...this.popups.map((popup) => popup.text),
       ...Object.values(this.buttonLabels),
     ]);
@@ -504,6 +521,7 @@ export class StackStrikeScene extends Phaser.Scene {
       this.accumulator -= STEP_SECONDS;
       const input = this.readInput();
       this.reloadQueued = false;
+      this.meleeQueued = false;
       this.useQueued = false;
       this.selectQueued = null;
       const before = this.sim.status;
@@ -535,17 +553,21 @@ export class StackStrikeScene extends Phaser.Scene {
     this.syncBarrels();
     this.drawWorld();
     this.syncPeople();
+    this.drawNight();
     this.drawHud();
     if (this.banner.left > 0) this.banner.left -= frame;
+    if (this.reading.left > 0) this.reading.left -= frame;
   }
 
   /* ----------------------------------------------------------------- sound */
 
   private cueContext(): CueContext {
     const { player } = this.sim;
+    const held = currentWeapon(this.sim);
     return {
-      weaponId: currentWeapon(this.sim).id,
-      ammo: { left: player.ammo[player.weaponIndex], size: currentWeapon(this.sim).magazineSize },
+      weaponId: held.id,
+      shot: held.tier > 0 ? { rate: held.look.shotRate, volume: held.look.shotVolume } : undefined,
+      ammo: { left: player.ammo[player.weaponIndex], size: held.magazineSize },
       listener: player.pos,
       blocked: (point) => !lineOfSight(player.pos, point, this.sim.walls),
       roll: Math.random,
@@ -606,6 +628,7 @@ export class StackStrikeScene extends Phaser.Scene {
       };
       keyboard.on("keydown-P", togglePause);
       keyboard.on("keydown-ESC", togglePause);
+      keyboard.on("keydown-V", () => (this.meleeQueued = true));
       keyboard.on("keydown-ONE", () => (this.selectQueued = 0));
       keyboard.on("keydown-TWO", () => (this.selectQueued = 1));
     }
@@ -690,6 +713,9 @@ export class StackStrikeScene extends Phaser.Scene {
       case "swap":
         this.cycleWeapon(1);
         return;
+      case "melee":
+        this.meleeQueued = true;
+        return;
       case "use":
         // Held: it rebuilds a window while it is down, and buys on the touch.
         this.usePointer = pointerId;
@@ -735,6 +761,7 @@ export class StackStrikeScene extends Phaser.Scene {
       reload: this.reloadQueued,
       interact: key("E") + key("F") > 0 || this.usePointer !== null || this.useQueued,
       selectWeapon: this.selectQueued,
+      melee: this.meleeQueued,
     };
   }
 
@@ -829,6 +856,7 @@ export class StackStrikeScene extends Phaser.Scene {
     this.motion.clear();
     this.usePointer = null;
     this.useQueued = false;
+    this.meleeQueued = false;
     this.hint.left = 0;
     this.particles = [];
     this.splats = [];
@@ -839,6 +867,7 @@ export class StackStrikeScene extends Phaser.Scene {
     }
     this.accumulator = 0;
     this.banner.left = 0;
+    this.reading.left = 0;
     this.cam = { x: this.sim.player.pos.x, y: this.sim.player.pos.y };
   }
 
@@ -892,7 +921,7 @@ export class StackStrikeScene extends Phaser.Scene {
         this.buzz(currentWeapon(this.sim).id === "shotgun" ? 30 : currentWeapon(this.sim).id === "pistol" ? 14 : 0);
         break;
       case "hit":
-        this.burst(event.pos.x, event.pos.y, 5, event.target === "enemy" ? 0xc8ffb8 : 0xff4d4d, 120, 0.25);
+        this.burst(event.pos.x, event.pos.y, event.precision ? 8 : 5, event.target === "enemy" ? (event.precision ? 0xffd34d : 0xc8ffb8) : 0xff4d4d, event.precision ? 170 : 120, 0.25);
         if (event.target === "player") {
           this.cameras.main.shake(90, 0.004);
           this.buzz(28);
@@ -900,6 +929,11 @@ export class StackStrikeScene extends Phaser.Scene {
         break;
       case "wall":
         this.burst(event.pos.x, event.pos.y, 3, 0x9fb0c8, 80, 0.2);
+        break;
+      case "melee":
+        // A pale slash in front of the player, and a thump if it landed.
+        this.burst(event.pos.x + Math.cos(event.aim) * 26, event.pos.y + Math.sin(event.aim) * 26, event.hit ? 9 : 4, 0xe8eef7, 140, 0.18);
+        if (event.hit) this.cameras.main.shake(60, 0.003);
         break;
       case "kill": {
         const color = KILL_COLOR[event.defId] ?? 0x8f1d22;
@@ -939,8 +973,46 @@ export class StackStrikeScene extends Phaser.Scene {
         this.hint = { text: event.what === "door" ? "DOOR OPENED" : event.what === "gun" ? "NEW GUN" : "AMMO", left: 1.4 };
         this.buzz(25);
         break;
+      case "pack":
+        this.burst(event.pos.x, event.pos.y, 40, 0xb583ff, 380, 0.7);
+        this.cameras.main.flash(160, 190, 150, 255);
+        this.hint = { text: `${event.name.toUpperCase()}`, left: 2.2 };
+        this.buzz(60);
+        break;
+      case "power":
+        this.burst(event.pos.x, event.pos.y, 40, 0xffe066, 380, 0.7);
+        this.cameras.main.flash(220, 255, 240, 160);
+        this.cameras.main.shake(160, 0.006);
+        this.banner = { text: "POWER ON", left: 2.4, size: 30 };
+        this.buzz(70);
+        break;
+      case "log":
+        this.reading = { title: event.title, text: event.text, left: event.first ? 14 : 10 };
+        break;
+      case "fuse":
+        this.burst(event.pos.x, event.pos.y, 18, 0xffe066, 220, 0.5);
+        this.hint = { text: `FUSE ${event.have}/${event.of}`, left: 2.2 };
+        this.buzz(40);
+        break;
+      case "lockdown":
+        this.cameras.main.shake(300, 0.01);
+        this.banner = { text: "LOCKDOWN\nHOLD OUT", left: 3, size: 32 };
+        this.buzz(120);
+        break;
+      case "eggdone":
+        this.burst(event.pos.x, event.pos.y, 70, 0xffe066, 520, 0.8);
+        this.cameras.main.flash(260, 255, 240, 170);
+        this.cameras.main.shake(260, 0.01);
+        this.banner = { text: "SYSTEM RESET\nGUNS UPGRADED", left: 3.5, size: 28 };
+        this.buzz(160);
+        break;
+      case "perk":
+        this.burst(event.pos.x, event.pos.y, 28, PERKS[event.perk].color, 300, 0.6);
+        this.hint = { text: event.name.toUpperCase(), left: 2.2 };
+        this.buzz(50);
+        break;
       case "denied":
-        this.hint = { text: "NOT ENOUGH POINTS", left: 1.4 };
+        this.hint = { text: event.reason === "power" ? "NEEDS POWER" : event.reason === "fuses" ? "NEEDS ALL THE FUSES" : "NOT ENOUGH POINTS", left: 1.4 };
         break;
       case "maxammo":
         this.hint = { text: "MAX AMMO", left: 1.8 };
@@ -1056,11 +1128,14 @@ export class StackStrikeScene extends Phaser.Scene {
         reload: { x: right - 46 * u, y: padY - (BUTTON_RISE + 46) * u },
         swap: { x: right - 130 * u, y: padY - (BUTTON_RISE + 50) * u },
         use: { x: right - 130 * u, y: padY - (BUTTON_RISE + 50) * u - 74 * u },
+        melee: { x: right - 46 * u, y: padY - (BUTTON_RISE + 46) * u - 58 * u },
       },
     };
 
     this.hudCamera.setSize(width, height);
     this.vignette.setDisplaySize(width, height);
+    this.night.setSize(Math.ceil(width * NIGHT.scale), Math.ceil(height * NIGHT.scale));
+    this.dark.setDisplaySize(width, height);
 
     // A phone shows about one room, so everyone in it is on screen; a desktop window shows more.
     const zoom = this.touch
@@ -1076,6 +1151,7 @@ export class StackStrikeScene extends Phaser.Scene {
     this.objectiveText.setFontSize(small).setPosition(width - insets.right - 16 * u, insets.top + 12 * u);
     this.bannerText.setPosition(width / 2, height * 0.3);
     this.promptText.setFontSize(Math.round(14 * u)).setPosition(width / 2, height - insets.bottom - 14 * u);
+    this.logText.setFontSize(Math.round(13 * u)).setWordWrapWidth(Math.min(width * 0.7, 560 * u)).setPosition(width / 2, insets.top + 64 * u);
     for (const name of BUTTON_NAMES) {
       this.buttonLabels[name].setFontSize(Math.round(9 * u)).setAlpha(0.6).setPosition(this.layoutNow.buttons[name].x, this.layoutNow.buttons[name].y);
     }
@@ -1092,7 +1168,7 @@ export class StackStrikeScene extends Phaser.Scene {
       return object;
     };
 
-    place(this.add.tileSprite(0, 0, arena.width, arena.height, "world-grass").setOrigin(0, 0).setTileScale(GROUND_SCALE).setDepth(DEPTH.ground));
+    place(this.add.tileSprite(0, 0, arena.width, arena.height, "world-grass").setOrigin(0, 0).setTileScale(GROUND_SCALE).setTint(0xa8ad8c).setDepth(DEPTH.ground));
 
     // The country outside the fence is duller than the lot.
     if (fences.length > 0) {
@@ -1153,6 +1229,41 @@ export class StackStrikeScene extends Phaser.Scene {
       const gun = place(this.add.image(buy.face.x, buy.face.y - 5, `gun-${buy.weaponId}`).setScale(Math.min(2, 60 / (art?.w ?? 30))).setDepth(depth + 0.1));
       this.buyGuns.set(buy.id, gun);
       this.addPriceTag(buy.id, buy.face.x, buy.face.y + 12, String(buy.cost));
+    }
+    for (const machine of arena.perks ?? []) {
+      const perk = PERKS[machine.perk];
+      const depth = machine.face.y + 40;
+      const board = place(this.add.graphics().setDepth(depth));
+      board.fillStyle(0x151a22, 0.96);
+      board.fillRoundedRect(machine.face.x - 44, machine.face.y - 24, 88, 48, 5);
+      board.lineStyle(2, perk.color, 1);
+      board.strokeRoundedRect(machine.face.x - 44, machine.face.y - 24, 88, 48, 5);
+      this.buyBoards.set(machine.id, board);
+      this.addPriceTag(machine.id, machine.face.x, machine.face.y - 7, perk.name.toUpperCase());
+      this.addPriceTag(`${machine.id}-price`, machine.face.x, machine.face.y + 10, String(perk.cost));
+    }
+    if (arena.egg) {
+      const { face } = arena.egg.generator;
+      this.generatorBoard = place(this.add.graphics().setDepth(face.y + 40));
+      this.addPriceTag("generator", face.x, face.y - 2, "GENERATOR");
+    }
+    if (arena.power) {
+      const { face } = arena.power;
+      const board = place(this.add.graphics().setDepth(face.y + 40));
+      this.powerBoard = board;
+      this.addPriceTag(arena.power.id, face.x, face.y - 2, "POWER");
+    }
+    for (const machine of arena.packs ?? []) {
+      // The upgrade machine's panel: the same board as a wall gun, in purple, with its name and price.
+      const depth = machine.face.y + 40;
+      const board = place(this.add.graphics().setDepth(depth));
+      board.fillStyle(0x24153a, 0.96);
+      board.fillRoundedRect(machine.face.x - 44, machine.face.y - 24, 88, 48, 5);
+      board.lineStyle(2, 0xb583ff, 1);
+      board.strokeRoundedRect(machine.face.x - 44, machine.face.y - 24, 88, 48, 5);
+      this.buyBoards.set(machine.id, board);
+      this.addPriceTag(machine.id, machine.face.x, machine.face.y - 7, PACK.label.toUpperCase());
+      this.addPriceTag(`${machine.id}-price`, machine.face.x, machine.face.y + 10, String(machine.cost));
     }
   }
 
@@ -1244,6 +1355,47 @@ export class StackStrikeScene extends Phaser.Scene {
       g.lineBetween(x - 8, rect.y + 2, x + 8, rect.y + rect.h - 12);
       g.lineBetween(x + 8, rect.y + 2, x - 8, rect.y + rect.h - 12);
     }
+    // The machines are dim until the power is on, and each one's price only shows where the player can reach it.
+    const live = this.sim.power;
+    for (const machine of arena.perks ?? []) {
+      const here = roomOpen(this.sim, machine.room);
+      const owned = this.sim.player.perks.includes(machine.perk);
+      this.priceTags.find((entry) => entry.id === machine.id)?.text.setVisible(here);
+      this.priceTags.find((entry) => entry.id === `${machine.id}-price`)?.text.setVisible(here && !owned);
+      this.buyBoards.get(machine.id)?.setAlpha(here ? (live ? 1 : 0.5) : 0.4);
+    }
+    if (arena.egg && this.generatorBoard) {
+      const { face, room } = arena.egg.generator;
+      const here = roomOpen(this.sim, room);
+      const stage = this.sim.egg.stage;
+      const pulse = 0.5 + 0.5 * Math.sin(this.time.now / 160);
+      const g = this.generatorBoard;
+      g.clear();
+      g.fillStyle(stage === "lockdown" ? 0x3a1010 : 0x1a1a1a, 0.96);
+      g.fillRoundedRect(face.x - 40, face.y - 18, 80, 36, 5);
+      g.lineStyle(2, stage === "lockdown" ? 0xff4d4d : stage === "done" ? 0xffe066 : 0x777777, stage === "lockdown" ? 0.5 + 0.5 * pulse : 1);
+      g.strokeRoundedRect(face.x - 40, face.y - 18, 80, 36, 5);
+      g.setAlpha(here ? 1 : 0.4);
+      this.priceTags.find((entry) => entry.id === "generator")?.text.setVisible(here).setColor(stage === "lockdown" ? "#ff7d7d" : stage === "done" ? "#ffe066" : "#9aa3af");
+    }
+    if (arena.power && this.powerBoard) {
+      const { face, room } = arena.power;
+      const here = roomOpen(this.sim, room);
+      const g = this.powerBoard;
+      g.clear();
+      g.fillStyle(live ? 0x2c2a10 : 0x1a1a1a, 0.96);
+      g.fillRoundedRect(face.x - 32, face.y - 18, 64, 36, 5);
+      g.lineStyle(2, live ? 0xffe066 : 0x777777, 1);
+      g.strokeRoundedRect(face.x - 32, face.y - 18, 64, 36, 5);
+      g.setAlpha(here ? 1 : 0.4);
+      this.priceTags.find((entry) => entry.id === arena.power?.id)?.text.setVisible(here).setColor(live ? "#ffe066" : "#9aa3af");
+    }
+    for (const machine of arena.packs ?? []) {
+      const here = roomOpen(this.sim, machine.room);
+      this.priceTags.find((entry) => entry.id === machine.id)?.text.setVisible(here);
+      this.priceTags.find((entry) => entry.id === `${machine.id}-price`)?.text.setVisible(here);
+      this.buyBoards.get(machine.id)?.setAlpha(here ? (live ? 1 : 0.5) : 0.45);
+    }
     // A wall gun's sign is bright while it is in a half of the lot the player can reach, and dim while it is behind the gate.
     for (const buy of arena.buys ?? []) {
       const here = roomOpen(this.sim, buy.room);
@@ -1278,6 +1430,7 @@ export class StackStrikeScene extends Phaser.Scene {
       g.fillCircle(splat.x - splat.r * 0.5, splat.y + splat.r * 0.6, splat.r * 0.35);
     }
     this.drawPickups(g);
+    this.drawFinds(g);
 
     const fx = this.fx;
     fx.clear();
@@ -1290,7 +1443,7 @@ export class StackStrikeScene extends Phaser.Scene {
     }
 
     const pellets = currentWeapon(this.sim).pellets > 1;
-    for (const shot of projectiles) this.gunFx.drawTracer(fx, shot.pos, shot.vel, pellets, COLORS.playerShot);
+    for (const shot of projectiles) this.gunFx.drawTracer(fx, shot.pos, shot.vel, pellets, shot.tint);
 
     for (const particle of this.particles) {
       fx.fillStyle(particle.color, particle.life / particle.max);
@@ -1317,6 +1470,98 @@ export class StackStrikeScene extends Phaser.Scene {
   }
 
   /** The power-ups on the ground, each in its own colour with a ring for how long it has left. */
+  /** The night: a sheet over the screen with a soft hole for every light: the player's, the lamps still on, and a glow on everything there is to use. */
+  private drawNight(): void {
+    const { arena, player } = this.sim;
+    const { width, height } = this.layoutNow;
+    const now = this.time.now;
+    const ctx = this.night.getContext();
+    const w = this.night.width;
+    const h = this.night.height;
+    ctx.globalCompositeOperation = "source-over";
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = `rgba(${NIGHT.color}, ${NIGHT.alpha})`;
+    ctx.fillRect(0, 0, w, h);
+    const pool = (x: number, y: number, radius: number, color: string, peak: number): void => {
+      const at = this.worldToScreen(x, y);
+      const reach = radius * this.zoom;
+      if (at.x + reach < 0 || at.y + reach < 0 || at.x - reach > width || at.y - reach > height) return;
+      const cx = at.x * NIGHT.scale;
+      const cy = at.y * NIGHT.scale;
+      const r = reach * NIGHT.scale;
+      const gradient = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
+      gradient.addColorStop(0, `rgba(${color}, ${peak})`);
+      gradient.addColorStop(0.3, `rgba(${color}, ${peak * 0.8})`);
+      gradient.addColorStop(0.65, `rgba(${color}, ${peak * 0.32})`);
+      gradient.addColorStop(1, `rgba(${color}, 0)`);
+      ctx.fillStyle = gradient;
+      ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+    };
+    const open = (room: string): boolean => roomOpen(this.sim, room);
+    const lamps = (arena.lamps ?? []).map((lamp) => ({
+      ...lamp,
+      // A lamp on its last legs: mostly steady, now and then it drops.
+      r: lamp.r * (lamp.flicker && Math.sin(now / 37 + lamp.x) + Math.sin(now / 91 + lamp.y) > 1.7 ? 0.55 : 1),
+    }));
+    const glows: { x: number; y: number; r: number }[] = [];
+    for (const barricade of arena.barricades ?? []) {
+      if (!open(barricade.room)) continue;
+      const centre = rectCentre(barricade.rect);
+      glows.push({ x: centre.x, y: centre.y, r: GLOW.window });
+    }
+    for (const buy of arena.buys ?? []) if (open(buy.room)) glows.push({ x: buy.face.x, y: buy.face.y + 20, r: GLOW.machine });
+    for (const machine of [...(arena.perks ?? []), ...(arena.packs ?? [])]) if (open(machine.room)) glows.push({ x: machine.face.x, y: machine.face.y + 20, r: GLOW.machine });
+    if (arena.power && open(arena.power.room)) glows.push({ x: arena.power.face.x, y: arena.power.face.y + 20, r: GLOW.machine });
+    if (arena.egg && open(arena.egg.generator.room)) glows.push({ x: arena.egg.generator.face.x, y: arena.egg.generator.face.y + 20, r: this.sim.egg.stage === "lockdown" ? GLOW.machine * 2 : GLOW.machine });
+    for (const log of arena.logs ?? []) if (open(log.room) && !this.sim.logs.includes(log.id)) glows.push({ x: log.pos.x, y: log.pos.y, r: GLOW.note });
+    for (const fuse of arena.egg?.fuses ?? []) if (open(fuse.room) && !this.sim.egg.fuses.includes(fuse.id)) glows.push({ x: fuse.pos.x, y: fuse.pos.y, r: GLOW.fuse });
+    for (const pickup of this.sim.pickups) glows.push({ x: pickup.pos.x, y: pickup.pos.y, r: GLOW.pickup + PICKUPS.radius });
+
+    // Cut every light out of the sheet, then lay a little warm colour back over the lamps.
+    ctx.globalCompositeOperation = "destination-out";
+    pool(player.pos.x, player.pos.y, NIGHT.playerLight * (1 + 0.015 * Math.sin(now / 410)), "0, 0, 0", 1);
+    const flash = this.gunFx.flashAt();
+    if (flash && this.sim.status === "playing") pool(flash.x, flash.y, NIGHT.muzzleLight, "0, 0, 0", 1);
+    for (const lamp of lamps) pool(lamp.x, lamp.y, lamp.r, "0, 0, 0", 1);
+    for (const glow of glows) pool(glow.x, glow.y, glow.r, "0, 0, 0", 1);
+    ctx.globalCompositeOperation = "source-over";
+    for (const lamp of lamps) pool(lamp.x, lamp.y, lamp.r * 0.8, NIGHT.warm, 0.16);
+    this.night.refresh();
+  }
+
+  /** Notes lying about and the fuses still to be found: a small paper or a fuse, with a soft glow while there is something to take. */
+  private drawFinds(g: Phaser.GameObjects.Graphics): void {
+    const { arena, logs, egg } = this.sim;
+    const pulse = 0.5 + 0.5 * Math.sin(this.time.now / 300);
+    for (const log of arena.logs ?? []) {
+      const read = logs.includes(log.id);
+      const { x, y } = log.pos;
+      if (!read) {
+        g.fillStyle(0xfff2c2, 0.1 + 0.1 * pulse);
+        g.fillCircle(x, y, 26);
+      }
+      g.fillStyle(read ? 0xb9b39a : 0xf3ecd4, 1);
+      g.fillRect(x - 7, y - 9, 14, 18);
+      g.lineStyle(1, 0x3b3626, 1);
+      g.strokeRect(x - 7, y - 9, 14, 18);
+      g.lineStyle(1, 0x6b6450, 1);
+      for (const dy of [-4, 0, 4]) g.lineBetween(x - 4, y + dy, x + 4, y + dy);
+    }
+    for (const fuse of arena.egg?.fuses ?? []) {
+      if (egg.fuses.includes(fuse.id)) continue;
+      const { x, y } = fuse.pos;
+      g.fillStyle(0xffe066, 0.12 + 0.14 * pulse);
+      g.fillCircle(x, y, 30);
+      g.fillStyle(0xd8d8d8, 1);
+      g.fillRoundedRect(x - 4, y - 9, 8, 18, 2);
+      g.fillStyle(0xffe066, 1);
+      g.fillRect(x - 4, y - 9, 8, 4);
+      g.fillRect(x - 4, y + 5, 8, 4);
+      g.lineStyle(1, 0x2a2a2a, 1);
+      g.strokeRoundedRect(x - 4, y - 9, 8, 18, 2);
+    }
+  }
+
   private drawPickups(g: Phaser.GameObjects.Graphics): void {
     const pulse = 0.5 + 0.5 * Math.sin(this.time.now / 220);
     for (const pickup of this.sim.pickups) {
@@ -1443,8 +1688,10 @@ export class StackStrikeScene extends Phaser.Scene {
       .setScale(GUN_SCALE)
       .setFlipY(Math.cos(player.aim) < 0)
       .setDepth(depth + 0.5);
+    const gunTint = currentWeapon(this.sim).look.tint;
     this.gunFx.place({ x: player.pos.x + hand.x, y: player.pos.y + hand.y }, rotation, Math.cos(player.aim) < 0, gunId);
     if (player.hurt > 0) this.playerGun.setTintFill(0xff8080);
+    else if (gunTint !== null) this.playerGun.setTint(gunTint);
     else this.playerGun.clearTint();
     // The fist closes over the grip, so the gun is held and not stuck on.
     this.playerFist
@@ -1523,15 +1770,29 @@ export class StackStrikeScene extends Phaser.Scene {
     const parts: string[] = [];
     if (this.sim.instaLeft > 0) parts.push(`INSTA-KILL ${Math.ceil(this.sim.instaLeft)}s`);
     if (this.sim.doubleLeft > 0) parts.push(`DOUBLE POINTS ${Math.ceil(this.sim.doubleLeft)}s`);
+    if (this.sim.egg.stage === "lockdown") parts.push(`LOCKDOWN ${Math.ceil(this.sim.egg.left)}s`);
+    else if (this.sim.egg.fuses.length > 0 && this.sim.egg.stage === "hunting") parts.push(`FUSES ${this.sim.egg.fuses.length}/${this.sim.arena.egg?.fuses.length ?? 0}`);
+    if (this.sim.logs.length > 0) parts.push(`NOTES ${this.sim.logs.length}/${this.sim.arena.logs?.length ?? 0}`);
+    if (player.perks.length > 0) parts.push(player.perks.map((id) => PERKS[id].name.toUpperCase()).join(" · "));
     if (this.hint.left > 0) parts.push(this.hint.text);
     if (this.showFps) parts.push(`${Math.round(this.game.loop.actualFps)} fps${this.lowQuality ? " low" : ""}`);
     this.statusText.setText(parts.join("  ·  "));
-    this.statusText.setColor(this.hint.left > 0 && this.hint.text === "NOT ENOUGH POINTS" ? "#ff7d7d" : this.sim.instaLeft > 0 ? "#ff7d7d" : this.sim.doubleLeft > 0 ? "#ffe066" : "#9fe870");
+    this.statusText.setColor(this.hint.left > 0 && this.hint.text === "NOT ENOUGH POINTS" ? "#ff7d7d" : this.sim.egg.stage === "lockdown" ? "#ff7d7d" : this.sim.instaLeft > 0 ? "#ff7d7d" : this.sim.doubleLeft > 0 ? "#ffe066" : "#9fe870");
 
     // Wave and score, top right.
     const left = wave.queue.length + this.sim.enemies.length;
     const next = left === 0 && wave.breakLeft > 0 ? `ROUND ${wave.number + 1} IN ${Math.ceil(wave.breakLeft)}` : `${left} zombie${left === 1 ? "" : "s"} left`;
     this.objectiveText.setText(`ROUND ${Math.max(1, wave.number)}\n${this.sim.points} pts\n${next}`);
+
+    // A note being read: its title and words on a dark panel.
+    if (this.reading.left > 0 && status === "playing") {
+      this.logText.setText(`${this.reading.title.toUpperCase()}\n\n${this.reading.text}`).setVisible(true).setAlpha(Math.min(1, this.reading.left));
+      const b = this.logText.getBounds();
+      g.fillStyle(0x0c0f14, 0.82 * Math.min(1, this.reading.left));
+      g.fillRoundedRect(b.x - 14 * u, b.y - 10 * u, b.width + 28 * u, b.height + 20 * u, 8 * u);
+      g.lineStyle(1.5 * u, 0xd9a441, 0.9 * Math.min(1, this.reading.left));
+      g.strokeRoundedRect(b.x - 14 * u, b.y - 10 * u, b.width + 28 * u, b.height + 20 * u, 8 * u);
+    } else this.logText.setVisible(false);
 
     // The prompt for whatever the use control would do, low and in the middle where a thumb is not.
     this.drawPrompt();
@@ -1642,7 +1903,7 @@ export class StackStrikeScene extends Phaser.Scene {
     const what =
       near.kind === "repair"
         ? `HOLD ${this.touch ? "USE" : "E"} TO REBUILD`
-        : `${this.touch ? "TAP USE" : "PRESS E"} · ${near.label.toUpperCase()}  ${near.cost}`;
+        : `${this.touch ? "TAP USE" : "PRESS E"} · ${near.label.toUpperCase()}${near.cost > 0 ? `  ${near.cost}` : ""}`;
     this.promptText.setText(what).setVisible(true).setColor(near.affordable ? "#ffd98a" : "#ff7d7d").setStroke("#000000", Math.round(3 * this.layoutNow.u));
   }
 

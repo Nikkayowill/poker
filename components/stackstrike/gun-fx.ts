@@ -67,6 +67,11 @@ export class GunFx {
     this.image = flash.setOrigin(0, 0.5).setVisible(false);
   }
 
+  /** Where the muzzle flash is while it lasts, so the night can light the ground with it. */
+  flashAt(): Vec | null {
+    return this.flashLeft > 0 ? this.muzzle : null;
+  }
+
   /** A shot has just left the gun. */
   shot(): void {
     const { aim, weaponId } = this.options.holder();

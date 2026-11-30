@@ -42,6 +42,9 @@ def cut_all(only=None):
         piece = trim(keep_main_object(sheet.crop(box)))
         piece.save(os.path.join(OUT, f"{name}.png"))
         print(name, piece.size)
+        if name == "stone-wall":
+            # One block of the wall, for the sides of the plant where the wall runs up and down.
+            piece.crop((24, 0, 52, piece.height)).save(os.path.join(OUT, "stone-block.png"))
 
 
 if __name__ == "__main__":

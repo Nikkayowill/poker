@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Draws the new StackDead map from map_layout.py with the real game art.
 
-    python3 art/stackdead/map_preview.py [out.png]     # takes about four minutes, it paints a 4200 x 2400 image in Python
+    python3 art/stackdead/map_preview.py [out.png]     # takes about four minutes, it paints a 4400 x 2500 image in Python
 
 Ground, water, rock and trails are painted from tiles. Props are the pictures in public/stackstrike/art/world/,
 scaled with hard edges and sorted by their base like the game does. Nothing here changes the game; it is the look
@@ -166,6 +166,25 @@ def compound_details(img):
         d.rectangle([c["gate_x"] - 5, y, c["gate_x"] + 5, y + 24], fill=hexc("#d9c15a"))
 
 
+def land_mask():
+    return ragged(mask_of(lambda d: d.polygon(L.LAND, fill=255)), amount=7, seed=11)
+
+
+def rock_mask(land=None):
+    """The ridge and the quarry cliff as one mask, roughened and cut off at the edge of the clearing."""
+    land = land or land_mask()
+
+    def shapes(d):
+        for i, seg in enumerate(L.RIDGE):
+            blobby(d, list(seg), L.RIDGE_WIDTH, 100 + i)
+        for i, poly in enumerate(L.QUARRY):
+            d.polygon(poly, fill=255)
+            for (x0, y0), (x1, y1) in zip(poly, poly[1:] + poly[:1]):
+                blobby(d, [(x0, y0), (x1, y1)], 46, 200 + i)
+
+    return ImageChops.multiply(ragged(mask_of(shapes), amount=15, seed=13), land)
+
+
 def build():
     # Forest outside, grass inside, both from the game's own tiles.
     forest = Image.open(os.path.join(COMMON, "forest.png")).convert("RGBA")
@@ -173,7 +192,7 @@ def build():
     grass = scaled(Image.open(os.path.join(OUT, "grass.png")).convert("RGBA"), 2)
     tint = Image.new("RGBA", grass.size, (168, 173, 140, 255))
     grass = ImageChops.multiply(grass, tint)
-    land = ragged(mask_of(lambda d: d.polygon(L.LAND, fill=255)), amount=7, seed=11)
+    land = land_mask()
     # A dark rim along the treeline, so the clearing sits down into the woods.
     paint(img, grass, land)
     # Broad light and dark patches so the lawn is not one flat green.
@@ -220,17 +239,9 @@ def build():
     # Rock: the ridge and the quarry walls, a lit top and a dark cliff face below it.
     rock_top = make_tile([hexc(v) for v in ('#aaa392', '#928b7b', '#7c7667', '#675f54', '#4c463d')], 41, 128, 9, 0.12, cracks=True)
     rock_face = make_tile([hexc(v) for v in ('#6a645a', '#58534a', '#4a463e', '#3c3934', '#2e2c28')], 43, 128, 5, 0.12, streaks=True, strata=True)
-    def rock_shapes(d):
-        for i, seg in enumerate(L.RIDGE):
-            blobby(d, list(seg), L.RIDGE_WIDTH, 100 + i)
-        for i, poly in enumerate(L.QUARRY):
-            d.polygon(poly, fill=255)
-            for (x0, y0), (x1, y1) in zip(poly, poly[1:] + poly[:1]):
-                blobby(d, [(x0, y0), (x1, y1)], 46, 200 + i)
-
-    rock = ragged(mask_of(rock_shapes), amount=15, seed=13)
+    rock = rock_mask(land)
     drop = 58
-    face = ImageChops.subtract(ImageChops.offset(rock, 0, drop), rock)
+    face = ImageChops.multiply(ImageChops.subtract(ImageChops.offset(rock, 0, drop), rock), land)
     shade(img, ImageChops.offset(rock, 8, drop + 10), 0.5, 14)
     paint(img, rock_face, face)
     paint(img, rock_top, rock)
@@ -351,9 +362,8 @@ def scatter(img_mask_fn, count, names, seed):
     return out
 
 
-def main(out_path):
-    img, rock = build()
-    items = []  # (sort_y, kind, x, y, art, scale)
+def decor_items(rock):
+    """Everything that is only dressing and blocks nothing: edge trees, scrub, small rocks, the corn and the plant's wall."""
     open_mask = mask_of(lambda d: d.polygon(L.LAND, fill=255))
     blocked = mask_of(lambda d: ([thick(d, L.CREEK, L.CREEK_WIDTH + 90), d.ellipse([L.POND["x"] - L.POND["rx"] - 50, L.POND["y"] - L.POND["ry"] - 50, L.POND["x"] + L.POND["rx"] + 50, L.POND["y"] + L.POND["ry"] + 50], fill=255)]
                                     + [thick(d, list(seg), L.RIDGE_WIDTH + 90) for seg in L.RIDGE]
@@ -372,38 +382,41 @@ def main(out_path):
         dst = os.path.join(OUT, name + ".png")
         if not os.path.exists(dst):
             Image.open(src).save(dst)
-    for name, x, y, k in L.PROPS + edge_trees() + scatter(free, 110, scrubs, 3) + scatter(free, 45, rocks, 4):
-        items.append((y, name, x, y, k))
+    out = edge_trees() + scatter(free, 110, scrubs, 3) + scatter(free, 45, rocks, 4)
     cf = L.CORNFIELD
     for gy in range(cf["y0"], cf["y1"] + 1, cf["dy"]):
         for gx in range(cf["x0"], cf["x1"] + 1, cf["dx"]):
-            items.append((gy, "corn", gx + RNG.randint(-4, 4), gy + RNG.randint(-3, 3), 1.0))
+            out.append(("corn", gx + RNG.randint(-4, 4), gy + RNG.randint(-3, 3), 1.0))
     # Stone wall round the compound: blocks down the sides, wall runs on the north and south with a gap at the gate.
     c = L.COMPOUND
-    wall = art("stone-wall")
-    block = wall.crop((24, 0, 52, wall.height))
-    step = 150
-    for x in range(c["x0"] + 70, c["x1"] - 40, step):
-        items.append((c["y0"], "stone-wall", x + 60, c["y0"], 1.5))
+    for x in range(c["x0"] + 70, c["x1"] - 40, 150):
+        out.append(("stone-wall", x + 60, c["y0"], 1.5))
     for x in range(c["x0"] + 20, int(c["gate_x"] - 100), 140):
-        items.append((c["y1"], "stone-wall", x + 62, c["y1"], 1.5))
+        out.append(("stone-wall", x + 62, c["y1"], 1.5))
     for x in range(int(c["gate_x"] + 110), c["x1"] - 20, 140):
-        items.append((c["y1"], "stone-wall", x + 62, c["y1"], 1.5))
+        out.append(("stone-wall", x + 62, c["y1"], 1.5))
     for y in range(c["y0"] + 40, c["y1"], 46):
-        items.append((y, "__block", c["x0"], y, 1.6))
-        items.append((y, "__block", c["x1"], y, 1.6))
+        out.append(("stone-block", c["x0"], y, 1.6))
+        out.append(("stone-block", c["x1"], y, 1.6))
+    for x, y in foot_boulders(rock, trail_free):
+        out.append((random.Random(int(x)).choice(rocks), x, y, 1.9))
+    return [(name, round(x), round(y), k) for name, x, y, k in out]
+
+
+def main(out_path):
+    img, rock = build()
+    decor = decor_items(rock)
+    items = [(y, name, x, y, k) for name, x, y, k in L.PROPS + [d[:4] for d in L.DRESSING] + decor]
     for x, y, upright in fences():
         items.append((y, "__fence_up" if upright else "__fence", x, y, 1.0))
     for _, x, y, side, _ in L.WINDOWS:
         items.append((y, "__window_" + side, x, y, 1.0))
-    for x, y in foot_boulders(rock, trail_free):
-        items.append((y, random.Random(int(x)).choice(["land-boulder-0", "land-boulder-1", "land-boulder-2", "land-boulder-3"]), x, y, 1.9))
     fence = scaled(art("fence-rail"), 2)
     fence_up = fence.transpose(Image.ROTATE_90)
     win = scaled(art("window-barricade"), 1.9)
     win_up = win.transpose(Image.ROTATE_90)
     items.sort(key=lambda it: it[0])
-    for sort_y, name, x, y, k in items:
+    for _, name, x, y, k in items:
         if name in ("__fence", "__fence_up"):
             sp = fence if name == "__fence" else fence_up
             img.alpha_composite(sp, (int(x - sp.width / 2), int(y - sp.height + 12)))
@@ -411,10 +424,6 @@ def main(out_path):
         if name.startswith("__window_"):
             sp = win if name[-1] in "ns" else win_up
             img.alpha_composite(sp, (int(x - sp.width / 2), int(y - sp.height / 2)))
-            continue
-        if name == "__block":
-            sp = scaled(block, k)
-            img.alpha_composite(sp, (int(x - sp.width / 2), int(y - sp.height)))
             continue
         sp = scaled(art(name), k)
         if name not in ("bridge", "dock", "mud"):

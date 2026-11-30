@@ -1,4 +1,4 @@
-import { distanceToWall, segmentClear } from "./geometry";
+import { distanceToWall, segmentClear, wallBounds } from "./geometry";
 import type { Arena, Vec, Wall } from "./types";
 
 /**
@@ -30,11 +30,18 @@ export function buildNavGrid(arena: Arena, cell = 20, clearance = 18, walls: rea
   const cols = Math.ceil(arena.width / cell);
   const rows = Math.ceil(arena.height / cell);
   const blocked = new Uint8Array(cols * rows);
+  // A wall only matters to a cell within `clearance` of its bounds, so most pairs are settled by four comparisons.
+  const bounds = walls.map(wallBounds);
   for (let row = 0; row < rows; row += 1) {
     for (let col = 0; col < cols; col += 1) {
       const cx = (col + 0.5) * cell;
       const cy = (row + 0.5) * cell;
-      if (walls.some((wall) => distanceToWall(cx, cy, wall) < clearance)) blocked[row * cols + col] = 1;
+      const near = walls.some((wall, i) => {
+        const b = bounds[i];
+        if (cx < b.x - clearance || cx > b.x + b.w + clearance || cy < b.y - clearance || cy > b.y + b.h + clearance) return false;
+        return distanceToWall(cx, cy, wall) < clearance;
+      });
+      if (near) blocked[row * cols + col] = 1;
     }
   }
   return { cell, cols, rows, blocked };

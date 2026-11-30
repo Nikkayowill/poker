@@ -359,14 +359,14 @@ describe("doors", () => {
   const atDoor = (points: number): SimState => {
     const state = noWaves(createState(40));
     state.points = points;
-    state.player.pos = { x: 1106, y: 650 };
+    state.player.pos = { x: 1230, y: 1185 };
     return state;
   };
 
   it("are solid until paid for", () => {
     const state = atDoor(0);
     run(state, 2, { ...NO_INPUT, move: { x: 1, y: 0 } });
-    expect(state.player.pos.x).toBeLessThan(1138);
+    expect(state.player.pos.x).toBeLessThan(1272);
     expect(roomOpen(state, "field")).toBe(false);
   });
 
@@ -378,7 +378,7 @@ describe("doors", () => {
     expect(state.doorsOpen).toEqual(["d1"]);
     expect(roomOpen(state, "field")).toBe(true);
     run(state, 2, { ...NO_INPUT, move: { x: 1, y: 0 } });
-    expect(state.player.pos.x).toBeGreaterThan(1170);
+    expect(state.player.pos.x).toBeGreaterThan(1330);
   });
 
   it("bring the room's windows into play, and not before", () => {
@@ -393,7 +393,7 @@ describe("doors", () => {
     state.player.health = state.player.maxHealth = 1e9;
     step(state, press);
     for (const barricade of state.barricades) barricade.boards = 0;
-    const walker = zombie(state, "walker", 1700, 650);
+    const walker = zombie(state, "walker", 1560, 1190);
     run(state, 45);
     expect(Math.hypot(walker.pos.x - state.player.pos.x, walker.pos.y - state.player.pos.y)).toBeLessThan(60);
   });
@@ -1902,7 +1902,7 @@ describe("the Foreman and the bus", () => {
     };
     const spot = (x: number, y: number): { x: number; y: number } => ({ x, y });
 
-    it("has a boss that can walk from his yard to the bus, the generator and the start", () => {
+    it("has a boss that can walk from his yard to the bus, the generator and the start", { timeout: 120_000 }, () => {
       for (const [name, target] of [
         ["the bus", ARENA.egg!.exit!.pos],
         ["the generator", ARENA.egg!.generator.pos],

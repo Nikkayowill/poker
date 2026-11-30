@@ -1,5 +1,6 @@
 import * as Phaser from "phaser";
 import { ARENA, BARRELS, BARRICADE, PACK, PERKS, PICKUPS } from "@/lib/stackstrike/content";
+import { WORLD_ART } from "@/lib/stackstrike/world-art";
 import { GunFx } from "./gun-fx";
 import { StackStrikeAudio } from "./stackstrike-audio";
 import { aimToward, leadPoint, newTrigger, readTrigger, shotFired, targetUnder, updateLock, type Lock, type Target } from "@/lib/stackstrike/aim";
@@ -83,7 +84,6 @@ const COLORS = {
 };
 
 const ART = "/stackstrike/art";
-const WORLD_ART: PropArt[] = ["barn", "farmhouse", "workshop", "pine", "tree", "bush-a", "bush-b", "bush-c", "well", "shed", "bus", "tractor-left", "tractor-right", "stump", "machine-bench", "machine-grinder", "machine-stove"];
 /** What a zombie leaves where it falls. A bloater leaks something else. */
 const KILL_COLOR: Record<string, number> = { walker: 0x8f1d22, runner: 0x8f1d22, armored: 0x8f1d22, bloater: 0x9fb23a };
 const PICKUP_COLORS: Record<PickupKind, number> = { instakill: 0xff4d4d, nuke: 0xff9f43, double: 0xffe066, maxammo: 0x7ee787, carpenter: 0x63b3ff };
@@ -244,6 +244,8 @@ export class StackStrikeScene extends Phaser.Scene {
   private roofs: Roof[] = [];
   private boardGfx = new Map<string, Phaser.GameObjects.Graphics>();
   private gateGfx = new Map<string, Phaser.GameObjects.Graphics>();
+  /** Pictures that belong to a gate and go when it opens: the rockfall, the plant's steel gate. */
+  private doorProps = new Map<string, Phaser.GameObjects.Image[]>();
   private barrelGfx = new Map<number, Phaser.GameObjects.Graphics>();
   private buyBoards = new Map<string, Phaser.GameObjects.Graphics>();
   private buyGuns = new Map<string, Phaser.GameObjects.Image>();
@@ -353,7 +355,9 @@ export class StackStrikeScene extends Phaser.Scene {
     this.load.image("face", "/stackstrike/card.png");
     for (const size of ["small", "mid", "big"]) for (const frame of [0, 1]) this.load.image(`flash-${size}-${frame}`, `${ART}/flash-${size}-${frame}.png`);
     for (const art of WORLD_ART) this.load.image(`world-${art}`, `${ART}/world/${art}.png`);
-    for (const name of ["grass", "fence", "post", "mud-0", "mud-1", "mud-2"]) this.load.image(`world-${name}`, `${ART}/world/${name}.png`);
+    for (const name of ["grass", "fence", "post", "fence-rail", "mud-0", "mud-1", "mud-2"]) this.load.image(`world-${name}`, `${ART}/world/${name}.png`);
+    // The painted ground, half size: it is drawn at twice that, like the rest of the farm art.
+    this.load.image("world-ground", `${ART}/world/ground.webp`);
     StackStrikeAudio.preload(this);
   }
 
@@ -1246,7 +1250,11 @@ export class StackStrikeScene extends Phaser.Scene {
       return object;
     };
 
-    place(this.add.tileSprite(0, 0, arena.width, arena.height, "world-grass").setOrigin(0, 0).setTileScale(GROUND_SCALE).setTint(0xa8ad8c).setDepth(DEPTH.ground));
+    if (arena.ground) {
+      place(this.add.image(0, 0, arena.ground.key).setOrigin(0, 0).setScale(arena.ground.scale).setDepth(DEPTH.ground));
+    } else {
+      place(this.add.tileSprite(0, 0, arena.width, arena.height, "world-grass").setOrigin(0, 0).setTileScale(GROUND_SCALE).setTint(0xa8ad8c).setDepth(DEPTH.ground));
+    }
 
     // The country outside the fence is duller than the lot.
     if (fences.length > 0) {
@@ -1262,8 +1270,8 @@ export class StackStrikeScene extends Phaser.Scene {
       outside.fillRect(right, top, arena.width - right, bottom - top);
     }
 
-    // Trampled earth where the crowd stands at each gap.
-    (arena.barricades ?? []).forEach((barricade, index) => {
+    // Trampled earth where the crowd stands at each gap. A painted ground has it already.
+    (arena.ground ? [] : arena.barricades ?? []).forEach((barricade, index) => {
       const centre = rectCentre(barricade.rect);
       place(this.add.image(centre.x + barricade.normal.x * 70, centre.y + barricade.normal.y * 70, `world-mud-${index % 3}`).setScale(1.5).setDepth(DEPTH.decals));
     });
@@ -1278,10 +1286,18 @@ export class StackStrikeScene extends Phaser.Scene {
       const spread = SHADOW_SPREAD[prop.art] ?? 0.8;
       shadows.fillEllipse(prop.x + width * 0.08, prop.y - 3, width * spread, Math.max(10, width * 0.17));
       const sprite = place(this.add.image(prop.x, prop.y, `world-${prop.art}`).setOrigin(0.5, 1).setScale(prop.scale).setDepth(prop.y));
+      if (prop.door) this.doorProps.set(prop.door, [...(this.doorProps.get(prop.door) ?? []), sprite]);
       if (height > TALL_PROP) this.roofs.push({ sprite, box: { x: prop.x - width / 2, y: prop.y - height, w: width, h: height }, base: prop.y });
     }
 
     for (const rect of fences) this.buildFence(rect, place);
+    for (const piece of arena.fencePieces ?? []) {
+      // A section of fence picture; the ones that run up and down are turned on their side.
+      const rail = this.add.image(piece.x, piece.y + 12, "world-fence-rail").setScale(FENCE_SCALE);
+      if (piece.upright) rail.setOrigin(0.5, 0.5).setAngle(-90).setY(piece.y + 12 - rail.displayWidth / 2).setDepth(piece.y);
+      else rail.setOrigin(0.5, 1).setDepth(piece.y);
+      place(rail);
+    }
 
     // The wooden gate, planks for each window, and the sign hung on the wall for each gun.
     for (const barricade of arena.barricades ?? []) {
@@ -1416,9 +1432,22 @@ export class StackStrikeScene extends Phaser.Scene {
       const g = this.gateGfx.get(door.id);
       if (!g) continue;
       g.clear();
+      for (const sprite of this.doorProps.get(door.id) ?? []) sprite.setVisible(!open);
       if (open) continue;
       const { rect } = door;
       const x = rect.x + rect.w / 2;
+      if (rect.w > rect.h) {
+        // A gate across a doorway in a wall that runs across the map: a bar with a brace over it.
+        const y = rect.y + rect.h / 2;
+        g.fillStyle(COLORS.door, 1);
+        g.fillRect(rect.x, y - 5, rect.w, 10);
+        g.lineStyle(2, COLORS.doorEdge, 0.9);
+        g.strokeRect(rect.x, y - 5, rect.w, 10);
+        g.lineStyle(4, COLORS.wood, 1);
+        g.lineBetween(rect.x + 12, y - 8, rect.x + rect.w - 12, y + 8);
+        g.lineBetween(rect.x + rect.w - 12, y - 8, rect.x + 12, y + 8);
+        continue;
+      }
       // A gate: two posts, a rail between them top and bottom, and a brace across.
       g.fillStyle(COLORS.door, 1);
       g.fillRect(x - 5, rect.y - 6, 10, rect.h);

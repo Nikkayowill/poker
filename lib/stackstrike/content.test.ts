@@ -1,3 +1,5 @@
+import { existsSync } from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { roundHealth } from "./waves";
 import { ARENA, BARRELS, BARRICADE, ENEMIES, HORDE, LOCKDOWN, MELEE, OPERATORS, PACK, PERKS, PICKUPS, POINTS, PRECISION, SHOP, WEAPONS } from "./content";
@@ -5,6 +7,11 @@ import { buildFlow } from "./flow";
 import { distanceToWall } from "./geometry";
 import { buildNavGrid } from "./pathfinding";
 import type { Vec } from "./types";
+
+/** Rooms are made of several rectangles each: true when the point is in any of this room's. */
+function inRoom(point: Vec, roomId: string): boolean {
+  return ARENA.rooms.some(({ id, rect }) => id === roomId && point.x > rect.x && point.x < rect.x + rect.w && point.y > rect.y && point.y < rect.y + rect.h);
+}
 
 function touchesWall(point: Vec, radius: number): boolean {
   return ARENA.walls.some((wall) => distanceToWall(point.x, point.y, wall) < radius);
@@ -15,13 +22,12 @@ describe("arena", () => {
   const doors = ARENA.doors ?? [];
   const buys = ARENA.buys ?? [];
 
-  it("is a fenced lot in four parts, with a boarded gap in the fence of each", () => {
-    expect(ARENA.rooms.map((room) => room.id)).toEqual(["farm", "field", "pasture", "lair"]);
+  it("is a clearing in four parts, with boarded gaps in the forest wall of the first three", () => {
+    expect([...new Set(ARENA.rooms.map((room) => room.id))]).toEqual(["farm", "field", "pasture", "lair"]);
     expect(ARENA.startRoom).toBe("farm");
     expect(windows.filter((window) => window.room === "farm").length).toBeGreaterThanOrEqual(3);
     expect(windows.filter((window) => window.room === "field").length).toBeGreaterThanOrEqual(2);
     expect(windows.filter((window) => window.room === "pasture").length).toBeGreaterThanOrEqual(3);
-    expect(windows.filter((window) => window.room === "lair").length).toBeGreaterThanOrEqual(1);
   });
 
   it("is lit by a few lamps and nothing else: every lamp is on the map", () => {
@@ -40,19 +46,16 @@ describe("arena", () => {
     for (const point of [ARENA.playerSpawn, ...ARENA.spawns, ...buys.map((buy) => buy.pos), ...(ARENA.packs ?? []).map((pack) => pack.pos)]) expect(touchesWall(point, 22), `${point.x},${point.y}`).toBe(false);
   });
 
-  it("puts every window in a gap of the fence, facing out into the country", () => {
+  it("puts every window in a gap of the forest wall, facing out into the woods", () => {
     for (const window of windows) {
       const centre = { x: window.rect.x + window.rect.w / 2, y: window.rect.y + window.rect.h / 2 };
       expect(touchesWall(centre, 4), window.id).toBe(false);
-      const room = ARENA.rooms.find((entry) => entry.id === window.room);
-      expect(room, window.id).toBeDefined();
       const inside = { x: centre.x - window.normal.x * 40, y: centre.y - window.normal.y * 40 };
-      const r = room?.rect;
-      expect(r && inside.x > r.x && inside.x < r.x + r.w && inside.y > r.y && inside.y < r.y + r.h, window.id).toBe(true);
+      expect(inRoom(inside, window.room), window.id).toBe(true);
     }
   });
 
-  it("starts every spawn outside the fence, in line with its window", () => {
+  it("starts every spawn outside the forest wall, in line with its window", () => {
     for (const window of windows) {
       for (const { rect } of ARENA.rooms) {
         const inside = window.spawn.x > rect.x && window.spawn.x < rect.x + rect.w && window.spawn.y > rect.y && window.spawn.y < rect.y + rect.h;
@@ -72,9 +75,9 @@ describe("arena", () => {
     }
   });
 
-  it("has a gate that is the short way into the back field: shut, the way round through the country is far longer", () => {
+  it("has a first gate that is the only way into the back field: shut, no way round exists", () => {
     expect(doors.map((door) => door.id)).toEqual(["d1", "d2", "d3"]);
-    const at = { x: 1300, y: 650 };
+    const at = { x: 1560, y: 1190 };
     const distanceTo = (walls: typeof ARENA.walls): number => {
       const field = buildFlow(buildNavGrid(ARENA, 20, 18, walls), ARENA.playerSpawn);
       return field.dist[Math.floor(at.y / field.grid.cell) * field.grid.cols + Math.floor(at.x / field.grid.cell)];
@@ -86,7 +89,7 @@ describe("arena", () => {
   });
 
   it("has a second gate in front of the pasture, the same way", () => {
-    const at = { x: 2160, y: 650 };
+    const at = { x: 2900, y: 1280 };
     const distanceTo = (walls: typeof ARENA.walls): number => {
       const field = buildFlow(buildNavGrid(ARENA, 20, 18, walls), ARENA.playerSpawn);
       return field.dist[Math.floor(at.y / field.grid.cell) * field.grid.cols + Math.floor(at.x / field.grid.cell)];
@@ -95,6 +98,65 @@ describe("arena", () => {
     const shut = distanceTo([...ARENA.walls, ...doors.map((door) => door.rect)]);
     expect(Number.isFinite(open)).toBe(true);
     expect(shut).toBeGreaterThan(open * 1.5);
+  });
+
+  it("has a third gate that is the only way onto the plant floor", () => {
+    const at = ARENA.egg?.boss?.spawn ?? { x: 0, y: 0 };
+    const distanceTo = (walls: typeof ARENA.walls): number => {
+      const field = buildFlow(buildNavGrid(ARENA, 20, 18, walls), ARENA.playerSpawn);
+      return field.dist[Math.floor(at.y / field.grid.cell) * field.grid.cols + Math.floor(at.x / field.grid.cell)];
+    };
+    expect(Number.isFinite(distanceTo(ARENA.walls))).toBe(true);
+    expect(distanceTo([...ARENA.walls, ...doors.map((door) => door.rect)])).toBe(Infinity);
+  });
+
+  it("is made of convex pieces inside the world, with no room that overlaps another", () => {
+    for (const wall of ARENA.walls) {
+      if (!("points" in wall)) continue;
+      const pts = wall.points;
+      let sign = 0;
+      for (let i = 0; i < pts.length; i += 1) {
+        const a = pts[i];
+        const b = pts[(i + 1) % pts.length];
+        const c = pts[(i + 2) % pts.length];
+        const turn = (b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x);
+        if (Math.abs(turn) < 1e-6) continue;
+        if (sign === 0) sign = Math.sign(turn);
+        expect(Math.sign(turn), `${pts[0].x},${pts[0].y}`).toBe(sign);
+      }
+    }
+    for (const a of ARENA.rooms) {
+      for (const b of ARENA.rooms) {
+        if (a === b || a.id === b.id) continue;
+        const apart = a.rect.x + a.rect.w <= b.rect.x || b.rect.x + b.rect.w <= a.rect.x || a.rect.y + a.rect.h <= b.rect.y || b.rect.y + b.rect.h <= a.rect.y;
+        expect(apart, `${a.id} / ${b.id}`).toBe(true);
+      }
+    }
+  });
+
+  it("can be walked to from the start: every machine, note, fuse and the generator, once the gates are open", () => {
+    const field = buildFlow(buildNavGrid(ARENA), ARENA.playerSpawn);
+    const spots = [
+      ...(ARENA.buys ?? []).map((entry) => ({ id: entry.id, pos: entry.pos })),
+      ...(ARENA.perks ?? []).map((entry) => ({ id: entry.id, pos: entry.pos })),
+      ...(ARENA.packs ?? []).map((entry) => ({ id: entry.id, pos: entry.pos })),
+      ...(ARENA.logs ?? []).map((entry) => ({ id: entry.id, pos: entry.pos })),
+      ...(ARENA.egg?.fuses ?? []).map((entry) => ({ id: entry.id, pos: entry.pos })),
+      { id: "generator", pos: ARENA.egg?.generator.pos ?? { x: 0, y: 0 } },
+      { id: "exit", pos: ARENA.egg?.exit?.pos ?? { x: 0, y: 0 } },
+      { id: "boss", pos: ARENA.egg?.boss?.spawn ?? { x: 0, y: 0 } },
+    ];
+    for (const spot of spots) {
+      const cell = Math.floor(spot.pos.y / field.grid.cell) * field.grid.cols + Math.floor(spot.pos.x / field.grid.cell);
+      expect(Number.isFinite(field.dist[cell]), spot.id).toBe(true);
+    }
+  });
+
+  it("only uses pictures that exist, and every window and gate stands in the room it belongs to", () => {
+    const dir = path.resolve(__dirname, "../../public/stackstrike/art/world");
+    for (const prop of ARENA.props) expect(existsSync(path.join(dir, `${prop.art}.png`)), prop.art).toBe(true);
+    expect(existsSync(path.join(dir, "ground.webp"))).toBe(true);
+    for (const door of doors) expect(ARENA.rooms.some((room) => room.id === door.opens), door.id).toBe(true);
   });
 
   it("puts every barrel on open floor, clear of the start and of the walls", () => {

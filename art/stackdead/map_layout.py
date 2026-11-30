@@ -3,16 +3,16 @@
 
     python3 art/stackdead/map_layout.py     # writes art/stackdead/map_layout.json
 
-Everything is in world units on a 4200 x 2400 map (the old one was 3300 x 1450). This file is the one place to
-move a tree or reshape the creek. map_preview.py draws it with the real art, and the same data is what the game's
-walls, rooms and spawn points get built from later.
+Everything is in world units on a 4400 x 2500 map (the old one was 3300 x 1450). This file is the one place to
+move a tree or reshape the creek. map_preview.py draws it with the real art, and map_export.py turns the same data
+into the game's walls, rooms, windows and ground.
 """
 import json
 import math
 import os
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-WIDTH, HEIGHT = 4200, 2400
+WIDTH, HEIGHT = 4400, 2500
 
 
 def bezier(p0, p1, p2, p3, steps=40):
@@ -54,15 +54,15 @@ def densify(pts, step=40):
 
 # The ground: an irregular clearing in the forest.
 LAND = path(
-    (250, 320),
-    ((600, 170), (1100, 130), (1500, 210)),
-    ((2000, 110), (2600, 160), (3000, 260)),
-    ((3400, 130), (4000, 220), (4110, 620)),
+    (310, 380),
+    ((640, 250), (1100, 220), (1500, 290)),
+    ((2000, 200), (2600, 250), (3000, 330)),
+    ((3400, 190), (4050, 270), (4150, 640)),
     ((4170, 1000), (4120, 1500), (3920, 1900)),
-    ((3720, 2240), (3200, 2300), (2800, 2250)),
-    ((2300, 2330), (1800, 2300), (1300, 2280)),
-    ((800, 2350), (350, 2220), (250, 1800)),
-    ((150, 1300), (200, 800), (250, 320)),
+    ((3720, 2200), (3200, 2230), (2800, 2200)),
+    ((2300, 2270), (1800, 2250), (1300, 2230)),
+    ((800, 2290), (400, 2200), (310, 1800)),
+    ((210, 1300), (260, 800), (310, 380)),
     steps=80,
 )
 LAND = [wobble(p) for p in LAND]
@@ -108,10 +108,14 @@ POND = {"x": 3180, "y": 1620, "rx": 270, "ry": 180}
 # Rock: the ridge across the back field (three pieces, two passes between them) and the two walls of the quarry cut.
 RIDGE = [((1640, 640), (1930, 930)), ((2070, 1070), (2260, 1260)), ((2380, 1380), (2480, 1480))]
 RIDGE_WIDTH = 120
+# The quarry cliff runs the whole height of the clearing, so the only way through is the cut.
 QUARRY = [
-    [(2540, 700), (2700, 700), (2720, 1180), (2560, 1200)],
-    [(2540, 1380), (2720, 1360), (2740, 1900), (2540, 1920)],
+    [(2540, 0), (2700, 0), (2720, 1200), (2540, 1200)],
+    [(2540, 1380), (2720, 1380), (2740, 2400), (2540, 2400)],
 ]
+QUARRY_CUT = (1200, 1380)
+# The creek is crossed at the bridge: the water walls stop between these two heights.
+BRIDGE_SPAN = (1140, 1230)
 
 # The plant on its hill: a walled compound with a tower on each corner, and a switchback up to the gate.
 COMPOUND = {"x0": 3395, "y0": 365, "x1": 3905, "y1": 875, "gate_x": 3570}
@@ -138,15 +142,47 @@ WINDOWS = [
     ("w1", 725, 218, "n", "farm"), ("w2", 251, 1325, "w", "farm"), ("w3", 725, 2298, "s", "farm"),
     ("w4", 1905, 163, "n", "field"), ("w6", 1805, 2303, "s", "field"),
     ("w7", 3085, 268, "n", "pasture"), ("w8", 2905, 2248, "s", "pasture"), ("w9", 3345, 2263, "s", "pasture"),
-    ("w5", 4053, 725, "e", "lair"),
+    ("w5", 4053, 725, "e", "pasture"),
 ]
+
+
+GAP = 140
+GAP_ENDS = {}
+
+
+def _flatten(wid, x, y):
+    """Straightens the edge for a stretch round a window so the gap in the wall is a clean, flat opening.
+    Returns which way the edge faces there (n, s, e or w)."""
+    global LAND
+    (qx, qy), (nx, ny) = nearest_edge((x, y))
+    qx, qy = round(qx), round(qy)
+    flat_x = abs(ny) >= abs(nx)  # the edge runs across the map when it faces up or down
+    along, across = (0, 1) if flat_x else (1, 0)
+    pts = []
+    for p in LAND:
+        p = list(p)
+        if abs(p[along] - (qx, qy)[along]) <= 115 and abs(p[across] - (qx, qy)[across]) <= 170:
+            p[across] = (qx, qy)[across]
+        pts.append(tuple(p))
+    out = [pts[0]]
+    for a, b in zip(pts, pts[1:] + pts[:1]):
+        for off in (-GAP // 2, GAP // 2):
+            t = (qx, qy)[along] + off
+            lo, hi = sorted((a[along], b[along]))
+            if a[across] == b[across] == (qx, qy)[across] and lo < t < hi:
+                cut = [0, 0]
+                cut[along], cut[across] = t, (qx, qy)[across]
+                out.append(tuple(cut))
+        out.append(b)
+    LAND = out[:-1] if out[-1] == out[0] else out
+    GAP_ENDS[wid] = (flat_x, (qx, qy)[across], (qx, qy)[along] - GAP // 2, (qx, qy)[along] + GAP // 2)
+    return ("s" if ny > 0 else "n") if flat_x else ("e" if nx > 0 else "w")
 
 
 def _window(wid, x, y, room):
     """A window sits just inside the edge, and the crowd stands on whichever side is outward there."""
-    nx, ny = nearest_edge((x, y))[1]
-    side = ("e" if nx > 0 else "w") if abs(nx) > abs(ny) else ("s" if ny > 0 else "n")
-    return (wid, *on_edge((x, y), 48), side, room)
+    side = _flatten(wid, x, y)
+    return (wid, *on_edge((x, y), 2), side, room)
 
 
 WINDOWS = [_window(wid, x, y, room) for wid, x, y, _side, room in WINDOWS]
@@ -168,7 +204,7 @@ FENCES = [[on_edge(p, 30) for p in densify(run, 30)] for run in FENCES]
 B = 1.7
 PROPS = [
     # The farmyard.
-    ("farmhouse", 600, 1540, B), ("workshop", 400, 2010, 1.5), ("bus", 950, 2030, 2.2), ("well", 480, 1262, 2),
+    ("farmhouse", 600, 1540, B), ("workshop", 440, 1950, 1.5), ("bus", 950, 2030, 2.2), ("well", 480, 1262, 2),
     ("silo", 850, 1420, 1.4), ("shed", 925, 1535, 2.0), ("cellar-hatch", 385, 1325, 1.0),
     ("pine", 340, 1250, B), ("tree", 1040, 1180, B), ("bush-a", 1090, 1700, 1.05), ("bush-b", 380, 1690, 1.05), ("bush-c", 760, 1900, 1.05),
     ("stump", 575, 1160, 1.4), ("stump", 820, 2090, 1.4),
@@ -191,14 +227,21 @@ PROPS = [
     ("well-sweep", 2950, 1545, 1.3), ("dock", 2985, 1668, 1.9), ("rowboat", 3250, 1650, 1.5),
     ("cattails", 2920, 1560, 1.3), ("cattails", 3400, 1760, 1.3), ("cattails", 3000, 1790, 1.3), ("cattails", 3440, 1520, 1.3), ("cattails", 3320, 1800, 1.3),
     ("pine", 2800, 340, B), ("tree", 3060, 440, 1.4), ("tree", 2950, 840, 1.4), ("tree", 3400, 2090, 1.4),
-    ("bush-a", 2800, 1700, 1.05), ("bush-b", 3480, 1450, 1.05), ("bush-c", 3200, 2200, 1.05), ("boulder-b", 2930, 1300, 1.4), ("boulder-a", 3480, 1430, 1.6),
+    ("bush-a", 2800, 1700, 1.05), ("bush-b", 3480, 1450, 1.05), ("bush-c", 3200, 2110, 1.05), ("boulder-b", 2930, 1300, 1.4), ("boulder-a", 3480, 1430, 1.6),
     ("stone-wall", 3000, 1255, 1.5), ("stone-wall", 3100, 1235, 1.5),
     # The plant: factory, shed, stack, towers and the gate.
     ("plant-factory", 3560, 560, 1.25), ("shed", 3800, 440, 2.4), ("smokestack", 3850, 720, 1.3), ("barrels", 3450, 820, 1.6), ("barrels", 3490, 835, 1.6), ("barrels", 3830, 830, 1.6), ("barrels", 3470, 450, 1.6), ("stump", 3700, 820, 1.4),
     ("guard-tower", 3395, 395, 1.4), ("guard-tower", 3905, 395, 1.4), ("guard-tower", 3395, 905, 1.4), ("guard-tower", 3905, 905, 1.4),
-    ("plant-gate", 3570, 905, 1.7),
     # Gate dressing: the creek bridge and the quarry rockfall.
-    ("bridge", 1300, 1245, 1.6), ("boulder-a", 2610, 1260, 1.7), ("boulder-b", 2670, 1300, 1.7), ("boulder-a", 2690, 1235, 1.5),
+    ("bridge", 1300, 1245, 1.6),
+    # The machines the player buys from, with the stove that is the generator above.
+    ("machine-bench", 700, 2085, 1.7), ("machine-grinder", 760, 1650, 1.8), ("machine-grinder", 1835, 1830, 1.8), ("machine-bench", 2150, 1830, 2.2),
+]
+
+# Dressing that goes away when its gate opens: art, x, y of the base, scale, and the gate it belongs to.
+DRESSING = [
+    ("boulder-a", 2610, 1260, 1.7, "d2"), ("boulder-b", 2670, 1300, 1.7, "d2"), ("boulder-a", 2690, 1235, 1.5, "d2"),
+    ("plant-gate", 3570, 905, 1.7, "d3"),
 ]
 
 # Corn: a grid of stalks in the cornfield, drawn from the corn sprite.
@@ -207,7 +250,7 @@ CORNFIELD = {"x0": 2240, "y0": 1690, "x1": 2470, "y1": 1930, "dx": 30, "dy": 24}
 # Things the player uses, for the game later: fuses, the generator, the bus and the Foreman.
 SPOTS = {
     "start": (620, 1790),
-    "fuses": [("fuse-1", 410, 2142, "farm"), ("fuse-2", 1900, 2142, "field"), ("fuse-3", 3000, 402, "pasture")],
+    "fuses": [("fuse-1", 480, 2085, "farm"), ("fuse-2", 1900, 2142, "field"), ("fuse-3", 3000, 402, "pasture")],
     "generator": (2350, 400, "field"),
     "exit": (950, 2040, "farm"),
     "boss": (3660, 700, "lair"),
@@ -240,7 +283,7 @@ def export():
         "width": WIDTH, "height": HEIGHT, "land": LAND, "creek": CREEK, "creek_width": CREEK_WIDTH, "pond": POND,
         "ridge": RIDGE, "ridge_width": RIDGE_WIDTH, "quarry": QUARRY, "compound": COMPOUND, "ramp": RAMP,
         "trails": TRAILS, "gates": GATES, "windows": WINDOWS, "fences": FENCES, "props": PROPS,
-        "cornfield": CORNFIELD, "spots": SPOTS,
+        "cornfield": CORNFIELD, "spots": SPOTS, "dressing": DRESSING,
     }
     with open(os.path.join(HERE, "map_layout.json"), "w") as f:
         json.dump(data, f)

@@ -276,6 +276,9 @@ export function resolveCircleAgainstWalls(pos: Vec, radius: number, walls: reado
         continue;
       }
       if (isPoly(wall)) {
+        // Most pieces are nowhere near: a look at the bounds saves the work of the edges.
+        const b = polyBounds(wall);
+        if (pos.x + radius < b.x0 || pos.x - radius > b.x1 || pos.y + radius < b.y0 || pos.y - radius > b.y1) continue;
         pushOutOfPoly(pos, radius, wall);
         continue;
       }

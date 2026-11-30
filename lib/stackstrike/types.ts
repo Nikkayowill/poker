@@ -1,3 +1,5 @@
+import type { WORLD_ART } from "./world-art";
+
 export interface Vec {
   x: number;
   y: number;
@@ -175,8 +177,8 @@ export interface Poly {
 /** Anything solid: blocks bullets, sight and light, and walkers go round it. */
 export type Wall = Block | Disc | Poly;
 
-/** The pictures the farmstead is dressed with. Each is a file in public/stackstrike/art/world. */
-export type PropArt = "barn" | "farmhouse" | "workshop" | "pine" | "tree" | "bush-a" | "bush-b" | "bush-c" | "well" | "shed" | "bus" | "tractor-left" | "tractor-right" | "stump" | "machine-bench" | "machine-grinder" | "machine-stove";
+/** The pictures the map is dressed with. Each is a file in public/stackstrike/art/world. */
+export type PropArt = (typeof WORLD_ART)[number];
 
 /** A picture standing on the map. It only draws: what blocks is in `Arena.walls`. `x`,`y` is the middle of its base, where it meets the ground. */
 export interface Prop {
@@ -184,6 +186,8 @@ export interface Prop {
   x: number;
   y: number;
   scale: number;
+  /** The gate this dressing belongs to: the picture goes when that door is opened. */
+  door?: string;
 }
 
 /** A window in the outer wall. Boards keep zombies out; they tear them off one by one, and the player puts them back. */
@@ -325,6 +329,10 @@ export interface Arena {
   lamps?: Lamp[];
   /** The room the player starts in; its windows are live from the first wave. */
   startRoom?: string;
+  /** A painted picture of the ground (the texture key and how much to scale it), in place of the tiled grass. */
+  ground?: { key: string; scale: number };
+  /** Fence pieces along the edge of the clearing. They only draw: the wall of forest is what blocks. */
+  fencePieces?: { x: number; y: number; upright: boolean }[];
   playerSpawn: Vec;
 }
 

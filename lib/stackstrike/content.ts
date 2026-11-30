@@ -21,6 +21,8 @@ import type {
   WeaponDefinition,
   WeaponLook,
 } from "./types";
+import { poly } from "./geometry";
+import { MAP_BLOCKS, MAP_DECOR, MAP_DOORS, MAP_DRESSING, MAP_FENCES, MAP_HEIGHT, MAP_PLANTS, MAP_POLYS, MAP_ROOMS, MAP_STRUCTURES, MAP_WIDTH, MAP_WINDOWS } from "./arena-map";
 
 /**
  * All tuning lives here. The sim reads these tables and never names a weapon
@@ -245,12 +247,15 @@ export const BARRELS = {
   playerFloor: 6,
 };
 const BARREL_SPOTS = [
-  { x: 470, y: 480 },
-  { x: 1040, y: 890 },
-  { x: 760, y: 960 },
-  { x: 1330, y: 820 },
-  { x: 1840, y: 880 },
-  { x: 1460, y: 440 },
+  { x: 330, y: 1050 },
+  { x: 1000, y: 1330 },
+  { x: 700, y: 760 },
+  { x: 1550, y: 1850 },
+  { x: 1950, y: 1300 },
+  { x: 1750, y: 560 },
+  { x: 3060, y: 1340 },
+  { x: 3500, y: 1700 },
+  { x: 2900, y: 760 },
 ];
 
 /** How the rounds come. */
@@ -360,146 +365,51 @@ export const SPREAD_BLOOM = {
   reset: 0.18,
 };
 
-const WALL = 24;
 const SHELL = 32;
 
-/** One straight wall from `from` to `to`, with doorways left open. A gap is [start, end] along the wall. */
-function wallLine(axis: "h" | "v", fixed: number, from: number, to: number, gaps: [number, number][]): Rect[] {
-  const walls: Rect[] = [];
-  let cursor = from;
-  for (const [start, end] of [...gaps].sort((a, b) => a[0] - b[0])) {
-    if (start > cursor) walls.push(axis === "h" ? { x: cursor, y: fixed, w: start - cursor, h: WALL } : { x: fixed, y: cursor, w: WALL, h: start - cursor });
-    cursor = end;
-  }
-  if (to > cursor) walls.push(axis === "h" ? { x: cursor, y: fixed, w: to - cursor, h: WALL } : { x: fixed, y: cursor, w: WALL, h: to - cursor });
-  return walls;
-}
-
 /**
- * The map: an abandoned farm at night (3300 x 1450). A fenced lot in open country, split by two cross fences
- * into the farmyard, where you start, the back field behind the first gate, and the pasture behind the second.
- * Zombies come out of the country and crowd the boarded gaps in the fence; each half has a building or two in
- * the middle with wide lanes round them to run a crowd around.
- *
- *        W1                W4                 W7
- *   +----[==]-------+----[==]--------+----[==]--------+
- *   |  farmhouse    |      barn      |   press house  |
- *  W2 [            gate1            gate2            ] W5
- *   |  workshop bus |    tractor     |     shed       |
- *   +----[==]-------+----[==]--------+----[==]--------+
- *        W3                W6                 W8
+ * The map: a clearing in the woods (4400 x 2500), cut into four by a creek, a quarry cliff and a walled plant.
+ * The farmyard is west of the creek, where you start. The bridge over the creek is the first gate and leads to the
+ * back field. The quarry cut is the second gate and leads to the pasture, with its pond and church. The plant
+ * on the hill in the north east corner is the third gate, and the Foreman waits inside.
+ * The shape of the land, its walls, rooms and props are drawn up in art/stackdead/map_layout.py and exported to
+ * arena-map.ts. What is bought, found and fought for is placed here.
  */
-const LOT = { left: 300, right: 3000, top: 200, bottom: 1250, mid: 1138, mid2: 2000, mid3: 2560 };
-const WORLD = { width: 3300, height: 1450 };
+const WORLD = { width: MAP_WIDTH, height: MAP_HEIGHT };
 
-const ROOMS: Room[] = [
-  { id: "farm", rect: { x: LOT.left + WALL, y: LOT.top + WALL, w: LOT.mid - LOT.left - WALL, h: LOT.bottom - LOT.top - 2 * WALL } },
-  { id: "field", rect: { x: LOT.mid + WALL, y: LOT.top + WALL, w: LOT.mid2 - LOT.mid - WALL, h: LOT.bottom - LOT.top - 2 * WALL } },
-  { id: "pasture", rect: { x: LOT.mid2 + WALL, y: LOT.top + WALL, w: LOT.mid3 - LOT.mid2 - WALL, h: LOT.bottom - LOT.top - 2 * WALL } },
-  // The Foreman's yard: the far east end of the lot, shut off by a third gate.
-  { id: "lair", rect: { x: LOT.mid3 + WALL, y: LOT.top + WALL, w: LOT.right - WALL - LOT.mid3 - WALL, h: LOT.bottom - LOT.top - 2 * WALL } },
-];
+const toRect = ([x, y, w, h]: number[]): Rect => ({ x, y, w, h });
 
-const GAP = 140;
+/** Each room is one or more rectangles that together cover its ground. */
+const ROOMS: Room[] = MAP_ROOMS.map(([id, x, y, w, h]) => ({ id, rect: { x, y, w, h } }));
 
-/** The gaps in the fence, boarded up. */
-const BARRICADES: Barricade[] = [
-  { id: "w1", rect: { x: 560, y: LOT.top, w: GAP, h: WALL }, normal: { x: 0, y: -1 }, room: "farm", spawn: { x: 630, y: 90 } },
-  { id: "w2", rect: { x: LOT.left, y: 580, w: WALL, h: GAP }, normal: { x: -1, y: 0 }, room: "farm", spawn: { x: 150, y: 650 } },
-  { id: "w3", rect: { x: 560, y: LOT.bottom - WALL, w: GAP, h: WALL }, normal: { x: 0, y: 1 }, room: "farm", spawn: { x: 630, y: 1360 } },
-  { id: "w4", rect: { x: 1450, y: LOT.top, w: GAP, h: WALL }, normal: { x: 0, y: -1 }, room: "field", spawn: { x: 1520, y: 90 } },
-  { id: "w5", rect: { x: LOT.right - WALL, y: 580, w: WALL, h: GAP }, normal: { x: 1, y: 0 }, room: "lair", spawn: { x: 3150, y: 650 } },
-  { id: "w6", rect: { x: 1450, y: LOT.bottom - WALL, w: GAP, h: WALL }, normal: { x: 0, y: 1 }, room: "field", spawn: { x: 1520, y: 1360 } },
-  { id: "w7", rect: { x: 2400, y: LOT.top, w: GAP, h: WALL }, normal: { x: 0, y: -1 }, room: "pasture", spawn: { x: 2470, y: 90 } },
-  { id: "w8", rect: { x: 2400, y: LOT.bottom - WALL, w: GAP, h: WALL }, normal: { x: 0, y: 1 }, room: "pasture", spawn: { x: 2470, y: 1360 } },
-  { id: "w9", rect: { x: 2150, y: LOT.top, w: GAP, h: WALL }, normal: { x: 0, y: -1 }, room: "pasture", spawn: { x: 2220, y: 90 } },
-];
+/** The gaps in the forest wall and the plant wall, boarded up. */
+const BARRICADES: Barricade[] = MAP_WINDOWS.map((window) => ({
+  id: window.id,
+  rect: toRect(window.rect),
+  normal: { x: window.normal[0], y: window.normal[1] },
+  room: window.room,
+  spawn: { x: window.spawn[0], y: window.spawn[1] },
+}));
 
-const DOORS: Door[] = [
-  { id: "d1", rect: { x: LOT.mid, y: 580, w: WALL, h: GAP }, cost: 750, opens: "field", label: "Open the back field" },
-  { id: "d2", rect: { x: LOT.mid2, y: 580, w: WALL, h: GAP }, cost: 1250, opens: "pasture", label: "Open the pasture" },
-  // The dear one: nothing in the yard is worth the price until the Foreman is in it, and then it is the only way to him.
-  { id: "d3", rect: { x: LOT.mid3, y: 580, w: WALL, h: GAP }, cost: 4000, opens: "lair", label: "Open the Foreman's yard" },
-];
-
-/** How big each picture is drawn: StackAcres art is made for a 31 px farmer, and the people here are about 75. */
-const BUILDING_SCALE = 1.7;
+const DOORS: Door[] = MAP_DOORS.map((door) => ({ id: door.id, rect: toRect(door.rect), cost: door.cost, opens: door.opens, label: door.label }));
 
 const PROPS: Prop[] = [];
 const SOLIDS: Wall[] = [];
 
-/** A building or vehicle: the picture, and a footprint along the bottom of it that blocks. */
-function structure(art: PropArt, x: number, y: number, scale: number, footW: number, footH: number): void {
-  PROPS.push({ art, x, y, scale });
+const art = (name: string): PropArt => name as PropArt;
+
+for (const [name, x, y, scale, footW, footH] of MAP_STRUCTURES) {
+  // A building or vehicle: the picture, and a footprint along the bottom of it that blocks.
+  PROPS.push({ art: art(name), x, y, scale });
   SOLIDS.push({ x: x - footW / 2, y: y - footH, w: footW, h: footH });
 }
-
-/** A tree or bush: the picture, and a round trunk or clump that blocks. */
-function plant(art: PropArt, x: number, y: number, scale: number, radius: number): void {
-  PROPS.push({ art, x, y, scale });
+for (const [name, x, y, scale, radius] of MAP_PLANTS) {
+  // A tree or bush: the picture, and a round trunk or clump that blocks.
+  PROPS.push({ art: art(name), x, y, scale });
   SOLIDS.push({ x, y: y - radius, r: radius });
 }
-
-// The machines Dr. Marsh built, standing where the player buys from them: workbenches and grinders, and the
-// stove that is the generator. Big enough to show above the price plate that hangs on each. Each stands 24 in front of the spot the player uses it from, so its footprint
-// never blocks the button.
-structure("machine-bench", 556, 1128, 1.7, 110, 18);
-structure("machine-grinder", 850, 722, 1.8, 100, 18);
-structure("machine-grinder", 1450, 718, 1.8, 100, 18);
-structure("machine-bench", 1670, 718, 2.2, 150, 20);
-structure("machine-stove", 1850, 312, 1.2, 36, 16);
-// The farmyard.
-structure("farmhouse", 760, 700, BUILDING_SCALE, 290, 110);
-structure("workshop", 470, 1110, 1.5, 230, 90);
-structure("bus", 1000, 1000, 2.2, 190, 38);
-structure("tractor-left", 430, 390, 2.2, 120, 34);
-plant("well", 430, 700, 2, 22);
-plant("pine", 370, 300, BUILDING_SCALE, 13);
-plant("pine", 1085, 300, BUILDING_SCALE, 13);
-plant("pine", 1090, 1170, BUILDING_SCALE, 13);
-plant("tree", 930, 340, BUILDING_SCALE, 28);
-plant("bush-a", 680, 920, 1.05, 25);
-plant("bush-b", 580, 850, 1.05, 25);
-plant("bush-c", 900, 1120, 1.05, 23);
-// The back field.
-structure("barn", 1560, 700, BUILDING_SCALE, 320, 100);
-structure("tractor-right", 1800, 1040, 2.2, 120, 34);
-structure("shed", 1250, 330, 2, 70, 28);
-plant("pine", 1225, 1170, BUILDING_SCALE, 13);
-plant("pine", 1925, 300, BUILDING_SCALE, 13);
-plant("pine", 1900, 1170, BUILDING_SCALE, 13);
-plant("tree", 1730, 340, BUILDING_SCALE, 28);
-plant("bush-a", 1450, 960, 1.05, 25);
-plant("bush-b", 1650, 1010, 1.05, 25);
-plant("bush-c", 1370, 560, 1.05, 23);
-// The pasture: the old press house and what the farm left out here. The lair beyond the third gate has the shed and the Foreman.
-// Pulled back from the third gate, so the way through it stays wide enough for the Foreman.
-structure("workshop", 2330, 700, 1.7, 260, 100);
-structure("shed", 2800, 330, 2, 70, 28);
-structure("tractor-left", 2230, 1010, 2.2, 120, 34);
-structure("tractor-right", 2700, 1060, 2.2, 120, 34);
-plant("well", 2280, 460, 2, 22);
-plant("pine", 2070, 300, BUILDING_SCALE, 13);
-plant("pine", 2930, 300, BUILDING_SCALE, 13);
-plant("pine", 2070, 1170, BUILDING_SCALE, 13);
-plant("pine", 2930, 1170, BUILDING_SCALE, 13);
-plant("tree", 2480, 340, BUILDING_SCALE, 28);
-plant("tree", 2650, 1000, BUILDING_SCALE, 28);
-plant("bush-a", 2200, 780, 1.05, 25);
-plant("bush-b", 2860, 820, 1.05, 25);
-plant("bush-c", 2480, 1150, 1.05, 23);
-// Stumps left about, in every part of the lot.
-plant("stump", 640, 560, 1.4, 14);
-plant("stump", 820, 1080, 1.4, 14);
-plant("stump", 1320, 900, 1.4, 14);
-plant("stump", 1760, 560, 1.4, 14);
-plant("stump", 2380, 940, 1.4, 14);
-plant("stump", 2780, 560, 1.4, 14);
-// Trees along the edge of the world, behind where the zombies come in. They never get in anyone's way.
-for (let x = 90; x < WORLD.width; x += 150) {
-  PROPS.push({ art: "pine", x: x + ((x * 7) % 40), y: 46, scale: BUILDING_SCALE });
-  PROPS.push({ art: "pine", x: x + ((x * 11) % 40), y: 1440, scale: BUILDING_SCALE });
-}
+for (const [name, x, y, scale] of MAP_DECOR) PROPS.push({ art: art(name), x, y, scale });
+for (const [name, x, y, scale, door] of MAP_DRESSING) PROPS.push({ art: art(name), x, y, scale, door });
 
 /**
  * The machines have no power until the generator is run: Health Boost on the workshop and Speed Reload on the
@@ -507,13 +417,13 @@ for (let x = 90; x < WORLD.width; x += 150) {
  * fuses, so the hunt comes first and the machines come after it.
  */
 const PERK_MACHINES: PerkMachine[] = [
-  { id: "perk-health", perk: "health", pos: { x: 556, y: 1152 }, face: { x: 556, y: 1096 }, room: "farm" },
-  { id: "perk-reload", perk: "reload", pos: { x: 850, y: 746 }, face: { x: 850, y: 686 }, room: "farm" },
-  { id: "perk-tap", perk: "tap", pos: { x: 1450, y: 742 }, face: { x: 1450, y: 686 }, room: "field" },
+  { id: "perk-health", perk: "health", pos: { x: 700, y: 2109 }, face: { x: 700, y: 2053 }, room: "farm" },
+  { id: "perk-reload", perk: "reload", pos: { x: 760, y: 1674 }, face: { x: 760, y: 1614 }, room: "farm" },
+  { id: "perk-tap", perk: "tap", pos: { x: 1835, y: 1854 }, face: { x: 1835, y: 1794 }, room: "field" },
 ];
 
 /** The upgrade machine hangs on the barn's east end, in the back field: it takes a gate, and the points that go with it, to get there. */
-const PACKS: PackMachine[] = [{ id: "pap", pos: { x: 1670, y: 742 }, face: { x: 1670, y: 686 }, cost: PACK.cost, room: "field" }];
+const PACKS: PackMachine[] = [{ id: "pap", pos: { x: 2150, y: 1854 }, face: { x: 2150, y: 1798 }, cost: PACK.cost, room: "field" }];
 
 /**
  * The story, found in pieces. A feed co-op took a free additive from a company, the animals went wrong first, the
@@ -525,35 +435,35 @@ const LOGS: LoreLog[] = [
     id: "memo",
     title: "Co-op memo",
     text: "To all members. Calloway Biotech will supply the co-op with Compound 9 feed additive, free of charge, for one season. Early trials show forty percent more yield and no downside. Three farms have signed. Pick up your first drums at the loading dock on Monday.",
-    pos: { x: 770, y: 772 },
+    pos: { x: 440, y: 1600 },
     room: "farm",
   },
   {
     id: "vet",
     title: "Vet's note",
     text: "Called out to the Tanner place again. The herd stands in the corner and will not eat. One cow bit my hand when I reached for her and would not let go. Calloway says it is nerves. I think it is the feed. I am keeping the hand wrapped and my mouth shut.",
-    pos: { x: 430, y: 440 },
+    pos: { x: 760, y: 780 },
     room: "farm",
   },
   {
     id: "journal",
     title: "Dr. Marsh's journal",
     text: "Day 31. The additive was never for animals. It tells tissue to keep working after it should stop. The grain, the water, the animals, and now the people who ate the bread. I cannot stop what is already in the ground, so I built three presses in the barn. The same compound makes steel remember what it was. Guns, tools, anything.",
-    pos: { x: 2330, y: 790 },
+    pos: { x: 3050, y: 1175 },
     room: "pasture",
   },
   {
     id: "radio",
     title: "Radio log",
     text: "County dispatch, last transmission. Quarantine at dusk, roads closed both ways. The plant is shutting the grid down at midnight. Anyone left in the valley, the presses run off the co-op generator in the field, and it will not start without its fuses. Do not drink from the well. Do not wait for us.",
-    pos: { x: 1560, y: 830 },
+    pos: { x: 2330, y: 1130 },
     room: "field",
   },
   {
     id: "page",
     title: "The last page",
-    text: "I split the fuses up so no one could start the generator alone, and so no one who was already turned could. There are three, one in each yard, down by the fence where nobody walks: low in the farmyard, along the south side of the back field, and up on the north side of the pasture. Put them all in the box behind the barn and it will hold the line for a minute while the whole system runs hot. When it is over the presses will give you what they gave us. Good luck.",
-    pos: { x: 1185, y: 420 },
+    text: "I split the fuses up so no one could start the generator alone, and so no one who was already turned could. There are three, one in each yard, down by the fence where nobody walks: low in the farmyard, along the south side of the back field, and up on the north side of the pasture. Put them all in the generator box by the old shed in the back field and it will hold the line for a minute while the whole system runs hot. When it is over the presses will give you what they gave us. Good luck.",
+    pos: { x: 1750, y: 500 },
     room: "field",
   },
 ];
@@ -562,16 +472,16 @@ const LOGS: LoreLog[] = [
 const EGG: EasterEgg = {
   fuses: [
     // One in each room you can reach before the Foreman's gate, out by the fence and away from the buildings.
-    { id: "fuse-1", pos: { x: 420, y: 1195 }, room: "farm" },
-    { id: "fuse-2", pos: { x: 1840, y: 1195 }, room: "field" },
-    { id: "fuse-3", pos: { x: 2400, y: 250 }, room: "pasture" },
+    { id: "fuse-1", pos: { x: 480, y: 2085 }, room: "farm" },
+    { id: "fuse-2", pos: { x: 1900, y: 2120 }, room: "field" },
+    { id: "fuse-3", pos: { x: 3000, y: 440 }, room: "pasture" },
   ],
   // The sign hangs on the stove's cooktop, so the fire door below it stays in view.
-  generator: { pos: { x: 1850, y: 336 }, face: { x: 1850, y: 232 }, room: "field" },
-  // He waits in the yard at the far end of the lot, behind the third gate.
-  boss: { enemy: "foreman", spawn: { x: 2800, y: 720 }, room: "lair" },
+  generator: { pos: { x: 2350, y: 424 }, face: { x: 2350, y: 320 }, room: "field" },
+  // He waits on the plant floor, behind the third gate.
+  boss: { enemy: "foreman", spawn: { x: 3660, y: 700 }, room: "lair" },
   // The bus in the farmyard, where the story started.
-  exit: { pos: { x: 1000, y: 1032 }, face: { x: 1000, y: 1054 }, room: "farm" },
+  exit: { pos: { x: 950, y: 2062 }, face: { x: 950, y: 2084 }, room: "farm" },
 };
 
 /** The generator's lockdown: for `seconds` the dead come in extra, one every `every` seconds, on top of the round. */
@@ -602,34 +512,24 @@ export const BOSS = {
 
 /** The few lights still on: porches, doorways, the sheds. Everything else is dark. */
 const LAMPS: Lamp[] = [
-  { x: 690, y: 760, r: 210 },
-  { x: 480, y: 1150, r: 170, flicker: true },
-  { x: 1560, y: 750, r: 230 },
-  { x: 1250, y: 380, r: 120, flicker: true },
-  { x: 2330, y: 750, r: 200, flicker: true },
-  { x: 2800, y: 380, r: 130 },
-  { x: LOT.mid + WALL / 2, y: 650, r: 95 },
-  { x: LOT.mid2 + WALL / 2, y: 650, r: 95 },
-  { x: LOT.mid3 + WALL / 2, y: 650, r: 95 },
-  // The yard's one light, on the far side of the gate.
-  { x: 2780, y: 940, r: 240, flicker: true },
+  { x: 600, y: 1560, r: 210 },
+  { x: 440, y: 1960, r: 170, flicker: true },
+  { x: 1985, y: 1800, r: 230 },
+  { x: 2250, y: 520, r: 120, flicker: true },
+  { x: 3050, y: 1110, r: 200, flicker: true },
+  { x: 2960, y: 650, r: 130 },
+  { x: 2400, y: 1600, r: 120 },
+  { x: 1284, y: 1185, r: 95 },
+  { x: 2640, y: 1290, r: 95 },
+  { x: 3570, y: 875, r: 95 },
+  // The plant's one light, over the floor where the Foreman rises.
+  { x: 3660, y: 680, r: 240, flicker: true },
 ];
 
 const BUYS: WallBuy[] = [
-  { id: "b-pistol", weaponId: "pistol", pos: { x: 690, y: 746 }, face: { x: 690, y: 684 }, cost: 500, ammoCost: 250, room: "farm" },
-  { id: "b-smg", weaponId: "smg", pos: { x: 470, y: 1152 }, face: { x: 470, y: 1096 }, cost: 1000, ammoCost: 500, room: "farm" },
-  { id: "b-shotgun", weaponId: "shotgun", pos: { x: 1560, y: 742 }, face: { x: 1560, y: 686 }, cost: 1500, ammoCost: 750, room: "field" },
-];
-
-/** The fence round the lot with a gap for each window, and the cross fence with the gate's gap in it. */
-const FENCES: Rect[] = [
-  ...wallLine("h", LOT.top, LOT.left, LOT.right, [[560, 560 + GAP], [1450, 1450 + GAP], [2150, 2150 + GAP], [2400, 2400 + GAP]]),
-  ...wallLine("h", LOT.bottom - WALL, LOT.left, LOT.right, [[560, 560 + GAP], [1450, 1450 + GAP], [2400, 2400 + GAP]]),
-  ...wallLine("v", LOT.left, LOT.top, LOT.bottom, [[580, 580 + GAP]]),
-  ...wallLine("v", LOT.right - WALL, LOT.top, LOT.bottom, [[580, 580 + GAP]]),
-  ...wallLine("v", LOT.mid, LOT.top + WALL, LOT.bottom - WALL, [[580, 580 + GAP]]),
-  ...wallLine("v", LOT.mid2, LOT.top + WALL, LOT.bottom - WALL, [[580, 580 + GAP]]),
-  ...wallLine("v", LOT.mid3, LOT.top + WALL, LOT.bottom - WALL, [[580, 580 + GAP]]),
+  { id: "b-pistol", weaponId: "pistol", pos: { x: 600, y: 1586 }, face: { x: 600, y: 1524 }, cost: 500, ammoCost: 250, room: "farm" },
+  { id: "b-smg", weaponId: "smg", pos: { x: 440, y: 1996 }, face: { x: 440, y: 1934 }, cost: 1000, ammoCost: 500, room: "farm" },
+  { id: "b-shotgun", weaponId: "shotgun", pos: { x: 1985, y: 1852 }, face: { x: 1985, y: 1794 }, cost: 1500, ammoCost: 750, room: "field" },
 ];
 
 const WALLS: Wall[] = [
@@ -638,7 +538,10 @@ const WALLS: Wall[] = [
   { x: 0, y: WORLD.height - SHELL, w: WORLD.width, h: SHELL },
   { x: 0, y: 0, w: SHELL, h: WORLD.height },
   { x: WORLD.width - SHELL, y: 0, w: SHELL, h: WORLD.height },
-  ...FENCES,
+  // The forest round the clearing, the creek, the pond and the rock.
+  ...MAP_POLYS.map((corners) => poly(corners.map(([x, y]) => ({ x, y })))),
+  // The plant's wall.
+  ...MAP_BLOCKS.map(toRect),
   ...SOLIDS,
 ];
 
@@ -646,10 +549,11 @@ export const ARENA: Arena = {
   width: WORLD.width,
   height: WORLD.height,
   walls: WALLS,
-  fences: FENCES,
+  fencePieces: MAP_FENCES.map(([x, y, up]) => ({ x, y, upright: up === 1 })),
+  ground: { key: "world-ground", scale: 2 },
   rooms: ROOMS,
   props: PROPS,
-  // Where zombies come in, one point out in the country beyond every gap.
+  // Where zombies come in, one point out in the woods beyond every gap.
   spawns: BARRICADES.map((barricade) => barricade.spawn),
   barrels: BARREL_SPOTS,
   barricades: BARRICADES,
@@ -661,5 +565,5 @@ export const ARENA: Arena = {
   egg: EGG,
   lamps: LAMPS,
   startRoom: "farm",
-  playerSpawn: { x: 520, y: 800 },
+  playerSpawn: { x: 620, y: 1790 },
 };

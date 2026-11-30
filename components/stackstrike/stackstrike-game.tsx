@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { StackDeadLogo } from "@/components/brand/stackdead-logo";
+import { HUD_FONT, loadHudFont } from "./hud-style";
 import { loadProgress, NEW_PROGRESS, type Progress } from "@/lib/stackstrike/progress";
 import type { Insets, StackStrikeScene } from "./stackstrike-scene";
 
@@ -73,6 +74,16 @@ const PAGE: React.CSSProperties = {
   WebkitTouchCallout: "none",
   overscrollBehavior: "none",
   fontFamily: "system-ui, sans-serif",
+};
+
+/** The small Exit and Sound buttons over the game: a plum pill with a slime edge, like the HUD cards. */
+const PILL: React.CSSProperties = {
+  background: "rgba(10,6,24,.45)",
+  border: 0,
+  borderRadius: 999,
+  color: "#e9f3d8",
+  font: `800 11px ${HUD_FONT}`,
+  padding: "2px 10px",
 };
 
 const COVER: React.CSSProperties = {
@@ -163,6 +174,7 @@ export function StackStrikeGame() {
       const [Phaser, { StackStrikeScene: SceneClass }] = await Promise.all([
         import("phaser"),
         import("./stackstrike-scene"),
+        loadHudFont(),
       ]);
       if (cancelled) return;
 
@@ -258,10 +270,8 @@ export function StackStrikeGame() {
             top: "calc(8px + env(safe-area-inset-top))",
             transform: "translateX(-50%)",
             zIndex: 2,
-            color: "#7d8591",
-            font: "600 12px system-ui, sans-serif",
+            ...PILL,
             textDecoration: "none",
-            padding: "6px 10px",
           }}
         >
           ← Exit
@@ -279,11 +289,8 @@ export function StackStrikeGame() {
             left: "calc(50% + 46px)",
             top: "calc(8px + env(safe-area-inset-top))",
             zIndex: 2,
-            background: "none",
-            border: 0,
-            color: muted ? "#5b626d" : "#7d8591",
-            font: "600 12px system-ui, sans-serif",
-            padding: "6px 10px",
+            ...PILL,
+            color: muted ? "#8b82a8" : PILL.color,
             cursor: "pointer",
           }}
         >

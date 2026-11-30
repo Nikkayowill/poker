@@ -68,6 +68,8 @@ export interface SceneOptions {
   pixelRatio: () => number;
   /** Safe-area insets in CSS pixels, for notches and rounded corners. */
   insets: () => Insets;
+  /** Called once the art and sound have loaded and the first frame is set up. */
+  onReady?: () => void;
 }
 
 const COLORS = {
@@ -271,6 +273,8 @@ export class StackStrikeScene extends Phaser.Scene {
   /** The note being read, shown in a panel near the top for a few seconds. */
   private logText!: Phaser.GameObjects.Text;
   private reading: { title: string; text: string; left: number } = { title: "", text: "", left: 0 };
+  /** Where the open note sits on screen, so a tap on it can close it. Null while none is showing. */
+  private noteBox: Phaser.Geom.Rectangle | null = null;
   /** The generator's sign: dead until the fuses are in hand, red and pulsing during the lockdown. */
   private generatorBoard: Phaser.GameObjects.Graphics | null = null;
   /** Prices hung over the wall guns and the door. */
@@ -450,6 +454,7 @@ export class StackStrikeScene extends Phaser.Scene {
         interaction: () => this.nearby,
       };
     }
+    this.options.onReady?.();
   }
 
   /** On a player's very first run, the quiet before wave 1 says how the controls work. */
@@ -646,6 +651,10 @@ export class StackStrikeScene extends Phaser.Scene {
       }
       if (this.sim.status === "playing" && Math.hypot(pointer.x - this.layoutNow.pauseHome.x, pointer.y - this.layoutNow.pauseHome.y) <= PAUSE_RADIUS * this.layoutNow.u) {
         this.setManualPause(true);
+        return;
+      }
+      if (this.reading.left > 0 && this.noteBox?.contains(pointer.x, pointer.y)) {
+        this.reading.left = 0;
         return;
       }
       if (this.sim.status !== "playing") {
@@ -1853,7 +1862,20 @@ export class StackStrikeScene extends Phaser.Scene {
       g.fillRoundedRect(b.x - 14 * u, b.y - 10 * u, b.width + 28 * u, b.height + 20 * u, 8 * u);
       g.lineStyle(1.5 * u, 0xd9a441, 0.9 * Math.min(1, this.reading.left));
       g.strokeRoundedRect(b.x - 14 * u, b.y - 10 * u, b.width + 28 * u, b.height + 20 * u, 8 * u);
-    } else this.logText.setVisible(false);
+      // An X in the corner: tapping the note anywhere closes it.
+      const fade = Math.min(1, this.reading.left);
+      const cx = b.x + b.width + 14 * u - 14 * u;
+      const cy = b.y - 10 * u + 14 * u;
+      g.fillStyle(0xc2282f, 0.95 * fade);
+      g.fillCircle(cx, cy, 11 * u);
+      g.lineStyle(2.5 * u, 0xffffff, fade);
+      g.lineBetween(cx - 5 * u, cy - 5 * u, cx + 5 * u, cy + 5 * u);
+      g.lineBetween(cx + 5 * u, cy - 5 * u, cx - 5 * u, cy + 5 * u);
+      this.noteBox = new Phaser.Geom.Rectangle(b.x - 14 * u, b.y - 10 * u, b.width + 28 * u, b.height + 20 * u);
+    } else {
+      this.logText.setVisible(false);
+      this.noteBox = null;
+    }
 
     // The prompt for whatever the use control would do, low and in the middle where a thumb is not.
     this.drawPrompt();

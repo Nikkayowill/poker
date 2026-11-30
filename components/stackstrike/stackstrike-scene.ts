@@ -20,6 +20,7 @@ import {
   type Interaction,
 } from "@/lib/stackstrike/sim";
 import type { EnemyState, PickupKind, PlayerInput, PropArt, Rect, SimEvent, SimState } from "@/lib/stackstrike/types";
+import { GOLD, HOT, HUD_FONT, HUD_WEIGHT, INK, PLUM, SLIME, drawBadge, drawGlossBar, drawPanel, healthTone } from "./hud-style";
 import { holdPose } from "@/lib/stackstrike/hold";
 import { BODY_ORIGIN, FRAME, frameFor, facingFor, GUN_ART, GUN_SCALE, handAt, LOOKS, PEOPLE_SCALE, SHEETS, sheetFor, SURVIVOR } from "@/lib/stackstrike/people";
 import { stickMove } from "@/lib/stackstrike/stick";
@@ -265,8 +266,17 @@ export class StackStrikeScene extends Phaser.Scene {
   private hud!: Phaser.GameObjects.Graphics;
   private healthText!: Phaser.GameObjects.Text;
   private statusText!: Phaser.GameObjects.Text;
-  private weaponText!: Phaser.GameObjects.Text;
-  private objectiveText!: Phaser.GameObjects.Text;
+  /** Rounds in the magazine, big, with what is left in reserve beside it. */
+  private ammoText!: Phaser.GameObjects.Text;
+  private reserveText!: Phaser.GameObjects.Text;
+  private hudGun!: Phaser.GameObjects.Image;
+  /** The gun in hand, drawn on the swap button in place of a word. */
+  private swapIcon!: Phaser.GameObjects.Image;
+  /** The round card, top right: the round in a badge, the points and the zombies still to come. */
+  private roundText!: Phaser.GameObjects.Text;
+  private pointsText!: Phaser.GameObjects.Text;
+  private leftText!: Phaser.GameObjects.Text;
+  private leftIcon!: Phaser.GameObjects.Image;
   /** The boss's name, over its health bar at the top of the screen. */
   private bossText!: Phaser.GameObjects.Text;
   private promptText!: Phaser.GameObjects.Text;
@@ -284,6 +294,8 @@ export class StackStrikeScene extends Phaser.Scene {
   /** A tap on the use button that was over before the next step ran. */
   private useQueued = false;
   private bannerText!: Phaser.GameObjects.Text;
+  /** The lines under a banner's title on the pause and end cards. */
+  private bannerBody!: Phaser.GameObjects.Text;
   private buttonLabels!: Record<ButtonName, Phaser.GameObjects.Text>;
 
   private keys!: Record<string, Phaser.Input.Keyboard.Key>;
@@ -338,6 +350,7 @@ export class StackStrikeScene extends Phaser.Scene {
     for (const name of SHEETS) this.load.spritesheet(`sheet-${name}`, `${ART}/people/${name}.png`, { frameWidth: FRAME, frameHeight: FRAME });
     for (const id of Object.keys(GUN_ART)) this.load.image(`gun-${id}`, `${ART}/gun-${id}.png`);
     this.load.image("fist", `${ART}/fist.png`);
+    this.load.image("face", "/stackstrike/card.png");
     for (const size of ["small", "mid", "big"]) for (const frame of [0, 1]) this.load.image(`flash-${size}-${frame}`, `${ART}/flash-${size}-${frame}.png`);
     for (const art of WORLD_ART) this.load.image(`world-${art}`, `${ART}/world/${art}.png`);
     for (const name of ["grass", "fence", "post", "mud-0", "mud-1", "mud-2"]) this.load.image(`world-${name}`, `${ART}/world/${name}.png`);
@@ -393,13 +406,21 @@ export class StackStrikeScene extends Phaser.Scene {
     this.vignette = this.add.image(0, 0, "vignette").setOrigin(0, 0);
     this.hud = this.add.graphics();
     const text = (): Phaser.GameObjects.Text =>
-      this.add.text(0, 0, "", { fontFamily: "system-ui, sans-serif", fontStyle: "bold", color: COLORS.hud, stroke: "#000000", strokeThickness: 3 });
-    this.healthText = text();
-    this.statusText = text();
-    this.weaponText = text().setOrigin(0.5, 1);
-    this.objectiveText = text().setOrigin(1, 0).setAlign("right");
+      this.add.text(0, 0, "", { fontFamily: HUD_FONT, fontStyle: HUD_WEIGHT, color: COLORS.hud, stroke: INK.stroke, strokeThickness: 4 });
+    this.healthText = text().setOrigin(0, 0.5);
+    this.statusText = text().setOrigin(0, 0.5);
+    this.ammoText = text().setOrigin(0, 1);
+    this.reserveText = text().setOrigin(0, 1).setColor(INK.muted);
+    this.hudGun = this.add.image(0, 0, "gun-pistol");
+    this.swapIcon = this.add.image(0, 0, "gun-pistol").setVisible(false);
+    this.roundText = text().setOrigin(0.5).setColor(INK.slimeDark).setStroke(INK.slimeDark, 0);
+    this.pointsText = text().setOrigin(0, 0.5).setColor(INK.gold);
+    this.leftText = text().setOrigin(0, 0.5);
+    this.leftIcon = this.add.image(0, 0, "face");
+    this.textures.get("face").setFilter(Phaser.Textures.FilterMode.LINEAR);
     this.bossText = text().setOrigin(0.5, 0).setAlign("center").setVisible(false);
     this.bannerText = text().setOrigin(0.5).setAlign("center");
+    this.bannerBody = text().setOrigin(0.5, 0).setAlign("center").setVisible(false);
     this.promptText = text().setOrigin(0.5, 1).setAlign("center");
     this.logText = text().setOrigin(0.5, 0).setAlign("left").setVisible(false);
     for (let n = 0; n < 10; n += 1) this.popups.push({ text: text().setOrigin(0.5).setVisible(false), x: 0, y: 0, life: 0 });
@@ -415,10 +436,17 @@ export class StackStrikeScene extends Phaser.Scene {
       this.hud,
       this.healthText,
       this.statusText,
-      this.weaponText,
-      this.objectiveText,
+      this.ammoText,
+      this.reserveText,
+      this.hudGun,
+      this.swapIcon,
+      this.roundText,
+      this.pointsText,
+      this.leftText,
+      this.leftIcon,
       this.bossText,
       this.bannerText,
+      this.bannerBody,
       this.promptText,
       this.logText,
       ...this.popups.map((popup) => popup.text),
@@ -463,7 +491,7 @@ export class StackStrikeScene extends Phaser.Scene {
     this.banner = {
       text: this.touch ? "LEFT THUMB MOVES · TOUCH THE MIDDLE OR RIGHT TO SHOOT THERE\nHOLD USE AT A WINDOW TO REBUILD IT" : "WASD MOVES · MOUSE AIMS · CLICK FIRES\nHOLD E AT A WINDOW TO REBUILD IT",
       left: 3,
-      size: 16,
+      size: 12,
     };
   }
 
@@ -1168,7 +1196,7 @@ export class StackStrikeScene extends Phaser.Scene {
       height,
       insets,
       moveHome: { x: insets.left + 100 * u, y: padY },
-      pauseHome: { x: right - 22 * u, y: insets.top + 86 * u },
+      pauseHome: { x: right - 22 * u, y: insets.top + 24 * u },
       buttons: {
         reload: { x: right - 46 * u, y: padY - (BUTTON_RISE + 46) * u },
         swap: { x: right - 130 * u, y: padY - (BUTTON_RISE + 50) * u },
@@ -1188,18 +1216,22 @@ export class StackStrikeScene extends Phaser.Scene {
       : Phaser.Math.Clamp(Math.min(width / 1500, height / 880), 0.4 * u, 2 * u);
     this.cameras.main.setZoom(zoom);
 
-    const small = Math.round(15 * u);
-    const left = insets.left + 16 * u;
-    this.healthText.setFontSize(small).setPosition(left, insets.top + 12 * u);
-    this.weaponText.setFontSize(Math.round(13 * u)).setOrigin(0, 0).setPosition(left, insets.top + 54 * u);
-    this.statusText.setFontSize(Math.round(12 * u)).setPosition(left, insets.top + 76 * u);
-    this.objectiveText.setFontSize(small).setPosition(width - insets.right - 16 * u, insets.top + 12 * u);
-    this.bossText.setFontSize(Math.round(12 * u)).setPosition(width / 2, insets.top + 38 * u);
+    const box = this.hudBoxes();
+    this.healthText.setFontSize(Math.round(10 * u)).setStroke(INK.slimeDark, Math.round(3 * u)).setPosition(box.bar.x + 8 * u, box.bar.y + box.bar.h / 2 + 1 * u);
+    this.hudGun.setPosition(box.gun.x + 15 * u, box.gun.y + 11 * u);
+    this.ammoText.setFontSize(Math.round(18 * u)).setOrigin(0, 0.5).setPosition(box.gun.x + 36 * u, box.gun.y + 11 * u);
+    this.reserveText.setFontSize(Math.round(10 * u)).setOrigin(0, 0.5);
+    this.statusText.setFontSize(Math.round(10 * u)).setPosition(box.bar.x, box.gun.y + 38 * u);
+    this.roundText.setFontSize(Math.round(18 * u)).setPosition(box.badge.x, box.badge.y + 1 * u);
+    this.pointsText.setFontSize(Math.round(14 * u)).setPosition(box.round.x + 55 * u, box.round.y + 10 * u);
+    this.leftIcon.setDisplaySize(14 * u, 14 * u).setPosition(box.round.x + 45 * u, box.round.y + 27 * u);
+    this.leftText.setFontSize(Math.round(11 * u)).setPosition(box.round.x + 55 * u, box.round.y + 27 * u);
+    this.bossText.setFontSize(Math.round(12 * u)).setPosition(width / 2, insets.top + 32 * u);
     this.bannerText.setPosition(width / 2, height * 0.3);
-    this.promptText.setFontSize(Math.round(14 * u)).setPosition(width / 2, height - insets.bottom - 14 * u);
+    this.promptText.setFontSize(Math.round(14 * u)).setPosition(width / 2, height - insets.bottom - 18 * u);
     this.logText.setFontSize(Math.round(13 * u)).setWordWrapWidth(Math.min(width * 0.7, 560 * u)).setPosition(width / 2, insets.top + 64 * u);
     for (const name of BUTTON_NAMES) {
-      this.buttonLabels[name].setFontSize(Math.round(9 * u)).setAlpha(0.6).setPosition(this.layoutNow.buttons[name].x, this.layoutNow.buttons[name].y);
+      this.buttonLabels[name].setFontSize(Math.round(9 * u)).setAlpha(0.9).setPosition(this.layoutNow.buttons[name].x, this.layoutNow.buttons[name].y);
     }
   }
 
@@ -1334,7 +1366,7 @@ export class StackStrikeScene extends Phaser.Scene {
   /** A price hung in the world, over a wall gun or a gate. */
   private addPriceTag(id: string, x: number, y: number, label: string): void {
     const text = this.add
-      .text(x, y, label, { fontFamily: "system-ui, sans-serif", fontStyle: "bold", fontSize: "12px", color: "#ffd98a", stroke: "#000000", strokeThickness: 3 })
+      .text(x, y, label, { fontFamily: HUD_FONT, fontStyle: HUD_WEIGHT, fontSize: "12px", color: INK.gold, stroke: INK.stroke, strokeThickness: 4 })
       .setOrigin(0.5)
       .setDepth(DEPTH.effects - 1);
     this.priceTags.push({ text, id });
@@ -1789,37 +1821,47 @@ export class StackStrikeScene extends Phaser.Scene {
     return currentWeapon(this.sim).id;
   }
 
+  /** Where the HUD sits, from the screen's size and safe area. The text is placed from the same boxes the bars are drawn in. */
+  private hudBoxes(): {
+    bar: { x: number; y: number; w: number; h: number };
+    gun: { x: number; y: number };
+    round: { x: number; y: number; w: number; h: number };
+    badge: { x: number; y: number; r: number };
+  } {
+    const { u, width, insets } = this.layoutNow;
+    const bar = { x: insets.left + 12 * u, y: insets.top + 8 * u, w: 150 * u, h: 13 * u };
+    const right = width - insets.right - 46 * u;
+    const round = { x: right - 128 * u, y: insets.top + 6 * u, w: 128 * u, h: 36 * u };
+    return { bar, gun: { x: bar.x, y: bar.y + bar.h + 6 * u }, round, badge: { x: round.x + 17 * u, y: round.y + round.h / 2, r: 16 * u } };
+  }
+
   private drawHud(): void {
     const g = this.hud;
     const { player, status, wave } = this.sim;
     const weapon = currentWeapon(this.sim);
     const { u, width, height, insets, buttons } = this.layoutNow;
+    const box = this.hudBoxes();
     g.clear();
 
-    // Health.
-    const barX = insets.left + 16 * u;
-    const barY = insets.top + 12 * u + 24 * u;
-    const barWidth = 170 * u;
-    g.fillStyle(0x000000, 0.6);
-    g.fillRect(barX, barY, barWidth, 10 * u);
-    g.fillStyle(player.health / player.maxHealth > 0.3 ? 0x7ee787 : 0xff6b6b, 1);
-    g.fillRect(barX, barY, barWidth * Math.max(0, player.health / player.maxHealth), 10 * u);
+    // Health, with the gun in hand under it. No card behind them: the map shows through.
+    const ratio = Math.max(0, player.health / player.maxHealth);
+    drawGlossBar(g, box.bar.x, box.bar.y, box.bar.w, box.bar.h, ratio, healthTone(ratio), u);
     this.healthText.setText(`HP ${Math.ceil(player.health)}`);
 
-    // Weapon and ammo under the health bar, with the reload bar beneath when reloading.
     const ammo = player.ammo[player.weaponIndex];
     const reserve = player.reserve[player.weaponIndex];
-    this.weaponText.setText(player.reloadLeft > 0 ? `${weapon.name}  RELOADING` : ammo <= 0 && reserve <= 0 ? `${weapon.name}  NO AMMO` : `${weapon.name}  ${ammo} / ${reserve}`);
+    const gunId = this.currentGunId();
+    const art = GUN_ART[gunId];
+    this.hudGun.setTexture(`gun-${gunId}`).setScale(Math.min((30 * u) / (art?.w ?? 30), (16 * u) / (art?.h ?? 12)));
+    const empty = ammo <= 0 && reserve <= 0;
+    this.ammoText.setText(String(ammo)).setColor(empty ? INK.hot : COLORS.hud).setAlpha(player.reloadLeft > 0 ? 0.45 : 1);
+    this.reserveText.setText(empty ? "NO AMMO" : `/ ${reserve}`).setColor(empty ? INK.hot : INK.muted).setPosition(this.ammoText.x + this.ammoText.width + 4 * u, this.ammoText.y + 2 * u);
     if (player.reloadLeft > 0) {
       const progress = 1 - player.reloadLeft / weapon.reloadDuration;
-      const reloadY = insets.top + 54 * u + 18 * u;
-      g.fillStyle(0x000000, 0.6);
-      g.fillRect(barX, reloadY, barWidth, 5 * u);
-      g.fillStyle(0xffe066, 1);
-      g.fillRect(barX, reloadY, barWidth * progress, 5 * u);
+      drawGlossBar(g, box.bar.x, box.gun.y + 25 * u, box.bar.w, 4 * u, progress, { light: 0xfff3a0, mid: 0xffe066, deep: 0xd9a441 }, u);
     }
 
-    // Power-ups running, under the weapon, with the seconds they have left.
+    // Power-ups running, then the other state worth a line, in coloured type under the gun.
     const boss = status === "playing" ? this.sim.enemies.find((enemy) => enemyDef(enemy.defId).boss && enemy.act?.mode !== "dormant") : undefined;
     const sleeping = this.sim.enemies.some((enemy) => enemy.act?.mode === "dormant");
     const parts: string[] = [];
@@ -1835,38 +1877,44 @@ export class StackStrikeScene extends Phaser.Scene {
     if (this.hint.left > 0) parts.push(this.hint.text);
     if (this.showFps) parts.push(`${Math.round(this.game.loop.actualFps)} fps${this.lowQuality ? " low" : ""}`);
     this.statusText.setText(parts.join("  ·  "));
-    this.statusText.setColor(this.hint.left > 0 && this.hint.text === "NOT ENOUGH POINTS" ? "#ff7d7d" : this.sim.egg.stage === "lockdown" ? "#ff7d7d" : this.sim.instaLeft > 0 ? "#ff7d7d" : this.sim.doubleLeft > 0 ? "#ffe066" : "#9fe870");
+    const alarm = this.hint.left > 0 && this.hint.text === "NOT ENOUGH POINTS" ? true : this.sim.egg.stage === "lockdown" || this.sim.instaLeft > 0;
+    this.statusText.setColor(alarm ? INK.hot : this.sim.doubleLeft > 0 ? "#ffe066" : INK.slime);
 
-    // Wave and score, top right.
+    // The round, the points and the zombies still to come, top right beside the pause button.
+    drawBadge(g, box.badge.x, box.badge.y, box.badge.r, u);
+    const number = Math.max(1, wave.number);
+    this.roundText.setText(String(number)).setFontSize(Math.round((number > 99 ? 11 : number > 9 ? 15 : 18) * u));
+    g.fillStyle(GOLD, 1);
+    g.fillCircle(box.round.x + 45 * u, box.round.y + 10 * u, 5 * u);
+    g.fillStyle(0xb8862b, 1);
+    g.fillCircle(box.round.x + 45 * u, box.round.y + 10 * u, 2.2 * u);
+    this.pointsText.setText(String(this.sim.points));
     const left = wave.queue.length + this.sim.enemies.filter((enemy) => enemy.act?.mode !== "dormant").length;
-    const next = left === 0 && wave.breakLeft > 0 ? `ROUND ${wave.number + 1} IN ${Math.ceil(wave.breakLeft)}` : `${left} zombie${left === 1 ? "" : "s"} left`;
-    this.objectiveText.setText(`ROUND ${Math.max(1, wave.number)}\n${this.sim.points} pts\n${next}`);
+    this.leftText.setText(left === 0 && wave.breakLeft > 0 ? `Next in ${Math.ceil(wave.breakLeft)}s` : `${left} left`);
 
     // The boss: its name and a wide bar across the top while it is up.
     if (boss) {
-      const barWidth = Math.min(width * 0.34, 320 * u);
+      const barWidth = Math.min(width * 0.3, 260 * u);
       const x = width / 2 - barWidth / 2;
-      const y = insets.top + 56 * u;
-      g.fillStyle(0x000000, 0.7);
-      g.fillRect(x - 2 * u, y - 2 * u, barWidth + 4 * u, 12 * u);
-      g.fillStyle(boss.act?.mode === "windup" ? 0xff3b30 : 0xc2282f, 1);
-      g.fillRect(x, y, barWidth * Math.max(0, boss.health / boss.maxHealth), 8 * u);
-      this.bossText.setText(enemyDef(boss.defId).boss?.title ?? "").setVisible(true);
+      const y = insets.top + 50 * u;
+      const tone = boss.act?.mode === "windup" ? { light: 0xff8a7a, mid: 0xff3b30, deep: 0xa81616 } : HOT;
+      drawGlossBar(g, x, y, barWidth, 10 * u, Math.max(0, boss.health / boss.maxHealth), tone, u);
+      this.bossText.setText(enemyDef(boss.defId).boss?.title ?? "").setColor(INK.hot).setVisible(true);
     } else this.bossText.setVisible(false);
 
     // A note being read: its title and words on a dark panel.
     if (this.reading.left > 0 && status === "playing") {
-      this.logText.setText(`${this.reading.title.toUpperCase()}\n\n${this.reading.text}`).setVisible(true).setAlpha(Math.min(1, this.reading.left));
-      const b = this.logText.getBounds();
-      g.fillStyle(0x0c0f14, 0.82 * Math.min(1, this.reading.left));
-      g.fillRoundedRect(b.x - 14 * u, b.y - 10 * u, b.width + 28 * u, b.height + 20 * u, 8 * u);
-      g.lineStyle(1.5 * u, 0xd9a441, 0.9 * Math.min(1, this.reading.left));
-      g.strokeRoundedRect(b.x - 14 * u, b.y - 10 * u, b.width + 28 * u, b.height + 20 * u, 8 * u);
-      // An X in the corner: tapping the note anywhere closes it.
       const fade = Math.min(1, this.reading.left);
-      const cx = b.x + b.width + 14 * u - 14 * u;
+      this.logText.setText(`${this.reading.title.toUpperCase()}\n\n${this.reading.text}`).setVisible(true).setAlpha(fade);
+      const b = this.logText.getBounds();
+      g.fillStyle(PLUM.panel, 0.9 * fade);
+      g.fillRoundedRect(b.x - 14 * u, b.y - 10 * u, b.width + 28 * u, b.height + 20 * u, 12 * u);
+      g.lineStyle(1.5 * u, SLIME.glow, 0.7 * fade);
+      g.strokeRoundedRect(b.x - 14 * u, b.y - 10 * u, b.width + 28 * u, b.height + 20 * u, 12 * u);
+      // An X in the corner: tapping the note anywhere closes it.
+      const cx = b.x + b.width;
       const cy = b.y - 10 * u + 14 * u;
-      g.fillStyle(0xc2282f, 0.95 * fade);
+      g.fillStyle(HOT.mid, 0.95 * fade);
       g.fillCircle(cx, cy, 11 * u);
       g.lineStyle(2.5 * u, 0xffffff, fade);
       g.lineBetween(cx - 5 * u, cy - 5 * u, cx + 5 * u, cy + 5 * u);
@@ -1880,39 +1928,56 @@ export class StackStrikeScene extends Phaser.Scene {
     // The prompt for whatever the use control would do, low and in the middle where a thumb is not.
     this.drawPrompt();
 
-    // Banner: wave starts flash briefly; the end screen says how it went.
+    // Banner: wave starts flash briefly; pause and the end of a run get a card.
     const ended = status !== "playing";
+    const card = ended || this.manualPause;
+    let title = "";
+    let body = "";
     if (this.manualPause) {
-      this.bannerText.setText(`PAUSED\n${this.touch ? "Tap" : "Press P or click"} to resume`);
+      title = "PAUSED";
+      body = `${this.touch ? "Tap" : "Press P or click"} to resume`;
     } else if (ended) {
       const record = `${this.result?.newBest ? "NEW BEST ROUND!\n" : this.result?.newBestScore ? "NEW BEST SCORE!\n" : ""}`;
       const again = this.touch ? "Tap" : "Press R or click";
       if (status === "won") {
-        this.bannerText.setText(
-          `${record}YOU GOT OUT\nThe bus pulls away and the valley goes quiet.\nRound ${wave.number}  ·  ${this.sim.score} pts  ·  ${this.sim.kills} down\n${Math.round(accuracy(this.sim) * 100)}% accuracy\nEscapes: ${this.progress.escapes}  ·  Best: round ${this.progress.bestWave}  ·  ${this.progress.bestScore} pts\n${again} to go again`,
-        );
+        title = "YOU GOT OUT";
+        body = `${record}The bus pulls away and the valley goes quiet.\nRound ${wave.number}  ·  ${this.sim.score} pts  ·  ${this.sim.kills} down\n${Math.round(accuracy(this.sim) * 100)}% accuracy\nEscapes: ${this.progress.escapes}  ·  Best: round ${this.progress.bestWave}  ·  ${this.progress.bestScore} pts\n${again} to go again`;
       } else {
-        this.bannerText.setText(
-          `${record}YOU SURVIVED ${Math.max(0, wave.number - 1)} ROUND${wave.number === 2 ? "" : "S"}\nRound ${wave.number}  ·  ${this.sim.score} pts  ·  ${this.sim.kills} down\n${Math.round(accuracy(this.sim) * 100)}% accuracy\nBest: round ${this.progress.bestWave}  ·  ${this.progress.bestScore} pts\n${again} to try again`,
-        );
+        title = `YOU SURVIVED ${Math.max(0, wave.number - 1)} ROUND${wave.number === 2 ? "" : "S"}`;
+        body = `${record}Round ${wave.number}  ·  ${this.sim.score} pts  ·  ${this.sim.kills} down\n${Math.round(accuracy(this.sim) * 100)}% accuracy\nBest: round ${this.progress.bestWave}  ·  ${this.progress.bestScore} pts\n${again} to try again`;
       }
-    } else {
-      this.bannerText.setText(this.banner.left > 0 && status === "playing" ? this.banner.text : "");
+    } else if (this.banner.left > 0) {
+      title = this.banner.text;
     }
-    this.bannerText.setFontSize(Math.round((ended ? 22 : this.manualPause ? 26 : this.banner.size ?? 28) * u));
-    if (ended || this.manualPause) {
+    const titleSize = card ? (this.manualPause ? 34 : 30) : this.banner.size ?? 28;
+    this.bannerText
+      .setText(title)
+      .setColor(titleSize <= 20 && !card ? INK.pale : INK.slime)
+      .setFontSize(Math.round(titleSize * u))
+      .setStroke(titleSize <= 20 && !card ? INK.stroke : INK.slimeDark, Math.round(titleSize * 0.22 * u))
+      .setAlpha(card ? 1 : Math.min(1, this.banner.left * 2));
+    if (card) {
       g.fillStyle(0x000000, 0.5);
       g.fillRect(0, 0, width, height);
+      this.bannerBody.setText(body).setFontSize(Math.round(15 * u)).setStroke(INK.stroke, Math.round(3 * u)).setVisible(true);
+      const tb = this.bannerText.getBounds();
+      const bb = this.bannerBody.getBounds();
+      const gap = 6 * u;
+      const total = tb.height + gap + bb.height;
+      const top = height / 2 - total / 2;
+      this.bannerText.setOrigin(0.5, 0).setPosition(width / 2, top);
+      this.bannerBody.setPosition(width / 2, top + tb.height + gap);
+      const w = Math.max(tb.width, bb.width) + 56 * u;
+      drawPanel(g, width / 2 - w / 2, top - 20 * u, w, total + 40 * u, 18 * u, u, SLIME.glow, 0.94);
+    } else {
+      this.bannerBody.setVisible(false);
+      this.bannerText.setOrigin(0.5).setPosition(width / 2, height * 0.3);
     }
-    this.bannerText.setAlpha(ended || this.manualPause ? 1 : Math.min(1, this.banner.left * 2));
     if (status === "playing" && !this.manualPause) {
-      // Two bars in a faint ring, under the wave count.
       const p = this.layoutNow.pauseHome;
-      g.lineStyle(1.5 * u, 0xffffff, 0.3);
-      g.strokeCircle(p.x, p.y, 13 * u);
-      g.fillStyle(0xffffff, 0.55);
-      g.fillRect(p.x - 5 * u, p.y - 6 * u, 3.5 * u, 12 * u);
-      g.fillRect(p.x + 1.5 * u, p.y - 6 * u, 3.5 * u, 12 * u);
+      g.fillStyle(0xffffff, 0.7);
+      g.fillRoundedRect(p.x - 6 * u, p.y - 7 * u, 4 * u, 14 * u, 1.5 * u);
+      g.fillRoundedRect(p.x + 2 * u, p.y - 7 * u, 4 * u, 14 * u, 1.5 * u);
     }
 
     this.drawVignette(g);
@@ -1921,7 +1986,8 @@ export class StackStrikeScene extends Phaser.Scene {
     // Touch controls.
     const playing = status === "playing";
     const showControls = this.touch && playing;
-    for (const label of Object.values(this.buttonLabels)) label.setVisible(showControls);
+    for (const label of Object.values(this.buttonLabels)) label.setVisible(false);
+    this.swapIcon.setVisible(false);
     if (!showControls) return;
 
     this.drawPad(g, this.layoutNow.moveHome, this.moveStick?.fixed ? this.moveStick : null);
@@ -1931,37 +1997,58 @@ export class StackStrikeScene extends Phaser.Scene {
     }
     this.drawTouch(g);
 
+    // Buttons are soft glass discs with a picture on them: no rings, no words.
+    const disc = (at: Point, radius: number, lit: boolean): void => {
+      g.fillStyle(0xffffff, lit ? 0.3 : 0.13);
+      g.fillCircle(at.x, at.y, radius);
+    };
     const canSwap = this.sim.player.weaponIds.length > 1;
-    this.buttonLabels.swap.setText(weapon.name.toUpperCase()).setVisible(canSwap);
-    this.buttonLabels.reload.setVisible(false);
-    for (const name of BUTTON_NAMES) {
-      if (name === "swap" && !canSwap) continue;
-      if (name === "use") continue;
-      const at = buttons[name];
-      g.lineStyle(1.5 * u, 0xffffff, 0.3);
-      g.strokeCircle(at.x, at.y, BUTTON_DRAW_RADIUS * u);
+    if (canSwap) {
+      const at = buttons.swap;
+      disc(at, BUTTON_DRAW_RADIUS * u, false);
+      const art = GUN_ART[this.currentGunId()];
+      this.swapIcon
+        .setTexture(`gun-${this.currentGunId()}`)
+        .setScale(Math.min((22 * u) / (art?.w ?? 30), (12 * u) / (art?.h ?? 12)))
+        .setPosition(at.x, at.y)
+        .setAlpha(0.95)
+        .setVisible(true);
     }
-    // The use button is the one that matters at a window or a shop: big, and lit when there is something to do.
-    const use = buttons.use;
-    const live = this.nearby !== null;
-    const held = this.usePointer !== null;
-    g.fillStyle(live ? (this.nearby?.affordable ? 0xffd98a : 0xff7d7d) : 0xffffff, held ? 0.55 : live ? 0.28 : 0.06);
-    g.fillCircle(use.x, use.y, (BUTTON_DRAW_RADIUS + 6) * u);
-    g.lineStyle(2 * u, live ? 0xffd98a : 0xffffff, live ? 0.95 : 0.3);
-    g.strokeCircle(use.x, use.y, (BUTTON_DRAW_RADIUS + 6) * u);
-    this.buttonLabels.use.setVisible(true).setFontSize(Math.round(10 * u)).setAlpha(live ? 1 : 0.5).setColor(live ? "#ffffff" : "#9aa3af");
-    // Reload is an arrow chasing its tail; the weapon button names the gun.
+    // Knife: a blade over a short grip.
+    const k = buttons.melee;
+    disc(k, BUTTON_DRAW_RADIUS * u, false);
+    g.fillStyle(0xe9f3d8, 0.95);
+    g.fillTriangle(k.x - 7 * u, k.y + 3 * u, k.x + 8 * u, k.y - 8 * u, k.x + 3 * u, k.y + 4 * u);
+    g.fillStyle(SLIME.mid, 0.95);
+    g.fillRoundedRect(k.x - 9 * u, k.y + 2 * u, 7 * u, 4 * u, 1.5 * u);
+    // Reload is an arrow chasing its tail.
     const r = buttons.reload;
+    disc(r, BUTTON_DRAW_RADIUS * u, this.sim.player.reloadLeft > 0);
     const arrow = 7 * u;
-    g.lineStyle(1.5 * u, 0xffffff, 0.55);
+    g.lineStyle(2 * u, 0xe9f3d8, 0.95);
     g.beginPath();
     g.arc(r.x, r.y, arrow, Phaser.Math.DegToRad(-60), Phaser.Math.DegToRad(220), false);
     g.strokePath();
     const tip = Phaser.Math.DegToRad(220);
     const tx = r.x + Math.cos(tip) * arrow;
     const ty = r.y + Math.sin(tip) * arrow;
-    g.fillStyle(0xffffff, 0.55);
+    g.fillStyle(0xe9f3d8, 0.95);
     g.fillTriangle(tx - 4 * u, ty - 3 * u, tx + 3 * u, ty - 4 * u, tx + 1 * u, ty + 4 * u);
+
+    // Use only shows up when there is something in reach: slime green to act, red when it cannot be afforded.
+    if (this.nearby) {
+      const use = buttons.use;
+      const held = this.usePointer !== null;
+      const radius = (BUTTON_DRAW_RADIUS + 6) * u * (held ? 0.94 : 1);
+      if (this.nearby.affordable) drawBadge(g, use.x, use.y, radius, u, held ? 0.8 : 1);
+      else {
+        g.fillStyle(HOT.deep, 1);
+        g.fillCircle(use.x, use.y, radius);
+        g.fillStyle(HOT.mid, 1);
+        g.fillCircle(use.x, use.y - radius * 0.1, radius * 0.88);
+      }
+      this.buttonLabels.use.setVisible(true).setFontSize(Math.round(11 * u)).setAlpha(1).setColor(this.nearby.affordable ? INK.slimeDark : "#ffffff").setStroke(INK.slimeDark, 0);
+    }
   }
 
   /** A red edge that pulses when health is low and flashes when something bites, so a close call is felt without reading the bar. */
@@ -1984,18 +2071,21 @@ export class StackStrikeScene extends Phaser.Scene {
     }
   }
 
-  /** The words for what the use control would do here, with the price, and red when you cannot afford it. */
+  /** The words for what the use control would do here, with the price, on a pill that is red when you cannot afford it. */
   private drawPrompt(): void {
     const near = this.nearby;
     if (!near || this.sim.status !== "playing") {
       this.promptText.setVisible(false);
       return;
     }
+    const { u } = this.layoutNow;
     const what =
       near.kind === "repair"
         ? `HOLD ${this.touch ? "USE" : "E"} TO REBUILD`
         : `${this.touch ? "TAP USE" : "PRESS E"} · ${near.label.toUpperCase()}${near.cost > 0 ? `  ${near.cost}` : ""}`;
-    this.promptText.setText(what).setVisible(true).setColor(near.affordable ? "#ffd98a" : "#ff7d7d").setStroke("#000000", Math.round(3 * this.layoutNow.u));
+    this.promptText.setText(what).setVisible(true).setColor(near.affordable ? INK.gold : INK.hot).setStroke(INK.stroke, Math.round(3 * u));
+    const b = this.promptText.getBounds();
+    drawPanel(this.hud, b.x - 16 * u, b.y - 2 * u, b.width + 32 * u, b.height + 4 * u, (b.height + 4 * u) / 2, u, near.affordable ? GOLD : HOT.mid, 0.86);
   }
 
   /** Arrows on the screen edge for the zombies and pickups just out of view. */
@@ -2036,22 +2126,21 @@ export class StackStrikeScene extends Phaser.Scene {
     for (const pickup of this.sim.pickups) point(pickup.pos, PICKUP_COLORS[pickup.kind], 0.9);
   }
 
-  /** The move stick's base ring and knob, kept faint so the map shows through. Idle, it is a thin ring and a dot; held, it brightens. */
+  /** The move stick is only a soft knob: a dot where the thumb goes, and a bigger one that follows it while held. No ring. */
   private drawPad(g: Phaser.GameObjects.Graphics, home: Point, pad: Pad | null): void {
     const { u } = this.layoutNow;
-    const held = pad !== null;
     const vector = this.padVector(pad);
-    g.lineStyle(1.5 * u, 0xffffff, held ? 0.4 : 0.16);
-    g.strokeCircle(home.x, home.y, STICK_RADIUS * u);
-
     const kx = home.x + vector.x * STICK_RADIUS * u;
     const ky = home.y + vector.y * STICK_RADIUS * u;
-    g.fillStyle(0xffffff, held ? 0.5 : 0.22);
-    g.fillCircle(kx, ky, (held ? KNOB_RADIUS : KNOB_RADIUS * 0.45) * u);
-    if (held) {
-      g.lineStyle(1.5 * u, 0xffffff, 0.6);
-      g.strokeCircle(kx, ky, KNOB_RADIUS * u);
+    if (pad === null) {
+      g.fillStyle(0xffffff, 0.16);
+      g.fillCircle(kx, ky, KNOB_RADIUS * 1.2 * u);
+      return;
     }
+    g.fillStyle(0xffffff, 0.08);
+    g.fillCircle(home.x, home.y, KNOB_RADIUS * 1.6 * u);
+    g.fillStyle(0xffffff, 0.34);
+    g.fillCircle(kx, ky, KNOB_RADIUS * 1.5 * u);
   }
 
   /** A faint ring under the firing thumb, and a red one round the zombie it is locked on to. */
@@ -2059,7 +2148,7 @@ export class StackStrikeScene extends Phaser.Scene {
     const touch = this.fireTouch;
     if (!touch) return;
     const { u } = this.layoutNow;
-    g.lineStyle(1.5 * u, 0xffffff, 0.3);
+    g.lineStyle(2 * u, SLIME.glow, 0.4);
     g.strokeCircle(touch.x, touch.y, KNOB_RADIUS * u);
     const locked = touch.lock ? this.sim.enemies.find((enemy) => enemy.id === touch.lock?.id) : undefined;
     if (!locked) return;

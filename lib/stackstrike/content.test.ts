@@ -166,7 +166,7 @@ describe("notes and the fuse hunt", () => {
   it("hides three fuses and one generator in rooms that exist, with fuses in both halves", () => {
     expect(egg?.fuses).toHaveLength(3);
     for (const fuse of egg?.fuses ?? []) expect(ARENA.rooms.some((room) => room.id === fuse.room), fuse.id).toBe(true);
-    expect(new Set((egg?.fuses ?? []).map((fuse) => fuse.room)).size).toBe(2);
+    expect(new Set((egg?.fuses ?? []).map((fuse) => fuse.room)).size).toBe(3);
     expect(ARENA.rooms.some((room) => room.id === egg?.generator.room)).toBe(true);
   });
 

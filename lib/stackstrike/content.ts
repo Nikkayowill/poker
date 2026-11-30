@@ -552,7 +552,7 @@ const LOGS: LoreLog[] = [
   {
     id: "page",
     title: "The last page",
-    text: "I split the fuses up so no one could start the generator alone, and so no one who was already turned could. There are three: one on the tractor in the farmyard, one beside the bus, one on the tractor out in the pasture. Put them all in the box behind the barn and it will hold the line for a minute while the whole system runs hot. When it is over the presses will give you what they gave us. Good luck.",
+    text: "I split the fuses up so no one could start the generator alone, and so no one who was already turned could. There are three, one in each yard, down by the fence where nobody walks: low in the farmyard, along the south side of the back field, and up on the north side of the pasture. Put them all in the box behind the barn and it will hold the line for a minute while the whole system runs hot. When it is over the presses will give you what they gave us. Good luck.",
     pos: { x: 1185, y: 420 },
     room: "field",
   },
@@ -561,10 +561,10 @@ const LOGS: LoreLog[] = [
 /** The fuse hunt, and the generator it feeds. */
 const EGG: EasterEgg = {
   fuses: [
-    // Each one sits against a prop the page names: the farmyard tractor, the bus, the pasture tractor.
-    { id: "fuse-1", pos: { x: 430, y: 332 }, room: "farm" },
-    { id: "fuse-2", pos: { x: 1000, y: 1120 }, room: "farm" },
-    { id: "fuse-3", pos: { x: 2230, y: 1065 }, room: "pasture" },
+    // One in each room you can reach before the Foreman's gate, out by the fence and away from the buildings.
+    { id: "fuse-1", pos: { x: 420, y: 1195 }, room: "farm" },
+    { id: "fuse-2", pos: { x: 1840, y: 1195 }, room: "field" },
+    { id: "fuse-3", pos: { x: 2400, y: 250 }, room: "pasture" },
   ],
   // The sign hangs on the stove's cooktop, so the fire door below it stays in view.
   generator: { pos: { x: 1850, y: 336 }, face: { x: 1850, y: 232 }, room: "field" },

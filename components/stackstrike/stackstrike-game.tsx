@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { StackDeadLogo } from "@/components/brand/stackdead-logo";
+import { LoadingScreen } from "./loading-screen";
 import { loadProgress, NEW_PROGRESS, type Progress } from "@/lib/stackstrike/progress";
 import type { Insets, StackStrikeScene } from "./stackstrike-scene";
 
@@ -102,6 +103,14 @@ export function StackStrikeGame() {
   const portrait = useMedia("(orientation: portrait)") === true;
   const [begun, setBegun] = useState(false);
   const started = begun;
+  // The loading screen stays until the scene says it is ready and the tip has had a moment to be read.
+  const [sceneReady, setSceneReady] = useState(false);
+  const [minShown, setMinShown] = useState(false);
+  useEffect(() => {
+    if (!begun) return;
+    const timer = window.setTimeout(() => setMinShown(true), 1800);
+    return () => window.clearTimeout(timer);
+  }, [begun]);
   // Only shown once play has started, which is on the client, so reading storage here is safe.
   const [muted, setMuted] = useState<boolean>(() => (typeof window === "undefined" ? false : rememberedMuted()));
   const mutedRef = useRef(muted);
@@ -166,7 +175,7 @@ export function StackStrikeGame() {
       ]);
       if (cancelled) return;
 
-      const scene = new SceneClass({ touch, pixelRatio, insets: readInsets });
+      const scene = new SceneClass({ touch, pixelRatio, insets: readInsets, onReady: () => setSceneReady(true) });
       sceneRef.current = scene;
       scene.setPaused(heldUpright.current);
       scene.setMuted(mutedRef.current);
@@ -290,6 +299,8 @@ export function StackStrikeGame() {
           {muted ? "Sound off" : "Sound on"}
         </button>
       )}
+
+      {started && !(sceneReady && minShown) && <LoadingScreen />}
 
       {touch !== null && !started && (
         <TitleScreen

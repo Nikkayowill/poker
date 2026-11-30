@@ -72,6 +72,8 @@ const centre = (page: Page, kind: "button" | "pad", name: string) =>
 /** Keeps the player alive: the tests are about controls, not survival. */
 async function readyToPlay(page: Page) {
   await page.waitForFunction(() => Boolean((window as unknown as Win).__stackstrike));
+  // The loading screen covers the game for a moment after Play; a player waits it out before touching anything.
+  await expect(page.getByTestId("stackstrike-loading")).toBeHidden({ timeout: 15_000 });
   await page.evaluate(() => {
     const state = (window as unknown as { __stackstrike: Handle }).__stackstrike.state();
     state.player.health = state.player.maxHealth = 1e9;
@@ -243,7 +245,7 @@ test("desktop: the machines are dead until the generator runs on all three fuses
   expect((await kind())?.kind ?? null).toBeNull();
 
   // Two fuses is not enough, however many points there are.
-  for (const [x, y] of [[430, 332], [1000, 1120]]) {
+  for (const [x, y] of [[420, 1195], [1840, 1195]]) {
     await teleport(x, y, 50_000);
     await expect.poll(async () => (await kind())?.kind, { timeout: 20_000 }).toBe("fuse");
     await page.keyboard.press("e");
@@ -256,8 +258,8 @@ test("desktop: the machines are dead until the generator runs on all three fuses
   await page.waitForTimeout(400);
   expect((await read(page)).power).toBe(false);
 
-  // The third is out in the pasture, by the tractor. With it the generator runs, and that is what wakes the machines.
-  await teleport(2230, 1065, 50_000);
+  // The third is out in the pasture, up on the north fence. With it the generator runs, and that is what wakes the machines.
+  await teleport(2400, 250, 50_000);
   await expect.poll(async () => (await kind())?.kind, { timeout: 20_000 }).toBe("fuse");
   await page.keyboard.press("e");
   await expect.poll(async () => (await read(page)).egg.fuses.length, { timeout: 20_000 }).toBe(3);
@@ -297,7 +299,7 @@ test("desktop: a note can be read, fuses picked up, and a full generator starts 
   await page.keyboard.press("e");
   await expect.poll(async () => (await read(page)).logs, { timeout: 20_000 }).toEqual(["memo"]);
 
-  await teleport(430, 332);
+  await teleport(420, 1195);
   await expect.poll(async () => (await kind())?.kind, { timeout: 20_000 }).toBe("fuse");
   await page.keyboard.press("e");
   await expect.poll(async () => (await read(page)).egg.fuses, { timeout: 20_000 }).toEqual(["fuse-1"]);

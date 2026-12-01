@@ -371,8 +371,8 @@ describe("doors", () => {
   });
 
   it("cost points, open the room for good, and let the player through", () => {
-    const state = atDoor(750);
-    expect(interactionFor(state)).toMatchObject({ kind: "door", cost: 750, affordable: true });
+    const state = atDoor(1000);
+    expect(interactionFor(state)).toMatchObject({ kind: "door", cost: 1000, affordable: true });
     step(state, press);
     expect(state.points).toBe(0);
     expect(state.doorsOpen).toEqual(["d1"]);
@@ -382,14 +382,14 @@ describe("doors", () => {
   });
 
   it("bring the room's windows into play, and not before", () => {
-    const state = atDoor(750);
+    const state = atDoor(1000);
     expect(activeBarricades(state).map((barricade) => barricade.id)).toEqual(["w1", "w2", "w3"]);
     step(state, press);
     expect(activeBarricades(state).map((barricade) => barricade.id)).toEqual(["w1", "w2", "w3", "w4", "w6"]);
   });
 
   it("let zombies from the new windows reach the player through the opened door", () => {
-    const state = atDoor(750);
+    const state = atDoor(1000);
     state.player.health = state.player.maxHealth = 1e9;
     step(state, press);
     for (const barricade of state.barricades) barricade.boards = 0;

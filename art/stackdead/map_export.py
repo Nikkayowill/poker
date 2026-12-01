@@ -13,7 +13,7 @@ import math
 import os
 import sys
 
-from PIL import Image
+from PIL import Image, ImageChops
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -37,10 +37,10 @@ STRUCTURES = {
     "machine-grinder": (0.87, 10.0), "machine-stove": (0.94, 13.3), "church": (0.8, 50.0), "cottage-blue": (0.88, 55.0),
     "silo": (0.6, 18.0), "windmill": (0.55, 22.0), "mine-adit": (0.9, 45.0), "guard-tower": (0.75, 14.0),
     "smokestack": (0.5, 12.0), "plant-factory": (0.95, 55.0), "well-sweep": (0.35, 10.0), "barrels": (0.8, 14.0),
-    "cross-monument": (0.5, 12.0), "gravestones": (0.7, 10.0), "stone-wall": (0.95, 12.0),
+    "cross-monument": (0.5, 12.0), "gravestones": (0.7, 10.0), "stone-wall": (0.95, 12.0), "cellar-hatch": (0.9, 22.0),
 }
 # Round things: the radius at the scale it was first placed, and that scale.
-PLANTS = {"pine": (13, 1.7), "tree": (28, 1.7), "bush-a": (25, 1.05), "bush-b": (25, 1.05), "bush-c": (23, 1.05), "stump": (14, 1.4), "well": (22, 2.0)}
+PLANTS = {"pine": (13, 1.7), "tree": (28, 1.7), "well": (22, 2.0)}
 
 
 def size_of(art):
@@ -196,6 +196,12 @@ def rock_walls():
     return pieces
 
 
+def corn_wall():
+    """The cornfield is a solid piece: the stalks are drawn standing in it, and nobody walks through them."""
+    cf = L.CORNFIELD
+    return [(cf["x0"] - 14, cf["y0"] - 10), (cf["x1"] + 14, cf["y0"] - 10), (cf["x1"] + 14, cf["y1"] + 4), (cf["x0"] - 14, cf["y1"] + 4)]
+
+
 def compound_walls():
     c = L.COMPOUND
     x0, y0, x1, y1, g = c["x0"], c["y0"], c["x1"], c["y1"], c["gate_x"]
@@ -251,7 +257,7 @@ def doors():
     c = L.COMPOUND
     cx = creek_x(sum(L.BRIDGE_SPAN) / 2)
     rects = {
-        "d1": [round(cx - 12), L.BRIDGE_SPAN[0], 24, L.BRIDGE_SPAN[1] - L.BRIDGE_SPAN[0]],
+        "d1": [round(cx - L.CREEK_WIDTH // 2 - 6), L.BRIDGE_SPAN[0], L.CREEK_WIDTH + 12, L.BRIDGE_SPAN[1] - L.BRIDGE_SPAN[0]],
         "d2": [2628, L.QUARRY_CUT[0], 24, L.QUARRY_CUT[1] - L.QUARRY_CUT[0]],
         "d3": [c["gate_x"] - 70, c["y1"] - WALL // 2, 140, WALL],
     }
@@ -323,10 +329,21 @@ def props():
     return structures, plants, decor
 
 
+def water_areas():
+    """Where the water moves: a box round the creek flowing south and a box round the pond drifting east."""
+    xs = [x for x, _ in L.CREEK]
+    half = L.CREEK_WIDTH // 2 + 20
+    p = L.POND
+    return [
+        [round(min(xs) - half), 0, round(max(xs) - min(xs) + half * 2), L.HEIGHT, 0, 26],
+        [p["x"] - p["rx"] - 20, p["y"] - p["ry"] - 20, p["rx"] * 2 + 40, p["ry"] * 2 + 40, 7, 2],
+    ]
+
+
 def export(ground=True):
     edge = simplified_land()
     ring = forest_wall(edge)
-    walls = ring + creek_walls() + [pond_wall()] + rock_walls()
+    walls = ring + creek_walls() + [pond_wall(), corn_wall()] + rock_walls()
     # Nothing inside the clearing may sit under the forest wall: look at a spread of points a little way in from the edge.
     leaks = [
         (x, y)
@@ -345,15 +362,22 @@ def export(ground=True):
         "plants": plants,
         "decor": decor,
         "dressing": [[a, x, y, k, door] for a, x, y, k, door in L.DRESSING],
+        "flat": [list(f) for f in L.FLAT],
+        "water": water_areas(),
     }
     import map_preview as P
 
     img, rock = P.build() if ground else (None, P.rock_mask())
-    data["decor"] += [[name, x, y, k] for name, x, y, k in P.decor_items(rock)]
-    data["fences"] = [[round(x), round(y), 1 if up else 0] for x, y, up in P.fences()]
+    data["decor"] += [[name, x, y, k] for name, x, y, k in P.decor_items(rock)] + [list(w) for w in L.WATER_PROPS]
+    data["fences"] = [[round(x), round(y), angle] for x, y, angle in P.fences()]
     if ground:
-        img.convert("RGB").resize((L.WIDTH // 2, L.HEIGHT // 2), Image.BOX).save(GROUND_FILE, quality=90, method=6)
+        # The water is cut out of the ground, so the moving water drawn under it shows through.
+        holes = P.water_holes()
+        img = img.convert("RGBA")
+        img.putalpha(ImageChops.invert(holes))
+        img.resize((L.WIDTH // 2, L.HEIGHT // 2), Image.BOX).save(GROUND_FILE, quality=90, method=6, alpha_quality=100)
         print("wrote", GROUND_FILE)
+        P.write_water_tiles()
     write_ts(data)
     print(f"{len(data['polys'])} wall pieces, {len(data['rooms'])} room rectangles, {len(data['decor'])} dressing props, {len(data['fences'])} fence pieces")
     for leak in leaks[:5]:
@@ -386,7 +410,7 @@ export const MAP_DOORS: {{ id: string; rect: number[]; cost: number; opens: stri
 /** Buildings and vehicles: art, x, y, scale, then the width and depth of the footprint that blocks. */
 export const MAP_STRUCTURES: [string, number, number, number, number, number][] = {rows(data["structures"])};
 
-/** Trees, bushes and stumps: art, x, y, scale, then the radius that blocks. */
+/** Trees: art, x, y, scale, then the radius that blocks. */
 export const MAP_PLANTS: [string, number, number, number, number][] = {rows(data["plants"])};
 
 /** Dressing that blocks nothing: art, x, y, scale. */
@@ -395,7 +419,13 @@ export const MAP_DECOR: [string, number, number, number][] = {rows(data["decor"]
 /** Dressing that goes when its gate opens: art, x, y, scale, gate. */
 export const MAP_DRESSING: [string, number, number, number, string][] = {rows(data["dressing"])};
 
-/** Fence pieces: x, y, and 1 when the run goes up and down. */
+/** Water that moves, drawn under the ground: x, y, width, height, then how far it slides each second. */
+export const MAP_WATER: [number, number, number, number, number, number][] = {rows(data["water"])};
+
+/** Things lying on the ground that are walked over: art, x, y, scale, the gate that takes them away, the gate that brings them. */
+export const MAP_FLAT: [string, number, number, number, string, string][] = {rows(data["flat"])};
+
+/** Fence pieces: x, y, and the angle of the run there in degrees (0 is level, 90 is straight up and down). */
 export const MAP_FENCES: [number, number, number][] = {rows(data["fences"])};
 """
     with open(DATA_FILE, "w") as f:

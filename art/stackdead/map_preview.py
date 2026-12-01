@@ -185,6 +185,42 @@ def rock_mask(land=None):
     return ImageChops.multiply(ragged(mask_of(shapes), amount=15, seed=13), land)
 
 
+_WATER = []
+
+
+def water_mask():
+    """The creek and the pond as one mask, with a wandering edge."""
+    if not _WATER:
+        _WATER.append(ragged(mask_of(lambda d: (thick(d, L.CREEK, L.CREEK_WIDTH), d.ellipse([L.POND["x"] - L.POND["rx"], L.POND["y"] - L.POND["ry"], L.POND["x"] + L.POND["rx"], L.POND["y"] + L.POND["ry"]], fill=255))), amount=8, seed=9))
+    return _WATER[0]
+
+
+def water_holes():
+    """The part of the water that is cut out of the ground picture and drawn moving: all of it but a rim round the edge."""
+    return water_mask().filter(ImageFilter.MinFilter(21))
+
+
+WATER_RAMP = [hexc(v) for v in ("#68b4ff", "#4a98f2", "#3a84e0", "#2c6cc6", "#2257a3")]
+
+
+def write_water_tiles():
+    """Two tiles for the moving water: the water itself, which streaks along the way it flows, and a layer of bright ripples that slides over it."""
+    base = make_tile(WATER_RAMP, 71, 128, 10, 0.1, streaks=True)
+    base.save(os.path.join(OUT, "water.png"))
+    glint = Image.new("RGBA", (128, 128), (0, 0, 0, 0))
+    px = glint.load()
+    rnd = random.Random(81)
+    for _ in range(26):
+        x, y, n = rnd.randrange(128), rnd.randrange(128), rnd.randint(5, 13)
+        light = rnd.random() < 0.7
+        for i in range(n):
+            px[(x + i) % 128, y] = (232, 246, 255, 170) if light else (30, 70, 140, 120)
+            if light and 2 <= i < n - 2:
+                px[(x + i) % 128, (y + 1) % 128] = (232, 246, 255, 70)
+    glint.save(os.path.join(OUT, "water-glint.png"))
+    print("wrote water tiles")
+
+
 def build():
     # Forest outside, grass inside, both from the game's own tiles.
     forest = Image.open(os.path.join(COMMON, "forest.png")).convert("RGBA")
@@ -220,21 +256,13 @@ def build():
     # The creek and the pond: a pale bank, then water with a dark inner edge and a few glints.
     water_tile = Image.open(os.path.join(COMMON, "water-film.png")).convert("RGBA").crop((0, 0, 256, 256))
     water_tile = ImageChops.multiply(water_tile, Image.new("RGBA", water_tile.size, (205, 225, 240, 255)))
-    water = mask_of(lambda d: (thick(d, L.CREEK, L.CREEK_WIDTH), d.ellipse([L.POND["x"] - L.POND["rx"], L.POND["y"] - L.POND["ry"], L.POND["x"] + L.POND["rx"], L.POND["y"] + L.POND["ry"]], fill=255)))
-    water = ragged(water, amount=8, seed=9)
+    water = water_mask()
     bank = water.filter(ImageFilter.MaxFilter(31)).filter(ImageFilter.GaussianBlur(4))
     sand = make_tile(DIRT, 33, 128, 6, 0.1)
     paint(img, sand, ImageChops.multiply(bank, land))
     paint(img, water_tile, water)
     edge = ImageChops.subtract(water, water.filter(ImageFilter.MinFilter(9))).filter(ImageFilter.GaussianBlur(1.4))
     shade(img, edge, 0.55, 1)
-    glint = ImageChops.subtract(water.filter(ImageFilter.MinFilter(15)), water.filter(ImageFilter.MinFilter(23)))
-    gpx = glint.load()
-    ipx = img.load()
-    for y in range(0, H, 3):
-        for x in range(0, W, 3):
-            if gpx[x, y] and noise(x, y, 77) < 0.16:
-                ipx[x, y] = (230, 245, 255, 255)
 
     # Rock: the ridge and the quarry walls, a lit top and a dark cliff face below it.
     rock_top = make_tile([hexc(v) for v in ('#aaa392', '#928b7b', '#7c7667', '#675f54', '#4c463d')], 41, 128, 9, 0.12, cracks=True)
@@ -280,8 +308,13 @@ def build():
     return img, rock
 
 
+def _angle(dx, dy):
+    a = math.degrees(math.atan2(dy, dx))
+    return round(a - 180 if a > 90 else a + 180 if a < -90 else a)
+
+
 def fences():
-    """Points along each fence run, with whether the run is going up and down there. Gaps are left at the windows."""
+    """Points along each fence run, with the angle of the run there in degrees (-90 to 90, 0 is level). Gaps are left at the windows."""
     for run in L.FENCES:
         carried = 0.0
         for (x0, y0), (x1, y1) in zip(run, run[1:]):
@@ -293,7 +326,7 @@ def fences():
                 t = pos / seg
                 x, y = x0 + (x1 - x0) * t, y0 + (y1 - y0) * t
                 if not any(math.hypot(x - wx, y - wy) < 66 for _, wx, wy, _, _ in L.WINDOWS):
-                    yield x, y, abs(y1 - y0) > abs(x1 - x0) * 1.3
+                    yield x, y, _angle(x1 - x0, y1 - y0)
                 pos += 74
             carried = pos - seg
 
@@ -306,6 +339,7 @@ def shadow(img, x, y, w):
 
 
 def edge_trees():
+    """Trees along the treeline. Each base is out in the forest, behind the wall, so nobody can walk into one."""
     cx, cy = W / 2, H / 2
     pts = L.LAND
     out = []
@@ -322,67 +356,17 @@ def edge_trees():
             n = math.hypot(ux, uy) or 1
             push = RNG.uniform(10, 90)
             tx, ty = x + ux / n * push, y + uy / n * push + 40
-            if not any(math.hypot(tx - px, ty - py) < 170 for _, px, py, _ in L.PROPS) and not any(math.hypot(tx - wx, ty - wy) < 190 for _, wx, wy, _, _ in L.WINDOWS):
+            clear = not L.inside((tx, ty)) and min(math.hypot(tx - ex, ty - ey) for ex, ey in pts) > 26
+            if clear and not any(math.hypot(tx - px, ty - py) < 170 for _, px, py, _ in L.PROPS) and not any(math.hypot(tx - wx, ty - wy) < 190 for _, wx, wy, _, _ in L.WINDOWS):
                 out.append((RNG.choice(["pine", "pine", "tree"]), tx, ty, RNG.uniform(1.5, 1.9)))
             nxt += RNG.randint(90, 150)
         dist += seg
     return out
 
 
-def foot_boulders(rock, keep_clear):
-    """Boulders along the base of each cliff, so the rock reads as broken stone and not a clean slab."""
-    rnd = random.Random(23)
-    px = rock.load()
-    out = []
-    for y in range(120, H - 120, 6):
-        for x in range(120, W - 120, 6):
-            # A cliff foot is rock above with open ground a cliff-face below.
-            if px[x, y] and not px[x, y + 66] and px[x, y + 20] and not keep_clear(x, y + 66):
-                if not any(math.hypot(x - ox, (y + 66) - oy) < 120 for ox, oy in out):
-                    if rnd.random() < 0.75:
-                        out.append((x, y + 66))
-    return out
-
-
-def scatter(img_mask_fn, count, names, seed):
-    """Scrub and small rocks dropped over open ground, away from water, rock, trails and the big props."""
-    rnd = random.Random(seed)
-    out = []
-    tries = 0
-    while len(out) < count and tries < count * 40:
-        tries += 1
-        x, y = rnd.randint(200, W - 200), rnd.randint(150, H - 150)
-        if not img_mask_fn(x, y):
-            continue
-        if any(math.hypot(x - px, y - py) < 130 for _, px, py, _ in L.PROPS):
-            continue
-        if any(math.hypot(x - ox, y - oy) < 70 for _, ox, oy, _ in out):
-            continue
-        out.append((rnd.choice(names), x, y, rnd.uniform(1.3, 1.9)))
-    return out
-
-
 def decor_items(rock):
-    """Everything that is only dressing and blocks nothing: edge trees, scrub, small rocks, the corn and the plant's wall."""
-    open_mask = mask_of(lambda d: d.polygon(L.LAND, fill=255))
-    blocked = mask_of(lambda d: ([thick(d, L.CREEK, L.CREEK_WIDTH + 90), d.ellipse([L.POND["x"] - L.POND["rx"] - 50, L.POND["y"] - L.POND["ry"] - 50, L.POND["x"] + L.POND["rx"] + 50, L.POND["y"] + L.POND["ry"] + 50], fill=255)]
-                                    + [thick(d, list(seg), L.RIDGE_WIDTH + 90) for seg in L.RIDGE]
-                                    + [d.polygon(p, fill=255) for p in L.QUARRY]
-                                    + [thick(d, t, L.TRAIL_WIDTH + 30) for t in L.TRAILS] + [thick(d, L.RAMP, L.RAMP_WIDTH + 30)]
-                                    + [d.rectangle([L.COMPOUND["x0"] - 40, L.COMPOUND["y0"] - 40, L.COMPOUND["x1"] + 40, L.COMPOUND["y1"] + 40], fill=255)]
-                                    + [d.rectangle([2200, 1650, 2500, 1950], fill=255)]))
-    trail_zone = mask_of(lambda d: [thick(d, t, L.TRAIL_WIDTH + 60) for t in L.TRAILS] + [d.ellipse([g["at"][0] - 130, g["at"][1] - 130, g["at"][0] + 130, g["at"][1] + 130], fill=255) for g in L.GATES])
-    trail_free = lambda x, y: trail_zone.getpixel((min(W - 1, x), min(H - 1, y))) > 0
-    inside = open_mask.filter(ImageFilter.MinFilter(81))
-    free = lambda x, y: inside.getpixel((x, y)) > 0 and blocked.getpixel((x, y)) == 0
-    scrubs = ["land-scrub-%d" % i for i in range(6)]
-    rocks = ["land-boulder-%d" % i for i in range(4)]
-    for name in scrubs + rocks:
-        src = os.path.join(COMMON, name + ".png")
-        dst = os.path.join(OUT, name + ".png")
-        if not os.path.exists(dst):
-            Image.open(src).save(dst)
-    out = edge_trees() + scatter(free, 110, scrubs, 3) + scatter(free, 45, rocks, 4)
+    """Dressing that blocks nothing: the treeline, the corn and the stone round the plant. Nothing is scattered over open ground."""
+    out = edge_trees()
     cf = L.CORNFIELD
     for gy in range(cf["y0"], cf["y1"] + 1, cf["dy"]):
         for gx in range(cf["x0"], cf["x1"] + 1, cf["dx"]):
@@ -398,35 +382,33 @@ def decor_items(rock):
     for y in range(c["y0"] + 40, c["y1"], 46):
         out.append(("stone-block", c["x0"], y, 1.6))
         out.append(("stone-block", c["x1"], y, 1.6))
-    for x, y in foot_boulders(rock, trail_free):
-        out.append((random.Random(int(x)).choice(rocks), x, y, 1.9))
     return [(name, round(x), round(y), k) for name, x, y, k in out]
 
 
 def main(out_path):
     img, rock = build()
     decor = decor_items(rock)
-    items = [(y, name, x, y, k) for name, x, y, k in L.PROPS + [d[:4] for d in L.DRESSING] + decor]
-    for x, y, upright in fences():
-        items.append((y, "__fence_up" if upright else "__fence", x, y, 1.0))
+    items = [(y, name, x, y, k) for name, x, y, k in L.PROPS + L.WATER_PROPS + [d[:4] for d in L.DRESSING] + decor]
+    items += [(-1, name, x, y, k) for name, x, y, k, door, opens in L.FLAT if not door]
+    for x, y, angle in fences():
+        items.append((y, f"__fence{angle}", x, y, 1.0))
     for _, x, y, side, _ in L.WINDOWS:
         items.append((y, "__window_" + side, x, y, 1.0))
     fence = scaled(art("fence-rail"), 2)
-    fence_up = fence.transpose(Image.ROTATE_90)
     win = scaled(art("window-barricade"), 1.9)
     win_up = win.transpose(Image.ROTATE_90)
     items.sort(key=lambda it: it[0])
     for _, name, x, y, k in items:
-        if name in ("__fence", "__fence_up"):
-            sp = fence if name == "__fence" else fence_up
-            img.alpha_composite(sp, (int(x - sp.width / 2), int(y - sp.height + 12)))
+        if name.startswith("__fence"):
+            sp = fence.rotate(-int(name[7:]), expand=True, resample=Image.NEAREST)
+            img.alpha_composite(sp, (int(x - sp.width / 2), int(y + 12 - fence.height / 2 - sp.height / 2)))
             continue
         if name.startswith("__window_"):
             sp = win if name[-1] in "ns" else win_up
             img.alpha_composite(sp, (int(x - sp.width / 2), int(y - sp.height / 2)))
             continue
         sp = scaled(art(name), k)
-        if name not in ("bridge", "dock", "mud"):
+        if name not in ("bridge", "mud"):
             shadow(img, x, y, sp.width)
         img.alpha_composite(sp, (int(x - sp.width / 2), int(y - sp.height)))
     img.convert("RGB").save(out_path)

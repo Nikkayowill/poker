@@ -22,7 +22,7 @@ import type {
   WeaponLook,
 } from "./types";
 import { poly } from "./geometry";
-import { MAP_BLOCKS, MAP_DECOR, MAP_DOORS, MAP_DRESSING, MAP_FENCES, MAP_HEIGHT, MAP_PLANTS, MAP_POLYS, MAP_ROOMS, MAP_STRUCTURES, MAP_WIDTH, MAP_WINDOWS } from "./arena-map";
+import { MAP_BLOCKS, MAP_DECOR, MAP_DOORS, MAP_DRESSING, MAP_FENCES, MAP_FLAT, MAP_HEIGHT, MAP_PLANTS, MAP_POLYS, MAP_ROOMS, MAP_STRUCTURES, MAP_WATER, MAP_WIDTH, MAP_WINDOWS } from "./arena-map";
 
 /**
  * All tuning lives here. The sim reads these tables and never names a weapon
@@ -410,6 +410,7 @@ for (const [name, x, y, scale, radius] of MAP_PLANTS) {
 }
 for (const [name, x, y, scale] of MAP_DECOR) PROPS.push({ art: art(name), x, y, scale });
 for (const [name, x, y, scale, door] of MAP_DRESSING) PROPS.push({ art: art(name), x, y, scale, door });
+for (const [name, x, y, scale, door, opens] of MAP_FLAT) PROPS.push({ art: art(name), x, y, scale, flat: true, ...(door ? { door } : {}), ...(opens ? { opens } : {}) });
 
 /**
  * The machines have no power until the generator is run: Health Boost on the workshop and Speed Reload on the
@@ -549,8 +550,9 @@ export const ARENA: Arena = {
   width: WORLD.width,
   height: WORLD.height,
   walls: WALLS,
-  fencePieces: MAP_FENCES.map(([x, y, up]) => ({ x, y, upright: up === 1 })),
+  fencePieces: MAP_FENCES.map(([x, y, angle]) => ({ x, y, angle })),
   ground: { key: "world-ground", scale: 2 },
+  water: MAP_WATER.map(([x, y, w, h, fx, fy]) => ({ x, y, w, h, flow: { x: fx, y: fy } })),
   rooms: ROOMS,
   props: PROPS,
   // Where zombies come in, one point out in the woods beyond every gap.

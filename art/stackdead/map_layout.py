@@ -132,9 +132,9 @@ TRAIL_WIDTH = 80
 
 # Gates (the three doors), the creek bridge, the quarry rockfall and the plant gate.
 GATES = [
-    {"id": "d1", "cost": 750, "at": (1300, 1180), "opens": "field", "label": "Mend the creek bridge"},
-    {"id": "d2", "cost": 1250, "at": (2640, 1280), "opens": "pasture", "label": "Clear the quarry cut"},
-    {"id": "d3", "cost": 4000, "at": (3570, 875), "opens": "lair", "label": "Open the plant gate"},
+    {"id": "d1", "cost": 1000, "at": (1300, 1180), "opens": "field", "label": "Mend the creek bridge"},
+    {"id": "d2", "cost": 1750, "at": (2640, 1280), "opens": "pasture", "label": "Clear the quarry cut"},
+    {"id": "d3", "cost": 6000, "at": (3570, 875), "opens": "lair", "label": "Open the plant gate"},
 ]
 
 # Zombie windows: (x, y, wall side the crowd stands against, room).
@@ -198,7 +198,22 @@ FENCES = [
     path((2800, 2250), ((3100, 2290), (3400, 2260), (3700, 2150))),
     path((4030, 560), ((4090, 800), (4080, 1100), (4050, 1300))),
 ]
-FENCES = [[on_edge(p, 30) for p in densify(run, 30)] for run in FENCES]
+
+
+def _along_edge(run):
+    """Points on the edge, smoothed so a fence runs in an easy line and not the stairs of the wobble. A point that the smoothing
+    pulls well inside the clearing goes back onto the edge, so the fence never stands where the player can walk round it."""
+    pts = [on_edge(p, 8) for p in densify(run, 30)]
+    out = []
+    for i, (x, y) in enumerate(pts):
+        near = pts[max(0, i - 3): i + 4]
+        sx, sy = sum(p[0] for p in near) / len(near), sum(p[1] for p in near) / len(near)
+        keep = not inside((sx, sy)) or nearest_edge((sx, sy))[0] and math.hypot(sx - nearest_edge((sx, sy))[0][0], sy - nearest_edge((sx, sy))[0][1]) < 14
+        out.append((round(sx), round(sy)) if keep else (x, y))
+    return out
+
+
+FENCES = [_along_edge(run) for run in FENCES]
 
 # Props: (art, x, y of the base, scale). Art names are files in public/stackstrike/art/world/.
 B = 1.7
@@ -206,36 +221,37 @@ PROPS = [
     # The farmyard.
     ("farmhouse", 600, 1540, B), ("workshop", 440, 1950, 1.5), ("bus", 950, 2030, 2.2), ("well", 480, 1262, 2),
     ("silo", 850, 1420, 1.4), ("shed", 925, 1535, 2.0), ("cellar-hatch", 385, 1325, 1.0),
-    ("pine", 340, 1250, B), ("tree", 1040, 1180, B), ("bush-a", 1090, 1700, 1.05), ("bush-b", 380, 1690, 1.05), ("bush-c", 760, 1900, 1.05),
-    ("stump", 575, 1160, 1.4), ("stump", 820, 2090, 1.4),
     # The orchard, with a cider house, the old tractor and a graveyard.
     ("cottage-blue", 690, 650, 0.9), ("tractor-left", 460, 640, 2.2),
     ("tree", 360, 550, 1.2), ("tree", 470, 500, 1.2), ("tree", 600, 530, 1.2), ("tree", 760, 490, 1.2), ("tree", 900, 530, 1.2), ("tree", 1030, 590, 1.2),
     ("tree", 400, 710, 1.2), ("tree", 560, 730, 1.2), ("tree", 840, 680, 1.2), ("tree", 1000, 750, 1.2), ("tree", 1100, 870, 1.2),
-    ("pine", 300, 400, B), ("pine", 1150, 420, B),
     ("gravestones", 990, 400, 1.4), ("gravestones", 1060, 440, 1.4), ("gravestones", 1020, 345, 1.4), ("cross-monument", 1090, 395, 0.9),
     # The back field: barn and its machines, shed and generator, the windmill overlook and the cornfield.
     ("barn", 1985, 1810, B), ("shed", 2250, 530, 2.0), ("machine-stove", 2350, 400, 1.7),
     ("windmill", 2330, 1075, 1.9), ("mine-adit", 2400, 1605, 1.5),
     ("tractor-right", 2250, 2050, 2.2), ("scarecrow", 2345, 1770, 1.6),
-    ("pine", 1620, 380, B), ("pine", 1780, 330, B), ("pine", 1620, 2090, B), ("tree", 2420, 2080, B), ("tree", 1760, 380, 1.4),
-    ("bush-a", 1450, 1000, 1.05), ("bush-b", 1700, 1350, 1.05), ("bush-c", 1400, 600, 1.05), ("boulder-b", 1500, 1090, 1.4), ("boulder-a", 2230, 1930, 1.6),
-    ("stone-wall", 1500, 1310, 1.5), ("stone-wall", 1600, 1335, 1.5),
-    # The pasture: press house, church and graves, the pond with its dock and boat.
+    # The pasture: press house, church and graves, the pond with its boat and reeds.
     ("workshop", 3050, 1120, 1.5), ("church", 2960, 665, 1.0), ("tractor-left", 3360, 2050, 2.2), ("tractor-right", 2960, 2110, 2.2),
     ("gravestones", 3090, 600, 1.4), ("gravestones", 3150, 565, 1.4), ("gravestones", 3120, 625, 1.4),
-    ("well-sweep", 2950, 1545, 1.3), ("dock", 2985, 1668, 1.9), ("rowboat", 3250, 1650, 1.5),
-    ("cattails", 2920, 1560, 1.3), ("cattails", 3400, 1760, 1.3), ("cattails", 3000, 1790, 1.3), ("cattails", 3440, 1520, 1.3), ("cattails", 3320, 1800, 1.3),
-    ("pine", 2800, 340, B), ("tree", 3060, 440, 1.4), ("tree", 2950, 840, 1.4), ("tree", 3400, 2090, 1.4),
-    ("bush-a", 2800, 1700, 1.05), ("bush-b", 3480, 1450, 1.05), ("bush-c", 3200, 2110, 1.05), ("boulder-b", 2930, 1300, 1.4), ("boulder-a", 3480, 1430, 1.6),
-    ("stone-wall", 3000, 1255, 1.5), ("stone-wall", 3100, 1235, 1.5),
+    ("well-sweep", 2950, 1545, 1.3),
     # The plant: factory, shed, stack, towers and the gate.
-    ("plant-factory", 3560, 560, 1.25), ("shed", 3800, 440, 2.4), ("smokestack", 3850, 720, 1.3), ("barrels", 3450, 820, 1.6), ("barrels", 3490, 835, 1.6), ("barrels", 3830, 830, 1.6), ("barrels", 3470, 450, 1.6), ("stump", 3700, 820, 1.4),
+    ("plant-factory", 3560, 560, 1.25), ("shed", 3800, 440, 2.4), ("smokestack", 3850, 720, 1.3), ("barrels", 3450, 820, 1.6), ("barrels", 3490, 835, 1.6), ("barrels", 3830, 830, 1.6), ("barrels", 3470, 450, 1.6),
     ("guard-tower", 3395, 395, 1.4), ("guard-tower", 3905, 395, 1.4), ("guard-tower", 3395, 905, 1.4), ("guard-tower", 3905, 905, 1.4),
-    # Gate dressing: the creek bridge and the quarry rockfall.
-    ("bridge", 1300, 1245, 1.6),
     # The machines the player buys from, with the stove that is the generator above.
     ("machine-bench", 700, 2085, 1.7), ("machine-grinder", 760, 1650, 1.8), ("machine-grinder", 1835, 1830, 1.8), ("machine-bench", 2150, 1830, 2.2),
+]
+
+# Things that lie on the ground and are walked over, so they are drawn under the player: art, x, y of the base, scale,
+# the gate that takes them away, and the gate that brings them. The creek bridge is the one at the first gate.
+FLAT = [
+    ("bridge-broken", 1300, 1245, 1.6, "d1", ""),
+    ("bridge", 1300, 1245, 1.6, "", "d1"),
+]
+
+# Reeds and the boat sit in the water of the pond, where nobody can walk: art, x, y of the base, scale.
+WATER_PROPS = [
+    ("rowboat", 3250, 1650, 1.5),
+    ("cattails", 3000, 1600, 1.3), ("cattails", 3060, 1730, 1.3), ("cattails", 3350, 1745, 1.3), ("cattails", 3400, 1540, 1.3),
 ]
 
 # Dressing that goes away when its gate opens: art, x, y of the base, scale, and the gate it belongs to.
@@ -261,7 +277,7 @@ def check():
     """Names anything the player needs that ended up off the clearing. An empty list means the layout is sound."""
     bad = []
     for name, x, y, *_ in PROPS:
-        if name not in ("pine", "tree") and not inside((x, y)):
+        if not inside((x, y)):
             bad.append(f"prop {name} at {x},{y}")
     for wid, x, y, *_ in WINDOWS:
         if not inside((x, y)):
@@ -282,7 +298,7 @@ def export():
     data = {
         "width": WIDTH, "height": HEIGHT, "land": LAND, "creek": CREEK, "creek_width": CREEK_WIDTH, "pond": POND,
         "ridge": RIDGE, "ridge_width": RIDGE_WIDTH, "quarry": QUARRY, "compound": COMPOUND, "ramp": RAMP,
-        "trails": TRAILS, "gates": GATES, "windows": WINDOWS, "fences": FENCES, "props": PROPS,
+        "trails": TRAILS, "gates": GATES, "windows": WINDOWS, "fences": FENCES, "props": PROPS, "flat": FLAT, "water_props": WATER_PROPS,
         "cornfield": CORNFIELD, "spots": SPOTS, "dressing": DRESSING,
     }
     with open(os.path.join(HERE, "map_layout.json"), "w") as f:

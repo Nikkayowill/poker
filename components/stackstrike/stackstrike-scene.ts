@@ -20,7 +20,7 @@ import {
   step,
   type Interaction,
 } from "@/lib/stackstrike/sim";
-import type { EnemyState, PickupKind, PlayerInput, PropArt, Rect, SimEvent, SimState } from "@/lib/stackstrike/types";
+import type { EnemyState, PickupKind, PlayerInput, PropArt, Rect, SimEvent, SimState, Vec } from "@/lib/stackstrike/types";
 import { GOLD, HOT, HUD_FONT, HUD_WEIGHT, INK, PLUM, SLIME, drawBadge, drawGlossBar, drawPanel, healthTone } from "./hud-style";
 import { holdPose } from "@/lib/stackstrike/hold";
 import { BODY_ORIGIN, FRAME, frameFor, facingFor, GUN_ART, GUN_SCALE, handAt, LOOKS, PEOPLE_SCALE, SHEETS, sheetFor, SURVIVOR } from "@/lib/stackstrike/people";
@@ -94,6 +94,8 @@ const POINTER = 0xff6b5a;
 const DEPTH = { ground: -1000, decals: -900, flat: -500, effects: 100000 };
 /** The grass tile and the fence are drawn at twice their pixel size, like the rest of the farm art. */
 const GROUND_SCALE = 2;
+/** The water picture is drawn at twice its size too. */
+const WATER_SCALE = 2;
 const FENCE_SCALE = 2;
 /** A person's feet are this far below the middle of their body, which is where the hit circle is. */
 const FEET = 20;
@@ -246,6 +248,10 @@ export class StackStrikeScene extends Phaser.Scene {
   private gateGfx = new Map<string, Phaser.GameObjects.Graphics>();
   /** Pictures that belong to a gate and go when it opens: the rockfall, the plant's steel gate. */
   private doorProps = new Map<string, Phaser.GameObjects.Image[]>();
+  /** Pictures that only show once a gate is open: the mended bridge. */
+  private openedProps = new Map<string, Phaser.GameObjects.Image[]>();
+  /** The moving water under the ground: the water, a layer of ripples over it, and how far each slides every second. */
+  private waters: { base: Phaser.GameObjects.TileSprite; ripples: Phaser.GameObjects.TileSprite; flow: Vec }[] = [];
   private barrelGfx = new Map<number, Phaser.GameObjects.Graphics>();
   private buyBoards = new Map<string, Phaser.GameObjects.Graphics>();
   private buyGuns = new Map<string, Phaser.GameObjects.Image>();
@@ -355,7 +361,7 @@ export class StackStrikeScene extends Phaser.Scene {
     this.load.image("face", "/stackstrike/card.png");
     for (const size of ["small", "mid", "big"]) for (const frame of [0, 1]) this.load.image(`flash-${size}-${frame}`, `${ART}/flash-${size}-${frame}.png`);
     for (const art of WORLD_ART) this.load.image(`world-${art}`, `${ART}/world/${art}.png`);
-    for (const name of ["grass", "fence", "post", "fence-rail", "mud-0", "mud-1", "mud-2"]) this.load.image(`world-${name}`, `${ART}/world/${name}.png`);
+    for (const name of ["grass", "fence", "post", "fence-rail", "mud-0", "mud-1", "mud-2", "water", "water-glint"]) this.load.image(`world-${name}`, `${ART}/world/${name}.png`);
     // The painted ground, half size: it is drawn at twice that, like the rest of the farm art.
     this.load.image("world-ground", `${ART}/world/ground.webp`);
     StackStrikeAudio.preload(this);
@@ -555,6 +561,13 @@ export class StackStrikeScene extends Phaser.Scene {
     this.slowFor = deltaMs > 34 ? this.slowFor + frame : Math.max(0, this.slowFor - frame * 2);
     if (this.slowFor > 2) this.lowQuality = true;
     this.accumulator += frame;
+    for (const { base, ripples, flow } of this.waters) {
+      // A tile position counts in the picture's own pixels, which are drawn WATER_SCALE times as big.
+      base.tilePositionX += (flow.x * frame) / WATER_SCALE;
+      base.tilePositionY += (flow.y * frame) / WATER_SCALE;
+      ripples.tilePositionX += (flow.x * 1.7 * frame + 5 * frame) / WATER_SCALE;
+      ripples.tilePositionY += (flow.y * 1.7 * frame) / WATER_SCALE;
+    }
     while (this.accumulator >= STEP_SECONDS) {
       this.accumulator -= STEP_SECONDS;
       const input = this.readInput();
@@ -1250,6 +1263,14 @@ export class StackStrikeScene extends Phaser.Scene {
       return object;
     };
 
+    // The water lies under the ground, which has the water cut out of it, so it shows through and keeps moving.
+    for (const area of arena.water ?? []) {
+      const make = (key: string, alpha: number) =>
+        place(this.add.tileSprite(area.x, area.y, area.w, area.h, key).setOrigin(0, 0).setTileScale(WATER_SCALE).setAlpha(alpha).setDepth(DEPTH.ground - 10));
+      const base = make("world-water", 1);
+      const ripples = make("world-water-glint", 0.9).setDepth(DEPTH.ground - 9);
+      this.waters.push({ base, ripples, flow: area.flow });
+    }
     if (arena.ground) {
       place(this.add.image(0, 0, arena.ground.key).setOrigin(0, 0).setScale(arena.ground.scale).setDepth(DEPTH.ground));
     } else {
@@ -1280,6 +1301,16 @@ export class StackStrikeScene extends Phaser.Scene {
     const shadows = place(this.add.graphics().setDepth(DEPTH.decals + 1));
     shadows.fillStyle(0x000000, 0.24);
     for (const prop of arena.props) {
+      if (prop.flat) {
+        // Lies on the ground and is walked over: under everyone, no shadow, never see-through.
+        const flat = place(this.add.image(prop.x, prop.y, `world-${prop.art}`).setOrigin(0.5, 1).setScale(prop.scale).setDepth(DEPTH.decals + 2));
+        if (prop.door) this.doorProps.set(prop.door, [...(this.doorProps.get(prop.door) ?? []), flat]);
+        if (prop.opens) {
+          flat.setVisible(false);
+          this.openedProps.set(prop.opens, [...(this.openedProps.get(prop.opens) ?? []), flat]);
+        }
+        continue;
+      }
       const source = this.textures.get(`world-${prop.art}`).getSourceImage();
       const width = source.width * prop.scale;
       const height = source.height * prop.scale;
@@ -1292,10 +1323,9 @@ export class StackStrikeScene extends Phaser.Scene {
 
     for (const rect of fences) this.buildFence(rect, place);
     for (const piece of arena.fencePieces ?? []) {
-      // A section of fence picture; the ones that run up and down are turned on their side.
-      const rail = this.add.image(piece.x, piece.y + 12, "world-fence-rail").setScale(FENCE_SCALE);
-      if (piece.upright) rail.setOrigin(0.5, 0.5).setAngle(-90).setY(piece.y + 12 - rail.displayWidth / 2).setDepth(piece.y);
-      else rail.setOrigin(0.5, 1).setDepth(piece.y);
+      // A section of fence picture, turned to the way the run goes there.
+      const rail = this.add.image(piece.x, piece.y, "world-fence-rail").setScale(FENCE_SCALE).setOrigin(0.5, 0.5).setAngle(piece.angle).setDepth(piece.y);
+      rail.setY(piece.y + 12 - (rail.height * FENCE_SCALE * Math.cos((piece.angle * Math.PI) / 180)) / 2);
       place(rail);
     }
 
@@ -1433,7 +1463,9 @@ export class StackStrikeScene extends Phaser.Scene {
       if (!g) continue;
       g.clear();
       for (const sprite of this.doorProps.get(door.id) ?? []) sprite.setVisible(!open);
-      if (open) continue;
+      for (const sprite of this.openedProps.get(door.id) ?? []) sprite.setVisible(open);
+      // A gate with its own picture (the broken bridge, the rockfall, the plant's steel gate) is not drawn over again with a bar.
+      if (open || this.doorProps.has(door.id)) continue;
       const { rect } = door;
       const x = rect.x + rect.w / 2;
       if (rect.w > rect.h) {

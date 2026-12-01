@@ -42,6 +42,30 @@ describe("arena", () => {
     }
   });
 
+  it("only draws what you cannot walk through: every prop is solid, lies flat, or stands out in the forest", () => {
+    const floating = ARENA.props
+      .filter((prop) => !prop.flat && !prop.door)
+      .filter((prop) => !ARENA.walls.some((wall) => distanceToWall(prop.x, prop.y - 3, wall) < 0.5))
+      .filter((prop) => !((prop.art === "pine" || prop.art === "tree") && touchesWall({ x: prop.x, y: prop.y }, 60)))
+      .map((prop) => `${prop.art} ${prop.x},${prop.y}`);
+    expect(floating).toEqual([]);
+  });
+
+  it("shows a broken bridge with a gate across the whole creek, and a flat, walkable one once it is mended", () => {
+    const gate = doors.find((door) => door.id === "d1")!;
+    expect(gate.rect.w).toBeGreaterThanOrEqual(120);
+    const broken = ARENA.props.find((prop) => prop.art === "bridge-broken");
+    const mended = ARENA.props.find((prop) => prop.art === "bridge");
+    expect(broken).toMatchObject({ flat: true, door: "d1" });
+    expect(mended).toMatchObject({ flat: true, opens: "d1" });
+    expect(ARENA.props.filter((prop) => prop.flat).length).toBe(2);
+  });
+
+  it("has moving water in the creek and the pond", () => {
+    expect(ARENA.water?.length).toBe(2);
+    for (const area of ARENA.water ?? []) expect(Math.abs(area.flow.x) + Math.abs(area.flow.y)).toBeGreaterThan(0);
+  });
+
   it("keeps the player start, every spawn and every wall-buy spot out of the walls", () => {
     for (const point of [ARENA.playerSpawn, ...ARENA.spawns, ...buys.map((buy) => buy.pos), ...(ARENA.packs ?? []).map((pack) => pack.pos)]) expect(touchesWall(point, 22), `${point.x},${point.y}`).toBe(false);
   });

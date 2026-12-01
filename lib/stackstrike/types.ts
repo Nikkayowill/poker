@@ -188,6 +188,10 @@ export interface Prop {
   scale: number;
   /** The gate this dressing belongs to: the picture goes when that door is opened. */
   door?: string;
+  /** The gate that brings this picture: it only shows once that door is open. */
+  opens?: string;
+  /** Lies on the ground and is walked over, like the bridge: drawn under the player, with no shadow, and never see-through. */
+  flat?: boolean;
 }
 
 /** A window in the outer wall. Boards keep zombies out; they tear them off one by one, and the player puts them back. */
@@ -331,8 +335,10 @@ export interface Arena {
   startRoom?: string;
   /** A painted picture of the ground (the texture key and how much to scale it), in place of the tiled grass. */
   ground?: { key: string; scale: number };
+  /** Water that moves, drawn under the painted ground (which has holes where the water is): its box, and how far it slides each second. */
+  water?: { x: number; y: number; w: number; h: number; flow: Vec }[];
   /** Fence pieces along the edge of the clearing. They only draw: the wall of forest is what blocks. */
-  fencePieces?: { x: number; y: number; upright: boolean }[];
+  fencePieces?: { x: number; y: number; angle: number }[];
   playerSpawn: Vec;
 }
 

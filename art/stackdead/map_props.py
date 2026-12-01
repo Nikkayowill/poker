@@ -330,8 +330,17 @@ def bridge():
     return plank_walk(108, 76, seed=52)
 
 
-def dock():
-    c = plank_walk(84, 30, with_posts=True, rails=False, seed=53)
+def bridge_broken():
+    """The bridge before it is mended: the planks gone from the middle, the rails snapped, and a couple of boards hanging on."""
+    c = bridge()
+    w, h = c.img.size
+    px = c.img.load()
+    for x in range(w):
+        for y in range(h):
+            gone = 24 <= x <= 85 and 7 <= y <= h - 9 and not (48 <= x <= 53 and y > h // 2) and not (72 <= x <= 77 and y < h // 2 - 8)
+            rail = 34 <= x <= 76 and (y < 8 or y >= h - 8)
+            if gone or rail:
+                px[x, y] = (0, 0, 0, 0)
     return c
 
 
@@ -457,7 +466,7 @@ PIECES = {
     "plant-factory": plant_factory,
     "mine-adit": mine_adit,
     "bridge": bridge,
-    "dock": dock,
+    "bridge-broken": bridge_broken,
     "corn": corn,
     "cellar-hatch": cellar_hatch,
     "plant-gate": plant_gate,

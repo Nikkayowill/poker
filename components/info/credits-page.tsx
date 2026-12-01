@@ -20,7 +20,7 @@ export function CreditsPage() {
       <header className="legal-page-header">
         <div>
           <p className="legal-page-kicker">StackChips · Credits</p>
-          <h1>Art &amp; sound in StackAcres.</h1>
+          <h1>Art &amp; sound in StackAcres and StackDead.</h1>
         </div>
         <Link className="legal-page-back" href="/">Back to StackChips</Link>
       </header>
@@ -112,6 +112,43 @@ export function CreditsPage() {
             <li>
               <strong>Lettering</strong> — Pixelify Sans by Stefie Justprince
               and Baloo 2 by Ek Type, both under the SIL Open Font License.
+            </li>
+          </ul>
+        </section>
+
+        <section className="info-page-section">
+          <h2>StackDead</h2>
+          <ul>
+            <li>
+              <strong>The survivor and the zombies</strong> — built from the{" "}
+              <a href="https://github.com/LiberatedPixelCup/Universal-LPC-Spritesheet-Character-Generator">
+                Universal LPC Spritesheet Character Generator
+              </a>
+              , the same Liberated Pixel Cup art as StackAcres&rsquo; people. Drawn by bluecarrot16, JaidynReiman,
+              Benjamin K. Smith (BenCreating), Evert, Eliza Wyatt (ElizaWy), TheraHedwig, MuffinElZangano, Durrani,
+              Johannes Sjölund (wulax), Stephen Challener (Redshrike), Manuel Riecke (MrBeast), Joe White, Nila122,
+              Mandi Paugh, Pierre Vigier (pvigier), Matthew Krohn (makrohn), Marcel van de Steeg (MadMarcel), Nyom,
+              Napsio (Vitruvian Studio) and Michael Whitlock (bigbeargames), under OGA-BY 3.0, CC-BY 3.0, CC-BY-SA 3.0
+              and GPL. Piece by piece in{" "}
+              <a href="/stackstrike/art/people/CREDITS.md">CREDITS.md</a>. The blood is added by a script.
+            </li>
+            <li>
+              <strong>The map</strong> — the ground, water, trees, farmhouse, barn, workshop, bus, church, cottage, graves,
+              boulders, rowboat, reeds and barrels are the StackAcres art credited above (the Liberated Pixel Cup
+              terrain and trees, LPC Revised, and the Town Square set). The silo, windmill, guard tower, smokestack,
+              plant, mine, bridge, corn, cellar hatch and gates were drawn pixel by pixel for this game, and so were
+              the guns and muzzle flashes. Those are original, so no credit is owed.
+            </li>
+            <li>
+              <strong>Sound and music</strong> — all CC0. Gun shots are from The Free Firearm Sound Library by
+              Ylmir. The music is Post-Apocalyptic Morning, Afternoon and Night by MintoDog. The zombie voices are
+              from artisticdude&rsquo;s Zombies Sound Pack and saturn91&rsquo;s Zomby sfx pack. Hits, footsteps and
+              menu clicks are Kenney sound packs. Reloads come from Joaken and other OpenGameArt authors, the
+              heartbeat from estevinho and the alarm from qubodup. Every sound, with its source page, is in{" "}
+              <a href="/stackstrike/audio/CREDITS.md">CREDITS.md</a>.
+            </li>
+            <li>
+              <strong>Lettering</strong> — Baloo 2 by Ek Type, under the SIL Open Font License.
             </li>
           </ul>
         </section>

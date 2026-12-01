@@ -7,6 +7,7 @@ import { buildFlow } from "./flow";
 import { distanceToWall } from "./geometry";
 import { buildNavGrid } from "./pathfinding";
 import type { Vec } from "./types";
+import { LOOKS } from "./people";
 
 /** Rooms are made of several rectangles each: true when the point is in any of this room's. */
 function inRoom(point: Vec, roomId: string): boolean {
@@ -438,5 +439,42 @@ describe("content tables", () => {
 
   it("holds a round open for no more than a handful of zombies at once", () => {
     expect(HORDE.maxAlive).toBe(24);
+  });
+});
+
+describe("the guardians' places", () => {
+  const places = ARENA.egg?.guardians ?? [];
+
+  it("each sleep in their own room on a fuse of their own, close to it and clear of every wall", () => {
+    expect(new Set(places.map((place) => place.fuse)).size).toBe(places.length);
+    expect(new Set(places.map((place) => place.id)).size).toBe(places.length);
+    for (const place of places) {
+      const fuse = ARENA.egg!.fuses.find((entry) => entry.id === place.fuse);
+      expect(fuse, place.id).toBeDefined();
+      expect(fuse!.room, place.id).toBe(place.room);
+      expect(inRoom(place.spawn, place.room), place.id).toBe(true);
+      expect(Math.hypot(place.spawn.x - fuse!.pos.x, place.spawn.y - fuse!.pos.y), place.id).toBeLessThan(220);
+      const r = ENEMIES[place.enemy].radius + 20;
+      const hits = ARENA.walls.filter((wall) => distanceToWall(place.spawn.x, place.spawn.y, wall) < r);
+      expect(hits, place.id).toEqual([]);
+    }
+  });
+
+  it("each play differently, so one answer does not beat all of them", () => {
+    const [first, second] = places.map((place) => ENEMIES[place.enemy].boss!);
+    expect(first.slam).toBeDefined();
+    expect(first.chargeEvery).toBe(Infinity);
+    expect(second.slam).toBeUndefined();
+    expect(second.chain ?? 1).toBeGreaterThan(1);
+    expect(ENEMIES.foreman.boss!.slam).toBeUndefined();
+    expect(ENEMIES.foreman.boss!.chain).toBeUndefined();
+    expect(first.addKinds).not.toEqual(second.addKinds);
+  });
+
+  it("are bosses with a look of their own", () => {
+    for (const place of places) {
+      expect(ENEMIES[place.enemy].boss, place.enemy).toBeDefined();
+      expect(LOOKS[place.enemy], place.enemy).toBeDefined();
+    }
   });
 });

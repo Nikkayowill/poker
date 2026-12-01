@@ -233,6 +233,68 @@ export const ENEMIES: Record<string, EnemyDefinition> = {
       rage: { at: [0.66, 0.33], speed: 1.18, cooldown: 0.72, adds: 2 },
     },
   },
+  // The field's guardian: big and slow, slams the ground. Sized for plain guns, since the generator is still off.
+  butcher: {
+    id: "butcher",
+    name: "The Butcher",
+    health: 5000,
+    moveSpeed: 52,
+    radius: 26,
+    attackRange: 14,
+    damage: 55,
+    fireRate: 0.8,
+    score: 1500,
+    dropChance: 0,
+    armor: 0.8,
+    boss: {
+      title: "THE BUTCHER",
+      blastShare: 0.1,
+      roarEvery: 20,
+      roarSeconds: 1.3,
+      adds: 3,
+      // It never charges. It slams the ground around itself when you are close, so the answer is distance.
+      chargeEvery: Infinity,
+      windup: 0.9,
+      chargeSpeed: 300,
+      chargeSeconds: 0.8,
+      chargeDamage: 55,
+      winded: 1.6,
+      rage: { at: [0.6, 0.3], speed: 1.2, cooldown: 0.75, adds: 2 },
+      addKinds: ["walker", "bloater"],
+      slam: { every: 7, windup: 1, radius: 150, damage: 70, winded: 1.8 },
+    },
+  },
+  // The pasture's guardian: quick, lunges three times running.
+  drover: {
+    id: "drover",
+    name: "The Drover",
+    health: 4000,
+    moveSpeed: 92,
+    radius: 20,
+    attackRange: 14,
+    damage: 40,
+    fireRate: 1,
+    score: 2000,
+    dropChance: 0,
+    armor: 0.9,
+    boss: {
+      title: "THE DROVER",
+      blastShare: 0.1,
+      roarEvery: 14,
+      roarSeconds: 1,
+      adds: 4,
+      // It never slams. It lunges three times running (four when it is at its angriest), each one aimed at where you are now, so the answer is to keep moving.
+      chargeEvery: 5,
+      windup: 0.5,
+      chargeSpeed: 420,
+      chargeSeconds: 0.55,
+      chargeDamage: 45,
+      winded: 1.5,
+      rage: { at: [0.6, 0.3], speed: 1.12, cooldown: 0.75, adds: 2 },
+      addKinds: ["runner", "armored"],
+      chain: 3,
+    },
+  },
 };
 
 /** Explosive barrels: one stray shot sets one off, and the blast sets off any barrel next to it. */
@@ -463,7 +525,7 @@ const LOGS: LoreLog[] = [
   {
     id: "page",
     title: "The last page",
-    text: "I split the fuses up so no one could start the generator alone, and so no one who was already turned could. There are three, one in each yard, down by the fence where nobody walks: low in the farmyard, along the south side of the back field, and up on the north side of the pasture. Put them all in the generator box by the old shed in the back field and it will hold the line for a minute while the whole system runs hot. When it is over the presses will give you what they gave us. Good luck.",
+    text: "I split the fuses up so no one could start the generator alone, and so no one who was already turned could. There are three, one in each yard, down by the fence where nobody walks: low in the farmyard, along the south side of the back field, and up on the north side of the pasture. I set a guard on the last two. They sleep until you come close, so be ready. Put them all in the generator box by the old shed in the back field and it will hold the line for a minute while the whole system runs hot. When it is over the presses will give you what they gave us. Good luck.",
     pos: { x: 1750, y: 500 },
     room: "field",
   },
@@ -472,13 +534,18 @@ const LOGS: LoreLog[] = [
 /** The fuse hunt, and the generator it feeds. */
 const EGG: EasterEgg = {
   fuses: [
-    // One in each room you can reach before the Foreman's gate, out by the fence and away from the buildings.
+    // One in each room you can reach before the Foreman's gate, out by the fence and away from the buildings. The last two are guarded.
     { id: "fuse-1", pos: { x: 480, y: 2085 }, room: "farm" },
     { id: "fuse-2", pos: { x: 1900, y: 2120 }, room: "field" },
     { id: "fuse-3", pos: { x: 3000, y: 440 }, room: "pasture" },
   ],
   // The sign hangs on the stove's cooktop, so the fire door below it stays in view.
   generator: { pos: { x: 2350, y: 424 }, face: { x: 2350, y: 320 }, room: "field" },
+  // One guardian on each of the two fuses that are not in the starting yard. It sleeps close to the fuse and wakes when you come near.
+  guardians: [
+    { id: "guard-field", enemy: "butcher", spawn: { x: 1900, y: 1990 }, room: "field", wake: 380, fuse: "fuse-2" },
+    { id: "guard-pasture", enemy: "drover", spawn: { x: 3000, y: 530 }, room: "pasture", wake: 380, fuse: "fuse-3" },
+  ],
   // He waits on the plant floor, behind the third gate.
   boss: { enemy: "foreman", spawn: { x: 3660, y: 700 }, room: "lair" },
   // The bus in the farmyard, where the story started.

@@ -47,6 +47,9 @@ export const LOOKS: Record<string, LookDefinition> = {
   armored: { sheets: ["riot"], scale: PEOPLE_SCALE * 1.12 },
   // The boss wears the riot zombie's sheet, twice the size and red in the scene.
   foreman: { sheets: ["riot"], scale: PEOPLE_SCALE * 1.8 },
+  // The guardians: a bloater and a runner, blown up and tinted in the scene.
+  butcher: { sheets: ["bloater"], scale: PEOPLE_SCALE * 2 },
+  drover: { sheets: ["runner-0"], scale: PEOPLE_SCALE * 1.7 },
 };
 
 export const SURVIVOR = "survivor";

@@ -13,7 +13,10 @@ import {
   createState,
   currentWeapon,
   enemyDef,
+  fuseGuarded,
   interactionFor,
+  isDormant,
+  isSleepingGuardian,
   rectCentre,
   roomOpen,
   STEP_SECONDS,
@@ -596,7 +599,7 @@ export class StackStrikeScene extends Phaser.Scene {
     this.updateParticles(frame);
     this.gunFx.update(frame);
     this.updateCamera(frame);
-    this.sensed = sensedEnemies(this.sim.player.pos, this.sim.enemies);
+    this.sensed = sensedEnemies(this.sim.player.pos, this.sim.enemies.filter((enemy) => !isSleepingGuardian(enemy)));
     this.nearby = this.sim.status === "playing" ? interactionFor(this.sim) : null;
     this.updatePopups(frame);
     this.updateRoofs(frame);
@@ -646,7 +649,7 @@ export class StackStrikeScene extends Phaser.Scene {
     this.lastPlayerPos = { x: player.pos.x, y: player.pos.y };
     if (playing && player.moving && this.playerSteps.advance(moved) > 0) this.playCues([playerStep(ctx.roll)]);
 
-    if (playing) this.playCues(this.groaner.update(frame, enemies, ctx));
+    if (playing) this.playCues(this.groaner.update(frame, enemies.filter((enemy) => !isSleepingGuardian(enemy)), ctx));
 
     if (player.weaponIndex !== this.lastWeapon) {
       this.lastWeapon = player.weaponIndex;
@@ -843,7 +846,8 @@ export class StackStrikeScene extends Phaser.Scene {
 
   /** Every zombie as aiming sees it. */
   private targets(): Target[] {
-    return this.sim.enemies.map((enemy) => {
+    // A sleeping guardian cannot be hit, so aim and tap-lock leave it alone.
+    return this.sim.enemies.filter((enemy) => !isDormant(enemy)).map((enemy) => {
       const seen = this.motion.get(enemy.id);
       return { id: enemy.id, pos: enemy.pos, radius: enemyDef(enemy.defId).radius, vel: { x: seen?.vx ?? 0, y: seen?.vy ?? 0 } };
     });
@@ -1088,12 +1092,20 @@ export class StackStrikeScene extends Phaser.Scene {
       case "charge":
         this.hint = { text: "CHARGE: MOVE SIDEWAYS", left: 1.2 };
         break;
+      case "slamwind":
+        this.hint = { text: "SLAM: GET OUT OF THE RING", left: 1.2 };
+        break;
+      case "slam":
+        this.cameras.main.shake(320, 0.012);
+        this.burst(event.pos.x, event.pos.y, 40, 0x6b4a2a, event.radius * 2.2, 0.5);
+        this.buzz(140);
+        break;
       case "bossdown":
         this.burst(event.pos.x, event.pos.y, 90, 0xb0262d, 560, 0.9);
         this.addSplat(event.pos.x, event.pos.y, 70, 0x8f1d22, 0.4, 16);
         this.cameras.main.flash(300, 255, 235, 200);
         this.cameras.main.shake(500, 0.012);
-        this.banner = { text: `${event.title} IS DOWN\nTHE BUS IS WAITING`, left: 4, size: 28 };
+        this.banner = { text: event.last ? `${event.title} IS DOWN\nTHE BUS IS WAITING` : `${event.title} IS DOWN\nTAKE THE FUSE`, left: 4, size: 28 };
         this.buzz(260);
         break;
       case "perk":
@@ -1599,6 +1611,16 @@ export class StackStrikeScene extends Phaser.Scene {
         fx.lineStyle(2, 0xff6a5a, 0.55 + 0.4 * ready);
         fx.strokePoints(lane, true);
       }
+      // The ring a slam will fill, drawn from the moment it winds up so stepping out is fair.
+      if (def.boss?.slam && enemy.act?.mode === "slam") {
+        const radius = enemy.act.slamRadius ?? def.boss.slam.radius;
+        const ready = 1 - enemy.act.left / def.boss.slam.windup;
+        fx.fillStyle(0xff2a1f, 0.2 + 0.28 * ready);
+        fx.fillCircle(x, y, radius);
+        fx.lineStyle(3, 0xff6a5a, 0.55 + 0.4 * ready);
+        fx.strokeCircle(x, y, radius);
+        fx.strokeCircle(x, y, radius * ready);
+      }
       if (def.boss) continue;
       if ((def.id === "armored" || enemy.maxHealth >= 900) && enemy.health < enemy.maxHealth) {
         const w = def.radius * 2.4;
@@ -1656,7 +1678,7 @@ export class StackStrikeScene extends Phaser.Scene {
     if (arena.egg && open(arena.egg.generator.room)) glows.push({ x: arena.egg.generator.face.x, y: arena.egg.generator.face.y + 20, r: this.sim.egg.stage === "lockdown" ? GLOW.machine * 2 : GLOW.machine });
     if (arena.egg?.exit && this.sim.egg.stage === "done" && open(arena.egg.exit.room)) glows.push({ x: arena.egg.exit.pos.x, y: arena.egg.exit.pos.y - 30, r: GLOW.machine * 1.8 });
     for (const log of arena.logs ?? []) if (open(log.room) && !this.sim.logs.includes(log.id)) glows.push({ x: log.pos.x, y: log.pos.y, r: GLOW.note });
-    for (const fuse of arena.egg?.fuses ?? []) if (open(fuse.room) && !this.sim.egg.fuses.includes(fuse.id)) glows.push({ x: fuse.pos.x, y: fuse.pos.y, r: GLOW.fuse });
+    for (const fuse of arena.egg?.fuses ?? []) if (open(fuse.room) && !this.sim.egg.fuses.includes(fuse.id) && !fuseGuarded(this.sim, fuse.id)) glows.push({ x: fuse.pos.x, y: fuse.pos.y, r: GLOW.fuse });
     for (const pickup of this.sim.pickups) glows.push({ x: pickup.pos.x, y: pickup.pos.y, r: GLOW.pickup + PICKUPS.radius });
 
     // Cut every light out of the sheet, then lay a little warm colour back over the lamps.
@@ -1690,7 +1712,7 @@ export class StackStrikeScene extends Phaser.Scene {
       for (const dy of [-4, 0, 4]) g.lineBetween(x - 4, y + dy, x + 4, y + dy);
     }
     for (const fuse of arena.egg?.fuses ?? []) {
-      if (egg.fuses.includes(fuse.id)) continue;
+      if (egg.fuses.includes(fuse.id) || fuseGuarded(this.sim, fuse.id)) continue;
       const { x, y } = fuse.pos;
       g.fillStyle(0xffe066, 0.12 + 0.14 * pulse);
       g.fillCircle(x, y, 30);
@@ -1864,6 +1886,8 @@ export class StackStrikeScene extends Phaser.Scene {
       else if (enemy.act?.mode === "windup") sprite.body.setTint(Math.sin(this.time.now / 45) > 0 ? 0xff3b30 : 0xffd0c8);
       else if (enemy.act?.mode === "roar") sprite.body.setTint(0xffa07a);
       else if (enemy.act?.mode === "dormant") sprite.body.setTint(0x6a4a48);
+      else if (enemy.defId === "butcher") sprite.body.setTint(enemy.act && enemy.act.phase >= 1 ? 0xffa070 : 0xe0b070);
+      else if (enemy.defId === "drover") sprite.body.setTint(enemy.act && enemy.act.phase >= 1 ? 0xff9a8a : 0x9fc8ff);
       else if (enemy.defId === "foreman") sprite.body.setTint(enemy.act && enemy.act.phase >= 2 ? 0xff4a3a : enemy.act && enemy.act.phase === 1 ? 0xff6050 : 0xff7a66);
       else if (enemy.defId === "bloater") sprite.body.setTint(0xe2ffb4);
       else sprite.body.clearTint();
@@ -1924,7 +1948,7 @@ export class StackStrikeScene extends Phaser.Scene {
 
     // Power-ups running, then the other state worth a line, in coloured type under the gun.
     const boss = status === "playing" ? this.sim.enemies.find((enemy) => enemyDef(enemy.defId).boss && enemy.act?.mode !== "dormant") : undefined;
-    const sleeping = this.sim.enemies.some((enemy) => enemy.act?.mode === "dormant");
+    const sleeping = this.sim.enemies.some((enemy) => enemy.guard === undefined && enemy.act?.mode === "dormant");
     const parts: string[] = [];
     if (this.sim.instaLeft > 0) parts.push(`INSTA-KILL ${Math.ceil(this.sim.instaLeft)}s`);
     if (this.sim.doubleLeft > 0) parts.push(`DOUBLE POINTS ${Math.ceil(this.sim.doubleLeft)}s`);
@@ -2212,7 +2236,7 @@ export class StackStrikeScene extends Phaser.Scene {
     g.lineStyle(2 * u, SLIME.glow, 0.4);
     g.strokeCircle(touch.x, touch.y, KNOB_RADIUS * u);
     const locked = touch.lock ? this.sim.enemies.find((enemy) => enemy.id === touch.lock?.id) : undefined;
-    if (!locked) return;
+    if (!locked || isDormant(locked)) return;
     const at = this.worldToScreen(locked.pos.x, locked.pos.y);
     g.lineStyle(2 * u, COLORS.lock, 0.85);
     g.strokeCircle(at.x, at.y, enemyDef(locked.defId).radius * this.zoom + 5 * u);

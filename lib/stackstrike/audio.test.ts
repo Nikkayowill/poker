@@ -125,7 +125,9 @@ describe("what an event sounds like", () => {
       { type: "bossrise", pos: at, title: "THE FOREMAN" },
       { type: "roar", pos: at },
       { type: "charge", pos: at, heading: 0 },
-      { type: "bossdown", pos: at, title: "THE FOREMAN" },
+      { type: "slamwind", pos: at, radius: 150 },
+      { type: "slam", pos: at, radius: 150 },
+      { type: "bossdown", pos: at, title: "THE FOREMAN", last: true },
       { type: "won" },
     ];
     for (const event of events) expect(cuesFor(event, ctx()).length, event.type).toBeGreaterThan(0);

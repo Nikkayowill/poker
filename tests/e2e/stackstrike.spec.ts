@@ -19,7 +19,7 @@ interface Handle {
     time: number;
     pickups: { id: number; kind: string; pos: Point; left: number }[];
     wave: { number: number; queue: string[]; breakLeft: number };
-    enemies: { id: number; defId: string; pos: Point; facing: number; health: number; maxHealth: number; cooldown: number; hurt: number; act?: { mode: string; phase: number } }[];
+    enemies: { id: number; defId: string; pos: Point; facing: number; health: number; maxHealth: number; cooldown: number; hurt: number; guard?: string; act?: { mode: string; phase: number } }[];
     walls: unknown[];
     points: number;
     barricades: { id: string; boards: number; fix: number }[];
@@ -116,7 +116,7 @@ test("desktop: start screen, then boots into a quiet first moment, then a wave, 
 
   // A few quiet seconds first, then the first wave walks in.
   expect((await read(page)).wave.number).toBe(0);
-  await expect.poll(async () => (await read(page)).enemies.length, { timeout: 60_000 }).toBeGreaterThan(0);
+  await expect.poll(async () => (await read(page)).enemies.filter((enemy) => !enemy.guard).length, { timeout: 60_000 }).toBeGreaterThan(0);
   expect((await read(page)).wave.number).toBe(1);
 
   const before = (await read(page)).player.pos;
@@ -240,6 +240,8 @@ test("desktop: the machines are dead until the generator runs on all three fuses
         const state = (window as unknown as { __stackstrike: Handle }).__stackstrike.state();
         state.wave.breakLeft = 1e9;
         state.doorsOpen = ["d1", "d2"];
+        // The guardians sit on two of the fuses. They have their own unit tests; this walk is about the generator.
+        state.enemies = state.enemies.filter((enemy) => !enemy.guard);
         state.points = pts;
         state.player.health = state.player.maxHealth = 1e9;
         state.player.pos.x = px;
@@ -692,7 +694,7 @@ test("phone landscape: zombies queue outside a boarded window instead of walking
     const s = (window as unknown as { __stackstrike: Handle }).__stackstrike.state();
     s.wave.breakLeft = 0.1;
   });
-  await expect.poll(async () => (await read(page)).enemies.length, { timeout: 60_000 }).toBeGreaterThan(0);
+  await expect.poll(async () => (await read(page)).enemies.filter((enemy) => !enemy.guard).length, { timeout: 60_000 }).toBeGreaterThan(0);
   expect((await read(page)).player.health).toBe(1e9);
   await expect.poll(async () => Math.min(...(await read(page)).barricades.map((barricade) => barricade.boards)), { timeout: 90_000 }).toBeLessThan(6);
   await context.close();
@@ -707,7 +709,7 @@ test("phone landscape: the next wave walks in when the rest is over", async ({ b
     s.wave.breakLeft = 0.1;
   });
   await expect.poll(async () => (await read(page)).wave.number, { timeout: 30_000 }).toBe(1);
-  await expect.poll(async () => (await read(page)).enemies.length, { timeout: 30_000 }).toBeGreaterThan(0);
+  await expect.poll(async () => (await read(page)).enemies.filter((enemy) => !enemy.guard).length, { timeout: 30_000 }).toBeGreaterThan(0);
   await context.close();
 });
 

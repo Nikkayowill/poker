@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ARENA, BARRELS, BARRICADE, BOSS, ENEMIES, HORDE, LOCKDOWN, MELEE, PACK, PERKS, PICKUPS, PLAIN_LOOK, POINTS, PRECISION, REGEN, SHOP, SPREAD_BLOOM, WEAPONS } from "./content";
 import { activeBarricades, boardsAt, createState, currentWeapon, heldWeapon, interactionFor, NO_INPUT, roomOpen, step, STEP_SECONDS } from "./sim";
 import type { Arena, EnemyState, PlayerInput, SimState } from "./types";
+import { lineOfSight } from "./geometry";
 import { isHoundRound, roundHealth, roundSize } from "./waves";
 
 /** A bare field with one spawn in the corner, so a scenario is about the rules and not the map. */
@@ -153,7 +154,7 @@ describe("rounds", () => {
     expect(state.enemies.length).toBeGreaterThan(0);
     const open = new Set(activeBarricades(state).map((barricade) => barricade.id));
     expect([...open].sort()).toEqual(["w1", "w2", "w3"]);
-    for (const enemy of state.enemies) expect(enemy.pos.x).toBeLessThan(1138);
+    for (const enemy of state.enemies.filter((other) => !other.guard)) expect(enemy.pos.x).toBeLessThan(1138);
   });
 
   it("makes the last zombie of a hound round drop Max Ammo", () => {
@@ -1971,6 +1972,8 @@ describe("the Foreman and the bus", () => {
         step(state, NO_INPUT);
       }
       expect(state.power).toBe(false);
+      // The guardians sit on two of the fuses, and have their own tests below.
+      state.enemies = state.enemies.filter((enemy) => !enemy.guard);
       for (const fuse of ARENA.egg!.fuses.slice(0, 2)) {
         state.player.pos = { ...fuse.pos };
         step(state, press);
@@ -2032,5 +2035,332 @@ describe("the real map", () => {
     const idle = createState(82);
     run(idle, 70);
     expect(idle.barricades.filter((barricade) => barricade.boards === 0).length).toBeGreaterThan(0);
+  });
+});
+
+describe("the guardians", () => {
+  const places = ARENA.egg?.guardians ?? [];
+
+  /** The real map with every gate paid for and the rounds held back, so only the guardians are in play. */
+  function opened(): SimState {
+    const state = noWaves(createState(120));
+    state.points = 1e7;
+    state.player.health = state.player.maxHealth = 1e9;
+    for (const door of ARENA.doors ?? []) {
+      state.player.pos = { x: door.rect.x + door.rect.w / 2 - 40, y: door.rect.y + door.rect.h / 2 };
+      step(state, press);
+      step(state, NO_INPUT);
+    }
+    return state;
+  }
+  const guardOf = (state: SimState, id: string): EnemyState => state.enemies.find((enemy) => enemy.guard === id)!;
+  const guardianAwakeOf = (state: SimState): boolean => state.enemies.some((enemy) => enemy.guard !== undefined && enemy.act?.mode !== "dormant");
+
+  it("has one asleep on each fuse that is not in the starting yard", () => {
+    expect(places.map((place) => place.fuse)).toEqual(["fuse-2", "fuse-3"]);
+    const state = createState(121);
+    for (const place of places) expect(guardOf(state, place.id).act?.mode).toBe("dormant");
+  });
+
+  it("can be beaten with the guns you have before the generator is on", () => {
+    const smg = WEAPONS.smg;
+    const carried = (smg.magazineSize + smg.reserve) * smg.damage;
+    for (const place of places) {
+      const def = ENEMIES[place.enemy];
+      expect(def.health / def.armor, place.enemy).toBeLessThan(carried * 0.7);
+    }
+  });
+
+  it("keeps its fuse out of reach until it is dead", () => {
+    const state = opened();
+    const place = places[0];
+    const fuse = ARENA.egg!.fuses.find((entry) => entry.id === place.fuse)!;
+    state.player.pos = { x: fuse.pos.x, y: fuse.pos.y + 200 };
+    expect(interactionFor(state)?.kind).not.toBe("fuse");
+    state.player.pos = { ...fuse.pos };
+    step(state, press);
+    expect(state.egg.fuses).toEqual([]);
+    guardOf(state, place.id).health = 0;
+    state.enemies = state.enemies.filter((enemy) => enemy.health > 0);
+    state.player.pos = { ...fuse.pos };
+    expect(interactionFor(state)).toMatchObject({ kind: "fuse", id: place.fuse });
+  });
+
+  it("sleeps until the player comes near, then wakes and stops the rounds", () => {
+    const state = opened();
+    const place = places[1];
+    const guard = guardOf(state, place.id);
+    state.player.pos = { x: guard.pos.x, y: guard.pos.y + place.wake + 150 };
+    run(state, 1);
+    expect(guard.act?.mode).toBe("dormant");
+    state.wave.breakLeft = 0.01;
+    // Near enough, on a side with a clear view of it: a wall in the way would keep it asleep.
+    const near = [[0, 1], [0, -1], [1, 0], [-1, 0]]
+      .map(([dx, dy]) => ({ x: guard.pos.x + dx * (place.wake - 60), y: guard.pos.y + dy * (place.wake - 60) }))
+      .find((spot) => lineOfSight(guard.pos, spot, state.walls))!;
+    state.player.pos = near;
+    run(state, 0.5);
+    expect(guard.act?.mode).not.toBe("dormant");
+    const queued = state.wave.queue.length;
+    const number = state.wave.number;
+    run(state, 3);
+    expect(state.wave.number).toBe(number);
+    expect(state.wave.queue.length).toBe(queued);
+  });
+
+  /** Wakes the guardian and puts the player `gap` away from it, then watches `seconds` of the fight. */
+  function watch(index: number, gap: number, seconds: number): { modes: Set<string>; charges: number; slams: number; hurt: number; ring: number } {
+    const state = opened();
+    const guard = guardOf(state, places[index].id);
+    guard.act!.mode = "walk";
+    guard.act!.nextRoar = 1e9;
+    state.player.pos = { x: guard.pos.x, y: guard.pos.y + gap };
+    const out = { modes: new Set<string>(), charges: 0, slams: 0, hurt: 0, ring: 0 };
+    const start = state.player.health;
+    for (let i = 0; i < Math.round(seconds / STEP_SECONDS); i += 1) {
+      step(state, NO_INPUT);
+      out.modes.add(guard.act!.mode);
+      for (const event of state.events) {
+        if (event.type === "charge") out.charges += 1;
+        if (event.type === "slam") out.slams += 1;
+        if (event.type === "slamwind") out.ring = event.radius;
+      }
+    }
+    out.hurt = start - state.player.health;
+    return out;
+  }
+
+  it("has the Butcher slam a ring on the ground and never charge", () => {
+    const seen = watch(0, 90, 6);
+    expect(seen.slams).toBeGreaterThan(0);
+    expect(seen.ring).toBeGreaterThan(100);
+    expect(seen.modes.has("slam")).toBe(true);
+    expect(seen.modes.has("windup")).toBe(false);
+    expect(seen.modes.has("charge")).toBe(false);
+  });
+
+  it("lets the player stand clear of a slam", () => {
+    const state = opened();
+    const guard = guardOf(state, places[0].id);
+    guard.act!.mode = "walk";
+    guard.act!.nextSlam = 0;
+    state.player.pos = { x: guard.pos.x, y: guard.pos.y + 190 };
+    const before = state.player.health;
+    run(state, 1.5);
+    expect(state.player.health).toBe(before);
+  });
+
+  it("has the Drover lunge three times running and never slam", () => {
+    const seen = watch(1, 380, 7);
+    expect(seen.charges).toBeGreaterThanOrEqual(3);
+    expect(seen.slams).toBe(0);
+    expect(seen.modes.has("slam")).toBe(false);
+  });
+
+  it("stays asleep when a shut gate is between it and the player", () => {
+    const state = noWaves(createState(122));
+    const guard = guardOf(state, places[0].id);
+    state.player.pos = { x: guard.pos.x, y: guard.pos.y + 100 };
+    run(state, 1);
+    expect(roomOpen(state, places[0].room)).toBe(false);
+    expect(guard.act?.mode).toBe("dormant");
+  });
+
+  it("keeps the slam ring it started with, even if the fight angers it meanwhile", () => {
+    const state = opened();
+    const guard = guardOf(state, places[0].id);
+    guard.act!.mode = "walk";
+    guard.act!.nextSlam = 0;
+    state.player.pos = { x: guard.pos.x, y: guard.pos.y + 90 };
+    let wound = 0;
+    let hit = 0;
+    for (let i = 0; i < Math.round(3 / STEP_SECONDS) && hit === 0; i += 1) {
+      step(state, NO_INPUT);
+      for (const event of state.events) {
+        if (event.type === "slamwind") {
+          wound = event.radius;
+          guard.health = guard.maxHealth * 0.2;
+        }
+        if (event.type === "slam") hit = event.radius;
+      }
+    }
+    expect(wound).toBeGreaterThan(0);
+    expect(hit).toBe(wound);
+  });
+
+  it("does not count a sleeping guardian as one of the horde, and is never shoved off its fuse", () => {
+    const state = createState(123);
+    const sleepers = state.enemies.map((enemy) => ({ enemy, at: { ...enemy.pos } }));
+    state.player.pos = { x: 300, y: 300 };
+    state.player.health = state.player.maxHealth = 1e9;
+    state.wave.breakLeft = 0;
+    state.wave.queue = Array.from({ length: HORDE.maxAlive + 6 }, () => "walker");
+    state.wave.spawnIn = 0;
+    run(state, 60);
+    expect(state.enemies.filter((enemy) => !enemy.guard).length).toBe(HORDE.maxAlive);
+    for (const { enemy, at } of sleepers) expect(enemy.pos).toEqual(at);
+    const crowd = zombie(state, "walker", sleepers[0].at.x + 5, sleepers[0].at.y);
+    run(state, 1);
+    expect(sleepers[0].enemy.pos).toEqual(sleepers[0].at);
+    expect(crowd.pos.x).not.toBe(sleepers[0].at.x + 5);
+  });
+
+  it("still leaves the hound round's Max Ammo while a guardian is up", () => {
+    const state = opened();
+    state.player.pos = { x: 1500, y: 1500 };
+    guardOf(state, places[0].id).act!.mode = "walk";
+    state.wave.number = HORDE.houndEvery;
+    state.wave.queue = [];
+    const hound = zombie(state, "runner", 1500, 1400);
+    hound.health = 1;
+    for (let i = 0; i < 60 * 4 && state.enemies.includes(hound); i += 1) step(state, { ...NO_INPUT, aim: aimAt(state, hound.pos.x, hound.pos.y), fire: true });
+    expect(state.enemies.includes(hound)).toBe(false);
+    expect(state.pickups.some((pickup) => pickup.kind === "maxammo")).toBe(true);
+  });
+
+  it("is not there to shoot while it sleeps: shots pass through and pay nothing", () => {
+    const state = opened();
+    const guard = guardOf(state, places[0].id);
+    state.player.pos = { x: guard.pos.x, y: guard.pos.y + places[0].wake + 20 };
+    state.player.health = state.player.maxHealth = 1e9;
+    const before = state.points;
+    for (let i = 0; i < 90; i += 1) step(state, { ...NO_INPUT, aim: aimAt(state, guard.pos.x, guard.pos.y), fire: true });
+    expect(guard.act?.mode).toBe("dormant");
+    expect(guard.health).toBe(guard.maxHealth);
+    expect(state.shotsHit).toBe(0);
+    expect(state.points).toBe(before);
+  });
+
+  it("goes back to sleep when it is led far away, keeping its damage and not paying its Max Ammo twice", () => {
+    const state = opened();
+    const place = places[0];
+    const guard = guardOf(state, place.id);
+    guard.act!.mode = "walk";
+    guard.health = guard.maxHealth * 0.5;
+    state.player.pos = { x: guard.pos.x, y: guard.pos.y + 100 };
+    run(state, 0.2);
+    const phase = guard.act!.phase;
+    expect(phase).toBeGreaterThan(0);
+    expect(state.pickups.filter((pickup) => pickup.kind === "maxammo").length).toBe(phase);
+    state.player.pos = { x: guard.pos.x + 2000, y: guard.pos.y };
+    run(state, 0.2);
+    expect(guard.act?.mode).toBe("dormant");
+    expect(guard.health).toBe(guard.maxHealth * 0.5);
+    expect(guard.pos).toEqual(place.spawn);
+    // Led out and back: it wakes again where it left off, with no new rage and nothing more dropped.
+    state.pickups = [];
+    state.player.pos = { x: guard.pos.x, y: guard.pos.y + 100 };
+    run(state, 0.2);
+    expect(guard.act?.mode).not.toBe("dormant");
+    expect(guard.act?.phase).toBe(phase);
+    expect(state.pickups.filter((pickup) => pickup.kind === "maxammo").length).toBe(0);
+  });
+
+  it("goes back to sleep when it is dragged far from its fuse, but not when the player merely backs off a little", () => {
+    const state = opened();
+    const place = places[1];
+    const guard = guardOf(state, place.id);
+    guard.act!.mode = "walk";
+    guard.health = guard.maxHealth * 0.4;
+    state.player.pos = { x: guard.pos.x, y: guard.pos.y - 700 };
+    run(state, 0.2);
+    expect(guard.act?.mode).not.toBe("dormant");
+    guard.pos = { x: place.spawn.x + place.wake * 3, y: place.spawn.y };
+    run(state, 0.2);
+    expect(guard.act?.mode).toBe("dormant");
+    expect(guard.pos).toEqual(place.spawn);
+    expect(guard.health).toBe(guard.maxHealth * 0.4);
+  });
+
+  it("goes back to sleep when it is stuck and cannot reach the player", () => {
+    const state = opened();
+    const guard = guardOf(state, places[0].id);
+    guard.act!.mode = "walk";
+    state.player.pos = { x: guard.pos.x, y: guard.pos.y - 700 };
+    run(state, 0.1);
+    guard.stuck = 5.9;
+    guard.anchor = { ...guard.pos };
+    run(state, 0.4);
+    expect(guard.act?.mode).toBe("dormant");
+    expect(guardianAwakeOf(state)).toBe(false);
+  });
+
+  it("leaves one Max Ammo, not two, when a guardian is the last thing to die on a hound round", () => {
+    const state = opened();
+    const guard = guardOf(state, places[0].id);
+    guard.act!.mode = "walk";
+    state.wave.number = HORDE.houndEvery;
+    state.wave.queue = [];
+    state.player.pos = { x: guard.pos.x, y: guard.pos.y + 60 };
+    run(state, 0.2);
+    // Take it through its rage phases first, so only the drops from the kill itself are counted.
+    guard.health = 1;
+    run(state, 0.1);
+    state.pickups = [];
+    for (let i = 0; i < 60 * 4 && guard.health > 0; i += 1) step(state, { ...NO_INPUT, aim: aimAt(state, guard.pos.x, guard.pos.y), fire: true });
+    expect(guard.health).toBeLessThanOrEqual(0);
+    expect(state.pickups.filter((pickup) => pickup.kind === "maxammo").length).toBe(1);
+  });
+
+  it("does not wake and sleep in a loop while the player stays near, and wakes again once they leave and return", () => {
+    const state = opened();
+    const place = places[0];
+    const guard = guardOf(state, place.id);
+    guard.act!.mode = "walk";
+    // A spot with a clear view of it, so only the re-arm can be what keeps it asleep.
+    const spot = [[0, -1], [0, 1], [1, 0], [-1, 0]]
+      .map(([dx, dy]) => ({ x: place.spawn.x + dx * 250, y: place.spawn.y + dy * 250 }))
+      .find((candidate) => lineOfSight(place.spawn, candidate, state.walls))!;
+    state.player.pos = { ...spot };
+    run(state, 0.1);
+    guard.stuck = 5.9;
+    guard.anchor = { ...guard.pos };
+    run(state, 0.4);
+    expect(guard.act?.mode).toBe("dormant");
+    state.player.pos = { ...spot };
+    let woke = 0;
+    for (let i = 0; i < 120; i += 1) {
+      step(state, NO_INPUT);
+      if (state.events.some((event) => event.type === "bosswake")) woke += 1;
+    }
+    expect(woke).toBe(0);
+    expect(guard.act?.mode).toBe("dormant");
+    state.player.pos = { x: place.spawn.x - place.wake - 400, y: place.spawn.y - 400 };
+    run(state, 0.2);
+    expect(guard.act?.rearm).toBe(false);
+    state.player.pos = { ...spot };
+    run(state, 0.3);
+    expect(guard.act?.mode).not.toBe("dormant");
+  });
+
+  it("keeps its damage when it is sent back to sleep for being stuck", () => {
+    const state = opened();
+    const guard = guardOf(state, places[0].id);
+    guard.act!.mode = "walk";
+    guard.health = guard.maxHealth * 0.5;
+    state.player.pos = { x: guard.pos.x, y: guard.pos.y - 700 };
+    run(state, 0.1);
+    guard.stuck = 5.9;
+    guard.anchor = { ...guard.pos };
+    run(state, 0.4);
+    expect(guard.act?.mode).toBe("dormant");
+    expect(guard.health).toBe(guard.maxHealth * 0.5);
+  });
+
+  it("pays out and leaves a Max Ammo when it dies, without ending the story", () => {
+    const state = opened();
+    const place = places[0];
+    const guard = guardOf(state, place.id);
+    state.player.pos = { x: guard.pos.x, y: guard.pos.y + 60 };
+    run(state, 0.3);
+    const before = state.points;
+    guard.health = 1;
+    for (let i = 0; i < 60 * 4 && guard.health > 0; i += 1) step(state, { ...NO_INPUT, aim: aimAt(state, guard.pos.x, guard.pos.y), fire: true });
+    expect(guard.health).toBeLessThanOrEqual(0);
+    expect(state.points - before).toBeGreaterThanOrEqual(ENEMIES[place.enemy].score);
+    expect(state.pickups.some((pickup) => pickup.kind === "maxammo")).toBe(true);
+    expect(state.events.some((event) => event.type === "bossdown" && event.last === false)).toBe(true);
+    expect(state.egg.stage).toBe("hunting");
+    expect(state.status).toBe("playing");
   });
 });

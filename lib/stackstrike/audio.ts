@@ -127,7 +127,7 @@ export interface CueContext {
 export const PAIN_CHANCE = 0.3;
 
 /** A zombie's voice is pitched by its size: a bloater is a low gurgle, a runner a higher rasp. */
-const VOICE_RATE: Record<string, number> = { walker: 1, runner: 1.22, bloater: 0.72, armored: 0.85, foreman: 0.55 };
+const VOICE_RATE: Record<string, number> = { walker: 1, runner: 1.22, bloater: 0.72, armored: 0.85, foreman: 0.55, butcher: 0.6, drover: 0.9 };
 
 export function voiceRate(defId: string): number {
   return VOICE_RATE[defId] ?? 1;
@@ -256,6 +256,14 @@ export function cuesFor(event: SimEvent, ctx: CueContext): Cue[] {
     case "roar": {
       const h = near(event.pos);
       return [cue(pick("zombie-snarl", ctx.roll()), Math.max(0.5, h.gain), { rate: 0.45, pan: h.pan }), cue(pick("zombie-snarl", ctx.roll()), Math.max(0.4, 0.8 * h.gain), { rate: 0.6, pan: h.pan, delay: 0.18 })];
+    }
+    case "slamwind": {
+      const h = near(event.pos);
+      return [cue(pick("zombie-snarl", ctx.roll()), Math.max(0.5, h.gain), { rate: 0.4, pan: h.pan }), cue("alarm", 0.4 * Math.max(0.5, h.gain), { rate: 0.6, delay: 0.15 })];
+    }
+    case "slam": {
+      const h = near(event.pos);
+      return [cue(pick("shot-shotgun", ctx.roll()), Math.max(0.6, h.gain), { rate: 0.35, pan: h.pan }), cue(pick("hit-player", ctx.roll()), Math.max(0.5, h.gain), { rate: 0.5, pan: h.pan, delay: 0.05 })];
     }
     case "charge": {
       const h = near(event.pos);

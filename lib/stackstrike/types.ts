@@ -144,6 +144,16 @@ export interface BossTraits {
   chargeDamage: number;
   /** Seconds it stands winded after a charge: the opening. */
   winded: number;
+  /** Who its roar calls up: the usual kind, then the kind that joins from the second phase. Walkers and riot zombies when left out. */
+  addKinds?: [string, string];
+  /**
+   * A ground slam: when the player is within reach it winds up for `windup` seconds with a ring on the ground, then
+   * hits everything inside `radius` (a fifth wider each phase) for `damage` and stands winded for `winded`.
+   * Set `chargeEvery` to Infinity for a boss that never charges.
+   */
+  slam?: { every: number; windup: number; radius: number; damage: number; winded: number };
+  /** How many charges run back to back before it is winded, and one more in its last phase. A single charge when left out. */
+  chain?: number;
 }
 
 /** A walled room, for lighting it as the player enters. */
@@ -260,6 +270,16 @@ export interface LoreLog {
   room: string;
 }
 
+/** A guardian: the zombie it is, where it sleeps, how close the player has to come to wake it, and the fuse it sits on. */
+export interface GuardianPlace {
+  id: string;
+  enemy: string;
+  spawn: Vec;
+  room: string;
+  wake: number;
+  fuse: string;
+}
+
 /** A fuse hidden somewhere in a room. */
 export interface FusePlace {
   id: string;
@@ -280,6 +300,11 @@ export interface EasterEgg {
    * on as usual, until the player pays for the door that opens `room`; then it wakes and comes for them.
    */
   boss?: { enemy: string; spawn: Vec; room: string };
+  /**
+   * Smaller bosses that each sit on a fuse. One sleeps at `spawn` until the player comes within `wake`, and its fuse
+   * cannot be taken until it is dead. The rounds stop while one is awake, and none of them ends the story.
+   */
+  guardians?: GuardianPlace[];
   /** The way out: stand at `pos` and use. `face` is where its label hangs. */
   exit?: { pos: Vec; face: Vec; room: string };
 }
@@ -408,8 +433,10 @@ export interface EnemyState {
   hurt: number;
   /** Seconds left reeling from a heavy hit: it stands still and does not bite. */
   stagger: number;
-  /** What the boss is in the middle of. Only the boss has one. */
+  /** What the boss is in the middle of. Only a boss or a guardian has one. */
   act?: BossAct;
+  /** The guardian place this one came from. Only a guardian has one. */
+  guard?: string;
   /** Set while it is tearing boards off a window. */
   breaching?: string;
   /** Seconds spent inside a small circle round `anchor` while still out of reach of the player. A zombie stuck this long is moved to a spawn. */
@@ -417,9 +444,9 @@ export interface EnemyState {
   anchor?: Vec;
 }
 
-/** Where the boss is in its routine: walking at the player, roaring, winding up a charge, or running one. */
+/** Where the boss is in its routine: walking at the player, roaring, winding up a charge or a slam, or running a charge. */
 export interface BossAct {
-  mode: "dormant" | "walk" | "roar" | "windup" | "charge";
+  mode: "dormant" | "walk" | "roar" | "windup" | "charge" | "slam";
   /** Seconds left in the current mode (not used while walking). */
   left: number;
   nextRoar: number;
@@ -430,6 +457,16 @@ export interface BossAct {
   struck: boolean;
   /** How many of its rage thresholds it has fallen through. */
   phase: number;
+  /** It has woken before, so a second wake makes no banner. */
+  woke?: boolean;
+  /** A guardian put back to sleep stays asleep until the player has left its wake radius. */
+  rearm?: boolean;
+  /** Seconds until its next slam, for a boss that slams. */
+  nextSlam?: number;
+  /** How far the slam it is winding up reaches, fixed when the wind-up starts. */
+  slamRadius?: number;
+  /** Charges still to run in the chain it is on. */
+  chain?: number;
 }
 
 export type PickupKind = "instakill" | "nuke" | "double" | "maxammo" | "carpenter";
@@ -473,7 +510,9 @@ export type SimEvent =
   | { type: "rage"; pos: Vec; phase: number }
   | { type: "roar"; pos: Vec }
   | { type: "charge"; pos: Vec; heading: number }
-  | { type: "bossdown"; pos: Vec; title: string }
+  | { type: "slamwind"; pos: Vec; radius: number }
+  | { type: "slam"; pos: Vec; radius: number }
+  | { type: "bossdown"; pos: Vec; title: string; last: boolean }
   | { type: "won" }
   | { type: "denied"; pos: Vec; reason?: "points" | "power" | "fuses" }
   | { type: "maxammo" }

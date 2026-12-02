@@ -29,7 +29,7 @@ import {
 import type { EnemyState, PickupKind, PlayerInput, PropArt, Rect, SimEvent, SimState, Vec } from "@/lib/stackstrike/types";
 import { GOLD, HOT, HUD_FONT, HUD_WEIGHT, INK, PLUM, SLIME, drawBadge, drawGlossBar, drawPanel, healthTone } from "./hud-style";
 import { holdPose } from "@/lib/stackstrike/hold";
-import { CORPSE_CAP, corpsePose, fallSide, hitSquash, spray } from "@/lib/stackstrike/hitfx";
+import { bloodSpots, CORPSE_CAP, corpsePose, fallSide, hitSquash, spray } from "@/lib/stackstrike/hitfx";
 import { blend, stridesCrossed } from "@/lib/stackstrike/personfx";
 import { BODY_ORIGIN, FEET, FRAME, frameFor, facingFor, GUN_ART, GUN_SCALE, handAt, LOOKS, PEOPLE_SCALE, SHEETS, sheetFor, STRIDE_PER_FRAME, SURVIVOR } from "@/lib/stackstrike/people";
 import { stickMove } from "@/lib/stackstrike/stick";
@@ -200,6 +200,17 @@ interface FireTouch {
   lock: Lock | null;
 }
 
+/** A stain on the ground that fades out over `max` seconds. */
+interface Splat {
+  x: number;
+  y: number;
+  r: number;
+  life: number;
+  max: number;
+  color: number;
+  alpha: number;
+}
+
 interface Point {
   x: number;
   y: number;
@@ -344,7 +355,9 @@ export class StackStrikeScene extends Phaser.Scene {
 
   private particles: Particle[] = [];
   /** Stains left where zombies fell and barrels went off. They fade. */
-  private splats: { x: number; y: number; r: number; life: number; max: number; color: number; alpha: number }[] = [];
+  private splats: Splat[] = [];
+  /** Drops from bullets that land. Kept apart so a spray of fire cannot push the pools left by kills off the ground. */
+  private drops: Splat[] = [];
   /** A few text objects reused for the "+100" that floats up from a kill. */
   private popups: { text: Phaser.GameObjects.Text; x: number; y: number; life: number }[] = [];
   /** Who can be made out this frame, worked out once and shared by everything that draws zombies. */
@@ -944,6 +957,7 @@ export class StackStrikeScene extends Phaser.Scene {
     this.hint.left = 0;
     this.particles = [];
     this.splats = [];
+    this.drops = [];
     this.gunFx.clear();
     this.bossFx.clear();
     this.personFx.clear();
@@ -1008,8 +1022,11 @@ export class StackStrikeScene extends Phaser.Scene {
         break;
       case "hit":
         if (event.target === "enemy" && event.angle !== undefined) {
-          // Blood goes the way the shot was going, with a little flicked back.
-          this.sprayAt(event.pos, event.angle, event.precision ? 9 : 6, event.precision ? 0x9c1f26 : 0x8f1d22, event.precision ? 230 : 170, 0.3);
+          // A thick red spray out the far side, drops that stay on the ground, and a puff at the wound.
+          const blood = event.precision ? 0x9c1f26 : 0x8f1d22;
+          this.sprayAt(event.pos, event.angle, event.precision ? 18 : 12, blood, event.precision ? 280 : 230, 0.55, 1.7);
+          this.burst(event.pos.x, event.pos.y, event.precision ? 7 : 4, blood, 90, 0.3);
+          for (const spot of bloodSpots(event.angle, this.lowQuality ? 1 : event.precision ? 3 : 2, event.precision ? 70 : 50, Math.random)) this.addDrop(event.pos.x + spot.dx, event.pos.y + spot.dy, spot.r, blood);
           if (event.precision) this.burst(event.pos.x, event.pos.y, 3, 0xffd34d, 120, 0.18);
         } else if (event.target === "player") {
           // Whatever hit the player throws them back the way the blow was going, with blood along it.
@@ -1202,6 +1219,11 @@ export class StackStrikeScene extends Phaser.Scene {
     navigator.vibrate(ms);
   }
 
+  private addDrop(x: number, y: number, r: number, color: number): void {
+    this.drops.push({ x, y, r, life: 9, max: 9, color, alpha: 0.5 });
+    if (this.drops.length > 50) this.drops.splice(0, this.drops.length - 50);
+  }
+
   private addSplat(x: number, y: number, r: number, color: number, alpha: number, life: number): void {
     this.splats.push({ x, y, r, life, max: life, color, alpha });
     if (this.splats.length > 70) this.splats.splice(0, this.splats.length - 70);
@@ -1230,11 +1252,13 @@ export class StackStrikeScene extends Phaser.Scene {
     }
     for (const splat of this.splats) splat.life -= frame;
     this.splats = this.splats.filter((splat) => splat.life > 0);
+    for (const drop of this.drops) drop.life -= frame;
+    this.drops = this.drops.filter((drop) => drop.life > 0);
   }
 
   /** Blood thrown along the way a blow was heading. */
-  private sprayAt(at: Point, angle: number, count: number, color: number, speed: number, life: number): void {
-    const flecks = spray(angle, this.lowQuality ? Math.ceil(count / 2) : count, speed, Math.random);
+  private sprayAt(at: Point, angle: number, count: number, color: number, speed: number, life: number, bigger = 1): void {
+    const flecks = spray(angle, this.lowQuality ? Math.ceil(count / 2) : count, speed, Math.random, bigger);
     for (const fleck of flecks) this.addParticle({ x: at.x, y: at.y, vx: fleck.vx, vy: fleck.vy, life, max: life, color, size: fleck.size });
   }
 
@@ -1661,12 +1685,14 @@ export class StackStrikeScene extends Phaser.Scene {
     const { projectiles, player } = this.sim;
     g.clear();
 
-    for (const splat of this.splats) {
-      const fade = splat.life / splat.max;
-      g.fillStyle(splat.color, splat.alpha * Math.min(1, fade * 1.6));
-      g.fillCircle(splat.x, splat.y, splat.r);
-      g.fillCircle(splat.x + splat.r * 0.7, splat.y - splat.r * 0.3, splat.r * 0.45);
-      g.fillCircle(splat.x - splat.r * 0.5, splat.y + splat.r * 0.6, splat.r * 0.35);
+    for (const list of [this.splats, this.drops]) {
+      for (const splat of list) {
+        const fade = splat.life / splat.max;
+        g.fillStyle(splat.color, splat.alpha * Math.min(1, fade * 1.6));
+        g.fillCircle(splat.x, splat.y, splat.r);
+        g.fillCircle(splat.x + splat.r * 0.7, splat.y - splat.r * 0.3, splat.r * 0.45);
+        g.fillCircle(splat.x - splat.r * 0.5, splat.y + splat.r * 0.6, splat.r * 0.35);
+      }
     }
     this.bossFx.drawGround(g);
     this.drawPickups(g);

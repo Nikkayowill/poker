@@ -18,6 +18,7 @@ import {
   pick,
   playerStep,
   readStrain,
+  voiceOf,
   SOUND_GROUPS,
   StepCounter,
   type CueContext,
@@ -315,9 +316,49 @@ describe("the music", () => {
 });
 
 describe("the dead", () => {
-  it("growls as one rears back to bite, so the bite is heard coming", () => {
+  it("growls or snarls as one rears back to bite, so the bite is heard coming", () => {
     const names = cuesFor({ type: "bitewind", id: 1, defId: "walker", pos: { x: 10, y: 0 }, angle: 0, seconds: 0.3 }, ctx()).map((c) => c.name);
-    expect(names.some((n) => n.startsWith("zombie-groan"))).toBe(true);
+    expect(names.some((n) => n.startsWith("zombie-groan") || n.startsWith("zombie-snarl"))).toBe(true);
+  });
+
+  it("gives each zombie a voice of its own that stays the same", () => {
+    const pitches = new Set(Array.from({ length: 30 }, (_, id) => voiceOf(id).pitch));
+    expect(pitches.size).toBeGreaterThan(20);
+    expect(voiceOf(7)).toEqual(voiceOf(7));
+    expect(voiceOf(undefined).pitch).toBe(1);
+    for (let id = 0; id < 200; id += 1) {
+      expect(voiceOf(id).pitch).toBeGreaterThanOrEqual(0.86);
+      expect(voiceOf(id).pitch).toBeLessThanOrEqual(1.14);
+    }
+  });
+
+  it("pitches the same zombie's cry the same way each time it is hit", () => {
+    const cry = (roll: number) => cuesFor({ type: "hit", pos: { x: 100, y: 0 }, target: "enemy", id: 4 }, ctx({ roll: () => roll })).find((c) => c.name.startsWith("zombie-pain"))?.rate ?? 0;
+    expect(Math.abs(cry(0.1) - cry(0.2))).toBeLessThan(0.02);
+    const other = cuesFor({ type: "hit", pos: { x: 100, y: 0 }, target: "enemy", id: 5 }, ctx({ roll: () => 0.1 })).find((c) => c.name.startsWith("zombie-pain"))?.rate ?? 0;
+    expect(Math.abs(cry(0.1) - other)).toBeGreaterThan(0.02);
+  });
+
+  it("makes a bullet that lands sound wet, and cries out more often for a shot to the head", () => {
+    const hit = (precision: boolean, roll: number) => cuesFor({ type: "hit", pos: { x: 100, y: 0 }, target: "enemy", precision }, ctx({ roll: () => roll })).map((c) => c.name);
+    expect(hit(false, 0.5).some((n) => n.startsWith("gore"))).toBe(true);
+    expect(hit(false, PAIN_CHANCE + 0.1).some((n) => n.startsWith("zombie-pain"))).toBe(false);
+    expect(hit(true, PAIN_CHANCE + 0.1).some((n) => n.startsWith("zombie-pain"))).toBe(true);
+  });
+
+  it("makes the knife swish through the air, and thud into a zombie when it lands", () => {
+    const miss = cuesFor({ type: "melee", pos: { x: 0, y: 0 }, aim: 0, hit: false }, ctx()).map((c) => c.name);
+    expect(miss).toHaveLength(1);
+    expect(miss[0]).toMatch(/^knife-swing/);
+    const landed = cuesFor({ type: "melee", pos: { x: 0, y: 0 }, aim: 0, hit: true }, ctx());
+    expect(landed.map((c) => c.name).some((n) => n.startsWith("knife-hit"))).toBe(true);
+    expect(landed.find((c) => c.name.startsWith("knife-hit"))?.delay).toBeGreaterThan(0);
+    for (const cue of [...landed, ...cuesFor({ type: "melee", pos: { x: 0, y: 0 }, aim: 0, hit: false }, ctx())]) expect(cue.name).not.toBe("swap");
+  });
+
+  it("leaves the wet sound to the hit, so a kill in the same frame is not cut short by the limiter", () => {
+    const kill = cuesFor({ type: "kill", id: 1, pos: { x: 100, y: 0 }, defId: "walker", points: 60, how: "body" }, ctx());
+    expect(kill.some((c) => c.name.startsWith("gore"))).toBe(false);
   });
 
   it("is silent for a zombie that rears back too far away to hear", () => {

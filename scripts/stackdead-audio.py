@@ -9,7 +9,7 @@ The folder given to --src holds (see public/stackstrike/audio/CREDITS.md for whe
 
 Zombie voices are cut into four jobs by length and attack: long and sustained is an idle groan, short and
 sharp is a snarl, the rest are pain and death. The planks, round stings and the night ambience are made in
-code (numpy only) so there is nothing to credit. Deterministic. Edits manifest.json in place.
+code (numpy only) so there is nothing to credit. The night ambience is wind only: the crickets were taken out. Deterministic. Edits manifest.json in place.
 """
 import argparse
 import json
@@ -25,12 +25,13 @@ VOICE_SR = 22050
 rng = np.random.default_rng(11)
 
 GROAN = ["zombies/zombies/zombie-15.wav", "zombies/zombies/zombie-16.wav", "zombies/zombies/zombie-17.wav", "zombies/zombies/zombie-18.wav",
-         "zombies/zombies/zombie-20.wav", "zombies/zombies/zombie-21.wav", "zomby/06_zombey.mp3", "zomby/07_zombey.mp3"]
+         "zombies/zombies/zombie-20.wav", "zombies/zombies/zombie-21.wav", "zomby/06_zombey.mp3", "zomby/07_zombey.mp3",
+         "zombies/zombies/zombie-19.wav", "zomby/02_zombey.mp3", "zomby/03_zombey.mp3", "zomby/04_zombey_0.mp3"]
 SNARL = ["zombies/zombies/zombie-3.wav", "zombies/zombies/zombie-5.wav", "zombies/zombies/zombie-6.wav", "zombies/zombies/zombie-7.wav",
-         "zombies/zombies/zombie-24.wav"]
+         "zombies/zombies/zombie-24.wav", "zombies/zombies/zombie-11.wav"]
 PAIN = ["zombies/zombies/zombie-4.wav", "zombies/zombies/zombie-10.wav", "zombies/zombies/zombie-12.wav", "zombies/zombies/zombie-13.wav",
-        "zombies/zombies/zombie-14.wav"]
-DIE = ["zombies/zombies/zombie-8.wav", "zombies/zombies/zombie-9.wav", "zombies/zombies/zombie-23.wav", "zomby/01_zombey.mp3"]
+        "zombies/zombies/zombie-14.wav", "zombies/zombies/zombie-2.wav", "zombies/zombies/zombie-22.wav"]
+DIE = ["zombies/zombies/zombie-8.wav", "zombies/zombies/zombie-9.wav", "zombies/zombies/zombie-23.wav", "zomby/01_zombey.mp3", "zombies/zombies/zombie-1.wav"]
 
 MUSIC = {
     # The calm track plays between rounds, the heavy one while zombies are alive.
@@ -148,28 +149,12 @@ def round_end():
 
 
 def ambient_night(seconds=16):
-    """Wind and crickets that loop without a seam: every slow wobble repeats a whole number of times in the clip."""
+    """Wind that loops without a seam: every slow wobble repeats a whole number of times in the clip. No crickets."""
     n = int(seconds * SR)
     t = np.arange(n) / SR
     wind = smooth_filter(rng.standard_normal(n), lo=120, hi=700)
     swell = 0.55 + 0.25 * np.sin(2 * np.pi * 2 / seconds * t + 1.0) + 0.2 * np.sin(2 * np.pi * 5 / seconds * t + 2.2)
-    wind = wind * swell
-    wind = peak_to(wind, -9)
-    crickets = np.zeros(n)
-    for pitch, rate, phase in ((4300, 2.0, 0.0), (4650, 1.6, 0.37), (3950, 2.4, 0.71)):
-        period = 1 / rate
-        for k in range(int(seconds * rate)):
-            start = (k * period + phase * period) % seconds
-            for pulse in range(3):
-                at = start + pulse * 0.055
-                i = int(at * SR)
-                length = int(0.035 * SR)
-                idx = (np.arange(length) + i) % n
-                env = np.sin(np.pi * np.arange(length) / length) ** 2
-                crickets[idx] += np.sin(2 * np.pi * pitch * np.arange(length) / SR) * env * 0.5
-    crickets = sos("bandpass", [3000, 6000], crickets, SR)
-    mix = wind * 0.75 + crickets * 0.32
-    return peak_to(mix, -8)
+    return peak_to(wind * swell, -8)
 
 
 def build_foley(out):
@@ -181,7 +166,7 @@ def build_foley(out):
     for name, x in (("round-start", round_start()), ("round-end", round_end())):
         write(os.path.join(out, f"{name}.wav"), x, SR)
         names.append(name)
-    # Wind and crickets have nothing above 8 kHz, so half the sample rate costs nothing.
+    # The wind has nothing above 8 kHz, so half the sample rate costs nothing.
     write(os.path.join(out, "ambient-night.wav"), resample_poly(ambient_night(), 1, 2), SR // 2)
     names.append("ambient-night")
     return names
@@ -201,13 +186,15 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--src", required=True)
     ap.add_argument("--out", default="public/stackstrike/audio")
+    ap.add_argument("--only", choices=["voices", "foley", "music"], help="build just one part (the music needs its own download)")
     args = ap.parse_args()
-    sfx = build_voices(args.src, args.out) + build_foley(args.out)
-    music = build_music(args.src, args.out)
+    sfx = (build_voices(args.src, args.out) if args.only in (None, "voices") else []) + (build_foley(args.out) if args.only in (None, "foley") else [])
+    music = build_music(args.src, args.out) if args.only in (None, "music") else []
     manifest_path = os.path.join(args.out, "manifest.json")
     manifest = json.load(open(manifest_path))
     manifest["sfx"] = sorted(set(manifest["sfx"]) | set(sfx))
-    manifest["music"] = sorted(music)
+    if music:
+        manifest["music"] = sorted(music)
     with open(manifest_path, "w") as f:
         json.dump(manifest, f, indent=2)
     print(f"{len(sfx)} new sounds, {len(music)} tracks")

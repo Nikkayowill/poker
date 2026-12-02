@@ -58,13 +58,27 @@ export interface Fleck {
  * Blood thrown by a blow travelling along `angle`. Most of it carries on forward in a cone, the rest
  * flicks back at the shooter. `roll` gives numbers from 0 up to but not including 1.
  */
-export function spray(angle: number, count: number, speed: number, roll: () => number): Fleck[] {
+export function spray(angle: number, count: number, speed: number, roll: () => number, bigger = 1): Fleck[] {
   const flecks: Fleck[] = [];
   for (let n = 0; n < count; n += 1) {
     const back = roll() < 0.2;
     const heading = angle + (back ? Math.PI : 0) + (roll() - 0.5) * (back ? 1.6 : 1.0);
     const pace = speed * (0.35 + roll() * 0.65) * (back ? 0.5 : 1);
-    flecks.push({ vx: Math.cos(heading) * pace, vy: Math.sin(heading) * pace, size: 2 + roll() * 2 });
+    flecks.push({ vx: Math.cos(heading) * pace, vy: Math.sin(heading) * pace, size: (2 + roll() * 2) * bigger });
   }
   return flecks;
+}
+
+/**
+ * Where the drops from a hit land on the ground: spots scattered along the way the blow was going, some
+ * near the wound and some further on, each with a radius. `roll` gives numbers from 0 up to but not including 1.
+ */
+export function bloodSpots(angle: number, count: number, reach: number, roll: () => number): { dx: number; dy: number; r: number }[] {
+  const spots: { dx: number; dy: number; r: number }[] = [];
+  for (let n = 0; n < count; n += 1) {
+    const heading = angle + (roll() - 0.5) * 0.9;
+    const far = reach * (0.2 + roll() * 0.8);
+    spots.push({ dx: Math.cos(heading) * far, dy: Math.sin(heading) * far, r: 3 + roll() * 5 });
+  }
+  return spots;
 }

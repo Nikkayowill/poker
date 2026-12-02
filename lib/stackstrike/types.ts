@@ -103,6 +103,8 @@ export interface EnemyDefinition {
   attackRange: number;
   damage: number;
   fireRate: number;
+  /** Seconds it rears back before a bite lands. Content's `BITE.windup` when left out. */
+  biteWindup?: number;
   /** Points for the killing shot. Every other hit on it is worth `POINTS.hit`. */
   score: number;
   /** Chance a kill leaves a pickup behind, 0 to 1. */
@@ -433,6 +435,8 @@ export interface EnemyState {
   hurt: number;
   /** Seconds left reeling from a heavy hit: it stands still and does not bite. */
   stagger: number;
+  /** Seconds left of the bite it is winding up: it stands planted and the bite lands when this runs out. 0 when it is not biting. */
+  strike: number;
   /** What the boss is in the middle of. Only a boss or a guardian has one. */
   act?: BossAct;
   /** The guardian place this one came from. Only a guardian has one. */
@@ -492,10 +496,14 @@ export type KillHow = "body" | "precision" | "melee";
 
 export type SimEvent =
   | { type: "shot"; from: "player"; pos: Vec }
-  | { type: "hit"; pos: Vec; target: "player" | "enemy"; precision?: boolean }
+  | { type: "hit"; pos: Vec; target: "player" | "enemy"; precision?: boolean; /** The way the blow was travelling, in radians, when something pushed the zombie. */ angle?: number }
   | { type: "melee"; pos: Vec; aim: number; hit: boolean }
+  /** A zombie has started rearing back to bite. `angle` is toward its target and `seconds` how long until it lands. */
+  | { type: "bitewind"; id: number; defId: string; pos: Vec; angle: number; seconds: number }
+  /** The bite has come down: it hurt the player, or missed because they had stepped clear. */
+  | { type: "bite"; id: number; pos: Vec; angle: number; hit: boolean }
   | { type: "wall"; pos: Vec }
-  | { type: "kill"; pos: Vec; defId: string; points: number; how: KillHow }
+  | { type: "kill"; id: number; pos: Vec; defId: string; points: number; how: KillHow; /** The way the killing blow was travelling, in radians. Left out for a blast. */ angle?: number }
   | { type: "board"; pos: Vec; kind: "tear" | "fix" | "gone" }
   | { type: "buy"; pos: Vec; what: "gun" | "ammo" | "door" }
   | { type: "pack"; pos: Vec; name: string }

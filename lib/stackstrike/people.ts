@@ -62,6 +62,9 @@ export function sheetFor(defId: string, id: number): string {
   return look.sheets[id % look.sheets.length];
 }
 
+/** A person's feet are this far below the middle of their body (at PEOPLE_SCALE), which is where the hit circle is. */
+export const FEET = 20;
+
 /** Where the body's middle sits in the 64 px frame: the sprite is pinned so this point lies on the hit circle's centre. */
 export const BODY_ORIGIN = { x: 0.5, y: 0.62 };
 

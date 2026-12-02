@@ -496,7 +496,7 @@ export type KillHow = "body" | "precision" | "melee";
 
 export type SimEvent =
   | { type: "shot"; from: "player"; pos: Vec }
-  | { type: "hit"; pos: Vec; target: "player" | "enemy"; precision?: boolean; /** The way the blow was travelling, in radians, when something pushed the zombie. */ angle?: number }
+  | { type: "hit"; pos: Vec; target: "player" | "enemy"; /** Which zombie was hit, so it answers in its own voice. */ id?: number; precision?: boolean; /** The way the blow was travelling, in radians, when something pushed the zombie. */ angle?: number }
   | { type: "melee"; pos: Vec; aim: number; hit: boolean }
   /** A zombie has started rearing back to bite. `angle` is toward its target and `seconds` how long until it lands. */
   | { type: "bitewind"; id: number; defId: string; pos: Vec; angle: number; seconds: number }

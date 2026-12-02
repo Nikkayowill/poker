@@ -5,7 +5,7 @@ const DIR = "/stackstrike/audio";
 /** Loudest the music gets, before the master mute. Sound effects sit above it. */
 const MUSIC_VOLUME = 0.5;
 const HEART_VOLUME = 0.55;
-/** Wind and crickets sit well under everything else. */
+/** The wind sits well under everything else. */
 const AMBIENT_VOLUME = 0.4;
 /** Most sounds that may be playing at once; a long burst of fire is cut off here rather than choking a phone. */
 const MAX_VOICES = 24;

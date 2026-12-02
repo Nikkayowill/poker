@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CORPSE, corpsePose, fallSide, hitSquash, spray } from "./hitfx";
+import { bloodSpots, CORPSE, corpsePose, fallSide, hitSquash, spray } from "./hitfx";
 
 /** A roll that walks through 0..1 so the tests do not depend on Math.random. */
 function counter(): () => number {
@@ -72,5 +72,25 @@ describe("spray", () => {
     const back = flecks.filter((fleck) => fleck.vx < 0).map((fleck) => Math.hypot(fleck.vx, fleck.vy));
     const mean = (values: number[]) => values.reduce((total, value) => total + value, 0) / values.length;
     expect(mean(back)).toBeLessThan(mean(forward));
+  });
+});
+
+describe("spray size", () => {
+  it("makes bigger drops when asked", () => {
+    const small = spray(0, 50, 200, counter()).reduce((sum, fleck) => sum + fleck.size, 0);
+    const big = spray(0, 50, 200, counter(), 1.7).reduce((sum, fleck) => sum + fleck.size, 0);
+    expect(big).toBeCloseTo(small * 1.7, 5);
+  });
+});
+
+describe("bloodSpots", () => {
+  it("lands the drops ahead of the wound, along the blow, within reach", () => {
+    const spots = bloodSpots(0, 40, 60, counter());
+    expect(spots).toHaveLength(40);
+    for (const spot of spots) {
+      expect(spot.dx).toBeGreaterThan(0);
+      expect(Math.hypot(spot.dx, spot.dy)).toBeLessThanOrEqual(60);
+      expect(spot.r).toBeGreaterThanOrEqual(3);
+    }
   });
 });

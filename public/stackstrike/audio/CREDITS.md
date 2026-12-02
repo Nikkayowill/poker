@@ -11,11 +11,12 @@ Real recordings, near-distance takes, cut into single shots.
 
 | Sound here | Recording |
 | --- | --- |
-| `shot-pistol-*` (your pistol) | Walther PPQ 9mm, `X_39P`, low-passed and shortened so it sounds suppressed |
-| `shot-smg-*` (your SMG) | Carl Gustav M45 9mm, `G_31P`, lightly low-passed |
-| `shot-shotgun-*` (your shotgun) | Benelli Nova 12 gauge, `O_21P`, lightly low-passed |
+| `shot-pistol-*` (your pistol) | Walther PPQ 9mm, `X_39P` |
+| `shot-smg-*` (your SMG) | Carl Gustav M45 9mm, `G_31P` |
+| `shot-shotgun-*` (your shotgun) | Benelli Nova 12 gauge, `O_21P` |
 
-A little compression and a short low thump are added under each shot (see `punch` in the script).
+StackDead's versions are rebuilt by `scripts/stackdead-sound-revamp.py`: kept bright, gently compressed, with a short low thump
+under each shot and a short synthetic slap on the front (the close recordings have little crack of their own).
 
 ## Music
 
@@ -32,7 +33,7 @@ attack into idle groans (`zombie-groan-*`), snarls when one bites or tears a boa
 (`zombie-pain-*`) and a last breath (`zombie-die-*`). The game pitches them by zombie size.
 
 Made in code, so nothing to credit: the shell casings, the echo of each shot off the farm (`tail-*`, the recorded shot run through an echo pattern), the draw sounds (`casing-*`, `tail-*`, `draw-*`, `scripts/stackdead-gun-foley.py`), the planks (`plank-knock-*`, `plank-crack-*`), the round stings (`round-start`,
-`round-end`) and the wind and crickets loop (`ambient-night`). `scripts/stackdead-audio.py` builds all of the above.
+`round-end`) and the wind loop (`ambient-night`, no crickets), the knife swish and hit (`knife-swing-*`, `knife-hit-*`) and the wet bullet hits (`gore-*`). `scripts/stackdead-audio.py` and `scripts/stackdead-sound-revamp.py` build all of the above.
 
 ## Footsteps, hits and menu sounds
 

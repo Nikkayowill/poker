@@ -22,10 +22,15 @@ export const SOUND_GROUPS = {
   "step-soft": ["step-soft-1", "step-soft-2", "step-soft-3", "step-soft-4"],
   "step-boot": ["step-boot-1", "step-boot-2", "step-boot-3", "step-boot-4"],
   /** The dead: idle groans, a snarl as one bites, a cry when shot, and a last breath. */
-  "zombie-groan": ["zombie-groan-1", "zombie-groan-2", "zombie-groan-3", "zombie-groan-4", "zombie-groan-5", "zombie-groan-6", "zombie-groan-7", "zombie-groan-8"],
-  "zombie-snarl": ["zombie-snarl-1", "zombie-snarl-2", "zombie-snarl-3", "zombie-snarl-4", "zombie-snarl-5"],
-  "zombie-pain": ["zombie-pain-1", "zombie-pain-2", "zombie-pain-3", "zombie-pain-4", "zombie-pain-5"],
-  "zombie-die": ["zombie-die-1", "zombie-die-2", "zombie-die-3", "zombie-die-4"],
+  "zombie-groan": ["zombie-groan-1", "zombie-groan-2", "zombie-groan-3", "zombie-groan-4", "zombie-groan-5", "zombie-groan-6", "zombie-groan-7", "zombie-groan-8", "zombie-groan-9", "zombie-groan-10", "zombie-groan-11", "zombie-groan-12"],
+  "zombie-snarl": ["zombie-snarl-1", "zombie-snarl-2", "zombie-snarl-3", "zombie-snarl-4", "zombie-snarl-5", "zombie-snarl-6"],
+  "zombie-pain": ["zombie-pain-1", "zombie-pain-2", "zombie-pain-3", "zombie-pain-4", "zombie-pain-5", "zombie-pain-6", "zombie-pain-7"],
+  "zombie-die": ["zombie-die-1", "zombie-die-2", "zombie-die-3", "zombie-die-4", "zombie-die-5"],
+  /** The knife: a swish through the air, and the blade going into a zombie. */
+  "knife-swing": ["knife-swing-1", "knife-swing-2", "knife-swing-3"],
+  "knife-hit": ["knife-hit-1", "knife-hit-2", "knife-hit-3"],
+  /** A bullet landing in a zombie: wet, not a punch. */
+  gore: ["gore-1", "gore-2", "gore-3", "gore-4"],
   /** A spent case hitting the ground after a shot. */
   casing: ["casing-1", "casing-2", "casing-3"],
   /** A board hammered home, and a board torn off or split. */
@@ -123,14 +128,32 @@ export interface CueContext {
   roll: () => number;
 }
 
-/** How often a bullet that lands draws a cry from the zombie. */
+/** How often a bullet that lands draws a cry from the zombie. A shot to the head draws one more often. */
 export const PAIN_CHANCE = 0.3;
+export const PAIN_CHANCE_PRECISE = 0.6;
 
 /** A zombie's voice is pitched by its size: a bloater is a low gurgle, a runner a higher rasp. */
 const VOICE_RATE: Record<string, number> = { walker: 1, runner: 1.22, bloater: 0.72, armored: 0.85, foreman: 0.55, butcher: 0.6, drover: 0.9 };
 
 export function voiceRate(defId: string): number {
   return VOICE_RATE[defId] ?? 1;
+}
+
+/**
+ * Each zombie has its own voice: a pitch it keeps for good, and a lean toward certain takes. Two walkers in
+ * a crowd then sound like two different people, and one zombie sounds like itself every time it speaks.
+ * `id` is the zombie's id; with no id (a blast, a boss) it is the plain voice.
+ */
+export function voiceOf(id: number | undefined): { pitch: number; lean: number } {
+  if (id === undefined) return { pitch: 1, lean: 0 };
+  const h = Math.imul(id + 1, 2654435761) >>> 0;
+  const unit = (h % 1000) / 1000;
+  return { pitch: 0.86 + unit * 0.28, lean: ((h >>> 10) % 1000) / 1000 };
+}
+
+/** A roll that stays near the zombie's own takes: mostly its favourites, now and then another. */
+function ownRoll(lean: number, roll: () => number): number {
+  return (lean + roll() * 0.3) % 1;
 }
 
 const PLAYER_GUN_VOLUME: Record<string, number> = { pistol: 0.6, smg: 0.65, shotgun: 0.9 };
@@ -183,18 +206,31 @@ export function cuesFor(event: SimEvent, ctx: CueContext): Cue[] {
       if (event.target === "player") return [cue(pick("hit-player", ctx.roll()), 1), cue(pick("zombie-snarl", ctx.roll()), 0.8, { rate: jitter(ctx.roll, 0.12), delay: 0.03 })];
       const h = near(event.pos);
       if (h.gain < AUDIBLE) return [];
-      const out = [cue(pick("hit-enemy", ctx.roll()), 0.85 * h.gain, { rate: jitter(ctx.roll), pan: h.pan })];
+      const voice = voiceOf(event.id);
+      const out = [
+        cue(pick("hit-enemy", ctx.roll()), 0.6 * h.gain, { rate: jitter(ctx.roll), pan: h.pan }),
+        cue(pick("gore", ctx.roll()), (event.precision ? 0.95 : 0.8) * h.gain, { rate: event.precision ? 0.9 : jitter(ctx.roll, 0.16), pan: h.pan, delay: 0.005 }),
+      ];
       // Not every bullet draws a cry, or a spray of fire would be one long scream.
-      if (ctx.roll() < PAIN_CHANCE) out.push(cue(pick("zombie-pain", ctx.roll()), 0.7 * h.gain, { rate: 0.85 + ctx.roll() * 0.3, pan: h.pan, delay: 0.02 }));
+      if (ctx.roll() < (event.precision ? PAIN_CHANCE_PRECISE : PAIN_CHANCE)) {
+        out.push(cue(pick("zombie-pain", ownRoll(voice.lean, ctx.roll)), 0.7 * h.gain, { rate: voice.pitch * jitter(ctx.roll, 0.1), pan: h.pan, delay: 0.02 }));
+      }
       return out;
     }
-    case "melee":
-      return [cue("swap", 0.9, { rate: event.hit ? 0.55 : 0.8 })];
+    case "melee": {
+      const swing = cue(pick("knife-swing", ctx.roll()), 0.85, { rate: jitter(ctx.roll, 0.14) });
+      // The blade lands a beat into the swing. The zombie's own hit event adds the wet smack.
+      if (!event.hit) return [swing];
+      return [swing, cue(pick("knife-hit", ctx.roll()), 1, { rate: jitter(ctx.roll, 0.12), delay: 0.07 })];
+    }
     case "bitewind": {
       // A low growl as it rears back: the warning that a bite is coming, before it lands.
       const h = near(event.pos);
       if (h.gain < AUDIBLE) return [];
-      return [cue(pick("zombie-groan", ctx.roll()), 0.9 * h.gain, { rate: voiceRate(event.defId) * 0.85 * jitter(ctx.roll, 0.1), pan: h.pan })];
+      const voice = voiceOf(event.id);
+      // Some rear back with a snarl and some with a low growl, each in its own voice.
+      const group: SoundGroup = voice.lean < 0.5 ? "zombie-snarl" : "zombie-groan";
+      return [cue(pick(group, ownRoll(voice.lean, ctx.roll)), 0.9 * h.gain, { rate: voiceRate(event.defId) * voice.pitch * 0.9 * jitter(ctx.roll, 0.08), pan: h.pan })];
     }
     case "bite":
       // The hurt is the "hit" event that comes with it. A miss is silent.
@@ -206,10 +242,10 @@ export function cuesFor(event: SimEvent, ctx: CueContext): Cue[] {
     case "kill": {
       const h = near(event.pos);
       if (h.gain < AUDIBLE) return [];
-      const voice = voiceRate(event.defId);
+      const voice = voiceOf(event.id);
       return [
         cue(pick("kill", ctx.roll()), 0.9 * h.gain, { rate: jitter(ctx.roll), pan: h.pan }),
-        cue(pick("zombie-die", ctx.roll()), 0.95 * h.gain, { rate: voice * jitter(ctx.roll, 0.1), pan: h.pan, delay: 0.04 }),
+        cue(pick("zombie-die", ownRoll(voice.lean, ctx.roll)), 0.95 * h.gain, { rate: voiceRate(event.defId) * voice.pitch * jitter(ctx.roll, 0.08), pan: h.pan, delay: 0.04 }),
       ];
     }
     case "reload": {
@@ -315,7 +351,7 @@ export const GROAN_FLOOR = 0.7;
 export class Groaner {
   private wait = 1.5;
 
-  update(dt: number, enemies: readonly { pos: Vec; defId: string }[], ctx: CueContext): Cue[] {
+  update(dt: number, enemies: readonly { id?: number; pos: Vec; defId: string }[], ctx: CueContext): Cue[] {
     this.wait -= dt;
     if (this.wait > 0) return [];
     this.wait = Math.max(GROAN_FLOOR, (GROAN_GAP / (1 + enemies.length * 0.25)) * (0.6 + ctx.roll() * 0.8));
@@ -324,7 +360,8 @@ export class Groaner {
       .filter((one) => one.gain >= AUDIBLE);
     if (heard.length === 0) return [];
     const one = heard[Math.min(heard.length - 1, Math.floor(ctx.roll() * heard.length))];
-    return [cue(pick("zombie-groan", ctx.roll()), 0.8 * one.gain, { rate: voiceRate(one.enemy.defId) * jitter(ctx.roll, 0.14), pan: one.pan })];
+    const voice = voiceOf(one.enemy.id);
+    return [cue(pick("zombie-groan", ownRoll(voice.lean, ctx.roll)), 0.8 * one.gain, { rate: voiceRate(one.enemy.defId) * voice.pitch * jitter(ctx.roll, 0.08), pan: one.pan })];
   }
 
   reset(): void {
@@ -339,6 +376,9 @@ const MIN_GAP: Record<string, number> = {
   "zombie-die": 0.08,
   "zombie-groan": 0.25,
   "hit-enemy": 0.03,
+  gore: 0.04,
+  "knife-swing": 0.15,
+  "knife-hit": 0.1,
   /** One echo a beat, so ten shots a second do not stack ten tails. */
   "tail-pistol": 0.2,
   "tail-smg": 0.5,
@@ -396,7 +436,7 @@ export interface MusicMix {
   calm: number;
   /** The heavy track that plays while a round is on. */
   fight: number;
-  /** Wind and crickets under everything. */
+  /** Wind under everything. */
   ambient: number;
   /** A slow heartbeat, for when you are hurt. */
   heartSlow: number;

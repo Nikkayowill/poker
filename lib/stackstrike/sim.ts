@@ -1314,7 +1314,7 @@ function damageEnemy(state: SimState, enemy: EnemyState, amount: number, at: Vec
   enemy.health -= state.instaLeft > 0 && !def.boss ? Math.max(amount, enemy.health) : amount;
   enemy.hurt = ENEMY_HURT_FLASH;
   const angle = push ? Math.atan2(push.y, push.x) : undefined;
-  state.events.push({ type: "hit", pos: { x: at.x, y: at.y }, target: "enemy", precision: kind.how !== "body", angle });
+  state.events.push({ type: "hit", pos: { x: at.x, y: at.y }, target: "enemy", id: enemy.id, precision: kind.how !== "body", angle });
   if (enemy.health > 0 && !def.boss) {
     enemy.stagger = Math.max(enemy.stagger, kind.stagger);
     if (push) {

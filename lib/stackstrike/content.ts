@@ -171,6 +171,7 @@ export const ENEMIES: Record<string, EnemyDefinition> = {
     attackRange: 8,
     damage: 35,
     fireRate: 1.4,
+    biteWindup: 0.22,
     score: 70,
     dropChance: 0.035,
     armor: 1,
@@ -184,6 +185,7 @@ export const ENEMIES: Record<string, EnemyDefinition> = {
     attackRange: 9,
     damage: 50,
     fireRate: 0.9,
+    biteWindup: 0.36,
     score: 90,
     dropChance: 0.05,
     armor: 1,
@@ -214,6 +216,7 @@ export const ENEMIES: Record<string, EnemyDefinition> = {
     attackRange: 14,
     damage: 60,
     fireRate: 0.8,
+    biteWindup: 0.4,
     score: 5000,
     dropChance: 0,
     armor: 0.75,
@@ -243,6 +246,7 @@ export const ENEMIES: Record<string, EnemyDefinition> = {
     attackRange: 14,
     damage: 55,
     fireRate: 0.8,
+    biteWindup: 0.45,
     score: 1500,
     dropChance: 0,
     armor: 0.8,
@@ -274,6 +278,7 @@ export const ENEMIES: Record<string, EnemyDefinition> = {
     attackRange: 14,
     damage: 40,
     fireRate: 1,
+    biteWindup: 0.3,
     score: 2000,
     dropChance: 0,
     armor: 0.9,
@@ -393,6 +398,13 @@ export const PRECISION = {
   core: 0.5,
   closeRange: 46,
 };
+
+/**
+ * A zombie's bite is not instant. When it is in reach it plants its feet and rears back for its wind-up (the
+ * kind's own `biteWindup`, else `windup`), then strikes whatever is still within its reach plus `grace`. A blow
+ * that staggers it in that time stops the bite, and stepping clear makes it miss.
+ */
+export const BITE = { windup: 0.32, grace: 6 };
 
 /**
  * The knife. It reaches only a few pixels beyond a zombie's own bite, closer than a precision shot, so using it

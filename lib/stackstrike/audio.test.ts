@@ -166,7 +166,7 @@ describe("what an event sounds like", () => {
       { type: "shot", from: "player", pos: { x: 0, y: 0 } },
       { type: "hit", pos: { x: 0, y: 0 }, target: "enemy" },
       { type: "wall", pos: { x: 10, y: 0 } },
-      { type: "kill", pos: { x: 10, y: 0 }, defId: "walker", points: 100, how: "body" },
+      { type: "kill", id: 1, pos: { x: 10, y: 0 }, defId: "walker", points: 100, how: "body" },
       { type: "reload" },
       { type: "pickup", pos: { x: 0, y: 0 }, kind: "nuke" },
       { type: "pickup", pos: { x: 0, y: 0 }, kind: "instakill" },
@@ -315,6 +315,19 @@ describe("the music", () => {
 });
 
 describe("the dead", () => {
+  it("growls as one rears back to bite, so the bite is heard coming", () => {
+    const names = cuesFor({ type: "bitewind", id: 1, defId: "walker", pos: { x: 10, y: 0 }, angle: 0, seconds: 0.3 }, ctx()).map((c) => c.name);
+    expect(names.some((n) => n.startsWith("zombie-groan"))).toBe(true);
+  });
+
+  it("is silent for a zombie that rears back too far away to hear", () => {
+    expect(cuesFor({ type: "bitewind", id: 1, defId: "walker", pos: { x: 99999, y: 0 }, angle: 0, seconds: 0.3 }, ctx())).toEqual([]);
+  });
+
+  it("makes no sound of its own when a bite comes down: the hit does that", () => {
+    expect(cuesFor({ type: "bite", id: 1, pos: { x: 0, y: 0 }, angle: 0, hit: false }, ctx())).toEqual([]);
+  });
+
   it("snarls when one bites you, on top of the hit", () => {
     const names = cuesFor({ type: "hit", pos: { x: 0, y: 0 }, target: "player" }, ctx()).map((c) => c.name);
     expect(names[0]).toMatch(/^hit-player/);
@@ -328,7 +341,7 @@ describe("the dead", () => {
   });
 
   it("gives a kill a last breath pitched to the zombie's size, and nothing when it is out of earshot", () => {
-    const die = (defId: string, x = 100) => cuesFor({ type: "kill", pos: { x, y: 0 }, defId, points: 60, how: "body" }, ctx()).find((c) => c.name.startsWith("zombie-die"));
+    const die = (defId: string, x = 100) => cuesFor({ type: "kill", id: 1, pos: { x, y: 0 }, defId, points: 60, how: "body" }, ctx()).find((c) => c.name.startsWith("zombie-die"));
     expect(die("bloater")?.rate).toBeLessThan(die("walker")?.rate ?? 0);
     expect(die("runner")?.rate).toBeGreaterThan(die("walker")?.rate ?? 99);
     expect(die("walker", HEARING_RANGE + 50)).toBeUndefined();

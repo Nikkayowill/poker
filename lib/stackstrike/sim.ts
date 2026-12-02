@@ -1,5 +1,5 @@
 import { mulberry32Step } from "@/lib/seeded-random";
-import { ARENA, BARRELS, BARRICADE, BOSS, ENEMIES, HORDE, LOCKDOWN, MELEE, OPERATORS, PACK, PERKS, PICKUPS, POINTS, PRECISION, REGEN, SHOP, SPREAD_BLOOM, WEAPONS } from "./content";
+import { ARENA, BARRELS, BARRICADE, BITE, BOSS, ENEMIES, HORDE, LOCKDOWN, MELEE, OPERATORS, PACK, PERKS, PICKUPS, POINTS, PRECISION, REGEN, SHOP, SPREAD_BLOOM, WEAPONS } from "./content";
 import { buildFlow, flowDirection, type FlowField } from "./flow";
 import {
   distance,
@@ -48,7 +48,7 @@ export const STEP_SECONDS = 1 / 60;
 
 const WEAPON_SWAP_DELAY = 0.15;
 const PLAYER_HURT_FLASH = 0.15;
-const ENEMY_HURT_FLASH = 0.1;
+export const ENEMY_HURT_FLASH = 0.1;
 /** Movement input above this counts as walking. */
 const MOVING_THRESHOLD = 0.1;
 /** A zombie this close with a clear line walks straight at the player instead of following the map. */
@@ -884,6 +884,7 @@ function spawnEnemy(state: SimState, defId: string, at: Vec, spread: number): vo
     cooldown: 0.5,
     hurt: 0,
     stagger: 0,
+    strike: 0,
     // It sleeps in its yard until the gate is opened, and then lets the player see it before it does anything: the first roar and charge are a few seconds out.
     act: boss ? { mode: "dormant", left: 0, nextRoar: boss.roarEvery * 0.6, nextCharge: boss.chargeEvery * 0.7, heading: 0, struck: false, phase: 0 } : undefined,
   });
@@ -944,11 +945,26 @@ function updateEnemies(state: SimState, dt: number): void {
     enemy.hurt = Math.max(0, enemy.hurt - dt);
     enemy.cooldown = Math.max(0, enemy.cooldown - dt);
     if (enemy.stagger > 0) {
-      // Reeling from a heavy hit: no walking, no biting, no tearing boards.
+      // Reeling from a heavy hit: no walking, no biting, no tearing boards. A bite it was winding up is lost.
+      enemy.strike = 0;
       enemy.stagger = Math.max(0, enemy.stagger - dt);
       continue;
     }
     if (def.boss && updateBoss(state, enemy, def, def.boss, solids, dt)) {
+      // A slam, a charge or a roar that has started takes the place of a bite it was winding up.
+      enemy.strike = 0;
+      if (state.status !== "playing") return;
+      continue;
+    }
+    if (enemy.strike > 0) {
+      // Rearing back to bite: planted, turned to the player, until the bite comes down.
+      const toward = Math.atan2(player.pos.y - enemy.pos.y, player.pos.x - enemy.pos.x);
+      const swing = Math.atan2(Math.sin(toward - enemy.facing), Math.cos(toward - enemy.facing));
+      enemy.facing += Math.max(-TURN_RATE * dt, Math.min(TURN_RATE * dt, swing));
+      enemy.strike -= dt;
+      if (enemy.strike > 0) continue;
+      enemy.strike = 0;
+      biteLands(state, enemy, def);
       if (state.status !== "playing") return;
       continue;
     }
@@ -987,19 +1003,35 @@ function updateEnemies(state: SimState, dt: number): void {
       enemy.pos.x += Math.cos(enemy.facing) * speed * dt;
       enemy.pos.y += Math.sin(enemy.facing) * speed * dt;
     } else if (enemy.cooldown <= 0) {
-      damagePlayer(state, def.damage, enemy.pos);
+      // In reach: rear back. The next bite is counted from here, so a player who stands still is bitten as often as ever.
+      enemy.strike = biteWindup(def);
       enemy.cooldown = 1 / def.fireRate;
-      if (state.status !== "playing") return;
+      state.events.push({ type: "bitewind", id: enemy.id, defId: enemy.defId, pos: { x: enemy.pos.x, y: enemy.pos.y }, angle: Math.atan2(dy, dx), seconds: enemy.strike });
     }
   }
   separateEnemies(state, solids);
   freeStuckZombies(state, dt);
 }
 
+/** Seconds a kind of zombie rears back before it bites. */
+export function biteWindup(def: EnemyDefinition): number {
+  return def.biteWindup ?? BITE.windup;
+}
+
+/** The bite comes down: it hurts if the player is still within reach (with a little give), and misses if they have stepped clear. */
+function biteLands(state: SimState, enemy: EnemyState, def: EnemyDefinition): void {
+  const { player } = state;
+  const hit = distance(enemy.pos, player.pos) <= def.radius + player.radius + def.attackRange + BITE.grace;
+  const angle = Math.atan2(player.pos.y - enemy.pos.y, player.pos.x - enemy.pos.x);
+  state.events.push({ type: "bite", id: enemy.id, pos: { x: enemy.pos.x, y: enemy.pos.y }, angle, hit });
+  if (hit) damagePlayer(state, def.damage, enemy.pos);
+}
+
 /** Puts a guardian back on its fuse, asleep. It keeps the damage it has taken and the phase it has reached. */
 function sleepGuardian(enemy: EnemyState, place: GuardianPlace): void {
   enemy.pos = { x: place.spawn.x, y: place.spawn.y };
   enemy.stagger = 0;
+  enemy.strike = 0;
   if (enemy.act) {
     enemy.act.mode = "dormant";
     enemy.act.left = 0;
@@ -1281,7 +1313,8 @@ function damageEnemy(state: SimState, enemy: EnemyState, amount: number, at: Vec
   // Insta-Kill: whatever lands, kills. Not the boss: it takes the hit like any other.
   enemy.health -= state.instaLeft > 0 && !def.boss ? Math.max(amount, enemy.health) : amount;
   enemy.hurt = ENEMY_HURT_FLASH;
-  state.events.push({ type: "hit", pos: { x: at.x, y: at.y }, target: "enemy", precision: kind.how !== "body" });
+  const angle = push ? Math.atan2(push.y, push.x) : undefined;
+  state.events.push({ type: "hit", pos: { x: at.x, y: at.y }, target: "enemy", precision: kind.how !== "body", angle });
   if (enemy.health > 0 && !def.boss) {
     enemy.stagger = Math.max(enemy.stagger, kind.stagger);
     if (push) {
@@ -1291,16 +1324,16 @@ function damageEnemy(state: SimState, enemy: EnemyState, amount: number, at: Vec
       enemy.pos.y += push.y * shove;
     }
   }
-  if (enemy.health <= 0) kill(state, enemy, true, kind.how);
+  if (enemy.health <= 0) kill(state, enemy, true, kind.how, angle);
 }
 
 /** `paid` is false for a nuke: it clears the zombies but only pays its flat bonus. */
-function kill(state: SimState, enemy: EnemyState, paid: boolean, how: KillHow = "body"): void {
+function kill(state: SimState, enemy: EnemyState, paid: boolean, how: KillHow = "body", angle?: number): void {
   const def = enemyDef(enemy.defId);
   const bonus = how === "melee" ? POINTS.meleeBonus : how === "precision" ? POINTS.precisionBonus : 0;
   const points = paid ? awardPoints(state, def.score + bonus) : 0;
   state.kills += 1;
-  state.events.push({ type: "kill", pos: { x: enemy.pos.x, y: enemy.pos.y }, defId: enemy.defId, points, how });
+  state.events.push({ type: "kill", id: enemy.id, pos: { x: enemy.pos.x, y: enemy.pos.y }, defId: enemy.defId, points, how, angle });
   if (def.boss) bossDown(state, enemy, def.boss);
   if (!paid) return;
   if (def.burst) burstZombie(state, enemy, def.burst);

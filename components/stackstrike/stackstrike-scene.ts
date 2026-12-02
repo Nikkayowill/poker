@@ -1,7 +1,9 @@
 import * as Phaser from "phaser";
 import { ARENA, BARRELS, BARRICADE, PACK, PERKS, PICKUPS } from "@/lib/stackstrike/content";
 import { WORLD_ART } from "@/lib/stackstrike/world-art";
+import { BossFx } from "./boss-fx";
 import { GunFx } from "./gun-fx";
+import { PersonFx } from "./person-fx";
 import { StackStrikeAudio } from "./stackstrike-audio";
 import { aimToward, leadPoint, newTrigger, readTrigger, shotFired, targetUnder, updateLock, type Lock, type Target } from "@/lib/stackstrike/aim";
 import { Groaner, PLAYER_STRIDE, playerStep, readStrain, StepCounter, cuesFor, drawCues, landingCues, type Cue, type CueContext } from "@/lib/stackstrike/audio";
@@ -12,6 +14,7 @@ import {
   boardsAt,
   createState,
   currentWeapon,
+  ENEMY_HURT_FLASH,
   enemyDef,
   fuseGuarded,
   interactionFor,
@@ -26,7 +29,9 @@ import {
 import type { EnemyState, PickupKind, PlayerInput, PropArt, Rect, SimEvent, SimState, Vec } from "@/lib/stackstrike/types";
 import { GOLD, HOT, HUD_FONT, HUD_WEIGHT, INK, PLUM, SLIME, drawBadge, drawGlossBar, drawPanel, healthTone } from "./hud-style";
 import { holdPose } from "@/lib/stackstrike/hold";
-import { BODY_ORIGIN, FRAME, frameFor, facingFor, GUN_ART, GUN_SCALE, handAt, LOOKS, PEOPLE_SCALE, SHEETS, sheetFor, SURVIVOR } from "@/lib/stackstrike/people";
+import { CORPSE_CAP, corpsePose, fallSide, hitSquash, spray } from "@/lib/stackstrike/hitfx";
+import { blend, stridesCrossed } from "@/lib/stackstrike/personfx";
+import { BODY_ORIGIN, FEET, FRAME, frameFor, facingFor, GUN_ART, GUN_SCALE, handAt, LOOKS, PEOPLE_SCALE, SHEETS, sheetFor, STRIDE_PER_FRAME, SURVIVOR } from "@/lib/stackstrike/people";
 import { stickMove } from "@/lib/stackstrike/stick";
 import { sensedEnemies } from "@/lib/stackstrike/vision";
 import { isHoundRound } from "@/lib/stackstrike/waves";
@@ -100,8 +105,6 @@ const GROUND_SCALE = 2;
 /** The water picture is drawn at twice its size too. */
 const WATER_SCALE = 2;
 const FENCE_SCALE = 2;
-/** A person's feet are this far below the middle of their body, which is where the hit circle is. */
-const FEET = 20;
 /** How thick a boarded gap is drawn, across the fence. */
 const PLANK_THICKNESS = 32;
 /** Pictures taller than this go see-through while someone stands behind them. */
@@ -117,6 +120,13 @@ const SHADOW_SPREAD: Partial<Record<PropArt, number>> = { barn: 0.95, farmhouse:
 const NIGHT = { color: "6, 9, 22", alpha: 0.88, scale: 0.4, playerLight: 330, muzzleLight: 300, warm: "255, 176, 90" };
 /** How far the light round something to take or read reaches. */
 const GLOW = { machine: 120, note: 80, fuse: 100, window: 110, pickup: 70 };
+
+/** A zombie that has died and is lying where it fell, drawn from the picture it died in. */
+interface Corpse {
+  image: Phaser.GameObjects.Image;
+  age: number;
+  side: 1 | -1;
+}
 
 interface EnemySprite {
   body: Phaser.GameObjects.Image;
@@ -270,6 +280,9 @@ export class StackStrikeScene extends Phaser.Scene {
   /** The names of the last sounds played, for tests. */
   private heard: string[] = [];
   private enemySprites = new Map<number, EnemySprite>();
+  private corpses: Corpse[] = [];
+  private bossFx!: BossFx;
+  private personFx!: PersonFx;
   /** The warm light of the end of the day, multiplied over the screen, and the dark edges. */
   private dark!: Phaser.GameObjects.Image;
   private night!: Phaser.Textures.CanvasTexture;
@@ -403,6 +416,13 @@ export class StackStrikeScene extends Phaser.Scene {
       reducedMotion: () => typeof window !== "undefined" && Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches),
       holder: () => ({ pos: this.sim.player.pos, aim: this.sim.player.aim, weaponId: currentWeapon(this.sim).id, reloading: this.sim.player.reloadLeft > 0, reloadDuration: currentWeapon(this.sim).reloadDuration }),
     });
+    const fxOptions = {
+      lowQuality: () => this.lowQuality,
+      reducedMotion: () => typeof window !== "undefined" && Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches),
+      emit: (x: number, y: number, vx: number, vy: number, life: number, color: number, size: number) => this.addParticle({ x, y, vx, vy, life, max: life, color, size }),
+    };
+    this.bossFx = new BossFx(fxOptions);
+    this.personFx = new PersonFx(fxOptions);
 
     this.night = this.textures.createCanvas("night", 64, 64) as Phaser.Textures.CanvasTexture;
     this.dark = this.add.image(0, 0, "night").setOrigin(0, 0);
@@ -597,6 +617,9 @@ export class StackStrikeScene extends Phaser.Scene {
     this.updateAudio(frame);
     if (this.hint.left > 0) this.hint.left -= frame;
     this.updateParticles(frame);
+    this.updateCorpses(frame);
+    this.bossFx.update(frame, this.sim.enemies, enemyDef);
+    this.personFx.update(frame, this.sim.enemies);
     this.gunFx.update(frame);
     this.updateCamera(frame);
     this.sensed = sensedEnemies(this.sim.player.pos, this.sim.enemies.filter((enemy) => !isSleepingGuardian(enemy)));
@@ -899,6 +922,8 @@ export class StackStrikeScene extends Phaser.Scene {
     this.sim = this.newRun();
     for (const sprite of this.enemySprites.values()) sprite.body.destroy();
     this.enemySprites.clear();
+    for (const corpse of this.corpses) corpse.image.destroy();
+    this.corpses = [];
     for (const g of this.barrelGfx.values()) g.destroy();
     this.barrelGfx.clear();
     this.strideAt = null;
@@ -920,6 +945,8 @@ export class StackStrikeScene extends Phaser.Scene {
     this.particles = [];
     this.splats = [];
     this.gunFx.clear();
+    this.bossFx.clear();
+    this.personFx.clear();
     for (const entry of this.popups) {
       entry.life = 0;
       entry.text.setVisible(false);
@@ -980,7 +1007,18 @@ export class StackStrikeScene extends Phaser.Scene {
         this.buzz(currentWeapon(this.sim).id === "shotgun" ? 30 : currentWeapon(this.sim).id === "pistol" ? 14 : 0);
         break;
       case "hit":
-        this.burst(event.pos.x, event.pos.y, event.precision ? 8 : 5, event.target === "enemy" ? (event.precision ? 0xffd34d : 0xc8ffb8) : 0xff4d4d, event.precision ? 170 : 120, 0.25);
+        if (event.target === "enemy" && event.angle !== undefined) {
+          // Blood goes the way the shot was going, with a little flicked back.
+          this.sprayAt(event.pos, event.angle, event.precision ? 9 : 6, event.precision ? 0x9c1f26 : 0x8f1d22, event.precision ? 230 : 170, 0.3);
+          if (event.precision) this.burst(event.pos.x, event.pos.y, 3, 0xffd34d, 120, 0.18);
+        } else if (event.target === "player") {
+          // Whatever hit the player throws them back the way the blow was going, with blood along it.
+          const at = this.sim.player.pos;
+          this.personFx.hurt(at, event.pos);
+          this.sprayAt({ x: at.x, y: at.y }, Math.atan2(at.y - event.pos.y, at.x - event.pos.x), 9, 0xc01820, 200, 0.35);
+        } else {
+          this.burst(event.pos.x, event.pos.y, event.precision ? 8 : 5, event.precision ? 0xffd34d : 0xc8ffb8, event.precision ? 170 : 120, 0.25);
+        }
         if (event.target === "player") {
           this.cameras.main.shake(90, 0.004);
           this.buzz(28);
@@ -990,15 +1028,29 @@ export class StackStrikeScene extends Phaser.Scene {
         this.burst(event.pos.x, event.pos.y, 3, 0x9fb0c8, 80, 0.2);
         break;
       case "melee":
-        // A pale slash in front of the player, and a thump if it landed.
-        this.burst(event.pos.x + Math.cos(event.aim) * 26, event.pos.y + Math.sin(event.aim) * 26, event.hit ? 9 : 4, 0xe8eef7, 140, 0.18);
-        if (event.hit) this.cameras.main.shake(60, 0.003);
+        // The blade is drawn sweeping across by PersonFx. Sparks and a thump if it landed.
+        this.personFx.knife();
+        if (event.hit) {
+          this.burst(event.pos.x + Math.cos(event.aim) * 26, event.pos.y + Math.sin(event.aim) * 26, 9, 0xe8eef7, 140, 0.18);
+          this.cameras.main.shake(60, 0.003);
+        }
+        break;
+      case "bite":
+        this.personFx.bite(event.id, event.pos, event.angle, event.hit);
         break;
       case "kill": {
         const color = KILL_COLOR[event.defId] ?? 0x8f1d22;
-        this.burst(event.pos.x, event.pos.y, 12, color, 200, 0.5);
         const def = enemyDef(event.defId);
-        this.addSplat(event.pos.x, event.pos.y, def.radius * 1.2, color, 0.3, 7);
+        if (event.angle !== undefined) {
+          this.sprayAt(event.pos, event.angle, 14, color, 260, 0.55);
+          // The pool is thrown ahead of the body, a little way along the blow.
+          const ahead = def.radius * 0.8;
+          this.addSplat(event.pos.x + Math.cos(event.angle) * ahead, event.pos.y + Math.sin(event.angle) * ahead, def.radius * 1.2, color, 0.3, 7);
+        } else {
+          this.burst(event.pos.x, event.pos.y, 12, color, 200, 0.5);
+          this.addSplat(event.pos.x, event.pos.y, def.radius * 1.2, color, 0.3, 7);
+        }
+        this.dropCorpse(event.id, event.defId, event.pos, event.angle);
         if (event.points > 0) this.popup(event.pos, `+${event.points}`, event.points > def.score ? "#ffe9a8" : "#d9ffcf", 14);
         break;
       }
@@ -1024,6 +1076,7 @@ export class StackStrikeScene extends Phaser.Scene {
         this.banner = { text: isHoundRound(event.number) ? `ROUND ${event.number}\nSPRINTERS` : `ROUND ${event.number}`, left: 2.4, size: 30 };
         break;
       case "board":
+        if (event.kind !== "fix") this.personFx.tear(event.pos, this.sim.enemies);
         // Splinters, and a bigger crash when the last board goes.
         this.burst(event.pos.x, event.pos.y, event.kind === "gone" ? 18 : 7, COLORS.wood, event.kind === "gone" ? 240 : 130, 0.45);
         if (event.kind === "gone") this.cameras.main.shake(100, 0.004);
@@ -1077,6 +1130,7 @@ export class StackStrikeScene extends Phaser.Scene {
         this.buzz(240);
         break;
       case "rage":
+        this.bossFx.rage(event.pos, event.phase);
         this.burst(event.pos.x, event.pos.y, 50, 0xff3b30, 380, 0.7);
         this.cameras.main.flash(180, 255, 80, 60);
         this.cameras.main.shake(600, 0.011);
@@ -1096,11 +1150,13 @@ export class StackStrikeScene extends Phaser.Scene {
         this.hint = { text: "SLAM: GET OUT OF THE RING", left: 1.2 };
         break;
       case "slam":
+        this.bossFx.slam(event.pos, event.radius);
         this.cameras.main.shake(320, 0.012);
         this.burst(event.pos.x, event.pos.y, 40, 0x6b4a2a, event.radius * 2.2, 0.5);
         this.buzz(140);
         break;
       case "bossdown":
+        this.bossFx.down(event.pos);
         this.burst(event.pos.x, event.pos.y, 90, 0xb0262d, 560, 0.9);
         this.addSplat(event.pos.x, event.pos.y, 70, 0x8f1d22, 0.4, 16);
         this.cameras.main.flash(300, 255, 235, 200);
@@ -1174,6 +1230,54 @@ export class StackStrikeScene extends Phaser.Scene {
     }
     for (const splat of this.splats) splat.life -= frame;
     this.splats = this.splats.filter((splat) => splat.life > 0);
+  }
+
+  /** Blood thrown along the way a blow was heading. */
+  private sprayAt(at: Point, angle: number, count: number, color: number, speed: number, life: number): void {
+    const flecks = spray(angle, this.lowQuality ? Math.ceil(count / 2) : count, speed, Math.random);
+    for (const fleck of flecks) this.addParticle({ x: at.x, y: at.y, vx: fleck.vx, vy: fleck.vy, life, max: life, color, size: fleck.size });
+  }
+
+  /** Adds one particle, dropping the oldest when there are too many. */
+  private addParticle(particle: (typeof this.particles)[number]): void {
+    this.particles.push(particle);
+    const cap = this.lowQuality ? 120 : 400;
+    if (this.particles.length > cap) this.particles.splice(0, this.particles.length - cap);
+  }
+
+  /** Leave the body where it fell: the picture it died in, tipping over about its feet. */
+  private dropCorpse(id: number, defId: string, pos: Point, angle: number | undefined): void {
+    const sprite = this.enemySprites.get(id);
+    if (!sprite) return;
+    const body = sprite.body;
+    const frameName = Number(body.frame.name);
+    const scale = LOOKS[defId]?.scale ?? PEOPLE_SCALE;
+    const feet = FEET * (scale / PEOPLE_SCALE);
+    const image = this.add
+      .image(pos.x, pos.y + feet, body.texture.key, frameName)
+      .setOrigin(BODY_ORIGIN.x, BODY_ORIGIN.y + FEET / PEOPLE_SCALE / FRAME)
+      .setScale(scale)
+      .setTint(0x8a8a8a)
+      .setDepth(pos.y + feet - 30);
+    this.worldLayer.add(image);
+    this.corpses.push({ image, age: 0, side: fallSide(angle, id) });
+    const cap = this.lowQuality ? CORPSE_CAP.low : CORPSE_CAP.normal;
+    while (this.corpses.length > cap) this.corpses.shift()?.image.destroy();
+  }
+
+  private updateCorpses(dt: number): void {
+    for (const corpse of this.corpses) {
+      corpse.age += dt;
+      const pose = corpsePose(corpse.age, corpse.side);
+      corpse.image.setRotation(pose.tilt).setAlpha(pose.alpha);
+    }
+    this.corpses = this.corpses.filter((corpse) => {
+      if (corpsePose(corpse.age, corpse.side).gone) {
+        corpse.image.destroy();
+        return false;
+      }
+      return true;
+    });
   }
 
   private burst(x: number, y: number, count: number, color: number, speed: number, life: number): void {
@@ -1564,6 +1668,7 @@ export class StackStrikeScene extends Phaser.Scene {
       g.fillCircle(splat.x + splat.r * 0.7, splat.y - splat.r * 0.3, splat.r * 0.45);
       g.fillCircle(splat.x - splat.r * 0.5, splat.y + splat.r * 0.6, splat.r * 0.35);
     }
+    this.bossFx.drawGround(g);
     this.drawPickups(g);
     this.drawFinds(g);
 
@@ -1631,6 +1736,8 @@ export class StackStrikeScene extends Phaser.Scene {
         fx.fillRect(x - w / 2, top + 1, w * (enemy.health / enemy.maxHealth), 4);
       }
     }
+    this.bossFx.drawOver(fx, this.sim.enemies, enemyDef);
+    this.personFx.drawOver(fx, this.sim.enemies, enemyDef, this.sim.player);
   }
 
   /** The power-ups on the ground, each in its own colour with a ring for how long it has left. */
@@ -1823,14 +1930,21 @@ export class StackStrikeScene extends Phaser.Scene {
     shadows.clear();
     shadows.fillStyle(0x000000, 0.3);
 
-    const moved = this.strideAt ? Math.hypot(player.pos.x - this.strideAt.x, player.pos.y - this.strideAt.y) : 0;
+    const stepX = this.strideAt ? player.pos.x - this.strideAt.x : 0;
+    const stepY = this.strideAt ? player.pos.y - this.strideAt.y : 0;
+    const moved = Math.hypot(stepX, stepY);
     this.strideAt = { x: player.pos.x, y: player.pos.y };
+    const walkedBefore = this.playerWalked;
     this.playerWalked += moved;
+    // Dust off a boot on each step.
+    if (moved > 0.2 && stridesCrossed(walkedBefore, this.playerWalked, STRIDE_PER_FRAME) > 0) this.personFx.footDust({ x: player.pos.x, y: player.pos.y + FEET - 2 }, Math.atan2(stepY, stepX));
+    const look = this.personFx.playerLook(player, this.playerWalked);
     const depth = player.pos.y + FEET;
     this.playerSprite
       .setFrame(frameFor(facingFor(player.aim), this.playerWalked, player.moving))
-      .setPosition(player.pos.x, player.pos.y)
-      .setScale(PEOPLE_SCALE)
+      .setPosition(player.pos.x + look.dx, player.pos.y + look.dy)
+      .setScale(PEOPLE_SCALE * look.x, PEOPLE_SCALE * look.y)
+      .setRotation(look.tilt)
       .setDepth(depth);
     if (player.hurt > 0) this.playerSprite.setTintFill(0xff8080);
     else this.playerSprite.clearTint();
@@ -1847,23 +1961,27 @@ export class StackStrikeScene extends Phaser.Scene {
     this.playerGun
       .setTexture(`gun-${gunId}`)
       .setOrigin(art.grip.x / art.w, art.grip.y / art.h)
-      .setPosition(player.pos.x + hand.x, player.pos.y + hand.y)
+      .setPosition(player.pos.x + look.dx + hand.x, player.pos.y + look.dy + hand.y)
       .setRotation(rotation)
       .setScale(GUN_SCALE)
       .setFlipY(Math.cos(player.aim) < 0)
       .setDepth(depth + 0.5);
     const gunTint = currentWeapon(this.sim).look.tint;
-    this.gunFx.place({ x: player.pos.x + hand.x, y: player.pos.y + hand.y }, rotation, Math.cos(player.aim) < 0, gunId);
+    this.gunFx.place({ x: player.pos.x + look.dx + hand.x, y: player.pos.y + look.dy + hand.y }, rotation, Math.cos(player.aim) < 0, gunId);
     if (player.hurt > 0) this.playerGun.setTintFill(0xff8080);
     else if (gunTint !== null) this.playerGun.setTint(gunTint);
     else this.playerGun.clearTint();
     // The fist closes over the grip, so the gun is held and not stuck on.
     this.playerFist
-      .setPosition(player.pos.x + hand.x, player.pos.y + hand.y)
+      .setPosition(player.pos.x + look.dx + hand.x, player.pos.y + look.dy + hand.y)
       .setScale(PEOPLE_SCALE)
       .setDepth(depth + 0.6);
     if (player.hurt > 0) this.playerFist.setTintFill(0xff8080);
     else this.playerFist.clearTint();
+    // The gun is put away for the length of a knife swing, which is drawn in its place.
+    const knifeOut = player.meleeSwing > 0;
+    this.playerGun.setVisible(!knifeOut);
+    this.playerFist.setVisible(!knifeOut);
 
     for (const enemy of enemies) {
       let sprite = this.enemySprites.get(enemy.id);
@@ -1877,12 +1995,22 @@ export class StackStrikeScene extends Phaser.Scene {
       sprite.last = { ...enemy.pos };
       sprite.walked += step;
       const scale = LOOKS[enemy.defId]?.scale ?? PEOPLE_SCALE;
+      const def = enemyDef(enemy.defId);
+      const moving = step > 0.05 && !enemy.breaching;
+      // A hit squashes it for a moment, and the bosses shrug it off.
+      const squash = def.boss ? { x: 1, y: 1 } : hitSquash(enemy.hurt, ENEMY_HURT_FLASH);
+      const pose = this.bossFx.poseFor(enemy, def);
+      const look = blend(this.personFx.zombieLook(enemy, def, sprite.walked, moving, player.pos), { x: pose.x, y: pose.y, dx: pose.dx, dy: pose.dy, tilt: 0, alpha: 1 });
       sprite.body
-        .setFrame(frameFor(facingFor(enemy.facing), sprite.walked, step > 0.05 && !enemy.breaching))
-        .setPosition(enemy.pos.x, enemy.pos.y)
-        .setScale(scale)
+        .setFrame(frameFor(facingFor(enemy.facing), sprite.walked, moving))
+        .setPosition(enemy.pos.x + look.dx, enemy.pos.y + look.dy)
+        .setScale(scale * squash.x * look.x, scale * squash.y * look.y)
+        .setRotation(look.tilt)
+        .setAlpha(look.alpha)
         .setDepth(enemy.pos.y + FEET * (scale / PEOPLE_SCALE));
+      const strikeTint = this.personFx.strikeTint(enemy, def);
       if (enemy.hurt > 0) sprite.body.setTintFill(0xffffff);
+      else if (strikeTint !== null) sprite.body.setTint(strikeTint);
       else if (enemy.act?.mode === "windup") sprite.body.setTint(Math.sin(this.time.now / 45) > 0 ? 0xff3b30 : 0xffd0c8);
       else if (enemy.act?.mode === "roar") sprite.body.setTint(0xffa07a);
       else if (enemy.act?.mode === "dormant") sprite.body.setTint(0x6a4a48);

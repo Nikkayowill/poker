@@ -190,6 +190,15 @@ export function cuesFor(event: SimEvent, ctx: CueContext): Cue[] {
     }
     case "melee":
       return [cue("swap", 0.9, { rate: event.hit ? 0.55 : 0.8 })];
+    case "bitewind": {
+      // A low growl as it rears back: the warning that a bite is coming, before it lands.
+      const h = near(event.pos);
+      if (h.gain < AUDIBLE) return [];
+      return [cue(pick("zombie-groan", ctx.roll()), 0.9 * h.gain, { rate: voiceRate(event.defId) * 0.85 * jitter(ctx.roll, 0.1), pan: h.pan })];
+    }
+    case "bite":
+      // The hurt is the "hit" event that comes with it. A miss is silent.
+      return [];
     case "wall": {
       const h = near(event.pos);
       return h.gain < AUDIBLE ? [] : [cue(pick("ricochet", ctx.roll()), 0.5 * h.gain, { rate: 0.9 + ctx.roll() * 0.25, pan: h.pan })];

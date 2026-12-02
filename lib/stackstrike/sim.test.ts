@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ARENA, BARRELS, BARRICADE, BOSS, ENEMIES, HORDE, LOCKDOWN, MELEE, PACK, PERKS, PICKUPS, PLAIN_LOOK, POINTS, PRECISION, REGEN, SHOP, SPREAD_BLOOM, WEAPONS } from "./content";
-import { activeBarricades, boardsAt, createState, currentWeapon, heldWeapon, interactionFor, NO_INPUT, roomOpen, step, STEP_SECONDS } from "./sim";
-import type { Arena, EnemyState, PlayerInput, SimState } from "./types";
+import { activeBarricades, biteWindup, boardsAt, createState, currentWeapon, heldWeapon, interactionFor, NO_INPUT, roomOpen, step, STEP_SECONDS } from "./sim";
+import type { Arena, EnemyState, PlayerInput, SimEvent, SimState } from "./types";
 import { lineOfSight } from "./geometry";
 import { isHoundRound, roundHealth, roundSize } from "./waves";
 
@@ -55,7 +55,7 @@ function run(state: SimState, seconds: number, input: PlayerInput = NO_INPUT): v
 function zombie(state: SimState, defId: string, x: number, y: number): EnemyState {
   const def = ENEMIES[defId];
   state.wave.breakLeft = 1e9;
-  const enemy: EnemyState = { id: state.nextId++, defId, pos: { x, y }, facing: 0, health: def.health, maxHealth: def.health, cooldown: 0, hurt: 0, stagger: 0 };
+  const enemy: EnemyState = { id: state.nextId++, defId, pos: { x, y }, facing: 0, health: def.health, maxHealth: def.health, cooldown: 0, hurt: 0, stagger: 0, strike: 0 };
   state.enemies.push(enemy);
   return enemy;
 }
@@ -935,6 +935,100 @@ describe("stagger", () => {
   });
 });
 
+describe("a zombie's bite wind-up", () => {
+  /** A zombie touching the player with its bite ready, and a player who cannot be killed by it. */
+  function biterScene(defId = "walker") {
+    const state = createState(340, "vanguard", field({ playerSpawn: { x: 100, y: 500 } }));
+    state.player.health = state.player.maxHealth = 1000;
+    const biter = zombie(state, defId, 100 + state.player.radius + ENEMIES[defId].radius + 2, 500);
+    biter.cooldown = 0;
+    return { state, biter };
+  }
+  /** Runs for `seconds` and gathers every event on the way. */
+  function watch(state: SimState, seconds: number, input: PlayerInput = NO_INPUT): SimEvent[] {
+    const seen: SimEvent[] = [];
+    for (let i = 0; i < Math.round(seconds / STEP_SECONDS); i += 1) {
+      step(state, input);
+      seen.push(...state.events);
+    }
+    return seen;
+  }
+
+  it("rears back first, so nothing lands on the step the bite starts", () => {
+    const { state, biter } = biterScene();
+    step(state, NO_INPUT);
+    expect(biter.strike).toBeGreaterThan(0);
+    expect(state.player.health).toBe(state.player.maxHealth);
+    expect(state.events).toContainEqual(expect.objectContaining({ type: "bitewind", id: biter.id, defId: "walker" }));
+  });
+
+  it("holds the zombie planted while it rears back", () => {
+    const { state, biter } = biterScene();
+    step(state, NO_INPUT);
+    const at = { ...biter.pos };
+    run(state, biteWindup(ENEMIES.walker) / 2);
+    expect(biter.pos).toEqual(at);
+  });
+
+  it("comes down when the wind-up runs out, and says it hurt", () => {
+    const { state, biter } = biterScene();
+    const seen = watch(state, biteWindup(ENEMIES.walker) + 0.1);
+    expect(state.player.health).toBe(state.player.maxHealth - ENEMIES.walker.damage);
+    expect(seen).toContainEqual(expect.objectContaining({ type: "bite", id: biter.id, hit: true }));
+    expect(biter.strike).toBe(0);
+  });
+
+  it("misses when the player has stepped clear before it comes down", () => {
+    const { state, biter } = biterScene();
+    step(state, NO_INPUT);
+    state.player.pos = { x: state.player.pos.x - 60, y: state.player.pos.y };
+    const seen = watch(state, biteWindup(ENEMIES.walker) + 0.1);
+    expect(state.player.health).toBe(state.player.maxHealth);
+    expect(seen).toContainEqual(expect.objectContaining({ type: "bite", id: biter.id, hit: false }));
+  });
+
+  it("still lands on a player who has only just slipped out of reach", () => {
+    const { state } = biterScene();
+    step(state, NO_INPUT);
+    // A little give: a pixel or two does not dodge it.
+    state.player.pos = { x: state.player.pos.x - 2, y: state.player.pos.y };
+    run(state, biteWindup(ENEMIES.walker) + 0.1);
+    expect(state.player.health).toBeLessThan(state.player.maxHealth);
+  });
+
+  it("is lost when the knife staggers the zombie in the middle of it", () => {
+    const { state, biter } = biterScene();
+    biter.health = biter.maxHealth = 1e6;
+    step(state, NO_INPUT);
+    expect(biter.strike).toBeGreaterThan(0);
+    step(state, { ...NO_INPUT, aim: 0, melee: true });
+    expect(biter.stagger).toBeGreaterThan(0);
+    expect(biter.strike).toBe(0);
+    run(state, 0.5);
+    expect(state.damageTaken).toBe(0);
+  });
+
+  it("does not stop a slam or a charge from the boss it is rearing in", () => {
+    const state = createState(341, "vanguard", field({ playerSpawn: { x: 100, y: 500 } }));
+    state.player.health = state.player.maxHealth = 1e9;
+    const boss = zombie(state, "butcher", 100 + state.player.radius + ENEMIES.butcher.radius + 2, 500);
+    boss.act = { mode: "walk", left: 0, nextRoar: 1e9, nextCharge: 1e9, heading: 0, struck: false, phase: 0, nextSlam: 0.1 };
+    boss.cooldown = 0;
+    const seen = watch(state, 1);
+    expect(seen.some((event) => event.type === "slamwind")).toBe(true);
+    expect(boss.strike).toBe(0);
+  });
+
+  it("warns each kind for less than the gap between its bites, so the rate does not change", () => {
+    for (const def of Object.values(ENEMIES)) expect(biteWindup(def), def.id).toBeLessThan(1 / def.fireRate);
+  });
+
+  it("gives the fast ones less warning than the slow ones", () => {
+    expect(biteWindup(ENEMIES.runner)).toBeLessThan(biteWindup(ENEMIES.walker));
+    expect(biteWindup(ENEMIES.butcher)).toBeGreaterThan(biteWindup(ENEMIES.walker));
+  });
+});
+
 describe("a zombie's bite", () => {
   it("takes three swipes to down a player on normal", () => {
     const state = createState(330, "vanguard", field({ playerSpawn: { x: 100, y: 500 } }));
@@ -1614,7 +1708,8 @@ describe("the Foreman and the bus", () => {
     calm(boss);
     boss.pos = { x: 440, y: 600 };
     state.player.health = state.player.maxHealth = 400;
-    run(state, 0.3);
+    // It rears back first, then the bite lands.
+    run(state, foreman.biteWindup! + 0.3);
     expect(state.player.health).toBeLessThanOrEqual(400 - foreman.damage);
   });
 

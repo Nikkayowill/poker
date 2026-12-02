@@ -1,27 +1,25 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Download, Share2, X } from "lucide-react";
+import { Download, EllipsisVertical, PlusSquare, Share, Smartphone, X } from "lucide-react";
 import { useInstallOffer } from "@/components/pwa/use-install-offer";
 import { selectSound, tapSound } from "@/lib/audio/ui-sounds";
 
 const DISMISS_STORAGE_KEY = "river.installPromptDismissedAt";
-// Not gone forever on one tap: a player might dismiss out of reflex the
-// first time and still want the nudge next session.
-const DISMISS_COOLDOWN_MS = 14 * 24 * 60 * 60 * 1000;
+// Short on purpose: this is the app's main ask, so a reflex tap on the X
+// should not hide it for weeks.
+const DISMISS_COOLDOWN_MS = 2 * 24 * 60 * 60 * 1000;
 
 /**
- * A non-intrusive "install to home screen" nudge for the lobby hub.
+ * The "add to home screen" banner at the top of the main menu.
  *
- * The platform detection and the captured `beforeinstallprompt` come from
- * useInstallOffer, shared with the landing page's install panel: the two
- * surfaces must agree about whether the app is already installed, and two
- * copies of that check is how they stop agreeing.
+ * Platform detection and the captured `beforeinstallprompt` come from
+ * useInstallOffer, shared with the sign-in page's one-line footnote.
  *
- * What stays local to this component is what makes it a nudge rather than a
- * destination: the dismissal cooldown, and the rule that Android/desktop
- * show nothing until Chromium actually offers an install. The landing panel
- * does not follow that second rule; see its own header for why.
+ * It shows for anyone playing in a browser tab. iPhone and Android get the
+ * real steps even when the browser has no install button to offer, because
+ * the menu is the one place a player will read them. Desktop only sees it
+ * when Chromium offers a one-click install.
  */
 export function InstallPrompt() {
   const { platform, installed, canPrompt, promptInstall } = useInstallOffer();
@@ -51,32 +49,50 @@ export function InstallPrompt() {
   };
 
   if (installed || withinCooldown || platform === null) return null;
-  const ios = platform === "ios";
-  // Android/desktop Chrome: nothing to show until the browser actually
-  // offers an install, which it withholds until its own engagement
-  // heuristics are met. There's no earlier moment to jump the gun from.
-  if (!ios && !canPrompt) return null;
+  if (platform === "other" && !canPrompt) return null;
 
-  // One line, pinned to the viewport's bottom edge: an icon, a sentence, and
-  // (where the browser can actually install) one action. The paragraph-and-
-  // two-buttons card this replaced said the same thing in five times the
-  // pixels.
   return (
-    <div className="install-strip" role="status" aria-label="Install StackChips">
-      <span className="install-strip-icon" aria-hidden="true">
-        {ios ? <Share2 size={14} /> : <Download size={14} />}
+    <section className="install-banner" aria-label="Add StackChips to your home screen">
+      <span className="install-banner-icon" aria-hidden="true">
+        <Smartphone size={26} />
       </span>
-      <span className="install-strip-copy">
-        {ios ? "Tap Share then Add to Home Screen." : "Add StackChips to your Home Screen."}
-      </span>
-      {!ios && (
-        <button type="button" className="install-strip-action" onClick={() => { selectSound(); void install(); }}>
-          Install App
-        </button>
-      )}
-      <button type="button" className="install-strip-dismiss" aria-label="Dismiss" onClick={() => { tapSound(); dismiss(); }}>
-        <X size={14} aria-hidden="true" />
+      <div className="install-banner-body">
+        <h2 className="install-banner-title">Add StackChips to your home screen</h2>
+        <p className="install-banner-copy">
+          Play it like a real app. Full screen, no browser bars, one tap to open.
+        </p>
+        {canPrompt ? (
+          <button
+            type="button"
+            className="install-banner-action"
+            onClick={() => { selectSound(); void install(); }}
+          >
+            <Download size={16} aria-hidden="true" /> Install App
+          </button>
+        ) : (
+          <ol className="install-banner-steps">
+            {platform === "ios" ? (
+              <>
+                <li><Share size={15} aria-hidden="true" /> Tap <b>Share</b> in Safari</li>
+                <li><PlusSquare size={15} aria-hidden="true" /> Choose <b>Add to Home Screen</b></li>
+              </>
+            ) : (
+              <>
+                <li><EllipsisVertical size={15} aria-hidden="true" /> Open the browser <b>menu</b></li>
+                <li><PlusSquare size={15} aria-hidden="true" /> Choose <b>Add to Home screen</b></li>
+              </>
+            )}
+          </ol>
+        )}
+      </div>
+      <button
+        type="button"
+        className="install-banner-dismiss"
+        aria-label="Hide for now"
+        onClick={() => { tapSound(); dismiss(); }}
+      >
+        <X size={16} aria-hidden="true" />
       </button>
-    </div>
+    </section>
   );
 }

@@ -2,9 +2,7 @@
    existing header, with a tab bar at the bottom.
 
    The tab bar is plain, static CSS for its own layout: `position: fixed`, a
-   z-index, and `--safe-bottom` padding -- the exact same three ingredients
-   `.install-strip` (13-status.css) already uses for its own fixed bottom
-   bar. An earlier version of this file chased a supposed WKWebView
+   z-index, and `--safe-bottom` padding. An earlier version of this file chased a supposed WKWebView
    "safe-area-inset-bottom hasn't settled yet" cold-launch bug through five
    rounds of `useEffect` reflow-forcing and `visualViewport` listeners (see
    this file's and mobile-shell.tsx's own git history, 2026-08-28), then
@@ -129,9 +127,8 @@
     flex-grow: 1;
     min-height: 0;
     /* The tab bar's total footprint -- its 58px pill plus the gap it floats
-       above the safe area -- named once so the bar itself, the panes that
-       must not scroll content under it, and the install nudge that sits
-       just above it all agree on the same number. */
+       above the safe area -- named once so the bar itself and the panes that
+       must not scroll content under it agree on the same number. */
     --mshell-nav-h: calc(58px + max(var(--safe-bottom), 20px));
   }
 
@@ -183,18 +180,6 @@
      the hero is crushed to a sliver by the content below it. */
   .mshell-pane > * {
     flex-shrink: 0;
-  }
-
-  /* The PWA nudge pins itself to the viewport's bottom edge (13-status.css).
-     Inside the shell it cannot reach the viewport at all: `.mshell-track` is
-     transformed, and a transformed ancestor becomes the containing block for
-     `position: fixed` descendants. So `bottom` here resolves against the
-     swipe area, not the screen -- offset by the tab bar's own height so it
-     still rests on top of the bar rather than under it. Its safe-area padding
-     comes off with it; the bar underneath already covers that strip. */
-  .lobby-shell .install-strip {
-    bottom: var(--mshell-nav-h);
-    padding-bottom: 10px;
   }
 
   /* A pane that is not the current one must not be reachable by a screen
@@ -684,9 +669,8 @@
      own `100dvh` calc, for the same reason the flush bar was: a bar whose
      position is derived from a viewport-unit height moves whenever that unit
      is re-resolved, and pinning to the viewport sidesteps the question.
-     `.mshell-pane`'s bottom padding and `.install-strip`'s offset both key
-     off `--mshell-nav-h` (declared on `.mshell`) to clear the pill's
-     footprint.
+     `.mshell-pane`'s bottom padding keys off `--mshell-nav-h` (declared on
+     `.mshell`) to clear the pill's footprint.
 
      No JS anywhere in this rule or the ones below it -- `--safe-bottom` is
      read live, same as every other fixed bottom layer in this app. See the

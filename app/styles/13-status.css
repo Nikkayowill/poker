@@ -148,73 +148,116 @@
   .save-progress-actions button { min-height: 32px; }
 }
 
-/* The install nudge, as a single line pinned to the viewport's bottom edge.
-   No card, no border: a blurred obsidian strip whose shadow separates it
-   from the lobby scrolling underneath. components/install-prompt.tsx. */
-.install-strip {
-  position: fixed;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  z-index: var(--z-toast);
+/* The install banner at the top of the main menu. In the page flow so it
+   scrolls with the menu, and the loudest thing on the screen on purpose: a
+   gold line and glow rather than a fill, matching the first-run strip's
+   accent-over-fill rule. components/install-prompt.tsx. */
+.install-banner {
+  position: relative;
   display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px max(16px, var(--safe-right)) calc(10px + var(--safe-bottom)) max(16px, var(--safe-left));
-  background: rgba(10, 10, 11, .84);
-  backdrop-filter: blur(14px) saturate(120%);
-  -webkit-backdrop-filter: blur(14px) saturate(120%);
-  box-shadow: 0 -14px 40px rgba(0, 0, 0, .45);
+  align-items: flex-start;
+  gap: 14px;
+  margin-bottom: clamp(14px, 2vw, 20px);
+  padding: 16px 44px 16px 16px;
+  border-radius: var(--radius-card);
+  background:
+    linear-gradient(100deg, rgba(255, 210, 63, .16), rgba(255, 210, 63, 0) 62%),
+    var(--brand-surface-2);
+  box-shadow: inset 0 0 0 1px rgba(255, 210, 63, .5), 0 0 28px -6px rgba(255, 210, 63, .45);
 }
 
-.install-strip-icon {
+.install-banner-icon {
   display: grid;
   place-items: center;
   flex: 0 0 auto;
-  color: var(--brand-gold-light);
+  width: 48px;
+  height: 48px;
+  color: #1c1305;
+  border-radius: var(--radius-control);
+  background: linear-gradient(152deg, var(--brand-gold-light), var(--brand-gold));
 }
 
-.install-strip-copy {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
+.install-banner-body { flex: 1; min-width: 0; }
+
+.install-banner-title {
+  margin: 0;
+  color: #fff;
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1.25;
+}
+
+.install-banner-copy {
+  margin: 4px 0 0;
   color: #cfc7de;
   font-size: 13px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.45;
 }
 
-.install-strip-action {
-  flex: 0 0 auto;
-  padding: 7px 14px;
+.install-banner-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 42px;
+  margin-top: 12px;
+  padding: 0 18px;
   color: #1c1305;
   border: 0;
-  border-radius: 2px;
+  border-radius: var(--radius-control);
   background: linear-gradient(152deg, var(--brand-gold-light), var(--brand-gold));
-  font-size: 12px;
-  font-weight: 750;
+  font-size: 14px;
+  font-weight: 800;
   cursor: pointer;
-  white-space: nowrap;
   transition: filter var(--duration-base) ease;
 }
-.install-strip-action:hover { filter: brightness(1.07); }
-.install-strip-action:focus-visible { outline: 0; box-shadow: var(--brand-focus); }
+.install-banner-action:hover { filter: brightness(1.07); }
+.install-banner-action:focus-visible { outline: 0; box-shadow: var(--brand-focus); }
 
-.install-strip-dismiss {
+.install-banner-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.install-banner-steps li {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 12px;
+  color: #ece7f7;
+  border-radius: var(--radius-control);
+  background: rgba(0, 0, 0, .28);
+  font-size: 13px;
+}
+.install-banner-steps li svg { flex-shrink: 0; color: var(--brand-gold-light); }
+.install-banner-steps b { color: #fff; font-weight: 750; }
+
+.install-banner-dismiss {
+  position: absolute;
+  top: 8px;
+  right: 8px;
   display: grid;
   place-items: center;
-  flex: 0 0 auto;
-  width: 28px;
-  height: 28px;
-  color: #78877f;
+  width: 32px;
+  height: 32px;
+  color: #93a1bb;
   border: 0;
-  border-radius: 2px;
+  border-radius: var(--radius-control);
   background: transparent;
   cursor: pointer;
   transition: color var(--duration-base) ease;
 }
-.install-strip-dismiss:hover { color: #ece7f7; }
-.install-strip-dismiss:focus-visible { outline: 0; box-shadow: var(--brand-focus); }
+.install-banner-dismiss:hover { color: #ece7f7; }
+.install-banner-dismiss:focus-visible { outline: 0; box-shadow: var(--brand-focus); }
+
+@media (max-width: 480px) {
+  .install-banner { gap: 12px; padding: 14px 40px 14px 14px; }
+  .install-banner-icon { width: 40px; height: 40px; }
+  .install-banner-title { font-size: 16px; }
+  .install-banner-steps { flex-direction: column; align-items: flex-start; }
+}
 
 .admin-shell {
   min-height: 100svh;

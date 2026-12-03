@@ -713,7 +713,7 @@ test("phone landscape: the next wave walks in when the rest is over", async ({ b
   await context.close();
 });
 
-test("phone: the canvas is drawn at the screen's pixel density", async ({ browser }) => {
+test("phone: the canvas is drawn at the screen's pixel density, held to 1.5x to save the battery", async ({ browser }) => {
   const context = await browser.newContext({ ...PHONE, deviceScaleFactor: 2 });
   const page = await context.newPage();
   await openOnPhone(page);
@@ -723,8 +723,8 @@ test("phone: the canvas is drawn at the screen's pixel density", async ({ browse
     const box = el.getBoundingClientRect();
     return { width: el.width, height: el.height, cssWidth: box.width, cssHeight: box.height };
   });
-  expect(canvas.width).toBe(844 * 2);
-  expect(canvas.height).toBe(390 * 2);
+  expect(canvas.width).toBe(844 * 1.5);
+  expect(canvas.height).toBe(390 * 1.5);
   expect(Math.round(canvas.cssWidth)).toBe(844);
   expect(Math.round(canvas.cssHeight)).toBe(390);
   await context.close();

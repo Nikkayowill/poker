@@ -44,6 +44,7 @@ export const LOOKS: Record<string, LookDefinition> = {
   walker: { sheets: ["walker-0", "walker-1", "walker-2", "walker-3"], scale: PEOPLE_SCALE },
   runner: { sheets: ["runner-0", "runner-1"], scale: PEOPLE_SCALE * 0.95 },
   bloater: { sheets: ["bloater"], scale: PEOPLE_SCALE * 1.3 },
+  spitter: { sheets: ["walker-0", "walker-2"], scale: PEOPLE_SCALE * 0.97 },
   armored: { sheets: ["riot"], scale: PEOPLE_SCALE * 1.12 },
   // The boss wears the riot zombie's sheet, twice the size and red in the scene.
   foreman: { sheets: ["riot"], scale: PEOPLE_SCALE * 1.8 },

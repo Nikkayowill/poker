@@ -104,6 +104,7 @@ const SHAMBLE: Record<string, { sway: number; bob: number }> = {
   runner: { sway: 0.03, bob: 1.2 },
   bloater: { sway: 0.07, bob: 0.6 },
   armored: { sway: 0.025, bob: 0.5 },
+  spitter: { sway: 0.04, bob: 0.9 },
 };
 const NO_SHAMBLE = { sway: 0, bob: 0 };
 

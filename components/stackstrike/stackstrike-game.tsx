@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { StackDeadLogo } from "@/components/brand/stackdead-logo";
 import { HUD_FONT, loadHudFont } from "./hud-style";
 import { LoadingScreen } from "./loading-screen";
+import { MEDALS } from "@/lib/stackstrike/medals";
 import { loadProgress, NEW_PROGRESS, type Progress } from "@/lib/stackstrike/progress";
 import type { Insets, StackStrikeScene } from "./stackstrike-scene";
 
@@ -24,7 +25,9 @@ import type { Insets, StackStrikeScene } from "./stackstrike-scene";
  * other page's bundle.
  */
 
+/** A phone draws at 1.5x: about 40% fewer pixels than 2x, which is most of the battery a frame costs. A desktop keeps 2x. */
 const MAX_PIXEL_RATIO = 2;
+const PHONE_PIXEL_RATIO = 1.5;
 
 const MUTE_KEY = "stackstrike:muted";
 
@@ -38,7 +41,8 @@ function rememberedMuted(): boolean {
 }
 
 function pixelRatio(): number {
-  return Math.min(MAX_PIXEL_RATIO, window.devicePixelRatio || 1);
+  const phone = window.matchMedia?.("(pointer: coarse)").matches ?? false;
+  return Math.min(phone ? PHONE_PIXEL_RATIO : MAX_PIXEL_RATIO, window.devicePixelRatio || 1);
 }
 
 /** A media query as live state. null on the server, where there is no screen to ask. */
@@ -329,14 +333,14 @@ export function StackStrikeGame() {
 }
 
 const HOW_TO_TOUCH = [
-  "Left thumb moves. Touch the middle or right of the screen to shoot there. Hold to keep firing and slide to turn. A touch on a zombie locks on to it.",
+  "Left thumb moves. Touch the middle or right of the screen to shoot there. Hold to keep firing and slide to turn. A touch on a zombie locks on to it. The grenade button under the reload button lobs a frag: it goes off after a moment, so throw and run.",
   "Zombies come into the yard and tear the boards off the windows. Stand at a window and hold USE to put the boards back: 10 points each.",
   "Points buy things. Walk up to a gun on the wall and tap USE to buy it (or its ammo). The boarded door opens the east room. You carry two guns.",
   "Zombies drop power-ups that only sit for a while. Walk over them: Insta-Kill, Double Points, Max Ammo, Carpenter (fixes every window) and Kaboom (kills them all).",
   "Hold out as many rounds as you can. Your health comes back if you stay out of reach.",
 ];
 const HOW_TO_DESKTOP = [
-  "WASD moves, the mouse aims, click fires (hold for automatic guns), R reloads, V knifes, 1-2 or the wheel swaps guns.",
+  "WASD moves, the mouse aims, click fires (hold for automatic guns), R reloads, V knifes, G throws a frag, 1-2 or the wheel swaps guns.",
   "Zombies come into the yard and tear the boards off the windows. Stand at a window and hold E to put the boards back: 10 points each.",
   "Points buy things. Walk up to a gun on the wall and press E to buy it (or its ammo). The boarded door opens the east room. You carry two guns.",
   "Zombies drop power-ups that only sit for a while. Walk over them: Insta-Kill, Double Points, Max Ammo, Carpenter (fixes every window) and Kaboom (kills them all).",
@@ -425,7 +429,7 @@ function TitleScreen({ touch, progress, onPlay }: { touch: boolean; progress: Pr
         <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "clamp(4px, 1.4vh, 10px)" }}>
           {progress.runs > 0 && (
             <div data-testid="stackstrike-best" style={{ fontSize: 12, fontWeight: 700, letterSpacing: "0.04em", color: "#d6dce6", textShadow: "0 1px 4px rgba(0,0,0,.9)" }}>
-              Best: round {progress.bestWave} · {progress.bestScore.toLocaleString("en-US")} pts{progress.escapes > 0 ? ` · got out ${progress.escapes}×` : ""}
+              Best: round {progress.bestWave} · {progress.bestScore.toLocaleString("en-US")} pts{progress.escapes > 0 ? ` · got out ${progress.escapes}×` : ""}{progress.medals.length > 0 ? ` · ${progress.medals.length}/${MEDALS.length} medals` : ""}
             </div>
           )}
           <button

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { HORDE } from "./content";
-import { isHoundRound, roundHealth, roundSize, spawnInterval, waveMix, waveQueue } from "./waves";
+import { ENEMIES, HORDE, OPERATORS, PACE } from "./content";
+import { isHoundRound, paceJitter, roundHealth, roundPace, roundSize, spawnInterval, waveMix, waveQueue } from "./waves";
 
 describe("round health", () => {
   it("gives a walker 100 in round 1, 45 more each round to round 9, then 12% more each round", () => {
@@ -37,12 +37,14 @@ describe("round size", () => {
 
 describe("what comes in", () => {
   it("is all walkers at first, then runners from round 3, bloaters from 4 and riot zombies from 8", () => {
-    expect(waveMix(1)).toEqual({ walker: 6, runner: 0, bloater: 0, armored: 0 });
+    expect(waveMix(1)).toEqual({ walker: 6, runner: 0, bloater: 0, armored: 0, spitter: 0 });
     expect(waveMix(3).runner).toBeGreaterThan(0);
     expect(waveMix(3).bloater).toBe(0);
     expect(waveMix(4).bloater).toBeGreaterThan(0);
     expect(waveMix(7).armored).toBe(0);
     expect(waveMix(8).armored).toBeGreaterThan(0);
+    expect(waveMix(5).spitter).toBe(0);
+    expect(waveMix(6).spitter).toBeGreaterThan(0);
   });
 
   it("makes every fifth round a hound round of nothing but sprinters", () => {
@@ -65,11 +67,11 @@ describe("the pace", () => {
 
 describe("the queue", () => {
   it("holds exactly the mix, shuffled", () => {
-    for (const wave of [1, 4, 8, 10]) {
+    for (const wave of [1, 4, 8, 10, 12]) {
       const mix = waveMix(wave);
       const queue = waveQueue(wave, () => 0.37);
-      expect(queue).toHaveLength(mix.walker + mix.runner + mix.bloater + mix.armored);
-      for (const kind of ["walker", "runner", "bloater", "armored"] as const) expect(queue.filter((entry) => entry === kind)).toHaveLength(mix[kind]);
+      expect(queue).toHaveLength(mix.walker + mix.runner + mix.bloater + mix.armored + mix.spitter);
+      for (const kind of ["walker", "runner", "bloater", "armored", "spitter"] as const) expect(queue.filter((entry) => entry === kind)).toHaveLength(mix[kind]);
     }
   });
 
@@ -81,5 +83,27 @@ describe("the queue", () => {
     };
     const queue = waveQueue(8, roll);
     expect(queue.slice(0, 10).some((kind) => kind !== queue[0])).toBe(true);
+  });
+});
+
+describe("the pace of the dead", () => {
+  it("is flat early, climbs a little each round and stops at the cap", () => {
+    expect(roundPace(1)).toBe(1);
+    expect(roundPace(PACE.rampStart)).toBe(1);
+    expect(roundPace(PACE.rampStart + 2)).toBeCloseTo(1 + 2 * PACE.rampPerRound);
+    expect(roundPace(200)).toBeCloseTo(1 + PACE.rampCap);
+  });
+
+  it("never lets even the fastest zombie catch a walking player", () => {
+    const fastest = Math.max(...Object.values(ENEMIES).filter((def) => !def.boss).map((def) => def.moveSpeed));
+    expect(fastest * roundPace(200) * (1 + PACE.jitter)).toBeLessThan(OPERATORS.vanguard.moveSpeed);
+  });
+
+  it("gives each zombie a fixed share either side of its kind, and spreads a crowd out", () => {
+    const paces = Array.from({ length: 200 }, (_, id) => paceJitter(id + 1));
+    expect(Math.min(...paces)).toBeGreaterThanOrEqual(1 - PACE.jitter - 1e-9);
+    expect(Math.max(...paces)).toBeLessThanOrEqual(1 + PACE.jitter + 1e-9);
+    expect(paceJitter(7)).toBe(paceJitter(7));
+    expect(new Set(paces.map((pace) => pace.toFixed(3))).size).toBeGreaterThan(50);
   });
 });

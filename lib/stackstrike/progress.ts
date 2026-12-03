@@ -1,3 +1,4 @@
+import { earnedMedals, mergeMedals } from "./medals";
 import type { SimState } from "./types";
 
 /**
@@ -12,9 +13,11 @@ export interface Progress {
   bestScore: number;
   /** Runs that ended on the bus rather than in the dirt. */
   escapes: number;
+  /** Ids of the medals ever earned, in the order they came. */
+  medals: string[];
 }
 
-export const NEW_PROGRESS: Progress = { runs: 0, bestWave: 0, bestScore: 0, escapes: 0 };
+export const NEW_PROGRESS: Progress = { runs: 0, bestWave: 0, bestScore: 0, escapes: 0, medals: [] };
 
 export interface RunResult {
   progress: Progress;
@@ -30,6 +33,7 @@ export function applyRun(progress: Progress, state: SimState): RunResult {
     bestWave: Math.max(progress.bestWave, state.wave.number),
     bestScore: Math.max(progress.bestScore, state.score),
     escapes: progress.escapes + (state.status === "won" ? 1 : 0),
+    medals: mergeMedals(progress.medals, earnedMedals(state)),
   };
   return {
     progress: next,
@@ -48,13 +52,14 @@ function count(value: unknown): number {
 export function loadProgress(storage: Pick<Storage, "getItem"> | null = safeStorage()): Progress {
   try {
     const raw = storage?.getItem(STORAGE_KEY);
-    if (!raw) return { ...NEW_PROGRESS };
+    if (!raw) return { ...NEW_PROGRESS, medals: [] };
     const data: unknown = JSON.parse(raw);
-    if (typeof data !== "object" || data === null) return { ...NEW_PROGRESS };
+    if (typeof data !== "object" || data === null) return { ...NEW_PROGRESS, medals: [] };
     const record = data as Record<string, unknown>;
-    return { runs: count(record.runs), bestWave: count(record.bestWave), bestScore: count(record.bestScore), escapes: count(record.escapes) };
+    const medals = Array.isArray(record.medals) ? record.medals.filter((id): id is string => typeof id === "string") : [];
+    return { runs: count(record.runs), bestWave: count(record.bestWave), bestScore: count(record.bestScore), escapes: count(record.escapes), medals: mergeMedals([], medals) };
   } catch {
-    return { ...NEW_PROGRESS };
+    return { ...NEW_PROGRESS, medals: [] };
   }
 }
 

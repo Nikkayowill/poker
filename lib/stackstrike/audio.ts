@@ -133,7 +133,7 @@ export const PAIN_CHANCE = 0.3;
 export const PAIN_CHANCE_PRECISE = 0.6;
 
 /** A zombie's voice is pitched by its size: a bloater is a low gurgle, a runner a higher rasp. */
-const VOICE_RATE: Record<string, number> = { walker: 1, runner: 1.22, bloater: 0.72, armored: 0.85, foreman: 0.55, butcher: 0.6, drover: 0.9 };
+const VOICE_RATE: Record<string, number> = { walker: 1, runner: 1.22, bloater: 0.72, spitter: 1.1, armored: 0.85, foreman: 0.55, butcher: 0.6, drover: 0.9 };
 
 export function voiceRate(defId: string): number {
   return VOICE_RATE[defId] ?? 1;
@@ -232,6 +232,21 @@ export function cuesFor(event: SimEvent, ctx: CueContext): Cue[] {
       const group: SoundGroup = voice.lean < 0.5 ? "zombie-snarl" : "zombie-groan";
       return [cue(pick(group, ownRoll(voice.lean, ctx.roll)), 0.9 * h.gain, { rate: voiceRate(event.defId) * voice.pitch * 0.9 * jitter(ctx.roll, 0.08), pan: h.pan })];
     }
+    case "spitwind": {
+      // A wet gurgle as it winds up, the same warning a bite gets.
+      const h = near(event.pos);
+      if (h.gain < AUDIBLE) return [];
+      const voice = voiceOf(event.id);
+      return [cue(pick("zombie-groan", ownRoll(voice.lean, ctx.roll)), 0.8 * h.gain, { rate: voiceRate("spitter") * voice.pitch * 1.15, pan: h.pan })];
+    }
+    case "spit": {
+      const h = near(event.pos);
+      return h.gain < AUDIBLE ? [] : [cue(pick("gore", ctx.roll()), 0.6 * h.gain, { rate: 1.5 + ctx.roll() * 0.2, pan: h.pan })];
+    }
+    case "spitburst": {
+      const h = near(event.pos);
+      return h.gain < AUDIBLE ? [] : [cue(pick("gore", ctx.roll()), (event.hit ? 0.5 : 0.35) * h.gain, { rate: event.hit ? 1.1 : 1.35, pan: h.pan })];
+    }
     case "bite":
       // The hurt is the "hit" event that comes with it. A miss is silent.
       return [];
@@ -326,6 +341,14 @@ export function cuesFor(event: SimEvent, ctx: CueContext): Cue[] {
       // Heard from where it went off, and always at least faintly: a blast is felt through the floor.
       const h = near(event.pos);
       return [cue(pick("shot-shotgun", ctx.roll()), Math.max(0.35, 0.95 * h.gain), { rate: 0.62, pan: h.pan })];
+    }
+    case "throw":
+      // The pin and the lob.
+      return [cue("swap", 0.7, { rate: 1.5 }), cue(pick("knife-swing", ctx.roll()), 0.55, { rate: 0.7, delay: 0.08 })];
+    case "blast": {
+      // A frag is a bigger bang than a barrel: it is heard across the farm, with the yard answering.
+      const h = near(event.pos);
+      return [cue(pick("shot-shotgun", ctx.roll()), Math.max(0.4, h.gain), { rate: 0.5, pan: h.pan }), cue("tail-shotgun", Math.max(0.3, 0.8 * h.gain), { delay: 0.05, pan: h.pan })];
     }
     case "burst": {
       const h = near(event.pos);

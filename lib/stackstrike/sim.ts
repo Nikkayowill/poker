@@ -1,5 +1,5 @@
 import { mulberry32Step } from "@/lib/seeded-random";
-import { ARENA, BARRELS, BARRICADE, BITE, BOSS, ENEMIES, HORDE, LOCKDOWN, MELEE, OPERATORS, PACK, PERKS, PICKUPS, POINTS, PRECISION, REGEN, SHOP, SPREAD_BLOOM, WEAPONS } from "./content";
+import { ARENA, BARRELS, BARRICADE, BITE, BOSS, ENEMIES, GRENADES, HORDE, LOCKDOWN, MELEE, OPERATORS, PACK, PERKS, PICKUPS, POINTS, PRECISION, REGEN, SHOP, SPREAD_BLOOM, WEAPONS } from "./content";
 import { buildFlow, flowDirection, type FlowField } from "./flow";
 import {
   distance,
@@ -18,9 +18,13 @@ import type {
   BossTraits,
   EnemyDefinition,
   EnemyState,
+  GrenadeState,
   GuardianPlace,
+  SpitState,
+  SpitTraits,
   HeldWeapon,
   KillHow,
+  LoreLog,
   PickupKind,
   PlayerInput,
   Rect,
@@ -31,7 +35,7 @@ import type {
   WeaponDefinition,
 } from "./types";
 import { weaponAt } from "./weapons";
-import { isHoundRound, roundHealth, spawnInterval, waveQueue } from "./waves";
+import { isHoundRound, paceJitter, roundHealth, roundPace, spawnInterval, waveQueue } from "./waves";
 
 /**
  * The whole fight, with no Phaser in it, so it can be tested and later
@@ -133,15 +137,20 @@ export function createState(
       sinceHurt: 99,
       meleeCooldown: 0,
       meleeSwing: 0,
+      grenades: GRENADES.start,
+      grenadeCooldown: 0,
       moving: false,
     },
     enemies: [],
     projectiles: [],
+    grenades: [],
+    spits: [],
     pickups: [],
     barrels: (arena.barrels ?? []).map((pos, home) => ({ id: home + 1, home, pos: { ...pos }, health: BARRELS.health })),
     events: [],
     score: 0,
     kills: 0,
+    stats: { meleeKills: 0, precisionKills: 0, blastKills: 0, spitterKills: 0, flawlessStreak: 0, bestFlawless: 0, damageAtRoundStart: 0, packed: false },
     shotsFired: 0,
     shotsHit: 0,
     damageTaken: 0,
@@ -210,6 +219,8 @@ export function step(state: SimState, input: PlayerInput, dt: number = STEP_SECO
   updateWaves(state, dt);
   updateEnemies(state, dt);
   updateProjectiles(state, dt);
+  updateGrenades(state, dt);
+  updateSpits(state, dt);
   updatePickups(state, dt);
   updateLockdown(state, dt);
 }
@@ -226,6 +237,7 @@ function updatePlayer(state: SimState, input: PlayerInput, dt: number, solids: W
   player.sinceHurt += dt;
   player.meleeCooldown = Math.max(0, player.meleeCooldown - dt);
   player.meleeSwing = Math.max(0, player.meleeSwing - dt);
+  player.grenadeCooldown = Math.max(0, player.grenadeCooldown - dt);
   state.instaLeft = Math.max(0, state.instaLeft - dt);
   state.doubleLeft = Math.max(0, state.doubleLeft - dt);
   // Out of reach of the zombies for a few seconds and the wounds close up.
@@ -254,6 +266,7 @@ function updatePlayer(state: SimState, input: PlayerInput, dt: number, solids: W
 
   interactWithNearby(state, input.interact, dt);
   if (input.melee && player.meleeCooldown <= 0) swingKnife(state);
+  if (input.grenade && player.grenadeCooldown <= 0 && player.grenades > 0) throwGrenade(state);
 
   const weapon = currentWeapon(state);
   const index = player.weaponIndex;
@@ -506,7 +519,8 @@ export function interactionFor(state: SimState): Interaction | null {
     const away = distance(player.pos, machine.pos);
     if (away > SHOP.reach) continue;
     const perk = PERKS[machine.perk];
-    consider(away, state.power ? { kind: "perk", id: machine.id, label: perk.name, cost: perk.cost, affordable: state.points >= perk.cost, pos: machine.pos } : deadMachine("perk", machine.id, machine.pos));
+    const price = state.power ? perk.cost : perk.earlyCost ?? perk.cost;
+    consider(away, state.power || perk.earlyCost !== undefined ? { kind: "perk", id: machine.id, label: perk.name, cost: price, affordable: state.points >= price, pos: machine.pos } : deadMachine("perk", machine.id, machine.pos));
   }
   for (const log of arena.logs ?? []) {
     if (!roomOpen(state, log.room)) continue;
@@ -645,6 +659,16 @@ function readLog(state: SimState, id: string): void {
   state.events.push({ type: "log", id: log.id, title: log.title, text: log.text, first });
 }
 
+/** The notes and tapes picked up so far, in the order they were found, with their full text. */
+export function collectedLogs(state: SimState): LoreLog[] {
+  const found: LoreLog[] = [];
+  for (const id of state.logs) {
+    const log = (state.arena.logs ?? []).find((entry) => entry.id === id);
+    if (log) found.push(log);
+  }
+  return found;
+}
+
 function takeFuse(state: SimState, id: string, at: Vec): void {
   const egg = state.arena.egg;
   if (!egg || state.egg.fuses.includes(id)) return;
@@ -776,6 +800,7 @@ function packHeldGun(state: SimState, at: Vec): void {
   const player = state.player;
   const slot = player.weaponIndex;
   player.tiers[slot] = 1;
+  state.stats.packed = true;
   const held = heldWeapon(state, slot);
   player.ammo[slot] = held.magazineSize;
   player.reserve[slot] = held.reserve;
@@ -808,6 +833,7 @@ function refillAmmo(state: SimState): void {
     player.reserve[index] = weapon.reserve;
   });
   player.reloadLeft = 0;
+  player.grenades = GRENADES.carry;
 }
 
 /* ------------------------------------------------------------------ waves */
@@ -831,7 +857,16 @@ function updateWaves(state: SimState, dt: number): void {
     return;
   }
   if (state.enemies.every(isDormant)) {
-    state.events.push({ type: "waveclear", number: wave.number });
+    const stats = state.stats;
+    let flawless: number | undefined;
+    if (state.damageTaken === stats.damageAtRoundStart) {
+      stats.flawlessStreak += 1;
+      stats.bestFlawless = Math.max(stats.bestFlawless, stats.flawlessStreak);
+      flawless = awardPoints(state, POINTS.flawless + POINTS.flawlessStep * Math.min(POINTS.flawlessCap, stats.flawlessStreak - 1));
+    } else {
+      stats.flawlessStreak = 0;
+    }
+    state.events.push({ type: "waveclear", number: wave.number, flawless });
     wave.breakLeft = HORDE.breakSeconds;
   }
 }
@@ -842,6 +877,8 @@ function startWave(state: SimState): void {
   wave.queue = waveQueue(wave.number, () => random(state));
   wave.spawnIn = 0.4;
   state.dropsThisWave = 0;
+  state.stats.damageAtRoundStart = state.damageTaken;
+  state.player.grenades = Math.min(GRENADES.carry, state.player.grenades + GRENADES.perRound);
   restockBarrels(state);
   state.events.push({ type: "wave", number: wave.number });
 }
@@ -874,9 +911,11 @@ function spawnEnemy(state: SimState, defId: string, at: Vec, spread: number): vo
   resolveCircleAgainstWalls(pos, def.radius, state.walls);
   const health = def.boss ? def.health : Math.round(def.health * roundHealth(state.wave.number));
   const boss = def.boss;
+  const id = state.nextId++;
   state.enemies.push({
-    id: state.nextId++,
+    id,
     defId,
+    pace: boss ? 1 : roundPace(state.wave.number) * paceJitter(id),
     pos,
     facing: Math.atan2(state.player.pos.y - pos.y, state.player.pos.x - pos.x),
     health,
@@ -947,6 +986,7 @@ function updateEnemies(state: SimState, dt: number): void {
     if (enemy.stagger > 0) {
       // Reeling from a heavy hit: no walking, no biting, no tearing boards. A bite it was winding up is lost.
       enemy.strike = 0;
+      enemy.spitWind = 0;
       enemy.stagger = Math.max(0, enemy.stagger - dt);
       continue;
     }
@@ -968,6 +1008,8 @@ function updateEnemies(state: SimState, dt: number): void {
       if (state.status !== "playing") return;
       continue;
     }
+
+    if (def.spit && updateSpitter(state, enemy, def, def.spit, dt, solids)) continue;
 
     const dx = player.pos.x - enemy.pos.x;
     const dy = player.pos.y - enemy.pos.y;
@@ -999,7 +1041,7 @@ function updateEnemies(state: SimState, dt: number): void {
 
     if (dist > reach) {
       const rage = def.boss && enemy.act ? def.boss.rage.speed ** enemy.act.phase : 1;
-      const speed = def.moveSpeed * rage;
+      const speed = def.moveSpeed * rage * (enemy.pace ?? 1);
       enemy.pos.x += Math.cos(enemy.facing) * speed * dt;
       enemy.pos.y += Math.sin(enemy.facing) * speed * dt;
     } else if (enemy.cooldown <= 0) {
@@ -1011,6 +1053,93 @@ function updateEnemies(state: SimState, dt: number): void {
   }
   separateEnemies(state, solids);
   freeStuckZombies(state, dt);
+}
+
+/**
+ * A spitter that has a clear shot at the player within its range rears back, then lets a glob go at where the
+ * player stands at that moment. Between spits it holds its ground once it is close enough. True when it used
+ * the step (so it does not also walk or bite).
+ */
+function updateSpitter(state: SimState, enemy: EnemyState, def: EnemyDefinition, spit: SpitTraits, dt: number, solids: Wall[]): boolean {
+  const { player } = state;
+  enemy.spitCooldown = Math.max(0, (enemy.spitCooldown ?? 0) - dt);
+  const dx = player.pos.x - enemy.pos.x;
+  const dy = player.pos.y - enemy.pos.y;
+  const dist = Math.hypot(dx, dy);
+  const toward = Math.atan2(dy, dx);
+  const turnTo = (): void => {
+    const swing = Math.atan2(Math.sin(toward - enemy.facing), Math.cos(toward - enemy.facing));
+    enemy.facing += Math.max(-TURN_RATE * dt, Math.min(TURN_RATE * dt, swing));
+  };
+  if ((enemy.spitWind ?? 0) > 0) {
+    turnTo();
+    enemy.spitWind = (enemy.spitWind ?? 0) - dt;
+    if ((enemy.spitWind ?? 0) > 0) return true;
+    enemy.spitWind = 0;
+    const out = def.radius + spit.radius;
+    state.spits.push({
+      id: state.nextId,
+      pos: { x: enemy.pos.x + Math.cos(toward) * out, y: enemy.pos.y + Math.sin(toward) * out },
+      vel: { x: Math.cos(toward) * spit.speed, y: Math.sin(toward) * spit.speed },
+      left: spit.range * 1.4,
+      damage: spit.damage,
+      radius: spit.radius,
+    });
+    state.nextId += 1;
+    state.events.push({ type: "spit", id: enemy.id, pos: { x: enemy.pos.x, y: enemy.pos.y }, angle: toward });
+    return true;
+  }
+  // Close enough to bite: it bites like any other.
+  if (dist <= def.radius + player.radius + def.attackRange) return false;
+  if (dist > spit.range || !segmentClear(enemy.pos, player.pos, spit.radius, solids)) return false;
+  if (enemy.spitCooldown <= 0) {
+    enemy.spitWind = spit.windup;
+    enemy.spitCooldown = spit.every;
+    turnTo();
+    state.events.push({ type: "spitwind", id: enemy.id, pos: { x: enemy.pos.x, y: enemy.pos.y }, angle: toward, seconds: spit.windup });
+    return true;
+  }
+  // Waiting for the next one: it plants its feet once it is near enough, and keeps coming until then.
+  if (dist > spit.hold) return false;
+  turnTo();
+  return true;
+}
+
+function updateSpits(state: SimState, dt: number): void {
+  if (state.spits.length === 0) return;
+  const player = state.player;
+  const alive: SpitState[] = [];
+  for (const glob of state.spits) {
+    const speed = Math.hypot(glob.vel.x, glob.vel.y);
+    const length = Math.min(speed * dt, glob.left);
+    const scale = speed > 0 ? length / speed : 0;
+    const from = glob.pos;
+    const to = { x: from.x + glob.vel.x * scale, y: from.y + glob.vel.y * scale };
+    let wallT = Infinity;
+    for (const wall of state.walls) {
+      const t = segmentWallHit(from, to, wall);
+      if (t !== null && t < wallT) wallT = t;
+    }
+    const playerT = state.status === "playing" ? segmentCircleHit(from, to, player.pos, player.radius + glob.radius) : null;
+    if (playerT !== null && playerT < wallT) {
+      const at = { x: from.x + (to.x - from.x) * playerT, y: from.y + (to.y - from.y) * playerT };
+      state.events.push({ type: "spitburst", pos: at, hit: true });
+      damagePlayer(state, glob.damage, at);
+      continue;
+    }
+    if (wallT < Infinity) {
+      state.events.push({ type: "spitburst", pos: { x: from.x + (to.x - from.x) * wallT, y: from.y + (to.y - from.y) * wallT }, hit: false });
+      continue;
+    }
+    glob.pos = to;
+    glob.left -= length;
+    if (glob.left <= 0) {
+      state.events.push({ type: "spitburst", pos: { x: to.x, y: to.y }, hit: false });
+      continue;
+    }
+    alive.push(glob);
+  }
+  state.spits = alive;
 }
 
 /** Seconds a kind of zombie rears back before it bites. */
@@ -1333,6 +1462,9 @@ function kill(state: SimState, enemy: EnemyState, paid: boolean, how: KillHow = 
   const bonus = how === "melee" ? POINTS.meleeBonus : how === "precision" ? POINTS.precisionBonus : 0;
   const points = paid ? awardPoints(state, def.score + bonus) : 0;
   state.kills += 1;
+  if (how === "melee") state.stats.meleeKills += 1;
+  else if (how === "precision") state.stats.precisionKills += 1;
+  if (enemy.defId === "spitter") state.stats.spitterKills += 1;
   state.events.push({ type: "kill", id: enemy.id, pos: { x: enemy.pos.x, y: enemy.pos.y }, defId: enemy.defId, points, how, angle });
   if (def.boss) bossDown(state, enemy, def.boss);
   if (!paid) return;
@@ -1515,21 +1647,70 @@ function restockBarrels(state: SimState): void {
 function popBarrel(state: SimState, barrel: BarrelState): void {
   state.barrels = state.barrels.filter((other) => other !== barrel);
   state.events.push({ type: "barrel", pos: { x: barrel.pos.x, y: barrel.pos.y } });
+  blastAt(state, barrel.pos, BARRELS);
+}
+
+/** What a blast does: zombies near it lose up to `zombieDamage` (half at the edge), the player up to `playerDamage`, and a barrel in reach goes off too. */
+function blastAt(state: SimState, at: Vec, blast: { blastRadius: number; zombieDamage: number; playerDamage: number; playerFloor: number }): void {
+  const killsBefore = state.kills;
   for (const enemy of state.enemies) {
     if (enemy.health <= 0) continue;
-    const reach = distance(enemy.pos, barrel.pos);
-    if (reach > BARRELS.blastRadius) continue;
-    damageEnemy(state, enemy, BARRELS.zombieDamage * (1 - 0.5 * (reach / BARRELS.blastRadius)), enemy.pos, null);
+    const reach = distance(enemy.pos, at);
+    if (reach > blast.blastRadius) continue;
+    damageEnemy(state, enemy, blast.zombieDamage * (1 - 0.5 * (reach / blast.blastRadius)), enemy.pos, null);
   }
+  state.stats.blastKills += state.kills - killsBefore;
   const player = state.player;
-  const away = distance(player.pos, barrel.pos);
-  if (away <= BARRELS.blastRadius && state.status === "playing") {
-    damagePlayer(state, Math.max(BARRELS.playerFloor, BARRELS.playerDamage * (1 - away / BARRELS.blastRadius)), barrel.pos);
+  const away = distance(player.pos, at);
+  if (away <= blast.blastRadius && state.status === "playing") {
+    damagePlayer(state, Math.max(blast.playerFloor, blast.playerDamage * (1 - away / blast.blastRadius)), at);
   }
   for (const other of [...state.barrels]) {
-    if (distance(other.pos, barrel.pos) <= BARRELS.blastRadius) popBarrel(state, other);
+    if (distance(other.pos, at) <= blast.blastRadius) popBarrel(state, other);
   }
   state.enemies = state.enemies.filter((enemy) => enemy.health > 0);
+}
+
+/* ---------------------------------------------------------------- grenades */
+
+function throwGrenade(state: SimState): void {
+  const player = state.player;
+  player.grenades -= 1;
+  player.grenadeCooldown = GRENADES.cooldown;
+  const heading = { x: Math.cos(player.aim), y: Math.sin(player.aim) };
+  const out = player.radius + GRENADES.radius + 2;
+  const pos = { x: player.pos.x + heading.x * out, y: player.pos.y + heading.y * out };
+  // Thrown from against a wall it starts inside it: stand it back in the open.
+  resolveCircleAgainstWalls(pos, GRENADES.radius, state.walls);
+  state.grenades.push({ id: state.nextId, pos, vel: { x: heading.x * GRENADES.throwSpeed, y: heading.y * GRENADES.throwSpeed }, fuse: GRENADES.fuse, spin: 0 });
+  state.nextId += 1;
+  state.events.push({ type: "throw", pos: { x: pos.x, y: pos.y }, aim: player.aim });
+}
+
+function updateGrenades(state: SimState, dt: number): void {
+  if (state.grenades.length === 0) return;
+  const slow = Math.exp(-GRENADES.drag * dt);
+  const gone: GrenadeState[] = [];
+  for (const grenade of state.grenades) {
+    grenade.fuse -= dt;
+    grenade.vel.x *= slow;
+    grenade.vel.y *= slow;
+    const wantX = grenade.pos.x + grenade.vel.x * dt;
+    const wantY = grenade.pos.y + grenade.vel.y * dt;
+    grenade.pos.x = wantX;
+    grenade.pos.y = wantY;
+    resolveCircleAgainstWalls(grenade.pos, GRENADES.radius, state.walls);
+    // A wall pushed it back along one axis or both: that part of its travel turns round.
+    if (Math.abs(grenade.pos.x - wantX) > 0.01) grenade.vel.x *= -GRENADES.bounce;
+    if (Math.abs(grenade.pos.y - wantY) > 0.01) grenade.vel.y *= -GRENADES.bounce;
+    grenade.spin += Math.hypot(grenade.vel.x, grenade.vel.y) * dt * 0.05;
+    if (grenade.fuse <= 0) gone.push(grenade);
+  }
+  for (const grenade of gone) {
+    state.grenades = state.grenades.filter((other) => other !== grenade);
+    state.events.push({ type: "blast", pos: { x: grenade.pos.x, y: grenade.pos.y }, radius: GRENADES.blastRadius });
+    blastAt(state, grenade.pos, GRENADES);
+  }
 }
 
 /* ---------------------------------------------------------------- pickups */

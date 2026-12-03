@@ -115,6 +115,33 @@ export interface EnemyDefinition {
   armor: number;
   /** Set on the one zombie that ends the story. It plays by different rules. */
   boss?: BossTraits;
+  /** A zombie that spits: it stops short of biting range and lobs a slow glob you can step out of. */
+  spit?: SpitTraits;
+}
+
+export interface SpitTraits {
+  /** The farthest it will spit from, and how close it walks before it stands its ground. */
+  range: number;
+  hold: number;
+  /** Seconds it rears back before the glob leaves: the warning. */
+  windup: number;
+  /** Seconds between spits. */
+  every: number;
+  /** Glob speed, damage and size. */
+  speed: number;
+  damage: number;
+  radius: number;
+}
+
+/** A glob of acid in the air. It is aimed where the player stood when it left, and flies at its own pace. */
+export interface SpitState {
+  id: number;
+  pos: Vec;
+  vel: Vec;
+  /** Distance it can still travel. */
+  left: number;
+  damage: number;
+  radius: number;
 }
 
 /**
@@ -240,6 +267,8 @@ export interface PerkDefinition {
   blurb: string;
   /** The colour of its machine and of its mark on the HUD. */
   color: number;
+  /** What it costs with the generator still off, when set: the perk is then sold without power, for this much. Once the generator is on it is the plain `cost`. The rest wait for power. */
+  earlyCost?: number;
   maxHealthMult?: number;
   reloadMult?: number;
   fireRateMult?: number;
@@ -383,6 +412,8 @@ export interface PlayerInput {
   selectWeapon: number | null;
   /** True only on the step the knife button went down. */
   melee: boolean;
+  /** True only on the step the grenade button went down. */
+  grenade?: boolean;
 }
 
 export interface PlayerState {
@@ -410,6 +441,10 @@ export interface PlayerState {
   burst: number;
   /** Seconds since the last shot, so a burst ends when the trigger has rested. */
   sinceShot: number;
+  /** Frag grenades in the pack. */
+  grenades: number;
+  /** Seconds until another can be thrown. */
+  grenadeCooldown: number;
   /** Seconds of hit flash left, for rendering only. */
   hurt: number;
   /** Seconds since a zombie last hit the player, for health regeneration. */
@@ -437,6 +472,12 @@ export interface EnemyState {
   stagger: number;
   /** Seconds left of the bite it is winding up: it stands planted and the bite lands when this runs out. 0 when it is not biting. */
   strike: number;
+  /** How much faster or slower than its kind it walks. Left out, it is 1. */
+  pace?: number;
+  /** Seconds left of a spitter rearing back to spit. 0 when it is not. */
+  spitWind?: number;
+  /** Seconds until a spitter can spit again. */
+  spitCooldown?: number;
   /** What the boss is in the middle of. Only a boss or a guardian has one. */
   act?: BossAct;
   /** The guardian place this one came from. Only a guardian has one. */
@@ -531,8 +572,17 @@ export type SimEvent =
   | { type: "wave"; number: number }
   | { type: "nuke"; pos: Vec }
   | { type: "barrel"; pos: Vec }
+  | { type: "throw"; pos: Vec; aim: number }
+  /** A spitter has started rearing back; the glob leaves in `seconds`. */
+  | { type: "spitwind"; id: number; pos: Vec; angle: number; seconds: number }
+  | { type: "spit"; id: number; pos: Vec; angle: number }
+  /** A glob landed: on the player, or on a wall or the ground. */
+  | { type: "spitburst"; pos: Vec; hit: boolean }
+  /** A grenade went off. */
+  | { type: "blast"; pos: Vec; radius: number }
   | { type: "burst"; pos: Vec; radius: number }
-  | { type: "waveclear"; number: number }
+  /** `flawless` is the bonus paid when nobody was hurt all round. */
+  | { type: "waveclear"; number: number; flawless?: number }
   | { type: "dead" };
 
 export interface ProjectileState {
@@ -582,6 +632,33 @@ export interface EggState {
   bossRisen: boolean;
 }
 
+/** A frag in the air or rolling: it goes off when its fuse runs out, wherever it has got to. */
+export interface GrenadeState {
+  id: number;
+  pos: Vec;
+  vel: Vec;
+  /** Seconds until it blows. */
+  fuse: number;
+  /** For drawing: how far it has spun. */
+  spin: number;
+}
+
+/** What the run has done so far, for the medals. */
+export interface RunStats {
+  meleeKills: number;
+  precisionKills: number;
+  /** Kills made by a grenade or a barrel. */
+  blastKills: number;
+  spitterKills: number;
+  /** Rounds in a row finished without a scratch, now and the best this run. */
+  flawlessStreak: number;
+  bestFlawless: number;
+  /** Health lost at the start of the round, so the end of it can say whether any was. */
+  damageAtRoundStart: number;
+  /** A gun has been upgraded at the Chop Shop at some point. */
+  packed: boolean;
+}
+
 export interface SimState {
   arena: Arena;
   /** Every wall that blocks right now: the map's walls plus any door still shut. Rebuilt when a door opens. */
@@ -608,6 +685,8 @@ export interface SimState {
   player: PlayerState;
   enemies: EnemyState[];
   projectiles: ProjectileState[];
+  grenades: GrenadeState[];
+  spits: SpitState[];
   pickups: PickupState[];
   barrels: BarrelState[];
   /** What happened during the latest step. Cleared at the start of each step. */
@@ -615,6 +694,7 @@ export interface SimState {
   /** Everything earned this run, spent or not. */
   score: number;
   kills: number;
+  stats: RunStats;
   shotsFired: number;
   shotsHit: number;
   damageTaken: number;

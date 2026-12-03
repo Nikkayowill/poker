@@ -1,4 +1,4 @@
-import { HORDE } from "./content";
+import { HORDE, PACE } from "./content";
 
 /**
  * What each round sends in, after Call of Duty's solo zombies. The crowd is
@@ -15,6 +15,7 @@ export interface WaveMix {
   runner: number;
   bloater: number;
   armored: number;
+  spitter: number;
 }
 
 const OPENING_ROUNDS = [6, 8, 13, 18, 24, 27, 28, 28, 29];
@@ -40,14 +41,27 @@ export function roundHealth(wave: number): number {
   return walkerHealth(n) / 100;
 }
 
+/** How much faster than its kind a zombie walks in `wave`: 1 early on, then a few percent more each round up to a cap. */
+export function roundPace(wave: number): number {
+  const n = Math.max(1, Math.floor(wave));
+  return 1 + Math.min(PACE.rampCap, Math.max(0, n - PACE.rampStart) * PACE.rampPerRound);
+}
+
+/** One zombie's own pace, a fixed share either side of its kind's, from its id: no dice, so a run replays the same. */
+export function paceJitter(id: number): number {
+  const slot = (Math.imul(id, 2654435761) >>> 0) % 1000;
+  return 1 + (slot / 999 - 0.5) * 2 * PACE.jitter;
+}
+
 export function waveMix(wave: number): WaveMix {
   const n = Math.max(1, Math.floor(wave));
   const total = Math.max(1, roundSize(n));
-  if (isHoundRound(n)) return { walker: 0, runner: Math.round(total * 0.6), bloater: 0, armored: 0 };
+  if (isHoundRound(n)) return { walker: 0, runner: Math.round(total * 0.6), bloater: 0, armored: 0, spitter: 0 };
   const runner = n >= 3 ? Math.floor(total * Math.min(0.6, 0.08 * (n - 2))) : 0;
   const bloater = n >= 4 ? Math.floor(total * 0.07) : 0;
   const armored = n >= 8 ? Math.floor(total * 0.06) : 0;
-  return { walker: Math.max(1, total - runner - bloater - armored), runner, bloater, armored };
+  const spitter = n >= 6 ? Math.floor(total * 0.07) : 0;
+  return { walker: Math.max(1, total - runner - bloater - armored - spitter), runner, bloater, armored, spitter };
 }
 
 /** Seconds between zombies coming into the yard: slow in round 1, quicker every round. */
@@ -64,6 +78,7 @@ export function waveQueue(wave: number, roll: () => number): string[] {
     ...Array<string>(mix.runner).fill("runner"),
     ...Array<string>(mix.bloater).fill("bloater"),
     ...Array<string>(mix.armored).fill("armored"),
+    ...Array<string>(mix.spitter).fill("spitter"),
   ];
   for (let i = queue.length - 1; i > 0; i -= 1) {
     const j = Math.floor(roll() * (i + 1));

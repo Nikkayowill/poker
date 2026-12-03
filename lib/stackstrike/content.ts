@@ -43,9 +43,9 @@ export const PACK = {
   label: "Chop Shop",
 };
 
-/** The perks, at Call of Duty's prices. Health Boost doubles your health, Speed Reload halves every reload, Double Tap fires a third faster. */
+/** The perks, at Call of Duty's prices. Health Boost can be bought without power for 15000, a lot more than once the generator is on. It doubles your health, Speed Reload halves every reload, Double Tap fires a third faster. */
 export const PERKS: Record<PerkId, PerkDefinition> = {
-  health: { id: "health", name: "Health Boost", cost: 2500, blurb: "Twice the health", color: 0xe84a5f, maxHealthMult: 2 },
+  health: { id: "health", name: "Health Boost", cost: 2500, blurb: "Twice the health", color: 0xe84a5f, maxHealthMult: 2, earlyCost: 15000 },
   reload: { id: "reload", name: "Speed Reload", cost: 3000, blurb: "Reloads in half the time", color: 0x4ad6a7, reloadMult: 0.5 },
   tap: { id: "tap", name: "Double Tap", cost: 2000, blurb: "Fires a third faster", color: 0xf2b134, fireRateMult: 4 / 3 },
 };
@@ -191,6 +191,21 @@ export const ENEMIES: Record<string, EnemyDefinition> = {
     armor: 1,
     burst: { radius: 110, damage: 30 },
   },
+  // Walks until it has a clear shot, then plants its feet and spits a glob. Frail, so the answer is to shoot it first.
+  spitter: {
+    id: "spitter",
+    name: "Spitter",
+    health: 85,
+    moveSpeed: 54,
+    radius: 12,
+    attackRange: 8,
+    damage: 40,
+    fireRate: 0.9,
+    score: 80,
+    dropChance: 0.06,
+    armor: 1,
+    spit: { range: 330, hold: 260, windup: 0.7, every: 3.2, speed: 240, damage: 20, radius: 7 },
+  },
   armored: {
     id: "armored",
     name: "Riot Zombie",
@@ -241,10 +256,10 @@ export const ENEMIES: Record<string, EnemyDefinition> = {
     id: "butcher",
     name: "The Butcher",
     health: 5000,
-    moveSpeed: 52,
+    moveSpeed: 60,
     radius: 26,
     attackRange: 14,
-    damage: 55,
+    damage: 60,
     fireRate: 0.8,
     biteWindup: 0.45,
     score: 1500,
@@ -253,9 +268,9 @@ export const ENEMIES: Record<string, EnemyDefinition> = {
     boss: {
       title: "THE BUTCHER",
       blastShare: 0.1,
-      roarEvery: 20,
+      roarEvery: 15,
       roarSeconds: 1.3,
-      adds: 3,
+      adds: 4,
       // It never charges. It slams the ground around itself when you are close, so the answer is distance.
       chargeEvery: Infinity,
       windup: 0.9,
@@ -263,9 +278,9 @@ export const ENEMIES: Record<string, EnemyDefinition> = {
       chargeSeconds: 0.8,
       chargeDamage: 55,
       winded: 1.6,
-      rage: { at: [0.6, 0.3], speed: 1.2, cooldown: 0.75, adds: 2 },
+      rage: { at: [0.6, 0.3], speed: 1.25, cooldown: 0.7, adds: 3 },
       addKinds: ["walker", "bloater"],
-      slam: { every: 7, windup: 1, radius: 150, damage: 70, winded: 1.8 },
+      slam: { every: 5, windup: 0.8, radius: 170, damage: 80, winded: 1.1 },
     },
   },
   // The pasture's guardian: quick, lunges three times running.
@@ -273,7 +288,7 @@ export const ENEMIES: Record<string, EnemyDefinition> = {
     id: "drover",
     name: "The Drover",
     health: 4000,
-    moveSpeed: 92,
+    moveSpeed: 102,
     radius: 20,
     attackRange: 14,
     damage: 40,
@@ -285,17 +300,17 @@ export const ENEMIES: Record<string, EnemyDefinition> = {
     boss: {
       title: "THE DROVER",
       blastShare: 0.1,
-      roarEvery: 14,
+      roarEvery: 11,
       roarSeconds: 1,
-      adds: 4,
+      adds: 5,
       // It never slams. It lunges three times running (four when it is at its angriest), each one aimed at where you are now, so the answer is to keep moving.
-      chargeEvery: 5,
-      windup: 0.5,
-      chargeSpeed: 420,
+      chargeEvery: 3.2,
+      windup: 0.4,
+      chargeSpeed: 470,
       chargeSeconds: 0.55,
-      chargeDamage: 45,
-      winded: 1.5,
-      rage: { at: [0.6, 0.3], speed: 1.12, cooldown: 0.75, adds: 2 },
+      chargeDamage: 50,
+      winded: 0.9,
+      rage: { at: [0.6, 0.3], speed: 1.15, cooldown: 0.7, adds: 3 },
       addKinds: ["runner", "armored"],
       chain: 3,
     },
@@ -325,6 +340,31 @@ const BARREL_SPOTS = [
   { x: 2900, y: 760 },
 ];
 
+/**
+ * Frags. Thrown along the aim, they skid to a stop (bouncing off walls) and go off when the fuse runs out,
+ * so a thrown one can be run away from. The pack refills a little each round and fully on Max Ammo.
+ */
+export const GRENADES = {
+  start: 2,
+  carry: 4,
+  /** Added at the start of every round. */
+  perRound: 1,
+  fuse: 1.8,
+  throwSpeed: 560,
+  /** Share of its speed a grenade loses each second: it travels about speed / drag. */
+  drag: 1.9,
+  /** How much speed a wall leaves it. */
+  bounce: 0.45,
+  radius: 6,
+  cooldown: 0.9,
+  blastRadius: 150,
+  /** Damage to a zombie at the centre, falling to half at the edge. */
+  zombieDamage: 500,
+  /** To the player at the centre, falling to nothing at the edge, never less than the floor inside the blast. */
+  playerDamage: 45,
+  playerFloor: 8,
+};
+
 /** How the rounds come. */
 export const HORDE = {
   /** Quiet before the first round, and between rounds. */
@@ -338,6 +378,18 @@ export const HORDE = {
   houndEvery: 5,
 };
 
+/**
+ * How fast the dead walk. From round `rampStart` on every zombie is `rampPerRound` quicker each round, up to `rampCap`
+ * (a runner tops out near 135 to the player's 165), and each one is a little quicker or slower than its kind by its
+ * own id, so a crowd stretches out instead of arriving as one block. Set `rampPerRound` and `jitter` to 0 for a flat pace.
+ */
+export const PACE = {
+  rampStart: 3,
+  rampPerRound: 0.03,
+  rampCap: 0.35,
+  jitter: 0.08,
+};
+
 /** Points, as in Call of Duty: a hit that does not kill is worth 10, and the killing shot pays the zombie's `score`. */
 export const POINTS = {
   start: 500,
@@ -347,6 +399,10 @@ export const POINTS = {
   meleeBonus: 70,
   /** For every board put back on a window. */
   board: 10,
+  /** For a round finished without losing any health, and for each flawless round in a row after the first (up to `flawlessCap` of them). */
+  flawless: 250,
+  flawlessStep: 100,
+  flawlessCap: 5,
 };
 
 /** Windows. */

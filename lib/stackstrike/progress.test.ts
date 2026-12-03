@@ -25,9 +25,9 @@ function memory(initial: string | null = null) {
 describe("a finished run", () => {
   it("counts the run and keeps the best wave and score", () => {
     const first = applyRun(NEW_PROGRESS, finished({ wave: 4, score: 900 }));
-    expect(first.progress).toEqual({ runs: 1, bestWave: 4, bestScore: 900, escapes: 0 });
+    expect(first.progress).toEqual({ runs: 1, bestWave: 4, bestScore: 900, escapes: 0, medals: [] });
     const worse = applyRun(first.progress, finished({ wave: 2, score: 300 }));
-    expect(worse.progress).toEqual({ runs: 2, bestWave: 4, bestScore: 900, escapes: 0 });
+    expect(worse.progress).toEqual({ runs: 2, bestWave: 4, bestScore: 900, escapes: 0, medals: [] });
   });
 
   it("flags a new best round, but not the first run and not a worse one", () => {
@@ -60,8 +60,8 @@ describe("a run that ended on the bus", () => {
 describe("saved progress", () => {
   it("round-trips", () => {
     const storage = memory();
-    saveProgress({ runs: 3, bestWave: 9, bestScore: 12345, escapes: 1 }, storage);
-    expect(loadProgress(storage)).toEqual({ runs: 3, bestWave: 9, bestScore: 12345, escapes: 1 });
+    saveProgress({ runs: 3, bestWave: 9, bestScore: 12345, escapes: 1, medals: ["round5", "knife"] }, storage);
+    expect(loadProgress(storage)).toEqual({ runs: 3, bestWave: 9, bestScore: 12345, escapes: 1, medals: ["round5", "knife"] });
   });
 
   it("starts fresh when nothing is saved or the save is junk", () => {
@@ -71,7 +71,22 @@ describe("saved progress", () => {
     expect(loadProgress(null)).toEqual(NEW_PROGRESS);
   });
 
+  it("keeps only text ids from the saved medals, once each", () => {
+    expect(loadProgress(memory('{"runs":1,"medals":["a",3,"a",null,"b"]}')).medals).toEqual(["a", "b"]);
+    expect(loadProgress(memory('{"runs":1,"medals":"nope"}')).medals).toEqual([]);
+  });
+
   it("reads an older save that had XP, and drops the XP", () => {
-    expect(loadProgress(memory('{"xp":700,"runs":5,"bestWave":8,"bestScore":4000}'))).toEqual({ runs: 5, bestWave: 8, bestScore: 4000, escapes: 0 });
+    expect(loadProgress(memory('{"xp":700,"runs":5,"bestWave":8,"bestScore":4000}'))).toEqual({ runs: 5, bestWave: 8, bestScore: 4000, escapes: 0, medals: [] });
+  });
+});
+
+describe("medals", () => {
+  it("are kept from a finished run and never lost or repeated", () => {
+    const state = finished({ wave: 11 });
+    const out = applyRun(NEW_PROGRESS, state);
+    expect(out.progress.medals).toEqual(["round5", "round10"]);
+    const again = applyRun({ ...out.progress, medals: ["knife", "round5"] }, finished({ wave: 6 }));
+    expect(again.progress.medals).toEqual(["knife", "round5"]);
   });
 });

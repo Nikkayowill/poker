@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { ARENA, BARRELS, BARRICADE, BOSS, ENEMIES, HORDE, LOCKDOWN, MELEE, PACK, PERKS, PICKUPS, PLAIN_LOOK, POINTS, PRECISION, REGEN, SHOP, SPREAD_BLOOM, WEAPONS } from "./content";
-import { activeBarricades, biteWindup, boardsAt, createState, currentWeapon, heldWeapon, interactionFor, NO_INPUT, roomOpen, step, STEP_SECONDS } from "./sim";
+import { ARENA, BARRELS, BARRICADE, BOSS, ENEMIES, GRENADES, HORDE, LOCKDOWN, MELEE, PACK, PERKS, PICKUPS, PLAIN_LOOK, POINTS, PRECISION, REGEN, SHOP, SPREAD_BLOOM, WEAPONS } from "./content";
+import { activeBarricades, biteWindup, boardsAt, collectedLogs, createState, currentWeapon, heldWeapon, interactionFor, NO_INPUT, roomOpen, step, STEP_SECONDS } from "./sim";
 import type { Arena, EnemyState, PlayerInput, SimEvent, SimState } from "./types";
 import { lineOfSight } from "./geometry";
 import { isHoundRound, roundHealth, roundSize } from "./waves";
@@ -139,6 +139,8 @@ describe("rounds", () => {
     step(state, NO_INPUT);
     state.wave.queue = [];
     state.enemies = [];
+    // A round with a bite in it: no flawless bonus either.
+    state.damageTaken += 1;
     const before = state.points;
     step(state, NO_INPUT);
     expect(state.events.some((event) => event.type === "waveclear")).toBe(true);
@@ -1226,7 +1228,7 @@ describe("power and perks", () => {
     expect(state.power).toBe(false);
     expect(state.egg.stage).toBe("hunting");
     expect(state.events.some((event) => event.type === "denied" && event.reason === "fuses")).toBe(true);
-    for (const [x, y] of [[400, 600], [500, 520]]) {
+    for (const [x, y] of [[500, 600], [500, 520]]) {
       state.player.pos = { x, y };
       expect(interactionFor(state)).toMatchObject({ locked: "power" });
     }
@@ -1246,8 +1248,8 @@ describe("power and perks", () => {
     expect(interactionFor(state)).toMatchObject({ kind: "perk", label: PERKS.health.name });
   });
 
-  it("keeps every machine dead until then: nothing is sold, and nothing is charged", () => {
-    for (const [x, y, kind] of [[400, 600, "perk"], [500, 600, "perk"], [500, 520, "pack"]] as const) {
+  it("keeps every machine but Health Boost dead until then: nothing is sold, and nothing is charged", () => {
+    for (const [x, y, kind] of [[500, 600, "perk"], [600, 600, "perk"], [500, 520, "pack"]] as const) {
       const state = at(x, y);
       expect(interactionFor(state), kind).toMatchObject({ kind, label: "Needs power", affordable: false, locked: "power" });
       step(state, press);
@@ -1256,6 +1258,26 @@ describe("power and perks", () => {
       expect(state.player.tiers).toEqual([0]);
       expect(state.events.some((event) => event.type === "denied" && event.reason === "power")).toBe(true);
     }
+  });
+
+  it("sells Health Boost before the generator is on, for 15000, and still holds the other perks until it is on", () => {
+    const state = at(400, 600);
+    expect(state.power).toBe(false);
+    // The early price is high: ten thousand is not enough, at any round.
+    expect(interactionFor(state)).toMatchObject({ kind: "perk", cost: PERKS.health.earlyCost, affordable: false });
+    step(state, press);
+    expect(state.player.perks).toEqual([]);
+    expect(state.points).toBe(10_000);
+    run(state, 0.1);
+    state.points = 20_000;
+    step(state, press);
+    expect(state.player.perks).toEqual(["health"]);
+    expect(state.points).toBe(20_000 - PERKS.health.earlyCost!);
+    run(state, 0.1);
+    state.player.pos = { x: 500, y: 600 };
+    expect(interactionFor(state)).toMatchObject({ kind: "perk", affordable: false, locked: "power" });
+    state.player.pos = { x: 600, y: 600 };
+    expect(interactionFor(state)).toMatchObject({ kind: "perk", affordable: false, locked: "power" });
   });
 
   it("sells Health Boost: it costs 2500, doubles the health and fills it, and is sold once", () => {
@@ -1377,6 +1399,17 @@ describe("notes and the fuse hunt", () => {
     step(state, press);
     expect(state.logs).toEqual(["a"]);
     expect(state.events.find((event) => event.type === "log")).toMatchObject({ first: false });
+  });
+
+  it("lists the notes picked up so far, in the order found, with their full text", () => {
+    const state = at(500, 440);
+    expect(collectedLogs(state)).toEqual([]);
+    step(state, press);
+    run(state, 0.1);
+    state.player.pos = { x: 500, y: 380 };
+    step(state, press);
+    expect(collectedLogs(state).map((entry) => entry.id)).toEqual(["b", "a"]);
+    expect(collectedLogs(state)[1].text).toBe("The words of a.");
   });
 
   it("takes the nearest of two notes", () => {
@@ -2210,6 +2243,9 @@ describe("the guardians", () => {
     guard.act!.mode = "walk";
     guard.act!.nextRoar = 1e9;
     state.player.pos = { x: guard.pos.x, y: guard.pos.y + gap };
+    // These watch what the boss does: a player standing still would be dead before the third lunge, and a wall would end a run early.
+    state.player.health = state.player.maxHealth = 1e9;
+    state.walls = [];
     const out = { modes: new Set<string>(), charges: 0, slams: 0, hurt: 0, ring: 0 };
     const start = state.player.health;
     for (let i = 0; i < Math.round(seconds / STEP_SECONDS); i += 1) {
@@ -2239,14 +2275,22 @@ describe("the guardians", () => {
     const guard = guardOf(state, places[0].id);
     guard.act!.mode = "walk";
     guard.act!.nextSlam = 0;
-    state.player.pos = { x: guard.pos.x, y: guard.pos.y + 190 };
+    state.player.pos = { x: guard.pos.x, y: guard.pos.y + 100 };
+    // Let the ring go down, then step out of it before it lands.
+    let ring = 0;
+    for (let i = 0; i < Math.round(1 / STEP_SECONDS) && ring === 0; i += 1) {
+      step(state, NO_INPUT);
+      for (const event of state.events) if (event.type === "slamwind") ring = event.radius;
+    }
+    expect(ring).toBeGreaterThan(0);
     const before = state.player.health;
-    run(state, 1.5);
+    state.player.pos = { x: guard.pos.x, y: guard.pos.y + ring + state.player.radius + 30 };
+    run(state, 1.2);
     expect(state.player.health).toBe(before);
   });
 
   it("has the Drover lunge three times running and never slam", () => {
-    const seen = watch(1, 380, 7);
+    const seen = watch(1, 420, 8);
     expect(seen.charges).toBeGreaterThanOrEqual(3);
     expect(seen.slams).toBe(0);
     expect(seen.modes.has("slam")).toBe(false);
@@ -2457,5 +2501,249 @@ describe("the guardians", () => {
     expect(state.events.some((event) => event.type === "bossdown" && event.last === false)).toBe(true);
     expect(state.egg.stage).toBe("hunting");
     expect(state.status).toBe("playing");
+  });
+});
+
+describe("frag grenades", () => {
+  const throwIt: PlayerInput = { ...NO_INPUT, grenade: true };
+  const open = (): SimState => noWaves(createState(60, "vanguard", field()));
+
+  it("starts with a couple, and a throw uses one and sets it rolling along the aim", () => {
+    const state = open();
+    expect(state.player.grenades).toBe(GRENADES.start);
+    step(state, { ...throwIt, aim: 0 });
+    expect(state.player.grenades).toBe(GRENADES.start - 1);
+    expect(state.grenades).toHaveLength(1);
+    expect(state.grenades[0].vel.x).toBeGreaterThan(0);
+    expect(state.events.some((event) => event.type === "throw")).toBe(true);
+  });
+
+  it("waits out the cooldown between throws and cannot throw with none left", () => {
+    const state = open();
+    step(state, throwIt);
+    step(state, throwIt);
+    expect(state.grenades).toHaveLength(1);
+    run(state, GRENADES.cooldown + 0.1);
+    step(state, throwIt);
+    expect(state.grenades).toHaveLength(2);
+    run(state, GRENADES.cooldown + 0.1);
+    expect(state.player.grenades).toBe(0);
+    step(state, throwIt);
+    expect(state.grenades.length).toBeLessThanOrEqual(2);
+    expect(state.player.grenades).toBe(0);
+  });
+
+  it("slows to a stop a throw's length away and goes off when the fuse runs out", () => {
+    const state = open();
+    step(state, { ...throwIt, aim: 0 });
+    run(state, GRENADES.fuse - 0.2);
+    const landed = state.grenades[0].pos.x - state.player.pos.x;
+    expect(landed).toBeGreaterThan(150);
+    expect(landed).toBeLessThan(GRENADES.throwSpeed / GRENADES.drag + 20);
+    const events: SimEvent[] = [];
+    for (let i = 0; i < 30; i += 1) {
+      step(state, NO_INPUT);
+      events.push(...state.events);
+    }
+    expect(events.filter((event) => event.type === "blast")).toHaveLength(1);
+    expect(state.grenades).toHaveLength(0);
+  });
+
+  it("kills a walker caught in the blast, hurts the far edge less, and leaves one out of reach alone", () => {
+    const state = open();
+    state.player.pos = { x: 100, y: 500 };
+    state.grenades.push({ id: 900, pos: { x: 500, y: 500 }, vel: { x: 0, y: 0 }, fuse: STEP_SECONDS / 2, spin: 0 });
+    const centre = zombie(state, "walker", 500, 500);
+    const edge = zombie(state, "armored", 500 + GRENADES.blastRadius - 10, 500);
+    const far = zombie(state, "walker", 500 + GRENADES.blastRadius + 60, 500);
+    edge.health = edge.maxHealth = 1000;
+    const edgeHealth = edge.health;
+    step(state, NO_INPUT);
+    expect(state.enemies).not.toContain(centre);
+    expect(edge.health).toBeLessThan(edgeHealth);
+    expect(edge.health).toBeGreaterThan(0);
+    expect(far.health).toBe(far.maxHealth);
+    expect(state.kills).toBe(1);
+  });
+
+  it("hurts the thrower who stays close and sets off a barrel next to it", () => {
+    const state = noWaves(createState(61, "vanguard", field({ barrels: [{ x: 540, y: 500 }] })));
+    state.player.pos = { x: 500, y: 540 };
+    state.grenades.push({ id: 901, pos: { x: 500, y: 500 }, vel: { x: 0, y: 0 }, fuse: STEP_SECONDS / 2, spin: 0 });
+    const before = state.player.health;
+    step(state, NO_INPUT);
+    expect(state.barrels).toHaveLength(0);
+    expect(state.player.health).toBeLessThan(before);
+    expect(state.player.health).toBeGreaterThan(0);
+  });
+
+  it("bounces off a wall instead of passing through", () => {
+    const state = noWaves(createState(62, "vanguard", field({ walls: [{ x: 300, y: 0, w: 40, h: 1000 }] })));
+    state.player.pos = { x: 200, y: 500 };
+    step(state, { ...throwIt, aim: 0 });
+    run(state, 1);
+    const g = state.grenades[0];
+    expect(g.pos.x).toBeLessThan(300);
+  });
+
+  it("is restocked a little each round and fully by Max Ammo", () => {
+    const state = createState(63, "vanguard", field());
+    state.player.grenades = 0;
+    startFirstWave(state);
+    step(state, NO_INPUT);
+    expect(state.player.grenades).toBe(GRENADES.perRound);
+    state.player.grenades = GRENADES.carry;
+    state.wave.queue = [];
+    state.enemies = [];
+    state.wave.breakLeft = STEP_SECONDS / 2;
+    step(state, NO_INPUT);
+    expect(state.player.grenades).toBe(GRENADES.carry);
+  });
+});
+
+describe("spitters", () => {
+  const SPIT = ENEMIES.spitter.spit!;
+  const arena = (): SimState => {
+    const state = noWaves(createState(70, "vanguard", field()));
+    state.player.pos = { x: 100, y: 500 };
+    state.player.health = state.player.maxHealth = 1000;
+    return state;
+  };
+
+  it("walks up until it has a shot, rears back, then lets a glob go along the line to the player", () => {
+    const state = arena();
+    const spitter = zombie(state, "spitter", 100 + SPIT.range - 40, 500);
+    const seen: SimEvent["type"][] = [];
+    for (let i = 0; i < 80; i += 1) {
+      step(state, NO_INPUT);
+      seen.push(...state.events.map((event) => event.type));
+    }
+    expect(seen.indexOf("spitwind")).toBeGreaterThanOrEqual(0);
+    expect(seen.indexOf("spit")).toBeGreaterThan(seen.indexOf("spitwind"));
+    expect(spitter.pos.x).toBeGreaterThan(100 + SPIT.hold - 30);
+  });
+
+  it("does not spit from out of range or round a wall", () => {
+    const far = arena();
+    zombie(far, "spitter", 100 + SPIT.range + 200, 500);
+    run(far, 1);
+    expect(far.spits).toHaveLength(0);
+    const walled = noWaves(createState(71, "vanguard", field({ walls: [{ x: 250, y: 300, w: 30, h: 400 }] })));
+    walled.player.pos = { x: 100, y: 500 };
+    const behind = zombie(walled, "spitter", 400, 500);
+    step(walled, NO_INPUT);
+    expect(behind.spitWind ?? 0).toBe(0);
+  });
+
+  it("hurts the player who stands in the way and misses one who steps aside", () => {
+    const hit = arena();
+    zombie(hit, "spitter", 100 + SPIT.hold, 500);
+    const before = hit.player.health;
+    run(hit, 3);
+    expect(hit.player.health).toBeLessThan(before);
+    expect(before - hit.player.health).toBeGreaterThanOrEqual(SPIT.damage - 0.001);
+
+    const dodge = arena();
+    zombie(dodge, "spitter", 100 + SPIT.hold, 500);
+    // Out of the line as soon as the glob has left, and kept clear of the spitter's reach.
+    let launched = false;
+    for (let i = 0; i < 400 && !launched; i += 1) {
+      step(dodge, NO_INPUT);
+      launched = dodge.spits.length > 0;
+    }
+    expect(launched).toBe(true);
+    dodge.player.pos.y -= 80;
+    const safe = dodge.player.health;
+    run(dodge, 1);
+    expect(dodge.player.health).toBe(safe);
+  });
+
+  it("stops a glob at a wall", () => {
+    const state = noWaves(createState(72, "vanguard", field({ walls: [{ x: 200, y: 0, w: 20, h: 1000 }] })));
+    state.player.pos = { x: 600, y: 500 };
+    state.spits.push({ id: 5, pos: { x: 400, y: 500 }, vel: { x: -SPIT.speed, y: 0 }, left: 400, damage: SPIT.damage, radius: SPIT.radius });
+    const before = state.player.health;
+    run(state, 2);
+    expect(state.spits).toHaveLength(0);
+    expect(state.player.health).toBe(before);
+  });
+
+  it("is interrupted by a heavy hit", () => {
+    const state = arena();
+    const spitter = zombie(state, "spitter", 100 + SPIT.hold, 500);
+    step(state, NO_INPUT);
+    expect(spitter.spitWind ?? 0).toBeGreaterThan(0);
+    spitter.stagger = 0.4;
+    step(state, NO_INPUT);
+    expect(spitter.spitWind).toBe(0);
+  });
+});
+
+describe("run stats and flawless rounds", () => {
+  it("counts knife, precision, blast and spitter kills", () => {
+    const state = noWaves(createState(80, "vanguard", field()));
+    state.player.pos = { x: 100, y: 500 };
+    const walker = zombie(state, "walker", 100 + 13 + state.player.radius + 5, 500);
+    step(state, { ...NO_INPUT, melee: true, aim: 0 });
+    expect(walker.health).toBeLessThanOrEqual(0);
+    expect(state.stats.meleeKills).toBe(1);
+
+    const near = zombie(state, "walker", 500, 500);
+    const spitter = zombie(state, "spitter", 520, 500);
+    state.grenades.push({ id: 700, pos: { x: 505, y: 500 }, vel: { x: 0, y: 0 }, fuse: STEP_SECONDS / 2, spin: 0 });
+    step(state, NO_INPUT);
+    expect(near.health).toBeLessThanOrEqual(0);
+    expect(spitter.health).toBeLessThanOrEqual(0);
+    expect(state.stats.blastKills).toBe(2);
+    expect(state.stats.spitterKills).toBe(1);
+  });
+
+  it("pays a flawless bonus for a round nobody scratched, bigger for each in a row, and resets after a hit", () => {
+    const state = createState(81, "vanguard", field());
+    state.player.health = state.player.maxHealth = 1000;
+    const clear = (): SimEvent | undefined => {
+      state.wave.queue = [];
+      state.enemies = [];
+      state.wave.breakLeft = 0;
+      state.wave.number += 1;
+      step(state, NO_INPUT);
+      return state.events.find((event) => event.type === "waveclear");
+    };
+    state.wave.number = 0;
+    startFirstWave(state);
+    step(state, NO_INPUT);
+    const first = clear();
+    expect(first).toMatchObject({ type: "waveclear", flawless: POINTS.flawless });
+    expect(state.stats.flawlessStreak).toBe(1);
+    state.wave.breakLeft = STEP_SECONDS / 2;
+    step(state, NO_INPUT);
+    const second = clear();
+    expect(second).toMatchObject({ flawless: POINTS.flawless + POINTS.flawlessStep });
+    expect(state.stats.bestFlawless).toBe(2);
+    state.wave.breakLeft = STEP_SECONDS / 2;
+    step(state, NO_INPUT);
+    state.damageTaken += 10;
+    const third = clear() as { flawless?: number };
+    expect(third.flawless).toBeUndefined();
+    expect(state.stats.flawlessStreak).toBe(0);
+    expect(state.stats.bestFlawless).toBe(2);
+  });
+});
+
+describe("zombie pace", () => {
+  it("walks later rounds' zombies quicker than round one's, each at its own pace", () => {
+    const early = createState(90, "vanguard", field());
+    early.wave.number = 0;
+    startFirstWave(early);
+    run(early, 12);
+    const late = createState(90, "vanguard", field());
+    late.wave.number = 14;
+    late.wave.breakLeft = STEP_SECONDS / 2;
+    run(late, 12);
+    const mean = (state: SimState): number => state.enemies.reduce((sum, enemy) => sum + (enemy.pace ?? 1), 0) / state.enemies.length;
+    expect(early.enemies.length).toBeGreaterThan(1);
+    expect(late.enemies.length).toBeGreaterThan(1);
+    expect(mean(late)).toBeGreaterThan(mean(early) + 0.15);
+    expect(new Set(late.enemies.map((enemy) => enemy.pace)).size).toBeGreaterThan(1);
   });
 });

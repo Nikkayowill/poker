@@ -3,6 +3,7 @@ import { ARENA, BARRELS, BARRICADE, GRENADES, PACK, PERKS, PICKUPS } from "@/lib
 import { WORLD_ART } from "@/lib/stackstrike/world-art";
 import { BossFx } from "./boss-fx";
 import { GunFx } from "./gun-fx";
+import { PlayerArms } from "./player-arms";
 import { PersonFx } from "./person-fx";
 import { StackStrikeAudio } from "./stackstrike-audio";
 import { aimToward, leadPoint, newTrigger, readTrigger, shotFired, targetUnder, updateLock, type Lock, type Target } from "@/lib/stackstrike/aim";
@@ -33,7 +34,7 @@ import { GOLD, HOT, HUD_FONT, HUD_WEIGHT, INK, PLUM, SLIME, drawBadge, drawGloss
 import { holdPose } from "@/lib/stackstrike/hold";
 import { bloodSpots, CORPSE_CAP, corpsePose, fallSide, hitSquash, spray } from "@/lib/stackstrike/hitfx";
 import { blend, stridesCrossed } from "@/lib/stackstrike/personfx";
-import { BODY_ORIGIN, FEET, FRAME, frameFor, facingFor, GUN_ART, GUN_SCALE, handAt, LOOKS, PEOPLE_SCALE, SHEETS, sheetFor, STRIDE_PER_FRAME, SURVIVOR } from "@/lib/stackstrike/people";
+import { armsAt, BODY_ORIGIN, FEET, FRAME, frameFor, facingFor, GUN_ART, GUN_SCALE, gunHidden, gunPointAt, handAt, HEAD_ROWS, LOOKS, PEOPLE_SCALE, SHEETS, sheetFor, STRIDE_PER_FRAME, SURVIVOR } from "@/lib/stackstrike/people";
 import { stickMove } from "@/lib/stackstrike/stick";
 import { sensedEnemies } from "@/lib/stackstrike/vision";
 import { isHoundRound } from "@/lib/stackstrike/waves";
@@ -274,7 +275,9 @@ export class StackStrikeScene extends Phaser.Scene {
   private shadowGfx!: Phaser.GameObjects.Graphics;
   private playerSprite!: Phaser.GameObjects.Image;
   private playerGun!: Phaser.GameObjects.Image;
-  private playerFist!: Phaser.GameObjects.Image;
+  private playerArms!: PlayerArms;
+  /** The survivor's head drawn again over the arms when facing away. */
+  private playerHead!: Phaser.GameObjects.Image;
   /** Where the player was last frame, and how far they have walked, for the step of their walk. */
   private strideAt: Point | null = null;
   private playerWalked = 0;
@@ -414,7 +417,7 @@ export class StackStrikeScene extends Phaser.Scene {
   preload(): void {
     for (const name of SHEETS) this.load.spritesheet(`sheet-${name}`, `${ART}/people/${name}.png`, { frameWidth: FRAME, frameHeight: FRAME });
     for (const id of Object.keys(GUN_ART)) this.load.image(`gun-${id}`, `${ART}/gun-${id}.png`);
-    this.load.image("fist", `${ART}/fist.png`);
+    for (const piece of ["upper", "fore", "fist"]) this.load.image(`arm-${piece}`, `${ART}/arm-${piece}.png`);
     this.load.image("face", "/stackstrike/card.png");
     for (const size of ["small", "mid", "big"]) for (const frame of [0, 1]) this.load.image(`flash-${size}-${frame}`, `${ART}/flash-${size}-${frame}.png`);
     for (const art of WORLD_ART) this.load.image(`world-${art}`, `${ART}/world/${art}.png`);
@@ -435,7 +438,7 @@ export class StackStrikeScene extends Phaser.Scene {
 
     // Pixel art is drawn with hard edges at any zoom.
     for (const key of this.textures.getTextureKeys()) {
-      if (key.startsWith("sheet-") || key.startsWith("gun-") || key === "fist" || key.startsWith("flash-") || key.startsWith("world-")) this.textures.get(key).setFilter(Phaser.Textures.FilterMode.NEAREST);
+      if (key.startsWith("sheet-") || key.startsWith("gun-") || key.startsWith("arm-") || key.startsWith("flash-") || key.startsWith("world-")) this.textures.get(key).setFilter(Phaser.Textures.FilterMode.NEAREST);
     }
 
     this.world = this.add.graphics().setDepth(DEPTH.flat);
@@ -446,8 +449,10 @@ export class StackStrikeScene extends Phaser.Scene {
     // The first draw of the first frame needs these to exist; they are placed every frame.
     this.playerSprite = this.add.image(0, 0, `sheet-${SURVIVOR}`, 0).setOrigin(BODY_ORIGIN.x, BODY_ORIGIN.y);
     this.playerGun = this.add.image(0, 0, "gun-pistol");
-    this.playerFist = this.add.image(0, 0, "fist");
-    this.worldLayer.add([this.playerSprite, this.playerGun, this.playerFist]);
+    this.worldLayer.add([this.playerSprite, this.playerGun]);
+    this.playerArms = new PlayerArms(this, this.worldLayer);
+    this.playerHead = this.add.image(0, 0, `sheet-${SURVIVOR}`, 0).setOrigin(BODY_ORIGIN.x, BODY_ORIGIN.y).setVisible(false);
+    this.worldLayer.add(this.playerHead);
     const flash = this.add.image(0, 0, "flash-small-0");
     this.worldLayer.add(flash);
     this.gunFx = new GunFx(this, flash, (speed, kind) => {
@@ -2246,6 +2251,20 @@ export class StackStrikeScene extends Phaser.Scene {
       .setDepth(depth);
     if (player.hurt > 0) this.playerSprite.setTintFill(0xff8080);
     else this.playerSprite.clearTint();
+    // Facing away, the head is drawn again over the arms.
+    const headOver = gunHidden(player.aim);
+    this.playerHead.setVisible(headOver);
+    if (headOver) {
+      this.playerHead
+        .setFrame(this.playerSprite.frame.name)
+        .setCrop(0, 0, FRAME, HEAD_ROWS)
+        .setPosition(this.playerSprite.x, this.playerSprite.y)
+        .setScale(this.playerSprite.scaleX, this.playerSprite.scaleY)
+        .setRotation(this.playerSprite.rotation)
+        .setDepth(depth + 0.4);
+      if (player.hurt > 0) this.playerHead.setTintFill(0xff8080);
+      else this.playerHead.clearTint();
+    }
     shadows.fillEllipse(player.pos.x, player.pos.y + FEET - 2, 30, 11);
 
     const gunId = GUN_ART[this.currentGunId()] ? this.currentGunId() : "smg";
@@ -2263,23 +2282,18 @@ export class StackStrikeScene extends Phaser.Scene {
       .setRotation(rotation)
       .setScale(GUN_SCALE)
       .setFlipY(Math.cos(player.aim) < 0)
-      .setDepth(depth + 0.5);
+      .setDepth(gunHidden(player.aim) ? depth - 0.3 : depth + 0.5);
     const gunTint = currentWeapon(this.sim).look.tint;
     this.gunFx.place({ x: player.pos.x + look.dx + hand.x, y: player.pos.y + look.dy + hand.y }, rotation, Math.cos(player.aim) < 0, gunId);
     if (player.hurt > 0) this.playerGun.setTintFill(0xff8080);
     else if (gunTint !== null) this.playerGun.setTint(gunTint);
     else this.playerGun.clearTint();
-    // The fist closes over the grip, so the gun is held and not stuck on.
-    this.playerFist
-      .setPosition(player.pos.x + look.dx + hand.x, player.pos.y + look.dy + hand.y)
-      .setScale(PEOPLE_SCALE)
-      .setDepth(depth + 0.6);
-    if (player.hurt > 0) this.playerFist.setTintFill(0xff8080);
-    else this.playerFist.clearTint();
-    // The gun is put away for the length of a knife swing, which is drawn in its place.
+    // Both hands stay on the gun. With the knife out, the front hand goes just ahead of the other.
     const knifeOut = player.meleeSwing > 0;
+    const front = knifeOut ? { x: hand.x + Math.cos(player.aim) * 4, y: hand.y + Math.sin(player.aim) * 4 } : gunPointAt(hand, rotation, Math.cos(player.aim) < 0, gunId, art.fore);
+    this.playerArms.place(armsAt(player.aim, hand, front), { x: player.pos.x + look.dx, y: player.pos.y + look.dy }, depth, player.hurt > 0);
+    // The gun is put away for the length of a knife swing, which is drawn in its place.
     this.playerGun.setVisible(!knifeOut);
-    this.playerFist.setVisible(!knifeOut);
 
     for (const enemy of enemies) {
       let sprite = this.enemySprites.get(enemy.id);

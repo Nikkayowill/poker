@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { ARENA, ENEMIES, WEAPONS } from "./content";
-import { COLUMNS, FRAME, frameFor, facingFor, GUN_ART, handAt, LOOKS, muzzleAt, SHEETS, sheetFor, STRIDE_PER_FRAME, WALK_FRAMES } from "./people";
+import { ARM_ART, armsAt, COLUMNS, FRAME, frameFor, facingFor, GUN_ART, gunHidden, gunPointAt, handAt, LOOKS, muzzleAt, PEOPLE_SCALE, SHEETS, sheetFor, solveArm, STRIDE_PER_FRAME, WALK_FRAMES } from "./people";
 import { readPng } from "./png-size";
 
 describe("facing", () => {
@@ -53,6 +53,78 @@ describe("the gun in hand", () => {
   });
 });
 
+describe("the arms", () => {
+  const length = (from: { x: number; y: number }, to: { x: number; y: number }) => Math.hypot(to.x - from.x, to.y - from.y);
+  const upper = ARM_ART.upper * PEOPLE_SCALE;
+  const fore = ARM_ART.fore * PEOPLE_SCALE;
+
+  it("bends at the elbow so the hand is exactly where it is asked to be", () => {
+    const arm = solveArm({ x: 0, y: 0 }, { x: 10, y: 6 }, 1);
+    expect(length(arm.shoulder, arm.elbow)).toBeCloseTo(upper, 5);
+    expect(length(arm.elbow, arm.hand)).toBeCloseTo(fore, 5);
+    expect(arm.hand).toEqual({ x: 10, y: 6 });
+    expect(arm.stretch).toBe(1);
+  });
+
+  it("puts the elbow on the side the bend asks for", () => {
+    const down = solveArm({ x: 0, y: 0 }, { x: 12, y: 0 }, 1);
+    const up = solveArm({ x: 0, y: 0 }, { x: 12, y: 0 }, -1);
+    expect(down.elbow.y).toBeGreaterThan(0);
+    expect(up.elbow.y).toBeLessThan(0);
+  });
+
+  it("stretches rather than letting go when the hand is out of reach", () => {
+    const arm = solveArm({ x: 0, y: 0 }, { x: 40, y: 0 }, 1);
+    expect(arm.stretch).toBeGreaterThan(1);
+    expect(length(arm.shoulder, arm.elbow) + length(arm.elbow, arm.hand)).toBeCloseTo(40, 5);
+  });
+
+  it("keeps both hands on every gun at every aim, with neither arm overstretched much", () => {
+    for (const id of Object.keys(GUN_ART)) {
+      for (let aim = -Math.PI; aim < Math.PI; aim += Math.PI / 12) {
+        const rear = handAt(aim);
+        const rotation = aim;
+        const front = gunPointAt(rear, rotation, Math.cos(aim) < 0, id, GUN_ART[id].fore);
+        const arms = armsAt(aim, rear, front);
+        // Facing away the hands are out of sight behind the head, so they only have to look right, not meet the gun.
+        if (gunHidden(aim)) continue;
+        expect(arms.rear.hand, id).toEqual(rear);
+        expect(arms.front.hand, id).toEqual(front);
+        expect(arms.rear.stretch, `${id} rear at ${aim}`).toBeLessThan(1.2);
+        expect(arms.front.stretch, `${id} front at ${aim}`).toBeLessThan(1.3);
+      }
+    }
+  });
+
+  it("hides the far arm behind the body only when seen from the side", () => {
+    const hand = handAt(0);
+    expect(armsAt(0, hand, hand).frontBehind).toBe(true);
+    expect(armsAt(Math.PI, handAt(Math.PI), handAt(Math.PI)).frontBehind).toBe(true);
+    expect(armsAt(Math.PI / 2, handAt(Math.PI / 2), handAt(Math.PI / 2)).frontBehind).toBe(false);
+    expect(armsAt(-Math.PI / 2, handAt(-Math.PI / 2), handAt(-Math.PI / 2)).frontBehind).toBe(false);
+  });
+
+  it("hides the whole gun and both arms behind the body only when facing away", () => {
+    expect(gunHidden(-Math.PI / 2)).toBe(true);
+    for (const aim of [0, Math.PI / 2, Math.PI]) expect(gunHidden(aim)).toBe(false);
+    expect(armsAt(-Math.PI / 2, handAt(-Math.PI / 2), handAt(-Math.PI / 2)).allBehind).toBe(true);
+  });
+
+  it("lets the elbows stick out a little at the sides of the head when facing away", () => {
+    const arms = armsAt(-Math.PI / 2, handAt(-Math.PI / 2), handAt(-Math.PI / 2));
+    expect(arms.rear.elbow.x).toBeLessThan(arms.rear.shoulder.x);
+    expect(arms.front.elbow.x).toBeGreaterThan(arms.front.shoulder.x);
+  });
+
+  it("holds the gun out past the head when facing away, so the muzzle clears the hat", () => {
+    const top = (12 - 64 * 0.62) * PEOPLE_SCALE;
+    for (const id of Object.keys(GUN_ART)) {
+      if (id === "pistol") continue;
+      expect(muzzleAt({ x: 0, y: 0 }, -Math.PI / 2, id).y, id).toBeLessThan(top);
+    }
+  });
+});
+
 describe("the art on disk", () => {
   it("has a sheet of nine by four frames for every look", () => {
     for (const name of SHEETS) {
@@ -76,6 +148,12 @@ describe("the art on disk", () => {
       expect(GUN_ART[id], id).toEqual(manifest[id]);
       expect(readPng(`public/stackstrike/art/gun-${id}.png`), id).toEqual({ width: GUN_ART[id].w, height: GUN_ART[id].h });
     }
+  });
+
+  it("has the three pieces of an arm, the sizes the scene hangs them by", () => {
+    expect(readPng("public/stackstrike/art/arm-upper.png")).toEqual({ width: 6, height: 10 });
+    expect(readPng("public/stackstrike/art/arm-fore.png")).toEqual({ width: 6, height: 6 });
+    expect(readPng("public/stackstrike/art/arm-fist.png")).toEqual({ width: 6, height: 5 });
   });
 
   it("has every picture the map is dressed with", () => {

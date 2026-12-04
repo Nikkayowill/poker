@@ -69,40 +69,119 @@ export const FEET = 20;
 /** Where the body's middle sits in the 64 px frame: the sprite is pinned so this point lies on the hit circle's centre. */
 export const BODY_ORIGIN = { x: 0.5, y: 0.62 };
 
-/** The guns. Each is a small side-on drawing facing right; `grip` is where the hand holds it, `muzzle` where the shot leaves and `port` where the spent case comes out, in its own pixels. */
+/** The guns. Each is a small side-on drawing facing right; `grip` is where the hand holds it, `fore` where the other hand does, `muzzle` where the shot leaves and `port` where the spent case comes out, in its own pixels. */
 export interface GunArt {
   w: number;
   h: number;
   grip: Vec;
+  fore: Vec;
   muzzle: Vec;
   port: Vec;
 }
 
 export const GUN_ART: Record<string, GunArt> = {
-  pistol: { w: 17, h: 13, grip: { x: 5, y: 8 }, muzzle: { x: 17, y: 3 }, port: { x: 8, y: 3 } },
-  smg: { w: 31, h: 14, grip: { x: 9, y: 8 }, muzzle: { x: 28, y: 4 }, port: { x: 14, y: 3 } },
-  shotgun: { w: 35, h: 10, grip: { x: 11, y: 5 }, muzzle: { x: 33, y: 3 }, port: { x: 9, y: 3 } },
+  pistol: { w: 17, h: 13, grip: { x: 5, y: 8 }, fore: { x: 8, y: 8 }, muzzle: { x: 17, y: 3 }, port: { x: 8, y: 3 } },
+  smg: { w: 31, h: 14, grip: { x: 9, y: 8 }, fore: { x: 15, y: 7 }, muzzle: { x: 28, y: 4 }, port: { x: 14, y: 3 } },
+  shotgun: { w: 35, h: 10, grip: { x: 11, y: 5 }, fore: { x: 16, y: 6 }, muzzle: { x: 33, y: 3 }, port: { x: 9, y: 3 } },
 };
 
 /** The gun is drawn at the same pixel size as the people. */
 export const GUN_SCALE = PEOPLE_SCALE;
 
 /**
- * Where the front hand is in the 64 px frame for each way the survivor faces. The aiming pose has that arm out
- * at shoulder height (or, facing the camera or away from it, bent in front of the chest), and the gun is
- * pinned to this point and turned about it, so it is always in a hand.
+ * The survivor sheet has no arms. Two are drawn from the shoulders to the gun. For each facing: the shoulders in
+ * the 64 px frame (one point from the side, left then right on screen otherwise) and the hand on the grip.
+ * The other hand goes to the gun's fore point, so both stay on it as it turns.
  */
-export const AIM_HAND: Record<Facing, Vec> = {
-  right: { x: 47, y: 34 },
-  left: { x: 17, y: 34 },
-  down: { x: 32, y: 44 },
-  up: { x: 40, y: 41 },
+const RIG: Record<Facing, { shoulders: Vec[]; hand: Vec }> = {
+  right: { shoulders: [{ x: 33, y: 36 }], hand: { x: 43, y: 41 } },
+  left: { shoulders: [{ x: 31, y: 36 }], hand: { x: 21, y: 41 } },
+  down: { shoulders: [{ x: 25, y: 37 }, { x: 39, y: 37 }], hand: { x: 32, y: 41 } },
+  up: { shoulders: [{ x: 25, y: 36 }, { x: 39, y: 36 }], hand: { x: 32, y: 25 } },
 };
 
-/** Where the hand holds the gun, relative to the body's middle, in world units. */
+const bodyPoint = (point: Vec): Vec => ({ x: (point.x - FRAME * BODY_ORIGIN.x) * PEOPLE_SCALE, y: (point.y - FRAME * BODY_ORIGIN.y) * PEOPLE_SCALE });
+
+/** Where the hand that holds the grip is, relative to the body's middle, in world units. */
 export function handAt(aim: number): Vec {
-  const hand = AIM_HAND[facingFor(aim)];
-  return { x: (hand.x - FRAME * BODY_ORIGIN.x) * PEOPLE_SCALE, y: (hand.y - FRAME * BODY_ORIGIN.y) * PEOPLE_SCALE };
+  return bodyPoint(RIG[facingFor(aim)].hand);
+}
+
+/** Arm piece sizes in art pixels: the upper arm's pivot to the elbow, and the elbow's pivot to the middle of the fist. */
+export const ARM_ART = { upper: 8.5, fore: 7 };
+
+export interface ArmPose {
+  /** Radians to turn the upper arm and the forearm, which are drawn pointing straight down. */
+  upperAngle: number;
+  foreAngle: number;
+  shoulder: Vec;
+  elbow: Vec;
+  hand: Vec;
+  /** How much longer than drawn the pieces are when the hand is further than the arm reaches. */
+  stretch: number;
+}
+
+/** Two-bone arm from a shoulder to a hand. `bend` picks which side of the line the elbow falls on. */
+export function solveArm(shoulder: Vec, hand: Vec, bend: 1 | -1): ArmPose {
+  const upper = ARM_ART.upper * PEOPLE_SCALE;
+  const fore = ARM_ART.fore * PEOPLE_SCALE;
+  const dx = hand.x - shoulder.x;
+  const dy = hand.y - shoulder.y;
+  const reach = Math.max(Math.hypot(dx, dy), 1e-6);
+  const ux = dx / reach;
+  const uy = dy / reach;
+  const stretch = Math.max(1, reach / (upper + fore));
+  const along = reach > upper + fore ? upper * stretch : (reach * reach + upper * upper - fore * fore) / (2 * reach);
+  const out = reach > upper + fore ? 0 : Math.sqrt(Math.max(0, upper * upper - along * along));
+  const elbow = { x: shoulder.x + ux * along - uy * bend * out, y: shoulder.y + uy * along + ux * bend * out };
+  const down = Math.PI / 2;
+  return {
+    upperAngle: Math.atan2(elbow.y - shoulder.y, elbow.x - shoulder.x) - down,
+    foreAngle: Math.atan2(hand.y - elbow.y, hand.x - elbow.x) - down,
+    shoulder,
+    elbow,
+    hand,
+    stretch,
+  };
+}
+
+export interface HeldArms {
+  /** The arm on the grip and the arm on the other hold. */
+  rear: ArmPose;
+  front: ArmPose;
+  /** Seen from the side, the front arm is on the far side of the body and is drawn behind it. */
+  frontBehind: boolean;
+  /** Facing away, the body hides the gun and both hands. */
+  allBehind: boolean;
+}
+
+/** Rows of the frame down to the neck. Facing away, the head is drawn again over the arms. */
+export const HEAD_ROWS = 32;
+
+/** Facing away, the hands are out of sight behind the head. These only let the elbows show at its sides. */
+const HIDDEN_HANDS: Vec[] = [{ x: 29, y: 25 }, { x: 35, y: 25 }];
+
+/** True when the survivor faces away and the body hides the gun. */
+export const gunHidden = (aim: number): boolean => facingFor(aim) === "up";
+
+/** Both arms, for a rear hand at `rear` and a front hand at `front` (relative to the body's middle, in world units). */
+export function armsAt(aim: number, rear: Vec, front: Vec): HeldArms {
+  const facing = facingFor(aim);
+  const shoulders = RIG[facing].shoulders.map(bodyPoint);
+  if (shoulders.length === 1) {
+    const bend = facing === "right" ? 1 : -1;
+    return { rear: solveArm(shoulders[0], rear, bend), front: solveArm(shoulders[0], front, bend), frontBehind: true, allBehind: false };
+  }
+  if (gunHidden(aim)) {
+    const hands = HIDDEN_HANDS.map(bodyPoint);
+    return { rear: solveArm(shoulders[0], hands[0], -1), front: solveArm(shoulders[1], hands[1], 1), frontBehind: false, allBehind: true };
+  }
+  // Seen from the front, the front hand is on the side the gun points to.
+  const toRight = Math.cos(aim) >= 0;
+  const frontShoulder = shoulders[toRight ? 1 : 0];
+  const rearShoulder = shoulders[toRight ? 0 : 1];
+  const bendOf = (shoulder: Vec): 1 | -1 => (shoulder.x > 0 ? 1 : -1);
+  return { rear: solveArm(rearShoulder, rear, bendOf(rearShoulder)), front: solveArm(frontShoulder, front, bendOf(frontShoulder)), frontBehind: false, allBehind: false };
 }
 
 /**

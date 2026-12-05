@@ -41,9 +41,33 @@ export interface WeaponDefinition {
   stagger: number;
   /** Damage multiplier on a precision hit: dead centre, or from up close. */
   precision: number;
-  /** What Chop Shop turns this gun into. Every gun has one. */
+  /** What Chop Shop turns this gun into. A mystery box gun is already top grade: its upgrade changes nothing and Chop Shop will not take it. */
   upgrade: WeaponUpgrade;
+  /** A mystery box gun: only the box gives it. */
+  special?: boolean;
+  /** The look of a gun with its own. Left out, it is the plain look. */
+  look?: WeaponLook;
+  /** What sets a mystery box gun apart from the rest. */
+  trait?: WeaponTrait;
 }
+
+/** The ways a mystery box gun is not a plain gun. Anything left out is off. */
+export interface WeaponTrait {
+  /** How many zombies a shot passes through before it stops. */
+  pierce?: number;
+  /** The pellets fan out evenly across this many radians instead of scattering. */
+  fan?: number;
+  /** A hit freezes the zombie for this many seconds. Swap guns while it is frozen and it shatters. */
+  freeze?: number;
+  /** A hit sets the zombie alight for this many seconds. */
+  burn?: number;
+  /** The shot bends to the nearest zombie's head when one is within this many radians of the aim. */
+  lockOn?: number;
+  /** How the shot is drawn. */
+  shape?: ShotShape;
+}
+
+export type ShotShape = "bolt" | "wave" | "beam" | "flame" | "ice";
 
 /** How a gun looks and sounds when it fires. The plain guns share one; an upgraded gun has its own. */
 export interface WeaponLook {
@@ -83,6 +107,7 @@ export interface HeldWeapon extends WeaponDefinition {
   tier: number;
   look: WeaponLook;
 }
+
 
 export interface OperatorDefinition {
   id: string;
@@ -254,9 +279,11 @@ export interface Door {
   /** The room it opens. */
   opens: string;
   label: string;
+  /** Stays shut, whatever you offer, until the generator is running. */
+  needsPower?: boolean;
 }
 
-export type PerkId = "health" | "reload" | "tap";
+export type PerkId = "health" | "reload" | "tap" | "mule";
 
 /** A perk: bought once at its machine for the rest of the run, and lost with the run. Every number is a multiplier. */
 export interface PerkDefinition {
@@ -272,6 +299,8 @@ export interface PerkDefinition {
   maxHealthMult?: number;
   reloadMult?: number;
   fireRateMult?: number;
+  /** Guns carried on top of the usual number. */
+  extraGuns?: number;
 }
 
 /** A machine that sells one perk. It only works once the generator has been run. */
@@ -396,6 +425,8 @@ export interface Arena {
   perks?: PerkMachine[];
   logs?: LoreLog[];
   egg?: EasterEgg;
+  /** The secret room behind the portal. */
+  secret?: SecretRoom;
   /** The lights that are still on, besides the ones on the machines. */
   lamps?: Lamp[];
   /** The room the player starts in; its windows are live from the first wave. */
@@ -407,6 +438,38 @@ export interface Arena {
   /** Fence pieces along the edge of the clearing. They only draw: the wall of forest is what blocks. */
   fencePieces?: { x: number; y: number; angle: number }[];
   playerSpawn: Vec;
+}
+
+/**
+ * The room the portal leads to: a sealed room off the edge of the map with a mystery box in it. The portal opens in
+ * the lair once the Foreman is dead, and the world holds still while the player is inside.
+ */
+export interface SecretRoom {
+  /** The floor of the room, walls round it. */
+  rect: Rect;
+  /** The portal in the lair, in the middle of the ring. */
+  portal: Vec;
+  /** The room the portal is in. */
+  portalRoom: string;
+  /** Where the player lands inside, and where the portal back stands. */
+  arrive: Vec;
+  back: Vec;
+  /** Where the player lands in the lair when they come back. */
+  returnTo: Vec;
+  box: { pos: Vec; face: Vec };
+  /** Points for one spin of the box. */
+  boxCost: number;
+  /** The ids of the guns it can give. */
+  guns: string[];
+}
+
+/** What the mystery box is doing: spinning through guns, then holding the one it landed on until the player takes it or it is gone. */
+export interface BoxState {
+  gun: string;
+  /** Seconds of spinning left. */
+  rolling: number;
+  /** Seconds the gun is on offer once the spin is over. */
+  offer: number;
 }
 
 export interface PlayerInput {
@@ -481,6 +544,10 @@ export interface EnemyState {
   hurt: number;
   /** Seconds left reeling from a heavy hit: it stands still and does not bite. */
   stagger: number;
+  /** Seconds left frozen solid: it cannot move or bite, and breaks if the player swaps guns. */
+  frozen?: number;
+  /** Seconds left on fire: it takes damage every second. */
+  burning?: number;
   /** Seconds left of the bite it is winding up: it stands planted and the bite lands when this runs out. 0 when it is not biting. */
   strike: number;
   /** How much faster or slower than its kind it walks. Left out, it is 1. */
@@ -559,6 +626,16 @@ export type SimEvent =
   | { type: "board"; pos: Vec; kind: "tear" | "fix" | "gone" }
   | { type: "buy"; pos: Vec; what: "gun" | "ammo" | "door" | "grenade" }
   | { type: "pack"; pos: Vec; name: string }
+  /** The player stepped into a portal and arrived at `to`. */
+  | { type: "portal"; from: Vec; to: Vec; inside: boolean }
+  /** The box has been paid: it spins through guns. */
+  | { type: "boxspin"; pos: Vec; seconds: number }
+  /** The box stopped on a gun, and it is on offer. */
+  | { type: "boxland"; pos: Vec; gun: string; name: string }
+  /** The player took the gun, or let it go. */
+  | { type: "boxtake"; pos: Vec; gun: string; name: string; taken: boolean }
+  /** A frozen zombie broke when the player swapped guns. */
+  | { type: "shatter"; pos: Vec; id: number }
   | { type: "perk"; pos: Vec; perk: PerkId; name: string }
   | { type: "power"; pos: Vec }
   | { type: "log"; id: string; title: string; text: string; first: boolean }
@@ -611,6 +688,15 @@ export interface ProjectileState {
   stagger: number;
   /** Colour of the streak it is drawn with. */
   tint: number;
+  /** How many more zombies it can pass through. */
+  pierce?: number;
+  /** The zombies it has already hit, so a shot that passes through does not hit the same one twice. */
+  hitIds?: number[];
+  freeze?: number;
+  burn?: number;
+  /** Always counts as a precision hit. */
+  precise?: boolean;
+  shape?: ShotShape;
 }
 
 /** Where the wave director is: zombies still to send in, and the pause between waves. */
@@ -682,6 +768,10 @@ export interface SimState {
   barricades: BarricadeState[];
   /** Doors the player has paid for. */
   doorsOpen: string[];
+  /** The player is in the secret room. Nothing outside moves while they are. */
+  secret: boolean;
+  /** The mystery box, while it is spinning or holding a gun out. */
+  box: BoxState | null;
   /** The generator has been run. A map without one has its machines on from the start. */
   power: boolean;
   /** Ids of the notes the player has read. */

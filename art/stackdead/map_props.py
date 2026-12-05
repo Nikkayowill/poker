@@ -305,6 +305,70 @@ def mine_adit():
     return c
 
 
+def _boulder(c, cx, cy, rx, ry, seed):
+    """One rounded rock, lit from the top left, with a few cracks."""
+    for y in range(int(cy - ry), int(cy + ry) + 1):
+        for x in range(int(cx - rx), int(cx + rx) + 1):
+            u, v = (x - cx) / rx, (y - cy) / ry
+            if u * u + v * v > 1 + (noise(x, y, seed) - 0.5) * 0.25:
+                continue
+            light = 0.32 - 0.5 * u - 0.6 * v + (noise(x // 3, y // 3, seed + 1) - 0.5) * 0.3
+            idx = 0 if light > 0.62 else 1 if light > 0.38 else 2 if light > 0.1 else 3 if light > -0.2 else 4
+            c.set(x, y, ROCK[idx])
+    c.line(int(cx - rx * 0.3), int(cy - ry * 0.2), int(cx + rx * 0.1), int(cy + ry * 0.35), ROCK[4])
+
+
+def rockfall():
+    """The quarry cut choked with fallen rock: a heap of boulders the width and height of the gap, with a snapped beam jammed through it."""
+    c = Canvas(190, 176)
+    seed = 11
+    for row, base in enumerate(range(168, 20, -27)):
+        count = 5 if row % 2 == 0 else 4
+        for k in range(count):
+            x = 18 + k * 38 + (0 if row % 2 == 0 else 19) + int((noise(row, k, 3) - 0.5) * 8)
+            rx = 22 + int(noise(row, k, 4) * 6)
+            ry = 19 + int(noise(row, k, 5) * 6)
+            _boulder(c, x, base - ry * 0.55, rx, ry, seed)
+            seed += 3
+    # A snapped beam jammed across the heap, and loose rubble at its foot.
+    c.planks(10, 96, 176, 108, WOOD, 4, horizontal=True, seed=71)
+    c.line(10, 96, 176, 96, WOOD[0])
+    for i in range(40):
+        x, y = int(noise(i, 1, 5) * 180) + 4, 160 + int(noise(i, 2, 6) * 14)
+        c.set(x, y, ROCK[int(noise(i, 3, 7) * 3)])
+    c.outline()
+    return c
+
+
+def culvert():
+    """A stone wall with an arched drain in it, where the creek goes into the hill and comes out of it."""
+    c = Canvas(210, 74)
+    c.bricks(0, 12, 209, 73, STONE, brick_w=14, brick_h=7, seed=31)
+    # A lit cap along the top.
+    c.rect(0, 6, 209, 12, STONE[1])
+    c.rect(0, 5, 209, 5, STONE[0])
+    c.rect(0, 12, 209, 12, STONE[3])
+    # The arch: dark inside, with a ring of stones round it.
+    cx, base = 105, 73
+    for y in range(24, base + 1):
+        half = 44 if y > 46 else math.sqrt(max(0.0, 44 ** 2 - (46 - y) ** 2 * 1.9))
+        for x in range(int(cx - half), int(cx + half) + 1):
+            depth = (y - 24) / 50
+            c.set(x, y, hexc("#101a24") if depth > 0.25 else hexc("#1c2c3a"))
+    for y in range(22, 47):
+        half = 52 if y > 46 else math.sqrt(max(0.0, 52 ** 2 - (46 - y) ** 2 * 1.9))
+        inner = 44 if y > 46 else math.sqrt(max(0.0, 44 ** 2 - (46 - y) ** 2 * 1.9))
+        for x in range(int(cx - half), int(cx + half) + 1):
+            if abs(x - cx) > inner:
+                c.set(x, y, STONE[1] if (x + y) % 9 else STONE[3])
+    # Moss and wet at the foot.
+    for x in range(0, 210):
+        if noise(x, 3, 9) < 0.45:
+            c.set(x, 72, LEAF[3] if hasattr(LEAF, "__getitem__") else STONE[4])
+    c.outline()
+    return c
+
+
 def plank_walk(length, width, with_posts=True, rails=True, seed=51):
     """A plank walkway seen from above: boards across the way, with a rail and posts down each side."""
     c = Canvas(length, width)
@@ -470,6 +534,8 @@ PIECES = {
     "corn": corn,
     "cellar-hatch": cellar_hatch,
     "plant-gate": plant_gate,
+    "rockfall": rockfall,
+    "culvert": culvert,
 }
 
 

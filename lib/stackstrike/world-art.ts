@@ -37,4 +37,9 @@ export const WORLD_ART = [
   "barrels",
   "stone-wall",
   "stone-block",
+  "rockfall",
+  "culvert",
+  "secret-room",
+  "portal",
+  "mystery-box",
 ] as const;

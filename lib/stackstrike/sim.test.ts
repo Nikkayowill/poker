@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ARENA, BARRELS, BARRICADE, BOSS, ENEMIES, GRENADES, HORDE, LOCKDOWN, MELEE, PACK, PERKS, PICKUPS, PLAIN_LOOK, POINTS, PRECISION, REGEN, SHOP, SPREAD_BLOOM, WEAPONS } from "./content";
+import { ARENA, BARRELS, BARRICADE, BOSS, ENEMIES, GRENADES, HORDE, LOCKDOWN, MELEE, PACK, PERKS, PICKUPS, PLAIN_LOOK, POINTS, PRECISION, REGEN, SHOP, SPREAD_BLOOM, STORE_WEAPONS, WEAPONS } from "./content";
 import { activeBarricades, biteWindup, boardsAt, collectedLogs, createState, currentWeapon, heldWeapon, interactionFor, NO_INPUT, roomOpen, step, STEP_SECONDS } from "./sim";
 import type { Arena, EnemyState, PlayerInput, SimEvent, SimState } from "./types";
 import { lineOfSight } from "./geometry";
@@ -1358,7 +1358,7 @@ describe("power and perks", () => {
   });
 
   it("is on the real map: a machine for every perk, all dead at the start, and no switch anywhere", () => {
-    expect((ARENA.perks ?? []).map((machine) => machine.perk).sort()).toEqual(["health", "reload", "tap"]);
+    expect((ARENA.perks ?? []).map((machine) => machine.perk).sort()).toEqual(["health", "mule", "reload", "tap"]);
     expect("power" in ARENA).toBe(false);
     expect(createState(1).power).toBe(false);
   });
@@ -2021,6 +2021,7 @@ describe("the Foreman and the bus", () => {
       state.player.health = state.player.maxHealth = 1e9;
       // Pay for the gates the way a player does, so the walls and the zombies' map are rebuilt.
       state.points = 1e6;
+      state.power = true;
       for (const door of ARENA.doors ?? []) {
         state.player.pos = { x: door.rect.x + door.rect.w / 2 - 40, y: door.rect.y + door.rect.h / 2 };
         step(state, press);
@@ -2058,7 +2059,7 @@ describe("the Foreman and the bus", () => {
 
     it("lets a player with upgraded guns carry enough ammo to kill it, and the two best guns to do it twice over", () => {
       const budgets: number[] = [];
-      for (const id of Object.keys(WEAPONS)) {
+      for (const { id } of STORE_WEAPONS) {
         const upgraded = createState(1, "vanguard", ARENA, [id]);
         upgraded.player.tiers = [1];
         const gun = heldWeapon(upgraded, 0);
@@ -2074,11 +2075,11 @@ describe("the Foreman and the bus", () => {
       expect(best[0] + best[1]).toBeGreaterThan(ENEMIES.foreman.health * 1.1);
     });
 
-    it("puts the Foreman's yard behind a third gate that costs more than anything else on the map", () => {
+    it("puts the Foreman's yard behind a third gate that is free, but stays shut until the generator runs", () => {
       const gate = (ARENA.doors ?? []).find((door) => door.opens === ARENA.egg!.boss!.room)!;
       expect(gate).toBeDefined();
-      for (const other of ARENA.doors ?? []) if (other !== gate) expect(gate.cost).toBeGreaterThan(other.cost);
-      expect(gate.cost).toBeGreaterThanOrEqual(PACK.cost * 0.8);
+      expect(gate.cost).toBe(0);
+      expect(gate.needsPower).toBe(true);
       expect(ARENA.egg!.boss!.room).toBe("lair");
     });
 
@@ -2122,7 +2123,7 @@ describe("the Foreman and the bus", () => {
     });
 
     it("takes a real fight: at least fifteen seconds of fire for any upgraded gun, before precision", () => {
-      for (const id of Object.keys(WEAPONS)) {
+      for (const { id } of STORE_WEAPONS) {
         const upgraded = createState(1, "vanguard", ARENA, [id]);
         upgraded.player.tiers = [1];
         const gun = heldWeapon(upgraded, 0);

@@ -12,7 +12,7 @@ export function resolveWeapon(base: WeaponDefinition, tier: number, perks: reado
   const key = `${base.id}:${tier}:${[...perks].sort().join(",")}`;
   const known = cache.get(key);
   if (known) return known;
-  const held = withPerks(tier > 0 ? upgraded(base) : { ...base, tier: 0, look: PLAIN_LOOK }, perks);
+  const held = withPerks(tier > 0 ? upgraded(base) : { ...base, tier: 0, look: base.look ?? PLAIN_LOOK }, perks);
   cache.set(key, held);
   return held;
 }
@@ -24,6 +24,11 @@ function withPerks(weapon: HeldWeapon, perks: readonly PerkId[]): HeldWeapon {
     reloadDuration *= PERKS[id].reloadMult ?? 1;
   }
   return { ...weapon, fireRate, reloadDuration };
+}
+
+/** A mystery box gun is already top grade: Chop Shop will not take it. */
+export function isSpecial(weapon: WeaponDefinition): boolean {
+  return weapon.special === true;
 }
 
 function upgraded(base: WeaponDefinition): HeldWeapon {

@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { PACK, PERKS, PLAIN_LOOK, WEAPONS } from "./content";
+import { PACK, PERKS, PLAIN_LOOK, STORE_WEAPONS, WEAPONS } from "./content";
 import { weaponAt } from "./weapons";
 
 describe("resolving a gun", () => {
   it("leaves a gun as bought alone", () => {
-    for (const base of Object.values(WEAPONS)) {
+    for (const base of STORE_WEAPONS) {
       const held = weaponAt(base.id, 0);
       expect(held).toMatchObject({ id: base.id, name: base.name, damage: base.damage, magazineSize: base.magazineSize, reserve: base.reserve, tier: 0 });
       expect(held.look).toBe(PLAIN_LOOK);
@@ -12,7 +12,7 @@ describe("resolving a gun", () => {
   });
 
   it("scales damage, magazine and reserve by the upgrade, and renames the gun", () => {
-    for (const base of Object.values(WEAPONS)) {
+    for (const base of STORE_WEAPONS) {
       const up = base.upgrade;
       const held = weaponAt(base.id, 1);
       expect(held.id).toBe(base.id);
@@ -48,7 +48,7 @@ describe("resolving a gun", () => {
 
 describe("what an upgrade is worth", () => {
   it("makes every gun hit 2 to 3 times as hard, with a bigger magazine and reserve", () => {
-    for (const base of Object.values(WEAPONS)) {
+    for (const base of STORE_WEAPONS) {
       expect(base.upgrade.damageMult, base.id).toBeGreaterThanOrEqual(2);
       expect(base.upgrade.damageMult, base.id).toBeLessThanOrEqual(3);
       expect(base.upgrade.magazineMult, base.id).toBeGreaterThan(1);
@@ -58,7 +58,7 @@ describe("what an upgrade is worth", () => {
 
   it("makes every gun look and sound different from a plain one, and from each other", () => {
     const colours = new Set<number>();
-    for (const base of Object.values(WEAPONS)) {
+    for (const base of STORE_WEAPONS) {
       const { look, name } = base.upgrade;
       expect(name, base.id).not.toBe(base.name);
       expect(look.projectile, base.id).not.toBe(PLAIN_LOOK.projectile);
@@ -66,7 +66,7 @@ describe("what an upgrade is worth", () => {
       expect(look.shotRate, base.id).not.toBe(1);
       colours.add(look.projectile);
     }
-    expect(colours.size).toBe(Object.keys(WEAPONS).length);
+    expect(colours.size).toBe(STORE_WEAPONS.length);
   });
 
   it("keeps the shotgun's magazine tight even upgraded", () => {
@@ -80,7 +80,7 @@ describe("what an upgrade is worth", () => {
 
 describe("perks on a gun", () => {
   it("halve the reload with Speed Reload and speed the fire by a third with Double Tap, on any gun", () => {
-    for (const base of Object.values(WEAPONS)) {
+    for (const base of STORE_WEAPONS) {
       for (const tier of [0, 1]) {
         const plain = weaponAt(base.id, tier);
         expect(weaponAt(base.id, tier, ["reload"]).reloadDuration).toBeCloseTo(plain.reloadDuration * 0.5, 6);

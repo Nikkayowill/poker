@@ -134,7 +134,7 @@ TRAIL_WIDTH = 80
 GATES = [
     {"id": "d1", "cost": 1000, "at": (1300, 1180), "opens": "field", "label": "Mend the creek bridge"},
     {"id": "d2", "cost": 1750, "at": (2640, 1280), "opens": "pasture", "label": "Clear the quarry cut"},
-    {"id": "d3", "cost": 6000, "at": (3570, 875), "opens": "lair", "label": "Open the plant gate"},
+    {"id": "d3", "cost": 0, "at": (3570, 875), "opens": "lair", "label": "Open the plant gate"},
 ]
 
 # Zombie windows: (x, y, wall side the crowd stands against, room).
@@ -239,6 +239,7 @@ PROPS = [
     ("guard-tower", 3395, 395, 1.4), ("guard-tower", 3905, 395, 1.4), ("guard-tower", 3395, 905, 1.4), ("guard-tower", 3905, 905, 1.4),
     # The machines the player buys from, with the stove that is the generator above.
     ("machine-bench", 700, 2085, 1.7), ("machine-grinder", 760, 1650, 1.8), ("machine-grinder", 1835, 1830, 1.8), ("machine-bench", 2150, 1830, 2.2),
+    ("machine-bench", 2850, 870, 1.7),
 ]
 
 # Things that lie on the ground and are walked over, so they are drawn under the player: art, x, y of the base, scale,
@@ -250,13 +251,14 @@ FLAT = [
 
 # Reeds and the boat sit in the water of the pond, where nobody can walk: art, x, y of the base, scale.
 WATER_PROPS = [
+    ("culvert", 1311, 268, 1.0), ("culvert", 1321, 2214, 1.0),
     ("rowboat", 3250, 1650, 1.5),
     ("cattails", 3000, 1600, 1.3), ("cattails", 3060, 1730, 1.3), ("cattails", 3350, 1745, 1.3), ("cattails", 3400, 1540, 1.3),
 ]
 
 # Dressing that goes away when its gate opens: art, x, y of the base, scale, and the gate it belongs to.
 DRESSING = [
-    ("boulder-a", 2610, 1260, 1.7, "d2"), ("boulder-b", 2670, 1300, 1.7, "d2"), ("boulder-a", 2690, 1235, 1.5, "d2"),
+    ("rockfall", 2632, 1392, 1.0, "d2"),
     ("plant-gate", 3570, 905, 1.7, "d3"),
 ]
 

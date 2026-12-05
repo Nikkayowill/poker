@@ -15,7 +15,7 @@ import {
   type Puff,
   type TracerSegment,
 } from "@/lib/stackstrike/gunfx";
-import { GUN_ART, GUN_SCALE, gunPointAt, portAt } from "@/lib/stackstrike/people";
+import { GUN_ART, GUN_SCALE, gunPointAt, gunProjection, portAt } from "@/lib/stackstrike/people";
 import { PUMP } from "@/lib/stackstrike/hold";
 import { reloadTimeline } from "@/lib/stackstrike/reload";
 import type { Vec } from "@/lib/stackstrike/types";
@@ -132,11 +132,12 @@ export class GunFx {
     }
     // A big frame for the first half, a small one for the rest, fading out at the end.
     const frame = this.flashLeft > FLASH_SECONDS / 2 ? 0 : 1;
+    const shown = gunProjection(rotation);
     this.image
       .setTexture(`flash-${size}-${frame}`)
       .setPosition(this.muzzle.x, this.muzzle.y)
-      .setRotation(rotation)
-      .setScale(GUN_SCALE, flipped ? -GUN_SCALE : GUN_SCALE)
+      .setRotation(shown.angle)
+      .setScale(GUN_SCALE * shown.length, flipped ? -GUN_SCALE : GUN_SCALE)
       .setAlpha(Math.min(1, this.flashLeft / 0.015))
       .setDepth(1e5 + 1)
       .setVisible(true);

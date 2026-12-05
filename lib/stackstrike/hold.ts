@@ -1,7 +1,7 @@
 /**
  * How the gun moves in the survivor's hands: it kicks back when it fires, the shotgun is pumped, it dips toward
  * the belt while reloading and comes up from the belt after a swap. Pure, so the timings can be tested; the scene
- * only applies the pose to the gun and the fist.
+ * only applies the pose to the gun and the hands on it.
  */
 
 import { reloadTimeline } from "./reload";

@@ -5,8 +5,9 @@
 
 Each gun is a small side-on picture facing right; the game turns it to the aim. The rows below are the
 inside of the gun and the outline is added around them. `grip` is the pixel the hand closes on, `muzzle`
-where the shot leaves and `port` where the spent case comes out, all counted in the rows (the outline
-shifts them by one). Nothing here needs the LPC people pipeline, so a gun can be redrawn on its own.
+where the shot leaves, `port` where the spent case comes out and `fore` where the other hand holds it, all
+counted in the rows (the outline shifts them by one). Nothing here needs the LPC people pipeline, so a gun
+can be redrawn on its own.
 """
 import json
 import math
@@ -46,7 +47,7 @@ GUNS = {
             "..woo..........",
             "..woo..........",
         ],
-        grip=(4, 7), muzzle=(15, 2), port=(7, 2),
+        grip=(4, 7), muzzle=(15, 2), port=(7, 2), fore=(7, 7),
     ),
     "smg": dict(
         rows=[
@@ -63,7 +64,7 @@ GUNS = {
             "..........sm.................",
             "..........ss.................",
         ],
-        grip=(8, 7), muzzle=(26, 3), port=(13, 2),
+        grip=(8, 7), muzzle=(26, 3), port=(13, 2), fore=(14, 6),
     ),
     "shotgun": dict(
         rows=[
@@ -76,7 +77,7 @@ GUNS = {
             ".ooooo.lm....dooooooooo.........",
             ".......m.m......................",
         ],
-        grip=(10, 4), muzzle=(31, 2), port=(8, 2),
+        grip=(10, 4), muzzle=(31, 2), port=(8, 2), fore=(15, 5),
     ),
 }
 
@@ -163,6 +164,7 @@ def build(out=OUT):
             "grip": {"x": spec["grip"][0] + 1, "y": spec["grip"][1] + 1},
             "muzzle": {"x": spec["muzzle"][0] + 2, "y": spec["muzzle"][1] + 1},
             "port": {"x": spec["port"][0] + 1, "y": spec["port"][1] + 1},
+            "fore": {"x": spec["fore"][0] + 1, "y": spec["fore"][1] + 1},
         }
     with open(os.path.join(out, "guns.json"), "w") as fh:
         json.dump(guns, fh, indent=2)

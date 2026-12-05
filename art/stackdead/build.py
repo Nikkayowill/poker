@@ -9,7 +9,8 @@ same drawn-by-hand pixel people as the rest of the app: a face, hands, clothes a
 
 One sheet per character, 64x64 frames, nine columns by four rows. The rows are up, left, down, right
 (LPC's order); column 0 is the standing pose and columns 1 to 8 are the walk. The guns and muzzle flashes
-are drawn in guns.py (run it alone to redraw them); the game turns them to the aim.
+are drawn in guns.py and the survivor's arms in arms.py (run either alone to redraw them); the game turns
+them to the aim.
 """
 import json
 import os
@@ -23,6 +24,7 @@ REPO = os.path.abspath(os.path.join(HERE, "..", ".."))
 sys.path.insert(0, os.path.join(REPO, "art", "stackacres-td", "lpc"))
 sys.path.insert(0, HERE)
 import lpc  # noqa: E402
+import arms  # noqa: E402
 import guns  # noqa: E402
 
 OUT = os.path.join(REPO, "public", "stackstrike", "art")
@@ -38,7 +40,7 @@ CAST = {
     "survivor": dict(items=[BODY, ("heads_human_male", None), ("hair_plain", None),
                             ("torso_clothes_longsleeve", "tan"), ("torso_armour_leather", None),
                             ("legs_pants2", "gray"), ("feet_boots_revised", "black"), ("hat_cap_bonnie", "red")],
-                     palette={"hair": "light_brown", "eye": "blue"}, aim=True),
+                     palette={"hair": "light_brown", "eye": "blue"}, armless=True),
     # Walkers: whatever they were wearing when it happened.
     "walker-0": dict(items=[BODY, HEAD, ("hair_plain", None), ("torso_clothes_longsleeve", "maroon"), ("legs_pants2", "navy"),
                             ("feet_boots_revised", "charcoal")], palette={**DEAD, "hair": "gray"}, blood=3),
@@ -83,19 +85,48 @@ def bloody(sheet, seed):
                             px[at] = BLOOD[1] if (x + y) % 3 == 0 else BLOOD[0]
 
 
-# Rows above this line of the frame come from the bow-draw pose (front arm out at shoulder height, a gun arm);
-# everything below is the walk, so the legs still stride. Lower than this the pose and the walk disagree about hands.
-AIM_SPLIT = 53
-AIM_FRAME = 12
+# The survivor has no arms in the sheet. The game draws two that follow the gun (arms.py).
+# ARMS: where the arms hang, per row (up, left, down, right).
+# Facing up or down the arms are erased from the body and sleeve layers of each walk frame, so the hips,
+# trousers and boots stay as LPC drew them and the body keeps its bob.
+# Facing left or right the arm swings across the torso, so the body is the standing pose without its arms
+# and only the legs walk, handing over at SEAM.
+ARMS = {0: [(0, 31, 24, 54), (40, 31, 64, 54)], 1: [(37, 31, 64, 52)], 2: [(0, 31, 24, 54), (40, 31, 64, 54)], 3: [(0, 31, 27, 52)]}
+ARM_LAYERS = ("body/body", "torso_clothes_longsleeve")
+SEAM = 50
+LEGS = ("legs_pants2", "feet_boots_revised")
 
 
-def aim_upper(sheet, c):
-    """Swaps every frame's head, chest and arms for the aiming pose, keeping the walking legs."""
-    for row, direction in enumerate(lpc.DIRS):
-        pose = c.frames("shoot", direction)[AIM_FRAME].crop((0, 0, lpc.FRAME, AIM_SPLIT))
+def frame_without_arms(c, row, col):
+    """One walk frame with the arms erased from the layers they are drawn in."""
+    drawn, _ = c._stack("walk")
+    frame = Image.new("RGBA", (lpc.FRAME, lpc.FRAME))
+    for _z, path, item, colour, stand in drawn:
+        at = 0 if stand else col
+        layer = lpc.sheet(path, c._mapping(item, colour), lpc.ONLY.get(colour)).crop((at * lpc.FRAME, row * lpc.FRAME, (at + 1) * lpc.FRAME, (row + 1) * lpc.FRAME))
+        if item in ARM_LAYERS:
+            for box in ARMS[row]:
+                layer.paste((0, 0, 0, 0), box)
+        frame.alpha_composite(layer)
+    return frame
+
+
+def armless(sheet, spec, c):
+    """The survivor without arms."""
+    legs, _ = build_sheet({"items": [item for item in spec["items"] if item[0] in LEGS], "palette": spec.get("palette")})
+    out = Image.new("RGBA", sheet.size)
+    for row in range(4):
+        stand = sheet.crop((0, row * lpc.FRAME, lpc.FRAME, (row + 1) * lpc.FRAME))
+        for box in ARMS[row]:
+            stand.paste((0, 0, 0, 0), box)
         for col in range(9):
-            sheet.paste((0, 0, 0, 0), (col * lpc.FRAME, row * lpc.FRAME, (col + 1) * lpc.FRAME, row * lpc.FRAME + AIM_SPLIT))
-            sheet.alpha_composite(pose, (col * lpc.FRAME, row * lpc.FRAME))
+            at = (col * lpc.FRAME, row * lpc.FRAME)
+            if row in (0, 2):
+                out.alpha_composite(frame_without_arms(c, row, col), at)
+                continue
+            out.alpha_composite(stand.crop((0, 0, lpc.FRAME, SEAM)), at)
+            out.alpha_composite(legs.crop((at[0], at[1] + SEAM, at[0] + lpc.FRAME, at[1] + lpc.FRAME)), (at[0], at[1] + SEAM))
+    return out
 
 
 def build_sheet(spec):
@@ -117,8 +148,8 @@ def build_sheet(spec):
             sheet.alpha_composite(frame, ((col + 1) * lpc.FRAME, row * lpc.FRAME))
     if spec.get("blood"):
         bloody(sheet, spec["blood"])
-    if spec.get("aim"):
-        aim_upper(sheet, c)
+    if spec.get("armless"):
+        sheet = armless(sheet, spec, c)
     return sheet, c
 
 
@@ -129,14 +160,12 @@ def main():
     for name, spec in CAST.items():
         sheet, character = build_sheet(spec)
         sheet.save(os.path.join(people, f"{name}.png"))
-        if name == "survivor":
-            # The fist that wraps the grip: the real one from the right-facing aim pose.
-            sheet.crop((44, 3 * lpc.FRAME + 31, 50, 3 * lpc.FRAME + 37)).save(os.path.join(OUT, "fist.png"))
         for row in character.credits():
             credits[(row.get("file"), tuple(row.get("authors", [])))] = row
         print("built", name)
 
     guns.build(OUT)
+    arms.build(OUT)
 
     with open(os.path.join(people, "CREDITS.md"), "w") as fh:
         fh.write("StackDead people, from the Universal LPC Spritesheet Character Generator "

@@ -84,6 +84,11 @@ export const GUN_ART: Record<string, GunArt> = {
   pistol: { w: 17, h: 13, grip: { x: 5, y: 8 }, fore: { x: 8, y: 8 }, muzzle: { x: 17, y: 3 }, port: { x: 8, y: 3 } },
   smg: { w: 31, h: 14, grip: { x: 9, y: 8 }, fore: { x: 15, y: 7 }, muzzle: { x: 28, y: 4 }, port: { x: 14, y: 3 } },
   shotgun: { w: 35, h: 10, grip: { x: 11, y: 5 }, fore: { x: 16, y: 6 }, muzzle: { x: 33, y: 3 }, port: { x: 9, y: 3 } },
+  boomstick: { w: 32, h: 10, grip: { x: 9, y: 7 }, fore: { x: 13, y: 7 }, muzzle: { x: 32, y: 4 }, port: { x: 13, y: 3 } },
+  laserbeamer: { w: 32, h: 10, grip: { x: 7, y: 6 }, fore: { x: 12, y: 6 }, muzzle: { x: 30, y: 3 }, port: { x: 11, y: 2 } },
+  mrfreeze: { w: 32, h: 10, grip: { x: 11, y: 7 }, fore: { x: 16, y: 7 }, muzzle: { x: 29, y: 4 }, port: { x: 13, y: 2 } },
+  flamethrower: { w: 31, h: 10, grip: { x: 10, y: 7 }, fore: { x: 15, y: 6 }, muzzle: { x: 30, y: 3 }, port: { x: 11, y: 2 } },
+  m4: { w: 35, h: 10, grip: { x: 11, y: 7 }, fore: { x: 16, y: 7 }, muzzle: { x: 32, y: 3 }, port: { x: 16, y: 3 } },
 };
 
 /** The gun is drawn at the same pixel size as the people. */

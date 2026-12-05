@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { roundHealth } from "./waves";
-import { ARENA, BARRELS, BARRICADE, ENEMIES, HORDE, LOCKDOWN, MELEE, OPERATORS, PACK, PERKS, PICKUPS, POINTS, PRECISION, SHOP, WEAPONS } from "./content";
+import { ARENA, BARRELS, BARRICADE, ENEMIES, HORDE, LOCKDOWN, MELEE, OPERATORS, PACK, PERKS, PICKUPS, POINTS, PRECISION, SHOP, STORE_WEAPONS, WEAPONS } from "./content";
 import { buildFlow } from "./flow";
 import { distanceToWall } from "./geometry";
 import { buildNavGrid } from "./pathfinding";
@@ -203,12 +203,12 @@ describe("the perk machines", () => {
   });
 
   it("has a machine for each perk, in rooms that exist", () => {
-    expect(perks.map((machine) => machine.perk).sort()).toEqual(["health", "reload", "tap"]);
+    expect(perks.map((machine) => machine.perk).sort()).toEqual(["health", "mule", "reload", "tap"]);
     for (const machine of perks) expect(ARENA.rooms.some((room) => room.id === machine.room), machine.id).toBe(true);
   });
 
   it("spreads the machines over both halves, so the power sends the player back through the yard", () => {
-    expect(new Set(perks.map((machine) => machine.room)).size).toBe(2);
+    expect(new Set(perks.map((machine) => machine.room)).size).toBe(3);
   });
 
   it("keeps every stand-here spot clear of walls and farther than a reach from every other", () => {
@@ -222,7 +222,7 @@ describe("the perk machines", () => {
   });
 
   it("gives every perk one real effect", () => {
-    for (const perk of Object.values(PERKS)) expect(Boolean(perk.maxHealthMult) || Boolean(perk.reloadMult) || Boolean(perk.fireRateMult), perk.id).toBe(true);
+    for (const perk of Object.values(PERKS)) expect(Boolean(perk.maxHealthMult) || Boolean(perk.reloadMult) || Boolean(perk.fireRateMult) || Boolean(perk.extraGuns), perk.id).toBe(true);
     expect(PERKS.health.maxHealthMult).toBe(2);
   });
 });
@@ -331,7 +331,7 @@ describe("the upgrade machine", () => {
 
   it("lets a packed gun cut down a round 10 walker in a few shots, where a plain one needs many more", () => {
     const hp = ENEMIES.walker.health * roundHealth(10);
-    for (const gun of Object.values(WEAPONS)) {
+    for (const gun of STORE_WEAPONS) {
       const plain = Math.ceil(hp / (gun.damage * gun.pellets * (gun.pellets > 1 ? 0.6 : 1)));
       const packed = Math.ceil(hp / (gun.damage * gun.upgrade.damageMult * gun.pellets * (gun.pellets > 1 ? 0.6 : 1)));
       expect(packed, gun.id).toBeLessThan(plain);

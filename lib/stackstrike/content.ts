@@ -9,6 +9,7 @@ import type {
   PropArt,
   Rect,
   Room,
+  SecretRoom,
   Wall,
   EasterEgg,
   Lamp,
@@ -20,6 +21,7 @@ import type {
   WallBuy,
   WeaponDefinition,
   WeaponLook,
+  WeaponUpgrade,
 } from "./types";
 import { poly } from "./geometry";
 import { MAP_BLOCKS, MAP_DECOR, MAP_DOORS, MAP_DRESSING, MAP_FENCES, MAP_FLAT, MAP_HEIGHT, MAP_PLANTS, MAP_POLYS, MAP_ROOMS, MAP_STRUCTURES, MAP_WATER, MAP_WIDTH, MAP_WINDOWS } from "./arena-map";
@@ -43,12 +45,31 @@ export const PACK = {
   label: "Chop Shop",
 };
 
+/** The mystery box in the secret room. */
+export const BOX = {
+  /** What one spin costs. */
+  cost: 950,
+  /** Seconds the box spins through guns before it lands. */
+  spinSeconds: 2.6,
+  /** Seconds the gun it landed on stays out for the player to take. */
+  offerSeconds: 10,
+  /** The guns it can give, each as likely as the next. */
+  guns: ["boomstick", "laserbeamer", "mrfreeze", "flamethrower", "m4"],
+};
+
+/** Fire: damage a second to a burning zombie. */
+export const BURN = { perSecond: 30 };
+
 /** The perks, at Call of Duty's prices. Health Boost can be bought without power for 15000, a lot more than once the generator is on. It doubles your health, Speed Reload halves every reload, Double Tap fires a third faster. */
 export const PERKS: Record<PerkId, PerkDefinition> = {
   health: { id: "health", name: "Health Boost", cost: 2500, blurb: "Twice the health", color: 0xe84a5f, maxHealthMult: 2, earlyCost: 15000 },
   reload: { id: "reload", name: "Speed Reload", cost: 3000, blurb: "Reloads in half the time", color: 0x4ad6a7, reloadMult: 0.5 },
   tap: { id: "tap", name: "Double Tap", cost: 2000, blurb: "Fires a third faster", color: 0xf2b134, fireRateMult: 4 / 3 },
+  mule: { id: "mule", name: "Mule Kick", cost: 4000, blurb: "Carry a third gun", color: 0xb583ff, extraGuns: 1 },
 };
+
+/** The upgrade of a gun that has none to give: same numbers, so a gun swapped into Chop Shop's hands would come out as it went in. */
+const TOP_GRADE: WeaponUpgrade = { name: "Top Grade", damageMult: 1, magazineMult: 1, reserveMult: 1, ammoCostMult: 1, look: PLAIN_LOOK };
 
 export const WEAPONS: Record<string, WeaponDefinition> = {
   pistol: {
@@ -129,7 +150,116 @@ export const WEAPONS: Record<string, WeaponDefinition> = {
       look: { projectile: 0xb583ff, flash: 0xcdaaff, shotRate: 0.75, shotVolume: 1.15, tint: 0xd2b8ff },
     },
   },
+  // The mystery box guns. None can be bought off a wall or taken to Chop Shop: they only come out of the box.
+  boomstick: {
+    id: "boomstick",
+    special: true,
+    name: "Boom Stick",
+    damage: 260,
+    fireRate: 1.1,
+    range: 520,
+    projectileSpeed: 420,
+    magazineSize: 2,
+    reserve: 14,
+    reloadDuration: 2.6,
+    spread: 0.04,
+    automatic: false,
+    pellets: 3,
+    knockback: 40,
+    stagger: 1.4,
+    precision: 1.2,
+    trait: { pierce: 99, fan: 0.62, shape: "wave" },
+    look: { projectile: 0xfff0a0, flash: 0xffe9a0, shotRate: 0.55, shotVolume: 1.5, tint: null },
+    upgrade: { ...TOP_GRADE, look: { projectile: 0xfff0a0, flash: 0xffe9a0, shotRate: 0.55, shotVolume: 1.5, tint: null } },
+  },
+  laserbeamer: {
+    id: "laserbeamer",
+    special: true,
+    name: "Laserbeamer",
+    damage: 30,
+    fireRate: 30,
+    range: 560,
+    projectileSpeed: 2600,
+    magazineSize: 150,
+    reserve: 600,
+    reloadDuration: 2.4,
+    spread: 0.01,
+    automatic: true,
+    pellets: 1,
+    knockback: 0,
+    stagger: 0.1,
+    precision: 1.5,
+    trait: { pierce: 99, shape: "beam" },
+    look: { projectile: 0xff4a4a, flash: 0xff9a9a, shotRate: 1.6, shotVolume: 0.7, tint: null },
+    upgrade: { ...TOP_GRADE, look: { projectile: 0xff4a4a, flash: 0xff9a9a, shotRate: 1.6, shotVolume: 0.7, tint: null } },
+  },
+  mrfreeze: {
+    id: "mrfreeze",
+    special: true,
+    name: "Mr. Freeze",
+    damage: 28,
+    fireRate: 8,
+    range: 320,
+    projectileSpeed: 520,
+    magazineSize: 40,
+    reserve: 200,
+    reloadDuration: 2.2,
+    spread: 0.1,
+    automatic: true,
+    pellets: 1,
+    knockback: 0,
+    stagger: 0,
+    precision: 1.5,
+    trait: { freeze: 2.5, shape: "ice" },
+    look: { projectile: 0x9fe8ff, flash: 0xd6f6ff, shotRate: 1.1, shotVolume: 0.9, tint: null },
+    upgrade: { ...TOP_GRADE, look: { projectile: 0x9fe8ff, flash: 0xd6f6ff, shotRate: 1.1, shotVolume: 0.9, tint: null } },
+  },
+  flamethrower: {
+    id: "flamethrower",
+    special: true,
+    name: "Flamethrower",
+    damage: 14,
+    fireRate: 28,
+    range: 180,
+    projectileSpeed: 330,
+    magazineSize: 100,
+    reserve: 500,
+    reloadDuration: 2.2,
+    spread: 0.34,
+    automatic: true,
+    pellets: 1,
+    knockback: 0.3,
+    stagger: 0,
+    precision: 1,
+    trait: { pierce: 99, burn: 4, shape: "flame" },
+    look: { projectile: 0xff9a2a, flash: 0xffc060, shotRate: 1.4, shotVolume: 0.6, tint: null },
+    upgrade: { ...TOP_GRADE, look: { projectile: 0xff9a2a, flash: 0xffc060, shotRate: 1.4, shotVolume: 0.6, tint: null } },
+  },
+  m4: {
+    id: "m4",
+    special: true,
+    name: "M4 Top Grade",
+    damage: 85,
+    fireRate: 13,
+    range: 640,
+    projectileSpeed: 1400,
+    magazineSize: 40,
+    reserve: 320,
+    reloadDuration: 1.8,
+    spread: 0.02,
+    automatic: true,
+    pellets: 1,
+    knockback: 4,
+    stagger: 0.1,
+    precision: 3,
+    trait: { pierce: 1, lockOn: 0.2, shape: "bolt" },
+    look: { projectile: 0xc9f4ff, flash: 0xe6fbff, shotRate: 1, shotVolume: 1, tint: null },
+    upgrade: { ...TOP_GRADE, look: { projectile: 0xc9f4ff, flash: 0xe6fbff, shotRate: 1, shotVolume: 1, tint: null } },
+  },
 };
+
+/** The guns on the walls and in Chop Shop: every gun but the mystery box's. */
+export const STORE_WEAPONS: WeaponDefinition[] = Object.values(WEAPONS).filter((gun) => !gun.special);
 
 export const OPERATORS: Record<string, OperatorDefinition> = {
   vanguard: {
@@ -505,7 +635,9 @@ const SHELL = 32;
  * The shape of the land, its walls, rooms and props are drawn up in art/stackdead/map_layout.py and exported to
  * arena-map.ts. What is bought, found and fought for is placed here.
  */
-const WORLD = { width: MAP_WIDTH, height: MAP_HEIGHT };
+const SECRET_DROP = 440;
+const SECRET_STRIP = SECRET_DROP + 360 + SHELL * 2 + 60;
+const WORLD = { width: MAP_WIDTH, height: MAP_HEIGHT + SECRET_STRIP };
 
 const toRect = ([x, y, w, h]: number[]): Rect => ({ x, y, w, h });
 
@@ -521,7 +653,8 @@ const BARRICADES: Barricade[] = MAP_WINDOWS.map((window) => ({
   spawn: { x: window.spawn[0], y: window.spawn[1] },
 }));
 
-const DOORS: Door[] = MAP_DOORS.map((door) => ({ id: door.id, rect: toRect(door.rect), cost: door.cost, opens: door.opens, label: door.label }));
+// The plant gate is free, but it will not give while the generator is off.
+const DOORS: Door[] = MAP_DOORS.map((door) => ({ id: door.id, rect: toRect(door.rect), cost: door.cost, opens: door.opens, label: door.label, ...(door.id === "d3" ? { needsPower: true } : {}) }));
 
 const PROPS: Prop[] = [];
 const SOLIDS: Wall[] = [];
@@ -551,6 +684,7 @@ const PERK_MACHINES: PerkMachine[] = [
   { id: "perk-health", perk: "health", pos: { x: 700, y: 2109 }, face: { x: 700, y: 2053 }, room: "farm" },
   { id: "perk-reload", perk: "reload", pos: { x: 760, y: 1674 }, face: { x: 760, y: 1614 }, room: "farm" },
   { id: "perk-tap", perk: "tap", pos: { x: 1835, y: 1854 }, face: { x: 1835, y: 1794 }, room: "field" },
+  { id: "perk-mule", perk: "mule", pos: { x: 2850, y: 894 }, face: { x: 2850, y: 838 }, room: "pasture" },
 ];
 
 /** The upgrade machine hangs on the barn's east end, in the back field: it takes a gate, and the points that go with it, to get there. */
@@ -668,10 +802,37 @@ const BUYS: WallBuy[] = [
   { id: "b-shotgun", weaponId: "shotgun", pos: { x: 1985, y: 1852 }, face: { x: 1985, y: 1794 }, cost: 1500, ammoCost: 750, room: "field" },
 ];
 
+/**
+ * The secret room hangs off the bottom of the map, below the forest. Nothing walks in: the portal in the lair is
+ * the only way, and the world holds still while the player is in it.
+ */
+const SECRET: SecretRoom = {
+  rect: { x: 1800, y: MAP_HEIGHT + SECRET_DROP, w: 800, h: 360 },
+  portal: { x: 3660, y: 700 },
+  portalRoom: "lair",
+  arrive: { x: 1990, y: MAP_HEIGHT + SECRET_DROP + 180 },
+  back: { x: 1900, y: MAP_HEIGHT + SECRET_DROP + 180 },
+  returnTo: { x: 3660, y: 790 },
+  box: { pos: { x: 2400, y: MAP_HEIGHT + SECRET_DROP + 210 }, face: { x: 2400, y: MAP_HEIGHT + SECRET_DROP + 154 } },
+  boxCost: BOX.cost,
+  guns: BOX.guns,
+};
+
+const SECRET_WALLS: Wall[] = [
+  { x: SECRET.rect.x - SHELL, y: SECRET.rect.y - SHELL, w: SECRET.rect.w + SHELL * 2, h: SHELL },
+  { x: SECRET.rect.x - SHELL, y: SECRET.rect.y + SECRET.rect.h, w: SECRET.rect.w + SHELL * 2, h: SHELL },
+  { x: SECRET.rect.x - SHELL, y: SECRET.rect.y, w: SHELL, h: SECRET.rect.h },
+  { x: SECRET.rect.x + SECRET.rect.w, y: SECRET.rect.y, w: SHELL, h: SECRET.rect.h },
+  // The box is a solid thing to walk round.
+  { x: SECRET.box.pos.x - 34, y: SECRET.box.pos.y - 22, w: 68, h: 22 },
+];
+
 const WALLS: Wall[] = [
   // The world's edge.
   { x: 0, y: 0, w: WORLD.width, h: SHELL },
   { x: 0, y: WORLD.height - SHELL, w: WORLD.width, h: SHELL },
+  // The forest's south edge, with the secret room's strip below it.
+  { x: 0, y: MAP_HEIGHT - SHELL, w: WORLD.width, h: SHELL * 2 },
   { x: 0, y: 0, w: SHELL, h: WORLD.height },
   { x: WORLD.width - SHELL, y: 0, w: SHELL, h: WORLD.height },
   // The forest round the clearing, the creek, the pond and the rock.
@@ -679,6 +840,7 @@ const WALLS: Wall[] = [
   // The plant's wall.
   ...MAP_BLOCKS.map(toRect),
   ...SOLIDS,
+  ...SECRET_WALLS,
 ];
 
 export const ARENA: Arena = {
@@ -700,6 +862,7 @@ export const ARENA: Arena = {
   perks: PERK_MACHINES,
   logs: LOGS,
   egg: EGG,
+  secret: SECRET,
   lamps: LAMPS,
   startRoom: "farm",
   playerSpawn: { x: 620, y: 1790 },

@@ -156,7 +156,9 @@ function ownRoll(lean: number, roll: () => number): number {
   return (lean + roll() * 0.3) % 1;
 }
 
-const PLAYER_GUN_VOLUME: Record<string, number> = { pistol: 0.6, smg: 0.65, shotgun: 0.9 };
+const PLAYER_GUN_VOLUME: Record<string, number> = { pistol: 0.6, smg: 0.65, shotgun: 0.9, boomstick: 0.9, laserbeamer: 0.45, mrfreeze: 0.5, flamethrower: 0.5, m4: 0.65 };
+/** Which recorded shot each mystery box gun borrows; the look's pitch and volume do the rest. */
+const SHOT_GROUP: Record<string, SoundGroup> = { boomstick: "shot-shotgun", laserbeamer: "shot-pistol", mrfreeze: "shot-pistol", flamethrower: "shot-smg", m4: "shot-smg" };
 
 /** How loud the echo is next to the shot, and which guns have their own (anything else borrows the pistol's). */
 const TAIL_VOLUME = 0.42;
@@ -188,7 +190,7 @@ export function cuesFor(event: SimEvent, ctx: CueContext): Cue[] {
   const near = (at: Vec) => hearing(ctx.listener, at, ctx.blocked(at));
   switch (event.type) {
     case "shot": {
-      const group: SoundGroup = ctx.weaponId === "smg" ? "shot-smg" : ctx.weaponId === "shotgun" ? "shot-shotgun" : "shot-pistol";
+      const group: SoundGroup = SHOT_GROUP[ctx.weaponId] ?? (ctx.weaponId === "smg" ? "shot-smg" : ctx.weaponId === "shotgun" ? "shot-shotgun" : "shot-pistol");
       const rate = ctx.shot?.rate ?? 1;
       const out = [cue(pick(group, ctx.roll()), (PLAYER_GUN_VOLUME[ctx.weaponId] ?? 0.6) * (ctx.shot?.volume ?? 1), { rate: rate * jitter(ctx.roll) })];
       // An upgraded gun rings: a metallic ping on top of the shot.
@@ -335,6 +337,16 @@ export function cuesFor(event: SimEvent, ctx: CueContext): Cue[] {
       return [cue("round-end", 0.9), cue("ui-confirm", 0.9, { delay: 0.4 })];
     case "pack":
       return [cue("ui-confirm", 0.9), cue("shotgun-rack", 0.7, { delay: 0.2 }), cue("pickup-main", 0.7, { rate: 1.3, delay: 0.45 })];
+    case "portal":
+      return [cue("ui-confirm", 0.8, { rate: 0.6 }), cue("pickup-main", 0.7, { rate: 0.7, delay: 0.15 })];
+    case "boxspin":
+      return [cue("ui-confirm", 0.8), cue("pickup-main", 0.5, { rate: 1.1, delay: 0.5 }), cue("pickup-main", 0.5, { rate: 1.3, delay: 1.1 }), cue("pickup-main", 0.5, { rate: 1.5, delay: 1.7 })];
+    case "boxland":
+      return [cue("shotgun-rack", 0.8, { rate: 0.9 })];
+    case "boxtake":
+      return event.taken ? [cue("pickup-main", 0.9, { rate: 1.2 }), cue("shotgun-rack", 0.7, { delay: 0.15 })] : [];
+    case "shatter":
+      return [cue(pick("ricochet", ctx.roll()), 0.5, { rate: 1.8 })];
     case "denied":
       return [cue("empty-click", 0.7)];
     case "barrel": {

@@ -30,6 +30,13 @@ PALETTE = {
     "w": (148, 96, 48, 255),    # wood
     "o": (98, 62, 30, 255),     # dark wood
     "y": (222, 178, 74, 255),   # brass
+    "r": (214, 52, 56, 255),    # red glow
+    "R": (255, 140, 130, 255),  # hot red
+    "c": (74, 188, 230, 255),   # ice blue
+    "C": (196, 240, 255, 255),  # pale ice
+    "f": (255, 150, 40, 255),   # fire
+    "F": (255, 226, 120, 255),  # hot fire
+    "g": (58, 70, 84, 255),     # gunmetal
 }
 
 GUNS = {
@@ -78,6 +85,72 @@ GUNS = {
             ".......m.m......................",
         ],
         grip=(10, 4), muzzle=(31, 2), port=(8, 2), fore=(15, 5),
+    ),
+    # The mystery box guns.
+    "boomstick": dict(
+        rows=[
+            "........LLLLLLLLLLLLLLLLLLLLLd",
+            "........mmmmyymmmmmmmmmmmmmmmd",
+            "wWWWss..lssssssssssssssssssssd",
+            "wWwwwsllmmmmyymmmmmmmmmmmmmmmd",
+            "wwwwwwsmsssssssssssssssssssssd",
+            "owooowsmmmmyymmmmmmmmmmmmmmmmd",
+            ".ooooo.lm.....sssssssssssssss.",
+            ".......m.m....................",
+        ],
+        grip=(8, 6), muzzle=(30, 3), port=(12, 2), fore=(12, 6),
+    ),
+    "laserbeamer": dict(
+        rows=[
+            "..........cc.................",
+            "...LLLLLLLLLLLLLLLLLLLLLLLLd.",
+            "ggggmmlrrrrrrmmmmmmmmmmRRRRRd",
+            "gmmmmmlrrRRRrmssssssssmddddd.",
+            "gmmmmsslssssssmmmmmmmmmdd....",
+            ".sssmm..lm.....lmmm..........",
+            "....mm..m.m....lm............",
+            "....ss........................",
+        ],
+        grip=(6, 5), muzzle=(28, 2), port=(10, 1), fore=(11, 5),
+    ),
+    "mrfreeze": dict(
+        rows=[
+            ".........CC...................",
+            "...ccCcc.LLLLLLLLLLLLLLLLd....",
+            "..cCCCCcclmmmmmmmmmmmmmmmdd...",
+            "..cCCcCcclssssssssssssssssdCc.",
+            "..ccCCCcclmmmmmmmmmmmmmmmdd...",
+            "...cccc..lm...................",
+            "........mm.m..................",
+            "........ss....................",
+        ],
+        grip=(10, 6), muzzle=(27, 3), port=(12, 1), fore=(15, 6),
+    ),
+    "flamethrower": dict(
+        rows=[
+            ".........................ff..",
+            "..ssss..LLLLLLLLLLLLLLLLLLLfF",
+            ".smmmmslmmmmmmmmmmmmmmmmmmmdf",
+            ".smyymslsssssssssssssssssssd.",
+            ".smmmmslmmmmmmmmmmmmmmmmmmmd.",
+            ".sssss..lm....ssssssssss.....",
+            "...m....m.m..................",
+            "...ss........................",
+        ],
+        grip=(9, 6), muzzle=(28, 2), port=(10, 1), fore=(14, 5),
+    ),
+    "m4": dict(
+        rows=[
+            "........d..........dd...........",
+            "..sssss.LLLLLLLLLLLLLLLLLLLLLLd..",
+            "wsmmmmmslmmmmmmccmmmmmmmmmmmmmmd.",
+            "wsmmmmmslssssmmccmmmsssssssssssd.",
+            "wssssssslmmmmmmmmmmmmmmmmmmmm.dd.",
+            ".ss.....lmm.mm..sssssssssss......",
+            "........lm..mm..lm...............",
+            "........mm..ss...................",
+        ],
+        grip=(10, 6), muzzle=(30, 2), port=(15, 2), fore=(15, 6),
     ),
 }
 

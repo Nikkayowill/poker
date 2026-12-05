@@ -29,7 +29,7 @@ import {
   step,
   type Interaction,
 } from "@/lib/stackstrike/sim";
-import type { EnemyState, LoreLog, PickupKind, PlayerInput, PropArt, Rect, SimEvent, SimState, Vec } from "@/lib/stackstrike/types";
+import type { EnemyState, LoreLog, PickupKind, PlayerInput, ProjectileState, PropArt, Rect, SecretRoom, SimEvent, SimState, Vec } from "@/lib/stackstrike/types";
 import { GOLD, HOT, HUD_FONT, HUD_WEIGHT, INK, PLUM, SLIME, drawBadge, drawGlossBar, drawPanel, healthTone } from "./hud-style";
 import { holdPose } from "@/lib/stackstrike/hold";
 import { bloodSpots, CORPSE_CAP, corpsePose, fallSide, hitSquash, spray } from "@/lib/stackstrike/hitfx";
@@ -107,6 +107,8 @@ const DEPTH = { ground: -1000, decals: -900, flat: -500, effects: 100000 };
 const GROUND_SCALE = 2;
 /** The water picture is drawn at twice its size too. */
 const WATER_SCALE = 2;
+/** How tall the black strip under the map is: the secret room's. */
+const SECRET_VOID = 924;
 const FENCE_SCALE = 2;
 /** How thick a boarded gap is drawn, across the fence. */
 const PLANK_THICKNESS = 32;
@@ -346,6 +348,11 @@ export class StackStrikeScene extends Phaser.Scene {
   private generatorBoard: Phaser.GameObjects.Graphics | null = null;
   /** Prices hung over the wall guns and the door. */
   private priceTags: { text: Phaser.GameObjects.Text; id: string }[] = [];
+  /** The portal in the lair, the one back in the secret room, and the gun the mystery box is showing. */
+  private portalIn?: Phaser.GameObjects.Image;
+  private portalBack?: Phaser.GameObjects.Image;
+  private portalGlow: Phaser.GameObjects.Image[] = [];
+  private boxGun?: Phaser.GameObjects.Image;
   /** The thumb on the use button, if there is one. */
   private usePointer: number | null = null;
   /** A tap on the use button that was over before the next step ran. */
@@ -765,6 +772,7 @@ export class StackStrikeScene extends Phaser.Scene {
     this.updatePopups(frame);
     this.updateRoofs(frame);
     this.drawBarricades();
+    this.updateSecret();
     this.syncBarrels();
     this.drawWorld();
     this.syncPeople();
@@ -786,7 +794,7 @@ export class StackStrikeScene extends Phaser.Scene {
     const held = currentWeapon(this.sim);
     return {
       weaponId: held.id,
-      shot: held.tier > 0 ? { rate: held.look.shotRate, volume: held.look.shotVolume } : undefined,
+      shot: held.tier > 0 || held.special ? { rate: held.look.shotRate, volume: held.look.shotVolume } : undefined,
       ammo: { left: player.ammo[player.weaponIndex], size: held.magazineSize },
       listener: player.pos,
       blocked: (point) => !lineOfSight(player.pos, point, this.sim.walls),
@@ -1288,6 +1296,30 @@ export class StackStrikeScene extends Phaser.Scene {
         this.hint = { text: event.what === "door" ? "DOOR OPENED" : event.what === "gun" ? "NEW GUN" : "AMMO", left: 1.4 };
         this.buzz(25);
         break;
+      case "portal":
+        this.burst(event.from.x, event.from.y, 30, 0x8a6aff, 300, 0.6);
+        this.cameras.main.flash(260, 150, 110, 255);
+        this.hint = { text: event.inside ? "THE SECRET ROOM" : "BACK IN THE LAIR", left: 2 };
+        this.buzz(40);
+        this.burst(event.to.x, event.to.y, 30, 0x9fe8ff, 300, 0.6);
+        break;
+      case "boxspin":
+        this.hint = { text: "MYSTERY BOX", left: event.seconds };
+        break;
+      case "boxland":
+        this.burst(event.pos.x, event.pos.y - 40, 26, 0xfff0a0, 300, 0.6);
+        this.hint = { text: event.name.toUpperCase(), left: 2.4 };
+        this.buzz(30);
+        break;
+      case "boxtake":
+        if (event.taken) {
+          this.burst(event.pos.x, event.pos.y - 40, 40, 0xb583ff, 360, 0.7);
+          this.hint = { text: `${event.name.toUpperCase()} TAKEN`, left: 1.8 };
+        } else this.hint = { text: "IT GOT AWAY", left: 1.6 };
+        break;
+      case "shatter":
+        this.burst(event.pos.x, event.pos.y, 14, 0xc9f4ff, 280, 0.5);
+        break;
       case "pack":
         this.burst(event.pos.x, event.pos.y, 40, 0xb583ff, 380, 0.7);
         this.cameras.main.flash(160, 190, 150, 255);
@@ -1656,6 +1688,7 @@ export class StackStrikeScene extends Phaser.Scene {
       if (height > TALL_PROP) this.roofs.push({ sprite, box: { x: prop.x - width / 2, y: prop.y - height, w: width, h: height }, base: prop.y });
     }
 
+    if (arena.secret) this.buildSecret(arena.secret, place);
     for (const rect of fences) this.buildFence(rect, place);
     for (const piece of arena.fencePieces ?? []) {
       // A section of fence picture, turned to the way the run goes there.
@@ -1673,7 +1706,7 @@ export class StackStrikeScene extends Phaser.Scene {
     for (const door of arena.doors ?? []) {
       this.gateGfx.set(door.id, place(this.add.graphics().setDepth(door.rect.y + door.rect.h / 2)));
       const centre = rectCentre(door.rect);
-      this.addPriceTag(door.id, centre.x, centre.y - 52, String(door.cost));
+      this.addPriceTag(door.id, centre.x, centre.y - 52, door.cost > 0 ? String(door.cost) : door.needsPower ? "NEEDS POWER" : "FREE");
     }
     for (const buy of arena.buys ?? []) {
       // Over the building it hangs on, which is sorted at the foot of its wall.
@@ -1742,6 +1775,56 @@ export class StackStrikeScene extends Phaser.Scene {
         place(this.add.rectangle(x, y - step / 2 - lift, 9, step, 0x8a5a2b).setStrokeStyle(1, 0x2e1c0c).setDepth(y));
       }
     }
+  }
+
+  /** The secret room's floor, its mystery box and its two portals. */
+  private buildSecret(secret: SecretRoom, place: <T extends Phaser.GameObjects.GameObject>(object: T) => T): void {
+    // Everything below the map is black, so the forest never shows beside the room.
+    place(this.add.rectangle(0, this.sim.arena.height - SECRET_VOID, this.sim.arena.width, SECRET_VOID, 0x07060c).setOrigin(0, 0).setDepth(DEPTH.ground + 1));
+    place(this.add.image(secret.rect.x, secret.rect.y, "world-secret-room").setOrigin(0, 0).setScale(2).setDepth(DEPTH.ground + 2));
+    place(this.add.image(secret.box.pos.x, secret.box.pos.y, "world-mystery-box").setOrigin(0.5, 1).setScale(1.9).setDepth(secret.box.pos.y));
+    const swirl = (at: Vec, depth: number): Phaser.GameObjects.Image =>
+      place(this.add.image(at.x, at.y, "world-portal").setScale(2.1).setDepth(depth).setVisible(false));
+    this.portalIn = swirl(secret.portal, secret.portal.y + 8);
+    this.portalBack = swirl(secret.back, secret.back.y - 4);
+    this.portalGlow = [secret.portal, secret.back].map((at) => place(this.add.image(at.x, at.y, "world-portal").setScale(3.1).setAlpha(0.25).setBlendMode(Phaser.BlendModes.ADD).setDepth(DEPTH.flat).setVisible(false)));
+    this.boxGun = place(this.add.image(secret.box.pos.x, secret.box.pos.y - 70, "gun-pistol").setDepth(DEPTH.effects - 2).setVisible(false));
+    this.addPriceTag("box", secret.box.face.x, secret.box.face.y - 22, "MYSTERY BOX");
+    this.addPriceTag("box-price", secret.box.face.x, secret.box.face.y - 6, String(secret.boxCost));
+    this.addPriceTag("back", secret.back.x, secret.back.y - 52, "BACK");
+  }
+
+  /** The portals turn, the box spins through its guns and holds the one it landed on out to be taken. */
+  private updateSecret(): void {
+    const secret = this.sim.arena.secret;
+    if (!secret) return;
+    const now = this.time.now;
+    const inside = this.sim.secret;
+    const open = this.sim.egg.stage === "done" && !inside;
+    this.portalIn?.setVisible(open).setAngle(now / 12);
+    this.portalBack?.setVisible(inside).setAngle(now / 12);
+    this.portalGlow[0]?.setVisible(open).setAngle(-now / 20).setAlpha(0.2 + 0.1 * Math.sin(now / 240));
+    this.portalGlow[1]?.setVisible(inside).setAngle(-now / 20).setAlpha(0.2 + 0.1 * Math.sin(now / 240));
+    const box = this.sim.box;
+    const tag = (id: string): Phaser.GameObjects.Text | undefined => this.priceTags.find((entry) => entry.id === id)?.text;
+    tag("box")?.setVisible(inside && !box);
+    tag("box-price")?.setVisible(inside && !box);
+    tag("back")?.setVisible(inside);
+    if (!this.boxGun) return;
+    if (!inside || !box) {
+      this.boxGun.setVisible(false);
+      return;
+    }
+    // While it spins the picture flicks through the guns it could give; once it lands it bobs and blinks as the time runs out.
+    const spinning = box.rolling > 0;
+    const id = spinning ? secret.guns[Math.floor(now / 110) % secret.guns.length] : box.gun;
+    const art = GUN_ART[id];
+    this.boxGun
+      .setTexture(`gun-${id}`)
+      .setScale(Math.min(3.2, 90 / (art?.w ?? 30)))
+      .setPosition(secret.box.pos.x, secret.box.pos.y - 74 + (spinning ? 0 : Math.sin(now / 260) * 5))
+      .setAlpha(!spinning && box.offer < 2.5 ? 0.5 + 0.5 * Math.sin(now / 70) ** 2 : 1)
+      .setVisible(true);
   }
 
   /** A price hung in the world, over a wall gun or a gate. */
@@ -1939,6 +2022,55 @@ export class StackStrikeScene extends Phaser.Scene {
     }
   }
 
+  /** A shot in flight: a bolt, or what the mystery box guns throw. */
+  private drawShot(fx: Phaser.GameObjects.Graphics, shot: ProjectileState, pellets: boolean): void {
+    const speed = Math.hypot(shot.vel.x, shot.vel.y) || 1;
+    const ux = shot.vel.x / speed;
+    const uy = shot.vel.y / speed;
+    switch (shot.shape) {
+      case "wave": {
+        // A crescent of sound that spreads as it goes.
+        const angle = Math.atan2(uy, ux);
+        const width = 0.7 + shot.travelled / 500;
+        for (const [reach, alpha, thick] of [[24, 0.4, 14], [17, 0.8, 8], [10, 1, 3]] as const) {
+          fx.lineStyle(thick, shot.tint, alpha);
+          fx.beginPath();
+          fx.arc(shot.pos.x - ux * (22 - reach), shot.pos.y - uy * (22 - reach), reach + shot.travelled * 0.04, angle - width, angle + width);
+          fx.strokePath();
+        }
+        return;
+      }
+      case "beam":
+        fx.lineStyle(12, shot.tint, 0.3);
+        fx.lineBetween(shot.pos.x - ux * 220, shot.pos.y - uy * 220, shot.pos.x, shot.pos.y);
+        fx.lineStyle(5, shot.tint, 0.95);
+        fx.lineBetween(shot.pos.x - ux * 220, shot.pos.y - uy * 220, shot.pos.x, shot.pos.y);
+        fx.lineStyle(2, 0xffffff, 1);
+        fx.lineBetween(shot.pos.x - ux * 220, shot.pos.y - uy * 220, shot.pos.x, shot.pos.y);
+        return;
+      case "flame": {
+        // A puff that grows and cools from white-yellow through orange to a dark smoke as it goes.
+        const age = Math.min(1, shot.travelled / shot.maxRange);
+        const colour = age < 0.3 ? 0xffe27a : age < 0.65 ? 0xff9a2a : 0x7a3a22;
+        fx.fillStyle(colour, 0.85 * (1 - age * 0.55));
+        fx.fillCircle(shot.pos.x, shot.pos.y, 6 + age * 20);
+        fx.fillStyle(0xffffff, 0.5 * (1 - age));
+        fx.fillCircle(shot.pos.x, shot.pos.y, 2 + age * 4);
+        return;
+      }
+      case "ice": {
+        // A shard with a short frosty tail.
+        fx.lineStyle(3, shot.tint, 0.5);
+        fx.lineBetween(shot.pos.x - ux * 30, shot.pos.y - uy * 30, shot.pos.x, shot.pos.y);
+        fx.fillStyle(0xe8fbff, 1);
+        fx.fillTriangle(shot.pos.x + ux * 8, shot.pos.y + uy * 8, shot.pos.x - ux * 4 - uy * 4, shot.pos.y - uy * 4 + ux * 4, shot.pos.x - ux * 4 + uy * 4, shot.pos.y - uy * 4 - ux * 4);
+        return;
+      }
+      default:
+        this.gunFx.drawTracer(fx, shot.pos, shot.vel, pellets, shot.tint);
+    }
+  }
+
   private drawWorld(): void {
     const g = this.world;
     const { projectiles, player } = this.sim;
@@ -1968,7 +2100,7 @@ export class StackStrikeScene extends Phaser.Scene {
     }
 
     const pellets = currentWeapon(this.sim).pellets > 1;
-    for (const shot of projectiles) this.gunFx.drawTracer(fx, shot.pos, shot.vel, pellets, shot.tint);
+    for (const shot of projectiles) this.drawShot(fx, shot, pellets);
     this.drawGrenades(fx);
     this.drawSpits(fx);
 
@@ -2319,6 +2451,8 @@ export class StackStrikeScene extends Phaser.Scene {
         .setDepth(enemy.pos.y + FEET * (scale / PEOPLE_SCALE));
       const strikeTint = this.personFx.strikeTint(enemy, def);
       if (enemy.hurt > 0) sprite.body.setTintFill(0xffffff);
+      else if ((enemy.frozen ?? 0) > 0) sprite.body.setTint(0x9fe0ff);
+      else if ((enemy.burning ?? 0) > 0) sprite.body.setTint(Math.sin(this.time.now / 60 + enemy.id) > 0 ? 0xff8a3a : 0xffc060);
       else if (strikeTint !== null) sprite.body.setTint(strikeTint);
       else if (enemy.act?.mode === "windup") sprite.body.setTint(Math.sin(this.time.now / 45) > 0 ? 0xff3b30 : 0xffd0c8);
       else if (enemy.act?.mode === "roar") sprite.body.setTint(0xffa07a);
@@ -2652,7 +2786,7 @@ export class StackStrikeScene extends Phaser.Scene {
 
   /** Arrows on the screen edge for the zombies and pickups just out of view. */
   private drawPointers(g: Phaser.GameObjects.Graphics): void {
-    if (this.sim.status !== "playing") return;
+    if (this.sim.status !== "playing" || this.sim.secret) return;
     const { u, width, height, insets } = this.layoutNow;
     const margin = 22 * u;
     const left = insets.left + margin;

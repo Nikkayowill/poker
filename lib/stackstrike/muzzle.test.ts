@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ENEMIES, WEAPONS } from "./content";
+import { ENEMIES, STORE_WEAPONS, WEAPONS } from "./content";
 import { holdPose, PUMP, RECOIL, RECOIL_ATTACK, SWAP_RAISE } from "./hold";
 import { muzzleAt } from "./people";
 import { CueLimiter, cuesFor, drawCues, landingCues, type CueContext } from "./audio";
@@ -201,7 +201,7 @@ describe("the gun sounds", () => {
   });
 
   it("has a draw sound for every gun", () => {
-    for (const id of Object.keys(WEAPONS)) expect(drawCues(id)[0].name).toBe(`draw-${id}`);
+    for (const { id } of STORE_WEAPONS) expect(drawCues(id)[0].name).toBe(`draw-${id}`);
   });
 
   it("does not let ten shots a second stack ten echoes", () => {

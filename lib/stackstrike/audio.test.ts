@@ -24,7 +24,7 @@ import {
   type CueContext,
   type MusicInput,
 } from "./audio";
-import { WEAPONS } from "./content";
+import { STORE_WEAPONS } from "./content";
 import type { SimEvent } from "./types";
 
 const walkers = (count: number, at = 200) => Array.from({ length: count }, (_, i) => ({ pos: { x: at + i * 10, y: 0 }, defId: "walker" }));
@@ -47,7 +47,7 @@ describe("the sound files", () => {
   });
 
   it("has a gun sound and a reload for every weapon", () => {
-    for (const id of Object.keys(WEAPONS)) {
+    for (const id of STORE_WEAPONS.map((gun) => gun.id)) {
       expect(SOUND_GROUPS[`shot-${id}` as keyof typeof SOUND_GROUPS], id).toBeDefined();
       expect(ALL_SOUNDS, id).toContain(`reload-${id}`);
     }

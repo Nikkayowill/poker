@@ -191,16 +191,26 @@ _WATER = []
 def water_mask():
     """The creek and the pond as one mask, with a wandering edge."""
     if not _WATER:
-        _WATER.append(ragged(mask_of(lambda d: (thick(d, L.CREEK, L.CREEK_WIDTH), d.ellipse([L.POND["x"] - L.POND["rx"], L.POND["y"] - L.POND["ry"], L.POND["x"] + L.POND["rx"], L.POND["y"] + L.POND["ry"]], fill=255))), amount=8, seed=9))
+        water = ragged(mask_of(lambda d: (thick(d, L.CREEK, L.CREEK_WIDTH), d.ellipse([L.POND["x"] - L.POND["rx"], L.POND["y"] - L.POND["ry"], L.POND["x"] + L.POND["rx"], L.POND["y"] + L.POND["ry"]], fill=255))), amount=8, seed=9)
+        # The creek goes into the hill at each end, so it stops a little past the edge of the clearing: the water is never out in the forest.
+        water = ImageChops.multiply(water, land_mask().filter(ImageFilter.MaxFilter(41)))
+        # Each end of the creek is hidden behind its culvert wall, so the water stops at the wall's foot.
+        clip = ImageDraw.Draw(water)
+        for _, cx, cy, _ in (w for w in L.WATER_PROPS if w[0] == "culvert"):
+            north = cy < H / 2
+            clip.rectangle([cx - 160, 0 if north else cy - 6, cx + 160, cy - 8 if north else H], fill=0)
+        _WATER.append(water)
     return _WATER[0]
 
 
 def water_holes():
     """The part of the water that is cut out of the ground picture and drawn moving: all of it but a rim round the edge."""
-    return water_mask().filter(ImageFilter.MinFilter(21))
+    return water_mask().filter(ImageFilter.MinFilter(49))
 
 
-WATER_RAMP = [hexc(v) for v in ("#68b4ff", "#4a98f2", "#3a84e0", "#2c6cc6", "#2257a3")]
+WATER_RAMP = [hexc(v) for v in ("#8fe3f0", "#66cbec", "#4ab0e4", "#3a96d6", "#2e7dc2")]
+# The shallows along the bank are paler and greener than the middle.
+SHALLOW_RAMP = [hexc(v) for v in ("#d6f7f2", "#aeeeee", "#88dff0", "#6dd0ec", "#58c0e6")]
 
 
 def write_water_tiles():
@@ -210,13 +220,18 @@ def write_water_tiles():
     glint = Image.new("RGBA", (128, 128), (0, 0, 0, 0))
     px = glint.load()
     rnd = random.Random(81)
-    for _ in range(26):
-        x, y, n = rnd.randrange(128), rnd.randrange(128), rnd.randint(5, 13)
-        light = rnd.random() < 0.7
+    for _ in range(34):
+        x, y, n = rnd.randrange(128), rnd.randrange(128), rnd.randint(4, 11)
+        light = rnd.random() < 0.75
         for i in range(n):
-            px[(x + i) % 128, y] = (232, 246, 255, 170) if light else (30, 70, 140, 120)
+            px[(x + i) % 128, y] = (244, 252, 255, 210) if light else (24, 90, 160, 120)
             if light and 2 <= i < n - 2:
-                px[(x + i) % 128, (y + 1) % 128] = (232, 246, 255, 70)
+                px[(x + i) % 128, (y + 1) % 128] = (244, 252, 255, 90)
+    # A few four-point sparkles, the way the water glitters in the sun.
+    for _ in range(9):
+        x, y = rnd.randrange(2, 126), rnd.randrange(2, 126)
+        for dx, dy in ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)):
+            px[x + dx, y + dy] = (255, 255, 255, 240)
     glint.save(os.path.join(OUT, "water-glint.png"))
     print("wrote water tiles")
 
@@ -260,9 +275,15 @@ def build():
     bank = water.filter(ImageFilter.MaxFilter(31)).filter(ImageFilter.GaussianBlur(4))
     sand = make_tile(DIRT, 33, 128, 6, 0.1)
     paint(img, sand, ImageChops.multiply(bank, land))
-    paint(img, water_tile, water)
-    edge = ImageChops.subtract(water, water.filter(ImageFilter.MinFilter(9))).filter(ImageFilter.GaussianBlur(1.4))
-    shade(img, edge, 0.55, 1)
+    shallow = make_tile(SHALLOW_RAMP, 77, 128, 8, 0.1, streaks=True)
+    paint(img, shallow, water)
+    # A band of foam right at the bank, broken up so it reads as lapping water and not a line.
+    foam = ImageChops.subtract(water, water.filter(ImageFilter.MinFilter(11)))
+    speck = Image.effect_noise((W, H), 90).point(lambda v: 255 if v > 118 else 0)
+    img.paste(Image.new("RGBA", (W, H), (246, 253, 255, 255)), (0, 0), ImageChops.multiply(foam, speck))
+    # A darker line of wet sand where the bank meets the water.
+    wet = ImageChops.subtract(water.filter(ImageFilter.MaxFilter(9)), water)
+    shade(img, wet, 0.4, 2)
 
     # Rock: the ridge and the quarry walls, a lit top and a dark cliff face below it.
     rock_top = make_tile([hexc(v) for v in ('#aaa392', '#928b7b', '#7c7667', '#675f54', '#4c463d')], 41, 128, 9, 0.12, cracks=True)
@@ -357,6 +378,8 @@ def edge_trees():
             push = RNG.uniform(10, 90)
             tx, ty = x + ux / n * push, y + uy / n * push + 40
             clear = not L.inside((tx, ty)) and min(math.hypot(tx - ex, ty - ey) for ex, ey in pts) > 26
+            # Never on the water or over the culverts where it leaves the map.
+            clear = clear and water_mask().getpixel((int(tx), int(ty))) == 0 and not any(math.hypot(tx - wx, ty - wy) < 230 for _, wx, wy, _ in L.WATER_PROPS)
             if clear and not any(math.hypot(tx - px, ty - py) < 170 for _, px, py, _ in L.PROPS) and not any(math.hypot(tx - wx, ty - wy) < 190 for _, wx, wy, _, _ in L.WINDOWS):
                 out.append((RNG.choice(["pine", "pine", "tree"]), tx, ty, RNG.uniform(1.5, 1.9)))
             nxt += RNG.randint(90, 150)

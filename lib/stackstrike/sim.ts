@@ -73,9 +73,6 @@ const STUCK_SECONDS = 6;
 const STUCK_RADIUS = 30;
 /** Zombies closer than this are in the fight, where a jam is just a crowd waiting its turn, so they are never moved. */
 const STUCK_MIN_DISTANCE = 180;
-/** A guardian goes back to sleep when it is dragged this many wake radii from its fuse, or the player gets this far from it. */
-const GUARDIAN_LEASH = 2.4;
-const GUARDIAN_GONE = 4;
 /** How near a zombie must get to a window to start tearing it. */
 const GATE_REACH = 10;
 
@@ -522,7 +519,7 @@ function zombieAtWindow(state: SimState, barricade: Barricade): boolean {
   return state.enemies.some((enemy) => rectDistance(enemy.pos, barricade.rect) < enemyDef(enemy.defId).radius + 8);
 }
 
-export type InteractionKind = "repair" | "gun" | "ammo" | "door" | "pack" | "perk" | "log" | "fuse" | "generator" | "exit" | "portal" | "box";
+export type InteractionKind = "repair" | "gun" | "ammo" | "grenade" | "door" | "pack" | "perk" | "log" | "fuse" | "generator" | "exit" | "portal" | "box";
 
 /** What the use control would do right now, for the prompt on screen. */
 export interface Interaction {
@@ -576,6 +573,13 @@ export function interactionFor(state: SimState): Interaction | null {
     if (!roomOpen(state, buy.room)) continue;
     const away = distance(player.pos, buy.pos);
     if (away <= SHOP.reach) consider(away, describeBuy(state, buy));
+  }
+  for (const crate of arena.grenadeBuys ?? []) {
+    if (!roomOpen(state, crate.room)) continue;
+    const away = distance(player.pos, crate.pos);
+    if (away > SHOP.reach) continue;
+    const full = player.grenades >= GRENADES.carry;
+    consider(away, { kind: "grenade", id: crate.id, label: full ? "Frags full" : "Frag grenade", cost: full ? 0 : GRENADES.cost, affordable: !full && state.points >= GRENADES.cost, pos: crate.pos });
   }
   const deadMachine = (kind: InteractionKind, id: string, pos: Vec): Interaction => ({ kind, id, label: "Needs power", cost: 0, affordable: false, locked: "power", pos });
   for (const machine of arena.packs ?? []) {
@@ -718,7 +722,8 @@ function interactWithNearby(state: SimState, held: boolean, dt: number): void {
     packHeldGun(state, target.pos);
     return;
   }
-  if (target.kind === "door") openDoor(state, target.id);
+  if (target.kind === "grenade") state.player.grenades = Math.min(GRENADES.carry, state.player.grenades + 1);
+  else if (target.kind === "door") openDoor(state, target.id);
   else buyGun(state, target.id, target.kind === "ammo");
   state.events.push({ type: "buy", pos: target.pos, what: target.kind === "door" ? "door" : target.kind });
 }
@@ -1002,7 +1007,6 @@ function refillAmmo(state: SimState): void {
     player.reserve[index] = weapon.reserve;
   });
   player.reloadLeft = 0;
-  player.grenades = GRENADES.carry;
 }
 
 /* ------------------------------------------------------------------ waves */
@@ -1047,7 +1051,6 @@ function startWave(state: SimState): void {
   wave.spawnIn = 0.4;
   state.dropsThisWave = 0;
   state.stats.damageAtRoundStart = state.damageTaken;
-  state.player.grenades = Math.min(GRENADES.carry, state.player.grenades + GRENADES.perRound);
   restockBarrels(state);
   state.events.push({ type: "wave", number: wave.number });
 }
@@ -1332,7 +1335,7 @@ function biteLands(state: SimState, enemy: EnemyState, def: EnemyDefinition): vo
   if (hit) damagePlayer(state, def.damage, enemy.pos);
 }
 
-/** Puts a guardian back on its fuse, asleep. It keeps the damage it has taken and the phase it has reached. */
+/** Puts a stuck guardian back on its fuse, asleep. It keeps the damage it has taken and the phase it has reached. */
 function sleepGuardian(enemy: EnemyState, place: GuardianPlace): void {
   enemy.pos = { x: place.spawn.x, y: place.spawn.y };
   enemy.stagger = 0;
@@ -1386,13 +1389,6 @@ function updateBoss(state: SimState, enemy: EnemyState, def: EnemyDefinition, tr
       act.woke = true;
       state.events.push({ type: "bosswake", pos: { x: enemy.pos.x, y: enemy.pos.y }, title: traits.title });
     }
-    return true;
-  }
-
-  // A guardian that has been led far from its fuse gives up and goes back to sleep, keeping its damage, so the rounds are not held for good.
-  const place = enemy.guard === undefined ? undefined : state.arena.egg?.guardians?.find((guardian) => guardian.id === enemy.guard);
-  if (place && (distance(enemy.pos, place.spawn) > place.wake * GUARDIAN_LEASH || away > place.wake * GUARDIAN_GONE)) {
-    sleepGuardian(enemy, place);
     return true;
   }
 

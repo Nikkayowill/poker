@@ -165,7 +165,7 @@ test("desktop: holding E at a window puts the boards back, and a zombie outside 
   await page.keyboard.down("e");
   await expect.poll(async () => (await read(page)).barricades[0].boards, { timeout: 30_000 }).toBe(6);
   await page.keyboard.up("e");
-  expect((await read(page)).points).toBeGreaterThanOrEqual(500 + 40);
+  expect((await read(page)).points).toBeGreaterThanOrEqual(40);
 });
 
 test("desktop: pressing E at a wall gun buys it, and a pauper is turned away", async ({ page }) => {
@@ -530,6 +530,25 @@ test("phone landscape: a touch in the middle of the screen, left of the player, 
   await context.close();
 });
 
+test("phone landscape: a touch on the far left, away from the stick, fires there, and one on the stick circle still walks", async ({ browser }) => {
+  const context = await browser.newContext(PHONE);
+  const page = await context.newPage();
+  await openOnPhone(page);
+  const me = await playerAt(page);
+  const spot = { x: 40, y: 60 };
+
+  await page.touchscreen.tap(spot.x, spot.y);
+  await expect.poll(async () => (await read(page)).shotsFired, { timeout: 20_000 }).toBeGreaterThan(0);
+  expect((await read(page)).player.aim).toBeCloseTo(Math.atan2(spot.y - me.y, spot.x - me.x), 1);
+
+  const shots = (await read(page)).shotsFired;
+  const move = await centre(page, "pad", "move");
+  await page.touchscreen.tap(move.x, move.y);
+  await page.waitForTimeout(400);
+  expect((await read(page)).shotsFired).toBe(shots);
+  await context.close();
+});
+
 test("phone landscape: holding fires an automatic gun, and a pistol still fires once per press", async ({ browser }) => {
   const context = await browser.newContext(PHONE);
   const page = await context.newPage();
@@ -600,7 +619,7 @@ test("phone landscape: a thumb that lands on a zombie shoots the zombie, not the
   await context.close();
 });
 
-test("a new run starts with just the pistol and 500 points, and a restart starts it over", async ({ browser }) => {
+test("a new run starts with just the pistol and no points, and a restart starts it over", async ({ browser }) => {
   const context = await browser.newContext(PHONE);
   const page = await context.newPage();
   await page.goto("/stackstrike");
@@ -608,7 +627,7 @@ test("a new run starts with just the pistol and 500 points, and a restart starts
   await readyToPlay(page);
 
   expect((await read(page)).player.weaponIds).toEqual(["pistol"]);
-  expect((await read(page)).points).toBe(500);
+  expect((await read(page)).points).toBe(0);
 
   await page.evaluate(() => {
     const s = (window as unknown as { __stackstrike: Handle }).__stackstrike.state();
@@ -621,7 +640,7 @@ test("a new run starts with just the pistol and 500 points, and a restart starts
   await expect.poll(async () => (await read(page)).status, { timeout: 20_000 }).toBe("playing");
   const fresh = await read(page);
   expect(fresh.score).toBe(0);
-  expect(fresh.points).toBe(500);
+  expect(fresh.points).toBe(0);
   expect(fresh.wave.number).toBe(0);
   expect(fresh.barricades.every((barricade) => barricade.boards === 6)).toBe(true);
   await context.close();

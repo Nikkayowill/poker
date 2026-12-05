@@ -46,8 +46,8 @@ import { isHoundRound } from "@/lib/stackstrike/waves";
  * exist.
  *
  * Built for a phone held sideways, laid out like StackAcres: fixed controls in
- * the bottom corners. Left thumb: a move stick. Anywhere else but the
- * left third is the trigger. Touch where you want to shoot and the gun fires from the player toward that
+ * the bottom corners. Left thumb: a move stick. A touch anywhere but on the stick's
+ * circle is the trigger. Touch where you want to shoot and the gun fires from the player toward that
  * spot; hold and slide to keep firing and aiming (an automatic gun sprays, any other fires once
  * per tap). A thumb that lands on a zombie locks on to it. The reload and
  * weapon buttons sit in the bottom right corner and win over a touch that lands on them.
@@ -153,10 +153,8 @@ const STICK_RADIUS = 54;
 const KNOB_RADIUS = 15;
 /** How far the reload and weapon buttons sit above the bottom corner, so they clear the thumb. */
 const BUTTON_RISE = 70;
-/** A thumb landing within this many stick radii of the move stick's base uses the base; farther out it floats from where it landed. */
+/** A thumb landing within this many stick radii of the move stick's base moves the player. A touch anywhere else fires. */
 const PAD_GRAB = 1.5;
-/** The move stick owns this share of the screen's width from the left. The rest fires. */
-const STICK_ZONE = 0.3;
 /** A thumb this close (CSS pixels) to the player on screen gives no direction, so the gun keeps its aim. */
 const AIM_MIN_REACH = 30;
 /** A touch this close (CSS pixels) to a zombie's edge counts as on it, since a thumb covers what it shoots at. */
@@ -202,8 +200,6 @@ interface Pad {
   originY: number;
   x: number;
   y: number;
-  /** Started on the pad's fixed base, rather than floating from where it landed. */
-  fixed: boolean;
 }
 
 /** A thumb off the move stick's side of the screen: the trigger. */
@@ -415,7 +411,7 @@ export class StackStrikeScene extends Phaser.Scene {
     this.sim = this.newRun();
   }
 
-  /** A fresh run: a pistol, 500 points and every window boarded. */
+  /** A fresh run: a pistol, no points and every window boarded. */
   private newRun(): SimState {
     const seed = (Math.random() * 2 ** 31) >>> 0;
     return createState(seed, "vanguard", ARENA);
@@ -580,7 +576,7 @@ export class StackStrikeScene extends Phaser.Scene {
   private showFirstRunHint(): void {
     if (this.progress.runs > 0) return;
     this.banner = {
-      text: this.touch ? "LEFT THUMB MOVES · TOUCH THE MIDDLE OR RIGHT TO SHOOT THERE\nHOLD USE AT A WINDOW TO REBUILD IT" : "WASD MOVES · MOUSE AIMS · CLICK FIRES\nHOLD E AT A WINDOW TO REBUILD IT",
+      text: this.touch ? "THUMB ON THE STICK MOVES · TOUCH ANYWHERE ELSE TO SHOOT THERE\nHOLD USE AT A WINDOW TO REBUILD IT" : "WASD MOVES · MOUSE AIMS · CLICK FIRES\nHOLD E AT A WINDOW TO REBUILD IT",
       left: 3,
       size: 12,
     };
@@ -900,23 +896,15 @@ export class StackStrikeScene extends Phaser.Scene {
         return;
       }
 
-      // The left third is the move stick: a thumb near its base uses the base as drawn, one farther out floats from where it landed.
-      if (pointer.x < this.scale.width * STICK_ZONE) {
+      // Only the circle round the move stick's base moves the player.
+      const { moveHome, u } = this.layoutNow;
+      if (Math.hypot(pointer.x - moveHome.x, pointer.y - moveHome.y) <= STICK_RADIUS * PAD_GRAB * u) {
         if (this.moveStick) return;
-        const { moveHome, u } = this.layoutNow;
-        const near = Math.hypot(pointer.x - moveHome.x, pointer.y - moveHome.y) <= STICK_RADIUS * PAD_GRAB * u;
-        this.moveStick = {
-          id: pointer.id,
-          originX: near ? moveHome.x : pointer.x,
-          originY: near ? moveHome.y : pointer.y,
-          x: pointer.x,
-          y: pointer.y,
-          fixed: near,
-        };
+        this.moveStick = { id: pointer.id, originX: moveHome.x, originY: moveHome.y, x: pointer.x, y: pointer.y };
         return;
       }
 
-      // Everywhere else, the middle included, is the trigger, aimed at the touch.
+      // Everywhere else, the left side included, is the trigger, aimed at the touch.
       if (!this.fireTouch) {
         this.fireTouch = { id: pointer.id, x: pointer.x, y: pointer.y, lock: null };
         // Aimed now, not on the next step: a quick tap can be over before one runs.
@@ -1293,7 +1281,7 @@ export class StackStrikeScene extends Phaser.Scene {
         if (event.kind === "gone") this.cameras.main.shake(100, 0.004);
         break;
       case "buy":
-        this.hint = { text: event.what === "door" ? "DOOR OPENED" : event.what === "gun" ? "NEW GUN" : "AMMO", left: 1.4 };
+        this.hint = { text: event.what === "door" ? "DOOR OPENED" : event.what === "gun" ? "NEW GUN" : event.what === "grenade" ? "FRAG" : "AMMO", left: 1.4 };
         this.buzz(25);
         break;
       case "portal":
@@ -1722,6 +1710,21 @@ export class StackStrikeScene extends Phaser.Scene {
       this.buyGuns.set(buy.id, gun);
       this.addPriceTag(buy.id, buy.face.x, buy.face.y + 12, String(buy.cost));
     }
+    for (const crate of arena.grenadeBuys ?? []) {
+      // The same board as a wall gun, with a frag drawn on it.
+      const depth = crate.face.y + 40;
+      const board = place(this.add.graphics().setDepth(depth));
+      board.fillStyle(0x1b2820, 0.94);
+      board.fillRoundedRect(crate.face.x - 40, crate.face.y - 20, 80, 40, 5);
+      board.lineStyle(2, 0xd9a441, 1);
+      board.strokeRoundedRect(crate.face.x - 40, crate.face.y - 20, 80, 40, 5);
+      board.fillStyle(0xcfe3a8, 1);
+      board.fillCircle(crate.face.x, crate.face.y - 4, 8);
+      board.fillStyle(0x6f8a4a, 1);
+      board.fillRect(crate.face.x - 3, crate.face.y - 15, 6, 4);
+      this.buyBoards.set(crate.id, board);
+      this.addPriceTag(crate.id, crate.face.x, crate.face.y + 12, String(GRENADES.cost));
+    }
     for (const machine of arena.perks ?? []) {
       const perk = PERKS[machine.perk];
       const depth = machine.face.y + 40;
@@ -1947,6 +1950,11 @@ export class StackStrikeScene extends Phaser.Scene {
       this.priceTags.find((entry) => entry.id === buy.id)?.text.setVisible(here);
       this.buyBoards.get(buy.id)?.setAlpha(here ? 1 : 0.45);
       this.buyGuns.get(buy.id)?.setAlpha(here ? 1 : 0.4);
+    }
+    for (const crate of arena.grenadeBuys ?? []) {
+      const here = roomOpen(this.sim, crate.room);
+      this.priceTags.find((entry) => entry.id === crate.id)?.text.setVisible(here);
+      this.buyBoards.get(crate.id)?.setAlpha(here ? 1 : 0.45);
     }
   }
 
@@ -2518,7 +2526,7 @@ export class StackStrikeScene extends Phaser.Scene {
     for (let n = 0; n < GRENADES.carry; n += 1) {
       const have = n < player.grenades;
       g.fillStyle(have ? 0xcfe3a8 : 0xffffff, have ? 0.95 : 0.18);
-      g.fillCircle(pipX + n * 9 * u, box.gun.y + 11 * u, 3.2 * u);
+      g.fillCircle(pipX + n * 8 * u, box.gun.y + 11 * u, 2.8 * u);
     }
     if (player.reloadLeft > 0) {
       const progress = 1 - player.reloadLeft / weapon.reloadDuration;
@@ -2676,11 +2684,7 @@ export class StackStrikeScene extends Phaser.Scene {
     this.swapIcon.setVisible(false);
     if (!showControls) return;
 
-    this.drawPad(g, this.layoutNow.moveHome, this.moveStick?.fixed ? this.moveStick : null);
-    // A thumb that landed off the base gets its own floating pad.
-    if (this.moveStick && !this.moveStick.fixed) {
-      this.drawPad(g, { x: this.moveStick.originX, y: this.moveStick.originY }, this.moveStick);
-    }
+    this.drawPad(g, this.layoutNow.moveHome, this.moveStick);
     this.drawTouch(g);
 
     // Buttons are soft glass discs with a picture on them: no rings, no words.

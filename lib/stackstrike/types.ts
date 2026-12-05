@@ -393,6 +393,16 @@ export interface WallBuy {
   room: string;
 }
 
+/** A crate of frags on the wall. Buy one at a time for `GRENADES.cost` until the pack is full. */
+export interface GrenadeBuy {
+  id: string;
+  /** Where the player stands to use it. */
+  pos: Vec;
+  /** Where its panel hangs on the wall, for drawing. */
+  face: Vec;
+  room: string;
+}
+
 export interface Arena {
   width: number;
   height: number;
@@ -410,6 +420,7 @@ export interface Arena {
   barricades?: Barricade[];
   doors?: Door[];
   buys?: WallBuy[];
+  grenadeBuys?: GrenadeBuy[];
   packs?: PackMachine[];
   perks?: PerkMachine[];
   logs?: LoreLog[];
@@ -613,7 +624,7 @@ export type SimEvent =
   | { type: "wall"; pos: Vec }
   | { type: "kill"; id: number; pos: Vec; defId: string; points: number; how: KillHow; /** The way the killing blow was travelling, in radians. Left out for a blast. */ angle?: number }
   | { type: "board"; pos: Vec; kind: "tear" | "fix" | "gone" }
-  | { type: "buy"; pos: Vec; what: "gun" | "ammo" | "door" }
+  | { type: "buy"; pos: Vec; what: "gun" | "ammo" | "door" | "grenade" }
   | { type: "pack"; pos: Vec; name: string }
   /** The player stepped into a portal and arrived at `to`. */
   | { type: "portal"; from: Vec; to: Vec; inside: boolean }

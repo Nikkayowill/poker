@@ -1,3 +1,4 @@
+import type { HoldPose } from "./hold";
 import type { Vec } from "./types";
 
 /**
@@ -91,13 +92,15 @@ export const GUN_SCALE = PEOPLE_SCALE;
 /**
  * The survivor sheet has no arms. Two are drawn from the shoulders to the gun. For each facing: the shoulders in
  * the 64 px frame (one point from the side, left then right on screen otherwise) and the hand on the grip.
- * The other hand goes to the gun's fore point, so both stay on it as it turns.
+ * The other hand goes to the gun's fore point, so both stay on it as it turns. `foreshorten` is how much of its length
+ * an arm shows.
  */
-const RIG: Record<Facing, { shoulders: Vec[]; hand: Vec }> = {
-  right: { shoulders: [{ x: 33, y: 36 }], hand: { x: 43, y: 41 } },
-  left: { shoulders: [{ x: 31, y: 36 }], hand: { x: 21, y: 41 } },
-  down: { shoulders: [{ x: 25, y: 37 }, { x: 39, y: 37 }], hand: { x: 32, y: 41 } },
-  up: { shoulders: [{ x: 25, y: 36 }, { x: 39, y: 36 }], hand: { x: 32, y: 25 } },
+const RIG: Record<Facing, { shoulders: Vec[]; hand: Vec; foreshorten: number }> = {
+  right: { shoulders: [{ x: 33, y: 36 }], hand: { x: 43, y: 41 }, foreshorten: 1 },
+  left: { shoulders: [{ x: 31, y: 36 }], hand: { x: 21, y: 41 }, foreshorten: 1 },
+  // Facing the camera the arms come toward it, so they are drawn shorter.
+  down: { shoulders: [{ x: 25, y: 37 }, { x: 39, y: 37 }], hand: { x: 32, y: 40 }, foreshorten: 0.62 },
+  up: { shoulders: [{ x: 25, y: 36 }, { x: 39, y: 36 }], hand: { x: 32, y: 19 }, foreshorten: 1 },
 };
 
 const bodyPoint = (point: Vec): Vec => ({ x: (point.x - FRAME * BODY_ORIGIN.x) * PEOPLE_SCALE, y: (point.y - FRAME * BODY_ORIGIN.y) * PEOPLE_SCALE });
@@ -114,6 +117,10 @@ export interface ArmPose {
   /** Radians to turn the upper arm and the forearm, which are drawn pointing straight down. */
   upperAngle: number;
   foreAngle: number;
+  /** How much of its length each piece shows: less when the arm points at the camera. */
+  scale: number;
+  /** The longest the arm reaches at that scale, in world units. */
+  reach: number;
   shoulder: Vec;
   elbow: Vec;
   hand: Vec;
@@ -122,9 +129,9 @@ export interface ArmPose {
 }
 
 /** Two-bone arm from a shoulder to a hand. `bend` picks which side of the line the elbow falls on. */
-export function solveArm(shoulder: Vec, hand: Vec, bend: 1 | -1): ArmPose {
-  const upper = ARM_ART.upper * PEOPLE_SCALE;
-  const fore = ARM_ART.fore * PEOPLE_SCALE;
+export function solveArm(shoulder: Vec, hand: Vec, bend: 1 | -1, scale = 1): ArmPose {
+  const upper = ARM_ART.upper * PEOPLE_SCALE * scale;
+  const fore = ARM_ART.fore * PEOPLE_SCALE * scale;
   const dx = hand.x - shoulder.x;
   const dy = hand.y - shoulder.y;
   const reach = Math.max(Math.hypot(dx, dy), 1e-6);
@@ -138,6 +145,8 @@ export function solveArm(shoulder: Vec, hand: Vec, bend: 1 | -1): ArmPose {
   return {
     upperAngle: Math.atan2(elbow.y - shoulder.y, elbow.x - shoulder.x) - down,
     foreAngle: Math.atan2(hand.y - elbow.y, hand.x - elbow.x) - down,
+    scale,
+    reach: upper + fore,
     shoulder,
     elbow,
     hand,
@@ -167,21 +176,32 @@ export const gunHidden = (aim: number): boolean => facingFor(aim) === "up";
 /** Both arms, for a rear hand at `rear` and a front hand at `front` (relative to the body's middle, in world units). */
 export function armsAt(aim: number, rear: Vec, front: Vec): HeldArms {
   const facing = facingFor(aim);
+  const { foreshorten } = RIG[facing];
   const shoulders = RIG[facing].shoulders.map(bodyPoint);
   if (shoulders.length === 1) {
     const bend = facing === "right" ? 1 : -1;
-    return { rear: solveArm(shoulders[0], rear, bend), front: solveArm(shoulders[0], front, bend), frontBehind: true, allBehind: false };
+    return { rear: solveArm(shoulders[0], rear, bend, foreshorten), front: solveArm(shoulders[0], front, bend, foreshorten), frontBehind: true, allBehind: false };
   }
   if (gunHidden(aim)) {
     const hands = HIDDEN_HANDS.map(bodyPoint);
-    return { rear: solveArm(shoulders[0], hands[0], -1), front: solveArm(shoulders[1], hands[1], 1), frontBehind: false, allBehind: true };
+    return { rear: solveArm(shoulders[0], hands[0], -1, foreshorten), front: solveArm(shoulders[1], hands[1], 1, foreshorten), frontBehind: false, allBehind: true };
   }
   // Seen from the front, the front hand is on the side the gun points to.
   const toRight = Math.cos(aim) >= 0;
   const frontShoulder = shoulders[toRight ? 1 : 0];
   const rearShoulder = shoulders[toRight ? 0 : 1];
   const bendOf = (shoulder: Vec): 1 | -1 => (shoulder.x > 0 ? 1 : -1);
-  return { rear: solveArm(rearShoulder, rear, bendOf(rearShoulder)), front: solveArm(frontShoulder, front, bendOf(frontShoulder)), frontBehind: false, allBehind: false };
+  return { rear: solveArm(rearShoulder, rear, bendOf(rearShoulder), foreshorten), front: solveArm(frontShoulder, front, bendOf(frontShoulder), foreshorten), frontBehind: false, allBehind: false };
+}
+
+/** How much shorter a gun pointing at the camera or away from it is drawn than one pointing sideways. */
+export const GUN_FORESHORTEN = 0.45;
+
+/** How the gun is drawn for a rotation on the ground: its angle on screen and how much of its length shows. */
+export function gunProjection(rotation: number): { angle: number; length: number } {
+  const across = Math.cos(rotation);
+  const toward = Math.sin(rotation) * GUN_FORESHORTEN;
+  return { angle: Math.atan2(toward, across), length: Math.hypot(across, toward) };
 }
 
 /**
@@ -190,11 +210,12 @@ export function armsAt(aim: number, rear: Vec, front: Vec): HeldArms {
  */
 export function gunPointAt(hand: Vec, rotation: number, flipped: boolean, id: string, pixel: Vec): Vec {
   const art = GUN_ART[id] ?? GUN_ART.pistol;
-  const reach = (pixel.x - art.grip.x) * GUN_SCALE;
+  const { angle, length } = gunProjection(rotation);
+  const reach = (pixel.x - art.grip.x) * GUN_SCALE * length;
   const lift = (pixel.y - art.grip.y) * GUN_SCALE * (flipped ? -1 : 1);
   return {
-    x: hand.x + Math.cos(rotation) * reach - Math.sin(rotation) * lift,
-    y: hand.y + Math.sin(rotation) * reach + Math.cos(rotation) * lift,
+    x: hand.x + Math.cos(angle) * reach - Math.sin(angle) * lift,
+    y: hand.y + Math.sin(angle) * reach + Math.cos(angle) * lift,
   };
 }
 
@@ -212,4 +233,42 @@ export function muzzleAt(body: Vec, aim: number, id: string): Vec {
 /** Where the spent case comes out of the drawn gun. */
 export function portAt(body: Vec, aim: number, id: string): Vec {
   return gunPoint(body, aim, id, (GUN_ART[id] ?? GUN_ART.pistol).port);
+}
+
+/** The most an arm is drawn longer than its art. The gun slides toward the shoulder rather than stretch an arm further. */
+export const MAX_STRETCH = 1.08;
+
+export interface Hold {
+  /** The hand on the grip, relative to the body's middle, in world units. */
+  hand: Vec;
+  /** The gun's turn on the ground: the aim, lifted or lowered by the pose. */
+  rotation: number;
+  arms: HeldArms;
+}
+
+/**
+ * Where the gun is and where both arms are for an aim and a hold pose. The hand is pulled back by a kick and lowered
+ * by a reload. If that would stretch an arm past `MAX_STRETCH`, the gun and both hands move together toward it.
+ * With the knife out the front hand goes just ahead of the other.
+ */
+export function holdAt(aim: number, gunId: string, pose: HoldPose, knife = false): Hold {
+  const art = GUN_ART[gunId] ?? GUN_ART.pistol;
+  const flipped = Math.cos(aim) < 0;
+  const held = handAt(aim);
+  let hand = { x: held.x - Math.cos(aim) * pose.back, y: held.y - Math.sin(aim) * pose.back + pose.drop };
+  const rotation = aim + pose.raise * (flipped ? 1 : -1) * (0.4 + 0.6 * Math.abs(Math.cos(aim)));
+  const frontOf = (at: Vec): Vec => (knife ? { x: at.x + Math.cos(aim) * 4, y: at.y + Math.sin(aim) * 4 } : gunPointAt(at, rotation, flipped, gunId, art.fore));
+  let arms = armsAt(aim, hand, frontOf(hand));
+  for (let pass = 0; pass < 3 && !arms.allBehind; pass += 1) {
+    const over = (arm: ArmPose) => Math.hypot(arm.hand.x - arm.shoulder.x, arm.hand.y - arm.shoulder.y) - arm.reach * MAX_STRETCH;
+    const worst = over(arms.front) > over(arms.rear) ? arms.front : arms.rear;
+    const dx = worst.shoulder.x - worst.hand.x;
+    const dy = worst.shoulder.y - worst.hand.y;
+    const far = Math.hypot(dx, dy);
+    if (over(worst) <= 0) break;
+    const slide = over(worst) / far;
+    hand = { x: hand.x + dx * slide, y: hand.y + dy * slide };
+    arms = armsAt(aim, hand, frontOf(hand));
+  }
+  return { hand, rotation, arms };
 }

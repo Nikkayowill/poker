@@ -34,7 +34,7 @@ export class PlayerArms {
     // Far arm: behind the body. Near arm: sleeve over the body, fist over the gun (at depth + 0.5). From behind: sleeves over the back, fists hidden.
     const sleeve = depth + (side === "far" ? -0.2 : 0.3);
     const fist = depth + (side === "near" ? 0.6 : -0.1);
-    const stretch = pose.stretch;
+    const stretch = pose.stretch * pose.scale;
     arm.upper.setPosition(at.x + pose.shoulder.x, at.y + pose.shoulder.y).setRotation(pose.upperAngle).setScale(PEOPLE_SCALE, PEOPLE_SCALE * stretch).setDepth(sleeve);
     arm.fore.setPosition(at.x + pose.elbow.x, at.y + pose.elbow.y).setRotation(pose.foreAngle).setScale(PEOPLE_SCALE, PEOPLE_SCALE * stretch).setDepth(sleeve);
     arm.fist.setPosition(at.x + pose.hand.x, at.y + pose.hand.y).setRotation(pose.foreAngle).setScale(PEOPLE_SCALE).setDepth(fist);

@@ -1,7 +1,8 @@
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { ARENA, ENEMIES, WEAPONS } from "./content";
-import { ARM_ART, armsAt, COLUMNS, FRAME, frameFor, facingFor, GUN_ART, gunHidden, gunPointAt, handAt, LOOKS, muzzleAt, PEOPLE_SCALE, SHEETS, sheetFor, solveArm, STRIDE_PER_FRAME, WALK_FRAMES } from "./people";
+import { ARM_ART, armsAt, COLUMNS, FRAME, frameFor, facingFor, GUN_ART, GUN_FORESHORTEN, gunHidden, gunPointAt, gunProjection, handAt, holdAt, LOOKS, MAX_STRETCH, muzzleAt, PEOPLE_SCALE, SHEETS, sheetFor, solveArm, STRIDE_PER_FRAME, WALK_FRAMES } from "./people";
+import { holdPose } from "./hold";
 import { readPng } from "./png-size";
 
 describe("facing", () => {
@@ -53,6 +54,30 @@ describe("the gun in hand", () => {
   });
 });
 
+describe("the gun seen from above", () => {
+  it("is drawn at full length sideways and shorter toward or away from the camera", () => {
+    expect(gunProjection(0).length).toBeCloseTo(1, 5);
+    expect(gunProjection(Math.PI).length).toBeCloseTo(1, 5);
+    expect(gunProjection(Math.PI / 2).length).toBeCloseTo(GUN_FORESHORTEN, 5);
+    expect(gunProjection(-Math.PI / 2).length).toBeCloseTo(GUN_FORESHORTEN, 5);
+  });
+
+  it("keeps the angle on screen between the aim and the sideways direction", () => {
+    expect(gunProjection(0).angle).toBeCloseTo(0, 5);
+    const angle = gunProjection(Math.PI / 4).angle;
+    expect(angle).toBeGreaterThan(0);
+    expect(angle).toBeLessThan(Math.PI / 4);
+  });
+
+  it("puts the muzzle nearer the hand when aimed down the screen than across it", () => {
+    for (const id of Object.keys(GUN_ART)) {
+      const across = gunPointAt({ x: 0, y: 0 }, 0, false, id, GUN_ART[id].muzzle);
+      const down = gunPointAt({ x: 0, y: 0 }, Math.PI / 2, false, id, GUN_ART[id].muzzle);
+      expect(Math.hypot(down.x, down.y), id).toBeLessThan(Math.hypot(across.x, across.y));
+    }
+  });
+});
+
 describe("the arms", () => {
   const length = (from: { x: number; y: number }, to: { x: number; y: number }) => Math.hypot(to.x - from.x, to.y - from.y);
   const upper = ARM_ART.upper * PEOPLE_SCALE;
@@ -71,6 +96,15 @@ describe("the arms", () => {
     const up = solveArm({ x: 0, y: 0 }, { x: 12, y: 0 }, -1);
     expect(down.elbow.y).toBeGreaterThan(0);
     expect(up.elbow.y).toBeLessThan(0);
+  });
+
+  it("shows less of an arm that points at the camera", () => {
+    const full = solveArm({ x: 0, y: 0 }, { x: 8, y: 6 }, 1);
+    const short = solveArm({ x: 0, y: 0 }, { x: 8, y: 6 }, 1, 0.5);
+    expect(short.reach).toBeCloseTo(full.reach / 2, 5);
+    expect(short.scale).toBe(0.5);
+    expect(armsAt(Math.PI / 2, handAt(Math.PI / 2), handAt(Math.PI / 2)).rear.scale).toBeLessThan(1);
+    expect(armsAt(0, handAt(0), handAt(0)).rear.scale).toBe(1);
   });
 
   it("stretches rather than letting go when the hand is out of reach", () => {
@@ -92,6 +126,38 @@ describe("the arms", () => {
         expect(arms.front.hand, id).toEqual(front);
         expect(arms.rear.stretch, `${id} rear at ${aim}`).toBeLessThan(1.2);
         expect(arms.front.stretch, `${id} front at ${aim}`).toBeLessThan(1.3);
+      }
+    }
+  });
+
+  it("never stretches an arm past the limit in any hold pose, at any aim, with any gun", () => {
+    for (const id of Object.keys(GUN_ART)) {
+      const poses = [];
+      for (let t = 0; t < 1; t += 0.02) poses.push({ sinceShot: t, reloadLeft: 0, sinceSwap: 9 });
+      for (let progress = 0; progress <= 1; progress += 0.05) poses.push({ sinceShot: 9, reloadLeft: 1.6 * (1 - progress), sinceSwap: 9 });
+      for (let t = 0; t < 0.3; t += 0.02) poses.push({ sinceShot: 9, reloadLeft: 0, sinceSwap: t });
+      for (let degrees = 0; degrees < 360; degrees += 5) {
+        const aim = (degrees * Math.PI) / 180;
+        for (const knife of [false, true]) {
+          for (const state of poses) {
+            const { arms } = holdAt(aim, id, holdPose({ weaponId: id, reloadDuration: 1.6, ...state }), knife);
+            if (arms.allBehind) continue;
+            for (const arm of [arms.rear, arms.front]) {
+              expect(length(arm.shoulder, arm.hand), `${id} ${degrees} deg ${JSON.stringify(state)}`).toBeLessThanOrEqual(arm.reach * MAX_STRETCH + 1e-6);
+            }
+          }
+        }
+      }
+    }
+  });
+
+  it("holds the gun by the hand on the grip when nothing is moving", () => {
+    const rest = { back: 0, drop: 0, raise: 0 };
+    for (const id of Object.keys(GUN_ART)) {
+      for (const aim of [0, Math.PI / 2, Math.PI]) {
+        const hold = holdAt(aim, id, rest);
+        expect(hold.hand, id).toEqual(handAt(aim));
+        expect(hold.rotation).toBe(aim);
       }
     }
   });

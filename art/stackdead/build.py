@@ -86,16 +86,33 @@ def bloody(sheet, seed):
 
 
 # The survivor has no arms in the sheet. The game draws two that follow the gun (arms.py).
-# The body is the standing pose with the arms erased. The legs are the walk's trousers and boots alone,
-# so no hand hangs in the stride. ARMS: where the arms are, per row (up, left, down, right).
-# SEAM: the row where the standing body hands over to the walking legs.
-ARMS = {0: [(0, 31, 24, 52), (40, 31, 64, 52)], 1: [(37, 31, 64, 52)], 2: [(0, 31, 24, 52), (40, 31, 64, 52)], 3: [(0, 31, 27, 52)]}
+# ARMS: where the arms hang, per row (up, left, down, right).
+# Facing up or down the arms are erased from the body and sleeve layers of each walk frame, so the hips,
+# trousers and boots stay as LPC drew them and the body keeps its bob.
+# Facing left or right the arm swings across the torso, so the body is the standing pose without its arms
+# and only the legs walk, handing over at SEAM.
+ARMS = {0: [(0, 31, 24, 54), (40, 31, 64, 54)], 1: [(37, 31, 64, 52)], 2: [(0, 31, 24, 54), (40, 31, 64, 54)], 3: [(0, 31, 27, 52)]}
+ARM_LAYERS = ("body/body", "torso_clothes_longsleeve")
 SEAM = 50
 LEGS = ("legs_pants2", "feet_boots_revised")
 
 
-def armless(sheet, spec):
-    """Every frame gets the standing body without arms above the seam and the walking legs below it."""
+def frame_without_arms(c, row, col):
+    """One walk frame with the arms erased from the layers they are drawn in."""
+    drawn, _ = c._stack("walk")
+    frame = Image.new("RGBA", (lpc.FRAME, lpc.FRAME))
+    for _z, path, item, colour, stand in drawn:
+        at = 0 if stand else col
+        layer = lpc.sheet(path, c._mapping(item, colour), lpc.ONLY.get(colour)).crop((at * lpc.FRAME, row * lpc.FRAME, (at + 1) * lpc.FRAME, (row + 1) * lpc.FRAME))
+        if item in ARM_LAYERS:
+            for box in ARMS[row]:
+                layer.paste((0, 0, 0, 0), box)
+        frame.alpha_composite(layer)
+    return frame
+
+
+def armless(sheet, spec, c):
+    """The survivor without arms."""
     legs, _ = build_sheet({"items": [item for item in spec["items"] if item[0] in LEGS], "palette": spec.get("palette")})
     out = Image.new("RGBA", sheet.size)
     for row in range(4):
@@ -104,6 +121,9 @@ def armless(sheet, spec):
             stand.paste((0, 0, 0, 0), box)
         for col in range(9):
             at = (col * lpc.FRAME, row * lpc.FRAME)
+            if row in (0, 2):
+                out.alpha_composite(frame_without_arms(c, row, col), at)
+                continue
             out.alpha_composite(stand.crop((0, 0, lpc.FRAME, SEAM)), at)
             out.alpha_composite(legs.crop((at[0], at[1] + SEAM, at[0] + lpc.FRAME, at[1] + lpc.FRAME)), (at[0], at[1] + SEAM))
     return out
@@ -129,7 +149,7 @@ def build_sheet(spec):
     if spec.get("blood"):
         bloody(sheet, spec["blood"])
     if spec.get("armless"):
-        sheet = armless(sheet, spec)
+        sheet = armless(sheet, spec, c)
     return sheet, c
 
 

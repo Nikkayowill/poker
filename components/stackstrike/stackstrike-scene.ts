@@ -34,7 +34,7 @@ import { GOLD, HOT, HUD_FONT, HUD_WEIGHT, INK, PLUM, SLIME, drawBadge, drawGloss
 import { holdPose } from "@/lib/stackstrike/hold";
 import { bloodSpots, CORPSE_CAP, corpsePose, fallSide, hitSquash, spray } from "@/lib/stackstrike/hitfx";
 import { blend, stridesCrossed } from "@/lib/stackstrike/personfx";
-import { armsAt, BODY_ORIGIN, FEET, FRAME, frameFor, facingFor, GUN_ART, GUN_SCALE, gunHidden, gunPointAt, handAt, HEAD_ROWS, LOOKS, PEOPLE_SCALE, SHEETS, sheetFor, STRIDE_PER_FRAME, SURVIVOR } from "@/lib/stackstrike/people";
+import { BODY_ORIGIN, FEET, FRAME, frameFor, facingFor, GUN_ART, GUN_SCALE, gunHidden, gunProjection, HEAD_ROWS, holdAt, LOOKS, PEOPLE_SCALE, SHEETS, sheetFor, STRIDE_PER_FRAME, SURVIVOR } from "@/lib/stackstrike/people";
 import { stickMove } from "@/lib/stackstrike/stick";
 import { sensedEnemies } from "@/lib/stackstrike/vision";
 import { isHoundRound } from "@/lib/stackstrike/waves";
@@ -2269,18 +2269,18 @@ export class StackStrikeScene extends Phaser.Scene {
 
     const gunId = GUN_ART[this.currentGunId()] ? this.currentGunId() : "smg";
     const art = GUN_ART[gunId];
-    const held = handAt(player.aim);
     const weapon = currentWeapon(this.sim);
     const pose = holdPose({ weaponId: gunId, sinceShot: player.sinceShot, reloadLeft: player.reloadLeft, reloadDuration: weapon.reloadDuration, sinceSwap: (this.time.now - this.swapAt) / 1000 });
     // The hand moves with the pose: pulled back along the aim by a kick, lowered by a reload.
-    const hand = { x: held.x - Math.cos(player.aim) * pose.back, y: held.y - Math.sin(player.aim) * pose.back + pose.drop };
-    const rotation = player.aim + pose.raise * (Math.cos(player.aim) >= 0 ? -1 : 1) * (0.4 + 0.6 * Math.abs(Math.cos(player.aim)));
+    const knifeOut = player.meleeSwing > 0;
+    const { hand, rotation, arms } = holdAt(player.aim, gunId, pose, knifeOut);
+    const shown = gunProjection(rotation);
     this.playerGun
       .setTexture(`gun-${gunId}`)
       .setOrigin(art.grip.x / art.w, art.grip.y / art.h)
       .setPosition(player.pos.x + look.dx + hand.x, player.pos.y + look.dy + hand.y)
-      .setRotation(rotation)
-      .setScale(GUN_SCALE)
+      .setRotation(shown.angle)
+      .setScale(GUN_SCALE * shown.length, GUN_SCALE)
       .setFlipY(Math.cos(player.aim) < 0)
       .setDepth(gunHidden(player.aim) ? depth - 0.3 : depth + 0.5);
     const gunTint = currentWeapon(this.sim).look.tint;
@@ -2288,10 +2288,7 @@ export class StackStrikeScene extends Phaser.Scene {
     if (player.hurt > 0) this.playerGun.setTintFill(0xff8080);
     else if (gunTint !== null) this.playerGun.setTint(gunTint);
     else this.playerGun.clearTint();
-    // Both hands stay on the gun. With the knife out, the front hand goes just ahead of the other.
-    const knifeOut = player.meleeSwing > 0;
-    const front = knifeOut ? { x: hand.x + Math.cos(player.aim) * 4, y: hand.y + Math.sin(player.aim) * 4 } : gunPointAt(hand, rotation, Math.cos(player.aim) < 0, gunId, art.fore);
-    this.playerArms.place(armsAt(player.aim, hand, front), { x: player.pos.x + look.dx, y: player.pos.y + look.dy }, depth, player.hurt > 0);
+    this.playerArms.place(arms, { x: player.pos.x + look.dx, y: player.pos.y + look.dy }, depth, player.hurt > 0);
     // The gun is put away for the length of a knife swing, which is drawn in its place.
     this.playerGun.setVisible(!knifeOut);
 

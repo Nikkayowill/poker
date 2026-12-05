@@ -17,6 +17,7 @@ import type {
   PerkDefinition,
   PerkId,
   PerkMachine,
+  GrenadeBuy,
   WallBuy,
   WeaponDefinition,
   WeaponLook,
@@ -158,7 +159,7 @@ export const ENEMIES: Record<string, EnemyDefinition> = {
     attackRange: 8,
     damage: 45,
     fireRate: 1,
-    score: 60,
+    score: 40,
     dropChance: 0.035,
     armor: 1,
   },
@@ -172,7 +173,7 @@ export const ENEMIES: Record<string, EnemyDefinition> = {
     damage: 35,
     fireRate: 1.4,
     biteWindup: 0.22,
-    score: 70,
+    score: 45,
     dropChance: 0.035,
     armor: 1,
   },
@@ -186,7 +187,7 @@ export const ENEMIES: Record<string, EnemyDefinition> = {
     damage: 50,
     fireRate: 0.9,
     biteWindup: 0.36,
-    score: 90,
+    score: 60,
     dropChance: 0.05,
     armor: 1,
     burst: { radius: 110, damage: 30 },
@@ -201,7 +202,7 @@ export const ENEMIES: Record<string, EnemyDefinition> = {
     attackRange: 8,
     damage: 40,
     fireRate: 0.9,
-    score: 80,
+    score: 50,
     dropChance: 0.06,
     armor: 1,
     spit: { range: 330, hold: 260, windup: 0.7, every: 3.2, speed: 240, damage: 20, radius: 7 },
@@ -215,7 +216,7 @@ export const ENEMIES: Record<string, EnemyDefinition> = {
     attackRange: 9,
     damage: 50,
     fireRate: 1,
-    score: 130,
+    score: 80,
     dropChance: 0.1,
     armor: 0.5,
   },
@@ -342,13 +343,13 @@ const BARREL_SPOTS = [
 
 /**
  * Frags. Thrown along the aim, they skid to a stop (bouncing off walls) and go off when the fuse runs out,
- * so a thrown one can be run away from. The pack refills a little each round and fully on Max Ammo.
+ * so a thrown one can be run away from. They are bought at the frag crates, never handed out.
  */
 export const GRENADES = {
   start: 2,
-  carry: 4,
-  /** Added at the start of every round. */
-  perRound: 1,
+  carry: 10,
+  /** Points for one frag at a crate. */
+  cost: 250,
   fuse: 1.8,
   throwSpeed: 560,
   /** Share of its speed a grenade loses each second: it travels about speed / drag. */
@@ -392,11 +393,11 @@ export const PACE = {
 
 /** Points, as in Call of Duty: a hit that does not kill is worth 10, and the killing shot pays the zombie's `score`. */
 export const POINTS = {
-  start: 500,
-  hit: 10,
-  /** Added to a zombie's `score` for a precision kill (60 becomes 100) and for a knife kill (60 becomes 130). */
-  precisionBonus: 40,
-  meleeBonus: 70,
+  start: 0,
+  hit: 5,
+  /** Added to a zombie's `score` for a precision kill (40 becomes 65) and for a knife kill (40 becomes 85). */
+  precisionBonus: 25,
+  meleeBonus: 45,
   /** For every board put back on a window. */
   board: 10,
   /** For a round finished without losing any health, and for each flawless round in a row after the first (up to `flawlessCap` of them). */
@@ -668,6 +669,12 @@ const BUYS: WallBuy[] = [
   { id: "b-shotgun", weaponId: "shotgun", pos: { x: 1985, y: 1852 }, face: { x: 1985, y: 1794 }, cost: 1500, ammoCost: 750, room: "field" },
 ];
 
+/** Frag crates, on the same walls as the guns: the farmhouse and the barn. */
+const GRENADE_BUYS: GrenadeBuy[] = [
+  { id: "g-farm", pos: { x: 680, y: 1586 }, face: { x: 680, y: 1524 }, room: "farm" },
+  { id: "g-field", pos: { x: 2065, y: 1852 }, face: { x: 2065, y: 1794 }, room: "field" },
+];
+
 const WALLS: Wall[] = [
   // The world's edge.
   { x: 0, y: 0, w: WORLD.width, h: SHELL },
@@ -696,6 +703,7 @@ export const ARENA: Arena = {
   barricades: BARRICADES,
   doors: DOORS,
   buys: BUYS,
+  grenadeBuys: GRENADE_BUYS,
   packs: PACKS,
   perks: PERK_MACHINES,
   logs: LOGS,

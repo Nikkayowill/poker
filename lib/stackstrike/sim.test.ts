@@ -76,7 +76,7 @@ const aimAt = (state: SimState, x: number, y: number): number => Math.atan2(y - 
 const press: PlayerInput = { ...NO_INPUT, interact: true };
 
 describe("a new run", () => {
-  it("starts quiet, with 500 points, only a pistol and every window fully boarded", () => {
+  it("starts quiet, with no points, only a pistol and every window fully boarded", () => {
     const state = createState(1, "vanguard", house());
     expect(state.status).toBe("playing");
     expect(state.enemies).toEqual([]);
@@ -2370,7 +2370,7 @@ describe("the guardians", () => {
     expect(state.points).toBe(before);
   });
 
-  it("goes back to sleep when it is led far away, keeping its damage and not paying its Max Ammo twice", () => {
+  it("keeps hunting when the player runs far away or drags it from its fuse", () => {
     const state = opened();
     const place = places[0];
     const guard = guardOf(state, place.id);
@@ -2378,37 +2378,14 @@ describe("the guardians", () => {
     guard.health = guard.maxHealth * 0.5;
     state.player.pos = { x: guard.pos.x, y: guard.pos.y + 100 };
     run(state, 0.2);
-    const phase = guard.act!.phase;
-    expect(phase).toBeGreaterThan(0);
-    expect(state.pickups.filter((pickup) => pickup.kind === "maxammo").length).toBe(phase);
     state.player.pos = { x: guard.pos.x + 2000, y: guard.pos.y };
-    run(state, 0.2);
-    expect(guard.act?.mode).toBe("dormant");
+    run(state, 0.5);
+    expect(guard.act?.mode).not.toBe("dormant");
+    expect(guardianAwakeOf(state)).toBe(true);
+    guard.pos = { x: place.spawn.x + place.wake * 5, y: place.spawn.y };
+    run(state, 0.5);
+    expect(guard.act?.mode).not.toBe("dormant");
     expect(guard.health).toBe(guard.maxHealth * 0.5);
-    expect(guard.pos).toEqual(place.spawn);
-    // Led out and back: it wakes again where it left off, with no new rage and nothing more dropped.
-    state.pickups = [];
-    state.player.pos = { x: guard.pos.x, y: guard.pos.y + 100 };
-    run(state, 0.2);
-    expect(guard.act?.mode).not.toBe("dormant");
-    expect(guard.act?.phase).toBe(phase);
-    expect(state.pickups.filter((pickup) => pickup.kind === "maxammo").length).toBe(0);
-  });
-
-  it("goes back to sleep when it is dragged far from its fuse, but not when the player merely backs off a little", () => {
-    const state = opened();
-    const place = places[1];
-    const guard = guardOf(state, place.id);
-    guard.act!.mode = "walk";
-    guard.health = guard.maxHealth * 0.4;
-    state.player.pos = { x: guard.pos.x, y: guard.pos.y - 700 };
-    run(state, 0.2);
-    expect(guard.act?.mode).not.toBe("dormant");
-    guard.pos = { x: place.spawn.x + place.wake * 3, y: place.spawn.y };
-    run(state, 0.2);
-    expect(guard.act?.mode).toBe("dormant");
-    expect(guard.pos).toEqual(place.spawn);
-    expect(guard.health).toBe(guard.maxHealth * 0.4);
   });
 
   it("goes back to sleep when it is stuck and cannot reach the player", () => {
@@ -2586,18 +2563,55 @@ describe("frag grenades", () => {
     expect(g.pos.x).toBeLessThan(300);
   });
 
-  it("is restocked a little each round and fully by Max Ammo", () => {
+  it("is never handed out: a new round and Max Ammo leave the pack as it is", () => {
     const state = createState(63, "vanguard", field());
-    state.player.grenades = 0;
+    state.player.grenades = 1;
     startFirstWave(state);
     step(state, NO_INPUT);
-    expect(state.player.grenades).toBe(GRENADES.perRound);
-    state.player.grenades = GRENADES.carry;
+    expect(state.player.grenades).toBe(1);
     state.wave.queue = [];
     state.enemies = [];
     state.wave.breakLeft = STEP_SECONDS / 2;
     step(state, NO_INPUT);
-    expect(state.player.grenades).toBe(GRENADES.carry);
+    expect(state.player.grenades).toBe(1);
+  });
+
+  describe("at a frag crate", () => {
+    const crate = { id: "g1", pos: { x: 300, y: 300 }, face: { x: 300, y: 240 }, room: "all" };
+    const atCrate = (): SimState => {
+      const state = noWaves(createState(64, "vanguard", field({ grenadeBuys: [crate] })));
+      state.player.pos = { ...crate.pos };
+      return state;
+    };
+
+    it("sells one for the price and takes the points", () => {
+      const state = atCrate();
+      state.points = GRENADES.cost + 10;
+      expect(interactionFor(state)).toMatchObject({ kind: "grenade", cost: GRENADES.cost, affordable: true });
+      step(state, press);
+      expect(state.player.grenades).toBe(GRENADES.start + 1);
+      expect(state.points).toBe(10);
+    });
+
+    it("sells nothing without the points", () => {
+      const state = atCrate();
+      state.points = GRENADES.cost - 1;
+      expect(interactionFor(state)).toMatchObject({ kind: "grenade", affordable: false });
+      step(state, press);
+      expect(state.player.grenades).toBe(GRENADES.start);
+      expect(state.points).toBe(GRENADES.cost - 1);
+    });
+
+    it("stops at the most the pack holds, and keeps the points", () => {
+      expect(GRENADES.carry).toBe(10);
+      const state = atCrate();
+      state.points = 100000;
+      state.player.grenades = GRENADES.carry;
+      expect(interactionFor(state)).toMatchObject({ kind: "grenade", affordable: false });
+      step(state, press);
+      expect(state.player.grenades).toBe(GRENADES.carry);
+      expect(state.points).toBe(100000);
+    });
   });
 });
 

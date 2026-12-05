@@ -68,7 +68,7 @@ describe("arena", () => {
   });
 
   it("keeps the player start, every spawn and every wall-buy spot out of the walls", () => {
-    for (const point of [ARENA.playerSpawn, ...ARENA.spawns, ...buys.map((buy) => buy.pos), ...(ARENA.packs ?? []).map((pack) => pack.pos)]) expect(touchesWall(point, 22), `${point.x},${point.y}`).toBe(false);
+    for (const point of [ARENA.playerSpawn, ...ARENA.spawns, ...buys.map((buy) => buy.pos), ...(ARENA.grenadeBuys ?? []).map((crate) => crate.pos), ...(ARENA.packs ?? []).map((pack) => pack.pos)]) expect(touchesWall(point, 22), `${point.x},${point.y}`).toBe(false);
   });
 
   it("puts every window in a gap of the forest wall, facing out into the woods", () => {
@@ -163,6 +163,7 @@ describe("arena", () => {
     const field = buildFlow(buildNavGrid(ARENA), ARENA.playerSpawn);
     const spots = [
       ...(ARENA.buys ?? []).map((entry) => ({ id: entry.id, pos: entry.pos })),
+      ...(ARENA.grenadeBuys ?? []).map((entry) => ({ id: entry.id, pos: entry.pos })),
       ...(ARENA.perks ?? []).map((entry) => ({ id: entry.id, pos: entry.pos })),
       ...(ARENA.packs ?? []).map((entry) => ({ id: entry.id, pos: entry.pos })),
       ...(ARENA.logs ?? []).map((entry) => ({ id: entry.id, pos: entry.pos })),
@@ -212,7 +213,7 @@ describe("the perk machines", () => {
   });
 
   it("keeps every stand-here spot clear of walls and farther than a reach from every other", () => {
-    const spots = [...perks, ...packs, ...(ARENA.buys ?? [])].map((entry) => ({ id: entry.id, pos: entry.pos }));
+    const spots = [...perks, ...packs, ...(ARENA.buys ?? []), ...(ARENA.grenadeBuys ?? [])].map((entry) => ({ id: entry.id, pos: entry.pos }));
     for (const spot of spots) expect(touchesWall(spot.pos, 22), spot.id).toBe(false);
     for (let a = 0; a < spots.length; a += 1) {
       for (let b = a + 1; b < spots.length; b += 1) {
@@ -263,6 +264,7 @@ describe("notes and the fuse hunt", () => {
       ...(egg?.fuses ?? []).map((fuse) => ({ id: fuse.id, pos: fuse.pos })),
       { id: "generator", pos: egg?.generator.pos ?? { x: 0, y: 0 } },
       ...(ARENA.buys ?? []).map((buy) => ({ id: buy.id, pos: buy.pos })),
+      ...(ARENA.grenadeBuys ?? []).map((crate) => ({ id: crate.id, pos: crate.pos })),
       ...(ARENA.perks ?? []).map((machine) => ({ id: machine.id, pos: machine.pos })),
       ...(ARENA.packs ?? []).map((machine) => ({ id: machine.id, pos: machine.pos })),
       { id: "exit", pos: egg?.exit?.pos ?? { x: 0, y: 0 } },
@@ -346,10 +348,10 @@ describe("the shop", () => {
       expect(WEAPONS[buy.weaponId], buy.id).toBeDefined();
       expect(buy.cost, buy.id).toBeGreaterThan(buy.ammoCost);
     }
-    expect(POINTS.start).toBe(500);
+    expect(POINTS.start).toBe(0);
   });
 
-  it("starts with enough for the first gun to be a few rounds away, not a few minutes", () => {
+  it("starts with nothing, and the cheapest new gun is within a few rounds of kills", () => {
     const cheapest = Math.min(...(ARENA.buys ?? []).filter((buy) => buy.weaponId !== "pistol").map((buy) => buy.cost));
     expect(cheapest).toBeLessThanOrEqual(1000);
     expect(SHOP.maxGuns).toBe(2);

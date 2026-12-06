@@ -7,7 +7,7 @@ import { PlayerArms } from "./player-arms";
 import { PersonFx } from "./person-fx";
 import { StackStrikeAudio } from "./stackstrike-audio";
 import { aimToward, leadPoint, newTrigger, readTrigger, shotFired, targetUnder, updateLock, type Lock, type Target } from "@/lib/stackstrike/aim";
-import { Groaner, PLAYER_STRIDE, playerStep, readStrain, StepCounter, cuesFor, drawCues, landingCues, type Cue, type CueContext } from "@/lib/stackstrike/audio";
+import { Groaner, PLAYER_STRIDE, playerStep, readStrain, StepCounter, StreamGate, cuesFor, drawCues, landingCues, type Cue, type CueContext } from "@/lib/stackstrike/audio";
 import { lineOfSight } from "@/lib/stackstrike/geometry";
 import { earnedMedals, medalById, mergeMedals } from "@/lib/stackstrike/medals";
 import { applyRun, loadProgress, saveProgress, type Progress, type RunResult } from "@/lib/stackstrike/progress";
@@ -33,6 +33,7 @@ import type { EnemyState, LoreLog, PickupKind, PlayerInput, ProjectileState, Pro
 import { GOLD, HOT, HUD_FONT, HUD_WEIGHT, INK, PLUM, SLIME, drawBadge, drawGlossBar, drawPanel, healthTone } from "./hud-style";
 import { holdPose } from "@/lib/stackstrike/hold";
 import { bloodSpots, CORPSE_CAP, corpsePose, fallSide, hitSquash, spray } from "@/lib/stackstrike/hitfx";
+import { beamReach } from "@/lib/stackstrike/gunfx";
 import { blend, stridesCrossed } from "@/lib/stackstrike/personfx";
 import { BODY_ORIGIN, FEET, FRAME, frameFor, facingFor, GUN_ART, GUN_SCALE, gunHidden, gunProjection, HEAD_ROWS, holdAt, LOOKS, PEOPLE_SCALE, SHEETS, sheetFor, STRIDE_PER_FRAME, SURVIVOR } from "@/lib/stackstrike/people";
 import { stickMove } from "@/lib/stackstrike/stick";
@@ -103,6 +104,10 @@ const POINTER = 0xff6b5a;
 
 /** What is drawn in front of what: the ground, then marks lying on it, then everything standing up sorted by how far down the map it is, then effects. */
 const DEPTH = { ground: -1000, decals: -900, flat: -500, effects: 100000 };
+/** How big a puff of flame is at the nozzle and at the end of its range. */
+const FLAME_SCALE = { from: 0.6, to: 2.5 };
+/** The four flame pictures flip this many times a second, each puff on its own beat. */
+const FLAME_FLICKER = 14;
 /** The grass tile and the fence are drawn at twice their pixel size, like the rest of the farm art. */
 const GROUND_SCALE = 2;
 /** The water picture is drawn at twice its size too. */
@@ -296,6 +301,10 @@ export class StackStrikeScene extends Phaser.Scene {
   private muted = false;
   private playerSteps = new StepCounter(PLAYER_STRIDE);
   private groaner = new Groaner();
+  /** Lets one sound through per beat for the guns that fire in a stream. */
+  private streamGate = new StreamGate();
+  /** One picture for every puff of flame in the air, reused each frame. */
+  private flameImages: Phaser.GameObjects.Image[] = [];
   private lastPlayerPos: Point | null = null;
   private lastWeapon = 0;
   /** When the player last switched guns (scene clock, ms), for the raise of the new gun. */
@@ -423,6 +432,7 @@ export class StackStrikeScene extends Phaser.Scene {
     for (const piece of ["upper", "fore", "fist"]) this.load.image(`arm-${piece}`, `${ART}/arm-${piece}.png`);
     this.load.image("face", "/stackstrike/card.png");
     for (const size of ["small", "mid", "big"]) for (const frame of [0, 1]) this.load.image(`flash-${size}-${frame}`, `${ART}/flash-${size}-${frame}.png`);
+    for (let frame = 0; frame < 4; frame += 1) this.load.image(`flame-${frame}`, `${ART}/flame-${frame}.png`);
     for (const art of WORLD_ART) this.load.image(`world-${art}`, `${ART}/world/${art}.png`);
     for (const name of ["grass", "fence", "post", "fence-rail", "mud-0", "mud-1", "mud-2", "water", "water-glint"]) this.load.image(`world-${name}`, `${ART}/world/${name}.png`);
     // The painted ground, half size: it is drawn at twice that, like the rest of the farm art.
@@ -441,7 +451,7 @@ export class StackStrikeScene extends Phaser.Scene {
 
     // Pixel art is drawn with hard edges at any zoom.
     for (const key of this.textures.getTextureKeys()) {
-      if (key.startsWith("sheet-") || key.startsWith("gun-") || key.startsWith("arm-") || key.startsWith("flash-") || key.startsWith("world-")) this.textures.get(key).setFilter(Phaser.Textures.FilterMode.NEAREST);
+      if (key.startsWith("sheet-") || key.startsWith("gun-") || key.startsWith("arm-") || key.startsWith("flash-") || key.startsWith("flame-") || key.startsWith("world-")) this.textures.get(key).setFilter(Phaser.Textures.FilterMode.NEAREST);
     }
 
     this.world = this.add.graphics().setDepth(DEPTH.flat);
@@ -799,6 +809,7 @@ export class StackStrikeScene extends Phaser.Scene {
   }
 
   private hear(ctx: CueContext, event: SimEvent): void {
+    if (event.type === "shot" && !this.streamGate.allows(ctx.weaponId, this.time.now / 1000)) return;
     this.playCues(cuesFor(event, ctx));
   }
 
@@ -2048,24 +2059,28 @@ export class StackStrikeScene extends Phaser.Scene {
         }
         return;
       }
-      case "beam":
-        fx.lineStyle(12, shot.tint, 0.3);
-        fx.lineBetween(shot.pos.x - ux * 220, shot.pos.y - uy * 220, shot.pos.x, shot.pos.y);
-        fx.lineStyle(5, shot.tint, 0.95);
-        fx.lineBetween(shot.pos.x - ux * 220, shot.pos.y - uy * 220, shot.pos.x, shot.pos.y);
-        fx.lineStyle(2, 0xffffff, 1);
-        fx.lineBetween(shot.pos.x - ux * 220, shot.pos.y - uy * 220, shot.pos.x, shot.pos.y);
-        return;
-      case "flame": {
-        // A puff that grows and cools from white-yellow through orange to a dark smoke as it goes.
-        const age = Math.min(1, shot.travelled / shot.maxRange);
-        const colour = age < 0.3 ? 0xffe27a : age < 0.65 ? 0xff9a2a : 0x7a3a22;
-        fx.fillStyle(colour, 0.85 * (1 - age * 0.55));
-        fx.fillCircle(shot.pos.x, shot.pos.y, 6 + age * 20);
-        fx.fillStyle(0xffffff, 0.5 * (1 - age));
-        fx.fillCircle(shot.pos.x, shot.pos.y, 2 + age * 4);
+      case "beam": {
+        // The beam starts at the muzzle: a shot that has only gone a little way is only a little long.
+        const reach = beamReach(shot.travelled);
+        const tail = { x: shot.pos.x - ux * reach, y: shot.pos.y - uy * reach };
+        fx.lineStyle(26, 0xff6a10, 0.22);
+        fx.lineBetween(tail.x, tail.y, shot.pos.x, shot.pos.y);
+        fx.lineStyle(15, shot.tint, 1);
+        fx.lineBetween(tail.x, tail.y, shot.pos.x, shot.pos.y);
+        fx.lineStyle(7, 0xffffff, 1);
+        fx.lineBetween(tail.x, tail.y, shot.pos.x, shot.pos.y);
+        // A bloom where it leaves the barrel.
+        if (shot.travelled < 60) {
+          fx.fillStyle(shot.tint, 0.9);
+          fx.fillCircle(tail.x, tail.y, 11);
+          fx.fillStyle(0xffffff, 1);
+          fx.fillCircle(tail.x, tail.y, 6);
+        }
         return;
       }
+      case "flame":
+        // Drawn as pictures by `drawFlames`, since fire is not a shape you can stroke.
+        return;
       case "ice": {
         // A shard with a short frosty tail.
         fx.lineStyle(3, shot.tint, 0.5);
@@ -2077,6 +2092,42 @@ export class StackStrikeScene extends Phaser.Scene {
       default:
         this.gunFx.drawTracer(fx, shot.pos, shot.vel, pellets, shot.tint);
     }
+  }
+
+  /**
+   * The Flamethrower's fire. Every puff in the air is a tongue of pixel flame along its heading, small and white-hot
+   * at the nozzle, then bigger, redder and fainter as it goes, with sparks thrown off the rim and a little smoke
+   * at the far end. The four pictures flip fast and out of step, so the stream licks and flickers.
+   */
+  private drawFlames(projectiles: readonly ProjectileState[]): void {
+    const now = this.time.now / 1000;
+    let used = 0;
+    for (const shot of projectiles) {
+      if (shot.shape !== "flame") continue;
+      let image = this.flameImages[used];
+      if (!image) {
+        image = this.add.image(0, 0, "flame-0").setOrigin(0.1, 0.5).setBlendMode(Phaser.BlendModes.ADD).setDepth(DEPTH.effects - 1);
+        this.worldLayer.add(image);
+        this.flameImages.push(image);
+      }
+      used += 1;
+      const age = Math.min(1, shot.travelled / shot.maxRange);
+      const heading = Math.atan2(shot.vel.y, shot.vel.x) + Math.sin(now * 17 + shot.id * 1.7) * 0.14 * age;
+      const grow = FLAME_SCALE.from + (FLAME_SCALE.to - FLAME_SCALE.from) * Math.sqrt(age);
+      // White-hot, then orange, then a dull red as it dies.
+      const tint = age < 0.35 ? 0xffffff : age < 0.65 ? 0xffc890 : 0xd8603c;
+      image
+        .setTexture(`flame-${(Math.floor(now * FLAME_FLICKER) + shot.id) % 4}`)
+        .setPosition(shot.pos.x, shot.pos.y)
+        .setRotation(heading)
+        .setScale(grow, grow * (shot.id % 2 === 0 ? 1 : -1))
+        .setTint(tint)
+        .setAlpha(Math.min(1, age / 0.08 + 0.35) * (1 - age) ** 0.7)
+        .setVisible(true);
+      // Now and then a spark leaves the fire, and the far end gives off a little smoke.
+      if (!this.lowQuality && (shot.id + Math.floor(now * 30)) % 9 === 0) this.burst(shot.pos.x, shot.pos.y, 1, age < 0.6 ? 0xffb040 : 0x6a5a52, 70, 0.4);
+    }
+    for (let n = used; n < this.flameImages.length; n += 1) this.flameImages[n].setVisible(false);
   }
 
   private drawWorld(): void {
@@ -2109,6 +2160,7 @@ export class StackStrikeScene extends Phaser.Scene {
 
     const pellets = currentWeapon(this.sim).pellets > 1;
     for (const shot of projectiles) this.drawShot(fx, shot, pellets);
+    this.drawFlames(projectiles);
     this.drawGrenades(fx);
     this.drawSpits(fx);
 
@@ -2518,9 +2570,13 @@ export class StackStrikeScene extends Phaser.Scene {
     const gunId = this.currentGunId();
     const art = GUN_ART[gunId];
     this.hudGun.setTexture(`gun-${gunId}`).setScale(Math.min((30 * u) / (art?.w ?? 30), (16 * u) / (art?.h ?? 12)));
-    const empty = ammo <= 0 && reserve <= 0;
-    this.ammoText.setText(String(ammo)).setColor(empty ? INK.hot : COLORS.hud).setAlpha(player.reloadLeft > 0 ? 0.45 : 1);
-    this.reserveText.setText(empty ? "NO AMMO" : `/ ${reserve}`).setColor(empty ? INK.hot : INK.muted).setPosition(this.ammoText.x + this.ammoText.width + 4 * u, this.ammoText.y + 2 * u);
+    // A gun with no reload shows its charge, and says so while it cools.
+    const charged = weapon.trait?.cooldown !== undefined;
+    const empty = charged ? player.reloadLeft > 0 : ammo <= 0 && reserve <= 0;
+    const ammoShown = charged ? `${Math.round((Math.max(0, ammo) / weapon.magazineSize) * 100)}` : String(ammo);
+    const reserveShown = charged ? (empty ? "COOLING" : "% CHARGE") : empty ? "NO AMMO" : `/ ${reserve}`;
+    this.ammoText.setText(ammoShown).setColor(empty ? INK.hot : COLORS.hud).setAlpha(player.reloadLeft > 0 ? 0.45 : 1);
+    this.reserveText.setText(reserveShown).setColor(empty ? INK.hot : INK.muted).setPosition(this.ammoText.x + this.ammoText.width + 4 * u, this.ammoText.y + 2 * u);
     // Frags in the pack, one dot each.
     const pipX = this.reserveText.x + this.reserveText.width + 14 * u;
     for (let n = 0; n < GRENADES.carry; n += 1) {
@@ -2531,6 +2587,8 @@ export class StackStrikeScene extends Phaser.Scene {
     if (player.reloadLeft > 0) {
       const progress = 1 - player.reloadLeft / weapon.reloadDuration;
       drawGlossBar(g, box.bar.x, box.gun.y + 25 * u, box.bar.w, 4 * u, progress, { light: 0xfff3a0, mid: 0xffe066, deep: 0xd9a441 }, u);
+    } else if (charged && ammo < weapon.magazineSize) {
+      drawGlossBar(g, box.bar.x, box.gun.y + 25 * u, box.bar.w, 4 * u, Math.max(0, ammo) / weapon.magazineSize, { light: 0xfff0d0, mid: 0xff9a2a, deep: 0xd05a10 }, u);
     }
 
     // Power-ups running, then the other state worth a line, in coloured type under the gun.

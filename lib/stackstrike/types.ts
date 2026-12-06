@@ -57,7 +57,7 @@ export interface WeaponTrait {
   pierce?: number;
   /** The pellets fan out evenly across this many radians instead of scattering. */
   fan?: number;
-  /** A hit freezes the zombie for this many seconds. Swap guns while it is frozen and it shatters. */
+  /** A hit freezes the zombie for this many seconds. A hit from any other gun while it is frozen shatters it. */
   freeze?: number;
   /** A hit sets the zombie alight for this many seconds. */
   burn?: number;
@@ -65,6 +65,11 @@ export interface WeaponTrait {
   lockOn?: number;
   /** How the shot is drawn. */
   shape?: ShotShape;
+  /**
+   * No reload. Firing runs the magazine down. Empty, the gun locks for `lock` seconds and comes back full.
+   * Idle, it fills `regen` rounds a second by itself.
+   */
+  cooldown?: { lock: number; regen: number };
 }
 
 export type ShotShape = "bolt" | "wave" | "beam" | "flame" | "ice";
@@ -655,6 +660,8 @@ export type SimEvent =
   | { type: "maxammo" }
   | { type: "carpenter" }
   | { type: "reload" }
+  /** A gun with no reload ran its charge out and is cooling down. */
+  | { type: "overheat" }
   | { type: "dry" }
   | { type: "pickup"; pos: Vec; kind: PickupKind }
   | { type: "wave"; number: number }

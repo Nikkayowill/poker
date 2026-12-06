@@ -405,8 +405,11 @@ describe("content tables", () => {
     expect(MELEE.damage).toBeGreaterThanOrEqual(ENEMIES.walker.health * 1.4);
   });
 
-  it("gives every gun a reserve of rounds", () => {
-    for (const weapon of Object.values(WEAPONS)) expect(weapon.reserve, weapon.id).toBeGreaterThan(weapon.magazineSize);
+  it("gives every gun a reserve of rounds, except the one that cools down instead of reloading", () => {
+    for (const weapon of Object.values(WEAPONS)) {
+      if (weapon.trait?.cooldown) expect(weapon.reserve, weapon.id).toBe(0);
+      else expect(weapon.reserve, weapon.id).toBeGreaterThan(weapon.magazineSize);
+    }
   });
 
   it("gives the riot zombie real armor", () => {

@@ -253,8 +253,6 @@ function updatePlayer(state: SimState, input: PlayerInput, dt: number, solids: W
 
   const wanted = input.selectWeapon;
   if (wanted !== null && wanted >= 0 && wanted < player.weaponIds.length && wanted !== player.weaponIndex) {
-    // Whatever Mr. Freeze left frozen breaks the moment the player lets go of it.
-    if (currentWeapon(state).trait?.freeze) shatterFrozen(state);
     player.weaponIndex = wanted;
     player.reloadLeft = 0;
     player.cooldown = WEAPON_SWAP_DELAY;
@@ -281,16 +279,27 @@ function updatePlayer(state: SimState, input: PlayerInput, dt: number, solids: W
   const weapon = currentWeapon(state);
   const index = player.weaponIndex;
 
+  const cool = weapon.trait?.cooldown;
+  // A gun with no reload that has run dry cools down, even if it was put away empty and picked up again.
+  if (cool && player.reloadLeft <= 0 && player.ammo[index] < 1) {
+    player.reloadLeft = cool.lock;
+    state.events.push({ type: "overheat" });
+  }
   if (player.reloadLeft > 0) {
     player.reloadLeft -= dt;
     if (player.reloadLeft <= 0) {
       player.reloadLeft = 0;
-      const taken = Math.min(weapon.magazineSize - player.ammo[index], player.reserve[index]);
-      player.ammo[index] += taken;
-      player.reserve[index] -= taken;
+      if (cool) player.ammo[index] = weapon.magazineSize;
+      else {
+        const taken = Math.min(weapon.magazineSize - player.ammo[index], player.reserve[index]);
+        player.ammo[index] += taken;
+        player.reserve[index] -= taken;
+      }
     }
     return;
   }
+  // Left alone for a moment, it fills back up by itself.
+  if (cool && player.sinceShot > COOL_IDLE) player.ammo[index] = Math.min(weapon.magazineSize, player.ammo[index] + cool.regen * dt);
 
   if (input.reload && canReload(state, index)) {
     startReload(state, weapon);
@@ -311,11 +320,15 @@ function updatePlayer(state: SimState, input: PlayerInput, dt: number, solids: W
   }
 }
 
+/** Seconds a no-reload gun must sit unfired before it starts to fill back up. */
+const COOL_IDLE = 0.35;
+
 /** Seconds between clicks while the trigger is held on an empty gun. */
 const DRY_CLICK_GAP = 0.4;
 
 function canReload(state: SimState, index: number): boolean {
   const weapon = heldWeapon(state, index);
+  if (weapon.trait?.cooldown) return false;
   return state.player.ammo[index] < weapon.magazineSize && state.player.reserve[index] > 0;
 }
 
@@ -415,15 +428,16 @@ function lockTarget(state: SimState, tip: Vec, aim: number, cone: number, range:
   return best;
 }
 
-/** Everything Mr. Freeze froze breaks at once. The Foreman only shrugs: he never froze. */
-function shatterFrozen(state: SimState): void {
-  for (const enemy of state.enemies) {
-    if ((enemy.frozen ?? 0) <= 0 || enemy.health <= 0) continue;
-    enemy.frozen = 0;
-    state.events.push({ type: "shatter", pos: { x: enemy.pos.x, y: enemy.pos.y }, id: enemy.id });
-    damageEnemy(state, enemy, enemy.health, enemy.pos, null, { how: "precision", knockback: 0, stagger: 0 });
-  }
-  state.enemies = state.enemies.filter((enemy) => enemy.health > 0);
+/** A frozen zombie breaks, and dies, the moment a gun other than Mr. Freeze hits it. */
+function shatter(state: SimState, enemy: EnemyState, push: Vec | null): void {
+  enemy.frozen = 0;
+  state.events.push({ type: "shatter", pos: { x: enemy.pos.x, y: enemy.pos.y }, id: enemy.id });
+  damageEnemy(state, enemy, enemy.health, enemy.pos, push, { how: "precision", knockback: 0, stagger: 0 });
+}
+
+/** Frozen solid and not by Mr. Freeze's own shot: whatever hits it now breaks it. The Foreman never froze. */
+function breaksFrozen(enemy: EnemyState, byFreeze: boolean): boolean {
+  return (enemy.frozen ?? 0) > 0 && !byFreeze && !enemyDef(enemy.defId).boss;
 }
 
 /** Fire eats at what it set alight. Frozen zombies are handled in `updateEnemies`, where they stand still. */
@@ -465,7 +479,8 @@ function swingKnife(state: SimState): void {
   const away = Math.atan2(target.pos.y - player.pos.y, target.pos.x - player.pos.x);
   const hurt = { x: target.pos.x, y: target.pos.y };
   state.shotsHit += 1;
-  damageEnemy(state, target, MELEE.damage, hurt, { x: Math.cos(away), y: Math.sin(away) }, { how: "melee", knockback: MELEE.knockback, stagger: MELEE.stagger });
+  if (breaksFrozen(target, false)) shatter(state, target, { x: Math.cos(away), y: Math.sin(away) });
+  else damageEnemy(state, target, MELEE.damage, hurt, { x: Math.cos(away), y: Math.sin(away) }, { how: "melee", knockback: MELEE.knockback, stagger: MELEE.stagger });
   if (target.health > 0) awardPoints(state, POINTS.hit);
   state.enemies = state.enemies.filter((enemy) => enemy.health > 0);
 }
@@ -1749,11 +1764,14 @@ function updateProjectiles(state: SimState, dt: number): void {
       const offCentre = Math.abs((hit.pos.x - from.x) * dir.y - (hit.pos.y - from.y) * dir.x);
       const upClose = shot.travelled + stepLength * targetT < PRECISION.closeRange;
       const precise = offCentre <= def.radius * PRECISION.core || upClose || shot.precise === true;
-      damageEnemy(state, hit, shot.damage * (precise ? shot.precision : 1) * def.armor, at, dir, {
-        how: precise ? "precision" : "body",
-        knockback: shot.knockback,
-        stagger: shot.stagger,
-      });
+      if (breaksFrozen(hit, shot.freeze !== undefined)) shatter(state, hit, dir);
+      else {
+        damageEnemy(state, hit, shot.damage * (precise ? shot.precision : 1) * def.armor, at, dir, {
+          how: precise ? "precision" : "body",
+          knockback: shot.knockback,
+          stagger: shot.stagger,
+        });
+      }
       // A hit that does not kill pays a little; the kill itself paid already.
       if (hit.health > 0) {
         awardPoints(state, POINTS.hit);

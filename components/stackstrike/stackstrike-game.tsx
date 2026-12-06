@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { StackDeadLogo } from "@/components/brand/stackdead-logo";
 import { HUD_FONT, loadHudFont } from "./hud-style";
 import { LoadingScreen } from "./loading-screen";
+import { frameLimitFor, measureRefreshInterval } from "@/lib/stackstrike/frame-cap";
 import { MEDALS } from "@/lib/stackstrike/medals";
 import { loadProgress, NEW_PROGRESS, type Progress } from "@/lib/stackstrike/progress";
 import { closeMessage, PartyScreen } from "./party-screen";
@@ -232,11 +233,12 @@ export function StackStrikeGame() {
     };
 
     void (async () => {
-      const [Phaser, { StackStrikeScene: SceneClass }] = await Promise.all([
+      const [Phaser, { StackStrikeScene: SceneClass }, refresh] = await Promise.all([
         import("phaser"),
         import("./stackstrike-scene"),
+        measureRefreshInterval(),
         loadHudFont(),
-      ]);
+      ] as const);
       if (cancelled) return;
 
       const scene = new SceneClass({ touch, pixelRatio, insets: readInsets, onReady: () => setSceneReady(true), net: netRef.current ?? undefined, onRunEnd: () => setEnded(true) });
@@ -258,6 +260,8 @@ export function StackStrikeGame() {
         backgroundColor: "#000000",
         // Drawn at device resolution; the canvas is then stretched back to the host in CSS.
         scale: { mode: Phaser.Scale.NONE, width: first.width, height: first.height },
+        // A 144 Hz screen would draw the scene more than twice as often as a phone does, so draw about 60 to 72 a second.
+        fps: { limit: refresh === null ? 0 : frameLimitFor(refresh) },
         scene,
       });
       game = instance;

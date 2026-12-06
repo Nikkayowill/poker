@@ -1,4 +1,5 @@
 import { mulberry32Step } from "@/lib/seeded-random";
+import { TOWN_ARENA } from "./town";
 import { ARENA, BARRELS, BARRICADE, BITE, BOSS, BOX, BURN, ENEMIES, GRENADES, HORDE, LOCKDOWN, MELEE, OPERATORS, PACK, PERKS, PICKUPS, POINTS, PRECISION, REGEN, REVIVE, SHOP, SPREAD_BLOOM, WEAPONS } from "./content";
 import { buildFlow, flowDirection, type FlowField } from "./flow";
 import {
@@ -1127,12 +1128,39 @@ function updateBossRise(state: SimState, dt: number): void {
   state.events.push({ type: "bossrise", pos: { x: place.spawn.x, y: place.spawn.y }, title: def.boss?.title ?? def.name });
 }
 
-/** Taking the bus: the run ends here and it counts as a win. */
+/**
+ * Taking the bus: it drives to the Town Square and the run goes on there. The round count and each player's points, guns and perks
+ * come along. The farm and everything on it stays behind, and the next round starts after the usual break.
+ */
 function leaveValley(state: SimState): void {
   if (state.egg.stage !== "done") return;
-  state.status = "won";
-  state.endedAt = state.time;
-  state.events.push({ type: "won" });
+  const arena = TOWN_ARENA;
+  state.arena = arena;
+  state.walls = wallsWithDoors(arena, []);
+  state.power = true;
+  state.secret = false;
+  state.box = null;
+  state.doorsOpen = [];
+  state.barricades = [];
+  state.egg = { fuses: [], stage: "hunting", left: 0, spawnIn: 0, bossRisen: false };
+  state.enemies = [];
+  state.projectiles = [];
+  state.grenades = [];
+  state.spits = [];
+  state.pickups = [];
+  state.barrels = [];
+  state.instaLeft = 0;
+  state.doubleLeft = 0;
+  // Everyone steps off the bus together, a little apart as at the start of a run.
+  for (const player of state.players) {
+    const pos = { x: arena.playerSpawn.x + SPAWN_OFFSETS[player.id].x, y: arena.playerSpawn.y + SPAWN_OFFSETS[player.id].y };
+    resolveCircleAgainstWalls(pos, player.radius, state.walls);
+    player.pos = pos;
+  }
+  state.wave.queue = [];
+  state.wave.spawnIn = 0;
+  state.wave.breakLeft = HORDE.breakSeconds;
+  state.events.push({ type: "town" });
 }
 
 /** How many guns the player can carry: Mule Kick adds one. */

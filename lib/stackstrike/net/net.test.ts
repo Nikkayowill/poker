@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ARENA } from "../content";
-import { createState, NO_INPUT, step, STEP_SECONDS } from "../sim";
+import { createState, NO_INPUT, step, STEP_SECONDS, wallsWithDoors } from "../sim";
+import { TOWN_ARENA } from "../town";
 import type { PlayerInput, SimState } from "../types";
 import { createGuest, type GuestSession } from "./client";
 import { createHost, type HostSession } from "./host";
@@ -172,6 +173,28 @@ describe("snapshots", () => {
     state.doorsOpen = [door.id];
     const after = decode(JSON.parse(JSON.stringify(encodeSnapshot(state))), []).walls.length;
     expect(after).toBe(before - 1);
+  });
+
+  it("follows the host to the Town Square when the bus goes, and back to the farm for a new run", () => {
+    const state = createState(3, "vanguard", ARENA, undefined, 2);
+    const decode = snapshotDecoder(ARENA);
+    const send = () => decode(JSON.parse(JSON.stringify(encodeSnapshot(state))), []);
+    expect(send().arena).toBe(ARENA);
+    state.arena = TOWN_ARENA;
+    state.walls = wallsWithDoors(TOWN_ARENA, []);
+    const town = send();
+    expect(town.arena).toBe(TOWN_ARENA);
+    expect(town.walls).toHaveLength(TOWN_ARENA.walls.length);
+    state.arena = ARENA;
+    state.walls = wallsWithDoors(ARENA, []);
+    expect(send().arena).toBe(ARENA);
+  });
+
+  it("treats a snapshot with no map named as the farm", () => {
+    const state = createState(3, "vanguard", ARENA, undefined, 2);
+    const body = JSON.parse(JSON.stringify(encodeSnapshot(state))) as { chapter?: number };
+    delete body.chapter;
+    expect(snapshotDecoder(ARENA)(body, []).arena).toBe(ARENA);
   });
 
   it("refuses a body that is not a snapshot", () => {

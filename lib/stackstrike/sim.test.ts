@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import { ARENA, BARRELS, BARRICADE, BOSS, ENEMIES, GRENADES, HORDE, LOCKDOWN, MELEE, PACK, PERKS, PICKUPS, PLAIN_LOOK, POINTS, PRECISION, REGEN, SHOP, SPREAD_BLOOM, STORE_WEAPONS, WEAPONS } from "./content";
 import { activeBarricades, biteWindup, boardsAt, collectedLogs, createState, currentWeapon, heldWeapon, interactionFor, NO_INPUT, roomOpen, step, STEP_SECONDS } from "./sim";
 import type { Arena, EnemyState, PlayerInput, SimEvent, SimState } from "./types";
-import { lineOfSight } from "./geometry";
+import { distance, lineOfSight } from "./geometry";
+import { cellOf, navGridFor } from "./pathfinding";
+import { TOWN_ARENA } from "./town";
 import { isHoundRound, roundHealth, roundSize } from "./waves";
 
 /** A bare field with one spawn in the corner, so a scenario is about the rules and not the map. */
@@ -1520,9 +1522,9 @@ describe("the Foreman and the bus", () => {
     exit: { pos: { x: 150, y: 850 }, face: { x: 150, y: 890 }, room: "yard" },
   };
   const arena = (over: Partial<Arena> = {}): Arena => field({ rooms: [yard], startRoom: "yard", egg, ...over });
-  const fresh = (): SimState => {
-    const state = noWaves(createState(90, "vanguard", arena()));
-    state.players[0].health = state.players[0].maxHealth = 1e9;
+  const fresh = (players = 1): SimState => {
+    const state = noWaves(createState(90, "vanguard", arena(), undefined, players));
+    for (const player of state.players) player.health = player.maxHealth = 1e9;
     state.players[0].pos = { x: 400, y: 600 };
     return state;
   };
@@ -1789,20 +1791,70 @@ describe("the Foreman and the bus", () => {
       expect(interactionFor(state, state.players[0])).toMatchObject({ kind: "exit", cost: 0, affordable: true });
     });
 
-    it("ends the run as a win when the player takes the bus, and nothing moves after", () => {
+    it("takes the player to the Town Square on the bus and the run goes on there", () => {
+      const state = fresh();
+      const boss = risen(state);
+      calm(boss);
+      killIt(state, boss);
+      const me = state.players[0];
+      me.points = 1234;
+      state.wave.number = 9;
+      me.perks = ["tap"];
+      me.pos = { x: 150, y: 850 };
+      step(state, [press]);
+      expect(state.status).toBe("playing");
+      expect(state.events.some((event) => event.type === "town")).toBe(true);
+      expect(state.arena).toBe(TOWN_ARENA);
+      expect(me.pos).toEqual(TOWN_ARENA.playerSpawn);
+      // What the player earned comes along; the farm's zombies and pickups do not.
+      expect(me.points).toBe(1234);
+      expect(state.wave.number).toBe(9);
+      expect(me.perks).toEqual(["tap"]);
+      expect(state.enemies).toHaveLength(0);
+      // The next round is the one after, and it starts after the usual break.
+      expect(state.wave.breakLeft).toBeGreaterThan(0);
+      run(state, HORDE.breakSeconds + 1);
+      expect(state.wave.number).toBe(10);
+      expect(state.enemies.length).toBeGreaterThan(0);
+    });
+
+    it("sends the town's zombies after the player over the town's own paths, not the farm's", () => {
       const state = fresh();
       const boss = risen(state);
       calm(boss);
       killIt(state, boss);
       state.players[0].pos = { x: 150, y: 850 };
       step(state, [press]);
-      expect(state.status).toBe("won");
-      expect(state.events.some((event) => event.type === "won")).toBe(true);
-      expect(state.endedAt).toBe(state.time);
-      const time = state.time;
-      run(state, 2, press);
-      expect(state.time).toBe(time);
-      expect(state.status).toBe("won");
+      run(state, HORDE.breakSeconds + 1);
+      const gap = () => Math.min(...state.enemies.map((enemy) => distance(enemy.pos, state.players[0].pos)));
+      expect(state.enemies.length).toBeGreaterThan(0);
+      const before = gap();
+      run(state, 4);
+      expect(gap()).toBeLessThan(before - 100);
+      for (const enemy of state.enemies) {
+        expect(enemy.pos.x).toBeGreaterThanOrEqual(0);
+        expect(enemy.pos.x).toBeLessThanOrEqual(TOWN_ARENA.width);
+        expect(enemy.pos.y).toBeLessThanOrEqual(TOWN_ARENA.height);
+      }
+    });
+
+    it("takes everyone in a shared run, each to a clear spot, and keeps what each of them has", () => {
+      const state = fresh(3);
+      const boss = risen(state);
+      calm(boss);
+      killIt(state, boss);
+      state.players.forEach((player, id) => {
+        player.points = 100 * (id + 1);
+        player.pos = { x: 150, y: 850 + id * 40 };
+      });
+      step(state, [press, NO_INPUT, NO_INPUT]);
+      expect(state.arena).toBe(TOWN_ARENA);
+      const grid = navGridFor(TOWN_ARENA);
+      for (const player of state.players) {
+        expect(distance(player.pos, TOWN_ARENA.playerSpawn)).toBeLessThan(160);
+        expect(grid.blocked[cellOf(grid, player.pos)], `player ${player.id}`).toBe(0);
+      }
+      expect(state.players.map((player) => player.points)).toEqual([100, 200, 300]);
     });
 
     it("lets the player walk away from the bus and keep playing", () => {
@@ -1824,7 +1876,7 @@ describe("the Foreman and the bus", () => {
     expect(state.egg.stage).toBe("done");
     state.players[0].pos = { x: 150, y: 850 };
     step(state, [press]);
-    expect(state.status).toBe("won");
+    expect(state.arena).toBe(TOWN_ARENA);
   });
 
   it("does not offer the bus before the lockdown is over", () => {

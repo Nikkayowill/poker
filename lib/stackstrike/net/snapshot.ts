@@ -1,4 +1,5 @@
 import { wallsWithDoors } from "../sim";
+import { TOWN_ARENA } from "../town";
 import type { Arena, EnemyState, GrenadeState, ProjectileState, SimEvent, SimState, SpitState, Vec, Wall } from "../types";
 
 /**
@@ -22,6 +23,8 @@ type Dropped = "arena" | "walls" | "enemies" | "projectiles" | "grenades" | "spi
 const NOT_SENT: readonly Dropped[] = ["arena", "walls", "enemies", "projectiles", "grenades", "spits", "wave", "events", "rng", "nextId"];
 
 export interface SnapshotBody {
+  /** Which map the run is on: 2 is the Town Square the bus goes to, anything else the farm. A host from before the town leaves it out. */
+  chapter?: number;
   rest: Omit<SimState, Dropped>;
   wave: { number: number; left: number; spawnIn: number; breakLeft: number };
   enemies: EnemyRow[];
@@ -70,6 +73,7 @@ export function encodeSnapshot(state: SimState): SnapshotBody {
   const rest: Partial<SimState> = { ...state };
   for (const key of NOT_SENT) delete rest[key];
   return {
+    chapter: state.arena.chapter ?? 1,
     rest: tidy(rest as SnapshotBody["rest"]),
     wave: { number: wave.number, left: wave.queue.length, spawnIn: r2(wave.spawnIn), breakLeft: r2(wave.breakLeft) },
     enemies: enemies.map(enemyRow),
@@ -106,18 +110,21 @@ function bulletFromRow(row: BulletRow): ProjectileState {
 }
 
 /**
- * Turns snapshots back into a sim state the scene can draw. The walls only change when a door opens, so they
- * are rebuilt then and not on every snapshot.
+ * Turns snapshots back into a sim state the scene can draw. The walls only change when a door opens or the bus
+ * changes the map, so they are rebuilt then and not on every snapshot. `farm` is the map a run starts on.
  */
-export function snapshotDecoder(arena: Arena): (body: unknown, events: readonly unknown[]) => SimState {
+export function snapshotDecoder(farm: Arena): (body: unknown, events: readonly unknown[]) => SimState {
+  let arena = farm;
   let doorKey = "";
   let walls: Wall[] = wallsWithDoors(arena, []);
   return (raw, events) => {
     const body = raw as SnapshotBody;
     if (!body || !body.rest || !body.wave || !Array.isArray(body.enemies) || !Array.isArray(body.projectiles) || !Array.isArray(body.grenades) || !Array.isArray(body.spits)) fail("shape");
     if (!Array.isArray(body.rest.players) || body.rest.players.length === 0 || !body.rest.players.every((p) => isVec(p.pos))) fail("players");
+    const wanted = body.chapter === 2 ? TOWN_ARENA : farm;
     const key = (body.rest.doorsOpen ?? []).join("|");
-    if (key !== doorKey) {
+    if (wanted !== arena || key !== doorKey) {
+      arena = wanted;
       doorKey = key;
       walls = wallsWithDoors(arena, body.rest.doorsOpen);
     }

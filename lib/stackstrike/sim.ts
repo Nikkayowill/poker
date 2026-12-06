@@ -1,5 +1,5 @@
 import { mulberry32Step } from "@/lib/seeded-random";
-import { ARENA, BARRELS, BARRICADE, BITE, BOSS, BOX, BURN, ENEMIES, GRENADES, HORDE, LOCKDOWN, MELEE, OPERATORS, PACK, PERKS, PICKUPS, POINTS, PRECISION, REGEN, SHOP, SPREAD_BLOOM, WEAPONS } from "./content";
+import { ARENA, BARRELS, BARRICADE, BITE, BOSS, BOX, BURN, ENEMIES, GRENADES, HORDE, LOCKDOWN, MELEE, OPERATORS, PACK, PERKS, PICKUPS, POINTS, PRECISION, REGEN, REVIVE, SHOP, SPREAD_BLOOM, WEAPONS } from "./content";
 import { buildFlow, flowDirection, type FlowField } from "./flow";
 import {
   distance,
@@ -27,6 +27,7 @@ import type {
   LoreLog,
   PickupKind,
   PlayerInput,
+  PlayerState,
   Rect,
   SecretRoom,
   SimState,
@@ -36,7 +37,7 @@ import type {
   WeaponDefinition,
 } from "./types";
 import { isSpecial, weaponAt } from "./weapons";
-import { isHoundRound, paceJitter, roundHealth, roundPace, spawnInterval, waveQueue } from "./waves";
+import { crowdLimit, isHoundRound, paceJitter, roundHealth, roundPace, spawnInterval, waveQueue } from "./waves";
 
 /**
  * The whole fight, with no Phaser in it, so it can be tested and later
@@ -76,6 +77,17 @@ const STUCK_MIN_DISTANCE = 180;
 /** How near a zombie must get to a window to start tearing it. */
 const GATE_REACH = 10;
 
+/** Most people in one run. */
+export const MAX_PLAYERS = 4;
+
+/** Where each player starts, relative to the arena's spawn: side by side, not stacked. */
+const SPAWN_OFFSETS: readonly Vec[] = [
+  { x: 0, y: 0 },
+  { x: 40, y: 0 },
+  { x: -40, y: 0 },
+  { x: 0, y: 40 },
+];
+
 export const NO_INPUT: PlayerInput = {
   move: { x: 0, y: 0 },
   aim: 0,
@@ -92,7 +104,10 @@ export function createState(
   arena: Arena = ARENA,
   /** The guns carried to start with. Defaults to the operator's own. */
   loadout: string[] = OPERATORS[operatorId]?.startingWeapons ?? [],
+  /** How many people are in the run, 1 to 4. Each starts with the same guns, a little apart. */
+  playerCount = 1,
 ): SimState {
+  if (!Number.isInteger(playerCount) || playerCount < 1 || playerCount > MAX_PLAYERS) throw new Error(`A run has 1 to ${MAX_PLAYERS} players, not ${playerCount}`);
   const operator = OPERATORS[operatorId];
   if (!operator) throw new Error(`Unknown operator ${operatorId}`);
   if (loadout.length === 0) throw new Error("A loadout needs at least one weapon");
@@ -103,7 +118,6 @@ export function createState(
     time: 0,
     status: "playing",
     wave: { number: 0, queue: [], spawnIn: 0, breakLeft: HORDE.startDelay },
-    points: POINTS.start,
     barricades: (arena.barricades ?? []).map((barricade) => ({ id: barricade.id, boards: BARRICADE.boards, fix: 0 })),
     doorsOpen: [],
     // A map with no generator has its machines running from the start; on one with a generator they are dead until it runs.
@@ -115,8 +129,38 @@ export function createState(
     instaLeft: 0,
     doubleLeft: 0,
     dropsThisWave: 0,
-    player: {
-      pos: { ...arena.playerSpawn },
+    players: [],
+    loadout: [...loadout],
+    enemies: [],
+    projectiles: [],
+    grenades: [],
+    spits: [],
+    pickups: [],
+    barrels: (arena.barrels ?? []).map((pos, home) => ({ id: home + 1, home, pos: { ...pos }, health: BARRELS.health })),
+    events: [],
+    score: 0,
+    kills: 0,
+    stats: { meleeKills: 0, precisionKills: 0, blastKills: 0, spitterKills: 0, flawlessStreak: 0, bestFlawless: 0, damageAtRoundStart: 0, packed: false },
+    shotsFired: 0,
+    shotsHit: 0,
+    damageTaken: 0,
+    endedAt: null,
+    rng: seed >>> 0,
+    nextId: (arena.barrels?.length ?? 0) + 1,
+  };
+  for (let id = 0; id < playerCount; id += 1) {
+    const pos = { x: arena.playerSpawn.x + SPAWN_OFFSETS[id].x, y: arena.playerSpawn.y + SPAWN_OFFSETS[id].y };
+    resolveCircleAgainstWalls(pos, operator.radius, state.walls);
+    state.players.push({
+      id,
+      points: POINTS.start,
+      score: 0,
+      kills: 0,
+      baseHealth: operator.maxHealth,
+      bleedLeft: 0,
+      revive: 0,
+      out: false,
+      pos,
       aim: 0,
       health: operator.maxHealth,
       maxHealth: operator.maxHealth,
@@ -140,24 +184,8 @@ export function createState(
       grenades: GRENADES.start,
       grenadeCooldown: 0,
       moving: false,
-    },
-    enemies: [],
-    projectiles: [],
-    grenades: [],
-    spits: [],
-    pickups: [],
-    barrels: (arena.barrels ?? []).map((pos, home) => ({ id: home + 1, home, pos: { ...pos }, health: BARRELS.health })),
-    events: [],
-    score: 0,
-    kills: 0,
-    stats: { meleeKills: 0, precisionKills: 0, blastKills: 0, spitterKills: 0, flawlessStreak: 0, bestFlawless: 0, damageAtRoundStart: 0, packed: false },
-    shotsFired: 0,
-    shotsHit: 0,
-    damageTaken: 0,
-    endedAt: null,
-    rng: seed >>> 0,
-    nextId: (arena.barrels?.length ?? 0) + 1,
-  };
+    });
+  }
   // Each guardian is asleep on its fuse from the first second.
   // Placing them takes no random rolls from the run's own sequence. They do take the first ids.
   for (const place of arena.egg?.guardians ?? []) {
@@ -170,7 +198,7 @@ export function createState(
 }
 
 /** The arena's walls plus every door that has not been opened. A new list each time, since the path map is cached by it. */
-function wallsWithDoors(arena: Arena, open: readonly string[]): Wall[] {
+export function wallsWithDoors(arena: Arena, open: readonly string[]): Wall[] {
   const shut = (arena.doors ?? []).filter((door) => !open.includes(door.id)).map((door) => door.rect);
   return [...arena.walls, ...shut];
 }
@@ -188,12 +216,37 @@ export function enemyDef(id: string): EnemyDefinition {
 }
 
 /** The gun in the given slot, as the player has it: upgraded or not. */
-export function heldWeapon(state: SimState, index: number): HeldWeapon {
-  return weaponAt(state.player.weaponIds[index], state.player.tiers[index] ?? 0, state.player.perks);
+export function heldWeapon(player: PlayerState, index: number): HeldWeapon {
+  return weaponAt(player.weaponIds[index], player.tiers[index] ?? 0, player.perks);
 }
 
-export function currentWeapon(state: SimState): HeldWeapon {
-  return heldWeapon(state, state.player.weaponIndex);
+export function currentWeapon(player: PlayerState): HeldWeapon {
+  return heldWeapon(player, player.weaponIndex);
+}
+
+/** A player is down once their health is gone. Zombies leave them alone and they can do nothing. */
+export function isDown(player: PlayerState): boolean {
+  return player.health <= 0;
+}
+
+/** The players still on their feet. */
+export function livePlayers(state: SimState): PlayerState[] {
+  return state.players.filter((player) => !isDown(player));
+}
+
+/** The player still up who is closest to `from`, or null when everyone is down. */
+export function nearestPlayer(state: SimState, from: Vec): PlayerState | null {
+  let best: PlayerState | null = null;
+  let bestAway = Infinity;
+  for (const player of state.players) {
+    if (isDown(player)) continue;
+    const away = distance(player.pos, from);
+    if (away < bestAway) {
+      best = player;
+      bestAway = away;
+    }
+  }
+  return best;
 }
 
 function random(state: SimState): number {
@@ -202,20 +255,38 @@ function random(state: SimState): number {
   return value;
 }
 
-/** Points are doubled while Double Points lasts. They add to the score for the run as well as the wallet. */
-function awardPoints(state: SimState, amount: number): number {
+/** Points are doubled while Double Points lasts. They add to the score for the run as well as the player's wallet. */
+function awardPoints(state: SimState, player: PlayerState, amount: number): number {
   const earned = amount * (state.doubleLeft > 0 ? 2 : 1);
-  state.points += earned;
+  player.points += earned;
+  player.score += earned;
   state.score += earned;
   return earned;
 }
 
-export function step(state: SimState, input: PlayerInput, dt: number = STEP_SECONDS): void {
+/** A reward for the whole party: every player is paid the full amount, down or not. Returns what each was paid. */
+function awardTeam(state: SimState, amount: number): number {
+  let earned = 0;
+  for (const player of state.players) earned = awardPoints(state, player, amount);
+  return earned;
+}
+
+/**
+ * One tick. `inputs[i]` is what player `i` is doing; a player with no entry (a dropped connection, say) stands still.
+ */
+export function step(state: SimState, inputs: readonly PlayerInput[], dt: number = STEP_SECONDS): void {
   state.events.length = 0;
   if (state.status !== "playing") return;
   state.time += dt;
+  state.instaLeft = Math.max(0, state.instaLeft - dt);
+  state.doubleLeft = Math.max(0, state.doubleLeft - dt);
 
-  updatePlayer(state, input, dt, playerSolids(state));
+  const solids = playerSolids(state);
+  // A window being rebuilt by anyone keeps its progress, and so does a player being revived; what nobody is working on starts over.
+  const work: Work = { repairing: new Set(), reviving: new Set() };
+  for (const player of state.players) updatePlayer(state, player, inputs[player.id] ?? NO_INPUT, dt, solids, work);
+  for (const barricade of state.barricades) if (!work.repairing.has(barricade.id)) barricade.fix = 0;
+  updateDowned(state, work, dt);
   if (state.secret) {
     // The world outside holds still while the player is in the secret room.
     updateBox(state, dt);
@@ -235,10 +306,73 @@ export function step(state: SimState, input: PlayerInput, dt: number = STEP_SECO
 
 /* ----------------------------------------------------------------- player */
 
-function updatePlayer(state: SimState, input: PlayerInput, dt: number, solids: Wall[]): void {
-  const player = state.player;
+/** What the players are in the middle of this step, so progress is kept for what someone is at and dropped for the rest. */
+interface Work {
+  repairing: Set<string>;
+  reviving: Set<number>;
+}
 
-  player.aim = input.aim;
+/**
+ * A player who is down bleeds, unless a teammate is at them. Bled out they are out until the next round, and zombies
+ * go on ignoring them either way.
+ */
+function updateDowned(state: SimState, work: Work, dt: number): void {
+  for (const player of state.players) {
+    if (!isDown(player) || player.out) continue;
+    if (work.reviving.has(player.id)) continue;
+    player.revive = 0;
+    player.bleedLeft -= dt;
+    if (player.bleedLeft > 0) continue;
+    player.bleedLeft = 0;
+    player.out = true;
+    state.events.push({ type: "bleedout", player: player.id, pos: { x: player.pos.x, y: player.pos.y } });
+  }
+}
+
+/** A teammate's hands get a player up with some health back, and the wounds start to close again. */
+function revivePlayer(state: SimState, by: PlayerState, player: PlayerState): void {
+  player.health = player.maxHealth * REVIVE.health;
+  player.revive = 0;
+  player.bleedLeft = 0;
+  player.sinceHurt = 0;
+  player.interactHeld = false;
+  state.events.push({ type: "revive", player: by.id, target: player.id, pos: { x: player.pos.x, y: player.pos.y } });
+}
+
+/** A player who bled out comes back at the start of a round beside the party, with the starting guns and no perks. */
+function respawnPlayer(state: SimState, player: PlayerState): void {
+  const anchor = livePlayers(state)[0];
+  if (!anchor) return;
+  const angle = player.id * 1.7;
+  player.pos = { x: anchor.pos.x + Math.cos(angle) * RESPAWN_RING, y: anchor.pos.y + Math.sin(angle) * RESPAWN_RING };
+  resolveCircleAgainstWalls(player.pos, player.radius, playerSolids(state));
+  player.maxHealth = player.baseHealth;
+  player.health = player.baseHealth;
+  player.perks = [];
+  player.weaponIds = [...state.loadout];
+  player.tiers = state.loadout.map(() => 0);
+  player.weaponIndex = 0;
+  state.loadout.forEach((id, slot) => {
+    const weapon = weaponDef(id);
+    player.ammo[slot] = weapon.magazineSize;
+    player.reserve[slot] = weapon.reserve;
+  });
+  player.ammo.length = state.loadout.length;
+  player.reserve.length = state.loadout.length;
+  player.grenades = GRENADES.start;
+  player.reloadLeft = 0;
+  player.cooldown = WEAPON_SWAP_DELAY;
+  player.sinceHurt = 99;
+  player.bleedLeft = 0;
+  player.revive = 0;
+  player.out = false;
+  state.events.push({ type: "respawn", player: player.id, pos: { x: player.pos.x, y: player.pos.y } });
+}
+
+/** How far from the player they were standing that a respawned player lands. */
+const RESPAWN_RING = 44;
+
+function updatePlayer(state: SimState, player: PlayerState, input: PlayerInput, dt: number, solids: Wall[], work: Work): void {
   player.hurt = Math.max(0, player.hurt - dt);
   player.cooldown = Math.max(0, player.cooldown - dt);
   player.sinceShot += dt;
@@ -246,15 +380,19 @@ function updatePlayer(state: SimState, input: PlayerInput, dt: number, solids: W
   player.meleeCooldown = Math.max(0, player.meleeCooldown - dt);
   player.meleeSwing = Math.max(0, player.meleeSwing - dt);
   player.grenadeCooldown = Math.max(0, player.grenadeCooldown - dt);
-  state.instaLeft = Math.max(0, state.instaLeft - dt);
-  state.doubleLeft = Math.max(0, state.doubleLeft - dt);
+  if (isDown(player)) {
+    player.moving = false;
+    player.interactHeld = false;
+    return;
+  }
+  player.aim = input.aim;
   // Out of reach of the zombies for a few seconds and the wounds close up.
   if (player.sinceHurt > REGEN.delay) player.health = Math.min(player.maxHealth, player.health + REGEN.perSecond * dt);
 
   const wanted = input.selectWeapon;
   if (wanted !== null && wanted >= 0 && wanted < player.weaponIds.length && wanted !== player.weaponIndex) {
     // Whatever Mr. Freeze left frozen breaks the moment the player lets go of it.
-    if (currentWeapon(state).trait?.freeze) shatterFrozen(state);
+    if (currentWeapon(player).trait?.freeze) shatterFrozen(state, player);
     player.weaponIndex = wanted;
     player.reloadLeft = 0;
     player.cooldown = WEAPON_SWAP_DELAY;
@@ -274,11 +412,11 @@ function updatePlayer(state: SimState, input: PlayerInput, dt: number, solids: W
   player.pos.y += my * player.moveSpeed * dt;
   resolveCircleAgainstWalls(player.pos, player.radius, solids);
 
-  interactWithNearby(state, input.interact, dt);
-  if (input.melee && player.meleeCooldown <= 0) swingKnife(state);
-  if (input.grenade && player.grenadeCooldown <= 0 && player.grenades > 0) throwGrenade(state);
+  interactWithNearby(state, player, input.interact, dt, work);
+  if (input.melee && player.meleeCooldown <= 0) swingKnife(state, player);
+  if (input.grenade && player.grenadeCooldown <= 0 && player.grenades > 0) throwGrenade(state, player);
 
-  const weapon = currentWeapon(state);
+  const weapon = currentWeapon(player);
   const index = player.weaponIndex;
 
   if (player.reloadLeft > 0) {
@@ -292,36 +430,36 @@ function updatePlayer(state: SimState, input: PlayerInput, dt: number, solids: W
     return;
   }
 
-  if (input.reload && canReload(state, index)) {
-    startReload(state, weapon);
+  if (input.reload && canReload(player, index)) {
+    startReload(state, player, weapon);
     return;
   }
 
   if (input.fire && player.cooldown <= 0) {
     if (player.ammo[index] <= 0) {
-      if (canReload(state, index)) startReload(state, weapon);
+      if (canReload(player, index)) startReload(state, player, weapon);
       else {
         // Nothing left to load: the hammer falls on an empty chamber, once a beat and not once a tick.
         player.cooldown = DRY_CLICK_GAP;
-        state.events.push({ type: "dry" });
+        state.events.push({ type: "dry", player: player.id });
       }
       return;
     }
-    fireWeapon(state, weapon);
+    fireWeapon(state, player, weapon);
   }
 }
 
 /** Seconds between clicks while the trigger is held on an empty gun. */
 const DRY_CLICK_GAP = 0.4;
 
-function canReload(state: SimState, index: number): boolean {
-  const weapon = heldWeapon(state, index);
-  return state.player.ammo[index] < weapon.magazineSize && state.player.reserve[index] > 0;
+function canReload(player: PlayerState, index: number): boolean {
+  const weapon = heldWeapon(player, index);
+  return player.ammo[index] < weapon.magazineSize && player.reserve[index] > 0;
 }
 
-function startReload(state: SimState, weapon: WeaponDefinition): void {
-  state.player.reloadLeft = weapon.reloadDuration;
-  state.events.push({ type: "reload" });
+function startReload(state: SimState, player: PlayerState, weapon: WeaponDefinition): void {
+  player.reloadLeft = weapon.reloadDuration;
+  state.events.push({ type: "reload", player: player.id });
 }
 
 /**
@@ -329,8 +467,8 @@ function startReload(state: SimState, weapon: WeaponDefinition): void {
  * body, so a bullet sent along the aim line from the muzzle would miss what the player aimed at. It is sent
  * toward the first thing the aim line from the body meets instead, so what you point at is what you hit.
  */
-function muzzleShot(state: SimState, weaponId: string, range: number): { tip: Vec; heading: number } {
-  const { pos, aim } = state.player;
+function muzzleShot(state: SimState, player: PlayerState, weaponId: string, range: number): { tip: Vec; heading: number } {
+  const { pos, aim } = player;
   const tip = muzzleAt(pos, aim, weaponId);
   const reach = Math.hypot(tip.x - pos.x, tip.y - pos.y);
   const far = { x: pos.x + Math.cos(aim) * range, y: pos.y + Math.sin(aim) * range };
@@ -357,13 +495,12 @@ function muzzleShot(state: SimState, weaponId: string, range: number): { tip: Ve
   return { tip, heading: Math.atan2(at.y - tip.y, at.x - tip.x) };
 }
 
-function fireWeapon(state: SimState, weapon: HeldWeapon): void {
-  const player = state.player;
+function fireWeapon(state: SimState, player: PlayerState, weapon: HeldWeapon): void {
   if (player.sinceShot > SPREAD_BLOOM.reset) player.burst = 0;
   const bloom = weapon.pellets > 1 ? 1 : Math.min(1, player.burst / SPREAD_BLOOM.shots);
   player.burst += 1;
   player.sinceShot = 0;
-  const shot = muzzleShot(state, weapon.id, weapon.range);
+  const shot = muzzleShot(state, player, weapon.id, weapon.range);
   const { tip } = shot;
   const trait = weapon.trait;
   // A lock-on gun bends its shot to the head of the zombie nearest the aim.
@@ -374,6 +511,7 @@ function fireWeapon(state: SimState, weapon: HeldWeapon): void {
     const angle = aimed + (random(state) - 0.5) * weapon.spread * bloom;
     state.projectiles.push({
       id: state.nextId++,
+      owner: player.id,
       pos: { x: tip.x, y: tip.y },
       from: { x: player.pos.x, y: player.pos.y },
       vel: { x: Math.cos(angle) * weapon.projectileSpeed, y: Math.sin(angle) * weapon.projectileSpeed },
@@ -394,8 +532,8 @@ function fireWeapon(state: SimState, weapon: HeldWeapon): void {
   state.shotsFired += weapon.pellets;
   player.ammo[player.weaponIndex] -= 1;
   player.cooldown = 1 / weapon.fireRate;
-  state.events.push({ type: "shot", from: "player", pos: { x: tip.x, y: tip.y } });
-  if (player.ammo[player.weaponIndex] <= 0 && canReload(state, player.weaponIndex)) startReload(state, weapon);
+  state.events.push({ type: "shot", from: "player", player: player.id, pos: { x: tip.x, y: tip.y } });
+  if (player.ammo[player.weaponIndex] <= 0 && canReload(player, player.weaponIndex)) startReload(state, player, weapon);
 }
 
 /** The zombie nearest the aim, within `cone` radians either side of it and in clear sight, or null. */
@@ -416,12 +554,12 @@ function lockTarget(state: SimState, tip: Vec, aim: number, cone: number, range:
 }
 
 /** Everything Mr. Freeze froze breaks at once. The Foreman only shrugs: he never froze. */
-function shatterFrozen(state: SimState): void {
+function shatterFrozen(state: SimState, by: PlayerState): void {
   for (const enemy of state.enemies) {
     if ((enemy.frozen ?? 0) <= 0 || enemy.health <= 0) continue;
     enemy.frozen = 0;
     state.events.push({ type: "shatter", pos: { x: enemy.pos.x, y: enemy.pos.y }, id: enemy.id });
-    damageEnemy(state, enemy, enemy.health, enemy.pos, null, { how: "precision", knockback: 0, stagger: 0 });
+    damageEnemy(state, enemy, enemy.health, enemy.pos, null, by, { how: "precision", knockback: 0, stagger: 0 });
   }
   state.enemies = state.enemies.filter((enemy) => enemy.health > 0);
 }
@@ -433,7 +571,7 @@ function updateStatuses(state: SimState, dt: number): void {
     if ((enemy.burning ?? 0) <= 0 || enemy.health <= 0) continue;
     enemy.burning = Math.max(0, (enemy.burning ?? 0) - dt);
     any = true;
-    damageEnemy(state, enemy, BURN.perSecond * dt, enemy.pos, null, { how: "body", knockback: 0, stagger: 0 });
+    damageEnemy(state, enemy, BURN.perSecond * dt, enemy.pos, null, enemy.burnBy === undefined ? null : state.players[enemy.burnBy], { how: "body", knockback: 0, stagger: 0 });
   }
   if (any) state.enemies = state.enemies.filter((enemy) => enemy.health > 0);
 }
@@ -442,8 +580,7 @@ function updateStatuses(state: SimState, dt: number): void {
  * The knife: the nearest zombie in front and within `MELEE.reach` takes a heavy hit that armor does not
  * stop. It swings whether or not anything is there, and cannot swing again for a moment.
  */
-function swingKnife(state: SimState): void {
-  const player = state.player;
+function swingKnife(state: SimState, player: PlayerState): void {
   player.meleeCooldown = MELEE.cooldown;
   player.meleeSwing = MELEE.swingSeconds;
   let target: EnemyState | null = null;
@@ -460,28 +597,34 @@ function swingKnife(state: SimState): void {
     target = enemy;
     nearest = gap;
   }
-  state.events.push({ type: "melee", pos: { x: player.pos.x, y: player.pos.y }, aim: player.aim, hit: target !== null });
+  state.events.push({ type: "melee", player: player.id, pos: { x: player.pos.x, y: player.pos.y }, aim: player.aim, hit: target !== null });
   if (!target) return;
   const away = Math.atan2(target.pos.y - player.pos.y, target.pos.x - player.pos.x);
   const hurt = { x: target.pos.x, y: target.pos.y };
   state.shotsHit += 1;
-  damageEnemy(state, target, MELEE.damage, hurt, { x: Math.cos(away), y: Math.sin(away) }, { how: "melee", knockback: MELEE.knockback, stagger: MELEE.stagger });
-  if (target.health > 0) awardPoints(state, POINTS.hit);
+  damageEnemy(state, target, MELEE.damage, hurt, { x: Math.cos(away), y: Math.sin(away) }, player, { how: "melee", knockback: MELEE.knockback, stagger: MELEE.stagger });
+  if (target.health > 0) awardPoints(state, player, POINTS.hit);
   state.enemies = state.enemies.filter((enemy) => enemy.health > 0);
 }
 
-function damagePlayer(state: SimState, amount: number, at: Vec): void {
-  const player = state.player;
+/** The run is lost once the last player goes down. */
+function damagePlayer(state: SimState, player: PlayerState, amount: number, at: Vec): void {
+  if (isDown(player)) return;
   player.health -= amount;
   player.hurt = PLAYER_HURT_FLASH;
   player.sinceHurt = 0;
   state.damageTaken += amount;
-  state.events.push({ type: "hit", pos: { x: at.x, y: at.y }, target: "player" });
+  state.events.push({ type: "hit", pos: { x: at.x, y: at.y }, target: "player", player: player.id });
   if (player.health <= 0) {
     player.health = 0;
-    state.status = "dead";
-    state.endedAt = state.time;
-    state.events.push({ type: "dead" });
+    player.bleedLeft = REVIVE.bleedSeconds;
+    player.revive = 0;
+    state.events.push({ type: "down", player: player.id });
+    if (state.players.every(isDown)) {
+      state.status = "dead";
+      state.endedAt = state.time;
+      state.events.push({ type: "dead" });
+    }
   }
 }
 
@@ -519,7 +662,7 @@ function zombieAtWindow(state: SimState, barricade: Barricade): boolean {
   return state.enemies.some((enemy) => rectDistance(enemy.pos, barricade.rect) < enemyDef(enemy.defId).radius + 8);
 }
 
-export type InteractionKind = "repair" | "gun" | "ammo" | "grenade" | "door" | "pack" | "perk" | "log" | "fuse" | "generator" | "exit" | "portal" | "box";
+export type InteractionKind = "revive" | "repair" | "gun" | "ammo" | "grenade" | "door" | "pack" | "perk" | "log" | "fuse" | "generator" | "exit" | "portal" | "box";
 
 /** What the use control would do right now, for the prompt on screen. */
 export interface Interaction {
@@ -531,40 +674,50 @@ export interface Interaction {
   cost: number;
   affordable: boolean;
   /** Set when what is in the way is the power, not the price. */
-  locked?: "power" | "fuses";
+  locked?: "power" | "fuses" | "owner";
   pos: Vec;
 }
 
 /** What a refill of the gun in `slot` costs at this wall: more for an upgraded gun. */
-function ammoPrice(state: SimState, slot: number, base: number): number {
-  const weapon = heldWeapon(state, slot);
+function ammoPrice(player: PlayerState, slot: number, base: number): number {
+  const weapon = heldWeapon(player, slot);
   return weapon.tier > 0 ? Math.round(base * weapon.upgrade.ammoCostMult) : base;
 }
 
-function describeBuy(state: SimState, buy: WallBuy): Interaction {
-  const at = state.player.weaponIds.indexOf(buy.weaponId);
+function describeBuy(player: PlayerState, buy: WallBuy): Interaction {
+  const at = player.weaponIds.indexOf(buy.weaponId);
   if (at < 0) {
     const weapon = weaponDef(buy.weaponId);
-    return { kind: "gun", id: buy.id, label: weapon.name, cost: buy.cost, affordable: state.points >= buy.cost, pos: buy.pos };
+    return { kind: "gun", id: buy.id, label: weapon.name, cost: buy.cost, affordable: player.points >= buy.cost, pos: buy.pos };
   }
-  const weapon = heldWeapon(state, at);
-  const cost = ammoPrice(state, at, buy.ammoCost);
-  const full = state.player.ammo[at] >= weapon.magazineSize && state.player.reserve[at] >= weapon.reserve;
-  return { kind: "ammo", id: buy.id, label: `${weapon.name} ammo`, cost, affordable: !full && state.points >= cost, pos: buy.pos };
+  const weapon = heldWeapon(player, at);
+  const cost = ammoPrice(player, at, buy.ammoCost);
+  const full = player.ammo[at] >= weapon.magazineSize && player.reserve[at] >= weapon.reserve;
+  return { kind: "ammo", id: buy.id, label: `${weapon.name} ammo`, cost, affordable: !full && player.points >= cost, pos: buy.pos };
 }
 
 /** What the box offers now: a spin, a gun to take, or nothing while it spins. */
-function describeBox(state: SimState, secret: SecretRoom): Interaction {
+function describeBox(state: SimState, player: PlayerState, secret: SecretRoom): Interaction {
   const pos = secret.box.face;
   const box = state.box;
-  if (!box) return { kind: "box", id: "box", label: "Mystery Box", cost: secret.boxCost, affordable: state.points >= secret.boxCost, pos };
+  if (!box) return { kind: "box", id: "box", label: "Mystery Box", cost: secret.boxCost, affordable: player.points >= secret.boxCost, pos };
   if (box.rolling > 0) return { kind: "box", id: "box", label: "Spinning", cost: 0, affordable: false, pos };
+  // The gun is held out for whoever paid for the spin.
+  if (box.owner !== player.id) return { kind: "box", id: "box", label: "Someone else's gun", cost: 0, affordable: false, locked: "owner", pos };
   return { kind: "box", id: "box", label: `Take the ${weaponDef(box.gun).name}`, cost: 0, affordable: true, pos };
 }
 
 /** The nearest thing the player can use where they stand: a gun on the wall, a door, or a window to rebuild. */
-export function interactionFor(state: SimState): Interaction | null {
-  const { arena, player } = state;
+export function interactionFor(state: SimState, player: PlayerState): Interaction | null {
+  const { arena } = state;
+  if (isDown(player)) return null;
+  // A teammate bleeding beside you comes before everything else.
+  let downed: PlayerState | null = null;
+  for (const other of state.players) {
+    if (other === player || !isDown(other) || other.out) continue;
+    if (distance(player.pos, other.pos) <= REVIVE.reach && (!downed || distance(player.pos, other.pos) < distance(player.pos, downed.pos))) downed = other;
+  }
+  if (downed) return { kind: "revive", id: String(downed.id), label: "Revive", cost: 0, affordable: true, pos: downed.pos };
   let best: { score: number; item: Interaction } | null = null;
   const consider = (score: number, item: Interaction): void => {
     if (!best || score < best.score) best = { score, item };
@@ -572,24 +725,24 @@ export function interactionFor(state: SimState): Interaction | null {
   for (const buy of arena.buys ?? []) {
     if (!roomOpen(state, buy.room)) continue;
     const away = distance(player.pos, buy.pos);
-    if (away <= SHOP.reach) consider(away, describeBuy(state, buy));
+    if (away <= SHOP.reach) consider(away, describeBuy(player, buy));
   }
   for (const crate of arena.grenadeBuys ?? []) {
     if (!roomOpen(state, crate.room)) continue;
     const away = distance(player.pos, crate.pos);
     if (away > SHOP.reach) continue;
     const full = player.grenades >= GRENADES.carry;
-    consider(away, { kind: "grenade", id: crate.id, label: full ? "Frags full" : "Frag grenade", cost: full ? 0 : GRENADES.cost, affordable: !full && state.points >= GRENADES.cost, pos: crate.pos });
+    consider(away, { kind: "grenade", id: crate.id, label: full ? "Frags full" : "Frag grenade", cost: full ? 0 : GRENADES.cost, affordable: !full && player.points >= GRENADES.cost, pos: crate.pos });
   }
   const deadMachine = (kind: InteractionKind, id: string, pos: Vec): Interaction => ({ kind, id, label: "Needs power", cost: 0, affordable: false, locked: "power", pos });
   for (const machine of arena.packs ?? []) {
     if (!roomOpen(state, machine.room)) continue;
-    const held = currentWeapon(state);
+    const held = currentWeapon(player);
     // One upgrade per gun: a gun that has had it is not offered again, and a box gun is past it.
     if (held.tier > 0 || isSpecial(held)) continue;
     const away = distance(player.pos, machine.pos);
     if (away > SHOP.reach) continue;
-    consider(away, state.power ? { kind: "pack", id: machine.id, label: `${PACK.label} ${held.upgrade.name}`, cost: machine.cost, affordable: state.points >= machine.cost, pos: machine.pos } : deadMachine("pack", machine.id, machine.pos));
+    consider(away, state.power ? { kind: "pack", id: machine.id, label: `${PACK.label} ${held.upgrade.name}`, cost: machine.cost, affordable: player.points >= machine.cost, pos: machine.pos } : deadMachine("pack", machine.id, machine.pos));
   }
   for (const machine of arena.perks ?? []) {
     if (!roomOpen(state, machine.room) || player.perks.includes(machine.perk)) continue;
@@ -597,7 +750,7 @@ export function interactionFor(state: SimState): Interaction | null {
     if (away > SHOP.reach) continue;
     const perk = PERKS[machine.perk];
     const price = state.power ? perk.cost : perk.earlyCost ?? perk.cost;
-    consider(away, state.power || perk.earlyCost !== undefined ? { kind: "perk", id: machine.id, label: perk.name, cost: price, affordable: state.points >= price, pos: machine.pos } : deadMachine("perk", machine.id, machine.pos));
+    consider(away, state.power || perk.earlyCost !== undefined ? { kind: "perk", id: machine.id, label: perk.name, cost: price, affordable: player.points >= price, pos: machine.pos } : deadMachine("perk", machine.id, machine.pos));
   }
   for (const log of arena.logs ?? []) {
     if (!roomOpen(state, log.room)) continue;
@@ -636,7 +789,7 @@ export function interactionFor(state: SimState): Interaction | null {
     const away = rectDistance(player.pos, door.rect);
     if (away > SHOP.reach) continue;
     if (door.needsPower && !state.power) consider(away, deadMachine("door", door.id, rectCentre(door.rect)));
-    else consider(away, { kind: "door", id: door.id, label: door.label, cost: door.cost, affordable: state.points >= door.cost, pos: rectCentre(door.rect) });
+    else consider(away, { kind: "door", id: door.id, label: door.label, cost: door.cost, affordable: player.points >= door.cost, pos: rectCentre(door.rect) });
   }
   const secret = arena.secret;
   if (secret) {
@@ -644,7 +797,7 @@ export function interactionFor(state: SimState): Interaction | null {
       const backAway = distance(player.pos, secret.back);
       if (backAway <= SHOP.reach) consider(backAway, { kind: "portal", id: "back", label: "Step back through", cost: 0, affordable: true, pos: secret.back });
       const boxAway = distance(player.pos, secret.box.pos);
-      if (boxAway <= SHOP.reach + 12) consider(boxAway, describeBox(state, secret));
+      if (boxAway <= SHOP.reach + 12) consider(boxAway, describeBox(state, player, secret));
     } else if (state.egg.stage === "done" && roomOpen(state, secret.portalRoom)) {
       // The portal opens in the ring once the Foreman is dead.
       const away = distance(player.pos, secret.portal);
@@ -664,38 +817,44 @@ export function interactionFor(state: SimState): Interaction | null {
  * The use control. Held next to a window it puts boards back; pressed next to a
  * gun on the wall or a door it spends points (once per press).
  */
-function interactWithNearby(state: SimState, held: boolean, dt: number): void {
-  const player = state.player;
+function interactWithNearby(state: SimState, player: PlayerState, held: boolean, dt: number, work: Work): void {
   const pressed = held && !player.interactHeld;
   player.interactHeld = held;
-  const target = held ? interactionFor(state) : null;
-  for (const barricade of state.barricades) if (!(target?.kind === "repair" && target.id === barricade.id)) barricade.fix = 0;
+  const target = held ? interactionFor(state, player) : null;
   if (!target) return;
 
+  if (target.kind === "revive") {
+    const downed = state.players[Number(target.id)];
+    work.reviving.add(downed.id);
+    downed.revive += dt;
+    if (downed.revive >= REVIVE.seconds) revivePlayer(state, player, downed);
+    return;
+  }
   if (target.kind === "repair") {
     const barricade = state.barricades.find((entry) => entry.id === target.id);
     if (!barricade) return;
+    work.repairing.add(barricade.id);
     barricade.fix += dt;
     if (barricade.fix >= BARRICADE.fixSeconds) {
       barricade.fix = 0;
       barricade.boards = Math.min(BARRICADE.boards, barricade.boards + 1);
-      awardPoints(state, POINTS.board);
+      awardPoints(state, player, POINTS.board);
       state.events.push({ type: "board", pos: target.pos, kind: "fix" });
     }
     return;
   }
   if (!pressed) return;
   if (!target.affordable) {
-    state.events.push({ type: "denied", pos: target.pos, reason: target.locked ?? "points" });
+    state.events.push({ type: "denied", player: player.id, pos: target.pos, reason: target.locked ?? "points" });
     return;
   }
-  state.points -= target.cost;
+  player.points -= target.cost;
   if (target.kind === "portal") {
     enterPortal(state, target.id === "in");
     return;
   }
   if (target.kind === "box") {
-    spinBox(state, target.pos);
+    spinBox(state, player, target.pos);
     return;
   }
   if (target.kind === "log") {
@@ -715,51 +874,57 @@ function interactWithNearby(state: SimState, held: boolean, dt: number): void {
     return;
   }
   if (target.kind === "perk") {
-    buyPerk(state, target.id, target.pos);
+    buyPerk(state, player, target.id, target.pos);
     return;
   }
   if (target.kind === "pack") {
-    packHeldGun(state, target.pos);
+    packHeldGun(state, player, target.pos);
     return;
   }
-  if (target.kind === "grenade") state.player.grenades = Math.min(GRENADES.carry, state.player.grenades + 1);
+  if (target.kind === "grenade") player.grenades = Math.min(GRENADES.carry, player.grenades + 1);
   else if (target.kind === "door") openDoor(state, target.id);
-  else buyGun(state, target.id, target.kind === "ammo");
-  state.events.push({ type: "buy", pos: target.pos, what: target.kind === "door" ? "door" : target.kind });
+  else buyGun(state, player, target.id, target.kind === "ammo");
+  state.events.push({ type: "buy", player: player.id, pos: target.pos, what: target.kind === "door" ? "door" : target.kind });
 }
 
-/** In through the portal in the lair, or back out through the one in the room. */
+/** In through the portal in the lair, or back out through the one in the room. The whole party goes together, standing side by side. */
 function enterPortal(state: SimState, entering: boolean): void {
   const secret = state.arena.secret;
   if (!secret) return;
-  const player = state.player;
-  const from = { x: player.pos.x, y: player.pos.y };
   const to = entering ? secret.arrive : secret.returnTo;
-  player.pos = { x: to.x, y: to.y };
-  player.cooldown = WEAPON_SWAP_DELAY;
   state.secret = entering;
-  // A gun left out on the box is gone once the player leaves.
+  // A gun left out on the box is gone once the party leaves.
   if (!entering && state.box) state.box = null;
-  state.events.push({ type: "portal", from, to: { x: to.x, y: to.y }, inside: entering });
+  const solids = playerSolids(state);
+  for (const player of state.players) {
+    const from = { x: player.pos.x, y: player.pos.y };
+    const side = (player.id - (state.players.length - 1) / 2) * PORTAL_SPACING;
+    player.pos = { x: to.x + side, y: to.y };
+    resolveCircleAgainstWalls(player.pos, player.radius, solids);
+    player.cooldown = WEAPON_SWAP_DELAY;
+    state.events.push({ type: "portal", player: player.id, from, to: { x: player.pos.x, y: player.pos.y }, inside: entering });
+  }
 }
 
+/** How far apart the party lands after a portal. */
+const PORTAL_SPACING = 28;
+
 /** A spin costs points and the gun it lands on is the player's to take; a gun on offer is taken free. */
-function spinBox(state: SimState, at: Vec): void {
+function spinBox(state: SimState, player: PlayerState, at: Vec): void {
   const secret = state.arena.secret;
   if (!secret) return;
   const box = state.box;
   if (box && box.rolling > 0) return;
   if (box) {
-    takeBoxGun(state, box.gun, secret.box.pos);
+    takeBoxGun(state, player, box.gun, secret.box.pos);
     state.box = null;
     return;
   }
-  const player = state.player;
   // Never the guns already in hand, unless the player holds every one of them.
   const fresh = secret.guns.filter((id) => !player.weaponIds.includes(id));
   const pool = fresh.length > 0 ? fresh : secret.guns;
   const gun = pool[Math.floor(random(state) * pool.length)];
-  state.box = { gun, rolling: BOX.spinSeconds, offer: BOX.offerSeconds };
+  state.box = { owner: player.id, gun, rolling: BOX.spinSeconds, offer: BOX.offerSeconds };
   state.events.push({ type: "boxspin", pos: { x: at.x, y: at.y }, seconds: BOX.spinSeconds });
 }
 
@@ -775,17 +940,16 @@ function updateBox(state: SimState, dt: number): void {
   }
   box.offer -= dt;
   if (box.offer <= 0) {
-    state.events.push({ type: "boxtake", pos: { ...secret.box.pos }, gun: box.gun, name: weaponDef(box.gun).name, taken: false });
+    state.events.push({ type: "boxtake", player: box.owner, pos: { ...secret.box.pos }, gun: box.gun, name: weaponDef(box.gun).name, taken: false });
     state.box = null;
   }
 }
 
 /** The gun comes full, and takes the place of the one in hand when both slots are used. */
-function takeBoxGun(state: SimState, gunId: string, at: Vec): void {
-  const player = state.player;
+function takeBoxGun(state: SimState, player: PlayerState, gunId: string, at: Vec): void {
   const weapon = weaponDef(gunId);
   const owned = player.weaponIds.indexOf(gunId);
-  const slot = owned >= 0 ? owned : player.weaponIds.length < gunSlots(state) ? player.weaponIds.length : player.weaponIndex;
+  const slot = owned >= 0 ? owned : player.weaponIds.length < gunSlots(player) ? player.weaponIds.length : player.weaponIndex;
   player.weaponIds[slot] = gunId;
   player.tiers[slot] = 0;
   player.ammo[slot] = weapon.magazineSize;
@@ -793,23 +957,22 @@ function takeBoxGun(state: SimState, gunId: string, at: Vec): void {
   player.weaponIndex = slot;
   player.reloadLeft = 0;
   player.cooldown = WEAPON_SWAP_DELAY;
-  state.events.push({ type: "boxtake", pos: { x: at.x, y: at.y }, gun: gunId, name: weapon.name, taken: true });
+  state.events.push({ type: "boxtake", player: player.id, pos: { x: at.x, y: at.y }, gun: gunId, name: weapon.name, taken: true });
 }
 
-function buyGun(state: SimState, buyId: string, ammoOnly: boolean): void {
+function buyGun(state: SimState, player: PlayerState, buyId: string, ammoOnly: boolean): void {
   const buy = (state.arena.buys ?? []).find((entry) => entry.id === buyId);
   if (!buy) return;
-  const player = state.player;
   const owned = player.weaponIds.indexOf(buy.weaponId);
   if (ammoOnly && owned >= 0) {
-    const held = heldWeapon(state, owned);
+    const held = heldWeapon(player, owned);
     player.ammo[owned] = held.magazineSize;
     player.reserve[owned] = held.reserve;
     return;
   }
   // A third gun takes the place of the one in hand, and comes as bought: the upgrade stays with the old gun.
   const weapon = weaponDef(buy.weaponId);
-  const slot = player.weaponIds.length < gunSlots(state) ? player.weaponIds.length : player.weaponIndex;
+  const slot = player.weaponIds.length < gunSlots(player) ? player.weaponIds.length : player.weaponIndex;
   player.weaponIds[slot] = buy.weaponId;
   player.tiers[slot] = 0;
   player.ammo[slot] = weapon.magazineSize;
@@ -874,8 +1037,8 @@ function updateLockdown(state: SimState, dt: number): void {
     return;
   }
   egg.spawnIn -= dt;
-  if (egg.spawnIn > 0 || crowdSize(state) >= HORDE.maxAlive + LOCKDOWN.extraAlive) return;
-  egg.spawnIn = LOCKDOWN.every;
+  if (egg.spawnIn > 0 || crowdSize(state) >= crowdLimit(state.players.length) + LOCKDOWN.extraAlive) return;
+  egg.spawnIn = LOCKDOWN.every / state.players.length;
   spawnZombie(state, LOCKDOWN.crowd[Math.floor(random(state) * LOCKDOWN.crowd.length)]);
 }
 
@@ -884,18 +1047,14 @@ function finishLockdown(state: SimState): void {
   // A map with a boss is not finished yet: the Foreman is next.
   state.egg.stage = state.arena.egg?.boss ? "boss" : "done";
   state.egg.spawnIn = BOSS.riseDelay;
-  const player = state.player;
-  player.tiers = player.tiers.map(() => 1);
-  player.weaponIds.forEach((_id, slot) => {
-    const held = heldWeapon(state, slot);
-    player.ammo[slot] = held.magazineSize;
-    player.reserve[slot] = held.reserve;
-  });
-  player.reloadLeft = 0;
-  const at = gen?.pos ?? player.pos;
+  for (const player of state.players) {
+    player.tiers = player.tiers.map(() => 1);
+    refillGuns(player);
+  }
+  const at = gen?.pos ?? state.players[0].pos;
   state.events.push({ type: "eggdone", pos: { x: at.x, y: at.y } });
   nuke(state, at);
-  awardPoints(state, LOCKDOWN.reward.points);
+  awardTeam(state, LOCKDOWN.reward.points);
 }
 
 /** A fuse is out of reach while the guardian sitting on it is alive. */
@@ -951,36 +1110,34 @@ function leaveValley(state: SimState): void {
 }
 
 /** How many guns the player can carry: Mule Kick adds one. */
-export function gunSlots(state: SimState): number {
-  return SHOP.maxGuns + state.player.perks.reduce((sum, id) => sum + (PERKS[id].extraGuns ?? 0), 0);
+export function gunSlots(player: PlayerState): number {
+  return SHOP.maxGuns + player.perks.reduce((sum, id) => sum + (PERKS[id].extraGuns ?? 0), 0);
 }
 
 /** A perk is the player's for the run. Health Boost raises max health and fills it; the others change every gun through `resolveWeapon`. */
-function buyPerk(state: SimState, machineId: string, at: Vec): void {
+function buyPerk(state: SimState, player: PlayerState, machineId: string, at: Vec): void {
   const machine = (state.arena.perks ?? []).find((entry) => entry.id === machineId);
-  if (!machine || state.player.perks.includes(machine.perk)) return;
+  if (!machine || player.perks.includes(machine.perk)) return;
   const perk = PERKS[machine.perk];
-  const player = state.player;
   player.perks = [...player.perks, machine.perk];
   if (perk.maxHealthMult) {
     player.maxHealth *= perk.maxHealthMult;
     player.health = player.maxHealth;
   }
-  state.events.push({ type: "perk", pos: { x: at.x, y: at.y }, perk: machine.perk, name: perk.name });
+  state.events.push({ type: "perk", player: player.id, pos: { x: at.x, y: at.y }, perk: machine.perk, name: perk.name });
 }
 
 /** The machine upgrades the gun in hand and hands it back full: the bigger magazine and reserve are filled at once. */
-function packHeldGun(state: SimState, at: Vec): void {
-  const player = state.player;
+function packHeldGun(state: SimState, player: PlayerState, at: Vec): void {
   const slot = player.weaponIndex;
   player.tiers[slot] = 1;
   state.stats.packed = true;
-  const held = heldWeapon(state, slot);
+  const held = heldWeapon(player, slot);
   player.ammo[slot] = held.magazineSize;
   player.reserve[slot] = held.reserve;
   player.reloadLeft = 0;
   player.cooldown = WEAPON_SWAP_DELAY;
-  state.events.push({ type: "pack", pos: { x: at.x, y: at.y }, name: held.name });
+  state.events.push({ type: "pack", player: player.id, pos: { x: at.x, y: at.y }, name: held.name });
 }
 
 function openDoor(state: SimState, doorId: string): void {
@@ -999,14 +1156,19 @@ function repairEverything(state: SimState): void {
   }
 }
 
-function refillAmmo(state: SimState): void {
-  const player = state.player;
+/** Every gun a player carries comes full. */
+function refillGuns(player: PlayerState): void {
   player.weaponIds.forEach((_id, index) => {
-    const weapon = heldWeapon(state, index);
+    const weapon = heldWeapon(player, index);
     player.ammo[index] = weapon.magazineSize;
     player.reserve[index] = weapon.reserve;
   });
   player.reloadLeft = 0;
+}
+
+/** Max Ammo fills everyone's guns. */
+function refillAmmo(state: SimState): void {
+  for (const player of state.players) refillGuns(player);
 }
 
 /* ------------------------------------------------------------------ waves */
@@ -1023,9 +1185,9 @@ function updateWaves(state: SimState, dt: number): void {
   }
   if (wave.queue.length > 0) {
     wave.spawnIn -= dt;
-    if (wave.spawnIn <= 0 && crowdSize(state) < HORDE.maxAlive) {
+    if (wave.spawnIn <= 0 && crowdSize(state) < crowdLimit(state.players.length)) {
       spawnZombie(state, wave.queue.shift());
-      wave.spawnIn = spawnInterval(wave.number);
+      wave.spawnIn = spawnInterval(wave.number, state.players.length);
     }
     return;
   }
@@ -1035,7 +1197,7 @@ function updateWaves(state: SimState, dt: number): void {
     if (state.damageTaken === stats.damageAtRoundStart) {
       stats.flawlessStreak += 1;
       stats.bestFlawless = Math.max(stats.bestFlawless, stats.flawlessStreak);
-      flawless = awardPoints(state, POINTS.flawless + POINTS.flawlessStep * Math.min(POINTS.flawlessCap, stats.flawlessStreak - 1));
+      flawless = awardTeam(state, POINTS.flawless + POINTS.flawlessStep * Math.min(POINTS.flawlessCap, stats.flawlessStreak - 1));
     } else {
       stats.flawlessStreak = 0;
     }
@@ -1047,7 +1209,8 @@ function updateWaves(state: SimState, dt: number): void {
 function startWave(state: SimState): void {
   const wave = state.wave;
   wave.number += 1;
-  wave.queue = waveQueue(wave.number, () => random(state));
+  for (const player of state.players) if (player.out) respawnPlayer(state, player);
+  wave.queue = waveQueue(wave.number, () => random(state), state.players.length);
   wave.spawnIn = 0.4;
   state.dropsThisWave = 0;
   state.stats.damageAtRoundStart = state.damageTaken;
@@ -1061,12 +1224,14 @@ function pickSpawn(state: SimState): Vec {
   if (windows.length > 0) return windows[Math.floor(random(state) * windows.length)].spawn;
   const { spawns } = state.arena;
   const walls = state.walls;
-  const player = state.player.pos;
-  const far = spawns.filter((spawn) => distance(spawn, player) >= 360);
-  const hidden = far.filter((spawn) => !lineOfSight(spawn, player, walls));
+  // Far from every player still up, and out of sight of all of them when it can be.
+  const watchers = livePlayers(state).map((player) => player.pos);
+  const nearest = (spawn: Vec): number => Math.min(...watchers.map((watcher) => distance(spawn, watcher)));
+  const far = spawns.filter((spawn) => nearest(spawn) >= 360);
+  const hidden = far.filter((spawn) => !watchers.some((watcher) => lineOfSight(spawn, watcher, walls)));
   const pool = hidden.length > 0 ? hidden : far;
   if (pool.length > 0) return pool[Math.floor(random(state) * pool.length)];
-  return spawns.reduce((best, spawn) => (distance(spawn, player) > distance(best, player) ? spawn : best), spawns[0]);
+  return spawns.reduce((best, spawn) => (nearest(spawn) > nearest(best) ? spawn : best), spawns[0]);
 }
 
 function spawnZombie(state: SimState, defId: string | undefined): void {
@@ -1081,15 +1246,17 @@ function spawnEnemy(state: SimState, defId: string, at: Vec, spread: number): vo
   const away = random(state) * spread;
   const pos = { x: at.x + Math.cos(angle) * away, y: at.y + Math.sin(angle) * away };
   resolveCircleAgainstWalls(pos, def.radius, state.walls);
-  const health = def.boss ? def.health : Math.round(def.health * roundHealth(state.wave.number));
+  // A boss has as much health again for every player: the party shoots it together.
+  const health = def.boss ? def.health * state.players.length : Math.round(def.health * roundHealth(state.wave.number));
   const boss = def.boss;
   const id = state.nextId++;
+  const target = nearestPlayer(state, pos);
   state.enemies.push({
     id,
     defId,
     pace: boss ? 1 : roundPace(state.wave.number) * paceJitter(id),
     pos,
-    facing: Math.atan2(state.player.pos.y - pos.y, state.player.pos.x - pos.x),
+    facing: target ? Math.atan2(target.pos.y - pos.y, target.pos.x - pos.x) : 0,
     health,
     maxHealth: health,
     cooldown: 0.5,
@@ -1107,26 +1274,28 @@ interface FlowCache {
   field: FlowField | null;
   /** The wall list it was built for: a door opening makes a new one. */
   walls: Wall[] | null;
-  cell: number;
+  /** The cells the players were standing in when it was built. */
+  cells: string;
   age: number;
 }
 
 const flowCaches = new WeakMap<SimState, FlowCache>();
 
-/** The shared map to the player, rebuilt only when it has gone stale. */
+/** The shared map to the players, rebuilt only when it has gone stale. It leads to whichever player a zombie could reach soonest. */
 function flowFor(state: SimState, dt: number): FlowField {
   const grid = navGridFor(state.arena, state.walls);
   let cache = flowCaches.get(state);
   if (!cache) {
-    cache = { field: null, walls: null, cell: -1, age: 0 };
+    cache = { field: null, walls: null, cells: "", age: 0 };
     flowCaches.set(state, cache);
   }
   cache.age += dt;
-  const cell = cellOf(grid, state.player.pos);
-  if (!cache.field || cache.walls !== state.walls || cell !== cache.cell || cache.age > FLOW_REFRESH) {
+  const goals = livePlayers(state).map((player) => player.pos);
+  const cells = goals.map((goal) => cellOf(grid, goal)).join(",");
+  if (!cache.field || cache.walls !== state.walls || cells !== cache.cells || cache.age > FLOW_REFRESH) {
     cache.walls = state.walls;
-    cache.field = buildFlow(grid, state.player.pos, cache.field ?? undefined);
-    cache.cell = cell;
+    cache.field = buildFlow(grid, goals, cache.field ?? undefined);
+    cache.cells = cells;
     cache.age = 0;
   }
   return cache.field;
@@ -1146,13 +1315,15 @@ function gateAt(state: SimState, enemy: EnemyState, radius: number): Barricade |
 
 function updateEnemies(state: SimState, dt: number): void {
   if (state.enemies.length === 0) return;
-  const { player } = state;
   // The path map is only built once something awake needs it.
   let field: FlowField | undefined;
   const solids = enemySolids(state);
 
   for (const enemy of state.enemies) {
     const def = enemyDef(enemy.defId);
+    // Each zombie goes for whoever is nearest it among those still standing.
+    const player = nearestPlayer(state, enemy.pos);
+    if (!player) return;
     enemy.hurt = Math.max(0, enemy.hurt - dt);
     enemy.cooldown = Math.max(0, enemy.cooldown - dt);
     if ((enemy.frozen ?? 0) > 0) {
@@ -1169,7 +1340,7 @@ function updateEnemies(state: SimState, dt: number): void {
       enemy.stagger = Math.max(0, enemy.stagger - dt);
       continue;
     }
-    if (def.boss && updateBoss(state, enemy, def, def.boss, solids, dt)) {
+    if (def.boss && updateBoss(state, enemy, player, def, def.boss, solids, dt)) {
       // A slam, a charge or a roar that has started takes the place of a bite it was winding up.
       enemy.strike = 0;
       if (state.status !== "playing") return;
@@ -1188,7 +1359,7 @@ function updateEnemies(state: SimState, dt: number): void {
       continue;
     }
 
-    if (def.spit && updateSpitter(state, enemy, def, def.spit, dt, solids)) continue;
+    if (def.spit && updateSpitter(state, enemy, player, def, def.spit, dt, solids)) continue;
 
     const dx = player.pos.x - enemy.pos.x;
     const dy = player.pos.y - enemy.pos.y;
@@ -1239,8 +1410,7 @@ function updateEnemies(state: SimState, dt: number): void {
  * player stands at that moment. Between spits it holds its ground once it is close enough. True when it used
  * the step (so it does not also walk or bite).
  */
-function updateSpitter(state: SimState, enemy: EnemyState, def: EnemyDefinition, spit: SpitTraits, dt: number, solids: Wall[]): boolean {
-  const { player } = state;
+function updateSpitter(state: SimState, enemy: EnemyState, player: PlayerState, def: EnemyDefinition, spit: SpitTraits, dt: number, solids: Wall[]): boolean {
   enemy.spitCooldown = Math.max(0, (enemy.spitCooldown ?? 0) - dt);
   const dx = player.pos.x - enemy.pos.x;
   const dy = player.pos.y - enemy.pos.y;
@@ -1286,7 +1456,6 @@ function updateSpitter(state: SimState, enemy: EnemyState, def: EnemyDefinition,
 
 function updateSpits(state: SimState, dt: number): void {
   if (state.spits.length === 0) return;
-  const player = state.player;
   const alive: SpitState[] = [];
   for (const glob of state.spits) {
     const speed = Math.hypot(glob.vel.x, glob.vel.y);
@@ -1299,11 +1468,23 @@ function updateSpits(state: SimState, dt: number): void {
       const t = segmentWallHit(from, to, wall);
       if (t !== null && t < wallT) wallT = t;
     }
-    const playerT = state.status === "playing" ? segmentCircleHit(from, to, player.pos, player.radius + glob.radius) : null;
-    if (playerT !== null && playerT < wallT) {
+    // The first player it meets along the way.
+    let playerT = Infinity;
+    let victim: PlayerState | null = null;
+    if (state.status === "playing") {
+      for (const player of state.players) {
+        if (isDown(player)) continue;
+        const t = segmentCircleHit(from, to, player.pos, player.radius + glob.radius);
+        if (t !== null && t < playerT) {
+          playerT = t;
+          victim = player;
+        }
+      }
+    }
+    if (victim && playerT < wallT) {
       const at = { x: from.x + (to.x - from.x) * playerT, y: from.y + (to.y - from.y) * playerT };
       state.events.push({ type: "spitburst", pos: at, hit: true });
-      damagePlayer(state, glob.damage, at);
+      damagePlayer(state, victim, glob.damage, at);
       continue;
     }
     if (wallT < Infinity) {
@@ -1328,11 +1509,13 @@ export function biteWindup(def: EnemyDefinition): number {
 
 /** The bite comes down: it hurts if the player is still within reach (with a little give), and misses if they have stepped clear. */
 function biteLands(state: SimState, enemy: EnemyState, def: EnemyDefinition): void {
-  const { player } = state;
+  // It bites whoever is nearest when the bite comes down.
+  const player = nearestPlayer(state, enemy.pos);
+  if (!player) return;
   const hit = distance(enemy.pos, player.pos) <= def.radius + player.radius + def.attackRange + BITE.grace;
   const angle = Math.atan2(player.pos.y - enemy.pos.y, player.pos.x - enemy.pos.x);
   state.events.push({ type: "bite", id: enemy.id, pos: { x: enemy.pos.x, y: enemy.pos.y }, angle, hit });
-  if (hit) damagePlayer(state, def.damage, enemy.pos);
+  if (hit) damagePlayer(state, player, def.damage, enemy.pos);
 }
 
 /** Puts a stuck guardian back on its fuse, asleep. It keeps the damage it has taken and the phase it has reached. */
@@ -1359,10 +1542,9 @@ function slamRadius(base: number, phase: number): number {
  * next charge (a charge needs some room to run). Returns true on a tick where it did something of its own and
  * the ordinary chase should be skipped.
  */
-function updateBoss(state: SimState, enemy: EnemyState, def: EnemyDefinition, traits: BossTraits, solids: Wall[], dt: number): boolean {
+function updateBoss(state: SimState, enemy: EnemyState, player: PlayerState, def: EnemyDefinition, traits: BossTraits, solids: Wall[], dt: number): boolean {
   const act = enemy.act;
   if (!act) return false;
-  const { player } = state;
   const toPlayer = Math.atan2(player.pos.y - enemy.pos.y, player.pos.x - enemy.pos.x);
   const away = distance(enemy.pos, player.pos);
 
@@ -1442,8 +1624,8 @@ function updateBoss(state: SimState, enemy: EnemyState, def: EnemyDefinition, tr
     enemy.facing = toPlayer;
     if (act.left > 0) return true;
     // The ground gives up a few walkers in a ring round it, as many as the crowd limit has room for.
-    const room = Math.max(0, HORDE.maxAlive - crowdSize(state));
-    const wanted = traits.adds + traits.rage.adds * act.phase;
+    const room = Math.max(0, crowdLimit(state.players.length) - crowdSize(state));
+    const wanted = (traits.adds + traits.rage.adds * act.phase) * state.players.length;
     const count = Math.min(wanted, room);
     for (let n = 0; n < count; n += 1) {
       const angle = (n / wanted) * Math.PI * 2 + enemy.facing;
@@ -1459,7 +1641,10 @@ function updateBoss(state: SimState, enemy: EnemyState, def: EnemyDefinition, tr
   if (act.mode === "slam" && traits.slam) {
     if (act.left > 0) return true;
     const radius = act.slamRadius ?? slamRadius(traits.slam.radius, act.phase);
-    if (away <= radius + player.radius && lineOfSight(enemy.pos, player.pos, state.walls)) damagePlayer(state, traits.slam.damage, enemy.pos);
+    // The ring catches everyone standing in it.
+    for (const caught of livePlayers(state)) {
+      if (distance(enemy.pos, caught.pos) <= radius + caught.radius && lineOfSight(enemy.pos, caught.pos, state.walls)) damagePlayer(state, caught, traits.slam.damage, enemy.pos);
+    }
     state.events.push({ type: "slam", pos: { x: enemy.pos.x, y: enemy.pos.y }, radius });
     act.mode = "walk";
     act.nextSlam = traits.slam.every * calmer;
@@ -1483,9 +1668,12 @@ function updateBoss(state: SimState, enemy: EnemyState, def: EnemyDefinition, tr
   enemy.pos.y = wantY;
   resolveCircleAgainstWalls(enemy.pos, def.radius, solids);
   const crashed = Math.hypot(enemy.pos.x - wantX, enemy.pos.y - wantY) > 0.5;
-  if (!act.struck && distance(enemy.pos, player.pos) <= def.radius + player.radius + BOSS.chargeReach) {
-    act.struck = true;
-    damagePlayer(state, traits.chargeDamage, enemy.pos);
+  if (!act.struck) {
+    const struck = livePlayers(state).filter((target) => distance(enemy.pos, target.pos) <= def.radius + target.radius + BOSS.chargeReach);
+    if (struck.length > 0) {
+      act.struck = true;
+      for (const target of struck) damagePlayer(state, target, traits.chargeDamage, enemy.pos);
+    }
   }
   if (!crashed && act.left <= 0 && (act.chain ?? 0) > 0) {
     // Another lunge straight away, re-aimed at wherever the player has got to.
@@ -1527,7 +1715,6 @@ function inYard(state: SimState, pos: Vec): boolean {
  * whole round open for good. Zombies queueing in the yard for a boarded window are waiting, not stuck.
  */
 function freeStuckZombies(state: SimState, dt: number): void {
-  const { player } = state;
   const windowsHold = (state.arena.barricades ?? []).some((barricade) => boardsAt(state, barricade.id) > 0 && roomOpen(state, barricade.room));
   for (const enemy of state.enemies) {
     const def = enemyDef(enemy.defId);
@@ -1536,7 +1723,8 @@ function freeStuckZombies(state: SimState, dt: number): void {
     if (def.boss && !enemy.guard) continue;
     if (isDormant(enemy)) continue;
     const waiting = windowsHold && inYard(state, enemy.pos);
-    const outOfReach = distance(enemy.pos, player.pos) > STUCK_MIN_DISTANCE;
+    const near = nearestPlayer(state, enemy.pos);
+    const outOfReach = near === null || distance(enemy.pos, near.pos) > STUCK_MIN_DISTANCE;
     if (waiting || !outOfReach || !enemy.anchor || distance(enemy.pos, enemy.anchor) > STUCK_RADIUS) {
       enemy.anchor = { x: enemy.pos.x, y: enemy.pos.y };
       enemy.stuck = 0;
@@ -1560,7 +1748,7 @@ function freeStuckZombies(state: SimState, dt: number): void {
 
 /** Zombies shoulder each other apart, and none walks through the player. */
 function separateEnemies(state: SimState, solids: Wall[]): void {
-  const { enemies, player } = state;
+  const { enemies } = state;
   for (let i = 0; i < enemies.length; i += 1) {
     const a = enemies[i];
     const ra = enemyDef(a.defId).radius;
@@ -1583,15 +1771,18 @@ function separateEnemies(state: SimState, solids: Wall[]): void {
       b.pos.x += nx * gap * (1 - aShare);
       b.pos.y += ny * gap * (1 - aShare);
     }
-    const dx = a.pos.x - player.pos.x;
-    const dy = a.pos.y - player.pos.y;
-    const dist = Math.hypot(dx, dy);
-    const min = ra + player.radius;
-    if (dist < min && dist > 1e-6) {
-      // A sleeper is left where it is, and the player is not shoved either: it cannot bite and shots pass through it.
-      if (!isDormant(a)) {
-        a.pos.x = player.pos.x + (dx / dist) * min;
-        a.pos.y = player.pos.y + (dy / dist) * min;
+    for (const player of state.players) {
+      if (isDown(player)) continue;
+      const dx = a.pos.x - player.pos.x;
+      const dy = a.pos.y - player.pos.y;
+      const dist = Math.hypot(dx, dy);
+      const min = ra + player.radius;
+      if (dist < min && dist > 1e-6) {
+        // A sleeper is left where it is, and the player is not shoved either: it cannot bite and shots pass through it.
+        if (!isDormant(a)) {
+          a.pos.x = player.pos.x + (dx / dist) * min;
+          a.pos.y = player.pos.y + (dy / dist) * min;
+        }
       }
     }
   }
@@ -1608,7 +1799,8 @@ interface HitKind {
 
 const PLAIN_HIT: HitKind = { how: "body", knockback: 0, stagger: 0 };
 
-function damageEnemy(state: SimState, enemy: EnemyState, amount: number, at: Vec, push: Vec | null, kind: HitKind = PLAIN_HIT): void {
+/** `by` is the player credited with the hit and paid for the kill; fire with no owner and the like pay nobody. */
+function damageEnemy(state: SimState, enemy: EnemyState, amount: number, at: Vec, push: Vec | null, by: PlayerState | null, kind: HitKind = PLAIN_HIT): void {
   if (isDormant(enemy)) return;
   const def = enemyDef(enemy.defId);
   // Insta-Kill: whatever lands, kills. Not the boss: it takes the hit like any other.
@@ -1625,22 +1817,23 @@ function damageEnemy(state: SimState, enemy: EnemyState, amount: number, at: Vec
       enemy.pos.y += push.y * shove;
     }
   }
-  if (enemy.health <= 0) kill(state, enemy, true, kind.how, angle);
+  if (enemy.health <= 0) kill(state, enemy, by, true, kind.how, angle);
 }
 
 /** `paid` is false for a nuke: it clears the zombies but only pays its flat bonus. */
-function kill(state: SimState, enemy: EnemyState, paid: boolean, how: KillHow = "body", angle?: number): void {
+function kill(state: SimState, enemy: EnemyState, by: PlayerState | null, paid: boolean, how: KillHow = "body", angle?: number): void {
   const def = enemyDef(enemy.defId);
   const bonus = how === "melee" ? POINTS.meleeBonus : how === "precision" ? POINTS.precisionBonus : 0;
-  const points = paid ? awardPoints(state, def.score + bonus) : 0;
+  const points = paid && by ? awardPoints(state, by, def.score + bonus) : 0;
   state.kills += 1;
+  if (by) by.kills += 1;
   if (how === "melee") state.stats.meleeKills += 1;
   else if (how === "precision") state.stats.precisionKills += 1;
   if (enemy.defId === "spitter") state.stats.spitterKills += 1;
-  state.events.push({ type: "kill", id: enemy.id, pos: { x: enemy.pos.x, y: enemy.pos.y }, defId: enemy.defId, points, how, angle });
+  state.events.push({ type: "kill", by: by?.id ?? null, id: enemy.id, pos: { x: enemy.pos.x, y: enemy.pos.y }, defId: enemy.defId, points, how, angle });
   if (def.boss) bossDown(state, enemy, def.boss);
   if (!paid) return;
-  if (def.burst) burstZombie(state, enemy, def.burst);
+  if (def.burst) burstZombie(state, enemy, def.burst, by);
 
   // The last zombie of a hound round always leaves Max Ammo.
   const lastOfRound = state.wave.queue.length === 0 && !state.enemies.some((other) => other !== enemy && other.guard === undefined && other.health > 0 && !isDormant(other));
@@ -1660,17 +1853,19 @@ function bossDown(state: SimState, enemy: EnemyState, traits: BossTraits): void 
 }
 
 /** A bloater bursts: nearby zombies take the blast (and may burst too), and so does the player if they were too close. */
-function burstZombie(state: SimState, source: EnemyState, burst: { radius: number; damage: number }): void {
+function burstZombie(state: SimState, source: EnemyState, burst: { radius: number; damage: number }, by: PlayerState | null): void {
   state.events.push({ type: "burst", pos: { x: source.pos.x, y: source.pos.y }, radius: burst.radius });
   for (const other of state.enemies) {
     if (other === source || other.health <= 0) continue;
     const reach = distance(other.pos, source.pos);
     if (reach > burst.radius) continue;
-    damageEnemy(state, other, burst.damage * (1 - 0.5 * (reach / burst.radius)), other.pos, null);
+    damageEnemy(state, other, burst.damage * (1 - 0.5 * (reach / burst.radius)), other.pos, null, by);
   }
-  const away = distance(state.player.pos, source.pos);
-  if (away <= burst.radius && state.status === "playing") {
-    damagePlayer(state, burst.damage * (1 - 0.5 * (away / burst.radius)), source.pos);
+  for (const player of livePlayers(state)) {
+    const away = distance(player.pos, source.pos);
+    if (away <= burst.radius && state.status === "playing") {
+      damagePlayer(state, player, burst.damage * (1 - 0.5 * (away / burst.radius)), source.pos);
+    }
   }
 }
 
@@ -1731,9 +1926,10 @@ function updateProjectiles(state: SimState, dt: number): void {
       }
     }
 
+    const by = state.players[shot.owner];
     if (barrelHit && barrelT < wallT && barrelT <= targetT) {
       barrelHit.health -= shot.damage;
-      if (barrelHit.health <= 0) popBarrel(state, barrelHit);
+      if (barrelHit.health <= 0) popBarrel(state, barrelHit, by);
       continue;
     }
     if (wallT <= targetT && wallT !== Infinity) {
@@ -1749,17 +1945,20 @@ function updateProjectiles(state: SimState, dt: number): void {
       const offCentre = Math.abs((hit.pos.x - from.x) * dir.y - (hit.pos.y - from.y) * dir.x);
       const upClose = shot.travelled + stepLength * targetT < PRECISION.closeRange;
       const precise = offCentre <= def.radius * PRECISION.core || upClose || shot.precise === true;
-      damageEnemy(state, hit, shot.damage * (precise ? shot.precision : 1) * def.armor, at, dir, {
+      damageEnemy(state, hit, shot.damage * (precise ? shot.precision : 1) * def.armor, at, dir, by, {
         how: precise ? "precision" : "body",
         knockback: shot.knockback,
         stagger: shot.stagger,
       });
       // A hit that does not kill pays a little; the kill itself paid already.
       if (hit.health > 0) {
-        awardPoints(state, POINTS.hit);
+        awardPoints(state, by, POINTS.hit);
         // Cold and fire stay on the zombie. The Foreman does not freeze.
         if (shot.freeze && !def.boss) hit.frozen = shot.freeze;
-        if (shot.burn) hit.burning = shot.burn;
+        if (shot.burn) {
+          hit.burning = shot.burn;
+          hit.burnBy = by.id;
+        }
       }
       // A shot that passes through goes on, unless a wall ends it before it is out of this step.
       if (shot.pierce !== undefined && shot.pierce > 0 && wallT === Infinity) {
@@ -1820,7 +2019,7 @@ function restockBarrels(state: SimState): void {
   const standing = new Set(state.barrels.map((barrel) => barrel.home));
   const fresh = spots
     .map((pos, home) => ({ pos, home }))
-    .filter(({ pos, home }) => !standing.has(home) && distance(pos, state.player.pos) > 60 && !state.enemies.some((enemy) => distance(enemy.pos, pos) < 40));
+    .filter(({ pos, home }) => !standing.has(home) && state.players.every((player) => distance(pos, player.pos) > 60) && !state.enemies.some((enemy) => distance(enemy.pos, pos) < 40));
   if (fresh.length === 0) return;
   state.barrels = [
     ...state.barrels,
@@ -1829,37 +2028,39 @@ function restockBarrels(state: SimState): void {
 }
 
 /** A barrel goes up: zombies and the player in the blast are hurt, and any barrel in reach goes up with it. */
-function popBarrel(state: SimState, barrel: BarrelState): void {
+function popBarrel(state: SimState, barrel: BarrelState, by: PlayerState | null): void {
   state.barrels = state.barrels.filter((other) => other !== barrel);
   state.events.push({ type: "barrel", pos: { x: barrel.pos.x, y: barrel.pos.y } });
-  blastAt(state, barrel.pos, BARRELS);
+  blastAt(state, barrel.pos, BARRELS, by, "everyone");
 }
 
 /** What a blast does: zombies near it lose up to `zombieDamage` (half at the edge), the player up to `playerDamage`, and a barrel in reach goes off too. */
-function blastAt(state: SimState, at: Vec, blast: { blastRadius: number; zombieDamage: number; playerDamage: number; playerFloor: number }): void {
+function blastAt(state: SimState, at: Vec, blast: { blastRadius: number; zombieDamage: number; playerDamage: number; playerFloor: number }, by: PlayerState | null, hurts: "everyone" | "thrower"): void {
   const killsBefore = state.kills;
   for (const enemy of state.enemies) {
     if (enemy.health <= 0) continue;
     const reach = distance(enemy.pos, at);
     if (reach > blast.blastRadius) continue;
-    damageEnemy(state, enemy, blast.zombieDamage * (1 - 0.5 * (reach / blast.blastRadius)), enemy.pos, null);
+    damageEnemy(state, enemy, blast.zombieDamage * (1 - 0.5 * (reach / blast.blastRadius)), enemy.pos, null, by);
   }
   state.stats.blastKills += state.kills - killsBefore;
-  const player = state.player;
-  const away = distance(player.pos, at);
-  if (away <= blast.blastRadius && state.status === "playing") {
-    damagePlayer(state, Math.max(blast.playerFloor, blast.playerDamage * (1 - away / blast.blastRadius)), at);
+  for (const player of livePlayers(state)) {
+    // A frag hurts the one who threw it and nobody else on the team; a barrel is the ground's and hurts anyone beside it.
+    if (hurts === "thrower" && player !== by) continue;
+    const away = distance(player.pos, at);
+    if (away <= blast.blastRadius && state.status === "playing") {
+      damagePlayer(state, player, Math.max(blast.playerFloor, blast.playerDamage * (1 - away / blast.blastRadius)), at);
+    }
   }
   for (const other of [...state.barrels]) {
-    if (distance(other.pos, at) <= blast.blastRadius) popBarrel(state, other);
+    if (distance(other.pos, at) <= blast.blastRadius) popBarrel(state, other, by);
   }
   state.enemies = state.enemies.filter((enemy) => enemy.health > 0);
 }
 
 /* ---------------------------------------------------------------- grenades */
 
-function throwGrenade(state: SimState): void {
-  const player = state.player;
+function throwGrenade(state: SimState, player: PlayerState): void {
   player.grenades -= 1;
   player.grenadeCooldown = GRENADES.cooldown;
   const heading = { x: Math.cos(player.aim), y: Math.sin(player.aim) };
@@ -1867,9 +2068,9 @@ function throwGrenade(state: SimState): void {
   const pos = { x: player.pos.x + heading.x * out, y: player.pos.y + heading.y * out };
   // Thrown from against a wall it starts inside it: stand it back in the open.
   resolveCircleAgainstWalls(pos, GRENADES.radius, state.walls);
-  state.grenades.push({ id: state.nextId, pos, vel: { x: heading.x * GRENADES.throwSpeed, y: heading.y * GRENADES.throwSpeed }, fuse: GRENADES.fuse, spin: 0 });
+  state.grenades.push({ id: state.nextId, owner: player.id, pos, vel: { x: heading.x * GRENADES.throwSpeed, y: heading.y * GRENADES.throwSpeed }, fuse: GRENADES.fuse, spin: 0 });
   state.nextId += 1;
-  state.events.push({ type: "throw", pos: { x: pos.x, y: pos.y }, aim: player.aim });
+  state.events.push({ type: "throw", player: player.id, pos: { x: pos.x, y: pos.y }, aim: player.aim });
 }
 
 function updateGrenades(state: SimState, dt: number): void {
@@ -1894,13 +2095,13 @@ function updateGrenades(state: SimState, dt: number): void {
   for (const grenade of gone) {
     state.grenades = state.grenades.filter((other) => other !== grenade);
     state.events.push({ type: "blast", pos: { x: grenade.pos.x, y: grenade.pos.y }, radius: GRENADES.blastRadius });
-    blastAt(state, grenade.pos, GRENADES);
+    blastAt(state, grenade.pos, GRENADES, state.players[grenade.owner], "thrower");
   }
 }
 
 /* ---------------------------------------------------------------- pickups */
 
-/** Nuke: every zombie on the map dies where it stands, and the player gets a flat bonus. */
+/** Nuke: every zombie on the map dies where it stands, and every player gets a flat bonus. */
 function nuke(state: SimState, at: Vec): void {
   state.events.push({ type: "nuke", pos: { x: at.x, y: at.y } });
   for (const enemy of state.enemies) {
@@ -1909,37 +2110,37 @@ function nuke(state: SimState, at: Vec): void {
     // A boss is hurt by a blast but never finished by one, and a sleeping one is not touched at all.
     if (boss) {
       if (isDormant(enemy)) continue;
-      damageEnemy(state, enemy, enemy.maxHealth * boss.blastShare, enemy.pos, null);
+      damageEnemy(state, enemy, enemy.maxHealth * boss.blastShare, enemy.pos, null, null);
       continue;
     }
     enemy.health = 0;
-    kill(state, enemy, false);
+    kill(state, enemy, null, false);
   }
   state.enemies = state.enemies.filter((enemy) => enemy.health > 0);
-  awardPoints(state, PICKUPS.nukeBonus);
+  awardTeam(state, PICKUPS.nukeBonus);
 }
 
 function updatePickups(state: SimState, dt: number): void {
-  const player = state.player;
-  const reach = PICKUPS.radius + player.radius;
   const kept: SimState["pickups"] = [];
   for (const pickup of state.pickups) {
     pickup.left -= dt;
     if (pickup.left <= 0) continue;
-    if (distance(pickup.pos, player.pos) > reach) {
+    // Whoever walks over it first takes it for the whole party.
+    const taker = state.players.find((player) => !isDown(player) && distance(pickup.pos, player.pos) <= PICKUPS.radius + player.radius);
+    if (!taker) {
       kept.push(pickup);
       continue;
     }
     state.events.push({ type: "pickup", pos: { ...pickup.pos }, kind: pickup.kind });
     if (pickup.kind === "instakill") state.instaLeft = PICKUPS.instaSeconds;
     else if (pickup.kind === "double") state.doubleLeft = PICKUPS.doubleSeconds;
-    else if (pickup.kind === "nuke") nuke(state, player.pos);
+    else if (pickup.kind === "nuke") nuke(state, taker.pos);
     else if (pickup.kind === "maxammo") {
       refillAmmo(state);
       state.events.push({ type: "maxammo" });
     } else {
       repairEverything(state);
-      awardPoints(state, PICKUPS.carpenterBonus);
+      awardTeam(state, PICKUPS.carpenterBonus);
       state.events.push({ type: "carpenter" });
     }
   }

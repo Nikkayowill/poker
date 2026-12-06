@@ -25,23 +25,32 @@ const STEPS: [number, number, number][] = [
   [-1, -1, Math.SQRT2],
 ];
 
-/** Fills `into` (or a fresh field) with the walking distance from every open cell to `goal`. */
-export function buildFlow(grid: NavGrid, goal: Vec, into?: FlowField): FlowField {
+/**
+ * Fills `into` (or a fresh field) with the walking distance from every open cell to the nearest goal. With more
+ * than one goal (a player each) every zombie heads for whichever of them it could reach soonest.
+ */
+export function buildFlow(grid: NavGrid, goals: Vec | readonly Vec[], into?: FlowField): FlowField {
   const size = grid.cols * grid.rows;
   const dist = into && into.dist.length === size ? into.dist : new Float32Array(size);
   dist.fill(Infinity);
-  const start = nearestOpen(grid, cellOf(grid, goal));
-  const field: FlowField = { grid, dist, goal: start ?? -1 };
-  if (start === null) return field;
+  const starts: number[] = [];
+  for (const goal of Array.isArray(goals) ? (goals as readonly Vec[]) : [goals as Vec]) {
+    const start = nearestOpen(grid, cellOf(grid, goal));
+    if (start !== null && !starts.includes(start)) starts.push(start);
+  }
+  const field: FlowField = { grid, dist, goal: starts[0] ?? -1 };
+  if (starts.length === 0) return field;
 
   // Queue-based relaxation. On a grid this settles in a few passes over each cell.
   const queue = new Int32Array(size + 1);
   const queued = new Uint8Array(size);
   let head = 0;
   let tail = 0;
-  dist[start] = 0;
-  queue[tail++] = start;
-  queued[start] = 1;
+  for (const start of starts) {
+    dist[start] = 0;
+    queue[tail++] = start;
+    queued[start] = 1;
+  }
   while (head !== tail) {
     const index = queue[head];
     head = (head + 1) % queue.length;

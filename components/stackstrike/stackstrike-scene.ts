@@ -1,14 +1,18 @@
 import * as Phaser from "phaser";
-import { ARENA, BARRELS, BARRICADE, GRENADES, PACK, PERKS, PICKUPS } from "@/lib/stackstrike/content";
+import { ARENA, BARRELS, BARRICADE, GRENADES, PACK, PERKS, PICKUPS, REVIVE } from "@/lib/stackstrike/content";
 import { WORLD_ART } from "@/lib/stackstrike/world-art";
 import { BossFx } from "./boss-fx";
 import { GunFx } from "./gun-fx";
 import { PlayerArms } from "./player-arms";
 import { PersonFx } from "./person-fx";
 import { StackStrikeAudio } from "./stackstrike-audio";
+import type { GuestSession } from "@/lib/stackstrike/net/client";
+import type { HostSession } from "@/lib/stackstrike/net/host";
+import { blendStates } from "@/lib/stackstrike/net/interpolate";
+import { muzzleAt } from "@/lib/stackstrike/people";
 import { aimToward, leadPoint, newTrigger, readTrigger, shotFired, targetUnder, updateLock, type Lock, type Target } from "@/lib/stackstrike/aim";
 import { Groaner, PLAYER_STRIDE, playerStep, readStrain, StepCounter, cuesFor, drawCues, landingCues, type Cue, type CueContext } from "@/lib/stackstrike/audio";
-import { lineOfSight } from "@/lib/stackstrike/geometry";
+import { lineOfSight, resolveCircleAgainstWalls } from "@/lib/stackstrike/geometry";
 import { earnedMedals, medalById, mergeMedals } from "@/lib/stackstrike/medals";
 import { applyRun, loadProgress, saveProgress, type Progress, type RunResult } from "@/lib/stackstrike/progress";
 import {
@@ -21,15 +25,19 @@ import {
   enemyDef,
   fuseGuarded,
   interactionFor,
+  isDown,
   isDormant,
+  NO_INPUT,
   isSleepingGuardian,
+  livePlayers,
+  nearestPlayer,
   rectCentre,
   roomOpen,
   STEP_SECONDS,
   step,
   type Interaction,
 } from "@/lib/stackstrike/sim";
-import type { EnemyState, LoreLog, PickupKind, PlayerInput, ProjectileState, PropArt, Rect, SecretRoom, SimEvent, SimState, Vec } from "@/lib/stackstrike/types";
+import type { EnemyState, LoreLog, PickupKind, PlayerInput, PlayerState, ProjectileState, PropArt, Rect, SecretRoom, SimEvent, SimState, Vec } from "@/lib/stackstrike/types";
 import { GOLD, HOT, HUD_FONT, HUD_WEIGHT, INK, PLUM, SLIME, drawBadge, drawGlossBar, drawPanel, healthTone } from "./hud-style";
 import { holdPose } from "@/lib/stackstrike/hold";
 import { bloodSpots, CORPSE_CAP, corpsePose, fallSide, hitSquash, spray } from "@/lib/stackstrike/hitfx";
@@ -83,6 +91,34 @@ export interface SceneOptions {
   insets: () => Insets;
   /** Called once the art and sound have loaded and the first frame is set up. */
   onReady?: () => void;
+  /** Set when this screen is one of several in a shared run. */
+  net?: NetPlay;
+  /** Called once when a shared run ends, so the page can offer a rematch. */
+  onRunEnd?: () => void;
+}
+
+/** One screen in a party: the host runs the game, a guest draws what the host sends. */
+export interface NetPlay {
+  /** The room's code, so a rematch can show it again. */
+  room: string;
+  role: { kind: "host"; host: HostSession } | { kind: "guest"; guest: GuestSession };
+  /** Which player in the run this screen plays. */
+  localPlayer: number;
+  /** Everyone's name, by player number. */
+  names: string[];
+}
+
+/** The body, gun, arms and name of one player. The one this screen plays and each teammate get one. */
+interface Rig {
+  sprite: Phaser.GameObjects.Image;
+  gun: Phaser.GameObjects.Image;
+  arms: PlayerArms;
+  head: Phaser.GameObjects.Image;
+  tag: Phaser.GameObjects.Text;
+  strideAt: Point | null;
+  walked: number;
+  lastWeapon: number;
+  swapAt: number;
 }
 
 const COLORS = {
@@ -179,6 +215,13 @@ const COMPASS_LETTERS = [
 const BUTTON_DRAW_RADIUS = 18;
 const MAX_FRAME_SECONDS = 0.1;
 const RESTART_LOCKOUT_MS = 700;
+/** A guest's own player is drawn ahead of the host's word; it is eased back at this rate a second, and snapped when this far (pixels) apart. */
+const PREDICTION_PULL = 3;
+const PREDICTION_SNAP = 140;
+/** A guessed shot the host never confirmed (a dry gun, a blocked trigger) is forgotten after this long. */
+const GUESS_LIFE_MS = 700;
+/** Each player's colour: the ring under their feet and their name. */
+const TEAM_COLORS = ["#7dff3c", "#ffd34d", "#6ec8ff", "#ff8fd0"];
 /** World units the phone view fits top to bottom: a whole room, so everyone in it is on screen. */
 const PHONE_VIEW_HEIGHT = 520;
 const CAMERA_FOLLOW_RATE = 12;
@@ -241,6 +284,24 @@ interface Layout {
 
 export class StackStrikeScene extends Phaser.Scene {
   private sim: SimState;
+  private readonly net: NetPlay | null;
+  /** Which of the run's players this screen belongs to. */
+  private localPlayer = 0;
+  private lastStatus: SimState["status"] = "playing";
+  /** A guest draws between its last two pictures of the run. `at` is when the newer one came in, in ms. */
+  private picture: { older: SimState | null; newer: SimState | null; at: number; gap: number } = { older: null, newer: null, at: 0, gap: 1000 / 15 };
+  /** Pictures from the host that have not had their events played yet. */
+  private incoming: SimState[] = [];
+  private rigs = new Map<number, Rig>();
+  /** Where a guest thinks its own player is: it walks at once instead of waiting a round trip, and is eased back to the host's word. */
+  private predicted: Point | null = null;
+  /** A guest hears and sees its own shots at once. The host's report of each is then skipped: when each guess was made (scene ms), and when the gun can next fire. */
+  private guessedShots: number[] = [];
+  private nextGuessAt = 0;
+  /** The player this screen is playing: its camera, HUD and controls. */
+  private get me(): PlayerState {
+    return this.sim.players[this.localPlayer];
+  }
   private accumulator = 0;
   private diedAt = 0;
   private paused = false;
@@ -271,14 +332,6 @@ export class StackStrikeScene extends Phaser.Scene {
   /** Flashes, bullets, sparks and health bars, over everything. */
   private fx!: Phaser.GameObjects.Graphics;
   private shadowGfx!: Phaser.GameObjects.Graphics;
-  private playerSprite!: Phaser.GameObjects.Image;
-  private playerGun!: Phaser.GameObjects.Image;
-  private playerArms!: PlayerArms;
-  /** The survivor's head drawn again over the arms when facing away. */
-  private playerHead!: Phaser.GameObjects.Image;
-  /** Where the player was last frame, and how far they have walked, for the step of their walk. */
-  private strideAt: Point | null = null;
-  private playerWalked = 0;
   private roofs: Roof[] = [];
   private boardGfx = new Map<string, Phaser.GameObjects.Graphics>();
   private gateGfx = new Map<string, Phaser.GameObjects.Graphics>();
@@ -298,8 +351,6 @@ export class StackStrikeScene extends Phaser.Scene {
   private groaner = new Groaner();
   private lastPlayerPos: Point | null = null;
   private lastWeapon = 0;
-  /** When the player last switched guns (scene clock, ms), for the raise of the new gun. */
-  private swapAt = -1e9;
   /** The names of the last sounds played, for tests. */
   private heard: string[] = [];
   private enemySprites = new Map<number, EnemySprite>();
@@ -408,7 +459,17 @@ export class StackStrikeScene extends Phaser.Scene {
     super("stackstrike");
     this.touch = options.touch;
     this.progress = loadProgress();
-    this.sim = this.newRun();
+    this.net = options.net ?? null;
+    if (this.net) {
+      this.localPlayer = this.net.localPlayer;
+      const first = this.net.role.kind === "host" ? this.net.role.host.state : this.net.role.guest.state;
+      if (!first) throw new Error("A party screen needs a run to draw");
+      this.sim = first;
+      this.picture = { older: null, newer: first, at: performance.now(), gap: 1000 / 15 };
+    } else {
+      this.sim = this.newRun();
+    }
+    this.lastStatus = this.sim.status;
   }
 
   /** A fresh run: a pistol, no points and every window boarded. */
@@ -449,13 +510,6 @@ export class StackStrikeScene extends Phaser.Scene {
     this.fx = this.add.graphics().setDepth(DEPTH.effects);
     this.worldLayer.add([this.world, this.shadowGfx, this.fx]);
     this.buildWorld();
-    // The first draw of the first frame needs these to exist; they are placed every frame.
-    this.playerSprite = this.add.image(0, 0, `sheet-${SURVIVOR}`, 0).setOrigin(BODY_ORIGIN.x, BODY_ORIGIN.y);
-    this.playerGun = this.add.image(0, 0, "gun-pistol");
-    this.worldLayer.add([this.playerSprite, this.playerGun]);
-    this.playerArms = new PlayerArms(this, this.worldLayer);
-    this.playerHead = this.add.image(0, 0, `sheet-${SURVIVOR}`, 0).setOrigin(BODY_ORIGIN.x, BODY_ORIGIN.y).setVisible(false);
-    this.worldLayer.add(this.playerHead);
     const flash = this.add.image(0, 0, "flash-small-0");
     this.worldLayer.add(flash);
     this.gunFx = new GunFx(this, flash, (speed, kind) => {
@@ -463,7 +517,7 @@ export class StackStrikeScene extends Phaser.Scene {
     }, {
       lowQuality: () => this.lowQuality,
       reducedMotion: () => typeof window !== "undefined" && Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches),
-      holder: () => ({ pos: this.sim.player.pos, aim: this.sim.player.aim, weaponId: currentWeapon(this.sim).id, reloading: this.sim.player.reloadLeft > 0, reloadDuration: currentWeapon(this.sim).reloadDuration }),
+      holder: () => ({ pos: this.me.pos, aim: this.me.aim, weaponId: currentWeapon(this.me).id, reloading: this.me.reloadLeft > 0, reloadDuration: currentWeapon(this.me).reloadDuration }),
     });
     const fxOptions = {
       lowQuality: () => this.lowQuality,
@@ -559,7 +613,8 @@ export class StackStrikeScene extends Phaser.Scene {
     this.audio = new StackStrikeAudio(this);
     this.audio.setMuted(this.muted);
     this.audio.startMusic();
-    this.lastWeapon = this.sim.player.weaponIndex;
+    this.lastWeapon = this.me.weaponIndex;
+    this.joinParty();
 
     if (process.env.NODE_ENV !== "production") {
       (window as unknown as { __stackstrike?: unknown }).__stackstrike = {
@@ -596,6 +651,10 @@ export class StackStrikeScene extends Phaser.Scene {
     if (paused) {
       this.moveStick = null;
       this.fireTouch = null;
+      // The run goes on for the others: nobody should keep walking or shooting while this screen is paused.
+      const role = this.net?.role;
+      if (role?.kind === "host") role.host.setLocalInput(NO_INPUT);
+      else if (role?.kind === "guest") role.guest.setInput(NO_INPUT);
     }
   }
 
@@ -683,6 +742,8 @@ export class StackStrikeScene extends Phaser.Scene {
 
   /** Pauses or resumes from inside the game. Draws the paused screen once, since frames stop while it is up. */
   private setManualPause(on: boolean): void {
+    // The world cannot be stopped for one person while others are in it.
+    if (this.net && on) return;
     if (this.manualPause === on) return;
     this.manualPause = on;
     this.audio?.setPaused(on || this.paused);
@@ -712,7 +773,7 @@ export class StackStrikeScene extends Phaser.Scene {
 
   /** Where the player is on screen, in CSS pixels. A touch aims from here. For tests. */
   playerScreenCentre(): Point {
-    const at = this.worldToScreen(this.sim.player.pos.x, this.sim.player.pos.y);
+    const at = this.worldToScreen(this.me.pos.x, this.me.pos.y);
     return { x: at.x / this.layoutNow.u, y: at.y / this.layoutNow.u };
   }
 
@@ -730,27 +791,14 @@ export class StackStrikeScene extends Phaser.Scene {
       ripples.tilePositionX += (flow.x * 1.7 * frame + 5 * frame) / WATER_SCALE;
       ripples.tilePositionY += (flow.y * 1.7 * frame) / WATER_SCALE;
     }
-    while (this.accumulator >= STEP_SECONDS) {
-      this.accumulator -= STEP_SECONDS;
-      const input = this.readInput();
-      this.reloadQueued = false;
-      this.meleeQueued = false;
-      this.grenadeQueued = false;
-      this.useQueued = false;
-      this.selectQueued = null;
-      const before = this.sim.status;
-      step(this.sim, input);
-      this.trackMotion();
-      for (const event of this.sim.events) {
-        if (event.type === "shot") shotFired(this.trigger);
-        this.react(event);
-        this.hear(this.cueContext(), event);
-      }
-      if (before === "playing" && this.sim.status !== "playing") {
-        this.diedAt = this.time.now;
-        this.result = applyRun(this.progress, this.sim);
-        this.progress = this.result.progress;
-        saveProgress(this.progress);
+    if (this.net) {
+      this.accumulator = 0;
+      this.playParty(frame);
+    } else {
+      while (this.accumulator >= STEP_SECONDS) {
+        this.accumulator -= STEP_SECONDS;
+        step(this.sim, [this.takeInput()]);
+        this.stepDone(this.sim.events, STEP_SECONDS);
       }
     }
 
@@ -763,8 +811,8 @@ export class StackStrikeScene extends Phaser.Scene {
     this.personFx.update(frame, this.sim.enemies);
     this.gunFx.update(frame);
     this.updateCamera(frame);
-    this.sensed = sensedEnemies(this.sim.player.pos, this.sim.enemies.filter((enemy) => !isSleepingGuardian(enemy)));
-    this.nearby = this.sim.status === "playing" ? interactionFor(this.sim) : null;
+    this.sensed = sensedEnemies(this.me.pos, this.sim.enemies.filter((enemy) => !isSleepingGuardian(enemy)));
+    this.nearby = this.sim.status === "playing" ? interactionFor(this.sim, this.me) : null;
     this.updatePopups(frame);
     this.updateRoofs(frame);
     this.drawBarricades();
@@ -778,22 +826,220 @@ export class StackStrikeScene extends Phaser.Scene {
       this.drawNight();
       this.nightStale = false;
     }
+    if (this.sim.players.length > 1 && this.sim.status === "playing" && isDown(this.me)) {
+      this.banner = { text: this.me.out ? "YOU BLED OUT\nBACK NEXT ROUND" : `YOU'RE DOWN\nBLEEDING OUT IN ${Math.ceil(this.me.bleedLeft)}`, left: 0.2, size: 22 };
+    }
     this.drawHud();
     if (this.banner.left > 0) this.banner.left -= frame;
     if (this.reading.left > 0) this.reading.left -= frame;
   }
 
+  /** What the person is doing this frame. The one-press buttons are used up by reading them. */
+  private takeInput(): PlayerInput {
+    const input = this.readInput();
+    this.reloadQueued = false;
+    this.meleeQueued = false;
+    this.grenadeQueued = false;
+    this.useQueued = false;
+    this.selectQueued = null;
+    return input;
+  }
+
+  /** After a step, or after a picture from the host: the sights and sounds of what happened, and the end of the run. */
+  private stepDone(events: readonly SimEvent[], dt: number): void {
+    this.trackMotion(dt);
+    const now = this.time.now;
+    this.guessedShots = this.guessedShots.filter((at) => now - at < GUESS_LIFE_MS);
+    // Nobody is looking at a hidden tab: there is nothing to show or play, only the run to keep going.
+    for (const event of document.hidden ? [] : events) {
+      if (event.type === "shot" && event.player === this.localPlayer) {
+        // Already shown when the trigger went down; the host is only confirming it.
+        if (this.net?.role.kind === "guest" && this.guessedShots.length > 0) {
+          this.guessedShots.shift();
+          continue;
+        }
+        shotFired(this.trigger);
+      }
+      this.react(event);
+      this.hear(this.cueContext(this.playerOf(event)), event);
+    }
+    if (this.lastStatus === "playing" && this.sim.status !== "playing") {
+      this.diedAt = this.time.now;
+      this.result = applyRun(this.progress, this.sim);
+      this.progress = this.result.progress;
+      saveProgress(this.progress);
+      if (this.net) this.options.onRunEnd?.();
+    }
+    this.lastStatus = this.sim.status;
+  }
+
+  /** The player an event is about, or this screen's own when it is not about anyone. */
+  private playerOf(event: SimEvent): PlayerState {
+    const who = "player" in event ? event.player : "by" in event ? event.by : undefined;
+    return (typeof who === "number" ? this.sim.players[who] : undefined) ?? this.me;
+  }
+
+  private nameOf(id: number): string {
+    return (this.net?.names[id] ?? `Player ${id + 1}`).toUpperCase();
+  }
+
+  /** Runs `undo` when the scene is shut down or the whole game is destroyed, whichever comes, and only once. */
+  private whenGone(undo: () => void): void {
+    let done = false;
+    const once = () => {
+      if (done) return;
+      done = true;
+      undo();
+    };
+    this.events.once("shutdown", once);
+    this.events.once("destroy", once);
+  }
+
+  /** Listens to the host (a guest) or to every step the host takes (the host). */
+  private joinParty(): void {
+    const net = this.net;
+    if (!net) return;
+    this.keepAwake();
+    if (net.role.kind === "host") {
+      const host = net.role.host;
+      const off = host.onStep(() => this.stepDone(this.sim.events, STEP_SECONDS));
+      this.whenGone(off);
+      this.keepRunning(host);
+      return;
+    }
+    const off = net.role.guest.onState((state) => {
+      const now = performance.now();
+      this.picture = { older: this.picture.newer, newer: state, at: now, gap: Math.max(30, Math.min(250, now - this.picture.at)) };
+      this.incoming.push(state);
+      if (this.incoming.length > 8) this.incoming.shift();
+    });
+    this.whenGone(off);
+  }
+
+  /**
+   * A browser slows a hidden tab to a crawl, and the host's tab is where the game runs. A timer in a worker is
+   * not slowed, so it keeps the run going while the host looks at another tab. The frame loop and the timer both
+   * report the time, and each covers only what the other has not.
+   */
+  private keepRunning(host: HostSession): void {
+    let worker: Worker | null = null;
+    let url: string | null = null;
+    try {
+      url = URL.createObjectURL(new Blob(["setInterval(() => postMessage(0), 33);"], { type: "text/javascript" }));
+      worker = new Worker(url);
+      worker.onmessage = () => host.tickTo(performance.now());
+    } catch {
+      // No workers (or the page forbids them): the run then only moves while this tab is showing.
+    }
+    // Nobody is at the controls of a tab that is hidden: let go of whatever was held.
+    const onHidden = () => {
+      if (document.hidden) host.setLocalInput(NO_INPUT);
+    };
+    document.addEventListener("visibilitychange", onHidden);
+    this.whenGone(() => {
+      document.removeEventListener("visibilitychange", onHidden);
+      worker?.terminate();
+      if (url) URL.revokeObjectURL(url);
+    });
+  }
+
+  /** Keeps a phone's screen from going to sleep in the middle of a run. */
+  private keepAwake(): void {
+    type Lock = { release: () => Promise<void> };
+    const wake = (navigator as Navigator & { wakeLock?: { request: (type: "screen") => Promise<Lock> } }).wakeLock;
+    if (!wake) return;
+    let lock: Lock | null = null;
+    const ask = () => {
+      if (document.hidden) return;
+      void wake.request("screen").then((got) => (lock = got), () => {});
+    };
+    ask();
+    document.addEventListener("visibilitychange", ask);
+    this.whenGone(() => {
+      document.removeEventListener("visibilitychange", ask);
+      void (lock as Lock | null)?.release().catch(() => {});
+    });
+  }
+
+  /** One frame of a shared run: send what this person is doing, then show what the host says happened. */
+  private playParty(frame: number): void {
+    const net = this.net;
+    if (!net) return;
+    if (net.role.kind === "host") {
+      net.role.host.setLocalInput(this.takeInput());
+      net.role.host.tickTo(performance.now());
+      return;
+    }
+    const guest = net.role.guest;
+    const input = this.takeInput();
+    guest.setInput(input);
+    guest.tick();
+    const { older, newer, at, gap } = this.picture;
+    // Pictures come in a few at a time: play what happened in each, in order, against the picture it came with.
+    const waiting = this.incoming.splice(0);
+    for (const state of waiting) {
+      this.sim = state;
+      this.stepDone(state.events, gap / 1000);
+    }
+    if (!newer) return;
+    this.sim = blendStates(older ?? newer, newer, (performance.now() - at) / gap);
+    this.predictSelf(input, frame, newer);
+    this.guessShot(input);
+  }
+
+  /** When the trigger goes down on a gun that can fire, the flash and the sound come now, not a round trip later. */
+  private guessShot(input: PlayerInput): void {
+    const me = this.me;
+    const now = this.time.now;
+    if (!input.fire || this.sim.status !== "playing" || isDown(me) || me.reloadLeft > 0 || me.ammo[me.weaponIndex] <= 0 || now < this.nextGuessAt) return;
+    const weapon = currentWeapon(me);
+    this.nextGuessAt = now + 1000 / weapon.fireRate;
+    this.guessedShots.push(now);
+    shotFired(this.trigger);
+    const event: SimEvent = { type: "shot", from: "player", player: this.localPlayer, pos: muzzleAt(me.pos, me.aim, weapon.id) };
+    this.react(event);
+    this.hear(this.cueContext(me), event);
+  }
+
+  /** Moves this guest's own player by its own input now, and pulls it toward where the host says it is. */
+  private predictSelf(input: PlayerInput, frame: number, host: SimState): void {
+    const me = this.sim.players[this.localPlayer];
+    const said = host.players[this.localPlayer];
+    if (!me || !said || isDown(said) || this.sim.status !== "playing") {
+      this.predicted = null;
+      return;
+    }
+    // After a portal, a respawn or a long stall the host's word wins outright.
+    if (!this.predicted || Math.hypot(said.pos.x - this.predicted.x, said.pos.y - this.predicted.y) > PREDICTION_SNAP) this.predicted = { x: said.pos.x, y: said.pos.y };
+    let mx = input.move.x;
+    let my = input.move.y;
+    const length = Math.hypot(mx, my);
+    if (length > 1) {
+      mx /= length;
+      my /= length;
+    }
+    this.predicted.x += mx * me.moveSpeed * frame;
+    this.predicted.y += my * me.moveSpeed * frame;
+    resolveCircleAgainstWalls(this.predicted, me.radius, this.sim.walls);
+    const pull = Math.min(1, PREDICTION_PULL * frame);
+    this.predicted.x += (said.pos.x - this.predicted.x) * pull;
+    this.predicted.y += (said.pos.y - this.predicted.y) * pull;
+    me.pos = { x: this.predicted.x, y: this.predicted.y };
+    me.aim = input.aim;
+    me.moving = length > 0.1;
+  }
+
   /* ----------------------------------------------------------------- sound */
 
-  private cueContext(): CueContext {
-    const { player } = this.sim;
-    const held = currentWeapon(this.sim);
+  private cueContext(owner: PlayerState = this.me): CueContext {
+    const listener = this.me;
+    const held = currentWeapon(owner);
     return {
       weaponId: held.id,
       shot: held.tier > 0 || held.special ? { rate: held.look.shotRate, volume: held.look.shotVolume } : undefined,
-      ammo: { left: player.ammo[player.weaponIndex], size: held.magazineSize },
-      listener: player.pos,
-      blocked: (point) => !lineOfSight(player.pos, point, this.sim.walls),
+      ammo: { left: owner.ammo[owner.weaponIndex], size: held.magazineSize },
+      listener: listener.pos,
+      blocked: (point) => !lineOfSight(listener.pos, point, this.sim.walls),
       roll: Math.random,
     };
   }
@@ -811,7 +1057,8 @@ export class StackStrikeScene extends Phaser.Scene {
 
   /** Footsteps, the weapon swap click and the music, once per frame. */
   private updateAudio(frame: number): void {
-    const { player, enemies, status } = this.sim;
+    const { enemies, status } = this.sim;
+    const player = this.me;
     const playing = status === "playing";
     const ctx = this.cueContext();
 
@@ -823,8 +1070,7 @@ export class StackStrikeScene extends Phaser.Scene {
 
     if (player.weaponIndex !== this.lastWeapon) {
       this.lastWeapon = player.weaponIndex;
-      this.swapAt = this.time.now;
-      if (playing) this.playCues(drawCues(currentWeapon(this.sim).id));
+      if (playing) this.playCues(drawCues(currentWeapon(this.me).id));
     }
 
     this.audio.update(frame, {
@@ -875,7 +1121,7 @@ export class StackStrikeScene extends Phaser.Scene {
         else if (this.pauseView === "menu") this.setManualPause(false);
         return;
       }
-      if (this.sim.status === "playing" && Math.hypot(pointer.x - this.layoutNow.pauseHome.x, pointer.y - this.layoutNow.pauseHome.y) <= PAUSE_RADIUS * this.layoutNow.u) {
+      if (!this.net && this.sim.status === "playing" && Math.hypot(pointer.x - this.layoutNow.pauseHome.x, pointer.y - this.layoutNow.pauseHome.y) <= PAUSE_RADIUS * this.layoutNow.u) {
         this.setManualPause(true);
         return;
       }
@@ -986,7 +1232,7 @@ export class StackStrikeScene extends Phaser.Scene {
     let move = { x: key("D") + key("RIGHT") - key("A") - key("LEFT"), y: key("S") + key("DOWN") - key("W") - key("UP") };
     if (this.moveStick) move = stickMove(this.padVector(this.moveStick));
 
-    const player = this.sim.player;
+    const player = this.me;
     let held = this.fireTapped;
     this.fireTapped = false;
 
@@ -1000,7 +1246,7 @@ export class StackStrikeScene extends Phaser.Scene {
       held = held || pointer.leftButtonDown();
     }
 
-    const fire = readTrigger(this.trigger, held, currentWeapon(this.sim).automatic, STEP_SECONDS);
+    const fire = readTrigger(this.trigger, held, currentWeapon(this.me).automatic, STEP_SECONDS);
     return {
       move,
       aim: this.aimAngle,
@@ -1018,7 +1264,8 @@ export class StackStrikeScene extends Phaser.Scene {
    * otherwise at the spot it is touching.
    */
   private aimFromTouch(touch: FireTouch): void {
-    const { player, walls } = this.sim;
+    const { walls } = this.sim;
+    const player = this.me;
     const { u } = this.layoutNow;
     const thumb = { x: touch.x, y: touch.y };
     const targets = this.targets();
@@ -1026,7 +1273,7 @@ export class StackStrikeScene extends Phaser.Scene {
     touch.lock = updateLock(touch.lock, thumb, over, targets, (target) => lineOfSight(player.pos, target.pos, walls), LOCK_BREAK * u);
     const locked = touch.lock ? targets.find((target) => target.id === touch.lock?.id) : undefined;
     if (locked) {
-      const at = leadPoint(player.pos, locked, currentWeapon(this.sim).projectileSpeed);
+      const at = leadPoint(player.pos, locked, currentWeapon(this.me).projectileSpeed);
       this.aimAngle = Math.atan2(at.y - player.pos.y, at.x - player.pos.x);
       return;
     }
@@ -1044,7 +1291,7 @@ export class StackStrikeScene extends Phaser.Scene {
   }
 
   /** After a step: how far each zombie moved, as a speed, kept smooth. Zombies that are gone are forgotten. */
-  private trackMotion(): void {
+  private trackMotion(dt: number = STEP_SECONDS): void {
     const live = new Set<number>();
     for (const enemy of this.sim.enemies) {
       live.add(enemy.id);
@@ -1053,8 +1300,8 @@ export class StackStrikeScene extends Phaser.Scene {
         this.motion.set(enemy.id, { x: enemy.pos.x, y: enemy.pos.y, vx: 0, vy: 0 });
         continue;
       }
-      const vx = (enemy.pos.x - before.x) / STEP_SECONDS;
-      const vy = (enemy.pos.y - before.y) / STEP_SECONDS;
+      const vx = (enemy.pos.x - before.x) / dt;
+      const vy = (enemy.pos.y - before.y) / dt;
       before.vx += (vx - before.vx) * VELOCITY_BLEND;
       before.vy += (vy - before.vy) * VELOCITY_BLEND;
       before.x = enemy.pos.x;
@@ -1064,8 +1311,8 @@ export class StackStrikeScene extends Phaser.Scene {
   }
 
   private cycleWeapon(direction: number): void {
-    const count = this.sim.player.weaponIds.length;
-    this.selectQueued = (this.sim.player.weaponIndex + direction + count) % count;
+    const count = this.me.weaponIds.length;
+    this.selectQueued = (this.me.weaponIndex + direction + count) % count;
   }
 
   /** The button under a touch, preferring the nearest when two are close. */
@@ -1075,8 +1322,8 @@ export class StackStrikeScene extends Phaser.Scene {
     let best: ButtonName | null = null;
     let bestDistance = Infinity;
     for (const name of BUTTON_NAMES) {
-      if (name === "swap" && this.sim.player.weaponIds.length < 2) continue;
-      if (name === "grenade" && this.sim.player.grenades <= 0) continue;
+      if (name === "swap" && this.me.weaponIds.length < 2) continue;
+      if (name === "grenade" && this.me.grenades <= 0) continue;
       const dist = Math.hypot(x - buttons[name].x, y - buttons[name].y);
       if (dist <= reach && dist < bestDistance) {
         best = name;
@@ -1087,14 +1334,17 @@ export class StackStrikeScene extends Phaser.Scene {
   }
 
   private restart(): void {
+    // A shared run ends for everyone; a new one starts from the lobby.
+    if (this.net) return;
     this.sim = this.newRun();
+    this.lastStatus = "playing";
     for (const sprite of this.enemySprites.values()) sprite.body.destroy();
     this.enemySprites.clear();
     for (const corpse of this.corpses) corpse.image.destroy();
     this.corpses = [];
     for (const g of this.barrelGfx.values()) g.destroy();
     this.barrelGfx.clear();
-    this.strideAt = null;
+    for (const rig of this.rigs.values()) rig.strideAt = null;
     this.result = null;
     this.medalsSeen = new Set(this.progress.medals);
     this.runMedals = [];
@@ -1104,7 +1354,7 @@ export class StackStrikeScene extends Phaser.Scene {
     this.groaner.reset();
     this.playerSteps.reset();
     this.lastPlayerPos = null;
-    this.lastWeapon = this.sim.player.weaponIndex;
+    this.lastWeapon = this.me.weaponIndex;
     this.aimAngle = 0;
     this.fireTouch = null;
     this.fireTapped = false;
@@ -1128,7 +1378,7 @@ export class StackStrikeScene extends Phaser.Scene {
     this.accumulator = 0;
     this.banner.left = 0;
     this.reading.left = 0;
-    this.cam = { x: this.sim.player.pos.x, y: this.sim.player.pos.y };
+    this.cam = { x: this.me.pos.x, y: this.me.pos.y };
   }
 
   /* ------------------------------------------------------------------ camera */
@@ -1150,7 +1400,9 @@ export class StackStrikeScene extends Phaser.Scene {
   }
 
   private updateCamera(frame: number): void {
-    const target = this.clampCamera(this.sim.player.pos.x, this.sim.player.pos.y);
+    // Down or sitting out, the camera follows whoever is still up.
+    const watching = isDown(this.me) ? livePlayers(this.sim)[0] ?? this.me : this.me;
+    const target = this.clampCamera(watching.pos.x, watching.pos.y);
     const blend = Math.min(1, CAMERA_FOLLOW_RATE * frame);
     this.cam.x += (target.x - this.cam.x) * blend;
     this.cam.y += (target.y - this.cam.y) * blend;
@@ -1176,9 +1428,10 @@ export class StackStrikeScene extends Phaser.Scene {
     switch (event.type) {
       case "shot":
         this.burst(event.pos.x, event.pos.y, 3, 0xffe066, 60, 0.08);
+        if (event.player !== this.localPlayer) break;
         this.gunFx.shot();
         // A phone's thumb feels the pistol and the shotgun, not every round of a spray.
-        this.buzz(currentWeapon(this.sim).id === "shotgun" ? 30 : currentWeapon(this.sim).id === "pistol" ? 14 : 0);
+        this.buzz(currentWeapon(this.me).id === "shotgun" ? 30 : currentWeapon(this.me).id === "pistol" ? 14 : 0);
         break;
       case "hit":
         if (event.target === "enemy") this.markHit(event.pos, event.precision ? 0xffd34d : 0xffffff, event.precision ? 7 : 5, 0.14);
@@ -1191,13 +1444,13 @@ export class StackStrikeScene extends Phaser.Scene {
           if (event.precision) this.burst(event.pos.x, event.pos.y, 3, 0xffd34d, 120, 0.18);
         } else if (event.target === "player") {
           // Whatever hit the player throws them back the way the blow was going, with blood along it.
-          const at = this.sim.player.pos;
-          this.personFx.hurt(at, event.pos);
+          const at = (this.sim.players[event.player ?? this.localPlayer] ?? this.me).pos;
+          if (event.player === undefined || event.player === this.localPlayer) this.personFx.hurt(at, event.pos);
           this.sprayAt({ x: at.x, y: at.y }, Math.atan2(at.y - event.pos.y, at.x - event.pos.x), 9, 0xc01820, 200, 0.35);
         } else {
           this.burst(event.pos.x, event.pos.y, event.precision ? 8 : 5, event.precision ? 0xffd34d : 0xc8ffb8, event.precision ? 170 : 120, 0.25);
         }
-        if (event.target === "player") {
+        if (event.target === "player" && (event.player === undefined || event.player === this.localPlayer)) {
           this.cameras.main.shake(90, 0.004);
           this.buzz(28);
         }
@@ -1207,7 +1460,7 @@ export class StackStrikeScene extends Phaser.Scene {
         break;
       case "melee":
         // The blade is drawn sweeping across by PersonFx. Sparks and a thump if it landed.
-        this.personFx.knife();
+        if (event.player === this.localPlayer) this.personFx.knife();
         if (event.hit) {
           this.burst(event.pos.x + Math.cos(event.aim) * 26, event.pos.y + Math.sin(event.aim) * 26, 9, 0xe8eef7, 140, 0.18);
           this.cameras.main.shake(60, 0.003);
@@ -1230,7 +1483,7 @@ export class StackStrikeScene extends Phaser.Scene {
           this.addSplat(event.pos.x, event.pos.y, def.radius * 1.2, color, 0.3, 7);
         }
         this.dropCorpse(event.id, event.defId, event.pos, event.angle);
-        if (event.points > 0) this.popup(event.pos, `+${event.points}`, event.points > def.score ? "#ffe9a8" : "#d9ffcf", 14);
+        if (event.points > 0 && (event.by === null || event.by === this.localPlayer)) this.popup(event.pos, `+${event.points}`, event.points > def.score ? "#ffe9a8" : "#d9ffcf", 14);
         break;
       }
       case "barrel":
@@ -1281,6 +1534,7 @@ export class StackStrikeScene extends Phaser.Scene {
         if (event.kind === "gone") this.cameras.main.shake(100, 0.004);
         break;
       case "buy":
+        if (event.player !== this.localPlayer) break;
         this.hint = { text: event.what === "door" ? "DOOR OPENED" : event.what === "gun" ? "NEW GUN" : event.what === "grenade" ? "FRAG" : "AMMO", left: 1.4 };
         this.buzz(25);
         break;
@@ -1300,6 +1554,7 @@ export class StackStrikeScene extends Phaser.Scene {
         this.buzz(30);
         break;
       case "boxtake":
+        if (event.player !== this.localPlayer) break;
         if (event.taken) {
           this.burst(event.pos.x, event.pos.y - 40, 40, 0xb583ff, 360, 0.7);
           this.hint = { text: `${event.name.toUpperCase()} TAKEN`, left: 1.8 };
@@ -1309,6 +1564,7 @@ export class StackStrikeScene extends Phaser.Scene {
         this.burst(event.pos.x, event.pos.y, 14, 0xc9f4ff, 280, 0.5);
         break;
       case "pack":
+        if (event.player !== this.localPlayer) break;
         this.burst(event.pos.x, event.pos.y, 40, 0xb583ff, 380, 0.7);
         this.cameras.main.flash(160, 190, 150, 255);
         this.hint = { text: `${event.name.toUpperCase()}`, left: 2.2 };
@@ -1388,12 +1644,17 @@ export class StackStrikeScene extends Phaser.Scene {
         this.buzz(260);
         break;
       case "perk":
+        if (event.player !== this.localPlayer) {
+          this.burst(event.pos.x, event.pos.y, 14, PERKS[event.perk].color, 160, 0.4);
+          break;
+        }
         this.burst(event.pos.x, event.pos.y, 28, PERKS[event.perk].color, 300, 0.6);
         this.hint = { text: event.name.toUpperCase(), left: 2.2 };
         this.buzz(50);
         break;
       case "denied":
-        this.hint = { text: event.reason === "power" ? "NEEDS POWER" : event.reason === "fuses" ? "NEEDS ALL THE FUSES" : "NOT ENOUGH POINTS", left: 1.4 };
+        if (event.player !== this.localPlayer) break;
+        this.hint = { text: event.reason === "power" ? "NEEDS POWER" : event.reason === "fuses" ? "NEEDS ALL THE FUSES" : event.reason === "owner" ? "NOT YOUR GUN" : "NOT ENOUGH POINTS", left: 1.4 };
         break;
       case "maxammo":
         this.hint = { text: "MAX AMMO", left: 1.8 };
@@ -1412,7 +1673,22 @@ export class StackStrikeScene extends Phaser.Scene {
         this.buzz(220);
         break;
       case "reload":
-        this.gunFx.reload();
+        if (event.player === this.localPlayer) this.gunFx.reload();
+        break;
+      case "down":
+        if (this.sim.players.length > 1) this.hint = { text: event.player === this.localPlayer ? "YOU'RE DOWN" : `${this.nameOf(event.player)} IS DOWN`, left: 2 };
+        if (event.player === this.localPlayer) this.buzz(120);
+        break;
+      case "revive":
+        this.hint = { text: event.target === this.localPlayer ? "YOU'RE BACK UP" : `${this.nameOf(event.target)} IS BACK UP`, left: 2 };
+        this.burst(event.pos.x, event.pos.y, 20, 0x7dff3c, 180, 0.5);
+        break;
+      case "bleedout":
+        this.hint = { text: event.player === this.localPlayer ? "YOU BLED OUT" : `${this.nameOf(event.player)} BLED OUT`, left: 2.2 };
+        break;
+      case "respawn":
+        this.hint = { text: event.player === this.localPlayer ? "YOU'RE BACK" : `${this.nameOf(event.player)} IS BACK`, left: 2 };
+        this.burst(event.pos.x, event.pos.y, 20, 0xffffff, 160, 0.5);
         break;
     }
   }
@@ -1914,7 +2190,7 @@ export class StackStrikeScene extends Phaser.Scene {
     const live = this.sim.power;
     for (const machine of arena.perks ?? []) {
       const here = roomOpen(this.sim, machine.room);
-      const owned = this.sim.player.perks.includes(machine.perk);
+      const owned = this.me.perks.includes(machine.perk);
       this.priceTags.find((entry) => entry.id === machine.id)?.text.setVisible(here);
       const perk = PERKS[machine.perk];
       const tag = this.priceTags.find((entry) => entry.id === `${machine.id}-price`)?.text;
@@ -1960,7 +2236,7 @@ export class StackStrikeScene extends Phaser.Scene {
 
   /** The pictures that are tall enough to hide someone go see-through while anyone stands behind them. */
   private updateRoofs(frame: number): void {
-    const behind = [this.sim.player.pos, ...this.sim.enemies.map((enemy) => enemy.pos)];
+    const behind = [this.me.pos, ...this.sim.enemies.map((enemy) => enemy.pos)];
     for (const roof of this.roofs) {
       const { x, y, w } = roof.box;
       const hiding = behind.some((at) => at.x > x - 12 && at.x < x + w + 12 && at.y - 34 > y && at.y + FEET < roof.base + 2);
@@ -2081,7 +2357,8 @@ export class StackStrikeScene extends Phaser.Scene {
 
   private drawWorld(): void {
     const g = this.world;
-    const { projectiles, player } = this.sim;
+    const { projectiles } = this.sim;
+    const player = this.me;
     g.clear();
 
     for (const list of [this.splats, this.drops]) {
@@ -2107,7 +2384,7 @@ export class StackStrikeScene extends Phaser.Scene {
       fx.strokeCircle(player.pos.x, player.pos.y + 6, player.radius + 11);
     }
 
-    const pellets = currentWeapon(this.sim).pellets > 1;
+    const pellets = currentWeapon(this.me).pellets > 1;
     for (const shot of projectiles) this.drawShot(fx, shot, pellets);
     this.drawGrenades(fx);
     this.drawSpits(fx);
@@ -2172,13 +2449,15 @@ export class StackStrikeScene extends Phaser.Scene {
       }
     }
     this.bossFx.drawOver(fx, this.sim.enemies, enemyDef);
-    this.personFx.drawOver(fx, this.sim.enemies, enemyDef, this.sim.player);
+    this.personFx.drawOver(fx, this.sim.enemies, enemyDef, this.sim.players);
+    this.drawTeam(fx);
   }
 
   /** The power-ups on the ground, each in its own colour with a ring for how long it has left. */
   /** The night: a sheet over the screen with a soft hole for every light: the player's, the lamps still on, and a glow on everything there is to use. */
   private drawNight(): void {
-    const { arena, player } = this.sim;
+    const { arena } = this.sim;
+    const player = this.me;
     const { width, height } = this.layoutNow;
     const now = this.time.now;
     const ctx = this.night.getContext();
@@ -2368,69 +2647,13 @@ export class StackStrikeScene extends Phaser.Scene {
    * is a small drawing held in the hands, turned to the exact aim.
    */
   private syncPeople(): void {
-    const { player, enemies } = this.sim;
+    const { enemies } = this.sim;
+    const player = this.me;
     const shadows = this.shadowGfx;
     shadows.clear();
     shadows.fillStyle(0x000000, 0.3);
 
-    const stepX = this.strideAt ? player.pos.x - this.strideAt.x : 0;
-    const stepY = this.strideAt ? player.pos.y - this.strideAt.y : 0;
-    const moved = Math.hypot(stepX, stepY);
-    this.strideAt = { x: player.pos.x, y: player.pos.y };
-    const walkedBefore = this.playerWalked;
-    this.playerWalked += moved;
-    // Dust off a boot on each step.
-    if (moved > 0.2 && stridesCrossed(walkedBefore, this.playerWalked, STRIDE_PER_FRAME) > 0) this.personFx.footDust({ x: player.pos.x, y: player.pos.y + FEET - 2 }, Math.atan2(stepY, stepX));
-    const look = this.personFx.playerLook(player, this.playerWalked);
-    const depth = player.pos.y + FEET;
-    this.playerSprite
-      .setFrame(frameFor(facingFor(player.aim), this.playerWalked, player.moving))
-      .setPosition(player.pos.x + look.dx, player.pos.y + look.dy)
-      .setScale(PEOPLE_SCALE * look.x, PEOPLE_SCALE * look.y)
-      .setRotation(look.tilt)
-      .setDepth(depth);
-    if (player.hurt > 0) this.playerSprite.setTintFill(0xff8080);
-    else this.playerSprite.clearTint();
-    // Facing away, the head is drawn again over the arms.
-    const headOver = gunHidden(player.aim);
-    this.playerHead.setVisible(headOver);
-    if (headOver) {
-      this.playerHead
-        .setFrame(this.playerSprite.frame.name)
-        .setCrop(0, 0, FRAME, HEAD_ROWS)
-        .setPosition(this.playerSprite.x, this.playerSprite.y)
-        .setScale(this.playerSprite.scaleX, this.playerSprite.scaleY)
-        .setRotation(this.playerSprite.rotation)
-        .setDepth(depth + 0.4);
-      if (player.hurt > 0) this.playerHead.setTintFill(0xff8080);
-      else this.playerHead.clearTint();
-    }
-    shadows.fillEllipse(player.pos.x, player.pos.y + FEET - 2, 30, 11);
-
-    const gunId = GUN_ART[this.currentGunId()] ? this.currentGunId() : "smg";
-    const art = GUN_ART[gunId];
-    const weapon = currentWeapon(this.sim);
-    const pose = holdPose({ weaponId: gunId, sinceShot: player.sinceShot, reloadLeft: player.reloadLeft, reloadDuration: weapon.reloadDuration, sinceSwap: (this.time.now - this.swapAt) / 1000 });
-    // The hand moves with the pose: pulled back along the aim by a kick, lowered by a reload.
-    const knifeOut = player.meleeSwing > 0;
-    const { hand, rotation, arms } = holdAt(player.aim, gunId, pose, knifeOut);
-    const shown = gunProjection(rotation);
-    this.playerGun
-      .setTexture(`gun-${gunId}`)
-      .setOrigin(art.grip.x / art.w, art.grip.y / art.h)
-      .setPosition(player.pos.x + look.dx + hand.x, player.pos.y + look.dy + hand.y)
-      .setRotation(shown.angle)
-      .setScale(GUN_SCALE * shown.length, GUN_SCALE)
-      .setFlipY(Math.cos(player.aim) < 0)
-      .setDepth(gunHidden(player.aim) ? depth - 0.3 : depth + 0.5);
-    const gunTint = currentWeapon(this.sim).look.tint;
-    this.gunFx.place({ x: player.pos.x + look.dx + hand.x, y: player.pos.y + look.dy + hand.y }, rotation, Math.cos(player.aim) < 0, gunId);
-    if (player.hurt > 0) this.playerGun.setTintFill(0xff8080);
-    else if (gunTint !== null) this.playerGun.setTint(gunTint);
-    else this.playerGun.clearTint();
-    this.playerArms.place(arms, { x: player.pos.x + look.dx, y: player.pos.y + look.dy }, depth, player.hurt > 0);
-    // The gun is put away for the length of a knife swing, which is drawn in its place.
-    this.playerGun.setVisible(!knifeOut);
+    for (const player of this.sim.players) this.drawRig(this.rigFor(player.id), player, player.id === this.localPlayer);
 
     for (const enemy of enemies) {
       let sprite = this.enemySprites.get(enemy.id);
@@ -2449,7 +2672,7 @@ export class StackStrikeScene extends Phaser.Scene {
       // A hit squashes it for a moment, and the bosses shrug it off.
       const squash = def.boss ? { x: 1, y: 1 } : hitSquash(enemy.hurt, ENEMY_HURT_FLASH);
       const pose = this.bossFx.poseFor(enemy, def);
-      const look = blend(this.personFx.zombieLook(enemy, def, sprite.walked, moving, player.pos), { x: pose.x, y: pose.y, dx: pose.dx, dy: pose.dy, tilt: 0, alpha: 1 });
+      const look = blend(this.personFx.zombieLook(enemy, def, sprite.walked, moving, (nearestPlayer(this.sim, enemy.pos) ?? player).pos), { x: pose.x, y: pose.y, dx: pose.dx, dy: pose.dy, tilt: 0, alpha: 1 });
       sprite.body
         .setFrame(frameFor(facingFor(enemy.facing), sprite.walked, moving))
         .setPosition(enemy.pos.x + look.dx, enemy.pos.y + look.dy)
@@ -2482,8 +2705,147 @@ export class StackStrikeScene extends Phaser.Scene {
     }
   }
 
+  /** The picture of one player, made the first time it is needed. */
+  private rigFor(id: number): Rig {
+    const found = this.rigs.get(id);
+    if (found) return found;
+    const sprite = this.add.image(0, 0, `sheet-${SURVIVOR}`, 0).setOrigin(BODY_ORIGIN.x, BODY_ORIGIN.y);
+    const gun = this.add.image(0, 0, "gun-pistol");
+    const head = this.add.image(0, 0, `sheet-${SURVIVOR}`, 0).setOrigin(BODY_ORIGIN.x, BODY_ORIGIN.y).setVisible(false);
+    const tag = this.add
+      .text(0, 0, "", { fontFamily: HUD_FONT, fontStyle: HUD_WEIGHT, fontSize: "11px", align: "center", color: TEAM_COLORS[id % TEAM_COLORS.length], stroke: INK.stroke, strokeThickness: 3 })
+      .setOrigin(0.5, 1)
+      .setDepth(9000);
+    this.worldLayer.add([sprite, gun, head, tag]);
+    const rig: Rig = { sprite, gun, arms: new PlayerArms(this, this.worldLayer), head, tag, strideAt: null, walked: 0, lastWeapon: this.sim.players[id]?.weaponIndex ?? 0, swapAt: -1e9 };
+    this.rigs.set(id, rig);
+    return rig;
+  }
+
+  /** Puts one player's body, gun and arms where they are. A player who is down lies flat; one who has bled out is not there. */
+  private drawRig(rig: Rig, player: PlayerState, local: boolean): void {
+    const shadows = this.shadowGfx;
+    if (player.out) {
+      for (const part of [rig.sprite, rig.gun, rig.head, rig.tag]) part.setVisible(false);
+      rig.arms.setVisible(false);
+      rig.strideAt = null;
+      return;
+    }
+    const down = isDown(player);
+    rig.sprite.setVisible(true);
+    rig.arms.setVisible(!down);
+
+    const stepX = rig.strideAt ? player.pos.x - rig.strideAt.x : 0;
+    const stepY = rig.strideAt ? player.pos.y - rig.strideAt.y : 0;
+    const moved = Math.hypot(stepX, stepY);
+    rig.strideAt = { x: player.pos.x, y: player.pos.y };
+    const walkedBefore = rig.walked;
+    rig.walked += moved;
+    // Dust off a boot on each step.
+    if (!down && moved > 0.2 && stridesCrossed(walkedBefore, rig.walked, STRIDE_PER_FRAME) > 0) this.personFx.footDust({ x: player.pos.x, y: player.pos.y + FEET - 2 }, Math.atan2(stepY, stepX));
+    const look = this.personFx.playerLook(player, rig.walked, local);
+    const depth = player.pos.y + FEET;
+    // Flat on the ground, face up, head toward the way they were looking.
+    const lying = (Math.cos(player.aim) >= 0 ? -1 : 1) * (Math.PI / 2);
+    rig.sprite
+      .setFrame(frameFor(facingFor(player.aim), rig.walked, player.moving && !down))
+      .setPosition(player.pos.x + (down ? 0 : look.dx), player.pos.y + (down ? 0 : look.dy))
+      .setScale(PEOPLE_SCALE * (down ? 1 : look.x), PEOPLE_SCALE * (down ? 1 : look.y))
+      .setRotation(down ? lying : look.tilt)
+      .setAlpha(down ? 0.85 : 1)
+      .setDepth(down ? player.pos.y : depth);
+    if (player.hurt > 0) rig.sprite.setTintFill(0xff8080);
+    else if (down) rig.sprite.setTint(0x8c8ca0);
+    else rig.sprite.clearTint();
+    // Facing away, the head is drawn again over the arms.
+    const headOver = !down && gunHidden(player.aim);
+    rig.head.setVisible(headOver);
+    if (headOver) {
+      rig.head
+        .setFrame(rig.sprite.frame.name)
+        .setCrop(0, 0, FRAME, HEAD_ROWS)
+        .setPosition(rig.sprite.x, rig.sprite.y)
+        .setScale(rig.sprite.scaleX, rig.sprite.scaleY)
+        .setRotation(rig.sprite.rotation)
+        .setDepth(depth + 0.4);
+      if (player.hurt > 0) rig.head.setTintFill(0xff8080);
+      else rig.head.clearTint();
+    }
+    shadows.fillEllipse(player.pos.x, player.pos.y + FEET - 2, down ? 44 : 30, 11);
+
+    // The name over a teammate's head, and over anyone who is down: that is where help is wanted.
+    const label = local && !down ? "" : `${this.net?.names[player.id] ?? `Player ${player.id + 1}`}${down ? `\nDOWN ${Math.ceil(player.bleedLeft)}` : ""}`;
+    rig.tag.setVisible(label !== "").setText(label).setPosition(player.pos.x, player.pos.y - (down ? 24 : 64));
+
+    if (player.weaponIndex !== rig.lastWeapon) {
+      rig.lastWeapon = player.weaponIndex;
+      rig.swapAt = this.time.now;
+    }
+    if (down) {
+      rig.gun.setVisible(false);
+      return;
+    }
+    const weapon = currentWeapon(player);
+    const gunId = GUN_ART[weapon.id] ? weapon.id : "smg";
+    const art = GUN_ART[gunId];
+    const pose = holdPose({ weaponId: gunId, sinceShot: player.sinceShot, reloadLeft: player.reloadLeft, reloadDuration: weapon.reloadDuration, sinceSwap: (this.time.now - rig.swapAt) / 1000 });
+    // The hand moves with the pose: pulled back along the aim by a kick, lowered by a reload.
+    const knifeOut = player.meleeSwing > 0;
+    const { hand, rotation, arms } = holdAt(player.aim, gunId, pose, knifeOut);
+    const shown = gunProjection(rotation);
+    rig.gun
+      .setTexture(`gun-${gunId}`)
+      .setOrigin(art.grip.x / art.w, art.grip.y / art.h)
+      .setPosition(player.pos.x + look.dx + hand.x, player.pos.y + look.dy + hand.y)
+      .setRotation(shown.angle)
+      .setScale(GUN_SCALE * shown.length, GUN_SCALE)
+      .setFlipY(Math.cos(player.aim) < 0)
+      .setDepth(gunHidden(player.aim) ? depth - 0.3 : depth + 0.5);
+    const gunTint = weapon.look.tint;
+    if (local) this.gunFx.place({ x: player.pos.x + look.dx + hand.x, y: player.pos.y + look.dy + hand.y }, rotation, Math.cos(player.aim) < 0, gunId);
+    if (player.hurt > 0) rig.gun.setTintFill(0xff8080);
+    else if (gunTint !== null) rig.gun.setTint(gunTint);
+    else rig.gun.clearTint();
+    rig.arms.place(arms, { x: player.pos.x + look.dx, y: player.pos.y + look.dy }, depth, player.hurt > 0);
+    // The gun is put away for the length of a knife swing, which is drawn in its place.
+    rig.gun.setVisible(!knifeOut);
+  }
+
+  /** A ring in each player's colour under their feet, a small health bar over a teammate, and how long a downed player has and how far a revive has got. */
+  private drawTeam(fx: Phaser.GameObjects.Graphics): void {
+    const { players } = this.sim;
+    if (players.length < 2) return;
+    for (const player of players) {
+      if (player.out) continue;
+      const color = Phaser.Display.Color.HexStringToColor(TEAM_COLORS[player.id % TEAM_COLORS.length]).color;
+      const down = isDown(player);
+      fx.lineStyle(2, color, down ? 0.9 : 0.55);
+      fx.strokeEllipse(player.pos.x, player.pos.y + FEET - 2, down ? 52 : 36, down ? 20 : 14);
+      if (down) {
+        const w = 40;
+        const x = player.pos.x - w / 2;
+        const y = player.pos.y + FEET + 8;
+        fx.fillStyle(0x000000, 0.7);
+        fx.fillRect(x - 1, y - 1, w + 2, 12);
+        // Red is the time left before they bleed out; green over it is how far the revive has got.
+        fx.fillStyle(0xd33a3a, 1);
+        fx.fillRect(x, y, w * Math.max(0, Math.min(1, player.bleedLeft / REVIVE.bleedSeconds)), 4);
+        if (player.revive > 0) {
+          fx.fillStyle(0x7dff3c, 1);
+          fx.fillRect(x, y + 5, w * Math.max(0, Math.min(1, player.revive / REVIVE.seconds)), 4);
+        }
+      } else if (player.id !== this.localPlayer) {
+        const w = 30;
+        fx.fillStyle(0x000000, 0.7);
+        fx.fillRect(player.pos.x - w / 2 - 1, player.pos.y - 59, w + 2, 6);
+        fx.fillStyle(0x7dff3c, 1);
+        fx.fillRect(player.pos.x - w / 2, player.pos.y - 58, w * Math.max(0, Math.min(1, player.health / player.maxHealth)), 4);
+      }
+    }
+  }
+
   private currentGunId(): string {
-    return currentWeapon(this.sim).id;
+    return currentWeapon(this.me).id;
   }
 
   /** Where the HUD sits, from the screen's size and safe area. The text is placed from the same boxes the bars are drawn in. */
@@ -2502,8 +2864,9 @@ export class StackStrikeScene extends Phaser.Scene {
 
   private drawHud(): void {
     const g = this.hud;
-    const { player, status, wave } = this.sim;
-    const weapon = currentWeapon(this.sim);
+    const { status, wave } = this.sim;
+    const player = this.me;
+    const weapon = currentWeapon(this.me);
     const { u, width, height, insets, buttons } = this.layoutNow;
     const box = this.hudBoxes();
     g.clear();
@@ -2563,7 +2926,7 @@ export class StackStrikeScene extends Phaser.Scene {
     g.fillCircle(box.round.x + 45 * u, box.round.y + 10 * u, 5 * u);
     g.fillStyle(0xb8862b, 1);
     g.fillCircle(box.round.x + 45 * u, box.round.y + 10 * u, 2.2 * u);
-    this.pointsText.setText(String(this.sim.points));
+    this.pointsText.setText(String(this.me.points));
     const left = wave.queue.length + this.sim.enemies.filter((enemy) => enemy.act?.mode !== "dormant").length;
     this.leftText.setText(left === 0 && wave.breakLeft > 0 ? `Next in ${Math.ceil(wave.breakLeft)}s` : `${left} left`);
 
@@ -2622,15 +2985,17 @@ export class StackStrikeScene extends Phaser.Scene {
       }
     } else if (ended) {
       const record = `${this.result?.newBest ? "NEW BEST ROUND!\n" : this.result?.newBestScore ? "NEW BEST SCORE!\n" : ""}`;
-      const again = this.touch ? "Tap" : "Press R or click";
+      const again = this.net ? "" : this.touch ? "Tap" : "Press R or click";
+      const retry = this.net ? "Exit to leave the party" : `${again} to try again`;
+      const repeat = this.net ? "Exit to leave the party" : `${again} to go again`;
       const shown = this.runMedals.slice(0, 3).join(", ");
       const medals = this.runMedals.length > 0 ? `Medals: ${shown}${this.runMedals.length > 3 ? ` +${this.runMedals.length - 3} more` : ""}\n` : "";
       if (status === "won") {
         title = "YOU GOT OUT";
-        body = `${record}The bus pulls away and the valley goes quiet.\nRound ${wave.number}  ·  ${this.sim.score} pts  ·  ${this.sim.kills} down\n${Math.round(accuracy(this.sim) * 100)}% accuracy\n${medals}Escapes: ${this.progress.escapes}  ·  Best: round ${this.progress.bestWave}  ·  ${this.progress.bestScore} pts\n${again} to go again`;
+        body = `${record}The bus pulls away and the valley goes quiet.\nRound ${wave.number}  ·  ${this.sim.score} pts  ·  ${this.sim.kills} down\n${Math.round(accuracy(this.sim) * 100)}% accuracy\n${medals}Escapes: ${this.progress.escapes}  ·  Best: round ${this.progress.bestWave}  ·  ${this.progress.bestScore} pts\n${repeat}`;
       } else {
         title = `YOU SURVIVED ${Math.max(0, wave.number - 1)} ROUND${wave.number === 2 ? "" : "S"}`;
-        body = `${record}Round ${wave.number}  ·  ${this.sim.score} pts  ·  ${this.sim.kills} down\n${Math.round(accuracy(this.sim) * 100)}% accuracy\n${medals}Best: round ${this.progress.bestWave}  ·  ${this.progress.bestScore} pts\n${again} to try again`;
+        body = `${record}Round ${wave.number}  ·  ${this.sim.score} pts  ·  ${this.sim.kills} down\n${Math.round(accuracy(this.sim) * 100)}% accuracy\n${medals}Best: round ${this.progress.bestWave}  ·  ${this.progress.bestScore} pts\n${retry}`;
       }
     } else if (this.banner.left > 0) {
       title = this.banner.text;
@@ -2667,7 +3032,7 @@ export class StackStrikeScene extends Phaser.Scene {
     }
     for (const label of this.compassLabels) label.setVisible(false);
     if (status === "playing" && !this.manualPause) this.drawCompass(g);
-    if (status === "playing" && !this.manualPause) {
+    if (status === "playing" && !this.manualPause && !this.net) {
       const p = this.layoutNow.pauseHome;
       g.fillStyle(0xffffff, 0.7);
       g.fillRoundedRect(p.x - 6 * u, p.y - 7 * u, 4 * u, 14 * u, 1.5 * u);
@@ -2692,7 +3057,7 @@ export class StackStrikeScene extends Phaser.Scene {
       g.fillStyle(0xffffff, lit ? 0.3 : 0.13);
       g.fillCircle(at.x, at.y, radius);
     };
-    const canSwap = this.sim.player.weaponIds.length > 1;
+    const canSwap = this.me.weaponIds.length > 1;
     if (canSwap) {
       const at = buttons.swap;
       disc(at, BUTTON_DRAW_RADIUS * u, false);
@@ -2713,17 +3078,17 @@ export class StackStrikeScene extends Phaser.Scene {
     g.fillRoundedRect(k.x - 9 * u, k.y + 2 * u, 7 * u, 4 * u, 1.5 * u);
     // Grenade: a round body with a lever and a pin, and how many are left in the corner.
     const gr = buttons.grenade;
-    const haveGrenade = this.sim.player.grenades > 0;
+    const haveGrenade = this.me.grenades > 0;
     disc(gr, BUTTON_DRAW_RADIUS * u, false);
     g.fillStyle(0xcfe3a8, haveGrenade ? 0.95 : 0.35);
     g.fillCircle(gr.x, gr.y + 2 * u, 7 * u);
     g.fillRect(gr.x - 2.5 * u, gr.y - 8 * u, 5 * u, 4 * u);
     g.lineStyle(1.5 * u, 0xcfe3a8, haveGrenade ? 0.95 : 0.35);
     g.lineBetween(gr.x + 2 * u, gr.y - 7 * u, gr.x + 8 * u, gr.y - 4 * u);
-    this.buttonLabels.grenade.setVisible(true).setText(String(this.sim.player.grenades)).setFontSize(Math.round(10 * u)).setAlpha(0.95).setPosition(gr.x + 12 * u, gr.y + 11 * u);
+    this.buttonLabels.grenade.setVisible(true).setText(String(this.me.grenades)).setFontSize(Math.round(10 * u)).setAlpha(0.95).setPosition(gr.x + 12 * u, gr.y + 11 * u);
     // Reload is an arrow chasing its tail.
     const r = buttons.reload;
-    disc(r, BUTTON_DRAW_RADIUS * u, this.sim.player.reloadLeft > 0);
+    disc(r, BUTTON_DRAW_RADIUS * u, this.me.reloadLeft > 0);
     const arrow = 7 * u;
     g.lineStyle(2 * u, 0xe9f3d8, 0.95);
     g.beginPath();
@@ -2753,7 +3118,8 @@ export class StackStrikeScene extends Phaser.Scene {
 
   /** A red edge that pulses when health is low and flashes when something bites, so a close call is felt without reading the bar. */
   private drawVignette(g: Phaser.GameObjects.Graphics): void {
-    const { player, status } = this.sim;
+    const { status } = this.sim;
+    const player = this.me;
     if (status !== "playing") return;
     const ratio = player.health / player.maxHealth;
     const low = Math.max(0, 1 - ratio / 0.4);
@@ -2782,6 +3148,8 @@ export class StackStrikeScene extends Phaser.Scene {
     const what =
       near.kind === "repair"
         ? `HOLD ${this.touch ? "USE" : "E"} TO REBUILD`
+        : near.kind === "revive"
+          ? `HOLD ${this.touch ? "USE" : "E"} TO REVIVE`
         : `${this.touch ? "TAP USE" : "PRESS E"} · ${near.label.toUpperCase()}${near.cost > 0 ? `  ${near.cost}` : ""}`;
     this.promptText.setText(what).setVisible(true).setColor(near.affordable ? INK.gold : INK.hot).setStroke(INK.stroke, Math.round(3 * u));
     const b = this.promptText.getBounds();

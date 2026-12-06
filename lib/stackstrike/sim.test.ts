@@ -48,7 +48,7 @@ function house(over: Partial<Arena> = {}): Arena {
 
 function run(state: SimState, seconds: number, input: PlayerInput = NO_INPUT): void {
   const steps = Math.round(seconds / STEP_SECONDS);
-  for (let i = 0; i < steps; i += 1) step(state, input);
+  for (let i = 0; i < steps; i += 1) step(state, [input]);
 }
 
 /** Puts a zombie in by hand. A scenario with hand-placed zombies has no waves of its own. */
@@ -71,7 +71,7 @@ function startFirstWave(state: SimState): void {
   state.wave.breakLeft = STEP_SECONDS / 2;
 }
 
-const aimAt = (state: SimState, x: number, y: number): number => Math.atan2(y - state.player.pos.y, x - state.player.pos.x);
+const aimAt = (state: SimState, x: number, y: number): number => Math.atan2(y - state.players[0].pos.y, x - state.players[0].pos.x);
 
 const press: PlayerInput = { ...NO_INPUT, interact: true };
 
@@ -82,8 +82,8 @@ describe("a new run", () => {
     expect(state.enemies).toEqual([]);
     expect(state.wave.number).toBe(0);
     expect(state.wave.breakLeft).toBe(HORDE.startDelay);
-    expect(state.points).toBe(POINTS.start);
-    expect(state.player.weaponIds).toEqual(["pistol"]);
+    expect(state.players[0].points).toBe(POINTS.start);
+    expect(state.players[0].weaponIds).toEqual(["pistol"]);
     expect(state.barricades).toEqual([{ id: "w", boards: BARRICADE.boards, fix: 0 }]);
   });
 
@@ -112,7 +112,7 @@ describe("rounds", () => {
     const state = createState(1, "vanguard", field());
     state.wave.number = 2;
     startFirstWave(state);
-    step(state, NO_INPUT);
+    step(state, [NO_INPUT]);
     expect(state.wave.number).toBe(3);
     run(state, 1);
     const first = state.enemies[0];
@@ -121,12 +121,12 @@ describe("rounds", () => {
 
   it("never has more than the cap alive at once", () => {
     const state = noWaves(createState(2, "vanguard", field()));
-    state.player.health = state.player.maxHealth = 1e9;
+    state.players[0].health = state.players[0].maxHealth = 1e9;
     state.wave.breakLeft = STEP_SECONDS / 2;
     state.wave.number = 20;
     let most = 0;
     for (let i = 0; i < 60 * 40; i += 1) {
-      step(state, NO_INPUT);
+      step(state, [NO_INPUT]);
       most = Math.max(most, state.enemies.length);
     }
     expect(most).toBeLessThanOrEqual(HORDE.maxAlive);
@@ -136,16 +136,16 @@ describe("rounds", () => {
   it("rests between rounds with no bonus, then starts the next", () => {
     const state = createState(3, "vanguard", field());
     startFirstWave(state);
-    step(state, NO_INPUT);
+    step(state, [NO_INPUT]);
     state.wave.queue = [];
     state.enemies = [];
     // A round with a bite in it: no flawless bonus either.
     state.damageTaken += 1;
-    const before = state.points;
-    step(state, NO_INPUT);
+    const before = state.players[0].points;
+    step(state, [NO_INPUT]);
     expect(state.events.some((event) => event.type === "waveclear")).toBe(true);
     expect(state.wave.breakLeft).toBe(HORDE.breakSeconds);
-    expect(state.points).toBe(before);
+    expect(state.players[0].points).toBe(before);
     run(state, HORDE.breakSeconds + 0.5);
     expect(state.wave.number).toBe(2);
   });
@@ -165,7 +165,7 @@ describe("rounds", () => {
     state.wave.number = HORDE.houndEvery;
     const hound = zombie(state, "runner", 300, 100);
     hound.health = 1;
-    for (let i = 0; i < 60 * 4 && state.enemies.includes(hound); i += 1) step(state, { ...NO_INPUT, aim: aimAt(state, hound.pos.x, hound.pos.y), fire: true });
+    for (let i = 0; i < 60 * 4 && state.enemies.includes(hound); i += 1) step(state, [{ ...NO_INPUT, aim: aimAt(state, hound.pos.x, hound.pos.y), fire: true }]);
     expect(state.enemies.includes(hound)).toBe(false);
     expect(state.pickups.map((pickup) => pickup.kind)).toEqual(["maxammo"]);
   });
@@ -176,21 +176,21 @@ describe("points", () => {
     const state = createState(6, "vanguard", field());
     zombie(state, "walker", 400, 100);
     const aim = aimAt(state, 400, 100);
-    for (let i = 0; i < 60 * 3 && state.kills === 0; i += 1) step(state, { ...NO_INPUT, aim, fire: true });
+    for (let i = 0; i < 60 * 3 && state.kills === 0; i += 1) step(state, [{ ...NO_INPUT, aim, fire: true }]);
     const shots = Math.ceil(ENEMIES.walker.health / WEAPONS.pistol.damage);
     expect(state.shotsHit).toBe(shots);
     expect(state.score).toBe(POINTS.hit * (shots - 1) + ENEMIES.walker.score);
-    expect(state.points).toBe(POINTS.start + state.score);
+    expect(state.players[0].points).toBe(POINTS.start + state.score);
   });
 
   it("doubles everything earned while Double Points lasts", () => {
     const state = createState(7, "vanguard", field());
-    state.pickups.push({ id: 500, kind: "double", pos: { ...state.player.pos }, left: 10 });
-    step(state, NO_INPUT);
+    state.pickups.push({ id: 500, kind: "double", pos: { ...state.players[0].pos }, left: 10 });
+    step(state, [NO_INPUT]);
     expect(state.doubleLeft).toBe(PICKUPS.doubleSeconds - STEP_SECONDS * 0);
     zombie(state, "walker", 400, 100);
     const aim = aimAt(state, 400, 100);
-    for (let i = 0; i < 60 * 3 && state.kills === 0; i += 1) step(state, { ...NO_INPUT, aim, fire: true });
+    for (let i = 0; i < 60 * 3 && state.kills === 0; i += 1) step(state, [{ ...NO_INPUT, aim, fire: true }]);
     const shots = Math.ceil(ENEMIES.walker.health / WEAPONS.pistol.damage);
     expect(state.score).toBe(2 * (POINTS.hit * (shots - 1) + ENEMIES.walker.score));
   });
@@ -206,7 +206,7 @@ describe("points", () => {
 describe("windows", () => {
   const boarded = (): SimState => {
     const state = noWaves(createState(20, "vanguard", house()));
-    state.player.health = state.player.maxHealth = 1e9;
+    state.players[0].health = state.players[0].maxHealth = 1e9;
     return state;
   };
 
@@ -217,7 +217,7 @@ describe("windows", () => {
     expect(walker.pos.y).toBeLessThan(300);
     expect(boardsAt(state, "w")).toBeLessThan(BARRICADE.boards);
     expect(boardsAt(state, "w")).toBeGreaterThan(0);
-    expect(state.player.health).toBe(state.player.maxHealth);
+    expect(state.players[0].health).toBe(state.players[0].maxHealth);
   });
 
   it("let the zombie in once the last board is gone", () => {
@@ -242,27 +242,27 @@ describe("windows", () => {
   it("are not a way out: the player cannot walk through one, boarded or not", () => {
     const state = boarded();
     state.barricades[0].boards = 0;
-    state.player.pos = { x: 500, y: 340 };
+    state.players[0].pos = { x: 500, y: 340 };
     run(state, 2, { ...NO_INPUT, move: { x: 0, y: -1 } });
-    expect(state.player.pos.y).toBeGreaterThanOrEqual(324 + state.player.radius - 1);
+    expect(state.players[0].pos.y).toBeGreaterThanOrEqual(324 + state.players[0].radius - 1);
   });
 
   it("are rebuilt by holding the button beside one, a board at a time, for 10 points each", () => {
     const state = boarded();
     state.barricades[0].boards = 3;
-    state.player.pos = { x: 500, y: 345 };
-    expect(interactionFor(state)?.kind).toBe("repair");
-    const before = state.points;
+    state.players[0].pos = { x: 500, y: 345 };
+    expect(interactionFor(state, state.players[0])?.kind).toBe("repair");
+    const before = state.players[0].points;
     run(state, BARRICADE.fixSeconds * 3 + 0.2, press);
     expect(boardsAt(state, "w")).toBe(BARRICADE.boards);
-    expect(state.points).toBe(before + 3 * POINTS.board);
-    expect(interactionFor(state)).toBeNull();
+    expect(state.players[0].points).toBe(before + 3 * POINTS.board);
+    expect(interactionFor(state, state.players[0])).toBeNull();
   });
 
   it("lose the progress on a board when the button is let go", () => {
     const state = boarded();
     state.barricades[0].boards = 3;
-    state.player.pos = { x: 500, y: 345 };
+    state.players[0].pos = { x: 500, y: 345 };
     run(state, BARRICADE.fixSeconds * 0.6, press);
     run(state, 0.1);
     expect(state.barricades[0].fix).toBe(0);
@@ -272,70 +272,70 @@ describe("windows", () => {
   it("cannot be rebuilt from across the room", () => {
     const state = boarded();
     state.barricades[0].boards = 3;
-    expect(interactionFor(state)).toBeNull();
+    expect(interactionFor(state, state.players[0])).toBeNull();
   });
 
   it("cannot be rebuilt with a zombie at the window", () => {
     const state = boarded();
     state.barricades[0].boards = 3;
-    state.player.pos = { x: 500, y: 345 };
+    state.players[0].pos = { x: 500, y: 345 };
     zombie(state, "walker", 500, 290);
-    expect(interactionFor(state)).toBeNull();
+    expect(interactionFor(state, state.players[0])).toBeNull();
   });
 });
 
 describe("the shop", () => {
   const shopper = (points: number): SimState => {
     const state = noWaves(createState(30, "vanguard", house()));
-    state.points = points;
-    state.player.pos = { x: 500, y: 560 };
+    state.players[0].points = points;
+    state.players[0].pos = { x: 500, y: 560 };
     return state;
   };
 
   it("sells a gun off the wall: it costs points, comes with a full magazine and reserve, and goes in hand", () => {
     const state = shopper(1000);
-    expect(interactionFor(state)).toMatchObject({ kind: "gun", cost: 1000, affordable: true });
-    step(state, press);
-    expect(state.points).toBe(0);
-    expect(state.player.weaponIds).toEqual(["pistol", "smg"]);
-    expect(currentWeapon(state).id).toBe("smg");
-    expect(state.player.ammo[1]).toBe(WEAPONS.smg.magazineSize);
-    expect(state.player.reserve[1]).toBe(WEAPONS.smg.reserve);
+    expect(interactionFor(state, state.players[0])).toMatchObject({ kind: "gun", cost: 1000, affordable: true });
+    step(state, [press]);
+    expect(state.players[0].points).toBe(0);
+    expect(state.players[0].weaponIds).toEqual(["pistol", "smg"]);
+    expect(currentWeapon(state.players[0]).id).toBe("smg");
+    expect(state.players[0].ammo[1]).toBe(WEAPONS.smg.magazineSize);
+    expect(state.players[0].reserve[1]).toBe(WEAPONS.smg.reserve);
     expect(state.events.some((event) => event.type === "buy")).toBe(true);
   });
 
   it("will not sell what you cannot afford", () => {
     const state = shopper(999);
-    step(state, press);
-    expect(state.points).toBe(999);
-    expect(state.player.weaponIds).toEqual(["pistol"]);
+    step(state, [press]);
+    expect(state.players[0].points).toBe(999);
+    expect(state.players[0].weaponIds).toEqual(["pistol"]);
     expect(state.events.some((event) => event.type === "denied")).toBe(true);
   });
 
   it("charges once per press, not for every step the button is held", () => {
     const state = shopper(2000);
     run(state, 1, press);
-    expect(state.points).toBe(1000);
+    expect(state.players[0].points).toBe(1000);
   });
 
   it("sells ammo for a gun you already carry, at the ammo price", () => {
     const state = shopper(1500);
-    step(state, press);
-    step(state, NO_INPUT);
-    state.player.ammo[1] = 3;
-    state.player.reserve[1] = 10;
-    expect(interactionFor(state)).toMatchObject({ kind: "ammo", cost: 500 });
-    step(state, press);
-    expect(state.points).toBe(0);
-    expect(state.player.ammo[1]).toBe(WEAPONS.smg.magazineSize);
-    expect(state.player.reserve[1]).toBe(WEAPONS.smg.reserve);
+    step(state, [press]);
+    step(state, [NO_INPUT]);
+    state.players[0].ammo[1] = 3;
+    state.players[0].reserve[1] = 10;
+    expect(interactionFor(state, state.players[0])).toMatchObject({ kind: "ammo", cost: 500 });
+    step(state, [press]);
+    expect(state.players[0].points).toBe(0);
+    expect(state.players[0].ammo[1]).toBe(WEAPONS.smg.magazineSize);
+    expect(state.players[0].reserve[1]).toBe(WEAPONS.smg.reserve);
   });
 
   it("does not sell ammo for a gun that is already full", () => {
     const state = shopper(1500);
-    step(state, press);
-    step(state, NO_INPUT);
-    expect(interactionFor(state)).toMatchObject({ kind: "ammo", affordable: false });
+    step(state, [press]);
+    step(state, [NO_INPUT]);
+    expect(interactionFor(state, state.players[0])).toMatchObject({ kind: "ammo", affordable: false });
   });
 
   it("swaps the gun in hand when a third is bought", () => {
@@ -346,59 +346,59 @@ describe("the shop", () => {
       ],
     });
     const state = noWaves(createState(31, "vanguard", arena));
-    state.points = 5000;
-    state.player.pos = { x: 500, y: 570 };
-    step(state, press);
-    step(state, NO_INPUT);
-    state.player.pos = { x: 400, y: 570 };
-    step(state, press);
-    expect(state.player.weaponIds).toHaveLength(SHOP.maxGuns);
-    expect(state.player.weaponIds).toEqual(["pistol", "shotgun"].length === SHOP.maxGuns ? ["pistol", "shotgun"] : []);
-    expect(currentWeapon(state).id).toBe("shotgun");
+    state.players[0].points = 5000;
+    state.players[0].pos = { x: 500, y: 570 };
+    step(state, [press]);
+    step(state, [NO_INPUT]);
+    state.players[0].pos = { x: 400, y: 570 };
+    step(state, [press]);
+    expect(state.players[0].weaponIds).toHaveLength(SHOP.maxGuns);
+    expect(state.players[0].weaponIds).toEqual(["pistol", "shotgun"].length === SHOP.maxGuns ? ["pistol", "shotgun"] : []);
+    expect(currentWeapon(state.players[0]).id).toBe("shotgun");
   });
 });
 
 describe("doors", () => {
   const atDoor = (points: number): SimState => {
     const state = noWaves(createState(40));
-    state.points = points;
-    state.player.pos = { x: 1230, y: 1185 };
+    state.players[0].points = points;
+    state.players[0].pos = { x: 1230, y: 1185 };
     return state;
   };
 
   it("are solid until paid for", () => {
     const state = atDoor(0);
     run(state, 2, { ...NO_INPUT, move: { x: 1, y: 0 } });
-    expect(state.player.pos.x).toBeLessThan(1272);
+    expect(state.players[0].pos.x).toBeLessThan(1272);
     expect(roomOpen(state, "field")).toBe(false);
   });
 
   it("cost points, open the room for good, and let the player through", () => {
     const state = atDoor(1000);
-    expect(interactionFor(state)).toMatchObject({ kind: "door", cost: 1000, affordable: true });
-    step(state, press);
-    expect(state.points).toBe(0);
+    expect(interactionFor(state, state.players[0])).toMatchObject({ kind: "door", cost: 1000, affordable: true });
+    step(state, [press]);
+    expect(state.players[0].points).toBe(0);
     expect(state.doorsOpen).toEqual(["d1"]);
     expect(roomOpen(state, "field")).toBe(true);
     run(state, 2, { ...NO_INPUT, move: { x: 1, y: 0 } });
-    expect(state.player.pos.x).toBeGreaterThan(1330);
+    expect(state.players[0].pos.x).toBeGreaterThan(1330);
   });
 
   it("bring the room's windows into play, and not before", () => {
     const state = atDoor(1000);
     expect(activeBarricades(state).map((barricade) => barricade.id)).toEqual(["w1", "w2", "w3"]);
-    step(state, press);
+    step(state, [press]);
     expect(activeBarricades(state).map((barricade) => barricade.id)).toEqual(["w1", "w2", "w3", "w4", "w6"]);
   });
 
   it("let zombies from the new windows reach the player through the opened door", () => {
     const state = atDoor(1000);
-    state.player.health = state.player.maxHealth = 1e9;
-    step(state, press);
+    state.players[0].health = state.players[0].maxHealth = 1e9;
+    step(state, [press]);
     for (const barricade of state.barricades) barricade.boards = 0;
     const walker = zombie(state, "walker", 1560, 1190);
     run(state, 45);
-    expect(Math.hypot(walker.pos.x - state.player.pos.x, walker.pos.y - state.player.pos.y)).toBeLessThan(60);
+    expect(Math.hypot(walker.pos.x - state.players[0].pos.x, walker.pos.y - state.players[0].pos.y)).toBeLessThan(60);
   });
 });
 
@@ -409,23 +409,23 @@ describe("spread", () => {
   it("sends the first shot of a burst exactly where it was aimed", () => {
     for (let seed = 1; seed <= 20; seed += 1) {
       const state = noWaves(createState(seed, "vanguard", field()));
-      state.player.weaponIds = ["smg"];
-      state.player.ammo = [30];
-      state.player.reserve = [120];
-      step(state, { ...NO_INPUT, aim: 0.7, fire: true });
+      state.players[0].weaponIds = ["smg"];
+      state.players[0].ammo = [30];
+      state.players[0].reserve = [120];
+      step(state, [{ ...NO_INPUT, aim: 0.7, fire: true }]);
       expect(offAim(state, 0.7)[0]).toBeCloseTo(0, 9);
     }
   });
 
   it("opens up while an automatic gun is held, never past its spread", () => {
     const state = noWaves(createState(3, "vanguard", field()));
-    state.player.weaponIds = ["smg"];
-    state.player.ammo = [30];
-    state.player.reserve = [120];
+    state.players[0].weaponIds = ["smg"];
+    state.players[0].ammo = [30];
+    state.players[0].reserve = [120];
     const off: number[] = [];
     for (let n = 0; n < 60; n += 1) {
       const before = state.shotsFired;
-      step(state, { ...NO_INPUT, aim: 0, fire: true });
+      step(state, [{ ...NO_INPUT, aim: 0, fire: true }]);
       if (state.shotsFired > before) off.push(Math.atan2(state.projectiles.at(-1)!.vel.y, state.projectiles.at(-1)!.vel.x));
     }
     expect(off.length).toBeGreaterThan(6);
@@ -437,22 +437,22 @@ describe("spread", () => {
 
   it("is dead accurate again once the trigger has rested", () => {
     const state = noWaves(createState(4, "vanguard", field()));
-    state.player.weaponIds = ["smg"];
-    state.player.ammo = [30];
-    state.player.reserve = [120];
+    state.players[0].weaponIds = ["smg"];
+    state.players[0].ammo = [30];
+    state.players[0].reserve = [120];
     run(state, 0.6, { ...NO_INPUT, aim: 0, fire: true });
     run(state, 0.5);
     state.projectiles = [];
-    step(state, { ...NO_INPUT, aim: 0, fire: true });
+    step(state, [{ ...NO_INPUT, aim: 0, fire: true }]);
     expect(offAim(state, 0)[0]).toBeCloseTo(0, 9);
   });
 
   it("keeps a shotgun's full cone even on its first shot", () => {
     const state = noWaves(createState(5, "vanguard", field()));
-    state.player.weaponIds = ["shotgun"];
-    state.player.ammo = [6];
-    state.player.reserve = [54];
-    step(state, { ...NO_INPUT, aim: 0, fire: true });
+    state.players[0].weaponIds = ["shotgun"];
+    state.players[0].ammo = [6];
+    state.players[0].reserve = [54];
+    step(state, [{ ...NO_INPUT, aim: 0, fire: true }]);
     const off = offAim(state, 0);
     expect(off).toHaveLength(WEAPONS.shotgun.pellets);
     expect(Math.max(...off.map(Math.abs))).toBeGreaterThan(0.02);
@@ -471,36 +471,36 @@ describe("ammo", () => {
     run(state, 3, { ...NO_INPUT, fire: true });
     expect(state.shotsFired).toBeGreaterThanOrEqual(WEAPONS.pistol.magazineSize);
     run(state, WEAPONS.pistol.reloadDuration + 0.3);
-    expect(state.player.ammo[0]).toBeGreaterThan(0);
-    expect(state.player.reserve[0]).toBeLessThan(WEAPONS.pistol.reserve);
-    expect(state.player.ammo[0] + state.player.reserve[0] + state.shotsFired).toBe(WEAPONS.pistol.magazineSize + WEAPONS.pistol.reserve);
+    expect(state.players[0].ammo[0]).toBeGreaterThan(0);
+    expect(state.players[0].reserve[0]).toBeLessThan(WEAPONS.pistol.reserve);
+    expect(state.players[0].ammo[0] + state.players[0].reserve[0] + state.shotsFired).toBe(WEAPONS.pistol.magazineSize + WEAPONS.pistol.reserve);
   });
 
   it("runs dry: with nothing left it does not fire", () => {
     const state = noWaves(createState(51, "vanguard", field()));
-    state.player.ammo[0] = 0;
-    state.player.reserve[0] = 0;
+    state.players[0].ammo[0] = 0;
+    state.players[0].reserve[0] = 0;
     run(state, 2, { ...NO_INPUT, fire: true });
     expect(state.shotsFired).toBe(0);
-    expect(state.player.reloadLeft).toBe(0);
+    expect(state.players[0].reloadLeft).toBe(0);
   });
 
   it("is filled up by Max Ammo", () => {
     const state = noWaves(createState(52, "vanguard", field()));
-    state.player.ammo[0] = 1;
-    state.player.reserve[0] = 3;
-    state.pickups.push({ id: 600, kind: "maxammo", pos: { ...state.player.pos }, left: 10 });
-    step(state, NO_INPUT);
-    expect(state.player.ammo[0]).toBe(WEAPONS.pistol.magazineSize);
-    expect(state.player.reserve[0]).toBe(WEAPONS.pistol.reserve);
+    state.players[0].ammo[0] = 1;
+    state.players[0].reserve[0] = 3;
+    state.pickups.push({ id: 600, kind: "maxammo", pos: { ...state.players[0].pos }, left: 10 });
+    step(state, [NO_INPUT]);
+    expect(state.players[0].ammo[0]).toBe(WEAPONS.pistol.magazineSize);
+    expect(state.players[0].reserve[0]).toBe(WEAPONS.pistol.reserve);
     expect(state.events.some((event) => event.type === "maxammo")).toBe(true);
   });
 });
 
 describe("power-ups", () => {
   const drop = (state: SimState, kind: "instakill" | "nuke" | "double" | "maxammo" | "carpenter"): void => {
-    state.pickups.push({ id: state.nextId++, kind, pos: { ...state.player.pos }, left: 10 });
-    step(state, NO_INPUT);
+    state.pickups.push({ id: state.nextId++, kind, pos: { ...state.players[0].pos }, left: 10 });
+    step(state, [NO_INPUT]);
   };
 
   it("Insta-Kill makes every hit a kill, for a while", () => {
@@ -510,7 +510,7 @@ describe("power-ups", () => {
     const tough = zombie(state, "armored", 300, 100);
     tough.health = tough.maxHealth = 5000;
     const aim = aimAt(state, 300, 100);
-    for (let i = 0; i < 60 * 2 && state.enemies.includes(tough); i += 1) step(state, { ...NO_INPUT, aim, fire: true });
+    for (let i = 0; i < 60 * 2 && state.enemies.includes(tough); i += 1) step(state, [{ ...NO_INPUT, aim, fire: true }]);
     expect(state.enemies.includes(tough)).toBe(false);
     expect(state.shotsHit).toBe(1);
     run(state, PICKUPS.instaSeconds + 0.5);
@@ -520,21 +520,21 @@ describe("power-ups", () => {
   it("Nuke kills every zombie on the map and pays a flat 400, not the usual kill points", () => {
     const state = noWaves(createState(61, "vanguard", field()));
     for (let i = 0; i < 6; i += 1) zombie(state, "walker", 600 + i * 30, 600);
-    const before = state.points;
+    const before = state.players[0].points;
     drop(state, "nuke");
     expect(state.enemies).toEqual([]);
     expect(state.kills).toBe(6);
-    expect(state.points).toBe(before + PICKUPS.nukeBonus);
+    expect(state.players[0].points).toBe(before + PICKUPS.nukeBonus);
     expect(state.events.some((event) => event.type === "nuke")).toBe(true);
   });
 
   it("Carpenter puts every board back and pays 200", () => {
     const state = noWaves(createState(62, "vanguard", house()));
     state.barricades[0].boards = 0;
-    const before = state.points;
+    const before = state.players[0].points;
     drop(state, "carpenter");
     expect(boardsAt(state, "w")).toBe(BARRICADE.boards);
-    expect(state.points).toBe(before + PICKUPS.carpenterBonus);
+    expect(state.players[0].points).toBe(before + PICKUPS.carpenterBonus);
   });
 
   it("are only there for a while: they blink out if nobody takes them", () => {
@@ -551,14 +551,14 @@ describe("power-ups", () => {
     ENEMIES.walker.dropChance = 1;
     try {
       const state = noWaves(createState(64, "vanguard", house()));
-      state.player.health = state.player.maxHealth = 1e9;
+      state.players[0].health = state.players[0].maxHealth = 1e9;
       state.wave.number = 2;
       for (let i = 0; i < 12; i += 1) {
         const walker = zombie(state, "walker", 500, 450);
         walker.health = 1;
         const aim = aimAt(state, 500, 450);
-        state.player.ammo[0] = WEAPONS.pistol.magazineSize;
-        for (let n = 0; n < 40 && state.enemies.includes(walker); n += 1) step(state, { ...NO_INPUT, aim, fire: true });
+        state.players[0].ammo[0] = WEAPONS.pistol.magazineSize;
+        for (let n = 0; n < 40 && state.enemies.includes(walker); n += 1) step(state, [{ ...NO_INPUT, aim, fire: true }]);
       }
       expect(state.kills).toBe(12);
       expect(state.pickups.length).toBeLessThanOrEqual(PICKUPS.maxPerWave);
@@ -572,12 +572,12 @@ describe("power-ups", () => {
 describe("health", () => {
   it("comes back by itself after a few quiet seconds, and not before", () => {
     const state = noWaves(createState(70, "vanguard", field()));
-    state.player.health = 40;
-    state.player.sinceHurt = 0;
+    state.players[0].health = 40;
+    state.players[0].sinceHurt = 0;
     run(state, REGEN.delay - 1);
-    expect(state.player.health).toBe(40);
+    expect(state.players[0].health).toBe(40);
     run(state, 6);
-    expect(state.player.health).toBeGreaterThan(70);
+    expect(state.players[0].health).toBeGreaterThan(70);
   });
 });
 
@@ -585,7 +585,7 @@ describe("bloaters", () => {
   const shootDown = (state: SimState, bloater: EnemyState): void => {
     bloater.health = 1;
     const aim = aimAt(state, bloater.pos.x, bloater.pos.y);
-    for (let i = 0; i < 90 && state.enemies.includes(bloater); i += 1) step(state, { ...NO_INPUT, aim, fire: true });
+    for (let i = 0; i < 90 && state.enemies.includes(bloater); i += 1) step(state, [{ ...NO_INPUT, aim, fire: true }]);
   };
 
   it("burst when they die, hurting zombies beside them but not ones well away", () => {
@@ -602,17 +602,17 @@ describe("bloaters", () => {
 
   it("hurt a player standing too close when they burst, but not one at range", () => {
     const close = createState(71, "vanguard", field());
-    const near = zombie(close, "bloater", close.player.pos.x + 60, close.player.pos.y);
+    const near = zombie(close, "bloater", close.players[0].pos.x + 60, close.players[0].pos.y);
     near.health = 1;
-    close.projectiles.push({ id: 800, pos: { x: close.player.pos.x + 30, y: close.player.pos.y }, vel: { x: 600, y: 0 }, damage: 40, travelled: 0, maxRange: 200, precision: 1, knockback: 0, stagger: 0, tint: 0xffe066 });
+    close.projectiles.push({ id: 800, owner: 0, pos: { x: close.players[0].pos.x + 30, y: close.players[0].pos.y }, vel: { x: 600, y: 0 }, damage: 40, travelled: 0, maxRange: 200, precision: 1, knockback: 0, stagger: 0, tint: 0xffe066 });
     run(close, 0.2);
-    expect(close.player.health).toBeLessThan(close.player.maxHealth);
+    expect(close.players[0].health).toBeLessThan(close.players[0].maxHealth);
 
     const ranged = createState(72, "vanguard", field());
-    const farOff = zombie(ranged, "bloater", ranged.player.pos.x + 400, ranged.player.pos.y);
+    const farOff = zombie(ranged, "bloater", ranged.players[0].pos.x + 400, ranged.players[0].pos.y);
     shootDown(ranged, farOff);
     expect(ranged.enemies.includes(farOff)).toBe(false);
-    expect(ranged.player.health).toBe(ranged.player.maxHealth);
+    expect(ranged.players[0].health).toBe(ranged.players[0].maxHealth);
   });
 
   it("set off a chain through a pack of bloaters", () => {
@@ -635,7 +635,7 @@ describe("explosive barrels", () => {
     const walker = zombie(state, "walker", 500, 100);
     const aim = aimAt(state, 500, 100);
     // The barrel is in the way, so the first shots go into it and not the zombie.
-    step(state, { ...NO_INPUT, aim, fire: true });
+    step(state, [{ ...NO_INPUT, aim, fire: true }]);
     run(state, 0.5);
     expect(walker.health).toBe(walker.maxHealth);
   });
@@ -645,7 +645,7 @@ describe("explosive barrels", () => {
     const near = zombie(state, "walker", 360, 140);
     const far = zombie(state, "walker", 300 + BARRELS.blastRadius + 120, 100);
     const aim = aimAt(state, 300, 100);
-    for (let i = 0; i < 90 && state.barrels.length > 0; i += 1) step(state, { ...NO_INPUT, aim, fire: true });
+    for (let i = 0; i < 90 && state.barrels.length > 0; i += 1) step(state, [{ ...NO_INPUT, aim, fire: true }]);
     expect(state.barrels).toHaveLength(0);
     expect(state.enemies.includes(near)).toBe(false);
     expect(state.kills).toBeGreaterThanOrEqual(1);
@@ -655,15 +655,15 @@ describe("explosive barrels", () => {
   it("hurt a player who is too close to the blast but not one well away", () => {
     const close = withBarrels([{ x: 140, y: 100 }]);
     close.barrels[0].health = 1;
-    close.projectiles.push({ id: 900, pos: { x: 130, y: 100 }, vel: { x: 600, y: 0 }, damage: 40, travelled: 0, maxRange: 300, precision: 1, knockback: 0, stagger: 0, tint: 0xffe066 });
+    close.projectiles.push({ id: 900, owner: 0, pos: { x: 130, y: 100 }, vel: { x: 600, y: 0 }, damage: 40, travelled: 0, maxRange: 300, precision: 1, knockback: 0, stagger: 0, tint: 0xffe066 });
     run(close, 0.2);
-    expect(close.player.health).toBeLessThan(close.player.maxHealth);
+    expect(close.players[0].health).toBeLessThan(close.players[0].maxHealth);
 
     const wide = withBarrels([{ x: 100 + BARRELS.blastRadius + 200, y: 100 }]);
     wide.barrels[0].health = 1;
-    wide.projectiles.push({ id: 901, pos: { x: 500, y: 100 }, vel: { x: 600, y: 0 }, damage: 40, travelled: 0, maxRange: 300, precision: 1, knockback: 0, stagger: 0, tint: 0xffe066 });
+    wide.projectiles.push({ id: 901, owner: 0, pos: { x: 500, y: 100 }, vel: { x: 600, y: 0 }, damage: 40, travelled: 0, maxRange: 300, precision: 1, knockback: 0, stagger: 0, tint: 0xffe066 });
     run(wide, 0.2);
-    expect(wide.player.health).toBe(wide.player.maxHealth);
+    expect(wide.players[0].health).toBe(wide.players[0].maxHealth);
   });
 
   it("set each other off in a chain", () => {
@@ -673,7 +673,7 @@ describe("explosive barrels", () => {
       { x: 300 + (BARRELS.blastRadius - 20) * 2, y: 100 },
     ]);
     state.barrels[0].health = 1;
-    state.projectiles.push({ id: 902, pos: { x: 280, y: 100 }, vel: { x: 600, y: 0 }, damage: 40, travelled: 0, maxRange: 300, precision: 1, knockback: 0, stagger: 0, tint: 0xffe066 });
+    state.projectiles.push({ id: 902, owner: 0, pos: { x: 280, y: 100 }, vel: { x: 600, y: 0 }, damage: 40, travelled: 0, maxRange: 300, precision: 1, knockback: 0, stagger: 0, tint: 0xffe066 });
     run(state, 0.2);
     expect(state.barrels).toHaveLength(0);
   });
@@ -683,20 +683,20 @@ describe("explosive barrels", () => {
     const state = withBarrels([{ x: 300, y: 300 }], { playerSpawn: { x: 600, y: 300 } });
     const walker = zombie(state, "walker", 150, 300);
     run(state, 20);
-    expect(Math.hypot(walker.pos.x - state.player.pos.x, walker.pos.y - state.player.pos.y)).toBeLessThan(60);
+    expect(Math.hypot(walker.pos.x - state.players[0].pos.x, walker.pos.y - state.players[0].pos.y)).toBeLessThan(60);
   });
 
   it("are walked round, not through", () => {
     const state = withBarrels([{ x: 200, y: 100 }]);
     run(state, 2, { ...NO_INPUT, move: { x: 1, y: 0 } });
-    expect(state.player.pos.x).toBeLessThan(200 - BARRELS.radius);
+    expect(state.players[0].pos.x).toBeLessThan(200 - BARRELS.radius);
   });
 
   it("come back at the start of the next wave", () => {
     const state = withBarrels([{ x: 600, y: 600 }]);
     state.barrels = [];
     state.wave.breakLeft = STEP_SECONDS / 2;
-    step(state, NO_INPUT);
+    step(state, [NO_INPUT]);
     expect(state.barrels).toHaveLength(1);
   });
 });
@@ -706,9 +706,9 @@ describe("zombies", () => {
   it("walk at the player and bite", () => {
     const state = createState(5, "vanguard", field());
     zombie(state, "walker", 300, 100);
-    const before = state.player.health;
+    const before = state.players[0].health;
     run(state, 8);
-    expect(state.player.health).toBeLessThan(before);
+    expect(state.players[0].health).toBeLessThan(before);
     expect(state.events.length + state.damageTaken).toBeGreaterThan(0);
   });
 
@@ -716,9 +716,9 @@ describe("zombies", () => {
     const state = createState(6, "vanguard", field());
     const walker = zombie(state, "walker", 300, 100);
     run(state, 6, { ...NO_INPUT, move: { x: 0, y: 1 } });
-    const gap = Math.hypot(walker.pos.x - state.player.pos.x, walker.pos.y - state.player.pos.y);
+    const gap = Math.hypot(walker.pos.x - state.players[0].pos.x, walker.pos.y - state.players[0].pos.y);
     expect(gap).toBeGreaterThan(200);
-    expect(state.player.health).toBe(state.player.maxHealth);
+    expect(state.players[0].health).toBe(state.players[0].maxHealth);
   });
 
   it("find their way round a wall to the player", () => {
@@ -727,7 +727,7 @@ describe("zombies", () => {
     const state = noWaves(createState(7, "vanguard", arena));
     const walker = zombie(state, "walker", 200, 300);
     run(state, 40);
-    const dist = Math.hypot(walker.pos.x - state.player.pos.x, walker.pos.y - state.player.pos.y);
+    const dist = Math.hypot(walker.pos.x - state.players[0].pos.x, walker.pos.y - state.players[0].pos.y);
     expect(dist).toBeLessThan(60);
   });
 
@@ -742,7 +742,7 @@ describe("zombies", () => {
     const state = noWaves(createState(9, "vanguard", arena));
     const walker = zombie(state, "walker", 45, 45);
     run(state, 30);
-    expect(Math.hypot(walker.pos.x - state.player.pos.x, walker.pos.y - state.player.pos.y)).toBeLessThan(60);
+    expect(Math.hypot(walker.pos.x - state.players[0].pos.x, walker.pos.y - state.players[0].pos.y)).toBeLessThan(60);
   });
 
   it("are moved to a spawn when they are stuck somewhere that cannot be walked out of", () => {
@@ -765,7 +765,7 @@ describe("zombies", () => {
 
   it("leave a crowd waiting round the player alone: a jam in the fight is not stuck", () => {
     const state = noWaves(createState(13, "vanguard", field()));
-    state.player.health = state.player.maxHealth = 1e9;
+    state.players[0].health = state.players[0].maxHealth = 1e9;
     const crowd = Array.from({ length: 14 }, (_, n) => zombie(state, "walker", 140 + (n % 7) * 22, 140 + Math.floor(n / 7) * 22));
     run(state, 20);
     for (const walker of crowd) expect(Math.hypot(walker.pos.x - 900, walker.pos.y - 900)).toBeGreaterThan(300);
@@ -781,12 +781,12 @@ describe("zombies", () => {
       playerSpawn: { x: 100, y: 330 },
     });
     const state = noWaves(createState(12, "vanguard", arena));
-    state.player.health = state.player.maxHealth = 1e9;
+    state.players[0].health = state.players[0].maxHealth = 1e9;
     const near = zombie(state, "walker", 260, 332);
     const far = zombie(state, "walker", 700, 332);
     run(state, 40);
-    expect(Math.hypot(near.pos.x - state.player.pos.x, near.pos.y - state.player.pos.y)).toBeLessThan(60);
-    expect(Math.hypot(far.pos.x - state.player.pos.x, far.pos.y - state.player.pos.y)).toBeLessThan(60);
+    expect(Math.hypot(near.pos.x - state.players[0].pos.x, near.pos.y - state.players[0].pos.y)).toBeLessThan(60);
+    expect(Math.hypot(far.pos.x - state.players[0].pos.x, far.pos.y - state.players[0].pos.y)).toBeLessThan(60);
   });
 
   it("do not walk through walls or each other", () => {
@@ -794,21 +794,21 @@ describe("zombies", () => {
     const state = noWaves(createState(8, "vanguard", arena));
     for (let i = 0; i < 12; i += 1) zombie(state, "walker", 200 + (i % 4) * 10, 280 + Math.floor(i / 4) * 10);
     for (let i = 0; i < 60 * 12; i += 1) {
-      step(state, NO_INPUT);
+      step(state, [NO_INPUT]);
       for (const enemy of state.enemies) expect(enemy.pos.x > 480 && enemy.pos.x < 520 && enemy.pos.y < 760).toBe(false);
     }
   });
 
   it("end the run when the player runs out of health", () => {
     const state = createState(10, "vanguard", field());
-    state.player.health = 5;
-    zombie(state, "armored", state.player.pos.x + 25, state.player.pos.y);
+    state.players[0].health = 5;
+    zombie(state, "armored", state.players[0].pos.x + 25, state.players[0].pos.y);
     run(state, 3);
     expect(state.status).toBe("dead");
-    expect(state.player.health).toBe(0);
+    expect(state.players[0].health).toBe(0);
     expect(state.endedAt).not.toBeNull();
     const time = state.time;
-    step(state, NO_INPUT);
+    step(state, [NO_INPUT]);
     expect(state.time).toBe(time);
   });
 });
@@ -817,13 +817,13 @@ describe("zombies", () => {
 /** Fires one pistol shot along `aim` at a zombie `gap` pixels beyond the player's edge and returns what that did. */
 function pistolShot(gap: number, aimOff = 0, defId = "walker"): { state: SimState; target: EnemyState } {
   const state = createState(300, "vanguard", field({ playerSpawn: { x: 100, y: 500 } }));
-  state.player.health = state.player.maxHealth = 1e9;
-  const target = zombie(state, defId, 100 + state.player.radius + gap + ENEMIES[defId].radius, 500 + aimOff);
+  state.players[0].health = state.players[0].maxHealth = 1e9;
+  const target = zombie(state, defId, 100 + state.players[0].radius + gap + ENEMIES[defId].radius, 500 + aimOff);
   target.cooldown = 1e9;
   // Held still, or it would drift off the line of fire as it walks.
   target.stagger = 10;
   // One shot, then let it fly.
-  step(state, { ...NO_INPUT, aim: 0, fire: true });
+  step(state, [{ ...NO_INPUT, aim: 0, fire: true }]);
   run(state, 0.5);
   return { state, target };
 }
@@ -849,7 +849,7 @@ describe("precision hits", () => {
   it("pay the precision kill: a round 1 walker is worth 100, as in Call of Duty", () => {
     const { state } = pistolShot(200);
     expect(state.kills).toBe(1);
-    expect(state.points - POINTS.start).toBe(ENEMIES.walker.score + POINTS.precisionBonus);
+    expect(state.players[0].points - POINTS.start).toBe(ENEMIES.walker.score + POINTS.precisionBonus);
   });
 
   it("pay the plain score for a kill that was not precise", () => {
@@ -857,11 +857,11 @@ describe("precision hits", () => {
     const target = zombie(state, "walker", 400, 500 + ENEMIES.walker.radius * 0.85);
     target.health = 1;
     target.cooldown = 1e9;
-    const earned = state.points;
-    state.projectiles.push({ id: 900, pos: { x: 300, y: 500 }, vel: { x: 900, y: 0 }, damage: 40, travelled: 100, maxRange: 700, precision: 2.5, knockback: 0, stagger: 0, tint: 0xffe066 });
+    const earned = state.players[0].points;
+    state.projectiles.push({ id: 900, owner: 0, pos: { x: 300, y: 500 }, vel: { x: 900, y: 0 }, damage: 40, travelled: 100, maxRange: 700, precision: 2.5, knockback: 0, stagger: 0, tint: 0xffe066 });
     run(state, 0.3);
     expect(state.kills).toBe(1);
-    expect(state.points - earned).toBe(ENEMIES.walker.score);
+    expect(state.players[0].points - earned).toBe(ENEMIES.walker.score);
   });
 
   it("let a pistol clear a round 1 or 2 walker in one precision shot", () => {
@@ -872,17 +872,17 @@ describe("precision hits", () => {
 describe("the knife", () => {
   function knifeScene(gap: number, defId = "walker", aim = 0) {
     const state = createState(310, "vanguard", field({ playerSpawn: { x: 100, y: 500 } }));
-    state.player.health = state.player.maxHealth = 1e9;
-    const target = zombie(state, defId, 100 + state.player.radius + gap + ENEMIES[defId].radius, 500);
+    state.players[0].health = state.players[0].maxHealth = 1e9;
+    const target = zombie(state, defId, 100 + state.players[0].radius + gap + ENEMIES[defId].radius, 500);
     target.cooldown = 1e9;
-    step(state, { ...NO_INPUT, aim, melee: true });
+    step(state, [{ ...NO_INPUT, aim, melee: true }]);
     return { state, target };
   }
 
   it("kills a round 1 walker in one blow and pays 130", () => {
     const { state } = knifeScene(MELEE.reach - 2);
     expect(state.kills).toBe(1);
-    expect(state.points - POINTS.start).toBe(ENEMIES.walker.score + POINTS.meleeBonus);
+    expect(state.players[0].points - POINTS.start).toBe(ENEMIES.walker.score + POINTS.meleeBonus);
     expect(state.events.some((event) => event.type === "melee" && event.hit)).toBe(true);
   });
 
@@ -913,11 +913,11 @@ describe("the knife", () => {
   it("cannot swing again until it has recovered", () => {
     const state = createState(311, "vanguard", field({ playerSpawn: { x: 100, y: 500 } }));
     noWaves(state);
-    step(state, { ...NO_INPUT, melee: true });
-    step(state, { ...NO_INPUT, melee: true });
+    step(state, [{ ...NO_INPUT, melee: true }]);
+    step(state, [{ ...NO_INPUT, melee: true }]);
     expect(state.events.some((event) => event.type === "melee")).toBe(false);
     run(state, MELEE.cooldown);
-    step(state, { ...NO_INPUT, melee: true });
+    step(state, [{ ...NO_INPUT, melee: true }]);
     expect(state.events.some((event) => event.type === "melee")).toBe(true);
   });
 });
@@ -927,7 +927,7 @@ describe("stagger", () => {
     const state = createState(320, "vanguard", field({ playerSpawn: { x: 100, y: 500 } }), ["shotgun"]);
     const target = zombie(state, "walker", 220, 500);
     target.health = target.maxHealth = 1e6;
-    step(state, { ...NO_INPUT, aim: 0, fire: true });
+    step(state, [{ ...NO_INPUT, aim: 0, fire: true }]);
     run(state, 0.2);
     expect(target.stagger).toBeGreaterThan(0);
     const at = { ...target.pos };
@@ -941,8 +941,8 @@ describe("a zombie's bite wind-up", () => {
   /** A zombie touching the player with its bite ready, and a player who cannot be killed by it. */
   function biterScene(defId = "walker") {
     const state = createState(340, "vanguard", field({ playerSpawn: { x: 100, y: 500 } }));
-    state.player.health = state.player.maxHealth = 1000;
-    const biter = zombie(state, defId, 100 + state.player.radius + ENEMIES[defId].radius + 2, 500);
+    state.players[0].health = state.players[0].maxHealth = 1000;
+    const biter = zombie(state, defId, 100 + state.players[0].radius + ENEMIES[defId].radius + 2, 500);
     biter.cooldown = 0;
     return { state, biter };
   }
@@ -950,7 +950,7 @@ describe("a zombie's bite wind-up", () => {
   function watch(state: SimState, seconds: number, input: PlayerInput = NO_INPUT): SimEvent[] {
     const seen: SimEvent[] = [];
     for (let i = 0; i < Math.round(seconds / STEP_SECONDS); i += 1) {
-      step(state, input);
+      step(state, [input]);
       seen.push(...state.events);
     }
     return seen;
@@ -958,15 +958,15 @@ describe("a zombie's bite wind-up", () => {
 
   it("rears back first, so nothing lands on the step the bite starts", () => {
     const { state, biter } = biterScene();
-    step(state, NO_INPUT);
+    step(state, [NO_INPUT]);
     expect(biter.strike).toBeGreaterThan(0);
-    expect(state.player.health).toBe(state.player.maxHealth);
+    expect(state.players[0].health).toBe(state.players[0].maxHealth);
     expect(state.events).toContainEqual(expect.objectContaining({ type: "bitewind", id: biter.id, defId: "walker" }));
   });
 
   it("holds the zombie planted while it rears back", () => {
     const { state, biter } = biterScene();
-    step(state, NO_INPUT);
+    step(state, [NO_INPUT]);
     const at = { ...biter.pos };
     run(state, biteWindup(ENEMIES.walker) / 2);
     expect(biter.pos).toEqual(at);
@@ -975,35 +975,35 @@ describe("a zombie's bite wind-up", () => {
   it("comes down when the wind-up runs out, and says it hurt", () => {
     const { state, biter } = biterScene();
     const seen = watch(state, biteWindup(ENEMIES.walker) + 0.1);
-    expect(state.player.health).toBe(state.player.maxHealth - ENEMIES.walker.damage);
+    expect(state.players[0].health).toBe(state.players[0].maxHealth - ENEMIES.walker.damage);
     expect(seen).toContainEqual(expect.objectContaining({ type: "bite", id: biter.id, hit: true }));
     expect(biter.strike).toBe(0);
   });
 
   it("misses when the player has stepped clear before it comes down", () => {
     const { state, biter } = biterScene();
-    step(state, NO_INPUT);
-    state.player.pos = { x: state.player.pos.x - 60, y: state.player.pos.y };
+    step(state, [NO_INPUT]);
+    state.players[0].pos = { x: state.players[0].pos.x - 60, y: state.players[0].pos.y };
     const seen = watch(state, biteWindup(ENEMIES.walker) + 0.1);
-    expect(state.player.health).toBe(state.player.maxHealth);
+    expect(state.players[0].health).toBe(state.players[0].maxHealth);
     expect(seen).toContainEqual(expect.objectContaining({ type: "bite", id: biter.id, hit: false }));
   });
 
   it("still lands on a player who has only just slipped out of reach", () => {
     const { state } = biterScene();
-    step(state, NO_INPUT);
+    step(state, [NO_INPUT]);
     // A little give: a pixel or two does not dodge it.
-    state.player.pos = { x: state.player.pos.x - 2, y: state.player.pos.y };
+    state.players[0].pos = { x: state.players[0].pos.x - 2, y: state.players[0].pos.y };
     run(state, biteWindup(ENEMIES.walker) + 0.1);
-    expect(state.player.health).toBeLessThan(state.player.maxHealth);
+    expect(state.players[0].health).toBeLessThan(state.players[0].maxHealth);
   });
 
   it("is lost when the knife staggers the zombie in the middle of it", () => {
     const { state, biter } = biterScene();
     biter.health = biter.maxHealth = 1e6;
-    step(state, NO_INPUT);
+    step(state, [NO_INPUT]);
     expect(biter.strike).toBeGreaterThan(0);
-    step(state, { ...NO_INPUT, aim: 0, melee: true });
+    step(state, [{ ...NO_INPUT, aim: 0, melee: true }]);
     expect(biter.stagger).toBeGreaterThan(0);
     expect(biter.strike).toBe(0);
     run(state, 0.5);
@@ -1012,8 +1012,8 @@ describe("a zombie's bite wind-up", () => {
 
   it("does not stop a slam or a charge from the boss it is rearing in", () => {
     const state = createState(341, "vanguard", field({ playerSpawn: { x: 100, y: 500 } }));
-    state.player.health = state.player.maxHealth = 1e9;
-    const boss = zombie(state, "butcher", 100 + state.player.radius + ENEMIES.butcher.radius + 2, 500);
+    state.players[0].health = state.players[0].maxHealth = 1e9;
+    const boss = zombie(state, "butcher", 100 + state.players[0].radius + ENEMIES.butcher.radius + 2, 500);
     boss.act = { mode: "walk", left: 0, nextRoar: 1e9, nextCharge: 1e9, heading: 0, struck: false, phase: 0, nextSlam: 0.1 };
     boss.cooldown = 0;
     const seen = watch(state, 1);
@@ -1034,10 +1034,10 @@ describe("a zombie's bite wind-up", () => {
 describe("a zombie's bite", () => {
   it("takes three swipes to down a player on normal", () => {
     const state = createState(330, "vanguard", field({ playerSpawn: { x: 100, y: 500 } }));
-    const biter = zombie(state, "walker", 100 + state.player.radius + ENEMIES.walker.radius + 2, 500);
+    const biter = zombie(state, "walker", 100 + state.players[0].radius + ENEMIES.walker.radius + 2, 500);
     biter.cooldown = 0;
     run(state, 0.5);
-    expect(state.player.health).toBe(state.player.maxHealth - ENEMIES.walker.damage);
+    expect(state.players[0].health).toBe(state.players[0].maxHealth - ENEMIES.walker.damage);
     run(state, 1);
     expect(state.status).toBe("playing");
     run(state, 1);
@@ -1049,118 +1049,118 @@ describe("Chop Shop", () => {
   const machine = { id: "pap", pos: { x: 500, y: 540 }, face: { x: 500, y: 676 }, cost: PACK.cost, room: "in" };
   const packer = (points: number): SimState => {
     const state = noWaves(createState(40, "vanguard", house({ packs: [machine] })));
-    state.points = points;
+    state.players[0].points = points;
     return state;
   };
 
   it("offers to upgrade the gun in hand, for 5000", () => {
     const state = packer(PACK.cost);
-    expect(interactionFor(state)).toMatchObject({ kind: "pack", cost: PACK.cost, affordable: true });
+    expect(interactionFor(state, state.players[0])).toMatchObject({ kind: "pack", cost: PACK.cost, affordable: true });
   });
 
   it("turns a pauper away and leaves the gun alone", () => {
     const state = packer(PACK.cost - 1);
-    expect(interactionFor(state)).toMatchObject({ kind: "pack", affordable: false });
-    step(state, press);
-    expect(state.points).toBe(PACK.cost - 1);
-    expect(currentWeapon(state).tier).toBe(0);
+    expect(interactionFor(state, state.players[0])).toMatchObject({ kind: "pack", affordable: false });
+    step(state, [press]);
+    expect(state.players[0].points).toBe(PACK.cost - 1);
+    expect(currentWeapon(state.players[0]).tier).toBe(0);
     expect(state.events.some((event) => event.type === "denied")).toBe(true);
   });
 
   it("charges the price, upgrades the gun, renames it and fills the bigger magazine and reserve", () => {
     const state = packer(PACK.cost + 120);
-    state.player.ammo[0] = 2;
-    state.player.reserve[0] = 3;
-    step(state, press);
-    expect(state.points).toBe(120);
-    const held = currentWeapon(state);
+    state.players[0].ammo[0] = 2;
+    state.players[0].reserve[0] = 3;
+    step(state, [press]);
+    expect(state.players[0].points).toBe(120);
+    const held = currentWeapon(state.players[0]);
     expect(held.tier).toBe(1);
     expect(held.name).toBe(WEAPONS.pistol.upgrade.name);
     expect(held.damage).toBe(WEAPONS.pistol.damage * WEAPONS.pistol.upgrade.damageMult);
-    expect(state.player.ammo[0]).toBe(held.magazineSize);
-    expect(state.player.reserve[0]).toBe(held.reserve);
+    expect(state.players[0].ammo[0]).toBe(held.magazineSize);
+    expect(state.players[0].reserve[0]).toBe(held.reserve);
     expect(held.magazineSize).toBeGreaterThan(WEAPONS.pistol.magazineSize);
     expect(state.events.some((event) => event.type === "pack")).toBe(true);
   });
 
   it("only upgrades the gun in hand, and a gun only once", () => {
     const state = packer(PACK.cost * 3);
-    state.player.weaponIds = ["pistol", "smg"];
-    state.player.tiers = [0, 0];
-    state.player.ammo = [10, 40];
-    state.player.reserve = [100, 240];
-    state.player.weaponIndex = 1;
-    step(state, press);
-    expect(state.player.tiers).toEqual([0, 1]);
+    state.players[0].weaponIds = ["pistol", "smg"];
+    state.players[0].tiers = [0, 0];
+    state.players[0].ammo = [10, 40];
+    state.players[0].reserve = [100, 240];
+    state.players[0].weaponIndex = 1;
+    step(state, [press]);
+    expect(state.players[0].tiers).toEqual([0, 1]);
     run(state, 0.1);
-    expect(interactionFor(state)).toBeNull();
-    step(state, press);
-    expect(state.points).toBe(PACK.cost * 2);
-    state.player.weaponIndex = 0;
-    expect(interactionFor(state)).toMatchObject({ kind: "pack" });
+    expect(interactionFor(state, state.players[0])).toBeNull();
+    step(state, [press]);
+    expect(state.players[0].points).toBe(PACK.cost * 2);
+    state.players[0].weaponIndex = 0;
+    expect(interactionFor(state, state.players[0])).toMatchObject({ kind: "pack" });
   });
 
   it("fires harder bullets, drawn in the upgrade's colour", () => {
     const state = packer(PACK.cost);
-    step(state, press);
+    step(state, [press]);
     run(state, 0.3);
-    step(state, { ...NO_INPUT, fire: true });
+    step(state, [{ ...NO_INPUT, fire: true }]);
     const shot = state.projectiles[0];
-    expect(shot.damage).toBe(currentWeapon(state).damage);
+    expect(shot.damage).toBe(currentWeapon(state.players[0]).damage);
     expect(shot.tint).toBe(WEAPONS.pistol.upgrade.look.projectile);
   });
 
   it("makes a plain gun's bullets the plain colour", () => {
     const state = packer(0);
-    step(state, { ...NO_INPUT, fire: true });
+    step(state, [{ ...NO_INPUT, fire: true }]);
     expect(state.projectiles[0].tint).toBe(PLAIN_LOOK.projectile);
     expect(state.projectiles[0].damage).toBe(WEAPONS.pistol.damage);
   });
 
   it("charges double at a wall for ammo for an upgraded gun, and fills to its bigger size", () => {
     const state = noWaves(createState(41, "vanguard", house({ packs: [machine] }), ["smg"]));
-    state.player.tiers[0] = 1;
-    state.player.ammo[0] = 0;
-    state.player.reserve[0] = 0;
-    state.points = 10_000;
-    state.player.pos = { x: 500, y: 590 };
+    state.players[0].tiers[0] = 1;
+    state.players[0].ammo[0] = 0;
+    state.players[0].reserve[0] = 0;
+    state.players[0].points = 10_000;
+    state.players[0].pos = { x: 500, y: 590 };
     const buy = house().buys?.[0];
-    expect(interactionFor(state)).toMatchObject({ kind: "ammo", cost: Math.round((buy?.ammoCost ?? 0) * WEAPONS.smg.upgrade.ammoCostMult) });
-    step(state, press);
-    expect(state.player.ammo[0]).toBe(heldWeapon(state, 0).magazineSize);
-    expect(state.player.reserve[0]).toBe(heldWeapon(state, 0).reserve);
-    expect(state.points).toBe(10_000 - Math.round((buy?.ammoCost ?? 0) * WEAPONS.smg.upgrade.ammoCostMult));
+    expect(interactionFor(state, state.players[0])).toMatchObject({ kind: "ammo", cost: Math.round((buy?.ammoCost ?? 0) * WEAPONS.smg.upgrade.ammoCostMult) });
+    step(state, [press]);
+    expect(state.players[0].ammo[0]).toBe(heldWeapon(state.players[0], 0).magazineSize);
+    expect(state.players[0].reserve[0]).toBe(heldWeapon(state.players[0], 0).reserve);
+    expect(state.players[0].points).toBe(10_000 - Math.round((buy?.ammoCost ?? 0) * WEAPONS.smg.upgrade.ammoCostMult));
   });
 
   it("fills an upgraded gun to its bigger size on Max Ammo", () => {
     const state = packer(PACK.cost);
-    step(state, press);
-    state.player.ammo[0] = 0;
-    state.player.reserve[0] = 0;
-    state.pickups.push({ id: 700, kind: "maxammo", pos: { ...state.player.pos }, left: 10 });
-    step(state, NO_INPUT);
-    expect(state.player.ammo[0]).toBe(currentWeapon(state).magazineSize);
-    expect(state.player.reserve[0]).toBe(currentWeapon(state).reserve);
+    step(state, [press]);
+    state.players[0].ammo[0] = 0;
+    state.players[0].reserve[0] = 0;
+    state.pickups.push({ id: 700, kind: "maxammo", pos: { ...state.players[0].pos }, left: 10 });
+    step(state, [NO_INPUT]);
+    expect(state.players[0].ammo[0]).toBe(currentWeapon(state.players[0]).magazineSize);
+    expect(state.players[0].reserve[0]).toBe(currentWeapon(state.players[0]).reserve);
   });
 
   it("gives a freshly bought gun no upgrade, even in the slot an upgraded one stood in", () => {
     const state = noWaves(createState(42, "vanguard", house({ packs: [machine] })));
-    state.player.weaponIds = ["pistol", "pistol"];
-    state.player.tiers = [0, 1];
-    state.player.ammo = [10, 10];
-    state.player.reserve = [100, 100];
-    state.player.weaponIndex = 1;
-    state.points = 1000;
-    state.player.pos = { x: 500, y: 590 };
-    step(state, press);
-    expect(state.player.weaponIds[1]).toBe("smg");
-    expect(state.player.tiers[1]).toBe(0);
+    state.players[0].weaponIds = ["pistol", "pistol"];
+    state.players[0].tiers = [0, 1];
+    state.players[0].ammo = [10, 10];
+    state.players[0].reserve = [100, 100];
+    state.players[0].weaponIndex = 1;
+    state.players[0].points = 1000;
+    state.players[0].pos = { x: 500, y: 590 };
+    step(state, [press]);
+    expect(state.players[0].weaponIds[1]).toBe("smg");
+    expect(state.players[0].tiers[1]).toBe(0);
   });
 
   it("is only there for a player who can reach its room", () => {
     const state = noWaves(createState(43, "vanguard", house({ packs: [{ ...machine, room: "elsewhere" }] })));
-    state.points = PACK.cost;
-    expect(interactionFor(state)).toBeNull();
+    state.players[0].points = PACK.cost;
+    expect(interactionFor(state, state.players[0])).toBeNull();
   });
 
   it("is in the real map, behind the gate, with the price on it", () => {
@@ -1189,20 +1189,20 @@ describe("power and perks", () => {
     });
   const at = (x: number, y: number, points = 10_000): SimState => {
     const state = noWaves(createState(50, "vanguard", map()));
-    state.points = points;
-    state.player.pos = { x, y };
+    state.players[0].points = points;
+    state.players[0].pos = { x, y };
     return state;
   };
   const grab = (state: SimState, ids: string[]): void => {
     for (const id of ids) {
-      state.player.pos = { ...egg.fuses.find((fuse) => fuse.id === id)!.pos };
-      step(state, press);
-      step(state, NO_INPUT);
+      state.players[0].pos = { ...egg.fuses.find((fuse) => fuse.id === id)!.pos };
+      step(state, [press]);
+      step(state, [NO_INPUT]);
     }
   };
   const feedGenerator = (state: SimState): void => {
-    state.player.pos = { ...egg.generator.pos };
-    step(state, press);
+    state.players[0].pos = { ...egg.generator.pos };
+    step(state, [press]);
   };
 
   it("starts dead on a map with a generator, and running on one without", () => {
@@ -1213,9 +1213,9 @@ describe("power and perks", () => {
   it("has no switch to throw: a player with the points and no fuses cannot wake anything", () => {
     const state = at(500, 440, 1e6);
     for (let x = 340; x <= 660; x += 40) {
-      state.player.pos = { x, y: 440 };
-      step(state, press);
-      step(state, NO_INPUT);
+      state.players[0].pos = { x, y: 440 };
+      step(state, [press]);
+      step(state, [NO_INPUT]);
     }
     expect(state.power).toBe(false);
     expect(state.egg.stage).toBe("hunting");
@@ -1229,8 +1229,8 @@ describe("power and perks", () => {
     expect(state.egg.stage).toBe("hunting");
     expect(state.events.some((event) => event.type === "denied" && event.reason === "fuses")).toBe(true);
     for (const [x, y] of [[500, 600], [500, 520]]) {
-      state.player.pos = { x, y };
-      expect(interactionFor(state)).toMatchObject({ locked: "power" });
+      state.players[0].pos = { x, y };
+      expect(interactionFor(state, state.players[0])).toMatchObject({ locked: "power" });
     }
   });
 
@@ -1241,21 +1241,21 @@ describe("power and perks", () => {
     feedGenerator(state);
     expect(state.power).toBe(true);
     expect(state.egg.stage).toBe("lockdown");
-    expect(state.points).toBe(10_000);
+    expect(state.players[0].points).toBe(10_000);
     expect(state.events.some((event) => event.type === "power")).toBe(true);
-    state.player.pos = { x: 400, y: 600 };
+    state.players[0].pos = { x: 400, y: 600 };
     run(state, 0.1);
-    expect(interactionFor(state)).toMatchObject({ kind: "perk", label: PERKS.health.name });
+    expect(interactionFor(state, state.players[0])).toMatchObject({ kind: "perk", label: PERKS.health.name });
   });
 
   it("keeps every machine but Health Boost dead until then: nothing is sold, and nothing is charged", () => {
     for (const [x, y, kind] of [[500, 600, "perk"], [600, 600, "perk"], [500, 520, "pack"]] as const) {
       const state = at(x, y);
-      expect(interactionFor(state), kind).toMatchObject({ kind, label: "Needs power", affordable: false, locked: "power" });
-      step(state, press);
-      expect(state.points).toBe(10_000);
-      expect(state.player.perks).toEqual([]);
-      expect(state.player.tiers).toEqual([0]);
+      expect(interactionFor(state, state.players[0]), kind).toMatchObject({ kind, label: "Needs power", affordable: false, locked: "power" });
+      step(state, [press]);
+      expect(state.players[0].points).toBe(10_000);
+      expect(state.players[0].perks).toEqual([]);
+      expect(state.players[0].tiers).toEqual([0]);
       expect(state.events.some((event) => event.type === "denied" && event.reason === "power")).toBe(true);
     }
   });
@@ -1264,43 +1264,43 @@ describe("power and perks", () => {
     const state = at(400, 600);
     expect(state.power).toBe(false);
     // The early price is high: ten thousand is not enough, at any round.
-    expect(interactionFor(state)).toMatchObject({ kind: "perk", cost: PERKS.health.earlyCost, affordable: false });
-    step(state, press);
-    expect(state.player.perks).toEqual([]);
-    expect(state.points).toBe(10_000);
+    expect(interactionFor(state, state.players[0])).toMatchObject({ kind: "perk", cost: PERKS.health.earlyCost, affordable: false });
+    step(state, [press]);
+    expect(state.players[0].perks).toEqual([]);
+    expect(state.players[0].points).toBe(10_000);
     run(state, 0.1);
-    state.points = 20_000;
-    step(state, press);
-    expect(state.player.perks).toEqual(["health"]);
-    expect(state.points).toBe(20_000 - PERKS.health.earlyCost!);
+    state.players[0].points = 20_000;
+    step(state, [press]);
+    expect(state.players[0].perks).toEqual(["health"]);
+    expect(state.players[0].points).toBe(20_000 - PERKS.health.earlyCost!);
     run(state, 0.1);
-    state.player.pos = { x: 500, y: 600 };
-    expect(interactionFor(state)).toMatchObject({ kind: "perk", affordable: false, locked: "power" });
-    state.player.pos = { x: 600, y: 600 };
-    expect(interactionFor(state)).toMatchObject({ kind: "perk", affordable: false, locked: "power" });
+    state.players[0].pos = { x: 500, y: 600 };
+    expect(interactionFor(state, state.players[0])).toMatchObject({ kind: "perk", affordable: false, locked: "power" });
+    state.players[0].pos = { x: 600, y: 600 };
+    expect(interactionFor(state, state.players[0])).toMatchObject({ kind: "perk", affordable: false, locked: "power" });
   });
 
   it("sells Health Boost: it costs 2500, doubles the health and fills it, and is sold once", () => {
     const state = at(400, 600);
     state.power = true;
-    state.player.health = 30;
-    expect(interactionFor(state)).toMatchObject({ kind: "perk", cost: PERKS.health.cost, affordable: true });
-    step(state, press);
-    expect(state.points).toBe(10_000 - PERKS.health.cost);
-    expect(state.player.maxHealth).toBe(200);
-    expect(state.player.health).toBe(200);
-    expect(state.player.perks).toEqual(["health"]);
+    state.players[0].health = 30;
+    expect(interactionFor(state, state.players[0])).toMatchObject({ kind: "perk", cost: PERKS.health.cost, affordable: true });
+    step(state, [press]);
+    expect(state.players[0].points).toBe(10_000 - PERKS.health.cost);
+    expect(state.players[0].maxHealth).toBe(200);
+    expect(state.players[0].health).toBe(200);
+    expect(state.players[0].perks).toEqual(["health"]);
     run(state, 0.1);
-    expect(interactionFor(state)).toBeNull();
-    step(state, press);
-    expect(state.player.maxHealth).toBe(200);
+    expect(interactionFor(state, state.players[0])).toBeNull();
+    step(state, [press]);
+    expect(state.players[0].maxHealth).toBe(200);
   });
 
   it("turns a three-swipe zombie into a five-swipe one with Health Boost", () => {
     const state = at(400, 600);
     state.power = true;
-    step(state, press);
-    const biter = zombie(state, "walker", 400 + state.player.radius + ENEMIES.walker.radius + 2, 600);
+    step(state, [press]);
+    const biter = zombie(state, "walker", 400 + state.players[0].radius + ENEMIES.walker.radius + 2, 600);
     biter.cooldown = 0;
     run(state, 3.5);
     expect(state.status).toBe("playing");
@@ -1311,9 +1311,9 @@ describe("power and perks", () => {
   it("turns a turned-away buyer away: not enough points for a perk", () => {
     const state = at(500, 600, 2999);
     state.power = true;
-    expect(interactionFor(state)).toMatchObject({ kind: "perk", affordable: false });
-    step(state, press);
-    expect(state.player.perks).toEqual([]);
+    expect(interactionFor(state, state.players[0])).toMatchObject({ kind: "perk", affordable: false });
+    step(state, [press]);
+    expect(state.players[0].perks).toEqual([]);
     expect(state.events.some((event) => event.type === "denied" && event.reason === "points")).toBe(true);
   });
 
@@ -1321,12 +1321,12 @@ describe("power and perks", () => {
     const reloadTime = (perks: boolean): number => {
       const state = at(500, 500, 0);
       state.power = true;
-      if (perks) state.player.perks = ["reload"];
-      state.player.ammo[0] = 0;
-      step(state, { ...NO_INPUT, reload: true });
+      if (perks) state.players[0].perks = ["reload"];
+      state.players[0].ammo[0] = 0;
+      step(state, [{ ...NO_INPUT, reload: true }]);
       let steps = 0;
-      while (state.player.reloadLeft > 0 && steps < 600) {
-        step(state, NO_INPUT);
+      while (state.players[0].reloadLeft > 0 && steps < 600) {
+        step(state, [NO_INPUT]);
         steps += 1;
       }
       return steps * STEP_SECONDS;
@@ -1338,7 +1338,7 @@ describe("power and perks", () => {
     const shots = (perks: boolean): number => {
       const state = createState(51, "vanguard", field(), ["smg"]);
       noWaves(state);
-      if (perks) state.player.perks = ["tap"];
+      if (perks) state.players[0].perks = ["tap"];
       const before = state.shotsFired;
       run(state, 2, { ...NO_INPUT, fire: true });
       return state.shotsFired - before;
@@ -1350,11 +1350,11 @@ describe("power and perks", () => {
   it("keeps a perk when the gun is upgraded or swapped, since it is the player's and not the gun's", () => {
     const state = at(500, 520);
     state.power = true;
-    state.player.perks = ["tap", "reload"];
-    step(state, press);
-    expect(currentWeapon(state).tier).toBe(1);
-    expect(currentWeapon(state).fireRate).toBeCloseTo(WEAPONS.pistol.fireRate * (4 / 3), 6);
-    expect(currentWeapon(state).reloadDuration).toBeCloseTo(WEAPONS.pistol.reloadDuration / 2, 6);
+    state.players[0].perks = ["tap", "reload"];
+    step(state, [press]);
+    expect(currentWeapon(state.players[0]).tier).toBe(1);
+    expect(currentWeapon(state.players[0]).fireRate).toBeCloseTo(WEAPONS.pistol.fireRate * (4 / 3), 6);
+    expect(currentWeapon(state.players[0]).reloadDuration).toBeCloseTo(WEAPONS.pistol.reloadDuration / 2, 6);
   });
 
   it("is on the real map: a machine for every perk, all dead at the start, and no switch anywhere", () => {
@@ -1377,26 +1377,26 @@ describe("notes and the fuse hunt", () => {
   const map = () => house({ logs: [log("a", 500, 400), log("b", 500, 450)], egg });
   const at = (x: number, y: number): SimState => {
     const state = noWaves(createState(60, "vanguard", map()));
-    state.player.pos = { x, y };
-    state.player.health = state.player.maxHealth = 1e9;
+    state.players[0].pos = { x, y };
+    state.players[0].health = state.players[0].maxHealth = 1e9;
     return state;
   };
   const grabAll = (state: SimState): void => {
     for (const fuse of egg.fuses) {
-      state.player.pos = { ...fuse.pos };
-      step(state, { ...NO_INPUT, interact: true });
-      step(state, NO_INPUT);
+      state.players[0].pos = { ...fuse.pos };
+      step(state, [{ ...NO_INPUT, interact: true }]);
+      step(state, [NO_INPUT]);
     }
   };
 
   it("lets a player read a note for free, keeps it, and brings the words up again on a re-read", () => {
     const state = at(500, 380);
-    expect(interactionFor(state)).toMatchObject({ kind: "log", cost: 0, affordable: true });
-    step(state, press);
+    expect(interactionFor(state, state.players[0])).toMatchObject({ kind: "log", cost: 0, affordable: true });
+    step(state, [press]);
     expect(state.logs).toEqual(["a"]);
     expect(state.events.find((event) => event.type === "log")).toMatchObject({ id: "a", first: true, text: "The words of a." });
     run(state, 0.1);
-    step(state, press);
+    step(state, [press]);
     expect(state.logs).toEqual(["a"]);
     expect(state.events.find((event) => event.type === "log")).toMatchObject({ first: false });
   });
@@ -1404,50 +1404,50 @@ describe("notes and the fuse hunt", () => {
   it("lists the notes picked up so far, in the order found, with their full text", () => {
     const state = at(500, 440);
     expect(collectedLogs(state)).toEqual([]);
-    step(state, press);
+    step(state, [press]);
     run(state, 0.1);
-    state.player.pos = { x: 500, y: 380 };
-    step(state, press);
+    state.players[0].pos = { x: 500, y: 380 };
+    step(state, [press]);
     expect(collectedLogs(state).map((entry) => entry.id)).toEqual(["b", "a"]);
     expect(collectedLogs(state)[1].text).toBe("The words of a.");
   });
 
   it("takes the nearest of two notes", () => {
     const state = at(500, 440);
-    expect(interactionFor(state)).toMatchObject({ id: "b" });
+    expect(interactionFor(state, state.players[0])).toMatchObject({ id: "b" });
   });
 
   it("picks up a fuse once, and counts them", () => {
     const state = at(360, 340);
-    expect(interactionFor(state)).toMatchObject({ kind: "fuse" });
-    step(state, press);
+    expect(interactionFor(state, state.players[0])).toMatchObject({ kind: "fuse" });
+    step(state, [press]);
     expect(state.egg.fuses).toEqual(["f1"]);
     expect(state.events.find((event) => event.type === "fuse")).toMatchObject({ have: 1, of: 3 });
     run(state, 0.1);
-    expect(interactionFor(state)).toBeNull();
+    expect(interactionFor(state, state.players[0])).toBeNull();
   });
 
   it("turns the generator down until every fuse is in hand", () => {
     const state = at(640, 660);
-    expect(interactionFor(state)).toMatchObject({ kind: "generator", affordable: false, locked: "fuses" });
-    step(state, press);
+    expect(interactionFor(state, state.players[0])).toMatchObject({ kind: "generator", affordable: false, locked: "fuses" });
+    step(state, [press]);
     expect(state.egg.stage).toBe("hunting");
     expect(state.events.some((event) => event.type === "denied" && event.reason === "fuses")).toBe(true);
-    state.player.pos = { x: 360, y: 340 };
-    step(state, NO_INPUT);
-    step(state, press);
-    state.player.pos = { x: 640, y: 660 };
+    state.players[0].pos = { x: 360, y: 340 };
+    step(state, [NO_INPUT]);
+    step(state, [press]);
+    state.players[0].pos = { x: 640, y: 660 };
     run(state, 0.1);
-    expect(interactionFor(state)).toMatchObject({ locked: "fuses", label: expect.stringContaining("1/3") });
+    expect(interactionFor(state, state.players[0])).toMatchObject({ locked: "fuses", label: expect.stringContaining("1/3") });
   });
 
   it("starts the lockdown once all three are in the generator", () => {
     const state = at(500, 500);
     grabAll(state);
     expect(state.egg.fuses).toHaveLength(3);
-    state.player.pos = { x: 640, y: 660 };
-    expect(interactionFor(state)).toMatchObject({ kind: "generator", affordable: true });
-    step(state, press);
+    state.players[0].pos = { x: 640, y: 660 };
+    expect(interactionFor(state, state.players[0])).toMatchObject({ kind: "generator", affordable: true });
+    step(state, [press]);
     expect(state.egg.stage).toBe("lockdown");
     expect(state.egg.left).toBeCloseTo(LOCKDOWN.seconds, 1);
     expect(state.events.some((event) => event.type === "lockdown")).toBe(true);
@@ -1456,8 +1456,8 @@ describe("notes and the fuse hunt", () => {
   it("lets the dead in extra while it lasts, on top of an empty round", () => {
     const state = at(500, 500);
     grabAll(state);
-    state.player.pos = { x: 640, y: 660 };
-    step(state, press);
+    state.players[0].pos = { x: 640, y: 660 };
+    step(state, [press]);
     run(state, 10);
     expect(state.enemies.length).toBeGreaterThanOrEqual(5);
     expect(state.egg.stage).toBe("lockdown");
@@ -1474,32 +1474,32 @@ describe("notes and the fuse hunt", () => {
   it("pays the reward for holding out: every gun upgraded and full, the zombies gone, a thousand points", () => {
     const state = createState(61, "vanguard", map(), ["pistol", "smg"]);
     noWaves(state);
-    state.player.health = state.player.maxHealth = 1e9;
-    state.player.ammo = [0, 0];
-    state.player.reserve = [0, 0];
+    state.players[0].health = state.players[0].maxHealth = 1e9;
+    state.players[0].ammo = [0, 0];
+    state.players[0].reserve = [0, 0];
     state.egg.stage = "lockdown";
     state.egg.left = 0.05;
     zombie(state, "walker", 800, 800);
-    const before = state.points;
+    const before = state.players[0].points;
     let announced = false;
     for (let i = 0; i < 12; i += 1) {
-      step(state, NO_INPUT);
+      step(state, [NO_INPUT]);
       announced ||= state.events.some((event) => event.type === "eggdone");
     }
     expect(state.egg.stage).toBe("done");
-    expect(state.player.tiers).toEqual([1, 1]);
-    expect(heldWeapon(state, 0).tier).toBe(1);
-    expect(state.player.ammo[1]).toBe(heldWeapon(state, 1).magazineSize);
-    expect(state.player.reserve[1]).toBe(heldWeapon(state, 1).reserve);
+    expect(state.players[0].tiers).toEqual([1, 1]);
+    expect(heldWeapon(state.players[0], 0).tier).toBe(1);
+    expect(state.players[0].ammo[1]).toBe(heldWeapon(state.players[0], 1).magazineSize);
+    expect(state.players[0].reserve[1]).toBe(heldWeapon(state.players[0], 1).reserve);
     expect(state.enemies).toHaveLength(0);
-    expect(state.points - before).toBeGreaterThanOrEqual(LOCKDOWN.reward.points);
+    expect(state.players[0].points - before).toBeGreaterThanOrEqual(LOCKDOWN.reward.points);
     expect(announced).toBe(true);
   });
 
   it("is over for good: the generator offers nothing more", () => {
     const state = at(640, 660);
     state.egg.stage = "done";
-    expect(interactionFor(state)).toBeNull();
+    expect(interactionFor(state, state.players[0])).toBeNull();
   });
 
   it("is on the real map", () => {
@@ -1522,8 +1522,8 @@ describe("the Foreman and the bus", () => {
   const arena = (over: Partial<Arena> = {}): Arena => field({ rooms: [yard], startRoom: "yard", egg, ...over });
   const fresh = (): SimState => {
     const state = noWaves(createState(90, "vanguard", arena()));
-    state.player.health = state.player.maxHealth = 1e9;
-    state.player.pos = { x: 400, y: 600 };
+    state.players[0].health = state.players[0].maxHealth = 1e9;
+    state.players[0].pos = { x: 400, y: 600 };
     return state;
   };
   /** The lockdown has just ended on this map. */
@@ -1560,7 +1560,7 @@ describe("the Foreman and the bus", () => {
     afterLockdown(state);
     let boss: EnemyState | undefined;
     for (let i = 0; i < 60 * (BOSS.riseDelay + 1) && !boss; i += 1) {
-      step(state, NO_INPUT);
+      step(state, [NO_INPUT]);
       if (state.events.some((event) => event.type === "bossrise")) boss = state.enemies.find((enemy) => enemy.defId === "foreman");
     }
     expect(boss).toBeDefined();
@@ -1575,7 +1575,7 @@ describe("the Foreman and the bus", () => {
     const state = afterLockdown();
     const seen: string[] = [];
     for (let i = 0; i < 60 * 6; i += 1) {
-      step(state, NO_INPUT);
+      step(state, [NO_INPUT]);
       for (const event of state.events) if (event.type === "bossrise") seen.push(event.title);
     }
     expect(seen).toEqual([traits.title]);
@@ -1610,8 +1610,8 @@ describe("the Foreman and the bus", () => {
     calm(boss);
     boss.pos = { x: 900, y: 900 };
     zombie(state, "walker", 600, 650);
-    state.pickups.push({ id: state.nextId++, kind: "nuke", pos: { ...state.player.pos }, left: 30 });
-    step(state, NO_INPUT);
+    state.pickups.push({ id: state.nextId++, kind: "nuke", pos: { ...state.players[0].pos }, left: 30 });
+    step(state, [NO_INPUT]);
     expect(state.enemies.map((enemy) => enemy.defId)).toEqual(["foreman"]);
     expect(boss.health).toBeCloseTo(boss.maxHealth * (1 - traits.blastShare), 3);
   });
@@ -1621,13 +1621,13 @@ describe("the Foreman and the bus", () => {
     const boss = risen(state);
     calm(boss);
     boss.pos = { x: 480, y: 600 };
-    state.player.weaponIds = ["shotgun"];
-    state.player.tiers = [0];
-    state.player.ammo = [WEAPONS.shotgun.magazineSize];
-    state.player.reserve = [WEAPONS.shotgun.reserve];
-    state.player.weaponIndex = 0;
+    state.players[0].weaponIds = ["shotgun"];
+    state.players[0].tiers = [0];
+    state.players[0].ammo = [WEAPONS.shotgun.magazineSize];
+    state.players[0].reserve = [WEAPONS.shotgun.reserve];
+    state.players[0].weaponIndex = 0;
     const from = { ...boss.pos };
-    step(state, { ...NO_INPUT, aim: 0, fire: true });
+    step(state, [{ ...NO_INPUT, aim: 0, fire: true }]);
     run(state, 0.1);
     expect(boss.health).toBeLessThan(boss.maxHealth);
     expect(boss.stagger).toBe(0);
@@ -1641,7 +1641,7 @@ describe("the Foreman and the bus", () => {
     boss.pos = { x: 700, y: 400 };
     boss.act!.nextRoar = 0;
     let roared = false;
-    step(state, NO_INPUT);
+    step(state, [NO_INPUT]);
     roared = state.events.some((event) => event.type === "roar");
     expect(roared).toBe(true);
     expect(boss.act?.mode).toBe("roar");
@@ -1670,14 +1670,14 @@ describe("the Foreman and the bus", () => {
       calm(boss);
       boss.pos = { x: 100, y: 600 };
       // A charge runs chargeSpeed x chargeSeconds (255): the player is far enough to be worth it and close enough to be caught.
-      state.player.pos = { x: 100 + 230, y: 600 };
+      state.players[0].pos = { x: 100 + 230, y: 600 };
       boss.act!.nextCharge = 0;
       return { state, boss };
     };
 
     it("winds up in place and fixes its line before it runs", () => {
       const { state, boss } = setUp();
-      step(state, NO_INPUT);
+      step(state, [NO_INPUT]);
       expect(boss.act?.mode).toBe("windup");
       expect(boss.act?.heading).toBeCloseTo(0, 3);
       const event = state.events.find((entry) => entry.type === "charge");
@@ -1689,24 +1689,24 @@ describe("the Foreman and the bus", () => {
 
     it("runs a straight line and hits whoever stays in it, once", () => {
       const { state, boss } = setUp();
-      state.player.health = state.player.maxHealth = 400;
+      state.players[0].health = state.players[0].maxHealth = 400;
       run(state, traits.windup + traits.chargeSeconds + 0.4);
-      expect(state.player.health).toBe(400 - traits.chargeDamage);
+      expect(state.players[0].health).toBe(400 - traits.chargeDamage);
       expect(boss.act?.mode).toBe("walk");
       expect(boss.stagger).toBeGreaterThan(0);
     });
 
     it("misses a player who steps out of the lane, and is left winded either way", () => {
       const { state, boss } = setUp();
-      step(state, NO_INPUT);
-      state.player.pos = { x: 330, y: 760 };
-      state.player.health = state.player.maxHealth = 400;
+      step(state, [NO_INPUT]);
+      state.players[0].pos = { x: 330, y: 760 };
+      state.players[0].health = state.players[0].maxHealth = 400;
       let reach = 0;
       for (let i = 0; i < 60 * (traits.windup + traits.chargeSeconds + 0.1); i += 1) {
-        step(state, NO_INPUT);
+        step(state, [NO_INPUT]);
         reach = Math.max(reach, boss.pos.x);
       }
-      expect(state.player.health).toBe(400);
+      expect(state.players[0].health).toBe(400);
       expect(reach).toBeGreaterThan(300);
       expect(reach).toBeLessThan(100 + traits.chargeSpeed * traits.chargeSeconds + 1);
       expect(boss.act?.mode).toBe("walk");
@@ -1715,11 +1715,11 @@ describe("the Foreman and the bus", () => {
 
     it("stops dead against a wall and is winded", () => {
       const state = noWaves(createState(91, "vanguard", arena({ walls: [{ x: 300, y: 500, w: 24, h: 200 }] })));
-      state.player.health = state.player.maxHealth = 1e9;
+      state.players[0].health = state.players[0].maxHealth = 1e9;
       const boss = risen(state);
       calm(boss);
       boss.pos = { x: 100, y: 600 };
-      state.player.pos = { x: 560, y: 600 };
+      state.players[0].pos = { x: 560, y: 600 };
       boss.act!.nextCharge = 0;
       run(state, traits.windup + traits.chargeSeconds + 0.2);
       expect(boss.pos.x).toBeLessThan(300);
@@ -1740,16 +1740,16 @@ describe("the Foreman and the bus", () => {
     const boss = risen(state);
     calm(boss);
     boss.pos = { x: 440, y: 600 };
-    state.player.health = state.player.maxHealth = 400;
+    state.players[0].health = state.players[0].maxHealth = 400;
     // It rears back first, then the bite lands.
     run(state, foreman.biteWindup! + 0.3);
-    expect(state.player.health).toBeLessThanOrEqual(400 - foreman.damage);
+    expect(state.players[0].health).toBeLessThanOrEqual(400 - foreman.damage);
   });
 
   describe("when it falls", () => {
     const killIt = (state: SimState, boss: EnemyState): void => {
       boss.health = 1;
-      state.player.pos = { x: 400, y: 600 };
+      state.players[0].pos = { x: 400, y: 600 };
       boss.pos = { x: 520, y: 600 };
       run(state, 0.5, { ...NO_INPUT, aim: 0, fire: true });
     };
@@ -1758,18 +1758,18 @@ describe("the Foreman and the bus", () => {
       const state = fresh();
       const boss = risen(state);
       calm(boss);
-      const before = state.points;
+      const before = state.players[0].points;
       let down = false;
       boss.health = 1;
       boss.pos = { x: 520, y: 600 };
       for (let i = 0; i < 30; i += 1) {
-        step(state, { ...NO_INPUT, aim: 0, fire: true });
+        step(state, [{ ...NO_INPUT, aim: 0, fire: true }]);
         down ||= state.events.some((event) => event.type === "bossdown");
       }
       expect(down).toBe(true);
       expect(state.egg.stage).toBe("done");
       expect(state.enemies.some((enemy) => enemy.defId === "foreman")).toBe(false);
-      expect(state.points - before).toBeGreaterThanOrEqual(foreman.score);
+      expect(state.players[0].points - before).toBeGreaterThanOrEqual(foreman.score);
       expect(state.pickups.some((pickup) => pickup.kind === "maxammo")).toBe(true);
       state.wave.breakLeft = 0.05;
       run(state, 1);
@@ -1778,15 +1778,15 @@ describe("the Foreman and the bus", () => {
 
     it("opens the bus, which only a finished story does", () => {
       const state = fresh();
-      state.player.pos = { x: 150, y: 850 };
-      expect(interactionFor(state)).toBeNull();
+      state.players[0].pos = { x: 150, y: 850 };
+      expect(interactionFor(state, state.players[0])).toBeNull();
       const boss = risen(state);
       calm(boss);
-      state.player.pos = { x: 150, y: 850 };
-      expect(interactionFor(state)).toBeNull();
+      state.players[0].pos = { x: 150, y: 850 };
+      expect(interactionFor(state, state.players[0])).toBeNull();
       killIt(state, boss);
-      state.player.pos = { x: 150, y: 850 };
-      expect(interactionFor(state)).toMatchObject({ kind: "exit", cost: 0, affordable: true });
+      state.players[0].pos = { x: 150, y: 850 };
+      expect(interactionFor(state, state.players[0])).toMatchObject({ kind: "exit", cost: 0, affordable: true });
     });
 
     it("ends the run as a win when the player takes the bus, and nothing moves after", () => {
@@ -1794,8 +1794,8 @@ describe("the Foreman and the bus", () => {
       const boss = risen(state);
       calm(boss);
       killIt(state, boss);
-      state.player.pos = { x: 150, y: 850 };
-      step(state, press);
+      state.players[0].pos = { x: 150, y: 850 };
+      step(state, [press]);
       expect(state.status).toBe("won");
       expect(state.events.some((event) => event.type === "won")).toBe(true);
       expect(state.endedAt).toBe(state.time);
@@ -1810,7 +1810,7 @@ describe("the Foreman and the bus", () => {
       const boss = risen(state);
       calm(boss);
       killIt(state, boss);
-      state.player.pos = { x: 150, y: 850 };
+      state.players[0].pos = { x: 150, y: 850 };
       run(state, 1);
       expect(state.status).toBe("playing");
     });
@@ -1819,11 +1819,11 @@ describe("the Foreman and the bus", () => {
   it("goes straight to done on a map with no boss, and the bus works there too", () => {
     const bare = arena({ egg: { fuses: [], generator: egg.generator, exit: egg.exit } });
     const state = noWaves(createState(92, "vanguard", bare));
-    state.player.health = state.player.maxHealth = 1e9;
+    state.players[0].health = state.players[0].maxHealth = 1e9;
     afterLockdown(state);
     expect(state.egg.stage).toBe("done");
-    state.player.pos = { x: 150, y: 850 };
-    step(state, press);
+    state.players[0].pos = { x: 150, y: 850 };
+    step(state, [press]);
     expect(state.status).toBe("won");
   });
 
@@ -1831,16 +1831,16 @@ describe("the Foreman and the bus", () => {
     const state = fresh();
     state.egg.stage = "lockdown";
     state.egg.left = 1e6;
-    state.player.pos = { x: 150, y: 850 };
-    expect(interactionFor(state)).toBeNull();
+    state.players[0].pos = { x: 150, y: 850 };
+    expect(interactionFor(state, state.players[0])).toBeNull();
   });
 
   describe("shut in his yard", () => {
     const gate = { id: "g", rect: { x: 900, y: 400, w: 24, h: 140 }, cost: 4000, opens: "lair", label: "Open the yard" };
     const walled = (): SimState => {
       const state = noWaves(createState(94, "vanguard", arena({ doors: [gate], egg: { ...egg, boss: { ...egg.boss, room: "lair" } } })));
-      state.player.health = state.player.maxHealth = 1e9;
-      state.player.pos = { x: 400, y: 600 };
+      state.players[0].health = state.players[0].maxHealth = 1e9;
+      state.players[0].pos = { x: 400, y: 600 };
       return state;
     };
     const sleeper = (state: SimState = walled()): EnemyState => {
@@ -1867,8 +1867,8 @@ describe("the Foreman and the bus", () => {
       boss.pos = { x: 520, y: 600 };
       state.instaLeft = 30;
       run(state, 0.6, { ...NO_INPUT, aim: 0, fire: true });
-      state.pickups.push({ id: state.nextId++, kind: "nuke", pos: { ...state.player.pos }, left: 30 });
-      step(state, NO_INPUT);
+      state.pickups.push({ id: state.nextId++, kind: "nuke", pos: { ...state.players[0].pos }, left: 30 });
+      step(state, [NO_INPUT]);
       expect(boss.health).toBe(boss.maxHealth);
       expect(state.enemies).toContain(boss);
     });
@@ -1889,18 +1889,18 @@ describe("the Foreman and the bus", () => {
       state.wave.queue = [];
       state.wave.breakLeft = 0;
       state.enemies = state.enemies.filter((enemy) => enemy.defId === "foreman");
-      step(state, NO_INPUT);
+      step(state, [NO_INPUT]);
       expect(state.events.some((event) => event.type === "waveclear")).toBe(true);
     });
 
     it("wakes the moment the gate is paid for, and then it comes", () => {
       const state = walled();
       const boss = sleeper(state);
-      state.points = 4000;
-      state.player.pos = { x: gate.rect.x - 40, y: gate.rect.y + 70 };
-      step(state, press);
+      state.players[0].points = 4000;
+      state.players[0].pos = { x: gate.rect.x - 40, y: gate.rect.y + 70 };
+      step(state, [press]);
       expect(state.doorsOpen).toEqual(["g"]);
-      expect(state.points).toBe(0);
+      expect(state.players[0].points).toBe(0);
       run(state, 0.2);
       expect(boss.act!.mode).not.toBe("dormant");
       expect(state.events.some((event) => event.type === "bosswake") || boss.act!.mode !== "dormant").toBe(true);
@@ -1940,7 +1940,7 @@ describe("the Foreman and the bus", () => {
       const heard: number[] = [];
       const watch = (seconds: number): void => {
         for (let i = 0; i < Math.round(seconds / STEP_SECONDS); i += 1) {
-          step(state, NO_INPUT);
+          step(state, [NO_INPUT]);
           for (const event of state.events) if (event.type === "rage") heard.push(event.phase);
         }
       };
@@ -1964,7 +1964,7 @@ describe("the Foreman and the bus", () => {
         const state = fresh();
         const boss = risen(state);
         calm(boss);
-        state.player.pos = { x: 100, y: 900 };
+        state.players[0].pos = { x: 100, y: 900 };
         boss.pos = { x: 900, y: 900 };
         boss.stagger = 0;
         hurtTo(boss, share);
@@ -2018,14 +2018,14 @@ describe("the Foreman and the bus", () => {
   describe("on the real map", () => {
     const real = (): SimState => {
       const state = noWaves(createState(93));
-      state.player.health = state.player.maxHealth = 1e9;
+      state.players[0].health = state.players[0].maxHealth = 1e9;
       // Pay for the gates the way a player does, so the walls and the zombies' map are rebuilt.
-      state.points = 1e6;
+      state.players[0].points = 1e6;
       state.power = true;
       for (const door of ARENA.doors ?? []) {
-        state.player.pos = { x: door.rect.x + door.rect.w / 2 - 40, y: door.rect.y + door.rect.h / 2 };
-        step(state, press);
-        step(state, NO_INPUT);
+        state.players[0].pos = { x: door.rect.x + door.rect.w / 2 - 40, y: door.rect.y + door.rect.h / 2 };
+        step(state, [press]);
+        step(state, [NO_INPUT]);
       }
       expect(state.doorsOpen).toEqual(["d1", "d2", "d3"]);
       return state;
@@ -2040,7 +2040,7 @@ describe("the Foreman and the bus", () => {
         ["the first fuse", ARENA.egg!.fuses[0].pos],
       ] as const) {
         const state = real();
-        state.player.pos = spot(target.x, target.y);
+        state.players[0].pos = spot(target.x, target.y);
         state.egg.stage = "lockdown";
         state.egg.left = 0.01;
         run(state, BOSS.riseDelay + 0.3);
@@ -2049,8 +2049,8 @@ describe("the Foreman and the bus", () => {
         calm(boss!);
         let closest = Infinity;
         for (let i = 0; i < 60 * 90; i += 1) {
-          step(state, NO_INPUT);
-          closest = Math.min(closest, Math.hypot(boss!.pos.x - state.player.pos.x, boss!.pos.y - state.player.pos.y));
+          step(state, [NO_INPUT]);
+          closest = Math.min(closest, Math.hypot(boss!.pos.x - state.players[0].pos.x, boss!.pos.y - state.players[0].pos.y));
           if (closest < 60) break;
         }
         expect(closest, name).toBeLessThan(60);
@@ -2061,8 +2061,8 @@ describe("the Foreman and the bus", () => {
       const budgets: number[] = [];
       for (const { id } of STORE_WEAPONS) {
         const upgraded = createState(1, "vanguard", ARENA, [id]);
-        upgraded.player.tiers = [1];
-        const gun = heldWeapon(upgraded, 0);
+        upgraded.players[0].tiers = [1];
+        const gun = heldWeapon(upgraded.players[0], 0);
         // Every pellet that lands, through its armor, with no precision bonus at all. A Max Ammo drops at each rage
         // threshold, so one gun's ammo has to cover a phase of the fight with room to miss, not the whole thing.
         const total = gun.damage * gun.pellets * ENEMIES.foreman.armor * (gun.magazineSize + gun.reserve);
@@ -2093,31 +2093,31 @@ describe("the Foreman and the bus", () => {
 
     it("starts the lockdown only from the generator with all three fuses, however much the player has", () => {
       const state = noWaves(createState(96));
-      state.points = 1e7;
-      state.player.health = state.player.maxHealth = 1e9;
+      state.players[0].points = 1e7;
+      state.players[0].health = state.players[0].maxHealth = 1e9;
       for (const door of ARENA.doors ?? []) {
-        state.player.pos = { x: door.rect.x + door.rect.w / 2 - 40, y: door.rect.y + door.rect.h / 2 };
-        step(state, press);
-        step(state, NO_INPUT);
+        state.players[0].pos = { x: door.rect.x + door.rect.w / 2 - 40, y: door.rect.y + door.rect.h / 2 };
+        step(state, [press]);
+        step(state, [NO_INPUT]);
       }
       expect(state.power).toBe(false);
       // The guardians sit on two of the fuses, and have their own tests below.
       state.enemies = state.enemies.filter((enemy) => !enemy.guard);
       for (const fuse of ARENA.egg!.fuses.slice(0, 2)) {
-        state.player.pos = { ...fuse.pos };
-        step(state, press);
-        step(state, NO_INPUT);
+        state.players[0].pos = { ...fuse.pos };
+        step(state, [press]);
+        step(state, [NO_INPUT]);
       }
-      state.player.pos = { ...ARENA.egg!.generator.pos };
-      step(state, press);
-      step(state, NO_INPUT);
+      state.players[0].pos = { ...ARENA.egg!.generator.pos };
+      step(state, [press]);
+      step(state, [NO_INPUT]);
       expect(state.power).toBe(false);
       expect(state.egg.stage).toBe("hunting");
-      state.player.pos = { ...ARENA.egg!.fuses[2].pos };
-      step(state, press);
-      step(state, NO_INPUT);
-      state.player.pos = { ...ARENA.egg!.generator.pos };
-      step(state, press);
+      state.players[0].pos = { ...ARENA.egg!.fuses[2].pos };
+      step(state, [press]);
+      step(state, [NO_INPUT]);
+      state.players[0].pos = { ...ARENA.egg!.generator.pos };
+      step(state, [press]);
       expect(state.power).toBe(true);
       expect(state.egg.stage).toBe("lockdown");
     });
@@ -2125,8 +2125,8 @@ describe("the Foreman and the bus", () => {
     it("takes a real fight: at least fifteen seconds of fire for any upgraded gun, before precision", () => {
       for (const { id } of STORE_WEAPONS) {
         const upgraded = createState(1, "vanguard", ARENA, [id]);
-        upgraded.player.tiers = [1];
-        const gun = heldWeapon(upgraded, 0);
+        upgraded.players[0].tiers = [1];
+        const gun = heldWeapon(upgraded.players[0], 0);
         const perShot = gun.damage * gun.pellets * ENEMIES.foreman.armor;
         expect(ENEMIES.foreman.health / perShot / gun.fireRate, gun.name).toBeGreaterThan(15);
       }
@@ -2138,8 +2138,8 @@ describe("determinism", () => {
   it("plays the same run for the same seed and inputs", () => {
     const play = (): string => {
       const state = createState(77);
-      for (let i = 0; i < 60 * 30; i += 1) step(state, { ...NO_INPUT, aim: i * 0.01, fire: i % 7 < 3, move: { x: Math.sin(i / 40), y: Math.cos(i / 55) } });
-      return JSON.stringify({ enemies: state.enemies, points: state.points, boards: state.barricades, player: state.player });
+      for (let i = 0; i < 60 * 30; i += 1) step(state, [{ ...NO_INPUT, aim: i * 0.01, fire: i % 7 < 3, move: { x: Math.sin(i / 40), y: Math.cos(i / 55) } }]);
+      return JSON.stringify({ enemies: state.enemies, points: state.players[0].points, boards: state.barricades, player: state.players[0] });
     };
     expect(play()).toBe(play());
   });
@@ -2173,12 +2173,12 @@ describe("the guardians", () => {
   /** The real map with every gate paid for and the rounds held back, so only the guardians are in play. */
   function opened(): SimState {
     const state = noWaves(createState(120));
-    state.points = 1e7;
-    state.player.health = state.player.maxHealth = 1e9;
+    state.players[0].points = 1e7;
+    state.players[0].health = state.players[0].maxHealth = 1e9;
     for (const door of ARENA.doors ?? []) {
-      state.player.pos = { x: door.rect.x + door.rect.w / 2 - 40, y: door.rect.y + door.rect.h / 2 };
-      step(state, press);
-      step(state, NO_INPUT);
+      state.players[0].pos = { x: door.rect.x + door.rect.w / 2 - 40, y: door.rect.y + door.rect.h / 2 };
+      step(state, [press]);
+      step(state, [NO_INPUT]);
     }
     return state;
   }
@@ -2204,22 +2204,22 @@ describe("the guardians", () => {
     const state = opened();
     const place = places[0];
     const fuse = ARENA.egg!.fuses.find((entry) => entry.id === place.fuse)!;
-    state.player.pos = { x: fuse.pos.x, y: fuse.pos.y + 200 };
-    expect(interactionFor(state)?.kind).not.toBe("fuse");
-    state.player.pos = { ...fuse.pos };
-    step(state, press);
+    state.players[0].pos = { x: fuse.pos.x, y: fuse.pos.y + 200 };
+    expect(interactionFor(state, state.players[0])?.kind).not.toBe("fuse");
+    state.players[0].pos = { ...fuse.pos };
+    step(state, [press]);
     expect(state.egg.fuses).toEqual([]);
     guardOf(state, place.id).health = 0;
     state.enemies = state.enemies.filter((enemy) => enemy.health > 0);
-    state.player.pos = { ...fuse.pos };
-    expect(interactionFor(state)).toMatchObject({ kind: "fuse", id: place.fuse });
+    state.players[0].pos = { ...fuse.pos };
+    expect(interactionFor(state, state.players[0])).toMatchObject({ kind: "fuse", id: place.fuse });
   });
 
   it("sleeps until the player comes near, then wakes and stops the rounds", () => {
     const state = opened();
     const place = places[1];
     const guard = guardOf(state, place.id);
-    state.player.pos = { x: guard.pos.x, y: guard.pos.y + place.wake + 150 };
+    state.players[0].pos = { x: guard.pos.x, y: guard.pos.y + place.wake + 150 };
     run(state, 1);
     expect(guard.act?.mode).toBe("dormant");
     state.wave.breakLeft = 0.01;
@@ -2227,7 +2227,7 @@ describe("the guardians", () => {
     const near = [[0, 1], [0, -1], [1, 0], [-1, 0]]
       .map(([dx, dy]) => ({ x: guard.pos.x + dx * (place.wake - 60), y: guard.pos.y + dy * (place.wake - 60) }))
       .find((spot) => lineOfSight(guard.pos, spot, state.walls))!;
-    state.player.pos = near;
+    state.players[0].pos = near;
     run(state, 0.5);
     expect(guard.act?.mode).not.toBe("dormant");
     const queued = state.wave.queue.length;
@@ -2243,14 +2243,14 @@ describe("the guardians", () => {
     const guard = guardOf(state, places[index].id);
     guard.act!.mode = "walk";
     guard.act!.nextRoar = 1e9;
-    state.player.pos = { x: guard.pos.x, y: guard.pos.y + gap };
+    state.players[0].pos = { x: guard.pos.x, y: guard.pos.y + gap };
     // These watch what the boss does: a player standing still would be dead before the third lunge, and a wall would end a run early.
-    state.player.health = state.player.maxHealth = 1e9;
+    state.players[0].health = state.players[0].maxHealth = 1e9;
     state.walls = [];
     const out = { modes: new Set<string>(), charges: 0, slams: 0, hurt: 0, ring: 0 };
-    const start = state.player.health;
+    const start = state.players[0].health;
     for (let i = 0; i < Math.round(seconds / STEP_SECONDS); i += 1) {
-      step(state, NO_INPUT);
+      step(state, [NO_INPUT]);
       out.modes.add(guard.act!.mode);
       for (const event of state.events) {
         if (event.type === "charge") out.charges += 1;
@@ -2258,7 +2258,7 @@ describe("the guardians", () => {
         if (event.type === "slamwind") out.ring = event.radius;
       }
     }
-    out.hurt = start - state.player.health;
+    out.hurt = start - state.players[0].health;
     return out;
   }
 
@@ -2276,18 +2276,18 @@ describe("the guardians", () => {
     const guard = guardOf(state, places[0].id);
     guard.act!.mode = "walk";
     guard.act!.nextSlam = 0;
-    state.player.pos = { x: guard.pos.x, y: guard.pos.y + 100 };
+    state.players[0].pos = { x: guard.pos.x, y: guard.pos.y + 100 };
     // Let the ring go down, then step out of it before it lands.
     let ring = 0;
     for (let i = 0; i < Math.round(1 / STEP_SECONDS) && ring === 0; i += 1) {
-      step(state, NO_INPUT);
+      step(state, [NO_INPUT]);
       for (const event of state.events) if (event.type === "slamwind") ring = event.radius;
     }
     expect(ring).toBeGreaterThan(0);
-    const before = state.player.health;
-    state.player.pos = { x: guard.pos.x, y: guard.pos.y + ring + state.player.radius + 30 };
+    const before = state.players[0].health;
+    state.players[0].pos = { x: guard.pos.x, y: guard.pos.y + ring + state.players[0].radius + 30 };
     run(state, 1.2);
-    expect(state.player.health).toBe(before);
+    expect(state.players[0].health).toBe(before);
   });
 
   it("has the Drover lunge three times running and never slam", () => {
@@ -2300,7 +2300,7 @@ describe("the guardians", () => {
   it("stays asleep when a shut gate is between it and the player", () => {
     const state = noWaves(createState(122));
     const guard = guardOf(state, places[0].id);
-    state.player.pos = { x: guard.pos.x, y: guard.pos.y + 100 };
+    state.players[0].pos = { x: guard.pos.x, y: guard.pos.y + 100 };
     run(state, 1);
     expect(roomOpen(state, places[0].room)).toBe(false);
     expect(guard.act?.mode).toBe("dormant");
@@ -2311,11 +2311,11 @@ describe("the guardians", () => {
     const guard = guardOf(state, places[0].id);
     guard.act!.mode = "walk";
     guard.act!.nextSlam = 0;
-    state.player.pos = { x: guard.pos.x, y: guard.pos.y + 90 };
+    state.players[0].pos = { x: guard.pos.x, y: guard.pos.y + 90 };
     let wound = 0;
     let hit = 0;
     for (let i = 0; i < Math.round(3 / STEP_SECONDS) && hit === 0; i += 1) {
-      step(state, NO_INPUT);
+      step(state, [NO_INPUT]);
       for (const event of state.events) {
         if (event.type === "slamwind") {
           wound = event.radius;
@@ -2331,8 +2331,8 @@ describe("the guardians", () => {
   it("does not count a sleeping guardian as one of the horde, and is never shoved off its fuse", () => {
     const state = createState(123);
     const sleepers = state.enemies.map((enemy) => ({ enemy, at: { ...enemy.pos } }));
-    state.player.pos = { x: 300, y: 300 };
-    state.player.health = state.player.maxHealth = 1e9;
+    state.players[0].pos = { x: 300, y: 300 };
+    state.players[0].health = state.players[0].maxHealth = 1e9;
     state.wave.breakLeft = 0;
     state.wave.queue = Array.from({ length: HORDE.maxAlive + 6 }, () => "walker");
     state.wave.spawnIn = 0;
@@ -2347,13 +2347,13 @@ describe("the guardians", () => {
 
   it("still leaves the hound round's Max Ammo while a guardian is up", () => {
     const state = opened();
-    state.player.pos = { x: 1500, y: 1500 };
+    state.players[0].pos = { x: 1500, y: 1500 };
     guardOf(state, places[0].id).act!.mode = "walk";
     state.wave.number = HORDE.houndEvery;
     state.wave.queue = [];
     const hound = zombie(state, "runner", 1500, 1400);
     hound.health = 1;
-    for (let i = 0; i < 60 * 4 && state.enemies.includes(hound); i += 1) step(state, { ...NO_INPUT, aim: aimAt(state, hound.pos.x, hound.pos.y), fire: true });
+    for (let i = 0; i < 60 * 4 && state.enemies.includes(hound); i += 1) step(state, [{ ...NO_INPUT, aim: aimAt(state, hound.pos.x, hound.pos.y), fire: true }]);
     expect(state.enemies.includes(hound)).toBe(false);
     expect(state.pickups.some((pickup) => pickup.kind === "maxammo")).toBe(true);
   });
@@ -2361,14 +2361,14 @@ describe("the guardians", () => {
   it("is not there to shoot while it sleeps: shots pass through and pay nothing", () => {
     const state = opened();
     const guard = guardOf(state, places[0].id);
-    state.player.pos = { x: guard.pos.x, y: guard.pos.y + places[0].wake + 20 };
-    state.player.health = state.player.maxHealth = 1e9;
-    const before = state.points;
-    for (let i = 0; i < 90; i += 1) step(state, { ...NO_INPUT, aim: aimAt(state, guard.pos.x, guard.pos.y), fire: true });
+    state.players[0].pos = { x: guard.pos.x, y: guard.pos.y + places[0].wake + 20 };
+    state.players[0].health = state.players[0].maxHealth = 1e9;
+    const before = state.players[0].points;
+    for (let i = 0; i < 90; i += 1) step(state, [{ ...NO_INPUT, aim: aimAt(state, guard.pos.x, guard.pos.y), fire: true }]);
     expect(guard.act?.mode).toBe("dormant");
     expect(guard.health).toBe(guard.maxHealth);
     expect(state.shotsHit).toBe(0);
-    expect(state.points).toBe(before);
+    expect(state.players[0].points).toBe(before);
   });
 
   it("keeps hunting when the player runs far away or drags it from its fuse", () => {
@@ -2377,9 +2377,9 @@ describe("the guardians", () => {
     const guard = guardOf(state, place.id);
     guard.act!.mode = "walk";
     guard.health = guard.maxHealth * 0.5;
-    state.player.pos = { x: guard.pos.x, y: guard.pos.y + 100 };
+    state.players[0].pos = { x: guard.pos.x, y: guard.pos.y + 100 };
     run(state, 0.2);
-    state.player.pos = { x: guard.pos.x + 2000, y: guard.pos.y };
+    state.players[0].pos = { x: guard.pos.x + 2000, y: guard.pos.y };
     run(state, 0.5);
     expect(guard.act?.mode).not.toBe("dormant");
     expect(guardianAwakeOf(state)).toBe(true);
@@ -2393,7 +2393,7 @@ describe("the guardians", () => {
     const state = opened();
     const guard = guardOf(state, places[0].id);
     guard.act!.mode = "walk";
-    state.player.pos = { x: guard.pos.x, y: guard.pos.y - 700 };
+    state.players[0].pos = { x: guard.pos.x, y: guard.pos.y - 700 };
     run(state, 0.1);
     guard.stuck = 5.9;
     guard.anchor = { ...guard.pos };
@@ -2408,13 +2408,13 @@ describe("the guardians", () => {
     guard.act!.mode = "walk";
     state.wave.number = HORDE.houndEvery;
     state.wave.queue = [];
-    state.player.pos = { x: guard.pos.x, y: guard.pos.y + 60 };
+    state.players[0].pos = { x: guard.pos.x, y: guard.pos.y + 60 };
     run(state, 0.2);
     // Take it through its rage phases first, so only the drops from the kill itself are counted.
     guard.health = 1;
     run(state, 0.1);
     state.pickups = [];
-    for (let i = 0; i < 60 * 4 && guard.health > 0; i += 1) step(state, { ...NO_INPUT, aim: aimAt(state, guard.pos.x, guard.pos.y), fire: true });
+    for (let i = 0; i < 60 * 4 && guard.health > 0; i += 1) step(state, [{ ...NO_INPUT, aim: aimAt(state, guard.pos.x, guard.pos.y), fire: true }]);
     expect(guard.health).toBeLessThanOrEqual(0);
     expect(state.pickups.filter((pickup) => pickup.kind === "maxammo").length).toBe(1);
   });
@@ -2428,24 +2428,24 @@ describe("the guardians", () => {
     const spot = [[0, -1], [0, 1], [1, 0], [-1, 0]]
       .map(([dx, dy]) => ({ x: place.spawn.x + dx * 250, y: place.spawn.y + dy * 250 }))
       .find((candidate) => lineOfSight(place.spawn, candidate, state.walls))!;
-    state.player.pos = { ...spot };
+    state.players[0].pos = { ...spot };
     run(state, 0.1);
     guard.stuck = 5.9;
     guard.anchor = { ...guard.pos };
     run(state, 0.4);
     expect(guard.act?.mode).toBe("dormant");
-    state.player.pos = { ...spot };
+    state.players[0].pos = { ...spot };
     let woke = 0;
     for (let i = 0; i < 120; i += 1) {
-      step(state, NO_INPUT);
+      step(state, [NO_INPUT]);
       if (state.events.some((event) => event.type === "bosswake")) woke += 1;
     }
     expect(woke).toBe(0);
     expect(guard.act?.mode).toBe("dormant");
-    state.player.pos = { x: place.spawn.x - place.wake - 400, y: place.spawn.y - 400 };
+    state.players[0].pos = { x: place.spawn.x - place.wake - 400, y: place.spawn.y - 400 };
     run(state, 0.2);
     expect(guard.act?.rearm).toBe(false);
-    state.player.pos = { ...spot };
+    state.players[0].pos = { ...spot };
     run(state, 0.3);
     expect(guard.act?.mode).not.toBe("dormant");
   });
@@ -2455,7 +2455,7 @@ describe("the guardians", () => {
     const guard = guardOf(state, places[0].id);
     guard.act!.mode = "walk";
     guard.health = guard.maxHealth * 0.5;
-    state.player.pos = { x: guard.pos.x, y: guard.pos.y - 700 };
+    state.players[0].pos = { x: guard.pos.x, y: guard.pos.y - 700 };
     run(state, 0.1);
     guard.stuck = 5.9;
     guard.anchor = { ...guard.pos };
@@ -2468,13 +2468,13 @@ describe("the guardians", () => {
     const state = opened();
     const place = places[0];
     const guard = guardOf(state, place.id);
-    state.player.pos = { x: guard.pos.x, y: guard.pos.y + 60 };
+    state.players[0].pos = { x: guard.pos.x, y: guard.pos.y + 60 };
     run(state, 0.3);
-    const before = state.points;
+    const before = state.players[0].points;
     guard.health = 1;
-    for (let i = 0; i < 60 * 4 && guard.health > 0; i += 1) step(state, { ...NO_INPUT, aim: aimAt(state, guard.pos.x, guard.pos.y), fire: true });
+    for (let i = 0; i < 60 * 4 && guard.health > 0; i += 1) step(state, [{ ...NO_INPUT, aim: aimAt(state, guard.pos.x, guard.pos.y), fire: true }]);
     expect(guard.health).toBeLessThanOrEqual(0);
-    expect(state.points - before).toBeGreaterThanOrEqual(ENEMIES[place.enemy].score);
+    expect(state.players[0].points - before).toBeGreaterThanOrEqual(ENEMIES[place.enemy].score);
     expect(state.pickups.some((pickup) => pickup.kind === "maxammo")).toBe(true);
     expect(state.events.some((event) => event.type === "bossdown" && event.last === false)).toBe(true);
     expect(state.egg.stage).toBe("hunting");
@@ -2488,9 +2488,9 @@ describe("frag grenades", () => {
 
   it("starts with a couple, and a throw uses one and sets it rolling along the aim", () => {
     const state = open();
-    expect(state.player.grenades).toBe(GRENADES.start);
-    step(state, { ...throwIt, aim: 0 });
-    expect(state.player.grenades).toBe(GRENADES.start - 1);
+    expect(state.players[0].grenades).toBe(GRENADES.start);
+    step(state, [{ ...throwIt, aim: 0 }]);
+    expect(state.players[0].grenades).toBe(GRENADES.start - 1);
     expect(state.grenades).toHaveLength(1);
     expect(state.grenades[0].vel.x).toBeGreaterThan(0);
     expect(state.events.some((event) => event.type === "throw")).toBe(true);
@@ -2498,29 +2498,29 @@ describe("frag grenades", () => {
 
   it("waits out the cooldown between throws and cannot throw with none left", () => {
     const state = open();
-    step(state, throwIt);
-    step(state, throwIt);
+    step(state, [throwIt]);
+    step(state, [throwIt]);
     expect(state.grenades).toHaveLength(1);
     run(state, GRENADES.cooldown + 0.1);
-    step(state, throwIt);
+    step(state, [throwIt]);
     expect(state.grenades).toHaveLength(2);
     run(state, GRENADES.cooldown + 0.1);
-    expect(state.player.grenades).toBe(0);
-    step(state, throwIt);
+    expect(state.players[0].grenades).toBe(0);
+    step(state, [throwIt]);
     expect(state.grenades.length).toBeLessThanOrEqual(2);
-    expect(state.player.grenades).toBe(0);
+    expect(state.players[0].grenades).toBe(0);
   });
 
   it("slows to a stop a throw's length away and goes off when the fuse runs out", () => {
     const state = open();
-    step(state, { ...throwIt, aim: 0 });
+    step(state, [{ ...throwIt, aim: 0 }]);
     run(state, GRENADES.fuse - 0.2);
-    const landed = state.grenades[0].pos.x - state.player.pos.x;
+    const landed = state.grenades[0].pos.x - state.players[0].pos.x;
     expect(landed).toBeGreaterThan(150);
     expect(landed).toBeLessThan(GRENADES.throwSpeed / GRENADES.drag + 20);
     const events: SimEvent[] = [];
     for (let i = 0; i < 30; i += 1) {
-      step(state, NO_INPUT);
+      step(state, [NO_INPUT]);
       events.push(...state.events);
     }
     expect(events.filter((event) => event.type === "blast")).toHaveLength(1);
@@ -2529,14 +2529,14 @@ describe("frag grenades", () => {
 
   it("kills a walker caught in the blast, hurts the far edge less, and leaves one out of reach alone", () => {
     const state = open();
-    state.player.pos = { x: 100, y: 500 };
-    state.grenades.push({ id: 900, pos: { x: 500, y: 500 }, vel: { x: 0, y: 0 }, fuse: STEP_SECONDS / 2, spin: 0 });
+    state.players[0].pos = { x: 100, y: 500 };
+    state.grenades.push({ id: 900, owner: 0, pos: { x: 500, y: 500 }, vel: { x: 0, y: 0 }, fuse: STEP_SECONDS / 2, spin: 0 });
     const centre = zombie(state, "walker", 500, 500);
     const edge = zombie(state, "armored", 500 + GRENADES.blastRadius - 10, 500);
     const far = zombie(state, "walker", 500 + GRENADES.blastRadius + 60, 500);
     edge.health = edge.maxHealth = 1000;
     const edgeHealth = edge.health;
-    step(state, NO_INPUT);
+    step(state, [NO_INPUT]);
     expect(state.enemies).not.toContain(centre);
     expect(edge.health).toBeLessThan(edgeHealth);
     expect(edge.health).toBeGreaterThan(0);
@@ -2546,19 +2546,19 @@ describe("frag grenades", () => {
 
   it("hurts the thrower who stays close and sets off a barrel next to it", () => {
     const state = noWaves(createState(61, "vanguard", field({ barrels: [{ x: 540, y: 500 }] })));
-    state.player.pos = { x: 500, y: 540 };
-    state.grenades.push({ id: 901, pos: { x: 500, y: 500 }, vel: { x: 0, y: 0 }, fuse: STEP_SECONDS / 2, spin: 0 });
-    const before = state.player.health;
-    step(state, NO_INPUT);
+    state.players[0].pos = { x: 500, y: 540 };
+    state.grenades.push({ id: 901, owner: 0, pos: { x: 500, y: 500 }, vel: { x: 0, y: 0 }, fuse: STEP_SECONDS / 2, spin: 0 });
+    const before = state.players[0].health;
+    step(state, [NO_INPUT]);
     expect(state.barrels).toHaveLength(0);
-    expect(state.player.health).toBeLessThan(before);
-    expect(state.player.health).toBeGreaterThan(0);
+    expect(state.players[0].health).toBeLessThan(before);
+    expect(state.players[0].health).toBeGreaterThan(0);
   });
 
   it("bounces off a wall instead of passing through", () => {
     const state = noWaves(createState(62, "vanguard", field({ walls: [{ x: 300, y: 0, w: 40, h: 1000 }] })));
-    state.player.pos = { x: 200, y: 500 };
-    step(state, { ...throwIt, aim: 0 });
+    state.players[0].pos = { x: 200, y: 500 };
+    step(state, [{ ...throwIt, aim: 0 }]);
     run(state, 1);
     const g = state.grenades[0];
     expect(g.pos.x).toBeLessThan(300);
@@ -2566,52 +2566,52 @@ describe("frag grenades", () => {
 
   it("is never handed out: a new round and Max Ammo leave the pack as it is", () => {
     const state = createState(63, "vanguard", field());
-    state.player.grenades = 1;
+    state.players[0].grenades = 1;
     startFirstWave(state);
-    step(state, NO_INPUT);
-    expect(state.player.grenades).toBe(1);
+    step(state, [NO_INPUT]);
+    expect(state.players[0].grenades).toBe(1);
     state.wave.queue = [];
     state.enemies = [];
     state.wave.breakLeft = STEP_SECONDS / 2;
-    step(state, NO_INPUT);
-    expect(state.player.grenades).toBe(1);
+    step(state, [NO_INPUT]);
+    expect(state.players[0].grenades).toBe(1);
   });
 
   describe("at a frag crate", () => {
     const crate = { id: "g1", pos: { x: 300, y: 300 }, face: { x: 300, y: 240 }, room: "all" };
     const atCrate = (): SimState => {
       const state = noWaves(createState(64, "vanguard", field({ grenadeBuys: [crate] })));
-      state.player.pos = { ...crate.pos };
+      state.players[0].pos = { ...crate.pos };
       return state;
     };
 
     it("sells one for the price and takes the points", () => {
       const state = atCrate();
-      state.points = GRENADES.cost + 10;
-      expect(interactionFor(state)).toMatchObject({ kind: "grenade", cost: GRENADES.cost, affordable: true });
-      step(state, press);
-      expect(state.player.grenades).toBe(GRENADES.start + 1);
-      expect(state.points).toBe(10);
+      state.players[0].points = GRENADES.cost + 10;
+      expect(interactionFor(state, state.players[0])).toMatchObject({ kind: "grenade", cost: GRENADES.cost, affordable: true });
+      step(state, [press]);
+      expect(state.players[0].grenades).toBe(GRENADES.start + 1);
+      expect(state.players[0].points).toBe(10);
     });
 
     it("sells nothing without the points", () => {
       const state = atCrate();
-      state.points = GRENADES.cost - 1;
-      expect(interactionFor(state)).toMatchObject({ kind: "grenade", affordable: false });
-      step(state, press);
-      expect(state.player.grenades).toBe(GRENADES.start);
-      expect(state.points).toBe(GRENADES.cost - 1);
+      state.players[0].points = GRENADES.cost - 1;
+      expect(interactionFor(state, state.players[0])).toMatchObject({ kind: "grenade", affordable: false });
+      step(state, [press]);
+      expect(state.players[0].grenades).toBe(GRENADES.start);
+      expect(state.players[0].points).toBe(GRENADES.cost - 1);
     });
 
     it("stops at the most the pack holds, and keeps the points", () => {
       expect(GRENADES.carry).toBe(10);
       const state = atCrate();
-      state.points = 100000;
-      state.player.grenades = GRENADES.carry;
-      expect(interactionFor(state)).toMatchObject({ kind: "grenade", affordable: false });
-      step(state, press);
-      expect(state.player.grenades).toBe(GRENADES.carry);
-      expect(state.points).toBe(100000);
+      state.players[0].points = 100000;
+      state.players[0].grenades = GRENADES.carry;
+      expect(interactionFor(state, state.players[0])).toMatchObject({ kind: "grenade", affordable: false });
+      step(state, [press]);
+      expect(state.players[0].grenades).toBe(GRENADES.carry);
+      expect(state.players[0].points).toBe(100000);
     });
   });
 });
@@ -2620,8 +2620,8 @@ describe("spitters", () => {
   const SPIT = ENEMIES.spitter.spit!;
   const arena = (): SimState => {
     const state = noWaves(createState(70, "vanguard", field()));
-    state.player.pos = { x: 100, y: 500 };
-    state.player.health = state.player.maxHealth = 1000;
+    state.players[0].pos = { x: 100, y: 500 };
+    state.players[0].health = state.players[0].maxHealth = 1000;
     return state;
   };
 
@@ -2630,7 +2630,7 @@ describe("spitters", () => {
     const spitter = zombie(state, "spitter", 100 + SPIT.range - 40, 500);
     const seen: SimEvent["type"][] = [];
     for (let i = 0; i < 80; i += 1) {
-      step(state, NO_INPUT);
+      step(state, [NO_INPUT]);
       seen.push(...state.events.map((event) => event.type));
     }
     expect(seen.indexOf("spitwind")).toBeGreaterThanOrEqual(0);
@@ -2644,52 +2644,52 @@ describe("spitters", () => {
     run(far, 1);
     expect(far.spits).toHaveLength(0);
     const walled = noWaves(createState(71, "vanguard", field({ walls: [{ x: 250, y: 300, w: 30, h: 400 }] })));
-    walled.player.pos = { x: 100, y: 500 };
+    walled.players[0].pos = { x: 100, y: 500 };
     const behind = zombie(walled, "spitter", 400, 500);
-    step(walled, NO_INPUT);
+    step(walled, [NO_INPUT]);
     expect(behind.spitWind ?? 0).toBe(0);
   });
 
   it("hurts the player who stands in the way and misses one who steps aside", () => {
     const hit = arena();
     zombie(hit, "spitter", 100 + SPIT.hold, 500);
-    const before = hit.player.health;
+    const before = hit.players[0].health;
     run(hit, 3);
-    expect(hit.player.health).toBeLessThan(before);
-    expect(before - hit.player.health).toBeGreaterThanOrEqual(SPIT.damage - 0.001);
+    expect(hit.players[0].health).toBeLessThan(before);
+    expect(before - hit.players[0].health).toBeGreaterThanOrEqual(SPIT.damage - 0.001);
 
     const dodge = arena();
     zombie(dodge, "spitter", 100 + SPIT.hold, 500);
     // Out of the line as soon as the glob has left, and kept clear of the spitter's reach.
     let launched = false;
     for (let i = 0; i < 400 && !launched; i += 1) {
-      step(dodge, NO_INPUT);
+      step(dodge, [NO_INPUT]);
       launched = dodge.spits.length > 0;
     }
     expect(launched).toBe(true);
-    dodge.player.pos.y -= 80;
-    const safe = dodge.player.health;
+    dodge.players[0].pos.y -= 80;
+    const safe = dodge.players[0].health;
     run(dodge, 1);
-    expect(dodge.player.health).toBe(safe);
+    expect(dodge.players[0].health).toBe(safe);
   });
 
   it("stops a glob at a wall", () => {
     const state = noWaves(createState(72, "vanguard", field({ walls: [{ x: 200, y: 0, w: 20, h: 1000 }] })));
-    state.player.pos = { x: 600, y: 500 };
+    state.players[0].pos = { x: 600, y: 500 };
     state.spits.push({ id: 5, pos: { x: 400, y: 500 }, vel: { x: -SPIT.speed, y: 0 }, left: 400, damage: SPIT.damage, radius: SPIT.radius });
-    const before = state.player.health;
+    const before = state.players[0].health;
     run(state, 2);
     expect(state.spits).toHaveLength(0);
-    expect(state.player.health).toBe(before);
+    expect(state.players[0].health).toBe(before);
   });
 
   it("is interrupted by a heavy hit", () => {
     const state = arena();
     const spitter = zombie(state, "spitter", 100 + SPIT.hold, 500);
-    step(state, NO_INPUT);
+    step(state, [NO_INPUT]);
     expect(spitter.spitWind ?? 0).toBeGreaterThan(0);
     spitter.stagger = 0.4;
-    step(state, NO_INPUT);
+    step(state, [NO_INPUT]);
     expect(spitter.spitWind).toBe(0);
   });
 });
@@ -2697,16 +2697,16 @@ describe("spitters", () => {
 describe("run stats and flawless rounds", () => {
   it("counts knife, precision, blast and spitter kills", () => {
     const state = noWaves(createState(80, "vanguard", field()));
-    state.player.pos = { x: 100, y: 500 };
-    const walker = zombie(state, "walker", 100 + 13 + state.player.radius + 5, 500);
-    step(state, { ...NO_INPUT, melee: true, aim: 0 });
+    state.players[0].pos = { x: 100, y: 500 };
+    const walker = zombie(state, "walker", 100 + 13 + state.players[0].radius + 5, 500);
+    step(state, [{ ...NO_INPUT, melee: true, aim: 0 }]);
     expect(walker.health).toBeLessThanOrEqual(0);
     expect(state.stats.meleeKills).toBe(1);
 
     const near = zombie(state, "walker", 500, 500);
     const spitter = zombie(state, "spitter", 520, 500);
-    state.grenades.push({ id: 700, pos: { x: 505, y: 500 }, vel: { x: 0, y: 0 }, fuse: STEP_SECONDS / 2, spin: 0 });
-    step(state, NO_INPUT);
+    state.grenades.push({ id: 700, owner: 0, pos: { x: 505, y: 500 }, vel: { x: 0, y: 0 }, fuse: STEP_SECONDS / 2, spin: 0 });
+    step(state, [NO_INPUT]);
     expect(near.health).toBeLessThanOrEqual(0);
     expect(spitter.health).toBeLessThanOrEqual(0);
     expect(state.stats.blastKills).toBe(2);
@@ -2715,28 +2715,28 @@ describe("run stats and flawless rounds", () => {
 
   it("pays a flawless bonus for a round nobody scratched, bigger for each in a row, and resets after a hit", () => {
     const state = createState(81, "vanguard", field());
-    state.player.health = state.player.maxHealth = 1000;
+    state.players[0].health = state.players[0].maxHealth = 1000;
     const clear = (): SimEvent | undefined => {
       state.wave.queue = [];
       state.enemies = [];
       state.wave.breakLeft = 0;
       state.wave.number += 1;
-      step(state, NO_INPUT);
+      step(state, [NO_INPUT]);
       return state.events.find((event) => event.type === "waveclear");
     };
     state.wave.number = 0;
     startFirstWave(state);
-    step(state, NO_INPUT);
+    step(state, [NO_INPUT]);
     const first = clear();
     expect(first).toMatchObject({ type: "waveclear", flawless: POINTS.flawless });
     expect(state.stats.flawlessStreak).toBe(1);
     state.wave.breakLeft = STEP_SECONDS / 2;
-    step(state, NO_INPUT);
+    step(state, [NO_INPUT]);
     const second = clear();
     expect(second).toMatchObject({ flawless: POINTS.flawless + POINTS.flawlessStep });
     expect(state.stats.bestFlawless).toBe(2);
     state.wave.breakLeft = STEP_SECONDS / 2;
-    step(state, NO_INPUT);
+    step(state, [NO_INPUT]);
     state.damageTaken += 10;
     const third = clear() as { flawless?: number };
     expect(third.flawless).toBeUndefined();

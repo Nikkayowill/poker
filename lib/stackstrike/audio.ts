@@ -370,6 +370,11 @@ export function cuesFor(event: SimEvent, ctx: CueContext): Cue[] {
       return [cue("round-end", 0.7)];
     case "dead":
       return [cue("dead", 1)];
+    case "down":
+    case "revive":
+    case "bleedout":
+    case "respawn":
+      return [];
   }
 }
 

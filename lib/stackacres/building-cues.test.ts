@@ -87,7 +87,7 @@ describe("building cues", () => {
   it("says nothing about a retired Farm Kitchen's old order", () => {
     const kitchen = machine({
       kind: "farm_kitchen",
-      standingRecipe: "pickles",
+      standingRecipe: "bread",
       kitchenSince: new Date(NOW - 4 * 60 * 60 * 1000).toISOString(),
     });
     expect(buildingCues(farm({ machines: [kitchen] }))).toEqual([]);

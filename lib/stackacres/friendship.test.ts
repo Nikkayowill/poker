@@ -102,7 +102,7 @@ describe("giftPreference / giftPoints", () => {
 
   it("Pierre loves his own finished dishes and is neutral on raw stock", () => {
     expect(giftPreference("pierre", "cake")).toBe("loved");
-    expect(giftPreference("pierre", "stuffed_peppers")).toBe("liked");
+    expect(giftPreference("pierre", "cheese")).toBe("liked");
     expect(giftPreference("pierre", "wheat")).toBe("neutral");
     expect(giftPreference("pierre", "wool")).toBe("neutral");
   });

@@ -142,13 +142,6 @@ const DESCRIPTIONS: Readonly<Record<GuideItemId, string>> = {
   stew: "Cooked from garden crops in the kitchen.",
   salad: "Tossed from greens at the kitchen counter.",
   cattle_feed: "Milled from corn for the cattle.",
-  sauce: "Tomato sauce from the town kitchen.",
-  salsa: "Hot salsa from the town kitchen.",
-  stuffed_peppers: "A big dish from the town kitchen.",
-  pickles: "Jarred pickles from the town kitchen.",
-  sauerkraut: "Jarred sauerkraut from the town kitchen.",
-  bean_casserole: "A baked dish from the town kitchen.",
-  harvest_feast: "The biggest dish in the kitchen.",
   metal: "Smelted from iron ore.",
 };
 

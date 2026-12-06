@@ -101,7 +101,7 @@ describe("the Preserves Cellar ladder", () => {
 
   it("shows the cellar's own ladder in its container", () => {
     const manifest = {
-      item: "pickles" as const,
+      item: "cheese" as const,
       quantity: 12,
       baseGoldValue: 720,
       sealedAt: new Date(0).toISOString(),

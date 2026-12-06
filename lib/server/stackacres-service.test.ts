@@ -4900,27 +4900,6 @@ describe("beans feed the soil", () => {
 describe("Chapter 5: the town kitchen", () => {
   const hours = (n: number) => new Date(T0.getTime() + n * 60 * 60 * 1000);
 
-  it("cooks Tomato Sauce and bakes it into Stuffed Peppers worth 40 energy", async () => {
-    const { token, id } = await funded();
-    await placeStackAcresMachine(token, "stew_pot", T0);
-    await placeStackAcresMachine(token, "oven", T0);
-    await adjustStackAcresInventory(id, "tomato", 2);
-    await adjustStackAcresInventory(id, "celery", 1);
-    await adjustStackAcresInventory(id, "onion", 1);
-    const sauced = await processStackAcresRecipeAction(token, "sauce", T0);
-    expect(sauced.inventory.sauce).toBe(1);
-
-    await adjustStackAcresInventory(id, "bell_pepper", 2);
-    await adjustStackAcresInventory(id, "potato", 1);
-    const baked = await processStackAcresRecipeAction(token, "stuffed_peppers", T0);
-    expect(baked.inventory.sauce ?? 0).toBe(0);
-    expect(baked.inventory.stuffed_peppers).toBe(1);
-
-    await writeStackAcresEnergy(id, 0, { level: 10, updatedAt: T0.toISOString() });
-    const ate = await eatStackAcresFoodAction(token, "stuffed_peppers", T0);
-    expect(ate.energy.level).toBe(50);
-  });
-
   it("no longer builds a Vat, a Preserves Cellar or a Farm Kitchen, and spends nothing trying", async () => {
     const { token, id } = await funded();
     await adjustStackAcresInventory(id, "stone", 60);
@@ -4937,8 +4916,8 @@ describe("Chapter 5: the town kitchen", () => {
   it("still opens jars sealed in the cellar before it was retired, and pays once", async () => {
     const { token, id } = await funded();
     const cellar = await createStackAcresMachine(id, "cellar", T0);
-    await adjustStackAcresInventory(id, "pickles", 12);
-    const sealed = await createStackAcresVatManifest(id, cellar.id, "pickles", 12, 12 * 60, T0, hours(1));
+    await adjustStackAcresInventory(id, "cheese", 12);
+    const sealed = await createStackAcresVatManifest(id, cellar.id, "cheese", 12, 12 * 60, T0, hours(1));
     expect(sealed.ok).toBe(true);
 
     await expect(collectStackAcresCellar(token, hours(0.5))).rejects.toBeInstanceOf(StackAcresRequestError);
@@ -4957,9 +4936,9 @@ describe("Chapter 5: the town kitchen", () => {
     const vat = await createStackAcresMachine(id, "vat", T0);
     const cellar = await createStackAcresMachine(id, "cellar", T0);
     await adjustStackAcresInventory(id, "cheese", 2);
-    await adjustStackAcresInventory(id, "sauerkraut", 3);
+    await adjustStackAcresInventory(id, "flour", 3);
     await createStackAcresVatManifest(id, vat.id, "cheese", 2, 2 * 360, T0, hours(1));
-    await createStackAcresVatManifest(id, cellar.id, "sauerkraut", 3, 3 * 15, T0, hours(1));
+    await createStackAcresVatManifest(id, cellar.id, "flour", 3, 3 * 15, T0, hours(1));
 
     const opened = await collectStackAcresCellar(token, hours(12));
     expect(opened.vatCollected?.gold).toBe(3 * 15 * 3);
@@ -4971,35 +4950,12 @@ describe("Chapter 5: the town kitchen", () => {
 describe("Chapter 6: feasts", () => {
   const halfHours = (n: number) => new Date(T0.getTime() + n * 30 * 60 * 1000);
 
-  it("bakes a Harvest Feast that fills the energy bar from empty", async () => {
-    const { token, id } = await funded();
-    await placeStackAcresMachine(token, "oven", T0);
-    await adjustStackAcresInventory(id, "eggplant", 2);
-    await adjustStackAcresInventory(id, "broccoli", 2);
-    await adjustStackAcresInventory(id, "bread", 1);
-    await adjustStackAcresInventory(id, "spinach", 2);
-    const baked = await processStackAcresRecipeAction(token, "harvest_feast", T0);
-    expect(baked.inventory.harvest_feast).toBe(1);
-
-    await writeStackAcresEnergy(id, 0, { level: 0, updatedAt: T0.toISOString() });
-    const ate = await eatStackAcresFoodAction(token, "harvest_feast", T0);
-    expect(ate.energy.level).toBe(ENERGY_MAX);
-  });
-
   it("cooks nothing in the work pass, even for a Farm Kitchen built before it was retired", async () => {
     const { token, id } = await funded();
     await createStackAcresMachine(id, "farm_kitchen", T0);
     await adjustStackAcresInventory(id, "celery", 20);
     const worked = await workStackAcres(token, halfHours(6));
     expect(worked.inventory.celery).toBe(20);
-    expect(worked.inventory.pickles ?? 0).toBe(0);
-  });
-
-  it("makes the Harvest Feast Ray's favorite gift", async () => {
-    const { token, id } = await funded();
-    await adjustStackAcresInventory(id, "harvest_feast", 1);
-    const gifted = await giveStackAcresGift(token, "ray", "harvest_feast", T0);
-    expect(gifted.gift).toMatchObject({ outcome: "gifted", points: 3 });
   });
 });
 

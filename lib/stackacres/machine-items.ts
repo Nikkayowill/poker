@@ -54,13 +54,6 @@ export const MACHINE_PROCESSED_ITEMS = [
   "stew",
   "salad",
   "cattle_feed",
-  "sauce",
-  "salsa",
-  "stuffed_peppers",
-  "pickles",
-  "sauerkraut",
-  "bean_casserole",
-  "harvest_feast",
   "metal",
 ] as const;
 
@@ -199,13 +192,6 @@ export const MACHINE_ITEM_CATALOGUE: Readonly<
   // feed, not as a way to sell corn. Borrows the corn icon.
   cattle_feed: { label: "Cattle Feed", plural: "Cattle Feed", icon: "ico-corn", sellPrice: 8 },
   // None of these has its own art yet, so each borrows its main crop's icon.
-  sauce: { label: "Tomato Sauce", plural: "Tomato Sauce", icon: "ico-tomato", sellPrice: 88 },
-  salsa: { label: "Hot Salsa", plural: "Hot Salsa", icon: "ico-pepper", sellPrice: 88 },
-  stuffed_peppers: { label: "Stuffed Peppers", plural: "Stuffed Peppers", icon: "ico-bell_pepper", sellPrice: 159 },
-  pickles: { label: "Pickles", plural: "Pickles", icon: "ico-celery", sellPrice: 57 },
-  sauerkraut: { label: "Sauerkraut", plural: "Sauerkraut", icon: "ico-cabbage", sellPrice: 6 },
-  bean_casserole: { label: "Bean Casserole", plural: "Bean Casseroles", icon: "ico-green_bean", sellPrice: 113 },
-  harvest_feast: { label: "Harvest Feast", plural: "Harvest Feasts", icon: "ico-eggplant", sellPrice: 193 },
 };
 
 /** What one of `item` sells for, whatever space it started in. */

@@ -100,13 +100,6 @@ const ITEM_BUYER: Readonly<Record<MachineItemId, TownBuyerId | null>> = {
   bread: STORE,
   stew: STORE,
   salad: STORE,
-  sauce: STORE,
-  salsa: STORE,
-  stuffed_peppers: STORE,
-  pickles: STORE,
-  sauerkraut: STORE,
-  bean_casserole: STORE,
-  harvest_feast: STORE,
   // What the pond and the woods give.
   bluegill: STORE,
   trout: STORE,

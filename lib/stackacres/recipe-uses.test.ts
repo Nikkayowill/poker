@@ -61,9 +61,9 @@ describe("the Garden Salad recipe", () => {
 
 describe("wantedForLine", () => {
   it("names the recipes that use a crop", () => {
-    expect(recipesUsing("potato")).toEqual(["stew", "stuffed_peppers"]);
-    expect(wantedForLine("potato")).toBe("For: Hearty Stew, Stuffed Peppers");
-    expect(wantedForLine("onion")).toBe("For: Hearty Stew, Tomato Sauce, Hot Salsa");
+    expect(recipesUsing("potato")).toEqual(["stew"]);
+    expect(wantedForLine("potato")).toBe("For: Hearty Stew");
+    expect(wantedForLine("onion")).toBe("For: Hearty Stew");
   });
 
   it("lists every recipe when more than one wants the item", () => {
@@ -81,9 +81,9 @@ describe("wantedForLine", () => {
 
   it("lists hen feed and fishing bait beside the recipes", () => {
     expect(otherUsesOf("spinach")).toEqual(["Hen feed (+1 egg)"]);
-    expect(wantedForLine("spinach")).toBe("For: Garden Salad, Harvest Feast, Hen feed (+1 egg)");
+    expect(wantedForLine("spinach")).toBe("For: Garden Salad, Hen feed (+1 egg)");
     expect(wantedForLine("lettuce")).toBe("For: Garden Salad, Hen feed");
-    expect(wantedForLine("cabbage")).toBe("For: Sauerkraut, Hen feed");
+    expect(wantedForLine("cabbage")).toBe("For: Hen feed");
     expect(wantedForLine("wheat")).toBe("For: Flour, Hen feed");
     expect(wantedForLine("radish")).toBe("For: Garden Salad, Fishing bait");
     expect(wantedForLine("corn")).toBe("For: Cattle feed (at the Feed Grinder), Fattens hogs");
@@ -131,28 +131,12 @@ describe("the Cattle Feed recipe", () => {
   });
 });
 
-describe("the town kitchen (Chapter 5)", () => {
-  it("cooks Tomato Sauce in the Stew Pot and bakes it into Stuffed Peppers", () => {
-    expect(RECIPE_CATALOGUE.sauce.machine).toBe("stew_pot");
-    expect(RECIPE_CATALOGUE.stuffed_peppers.machine).toBe("oven");
-    expect(recipesUsing("sauce")).toEqual(["stuffed_peppers"]);
-    expect(wantedForLine("bell_pepper")).toBe("For: Stuffed Peppers");
-  });
-
-  it("mixes Hot Salsa and jars Pickles and Sauerkraut on the Counter", () => {
-    expect(RECIPE_CATALOGUE.salsa.machine).toBe("counter");
-    expect(RECIPE_CATALOGUE.pickles.inputs).toEqual([{ item: "celery", quantity: 2 }]);
-    expect(RECIPE_CATALOGUE.sauerkraut.inputs).toEqual([{ item: "cabbage", quantity: 3 }]);
-    expect(wantedForLine("pepper")).toBe("For: Hot Salsa");
-    expect(wantedForLine("celery")).toBe("For: Tomato Sauce, Pickles");
-    expect(wantedForLine("tomato")).toBe("For: Tomato Sauce, Hot Salsa");
-  });
-
-  it("makes Salsa and Stuffed Peppers food", () => {
-    expect(FOOD_ENERGY.salsa).toBe(20);
-    expect(FOOD_ENERGY.stuffed_peppers).toBe(40);
+describe("the town kitchen", () => {
+  it("cooks Stew in the Stew Pot and tosses Salad on the Counter", () => {
+    expect(RECIPE_CATALOGUE.stew.machine).toBe("stew_pot");
+    expect(RECIPE_CATALOGUE.salad.machine).toBe("counter");
+    expect(FOOD_ENERGY.stew).toBe(50);
     expect(isFoodItem("sauce")).toBe(false);
-    expect(isFoodItem("pickles")).toBe(false);
   });
 
   it("adds the Preserves Cellar at 25,000 Gold", () => {
@@ -160,20 +144,7 @@ describe("the town kitchen (Chapter 5)", () => {
   });
 });
 
-describe("feasts (Chapter 6)", () => {
-  it("bakes Bean Casserole and the Harvest Feast in the Oven", () => {
-    expect(RECIPE_CATALOGUE.bean_casserole.machine).toBe("oven");
-    expect(RECIPE_CATALOGUE.harvest_feast.machine).toBe("oven");
-    expect(wantedForLine("eggplant")).toBe("For: Harvest Feast");
-    expect(wantedForLine("broccoli")).toBe("For: Bean Casserole, Harvest Feast");
-    expect(recipesUsing("bread")).toEqual(["harvest_feast"]);
-  });
-
-  it("makes the Feast a full bar and the Casserole 40", () => {
-    expect(FOOD_ENERGY.harvest_feast).toBe(100);
-    expect(FOOD_ENERGY.bean_casserole).toBe(40);
-  });
-
+describe("the kitchen after the cut", () => {
   it("adds the Farm Kitchen at 60,000 Gold, one of twelve", () => {
     expect(MACHINE_CATALOGUE.farm_kitchen.placeCost).toBe(60_000);
     // Twelve since the Barn (lib/stackacres/barn.ts). The cap is still "one

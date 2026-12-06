@@ -23,6 +23,12 @@ describe("flow field", () => {
     expect(Math.abs(way?.y ?? 1)).toBeLessThan(0.4);
   });
 
+  it("heads for whichever of several goals is nearer", () => {
+    const field = buildFlow(buildNavGrid(arena([])), [{ x: 50, y: 300 }, { x: 550, y: 300 }]);
+    expect(flowDirection(field, { x: 150, y: 300 })?.x).toBeLessThan(-0.7);
+    expect(flowDirection(field, { x: 450, y: 300 })?.x).toBeGreaterThan(0.7);
+  });
+
   it("leads round a wall instead of into it", () => {
     // A wall from the top down to y 480; the way round is at the bottom.
     const field = buildFlow(buildNavGrid(arena([{ x: 280, y: 0, w: 40, h: 480 }])), { x: 500, y: 100 });

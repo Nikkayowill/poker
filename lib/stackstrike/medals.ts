@@ -24,7 +24,7 @@ export const MEDALS: readonly Medal[] = [
   { id: "spit", name: "Acid Test", blurb: "Put down 8 spitters in one run", earned: (s) => s.stats.spitterKills >= 8 },
   { id: "flawless", name: "Untouchable", blurb: "Finish 3 rounds in a row without a scratch", earned: (s) => s.stats.bestFlawless >= 3 },
   { id: "chopped", name: "Chopped", blurb: "Upgrade a gun at the Chop Shop", earned: (s) => s.stats.packed },
-  { id: "perks", name: "Fully Loaded", blurb: "Own every perk at once", earned: (s) => s.player.perks.length >= 3 },
+  { id: "perks", name: "Fully Loaded", blurb: "Own every perk at once", earned: (s) => s.players.some((player) => player.perks.length >= 3) },
   { id: "reader", name: "Bookworm", blurb: "Read every note", earned: (s) => (s.arena.logs?.length ?? 0) > 0 && s.logs.length >= (s.arena.logs?.length ?? 0) },
   { id: "fuses", name: "Lights On", blurb: "Run the generator", earned: (s) => s.power && s.arena.egg !== undefined },
   { id: "escape", name: "Got Out", blurb: "Leave the valley on the bus", earned: (s) => s.status === "won" },

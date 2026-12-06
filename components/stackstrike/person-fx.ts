@@ -162,17 +162,24 @@ export class PersonFx {
   }
 
   /** How the player is drawn this frame: flinching from a hit, lunging with the knife, bobbing as they walk. */
-  playerLook(player: PlayerState, walked: number): Look {
+  playerLook(player: PlayerState, walked: number, local = true): Look {
     if (this.options.reducedMotion()) return NEUTRAL;
     const swing = player.meleeSwing > 0 ? 1 - player.meleeSwing / MELEE.swingSeconds : 0;
-    return blend(this.recoil ? recoilLook(this.recoil.age, this.recoil.angle) : NEUTRAL, knifeLook(swing, player.aim), stepLook(walked, player.moving, this.clock));
+    return blend(local && this.recoil ? recoilLook(this.recoil.age, this.recoil.angle) : NEUTRAL, knifeLook(swing, player.aim), stepLook(walked, player.moving, this.clock));
   }
 
   /** What shows over the ground: the red wedge under every bite being wound up, and the knife in the middle of its swing. */
-  drawOver(fx: Phaser.GameObjects.Graphics, enemies: readonly EnemyState[], defOf: (id: string) => EnemyDefinition, player: PlayerState): void {
+  drawOver(fx: Phaser.GameObjects.Graphics, enemies: readonly EnemyState[], defOf: (id: string) => EnemyDefinition, players: readonly PlayerState[]): void {
     const low = this.options.lowQuality();
     for (const enemy of enemies) {
       if (enemy.strike <= 0) continue;
+      // A zombie bites whoever on their feet is nearest.
+      let player: PlayerState | null = null;
+      for (const candidate of players) {
+        if (candidate.health <= 0) continue;
+        if (!player || Math.hypot(candidate.pos.x - enemy.pos.x, candidate.pos.y - enemy.pos.y) < Math.hypot(player.pos.x - enemy.pos.x, player.pos.y - enemy.pos.y)) player = candidate;
+      }
+      if (!player) continue;
       const def = defOf(enemy.defId);
       const progress = Math.max(0, Math.min(1, 1 - enemy.strike / biteWindup(def)));
       const toward = Math.atan2(player.pos.y - enemy.pos.y, player.pos.x - enemy.pos.x);
@@ -187,7 +194,7 @@ export class PersonFx {
       fx.lineStyle(3, urgent ? 0xffd0c0 : 0xff6a5a, 0.5 + 0.45 * progress);
       fx.strokeCircle(enemy.pos.x, enemy.pos.y, reach);
     }
-    if (player.meleeSwing > 0) this.drawKnife(fx, player);
+    for (const player of players) if (player.meleeSwing > 0) this.drawKnife(fx, player);
   }
 
   /** The blade sweeping across the front of the player, with a pale trail behind it. */

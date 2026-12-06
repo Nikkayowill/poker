@@ -20,10 +20,23 @@ export interface WaveMix {
 
 const OPENING_ROUNDS = [6, 8, 13, 18, 24, 27, 28, 28, 29];
 
-/** How many zombies a round has. */
-export function roundSize(wave: number): number {
+/** How many zombies a round has for one player. */
+function soloRoundSize(wave: number): number {
   const n = Math.max(1, Math.floor(wave));
   return n <= OPENING_ROUNDS.length ? OPENING_ROUNDS[n - 1] : 24 + Math.floor(0.09 * n * n);
+}
+
+/** How many zombies a round has: the solo crowd for every player in the run, so two players face double. */
+export function roundSize(wave: number, players = 1): number {
+  return soloRoundSize(wave) * Math.max(1, Math.floor(players));
+}
+
+/**
+ * How many zombies may be alive at once. It grows with the party, but by half a player's worth each, since a
+ * crowd twice the size on screen would be more than a phone can draw. The rest of the round waits its turn.
+ */
+export function crowdLimit(players = 1): number {
+  return Math.round(HORDE.maxAlive * (1 + 0.5 * (Math.max(1, Math.floor(players)) - 1)));
 }
 
 export function isHoundRound(wave: number): boolean {
@@ -53,9 +66,9 @@ export function paceJitter(id: number): number {
   return 1 + (slot / 999 - 0.5) * 2 * PACE.jitter;
 }
 
-export function waveMix(wave: number): WaveMix {
+export function waveMix(wave: number, players = 1): WaveMix {
   const n = Math.max(1, Math.floor(wave));
-  const total = Math.max(1, roundSize(n));
+  const total = Math.max(1, roundSize(n, players));
   if (isHoundRound(n)) return { walker: 0, runner: Math.round(total * 0.6), bloater: 0, armored: 0, spitter: 0 };
   const runner = n >= 3 ? Math.floor(total * Math.min(0.6, 0.08 * (n - 2))) : 0;
   const bloater = n >= 4 ? Math.floor(total * 0.07) : 0;
@@ -64,15 +77,15 @@ export function waveMix(wave: number): WaveMix {
   return { walker: Math.max(1, total - runner - bloater - armored - spitter), runner, bloater, armored, spitter };
 }
 
-/** Seconds between zombies coming into the yard: slow in round 1, quicker every round. */
-export function spawnInterval(wave: number): number {
+/** Seconds between zombies coming into the yard: slow in round 1, quicker every round, and quicker again for each player so a bigger round does not drag. */
+export function spawnInterval(wave: number, players = 1): number {
   const { start, factor, min } = HORDE.spawnDelay;
-  return Math.max(min, start * factor ** Math.max(0, wave - 1));
+  return Math.max(min, (start * factor ** Math.max(0, wave - 1)) / Math.max(1, Math.floor(players)));
 }
 
 /** A shuffled list of zombie kinds for the round. */
-export function waveQueue(wave: number, roll: () => number): string[] {
-  const mix = waveMix(wave);
+export function waveQueue(wave: number, roll: () => number, players = 1): string[] {
+  const mix = waveMix(wave, players);
   const queue: string[] = [
     ...Array<string>(mix.walker).fill("walker"),
     ...Array<string>(mix.runner).fill("runner"),

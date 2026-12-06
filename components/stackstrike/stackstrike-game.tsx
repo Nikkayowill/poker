@@ -7,7 +7,9 @@ import { HUD_FONT, loadHudFont } from "./hud-style";
 import { LoadingScreen } from "./loading-screen";
 import { MEDALS } from "@/lib/stackstrike/medals";
 import { loadProgress, NEW_PROGRESS, type Progress } from "@/lib/stackstrike/progress";
-import type { Insets, StackStrikeScene } from "./stackstrike-scene";
+import { closeMessage, PartyScreen } from "./party-screen";
+import { roomCodeFromSearch } from "@/lib/stackstrike/net/room";
+import type { Insets, NetPlay, StackStrikeScene } from "./stackstrike-scene";
 
 /**
  * Mounts StackStrike full screen. It is a phone game played sideways, so:
@@ -118,6 +120,15 @@ export function StackStrikeGame() {
   const portrait = useMedia("(orientation: portrait)") === true;
   const [begun, setBegun] = useState(false);
   const started = begun;
+  // Playing together: the lobby, the run's session once it has started, and why it ended early if it did.
+  const [lobby, setLobby] = useState(false);
+  const [net, setNet] = useState<NetPlay | null>(null);
+  const netRef = useRef<NetPlay | null>(null);
+  const [lost, setLost] = useState("");
+  // The shared run is over and the host can start another.
+  const [ended, setEnded] = useState(false);
+  // A link to a friend's room carries its code.
+  const [inviteCode] = useState<string | null>(() => (typeof window === "undefined" ? null : roomCodeFromSearch(window.location.search)));
   // The loading screen stays until the scene says it is ready and the tip has had a moment to be read.
   const [sceneReady, setSceneReady] = useState(false);
   const [minShown, setMinShown] = useState(false);
@@ -159,6 +170,43 @@ export function StackStrikeGame() {
 
   const uprightPhone = touch === true && portrait;
 
+  // Leaving the page ends the host's run and tells the host a guest went.
+  useEffect(
+    () => () => {
+      const play = netRef.current;
+      if (!play) return;
+      if (play.role.kind === "host") play.role.host.close();
+      else play.role.guest.leave();
+    },
+    [],
+  );
+
+  // Back from the run to the lobby, keeping the room and the people.
+  const toLobby = () => {
+    setEnded(false);
+    setBegun(false);
+    setSceneReady(false);
+    setMinShown(false);
+    setLobby(true);
+  };
+
+  // A guest whose host is gone has nothing left to play, and one whose host starts over goes back to the lobby.
+  useEffect(() => {
+    if (!net || net.role.kind !== "guest") return;
+    const guest = net.role.guest;
+    const offClose = guest.onClose((reason) => {
+      const message = closeMessage(reason);
+      if (message) setLost(message);
+    });
+    const offRoster = guest.onRoster((_roster, phase) => {
+      if (phase === "lobby") toLobby();
+    });
+    return () => {
+      offClose();
+      offRoster();
+    };
+  }, [net]);
+
   useEffect(() => {
     heldUpright.current = uprightPhone;
     sceneRef.current?.setPaused(uprightPhone);
@@ -191,7 +239,7 @@ export function StackStrikeGame() {
       ]);
       if (cancelled) return;
 
-      const scene = new SceneClass({ touch, pixelRatio, insets: readInsets, onReady: () => setSceneReady(true) });
+      const scene = new SceneClass({ touch, pixelRatio, insets: readInsets, onReady: () => setSceneReady(true), net: netRef.current ?? undefined, onRunEnd: () => setEnded(true) });
       sceneRef.current = scene;
       scene.setPaused(heldUpright.current);
       scene.setMuted(mutedRef.current);
@@ -241,7 +289,7 @@ export function StackStrikeGame() {
     };
   }, [touch, started]);
 
-  const begin = () => {
+  const goFullscreen = () => {
     // A desktop has nothing to unlock. A phone goes fullscreen and locks to landscape.
     if (touch) {
       const page = pageRef.current;
@@ -252,7 +300,39 @@ export function StackStrikeGame() {
         lockLandscape();
       }
     }
+  };
+
+  const begin = () => {
+    goFullscreen();
     setBegun(true);
+  };
+
+  const startTogether = (play: NetPlay) => {
+    netRef.current = play;
+    setNet(play);
+    setLobby(false);
+    setEnded(false);
+    setBegun(true);
+  };
+
+  const playAgain = () => {
+    if (net?.role.kind !== "host") return;
+    net.role.host.rematch();
+    toLobby();
+  };
+
+  const backToMenu = () => {
+    const play = netRef.current;
+    netRef.current = null;
+    if (play?.role.kind === "host") play.role.host.close();
+    else play?.role.guest.leave();
+    setNet(null);
+    setLost("");
+    setEnded(false);
+    setLobby(false);
+    setBegun(false);
+    setSceneReady(false);
+    setMinShown(false);
   };
 
   return (
@@ -313,12 +393,39 @@ export function StackStrikeGame() {
 
       {started && !(sceneReady && minShown) && <LoadingScreen />}
 
-      {touch !== null && !started && (
+      {touch !== null && !started && !lobby && (
         <TitleScreen
           touch={touch}
           progress={progress}
           onPlay={begin}
+          onTogether={() => setLobby(true)}
+          inviteCode={inviteCode}
         />
+      )}
+
+      {touch !== null && !started && lobby && (
+        <PartyScreen key={net?.room ?? "new"} initialCode={inviteCode} onGesture={goFullscreen} onBack={() => setLobby(false)} onStart={startTogether} resume={net} />
+      )}
+
+      {started && ended && net && !lost && (
+        <div data-testid="stackstrike-rematch" style={{ position: "absolute", left: 0, right: 0, bottom: "calc(14px + env(safe-area-inset-bottom))", zIndex: 4, display: "flex", justifyContent: "center", pointerEvents: "none" }}>
+          {net.role.kind === "host" ? (
+            <button type="button" data-testid="stackstrike-again" onClick={playAgain} style={{ ...PILL, pointerEvents: "auto", fontSize: 15, padding: "8px 28px", cursor: "pointer", background: "#7be820", color: "#06210f" }}>
+              PLAY AGAIN
+            </button>
+          ) : (
+            <div style={{ ...PILL, fontSize: 13, padding: "6px 16px" }}>Waiting for the host to start another run…</div>
+          )}
+        </div>
+      )}
+
+      {lost && (
+        <div data-testid="stackstrike-lost" style={{ ...COVER, zIndex: 12, background: "rgba(5,5,6,.92)" }}>
+          <div style={{ fontSize: 20, fontWeight: 800 }}>{lost}</div>
+          <button type="button" onClick={backToMenu} style={{ ...PILL, fontSize: 15, padding: "8px 24px", cursor: "pointer" }}>
+            Back to the menu
+          </button>
+        </div>
       )}
 
       {uprightPhone && (
@@ -360,7 +467,7 @@ const TITLE_CSS = `
 @media (prefers-reduced-motion: reduce) { .ss-title-bg, .ss-rise, .ss-logo, .ss-play { animation: none; } }
 `;
 
-function TitleScreen({ touch, progress, onPlay }: { touch: boolean; progress: Progress; onPlay: () => void }) {
+function TitleScreen({ touch, progress, onPlay, onTogether, inviteCode }: { touch: boolean; progress: Progress; onPlay: () => void; onTogether: () => void; inviteCode: string | null }) {
   const [help, setHelp] = useState(false);
   const lines = touch ? HOW_TO_TOUCH : HOW_TO_DESKTOP;
   return (
@@ -449,6 +556,14 @@ function TitleScreen({ touch, progress, onPlay }: { touch: boolean; progress: Pr
             }}
           >
             PLAY
+          </button>
+          <button
+            type="button"
+            data-testid="stackstrike-together"
+            onClick={onTogether}
+            style={{ background: "rgba(10,6,24,.55)", border: "2px solid #7be820", borderRadius: 999, color: "#e9f3d8", fontSize: 14, fontWeight: 800, padding: "6px 22px", letterSpacing: "0.04em" }}
+          >
+            {inviteCode ? `JOIN ROOM ${inviteCode}` : "PLAY TOGETHER · 2-4 PLAYERS"}
           </button>
           <button
             type="button"

@@ -140,6 +140,10 @@ export type Action =
   // Takes one finished Daily Farm Board line's reward (../stackacres/
   // farm-board.ts). The code names its own period, so nothing else is sent.
   | { action: "claim-farm-board"; code: string }
+  // The supply bus (./supply-bus.ts). Loading takes goods from the barn and pays nothing; settling is what
+  // sends a bus that has left on its way and pays it.
+  | { action: "load-supply-bus"; item: MachineItemId; quantity: number }
+  | { action: "settle-supply-bus" }
   | { action: "tap-secret-zone"; zoneId: HiddenZoneId }
   | { action: "donate-secret-item"; itemId: SecretItemId }
   | { action: "consume-secret-item"; itemId: SecretItemId }

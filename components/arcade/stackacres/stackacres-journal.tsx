@@ -1,10 +1,14 @@
 "use client";
 
 import { Check, MapPin, X } from "lucide-react";
+import { useState } from "react";
 import clsx from "clsx";
 import { useModalDismiss } from "@/components/use-modal-dismiss";
 import type { FarmBoardLine } from "@/lib/stackacres/farm-board";
-import type { JournalCue, JournalStep, JournalView } from "@/lib/stackacres/journal";
+import type { JournalBus, JournalCue, JournalStep, JournalView } from "@/lib/stackacres/journal";
+import { clockLabel } from "@/lib/stackacres/clock";
+import { machineItemNoun } from "@/lib/stackacres/machine-items";
+import { BUS_LEAVES_HOUR } from "@/lib/stackacres/supply-bus";
 import { journalChapterLabel } from "@/lib/stackacres/journal";
 import { StackAcresPixelIcon } from "./stackacres-pixel-icon";
 
@@ -27,6 +31,8 @@ const CUE_PORTRAIT: Record<JournalCue["kind"], string> = {
   hungry: "ray-sad",
   collect: "ray-happy",
   contract: "ray-happy",
+  bus: "ray-surprised",
+  "bus-soon": "ray-thinking",
   ship: "ray-happy",
   harvest: "ray-happy",
   water: "ray-thinking",
@@ -63,6 +69,60 @@ const SLOT_WHEN: Record<FarmBoardLine["slot"], string> = {
   long: "This week",
 };
 
+function rewardText(line: FarmBoardLine): string {
+  return `${line.goldReward.toLocaleString()} Gold, ${line.influenceReward} Influence`;
+}
+
+/**
+ * The supply bus, given pride of place: it is what the farm is for. When it is not here the card says when it
+ * comes and what the barn already has for it; when it is, how much is still to load; and always how the last
+ * one left.
+ */
+function SupplyBusCard({ bus }: { bus: JournalBus }) {
+  const { view, phase } = bus;
+  const here = phase.kind === "here";
+  const title = here
+    ? view.full
+      ? "The bus is full"
+      : `The bus is here until ${clockLabel(BUS_LEAVES_HOUR)}`
+    : phase.kind === "due"
+      ? "The bus comes this morning"
+      : phase.daysAway === 1
+        ? "The bus comes tomorrow morning"
+        : `The bus comes in ${phase.daysAway} days`;
+  return (
+    <div className={clsx("sa-journal-order", view.full && "is-done")} data-bus={phase.kind}>
+      <span className="sa-journal-order-kicker">Supply bus &middot; the town&rsquo;s order</span>
+      <strong className="sa-journal-order-label">{title}</strong>
+      <ul className="sa-journal-order-lines">
+        {view.lines.map((line) => {
+          const have = here ? line.loaded : Math.min(line.held, line.need);
+          return (
+            <li key={line.item} className={have >= line.need ? "is-met" : undefined}>
+              {have >= line.need ? <Check size={11} aria-hidden="true" /> : null} {have} of {line.need} {machineItemNoun(line.item, line.need)}
+              {here ? " loaded" : " ready"}
+            </li>
+          );
+        })}
+      </ul>
+      {here && !view.full && (
+        <span className="sa-journal-where">
+          <MapPin size={12} aria-hidden="true" /> Tap the bus at the market square
+        </span>
+      )}
+      {view.last && (
+        <span className="sa-journal-board-pay">
+          {view.last.status === "full"
+            ? `Last bus left full: ${view.last.paid.toLocaleString()} Gold`
+            : view.bareShelves
+              ? `Last bus left short, so the shelves are bare. Fill this one.`
+              : "Last bus left short."}
+        </span>
+      )}
+    </div>
+  );
+}
+
 function BoardLines({
   lines,
   onClaim,
@@ -80,12 +140,10 @@ function BoardLines({
           <div>
             <span className="sa-journal-board-head">
               {line.label}
-              <span className="sa-journal-board-when">{SLOT_WHEN[line.slot]}</span>
+              {line.slot === "long" && <span className="sa-journal-board-when">{SLOT_WHEN[line.slot]}</span>}
             </span>
             <span className="sa-journal-board-pay">
-              {line.claimed
-                ? `Took ${line.goldReward.toLocaleString()} Gold`
-                : `${line.progress} of ${line.target} \u00b7 ${line.goldReward.toLocaleString()} Gold, ${line.influenceReward} Influence`}
+              {line.claimed ? `Took ${line.goldReward.toLocaleString()} Gold` : `${line.progress} of ${line.target} \u00b7 ${rewardText(line)}`}
             </span>
             {line.claimable ? (
               <button type="button" className="sa-journal-board-claim" onClick={() => onClaim(line.code)}>
@@ -143,6 +201,14 @@ function StepLines({ step }: { step: JournalStep }) {
   );
 }
 
+type JournalTab = "week" | "farm" | "town";
+
+const TABS: readonly { id: JournalTab; label: string }[] = [
+  { id: "week", label: "This week" },
+  { id: "farm", label: "My farm" },
+  { id: "town", label: "Town" },
+];
+
 export function StackAcresJournalSheet({
   view,
   onClaimBoard,
@@ -153,9 +219,12 @@ export function StackAcresJournalSheet({
   onClose: () => void;
 }) {
   const { closeButtonRef, onBackdropMouseDown } = useModalDismiss(onClose);
+  const [tab, setTab] = useState<JournalTab>("week");
+  const rest = view.board;
+  const ready = view.board.some((line) => line.claimable) || view.waiting.some((row) => row.ready);
   return (
     <div className="profile-overlay" role="presentation" onMouseDown={onBackdropMouseDown}>
-      <section className="profile-modal htp-modal" role="dialog" aria-modal="true" aria-labelledby="sa-journal-title">
+      <section className="profile-modal htp-modal sa-journal-modal" role="dialog" aria-modal="true" aria-labelledby="sa-journal-title">
         <header className="profile-modal-header">
           <div>
             <span>STACKACRES</span>
@@ -169,100 +238,122 @@ export function StackAcresJournalSheet({
         <div className="sa-journal">
           <NowBlock cue={view.now} />
 
-          {view.board.length > 0 && (
-            <section className="sa-journal-block" aria-labelledby="sa-journal-board">
-              {/* Above the chapters on purpose: this is the short answer to
-                  "what now", and the chapters are the long one. Nothing here
-                  is claimable -- a finished line has already paid. */}
-              <h3 id="sa-journal-board">The board</h3>
-              <BoardLines lines={view.board} onClaim={onClaimBoard} />
-            </section>
+          <div className="sa-journal-tabs" role="tablist" aria-label="Journal sections">
+            {TABS.map(({ id, label }) => (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                id={`sa-journal-tab-${id}`}
+                aria-selected={tab === id}
+                aria-controls={`sa-journal-panel-${id}`}
+                className={clsx("sa-journal-tab", tab === id && "is-on")}
+                onClick={() => setTab(id)}
+              >
+                {label}
+                {id === "week" && ready && tab !== "week" && <span className="sa-journal-tab-dot" aria-label="something is ready" />}
+              </button>
+            ))}
+          </div>
+
+          {tab === "week" && (
+            <div role="tabpanel" id="sa-journal-panel-week" aria-labelledby="sa-journal-tab-week" className="sa-journal-panel">
+              {view.bus && <SupplyBusCard bus={view.bus} />}
+              {rest.length > 0 && (
+                <section className="sa-journal-block" aria-labelledby="sa-journal-board">
+                  <h3 id="sa-journal-board">Today</h3>
+                  <BoardLines lines={rest} onClaim={onClaimBoard} />
+                </section>
+              )}
+              {view.waiting.length > 0 && (
+                <section className="sa-journal-block" aria-labelledby="sa-journal-waiting">
+                  <h3 id="sa-journal-waiting">While you were out</h3>
+                  <ul className="sa-journal-waiting">
+                    {view.waiting.map((row) => (
+                      <li key={row.key} className={row.ready ? "is-ready" : undefined}>
+                        <span className="sa-journal-waiting-label">{row.label}</span>
+                        <span className="sa-journal-waiting-detail">{row.detail}</span>
+                        {row.fill !== null && (
+                          <span className="sa-journal-meter" aria-hidden="true">
+                            <span style={{ width: `${Math.min(1, Math.max(0, row.fill)) * 100}%` }} />
+                          </span>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
+              {!view.bus && rest.length === 0 && view.waiting.length === 0 && <p className="sa-journal-foot">Nothing on the board yet. Check back after a bit of work.</p>}
+            </div>
           )}
 
-          {view.waiting.length > 0 && (
-            <section className="sa-journal-block" aria-labelledby="sa-journal-waiting">
-              <h3 id="sa-journal-waiting">While you were out</h3>
-              <ul className="sa-journal-waiting">
-                {view.waiting.map((row) => (
-                  <li key={row.key} className={row.ready ? "is-ready" : undefined}>
-                    <span className="sa-journal-waiting-label">{row.label}</span>
-                    <span className="sa-journal-waiting-detail">{row.detail}</span>
-                    {row.fill !== null && (
-                      <span className="sa-journal-meter" aria-hidden="true">
-                        <span style={{ width: `${Math.min(1, Math.max(0, row.fill)) * 100}%` }} />
+          {tab === "farm" && (
+            <div role="tabpanel" id="sa-journal-panel-farm" aria-labelledby="sa-journal-tab-farm" className="sa-journal-panel">
+              <ol className="sa-goals-list">
+                {view.chapters.map((chapter) => (
+                  <li key={chapter.number} className={clsx(chapter.done && "is-done", chapter.current && "is-current")}>
+                    <span className="sa-goals-num" aria-hidden="true">
+                      {chapter.done ? <Check size={14} /> : chapter.number}
+                    </span>
+                    {/* Only the chapter the farm is on is open: the rest are one line each. */}
+                    <details open={chapter.current}>
+                      <summary>
+                        <h4>
+                          {chapter.title}
+                          {chapter.done && <span className="sa-sr"> (done)</span>}
+                        </h4>
+                      </summary>
+                      <p>{chapter.blurb}</p>
+                      <ul>
+                        {chapter.steps.map((step) => (
+                          <StepLines key={step.kind} step={step} />
+                        ))}
+                      </ul>
+                    </details>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          )}
+
+          {tab === "town" && (
+            <div role="tabpanel" id="sa-journal-panel-town" aria-labelledby="sa-journal-tab-town" className="sa-journal-panel">
+              <section className="sa-journal-block" aria-labelledby="sa-journal-reach">
+                <h3 id="sa-journal-reach">
+                  Your reach <span className="sa-journal-standing">Standing {view.standing} of {view.standingMax}</span>
+                </h3>
+                <ul className="sa-journal-reach">
+                  {view.reach.map((step) => (
+                    <li key={step.flag} className={step.done ? "is-done" : undefined}>
+                      <span className="sa-journal-tick" aria-hidden="true">
+                        {step.done ? <Check size={12} /> : null}
                       </span>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </section>
+                      <span>
+                        {step.label}
+                        {step.cost && !step.done && <span className="sa-journal-opens">{step.cost}</span>}
+                        {step.brings.length > 0 && <span className="sa-journal-opens">Brings {step.brings.join(" and ")}</span>}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+                {view.nextMilestoneOpens.length > 0 && <p className="sa-journal-foot">Any one more opens {view.nextMilestoneOpens.join(", ")}.</p>}
+                {view.callers.length > 0 && (
+                  <ul className="sa-journal-callers">
+                    {view.callers.map((caller) => (
+                      <li key={caller.traveler} className={caller.state === "ready" ? "is-ready" : undefined}>
+                        <strong>{caller.name}</strong>{" "}
+                        {caller.state === "waiting"
+                          ? "is about, and you've not spoken yet"
+                          : caller.state === "ready"
+                            ? `is ready for: ${caller.detail}`
+                            : caller.detail}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+            </div>
           )}
-
-          <section className="sa-journal-block" aria-labelledby="sa-journal-farm">
-            <h3 id="sa-journal-farm">Your farm</h3>
-            <ol className="sa-goals-list">
-              {view.chapters.map((chapter) => (
-                <li key={chapter.number} className={clsx(chapter.done && "is-done", chapter.current && "is-current")}>
-                  <span className="sa-goals-num" aria-hidden="true">
-                    {chapter.done ? <Check size={14} /> : chapter.number}
-                  </span>
-                  <div>
-                    <h4>
-                      {chapter.title}
-                      {chapter.done && <span className="sa-sr"> (done)</span>}
-                    </h4>
-                    <p>{chapter.blurb}</p>
-                    <ul>
-                      {chapter.steps.map((step) => (
-                        <StepLines key={step.kind} step={step} />
-                      ))}
-                    </ul>
-                  </div>
-                </li>
-              ))}
-            </ol>
-          </section>
-
-          <section className="sa-journal-block" aria-labelledby="sa-journal-reach">
-            <h3 id="sa-journal-reach">
-              Your reach <span className="sa-journal-standing">Standing {view.standing} of {view.standingMax}</span>
-            </h3>
-            <ul className="sa-journal-reach">
-              {view.reach.map((step) => (
-                <li key={step.flag} className={step.done ? "is-done" : undefined}>
-                  <span className="sa-journal-tick" aria-hidden="true">
-                    {step.done ? <Check size={12} /> : null}
-                  </span>
-                  <span>
-                    {step.label}
-                    {step.cost && !step.done && <span className="sa-journal-opens">{step.cost}</span>}
-                    {step.brings.length > 0 && (
-                      <span className="sa-journal-opens">Brings {step.brings.join(" and ")}</span>
-                    )}
-                  </span>
-                </li>
-              ))}
-            </ul>
-            {view.nextMilestoneOpens.length > 0 && (
-              <p className="sa-journal-foot">
-                Any one more opens {view.nextMilestoneOpens.join(", ")}.
-              </p>
-            )}
-            {view.callers.length > 0 && (
-              <ul className="sa-journal-callers">
-                {view.callers.map((caller) => (
-                  <li key={caller.traveler} className={caller.state === "ready" ? "is-ready" : undefined}>
-                    <strong>{caller.name}</strong>{" "}
-                    {caller.state === "waiting"
-                      ? "is about, and you've not spoken yet"
-                      : caller.state === "ready"
-                        ? `is ready for: ${caller.detail}`
-                        : caller.detail}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
         </div>
       </section>
     </div>

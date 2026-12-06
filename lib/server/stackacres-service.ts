@@ -483,6 +483,8 @@ import {
   type StackAcresEnergyAnchor,
 } from "@/lib/stackacres/energy";
 import { NOT_SLEEPY, canSleepAt, gameDayAt, gameHourAt, offsetAfterSleep } from "@/lib/stackacres/clock";
+import type { StackAcresSupplyBusView } from "@/lib/stackacres/supply-bus";
+import { loadSupplyBus, settleSupplyBuses, storeSupplyBusBeforeAction, supplyBusView, type BusFarm } from "./stackacres-supply-bus-service";
 import {
   HIRED_HAND_ALREADY,
   HIRED_HAND_BEDS_TO_HIRE,
@@ -825,6 +827,8 @@ export interface StackAcresView {
    *  with progress as this server has counted it. Empty when a board could
    *  not be read -- a side panel must not stop a farm loading. */
   farmBoard: FarmBoardView;
+  /** The supply bus (lib/stackacres/supply-bus.ts): the order the town is waiting on, what is loaded and how the last bus left. Null when it could not be read. */
+  supplyBus: StackAcresSupplyBusView | null;
   /** The travelers' story (lib/stackacres/story/): every traveler's unlock,
    *  quest and readiness as this server derives it, and the story items
    *  held. The bubble renders straight off this; a tap never asks the
@@ -1417,6 +1421,10 @@ async function view(profile: PlayerProfile, now: Date, placeholderRevision = 0):
     now,
     batch ? farmBoardsFromBatch(batch.farm_board_daily, batch.farm_board_weekly) : undefined,
   );
+  const supplyBus = await supplyBusView(profile.id, busFarmOf(units.map((unit) => unit.stock), machineRows.map((row) => row.kind)), inventory, clockOffset, now).catch((error) => {
+    console.error("stackacres.supply_bus_view_failed", { profileId: profile.id, error });
+    return null;
+  });
   return {
     units,
     profile,
@@ -1450,6 +1458,7 @@ async function view(profile: PlayerProfile, now: Date, placeholderRevision = 0):
     vat,
     cellar,
     farmBoard,
+    supplyBus,
     // Off the same derived `sectors`, influence and flags Ray's shop locks
     // read (see readShopProgress), so a traveler's "Requires: ..." and the
     // shelf's can never disagree.
@@ -1788,6 +1797,7 @@ const VIEW_KEYS: ReadonlySet<string> = new Set(
     vat: true,
     cellar: true,
     farmBoard: true,
+    supplyBus: true,
     story: true,
     woodNodes: true,
     stoneNodes: true,
@@ -6752,6 +6762,53 @@ export async function fulfillStackAcresTownContract(
     ...(await view(await ensureProfile(token), now)),
     contractReward: { gold: contract.goldReward, influence: contract.influenceReward },
   };
+}
+
+/** What the supply bus needs to know of a farm. */
+function busFarmOf(stocks: readonly StackAcresStock[], machines: readonly MachineKind[]): BusFarm {
+  return { facts: { stocks, machines }, plots: stocks.length };
+}
+
+async function busFarmFor(profileId: string): Promise<BusFarm> {
+  const [rows, machines] = await Promise.all([listStackAcresUnits(profileId), listStackAcresMachines(profileId)]);
+  return busFarmOf(rows.map((row) => row.stock), machines.map((machine) => machine.kind));
+}
+
+/** Stores the supply bus's manifest before an action runs, once the bus is a day away. Never throws; moves nothing. */
+export async function storeStackAcresSupplyBusBeforeAction(token: string, now = new Date()): Promise<void> {
+  const profile = await ensureProfile(token);
+  await storeSupplyBusBeforeAction(profile.id, await busFarmFor(profile.id), await readStackAcresClockOffset(profile.id), now);
+}
+
+const BUS_REFUSALS = {
+  "not-here": "The bus isn't at the market square right now.",
+  "not-wanted": "The bus has all it needs of that.",
+  "none-to-load": "You have none of that in the barn.",
+  busy: "The bus was busy. Try that again.",
+} as const;
+
+/** Puts goods from the barn on the supply bus. Pays nothing: the Gold comes when the bus leaves. */
+export async function loadStackAcresSupplyBus(
+  token: string,
+  input: { item: string; quantity: number },
+  now = new Date(),
+): Promise<StackAcresView> {
+  const profile = await ensureProfile(token);
+  if (!isMachineItem(input.item) || !Number.isInteger(input.quantity) || input.quantity <= 0) {
+    throw new StackAcresRequestError("Load a real amount of something the bus wants.", 400, { round: await snapshots(profile.id, now) });
+  }
+  const result = await loadSupplyBus(profile.id, await busFarmFor(profile.id), input.item, input.quantity, await readStackAcresClockOffset(profile.id), now);
+  if (!result.ok) {
+    throw new StackAcresRequestError(BUS_REFUSALS[result.reason], result.reason === "busy" ? 409 : 400, { round: await snapshots(profile.id, now) });
+  }
+  return view(await ensureProfile(token), now);
+}
+
+/** Sends off every supply bus that has left, paying what was loaded (and the bonus on a full one). Once each. */
+export async function settleStackAcresSupplyBuses(token: string, now = new Date()): Promise<StackAcresView & { busSettled: { settled: number; gold: number } }> {
+  const profile = await ensureProfile(token);
+  const busSettled = await settleSupplyBuses(profile.id, await readStackAcresClockOffset(profile.id), now);
+  return { ...(await view(await ensureProfile(token), now)), busSettled };
 }
 
 /**

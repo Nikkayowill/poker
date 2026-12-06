@@ -182,3 +182,53 @@ describe("town talk", () => {
     }
   });
 });
+
+describe("answering the farmer", () => {
+  it("says nothing at night", () => {
+    expect(talk().answer("mabel", "chat", moment({ hour: 2 }))).toBeNull();
+    expect(talk().answer("mabel", "news", moment({ hour: 23 }))).toBeNull();
+  });
+
+  it("goes a little deeper each time he chats, then says goodbye", () => {
+    const t = talk(3);
+    const first = t.answer("mabel", "chat", moment({ place: "stalls" }));
+    const second = t.answer("mabel", "chat", moment());
+    const third = t.answer("mabel", "chat", moment());
+    const fourth = t.answer("mabel", "chat", moment());
+    expect([first?.done, second?.done, third?.done, fourth?.done]).toEqual([false, false, true, true]);
+    expect(third?.text).toContain("stalls");
+    expect(new Set([first?.text, second?.text, third?.text, fourth?.text]).size).toBe(4);
+  });
+
+  it("starts the count again each day", () => {
+    const t = talk(3);
+    for (let i = 0; i < 3; i++) t.answer("lena", "chat", moment());
+    t.setDay(4);
+    expect(t.answer("lena", "chat", moment())?.done).toBe(false);
+  });
+
+  it("tells him who is about and what they are doing", () => {
+    const t = talk(5);
+    const seen = new Set<string>();
+    for (let i = 0; i < 12; i++) {
+      t.setDay(i);
+      const line = t.answer("sam", "news", moment({ nearby: [{ name: "ned", doing: "walk" }] }));
+      if (line) seen.add(line.text);
+    }
+    expect([...seen].some((text) => text.includes("Ned"))).toBe(true);
+  });
+
+  it("has something to say even with nobody about", () => {
+    const t = talk(2);
+    for (const name of TOWN) expect(t.answer(name, "news", moment())?.text.length).toBeGreaterThan(3);
+  });
+});
+
+describe("when the supply bus left short", () => {
+  it("has the town grumbling about it when asked for news", () => {
+    const talk = new TownTalk(() => 0.5);
+    const moment = { hour: 12, day: 3, nearby: [], farmerNear: true, metToday: 0, shelvesBare: true };
+    const text = talk.answer("gus", "news", moment)?.text ?? "";
+    expect(text).toMatch(/bus|shelves/i);
+  });
+});

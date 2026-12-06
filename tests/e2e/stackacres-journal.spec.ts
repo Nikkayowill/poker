@@ -95,6 +95,7 @@ test("the sheet shows both tracks: the buildings and the reach", async ({ contex
 
   // The production track: every chapter, and the Mill's real cost, where
   // it goes up, where the Wood comes from and what it opens.
+  await sheet.getByRole("tab", { name: "My farm" }).click();
   for (const title of ["Bread", "Stew", "Fresh Greens", "Feed the Herd"]) {
     await expect(sheet.getByRole("heading", { name: title })).toBeVisible();
   }
@@ -106,6 +107,7 @@ test("the sheet shows both tracks: the buildings and the reach", async ({ contex
   await expect(mill).toContainText("Opens Corn and Green Bean seeds");
 
   // The expansion track, which had no surface at all before this sheet.
+  await sheet.getByRole("tab", { name: "Town" }).click();
   await expect(sheet).toContainText("Standing 1 of 6");
   for (const flag of [
     "Break ground in the Crop Fields",

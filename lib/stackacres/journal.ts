@@ -41,6 +41,8 @@ import { STACKACRES_TOOL_TIERS, STACKACRES_TOOL_TIER_DEFS } from "./equipment";
 import { inventoryQuantity, type StackAcresInventory } from "./inventory";
 import { RECIPE_CATALOGUE } from "./recipes";
 import { machineItemLabel } from "./machine-items";
+import { clockLabel } from "./clock";
+import { BUS_LEAVES_HOUR, type BusPhase, type StackAcresSupplyBusView } from "./supply-bus";
 import type { MachineKind, StackAcresMachineSnapshot } from "./machines";
 import { buildingCues, finishedRunCount, roomHasMachines } from "./building-cues";
 import { FEED_SILO_DAILY_FEEDS } from "./feed-silo";
@@ -78,8 +80,12 @@ export type JournalCueKind =
   | "collect"
   /** The open town order can be filled right now. */
   | "contract"
+  /** The supply bus is at the market square and still wants something. */
+  | "bus"
   /** A hog or steer is ready to sell at Hank's sale barn. */
   | "ship"
+  /** The supply bus comes soon and the barn is short of what it will want. */
+  | "bus-soon"
   /** Crops are standing ready in the beds. */
   | "harvest"
   /** Beds have gone dry, so nothing in them is growing. */
@@ -101,6 +107,7 @@ export type JournalCueKind =
 
 const CUE_ORDER: readonly JournalCueKind[] = [
   "hungry",
+  "bus",
   "collect",
   "contract",
   "ship",
@@ -116,6 +123,8 @@ const CUE_ORDER: readonly JournalCueKind[] = [
   "caller",
   "build",
   "gather",
+  // A bus a day off is a reminder, not an order: it never pushes the farm's own next step off the top.
+  "bus-soon",
   "reach",
   "idle",
 ];
@@ -225,6 +234,15 @@ export interface JournalView {
    *  already the one place that answers "what now", and a sixth competing
    *  surface is the problem this file's own header exists about. */
   readonly board: readonly FarmBoardLine[];
+  /** The supply bus: where it is in its calendar and what it wants. Null before the first snapshot. */
+  readonly bus: JournalBus | null;
+}
+
+/** The supply bus as the Journal reads it: the server's view, where it is in its calendar and the game hour. */
+export interface JournalBus {
+  readonly view: StackAcresSupplyBusView;
+  readonly phase: BusPhase;
+  readonly hour: number;
 }
 
 export interface JournalInput {
@@ -260,6 +278,8 @@ export interface JournalInput {
    *  Crop Fields needs a bought acre, so this is that milestone's price.
    *  Null or left out when the farm owns every acre. */
   readonly acrePrice?: AcrePrice | null;
+  /** The supply bus, when a snapshot has landed. Left out, the Journal says nothing about it. */
+  readonly bus?: JournalBus | null;
 }
 
 /* ------------------------------------------------------------------ */
@@ -515,6 +535,11 @@ function journalWaiting(input: JournalInput): JournalWaiting[] {
 /* The one line, worked out                                            */
 /* ------------------------------------------------------------------ */
 
+/** "a", "a and b", "a, b and c". */
+function listOf(parts: readonly string[]): string {
+  return parts.length <= 1 ? (parts[0] ?? "") : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
+}
+
 /** Every cue the farm could truthfully show right now, unsorted. */
 function candidateCues(input: JournalInput, chapters: readonly JournalChapter[]): JournalCue[] {
   const cues: JournalCue[] = [];
@@ -528,6 +553,19 @@ function candidateCues(input: JournalInput, chapters: readonly JournalChapter[])
   // Everything that finished behind a door, in the same words as the badge
   // hanging over that door (./building-cues.ts).
   for (const waiting of buildingCues(input)) cues.push(cue("collect", waiting.line, waiting.where));
+
+  const bus = input.bus;
+  if (bus && bus.phase.kind === "here" && !bus.view.full) {
+    const wants = bus.view.lines.filter((line) => line.loaded < line.need).map((line) => machineItemLabel(line.item, line.need - line.loaded));
+    cues.push(cue("bus", `The supply bus is at the market square until ${clockLabel(BUS_LEAVES_HOUR)}. It still wants ${listOf(wants)}.`, "Town Square"));
+  }
+  if (bus && bus.phase.kind !== "here" && !(bus.phase.kind === "coming" && bus.phase.daysAway > 1)) {
+    const short = bus.view.lines.filter((line) => line.held < line.need);
+    if (short.length > 0) {
+      const when = bus.phase.kind === "due" ? "this morning" : "tomorrow morning";
+      cues.push(cue("bus-soon", `The supply bus comes ${when} for ${listOf(bus.view.lines.map((line) => machineItemLabel(line.item, line.need)))}. The barn is short.`));
+    }
+  }
 
   const contract = input.contract;
   if (contract && canFulfillContract(inventoryQuantity(input.inventory, contract.item), contract)) {
@@ -650,6 +688,7 @@ export function journalView(input: JournalInput): JournalView {
     nextMilestoneOpens: milestone >= STACKACRES_QUEST_FLAGS.length ? [] : opensAtMilestone(milestone + 1),
     callers: journalCallers(input.story),
     board: input.farmBoard?.lines ?? [],
+    bus: input.bus ?? null,
   };
 }
 

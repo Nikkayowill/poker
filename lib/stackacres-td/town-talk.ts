@@ -42,6 +42,8 @@ export interface Moment {
   farmerNear: boolean;
   /** How many times these two have already spoken or greeted today. */
   metToday: number;
+  /** The last supply bus left short, so the shelves in town are thin. */
+  shelvesBare?: boolean;
 }
 
 type Voice = "warm" | "brisk" | "dry" | "shy" | "bright" | "gruff" | "gentle" | "wry";
@@ -346,7 +348,15 @@ function accented(text: string, accent: Persona["accent"]): string {
   return text;
 }
 
+/** What the farmer can ask someone who stops to talk: small talk, or what is going on around town. */
+export type Ask = "chat" | "news";
+
+/** Lines for the third time round and after: a friendly way of ending it. */
+const WRAP_UP = ["Well, I'll let you get on, farmer.", "Can't stand about all day. Good talking.", "That's enough from me. Mind how you go.", "Better get back to it. See you around."];
+
 export class TownTalk {
+  /** How many times the farmer has talked to each person today. */
+  private spoken = new Map<string, number>();
   /** The last handful of things each person said, so nobody repeats themselves. */
   private recent = new Map<string, string[]>();
   /** How many times each pair has talked today, and the day they were counted on. */
@@ -362,6 +372,7 @@ export class TownTalk {
     if (day === this.metDay) return;
     this.metDay = day;
     this.met.clear();
+    this.spoken.clear();
   }
 
   metTimes(a: string, b: string): number {
@@ -445,6 +456,43 @@ export class TownTalk {
       out.push({ who: b, text: this.say(b, this.pick(replies, b), false) });
     }
     return out;
+  }
+
+  /**
+   * What someone says when the farmer stops them and picks a choice, or null at night. Small talk goes
+   * deeper each time round (the hour or the place, then their work, then something they care about, then a
+   * friendly goodbye); news is what is going on: who is about and what they are doing, the market, the
+   * place they are keeping, what their trade is seeing. No two answers in a row are the same line.
+   */
+  answer(speaker: string, ask: Ask, moment: Moment): { text: string; done: boolean } | null {
+    const period = periodOf(moment.hour);
+    if (period === "night") return null;
+    const persona = PERSONAS[speaker] ?? FALLBACK;
+    const place = PLACES[moment.place ?? ""];
+    const times = this.spoken.get(speaker) ?? 0;
+    this.spoken.set(speaker, times + 1);
+    // After the third answer they have had their say: the choices close and the next tap starts with a goodbye.
+    const reply = (text: string) => ({ text, done: times >= 2 });
+    if (ask === "chat") {
+      if (times === 0) return reply(this.say(speaker, this.pick(place && this.random() < 0.5 ? place.open : PERIOD_OPEN[period], speaker)));
+      if (times === 1) return reply(this.say(speaker, this.pick(persona.work, speaker)));
+      if (times === 2) return reply(this.say(speaker, persona.fond ? `I do love ${persona.fond}. Never get tired of it.` : this.pick(BUSY, speaker)));
+      return { text: this.say(speaker, this.pick(WRAP_UP, speaker)), done: true };
+    }
+    const choices: string[] = [];
+    const third = this.thirdParty(moment, [speaker]);
+    if (third) choices.push(describeNearby(third), describeNearby(third));
+    const homestead = moment.nearby.find((n) => ["ray", "pierre", "ivy"].includes(n.name));
+    if (homestead) choices.push(`${cap(homestead.name)}'s over from the Homestead today.`);
+    if (((Math.floor(moment.day) % 7) + 7) % 7 === 6) choices.push(...MARKET_OPEN);
+    if (place) choices.push(...place.open);
+    choices.push(...persona.work);
+    // A short bus is what the whole town is talking about, so it crowds the rest out.
+    if (moment.shelvesBare) {
+      const sore = ["The bus left short last time. Shelves are thin.", "Hardly a thing on the shelves. That bus never filled.", "Wish the bus had come back full. We're scraping by."];
+      choices.push(...sore, ...sore, ...sore);
+    }
+    return reply(this.say(speaker, this.pick(choices, speaker)));
   }
 
   /** What someone says as the farmer comes near. Their own trade comes up now and then. */

@@ -1,0 +1,74 @@
+import { expect, test, type BrowserContext, type Page } from "./fixtures";
+
+/** Tapping a townsperson who doesn't trade gives two choices, and each one gets an answer. */
+
+interface TopdownHandle {
+  scene: {
+    placeFarmer: (area: string, at: { x: number; y: number }) => Promise<void>;
+    setClock: (hour: number | null) => void;
+    clientPointFor: (x: number, y: number) => { x: number; y: number };
+    npcSprites: Map<string, { sprite: { visible: boolean; x: number; y: number } }>;
+    travelling: boolean;
+  };
+}
+
+type Handle = { __stackacres: TopdownHandle };
+
+async function openFarm(context: BrowserContext, page: Page) {
+  const profileResponse = await context.request.post("/api/profile");
+  expect(profileResponse.ok()).toBe(true);
+  const { profile } = (await profileResponse.json()) as { profile: { id: string } };
+  expect((await context.request.post("/api/admin/session", { data: { secret: "playwright-admin-secret" } })).ok()).toBe(true);
+  const access = await context.request.post("/api/admin/stackacres-access", { data: { profileId: profile.id, allowed: true } });
+  expect(access.ok()).toBe(true);
+  // The first-visit tour would sit over the map; it is its own spec's business.
+  expect((await context.request.post("/api/profile/onboarding")).ok()).toBe(true);
+  await page.addInitScript(() => {
+    HTMLMediaElement.prototype.play = () => Promise.resolve();
+    try {
+      window.localStorage.setItem("sa-ray-welcomed", "1");
+    } catch {
+      // Blocked storage: Ray's welcome would show, and no tap here goes near it.
+    }
+  });
+  await page.goto("/games/stackacres");
+  await page.getByRole("button", { name: "Play", exact: true }).click();
+  await page.waitForFunction(() => "__stackacres" in window, null, { timeout: 60_000 });
+  await page.evaluate(() => (window as unknown as Handle).__stackacres.scene.setClock(11));
+}
+
+async function place(page: Page, area: string, at: { x: number; y: number }) {
+  await page.evaluate(({ area, at }) => (window as unknown as Handle).__stackacres.scene.placeFarmer(area, at), { area, at });
+  await page.waitForTimeout(300);
+}
+
+
+async function inTown(page: Page, hour: number) {
+  await page.evaluate((h) => (window as unknown as Handle).__stackacres.scene.setClock(h), hour);
+  await page.evaluate(() => (window as unknown as Handle).__stackacres.scene.placeFarmer("city", { x: 330, y: 540 }));
+  await expect.poll(() => page.evaluate(() => (window as unknown as Handle).__stackacres.scene.travelling), { timeout: 10_000 }).toBe(false);
+  await page.waitForTimeout(500);
+}
+
+test("a townsperson offers Chat and What's new, and answers each", async ({ context, page }) => {
+  await openFarm(context, page);
+  await inTown(page, 11);
+
+  const where = await page.evaluate(() => {
+    const node = (window as unknown as Handle).__stackacres.scene.npcSprites.get("mabel");
+    return node ? { x: node.sprite.x, y: node.sprite.y } : null;
+  });
+  expect(where).not.toBeNull();
+  await place(page, "city", { x: where!.x - 14, y: where!.y + 8 });
+  const tap = await page.evaluate(({ x, y }) => (window as unknown as Handle).__stackacres.scene.clientPointFor(x, y - 12), where!);
+  await page.mouse.click(tap.x, tap.y);
+
+  const choices = page.locator('[data-town-choices="mabel"]');
+  await expect(choices).toBeVisible({ timeout: 10_000 });
+  await expect(choices.locator("button")).toHaveText(["Chat", "What's new?"]);
+
+  await choices.locator("button", { hasText: "Chat" }).click();
+  await expect(page.locator('[data-npc-speech="mabel"]')).toBeVisible();
+  await choices.locator("button", { hasText: "What's new?" }).click();
+  await expect(page.locator('[data-npc-speech="mabel"]')).toBeVisible();
+});

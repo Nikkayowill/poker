@@ -5,7 +5,7 @@ import { tileKey, tilePath, type Grid } from "./movement";
 import { Board, Crowd, gridRouter, keyOf, standingAt, stepWalk, walkAmong, type Job, type Tile } from "./work-board";
 import { DEFAULT_PROFILE, LOOK_EVERY_MS, Worker, type Plan, type WorkContext, type WorkerProfile } from "./work-crew";
 import { STORE_SHOPPERS, STORE_STAFF } from "./store-cast";
-import { WORKSITE_TUNING, Worksite, marketGrid, marketLayout, type MarketArea, type Post, type WorksiteEvent } from "./worksite";
+import { WORKSITE_TUNING, bareShelves, Worksite, marketGrid, marketLayout, type MarketArea, type Post, type WorksiteEvent } from "./worksite";
 
 const AREA = JSON.parse(readFileSync(join(process.cwd(), "public/stackacres-td/areas/grocery/area.json"), "utf8")) as MarketArea;
 const GRID = marketGrid(AREA);
@@ -320,6 +320,30 @@ describe("a day at the market", () => {
     expect(site.view().customers).toHaveLength(0);
   });
 
+  it("is already busy when first looked at, if it is lunchtime", { timeout: 60_000 }, () => {
+    const lunch = (now: number) => 12 + (now - 90_000) / 60_000;
+    const site = market({ seed: 4, hourAt: lunch });
+    expect(site.view().customers).toHaveLength(0);
+    site.settle(90_000);
+    expect(site.view().customers.length).toBeGreaterThanOrEqual(10);
+  });
+
+  it("is empty when first looked at, if it is closed", { timeout: 60_000 }, () => {
+    const site = market({ seed: 4, hourAt: () => 22 });
+    site.settle(90_000);
+    expect(site.view().customers).toHaveLength(0);
+  });
+
+  it("settles into different shoppers on a different seed", { timeout: 60_000 }, () => {
+    const lunch = (now: number) => 12 + (now - 90_000) / 60_000;
+    const faces = (seed: number) => {
+      const site = market({ seed, hourAt: lunch });
+      site.settle(90_000);
+      return site.view().customers.map((c) => c.id + c.sprite).join();
+    };
+    expect(faces(1001)).not.toEqual(faces(1002));
+  });
+
   it("plays out the same from the same seed", DAY, () => {
     expect(run(market({ seed: 3 }), 4 * 60_000)).toEqual(run(market({ seed: 3 }), 4 * 60_000));
   });
@@ -481,5 +505,14 @@ describe("shifts", () => {
     const site = market({ hourAt: () => 3 });
     site.step(50);
     expect(people(site)).toHaveLength(STORE_STAFF.length);
+  });
+});
+
+describe("when the supply bus left short", () => {
+  it("opens the shelves thin, with a trickle of stock", () => {
+    const bare = bareShelves(WORKSITE_TUNING);
+    expect(bare.openStock).toBeLessThan(0.5);
+    expect(bare.delivery).toBeLessThan(WORKSITE_TUNING.delivery);
+    expect(bare.deliveries.length).toBeLessThan(WORKSITE_TUNING.deliveries.length);
   });
 });

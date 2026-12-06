@@ -70,7 +70,10 @@ import {
   passStackAcresContract,
   fulfillStackAcresTownContract,
   claimStackAcresFarmBoard,
+  loadStackAcresSupplyBus,
+  settleStackAcresSupplyBuses,
   storeStackAcresFarmBoardBeforeAction,
+  storeStackAcresSupplyBusBeforeAction,
   sellStackAcresItem,
   shipStackAcresLivestock,
   processStackAcresRecipeAction,
@@ -352,6 +355,8 @@ const bodySchema = z.discriminatedUnion("action", [
   // slot and therefore its own period, so there is nothing else to send;
   // a code this deploy's pool does not hold is refused, not guessed at.
   z.object({ action: z.literal("claim-farm-board"), code: z.string().min(1).max(64) }),
+  z.object({ action: z.literal("load-supply-bus"), item: z.string().min(1).max(40), quantity: z.number().int().min(1).max(100_000) }),
+  z.object({ action: z.literal("settle-supply-bus") }),
   // One a UTC day, and it moves nothing. See passStackAcresContract.
   z.object({ action: z.literal("pass-contract") }),
   // The Fermenting Vat and the Preserves Cellar take no new batches
@@ -632,6 +637,10 @@ function run(token: string, action: StackAcresAction, now: Date) {
       return fulfillStackAcresTownContract(token, now);
     case "claim-farm-board":
       return claimStackAcresFarmBoard(token, action.code, now);
+    case "load-supply-bus":
+      return loadStackAcresSupplyBus(token, { item: action.item, quantity: action.quantity }, now);
+    case "settle-supply-bus":
+      return settleStackAcresSupplyBuses(token, now);
     case "pass-contract":
       return passStackAcresContract(token, now);
     case "collect-vat":
@@ -768,6 +777,7 @@ export async function POST(request: NextRequest) {
       action.action,
       async () => {
         await storeStackAcresFarmBoardBeforeAction(token, now);
+        await storeStackAcresSupplyBusBeforeAction(token, now);
         return run(token, action, now);
       },
       now,

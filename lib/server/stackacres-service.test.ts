@@ -2468,6 +2468,8 @@ describe("the currency wall", () => {
       "hand-chores",
       // SPENDS Gold: Earl's first day's wage, refunded if the hire can't be written.
       "hire-hand",
+      // Moves no Gold either way: goods go from the barn onto the supply bus, refunded to the barn if the write loses a race.
+      "load-supply-bus",
       "mine-stone",
       // Moves no Gold either way: a dog the player owns, moved to another square.
       "move-dog",
@@ -2499,6 +2501,8 @@ describe("the currency wall", () => {
       "request-contract",
       "retire",
       "sell",
+      // PAYS Gold: what a bus that has left carried, once, keyed by the bus (lib/server/stackacres-supply-bus-store.ts).
+      "settle-supply-bus",
       // PAYS Gold: every ready hog and steer at the sale barn, by weight, one
       // keyed credit for the rows that settled (lib/stackacres/sale-barn.ts).
       "ship-livestock",

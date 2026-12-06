@@ -1,3 +1,4 @@
+import { WEAPONS } from "./content";
 import type { Vec } from "./types";
 
 /**
@@ -18,8 +19,8 @@ export function beamReach(travelled: number): number {
   return Math.min(BEAM_TRAIL, Math.max(0, travelled));
 }
 
-/** The guns that are not firearms: they eject no case, drop no magazine and show no muzzle flash. Their stream is the effect. */
-export const NO_BRASS_GUNS: ReadonlySet<string> = new Set(["laserbeamer", "mrfreeze", "flamethrower"]);
+/** The stream guns. They leave no case or magazine and show no muzzle flash. */
+export const NO_BRASS_GUNS: ReadonlySet<string> = new Set(Object.values(WEAPONS).filter((weapon) => weapon.trait?.stream).map((weapon) => weapon.id));
 
 /** A thing falling to the ground. `x`,`y` are where it is on the ground and `z` how high above it, so it is drawn at y - z. */
 export interface Debris {

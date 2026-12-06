@@ -305,6 +305,8 @@ export class StackStrikeScene extends Phaser.Scene {
   private streamGate = new StreamGate();
   /** One picture for every puff of flame in the air, reused each frame. */
   private flameImages: Phaser.GameObjects.Image[] = [];
+  /** Seconds until the next spark leaves the fire. */
+  private sparkWait = 0;
   private lastPlayerPos: Point | null = null;
   private lastWeapon = 0;
   /** When the player last switched guns (scene clock, ms), for the raise of the new gun. */
@@ -2060,7 +2062,7 @@ export class StackStrikeScene extends Phaser.Scene {
         return;
       }
       case "beam": {
-        // The beam starts at the muzzle: a shot that has only gone a little way is only a little long.
+        // A shot that has only gone a little way is only a little long, so the beam starts at the muzzle.
         const reach = beamReach(shot.travelled);
         const tail = { x: shot.pos.x - ux * reach, y: shot.pos.y - uy * reach };
         fx.lineStyle(26, 0xff6a10, 0.22);
@@ -2095,13 +2097,13 @@ export class StackStrikeScene extends Phaser.Scene {
   }
 
   /**
-   * The Flamethrower's fire. Every puff in the air is a tongue of pixel flame along its heading, small and white-hot
-   * at the nozzle, then bigger, redder and fainter as it goes, with sparks thrown off the rim and a little smoke
-   * at the far end. The four pictures flip fast and out of step, so the stream licks and flickers.
+   * The Flamethrower's fire. Each puff in the air is a pixel flame along its heading. It starts small and white-hot
+   * and gets bigger, redder and fainter as it goes. The four pictures flip out of step, so the stream flickers.
    */
   private drawFlames(projectiles: readonly ProjectileState[]): void {
     const now = this.time.now / 1000;
     let used = 0;
+    const flames: ProjectileState[] = [];
     for (const shot of projectiles) {
       if (shot.shape !== "flame") continue;
       let image = this.flameImages[used];
@@ -2124,10 +2126,16 @@ export class StackStrikeScene extends Phaser.Scene {
         .setTint(tint)
         .setAlpha(Math.min(1, age / 0.08 + 0.35) * (1 - age) ** 0.7)
         .setVisible(true);
-      // Now and then a spark leaves the fire, and the far end gives off a little smoke.
-      if (!this.lowQuality && (shot.id + Math.floor(now * 30)) % 9 === 0) this.burst(shot.pos.x, shot.pos.y, 1, age < 0.6 ? 0xffb040 : 0x6a5a52, 70, 0.4);
+      flames.push(shot);
     }
     for (let n = used; n < this.flameImages.length; n += 1) this.flameImages[n].setVisible(false);
+    // A spark leaves the fire about 25 times a second, whatever the frame rate, and smoke comes off the far end.
+    this.sparkWait -= this.game.loop.delta / 1000;
+    if (this.sparkWait <= 0 && flames.length > 0 && !this.lowQuality && !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+      const shot = flames[Math.floor(Math.random() * flames.length)];
+      this.burst(shot.pos.x, shot.pos.y, 1, shot.travelled / shot.maxRange < 0.6 ? 0xffb040 : 0x6a5a52, 70, 0.4);
+      this.sparkWait = 0.04;
+    }
   }
 
   private drawWorld(): void {

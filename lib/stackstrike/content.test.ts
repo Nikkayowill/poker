@@ -412,6 +412,20 @@ describe("content tables", () => {
     }
   });
 
+  it("locks a cooling gun for as long as its reload time says, so the bar and the pose agree", () => {
+    for (const weapon of Object.values(WEAPONS)) {
+      if (weapon.trait?.cooldown) expect(weapon.trait.cooldown.lock, weapon.id).toBe(weapon.reloadDuration);
+    }
+  });
+
+  it("marks every beam, ice and flame gun as a stream gun, and every tank gun as one too", () => {
+    for (const weapon of Object.values(WEAPONS)) {
+      const stream = weapon.trait?.shape === "beam" || weapon.trait?.shape === "ice" || weapon.trait?.shape === "flame";
+      expect(Boolean(weapon.trait?.stream), weapon.id).toBe(stream);
+      if (weapon.trait?.tank) expect(weapon.trait.stream, weapon.id).toBeDefined();
+    }
+  });
+
   it("gives the riot zombie real armor", () => {
     expect(ENEMIES.armored.armor).toBeLessThan(1);
     expect(ENEMIES.armored.health).toBeGreaterThan(ENEMIES.walker.health);

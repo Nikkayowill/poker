@@ -70,6 +70,10 @@ export interface WeaponTrait {
    * Idle, it fills `regen` rounds a second by itself.
    */
   cooldown?: { lock: number; regen: number };
+  /** Fires in a stream, not as separate shots. Its sound plays once per `gap` seconds. */
+  stream?: { gap: number };
+  /** Refills from a tank, not a magazine. */
+  tank?: boolean;
 }
 
 export type ShotShape = "bolt" | "wave" | "beam" | "flame" | "ice";
@@ -524,6 +528,8 @@ export interface PlayerState {
   grenades: number;
   /** Seconds until another can be thrown. */
   grenadeCooldown: number;
+  /** A gun that cools down, put away while it was still cooling: which slot, which gun, and when it is ready. */
+  coolStash?: { slot: number; id: string; until: number };
   /** Seconds of hit flash left, for rendering only. */
   hurt: number;
   /** Seconds since a zombie last hit the player, for health regeneration. */

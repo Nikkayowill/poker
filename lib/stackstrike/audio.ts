@@ -15,7 +15,7 @@ export const SOUND_GROUPS = {
   "shot-pistol": ["shot-pistol-1", "shot-pistol-2", "shot-pistol-3"],
   "shot-smg": ["shot-smg-1", "shot-smg-2", "shot-smg-3"],
   "shot-shotgun": ["shot-shotgun-1", "shot-shotgun-2"],
-  /** The guns that are not firearms: the beam's zap, Mr. Freeze's glassy chirp and the Flamethrower's gust. */
+  /** The stream guns have sounds of their own. */
   "beam-fire": ["beam-fire-1", "beam-fire-2", "beam-fire-3"],
   "ice-fire": ["ice-fire-1", "ice-fire-2", "ice-fire-3"],
   "flame-fire": ["flame-fire-1", "flame-fire-2", "flame-fire-3"],
@@ -163,20 +163,17 @@ function ownRoll(lean: number, roll: () => number): number {
 }
 
 const PLAYER_GUN_VOLUME: Record<string, number> = { pistol: 0.6, smg: 0.65, shotgun: 0.9, boomstick: 0.9, laserbeamer: 0.5, mrfreeze: 0.6, flamethrower: 0.55, m4: 0.65 };
-/** Which recorded shot each mystery box gun borrows; the look's pitch and volume do the rest. The beam, ice and flame guns have their own. */
+/** Which recorded shot each mystery box gun uses. The look sets its pitch and volume. */
 const SHOT_GROUP: Record<string, SoundGroup> = { boomstick: "shot-shotgun", laserbeamer: "beam-fire", mrfreeze: "ice-fire", flamethrower: "flame-fire", m4: "shot-smg" };
 
-/**
- * Guns that fire in a stream and are not firearms: no echo off the barn, no ping, no empty-click ring. Each
- * sound is longer than the gap between shots, so the scene plays one every `gap` seconds and they run together.
- */
-const STREAM_GUN_GAP: Record<string, number> = { laserbeamer: 0.1, flamethrower: 0.12, mrfreeze: 0.1 };
+/** Seconds between sounds for a stream gun, or undefined for any other gun. Each sound is longer than that, so they run together. */
+const streamGap = (weaponId: string): number | undefined => WEAPONS[weaponId]?.trait?.stream?.gap;
 
-/** Lets one shot sound through per `STREAM_GUN_GAP` while the trigger is held. Other guns always sound. */
+/** Lets one shot sound through per stream gap while the trigger is held. Other guns always sound. */
 export class StreamGate {
   private last = -Infinity;
   allows(weaponId: string, now: number): boolean {
-    const gap = STREAM_GUN_GAP[weaponId];
+    const gap = streamGap(weaponId);
     if (gap === undefined) return true;
     if (now - this.last < gap) return false;
     this.last = now;
@@ -184,8 +181,6 @@ export class StreamGate {
   }
 }
 
-/** The tank swap for the guns that burn or freeze from a tank, in place of a magazine change. */
-const TANK_GUNS = new Set(["flamethrower", "mrfreeze"]);
 
 /** How loud the echo is next to the shot, and which guns have their own (anything else borrows the pistol's). */
 const TAIL_VOLUME = 0.42;
@@ -220,7 +215,8 @@ export function cuesFor(event: SimEvent, ctx: CueContext): Cue[] {
       const group: SoundGroup = SHOT_GROUP[ctx.weaponId] ?? (ctx.weaponId === "smg" ? "shot-smg" : ctx.weaponId === "shotgun" ? "shot-shotgun" : "shot-pistol");
       const rate = ctx.shot?.rate ?? 1;
       const out = [cue(pick(group, ctx.roll()), (PLAYER_GUN_VOLUME[ctx.weaponId] ?? 0.6) * (ctx.shot?.volume ?? 1), { rate: rate * jitter(ctx.roll) })];
-      if (STREAM_GUN_GAP[ctx.weaponId] !== undefined) return out;
+      // A stream gun gets no echo, no ping and no empty-click ring.
+      if (streamGap(ctx.weaponId) !== undefined) return out;
       // An upgraded gun rings: a metallic ping on top of the shot.
       if (ctx.shot) out.push(cue(pick("ricochet", ctx.roll()), 0.3, { rate: 1.5 + ctx.roll() * 0.2, delay: 0.02 }));
       // The farm gives the shot back: the barn, then the tree line. One tail a beat, so a burst of fire is one long echo.
@@ -296,7 +292,7 @@ export function cuesFor(event: SimEvent, ctx: CueContext): Cue[] {
     case "overheat":
       return [cue("beam-overheat", 0.7)];
     case "reload": {
-      if (TANK_GUNS.has(ctx.weaponId)) {
+      if (WEAPONS[ctx.weaponId]?.trait?.tank) {
         const tank = reloadTimeline(ctx.weaponId, WEAPONS[ctx.weaponId]?.reloadDuration ?? 2.2);
         return [cue("tank-refill", 0.7, { delay: tank.delay })];
       }

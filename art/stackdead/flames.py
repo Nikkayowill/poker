@@ -3,10 +3,9 @@
 
     python3 art/stackdead/flames.py        # writes public/stackstrike/art/flame-0..3.png
 
-Each frame is one tongue of fire pointing right, narrow at the nozzle on the left, swelling, then ragged and
-licking at the tip. The game draws a run of these along the stream, bigger and redder the farther they have
-travelled, and flips through the four frames so the fire flickers. Colours go from white-hot at the middle
-and the nozzle through yellow and orange to dark red at the rim.
+Each frame is one tongue of fire pointing right. It is narrow at the nozzle, swells, then breaks up at the tip.
+The game draws a run of these along the stream, bigger and redder the farther they have travelled, and flips
+through the four frames so the fire flickers. White-hot is the middle and dark red is the rim.
 """
 import math
 import os

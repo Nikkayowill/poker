@@ -253,9 +253,20 @@ function updatePlayer(state: SimState, input: PlayerInput, dt: number, solids: W
 
   const wanted = input.selectWeapon;
   if (wanted !== null && wanted >= 0 && wanted < player.weaponIds.length && wanted !== player.weaponIndex) {
+    // A gun that is cooling keeps cooling while it is put away, so swapping does not reset it.
+    if (currentWeapon(state).trait?.cooldown && player.reloadLeft > 0) {
+      player.coolStash = { slot: player.weaponIndex, id: player.weaponIds[player.weaponIndex], until: state.time + player.reloadLeft };
+    }
     player.weaponIndex = wanted;
     player.reloadLeft = 0;
     player.cooldown = WEAPON_SWAP_DELAY;
+    const stash = player.coolStash;
+    if (stash && stash.slot === wanted && stash.id === player.weaponIds[wanted]) {
+      const left = stash.until - state.time;
+      if (left > 0) player.reloadLeft = left;
+      else player.ammo[wanted] = heldWeapon(state, wanted).magazineSize;
+      player.coolStash = undefined;
+    }
   }
 
   // Diagonals are normalised so they are no faster than straight lines; a
@@ -428,11 +439,11 @@ function lockTarget(state: SimState, tip: Vec, aim: number, cone: number, range:
   return best;
 }
 
-/** A frozen zombie breaks, and dies, the moment a gun other than Mr. Freeze hits it. */
-function shatter(state: SimState, enemy: EnemyState, push: Vec | null): void {
+/** A frozen zombie breaks and dies the moment anything but Mr. Freeze hits it. The kill is scored the way that hit would have been. */
+function shatter(state: SimState, enemy: EnemyState, push: Vec | null, how: KillHow): void {
   enemy.frozen = 0;
   state.events.push({ type: "shatter", pos: { x: enemy.pos.x, y: enemy.pos.y }, id: enemy.id });
-  damageEnemy(state, enemy, enemy.health, enemy.pos, push, { how: "precision", knockback: 0, stagger: 0 });
+  damageEnemy(state, enemy, enemy.health, enemy.pos, push, { how, knockback: 0, stagger: 0 });
 }
 
 /** Frozen solid and not by Mr. Freeze's own shot: whatever hits it now breaks it. The Foreman never froze. */
@@ -479,7 +490,7 @@ function swingKnife(state: SimState): void {
   const away = Math.atan2(target.pos.y - player.pos.y, target.pos.x - player.pos.x);
   const hurt = { x: target.pos.x, y: target.pos.y };
   state.shotsHit += 1;
-  if (breaksFrozen(target, false)) shatter(state, target, { x: Math.cos(away), y: Math.sin(away) });
+  if (breaksFrozen(target, false)) shatter(state, target, { x: Math.cos(away), y: Math.sin(away) }, "melee");
   else damageEnemy(state, target, MELEE.damage, hurt, { x: Math.cos(away), y: Math.sin(away) }, { how: "melee", knockback: MELEE.knockback, stagger: MELEE.stagger });
   if (target.health > 0) awardPoints(state, POINTS.hit);
   state.enemies = state.enemies.filter((enemy) => enemy.health > 0);
@@ -1764,7 +1775,7 @@ function updateProjectiles(state: SimState, dt: number): void {
       const offCentre = Math.abs((hit.pos.x - from.x) * dir.y - (hit.pos.y - from.y) * dir.x);
       const upClose = shot.travelled + stepLength * targetT < PRECISION.closeRange;
       const precise = offCentre <= def.radius * PRECISION.core || upClose || shot.precise === true;
-      if (breaksFrozen(hit, shot.freeze !== undefined)) shatter(state, hit, dir);
+      if (breaksFrozen(hit, shot.freeze !== undefined)) shatter(state, hit, dir, precise ? "precision" : "body");
       else {
         damageEnemy(state, hit, shot.damage * (precise ? shot.precision : 1) * def.armor, at, dir, {
           how: precise ? "precision" : "body",

@@ -225,6 +225,35 @@ describe("the five special guns", () => {
       expect(state.player.ammo[0]).toBeLessThan(held);
     });
 
+    it("keeps cooling while it is put away, so a swap does not start the lock over", () => {
+      const lock = WEAPONS.laserbeamer.trait!.cooldown!.lock;
+      const state = quiet(["laserbeamer", "pistol"]);
+      state.player.pos = { x: 100, y: 500 };
+      state.player.ammo[0] = 0;
+      run(state, 2, NO_INPUT);
+      const left = state.player.reloadLeft;
+      expect(left).toBeGreaterThan(0);
+      expect(left).toBeLessThan(lock - 1.9);
+      const events = state.events.length;
+      step(state, { ...NO_INPUT, selectWeapon: 1 });
+      step(state, { ...NO_INPUT, selectWeapon: 0 });
+      expect(state.player.reloadLeft).toBeGreaterThan(0);
+      expect(state.player.reloadLeft).toBeLessThanOrEqual(left);
+      expect(state.events.slice(events).some((event) => event.type === "overheat")).toBe(false);
+    });
+
+    it("comes back full if the lock ran out while it was put away", () => {
+      const state = quiet(["laserbeamer", "pistol"]);
+      state.player.pos = { x: 100, y: 500 };
+      state.player.ammo[0] = 0;
+      run(state, 1, NO_INPUT);
+      step(state, { ...NO_INPUT, selectWeapon: 1 });
+      run(state, WEAPONS.laserbeamer.trait!.cooldown!.lock + 0.5, NO_INPUT);
+      step(state, { ...NO_INPUT, selectWeapon: 0 });
+      expect(state.player.reloadLeft).toBe(0);
+      expect(state.player.ammo[0]).toBe(WEAPONS.laserbeamer.magazineSize);
+    });
+
     it("keeps its cooldown when it is put away empty and picked up again", () => {
       const state = quiet(["laserbeamer", "pistol"]);
       state.player.pos = { x: 100, y: 500 };
@@ -296,6 +325,36 @@ describe("the five special guns", () => {
       step(state, { ...NO_INPUT, aim: 0, melee: true });
       expect(walker.health).toBeLessThanOrEqual(0);
       expect(state.events.slice(events).some((event) => event.type === "shatter")).toBe(true);
+    });
+
+    it("scores a knife shatter as a knife kill, so it counts for the medal and pays the knife bonus", () => {
+      const { state, walker } = frozenWalker(["mrfreeze"]);
+      walker.pos = { x: state.player.pos.x + 30, y: 500 };
+      const events = state.events.length;
+      const before = { melee: state.stats.meleeKills, precision: state.stats.precisionKills };
+      step(state, { ...NO_INPUT, aim: 0, melee: true });
+      expect(state.stats.meleeKills).toBe(before.melee + 1);
+      expect(state.stats.precisionKills).toBe(before.precision);
+      const kill = state.events.slice(events).find((event) => event.type === "kill");
+      expect(kill).toMatchObject({ how: "melee" });
+    });
+
+    it("scores a shatter by a shot like the shot: a body hit is a body kill", () => {
+      const { state, walker } = frozenWalker(["mrfreeze", "smg"]);
+      step(state, { ...NO_INPUT, selectWeapon: 1 });
+      run(state, 0.3);
+      // Off to the side of the zombie's core and far enough away that it is not an up-close hit.
+      walker.pos = { x: 350, y: 500 };
+      const aim = Math.atan2(ENEMIES.walker.radius * 0.8, 350 - 100);
+      // Events are cleared every step, so collect them as it goes.
+      const seen: SimState["events"] = [];
+      for (let i = 0; i < 36; i += 1) {
+        step(state, { ...NO_INPUT, aim, fire: true });
+        seen.push(...state.events);
+      }
+      const kill = seen.find((event) => event.type === "kill");
+      expect(kill).toBeDefined();
+      expect(kill).toMatchObject({ how: "body" });
     });
 
     it("does not shatter what its own shots hit again", () => {

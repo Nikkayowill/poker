@@ -1,14 +1,13 @@
-"""Sounds for the three guns that are not firearms, made in code so there is nothing to credit. Run from the repo root:
+"""Sounds for the laser, Mr. Freeze and the Flamethrower, made in code so there is nothing to credit.
 
     python3 scripts/stackdead-special-guns-audio.py
 
 It writes into public/stackstrike/audio and adds the names to manifest.json:
-  beam-fire-1..3    the Laserbeamer: a short rising-then-falling zap with a hum under it. Played every
-                    tenth of a second while the trigger is held, so the takes run together into one buzz.
-  beam-overheat     the charge runs out: a falling whine, a vent of steam and the casing ticking as it cools
-  ice-fire-1..3     Mr. Freeze: a glassy chirp and a soft puff of air
-  flame-fire-1..3   the Flamethrower: a gust with crackle in it, long enough to overlap the next one
-  tank-refill       refuelling the Flamethrower and Mr. Freeze: the old tank comes off, the new one clunks on
+  beam-fire-1..3    a short zap with a hum under it. One plays every tenth of a second while the trigger is held.
+  beam-overheat     the laser runs out of charge and vents
+  ice-fire-1..3     a glassy chirp
+  flame-fire-1..3   a gust with crackle, long enough to overlap the next one
+  tank-refill       the old tank comes off and the new one clunks on
 """
 import json
 import os
@@ -18,7 +17,7 @@ import numpy as np
 from scipy.signal import butter, sosfilt
 
 SR = 44100
-OUT = "public/stackstrike/audio"
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "public", "stackstrike", "audio")
 
 
 def t_axis(seconds):
@@ -145,7 +144,8 @@ def main():
     write("tank-refill", tank(), peak=0.75)
     names += ["beam-overheat", "tank-refill"]
     path = os.path.join(OUT, "manifest.json")
-    manifest = json.load(open(path))
+    with open(path) as f:
+        manifest = json.load(f)
     manifest["sfx"] = sorted(set(manifest["sfx"]) | set(names))
     with open(path, "w") as f:
         json.dump(manifest, f, indent=2)

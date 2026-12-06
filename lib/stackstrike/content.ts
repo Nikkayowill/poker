@@ -72,6 +72,9 @@ export const PERKS: Record<PerkId, PerkDefinition> = {
 /** The upgrade of a gun that has none to give: same numbers, so a gun swapped into Chop Shop's hands would come out as it went in. */
 const TOP_GRADE: WeaponUpgrade = { name: "Top Grade", damageMult: 1, magazineMult: 1, reserveMult: 1, ammoCostMult: 1, look: PLAIN_LOOK };
 
+/** Seconds the Laserbeamer is locked after it runs dry. The hold pose and the HUD bar read the same number as the reload time. */
+const LASER_COOL = 2.5;
+
 export const WEAPONS: Record<string, WeaponDefinition> = {
   pistol: {
     id: "pistol",
@@ -183,14 +186,14 @@ export const WEAPONS: Record<string, WeaponDefinition> = {
     projectileSpeed: 2600,
     magazineSize: 150,
     reserve: 0,
-    reloadDuration: 2.5,
+    reloadDuration: LASER_COOL,
     spread: 0.01,
     automatic: true,
     pellets: 1,
     knockback: 0,
     stagger: 0.1,
     precision: 1.5,
-    trait: { pierce: 99, shape: "beam", cooldown: { lock: 2.5, regen: 30 } },
+    trait: { pierce: 99, shape: "beam", cooldown: { lock: LASER_COOL, regen: 30 }, stream: { gap: 0.1 } },
     look: { projectile: 0xff8a1e, flash: 0xffd9a0, shotRate: 1.6, shotVolume: 0.7, tint: null },
     upgrade: { ...TOP_GRADE, look: { projectile: 0xff8a1e, flash: 0xffd9a0, shotRate: 1.6, shotVolume: 0.7, tint: null } },
   },
@@ -211,7 +214,7 @@ export const WEAPONS: Record<string, WeaponDefinition> = {
     knockback: 0,
     stagger: 0,
     precision: 1.5,
-    trait: { freeze: 2.5, shape: "ice" },
+    trait: { freeze: 2.5, shape: "ice", stream: { gap: 0.1 }, tank: true },
     look: { projectile: 0x9fe8ff, flash: 0xd6f6ff, shotRate: 1.1, shotVolume: 0.9, tint: null },
     upgrade: { ...TOP_GRADE, look: { projectile: 0x9fe8ff, flash: 0xd6f6ff, shotRate: 1.1, shotVolume: 0.9, tint: null } },
   },
@@ -232,7 +235,7 @@ export const WEAPONS: Record<string, WeaponDefinition> = {
     knockback: 0.3,
     stagger: 0,
     precision: 1,
-    trait: { pierce: 99, burn: 4, shape: "flame" },
+    trait: { pierce: 99, burn: 4, shape: "flame", stream: { gap: 0.12 }, tank: true },
     look: { projectile: 0xff9a2a, flash: 0xffc060, shotRate: 1.4, shotVolume: 0.6, tint: null },
     upgrade: { ...TOP_GRADE, look: { projectile: 0xff9a2a, flash: 0xffc060, shotRate: 1.4, shotVolume: 0.6, tint: null } },
   },

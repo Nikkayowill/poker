@@ -48,17 +48,6 @@ async function admitFarmer(context: BrowserContext, admin: APIRequestContext) {
   expect((await admin.post("/api/admin/stackacres-access", { data: { profileId: profile.id, allowed: true } })).ok()).toBe(true);
   const delta = 60_000 - profile.goldBalance;
   if (delta !== 0) expect((await admin.post("/api/admin/gold/adjust", { data: { profileId: profile.id, delta } })).ok()).toBe(true);
-  // Metal is smelted from ore: stone for the Smelter, then eight bars from sixteen ore.
-  for (const [item, delta] of [["stone", 25], ["iron_ore", 16]] as const) {
-    const granted = await admin.post("/api/admin/stackacres-items", { data: { profileId: profile.id, item, delta } });
-    expect(granted.ok(), `could not grant ${item}`).toBe(true);
-  }
-  const smelter = await context.request.post("/api/stackacres/actions", { data: { action: "place-machine", kind: "smelter" } });
-  expect(smelter.ok(), "could not build the Smelter").toBe(true);
-  for (let bar = 0; bar < 8; bar += 1) {
-    const smelted = await context.request.post("/api/stackacres/actions", { data: { action: "process", recipe: "metal" } });
-    expect(smelted.ok(), "could not smelt a bar").toBe(true);
-  }
 }
 
 test("buy the tractor from Ray, climb on, and hoe a row with one press", async ({ browser }) => {
@@ -102,7 +91,6 @@ test("buy the tractor from Ray, climb on, and hoe a row with one press", async (
     await sheet.getByRole("tab", { name: "Tools" }).click();
     const card = sheet.getByTestId("sa-buy-tractor");
     await expect(card).toBeVisible();
-    await expect(card.getByText("8/8 Metal")).toBeVisible();
     const bought = page.waitForResponse(
       (response) =>
         response.url().includes("/api/stackacres/actions") && (response.request().postData() ?? "").includes("buy-equipment"),

@@ -40,10 +40,7 @@ export const EMPIRE_BUILDINGS: Readonly<Record<EmpireBuildingKind, EmpireBuildin
     label: "Barn",
     blurb: "Stores the harvest until it's hauled to market.",
     gold: 6000,
-    materials: [
-      { item: "wood", quantity: 60 },
-      { item: "metal", quantity: 10 },
-    ],
+    materials: [{ item: "wood", quantity: 60 }],
     w: 7,
     h: 6,
     doorDx: 3,
@@ -67,13 +64,11 @@ export interface EmpireSnapshot {
   wood: number;
   wheat: number;
   workers: number;
-  /** The shared inventory's Metal, which buildings cost alongside Wood and Gold. */
-  metal: number;
   /** Every building the player owns there, placed or in storage. */
   buildings: EmpireBuilding[];
 }
 
-export const EMPTY_EMPIRE: EmpireSnapshot = { wood: 0, wheat: 0, workers: 0, metal: 0, buildings: [] };
+export const EMPTY_EMPIRE: EmpireSnapshot = { wood: 0, wheat: 0, workers: 0, buildings: [] };
 
 export interface PlacedEmpireBuilding extends EmpireBuilding {
   tx: number;

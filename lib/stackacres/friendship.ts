@@ -104,8 +104,7 @@ export const NPC_GIFT_CATALOGUE: Readonly<Record<NpcId, NpcGiftDef>> = {
       flour: "loved",
       wheat: "loved",
       cloth: "liked",
-      pelt: "loved",
-      meat: "liked",
+      meat: "loved",
     },
   },
 };
@@ -126,7 +125,6 @@ export const GIFTABLE_ITEMS: readonly MachineItemId[] = [
   "trout",
   "catfish",
   "meat",
-  "pelt",
 ];
 
 export function isGiftableItem(item: MachineItemId): boolean {

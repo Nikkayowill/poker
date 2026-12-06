@@ -569,7 +569,7 @@ interface StackAcresResponse {
     bonus: number;
     gift: { servings: number; line: string } | null;
   };
-  quarryBagged?: { species: QuarrySpecies; meat: number; pelt: number };
+  quarryBagged?: { species: QuarrySpecies; meat: number };
   /** Set by a `chop-tree` response to what THIS swing did; null when the
    *  swing missed (the tree was already felled by a faster request). Every
    *  other action's answer leaves this undefined. */
@@ -590,8 +590,6 @@ interface StackAcresResponse {
     ground: ClearingGround;
     item: MachineItemId | null;
     quantity: number;
-    /** Iron Ore the blow also paid, for the swing that breaks a boulder. */
-    ore?: number;
     cleared: boolean;
     sectorOpened: boolean;
   } | null;
@@ -2401,25 +2399,22 @@ export function StackAcresFarm() {
         if (body.action === "catch-fish" && data.fishCaught) {
           landedFish.current = data.fishCaught.species;
         }
-        // A stalk pays no Gold either -- it fills the shelf with meat and a
-        // pelt. The scope's own banner already played; this names what the
+        // A stalk pays no Gold either -- it fills the shelf with meat. The scope's own banner already played; this names what the
         // server's dice roll actually gave, the same beat a catch gets.
         if (body.action === "bag-quarry" && data.quarryBagged) {
-          const { species, meat, pelt } = data.quarryBagged;
+          const { species, meat } = data.quarryBagged;
           const meatLabel = machineItemLabel("meat", meat);
-          const peltLabel = machineItemLabel("pelt", pelt);
           setLastCollect({
-            text: `${QUARRY_CATALOGUE[species].label}! ${meatLabel} and ${peltLabel}.`,
+            text: `${QUARRY_CATALOGUE[species].label}! ${meatLabel}.`,
             nonce: Date.now(),
           });
-          if (anchor) world.current?.floatAt(anchor, `+${meatLabel}, +${peltLabel}`, "gain");
+          if (anchor) world.current?.floatAt(anchor, `+${meatLabel}`, "gain");
         }
         // Chopping, mining and clearing are answered in the scene: the swing,
         // the strike and the pieces bursting into his hands. Only a sector
         // opening gets a line of its own.
         if (data.landCleared) {
-          const { sectorOpened, ground, ore } = data.landCleared;
-          if (ore && anchor) world.current?.floatAt(anchor, `+${ore} Iron Ore`, "gain");
+          const { sectorOpened, ground } = data.landCleared;
           if (sectorOpened && isClearableSector(ground)) setLastCollect({ text: `${sectorLabel(ground)} is yours!`, nonce: Date.now() });
         }
         // The zone's own optimistic puff already fired on the press (see
@@ -4424,10 +4419,6 @@ export function StackAcresFarm() {
             <StackAcresPixelIcon name="wood" />
             <strong>{empire.wood.toLocaleString()}</strong>
           </span>
-          <span className="sa-empire-stat" title="Metal">
-            <StackAcresPixelIcon name="metal" />
-            <strong>{empire.metal.toLocaleString()}</strong>
-          </span>
           <span className="sa-empire-stat" title="Wheat">
             <StackAcresPixelIcon name="wheat" />
             <strong>{empire.wheat.toLocaleString()}</strong>
@@ -5215,9 +5206,7 @@ export function StackAcresFarm() {
                     {(() => {
                       const def = STACKACRES_EQUIPMENT_DEFS.tractor;
                       const owned = equipment.includes("tractor");
-                      const metal = processing.inventory.metal ?? 0;
                       const enoughGold = (profile?.unlimitedGold ?? false) || (profile?.goldBalance ?? 0) >= def.gold;
-                      const enoughMetal = metal >= def.metal;
                       return (
                         <div className="sa-stock-card" data-testid="sa-buy-tractor">
                           <span className="sa-tractor-art" aria-hidden="true" />
@@ -5228,22 +5217,18 @@ export function StackAcresFarm() {
                           ) : (
                             <>
                               <p className="sa-stock-yield">
-                                <StoreCost amount={def.gold} />{" "}
-                                <span className="sa-store-cost">
-                                  <StackAcresIcon name="ico-metal" size={16} />
-                                  {metal}/{def.metal} Metal
-                                </span>
+                                <StoreCost amount={def.gold} />
                               </p>
                               <button
                                 type="button"
                                 className="sa-cta"
-                                disabled={isPending("buy-equipment:tractor") || !enoughGold || !enoughMetal}
+                                disabled={isPending("buy-equipment:tractor") || !enoughGold}
                                 onClick={() => {
                                   buySound();
                                   void act({ action: "buy-equipment", kind: "tractor" });
                                 }}
                               >
-                                {!enoughGold ? "Not enough Gold" : !enoughMetal ? "Not enough Metal" : "Buy"}
+                                {!enoughGold ? "Not enough Gold" : "Buy"}
                               </button>
                             </>
                           )}

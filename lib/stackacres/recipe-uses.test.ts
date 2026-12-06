@@ -71,8 +71,8 @@ describe("wantedForLine", () => {
   });
 
   it("says nothing for an item nothing uses", () => {
-    expect(recipesUsing("pelt")).toEqual([]);
-    expect(wantedForLine("pelt")).toBeNull();
+    expect(recipesUsing("meat")).toEqual([]);
+    expect(wantedForLine("meat")).toBeNull();
   });
 
   it("tells a wheat seed card that the Mill grinds it", () => {

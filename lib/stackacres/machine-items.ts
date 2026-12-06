@@ -43,7 +43,7 @@ import { FISH_SPECIES } from "./fishing";
  *  (./machines.ts's `woodCost`/`stoneCost`) rather than something a recipe
  *  consumes. */
 export const MACHINE_RAW_ITEMS = [
-  ...FISH_SPECIES, "meat", "pelt", "wood", "stone", "iron_ore", "straw",
+  ...FISH_SPECIES, "meat", "wood", "stone", "straw",
 ] as const;
 export const MACHINE_PROCESSED_ITEMS = [
   "flour",
@@ -54,7 +54,6 @@ export const MACHINE_PROCESSED_ITEMS = [
   "stew",
   "salad",
   "cattle_feed",
-  "metal",
 ] as const;
 
 export type MachineRawItem = (typeof MACHINE_RAW_ITEMS)[number];
@@ -68,9 +67,7 @@ export type MachineRawItem = (typeof MACHINE_RAW_ITEMS)[number];
  * through one helper so they cannot drift.
  */
 export interface MaterialCost {
-  /** Metal is smelted rather than gathered, but it is still a material a
-   *  building is paid for in. */
-  readonly item: MachineRawItem | "metal";
+  readonly item: MachineRawItem;
   readonly quantity: number;
 }
 export type MachineProcessedItem = (typeof MACHINE_PROCESSED_ITEMS)[number];
@@ -137,20 +134,10 @@ export const MACHINE_ITEM_CATALOGUE: Readonly<
   bluegill: { label: "Bluegill", plural: "Bluegill", icon: "ico-fish-bluegill", sellPrice: 3 },
   trout: { label: "Trout", plural: "Trout", icon: "ico-fish-trout", sellPrice: 9 },
   catfish: { label: "Catfish", plural: "Catfish", icon: "ico-fish-catfish", sellPrice: 26 },
-  // A logged sighting yields both at once (see ./hunting.ts's
-  // QUARRY_CATALOGUE), so these are priced as a PAIR, not one at a time: a
-  // Rabbit is 6 Gold, a Deer 14, a Boar 22 (cut 5x with fish on 2026-10-05). Against the fishing ladder's
-  // own weights that makes an average stalk worth about half again an
-  // average cast -- it takes several times longer, and unlike a cast it can
-  // be lost outright. Trail Photos carry the higher price of the two: Field
-  // Notes are the volume good, a Trail Photo is the one worth the walk.
-  //
-  // item_id stays "meat"/"pelt" (see ./hunting.ts's own header): this file's
-  // reskin from the earlier hunting frame only ever changed the label a
-  // player reads, never the key already written into production
-  // `homestead_inventory` rows.
+  // What a logged sighting yields (./hunting.ts's QUARRY_CATALOGUE). The
+  // item_id stays "meat": the label is a reskin and never touched the key
+  // already written into production `homestead_inventory` rows.
   meat: { label: "Field Notes", plural: "Field Notes", icon: "ico-fieldnotes", sellPrice: 2 },
-  pelt: { label: "Trail Photo", plural: "Trail Photos", icon: "ico-trailphoto", sellPrice: 4 },
   // Chopped off the Homestead's own treeline (./wood.ts). Priced low and
   // deliberately: Wood's real job is being spent on machine placement
   // (./machines.ts's `MachineDef.woodCost`), not being sold -- a Sell price
@@ -163,15 +150,7 @@ export const MACHINE_ITEM_CATALOGUE: Readonly<
   // Silo (./machines.ts), and a cheap sell keeps building always the better
   // trade than cashing it in raw.
   stone: { label: "Stone", plural: "Stone", icon: "ico-stone", sellPrice: 6 },
-  // Mined off the same boulders as Stone (./stone-nodes.ts) and smelted into
-  // Metal at the Smelter. Priced under half a bar so smelting always beats
-  // selling the ore.
-  iron_ore: { label: "Iron Ore", plural: "Iron Ore", icon: "ico-iron-ore", sellPrice: 5 },
   straw: { label: "Straw", plural: "Straw", icon: "ico-straw", sellPrice: 0 },
-  // Smelted from Iron Ore. Its job is paying for the Far Field's buildings
-  // (./empire-buildings.ts), so like Wood and Stone it sells for little: just
-  // over the two ore it takes.
-  metal: { label: "Metal", plural: "Metal", icon: "ico-metal", sellPrice: 11 },
   // Every price below is at most 1.15x what its inputs sell for raw (see the
   // `sellPrice` doc above). Ground from three Wheat at 7.
   flour: { label: "Flour", plural: "Flour", icon: "ico-flour", sellPrice: 24 },
@@ -228,7 +207,7 @@ export function machineItemPurpose(item: MachineItemId): string {
   if (item === "wood" || item === "stone") return "Building material — keep some for farm upgrades.";
   if (item === "straw") return "Farm material — keep it for coop and animal bedding.";
   if (item === "bluegill" || item === "trout" || item === "catfish") return "Catch from the pond, then sell for Gold.";
-  if (item === "meat" || item === "pelt") return "Exploration find. Sell it in town.";
+  if (item === "meat") return "Exploration find. Sell it in town.";
   if (isMachineProcessedItem(item)) return "Use in recipes or town orders, or sell it in town.";
   return "Use in recipes, animal care, gifts, or town orders.";
 }

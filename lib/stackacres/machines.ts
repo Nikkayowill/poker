@@ -41,12 +41,13 @@ export function isMachineKind(value: string): value is MachineKind {
 
 /**
  * Machines that are no longer built (2026-10-02 economy rebase): the
- * Fermenting Vat, the Preserves Cellar and the Farm Kitchen. Aging and
+ * Fermenting Vat, the Preserves Cellar and the Farm Kitchen. The Smelter went
+ * on 2026-12-06 with Iron Ore and Metal, which nothing needs any more. Aging and
  * auto-cooking made processed goods the income, which is not this farm.
  * Nothing new is built and nothing new is sealed, but a batch already sealed
  * in a Vat or Cellar can still be collected, so no one loses what they put in.
  */
-export const RETIRED_MACHINE_KINDS = ["vat", "cellar", "farm_kitchen"] as const satisfies readonly MachineKind[];
+export const RETIRED_MACHINE_KINDS = ["vat", "cellar", "farm_kitchen", "smelter"] as const satisfies readonly MachineKind[];
 
 export function isRetiredMachine(kind: MachineKind): boolean {
   return (RETIRED_MACHINE_KINDS as readonly string[]).includes(kind);
@@ -122,9 +123,8 @@ export const MACHINE_CATALOGUE: Readonly<Record<MachineKind, MachineDef>> = {
   // Retired (RETIRED_MACHINE_KINDS). It used to cook a standing order while
   // the player was away; nothing reads its order any more.
   farm_kitchen: { label: "Farm Kitchen", placeCost: 60_000 },
-  // The Workshop's furnace: melts Iron Ore into Metal, the one material the
-  // Far Field's buildings cannot be raised without. Built of stone like the
-  // Silo and Cellar, and priced as a mid-game step, not a late one.
+  // Retired (RETIRED_MACHINE_KINDS). It melted Iron Ore into Metal, which
+  // nothing is built from now.
   smelter: { label: "Smelter", placeCost: 3_000, materials: [{ item: "stone", quantity: 25 }] },
   // The Barn. Runs no recipe and adds no production rate at all -- it buys
   // COMFORT and ROOM (lib/stackacres/barn.ts): every animal's hunger window

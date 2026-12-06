@@ -4,8 +4,8 @@
  *
  * NON-VIOLENT BY DESIGN. This loop was reskinned from a hunting frame to a
  * wildlife-photography one: the player is documenting the treeline's animals,
- * not taking them. Internal identifiers ("bow"/"rifle", `meat`/`pelt`) are
- * left exactly as they were -- they are not shown to a player, and `pelt`'s
+ * not taking them. Internal identifiers ("bow"/"rifle", `meat`) are
+ * left exactly as they were -- they are not shown to a player, and `meat`'s
  * item_id is already written into production `homestead_inventory` rows for
  * anyone who logged a sighting before this reskin, so renaming the id itself
  * would orphan those rows. Only the words a player actually reads --
@@ -61,27 +61,25 @@ const QUARRY_WEIGHTS: Readonly<Record<QuarrySpecies, number>> = {
 
 export interface QuarryDef {
   readonly label: string;
-  /** Field Notes and Trail Photos a logged sighting yields -- see
-   *  ./machine-items.ts's `meat`/`pelt` catalogue entries, whose item_id
-   *  stays `meat`/`pelt` (see this file's header) even though the label a
-   *  player reads is neither. Both always at least 1, so no completed stalk
-   *  ever ends in an empty shelf. */
+  /** Field Notes a logged sighting yields -- see ./machine-items.ts's `meat`
+   *  catalogue entry, whose item_id stays `meat` (see this file's header)
+   *  even though the label a player reads is not. Always at least 1, so no
+   *  completed stalk ever ends in an empty shelf. */
   readonly meat: number;
-  readonly pelt: number;
 }
 
 /**
- * Priced through ./machine-items.ts's own Field Notes/Trail Photo sell
- * prices rather than here, so one stalk is worth roughly what one cast is: a
+ * Priced through ./machine-items.ts's own Field Notes sell
+ * price rather than here, so one stalk is worth roughly what one cast is: a
  * Rabbit lands around a Bluegill, a Deer around a Trout, a Boar a little
  * under a Catfish. The ladder is deliberately flatter than fishing's -- a
  * Boar is 13% of stalks against a Catfish's 10%, and the stalk itself is the
  * harder game.
  */
 export const QUARRY_CATALOGUE: Readonly<Record<QuarrySpecies, QuarryDef>> = {
-  rabbit: { label: "Rabbit", meat: 1, pelt: 1 },
-  deer: { label: "Deer", meat: 3, pelt: 2 },
-  boar: { label: "Boar", meat: 5, pelt: 3 },
+  rabbit: { label: "Rabbit", meat: 1 },
+  deer: { label: "Deer", meat: 3 },
+  boar: { label: "Boar", meat: 5 },
 };
 
 /** Which quarry a completed stalk gives, weighted by `QUARRY_WEIGHTS`. Takes

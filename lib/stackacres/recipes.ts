@@ -57,7 +57,6 @@ export const RECIPE_IDS = [
   "stew",
   "salad",
   "cattle_feed",
-  "metal",
 ] as const;
 export type RecipeId = (typeof RECIPE_IDS)[number];
 
@@ -166,15 +165,6 @@ export const RECIPE_CATALOGUE: Readonly<Record<RecipeId, RecipeDef>> = {
     output: { item: "cattle_feed", quantity: 4 },
     processingMs: 20 * 1000,
   },
-  // The Smelter. Two ore to a bar, and one broken boulder pays two ore, so a
-  // broken boulder is a bar. Instant like every recipe added since Cake.
-  metal: {
-    label: "Metal",
-    machine: "smelter",
-    inputs: [{ item: "iron_ore", quantity: 2 }],
-    output: { item: "metal", quantity: 1 },
-    processingMs: 0,
-  },
 };
 
 /** What the button says while making one batch of `recipe`. */
@@ -187,7 +177,6 @@ export const RECIPE_VERB: Readonly<Record<RecipeId, string>> = {
   stew: "Cook",
   salad: "Toss",
   cattle_feed: "Grind",
-  metal: "Smelt",
 };
 
 /** Whether this recipe settles in one transaction rather than through a

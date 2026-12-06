@@ -13,7 +13,7 @@ import {
 } from "./town-buyers";
 
 /** What the farm builds with and nobody in town buys. */
-const KEPT_FOR_BUILDING = ["stone", "iron_ore", "metal"] as const;
+const KEPT_FOR_BUILDING = ["stone"] as const;
 
 describe("town buyers", () => {
   it("gives every sellable item exactly one buyer", () => {
@@ -29,7 +29,7 @@ describe("town buyers", () => {
     expect(new Set(listed)).toEqual(new Set(sellable));
   });
 
-  it("buys no Stone, Iron Ore or Metal anywhere, so the farm keeps it for building", () => {
+  it("buys no Stone anywhere, so the farm keeps it for building", () => {
     for (const item of KEPT_FOR_BUILDING) {
       expect(townBuyerFor(item), item).toBeNull();
       for (const buyer of TOWN_BUYER_IDS) expect(buyerTakes(buyer, item), `${buyer} ${item}`).toBe(false);

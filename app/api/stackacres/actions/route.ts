@@ -271,7 +271,7 @@ const bodySchema = z.discriminatedUnion("action", [
   // `bait` spends one Radish for better odds.
   z.object({ action: z.literal("catch-fish"), bait: z.boolean(), cast: z.number().min(0).max(1) }),
   // A completed stalk at the Oak's treeline. Fills the shelf with meat and a
-  // pelt, same as a catch -- moves no Gold. Which quarry it was is the
+  // meat, same as a catch -- moves no Gold. Which quarry it was is the
   // server's own dice roll.
   z.object({ action: z.literal("bag-quarry") }),
   // One swing at a tree (lib/stackacres/wood.ts). Fills the shelf with Wood,

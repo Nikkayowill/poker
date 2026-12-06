@@ -105,12 +105,9 @@ const ITEM_BUYER: Readonly<Record<MachineItemId, TownBuyerId | null>> = {
   trout: STORE,
   catfish: STORE,
   meat: STORE,
-  pelt: STORE,
   wood: STORE,
-  // What the boulders give, and the bars smelted from it: kept for building.
+  // Kept for building.
   stone: null,
-  iron_ore: null,
-  metal: null,
 };
 
 export function isTownBuyer(value: string): value is TownBuyerId {

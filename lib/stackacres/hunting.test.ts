@@ -29,7 +29,6 @@ describe("QUARRY_CATALOGUE", () => {
   it("never sends a player home from a finished stalk empty-handed", () => {
     for (const species of QUARRY_SPECIES) {
       expect(QUARRY_CATALOGUE[species].meat).toBeGreaterThanOrEqual(1);
-      expect(QUARRY_CATALOGUE[species].pelt).toBeGreaterThanOrEqual(1);
     }
   });
 
@@ -37,8 +36,6 @@ describe("QUARRY_CATALOGUE", () => {
     const [common, fair, rare] = QUARRY_SPECIES.map((species) => QUARRY_CATALOGUE[species]);
     expect(common.meat).toBeLessThan(fair.meat);
     expect(fair.meat).toBeLessThan(rare.meat);
-    expect(common.pelt).toBeLessThan(fair.pelt);
-    expect(fair.pelt).toBeLessThanOrEqual(rare.pelt);
   });
 });
 

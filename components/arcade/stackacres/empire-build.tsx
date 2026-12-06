@@ -48,15 +48,14 @@ interface Wallet {
   gold: number;
   unlimitedGold: boolean;
   wood: number;
-  metal: number;
 }
 
 function shortOf(kind: EmpireBuildingKind, wallet: Wallet): string | null {
   const def = EMPIRE_BUILDINGS[kind];
   if (!wallet.unlimitedGold && wallet.gold < def.gold) return `${(def.gold - wallet.gold).toLocaleString()} more Gold`;
   for (const material of def.materials) {
-    const have = material.item === "wood" ? wallet.wood : material.item === "metal" ? wallet.metal : 0;
-    if (have < material.quantity) return `${(material.quantity - have).toLocaleString()} more ${material.item === "wood" ? "Wood" : "Metal"}`;
+    const have = material.item === "wood" ? wallet.wood : 0;
+    if (have < material.quantity) return `${(material.quantity - have).toLocaleString()} more Wood`;
   }
   return null;
 }
@@ -108,7 +107,7 @@ export function useEmpireBuild({ active, empire, gold, unlimitedGold, act, farme
     if (!active) setMode({ at: "off" });
   }
 
-  const wallet: Wallet = { gold, unlimitedGold, wood: empire.wood, metal: empire.metal };
+  const wallet: Wallet = { gold, unlimitedGold, wood: empire.wood };
 
   const withPending = useMemo(() => {
     let buildings = empire.buildings;
@@ -287,10 +286,10 @@ export function useEmpireBuild({ active, empire, gold, unlimitedGold, act, farme
                               {def.gold.toLocaleString()}
                             </span>
                             {def.materials.map((material) => {
-                              const have = material.item === "wood" ? wallet.wood : wallet.metal;
+                              const have = wallet.wood;
                               return (
                                 <span key={material.item} className={clsx(have < material.quantity && "is-short")}>
-                                  <StackAcresPixelIcon name={material.item === "wood" ? "wood" : "metal"} />
+                                  <StackAcresPixelIcon name="wood" />
                                   {material.quantity.toLocaleString()}
                                 </span>
                               );

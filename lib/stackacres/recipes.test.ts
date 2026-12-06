@@ -40,6 +40,7 @@ describe("RECIPE_CATALOGUE", () => {
         kind === "feed_silo" ||
         kind === "cellar" ||
         kind === "farm_kitchen" ||
+        kind === "smelter" ||
         kind === "barn"
       ) {
         continue;

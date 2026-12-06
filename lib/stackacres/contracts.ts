@@ -65,17 +65,6 @@ export const CONTRACT_RUNGS: readonly ContractDef[] = [
   { item: "flour", quantity: 2, goldReward: 52, influenceReward: 10 },
   { item: "flour", quantity: 4, goldReward: 105, influenceReward: 25 },
   { item: "flour", quantity: 8, goldReward: 210, influenceReward: 60 },
-  // Sauerkraut has no rung: three cabbages sell for 6 Gold, so a fair order
-  // would pay almost nothing.
-  { item: "sauce", quantity: 2, goldReward: 192, influenceReward: 10 },
-  { item: "sauce", quantity: 4, goldReward: 385, influenceReward: 20 },
-  { item: "salsa", quantity: 3, goldReward: 289, influenceReward: 15 },
-  { item: "salsa", quantity: 6, goldReward: 578, influenceReward: 30 },
-  { item: "pickles", quantity: 4, goldReward: 250, influenceReward: 10 },
-  { item: "pickles", quantity: 8, goldReward: 500, influenceReward: 25 },
-  // The Harvest Feast has no order: it is for eating and giving.
-  { item: "bean_casserole", quantity: 2, goldReward: 248, influenceReward: 15 },
-  { item: "bean_casserole", quantity: 4, goldReward: 495, influenceReward: 30 },
 ];
 
 export interface StackAcresContractRow {

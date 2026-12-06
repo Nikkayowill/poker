@@ -520,7 +520,6 @@ import {
   isClearableSector,
   landObstacleSnapshot,
   swingAtLandObstacle,
-  landOreForSwing,
   landSwingDamage,
   type ClearingGround,
   type LandObstacleSnapshot,
@@ -555,7 +554,6 @@ import {
 } from "@/lib/stackacres/forage";
 import {
   isStoneNodeId,
-  oreForSwing,
   stoneNodeSnapshot,
   type StoneNodeId,
   type StoneNodeSnapshot,
@@ -1490,13 +1488,12 @@ async function view(profile: PlayerProfile, now: Date, placeholderRevision = 0):
     hand: storedHand ? handView(storedHand) : null,
     clock: { offsetMs: clockOffset, serverNowMs: now.getTime(), fresh: clockOffset === 0 && !storedHand },
     revision,
-    // Wood, Wheat and Metal are the shared inventory's: the barn the Far
+    // Wood and Wheat are the shared inventory's: the barn the Far
     // Field's buildings are paid from. Workers are the city grocery's staff.
     empire: {
       wood: inventory.wood ?? 0,
       wheat: inventory.wheat ?? 0,
       workers: groceryState?.staff.length ?? 0,
-      metal: inventory.metal ?? 0,
       buildings: empireBuildings,
     },
     grocery: groceryOwnershipEnabled() ? groceryView(groceryState, profile.id, now) : null,
@@ -1708,8 +1705,6 @@ export type StackAcresActionResult = StackAcresView & {
     ground: ClearingGround;
     item: MachineRawItem | null;
     quantity: number;
-    /** Iron Ore the blow also paid: only the one that breaks a boulder. */
-    ore: number;
     cleared: boolean;
     sectorOpened: boolean;
   } | null;
@@ -1733,7 +1728,7 @@ export type StackAcresActionResult = StackAcresView & {
   /** Set by `bagStackAcresQuarry` to what THIS stalk brought back -- every
    *  other action leaves this undefined. The scope never learns this until
    *  it lands, which is the whole point: it plays a difficulty, not a prize. */
-  quarryBagged?: { species: QuarrySpecies; meat: number; pelt: number };
+  quarryBagged?: { species: QuarrySpecies; meat: number };
   /** Set by `chopStackAcresWoodTree` to what THIS swing did -- null when the
    *  swing missed its tree entirely (already felled by a faster request),
    *  every other action leaves this undefined. `felled` is true only on the
@@ -2508,10 +2503,10 @@ export async function buyStackAcresCutter(
 /**
  * Buys a machine from Ray, like the tractor (lib/stackacres/tractor.ts).
  *
- * Rule 1: the Metal and then the Gold leave first, and only then is the row
- * written, guarded by its primary key. A write that lands nothing (another tab
- * bought it first) or fails outright gives both back, once. A write whose
- * answer was lost but which did land is kept and stays paid for.
+ * Rule 1: the Gold leaves first, and only then is the row written, guarded by
+ * its primary key. A write that lands nothing (another tab bought it first) or
+ * fails outright gives it back, once. A write whose answer was lost but which
+ * did land is kept and stays paid for.
  */
 export async function buyStackAcresEquipment(
   token: string,
@@ -2526,28 +2521,14 @@ export async function buyStackAcresEquipment(
     throw new StackAcresRequestError(`You already own the ${def.label}.`, 409, { round: await snapshots(profile.id, now) });
   }
 
-  const { refund: refundMaterials } = await spendStackAcresMaterials(
-    profile.id,
-    [{ item: "metal", quantity: def.metal }],
-    now,
-    (material) => `The ${def.label} needs ${material.quantity.toLocaleString()} ${machineItemNoun(material.item, material.quantity)}.`,
-  );
-  let paid: boolean;
-  try {
-    paid = await debitGoldByProfile(profile.id, def.gold);
-  } catch (error) {
-    await refundMaterials();
-    throw error;
-  }
+  const paid = await debitGoldByProfile(profile.id, def.gold);
   if (!paid) {
-    await refundMaterials();
     throw new StackAcresRequestError(`The ${def.label} costs ${def.gold.toLocaleString()} Gold.`, 400, {
       round: await snapshots(profile.id, now),
     });
   }
   const giveBack = async () => {
     if (!profile.unlimitedGold) await refundGold(profile.id, def.gold);
-    await refundMaterials();
   };
 
   let recorded: boolean;
@@ -4294,15 +4275,14 @@ export async function bagStackAcresQuarry(
     });
   }
   const species: QuarrySpecies = pickQuarry();
-  const { meat, pelt } = QUARRY_CATALOGUE[species];
+  const { meat } = QUARRY_CATALOGUE[species];
   try {
     await adjustStackAcresInventory(profile.id, "meat", meat);
-    await adjustStackAcresInventory(profile.id, "pelt", pelt);
   } catch (error) {
     await moveStackAcresEnergy(profile.id, HUNTING_STALK_ENERGY, now).catch(() => null);
     throw error;
   }
-  return { ...(await view(profile, now)), quarryBagged: { species, meat, pelt } };
+  return { ...(await view(profile, now)), quarryBagged: { species, meat } };
 }
 
 const FENCE_IN_THE_WAY = "There's a fence there.";
@@ -5029,8 +5009,6 @@ export async function workStackAcresLand(
     if (swing.item === "wood") await recordStoryEvents(profile.id, [{ kind: "wood-chopped", count: swing.quantity }], now);
     if (swing.item === "stone") await recordStoryEvents(profile.id, [{ kind: "stone-mined", count: swing.quantity }], now);
   }
-  const ore = landOreForSwing(obstacle.kind, swing.cleared);
-  if (ore > 0) await adjustStackAcresInventory(profile.id, "iron_ore", ore);
   const opened = swing.cleared ? await openIfCleared(profile.id, obstacle.ground, now) : false;
   return {
     ...(await view(profile, now)),
@@ -5039,7 +5017,6 @@ export async function workStackAcresLand(
       ground: obstacle.ground,
       item: swing.item,
       quantity: swing.quantity,
-      ore,
       cleared: swing.cleared,
       sectorOpened: opened,
     },
@@ -5162,7 +5139,6 @@ export async function mineStackAcresStoneNode(
   }
 
   await adjustStackAcresInventory(profile.id, "stone", outcome.yield);
-  if (outcome.broke) await adjustStackAcresInventory(profile.id, "iron_ore", oreForSwing(outcome.broke));
   await recordStoryEvents(profile.id, [{ kind: "stone-mined", count: outcome.yield }], now);
   return {
     ...(await view(profile, now)),

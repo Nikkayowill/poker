@@ -27,7 +27,6 @@ export interface StackAcresEquipmentDef {
   /** One line saying what owning it does. */
   blurb: string;
   gold: number;
-  metal: number;
 }
 
 export const STACKACRES_EQUIPMENT_DEFS: Readonly<Record<StackAcresBuyableEquipment, StackAcresEquipmentDef>> = {
@@ -35,7 +34,6 @@ export const STACKACRES_EQUIPMENT_DEFS: Readonly<Record<StackAcresBuyableEquipme
     label: "Tractor",
     blurb: "Parks by the barn. Climb on and the hoe or the seed pouch works six beds in a row.",
     gold: 12_000,
-    metal: 8,
   },
 };
 

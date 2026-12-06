@@ -79,6 +79,6 @@ describe("ownedStackAcresEquipment", () => {
   });
 });
 
-it("prices the tractor at 12,000 Gold and 8 Metal", () => {
-  expect(STACKACRES_EQUIPMENT_DEFS.tractor).toMatchObject({ gold: 12_000, metal: 8 });
+it("prices the tractor at 12,000 Gold", () => {
+  expect(STACKACRES_EQUIPMENT_DEFS.tractor).toMatchObject({ gold: 12_000 });
 });

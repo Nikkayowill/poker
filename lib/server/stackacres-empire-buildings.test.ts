@@ -21,18 +21,17 @@ import { __resetStackAcresForTest, adjustStackAcresInventory, readStackAcresInve
 
 const T0 = new Date("2026-09-30T12:00:00Z");
 
-async function player({ gold = 100_000, wood = 500, metal = 100 } = {}) {
+async function player({ gold = 100_000, wood = 500 } = {}) {
   const token = randomUUID();
   const profile = await ensureProfile(token);
   await adjustGold(profile.id, gold - profile.goldBalance);
   if (wood) await adjustStackAcresInventory(profile.id, "wood", wood);
-  if (metal) await adjustStackAcresInventory(profile.id, "metal", metal);
   return { token, id: profile.id };
 }
 
 async function purse(token: string, id: string) {
   const inventory = await readStackAcresInventory(id);
-  return { gold: (await ensureProfile(token)).goldBalance, wood: inventory.wood ?? 0, metal: inventory.metal ?? 0 };
+  return { gold: (await ensureProfile(token)).goldBalance, wood: inventory.wood ?? 0 };
 }
 
 /** The first top-left tile where `kind` fits beside `placed`. */
@@ -63,7 +62,7 @@ beforeEach(() => {
 });
 
 describe("Far Field buildings", () => {
-  it("buying one takes its Gold, Wood and Metal and puts it down", async () => {
+  it("buying one takes its Gold and Wood and puts it down", async () => {
     const { token, id } = await player();
     const before = await purse(token, id);
     const at = spot("barn");
@@ -72,20 +71,19 @@ describe("Far Field buildings", () => {
     const def = EMPIRE_BUILDINGS.barn;
     expect(after.gold).toBe(before.gold - def.gold);
     expect(after.wood).toBe(before.wood - def.materials.find((m) => m.item === "wood")!.quantity);
-    expect(after.metal).toBe(before.metal - def.materials.find((m) => m.item === "metal")!.quantity);
     expect(view.empire.buildings).toEqual([expect.objectContaining({ kind: "barn", ...at })]);
-    expect(view.empire.metal).toBe(after.metal);
+    expect(view.empire.wood).toBe(after.wood);
   });
 
-  it("short on Metal, nothing is taken", async () => {
-    const { token, id } = await player({ metal: 1 });
+  it("short on Wood, nothing is taken", async () => {
+    const { token, id } = await player({ wood: 1 });
     const before = await purse(token, id);
     await expect(buyEmpireBuilding(token, { kind: "barn", ...spot("barn") }, T0)).rejects.toBeInstanceOf(StackAcresRequestError);
     expect(await purse(token, id)).toEqual(before);
     expect((await readStackAcres(token, T0)).empire.buildings).toHaveLength(0);
   });
 
-  it("short on Gold, the Wood and Metal come back", async () => {
+  it("short on Gold, the Wood comes back", async () => {
     const { token, id } = await player({ gold: 10 });
     const before = await purse(token, id);
     await expect(buyEmpireBuilding(token, { kind: "barn", ...spot("barn") }, T0)).rejects.toBeInstanceOf(StackAcresRequestError);
@@ -148,8 +146,7 @@ describe("Far Field buildings", () => {
     expect((await listEmpireBuildings(id)).filter(isPlaced)).toHaveLength(1);
     const barn = EMPIRE_BUILDINGS.barn;
     const wood = barn.materials.find((m) => m.item === "wood")?.quantity ?? 0;
-    const metal = barn.materials.find((m) => m.item === "metal")?.quantity ?? 0;
-    expect(await purse(token, id)).toEqual({ gold: before.gold - barn.gold, wood: before.wood - wood, metal: before.metal - metal });
+    expect(await purse(token, id)).toEqual({ gold: before.gold - barn.gold, wood: before.wood - wood });
   });
 
   it("doesn't pay Gold back to an account that was never charged it", async () => {
@@ -184,10 +181,10 @@ describe("Far Field buildings", () => {
 });
 
 describe("the Far Field's counts", () => {
-  it("shows the Wood, Wheat and Metal the barn really holds", async () => {
+  it("shows the Wood and Wheat the barn really holds", async () => {
     const { token, id } = await player();
     await adjustStackAcresInventory(id, "wheat", 4);
     const view = await readStackAcres(token, T0);
-    expect(view.empire).toMatchObject({ wood: 500, wheat: 4, metal: 100 });
+    expect(view.empire).toMatchObject({ wood: 500, wheat: 4 });
   });
 });

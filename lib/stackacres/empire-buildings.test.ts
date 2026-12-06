@@ -23,11 +23,11 @@ function firstFit(kind: "barn", placed: PlacedEmpireBuilding[] = []): { tx: numb
 }
 
 describe("empire buildings", () => {
-  it("every kind costs Gold, Wood and Metal", () => {
+  it("every kind costs Gold and Wood", () => {
     for (const kind of EMPIRE_BUILDING_KINDS) {
       const def = EMPIRE_BUILDINGS[kind];
       expect(def.gold).toBeGreaterThan(0);
-      expect(def.materials.map((m) => m.item).sort()).toEqual(["metal", "wood"]);
+      expect(def.materials.map((m) => m.item).sort()).toEqual(["wood"]);
       expect(def.doorDx).toBeLessThan(def.w);
     }
   });

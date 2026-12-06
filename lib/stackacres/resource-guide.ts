@@ -130,10 +130,8 @@ const DESCRIPTIONS: Readonly<Record<GuideItemId, string>> = {
   trout: "A fair catch from the Homestead lake.",
   catfish: "The rare catch from the Homestead lake.",
   meat: "Field Notes written up from a sighting in the brush.",
-  pelt: "A Trail Photo taken on a sighting in the brush.",
   wood: "Chopped from the trees on the Homestead.",
   stone: "Broken out of boulders.",
-  iron_ore: "Broken out of boulders alongside the stone.",
   flour: "Ground from wheat at the Feed Grinder.",
   cheese: "Made from milk at the Cream Separator.",
   cloth: "Woven from wool at the Loom.",
@@ -142,14 +140,6 @@ const DESCRIPTIONS: Readonly<Record<GuideItemId, string>> = {
   stew: "Cooked from garden crops in the kitchen.",
   salad: "Tossed from greens at the kitchen counter.",
   cattle_feed: "Milled from corn for the cattle.",
-  sauce: "Tomato sauce from the town kitchen.",
-  salsa: "Hot salsa from the town kitchen.",
-  stuffed_peppers: "A big dish from the town kitchen.",
-  pickles: "Jarred pickles from the town kitchen.",
-  sauerkraut: "Jarred sauerkraut from the town kitchen.",
-  bean_casserole: "A baked dish from the town kitchen.",
-  harvest_feast: "The biggest dish in the kitchen.",
-  metal: "Smelted from iron ore.",
 };
 
 /* ------------------------------------------------------------------ */
@@ -237,9 +227,9 @@ export function resourceSources(item: GuideItemId): ResourceSource[] {
   }
 
   if ((FISH_SPECIES as readonly string[]).includes(item)) sources.push(GATHER_SOURCES.fishing);
-  if (item === "meat" || item === "pelt") sources.push(GATHER_SOURCES.hunting);
+  if (item === "meat") sources.push(GATHER_SOURCES.hunting);
   if (item === "wood") sources.push(GATHER_SOURCES.wood);
-  if (item === "stone" || item === "iron_ore") sources.push(GATHER_SOURCES.stone);
+  if (item === "stone") sources.push(GATHER_SOURCES.stone);
   if (item === "straw") sources.push({ label: "Harvest Wheat", open: true });
 
   return sources;

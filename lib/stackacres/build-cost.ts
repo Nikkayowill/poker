@@ -39,7 +39,6 @@ const PLACE: Record<MachineKind, BuildPlace> = {
 const SOURCE: Partial<Record<MachineItemId, string>> = {
   wood: "Chop the trees by the workshop and the house",
   stone: "Break the boulders in the Crop Fields",
-  metal: "Smelt Iron Ore at the Smelter",
 };
 
 /** A new farm runs out of Gold right after Chapter 1 (the Stew Pot is 1,500),

@@ -287,6 +287,15 @@ const STALL_AWAY = "Stepped away. Back soon";
 const STALL_REACH = 90;
 /** Walking through a door or a gate: the old view pushes in (or pulls back on the way out) and dissolves. */
 const TRAVEL_MS = 320;
+/** How near a gate to a far place he comes, in map px, before that place's pictures start loading, and how far
+ *  he has to be from every gate to it before they are let go again if he never went through. */
+const WARM_GATE_REACH = 360;
+const WARM_RELEASE_REACH = 720;
+/** A failed warm-up is not tried again for this long; going through the gate retries it at once. */
+const WARM_RETRY_MS = 15_000;
+/** A thin gate on a map's edge catches him this far in from it, so a stick held at it does not have to reach
+ *  the last pixel of the map. Under the distance from the gate to where its other end puts him (the spawns). */
+const EDGE_GATE_REACH = 14;
 /** The shop's speaker: how often the scene looks for something to say, and the gap between general announcements (ms). */
 const PA_CHECK_MS = 1000;
 const PA_GAP_MS = [45_000, 100_000] as const;
@@ -763,6 +772,8 @@ export class TopdownScene extends Phaser.Scene {
   private farmerSquash: Phaser.Tweens.Tween | null = null;
   /** Set from the step through a door until its dissolve ends; taps and the stick wait meanwhile. */
   private travelling = false;
+  /** When each far place's pictures were last started loading ahead of him (`warmPlaces`). */
+  private warmTriedAt = new Map<TopdownArea, number>();
   /** The opening scene while it plays, and for Ray's walk back to his round after it: the player is only watching. */
   private opening: { stage: SceneOpeningStage; directing: boolean } | null = null;
 
@@ -970,7 +981,9 @@ export class TopdownScene extends Phaser.Scene {
     this.easeHeadroom(delta);
     this.placeCamera();
     this.stepCast(delta);
-    this.wind.update(time, this.pos, this.isWalking(), this.reducedMotion, this.cameras.main.worldView);
+    // Trees and grass stand still: the baked shadows can't lean with a crown, so a swaying crown read as the
+    // shadows swinging. The golden light on the crowns stays. `this.wind.update` brings the sway back.
+    this.warmPlaces(time);
     this.regrowNodes(time);
     if (!this.reducedMotion) for (const fall of this.falls) fall.tilePositionY -= (delta / 1000) * FALL_SPEED / fall.tileScaleY;
     this.smoke.update(time, this.reducedMotion);
@@ -1089,9 +1102,14 @@ export class TopdownScene extends Phaser.Scene {
   /** Stepping into an exit to an area he may enter takes him there. */
   private takeExit(at: Point): boolean {
     if (this.travelling) return false;
-    const exit = this.area.exits.find(
-      (e) => at.x >= e.x && at.x < e.x + e.w && at.y >= e.y && at.y < e.y + e.h && this.canEnter(e.to),
-    );
+    const mapW = this.area.width * this.area.tile;
+    const exit = this.area.exits.find((e) => {
+      // A gate along a side edge (the bridge, the Far Field's road) reaches in from the edge.
+      const thin = e.w <= 12 && e.h > e.w;
+      const left = thin && e.x + e.w / 2 > mapW / 2 ? e.x - EDGE_GATE_REACH : e.x;
+      const right = thin && e.x + e.w / 2 <= mapW / 2 ? e.x + e.w + EDGE_GATE_REACH : e.x + e.w;
+      return at.x >= left && at.x < right && at.y >= e.y && at.y < e.y + e.h && this.canEnter(e.to);
+    });
     if (!exit) return false;
     // The tractor stays on the Homestead: it does not go through doors or gates.
     if (this.tractor.driving) {
@@ -1105,6 +1123,34 @@ export class TopdownScene extends Phaser.Scene {
     this.pending = null;
     this.travelTo(exit.to, exit.spawn);
     return true;
+  }
+
+  /**
+   * Walking toward a gate to a far place (the City, the Far Field) starts loading that place's pictures, so
+   * they are in by the time he is through it; walking off without going through lets them go again. Without
+   * this the pictures only began loading once he stepped on the gate, and he stood there waiting.
+   */
+  private warmPlaces(now: number): void {
+    if (this.travelling || !this.booted) return;
+    const here = LOADS_WITH[this.areaName];
+    const nearest = new Map<TopdownArea, number>();
+    for (const exit of this.area.exits) {
+      const place = LOADS_WITH[exit.to];
+      if (place === here) continue;
+      const d = Math.hypot(exit.x + exit.w / 2 - this.pos.x, exit.y + exit.h / 2 - this.pos.y);
+      nearest.set(place, Math.min(nearest.get(place) ?? Infinity, d));
+    }
+    for (const [place, d] of nearest) {
+      if (d > WARM_GATE_REACH || this.placesLoaded.has(place) || this.placesLoading.has(place)) continue;
+      if (now - (this.warmTriedAt.get(place) ?? Number.NEGATIVE_INFINITY) < WARM_RETRY_MS) continue;
+      if (!this.canEnter(place)) continue;
+      this.warmTriedAt.set(place, now);
+      this.withArea(place, () => undefined);
+    }
+    for (const place of [...this.placesLoaded]) {
+      if (place === "homestead" || place === here) continue;
+      if ((nearest.get(place) ?? Infinity) > WARM_RELEASE_REACH) this.dropPlace(place);
+    }
   }
 
   /** Goes through a door or a gate, once the place past it has its pictures in (LOADS_WITH). */
@@ -1480,7 +1526,7 @@ export class TopdownScene extends Phaser.Scene {
     this.daylight.build(this.area.width * this.area.tile, this.area.height * this.area.tile, this.area.lights, this.area.indoor, `props:${name}`);
     this.smoke.build(this.area.emitters);
     this.life.build(this.area.ambient, this.area.width * this.area.tile, this.area.height * this.area.tile);
-    this.water.build(this.area.water, `water:${name}`);
+    this.water.build(this.area.water, `water:${name}`, `ground:${name}:0`);
 
     this.applyGates();
     this.applyNpcs();

@@ -29,7 +29,7 @@ describe("drawContract", () => {
     // one. Rolled across the table rather than at one point, since a filtered
     // draw that ignored `producible` would still pass a single-point check.
     for (let roll = 0; roll < 1; roll += 0.05) {
-      expect(drawContract(["sauce"], () => roll)?.item).toBe("sauce");
+      expect(drawContract(["flour"], () => roll)?.item).toBe("flour");
     }
   });
 
@@ -77,23 +77,9 @@ describe("contractableItems", () => {
     expect(contractableItems({ ...farm, ownedStocks: [...farm.ownedStocks], machineKinds: ["dairy", "mill"] })).toContain("cake");
   });
 
-  it("holds back a good whose crop seed is still locked", () => {
-    // Celery seed needs the Stew Pot and the Counter, so a Counter alone cannot grow it.
-    const counterOnly = contractableItems({ machineKinds: ["counter"], ownedStocks: [], inventory: {} });
-    expect(counterOnly).toContain("sauerkraut");
-    expect(counterOnly).not.toContain("pickles");
-    const both = contractableItems({ machineKinds: ["counter", "stew_pot"], ownedStocks: [], inventory: {} });
-    expect(both).toContain("pickles");
-  });
-
-  it("still offers a good made from a locked crop the farm already holds", () => {
-    const items = contractableItems({ machineKinds: ["counter"], ownedStocks: [], inventory: { celery: 2 } });
-    expect(items).toContain("pickles");
-  });
-
-  it("never lists a good twice", () => {
-    const items = contractableItems({ machineKinds: ["mill", "mill", "dairy"], ownedStocks: ["cattle"], inventory: {} });
-    expect(new Set(items).size).toBe(items.length);
+  it("offers Salad from a Counter alone and Stew from a Stew Pot alone, since their seed comes with the machine", () => {
+    expect(contractableItems({ machineKinds: ["counter"], ownedStocks: [], inventory: {} })).toEqual(["salad"]);
+    expect(contractableItems({ machineKinds: ["stew_pot"], ownedStocks: [], inventory: {} })).toEqual(["stew"]);
   });
 });
 
@@ -146,17 +132,6 @@ describe("isPostedRung", () => {
 
   it("does not match a rung on the item alone", () => {
     expect(isPostedRung(row({ quantity: 3 }), CONTRACT_RUNGS[0])).toBe(false);
-  });
-});
-
-describe("the town kitchen orders (Chapter 5)", () => {
-  it("asks for Sauce, Salsa and Pickles only from a farm that can make them, and never Sauerkraut", () => {
-    const kitchen = ["sauce", "salsa", "pickles", "sauerkraut"] as const;
-    const drawn = new Set(
-      Array.from({ length: 50 }, (_, i) => drawContract([...kitchen], () => i / 50)?.item),
-    );
-    expect([...drawn].sort()).toEqual(["pickles", "salsa", "sauce"]);
-    expect(drawContract(["sauerkraut"])).toBeNull();
   });
 });
 

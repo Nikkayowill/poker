@@ -76,15 +76,10 @@ export const NPC_GIFT_CATALOGUE: Readonly<Record<NpcId, NpcGiftDef>> = {
     // He is the one who taught the farm to turn raw stock into something
     // finer (the Mill, the Dairy, the Loom); it is the finished goods he
     // lights up for, not the raw milk and wool he already sees every day.
-    // The Harvest Feast is the one he loves most of all: it is the meal his
-    // own kitchen was built for.
     preferences: {
       cheese: "loved",
       cloth: "loved",
-      harvest_feast: "loved",
       flour: "liked",
-      bean_casserole: "liked",
-      stuffed_peppers: "liked",
       bluegill: "liked",
       trout: "liked",
     },
@@ -95,9 +90,6 @@ export const NPC_GIFT_CATALOGUE: Readonly<Record<NpcId, NpcGiftDef>> = {
     // already has plenty of in the four-colour kitchen he came from.
     preferences: {
       cake: "loved",
-      harvest_feast: "loved",
-      stuffed_peppers: "liked",
-      bean_casserole: "liked",
       cheese: "liked",
       catfish: "loved",
       trout: "loved",
@@ -112,9 +104,7 @@ export const NPC_GIFT_CATALOGUE: Readonly<Record<NpcId, NpcGiftDef>> = {
       flour: "loved",
       wheat: "loved",
       cloth: "liked",
-      harvest_feast: "liked",
-      pelt: "loved",
-      meat: "liked",
+      meat: "loved",
     },
   },
 };
@@ -131,14 +121,10 @@ export const GIFTABLE_ITEMS: readonly MachineItemId[] = [
   "cheese",
   "cloth",
   "cake",
-  "stuffed_peppers",
-  "bean_casserole",
-  "harvest_feast",
   "bluegill",
   "trout",
   "catfish",
   "meat",
-  "pelt",
 ];
 
 export function isGiftableItem(item: MachineItemId): boolean {

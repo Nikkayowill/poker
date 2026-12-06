@@ -3640,22 +3640,6 @@ describe("recipes", () => {
       expect(await balance(token)).toBe(before);
     });
 
-    it("smelts Iron Ore into Metal at the Smelter, and moves no Gold", async () => {
-      const { token, id } = await funded();
-      await adjustStackAcresInventory(id, "stone", 25);
-      await placeStackAcresMachine(token, "smelter", T0);
-      await adjustStackAcresInventory(id, "iron_ore", 5);
-      const before = await balance(token);
-
-      const result = await processRecipe(id, "metal", T0);
-
-      expect(result.produced).toEqual({ item: "metal", quantity: 1 });
-      const view = await readStackAcres(token, T0);
-      expect(view.inventory.iron_ore).toBe(3);
-      expect(view.inventory.metal).toBe(1);
-      expect(await balance(token)).toBe(before);
-    });
-
     it("refuses short of a full batch and spends nothing", async () => {
       const { token, id } = await funded();
       await placeStackAcresMachine(token, "loom", T0);
@@ -4900,27 +4884,6 @@ describe("beans feed the soil", () => {
 describe("Chapter 5: the town kitchen", () => {
   const hours = (n: number) => new Date(T0.getTime() + n * 60 * 60 * 1000);
 
-  it("cooks Tomato Sauce and bakes it into Stuffed Peppers worth 40 energy", async () => {
-    const { token, id } = await funded();
-    await placeStackAcresMachine(token, "stew_pot", T0);
-    await placeStackAcresMachine(token, "oven", T0);
-    await adjustStackAcresInventory(id, "tomato", 2);
-    await adjustStackAcresInventory(id, "celery", 1);
-    await adjustStackAcresInventory(id, "onion", 1);
-    const sauced = await processStackAcresRecipeAction(token, "sauce", T0);
-    expect(sauced.inventory.sauce).toBe(1);
-
-    await adjustStackAcresInventory(id, "bell_pepper", 2);
-    await adjustStackAcresInventory(id, "potato", 1);
-    const baked = await processStackAcresRecipeAction(token, "stuffed_peppers", T0);
-    expect(baked.inventory.sauce ?? 0).toBe(0);
-    expect(baked.inventory.stuffed_peppers).toBe(1);
-
-    await writeStackAcresEnergy(id, 0, { level: 10, updatedAt: T0.toISOString() });
-    const ate = await eatStackAcresFoodAction(token, "stuffed_peppers", T0);
-    expect(ate.energy.level).toBe(50);
-  });
-
   it("no longer builds a Vat, a Preserves Cellar or a Farm Kitchen, and spends nothing trying", async () => {
     const { token, id } = await funded();
     await adjustStackAcresInventory(id, "stone", 60);
@@ -4937,8 +4900,8 @@ describe("Chapter 5: the town kitchen", () => {
   it("still opens jars sealed in the cellar before it was retired, and pays once", async () => {
     const { token, id } = await funded();
     const cellar = await createStackAcresMachine(id, "cellar", T0);
-    await adjustStackAcresInventory(id, "pickles", 12);
-    const sealed = await createStackAcresVatManifest(id, cellar.id, "pickles", 12, 12 * 60, T0, hours(1));
+    await adjustStackAcresInventory(id, "cheese", 12);
+    const sealed = await createStackAcresVatManifest(id, cellar.id, "cheese", 12, 12 * 60, T0, hours(1));
     expect(sealed.ok).toBe(true);
 
     await expect(collectStackAcresCellar(token, hours(0.5))).rejects.toBeInstanceOf(StackAcresRequestError);
@@ -4957,9 +4920,9 @@ describe("Chapter 5: the town kitchen", () => {
     const vat = await createStackAcresMachine(id, "vat", T0);
     const cellar = await createStackAcresMachine(id, "cellar", T0);
     await adjustStackAcresInventory(id, "cheese", 2);
-    await adjustStackAcresInventory(id, "sauerkraut", 3);
+    await adjustStackAcresInventory(id, "flour", 3);
     await createStackAcresVatManifest(id, vat.id, "cheese", 2, 2 * 360, T0, hours(1));
-    await createStackAcresVatManifest(id, cellar.id, "sauerkraut", 3, 3 * 15, T0, hours(1));
+    await createStackAcresVatManifest(id, cellar.id, "flour", 3, 3 * 15, T0, hours(1));
 
     const opened = await collectStackAcresCellar(token, hours(12));
     expect(opened.vatCollected?.gold).toBe(3 * 15 * 3);
@@ -4971,35 +4934,12 @@ describe("Chapter 5: the town kitchen", () => {
 describe("Chapter 6: feasts", () => {
   const halfHours = (n: number) => new Date(T0.getTime() + n * 30 * 60 * 1000);
 
-  it("bakes a Harvest Feast that fills the energy bar from empty", async () => {
-    const { token, id } = await funded();
-    await placeStackAcresMachine(token, "oven", T0);
-    await adjustStackAcresInventory(id, "eggplant", 2);
-    await adjustStackAcresInventory(id, "broccoli", 2);
-    await adjustStackAcresInventory(id, "bread", 1);
-    await adjustStackAcresInventory(id, "spinach", 2);
-    const baked = await processStackAcresRecipeAction(token, "harvest_feast", T0);
-    expect(baked.inventory.harvest_feast).toBe(1);
-
-    await writeStackAcresEnergy(id, 0, { level: 0, updatedAt: T0.toISOString() });
-    const ate = await eatStackAcresFoodAction(token, "harvest_feast", T0);
-    expect(ate.energy.level).toBe(ENERGY_MAX);
-  });
-
   it("cooks nothing in the work pass, even for a Farm Kitchen built before it was retired", async () => {
     const { token, id } = await funded();
     await createStackAcresMachine(id, "farm_kitchen", T0);
     await adjustStackAcresInventory(id, "celery", 20);
     const worked = await workStackAcres(token, halfHours(6));
     expect(worked.inventory.celery).toBe(20);
-    expect(worked.inventory.pickles ?? 0).toBe(0);
-  });
-
-  it("makes the Harvest Feast Ray's favorite gift", async () => {
-    const { token, id } = await funded();
-    await adjustStackAcresInventory(id, "harvest_feast", 1);
-    const gifted = await giveStackAcresGift(token, "ray", "harvest_feast", T0);
-    expect(gifted.gift).toMatchObject({ outcome: "gifted", points: 3 });
   });
 });
 
@@ -5083,18 +5023,14 @@ describe("mineStackAcresStoneNode", () => {
       const result = await mineStackAcresStoneNode(token, "stone:mine-1", T0);
       expect(result.stoneMined?.broke).toBe(false);
     }
-    expect((await readStackAcresInventory(id)).iron_ore ?? 0).toBe(0);
     const felling = await mineStackAcresStoneNode(token, "stone:mine-1", T0);
     expect(felling.stoneMined).toEqual({ landed: true, broke: true, amount: 2 });
 
-    // The swing that breaks the node pays Iron Ore, and only that swing.
-    expect((await readStackAcresInventory(id)).iron_ore ?? 0).toBe(2);
     const stoneAfterBreak = (await readStackAcresInventory(id)).stone ?? 0;
     const refused = await mineStackAcresStoneNode(token, "stone:mine-1", T0);
     expect(refused.stoneMined).toEqual({ landed: false, broke: false, amount: 0 });
     // A refused swing pays nothing -- inventory does not move.
     expect((await readStackAcresInventory(id)).stone ?? 0).toBe(stoneAfterBreak);
-    expect((await readStackAcresInventory(id)).iron_ore ?? 0).toBe(2);
 
     // Once REGROW_MS has fully elapsed the same node accepts a swing again.
     const later = new Date(T0.getTime() + REGROW_MS + 1000);

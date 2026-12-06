@@ -57,14 +57,6 @@ export const RECIPE_IDS = [
   "stew",
   "salad",
   "cattle_feed",
-  "sauce",
-  "salsa",
-  "stuffed_peppers",
-  "pickles",
-  "sauerkraut",
-  "bean_casserole",
-  "harvest_feast",
-  "metal",
 ] as const;
 export type RecipeId = (typeof RECIPE_IDS)[number];
 
@@ -173,90 +165,6 @@ export const RECIPE_CATALOGUE: Readonly<Record<RecipeId, RecipeDef>> = {
     output: { item: "cattle_feed", quantity: 4 },
     processingMs: 20 * 1000,
   },
-  // Chapter 5's town kitchen. All instant. Sauce is also an ingredient for
-  // Stuffed Peppers, so it cooks on the Stew Pot before the Oven needs it.
-  sauce: {
-    label: "Tomato Sauce",
-    machine: "stew_pot",
-    inputs: [
-      { item: "tomato", quantity: 2 },
-      { item: "celery", quantity: 1 },
-      { item: "onion", quantity: 1 },
-    ],
-    output: { item: "sauce", quantity: 1 },
-    processingMs: 0,
-  },
-  salsa: {
-    label: "Hot Salsa",
-    machine: "counter",
-    inputs: [
-      { item: "tomato", quantity: 2 },
-      { item: "pepper", quantity: 1 },
-      { item: "onion", quantity: 1 },
-    ],
-    output: { item: "salsa", quantity: 1 },
-    processingMs: 0,
-  },
-  stuffed_peppers: {
-    label: "Stuffed Peppers",
-    machine: "oven",
-    inputs: [
-      { item: "bell_pepper", quantity: 2 },
-      { item: "sauce", quantity: 1 },
-      { item: "potato", quantity: 1 },
-    ],
-    output: { item: "stuffed_peppers", quantity: 1 },
-    processingMs: 0,
-  },
-  // Jarred at the Counter. The Preserves Cellar ages them (./aging.ts).
-  pickles: {
-    label: "Pickles",
-    machine: "counter",
-    inputs: [{ item: "celery", quantity: 2 }],
-    output: { item: "pickles", quantity: 1 },
-    processingMs: 0,
-  },
-  sauerkraut: {
-    label: "Sauerkraut",
-    machine: "counter",
-    inputs: [{ item: "cabbage", quantity: 3 }],
-    output: { item: "sauerkraut", quantity: 1 },
-    processingMs: 0,
-  },
-  // Chapter 6's feasts, both in the Oven. Eggs rather than Cheese in the
-  // casserole: a 700 Gold Cheese would make it a dish nobody eats.
-  bean_casserole: {
-    label: "Bean Casserole",
-    machine: "oven",
-    inputs: [
-      { item: "green_bean", quantity: 2 },
-      { item: "broccoli", quantity: 1 },
-      { item: "eggs", quantity: 2 },
-    ],
-    output: { item: "bean_casserole", quantity: 1 },
-    processingMs: 0,
-  },
-  harvest_feast: {
-    label: "Harvest Feast",
-    machine: "oven",
-    inputs: [
-      { item: "eggplant", quantity: 2 },
-      { item: "broccoli", quantity: 2 },
-      { item: "bread", quantity: 1 },
-      { item: "spinach", quantity: 2 },
-    ],
-    output: { item: "harvest_feast", quantity: 1 },
-    processingMs: 0,
-  },
-  // The Smelter. Two ore to a bar, and one broken boulder pays two ore, so a
-  // broken boulder is a bar. Instant like every recipe added since Cake.
-  metal: {
-    label: "Metal",
-    machine: "smelter",
-    inputs: [{ item: "iron_ore", quantity: 2 }],
-    output: { item: "metal", quantity: 1 },
-    processingMs: 0,
-  },
 };
 
 /** What the button says while making one batch of `recipe`. */
@@ -269,14 +177,6 @@ export const RECIPE_VERB: Readonly<Record<RecipeId, string>> = {
   stew: "Cook",
   salad: "Toss",
   cattle_feed: "Grind",
-  sauce: "Cook",
-  salsa: "Mix",
-  stuffed_peppers: "Bake",
-  pickles: "Jar",
-  sauerkraut: "Jar",
-  bean_casserole: "Bake",
-  harvest_feast: "Cook",
-  metal: "Smelt",
 };
 
 /** Whether this recipe settles in one transaction rather than through a

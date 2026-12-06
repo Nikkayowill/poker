@@ -216,7 +216,7 @@ const MACHINE_JOB: Partial<Record<MachineKind, string>> = {
   mill: "Grinds Corn into Cattle Feed for your animals, and Wheat into Flour for bread and cakes.",
   dairy: "Skims your Milk to make Cheese, or a Cake with Eggs and Flour.",
   loom: "Weaves Wool into Cloth.",
-  smelter: "Melts Iron Ore from the Mine into Metal, which the Far Field's buildings are made from.",
+  smelter: "It takes no new batches.",
   vat: "It takes no new batches. Open it to collect what is inside.",
   feed_silo: SILO_LINE,
 };
@@ -229,7 +229,6 @@ const ITEM_SOURCE: Partial<Record<MachineItemId, string>> = {
   eggs: "your hens",
   wool: "your sheep",
   cheese: `the ${MACHINE_CATALOGUE.dairy.label}`,
-  iron_ore: "the boulders in the Mine",
 };
 
 function shortfalls(recipe: RecipeId, inventory: StackAcresInventory) {

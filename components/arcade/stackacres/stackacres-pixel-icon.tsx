@@ -9,8 +9,8 @@ export type PixelIconName =
   // The empire district's own resource HUD (Wood/Wheat/Workers). Placeholder
   // glyphs -- see scripts/gen-empire-hud-icons.py -- not a real art pass.
   | "wood" | "wheat" | "workers"
-  // The Far Field's buildings: what they cost in Metal, and the Build button.
-  | "metal" | "build";
+  // The Far Field's Build button.
+  | "build";
 
 /** Tools are drawn at 16 art pixels, the rest at 12. Both show at 2x. */
 const LARGE: ReadonlySet<PixelIconName> = new Set(["hand", "hoe", "can", "pouch", "fence", "egg", "sack", "build"]);

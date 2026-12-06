@@ -39,21 +39,14 @@ const KITCHEN_MACHINES = ["oven", "stew_pot", "counter"] as const satisfies read
 /** What each kitchen machine is for, before it is built. */
 const KITCHEN_PITCH: Record<(typeof KITCHEN_MACHINES)[number], string> = {
   oven: "Bakes bread.",
-  stew_pot: "Cooks garden stew and tomato sauce.",
-  counter: "Makes salad, salsa and jars of pickles.",
+  stew_pot: "Cooks garden stew.",
+  counter: "Tosses fresh garden salad.",
 };
 
 const DONE_NOTE: Partial<Record<RecipeId, string>> = {
   bread: "Fresh bread!",
   stew: "A hot pot of stew!",
   salad: "A crisp garden salad!",
-  sauce: "A pot of tomato sauce!",
-  salsa: "Spicy salsa, ready to eat!",
-  stuffed_peppers: "Stuffed peppers, hot from the oven!",
-  pickles: "A jar of pickles!",
-  sauerkraut: "A jar of sauerkraut!",
-  bean_casserole: "A bubbling bean casserole!",
-  harvest_feast: "A Harvest Feast! Ray would love one of these.",
 };
 
 export interface StackAcresKitchenProps {

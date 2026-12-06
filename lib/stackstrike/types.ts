@@ -57,7 +57,7 @@ export interface WeaponTrait {
   pierce?: number;
   /** The pellets fan out evenly across this many radians instead of scattering. */
   fan?: number;
-  /** A hit freezes the zombie for this many seconds. Swap guns while it is frozen and it shatters. */
+  /** A hit freezes the zombie for this many seconds. A hit from any other gun while it is frozen shatters it. */
   freeze?: number;
   /** A hit sets the zombie alight for this many seconds. */
   burn?: number;
@@ -65,6 +65,15 @@ export interface WeaponTrait {
   lockOn?: number;
   /** How the shot is drawn. */
   shape?: ShotShape;
+  /**
+   * No reload. Firing runs the magazine down. Empty, the gun locks for `lock` seconds and comes back full.
+   * Idle, it fills `regen` rounds a second by itself.
+   */
+  cooldown?: { lock: number; regen: number };
+  /** Fires in a stream, not as separate shots. Its sound plays once per `gap` seconds. */
+  stream?: { gap: number };
+  /** Refills from a tank, not a magazine. */
+  tank?: boolean;
 }
 
 export type ShotShape = "bolt" | "wave" | "beam" | "flame" | "ice";
@@ -537,6 +546,8 @@ export interface PlayerState {
   grenades: number;
   /** Seconds until another can be thrown. */
   grenadeCooldown: number;
+  /** A gun that cools down, put away while it was still cooling: which slot, which gun, and when it is ready. */
+  coolStash?: { slot: number; id: string; until: number };
   /** Seconds of hit flash left, for rendering only. */
   hurt: number;
   /** Seconds since a zombie last hit the player, for health regeneration. */
@@ -675,6 +686,8 @@ export type SimEvent =
   | { type: "maxammo" }
   | { type: "carpenter" }
   | { type: "reload"; player: number }
+  /** A gun with no reload ran its charge out and is cooling down. */
+  | { type: "overheat" }
   | { type: "dry"; player: number }
   | { type: "pickup"; pos: Vec; kind: PickupKind }
   | { type: "wave"; number: number }

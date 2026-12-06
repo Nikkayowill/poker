@@ -405,8 +405,25 @@ describe("content tables", () => {
     expect(MELEE.damage).toBeGreaterThanOrEqual(ENEMIES.walker.health * 1.4);
   });
 
-  it("gives every gun a reserve of rounds", () => {
-    for (const weapon of Object.values(WEAPONS)) expect(weapon.reserve, weapon.id).toBeGreaterThan(weapon.magazineSize);
+  it("gives every gun a reserve of rounds, except the one that cools down instead of reloading", () => {
+    for (const weapon of Object.values(WEAPONS)) {
+      if (weapon.trait?.cooldown) expect(weapon.reserve, weapon.id).toBe(0);
+      else expect(weapon.reserve, weapon.id).toBeGreaterThan(weapon.magazineSize);
+    }
+  });
+
+  it("locks a cooling gun for as long as its reload time says, so the bar and the pose agree", () => {
+    for (const weapon of Object.values(WEAPONS)) {
+      if (weapon.trait?.cooldown) expect(weapon.trait.cooldown.lock, weapon.id).toBe(weapon.reloadDuration);
+    }
+  });
+
+  it("marks every beam, ice and flame gun as a stream gun, and every tank gun as one too", () => {
+    for (const weapon of Object.values(WEAPONS)) {
+      const stream = weapon.trait?.shape === "beam" || weapon.trait?.shape === "ice" || weapon.trait?.shape === "flame";
+      expect(Boolean(weapon.trait?.stream), weapon.id).toBe(stream);
+      if (weapon.trait?.tank) expect(weapon.trait.stream, weapon.id).toBeDefined();
+    }
   });
 
   it("gives the riot zombie real armor", () => {

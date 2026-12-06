@@ -21,6 +21,7 @@ import {
   voiceOf,
   SOUND_GROUPS,
   StepCounter,
+  StreamGate,
   type CueContext,
   type MusicInput,
 } from "./audio";
@@ -211,6 +212,41 @@ describe("what an event sounds like", () => {
 
   it("clicks when a purchase is refused", () => {
     expect(cuesFor({ type: "denied", player: 0, pos: { x: 0, y: 0 } }, ctx())[0].name).toBe("empty-click");
+  });
+});
+
+describe("the guns that are not firearms", () => {
+  const shot: SimEvent = { type: "shot", from: "player", player: 0, pos: { x: 0, y: 0 } };
+  const special = { rate: 1, volume: 1 };
+
+  it("sound like themselves, never like a bullet, with no echo off the barn and no ping", () => {
+    for (const [weaponId, group] of [["laserbeamer", "beam-fire"], ["mrfreeze", "ice-fire"], ["flamethrower", "flame-fire"]] as const) {
+      const cues = cuesFor(shot, ctx({ weaponId, shot: special, ammo: { left: 1, size: 100 } }));
+      expect(cues, weaponId).toHaveLength(1);
+      expect((SOUND_GROUPS[group] as readonly string[]).includes(cues[0].name), weaponId).toBe(true);
+    }
+  });
+
+  it("a firearm still gets its echo and the others are not touched", () => {
+    expect(cuesFor(shot, ctx({ weaponId: "pistol" })).length).toBeGreaterThan(1);
+  });
+
+  it("the laser says so when it overheats, with a sound of its own", () => {
+    expect(cuesFor({ type: "overheat" }, ctx({ weaponId: "laserbeamer" })).map((cue) => cue.name)).toEqual(["beam-overheat"]);
+  });
+
+  it("the flame and ice guns refill from a tank, not a magazine", () => {
+    for (const weaponId of ["flamethrower", "mrfreeze"]) {
+      expect(cuesFor({ type: "reload", player: 0 }, ctx({ weaponId })).map((cue) => cue.name), weaponId).toEqual(["tank-refill"]);
+    }
+  });
+
+  it("let one shot sound through per beat while the trigger is held, and every shot of any other gun", () => {
+    const gate = new StreamGate();
+    const heard = [0, 0.03, 0.06, 0.09, 0.12, 0.15, 0.18, 0.21].filter((time) => gate.allows("laserbeamer", time));
+    expect(heard).toEqual([0, 0.12]);
+    const other = new StreamGate();
+    expect([0, 0.01, 0.02].every((time) => other.allows("pistol", time))).toBe(true);
   });
 });
 

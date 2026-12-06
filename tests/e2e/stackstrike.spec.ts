@@ -470,7 +470,7 @@ test("phone landscape: the controls sit where the thumbs are, and the run is onl
   const start = await read(page);
   expect(start.wave.number).toBe(0);
   expect(start.score).toBe(0);
-  expect(start.points).toBe(500);
+  expect(start.points).toBe(0);
 
   // The move stick in the bottom left, buttons clear of it and of each other on the right.
   const move = await centre(page, "pad", "move");

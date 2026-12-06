@@ -362,6 +362,8 @@ export interface StackAcresWorldProps {
   onStaffTap: (name: string, at: TapPoint) => void;
   /** The farm owns a tractor, so one is parked by the barn to climb onto. */
   tractorOwned: boolean;
+  /** The last supply bus left short, so the town's shelves are bare. */
+  shelvesBare: boolean;
   /** Earl, the hired hand, works this farm, so he is on the Homestead. */
   handHired: boolean;
   /** The Greenhouse is built, so it stands on its stone footing. */
@@ -401,6 +403,8 @@ export interface StackAcresWorldProps {
   onSeedSellerTap: () => void;
   /** A finger landed on one of the City's buyers (lib/stackacres/town-buyers.ts). */
   onTownBuyerTap: (buyer: TownBuyerId) => void;
+  /** A finger landed on the supply bus while it is parked at the market square. */
+  onSupplyBusTap: () => void;
   /** A finger landed on the signpost, the Town Board's entryway now that
    *  the places list is gone. */
   onSignpostTap: () => void;

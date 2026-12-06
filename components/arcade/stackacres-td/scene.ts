@@ -154,13 +154,17 @@ import { PeopleLife, greeting } from "./people-life";
 import { NpcWalkers, keepsRoutine } from "./npc-walkers";
 import { GatePointers, type GateTarget } from "./gate-pointers";
 import { SpeechBubbles } from "./npc-speech";
+import { TownChoices } from "./town-choices";
+import { BUS_FACE, BUS_FRONT, SupplyBusRig } from "./supply-bus-rig";
+import { busPhaseAt } from "@/lib/stackacres/supply-bus";
+import type { Ask } from "@/lib/stackacres-td/town-talk";
 import { WorksiteCrew } from "./worksite-crew";
 import { setAmbienceRoom } from "@/lib/audio/stackacres-ambience";
 import { roomOf } from "@/lib/stackacres/ambience-plan";
 import { StoreAnnouncer } from "@/lib/stackacres-td/store-announcements";
 import { EMPIRE_BUILDINGS, buildingTiles, doorTile, type PlacedEmpireBuilding, type Tile } from "@/lib/stackacres/empire-buildings";
 import type { BuildGhost, GroceryGhost, GroceryScene } from "../stackacres/world-contract";
-import { WORKSITE_TUNING, Worksite, marketLayout, type MarketArea, type WorksiteEvent } from "@/lib/stackacres-td/worksite";
+import { WORKSITE_TUNING, bareShelves, Worksite, marketLayout, type MarketArea, type WorksiteEvent } from "@/lib/stackacres-td/worksite";
 import { STAFF_SPRITES, STORE_SHOPPERS, STORE_STAFF, staffAtPosts } from "@/lib/stackacres-td/store-cast";
 import { SEED_SELLER } from "@/lib/stackacres/seed-seller";
 import { townBuyerOfNpc, type TownBuyerId } from "@/lib/stackacres/town-buyers";
@@ -288,6 +292,11 @@ const PA_CHECK_MS = 1000;
 const PA_GAP_MS = [45_000, 100_000] as const;
 /** The first general announcement of a visit comes this long after walking in (ms). */
 const PA_FIRST_MS = [20_000, 45_000] as const;
+/** How long the grocery is run unseen before the farmer walks in (ms of shop time, a little under three game hours). */
+const GROCERY_SETTLE_MS = 90_000;
+/** The chat choices close when the farmer is this far (map px) from the person, or after this long unused. */
+const CHOICES_REACH = 90;
+const CHOICES_IDLE_MS = 12_000;
 /** The words come this long after the chime starts. */
 const PA_WORDS_AFTER_MS = 1100;
 /** Scanner beeps are at least this far apart (ms). */
@@ -498,6 +507,8 @@ export interface TopdownCallbacks {
   onBarnTap: () => void;
   onSeedSellerTap: () => void;
   onTownBuyerTap: (buyer: TownBuyerId) => void;
+  /** A finger landed on the supply bus while it is parked at the market square. */
+  onSupplyBusTap: () => void;
   onSignpostTap: () => void;
   onWorkshopTap: () => void;
   onWellTap: (at: TapPoint) => void;
@@ -734,6 +745,12 @@ export class TopdownScene extends Phaser.Scene {
   private people!: PeopleLife;
   private walkers!: NpcWalkers;
   private speech!: SpeechBubbles;
+  private choices!: TownChoices;
+  private busRig!: SupplyBusRig;
+  /** The town is short of stock because the last bus left short: bare shelves in the grocery. */
+  private shelvesBare = false;
+  /** When the farmer last picked a choice, or the choices opened: they go if he doesn't say more. */
+  private choicesAt = 0;
   /** Arrows on the view's edge toward the gates he has not been through yet. */
   private gates!: GatePointers;
   /** A dev preview of hired hands working a farm and store (startWorksiteDemo), or null. */
@@ -892,8 +909,11 @@ export class TopdownScene extends Phaser.Scene {
     this.people = new PeopleLife(this, (object) => this.keep(object), STANDING);
     this.walkers = new NpcWalkers(new Map<string, AreaSpecForRoutines>(this.specs), STANDING);
     this.walkers.setHourLength(STACKACRES_HOUR_MS);
+    this.walkers.shelvesBare = this.shelvesBare;
     this.speech = new SpeechBubbles(this.host, (p) => this.mapToCss(p));
+    this.choices = new TownChoices(this.host, (p) => this.mapToCss(p));
     this.tractor = new TractorRig(this, (object) => this.keep(object));
+    this.busRig = new SupplyBusRig(this, (object) => this.keep(object));
     // Drawn by enterArea below, once there is an area to draw it in.
     this.tractor.setOwned(this.tractorOwned, "");
     this.hand = new HandRig(this, (object) => this.keep(object));
@@ -906,6 +926,7 @@ export class TopdownScene extends Phaser.Scene {
     );
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.speech.clear();
+      this.choices.close();
       this.gates.clear();
     });
     this.drops = new ChunkDrops(
@@ -985,6 +1006,8 @@ export class TopdownScene extends Phaser.Scene {
       },
     );
     this.speech.update(time);
+    this.updateTownChoices(time);
+    this.updateSupplyBus();
     this.updateGatePointers();
     // A cast holds its poses as still frames (the rod out, a fish held up), so
     // it counts as busy: the idle fidget would otherwise take him over mid-cast.
@@ -1309,6 +1332,7 @@ export class TopdownScene extends Phaser.Scene {
     this.npcSprites.clear();
     this.walkers.clear();
     this.speech.clear();
+    this.choices.close();
     this.gates.clear();
     // Having been through a gate is all the pointer to it was for.
     if (name === "city" || name === "empire") this.gates.markSeen(name);
@@ -1671,6 +1695,8 @@ export class TopdownScene extends Phaser.Scene {
         }
       }
     }
+    // The supply bus blocks the squares under its wheels while it stands at the market.
+    for (const t of this.busRig?.tiles(this.area.tile) ?? []) blocked.add(tileKey(t.tx, t.ty));
     // A fence piece stands on its square like anything else built there, and so does a dog.
     if (this.areaName === "homestead") {
       for (const piece of this.fences) blocked.add(tileKey(piece.tx, piece.ty));
@@ -2372,6 +2398,7 @@ export class TopdownScene extends Phaser.Scene {
       const trades = name === SEED_SELLER || townBuyerOfNpc(name) !== null;
       if (box.contains(map.x, map.y)) consider({ kind: "npc", name, anchor: { x: node.sprite.x, y: node.sprite.y + 10 }, face: { x: node.sprite.x, y: node.sprite.y } }, node.sprite.depth + (trades ? 1000 : 0));
     }
+    if (this.busRig.hit(map)) return { kind: "tag", tag: "supply-bus", anchor: BUS_FRONT, face: BUS_FACE };
     if (this.tractor.hit(map)) {
       const { anchor, face } = this.tractor.approach();
       consider({ kind: "tag", tag: "tractor", anchor: this.tractor.driving ? { ...this.pos } : anchor, face: this.tractor.driving ? null : face }, this.tractor.position.y);
@@ -2985,14 +3012,17 @@ export class TopdownScene extends Phaser.Scene {
       if (target.name === "ray") cb.onRayTap(at);
       else if (target.name === SEED_SELLER) cb.onSeedSellerTap();
       else if (townBuyerOfNpc(target.name)) cb.onTownBuyerTap(townBuyerOfNpc(target.name) as TownBuyerId);
-      // The rest of the City's townsfolk only turn to look at the farmer (talkTo above).
       else if (isTravelerId(target.name)) cb.onTravelerTap(target.name, at);
+      // The rest of the City's townsfolk turn to look, and he can chat or ask what's new.
+      else this.openTownChoices(target.name);
       return;
     }
     if (target.kind !== "tag") return;
     const at = this.mapToCss({ x: target.anchor.x, y: target.anchor.y - 16 });
     const [kind, detail] = target.tag.split(":") as [string, string | undefined];
     switch (kind) {
+      case "supply-bus":
+        return cb.onSupplyBusTap();
       case "barn":
         return cb.onBarnTap();
       case "signpost":
@@ -4545,12 +4575,16 @@ export class TopdownScene extends Phaser.Scene {
     this.stopWorksiteDemo();
     const layout = marketLayout(this.area as unknown as MarketArea);
     const startHour = this.daylight.hour();
+    // The shop has been running before the farmer walks in: it is settled unseen for this long first, so the
+    // shoppers who would be in at this hour already are. The site's clock is shifted so it ends on `startHour`.
+    const head = GROCERY_SETTLE_MS;
     const site = new Worksite(layout, (from, to, avoid) => gridRouter(this.grid)(from, to, avoid), {
       seed,
       customerSprites: STORE_SHOPPERS,
+      tuning: this.shelvesBare ? bareShelves(WORKSITE_TUNING) : WORKSITE_TUNING,
       // The store keeps the farm clock's hours, rushes and all: the hour it opened on, carried forward by
       // site time, so the site itself never reads the wall clock.
-      hourAt: (now) => (startHour + now / STACKACRES_HOUR_MS) % 24,
+      hourAt: (now) => (startHour + (now - head) / STACKACRES_HOUR_MS + 24) % 24,
       // Not the whole crew all day: a few open, more come in for the rushes, one closes up (shifts.ts).
       shifts: true,
     });
@@ -4558,6 +4592,7 @@ export class TopdownScene extends Phaser.Scene {
     for (const { name, job, post, profile } of staffAtPosts(names, layout.tills.length, layout.counters.length)) {
       site.hire(name, job, name, post, profile);
     }
+    site.settle(head);
     this.worksite = new WorksiteCrew(this, site, this.area.tile, STANDING, (events) => this.onStoreEvents(events));
     // A fresh visit: nothing left over from the last, and the first announcement a little after walking in.
     this.paDelivered = false;
@@ -4565,7 +4600,52 @@ export class TopdownScene extends Phaser.Scene {
     return true;
   }
 
+  /** Two things to say to someone who has stopped: small talk, or what's going on. Hung under them. */
+  private openTownChoices(name: string): void {
+    const node = this.npcSprites.get(name);
+    if (!node) return;
+    const anchor = () => (node.sprite.visible ? { x: node.sprite.x, y: node.sprite.y } : null);
+    const ask = (kind: Ask) => () => {
+      const answer = this.walkers.answerFarmer(name, kind);
+      this.choicesAt = this.time.now;
+      if (!answer) {
+        this.choices.close();
+        return;
+      }
+      this.speech.say(name, "farmer", answer.text, 2200 + answer.text.length * 55, this.time.now, anchor);
+      if (answer.done) this.choices.close();
+    };
+    this.choicesAt = this.time.now;
+    this.choices.open(name, anchor, [
+      { label: "Chat", onPick: ask("chat") },
+      { label: "What's new?", onPick: ask("news") },
+    ]);
+  }
+
+  /** The supply bus at the market square: drawn from the farm clock, and the walk grid follows it in and out. */
+  private updateSupplyBus(): void {
+    const phase = busPhaseAt(this.routineDay(), this.routineHour());
+    if (this.busRig.update(this.areaName === "city", phase.kind === "here", this.routineHour())) this.applyGates();
+  }
+
+  /** Tells the world whether the town's shelves are bare (the last bus left short). Takes effect the next time the grocery opens. */
+  setShelvesBare(bare: boolean): void {
+    this.shelvesBare = bare;
+    if (this.walkers) this.walkers.shelvesBare = bare;
+  }
+
+  /** The choices follow their person, and go when the farmer walks off or leaves them hanging. */
+  private updateTownChoices(time: number): void {
+    const who = this.choices.name;
+    if (!who) return;
+    const node = this.npcSprites.get(who);
+    const gone = !node || Math.hypot(node.sprite.x - this.pos.x, node.sprite.y - this.pos.y) > CHOICES_REACH;
+    if (gone || time - this.choicesAt > CHOICES_IDLE_MS) this.choices.close();
+    else this.choices.update();
+  }
+
   /** The shop's speaker: announcements for what is happening in the shop, and the real hours. */
+  private groceryVisits = 0;
   private readonly storePa = new StoreAnnouncer(() => Math.random(), { opens: WORKSITE_TUNING.opens, closes: WORKSITE_TUNING.closes });
   private paNextAt = 0;
   private paCheckedAt = 0;
@@ -4620,7 +4700,9 @@ export class TopdownScene extends Phaser.Scene {
 
   /** Opens the grocery for the day: its staff come on and the shoppers start coming in. */
   private openGrocery(): void {
-    this.startWorksiteDemo(this.routineDay() + 1);
+    // Each visit is its own: the day and how many times the farmer has come in, so the faces and their order differ.
+    this.groceryVisits += 1;
+    this.startWorksiteDemo(this.routineDay() * 1000 + this.groceryVisits);
   }
 
   /**

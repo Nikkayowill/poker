@@ -40,6 +40,14 @@ export interface WorksiteTuning extends StoreTuning {
   restMs: number;
 }
 
+/**
+ * The same shop when the last supply bus left short: the displays open a quarter full and the one delivery that
+ * does come is a trickle, so people reach for shelves that are empty and some walk out. The next full bus ends it.
+ */
+export function bareShelves(tuning: WorksiteTuning): WorksiteTuning {
+  return { ...tuning, openStock: 0.25, delivery: 40, deliveries: [13] };
+}
+
 export const WORKSITE_TUNING: WorksiteTuning = {
   msPerTile: 300,
   restMs: 20_000,
@@ -345,6 +353,11 @@ export class Worksite {
     }
     const sorted = (set: Set<number>) => [...set].sort((a, b) => a - b);
     return { till: sorted(till), produce: sorted(produce) };
+  }
+
+  /** Run the site on unseen for `ms`, so it is already mid-day when it is first looked at. Nothing is reported. */
+  settle(ms: number, stepMs = 50): void {
+    for (let elapsed = 0; elapsed < ms; elapsed += stepMs) this.step(stepMs);
   }
 
   /** Move the site on by `dt` ms. Returns what happened, oldest first. */

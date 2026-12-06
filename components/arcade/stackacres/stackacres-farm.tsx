@@ -217,6 +217,8 @@ import { SEED_SELLER_NAME } from "@/lib/stackacres/seed-seller";
 import type { TownBuyerId } from "@/lib/stackacres/town-buyers";
 import type { StackAcresShipment } from "@/lib/stackacres/sale-barn";
 import { TownBuyerSheet } from "./town-buyer-sheet";
+import { SupplyBusSheet } from "./supply-bus-sheet";
+import { busHasLeft, busPhaseAt, type StackAcresSupplyBusView } from "@/lib/stackacres/supply-bus";
 import { chapterFinishedBy, chapterViews, currentChapter, type Chapter } from "@/lib/stackacres/chapters";
 import { StackAcresChapterCard } from "./stackacres-chapters";
 import { StackAcresJournalChip, StackAcresJournalSheet } from "./stackacres-journal";
@@ -670,6 +672,8 @@ interface StackAcresResponse {
    *  for the same reason `story` above is: a bundle that predates the
    *  feature shows no board rather than an empty one. */
   farmBoard?: FarmBoardView;
+  /** The supply bus, straight off `StackAcresView.supplyBus`. Null when the server could not read it. */
+  supplyBus?: StackAcresSupplyBusView | null;
   /** Set only by a `story-meet`/`story-turn-in` response; every other
    *  action's answer leaves this undefined. `story` above already carries
    *  the resulting standing -- this is only what THIS call just did, so the
@@ -927,10 +931,15 @@ export function StackAcresFarm() {
   const serverNowMs = useCallback(() => Date.now() + clockRef.current.skewMs, []);
   /** The hour the HUD clock shows, re-read every couple of seconds. */
   const [clockHour, setClockHour] = useState(() => gameHourAt(Date.now(), 0));
+  /** The farm's day number, re-read with the hour: the supply bus's calendar needs both. */
+  const [clockDay, setClockDay] = useState(() => gameDayAt(Date.now(), 0));
   useEffect(() => {
-    const timer = window.setInterval(() => setClockHour(gameHourNow()), 2000);
+    const timer = window.setInterval(() => {
+      setClockHour(gameHourNow());
+      setClockDay(gameDayNow());
+    }, 2000);
     return () => window.clearInterval(timer);
-  }, [gameHourNow]);
+  }, [gameHourNow, gameDayNow]);
   /** The bed's "Go to sleep?" card, where the bed was tapped, or null. */
   const [sleepDialog, setSleepDialog] = useState<TapPoint | null>(null);
   /** The map's own box, so a drag tool can be kept inside it. */
@@ -1013,6 +1022,9 @@ export function StackAcresFarm() {
    * is no local reducer to keep in step.
    */
   const [farmBoard, setFarmBoard] = useState<FarmBoardView | null>(null);
+  /** The supply bus the town is waiting on (lib/stackacres/supply-bus.ts), and whether its sheet is open. */
+  const [supplyBus, setSupplyBus] = useState<StackAcresSupplyBusView | null>(null);
+  const [busOpen, setBusOpen] = useState(false);
   /**
    * Land the player may work, and what keeping it costs today.
    *
@@ -1842,6 +1854,7 @@ export function StackAcresFarm() {
     }
     if (data.story) setStoryView(data.story);
     if (data.farmBoard) setFarmBoard(data.farmBoard);
+    if (data.supplyBus !== undefined) setSupplyBus(data.supplyBus);
   }, [acceptRevision, layFarm, gameHourNow]);
 
   /**
@@ -3261,6 +3274,12 @@ export function StackAcresFarm() {
     setTownBuyer(buyer);
   }, []);
 
+  /** A finger landed on the supply bus at the market square. Nothing goes to the server until something is loaded. */
+  const onWorldSupplyBusTap = useCallback(() => {
+    panelSound();
+    setBusOpen(true);
+  }, []);
+
   /** A finger landed on the signpost, the Town Board's entryway now that
    *  the places list is gone. Same shape as `onWorldBarnTap`. */
   const onWorldSignpostTap = useCallback(() => {
@@ -3988,6 +4007,31 @@ export function StackAcresFarm() {
    * has already moved off dry is off the "gone dry" line at the same instant
    * the bed on screen darkens. Nothing here is fetched and nothing is stored.
    */
+  /**
+   * A bus that has left is sent off by asking the server once. The server pays what was loaded (and the bonus on
+   * a full one) the one time; the guard here only stops this browser asking again for the same bus.
+   */
+  const busSentFor = useRef<number | null>(null);
+  useEffect(() => {
+    if (!supplyBus || !hasStarted) return;
+    const left = supplyBus.unsettled || busHasLeft(supplyBus.cycle, clockDay, clockHour);
+    if (!left || busSentFor.current === supplyBus.cycle) return;
+    busSentFor.current = supplyBus.cycle;
+    void act({ action: "settle-supply-bus" });
+  }, [supplyBus, hasStarted, clockHour, clockDay, act]);
+  /** And says how it went, once, when a bus that was waiting has been sent off. */
+  const busWasUnsettled = useRef(false);
+  useEffect(() => {
+    if (!supplyBus) return;
+    if (busWasUnsettled.current && !supplyBus.unsettled && supplyBus.last) {
+      const { status, paid } = supplyBus.last;
+      setLastCollect({
+        text: status === "full" ? `The bus left full. ${paid.toLocaleString()} Gold.` : `The bus left short: ${paid.toLocaleString()} Gold. The town's shelves will run bare.`,
+        nonce: Date.now(),
+      });
+    }
+    busWasUnsettled.current = supplyBus.unsettled;
+  }, [supplyBus]);
   const journalInput = useMemo<JournalInput>(
     () => ({
       gold,
@@ -4008,6 +4052,7 @@ export function StackAcresFarm() {
       water,
       nowMs,
       acrePrice: acres.price,
+      bus: supplyBus ? { view: supplyBus, phase: busPhaseAt(clockDay, clockHour), hour: clockHour } : null,
     }),
     [
       gold,
@@ -4028,6 +4073,9 @@ export function StackAcresFarm() {
       water,
       nowMs,
       acres.price,
+      supplyBus,
+      clockDay,
+      clockHour,
     ],
   );
 
@@ -4527,6 +4575,8 @@ export function StackAcresFarm() {
               onBarnTap={onWorldBarnTap}
               onSeedSellerTap={onWorldSeedSellerTap}
               onTownBuyerTap={onWorldTownBuyerTap}
+              onSupplyBusTap={onWorldSupplyBusTap}
+              shelvesBare={supplyBus?.bareShelves ?? false}
               onSignpostTap={onWorldSignpostTap}
               onWorkshopTap={onWorldWorkshopTap}
               onWellTap={onWorldWellTap}
@@ -4770,6 +4820,22 @@ export function StackAcresFarm() {
               ? { units: liveUnits, capacity, hasBarn, gold, onBuyFeeder, onShip: onShipLivestock }
               : undefined
           }
+        />
+      )}
+
+      {busOpen && supplyBus && (
+        <SupplyBusSheet
+          bus={supplyBus}
+          hour={clockHour}
+          isPending={isPending}
+          onLoad={(item, quantity) => {
+            sellSound();
+            void act({ action: "load-supply-bus", item, quantity });
+          }}
+          onClose={() => {
+            panelSound();
+            setBusOpen(false);
+          }}
         />
       )}
 

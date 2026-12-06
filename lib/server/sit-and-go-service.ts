@@ -25,7 +25,7 @@ import {
   claimSitAndGoSeat,
   createSitAndGoTableRow,
   dealSitAndGoTable,
-  getActiveSitAndGoTableFor,
+  getActiveSitAndGoTablesFor,
   getOpenSitAndGoTables,
   getSeatCountsForSitAndGoTables,
   getSitAndGoSeats,
@@ -157,14 +157,15 @@ async function isEliminatedFrom(table: StoredSitAndGoTable, profileId: string): 
 }
 
 /**
- * The caller's live registration, treating an already-eliminated seat as no
- * registration at all. The one thing every `getActiveSitAndGoTableFor` call
- * site actually wants -- see isEliminatedFrom above.
+ * The caller's newest live registration, skipping any already-eliminated
+ * seats -- see isEliminatedFrom above.
  */
 async function activeRegistrationFor(profileId: string): Promise<StoredSitAndGoTable | null> {
-  const table = await getActiveSitAndGoTableFor(profileId);
-  if (!table) return null;
-  return (await isEliminatedFrom(table, profileId)) ? null : table;
+  const tables = await getActiveSitAndGoTablesFor(profileId);
+  for (const table of tables) {
+    if (!(await isEliminatedFrom(table, profileId))) return table;
+  }
+  return null;
 }
 
 /**

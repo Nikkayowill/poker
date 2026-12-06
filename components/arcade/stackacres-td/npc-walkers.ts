@@ -2,7 +2,7 @@ import Phaser from "phaser";
 import type { Grid, Point } from "@/lib/stackacres-td/movement";
 import { Mind, NOTICE_REACH, GREET_REACH, pickChat, facingToward, type Other } from "@/lib/stackacres-td/npc-mind";
 import { composeChat, talkers, type Chat, type Topic } from "@/lib/stackacres-td/npc-talk";
-import { TownTalk, type Moment, type Nearby } from "@/lib/stackacres-td/town-talk";
+import { TownTalk, type Ask, type Moment, type Nearby } from "@/lib/stackacres-td/town-talk";
 import {
   areaMapOf,
   daySeed,
@@ -100,6 +100,8 @@ export class NpcWalkers {
   private passing: { lines: { who: string; partner: string; text: string; at: number }[]; started: number; said: number }[] = [];
   private lastDay = 0;
   private lastHour = 12;
+  /** Who was on the map and where on the last frame, for who is about when someone is asked for news. */
+  private lastShown: { name: string; x: number; y: number; doing: string }[] = [];
 
   private setDay(day: number): void {
     if (this.mindDay === day) return;
@@ -127,6 +129,17 @@ export class NpcWalkers {
     return this.townTalk.toFarmer(name, this.momentFor(name, [], true));
   }
 
+  /** What someone answers when the farmer stops them and picks a choice (town-talk.ts), or null at night. */
+  answerFarmer(name: string, ask: Ask): { text: string; done: boolean } | null {
+    const me = this.lastShown.find((p) => p.name === name);
+    const nearby: Nearby[] = me
+      ? this.lastShown
+          .filter((p) => p.name !== name && Math.hypot(p.x - me.x, p.y - me.y) < NEARBY_REACH)
+          .map((p) => ({ name: p.name, doing: p.doing, place: this.placeOf(p.name, this.lastDay, this.lastHour) }))
+      : [];
+    return this.townTalk.answer(name, ask, this.momentFor(name, nearby, true));
+  }
+
   private momentFor(name: string, nearby: Nearby[], farmerNear: boolean, partner?: string): Moment {
     return {
       hour: this.lastHour,
@@ -135,8 +148,12 @@ export class NpcWalkers {
       nearby,
       farmerNear,
       metToday: partner ? this.townTalk.metTimes(name, partner) : 0,
+      shelvesBare: this.shelvesBare,
     };
   }
+
+  /** The last supply bus left short, so the town grumbles about it. */
+  shelvesBare = false;
 
   constructor(
     private readonly specs: Map<string, AreaSpecForRoutines>,
@@ -377,6 +394,7 @@ export class NpcWalkers {
       }
     }
 
+    this.lastShown = shown.map(({ name, x, y, doing }) => ({ name, x, y, doing }));
     if (!reducedMotion && !night && now >= this.nextChatCheck) {
       this.nextChatCheck = now + CHAT_CHECK_MS;
       const chat = pickChat(shown, now, this.lastTalked, this.socialRandom, (p) => this.open(area, p));

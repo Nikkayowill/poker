@@ -135,6 +135,8 @@ export interface StoreTuning {
   closes: number;
   /** How much busier the lunch and dinner rushes are: people come in (1 + this) times as often at the peak. */
   rushLift: number;
+  /** The share of each display that is stocked at opening; left out, full. A short supply bus sets this low. */
+  openStock?: number;
 }
 
 export type Mood = "calm" | "impatient" | "cross";
@@ -231,7 +233,7 @@ export class GroceryMarket {
   ) {
     this.displays = layout.displays.map((d) => {
       const cap = d.spots.length * tuning.perSpot;
-      return { layout: d, stock: cap, cap };
+      return { layout: d, stock: Math.round(cap * (tuning.openStock ?? 1)), cap };
     });
     this.stockroom = tuning.delivery;
     const queue = (stations: Station[], shared: Spot[]) => ({

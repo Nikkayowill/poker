@@ -92,6 +92,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
     groceryGhost,
     rodHeld,
     tractorOwned,
+    shelvesBare,
     handHired,
     greenhouseBuilt,
     api,
@@ -184,6 +185,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
           onBarnTap: () => p().onBarnTap(),
           onSeedSellerTap: () => p().onSeedSellerTap(),
           onTownBuyerTap: (buyer) => p().onTownBuyerTap(buyer),
+          onSupplyBusTap: () => p().onSupplyBusTap(),
           onSignpostTap: () => p().onSignpostTap(),
           onWorkshopTap: () => p().onWorkshopTap(),
           onWellTap: (at) => p().onWellTap(at),
@@ -263,6 +265,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
       scene.setGroceryGhost(now.groceryGhost);
       scene.setRodHeld(p().rodHeld);
       scene.setTractorOwned(p().tractorOwned);
+      scene.setShelvesBare(p().shelvesBare);
       scene.setHandHired(p().handHired);
       scene.setGreenhouseBuilt(p().greenhouseBuilt);
       scene.setClockSource(() => p().clockHour());
@@ -499,6 +502,9 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
   useEffect(() => {
     sceneRef.current?.setTractorOwned(tractorOwned);
   }, [tractorOwned]);
+  useEffect(() => {
+    sceneRef.current?.setShelvesBare(shelvesBare);
+  }, [shelvesBare]);
   useEffect(() => {
     sceneRef.current?.setHandHired(handHired);
   }, [handHired]);

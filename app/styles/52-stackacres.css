@@ -4726,6 +4726,27 @@
 .sa-journal-board > li.is-done .sa-journal-board-pay { color: var(--sa-ink); }
 /* The one tap on the board. Deliberately the only button inside the
    Journal: everything else in this sheet is a readout. */
+/* The Journal's tabs and the town order. One section on screen at a time, so the sheet stays short at phone
+   landscape; only the chapter the farm is on is open. */
+.sa-journal-tabs { display: flex; gap: 6px; }
+.sa-journal-tab {
+  position: relative; flex: 1; padding: 6px 8px; font: inherit; font-size: 12px; font-weight: 800; letter-spacing: 0.04em;
+  color: var(--sa-ink-soft); background: transparent; border: 2px solid var(--sa-trim-2); border-radius: 8px; cursor: pointer;
+}
+.sa-journal-tab.is-on { color: var(--sa-ink); background: var(--sa-paint-fill-ctl); border-color: var(--sa-ink); }
+.sa-journal-tab-dot { position: absolute; top: 3px; right: 5px; width: 8px; height: 8px; border-radius: 50%; background: var(--sa-sprout-3); }
+.sa-journal-panel { display: grid; gap: 12px; }
+.sa-journal-order {
+  display: grid; gap: 4px; padding: 10px 12px; border: 2px solid var(--sa-ink); border-radius: 10px; background: var(--sa-paint-fill-ctl);
+}
+.sa-journal-order.is-done { opacity: 0.8; }
+.sa-journal-order-kicker { font-size: 10px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--sa-ink-soft); }
+.sa-journal-order-label { font-size: 15px; line-height: 1.25; }
+.sa-journal-order-lines { display: grid; gap: 1px; margin: 0; padding: 0; list-style: none; font-size: 12px; font-variant-numeric: tabular-nums; }
+.sa-journal-order-lines > li.is-met { color: var(--sa-ink-soft); }
+.sa-goals-list details > summary { cursor: pointer; list-style: none; }
+.sa-goals-list details > summary::-webkit-details-marker { display: none; }
+.sa-goals-list details:not([open]) > summary h4 { font-weight: 600; }
 .sa-journal-board-claim {
   margin-top: 4px;
   padding: 3px 10px;
@@ -4776,6 +4797,9 @@
   .sa-journal { padding: 2px 20px 16px; }
   .sa-journal-now img { width: 40px; height: 40px; }
   .sa-journal-now { grid-template-columns: 40px 1fr; }
+  .sa-journal-modal .profile-modal-header { padding: 8px 16px; }
+  .sa-journal-modal .profile-modal-header h2 { font-size: 18px; }
+  .sa-journal-now-line { font-size: 13px; }
 }
 
 @media (max-height: 520px) {

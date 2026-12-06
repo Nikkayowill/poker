@@ -27,7 +27,7 @@ export const MEDALS: readonly Medal[] = [
   { id: "perks", name: "Fully Loaded", blurb: "Own every perk at once", earned: (s) => s.player.perks.length >= 3 },
   { id: "reader", name: "Bookworm", blurb: "Read every note", earned: (s) => (s.arena.logs?.length ?? 0) > 0 && s.logs.length >= (s.arena.logs?.length ?? 0) },
   { id: "fuses", name: "Lights On", blurb: "Run the generator", earned: (s) => s.power && s.arena.egg !== undefined },
-  { id: "escape", name: "Got Out", blurb: "Leave the valley on the bus", earned: (s) => s.status === "won" },
+  { id: "escape", name: "Got Out", blurb: "Leave the valley on the bus", earned: (s) => s.status === "won" || (s.arena.chapter ?? 1) > 1 },
 ];
 
 const BY_ID = new Map(MEDALS.map((medal) => [medal.id, medal]));

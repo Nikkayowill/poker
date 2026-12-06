@@ -438,6 +438,8 @@ export interface Arena {
   /** Fence pieces along the edge of the clearing. They only draw: the wall of forest is what blocks. */
   fencePieces?: { x: number; y: number; angle: number }[];
   playerSpawn: Vec;
+  /** 2 for the Town Square, which the bus takes you to. Left out on the farm. */
+  chapter?: number;
 }
 
 /**
@@ -651,6 +653,8 @@ export type SimEvent =
   | { type: "slam"; pos: Vec; radius: number }
   | { type: "bossdown"; pos: Vec; title: string; last: boolean }
   | { type: "won" }
+  /** The bus has taken the player to the Town Square. */
+  | { type: "town" }
   | { type: "denied"; pos: Vec; reason?: "points" | "power" | "fuses" }
   | { type: "maxammo" }
   | { type: "carpenter" }

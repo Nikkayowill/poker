@@ -3,6 +3,7 @@ import { ARENA, BARRELS, BARRICADE, BOSS, ENEMIES, GRENADES, HORDE, LOCKDOWN, ME
 import { activeBarricades, biteWindup, boardsAt, collectedLogs, createState, currentWeapon, heldWeapon, interactionFor, NO_INPUT, roomOpen, step, STEP_SECONDS } from "./sim";
 import type { Arena, EnemyState, PlayerInput, SimEvent, SimState } from "./types";
 import { lineOfSight } from "./geometry";
+import { TOWN_ARENA } from "./town";
 import { isHoundRound, roundHealth, roundSize } from "./waves";
 
 /** A bare field with one spawn in the corner, so a scenario is about the rules and not the map. */
@@ -1789,20 +1790,30 @@ describe("the Foreman and the bus", () => {
       expect(interactionFor(state)).toMatchObject({ kind: "exit", cost: 0, affordable: true });
     });
 
-    it("ends the run as a win when the player takes the bus, and nothing moves after", () => {
+    it("takes the player to the Town Square on the bus and the run goes on there", () => {
       const state = fresh();
       const boss = risen(state);
       calm(boss);
       killIt(state, boss);
+      state.points = 1234;
+      state.wave.number = 9;
+      state.player.perks = ["tap"];
       state.player.pos = { x: 150, y: 850 };
       step(state, press);
-      expect(state.status).toBe("won");
-      expect(state.events.some((event) => event.type === "won")).toBe(true);
-      expect(state.endedAt).toBe(state.time);
-      const time = state.time;
-      run(state, 2, press);
-      expect(state.time).toBe(time);
-      expect(state.status).toBe("won");
+      expect(state.status).toBe("playing");
+      expect(state.events.some((event) => event.type === "town")).toBe(true);
+      expect(state.arena).toBe(TOWN_ARENA);
+      expect(state.player.pos).toEqual(TOWN_ARENA.playerSpawn);
+      // What the player earned comes along; the farm's zombies and pickups do not.
+      expect(state.points).toBe(1234);
+      expect(state.wave.number).toBe(9);
+      expect(state.player.perks).toEqual(["tap"]);
+      expect(state.enemies).toHaveLength(0);
+      // The next round is the one after, and it starts after the usual break.
+      expect(state.wave.breakLeft).toBeGreaterThan(0);
+      run(state, HORDE.breakSeconds + 1);
+      expect(state.wave.number).toBe(10);
+      expect(state.enemies.length).toBeGreaterThan(0);
     });
 
     it("lets the player walk away from the bus and keep playing", () => {
@@ -1824,7 +1835,7 @@ describe("the Foreman and the bus", () => {
     expect(state.egg.stage).toBe("done");
     state.player.pos = { x: 150, y: 850 };
     step(state, press);
-    expect(state.status).toBe("won");
+    expect(state.arena).toBe(TOWN_ARENA);
   });
 
   it("does not offer the bus before the lockdown is over", () => {

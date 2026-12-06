@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { applyRun, loadProgress, NEW_PROGRESS, saveProgress } from "./progress";
+import { applyRun, loadProgress, NEW_PROGRESS, recordEscape, saveProgress } from "./progress";
 import { createState } from "./sim";
+import { TOWN_ARENA } from "./town";
 import type { SimState } from "./types";
 
 function finished(over: { wave?: number; score?: number } = {}): SimState {
@@ -54,6 +55,16 @@ describe("a run that ended on the bus", () => {
     const out = applyRun(NEW_PROGRESS, won);
     expect(out.progress.escapes).toBe(1);
     expect(applyRun(out.progress, finished()).progress.escapes).toBe(1);
+  });
+});
+
+describe("reaching the town", () => {
+  it("counts an escape when the bus arrives, and the run that ends there does not count it twice", () => {
+    const arrived = recordEscape(NEW_PROGRESS);
+    expect(arrived.escapes).toBe(1);
+    const town = finished({ wave: 14, score: 9000 });
+    town.arena = TOWN_ARENA;
+    expect(applyRun(arrived, town).progress.escapes).toBe(1);
   });
 });
 

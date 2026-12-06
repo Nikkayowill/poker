@@ -16,6 +16,7 @@ interface Point {
 interface Handle {
   state: () => {
     status: string;
+    arena: { chapter?: number };
     time: number;
     pickups: { id: number; kind: string; pos: Point; left: number }[];
     wave: { number: number; queue: string[]; breakLeft: number };
@@ -340,7 +341,7 @@ test("desktop: a note can be read, fuses picked up, and a full generator starts 
   await expect.poll(async () => (await read(page)).egg.stage, { timeout: 20_000 }).toBe("lockdown");
 });
 
-test("desktop: the Foreman rises after the lockdown, and once it is down the bus ends the run as a win", async ({ page }) => {
+test("desktop: the Foreman rises after the lockdown, and once it is down the bus takes you to the Town Square", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.setViewportSize({ width: 1280, height: 720 });
@@ -393,14 +394,24 @@ test("desktop: the Foreman rises after the lockdown, and once it is down the bus
   });
   await expect.poll(async () => (await interaction())?.kind, { timeout: 20_000 }).toBe("exit");
   await page.keyboard.press("e");
-  await expect.poll(async () => (await read(page)).status, { timeout: 20_000 }).toBe("won");
-  expect(await page.evaluate(() => JSON.parse(window.localStorage.getItem("stackstrike:progress") ?? "{}").escapes)).toBe(1);
+  // The run goes on in the town: still playing, and the round count carries on.
+  await expect.poll(async () => (await read(page)).arena.chapter, { timeout: 30_000 }).toBe(2);
+  expect((await read(page)).status).toBe("playing");
   expect(errors).toEqual([]);
 
-  // R starts a new run from the win screen.
+  // Dying there counts as an escape, and R starts a fresh run back on the farm.
+  await page.evaluate(() => {
+    const state = (window as unknown as { __stackstrike: Handle }).__stackstrike.state() as unknown as { player: { health: number; maxHealth: number }; wave: { breakLeft: number } };
+    state.wave.breakLeft = 0.1;
+    state.player.maxHealth = 100;
+    state.player.health = 0.0001;
+  });
+  await expect.poll(async () => (await read(page)).status, { timeout: 60_000 }).toBe("dead");
+  expect(await page.evaluate(() => JSON.parse(window.localStorage.getItem("stackstrike:progress") ?? "{}").escapes)).toBe(1);
   await page.waitForTimeout(1200);
   await page.keyboard.press("r");
   await expect.poll(async () => (await read(page)).status, { timeout: 20_000 }).toBe("playing");
+  expect((await read(page)).arena.chapter).toBeUndefined();
 });
 
 test("desktop: V swings the knife and kills a zombie that is right up against you", async ({ page }) => {

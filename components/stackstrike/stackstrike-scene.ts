@@ -1,4 +1,6 @@
 import * as Phaser from "phaser";
+import { TOWN_ARENA } from "@/lib/stackstrike/town";
+import { TOWN_PROPS } from "@/lib/stackstrike/town-map";
 import { ARENA, BARRELS, BARRICADE, GRENADES, PACK, PERKS, PICKUPS } from "@/lib/stackstrike/content";
 import { WORLD_ART } from "@/lib/stackstrike/world-art";
 import { BossFx } from "./boss-fx";
@@ -10,7 +12,7 @@ import { aimToward, leadPoint, newTrigger, readTrigger, shotFired, targetUnder, 
 import { Groaner, PLAYER_STRIDE, playerStep, readStrain, StepCounter, cuesFor, drawCues, landingCues, type Cue, type CueContext } from "@/lib/stackstrike/audio";
 import { lineOfSight } from "@/lib/stackstrike/geometry";
 import { earnedMedals, medalById, mergeMedals } from "@/lib/stackstrike/medals";
-import { applyRun, loadProgress, saveProgress, type Progress, type RunResult } from "@/lib/stackstrike/progress";
+import { applyRun, loadProgress, recordEscape, saveProgress, type Progress, type RunResult } from "@/lib/stackstrike/progress";
 import {
   accuracy,
   boardsAt,
@@ -29,7 +31,7 @@ import {
   step,
   type Interaction,
 } from "@/lib/stackstrike/sim";
-import type { EnemyState, LoreLog, PickupKind, PlayerInput, ProjectileState, PropArt, Rect, SecretRoom, SimEvent, SimState, Vec } from "@/lib/stackstrike/types";
+import type { Arena, EnemyState, LoreLog, PickupKind, PlayerInput, ProjectileState, PropArt, Rect, SecretRoom, SimEvent, SimState, Vec } from "@/lib/stackstrike/types";
 import { GOLD, HOT, HUD_FONT, HUD_WEIGHT, INK, PLUM, SLIME, drawBadge, drawGlossBar, drawPanel, healthTone } from "./hud-style";
 import { holdPose } from "@/lib/stackstrike/hold";
 import { bloodSpots, CORPSE_CAP, corpsePose, fallSide, hitSquash, spray } from "@/lib/stackstrike/hitfx";
@@ -114,6 +116,10 @@ const FENCE_SCALE = 2;
 const PLANK_THICKNESS = 32;
 /** Pictures taller than this go see-through while someone stands behind them. */
 const TALL_PROP = 110;
+/** How much closer to the world the camera sits in the Town Square: below 1 shows more of it. */
+const TOWN_VIEW = 0.8;
+/** Milliseconds to wait before trying the town's pictures again. */
+const TOWN_RETRY_MS = 2000;
 const ROOF_FADE = 0.4;
 /** How wide each picture's shadow is, as a share of the picture. */
 const SHADOW_SPREAD: Partial<Record<PropArt, number>> = { barn: 0.95, farmhouse: 0.95, workshop: 0.95, pine: 0.5, tree: 0.6, well: 0.8, bus: 0.95, "tractor-left": 0.95, "tractor-right": 0.95 };
@@ -280,6 +286,10 @@ export class StackStrikeScene extends Phaser.Scene {
   private strideAt: Point | null = null;
   private playerWalked = 0;
   private roofs: Roof[] = [];
+  /** What `buildWorld` drew, so a change of map can take it down. */
+  private worldObjects: Phaser.GameObjects.GameObject[] = [];
+  /** The map the world was drawn for. */
+  private builtArena: Arena | null = null;
   private boardGfx = new Map<string, Phaser.GameObjects.Graphics>();
   private gateGfx = new Map<string, Phaser.GameObjects.Graphics>();
   /** Pictures that belong to a gate and go when it opens: the rockfall, the plant's steel gate. */
@@ -411,10 +421,93 @@ export class StackStrikeScene extends Phaser.Scene {
     this.sim = this.newRun();
   }
 
+  /** The town's pictures are being fetched. */
+  private townLoading = false;
+  /** The bus has arrived but the town's pictures have not, so the world is held still. */
+  private townWait = false;
+  /** When to try the town's pictures again after a failed download. */
+  private townRetryAt = 0;
+
   /** A fresh run: a pistol, no points and every window boarded. */
   private newRun(): SimState {
     const seed = (Math.random() * 2 ** 31) >>> 0;
     return createState(seed, "vanguard", ARENA);
+  }
+
+  private get townLoaded(): boolean {
+    return this.textures.exists("town-ground") && this.textures.exists("town-props");
+  }
+
+  /** Fetches the town's ground and props. They are only needed after the bus, so they are not part of the first load. */
+  private prefetchTown(): void {
+    if (this.townLoaded || this.townLoading) return;
+    this.townLoading = true;
+    this.load.image("town-ground", `${ART}/world/town-ground.webp`);
+    this.load.atlas("town-props", `${ART}/world/town-props.png`, `${ART}/world/town-props.json`);
+    this.load.once("complete", () => {
+      this.townLoading = false;
+      // A file that fails to download still ends the load, so check that both arrived.
+      if (!this.townLoaded) this.townRetryAt = this.time.now + TOWN_RETRY_MS;
+    });
+    this.load.start();
+  }
+
+  /** While the bus waits on the town's pictures: say so, try again if a download failed, and go once they are in. */
+  private updateTownWait(): void {
+    if (!this.townWait) return;
+    if (this.townLoaded) {
+      this.townWait = false;
+      this.rebuildWorld();
+      return;
+    }
+    this.banner = { text: "THE BUS IS ON ITS WAY", left: 1, size: 28 };
+    if (!this.townLoading && this.time.now >= this.townRetryAt) this.prefetchTown();
+  }
+
+  /** The bus has arrived: swap the farm's world for the town's. The sim has already moved the run. */
+  private travel(): void {
+    this.townWait = true;
+    this.prefetchTown();
+    this.updateTownWait();
+  }
+
+  /** Takes down everything the old map drew, draws the new one, and clears what was lying about on the old ground. */
+  private rebuildWorld(): void {
+    for (const object of this.worldObjects) object.destroy();
+    this.worldObjects = [];
+    for (const tag of this.priceTags) tag.text.destroy();
+    this.priceTags = [];
+    this.roofs = [];
+    this.waters = [];
+    for (const map of [this.boardGfx, this.gateGfx, this.doorProps, this.openedProps, this.buyBoards, this.buyGuns] as Map<string, unknown>[]) map.clear();
+    this.generatorBoard = null;
+    this.portalIn = undefined;
+    this.portalBack = undefined;
+    this.portalGlow = [];
+    this.boxGun = undefined;
+    this.buildWorld();
+    // Back on the farm the town's pictures are only taking up memory.
+    if (this.sim.arena !== TOWN_ARENA) for (const key of ["town-ground", "town-props"]) this.textures.remove(key);
+    for (const sprite of this.enemySprites.values()) sprite.body.destroy();
+    this.enemySprites.clear();
+    for (const corpse of this.corpses) corpse.image.destroy();
+    this.corpses = [];
+    for (const g of this.barrelGfx.values()) g.destroy();
+    this.barrelGfx.clear();
+    this.particles = [];
+    this.splats = [];
+    this.drops = [];
+    this.gunFx.clear();
+    this.bossFx.clear();
+    this.personFx.clear();
+    this.strideAt = null;
+    this.lastPlayerPos = null;
+    this.onResize();
+    this.cam = { x: this.sim.player.pos.x, y: this.sim.player.pos.y };
+    if (this.sim.arena === TOWN_ARENA) {
+      this.cameras.main.fadeIn(900, 0, 0, 0);
+      this.banner = { text: "THE TOWN SQUARE", left: 3, size: 30 };
+    }
   }
 
   preload(): void {
@@ -730,8 +823,10 @@ export class StackStrikeScene extends Phaser.Scene {
       ripples.tilePositionX += (flow.x * 1.7 * frame + 5 * frame) / WATER_SCALE;
       ripples.tilePositionY += (flow.y * 1.7 * frame) / WATER_SCALE;
     }
+    this.updateTownWait();
     while (this.accumulator >= STEP_SECONDS) {
       this.accumulator -= STEP_SECONDS;
+      if (this.townWait) continue;
       const input = this.readInput();
       this.reloadQueued = false;
       this.meleeQueued = false;
@@ -1088,6 +1183,8 @@ export class StackStrikeScene extends Phaser.Scene {
 
   private restart(): void {
     this.sim = this.newRun();
+    // Died in the town: the next run is back on the farm, so the world is drawn again.
+    if (this.sim.arena !== this.builtArena) this.rebuildWorld();
     for (const sprite of this.enemySprites.values()) sprite.body.destroy();
     this.enemySprites.clear();
     for (const corpse of this.corpses) corpse.image.destroy();
@@ -1378,7 +1475,13 @@ export class StackStrikeScene extends Phaser.Scene {
         this.burst(event.pos.x, event.pos.y, 40, 0x6b4a2a, event.radius * 2.2, 0.5);
         this.buzz(140);
         break;
+      case "town":
+        this.progress = recordEscape(this.progress);
+        saveProgress(this.progress);
+        this.travel();
+        break;
       case "bossdown":
+        if (event.last) this.prefetchTown();
         this.bossFx.down(event.pos);
         this.burst(event.pos.x, event.pos.y, 90, 0xb0262d, 560, 0.9);
         this.addSplat(event.pos.x, event.pos.y, 70, 0x8f1d22, 0.4, 16);
@@ -1586,7 +1689,8 @@ export class StackStrikeScene extends Phaser.Scene {
     const zoom = this.touch
       ? Phaser.Math.Clamp(height / PHONE_VIEW_HEIGHT, 0.6 * u, 3 * u)
       : Phaser.Math.Clamp(Math.min(width / 1500, height / 880), 0.4 * u, 2 * u);
-    this.cameras.main.setZoom(zoom);
+    // The square is wide open, so the camera sits back and shows more of it.
+    this.cameras.main.setZoom(this.sim.arena === TOWN_ARENA ? zoom * TOWN_VIEW : zoom);
 
     const box = this.hudBoxes();
     this.healthText.setFontSize(Math.round(10 * u)).setStroke(INK.slimeDark, Math.round(3 * u)).setPosition(box.bar.x + 8 * u, box.bar.y + box.bar.h / 2 + 1 * u);
@@ -1609,12 +1713,29 @@ export class StackStrikeScene extends Phaser.Scene {
 
   /* ------------------------------------------------------------------ draw */
 
+  /** The Town Square's buildings, trees and rubbish, each standing on its base like the farm's. */
+  private buildTownProps(place: <T extends Phaser.GameObjects.GameObject>(object: T) => T, shadows: Phaser.GameObjects.Graphics): void {
+    // These came in after the first load, so they are not covered by the pixel filter set in create.
+    for (const key of ["town-ground", "town-props"]) this.textures.get(key).setFilter(Phaser.Textures.FilterMode.NEAREST);
+    for (const [frame, x, y, scale, originX, originY] of TOWN_PROPS) {
+      const sprite = place(this.add.image(x, y, "town-props", frame).setOrigin(originX, originY).setScale(scale).setDepth(y));
+      const width = sprite.displayWidth;
+      const height = sprite.displayHeight;
+      if (height > TALL_PROP) {
+        shadows.fillEllipse(x + width * 0.08, y - 3, width * 0.8, Math.max(10, width * 0.17));
+        this.roofs.push({ sprite, box: { x: x - width * originX, y: y - height * originY, w: width, h: height }, base: y });
+      }
+    }
+  }
+
   /** Everything that never changes: the ground, the fence, the farm, the signs on the walls and the shadows under them. */
   private buildWorld(): void {
     const arena = this.sim.arena;
+    this.builtArena = arena;
     const fences = arena.fences ?? [];
     const place = <T extends Phaser.GameObjects.GameObject>(object: T): T => {
       this.worldLayer.add(object);
+      this.worldObjects.push(object);
       return object;
     };
 
@@ -1676,6 +1797,7 @@ export class StackStrikeScene extends Phaser.Scene {
       if (height > TALL_PROP) this.roofs.push({ sprite, box: { x: prop.x - width / 2, y: prop.y - height, w: width, h: height }, base: prop.y });
     }
 
+    if (arena === TOWN_ARENA) this.buildTownProps(place, shadows);
     if (arena.secret) this.buildSecret(arena.secret, place);
     for (const rect of fences) this.buildFence(rect, place);
     for (const piece of arena.fencePieces ?? []) {

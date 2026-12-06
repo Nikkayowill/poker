@@ -334,6 +334,7 @@ export function cuesFor(event: SimEvent, ctx: CueContext): Cue[] {
     case "bossdown":
       return [cue(pick("shot-shotgun", ctx.roll()), 1, { rate: 0.5 }), cue("round-end", 0.9, { delay: 0.3 }), cue("ui-confirm", 0.9, { delay: 0.7 }), cue("pickup-main", 0.8, { rate: 1.2, delay: 1 })];
     case "won":
+    case "town":
       return [cue("round-end", 0.9), cue("ui-confirm", 0.9, { delay: 0.4 })];
     case "pack":
       return [cue("ui-confirm", 0.9), cue("shotgun-rack", 0.7, { delay: 0.2 }), cue("pickup-main", 0.7, { rate: 1.3, delay: 0.45 })];

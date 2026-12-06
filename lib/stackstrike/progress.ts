@@ -27,6 +27,11 @@ export interface RunResult {
   newBestScore: boolean;
 }
 
+/** The bus has reached the town. It counts the moment it arrives, so closing the tab there does not lose it. */
+export function recordEscape(progress: Progress): Progress {
+  return { ...progress, escapes: progress.escapes + 1 };
+}
+
 export function applyRun(progress: Progress, state: SimState): RunResult {
   const next: Progress = {
     runs: progress.runs + 1,

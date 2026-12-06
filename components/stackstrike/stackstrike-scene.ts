@@ -1637,7 +1637,7 @@ export class StackStrikeScene extends Phaser.Scene {
         this.hint = { text: PICKUP_NAMES[event.kind], left: 1.8 };
         break;
       case "wave":
-        this.banner = { text: isHoundRound(event.number) ? `ROUND ${event.number}\nSPRINTERS` : `ROUND ${event.number}`, left: 2.4, size: 30 };
+        this.banner = { text: event.finale ? `ROUND ${event.number}\nTHE MAYOR` : isHoundRound(event.number) ? `ROUND ${event.number}\nSPRINTERS` : `ROUND ${event.number}`, left: 2.4, size: 30 };
         break;
       case "board":
         if (event.kind !== "fix") this.personFx.tear(event.pos, this.sim.enemies);
@@ -1737,6 +1737,17 @@ export class StackStrikeScene extends Phaser.Scene {
       case "charge":
         this.hint = { text: "CHARGE: MOVE SIDEWAYS", left: 1.2 };
         break;
+      case "leapwind":
+        this.hint = { text: "LEAP: MOVE SIDEWAYS", left: 1.2 };
+        break;
+      case "scream":
+        this.cameras.main.shake(260, 0.006);
+        this.burst(event.pos.x, event.pos.y, 20, 0xe9a8ff, event.radius, 0.5);
+        this.hint = { text: "SCREAM: THEY ARE FASTER", left: 1.6 };
+        break;
+      case "puddle":
+        this.addSplat(event.pos.x, event.pos.y, event.radius * 0.7, 0x6fc23a, 0.35, 8);
+        break;
       case "slamwind":
         this.hint = { text: "SLAM: GET OUT OF THE RING", left: 1.2 };
         break;
@@ -1758,7 +1769,7 @@ export class StackStrikeScene extends Phaser.Scene {
         this.addSplat(event.pos.x, event.pos.y, 70, 0x8f1d22, 0.4, 16);
         this.cameras.main.flash(300, 255, 235, 200);
         this.cameras.main.shake(500, 0.012);
-        this.banner = { text: event.last ? `${event.title} IS DOWN\nTHE BUS IS WAITING` : `${event.title} IS DOWN\nTAKE THE FUSE`, left: 4, size: 28 };
+        this.banner = { text: event.goesOn ? `${event.title} IS DOWN` : event.last ? `${event.title} IS DOWN\nTHE BUS IS WAITING` : `${event.title} IS DOWN\nTAKE THE FUSE`, left: 4, size: 28 };
         this.buzz(260);
         break;
       case "perk":
@@ -2586,6 +2597,13 @@ export class StackStrikeScene extends Phaser.Scene {
       fx.fillRect(particle.x - particle.size / 2, particle.y - particle.size / 2, particle.size, particle.size);
     }
 
+    for (const puddle of this.sim.puddles ?? []) {
+      const fade = Math.min(1, puddle.left / 1.5);
+      fx.fillStyle(0x6fc23a, 0.3 * fade);
+      fx.fillCircle(puddle.pos.x, puddle.pos.y, puddle.radius);
+      fx.lineStyle(2, 0xb6ff6a, 0.55 * fade);
+      fx.strokeCircle(puddle.pos.x, puddle.pos.y, puddle.radius);
+    }
     // A bloater's burst, while it is near enough to matter; a brute's health.
     for (const enemy of this.sim.enemies) {
       const def = enemyDef(enemy.defId);
@@ -2596,7 +2614,7 @@ export class StackStrikeScene extends Phaser.Scene {
       }
       // The lane a charge will run down, drawn from the moment it winds up so a sidestep is fair.
       if (def.boss && enemy.act?.mode === "windup") {
-        const length = def.boss.chargeSpeed * def.boss.chargeSeconds;
+        const length = def.boss.chargeSpeed * (enemy.act.pounce ? (enemy.act.landIn ?? def.boss.chargeSeconds) : def.boss.chargeSeconds);
         const half = def.radius + 4;
         const dx = Math.cos(enemy.act.heading);
         const dy = Math.sin(enemy.act.heading);
@@ -2612,18 +2630,76 @@ export class StackStrikeScene extends Phaser.Scene {
         fx.lineStyle(2, 0xff6a5a, 0.55 + 0.4 * ready);
         fx.strokePoints(lane, true);
       }
+      // Where a pounce will come down, and the ring it makes there.
+      if (def.boss?.pounce && enemy.act?.mode === "windup" && enemy.act.pounce) {
+        const landIn = enemy.act.landIn ?? def.boss.chargeSeconds;
+        const landX = x + Math.cos(enemy.act.heading) * def.boss.chargeSpeed * landIn;
+        const landY = y + Math.sin(enemy.act.heading) * def.boss.chargeSpeed * landIn;
+        const ready = 1 - enemy.act.left / def.boss.windup;
+        const reach = def.boss.pounce.radius * (1 + 0.2 * enemy.act.phase);
+        fx.fillStyle(0xff2a1f, 0.12 + 0.2 * ready);
+        fx.fillCircle(landX, landY, reach);
+        fx.lineStyle(3, 0xff6a5a, 0.5 + 0.4 * ready);
+        fx.strokeCircle(landX, landY, reach);
+      }
+      // The second ring of a quake, drawn with the first so the whole reach shows from the start.
+      if (def.boss?.quake && enemy.act?.mode === "slam") {
+        const outer = enemy.act.echoOuter ?? def.boss.quake.outer * (1 + 0.2 * enemy.act.phase);
+        const soon = enemy.act.echoIn === undefined ? 0.35 : 0.55 + 0.4 * (1 - enemy.act.echoIn / def.boss.quake.echo);
+        fx.lineStyle(3, 0xff9a5a, soon);
+        fx.strokeCircle(x, y, outer);
+      }
       // The ring a slam will fill, drawn from the moment it winds up so stepping out is fair.
       if (def.boss?.slam && enemy.act?.mode === "slam") {
         const radius = enemy.act.slamRadius ?? def.boss.slam.radius;
-        const ready = 1 - enemy.act.left / def.boss.slam.windup;
+        // Past 1 once the first ring has landed and a quake is waiting on its echo: the ring stays full, it does not grow.
+        const ready = Math.max(0, Math.min(1, 1 - enemy.act.left / def.boss.slam.windup));
         fx.fillStyle(0xff2a1f, 0.2 + 0.28 * ready);
         fx.fillCircle(x, y, radius);
         fx.lineStyle(3, 0xff6a5a, 0.55 + 0.4 * ready);
         fx.strokeCircle(x, y, radius);
         fx.strokeCircle(x, y, radius * ready);
       }
+      // A leaper's lane, a brute's ring and a scream's reach, drawn while each is winding up so the answer is fair.
+      if (enemy.move?.mode === "wind") {
+        if (def.leap) {
+          const length = def.leap.speed * def.leap.seconds;
+          const half = def.radius + 3;
+          const dx = Math.cos(enemy.move.heading);
+          const dy = Math.sin(enemy.move.heading);
+          const ready = 1 - enemy.move.left / def.leap.windup;
+          const lane = [
+            new Phaser.Geom.Point(x - dy * half, y + dx * half),
+            new Phaser.Geom.Point(x + dy * half, y - dx * half),
+            new Phaser.Geom.Point(x + dy * half + dx * length, y - dx * half + dy * length),
+            new Phaser.Geom.Point(x - dy * half + dx * length, y + dx * half + dy * length),
+          ];
+          fx.fillStyle(0xff2a1f, 0.2 + 0.3 * ready);
+          fx.fillPoints(lane, true);
+          fx.lineStyle(2, 0xff6a5a, 0.5 + 0.4 * ready);
+          fx.strokePoints(lane, true);
+        } else if (def.stomp) {
+          const ready = 1 - enemy.move.left / def.stomp.windup;
+          fx.fillStyle(0xff2a1f, 0.18 + 0.28 * ready);
+          fx.fillCircle(x, y, def.stomp.radius);
+          fx.lineStyle(3, 0xff6a5a, 0.5 + 0.4 * ready);
+          fx.strokeCircle(x, y, def.stomp.radius);
+          fx.strokeCircle(x, y, def.stomp.radius * ready);
+        } else if (def.scream) {
+          const ready = 1 - enemy.move.left / def.scream.windup;
+          fx.lineStyle(3, 0xe9a8ff, 0.35 + 0.4 * ready);
+          fx.strokeCircle(x, y, def.scream.radius * ready);
+        }
+      }
+      // The shield: an arc across the front where its armor counts. Shoot round the side.
+      if (def.shield) {
+        fx.lineStyle(3, 0xbfe0ff, 0.85);
+        fx.beginPath();
+        fx.arc(x, y, def.radius + 5, enemy.facing - def.shield.arc, enemy.facing + def.shield.arc);
+        fx.strokePath();
+      }
       if (def.boss) continue;
-      if ((def.id === "armored" || enemy.maxHealth >= 900) && enemy.health < enemy.maxHealth) {
+      if ((def.id === "armored" || def.id === "brute" || enemy.maxHealth >= 900) && enemy.health < enemy.maxHealth) {
         const w = def.radius * 2.4;
         const top = y - def.radius - 34;
         fx.fillStyle(0x000000, 0.7);
@@ -2874,7 +2950,15 @@ export class StackStrikeScene extends Phaser.Scene {
       else if (enemy.act?.mode === "dormant") sprite.body.setTint(0x6a4a48);
       else if (enemy.defId === "butcher") sprite.body.setTint(enemy.act && enemy.act.phase >= 1 ? 0xffa070 : 0xe0b070);
       else if (enemy.defId === "drover") sprite.body.setTint(enemy.act && enemy.act.phase >= 1 ? 0xff9a8a : 0x9fc8ff);
+      else if (enemy.defId === "mayor") sprite.body.setTint(enemy.act && enemy.act.phase >= 2 ? 0xff7ae0 : enemy.act && enemy.act.phase === 1 ? 0xd88aff : 0xb98cff);
       else if (enemy.defId === "foreman") sprite.body.setTint(enemy.act && enemy.act.phase >= 2 ? 0xff4a3a : enemy.act && enemy.act.phase === 1 ? 0xff6050 : 0xff7a66);
+      else if (enemy.move?.mode === "wind") sprite.body.setTint(Math.sin(this.time.now / 45) > 0 ? 0xff3b30 : 0xffd0c8);
+      else if ((enemy.haste ?? 0) > 0) sprite.body.setTint(0xffe27a);
+      else if (enemy.defId === "leaper") sprite.body.setTint(0xffb870);
+      else if (enemy.defId === "brute") sprite.body.setTint(0xc9a6a0);
+      else if (enemy.defId === "shielder") sprite.body.setTint(0x9fb4d8);
+      else if (enemy.defId === "screamer") sprite.body.setTint(0xe9a8ff);
+      else if (enemy.defId === "rotter") sprite.body.setTint(0x8cd45a);
       else if (enemy.defId === "bloater") sprite.body.setTint(0xe2ffb4);
       else if (enemy.defId === "spitter") sprite.body.setTint((enemy.spitWind ?? 0) > 0 && Math.sin(this.time.now / 50) > 0 ? 0xf6ff8c : 0x9dffb8);
       else sprite.body.clearTint();

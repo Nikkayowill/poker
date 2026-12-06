@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ENEMIES, HORDE, OPERATORS, PACE } from "./content";
-import { crowdLimit, isHoundRound, paceJitter, roundHealth, roundPace, roundSize, spawnInterval, waveMix, waveQueue } from "./waves";
+import { crowdLimit, isHoundRound, paceJitter, roundDamage, roundHealth, roundPace, roundSize, spawnInterval, waveMix, waveQueue } from "./waves";
 
 describe("round health", () => {
   it("gives a walker 100 in round 1, 45 more each round to round 9, then 12% more each round", () => {
@@ -11,6 +11,13 @@ describe("round health", () => {
 
   it("stays well under Call of Duty's health, which assumes headshots", () => {
     for (const n of [5, 10, 15, 20]) expect(roundHealth(n) * 100).toBeLessThan(((n <= 9 ? 150 + 100 * (n - 1) : 950 * 1.1 ** (n - 9)) * 3) / 4);
+  });
+
+  it("slows to 7% a round after round 20, so round 45 is under 9000 and not 27000", () => {
+    expect(Math.round(roundHealth(20) * 100)).toBe(1600);
+    expect(roundHealth(21) / roundHealth(20)).toBeCloseTo(1.07);
+    expect(roundHealth(45) * 100).toBeGreaterThan(8000);
+    expect(roundHealth(45) * 100).toBeLessThan(9000);
   });
 
   it("only ever goes up", () => {
@@ -29,7 +36,7 @@ describe("round size", () => {
 
   it("gives a party the same mix of kinds, scaled, and a queue as long as the round", () => {
     const mix = waveMix(19, 2);
-    expect(mix.walker + mix.runner + mix.bloater + mix.armored + mix.spitter).toBe(112);
+    expect(Object.values(mix).reduce((sum, count) => sum + count, 0)).toBe(112);
     expect(waveQueue(19, () => 0.5, 2)).toHaveLength(112);
   });
 
@@ -39,7 +46,8 @@ describe("round size", () => {
 
   it("sends zombies in faster for a bigger party, down to the same floor", () => {
     expect(spawnInterval(1, 2)).toBeCloseTo(spawnInterval(1) / 2);
-    expect(spawnInterval(40, 4)).toBe(HORDE.spawnDelay.min);
+    expect(spawnInterval(30, 4)).toBe(HORDE.spawnDelay.min);
+    expect(spawnInterval(40, 4)).toBe(HORDE.spawnDelay.lateMin);
   });
 
   it("follows Call of Duty's solo crowd: 6, 8, 13, 18, 24, 27, 28, 28, 29 and then the square of the round", () => {
@@ -58,9 +66,27 @@ describe("round size", () => {
   });
 });
 
+describe("how hard they bite", () => {
+  it("is the plain bite to round 9, then 3% more a round up to 60% more", () => {
+    expect([1, 5, 9].map(roundDamage)).toEqual([1, 1, 1]);
+    expect(roundDamage(10)).toBeCloseTo(1.03);
+    expect(roundDamage(19)).toBeCloseTo(1.3);
+    expect(roundDamage(29)).toBeCloseTo(1.6);
+    expect(roundDamage(45)).toBeCloseTo(1.6);
+  });
+});
+
 describe("what comes in", () => {
+  it("never lets runners be more than their share of an ordinary round", () => {
+    for (const n of [12, 19, 23, 31, 44]) {
+      const mix = waveMix(n);
+      const total = Object.values(mix).reduce((sum, count) => sum + count, 0);
+      expect(mix.runner / total, `round ${n}`).toBeLessThanOrEqual(HORDE.runnerShare + 0.01);
+    }
+  });
+
   it("is all walkers at first, then runners from round 3, bloaters from 4 and riot zombies from 8", () => {
-    expect(waveMix(1)).toEqual({ walker: 6, runner: 0, bloater: 0, armored: 0, spitter: 0 });
+    expect(waveMix(1)).toEqual({ walker: 6, runner: 0, bloater: 0, armored: 0, spitter: 0, leaper: 0, screamer: 0, brute: 0, shielder: 0, rotter: 0 });
     expect(waveMix(3).runner).toBeGreaterThan(0);
     expect(waveMix(3).bloater).toBe(0);
     expect(waveMix(4).bloater).toBeGreaterThan(0);
@@ -68,6 +94,14 @@ describe("what comes in", () => {
     expect(waveMix(8).armored).toBeGreaterThan(0);
     expect(waveMix(5).spitter).toBe(0);
     expect(waveMix(6).spitter).toBeGreaterThan(0);
+  });
+
+  it("brings the new kinds in on their rounds: leapers at 12, screamers 14, brutes 16, shield cops 21, rotters 24", () => {
+    const first = (kind: "leaper" | "screamer" | "brute" | "shielder" | "rotter") => [...Array(45).keys()].map((n) => n + 1).find((n) => !isHoundRound(n) && waveMix(n)[kind] > 0);
+    expect([first("leaper"), first("screamer"), first("brute"), first("shielder"), first("rotter")]).toEqual([12, 14, 16, 21, 24]);
+    const late = waveMix(23);
+    expect(late.walker).toBeGreaterThan(0);
+    expect(late.runner / roundSize(23)).toBeLessThanOrEqual(HORDE.runnerShare + 0.01);
   });
 
   it("makes every fifth round a hound round of nothing but sprinters", () => {
@@ -84,17 +118,17 @@ describe("the pace", () => {
   it("starts relaxed, speeds up every round and then holds", () => {
     expect(spawnInterval(1)).toBeCloseTo(HORDE.spawnDelay.start);
     expect(spawnInterval(5)).toBeLessThan(spawnInterval(2));
-    expect(spawnInterval(60)).toBe(HORDE.spawnDelay.min);
+    expect(spawnInterval(60)).toBe(HORDE.spawnDelay.lateMin);
   });
 });
 
 describe("the queue", () => {
   it("holds exactly the mix, shuffled", () => {
-    for (const wave of [1, 4, 8, 10, 12]) {
+    for (const wave of [1, 4, 8, 10, 12, 16, 23, 30]) {
       const mix = waveMix(wave);
       const queue = waveQueue(wave, () => 0.37);
-      expect(queue).toHaveLength(mix.walker + mix.runner + mix.bloater + mix.armored + mix.spitter);
-      for (const kind of ["walker", "runner", "bloater", "armored", "spitter"] as const) expect(queue.filter((entry) => entry === kind)).toHaveLength(mix[kind]);
+      expect(queue).toHaveLength(Object.values(mix).reduce((sum, count) => sum + count, 0));
+      for (const kind of ["walker", "runner", "bloater", "armored", "spitter", "leaper", "screamer", "brute", "shielder", "rotter"] as const) expect(queue.filter((entry) => entry === kind)).toHaveLength(mix[kind]);
     }
   });
 

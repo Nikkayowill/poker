@@ -389,6 +389,8 @@ describe("content tables", () => {
   it("downs a player in two or three swipes, and Health Boost room is left for later", () => {
     const { maxHealth } = OPERATORS.vanguard;
     for (const def of Object.values(ENEMIES)) {
+      // A screamer never bites.
+      if (def.damage === 0) continue;
       const swipes = Math.ceil(maxHealth / def.damage);
       expect(swipes, def.id).toBeGreaterThanOrEqual(2);
       expect(swipes, def.id).toBeLessThanOrEqual(3);

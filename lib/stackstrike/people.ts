@@ -47,6 +47,13 @@ export const LOOKS: Record<string, LookDefinition> = {
   bloater: { sheets: ["bloater"], scale: PEOPLE_SCALE * 1.3 },
   spitter: { sheets: ["walker-0", "walker-2"], scale: PEOPLE_SCALE * 0.97 },
   armored: { sheets: ["riot"], scale: PEOPLE_SCALE * 1.12 },
+  // The kinds that come after the town wear the old sheets, sized and tinted in the scene to tell them apart.
+  leaper: { sheets: ["runner-1"], scale: PEOPLE_SCALE * 0.95 },
+  brute: { sheets: ["bloater"], scale: PEOPLE_SCALE * 1.7 },
+  shielder: { sheets: ["riot"], scale: PEOPLE_SCALE },
+  screamer: { sheets: ["walker-3"], scale: PEOPLE_SCALE * 0.95 },
+  rotter: { sheets: ["bloater"], scale: PEOPLE_SCALE * 1.15 },
+  mayor: { sheets: ["riot"], scale: PEOPLE_SCALE * 1.9 },
   // The boss wears the riot zombie's sheet, twice the size and red in the scene.
   foreman: { sheets: ["riot"], scale: PEOPLE_SCALE * 1.8 },
   // The guardians: a bloater and a runner, blown up and tinted in the scene.

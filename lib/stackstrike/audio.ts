@@ -357,6 +357,18 @@ export function cuesFor(event: SimEvent, ctx: CueContext): Cue[] {
       const h = near(event.pos);
       return [cue(pick("shot-shotgun", ctx.roll()), Math.max(0.6, h.gain), { rate: 0.35, pan: h.pan }), cue(pick("hit-player", ctx.roll()), Math.max(0.5, h.gain), { rate: 0.5, pan: h.pan, delay: 0.05 })];
     }
+    case "leapwind": {
+      const h = near(event.pos);
+      return [cue(pick("zombie-snarl", ctx.roll()), Math.max(0.4, h.gain), { rate: 0.9, pan: h.pan }), cue("alarm", 0.3 * Math.max(0.5, h.gain), { rate: 1.9, delay: 0.1 })];
+    }
+    case "scream": {
+      const h = near(event.pos);
+      return [cue(pick("zombie-snarl", ctx.roll()), Math.max(0.6, h.gain), { rate: 1.3, pan: h.pan }), cue("alarm", 0.6 * Math.max(0.5, h.gain), { rate: 1.2, delay: 0.1 })];
+    }
+    case "puddle": {
+      const h = near(event.pos);
+      return [cue(pick("hit-player", ctx.roll()), 0.5 * Math.max(0.5, h.gain), { rate: 0.6, pan: h.pan })];
+    }
     case "charge": {
       const h = near(event.pos);
       return [cue(pick("zombie-snarl", ctx.roll()), Math.max(0.4, h.gain), { rate: 0.7, pan: h.pan }), cue("alarm", 0.35 * Math.max(0.5, h.gain), { rate: 1.6, delay: 0.1 })];

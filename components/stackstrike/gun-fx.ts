@@ -4,6 +4,7 @@ import {
   debrisAlpha,
   dropMagazine,
   ejectCasing,
+  NO_BRASS_GUNS,
   settleKick,
   SMOKE,
   smokePuffs,
@@ -79,6 +80,8 @@ export class GunFx {
     this.flashFrame = 0;
     this.shots += 1;
     if (!this.options.reducedMotion()) addKick(this.kick, aim, weaponId);
+    // The light of the shot still lights the ground at night, but there is nothing to eject.
+    if (NO_BRASS_GUNS.has(weaponId)) return;
     if (weaponId === "shotgun") {
       // The pump throws the hull out, a beat after the shot.
       this.scene.time.delayedCall(((PUMP.from + PUMP.to) / 2 - 0.12) * 1000, () => this.eject("shell"));
@@ -93,7 +96,7 @@ export class GunFx {
   /** A reload has just started: the magazine drops out when the sound says it does. */
   reload(): void {
     const { weaponId, reloadDuration } = this.options.holder();
-    if (weaponId === "shotgun") return;
+    if (weaponId === "shotgun" || NO_BRASS_GUNS.has(weaponId)) return;
     const line = reloadTimeline(weaponId, reloadDuration);
     this.scene.time.delayedCall(line.out * 1000, () => {
       const now = this.options.holder();
@@ -126,7 +129,7 @@ export class GunFx {
     const art = GUN_ART[weaponId] ?? GUN_ART.pistol;
     this.muzzle = gunPointAt(hand, rotation, flipped, weaponId, art.muzzle);
     const size = FLASH[weaponId] ?? "small";
-    if (this.flashLeft <= 0) {
+    if (this.flashLeft <= 0 || NO_BRASS_GUNS.has(weaponId)) {
       this.image.setVisible(false);
       return;
     }

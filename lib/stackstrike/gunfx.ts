@@ -1,3 +1,4 @@
+import { WEAPONS } from "./content";
 import type { Vec } from "./types";
 
 /**
@@ -9,6 +10,17 @@ import type { Vec } from "./types";
 export const GRAVITY = 950;
 
 export type DebrisKind = "brass" | "shell" | "mag";
+
+/** How far behind its head a beam reaches. */
+export const BEAM_TRAIL = 220;
+
+/** How long a beam shot is drawn, `travelled` units from the muzzle. Never longer than the way it has come, so it starts at the muzzle and not behind the gun. */
+export function beamReach(travelled: number): number {
+  return Math.min(BEAM_TRAIL, Math.max(0, travelled));
+}
+
+/** The stream guns. They leave no case or magazine and show no muzzle flash. */
+export const NO_BRASS_GUNS: ReadonlySet<string> = new Set(Object.values(WEAPONS).filter((weapon) => weapon.trait?.stream).map((weapon) => weapon.id));
 
 /** A thing falling to the ground. `x`,`y` are where it is on the ground and `z` how high above it, so it is drawn at y - z. */
 export interface Debris {

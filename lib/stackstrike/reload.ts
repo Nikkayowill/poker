@@ -13,6 +13,9 @@ export const RELOAD_WAV: Record<string, { out: number; seat: number }> = {
   pistol: { out: 0.505, seat: 1.01 },
   smg: { out: 0.205, seat: 1.165 },
   shotgun: { out: 0.19, seat: 0.675 },
+  // The tank guns: the old tank comes off, the new one clunks home.
+  flamethrower: { out: 0.25, seat: 1.0 },
+  mrfreeze: { out: 0.25, seat: 1.0 },
 };
 
 export interface ReloadTimeline {

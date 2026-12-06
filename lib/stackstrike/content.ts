@@ -72,6 +72,9 @@ export const PERKS: Record<PerkId, PerkDefinition> = {
 /** The upgrade of a gun that has none to give: same numbers, so a gun swapped into Chop Shop's hands would come out as it went in. */
 const TOP_GRADE: WeaponUpgrade = { name: "Top Grade", damageMult: 1, magazineMult: 1, reserveMult: 1, ammoCostMult: 1, look: PLAIN_LOOK };
 
+/** Seconds the Laserbeamer is locked after it runs dry. The hold pose and the HUD bar read the same number as the reload time. */
+const LASER_COOL = 2.5;
+
 export const WEAPONS: Record<string, WeaponDefinition> = {
   pistol: {
     id: "pistol",
@@ -182,17 +185,17 @@ export const WEAPONS: Record<string, WeaponDefinition> = {
     range: 560,
     projectileSpeed: 2600,
     magazineSize: 150,
-    reserve: 600,
-    reloadDuration: 2.4,
+    reserve: 0,
+    reloadDuration: LASER_COOL,
     spread: 0.01,
     automatic: true,
     pellets: 1,
     knockback: 0,
     stagger: 0.1,
     precision: 1.5,
-    trait: { pierce: 99, shape: "beam" },
-    look: { projectile: 0xff4a4a, flash: 0xff9a9a, shotRate: 1.6, shotVolume: 0.7, tint: null },
-    upgrade: { ...TOP_GRADE, look: { projectile: 0xff4a4a, flash: 0xff9a9a, shotRate: 1.6, shotVolume: 0.7, tint: null } },
+    trait: { pierce: 99, shape: "beam", cooldown: { lock: LASER_COOL, regen: 30 }, stream: { gap: 0.1 } },
+    look: { projectile: 0xff8a1e, flash: 0xffd9a0, shotRate: 1.6, shotVolume: 0.7, tint: null },
+    upgrade: { ...TOP_GRADE, look: { projectile: 0xff8a1e, flash: 0xffd9a0, shotRate: 1.6, shotVolume: 0.7, tint: null } },
   },
   mrfreeze: {
     id: "mrfreeze",
@@ -211,7 +214,7 @@ export const WEAPONS: Record<string, WeaponDefinition> = {
     knockback: 0,
     stagger: 0,
     precision: 1.5,
-    trait: { freeze: 2.5, shape: "ice" },
+    trait: { freeze: 2.5, shape: "ice", stream: { gap: 0.1 }, tank: true },
     look: { projectile: 0x9fe8ff, flash: 0xd6f6ff, shotRate: 1.1, shotVolume: 0.9, tint: null },
     upgrade: { ...TOP_GRADE, look: { projectile: 0x9fe8ff, flash: 0xd6f6ff, shotRate: 1.1, shotVolume: 0.9, tint: null } },
   },
@@ -232,7 +235,7 @@ export const WEAPONS: Record<string, WeaponDefinition> = {
     knockback: 0.3,
     stagger: 0,
     precision: 1,
-    trait: { pierce: 99, burn: 4, shape: "flame" },
+    trait: { pierce: 99, burn: 4, shape: "flame", stream: { gap: 0.12 }, tank: true },
     look: { projectile: 0xff9a2a, flash: 0xffc060, shotRate: 1.4, shotVolume: 0.6, tint: null },
     upgrade: { ...TOP_GRADE, look: { projectile: 0xff9a2a, flash: 0xffc060, shotRate: 1.4, shotVolume: 0.6, tint: null } },
   },
@@ -553,6 +556,18 @@ export const SHOP = {
   reach: 64,
   /** Guns carried at once. Buying a third swaps the one in hand. */
   maxGuns: 2,
+};
+
+/**
+ * A player who is down bleeds for `bleedSeconds`. A teammate who holds the use control beside them for `seconds`
+ * gets them up with `health` of their health back; the bleeding stops while someone is at it. Bled out, the player
+ * sits out until the next round starts, then comes back with the starting guns and no perks.
+ */
+export const REVIVE = {
+  bleedSeconds: 30,
+  seconds: 4,
+  reach: 64,
+  health: 0.5,
 };
 
 /** Power-ups a zombie can drop. They sit for `life` seconds (and blink at the end), so you have to go and get them. */

@@ -4,6 +4,7 @@
  * only applies the pose to the gun and the hands on it.
  */
 
+import { WEAPONS } from "./content";
 import { reloadTimeline } from "./reload";
 
 export interface HoldInput {
@@ -77,12 +78,15 @@ export function holdPose(input: HoldInput): HoldPose {
     pose.back += dip * 4;
 
     // Two knocks inside the dip, on the beats the sound has: the magazine drops out, then the new one is slapped in.
-    const line = reloadTimeline(input.weaponId, input.reloadDuration);
-    const elapsed = input.reloadDuration - input.reloadLeft;
-    const jerk = pulse(elapsed, line.out - 0.02, 0.12);
-    const slap = pulse(elapsed, line.seat - 0.03, 0.12);
-    pose.drop += jerk * 2.2 - slap * 2.6;
-    pose.back += slap * 2;
+    // A gun that cools down has no magazine to knock out and slap in.
+    if (!WEAPONS[input.weaponId]?.trait?.cooldown) {
+      const line = reloadTimeline(input.weaponId, input.reloadDuration);
+      const elapsed = input.reloadDuration - input.reloadLeft;
+      const jerk = pulse(elapsed, line.out - 0.02, 0.12);
+      const slap = pulse(elapsed, line.seat - 0.03, 0.12);
+      pose.drop += jerk * 2.2 - slap * 2.6;
+      pose.back += slap * 2;
+    }
   }
 
   if (input.sinceSwap < SWAP_RAISE) {

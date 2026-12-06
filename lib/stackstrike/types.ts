@@ -57,7 +57,7 @@ export interface WeaponTrait {
   pierce?: number;
   /** The pellets fan out evenly across this many radians instead of scattering. */
   fan?: number;
-  /** A hit freezes the zombie for this many seconds. Swap guns while it is frozen and it shatters. */
+  /** A hit freezes the zombie for this many seconds. A hit from any other gun while it is frozen shatters it. */
   freeze?: number;
   /** A hit sets the zombie alight for this many seconds. */
   burn?: number;
@@ -65,6 +65,15 @@ export interface WeaponTrait {
   lockOn?: number;
   /** How the shot is drawn. */
   shape?: ShotShape;
+  /**
+   * No reload. Firing runs the magazine down. Empty, the gun locks for `lock` seconds and comes back full.
+   * Idle, it fills `regen` rounds a second by itself.
+   */
+  cooldown?: { lock: number; regen: number };
+  /** Fires in a stream, not as separate shots. Its sound plays once per `gap` seconds. */
+  stream?: { gap: number };
+  /** Refills from a tank, not a magazine. */
+  tank?: boolean;
 }
 
 export type ShotShape = "bolt" | "wave" | "beam" | "flame" | "ice";
@@ -467,6 +476,8 @@ export interface SecretRoom {
 
 /** What the mystery box is doing: spinning through guns, then holding the one it landed on until the player takes it or it is gone. */
 export interface BoxState {
+  /** The player who paid for the spin: the gun is theirs to take. */
+  owner: number;
   gun: string;
   /** Seconds of spinning left. */
   rolling: number;
@@ -493,6 +504,22 @@ export interface PlayerInput {
 }
 
 export interface PlayerState {
+  /** Its place in `SimState.players`, which never changes: shots, grenades and kills are credited by it. */
+  id: number;
+  /** What this player can spend. Points earned for the run are in `score`. */
+  points: number;
+  /** Everything this player has earned this run, spent or not. */
+  score: number;
+  /** Zombies this player has killed. */
+  kills: number;
+  /** The health the player started with, before any perk. A respawn goes back to it. */
+  baseHealth: number;
+  /** Seconds of bleeding left while down; at 0 the player is out until the next round. */
+  bleedLeft: number;
+  /** Seconds a teammate has spent reviving this player so far. Starts over when they let go. */
+  revive: number;
+  /** Bled out: sitting out until the next round starts. */
+  out: boolean;
   pos: Vec;
   aim: number;
   health: number;
@@ -521,6 +548,8 @@ export interface PlayerState {
   grenades: number;
   /** Seconds until another can be thrown. */
   grenadeCooldown: number;
+  /** A gun that cools down, put away while it was still cooling: which slot, which gun, and when it is ready. */
+  coolStash?: { slot: number; id: string; until: number };
   /** Seconds of hit flash left, for rendering only. */
   hurt: number;
   /** Seconds since a zombie last hit the player, for health regeneration. */
@@ -550,6 +579,8 @@ export interface EnemyState {
   frozen?: number;
   /** Seconds left on fire: it takes damage every second. */
   burning?: number;
+  /** The player who set it alight, who is paid when the fire kills it. */
+  burnBy?: number;
   /** Seconds left of the bite it is winding up: it stands planted and the bite lands when this runs out. 0 when it is not biting. */
   strike: number;
   /** How much faster or slower than its kind it walks. Left out, it is 1. */
@@ -616,29 +647,29 @@ export interface PickupState {
 export type KillHow = "body" | "precision" | "melee";
 
 export type SimEvent =
-  | { type: "shot"; from: "player"; pos: Vec }
-  | { type: "hit"; pos: Vec; target: "player" | "enemy"; /** Which zombie was hit, so it answers in its own voice. */ id?: number; precision?: boolean; /** The way the blow was travelling, in radians, when something pushed the zombie. */ angle?: number }
-  | { type: "melee"; pos: Vec; aim: number; hit: boolean }
+  | { type: "shot"; from: "player"; player: number; pos: Vec }
+  | { type: "hit"; pos: Vec; target: "player" | "enemy"; /** Which player was hit, when one was. */ player?: number; /** Which zombie was hit, so it answers in its own voice. */ id?: number; precision?: boolean; /** The way the blow was travelling, in radians, when something pushed the zombie. */ angle?: number }
+  | { type: "melee"; player: number; pos: Vec; aim: number; hit: boolean }
   /** A zombie has started rearing back to bite. `angle` is toward its target and `seconds` how long until it lands. */
   | { type: "bitewind"; id: number; defId: string; pos: Vec; angle: number; seconds: number }
   /** The bite has come down: it hurt the player, or missed because they had stepped clear. */
   | { type: "bite"; id: number; pos: Vec; angle: number; hit: boolean }
   | { type: "wall"; pos: Vec }
-  | { type: "kill"; id: number; pos: Vec; defId: string; points: number; how: KillHow; /** The way the killing blow was travelling, in radians. Left out for a blast. */ angle?: number }
+  | { type: "kill"; id: number; /** The player credited with it, or null for a nuke or fire with no owner. */ by: number | null; pos: Vec; defId: string; points: number; how: KillHow; /** The way the killing blow was travelling, in radians. Left out for a blast. */ angle?: number }
   | { type: "board"; pos: Vec; kind: "tear" | "fix" | "gone" }
-  | { type: "buy"; pos: Vec; what: "gun" | "ammo" | "door" | "grenade" }
-  | { type: "pack"; pos: Vec; name: string }
+  | { type: "buy"; player: number; pos: Vec; what: "gun" | "ammo" | "door" | "grenade" }
+  | { type: "pack"; player: number; pos: Vec; name: string }
   /** The player stepped into a portal and arrived at `to`. */
-  | { type: "portal"; from: Vec; to: Vec; inside: boolean }
+  | { type: "portal"; player: number; from: Vec; to: Vec; inside: boolean }
   /** The box has been paid: it spins through guns. */
   | { type: "boxspin"; pos: Vec; seconds: number }
   /** The box stopped on a gun, and it is on offer. */
   | { type: "boxland"; pos: Vec; gun: string; name: string }
   /** The player took the gun, or let it go. */
-  | { type: "boxtake"; pos: Vec; gun: string; name: string; taken: boolean }
+  | { type: "boxtake"; player: number; pos: Vec; gun: string; name: string; taken: boolean }
   /** A frozen zombie broke when the player swapped guns. */
   | { type: "shatter"; pos: Vec; id: number }
-  | { type: "perk"; pos: Vec; perk: PerkId; name: string }
+  | { type: "perk"; player: number; pos: Vec; perk: PerkId; name: string }
   | { type: "power"; pos: Vec }
   | { type: "log"; id: string; title: string; text: string; first: boolean }
   | { type: "fuse"; pos: Vec; have: number; of: number }
@@ -653,18 +684,20 @@ export type SimEvent =
   | { type: "slam"; pos: Vec; radius: number }
   | { type: "bossdown"; pos: Vec; title: string; last: boolean }
   | { type: "won" }
-  /** The bus has taken the player to the Town Square. */
+  /** The bus has taken the players to the Town Square. */
   | { type: "town" }
-  | { type: "denied"; pos: Vec; reason?: "points" | "power" | "fuses" }
+  | { type: "denied"; player: number; pos: Vec; reason?: "points" | "power" | "fuses" | "owner" }
   | { type: "maxammo" }
   | { type: "carpenter" }
-  | { type: "reload" }
-  | { type: "dry" }
+  | { type: "reload"; player: number }
+  /** A gun with no reload ran its charge out and is cooling down. */
+  | { type: "overheat" }
+  | { type: "dry"; player: number }
   | { type: "pickup"; pos: Vec; kind: PickupKind }
   | { type: "wave"; number: number }
   | { type: "nuke"; pos: Vec }
   | { type: "barrel"; pos: Vec }
-  | { type: "throw"; pos: Vec; aim: number }
+  | { type: "throw"; player: number; pos: Vec; aim: number }
   /** A spitter has started rearing back; the glob leaves in `seconds`. */
   | { type: "spitwind"; id: number; pos: Vec; angle: number; seconds: number }
   | { type: "spit"; id: number; pos: Vec; angle: number }
@@ -675,10 +708,20 @@ export type SimEvent =
   | { type: "burst"; pos: Vec; radius: number }
   /** `flawless` is the bonus paid when nobody was hurt all round. */
   | { type: "waveclear"; number: number; flawless?: number }
+  /** A player is down. `dead` follows when the last one goes. */
+  | { type: "down"; player: number }
+  /** `player` got `target` back on their feet. */
+  | { type: "revive"; player: number; target: number; pos: Vec }
+  /** Nobody got to `player` in time: they sit out until the next round. */
+  | { type: "bleedout"; player: number; pos: Vec }
+  /** `player` is back for a new round, beside the party. */
+  | { type: "respawn"; player: number; pos: Vec }
   | { type: "dead" };
 
 export interface ProjectileState {
   id: number;
+  /** The player who fired it, who is paid for what it hits. */
+  owner: number;
   pos: Vec;
   /** Where the bullet's first step starts when that is behind `pos`: the body, so a wall or a zombie between it and the muzzle still counts. */
   from?: Vec;
@@ -736,6 +779,8 @@ export interface EggState {
 /** A frag in the air or rolling: it goes off when its fuse runs out, wherever it has got to. */
 export interface GrenadeState {
   id: number;
+  /** The player who threw it. */
+  owner: number;
   pos: Vec;
   vel: Vec;
   /** Seconds until it blows. */
@@ -767,8 +812,6 @@ export interface SimState {
   time: number;
   status: "playing" | "dead" | "won";
   wave: WaveState;
-  /** What the player can spend. Points earned for the run are in `score`. */
-  points: number;
   barricades: BarricadeState[];
   /** Doors the player has paid for. */
   doorsOpen: string[];
@@ -787,7 +830,10 @@ export interface SimState {
   doubleLeft: number;
   /** Power-ups dropped so far this wave. */
   dropsThisWave: number;
-  player: PlayerState;
+  /** Everyone in the run, in a fixed order. A solo run has one. */
+  players: PlayerState[];
+  /** The guns everyone started with, which a player who bleeds out comes back to. */
+  loadout: string[];
   enemies: EnemyState[];
   projectiles: ProjectileState[];
   grenades: GrenadeState[];
@@ -796,7 +842,7 @@ export interface SimState {
   barrels: BarrelState[];
   /** What happened during the latest step. Cleared at the start of each step. */
   events: SimEvent[];
-  /** Everything earned this run, spent or not. */
+  /** Everything the team earned this run, spent or not. */
   score: number;
   kills: number;
   stats: RunStats;

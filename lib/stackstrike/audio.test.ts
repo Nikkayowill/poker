@@ -21,6 +21,7 @@ import {
   voiceOf,
   SOUND_GROUPS,
   StepCounter,
+  StreamGate,
   type CueContext,
   type MusicInput,
 } from "./audio";
@@ -54,13 +55,13 @@ describe("the sound files", () => {
   });
 
   it("makes an upgraded gun lower, louder and ringing, and a packed gun a fanfare", () => {
-    const plain = cuesFor({ type: "shot", from: "player", pos: { x: 0, y: 0 } }, ctx());
-    const packed = cuesFor({ type: "shot", from: "player", pos: { x: 0, y: 0 } }, ctx({ shot: { rate: 0.8, volume: 1.2 } }));
+    const plain = cuesFor({ type: "shot", from: "player", player: 0, pos: { x: 0, y: 0 } }, ctx());
+    const packed = cuesFor({ type: "shot", from: "player", player: 0, pos: { x: 0, y: 0 } }, ctx({ shot: { rate: 0.8, volume: 1.2 } }));
     expect(packed[0].rate).toBeLessThan(plain[0].rate);
     expect(packed[0].volume).toBeGreaterThan(plain[0].volume);
     expect(packed.length).toBeGreaterThan(plain.length);
-    expect(cuesFor({ type: "pack", pos: { x: 0, y: 0 }, name: "Dead Eye" }, ctx()).length).toBeGreaterThan(1);
-    expect(cuesFor({ type: "perk", pos: { x: 0, y: 0 }, perk: "tap", name: "Double Tap" }, ctx()).length).toBeGreaterThan(1);
+    expect(cuesFor({ type: "pack", player: 0, pos: { x: 0, y: 0 }, name: "Dead Eye" }, ctx()).length).toBeGreaterThan(1);
+    expect(cuesFor({ type: "perk", player: 0, pos: { x: 0, y: 0 }, perk: "tap", name: "Double Tap" }, ctx()).length).toBeGreaterThan(1);
     expect(cuesFor({ type: "power", pos: { x: 0, y: 0 } }, ctx()).length).toBeGreaterThan(1);
     expect(cuesFor({ type: "log", id: "a", title: "A", text: "b", first: true }, ctx()).length).toBe(1);
     expect(cuesFor({ type: "fuse", pos: { x: 0, y: 0 }, have: 1, of: 3 }, ctx()).length).toBeGreaterThan(1);
@@ -98,7 +99,7 @@ describe("hearing", () => {
 
 describe("what an event sounds like", () => {
   it("fires the held gun, and racks a shotgun a moment later", () => {
-    const shot: SimEvent = { type: "shot", from: "player", pos: { x: 0, y: 0 } };
+    const shot: SimEvent = { type: "shot", from: "player", player: 0, pos: { x: 0, y: 0 } };
     expect(cuesFor(shot, ctx({ weaponId: "pistol" })).map((c) => c.name)[0]).toBe("shot-pistol-2");
     expect(cuesFor(shot, ctx({ weaponId: "smg" }))[0].name).toMatch(/^shot-smg/);
     const shotgun = cuesFor(shot, ctx({ weaponId: "shotgun" }));
@@ -109,7 +110,7 @@ describe("what an event sounds like", () => {
   });
 
   it("makes the shotgun the loudest of your guns", () => {
-    const shot: SimEvent = { type: "shot", from: "player", pos: { x: 0, y: 0 } };
+    const shot: SimEvent = { type: "shot", from: "player", player: 0, pos: { x: 0, y: 0 } };
     const level = (weaponId: string) => cuesFor(shot, ctx({ weaponId }))[0].volume;
     expect(level("shotgun")).toBeGreaterThan(level("smg"));
     expect(level("smg")).toBeGreaterThanOrEqual(level("pistol"));
@@ -164,11 +165,11 @@ describe("what an event sounds like", () => {
 
   it("gives every kind of event a sound or says why not", () => {
     const events: SimEvent[] = [
-      { type: "shot", from: "player", pos: { x: 0, y: 0 } },
+      { type: "shot", from: "player", player: 0, pos: { x: 0, y: 0 } },
       { type: "hit", pos: { x: 0, y: 0 }, target: "enemy" },
       { type: "wall", pos: { x: 10, y: 0 } },
-      { type: "kill", id: 1, pos: { x: 10, y: 0 }, defId: "walker", points: 100, how: "body" },
-      { type: "reload" },
+      { type: "kill", by: 0, id: 1, pos: { x: 10, y: 0 }, defId: "walker", points: 100, how: "body" },
+      { type: "reload", player: 0 },
       { type: "pickup", pos: { x: 0, y: 0 }, kind: "nuke" },
       { type: "pickup", pos: { x: 0, y: 0 }, kind: "instakill" },
       { type: "wave", number: 1 },
@@ -178,8 +179,8 @@ describe("what an event sounds like", () => {
       { type: "board", pos: { x: 10, y: 0 }, kind: "tear" },
       { type: "board", pos: { x: 10, y: 0 }, kind: "gone" },
       { type: "board", pos: { x: 10, y: 0 }, kind: "fix" },
-      { type: "buy", pos: { x: 10, y: 0 }, what: "gun" },
-      { type: "denied", pos: { x: 10, y: 0 } },
+      { type: "buy", player: 0, pos: { x: 10, y: 0 }, what: "gun" },
+      { type: "denied", player: 0, pos: { x: 10, y: 0 } },
       { type: "barrel", pos: { x: 0, y: 0 } },
       { type: "burst", pos: { x: 10, y: 0 }, radius: 110 },
       { type: "waveclear", number: 1 },
@@ -210,7 +211,42 @@ describe("what an event sounds like", () => {
   });
 
   it("clicks when a purchase is refused", () => {
-    expect(cuesFor({ type: "denied", pos: { x: 0, y: 0 } }, ctx())[0].name).toBe("empty-click");
+    expect(cuesFor({ type: "denied", player: 0, pos: { x: 0, y: 0 } }, ctx())[0].name).toBe("empty-click");
+  });
+});
+
+describe("the guns that are not firearms", () => {
+  const shot: SimEvent = { type: "shot", from: "player", player: 0, pos: { x: 0, y: 0 } };
+  const special = { rate: 1, volume: 1 };
+
+  it("sound like themselves, never like a bullet, with no echo off the barn and no ping", () => {
+    for (const [weaponId, group] of [["laserbeamer", "beam-fire"], ["mrfreeze", "ice-fire"], ["flamethrower", "flame-fire"]] as const) {
+      const cues = cuesFor(shot, ctx({ weaponId, shot: special, ammo: { left: 1, size: 100 } }));
+      expect(cues, weaponId).toHaveLength(1);
+      expect((SOUND_GROUPS[group] as readonly string[]).includes(cues[0].name), weaponId).toBe(true);
+    }
+  });
+
+  it("a firearm still gets its echo and the others are not touched", () => {
+    expect(cuesFor(shot, ctx({ weaponId: "pistol" })).length).toBeGreaterThan(1);
+  });
+
+  it("the laser says so when it overheats, with a sound of its own", () => {
+    expect(cuesFor({ type: "overheat" }, ctx({ weaponId: "laserbeamer" })).map((cue) => cue.name)).toEqual(["beam-overheat"]);
+  });
+
+  it("the flame and ice guns refill from a tank, not a magazine", () => {
+    for (const weaponId of ["flamethrower", "mrfreeze"]) {
+      expect(cuesFor({ type: "reload", player: 0 }, ctx({ weaponId })).map((cue) => cue.name), weaponId).toEqual(["tank-refill"]);
+    }
+  });
+
+  it("let one shot sound through per beat while the trigger is held, and every shot of any other gun", () => {
+    const gate = new StreamGate();
+    const heard = [0, 0.03, 0.06, 0.09, 0.12, 0.15, 0.18, 0.21].filter((time) => gate.allows("laserbeamer", time));
+    expect(heard).toEqual([0, 0.12]);
+    const other = new StreamGate();
+    expect([0, 0.01, 0.02].every((time) => other.allows("pistol", time))).toBe(true);
   });
 });
 
@@ -347,17 +383,17 @@ describe("the dead", () => {
   });
 
   it("makes the knife swish through the air, and thud into a zombie when it lands", () => {
-    const miss = cuesFor({ type: "melee", pos: { x: 0, y: 0 }, aim: 0, hit: false }, ctx()).map((c) => c.name);
+    const miss = cuesFor({ type: "melee", player: 0, pos: { x: 0, y: 0 }, aim: 0, hit: false }, ctx()).map((c) => c.name);
     expect(miss).toHaveLength(1);
     expect(miss[0]).toMatch(/^knife-swing/);
-    const landed = cuesFor({ type: "melee", pos: { x: 0, y: 0 }, aim: 0, hit: true }, ctx());
+    const landed = cuesFor({ type: "melee", player: 0, pos: { x: 0, y: 0 }, aim: 0, hit: true }, ctx());
     expect(landed.map((c) => c.name).some((n) => n.startsWith("knife-hit"))).toBe(true);
     expect(landed.find((c) => c.name.startsWith("knife-hit"))?.delay).toBeGreaterThan(0);
-    for (const cue of [...landed, ...cuesFor({ type: "melee", pos: { x: 0, y: 0 }, aim: 0, hit: false }, ctx())]) expect(cue.name).not.toBe("swap");
+    for (const cue of [...landed, ...cuesFor({ type: "melee", player: 0, pos: { x: 0, y: 0 }, aim: 0, hit: false }, ctx())]) expect(cue.name).not.toBe("swap");
   });
 
   it("leaves the wet sound to the hit, so a kill in the same frame is not cut short by the limiter", () => {
-    const kill = cuesFor({ type: "kill", id: 1, pos: { x: 100, y: 0 }, defId: "walker", points: 60, how: "body" }, ctx());
+    const kill = cuesFor({ type: "kill", by: 0, id: 1, pos: { x: 100, y: 0 }, defId: "walker", points: 60, how: "body" }, ctx());
     expect(kill.some((c) => c.name.startsWith("gore"))).toBe(false);
   });
 
@@ -382,7 +418,7 @@ describe("the dead", () => {
   });
 
   it("gives a kill a last breath pitched to the zombie's size, and nothing when it is out of earshot", () => {
-    const die = (defId: string, x = 100) => cuesFor({ type: "kill", id: 1, pos: { x, y: 0 }, defId, points: 60, how: "body" }, ctx()).find((c) => c.name.startsWith("zombie-die"));
+    const die = (defId: string, x = 100) => cuesFor({ type: "kill", by: 0, id: 1, pos: { x, y: 0 }, defId, points: 60, how: "body" }, ctx()).find((c) => c.name.startsWith("zombie-die"));
     expect(die("bloater")?.rate).toBeLessThan(die("walker")?.rate ?? 0);
     expect(die("runner")?.rate).toBeGreaterThan(die("walker")?.rate ?? 99);
     expect(die("walker", HEARING_RANGE + 50)).toBeUndefined();

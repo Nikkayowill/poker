@@ -22,7 +22,6 @@ interface Handle {
     wave: { number: number; queue: string[]; breakLeft: number };
     enemies: { id: number; defId: string; pos: Point; facing: number; health: number; maxHealth: number; cooldown: number; hurt: number; guard?: string; act?: { mode: string; phase: number } }[];
     walls: unknown[];
-    points: number;
     barricades: { id: string; boards: number; fix: number }[];
     doorsOpen: string[];
     power: boolean;
@@ -33,7 +32,8 @@ interface Handle {
     score: number;
     kills: number;
     shotsFired: number;
-    player: {
+    players: {
+      points: number;
       weaponIds: string[];
       tiers: number[];
       perks: string[];
@@ -43,7 +43,7 @@ interface Handle {
       health: number;
       maxHealth: number;
       aim: number;
-    };
+    }[];
   };
   heard: () => string[];
   scene: {
@@ -95,7 +95,7 @@ async function readyToPlay(page: Page) {
   await expect(page.getByTestId("stackstrike-loading")).toBeHidden({ timeout: 15_000 });
   await page.evaluate(() => {
     const state = (window as unknown as { __stackstrike: Handle }).__stackstrike.state();
-    state.player.health = state.player.maxHealth = 1e9;
+    state.players[0].health = state.players[0].maxHealth = 1e9;
   });
 }
 
@@ -120,9 +120,9 @@ test("desktop: start screen, then boots into a quiet first moment, then a wave, 
   await expect.poll(async () => (await read(page)).enemies.filter((enemy) => !enemy.guard).length, { timeout: 60_000 }).toBeGreaterThan(0);
   expect((await read(page)).wave.number).toBe(1);
 
-  const before = (await read(page)).player.pos;
+  const before = (await read(page)).players[0].pos;
   await page.keyboard.down("s");
-  await expect.poll(async () => (await read(page)).player.pos.y, { timeout: 30_000 }).toBeGreaterThan(before.y + 40);
+  await expect.poll(async () => (await read(page)).players[0].pos.y, { timeout: 30_000 }).toBeGreaterThan(before.y + 40);
   await page.keyboard.up("s");
 
   await page.mouse.move(900, 360);
@@ -159,14 +159,14 @@ test("desktop: holding E at a window puts the boards back, and a zombie outside 
     const state = (window as unknown as { __stackstrike: Handle }).__stackstrike.state();
     state.wave.breakLeft = 1e9;
     state.barricades[0].boards = 2;
-    state.player.pos.x = spot.x;
-    state.player.pos.y = spot.y;
+    state.players[0].pos.x = spot.x;
+    state.players[0].pos.y = spot.y;
   }, WINDOW_1);
   await expect.poll(async () => (await page.evaluate(() => (window as unknown as { __stackstrike: Handle }).__stackstrike.interaction()))?.kind, { timeout: 20_000 }).toBe("repair");
   await page.keyboard.down("e");
   await expect.poll(async () => (await read(page)).barricades[0].boards, { timeout: 30_000 }).toBe(6);
   await page.keyboard.up("e");
-  expect((await read(page)).points).toBeGreaterThanOrEqual(40);
+  expect((await read(page)).players[0].points).toBeGreaterThanOrEqual(40);
 });
 
 test("desktop: pressing E at a wall gun buys it, and a pauper is turned away", async ({ page }) => {
@@ -177,23 +177,23 @@ test("desktop: pressing E at a wall gun buys it, and a pauper is turned away", a
   await page.evaluate((spot) => {
     const state = (window as unknown as { __stackstrike: Handle }).__stackstrike.state();
     state.wave.breakLeft = 1e9;
-    state.points = 300;
-    state.player.pos.x = spot.x;
-    state.player.pos.y = spot.y;
+    state.players[0].points = 300;
+    state.players[0].pos.x = spot.x;
+    state.players[0].pos.y = spot.y;
   }, SMG_SPOT);
   await expect.poll(async () => (await page.evaluate(() => (window as unknown as { __stackstrike: Handle }).__stackstrike.interaction()))?.kind, { timeout: 20_000 }).toBe("gun");
   await page.keyboard.press("e");
   await page.waitForTimeout(400);
-  expect((await read(page)).player.weaponIds).toEqual(["pistol"]);
-  expect((await read(page)).points).toBe(300);
+  expect((await read(page)).players[0].weaponIds).toEqual(["pistol"]);
+  expect((await read(page)).players[0].points).toBe(300);
 
   await page.evaluate(() => {
     const state = (window as unknown as { __stackstrike: Handle }).__stackstrike.state();
-    state.points = 1000;
+    state.players[0].points = 1000;
   });
   await page.keyboard.press("e");
-  await expect.poll(async () => (await read(page)).player.weaponIds, { timeout: 20_000 }).toEqual(["pistol", "smg"]);
-  expect((await read(page)).points).toBe(0);
+  await expect.poll(async () => (await read(page)).players[0].weaponIds, { timeout: 20_000 }).toEqual(["pistol", "smg"]);
+  expect((await read(page)).players[0].points).toBe(0);
 });
 
 test("desktop: the Chop Shop machine upgrades the gun in hand for 5000, once", async ({ page }) => {
@@ -206,26 +206,26 @@ test("desktop: the Chop Shop machine upgrades the gun in hand for 5000, once", a
     state.wave.breakLeft = 1e9;
     state.doorsOpen = ["d1"];
     (state as unknown as { power: boolean }).power = true;
-    state.points = 4000;
-    state.player.pos.x = spot.x;
-    state.player.pos.y = spot.y;
+    state.players[0].points = 4000;
+    state.players[0].pos.x = spot.x;
+    state.players[0].pos.y = spot.y;
   }, PACK_SPOT);
   await expect.poll(async () => (await page.evaluate(() => (window as unknown as { __stackstrike: Handle }).__stackstrike.interaction()))?.kind, { timeout: 20_000 }).toBe("pack");
   await page.keyboard.press("e");
   await page.waitForTimeout(400);
-  expect((await read(page)).player.tiers).toEqual([0]);
-  expect((await read(page)).points).toBe(4000);
+  expect((await read(page)).players[0].tiers).toEqual([0]);
+  expect((await read(page)).players[0].points).toBe(4000);
 
   await page.evaluate(() => {
     const state = (window as unknown as { __stackstrike: Handle }).__stackstrike.state();
-    state.points = 5200;
+    state.players[0].points = 5200;
   });
   await page.keyboard.press("e");
-  await expect.poll(async () => (await read(page)).player.tiers, { timeout: 20_000 }).toEqual([1]);
+  await expect.poll(async () => (await read(page)).players[0].tiers, { timeout: 20_000 }).toEqual([1]);
   const after = await read(page);
-  expect(after.points).toBe(200);
-  expect(after.player.ammo[0]).toBe(16);
-  expect(after.player.reserve[0]).toBe(160);
+  expect(after.players[0].points).toBe(200);
+  expect(after.players[0].ammo[0]).toBe(16);
+  expect(after.players[0].reserve[0]).toBe(160);
   // Used once: the machine has nothing more to offer this gun.
   await expect.poll(async () => (await page.evaluate(() => (window as unknown as { __stackstrike: Handle }).__stackstrike.interaction()))?.kind ?? null, { timeout: 20_000 }).toBeNull();
 });
@@ -243,10 +243,10 @@ test("desktop: the machines are dead until the generator runs on all three fuses
         state.doorsOpen = ["d1", "d2"];
         // The guardians sit on two of the fuses. They have their own unit tests; this walk is about the generator.
         state.enemies = state.enemies.filter((enemy) => !enemy.guard);
-        state.points = pts;
-        state.player.health = state.player.maxHealth = 1e9;
-        state.player.pos.x = px;
-        state.player.pos.y = py;
+        state.players[0].points = pts;
+        state.players[0].health = state.players[0].maxHealth = 1e9;
+        state.players[0].pos.x = px;
+        state.players[0].pos.y = py;
       },
       [x, y, points] as const,
     );
@@ -257,8 +257,8 @@ test("desktop: the machines are dead until the generator runs on all three fuses
   await expect.poll(async () => (await kind())?.label, { timeout: 20_000 }).toBe("Needs power");
   await page.keyboard.press("e");
   await page.waitForTimeout(400);
-  expect((await read(page)).player.perks).toEqual([]);
-  expect((await read(page)).points).toBe(2500);
+  expect((await read(page)).players[0].perks).toEqual([]);
+  expect((await read(page)).players[0].points).toBe(2500);
 
   // There is no switch on the pasture shed any more: nothing to do there, with the points to spare.
   await teleport(EMPTY_SPOT.x, EMPTY_SPOT.y, 50_000);
@@ -293,8 +293,8 @@ test("desktop: the machines are dead until the generator runs on all three fuses
   await teleport(TAP_SPOT.x, TAP_SPOT.y, 2500);
   await expect.poll(async () => (await kind())?.kind, { timeout: 20_000 }).toBe("perk");
   await page.keyboard.press("e");
-  await expect.poll(async () => (await read(page)).player.perks, { timeout: 20_000 }).toEqual(["tap"]);
-  expect((await read(page)).points).toBe(500);
+  await expect.poll(async () => (await read(page)).players[0].perks, { timeout: 20_000 }).toEqual(["tap"]);
+  expect((await read(page)).players[0].points).toBe(500);
 });
 
 test("desktop: a note can be read, fuses picked up, and a full generator starts the lockdown", async ({ page }) => {
@@ -308,8 +308,8 @@ test("desktop: a note can be read, fuses picked up, and a full generator starts 
         const state = (window as unknown as { __stackstrike: Handle }).__stackstrike.state();
         state.wave.breakLeft = 1e9;
         state.doorsOpen = ["d1"];
-        state.player.pos.x = px;
-        state.player.pos.y = py;
+        state.players[0].pos.x = px;
+        state.players[0].pos.y = py;
       },
       [x, y] as const,
     );
@@ -379,9 +379,9 @@ test("desktop: the Foreman rises after the lockdown, and once it is down the bus
   // Taking the bus before the story is done does nothing.
   await page.evaluate((spot) => {
     const state = (window as unknown as { __stackstrike: Handle }).__stackstrike.state();
-    state.player.health = state.player.maxHealth = 1e9;
-    state.player.pos.x = spot.x;
-    state.player.pos.y = spot.y;
+    state.players[0].health = state.players[0].maxHealth = 1e9;
+    state.players[0].pos.x = spot.x;
+    state.players[0].pos.y = spot.y;
   }, BUS_SPOT);
   await page.waitForTimeout(500);
   expect((await interaction())?.kind ?? null).toBeNull();
@@ -401,10 +401,10 @@ test("desktop: the Foreman rises after the lockdown, and once it is down the bus
 
   // Dying there counts as an escape, and R starts a fresh run back on the farm.
   await page.evaluate(() => {
-    const state = (window as unknown as { __stackstrike: Handle }).__stackstrike.state() as unknown as { player: { health: number; maxHealth: number }; wave: { breakLeft: number } };
+    const state = (window as unknown as { __stackstrike: Handle }).__stackstrike.state() as unknown as { players: { health: number; maxHealth: number }[]; wave: { breakLeft: number } };
     state.wave.breakLeft = 0.1;
-    state.player.maxHealth = 100;
-    state.player.health = 0.0001;
+    state.players[0].maxHealth = 100;
+    state.players[0].health = 0.0001;
   });
   await expect.poll(async () => (await read(page)).status, { timeout: 60_000 }).toBe("dead");
   expect(await page.evaluate(() => JSON.parse(window.localStorage.getItem("stackstrike:progress") ?? "{}").escapes)).toBe(1);
@@ -424,10 +424,10 @@ test("desktop: V swings the knife and kills a zombie that is right up against yo
       wave: { breakLeft: number };
       enemies: unknown[];
       nextId: number;
-      player: { pos: Point; aim: number };
+      players: { pos: Point; aim: number }[];
     };
     state.wave.breakLeft = 1e9;
-    state.enemies.push({ id: state.nextId++, defId: "walker", pos: { x: state.player.pos.x + 30, y: state.player.pos.y }, facing: Math.PI, health: 100, maxHealth: 100, cooldown: 0, hurt: 0, stagger: 5 });
+    state.enemies.push({ id: state.nextId++, defId: "walker", pos: { x: state.players[0].pos.x + 30, y: state.players[0].pos.y }, facing: Math.PI, health: 100, maxHealth: 100, cooldown: 0, hurt: 0, stagger: 5 });
   });
   const kills = (await read(page)).kills;
   await page.mouse.move(1000, 360);
@@ -445,8 +445,8 @@ test("desktop: the mouse aims at the right place on a high-density screen", asyn
   // The camera centres on the player except near the arena's edge, so stand mid-arena and let it settle.
   await page.evaluate((spot) => {
     const s = (window as unknown as { __stackstrike: Handle }).__stackstrike.state();
-    s.player.pos.x = spot.x;
-    s.player.pos.y = spot.y;
+    s.players[0].pos.x = spot.x;
+    s.players[0].pos.y = spot.y;
   }, MID_SPOT);
   await page.mouse.move(640, 360 - 100);
   // A point straight above the screen centre is then straight up.
@@ -481,7 +481,7 @@ test("phone landscape: the controls sit where the thumbs are, and the run is onl
   const start = await read(page);
   expect(start.wave.number).toBe(0);
   expect(start.score).toBe(0);
-  expect(start.points).toBe(500);
+  expect(start.players[0].points).toBe(0);
 
   // The move stick in the bottom left, buttons clear of it and of each other on the right.
   const move = await centre(page, "pad", "move");
@@ -506,7 +506,7 @@ const playerAt = (page: Page) => page.evaluate(() => (window as unknown as { __s
 /** The pistol swapped for another gun, so a test can tell an automatic weapon from a semi-automatic one. */
 const carry = (page: Page, gun: string) =>
   page.evaluate((id) => {
-    const { player } = (window as unknown as { __stackstrike: Handle }).__stackstrike.state();
+    const player = (window as unknown as { __stackstrike: Handle }).__stackstrike.state().players[0];
     player.weaponIds = [id];
     player.ammo = [999];
     player.reserve = [999];
@@ -524,7 +524,7 @@ test("phone landscape: touching the screen fires from the player toward the touc
 
   await page.touchscreen.tap(spot.x, spot.y);
   await expect.poll(async () => (await read(page)).shotsFired, { timeout: 20_000 }).toBeGreaterThan(0);
-  expect((await read(page)).player.aim).toBeCloseTo(Math.atan2(spot.y - me.y, spot.x - me.x), 1);
+  expect((await read(page)).players[0].aim).toBeCloseTo(Math.atan2(spot.y - me.y, spot.x - me.x), 1);
   await context.close();
 });
 
@@ -537,7 +537,7 @@ test("phone landscape: a touch in the middle of the screen, left of the player, 
 
   await page.touchscreen.tap(spot.x, spot.y);
   await expect.poll(async () => (await read(page)).shotsFired, { timeout: 20_000 }).toBeGreaterThan(0);
-  expect((await read(page)).player.aim).toBeCloseTo(Math.atan2(spot.y - me.y, spot.x - me.x), 1);
+  expect((await read(page)).players[0].aim).toBeCloseTo(Math.atan2(spot.y - me.y, spot.x - me.x), 1);
   await context.close();
 });
 
@@ -550,7 +550,7 @@ test("phone landscape: a touch on the far left, away from the stick, fires there
 
   await page.touchscreen.tap(spot.x, spot.y);
   await expect.poll(async () => (await read(page)).shotsFired, { timeout: 20_000 }).toBeGreaterThan(0);
-  expect((await read(page)).player.aim).toBeCloseTo(Math.atan2(spot.y - me.y, spot.x - me.x), 1);
+  expect((await read(page)).players[0].aim).toBeCloseTo(Math.atan2(spot.y - me.y, spot.x - me.x), 1);
 
   const shots = (await read(page)).shotsFired;
   const move = await centre(page, "pad", "move");
@@ -590,9 +590,9 @@ test("phone landscape: sliding a held thumb turns the gun at once, and letting g
   const second = { x: 560, y: 330 };
 
   await touchAt(cdp, "touchStart", first);
-  await expect.poll(async () => (await read(page)).player.aim, { timeout: 20_000 }).toBeCloseTo(Math.atan2(first.y - me.y, first.x - me.x), 1);
+  await expect.poll(async () => (await read(page)).players[0].aim, { timeout: 20_000 }).toBeCloseTo(Math.atan2(first.y - me.y, first.x - me.x), 1);
   await touchAt(cdp, "touchMove", second);
-  await expect.poll(async () => (await read(page)).player.aim, { timeout: 20_000 }).toBeCloseTo(Math.atan2(second.y - me.y, second.x - me.x), 1);
+  await expect.poll(async () => (await read(page)).players[0].aim, { timeout: 20_000 }).toBeCloseTo(Math.atan2(second.y - me.y, second.x - me.x), 1);
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
 
   const fired = (await read(page)).shotsFired;
@@ -614,7 +614,7 @@ test("phone landscape: a thumb that lands on a zombie shoots the zombie, not the
     const sim = state();
     sim.walls = [];
     sim.wave.breakLeft = 1e9;
-    const { pos } = sim.player;
+    const { pos } = sim.players[0];
     sim.enemies.push({ id: 9001, defId: "walker", pos: { x: pos.x + 120, y: pos.y }, facing: 0, health: 1e9, maxHealth: 1e9, cooldown: 1e9, hurt: 0 });
     const me = scene.playerScreenCentre();
     const px = (120 * scene.cameras.main.zoom) / scene.layoutNow.u;
@@ -623,7 +623,7 @@ test("phone landscape: a thumb that lands on a zombie shoots the zombie, not the
   // The thumb is 20px above the zombie's middle. Aimed at that spot the gun would be well off the zombie.
   await touchAt(cdp, "touchStart", { x: at.x, y: at.y - 20 });
   await expect.poll(async () => (await read(page)).shotsFired, { timeout: 20_000 }).toBeGreaterThan(0);
-  const aim = (await read(page)).player.aim;
+  const aim = (await read(page)).players[0].aim;
   const spotAim = Math.atan2(at.y - 20 - at.me.y, at.x - at.me.x);
   expect(Math.abs(aim)).toBeLessThan(Math.abs(spotAim) / 2);
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
@@ -637,13 +637,13 @@ test("a new run starts with just the pistol and no points, and a restart starts 
   await page.getByTestId("stackstrike-play").tap();
   await readyToPlay(page);
 
-  expect((await read(page)).player.weaponIds).toEqual(["pistol"]);
-  expect((await read(page)).points).toBe(0);
+  expect((await read(page)).players[0].weaponIds).toEqual(["pistol"]);
+  expect((await read(page)).players[0].points).toBe(0);
 
   await page.evaluate(() => {
     const s = (window as unknown as { __stackstrike: Handle }).__stackstrike.state();
     s.score = 1234;
-    s.player.health = 0;
+    s.players[0].health = 0;
     s.status = "dead";
   });
   await page.waitForTimeout(900);
@@ -651,7 +651,7 @@ test("a new run starts with just the pistol and no points, and a restart starts 
   await expect.poll(async () => (await read(page)).status, { timeout: 20_000 }).toBe("playing");
   const fresh = await read(page);
   expect(fresh.score).toBe(0);
-  expect(fresh.points).toBe(0);
+  expect(fresh.players[0].points).toBe(0);
   expect(fresh.wave.number).toBe(0);
   expect(fresh.barricades.every((barricade) => barricade.boards === 6)).toBe(true);
   await context.close();
@@ -676,10 +676,10 @@ test("phone landscape: the left stick walks", async ({ browser }) => {
   const move = await centre(page, "pad", "move");
   const cdp = await context.newCDPSession(page);
 
-  const start = (await read(page)).player.pos;
+  const start = (await read(page)).players[0].pos;
   await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: move.x, y: move.y, id: 1 }] });
   await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: move.x + 50, y: move.y, id: 1 }] });
-  await expect.poll(async () => (await read(page)).player.pos.x, { timeout: 20_000 }).toBeGreaterThan(start.x + 20);
+  await expect.poll(async () => (await read(page)).players[0].pos.x, { timeout: 20_000 }).toBeGreaterThan(start.x + 20);
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   await context.close();
 });
@@ -695,8 +695,8 @@ test("phone landscape: holding the USE button at a window rebuilds it, and tappi
     const s = (window as unknown as { __stackstrike: Handle }).__stackstrike.state();
     s.wave.breakLeft = 1e9;
     s.barricades[0].boards = 4;
-    s.player.pos.x = spot.x;
-    s.player.pos.y = spot.y;
+    s.players[0].pos.x = spot.x;
+    s.players[0].pos.y = spot.y;
   }, WINDOW_1);
   await expect.poll(async () => (await page.evaluate(() => (window as unknown as { __stackstrike: Handle }).__stackstrike.interaction()))?.kind, { timeout: 20_000 }).toBe("repair");
   await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: use.x, y: use.y, id: 3 }] });
@@ -705,14 +705,14 @@ test("phone landscape: holding the USE button at a window rebuilds it, and tappi
 
   await page.evaluate((spot) => {
     const s = (window as unknown as { __stackstrike: Handle }).__stackstrike.state();
-    s.points = 1000;
-    s.player.pos.x = spot.x;
-    s.player.pos.y = spot.y;
+    s.players[0].points = 1000;
+    s.players[0].pos.x = spot.x;
+    s.players[0].pos.y = spot.y;
   }, SMG_SPOT);
   await expect.poll(async () => (await page.evaluate(() => (window as unknown as { __stackstrike: Handle }).__stackstrike.interaction()))?.kind, { timeout: 20_000 }).toBe("gun");
   await page.touchscreen.tap(use.x, use.y);
-  await expect.poll(async () => (await read(page)).player.weaponIds, { timeout: 20_000 }).toEqual(["pistol", "smg"]);
-  expect((await read(page)).points).toBe(0);
+  await expect.poll(async () => (await read(page)).players[0].weaponIds, { timeout: 20_000 }).toEqual(["pistol", "smg"]);
+  expect((await read(page)).players[0].points).toBe(0);
   await context.close();
 });
 
@@ -725,7 +725,7 @@ test("phone landscape: zombies queue outside a boarded window instead of walking
     s.wave.breakLeft = 0.1;
   });
   await expect.poll(async () => (await read(page)).enemies.filter((enemy) => !enemy.guard).length, { timeout: 60_000 }).toBeGreaterThan(0);
-  expect((await read(page)).player.health).toBe(1e9);
+  expect((await read(page)).players[0].health).toBe(1e9);
   await expect.poll(async () => Math.min(...(await read(page)).barricades.map((barricade) => barricade.boards)), { timeout: 90_000 }).toBeLessThan(6);
   await context.close();
 });
@@ -807,9 +807,9 @@ test("sound: your shots and footsteps are heard, a fight brings the fight music,
       return found ? { volume: found.volume, playing: found.isPlaying } : null;
     }, key);
 
-  const before = (await read(page)).player.pos;
+  const before = (await read(page)).players[0].pos;
   await page.keyboard.down("s");
-  await expect.poll(async () => (await read(page)).player.pos.y, { timeout: 30_000 }).toBeGreaterThan(before.y + 60);
+  await expect.poll(async () => (await read(page)).players[0].pos.y, { timeout: 30_000 }).toBeGreaterThan(before.y + 60);
   await page.keyboard.up("s");
   expect((await heard()).some((name) => name.startsWith("step-soft"))).toBe(true);
 

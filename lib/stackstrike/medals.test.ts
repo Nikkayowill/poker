@@ -22,7 +22,7 @@ describe("the medal list", () => {
     state.stats.meleeKills = 10;
     state.stats.bestFlawless = 3;
     state.stats.packed = true;
-    state.player.perks = ["health", "reload", "tap"];
+    state.players[0].perks = ["health", "reload", "tap"];
     expect(earnedMedals(state)).toEqual(["round5", "round10", "knife", "flawless", "chopped", "perks"]);
     state.logs = (state.arena.logs ?? []).map((log) => log.id);
     state.status = "won";

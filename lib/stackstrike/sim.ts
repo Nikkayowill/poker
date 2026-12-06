@@ -1,6 +1,6 @@
 import { mulberry32Step } from "@/lib/seeded-random";
 import { TOWN_ARENA } from "./town";
-import { ARENA, BARRELS, BARRICADE, BITE, BOSS, BOX, BURN, ENEMIES, GRENADES, HORDE, LOCKDOWN, MELEE, OPERATORS, PACK, PERKS, PICKUPS, POINTS, PRECISION, REGEN, REVIVE, SHOP, SPREAD_BLOOM, WEAPONS } from "./content";
+import { ARENA, BARRELS, BARRICADE, BITE, BOSS, BOX, BURN, ENEMIES, FINALE, GRENADES, HASTE, HORDE, LOCKDOWN, MELEE, OPERATORS, PACK, PERKS, PICKUPS, POINTS, PRECISION, PUDDLES, REGEN, REVIVE, SHOP, SPREAD_BLOOM, WEAPONS } from "./content";
 import { buildFlow, flowDirection, type FlowField } from "./flow";
 import {
   distance,
@@ -21,7 +21,11 @@ import type {
   EnemyState,
   GrenadeState,
   GuardianPlace,
+  LeapTraits,
+  OozeTraits,
+  ScreamTraits,
   SpitState,
+  StompTraits,
   SpitTraits,
   HeldWeapon,
   KillHow,
@@ -38,7 +42,7 @@ import type {
   WeaponDefinition,
 } from "./types";
 import { isSpecial, weaponAt } from "./weapons";
-import { crowdLimit, isHoundRound, paceJitter, roundHealth, roundPace, spawnInterval, waveQueue } from "./waves";
+import { crowdLimit, isHoundRound, paceJitter, roundDamage, roundHealth, roundPace, spawnInterval, waveQueue } from "./waves";
 
 /**
  * The whole fight, with no Phaser in it, so it can be tested and later
@@ -62,6 +66,8 @@ const MOVING_THRESHOLD = 0.1;
 const DIRECT_RANGE = 260;
 /** How fast a zombie turns to face where it is going, per second. */
 const TURN_RATE = 9;
+/** Seconds a leaper, brute or screamer waits to try again after its move was knocked off. */
+const INTERRUPTED_WAIT = 1.5;
 /** The "which way" map is rebuilt when the player changes cell, or at least this often. */
 const FLOW_REFRESH = 0.25;
 /** A zombie of this radius is shoved the weapon's full `knockback`; bigger ones are shoved less, smaller ones more. */
@@ -136,6 +142,7 @@ export function createState(
     projectiles: [],
     grenades: [],
     spits: [],
+    puddles: [],
     pickups: [],
     barrels: (arena.barrels ?? []).map((pos, home) => ({ id: home + 1, home, pos: { ...pos }, health: BARRELS.health })),
     events: [],
@@ -301,6 +308,7 @@ export function step(state: SimState, inputs: readonly PlayerInput[], dt: number
   updateProjectiles(state, dt);
   updateGrenades(state, dt);
   updateSpits(state, dt);
+  updatePuddles(state, dt);
   updatePickups(state, dt);
   updateLockdown(state, dt);
 }
@@ -1147,6 +1155,7 @@ function leaveValley(state: SimState): void {
   state.projectiles = [];
   state.grenades = [];
   state.spits = [];
+  state.puddles = [];
   state.pickups = [];
   state.barrels = [];
   state.instaLeft = 0;
@@ -1260,16 +1269,22 @@ function updateWaves(state: SimState, dt: number): void {
   }
 }
 
+/** Round 45 in the Town Square: the Mayor. Beating him does not end the run. */
+function isFinale(state: SimState): boolean {
+  return state.wave.number === FINALE.round && (state.arena.chapter ?? 1) > 1;
+}
+
 function startWave(state: SimState): void {
   const wave = state.wave;
   wave.number += 1;
   for (const player of state.players) if (player.out) respawnPlayer(state, player);
-  wave.queue = waveQueue(wave.number, () => random(state), state.players.length);
+  // The town's last round is the Mayor alone, and what he calls up.
+  wave.queue = isFinale(state) ? [FINALE.boss] : waveQueue(wave.number, () => random(state), state.players.length);
   wave.spawnIn = 0.4;
   state.dropsThisWave = 0;
   state.stats.damageAtRoundStart = state.damageTaken;
   restockBarrels(state);
-  state.events.push({ type: "wave", number: wave.number });
+  state.events.push({ type: "wave", number: wave.number, finale: isFinale(state) || undefined });
 }
 
 /** Where the next zombie comes in: the yard outside a window that is open, or in a map without windows the spawn farthest from sight. */
@@ -1380,10 +1395,12 @@ function updateEnemies(state: SimState, dt: number): void {
     if (!player) return;
     enemy.hurt = Math.max(0, enemy.hurt - dt);
     enemy.cooldown = Math.max(0, enemy.cooldown - dt);
+    if ((enemy.haste ?? 0) > 0) enemy.haste = Math.max(0, (enemy.haste ?? 0) - dt);
     if ((enemy.frozen ?? 0) > 0) {
       // Frozen solid: no walking, no biting, no tearing boards.
       enemy.strike = 0;
       enemy.spitWind = 0;
+      interrupt(enemy);
       enemy.frozen = Math.max(0, (enemy.frozen ?? 0) - dt);
       continue;
     }
@@ -1391,6 +1408,7 @@ function updateEnemies(state: SimState, dt: number): void {
       // Reeling from a heavy hit: no walking, no biting, no tearing boards. A bite it was winding up is lost.
       enemy.strike = 0;
       enemy.spitWind = 0;
+      interrupt(enemy);
       enemy.stagger = Math.max(0, enemy.stagger - dt);
       continue;
     }
@@ -1414,6 +1432,11 @@ function updateEnemies(state: SimState, dt: number): void {
     }
 
     if (def.spit && updateSpitter(state, enemy, player, def, def.spit, dt, solids)) continue;
+    if ((def.leap || def.stomp || def.scream) && updateSpecial(state, enemy, player, def, dt, solids)) {
+      enemy.breaching = undefined;
+      if (state.status !== "playing") return;
+      continue;
+    }
 
     const dx = player.pos.x - enemy.pos.x;
     const dy = player.pos.y - enemy.pos.y;
@@ -1445,7 +1468,7 @@ function updateEnemies(state: SimState, dt: number): void {
 
     if (dist > reach) {
       const rage = def.boss && enemy.act ? def.boss.rage.speed ** enemy.act.phase : 1;
-      const speed = def.moveSpeed * rage * (enemy.pace ?? 1);
+      const speed = def.moveSpeed * rage * (enemy.pace ?? 1) * ((enemy.haste ?? 0) > 0 ? HASTE.mult : 1);
       enemy.pos.x += Math.cos(enemy.facing) * speed * dt;
       enemy.pos.y += Math.sin(enemy.facing) * speed * dt;
     } else if (enemy.cooldown <= 0) {
@@ -1506,6 +1529,164 @@ function updateSpitter(state: SimState, enemy: EnemyState, player: PlayerState, 
   if (dist > spit.hold) return false;
   turnTo();
   return true;
+}
+
+/** A bite or a lunge hurts a little more every round, a boss's own blows do not scale. */
+function blow(state: SimState, base: number): number {
+  return Math.round(base * roundDamage(state.wave.number));
+}
+
+/** A lunge, stamp or scream knocked off: it loses the move and has to wait a moment before it tries again, or a heavy gun would only make it use the move more. */
+function interrupt(enemy: EnemyState): void {
+  if (!enemy.move) return;
+  enemy.move = undefined;
+  enemy.skillIn = Math.max(enemy.skillIn ?? 0, INTERRUPTED_WAIT);
+}
+
+function turnToward(enemy: EnemyState, toward: number, dt: number): void {
+  const swing = Math.atan2(Math.sin(toward - enemy.facing), Math.cos(toward - enemy.facing));
+  enemy.facing += Math.max(-TURN_RATE * dt, Math.min(TURN_RATE * dt, swing));
+}
+
+/**
+ * The leaper's lunge, the brute's stamp and the screamer's scream. Each rears back first, with a warning the
+ * player can read, and each leaves the zombie open afterwards. True when it used the step.
+ */
+function updateSpecial(state: SimState, enemy: EnemyState, player: PlayerState, def: EnemyDefinition, dt: number, solids: Wall[]): boolean {
+  const toward = Math.atan2(player.pos.y - enemy.pos.y, player.pos.x - enemy.pos.x);
+  const away = distance(enemy.pos, player.pos);
+  if (def.leap) return updateLeap(state, enemy, player, def, def.leap, toward, away, dt, solids);
+  if (def.stomp) return updateStomp(state, enemy, player, def.stomp, toward, away, dt);
+  if (def.scream) return updateScream(state, enemy, player, def.scream, toward, away, dt, solids);
+  return false;
+}
+
+function updateLeap(state: SimState, enemy: EnemyState, player: PlayerState, def: EnemyDefinition, leap: LeapTraits, toward: number, away: number, dt: number, solids: Wall[]): boolean {
+  const move = enemy.move;
+  if (move?.mode === "wind") {
+    enemy.facing = move.heading;
+    move.left -= dt;
+    if (move.left <= 0) {
+      move.mode = "go";
+      move.left = leap.seconds;
+    }
+    return true;
+  }
+  if (move?.mode === "go") {
+    const wantX = enemy.pos.x + Math.cos(move.heading) * leap.speed * dt;
+    const wantY = enemy.pos.y + Math.sin(move.heading) * leap.speed * dt;
+    enemy.pos.x = wantX;
+    enemy.pos.y = wantY;
+    resolveCircleAgainstWalls(enemy.pos, def.radius, solids);
+    const crashed = Math.hypot(enemy.pos.x - wantX, enemy.pos.y - wantY) > 0.5;
+    if (!move.struck) {
+      const struck = livePlayers(state).filter((target) => distance(enemy.pos, target.pos) <= def.radius + target.radius + BOSS.chargeReach);
+      if (struck.length > 0) {
+        move.struck = true;
+        for (const target of struck) damagePlayer(state, target, blow(state, leap.damage), enemy.pos);
+      }
+    }
+    move.left -= dt;
+    if (crashed || move.left <= 0) {
+      // Spent: it lies winded where it landed, the player's opening.
+      enemy.move = undefined;
+      enemy.skillIn = leap.every;
+      enemy.stagger = 0.7;
+    }
+    return true;
+  }
+  enemy.skillIn = Math.max(0, (enemy.skillIn ?? leap.every * 0.5) - dt);
+  if (enemy.skillIn <= 0 && away >= leap.minRange && away <= leap.range && segmentClear(enemy.pos, player.pos, def.radius, solids)) {
+    enemy.move = { mode: "wind", left: leap.windup, heading: toward, struck: false };
+    enemy.facing = toward;
+    state.events.push({ type: "leapwind", id: enemy.id, pos: { x: enemy.pos.x, y: enemy.pos.y }, heading: toward });
+    return true;
+  }
+  return false;
+}
+
+function updateStomp(state: SimState, enemy: EnemyState, player: PlayerState, stomp: StompTraits, toward: number, away: number, dt: number): boolean {
+  const move = enemy.move;
+  if (move?.mode === "wind") {
+    turnToward(enemy, toward, dt);
+    move.left -= dt;
+    if (move.left > 0) return true;
+    for (const caught of livePlayers(state)) {
+      if (distance(enemy.pos, caught.pos) <= stomp.radius + caught.radius && lineOfSight(enemy.pos, caught.pos, state.walls)) damagePlayer(state, caught, blow(state, stomp.damage), enemy.pos);
+    }
+    state.events.push({ type: "slam", pos: { x: enemy.pos.x, y: enemy.pos.y }, radius: stomp.radius });
+    enemy.move = undefined;
+    enemy.skillIn = stomp.every;
+    enemy.stagger = stomp.winded;
+    return true;
+  }
+  enemy.skillIn = Math.max(0, (enemy.skillIn ?? stomp.every * 0.5) - dt);
+  if (enemy.skillIn <= 0 && away <= stomp.radius * 0.8 + player.radius) {
+    enemy.move = { mode: "wind", left: stomp.windup, heading: toward, struck: false };
+    state.events.push({ type: "slamwind", pos: { x: enemy.pos.x, y: enemy.pos.y }, radius: stomp.radius });
+    return true;
+  }
+  return false;
+}
+
+function updateScream(state: SimState, enemy: EnemyState, player: PlayerState, scream: ScreamTraits, toward: number, away: number, dt: number, solids: Wall[]): boolean {
+  const move = enemy.move;
+  if (move?.mode === "wind") {
+    turnToward(enemy, toward, dt);
+    move.left -= dt;
+    if (move.left > 0) return true;
+    enemy.move = undefined;
+    enemy.skillIn = scream.every;
+    // The ground gives up a few walkers round it, as many as the crowd limit has room for.
+    const room = Math.max(0, crowdLimit(state.players.length) - crowdSize(state));
+    const count = Math.min(scream.adds, room);
+    for (let n = 0; n < count; n += 1) {
+      const angle = (n / scream.adds) * Math.PI * 2 + enemy.facing;
+      spawnEnemy(state, "walker", { x: enemy.pos.x + Math.cos(angle) * BOSS.addsRing, y: enemy.pos.y + Math.sin(angle) * BOSS.addsRing }, 0);
+    }
+    for (const other of state.enemies) {
+      if (other !== enemy && other.health > 0 && !isDormant(other) && distance(other.pos, enemy.pos) <= scream.radius) other.haste = scream.hasteSeconds;
+    }
+    state.events.push({ type: "scream", pos: { x: enemy.pos.x, y: enemy.pos.y }, radius: scream.radius });
+    return true;
+  }
+  enemy.skillIn = Math.max(0, (enemy.skillIn ?? scream.every * 0.3) - dt);
+  const sees = away <= scream.range && segmentClear(enemy.pos, player.pos, 6, solids);
+  if (sees && enemy.skillIn <= 0) {
+    enemy.move = { mode: "wind", left: scream.windup, heading: toward, struck: false };
+    state.events.push({ type: "roar", pos: { x: enemy.pos.x, y: enemy.pos.y } });
+    return true;
+  }
+  // It keeps its distance once it is near enough and can see the player, so it never gets close enough to bite.
+  // Round a wall it keeps coming, along the shared map.
+  if (sees && away <= scream.hold) {
+    turnToward(enemy, toward, dt);
+    return true;
+  }
+  return false;
+}
+
+/** The pools dry up, and hurt anyone standing in one every half second. */
+function updatePuddles(state: SimState, dt: number): void {
+  if (state.puddles.length === 0) return;
+  for (const puddle of state.puddles) {
+    puddle.left -= dt;
+    puddle.tick -= dt;
+    if (puddle.tick > 0) continue;
+    puddle.tick += PUDDLES.tick;
+    for (const player of livePlayers(state)) {
+      if (state.status === "playing" && distance(player.pos, puddle.pos) <= puddle.radius + player.radius) damagePlayer(state, player, puddle.damage * PUDDLES.tick, puddle.pos);
+    }
+  }
+  state.puddles = state.puddles.filter((puddle) => puddle.left > 0);
+}
+
+/** A rotter's pool, where it fell. Past the limit the oldest dries up at once. */
+function leavePuddle(state: SimState, at: Vec, ooze: OozeTraits): void {
+  state.puddles.push({ id: state.nextId, pos: { x: at.x, y: at.y }, radius: ooze.radius, left: ooze.seconds, damage: ooze.damage, tick: PUDDLES.tick });
+  state.nextId += 1;
+  if (state.puddles.length > PUDDLES.max) state.puddles.shift();
+  state.events.push({ type: "puddle", pos: { x: at.x, y: at.y }, radius: ooze.radius });
 }
 
 function updateSpits(state: SimState, dt: number): void {
@@ -1569,7 +1750,7 @@ function biteLands(state: SimState, enemy: EnemyState, def: EnemyDefinition): vo
   const hit = distance(enemy.pos, player.pos) <= def.radius + player.radius + def.attackRange + BITE.grace;
   const angle = Math.atan2(player.pos.y - enemy.pos.y, player.pos.x - enemy.pos.x);
   state.events.push({ type: "bite", id: enemy.id, pos: { x: enemy.pos.x, y: enemy.pos.y }, angle, hit });
-  if (hit) damagePlayer(state, player, def.damage, enemy.pos);
+  if (hit) damagePlayer(state, player, def.boss ? def.damage : blow(state, def.damage), enemy.pos);
 }
 
 /** Puts a stuck guardian back on its fuse, asleep. It keeps the damage it has taken and the phase it has reached. */
@@ -1638,6 +1819,7 @@ function updateBoss(state: SimState, enemy: EnemyState, player: PlayerState, def
   }
   const calmer = traits.rage.cooldown ** act.phase;
 
+  if (act.mode === "walk" && traits.script) return runScript(state, enemy, def, traits, traits.script, toPlayer, away, calmer, dt);
   if (act.mode === "walk") {
     act.nextRoar -= dt;
     act.nextCharge -= dt;
@@ -1685,7 +1867,7 @@ function updateBoss(state: SimState, enemy: EnemyState, player: PlayerState, def
       const angle = (n / wanted) * Math.PI * 2 + enemy.facing;
       // From the second phase on, every other one is a riot zombie.
       const [usual, late] = traits.addKinds ?? ["walker", "armored"];
-      const kind = act.phase >= 2 && n % 2 === 1 ? late : usual;
+      const kind = traits.callKinds ? traits.callKinds[(n + act.phase) % traits.callKinds.length] : act.phase >= 2 && n % 2 === 1 ? late : usual;
       spawnEnemy(state, kind, { x: enemy.pos.x + Math.cos(angle) * BOSS.addsRing, y: enemy.pos.y + Math.sin(angle) * BOSS.addsRing }, 0);
     }
     act.mode = "walk";
@@ -1693,13 +1875,35 @@ function updateBoss(state: SimState, enemy: EnemyState, player: PlayerState, def
     return true;
   }
   if (act.mode === "slam" && traits.slam) {
-    if (act.left > 0) return true;
     const radius = act.slamRadius ?? slamRadius(traits.slam.radius, act.phase);
+    if (act.echoIn !== undefined && traits.quake) {
+      // The second ring: it hits what stands outside the first, now that the first has passed.
+      act.echoIn -= dt;
+      if (act.echoIn > 0) return true;
+      const outer = act.echoOuter ?? traits.quake.outer;
+      for (const caught of livePlayers(state)) {
+        const gap = distance(enemy.pos, caught.pos);
+        if (gap > radius + caught.radius && gap <= outer + caught.radius && lineOfSight(enemy.pos, caught.pos, state.walls)) damagePlayer(state, caught, traits.quake.damage, enemy.pos);
+      }
+      state.events.push({ type: "slam", pos: { x: enemy.pos.x, y: enemy.pos.y }, radius: outer });
+      act.echoIn = undefined;
+      act.echoOuter = undefined;
+      act.mode = "walk";
+      act.nextSlam = traits.slam.every * calmer;
+      enemy.stagger = traits.slam.winded;
+      return true;
+    }
+    if (act.left > 0) return true;
     // The ring catches everyone standing in it.
     for (const caught of livePlayers(state)) {
       if (distance(enemy.pos, caught.pos) <= radius + caught.radius && lineOfSight(enemy.pos, caught.pos, state.walls)) damagePlayer(state, caught, traits.slam.damage, enemy.pos);
     }
     state.events.push({ type: "slam", pos: { x: enemy.pos.x, y: enemy.pos.y }, radius });
+    if (traits.quake) {
+      act.echoIn = traits.quake.echo;
+      act.echoOuter = traits.quake.outer * (1 + 0.2 * act.phase);
+      return true;
+    }
     act.mode = "walk";
     act.nextSlam = traits.slam.every * calmer;
     enemy.stagger = traits.slam.winded;
@@ -1709,7 +1913,7 @@ function updateBoss(state: SimState, enemy: EnemyState, player: PlayerState, def
     enemy.facing = act.heading;
     if (act.left <= 0) {
       act.mode = "charge";
-      act.left = traits.chargeSeconds;
+      act.left = act.pounce ? (act.landIn ?? traits.chargeSeconds) : traits.chargeSeconds;
     }
     return true;
   }
@@ -1741,10 +1945,59 @@ function updateBoss(state: SimState, enemy: EnemyState, player: PlayerState, def
     return true;
   }
   if (crashed || act.left <= 0) {
+    if (act.pounce && traits.pounce) {
+      // A pounce comes down in a ring wherever it ended.
+      const radius = slamRadius(traits.pounce.radius, act.phase);
+      for (const caught of livePlayers(state)) {
+        if (distance(enemy.pos, caught.pos) <= radius + caught.radius && lineOfSight(enemy.pos, caught.pos, state.walls)) damagePlayer(state, caught, traits.pounce.damage, enemy.pos);
+      }
+      state.events.push({ type: "slam", pos: { x: enemy.pos.x, y: enemy.pos.y }, radius });
+      act.pounce = false;
+    }
     // Winded at the end of a run, a crash or a miss alike: the player's opening.
     act.mode = "walk";
     act.nextCharge = traits.chargeEvery * calmer;
     enemy.stagger = traits.winded;
+  }
+  return true;
+}
+
+/**
+ * A scripted boss walks at the player, biting what it reaches, until its beat runs out. Then it does the next move in its
+ * routine. The beat only runs down while it walks, so every move is followed by a stretch of plain chase.
+ */
+function runScript(state: SimState, enemy: EnemyState, def: EnemyDefinition, traits: BossTraits, script: NonNullable<BossTraits["script"]>, toPlayer: number, away: number, calmer: number, dt: number): boolean {
+  const act = enemy.act;
+  if (!act) return false;
+  act.beat = (act.beat ?? script.gap) - dt;
+  if (act.beat > 0) return false;
+  const step = act.step ?? 0;
+  act.step = step + 1;
+  act.beat = script.gap * calmer;
+  let move = script.moves[step % script.moves.length];
+  // A pounce lands where the player stands, so from right on top of them it would be a bite: a quake instead.
+  if (move === "pounce" && (!traits.pounce || away < def.radius + 50)) move = "quake";
+  enemy.facing = toPlayer;
+  if (move === "pounce") {
+    act.mode = "windup";
+    act.left = traits.windup;
+    act.heading = toPlayer;
+    act.struck = false;
+    act.chain = 0;
+    act.pounce = true;
+    // It comes down where the player is now, not past them.
+    act.landIn = Math.max(0.25, Math.min(traits.chargeSeconds, away / traits.chargeSpeed));
+    state.events.push({ type: "charge", pos: { x: enemy.pos.x, y: enemy.pos.y }, heading: toPlayer });
+  } else if (move === "quake" && traits.slam) {
+    act.mode = "slam";
+    act.left = traits.slam.windup;
+    act.slamRadius = slamRadius(traits.slam.radius, act.phase);
+    act.echoIn = undefined;
+    state.events.push({ type: "slamwind", pos: { x: enemy.pos.x, y: enemy.pos.y }, radius: traits.quake ? traits.quake.outer * (1 + 0.2 * act.phase) : act.slamRadius });
+  } else {
+    act.mode = "roar";
+    act.left = traits.roarSeconds;
+    state.events.push({ type: "roar", pos: { x: enemy.pos.x, y: enemy.pos.y } });
   }
   return true;
 }
@@ -1853,6 +2106,14 @@ interface HitKind {
 
 const PLAIN_HIT: HitKind = { how: "body", knockback: 0, stagger: 0 };
 
+/** How much of a bullet gets through: a shield only counts for shots that meet it head on. */
+function armorAgainst(def: EnemyDefinition, enemy: EnemyState, dir: Vec): number {
+  if (!def.shield) return def.armor;
+  const fromShooter = Math.atan2(-dir.y, -dir.x);
+  const off = Math.abs(Math.atan2(Math.sin(fromShooter - enemy.facing), Math.cos(fromShooter - enemy.facing)));
+  return off <= def.shield.arc ? def.armor : 1;
+}
+
 /** `by` is the player credited with the hit and paid for the kill; fire with no owner and the like pay nobody. */
 function damageEnemy(state: SimState, enemy: EnemyState, amount: number, at: Vec, push: Vec | null, by: PlayerState | null, kind: HitKind = PLAIN_HIT): void {
   if (isDormant(enemy)) return;
@@ -1886,6 +2147,7 @@ function kill(state: SimState, enemy: EnemyState, by: PlayerState | null, paid: 
   if (enemy.defId === "spitter") state.stats.spitterKills += 1;
   state.events.push({ type: "kill", by: by?.id ?? null, id: enemy.id, pos: { x: enemy.pos.x, y: enemy.pos.y }, defId: enemy.defId, points, how, angle });
   if (def.boss) bossDown(state, enemy, def.boss);
+  if (def.ooze) leavePuddle(state, enemy.pos, def.ooze);
   if (!paid) return;
   if (def.burst) burstZombie(state, enemy, def.burst, by);
 
@@ -1893,16 +2155,16 @@ function kill(state: SimState, enemy: EnemyState, by: PlayerState | null, paid: 
   const lastOfRound = state.wave.queue.length === 0 && !state.enemies.some((other) => other !== enemy && other.guard === undefined && other.health > 0 && !isDormant(other));
   // A boss leaves its own Max Ammo (see bossDown) and takes no part in the drop rolls.
   if (def.boss) return;
-  if (isHoundRound(state.wave.number) && lastOfRound) dropPickup(state, enemy.pos, "maxammo");
+  if (isHoundRound(state.wave.number) && !isFinale(state) && lastOfRound) dropPickup(state, enemy.pos, "maxammo");
   else if (state.dropsThisWave < PICKUPS.maxPerWave && random(state) < def.dropChance) dropPickup(state, enemy.pos);
 }
 
 /** A boss is dead. The Foreman finishes the story and the bus can take the player out. */
 function bossDown(state: SimState, enemy: EnemyState, traits: BossTraits): void {
   // A guardian leaves its fuse and a Max Ammo. Only the Foreman ends the story.
-  const last = enemy.guard === undefined;
+  const last = enemy.guard === undefined && !traits.keepsGoing;
   if (last) state.egg.stage = "done";
-  state.events.push({ type: "bossdown", pos: { x: enemy.pos.x, y: enemy.pos.y }, title: traits.title, last });
+  state.events.push({ type: "bossdown", pos: { x: enemy.pos.x, y: enemy.pos.y }, title: traits.title, last, goesOn: traits.keepsGoing || undefined });
   if (BOSS.dropsMaxAmmo) dropPickup(state, enemy.pos, "maxammo");
 }
 
@@ -2001,7 +2263,7 @@ function updateProjectiles(state: SimState, dt: number): void {
       const precise = offCentre <= def.radius * PRECISION.core || upClose || shot.precise === true;
       if (breaksFrozen(hit, shot.freeze !== undefined)) shatter(state, hit, dir, by, precise ? "precision" : "body");
       else {
-        damageEnemy(state, hit, shot.damage * (precise ? shot.precision : 1) * def.armor, at, dir, by, {
+        damageEnemy(state, hit, shot.damage * (precise ? shot.precision : 1) * armorAgainst(def, hit, dir), at, dir, by, {
           how: precise ? "precision" : "body",
           knockback: shot.knockback,
           stagger: shot.stagger,

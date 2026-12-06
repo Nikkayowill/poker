@@ -353,6 +353,84 @@ export const ENEMIES: Record<string, EnemyDefinition> = {
     dropChance: 0.1,
     armor: 0.5,
   },
+  // Rears back with a glow, then lunges along a fixed line. Frail: sidestep, then shoot it.
+  leaper: {
+    id: "leaper",
+    name: "Leaper",
+    health: 70,
+    moveSpeed: 70,
+    radius: 11,
+    attackRange: 8,
+    damage: 35,
+    fireRate: 1.2,
+    biteWindup: 0.26,
+    score: 60,
+    dropChance: 0.04,
+    armor: 1,
+    leap: { minRange: 90, range: 240, windup: 0.55, speed: 330, seconds: 0.5, damage: 40, every: 4 },
+  },
+  // Slow and thick. It stamps the ground when someone is close, so the answer is distance.
+  brute: {
+    id: "brute",
+    name: "Brute",
+    health: 400,
+    moveSpeed: 46,
+    radius: 20,
+    attackRange: 11,
+    damage: 60,
+    fireRate: 0.7,
+    biteWindup: 0.45,
+    score: 150,
+    dropChance: 0.15,
+    armor: 0.85,
+    stomp: { radius: 120, damage: 55, windup: 0.9, every: 5, winded: 1.2 },
+  },
+  // Riot shield on the front only. Shots from the side or behind do full damage.
+  shielder: {
+    id: "shielder",
+    name: "Shield Cop",
+    health: 160,
+    moveSpeed: 52,
+    radius: 14,
+    attackRange: 9,
+    damage: 45,
+    fireRate: 1,
+    score: 90,
+    dropChance: 0.1,
+    armor: 0.35,
+    shield: { arc: 1 },
+  },
+  // Never bites. It keeps back and screams: walkers rise round it and the crowd near it speeds up. Kill it first.
+  screamer: {
+    id: "screamer",
+    name: "Screamer",
+    health: 90,
+    moveSpeed: 62,
+    radius: 12,
+    attackRange: 6,
+    damage: 0,
+    fireRate: 1,
+    score: 100,
+    dropChance: 0.12,
+    armor: 1,
+    scream: { range: 340, hold: 260, windup: 0.9, every: 9, adds: 3, hasteSeconds: 4, radius: 260 },
+  },
+  // A bloater gone toxic. It does not burst, it leaves a pool where it dies.
+  rotter: {
+    id: "rotter",
+    name: "Rotter",
+    health: 150,
+    moveSpeed: 50,
+    radius: 16,
+    attackRange: 9,
+    damage: 40,
+    fireRate: 0.9,
+    biteWindup: 0.36,
+    score: 70,
+    dropChance: 0.05,
+    armor: 1,
+    ooze: { radius: 70, seconds: 6, damage: 14 },
+  },
   // The one at the end. Its health is its own and no round scales it. Through its armor, and before any
   // precision bonus, 16000 is about 250 Chatterbox hits (25 s of fire), 120 Dead Eye or 24 Gravedigger
   // blasts. Each upgraded gun carries more than that in ammo. Everything else about it is in `boss`.
@@ -383,6 +461,44 @@ export const ENEMIES: Record<string, EnemyDefinition> = {
       winded: 1.4,
       // Below two thirds of its health, then a third: faster, roars and charges more often, calls more, riot zombies from the second.
       rage: { at: [0.66, 0.33], speed: 1.18, cooldown: 0.72, adds: 2 },
+    },
+  },
+  // The last boss, in the Town Square at round 45. He does not end the run. He moves in a fixed order, pounce, quake, call,
+  // pounce, pounce, quake, and a player who learns it can stay alive: the lane shows where a pounce comes down and the rings show
+  // what a quake covers. Standing back and shooting does not work, because the crowd he calls walks the whole way to the player.
+  mayor: {
+    id: "mayor",
+    name: "The Mayor",
+    health: 45000,
+    moveSpeed: 84,
+    radius: 26,
+    attackRange: 14,
+    damage: 60,
+    fireRate: 0.9,
+    biteWindup: 0.4,
+    score: 8000,
+    dropChance: 0,
+    armor: 0.7,
+    boss: {
+      title: "THE MAYOR",
+      blastShare: 0.04,
+      roarEvery: 1e9,
+      roarSeconds: 1.4,
+      adds: 4,
+      chargeEvery: 1e9,
+      windup: 0.75,
+      chargeSpeed: 430,
+      chargeSeconds: 0.55,
+      chargeDamage: 45,
+      winded: 1.1,
+      // Three thresholds, so four phases: each is quicker, shortens the walk between moves and calls two more.
+      rage: { at: [0.75, 0.5, 0.25], speed: 1.08, cooldown: 0.85, adds: 2 },
+      callKinds: ["walker", "leaper", "shielder", "walker", "rotter", "armored"],
+      slam: { every: 1e9, windup: 1.1, radius: 150, damage: 70, winded: 1 },
+      pounce: { radius: 165, damage: 55 },
+      quake: { outer: 270, echo: 0.6, damage: 50 },
+      script: { moves: ["pounce", "quake", "call", "pounce", "pounce", "quake"], gap: 1.8 },
+      keepsGoing: true,
     },
   },
   // The field's guardian: big and slow, slams the ground. Sized for plain guns, since the generator is still off.
@@ -506,8 +622,10 @@ export const HORDE = {
   breakSeconds: 8,
   /** Never more than this many zombies alive at once. */
   maxAlive: 24,
-  /** Seconds between zombies coming into the yard: it starts at `start` and shrinks by `factor` every round, down to `min`. */
-  spawnDelay: { start: 1.8, factor: 0.95, min: 0.45 },
+  /** Seconds between zombies coming into the yard: it starts at `start` and shrinks by `factor` every round, down to `min`, or `lateMin` after round `lateFrom`. */
+  spawnDelay: { start: 1.8, factor: 0.95, min: 0.45, lateFrom: 30, lateMin: 0.35 },
+  /** The most of an ordinary round that runners may be, so the later rounds make room for the other kinds. */
+  runnerShare: 0.35,
   /** Every this many rounds is a hound round: a pack that sprints, and the last one down drops Max Ammo. */
   houndEvery: 5,
 };
@@ -600,6 +718,18 @@ export const PRECISION = {
   core: 0.5,
   closeRange: 46,
 };
+
+/** The round the Mayor comes in the Town Square. */
+export const FINALE = { round: 45, boss: "mayor" };
+
+/** A scream makes the zombies near it walk this much faster. */
+export const HASTE = { mult: 1.4 };
+
+/** The most pools left by rotters at once: the oldest dries up first. */
+export const PUDDLES = { max: 10, tick: 0.5 };
+
+/** From round `start` a zombie's bite hits `perRound` harder each round, up to `cap` more. */
+export const DAMAGE_RAMP = { start: 9, perRound: 0.03, cap: 0.6 };
 
 /**
  * A zombie's bite is not instant. When it is in reach it plants its feet and rears back for its wind-up (the

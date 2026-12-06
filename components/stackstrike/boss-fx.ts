@@ -190,7 +190,7 @@ export class BossFx {
     const traits = def.boss;
     const act = enemy.act;
     if (!traits || !act) return;
-    const length = traits.chargeSpeed * traits.chargeSeconds;
+    const length = traits.chargeSpeed * (act.pounce ? (act.landIn ?? traits.chargeSeconds) : traits.chargeSeconds);
     const dx = Math.cos(act.heading);
     const dy = Math.sin(act.heading);
     const wing = (def.radius + 4) * 0.6;

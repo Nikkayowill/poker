@@ -11,7 +11,7 @@ import type { Arena, EnemyState, GrenadeState, ProjectileState, SimEvent, SimSta
  * rounded to two places.
  */
 
-type ExtraEnemy = Partial<Pick<EnemyState, "frozen" | "burning" | "pace" | "spitWind" | "act" | "guard" | "breaching">>;
+type ExtraEnemy = Partial<Pick<EnemyState, "frozen" | "burning" | "pace" | "spitWind" | "act" | "guard" | "breaching" | "move" | "haste">>;
 
 /** id, kind, x, y, facing, health, max health, hurt, stagger, strike, and the rare fields if it has any. */
 type EnemyRow = [number, string, number, number, number, number, number, number, number, number, ExtraEnemy | 0];
@@ -57,6 +57,8 @@ function enemyRow(e: EnemyState): EnemyRow {
   if (e.act) extra.act = tidy(e.act);
   if (e.guard) extra.guard = e.guard;
   if (e.breaching) extra.breaching = e.breaching;
+  if (e.move) extra.move = tidy(e.move);
+  if (e.haste) extra.haste = r2(e.haste);
   return [e.id, e.defId, r1(e.pos.x), r1(e.pos.y), r2(e.facing), r1(e.health), r1(e.maxHealth), r2(e.hurt), r2(e.stagger), r2(e.strike), Object.keys(extra).length > 0 ? extra : 0];
 }
 

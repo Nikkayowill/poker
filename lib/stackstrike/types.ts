@@ -145,12 +145,64 @@ export interface EnemyDefinition {
   dropChance: number;
   /** Bursts when it dies: everything within `radius` takes `damage` (half at the edge), the player included. */
   burst?: { radius: number; damage: number };
+  leap?: LeapTraits;
+  stomp?: StompTraits;
+  scream?: ScreamTraits;
+  ooze?: OozeTraits;
+  /** Its armor only counts for shots that meet it head on, within `arc` radians either side of where it faces. From the side or behind a shot does full damage. */
+  shield?: { arc: number };
   /** Share of a bullet's damage that gets through: 1 is none stopped, 0.5 takes half. Blasts ignore it. */
   armor: number;
   /** Set on the one zombie that ends the story. It plays by different rules. */
   boss?: BossTraits;
   /** A zombie that spits: it stops short of biting range and lobs a slow glob you can step out of. */
   spit?: SpitTraits;
+}
+
+/** A zombie that rears back, then lunges in a straight line at where the player was. Sidestep the glow. */
+export interface LeapTraits {
+  /** It lunges from between `minRange` and `range` away, with a clear line. */
+  minRange: number;
+  range: number;
+  /** Seconds it rears back, the warning, with the heading fixed from its start. */
+  windup: number;
+  speed: number;
+  seconds: number;
+  damage: number;
+  /** Seconds between lunges. */
+  every: number;
+}
+
+/** A zombie that stamps and hurts everyone inside a ring round it. */
+export interface StompTraits {
+  radius: number;
+  damage: number;
+  windup: number;
+  every: number;
+  /** Seconds it stands winded after the stamp: the player's opening. */
+  winded: number;
+}
+
+/** A zombie that never bites. It keeps its distance and screams for help, and the crowd round it speeds up. */
+export interface ScreamTraits {
+  /** It screams from within `range` and a clear line, and stands its ground inside `hold`. */
+  range: number;
+  hold: number;
+  windup: number;
+  every: number;
+  /** Walkers that come out of the ground round it. */
+  adds: number;
+  /** Seconds every zombie within `radius` of it walks faster. */
+  hasteSeconds: number;
+  radius: number;
+}
+
+/** What a zombie leaves where it dies: a pool that hurts whoever stands in it. */
+export interface OozeTraits {
+  radius: number;
+  seconds: number;
+  /** Per second, taken in half-second ticks. */
+  damage: number;
 }
 
 export interface SpitTraits {
@@ -217,7 +269,23 @@ export interface BossTraits {
   slam?: { every: number; windup: number; radius: number; damage: number; winded: number };
   /** How many charges run back to back before it is winded, and one more in its last phase. A single charge when left out. */
   chain?: number;
+  /**
+   * A fixed routine in place of the timers. Walking at the player for `gap` seconds (shorter each phase), it does the next move in
+   * `moves`, round and round, so the fight can be learned: a `pounce` (a fast run that ends in a slam), a `quake` (the slam below
+   * with a second ring after it) or a `call` (a roar that brings the crowd). Needs `slam`, and `pounce` and `quake` for those moves.
+   */
+  script?: { moves: BossMove[]; gap: number };
+  /** The slam a pounce ends in: its landing ring and what it hits for. The run is the charge, but it stops where the player stood. */
+  pounce?: { radius: number; damage: number };
+  /** A second ring after the slam's: it hits what stands between the slam's radius and `outer` once `echo` seconds have passed. */
+  quake?: { outer: number; echo: number; damage: number };
+  /** Who a call brings, one after another, in place of the usual and late kinds. */
+  callKinds?: string[];
+  /** Its death does not end the story or open the way out: the rounds go on. */
+  keepsGoing?: boolean;
 }
+
+export type BossMove = "pounce" | "quake" | "call";
 
 /** A walled room, for lighting it as the player enters. */
 export interface Room {
@@ -589,6 +657,12 @@ export interface EnemyState {
   spitWind?: number;
   /** Seconds until a spitter can spit again. */
   spitCooldown?: number;
+  /** What a leaper or a brute is in the middle of: rearing back, then going. */
+  move?: { mode: "wind" | "go"; left: number; heading: number; struck: boolean };
+  /** Seconds until a leaper, brute or screamer can use its trick again. */
+  skillIn?: number;
+  /** Seconds left walking faster after a scream. */
+  haste?: number;
   /** What the boss is in the middle of. Only a boss or a guardian has one. */
   act?: BossAct;
   /** The guardian place this one came from. Only a guardian has one. */
@@ -623,6 +697,28 @@ export interface BossAct {
   slamRadius?: number;
   /** Charges still to run in the chain it is on. */
   chain?: number;
+  /** The run it is on is a pounce: it ends in a slam where it lands, which `landIn` seconds from the start of the run. */
+  pounce?: boolean;
+  landIn?: number;
+  /** Where it is in its script, and the seconds of walking left before the next move. */
+  step?: number;
+  beat?: number;
+  /** Seconds until the second ring of a quake lands, and how far it reaches. */
+  echoIn?: number;
+  echoOuter?: number;
+}
+
+/** A pool left by a rotter. */
+export interface PuddleState {
+  id: number;
+  pos: Vec;
+  radius: number;
+  /** Seconds before it dries up. */
+  left: number;
+  /** Taken from anyone standing in it every half second. */
+  damage: number;
+  /** Seconds until the next half-second tick. */
+  tick: number;
 }
 
 export type PickupKind = "instakill" | "nuke" | "double" | "maxammo" | "carpenter";
@@ -680,9 +776,12 @@ export type SimEvent =
   | { type: "rage"; pos: Vec; phase: number }
   | { type: "roar"; pos: Vec }
   | { type: "charge"; pos: Vec; heading: number }
+  | { type: "leapwind"; id: number; pos: Vec; heading: number }
+  | { type: "scream"; pos: Vec; radius: number }
+  | { type: "puddle"; pos: Vec; radius: number }
   | { type: "slamwind"; pos: Vec; radius: number }
   | { type: "slam"; pos: Vec; radius: number }
-  | { type: "bossdown"; pos: Vec; title: string; last: boolean }
+  | { type: "bossdown"; pos: Vec; title: string; last: boolean; /** The rounds go on after it: no fuse to take, no bus. */ goesOn?: boolean }
   | { type: "won" }
   /** The bus has taken the players to the Town Square. */
   | { type: "town" }
@@ -694,7 +793,7 @@ export type SimEvent =
   | { type: "overheat" }
   | { type: "dry"; player: number }
   | { type: "pickup"; pos: Vec; kind: PickupKind }
-  | { type: "wave"; number: number }
+  | { type: "wave"; number: number; /** The round is a boss alone, not a pack of sprinters, even when it falls on a hound round. */ finale?: boolean }
   | { type: "nuke"; pos: Vec }
   | { type: "barrel"; pos: Vec }
   | { type: "throw"; player: number; pos: Vec; aim: number }
@@ -838,6 +937,7 @@ export interface SimState {
   projectiles: ProjectileState[];
   grenades: GrenadeState[];
   spits: SpitState[];
+  puddles: PuddleState[];
   pickups: PickupState[];
   barrels: BarrelState[];
   /** What happened during the latest step. Cleared at the start of each step. */

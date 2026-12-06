@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ENEMIES, HORDE, OPERATORS, PACE } from "./content";
-import { isHoundRound, paceJitter, roundHealth, roundPace, roundSize, spawnInterval, waveMix, waveQueue } from "./waves";
+import { crowdLimit, isHoundRound, paceJitter, roundHealth, roundPace, roundSize, spawnInterval, waveMix, waveQueue } from "./waves";
 
 describe("round health", () => {
   it("gives a walker 100 in round 1, 45 more each round to round 9, then 12% more each round", () => {
@@ -19,9 +19,32 @@ describe("round health", () => {
 });
 
 describe("round size", () => {
+  it("doubles for two players, triples for three and so on, so round 19 is over a hundred for two", () => {
+    expect(roundSize(19)).toBe(56);
+    expect(roundSize(19, 2)).toBe(112);
+    expect(roundSize(19, 3)).toBe(168);
+    expect(roundSize(19, 4)).toBe(224);
+    expect(roundSize(1, 2)).toBe(12);
+  });
+
+  it("gives a party the same mix of kinds, scaled, and a queue as long as the round", () => {
+    const mix = waveMix(19, 2);
+    expect(mix.walker + mix.runner + mix.bloater + mix.armored + mix.spitter).toBe(112);
+    expect(waveQueue(19, () => 0.5, 2)).toHaveLength(112);
+  });
+
+  it("lets a party have more zombies alive at once, but by half a player each", () => {
+    expect([1, 2, 3, 4].map((n) => crowdLimit(n))).toEqual([24, 36, 48, 60]);
+  });
+
+  it("sends zombies in faster for a bigger party, down to the same floor", () => {
+    expect(spawnInterval(1, 2)).toBeCloseTo(spawnInterval(1) / 2);
+    expect(spawnInterval(40, 4)).toBe(HORDE.spawnDelay.min);
+  });
+
   it("follows Call of Duty's solo crowd: 6, 8, 13, 18, 24, 27, 28, 28, 29 and then the square of the round", () => {
-    expect([1, 2, 3, 4, 5, 6, 7, 8, 9].map(roundSize)).toEqual([6, 8, 13, 18, 24, 27, 28, 28, 29]);
-    expect([10, 12, 15, 20].map(roundSize)).toEqual([33, 36, 44, 60]);
+    expect([1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => roundSize(n))).toEqual([6, 8, 13, 18, 24, 27, 28, 28, 29]);
+    expect([10, 12, 15, 20].map((n) => roundSize(n))).toEqual([33, 36, 44, 60]);
   });
 
   it("never shrinks", () => {

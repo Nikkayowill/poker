@@ -24,6 +24,10 @@ export class PlayerArms {
     layer.add(this.arms.flatMap((arm) => [arm.upper, arm.fore, arm.fist]));
   }
 
+  setVisible(visible: boolean): void {
+    for (const arm of this.arms) for (const image of [arm.upper, arm.fore, arm.fist]) image.setVisible(visible);
+  }
+
   /** Puts both arms on the body at `at`. A hurt survivor flashes like the body does. */
   place(held: HeldArms, at: Vec, depth: number, hurt: boolean): void {
     this.piece(this.arms[0], held.rear, at, depth, held.allBehind ? "back" : "near", hurt);

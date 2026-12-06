@@ -21,8 +21,8 @@ function zombieAt(state: SimState, x: number, y: number): EnemyState {
 }
 
 function fireOnce(state: SimState, aim: number): void {
-  state.player.aim = aim;
-  step(state, { ...NO_INPUT, aim, fire: true });
+  state.players[0].aim = aim;
+  step(state, [{ ...NO_INPUT, aim, fire: true }]);
 }
 
 describe("a shot leaves the muzzle", () => {
@@ -30,8 +30,8 @@ describe("a shot leaves the muzzle", () => {
     const state = createState(1, "vanguard", field());
     fireOnce(state, 0);
     const [shot] = state.projectiles;
-    const tip = muzzleAt(state.player.pos, 0, "pistol");
-    expect(Math.hypot(shot.pos.x - state.player.pos.x, shot.pos.y - state.player.pos.y)).toBeGreaterThan(20);
+    const tip = muzzleAt(state.players[0].pos, 0, "pistol");
+    expect(Math.hypot(shot.pos.x - state.players[0].pos.x, shot.pos.y - state.players[0].pos.y)).toBeGreaterThan(20);
     expect(shot.pos.x).toBeGreaterThan(tip.x - 1);
   });
 
@@ -39,26 +39,26 @@ describe("a shot leaves the muzzle", () => {
     const state = createState(8, "vanguard", field());
     fireOnce(state, 0);
     const event = state.events.find((e) => e.type === "shot");
-    expect(event).toEqual({ type: "shot", from: "player", pos: muzzleAt(state.player.pos, 0, "pistol") });
+    expect(event).toEqual({ type: "shot", from: "player", player: 0, pos: muzzleAt(state.players[0].pos, 0, "pistol") });
   });
 
   it("still hits what the player aimed at, from the offset gun", () => {
     for (const aim of [0, Math.PI, -Math.PI / 2, Math.PI / 2, 0.7, 2.4]) {
       const state = createState(2, "vanguard", field());
-      const target = zombieAt(state, state.player.pos.x + Math.cos(aim) * 260, state.player.pos.y + Math.sin(aim) * 260);
+      const target = zombieAt(state, state.players[0].pos.x + Math.cos(aim) * 260, state.players[0].pos.y + Math.sin(aim) * 260);
       const before = target.health;
       fireOnce(state, aim);
-      for (let i = 0; i < 40 && target.health === before; i += 1) step(state, NO_INPUT);
+      for (let i = 0; i < 40 && target.health === before; i += 1) step(state, [NO_INPUT]);
       expect(target.health, `aim ${aim}`).toBeLessThan(before);
     }
   });
 
   it("hits a zombie standing right at the gun's end", () => {
     const state = createState(3, "vanguard", field());
-    const target = zombieAt(state, state.player.pos.x + 30, state.player.pos.y);
+    const target = zombieAt(state, state.players[0].pos.x + 30, state.players[0].pos.y);
     const before = target.health;
     fireOnce(state, 0);
-    step(state, NO_INPUT);
+    step(state, [NO_INPUT]);
     expect(target.health).toBeLessThan(before);
   });
 
@@ -68,7 +68,7 @@ describe("a shot leaves the muzzle", () => {
     const target = zombieAt(state, 400, 500);
     const before = target.health;
     fireOnce(state, 0);
-    for (let i = 0; i < 60; i += 1) step(state, NO_INPUT);
+    for (let i = 0; i < 60; i += 1) step(state, [NO_INPUT]);
     expect(target.health).toBe(before);
     expect(state.projectiles).toHaveLength(0);
   });
@@ -78,7 +78,7 @@ describe("a shot leaves the muzzle", () => {
     fireOnce(state, 0);
     expect(state.projectiles).toHaveLength(WEAPONS.shotgun.pellets);
     // The bullets have already flown one step, so each is a step's flight from the muzzle.
-    const tip = muzzleAt(state.player.pos, 0, "shotgun");
+    const tip = muzzleAt(state.players[0].pos, 0, "shotgun");
     for (const shot of state.projectiles) expect(Math.hypot(shot.pos.x - tip.x, shot.pos.y - tip.y)).toBeCloseTo(WEAPONS.shotgun.projectileSpeed * STEP_SECONDS, 3);
   });
 });
@@ -86,11 +86,11 @@ describe("a shot leaves the muzzle", () => {
 describe("an empty gun", () => {
   it("clicks once a beat while the trigger is held, not every tick", () => {
     const state = createState(6, "vanguard", field());
-    state.player.ammo[0] = 0;
-    state.player.reserve[0] = 0;
+    state.players[0].ammo[0] = 0;
+    state.players[0].reserve[0] = 0;
     let clicks = 0;
     for (let i = 0; i < 60; i += 1) {
-      step(state, { ...NO_INPUT, fire: true });
+      step(state, [{ ...NO_INPUT, fire: true }]);
       clicks += state.events.filter((event) => event.type === "dry").length;
       state.events.length = 0;
     }
@@ -100,10 +100,10 @@ describe("an empty gun", () => {
 
   it("does not click while a reload will fill it", () => {
     const state = createState(7, "vanguard", field());
-    state.player.ammo[0] = 0;
-    step(state, { ...NO_INPUT, fire: true });
+    state.players[0].ammo[0] = 0;
+    step(state, [{ ...NO_INPUT, fire: true }]);
     expect(state.events.some((event) => event.type === "dry")).toBe(false);
-    expect(state.player.reloadLeft).toBeGreaterThan(0);
+    expect(state.players[0].reloadLeft).toBeGreaterThan(0);
   });
 });
 
@@ -150,7 +150,7 @@ describe("the gun in the hands", () => {
 
 describe("the gun sounds", () => {
   const ctx = (weaponId: string, extra: Partial<CueContext> = {}): CueContext => ({ weaponId, listener: { x: 0, y: 0 }, blocked: () => false, roll: () => 0.5, ...extra });
-  const shot = { type: "shot", from: "player", pos: { x: 0, y: 0 } } as const;
+  const shot = { type: "shot", from: "player", player: 0, pos: { x: 0, y: 0 } } as const;
   const names = (weaponId: string, extra: Partial<CueContext> = {}) => cuesFor(shot, ctx(weaponId, extra)).map((cue) => cue.name);
 
   it("gives each gun its own echo off the farm", () => {
@@ -174,13 +174,13 @@ describe("the gun sounds", () => {
   });
 
   it("clicks on an empty gun", () => {
-    expect(cuesFor({ type: "dry" }, ctx("pistol")).map((cue) => cue.name)).toEqual(["empty-click"]);
+    expect(cuesFor({ type: "dry", player: 0 }, ctx("pistol")).map((cue) => cue.name)).toEqual(["empty-click"]);
   });
 
   it("starts each reload recording late enough that its last click is the magazine going in", () => {
     for (const id of Object.keys(WEAPONS)) {
       const duration = WEAPONS[id].reloadDuration;
-      const [reload] = cuesFor({ type: "reload" }, ctx(id));
+      const [reload] = cuesFor({ type: "reload", player: 0 }, ctx(id));
       const line = reloadTimeline(id, duration);
       expect(reload.delay, id).toBeCloseTo(line.delay, 5);
       expect(line.seat, id).toBeCloseTo(duration * SEAT_AT, 5);

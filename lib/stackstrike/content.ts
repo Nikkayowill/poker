@@ -558,6 +558,18 @@ export const SHOP = {
   maxGuns: 2,
 };
 
+/**
+ * A player who is down bleeds for `bleedSeconds`. A teammate who holds the use control beside them for `seconds`
+ * gets them up with `health` of their health back; the bleeding stops while someone is at it. Bled out, the player
+ * sits out until the next round starts, then comes back with the starting guns and no perks.
+ */
+export const REVIVE = {
+  bleedSeconds: 30,
+  seconds: 4,
+  reach: 64,
+  health: 0.5,
+};
+
 /** Power-ups a zombie can drop. They sit for `life` seconds (and blink at the end), so you have to go and get them. */
 export const PICKUPS = {
   life: 30,

@@ -1725,7 +1725,6 @@ export class StackStrikeScene extends Phaser.Scene {
         this.burst(event.pos.x, event.pos.y, 50, 0xff3b30, 380, 0.7);
         this.cameras.main.flash(180, 255, 80, 60);
         this.cameras.main.shake(600, 0.011);
-        this.banner = { text: event.phase >= 2 ? "IT IS ENRAGED" : "IT IS ANGRY", left: 2.4, size: 28 };
         this.buzz(200);
         break;
       case "roar":

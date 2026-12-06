@@ -402,6 +402,7 @@ describe("settlement", () => {
 
 describe("elimination mid-tournament", () => {
   it("frees a busted player to register elsewhere long before the table they lost concludes", async () => {
+    vi.spyOn(Date.prototype, "toISOString").mockReturnValue("2026-01-01T00:00:00.000Z");
     const { players } = await group(6);
     const full = await registerSix(players);
     const game = (await getStoredGame(full.gameId!))!;

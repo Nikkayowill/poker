@@ -289,23 +289,21 @@ export async function getOpenSitAndGoTables(tier?: StakesTier): Promise<StoredSi
 }
 
 /**
- * The caller's own live (waiting or active) table, if any.
+ * The caller's live (waiting or active) tables.
  *
- * Picks the most recent rather than erroring on more than one row -- same
- * accepted, narrow race as sit_and_go_table_players_player_idx's comment in
- * the migration: "one live table per player" is an application-level guard,
- * not a hard constraint.
+ * Returns all candidates, newest first, so the service can skip eliminated
+ * registrations and find another live one even when timestamps tie.
  */
-export async function getActiveSitAndGoTableFor(playerId: string): Promise<StoredSitAndGoTable | null> {
+export async function getActiveSitAndGoTablesFor(playerId: string): Promise<StoredSitAndGoTable[]> {
   const supabase = adminClient();
   if (!supabase) {
     const registeredTableIds = new Set(
       [...memorySeats.entries()].filter(([, seats]) => seats.some((s) => s.playerId === playerId)).map(([id]) => id),
     );
-    const candidates = [...memoryTables.values()]
+    return [...memoryTables.values()]
       .filter((table) => registeredTableIds.has(table.id) && (table.status === "waiting" || table.status === "active"))
-      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-    return candidates[0] ? cloneTable(candidates[0]) : null;
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .map(cloneTable);
   }
 
   const { data: seatRows, error: seatError } = await supabase
@@ -314,18 +312,21 @@ export async function getActiveSitAndGoTableFor(playerId: string): Promise<Store
     .eq("player_id", playerId);
   if (seatError) throw new Error(`Could not load your Sit & Go tables: ${seatError.message}`);
   const tableIds = [...new Set((seatRows ?? []).map((row) => String(row.table_id)))];
-  if (tableIds.length === 0) return null;
+  if (tableIds.length === 0) return [];
 
   const { data, error } = await supabase
     .from("sit_and_go_tables")
     .select(TABLE_COLUMNS)
     .in("id", tableIds)
     .in("status", ["waiting", "active"])
-    .order("created_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
+    .order("created_at", { ascending: false });
   if (error) throw new Error(`Could not load your Sit & Go table: ${error.message}`);
-  return data ? fromRow(data as TableRow) : null;
+  return (data ?? []).map((row) => fromRow(row as TableRow));
+}
+
+export async function getActiveSitAndGoTableFor(playerId: string): Promise<StoredSitAndGoTable | null> {
+  const tables = await getActiveSitAndGoTablesFor(playerId);
+  return tables[0] ?? null;
 }
 
 /** The registration row behind a dealt game, if any -- the settlement path's way back from a GameState to its table. */

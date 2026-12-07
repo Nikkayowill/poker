@@ -33,9 +33,7 @@ const STRIKE_ART = "/stackstrike/card.png";
  * prefetch={false} because the row is on screen on mount and a default link
  * would prefetch the heaviest route.
  *
- * StackStrike shows for everyone. A player with stackstrikeAccess gets the
- * link to the prototype, everyone else gets a "Coming soon" card that does
- * nothing when tapped.
+ * StackDead is a plain link for everyone.
  */
 
 export function PlayRail({
@@ -107,27 +105,17 @@ export function PlayRail({
           </Link>
         )}
 
-        {profile.stackstrikeAccess ? (
-          <Link
-            className="mshell-card mshell-play-card mshell-play-mid"
-            href="/stackstrike"
-            onClick={tapSound}
-            prefetch={false}
-          >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img className="mshell-play-art mshell-play-art-soft" src={STRIKE_ART} alt="" width={64} height={64} draggable={false} />
-            <strong><StackDeadLogo className="mshell-play-wordmark" /></strong>
-            <small>Zombie survival · Private preview</small>
-          </Link>
-        ) : (
-          <div className="mshell-card mshell-play-card mshell-play-mid mshell-play-soon">
-            <span className="mshell-premium-badge">Coming soon</span>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img className="mshell-play-art mshell-play-art-soft" src={STRIKE_ART} alt="" width={64} height={64} draggable={false} />
-            <strong><StackDeadLogo className="mshell-play-wordmark" /></strong>
-            <small>Zombie survival</small>
-          </div>
-        )}
+        <Link
+          className="mshell-card mshell-play-card mshell-play-mid"
+          href="/stackstrike"
+          onClick={tapSound}
+          prefetch={false}
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img className="mshell-play-art mshell-play-art-soft" src={STRIKE_ART} alt="" width={64} height={64} draggable={false} />
+          <strong><StackDeadLogo className="mshell-play-wordmark" /></strong>
+          <small>Zombie survival</small>
+        </Link>
 
         {featuredDuel && <RailGameCard game={featuredDuel} wallet={wallet} />}
       </div>

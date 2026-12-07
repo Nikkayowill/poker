@@ -512,30 +512,19 @@ export function Lobby({
             </div>
           </form>
 
-          {/* Sits last so it cannot move the panel's 2x2 block. A profile an
-              admin has opened it for gets the link to the prototype; everyone
-              else sees a tile that says it is coming soon and does nothing. */}
-          {profile.stackstrikeAccess ? (
-            <Link
-              className="hub-tile hub-tile-strike"
-              href="/stackstrike"
-              style={tileIndexStyle(9)}
-              onClick={tapSound}
-              prefetch={false}
-            >
-              <span className="hub-tile-body">
-                <StackDeadLogo className="hub-tile-strike-logo" />
-                <small>Zombie survival · Private preview</small>
-              </span>
-            </Link>
-          ) : (
-            <div className="hub-tile hub-tile-strike hub-tile-locked" style={tileIndexStyle(9)}>
-              <span className="hub-tile-body">
-                <StackDeadLogo className="hub-tile-strike-logo" />
-                <small className="hub-tile-soon">Coming soon</small>
-              </span>
-            </div>
-          )}
+          {/* Sits last so it cannot move the panel's 2x2 block. */}
+          <Link
+            className="hub-tile hub-tile-strike"
+            href="/stackstrike"
+            style={tileIndexStyle(9)}
+            onClick={tapSound}
+            prefetch={false}
+          >
+            <span className="hub-tile-body">
+              <StackDeadLogo className="hub-tile-strike-logo" />
+              <small>Zombie survival</small>
+            </span>
+          </Link>
         </div>
       </section>
 

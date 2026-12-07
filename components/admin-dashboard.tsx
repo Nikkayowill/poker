@@ -272,27 +272,6 @@ export function AdminDashboard() {
     }
   };
 
-  const toggleStackStrike = async (profile: AdminProfileSummary) => {
-    setPendingId(profile.id);
-    setError(null);
-    try {
-      const response = await fetch("/api/admin/stackstrike-access", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ profileId: profile.id, allowed: !profile.stackstrikeAccess }),
-      });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error ?? "Could not update that profile's StackDead access.");
-      setProfiles((current) => current?.map((entry) => (
-        entry.id === profile.id ? { ...entry, stackstrikeAccess: !profile.stackstrikeAccess } : entry
-      )) ?? null);
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Could not update that profile's StackDead access.");
-    } finally {
-      setPendingId(null);
-    }
-  };
-
   const sendTestPush = async (profile: AdminProfileSummary) => {
     setPendingId(profile.id);
     setError(null);
@@ -726,7 +705,6 @@ export function AdminDashboard() {
               <th>Adjust Gold</th>
               <th>Banned</th>
               <th>StackAcres</th>
-              <th>StackDead</th>
               <th>Admin tag</th>
               <th />
               <th>Push</th>
@@ -779,7 +757,6 @@ export function AdminDashboard() {
                   </td>
                   <td>{profile.banned ? "Yes" : "No"}</td>
                   <td>{profile.stackacresAccess ? "Yes" : "No"}</td>
-                  <td>{profile.stackstrikeAccess ? "Yes" : "No"}</td>
                   <td>{profile.adminBadge ? "Yes" : "No"}</td>
                   <td>
                     <button
@@ -798,15 +775,6 @@ export function AdminDashboard() {
                       title="Lets this player into StackAcres (the farm game, formerly labeled 'StackAcres' here) while it is unreleased. It is the whole guest list -- there is no code."
                     >
                       {profile.stackacresAccess ? "Close StackAcres" : "Open StackAcres"}
-                    </button>
-                    <button
-                      type="button"
-                      className="admin-toggle"
-                      disabled={bulkPending || pendingId === profile.id}
-                      onClick={() => void toggleStackStrike(profile)}
-                      title="Shows the StackDead prototype under Play for this player and lets them open it. Private: nobody else sees it."
-                    >
-                      {profile.stackstrikeAccess ? "Close StackDead" : "Open StackDead"}
                     </button>
                     <button
                       type="button"

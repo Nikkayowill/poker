@@ -440,3 +440,35 @@ describe("the expansion track", () => {
     expect(journalView(FRESH).callers).toEqual([]);
   });
 });
+
+describe("the road to the Market", () => {
+  const market = (patch: Partial<NonNullable<JournalInput["market"]>> = {}) => ({ owned: false, loanOwed: 0, day: 0, hour: 8, ...patch });
+
+  it("shows nothing before a snapshot has said whether the Market is owned", () => {
+    expect(journalView(farm()).market).toBeNull();
+  });
+
+  it("shows how far the saving has come and where the owner is", () => {
+    const road = journalView(farm({ gold: 25_000, market: market({ day: 2, hour: 11 }) })).market!;
+    expect(road.kind).toBe("road");
+    expect(road.fill).toBeCloseTo(0.25);
+    expect(road.steps.at(-1)?.text).toMatch(/at the Market now/);
+    expect(road.steps[1].done).toBe(false);
+  });
+
+  it("counts the days until the owner's next visit", () => {
+    const road = journalView(farm({ market: market({ day: 3, hour: 9 }) })).market!;
+    expect(road.steps.at(-1)?.text).toMatch(/in 2 days/);
+  });
+
+  it("marks the saving done once the Gold is there", () => {
+    const road = journalView(farm({ gold: 100_000, market: market() })).market!;
+    expect(road.fill).toBe(1);
+    expect(road.steps[1].done).toBe(true);
+  });
+
+  it("turns into the loan once the store is owned, and goes away when it is paid", () => {
+    expect(journalView(farm({ market: market({ owned: true, loanOwed: 40_000 }) })).market?.kind).toBe("loan");
+    expect(journalView(farm({ market: market({ owned: true, loanOwed: 0 }) })).market).toBeNull();
+  });
+});

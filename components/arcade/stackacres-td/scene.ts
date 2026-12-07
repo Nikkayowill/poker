@@ -1,5 +1,5 @@
 import Phaser from "phaser";
-import { advance, approachSpot, findPath, steer, tileKey, type Grid, type Point } from "@/lib/stackacres-td/movement";
+import { advance, approachSpot, findPath, footClear, steer, tileKey, type Grid, type Point } from "@/lib/stackacres-td/movement";
 import {
   clampCentre,
   clampZoom,
@@ -131,7 +131,8 @@ import { isWildMapTile, mapToSoilTile, soilToMapTile } from "@/lib/stackacres/ho
 import { cropFieldObstaclePlacements } from "@/lib/stackacres/crop-field-obstacles";
 import type { SoilTier } from "@/lib/stackacres/soil-tiers";
 import { STACKACRES_HOUR_MS } from "@/lib/stackacres/clock";
-import { OPENING_PORCH_FARMER, OPENING_PORCH_RAY, OPENING_RAY_WAIT } from "@/lib/stackacres/opening";
+import { OPENING_PORCH_FARMER, OPENING_PORCH_RAY, OPENING_RAY_WAIT, facingToward } from "@/lib/stackacres/opening";
+import { TUTORIAL_NEAR_RAY } from "@/lib/stackacres/tutorial";
 import { directOpening, OpeningSkipped } from "@/lib/stackacres-td/opening-director";
 import { SceneOpeningStage } from "@/lib/stackacres-td/opening-stage";
 import { reportFatalError } from "@/lib/monitoring/monitor";
@@ -168,6 +169,7 @@ import { WORKSITE_TUNING, bareShelves, Worksite, marketLayout, type MarketArea, 
 import { STAFF_SPRITES, STORE_SHOPPERS, STORE_STAFF, staffAtPosts } from "@/lib/stackacres-td/store-cast";
 import { SEED_SELLER } from "@/lib/stackacres/seed-seller";
 import { townBuyerOfNpc, type TownBuyerId } from "@/lib/stackacres/town-buyers";
+import { MARKET_OWNER, ownerIsInTown } from "@/lib/stackacres/market-deal";
 import {
   DEFAULT_GROCERY_LAYOUT,
   GROCERY_ITEMS,
@@ -351,8 +353,11 @@ const CHARACTERS = ["farmer", "ray", "pierre", "ivy", "earl"];
 /** People seen only in one place's areas, whose sheets load and go with its pictures (LOADS_WITH). The grocery's
  *  staff and shoppers; the shoppers also walk the City as its townsfolk. */
 const PLACE_CHARACTERS: Partial<Record<TopdownArea, readonly string[]>> = {
-  city: [...STAFF_SPRITES, ...STORE_SHOPPERS],
+  city: [...STAFF_SPRITES, ...STORE_SHOPPERS, MARKET_OWNER.id, ...MARKET_OWNER.guards],
 };
+/** The Market's owner and his men stand just inside its door, the owner in front, until the store is bought. */
+const MARKET_OWNER_SPOTS: Record<string, Point> = { marlowe: { x: 232, y: 216 }, rocco: { x: 204, y: 224 }, dutch: { x: 260, y: 224 } };
+const MARKET_OWNER_NAMES: readonly string[] = [MARKET_OWNER.id, ...MARKET_OWNER.guards];
 const TRAVELERS_ON_MAP: readonly TravelerId[] = ["pierre", "ivy"];
 
 /** A pinned clock (setClock) keeps ticking for the people on their rounds, an hour an hour. */
@@ -403,6 +408,12 @@ const NPC_WALK_TIMED_FOR = 40;
 const RAY_HANDBACK_REACH = 700;
 const RAY_HANDBACK_SPEED = 38;
 const RAY_HANDBACK_MS = 25_000;
+/** Ray's pace when he walks ahead of the player in the walk-through (lib/stackacres/tutorial.ts), map units a second. */
+const RAY_LEAD_SPEED = 52;
+/** He is close enough to have caught up when the farmer is within this many map units of him. */
+const RAY_LEAD_NEAR = TUTORIAL_NEAR_RAY;
+/** He has reached his spot when he is this close to it. */
+const RAY_LEAD_ARRIVED = 6;
 const WATER_FRAME_MS = 170;
 const REACH = 26; // how close the farmer stands before the shell's menu opens
 const TAP_SLOP = 14; // css px a finger may drift and still count as a tap
@@ -516,6 +527,7 @@ export interface TopdownCallbacks {
   onBarnTap: () => void;
   onSeedSellerTap: () => void;
   onTownBuyerTap: (buyer: TownBuyerId) => void;
+  onMarketOwnerTap: () => void;
   /** A finger landed on the supply bus while it is parked at the market square. */
   onSupplyBusTap: () => void;
   onSignpostTap: () => void;
@@ -776,6 +788,11 @@ export class TopdownScene extends Phaser.Scene {
   private warmTriedAt = new Map<TopdownArea, number>();
   /** The opening scene while it plays, and for Ray's walk back to his round after it: the player is only watching. */
   private opening: { stage: SceneOpeningStage; directing: boolean } | null = null;
+  /** Where the walk-through wants Ray on each map, or null when he is on his own day. */
+  private rayLeads: Partial<Record<TopdownArea, Point>> | null = null;
+  /** The map Ray has been led on since it was last built: on the first visit he is set down at his spot, after that he walks to it. */
+  private rayLedIn: TopdownArea | null = null;
+  private rayStage: SceneOpeningStage | null = null;
 
   // What the shell last said, kept so an area rebuild can redraw it.
   private units: StackAcresSceneUnit[] = [];
@@ -967,6 +984,12 @@ export class TopdownScene extends Phaser.Scene {
 
   update(time: number, delta: number): void {
     this.tickOpening(delta);
+    this.rayStage?.tick(delta);
+    this.marketOwnerClock += delta;
+    if (this.marketOwnerClock > 1000) {
+      this.marketOwnerClock = 0;
+      this.syncMarketOwner();
+    }
     if (this.travelling) {
       // Nothing to walk: the farmer is between two places.
     } else if (this.stick) this.walkByStick(delta);
@@ -1376,6 +1399,8 @@ export class TopdownScene extends Phaser.Scene {
     this.wind.clear();
     this.people.clear();
     this.npcSprites.clear();
+    this.rayLedIn = null;
+    this.rayStage = null;
     this.walkers.clear();
     this.speech.clear();
     this.choices.close();
@@ -1514,6 +1539,13 @@ export class TopdownScene extends Phaser.Scene {
       if (pose) spawnNpc(name, pose.x, pose.y, true);
     }
 
+    if (name === "grocery") {
+      for (const who of MARKET_OWNER_NAMES) {
+        if (this.textures.exists(who)) spawnNpc(who, MARKET_OWNER_SPOTS[who].x, MARKET_OWNER_SPOTS[who].y, false);
+      }
+      this.syncMarketOwner();
+    }
+
     this.player = this.keep(this.add.sprite(spawn.x, spawn.y, this.farmerKey, STANDING[this.facing]).setOrigin(0.5, 44 / 48).setDepth(spawn.y));
     this.anims.createFromAseprite(this.farmerKey, undefined, this.player);
     this.player.on(Phaser.Animations.Events.ANIMATION_UPDATE, (anim: Phaser.Animations.Animation, frame: Phaser.Animations.AnimationFrame) => {
@@ -1540,6 +1572,7 @@ export class TopdownScene extends Phaser.Scene {
     this.drawUnits();
     this.enterTractor(name);
     this.hand.build(name);
+    this.applyRayLead();
     // Nothing of the place he left is drawn any more, so its pictures go (LOADS_WITH).
     for (const place of [...this.placesLoaded]) if (place !== "homestead" && place !== LOADS_WITH[name]) this.dropPlace(place);
   }
@@ -3058,6 +3091,7 @@ export class TopdownScene extends Phaser.Scene {
       if (target.name === "ray") cb.onRayTap(at);
       else if (target.name === SEED_SELLER) cb.onSeedSellerTap();
       else if (townBuyerOfNpc(target.name)) cb.onTownBuyerTap(townBuyerOfNpc(target.name) as TownBuyerId);
+      else if (MARKET_OWNER_NAMES.includes(target.name)) cb.onMarketOwnerTap();
       else if (isTravelerId(target.name)) cb.onTravelerTap(target.name, at);
       // The rest of the City's townsfolk turn to look, and he can chat or ask what's new.
       else this.openTownChoices(target.name);
@@ -4762,9 +4796,43 @@ export class TopdownScene extends Phaser.Scene {
     const staffOf = (g: GroceryScene | null) => (g?.staff ?? STORE_STAFF.map((member) => member.name)).join(",");
     const newLayout = layoutOf(was) !== layoutOf(grocery);
     if (newLayout) this.composeGrocery();
+    this.syncMarketOwner();
     if (!this.booted || this.areaName !== "grocery") return;
     if (newLayout) this.enterArea("grocery", { ...this.pos });
     else if (staffOf(was) !== staffOf(grocery) && !this.buildMode) this.openGrocery();
+  }
+
+  private marketOwnerClock = 0;
+
+  /**
+   * The Market's owner and his two men are in the store only while it is still his to sell and it is one of
+   * his days and hours (lib/stackacres/market-deal.ts). Once the player owns it they are gone for good.
+   */
+  private syncMarketOwner(): void {
+    if (this.areaName !== "grocery") return;
+    const here = this.grocery === null && ownerIsInTown(this.routineDay(), this.routineHour());
+    for (const who of MARKET_OWNER_NAMES) {
+      const node = this.npcSprites.get(who);
+      if (!node) continue;
+      const home = MARKET_OWNER_SPOTS[who];
+      // Stand on the nearest open ground to the spot, so a shopper or a shelf never pins them in a wall.
+      if (here && !node.sprite.visible) {
+        let best = home;
+        for (let r = 0; r <= 48 && !footClear(this.grid, best); r += 8) {
+          for (const [dx, dy] of [[r, 0], [-r, 0], [0, r], [0, -r], [r, r], [-r, r], [r, -r], [-r, -r]]) {
+            const at = { x: home.x + dx, y: home.y + dy };
+            if (footClear(this.grid, at)) {
+              best = at;
+              break;
+            }
+          }
+        }
+        node.sprite.setPosition(best.x, best.y).setDepth(best.y).setFrame(STANDING.down);
+        node.shadow.setPosition(best.x + 1, best.y + 1);
+      }
+      node.sprite.setVisible(here);
+      node.shadow.setVisible(here);
+    }
   }
 
   /** The grocery's room with its layout in it (lib/stackacres/grocery-layout.ts). */
@@ -4862,20 +4930,9 @@ export class TopdownScene extends Phaser.Scene {
     this.daylight?.setSource(source);
   }
 
-  /**
-   * The opening a new farm gets once (lib/stackacres/opening.ts): the bus, Ray at the stop, the walk up to
-   * the house. Taps, the stick and every gesture are refused until Ray says he is free to go. `onStaged`
-   * fires once the first frame is set, so the shell can lift its black cover onto the finished picture, and
-   * `onDone` when the player has the farmer back, whether it played out, was skipped or broke. A break is
-   * reported after the farmer is handed back, so a fault in the scene never leaves a player on black.
-   */
-  async startOpening(hooks: { onLine: (text: string | null) => void; onStaged: () => void; onDone: () => void }): Promise<void> {
-    if (!this.booted) throw new Error("The opening was asked for before the map was up.");
-    if (this.opening) return;
-    if (this.areaName !== "homestead") throw new Error(`The opening plays on the Homestead, not the ${this.areaName}.`);
-    const ray = this.npcSprites.get("ray");
-    if (!ray) throw new Error("Ray is not on the Homestead.");
-    const stage = new SceneOpeningStage({
+  /** The hands the opening and the walk-through move people with: the farmer, Ray and the camera, borrowed from this scene. */
+  private sceneStage(ray: { sprite: Phaser.GameObjects.Sprite; shadow: Phaser.GameObjects.Ellipse }): SceneOpeningStage {
+    return new SceneOpeningStage({
       scene: this,
       grid: () => this.grid,
       body: (who) => (who === "farmer" ? { sprite: this.player, shadow: this.playerShadow } : ray),
@@ -4904,6 +4961,78 @@ export class TopdownScene extends Phaser.Scene {
       },
       reducedMotion: () => this.reducedMotion,
     });
+  }
+
+  /**
+   * Where the walk-through (lib/stackacres/tutorial.ts) wants Ray on each map. He walks to his spot, waits there
+   * for the player, and on a map the player has just come into he is already standing at it. Null hands him back
+   * to his day.
+   */
+  setRayLead(leads: Partial<Record<TopdownArea, Point>> | null): void {
+    this.rayLeads = leads;
+    if (!this.booted) return;
+    this.applyRayLead();
+  }
+
+  /** Whether the farmer has caught up with Ray where the walk-through has him. */
+  farmerNearRay(): boolean {
+    const ray = this.npcSprites.get("ray");
+    const spot = this.rayLeads?.[this.areaName];
+    if (!spot || !ray?.sprite.visible) return false;
+    // He has to have got to his spot first: a player standing where he is setting off from has not caught up.
+    if (Math.hypot(spot.x - ray.sprite.x, spot.y - ray.sprite.y) > RAY_LEAD_ARRIVED) return false;
+    return Math.hypot(this.pos.x - ray.sprite.x, this.pos.y - ray.sprite.y) <= RAY_LEAD_NEAR;
+  }
+
+  private applyRayLead(): void {
+    // The opening moves him itself and hands the walk-through to a player who has the farmer back.
+    if (this.opening) return;
+    const ray = this.npcSprites.get("ray");
+    if (!ray) return;
+    const target = this.rayLeads?.[this.areaName];
+    if (!target) {
+      if (this.rayStage) {
+        this.rayStage = null;
+        this.walkers.release("ray");
+      }
+      return;
+    }
+    this.walkers.hold("ray");
+    ray.sprite.setVisible(true).setAlpha(1);
+    ray.shadow.setVisible(true).setAlpha(1);
+    const stage = (this.rayStage ??= this.sceneStage(ray));
+    const arrived = () => {
+      const farmer = { x: this.pos.x, y: this.pos.y };
+      stage.face("ray", facingToward(stage.position("ray"), farmer));
+    };
+    if (this.rayLedIn !== this.areaName) {
+      this.rayLedIn = this.areaName;
+      stage.place("ray", target);
+      arrived();
+      return;
+    }
+    stage.walk("ray", target, RAY_LEAD_SPEED).then(arrived, (error: unknown) => {
+      // A bed or a fence across the way: he stands at the spot instead of walking through it.
+      if (error instanceof OpeningSkipped) return;
+      stage.place("ray", target);
+      arrived();
+    });
+  }
+
+  /**
+   * The opening a new farm gets once (lib/stackacres/opening.ts): the bus, Ray at the stop, the walk up to
+   * the house. Taps, the stick and every gesture are refused until Ray says he is free to go. `onStaged`
+   * fires once the first frame is set, so the shell can lift its black cover onto the finished picture, and
+   * `onDone` when the player has the farmer back, whether it played out, was skipped or broke. A break is
+   * reported after the farmer is handed back, so a fault in the scene never leaves a player on black.
+   */
+  async startOpening(hooks: { onLine: (text: string | null) => void; onStaged: () => void; onDone: () => void }): Promise<void> {
+    if (!this.booted) throw new Error("The opening was asked for before the map was up.");
+    if (this.opening) return;
+    if (this.areaName !== "homestead") throw new Error(`The opening plays on the Homestead, not the ${this.areaName}.`);
+    const ray = this.npcSprites.get("ray");
+    if (!ray) throw new Error("Ray is not on the Homestead.");
+    const stage = this.sceneStage(ray);
     stage.onLine(hooks.onLine);
     this.opening = { stage, directing: true };
     let played = true;

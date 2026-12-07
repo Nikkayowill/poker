@@ -23,6 +23,8 @@ import type { StoneNodeSnapshot } from "@/lib/stackacres/stone-nodes";
 import type { ForageNodeSnapshot } from "@/lib/stackacres/forage";
 import type { LandObstacleSnapshot } from "@/lib/stackacres/land-clearing";
 import type { Facing } from "@/lib/stackacres/tractor";
+import type { TopdownArea } from "@/lib/stackacres-td/field";
+import type { Point } from "@/lib/stackacres-td/movement";
 
 /**
  * What the farm shell (stackacres-farm.tsx) hands the map under it, and what it
@@ -203,6 +205,11 @@ export interface StackAcresWorldApi {
   startOpening: (hooks: { onLine: (text: string | null) => void; onStaged: () => void; onDone: () => void }) => void;
   /** Cuts the opening short: the scene jumps to where it ends. */
   skipOpening: () => void;
+  /** Where Ray's walk-through (lib/stackacres/tutorial.ts) has him on each map: he walks to the spot and waits
+   *  for the player, and is already there on a map the player has just come into. Null gives him back to his day. */
+  setRayLead: (leads: Partial<Record<TopdownArea, Point>> | null) => void;
+  /** Whether the farmer has caught up with Ray where the walk-through has him. */
+  farmerNearRay: () => boolean;
   /** Draw the farmer from a sheet baked from the player's look, or the shipped sheet with null. */
   setFarmerSheet: (image: HTMLImageElement | null) => void;
   /** A small emote bubble over someone's head for a moment: a heart when a gift lands, a note when a
@@ -403,6 +410,8 @@ export interface StackAcresWorldProps {
   onSeedSellerTap: () => void;
   /** A finger landed on one of the City's buyers (lib/stackacres/town-buyers.ts). */
   onTownBuyerTap: (buyer: TownBuyerId) => void;
+  /** A finger landed on the Market's owner or one of his men (lib/stackacres/market-deal.ts). */
+  onMarketOwnerTap: () => void;
   /** A finger landed on the supply bus while it is parked at the market square. */
   onSupplyBusTap: () => void;
   /** A finger landed on the signpost, the Town Board's entryway now that

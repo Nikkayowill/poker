@@ -78,7 +78,7 @@ export const STACKACRES_TOUR_STEPS: DriveStep[] = [
     element: '[data-tour="sa-farm-world"]',
     popover: {
       title: "Tap to work the land",
-      description: "Tap the ground to walk there, or tap a bed, animal, or building to use it. Find Ray at the barn — that's the supply store.",
+      description: "Tap the ground to walk there, or tap a bed, animal, or building to use it. Sell what you grow to Gus, Iris and Hank in Town Square.",
     },
   },
   {

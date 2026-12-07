@@ -3,8 +3,8 @@
  * Built by the server from the saved store (lib/server/stackacres-grocery-store.ts) and read by the store's
  * sheets and the scene.
  *
- * The purchase story (deliveries for the manager, then buying the store from them) isn't built yet, so for
- * now the store is taken over for free, and only in development (docs/stackacres-second-map-direction.md).
+ * The store is bought from its owner, who is in town twice a week (./market-deal.ts), for cash or on a loan.
+ * In development it can also be taken over for free, to try running it (docs/stackacres-second-map-direction.md).
  */
 
 import { MAX_STOCKERS, STARTING_CREW, storePerson, type StorePerson } from "@/lib/stackacres-td/store-cast";
@@ -12,8 +12,13 @@ import { applicantsFor } from "./grocery-crew";
 import { freshTill, groceryRates, type GroceryRates, type GroceryTill } from "./grocery-economy";
 import { DEFAULT_GROCERY_LAYOUT, layoutCapacity, type GroceryPlacement } from "./grocery-layout";
 
-/** Owning the grocery is development-only until the purchase story exists. */
+/** The store can be bought, and run once it is, everywhere. */
 export function groceryOwnershipEnabled(): boolean {
+  return true;
+}
+
+/** Taking the store over for nothing, to try running it, is for development only. */
+export function groceryFreeTakeOverEnabled(): boolean {
   return process.env.NODE_ENV !== "production";
 }
 
@@ -24,6 +29,8 @@ export interface GroceryState {
   till: GroceryTill;
   /** Everything ever collected from the till, in Gold. */
   collected: number;
+  /** What is still owed on the loan the store was bought with, in Gold. Zero when it was paid for outright. */
+  loanOwed: number;
   version: number;
 }
 
@@ -36,6 +43,10 @@ export interface GroceryView {
   rates: GroceryRates;
   till: GroceryTill;
   collected: number;
+  /** What is still owed on the loan, in Gold. */
+  loanOwed: number;
+  /** Whether the store can be taken over for free, to try running it. Development only. */
+  freeTakeOver: boolean;
   version: number;
 }
 
@@ -46,6 +57,7 @@ export function newGroceryState(now: Date): Omit<GroceryState, "version"> {
     layout: DEFAULT_GROCERY_LAYOUT.map((item) => ({ ...item })),
     till: freshTill(now),
     collected: 0,
+    loanOwed: 0,
   };
 }
 
@@ -59,6 +71,8 @@ export function groceryView(state: GroceryState | null, profileId: string, now: 
     rates: groceryRates(shown.staff, layoutCapacity(shown.layout)),
     till: shown.till,
     collected: shown.collected,
+    loanOwed: shown.loanOwed,
+    freeTakeOver: groceryFreeTakeOverEnabled(),
     version: shown.version,
   };
 }

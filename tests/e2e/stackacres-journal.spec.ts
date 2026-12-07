@@ -58,14 +58,14 @@ test("the chip's title and the sheet's line are the same line", async ({ context
   // in its own text lives in the title and in the sheet, not duplicated on
   // screen. The title is "<chapter>: <now line>".
   const chip = page.getByTitle(/^Chapter 1/);
-  await expect(chip).toHaveAccessibleName(/The Journal.*Feed Grinder.*Wood/);
+  await expect(chip).toHaveAccessibleName(/Objectives.*Feed Grinder.*Wood/);
   const title = (await chip.getAttribute("title")) ?? "";
   const line = title.split(": ").slice(1).join(": ");
   expect(line).toContain("Feed Grinder");
   expect(line).toContain("Wood");
 
   await chip.click();
-  const sheet = page.getByRole("dialog", { name: "The Journal" });
+  const sheet = page.getByRole("dialog", { name: "Objectives" });
   await expect(sheet).toBeVisible();
   await expect(sheet.locator(".sa-journal-now-line")).toContainText(line);
 });
@@ -74,7 +74,7 @@ test("the sheet says what filled up while the player was away", async ({ context
   await openStackAcres(context, page);
   await openMore(page);
   await page.getByTitle(/^Chapter 1/).click();
-  const sheet = page.getByRole("dialog", { name: "The Journal" });
+  const sheet = page.getByRole("dialog", { name: "Objectives" });
   await expect(sheet).toBeVisible();
 
   // A farm with nothing built still has things regrowing, which is the whole
@@ -90,7 +90,7 @@ test("the sheet shows both tracks: the buildings and the reach", async ({ contex
   await openStackAcres(context, page);
   await openMore(page);
   await page.getByTitle(/^Chapter 1/).click();
-  const sheet = page.getByRole("dialog", { name: "The Journal" });
+  const sheet = page.getByRole("dialog", { name: "Objectives" });
   await expect(sheet).toBeVisible();
 
   // The production track: every chapter, and the Mill's real cost, where

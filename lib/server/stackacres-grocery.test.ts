@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { applicantsFor, hiringFee } from "@/lib/stackacres/grocery-crew";
 import { groceryRates, readTill } from "@/lib/stackacres/grocery-economy";
 import { GROCERY_ITEMS, isPlacedItem, layoutCapacity } from "@/lib/stackacres/grocery-layout";
+import { MARKET_PRICE, loanTerms } from "@/lib/stackacres/market-deal";
 import { STARTING_CREW, storePerson } from "@/lib/stackacres-td/store-cast";
 import type { Job } from "@/lib/stackacres-td/work-board";
 import { adjustGold, ensureProfile } from "./profile-store";
@@ -11,7 +12,9 @@ import { __resetStackAcresGroceryForTest } from "./stackacres-grocery-store";
 import {
   StackAcresRequestError,
   buyStackAcresGroceryItem,
+  buyStackAcresMarket,
   collectStackAcresGroceryTill,
+  payStackAcresMarketLoan,
   fireStackAcresGroceryWorker,
   hireStackAcresGroceryWorker,
   placeStackAcresGroceryItem,
@@ -200,5 +203,159 @@ describe("the city grocery", () => {
     const view = await readStackAcres(token, T0);
     expect(layoutCapacity(view.grocery!.layout).tills).toBe(1);
     expect(groceryRates(view.grocery!.staff, layoutCapacity(view.grocery!.layout)).idle).toEqual(["omar"]);
+  });
+});
+
+
+describe("buying the Market from its owner", () => {
+  const richFarmer = async (gold: number) => {
+    const token = randomUUID();
+    const profile = await ensureProfile(token);
+    await adjustGold(profile.id, gold - profile.goldBalance);
+    return { token, id: profile.id };
+  };
+
+  it("takes the whole price for cash and hands over a store that owes nothing", async () => {
+    const { token } = await richFarmer(MARKET_PRICE + 500);
+    const view = await buyStackAcresMarket(token, { payment: "cash" }, T0);
+    expect(view.grocery?.owned).toBe(true);
+    expect(view.grocery?.loanOwed).toBe(0);
+    expect(await goldOf(token)).toBe(500);
+  });
+
+  it("refuses cash it cannot cover, and takes nothing", async () => {
+    const { token } = await richFarmer(MARKET_PRICE - 1);
+    const error = await refusal(buyStackAcresMarket(token, { payment: "cash" }, T0));
+    expect(error.status).toBe(400);
+    expect(await goldOf(token)).toBe(MARKET_PRICE - 1);
+    expect((await readStackAcres(token, T0)).grocery?.owned).toBe(false);
+  });
+
+  it("takes only the down payment on a loan, and records exactly what the dialog said is owed", async () => {
+    const { token } = await richFarmer(60_000);
+    const view = await buyStackAcresMarket(token, { payment: "loan", down: 50_000 }, T0);
+    expect(view.grocery?.owned).toBe(true);
+    expect(view.grocery?.loanOwed).toBe(loanTerms(50_000).owed);
+    expect(await goldOf(token)).toBe(10_000);
+  });
+
+  it("lends on nothing down, and moves no Gold to do it", async () => {
+    const { token } = await richFarmer(40);
+    const view = await buyStackAcresMarket(token, { payment: "loan", down: 0 }, T0);
+    expect(view.grocery?.loanOwed).toBe(125_000);
+    expect(await goldOf(token)).toBe(40);
+  });
+
+  it("refuses a down payment it cannot lend on", async () => {
+    const { token } = await richFarmer(500_000);
+    for (const down of [-1, 100_000, 250_000, 1.5]) {
+      const error = await refusal(buyStackAcresMarket(token, { payment: "loan", down }, T0));
+      expect(error.status).toBe(400);
+    }
+    expect(await goldOf(token)).toBe(500_000);
+  });
+
+  it("is bought once: a second try takes no Gold", async () => {
+    const { token } = await richFarmer(MARKET_PRICE * 3);
+    await buyStackAcresMarket(token, { payment: "cash" }, T0);
+    const left = await goldOf(token);
+    const error = await refusal(buyStackAcresMarket(token, { payment: "cash" }, T0));
+    expect(error.status).toBe(409);
+    expect(await goldOf(token)).toBe(left);
+  });
+
+  it("gives the Gold back, once, when two buys race and one loses", async () => {
+    const { token } = await richFarmer(MARKET_PRICE * 3);
+    const results = await Promise.allSettled([
+      buyStackAcresMarket(token, { payment: "cash" }, T0),
+      buyStackAcresMarket(token, { payment: "cash" }, T0),
+    ]);
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    expect(await goldOf(token)).toBe(MARKET_PRICE * 2);
+  });
+
+  it("cannot be taken for free in production, where only buying is open", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    try {
+      const token = randomUUID();
+      await ensureProfile(token);
+      const error = await refusal(takeOverStackAcresGrocery(token, T0));
+      expect(error.status).toBe(404);
+      expect((await readStackAcres(token, T0)).grocery?.freeTakeOver).toBe(false);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+});
+
+describe("paying the Market's loan", () => {
+  async function onLoan(down = 0, gold = 5_000) {
+    const token = randomUUID();
+    const profile = await ensureProfile(token);
+    await adjustGold(profile.id, down + gold - profile.goldBalance);
+    await buyStackAcresMarket(token, { payment: "loan", down }, T0);
+    return { token, id: profile.id };
+  }
+
+  it("keeps a quarter of the takings for the loan and pays the player the rest", async () => {
+    const { token } = await onLoan(0);
+    const rates = (await readStackAcres(token, T0)).grocery!.rates;
+    const takings = Math.floor((rates.takingsPerHour - rates.wagesPerHour) * 3);
+    const before = await goldOf(token);
+    const result = await collectStackAcresGroceryTill(token, at(3));
+    expect(result.groceryToLoan).toBe(Math.floor(takings * 0.25));
+    expect(result.groceryPaid).toBe(takings - Math.floor(takings * 0.25));
+    expect(await goldOf(token)).toBe(before + (result.groceryPaid ?? 0));
+    expect(result.grocery?.loanOwed).toBe(125_000 - (result.groceryToLoan ?? 0));
+  });
+
+  it("never touches the wallet when the till is collected", async () => {
+    const { token } = await onLoan(0, 777);
+    const before = await goldOf(token);
+    const result = await collectStackAcresGroceryTill(token, at(3));
+    expect(await goldOf(token)).toBe(before + (result.groceryPaid ?? 0));
+    expect(await goldOf(token)).toBeGreaterThanOrEqual(before);
+  });
+
+  it("takes a payment from the wallet, no more than is owed, and writes the balance down", async () => {
+    const { token } = await onLoan(0, 5_000);
+    const view = await payStackAcresMarketLoan(token, { amount: 2_000 }, at(1));
+    expect(view.grocery?.loanOwed).toBe(123_000);
+    expect(await goldOf(token)).toBe(3_000);
+  });
+
+  it("takes only what is left when more is offered than is owed", async () => {
+    const { token } = await onLoan(99_999, 1_000);
+    const owed = (await readStackAcres(token, T0)).grocery!.loanOwed;
+    expect(owed).toBeGreaterThan(0);
+    const before = await goldOf(token);
+    const view = await payStackAcresMarketLoan(token, { amount: 100_000 }, at(1));
+    expect(view.grocery?.loanOwed).toBe(0);
+    expect(await goldOf(token)).toBe(before - owed);
+  });
+
+  it("refuses a payment the wallet cannot cover, and a payment on a loan that is not owed", async () => {
+    const { token } = await onLoan(0, 100);
+    expect((await refusal(payStackAcresMarketLoan(token, { amount: 5_000 }, at(1)))).status).toBe(400);
+    expect(await goldOf(token)).toBe(100);
+
+    const paidFor = randomUUID();
+    const profile = await ensureProfile(paidFor);
+    await adjustGold(profile.id, MARKET_PRICE * 2 - profile.goldBalance);
+    await buyStackAcresMarket(paidFor, { payment: "cash" }, T0);
+    const nothing = await refusal(payStackAcresMarketLoan(paidFor, { amount: 10 }, at(1)));
+    expect(nothing.message).toMatch(/Nothing is owed/);
+  });
+
+  it("keeps paying the loan down to nothing from the till alone, then pays the player in full", async () => {
+    const { token } = await onLoan(99_999, 0);
+    const first = await collectStackAcresGroceryTill(token, at(24));
+    expect(first.grocery?.loanOwed).toBe(0);
+    const owedBefore = loanTerms(99_999).owed;
+    expect(first.groceryToLoan).toBe(owedBefore);
+    const rates = (await readStackAcres(token, at(24))).grocery!.rates;
+    const second = await collectStackAcresGroceryTill(token, at(48));
+    expect(second.groceryToLoan).toBe(0);
+    expect(second.groceryPaid).toBe(Math.floor((rates.takingsPerHour - rates.wagesPerHour) * 24));
   });
 });

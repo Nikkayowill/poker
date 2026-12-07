@@ -284,3 +284,23 @@ STORE_SHOPPERS = ("mabel", "priya", "gus", "hank", "lena", "tomas", "ada", "brun
 def build(name):
     spec = CAST[name]
     return lpc.Character(spec["items"], body=spec.get("body", "male"), palette=spec.get("palette"))
+
+# The Market's owner and his two men (lib/stackacres/market-deal.ts). He is in town twice a week until the
+# player buys the store from him, and then he is gone for good. Black suit, white collar, dark glasses. LPC's
+# own sunglasses, collared coat and frock are share-alike only, which the game cannot ship, so the suit is the
+# buttoned black shirt over white, and the glasses are the plain frame drawn dark in build.py (`SHADES`).
+SUIT = ("torso_clothes_longsleeve2_buttoned", "black")
+CAST.update({
+    "marlowe": dict(items=[BODY, ("heads_human_male", None), ("hair_parted3", None), ("facial_glasses", "black"),
+                           ("torso_clothes_longsleeve", "white"), SUIT,
+                           ("legs_pants2", "black"), ("feet_boots_revised", "black")],
+                    palette={"body": "light", "hair": "black", "eye": "brown"}),
+    "rocco": dict(items=[BODY, ("heads_human_male", None), ("hair_flat_top_fade", None), ("facial_glasses", "black"),
+                         ("torso_clothes_longsleeve", "white"), SUIT,
+                         ("legs_pants2", "black"), ("feet_boots_revised", "black")],
+                  palette={"body": "bronze", "hair": "black", "eye": "brown"}),
+    "dutch": dict(items=[BODY, ("heads_human_male", None), ("hair_buzzcut", None), ("facial_glasses", "black"),
+                         ("torso_clothes_longsleeve", "white"), SUIT,
+                         ("legs_pants2", "black"), ("feet_boots_revised", "black")],
+                  palette={"body": "taupe", "hair": "dark_brown", "eye": "brown"}),
+})

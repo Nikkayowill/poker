@@ -146,6 +146,8 @@ export type ContractActionResult =
       readonly reward?: { readonly gold: number; readonly influence: number };
       /** Only on a settled `grocery-collect`: the Gold it actually paid (lib/stackacres/grocery-economy.ts). */
       readonly groceryPaid?: number;
+      /** Only on a settled `grocery-collect`: the part of the till that went to the Market's loan. */
+      readonly groceryToLoan?: number;
       /** Only on a settled `ship-livestock`: what the load sold for (lib/stackacres/sale-barn.ts). */
       readonly shipped?: StackAcresShipment;
     }

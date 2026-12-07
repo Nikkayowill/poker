@@ -163,6 +163,8 @@ import { StackAcresFriendshipDialogue } from "./stackacres-friendship-dialogue";
 import { StackAcresSectorModal } from "./stackacres-sector-modal";
 import { StackAcresOpening } from "./stackacres-opening";
 import { useStackAcresOpening } from "./use-stackacres-opening";
+import { StackAcresTutorial } from "./stackacres-tutorial";
+import { useStackAcresTutorial } from "./use-stackacres-tutorial";
 import { StackAcresMillCard } from "./stackacres-mill-card";
 import { StackAcresAwayReport } from "./stackacres-away-report";
 import { buildAwayReport, type AwayReport } from "@/lib/stackacres/away-report";
@@ -302,6 +304,7 @@ import { isHerdStock } from "@/lib/stackacres/herd";
 import type { GroceryView } from "@/lib/stackacres/grocery";
 import { useGroceryArrange } from "./grocery-arrange";
 import { GroceryDesk, type DeskTab } from "./grocery-desk";
+import { MarketOwnerSheet } from "./market-owner-sheet";
 import type { GroceryScene } from "./world-contract";
 import {
   GuessClaims,
@@ -468,6 +471,8 @@ interface StackAcresResponse {
   /** Only on a settled `grocery-collect`: the Gold that emptying actually paid, which may be a moment fresher
    *  than the till's own client-side estimate at the instant it was pressed. */
   groceryPaid?: number;
+  /** Only on a settled `grocery-collect`: the part of the till that went to the Market's loan. */
+  groceryToLoan?: number;
   /** Only on a settled `ship-livestock`: what each animal fetched at the sale barn. */
   shipped?: StackAcresShipment;
   capacity: Partial<Record<StackAcresStock, number>>;
@@ -1136,6 +1141,8 @@ export function StackAcresFarm() {
   /** Which of the City's buyers is open, or null. */
   const [townBuyer, setTownBuyer] = useState<TownBuyerId | null>(null);
   const [showMill, setShowMill] = useState(false);
+  /** The Market owner's sale dialog is open. */
+  const [ownerOpen, setOwnerOpen] = useState(false);
   useEffect(() => {
     if (!showSeedSeller) return;
     const onKeyDown = (event: KeyboardEvent) => {
@@ -1387,11 +1394,22 @@ export function StackAcresFarm() {
     }, 0);
     return () => window.clearTimeout(timer);
   }, [hasStarted, rayCheckDone, openingOn, wardrobe, owesFirstLook, wardrobeOpen]);
-  useOnboardingTour(
-    profile,
-    STACKACRES_TOUR_STEPS,
-    hasStarted && loaded && rayCheckDone && !openingOn && wardrobeSettled && !owesFirstLook && wardrobeOpen === null,
-  );
+  // Ray's walk-through (use-stackacres-tutorial.ts) comes first on a new farm; the spotlight tour waits for it.
+  const farmFree = hasStarted && loaded && rayCheckDone && !openingOn && wardrobeSettled && !owesFirstLook && wardrobeOpen === null;
+  const tutorial = useStackAcresTutorial({
+    ready: farmFree,
+    profileId: profile?.id ?? null,
+    openingSeen,
+    off: OPENING_OFF,
+    world,
+    worldEpoch,
+  });
+  // `act`, which sees what the farm confirmed, is defined further down and reads this.
+  const noteTutorialAction = useRef(tutorial.noteAction);
+  useEffect(() => {
+    noteTutorialAction.current = tutorial.noteAction;
+  }, [tutorial.noteAction]);
+  useOnboardingTour(profile, STACKACRES_TOUR_STEPS, farmFree && tutorial.settled && !tutorial.running);
 
   useStackAcresMusic(hasStarted, gameHourNow);
 
@@ -2285,6 +2303,7 @@ export function StackAcresFarm() {
         // for, so they do not shield it.
         applyResponse(data, ownClaims);
         cacheStackAcresView(data);
+        noteTutorialAction.current(body.action);
         // What a tap on the just-made crop will match its provisional id
         // against, recorded before React has committed the list above.
         if (createGate && data.units) unitsFromLastCreate.current = data.units;
@@ -2499,7 +2518,7 @@ export function StackAcresFarm() {
             setLastCollect({ text: `${TRAVELER_CATALOGUE[data.storyResult.traveler].name} gives you ${gifts.join(", ")}`, nonce: Date.now() });
           }
         }
-        return { ok: true, reward: data.contractReward, groceryPaid: data.groceryPaid, shipped: data.shipped };
+        return { ok: true, reward: data.contractReward, groceryPaid: data.groceryPaid, groceryToLoan: data.groceryToLoan, shipped: data.shipped };
       } catch {
         // The outcome is unknown -- the write may well have committed. The
         // guess goes back in `finally` so nothing false is on screen, then
@@ -2719,6 +2738,8 @@ export function StackAcresFarm() {
    */
   const onWorldRayTap = useCallback(
     (at: TapPoint) => {
+      // While he is walking the player round he has no second set of words to give.
+      if (tutorial.running) return;
       const ray = story.view?.travelers.ray;
       const hasSomethingToSay = ray && travelerHasStoryToTell(ray);
       if (hasSomethingToSay) {
@@ -2727,7 +2748,7 @@ export function StackAcresFarm() {
       }
       setGiftDialogue({ npc: "ray", phase: "greeting", at, line: RAY_GIFT_LINES[Math.floor(Math.random() * RAY_GIFT_LINES.length)] });
     },
-    [story],
+    [story, tutorial.running],
   );
 
   /**
@@ -3267,6 +3288,12 @@ export function StackAcresFarm() {
   const onWorldTownBuyerTap = useCallback((buyer: TownBuyerId) => {
     panelSound();
     setTownBuyer(buyer);
+  }, []);
+
+  /** A finger landed on the Market's owner or one of his men. Nothing goes to the server until a payment is picked. */
+  const onWorldMarketOwnerTap = useCallback(() => {
+    panelSound();
+    setOwnerOpen(true);
   }, []);
 
   /** A finger landed on the supply bus at the market square. Nothing goes to the server until something is loaded. */
@@ -4048,6 +4075,7 @@ export function StackAcresFarm() {
       nowMs,
       acrePrice: acres.price,
       bus: supplyBus ? { view: supplyBus, phase: busPhaseAt(clockDay, clockHour), hour: clockHour } : null,
+      market: grocery ? { owned: grocery.owned, loanOwed: grocery.loanOwed, day: clockDay, hour: clockHour } : undefined,
     }),
     [
       gold,
@@ -4069,6 +4097,7 @@ export function StackAcresFarm() {
       nowMs,
       acres.price,
       supplyBus,
+      grocery,
       clockDay,
       clockHour,
     ],
@@ -4566,6 +4595,7 @@ export function StackAcresFarm() {
               onBarnTap={onWorldBarnTap}
               onSeedSellerTap={onWorldSeedSellerTap}
               onTownBuyerTap={onWorldTownBuyerTap}
+              onMarketOwnerTap={onWorldMarketOwnerTap}
               onSupplyBusTap={onWorldSupplyBusTap}
               shelvesBare={supplyBus?.bareShelves ?? false}
               onSignpostTap={onWorldSignpostTap}
@@ -4797,6 +4827,15 @@ export function StackAcresFarm() {
             </div>
           </div>
         </div>
+      )}
+
+      {ownerOpen && (
+        <MarketOwnerSheet
+          gold={profile?.goldBalance ?? 0}
+          unlimitedGold={profile?.unlimitedGold ?? false}
+          act={act}
+          onClose={() => { panelSound(); setOwnerOpen(false); }}
+        />
       )}
 
       {townBuyer && (
@@ -5346,6 +5385,7 @@ export function StackAcresFarm() {
         <StackAcresJournalSheet
           view={journal}
           onClaimBoard={onClaimBoard}
+          onReplayWalkthrough={() => { setShowGoals(false); tutorial.replay(); }}
           onClose={() => { panelSound(); setShowGoals(false); }}
         />
       )}
@@ -5374,6 +5414,7 @@ export function StackAcresFarm() {
         />
       )}
 
+      {tutorial.screen && <StackAcresTutorial screen={tutorial.screen} onNext={tutorial.next} onSkip={tutorial.skip} />}
       {opening.phase !== "off" && (
         <StackAcresOpening
           phase={opening.phase}

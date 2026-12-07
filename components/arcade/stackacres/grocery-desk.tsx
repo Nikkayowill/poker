@@ -97,12 +97,16 @@ function TillTab({
   grocery,
   act,
   serverNowMs,
+  walletGold,
+  unlimitedGold,
   onHire,
   onArrange,
 }: {
   grocery: GroceryView;
   act: GroceryDeskProps["act"];
   serverNowMs: () => number;
+  walletGold: number;
+  unlimitedGold: boolean;
   onHire: () => void;
   onArrange: () => void;
 }) {
@@ -128,7 +132,12 @@ function TillTab({
       return;
     }
     const pay = result.groceryPaid ?? guess;
-    setSaid({ text: pay > 0 ? `${gold(pay)} Gold went into your wallet.` : "The wages took it all this time.", good: pay > 0 });
+    const toLoan = result.groceryToLoan ?? 0;
+    const loanNote = toLoan > 0 ? ` ${gold(toLoan)} went to the loan.` : "";
+    setSaid({
+      text: pay > 0 ? `${gold(pay)} Gold went into your wallet.${loanNote}` : toLoan > 0 ? `${gold(toLoan)} went to the loan.` : "The wages took it all this time.",
+      good: pay > 0 || toLoan > 0,
+    });
   };
 
   const holdUp: HoldUp | null = rates.holdUp;
@@ -137,6 +146,7 @@ function TillTab({
 
   return (
     <div className="sa-grocery-till">
+      {grocery.loanOwed > 0 && <LoanCard grocery={grocery} walletGold={walletGold} unlimitedGold={unlimitedGold} act={act} />}
       <section className={clsx("sa-grocery-card sa-grocery-advice", holdUp && "is-hold")} aria-label="What to do next">
         <div className="sa-grocery-advice-text">
           <p className="sa-grocery-kicker">{holdUp ? "What's holding the shop back" : "Running smoothly"}</p>
@@ -366,6 +376,55 @@ function HiringTab({ grocery, walletGold, unlimitedGold, act }: { grocery: Groce
   );
 }
 
+/** What is still owed on the Market, with a way to pay it down from the wallet. Nothing is taken unless asked. */
+function LoanCard({
+  grocery,
+  walletGold,
+  unlimitedGold,
+  act,
+}: {
+  grocery: GroceryView;
+  walletGold: number;
+  unlimitedGold: boolean;
+  act: GroceryDeskProps["act"];
+}) {
+  const [busy, setBusy] = useState(false);
+  const [said, setSaid] = useState<{ text: string; good: boolean } | null>(null);
+  const owed = grocery.loanOwed;
+  const pay = async (amount: number) => {
+    setBusy(true);
+    setSaid(null);
+    const result = await act({ action: "market-pay-loan", amount });
+    setBusy(false);
+    setSaid(result.ok ? { text: "Paid toward the loan.", good: true } : { text: result.message, good: false });
+  };
+  const choices = [1_000, 10_000, owed].filter((amount, i, all) => amount <= owed && all.indexOf(amount) === i);
+  return (
+    <section className="sa-grocery-card sa-grocery-loan" aria-label="The loan">
+      <p className="sa-grocery-kicker">Owed on the Market</p>
+      <p className="sa-grocery-till-amount">
+        <StackAcresPixelIcon name="coin" />
+        <strong>{gold(owed)}</strong>
+      </p>
+      <p className="sa-grocery-note">A quarter of each till you empty goes to it. Pay more from your wallet whenever you like.</p>
+      <div className="sa-grocery-loan-pay">
+        {choices.map((amount) => (
+          <button
+            key={amount}
+            type="button"
+            className="sa-cta"
+            disabled={busy || (!unlimitedGold && walletGold < Math.min(amount, owed))}
+            onClick={() => void pay(amount)}
+          >
+            {amount === owed ? `Pay it all, ${gold(amount)}` : `Pay ${gold(amount)}`}
+          </button>
+        ))}
+      </div>
+      {said && <p className={clsx("sa-grocery-said", said.good ? "is-good" : "is-bad")}>{said.text}</p>}
+    </section>
+  );
+}
+
 export function GroceryDesk({ grocery, tab, onTab, focus, gold: walletGold, unlimitedGold, act, serverNowMs, onArrange, onClose }: GroceryDeskProps) {
   const [taking, setTaking] = useState(false);
   const [refused, setRefused] = useState<string | null>(null);
@@ -410,14 +469,17 @@ export function GroceryDesk({ grocery, tab, onTab, focus, gold: walletGold, unli
 
         {!grocery.owned ? (
           <div className="sa-store-panel sa-grocery-unowned">
-            <p className="sa-grocery-intro">The store&apos;s manager runs it for now. One day you&apos;ll be able to buy it from them.</p>
-            <p className="sa-grocery-note">
-              In development you can take it over now, with the crew of four it comes with, to try running it.
+            <p className="sa-grocery-intro">
+              The Market isn&apos;t yours yet. Its owner stops by on two days a week, mid-morning to mid-afternoon. Come when he&apos;s here with
+              100,000 Gold, or something to put down on a loan.
             </p>
+            {grocery.freeTakeOver && <p className="sa-grocery-note">In development you can take it over now, with the crew of four it comes with, to try running it.</p>}
             {refused && <p className="sa-grocery-said is-bad">{refused}</p>}
-            <button type="button" className="sa-cta" disabled={taking} onClick={() => void takeOver()}>
-              {taking ? "Taking over…" : "Take the store over (dev)"}
-            </button>
+            {grocery.freeTakeOver && (
+              <button type="button" className="sa-cta" disabled={taking} onClick={() => void takeOver()}>
+                {taking ? "Taking over…" : "Take the store over (dev)"}
+              </button>
+            )}
           </div>
         ) : (
           <>
@@ -438,7 +500,7 @@ export function GroceryDesk({ grocery, tab, onTab, focus, gold: walletGold, unli
             </div>
             <div className="sa-store-panel" role="tabpanel">
               {tab === "till" && (
-                <TillTab grocery={grocery} act={act} serverNowMs={serverNowMs} onHire={() => onTab("hiring")} onArrange={onArrange} />
+                <TillTab grocery={grocery} act={act} serverNowMs={serverNowMs} walletGold={walletGold} unlimitedGold={unlimitedGold} onHire={() => onTab("hiring")} onArrange={onArrange} />
               )}
               {tab === "staff" && <StaffTab grocery={grocery} focus={focus} act={act} />}
               {tab === "hiring" && <HiringTab grocery={grocery} walletGold={walletGold} unlimitedGold={unlimitedGold} act={act} />}

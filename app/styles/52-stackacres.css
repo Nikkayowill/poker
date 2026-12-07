@@ -5913,3 +5913,159 @@
   .sa-wardrobe-panel { padding-bottom: 56px; }
   .sa-wardrobe-picker-colour input[type="range"] { height: 18px; }
 }
+
+/* ---- Ray's walk-through -------------------------------------------------
+ * lib/stackacres/tutorial.ts. While Ray talks, `.sa-tutorial-freeze` covers the whole screen and takes every tap,
+ * so the game holds until his button is pressed. While he waits for the player to do something, `.sa-tutorial-task`
+ * is one line at the top and the game is theirs. */
+.sa-tutorial-freeze {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 0 12px calc(24px + env(safe-area-inset-bottom, 0px));
+  background: rgba(10, 5, 18, .38);
+}
+
+.sa-tutorial-card {
+  width: min(420px, 100%);
+  padding: 12px 14px 14px;
+  border: 2px solid var(--sa-paint-line);
+  border-radius: var(--sa-r-block);
+  background: var(--sa-paint-fill-open);
+  box-shadow: var(--sa-paint-rim), var(--sa-drop-lg);
+  color: var(--sa-ink);
+  animation: sa-radial-in 160ms var(--sa-bounce) backwards;
+}
+
+.sa-tutorial-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.sa-tutorial-portrait {
+  display: block;
+  width: 64px;
+  height: 64px;
+  flex: 0 0 auto;
+  image-rendering: pixelated;
+}
+
+.sa-tutorial-name {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.sa-tutorial-step,
+.sa-tutorial-task-step {
+  font-size: 11px;
+  opacity: .7;
+}
+
+.sa-tutorial-line {
+  margin: 0 0 12px;
+  font-size: 15px;
+  font-style: italic;
+  line-height: 1.4;
+}
+
+.sa-tutorial-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.sa-tutorial-next {
+  min-width: 112px;
+  min-height: var(--sa-tap);
+  border: 2px solid var(--sa-paint-line);
+  border-radius: var(--sa-r-chip);
+  background: var(--sa-tint-corn);
+  box-shadow: var(--sa-paint-rim-lit);
+  color: var(--sa-ink);
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.sa-tutorial-next:hover { filter: brightness(1.05); }
+
+.sa-tutorial-skip {
+  border: 0;
+  background: none;
+  color: var(--sa-ink);
+  font-size: 12px;
+  text-decoration: underline;
+  opacity: .65;
+  cursor: pointer;
+}
+
+.sa-tutorial-skip:hover { opacity: 1; }
+
+.sa-tutorial-task {
+  position: fixed;
+  top: calc(10px + env(safe-area-inset-top, 0px));
+  left: 50%;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: min(440px, calc(100vw - 24px));
+  padding: 8px 12px;
+  transform: translateX(-50%);
+  border: 2px solid var(--sa-paint-line);
+  border-radius: var(--sa-r-block);
+  background: var(--sa-paint-fill-open);
+  box-shadow: var(--sa-paint-rim), var(--sa-drop);
+  color: var(--sa-ink);
+}
+
+.sa-tutorial-task-face {
+  width: 40px;
+  height: 40px;
+  flex: 0 0 auto;
+  image-rendering: pixelated;
+}
+
+.sa-tutorial-task-words {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  font-size: 14px;
+  line-height: 1.3;
+}
+
+/* The Market's owner at the sale, and the loan on the manager's desk. */
+.sa-market-owner-said { display: flex; gap: 12px; align-items: center; }
+.sa-market-owner-said .sa-sheet-note { margin: 0; }
+.sa-market-owner-choices { display: grid; gap: 8px; margin-top: 12px; }
+.sa-market-owner-terms { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.sa-market-owner-term {
+  width: 100%; min-height: 48px; padding: 8px 12px; text-align: left; display: grid; gap: 2px;
+  color: inherit; background: rgb(255 255 255 / 0.06); border: 1px solid rgb(255 255 255 / 0.18); border-radius: 8px;
+}
+.sa-market-owner-term:disabled { opacity: 0.45; }
+.sa-market-owner-term span { font-size: 0.85em; opacity: 0.85; }
+.sa-market-owner-back { min-height: 40px; background: none; border: 0; color: inherit; text-decoration: underline; opacity: 0.8; }
+.sa-grocery-loan { display: grid; gap: 8px; padding: 10px 12px; margin-bottom: 10px; border: 1px solid rgb(255 255 255 / 0.18); border-radius: 8px; }
+.sa-grocery-loan-bar { height: 8px; border-radius: 4px; background: rgb(255 255 255 / 0.12); overflow: hidden; }
+.sa-grocery-loan-bar > i { display: block; height: 100%; background: #8fc36b; }
+.sa-grocery-loan-pay { display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* Objectives: the "do this next" label, the road to the Market, and the walk-through replay. */
+.sa-journal-kicker { margin: 0 0 2px; font-size: 0.72em; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.75; }
+.sa-journal-market { display: grid; gap: 8px; }
+.sa-journal-market h3 { margin: 0; }
+.sa-journal-market-bar { height: 10px; border-radius: 5px; background: rgb(255 255 255 / 0.12); overflow: hidden; }
+.sa-journal-market-bar > i { display: block; height: 100%; background: #e0b84a; }
+.sa-journal-market-count { margin: 0; font-weight: 600; }
+.sa-journal-market-steps { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+.sa-journal-market-steps li.is-done { opacity: 0.6; }
+.sa-journal-replay { margin-top: 12px; min-height: 40px; background: none; border: 0; color: inherit; text-decoration: underline; opacity: 0.85; }

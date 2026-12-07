@@ -174,6 +174,10 @@ export type Action =
   | { action: "buy-acre"; acreId: string }
   // The city grocery (./grocery.ts): taking it over, its staff, its till, and arranging its floor.
   | { action: "grocery-take-over" }
+  // Buying the Market from its owner, outright or on a loan with something down (./market-deal.ts).
+  | { action: "market-buy"; payment: "cash" }
+  | { action: "market-buy"; payment: "loan"; down?: number }
+  | { action: "market-pay-loan"; amount: number }
   | { action: "grocery-hire"; name: string }
   | { action: "grocery-fire"; name: string }
   | { action: "grocery-collect" }

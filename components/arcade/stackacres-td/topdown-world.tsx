@@ -185,6 +185,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
           onBarnTap: () => p().onBarnTap(),
           onSeedSellerTap: () => p().onSeedSellerTap(),
           onTownBuyerTap: (buyer) => p().onTownBuyerTap(buyer),
+          onMarketOwnerTap: () => p().onMarketOwnerTap(),
           onSupplyBusTap: () => p().onSupplyBusTap(),
           onSignpostTap: () => p().onSignpostTap(),
           onWorkshopTap: () => p().onWorkshopTap(),
@@ -341,6 +342,8 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
         });
       },
       skipOpening: () => sceneRef.current?.skipOpening(),
+      setRayLead: (leads) => sceneRef.current?.setRayLead(leads),
+      farmerNearRay: () => sceneRef.current?.farmerNearRay() ?? false,
       setFarmerSheet: (image) => sceneRef.current?.setFarmerSheet(image),
       emote: (who, kind) => sceneRef.current?.emote(who, kind),
       getOffTractor: () => sceneRef.current?.getOffTractor(),

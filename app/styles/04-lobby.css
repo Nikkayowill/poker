@@ -2134,45 +2134,55 @@ button:disabled { cursor: wait; opacity: .62; }
 }
 .hub-code-row button:disabled { color: #6f7b92; background: var(--brand-surface); cursor: not-allowed; }
 
-/* Two columns and taller tiles are the expansion, not the default. The height
-   is what buys the label a row of its own above the corner art -- see the
-   sizing note on the art above; the two numbers have to move together. */
+/* Two columns and taller tiles are the expansion, not the default.
+ *
+ *   [        play, spans 2        ]
+ *   [ StackAcres ][  StackDead   ]    (StackDead alone spans 2)
+ *   [ private    ][    gold      ]
+ *   [         arcade x2          ]
+ *   [ collection ][ leaderboard  ]
+ *   [         friends x2         ]
+ *   [          code x2           ]
+ *
+ * The two game tiles sit directly under the hero and the rest follows in
+ * pairs, so every row is full whether or not StackAcres is shown. The code
+ * form spans the whole row, so nothing may come after it in the DOM: a tile
+ * placed there lands alone on a row of its own underneath. */
 @media (min-width: 561px) {
   .hub-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .hub-tile { min-height: 146px; }
   .hub-tile-wide { min-height: 158px; }
+  .hub-tile-arcade,
+  .hub-tile-friends { grid-column: 1 / -1; }
+  /* No StackAcres tile ahead of it: take the row. */
+  .hub-tile-play + .hub-tile-strike { grid-column: 1 / -1; }
 }
 
 /* Four columns on a desktop viewport.
  *
- * The gap this fixes was arithmetic, not styling: at two columns the small
- * tiles were private/gold/collection/leaderboard/friends -- five items in a
- * two-wide grid, so the last row held one tile and one empty cell. Simply
- * widening to four would have moved the hole rather than closed it, because
- * six one-cell tiles over four columns still leaves two cells over.
+ * Every cell is claimed by arithmetic, not by taste:
  *
- * So the spans are explicit and every cell is claimed:
+ *   [             play, spans 4             ]
+ *   [   StackAcres x2   ][   StackDead x2   ]
+ *   [private ][  gold  ][     arcade x2     ]
+ *   [collect'][ldrboard][     friends x2    ]
+ *   [               code x4                 ]
  *
- *   [           play, spans 4           ]
- *   [private ][  gold  ][   arcade x2   ]
- *   [collect'][ldrboard][  friends x2   ]
- *   [             code x4               ]
+ * Without StackAcres, StackDead takes the whole second row. The old order put
+ * StackDead after the code form, which left it alone in the last row, and a
+ * one-cell StackAcres ahead of private and gold left a hole beside Buy Gold
+ * and pushed the arcade panel to the next row. Count the cells before
+ * editing this block.
  *
- * Arcade lost its second *row* when it stopped holding a ten-row list and
- * became a summary tile with a "See all" into /games. Note what had to move
- * with it: dropping `grid-row: span 2` frees the cell friends now sits in,
- * which frees the two cells the code form needed to go back to full width.
- * All three had to change together -- pulling the row span alone leaves five
- * one-cell tiles over four columns and reopens the hole the arcade panel was
- * added to close in the first place. Count the cells before editing this
- * block; it is arithmetic, not taste.
- *
- * Placement is by DOM order, so components/lobby/lobby.tsx renders the panel
- * between Buy Gold and Collection; moving it in the source moves it here.
+ * Placement is by DOM order, so components/lobby/lobby.tsx renders the tiles
+ * in exactly this order; moving one in the source moves it here.
  */
 @media (min-width: 1024px) {
   .hub-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .hub-tile-arcade { grid-column: span 2; }
+  .hub-tile-stackacres,
+  .hub-tile-strike { grid-column: span 2; }
+  .hub-tile-play + .hub-tile-strike { grid-column: 1 / -1; }
+  .hub-tile-arcade,
   .hub-tile-friends { grid-column: span 2; }
 }
 

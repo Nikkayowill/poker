@@ -439,10 +439,26 @@ export function Lobby({
             )
           )}
 
+          {/* Next to StackAcres, not after the room-code form. The code form
+              spans the whole row, so anything rendered after it landed alone
+              on a row of its own underneath. */}
+          <Link
+            className="hub-tile hub-tile-strike"
+            href="/stackstrike"
+            style={tileIndexStyle(2)}
+            onClick={tapSound}
+            prefetch={false}
+          >
+            <span className="hub-tile-body">
+              <StackDeadLogo className="hub-tile-strike-logo" />
+              <small>Zombie survival</small>
+            </span>
+          </Link>
+
           <button
             type="button"
             className="hub-tile hub-tile-private"
-            style={tileIndexStyle(2)}
+            style={tileIndexStyle(3)}
             disabled={loading || !sessionReady}
             onClick={() => { tapSound(); setBuyInMode("host"); }}
           >
@@ -452,27 +468,26 @@ export function Lobby({
             </span>
           </button>
 
-          <Link className="hub-tile hub-tile-gold" href="/store/gold" style={tileIndexStyle(3)} onClick={tapSound}>
+          <Link className="hub-tile hub-tile-gold" href="/store/gold" style={tileIndexStyle(4)} onClick={tapSound}>
             <span className="hub-tile-body">
               <strong>Buy Gold</strong>
               <small>Optional — never required to play</small>
             </span>
           </Link>
 
-          {/* Sits here, not at the end, because the desktop grid places tiles
-              by DOM order: the panel claims a 2x2 block, and any tile ahead
-              of it in the source takes a cell that block needs, which pushes
-              it down a row and reopens the hole it exists to close. */}
-          <ArcadePanel profile={profile} style={tileIndexStyle(4)} />
+          {/* Placement is by DOM order, so the order of these tiles is the
+              layout. See the cell count above .hub-grid's media queries in
+              04-lobby.css before moving one. */}
+          <ArcadePanel profile={profile} style={tileIndexStyle(5)} />
 
-          <Link className="hub-tile hub-tile-collection" href="/collection" style={tileIndexStyle(5)} onClick={tapSound}>
+          <Link className="hub-tile hub-tile-collection" href="/collection" style={tileIndexStyle(6)} onClick={tapSound}>
             <span className="hub-tile-body">
               <strong>Collection</strong>
               <small>Avatars and card backs</small>
             </span>
           </Link>
 
-          <Link className="hub-tile hub-tile-leaderboard" href="/leaderboard" style={tileIndexStyle(6)} onClick={tapSound}>
+          <Link className="hub-tile hub-tile-leaderboard" href="/leaderboard" style={tileIndexStyle(7)} onClick={tapSound}>
             <span className="hub-tile-body">
               <strong>Leaderboard</strong>
               <small>This season&rsquo;s standings</small>
@@ -485,7 +500,7 @@ export function Lobby({
           <button
             type="button"
             className="hub-tile hub-tile-friends"
-            style={tileIndexStyle(7)}
+            style={tileIndexStyle(8)}
             onClick={() => { tapSound(); setFriendsOpen(true); }}
           >
             <span className="hub-tile-body">
@@ -495,7 +510,7 @@ export function Lobby({
             <Users className="hub-tile-go" size={18} aria-hidden="true" />
           </button>
 
-          <form className="hub-tile hub-tile-code" style={tileIndexStyle(8)} onSubmit={submitJoin}>
+          <form className="hub-tile hub-tile-code" style={tileIndexStyle(9)} onSubmit={submitJoin}>
             <label htmlFor="join-code">Join with a room code</label>
             <div className="hub-code-row">
               <input
@@ -511,20 +526,6 @@ export function Lobby({
               </button>
             </div>
           </form>
-
-          {/* Sits last so it cannot move the panel's 2x2 block. */}
-          <Link
-            className="hub-tile hub-tile-strike"
-            href="/stackstrike"
-            style={tileIndexStyle(9)}
-            onClick={tapSound}
-            prefetch={false}
-          >
-            <span className="hub-tile-body">
-              <StackDeadLogo className="hub-tile-strike-logo" />
-              <small>Zombie survival</small>
-            </span>
-          </Link>
         </div>
       </section>
 

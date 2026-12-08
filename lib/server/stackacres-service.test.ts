@@ -149,7 +149,7 @@ import {
   type StackAcresCrop,
   type StackAcresStock,
 } from "@/lib/stackacres/catalogue";
-import { STARTER_SEED_COUNT } from "@/lib/stackacres/starter-seeds";
+import { STARTER_CARROT_COUNT, STARTER_SEED_COUNT } from "@/lib/stackacres/starter-seeds";
 import { hungryAtFor } from "@/lib/stackacres/units";
 import {
   __resetStackAcresSeedStockForTest,
@@ -703,6 +703,8 @@ describe("claimStackAcresStarterSeeds, Ray's first pouch", () => {
     const view = await claimStackAcresStarterSeeds(token, T0);
 
     expect(view.seedStock.carrot).toBe(STARTER_SEED_COUNT);
+    // And a few carrots from his cellar, for the sale that ends his walk-through.
+    expect(view.inventory.carrot).toBe(STARTER_CARROT_COUNT);
     expect(await balance(token)).toBe(start);
   });
 
@@ -2470,6 +2472,10 @@ describe("the currency wall", () => {
       "hire-hand",
       // Moves no Gold either way: goods go from the barn onto the supply bus, refunded to the barn if the write loses a race.
       "load-supply-bus",
+      // SPENDS Gold: the whole price for cash, or the down payment on a loan, refunded if the store can't be written.
+      "market-buy",
+      // SPENDS Gold: a payment toward the Market's loan, refunded if the balance can't be written down.
+      "market-pay-loan",
       "mine-stone",
       // Moves no Gold either way: a dog the player owns, moved to another square.
       "move-dog",

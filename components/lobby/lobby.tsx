@@ -441,30 +441,19 @@ export function Lobby({
 
           {/* Next to StackAcres, not after the room-code form. The code form
               spans the whole row, so anything rendered after it landed alone
-              on a row of its own underneath. A profile an admin has opened it
-              for gets the link to the prototype; everyone else sees a tile
-              that says it is coming soon and does nothing. */}
-          {profile.stackstrikeAccess ? (
-            <Link
-              className="hub-tile hub-tile-strike"
-              href="/stackstrike"
-              style={tileIndexStyle(2)}
-              onClick={tapSound}
-              prefetch={false}
-            >
-              <span className="hub-tile-body">
-                <StackDeadLogo className="hub-tile-strike-logo" />
-                <small>Zombie survival · Private preview</small>
-              </span>
-            </Link>
-          ) : (
-            <div className="hub-tile hub-tile-strike hub-tile-locked" style={tileIndexStyle(2)}>
-              <span className="hub-tile-body">
-                <StackDeadLogo className="hub-tile-strike-logo" />
-                <small className="hub-tile-soon">Coming soon</small>
-              </span>
-            </div>
-          )}
+              on a row of its own underneath. */}
+          <Link
+            className="hub-tile hub-tile-strike"
+            href="/stackstrike"
+            style={tileIndexStyle(2)}
+            onClick={tapSound}
+            prefetch={false}
+          >
+            <span className="hub-tile-body">
+              <StackDeadLogo className="hub-tile-strike-logo" />
+              <small>Zombie survival</small>
+            </span>
+          </Link>
 
           <button
             type="button"

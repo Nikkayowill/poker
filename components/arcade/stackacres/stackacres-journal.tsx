@@ -5,7 +5,7 @@ import { useState } from "react";
 import clsx from "clsx";
 import { useModalDismiss } from "@/components/use-modal-dismiss";
 import type { FarmBoardLine } from "@/lib/stackacres/farm-board";
-import type { JournalBus, JournalCue, JournalStep, JournalView } from "@/lib/stackacres/journal";
+import type { JournalBus, JournalCue, JournalMarket, JournalStep, JournalView } from "@/lib/stackacres/journal";
 import { clockLabel } from "@/lib/stackacres/clock";
 import { machineItemNoun } from "@/lib/stackacres/machine-items";
 import { BUS_LEAVES_HOUR } from "@/lib/stackacres/supply-bus";
@@ -13,7 +13,7 @@ import { journalChapterLabel } from "@/lib/stackacres/journal";
 import { StackAcresPixelIcon } from "./stackacres-pixel-icon";
 
 /**
- * The Journal sheet, and the chip that opens it.
+ * The Objectives sheet (it was the Journal), and the chip that opens it.
  *
  * Replaces the goals sheet, which listed the six chapters and nothing else.
  * Three blocks, in the order a player actually asks the questions: what is
@@ -50,6 +50,7 @@ function NowBlock({ cue }: { cue: JournalCue }) {
     <div className="sa-journal-now" data-cue={cue.kind}>
       <img src={`/stackacres-td/portraits/${CUE_PORTRAIT[cue.kind]}.png`} alt="" />
       <div>
+        <p className="sa-journal-kicker">Do this next</p>
         <p className="sa-journal-now-line">&ldquo;{cue.line}&rdquo;</p>
         {cue.where && (
           <p className="sa-journal-where">
@@ -58,6 +59,40 @@ function NowBlock({ cue }: { cue: JournalCue }) {
         )}
       </div>
     </div>
+  );
+}
+
+/** The road to owning the Market, or what is left owed on it. */
+function MarketRoad({ market }: { market: JournalMarket }) {
+  return (
+    <section className="sa-journal-card sa-journal-market" aria-label={market.title} data-market={market.kind}>
+      <h3>{market.title}</h3>
+      {market.kind === "road" && (
+        <>
+          <div
+            className="sa-journal-market-bar"
+            role="progressbar"
+            aria-label="Gold saved toward the Market"
+            aria-valuemin={0}
+            aria-valuemax={market.target}
+            aria-valuenow={Math.min(market.gold, market.target)}
+          >
+            <i style={{ width: `${Math.round(market.fill * 100)}%` }} />
+          </div>
+          <p className="sa-journal-market-count">
+            {market.gold.toLocaleString()} / {market.target.toLocaleString()} Gold
+          </p>
+        </>
+      )}
+      {market.kind === "loan" && <p className="sa-journal-market-count">{market.target.toLocaleString()} Gold still owed</p>}
+      <ul className="sa-journal-market-steps">
+        {market.steps.map((step) => (
+          <li key={step.text} className={step.done ? "is-done" : undefined}>
+            <span aria-hidden="true">{step.done ? "✓" : "•"}</span> {step.text}
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
@@ -212,10 +247,13 @@ const TABS: readonly { id: JournalTab; label: string }[] = [
 export function StackAcresJournalSheet({
   view,
   onClaimBoard,
+  onReplayWalkthrough,
   onClose,
 }: {
   view: JournalView;
   onClaimBoard: (code: string) => void;
+  /** Starts Ray's walk-through again from the top. */
+  onReplayWalkthrough?: () => void;
   onClose: () => void;
 }) {
   const { closeButtonRef, onBackdropMouseDown } = useModalDismiss(onClose);
@@ -228,7 +266,7 @@ export function StackAcresJournalSheet({
         <header className="profile-modal-header">
           <div>
             <span>STACKACRES</span>
-            <h2 id="sa-journal-title">The Journal</h2>
+            <h2 id="sa-journal-title">Objectives</h2>
           </div>
           <button ref={closeButtonRef} className="modal-close" onClick={onClose} aria-label="Close">
             <X size={18} />
@@ -238,7 +276,7 @@ export function StackAcresJournalSheet({
         <div className="sa-journal">
           <NowBlock cue={view.now} />
 
-          <div className="sa-journal-tabs" role="tablist" aria-label="Journal sections">
+          <div className="sa-journal-tabs" role="tablist" aria-label="Objectives sections">
             {TABS.map(({ id, label }) => (
               <button
                 key={id}
@@ -258,6 +296,7 @@ export function StackAcresJournalSheet({
 
           {tab === "week" && (
             <div role="tabpanel" id="sa-journal-panel-week" aria-labelledby="sa-journal-tab-week" className="sa-journal-panel">
+              {view.market && <MarketRoad market={view.market} />}
               {view.bus && <SupplyBusCard bus={view.bus} />}
               {rest.length > 0 && (
                 <section className="sa-journal-block" aria-labelledby="sa-journal-board">
@@ -354,6 +393,12 @@ export function StackAcresJournalSheet({
               </section>
             </div>
           )}
+
+          {onReplayWalkthrough && (
+            <button type="button" className="sa-journal-replay" onClick={onReplayWalkthrough}>
+              Replay Ray&apos;s walk-through
+            </button>
+          )}
         </div>
       </section>
     </div>
@@ -361,7 +406,7 @@ export function StackAcresJournalSheet({
 }
 
 /**
- * The Journal's own entry point. It used to read "Mill · Gold 0 / 200"
+ * The Objectives entry point. It used to read "Mill · Gold 0 / 200"
  * forever, then "Chapter 1 · Bread / Water the wheat" forever -- either way, a
  * permanent sentence of text sitting over the map. Same standing-badge
  * posture as the other entries next to it in the HUD
@@ -377,9 +422,9 @@ export function StackAcresJournalChip({ view, onOpen }: { view: JournalView; onO
       type="button"
       className="sa-prestige-badge"
       onClick={onOpen}
-      aria-label={label ? `The Journal — ${label} — ${view.now.short}` : `The Journal — notes from your farm — ${view.now.short}`}
-      title={label ? `${label}: ${view.now.short}` : "The Journal — notes from your farm"}
-      data-label="Journal"
+      aria-label={label ? `Objectives — ${label} — ${view.now.short}` : `Objectives — what to do next — ${view.now.short}`}
+      title={label ? `${label}: ${view.now.short}` : "Objectives — what to do next"}
+      data-label="Objectives"
     >
       <StackAcresPixelIcon name="journal" />
       <strong>{chapter ? `${chapter.number}/${view.chapters.length}` : "done"}</strong>

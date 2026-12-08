@@ -229,7 +229,8 @@ import {
   withItem,
   type GroceryPlacement,
 } from "@/lib/stackacres/grocery-layout";
-import { groceryOwnershipEnabled, groceryView, newGroceryState, noPostFor, type GroceryState, type GroceryView } from "@/lib/stackacres/grocery";
+import { groceryFreeTakeOverEnabled, groceryOwnershipEnabled, groceryView, newGroceryState, noPostFor, type GroceryState, type GroceryView } from "@/lib/stackacres/grocery";
+import { MARKET_PRICE, isLoanDown, loanTerms, payoff, splitTill } from "@/lib/stackacres/market-deal";
 import { storePerson, type StorePerson } from "@/lib/stackacres-td/store-cast";
 import { SOIL_DEFAULT_TIER } from "@/lib/stackacres/soil-tiers";
 import { enrichedGrowthMultiplier, enrichesSoil, isSoilTileEnriched } from "@/lib/stackacres/soil-enrich";
@@ -506,7 +507,7 @@ import { planSiloFeeding, siloFeedsLeft, siloFeedsUsed } from "@/lib/stackacres/
 import { isSeedUnlocked, seedLockedMessage } from "@/lib/stackacres/seed-unlocks";
 import { SEED_SELLER_NAME, SEED_SELLER_WHERE } from "@/lib/stackacres/seed-seller";
 import { TOWN_BUYERS, buyerTakes, isTownBuyer, townBuyerFor } from "@/lib/stackacres/town-buyers";
-import { STARTER_SEED_COUNT, STARTER_SEED_CROP, STARTER_SEEDS_LEDGER_KEY } from "@/lib/stackacres/starter-seeds";
+import { STARTER_CARROT_COUNT, STARTER_SEED_COUNT, STARTER_SEED_CROP, STARTER_SEEDS_LEDGER_KEY } from "@/lib/stackacres/starter-seeds";
 import { QUARRY_CATALOGUE, pickQuarry, type QuarrySpecies } from "@/lib/stackacres/hunting";
 import { WOOD_NODE_IDS, isWoodNodeId, type WoodNodeId } from "@/lib/stackacres/tree-nodes";
 import {
@@ -1663,6 +1664,8 @@ export type StackAcresActionResult = StackAcresView & {
   harvest?: unknown;
   /** Set by `collectStackAcresGroceryTill` to the Gold THIS emptying paid out. */
   groceryPaid?: number;
+  /** The part of what the till held that went to the Market's loan. */
+  groceryToLoan?: number;
   /** Set by `shipStackAcresLivestock` to what THIS load sold for. */
   shipped?: StackAcresShipment;
   /** Set (to an item id or null) by `tapStackAcresSecretZone`; every other
@@ -3709,7 +3712,7 @@ export async function feedStackAcresPen(
 }
 
 /**
- * Ray's starter pouch of carrot seed (lib/stackacres/starter-seeds.ts). No Gold moves.
+ * Ray's starter pouch of carrot seed and a few carrots from his cellar (lib/stackacres/starter-seeds.ts). No Gold moves.
  *
  * The claim comes first and is the whole guard: `adjustStackAcresSecretLedger` hands back 1 to exactly one
  * of two simultaneous requests, so a second tap never gets a second pouch. If the seed then fails to land the
@@ -3719,10 +3722,16 @@ export async function claimStackAcresStarterSeeds(token: string, now = new Date(
   const profile = await ensureProfile(token);
   const claimed = await adjustStackAcresSecretLedger(profile.id, STARTER_SEEDS_LEDGER_KEY, 1);
   if (claimed === 1) {
+    let seedLanded = false;
     try {
       const held = await adjustStackAcresSeedStock(profile.id, STARTER_SEED_CROP, STARTER_SEED_COUNT);
       if (held === null) throw new Error("Could not shelve the starter seed.");
+      seedLanded = true;
+      const sack = await adjustStackAcresInventory(profile.id, "carrot", STARTER_CARROT_COUNT);
+      if (sack === null) throw new Error("Could not shelve the starter carrots.");
     } catch (error) {
+      // Whatever landed comes back out with the claim, so the next try is not a second helping.
+      if (seedLanded) await adjustStackAcresSeedStock(profile.id, STARTER_SEED_CROP, -STARTER_SEED_COUNT).catch(() => null);
       await adjustStackAcresSecretLedger(profile.id, STARTER_SEEDS_LEDGER_KEY, -1).catch(() => null);
       throw error;
     }
@@ -4766,6 +4775,7 @@ async function changeGrocery(
       layout: changed.layout ?? state.layout,
       till: changed.till ?? bankTill(state.till, groceryRatesOf(state), now),
       collected: changed.collected ?? state.collected,
+      loanOwed: changed.loanOwed ?? state.loanOwed,
     };
     if (await writeGrocery(profileId, state.version, next)) return { ...next, version: state.version + 1 };
   }
@@ -4798,10 +4808,89 @@ const firstName = (person: StorePerson) => person.label.split(",")[0];
 /** Takes the city grocery over, with the crew and floor plan it came with. Development only, and free. */
 export async function takeOverStackAcresGrocery(token: string, now = new Date()): Promise<StackAcresView> {
   requireGroceryOpen();
+  if (!groceryFreeTakeOverEnabled()) throw new StackAcresRequestError("The Market has to be bought from its owner.", 404);
   const profile = await ensureProfile(token);
   // A second tap after it's already theirs has nothing to do.
   await createGrocery(profile.id, newGroceryState(now));
   return view(profile, now);
+}
+
+/**
+ * Buys the Market from its owner (lib/stackacres/market-deal.ts), outright or on a loan with something down.
+ * Rule 1: what is paid now leaves the wallet first, then the store is written as the player's; if that does
+ * not land (it was bought a moment ago) the Gold goes back, once. A loan with nothing down moves no Gold now.
+ */
+export async function buyStackAcresMarket(
+  token: string,
+  input: { payment: "cash" } | { payment: "loan"; down: number },
+  now = new Date(),
+): Promise<StackAcresView> {
+  requireGroceryOpen();
+  const profile = await ensureProfile(token);
+  const refuse = async (message: string, status = 409) =>
+    new StackAcresRequestError(message, status, { round: await snapshots(profile.id, now) });
+  if ((await readGrocery(profile.id)) !== null) throw await refuse("The Market is already yours.");
+
+  let owed = 0;
+  let due = MARKET_PRICE;
+  if (input.payment === "loan") {
+    if (!isLoanDown(input.down)) throw await refuse("That isn't a down payment the owner will lend on.", 400);
+    const terms = loanTerms(input.down);
+    owed = terms.owed;
+    due = terms.down;
+  }
+
+  const correlation = `market-buy:${profile.id}:${randomUUID()}`;
+  if (due > 0) {
+    const paid = await spendGoldByProfileLedgered(profile.id, due, correlation, "stackacres_market_buy");
+    if (!paid.success) throw await refuse(`That takes ${due.toLocaleString()} Gold now.`, 400);
+  }
+  try {
+    const created = await createGrocery(profile.id, { ...newGroceryState(now), loanOwed: owed });
+    if (!created) throw new StackAcresRequestError("The Market is already yours.", 409);
+  } catch (error) {
+    if (due > 0) await refundGoldLedgered(profile.id, due, correlation);
+    if (error instanceof StackAcresRequestError && !error.round) throw await refuse(error.message, error.status);
+    throw error;
+  }
+  if (due > 0) await confirmGoldSpent(correlation);
+  return view(await ensureProfile(token), now);
+}
+
+/**
+ * Pays the Market's loan down from the wallet, by what was asked or what is left, whichever is less. Rule 1:
+ * the Gold leaves first, then the balance is written down; if that does not land, or the till paid some of it
+ * off in the meantime, the Gold that was not needed goes back, once.
+ */
+export async function payStackAcresMarketLoan(token: string, input: { amount: number }, now = new Date()): Promise<StackAcresView> {
+  requireGroceryOpen();
+  const profile = await ensureProfile(token);
+  const state = await requireGrocery(profile.id, now);
+  const asked = payoff(state.loanOwed, input.amount);
+  if (asked <= 0) {
+    throw new StackAcresRequestError(state.loanOwed <= 0 ? "Nothing is owed on the Market." : "Say how much to pay.", 409, {
+      round: await snapshots(profile.id, now),
+    });
+  }
+  const correlation = `market-loan:${profile.id}:${randomUUID()}`;
+  const paid = await spendGoldByProfileLedgered(profile.id, asked, correlation, "stackacres_market_loan");
+  if (!paid.success) {
+    throw new StackAcresRequestError(`That takes ${asked.toLocaleString()} Gold.`, 400, { round: await snapshots(profile.id, now) });
+  }
+  let applied = 0;
+  try {
+    await changeGroceryChecked(profile.id, now, (current) => {
+      applied = payoff(current.loanOwed, asked);
+      return { loanOwed: current.loanOwed - applied };
+    });
+  } catch (error) {
+    await refundGoldLedgered(profile.id, asked, correlation);
+    throw error;
+  }
+  // The till may have paid some of it off while this was in flight: only what was needed is kept.
+  if (applied < asked) await refundGoldLedgered(profile.id, asked - applied, `${correlation}:spare`);
+  await confirmGoldSpent(correlation);
+  return view(await ensureProfile(token), now);
 }
 
 /**
@@ -4864,16 +4953,21 @@ export async function collectStackAcresGroceryTill(token: string, now = new Date
   requireGroceryOpen();
   const profile = await ensureProfile(token);
   let pay = 0;
+  let toLoan = 0;
   let from = 0;
   await changeGroceryChecked(profile.id, now, (current) => {
     const reading = readTill(current.till, groceryRatesOf(current), now);
     if (reading.pay <= 0 && !reading.full) throw new StackAcresRequestError("Nothing in the till yet.", 409);
-    pay = reading.pay;
+    // While the Market is on a loan, a share of the takings goes to it. The rest is the player's, and no
+    // more than the takings are ever taken: the wallet is never touched here.
+    const split = splitTill(reading.pay, current.loanOwed);
+    pay = split.toPlayer;
+    toLoan = split.toLoan;
     from = current.version;
-    return { till: freshTill(now), collected: current.collected + reading.pay };
+    return { till: freshTill(now), collected: current.collected + reading.pay, loanOwed: current.loanOwed - split.toLoan };
   });
   await payOutGold(profile.id, pay, `grocery-till:${profile.id}:${from}`, "stackacres_grocery_till");
-  return { ...(await view(await ensureProfile(token), now)), groceryPaid: pay };
+  return { ...(await view(await ensureProfile(token), now)), groceryPaid: pay, groceryToLoan: toLoan };
 }
 
 /** Why the store can't be laid out like this, in the words the arrange bar shows. */

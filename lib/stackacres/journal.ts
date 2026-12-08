@@ -63,6 +63,7 @@ import type { StackAcresUnitSnapshot } from "./units";
 import type { StackAcresStoryView } from "./story/state";
 import { STORY_MAX_LEVEL, storyLevel } from "./story/unlocks";
 import { TRAVELER_CATALOGUE, TRAVELER_IDS, type TravelerId } from "./story/travelers";
+import { MARKET_PRICE, goldLabel, ownerVisit } from "./market-deal";
 
 /* ------------------------------------------------------------------ */
 /* The one line                                                        */
@@ -236,6 +237,67 @@ export interface JournalView {
   readonly board: readonly FarmBoardLine[];
   /** The supply bus: where it is in its calendar and what it wants. Null before the first snapshot. */
   readonly bus: JournalBus | null;
+  /** The road to owning the Market, or what is left owed on it. Null before a snapshot, and once it is paid for. */
+  readonly market: JournalMarket | null;
+}
+
+/** One line of the road to the Market. */
+export interface JournalMarketStep {
+  readonly text: string;
+  readonly done: boolean;
+}
+
+export interface JournalMarket {
+  /** Still saving up and buying, or paying a loan off. */
+  readonly kind: "road" | "loan";
+  readonly title: string;
+  readonly gold: number;
+  /** What it costs, or what is owed. */
+  readonly target: number;
+  /** 0..1 for the bar. */
+  readonly fill: number;
+  readonly steps: readonly JournalMarketStep[];
+}
+
+/** The road to the Market as the Objectives sheet shows it (lib/stackacres/market-deal.ts). */
+export function journalMarket(input: JournalInput): JournalMarket | null {
+  const market = input.market;
+  if (!market) return null;
+  if (market.owned) {
+    if (market.loanOwed <= 0) return null;
+    return {
+      kind: "loan",
+      title: "Pay off the Market",
+      gold: 0,
+      target: market.loanOwed,
+      fill: 0,
+      steps: [
+        { text: "A quarter of every till you empty goes to the loan. The rest is yours.", done: false },
+        { text: "Pay more from the manager's desk any time you like.", done: false },
+      ],
+    };
+  }
+  const visit = ownerVisit(market.day, market.hour);
+  const enough = input.gold >= MARKET_PRICE;
+  return {
+    kind: "road",
+    title: "Buy the Market",
+    gold: input.gold,
+    target: MARKET_PRICE,
+    fill: Math.min(1, Math.max(0, input.gold / MARKET_PRICE)),
+    steps: [
+      { text: "Grow crops and sell them to Gus, Iris and Hank in Town Square.", done: enough },
+      { text: `Save ${goldLabel(MARKET_PRICE)}, or enough to put something down on a loan.`, done: enough },
+      {
+        text: visit.here
+          ? "Mr. Marlowe is at the Market now. Go in and talk to him."
+          : visit.inDays === 0
+            ? "Mr. Marlowe comes by the Market later today, mid-morning to mid-afternoon."
+            : `Mr. Marlowe is next at the Market in ${visit.inDays} ${visit.inDays === 1 ? "day" : "days"}. He's there twice a week.`,
+        done: false,
+      },
+    ],
+  };
 }
 
 /** The supply bus as the Journal reads it: the server's view, where it is in its calendar and the game hour. */
@@ -247,6 +309,9 @@ export interface JournalBus {
 
 export interface JournalInput {
   readonly gold: number;
+  /** The Market: whether it is the player's, what is still owed on it, and the game day and hour. Left out
+   *  before the first snapshot lands. */
+  readonly market?: { readonly owned: boolean; readonly loanOwed: number; readonly day: number; readonly hour: number };
   readonly inventory: StackAcresInventory;
   readonly built: ReadonlySet<MachineKind>;
   readonly units: readonly StackAcresUnitSnapshot[];
@@ -689,6 +754,7 @@ export function journalView(input: JournalInput): JournalView {
     callers: journalCallers(input.story),
     board: input.farmBoard?.lines ?? [],
     bus: input.bus ?? null,
+    market: journalMarket(input),
   };
 }
 

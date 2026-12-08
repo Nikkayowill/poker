@@ -53,6 +53,7 @@ export function stackAcresGroceryFromBatchRow(
     till_since: string;
     till_opened_at: string;
     collected: number | string;
+    loan_owed: number | string;
     version: number | string;
   } | null,
 ): GroceryState | null {
@@ -67,6 +68,7 @@ export function stackAcresGroceryFromBatchRow(
       openedAt: new Date(String(data.till_opened_at)).toISOString(),
     },
     collected: Number(data.collected),
+    loanOwed: Number(data.loan_owed ?? 0),
     version: Number(data.version),
   };
 }
@@ -79,7 +81,7 @@ export async function readGrocery(profileId: string): Promise<GroceryState | nul
   }
   const { data, error } = await supabase
     .from("empire_grocery")
-    .select("staff, layout, till_takings, till_wages, till_since, till_opened_at, collected, version")
+    .select("staff, layout, till_takings, till_wages, till_since, till_opened_at, collected, loan_owed, version")
     .eq("profile_id", profileId)
     .maybeSingle();
   if (error) throw new Error(`Could not read your store: ${error.message}`);
@@ -106,6 +108,7 @@ export async function createGrocery(profileId: string, state: Omit<GroceryState,
         till_since: state.till.since,
         till_opened_at: state.till.openedAt,
         collected: state.collected,
+        loan_owed: state.loanOwed,
         version: 0,
       },
       { onConflict: "profile_id", ignoreDuplicates: true },
@@ -137,6 +140,7 @@ export async function writeGrocery(profileId: string, expected: number, next: Om
       till_since: next.till.since,
       till_opened_at: next.till.openedAt,
       collected: next.collected,
+      loan_owed: next.loanOwed,
       version: expected + 1,
       updated_at: new Date().toISOString(),
     })

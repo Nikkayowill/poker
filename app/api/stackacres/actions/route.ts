@@ -91,6 +91,8 @@ import {
   placeOwnedEmpireBuilding,
   pickUpOwnedEmpireBuilding,
   takeOverStackAcresGrocery,
+  buyStackAcresMarket,
+  payStackAcresMarketLoan,
   hireStackAcresGroceryWorker,
   fireStackAcresGroceryWorker,
   collectStackAcresGroceryTill,
@@ -443,6 +445,8 @@ const bodySchema = z.discriminatedUnion("action", [
   // buying fixtures SPEND Gold, priced on the server; emptying the till CREDITS takings less wages; firing,
   // moving and storing move nothing.
   z.object({ action: z.literal("grocery-take-over") }),
+  z.object({ action: z.literal("market-buy"), payment: z.enum(["cash", "loan"]), down: z.number().int().min(0).max(100_000).optional() }),
+  z.object({ action: z.literal("market-pay-loan"), amount: z.number().int().min(1).max(100_000_000) }),
   z.object({ action: z.literal("grocery-hire"), name: z.string().min(1).max(24) }),
   z.object({ action: z.literal("grocery-fire"), name: z.string().min(1).max(24) }),
   z.object({ action: z.literal("grocery-collect") }),
@@ -683,6 +687,10 @@ function run(token: string, action: StackAcresAction, now: Date) {
       return pickUpOwnedEmpireBuilding(token, { id: action.id }, now);
     case "grocery-take-over":
       return takeOverStackAcresGrocery(token, now);
+    case "market-buy":
+      return buyStackAcresMarket(token, action.payment === "cash" ? { payment: "cash" } : { payment: "loan", down: action.down ?? 0 }, now);
+    case "market-pay-loan":
+      return payStackAcresMarketLoan(token, { amount: action.amount }, now);
     case "grocery-hire":
       return hireStackAcresGroceryWorker(token, { name: action.name }, now);
     case "grocery-fire":

@@ -71,8 +71,10 @@ test("a new farm shows chapter 1 on the chip, with the Mill's own shortfall", as
   await expect(chip).toHaveAttribute("title", /Bread/);
 
   await chip.click();
-  const sheet = page.getByRole("dialog", { name: "The Journal" });
+  const sheet = page.getByRole("dialog", { name: "Objectives" });
   await expect(sheet).toBeVisible();
+  // The chapters are on the My farm tab.
+  await sheet.getByRole("tab", { name: "My farm" }).click();
   // The sheet numbers each chapter rather than spelling out "Chapter N" --
   // the word itself only lives in the chip's title, already checked above.
   await expect(sheet.getByRole("heading", { name: "Bread" })).toBeVisible();

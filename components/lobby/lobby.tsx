@@ -537,6 +537,20 @@ export function Lobby({
               </button>
             </div>
           </form>
+
+          {/* Sits last so it cannot move the panel's 2x2 block. */}
+          <Link
+            className="hub-tile hub-tile-strike"
+            href="/stackstrike"
+            style={tileIndexStyle(9)}
+            onClick={tapSound}
+            prefetch={false}
+          >
+            <span className="hub-tile-body">
+              <StackDeadLogo className="hub-tile-strike-logo" />
+              <small>Zombie survival</small>
+            </span>
+          </Link>
         </div>
       </section>
 

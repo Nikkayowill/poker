@@ -56,8 +56,7 @@ export function StackAcresBuy({ offer, registered }: { offer: StackAcresOffer; r
   if (!registered) {
     return (
       <p>
-        StackAcres is {price}, once. Save your progress with an account first, so your purchase is always yours.{" "}
-        <Link href="/">Back to the lobby</Link>
+        Create a free account first so your purchase stays yours. <Link href="/">Back to the lobby</Link>
       </p>
     );
   }

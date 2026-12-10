@@ -54,11 +54,6 @@ export const metadata: Metadata = {
  * Reading the cookie makes this page dynamic, which it needs to be anyway: a
  * cached locked page served to someone who has been granted access would shut
  * them out of their own farm.
- *
- * The locked card shows the visitor their own player id, because granting
- * access means finding them in the admin dashboard -- which searches on
- * exactly that id -- and "which of these thousand guests are you" is otherwise
- * an unanswerable question.
  */
 export default async function StackAcresPage() {
   const store = await cookies();
@@ -86,7 +81,7 @@ export default async function StackAcresPage() {
    */
   return (
     <div className={`sa-theme ${stackAcresDisplay.variable} ${stackAcresPixel.variable}`}>
-      {allowed ? <StackAcresFarmDynamic /> : <StackAcresLock playerId={profile?.id ?? null} offer={offer} registered={profile?.isRegistered ?? false} />}
+      {allowed ? <StackAcresFarmDynamic /> : <StackAcresLock offer={offer} registered={profile?.isRegistered ?? false} />}
       {/* `.sa-theme` above is `display: contents` (see its own comment) and
           generates no box of its own, so ChronoDevPanel is a SIBLING of
           StackAcresFarm here, not nested inside a box this wrapper could

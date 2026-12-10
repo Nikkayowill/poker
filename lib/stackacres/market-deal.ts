@@ -21,8 +21,19 @@ export const MARKET_PRICE = 100_000;
 /** The interest on a loan with nothing put down, as a share of what is borrowed. */
 export const LOAN_RATE_AT_ZERO_DOWN = 0.25;
 
-/** The share of each till emptied that goes to the loan while one is owed. The rest is the player's. */
-export const LOAN_TILL_SHARE = 0.25;
+/**
+ * The share of each till emptied that goes to the loan while one is owed. The rest is the player's. At a
+ * quarter, a loan with nothing down took most of a year to clear on the starting crew; at a half it is two
+ * months, or one with the full crew.
+ */
+export const LOAN_TILL_SHARE = 0.5;
+
+/** `LOAN_TILL_SHARE` as the words a screen says it in, so the copy cannot drift from the number. */
+export function tillShareLabel(): string {
+  if (LOAN_TILL_SHARE === 0.5) return "Half";
+  if (LOAN_TILL_SHARE === 0.25) return "A quarter";
+  return `${Math.round(LOAN_TILL_SHARE * 100)}%`;
+}
 
 /** The down payments the owner offers, in Gold. Any whole number below the price is accepted. */
 export const DOWN_PAYMENT_CHOICES: readonly number[] = [0, 10_000, 25_000, 50_000, 75_000];

@@ -63,7 +63,7 @@ import type { StackAcresUnitSnapshot } from "./units";
 import type { StackAcresStoryView } from "./story/state";
 import { STORY_MAX_LEVEL, storyLevel } from "./story/unlocks";
 import { TRAVELER_CATALOGUE, TRAVELER_IDS, type TravelerId } from "./story/travelers";
-import { MARKET_PRICE, goldLabel, ownerVisit } from "./market-deal";
+import { MARKET_PRICE, goldLabel, ownerVisit, tillShareLabel } from "./market-deal";
 
 /* ------------------------------------------------------------------ */
 /* The one line                                                        */
@@ -272,7 +272,7 @@ export function journalMarket(input: JournalInput): JournalMarket | null {
       target: market.loanOwed,
       fill: 0,
       steps: [
-        { text: "A quarter of every till you empty goes to the loan. The rest is yours.", done: false },
+        { text: `${tillShareLabel()} of every till you empty goes to the loan. The rest is yours.`, done: false },
         { text: "Pay more from the manager's desk any time you like.", done: false },
       ],
     };

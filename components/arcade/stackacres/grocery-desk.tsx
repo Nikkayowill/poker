@@ -7,6 +7,7 @@ import type { Action } from "@/lib/stackacres/farm-actions";
 import { noPostFor, type GroceryView } from "@/lib/stackacres/grocery";
 import { JOB_LABELS, hiringFee, hourlyWage, ratings, traitNotes } from "@/lib/stackacres/grocery-crew";
 import { GROCERY_ECONOMY, HOLD_UP_ADVICE, readTill, type HoldUp } from "@/lib/stackacres/grocery-economy";
+import { tillShareLabel } from "@/lib/stackacres/market-deal";
 import { storePerson, type StorePerson } from "@/lib/stackacres-td/store-cast";
 import { StaffPortrait } from "./grocery-art";
 import { StackAcresPixelIcon } from "./stackacres-pixel-icon";
@@ -406,7 +407,7 @@ function LoanCard({
         <StackAcresPixelIcon name="coin" />
         <strong>{gold(owed)}</strong>
       </p>
-      <p className="sa-grocery-note">A quarter of each till you empty goes to it. Pay more from your wallet whenever you like.</p>
+      <p className="sa-grocery-note">{tillShareLabel()} of each till you empty goes to it. Pay more from your wallet whenever you like.</p>
       <div className="sa-grocery-loan-pay">
         {choices.map((amount) => (
           <button

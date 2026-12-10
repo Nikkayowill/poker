@@ -5108,6 +5108,8 @@ export class TopdownScene extends Phaser.Scene {
     const handBack = () => {
       this.walkers.release("ray");
       this.opening = null;
+      // The walk-through may have asked for Ray while the opening still had him, and applyRayLead turned it down.
+      this.applyRayLead();
     };
     // Ray goes back to where his round has him by walking there, so he does not blink from the porch to the well.
     const there = this.walkers.scheduledAt("ray", this.routineDay(), this.routineHour());

@@ -75,7 +75,7 @@ describe("Ray's walk-through script", () => {
 
   it("walks the loop in the order a player can do it", () => {
     expect(TUTORIAL_STEPS.map((step) => step.id)).toEqual([
-      "welcome", "field", "dig", "plant", "water", "well", "house", "farfield", "sell", "market", "done",
+      "welcome", "dig", "plant", "water", "well", "house", "farfield", "sell", "market", "done",
     ]);
     // Nothing is watered before it is planted, and the sale comes last because it is in town.
     const order = TUTORIAL_STEPS.map((step) => step.task?.signal).filter(Boolean);
@@ -97,7 +97,7 @@ describe("where Ray waits while the player is elsewhere", () => {
   });
 
   it("leaves him to his own day in a room off the route", () => {
-    const field = TUTORIAL_STEPS.find((step) => step.id === "field")!;
+    const field = TUTORIAL_STEPS.find((step) => step.id === "dig")!;
     expect(tutorialLeadPoint(field, "barn")).toBeNull();
     expect(tutorialLeadPoint(field, "farmhouse")).toBeNull();
     // Inside the Market he is not waiting; the step is outside its door.
@@ -135,13 +135,13 @@ describe("the walk-through's state", () => {
   });
 
   it("asks for the one thing and waits for exactly that", () => {
-    let state: TutorialState = { step: 2, phase: "arrive", page: 0 };
-    state = tutorialNext(tutorialArrived(state));
-    expect(state).toMatchObject({ step: 2, phase: "do" });
+    let state: TutorialState = { step: 1, phase: "arrive", page: 0 };
+    state = tutorialNext(tutorialNext(tutorialArrived(state)));
+    expect(state).toMatchObject({ step: 1, phase: "do" });
     expect(tutorialScreen(state)).toMatchObject({ kind: "task", line: "Pick the Hoe, then tap bare grass to dig a bed." });
     expect(tutorialNote(state, "planted")).toBe(state);
     expect(tutorialNote(state, "watered")).toBe(state);
-    expect(tutorialNote(state, "dug")).toEqual({ step: 3, phase: "arrive", page: 0 });
+    expect(tutorialNote(state, "dug")).toEqual({ step: 2, phase: "arrive", page: 0 });
   });
 
   it("ignores an arrival or a click out of turn", () => {

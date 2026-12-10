@@ -24,7 +24,6 @@ export type TutorialSignal = "dug" | "planted" | "watered" | "sold";
 
 export type TutorialStepId =
   | "welcome"
-  | "field"
   | "dig"
   | "plant"
   | "water"
@@ -65,19 +64,14 @@ export const TUTORIAL_STEPS: readonly TutorialStep[] = [
     task: null,
   },
   {
-    id: "field",
-    area: "homestead",
-    stand: { x: 520, y: 360 },
-    go: "Follow Ray to the field.",
-    pages: ["This grass is yours to dig. Every crop starts with a bed."],
-    task: null,
-  },
-  {
     id: "dig",
     area: "homestead",
     stand: { x: 520, y: 360 },
     go: "Follow Ray to the field.",
-    pages: ["Pick the Hoe off the belt along the bottom. Then tap bare grass next to me. Digging is free."],
+    pages: [
+      "This grass is yours to dig. Every crop starts with a bed.",
+      "Pick the Hoe from your tool belt. Then tap bare grass next to me. Digging is free.",
+    ],
     task: { signal: "dug", line: "Pick the Hoe, then tap bare grass to dig a bed." },
   },
   {
@@ -93,7 +87,7 @@ export const TUTORIAL_STEPS: readonly TutorialStep[] = [
     area: "homestead",
     stand: { x: 520, y: 360 },
     go: "Follow Ray back to the field.",
-    pages: ["Seeds need water. Pick the can off the belt and tap your bed. It's full to start."],
+    pages: ["Seeds need water. Pick the can from your tool belt and tap your bed. It's full to start."],
     task: { signal: "watered", line: "Pick the can, then tap your bed." },
   },
   {

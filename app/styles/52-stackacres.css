@@ -2820,6 +2820,78 @@
   background: var(--sa-paint-fill-quiet);
 }
 
+/* The door when StackAcres is for sale: the pitch, the price, then the buy button. */
+.sa-gate-card-offer { width: min(100%, 440px); }
+.sa-gate-title-logo { display: block; width: min(100%, 300px); height: auto; margin: 0 auto; }
+
+.sa-gate-tag {
+  display: inline-block;
+  margin-top: 14px;
+  padding: 4px 12px;
+  border: 2px solid var(--sa-paint-line);
+  border-radius: 999px;
+  background: var(--sa-tint-corn);
+  color: var(--sa-ink);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+}
+
+.sa-gate-card .sa-gate-lede { margin-top: 8px; }
+
+.sa-gate-price {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin: 14px 0 4px;
+}
+.sa-gate-price strong {
+  color: var(--sa-ink);
+  font-family: var(--font-sa-display), sans-serif;
+  font-size: 48px;
+  font-weight: 800;
+  line-height: 1;
+}
+.sa-gate-price span {
+  margin-top: 4px;
+  color: var(--sa-ink-soft);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+
+.sa-gate-pitch {
+  margin: 14px 0 16px;
+  padding: 12px 14px;
+  border-radius: var(--sa-r-block);
+  background: var(--sa-paint-fill-quiet);
+  text-align: left;
+}
+.sa-gate-pitch h2 {
+  margin: 0;
+  color: var(--sa-ink);
+  font-family: var(--font-sa-display), sans-serif;
+  font-size: 18px;
+  font-weight: 800;
+}
+.sa-gate-pitch ul {
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--sa-ink);
+  font-size: 14px;
+  font-weight: 700;
+}
+.sa-gate-pitch li { padding: 2px 0 2px 22px; position: relative; }
+.sa-gate-pitch li::before { content: "\2713"; position: absolute; left: 2px; color: var(--sa-lit-corn); font-weight: 800; }
+.sa-gate-card .sa-gate-pitch .sa-gate-fine { font-size: 12.5px; font-weight: 600; }
+
+.sa-gate-buy { display: flex; flex-direction: column; gap: 12px; text-align: left; }
+.sa-gate-buy label { font-size: 12.5px; font-weight: 600; line-height: 1.4; color: var(--sa-ink-soft); }
+.sa-gate-buy .sa-cta { width: 100%; }
+
 .sa-gate-icon {
   display: inline-flex;
   align-items: center;

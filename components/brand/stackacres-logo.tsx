@@ -12,6 +12,9 @@ const ART = {
   stacked: { src: "/brand/stackacres/lockup-stacked.png", width: 186, height: 67 },
   row: { src: "/brand/stackacres/lockup-row.png", width: 231, height: 37 },
   badge: { src: "/brand/stackacres/badge.png", width: 72, height: 72 },
+  // Smooth, not pixel art: fat rounded letters set the way StackDead's wordmark
+  // is, drawn by art/stackacres-td/brand/wordmark-smooth.mjs. Do not pixelate it.
+  title: { src: "/brand/stackacres/title.webp", width: 431, height: 76 },
 } as const;
 
 export type StackAcresLogoVariant = keyof typeof ART;

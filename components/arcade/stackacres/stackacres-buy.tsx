@@ -4,10 +4,7 @@ import { Capacitor } from "@capacitor/core";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
-export interface StackAcresOffer {
-  unitAmount: number;
-  currency: string;
-}
+import { formatStackAcresPrice, type StackAcresOffer } from "./stackacres-offer";
 
 /**
  * The buy button on the locked StackAcres page: one confirmation, then Stripe
@@ -54,9 +51,7 @@ export function StackAcresBuy({ offer, registered }: { offer: StackAcresOffer; r
     return <p>StackAcres is bought on the website at stackchips.app.</p>;
   }
 
-  const price = new Intl.NumberFormat("en-US", { style: "currency", currency: offer.currency.toUpperCase() }).format(
-    offer.unitAmount / 100,
-  );
+  const price = formatStackAcresPrice(offer);
 
   if (!registered) {
     return (

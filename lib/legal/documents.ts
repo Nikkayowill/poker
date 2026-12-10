@@ -71,13 +71,16 @@ export const LEGAL_DOCUMENTS: Record<LegalDocumentSlug, LegalDocument> = {
     // Bumped to 6 for the paid StackAcres launch: the opening paragraph said
     // the whole app was free to play, and the new paragraphs cover what a
     // one-time StackAcres purchase is, who holds it, and what ends it.
-    version: 6,
+    //
+    // Bumped to 7 for the StackAcres price change from $7.99 to $3.99. Nothing
+    // else on this version changed.
+    version: 7,
     title: "Terms of Service",
     body: [
       "StackChips is a social gaming app played with Gold, an in-app entertainment currency -- Texas Hold'em, Cribbage, head-to-head PvP duels (Chess, Checkers, Trivia Showdown, Word Race), and the Ante Up brain-game collection (Word Stack, Connections, Sudoku, Memory Match, Minesweeper, and others added over time). The card and puzzle games are free to play. StackAcres, the farming game, is a paid game described below. Nothing in StackChips is real-money gambling: no hand, match, or round you play, and no amount of Gold you hold, wins, buys, or can be exchanged for real money, cryptocurrency, or any prize of monetary value.",
       "Poker tables may be filled with computer-controlled opponents. Any poker seat at your table that is not held by another player is played by StackChips software, and seats can change hands between hands as players join and leave. Computer opponents follow the same rules, the same betting limits, and the same shuffled deck as every other seat; they cannot see your cards, and they receive no advantage of any kind. Cribbage tables and PvP duels are human-only -- an empty seat there simply waits for another player rather than being filled by software.",
       "You must be at least 18 years old, or the age of majority where you live if that is higher, to play. By continuing you confirm you meet that requirement.",
-      "StackAcres is unlocked with a one-time purchase, currently $7.99, paid through Stripe on the StackChips website or web app. The price is shown before you pay. One purchase unlocks StackAcres for the one StackChips profile that bought it. It cannot be shared, sold, or moved to another profile. Access lasts for as long as StackAcres is offered. We may change, rebalance, or add to StackAcres over time, and a purchase does not promise any particular feature, item, or amount of content.",
+      "StackAcres is unlocked with a one-time purchase, currently $3.99, paid through Stripe on the StackChips website or web app. The price is shown before you pay. One purchase unlocks StackAcres for the one StackChips profile that bought it. It cannot be shared, sold, or moved to another profile. Access lasts for as long as StackAcres is offered. We may change, rebalance, or add to StackAcres over time, and a purchase does not promise any particular feature, item, or amount of content.",
       "StackAcres purchases are not available in the mobile app builds. If you open StackChips inside one of those, you can play StackAcres only after unlocking it on the web with the same profile.",
       "You can ask for a refund of a StackAcres purchase within 14 days, as set out in the StackAcres Refund Policy. If a refund is paid, or a payment is reversed by a chargeback or a lost dispute, your StackAcres access ends. Your profile, Gold, and farm records are kept, and buying again restores access to them.",
       "If we suspend or terminate a profile for breaking these Terms, we are not required to refund a StackAcres purchase, except where the law requires it.",

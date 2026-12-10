@@ -6010,7 +6010,8 @@
 
 .sa-tutorial-task {
   position: fixed;
-  top: calc(10px + env(safe-area-inset-top, 0px));
+  /* Under the clock, energy and Gold row, not over it: on a phone in landscape it sat across all three. */
+  top: calc(58px + env(safe-area-inset-top, 0px));
   left: 50%;
   z-index: 40;
   display: flex;

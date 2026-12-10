@@ -121,10 +121,17 @@ export function useStackAcresTutorial(input: Input) {
   const arriving = running && state?.phase === "arrive";
   useEffect(() => {
     if (!arriving) return;
-    const timer = window.setInterval(() => {
+    const check = () => {
       if (world.current?.farmerNearRay()) setState((now) => (now ? tutorialArrived(now) : now));
-    }, NEAR_POLL_MS);
-    return () => window.clearInterval(timer);
+    };
+    // Checked straight away as well: a stop at the spot Ray is already standing at, with the player beside him,
+    // would otherwise show "Follow Ray back to the field" for a moment before he speaks.
+    const first = window.setTimeout(check, 0);
+    const timer = window.setInterval(check, NEAR_POLL_MS);
+    return () => {
+      window.clearTimeout(first);
+      window.clearInterval(timer);
+    };
   }, [arriving, world]);
 
   // Ray goes back to his day the moment the walk-through is over.

@@ -64,11 +64,11 @@ test("Ray talks first, the game holds while he does, and each stop waits for the
   // Once he is there and the player is by him, his words come. Asking for something brings one line saying what.
   await walkToRay(page);
   await expect(dialog(page)).toContainText("This grass is yours to dig", { timeout: 30_000 });
-  await dialog(page).getByRole("button", { name: "Okay" }).click();
+  await dialog(page).getByRole("button", { name: "Next" }).click();
   await expect(dialog(page)).toContainText("Pick the Hoe", { timeout: 30_000 });
   await dialog(page).getByRole("button", { name: "Got it" }).click();
   await expect(banner(page)).toContainText("Pick the Hoe, then tap bare grass to dig a bed.");
-  await expect(banner(page)).toContainText("3 of 11");
+  await expect(banner(page)).toContainText("2 of 10");
 });
 
 test("skipping ends it for good, and Ray goes back to his day", async ({ context, page }) => {
@@ -108,13 +108,12 @@ test("each thing Ray asks for moves it on only when the player has really done i
   await click("Okay");
   await walkToRay(page);
   await expect(dialog(page)).toContainText("This grass is yours to dig", { timeout: 30_000 });
-  await click("Okay");
+  await click("Next");
   await expect(dialog(page)).toContainText("Pick the Hoe", { timeout: 30_000 });
   await click("Got it");
   await expect(banner(page)).toContainText("Pick the Hoe");
 
   // Tapping the ground with the wrong tool does not count. Walking does not either.
-  await expect(banner(page)).toContainText("4 of 11", { timeout: 1 }).catch(() => undefined);
   await slots.nth(1).click();
   // The camera follows him, so the bed's place on screen is worked out again before every tap.
   const tapBed = async () => {
@@ -162,7 +161,7 @@ const place = (page: Page, area: string, at: { x: number; y: number }) =>
 
 test("Ray waits at each gate, then at the next stop, and the sale in town finishes it", async ({ context, page }) => {
   test.setTimeout(240_000);
-  const profileId = await resumeAt(context, page, 7);
+  const profileId = await resumeAt(context, page, 6);
   void profileId;
   // Ray's pouch comes with three carrots from his cellar: the sale at the end needs them.
   expect((await context.request.post("/api/stackacres/actions", { data: { action: "claim-starter-seeds" } })).ok()).toBe(true);
@@ -200,4 +199,24 @@ test("Ray waits at each gate, then at the next stop, and the sale in town finish
   await store.getByRole("button", { name: "Sell 1" }).first().click();
   await store.getByRole("button", { name: "Close" }).click();
   await expect(banner(page)).toContainText("Follow Ray to the Market.", { timeout: 30_000 });
+});
+
+/**
+ * Every other spec here skips the opening, so none of them caught Ray wandering off when it ended: the walk-through
+ * asked for him while the opening still had him, was refused, and never asked again. The banner then said "Walk over
+ * to Ray" for good. This plays the opening out and waits for him to speak.
+ */
+test("Ray speaks after the opening has played out, and does not wander off", async ({ context, page }) => {
+  test.setTimeout(300_000);
+  await admitFarmer(context);
+  await page.addInitScript(() => window.localStorage.setItem("sa-ray-welcomed", "1"));
+  await page.goto("/games/stackacres?opening=1&tutorial=1");
+  await page.getByRole("button", { name: "Play", exact: true }).click({ timeout: 30_000 });
+  await expect(page.locator(".sa-opening")).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator(".sa-opening")).toHaveCount(0, { timeout: 180_000 });
+
+  await expect(dialog(page)).toContainText("Let me show you how this place works", { timeout: 40_000 });
+  // He is standing at his stop, not somewhere on his round.
+  const ray = await rayAt(page);
+  expect(Math.hypot((ray?.x ?? 0) - 452, (ray?.y ?? 0) - 322)).toBeLessThan(40);
 });

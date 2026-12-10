@@ -3,6 +3,7 @@ import {
   ownerVisit,
   DOWN_PAYMENT_CHOICES,
   LOAN_RATE_AT_ZERO_DOWN,
+  LOAN_TILL_SHARE,
   MARKET_PRICE,
   OWNER_LINES,
   goldLabel,
@@ -53,9 +54,12 @@ describe("the loan", () => {
 });
 
 describe("what the till pays toward it", () => {
-  it("sends a quarter of the takings to the loan and leaves the rest with the player", () => {
-    expect(splitTill(1_000, 50_000)).toEqual({ toLoan: 250, toPlayer: 750 });
-    expect(splitTill(999, 50_000)).toEqual({ toLoan: 249, toPlayer: 750 });
+  it("sends its share of the takings to the loan and leaves the rest with the player", () => {
+    const share = (takings: number) => Math.floor(takings * LOAN_TILL_SHARE);
+    expect(splitTill(1_000, 50_000)).toEqual({ toLoan: share(1_000), toPlayer: 1_000 - share(1_000) });
+    expect(splitTill(999, 50_000)).toEqual({ toLoan: share(999), toPlayer: 999 - share(999) });
+    expect(LOAN_TILL_SHARE).toBeGreaterThan(0);
+    expect(LOAN_TILL_SHARE).toBeLessThan(1);
   });
 
   it("never pays more than is owed, and pays nothing once it is cleared", () => {

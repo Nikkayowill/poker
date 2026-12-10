@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { applicantsFor, hiringFee } from "@/lib/stackacres/grocery-crew";
 import { groceryRates, readTill } from "@/lib/stackacres/grocery-economy";
 import { GROCERY_ITEMS, isPlacedItem, layoutCapacity } from "@/lib/stackacres/grocery-layout";
-import { MARKET_PRICE, loanTerms } from "@/lib/stackacres/market-deal";
+import { LOAN_TILL_SHARE, MARKET_PRICE, loanTerms } from "@/lib/stackacres/market-deal";
 import { STARTING_CREW, storePerson } from "@/lib/stackacres-td/store-cast";
 import type { Job } from "@/lib/stackacres-td/work-board";
 import { adjustGold, ensureProfile } from "./profile-store";
@@ -297,14 +297,14 @@ describe("paying the Market's loan", () => {
     return { token, id: profile.id };
   }
 
-  it("keeps a quarter of the takings for the loan and pays the player the rest", async () => {
+  it("keeps its share of the takings for the loan and pays the player the rest", async () => {
     const { token } = await onLoan(0);
     const rates = (await readStackAcres(token, T0)).grocery!.rates;
     const takings = Math.floor((rates.takingsPerHour - rates.wagesPerHour) * 3);
     const before = await goldOf(token);
     const result = await collectStackAcresGroceryTill(token, at(3));
-    expect(result.groceryToLoan).toBe(Math.floor(takings * 0.25));
-    expect(result.groceryPaid).toBe(takings - Math.floor(takings * 0.25));
+    expect(result.groceryToLoan).toBe(Math.floor(takings * LOAN_TILL_SHARE));
+    expect(result.groceryPaid).toBe(takings - Math.floor(takings * LOAN_TILL_SHARE));
     expect(await goldOf(token)).toBe(before + (result.groceryPaid ?? 0));
     expect(result.grocery?.loanOwed).toBe(125_000 - (result.groceryToLoan ?? 0));
   });

@@ -22,10 +22,13 @@ import type { Job } from "@/lib/stackacres-td/work-board";
 import { hourlyWage, workRate } from "./grocery-crew";
 import type { GroceryCapacity } from "./grocery-layout";
 
-// A first pass for the economy tuning to revisit (docs/stackacres-second-map-direction.md).
+// Tuned 2026-12-07 against the Market's 100,000 Gold price (./market-deal.ts), with the till collected once a
+// day. At 6 a thing the starting crew nets about 150 an hour (27 days to earn the price back), and the best
+// crew this floor can hold about 340 (12 days). The floor caps sales near 80 an hour, so a bigger income needs
+// a bigger shop, not just more staff.
 export const GROCERY_ECONOMY = {
   /** What the store keeps from each thing sold, in Gold. */
-  goldPerItem: 4,
+  goldPerItem: 6,
   /** Things an hour shoppers come in wanting, for each square of shelf they browse from. */
   shelfDemandPerSpot: 0.6,
   /** And for each square of produce on the market tables. */

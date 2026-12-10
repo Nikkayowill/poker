@@ -391,8 +391,9 @@ development-only until the purchase story is built, and a daily Help Wanted boar
   produce tables hold, more with decor (appeal, up to +50%); produce clerks and stockers get it to them; cashiers
   ring it up; whichever runs out first caps the sales, and a shop that lets people down gets fewer of them. The
   simulation (`worksite.ts`) is the picture of that, and the model was checked against it for which hire helps
-  most. First-pass numbers: 4 Gold kept per thing sold, the starting crew of four nets about 81 Gold an hour, the
-  full crew of nine about 197.
+  most. Tuned 2026-12-07 against the Market's 100,000 Gold price: 6 Gold kept per thing sold, the starting crew of four nets
+  about 150 Gold an hour (27 days of daily collecting to earn the price back), the best crew the starting floor can hold
+  about 340 (12 days). While a loan is owed, half of each till goes to it.
 - *Where Gold leaves:* wages, taken off the takings when the till is emptied, never from the wallet and never below
   nothing (Land Maintenance's shape). A hiring fee (20 hours of the person's wage) and the price of a fixture or piece
   of decor, paid from the wallet first and refunded once if the change can't be written.

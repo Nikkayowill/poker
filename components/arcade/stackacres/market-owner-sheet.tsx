@@ -10,6 +10,7 @@ import {
   OWNER_LINES,
   goldLabel,
   loanTerms,
+  tillShareLabel,
 } from "@/lib/stackacres/market-deal";
 import { useModalDismiss } from "@/components/use-modal-dismiss";
 import { StaffPortrait } from "./grocery-art";
@@ -132,7 +133,7 @@ export function MarketOwnerSheet({
                   );
                 })}
               </ul>
-              <p className="sa-grocery-note">A quarter of what each till pays out goes to the loan. The rest is yours, and you can pay it down any time.</p>
+              <p className="sa-grocery-note">{tillShareLabel()} of what each till pays out goes to the loan. The rest is yours, and you can pay it down any time.</p>
               <button type="button" className="sa-market-owner-back" onClick={() => go("price", OWNER_LINES.price)}>
                 Back
               </button>

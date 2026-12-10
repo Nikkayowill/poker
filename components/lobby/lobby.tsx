@@ -418,7 +418,7 @@ export function Lobby({
               prefetch={false}
             >
               <span className="hub-tile-body">
-                <StackAcresLogo className="hub-tile-stackacres-logo" />
+                <StackAcresLogo variant="title" className="hub-tile-stackacres-logo" />
                 <small>Raise crops and livestock, sell what they make</small>
               </span>
             </Link>
@@ -432,8 +432,8 @@ export function Lobby({
                 prefetch={false}
               >
                 <span className="hub-tile-body">
-                  <StackAcresLogo className="hub-tile-stackacres-logo" />
-                  <small className="hub-tile-soon">Premium</small>
+                  <StackAcresLogo variant="title" className="hub-tile-stackacres-logo" />
+                  <small className="hub-tile-soon">Paid game</small>
                 </span>
               </Link>
             )

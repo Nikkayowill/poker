@@ -2080,7 +2080,7 @@ button:disabled { cursor: wait; opacity: .62; }
   --tile-tint: rgba(255,255,255,.02);
   image-rendering: pixelated;
 }
-.hub-tile-stackacres-logo { width: 186px; max-width: 100%; height: auto; margin-bottom: 1px; image-rendering: pixelated; }
+.hub-tile-stackacres-logo { width: 200px; max-width: 100%; height: auto; margin-bottom: 1px; }
 .hub-tile-strike-logo { width: 150px; max-width: 100%; height: auto; margin-bottom: 1px; }
 /* Same 10px kicker voice the hero's category line uses (.hub-tile-kicker),
    standing in for the blurb on a tile nobody can open yet. */

@@ -27,9 +27,9 @@ const STRIKE_ART = "/stackstrike/card.png";
  * The figure is a current seat-art plate, the same art the racetrack table
  * draws, not a separate asset.
  *
- * StackAcres is on the row for everyone, badged as a premium expansion. A
- * player with stackacresAccess (granted from the admin dashboard) gets the
- * link, everyone else gets the info modal, since there is no checkout yet.
+ * StackAcres is on the row for everyone, badged "Paid game" until it is owned.
+ * Both states link to the same door, which sells it to anyone who does not
+ * have stackacresAccess yet.
  * prefetch={false} because the row is on screen on mount and a default link
  * would prefetch the heaviest route.
  *
@@ -83,9 +83,9 @@ export function PlayRail({
             onClick={tapSound}
             prefetch={false}
           >
-            <span className="mshell-premium-badge">Premium</span>
+            <span className="mshell-premium-badge">Owned</span>
             <StackAcresLogo variant="badge" className="mshell-play-art" alt="" />
-            <strong>StackAcres</strong>
+            <strong><StackAcresLogo variant="title" className="mshell-play-wordmark" alt="StackAcres" /></strong>
             <small>Raise crops and livestock</small>
           </Link>
         ) : (
@@ -98,9 +98,9 @@ export function PlayRail({
             onClick={tapSound}
             prefetch={false}
           >
-            <span className="mshell-premium-badge">Premium</span>
+            <span className="mshell-premium-badge">Paid game</span>
             <StackAcresLogo variant="badge" className="mshell-play-art" alt="" />
-            <strong>StackAcres</strong>
+            <strong><StackAcresLogo variant="title" className="mshell-play-wordmark" alt="StackAcres" /></strong>
             <small>Raise crops and livestock</small>
           </Link>
         )}

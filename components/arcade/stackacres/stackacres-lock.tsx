@@ -11,17 +11,11 @@ import { formatStackAcresPrice, type StackAcresOffer } from "./stackacres-offer"
  * A server component, unlike the code prompt it replaces -- nothing here
  * submits anything, and the moment access is granted a plain refresh is what
  * re-decides.
- *
- * It does show the visitor their own player id. That is the string the
- * dashboard's search box matches, so it is the one useful thing this screen
- * can hand someone who has to go and ask.
  */
 export function StackAcresLock({
-  playerId,
   offer,
   registered,
 }: {
-  playerId: string | null;
   /** The purchase on sale, or null when it is not set up (the card then only asks for access). */
   offer: StackAcresOffer | null;
   registered: boolean;
@@ -55,40 +49,18 @@ export function StackAcresLock({
           </div>
           {offer ? (
             <>
-              <span className="sa-gate-tag">Paid game</span>
-              <p className="sa-gate-lede">A farm of crops and livestock, yours to build.</p>
               <div className="sa-gate-price">
                 <strong>{formatStackAcresPrice(offer)}</strong>
                 <span>One-time purchase</span>
               </div>
-              <div className="sa-gate-pitch">
-                <h2>No microtransactions. Ever.</h2>
-                <p>
-                  Many farming games sell you shortcuts, like cutting grow times in half.
-                  StackAcres does not. You pay once and the whole game is yours.
-                </p>
-                <ul>
-                  <li>No timers to pay your way past</li>
-                  <li>No boosts or gem packs</li>
-                  <li>No subscription</li>
-                </ul>
-                <p className="sa-gate-fine">
-                  I will not upsell your account. If the price ever goes up, it is for new buyers, not you.
-                </p>
-              </div>
+              <p className="sa-gate-lede">
+                Pay once and the whole game is yours. No microtransactions, no timers to pay
+                past, no upsells.
+              </p>
               <StackAcresBuy offer={offer} registered={registered} />
             </>
           ) : (
-            <p>
-              A farm of crops and livestock. It is still being built, so it opens one player at a
-              time — ask for access and it will be here waiting.
-            </p>
-          )}
-          {playerId && (
-            <p className="sa-gate-id">
-              Your player ID
-              <code>{playerId}</code>
-            </p>
+            <p>StackAcres is not open yet. Ask for access and it will be waiting.</p>
           )}
         </div>
       </div>

@@ -52,7 +52,6 @@ export default async function StackAcresVisitPage({
         <StackAcresVisitDynamic profileId={profileId} />
       ) : (
         <StackAcresLock
-          playerId={profile?.id ?? null}
           offer={offer}
           registered={profile?.isRegistered ?? false}
         />

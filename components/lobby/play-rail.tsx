@@ -84,8 +84,7 @@ export function PlayRail({
             prefetch={false}
           >
             <span className="mshell-premium-badge">Owned</span>
-            <StackAcresLogo variant="badge" className="mshell-play-art" alt="" />
-            <strong><StackAcresLogo variant="title" className="mshell-play-wordmark" alt="StackAcres" /></strong>
+            <strong><StackAcresLogo variant="title" className="mshell-play-wordmark mshell-play-wordmark-acres" alt="StackAcres" /></strong>
             <small>Raise crops and livestock</small>
           </Link>
         ) : (
@@ -99,8 +98,7 @@ export function PlayRail({
             prefetch={false}
           >
             <span className="mshell-premium-badge">Paid game</span>
-            <StackAcresLogo variant="badge" className="mshell-play-art" alt="" />
-            <strong><StackAcresLogo variant="title" className="mshell-play-wordmark" alt="StackAcres" /></strong>
+            <strong><StackAcresLogo variant="title" className="mshell-play-wordmark mshell-play-wordmark-acres" alt="StackAcres" /></strong>
             <small>Raise crops and livestock</small>
           </Link>
         )}

@@ -15,6 +15,9 @@ const ART = {
   // Smooth, not pixel art: fat rounded letters set the way StackDead's wordmark
   // is, drawn by art/stackacres-td/brand/wordmark-smooth.mjs. Do not pixelate it.
   title: { src: "/brand/stackacres/title.webp", width: 431, height: 76 },
+  // The Play card icon: an ear of corn in its husk, drawn by emblem.mjs.
+  // Smooth like the title, so it is not pixelated either.
+  emblem: { src: "/brand/stackacres/emblem.webp", width: 256, height: 256 },
 } as const;
 
 export type StackAcresLogoVariant = keyof typeof ART;

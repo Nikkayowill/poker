@@ -374,8 +374,6 @@
   /* Smooth artwork, not pixel art, so it is not drawn with hard edges. */
   .mshell-play-art-soft { image-rendering: auto; }
   .mshell-play-wordmark { display: block; width: min(100%, 98px); height: auto; }
-  /* No emblem above it, so the wordmark takes the card's empty top and runs larger. */
-  .mshell-play-wordmark-acres { width: 100%; margin-top: auto; margin-bottom: 4px; }
   /* Coming soon: not a link, so a tap does nothing and the card does not press. */
   .mshell-play-soon { pointer-events: none; cursor: default; }
   .mshell-play-mid strong,

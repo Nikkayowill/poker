@@ -98,6 +98,16 @@ import {
   type Sprinkler,
 } from "@/lib/stackacres/sprinklers";
 import {
+  PATH_FULL,
+  PATH_IN_THE_WAY,
+  PATH_NEEDS_STONE,
+  PATH_NOT_HERE,
+  isPathableMapTile,
+  type PathPiece,
+} from "@/lib/stackacres/cobblestone";
+import { farFieldPathKeys } from "@/lib/stackacres/cobblestone";
+import { listStackAcresPaths, placeStackAcresPath as placePathRow, removeStackAcresPath as removePathRow } from "./stackacres-path-store";
+import {
   listStackAcresSprinklers,
   placeStackAcresSprinkler as placeSprinklerRow,
   removeStackAcresSprinkler as removeSprinklerRow,
@@ -812,6 +822,8 @@ export interface StackAcresView {
   /** The sprinklers this farm has put up (lib/stackacres/sprinklers.ts). A crop one
    *  waters is already reflected in `units` (its `isWatered`/`state`), not re-derived here. */
   sprinklers: Sprinkler[];
+  /** The cobblestone path pieces this farm has laid (lib/stackacres/cobblestone.ts), on map squares of the shared plane. */
+  paths: PathPiece[];
   /** This profile's soil beds on the Crop Fields' own lattice
    *  (lib/stackacres/soil.ts) -- every one of it, since the free starter
    *  grant was removed (see that file's own "starter kit" section). */
@@ -1162,7 +1174,7 @@ async function view(profile: PlayerProfile, now: Date, placeholderRevision = 0):
   // called a second time here, or every live-Supabase view() pays for a
   // real, wasted extra round trip whose result nothing reads.
   // Equipment, sprinklers and skills are read on their own too: their tables are newer than the batch RPC.
-  const [batch, stoneNodeRows, fallback, equipment, storedHand, sprinklers, skills] = await Promise.all([
+  const [batch, stoneNodeRows, fallback, equipment, storedHand, sprinklers, skills, paths] = await Promise.all([
     supabase ? readStackAcresBatch(profile.id, day) : Promise.resolve(null),
     readAllStoneNodes(now),
     supabase
@@ -1217,6 +1229,7 @@ async function view(profile: PlayerProfile, now: Date, placeholderRevision = 0):
     readStackAcresHiredHand(profile.id),
     listStackAcresSprinklers(profile.id),
     readStackAcresSkillXp(profile.id),
+    listStackAcresPaths(profile.id),
   ]);
 
   let rows: StoredStackAcresUnit[];
@@ -1440,6 +1453,7 @@ async function view(profile: PlayerProfile, now: Date, placeholderRevision = 0):
     greenhouse,
     cropFieldsUnlocked,
     sprinklers,
+    paths,
     soilTiles: mergedSoilTiles(soilTiles),
     seedStock,
     friendship,
@@ -1779,6 +1793,7 @@ const VIEW_KEYS: ReadonlySet<string> = new Set(
     greenhouse: true,
     cropFieldsUnlocked: true,
     sprinklers: true,
+    paths: true,
     soilTiles: true,
     seedStock: true,
     friendship: true,
@@ -4359,11 +4374,12 @@ export async function placeStackAcresFencePiece(
   const ty = Math.trunc(input.ty);
   if (!isFenceableMapTile(tx, ty)) throw new StackAcresRequestError(FENCE_NOT_HERE, 400);
   // The square is checked against four things; they are read together, then judged in this order.
-  const [ownership, greenhouse, beds, sprinklers] = await Promise.all([
+  const [ownership, greenhouse, beds, sprinklers, paths] = await Promise.all([
     requireOwnedGround(profile.id, [{ mx: tx, my: ty }], now).then(() => null, (error: unknown) => error),
     readStackAcresGreenhouse(profile.id),
     listStackAcresSoilTiles(profile.id),
     listStackAcresSprinklers(profile.id),
+    listStackAcresPaths(profile.id),
   ]);
   if (ownership) throw ownership;
   if (greenhouseCovers(greenhouse, tx, ty)) {
@@ -4375,6 +4391,9 @@ export async function placeStackAcresFencePiece(
   }
   if (sprinklers.some((sprinkler) => sprinkler.tx === sx && sprinkler.ty === sy)) {
     throw new StackAcresRequestError("There's a sprinkler there.", 409, { round: await snapshots(profile.id, now) });
+  }
+  if (paths.some((piece) => piece.tx === tx && piece.ty === ty)) {
+    throw new StackAcresRequestError(PATH_IN_THE_WAY, 409, { round: await snapshots(profile.id, now) });
   }
   const outcome = await placeFenceRow(profile.id, tx, ty);
   if (outcome === "short") throw new StackAcresRequestError(FENCE_NEEDS_WOOD, 400, { round: await snapshots(profile.id, now) });
@@ -4580,6 +4599,12 @@ export async function moveStackAcresGuardDog(
   return view(profile, now);
 }
 
+/** The Far Field squares a building may not cover: where a bed is dug or a path is laid. */
+async function occupiedFarFieldKeys(profileId: string): Promise<Set<string>> {
+  const [soil, paths] = await Promise.all([listStackAcresSoilTiles(profileId), listStackAcresPaths(profileId)]);
+  return new Set([...farFieldBedKeys(soil), ...farFieldPathKeys(paths)]);
+}
+
 /** Why a Far Field spot is refused, in the same words the build bar shows. */
 type EmpireRefusal = { status: 404 | 409; message: string };
 
@@ -4598,7 +4623,7 @@ async function placeEmpireBuildingChecked(
   for (let attempt = 0; attempt < 4; attempt++) {
     const owned = await listEmpireBuildings(profileId);
     if (id !== null && !owned.some((b) => b.id === id)) return { status: 404, message: "That building isn't yours." };
-    const beds = farFieldBedKeys(await listStackAcresSoilTiles(profileId));
+    const beds = await occupiedFarFieldKeys(profileId);
     const problem = placementProblem(kind, tx, ty, owned.filter(isPlaced), id, [], beds);
     if (problem) return { status: 409, message: PLACEMENT_MESSAGES[problem] };
     const outcome = await placeEmpireBuildingRow(profileId, id, kind, tx, ty, layoutFingerprint(owned));
@@ -4630,7 +4655,7 @@ export async function buyEmpireBuilding(
   const ty = Math.trunc(input.ty);
   // Refused up front when the spot is plainly wrong, so nothing is spent for it.
   const before = await listEmpireBuildings(profile.id);
-  const beds = farFieldBedKeys(await listStackAcresSoilTiles(profile.id));
+  const beds = await occupiedFarFieldKeys(profile.id);
   const problem = placementProblem(kind, tx, ty, before.filter(isPlaced), null, [], beds);
   if (problem) throw new StackAcresRequestError(PLACEMENT_MESSAGES[problem], 409, { round: await snapshots(profile.id, now) });
 
@@ -7136,7 +7161,14 @@ export async function placeStackAcresSprinklerPiece(
   if (!isSprinklerSoilTile(tx, ty)) throw new StackAcresRequestError(SPRINKLER_NOT_HERE, 400);
   const { mx, my } = soilToMapTile(tx, ty);
   await requireOwnedGround(profile.id, [{ mx, my }], now);
-  const [beds, fences] = await Promise.all([listStackAcresSoilTiles(profile.id), listStackAcresFences(profile.id)]);
+  const [beds, fences, paths] = await Promise.all([
+    listStackAcresSoilTiles(profile.id),
+    listStackAcresFences(profile.id),
+    listStackAcresPaths(profile.id),
+  ]);
+  if (paths.some((piece) => piece.tx === mx && piece.ty === my)) {
+    throw new StackAcresRequestError(PATH_IN_THE_WAY, 409, { round: await snapshots(profile.id, now) });
+  }
   const memoryTaken =
     beds.some((bed) => bed.tx === tx && bed.ty === ty) || fences.some((piece) => piece.tx === mx && piece.ty === my);
   const outcome = await placeSprinklerRow(profile.id, tx, ty, kind, memoryTaken);
@@ -7164,6 +7196,61 @@ export async function removeStackAcresSprinklerPiece(
   ]);
   const wasWatering = irrigatedUnitIdsOf(rows, before, soilMapFor(purchasedSoil));
   if (await removeSprinklerRow(profile.id, tx, ty)) await recomputeIrrigation(profile.id, now, wasWatering);
+  return view(profile, now);
+}
+
+/**
+ * Lays one cobblestone path piece on a map square (lib/stackacres/cobblestone.ts).
+ *
+ * Open grass only, on the Homestead or the Far Field, and never on a bed, a fence piece, a sprinkler, a building
+ * or another path. The Stone leaves in the same transaction the piece goes down in (`place_homestead_path`), so
+ * there is nothing to refund. No Gold moves.
+ */
+export async function placeStackAcresPathPiece(
+  token: string,
+  input: { tx: number; ty: number },
+  now = new Date(),
+): Promise<StackAcresView> {
+  const profile = await ensureProfile(token);
+  const tx = Math.trunc(input.tx);
+  const ty = Math.trunc(input.ty);
+  if (!isPathableMapTile(tx, ty)) throw new StackAcresRequestError(PATH_NOT_HERE, 400);
+  await requireOwnedGround(profile.id, [{ mx: tx, my: ty }], now);
+  const [greenhouse, beds, fences, sprinklers, buildings] = await Promise.all([
+    readStackAcresGreenhouse(profile.id),
+    listStackAcresSoilTiles(profile.id),
+    listStackAcresFences(profile.id),
+    listStackAcresSprinklers(profile.id),
+    listEmpireBuildings(profile.id),
+  ]);
+  if (greenhouseCovers(greenhouse, tx, ty)) {
+    throw new StackAcresRequestError(GREENHOUSE_IN_THE_WAY, 409, { round: await snapshots(profile.id, now) });
+  }
+  const { tx: sx, ty: sy } = mapToSoilTile(tx, ty);
+  const farX = tx - FAR_FIELD_MAP_X;
+  const underBuilding = buildings
+    .filter(isPlaced)
+    .some((building) => buildingTiles(building.kind, building.tx, building.ty).some((t) => t.tx === farX && t.ty === ty));
+  if (underBuilding) throw new StackAcresRequestError("A building is in the way.", 409, { round: await snapshots(profile.id, now) });
+  const memoryTaken =
+    beds.some((bed) => bed.tx === sx && bed.ty === sy) ||
+    sprinklers.some((sprinkler) => sprinkler.tx === sx && sprinkler.ty === sy) ||
+    fences.some((piece) => piece.tx === tx && piece.ty === ty);
+  const outcome = await placePathRow(profile.id, tx, ty, memoryTaken);
+  if (outcome === "short") throw new StackAcresRequestError(PATH_NEEDS_STONE, 400, { round: await snapshots(profile.id, now) });
+  if (outcome === "full") throw new StackAcresRequestError(PATH_FULL, 409, { round: await snapshots(profile.id, now) });
+  if (outcome === "taken") throw new StackAcresRequestError("Something is already there.", 409, { round: await snapshots(profile.id, now) });
+  return view(profile, now);
+}
+
+/** Picks one path piece up and gives its Stone back, in one transaction (`remove_homestead_path`). */
+export async function removeStackAcresPathPiece(
+  token: string,
+  input: { tx: number; ty: number },
+  now = new Date(),
+): Promise<StackAcresView> {
+  const profile = await ensureProfile(token);
+  await removePathRow(profile.id, Math.trunc(input.tx), Math.trunc(input.ty));
   return view(profile, now);
 }
 
@@ -7267,19 +7354,23 @@ interface GroundFacts {
   cleared: ReturnType<typeof clearedObstacleIds>;
   /** Far Field squares a building stands on, as plane map-tile keys like the fences'. */
   farBuildings: ReadonlySet<string>;
+  /** Squares with a cobblestone path laid, as map-tile keys. */
+  paths: ReadonlySet<string>;
 }
 
 /** The six reads a bed's square is checked against, together: one wait, not six. */
 async function readGroundFacts(profileId: string): Promise<GroundFacts> {
-  const [fences, sprinklers, acres, greenhouse, obstacleStates, farBuildings] = await Promise.all([
+  const [fences, sprinklers, acres, greenhouse, obstacleStates, farBuildings, paths] = await Promise.all([
     listStackAcresFences(profileId),
     listStackAcresSprinklers(profileId),
     listStackAcresAcres(profileId),
     readStackAcresGreenhouse(profileId),
     listStackAcresLandObstacleStates(profileId),
     listEmpireBuildings(profileId),
+    listStackAcresPaths(profileId),
   ]);
   return {
+    paths: new Set(paths.map((piece) => `${piece.tx},${piece.ty}`)),
     fences: new Set(fences.map((piece) => `${piece.tx},${piece.ty}`)),
     sprinklers: new Set(sprinklers.map((sprinkler) => `${sprinkler.tx},${sprinkler.ty}`)),
     ownedAcres: new Set(acres.map((entry) => entry.id)),
@@ -7299,6 +7390,7 @@ function groundProblem(facts: GroundFacts, tx: number, ty: number): { message: s
   const { mx, my } = soilToMapTile(tx, ty);
   if (facts.fences.has(`${mx},${my}`)) return { message: FENCE_IN_THE_WAY, status: 409 };
   if (facts.sprinklers.has(`${tx},${ty}`)) return { message: "A sprinkler is in the way.", status: 409 };
+  if (facts.paths.has(`${mx},${my}`)) return { message: PATH_IN_THE_WAY, status: 409 };
   if (facts.farBuildings.has(`${mx},${my}`)) return { message: "A building is in the way.", status: 409 };
   const gate = acreGate(mx, my, facts.ownedAcres);
   if (!gate.ok) return { message: acreGateMessage(gate), status: gate.reason === "treeline" ? 400 : 409 };

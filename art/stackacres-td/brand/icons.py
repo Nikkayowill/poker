@@ -220,7 +220,15 @@ def sprinkler(stone=False):
     for x, y in ((7, 7), (8, 7), (7, 8), (8, 8)): cv.px(x, y, 'blue2')
     cv.px(7, 7, 'bluehi')
     return cv
-TOOLS={'bag':bag,'hand':glove,'hoe':hoe,'can':can,'pouch':pouch,'fence':fence,'egg':egg,'sack':sack,'build':build}
+def cobble(d):
+    # three rows of rounded grey stones, the bag's Cobblestone slot
+    rows=[(2,[(1,6),(7,11),(12,14)]),(6,[(1,3),(4,9),(10,14)]),(10,[(1,5),(6,10),(11,14)])]
+    for y,stones in rows:
+        for x0,x1 in stones:
+            d.rectangle([x0,y,x1,y+3],fill=C('steel'))
+            d.line([(x0,y),(x1,y)],fill=C('white')); d.line([(x0,y),(x0,y+3)],fill=C('white'))
+            d.line([(x0,y+3),(x1,y+3)],fill=C('steel3')); d.line([(x1,y),(x1,y+3)],fill=C('steel2'))
+TOOLS={'cobble':cobble,'bag':bag,'hand':glove,'hoe':hoe,'can':can,'pouch':pouch,'fence':fence,'egg':egg,'sack':sack,'build':build}
 def coin():
     c=Canvas(12,12); yy,xx=np.mgrid[0:12,0:12]; r=np.hypot(xx+0.5-6,yy+0.5-6)
     face=r<=5.6; c.put(face,'gold')

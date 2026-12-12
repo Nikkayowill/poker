@@ -233,7 +233,7 @@ describe("beds on the Far Field", () => {
     const [under] = buildingTiles("barn", at.tx, at.ty);
     await placeStackAcresSoilTile(token, bedAt(under.tx, under.ty), T0);
     const before = await purse(token, id);
-    await expect(buyEmpireBuilding(token, { kind: "barn", ...at }, T0)).rejects.toThrow("Clear the beds there first.");
+    await expect(buyEmpireBuilding(token, { kind: "barn", ...at }, T0)).rejects.toThrow("Clear the beds and paths there first.");
     // Refused up front: nothing was taken.
     expect(await purse(token, id)).toEqual(before);
   });

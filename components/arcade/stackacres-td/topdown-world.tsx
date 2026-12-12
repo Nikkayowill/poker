@@ -85,6 +85,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
     landObstacles,
     fences,
     sprinklers,
+    paths,
     hoeChargeable,
     workPreview,
     guardDogs,
@@ -139,6 +140,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
     landObstacles,
     fences,
     sprinklers,
+    paths,
     guardDogs,
     empireBuildings,
     buildMode,
@@ -156,6 +158,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
       landObstacles,
       fences,
       sprinklers,
+      paths,
       guardDogs,
       empireBuildings,
       buildMode,
@@ -265,6 +268,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
       scene.setLandObstacles(now.landObstacles);
       scene.setFences(now.fences);
       scene.setSprinklers(now.sprinklers);
+      scene.setPaths(now.paths);
       scene.setChargeable(p().hoeChargeable);
       scene.setGuardDogs(now.guardDogs);
       scene.setEmpireBuildings(now.empireBuildings);
@@ -499,6 +503,10 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
   useEffect(() => {
     sceneRef.current?.setSprinklers(sprinklers);
   }, [sprinklers]);
+
+  useEffect(() => {
+    sceneRef.current?.setPaths(paths);
+  }, [paths]);
 
   useEffect(() => {
     sceneRef.current?.setChargeable(hoeChargeable);

@@ -222,6 +222,7 @@ export function StackAcresVisit({ profileId }: { profileId: string }) {
               landObstacles={showcase.world.landObstacles}
               fences={showcase.world.fences}
               sprinklers={showcase.world.sprinklers}
+              paths={showcase.world.paths}
               guardDogs={showcase.world.guardDogs}
               empireBuildings={showcase.world.empireBuildings}
               grocery={showcase.world.grocery}

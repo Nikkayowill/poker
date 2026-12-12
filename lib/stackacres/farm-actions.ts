@@ -160,6 +160,9 @@ export type Action =
   // Sprinklers (./sprinklers.ts), by soil square. Wood and Stone only, both ways; no Gold.
   | { action: "place-sprinkler"; tx: number; ty: number; kind: SprinklerKind }
   | { action: "remove-sprinkler"; tx: number; ty: number }
+  // Cobblestone path pieces (./cobblestone.ts), by map square. Stone only, both ways; no Gold.
+  | { action: "place-path"; tx: number; ty: number }
+  | { action: "remove-path"; tx: number; ty: number }
   // Sheep and cattle stand where the player sets them (./herd.ts), by Homestead
   // map square. Neither spends or refunds anything.
   | { action: "place-animal"; unitId: string; tx: number; ty: number }

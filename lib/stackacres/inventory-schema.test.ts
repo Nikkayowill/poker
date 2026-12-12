@@ -2,6 +2,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { ALL_MACHINE_ITEM_IDS } from "./machine-items";
+import { RECIPE_IDS } from "./recipes";
 
 /**
  * Every item the code can put in `homestead_processing_inventory` has to be
@@ -43,5 +44,20 @@ describe("homestead_processing_inventory item check", () => {
     const { items } = latestAllowedItems();
     expect(items.has("wood")).toBe(true);
     expect(items.has("stone")).toBe(true);
+  });
+});
+
+describe("homestead_machines recipe_id check", () => {
+  it("names every recipe, so a running machine can hold it", () => {
+    const dir = path.join(process.cwd(), "supabase/migrations");
+    const definition = /add constraint homestead_machines_recipe_id_check\s+check\s*\(\s*recipe_id is null or recipe_id in \(([\s\S]*?)\)\s*\)/;
+    let allowed: Set<string> | null = null;
+    for (const file of readdirSync(dir).filter((name) => name.endsWith(".sql")).sort()) {
+      const match = definition.exec(readFileSync(path.join(dir, file), "utf8"));
+      if (match) allowed = new Set([...match[1].matchAll(/'([a-z0-9_]+)'/g)].map((m) => m[1]));
+    }
+    expect(allowed).not.toBeNull();
+    const missing = RECIPE_IDS.filter((id) => !allowed?.has(id));
+    expect(missing).toEqual([]);
   });
 });

@@ -188,7 +188,7 @@ import {
   WHEAT_YIELD_QUANTITY,
 } from "@/lib/stackacres/wheat-plot";
 import { MACHINE_CAP, MACHINE_CATALOGUE, MACHINE_KINDS, isRetiredMachine } from "@/lib/stackacres/machines";
-import { MAX_RUN_BATCHES, RECIPE_CATALOGUE } from "@/lib/stackacres/recipes";
+import { MAX_INSTANT_BATCHES, MAX_RUN_BATCHES, RECIPE_CATALOGUE } from "@/lib/stackacres/recipes";
 import {
   HIDDEN_ZONES,
   STACKACRES_DICE_BOOST_ARMED_KEY,
@@ -3734,11 +3734,56 @@ describe("recipes", () => {
       expect(view.machines[0].status).toBe("idle");
     });
 
-    it("bounds a run and keeps an instant recipe to one batch", async () => {
+    it("bounds a run, and holds an instant recipe and a queued one to their own caps", async () => {
       const { id } = await funded();
       await expect(processRecipe(id, "flour", T0, 0)).rejects.toBeInstanceOf(StackAcresRequestError);
       await expect(processRecipe(id, "flour", T0, MAX_RUN_BATCHES + 1)).rejects.toBeInstanceOf(StackAcresRequestError);
-      await expect(processRecipe(id, "cheese", T0, 2)).rejects.toBeInstanceOf(StackAcresRequestError);
+      await expect(processRecipe(id, "cheese", T0, MAX_INSTANT_BATCHES + 1)).rejects.toBeInstanceOf(StackAcresRequestError);
+    });
+
+    it("makes a stack of an instant recipe in one step: every input leaves once and the whole stack arrives", async () => {
+      const { token, id } = await funded();
+      await placeStackAcresMachine(token, "dairy", T0);
+      await adjustStackAcresInventory(id, "milk", 13);
+      const gold = await balance(token);
+
+      const result = await processRecipe(id, "cheese", T0, 4);
+
+      expect(result.produced).toEqual({ item: "cheese", quantity: 4 });
+      expect(result.readyAt).toBeNull();
+      const view = await readStackAcres(token, T0);
+      expect(view.inventory.milk).toBe(1);
+      expect(view.inventory.cheese).toBe(4);
+      expect(view.machines[0].status).toBe("idle");
+      expect(await balance(token)).toBe(gold);
+    });
+
+    it("makes a stack of a multi-input instant recipe, and a short stack changes nothing", async () => {
+      const { token, id } = await funded();
+      await placeStackAcresMachine(token, "counter", T0);
+      await adjustStackAcresInventory(id, "cabbage", 6);
+      await adjustStackAcresInventory(id, "carrot", 3);
+
+      await expect(processRecipe(id, "coleslaw", T0, 4)).rejects.toBeInstanceOf(StackAcresRequestError);
+      let view = await readStackAcres(token, T0);
+      expect(view.inventory).toMatchObject({ cabbage: 6, carrot: 3 });
+      expect(view.inventory.coleslaw ?? 0).toBe(0);
+
+      const made = await processRecipe(id, "coleslaw", T0, 3);
+      expect(made.produced).toEqual({ item: "coleslaw", quantity: 3 });
+      view = await readStackAcres(token, T0);
+      expect(view.inventory).toMatchObject({ cabbage: 0, carrot: 0, coleslaw: 3 });
+    });
+
+    it("weaves a Wool Blanket from 2 Cloth at the Loom", async () => {
+      const { token, id } = await funded();
+      await placeStackAcresMachine(token, "loom", T0);
+      await adjustStackAcresInventory(id, "cloth", 5);
+
+      await processRecipe(id, "wool_blanket", T0, 2);
+
+      const view = await readStackAcres(token, T0);
+      expect(view.inventory).toMatchObject({ cloth: 1, wool_blanket: 2 });
     });
 
     it("refuses a second batch while the machine is still running the first", async () => {
@@ -3766,9 +3811,9 @@ describe("recipes", () => {
       expect(result.inventory.cheese ?? 0).toBe(0);
     });
 
-    it("bakes a Cake from 2 Eggs, 1 Milk and 1 Flour in one step, and moves no Gold", async () => {
+    it("bakes a Cake in the Oven from 2 Eggs, 1 Milk and 1 Flour: the inputs go in now and the Cake waits to be collected", async () => {
       const { token, id } = await funded();
-      await placeStackAcresMachine(token, "dairy", T0);
+      await placeStackAcresMachine(token, "oven", T0);
       await adjustStackAcresInventory(id, "eggs", 2);
       await adjustStackAcresInventory(id, "milk", 1);
       await adjustStackAcresInventory(id, "flour", 1);
@@ -3776,17 +3821,69 @@ describe("recipes", () => {
 
       const result = await processRecipe(id, "cake", T0);
 
-      expect(result.produced).toEqual({ item: "cake", quantity: 1 });
-      expect(result.readyAt).toBeNull();
-      const view = await readStackAcres(token, T0);
-      expect(view.inventory).toMatchObject({ eggs: 0, milk: 0, flour: 0, cake: 1 });
-      expect(view.machines[0].status).toBe("idle");
+      expect(result.produced).toBeNull();
+      const ms = RECIPE_CATALOGUE.cake.processingMs;
+      expect(result.readyAt).toBe(new Date(T0.getTime() + ms).toISOString());
+      const running = await readStackAcres(token, T0);
+      expect(running.inventory).toMatchObject({ eggs: 0, milk: 0, flour: 0 });
+      expect(running.inventory.cake ?? 0).toBe(0);
+      expect(running.machines[0]).toMatchObject({ status: "working", recipeId: "cake", unitsProcessing: 1 });
+
+      const early = await workStackAcres(token, new Date(T0.getTime() + ms - 1));
+      expect(early.inventory.cake ?? 0).toBe(0);
+      const done = await workStackAcres(token, new Date(T0.getTime() + ms));
+      expect(done.inventory.cake).toBe(1);
+      expect(done.machines[0].status).toBe("idle");
       expect(await balance(token)).toBe(before);
+    });
+
+    it("refuses a Cake at the Dairy now that it is baked in the Oven", async () => {
+      const { token, id } = await funded();
+      await placeStackAcresMachine(token, "dairy", T0);
+      await adjustStackAcresInventory(id, "eggs", 2);
+      await adjustStackAcresInventory(id, "milk", 1);
+      await adjustStackAcresInventory(id, "flour", 1);
+      await expect(processRecipe(id, "cake", T0)).rejects.toBeInstanceOf(StackAcresRequestError);
+    });
+
+    it("never starts the Oven from the worker pass, so flour is only spent when asked", async () => {
+      const { token, id } = await funded();
+      await placeStackAcresMachine(token, "oven", T0);
+      await adjustStackAcresInventory(id, "flour", 9);
+      const result = await workStackAcres(token, T0);
+      expect(result.work.machinesStarted).toBe(0);
+      expect(result.inventory.flour).toBe(9);
+    });
+
+    it("bakes a stack of Biscuits in one run: the wait is N batches and it pays N trays", async () => {
+      const { token, id } = await funded();
+      await placeStackAcresMachine(token, "oven", T0);
+      await adjustStackAcresInventory(id, "flour", 7);
+      await adjustStackAcresInventory(id, "eggs", 3);
+
+      await processRecipe(id, "biscuits", T0, 3);
+
+      const ms = RECIPE_CATALOGUE.biscuits.processingMs * 3;
+      const running = await readStackAcres(token, T0);
+      expect(running.inventory).toMatchObject({ flour: 1, eggs: 0 });
+      expect(running.machines[0].unitsProcessing).toBe(12);
+      const done = await workStackAcres(token, new Date(T0.getTime() + ms));
+      expect(done.inventory.biscuits).toBe(12);
+    });
+
+    it("refuses an Oven run on a running Oven and keeps the second batch's inputs", async () => {
+      const { token, id } = await funded();
+      await placeStackAcresMachine(token, "oven", T0);
+      await adjustStackAcresInventory(id, "flour", 5);
+      await processRecipe(id, "bread", T0);
+      await expect(processRecipe(id, "bread", T0)).rejects.toBeInstanceOf(StackAcresRequestError);
+      const view = await readStackAcres(token, T0);
+      expect(view.inventory.flour).toBe(4);
     });
 
     it("refuses a Cake short of any one input and changes nothing", async () => {
       const { token, id } = await funded();
-      await placeStackAcresMachine(token, "dairy", T0);
+      await placeStackAcresMachine(token, "oven", T0);
       await adjustStackAcresInventory(id, "eggs", 2);
       await adjustStackAcresInventory(id, "milk", 1);
 
@@ -4393,7 +4490,7 @@ describe("Chapter 1: the bread basket", () => {
     expect(await readStackAcresFeed(id)).toBe(feedBefore);
   });
 
-  it("builds the Oven for 500 Gold and bakes 1 Flour into 1 Bread instantly", async () => {
+  it("builds the Oven for 500 Gold and bakes 1 Flour into 1 Bread on a short timer", async () => {
     const { token, id } = await funded();
     const before = await balance(token);
     const view = await placeStackAcresMachine(token, "oven", T0);
@@ -4403,9 +4500,11 @@ describe("Chapter 1: the bread basket", () => {
 
     await adjustStackAcresInventory(id, "flour", 2);
     const baked = await processStackAcresRecipeAction(token, "bread", T0);
-    expect(baked.processed.produced).toEqual({ item: "bread", quantity: 1 });
+    expect(baked.processed.produced).toBeNull();
     expect(baked.inventory.flour).toBe(1);
-    expect(baked.inventory.bread).toBe(1);
+    expect(baked.inventory.bread ?? 0).toBe(0);
+    const done = await workStackAcres(token, new Date(T0.getTime() + RECIPE_CATALOGUE.bread.processingMs));
+    expect(done.inventory.bread).toBe(1);
   });
 
   it("refunds the Oven's Gold when the machine write fails", async () => {

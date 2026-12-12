@@ -121,8 +121,8 @@ export type Action =
   // The processing track, all from the Workshop sheet (WorkshopModal.tsx).
   // `place-machine` spends Gold; the rest move inventory only.
   | { action: "place-machine"; kind: MachineKind }
-  // One batch. Instant for a Dairy or a Loom; a Mill enqueues and `work`
-  // collects it.
+  // One or more batches. Instant for a Dairy, Loom, Stew Pot or Counter; a Mill or
+  // Oven enqueues and `work` collects it.
   | { action: "process"; recipe: RecipeId; batches?: number }
   // The Vat and the Cellar take no new batches; one sealed before that still collects.
   | { action: "collect-vat" }

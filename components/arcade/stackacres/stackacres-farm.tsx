@@ -2895,10 +2895,6 @@ export function StackAcresFarm() {
     };
   }, [builtKinds]);
   const millMachine = processing.machines.find((machine) => machine.kind === "mill") ?? null;
-  const kitchenBuilt = useCallback(
-    (kind: MachineKind) => processing.machines.some((machine) => machine.kind === kind),
-    [processing.machines],
-  );
   const onOpenCellar = useCallback(async () => {
     takeProcessingDelta();
     const result = await act({ action: "collect-cellar" });
@@ -5366,11 +5362,12 @@ export function StackAcresFarm() {
           energy={energyAt(energy, new Date(nowMs))}
           inventory={processing.inventory}
           nowMs={nowMs}
-          built={kitchenBuilt}
+          machines={processing.machines}
           goldBalance={profile ? (profile.unlimitedGold ? Infinity : profile.goldBalance) : null}
           busy={isPending}
           onBuild={onPlaceMachine}
           onMake={onProcessRecipe}
+          onCollect={onWork}
           cellar={cellar}
           onOpenCellar={onOpenCellar}
           onEat={onEat}

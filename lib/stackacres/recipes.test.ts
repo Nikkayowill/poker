@@ -1,11 +1,16 @@
 import { describe, expect, it } from "vitest";
 import {
+  MAX_INSTANT_BATCHES,
+  MAX_RUN_BATCHES,
   RECIPE_CATALOGUE,
   RECIPE_IDS,
+  batchesAvailable,
   canStartRecipe,
   isInstantRecipe,
+  maxBatchesFor,
   recipeRawGoldValue,
   recipesForMachine,
+  scaledInputs,
 } from "./recipes";
 import { CONTRACT_RUNGS } from "./contracts";
 import { MACHINE_KINDS } from "./machines";
@@ -47,18 +52,27 @@ describe("RECIPE_CATALOGUE", () => {
       }
       expect(recipesForMachine(kind).length).toBeGreaterThan(0);
     }
-    expect(recipesForMachine("dairy")).toEqual(["cheese", "cake"]);
+    expect(recipesForMachine("dairy")).toEqual(["cheese"]);
+    expect(recipesForMachine("oven")).toEqual(["cake", "bread", "biscuits", "pot_pie"]);
+    expect(recipesForMachine("counter")).toEqual(["salad", "coleslaw"]);
+    expect(recipesForMachine("loom")).toEqual(["cloth", "wool_blanket"]);
   });
 
-  it("makes the Mill queued and the Dairy and Loom instant, Cake included", () => {
-    expect(isInstantRecipe("flour")).toBe(false);
-    expect(isInstantRecipe("cheese")).toBe(true);
-    expect(isInstantRecipe("cloth")).toBe(true);
-    expect(isInstantRecipe("cake")).toBe(true);
+  it("puts the Mill and the Oven on a short clock and leaves the rest instant", () => {
+    for (const id of RECIPE_IDS) {
+      const def = RECIPE_CATALOGUE[id];
+      expect(isInstantRecipe(id), id).toBe(def.machine !== "mill" && def.machine !== "oven");
+    }
+    // A batch must be done about when the next hand is.
+    for (const id of recipesForMachine("oven")) {
+      expect(RECIPE_CATALOGUE[id].processingMs, id).toBeGreaterThanOrEqual(30_000);
+      expect(RECIPE_CATALOGUE[id].processingMs, id).toBeLessThanOrEqual(45_000);
+    }
   });
 
-  it("bakes Cake from 2 Eggs, 1 Milk and 1 Flour on the Dairy", () => {
-    expect(RECIPE_CATALOGUE.cake.machine).toBe("dairy");
+  it("bakes Cake from 2 Eggs, 1 Milk and 1 Flour on the Oven, keeping the id `cake`", () => {
+    expect(RECIPE_CATALOGUE.cake.machine).toBe("oven");
+    expect(RECIPE_CATALOGUE.cake.output.item).toBe("cake");
     expect(RECIPE_CATALOGUE.cake.inputs).toEqual([
       { item: "eggs", quantity: 2 },
       { item: "milk", quantity: 1 },
@@ -82,7 +96,54 @@ describe("canStartRecipe", () => {
   });
 });
 
+describe("batches", () => {
+  const held = (stock: Record<string, number>) => (item: string) => stock[item] ?? 0;
+
+  it("counts whole batches for an instant recipe, not just one", () => {
+    expect(batchesAvailable("cheese", held({ milk: 12 }))).toBe(4);
+    expect(batchesAvailable("cheese", held({ milk: 2 }))).toBe(0);
+    expect(batchesAvailable("coleslaw", held({ cabbage: 9, carrot: 3 }))).toBe(3);
+  });
+
+  it("is held by the scarcest input of a multi-input recipe", () => {
+    expect(batchesAvailable("cake", held({ eggs: 10, milk: 2, flour: 9 }))).toBe(2);
+    expect(batchesAvailable("pot_pie", held({ flour: 5, potato: 4, carrot: 9, onion: 9 }))).toBe(2);
+  });
+
+  it("caps an instant run and a queued run at their own limits", () => {
+    expect(maxBatchesFor("cheese")).toBe(MAX_INSTANT_BATCHES);
+    expect(maxBatchesFor("bread")).toBe(MAX_RUN_BATCHES);
+    expect(batchesAvailable("cheese", held({ milk: 3 * 500 }))).toBe(MAX_INSTANT_BATCHES);
+    expect(batchesAvailable("bread", held({ flour: 500 }))).toBe(MAX_RUN_BATCHES);
+  });
+
+  it("scales every input by the batch count", () => {
+    expect(scaledInputs("cake", 3)).toEqual([
+      { item: "eggs", quantity: 6 },
+      { item: "milk", quantity: 3 },
+      { item: "flour", quantity: 3 },
+    ]);
+  });
+
+  it("keeps a full run of the slowest Oven recipe under a quarter of an hour", () => {
+    for (const id of recipesForMachine("oven")) {
+      expect(RECIPE_CATALOGUE[id].processingMs * MAX_RUN_BATCHES).toBeLessThanOrEqual(15 * 60 * 1000);
+    }
+  });
+});
+
 describe("recipeRawGoldValue", () => {
+  it("prices the new dishes off what their inputs sell for", () => {
+    // 2 Flour at 24 and an Egg at 12, four to a tray.
+    expect(recipeRawGoldValue("biscuits")).toBe(15);
+    // A Flour at 24, 2 Potatoes at 1, a Carrot at 5 and an Onion at 2.
+    expect(recipeRawGoldValue("pot_pie")).toBe(33);
+    // 2 Cabbages at 2 and a Carrot at 5.
+    expect(recipeRawGoldValue("coleslaw")).toBe(9);
+    // 2 Cloth at 170.
+    expect(recipeRawGoldValue("wool_blanket")).toBe(340);
+  });
+
   it("sums every input's sell price per unit of output", () => {
     // 3 Wheat at 7.
     expect(recipeRawGoldValue("flour")).toBe(21);

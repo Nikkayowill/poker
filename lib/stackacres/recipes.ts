@@ -28,6 +28,19 @@
  * the point (a crop growing, an animal fattening); a conversion the player has
  * already paid for in raw materials is not that.
  *
+ * THE OVEN IS THE ONE KITCHEN MACHINE ON A CLOCK, so baking is something a
+ * player sets going and walks away from. Its timers are 30 to 45 seconds a
+ * batch, short enough to be done by the time the next hand is, and a finished
+ * run just sits in the machine until it is collected: the journal's "collect"
+ * line (./building-cues.ts) and the away report both already cover that. The
+ * worker pass never starts an Oven on its own (`AUTO_START_MACHINES` in
+ * ./machines.ts), since that would spend flour nobody asked to bake.
+ *
+ * BATCHES. Any recipe, instant or timed, can be run several batches in one
+ * action. An instant run is still one transaction (every input scaled by the
+ * batch count, one output credit); a timed run is one queue row that takes
+ * `processingMs * batches` and pays `output.quantity * batches` when collected.
+ *
  * `inputs` IS A LIST NOW, NOT ONE ITEM. Flour, Cheese and Cloth each still
  * take exactly one -- that never changes for them -- but Cake takes three
  * (eggs, milk, flour), which is the whole reason this widened from a single
@@ -57,6 +70,10 @@ export const RECIPE_IDS = [
   "stew",
   "salad",
   "cattle_feed",
+  "biscuits",
+  "pot_pie",
+  "coleslaw",
+  "wool_blanket",
 ] as const;
 export type RecipeId = (typeof RECIPE_IDS)[number];
 
@@ -108,28 +125,26 @@ export const RECIPE_CATALOGUE: Readonly<Record<RecipeId, RecipeDef>> = {
     output: { item: "cloth", quantity: 1 },
     processingMs: 0,
   },
-  // The multi-ingredient recipe: needs the Dairy's own milk plus eggs and
-  // flour, so it runs on the Dairy rather than a new machine kind -- see
-  // lib/stackacres/scope.ts's header for why the active scope this pass is
-  // exactly {hen, wheat plot, cattle}, which is exactly what Cake eats.
+  // The multi-ingredient recipe: eggs, milk and flour. It is baked, so it runs
+  // on the Oven. The recipe id stays `cake`, so stock and old orders still match.
   cake: {
     label: "Cake",
-    machine: "dairy",
+    machine: "oven",
     inputs: [
       { item: "eggs", quantity: 2 },
       { item: "milk", quantity: 1 },
       { item: "flour", quantity: 1 },
     ],
     output: { item: "cake", quantity: 1 },
-    processingMs: 0,
+    processingMs: 45 * 1000,
   },
-  // The Oven in the house kitchen. Instant, like every recipe added since Cake.
+  // The Oven in the house kitchen. Every Oven recipe takes a short while in the oven.
   bread: {
     label: "Bread",
     machine: "oven",
     inputs: [{ item: "flour", quantity: 1 }],
     output: { item: "bread", quantity: 1 },
-    processingMs: 0,
+    processingMs: 30 * 1000,
   },
   // The Stew Pot in Ray's kitchen, Chapter 2's kitchen garden. Instant.
   stew: {
@@ -165,6 +180,49 @@ export const RECIPE_CATALOGUE: Readonly<Record<RecipeId, RecipeDef>> = {
     output: { item: "cattle_feed", quantity: 4 },
     processingMs: 20 * 1000,
   },
+  // A tray of four from two flour and an egg.
+  biscuits: {
+    label: "Biscuits",
+    machine: "oven",
+    inputs: [
+      { item: "flour", quantity: 2 },
+      { item: "eggs", quantity: 1 },
+    ],
+    output: { item: "biscuits", quantity: 4 },
+    processingMs: 30 * 1000,
+  },
+  // Flour crust over the garden stew crops.
+  pot_pie: {
+    label: "Pot Pie",
+    machine: "oven",
+    inputs: [
+      { item: "flour", quantity: 1 },
+      { item: "potato", quantity: 2 },
+      { item: "carrot", quantity: 1 },
+      { item: "onion", quantity: 1 },
+    ],
+    output: { item: "pot_pie", quantity: 1 },
+    processingMs: 45 * 1000,
+  },
+  // The Kitchen Counter's second dish. Instant, like Salad.
+  coleslaw: {
+    label: "Coleslaw",
+    machine: "counter",
+    inputs: [
+      { item: "cabbage", quantity: 2 },
+      { item: "carrot", quantity: 1 },
+    ],
+    output: { item: "coleslaw", quantity: 1 },
+    processingMs: 0,
+  },
+  // Cloth woven again into a blanket. Instant, like Cloth.
+  wool_blanket: {
+    label: "Wool Blanket",
+    machine: "loom",
+    inputs: [{ item: "cloth", quantity: 2 }],
+    output: { item: "wool_blanket", quantity: 1 },
+    processingMs: 0,
+  },
 };
 
 /** What the button says while making one batch of `recipe`. */
@@ -177,6 +235,10 @@ export const RECIPE_VERB: Readonly<Record<RecipeId, string>> = {
   stew: "Cook",
   salad: "Toss",
   cattle_feed: "Grind",
+  biscuits: "Bake",
+  pot_pie: "Bake",
+  coleslaw: "Chop",
+  wool_blanket: "Weave",
 };
 
 /** Whether this recipe settles in one transaction rather than through a
@@ -189,16 +251,27 @@ export function isInstantRecipe(recipe: RecipeId): boolean {
  *  `processingMs`, so a run of N is the same wait as N single taps, only without the N taps. */
 export const MAX_RUN_BATCHES = 20;
 
-/** How many whole batches of `recipe` this inventory can feed, up to {@link MAX_RUN_BATCHES}. Zero when short.
- *  An instant recipe is always one batch at a time. */
+/** The most batches one tap may make of an instant recipe. No wait grows with it, so it is higher. */
+export const MAX_INSTANT_BATCHES = 50;
+
+/** The most batches of `recipe` one action may run. */
+export function maxBatchesFor(recipe: RecipeId): number {
+  return isInstantRecipe(recipe) ? MAX_INSTANT_BATCHES : MAX_RUN_BATCHES;
+}
+
+/** How many whole batches of `recipe` this inventory can feed, up to {@link maxBatchesFor}. Zero when short. */
 export function batchesAvailable(
   recipe: RecipeId,
   held: (item: MachineItemId) => number,
 ): number {
   const def = RECIPE_CATALOGUE[recipe];
-  if (isInstantRecipe(recipe)) return def.inputs.every((input) => held(input.item) >= input.quantity) ? 1 : 0;
   const fits = Math.min(...def.inputs.map((input) => Math.floor(held(input.item) / input.quantity)));
-  return Math.max(0, Math.min(MAX_RUN_BATCHES, fits));
+  return Math.max(0, Math.min(maxBatchesFor(recipe), fits));
+}
+
+/** `recipe`'s inputs for a run of `batches`, which is what the server debits. */
+export function scaledInputs(recipe: RecipeId, batches: number): readonly RecipeInput[] {
+  return RECIPE_CATALOGUE[recipe].inputs.map((input) => ({ item: input.item, quantity: input.quantity * batches }));
 }
 
 /** Every recipe a machine of `kind` can run, in catalogue order. Derived

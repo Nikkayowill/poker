@@ -80,13 +80,11 @@ export const NPC_STATIONS: Record<string, Station> = {
   "ivy-allotments": { area: "city", spots: [spot(500, 700, "up", "idle", 9000), spot(440, 704, "up", "idle", 9000)] },
 
   // The Town Square's shopkeepers (lib/stackacres/town-buyers.ts, seed-seller.ts). Each keeps a stall or a
-  // doorstep through the day, breaks for an hour at midday, and goes in at their own door at night, when
-  // the shop is shut. The spots are open ground in the City's own area.json.
+  // doorstep through the day (Iris and Gus break for an hour at midday), and goes in at their own door at
+  // night, when the shop is shut. The spots are open ground in the City's own area.json.
   "cora-stall": { area: "city", spots: [spot(328, 504, "up", "harvest", 4200), spot(360, 504, "down", "idle", 8000)] },
-  "cora-lunch": { area: "city", spots: [spot(296, 440, "right", "idle", 60_000)] },
   "cora-home": { area: "city", spots: [{ ...spot(408, 664, "up", "idle", 60_000), indoors: true }] },
   "hank-stall": { area: "city", spots: [spot(616, 424, "down", "idle", 9000), spot(600, 424, "right", "idle", 5000)] },
-  "hank-lunch": { area: "city", spots: [spot(392, 440, "left", "idle", 60_000)] },
   "hank-inn": { area: "city", spots: [spot(232, 376, "right", "idle", 60_000)] },
   "hank-home": { area: "city", spots: [{ ...spot(472, 184, "up", "idle", 60_000), indoors: true }] },
   "iris-store": { area: "city", spots: [spot(472, 392, "down", "idle", 9000), spot(440, 392, "right", "idle", 5000)] },
@@ -242,26 +240,22 @@ export const NPC_ROUTINES: Record<string, Routine> = {
       ],
     },
   },
-  // The Town Square. Shops open about six and shut about half past seven; whoever is not behind a stall
-  // is at their lunch or at the inn, or indoors for the night. Lunches are staggered so the square is
-  // never without a buyer.
+  // The Town Square. Cora's seed stall and Hank's stock stall are open from before six until the night, with
+  // no break in the middle, because a day is only 13 minutes long and a stall that is shut for a lunch or
+  // half the evening leaves the player with nowhere to buy seed. Iris and Gus keep their lunches.
   cora: {
     speed: 42,
     steps: [
-      { hour: 6, station: "cora-stall" },
-      { hour: 12, station: "cora-lunch" },
-      { hour: 13, station: "cora-stall" },
-      { hour: 19.5, station: "cora-home" },
+      { hour: 5.5, station: "cora-stall" },
+      { hour: 22, station: "cora-home" },
     ],
   },
   hank: {
     speed: 40,
     steps: [
-      { hour: 6.5, station: "hank-stall" },
-      { hour: 13, station: "hank-lunch" },
-      { hour: 14, station: "hank-stall" },
-      { hour: 19.5, station: "hank-inn" },
-      { hour: 22, station: "hank-home" },
+      { hour: 5.5, station: "hank-stall" },
+      { hour: 21, station: "hank-inn" },
+      { hour: 23, station: "hank-home" },
     ],
   },
   iris: {

@@ -5,17 +5,20 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import { formatStackAcresPrice, type StackAcresOffer } from "./stackacres-offer";
+import { SwipeToPay } from "./swipe-to-pay";
 
 /**
- * The buy button on the locked StackAcres page: one confirmation, then Stripe
- * Checkout. Also settles the return trip (?payment=success&session_id=...) so
- * a player lands in the farm even if the webhook is a beat behind.
+ * The buy control on the locked StackAcres page, then Stripe Checkout. Phones
+ * get a slide-to-pay track and everything else a plain button. Buying is the
+ * agreement to the Terms, and the line under the control says so.
+ *
+ * Also settles the return trip (?payment=success&session_id=...) so a player
+ * lands in the farm even if the webhook is a beat behind.
  *
  * The native shell never sells it. The stores take a cut of, and have rules
  * about, in-app sales, so the app only points at the website.
  */
 export function StackAcresBuy({ offer, registered }: { offer: StackAcresOffer; registered: boolean }) {
-  const [agreed, setAgreed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [native, setNative] = useState(false);
@@ -62,14 +65,14 @@ export function StackAcresBuy({ offer, registered }: { offer: StackAcresOffer; r
   }
 
   const buy = async () => {
-    if (!agreed || busy) return;
+    if (busy) return;
     setBusy(true);
     setError(null);
     try {
       let response = await purchase();
       if (response.status === 412) {
         const pending = ((await response.json()) as { pendingAcceptances?: string[] }).pendingAcceptances ?? [];
-        // The box below is the acceptance: it names the Terms and Privacy Policy.
+        // The line under the control is the acceptance: it names the Terms and Privacy Policy.
         await fetch("/api/legal/accept", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -93,23 +96,20 @@ export function StackAcresBuy({ offer, registered }: { offer: StackAcresOffer; r
 
   return (
     <div className="sa-gate-buy">
-      <label>
-        <input type="checkbox" checked={agreed} onChange={(event) => setAgreed(event.target.checked)} />{" "}
-        I am 18 or older, and I agree to the <Link href="/legal/terms">Terms</Link> and{" "}
-        <Link href="/legal/privacy">Privacy Policy</Link>. See the <Link href="/legal/stackacres-refunds">refund policy</Link>.
-      </label>
-      <button type="button" className="sa-cta" disabled={!agreed || busy} onClick={() => void buy()}>
+      <button type="button" className="sa-cta sa-pay-button" disabled={busy} onClick={() => void buy()}>
         {busy ? "One moment..." : `Buy StackAcres for ${price}`}
       </button>
+      <SwipeToPay label={`Swipe to pay ${price}`} busy={busy} onConfirm={() => void buy()} />
+      <p className="sa-gate-fine">
+        By buying you agree to the <Link href="/legal/terms">Terms</Link> and{" "}
+        <Link href="/legal/privacy">Privacy Policy</Link>. Changed your mind? You can ask for a full refund within
+        14 days if you have played under 2 hours. See the <Link href="/legal/stackacres-refunds">refund policy</Link>.
+      </p>
       {error && <p role="alert">{error}</p>}
     </div>
   );
 }
 
 function purchase(): Promise<Response> {
-  return fetch("/api/stripe/stackacres", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ over18: true }),
-  });
+  return fetch("/api/stripe/stackacres", { method: "POST" });
 }

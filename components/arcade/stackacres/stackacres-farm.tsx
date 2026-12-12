@@ -162,6 +162,7 @@ import { StackAcresSleepDialogue } from "./stackacres-sleep-dialogue";
 import { StackAcresFriendshipDialogue } from "./stackacres-friendship-dialogue";
 import { StackAcresSectorModal } from "./stackacres-sector-modal";
 import { StackAcresOpening } from "./stackacres-opening";
+import { useFarmPlaytime } from "./use-farm-playtime";
 import { useStackAcresOpening } from "./use-stackacres-opening";
 import { StackAcresTutorial } from "./stackacres-tutorial";
 import { useStackAcresTutorial } from "./use-stackacres-tutorial";
@@ -1412,6 +1413,7 @@ export function StackAcresFarm() {
   useOnboardingTour(profile, STACKACRES_TOUR_STEPS, farmFree && tutorial.settled && !tutorial.running);
 
   useStackAcresMusic(hasStarted, gameHourNow);
+  useFarmPlaytime();
 
   /**
    * The ambient soundscape, started by the same gesture the music is.

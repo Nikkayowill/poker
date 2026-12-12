@@ -705,6 +705,7 @@ export function AdminDashboard() {
               <th>Adjust Gold</th>
               <th>Banned</th>
               <th>StackAcres</th>
+              <th>Farm play</th>
               <th>Admin tag</th>
               <th />
               <th>Push</th>
@@ -757,6 +758,7 @@ export function AdminDashboard() {
                   </td>
                   <td>{profile.banned ? "Yes" : "No"}</td>
                   <td>{profile.stackacresAccess ? "Yes" : "No"}</td>
+                  <td>{formatPlayTime(profile.stackacresPlaySeconds ?? 0)}</td>
                   <td>{profile.adminBadge ? "Yes" : "No"}</td>
                   <td>
                     <button
@@ -837,4 +839,12 @@ export function AdminDashboard() {
       </section>
     </main>
   );
+}
+
+/** "1h 05m", or "-" for none. The refund line is 2 hours, so minutes matter. */
+function formatPlayTime(seconds: number): string {
+  if (seconds < 60) return "-";
+  const minutes = Math.floor(seconds / 60);
+  const hours = Math.floor(minutes / 60);
+  return hours > 0 ? `${hours}h ${String(minutes % 60).padStart(2, "0")}m` : `${minutes}m`;
 }

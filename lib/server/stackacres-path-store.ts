@@ -9,7 +9,7 @@ import { adminClient } from "./supabase-admin";
  * Persistence for the cobblestone paths a player lays (lib/stackacres/cobblestone.ts), in `homestead_paths`.
  *
  * The Stone moves in the same transaction as the piece: `place_homestead_path` takes it as the piece goes down
- * and `remove_homestead_path` gives it back as it comes up (20261212180000_stackacres_paths.sql). The memory
+ * and `remove_homestead_path` gives it back as it comes up (20261212214109_stackacres_paths.sql). The memory
  * branch debits first and puts it back if the placement is refused, which is safe in one process.
  */
 

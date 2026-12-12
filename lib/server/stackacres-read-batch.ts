@@ -29,7 +29,6 @@ export interface StackAcresReadBatch {
   secret_ledger: Record<string, unknown>[];
   greenhouse: Record<string, unknown> | null;
   crop_fields: Record<string, unknown> | null;
-  pipes: Record<string, unknown>[];
   soil_tiles: Record<string, unknown>[];
   soil_stock: Record<string, unknown>[];
   seed_stock: Record<string, unknown>[];

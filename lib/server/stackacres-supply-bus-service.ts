@@ -16,7 +16,6 @@ import {
   type StackAcresSupplyBusView,
   type StoredBus,
 } from "@/lib/stackacres/supply-bus";
-import { readStackAcresClockOffset } from "./stackacres-clock-store";
 import { adjustStackAcresInventory, readStackAcresInventory } from "./stackacres-store";
 import { drawBus, readRecentBuses, settleBus, writeLoaded, type BusRow } from "./stackacres-supply-bus-store";
 
@@ -121,8 +120,4 @@ export async function settleSupplyBuses(profileId: string, offset: number, now: 
     }
   }
   return { settled, gold };
-}
-
-export async function readOffset(profileId: string): Promise<number> {
-  return readStackAcresClockOffset(profileId);
 }

@@ -13,7 +13,7 @@ import {
   FENCE_RAIL_AT,
   FENCE_RAIL_T,
 } from "@/lib/stackacres/fence";
-import { STACKACRES_CELL, powerOfTwoCeil, seededRandom } from "@/lib/stackacres/world";
+import { STACKACRES_CELL, powerOfTwoCeil } from "@/lib/stackacres/world";
 import { ISO_K } from "@/lib/stackacres/iso";
 import { SOIL_TILE } from "@/lib/stackacres/soil";
 import { cropDrawnScale, type CropArt, type CropStage } from "@/lib/stackacres/crop-visuals";
@@ -21,7 +21,6 @@ import { isStackAcresCrop } from "@/lib/stackacres/catalogue";
 import {
   ART_FRAME,
   ART_SCALE,
-  GRASS_PX,
   blades,
   blob,
   bloom,
@@ -2814,140 +2813,6 @@ export function bakeTexture(scene: Phaser.Scene, name: PainterName): string {
   texture.add(ART_FRAME, 0, 0, 0, width, height);
   texture.refresh();
   return name;
-}
-
-/** The ground: one 256-unit tile that repeats seamlessly in every direction,
- *  which is what lets the whole open lawn stand on a single tile sprite
- *  rather than one baked per district or per chunk.
- *
- *  Drawn from the generated tile when the scene preloaded one, and from the
- *  code below when it did not -- the same fallback bargain `spriteBacked`
- *  makes for the animals, except that this one cannot go through it: the
- *  lawn is not a painter with a box and an anchor, it is a texture, so it
- *  is baked here by hand instead of through `bakeArt`. */
-export function bakeGrass(scene: Phaser.Scene): void {
-  const key = "grass";
-  if (scene.textures.exists(key)) return;
-  // 256 units at 4px each: a power-of-two texture, so the tiling stays exact
-  // instead of being resampled up to the next power of two.
-  const units = 256;
-  const texture = scene.textures.createCanvas(key, units * GRASS_PX, units * GRASS_PX);
-  if (!texture) return;
-  const c = texture.context;
-
-  // The generated tile REPLACES every pass below rather than sitting under
-  // them: the render already carries its own blades, dew and clover, so
-  // drawing the procedural marks over the top of it doubles the detail and
-  // reads as noise. It is drawn 1:1 in device pixels, before the unit scale
-  // goes on, because the file is authored at exactly this canvas's size.
-  // What makes it wrap at all is prep_grass.py, not the model -- see that
-  // script for why a raw render never does.
-  const tileKey = spriteLoadKey("grassTile");
-  const tile = scene.textures.exists(tileKey)
-    ? (scene.textures.get(tileKey).getSourceImage() as HTMLImageElement)
-    : null;
-  if (tile) {
-    // Drawn at its own pixel size and repeated to fill, rather than stretched
-    // to the canvas: the file is half the canvas's side, so it lands 2x2, and
-    // that is deliberate -- it is what sets the SCALE of the grass. Stretched
-    // to the full 256-unit canvas these tufts would stand about eight world
-    // units tall next to a thirty-unit tree; at half that they are about four,
-    // which is the size the drawn blades below already used. It tiles inside
-    // the canvas for the same reason the canvas tiles across the world, and
-    // it can only do either because prep_grass.py made it wrap.
-    const side = units * GRASS_PX;
-    const step = tile.width > 0 ? tile.width : side;
-    for (let x = 0; x < side; x += step) {
-      for (let y = 0; y < side; y += step) {
-        c.drawImage(tile, x, y, step, step);
-      }
-    }
-    texture.refresh();
-    return;
-  }
-
-  c.scale(GRASS_PX, GRASS_PX);
-  c.fillStyle = RAMPS.grass.top;
-  c.fillRect(0, 0, units, units);
-  const r = seededRandom(9001);
-  // Every mark is drawn nine times, once per neighbouring tile, so a mark that
-  // runs off one edge comes back on the other. Each mark's randomness has to be
-  // rolled ONCE, outside the nine draws, or the copies do not line up.
-  const wrapped = (draw: () => void) => {
-    for (const dx of [-units, 0, units]) {
-      for (const dy of [-units, 0, units]) {
-        c.save();
-        c.translate(dx, dy);
-        draw();
-        c.restore();
-      }
-    }
-  };
-  // 2026-09-04: BOTH radial-gradient patch layers that used to live here
-  // (a broad "sunlit sweeps" pass and a smaller, denser "mottle" pass) are
-  // gone. Cutting the first and shrinking the second was not enough -- a
-  // smaller soft-edged blob is still a soft-edged blob, and Kayo still read
-  // it as a cloud shadow stain on the grass. What is left to break up the
-  // flat fill is every OTHER pass below: individual blade strokes and dew
-  // dots (fine marks, not blobs) plus the clover/pebble accent pass -- none
-  // of them a radial gradient, so none of them can read as a stain.
-  for (let i = 0; i < 140; i += 1) {
-    const x = r() * units;
-    const y = r() * units;
-    wrapped(() => {
-      for (const [x0, x1] of [[-1.2, -1.8], [0, 0], [1.2, 1.8]] as const) {
-        c.beginPath();
-        c.moveTo(x + x0, y);
-        c.quadraticCurveTo(x + x0, y - 1.6, x + x1, y - 3.2);
-        stroke(c, tint(RAMPS.grass.side, 0.62), 0.5);
-      }
-    });
-  }
-  for (let i = 0; i < 40; i += 1) {
-    const x = r() * units;
-    const y = r() * units;
-    const pale = r() < 0.5;
-    wrapped(() => {
-      ell(c, x, y, 0.9, 0.9);
-      F(c, pale ? "rgba(255,255,255,.55)" : "rgba(255,230,120,.7)");
-    });
-  }
-  // A last, faint accent pass: tiny clover flecks and pebbles, at roughly
-  // the dew pass's own mark budget so the tile's total draw cost stays in
-  // the same ballpark. Kept small and low-alpha for the same reason the
-  // broad patches above are capped under radius 40 -- anything bigger or
-  // bolder tiles visibly into a stamped-looking repeat at this 256-unit
-  // scale. A clover patch or pebble that should read as its own, distinct,
-  // non-repeating thing belongs in the world's scatter systems instead
-  // (chunkScenery in lib/stackacres/world.ts, zones.ts's ZONE_SCATTER) --
-  // this pass is texture, not content.
-  for (let i = 0; i < 14; i += 1) {
-    const x = r() * units;
-    const y = r() * units;
-    const rot = r() * Math.PI * 2;
-    wrapped(() => {
-      c.save();
-      c.translate(x, y);
-      c.rotate(rot);
-      for (const a of [0, (Math.PI * 2) / 3, (Math.PI * 4) / 3]) {
-        ell(c, Math.cos(a) * 0.55, Math.sin(a) * 0.55, 0.5, 0.36, a);
-        F(c, tint(RAMPS.leaf.top, 0.4));
-      }
-      c.restore();
-    });
-  }
-  for (let i = 0; i < 12; i += 1) {
-    const x = r() * units;
-    const y = r() * units;
-    const rx = 0.5 + r() * 0.4;
-    wrapped(() => {
-      ell(c, x, y, rx, rx * 0.75, r() * 3);
-      F(c, tint(RAMPS.stone.side, 0.5));
-      ell(c, x - rx * 0.2, y - rx * 0.2, rx * 0.4, rx * 0.3);
-      F(c, tint(RAMPS.stone.top, 0.55));
-    });
-  }
-  texture.refresh();
 }
 
 /** Draws a painter, centred and fitted, into a DOM canvas sized `size` CSS

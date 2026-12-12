@@ -14,7 +14,7 @@
 
 import type { Temperament } from "./npc-mind";
 import type { Routine, Spot, Station } from "./npc-routine";
-import { TOWNSFOLK_ROUTINES, TOWNSFOLK_STATIONS, TOWNSFOLK_TEMPERAMENTS } from "./npc-townsfolk";
+import { TOWNSFOLK_ROUTINES, TOWNSFOLK_STATIONS, TOWNSFOLK_TEMPERAMENTS, withTownWeek } from "./npc-townsfolk";
 
 const spot = (x: number, y: number, facing: Spot["facing"], chore: Spot["chore"], ms: number): Spot => ({ x, y, facing, chore, ms });
 
@@ -445,6 +445,8 @@ const FOUNDING_TEMPERAMENTS: Record<string, Temperament> = {
 };
 
 // The Town Square's later arrivals (npc-townsfolk.ts) keep the same kind of day as everyone else here.
-export const NPC_STATIONS: Record<string, Station> = { ...FOUNDING_STATIONS, ...TOWNSFOLK_STATIONS };
-export const NPC_ROUTINES: Record<string, Routine> = { ...FOUNDING_ROUTINES, ...TOWNSFOLK_ROUTINES };
+// and the square gets its week: church on day 0, market day on day 6.
+const WEEK = withTownWeek({ ...FOUNDING_ROUTINES, ...TOWNSFOLK_ROUTINES }, { ...FOUNDING_STATIONS, ...TOWNSFOLK_STATIONS });
+export const NPC_STATIONS: Record<string, Station> = WEEK.stations;
+export const NPC_ROUTINES: Record<string, Routine> = WEEK.routines;
 export const NPC_TEMPERAMENTS: Record<string, Temperament> = { ...FOUNDING_TEMPERAMENTS, ...TOWNSFOLK_TEMPERAMENTS };

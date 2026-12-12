@@ -9,7 +9,7 @@ meant to start overgrown with things to clear). So pieces go where nobody would
 dig anyway: under trees, along the treeline, beside buildings.
 
 Every spot is checked before anything goes on it: grass, not a road or the
-water; outside the Crop Fields, the hen pen and the greenhouse footing; clear of
+water; outside the Crop Fields and the hen pen; clear of
 every doorway; and not on top of something already standing there. Placed by a
 hash of the spot, so each export lays out the same farm.
 
@@ -38,7 +38,7 @@ def _hash(x, y, salt):
 def decorate(area, ground):
     owner = ground.owner
     height, width = owner.shape
-    shut = [(x, y, w, h) for tag, x, y, w, h in area.zones if tag != "hen-spots"]   # the field, the pen, the footing
+    shut = [(x, y, w, h) for tag, x, y, w, h in area.zones if tag != "hen-spots"]   # the field, the pen
     taken = [(bx, by) for _, _, bx, by, _, ground_level, _ in area.items if not ground_level]
     doors = [(x + w / 2, y + h / 2) for _, x, y, w, h, _, _ in area.exits]
 

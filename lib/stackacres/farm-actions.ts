@@ -38,7 +38,7 @@ import type { GroceryItemKind } from "./grocery-layout";
 
 export type Action =
   | { action: "expand-capacity"; stock: StackAcresStock }
-  | { action: "build-greenhouse" }
+  | { action: "build-greenhouse"; tx: number; ty: number }
   // `tx`/`ty` name the bed `onRadialSeed` tapped, when the tap named a real
   // bed -- see `predictStackAcresAction`'s "stock" case in
   // optimistic-actions.ts for why the optimistic guess needs them too, not
@@ -369,7 +369,7 @@ export function purchaseCueText(body: Action): string | null {
     case "buy-cutter":
       return "New tool in hand!";
     case "build-greenhouse":
-      return "Greenhouse begun!";
+      return "Greenhouse raised!";
     case "deploy-drone":
       return "Drone deployed!";
     case "buy-building":

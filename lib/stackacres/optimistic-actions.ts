@@ -107,6 +107,7 @@ import { buyerTakes } from "./town-buyers";
 import { acreGate } from "./acres";
 import { isHoeableSoilTile, isWildSoilTile, mapToSoilTile, soilToMapTile } from "./hoeable";
 import { herdKey, herdPlacementProblem, herdSquares, isHerdStock } from "./herd";
+import { greenhouseCovers, type GreenhouseSite } from "./greenhouse-site";
 import type { Sprinkler } from "./sprinklers";
 import { FENCE_CAP, FENCE_WOOD_COST, isFenceableMapTile, type FencePiece } from "./fences";
 import type { GuardDog } from "./guard-dog";
@@ -175,9 +176,10 @@ export interface FarmPredictContext {
   contract: StackAcresContractRow | null;
   secrets: { held: Partial<Record<SecretItemId, number>>; boostArmed: boolean };
   secretDonations: Record<SecretItemId, boolean>;
-  greenhouseBuilt: boolean;
+  /** Where the Greenhouse stands, or null while the farm has none. */
+  greenhouse: GreenhouseSite | null;
   /** Whether the Crop Fields (./crop-fields.ts) have been unlocked. Same
-   *  posture as `greenhouseBuilt`: a permanent flag, not a `SectorId`, since
+   *  posture as the Greenhouse: a permanent flag, not a `SectorId`, since
    *  the 2026-09-08 district merge folded that district into the Farmstead. */
   cropFieldsUnlocked: boolean;
   /** This profile's placed soil beds, straight off the component's own state.
@@ -223,7 +225,7 @@ export interface FarmStatePatch {
   tool?: StackAcresToolTier;
   cutters?: StackAcresCutter[];
   influence?: number;
-  greenhouseBuilt?: boolean;
+  greenhouse?: GreenhouseSite | null;
   cropFieldsUnlocked?: boolean;
   soilTiles?: SoilTile[];
   forageNodes?: ForageNodeSnapshot[];
@@ -246,6 +248,8 @@ function predictedBed(ctx: FarmPredictContext, tx: number, ty: number): SoilTile
   if (!isHoeableSoilTile(tx, ty)) return null;
   if (overgrownSoilTile(tx, ty, clearedLandIds(ctx.landObstacles))) return null;
   if (!ownsMapTile(ctx, soilToMapTile(tx, ty))) return null;
+  const under = soilToMapTile(tx, ty);
+  if (greenhouseCovers(ctx.greenhouse, under.mx, under.my)) return null;
   // Every slot a crop currently holds, so the new bed's order clears them
   // all -- see `nextSoilOrder` on why max-plus-one over the beds alone would
   // let a fresh bed adopt an orphaned crop.
@@ -773,8 +777,8 @@ export function predictStackAcresAction(
     case "build-greenhouse": {
       // No material check here (this layer keeps no inventory state) --
       // an insufficient shelf refuses server-side and the snapshot restores.
-      if (ctx.greenhouseBuilt) return null;
-      return { greenhouseBuilt: true };
+      if (ctx.greenhouse) return null;
+      return { greenhouse: { tx: body.tx, ty: body.ty } };
     }
     case "place-soil-tile": {
       // A hoe row guesses each bed the way a single press does, skipping
@@ -924,6 +928,7 @@ export function predictStackAcresAction(
       // back down: open grass, no bed, no piece already, the cap, and the Wood.
       if (!isFenceableMapTile(body.tx, body.ty)) return null;
       if (!ownsMapTile(ctx, { mx: body.tx, my: body.ty })) return null;
+      if (greenhouseCovers(ctx.greenhouse, body.tx, body.ty)) return null;
       if (ctx.fences.some((piece) => piece.tx === body.tx && piece.ty === body.ty)) return null;
       if (ctx.fences.length >= FENCE_CAP) return null;
       const bed = mapToSoilTile(body.tx, body.ty);
@@ -943,6 +948,7 @@ export function predictStackAcresAction(
       // The server's own refusals, so an animal never lands and lifts back off.
       const unit = ctx.units.find((u) => u.id === body.unitId);
       if (!unit || !isHerdStock(unit.stock)) return null;
+      if (greenhouseCovers(ctx.greenhouse, body.tx, body.ty)) return null;
       const problem = herdPlacementProblem(body.tx, body.ty, {
         beds: new Set(ctx.soilTiles.map((tile) => {
           const { mx, my } = soilToMapTile(tile.tx, tile.ty);
@@ -1053,8 +1059,8 @@ export function predictStackAcresAction(
     // The rest are dice rolls this browser cannot honestly guess (`collect`'s
     // own Gold, `tap-secret-zone`, `request-contract`, `work`), await their
     // own sheet's answer (`collect-vat`), or move nothing the
-    // client keeps state for (`build-greenhouse`'s materials aside from the
-    // flag itself). See this module's own header.
+    // client keeps state for (`build-greenhouse`'s Gold and materials aside
+    // from where it stands). See this module's own header.
     default:
       return null;
   }

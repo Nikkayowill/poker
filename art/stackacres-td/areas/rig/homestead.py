@@ -94,8 +94,6 @@ def _yard(a):
     a.add(kit.signpost(), 540, 358, (5, 2), tag="signpost")
     a.add(kit.mailbox(), 458, 302, (4, 2))
     a.add(kit.loose_board(), 704, 284, tag="secret:loose-board")
-    a.add(kit.greenhouse_ruin(), 712, 430, ground=True)
-    a.zone("greenhouse", 672, 374, 80, 56)
     a.add(kit.coop(), 578, 430, (14, 3), tag="pen:henhaven")
     a.zone("pen:henhaven", 534, 390, 130, 96)
     a.zone("hen-spots", 552, 438, 100, 40)

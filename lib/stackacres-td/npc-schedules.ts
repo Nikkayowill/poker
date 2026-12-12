@@ -12,6 +12,7 @@
  * that test says which spots need moving.
  */
 
+import { greenhousePoint, type GreenhouseSite } from "@/lib/stackacres/greenhouse-site";
 import type { Temperament } from "./npc-mind";
 import type { Routine, Spot, Station } from "./npc-routine";
 import { TOWNSFOLK_ROUTINES, TOWNSFOLK_STATIONS, TOWNSFOLK_TEMPERAMENTS, withTownWeek } from "./npc-townsfolk";
@@ -26,15 +27,6 @@ const FOUNDING_STATIONS: Record<string, Station> = {
   "ray-well": {
     area: "homestead",
     spots: [spot(430, 318, "up", "water", 7000), spot(452, 322, "left", "idle", 3000)],
-  },
-  "ray-greenhouse": {
-    area: "homestead",
-    spots: [
-      spot(684, 392, "right", "water", 5200),
-      spot(716, 392, "down", "harvest", 4200),
-      spot(744, 408, "left", "water", 5200),
-      spot(700, 404, "up", "harvest", 4200),
-    ],
   },
   // Behind his counter in the barn, stocking the shelves between customers. The counter walls that
   // corner off, so he steps round behind it the way a shopkeeper would.
@@ -68,10 +60,7 @@ const FOUNDING_STATIONS: Record<string, Station> = {
     spots: [spot(580, 352, "down", "idle", 7000), spot(546, 406, "down", "harvest", 4000), spot(616, 372, "left", "idle", 5000)],
   },
   "pierre-rest": { area: "homestead", spots: [spot(580, 352, "down", "idle", 60_000)] },
-  "ivy-greenhouse": {
-    area: "homestead",
-    spots: [spot(690, 370, "down", "idle", 6000), spot(760, 392, "left", "water", 5200), spot(724, 414, "up", "harvest", 4200)],
-  },
+  // Where Ivy turns in for the night when there is no Greenhouse to turn in beside.
   "ivy-rest": { area: "homestead", spots: [spot(690, 370, "down", "idle", 60_000)] },
 
   // Market day, the weekly rest day: Pierre and Ivy walk over the west bridge to the Town Square.
@@ -168,6 +157,34 @@ const FOUNDING_STATIONS: Record<string, Station> = {
   "tilly-mill-2": { area: "city", spots: [spot(712, 816, "down", "idle", 12_000)] },
   "tilly-home": { area: "city", spots: [{ ...spot(714, 818, "up", "idle", 60_000), indoors: true }] },
 };
+
+/**
+ * The Greenhouse is something the player puts down (lib/stackacres/greenhouse-site.ts), so the two people who
+ * tend it keep to wherever it stands. Their spots are offsets from the corner of its plan, all inside it, which
+ * is open ground by the placement rules and blocks nothing. With none built, Ray and Ivy skip those steps.
+ */
+const GREENHOUSE_STATIONS = ["ray-greenhouse", "ivy-greenhouse"] as const;
+
+function greenhouseStations(site: GreenhouseSite): Record<string, Station> {
+  const at = (dx: number, dy: number, facing: Spot["facing"], chore: Spot["chore"], ms: number): Spot => ({
+    ...greenhousePoint(site, dx, dy),
+    facing,
+    chore,
+    ms,
+  });
+  return {
+    "ray-greenhouse": {
+      area: "homestead",
+      spots: [at(12, 18, "right", "water", 5200), at(44, 18, "down", "harvest", 4200), at(72, 34, "left", "water", 5200), at(28, 30, "up", "harvest", 4200)],
+    },
+    "ivy-greenhouse": {
+      area: "homestead",
+      spots: [at(18, 10, "down", "idle", 6000), at(68, 18, "left", "water", 5200), at(52, 42, "up", "harvest", 4200)],
+    },
+    // She turns in at the glasshouse rather than across the yard.
+    "ivy-rest": { area: "homestead", spots: [at(18, 10, "down", "idle", 60_000)] },
+  };
+}
 
 const FOUNDING_ROUTINES: Record<string, Routine> = {
   // Ray is old and in no hurry: he walks at about half the farmer's pace.
@@ -446,7 +463,42 @@ const FOUNDING_TEMPERAMENTS: Record<string, Temperament> = {
 
 // The Town Square's later arrivals (npc-townsfolk.ts) keep the same kind of day as everyone else here.
 // and the square gets its week: church on day 0, market day on day 6.
-const WEEK = withTownWeek({ ...FOUNDING_ROUTINES, ...TOWNSFOLK_ROUTINES }, { ...FOUNDING_STATIONS, ...TOWNSFOLK_STATIONS });
-export const NPC_STATIONS: Record<string, Station> = WEEK.stations;
-export const NPC_ROUTINES: Record<string, Routine> = WEEK.routines;
+/** A routine with the steps at the given stations left out: the chore is skipped, not moved. */
+function without(routine: Routine, stations: readonly string[]): Routine {
+  const keep = (steps: Routine["steps"]) => steps.filter((step) => !stations.includes(step.station));
+  const weekly = routine.weekly && Object.fromEntries(Object.entries(routine.weekly).map(([day, steps]) => [day, keep(steps ?? [])]));
+  return { ...routine, steps: keep(routine.steps), ...(weekly ? { weekly } : {}) };
+}
+
+export interface FarmSchedule {
+  stations: Record<string, Station>;
+  routines: Record<string, Routine>;
+}
+
+const schedules = new Map<string, FarmSchedule>();
+
+/**
+ * Everyone's day on a farm whose Greenhouse stands at `site`, or with none built (null). Cached by site, since
+ * a farm asks every frame.
+ */
+export function scheduleFor(site: GreenhouseSite | null): FarmSchedule {
+  const key = site ? `${site.tx},${site.ty}` : "none";
+  let kept = schedules.get(key);
+  if (!kept) {
+    const routines = site
+      ? FOUNDING_ROUTINES
+      : Object.fromEntries(Object.entries(FOUNDING_ROUTINES).map(([name, routine]) => [name, name === "ray" || name === "ivy" ? without(routine, GREENHOUSE_STATIONS) : routine]));
+    const stations = site ? { ...FOUNDING_STATIONS, ...greenhouseStations(site) } : FOUNDING_STATIONS;
+    // and the square gets its week: church on day 0, market day on day 6.
+    kept = withTownWeek({ ...routines, ...TOWNSFOLK_ROUTINES }, { ...stations, ...TOWNSFOLK_STATIONS });
+    schedules.set(key, kept);
+  }
+  return kept;
+}
+
+// The Town Square's later arrivals (npc-townsfolk.ts) keep the same kind of day as everyone else here.
+// The default is a farm that has not built its Greenhouse yet.
+const DEFAULT = scheduleFor(null);
+export const NPC_STATIONS: Record<string, Station> = DEFAULT.stations;
+export const NPC_ROUTINES: Record<string, Routine> = DEFAULT.routines;
 export const NPC_TEMPERAMENTS: Record<string, Temperament> = { ...FOUNDING_TEMPERAMENTS, ...TOWNSFOLK_TEMPERAMENTS };

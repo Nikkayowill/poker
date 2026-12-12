@@ -88,7 +88,7 @@ describe("purchaseCueText: the instant toast a spend gets", () => {
     expect(purchaseCueText({ action: "buy-seed", crop: "corn", quantity: 1 })).toBeTruthy();
     expect(purchaseCueText({ action: "upgrade-tool" })).toBeTruthy();
     expect(purchaseCueText({ action: "buy-cutter", cutter: "mower" })).toBeTruthy();
-    expect(purchaseCueText({ action: "build-greenhouse" })).toBeTruthy();
+    expect(purchaseCueText({ action: "build-greenhouse", tx: 40, ty: 20 })).toBeTruthy();
     expect(purchaseCueText({ action: "deploy-drone" })).toBeTruthy();
   });
 

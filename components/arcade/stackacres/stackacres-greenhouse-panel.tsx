@@ -13,25 +13,16 @@ import {
   GREENHOUSE_ALLOWED_STOCK,
   GREENHOUSE_GROWTH_MULTIPLIER,
   GREENHOUSE_SLOT_CAP,
-  greenhouseBuildCheck,
   greenhouseSlotLayouts,
-  type GreenhouseBuildCheck,
 } from "@/lib/stackacres/greenhouse";
-import { machineItemIcon, machineItemLabel } from "@/lib/stackacres/machine-items";
-import type { StackAcresInventory } from "@/lib/stackacres/inventory";
 import { SEED_SELLER_NAME, SEED_SELLER_WHERE } from "@/lib/stackacres/seed-seller";
 import type { StackAcresUnitSnapshot } from "@/lib/stackacres/units";
-import { StackAcresIcon } from "./stackacres-icon";
-import type { PainterName } from "./stackacres-art";
 
 /**
- * The Greenhouse panel: reached by tapping the Greenhouse, or the stone
- * footing it goes up on, on the Homestead (`onGreenhouseTap`,
- * components/arcade/stackacres-td/scene.ts). Two very different
- * screens live behind one component because they are the same PLACE at two
- * moments -- before a single piece of Flour or Cloth has been spent on it,
- * and after -- the same way `sectorClearCheck`'s modal and a cleared
- * district's own sidebar row are two faces of one `SectorId`.
+ * The Greenhouse panel: reached by tapping the built Greenhouse on the
+ * Homestead (`onGreenhouseTap`, components/arcade/stackacres-td/scene.ts).
+ * Paying for it and choosing where it stands happen at the Workshop and on the
+ * map (./greenhouse-place.tsx), so this only ever shows the beds inside.
  *
  * THE MAP DRAWS THE GREENHOUSE, NOT WHAT GROWS IN IT, so this panel is the
  * only place a housed crop is sown, watered and collected. A crop goes in as
@@ -120,11 +111,6 @@ export function greenhouseSowLabel(choice: GreenhouseSeedChoice): string {
 }
 
 export interface GreenhousePanelProps {
-  /** Whether the Greenhouse has been built yet -- gates which of the two
-   *  screens this panel shows. */
-  built: boolean;
-  /** The processing-track shelf the build cost is checked against. */
-  inventory: StackAcresInventory;
   /** Every owned unit -- filtered to the housed, unmucked ones by
    *  `slotsFor`. */
   units: readonly StackAcresUnitSnapshot[];
@@ -135,8 +121,6 @@ export interface GreenhousePanelProps {
   water: number;
   /** Something else on the page is already talking to the server. */
   busy: boolean;
-  /** Posts `build-greenhouse`. */
-  onBuild: () => void;
   /** Posts `stock` with `inGreenhouse: true` for the given crop kind. */
   onSow: (stock: StackAcresStock) => void;
   /** Posts `water` for one thirsty housed crop. Not held back by `busy`: a
@@ -157,53 +141,6 @@ function contain<E extends SyntheticEvent>(handler?: (event: E) => void) {
     event.stopPropagation();
     handler?.(event);
   };
-}
-
-function BuildScreen({
-  check,
-  busy,
-  onBuild,
-}: {
-  check: GreenhouseBuildCheck;
-  busy: boolean;
-  onBuild: () => void;
-}) {
-  return (
-    <>
-      <p className="sa-checklist-intro">
-        &ldquo;Glass walls, a Flour sack for grout and a bolt of Cloth for the
-        canopy. Crops grow {GREENHOUSE_FASTER_PERCENT}% faster in here,
-        rain or shine, up to {GREENHOUSE_SLOT_CAP} at once.&rdquo;
-      </p>
-      <ul className="sa-checklist-items">
-        {check.lines.map((line) => (
-          <li
-            key={line.item}
-            className={line.met ? "sa-checklist-item is-found" : "sa-checklist-item is-unfound"}
-          >
-            <span className="sa-checklist-item-badge" aria-hidden="true">
-              <StackAcresIcon name={machineItemIcon(line.item) as PainterName} size={26} />
-            </span>
-            <span className="sa-checklist-item-name">
-              {machineItemLabel(line.item, line.needed)}
-            </span>
-            <span className="sa-checklist-item-status">
-              {line.held.toLocaleString()} / {line.needed.toLocaleString()} on hand
-            </span>
-          </li>
-        ))}
-      </ul>
-      <button
-        type="button"
-        className="sa-cta"
-        disabled={busy || !check.ok}
-        onClick={contain(onBuild)}
-        onPointerDown={contain()}
-      >
-        {check.ok ? "Build the Greenhouse" : "Not enough materials yet"}
-      </button>
-    </>
-  );
 }
 
 function SlotCard({
@@ -342,20 +279,16 @@ function GrowScreen({
 }
 
 export function StackAcresGreenhousePanel({
-  built,
-  inventory,
   units,
   seedStock,
   water,
   busy,
-  onBuild,
   onSow,
   onWater,
   onCollect,
   onClose,
 }: GreenhousePanelProps) {
   const { closeButtonRef, onBackdropMouseDown } = useModalDismiss(onClose);
-  const check = useMemo(() => greenhouseBuildCheck(inventory, built), [inventory, built]);
 
   return (
     <div className="profile-overlay" role="presentation" onMouseDown={contain(onBackdropMouseDown)}>
@@ -369,26 +302,22 @@ export function StackAcresGreenhousePanel({
         <header className="profile-modal-header">
           <div>
             <span>THE GREENHOUSE</span>
-            <h2 id="sa-greenhouse-title">{built ? "Under glass" : "Not built yet"}</h2>
+            <h2 id="sa-greenhouse-title">Under glass</h2>
           </div>
           <button ref={closeButtonRef} className="modal-close" onClick={contain(onClose)} aria-label="Close">
             <X size={18} />
           </button>
         </header>
         <div className="htp-body">
-          {built ? (
-            <GrowScreen
-              units={units}
-              seedStock={seedStock}
-              water={water}
-              busy={busy}
-              onSow={onSow}
-              onWater={onWater}
-              onCollect={onCollect}
-            />
-          ) : (
-            <BuildScreen check={check} busy={busy} onBuild={onBuild} />
-          )}
+          <GrowScreen
+            units={units}
+            seedStock={seedStock}
+            water={water}
+            busy={busy}
+            onSow={onSow}
+            onWater={onWater}
+            onCollect={onCollect}
+          />
         </div>
       </section>
     </div>

@@ -212,21 +212,26 @@ export function greenhouseDurationMs(stock: StackAcresStock, baseDurationMs: num
 /* ------------------------------------------------------------------ */
 
 /**
- * The Greenhouse's own one-time build cost, in processing-track goods
+ * What the Greenhouse costs, once: Gold, plus processing-track goods
  * (./machine-items.ts) -- Flour from a Mill's wheat run, Cloth from its Loom
  * recipe, both already valid `homestead_processing_inventory.item` values
  * (verified against the live check constraint before this was written; see
  * lib/server/stackacres-service.ts's own note on that discipline). A STRICT
- * baseline: there is no partial build and no discount, and the database's
- * own `build_homestead_greenhouse` duplicates these two numbers by hand for
+ * baseline: there is no partial build and no discount.
+ *
+ * The Gold is taken by the service before the Greenhouse exists and handed
+ * back if the build does not land. The goods are taken by the database's own
+ * `build_homestead_greenhouse`, which duplicates those two numbers by hand for
  * the same reason `homestead_units_enforce_stock_shape` duplicates
  * `STACKACRES_CATALOGUE`'s yield ceilings -- a trigger cannot import a
  * TypeScript module.
  */
-export const GREENHOUSE_BUILD_COST: Readonly<Partial<Record<MachineItemId, number>>> = {
+export const GREENHOUSE_BUILD_GOLD = 8_000;
+
+export const GREENHOUSE_BUILD_COST = {
   flour: 20,
   cloth: 12,
-};
+} as const satisfies Partial<Record<MachineItemId, number>>;
 
 export interface GreenhouseCostLine {
   item: MachineItemId;
@@ -240,6 +245,9 @@ export interface GreenhouseBuildCheck {
    *  against another tab -- the same posture `sectorClearCheck` takes; the
    *  database's own row-locked RPC is the real authority. */
   ok: boolean;
+  /** The Gold line. `held` is the whole balance, or infinite for an account
+   *  that never runs out. */
+  gold: { needed: number; held: number; met: boolean };
   lines: GreenhouseCostLine[];
   /** Set when the Greenhouse already stands -- there is nothing left to
    *  build, and nothing should be spent trying. */
@@ -247,17 +255,18 @@ export interface GreenhouseBuildCheck {
 }
 
 /**
- * Whether this player's held inventory covers the build cost right now, and
- * what is short if not.
+ * Whether this player's held Gold and inventory cover the build cost right
+ * now, and what is short if not.
  *
  * ONE FUNCTION, TWO SURFACES -- the same shape `sectorClearCheck` documents
- * in ./sectors.ts: a build panel renders this straight, and
+ * in ./sectors.ts: the Workshop's card renders this straight, and
  * `buildStackAcresGreenhouse` (lib/server/stackacres-service.ts) calls it
- * before ever touching the database, so the panel and the refusal can never
+ * before ever touching the database, so the card and the refusal can never
  * disagree about what is missing.
  */
 export function greenhouseBuildCheck(
   inventory: StackAcresInventory,
+  gold: number,
   alreadyBuilt: boolean,
 ): GreenhouseBuildCheck {
   const lines: GreenhouseCostLine[] = (Object.entries(GREENHOUSE_BUILD_COST) as [MachineItemId, number][]).map(
@@ -266,5 +275,6 @@ export function greenhouseBuildCheck(
       return { item, needed, held, met: held >= needed };
     },
   );
-  return { ok: !alreadyBuilt && lines.every((line) => line.met), lines, alreadyBuilt };
+  const goldLine = { needed: GREENHOUSE_BUILD_GOLD, held: gold, met: gold >= GREENHOUSE_BUILD_GOLD };
+  return { ok: !alreadyBuilt && goldLine.met && lines.every((line) => line.met), gold: goldLine, lines, alreadyBuilt };
 }

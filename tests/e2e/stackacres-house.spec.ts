@@ -70,7 +70,7 @@ async function enter(page: Page, building: typeof HOUSE) {
 test("Ray never opens the kitchen, and the counter inside the house does", async ({ context, page }) => {
   await openStackAcres(context, page);
 
-  // Ray, out on the Homestead, opens his own bubble and nothing else. Ray keeps a routine (lib/stackacres-td/npc-schedules.ts): at 8 he is tending the greenhouse, out on the Homestead.
+  // Ray, out on the Homestead, opens his own bubble and nothing else. Ray keeps a routine (lib/stackacres-td/npc-schedules.ts): at 8 he is out on the Homestead, at the well or tending the greenhouse once one stands.
   await page.evaluate(() => (window as unknown as { __stackacres: TopdownHandle }).__stackacres.scene.setClock(8));
   // A frame or two for him to be put where his day has got to.
   await page.waitForTimeout(500);

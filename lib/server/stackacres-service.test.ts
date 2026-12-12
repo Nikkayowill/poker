@@ -2558,9 +2558,10 @@ describe("the currency wall", () => {
     // spend and `sell` are the only two doors from it back to Gold;
     // `upgrade-tool` included, which is a pure sink, and the critical harvest
     // it buys is bonus produce inside `collect`, never Gold;
-    // `work`, `process`, `request-contract` and `build-greenhouse` included,
-    // which move inventory only (`build-greenhouse` spends processing-track
-    // Flour/Cloth, never Gold). `collect` moves no Gold either: it credits
+    // `work`, `process` and `request-contract` included, which move inventory
+    // only. `build-greenhouse` is a pure sink, same category as `place-machine`:
+    // it takes Gold, refunded if the Greenhouse cannot be written, and its
+    // processing-track Flour/Cloth. `collect` moves no Gold either: it credits
     // inventory, and only `sell` turns that into Gold. The
     // four hidden-secrets actions are included too, which move an item count
     // or reshape a probability/target an existing payer already reserves
@@ -4461,7 +4462,7 @@ async function earnEveryMilestone(id: string): Promise<void> {
   // Cloth) rather than taking it on faith, so it needs stock on hand first.
   await adjustStackAcresInventory(id, "flour", 20);
   await adjustStackAcresInventory(id, "cloth", 12);
-  await buildStackAcresGreenhouseRow(id);
+  await buildStackAcresGreenhouseRow(id, { tx: 40, ty: 20 });
 }
 
 describe("Chapter 1: the bread basket", () => {

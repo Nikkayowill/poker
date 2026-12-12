@@ -319,7 +319,7 @@ export function isStackAcresUnitDry(
   irrigated = false,
 ): boolean {
   // A crop connected to a hydrated irrigation pipe is watered continuously
-  // (lib/stackacres/irrigation.ts) -- its soil never dries, so it never
+  // (lib/stackacres/sprinklers.ts) -- its soil never dries, so it never
   // freezes. The service rolls last_watered_at forward for these on every
   // layout change, so pulling the pipe later starts the drought from that
   // moment rather than retroactively.

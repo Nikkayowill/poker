@@ -17,7 +17,7 @@ export type HandJobKind = "water" | "harvest";
 
 type Dir = "down" | "up" | "left" | "right";
 
-/** By the barn, left of where the tractor parks. Bottom-centre, map pixels. */
+/** By the barn. Bottom-centre, map pixels. */
 export const HAND_HOME: Point = { x: 716, y: 344 };
 const SPEED = 46;
 const WORK_MS = 1_100;

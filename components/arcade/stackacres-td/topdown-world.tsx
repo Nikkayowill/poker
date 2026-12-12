@@ -84,6 +84,9 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
     forageNodes,
     landObstacles,
     fences,
+    sprinklers,
+    hoeChargeable,
+    workPreview,
     guardDogs,
     empireBuildings,
     buildMode,
@@ -91,7 +94,6 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
     grocery,
     groceryGhost,
     rodHeld,
-    tractorOwned,
     shelvesBare,
     handHired,
     greenhouseBuilt,
@@ -134,6 +136,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
     forageNodes,
     landObstacles,
     fences,
+    sprinklers,
     guardDogs,
     empireBuildings,
     buildMode,
@@ -150,6 +153,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
       forageNodes,
       landObstacles,
       fences,
+      sprinklers,
       guardDogs,
       empireBuildings,
       buildMode,
@@ -181,6 +185,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
             p().onReady();
           },
           onUseSquare: (square) => p().onUseSquare(square),
+          onUseCharge: (square) => p().onUseCharge(square),
           onGroundTap: (zone, at, world) => p().onGroundTap(zone, at, world),
           onBarnTap: () => p().onBarnTap(),
           onSeedSellerTap: () => p().onSeedSellerTap(),
@@ -213,7 +218,6 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
           onJobBoardTap: () => p().onJobBoardTap(),
           onStoreDeskTap: () => p().onStoreDeskTap(),
           onStaffTap: (name, at) => p().onStaffTap(name, at),
-          onDrivingChanged: (driving) => p().onDrivingChanged(driving),
         },
         host,
         // Fixed at boot, not read through `p()`: the scene keeps it for its
@@ -258,6 +262,8 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
       scene.setForageNodes(now.forageNodes);
       scene.setLandObstacles(now.landObstacles);
       scene.setFences(now.fences);
+      scene.setSprinklers(now.sprinklers);
+      scene.setChargeable(p().hoeChargeable);
       scene.setGuardDogs(now.guardDogs);
       scene.setEmpireBuildings(now.empireBuildings);
       scene.setBuildMode(now.buildMode);
@@ -265,7 +271,6 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
       scene.setGrocery(now.grocery);
       scene.setGroceryGhost(now.groceryGhost);
       scene.setRodHeld(p().rodHeld);
-      scene.setTractorOwned(p().tractorOwned);
       scene.setShelvesBare(p().shelvesBare);
       scene.setHandHired(p().handHired);
       scene.setGreenhouseBuilt(p().greenhouseBuilt);
@@ -326,6 +331,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
       zoomBy: (factor) => sceneRef.current?.zoomBy(factor),
       recenter: () => sceneRef.current?.recenter(),
       farmerAction: (action, impact) => sceneRef.current?.farmerAction(action, impact),
+      rowImpact: (tiles, kind) => sceneRef.current?.rowImpact(tiles, kind),
       startOpening: (hooks) => {
         const scene = sceneRef.current;
         // The map went away under the shell: there is nothing to play it on, so it is over.
@@ -346,7 +352,6 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
       farmerNearRay: () => sceneRef.current?.farmerNearRay() ?? false,
       setFarmerSheet: (image) => sceneRef.current?.setFarmerSheet(image),
       emote: (who, kind) => sceneRef.current?.emote(who, kind),
-      getOffTractor: () => sceneRef.current?.getOffTractor(),
       sleep: async (whileDark) => {
         const scene = sceneRef.current;
         if (scene) await scene.sleep(whileDark);
@@ -487,6 +492,18 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
   }, [fences]);
 
   useEffect(() => {
+    sceneRef.current?.setSprinklers(sprinklers);
+  }, [sprinklers]);
+
+  useEffect(() => {
+    sceneRef.current?.setChargeable(hoeChargeable);
+  }, [hoeChargeable]);
+
+  useEffect(() => {
+    sceneRef.current?.setWorkPreview(workPreview);
+  }, [workPreview]);
+
+  useEffect(() => {
     sceneRef.current?.setGuardDogs(guardDogs);
   }, [guardDogs]);
 
@@ -502,9 +519,6 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
     sceneRef.current?.setRodHeld(rodHeld);
   }, [rodHeld]);
 
-  useEffect(() => {
-    sceneRef.current?.setTractorOwned(tractorOwned);
-  }, [tractorOwned]);
   useEffect(() => {
     sceneRef.current?.setShelvesBare(shelvesBare);
   }, [shelvesBare]);

@@ -2416,7 +2416,7 @@ describe("the currency wall", () => {
       "buy-cutter",
       // Spends Gold on a guard dog, refunded if it can't be set down.
       "buy-dog",
-      // Spends Gold and Metal on a machine like the tractor, refunded if the row can't be written.
+      // Spends Gold on a better hoe, refunded if the row can't be written.
       "buy-equipment",
       "buy-feed",
       "buy-seed",
@@ -2500,12 +2500,16 @@ describe("the currency wall", () => {
       "place-fence",
       "place-machine",
       "place-soil-tile",
+      // Moves no Gold either way: a sprinkler takes Wood and Stone and gives them back.
+      "place-sprinkler",
       "process",
       // Moves no Gold either way: records that a quest's own named spot was
       // reached, nothing more. See lib/stackacres/story/places.ts's header.
       "reach-quest-place",
       "remove-fence",
       "remove-soil-tile",
+      // Moves no Gold either way: a sprinkler picked up gives its Wood and Stone back.
+      "remove-sprinkler",
       "replant",
       "request-contract",
       "retire",

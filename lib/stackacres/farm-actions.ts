@@ -97,8 +97,8 @@ export type Action =
   // fills the shelf with Stone, same posture as `chop-tree`.
   | { action: "mine-stone"; nodeId: string }
   // One pick at one of the Homestead's forage bushes (lib/stackacres/forage.ts):
-  // fills the SEED shelf, not the inventory, and moves no Gold. No crop: the bush's own pick count decides which seed comes
-  // off it, so there is nothing here for a client to name.
+  // eats the berries for a little energy and moves no Gold. Nothing is rolled, so there is nothing here for a
+  // client to name.
   | { action: "gather-forage"; nodeId: string }
   | { action: "clear"; unitId: string }
   | { action: "buy-feed"; itemId: string; quantity: number }

@@ -554,6 +554,7 @@ import {
   FORAGE_NODE_IDS,
   forageNodeSnapshot,
   freshForageNodeState,
+  forageEnergyGain,
   isForageNodeId,
   pickForageNode,
   type ForageNodeId,
@@ -1731,7 +1732,7 @@ export type StackAcresActionResult = StackAcresView & {
   /** Set by `gatherStackAcresForage` to what THIS pick took -- null when the
    *  bush was bare (picked by a faster request), and undefined for every
    *  other action. */
-  foraged?: { nodeId: ForageNodeId; crop: StackAcresCrop; quantity: number } | null;
+  foraged?: { nodeId: ForageNodeId; berries: number; energy: number } | null;
   /** Set by `meetStackAcresTraveler`/`turnInStackAcresTravelerQuest` to what
    *  THIS call just did -- never named `story`, which is StackAcresView's
    *  own always-present standing and would collide with it in this
@@ -5303,25 +5304,17 @@ export async function mineStackAcresStoneNode(
 }
 
 /**
- * One pick at one of the Homestead's four forage bushes.
+ * One pick at one of the Homestead's four forage bushes: eats the berries and gives back a little energy
+ * (lib/stackacres/forage.ts).
  *
- * WHAT MAKES THIS SAFE TO RETRY is not an intent key but the same
- * version-guarded write a chop uses: `writeStackAcresForagePick` bumps the
- * row's version, so a duplicated request finds nothing to update and pays no
- * seed. It needs no dice of its own either -- which crop a bush carries is a
- * pure function of its stored pick count (lib/stackacres/forage.ts's
- * `forageCrop`), so a replay could only ever have produced the same seed.
+ * WHAT MAKES THIS SAFE TO RETRY is the version-guarded write a chop uses: `writeStackAcresForagePick` bumps the
+ * row's version, so a duplicated request finds nothing to update and gives no energy. Nothing is rolled.
  *
- * NO LADDER CHECK, deliberately. `isSeedUnlocked` gates what Ray SELLS; it
- * does not gate what the land gives, which is the whole point of foraging
- * (see lib/stackacres/forage.ts's header). Planting spends off the seed
- * shelf without re-checking the ladder, so a foraged Radish seed goes in the
- * ground with no Kitchen Counter built.
+ * A farmer already at the regen cap isn't hungry: nothing is eaten and the bush stays full. Berries never lift
+ * energy past that cap, so cooked food still matters.
  *
- * Free to attempt, like a chop: there is no Gold in this transaction at all,
- * in either direction, so there is nothing to refund when a bush turns out
- * to be bare. If the seed credit itself fails, the pick is put back rather
- * than spending the bush for nothing.
+ * Free to attempt, like a chop: no Gold moves in either direction. If the energy credit itself fails, the pick
+ * is put back rather than spending the bush for nothing.
  */
 export async function gatherStackAcresForage(
   token: string,
@@ -5334,8 +5327,11 @@ export async function gatherStackAcresForage(
   const nodeId: ForageNodeId = nodeIdInput;
   const profile = await ensureProfile(token);
 
+  const gain = forageEnergyGain(energyAt(await readStackAcresEnergy(profile.id), now));
+  if (gain <= 0) return { ...(await view(profile, now)), foraged: null };
+
   const current: StoredForageNode = await getOrCreateStackAcresForageNode(profile.id, nodeId);
-  const picked = pickForageNode(nodeId, current, now);
+  const picked = pickForageNode(current, now);
   if (!picked) {
     // Bare right now: the bush was picked between the tap and this request
     // landing. A quiet no-op, the same posture a lost chop race takes.
@@ -5348,20 +5344,24 @@ export async function gatherStackAcresForage(
     return { ...(await view(profile, now)), foraged: null };
   }
 
-  const held = await adjustStackAcresSeedStock(profile.id, picked.crop, picked.quantity);
-  if (held === null) {
-    // A credit cannot go negative, so null means the shelf row moved under
-    // us. Put the bush back rather than charging a pick for seed that never
-    // arrived -- guarded on the row this call just wrote, so a pick that
-    // landed in between is left where it is.
+  let moved: StackAcresEnergyAnchor | null = null;
+  try {
+    moved = await moveStackAcresEnergy(profile.id, gain, now);
+  } catch (error) {
+    await writeStackAcresForagePick(written, current).catch(() => null);
+    throw error;
+  }
+  if (!moved) {
+    // Put the bush back rather than charging a pick for energy that never arrived, guarded on the row this call
+    // just wrote so a pick that landed in between is left where it is.
     await writeStackAcresForagePick(written, current).catch(() => null);
     return { ...(await view(profile, now)), foraged: null };
   }
 
-  await recordStoryEvents(profile.id, [{ kind: "forage-picked", count: picked.quantity }], now);
+  await recordStoryEvents(profile.id, [{ kind: "forage-picked", count: picked.berries }], now);
   return {
     ...(await view(profile, now)),
-    foraged: { nodeId, crop: picked.crop, quantity: picked.quantity },
+    foraged: { nodeId, berries: picked.berries, energy: gain },
   };
 }
 

@@ -63,7 +63,7 @@ import {
 } from "./stackacres-service";
 import { resetStoneNodeStoreForTests } from "./stone-node-store";
 import { HITS_TO_BREAK, REGROW_MS } from "@/lib/stackacres/stone-nodes";
-import { FORAGE_REGROW_MS, FORAGE_SEEDS_PER_PICK, nextForageCrop } from "@/lib/stackacres/forage";
+import { BERRY_ENERGY, FORAGE_BERRIES_PER_PICK, FORAGE_REGROW_MS } from "@/lib/stackacres/forage";
 import type { StackAcresShopProgress } from "@/lib/stackacres/shop-locks";
 import { INFLUENCE_TIERS, applyInfluenceDiscount } from "@/lib/stackacres/influence-tiers";
 import { __resetStackAcresIntentsForTest } from "./stackacres-intent-store";
@@ -104,7 +104,7 @@ import {
   listStackAcresMachines,
   writeStackAcresSiloFeeds,
 } from "./stackacres-store";
-import { ENERGY_MAX, FISHING_CAST_ENERGY, HUNTING_STALK_ENERGY, TOO_TIRED_TO_FISH, TOO_TIRED_TO_HUNT, energyAt } from "@/lib/stackacres/energy";
+import { ENERGY_MAX, ENERGY_REGEN_CAP, FISHING_CAST_ENERGY, HUNTING_STALK_ENERGY, TOO_TIRED_TO_FISH, TOO_TIRED_TO_HUNT, energyAt } from "@/lib/stackacres/energy";
 import { AXE_SWING_ENERGY } from "@/lib/stackacres/axe";
 import {
   LAND_OBSTACLES,
@@ -5167,7 +5167,11 @@ describe("mineStackAcresStoneNode", () => {
 });
 
 describe("gatherStackAcresForage", () => {
-  const seedsOf = (view: StackAcresView, crop: StackAcresCrop) => view.seedStock[crop] ?? 0;
+  /** A farmer who has worked down to `level` energy: berries only help someone under the regen cap. */
+  const tiredAt = async (id: string, level: number) => {
+    const stored = await readStackAcresEnergy(id);
+    await writeStackAcresEnergy(id, stored?.version ?? 0, { level, updatedAt: T0.toISOString() });
+  };
 
   it("rejects an unknown bush", async () => {
     const { token } = await funded();
@@ -5176,63 +5180,63 @@ describe("gatherStackAcresForage", () => {
     );
   });
 
-  it("puts the seed the bush was carrying on the shelf, and moves no Gold", async () => {
-    const { token } = await funded();
+  it("gives energy for the berries, takes no seed, and moves no Gold", async () => {
+    const { token, id } = await funded();
+    await tiredAt(id, 20);
     const before = await balance(token);
+    const seedsBefore = (await readStackAcres(token, T0)).seedStock;
     const bush = (await readStackAcres(token, T0)).forageNodes[0];
     expect(bush.ready).toBe(true);
 
     const picked = await gatherStackAcresForage(token, bush.nodeId, T0);
-    expect(picked.foraged).toEqual({
-      nodeId: bush.nodeId,
-      crop: bush.crop,
-      quantity: FORAGE_SEEDS_PER_PICK,
-    });
-    expect(seedsOf(picked, bush.crop)).toBe(
-      seedsOf(await readStackAcres(token, T0), bush.crop),
-    );
-    // Free in both directions: a pick is not a purchase.
+    const gain = FORAGE_BERRIES_PER_PICK * BERRY_ENERGY;
+    expect(picked.foraged).toEqual({ nodeId: bush.nodeId, berries: FORAGE_BERRIES_PER_PICK, energy: gain });
+    expect(picked.energy.level).toBe(20 + gain);
+    expect(picked.seedStock).toEqual(seedsBefore);
     expect(await balance(token)).toBe(before);
   });
 
-  it("ignores the seed ladder -- a foraged crop needs no building", async () => {
+  it("leaves the bush alone when the farmer is already half full", async () => {
     const { token } = await funded();
     const bush = (await readStackAcres(token, T0)).forageNodes[0];
-    // The same crop Ray would refuse to sell, because nothing that uses it
-    // is built (see lib/stackacres/seed-unlocks.ts).
-    await expect(
-      buyStackAcresSeed(token, { crop: bush.crop, quantity: 1 }, T0),
-    ).rejects.toThrow("locked");
+    const refused = await gatherStackAcresForage(token, bush.nodeId, T0);
+    expect(refused.foraged).toBeNull();
+    expect(refused.forageNodes.find((node) => node.nodeId === bush.nodeId)?.ready).toBe(true);
+    expect(refused.energy.level).toBe(ENERGY_MAX);
+  });
+
+  it("stops at the regen cap instead of filling the bar", async () => {
+    const { token, id } = await funded();
+    await tiredAt(id, ENERGY_REGEN_CAP - 3);
+    const bush = (await readStackAcres(token, T0)).forageNodes[0];
     const picked = await gatherStackAcresForage(token, bush.nodeId, T0);
-    expect(picked.foraged?.crop).toBe(bush.crop);
+    expect(picked.energy.level).toBe(ENERGY_REGEN_CAP);
+    expect(picked.foraged?.energy).toBe(3);
   });
 
   it("goes bare after a pick and refuses another until it has come back", async () => {
-    const { token } = await funded();
+    const { token, id } = await funded();
+    await tiredAt(id, 5);
     const bush = (await readStackAcres(token, T0)).forageNodes[0];
     const picked = await gatherStackAcresForage(token, bush.nodeId, T0);
-    const after = picked.forageNodes.find((node) => node.nodeId === bush.nodeId);
-    expect(after?.ready).toBe(false);
-    // Already showing the NEXT seed, so the bush reads as changed rather
-    // than merely emptied.
-    expect(after?.crop).toBe(nextForageCrop(bush.crop));
+    expect(picked.forageNodes.find((node) => node.nodeId === bush.nodeId)?.ready).toBe(false);
 
-    const seedsBefore = seedsOf(picked, bush.crop);
     const refused = await gatherStackAcresForage(token, bush.nodeId, T0);
     expect(refused.foraged).toBeNull();
-    expect(seedsOf(refused, bush.crop)).toBe(seedsBefore);
+    expect(refused.energy.level).toBe(picked.energy.level);
 
     const later = new Date(T0.getTime() + FORAGE_REGROW_MS + 1000);
     const again = await gatherStackAcresForage(token, bush.nodeId, later);
-    expect(again.foraged?.crop).toBe(nextForageCrop(bush.crop));
+    expect(again.foraged?.berries).toBe(FORAGE_BERRIES_PER_PICK);
   });
 
   it("keeps the four bushes independent", async () => {
-    const { token } = await funded();
+    const { token, id } = await funded();
+    await tiredAt(id, 5);
     const bushes = (await readStackAcres(token, T0)).forageNodes;
     await gatherStackAcresForage(token, bushes[0].nodeId, T0);
     const other = await gatherStackAcresForage(token, bushes[1].nodeId, T0);
-    expect(other.foraged?.crop).toBe(bushes[1].crop);
+    expect(other.foraged?.nodeId).toBe(bushes[1].nodeId);
   });
 });
 

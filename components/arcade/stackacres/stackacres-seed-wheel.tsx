@@ -22,10 +22,8 @@ import { StackAcresIcon } from "./stackacres-icon";
  * (`.sa-seed-wheel` sets `touch-action: pan-x` over the token's own `none`),
  * which is what the old dock had to fight with `rowGesture` to fake.
  *
- * An empty wheel used to offer a button through to Ray's shop. Seeds come off
- * the farmyard's berry bushes now (lib/stackacres/forage.ts), which is both
- * free and the first thing a new farm can do, and Cora sells the rest in town
- * (the barn stopped selling seed), so the empty row says where to look.
+ * An empty wheel used to offer a button through to Ray's shop. Cora sells seed in town (the barn stopped selling it), and the berry bushes
+ * give energy, not seed, so the empty row says where to look.
  */
 
 export interface SeedWheelItem {
@@ -74,8 +72,7 @@ export function StackAcresSeedWheel({ items, picked, onPick, onClose }: StackAcr
       {empty ? (
         <div className="sa-gel-empty">
           <p>
-            No seeds on hand. {SEED_SELLER_NAME} sells seed at {SEED_SELLER_WHERE}, and the berry bushes around the
-            Homestead hold some too.
+            No seeds on hand. {SEED_SELLER_NAME} sells seed at {SEED_SELLER_WHERE}.
           </p>
         </div>
       ) : (

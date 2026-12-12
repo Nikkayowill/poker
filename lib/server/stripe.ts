@@ -81,6 +81,18 @@ export async function buildCheckoutSession(stripe: Stripe, request: CheckoutSess
   return session;
 }
 
+/**
+ * The Checkout Session id behind a payment, when that session was a Gold
+ * purchase. A refund or dispute event names the payment, but Gold is recorded
+ * per session, so this is the lookup between the two. Null for any other kind
+ * of payment.
+ */
+export async function goldSessionIdForPaymentIntent(stripe: Stripe, paymentIntentId: string): Promise<string | null> {
+  const sessions = await stripe.checkout.sessions.list({ payment_intent: paymentIntentId, limit: 1 });
+  const session = sessions.data[0];
+  return session?.metadata?.kind === "gold_purchase" ? session.id : null;
+}
+
 export function stripeWebhookSecret(): string | null {
   return process.env.STRIPE_WEBHOOK_SECRET?.trim() || null;
 }

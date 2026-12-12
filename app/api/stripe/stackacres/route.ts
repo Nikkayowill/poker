@@ -4,6 +4,7 @@ import { ensureProfile, setStackAcresAccess } from "@/lib/server/profile-store";
 import { pendingAcceptances } from "@/lib/server/legal-store";
 import { enforceRateLimit } from "@/lib/server/rate-limit";
 import { readSessionToken } from "@/lib/server/session";
+import { checkoutReturnOrigin } from "@/lib/server/site-origin";
 import { publicErrorMessage } from "@/lib/server/public-error";
 import { tokenHasStackAcresAccess } from "@/lib/server/stackacres-access";
 import { buildCheckoutSession, resolveStackAcresPrice, stripeClient } from "@/lib/server/stripe";
@@ -64,7 +65,7 @@ export async function POST(request: NextRequest) {
     }
 
     const price = await resolveStackAcresPrice("live");
-    const origin = request.nextUrl.origin;
+    const origin = checkoutReturnOrigin(request);
     const session = await buildCheckoutSession(stripe, {
       mode: "payment",
       priceId: price.priceId,

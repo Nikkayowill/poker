@@ -1,4 +1,5 @@
 import "server-only";
+import { cleanDisplayName, isReservedDisplayName } from "@/lib/profile/display-name";
 import { randomUUID } from "crypto";
 import { avatarPresets, profileAccents } from "@/lib/profile/types";
 import type { AvatarPreset, PlayerProfile, ProfileUpdate, PublicProfileSummary } from "@/lib/profile/types";
@@ -178,6 +179,17 @@ function fromRow(row: Record<string, unknown>): StoredProfile {
 
 
 /**
+ * The name a brand-new profile may start with: cleaned, and never one that
+ * passes for the team. Anything else falls back to the default, so a guest who
+ * types "Admin" into a table-join box still gets a seat, just not that name.
+ */
+function startingDisplayName(name: string | undefined): string | undefined {
+  if (!name) return undefined;
+  const cleaned = cleanDisplayName(name);
+  return cleaned && !isReservedDisplayName(cleaned) ? cleaned : undefined;
+}
+
+/**
  * Memory-mode equip. Lives here because the profile map is module-private;
  * the Supabase path writes the column directly from the cosmetics store.
  */
@@ -189,11 +201,12 @@ export function setEquippedInMemory(token: string, equipped: EquippedCosmetics, 
 
 
 export async function ensureProfile(token: string, preferredName?: string): Promise<PlayerProfile> {
+  const startingName = startingDisplayName(preferredName);
   const supabase = adminClient();
   if (!supabase) {
     const current = memoryProfiles.get(token);
     if (current) return publicProfile(current);
-    const created = defaultProfile(preferredName);
+    const created = defaultProfile(startingName);
     memoryProfiles.set(token, created);
     return publicProfile(created);
   }
@@ -221,7 +234,7 @@ export async function ensureProfile(token: string, preferredName?: string): Prom
 
   // First sight of this token. The session row has to exist before a profile
   // is allowed to point at it, so this is where the upsert genuinely belongs.
-  const displayName = preferredName?.trim() || "Player";
+  const displayName = startingName ?? "Player";
   const { error: sessionError } = await supabase.from("player_sessions").upsert(
     { token, display_name: displayName, last_seen_at: new Date().toISOString() },
     { onConflict: "token", ignoreDuplicates: true },
@@ -304,7 +317,12 @@ export async function updateProfile(token: string, update: ProfileUpdate): Promi
   const validPreset = avatarPresets.some((preset) => preset.id === update.avatarPreset);
   const validAccent = profileAccents.includes(update.accent as (typeof profileAccents)[number]);
   if (!validPreset || !validAccent) throw new Error("That profile style is not available.");
-  const displayName = update.displayName.trim();
+  const displayName = cleanDisplayName(update.displayName);
+  if (!displayName) throw new Error("Choose a valid name.");
+  // Only the admin-badge holder may use a name that passes for the team.
+  if (isReservedDisplayName(displayName) && !(await ensureProfile(token)).adminBadge) {
+    throw new Error("That name is reserved.");
+  }
   const now = new Date().toISOString();
   const supabase = adminClient();
 

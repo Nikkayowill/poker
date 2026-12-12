@@ -106,6 +106,37 @@ export async function restoreStackAcresPurchase(paymentIntentId: string): Promis
   return typeof data === "string" ? data : null;
 }
 
+/**
+ * Takes back the Gold a refunded or disputed live purchase paid out, once.
+ * Returns the Gold removed, or null when there was nothing to reverse (not a
+ * Gold purchase, a test payment, or already reversed). Never goes below a zero
+ * balance, so a player who already spent it keeps the loss on the seller's side.
+ */
+export async function reverseStripeGoldPayment(
+  stripeSessionId: string,
+  status: "refunded" | "disputed",
+): Promise<number | null> {
+  const supabase = adminClient();
+  if (!supabase) throw new Error("Stripe purchases require Supabase persistence.");
+  const { data, error } = await supabase.rpc("reverse_stripe_gold_payment", {
+    p_stripe_session_id: stripeSessionId,
+    p_status: status,
+  });
+  if (error) throw new Error(`Could not reverse Gold payment: ${error.message}`);
+  return typeof data === "number" ? data : null;
+}
+
+/** Gives back the Gold a won dispute had taken. Returns the Gold restored, or null when there was nothing to restore. */
+export async function restoreStripeGoldPayment(stripeSessionId: string): Promise<number | null> {
+  const supabase = adminClient();
+  if (!supabase) throw new Error("Stripe purchases require Supabase persistence.");
+  const { data, error } = await supabase.rpc("restore_stripe_gold_payment", {
+    p_stripe_session_id: stripeSessionId,
+  });
+  if (error) throw new Error(`Could not restore Gold payment: ${error.message}`);
+  return typeof data === "number" ? data : null;
+}
+
 export type StripeSubscriptionStatus =
   | "active" | "trialing" | "past_due" | "canceled" | "unpaid"
   | "incomplete" | "incomplete_expired" | "paused";

@@ -205,6 +205,9 @@ __setTrowelCritChanceForTest(0);
 // a thrown error, standing in for the DB trigger raising (which the memory
 // branch cannot do). Found in security review on the Mint: that throw once
 // skipped the refund entirely.
+// The service rolls with secureRandom; these tests pin outcomes by spying on Math.random.
+vi.mock("@/lib/secure-random", () => ({ secureRandom: () => Math.random() }));
+
 vi.mock("./stackacres-store", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./stackacres-store")>();
   return {

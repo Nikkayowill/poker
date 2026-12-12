@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { publicErrorMessage } from "@/lib/server/public-error";
 import { isCronAuthorized } from "@/lib/server/admin-auth";
 import { pruneGameActions } from "@/lib/server/game-store";
 import { enforceRateLimit } from "@/lib/server/rate-limit";
@@ -24,7 +25,7 @@ export async function GET(request: NextRequest) {
     const result = await pruneGameActions();
     return NextResponse.json(result);
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Could not prune game_actions.";
+    const message = publicErrorMessage(error, "Could not prune game_actions.");
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }

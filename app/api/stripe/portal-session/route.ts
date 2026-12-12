@@ -4,6 +4,7 @@ import { createPortalSession, stripeClient } from "@/lib/server/stripe";
 import { latestStripeSubscription } from "@/lib/server/stripe-store";
 import { enforceRateLimit } from "@/lib/server/rate-limit";
 import { readSessionToken } from "@/lib/server/session";
+import { checkoutReturnOrigin } from "@/lib/server/site-origin";
 import { publicErrorMessage } from "@/lib/server/public-error";
 
 export const runtime = "nodejs";
@@ -30,7 +31,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "You don't have a membership to manage yet." }, { status: 404 });
     }
 
-    const url = await createPortalSession(membership.stripeCustomerId, `${request.nextUrl.origin}/store`, "live");
+    const url = await createPortalSession(membership.stripeCustomerId, `${checkoutReturnOrigin(request)}/store`, "live");
     return NextResponse.json({ url });
   } catch (error) {
     const message = publicErrorMessage(error, "Could not open the membership portal.");

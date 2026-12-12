@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { isAdminAuthorized } from "@/lib/server/admin-auth";
+import { recordAdminAction } from "@/lib/server/admin-audit";
+import { publicErrorMessage } from "@/lib/server/public-error";
 import { buildCheckoutSession, isTestPurchaseAllowed, stripeTestClient, supportTierByKey } from "@/lib/server/stripe";
 import { enforceRateLimit } from "@/lib/server/rate-limit";
 
@@ -58,6 +60,7 @@ export async function POST(request: NextRequest) {
         cancelUrl: `${origin}/?payment=cancelled`,
         metadata: { kind: "support_one_time", tier_key: def.key, profile_id: profileId, billing: "one_time" },
       });
+      await recordAdminAction(request, "stripe.test-checkout", profileId, { tierKey, billing });
       return NextResponse.json({ url: session.url, sessionId: session.id });
     }
 
@@ -72,9 +75,10 @@ export async function POST(request: NextRequest) {
       subscriptionMetadata: { profile_id: profileId, tier_key: def.key },
       metadata: { kind: "support_subscription", tier_key: def.key, profile_id: profileId },
     });
+    await recordAdminAction(request, "stripe.test-checkout", profileId, { tierKey, billing });
     return NextResponse.json({ url: session.url, sessionId: session.id });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Could not start a test checkout.";
+    const message = publicErrorMessage(error, "Could not start a test checkout.");
     return NextResponse.json({ error: message }, { status: 400 });
   }
 }

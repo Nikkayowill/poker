@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { archiveStaleGames, countActiveGames } from "@/lib/server/game-store";
 import { enforceRateLimit } from "@/lib/server/rate-limit";
 import { isAdminAuthorized } from "@/lib/server/admin-auth";
+import { recordAdminAction } from "@/lib/server/admin-audit";
+import { publicErrorMessage } from "@/lib/server/public-error";
 
 export const runtime = "nodejs";
 
@@ -15,7 +17,7 @@ export async function GET(request: NextRequest) {
     const counts = await countActiveGames();
     return NextResponse.json(counts);
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Could not count active tables.";
+    const message = publicErrorMessage(error, "Could not count active tables.");
     return NextResponse.json({ error: message }, { status: 400 });
   }
 }
@@ -44,9 +46,10 @@ export async function POST(request: NextRequest) {
       total += archived;
       if (archived === 0) break;
     }
+    await recordAdminAction(request, "tables.sweep", null, { archived: total });
     return NextResponse.json({ archived: total });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Could not sweep stale tables.";
+    const message = publicErrorMessage(error, "Could not sweep stale tables.");
     return NextResponse.json({ error: message }, { status: 400 });
   }
 }

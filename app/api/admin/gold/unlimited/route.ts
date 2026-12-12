@@ -3,6 +3,8 @@ import { z } from "zod";
 import { setUnlimitedGold } from "@/lib/server/profile-store";
 import { enforceRateLimit } from "@/lib/server/rate-limit";
 import { isAdminAuthorized } from "@/lib/server/admin-auth";
+import { recordAdminAction } from "@/lib/server/admin-audit";
+import { publicErrorMessage } from "@/lib/server/public-error";
 
 export const runtime = "nodejs";
 
@@ -23,9 +25,10 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Provide a valid profileId and unlimited flag." }, { status: 400 });
     }
     await setUnlimitedGold(parsed.data.profileId, parsed.data.unlimited);
+    await recordAdminAction(request, "gold.unlimited", parsed.data.profileId, { unlimited: parsed.data.unlimited });
     return NextResponse.json({ ok: true });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Could not update that profile's Gold flag.";
+    const message = publicErrorMessage(error, "Could not update that profile's Gold flag.");
     return NextResponse.json({ error: message }, { status: 400 });
   }
 }

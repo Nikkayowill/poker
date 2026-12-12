@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { publicErrorMessage } from "@/lib/server/public-error";
 import { isCronAuthorized } from "@/lib/server/admin-auth";
 import { enforceRateLimit } from "@/lib/server/rate-limit";
 import { reconcileOrphanedGoldDebits } from "@/lib/server/profile-store";
@@ -50,7 +51,7 @@ export async function GET(request: NextRequest) {
     const result = await reconcileOrphanedGoldDebits(15);
     return NextResponse.json({ ...result, duels });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Could not run the stake reconciliation sweep.";
+    const message = publicErrorMessage(error, "Could not run the stake reconciliation sweep.");
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }

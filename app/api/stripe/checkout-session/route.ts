@@ -11,6 +11,7 @@ import { latestStripeSubscription } from "@/lib/server/stripe-store";
 import { pendingAcceptances } from "@/lib/server/legal-store";
 import { enforceRateLimit } from "@/lib/server/rate-limit";
 import { readSessionToken } from "@/lib/server/session";
+import { checkoutReturnOrigin } from "@/lib/server/site-origin";
 import { publicErrorMessage } from "@/lib/server/public-error";
 
 export const runtime = "nodejs";
@@ -71,7 +72,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const origin = request.nextUrl.origin;
+    const origin = checkoutReturnOrigin(request);
 
     if (!("billing" in parsed.data)) {
       const { tierKey, gameId } = parsed.data;

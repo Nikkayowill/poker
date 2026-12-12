@@ -6,12 +6,16 @@ import { TIER_CONFIG } from "@/lib/game/tiers";
 import { createStoredGame, getStoredGame, updateStoredGame } from "@/lib/server/game-store";
 import { openHeadsUpQuickPlay } from "@/lib/server/heads-up-service";
 import { getHeadsUpTableById } from "@/lib/server/heads-up-store";
-import { adjustGold, creditGold, ensureProfile } from "@/lib/server/profile-store";
+import { adjustGold, creditGoldByProfileLedgered, ensureProfile } from "@/lib/server/profile-store";
 import { POST } from "./route";
 
 vi.mock("@/lib/server/profile-store", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/server/profile-store")>();
-  return { ...actual, creditGold: vi.fn(actual.creditGold) };
+  return {
+    ...actual,
+    creditGold: vi.fn(actual.creditGold),
+    creditGoldByProfileLedgered: vi.fn(actual.creditGoldByProfileLedgered),
+  };
 });
 
 function actionRequest(token: string, gameId: string, body: unknown) {
@@ -97,26 +101,49 @@ afterEach(() => {
 });
 
 describe("POST /api/games/[id]/actions", () => {
-  it("logs a failed cash-out credit instead of swallowing it", async () => {
+  it("retries a failed cash-out credit and pays the stack once", async () => {
     const token = randomUUID();
     const game = createGame(token, "Host", undefined, { isPrivate: true });
     await createStoredGame(game);
     const stack = game.seats.find((seat) => seat.ownerToken === token)?.stack ?? 0;
     expect(stack).toBeGreaterThan(0);
+    const before = await balance(token);
 
     const failure = new Error("wallet down");
-    vi.mocked(creditGold).mockRejectedValueOnce(failure);
+    vi.mocked(creditGoldByProfileLedgered).mockRejectedValueOnce(failure);
     const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
 
     const response = await POST(leaveRequest(token, game.id), { params: Promise.resolve({ id: game.id }) });
 
     expect(response.status).toBe(200);
     expect((await response.json()).cashedOut).toBe(stack);
-    expect(logged).toHaveBeenCalledWith("games.cash_out_credit_failed", {
-      gameId: game.id,
-      amount: stack,
-      error: failure,
-    });
+    expect(logged).toHaveBeenCalledWith(
+      "games.cash_out_credit_failed",
+      expect.objectContaining({ amount: stack, attempt: 0, error: failure }),
+    );
+    expect(await balance(token)).toBe(before + stack);
+  });
+
+  it("logs enough to pay a cash-out by hand when every attempt fails", async () => {
+    const token = randomUUID();
+    const game = createGame(token, "Host", undefined, { isPrivate: true });
+    await createStoredGame(game);
+    const stack = game.seats.find((seat) => seat.ownerToken === token)?.stack ?? 0;
+
+    const failure = new Error("wallet down");
+    vi.mocked(creditGoldByProfileLedgered)
+      .mockRejectedValueOnce(failure)
+      .mockRejectedValueOnce(failure)
+      .mockRejectedValueOnce(failure);
+    const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+    const response = await POST(leaveRequest(token, game.id), { params: Promise.resolve({ id: game.id }) });
+
+    expect(response.status).toBe(200);
+    expect(logged).toHaveBeenCalledWith(
+      "games.cash_out_lost",
+      expect.objectContaining({ amount: stack, correlationId: expect.stringContaining(`cashout:${game.id}:`) }),
+    );
   });
 
   it("settles a tournament whose winner was named by the timed advance on load, even when the action is refused", async () => {

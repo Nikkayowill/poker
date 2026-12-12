@@ -3,6 +3,8 @@ import { z } from "zod";
 import { cancelWaitingPvpTable, listWaitingPvpTables } from "@/lib/server/admin-live-tables";
 import { enforceRateLimit } from "@/lib/server/rate-limit";
 import { isAdminAuthorized } from "@/lib/server/admin-auth";
+import { recordAdminAction } from "@/lib/server/admin-audit";
+import { publicErrorMessage } from "@/lib/server/public-error";
 
 export const runtime = "nodejs";
 
@@ -16,7 +18,7 @@ export async function GET(request: NextRequest) {
     const tables = await listWaitingPvpTables();
     return NextResponse.json({ tables });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Could not load waiting PvP tables.";
+    const message = publicErrorMessage(error, "Could not load waiting PvP tables.");
     return NextResponse.json({ error: message }, { status: 400 });
   }
 }
@@ -43,9 +45,10 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Provide a valid kind and tableId." }, { status: 400 });
     }
     const result = await cancelWaitingPvpTable(parsed.data.kind, parsed.data.tableId);
+    await recordAdminAction(request, "pvp-table.cancel", parsed.data.tableId, { kind: parsed.data.kind });
     return NextResponse.json(result);
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Could not cancel that table.";
+    const message = publicErrorMessage(error, "Could not cancel that table.");
     return NextResponse.json({ error: message }, { status: 400 });
   }
 }

@@ -360,40 +360,22 @@ def decorate(area):
                 dx, dy = int((hash2(s, k, 101) - 0.5) * 26), 2 + int(hash2(s, k, 102) * 6)
                 made = twig(s + k) if hash2(s, k, 103) < 0.25 else leaves(s + k)
                 place("leaves/twigs", made, bx + dx, by + dy, False, allow=("tree",))
-        if hash2(s, 2, 104) < 0.45:                                  # mushrooms and ferns at the forest edge
-            r = hash2(s, 4, 106)
-            made = mushrooms(s) if r < 0.35 else fern(s) if r < 0.75 else grass_clump(s)
+        if hash2(s, 2, 104) < 0.45:                                  # mushrooms at the forest edge
+            made = mushrooms(s)
             side = -1 if hash2(s, 3, 105) < 0.5 else 1
             for dx, dy in ((side * 6, 15), (-side * 6, 15), (0, 18), (side * 12, 16)):
-                if place("mushrooms/ferns", made, bx + dx, by + dy + int(hash2(s, 5, 107) * 3), True):
+                if place("mushrooms", made, bx + dx, by + dy + int(hash2(s, 5, 107) * 3), True):
                     break
-
-    for x0, y0, x1, y1, kind, bx, by, img in [b for b in sp.boxes if b[4] == "fence"]:
-        horizontal = img.size[1] == 12
-        posts = ([(x, by + 2) for x in range(x0 + 3, x1 - 3, 16)] if horizontal
-                 else [(bx, y + 8) for y in range(y0, y1 - 6, 16)])
-        for k, (px, py) in enumerate(posts):
-            s = px * 13 + py * 7
-            if hash2(s, k, 110) < 0.34:
-                made = weeds(s) if hash2(s, k, 111) < 0.65 else flower_stalks(s, ("white", "straw", "pink", "blue")[k % 4])
-                spots = ((px, py - 5), (px, py + 7)) if horizontal else ((px - 7, py), (px + 7, py))
-                for sx, sy in spots:
-                    if place("fence weeds", made, sx, sy, True, allow=("fence",)):
-                        break
 
     for x0, y0, x1, y1, kind, bx, by, img in [b for b in sp.boxes if b[4] == "building"]:
         s = bx * 7 + by
-        for corner, cx in enumerate((x0 - 7, x1 + 6)):              # corners: a weed or a flower clump
-            made = flower_stalks(s + corner, ("pink", "straw")[corner]) if hash2(s, corner, 120) < 0.5 else weeds(s + corner)
-            place("corner plants", made, cx, by + 2, True)
-        for k, x in enumerate(range(x0 + 4, x1 - 4, 14)):           # foundation pebbles and grass
-            if hash2(s, k, 121) < 0.55:
-                made = pebbles(s + k) if hash2(s, k, 122) < 0.55 else grass_clump(s + k)
-                standing = made[0].size != (9, 5)
-                place("foundation", made, x + int(hash2(s, k, 123) * 6), y1 + 3 + int(hash2(s, k, 124) * 3), standing)
+        for k, x in enumerate(range(x0 + 4, x1 - 4, 14)):           # foundation pebbles
+            if hash2(s, k, 121) < 0.55 and hash2(s, k, 122) < 0.55:
+                made = pebbles(s + k)
+                place("foundation", made, x + int(hash2(s, k, 123) * 6), y1 + 3 + int(hash2(s, k, 124) * 3), made[0].size != (9, 5))
 
-    # No weeds or flowers out in the open meadow: that is the ground the hoe breaks, and a hoed square should
-    # be bare earth. Flowers and tufts stay along fences, walls and the treeline.
+    # No weeds, flowers, ferns or grass tufts anywhere on the grass: it is the ground the hoe breaks, and a hoed
+    # square should be bare earth with nothing fixed beside it.
     patches = []
 
     by_pond = terrain.dilate(sp.pond, 5)

@@ -108,6 +108,17 @@ describe("noticing the farmer", () => {
   });
 });
 
+describe("fishing", () => {
+  it("keeps facing the water however long it goes on, even with the farmer close by", () => {
+    const s = sim(standing(100, 100, "right", "fish"));
+    s.run(1500);
+    for (const look of s.run(60_000, { farmer: { x: 120, y: 100, walking: false } })) {
+      expect(look.facing).toBe("right");
+      expect(look.anim).toBe("fish");
+    }
+  });
+});
+
 describe("walking", () => {
   it("turns the way they are going and takes a breath before setting off", () => {
     const s = sim(leavesAt(1000));

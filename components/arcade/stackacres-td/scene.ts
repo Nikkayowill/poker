@@ -153,6 +153,7 @@ import type { StackAcresSceneUnit, TapPoint, TravelerUnlocks, UseSquare } from "
 import type { EmoteKind, EmoteTarget, FarmerAction, RevealedFish } from "../stackacres/world-contract";
 import { AmbientLife, type AmbientSpec } from "./ambient-life";
 import { ChimneySmoke, type Emitter } from "./chimney-smoke";
+import { AnglerRig } from "./angler-rig";
 import { DaylightLayer, type LightPoint } from "./daylight-layer";
 import { SunlightLayer } from "./sunlight-layer";
 import { WaterFilm } from "./water-film";
@@ -401,9 +402,6 @@ const DOCK_CAST_SPOT: Point = { x: 416, y: 44 };
 const DOCK_PLANKS = new Phaser.Geom.Rectangle(400, 16, 32, 96);
 /** How close to the dock he has to be for the belt to show the rod and the bait. */
 const NEAR_WATER = 64;
-/** Where a townsperson's float sits out from them, and the depth the lines are drawn at (over the water and the people). */
-const ANGLER_REACH = 44;
-const ANGLER_DEPTH = 900;
 /** A tap this close to a bank, or on the water out from it, fishes from it. */
 const BANK_TAP_REACH = 24;
 /** Where each pen's animals stand: the area, its spots zone, and how the grid of them is laid out.
@@ -732,8 +730,8 @@ export class TopdownScene extends Phaser.Scene {
   private pendingSheet: HTMLImageElement | null | undefined;
   /** The cast in progress, or null. Its presence is the input lock. */
   private cast: CastRun | null = null;
-  /** The lines of the townsfolk fishing on this map (`drawAnglers`). */
-  private anglerGfx: Phaser.GameObjects.Graphics | null = null;
+  /** The townsfolk fishing on this map: their casts, bites and catches. */
+  private anglers!: AnglerRig;
   /** The bite's kick, decaying to nothing. Applied in `placeCamera`, because
    *  that sets the scroll outright every frame and would overwrite Phaser's
    *  own `shake` before it drew. */
@@ -968,6 +966,7 @@ export class TopdownScene extends Phaser.Scene {
     this.smoke = new ChimneySmoke(this, (object) => this.keep(object));
     this.life = new AmbientLife(this, (object) => this.keep(object));
     this.water = new WaterFilm(this, (object) => this.keep(object));
+    this.anglers = new AnglerRig(this, (object) => this.keep(object));
     this.people = new PeopleLife(this, (object) => this.keep(object), STANDING);
     this.walkers = new NpcWalkers(new Map<string, AreaSpecForRoutines>(this.specs), STANDING);
     this.walkers.setHourLength(STACKACRES_HOUR_MS);
@@ -1072,7 +1071,7 @@ export class TopdownScene extends Phaser.Scene {
         if (node) this.speech.say(name, partner, text, ms, time, () => (node.sprite.visible ? { x: node.sprite.x, y: node.sprite.y } : null));
       },
     );
-    this.drawAnglers(time);
+    this.anglers.update(time, this.walkers.anglers(), this.reducedMotion);
     this.speech.update(time);
     this.updateTownChoices(time);
     this.updateSupplyBus();
@@ -1091,42 +1090,6 @@ export class TopdownScene extends Phaser.Scene {
     this.seeThrough.update(this.pos, delta, this.reducedMotion);
     this.worksite?.update(delta, this.reducedMotion);
     this.storeSpeaker(time);
-  }
-
-  /** A line from each fishing townsperson's rod to a float on the water in front of them. */
-  private drawAnglers(time: number): void {
-    const anglers = this.walkers.anglers();
-    if (anglers.length === 0 && !this.anglerGfx) return;
-    if (!this.anglerGfx || !this.anglerGfx.active) {
-      this.anglerGfx = this.keep(this.add.graphics().setDepth(ANGLER_DEPTH));
-    }
-    const gfx = this.anglerGfx;
-    gfx.clear();
-    for (const { x, y, facing } of anglers) {
-      if (facing !== "left" && facing !== "right") continue;
-      const dir = facing === "left" ? -1 : 1;
-      const tip = { x: x + dir * 23, y: y - 19 };
-      const bob = this.reducedMotion ? 0 : Math.sin(time / 520 + x) * 0.9;
-      const float = { x: x + dir * ANGLER_REACH, y: y - 2 + bob };
-      // The line sags in the middle, a quadratic curve cut into short strokes.
-      gfx.lineStyle(1, 0xe9e2cc, 0.85);
-      gfx.beginPath();
-      gfx.moveTo(tip.x, tip.y);
-      const sag = Math.max(tip.y, float.y) + 3;
-      for (let i = 1; i <= 8; i++) {
-        const t = i / 8;
-        const mx = (tip.x + float.x) / 2;
-        gfx.lineTo(
-          (1 - t) * (1 - t) * tip.x + 2 * (1 - t) * t * mx + t * t * float.x,
-          (1 - t) * (1 - t) * tip.y + 2 * (1 - t) * t * sag + t * t * float.y,
-        );
-      }
-      gfx.strokePath();
-      gfx.fillStyle(0xd8564a, 1);
-      gfx.fillCircle(float.x, float.y, 1.6);
-      gfx.lineStyle(1, 0x140c1c, 1);
-      gfx.strokeCircle(float.x, float.y, 1.6);
-    }
   }
 
   private walk(delta: number): void {
@@ -1468,6 +1431,7 @@ export class TopdownScene extends Phaser.Scene {
     this.speech.clear();
     this.choices.close();
     this.gates.clear();
+    this.anglers.reset();
     // Having been through a gate is all the pointer to it was for.
     if (name === "city" || name === "empire") this.gates.markSeen(name);
     this.stopWorksiteDemo();

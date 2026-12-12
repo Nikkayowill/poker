@@ -21,6 +21,16 @@ const MUSIC_CONFIG: Record<TimeOfDay, { file: string; fadeTime: number }> = {
 };
 
 let currentTrack: HTMLAudioElement | null = null;
+
+// Where the listener is and whether the shop speaker is talking. A track's own fade is a fraction of full
+// level; what reaches the speakers is that fraction times `mixGain`, which eases toward the room's level
+// and the speaker's duck. (iOS ignores `audio.volume`, so there the music plays at one level throughout.)
+const levels = new WeakMap<HTMLAudioElement, number>();
+let roomGain = 1;
+let duckGain = 1;
+let mixGain = 1;
+let mixTimer: ReturnType<typeof setInterval> | null = null;
+let duckId = 0;
 let musicEnabled = true; // Separate from SFX mute; persisted to localStorage
 let globalMuteEnabled = false;
 
@@ -83,7 +93,7 @@ export async function playStackAcresMusic(tod?: TimeOfDay): Promise<void> {
 
   const nextTrack = new Audio(config.file);
   nextTrack.loop = true;
-  nextTrack.volume = 0; // Start muted for crossfade
+  setLevel(nextTrack, 0); // Start muted for crossfade
 
   try {
     // Start the new track and let it buffer
@@ -110,6 +120,15 @@ export async function playStackAcresMusic(tod?: TimeOfDay): Promise<void> {
  * Stop all background music and clean up. Call on component unmount.
  */
 export function stopStackAcresMusic(): void {
+  // Nothing carries over to the next visit: it starts outdoors, with the speaker quiet.
+  roomGain = 1;
+  duckGain = 1;
+  mixGain = 1;
+  duckId++;
+  if (mixTimer) {
+    clearInterval(mixTimer);
+    mixTimer = null;
+  }
   if (currentTrack) {
     currentTrack.pause();
     currentTrack.currentTime = 0;
@@ -156,6 +175,57 @@ export function setGlobalMute(muted: boolean): void {
   }
 }
 
+/** Walking into a building turns the score down; walking out turns it back up. `gain` is 0 to 1. */
+export function setStackAcresMusicRoomGain(gain: number, rampMs = 1200): void {
+  roomGain = Math.min(1, Math.max(0, gain));
+  remix(rampMs);
+}
+
+/** Turns the score down to `depth` of what it was for `holdMs`, then eases it back over `backMs`. A later duck
+ *  takes over from an earlier one. */
+export function duckStackAcresMusic(holdMs: number, depth = 0.5, backMs = 900): void {
+  const id = ++duckId;
+  duckGain = Math.min(1, Math.max(0, depth));
+  remix(250);
+  setTimeout(() => {
+    if (id !== duckId) return;
+    duckGain = 1;
+    remix(backMs);
+  }, holdMs);
+}
+
+/** Eases `mixGain` to the room's level times the duck, and puts the playing track at it. */
+function remix(rampMs: number): void {
+  if (mixTimer) clearInterval(mixTimer);
+  const from = mixGain;
+  const to = roomGain * duckGain;
+  const startTime = Date.now();
+  const apply = () => {
+    if (currentTrack) currentTrack.volume = (levels.get(currentTrack) ?? 1) * mixGain;
+  };
+  if (rampMs <= 0 || from === to) {
+    mixGain = to;
+    mixTimer = null;
+    apply();
+    return;
+  }
+  mixTimer = setInterval(() => {
+    const progress = Math.min((Date.now() - startTime) / rampMs, 1);
+    mixGain = from + (to - from) * progress;
+    apply();
+    if (progress >= 1 && mixTimer) {
+      clearInterval(mixTimer);
+      mixTimer = null;
+    }
+  }, 16);
+}
+
+/** A track's own fade level (0 to 1), as heard at the current mix. */
+function setLevel(audio: HTMLAudioElement, fraction: number): void {
+  levels.set(audio, fraction);
+  audio.volume = fraction * mixGain;
+}
+
 // Internal helpers for crossfading
 
 function fadeOut(
@@ -163,13 +233,13 @@ function fadeOut(
   durationMs: number,
 ): Promise<void> {
   return new Promise((resolve) => {
-    const startVolume = audio.volume;
+    const startLevel = levels.get(audio) ?? 1;
     const startTime = Date.now();
 
     const fadeInterval = setInterval(() => {
       const elapsed = Date.now() - startTime;
       const progress = Math.min(elapsed / durationMs, 1);
-      audio.volume = startVolume * (1 - progress);
+      setLevel(audio, startLevel * (1 - progress));
 
       if (progress >= 1) {
         clearInterval(fadeInterval);
@@ -187,7 +257,7 @@ function fadeIn(audio: HTMLAudioElement, durationMs: number): void {
   const fadeInterval = setInterval(() => {
     const elapsed = Date.now() - startTime;
     const progress = Math.min(elapsed / durationMs, 1);
-    audio.volume = progress;
+    setLevel(audio, progress);
 
     if (progress >= 1) {
       clearInterval(fadeInterval);
@@ -206,8 +276,8 @@ function crossfade(
     const elapsed = Date.now() - startTime;
     const progress = Math.min(elapsed / durationMs, 1);
 
-    oldTrack.volume = 1 - progress;
-    newTrack.volume = progress;
+    setLevel(oldTrack, 1 - progress);
+    setLevel(newTrack, progress);
 
     if (progress >= 1) {
       clearInterval(crossfadeInterval);

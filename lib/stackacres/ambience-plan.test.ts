@@ -9,6 +9,7 @@ import {
   roomCues,
   roomHearsLivestock,
   roomMix,
+  roomMusicGain,
   roomOf,
   roomRiverGain,
   type AmbienceTimeOfDay,
@@ -207,6 +208,15 @@ describe("rooms", () => {
       expect(roomCues("workshop", tod)).toEqual([]);
       expect(roomCues("grocery", tod).map((c) => c.cue)).toEqual(["fridge-hum"]);
     }
+  });
+
+  it("plays the score at full level outdoors and turns it down inside, furthest in the grocery", () => {
+    expect(roomMusicGain("outdoors")).toBe(1);
+    for (const room of ["house", "barn", "workshop"] as const) {
+      expect(roomMusicGain(room), room).toBeGreaterThan(roomMusicGain("grocery"));
+      expect(roomMusicGain(room), room).toBeLessThan(1);
+    }
+    expect(roomMusicGain("grocery")).toBeGreaterThan(0);
   });
 
   it("hears the animals outdoors and in the barn only", () => {

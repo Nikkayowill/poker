@@ -161,7 +161,8 @@ import { busPhaseAt } from "@/lib/stackacres/supply-bus";
 import type { Ask } from "@/lib/stackacres-td/town-talk";
 import { WorksiteCrew } from "./worksite-crew";
 import { setAmbienceRoom } from "@/lib/audio/stackacres-ambience";
-import { roomOf } from "@/lib/stackacres/ambience-plan";
+import { SPEAKER_DUCK, roomMusicGain, roomOf } from "@/lib/stackacres/ambience-plan";
+import { duckStackAcresMusic, setStackAcresMusicRoomGain } from "@/lib/audio/stackacres-music";
 import { StoreAnnouncer } from "@/lib/stackacres-td/store-announcements";
 import { EMPIRE_BUILDINGS, buildingTiles, doorTile, type PlacedEmpireBuilding, type Tile } from "@/lib/stackacres/empire-buildings";
 import type { BuildGhost, GroceryGhost, GroceryScene } from "../stackacres/world-contract";
@@ -1427,6 +1428,7 @@ export class TopdownScene extends Phaser.Scene {
     this.areaName = name;
     // Shut inside a building the outdoor sounds stop (and the grocery gets its own).
     setAmbienceRoom(roomOf(name));
+    setStackAcresMusicRoomGain(roomMusicGain(roomOf(name)));
     this.area = this.specs.get(name)!;
     // Before any tree is built: each canopy hands the sun its top as it is made.
     this.sunlight.build(this.area.width * this.area.tile, this.area.height * this.area.tile, this.area.indoor);
@@ -4767,6 +4769,8 @@ export class TopdownScene extends Phaser.Scene {
     this.paPending = true;
     this.paNextAt = time + PA_GAP_MS[0] + Math.random() * (PA_GAP_MS[1] - PA_GAP_MS[0]);
     storeChimeSound();
+    // The score drops under the chime and the words, and comes back after.
+    duckStackAcresMusic(PA_WORDS_AFTER_MS + 1500 + line.length * 55, SPEAKER_DUCK.depth, SPEAKER_DUCK.backMs);
     // The words follow the chime.
     this.time.delayedCall(PA_WORDS_AFTER_MS, () => {
       this.paPending = false;

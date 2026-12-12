@@ -1,5 +1,5 @@
 """The standing pieces that give the Homestead's margins some life: mushrooms at
-the feet of trees, rocks and stumps along the edges, flowers by the buildings,
+the feet of trees, rocks and stumps along the edges,
 lily pads on the pond. All the LPC pack's (./lpc_props.py).
 
 Kept to the MARGINS on purpose. The open yard is where a player hoes, and every
@@ -76,14 +76,6 @@ def decorate(area, ground):
         roll = _hash(x, y, 22)
         made = lpc_props.stump() if roll < 0.3 else lpc_props.rock(roll > 0.8, n)
         put(made, x, y)
-
-    # Flowers by the buildings, a step off their walls.
-    buildings = [(bx, by) for i, (_, _, bx, by, _, _, _) in enumerate(area.items)
-                 if area.tags.get(i) in ("farmhouse", "barn", "workshop")]
-    for n, (bx, by) in enumerate(buildings):
-        for k, (dx, dy) in enumerate(((-34, 10), (34, 10), (-40, 22), (40, 22))):
-            if _hash(bx + dx, by + dy, 31) < 0.6 and free(bx + dx, by + dy):
-                put(lpc_props.flower(n + k), bx + dx, by + dy, (3, 1))
 
     # More lily pads on the pond, well in from its edge. The pond, not the stream: a stream is too narrow to float one.
     # Never on the dock or anything else already lying on the water.

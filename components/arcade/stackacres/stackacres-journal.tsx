@@ -328,6 +328,24 @@ export function StackAcresJournalSheet({
 
           {tab === "farm" && (
             <div role="tabpanel" id="sa-journal-panel-farm" aria-labelledby="sa-journal-tab-farm" className="sa-journal-panel">
+              <section className="sa-journal-block" aria-labelledby="sa-journal-skills">
+                <h3 id="sa-journal-skills">Skills</h3>
+                <ul className="sa-journal-waiting">
+                  {view.skills.map((skill) => (
+                    <li key={skill.skill}>
+                      <span className="sa-journal-waiting-label">
+                        {skill.label} &middot; level {skill.level}
+                      </span>
+                      <span className="sa-journal-waiting-detail">
+                        {skill.maxed ? "As good as it gets" : `${skill.intoLevel} of ${skill.levelSpan} to the next`}
+                      </span>
+                      <span className="sa-journal-meter" aria-hidden="true">
+                        <span style={{ width: `${skill.fraction * 100}%` }} />
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </section>
               <ol className="sa-goals-list">
                 {view.chapters.map((chapter) => (
                   <li key={chapter.number} className={clsx(chapter.done && "is-done", chapter.current && "is-current")}>

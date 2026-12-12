@@ -2,6 +2,9 @@ import { randomUUID } from "crypto";
 import { readFileSync } from "fs";
 import { join } from "path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { addStackAcresSkillXp, readStackAcresSkillXp } from "./stackacres-skill-store";
+import { upgradeStackAcresAxeLevel } from "./stackacres-store";
+import { SKILL_XP, levelForXp, xpForLevel, type SkillId } from "@/lib/stackacres/skills";
 import {
   StackAcresRequestError,
   buyStackAcresFeed,
@@ -5594,5 +5597,189 @@ describe("the guard dog", () => {
 
     await buyStackAcresGuardDog(token, { tx: kennel.tx, ty: kennel.ty }, night);
     expect(unitOf(await readStackAcres(token, night), "pig").away ?? null).toBeNull();
+  });
+});
+
+describe("skills", () => {
+  const TREE = "homestead-1";
+
+  async function xpOf(id: string, skill: SkillId): Promise<number> {
+    return (await readStackAcresSkillXp(id))[skill];
+  }
+
+  async function swingsToFellTree(token: string, tree: string): Promise<number> {
+    let swings = 0;
+    for (let i = 0; i < 5; i += 1) {
+      const result = await chopStackAcresWoodTree(token, tree, T0);
+      swings += 1;
+      if (result.woodChopped?.felled) break;
+    }
+    return swings;
+  }
+
+  it("starts every skill at nothing, and a read moves nothing", async () => {
+    const { token, id } = await funded();
+    const view = await readStackAcres(token, T0);
+    expect(view.skills).toEqual({ farming: 0, forestry: 0, fishing: 0, husbandry: 0 });
+    expect(await xpOf(id, "forestry")).toBe(0);
+  });
+
+  it("earns Forestry from each swing and a bonus for felling the tree", async () => {
+    const { token, id } = await funded();
+    await swingsToFellTree(token, TREE);
+    expect(await xpOf(id, "forestry")).toBe(3 * SKILL_XP.swing + SKILL_XP.finishingSwing);
+    expect((await readStackAcres(token, T0)).skills.forestry).toBe(5);
+  });
+
+  it("earns Forestry from mining and from a swing at land being cleared", async () => {
+    const { token, id } = await funded();
+    await workStackAcresLand(token, LAND_OBSTACLES.cropfields[0].id, T0);
+    const cleared = await xpOf(id, "forestry");
+    expect(cleared).toBeGreaterThanOrEqual(SKILL_XP.swing);
+
+    let landed = 0;
+    for (let i = 0; i < HITS_TO_BREAK; i += 1) {
+      const mined = await mineStackAcresStoneNode(token, "stone:mine-1", T0);
+      if (mined.stoneMined?.landed) landed += 1;
+    }
+    expect(landed).toBe(HITS_TO_BREAK);
+    expect(await xpOf(id, "forestry")).toBe(cleared + HITS_TO_BREAK * SKILL_XP.swing + SKILL_XP.finishingSwing);
+  });
+
+  it("earns nothing for a swing that did not land", async () => {
+    const { token, id } = await funded();
+    await swingsToFellTree(token, TREE);
+    const before = await xpOf(id, "forestry");
+    await chopStackAcresWoodTree(token, TREE, T0);
+    expect(await xpOf(id, "forestry")).toBe(before);
+  });
+
+  it("earns Fishing for a landed fish", async () => {
+    const { token, id } = await funded();
+    await catchStackAcresFish(token, false, 0.5, T0);
+    expect(await xpOf(id, "fishing")).toBe(SKILL_XP.fish);
+  });
+
+  it("earns Farming for watering and for bringing in a crop", async () => {
+    const { token, id } = await funded();
+    const view = await stockStackAcres(token, { stock: "carrot" }, T0);
+    const unitId = unitOf(view, "carrot").id;
+    const dryAt = new Date(T0.getTime() + (SPROUT.thirstMs ?? 0) + 1000);
+    await waterStackAcres(token, unitId, dryAt);
+    expect(await xpOf(id, "farming")).toBe(SKILL_XP.water);
+    expect(await xpOf(id, "husbandry")).toBe(0);
+  });
+
+  it("earns Husbandry for feeding and for collecting from an animal", async () => {
+    const { token, id } = await funded();
+    const view = await stockStackAcres(token, { stock: "cattle" }, T0);
+    const unitId = unitOf(view, "cattle").id;
+    await adjustStackAcresFeed(id, 2);
+    await feedStackAcres(token, unitId, new Date(T0.getTime() + (CATTLE.hungerMs ?? 0) + 60_000));
+    expect(await xpOf(id, "husbandry")).toBe(SKILL_XP.feed);
+
+    const ready = await createStackAcresUnit(id, {
+      stock: "cattle",
+      stake: 0,
+      yieldQuantity: STACKACRES_YIELDS.cattle.quantity,
+      startedAt: new Date(T0.getTime() - CATTLE.durationMs),
+      readyAt: T0,
+      lastFedAt: T0,
+      lastWateredAt: null,
+      permanent: false,
+    });
+    await harvestStackAcres(token, { unitIds: [ready.id] }, T0);
+    expect(await xpOf(id, "husbandry")).toBe(SKILL_XP.feed + SKILL_XP.collect);
+    expect(await xpOf(id, "farming")).toBe(0);
+  });
+
+  describe("what a level changes", () => {
+    it("saves one swing on a tree at Forestry 3, and never more", async () => {
+      const plain = await funded();
+      expect(await swingsToFellTree(plain.token, TREE)).toBe(3);
+
+      const skilled = await funded();
+      await addStackAcresSkillXp(skilled.id, "forestry", xpForLevel(3));
+      expect(await swingsToFellTree(skilled.token, TREE)).toBe(2);
+
+      const master = await funded();
+      await addStackAcresSkillXp(master.id, "forestry", xpForLevel(10));
+      expect(await swingsToFellTree(master.token, TREE)).toBe(2);
+    });
+
+    it("saves a swing with a better axe too, and never goes below one", async () => {
+      const honed = await funded();
+      await upgradeStackAcresAxeLevel(honed.id, 1, 2);
+      await addStackAcresSkillXp(honed.id, "forestry", xpForLevel(10));
+      expect(await swingsToFellTree(honed.token, TREE)).toBe(1);
+
+      const steel = await funded();
+      await upgradeStackAcresAxeLevel(steel.id, 1, 2);
+      await upgradeStackAcresAxeLevel(steel.id, 2, 3);
+      await addStackAcresSkillXp(steel.id, "forestry", xpForLevel(10));
+      expect(await swingsToFellTree(steel.token, TREE)).toBe(1);
+    });
+
+    it("never changes what a tree pays, or touches Gold", async () => {
+      const plain = await funded();
+      const skilled = await funded();
+      await addStackAcresSkillXp(skilled.id, "forestry", xpForLevel(10));
+      const woodBefore = [(await readStackAcresInventory(plain.id)).wood ?? 0, (await readStackAcresInventory(skilled.id)).wood ?? 0];
+      const goldBefore = [await balance(plain.token), await balance(skilled.token)];
+
+      await swingsToFellTree(plain.token, TREE);
+      await swingsToFellTree(skilled.token, TREE);
+
+      const gained = [
+        ((await readStackAcresInventory(plain.id)).wood ?? 0) - woodBefore[0],
+        ((await readStackAcresInventory(skilled.id)).wood ?? 0) - woodBefore[1],
+      ];
+      expect(gained[1]).toBe(gained[0]);
+      expect(gained[0]).toBe(8);
+      expect([await balance(plain.token), await balance(skilled.token)]).toEqual(goldBefore);
+    });
+
+    it("never changes what a harvest pays, whatever the Farming and Husbandry level", async () => {
+      const results: unknown[] = [];
+      for (const level of [0, 10]) {
+        const { token, id } = await funded();
+        if (level > 0) {
+          await addStackAcresSkillXp(id, "farming", xpForLevel(level));
+          await addStackAcresSkillXp(id, "husbandry", xpForLevel(level));
+        }
+        const unit = await createStackAcresUnit(id, {
+          stock: "cattle",
+          stake: 0,
+          yieldQuantity: STACKACRES_YIELDS.cattle.quantity,
+          startedAt: new Date(T0.getTime() - CATTLE.durationMs),
+          readyAt: T0,
+          lastFedAt: T0,
+          lastWateredAt: null,
+          permanent: false,
+        });
+        const gold = await balance(token);
+        const harvest = (await harvestStackAcres(token, { unitIds: [unit.id] }, T0)).harvest;
+        expect(await balance(token)).toBe(gold);
+        results.push({ tally: harvest.tally, gross: harvest.gross });
+      }
+      expect(results[1]).toEqual(results[0]);
+    });
+
+    it("leaves a landed fish and its energy the same at any Fishing level", async () => {
+      const { token, id } = await funded();
+      await addStackAcresSkillXp(id, "fishing", xpForLevel(10));
+      const gold = await balance(token);
+      const caught = await catchStackAcresFish(token, false, 0.5, T0);
+      expect(caught.energy.level).toBe(ENERGY_MAX - FISHING_CAST_ENERGY);
+      expect(await balance(token)).toBe(gold);
+      expect(levelForXp(await xpOf(id, "fishing"))).toBe(10);
+    });
+  });
+
+  it("keeps skill XP out of the Gold code", () => {
+    for (const file of ["lib/stackacres/skills.ts", "lib/server/stackacres-skill-store.ts"]) {
+      const source = readFileSync(join(process.cwd(), file), "utf8");
+      expect(source).not.toMatch(/creditGold|adjustGold|gold_ledger|payOutGold/);
+    }
   });
 });

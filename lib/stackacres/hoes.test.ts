@@ -1,16 +1,16 @@
 import { describe, expect, it } from "vitest";
 import {
+  HOE_ROW_MAX,
   STACKACRES_EQUIPMENT_DEFS,
-  TRACTOR_ROW_LENGTH,
-  TRACTOR_ROW_MAX,
+  hoeRowLength,
   isStraightRow,
   ownedStackAcresEquipment,
   tilesAhead,
   workableRun,
-} from "./tractor";
+} from "./hoes";
 
 describe("tilesAhead", () => {
-  it("starts on the front bed and runs the way the tractor faces", () => {
+  it("starts on the front bed and runs the way he faces", () => {
     expect(tilesAhead({ tx: 3, ty: 4 }, "right", 3)).toEqual([
       { tx: 3, ty: 4 },
       { tx: 4, ty: 4 },
@@ -30,10 +30,6 @@ describe("tilesAhead", () => {
     ]);
   });
 
-  it("works six beds by default", () => {
-    expect(tilesAhead({ tx: 0, ty: 0 }, "down")).toHaveLength(TRACTOR_ROW_LENGTH);
-    expect(TRACTOR_ROW_LENGTH).toBe(6);
-  });
 });
 
 describe("workableRun", () => {
@@ -50,7 +46,7 @@ describe("workableRun", () => {
 describe("isStraightRow", () => {
   it("takes an unbroken row along either axis, in any order", () => {
     expect(isStraightRow(tilesAhead({ tx: 2, ty: 2 }, "right", 4))).toBe(true);
-    expect(isStraightRow(tilesAhead({ tx: 2, ty: 2 }, "up", 6))).toBe(true);
+    expect(isStraightRow(tilesAhead({ tx: 2, ty: 2 }, "up", 5))).toBe(true);
     expect(isStraightRow([{ tx: 5, ty: 1 }, { tx: 3, ty: 1 }, { tx: 4, ty: 1 }])).toBe(true);
   });
 
@@ -67,18 +63,33 @@ describe("isStraightRow", () => {
 
   it("refuses one bed and anything past the longest row", () => {
     expect(isStraightRow([{ tx: 0, ty: 0 }])).toBe(false);
-    expect(isStraightRow(tilesAhead({ tx: 0, ty: 0 }, "right", TRACTOR_ROW_MAX))).toBe(true);
-    expect(isStraightRow(tilesAhead({ tx: 0, ty: 0 }, "right", TRACTOR_ROW_MAX + 1))).toBe(false);
+    expect(isStraightRow(tilesAhead({ tx: 0, ty: 0 }, "right", HOE_ROW_MAX))).toBe(true);
+    expect(isStraightRow(tilesAhead({ tx: 0, ty: 0 }, "right", HOE_ROW_MAX + 1))).toBe(false);
   });
 });
 
 describe("ownedStackAcresEquipment", () => {
-  it("keeps known machines in catalogue order and drops the rest", () => {
-    expect(ownedStackAcresEquipment(["combine", "plough", "tractor", "tractor"])).toEqual(["tractor", "combine"]);
+  it("keeps known hoes in catalogue order and drops the rest", () => {
+    expect(ownedStackAcresEquipment(["wide_hoe", "plough", "steel_hoe", "steel_hoe"])).toEqual(["steel_hoe", "wide_hoe"]);
+    expect(ownedStackAcresEquipment(["tractor"])).toEqual([]);
     expect(ownedStackAcresEquipment([])).toEqual([]);
   });
 });
 
-it("prices the tractor at 12,000 Gold", () => {
-  expect(STACKACRES_EQUIPMENT_DEFS.tractor).toMatchObject({ gold: 12_000 });
+describe("hoeRowLength", () => {
+  it("is one bed with no better hoe, then three, then five", () => {
+    expect(hoeRowLength([])).toBe(1);
+    expect(hoeRowLength(["steel_hoe"])).toBe(3);
+    expect(hoeRowLength(["steel_hoe", "wide_hoe"])).toBe(5);
+  });
+
+  it("never runs past what a request may name", () => {
+    for (const def of Object.values(STACKACRES_EQUIPMENT_DEFS)) expect(def.rowLength).toBeLessThanOrEqual(HOE_ROW_MAX);
+  });
+});
+
+it("asks for the Steel Hoe before the Wide Hoe", () => {
+  expect(STACKACRES_EQUIPMENT_DEFS.steel_hoe.needs).toBeNull();
+  expect(STACKACRES_EQUIPMENT_DEFS.wide_hoe.needs).toBe("steel_hoe");
+  expect(STACKACRES_EQUIPMENT_DEFS.wide_hoe.gold).toBeGreaterThan(STACKACRES_EQUIPMENT_DEFS.steel_hoe.gold);
 });

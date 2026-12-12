@@ -49,6 +49,7 @@ const FRIEND_FARM = {
     units: [],
     soilTiles: [],
     fences: [],
+    sprinklers: [],
     guardDogs: [],
     empireBuildings: [],
     woodNodes: [],

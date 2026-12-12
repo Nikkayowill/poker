@@ -18,7 +18,8 @@ import { FORAGE_NODE_IDS } from "@/lib/stackacres/forage";
 import { ALL_MACHINE_ITEM_IDS } from "@/lib/stackacres/machine-items";
 import { TOWN_BUYER_IDS } from "@/lib/stackacres/town-buyers";
 import { STACKACRES_BUYABLE_CUTTERS } from "@/lib/stackacres/cutters";
-import { STACKACRES_BUYABLE_EQUIPMENT, TRACTOR_ROW_MAX, TRACTOR_ROW_MIN } from "@/lib/stackacres/tractor";
+import { SPRINKLER_KINDS } from "@/lib/stackacres/sprinklers";
+import { STACKACRES_BUYABLE_EQUIPMENT, HOE_ROW_MAX, HOE_ROW_MIN } from "@/lib/stackacres/hoes";
 import { FRIENDSHIP_NPCS, GIFTABLE_ITEMS } from "@/lib/stackacres/friendship";
 import { STORY_ITEM_IDS } from "@/lib/stackacres/story/items";
 import { QUEST_PLACE_IDS } from "@/lib/stackacres/story/places";
@@ -86,6 +87,8 @@ import {
   moveStackAcresGuardDog,
   placeStackAcresFencePiece,
   removeStackAcresFencePiece,
+  placeStackAcresSprinklerPiece,
+  removeStackAcresSprinklerPiece,
   buyEmpireBuilding,
   buyStackAcresAcre,
   placeOwnedEmpireBuilding,
@@ -394,14 +397,14 @@ const bodySchema = z.discriminatedUnion("action", [
   // and placeStackAcresSoilTile itself is what actually confines a tile to
   // the Crop Fields. Breaking ground is free: `place-soil-tile` and
   // `remove-soil-tile` move no Gold and no stock.
-  // `tiles` is the tractor's row (lib/stackacres/tractor.ts): a straight line
-  // of beds, only from a farm that owns a tractor. `tx`/`ty` still name the
+  // `tiles` is a hoe's row (lib/stackacres/hoes.ts): a straight line
+  // of beds, only from a farm that owns a better hoe. `tx`/`ty` still name the
   // first bed so an older client and the intent key read the same.
   z.object({
     action: z.literal("place-soil-tile"),
     tx: z.number().int().min(-512).max(512),
     ty: z.number().int().min(-512).max(512),
-    tiles: z.array(soilTileCoordSchema).min(TRACTOR_ROW_MIN).max(TRACTOR_ROW_MAX).optional(),
+    tiles: z.array(soilTileCoordSchema).min(HOE_ROW_MIN).max(HOE_ROW_MAX).optional(),
   }),
   z.object({
     action: z.literal("remove-soil-tile"),
@@ -411,6 +414,14 @@ const bodySchema = z.discriminatedUnion("action", [
   // Fence pieces, by Homestead map square. Wood only, both ways; no Gold.
   z.object({ action: z.literal("place-fence"), tx: z.number().int().min(0).max(255), ty: z.number().int().min(0).max(255) }),
   z.object({ action: z.literal("remove-fence"), tx: z.number().int().min(0).max(255), ty: z.number().int().min(0).max(255) }),
+  // Sprinklers, by soil square. Wood and Stone only, both ways; no Gold.
+  z.object({
+    action: z.literal("place-sprinkler"),
+    tx: z.number().int().min(-512).max(512),
+    ty: z.number().int().min(-512).max(512),
+    kind: z.enum(SPRINKLER_KINDS),
+  }),
+  z.object({ action: z.literal("remove-sprinkler"), tx: z.number().int().min(-512).max(512), ty: z.number().int().min(-512).max(512) }),
   z.object({ action: z.literal("place-animal"), unitId: z.string().uuid(), tx: z.number().int().min(0).max(255), ty: z.number().int().min(0).max(255) }),
   z.object({ action: z.literal("pick-up-animal"), unitId: z.string().uuid() }),
   // The guard dog (lib/stackacres/guard-dog.ts), by Homestead map square. Buying SPENDS Gold, priced on
@@ -669,6 +680,10 @@ function run(token: string, action: StackAcresAction, now: Date) {
       return placeStackAcresFencePiece(token, { tx: action.tx, ty: action.ty }, now);
     case "remove-fence":
       return removeStackAcresFencePiece(token, { tx: action.tx, ty: action.ty }, now);
+    case "place-sprinkler":
+      return placeStackAcresSprinklerPiece(token, { tx: action.tx, ty: action.ty, kind: action.kind }, now);
+    case "remove-sprinkler":
+      return removeStackAcresSprinklerPiece(token, { tx: action.tx, ty: action.ty }, now);
     case "place-animal":
       return placeStackAcresAnimal(token, { unitId: action.unitId, tx: action.tx, ty: action.ty }, now);
     case "pick-up-animal":

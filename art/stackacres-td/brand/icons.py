@@ -191,7 +191,14 @@ def build(d):
     d.rectangle([6,10,10,14],fill=C('red'))
     d.line([(6,10),(10,14)],fill=C('trim')); d.line([(10,10),(6,14)],fill=C('trim'))
     d.rectangle([7,5,9,6],fill=C('gold'))
-TOOLS={'hand':glove,'hoe':hoe,'can':can,'pouch':pouch,'fence':fence,'egg':egg,'sack':sack,'build':build}
+def bag(d):
+    # a satchel: the belt's one slot that opens the rest of the tools
+    d.arc([5,1,10,8],180,360,fill=C('dirt2')); d.line([(5,4),(5,7)],fill=C('dirt2')); d.line([(10,4),(10,7)],fill=C('dirt2'))
+    d.rectangle([2,7,13,14],fill=C('dirt')); d.line([(2,7),(13,7)],fill=C('goldhi'))
+    d.line([(13,8),(13,14)],fill=C('dirt2')); d.line([(2,14),(13,14)],fill=C('dirt2'))
+    d.polygon([(2,7),(13,7),(12,10),(3,10)],fill=C('dirt2')); d.line([(3,10),(12,10)],fill=C('dirt3'))
+    d.rectangle([7,9,8,11],fill=C('gold')); d.point((7,9),C('goldhi'))
+TOOLS={'bag':bag,'hand':glove,'hoe':hoe,'can':can,'pouch':pouch,'fence':fence,'egg':egg,'sack':sack,'build':build}
 def coin():
     c=Canvas(12,12); yy,xx=np.mgrid[0:12,0:12]; r=np.hypot(xx+0.5-6,yy+0.5-6)
     face=r<=5.6; c.put(face,'gold')

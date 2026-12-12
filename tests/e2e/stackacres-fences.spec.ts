@@ -102,7 +102,8 @@ test("a piece is drawn and stops the farmer, and the Fence on the belt puts one 
 
   await sceneCall(page, "placeFarmer", "homestead", { x: BELT_GRASS.tx * T + T / 2, y: (BELT_GRASS.ty + 2) * T + T / 2 });
   await page.waitForTimeout(500);
-  await page.getByRole("radio", { name: "Fence" }).click();
+  await page.getByRole("button", { name: "Bag", exact: true }).click();
+  await page.getByRole("button", { name: /^Fence/ }).click();
   const target = centre(BELT_GRASS);
   const point = await sceneCall(page, "clientPointFor", target.x, target.y);
   await page.mouse.click(point.x, point.y);

@@ -1,7 +1,7 @@
 "use client";
 
 import { fenceKey, type FencePiece } from "@/lib/stackacres/fences";
-import { SPRINKLER_KINDS, sprinklerKey, type Sprinkler, type SprinklerKind } from "@/lib/stackacres/sprinklers";
+import { sprinklerKey, type Sprinkler, type SprinklerKind } from "@/lib/stackacres/sprinklers";
 import { dogSquares, type GuardDog } from "@/lib/stackacres/guard-dog";
 import { soilToMapTile } from "@/lib/stackacres/hoeable";
 import {
@@ -192,6 +192,7 @@ import { STORY_ITEM_CATALOGUE, isStoryItemId } from "@/lib/stackacres/story/item
 import type { StackAcresWorldApi, TapPoint, TravelerUnlocks } from "./world-contract";
 import { StackAcresToolbelt } from "./stackacres-toolbelt";
 import { StackAcresSeedWheel, type SeedWheelItem } from "./stackacres-seed-wheel";
+import { StackAcresBag } from "./stackacres-bag";
 import {
   BELT_TOOL_DEFS,
   beltAnimation,
@@ -1136,6 +1137,8 @@ export function StackAcresFarm() {
       ? pickedSeed
       : STACKACRES_CROPS.find((crop) => (seedStock[crop] ?? 0) > 0) ?? pickedSeed;
   const [seedWheelOpen, setSeedWheelOpen] = useState(false);
+  /** The bag page beside the belt: fence, sprinklers, and by the dock the rod and bait. */
+  const [bagOpen, setBagOpen] = useState(false);
   /** The one bed the hoe has asked about lifting. Cleared by anything else the player does. */
   const [armedLift, setArmedLift] = useState<{ tx: number; ty: number } | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -3282,6 +3285,7 @@ export function StackAcresFarm() {
     toolSound();
     setError(null);
     setSeedWheelOpen(false);
+    setBagOpen(false);
     // Putting the hoe down forgets whichever bed it had asked about lifting, so
     // the question never outlives the tool that asked it.
     setArmedLift(null);
@@ -4518,19 +4522,14 @@ export function StackAcresFarm() {
           {placeTag.name}
         </div>
       )}
-      {/* The empire district's own persistent resource HUD -- v1 scaffold,
-          docs/stackacres-second-map-direction.md section 6a. Gold is the
-          same shared balance the header pill below shows; Wood/Wheat/Workers
+      {/* The Far Field's own resource row -- v1 scaffold,
+          docs/stackacres-second-map-direction.md section 6a. Gold is already
+          in the header, so it is not repeated here; Wood/Wheat/Workers
           are honest zeros (StackAcresResponse's own doc comment) until that
           map's clearing/hiring economy exists. Only up while actually on
-          that map, top-left, over the canvas like every other pinned panel
-          in .sa-field. */}
+          that map, top right under the header, out of the belt's corner. */}
       {onEmpireMap && (
-        <div className="sa-empire-hud" role="status" aria-label="Empire district resources">
-          <span className="sa-empire-stat" title="Gold">
-            <StackAcresPixelIcon name="coin" />
-            <strong>{profile?.unlimitedGold ? "∞" : profile ? profile.goldBalance.toLocaleString() : "—"}</strong>
-          </span>
+        <div className="sa-empire-hud" role="status" aria-label="Far Field resources">
           <span className="sa-empire-stat" title="Wood">
             <StackAcresPixelIcon name="wood" />
             <strong>{empire.wood.toLocaleString()}</strong>
@@ -4770,21 +4769,39 @@ export function StackAcresFarm() {
             water={water}
             onOpenSeeds={() => {
               panelSound();
+              setBagOpen(false);
               setSeedWheelOpen(true);
             }}
             sprinklerKind={sprinklerKind}
-            onCycleSprinkler={() => {
-              toolSound();
-              setSprinklerKind((kind) => SPRINKLER_KINDS[(SPRINKLER_KINDS.indexOf(kind) + 1) % SPRINKLER_KINDS.length]);
+            bagOpen={bagOpen}
+            onToggleBag={() => {
+              panelSound();
+              setSeedWheelOpen(false);
+              setBagOpen((open) => !open);
             }}
-            nearWater={nearWater && onHomesteadMap}
-            baitOn={useBait}
-            baitHeld={radishesHeld}
-            onToggleBait={() => {
-              toolSound();
-              setUseBait((on) => !on);
-            }}
+            panelOpen={bagOpen || seedWheelOpen}
           />
+
+          {bagOpen && (
+            <StackAcresBag
+              held={belt}
+              sprinklerKind={sprinklerKind}
+              nearWater={nearWater && onHomesteadMap}
+              baitOn={useBait}
+              baitHeld={radishesHeld}
+              onPickFence={() => pickBeltTool("fence")}
+              onPickSprinkler={(kind) => {
+                setSprinklerKind(kind);
+                pickBeltTool("sprinkler");
+              }}
+              onPickRod={() => pickBeltTool("rod")}
+              onToggleBait={() => {
+                toolSound();
+                setUseBait((on) => !on);
+              }}
+              onClose={() => setBagOpen(false)}
+            />
+          )}
 
           {seedWheelOpen && (
             <StackAcresSeedWheel

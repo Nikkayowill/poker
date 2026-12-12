@@ -1,12 +1,14 @@
 import Phaser from "phaser";
 import {
   FILM_COLUMNS,
+  FILM_FRAMES,
   FILM_OPACITY,
   FILM_SIZE,
   filmDrift,
   filmFrame,
+  filmFrameMix,
   filmSheetSize,
-  foamSet,
+  foamMix,
   type WaterSpec,
 } from "@/lib/stackacres-td/water";
 
@@ -16,8 +18,8 @@ const WATER_FILM_DEPTH = -9.5;
 const FOAM_RGB = [156 / 255, 222 / 255, 242 / 255] as const;
 const FOAM_ALPHA = 0.8;
 
-/** The shimmer moves in steps this long (about ten a second) and its clock wraps after this long. */
-const SHIMMER_STEP_MS = 90;
+/** The shimmer moves in steps this long (about twenty a second) and its clock wraps after this long. */
+const SHIMMER_STEP_MS = 45;
 const SHIMMER_WRAP_MS = 600_000;
 
 /** A texture's size as a shader uniform, or null while it is not loaded. */
@@ -33,6 +35,9 @@ function textureSize(scene: Phaser.Scene, key: string): { x: number; y: number }
  * he leaves it, so its film is rebuilt each time.
  */
 const KEPT_MASK = "water:homestead";
+/** The lake is nearly half deep water, so the painted picture reads dark and blotchy next to the river; this
+ *  brings the deep patches most of the way up to the shallows and leaves the rest as depth. */
+const LAKE_SOFTEN = 0.62;
 
 interface KeptFilm {
   shader: Phaser.GameObjects.Shader;
@@ -109,8 +114,11 @@ export class WaterFilm {
       sheetSize: { type: "2f", value: { x: sheet.width, y: sheet.height } },
       origin: { type: "2f", value: { x: water.x * 2, y: water.y * 2 } },
       frame: { type: "1f", value: 0 },
+      frameMix: { type: "1f", value: 0 },
       drift: { type: "1f", value: 0 },
-      foamSet: { type: "1f", value: 1 },
+      foamMix: { type: "1f", value: 0 },
+      // How much of the painted deep water is lifted toward the shallows: the Homestead's lake is half deep.
+      soften: { type: "1f", value: maskKey === KEPT_MASK ? LAKE_SOFTEN : 0 },
       groundSize: { type: "2f", value: ground },
       clock: { type: "1f", value: 0 },
       still: { type: "1f", value: 0 },
@@ -164,8 +172,9 @@ export class WaterFilm {
     const clock = Math.floor((ms % SHIMMER_WRAP_MS) / SHIMMER_STEP_MS) * SHIMMER_STEP_MS;
     for (const shader of this.reflection ? [this.shader, this.reflection] : [this.shader]) {
       shader.setUniform("frame.value", filmFrame(ms));
+      shader.setUniform("frameMix.value", reducedMotion ? 0 : filmFrameMix(ms));
       shader.setUniform("drift.value", filmDrift(ms));
-      shader.setUniform("foamSet.value", foamSet(ms));
+      shader.setUniform("foamMix.value", foamMix(ms));
       shader.setUniform("clock.value", clock);
       shader.setUniform("still.value", reducedMotion ? 1 : 0);
     }
@@ -190,8 +199,10 @@ uniform vec2 sheetSize;
 uniform vec2 groundSize;
 uniform vec2 origin;
 uniform float frame;
+uniform float frameMix;
 uniform float drift;
-uniform float foamSet;
+uniform float foamMix;
+uniform float soften;
 uniform float clock;
 uniform float still;
 
@@ -206,6 +217,10 @@ const vec3 SHEEN = vec3(1.0, 0.92, 0.70);
 const vec3 GLINT = vec3(1.0, 0.97, 0.86);
 const float SHEEN_ALPHA = 0.14;
 const float CELL = 7.0;
+const float FRAMES = ${FILM_FRAMES.toFixed(1)};
+// The painted shallows and deep water, for lifting the deep patches (see LAKE_SOFTEN).
+const vec3 SHALLOW = vec3(21.0, 108.0, 153.0) / 255.0;
+const float DEEP_G = 58.0 / 255.0;
 
 float hash(vec2 c) {
   return fract(sin(dot(c, vec2(127.1, 311.7))) * 43758.5453);
@@ -220,7 +235,7 @@ bool isWater(vec2 px) {
 float sparkle(vec2 q) {
   vec2 cell = floor(q / CELL);
   float seed = hash(cell);
-  if (seed < 0.40) return 0.0;
+  if (seed < 0.78) return 0.0;
   vec2 centre = cell * CELL + floor(vec2(hash(cell + 7.3), hash(cell + 19.1)) * CELL);
   if (abs(q.x - centre.x) + abs(q.y - centre.y) > 0.5) return 0.0;
   float period = 2200.0 + seed * 3200.0;
@@ -239,8 +254,8 @@ void main() {
   vec4 mask = texture2D(iChannel0, (px + 0.5) / maskSize);
   float filmed = step(0.5, mask.r);
   float dashes = mask.g > 0.75 ? 2.0 : (mask.g > 0.25 ? 1.0 : 0.0);
-  float foam = dashes == foamSet ? 1.0 : 0.0;
-  if (filmed + foam < 0.5) discard;
+  float foam = dashes == 1.0 ? 1.0 - foamMix : (dashes == 2.0 ? foamMix : 0.0);
+  if (filmed + foam < 0.02) discard;
 
   vec2 gp = px + origin;
   vec3 colour = vec3(0.0);
@@ -254,11 +269,20 @@ void main() {
     vec2 src = px;
     if (dx != 0.0 && isWater(px + vec2(dx, 0.0))) src = px + vec2(dx, 0.0);
     colour = texture2D(iChannel2, (src + origin + 0.5) / groundSize).rgb;
+    // Deep patches lifted toward the shallows, in proportion to how deep they are painted.
+    float deep = clamp((SHALLOW.g - colour.g) / (SHALLOW.g - DEEP_G), 0.0, 1.0);
+    colour = mix(colour, SHALLOW, deep * soften);
 
-    // 2. The film of light.
+    // 2. The film of light, each frame melting into the next.
     vec2 p = mod(px + origin + vec2(0.0, drift), SIZE);
     vec2 cell = vec2(mod(frame, COLUMNS), floor(frame / COLUMNS)) * SIZE;
-    vec3 film = texture2D(iChannel1, (cell + p + 0.5) / sheetSize).rgb;
+    float next = mod(frame + 1.0, FRAMES);
+    vec2 cellNext = vec2(mod(next, COLUMNS), floor(next / COLUMNS)) * SIZE;
+    vec3 film = mix(
+      texture2D(iChannel1, (cell + p + 0.5) / sheetSize).rgb,
+      texture2D(iChannel1, (cellNext + p + 0.5) / sheetSize).rgb,
+      frameMix
+    );
     colour = mix(colour, film, OPACITY);
 
     // 3. Sheen: slow diagonal bands of sky light, broken up by a second slow wave, cut to flat steps.
@@ -277,7 +301,7 @@ void main() {
         max(sparkle(gp + vec2(0.0, 1.0)), sparkle(gp - vec2(0.0, 1.0)))
       );
       float glint = max(own, arm > 0.33 ? 0.7 : 0.0) * cluster;
-      colour = mix(colour, GLINT, glint * 0.95);
+      colour = mix(colour, GLINT, glint * 0.85);
     }
     alpha = 1.0;
   }

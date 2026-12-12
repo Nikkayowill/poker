@@ -9,7 +9,9 @@ import {
   type WaterSpec,
   filmDrift,
   filmFrame,
+  filmFrameMix,
   filmSheetSize,
+  foamMix,
   foamSet,
 } from "./water";
 
@@ -33,6 +35,23 @@ describe("the film's timing", () => {
     expect(filmDrift(FILM_DRIFT_MS - 1)).toBe(0);
     expect(filmDrift(FILM_DRIFT_MS * 3)).toBe(3);
     expect(filmDrift(FILM_DRIFT_MS * FILM_SIZE)).toBe(0);
+  });
+
+  it("melts from each film frame into the next", () => {
+    expect(filmFrameMix(0)).toBe(0);
+    expect(filmFrameMix(FILM_FRAME_MS / 2)).toBeCloseTo(0.5, 5);
+    expect(filmFrameMix(FILM_FRAME_MS - 1)).toBeGreaterThan(0.99);
+    expect(filmFrameMix(FILM_FRAME_MS)).toBe(0);
+  });
+
+  it("fades the foam from one set of dashes to the other over the end of each second", () => {
+    expect(foamMix(0)).toBe(0);
+    expect(foamMix(FOAM_SWAP_MS * 0.7)).toBe(0);
+    expect(foamMix(FOAM_SWAP_MS * 0.875)).toBeCloseTo(0.5, 5);
+    expect(foamMix(FOAM_SWAP_MS)).toBeCloseTo(1, 5);
+    expect(foamMix(FOAM_SWAP_MS * 1.5)).toBe(1);
+    expect(foamMix(FOAM_SWAP_MS * 1.875)).toBeCloseTo(0.5, 5);
+    expect(foamMix(FOAM_SWAP_MS * 2)).toBeCloseTo(0, 5);
   });
 
   it("swaps the foam dashes once a second", () => {

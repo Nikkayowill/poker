@@ -4787,7 +4787,7 @@ export function StackAcresFarm() {
             <StackAcresBag
               held={belt}
               sprinklerKind={sprinklerKind}
-              nearWater={nearWater && onHomesteadMap}
+              nearWater={nearWater}
               baitOn={useBait}
               baitHeld={radishesHeld}
               onPickFence={() => pickBeltTool("fence")}

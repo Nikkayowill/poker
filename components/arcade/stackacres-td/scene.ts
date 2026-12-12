@@ -45,6 +45,7 @@ import {
   type CastPhase,
   type CastSide,
 } from "@/lib/stackacres-td/fishing-cast";
+import { CITY_BANKS, bankReach, type FishingBank } from "@/lib/stackacres-td/city-fishing";
 import {
   DRIP_EVERY_MS,
   DRIP_FALL_PX,
@@ -397,6 +398,11 @@ const DOCK_CAST_SPOT: Point = { x: 416, y: 44 };
 const DOCK_PLANKS = new Phaser.Geom.Rectangle(400, 16, 32, 96);
 /** How close to the dock he has to be for the belt to show the rod and the bait. */
 const NEAR_WATER = 64;
+/** Where a townsperson's float sits out from them, and the depth the lines are drawn at (over the water and the people). */
+const ANGLER_REACH = 44;
+const ANGLER_DEPTH = 900;
+/** A tap this close to a bank, or on the water out from it, fishes from it. */
+const BANK_TAP_REACH = 24;
 /** Where each pen's animals stand: the area, its spots zone, and how the grid of them is laid out.
  *  Hen Haven is the only pen left (2026-09-28): the Fold's and Cattle Pasture's own rows went with
  *  those two districts. */
@@ -723,6 +729,8 @@ export class TopdownScene extends Phaser.Scene {
   private pendingSheet: HTMLImageElement | null | undefined;
   /** The cast in progress, or null. Its presence is the input lock. */
   private cast: CastRun | null = null;
+  /** The lines of the townsfolk fishing on this map (`drawAnglers`). */
+  private anglerGfx: Phaser.GameObjects.Graphics | null = null;
   /** The bite's kick, decaying to nothing. Applied in `placeCamera`, because
    *  that sets the scroll outright every frame and would overwrite Phaser's
    *  own `shake` before it drew. */
@@ -1058,6 +1066,7 @@ export class TopdownScene extends Phaser.Scene {
         if (node) this.speech.say(name, partner, text, ms, time, () => (node.sprite.visible ? { x: node.sprite.x, y: node.sprite.y } : null));
       },
     );
+    this.drawAnglers(time);
     this.speech.update(time);
     this.updateTownChoices(time);
     this.updateSupplyBus();
@@ -1076,6 +1085,42 @@ export class TopdownScene extends Phaser.Scene {
     this.seeThrough.update(this.pos, delta, this.reducedMotion);
     this.worksite?.update(delta, this.reducedMotion);
     this.storeSpeaker(time);
+  }
+
+  /** A line from each fishing townsperson's rod to a float on the water in front of them. */
+  private drawAnglers(time: number): void {
+    const anglers = this.walkers.anglers();
+    if (anglers.length === 0 && !this.anglerGfx) return;
+    if (!this.anglerGfx || !this.anglerGfx.active) {
+      this.anglerGfx = this.keep(this.add.graphics().setDepth(ANGLER_DEPTH));
+    }
+    const gfx = this.anglerGfx;
+    gfx.clear();
+    for (const { x, y, facing } of anglers) {
+      if (facing !== "left" && facing !== "right") continue;
+      const dir = facing === "left" ? -1 : 1;
+      const tip = { x: x + dir * 23, y: y - 19 };
+      const bob = this.reducedMotion ? 0 : Math.sin(time / 520 + x) * 0.9;
+      const float = { x: x + dir * ANGLER_REACH, y: y - 2 + bob };
+      // The line sags in the middle, a quadratic curve cut into short strokes.
+      gfx.lineStyle(1, 0xe9e2cc, 0.85);
+      gfx.beginPath();
+      gfx.moveTo(tip.x, tip.y);
+      const sag = Math.max(tip.y, float.y) + 3;
+      for (let i = 1; i <= 8; i++) {
+        const t = i / 8;
+        const mx = (tip.x + float.x) / 2;
+        gfx.lineTo(
+          (1 - t) * (1 - t) * tip.x + 2 * (1 - t) * t * mx + t * t * float.x,
+          (1 - t) * (1 - t) * tip.y + 2 * (1 - t) * t * sag + t * t * float.y,
+        );
+      }
+      gfx.strokePath();
+      gfx.fillStyle(0xd8564a, 1);
+      gfx.fillCircle(float.x, float.y, 1.6);
+      gfx.lineStyle(1, 0x140c1c, 1);
+      gfx.strokeCircle(float.x, float.y, 1.6);
+    }
   }
 
   private walk(delta: number): void {
@@ -2421,6 +2466,37 @@ export class TopdownScene extends Phaser.Scene {
     return { kind: "tag", tag: "dock", anchor: DOCK_CAST_SPOT, face: { x: spec.x - spec.w, y: DOCK_CAST_SPOT.y } };
   }
 
+  /** Out onto a bank of the City's river to cast: the face point is out over the water. */
+  private bankTarget(bank: FishingBank): Extract<Target, { kind: "tag" }> {
+    return { kind: "tag", tag: "dock", anchor: bank.anchor, face: { x: bank.anchor.x + (bank.side === "left" ? -40 : 40), y: bank.anchor.y } };
+  }
+
+  /** The City bank a tap meant: on the bank itself, or on the water out from it. */
+  private bankAt(map: Point): FishingBank | null {
+    if (this.areaName !== "city") return null;
+    for (const bank of CITY_BANKS) {
+      if (Math.hypot(map.x - bank.anchor.x, map.y - bank.anchor.y) <= BANK_TAP_REACH) return bank;
+      const out = bank.side === "left" ? bank.anchor.x - map.x : map.x - bank.anchor.x;
+      if (out > 0 && out <= bank.maxReach + 12 && Math.abs(map.y - bank.anchor.y) <= 30) return bank;
+    }
+    return null;
+  }
+
+  /** The bank he is standing on, if he is on one. */
+  private bankUnderFoot(): FishingBank | null {
+    if (this.areaName !== "city") return null;
+    let best: FishingBank | null = null;
+    let nearest = Infinity;
+    for (const bank of CITY_BANKS) {
+      const d = Math.hypot(bank.anchor.x - this.pos.x, bank.anchor.y - this.pos.y);
+      if (d < nearest) {
+        nearest = d;
+        best = bank;
+      }
+    }
+    return best && nearest <= REACH ? best : null;
+  }
+
   /** The ways out of the Homestead a new farmer is told about, by name. */
   private static readonly GATE_LABELS: Readonly<Record<string, string>> = { city: "Town Square", empire: "The Far Field" };
 
@@ -2564,6 +2640,8 @@ export class TopdownScene extends Phaser.Scene {
     if (best) return (best as { target: Target }).target;
     const dock = this.propImages.find(({ spec }) => spec.tag === "dock");
     if (dock?.image.visible && DOCK_PLANKS.contains(map.x, map.y)) return this.dockTarget(dock.spec);
+    const bank = this.bankAt(map);
+    if (bank) return this.bankTarget(bank);
 
     // Any grass on the Homestead is ground the hoe can break, and any bed is
     // ground a crop can stand on -- so a tap on either resolves to its square,
@@ -3329,6 +3407,9 @@ export class TopdownScene extends Phaser.Scene {
       const dy = Math.max(DOCK_PLANKS.top - this.pos.y, 0, this.pos.y - DOCK_PLANKS.bottom);
       near = Math.hypot(dx, dy) <= NEAR_WATER;
     }
+    if (this.areaName === "city" && !this.travelling) {
+      near = CITY_BANKS.some((bank) => Math.hypot(bank.anchor.x - this.pos.x, bank.anchor.y - this.pos.y) <= NEAR_WATER);
+    }
     if (this.cast) near = true;
     if (near === this.nearWater) return;
     this.nearWater = near;
@@ -3338,8 +3419,24 @@ export class TopdownScene extends Phaser.Scene {
   /** The rod's Use press: out along the dock and cast, the same as a tap on the planks. */
   private walkToCast(): void {
     const dock = this.propImages.find(({ spec }) => spec.tag === "dock");
-    if (!dock || this.swing) return;
-    const target = this.dockTarget(dock.spec);
+    let target: Extract<Target, { kind: "tag" }>;
+    if (this.areaName === "city") {
+      // The nearest bank to where he stands.
+      let bank: FishingBank | null = null;
+      let nearest = Infinity;
+      for (const each of CITY_BANKS) {
+        const d = Math.hypot(each.anchor.x - this.pos.x, each.anchor.y - this.pos.y);
+        if (d < nearest) {
+          nearest = d;
+          bank = each;
+        }
+      }
+      if (!bank || this.swing) return;
+      target = this.bankTarget(bank);
+    } else {
+      if (!dock || this.swing) return;
+      target = this.dockTarget(dock.spec);
+    }
     this.pending = target;
     if (Math.hypot(target.anchor.x - this.pos.x, target.anchor.y - this.pos.y) <= REACH) {
       this.path = [];
@@ -3466,7 +3563,8 @@ export class TopdownScene extends Phaser.Scene {
   private beginCast(): void {
     if (this.cast) return;
     const dock = this.propImages.find(({ spec }) => spec.tag === "dock");
-    if (!dock) return;
+    const bank = this.bankUnderFoot();
+    if (!dock && !bank) return;
 
     this.path = [];
     this.pending = null;
@@ -3478,7 +3576,7 @@ export class TopdownScene extends Phaser.Scene {
 
     // Turned to the water before he is stood up, so the one frame between the
     // two is already the right way round.
-    const side = castSideFor(this.pos.x, dock.spec.x);
+    const side = bank ? bank.side : castSideFor(this.pos.x, dock!.spec.x);
     this.facing = side;
     this.stand();
 
@@ -3566,7 +3664,9 @@ export class TopdownScene extends Phaser.Scene {
     // Backed out of mid-swing: nothing leaves the rod.
     if (this.cast !== run || run.phase !== "cast") return;
     const tip = this.rodTip() ?? { x: this.player.x, y: this.player.y - 20 };
-    const reach = castReach(run.power);
+    // On the City's river the far bank is close: a full cast would land on the grass beyond it.
+    const bank = this.bankUnderFoot();
+    const reach = bank ? bankReach(bank, castReach(run.power)) : castReach(run.power);
     const spot = bobberSpot(this.pos, run.side, reach);
     const flight = fishFlight(tip, spot, castApex(reach), CAST_GRAVITY);
     run.bobber.setPosition(tip.x, tip.y).setDepth(this.player.depth + 0.4).setVisible(true);

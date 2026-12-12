@@ -271,6 +271,11 @@ const PLACES: Record<string, PlaceTalk> = {
     open: ["River's running high.", "Gulls have been at the crates again.", "Always something coming in at the quay."],
     reply: ["They'll steal your lunch.", "Weather's turned that way.", "Busy enough for me."],
   },
+  river: {
+    name: "the river",
+    open: ["Nothing's biting. Nothing ever bites.", "Been here since breakfast, and not a nibble.", "The trout like it under the bridge."],
+    reply: ["It's the waiting I come for.", "You'd have to be patient.", "I don't mind. Not much."],
+  },
   bridge: {
     name: "the bridge",
     open: ["Always a breeze on the bridge.", "Best view of the river from here.", "Stood here an hour, watching the water."],

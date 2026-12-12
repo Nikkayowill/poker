@@ -651,7 +651,7 @@ describe("predictStackAcresAction: laying a soil tile", () => {
     expect(patch?.cropFieldsUnlocked).toBe(false);
   });
 
-  it("lays each bed of a tractor row the way a single press would, skipping one already dug", () => {
+  it("lays each bed of a hoe row the way a single press would, skipping one already dug", () => {
     const yardRow = (() => {
       const yard = (mx: number, my: number) => isFenceableMapTile(mx, my) && !isWildMapTile(mx, my);
       for (let my = 0; my < HOMESTEAD_MAP_HEIGHT; my++) {

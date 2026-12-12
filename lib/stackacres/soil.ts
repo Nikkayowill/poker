@@ -54,7 +54,7 @@ import type { WorldPoint, WorldRect } from "./world";
 
 /**
  * One soil tile's side, in world units: one of ./world.ts's art units --
- * the same lattice ./irrigation.ts's `PIPE_TILE` and ./zones.ts's
+ * the same lattice ./sprinklers.ts and ./zones.ts's
  * `MEADOW_TILE` already snap to.
  *
  * Projected through ./iso.ts this is a 32x16 screen diamond -- exactly 2:1,

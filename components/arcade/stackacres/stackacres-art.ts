@@ -231,7 +231,6 @@ type CorePainterName =
   | "ico-harvest"
   | "ico-feed"
   | "ico-clear"
-  | "ico-pipe"
   | "ico-water"
   | "ico-watering-can"
   | "ico-bushels"
@@ -2016,36 +2015,7 @@ const DRAWN: Record<PainterName, Painter> = {
     }
   }),
 
-  // An L-shaped length of pipe carrying a drop, in the identical steel
-  // (art-irrigation.ts's PIPE_BODY/PIPE_RIM) the irrigation network itself
-  // bakes its own tiles in -- so the toolbelt button reads as the same
-  // material the ground tiles do, the same way ico-scythe's blade reads as
-  // the same steel the equipment ladder's rungs draw.
-  "ico-pipe": painter(24, 24, (c) => {
-    c.lineCap = "round";
-    c.beginPath();
-    c.moveTo(5, 20);
-    c.lineTo(5, 11);
-    c.quadraticCurveTo(5, 6, 10, 6);
-    c.lineTo(18, 6);
-    stroke(c, "#6f7f8b", 5.2);
-    c.beginPath();
-    c.moveTo(5, 19);
-    c.lineTo(5, 11);
-    c.quadraticCurveTo(5, 7.4, 9.6, 7.4);
-    c.lineTo(17, 7.4);
-    stroke(c, "#9fb0bd", 2.2);
-    c.beginPath();
-    c.moveTo(19, 10);
-    c.quadraticCurveTo(22.5, 14.5, 19, 17.5);
-    c.quadraticCurveTo(15.5, 14.5, 19, 10);
-    c.closePath();
-    F(c, "#63c8e8");
-  }),
-
-  // The Water tool's own droplet, the same blue as the drop on ico-pipe's
-  // spout -- one held to fill a trough or a dry crop rather than lay a run
-  // of pipe, so it reads as the same liquid the irrigation tiles carry.
+  // The Water tool's own droplet, one held to fill a trough or a dry crop.
   // Every water-related surface EXCEPT the drag-to-water token draws this:
   // the well-fill toast, the HUD water counter, the "needs water" cue
   // bubble and the toolbelt's own Water button. See "ico-watering-can"
@@ -2065,7 +2035,7 @@ const DRAWN: Record<PainterName, Painter> = {
 
   // The rod the dock's drag token holds: a plain taper from a hand grip to
   // a sagging line and a red-and-white bobber, the same layered-stroke
-  // technique ico-pipe's steel body/rim uses for its own roundness.
+  // technique the other tool icons use for their roundness.
   "ico-rod": painter(24, 24, (c) => {
     c.lineCap = "round";
     c.beginPath();

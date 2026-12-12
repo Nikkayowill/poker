@@ -26,24 +26,16 @@
  *   - anything the client keeps no state for: there is nothing on screen to
  *     move.
  *
- * `place-pipe`/`remove-pipe` ARE predicted. Irrigation earned the exception
- * once the pipe tool's own drag gesture (lib/stackacres/tools.ts's `pipe`)
- * started firing one request per tile crossed: waiting on a round trip
- * before the next tile could even be evaluated made a five-tile run feel
- * like five separate button presses with a pause between each. The guess
- * reruns `recalculatePipeConnections` against the tile just added or
- * removed, so the mask/hydration/distance it shows are the real answer, not
- * a placeholder -- both are pure functions of tile topology, not of the
- * crops standing nearby, and this layer is never asked to predict which
- * crop that changes.
+ * `place-sprinkler`/`remove-sprinkler` are NOT predicted: the server's answer carries the
+ * whole layout and a sprinkler is one deliberate press, not a stroke.
  *
  * `place-soil-tile`/`remove-soil-tile` are predicted the same way now that a
  * bed is one tile (./soil.ts's `SOIL_TILE`, one art unit): the outcome is
  * deterministic (bare ground or already-occupied is all there is to check,
  * plus whichever crop `soilSlotOnTile` says stands on a removed bed), so a
  * soil-brush drag across N tiles gets the same one-request-per-tile
- * responsiveness the pipe brush already has, instead of waiting on a round
- * trip before the next tile in the stroke can even be evaluated.
+ * responsiveness, instead of waiting on a round trip before the next tile
+ * in the stroke can even be evaluated.
  *
  * The processing track (`place-machine`, `process`) is predicted
  * too: each is plain arithmetic on the shelf, a plot list or a machine row,
@@ -115,6 +107,7 @@ import { buyerTakes } from "./town-buyers";
 import { acreGate } from "./acres";
 import { isHoeableSoilTile, isWildSoilTile, mapToSoilTile, soilToMapTile } from "./hoeable";
 import { herdKey, herdPlacementProblem, herdSquares, isHerdStock } from "./herd";
+import type { Sprinkler } from "./sprinklers";
 import { FENCE_CAP, FENCE_WOOD_COST, isFenceableMapTile, type FencePiece } from "./fences";
 import type { GuardDog } from "./guard-dog";
 import { overgrownSoilTile } from "./crop-field-obstacles";
@@ -236,6 +229,7 @@ export interface FarmStatePatch {
   forageNodes?: ForageNodeSnapshot[];
   landObstacles?: LandObstacleSnapshot[];
   fences?: FencePiece[];
+  sprinklers?: Sprinkler[];
   guardDogs?: GuardDog[];
   contract?: StackAcresContractRow | null;
   inventory?: StackAcresInventory;
@@ -783,7 +777,7 @@ export function predictStackAcresAction(
       return { greenhouseBuilt: true };
     }
     case "place-soil-tile": {
-      // A tractor row guesses each bed the way a single press does, skipping
+      // A hoe row guesses each bed the way a single press does, skipping
       // the ones that press would not dig, as the server does.
       let soilTiles = ctx.soilTiles;
       let cropFieldsUnlocked = ctx.cropFieldsUnlocked;

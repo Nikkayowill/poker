@@ -2849,8 +2849,88 @@
 }
 
 .sa-gate-buy { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; text-align: left; }
-.sa-gate-buy label { font-size: 12.5px; font-weight: 600; line-height: 1.4; color: var(--sa-ink-soft); }
 .sa-gate-buy .sa-cta { width: 100%; }
+.sa-gate-card .sa-gate-fine { margin: 0; font-size: 12.5px; line-height: 1.4; }
+.sa-gate-fine a { color: var(--sa-ink); text-decoration: underline; text-underline-offset: 2px; }
+
+/* Slide to pay. Phones only: a touch screen gets the track, a mouse keeps the
+   plain button above it. The thumb sits at --sa-swipe-p of the way across. */
+.sa-swipe {
+  --sa-swipe-inset: 4px;
+  --sa-swipe-thumb: 56px;
+  --sa-swipe-left: calc(
+    var(--sa-swipe-inset) + var(--sa-swipe-p, 0) * (100% - var(--sa-swipe-thumb) - 2 * var(--sa-swipe-inset))
+  );
+  display: none;
+  position: relative;
+  min-height: calc(var(--sa-swipe-thumb) + 2 * var(--sa-swipe-inset));
+  margin-top: 10px;
+  overflow: hidden;
+  border: 2px solid var(--sa-paint-line-lit);
+  border-radius: var(--sa-r-block);
+  background: var(--sa-paint-fill-ctl);
+  box-shadow: var(--sa-paint-rim-lit);
+  user-select: none;
+  -webkit-user-select: none;
+}
+.sa-swipe::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: calc(var(--sa-swipe-left) + var(--sa-swipe-thumb));
+  background: var(--sa-corn);
+  opacity: .55;
+}
+.sa-swipe-label {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-left: var(--sa-swipe-thumb);
+  color: var(--sa-ink);
+  font-family: var(--sa-font);
+  font-size: 16px;
+  font-weight: 800;
+  opacity: calc(1 - var(--sa-swipe-p, 0) * 1.6);
+  pointer-events: none;
+}
+.sa-swipe-thumb {
+  position: absolute;
+  top: var(--sa-swipe-inset);
+  left: var(--sa-swipe-left);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--sa-swipe-thumb);
+  height: var(--sa-swipe-thumb);
+  padding: 0;
+  border: 2px solid var(--sa-paint-line-lit);
+  border-radius: var(--sa-r-block);
+  background: var(--sa-corn);
+  box-shadow: var(--sa-paint-rim-lit);
+  color: var(--sa-ink);
+  cursor: grab;
+  /* The drag is ours; the page must not scroll or pan under it. */
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: left .22s var(--sa-ease-out);
+}
+.sa-swipe.is-dragging .sa-swipe-thumb { cursor: grabbing; transition: none; }
+.sa-swipe.is-busy .sa-swipe-thumb { left: calc(100% - var(--sa-swipe-thumb) - var(--sa-swipe-inset)); }
+.sa-swipe.is-busy::before { width: 100%; }
+.sa-swipe.is-busy .sa-swipe-label { opacity: 1; padding: 0; }
+.sa-swipe-thumb:focus-visible { outline: 3px solid var(--sa-ink); outline-offset: 2px; }
+.sa-swipe-thumb:disabled { cursor: default; }
+
+@media (pointer: coarse) {
+  .sa-swipe { display: block; }
+  .sa-pay-button { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sa-swipe-thumb { transition: none; }
+}
 
 .sa-gate-icon {
   display: inline-flex;

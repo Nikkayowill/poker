@@ -23,6 +23,10 @@ interface StoredProfile extends Omit<PlayerProfile, "isRegistered"> {
   lastSeenIp: string | null;
   /** Admin-granted access to the StackAcres while it is unreleased. */
   stackacresAccess: boolean;
+  /** Seconds the farm has been open, for the refund rule. Admin-only. */
+  stackacresPlaySeconds: number;
+  /** When the farm last pinged; the next ping adds the gap if it is short. */
+  stackacresLastPingAt: string | null;
   /** Shows "Admin" above this player's seat at the table. Dashboard-granted. */
   adminBadge: boolean;
 }
@@ -37,6 +41,7 @@ interface StoredProfile extends Omit<PlayerProfile, "isRegistered"> {
 export type AdminProfileSummary = PlayerProfile & {
   banned: boolean;
   lastSeenIp: string | null;
+  stackacresPlaySeconds: number;
 };
 
 function adminProfileView(profile: StoredProfile): AdminProfileSummary {
@@ -44,6 +49,7 @@ function adminProfileView(profile: StoredProfile): AdminProfileSummary {
     ...publicProfile(profile),
     banned: profile.banned,
     lastSeenIp: profile.lastSeenIp,
+    stackacresPlaySeconds: profile.stackacresPlaySeconds,
   };
 }
 
@@ -144,6 +150,8 @@ function defaultProfile(displayName = "Player"): StoredProfile {
     banned: false,
     lastSeenIp: null,
     stackacresAccess: false,
+    stackacresPlaySeconds: 0,
+    stackacresLastPingAt: null,
     adminBadge: false,
     lastBackstopAt: null,
     onboardingTourCompletedAt: null,
@@ -169,6 +177,8 @@ function fromRow(row: Record<string, unknown>): StoredProfile {
     banned: Boolean(row.banned),
     lastSeenIp: row.last_seen_ip ? String(row.last_seen_ip) : null,
     stackacresAccess: Boolean(row.homestead_access),
+    stackacresPlaySeconds: Number(row.homestead_play_seconds ?? 0),
+    stackacresLastPingAt: row.homestead_last_ping_at ? String(row.homestead_last_ping_at) : null,
     adminBadge: Boolean(row.admin_badge),
     lastBackstopAt: row.last_backstop_at ? String(row.last_backstop_at) : null,
     onboardingTourCompletedAt: row.onboarding_tour_completed_at
@@ -896,6 +906,18 @@ export async function hasStackAcresAccess(token: string): Promise<boolean> {
     .maybeSingle();
   if (error) throw new Error(`Could not check StackAcres access: ${error.message}`);
   return Boolean(data?.homestead_access);
+}
+
+/** Memory-mode twin of the add_stackacres_playtime function. Null when the token has no farm access. */
+export function addMemoryPlaytime(token: string, nowMs: number, maxGapSeconds: number): number | null {
+  const profile = memoryProfiles.get(token);
+  if (!profile?.stackacresAccess) return null;
+  if (profile.stackacresLastPingAt) {
+    const gap = (nowMs - Date.parse(profile.stackacresLastPingAt)) / 1000;
+    if (gap >= 0 && gap <= maxGapSeconds) profile.stackacresPlaySeconds += Math.floor(gap);
+  }
+  profile.stackacresLastPingAt = new Date(nowMs).toISOString();
+  return profile.stackacresPlaySeconds;
 }
 
 /** Lets a specific profile into (or back out of) the StackAcres while it is unreleased. */

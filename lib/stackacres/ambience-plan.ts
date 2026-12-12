@@ -283,6 +283,19 @@ export function roomOf(area: string): SoundRoom {
   return ROOMS[area] ?? "outdoors";
 }
 
+/**
+ * How much of the soundtrack reaches the listener in a room, 0 to 1. The score is the farm's outdoor sound,
+ * so shut in a building it drops to a murmur instead of playing at full level under the roof: low enough in
+ * the grocery that its own fridges, beeps and speaker carry the room.
+ */
+export function roomMusicGain(room: SoundRoom): number {
+  if (room === "outdoors") return 1;
+  return room === "grocery" ? 0.3 : 0.45;
+}
+
+/** How far the soundtrack drops while the shop's speaker is talking, and how long it takes to come back (ms). */
+export const SPEAKER_DUCK = { depth: 0.5, backMs: 900 } as const;
+
 /** Shut inside, none of the outdoor beds (water, insects) reach the listener. */
 export function roomMix(room: SoundRoom, tod: AmbienceTimeOfDay): AmbienceMix {
   return room === "outdoors" ? ambienceMix(tod) : SILENT;

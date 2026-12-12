@@ -100,7 +100,7 @@ import {
 } from "@/lib/audio/stackacres-sfx";
 import { bedIsWet, showsSeeds, soilTint } from "@/lib/stackacres/soil-moisture";
 import { cropFrame } from "@/lib/stackacres-td/crop-frames";
-import type { WaterSpec } from "@/lib/stackacres-td/water";
+import type { ReflectSource, WaterSpec } from "@/lib/stackacres-td/water";
 import { BED_DROP_FROM, BED_DROP_MS, HOE_STRIKE_MS } from "@/lib/stackacres-td/hoe";
 import { CRIT_BUZZ, TOOL_BUZZ, buzz } from "@/lib/stackacres/haptics";
 import { CRIT_SHAKE_DURATION_MS, critFlashLabel } from "@/lib/stackacres/juice";
@@ -1123,6 +1123,26 @@ export class TopdownScene extends Phaser.Scene {
     }
   }
 
+  /** Everything standing on this map that might stand at the water's edge, for its reflection (water-film.ts). */
+  private reflectable(): ReflectSource[] {
+    const out: ReflectSource[] = [];
+    for (const entry of this.propImages) {
+      if (entry.stump || entry.spec.flat || !entry.image.visible) continue;
+      for (const image of [entry.image, entry.canopy]) {
+        if (!image) continue;
+        out.push({
+          texture: image.texture.key,
+          frame: image.frame.name,
+          x: image.x,
+          y: image.y,
+          scale: image.scaleX,
+          foot: entry.spec.y,
+        });
+      }
+    }
+    return out;
+  }
+
   private walk(delta: number): void {
     const from = this.pos;
     // Face along the segment he is on, not the last frame's step, so the walk only turns at a waypoint.
@@ -1615,7 +1635,7 @@ export class TopdownScene extends Phaser.Scene {
     this.daylight.build(this.area.width * this.area.tile, this.area.height * this.area.tile, this.area.lights, this.area.indoor, `props:${name}`);
     this.smoke.build(this.area.emitters);
     this.life.build(this.area.ambient, this.area.width * this.area.tile, this.area.height * this.area.tile);
-    this.water.build(this.area.water, `water:${name}`, `ground:${name}:0`);
+    this.water.build(this.area.water, `water:${name}`, `ground:${name}:0`, this.reflectable());
 
     this.applyGates();
     this.applyNpcs();

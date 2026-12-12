@@ -18,7 +18,7 @@ export const FILM_SIZE = 128;
 /** Frames across the sheet; the rest wrap onto the next row. */
 export const FILM_COLUMNS = 5;
 /** How strongly the film is laid over the water. */
-export const FILM_OPACITY = 0.42;
+export const FILM_OPACITY = 0.30;
 /** How long the film takes to drift up one ground-picture px: Stardew's farm pace (16 art px in ~10.7 s,
  *  so 32 of ours). */
 export const FILM_DRIFT_MS = 333;
@@ -67,4 +67,27 @@ export function foamSet(ms: number): 1 | 2 {
 /** The film sheet's size in px: FILM_COLUMNS frames across, as many rows as the rest need. */
 export function filmSheetSize(): { width: number; height: number } {
   return { width: FILM_COLUMNS * FILM_SIZE, height: Math.ceil(FILM_FRAMES / FILM_COLUMNS) * FILM_SIZE };
+}
+
+/** A picture that stands near the water, for the reflection under it (see WaterFilm.build). */
+export interface ReflectSource {
+  texture: string;
+  frame: string | number;
+  /** Top left of the picture on the map, and its scale. */
+  x: number;
+  y: number;
+  scale: number;
+  /** The map y it stands on: the mirror line. */
+  foot: number;
+}
+
+/** A standing thing reflects when water touches its foot: under it, on it or a few units beyond. */
+export const REFLECT_PROBES: readonly number[] = [-1, 2, 5, 9];
+
+/**
+ * Where a picture's mirror image goes, for a draw that flips on its own y: the mirror line is the foot,
+ * `scaleY` is negative, and the draw's anchor (its top left before the flip) sits at the mirrored top.
+ */
+export function mirrorAnchorY(sourceTop: number, foot: number): number {
+  return 2 * foot - sourceTop;
 }

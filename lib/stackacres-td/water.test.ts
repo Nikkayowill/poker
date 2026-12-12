@@ -13,6 +13,7 @@ import {
   filmSheetSize,
   foamMix,
   foamSet,
+  mirrorAnchorY,
 } from "./water";
 
 const ASSETS = "public/stackacres-td";
@@ -79,5 +80,13 @@ describe("the exported water pictures", () => {
     expect(y).toBeGreaterThanOrEqual(0);
     expect(x + w).toBeLessThanOrEqual(area.width * area.tile);
     expect(y + h).toBeLessThanOrEqual(area.height * area.tile);
+  });
+});
+
+describe("mirrorAnchorY", () => {
+  it("puts the flipped copy's anchor at the mirror of the picture's top", () => {
+    // A picture from y 40 to 100 standing on 100 mirrors to 100..160: flipped, its anchor is the mirrored top, 160.
+    expect(mirrorAnchorY(40, 100)).toBe(160);
+    expect(mirrorAnchorY(100, 100)).toBe(100);
   });
 });

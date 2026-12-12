@@ -9,6 +9,9 @@ import {
   filmFrameMix,
   filmSheetSize,
   foamMix,
+  mirrorAnchorY,
+  REFLECT_PROBES,
+  type ReflectSource,
   type WaterSpec,
 } from "@/lib/stackacres-td/water";
 
@@ -37,7 +40,14 @@ function textureSize(scene: Phaser.Scene, key: string): { x: number; y: number }
 const KEPT_MASK = "water:homestead";
 /** The lake is nearly half deep water, so the painted picture reads dark and blotchy next to the river; this
  *  brings the deep patches most of the way up to the shallows and leaves the rest as depth. */
-const LAKE_SOFTEN = 0.62;
+const LAKE_SOFTEN = 0.8;
+/** The river is milder: its deep patches are fewer, but it is still blotchy beside Stardew's flat blue. */
+const RIVER_SOFTEN = 0.35;
+/** The reflections: stood things drawn upside down under their feet, tinted like the water, laid over it by this much. */
+const REFLECT_TINT = 0x8fb4d6;
+const REFLECT_ALPHA = 0.9;
+/** The reflection picture's size is the mask's: two px to a map unit. */
+const REFLECT_PX = 2;
 
 interface KeptFilm {
   shader: Phaser.GameObjects.Shader;
@@ -86,8 +96,12 @@ export class WaterFilm {
     this.webgl = scene.sys.game.renderer.type === Phaser.WEBGL;
   }
 
-  /** Called on entering an area, after the area's objects were cleared. No `water`, no film (see AreaSpec). */
-  build(water: WaterSpec | null | undefined, maskKey: string, groundKey: string): void {
+  /**
+   * Called on entering an area, after the area's objects were cleared. No `water`, no film (see AreaSpec).
+   * `standing` is everything drawn on the map that could stand at the water's edge: the ones with water at
+   * their feet get a reflection.
+   */
+  build(water: WaterSpec | null | undefined, maskKey: string, groundKey: string, standing: readonly ReflectSource[] = []): void {
     // The kept film is not among the objects cleared on entering an area, so it is put away by hand.
     this.kept?.shader.setVisible(false);
     this.kept?.reflection?.setVisible(false);
@@ -99,6 +113,8 @@ export class WaterFilm {
     if (!water || !this.webgl) return;
     if (maskKey === KEPT_MASK && this.kept && this.textureStillThere(maskKey, groundKey)) {
       this.groundKey = groundKey;
+      // What stands at the lake changes (a tree felled, a building placed), so its reflections are drawn again.
+      this.reflect(water, maskKey, standing);
       this.base = this.kept.base;
       this.shader = this.kept.shader.setVisible(true);
       return;
@@ -118,12 +134,13 @@ export class WaterFilm {
       drift: { type: "1f", value: 0 },
       foamMix: { type: "1f", value: 0 },
       // How much of the painted deep water is lifted toward the shallows: the Homestead's lake is half deep.
-      soften: { type: "1f", value: maskKey === KEPT_MASK ? LAKE_SOFTEN : 0 },
+      soften: { type: "1f", value: maskKey === KEPT_MASK ? LAKE_SOFTEN : RIVER_SOFTEN },
       groundSize: { type: "2f", value: ground },
       clock: { type: "1f", value: 0 },
       still: { type: "1f", value: 0 },
     });
     this.base = base;
+    this.reflect(water, maskKey, standing);
     const made = this.quad(base, water, water.y).setDepth(WATER_FILM_DEPTH);
     if (maskKey === KEPT_MASK) {
       this.kept = { shader: made, reflection: null, base };
@@ -131,6 +148,57 @@ export class WaterFilm {
     } else {
       this.shader = this.keep(made);
     }
+  }
+
+  /**
+   * Draws the mirror images into a picture the size of the mask, for the shader to lay over the water: each
+   * standing thing with water at its feet, flipped about its feet and tinted. The shader only shows it where
+   * there is water, so a flipped tree falling on the bank is simply not seen.
+   */
+  private reflect(water: WaterSpec, maskKey: string, standing: readonly ReflectSource[]): void {
+    const key = `${maskKey}:reflect`;
+    const width = water.w * REFLECT_PX;
+    const height = water.h * REFLECT_PX;
+    let target = this.scene.textures.exists(key) ? (this.scene.textures.get(key) as Phaser.Textures.DynamicTexture) : null;
+    if (!target) target = this.scene.textures.addDynamicTexture(key, width, height);
+    if (!target) return;
+    target.clear();
+    const wet = this.waterProbe(maskKey, water);
+    if (!wet) return;
+    for (const item of standing) {
+      if (!REFLECT_PROBES.some((dy) => wet(item.x + 0, item.foot + dy, item))) continue;
+      const frame = this.scene.textures.getFrame(item.texture, item.frame);
+      if (!frame) continue;
+      target.stamp(item.texture, item.frame, (item.x - water.x) * REFLECT_PX, (mirrorAnchorY(item.y, item.foot) - water.y) * REFLECT_PX, {
+        originX: 0,
+        originY: 0,
+        scaleX: item.scale * REFLECT_PX,
+        scaleY: -item.scale * REFLECT_PX,
+        alpha: REFLECT_ALPHA,
+        tint: REFLECT_TINT,
+      });
+    }
+  }
+
+  /** Whether the mask shows water under map point (x, y) beside a picture's foot: tested at the picture's middle. */
+  private waterProbe(maskKey: string, water: WaterSpec): ((x: number, y: number, item: ReflectSource) => boolean) | null {
+    if (!this.scene.textures.exists(maskKey)) return null;
+    const image = this.scene.textures.get(maskKey).getSourceImage() as HTMLImageElement | HTMLCanvasElement;
+    const canvas = document.createElement("canvas");
+    canvas.width = image.width;
+    canvas.height = image.height;
+    const context = canvas.getContext("2d", { willReadFrequently: true });
+    if (!context) return null;
+    context.drawImage(image, 0, 0);
+    const data = context.getImageData(0, 0, canvas.width, canvas.height).data;
+    return (x, y, item) => {
+      const frame = this.scene.textures.getFrame(item.texture, item.frame);
+      const middle = x + ((frame?.width ?? 0) * item.scale) / 2;
+      const px = Math.floor((middle - water.x) * REFLECT_PX);
+      const py = Math.floor((y - water.y) * REFLECT_PX);
+      if (px < 0 || py < 0 || px >= canvas.width || py >= canvas.height) return false;
+      return data[(py * canvas.width + px) * 4] > 127;
+    };
   }
 
   private textureStillThere(maskKey: string, groundKey: string): boolean {
@@ -156,7 +224,7 @@ export class WaterFilm {
 
   private quad(base: Phaser.Display.BaseShader, water: WaterSpec, y: number): Phaser.GameObjects.Shader {
     return this.scene.add
-      .shader(base, water.x, y, water.w, water.h, [this.maskKey, "water-film", this.groundKey], {
+      .shader(base, water.x, y, water.w, water.h, [this.maskKey, "water-film", this.groundKey, `${this.maskKey}:reflect`], {
         minFilter: "nearest",
         magFilter: "nearest",
         wrapS: "clamp_to_edge",
@@ -194,6 +262,7 @@ uniform vec2 resolution;
 uniform sampler2D iChannel0;
 uniform sampler2D iChannel1;
 uniform sampler2D iChannel2;
+uniform sampler2D iChannel3;
 uniform vec2 maskSize;
 uniform vec2 sheetSize;
 uniform vec2 groundSize;
@@ -215,7 +284,7 @@ const vec3 FOAM = vec3(${FOAM_RGB.map((c) => c.toFixed(4)).join(", ")});
 const float FOAM_ALPHA = ${FOAM_ALPHA.toFixed(2)};
 const vec3 SHEEN = vec3(1.0, 0.92, 0.70);
 const vec3 GLINT = vec3(1.0, 0.97, 0.86);
-const float SHEEN_ALPHA = 0.14;
+const float SHEEN_ALPHA = 0.18;
 const float CELL = 7.0;
 const float FRAMES = ${FILM_FRAMES.toFixed(1)};
 // The painted shallows and deep water, for lifting the deep patches (see LAKE_SOFTEN).
@@ -242,6 +311,23 @@ float sparkle(vec2 q) {
   float phase = fract(clock / period + hash(cell + 3.7));
   float life = phase / 0.16;
   return life < 1.0 ? 1.0 - abs(life * 2.0 - 1.0) : 0.0;
+}
+
+// A short bright dash lying along the water, one row thick: Stardew's wave lines. One per cell at most, on its own
+// slow beat, fading in and out in steps. Returns how strong it is here (0 to 1).
+float streak(vec2 q) {
+  vec2 cell = floor(vec2(q.x / 16.0, q.y / 4.0));
+  float seed = hash(cell + 41.0);
+  if (seed < 0.72 || mod(q.y, 4.0) >= 1.0) return 0.0;
+  float length = 5.0 + floor(hash(cell + 9.2) * 6.0);
+  float start = floor(hash(cell + 3.3) * (16.0 - length));
+  float at = mod(q.x, 16.0);
+  if (at < start || at >= start + length) return 0.0;
+  float period = 3200.0 + seed * 4800.0;
+  float life = fract(clock / period + hash(cell + 1.7)) / 0.3;
+  if (life >= 1.0) return 0.0;
+  float rise = 1.0 - abs(life * 2.0 - 1.0);
+  return rise > 0.6 ? 1.0 : (rise > 0.25 ? 0.55 : 0.0);
 }
 
 float level(float s) {
@@ -273,6 +359,13 @@ void main() {
     float deep = clamp((SHALLOW.g - colour.g) / (SHALLOW.g - DEEP_G), 0.0, 1.0);
     colour = mix(colour, SHALLOW, deep * soften);
 
+    // Reflections: whatever stands at the water's edge, upside down under its feet, rippling sideways and
+    // broken into rows. It is premultiplied, so it adds its own colour and lets the water show through the rest.
+    float shake = floor(sin(gp.y * 0.5 + clock * 0.0024 + gp.x * 0.02) * 1.5 * (1.0 - still) + 0.5);
+    vec4 mirrored = texture2D(iChannel3, vec2((px.x + shake + 0.5) / maskSize.x, 1.0 - (px.y + 0.5) / maskSize.y));
+    float rows = mod(px.y, 2.0) < 1.0 ? 1.0 : 0.7;
+    colour = colour * (1.0 - 0.6 * rows * mirrored.a) + mirrored.rgb * 0.6 * rows;
+
     // 2. The film of light, each frame melting into the next.
     vec2 p = mod(px + origin + vec2(0.0, drift), SIZE);
     vec2 cell = vec2(mod(frame, COLUMNS), floor(frame / COLUMNS)) * SIZE;
@@ -291,6 +384,17 @@ void main() {
     float swell = sin(gp.x / 37.0 + clock / 5000.0) * sin(gp.y / 23.0 - clock / 7000.0) * 0.5 + 0.5;
     float sheen = floor(band * (0.35 + 0.65 * swell) * 4.0) / 4.0;
     colour = mix(colour, SHEEN, sheen * SHEEN_ALPHA);
+
+    // Wave lines: bright dashes on the brighter swells, drifting slowly along.
+    if (still < 0.5) {
+      float lines = streak(vec2(gp.x + floor(clock / 260.0), gp.y)) * smoothstep(0.25, 0.6, swell + band * 0.2);
+      colour = mix(colour, vec3(0.80, 0.93, 0.99), lines * 0.5);
+    }
+
+    // Shore light: the water clearest and palest right by the bank, as Stardew's shallows are.
+    float land3 = (isWater(px + vec2(3.0, 0.0)) ? 0.0 : 1.0) + (isWater(px - vec2(3.0, 0.0)) ? 0.0 : 1.0) + (isWater(px + vec2(0.0, 3.0)) ? 0.0 : 1.0) + (isWater(px - vec2(0.0, 3.0)) ? 0.0 : 1.0);
+    float land7 = (isWater(px + vec2(7.0, 0.0)) ? 0.0 : 1.0) + (isWater(px - vec2(7.0, 0.0)) ? 0.0 : 1.0) + (isWater(px + vec2(0.0, 7.0)) ? 0.0 : 1.0) + (isWater(px - vec2(0.0, 7.0)) ? 0.0 : 1.0);
+    colour = mix(colour, vec3(0.60, 0.86, 0.95), min(0.30, land3 * 0.10 + land7 * 0.045));
 
     // 4. Glints: the sparkle's own pixel, and its four neighbours once it is bright enough to be a cross.
     if (still < 0.5) {

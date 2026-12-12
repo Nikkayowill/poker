@@ -137,7 +137,7 @@ import { rollQuarryDifficulty } from "@/lib/stackacres/hunt-proximity";
 import { QUARRY_CATALOGUE, bestWeapon, type QuarrySpecies } from "@/lib/stackacres/hunting";
 import type { WoodNodeSnapshot } from "@/lib/stackacres/wood";
 import type { StoneNodeSnapshot } from "@/lib/stackacres/stone-nodes";
-import type { ForageNodeSnapshot } from "@/lib/stackacres/forage";
+import { forageEnergyGain, type ForageNodeSnapshot } from "@/lib/stackacres/forage";
 import {
   ACTION_BATCH_WINDOW_MS,
   actionForUnits,
@@ -619,7 +619,7 @@ interface StackAcresResponse {
   /** Set by a `gather-forage` response to what THIS pick took. Null means
    *  the bush was already bare. Every other action's answer leaves this
    *  undefined. */
-  foraged?: { nodeId: string; crop: StackAcresCrop; quantity: number } | null;
+  foraged?: { nodeId: string; berries: number; energy: number } | null;
   /** Every forage bush's current state, always present -- see
    *  lib/stackacres/forage.ts's `ForageNodeSnapshot`. */
   forageNodes?: ForageNodeSnapshot[];
@@ -1238,7 +1238,7 @@ export function StackAcresFarm() {
    *  stone-nodes.ts. Same "fresh player" empty-until-first-response posture
    *  as `woodNodes` above. */
   const [stoneNodes, setStoneNodes] = useState<StoneNodeSnapshot[]>([]);
-  /** The forage bushes' ready/crop/respawn state, same "state lives in the
+  /** The forage bushes' ready/respawn state, same "state lives in the
    *  snapshot, never in the component" posture as `woodNodes` above. */
   const [forageNodes, setForageNodes] = useState<ForageNodeSnapshot[]>([]);
   /** What is still standing on land being cleared, same posture again
@@ -1936,8 +1936,8 @@ export function StackAcresFarm() {
       cropFieldsUnlocked,
       // This profile's placed soil.
       soilTiles,
-      // The bushes, so a pick can name the seed it is about to take and turn
-      // the bush picked-over without waiting on the round trip.
+      // The bushes, so a pick can turn the bush picked-over without waiting on
+      // the round trip.
       forageNodes,
       // What is still standing on land being cleared, so a swing counts down
       // under the finger.
@@ -4311,8 +4311,9 @@ export function StackAcresFarm() {
    * A finger landed on one of the Homestead's forage bushes.
    *
    * Fires the pick straight off, like a swing at a tree, and the optimistic
-   * layer paints the seed before the server answers
-   * (lib/stackacres/optimistic-actions.ts).
+   * layer adds the energy before the server answers
+   * (lib/stackacres/optimistic-actions.ts). A farmer who is already half full
+   * isn't hungry, so the bush is left alone.
    */
   const onWorldForageTap = useCallback(
     (nodeId: string, at: TapPoint) => {
@@ -4324,10 +4325,14 @@ export function StackAcresFarm() {
         world.current?.floatAt(at, "Picked over", "deny");
         return;
       }
+      if (forageEnergyGain(energyAt(energy, new Date())) <= 0) {
+        world.current?.floatAt(at, "Not hungry", "deny");
+        return;
+      }
       forageSound();
       void act({ action: "gather-forage", nodeId });
     },
-    [act, forageNodes],
+    [act, forageNodes, energy],
   );
 
   /** A swing at one of the Mine's own boulders. Same split as `onWorldTreeTap`. */

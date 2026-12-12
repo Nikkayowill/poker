@@ -173,7 +173,7 @@ export function objectiveLabel(objective: StoryObjective): string {
     case "mine":
       return `Mine ${objective.target} Stone`;
     case "forage":
-      return `Pick ${objective.target} seeds from the bushes`;
+      return `Pick ${objective.target} berries from the bushes`;
   }
 }
 

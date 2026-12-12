@@ -389,6 +389,20 @@ describe("predictStackAcresAction: feed/water/clear", () => {
     expect(predictStackAcresAction({ action: "eat", item: "cake" }, ctx({ inventory: { cake: 1 } }))).toBeNull();
   });
 
+  it("eats berries off a ready bush for energy and picks it over", () => {
+    const tired = { level: 20, updatedAt: NOW.toISOString() };
+    const bushes = [{ nodeId: "homestead-1" as const, ready: true, respawnProgress: null }];
+    const patch = predictStackAcresAction({ action: "gather-forage", nodeId: "homestead-1" }, ctx({ energy: tired, forageNodes: bushes }));
+    expect(patch?.energy?.level).toBe(28);
+    expect(patch?.forageNodes?.[0]).toMatchObject({ ready: false, respawnProgress: 0 });
+    expect(patch?.seedStock).toBeUndefined();
+    // Half full already: not hungry, so nothing is guessed.
+    const full = { level: 50, updatedAt: NOW.toISOString() };
+    expect(predictStackAcresAction({ action: "gather-forage", nodeId: "homestead-1" }, ctx({ energy: full, forageNodes: bushes }))).toBeNull();
+    const bare = [{ nodeId: "homestead-1" as const, ready: false, respawnProgress: 0.2 }];
+    expect(predictStackAcresAction({ action: "gather-forage", nodeId: "homestead-1" }, ctx({ energy: tired, forageNodes: bare }))).toBeNull();
+  });
+
   it("spends 5 energy on a landed cast and guesses nothing when too tired", () => {
     expect(predictStackAcresAction({ action: "catch-fish", bait: false, cast: 0.5 }, ctx())?.energy?.level).toBe(95);
     expect(

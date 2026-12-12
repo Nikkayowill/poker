@@ -73,7 +73,7 @@ import { nextToolTier, toolUpgradePrice, type StackAcresToolTier } from "./equip
 import { ownedStackAcresCutters, stackacresCutterDef, type StackAcresCutter } from "./cutters";
 import { applyInfluenceDiscount } from "./influence-tiers";
 import type { StackAcresUpkeepState } from "./upkeep";
-import { FORAGE_SEEDS_PER_PICK, nextForageCrop, type ForageNodeSnapshot } from "./forage";
+import { forageEnergyGain, type ForageNodeSnapshot } from "./forage";
 import {
   createSoilMap,
   moveSoilTileGroup,
@@ -186,7 +186,7 @@ export interface FarmPredictContext {
    *  What `place-soil-tile`/`remove-soil-tile` add to or remove from. */
   soilTiles: readonly SoilTile[];
   /** The forage bushes, straight off the component's own state. What
-   *  `gather-forage` reads to know which seed a bush is carrying -- the crop
+   *  `gather-forage` reads to know whether a bush can be picked --
    *  is in the snapshot precisely so this guess is the real answer rather
    *  than a placeholder (./forage.ts's header). */
   forageNodes: readonly ForageNodeSnapshot[];
@@ -998,29 +998,20 @@ export function predictStackAcresAction(
       return energy ? { energy } : null;
     }
     case "gather-forage": {
-      // Fully predicted, which almost nothing that yields something else is.
-      // It earns that because nothing is rolled: the bush's snapshot already
-      // names the seed it is carrying, so the count this puts on the shelf
-      // is the count the server will write, not a placeholder that corrects
-      // itself a moment later.
+      // Fully predicted: nothing is rolled, so the energy this adds is the
+      // energy the server will write. Someone already at the berry cap isn't
+      // hungry and the bush stays full.
       const bush = ctx.forageNodes.find((node) => node.nodeId === body.nodeId);
       if (!bush || !bush.ready) return null;
-      const held = ctx.seedStock[bush.crop] ?? 0;
+      const now = new Date(ctx.nowMs);
+      const gain = forageEnergyGain(energyAt(ctx.energy, now));
+      const energy = gain > 0 ? applyEnergyDelta(ctx.energy, gain, now) : null;
+      if (!energy) return null;
       return {
-        seedStock: { ...ctx.seedStock, [bush.crop]: held + FORAGE_SEEDS_PER_PICK },
-        // Picked over right away, so the bush changes under the finger. The
-        // crop advances with it, the same walk `forageCrop` takes on the
-        // server, so a rolled-back guess and a real answer agree on what the
-        // bush will be carrying when it comes back.
+        energy,
+        // Picked over right away, so the bush changes under the finger.
         forageNodes: ctx.forageNodes.map((node) =>
-          node.nodeId === body.nodeId
-            ? {
-                ...node,
-                ready: false,
-                crop: nextForageCrop(node.crop),
-                respawnProgress: 0,
-              }
-            : node,
+          node.nodeId === body.nodeId ? { ...node, ready: false, respawnProgress: 0 } : node,
         ),
       };
     }

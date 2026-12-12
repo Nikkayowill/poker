@@ -1232,7 +1232,8 @@ export class TopdownScene extends Phaser.Scene {
       go(null);
       return;
     }
-    this.game.renderer.snapshot((grab) => go(grab instanceof HTMLImageElement ? grab : null));
+    // A JPEG: the view is opaque and only fades out, and it encodes far faster than a PNG of the whole canvas.
+    this.game.renderer.snapshot((grab) => go(grab instanceof HTMLImageElement ? grab : null), "image/jpeg", 0.85);
     this.time.delayedCall(250, () => go(null));
   }
 
@@ -1584,8 +1585,17 @@ export class TopdownScene extends Phaser.Scene {
     this.drawUnits();
     this.hand.build(name);
     this.applyRayLead();
-    // Nothing of the place he left is drawn any more, so its pictures go (LOADS_WITH).
-    for (const place of [...this.placesLoaded]) if (place !== "homestead" && place !== LOADS_WITH[name]) this.dropPlace(place);
+    // Nothing of the place he left is drawn any more, so its pictures go (LOADS_WITH). Not when he has come out
+    // of its gate and stands at it: dropping them only for `warmPlaces` to load them again the next frame
+    // is a decode and an upload for nothing, right as the new map is drawn. They go once he walks off.
+    for (const place of [...this.placesLoaded]) {
+      if (place === "homestead" || place === LOADS_WITH[name]) continue;
+      let near = Infinity;
+      for (const exit of this.area.exits) {
+        if (LOADS_WITH[exit.to] === place) near = Math.min(near, Math.hypot(exit.x + exit.w / 2 - spawn.x, exit.y + exit.h / 2 - spawn.y));
+      }
+      if (near > WARM_RELEASE_REACH) this.dropPlace(place);
+    }
   }
 
   /** Hands the see-through everything standing on this map that can hide him. */

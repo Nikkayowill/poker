@@ -129,27 +129,12 @@ def _lake(a):
 
 
 def _flowers(a):
-    """Beds either side of the porch steps, then clumps along the roads and through the yard."""
+    """Beds either side of the porch steps. The yard itself stays bare: it is the ground the hoe breaks, and a
+    flower painted into it would show under the dug earth."""
     for i, x in enumerate(range(452, 478, 6)):
         a.add(farm_extras.flower_clump("red" if i % 2 else "yellow", i), x, 306, ground=True)
     for i, x in enumerate(range(506, 534, 6)):
         a.add(farm_extras.flower_clump("pink" if i % 2 else "white", i + 9), x, 306, ground=True)
-    kinds = farm_extras.KINDS
-    placed = 0
-    for y in range(8, MH * T, 11):
-        for x in range(8, MW * T, 11):
-            fx = x + int(kit.hash2(x, y, 21) * 8) - 4
-            fy = y + int(kit.hash2(x, y, 22) * 8) - 4
-            tx, ty = fx // T, fy // T
-            if not _cleared(tx, ty) or fy < lake_line(fx) + 20 or _on_terrace(ty):
-                continue
-            near_road = any((tx + dx, ty + dy) in _ROAD for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)))
-            if (tx, ty) in _ROAD:
-                continue
-            if kit.hash2(x, y, 23) < (0.22 if near_road else 0.05):
-                kind = kinds[int(kit.hash2(x, y, 24) * len(kinds))]
-                a.add(farm_extras.flower_clump(kind, placed), fx, fy, ground=True)
-                placed += 1
 
 
 _ROAD = set()

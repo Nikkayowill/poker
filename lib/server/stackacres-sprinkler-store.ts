@@ -20,7 +20,7 @@ import { adminClient } from "./supabase-admin";
  * The materials move in the same transaction as the sprinkler:
  * `place_homestead_sprinkler` takes them as it goes up and
  * `remove_homestead_sprinkler` gives them back as it comes up
- * (20261212073743_stackacres_sprinklers.sql). The memory branch debits first
+ * (20261212140935_stackacres_sprinklers.sql). The memory branch debits first
  * and refunds if the placement is refused, which is safe in one process.
  */
 

@@ -38,6 +38,22 @@ export function filmFrame(ms: number): number {
   return Math.floor(ms / FILM_FRAME_MS) % FILM_FRAMES;
 }
 
+/** How far into the next film frame it is at `ms`, 0 to 1. The shader lays the next frame over this one by
+ *  this much, so the film melts from frame to frame instead of popping at ten a second. */
+export function filmFrameMix(ms: number): number {
+  const t = (ms % FILM_FRAME_MS) / FILM_FRAME_MS;
+  return t * t * (3 - 2 * t);
+}
+
+/** How far the foam has gone over to the other set of dashes, 0 (the first set shows) to 1 (the second).
+ *  Each swap takes the last quarter of the set's second, so the dashes fade over rather than jump. */
+export function foamMix(ms: number): number {
+  const turn = ms / FOAM_SWAP_MS;
+  const t = Math.min(1, Math.max(0, (turn - Math.floor(turn) - 0.75) / 0.25));
+  const eased = t * t * (3 - 2 * t);
+  return Math.floor(turn) % 2 === 0 ? eased : 1 - eased;
+}
+
 /** How far the film has drifted up at `ms`, in whole ground-picture px, wrapped to its repeat. */
 export function filmDrift(ms: number): number {
   return Math.floor(ms / FILM_DRIFT_MS) % FILM_SIZE;

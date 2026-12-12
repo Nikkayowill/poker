@@ -125,6 +125,8 @@ export class NpcWalkers {
   private passing: { lines: { who: string; partner: string; text: string; at: number }[]; started: number; said: number }[] = [];
   private lastDay = 0;
   private lastHour = 12;
+  /** Who was fishing on the map on the last frame, and which way they face: the scene hangs a line on each. */
+  private fishing: { name: string; x: number; y: number; facing: Dir }[] = [];
   /** Who was on the map and where on the last frame, for who is about when someone is asked for news. */
   private lastShown: { name: string; x: number; y: number; doing: string }[] = [];
 
@@ -181,6 +183,11 @@ export class NpcWalkers {
     private readonly specs: Map<string, AreaSpecForRoutines>,
     private readonly standing: Record<Dir, string>,
   ) {}
+
+  /** The people fishing on this map right now. */
+  anglers(): readonly { name: string; x: number; y: number; facing: Dir }[] {
+    return this.fishing;
+  }
 
   names(): string[] {
     return Object.keys(NPC_ROUTINES);
@@ -347,6 +354,7 @@ export class NpcWalkers {
     }
 
     const shown: { name: string; x: number; y: number; mind: Mind; doing: string }[] = [];
+    const fishing: { name: string; x: number; y: number; facing: Dir }[] = [];
     for (const name of this.names()) {
       const node = nodes.get(name);
       if (!node) continue;
@@ -405,6 +413,7 @@ export class NpcWalkers {
       }
       this.place(node, look.x, look.y);
       shown.push({ name, x: look.x, y: look.y, mind, doing: look.anim });
+      if (look.anim === "fish") fishing.push({ name, x: look.x, y: look.y, facing: look.facing });
       if (look.says) say(name, look.says);
 
       const key = `${look.anim}_${look.facing}`;
@@ -439,6 +448,7 @@ export class NpcWalkers {
       }
     }
 
+    this.fishing = fishing;
     this.lastShown = shown.map(({ name, x, y, doing }) => ({ name, x, y, doing }));
     if (!reducedMotion && !night && now >= this.nextChatCheck) {
       this.nextChatCheck = now + CHAT_CHECK_MS;

@@ -120,6 +120,10 @@ const FOUNDING_STATIONS: Record<string, Station> = {
   "sam-hall": { area: "city", spots: [spot(150, 540, "up", "idle", 9_000)] },
   "sam-bench": { area: "city", spots: [spot(178, 386, "right", "idle", 12_000)] },
   "sam-inn-2": { area: "city", spots: [spot(220, 364, "down", "idle", 14_000)] },
+  // Fishing off the river bank beside the bridge, facing the water (CITY_FISHING in the scene has the same banks).
+  "sam-river": { area: "city", spots: [spot(734, 394, "right", "fish", 24_000)] },
+  "sam-river-2": { area: "city", spots: [spot(716, 506, "right", "fish", 26_000)] },
+  "sam-river-3": { area: "city", spots: [spot(718, 522, "right", "fish", 26_000)] },
   "sam-home": { area: "city", spots: [{ ...spot(212, 356, "up", "idle", 60_000), indoors: true }] },
   "felix-stalls": { area: "city", spots: [spot(420, 510, "down", "idle", 9_000), spot(450, 506, "up", "idle", 9_000)] },
   "felix-bridge": { area: "city", spots: [spot(900, 452, "right", "idle", 12_000)] },
@@ -143,6 +147,7 @@ const FOUNDING_STATIONS: Record<string, Station> = {
   "hugo-board": { area: "city", spots: [spot(112, 394, "up", "idle", 9_000)] },
   "hugo-church": { area: "city", spots: [spot(172, 800, "up", "idle", 10_000)] },
   "hugo-green-2": { area: "city", spots: [spot(162, 628, "left", "idle", 12_000)] },
+  "hugo-river": { area: "city", spots: [spot(718, 540, "right", "fish", 28_000)] },
   "hugo-home": { area: "city", spots: [{ ...spot(76, 214, "up", "idle", 60_000), indoors: true }] },
   "winnie-yard": { area: "city", spots: [spot(272, 810, "left", "idle", 9_000), spot(240, 782, "up", "idle", 9_000)] },
   "winnie-church": { area: "city", spots: [spot(172, 800, "down", "idle", 10_000)] },
@@ -155,6 +160,8 @@ const FOUNDING_STATIONS: Record<string, Station> = {
   "tilly-bridge": { area: "city", spots: [spot(920, 456, "left", "idle", 10_000)] },
   "tilly-stalls": { area: "city", spots: [spot(570, 482, "up", "idle", 9_000), spot(596, 486, "left", "idle", 9_000)] },
   "tilly-mill-2": { area: "city", spots: [spot(712, 816, "down", "idle", 12_000)] },
+  "tilly-river": { area: "city", spots: [spot(824, 406, "left", "fish", 24_000)] },
+  "tilly-river-2": { area: "city", spots: [spot(824, 410, "left", "fish", 24_000)] },
   "tilly-home": { area: "city", spots: [{ ...spot(714, 818, "up", "idle", 60_000), indoors: true }] },
 };
 
@@ -354,9 +361,11 @@ const FOUNDING_ROUTINES: Record<string, Routine> = {
     speed: 42,
     steps: [
       { hour: 6, station: "sam-inn" },
+      { hour: 8, station: "sam-river" },
       { hour: 10, station: "sam-well", or: ["ned-bench"] },
-      { hour: 12, station: "sam-hall" },
+      { hour: 12, station: "sam-hall", or: ["sam-river-3"] },
       { hour: 15, station: "sam-bench", or: ["priya-bench"] },
+      { hour: 16.5, station: "sam-river-2" },
       { hour: 18, station: "sam-inn-2" },
       { hour: 22, station: "sam-home" },
     ],
@@ -397,6 +406,7 @@ const FOUNDING_ROUTINES: Record<string, Routine> = {
     speed: 36,
     steps: [
       { hour: 7, station: "hugo-green" },
+      { hour: 8.5, station: "hugo-river" },
       { hour: 10, station: "hugo-bench", or: ["hugo-green"] },
       { hour: 12, station: "hugo-board", or: ["tomas-board"] },
       { hour: 14, station: "hugo-church" },
@@ -420,8 +430,8 @@ const FOUNDING_ROUTINES: Record<string, Routine> = {
     steps: [
       { hour: 6.5, station: "tilly-mill" },
       { hour: 9, station: "tilly-quay" },
-      { hour: 11.5, station: "tilly-bridge", or: ["felix-bridge"] },
-      { hour: 14, station: "tilly-stalls", or: ["lena-stalls"] },
+      { hour: 11.5, station: "tilly-river", or: ["tilly-bridge", "felix-bridge"] },
+      { hour: 14, station: "tilly-stalls", or: ["lena-stalls", "tilly-river-2"] },
       { hour: 17, station: "tilly-mill-2" },
       { hour: 20, station: "tilly-home" },
     ],

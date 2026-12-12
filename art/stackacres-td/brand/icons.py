@@ -198,6 +198,28 @@ def bag(d):
     d.line([(13,8),(13,14)],fill=C('dirt2')); d.line([(2,14),(13,14)],fill=C('dirt2'))
     d.polygon([(2,7),(13,7),(12,10),(3,10)],fill=C('dirt2')); d.line([(3,10),(12,10)],fill=C('dirt3'))
     d.rectangle([7,9,8,11],fill=C('gold')); d.point((7,9),C('goldhi'))
+def sprinkler(stone=False):
+    # A silver hub with a pipe going out each way, filling its 16x16 square. Silver for the basic kind,
+    # white for the stone one. The blue hole in the hub is where the water comes out.
+    on = set()
+    def box(x0, y0, x1, y1):
+        for y in range(y0, y1 + 1):
+            for x in range(x0, x1 + 1): on.add((x, y))
+    box(7, 1, 8, 14); box(1, 7, 14, 8)            # the four pipes
+    box(6, 1, 9, 2); box(6, 13, 9, 14)            # caps on the up and down pipes
+    box(1, 6, 2, 9); box(13, 6, 14, 9)            # caps on the left and right pipes
+    box(5, 5, 10, 10)                             # the hub
+    base, hi, shade = ('trim', 'white', 'steel') if stone else ('steel', 'white', 'steel2')
+    cv = Canvas(16, 16)
+    for x, y in on:
+        if (x - 1, y) not in on or (x, y - 1) not in on: colour = hi
+        elif (x + 1, y) not in on or (x, y + 1) not in on: colour = shade
+        else: colour = base
+        cv.px(x, y, colour)
+    cv.outline('ink', 1, diag=False)
+    for x, y in ((7, 7), (8, 7), (7, 8), (8, 8)): cv.px(x, y, 'blue2')
+    cv.px(7, 7, 'bluehi')
+    return cv
 TOOLS={'bag':bag,'hand':glove,'hoe':hoe,'can':can,'pouch':pouch,'fence':fence,'egg':egg,'sack':sack,'build':build}
 def coin():
     c=Canvas(12,12); yy,xx=np.mgrid[0:12,0:12]; r=np.hypot(xx+0.5-6,yy+0.5-6)
@@ -209,5 +231,6 @@ def coin():
 def all_icons():
     out={k:v for k,v in ICONS.items()}
     for k,fn in TOOLS.items(): out[k]=shaped(fn)
+    out['sprinkler']=sprinkler()
     out['coin']=coin()
     return out

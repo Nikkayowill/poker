@@ -27,6 +27,19 @@ function textureSize(scene: Phaser.Scene, key: string): { x: number; y: number }
   return { x: image.width, y: image.height };
 }
 
+/**
+ * The one lake whose film is made once and kept: building it compiles a shader, and the Homestead is entered
+ * over and over (every return from the City) with its pictures never dropped. Another place's pictures go when
+ * he leaves it, so its film is rebuilt each time.
+ */
+const KEPT_MASK = "water:homestead";
+
+interface KeptFilm {
+  shader: Phaser.GameObjects.Shader;
+  reflection: Phaser.GameObjects.Shader | null;
+  base: Phaser.Display.BaseShader;
+}
+
 type Keep = <T extends Phaser.GameObjects.GameObject>(object: T) => T;
 
 /**
@@ -58,6 +71,7 @@ export class WaterFilm {
   private water: WaterSpec | null = null;
   private maskKey = "";
   private groundKey = "";
+  private kept: KeptFilm | null = null;
   private readonly webgl: boolean;
 
   constructor(
@@ -69,12 +83,22 @@ export class WaterFilm {
 
   /** Called on entering an area, after the area's objects were cleared. No `water`, no film (see AreaSpec). */
   build(water: WaterSpec | null | undefined, maskKey: string, groundKey: string): void {
+    // The kept film is not among the objects cleared on entering an area, so it is put away by hand.
+    this.kept?.shader.setVisible(false);
+    this.kept?.reflection?.setVisible(false);
     this.shader = null;
     this.reflection = null;
     this.base = null;
     this.water = water ?? null;
     this.maskKey = maskKey;
     if (!water || !this.webgl) return;
+    if (maskKey === KEPT_MASK && this.kept && this.textureStillThere(maskKey, groundKey)) {
+      this.groundKey = groundKey;
+      this.base = this.kept.base;
+      this.shader = this.kept.shader.setVisible(true);
+      return;
+    }
+    this.kept = null;
     const sheet = filmSheetSize();
     // The ground picture's own size, for reading it back: it is a map's size at two px to a map unit.
     const ground = textureSize(this.scene, groundKey);
@@ -92,7 +116,17 @@ export class WaterFilm {
       still: { type: "1f", value: 0 },
     });
     this.base = base;
-    this.shader = this.keep(this.quad(base, water, water.y).setDepth(WATER_FILM_DEPTH));
+    const made = this.quad(base, water, water.y).setDepth(WATER_FILM_DEPTH);
+    if (maskKey === KEPT_MASK) {
+      this.kept = { shader: made, reflection: null, base };
+      this.shader = made;
+    } else {
+      this.shader = this.keep(made);
+    }
+  }
+
+  private textureStillThere(maskKey: string, groundKey: string): boolean {
+    return this.scene.textures.exists(maskKey) && this.scene.textures.exists(groundKey) && this.scene.textures.exists("water-film");
   }
 
   /**
@@ -103,7 +137,12 @@ export class WaterFilm {
    */
   mirror(): void {
     if (this.reflection || !this.base || !this.water) return;
-    // Flipped about the top edge: the quad hangs from -y upward, drawn upside down.
+    if (this.kept && this.kept.base === this.base) {
+      // Flipped about the top edge: the quad hangs from -y upward, drawn upside down.
+      this.kept.reflection ??= this.quad(this.base, this.water, -this.water.y).setScale(1, -1).setDepth(WATER_FILM_DEPTH);
+      this.reflection = this.kept.reflection.setVisible(true);
+      return;
+    }
     this.reflection = this.keep(this.quad(this.base, this.water, -this.water.y).setScale(1, -1).setDepth(WATER_FILM_DEPTH));
   }
 

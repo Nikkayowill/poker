@@ -124,6 +124,14 @@ import {
 import { machineItemLabel, machineItemNoun, type MachineItemId, type MachineProcessedItem } from "@/lib/stackacres/machine-items";
 import { FISHING_BAIT_ITEM, castTier, type FishSpecies } from "@/lib/stackacres/fishing";
 import { rollGaugeDifficulty } from "@/lib/stackacres/fishing-gauge";
+import {
+  NO_SKILL_XP,
+  levelForXp,
+  levelUpLine,
+  levelUpsBetween,
+  mergeSkillXp,
+  type SkillXp,
+} from "@/lib/stackacres/skills";
 import { rollQuarryDifficulty } from "@/lib/stackacres/hunt-proximity";
 import { QUARRY_CATALOGUE, bestWeapon, type QuarrySpecies } from "@/lib/stackacres/hunting";
 import type { WoodNodeSnapshot } from "@/lib/stackacres/wood";
@@ -494,6 +502,8 @@ interface StackAcresResponse {
   boughtEquipment?: StackAcresBuyableEquipment;
   /** Earl, or null when nobody works here. Absent from a response older than him. */
   hand?: HiredHandView | null;
+  /** XP in each skill (lib/stackacres/skills.ts). Absent from a response older than skills. */
+  skills?: SkillXp;
   hiredHand?: true;
   /** Only on `hand-chores`: what his pass did. */
   handChores?: HiredHandChores;
@@ -958,6 +968,9 @@ export function StackAcresFarm() {
   // The tractor, once bought, and whether he is up on it (the map says when that changes).
   const [equipment, setEquipment] = useState<StackAcresEquipment[]>([]);
   const [hand, setHand] = useState<HiredHandView | null>(null);
+  const [skills, setSkills] = useState<SkillXp>(NO_SKILL_XP);
+  /** The most skill XP any answer has shown, so a level-up is named once and a first load names none. */
+  const skillXpSeen = useRef<SkillXp | null>(null);
   const [driving, setDriving] = useState(false);
   const cutter = heldStackAcresCutter(pickedCutter, cutters);
   const visibleCutters = useMemo(
@@ -1847,6 +1860,12 @@ export function StackAcresFarm() {
     if (data.acres) setAcres(data.acres);
     if (data.equipment) setEquipment(data.equipment);
     if (data.hand !== undefined) setHand(data.hand);
+    if (data.skills) {
+      const held = data.skills;
+      const merged = skillXpSeen.current ? mergeSkillXp(skillXpSeen.current, held) : held;
+      skillXpSeen.current = merged;
+      setSkills(merged);
+    }
     if (data.grocery !== undefined) setGrocery(data.grocery);
     // Fresh arrays on every answer; keeping the old one when nothing moved
     // saves the map a redraw.
@@ -2303,6 +2322,7 @@ export function StackAcresFarm() {
         }
         // This action's own claims are the one thing this answer is the truth
         // for, so they do not shield it.
+        const levelUps = data.skills && skillXpSeen.current ? levelUpsBetween(skillXpSeen.current, data.skills) : [];
         applyResponse(data, ownClaims);
         cacheStackAcresView(data);
         noteTutorialAction.current(body.action);
@@ -2520,6 +2540,7 @@ export function StackAcresFarm() {
             setLastCollect({ text: `${TRAVELER_CATALOGUE[data.storyResult.traveler].name} gives you ${gifts.join(", ")}`, nonce: Date.now() });
           }
         }
+        if (levelUps.length > 0) setLastCollect({ text: levelUpLine(levelUps[0]), nonce: Date.now() });
         return { ok: true, reward: data.contractReward, groceryPaid: data.groceryPaid, groceryToLoan: data.groceryToLoan, shipped: data.shipped };
       } catch {
         // The outcome is unknown -- the write may well have committed. The
@@ -3389,6 +3410,7 @@ export function StackAcresFarm() {
         species: rollGaugeDifficulty(castTier(castPower)),
         title: "Something's on the line!",
         landedHint: "Reeling it in...",
+        fishingLevel: levelForXp(skills.fishing),
         onLanded: () => {
           world.current?.endFishingCast("landed");
           landedFish.current = null;
@@ -3427,7 +3449,7 @@ export function StackAcresFarm() {
         },
       });
     },
-    [act, energy],
+    [act, energy, skills.fishing],
   );
 
   /**
@@ -4076,6 +4098,7 @@ export function StackAcresFarm() {
       water,
       nowMs,
       acrePrice: acres.price,
+      skills,
       bus: supplyBus ? { view: supplyBus, phase: busPhaseAt(clockDay, clockHour), hour: clockHour } : null,
       market: grocery ? { owned: grocery.owned, loanOwed: grocery.loanOwed, day: clockDay, hour: clockHour } : undefined,
     }),
@@ -4098,6 +4121,7 @@ export function StackAcresFarm() {
       water,
       nowMs,
       acres.price,
+      skills,
       supplyBus,
       grocery,
       clockDay,

@@ -34,7 +34,6 @@ import * as Phaser from "phaser";
 import {
   FISH_MARKER_SPAN,
   createFishingGaugeState,
-  fishGaugeProfile,
   gaugeOverlap,
   gaugeTension,
   stepFishingGauge,
@@ -118,6 +117,8 @@ export interface FishingGaugeSceneOptions {
    *  name, which only a caller that genuinely knows it should take. */
   readonly landedHint?: string;
   readonly reducedMotion?: boolean;
+  /** The farmer's Fishing level (lib/stackacres/skills.ts). Lengthens the capture bar a little. */
+  readonly fishingLevel?: number;
   /** Baloo 2's loaded family name, when the route has it. */
   readonly fontFamily?: string;
   readonly random?: () => number;
@@ -172,7 +173,7 @@ export class FishingGaugeScene extends Phaser.Scene {
     super({ key: FISHING_GAUGE_SCENE_KEY });
     this.options = options;
     this.callbacks = callbacks;
-    this.state = createFishingGaugeState(options.species, options.random ?? Math.random);
+    this.state = createFishingGaugeState(options.species, options.random ?? Math.random, options.fishingLevel ?? 0);
   }
 
   /** Lets the shell swap handlers without rebuilding the scene. */
@@ -361,7 +362,6 @@ export class FishingGaugeScene extends Phaser.Scene {
   /** Bar, fish and meter, cleared and redrawn every frame. */
   private draw(): void {
     const px = this.scale1;
-    const profile = fishGaugeProfile(this.state.species);
     const overlap = gaugeOverlap(this.state);
     const tension = gaugeTension(this.state);
     const g = this.live;
@@ -371,7 +371,7 @@ export class FishingGaugeScene extends Phaser.Scene {
     // covering the fish, which is the only feedback in here that teaches
     // the rule.
     const trackW = TRACK_W * px;
-    const barH = profile.barSpan * this.trackH;
+    const barH = this.state.barSpan * this.trackH;
     // DRAWN position, not the real one. A released net sinks a full net-length
     // below the well (`BAR_SINK`), which is what stops it catching fish on its
     // own -- but drawn literally it would leave the track empty, with nothing
@@ -380,8 +380,8 @@ export class FishingGaugeScene extends Phaser.Scene {
     // keeps a sliver showing at the bottom edge. Overlap still scores off the
     // true position, and the bar only greens up on a real cover, so the sliver
     // never lies about whether the fish is caught.
-    const drawnBarPos = Math.max(this.state.barPos, -profile.barSpan + BAR_HANDLE_SPAN);
-    const barTop = this.yFor(drawnBarPos + profile.barSpan);
+    const drawnBarPos = Math.max(this.state.barPos, -this.state.barSpan + BAR_HANDLE_SPAN);
+    const barTop = this.yFor(drawnBarPos + this.state.barSpan);
     const barColour = overlap > 0 ? hex(RAMPS.grass.top) : hex(RAMPS.gold.side);
     g.fillStyle(barColour, overlap > 0 ? 0.55 : 0.38);
     g.fillRoundedRect(this.trackX() - trackW / 2 + 2 * px, barTop, trackW - 4 * px, barH, 10 * px);

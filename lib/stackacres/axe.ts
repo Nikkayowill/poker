@@ -23,6 +23,7 @@
  */
 
 import type { MaterialCost } from "./machine-items";
+import { forestrySwingsShaved } from "./skills";
 
 export const AXE_LEVELS = [1, 2, 3] as const;
 export type AxeLevel = (typeof AXE_LEVELS)[number];
@@ -80,4 +81,15 @@ export function nextAxeLevel(level: AxeLevel): AxeLevel | null {
 /** Swings to take `health` off a tree with this axe. */
 export function swingsToFell(health: number, level: AxeLevel): number {
   return Math.max(1, Math.ceil(health / AXE_DAMAGE[level]));
+}
+
+/**
+ * What one swing takes off a tree of `health` for a farmer with this axe and
+ * this much Forestry (./skills.ts). The axe sets the swings a tree takes and
+ * the skill can shave one of them, never below one. Wood is paid per point of
+ * health taken off, so this saves swings and never changes what a tree pays.
+ */
+export function skilledAxeDamage(health: number, axe: AxeLevel, forestry: number): number {
+  const swings = Math.max(1, swingsToFell(health, axe) - forestrySwingsShaved(forestry));
+  return Math.ceil(health / swings);
 }

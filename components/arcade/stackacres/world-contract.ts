@@ -108,6 +108,8 @@ export interface FishingGaugeRequest {
   readonly title?: string;
   /** Hint under the gauge once the fish is landed. */
   readonly landedHint?: string;
+  /** The farmer's Fishing level, which lengthens the capture bar a little. */
+  readonly fishingLevel?: number;
   readonly onLanded?: () => void;
   readonly onEscaped?: () => void;
   readonly onClosed?: () => void;

@@ -163,6 +163,8 @@ import {
   type StackAcresEquipment,
 } from "@/lib/stackacres/tractor";
 import { readStackAcresEquipment, recordStackAcresEquipment } from "./stackacres-equipment-store";
+import { addStackAcresSkillXp, readStackAcresSkillXp } from "./stackacres-skill-store";
+import { SKILL_XP, levelForXp, type SkillId, type SkillXp } from "@/lib/stackacres/skills";
 import {
   deleteStackAcresHiredHand,
   insertStackAcresHiredHand,
@@ -529,6 +531,7 @@ import {
 } from "@/lib/stackacres/land-clearing";
 import { OVERGROWN_SQUARE, overgrownSoilTile } from "@/lib/stackacres/crop-field-obstacles";
 import {
+  WOOD_HITS_TO_FELL,
   freshWoodNodeState,
   swingAtWoodNode,
   woodNodeSnapshot,
@@ -536,11 +539,11 @@ import {
   type WoodNodeState,
 } from "@/lib/stackacres/wood";
 import {
-  AXE_DAMAGE,
   AXE_LEVEL_DEFS,
   AXE_SWING_ENERGY,
   TOO_TIRED_TO_CHOP,
   nextAxeLevel,
+  skilledAxeDamage,
   type AxeLevel,
   type AxePayment,
 } from "@/lib/stackacres/axe";
@@ -869,6 +872,8 @@ export interface StackAcresView {
   equipment: StackAcresEquipment[];
   /** The hired hand (lib/stackacres/hired-hand.ts), or null when nobody works here. */
   hand: HiredHandView | null;
+  /** XP in each skill (lib/stackacres/skills.ts). Levels come from it; the server alone adds to it. */
+  skills: SkillXp;
   /** The farm clock (lib/stackacres/clock.ts): this farm's offset, and the
    *  server's `now` for this read, so the client can correct for its own
    *  clock being off. `fresh` is a farm that has not had its first morning
@@ -1172,7 +1177,7 @@ async function view(profile: PlayerProfile, now: Date, placeholderRevision = 0):
   // called a second time here, or every live-Supabase view() pays for a
   // real, wasted extra round trip whose result nothing reads.
   // Equipment is read on its own too: its table is newer than the batch RPC.
-  const [batch, stoneNodeRows, fallback, equipment, storedHand] = await Promise.all([
+  const [batch, stoneNodeRows, fallback, equipment, storedHand, skills] = await Promise.all([
     supabase ? readStackAcresBatch(profile.id, day) : Promise.resolve(null),
     readAllStoneNodes(now),
     supabase
@@ -1226,6 +1231,7 @@ async function view(profile: PlayerProfile, now: Date, placeholderRevision = 0):
         ] as const),
     readStackAcresEquipment(profile.id),
     readStackAcresHiredHand(profile.id),
+    readStackAcresSkillXp(profile.id),
   ]);
 
   let rows: StoredStackAcresUnit[];
@@ -1488,6 +1494,7 @@ async function view(profile: PlayerProfile, now: Date, placeholderRevision = 0):
     guardDogs,
     equipment,
     hand: storedHand ? handView(storedHand) : null,
+    skills,
     clock: { offsetMs: clockOffset, serverNowMs: now.getTime(), fresh: clockOffset === 0 && !storedHand },
     revision,
     // Wood and Wheat are the shared inventory's: the barn the Far
@@ -1807,6 +1814,7 @@ const VIEW_KEYS: ReadonlySet<string> = new Set(
     guardDogs: true,
     equipment: true,
     hand: true,
+    skills: true,
     clock: true,
     revision: true,
     empire: true,
@@ -3612,6 +3620,7 @@ export async function feedStackAcres(
   }
 
   await recordStoryEvents(profile.id, [{ kind: "fed", count: 1 }], now);
+  await grantSkillXp(profile.id, "husbandry", SKILL_XP.feed);
   return { ...(await view(profile, now)), ...fedResult([source]) };
 }
 
@@ -3709,6 +3718,7 @@ export async function feedStackAcresPen(
     });
   }
   await recordStoryEvents(profile.id, [{ kind: "fed", count: fedCount }], now);
+  await grantSkillXp(profile.id, "husbandry", SKILL_XP.feed * fedCount);
   return { ...(await view(profile, now)), ...fedResult(sources) };
 }
 
@@ -3991,6 +4001,7 @@ export async function waterStackAcres(
   }
 
   await recordStoryEvents(profile.id, [{ kind: "watered", count: 1 }], now);
+  await grantSkillXp(profile.id, "farming", SKILL_XP.water);
   return view(profile, now);
 }
 
@@ -4087,6 +4098,7 @@ export async function waterStackAcresGroup(
     });
   }
   await recordStoryEvents(profile.id, [{ kind: "watered", count: wateredCount }], now);
+  await grantSkillXp(profile.id, "farming", SKILL_XP.water * wateredCount);
   return view(profile, now);
 }
 
@@ -4187,6 +4199,7 @@ export async function catchStackAcresFish(
     throw error;
   }
   await recordStoryEvents(profile.id, [{ kind: "fish-caught", species }], now);
+  await grantSkillXp(profile.id, "fishing", SKILL_XP.fish);
   return { ...(await view(profile, now)), fishCaught: { species } };
 }
 
@@ -5104,6 +5117,7 @@ export async function workStackAcresLand(
     if (swing.item === "wood") await recordStoryEvents(profile.id, [{ kind: "wood-chopped", count: swing.quantity }], now);
     if (swing.item === "stone") await recordStoryEvents(profile.id, [{ kind: "stone-mined", count: swing.quantity }], now);
   }
+  await grantSkillXp(profile.id, "forestry", swingXp(swing.cleared));
   const opened = swing.cleared ? await openIfCleared(profile.id, obstacle.ground, now) : false;
   return {
     ...(await view(profile, now)),
@@ -5178,11 +5192,13 @@ export async function chopStackAcresWoodTree(
   const spent = await moveStackAcresEnergy(profile.id, -AXE_SWING_ENERGY, now);
   if (!spent) throw new StackAcresRequestError(TOO_TIRED_TO_CHOP, 400, { round: await snapshots(profile.id, now) });
 
-  const [current, axe]: [StoredWoodNode, AxeLevel] = await Promise.all([
+  const [current, axe, skills]: [StoredWoodNode, AxeLevel, SkillXp] = await Promise.all([
     getOrCreateStackAcresWoodNode(profile.id, nodeId),
     readStackAcresAxeLevel(profile.id),
+    readStackAcresSkillXp(profile.id),
   ]);
-  const swing = swingAtWoodNode(current, now, AXE_DAMAGE[axe]);
+  // The axe sets how many swings a tree takes and Forestry can save one. What it pays does not change.
+  const swing = swingAtWoodNode(current, now, skilledAxeDamage(WOOD_HITS_TO_FELL, axe, levelForXp(skills.forestry)));
   // Not choppable (felled between the tap and this request) or a lost race
   // (another swing wrote first): a quiet no-op, and the energy goes back.
   const written = swing ? await writeStackAcresWoodNodeSwing(current, swing.nextState) : null;
@@ -5193,6 +5209,7 @@ export async function chopStackAcresWoodTree(
 
   await adjustStackAcresInventory(profile.id, "wood", swing.woodGained);
   await recordStoryEvents(profile.id, [{ kind: "wood-chopped", count: swing.woodGained }], now);
+  await grantSkillXp(profile.id, "forestry", swingXp(swing.felled));
   return {
     ...(await view(profile, now)),
     woodChopped: { nodeId, quantity: swing.woodGained, felled: swing.felled },
@@ -5235,6 +5252,7 @@ export async function mineStackAcresStoneNode(
 
   await adjustStackAcresInventory(profile.id, "stone", outcome.yield);
   await recordStoryEvents(profile.id, [{ kind: "stone-mined", count: outcome.yield }], now);
+  await grantSkillXp(profile.id, "forestry", swingXp(outcome.broke));
   return {
     ...(await view(profile, now)),
     stoneMined: { landed: true, broke: outcome.broke, amount: outcome.yield },
@@ -5924,6 +5942,10 @@ export async function harvestStackAcres(
     [...settledByStock].map(([stock, count]) => ({ kind: "harvested", stock, count })),
     now,
   );
+
+  const animalsCollected = settled.filter((row) => isHerdStock(row.stock)).length;
+  await grantSkillXp(profile.id, "farming", SKILL_XP.harvest * (settled.length - animalsCollected));
+  await grantSkillXp(profile.id, "husbandry", SKILL_XP.collect * animalsCollected);
 
   return {
     ...(await view(profile, now)),
@@ -7472,6 +7494,24 @@ const STORY_WRITE_ATTEMPTS = 3;
  * real day's board, and would make every test that passes a fixed `now`
  * count against whatever today happens to be.
  */
+/** XP for one landed swing, with the extra for the one that fells or breaks. */
+function swingXp(finishing: boolean): number {
+  return SKILL_XP.swing + (finishing ? SKILL_XP.finishingSwing : 0);
+}
+
+/**
+ * Adds XP for work that has already landed. Never moves Gold, and never fails
+ * the action: the work is done, so a hiccup here only costs a little XP.
+ */
+async function grantSkillXp(profileId: string, skill: SkillId, amount: number): Promise<void> {
+  if (!(amount >= 1)) return;
+  try {
+    await addStackAcresSkillXp(profileId, skill, amount);
+  } catch (error) {
+    console.error("stackacres.skill_xp_failed", { profileId, skill, amount, error });
+  }
+}
+
 async function recordStoryEvents(
   profileId: string,
   events: readonly StoryEvent[],

@@ -18,7 +18,10 @@ const spot = (x: number, y: number, facing: Dir, chore: Chore = "idle", ms = 9_0
 /** A kind of place and the spots people keep there. The key is also the tail of the station's name, which
  *  the talk code reads to say something about where they are (town-talk.ts PLACES). */
 const PLACES: Record<string, Spot[]> = {
-  stalls: [spot(272, 508, "down"), spot(300, 510, "up"), spot(340, 510, "down"), spot(380, 510, "up"), spot(420, 510, "down"), spot(450, 506, "up"), spot(512, 468, "up"), spot(570, 482, "up"), spot(596, 486, "left")],
+  stalls: [
+    spot(272, 508, "down"), spot(300, 510, "up"), spot(340, 510, "down"), spot(380, 510, "up"), spot(420, 510, "down"), spot(450, 506, "up"), spot(512, 468, "up"), spot(570, 482, "up"), spot(596, 486, "left"),
+    spot(360, 498, "up"), spot(392, 498, "down"), spot(408, 490, "up"), spot(432, 498, "down"), spot(440, 482, "up"),
+  ],
   cross: [spot(330, 454, "down"), spot(358, 454, "left"), spot(344, 462, "down", "idle", 10_000), spot(322, 456, "right", "idle", 10_000), spot(372, 456, "left", "idle", 12_000)],
   board: [spot(120, 392, "up"), spot(132, 392, "up", "idle", 8_000), spot(112, 394, "up")],
   well: [spot(253, 436, "up"), spot(268, 436, "right")],
@@ -35,7 +38,8 @@ const PLACES: Record<string, Spot[]> = {
   allotments: [spot(500, 700, "up"), spot(440, 704, "up")],
   tailor: [spot(336, 368, "up"), spot(312, 384, "right"), spot(340, 370, "down", "idle", 10_000)],
   green: [spot(138, 622, "right", "idle", 12_000), spot(162, 628, "left", "idle", 12_000), spot(82, 668, "up", "idle", 12_000)],
-  church: [spot(172, 800, "up", "idle", 10_000)],
+  // The churchyard in front of the door, where a congregation stands.
+  church: [spot(172, 800, "up", "idle", 10_000), spot(156, 816, "up", "idle", 10_000), spot(172, 816, "up", "idle", 10_000), spot(148, 824, "up", "idle", 10_000), spot(164, 824, "up", "idle", 10_000), spot(180, 808, "up", "idle", 10_000), spot(156, 832, "up", "idle", 10_000)],
   yard: [spot(272, 810, "left"), spot(240, 782, "up"), spot(284, 780, "left", "idle", 12_000), spot(248, 800, "right", "idle", 12_000)],
   mill: [spot(700, 818, "up"), spot(714, 816, "right"), spot(712, 816, "down", "idle", 12_000)],
 };
@@ -147,6 +151,14 @@ const PEOPLE: Record<string, Person> = {
   },
 };
 
+/** A station at a kind of place: a short slice of the place's spots, started at a different one for each
+ *  person and each visit, so two people at the stalls are not on the same square. */
+function slice(place: string, first: number): Station {
+  const spots = PLACES[place];
+  if (!spots) throw new Error(`a place that isn't one: ${place}`);
+  return { area: "city", spots: Array.from({ length: Math.min(spots.length, 2) }, (_, i) => spots[(first + i) % spots.length]) };
+}
+
 function build(): { stations: Record<string, Station>; routines: Record<string, Routine>; temperaments: Record<string, Temperament> } {
   const stations: Record<string, Station> = {};
   const routines: Record<string, Routine> = {};
@@ -161,14 +173,10 @@ function build(): { stations: Record<string, Station>; routines: Record<string, 
         stations[`${name}-home`] = { area: "city", spots: [{ ...HOMES[who % HOMES.length], indoors: true }] };
         return `${name}-home`;
       }
-      const spots = PLACES[place];
-      if (!spots) throw new Error(`${name} goes to a place that isn't one: ${place}`);
       const visit = visits.get(place) ?? 0;
       visits.set(place, visit + 1);
       const key = visit === 0 ? `${name}-${place}` : `${name}-${place}-${visit + 1}`;
-      const count = Math.min(spots.length, 2);
-      const first = (who * 3 + visit * 2) % spots.length;
-      stations[key] = { area: "city", spots: Array.from({ length: count }, (_, i) => spots[(first + i) % spots.length]) };
+      stations[key] = slice(place, (who * 3 + visit * 2) % PLACES[place].length);
       return key;
     };
     routines[name] = {
@@ -188,3 +196,69 @@ const built = build();
 export const TOWNSFOLK_STATIONS: Record<string, Station> = built.stations;
 export const TOWNSFOLK_ROUTINES: Record<string, Routine> = built.routines;
 export const TOWNSFOLK_TEMPERAMENTS: Record<string, Temperament> = built.temperaments;
+
+/** Church is the first day of the week, market day the last: the day Pierre and Ivy come over the bridge. */
+const CHURCH_DAY = 0;
+const MARKET_DAY = 6;
+
+interface WeekDay {
+  day: number;
+  /** Who keeps it. */
+  keep: readonly string[];
+  /** Everything of their usual day from `from` up to `to` is set aside for it. */
+  from: number;
+  to: number;
+  steps: Plan[];
+}
+
+const WEEK: readonly WeekDay[] = [
+  {
+    day: CHURCH_DAY,
+    keep: ["elsie", "winnie", "hugo", "uma", "mabel", "ada", "quinn", "ned"],
+    from: 8.5,
+    to: 12.5,
+    steps: [[9, "church"], [11.5, "yard", ["bench", "cross"]]],
+  },
+  {
+    day: MARKET_DAY,
+    keep: ["gemma", "kiko", "yusuf", "dev", "rhea", "maya", "luis", "priya", "lena", "felix", "tomas", "sam", "pablo", "tilly", "bruno"],
+    from: 9.5,
+    to: 16.5,
+    steps: [[10, "stalls", ["bakery"]], [12, "bakery", ["cross"]], [14, "stalls", ["bench"]], [16, "cross", ["well"]]],
+  },
+];
+
+/**
+ * Gives the square its week. On church day the churchgoers spend the middle of the morning at the church and
+ * the yard beside it; on market day a crowd of the square's regulars spend the day at the stalls and the
+ * bakery. Everything else about their day is theirs as before, and the last step (home) is untouched, which
+ * a day's variant has to keep. The same people on the same days, so the square fills and empties on a rhythm
+ * a player can learn.
+ */
+export function withTownWeek(routines: Record<string, Routine>, stations: Record<string, Station>): { routines: Record<string, Routine>; stations: Record<string, Station> } {
+  const outStations = { ...stations };
+  const outRoutines = { ...routines };
+  for (const week of WEEK) {
+    week.keep.forEach((name, who) => {
+      const routine = routines[name];
+      if (!routine) throw new Error(`${name} is on the week's list and keeps no routine`);
+      if (routine.weekly?.[week.day]) return;
+      const base = routine.steps;
+      const last = Math.max(...base.map((step) => step.hour));
+      if (week.to > last) throw new Error(`${name}'s day ends before the week's does`);
+      // Stations named for the day, so they are their own: the trailing number is the kind of place's, not a visit's.
+      const stationAt = (place: string): string => {
+        const key = `${name}-${place}-${90 + week.day}`;
+        outStations[key] ??= slice(place, (who * 3 + week.day) % PLACES[place].length);
+        return key;
+      };
+      const kept = base.filter((step) => step.hour < week.from || step.hour >= week.to);
+      const added = week.steps.map(([hour, place, or]) => {
+        const station = stationAt(place);
+        return or ? { hour, station, or: or.map(stationAt) } : { hour, station };
+      });
+      outRoutines[name] = { ...outRoutines[name], weekly: { ...routine.weekly, [week.day]: [...kept, ...added].sort((a, b) => a.hour - b.hour) } };
+    });
+  }
+  return { routines: outRoutines, stations: outStations };
+}

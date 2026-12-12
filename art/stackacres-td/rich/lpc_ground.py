@@ -149,22 +149,14 @@ def paint(tiles, w, h, water=None):
             y0, x0 = ty * TILE, tx * TILE
             under = img[y0:y0 + TILE, x0:x0 + TILE]
             img[y0:y0 + TILE, x0:x0 + TILE] = under * (1 - a) + patch[..., :3] * a
-    _scatter(img, tiles, w, h)
     if water is not None:
         _paint_water(img, water)
     return img
 
 
-# Small things lying in the grass, from the pack. Pixel boxes in the terrain atlas. Kept SPARSE: at
-# half the squares the stones and leaves read as litter on a lawn (Kayo, 2026-09-23: "garbage"), and
-# Stardew's open grass carries only the odd weed. Stones on the grass are the exception, not the rule.
+# Stones lying on the pond bottom, from the pack. Pixel boxes in the terrain atlas. The grass itself carries
+# nothing now: a hoed square has to read as plain dug earth, not earth with a flower painted under it.
 STONES = [(493, 3, 17, 9), (489, 41, 19, 9), (585, 41, 19, 9), (515, 480, 16, 9), (523, 491, 18, 15)]
-GREENERY = [
-    (419, 453, 11, 7), (424, 465, 8, 13), (433, 467, 10, 10), (416, 481, 11, 9), (419, 497, 8, 12),
-    (434, 497, 11, 13), (385, 577, 17, 15), (681, 42, 15, 13), (201, 810, 15, 13),
-]
-SCATTER_CHANCE = 0.06     # of a square with grass all round it getting something
-STONE_SHARE = 0.25        # of those, the share that are stones
 
 
 def _hash(x, y, salt):
@@ -175,35 +167,6 @@ def _hash(x, y, salt):
     h = (x * np.uint64(374761393) + y * np.uint64(668265263) + np.uint64(salt * 1442695041)) & m
     h = ((h ^ (h >> np.uint64(13))) * np.uint64(1274126177)) & m
     return (h ^ (h >> np.uint64(16))).astype(np.float64) / float(0xFFFFFFFF)
-
-
-def _scatter(img, tiles, w, h):
-    """Stones, leaves and low plants lying in the grass, painted into the ground itself.
-
-    What gives open grass some life without adding a single thing for the
-    engine to draw: it is part of the ground picture. A bed dug on a square is
-    drawn over the ground, so it simply covers whatever was lying there.
-
-    Only on grass with grass all round it, so nothing lands half on a road or
-    at the water's edge, and never more than one to a square. Placed by a hash
-    of the square, so the same square always has the same pebble.
-    """
-    stones = [_tile_box(box) for box in STONES]
-    greenery = [_tile_box(box) for box in GREENERY]
-    for ty in range(1, h - 1):
-        for tx in range(1, w - 1):
-            if any(tiles[ty + dy][tx + dx] != "grass" for dy in (-1, 0, 1) for dx in (-1, 0, 1)):
-                continue
-            if _hash(tx, ty, 1) > SCATTER_CHANCE:
-                continue
-            pool = stones if _hash(tx, ty, 5) < STONE_SHARE else greenery
-            piece = pool[int(_hash(tx, ty, 2) * len(pool)) % len(pool)]
-            ph, pw = piece.shape[:2]
-            x0 = tx * TILE + int(_hash(tx, ty, 3) * max(1, TILE - pw))
-            y0 = ty * TILE + int(_hash(tx, ty, 4) * max(1, TILE - ph))
-            a = piece[..., 3:4] / 255.0
-            under = img[y0:y0 + ph, x0:x0 + pw]
-            img[y0:y0 + ph, x0:x0 + pw] = under * (1 - a) + piece[..., :3] * a
 
 
 def _tile_box(box):

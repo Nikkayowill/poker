@@ -1807,6 +1807,23 @@ export class TopdownScene extends Phaser.Scene {
     }
     this.grid = { width: this.area.width, height: this.area.height, tile: this.area.tile, blocked };
     this.walkers.setLiveGrid(this.areaName, this.grid);
+    this.drawWalls();
+  }
+
+  private wallsImage: Phaser.GameObjects.Graphics | null = null;
+
+  /** Open the game with `?walls` on the address and every tile he cannot walk onto is painted red. For finding invisible walls. */
+  private drawWalls(): void {
+    if (typeof window === "undefined" || !new URLSearchParams(window.location.search).has("walls")) return;
+    this.wallsImage?.destroy();
+    const { tile, blocked } = this.grid;
+    const paint = this.keep(this.add.graphics().setDepth(100000));
+    paint.fillStyle(0xff2020, 0.35);
+    for (const key of blocked) {
+      const [tx, ty] = key.split(",").map(Number);
+      paint.fillRect(tx * tile, ty * tile, tile, tile);
+    }
+    this.wallsImage = paint;
   }
 
   private npcVisible(name: string): boolean {

@@ -77,7 +77,6 @@ export const SINGLE_SOUNDS = [
 export const MUSIC_TRACKS = ["music-calm", "music-fight"] as const;
 
 export type SoundName = (typeof SINGLE_SOUNDS)[number] | (typeof SOUND_GROUPS)[SoundGroup][number];
-export type MusicName = (typeof MUSIC_TRACKS)[number];
 
 export const ALL_SOUNDS: readonly SoundName[] = [...SINGLE_SOUNDS, ...Object.values(SOUND_GROUPS).flat()];
 

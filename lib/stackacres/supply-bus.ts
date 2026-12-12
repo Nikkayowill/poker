@@ -75,11 +75,6 @@ export function busHasLeft(cycle: number, gameDay: number, hour: number): boolea
   return gameDay > busDay || (gameDay === busDay && hour >= BUS_LEAVES_HOUR);
 }
 
-/** Game hours left before it leaves, or 0 when it is not here. */
-export function busHoursLeft(phase: BusPhase, hour: number): number {
-  return phase.kind === "here" ? Math.max(0, BUS_LEAVES_HOUR - hour) : 0;
-}
-
 /* ------------------------------------------------------------------ */
 /* The manifest                                                        */
 /* ------------------------------------------------------------------ */

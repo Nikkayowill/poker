@@ -388,6 +388,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
               species: request.species,
               title: request.title,
               landedHint: request.landedHint,
+              fishingLevel: request.fishingLevel,
               host,
               dpr: canvasDpr(),
             },

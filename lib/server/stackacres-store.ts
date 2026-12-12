@@ -2140,8 +2140,9 @@ export async function adjustStackAcresInventory(
 }
 
 /**
- * Runs one batch of an INSTANT recipe: the raw input leaves and the byproduct
- * arrives in a single database transaction.
+ * Runs an INSTANT recipe, one batch or several (the caller scales the
+ * quantities): the raw input leaves and the byproduct arrives in a single
+ * database transaction.
  *
  * WHY THIS IS NOT TWO CALLS TO `adjustStackAcresInventory`. That pair is what
  * a queued machine run uses, and it is a debit followed, on failure, by a
@@ -2235,7 +2236,8 @@ export async function processStackAcresRecipeMulti(
     p_output_quantity: output.quantity,
   });
   if (error) {
-    if (error.code === "23514") return null;
+    // SA001 is "an input was short" (a real 23514 check violation must still throw).
+    if (error.code === NOT_ENOUGH_INPUT) return null;
     throw new Error(`Could not run that recipe: ${error.message}`);
   }
   return data === null ? null : Number(data);

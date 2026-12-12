@@ -54,6 +54,10 @@ export const MACHINE_PROCESSED_ITEMS = [
   "stew",
   "salad",
   "cattle_feed",
+  "biscuits",
+  "pot_pie",
+  "coleslaw",
+  "wool_blanket",
 ] as const;
 
 export type MachineRawItem = (typeof MACHINE_RAW_ITEMS)[number];
@@ -170,6 +174,14 @@ export const MACHINE_ITEM_CATALOGUE: Readonly<
   // Ground from corn for cattle (./feeding.ts), four to a corn. Priced as
   // feed, not as a way to sell corn. Borrows the corn icon.
   cattle_feed: { label: "Cattle Feed", plural: "Cattle Feed", icon: "ico-corn", sellPrice: 8 },
+  // Two Flour and an Egg make four: 60 raw, 15 a biscuit. Borrows the wheat icon.
+  biscuits: { label: "Biscuit", plural: "Biscuits", icon: "ico-wheat", sellPrice: 16 },
+  // A Flour, two Potatoes, a Carrot and an Onion: 33 raw. Borrows the potato icon.
+  pot_pie: { label: "Pot Pie", plural: "Pot Pies", icon: "ico-potato", sellPrice: 36 },
+  // Two Cabbages and a Carrot: 9 raw. Borrows the cabbage icon.
+  coleslaw: { label: "Coleslaw", plural: "Coleslaw", icon: "ico-cabbage", sellPrice: 10 },
+  // Two Cloth at 170: 340 raw. Borrows the cloth icon.
+  wool_blanket: { label: "Wool Blanket", plural: "Wool Blankets", icon: "ico-cloth", sellPrice: 380 },
   // None of these has its own art yet, so each borrows its main crop's icon.
 };
 

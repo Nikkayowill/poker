@@ -9,7 +9,7 @@ import {
 } from "@/lib/stackacres/catalogue";
 import { PEN_ZONE_IDS, ZONE_IDS, type ZoneId } from "@/lib/stackacres/zones";
 import { MACHINE_KINDS } from "@/lib/stackacres/machines";
-import { MAX_RUN_BATCHES, RECIPE_IDS } from "@/lib/stackacres/recipes";
+import { MAX_INSTANT_BATCHES, MAX_RUN_BATCHES, RECIPE_IDS } from "@/lib/stackacres/recipes";
 import { FOOD_ITEMS } from "@/lib/stackacres/energy";
 import { HIDDEN_ZONE_IDS, SECRET_ITEM_IDS } from "@/lib/stackacres/secrets";
 import { WOOD_NODE_IDS } from "@/lib/stackacres/tree-nodes";
@@ -346,13 +346,13 @@ const bodySchema = z.discriminatedUnion("action", [
   // Gold; the client calls this on a short interval the same way the PvP
   // duel and cribbage shells run their own Realtime backup poll.
   z.object({ action: z.literal("work") }),
-  // One batch of a recipe. Instant for a Dairy or a Loom (one transaction, no
-  // queue row); a Mill enqueues and `work` collects it. Moves no Gold.
+  // One or more batches of a recipe. Instant for a Dairy, Loom, Stew Pot or Counter (one
+  // transaction, no queue row); a Mill or Oven enqueues and `work` collects it. Moves no Gold.
   z.object({
     action: z.literal("process"),
     recipe: z.enum(RECIPE_IDS as unknown as [string, ...string[]]),
-    // A run of this many batches in one tap, for a machine that runs on a clock. Absent means one.
-    batches: z.number().int().min(1).max(MAX_RUN_BATCHES).optional(),
+    // A run of this many batches in one tap. Absent means one. The service holds each recipe to its own cap.
+    batches: z.number().int().min(1).max(Math.max(MAX_RUN_BATCHES, MAX_INSTANT_BATCHES)).optional(),
   }),
   z.object({ action: z.literal("request-contract") }),
   z.object({ action: z.literal("fulfill-contract") }),

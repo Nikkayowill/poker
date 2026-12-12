@@ -193,12 +193,49 @@ describe("predictStackAcresAction: the processing track", () => {
     expect(predictStackAcresAction({ action: "sell", buyer: "general-store", item: "milk", quantity: 1 }, ctx())).toBeNull();
   });
 
-  it("bakes a Cake on an idle Dairy, spending every input at once", () => {
+  it("puts a Cake in an idle Oven: every input leaves now and the Oven runs for its own time", () => {
     const patch = predictStackAcresAction(
       { action: "process", recipe: "cake" },
-      ctx({ machines: [machine({ id: "d1", kind: "dairy" })], inventory: { eggs: 2, milk: 1, flour: 1 } }),
+      ctx({ machines: [machine({ id: "o1", kind: "oven" })], inventory: { eggs: 2, milk: 1, flour: 1 } }),
     );
-    expect(patch?.inventory).toEqual({ eggs: 0, milk: 0, flour: 0, cake: 1 });
+    expect(patch?.inventory).toEqual({ eggs: 0, milk: 0, flour: 0 });
+    const oven = patch?.machines?.[0];
+    expect(oven).toMatchObject({ status: "working", recipeId: "cake", unitsProcessing: 1 });
+    expect(Date.parse(oven!.readyAt!)).toBe(NOW.getTime() + RECIPE_CATALOGUE.cake.processingMs);
+  });
+
+  it("refuses a Cake at the Dairy", () => {
+    expect(
+      predictStackAcresAction(
+        { action: "process", recipe: "cake" },
+        ctx({ machines: [machine({ id: "d1", kind: "dairy" })], inventory: { eggs: 2, milk: 1, flour: 1 } }),
+      ),
+    ).toBeNull();
+  });
+
+  it("makes a stack of an instant recipe in one step", () => {
+    const patch = predictStackAcresAction(
+      { action: "process", recipe: "cheese", batches: 3 },
+      ctx({ machines: [machine({ id: "d1", kind: "dairy" })], inventory: { milk: 10 } }),
+    );
+    expect(patch?.inventory).toEqual({ milk: 1, cheese: 3 });
+    expect(
+      predictStackAcresAction(
+        { action: "process", recipe: "cheese", batches: 4 },
+        ctx({ machines: [machine({ id: "d1", kind: "dairy" })], inventory: { milk: 10 } }),
+      ),
+    ).toBeNull();
+  });
+
+  it("queues a stack of Oven batches for N times the wait", () => {
+    const patch = predictStackAcresAction(
+      { action: "process", recipe: "bread", batches: 4 },
+      ctx({ machines: [machine({ id: "o1", kind: "oven" })], inventory: { flour: 5 } }),
+    );
+    expect(patch?.inventory).toEqual({ flour: 1 });
+    const oven = patch?.machines?.[0];
+    expect(oven?.unitsProcessing).toBe(4);
+    expect(Date.parse(oven!.readyAt!)).toBe(NOW.getTime() + RECIPE_CATALOGUE.bread.processingMs * 4);
   });
 
   it("leaves work and the vat to the server", () => {

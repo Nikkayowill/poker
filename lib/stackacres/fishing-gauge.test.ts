@@ -286,3 +286,44 @@ describe("gaugeTension", () => {
     expect(gaugeTension({ ...base, progress: START_PROGRESS / 2 })).toBeCloseTo(0.5, 5);
   });
 });
+
+describe("Fishing skill", () => {
+  it("lengthens the bar a little, species by species, and changes nothing else", () => {
+    for (const species of FISH_SPECIES) {
+      const plain = createFishingGaugeState(species, seededRandom(9));
+      const skilled = createFishingGaugeState(species, seededRandom(9), 10);
+      expect(plain.barSpan).toBe(fishGaugeProfile(species).barSpan);
+      expect(skilled.barSpan).toBeGreaterThan(plain.barSpan);
+      expect(skilled.barSpan - plain.barSpan).toBeLessThanOrEqual(0.08);
+      expect(skilled.barSpan).toBeLessThan(1);
+      expect(skilled.fishTarget).toBe(plain.fishTarget);
+      expect(skilled.progress).toBe(plain.progress);
+      expect(gaugeOverlap(skilled)).toBe(1);
+    }
+  });
+
+  it("is a bar the level raised, never a fish that stops moving", () => {
+    const plain = createFishingGaugeState("catfish", seededRandom(2));
+    const skilled = createFishingGaugeState("catfish", seededRandom(2), 10);
+    const a = stepFishingGauge(plain, FRAME_MS, false, seededRandom(4));
+    const b = stepFishingGauge(skilled, FRAME_MS, false, seededRandom(4));
+    expect(b.fishPos).toBe(a.fishPos);
+  });
+
+  it("lands more of the same fish for a player of the same hands", () => {
+    const rate = (level: number) => {
+      let landed = 0;
+      for (let seed = 1; seed <= 60; seed += 1) {
+        const random = seededRandom(seed);
+        const end = playOut(createFishingGaugeState("catfish", random, level), (state) => {
+          const centre = state.barPos + state.barSpan / 2;
+          // A late, jittery reader: only looks every few frames.
+          return centre < state.fishPos + FISH_MARKER_SPAN / 2 - (Math.floor(state.elapsedMs / 180) % 2 === 0 ? 0.04 : -0.04);
+        }, random);
+        if (end.phase === "landed") landed += 1;
+      }
+      return landed;
+    };
+    expect(rate(10)).toBeGreaterThanOrEqual(rate(0));
+  });
+});

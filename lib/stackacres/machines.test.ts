@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  AUTO_START_MACHINES,
   MACHINE_CATALOGUE,
   canStartMachine,
   isMachineDone,
@@ -26,6 +27,12 @@ describe("MACHINE_CATALOGUE materials", () => {
   });
 });
 
+describe("AUTO_START_MACHINES", () => {
+  it("is the Feed Grinder alone, so the worker pass never spends flour on an Oven nobody started", () => {
+    expect([...AUTO_START_MACHINES]).toEqual(["mill"]);
+  });
+});
+
 describe("canStartMachine", () => {
   it("requires the mill's full input batch, not just some of it", () => {
     const wheat = RECIPE_CATALOGUE.flour.inputs[0].quantity;
@@ -34,9 +41,15 @@ describe("canStartMachine", () => {
     expect(canStartMachine({ wheat: wheat + 5 }, "mill")).toBe(true);
   });
 
-  it("lets a Dairy start on whichever of its recipes the shelf covers", () => {
-    expect(canStartMachine({ eggs: 2, milk: 1, flour: 1 }, "dairy")).toBe(true);
-    expect(canStartMachine({ eggs: 2, flour: 1 }, "dairy")).toBe(false);
+  it("lets an Oven start on whichever of its recipes the shelf covers", () => {
+    expect(canStartMachine({ eggs: 2, milk: 1, flour: 1 }, "oven")).toBe(true);
+    expect(canStartMachine({ flour: 1 }, "oven")).toBe(true);
+    expect(canStartMachine({ eggs: 2, milk: 1 }, "oven")).toBe(false);
+  });
+
+  it("no longer lets a Dairy start on Cake ingredients", () => {
+    expect(canStartMachine({ eggs: 2, milk: 1, flour: 1 }, "dairy")).toBe(false);
+    expect(canStartMachine({ milk: 3 }, "dairy")).toBe(true);
   });
 
   it("does not confuse one machine's input for another's", () => {

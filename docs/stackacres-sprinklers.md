@@ -1,7 +1,8 @@
 # StackAcres sprinklers: design
 
 Status: built 2026-12-12, in a smaller form than this proposal. What shipped: two kinds (wooden
-plus, stone 3x3), built straight from Wood and Stone on the spot and returned in full when picked
+3x3, stone 5x5; both started smaller and were widened after play-testing, since a plus and a 3x3
+watered too few beds), built straight from Wood and Stone on the spot and returned in full when picked
 up, so there is no stock table, no craft machine and no Gold buy. They go on open grass through a
 Sprinkler slot on the tool belt (press the slot again to change kind). The irrigation pipes are
 gone. Still open: a coverage preview while placing, a spray animation, a third tier, and a Gold

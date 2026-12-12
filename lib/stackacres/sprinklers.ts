@@ -6,9 +6,9 @@
  * watering stays free and instant; this is the part that works while he is
  * away. It replaces the old irrigation pipes.
  *
- * Two kinds, each a bigger pattern than the last:
- *   wooden  the four squares touching it
- *   stone   the eight squares round it
+ * Two kinds, each a bigger square than the last, every square in it watered:
+ *   wooden  the eight squares round it (3x3)
+ *   stone   the twenty-four squares round it (5x5)
  *
  * MATERIALS ONLY. A sprinkler is built from Wood and Stone on the spot and
  * gives them all back when it is picked up, the same way a fence piece does
@@ -40,34 +40,29 @@ export interface SprinklerDef {
   pattern: readonly (readonly [number, number])[];
 }
 
+/** Every offset within `reach` squares of the sprinkler, not counting its own. */
+function squareAround(reach: number): readonly (readonly [number, number])[] {
+  const offsets: [number, number][] = [];
+  for (let dy = -reach; dy <= reach; dy++) {
+    for (let dx = -reach; dx <= reach; dx++) if (dx !== 0 || dy !== 0) offsets.push([dx, dy]);
+  }
+  return offsets;
+}
+
 export const SPRINKLER_DEFS: Readonly<Record<SprinklerKind, SprinklerDef>> = {
   wooden: {
     label: "Wooden Sprinkler",
-    blurb: "Waters the four beds touching it.",
+    blurb: "Waters the eight beds round it.",
     wood: 10,
     stone: 0,
-    pattern: [
-      [0, -1],
-      [1, 0],
-      [0, 1],
-      [-1, 0],
-    ],
+    pattern: squareAround(1),
   },
   stone: {
     label: "Stone Sprinkler",
-    blurb: "Waters the eight beds round it.",
+    blurb: "Waters the twenty-four beds round it.",
     wood: 5,
     stone: 15,
-    pattern: [
-      [-1, -1],
-      [0, -1],
-      [1, -1],
-      [-1, 0],
-      [1, 0],
-      [-1, 1],
-      [0, 1],
-      [1, 1],
-    ],
+    pattern: squareAround(2),
   },
 };
 

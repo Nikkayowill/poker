@@ -127,7 +127,7 @@ test("the bed in the house is slept in by night and turns you away by day", asyn
   await tapWorld(page, BED);
   await page.waitForTimeout(WALK_MS);
 
-  // A game day is 13 minutes, so the test can land at any hour: by day the bed says when it can be slept in,
+  // A game day is 20 minutes, so the test can land at any hour: by day the bed says when it can be slept in,
   // from 6 PM it asks first. Both mean the bed was reached and heard.
   const refusal = page.getByText("Not sleepy yet. You can sleep from 6 PM.");
   const ask = page.getByRole("dialog", { name: "Go to sleep?" });

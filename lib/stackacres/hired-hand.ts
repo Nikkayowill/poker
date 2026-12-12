@@ -16,7 +16,7 @@ import { isStackAcresUnitDry, isStackAcresUnitReady, type StackAcresUnitRow } fr
 
 export const HIRED_HAND_NAME = "Earl";
 
-/** Gold per game day. A game day is 13 real minutes. */
+/** Gold per game day. A game day is 20 real minutes. */
 export const HIRED_HAND_DAILY_WAGE = 60;
 
 /** Earl only hires on with a farm that has this many beds to work. */

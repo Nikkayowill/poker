@@ -305,6 +305,8 @@ const PA_GAP_MS = [45_000, 100_000] as const;
 const PA_FIRST_MS = [20_000, 45_000] as const;
 /** How long the grocery is run unseen before the farmer walks in (ms of shop time, a little under three game hours). */
 const GROCERY_SETTLE_MS = 90_000;
+/** No more shoppers in at once than there are faces for, so nobody shops beside their own twin. */
+const MARKET_TUNING = { ...WORKSITE_TUNING, maxCustomers: Math.min(WORKSITE_TUNING.maxCustomers, STORE_SHOPPERS.length) };
 /** The chat choices close when the farmer is this far (map px) from the person, or after this long unused. */
 const CHOICES_REACH = 90;
 const CHOICES_IDLE_MS = 12_000;
@@ -4661,7 +4663,7 @@ export class TopdownScene extends Phaser.Scene {
     const site = new Worksite(layout, (from, to, avoid) => gridRouter(this.grid)(from, to, avoid), {
       seed,
       customerSprites: STORE_SHOPPERS,
-      tuning: this.shelvesBare ? bareShelves(WORKSITE_TUNING) : WORKSITE_TUNING,
+      tuning: this.shelvesBare ? bareShelves(MARKET_TUNING) : MARKET_TUNING,
       // The store keeps the farm clock's hours, rushes and all: the hour it opened on, carried forward by
       // site time, so the site itself never reads the wall clock.
       hourAt: (now) => (startHour + (now - head) / STACKACRES_HOUR_MS + 24) % 24,
@@ -4725,7 +4727,6 @@ export class TopdownScene extends Phaser.Scene {
   }
 
   /** The shop's speaker: announcements for what is happening in the shop, and the real hours. */
-  private groceryVisits = 0;
   private readonly storePa = new StoreAnnouncer(() => Math.random(), { opens: WORKSITE_TUNING.opens, closes: WORKSITE_TUNING.closes });
   private paNextAt = 0;
   private paCheckedAt = 0;
@@ -4780,9 +4781,9 @@ export class TopdownScene extends Phaser.Scene {
 
   /** Opens the grocery for the day: its staff come on and the shoppers start coming in. */
   private openGrocery(): void {
-    // Each visit is its own: the day and how many times the farmer has come in, so the faces and their order differ.
-    this.groceryVisits += 1;
-    this.startWorksiteDemo(this.routineDay() * 1000 + this.groceryVisits);
+    // Every visit is its own crowd, whatever the day and however many times the page has loaded. Nothing
+    // here is saved or paid, so the dice need not agree between devices or visits.
+    this.startWorksiteDemo(Math.floor(Math.random() * 0x7fffffff));
   }
 
   /**

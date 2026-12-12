@@ -9,7 +9,7 @@ import {
   planDay,
   poseOn,
   seededRandom,
-  stepsFor,
+  stationNameOn,
   type AreaMap,
   type AreaSpecForRoutines,
   type DayPlan,
@@ -113,13 +113,10 @@ export class NpcWalkers {
 
   /** The kind of place someone is keeping at `hour` on `day`, by the end of their station's name ("stalls"), or undefined. */
   private placeOf(name: string, day: number, hour: number): string | undefined {
-    const routine = NPC_ROUTINES[name];
-    if (!routine) return undefined;
-    const steps = stepsFor(routine, day);
-    let at = steps[steps.length - 1];
-    for (const step of steps) if (step.hour <= hour) at = step;
+    if (!NPC_ROUTINES[name]) return undefined;
+    const kept = stationNameOn((d) => this.plan(name, d), day * 24 + hour);
     // "mabel-stalls-2" is the second spot at the stalls.
-    const tail = at?.station.split("-").slice(1).join("-").replace(/-\d+$/, "");
+    const tail = kept.split("-").slice(1).join("-").replace(/-\d+$/, "");
     return tail || undefined;
   }
 

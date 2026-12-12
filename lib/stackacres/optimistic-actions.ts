@@ -869,14 +869,13 @@ export function predictStackAcresAction(
       if (!machine || machine.status !== "idle") return null;
       if (isInstantRecipe(body.recipe)) {
         // One transaction on the server, one arithmetic step here.
-        const applied = applyRecipeOptimistically(ctx.inventory, body.recipe);
+        const applied = applyRecipeOptimistically(ctx.inventory, body.recipe, body.batches ?? 1);
         if (!applied.ok) return null;
         return processingPatch(ctx, { inventory: applied.next });
       }
       // A queued run: the input leaves now, the output arrives when `work`
       // collects it. The row itself becomes the queue entry, snapshotting
-      // the recipe and yield exactly as `startStackAcresMachine` does. Every
-      // queued recipe today (only the Mill's Flour) has exactly one input.
+      // the recipe and yield exactly as `startStackAcresMachine` does.
       const batches = body.batches ?? 1;
       let inventory: StackAcresInventory | null = ctx.inventory;
       for (const input of def.inputs) {

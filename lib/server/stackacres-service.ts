@@ -565,6 +565,7 @@ import {
   type StackAcresWheatPlotSnapshot,
 } from "@/lib/stackacres/wheat-plot";
 import {
+  AUTO_START_MACHINES,
   MACHINE_CAP,
   MACHINE_CATALOGUE,
   canStartMachine,
@@ -594,9 +595,10 @@ import {
 import {
   RECIPE_CATALOGUE,
   isInstantRecipe,
-  MAX_RUN_BATCHES,
+  maxBatchesFor,
   isRecipeId,
   recipesForMachine,
+  scaledInputs,
   type RecipeId,
 } from "@/lib/stackacres/recipes";
 import {
@@ -6378,15 +6380,15 @@ export async function workStackAcres(
       // their milk the moment a poll came round -- a Dairy is a choice
       // (`processRecipe`), a Mill is a queue. Only queued recipes belong to
       // the worker pass.
+      if (!(AUTO_START_MACHINES as readonly string[]).includes(machine.kind)) continue;
       const recipe = recipesForMachine(machine.kind).find((id) => !isInstantRecipe(id));
       if (!recipe) continue;
       const def = RECIPE_CATALOGUE[recipe];
       // Rule 1: every input leaves inventory before the run that consumes it
       // exists. `adjustStackAcresInventory` is the real, atomic guard -- a
       // prior read of the inventory (in `view`) can be stale, but this call
-      // cannot be. Looped rather than a single call: every queued recipe
-      // today (only the Mill's Flour) has exactly one input, but this works
-      // unchanged if a queued recipe ever needs more than one.
+      // cannot be. Looped rather than a single call so it works for any
+      // recipe, however many inputs it takes.
       const debited: { item: MachineItemId; quantity: number }[] = [];
       let short = false;
       for (const input of def.inputs) {
@@ -6484,11 +6486,12 @@ function isWheatPlotReadyRow(row: Pick<StoredWheatPlot, "readyAt">, now: Date): 
  *
  * TWO PACINGS, one entry point (see lib/stackacres/recipes.ts's header):
  *
- *   - An INSTANT recipe (Dairy, Loom) settles in `process_homestead_recipe`:
+ *   - An INSTANT recipe (Dairy, Loom, Stew Pot, Counter) settles in one RPC:
  *     the input debit and the output credit are one transaction, so there is
  *     no window where the milk is gone and the cheese never arrived. No queue
- *     row is written at all.
- *   - A QUEUED recipe (Mill) debits the input, then starts the machine under
+ *     row is written at all. A run of several batches is the same one
+ *     transaction with every quantity scaled.
+ *   - A QUEUED recipe (Mill, Oven) debits the input, then starts the machine under
  *     its version guard, snapshotting `recipe_id`/`units_processing` onto the
  *     row. A lost start refunds the input, exactly as `workStackAcres` does.
  *
@@ -6516,12 +6519,9 @@ export async function processRecipe(
   batches = 1,
 ): Promise<ProcessRecipeResult> {
   const def = RECIPE_CATALOGUE[recipeId];
-  if (!Number.isInteger(batches) || batches < 1 || batches > MAX_RUN_BATCHES) {
-    throw new StackAcresRequestError(`Run between 1 and ${MAX_RUN_BATCHES} batches at a time.`, 400);
-  }
-  // An instant recipe settles in one transaction, so it is always one batch.
-  if (isInstantRecipe(recipeId) && batches > 1) {
-    throw new StackAcresRequestError("That makes one batch at a time.", 400);
+  const maxBatches = maxBatchesFor(recipeId);
+  if (!Number.isInteger(batches) || batches < 1 || batches > maxBatches) {
+    throw new StackAcresRequestError(`Run between 1 and ${maxBatches} batches at a time.`, 400);
   }
 
   const machines = await listStackAcresMachines(profileId);
@@ -6549,20 +6549,21 @@ export async function processRecipe(
   if (isInstantRecipe(recipeId)) {
     // One transaction: every input's negative delta under its own row lock,
     // then the positive delta on the byproduct. Null means the lock-guarded
-    // check refused some input and NOTHING was written. Flour/Cheese/Cloth
-    // have exactly one input and use the single-input RPC; Cake has three
-    // and needs the multi one -- see lib/stackacres/recipes.ts's header.
-    const produced =
-      def.inputs.length === 1
-        ? await processStackAcresRecipe(profileId, def.inputs[0], def.output)
-        : await processStackAcresRecipeMulti(profileId, def.inputs, def.output);
-    if (produced === null) throw shortfall();
-    return { recipe: recipeId, produced: { ...def.output }, readyAt: null };
+    // check refused some input and NOTHING was written. A one-input recipe
+    // uses the single-input RPC; the rest need the multi one. Either way a run
+    // of N batches is one call with every quantity times N.
+    const inputs = scaledInputs(recipeId, batches);
+    const output = { item: def.output.item, quantity: def.output.quantity * batches };
+    const total =
+      inputs.length === 1
+        ? await processStackAcresRecipe(profileId, inputs[0], output)
+        : await processStackAcresRecipeMulti(profileId, inputs, output);
+    if (total === null) throw shortfall();
+    return { recipe: recipeId, produced: output, readyAt: null };
   }
 
   // Rule 1: every input leaves inventory before the run that consumes it
-  // exists. Every queued recipe today has exactly one input (see
-  // workStackAcres's own comment on why this is looped anyway).
+  // exists. Looped, since the Oven's queued recipes take several inputs.
   const debited: { item: MachineItemId; quantity: number }[] = [];
   let short = false;
   for (const input of def.inputs) {

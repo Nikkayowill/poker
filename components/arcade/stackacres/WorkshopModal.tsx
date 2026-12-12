@@ -107,7 +107,7 @@ export interface WorkshopModalProps {
    *  pending set, so one key greys on its own action only. */
   isPending: (intent: string) => boolean;
   onPlaceMachine: (kind: MachineKind) => Promise<WorkshopActionResult>;
-  /** `batches` queues a stack on a machine that runs on a clock, in one tap. */
+  /** `batches` makes or queues that many in one tap. */
   onProcess: (recipe: RecipeId, batches?: number) => Promise<WorkshopActionResult>;
   onWork: () => Promise<WorkshopActionResult>;
   /** Opens the vat's own sheet on top of this one. */
@@ -214,8 +214,8 @@ const SILO_LINE = "Feeds hungry animals from your barn while you're away";
 /** One plain sentence per machine: what it does and why it is worth building. */
 const MACHINE_JOB: Partial<Record<MachineKind, string>> = {
   mill: "Grinds Corn into Cattle Feed for your animals, and Wheat into Flour for bread and cakes.",
-  dairy: "Skims your Milk to make Cheese, or a Cake with Eggs and Flour.",
-  loom: "Weaves Wool into Cloth.",
+  dairy: "Skims your Milk to make Cheese.",
+  loom: "Weaves Wool into Cloth, and Cloth into a Wool Blanket.",
   smelter: "It takes no new batches.",
   vat: "It takes no new batches. Open it to collect what is inside.",
   feed_silo: SILO_LINE,
@@ -229,6 +229,7 @@ const ITEM_SOURCE: Partial<Record<MachineItemId, string>> = {
   eggs: "your hens",
   wool: "your sheep",
   cheese: `the ${MACHINE_CATALOGUE.dairy.label}`,
+  cloth: `the ${MACHINE_CATALOGUE.loom.label}`,
 };
 
 function shortfalls(recipe: RecipeId, inventory: StackAcresInventory) {
@@ -272,7 +273,7 @@ function workNote(work: NonNullable<Extract<WorkshopActionResult, { ok: true }>[
   if (work.wheatCollected > 0) {
     parts.push(`brought in ${machineItemLabel("wheat", work.wheatCollected * WHEAT_YIELD_QUANTITY)}`);
   }
-  if (work.machinesCollected > 0) parts.push(`collected the ${MACHINE_CATALOGUE.mill.label}`);
+  if (work.machinesCollected > 0) parts.push("took what the machines made");
   if (work.machinesStarted > 0) parts.push(`started the ${MACHINE_CATALOGUE.mill.label}`);
   if (work.siloServings > 0) parts.push(`the Feed Silo fed ${work.siloServings} time${work.siloServings === 1 ? "" : "s"}`);
   if (parts.length === 0) return null;
@@ -622,6 +623,16 @@ export function WorkshopModal({
                                     .map((entry) => `${entry.short} more ${machineItemNoun(entry.item, entry.short)}`)
                                     .join(" + ")}`}
                             </button>
+                            {missing.length === 0 && batches > 1 && (
+                              <button
+                                type="button"
+                                className="sa-cta"
+                                disabled={isPending(`process:${recipe}`)}
+                                onClick={contain(() => void handleProcess(recipe, 1))}
+                              >
+                                {RECIPE_VERB[recipe]} just {machineItemLabel(output.item, output.quantity)}
+                              </button>
+                            )}
                             {sources.length > 0 && (
                               <p className="sa-workshop-source">Get it from {sources.join(" and ")}.</p>
                             )}

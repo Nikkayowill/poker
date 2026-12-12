@@ -49,6 +49,13 @@ export function isMachineKind(value: string): value is MachineKind {
  */
 export const RETIRED_MACHINE_KINDS = ["vat", "cellar", "farm_kitchen", "smelter"] as const satisfies readonly MachineKind[];
 
+/**
+ * Machines the worker pass (`workStackAcres`) may start on its own when idle and fed. Only the Feed
+ * Grinder: grinding wheat is the one standing queue. Every other timed machine, the Oven, starts only
+ * when the player asks, since an automatic start would spend flour and eggs nobody chose to bake.
+ */
+export const AUTO_START_MACHINES = ["mill"] as const satisfies readonly MachineKind[];
+
 export function isRetiredMachine(kind: MachineKind): boolean {
   return (RETIRED_MACHINE_KINDS as readonly string[]).includes(kind);
 }

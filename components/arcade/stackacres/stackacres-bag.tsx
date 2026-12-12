@@ -2,6 +2,7 @@
 
 import clsx from "clsx";
 import { useEffect, useRef } from "react";
+import { PATH_STONE_COST } from "@/lib/stackacres/cobblestone";
 import { FENCE_WOOD_COST } from "@/lib/stackacres/fences";
 import { SPRINKLER_DEFS, SPRINKLER_KINDS, type SprinklerKind } from "@/lib/stackacres/sprinklers";
 import type { BeltTool } from "@/lib/stackacres/toolbelt";
@@ -27,6 +28,7 @@ export interface StackAcresBagProps {
   baitHeld: number;
   onPickFence: () => void;
   onPickSprinkler: (kind: SprinklerKind) => void;
+  onPickPath: () => void;
   onPickRod: () => void;
   onToggleBait: () => void;
   onClose: () => void;
@@ -44,6 +46,7 @@ export function StackAcresBag({
   baitHeld,
   onPickFence,
   onPickSprinkler,
+  onPickPath,
   onPickRod,
   onToggleBait,
   onClose,
@@ -97,6 +100,18 @@ export function StackAcresBag({
           </button>
         );
       })}
+      <button
+        type="button"
+        className={clsx("sa-bag-row", { "is-held": held === "path" })}
+        aria-pressed={held === "path"}
+        onClick={onPickPath}
+      >
+        <StackAcresPixelIcon name="cobble" />
+        <span className="sa-bag-text">
+          <strong>Cobblestone</strong>
+          <span>Lay a path. {PATH_STONE_COST} Stone a piece, back when you pick it up.</span>
+        </span>
+      </button>
       {nearWater && (
         <>
           <button

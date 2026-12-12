@@ -3,6 +3,7 @@
 import { useCallback, useMemo, useState } from "react";
 import clsx from "clsx";
 import type { Action } from "@/lib/stackacres/farm-actions";
+import { farFieldPathKeys, type PathPiece } from "@/lib/stackacres/cobblestone";
 import { farFieldBedKeys } from "@/lib/stackacres/hoeable";
 import type { SoilTile } from "@/lib/stackacres/soil";
 import {
@@ -93,6 +94,8 @@ export interface EmpireBuildProps {
   farmerTile: () => Tile | null;
   /** Every bed the farm has: a building can't be put down on the ones dug in the Far Field. */
   soilTiles: readonly SoilTile[];
+  /** And the cobblestone paths laid. */
+  paths: readonly PathPiece[];
 }
 
 export interface EmpireBuild {
@@ -104,8 +107,8 @@ export interface EmpireBuild {
   controls: React.ReactNode;
 }
 
-export function useEmpireBuild({ active, empire, gold, unlimitedGold, act, farmerTile, soilTiles }: EmpireBuildProps): EmpireBuild {
-  const beds = useMemo(() => farFieldBedKeys(soilTiles), [soilTiles]);
+export function useEmpireBuild({ active, empire, gold, unlimitedGold, act, farmerTile, soilTiles, paths }: EmpireBuildProps): EmpireBuild {
+  const beds = useMemo(() => new Set([...farFieldBedKeys(soilTiles), ...farFieldPathKeys(paths)]), [soilTiles, paths]);
   const [mode, setMode] = useState<Mode>({ at: "off" });
   const [pending, setPending] = useState<Pending | null>(null);
   /** The last refusal, said on the bar until the next thing is tried. */

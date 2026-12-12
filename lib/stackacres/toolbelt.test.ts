@@ -217,11 +217,35 @@ describe("wild ground the farm has not bought", () => {
   });
 });
 
+describe("the Cobblestone", () => {
+  it("lays a piece on open ground for Stone, and asks twice before picking one up", () => {
+    expect(resolveBeltAction("path", bareGround, ctx({ stone: 3 }))).toEqual({ kind: "path", tx: 4, ty: 7 });
+    const laid: BeltTarget = { ...bareGround, pathed: true };
+    expect(resolveBeltAction("path", laid, ctx({ stone: 0 }))).toMatchObject({ kind: "arm-unpath" });
+    expect(resolveBeltAction("path", { ...laid, armed: true }, ctx())).toEqual({ kind: "unpath", tx: 4, ty: 7 });
+  });
+
+  it("says so when there is no Stone, and refuses beds, fences and off the ground", () => {
+    expect(resolveBeltAction("path", bareGround, ctx({ stone: 0 }))).toMatchObject({ kind: "nothing", why: "blocked" });
+    expect(resolveBeltAction("path", bareBed, ctx({ stone: 3 }))).toMatchObject({ kind: "nothing" });
+    expect(resolveBeltAction("path", fencedGround, ctx({ stone: 3 }))).toMatchObject({ kind: "nothing" });
+    expect(resolveBeltAction("path", offField, ctx({ stone: 3 }))).toMatchObject({ kind: "nothing" });
+  });
+
+  it("keeps the hoe, the fence and the sprinkler off a piece", () => {
+    const laid: BeltTarget = { ...bareGround, pathed: true };
+    expect(resolveBeltAction("hoe", laid, ctx())).toMatchObject({ kind: "nothing" });
+    expect(resolveBeltAction("fence", laid, ctx())).toMatchObject({ kind: "nothing" });
+    expect(resolveBeltAction("sprinkler", laid, ctx({ stone: 20 }))).toMatchObject({ kind: "nothing" });
+  });
+});
+
 describe("belt and bag", () => {
   it("keeps four tools on the belt and the rest in the bag", () => {
     expect(QUICK_TOOLS).toEqual(["hand", "hoe", "can", "seeds"]);
     expect(isBagTool("fence")).toBe(true);
     expect(isBagTool("sprinkler")).toBe(true);
+    expect(isBagTool("path")).toBe(true);
     expect(isBagTool("rod")).toBe(true);
     expect(isBagTool("hoe")).toBe(false);
   });

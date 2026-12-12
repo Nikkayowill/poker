@@ -2502,6 +2502,8 @@ describe("the currency wall", () => {
       // Moves no Gold either way: a fence piece takes Wood and gives it back.
       "place-fence",
       "place-machine",
+      // Moves no Gold either way: a cobblestone piece takes Stone and gives it back.
+      "place-path",
       "place-soil-tile",
       // Moves no Gold either way: a sprinkler takes Wood and Stone and gives them back.
       "place-sprinkler",
@@ -2510,6 +2512,7 @@ describe("the currency wall", () => {
       // reached, nothing more. See lib/stackacres/story/places.ts's header.
       "reach-quest-place",
       "remove-fence",
+      "remove-path",
       "remove-soil-tile",
       // Moves no Gold either way: a sprinkler picked up gives its Wood and Stone back.
       "remove-sprinkler",

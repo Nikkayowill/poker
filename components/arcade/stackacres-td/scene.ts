@@ -129,6 +129,7 @@ import {
 } from "@/lib/stackacres-td/pull";
 import { besideSquare, facedTile, tileCentre, workSpot, type MapTile } from "@/lib/stackacres-td/work-square";
 import { fenceFrame, fenceKey, type FencePiece } from "@/lib/stackacres/fences";
+import { pathFrame, pathKey, type PathPiece } from "@/lib/stackacres/cobblestone";
 import type { Sprinkler } from "@/lib/stackacres/sprinklers";
 import { FAR_FIELD_MAP_X } from "@/lib/stackacres/far-field-ground";
 import { isWildMapTile, mapToSoilTile, soilToMapTile } from "@/lib/stackacres/hoeable";
@@ -849,6 +850,8 @@ export class TopdownScene extends Phaser.Scene {
   /** The sprinklers the farm has put up, and what draws them. */
   private sprinklers: Sprinkler[] = [];
   private sprinklerImages: Phaser.GameObjects.Image[] = [];
+  private paths: PathPiece[] = [];
+  private pathImages: Phaser.GameObjects.Image[] = [];
   /** The guard dogs on the Homestead, and what draws them. */
   private guardDogs: GuardDog[] = [];
   private guardDogImages: Phaser.GameObjects.Image[] = [];
@@ -911,6 +914,7 @@ export class TopdownScene extends Phaser.Scene {
     this.load.image("bus-open", `${ASSETS}/common/bus-open.png`);
     this.load.image("bus-stop-sign", `${ASSETS}/common/bus-stop-sign.png`);
     this.load.spritesheet("bus-dust", `${ASSETS}/common/bus-dust.png`, { frameWidth: 40, frameHeight: 32 });
+    this.load.spritesheet("cobble", `${ASSETS}/common/cobble.png`, { frameWidth: 32, frameHeight: 32 });
     this.load.image("sprinkler-wooden", `${ASSETS}/common/sprinkler-wooden.png`);
     this.load.image("sprinkler-stone", `${ASSETS}/common/sprinkler-stone.png`);
     this.load.spritesheet("fence", `${ASSETS}/common/fence.png`, { frameWidth: FENCE_FRAME.width, frameHeight: FENCE_FRAME.height });
@@ -1472,6 +1476,8 @@ export class TopdownScene extends Phaser.Scene {
     this.fenceImages = [];
     for (const image of this.sprinklerImages) image.destroy();
     this.sprinklerImages = [];
+    for (const image of this.pathImages) image.destroy();
+    this.pathImages = [];
     for (const image of this.guardDogImages) image.destroy();
     this.guardDogImages = [];
     for (const image of this.buildingImages) image.destroy();
@@ -1624,6 +1630,7 @@ export class TopdownScene extends Phaser.Scene {
     this.drawSoil();
     this.drawFences();
     this.drawSprinklers();
+    this.drawPaths();
     this.drawGuardDogs();
     this.drawBuildings();
     this.drawGhost();
@@ -4285,6 +4292,35 @@ export class TopdownScene extends Phaser.Scene {
     if (!area || !soilTileOnArea(sprinkler.tx, sprinkler.ty, area)) return null;
     const { mx, my } = soilToMapTile(sprinkler.tx, sprinkler.ty);
     return { tx: area === "empire" ? mx - FAR_FIELD_MAP_X : mx, ty: my };
+  }
+
+  setPaths(placed: readonly PathPiece[]): void {
+    this.paths = [...placed];
+    if (!this.booted) return;
+    this.drawPaths();
+  }
+
+  /**
+   * Each cobblestone piece on its square, joined to the pieces beside it, flat on the ground under the beds. A
+   * piece is drawn on the map its square is on: the Far Field's squares sit at FAR_FIELD_MAP_X and over.
+   */
+  private drawPaths(): void {
+    for (const image of this.pathImages) image.destroy();
+    this.pathImages = [];
+    const { tile } = this.area;
+    const far = this.areaName === "empire";
+    if (!far && this.areaName !== "homestead") return;
+    const here = this.paths.filter((piece) => (piece.tx >= FAR_FIELD_MAP_X) === far);
+    const keys = new Set(here.map((piece) => pathKey(piece.tx, piece.ty)));
+    for (const piece of here) {
+      const x = piece.tx - (far ? FAR_FIELD_MAP_X : 0);
+      const image = this.add
+        .image(x * tile, piece.ty * tile, "cobble", pathFrame(keys, piece.tx, piece.ty))
+        .setOrigin(0, 0)
+        .setDisplaySize(tile, tile)
+        .setDepth(-6);
+      this.pathImages.push(image);
+    }
   }
 
   setGuardDogs(dogs: readonly GuardDog[]): void {

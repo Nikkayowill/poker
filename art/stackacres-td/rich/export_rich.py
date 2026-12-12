@@ -37,6 +37,7 @@ import build_area  # noqa: E402
 import characters  # noqa: E402
 import critters  # noqa: E402
 import decor  # noqa: E402
+import blocks  # noqa: E402
 import export as rig_export  # noqa: E402
 import extras  # noqa: E402
 import interiors  # noqa: E402
@@ -407,6 +408,8 @@ def export_area(module, out_root):
     sheet.save(os.path.join(out, "props.png"))
     with open(os.path.join(out, "props.json"), "w") as fh:
         json.dump(atlas_json, fh, separators=(",", ":"))
+    # A block with nothing drawn on it is an invisible wall: drop those (areas/rig/blocks.py).
+    blocks.drop_bare_blocks(entries, atlas_json["frames"], sheet, area.w, area.h, T)
 
     spawn = area.spawn or (area.w * T // 2, area.h * T // 2)
     data = {

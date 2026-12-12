@@ -56,7 +56,8 @@ describe("empire buildings", () => {
   it("won't stand on a tree, a rock or the map's own walls", () => {
     const [blocked] = [...EMPIRE_MAP.blocked].filter((k) => {
       const [tx, ty] = k.split(",").map(Number);
-      return tx > 3 && ty > 3 && tx < EMPIRE_MAP.width - 10 && ty < EMPIRE_MAP.height - 10;
+      // Inside the treeline, clear of the edge (which has its own answer), wherever a tree or rock still stands.
+      return tx > 0 && ty > 3 && tx < EMPIRE_MAP.width - 10 && ty < EMPIRE_MAP.height - 10;
     });
     const [tx, ty] = blocked.split(",").map(Number);
     expect(placementProblem("barn", tx, ty, [])).toBe("blocked");

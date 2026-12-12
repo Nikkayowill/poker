@@ -32,6 +32,16 @@ import { SPRINKLER_DEFS, SPRINKLER_NOT_HERE, sprinklerNeeds, type Sprinkler, typ
 /** The belt, in the order it is drawn. `hand` is the resting slot every session starts in. */
 export const BELT_TOOLS = ["hand", "hoe", "can", "seeds", "fence", "sprinkler"] as const;
 
+/** The four slots that ride the belt. The rest are in the bag, one press away. */
+export const QUICK_TOOLS = ["hand", "hoe", "can", "seeds"] as const;
+
+/** Tools picked from the bag page: the fence and the sprinklers on the Homestead, the rod by the dock. */
+export const BAG_TOOLS = ["fence", "sprinkler", "rod"] as const;
+
+export function isBagTool(tool: BeltTool): boolean {
+  return (BAG_TOOLS as readonly string[]).includes(tool);
+}
+
 /** Slots the belt only shows while he stands by the dock. */
 export const WATER_TOOLS = ["rod"] as const;
 

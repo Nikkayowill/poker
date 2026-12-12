@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ACRE_NOT_YOURS, ACRE_TREELINE, acreById } from "./acres";
-import { beltAnimation, resolveBeltAction, type BeltContext, type BeltTarget } from "./toolbelt";
+import { BAG_TOOLS, BELT_TOOLS, QUICK_TOOLS, WATER_TOOLS, beltAnimation, isBagTool, resolveBeltAction, type BeltContext, type BeltTarget } from "./toolbelt";
 import type { StackAcresUnitSnapshot } from "./units";
 
 const NOW = Date.parse("2026-09-17T12:00:00.000Z");
@@ -214,5 +214,20 @@ describe("wild ground the farm has not bought", () => {
   it("never swings the farmer for a deed", () => {
     expect(beltAnimation({ kind: "deed", acreId: "S01" })).toBeNull();
     expect(ACRE_NOT_YOURS).toContain("isn't yours");
+  });
+});
+
+describe("belt and bag", () => {
+  it("keeps four tools on the belt and the rest in the bag", () => {
+    expect(QUICK_TOOLS).toEqual(["hand", "hoe", "can", "seeds"]);
+    expect(isBagTool("fence")).toBe(true);
+    expect(isBagTool("sprinkler")).toBe(true);
+    expect(isBagTool("rod")).toBe(true);
+    expect(isBagTool("hoe")).toBe(false);
+  });
+
+  it("places every tool in exactly one of the two", () => {
+    const placed = [...QUICK_TOOLS, ...BAG_TOOLS].sort();
+    expect(placed).toEqual([...BELT_TOOLS, ...WATER_TOOLS].sort());
   });
 });

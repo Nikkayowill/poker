@@ -47,6 +47,10 @@ export interface RoutineStep {
   /** The hour (0-24, fractions allowed) they set off for the station. */
   hour: number;
   station: string;
+  /** Other places they might keep instead, a different one on different days. On a seeded day the day picks
+   *  one of `station` and these; unseeded, it is always `station`. Not on a day's last step: that is where
+   *  the next day starts from. */
+  or?: string[];
 }
 
 export interface Routine {
@@ -101,6 +105,8 @@ interface Leg {
 type LoopPart = { kind: "work"; area: string; spot: Spot; ms: number } | { kind: "walk"; leg: Leg; ms: number };
 
 interface StepPlan {
+  /** The station's name, as the routine and NPC_STATIONS know it. */
+  name: string;
   station: Station;
   /** This step's walking pace, in map px per real second. */
   speed: number;
@@ -340,28 +346,38 @@ export function planDay(routine: Routine, stations: Record<string, Station>, are
   const steps = [...stepsFor(routine, day)].sort((a, b) => a.hour - b.hour);
   if (steps.length === 0) throw new Error("a routine needs at least one step");
   for (const step of steps) {
-    const station = stations[step.station];
-    if (!station) throw new Error(`no station called ${step.station}`);
-    if (!areas[station.area]) throw new Error(`station ${step.station} is in an unknown area, ${station.area}`);
-    if (station.spots.length === 0) throw new Error(`station ${step.station} has no spots`);
+    for (const name of [step.station, ...(step.or ?? [])]) {
+      const station = stations[name];
+      if (!station) throw new Error(`no station called ${name}`);
+      if (!areas[station.area]) throw new Error(`station ${name} is in an unknown area, ${station.area}`);
+      if (station.spots.length === 0) throw new Error(`station ${name} has no spots`);
+    }
   }
+  if (steps[steps.length - 1].or) throw new Error("a day's last step can't have alternatives: the next day starts from it");
   const hours = jitteredHours(steps.map((step) => step.hour), random);
+  // Where each step is kept today. A step with alternatives draws for it; the others draw nothing, so adding
+  // alternatives to one step leaves every other step's day as it was.
+  const keptNames = steps.map((step) => {
+    const options = [step.station, ...(step.or ?? [])];
+    return random && options.length > 1 ? options[Math.floor(random() * options.length)] : step.station;
+  });
+  const kept = keptNames.map((name) => stations[name]);
   const dayMs = 24 * msPerHour;
   const firstMs = hours[0] * msPerHour;
   const plans: StepPlan[] = [];
   // The day starts where the previous day's last station begins, a fair guess for someone who has been
   // there all night, and the only one that doesn't need yesterday's plan.
-  const lastStation = stations[steps[steps.length - 1].station];
+  const lastStation = kept[kept.length - 1];
   let from: Pose = { area: lastStation.area, ...lastStation.spots[0], doing: "idle", speed: 0 };
   for (let i = 0; i < steps.length; i++) {
-    const station = stations[steps[i].station];
+    const station = kept[i];
     const startMs = hours[i] * msPerHour;
     const endMs = i + 1 < steps.length ? hours[i + 1] * msPerHour : firstMs + dayMs;
     const speed = random ? routine.speed * (0.92 + random() * 0.16) * paceAt(hours[i]) : routine.speed;
     const travel = travelLegs(areas, from.area, from, station.area, station.spots[0]);
     const travelMs = (travel.reduce((sum, leg) => sum + leg.length, 0) / speed) * 1000;
     const loop = stationLoop(areas, station, speed, random);
-    const plan: StepPlan = { station, speed, startMs, endMs, travel, travelMs, loop, loopMs: loop.reduce((sum, part) => sum + part.ms, 0) };
+    const plan: StepPlan = { name: keptNames[i], station, speed, startMs, endMs, travel, travelMs, loop, loopMs: loop.reduce((sum, part) => sum + part.ms, 0) };
     plans.push(plan);
     from = stepPose(plan, endMs);
   }
@@ -410,6 +426,16 @@ export function poseOn(planFor: (day: number) => DayPlan, gameHours: number, sti
   return still ? rest(step) : stepPose(step, ms);
 }
 
+/** The name of the station they are keeping at an absolute game time, read the way `poseOn` reads it. */
+export function stationNameOn(planFor: (day: number) => DayPlan, gameHours: number): string {
+  const day = Math.floor(gameHours / 24);
+  const hour = gameHours - day * 24;
+  const today = planFor(day);
+  const tail = hour * today.msPerHour < today.firstMs;
+  const plan = tail ? planFor(day - 1) : today;
+  return stepAt(plan, msAt(plan, hour, tail)).name;
+}
+
 /** Every point a routine stands on or walks to, weekly variants included, with its area: what a test checks
  *  is open ground. */
 export function routineSpots(routine: Routine, stations: Record<string, Station>): { station: string; area: string; spot: Spot }[] {
@@ -417,10 +443,12 @@ export function routineSpots(routine: Routine, stations: Record<string, Station>
   const out: { station: string; area: string; spot: Spot }[] = [];
   for (const step of [...routine.steps, ...Object.values(routine.weekly ?? {}).flat()]) {
     if (!step) continue;
-    if (seen.has(step.station)) continue;
-    seen.add(step.station);
-    const station = stations[step.station];
-    for (const spot of station?.spots ?? []) out.push({ station: step.station, area: station.area, spot });
+    for (const name of [step.station, ...(step.or ?? [])]) {
+      if (seen.has(name)) continue;
+      seen.add(name);
+      const station = stations[name];
+      for (const spot of station?.spots ?? []) out.push({ station: name, area: station.area, spot });
+    }
   }
   return out;
 }

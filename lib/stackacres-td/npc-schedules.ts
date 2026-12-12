@@ -14,10 +14,11 @@
 
 import type { Temperament } from "./npc-mind";
 import type { Routine, Spot, Station } from "./npc-routine";
+import { TOWNSFOLK_ROUTINES, TOWNSFOLK_STATIONS, TOWNSFOLK_TEMPERAMENTS } from "./npc-townsfolk";
 
 const spot = (x: number, y: number, facing: Spot["facing"], chore: Spot["chore"], ms: number): Spot => ({ x, y, facing, chore, ms });
 
-export const NPC_STATIONS: Record<string, Station> = {
+const FOUNDING_STATIONS: Record<string, Station> = {
   // Ray's home used to be in Town Square, off the east road -- gone with that district (2026-09-28,
   // ../story/travelers.ts's own header). He still turns in for the night by the same road, at the
   // gate that leads to the Far Field now.
@@ -168,7 +169,7 @@ export const NPC_STATIONS: Record<string, Station> = {
   "tilly-home": { area: "city", spots: [{ ...spot(714, 818, "up", "idle", 60_000), indoors: true }] },
 };
 
-export const NPC_ROUTINES: Record<string, Routine> = {
+const FOUNDING_ROUTINES: Record<string, Routine> = {
   // Ray is old and in no hurry: he walks at about half the farmer's pace.
   ray: {
     speed: 34,
@@ -289,9 +290,9 @@ export const NPC_ROUTINES: Record<string, Routine> = {
     speed: 38,
     steps: [
       { hour: 6.5, station: "mabel-stalls" },
-      { hour: 9, station: "mabel-board" },
+      { hour: 9, station: "mabel-board", or: ["mabel-cross"] },
       { hour: 11, station: "mabel-well" },
-      { hour: 12.5, station: "mabel-bench" },
+      { hour: 12.5, station: "mabel-bench", or: ["priya-bench"] },
       { hour: 14.5, station: "mabel-cross" },
       { hour: 17, station: "mabel-bakery" },
       { hour: 20, station: "mabel-home" },
@@ -301,9 +302,9 @@ export const NPC_ROUTINES: Record<string, Routine> = {
     speed: 44,
     steps: [
       { hour: 7, station: "priya-stalls" },
-      { hour: 10, station: "priya-grocery" },
+      { hour: 10, station: "priya-grocery", or: ["tomas-grocery"] },
       { hour: 12, station: "priya-cross" },
-      { hour: 13.5, station: "priya-bench" },
+      { hour: 13.5, station: "priya-bench", or: ["lena-bench"] },
       { hour: 16, station: "priya-stalls-2" },
       { hour: 18.5, station: "priya-inn" },
       { hour: 21, station: "priya-home" },
@@ -313,9 +314,9 @@ export const NPC_ROUTINES: Record<string, Routine> = {
     speed: 44,
     steps: [
       { hour: 7.5, station: "lena-bakery" },
-      { hour: 10, station: "lena-stalls" },
+      { hour: 10, station: "lena-stalls", or: ["tilly-stalls"] },
       { hour: 12.5, station: "lena-bench" },
-      { hour: 15, station: "lena-hall" },
+      { hour: 15, station: "lena-hall", or: ["sam-hall"] },
       { hour: 18, station: "lena-cross" },
       { hour: 20.5, station: "lena-home" },
     ],
@@ -324,10 +325,10 @@ export const NPC_ROUTINES: Record<string, Routine> = {
     speed: 40,
     steps: [
       { hour: 7, station: "tomas-road" },
-      { hour: 9, station: "tomas-board" },
+      { hour: 9, station: "tomas-board", or: ["hugo-board"] },
       { hour: 11, station: "tomas-grocery" },
       { hour: 13, station: "tomas-quay" },
-      { hour: 16, station: "tomas-stalls" },
+      { hour: 16, station: "tomas-stalls", or: ["felix-cross"] },
       { hour: 19, station: "tomas-inn" },
       { hour: 22, station: "tomas-home" },
     ],
@@ -336,9 +337,9 @@ export const NPC_ROUTINES: Record<string, Routine> = {
     speed: 42,
     steps: [
       { hour: 6, station: "sam-inn" },
-      { hour: 10, station: "sam-well" },
+      { hour: 10, station: "sam-well", or: ["ned-bench"] },
       { hour: 12, station: "sam-hall" },
-      { hour: 15, station: "sam-bench" },
+      { hour: 15, station: "sam-bench", or: ["priya-bench"] },
       { hour: 18, station: "sam-inn-2" },
       { hour: 22, station: "sam-home" },
     ],
@@ -348,9 +349,9 @@ export const NPC_ROUTINES: Record<string, Routine> = {
     steps: [
       { hour: 7, station: "felix-stalls" },
       { hour: 9, station: "felix-bridge" },
-      { hour: 12, station: "felix-bakery" },
+      { hour: 12, station: "felix-bakery", or: ["olive-table"] },
       { hour: 14, station: "felix-beds" },
-      { hour: 17, station: "felix-cross" },
+      { hour: 17, station: "felix-cross", or: ["mabel-cross"] },
       { hour: 20, station: "felix-home" },
     ],
   },
@@ -358,8 +359,8 @@ export const NPC_ROUTINES: Record<string, Routine> = {
     speed: 36,
     steps: [
       { hour: 7, station: "ned-tailor" },
-      { hour: 10, station: "ned-road" },
-      { hour: 12.5, station: "ned-bench" },
+      { hour: 10, station: "ned-road", or: ["olive-road"] },
+      { hour: 12.5, station: "ned-bench", or: ["sam-bench"] },
       { hour: 15, station: "ned-beds" },
       { hour: 18, station: "ned-tailor-2" },
       { hour: 20, station: "ned-home" },
@@ -369,7 +370,7 @@ export const NPC_ROUTINES: Record<string, Routine> = {
     speed: 42,
     steps: [
       { hour: 5.5, station: "olive-bakery" },
-      { hour: 11, station: "olive-table" },
+      { hour: 11, station: "olive-table", or: ["lena-bench"] },
       { hour: 13, station: "olive-road" },
       { hour: 16, station: "olive-bakery-2" },
       { hour: 19.5, station: "olive-home" },
@@ -379,8 +380,8 @@ export const NPC_ROUTINES: Record<string, Routine> = {
     speed: 36,
     steps: [
       { hour: 7, station: "hugo-green" },
-      { hour: 10, station: "hugo-bench" },
-      { hour: 12, station: "hugo-board" },
+      { hour: 10, station: "hugo-bench", or: ["hugo-green"] },
+      { hour: 12, station: "hugo-board", or: ["tomas-board"] },
       { hour: 14, station: "hugo-church" },
       { hour: 17, station: "hugo-green-2" },
       { hour: 20, station: "hugo-home" },
@@ -391,7 +392,7 @@ export const NPC_ROUTINES: Record<string, Routine> = {
     steps: [
       { hour: 6, station: "winnie-yard" },
       { hour: 9, station: "winnie-church" },
-      { hour: 12, station: "winnie-yard-2" },
+      { hour: 12, station: "winnie-yard-2", or: ["winnie-church"] },
       { hour: 14, station: "winnie-beds" },
       { hour: 17, station: "winnie-yard-3" },
       { hour: 19.5, station: "winnie-home" },
@@ -402,8 +403,8 @@ export const NPC_ROUTINES: Record<string, Routine> = {
     steps: [
       { hour: 6.5, station: "tilly-mill" },
       { hour: 9, station: "tilly-quay" },
-      { hour: 11.5, station: "tilly-bridge" },
-      { hour: 14, station: "tilly-stalls" },
+      { hour: 11.5, station: "tilly-bridge", or: ["felix-bridge"] },
+      { hour: 14, station: "tilly-stalls", or: ["lena-stalls"] },
       { hour: 17, station: "tilly-mill-2" },
       { hour: 20, station: "tilly-home" },
     ],
@@ -415,7 +416,7 @@ export const NPC_ROUTINES: Record<string, Routine> = {
  * farmer their attention, how often a quiet moment turns into a look around, and how keen they are to
  * stop for a word with someone. Nobody is instant: the fastest still takes a fifth of a second to notice.
  */
-export const NPC_TEMPERAMENTS: Record<string, Temperament> = {
+const FOUNDING_TEMPERAMENTS: Record<string, Temperament> = {
   // Old, warm and unhurried: slow to look up, but once he has he's glad of the company.
   ray: { react: [320, 620], attention: [6000, 10_000], fidget: [3500, 8000], chatty: 0.8, tempo: 0.88 },
   // Restless and curious: quick to notice, can't keep still.
@@ -442,3 +443,8 @@ export const NPC_TEMPERAMENTS: Record<string, Temperament> = {
   winnie: { react: [320, 600], attention: [4500, 8000], fidget: [4000, 8000], chatty: 0.4, tempo: 0.9 },
   tilly: { react: [180, 340], attention: [2500, 4800], fidget: [2000, 4800], chatty: 0.6, tempo: 1.12 },
 };
+
+// The Town Square's later arrivals (npc-townsfolk.ts) keep the same kind of day as everyone else here.
+export const NPC_STATIONS: Record<string, Station> = { ...FOUNDING_STATIONS, ...TOWNSFOLK_STATIONS };
+export const NPC_ROUTINES: Record<string, Routine> = { ...FOUNDING_ROUTINES, ...TOWNSFOLK_ROUTINES };
+export const NPC_TEMPERAMENTS: Record<string, Temperament> = { ...FOUNDING_TEMPERAMENTS, ...TOWNSFOLK_TEMPERAMENTS };

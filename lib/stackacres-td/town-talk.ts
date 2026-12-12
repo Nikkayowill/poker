@@ -126,6 +126,66 @@ const PERSONAS: Record<string, Persona> = {
     voice: "bright",
     work: ["The wheel's turning nicely.", "Flour dust gets into everything.", "I like the sound of the mill."],
   },
+  ada: {
+    voice: "bright",
+    work: ["The hall has more books than shelves.", "I read the noticeboard so nobody else has to.", "Ask me anything. I probably read about it."],
+  },
+  bruno: {
+    voice: "gruff",
+    work: ["Sacks of flour don't carry themselves.", "Up at four, and it shows.", "A loaf is honest work."],
+  },
+  dev: {
+    voice: "bright",
+    work: ["Bet I can beat you to the bridge.", "I've got errands. Three of them. Maybe four.", "Everything's better at a run."],
+  },
+  elsie: {
+    voice: "gentle",
+    work: ["The bell rings a little flat these days.", "I've sat on this bench since before it had a back.", "Be kind, and keep your hat on in the wind."],
+  },
+  gemma: {
+    voice: "brisk",
+    work: ["I know which stall has the best price, and I'm not telling.", "Three errands before noon, that's the rule.", "Quick in, quick out."],
+  },
+  jonah: {
+    voice: "dry",
+    work: ["The river gives and the river takes.", "Nothing's biting. Something always is, tomorrow.", "A good day is a quiet one."],
+  },
+  kiko: {
+    voice: "bright",
+    work: ["The stalls have the best smells.", "I found a feather. A good one.", "Nobody ever looks up at the roofs."],
+  },
+  luis: {
+    voice: "wry",
+    work: ["Allotment's coming along, whatever the slugs say.", "My beans have opinions.", "Dirt under the nails is a good sign."],
+  },
+  maya: {
+    voice: "warm",
+    work: ["Something's always rising in this town.", "A warm loaf fixes most things.", "I save the crusts for the sparrows."],
+  },
+  pablo: {
+    voice: "wry",
+    work: ["Measure twice, then argue about it.", "Every door in this square sticks. I've seen to most.", "Sawdust gets everywhere."],
+  },
+  quinn: {
+    voice: "dry",
+    work: ["I keep the lists. Somebody has to.", "Ledgers don't balance themselves.", "Three notices up this week, all misspelled."],
+  },
+  rhea: {
+    voice: "bright",
+    work: ["Messages to run, a whole square of them.", "I know a shortcut. It's not shorter.", "If it's urgent, I'm already late."],
+  },
+  uma: {
+    voice: "gentle",
+    work: ["Chamomile's coming up by the beds.", "A little rest cures most things.", "The yard hums in the afternoon."],
+  },
+  vince: {
+    voice: "gruff",
+    work: ["Used to be louder in here.", "I'll have what I always have.", "The road looks the same every day. That's the point."],
+  },
+  yusuf: {
+    voice: "warm",
+    work: ["I trade a little of everything.", "A fair price is the one nobody grumbles at.", "Come back tomorrow, I'll have more."],
+  },
   ray: { voice: "gruff", work: ["Always one more job.", "The place doesn't run itself."], accent: "farmhand" },
   pierre: { voice: "bright", work: ["So many dishes, so little time!", "Zis dirt, it is magnifique!"], accent: "french" },
   ivy: { voice: "shy", work: ["I have forty notes and no filing system.", "Nothing here is on a grid. I love it."] },

@@ -5,7 +5,7 @@
  * Shaped after Stardew Valley's lighting (decompiled Game1.cs): night is a gradual blue subtraction that
  * deepens over a couple of hours, never a snap, and lamps cancel it locally. Our night stays well lighter
  * than Stardew's so a young player can still read everything they might tap. The hour is the farm clock's
- * (lib/stackacres/clock.ts, a day every 13 minutes), the same one the music's `timeOfDay()` reads.
+ * (lib/stackacres/clock.ts, a day every 20 minutes), the same one the music's `timeOfDay()` reads.
  * docs/stackacres-premium-life.md has the reasoning.
  */
 

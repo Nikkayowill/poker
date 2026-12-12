@@ -3974,7 +3974,7 @@ export function StackAcresFarm() {
   // interval below picks up this farm's own offset.
   const [tod, setTod] = useState(() => timeOfDay(gameHourAt(Date.now(), 0)));
   useEffect(() => {
-    // A game day is 13 minutes, so the soundscape looks every 5 seconds.
+    // A game day is 20 minutes, so the soundscape looks every 5 seconds.
     const timer = window.setInterval(() => setTod(timeOfDay(gameHourNow())), 5_000);
     return () => window.clearInterval(timer);
   }, [gameHourNow]);
@@ -4517,7 +4517,7 @@ export function StackAcresFarm() {
         <div className="sa-hud">
           {!compactNav && secondaryHud}
           {/* The farm clock, in the row with Energy and Gold rather than hanging under it. */}
-          <p className="sa-clock" title="Time on the farm. A day lasts 13 minutes. Sleep in your bed from 6 PM.">
+          <p className="sa-clock" title="Time on the farm. A day lasts 20 minutes. Sleep in your bed from 6 PM.">
             {isNightHour(clockHour) ? <Moon size={14} aria-hidden="true" /> : <Sun size={14} aria-hidden="true" />}
             <strong>{clockLabel(clockHour)}</strong>
           </p>

@@ -8,7 +8,7 @@ import {
   timeOfDay,
 } from "@/lib/audio/stackacres-music";
 
-/** A game day is 13 minutes, so dusk lasts about 100 seconds: look often. */
+/** A game day is 20 minutes, so dusk lasts about 150 seconds: look often. */
 const CHECK_MS = 5_000;
 
 /**

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { tileKey, type Grid } from "./movement";
-import { areaRoute, planDay, poseAt, type AreaMap, type Routine, type Station } from "./npc-routine";
+import { areaRoute, daySeed, planDay, poseAt, stationNameOn, type AreaMap, type Routine, type Station } from "./npc-routine";
 
 function grid(rows: string[]): Grid {
   const blocked = new Set<string>();
@@ -89,5 +89,45 @@ describe("poseAt", () => {
 
   it("refuses a routine naming a station that doesn't exist", () => {
     expect(() => planDay({ speed: 30, steps: [{ hour: 1, station: "nowhere" }] }, stations, areas, HOUR)).toThrow(/nowhere/);
+  });
+});
+
+describe("a step with other places to be", () => {
+  const withOther: Record<string, Station> = {
+    ...stations,
+    shed: { area: "yard", spots: [{ ...at(2, 4), facing: "up", chore: "idle", ms: 9000 }] },
+  };
+  const loose: Routine = {
+    speed: 32,
+    steps: [{ hour: 8, station: "field", or: ["shed"] }, { hour: 12, station: "field" }, { hour: 20, station: "bed" }],
+  };
+  const kept = (seed?: number) => {
+    const plan = planDay(loose, withOther, areas, HOUR, seed);
+    return stationNameOn(() => plan, 10);
+  };
+
+  it("keeps the first place when the day isn't varied", () => {
+    expect(kept()).toBe("field");
+  });
+
+  it("puts different days in different places, the same day always in the same one", () => {
+    const days = Array.from({ length: 30 }, (_, day) => kept(daySeed("ada", day)));
+    expect(new Set(days)).toEqual(new Set(["field", "shed"]));
+    expect(kept(daySeed("ada", 4))).toBe(kept(daySeed("ada", 4)));
+  });
+
+  it("leaves a step without alternatives where the routine put it, whatever the other steps pick", () => {
+    for (let day = 0; day < 20; day++) {
+      const plan = planDay(loose, withOther, areas, HOUR, daySeed("ada", day));
+      expect(stationNameOn(() => plan, 15)).toBe("field");
+    }
+  });
+
+  it("refuses alternatives on the last step, which the next day starts from", () => {
+    expect(() => planDay({ speed: 30, steps: [{ hour: 1, station: "field" }, { hour: 9, station: "bed", or: ["shed"] }] }, withOther, areas, HOUR)).toThrow(/last step/);
+  });
+
+  it("refuses an alternative that doesn't exist", () => {
+    expect(() => planDay({ speed: 30, steps: [{ hour: 1, station: "field", or: ["nowhere"] }, { hour: 9, station: "bed" }] }, withOther, areas, HOUR)).toThrow(/nowhere/);
   });
 });

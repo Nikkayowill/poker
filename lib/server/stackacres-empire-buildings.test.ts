@@ -1,6 +1,8 @@
 import { randomUUID } from "crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { EMPIRE_BUILDINGS, EMPIRE_MAP, isPlaced, placementProblem, type PlacedEmpireBuilding } from "@/lib/stackacres/empire-buildings";
+import { EMPIRE_BUILDINGS, EMPIRE_MAP, buildingTiles, isPlaced, placementProblem, type PlacedEmpireBuilding } from "@/lib/stackacres/empire-buildings";
+import { FAR_FIELD_MAP_X, isFarFieldHoeable } from "@/lib/stackacres/far-field-ground";
+import { mapToSoilTile } from "@/lib/stackacres/hoeable";
 import * as profileStore from "./profile-store";
 import { adjustGold, ensureProfile, setUnlimitedGold } from "./profile-store";
 import * as buildingStore from "./stackacres-empire-building-store";
@@ -15,6 +17,7 @@ import {
   buyEmpireBuilding,
   pickUpOwnedEmpireBuilding,
   placeOwnedEmpireBuilding,
+  placeStackAcresSoilTile,
   readStackAcres,
 } from "./stackacres-service";
 import { __resetStackAcresForTest, adjustStackAcresInventory, readStackAcresInventory } from "./stackacres-store";
@@ -186,5 +189,52 @@ describe("the Far Field's counts", () => {
     await adjustStackAcresInventory(id, "wheat", 4);
     const view = await readStackAcres(token, T0);
     expect(view.empire).toMatchObject({ wood: 500, wheat: 4 });
+  });
+});
+
+describe("beds on the Far Field", () => {
+  /** The soil tile for the Far Field tile (fx, fy). */
+  const bedAt = (fx: number, fy: number) => mapToSoilTile(FAR_FIELD_MAP_X + fx, fy);
+
+  /** An open tile that is also the first tile of `kind`'s plan once it is placed. */
+  function openTile(): { fx: number; fy: number } {
+    for (let fy = 1; fy < EMPIRE_MAP.height - 1; fy++) {
+      for (let fx = 1; fx < EMPIRE_MAP.width - 1; fx++) if (isFarFieldHoeable(fx, fy)) return { fx, fy };
+    }
+    throw new Error("no open tile");
+  }
+
+  it("lets the hoe break open Far Field grass, and keeps the bed", async () => {
+    const { token } = await player();
+    const { fx, fy } = openTile();
+    const view = await placeStackAcresSoilTile(token, bedAt(fx, fy), T0);
+    expect(view.soilTiles).toEqual([expect.objectContaining(bedAt(fx, fy))]);
+    expect((await readStackAcres(token, T0)).soilTiles).toHaveLength(1);
+  });
+
+  it("refuses the treeline and the way in from the bridge", async () => {
+    const { token } = await player();
+    await expect(placeStackAcresSoilTile(token, bedAt(0, 10), T0)).rejects.toBeInstanceOf(StackAcresRequestError);
+    const keep = [...EMPIRE_MAP.keepClear][0].split(",").map(Number);
+    await expect(placeStackAcresSoilTile(token, bedAt(keep[0], keep[1]), T0)).rejects.toBeInstanceOf(StackAcresRequestError);
+  });
+
+  it("refuses ground a building stands on", async () => {
+    const { token } = await player();
+    const at = spot("barn");
+    await buyEmpireBuilding(token, { kind: "barn", ...at }, T0);
+    const [under] = buildingTiles("barn", at.tx, at.ty);
+    await expect(placeStackAcresSoilTile(token, bedAt(under.tx, under.ty), T0)).rejects.toThrow("A building is in the way.");
+  });
+
+  it("won't put a building down on a bed", async () => {
+    const { token, id } = await player();
+    const at = spot("barn");
+    const [under] = buildingTiles("barn", at.tx, at.ty);
+    await placeStackAcresSoilTile(token, bedAt(under.tx, under.ty), T0);
+    const before = await purse(token, id);
+    await expect(buyEmpireBuilding(token, { kind: "barn", ...at }, T0)).rejects.toThrow("Clear the beds there first.");
+    // Refused up front: nothing was taken.
+    expect(await purse(token, id)).toEqual(before);
   });
 });

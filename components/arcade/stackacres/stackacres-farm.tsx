@@ -3089,6 +3089,7 @@ export function StackAcresFarm() {
     unlimitedGold: profile?.unlimitedGold ?? false,
     act,
     farmerTile,
+    soilTiles,
   });
   const herdPlace = useHerdPlace({ active: onHomesteadMap, units: liveUnits, dogs: guardDogs, gold, act });
   const openHerd = herdPlace.open;

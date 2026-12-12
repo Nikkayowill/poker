@@ -50,6 +50,7 @@ const FRIEND_FARM = {
     soilTiles: [],
     fences: [],
     sprinklers: [],
+    paths: [],
     guardDogs: [],
     empireBuildings: [],
     woodNodes: [],

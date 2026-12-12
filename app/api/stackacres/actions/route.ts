@@ -87,6 +87,8 @@ import {
   moveStackAcresGuardDog,
   placeStackAcresFencePiece,
   removeStackAcresFencePiece,
+  placeStackAcresPathPiece,
+  removeStackAcresPathPiece,
   placeStackAcresSprinklerPiece,
   removeStackAcresSprinklerPiece,
   buyEmpireBuilding,
@@ -423,6 +425,9 @@ const bodySchema = z.discriminatedUnion("action", [
     kind: z.enum(SPRINKLER_KINDS),
   }),
   z.object({ action: z.literal("remove-sprinkler"), tx: z.number().int().min(-512).max(512), ty: z.number().int().min(-512).max(512) }),
+  // Cobblestone path pieces, by map square. Stone only, both ways; no Gold.
+  z.object({ action: z.literal("place-path"), tx: z.number().int().min(0).max(255), ty: z.number().int().min(0).max(255) }),
+  z.object({ action: z.literal("remove-path"), tx: z.number().int().min(0).max(255), ty: z.number().int().min(0).max(255) }),
   z.object({ action: z.literal("place-animal"), unitId: z.string().uuid(), tx: z.number().int().min(0).max(255), ty: z.number().int().min(0).max(255) }),
   z.object({ action: z.literal("pick-up-animal"), unitId: z.string().uuid() }),
   // The guard dog (lib/stackacres/guard-dog.ts), by Homestead map square. Buying SPENDS Gold, priced on
@@ -681,6 +686,10 @@ function run(token: string, action: StackAcresAction, now: Date) {
       return placeStackAcresFencePiece(token, { tx: action.tx, ty: action.ty }, now);
     case "remove-fence":
       return removeStackAcresFencePiece(token, { tx: action.tx, ty: action.ty }, now);
+    case "place-path":
+      return placeStackAcresPathPiece(token, { tx: action.tx, ty: action.ty }, now);
+    case "remove-path":
+      return removeStackAcresPathPiece(token, { tx: action.tx, ty: action.ty }, now);
     case "place-sprinkler":
       return placeStackAcresSprinklerPiece(token, { tx: action.tx, ty: action.ty, kind: action.kind }, now);
     case "remove-sprinkler":

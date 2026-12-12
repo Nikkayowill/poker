@@ -1,6 +1,7 @@
 "use client";
 
 import { fenceKey, type FencePiece } from "@/lib/stackacres/fences";
+import { pathKey, type PathPiece } from "@/lib/stackacres/cobblestone";
 import { sprinklerKey, type Sprinkler, type SprinklerKind } from "@/lib/stackacres/sprinklers";
 import { dogSquares, type GuardDog } from "@/lib/stackacres/guard-dog";
 import { soilToMapTile } from "@/lib/stackacres/hoeable";
@@ -628,6 +629,7 @@ interface StackAcresResponse {
   fences?: FencePiece[];
   /** Every sprinkler this farm has put up, by soil square. */
   sprinklers?: Sprinkler[];
+  paths?: PathPiece[];
   /** The wild acres this farm owns and what the next one costs. */
   acres?: StackAcresAcresView;
   /** The guard dogs standing on the Homestead, by map square. */
@@ -903,6 +905,7 @@ function farmFieldsOf(data: Partial<StackAcresResponse>): Partial<FarmFields> {
   if (data.landObstacles) fields.landObstacles = data.landObstacles;
   if (data.fences) fields.fences = data.fences;
   if (data.sprinklers) fields.sprinklers = data.sprinklers;
+  if (data.paths) fields.paths = data.paths;
   if (data.guardDogs) fields.guardDogs = data.guardDogs;
   if (data.secrets) fields.secrets = data.secrets;
   if (data.secretDonations) fields.secretDonations = data.secretDonations;
@@ -1246,6 +1249,8 @@ export function StackAcresFarm() {
   const [landObstacles, setLandObstacles] = useState<LandObstacleSnapshot[]>([]);
   const [fences, setFences] = useState<FencePiece[]>([]);
   const [sprinklers, setSprinklers] = useState<Sprinkler[]>([]);
+  const [paths, setPaths] = useState<PathPiece[]>([]);
+  const pathAt = useMemo(() => new Set(paths.map((piece) => pathKey(piece.tx, piece.ty))), [paths]);
   /** Which kind the Sprinkler slot puts up. A second press on the slot changes it. */
   const [sprinklerKind, setSprinklerKind] = useState<SprinklerKind>("wooden");
   const sprinklerAt = useMemo(() => new Map(sprinklers.map((sprinkler) => [sprinklerKey(sprinkler.tx, sprinkler.ty), sprinkler])), [sprinklers]);
@@ -1812,6 +1817,7 @@ export function StackAcresFarm() {
     lay("landObstacles", setLandObstacles);
     lay("fences", setFences);
     lay("sprinklers", setSprinklers);
+    lay("paths", setPaths);
     lay("guardDogs", setGuardDogs);
     lay("secrets", setSecrets);
     lay("secretDonations", setSecretDonations);
@@ -3089,6 +3095,8 @@ export function StackAcresFarm() {
     unlimitedGold: profile?.unlimitedGold ?? false,
     act,
     farmerTile,
+    soilTiles,
+    paths,
   });
   const herdPlace = useHerdPlace({ active: onHomesteadMap, units: liveUnits, dogs: guardDogs, gold, act });
   const openHerd = herdPlace.open;
@@ -3828,6 +3836,7 @@ export function StackAcresFarm() {
       armed: Boolean(tile && armedLift && armedLift.tx === tile.tx && armedLift.ty === tile.ty),
       fenced: tile ? fencedSquares.has(soilSquareFenceKey(tile)) : false,
       sprinkler: tile ? sprinklerAt.get(sprinklerKey(tile.tx, tile.ty)) ?? null : null,
+      pathed: tile ? pathAt.has(soilSquareFenceKey(tile)) : false,
       gate: tile ? acreGateAtSoilTile(tile, ownedAcres) : undefined,
     });
     const beltContext: BeltContext = {
@@ -3843,7 +3852,7 @@ export function StackAcresFarm() {
       sprinklerKind,
     };
     return { targetFor, beltContext };
-  }, [armedLift, fencedSquares, sprinklerAt, ownedAcres, soilMapForTiles, water, feed, processing.inventory, gold, nowMs, seed, seedStock, sprinklerKind]);
+  }, [armedLift, fencedSquares, sprinklerAt, pathAt, ownedAcres, soilMapForTiles, water, feed, processing.inventory, gold, nowMs, seed, seedStock, sprinklerKind]);
 
   /**
    * The row a better hoe (or the seed pouch) would work from the square in front of him: each bed the belt
@@ -3883,7 +3892,7 @@ export function StackAcresFarm() {
   const onUseSquare = useCallback(
     (square: UseSquare) => {
       // A tap on the ground is where to walk, not a bed to work.
-      if (square.bare && belt !== "hoe" && belt !== "seeds" && belt !== "fence" && belt !== "sprinkler") return;
+      if (square.bare && belt !== "hoe" && belt !== "seeds" && belt !== "fence" && belt !== "sprinkler" && belt !== "path") return;
       const unit = square.unitId ? liveUnits.find((candidate) => candidate.id === square.unitId) ?? null : null;
       const { targetFor, beltContext } = beltView();
       const action = resolveBeltAction(belt, targetFor(square.tile, unit), beltContext);
@@ -3906,11 +3915,11 @@ export function StackAcresFarm() {
       }
       // Anything that is not the second half of a lift disarms it, so an armed
       // bed never sits waiting through a walk across the farm.
-      if (action.kind !== "arm-lift" && action.kind !== "lift" && action.kind !== "arm-unfence" && action.kind !== "unfence" && action.kind !== "arm-unsprinkler" && action.kind !== "unsprinkler" && armedLift) {
+      if (action.kind !== "arm-lift" && action.kind !== "lift" && action.kind !== "arm-unfence" && action.kind !== "unfence" && action.kind !== "arm-unsprinkler" && action.kind !== "unsprinkler" && action.kind !== "arm-unpath" && action.kind !== "unpath" && armedLift) {
         setArmedLift(null);
       }
       if (action.kind === "idle") return;
-      if (action.kind === "arm-lift" || action.kind === "arm-unfence" || action.kind === "arm-unsprinkler") {
+      if (action.kind === "arm-lift" || action.kind === "arm-unfence" || action.kind === "arm-unsprinkler" || action.kind === "arm-unpath") {
         if (square.stroke) return;
         setArmedLift({ tx: action.tx, ty: action.ty });
         world.current?.floatAt(square.at, action.reason, "deny");
@@ -4029,6 +4038,18 @@ export function StackAcresFarm() {
           setArmedLift(null);
           void act({ action: "remove-sprinkler", tx: action.tx, ty: action.ty });
           return;
+        case "path": {
+          if (voice) buySound();
+          const { mx, my } = soilToMapTile(action.tx, action.ty);
+          void act({ action: "place-path", tx: mx, ty: my });
+          return;
+        }
+        case "unpath": {
+          setArmedLift(null);
+          const { mx, my } = soilToMapTile(action.tx, action.ty);
+          void act({ action: "remove-path", tx: mx, ty: my });
+          return;
+        }
       }
     },
     [act, acreDeed, fencedSquares, sprinklerAt, sprinklerKind, ownedAcres, belt, equipment, beltView, rowRunFor, feed, gold, liveUnits, nowMs, processing.inventory, onPlaceSoilTile, onPlaceSoilRow, onSowTile, onSowRow, feedPen, seed, seedStock, onRemoveSoilTile, armedLift, queueSow, tapBatched, soilMapForTiles, triggerCascade, water],
@@ -4660,6 +4681,7 @@ export function StackAcresFarm() {
               landObstacles={landObstacles}
               fences={fences}
               sprinklers={sprinklers}
+              paths={paths}
               onUseCharge={onUseCharge}
               hoeChargeable={hoeRowLength(equipment) > 1 && (belt === "hoe" || belt === "seeds")}
               workPreview={workPreview}
@@ -4800,6 +4822,7 @@ export function StackAcresFarm() {
                 setSprinklerKind(kind);
                 pickBeltTool("sprinkler");
               }}
+              onPickPath={() => pickBeltTool("path")}
               onPickRod={() => pickBeltTool("rod")}
               onToggleBait={() => {
                 toolSound();

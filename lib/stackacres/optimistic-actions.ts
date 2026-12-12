@@ -26,6 +26,7 @@
  *   - anything the client keeps no state for: there is nothing on screen to
  *     move.
  *
+ * `place-path`/`remove-path` and
  * `place-sprinkler`/`remove-sprinkler` are NOT predicted: the server's answer carries the
  * whole layout and a sprinkler is one deliberate press, not a stroke.
  *
@@ -108,6 +109,7 @@ import { acreGate } from "./acres";
 import { isHoeableSoilTile, isWildSoilTile, mapToSoilTile, soilToMapTile } from "./hoeable";
 import { herdKey, herdPlacementProblem, herdSquares, isHerdStock } from "./herd";
 import { greenhouseCovers, type GreenhouseSite } from "./greenhouse-site";
+import type { PathPiece } from "./cobblestone";
 import type { Sprinkler } from "./sprinklers";
 import { FENCE_CAP, FENCE_WOOD_COST, isFenceableMapTile, type FencePiece } from "./fences";
 import type { GuardDog } from "./guard-dog";
@@ -232,6 +234,7 @@ export interface FarmStatePatch {
   landObstacles?: LandObstacleSnapshot[];
   fences?: FencePiece[];
   sprinklers?: Sprinkler[];
+  paths?: PathPiece[];
   guardDogs?: GuardDog[];
   contract?: StackAcresContractRow | null;
   inventory?: StackAcresInventory;

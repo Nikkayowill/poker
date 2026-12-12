@@ -21,6 +21,7 @@
  * Pure and renderer-free: the server imports this.
  */
 
+import { FAR_FIELD_MAP_X, isFarFieldHoeable } from "./far-field-ground";
 import { HOMESTEAD_HOEABLE_ROWS, HOMESTEAD_MAP_HEIGHT, HOMESTEAD_MAP_WIDTH, HOMESTEAD_WILD_ROWS } from "./homestead-ground";
 import { SOIL_TILE } from "./soil";
 import { CROP_FIELD_BEDS } from "./world";
@@ -40,8 +41,12 @@ export const SOIL_TO_MAP = {
   ty: FIELD_MAP_TILE.ty - CROP_FIELD_BEDS.y / SOIL_TILE,
 } as const;
 
-/** Whether the hoe may break a bed on this Homestead map tile. Off the map is never hoeable. */
+/**
+ * Whether the hoe may break a bed on this map tile of the shared plane: a Homestead tile, or, from
+ * `FAR_FIELD_MAP_X` across, a Far Field tile (./far-field-ground.ts). Off both maps is never hoeable.
+ */
 export function isHoeableMapTile(mx: number, my: number): boolean {
+  if (mx >= FAR_FIELD_MAP_X) return isFarFieldHoeable(mx - FAR_FIELD_MAP_X, my);
   if (mx < 0 || my < 0 || mx >= HOMESTEAD_MAP_WIDTH || my >= HOMESTEAD_MAP_HEIGHT) return false;
   return HOMESTEAD_HOEABLE_ROWS[my]?.[mx] === "1";
 }
@@ -58,7 +63,28 @@ export function isWildSoilTile(tx: number, ty: number): boolean {
   return isWildMapTile(mx, my);
 }
 
-/** The Homestead map tile a soil tile is drawn on. */
+/** The Far Field map tiles (as "x,y" keys, from the Far Field's own top left) that beds are dug on. */
+export function farFieldBedKeys(soil: readonly { tx: number; ty: number }[]): Set<string> {
+  const keys = new Set<string>();
+  for (const { tx, ty } of soil) {
+    const { mx, my } = soilToMapTile(tx, ty);
+    if (mx >= FAR_FIELD_MAP_X) keys.add(`${mx - FAR_FIELD_MAP_X},${my}`);
+  }
+  return keys;
+}
+
+/** Whether this tile is hoeable Homestead ground. Fences, animals and the greenhouse are Homestead things, so they
+ *  ask this rather than `isHoeableMapTile`, which also answers for the Far Field. */
+export function isHomesteadHoeableMapTile(mx: number, my: number): boolean {
+  return mx < FAR_FIELD_MAP_X && isHoeableMapTile(mx, my);
+}
+
+/** Which map a soil tile is drawn on: the Far Field's stretch of the plane, or the Homestead. */
+export function soilTileArea(tx: number, ty: number): "homestead" | "empire" {
+  return soilToMapTile(tx, ty).mx >= FAR_FIELD_MAP_X ? "empire" : "homestead";
+}
+
+/** The map tile of the shared plane a soil tile is drawn on (the Homestead's own tile, or a Far Field one). */
 export function soilToMapTile(tx: number, ty: number): { mx: number; my: number } {
   return { mx: tx + SOIL_TO_MAP.tx, my: ty + SOIL_TO_MAP.ty };
 }

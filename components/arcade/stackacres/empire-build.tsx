@@ -3,6 +3,9 @@
 import { useCallback, useMemo, useState } from "react";
 import clsx from "clsx";
 import type { Action } from "@/lib/stackacres/farm-actions";
+import { farFieldPathKeys, type PathPiece } from "@/lib/stackacres/cobblestone";
+import { farFieldBedKeys } from "@/lib/stackacres/hoeable";
+import type { SoilTile } from "@/lib/stackacres/soil";
 import {
   EMPIRE_BUILDINGS,
   EMPIRE_BUILDING_KINDS,
@@ -61,14 +64,20 @@ function shortOf(kind: EmpireBuildingKind, wallet: Wallet): string | null {
 }
 
 /** The nearest top-left tile to `want` where `kind` may stand, searching outward, or `want` itself if none. */
-function nearestFit(kind: EmpireBuildingKind, want: Tile, placed: readonly PlacedEmpireBuilding[], movingId: string | null): Tile {
+function nearestFit(
+  kind: EmpireBuildingKind,
+  want: Tile,
+  placed: readonly PlacedEmpireBuilding[],
+  movingId: string | null,
+  beds: ReadonlySet<string>,
+): Tile {
   for (let r = 0; r <= Math.max(EMPIRE_MAP.width, EMPIRE_MAP.height); r++) {
     for (let dy = -r; dy <= r; dy++) {
       for (let dx = -r; dx <= r; dx++) {
         if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
         const tx = want.tx + dx;
         const ty = want.ty + dy;
-        if (placementProblem(kind, tx, ty, placed, movingId) === null) return { tx, ty };
+        if (placementProblem(kind, tx, ty, placed, movingId, [], beds) === null) return { tx, ty };
       }
     }
   }
@@ -83,6 +92,10 @@ export interface EmpireBuildProps {
   unlimitedGold: boolean;
   act: (action: Action) => Promise<ContractActionResult>;
   farmerTile: () => Tile | null;
+  /** Every bed the farm has: a building can't be put down on the ones dug in the Far Field. */
+  soilTiles: readonly SoilTile[];
+  /** And the cobblestone paths laid. */
+  paths: readonly PathPiece[];
 }
 
 export interface EmpireBuild {
@@ -94,7 +107,8 @@ export interface EmpireBuild {
   controls: React.ReactNode;
 }
 
-export function useEmpireBuild({ active, empire, gold, unlimitedGold, act, farmerTile }: EmpireBuildProps): EmpireBuild {
+export function useEmpireBuild({ active, empire, gold, unlimitedGold, act, farmerTile, soilTiles, paths }: EmpireBuildProps): EmpireBuild {
+  const beds = useMemo(() => new Set([...farFieldBedKeys(soilTiles), ...farFieldPathKeys(paths)]), [soilTiles, paths]);
   const [mode, setMode] = useState<Mode>({ at: "off" });
   const [pending, setPending] = useState<Pending | null>(null);
   /** The last refusal, said on the bar until the next thing is tried. */
@@ -136,10 +150,10 @@ export function useEmpireBuild({ active, empire, gold, unlimitedGold, act, farme
       if (farmer && buildingTiles(at.kind, at.tx, at.ty).some((t) => t.tx === farmer.tx && t.ty === farmer.ty)) {
         return "Step out of the way first.";
       }
-      const rule = placementProblem(at.kind, at.tx, at.ty, placed, at.from === "owned" ? at.id : null, farmer ? [farmer] : []);
+      const rule = placementProblem(at.kind, at.tx, at.ty, placed, at.from === "owned" ? at.id : null, farmer ? [farmer] : [], beds);
       return rule ? PLACEMENT_MESSAGES[rule] : null;
     },
-    [farmerTile, placed],
+    [farmerTile, placed, beds],
   );
 
   const problem = useMemo(() => (placing ? spotProblem(placing) : null), [placing, spotProblem]);
@@ -160,9 +174,9 @@ export function useEmpireBuild({ active, empire, gold, unlimitedGold, act, farme
     (kind: EmpireBuildingKind, movingIdNow: string | null): Tile => {
       const def = EMPIRE_BUILDINGS[kind];
       const farmer = farmerTile() ?? EMPIRE_MAP.spawn;
-      return nearestFit(kind, { tx: farmer.tx - def.doorDx, ty: farmer.ty - def.h - 1 }, placed, movingIdNow);
+      return nearestFit(kind, { tx: farmer.tx - def.doorDx, ty: farmer.ty - def.h - 1 }, placed, movingIdNow, beds);
     },
-    [farmerTile, placed],
+    [farmerTile, placed, beds],
   );
 
   const onBuildTap = useCallback(

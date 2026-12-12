@@ -106,13 +106,13 @@ export function StackAcresToolbelt({
         aria-label={bagHeld ? `Bag, holding ${heldName}` : "Bag"}
         aria-haspopup="true"
         aria-expanded={bagOpen}
-        title="Fence, sprinklers and the rest."
+        title="Fence, sprinklers, cobblestone and the rest."
         onClick={onToggleBag}
       >
         {held === "rod" ? (
           <StackAcresIcon name="ico-rod" size={24} />
         ) : (
-          <StackAcresPixelIcon name={held === "fence" ? "fence" : held === "sprinkler" ? "sprinkler" : "bag"} />
+          <StackAcresPixelIcon name={held === "fence" ? "fence" : held === "sprinkler" ? "sprinkler" : held === "path" ? "cobble" : "bag"} />
         )}
         {bagHeld && !panelOpen && <span className="sa-belt-name">{heldName}</span>}
       </button>

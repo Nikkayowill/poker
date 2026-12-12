@@ -369,6 +369,11 @@ export class Mind {
     } else if (moving) {
       facing = pose.facing;
       anim = "walk";
+    } else if (pose.doing === "fish" && !holding && !this.chat && now >= this.settleUntil) {
+      // Someone fishing keeps to the water: a turn to look at the farmer or glance about would leave
+      // the line out in the water behind them.
+      facing = pose.facing;
+      anim = "fish";
     } else if (watching && toFarmer) {
       facing = this.watch(toFarmer.x, toFarmer.y, now);
       anim = "idle";
@@ -499,9 +504,7 @@ export class Mind {
       }
       return null;
     }
-    if (pose.doing === "fish") {
-      return roll < 0.2 ? { facing: VECTORS[pose.facing].x === 0 ? "left" : "down", anim: "idle", until: now + 800 + this.random() * 600 } : null;
-    }
+    if (pose.doing === "fish") return null;
     // A long chore: straighten up and catch a breath.
     return roll < 0.35 ? { facing: null, anim: "idle", until: now + 1200 + this.random() * 1000 } : null;
   }

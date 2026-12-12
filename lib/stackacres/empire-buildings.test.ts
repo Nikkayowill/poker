@@ -63,6 +63,15 @@ describe("empire buildings", () => {
     expect(placementProblem("barn", tx, ty, [])).toBe("blocked");
   });
 
+  it("won't cover a bed, but covers the squares around one fine", () => {
+    const fit = firstFit("barn");
+    const bed = new Set([`${fit.tx + 1},${fit.ty + 1}`]);
+    expect(placementProblem("barn", fit.tx, fit.ty, [], null, [], bed)).toBe("bed");
+    expect(placementProblem("barn", fit.tx, fit.ty, [], null, [], new Set())).toBeNull();
+    const elsewhere = new Set([`${fit.tx + 20},${fit.ty + 20}`]);
+    expect(placementProblem("barn", fit.tx, fit.ty, [], null, [], elsewhere)).toBeNull();
+  });
+
   it("won't stand on another building, but a building doesn't block its own move", () => {
     const spot = firstFit("barn");
     const barn = barnAt("a", spot.tx, spot.ty);

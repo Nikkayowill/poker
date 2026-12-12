@@ -1,4 +1,5 @@
 import type { FencePiece } from "@/lib/stackacres/fences";
+import type { PathPiece } from "@/lib/stackacres/cobblestone";
 import type { Sprinkler } from "@/lib/stackacres/sprinklers";
 import type { GuardDog } from "@/lib/stackacres/guard-dog";
 import type { GreenhouseSite } from "@/lib/stackacres/greenhouse-site";
@@ -361,6 +362,8 @@ export interface StackAcresWorldProps {
   fences: readonly FencePiece[];
   /** Every sprinkler the farm has put up, by soil square (lib/stackacres/sprinklers.ts). */
   sprinklers: readonly Sprinkler[];
+  /** Every cobblestone path piece the farm has laid, by map square (lib/stackacres/cobblestone.ts). */
+  paths: readonly PathPiece[];
   /** The guard dogs standing on the Homestead, by map square (lib/stackacres/guard-dog.ts). */
   guardDogs: readonly GuardDog[];
   /** The buildings standing on the Far Field (lib/stackacres/empire-buildings.ts). */

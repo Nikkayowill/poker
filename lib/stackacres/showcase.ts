@@ -1,6 +1,7 @@
 import type { AvatarPreset } from "@/lib/profile/types";
 import { STACKACRES_CATALOGUE, type StackAcresStock } from "./catalogue";
 import type { FencePiece } from "./fences";
+import type { PathPiece } from "./cobblestone";
 import type { Sprinkler } from "./sprinklers";
 import type { GuardDog } from "./guard-dog";
 import type { PlacedEmpireBuilding } from "./empire-buildings";
@@ -164,6 +165,7 @@ export interface ShowcaseWorld {
   soilTiles: SoilTile[];
   fences: FencePiece[];
   sprinklers: Sprinkler[];
+  paths: PathPiece[];
   guardDogs: GuardDog[];
   empireBuildings: PlacedEmpireBuilding[];
   woodNodes: WoodNodeSnapshot[];

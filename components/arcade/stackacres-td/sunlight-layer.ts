@@ -180,7 +180,8 @@ export class SunlightLayer {
     }
     // Visibility too: a felled tree's canopy is hidden, and its light must go with it.
     for (const { lit, canopy } of this.canopies) {
-      lit.setVisible(canopy.visible).setAlpha(CANOPY_ALPHA * this.sun.canopy * canopy.alpha);
+      // A sapling growing back is smaller than its picture's full size, and its light is the same size.
+      lit.setVisible(canopy.visible).setAlpha(CANOPY_ALPHA * this.sun.canopy * canopy.alpha).setScale(canopy.scaleX, canopy.scaleY);
     }
     // A screen-fixed object is still scaled by the camera's zoom, about the middle of the canvas: so the
     // visible screen, in the units these objects are placed in, is the canvas size over the zoom, centred

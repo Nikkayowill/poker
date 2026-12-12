@@ -339,9 +339,9 @@ export interface StackAcresWorldProps {
    */
   visitor?: boolean;
   units: StackAcresUnitSnapshot[];
-  /** The choppable trees, so a felled one shows as a stump until it regrows. */
+  /** The choppable trees, so a felled one is gone from its spot until it regrows. */
   woodNodes: readonly WoodNodeSnapshot[];
-  /** The Mine's boulders, so a mined-out one shows as rubble until it re-forms. */
+  /** The Mine's boulders, so a mined-out one is gone from its spot until it re-forms. */
   stoneNodes: readonly StoneNodeSnapshot[];
   /** The Homestead's forage bushes, so a picked one shows as a bare stub
    *  until its seed heads come back. */
@@ -447,7 +447,7 @@ export interface StackAcresWorldProps {
   onThicketTap: (at: TapPoint) => void;
   /** A finger landed on one of the Homestead's own choppable trees (see
    *  lib/stackacres/tree-nodes.ts). The farmer is already swinging his axe at
-   *  it, and the shell sends the swing; a stump still growing back never gets
+   *  it, and the shell sends the swing; a tree still growing back never gets
    *  here, the map says so itself. */
   onTreeTap: (nodeId: string, at: TapPoint) => void;
   /** Whether he has the energy for a swing that costs it: the axe, and any

@@ -74,6 +74,16 @@ beforeEach(() => {
 });
 
 describe("hiring Earl", () => {
+  it("is nobody's hand until hired: reading and chores passes add no row and take nothing", async () => {
+    const { token, profileId } = await farm(1_000);
+    expect((await readStackAcres(token, T0)).hand).toBeNull();
+    const pass = await runStackAcresHiredHand(token, T0);
+    expect(pass.hand).toBeNull();
+    expect(pass.handChores).toEqual({ watered: [], harvested: [], wagePaid: 0, quit: false });
+    expect(await readStackAcresHiredHand(profileId)).toBeNull();
+    expect(await gold(token)).toBe(1_000);
+  });
+
   it("takes the first day's wage once and puts him on the farm", async () => {
     const { token } = await farm(1_000);
     const view = await hireStackAcresHand(token, T0);

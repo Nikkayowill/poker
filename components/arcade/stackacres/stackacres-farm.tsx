@@ -269,7 +269,6 @@ import {
 } from "@/lib/stackacres/hoes";
 import {
   HIRED_HAND_BEDS_TO_HIRE,
-  HIRED_HAND_BLURB,
   HIRED_HAND_CHORES_EVERY_MS,
   HIRED_HAND_DAILY_WAGE,
   HIRED_HAND_NAME,
@@ -4766,6 +4765,25 @@ export function StackAcresFarm() {
               friendship={friendship[giftDialogue.npc]}
               result={giftDialogue}
               busy={pendingByPrefix(`give-gift:${giftDialogue.npc}`) || pendingByPrefix(`greet-npc:${giftDialogue.npc}`)}
+              hand={
+                giftDialogue.npc === "ray" && (hand || (soilTiles.length >= HIRED_HAND_BEDS_TO_HIRE && gold >= HIRED_HAND_DAILY_WAGE))
+                  ? {
+                      hired: hand !== null,
+                      name: HIRED_HAND_NAME,
+                      wage: HIRED_HAND_DAILY_WAGE,
+                      busy: pendingByPrefix("hire-hand") || pendingByPrefix("dismiss-hand"),
+                      onHire: () => {
+                        buySound();
+                        setGiftDialogue(null);
+                        void act({ action: "hire-hand" });
+                      },
+                      onDismiss: () => {
+                        setGiftDialogue(null);
+                        void act({ action: "dismiss-hand" });
+                      },
+                    }
+                  : undefined
+              }
               onGift={(item) => onGiveGift(giftDialogue.npc, item)}
               onGreet={() => onGreetNpc(giftDialogue.npc)}
               onClose={() => setGiftDialogue(null)}
@@ -5329,62 +5347,6 @@ export function StackAcresFarm() {
                         </div>
                       );
                     })}
-                  </div>
-
-                  {/* Hired help. Paid by the game day while the farm is open. */}
-                  <StoreShelf icon="ico-hoe">Hired Help</StoreShelf>
-                  <div className="sa-stock-cards">
-                    {(() => {
-                      const beds = soilTiles.length;
-                      const enoughBeds = beds >= HIRED_HAND_BEDS_TO_HIRE;
-                      const enoughGold = (profile?.unlimitedGold ?? false) || (profile?.goldBalance ?? 0) >= HIRED_HAND_DAILY_WAGE;
-                      return (
-                        <div className="sa-stock-card" data-testid="sa-hire-hand">
-                          <span className="sa-hand-art" aria-hidden="true" />
-                          <h3>{HIRED_HAND_NAME}</h3>
-                          <p className="sa-stock-terms">
-                            {HIRED_HAND_BLURB} {HIRED_HAND_DAILY_WAGE} Gold a day, paid each morning. If you can&apos;t
-                            pay, he quits.
-                          </p>
-                          {hand ? (
-                            <>
-                              <p className="sa-sheet-note">Working your farm.</p>
-                              <button
-                                type="button"
-                                className="sa-cta is-ghost"
-                                disabled={isPending("dismiss-hand")}
-                                onClick={() => void act({ action: "dismiss-hand" })}
-                              >
-                                Let him go
-                              </button>
-                            </>
-                          ) : (
-                            <>
-                              <p className="sa-stock-yield">
-                                <StoreCost amount={HIRED_HAND_DAILY_WAGE} /> a day
-                                {!enoughBeds && (
-                                  <span className="sa-store-cost">
-                                    {" "}
-                                    · {beds}/{HIRED_HAND_BEDS_TO_HIRE} beds dug
-                                  </span>
-                                )}
-                              </p>
-                              <button
-                                type="button"
-                                className="sa-cta"
-                                disabled={isPending("hire-hand") || !enoughBeds || !enoughGold}
-                                onClick={() => {
-                                  buySound();
-                                  void act({ action: "hire-hand" });
-                                }}
-                              >
-                                {!enoughBeds ? `Dig ${HIRED_HAND_BEDS_TO_HIRE} beds first` : !enoughGold ? "Not enough Gold" : "Hire"}
-                              </button>
-                            </>
-                          )}
-                        </div>
-                      );
-                    })()}
                   </div>
                 </>
               )}

@@ -221,6 +221,7 @@ export function StackAcresVisit({ profileId }: { profileId: string }) {
               forageNodes={showcase.world.forageNodes}
               landObstacles={showcase.world.landObstacles}
               fences={showcase.world.fences}
+              sprinklers={showcase.world.sprinklers}
               guardDogs={showcase.world.guardDogs}
               empireBuildings={showcase.world.empireBuildings}
               grocery={showcase.world.grocery}
@@ -245,13 +246,14 @@ export function StackAcresVisit({ profileId }: { profileId: string }) {
               onJobBoardTap={noop}
               onStoreDeskTap={noop}
               onStaffTap={noop}
-              tractorOwned={false}
               shelvesBare={false}
               handHired={false}
               greenhouse={null}
               greenhouseGhost={null}
-              onDrivingChanged={noop}
               onUseSquare={noop}
+              onUseCharge={noop}
+              hoeChargeable={false}
+              workPreview={[]}
               onGroundTap={noop}
               onBarnTap={noop}
               onSeedSellerTap={noop}

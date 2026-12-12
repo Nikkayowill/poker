@@ -16,7 +16,7 @@ import { adminClient } from "./supabase-admin";
 /**
  * Persistence for placed soil tiles, in `homestead_soil_tiles`.
  *
- * ITS OWN TABLE AND RPCs, same shape as ./stackacres-pipe-store.ts: a small
+ * ITS OWN TABLE AND RPCs, same shape as ./stackacres-sprinkler-store.ts: a small
  * per-row table, service-role only, a Supabase branch and an in-process Map
  * fallback that enforces the same rules the DB does so dev behaves like
  * prod.

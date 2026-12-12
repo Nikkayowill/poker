@@ -1,4 +1,4 @@
-/** Which trees and boulders are spent (stump, rubble), when they grow back, and the pixels left behind. */
+/** Which trees, boulders and bushes are spent, when they grow back, and the pixels a picked bush and the chunks use. */
 
 import { REGROW_MS as STONE_REGROW_MS, type StoneNodeSnapshot } from "@/lib/stackacres/stone-nodes";
 import { WOOD_RESPAWN_MS, type WoodNodeSnapshot } from "@/lib/stackacres/wood";
@@ -29,12 +29,12 @@ function spent(nodes: readonly NodeSnapshot[], nowMs: number, regrowMs: number, 
   return out;
 }
 
-/** Every tree that can't be chopped yet is a stump. `nowMs` is when the snapshot was read. */
+/** Every tree that can't be chopped yet is gone from its spot. `nowMs` is when the snapshot was read. */
 export function spentTrees(nodes: readonly WoodNodeSnapshot[], nowMs: number): SpentNode[] {
   return spent(nodes, nowMs, WOOD_RESPAWN_MS, (id) => `tree:${id}`);
 }
 
-/** Every boulder that can't be mined yet is rubble. Stone ids already carry their `stone:` prefix. */
+/** Every boulder that can't be mined yet is gone from its spot. Stone ids already carry their `stone:` prefix. */
 export function spentStones(nodes: readonly StoneNodeSnapshot[], nowMs: number): SpentNode[] {
   return spent(nodes, nowMs, STONE_REGROW_MS, (id) => id);
 }
@@ -61,36 +61,10 @@ export interface NodeArt {
 }
 
 /** Colours taken from the Homestead tree trunk. */
-export const STUMP_ART: NodeArt = {
-  texture: "stump",
-  colors: { O: "#1c0c11", c: "#c9b58a", r: "#c79553", l: "#ae6b33", m: "#7f3c26", d: "#4e1c1c" },
-  rows: [
-    "....OOOOOO....",
-    "..OOccccccOO..",
-    ".OcccrrrrcccO.",
-    ".OcccrrrrcccO.",
-    "..OOccccccOO..",
-    "..OlllmmmmddO.",
-    "..OlllmmmmddO.",
-    ".OllllmmmmdddO",
-    ".OllllmmmmdddO",
-    ".OOOOOOOOOOOO.",
-  ],
-};
+const WOOD_COLORS = { O: "#1c0c11", c: "#c9b58a", r: "#c79553", l: "#ae6b33", m: "#7f3c26", d: "#4e1c1c" } as const;
 
 /** Colours taken from the Mine boulder. */
-export const RUBBLE_ART: NodeArt = {
-  texture: "rubble",
-  colors: { O: "#19181b", h: "#9b96a7", m: "#514e5c", d: "#3f3d47" },
-  rows: [
-    "....OOO.......",
-    "...OhhmOOOO...",
-    ".OOOmmdOhmdO..",
-    "OhmmmddOmmddO.",
-    "OmmdddddmdddOO",
-    ".OOOOOOOOOOOO.",
-  ],
-};
+const STONE_COLORS = { O: "#19181b", h: "#9b96a7", m: "#514e5c", d: "#3f3d47" } as const;
 
 /** A bush picked back to its base: the same greens the Homestead's own
  *  bushes are drawn in (sampled from `p130_0` in
@@ -114,10 +88,10 @@ export const PICKED_ART: NodeArt = {
 };
 
 /** A chunk of a felled tree lying on the ground (lib/stackacres-td/chunks.ts):
- *  a short log, end grain to the left, in the stump's own colours. */
+ *  a short log, end grain to the left, in the trunk's colours. */
 export const WOOD_CHUNK_ART: NodeArt = {
   texture: "chunk-wood",
-  colors: STUMP_ART.colors,
+  colors: WOOD_COLORS,
   rows: [
     ".OOOOOOO.",
     "OccOllllO",
@@ -128,10 +102,10 @@ export const WOOD_CHUNK_ART: NodeArt = {
   ],
 };
 
-/** A chunk of broken rock, in the rubble's own colours. */
+/** A chunk of broken rock, in the boulder's colours. */
 export const STONE_CHUNK_ART: NodeArt = {
   texture: "chunk-stone",
-  colors: RUBBLE_ART.colors,
+  colors: STONE_COLORS,
   rows: [
     "..OOO..",
     ".OhhmO.",
@@ -146,8 +120,29 @@ export const CHUNK_ART: Readonly<Record<"wood" | "stone", NodeArt>> = {
   stone: STONE_CHUNK_ART,
 };
 
-export const NODE_ART: Readonly<Record<GatherKind, NodeArt>> = {
-  tree: STUMP_ART,
-  stone: RUBBLE_ART,
-  forage: PICKED_ART,
-};
+/** What a regrowing node looks like `progress` (0..1) of the way through its comeback.
+ *  A tree comes back as a small sapling that grows to full size; a boulder just fades in. */
+export interface RegrowLook {
+  /** Multiple of the node's full size. */
+  scale: number;
+  alpha: number;
+}
+
+/** How big a returning tree starts, as a fraction of full size. */
+export const SAPLING_SCALE = 0.35;
+/** How long a returning tree takes to reach full size. */
+export const SAPLING_GROW_MS = 6000;
+/** How long a returning boulder takes to fade in. */
+export const BOULDER_FADE_MS = 1200;
+
+export function regrowLook(kind: "tree" | "stone", progress: number): RegrowLook {
+  const p = Math.min(1, Math.max(0, progress));
+  if (kind === "stone") return { scale: 1, alpha: p };
+  const eased = p * (2 - p);
+  return { scale: SAPLING_SCALE + (1 - SAPLING_SCALE) * eased, alpha: Math.min(1, p * 4) };
+}
+
+/** How long the comeback of this kind takes. */
+export function regrowMs(kind: "tree" | "stone"): number {
+  return kind === "tree" ? SAPLING_GROW_MS : BOULDER_FADE_MS;
+}

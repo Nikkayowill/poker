@@ -89,27 +89,19 @@ import {
   stockZone,
 } from "@/lib/stackacres/world";
 import {
-  PIPE_PLACE_COST,
-  pipeTileCenter,
-  recalculatePipeConnections,
-  type IrrigableCrop,
-  type NetworkGrid,
-  type PipeFacing,
-  type PipeKind,
-  type PipeNode,
-} from "@/lib/stackacres/irrigation";
-// Re-exported for existing call sites (e.g. stackacres-pipe-service.test.ts)
-// that imported the price straight off this file before it moved to
-// lib/stackacres/irrigation.ts to be client-safe -- see that file's own
-// comment on PIPE_PLACE_COST for why.
-export { PIPE_PLACE_COST } from "@/lib/stackacres/irrigation";
+  SPRINKLER_FULL,
+  SPRINKLER_NOT_HERE,
+  isSprinklerKind,
+  isSprinklerSoilTile,
+  sprinklerNeeds,
+  sprinkledUnitIds,
+  type Sprinkler,
+} from "@/lib/stackacres/sprinklers";
 import {
-  listStackAcresPipes,
-  stackAcresPipeFromBatchRow,
-  syncStackAcresPipeNetwork,
-  type PipeDbRow,
-  type StoredPipe,
-} from "./stackacres-pipe-store";
+  listStackAcresSprinklers,
+  placeStackAcresSprinkler as placeSprinklerRow,
+  removeStackAcresSprinkler as removeSprinklerRow,
+} from "./stackacres-sprinkler-store";
 import { readStackAcresBatch } from "./stackacres-read-batch";
 import {
   readStackAcresClockOffset,
@@ -155,13 +147,15 @@ import {
 } from "./stackacres-guard-dog-store";
 import {
   STACKACRES_EQUIPMENT_DEFS,
-  TRACTOR_NEEDED,
-  TRACTOR_ROW_NOT_STRAIGHT,
+  HOE_NEEDED,
+  HOE_ROW_NOT_STRAIGHT,
+  HOE_ROW_TOO_LONG,
+  hoeRowLength,
   isStackAcresBuyableEquipment,
   isStraightRow,
   type StackAcresBuyableEquipment,
   type StackAcresEquipment,
-} from "@/lib/stackacres/tractor";
+} from "@/lib/stackacres/hoes";
 import { readStackAcresEquipment, recordStackAcresEquipment } from "./stackacres-equipment-store";
 import {
   deleteStackAcresHiredHand,
@@ -807,11 +801,9 @@ export interface StackAcresView {
    *  `sectors` above -- see that module's own header on the 2026-09-08
    *  district merge that made this a standalone flag instead. */
   cropFieldsUnlocked: boolean;
-  /** The irrigation pipe network: every placed tile with its recomputed
-   *  connector frame and hydration (lib/stackacres/irrigation.ts). The scene
-   *  renders straight off this; a crop a hydrated pipe waters is already
-   *  reflected in `units` (its `isWatered`/`state`), not re-derived here. */
-  irrigation: PipeNode[];
+  /** The sprinklers this farm has put up (lib/stackacres/sprinklers.ts). A crop one
+   *  waters is already reflected in `units` (its `isWatered`/`state`), not re-derived here. */
+  sprinklers: Sprinkler[];
   /** This profile's soil beds on the Crop Fields' own lattice
    *  (lib/stackacres/soil.ts) -- every one of it, since the free starter
    *  grant was removed (see that file's own "starter kit" section). */
@@ -874,7 +866,7 @@ export interface StackAcresView {
   acres: StackAcresAcresView;
   /** The guard dogs standing on this farm (lib/stackacres/guard-dog.ts), by Homestead map square. */
   guardDogs: GuardDog[];
-  /** Machines this farm owns outright, like the tractor (lib/stackacres/tractor.ts). */
+  /** The better hoes this farm owns (lib/stackacres/hoes.ts). */
   equipment: StackAcresEquipment[];
   /** The hired hand (lib/stackacres/hired-hand.ts), or null when nobody works here. */
   hand: HiredHandView | null;
@@ -902,71 +894,50 @@ export interface StackAcresView {
 }
 
 /**
- * The working crops the irrigation recompute cares about, each at the world
- * point it is actually DRAWN at -- the pure module never touches world
- * geometry beyond the tile size, so this resolves it here.
- *
- * THE SOIL MAP IS REQUIRED, and passing it fixes a real mismatch rather than
- * only serving the tiers. This used to call `cropSpot(zone, row.id)` with no
- * placement, which is the hash-SCATTER fallback -- while the scene draws the
- * same crop through `cropSpot(..., { soil, slot })`, i.e. on a bed. The two
- * disagreed, so a pipe's `PIPE_MAX_REACH` was measured from where the crop
- * ISN'T: a player could run a pipe right up to a plant and have it stay
- * thirsty, or water one nowhere near the network. Resolving the spot the same
- * way the renderer does is what makes reach mean what the player sees.
- *
- * `row.soilSlot` alone decides it now (2026-09-10) -- no rank-hash fallback
- * to keep in step with the scene's own any more, since the scene does not
- * have one either. A crop with no slot scatters on both sides identically,
- * by the same per-id hash `cropSpot` always falls back to, so the two still
- * never disagree.
+ * The working crops a sprinkler could water, each on the bed it stands on.
+ * A crop with no bed (it scatters) is nobody's to sprinkle. Livestock has no
+ * thirst, so it is skipped.
  */
-function irrigableCrops(
+function sprinklableCrops(
   rows: readonly StoredStackAcresUnit[],
   soil: SoilMap,
-): IrrigableCrop[] {
-  const working = rows.filter(
-    (row) => row.status === "working" && STACKACRES_CATALOGUE[row.stock].thirstMs !== null,
-  );
-  const crops: IrrigableCrop[] = [];
-  for (const row of working) {
-    // Livestock is already excluded above: thirstMs === null means the
-    // recompute would never mark it irrigated anyway, so skip the work.
-    const spot = cropSpot(stockZone(row.stock), row.id, { soil, slot: row.soilSlot });
-    crops.push({ unitId: row.id, worldX: spot.x, worldY: spot.y });
+): { unitId: string; tx: number; ty: number }[] {
+  const crops: { unitId: string; tx: number; ty: number }[] = [];
+  for (const row of rows) {
+    if (row.status !== "working" || STACKACRES_CATALOGUE[row.stock].thirstMs === null || row.soilSlot === null) continue;
+    const bed = soilSlotTile(soil, row.soilSlot);
+    if (bed) crops.push({ unitId: row.id, tx: bed.tx, ty: bed.ty });
   }
   return crops;
 }
 
 /**
- * The whole hydration picture for one farm: which working crops a water source
- * reaches right now. Today the only source is the pipe network.
- *
- * ONE PLACE, called by every site that needs it (`snapshots`, the view
- * builder, the pipe-removal before-shot and `recomputeIrrigation`), so a crop's
+ * The whole hydration picture for one farm: which working crops a sprinkler
+ * waters right now. ONE PLACE, called by every site that needs it (`snapshots`,
+ * the view builder and the sprinkler place and pick-up), so a crop's
  * `isWatered` cannot disagree with itself depending on which action last
- * answered. A second water source is added here and nowhere else.
+ * answered.
  */
-function irrigationGridFor(
+function irrigatedUnitIdsOf(
   rows: readonly StoredStackAcresUnit[],
-  pipes: Parameters<typeof recalculatePipeConnections>[0]["tiles"],
+  sprinklers: readonly Sprinkler[],
   soil: SoilMap,
-): NetworkGrid {
-  return recalculatePipeConnections({ tiles: pipes, crops: irrigableCrops(rows, soil) });
+): ReadonlySet<string> {
+  return sprinkledUnitIds(sprinklers, sprinklableCrops(rows, soil));
 }
 
-/** Which of `rows` a water source reaches right now. Every readiness and
- *  dryness check on the server has to be given this, or a piped crop reads as
- *  dry: its `lastWateredAt` only moves on a layout change. */
+/** Which of `rows` a sprinkler waters right now. Every readiness and
+ *  dryness check on the server has to be given this, or a sprinkled crop reads
+ *  as dry: its `lastWateredAt` only moves when the layout changes. */
 async function irrigatedUnitIdsFor(
   profileId: string,
   rows: readonly StoredStackAcresUnit[],
 ): Promise<ReadonlySet<string>> {
-  const [pipes, purchasedSoil] = await Promise.all([
-    listStackAcresPipes(profileId),
+  const [sprinklers, purchasedSoil] = await Promise.all([
+    listStackAcresSprinklers(profileId),
     listStackAcresSoilTiles(profileId),
   ]);
-  return irrigationGridFor(rows, pipes, soilMapFor(purchasedSoil)).irrigatedUnitIds;
+  return irrigatedUnitIdsOf(rows, sprinklers, soilMapFor(purchasedSoil));
 }
 
 /**
@@ -1180,8 +1151,8 @@ async function view(profile: PlayerProfile, now: Date, placeholderRevision = 0):
   // batch is available this slot does nothing; `listDrones` must never be
   // called a second time here, or every live-Supabase view() pays for a
   // real, wasted extra round trip whose result nothing reads.
-  // Equipment is read on its own too: its table is newer than the batch RPC.
-  const [batch, stoneNodeRows, fallback, equipment, storedHand] = await Promise.all([
+  // Equipment and sprinklers are read on their own too: their tables are newer than the batch RPC.
+  const [batch, stoneNodeRows, fallback, equipment, storedHand, sprinklers] = await Promise.all([
     supabase ? readStackAcresBatch(profile.id, day) : Promise.resolve(null),
     readAllStoneNodes(now),
     supabase
@@ -1209,7 +1180,6 @@ async function view(profile: PlayerProfile, now: Date, placeholderRevision = 0):
           Promise.all(SECRET_ITEM_IDS.map((itemId) => readStackAcresSecretLedgerQty(profile.id, itemId))),
           readStackAcresGreenhouse(profile.id),
           readStackAcresCropFieldsUnlocked(profile.id),
-          listStackAcresPipes(profile.id),
           listStackAcresSoilTiles(profile.id),
           readStackAcresSeedStock(profile.id),
           // Nested Promise.all for the same reason SECRET_ITEM_IDS's own read
@@ -1235,6 +1205,7 @@ async function view(profile: PlayerProfile, now: Date, placeholderRevision = 0):
         ] as const),
     readStackAcresEquipment(profile.id),
     readStackAcresHiredHand(profile.id),
+    listStackAcresSprinklers(profile.id),
   ]);
 
   let rows: StoredStackAcresUnit[];
@@ -1254,7 +1225,6 @@ async function view(profile: PlayerProfile, now: Date, placeholderRevision = 0):
   let heldQtys: number[];
   let greenhouse: GreenhouseSite | null;
   let cropFieldsUnlocked: boolean;
-  let pipeRows: StoredPipe[];
   let soilTiles: StoredSoilTile[];
   let seedStock: SeedStock;
   let storedFriendships: StoredFriendshipRow[];
@@ -1292,7 +1262,6 @@ async function view(profile: PlayerProfile, now: Date, placeholderRevision = 0):
     heldQtys = SECRET_ITEM_IDS.map((itemId) => stackAcresSecretLedgerQtyFromBatchRows(secretLedgerRows, itemId));
     greenhouse = stackAcresGreenhouseFromBatchRow(batch.greenhouse);
     cropFieldsUnlocked = stackAcresCropFieldsUnlockedFromBatchRow(batch.crop_fields);
-    pipeRows = (batch.pipes as unknown as PipeDbRow[]).map(stackAcresPipeFromBatchRow);
     soilTiles = (batch.soil_tiles as unknown as SoilTileDbRow[]).map(stackAcresSoilTileFromBatchRow);
     seedStock = stackAcresSeedStockFromBatchRows(batch.seed_stock as { crop: string; quantity: number | string }[]);
     const friendshipRows = batch.friendship as {
@@ -1349,7 +1318,6 @@ async function view(profile: PlayerProfile, now: Date, placeholderRevision = 0):
       heldQtys,
       greenhouse,
       cropFieldsUnlocked,
-      pipeRows,
       soilTiles,
       seedStock,
       storedFriendships,
@@ -1371,7 +1339,7 @@ async function view(profile: PlayerProfile, now: Date, placeholderRevision = 0):
       StoredStackAcresUnit[], number, number, Partial<Record<StackAcresStock, number>>, SectorId[], number,
       string[], StackAcresToolTier, StoredWheatPlot[], StoredMachine[], StackAcresInventory, StoredContract | null,
       number, number, number[], GreenhouseSite | null, boolean,
-      StoredPipe[], StoredSoilTile[], SeedStock, StoredFriendshipRow[],
+      StoredSoilTile[], SeedStock, StoredFriendshipRow[],
       StoredVatManifest[], StackAcresCutter[], StoredStoryRow,
       StoredStackAcresEnergy | null,
       number,
@@ -1393,7 +1361,7 @@ async function view(profile: PlayerProfile, now: Date, placeholderRevision = 0):
     if (heldQtys[index] > 0) held[itemId] = heldQtys[index];
   });
 
-  const irrigationGrid = irrigationGridFor(rows, pipeRows, soilMapFor(soilTiles));
+  const irrigatedUnitIds = irrigatedUnitIdsOf(rows, sprinklers, soilMapFor(soilTiles));
   const friendship = {} as Record<NpcId, StackAcresFriendshipView>;
   FRIENDSHIP_NPCS.forEach((npc, index) => {
     friendship[npc] = friendshipView(npc, storedFriendships[index], now);
@@ -1402,7 +1370,7 @@ async function view(profile: PlayerProfile, now: Date, placeholderRevision = 0):
   const units = toStackAcresUnitSnapshots(
     rows,
     now,
-    irrigationGrid.irrigatedUnitIds,
+    irrigatedUnitIds,
     comfort,
     await herdAwayFor(profile.id, rows, now, fences, guardDogs),
   );
@@ -1460,7 +1428,7 @@ async function view(profile: PlayerProfile, now: Date, placeholderRevision = 0):
     secretDonations,
     greenhouse,
     cropFieldsUnlocked,
-    irrigation: [...irrigationGrid.nodes],
+    sprinklers,
     soilTiles: mergedSoilTiles(soilTiles),
     seedStock,
     friendship,
@@ -1798,7 +1766,7 @@ const VIEW_KEYS: ReadonlySet<string> = new Set(
     secretDonations: true,
     greenhouse: true,
     cropFieldsUnlocked: true,
-    irrigation: true,
+    sprinklers: true,
     soilTiles: true,
     seedStock: true,
     friendship: true,
@@ -2560,7 +2528,8 @@ export async function buyStackAcresCutter(
 }
 
 /**
- * Buys a machine from Ray, like the tractor (lib/stackacres/tractor.ts).
+ * Buys a better hoe at the Supply Store (lib/stackacres/hoes.ts). The Wide Hoe
+ * needs the Steel Hoe first.
  *
  * Rule 1: the Gold leaves first, and only then is the row written, guarded by
  * its primary key. A write that lands nothing (another tab bought it first) or
@@ -2572,12 +2541,18 @@ export async function buyStackAcresEquipment(
   kindInput: string,
   now = new Date(),
 ): Promise<StackAcresView & { boughtEquipment: StackAcresBuyableEquipment }> {
-  if (!isStackAcresBuyableEquipment(kindInput)) throw new StackAcresRequestError("Ray doesn't sell that.", 400);
+  if (!isStackAcresBuyableEquipment(kindInput)) throw new StackAcresRequestError("The store doesn't sell that.", 400);
   const kind = kindInput;
   const def = STACKACRES_EQUIPMENT_DEFS[kind];
   const profile = await ensureProfile(token);
-  if ((await readStackAcresEquipment(profile.id)).includes(kind)) {
+  const owned = await readStackAcresEquipment(profile.id);
+  if (owned.includes(kind)) {
     throw new StackAcresRequestError(`You already own the ${def.label}.`, 409, { round: await snapshots(profile.id, now) });
+  }
+  if (def.needs && !owned.includes(def.needs)) {
+    throw new StackAcresRequestError(`Get the ${STACKACRES_EQUIPMENT_DEFS[def.needs].label} first.`, 400, {
+      round: await snapshots(profile.id, now),
+    });
   }
 
   const paid = await debitGoldByProfile(profile.id, def.gold);
@@ -4390,6 +4365,9 @@ export async function placeStackAcresFencePiece(
   const beds = await listStackAcresSoilTiles(profile.id);
   if (beds.some((bed) => bed.tx === sx && bed.ty === sy)) {
     throw new StackAcresRequestError("There's a bed there.", 409, { round: await snapshots(profile.id, now) });
+  }
+  if ((await listStackAcresSprinklers(profile.id)).some((sprinkler) => sprinkler.tx === sx && sprinkler.ty === sy)) {
+    throw new StackAcresRequestError("There's a sprinkler there.", 409, { round: await snapshots(profile.id, now) });
   }
   const outcome = await placeFenceRow(profile.id, tx, ty);
   if (outcome === "short") throw new StackAcresRequestError(FENCE_NEEDS_WOOD, 400, { round: await snapshots(profile.id, now) });
@@ -7095,42 +7073,80 @@ export async function sellStackAcresItem(
 }
 
 /* ------------------------------------------------------------------ */
-/* Irrigation pipe network                                             */
+/* Sprinklers                                                          */
 /* ------------------------------------------------------------------ */
 
 /**
- * Recomputes the network after a layout change, writes the derived
- * framing/hydration back, and keeps `last_watered_at` honest for the crops
- * it touches.
- *
- * The stamp rolls `last_watered_at` forward with ZERO excluded time --
- * `ready_at` is passed through unchanged. Irrigation cost the crop no
- * growing time (`isStackAcresUnitDry` returns false for an irrigated crop,
- * so it never froze), so moving `ready_at` would be charging for time that
- * was not lost. What the stamp buys is that pulling the pipe later starts
- * the drought from that moment rather than retroactively from whenever the
- * soil first ran dry. `alsoStamp` carries the crops that a just-removed
- * tile had been watering, so they get the same fresh start.
- *
- * A lost version race on a stamp is harmless: the next layout change, or a
- * manual Water, settles it.
+ * Stamps the crops a sprinkler layout waters, after it changes, so pulling a
+ * sprinkler later starts the drought from that moment rather than
+ * retroactively. `alsoStamp` carries the crops a just-picked-up sprinkler had
+ * been watering, so they get the same fresh start. `ready_at` does not move:
+ * the water cost the crop no growing time. A lost version race is harmless:
+ * the next layout change, or a manual Water, settles it.
  */
 async function recomputeIrrigation(
   profileId: string,
   now: Date,
   alsoStamp: ReadonlySet<string> = new Set<string>(),
-): Promise<NetworkGrid> {
-  const [rows, pipes, purchasedSoil] = await Promise.all([
+): Promise<void> {
+  const [rows, sprinklers, purchasedSoil] = await Promise.all([
     listStackAcresUnits(profileId),
-    listStackAcresPipes(profileId),
+    listStackAcresSprinklers(profileId),
     listStackAcresSoilTiles(profileId),
   ]);
-  const grid = irrigationGridFor(rows, pipes, soilMapFor(purchasedSoil));
-  await syncStackAcresPipeNetwork(profileId, grid);
+  const covered = irrigatedUnitIdsOf(rows, sprinklers, soilMapFor(purchasedSoil));
+  await stampIrrigatedCrops(rows, new Set<string>([...covered, ...alsoStamp]), now);
+}
 
-  await stampIrrigatedCrops(rows, new Set<string>([...grid.irrigatedUnitIds, ...alsoStamp]), now);
+/**
+ * Puts one sprinkler up on a soil square (lib/stackacres/sprinklers.ts).
+ *
+ * Open grass only, and never on a bed, a fence piece or another sprinkler.
+ * The Wood and Stone leave in the same transaction the sprinkler goes up in
+ * (`place_homestead_sprinkler`), so there is nothing to refund. No Gold moves.
+ */
+export async function placeStackAcresSprinklerPiece(
+  token: string,
+  input: { tx: number; ty: number; kind: string },
+  now = new Date(),
+): Promise<StackAcresView> {
+  if (!isSprinklerKind(input.kind)) throw new StackAcresRequestError("That isn't a sprinkler.", 400);
+  const kind = input.kind;
+  const profile = await ensureProfile(token);
+  const tx = Math.trunc(input.tx);
+  const ty = Math.trunc(input.ty);
+  if (!isSprinklerSoilTile(tx, ty)) throw new StackAcresRequestError(SPRINKLER_NOT_HERE, 400);
+  const { mx, my } = soilToMapTile(tx, ty);
+  await requireOwnedGround(profile.id, [{ mx, my }], now);
+  const [beds, fences] = await Promise.all([listStackAcresSoilTiles(profile.id), listStackAcresFences(profile.id)]);
+  const memoryTaken =
+    beds.some((bed) => bed.tx === tx && bed.ty === ty) || fences.some((piece) => piece.tx === mx && piece.ty === my);
+  const outcome = await placeSprinklerRow(profile.id, tx, ty, kind, memoryTaken);
+  if (outcome === "short") throw new StackAcresRequestError(sprinklerNeeds(kind), 400, { round: await snapshots(profile.id, now) });
+  if (outcome === "full") throw new StackAcresRequestError(SPRINKLER_FULL, 409, { round: await snapshots(profile.id, now) });
+  if (outcome === "taken") throw new StackAcresRequestError("Something is already there.", 409, { round: await snapshots(profile.id, now) });
+  await recomputeIrrigation(profile.id, now);
+  return view(profile, now);
+}
 
-  return grid;
+/** Picks one sprinkler up and gives its Wood and Stone back, in one transaction (`remove_homestead_sprinkler`). */
+export async function removeStackAcresSprinklerPiece(
+  token: string,
+  input: { tx: number; ty: number },
+  now = new Date(),
+): Promise<StackAcresView> {
+  const profile = await ensureProfile(token);
+  const tx = Math.trunc(input.tx);
+  const ty = Math.trunc(input.ty);
+  // What it was watering, read before it goes, so those crops get a fresh start.
+  const [rows, before, purchasedSoil] = await Promise.all([
+    listStackAcresUnits(profile.id),
+    listStackAcresSprinklers(profile.id),
+    listStackAcresSoilTiles(profile.id),
+  ]);
+  const wasWatering = irrigatedUnitIdsOf(rows, before, soilMapFor(purchasedSoil));
+  if (await removeSprinklerRow(profile.id, tx, ty)) await recomputeIrrigation(profile.id, now, wasWatering);
+  return view(profile, now);
 }
 
 /**
@@ -7172,8 +7188,9 @@ export async function placeStackAcresSoilTile(
 }
 
 /**
- * The tractor's hoe: a straight row of 2 to 12 new beds in one request
- * (lib/stackacres/tractor.ts). Only a farm that owns a tractor may send one.
+ * A better hoe's row: a straight line of 2 to 5 new beds in one request
+ * (lib/stackacres/hoes.ts). The row can be no longer than the best hoe the farm
+ * owns reaches, and a farm with none may not send one.
  * Each bed goes through exactly what a single bed does, so the rules and the
  * cost per bed (nothing) are the same. A bed refused on its own (a road, a bed
  * already there) is skipped and the rest are still dug; the row is refused
@@ -7185,11 +7202,11 @@ export async function placeStackAcresSoilRow(
   now = new Date(),
 ): Promise<StackAcresView> {
   const tiles = input.tiles.map((tile) => ({ tx: Math.trunc(tile.tx), ty: Math.trunc(tile.ty) }));
-  if (!isStraightRow(tiles)) throw new StackAcresRequestError(TRACTOR_ROW_NOT_STRAIGHT, 400);
+  if (!isStraightRow(tiles)) throw new StackAcresRequestError(HOE_ROW_NOT_STRAIGHT, 400);
   const profile = await ensureProfile(token);
-  if (!(await readStackAcresEquipment(profile.id)).includes("tractor")) {
-    throw new StackAcresRequestError(TRACTOR_NEEDED, 403);
-  }
+  const reach = hoeRowLength(await readStackAcresEquipment(profile.id));
+  if (reach < 2) throw new StackAcresRequestError(HOE_NEEDED, 403);
+  if (tiles.length > reach) throw new StackAcresRequestError(HOE_ROW_TOO_LONG, 403);
 
   let dug = 0;
   let inMeadow = false;
@@ -7227,6 +7244,9 @@ async function breakGround(profileId: string, tx: number, ty: number, now: Date)
   }
   if (await fencedSoilTile(profileId, tx, ty)) {
     throw new StackAcresRequestError(FENCE_IN_THE_WAY, 409, { round: await snapshots(profileId, now) });
+  }
+  if ((await listStackAcresSprinklers(profileId)).some((sprinkler) => sprinkler.tx === tx && sprinkler.ty === ty)) {
+    throw new StackAcresRequestError("A sprinkler is in the way.", 409, { round: await snapshots(profileId, now) });
   }
   await requireOwnedGround(profileId, [soilToMapTile(tx, ty)], now);
   if (await greenhouseInTheWay(profileId, [soilToMapTile(tx, ty)])) {
@@ -7290,7 +7310,12 @@ export async function moveStackAcresSoilTileGroup(
   // ground itself, which is what records the flag in the first place.
   const purchased = await listStackAcresSoilTiles(profile.id);
   const soil = soilMapFor(purchased);
-  const plan = planSoilGroupRelocation(soil, tx, ty, toTx, toTy, isHoeableSoilTile);
+  // A sprinkler's square is not open ground for a bed.
+  const sprinklerSquares = new Set((await listStackAcresSprinklers(profile.id)).map((sprinkler) => `${sprinkler.tx},${sprinkler.ty}`));
+  const plan = planSoilGroupRelocation(
+    soil, tx, ty, toTx, toTy,
+    (x, y) => isHoeableSoilTile(x, y) && !sprinklerSquares.has(`${x},${y}`),
+  );
 
   if (plan.kind === "empty") {
     throw new StackAcresRequestError("There is no bed there to move.", 400);

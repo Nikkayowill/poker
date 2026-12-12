@@ -55,6 +55,8 @@ export interface StackAcresFriendshipDialogueProps {
         grantedKeepsake: KeepsakeId | null;
       };
   busy: boolean;
+  /** Ray only: hiring and letting go of the hand. Absent when there is nothing to offer. */
+  hand?: { hired: boolean; name: string; wage: number; busy: boolean; onHire: () => void; onDismiss: () => void };
   onGift: (item: MachineItemId) => void;
   onGreet: () => void;
   onClose: () => void;
@@ -76,6 +78,7 @@ export function StackAcresFriendshipDialogue({
   friendship,
   result,
   busy,
+  hand,
   onGift,
   onGreet,
   onClose,
@@ -153,6 +156,19 @@ export function StackAcresFriendshipDialogue({
                   })}
                 </ul>
               </>
+            )}
+            {hand && (
+              <div className="sa-gift-dialogue-actions" data-testid="sa-hire-hand">
+                {hand.hired ? (
+                  <button type="button" className="sa-gift-dialogue-no" disabled={hand.busy} onClick={hand.onDismiss}>
+                    Let {hand.name} go
+                  </button>
+                ) : (
+                  <button type="button" className="sa-gift-dialogue-greet" disabled={hand.busy} onClick={hand.onHire}>
+                    Hire a hand ({hand.wage} Gold a day)
+                  </button>
+                )}
+              </div>
             )}
             <div className="sa-gift-dialogue-actions">
               <button type="button" className="sa-gift-dialogue-no" onClick={onClose}>

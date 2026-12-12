@@ -1,8 +1,11 @@
 # StackAcres sprinklers: design
 
-Status: proposal, 2026-09-21. Nothing here is built. Prices are placeholders; the economy pass
-(progression architecture, phase 6) sets the real ones. Kayo's call on the open questions at the
-bottom.
+Status: built 2026-12-12, in a smaller form than this proposal. What shipped: two kinds (wooden
+plus, stone 3x3), built straight from Wood and Stone on the spot and returned in full when picked
+up, so there is no stock table, no craft machine and no Gold buy. They go on open grass through a
+Sprinkler slot on the tool belt (press the slot again to change kind). The irrigation pipes are
+gone. Still open: a coverage preview while placing, a spray animation, a third tier, and a Gold
+route. The text below is the original proposal.
 
 Kayo's direction: the enriched and hydro soil bags go away (done, see below) and the irrigation
 pipe network is replaced by sprinklers.

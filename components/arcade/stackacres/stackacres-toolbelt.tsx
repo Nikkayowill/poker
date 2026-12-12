@@ -3,6 +3,7 @@
 import clsx from "clsx";
 import { BELT_TOOLS, BELT_TOOL_DEFS, WATER_TOOLS, type BeltTool } from "@/lib/stackacres/toolbelt";
 import type { StackAcresCrop } from "@/lib/stackacres/catalogue";
+import { SPRINKLER_DEFS, type SprinklerKind } from "@/lib/stackacres/sprinklers";
 import type { PainterName } from "./stackacres-art";
 import { StackAcresIcon } from "./stackacres-icon";
 import { StackAcresPixelIcon, type PixelIconName } from "./stackacres-pixel-icon";
@@ -13,6 +14,7 @@ const SLOT_ICON: Readonly<Record<(typeof BELT_TOOLS)[number], PixelIconName>> = 
   can: "can",
   seeds: "pouch",
   fence: "fence",
+  sprinkler: "sprinkler",
 };
 
 /**
@@ -45,6 +47,9 @@ export interface StackAcresToolbeltProps {
   /** Water left in the can. */
   water: number;
   onOpenSeeds: () => void;
+  /** Which sprinkler the slot puts up, and a second press on it changes that. */
+  sprinklerKind: SprinklerKind;
+  onCycleSprinkler: () => void;
   /** He is standing by the dock, so the rod and bait slots show. */
   nearWater: boolean;
   /** Radish bait goes on the hook for each cast. */
@@ -52,9 +57,6 @@ export interface StackAcresToolbeltProps {
   /** Radishes held, which is what the bait is. */
   baitHeld: number;
   onToggleBait: () => void;
-  /** He is up on the tractor, so the belt shows a key to climb down. */
-  driving?: boolean;
-  onGetOff?: () => void;
 }
 
 export function StackAcresToolbelt({
@@ -65,12 +67,12 @@ export function StackAcresToolbelt({
   seedsHeld,
   water,
   onOpenSeeds,
+  sprinklerKind,
+  onCycleSprinkler,
   nearWater,
   baitOn,
   baitHeld,
   onToggleBait,
-  driving = false,
-  onGetOff,
 }: StackAcresToolbeltProps) {
   return (
     <div className="sa-toolbelt" data-tour="sa-tool-belt" role="radiogroup" aria-label="Tool belt">
@@ -82,7 +84,8 @@ export function StackAcresToolbelt({
         // sows once one is picked.
         const cropIcon = pouch && seedIcon ? seedIcon : null;
         const count = pouch ? (seed ? seedsHeld : null) : tool === "can" ? water : null;
-        const label = pouch && seed ? `Seed pouch: ${seed.replace(/_/g, " ")}` : def.label;
+        const sprinkler = tool === "sprinkler";
+        const label = pouch && seed ? `Seed pouch: ${seed.replace(/_/g, " ")}` : sprinkler ? SPRINKLER_DEFS[sprinklerKind].label : def.label;
         return (
           <button
             key={tool}
@@ -98,6 +101,10 @@ export function StackAcresToolbelt({
                 onOpenSeeds();
                 return;
               }
+              if (sprinkler && isHeld) {
+                onCycleSprinkler();
+                return;
+              }
               onPick(tool);
               if (pouch && !seed) onOpenSeeds();
             }}
@@ -107,17 +114,6 @@ export function StackAcresToolbelt({
           </button>
         );
       })}
-      {driving && (
-        <button
-          type="button"
-          className="sa-belt-slot sa-belt-getoff"
-          aria-label="Get off the tractor"
-          title="Climb down off the tractor."
-          onClick={onGetOff}
-        >
-          Get off
-        </button>
-      )}
       {nearWater && (
         <>
           {WATER_TOOLS.map((tool) => (

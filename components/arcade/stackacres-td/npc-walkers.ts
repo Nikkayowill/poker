@@ -1,5 +1,6 @@
 import Phaser from "phaser";
 import type { Grid, Point } from "@/lib/stackacres-td/movement";
+import type { Fisher } from "./angler-rig";
 import { Mind, NOTICE_REACH, GREET_REACH, pickChat, facingToward, type Other } from "@/lib/stackacres-td/npc-mind";
 import { composeChat, talkers, type Chat, type Topic } from "@/lib/stackacres-td/npc-talk";
 import { TownTalk, type Ask, type Moment, type Nearby } from "@/lib/stackacres-td/town-talk";
@@ -126,7 +127,7 @@ export class NpcWalkers {
   private lastDay = 0;
   private lastHour = 12;
   /** Who was fishing on the map on the last frame, and which way they face: the scene hangs a line on each. */
-  private fishing: { name: string; x: number; y: number; facing: Dir }[] = [];
+  private fishing: Fisher[] = [];
   /** Who was on the map and where on the last frame, for who is about when someone is asked for news. */
   private lastShown: { name: string; x: number; y: number; doing: string }[] = [];
 
@@ -185,7 +186,7 @@ export class NpcWalkers {
   ) {}
 
   /** The people fishing on this map right now. */
-  anglers(): readonly { name: string; x: number; y: number; facing: Dir }[] {
+  anglers(): readonly Fisher[] {
     return this.fishing;
   }
 
@@ -354,7 +355,7 @@ export class NpcWalkers {
     }
 
     const shown: { name: string; x: number; y: number; mind: Mind; doing: string }[] = [];
-    const fishing: { name: string; x: number; y: number; facing: Dir }[] = [];
+    const fishing: Fisher[] = [];
     for (const name of this.names()) {
       const node = nodes.get(name);
       if (!node) continue;
@@ -413,8 +414,14 @@ export class NpcWalkers {
       }
       this.place(node, look.x, look.y);
       shown.push({ name, x: look.x, y: look.y, mind, doing: look.anim });
-      if (look.anim === "fish") fishing.push({ name, x: look.x, y: look.y, facing: look.facing });
       if (look.says) say(name, look.says);
+      // Someone fishing sideways to the water is animated by the angler rig (their casts, bites and catches),
+      // not by the looped chore here.
+      if (look.anim === "fish" && (look.facing === "left" || look.facing === "right")) {
+        fishing.push({ name, x: look.x, y: look.y, facing: look.facing, sprite: node.sprite });
+        this.keys.delete(name);
+        continue;
+      }
 
       const key = `${look.anim}_${look.facing}`;
       const timeScale = look.anim === "walk" ? look.walkSpeed / WALK_TIMED_FOR : look.animRate;

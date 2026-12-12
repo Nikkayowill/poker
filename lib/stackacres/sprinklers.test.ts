@@ -10,16 +10,17 @@ import {
 } from "./sprinklers";
 
 describe("sprinkler coverage", () => {
-  it("a wooden sprinkler waters the four squares touching it", () => {
+  it("a wooden sprinkler waters all eight squares round it", () => {
     const squares = sprinklerCoverage({ tx: 5, ty: 5, kind: "wooden" });
-    expect(squares).toHaveLength(4);
-    expect(squares).toEqual(expect.arrayContaining([{ tx: 5, ty: 4 }, { tx: 6, ty: 5 }, { tx: 5, ty: 6 }, { tx: 4, ty: 5 }]));
+    expect(squares).toHaveLength(8);
+    expect(squares).toEqual(expect.arrayContaining([{ tx: 5, ty: 4 }, { tx: 6, ty: 5 }, { tx: 5, ty: 6 }, { tx: 4, ty: 5 }, { tx: 6, ty: 6 }, { tx: 4, ty: 4 }]));
   });
 
-  it("a stone sprinkler waters the eight squares round it", () => {
+  it("a stone sprinkler waters the whole five by five round it", () => {
     const squares = sprinklerCoverage({ tx: 0, ty: 0, kind: "stone" });
-    expect(squares).toHaveLength(8);
-    expect(squares.some((s) => s.tx === 1 && s.ty === 1)).toBe(true);
+    expect(squares).toHaveLength(24);
+    expect(squares.some((s) => s.tx === 2 && s.ty === -2)).toBe(true);
+    expect(squares.some((s) => s.tx === 3 || s.ty === 3)).toBe(false);
   });
 
   it("never waters the square it stands on", () => {
@@ -32,6 +33,7 @@ describe("sprinkler coverage", () => {
     const squares = sprinklerWateredSquares([{ tx: -3, ty: -3, kind: "wooden" }]);
     expect(squares.has("-4,-3")).toBe(true);
     expect(squares.has("-3,-2")).toBe(true);
+    expect(squares.has("-4,-4")).toBe(true);
   });
 
   it("waters a crop on a covered bed and leaves the rest dry", () => {
@@ -40,10 +42,11 @@ describe("sprinkler coverage", () => {
       [
         { unitId: "near", tx: 11, ty: 10 },
         { unitId: "diagonal", tx: 11, ty: 11 },
+        { unitId: "two-away", tx: 12, ty: 10 },
         { unitId: "far", tx: 20, ty: 20 },
       ],
     );
-    expect([...ids]).toEqual(["near"]);
+    expect([...ids]).toEqual(["near", "diagonal"]);
   });
 
   it("two sprinklers together cover both patterns", () => {
@@ -60,11 +63,10 @@ describe("sprinkler coverage", () => {
     expect(ids.size).toBe(2);
   });
 
-  it("a plus pattern tiles the plane: one sprinkler in five squares waters every other square", () => {
-    // Sprinklers at (x, y) where (x + 2y) % 5 === 0 leave no square dry.
+  it("wooden sprinklers three squares apart leave no square dry", () => {
     const sprinklers = [];
     for (let x = -10; x <= 10; x++) {
-      for (let y = -10; y <= 10; y++) if ((((x + 2 * y) % 5) + 5) % 5 === 0) sprinklers.push({ tx: x, ty: y, kind: "wooden" as const });
+      for (let y = -10; y <= 10; y++) if (((x % 3) + 3) % 3 === 1 && ((y % 3) + 3) % 3 === 1) sprinklers.push({ tx: x, ty: y, kind: "wooden" as const });
     }
     const watered = sprinklerWateredSquares(sprinklers);
     const standing = new Set(sprinklers.map((s) => `${s.tx},${s.ty}`));

@@ -1,5 +1,9 @@
 import "server-only";
-import { randomBytes } from "crypto";
+import { randomInt } from "crypto";
+
+// 47 bits: the largest span randomInt takes is just under 2^48, and a double
+// holds 47 bits with room to spare, so every value is exact and equally likely.
+const RESOLUTION = 2 ** 47;
 
 /**
  * A drop-in for Math.random() that cannot be predicted from earlier results.
@@ -8,9 +12,5 @@ import { randomBytes } from "crypto";
  * roll decides something a player gains from: catches, crits, finds, contracts.
  */
 export function secureRandom(): number {
-  // 53 random bits, the same resolution as a double between 0 and 1.
-  const bytes = randomBytes(7);
-  const high = bytes.readUIntBE(0, 3) & 0x1fffff;
-  const low = bytes.readUIntBE(3, 4);
-  return (high * 2 ** 32 + low) / 2 ** 53;
+  return randomInt(0, RESOLUTION) / RESOLUTION;
 }

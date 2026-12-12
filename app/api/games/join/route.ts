@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import { displayNameSchema } from "@/lib/profile/display-name";
 import { claimSeat, toSnapshot } from "@/lib/game/engine";
 import { findGameByRoomCode, getStoredGame, persistenceMode, persistSeatClaim } from "@/lib/server/game-store";
 import { creditGold, spendGold } from "@/lib/server/profile-store";
@@ -17,7 +18,7 @@ const bodySchema = z.object({
     .trim()
     .toUpperCase()
     .regex(/^[A-Z0-9]{6}$/, "Room codes are 6 characters."),
-  name: z.string().trim().min(1).max(18).optional(),
+  name: displayNameSchema.optional(),
   buyIn: z.number().int().positive().optional(),
 });
 

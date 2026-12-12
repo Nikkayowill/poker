@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import { displayNameSchema } from "@/lib/profile/display-name";
 import { createGame, toSnapshot } from "@/lib/game/engine";
 import { CHEAPEST_TIER, STAKES_TIERS, type StakesTier } from "@/lib/game/tiers";
 import { createStoredGame, persistenceMode } from "@/lib/server/game-store";
@@ -13,7 +14,7 @@ import { publicErrorMessage } from "@/lib/server/public-error";
 export const runtime = "nodejs";
 
 const bodySchema = z.object({
-  name: z.string().trim().min(1).max(18).optional(),
+  name: displayNameSchema.optional(),
   isPrivate: z.boolean().optional(),
   tier: z.enum(STAKES_TIERS).optional(),
   buyIn: z.number().int().positive().optional(),

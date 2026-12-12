@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import type Stripe from "stripe";
 import {
   enforceGoldBillingRestriction,
+  goldSessionIdForPaymentIntent,
   isTestPurchaseAllowed,
   stripeClient,
   stripeTestClient,
@@ -11,11 +12,45 @@ import {
   verifiedSupportSession,
   type StripeMode,
 } from "@/lib/server/stripe";
-import { fulfillStripePayment, restoreStackAcresPurchase, revokeStackAcresPurchase, syncSubscriptionState } from "@/lib/server/stripe-store";
+import {
+  fulfillStripePayment,
+  restoreStackAcresPurchase,
+  restoreStripeGoldPayment,
+  reverseStripeGoldPayment,
+  revokeStackAcresPurchase,
+  syncSubscriptionState,
+} from "@/lib/server/stripe-store";
 import { disputeCloseRestoresAccess, settleStackAcresSession } from "@/lib/server/stripe-stackacres";
 import { enforceRateLimit } from "@/lib/server/rate-limit";
 
 export const runtime = "nodejs";
+
+/**
+ * A refunded or disputed Gold purchase takes its Gold back. Live payments only:
+ * a test payment credits a separate test balance and is never reversed here.
+ * A payment that was not a Gold purchase, or was already reversed, does nothing.
+ */
+async function takeBackGold(
+  stripe: Stripe,
+  mode: StripeMode,
+  paymentIntentId: string,
+  status: "refunded" | "disputed",
+): Promise<void> {
+  if (mode !== "live") return;
+  const sessionId = await goldSessionIdForPaymentIntent(stripe, paymentIntentId);
+  if (!sessionId) return;
+  const taken = await reverseStripeGoldPayment(sessionId, status);
+  if (taken !== null) console.info("stripe.gold_reversed", { sessionId, status, taken });
+}
+
+/** A dispute the seller won gives back the Gold the dispute took. */
+async function giveBackGold(stripe: Stripe, mode: StripeMode, paymentIntentId: string): Promise<void> {
+  if (mode !== "live") return;
+  const sessionId = await goldSessionIdForPaymentIntent(stripe, paymentIntentId);
+  if (!sessionId) return;
+  const returned = await restoreStripeGoldPayment(sessionId);
+  if (returned !== null) console.info("stripe.gold_restored", { sessionId, returned });
+}
 
 /**
  * One endpoint for every payment shape (Gold purchases, one-time support,
@@ -85,6 +120,7 @@ export async function POST(request: NextRequest) {
   // redeliveries can arrive out of order, and syncSubscriptionState's
   // recency guard compares against this, never Date.now().
   const eventCreatedAt = new Date(event.created * 1000);
+  const eventType = event.type;
 
   try {
     switch (event.type) {
@@ -163,6 +199,7 @@ export async function POST(request: NextRequest) {
         const charge = event.data.object as Stripe.Charge;
         if (charge.refunded && typeof charge.payment_intent === "string") {
           await revokeStackAcresPurchase(charge.payment_intent, "refunded");
+          await takeBackGold(stripe, mode, charge.payment_intent, "refunded");
         }
         return ack();
       }
@@ -170,6 +207,7 @@ export async function POST(request: NextRequest) {
         const dispute = event.data.object as Stripe.Dispute;
         if (typeof dispute.payment_intent === "string") {
           await revokeStackAcresPurchase(dispute.payment_intent, "disputed");
+          await takeBackGold(stripe, mode, dispute.payment_intent, "disputed");
         }
         return ack();
       }
@@ -177,6 +215,7 @@ export async function POST(request: NextRequest) {
         const dispute = event.data.object as Stripe.Dispute;
         if (disputeCloseRestoresAccess(dispute.status) && typeof dispute.payment_intent === "string") {
           await restoreStackAcresPurchase(dispute.payment_intent);
+          await giveBackGold(stripe, mode, dispute.payment_intent);
         }
         return ack();
       }
@@ -184,7 +223,8 @@ export async function POST(request: NextRequest) {
         return ack();
     }
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Invalid Stripe webhook.";
-    return NextResponse.json({ error: message }, { status: 400 });
+    // Stripe retries on any non-2xx. The real reason goes to the logs, not the response.
+    console.error("stripe.webhook_failed", { type: eventType, error });
+    return NextResponse.json({ error: "Could not process this Stripe event." }, { status: 400 });
   }
 }

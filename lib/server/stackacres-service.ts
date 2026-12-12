@@ -3,6 +3,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash, randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { adminClient } from "./supabase-admin";
+import { secureRandom } from "@/lib/secure-random";
 import {
   STACKACRES_CATALOGUE,
   STACKACRES_CROPS,
@@ -4177,7 +4178,7 @@ export async function catchStackAcresFish(
       });
     }
   }
-  const species: FishSpecies = pickCaughtFish(Math.random, bait, castTier(cast));
+  const species: FishSpecies = pickCaughtFish(secureRandom, bait, castTier(cast));
   try {
     await adjustStackAcresInventory(profile.id, species, 1);
   } catch (error) {
@@ -5404,7 +5405,7 @@ export async function tapStackAcresSecretZone(
   // A marked attempt is a spot searched, found or not -- what Miles asks for.
   await recordStoryEvents(profile.id, [{ kind: "secret-zone-tapped", zoneId }], now);
 
-  const found = rollSecretDiscovery(zone, Math.random);
+  const found = rollSecretDiscovery(zone, secureRandom);
   let discovery: SecretItemId | null = null;
   if (found) {
     const credited = await adjustStackAcresSecretLedger(profile.id, found, 1);
@@ -5643,7 +5644,7 @@ export async function tradeStackAcresSecretItemToRay(
  * after a guarded write has confirmed a settlement actually happened.
  */
 function rollMuck(stock: StackAcresStock): number | null {
-  return Math.random() < STACKACRES_MUCK_CHANCE ? STACKACRES_CATALOGUE[stock].muckFee : null;
+  return secureRandom() < STACKACRES_MUCK_CHANCE ? STACKACRES_CATALOGUE[stock].muckFee : null;
 }
 
 /** What one harvest brought in, as the client renders the toast. */
@@ -5847,7 +5848,7 @@ export async function harvestStackAcres(
   // reachable from a read can be re-rolled by pulling to refresh. Rolled at
   // `critChance`, not the tool's own base chance, so a claimed dice boost
   // actually applies.
-  const critical = rollHarvestCrit(tool, Math.random, critChance);
+  const critical = rollHarvestCrit(tool, secureRandom, critChance);
 
   // Step 4. Re-tally against what actually settled.
   const actual: HarvestSettlement =
@@ -6681,7 +6682,7 @@ export async function requestStackAcresContract(
   // not a bad draw -- it is a permanent block on every future one. See
   // lib/stackacres/contracts.ts's header.
   const producible = await contractableFor(profile.id);
-  const def = drawContract(producible, Math.random);
+  const def = drawContract(producible, secureRandom);
   if (!def) {
     throw new StackAcresRequestError(
       "The town has nothing to ask for yet. Place a machine first.",
@@ -6749,7 +6750,7 @@ export async function passStackAcresContract(
   // anything simply ends up with an empty board, exactly as it would after
   // filling one.
   const producible = await contractableFor(profile.id);
-  const def = drawContract(producible, Math.random);
+  const def = drawContract(producible, secureRandom);
   if (def) await createStackAcresContract(profile.id, def);
 
   return view(profile, now);

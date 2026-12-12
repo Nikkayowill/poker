@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import { displayNameSchema } from "@/lib/profile/display-name";
 import { ensureProfile, updateProfile } from "@/lib/server/profile-store";
 import { persistenceMode } from "@/lib/server/game-store";
 import { enforceRateLimit } from "@/lib/server/rate-limit";
@@ -13,7 +14,7 @@ import { publicErrorMessage } from "@/lib/server/public-error";
 export const runtime = "nodejs";
 
 const updateSchema = z.object({
-  displayName: z.string().trim().min(1).max(18),
+  displayName: displayNameSchema,
   avatarPreset: z.enum([
     "ace",
     "crown",

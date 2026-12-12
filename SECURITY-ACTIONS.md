@@ -105,9 +105,27 @@ has already been billed. Only these dashboard settings put a ceiling on spend.
   `dangerouslySetInnerHTML`, and `script-src-attr 'none'` blocks inline event
   handlers like `onerror=`. Scanners will keep flagging this.
 
-- [ ] **Accept or remove the rewarded-ad supply-chain risk.** Production CSP
-  still permits inline scripts and wildcard Adsterra script/connect origins.
-  The iframe sandbox limits impact, but a third-party ad compromise remains a
-  real risk. Either approve that tradeoff in writing and review the vendor
-  periodically, or remove the ad integration before tightening CSP to nonces
-  and fixed origins.
+- [x] **Rewarded-ad supply-chain risk (closed 2026-12-11).** The ad integration
+  is gone from the code and the CSP names no ad origins. Nothing to approve.
+
+## 2026-12-11 audit follow-ups
+
+Code-side fixes from this audit are on `fix/security-audit-hardening`. These
+need the owner:
+
+- [ ] **Rotate `ADMIN_SECRET`.** The copy in a local `.env.local` was 12
+  characters. Use `openssl rand -hex 32` in Vercel, redeploy, sign in again.
+- [ ] **Use restricted Stripe keys locally.** `.env.local` held a live secret
+  key, the webhook secret and Supabase and Vercel tokens. Keep live keys out of
+  local files, delete the unused OpenAI, OpenRouter and Groq keys, and rotate
+  anything that has left the machine.
+- [ ] **Confirm in Vercel Production:** `SESSION_SECRET`, `CRON_SECRET`, and the
+  two Upstash variables are set. Without `SESSION_SECRET` any made-up UUID
+  cookie is accepted; without Upstash the rate limits are per instance.
+- [ ] **Supabase Auth (free on every plan):** turn on email confirmation and
+  CAPTCHA protection so sign-ups can't skip the Turnstile widget.
+- [ ] **Stripe webhook events:** the live endpoint must include
+  `charge.refunded`, `charge.dispute.created` and `charge.dispute.closed`. Gold
+  purchases are now taken back on a refund or lost dispute, not just StackAcres.
+- [ ] **Read `admin_audit_log` now and then.** Every admin action and sign-in
+  attempt lands there. The app can add rows but not change or delete them.

@@ -7,6 +7,7 @@ import {
   isAdminAuthorized,
   isAdminSecretValid,
 } from "@/lib/server/admin-auth";
+import { recordAdminAction } from "@/lib/server/admin-audit";
 import { enforceRateLimit } from "@/lib/server/rate-limit";
 
 export const runtime = "nodejs";
@@ -30,9 +31,11 @@ export async function POST(request: NextRequest) {
   if (limited) return limited;
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success || !isAdminSecretValid(parsed.data.secret)) {
+    await recordAdminAction(request, "admin.login_failed");
     return NextResponse.json({ error: "Invalid admin key." }, { status: 401 });
   }
 
+  await recordAdminAction(request, "admin.login");
   const response = NextResponse.json({ authenticated: true });
   response.cookies.set({
     name: ADMIN_SESSION_COOKIE,

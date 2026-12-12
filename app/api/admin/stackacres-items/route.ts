@@ -4,6 +4,8 @@ import { MACHINE_RAW_ITEMS } from "@/lib/stackacres/machine-items";
 import { adjustStackAcresInventory } from "@/lib/server/stackacres-store";
 import { enforceRateLimit } from "@/lib/server/rate-limit";
 import { isAdminAuthorized } from "@/lib/server/admin-auth";
+import { recordAdminAction } from "@/lib/server/admin-audit";
+import { publicErrorMessage } from "@/lib/server/public-error";
 
 export const runtime = "nodejs";
 
@@ -29,9 +31,10 @@ export async function POST(request: NextRequest) {
     const { profileId, item, delta } = parsed.data;
     const quantity = await adjustStackAcresInventory(profileId, item, delta);
     if (quantity === null) return NextResponse.json({ error: `Not that much ${item} to take.` }, { status: 400 });
+    await recordAdminAction(request, "stackacres.items", profileId, { item, delta });
     return NextResponse.json({ item, quantity });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Could not adjust that item.";
+    const message = publicErrorMessage(error, "Could not adjust that item.");
     return NextResponse.json({ error: message }, { status: 400 });
   }
 }

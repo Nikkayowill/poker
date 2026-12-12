@@ -3,6 +3,8 @@ import { z } from "zod";
 import { deleteProfiles } from "@/lib/server/profile-store";
 import { enforceRateLimit } from "@/lib/server/rate-limit";
 import { isAdminAuthorized } from "@/lib/server/admin-auth";
+import { recordAdminAction } from "@/lib/server/admin-audit";
+import { publicErrorMessage } from "@/lib/server/public-error";
 
 export const runtime = "nodejs";
 
@@ -29,6 +31,12 @@ export async function POST(request: NextRequest) {
       ...(parsed.data.profileId ? [parsed.data.profileId] : []),
     ];
     const deletedIds = await deleteProfiles(profileIds);
+    await recordAdminAction(
+      request,
+      "profile.delete",
+      deletedIds.length === 1 ? deletedIds[0] : `${deletedIds.length} profiles`,
+      { deletedIds, requested: profileIds.length },
+    );
     if (parsed.data.profileId && deletedIds.length === 0) {
       return NextResponse.json({ error: "Profile not found." }, { status: 404 });
     }
@@ -38,7 +46,7 @@ export async function POST(request: NextRequest) {
       deletedCount: deletedIds.length,
     });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Could not delete that profile.";
+    const message = publicErrorMessage(error, "Could not delete that profile.");
     return NextResponse.json({ error: message }, { status: 400 });
   }
 }

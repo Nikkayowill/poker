@@ -3,6 +3,8 @@ import { z } from "zod";
 import { setStackAcresAccess } from "@/lib/server/profile-store";
 import { enforceRateLimit } from "@/lib/server/rate-limit";
 import { isAdminAuthorized } from "@/lib/server/admin-auth";
+import { recordAdminAction } from "@/lib/server/admin-audit";
+import { publicErrorMessage } from "@/lib/server/public-error";
 
 export const runtime = "nodejs";
 
@@ -30,9 +32,10 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Provide a valid profileId and allowed flag." }, { status: 400 });
     }
     await setStackAcresAccess(parsed.data.profileId, parsed.data.allowed);
+    await recordAdminAction(request, "stackacres.access", parsed.data.profileId, { allowed: parsed.data.allowed });
     return NextResponse.json({ ok: true });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Could not update that profile's StackAcres access.";
+    const message = publicErrorMessage(error, "Could not update that profile's StackAcres access.");
     return NextResponse.json({ error: message }, { status: 400 });
   }
 }

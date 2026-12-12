@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { listProfiles } from "@/lib/server/profile-store";
 import { enforceRateLimit } from "@/lib/server/rate-limit";
 import { isAdminAuthorized } from "@/lib/server/admin-auth";
+import { publicErrorMessage } from "@/lib/server/public-error";
 
 export const runtime = "nodejs";
 
@@ -15,7 +16,7 @@ export async function GET(request: NextRequest) {
     const profiles = await listProfiles();
     return NextResponse.json({ profiles });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Could not list profiles.";
+    const message = publicErrorMessage(error, "Could not list profiles.");
     return NextResponse.json({ error: message }, { status: 400 });
   }
 }

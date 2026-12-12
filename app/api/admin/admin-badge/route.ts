@@ -3,6 +3,8 @@ import { z } from "zod";
 import { setAdminBadge } from "@/lib/server/profile-store";
 import { enforceRateLimit } from "@/lib/server/rate-limit";
 import { isAdminAuthorized } from "@/lib/server/admin-auth";
+import { recordAdminAction } from "@/lib/server/admin-audit";
+import { publicErrorMessage } from "@/lib/server/public-error";
 
 export const runtime = "nodejs";
 
@@ -30,9 +32,10 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Provide a valid profileId and shown flag." }, { status: 400 });
     }
     await setAdminBadge(parsed.data.profileId, parsed.data.shown);
+    await recordAdminAction(request, "profile.admin-badge", parsed.data.profileId, { shown: parsed.data.shown });
     return NextResponse.json({ ok: true });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Could not update that profile's admin tag.";
+    const message = publicErrorMessage(error, "Could not update that profile's admin tag.");
     return NextResponse.json({ error: message }, { status: 400 });
   }
 }

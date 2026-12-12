@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { publicErrorMessage } from "@/lib/server/public-error";
 import { isCronAuthorized } from "@/lib/server/admin-auth";
 import { isSameUtcDay } from "@/lib/profile/daily-gold";
 import { pickComeBackPushCopy } from "@/lib/push/copy";
@@ -74,7 +75,7 @@ export async function GET(request: NextRequest) {
     }
     return NextResponse.json({ sent, failed, candidates: candidates.length });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Could not run the notification sweep.";
+    const message = publicErrorMessage(error, "Could not run the notification sweep.");
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }

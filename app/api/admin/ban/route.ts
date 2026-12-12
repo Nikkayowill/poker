@@ -3,6 +3,8 @@ import { z } from "zod";
 import { banProfile } from "@/lib/server/profile-store";
 import { enforceRateLimit } from "@/lib/server/rate-limit";
 import { isAdminAuthorized } from "@/lib/server/admin-auth";
+import { recordAdminAction } from "@/lib/server/admin-audit";
+import { publicErrorMessage } from "@/lib/server/public-error";
 
 export const runtime = "nodejs";
 
@@ -23,9 +25,10 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Provide a valid profileId and banned flag." }, { status: 400 });
     }
     await banProfile(parsed.data.profileId, parsed.data.banned);
+    await recordAdminAction(request, parsed.data.banned ? "profile.ban" : "profile.unban", parsed.data.profileId);
     return NextResponse.json({ ok: true });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Could not update that profile's ban status.";
+    const message = publicErrorMessage(error, "Could not update that profile's ban status.");
     return NextResponse.json({ error: message }, { status: 400 });
   }
 }

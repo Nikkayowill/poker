@@ -4,7 +4,7 @@ import { applyPlayerAction, toSnapshot } from "@/lib/game/engine";
 import { isSeatRebuyEligible } from "@/lib/game/rebuy";
 import { clampBuyIn } from "@/lib/game/tiers";
 import { loadGameWithTimeouts, logTurn, persistenceMode, updateStoredGame } from "@/lib/server/game-store";
-import { creditGold, isBanned, spendGold } from "@/lib/server/profile-store";
+import { creditGold, creditGoldByProfileLedgered, ensureProfile, isBanned, spendGold } from "@/lib/server/profile-store";
 import { enforceRateLimit } from "@/lib/server/rate-limit";
 import { onHandCompleted } from "@/lib/server/hand-completion";
 import { settleTournamentIfDecided } from "@/lib/server/tournament-settlement";
@@ -37,6 +37,29 @@ const bodySchema = z.object({
 });
 
 const paramsSchema = z.object({ id: z.string().uuid() });
+
+/**
+ * Pays a leaving player's stack back. By the time this runs the seat is
+ * already empty, so a failed credit would lose the chips. Retry a few times
+ * under one correlation id, which makes a retry that lands after a slow first
+ * attempt a no-op instead of a second payout. Returns null only if every
+ * attempt failed; the log line then holds what is needed to pay it by hand.
+ */
+async function creditCashOut(ownerToken: string, amount: number, correlationId: string): Promise<PlayerProfile | null> {
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      const owner = await ensureProfile(ownerToken);
+      const credited = await creditGoldByProfileLedgered(owner.id, amount, correlationId, "cash_out");
+      if (!credited.success) throw new Error("Profile not found.");
+      return await ensureProfile(ownerToken);
+    } catch (error) {
+      console.error("games.cash_out_credit_failed", { correlationId, amount, attempt, error });
+      if (attempt < 2) await new Promise((resolve) => setTimeout(resolve, 150 * 2 ** attempt));
+    }
+  }
+  console.error("games.cash_out_lost", { correlationId, amount });
+  return null;
+}
 
 export async function POST(
   request: NextRequest,
@@ -146,11 +169,9 @@ export async function POST(
       // would pay out a player whose seat never actually got released.
       if (cashOutAmount > 0) {
         // The seat is already released, so a failure here loses the player
-        // their chips. Keep the response, but make it greppable.
-        profile = await creditGold(ownerToken, cashOutAmount).catch((error) => {
-          console.error("games.cash_out_credit_failed", { gameId: updated.id, amount: cashOutAmount, error });
-          return profile;
-        });
+        // their chips. Retried under one id so a late retry cannot pay twice.
+        const correlationId = `cashout:${updated.id}:${updated.version}:${ownerToken}`;
+        profile = (await creditCashOut(ownerToken, cashOutAmount, correlationId)) ?? profile;
       }
       // This action decided the tournament. A game that was already decided
       // at load time was settled above.

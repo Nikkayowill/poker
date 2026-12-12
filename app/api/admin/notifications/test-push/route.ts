@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { isAdminAuthorized } from "@/lib/server/admin-auth";
+import { recordAdminAction } from "@/lib/server/admin-audit";
+import { publicErrorMessage } from "@/lib/server/public-error";
 import { pushSubscriptionsForProfile } from "@/lib/server/push-subscription-store";
 import { sendPushToProfile } from "@/lib/server/push-service";
 import { enforceRateLimit } from "@/lib/server/rate-limit";
@@ -40,9 +42,10 @@ export async function POST(request: NextRequest) {
       url: "/",
     });
 
+    await recordAdminAction(request, "push.test", parsed.data.profileId, { sentTo: subscriptions.length });
     return NextResponse.json({ sentTo: subscriptions.length });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Could not send that test push.";
+    const message = publicErrorMessage(error, "Could not send that test push.");
     return NextResponse.json({ error: message }, { status: 400 });
   }
 }

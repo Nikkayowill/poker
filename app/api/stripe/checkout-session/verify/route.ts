@@ -61,6 +61,10 @@ export async function GET(request: NextRequest) {
     let paid: boolean;
     let membership = null;
     if (peek.mode === "subscription") {
+      // Someone else's session id must not make us sync their membership.
+      if (peek.metadata?.profile_id !== profile.id) {
+        return NextResponse.json({ error: "Invalid Stripe session." }, { status: 403 });
+      }
       if (typeof peek.subscription !== "string") {
         // Not yet attached to a subscription: treat as not paid rather
         // than throw; the webhook (or a later refresh) will catch up.

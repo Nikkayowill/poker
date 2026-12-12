@@ -1,11 +1,18 @@
 import { withSentryConfig } from "@sentry/nextjs";
 import type { NextConfig } from "next";
 
-// Supabase Realtime/Storage endpoints are project-specific subdomains of
-// supabase.co, so the CSP allow-lists that pattern rather than a single URL.
+// The CSP names this project's own Supabase host rather than all of
+// *.supabase.co, so injected script cannot send data to someone else's
+// Supabase project. With no URL set (the in-memory dev mode) the app never
+// talks to Supabase and nothing is allowed.
 // Next.js dev mode (Fast Refresh, React's dev-mode error overlay) relies on
 // eval(); that never ships in a production bundle, so it's only relaxed here.
 const isDev = process.env.NODE_ENV !== "production";
+
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
+const supabaseHost = supabaseUrl ? new URL(supabaseUrl).host : null;
+const supabaseImgSrc = supabaseHost ? ` https://${supabaseHost}` : "";
+const supabaseConnectSrc = supabaseHost ? ` https://${supabaseHost} wss://${supabaseHost}` : "";
 
 // The Turnstile bot-check widget on the sign-in/sign-up form
 // (components/auth/turnstile-widget.tsx). Fixed host.
@@ -30,7 +37,7 @@ const csp = [
   // injected-HTML attack. React never renders those.
   "script-src-attr 'none'",
   "style-src 'self' 'unsafe-inline'",
-  `img-src 'self' data: blob: https://*.supabase.co`,
+  `img-src 'self' data: blob:${supabaseImgSrc}`,
   "font-src 'self' data:",
   // Sentry's session-replay integration compresses events in a Worker
   "worker-src 'self' blob:",
@@ -38,7 +45,7 @@ const csp = [
   // websocket -- the bare scheme (any host) rather than a specific LAN IP,
   // so this doesn't leak a developer's home network address into source
   // control and still works from any device on the LAN, not just one.
-  `connect-src 'self' blob: https://*.supabase.co wss://*.supabase.co ${sentryIngestOrigin} ${turnstileOrigin}${isDev ? " ws:" : ""}`,
+  `connect-src 'self' blob:${supabaseConnectSrc} ${sentryIngestOrigin} ${turnstileOrigin}${isDev ? " ws:" : ""}`,
   `frame-src 'self' ${turnstileOrigin}`,
   "frame-ancestors 'none'",
   "base-uri 'self'",

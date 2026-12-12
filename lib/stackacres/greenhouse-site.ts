@@ -11,7 +11,7 @@
  * Pure: the server checks a spot with this and the browser paints the green or red ghost with it.
  */
 
-import { isHoeableMapTile, isWildMapTile } from "./hoeable";
+import { isHomesteadHoeableMapTile, isWildMapTile } from "./hoeable";
 
 /** The Greenhouse's plan, in map squares. */
 export const GREENHOUSE_TILES_WIDE = 5;
@@ -78,7 +78,7 @@ export interface GreenhouseGround {
 
 /** Open yard grass: grass with nothing standing on it, and not the wild land beyond the yard. */
 function isYardGrass(tx: number, ty: number): boolean {
-  return Number.isInteger(tx) && Number.isInteger(ty) && isHoeableMapTile(tx, ty) && !isWildMapTile(tx, ty);
+  return Number.isInteger(tx) && Number.isInteger(ty) && isHomesteadHoeableMapTile(tx, ty) && !isWildMapTile(tx, ty);
 }
 
 /**

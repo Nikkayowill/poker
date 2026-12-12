@@ -13,6 +13,7 @@ import {
 import {
   isBedSquare,
   mapToSoilWorld,
+  soilTileOnArea,
   soilTileToMap,
   soilWorldToMap,
   worldToMap,
@@ -128,6 +129,7 @@ import {
 import { besideSquare, facedTile, tileCentre, workSpot, type MapTile } from "@/lib/stackacres-td/work-square";
 import { fenceFrame, fenceKey, type FencePiece } from "@/lib/stackacres/fences";
 import type { Sprinkler } from "@/lib/stackacres/sprinklers";
+import { FAR_FIELD_MAP_X } from "@/lib/stackacres/far-field-ground";
 import { isWildMapTile, mapToSoilTile, soilToMapTile } from "@/lib/stackacres/hoeable";
 import { cropFieldObstaclePlacements } from "@/lib/stackacres/crop-field-obstacles";
 import type { SoilTier } from "@/lib/stackacres/soil-tiers";
@@ -1793,11 +1795,12 @@ export class TopdownScene extends Phaser.Scene {
     // A fence piece stands on its square like anything else built there, and so does a dog.
     if (this.areaName === "homestead") {
       for (const piece of this.fences) blocked.add(tileKey(piece.tx, piece.ty));
-      for (const sprinkler of this.sprinklers) {
-        const { mx, my } = soilToMapTile(sprinkler.tx, sprinkler.ty);
-        blocked.add(tileKey(mx, my));
-      }
       for (const dog of this.guardDogs) blocked.add(tileKey(dog.tx, dog.ty));
+    }
+    // A sprinkler stands on its square on whichever map its bed is on.
+    for (const sprinkler of this.sprinklers) {
+      const at = this.sprinklerSquare(sprinkler);
+      if (at) blocked.add(tileKey(at.tx, at.ty));
     }
     // So does a building on the Far Field, over its whole plan.
     if (this.areaName === "empire") {
@@ -1843,17 +1846,24 @@ export class TopdownScene extends Phaser.Scene {
 
   // ------------------------------------------------------------------ soil and units
 
-  /** Where a bed is drawn. Every bed is on the Homestead, on one grid
-   *  (lib/stackacres/hoeable.ts), so this is null only off the Homestead. It
-   *  draws whatever the server says exists: the grass map decides where a NEW
-   *  bed may go, never whether an existing one is shown. */
-  private soilTilePoint(tx: number, ty: number): { x: number; y: number } | null {
-    return this.areaName === "homestead" ? soilTileToMap(tx, ty) : null;
+  /** The map beds can be drawn on here: the Homestead or the Far Field, each its own stretch of the one soil
+   *  grid (lib/stackacres/far-field-ground.ts). Null on every other map. */
+  private bedArea(): "homestead" | "empire" | null {
+    return this.areaName === "homestead" || this.areaName === "empire" ? this.areaName : null;
   }
 
-  /** The soil world point a Homestead map pixel names, or null off the Homestead. */
+  /** Where a bed is drawn on this map, or null when it belongs to the other one (or this map has no beds). It
+   *  draws whatever the server says exists: the grass map decides where a NEW bed may go, never whether an
+   *  existing one is shown. */
+  private soilTilePoint(tx: number, ty: number): { x: number; y: number } | null {
+    const area = this.bedArea();
+    return area && soilTileOnArea(tx, ty, area) ? soilTileToMap(tx, ty, area) : null;
+  }
+
+  /** The soil world point a map pixel here names, or null on a map with no beds. */
   private soilWorldAt(map: { x: number; y: number }): WorldPoint | null {
-    return this.areaName === "homestead" ? mapToSoilWorld(map) : null;
+    const area = this.bedArea();
+    return area ? mapToSoilWorld(map, area) : null;
   }
 
   /** Whether a bed already stands on this soil tile. */
@@ -1878,7 +1888,20 @@ export class TopdownScene extends Phaser.Scene {
     const world = this.soilWorldAt(map);
     if (!world) return null;
     const { tx, ty } = soilTileAt(world.x, world.y);
-    return this.hasBed(tx, ty) || isBedSquare(tx, ty) ? { tx, ty } : null;
+    if (this.hasBed(tx, ty)) return { tx, ty };
+    // Under a Far Field building is not ground for a bed, whatever the map under it says.
+    if (this.areaName === "empire" && this.builtOver(map)) return null;
+    return isBedSquare(tx, ty) ? { tx, ty } : null;
+  }
+
+  /** Whether a Far Field building stands on this map pixel. */
+  private builtOver(map: { x: number; y: number }): boolean {
+    const { tile } = this.area;
+    const tx = Math.floor(map.x / tile);
+    const ty = Math.floor(map.y / tile);
+    return this.empireBuildings.some((building) =>
+      buildingTiles(building.kind, building.tx, building.ty).some((t) => t.tx === tx && t.ty === ty),
+    );
   }
 
   /**
@@ -1888,7 +1911,7 @@ export class TopdownScene extends Phaser.Scene {
    * change cut the last bed's drop-in short each time the next one was hoed.
    */
   private drawSoil(): void {
-    if (this.areaName !== "homestead") {
+    if (!this.bedArea()) {
       for (const bed of this.soilImages.values()) bed.image.destroy();
       this.soilImages.clear();
       return;
@@ -1961,9 +1984,12 @@ export class TopdownScene extends Phaser.Scene {
     const zone = stockZone(unit.stock);
     if (zone === "farmstead") {
       const world = cropSpot("farmstead", unit.id, { soil: this.soilMap, slot: unit.soilSlot ?? null });
-      // A slotted crop stands on whichever bed its slot names, and every bed is
-      // on the Homestead's one grid.
-      return this.areaName === "homestead" ? soilWorldToMap(world) : null;
+      // A slotted crop stands on whichever bed its slot names. Every bed is on the one soil grid, and a crop
+      // is drawn only on the map its bed is on.
+      const area = this.bedArea();
+      if (!area) return null;
+      const { tx, ty } = soilTileAt(world.x, world.y);
+      return soilTileOnArea(tx, ty, area) ? soilWorldToMap(world, area) : null;
     }
     const pen = PENS[zone];
     if (pen && this.areaName === pen.area) {
@@ -2392,7 +2418,7 @@ export class TopdownScene extends Phaser.Scene {
     }
     // Ground that can't take a bed is still somewhere to walk. With a bed tool held the
     // tap was meant to dig or sow there, so the shell is told and says why it can't.
-    if (target.kind === "nothing" && this.areaName === "homestead") {
+    if (target.kind === "nothing" && this.bedArea()) {
       this.callbacks.onUseSquare({ tile: null, unitId: null, at: this.mapToCss(map), stroke: false, bare: true });
     }
     const goal =
@@ -2573,7 +2599,7 @@ export class TopdownScene extends Phaser.Scene {
     if (square) {
       const { tx, ty } = square;
       const middle = { x: tx * SOIL_TILE + SOIL_TILE / 2, y: ty * SOIL_TILE + SOIL_TILE / 2 };
-      const centre = soilWorldToMap(middle);
+      const centre = soilWorldToMap(middle, this.bedArea() ?? "homestead");
       const planted = this.unitTiles.get(soilTileKey(tx, ty));
       const node = planted ? this.unitNodes.get(planted) : undefined;
       if (planted && node) return { kind: "unit", id: planted, anchor: { x: node.sprite.x, y: node.sprite.y - 2 }, face: { x: node.sprite.x, y: node.sprite.y - 2 } };
@@ -3081,7 +3107,7 @@ export class TopdownScene extends Phaser.Scene {
    * so each bed after it gets one a beat later, and the hoe's blow gives the ground one small shake.
    */
   rowImpact(tiles: readonly { tx: number; ty: number }[], kind: "hoe" | "plant"): void {
-    if (!this.booted || this.areaName !== "homestead" || tiles.length === 0) return;
+    if (!this.booted || !this.bedArea() || tiles.length === 0) return;
     const strike = kind === "hoe" ? HOE_STRIKE_MS : SWING_STRIKE_MS;
     if (kind === "hoe" && !this.reducedMotion) {
       this.time.delayedCall(strike, () => {
@@ -3263,7 +3289,7 @@ export class TopdownScene extends Phaser.Scene {
   setWorkPreview(tiles: readonly { tx: number; ty: number }[]): void {
     this.workPreview?.destroy();
     this.workPreview = null;
-    if (tiles.length === 0 || this.areaName !== "homestead") return;
+    if (tiles.length === 0 || !this.bedArea()) return;
     const group = this.keep(this.add.container(0, 0).setDepth(-4));
     tiles.forEach(({ tx, ty }, index) => {
       const at = this.soilTilePoint(tx, ty);
@@ -4141,16 +4167,24 @@ export class TopdownScene extends Phaser.Scene {
   private drawSprinklers(): void {
     for (const image of this.sprinklerImages) image.destroy();
     this.sprinklerImages = [];
-    if (this.areaName !== "homestead") return;
     const { tile } = this.area;
     for (const sprinkler of this.sprinklers) {
-      const { mx, my } = soilToMapTile(sprinkler.tx, sprinkler.ty);
+      const at = this.sprinklerSquare(sprinkler);
+      if (!at) continue;
       const image = this.add
-        .image(mx * tile, (my + 1) * tile, `sprinkler-${sprinkler.kind}`)
+        .image(at.tx * tile, (at.ty + 1) * tile, `sprinkler-${sprinkler.kind}`)
         .setOrigin(0, 1)
-        .setDepth((my + 1) * tile - 1);
+        .setDepth((at.ty + 1) * tile - 1);
       this.sprinklerImages.push(image);
     }
+  }
+
+  /** The square of this map a sprinkler stands on, or null when it is on the other one. */
+  private sprinklerSquare(sprinkler: Sprinkler): { tx: number; ty: number } | null {
+    const area = this.bedArea();
+    if (!area || !soilTileOnArea(sprinkler.tx, sprinkler.ty, area)) return null;
+    const { mx, my } = soilToMapTile(sprinkler.tx, sprinkler.ty);
+    return { tx: area === "empire" ? mx - FAR_FIELD_MAP_X : mx, ty: my };
   }
 
   setGuardDogs(dogs: readonly GuardDog[]): void {

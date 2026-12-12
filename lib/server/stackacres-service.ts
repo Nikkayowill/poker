@@ -120,7 +120,8 @@ import {
   type SoilTile,
   type SoilTileCoord,
 } from "@/lib/stackacres/soil";
-import { isHoeableSoilTile, isWildSoilTile, mapToSoilTile, soilToMapTile } from "@/lib/stackacres/hoeable";
+import { FAR_FIELD_MAP_X } from "@/lib/stackacres/far-field-ground";
+import { farFieldBedKeys, isHoeableSoilTile, isWildSoilTile, mapToSoilTile, soilToMapTile } from "@/lib/stackacres/hoeable";
 import {
   FENCE_FULL,
   FENCE_NEEDS_WOOD,
@@ -201,6 +202,7 @@ import {
   EMPIRE_BUILDINGS,
   PLACEMENT_MESSAGES,
   isEmpireBuildingKind,
+  buildingTiles,
   isPlaced,
   layoutFingerprint,
   placementProblem,
@@ -4596,7 +4598,8 @@ async function placeEmpireBuildingChecked(
   for (let attempt = 0; attempt < 4; attempt++) {
     const owned = await listEmpireBuildings(profileId);
     if (id !== null && !owned.some((b) => b.id === id)) return { status: 404, message: "That building isn't yours." };
-    const problem = placementProblem(kind, tx, ty, owned.filter(isPlaced), id);
+    const beds = farFieldBedKeys(await listStackAcresSoilTiles(profileId));
+    const problem = placementProblem(kind, tx, ty, owned.filter(isPlaced), id, [], beds);
     if (problem) return { status: 409, message: PLACEMENT_MESSAGES[problem] };
     const outcome = await placeEmpireBuildingRow(profileId, id, kind, tx, ty, layoutFingerprint(owned));
     if (typeof outcome === "object") return outcome;
@@ -4627,7 +4630,8 @@ export async function buyEmpireBuilding(
   const ty = Math.trunc(input.ty);
   // Refused up front when the spot is plainly wrong, so nothing is spent for it.
   const before = await listEmpireBuildings(profile.id);
-  const problem = placementProblem(kind, tx, ty, before.filter(isPlaced));
+  const beds = farFieldBedKeys(await listStackAcresSoilTiles(profile.id));
+  const problem = placementProblem(kind, tx, ty, before.filter(isPlaced), null, [], beds);
   if (problem) throw new StackAcresRequestError(PLACEMENT_MESSAGES[problem], 409, { round: await snapshots(profile.id, now) });
 
   const { refund: refundMaterials } = await spendStackAcresMaterials(
@@ -7261,16 +7265,19 @@ interface GroundFacts {
   ownedAcres: ReadonlySet<string>;
   greenhouse: GreenhouseSite | null;
   cleared: ReturnType<typeof clearedObstacleIds>;
+  /** Far Field squares a building stands on, as plane map-tile keys like the fences'. */
+  farBuildings: ReadonlySet<string>;
 }
 
-/** The five reads a bed's square is checked against, together: one wait, not five. */
+/** The six reads a bed's square is checked against, together: one wait, not six. */
 async function readGroundFacts(profileId: string): Promise<GroundFacts> {
-  const [fences, sprinklers, acres, greenhouse, obstacleStates] = await Promise.all([
+  const [fences, sprinklers, acres, greenhouse, obstacleStates, farBuildings] = await Promise.all([
     listStackAcresFences(profileId),
     listStackAcresSprinklers(profileId),
     listStackAcresAcres(profileId),
     readStackAcresGreenhouse(profileId),
     listStackAcresLandObstacleStates(profileId),
+    listEmpireBuildings(profileId),
   ]);
   return {
     fences: new Set(fences.map((piece) => `${piece.tx},${piece.ty}`)),
@@ -7278,6 +7285,12 @@ async function readGroundFacts(profileId: string): Promise<GroundFacts> {
     ownedAcres: new Set(acres.map((entry) => entry.id)),
     greenhouse,
     cleared: clearedObstacleIds(obstacleStates),
+    farBuildings: new Set(
+      farBuildings
+        .filter(isPlaced)
+        .flatMap((building) => buildingTiles(building.kind, building.tx, building.ty))
+        .map((t) => `${FAR_FIELD_MAP_X + t.tx},${t.ty}`),
+    ),
   };
 }
 
@@ -7286,6 +7299,7 @@ function groundProblem(facts: GroundFacts, tx: number, ty: number): { message: s
   const { mx, my } = soilToMapTile(tx, ty);
   if (facts.fences.has(`${mx},${my}`)) return { message: FENCE_IN_THE_WAY, status: 409 };
   if (facts.sprinklers.has(`${tx},${ty}`)) return { message: "A sprinkler is in the way.", status: 409 };
+  if (facts.farBuildings.has(`${mx},${my}`)) return { message: "A building is in the way.", status: 409 };
   const gate = acreGate(mx, my, facts.ownedAcres);
   if (!gate.ok) return { message: acreGateMessage(gate), status: gate.reason === "treeline" ? 400 : 409 };
   if (greenhouseCovers(facts.greenhouse, mx, my)) return { message: GREENHOUSE_IN_THE_WAY, status: 409 };

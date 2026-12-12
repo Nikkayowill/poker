@@ -109,12 +109,12 @@ describe("the empire district", () => {
     // section 6a: no pre-placed buildings, no pre-built terraces -- the map
     // is chopped/cleared/built by the player over time, never a default.
     // Scattered wilderness props (trees/boulders/scrub) are scenery only here --
-    // they aren't wired to a clearing mechanic yet, so they carry no `tag`.
+    // they aren't wired to a clearing mechanic yet, so they carry no `tag`. The
+    // one exception is the well, which fills the watering can for the beds dug here.
     expect(empire.npcs).toHaveLength(0);
     expect(empire.props.length).toBeGreaterThan(0);
-    for (const p of empire.props) {
-      expect(p).not.toHaveProperty("tag");
-    }
+    const tagged = empire.props.filter((p) => "tag" in p);
+    expect(tagged.map((p) => (p as { tag: string }).tag)).toEqual(["well"]);
   });
 
   it("gives every empire wilderness prop a frame that actually exists in its atlas", () => {

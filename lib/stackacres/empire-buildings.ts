@@ -132,12 +132,13 @@ export function layoutFingerprint(buildings: readonly EmpireBuilding[]): string 
     .join(",");
 }
 
-export type PlacementProblem = "edge" | "blocked" | "bridge" | "overlap" | "door" | "path";
+export type PlacementProblem = "edge" | "blocked" | "bridge" | "bed" | "overlap" | "door" | "path";
 
 export const PLACEMENT_MESSAGES: Readonly<Record<PlacementProblem, string>> = {
   edge: "It doesn't fit there.",
   blocked: "Something's in the way.",
   bridge: "Keep the way to the bridge clear.",
+  bed: "Clear the beds there first.",
   overlap: "Another building is there.",
   door: "Leave room in front of the door.",
   path: "That would block a door or you in.",
@@ -147,7 +148,8 @@ export const PLACEMENT_MESSAGES: Readonly<Record<PlacementProblem, string>> = {
  * Why `kind` can't go with its top-left at (tx, ty), or null when it can. `placed` is everything already
  * standing; `movingId` is the building being moved, which doesn't get in its own way. `alsoReach` are more
  * squares that must stay reachable from the bridge, as every door must (the browser passes the farmer's, so
- * nobody builds themselves into a corner; the server doesn't know where he stands).
+ * nobody builds themselves into a corner; the server doesn't know where he stands). `beds` are the Far Field
+ * tiles (as "x,y" keys) with a bed dug on them, which a building may not cover.
  */
 export function placementProblem(
   kind: EmpireBuildingKind,
@@ -156,6 +158,7 @@ export function placementProblem(
   placed: readonly PlacedEmpireBuilding[],
   movingId: string | null = null,
   alsoReach: readonly Tile[] = [],
+  beds: ReadonlySet<string> = new Set(),
 ): PlacementProblem | null {
   const { width, height, blocked, keepClear, spawn } = EMPIRE_MAP;
   const others = placed.filter((building) => building.id !== movingId);
@@ -168,6 +171,7 @@ export function placementProblem(
   if (door.ty >= height) return "edge";
   if (tiles.some((t) => keepClear.has(key(t.tx, t.ty)))) return "bridge";
   if (tiles.some((t) => blocked.has(key(t.tx, t.ty)))) return "blocked";
+  if (tiles.some((t) => beds.has(key(t.tx, t.ty)))) return "bed";
   if (tiles.some((t) => taken.has(key(t.tx, t.ty)))) return "overlap";
   if (blocked.has(key(door.tx, door.ty)) || taken.has(key(door.tx, door.ty))) return "door";
 

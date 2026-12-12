@@ -57,6 +57,8 @@ def build(for_game=False):
     # The way back: the west edge, onto the Homestead's east gate.
     a.exit("homestead", 0, 224, 10, 32, (984, 480))
     _treeline(a)
+    # A well to fill the watering can, so beds dug out here can be watered.
+    a.add(kit.well(), 150, 300, (10, 3), tag="well")
     # A board above the lane in, so the way back reads from the first step.
     a.add(direction_sign.sign("HOMESTEAD", "west"), 130, 207, (6, 2))
     a.spawn = SPAWN

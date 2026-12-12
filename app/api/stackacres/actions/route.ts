@@ -141,10 +141,11 @@ export const runtime = "nodejs";
  * a new action has to answer, and a new payer that does not reserve first is
  * the change to stop over.
  *
- * `collect`, `work`, `process`, `request-contract`, `build-greenhouse` and
- * `remove-soil-tile` move no Gold at all -- inventory only
- * (`build-greenhouse` spends processing-track Flour/Cloth; see
- * buildStackAcresGreenhouse's own header). `remove-soil-tile` is not a
+ * `build-greenhouse` also SPENDS Gold (once per farm, refunded if it does not build).
+ *
+ * `collect`, `work`, `process`, `request-contract` and
+ * `remove-soil-tile` move no Gold at all -- inventory only.
+ * `remove-soil-tile` is not a
  * refund: a placed soil bed is a spent sink, like a placed Mill. So do the four hidden-secrets actions
  * (`tap-secret-zone`, `donate-secret-item`, `consume-secret-item`,
  * `trade-secret-item`): a discovered Lucky Poker Dice only ever reshapes a
@@ -209,9 +210,9 @@ const bodySchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("hire-hand") }),
   z.object({ action: z.literal("dismiss-hand") }),
   z.object({ action: z.literal("hand-chores") }),
-  // Builds the Greenhouse once, spending processing-track goods, not Gold --
+  // Builds the Greenhouse once, on the yard square chosen. Gold and processing-track goods both leave;
   // see buildStackAcresGreenhouse's own header.
-  z.object({ action: z.literal("build-greenhouse") }),
+  z.object({ action: z.literal("build-greenhouse"), tx: z.number().int().min(0).max(255), ty: z.number().int().min(0).max(255) }),
   // `inGreenhouse` is optional and defaults to the ordinary open-air path;
   // sending it true only ever narrows what is accepted (crops only, the
   // Greenhouse must already stand, a free slot must exist) -- it can never
@@ -568,7 +569,7 @@ function run(token: string, action: StackAcresAction, now: Date) {
     case "hand-chores":
       return runStackAcresHiredHand(token, now);
     case "build-greenhouse":
-      return buildStackAcresGreenhouse(token, now);
+      return buildStackAcresGreenhouse(token, { tx: action.tx, ty: action.ty }, now);
     case "stock":
       return action.tiles && action.tiles.length > 1
         ? stockStackAcresGroup(token, { stock: action.stock, tiles: action.tiles }, now)

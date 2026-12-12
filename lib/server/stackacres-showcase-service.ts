@@ -109,7 +109,7 @@ function project(
         stackacresMilestone({
           sectors: view.sectors,
           influence: view.influence,
-          greenhouseBuilt: view.greenhouseBuilt,
+          greenhouseBuilt: view.greenhouse !== null,
           cropFieldsUnlocked: view.cropFieldsUnlocked,
         }),
       ),

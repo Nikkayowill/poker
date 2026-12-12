@@ -2,6 +2,8 @@ import "server-only";
 import { randomUUID } from "crypto";
 import { AXE_LEVELS, STARTING_AXE_LEVEL, isAxeLevel, type AxeLevel } from "@/lib/stackacres/axe";
 import type { StackAcresUnitRow } from "@/lib/stackacres/units";
+import { GREENHOUSE_BUILD_COST } from "@/lib/stackacres/greenhouse";
+import { greenhouseSiteFromRow, type GreenhouseSite } from "@/lib/stackacres/greenhouse-site";
 import { freshAnimalCare, type AnimalCare, CARE_BONUS_CAP } from "@/lib/stackacres/barn";
 import type { StackAcresStock } from "@/lib/stackacres/catalogue";
 import type { SectorId } from "@/lib/stackacres/sectors";
@@ -114,7 +116,7 @@ declare global {
   var __riverRoomStackAcresContracts: Map<string, StoredContract> | undefined;
   var __riverRoomStackAcresInfluence: Map<string, number> | undefined;
   var __riverRoomStackAcresSecretLedger: Map<string, number> | undefined;
-  var __riverRoomStackAcresGreenhouse: Set<string> | undefined;
+  var __riverRoomStackAcresGreenhouse: Map<string, GreenhouseSite> | undefined;
   var __riverRoomStackAcresCropFields: Set<string> | undefined;
   var __riverRoomStackAcresFriendship: Map<string, StoredFriendshipRow> | undefined;
   var __riverRoomStackAcresWater: Map<string, number> | undefined;
@@ -231,7 +233,7 @@ globalThis.__riverRoomStackAcresSecretLedger = memoryStackAcresSecretLedger;
  *  Keyed by profileId alone -- built or not is the whole state, the same
  *  posture `homestead_greenhouse`'s own primary key takes; there is no
  *  per-district variant the way `memorySectors` needs one. */
-const memoryGreenhouse = globalThis.__riverRoomStackAcresGreenhouse ?? new Set<string>();
+const memoryGreenhouse = globalThis.__riverRoomStackAcresGreenhouse ?? new Map<string, GreenhouseSite>();
 globalThis.__riverRoomStackAcresGreenhouse = memoryGreenhouse;
 
 /** Whether a profile has unlocked the Crop Fields (lib/stackacres/crop-fields.ts).
@@ -1230,21 +1232,21 @@ export async function recordStackAcresCropFieldsUnlocked(
 /* The Greenhouse (lib/stackacres/greenhouse.ts)                       */
 /* ------------------------------------------------------------------ */
 
-/** Whether this player has built their Greenhouse. Read-only; building it is
+/** Where this player's Greenhouse stands, or null when they have none yet. Read-only; building it is
  *  `buildStackAcresGreenhouseRow` below, which is the only writer. */
-/** Existence-only check `readStackAcresGreenhouse` runs below, pulled out
- *  for the batch RPC path -- a row means built, no row means not yet. */
-export function stackAcresGreenhouseFromBatchRow(row: unknown): boolean {
-  return row !== null && row !== undefined;
+/** What `readStackAcresGreenhouse` makes of a row, pulled out for the batch RPC path: a row means built,
+ *  no row means not yet. */
+export function stackAcresGreenhouseFromBatchRow(row: unknown): GreenhouseSite | null {
+  return greenhouseSiteFromRow(row);
 }
 
-export async function readStackAcresGreenhouse(profileId: string): Promise<boolean> {
+export async function readStackAcresGreenhouse(profileId: string): Promise<GreenhouseSite | null> {
   const supabase = adminClient();
-  if (!supabase) return memoryGreenhouse.has(profileId);
+  if (!supabase) return memoryGreenhouse.get(profileId) ?? null;
 
   const { data, error } = await supabase
     .from("homestead_greenhouse")
-    .select("profile_id")
+    .select("tx, ty")
     .eq("profile_id", profileId)
     .maybeSingle();
   if (error) throw new Error(`Could not read your Greenhouse: ${error.message}`);
@@ -1274,7 +1276,7 @@ export async function countGreenhouseStackAcresUnits(profileId: string): Promise
 }
 
 /**
- * Builds this player's Greenhouse exactly once, atomically debiting
+ * Builds this player's Greenhouse at `site` exactly once, atomically debiting
  * `GREENHOUSE_BUILD_COST` (lib/stackacres/greenhouse.ts) out of the
  * processing-track inventory (`homestead_processing_inventory`, the same
  * table `adjustStackAcresInventory` moves) as part of the SAME database
@@ -1296,7 +1298,7 @@ export async function countGreenhouseStackAcresUnits(profileId: string): Promise
  * exactly like every other "already yours" lost race in this file: not an
  * error, just nothing left to do.
  */
-export async function buildStackAcresGreenhouseRow(profileId: string): Promise<boolean> {
+export async function buildStackAcresGreenhouseRow(profileId: string, site: GreenhouseSite): Promise<boolean> {
   const supabase = adminClient();
   if (!supabase) {
     if (memoryGreenhouse.has(profileId)) return false;
@@ -1308,15 +1310,17 @@ export async function buildStackAcresGreenhouseRow(profileId: string): Promise<b
       if (item === "flour") flour = quantity;
       if (item === "cloth") cloth = quantity;
     }
-    if (flour < 20 || cloth < 12) return false;
-    memoryInventory.set(`${profileId}:flour`, flour - 20);
-    memoryInventory.set(`${profileId}:cloth`, cloth - 12);
-    memoryGreenhouse.add(profileId);
+    if (flour < GREENHOUSE_BUILD_COST.flour || cloth < GREENHOUSE_BUILD_COST.cloth) return false;
+    memoryInventory.set(`${profileId}:flour`, flour - GREENHOUSE_BUILD_COST.flour);
+    memoryInventory.set(`${profileId}:cloth`, cloth - GREENHOUSE_BUILD_COST.cloth);
+    memoryGreenhouse.set(profileId, site);
     return true;
   }
 
   const { data, error } = await supabase.rpc("build_homestead_greenhouse", {
     p_profile_id: profileId,
+    p_tx: site.tx,
+    p_ty: site.ty,
   });
   if (error) {
     // The RPC's own materials check raises 23514 rather than returning false

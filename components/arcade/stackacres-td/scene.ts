@@ -164,8 +164,9 @@ import { setAmbienceRoom } from "@/lib/audio/stackacres-ambience";
 import { SPEAKER_DUCK, roomMusicGain, roomOf } from "@/lib/stackacres/ambience-plan";
 import { duckStackAcresMusic, setStackAcresMusicRoomGain } from "@/lib/audio/stackacres-music";
 import { StoreAnnouncer } from "@/lib/stackacres-td/store-announcements";
+import { greenhouseDoor, greenhouseFront, greenhouseSquares, type GreenhouseSite } from "@/lib/stackacres/greenhouse-site";
 import { EMPIRE_BUILDINGS, buildingTiles, doorTile, type PlacedEmpireBuilding, type Tile } from "@/lib/stackacres/empire-buildings";
-import type { BuildGhost, GroceryGhost, GroceryScene } from "../stackacres/world-contract";
+import type { BuildGhost, GreenhouseGhost, GroceryGhost, GroceryScene } from "../stackacres/world-contract";
 import { WORKSITE_TUNING, bareShelves, Worksite, marketLayout, type MarketArea, type WorksiteEvent } from "@/lib/stackacres-td/worksite";
 import { STAFF_SPRITES, STORE_SHOPPERS, STORE_STAFF, staffAtPosts } from "@/lib/stackacres-td/store-cast";
 import { SEED_SELLER } from "@/lib/stackacres/seed-seller";
@@ -329,17 +330,18 @@ const FOREST_SHRINK = 16;
 /** How fast a waterfall's water drops, in map units a second. */
 const FALL_SPEED = 40;
 /**
- * The built Greenhouse, put up on the stone footing the Homestead's `greenhouse` zone covers. Its picture is
- * the supplied glasshouse in public/stackacres/sprites, the only one there is, fetched once a farm has built
- * it and shrunk to the props sheet's two texels per map unit (`bakeGreenhouse`). `front` is where its two
- * front walls meet the ground, as a share of the picture: that corner stands on the footing's front edge.
+ * The built Greenhouse, put up on the yard square the player chose (lib/stackacres/greenhouse-site.ts). Its
+ * picture is the supplied glasshouse in public/stackacres/sprites, the only one there is, fetched once a farm
+ * builds it or starts placing it, and shrunk to the props sheet's two texels per map unit (`bakeGreenhouse`).
+ * `front` is where its two front walls meet the ground, as a share of the picture: that corner stands on the
+ * middle of its plan's bottom edge.
  */
 const GREENHOUSE = {
   tag: "greenhouse",
   art: "/stackacres/sprites/greenhouse.webp",
   source: "greenhouse-source",
   texture: "greenhouse",
-  /** Map units across: the footing's 80 and the brick path round it. */
+  /** Map units across: its plan's 80 and a little glass beyond. */
   width: 100,
   scale: 0.5,
   front: { x: 0.49, y: 0.87 },
@@ -844,8 +846,11 @@ export class TopdownScene extends Phaser.Scene {
   private handHired = false;
   /** What the shell last said about owning one, kept for a push that lands before boot. */
   private tractorOwned = false;
-  /** Whether the Greenhouse is built, kept for an area rebuild and for a push that lands before boot. */
-  private greenhouseBuilt = false;
+  /** Where the Greenhouse stands, kept for an area rebuild and for a push that lands before boot. */
+  private greenhouse: GreenhouseSite | null = null;
+  /** The Greenhouse being placed, and what is drawn for it. */
+  private greenhouseGhost: GreenhouseGhost | null = null;
+  private greenhouseGhostObjects: Phaser.GameObjects.GameObject[] = [];
   /** The Greenhouse's picture has been asked for and has not landed yet. */
   private greenhouseLoading = false;
   /** When a refused gate last said so, so a stick held into it does not say it every frame. */
@@ -893,7 +898,7 @@ export class TopdownScene extends Phaser.Scene {
     for (const texture of LAND_TEXTURES) this.load.image(texture, `${ASSETS}/common/${texture}.png`);
     // A farm that has its Greenhouse already gets the picture with everything else, so it is standing
     // when the map first shows. Everyone else fetches it the day they build one (`greenhouseArtReady`).
-    if (this.greenhouseBuilt) this.load.image(GREENHOUSE.source, GREENHOUSE.art);
+    if (this.greenhouse) this.load.image(GREENHOUSE.source, GREENHOUSE.art);
     for (const name of CHARACTERS) {
       this.load.aseprite(name, `${ASSETS}/characters/${name}.png`, `${ASSETS}/characters/${name}.json`);
     }
@@ -941,6 +946,7 @@ export class TopdownScene extends Phaser.Scene {
     this.walkers = new NpcWalkers(new Map<string, AreaSpecForRoutines>(this.specs), STANDING);
     this.walkers.setHourLength(STACKACRES_HOUR_MS);
     this.walkers.shelvesBare = this.shelvesBare;
+    this.walkers.setGreenhouse(this.greenhouse);
     this.speech = new SpeechBubbles(this.host, (p) => this.mapToCss(p));
     this.choices = new TownChoices(this.host, (p) => this.mapToCss(p));
     this.tractor = new TractorRig(this, (object) => this.keep(object));
@@ -1420,6 +1426,8 @@ export class TopdownScene extends Phaser.Scene {
     this.buildingImages = [];
     for (const object of this.ghostObjects) object.destroy();
     this.ghostObjects = [];
+    for (const object of this.greenhouseGhostObjects) object.destroy();
+    this.greenhouseGhostObjects = [];
     for (const object of this.groceryObjects) object.destroy();
     this.groceryObjects = [];
     this.wetTiles.clear();
@@ -1522,6 +1530,7 @@ export class TopdownScene extends Phaser.Scene {
     }
     this.buildLandObstacles();
     this.placeGreenhouse();
+    this.drawGreenhouseGhost();
     this.trackSeeThrough();
     // Someone who keeps a routine is placed by the clock wherever their day has taken them, so they are
     // made in every area and shown only in the one they are in (npc-walkers.ts). Everyone else stands
@@ -4065,10 +4074,19 @@ export class TopdownScene extends Phaser.Scene {
     }
   }
 
-  setGreenhouseBuilt(built: boolean): void {
-    if (built === this.greenhouseBuilt) return;
-    this.greenhouseBuilt = built;
+  setGreenhouse(site: GreenhouseSite | null): void {
+    if (site?.tx === this.greenhouse?.tx && site?.ty === this.greenhouse?.ty) return;
+    this.greenhouse = site;
+    // Ray and Ivy tend it wherever it stands, and skip it while there is none.
+    this.walkers?.setGreenhouse(site);
     if (this.booted) this.redrawGreenhouse();
+  }
+
+  /** The Greenhouse being placed: its plan green where it may stand and red where it may not, and the glasshouse
+   *  see-through over it. */
+  setGreenhouseGhost(ghost: GreenhouseGhost | null): void {
+    this.greenhouseGhost = ghost;
+    if (this.booted) this.drawGreenhouseGhost();
   }
 
   /** Puts the Greenhouse up, or takes it down, on the map he is already standing on. */
@@ -4084,7 +4102,7 @@ export class TopdownScene extends Phaser.Scene {
   }
 
   /**
-   * The built Greenhouse on its footing, as an ordinary tagged prop: a tap anywhere on it opens it, and it fades
+   * The built Greenhouse on its square, as an ordinary tagged prop: a tap anywhere on it opens it, and it fades
    * when he walks in behind the glass. It blocks nothing, since a greenhouse is walked into, and Ray and Ivy
    * still tend its beds. True when what stands on this map changed.
    */
@@ -4095,11 +4113,9 @@ export class TopdownScene extends Phaser.Scene {
       gone.image.destroy();
       for (const extra of gone.extras ?? []) extra.destroy();
     }
-    const footing = this.area.zones.find((zone) => zone.tag === GREENHOUSE.tag);
-    if (!this.greenhouseBuilt || !footing || !this.greenhouseArtReady()) return standing !== -1;
+    if (!this.greenhouse || this.areaName !== "homestead" || !this.greenhouseArtReady()) return standing !== -1;
     const image = this.keep(this.add.image(0, 0, GREENHOUSE.texture).setOrigin(0, 0).setScale(GREENHOUSE.scale));
-    const x = footing.x + footing.w / 2;
-    const y = footing.y + footing.h;
+    const { x, y } = greenhouseFront(this.greenhouse, this.area.tile);
     const w = image.displayWidth;
     const h = image.displayHeight;
     const ax = w * GREENHOUSE.front.x;
@@ -4125,6 +4141,7 @@ export class TopdownScene extends Phaser.Scene {
       this.load.once(`filecomplete-image-${GREENHOUSE.source}`, () => {
         this.greenhouseLoading = false;
         this.redrawGreenhouse();
+        this.drawGreenhouseGhost();
       });
       this.load.image(GREENHOUSE.source, GREENHOUSE.art);
       this.load.start();
@@ -4146,6 +4163,39 @@ export class TopdownScene extends Phaser.Scene {
     while (step.width / 2 >= width) step = shrunk(step, Math.round(step.width / 2), Math.round(step.height / 2));
     this.textures.addCanvas(GREENHOUSE.texture, shrunk(step, width, height));
     this.textures.remove(GREENHOUSE.source);
+  }
+
+  private drawGreenhouseGhost(): void {
+    for (const object of this.greenhouseGhostObjects) object.destroy();
+    this.greenhouseGhostObjects = [];
+    const ghost = this.greenhouseGhost;
+    if (!ghost || this.areaName !== "homestead") return;
+    const { tile } = this.area;
+    const colour = ghost.ok ? 0x71ad66 : 0xc84e38;
+    const top = 1_000_000;
+    for (const t of greenhouseSquares(ghost)) {
+      this.greenhouseGhostObjects.push(
+        this.add
+          .rectangle(t.tx * tile + 0.5, t.ty * tile + 0.5, tile - 1, tile - 1, colour, 0.32)
+          .setOrigin(0)
+          .setStrokeStyle(1, colour, 0.85)
+          .setDepth(top),
+      );
+    }
+    const door = greenhouseDoor(ghost);
+    this.greenhouseGhostObjects.push(
+      this.add
+        .rectangle(door.tx * tile + 0.5, door.ty * tile + 0.5, tile - 1, tile - 1, 0xf2cd5a, 0.25)
+        .setOrigin(0)
+        .setStrokeStyle(1, 0xf2cd5a, 0.9)
+        .setDepth(top),
+    );
+    // The picture is fetched the first time anyone starts placing one; it is drawn once it lands.
+    if (!this.greenhouseArtReady()) return;
+    const front = greenhouseFront(ghost, tile);
+    const image = this.add.image(0, 0, GREENHOUSE.texture).setOrigin(0, 0).setScale(GREENHOUSE.scale).setAlpha(0.72).setDepth(top + 1);
+    image.setPosition(front.x - image.displayWidth * GREENHOUSE.front.x, front.y - image.displayHeight * GREENHOUSE.front.y);
+    this.greenhouseGhostObjects.push(image);
   }
 
   /** The building being placed: its squares green where it may stand and red where it may not, the square

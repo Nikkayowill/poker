@@ -94,7 +94,8 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
     tractorOwned,
     shelvesBare,
     handHired,
-    greenhouseBuilt,
+    greenhouse,
+    greenhouseGhost,
     api,
   } = props;
   const hostRef = useRef<HTMLDivElement | null>(null);
@@ -268,7 +269,8 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
       scene.setTractorOwned(p().tractorOwned);
       scene.setShelvesBare(p().shelvesBare);
       scene.setHandHired(p().handHired);
-      scene.setGreenhouseBuilt(p().greenhouseBuilt);
+      scene.setGreenhouse(p().greenhouse);
+      scene.setGreenhouseGhost(p().greenhouseGhost);
       scene.setClockSource(() => p().clockHour());
       scene.setDaySource(() => p().clockDay());
 
@@ -511,9 +513,14 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
   useEffect(() => {
     sceneRef.current?.setHandHired(handHired);
   }, [handHired]);
+  const greenhouseTx = greenhouse?.tx;
+  const greenhouseTy = greenhouse?.ty;
   useEffect(() => {
-    sceneRef.current?.setGreenhouseBuilt(greenhouseBuilt);
-  }, [greenhouseBuilt]);
+    sceneRef.current?.setGreenhouse(greenhouseTx === undefined || greenhouseTy === undefined ? null : { tx: greenhouseTx, ty: greenhouseTy });
+  }, [greenhouseTx, greenhouseTy]);
+  useEffect(() => {
+    sceneRef.current?.setGreenhouseGhost(greenhouseGhost);
+  }, [greenhouseGhost]);
 
   useEffect(() => {
     sceneRef.current?.setBuildGhost(buildGhost);

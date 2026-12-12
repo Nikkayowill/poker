@@ -80,7 +80,7 @@ function ctx(overrides: Partial<FarmPredictContext> = {}): FarmPredictContext {
     contract: null,
     secrets: { held: {}, boostArmed: false },
     secretDonations: {} as FarmPredictContext["secretDonations"],
-    greenhouseBuilt: false,
+    greenhouse: null,
     cropFieldsUnlocked: false,
     soilTiles: [],
     forageNodes: [],
@@ -529,7 +529,7 @@ describe("predictStackAcresAction: buying and selling stock", () => {
   it("still guesses a Greenhouse crop with no bed -- it stands on the glasshouse grid", () => {
     const patch = predictStackAcresAction(
       { action: "stock", stock: "corn", inGreenhouse: true },
-      ctx({ profile: profile({ goldBalance: 10_000 }), seedStock: { corn: 2 }, greenhouseBuilt: true }),
+      ctx({ profile: profile({ goldBalance: 10_000 }), seedStock: { corn: 2 }, greenhouse: { tx: 40, ty: 20 } }),
     );
     expect(patch?.units).toHaveLength(1);
   });
@@ -862,10 +862,11 @@ describe("predictStackAcresAction: the rest of the shop", () => {
   });
 
   it("builds the Greenhouse once", () => {
-    const patch = predictStackAcresAction({ action: "build-greenhouse" }, ctx());
-    expect(patch?.greenhouseBuilt).toBe(true);
-    expect(predictStackAcresAction({ action: "build-greenhouse" }, ctx({ greenhouseBuilt: true }))).toBeNull();
+    const patch = predictStackAcresAction({ action: "build-greenhouse", tx: 40, ty: 20 }, ctx());
+    expect(patch?.greenhouse).toEqual({ tx: 40, ty: 20 });
+    expect(predictStackAcresAction({ action: "build-greenhouse", tx: 40, ty: 20 }, ctx({ greenhouse: { tx: 1, ty: 1 } }))).toBeNull();
   });
+
 });
 
 describe("predictStackAcresAction: dice rolls stay unpredicted", () => {
@@ -1041,6 +1042,12 @@ describe("predictStackAcresAction: fences", () => {
     }
     throw new Error("no yard grass on the Homestead");
   })();
+
+  it("keeps a piece off the Greenhouse once it stands", () => {
+    const body = { action: "place-fence" as const, ...grass };
+    expect(predictStackAcresAction(body, ctx({ inventory: { wood: 5 }, greenhouse: { tx: grass.tx - 1, ty: grass.ty - 1 } }))).toBeNull();
+    expect(predictStackAcresAction(body, ctx({ inventory: { wood: 5 }, greenhouse: { tx: grass.tx + 1, ty: grass.ty + 1 } }))?.fences).toEqual([grass]);
+  });
 
   it("puts the piece up and takes its Wood under the finger", () => {
     const patch = predictStackAcresAction({ action: "place-fence", ...grass }, ctx({ inventory: { wood: 5 } }));

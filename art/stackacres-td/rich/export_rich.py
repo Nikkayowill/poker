@@ -114,8 +114,8 @@ def write_hoeable(area, ground, data):
     # Squares that walk but are not ground to dig: the terrace's stair.
     blocked.update(getattr(area, "no_hoe", ()))
     # Ground that already answers a tap keeps its own job. Grass inside the hen
-    # pen feeds the hens, and the greenhouse's footing opens the greenhouse; if
-    # the hoe could break a bed there, the same tap would start digging instead.
+    # pen feeds the hens; if the hoe could break a bed there, the same tap would
+    # start digging instead.
     for tag, zx, zy, zw, zh in area.zones:
         for ty in range(zy // T, (zy + zh - 1) // T + 1):
             for tx in range(zx // T, (zx + zw - 1) // T + 1):

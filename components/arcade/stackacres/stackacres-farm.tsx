@@ -1,7 +1,7 @@
 "use client";
 
 import { fenceKey, type FencePiece } from "@/lib/stackacres/fences";
-import type { GuardDog } from "@/lib/stackacres/guard-dog";
+import { dogSquares, type GuardDog } from "@/lib/stackacres/guard-dog";
 import { soilToMapTile } from "@/lib/stackacres/hoeable";
 import {
   useCallback,
@@ -297,11 +297,13 @@ import {
 import { sendActionWithRetry } from "@/lib/stackacres/action-retry";
 import { EMPTY_EMPIRE, type EmpireSnapshot } from "@/lib/stackacres/empire-buildings";
 import { useEmpireBuild } from "./empire-build";
+import { useGreenhousePlace } from "./greenhouse-place";
+import { greenhouseSiteKey, type GreenhouseGround, type GreenhouseSite } from "@/lib/stackacres/greenhouse-site";
 import { useHerdPlace } from "./herd-place";
 import { comboLabel, nextCombo, type ComboState } from "@/lib/stackacres/combo";
 import { useAcreDeed } from "./acre-deed";
 import { acreGate, acresView, type StackAcresAcresView } from "@/lib/stackacres/acres";
-import { isHerdStock } from "@/lib/stackacres/herd";
+import { herdSquares, isHerdStock } from "@/lib/stackacres/herd";
 import type { GroceryView } from "@/lib/stackacres/grocery";
 import { useGroceryArrange } from "./grocery-arrange";
 import { GroceryDesk, type DeskTab } from "./grocery-desk";
@@ -623,12 +625,12 @@ interface StackAcresResponse {
    *  only from a response old enough to predate the feature. */
   secrets?: { held: Partial<Record<SecretItemId, number>>; boostArmed: boolean };
   secretDonations?: Record<SecretItemId, boolean>;
-  /** Whether the Greenhouse (lib/stackacres/greenhouse.ts) has been built.
-   *  Absent only from a response old enough to predate the feature, which
-   *  `applyResponse` reads as "not yet". */
-  greenhouseBuilt?: boolean;
+  /** Where the Greenhouse (lib/stackacres/greenhouse.ts) stands, or null while
+   *  the farm has none. Absent only from a response old enough to predate the
+   *  feature, which `applyResponse` reads as "not yet". */
+  greenhouse?: GreenhouseSite | null;
   /** Whether the Crop Fields (lib/stackacres/crop-fields.ts) have been
-   *  unlocked. Same "absent means not yet" posture as `greenhouseBuilt`. */
+   *  unlocked. Same "absent means not yet" posture as `greenhouse`. */
   cropFieldsUnlocked?: boolean;
   /** Whether this farm has already seen the opening (lib/stackacres/opening.ts). Only a live answer is
    *  trusted for it: the offline copy of the farm leaves it out. */
@@ -880,7 +882,7 @@ function farmFieldsOf(data: Partial<StackAcresResponse>): Partial<FarmFields> {
   if (data.tool) fields.tool = toStackAcresToolTier(data.tool);
   if (data.cutters) fields.cutters = ownedStackAcresCutters(data.cutters);
   if (typeof data.influence === "number") fields.influence = data.influence;
-  if (typeof data.greenhouseBuilt === "boolean") fields.greenhouseBuilt = data.greenhouseBuilt;
+  if (data.greenhouse !== undefined) fields.greenhouse = data.greenhouse;
   if (typeof data.cropFieldsUnlocked === "boolean") fields.cropFieldsUnlocked = data.cropFieldsUnlocked;
   if (data.soilTiles) fields.soilTiles = data.soilTiles;
   if (data.forageNodes) fields.forageNodes = data.forageNodes;
@@ -1207,7 +1209,7 @@ export function StackAcresFarm() {
   const [showGreenhouse, setShowGreenhouse] = useState(false);
   /** The player's house panel (./stackacres-house.tsx): the kitchen. */
   const [showHouse, setShowHouse] = useState(false);
-  const [greenhouseBuilt, setGreenhouseBuilt] = useState(false);
+  const [greenhouse, setGreenhouse] = useState<GreenhouseSite | null>(null);
   const [cropFieldsUnlocked, setCropFieldsUnlocked] = useState(false);
   /** Every choppable tree's current chop state -- see lib/stackacres/wood.ts.
    *  Empty until the first response lands, same "fresh player" posture
@@ -1780,7 +1782,7 @@ export function StackAcresFarm() {
     lay("tool", setToolTier);
     lay("cutters", setCutters);
     lay("influence", setInfluence);
-    lay("greenhouseBuilt", setGreenhouseBuilt);
+    lay("greenhouse", setGreenhouse);
     lay("cropFieldsUnlocked", setCropFieldsUnlocked);
     lay("soilTiles", setSoilTiles);
     lay("forageNodes", setForageNodes);
@@ -1900,7 +1902,7 @@ export function StackAcresFarm() {
       contract: processing.contract,
       secrets,
       secretDonations,
-      greenhouseBuilt,
+      greenhouse,
       cropFieldsUnlocked,
       // This profile's placed soil.
       soilTiles,
@@ -1938,7 +1940,7 @@ export function StackAcresFarm() {
       processing,
       secrets,
       secretDonations,
-      greenhouseBuilt,
+      greenhouse,
       cropFieldsUnlocked,
       soilTiles,
     ],
@@ -3062,6 +3064,31 @@ export function StackAcresFarm() {
   });
   const herdPlace = useHerdPlace({ active: onHomesteadMap, units: liveUnits, dogs: guardDogs, gold, act });
   const openHerd = herdPlace.open;
+  /** What already stands on the yard, for the Greenhouse's green and red squares. */
+  const greenhouseGround = useMemo<GreenhouseGround>(
+    () => ({
+      beds: new Set(
+        soilTiles.map((tile) => {
+          const { mx, my } = soilToMapTile(tile.tx, tile.ty);
+          return greenhouseSiteKey(mx, my);
+        }),
+      ),
+      fences: new Set(fences.map((piece) => greenhouseSiteKey(piece.tx, piece.ty))),
+      animals: new Set([...herdSquares(liveUnits), ...dogSquares(guardDogs)]),
+    }),
+    [soilTiles, fences, liveUnits, guardDogs],
+  );
+  const greenhousePlace = useGreenhousePlace({
+    active: onHomesteadMap,
+    greenhouse,
+    ground: greenhouseGround,
+    gold: profile?.goldBalance ?? 0,
+    unlimitedGold: profile?.unlimitedGold ?? false,
+    inventory: processing.inventory,
+    act,
+    farmerTile,
+  });
+  const beginGreenhouse = greenhousePlace.begin;
   const acreDeed = useAcreDeed({
     active: onHomesteadMap,
     acres,
@@ -3431,9 +3458,8 @@ export function StackAcresFarm() {
   );
 
   /**
-   * A finger landed on the Greenhouse, or on the stone footing it goes up on
-   * (lib/stackacres/greenhouse.ts). Opens the same panel either way -- built
-   * or not is what decides which of its two screens shows.
+   * A finger landed on the built Greenhouse (lib/stackacres/greenhouse.ts).
+   * Opens its panel: the beds inside.
    */
   const onWorldGreenhouseTap = useCallback(() => {
     panelSound();
@@ -3446,11 +3472,6 @@ export function StackAcresFarm() {
     panelSound();
     setShowGreenhouse(false);
   }, []);
-
-  const onBuildGreenhouse = useCallback(() => {
-    buySound();
-    void act({ action: "build-greenhouse" });
-  }, [act]);
 
   const onSowGreenhouse = useCallback(
     (stock: StackAcresStock) => {
@@ -4019,8 +4040,8 @@ export function StackAcresFarm() {
    * two renderings of one answer, never two answers.
    */
   const shopProgress = useMemo<StackAcresShopProgress>(
-    () => ({ sectors, influence, greenhouseBuilt, cropFieldsUnlocked }),
-    [sectors, influence, greenhouseBuilt, cropFieldsUnlocked],
+    () => ({ sectors, influence, greenhouseBuilt: greenhouse !== null, cropFieldsUnlocked }),
+    [sectors, influence, greenhouse, cropFieldsUnlocked],
   );
 
   /**
@@ -4463,6 +4484,7 @@ export function StackAcresFarm() {
       {build.controls}
       {arrange.controls}
       {herdPlace.controls}
+      {greenhousePlace.controls}
       {acreDeed.controls}
       {desk && grocery && (
         <GroceryDesk
@@ -4571,9 +4593,17 @@ export function StackAcresFarm() {
               fences={fences}
               guardDogs={guardDogs}
               empireBuildings={build.shown}
-              buildMode={build.buildMode || arrange.buildMode || herdPlace.buildMode}
+              buildMode={build.buildMode || arrange.buildMode || herdPlace.buildMode || greenhousePlace.buildMode}
               buildGhost={build.ghost}
-              onBuildTap={onGroceryMap ? arrange.onBuildTap : onEmpireMap ? build.onBuildTap : herdPlace.onBuildTap}
+              onBuildTap={
+                onGroceryMap
+                  ? arrange.onBuildTap
+                  : onEmpireMap
+                    ? build.onBuildTap
+                    : greenhousePlace.buildMode
+                      ? greenhousePlace.onBuildTap
+                      : herdPlace.onBuildTap
+              }
               grocery={groceryScene}
               groceryGhost={arrange.ghost}
               onJobBoardTap={onJobBoardTap}
@@ -4581,7 +4611,8 @@ export function StackAcresFarm() {
               onStaffTap={onStaffTap}
               tractorOwned={equipment.includes("tractor")}
               handHired={hand !== null}
-              greenhouseBuilt={greenhouseBuilt}
+              greenhouse={greenhouse}
+              greenhouseGhost={greenhousePlace.ghost}
               onDrivingChanged={setDriving}
               onUseSquare={onUseSquare}
               useKeyLabel={belt === "rod" ? "Cast" : BELT_TOOL_DEFS[belt].label}
@@ -5428,15 +5459,12 @@ export function StackAcresFarm() {
         />
       )}
       {awayReport && !openingOn && <StackAcresAwayReport report={awayReport} onClose={() => setAwayReport(null)} />}
-      {showGreenhouse && (
+      {showGreenhouse && greenhouse && (
         <StackAcresGreenhousePanel
-          built={greenhouseBuilt}
-          inventory={processing.inventory}
           units={liveUnits}
           seedStock={seedStock}
           water={water}
-          busy={isPending("build-greenhouse") || pendingByPrefix("stock")}
-          onBuild={onBuildGreenhouse}
+          busy={pendingByPrefix("stock")}
           onSow={onSowGreenhouse}
           onWater={onWaterGreenhouse}
           onCollect={onCollectGreenhouse}
@@ -5490,6 +5518,16 @@ export function StackAcresFarm() {
           onOpenVat={() => { panelSound(); setShowVat(true); }}
           axe={axe}
           onUpgradeAxe={onUpgradeAxe}
+          greenhouse={greenhouse}
+          onRaiseGreenhouse={
+            beginGreenhouse
+              ? () => {
+                  panelSound();
+                  setShowWorkshop(false);
+                  beginGreenhouse();
+                }
+              : null
+          }
           onClose={() => { panelSound(); setShowWorkshop(false); }}
         />
       )}

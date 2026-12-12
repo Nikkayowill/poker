@@ -15,6 +15,9 @@ import { Cog, Coins, Lock } from "lucide-react";
 import { useModalDismiss } from "@/components/use-modal-dismiss";
 import { BuildCostLines } from "./build-cost-lines";
 import { buildCost, buildShortfall, costSummary } from "@/lib/stackacres/build-cost";
+import { GREENHOUSE_SLOT_CAP, greenhouseBuildCheck } from "@/lib/stackacres/greenhouse";
+import type { GreenhouseSite } from "@/lib/stackacres/greenhouse-site";
+import { GREENHOUSE_FASTER_PERCENT } from "./stackacres-greenhouse-panel";
 import type { VatContainer } from "@/lib/stackacres/aging";
 import { inventoryQuantity, type StackAcresInventory } from "@/lib/stackacres/inventory";
 import {
@@ -115,6 +118,10 @@ export interface WorkshopModalProps {
   /** The axe held, and the Workshop's way to a better one (lib/stackacres/axe.ts). */
   axe: AxeLevel;
   onUpgradeAxe: (pay: AxePayment) => Promise<WorkshopActionResult>;
+  /** Where the Greenhouse stands, or null while the farm has none. */
+  greenhouse: GreenhouseSite | null;
+  /** Closes the sheet and starts putting the Greenhouse down on the yard. Null where that cannot be done. */
+  onRaiseGreenhouse: (() => void) | null;
   onClose: () => void;
 }
 
@@ -179,6 +186,51 @@ function AxeCard({
         </>
       ) : (
         <p className="sa-stock-yield">The best axe there is.</p>
+      )}
+    </article>
+  );
+}
+
+/** The Greenhouse: paid for here, then put down on the yard where the player likes. */
+function GreenhouseCard({
+  inventory,
+  gold,
+  greenhouse,
+  onRaise,
+}: {
+  inventory: StackAcresInventory;
+  gold: number;
+  greenhouse: GreenhouseSite | null;
+  onRaise: (() => void) | null;
+}) {
+  const check = greenhouseBuildCheck(inventory, gold, greenhouse !== null);
+  return (
+    <article className="sa-stock-card sa-workshop-machine">
+      <h3>Greenhouse</h3>
+      <p className="sa-workshop-job">
+        Crops grow {GREENHOUSE_FASTER_PERCENT}% faster under glass, rain or shine, up to {GREENHOUSE_SLOT_CAP} at once.
+      </p>
+      {greenhouse ? (
+        <p className="sa-stock-yield">Standing in your yard. Tap it to tend the beds.</p>
+      ) : (
+        <>
+          <p className="sa-build-cost">
+            <span className="sa-build-where">Put down in the yard</span>
+            <span className={clsx("sa-build-cost-item", { "is-short": !check.gold.met })}>
+              {check.gold.needed.toLocaleString()} Gold
+              {Number.isFinite(check.gold.held) && <em> (have {check.gold.held.toLocaleString()})</em>}
+            </span>
+            {check.lines.map((line) => (
+              <span key={line.item} className={clsx("sa-build-cost-item", { "is-short": !line.met })}>
+                {machineItemLabel(line.item, line.needed)}
+                <em> (have {line.held.toLocaleString()})</em>
+              </span>
+            ))}
+          </p>
+          <button type="button" className="sa-cta" disabled={!check.ok || onRaise === null} onClick={contain(() => onRaise?.())}>
+            {check.ok ? "Choose a spot" : "Not enough yet"}
+          </button>
+        </>
       )}
     </article>
   );
@@ -293,6 +345,8 @@ export function WorkshopModal({
   onOpenVat,
   axe,
   onUpgradeAxe,
+  greenhouse,
+  onRaiseGreenhouse,
   onClose,
 }: WorkshopModalProps) {
   const [now, setNow] = useState(() => Date.now());
@@ -642,6 +696,14 @@ export function WorkshopModal({
                 More machines ({hiddenMachineKindCount})
               </button>
             )}
+
+            <p className="sa-group-label">The Greenhouse</p>
+            <GreenhouseCard
+              inventory={inventory}
+              gold={unlimitedGold ? Number.POSITIVE_INFINITY : goldBalance}
+              greenhouse={greenhouse}
+              onRaise={onRaiseGreenhouse}
+            />
           </div>
         </div>
       </section>

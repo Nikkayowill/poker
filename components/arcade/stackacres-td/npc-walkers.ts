@@ -16,7 +16,8 @@ import {
   type Dir,
   type Pose,
 } from "@/lib/stackacres-td/npc-routine";
-import { NPC_ROUTINES, NPC_STATIONS, NPC_TEMPERAMENTS } from "@/lib/stackacres-td/npc-schedules";
+import { NPC_ROUTINES, NPC_TEMPERAMENTS, scheduleFor, type FarmSchedule } from "@/lib/stackacres-td/npc-schedules";
+import type { GreenhouseSite } from "@/lib/stackacres/greenhouse-site";
 
 /** The NPC sheets' four-frame walk was timed for this pace. */
 const WALK_TIMED_FOR = 40;
@@ -77,6 +78,8 @@ export class NpcWalkers {
   private keys = new Map<string, string>();
   private hooked = new WeakSet<Phaser.GameObjects.Sprite>();
   private live: { area: string; grid: Grid } | null = null;
+  /** Everyone's day on this farm: Ray and Ivy tend the Greenhouse only once one stands. */
+  private schedule: FarmSchedule = scheduleFor(null);
   /** People someone else is moving for now (the opening's choreography): left where they stand. */
   private held = new Set<string>();
   private msPerHour = 3_600_000;
@@ -113,7 +116,7 @@ export class NpcWalkers {
 
   /** The kind of place someone is keeping at `hour` on `day`, by the end of their station's name ("stalls"), or undefined. */
   private placeOf(name: string, day: number, hour: number): string | undefined {
-    if (!NPC_ROUTINES[name]) return undefined;
+    if (!this.schedule.routines[name]) return undefined;
     const kept = stationNameOn((d) => this.plan(name, d), day * 24 + hour);
     // "mabel-stalls-2" is the second spot at the stalls.
     const tail = kept.split("-").slice(1).join("-").replace(/-\d+$/, "");
@@ -164,6 +167,14 @@ export class NpcWalkers {
   /** The walk grid of the area the farmer is in, with his fences and whatever stands today. */
   setLiveGrid(area: string, grid: Grid): void {
     this.live = { area, grid };
+    this.stale = true;
+  }
+
+  /** The farm's Greenhouse went up (or came down): Ray and Ivy's days are planned again around it. */
+  setGreenhouse(site: GreenhouseSite | null): void {
+    const next = scheduleFor(site);
+    if (next === this.schedule) return;
+    this.schedule = next;
     this.stale = true;
   }
 
@@ -239,7 +250,7 @@ export class NpcWalkers {
       const areas: Record<string, AreaMap> = {};
       for (const [area, spec] of this.specs) areas[area] = areaMapOf(spec);
       if (this.live && areas[this.live.area]) areas[this.live.area] = { ...areas[this.live.area], grid: this.live.grid };
-      plan = planDay(NPC_ROUTINES[name], NPC_STATIONS, areas, this.msPerHour, this.varied ? daySeed(name, day) : undefined, this.varied ? day : undefined);
+      plan = planDay(this.schedule.routines[name], this.schedule.stations, areas, this.msPerHour, this.varied ? daySeed(name, day) : undefined, this.varied ? day : undefined);
       this.plans.set(key, plan);
       // Today and yesterday are all anyone needs; the oldest go first.
       while (this.plans.size > this.names().length * 3) this.plans.delete(this.plans.keys().next().value!);

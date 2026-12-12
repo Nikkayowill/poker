@@ -1,5 +1,6 @@
 import type { FencePiece } from "@/lib/stackacres/fences";
 import type { GuardDog } from "@/lib/stackacres/guard-dog";
+import type { GreenhouseSite } from "@/lib/stackacres/greenhouse-site";
 import type { EmpireBuildingKind, PlacedEmpireBuilding, Tile } from "@/lib/stackacres/empire-buildings";
 import type { GroceryItemKind, GroceryPlacement } from "@/lib/stackacres/grocery-layout";
 import type { Ref } from "react";
@@ -309,6 +310,11 @@ export interface BuildGhost {
   ok: boolean;
 }
 
+/** The Greenhouse being placed on the Homestead: where its plan would stand, and whether it may. */
+export interface GreenhouseGhost extends GreenhouseSite {
+  ok: boolean;
+}
+
 /** A fixture or piece of decor being placed in the grocery: where it would stand, and whether it may. */
 export interface GroceryGhost {
   kind: GroceryItemKind;
@@ -373,8 +379,10 @@ export interface StackAcresWorldProps {
   shelvesBare: boolean;
   /** Earl, the hired hand, works this farm, so he is on the Homestead. */
   handHired: boolean;
-  /** The Greenhouse is built, so it stands on its stone footing. */
-  greenhouseBuilt: boolean;
+  /** Where the Greenhouse stands, or null while the farm has none. */
+  greenhouse: GreenhouseSite | null;
+  /** The Greenhouse being placed, drawn see-through over green or red squares, or null. */
+  greenhouseGhost: GreenhouseGhost | null;
   /** He climbed onto the tractor or off it. */
   onDrivingChanged: (driving: boolean) => void;
   tool: StackAcresTool;

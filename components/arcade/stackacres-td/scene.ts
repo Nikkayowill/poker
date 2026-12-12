@@ -4978,6 +4978,13 @@ export class TopdownScene extends Phaser.Scene {
   }
 
   private marketOwnerClock = 0;
+  private marketForSale = false;
+
+  /** Whether the Market is still Marlowe's to sell. Not the same as `grocery === null`, which is also true while the player's own store is loading. */
+  setMarketForSale(forSale: boolean): void {
+    this.marketForSale = forSale;
+    this.syncMarketOwner();
+  }
 
   /**
    * The Market's owner and his two men are in the store only while it is still his to sell and it is one of
@@ -4985,7 +4992,7 @@ export class TopdownScene extends Phaser.Scene {
    */
   private syncMarketOwner(): void {
     if (this.areaName !== "grocery") return;
-    const here = this.grocery === null && ownerIsInTown(this.routineDay(), this.routineHour());
+    const here = this.marketForSale && ownerIsInTown(this.routineDay(), this.routineHour());
     for (const who of MARKET_OWNER_NAMES) {
       const node = this.npcSprites.get(who);
       if (!node) continue;

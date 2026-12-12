@@ -4696,6 +4696,7 @@ export function StackAcresFarm() {
               onTownBuyerTap={onWorldTownBuyerTap}
               onMarketOwnerTap={onWorldMarketOwnerTap}
               onSupplyBusTap={onWorldSupplyBusTap}
+              marketForSale={grocery !== null && !grocery.owned}
               shelvesBare={supplyBus?.bareShelves ?? false}
               onSignpostTap={onWorldSignpostTap}
               onWorkshopTap={onWorldWorkshopTap}

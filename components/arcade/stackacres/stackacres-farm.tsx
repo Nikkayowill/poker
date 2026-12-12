@@ -4208,7 +4208,7 @@ export function StackAcresFarm() {
   /**
    * The farmer has walked up to one of the Homestead's own trees and is
    * already swinging (the scene plays the swing, and refuses the tap itself
-   * when the tree is still a stump). One tap is one swing.
+   * when the tree is still growing back). One tap is one swing.
    */
   const onWorldTreeTap = useCallback(
     (nodeId: string, at: TapPoint) => {

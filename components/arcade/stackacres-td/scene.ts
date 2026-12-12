@@ -190,7 +190,7 @@ import { GET_OFF_TRACTOR_FIRST } from "@/lib/stackacres/tractor";
 import { depthStrips, type DepthStrip } from "@/lib/stackacres-td/building-depth";
 import { SeeThrough } from "./see-through";
 import { drawNodeTextures } from "./node-textures";
-import { NODE_ART, gatherKindOfTag, spentForage, spentStones, spentTrees, type SpentNode } from "@/lib/stackacres-td/gather-nodes";
+import { PICKED_ART, gatherKindOfTag, regrowLook, regrowMs, spentForage, spentStones, spentTrees, type SpentNode } from "@/lib/stackacres-td/gather-nodes";
 import { LAND_ART_SCALE, LAND_TEXTURES, landArt, type LandObstaclePlacement } from "@/lib/stackacres-td/land-obstacles";
 import type { LandObstacleSnapshot } from "@/lib/stackacres/land-clearing";
 import type { ForageNodeSnapshot } from "@/lib/stackacres/forage";
@@ -667,7 +667,7 @@ export class TopdownScene extends Phaser.Scene {
   private playerShadow!: Phaser.GameObjects.Ellipse;
   private animated: { sprite: Phaser.GameObjects.Image; frames: string[] }[] = [];
   private falls: Phaser.GameObjects.TileSprite[] = [];
-  /** `canopy` is a tree's swaying top; `stump` marks what is drawn in place of a spent tree or boulder. */
+  /** `canopy` is a tree's swaying top; `stump` marks the picked-over stub drawn in place of a bush with no seed. */
   private propImages: {
     spec: PropSpec;
     image: Phaser.GameObjects.Image;
@@ -805,6 +805,8 @@ export class TopdownScene extends Phaser.Scene {
   private travelerUnlocks: Partial<Record<TravelerId, boolean>> = {};
   /** Tag of a tree or boulder that is spent (`tree:homestead-1`) -> when it grows back. */
   private spent = new Map<string, number>();
+  /** Tag -> the comeback tween of a tree or boulder that has just regrown. */
+  private growing = new Map<string, Phaser.Tweens.Tween>();
   /** Ids of the obstacles already cleared off unclaimed land. Unlike a
    *  chopped tree, nothing here comes back, so this only ever grows. */
   private landDown = new Set<string>();
@@ -1394,6 +1396,8 @@ export class TopdownScene extends Phaser.Scene {
     this.animated = [];
     this.falls = [];
     this.propImages = [];
+    for (const tween of this.growing.values()) tween.stop();
+    this.growing.clear();
     this.landKinds.clear();
     this.swing = null;
     this.holding.clear();
@@ -1503,18 +1507,12 @@ export class TopdownScene extends Phaser.Scene {
         );
       }
       this.propImages.push({ spec, image, canopy, extras: cut?.extras, strips: cut?.strips });
-      const gather = gatherKindOfTag(spec.tag);
-      if (gather) {
-        // The stump or rubble, hidden until the node is spent. It keeps the tag so a tap on it still answers.
-        const stump = this.keep(this.add.image(spec.x, spec.y, NODE_ART[gather].texture).setOrigin(0.5, 1).setDepth(spec.y).setVisible(false));
-        // A stump blocks only the tile it stands on: the one under the trunk's foot.
-        // The art anchor is slightly right of the trunk's foot; use the
-        // visual base point rather than the prop origin when choosing the
-        // stump's one blocking tile.
-        const foot: [number, number] = [Math.floor((spec.x - 12) / this.area.tile), Math.floor((spec.y - 1) / this.area.tile)];
-        const middle = gather === "tree" ? spec.blocks.find(([tx, ty]) => tx === foot[0] && ty === foot[1]) : undefined;
+      if (gatherKindOfTag(spec.tag) === "forage") {
+        // The picked-over stub, hidden until the bush is spent. It keeps the tag so a tap on it still answers.
+        // A felled tree or mined boulder leaves nothing: its own picture just goes, and its tiles stop blocking.
+        const stump = this.keep(this.add.image(spec.x, spec.y, PICKED_ART.texture).setOrigin(0.5, 1).setDepth(spec.y).setVisible(false));
         this.propImages.push({
-          spec: { ...spec, w: stump.width, h: stump.height, ax: stump.width / 2, ay: stump.height, blocks: middle ? [middle] : [], sway: undefined },
+          spec: { ...spec, w: stump.width, h: stump.height, ax: stump.width / 2, ay: stump.height, blocks: [], sway: undefined },
           image: stump,
           stump: true,
         });
@@ -1769,14 +1767,7 @@ export class TopdownScene extends Phaser.Scene {
       image.setVisible(visible);
       canopy?.setVisible(visible);
       for (const extra of extras ?? []) extra.setVisible(visible);
-      if (visible) {
-        for (const [tx, ty] of spec.blocks) blocked.add(tileKey(tx, ty));
-        // A spent tree whose trunk tile was not found still blocks one tile,
-        // so a stump is never walked through.
-        if (stump && isSpent && kind === "tree" && spec.blocks.length === 0) {
-          blocked.add(tileKey(Math.floor(spec.x / this.area.tile), Math.floor((spec.y - 1) / this.area.tile)));
-        }
-      }
+      if (visible) for (const [tx, ty] of spec.blocks) blocked.add(tileKey(tx, ty));
     }
     // The supply bus blocks the squares under its wheels while it stands at the market.
     for (const t of this.busRig?.tiles(this.area.tile) ?? []) blocked.add(tileKey(t.tx, t.ty));
@@ -2499,6 +2490,17 @@ export class TopdownScene extends Phaser.Scene {
       const { anchor, face } = approachSpot(this.grid, this.pos, { x: spec.x, y: spec.y }, spec.w, spec.h);
       return { kind: "tag", tag: spec.tag!, anchor, face };
     }
+    // A felled tree or mined boulder leaves nothing to see, but a tap at its foot still gets the "still growing back" answer.
+    const emptySpot = this.propImages
+      .filter(({ spec, image, stump }) => !stump && !image.visible && spec.tag !== undefined && this.spent.has(spec.tag) && gatherKindOfTag(spec.tag) !== "forage")
+      .map(({ spec }) => ({ spec, distance: Math.hypot(map.x - spec.x, map.y - (spec.y - 4)) }))
+      .filter(({ distance }) => distance <= 12)
+      .sort((a, b) => a.distance - b.distance)[0];
+    if (emptySpot) {
+      const { spec } = emptySpot;
+      const { anchor, face } = approachSpot(this.grid, this.pos, { x: spec.x, y: spec.y }, spec.w, spec.h);
+      return { kind: "tag", tag: spec.tag!, anchor, face };
+    }
     for (const { spec, image } of this.propImages) {
       if (!spec.tag || !image.visible) continue;
       if (!image.getBounds().contains(map.x, map.y)) continue;
@@ -2919,8 +2921,8 @@ export class TopdownScene extends Phaser.Scene {
   }
 
   /**
-   * What was just felled, cleared or broken. Its picture is already hidden (or
-   * a stump now stands there). A tree tips over away from him and breaks into
+   * What was just felled, cleared or broken. Its picture is already hidden and
+   * nothing is left standing in its place. A tree tips over away from him and breaks into
    * three chunks where it lands; a rock or a bush breaks where it stood. The
    * chunks wait on the ground until he walks near (./chunk-drops.ts).
    */
@@ -3937,13 +3939,69 @@ export class TopdownScene extends Phaser.Scene {
     for (const { tag, regrowAt } of nodes) this.spent.set(tag, regrowAt);
     if (!this.booted) return;
     this.applyGates();
+    for (const tag of this.spent.keys()) if (tag.startsWith(prefix) && !before.has(tag)) this.settleGrowth(tag);
     for (const tag of this.spent.keys()) if (tag.startsWith(prefix) && !before.has(tag) && prefix !== "forage:") this.cameDown(tag);
+    // A tree or boulder that was spent and now stands again grows back in.
+    for (const tag of before) if (tag.startsWith(prefix) && !this.spent.has(tag)) this.growBack(tag);
     if (this.reducedMotion) return;
-    // Settle the stump or rubble that just appeared.
+    // Settle the picked-over stub that just appeared.
     for (const { spec, image, stump } of this.propImages) {
       if (!stump || !spec.tag?.startsWith(prefix) || before.has(spec.tag) || !this.spent.has(spec.tag)) continue;
       this.tweens.add({ targets: image, scaleY: { from: 1.35, to: 1 }, duration: 160, ease: "Quad.easeOut" });
     }
+  }
+
+  /** Puts a tree or boulder that was mid-comeback back to full size, so a fresh felling starts from the real picture. */
+  private settleGrowth(tag: string): void {
+    const tween = this.growing.get(tag);
+    if (!tween) return;
+    tween.stop();
+    this.growing.delete(tag);
+    for (const part of this.growParts(tag)) {
+      part.image.setScale(part.scale).setPosition(part.x, part.y).setAlpha(1);
+    }
+  }
+
+  /** The pictures that make up one tree or boulder, with the size and spot each is at when fully grown. */
+  private growParts(tag: string): { image: Phaser.GameObjects.Image; scale: number; x: number; y: number }[] {
+    return this.propImages
+      .filter(({ spec, stump }) => spec.tag === tag && !stump)
+      .flatMap(({ spec, image, canopy }) => [
+        { image, scale: spec.scale, x: spec.x - spec.ax, y: spec.y - spec.ay },
+        ...(canopy ? [{ image: canopy, scale: spec.scale, x: spec.x, y: spec.y }] : []),
+      ]);
+  }
+
+  /**
+   * A tree that has just regrown comes back as a small sapling and grows to its full size; a boulder fades in.
+   * Each picture shrinks toward the tree's foot, so it stays planted. With reduced motion it just appears.
+   */
+  private growBack(tag: string): void {
+    const kind = gatherKindOfTag(tag);
+    if (this.reducedMotion || (kind !== "tree" && kind !== "stone")) return;
+    const parts = this.growParts(tag);
+    const base = this.propImages.find(({ spec, stump }) => spec.tag === tag && !stump)?.spec;
+    if (!base || parts.length === 0) return;
+    this.settleGrowth(tag);
+    const apply = (progress: number): void => {
+      const look = regrowLook(kind, progress);
+      for (const part of parts) {
+        if (!part.image.active) continue;
+        part.image
+          .setScale(part.scale * look.scale)
+          .setPosition(base.x + (part.x - base.x) * look.scale, base.y + (part.y - base.y) * look.scale)
+          .setAlpha(look.alpha);
+      }
+    };
+    apply(0);
+    const tween = this.tweens.addCounter({
+      from: 0,
+      to: 1,
+      duration: regrowMs(kind),
+      onUpdate: (counter) => apply(counter.getValue() ?? 1),
+      onComplete: () => this.settleGrowth(tag),
+    });
+    this.growing.set(tag, tween);
   }
 
   /** Spent nodes stand again once their clock runs out, without waiting on a fresh read. */
@@ -3951,13 +4009,15 @@ export class TopdownScene extends Phaser.Scene {
     if (this.spent.size === 0 || time < this.nextRegrowCheck) return;
     this.nextRegrowCheck = time + 1000;
     const now = Date.now();
-    let grown = false;
+    const grown: string[] = [];
     for (const [tag, regrowAt] of this.spent) {
       if (regrowAt > now) continue;
       this.spent.delete(tag);
-      grown = true;
+      grown.push(tag);
     }
-    if (grown) this.applyGates();
+    if (grown.length === 0) return;
+    this.applyGates();
+    for (const tag of grown) this.growBack(tag);
   }
 
   /** What is still standing on land being cleared, straight off the
@@ -4624,7 +4684,7 @@ export class TopdownScene extends Phaser.Scene {
   nodeDrawn(tag: string): "standing" | "spent" | null {
     const parts = this.propImages.filter(({ spec }) => spec.tag === tag);
     if (parts.length === 0) return null;
-    return parts.some(({ stump, image }) => stump && image.visible) ? "spent" : "standing";
+    return parts.some(({ stump, image }) => !stump && image.visible) ? "standing" : "spent";
   }
 
   /** e2e only: where one obstacle on land being cleared is standing, or null

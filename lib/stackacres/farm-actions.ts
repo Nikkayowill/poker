@@ -21,7 +21,8 @@ import {
   type StackAcresStock,
 } from "./catalogue";
 import type { StackAcresBuyableCutter } from "./cutters";
-import type { StackAcresBuyableEquipment } from "./tractor";
+import type { StackAcresBuyableEquipment } from "./hoes";
+import type { SprinklerKind } from "./sprinklers";
 import type { HiddenZoneId, SecretItemId } from "./secrets";
 import type { NpcId } from "./friendship";
 import type { MachineItemId } from "./machine-items";
@@ -111,7 +112,7 @@ export type Action =
   | { action: "upgrade-tool" }
   | { action: "upgrade-axe"; pay: AxePayment }
   | { action: "buy-cutter"; cutter: StackAcresBuyableCutter }
-  // A machine from Ray (./tractor.ts). Spends Gold and Metal.
+  // A better hoe (./hoes.ts). Spends Gold.
   | { action: "buy-equipment"; kind: StackAcresBuyableEquipment }
   // Earl, the hired hand (./hired-hand.ts). `hire-hand` pays his first day;
   // `hand-chores` pays any wage owed and lets him take a pass at the beds.
@@ -151,11 +152,14 @@ export type Action =
   // Placeable soil beds (./soil.ts). `tx`/`ty` are SOIL_TILE lattice
   // coordinates, not world units -- see soilTileAt. Breaking ground is free:
   // neither action spends or refunds anything.
-  // `tiles` is the tractor's straight row; `tx`/`ty` stay the first bed of it.
+  // `tiles` is a hoe's straight row; `tx`/`ty` stay the first bed of it.
   | { action: "place-soil-tile"; tx: number; ty: number; tiles?: { tx: number; ty: number }[] }
   | { action: "remove-soil-tile"; tx: number; ty: number }
   | { action: "place-fence"; tx: number; ty: number }
   | { action: "remove-fence"; tx: number; ty: number }
+  // Sprinklers (./sprinklers.ts), by soil square. Wood and Stone only, both ways; no Gold.
+  | { action: "place-sprinkler"; tx: number; ty: number; kind: SprinklerKind }
+  | { action: "remove-sprinkler"; tx: number; ty: number }
   // Sheep and cattle stand where the player sets them (./herd.ts), by Homestead
   // map square. Neither spends or refunds anything.
   | { action: "place-animal"; unitId: string; tx: number; ty: number }
@@ -282,7 +286,7 @@ export function intentOf(body: Action): string {
   // Likewise one piece of the grocery's floor, and one person at a time hired or let go. Keyed on kind as
   // well as the square, checked before the generic `tx` branch below: two different kinds can share a
   // square (a rug under a fixture), and buying one must never be taken for a retry of the other.
-  // A tractor row is its own intent, apart from a single bed at its first square.
+  // A hoe's row is its own intent, apart from a single bed at its first square.
   if (body.action === "place-soil-tile" && body.tiles && body.tiles.length > 0) {
     return `place-soil-tile:${body.tiles.map((tile) => `${tile.tx},${tile.ty}`).join(";")}`;
   }

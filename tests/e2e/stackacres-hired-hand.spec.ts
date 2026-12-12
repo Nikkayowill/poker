@@ -3,17 +3,15 @@ import { isHoeableMapTile, isWildMapTile, mapToSoilTile } from "@/lib/stackacres
 import { HOMESTEAD_MAP_HEIGHT, HOMESTEAD_MAP_WIDTH } from "@/lib/stackacres/homestead-ground";
 
 /**
- * Earl, end to end: hired at Ray's counter, standing on the Homestead, and his
+ * Earl, end to end: hired by talking to Ray, standing on the Homestead, and his
  * first chores pass watering the seed sown before he was hired.
  *
  * The wage and the pass are held in lib/server/stackacres-hired-hand-service.test.ts.
- * What only a browser shows is that the pieces meet: the shelf's Hire reaches the
+ * What only a browser shows is that the pieces meet: Ray's Hire a hand reaches the
  * server, the map draws him, and the page keeps asking for his chores on its own.
  */
 
 const ADMIN_SECRET = "playwright-admin-secret";
-const INSIDE_BARN = { x: 192, y: 150 };
-const BARN_COUNTER = { x: 296, y: 94 };
 const WALK_MS = 4_000;
 /** Six bare yard squares in a row, read off the real map so a redrawn yard cannot leave this digging a road. */
 const BEDS = (() => {
@@ -31,6 +29,7 @@ const FIRST_PASS_MS = 50_000;
 interface HandHandle {
   scene: {
     clientPointFor: (x: number, y: number) => { x: number; y: number };
+    npcPoint: (name: string) => { x: number; y: number } | null;
     placeFarmer: (area: string, at: { x: number; y: number }) => Promise<void>;
     handState: () => { drawn: boolean; busy: boolean; at: { x: number; y: number } };
   };
@@ -82,22 +81,21 @@ test("hire Earl at Ray's, see him on the farm, and watch him water the seed", as
     await page.waitForTimeout(1500);
     expect((await scene(page)).drawn).toBe(false);
 
-    await page.evaluate(
-      (at) => (window as unknown as { __stackacres: HandHandle }).__stackacres.scene.placeFarmer("barn", at),
-      INSIDE_BARN,
+    // Ray is out on the Homestead. Hiring is a word with him, not a shelf in the store.
+    await page.waitForFunction(
+      () => (window as unknown as { __stackacres: HandHandle }).__stackacres.scene.npcPoint("ray") !== null,
+      null,
+      { timeout: 15_000 },
     );
-    await page.waitForTimeout(500);
-    const counter = await page.evaluate(
-      (at) => (window as unknown as { __stackacres: HandHandle }).__stackacres.scene.clientPointFor(at.x, at.y),
-      BARN_COUNTER,
-    );
-    await page.touchscreen.tap(counter.x, counter.y);
+    const ray = await page.evaluate(() => {
+      const world = (window as unknown as { __stackacres: HandHandle }).__stackacres.scene;
+      const at = world.npcPoint("ray");
+      return at ? world.clientPointFor(at.x, at.y) : null;
+    });
+    expect(ray).not.toBeNull();
+    await page.touchscreen.tap(ray!.x, ray!.y);
     await page.waitForTimeout(WALK_MS);
-    const sheet = page.getByRole("dialog", { name: "Supply store" });
-    await expect(sheet).toBeVisible();
-    await sheet.getByRole("tab", { name: "Tools" }).click();
-    const card = sheet.getByTestId("sa-hire-hand");
-    await card.scrollIntoViewIfNeeded();
+    const card = page.getByRole("dialog", { name: "Talk to Ray" });
     await expect(card).toBeVisible();
     // The page asks for his chores on a timer. Counted from the hire, so a timer that
     // restarts on every answer (it once asked about twice a second) fails below.
@@ -108,15 +106,9 @@ test("hire Earl at Ray's, see him on the farm, and watch him water the seed", as
     const hired = page.waitForResponse(
       (response) => response.url().includes("/api/stackacres/actions") && (response.request().postData() ?? "").includes("hire-hand"),
     );
-    await card.getByRole("button", { name: "Hire" }).click();
+    await card.getByRole("button", { name: /Hire a hand/ }).click();
     expect((await hired).ok()).toBe(true);
-    await expect(card.getByText("Working your farm.")).toBeVisible();
-    await sheet.getByRole("button", { name: "Close" }).click();
-
-    await page.evaluate(
-      (at) => (window as unknown as { __stackacres: HandHandle }).__stackacres.scene.placeFarmer("homestead", at),
-      { x: 700, y: 380 },
-    );
+    await expect(card).toBeHidden();
     await page.waitForTimeout(500);
     expect((await scene(page)).drawn).toBe(true);
 

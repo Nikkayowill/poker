@@ -1,4 +1,5 @@
 import type { FencePiece } from "@/lib/stackacres/fences";
+import type { Sprinkler } from "@/lib/stackacres/sprinklers";
 import type { GuardDog } from "@/lib/stackacres/guard-dog";
 import type { EmpireBuildingKind, PlacedEmpireBuilding, Tile } from "@/lib/stackacres/empire-buildings";
 import type { GroceryItemKind, GroceryPlacement } from "@/lib/stackacres/grocery-layout";
@@ -22,7 +23,7 @@ import type { WoodNodeSnapshot } from "@/lib/stackacres/wood";
 import type { StoneNodeSnapshot } from "@/lib/stackacres/stone-nodes";
 import type { ForageNodeSnapshot } from "@/lib/stackacres/forage";
 import type { LandObstacleSnapshot } from "@/lib/stackacres/land-clearing";
-import type { Facing } from "@/lib/stackacres/tractor";
+import type { Facing } from "@/lib/stackacres/hoes";
 import type { TopdownArea } from "@/lib/stackacres-td/field";
 import type { Point } from "@/lib/stackacres-td/movement";
 
@@ -86,11 +87,13 @@ export interface UseSquare {
   at: TapPoint;
   /** True while the Use key is held down and he is walking a row, false for a single press or a tap. */
   stroke: boolean;
-  /** Which way he is facing, which is the way a tractor row runs (lib/stackacres/tractor.ts). */
+  /** Which way he is facing, which is the way a hoe row runs (lib/stackacres/hoes.ts). */
   facing?: Facing;
   /** A tap on Homestead ground that can't take a bed. He just walks there; the shell only
    *  says why when the tool held works beds (the hoe, the seed pouch, the fence). */
   bare?: boolean;
+  /** Set when the Use key was held long enough to show the row, then let go: work the whole row ahead. */
+  row?: boolean;
 }
 
 /**
@@ -201,6 +204,8 @@ export interface StackAcresWorldApi {
   handChores: (jobs: { unitId: string; kind: "water" | "harvest" }[]) => void;
   /** The farmer acts out a water, harvest, hoe or planting drop where he stands. */
   farmerAction: (action: FarmerAction, impact?: TapPoint) => void;
+  /** A better hoe's row landing: dust ripples down the beds after the first, and a hoe gives the ground a small shake. */
+  rowImpact: (tiles: readonly { tx: number; ty: number }[], kind: "hoe" | "plant") => void;
   /** Plays the opening a new farm gets once (lib/stackacres/opening.ts). `onStaged` fires when the first
    *  frame is set, `onLine` carries Ray's words (null clears them) and `onDone` fires when the player has
    *  the farmer back, whether it played out or was skipped. */
@@ -299,8 +304,6 @@ export interface StackAcresWorldApi {
    * view is back; with no map to fade, it just runs `whileDark`.
    */
   sleep: (whileDark: () => Promise<void> | void) => Promise<void>;
-  /** Climbs down off the tractor, if he is on it. */
-  getOffTractor: () => void;
 }
 
 /** A building being placed: where it would stand, and whether it may. */
@@ -350,6 +353,8 @@ export interface StackAcresWorldProps {
   landObstacles: readonly LandObstacleSnapshot[];
   /** Every fence piece the farm has put up, by Homestead map square (lib/stackacres/fences.ts). */
   fences: readonly FencePiece[];
+  /** Every sprinkler the farm has put up, by soil square (lib/stackacres/sprinklers.ts). */
+  sprinklers: readonly Sprinkler[];
   /** The guard dogs standing on the Homestead, by map square (lib/stackacres/guard-dog.ts). */
   guardDogs: readonly GuardDog[];
   /** The buildings standing on the Far Field (lib/stackacres/empire-buildings.ts). */
@@ -369,16 +374,12 @@ export interface StackAcresWorldProps {
   onStoreDeskTap: () => void;
   /** A finger landed on someone working at the grocery. */
   onStaffTap: (name: string, at: TapPoint) => void;
-  /** The farm owns a tractor, so one is parked by the barn to climb onto. */
-  tractorOwned: boolean;
   /** The last supply bus left short, so the town's shelves are bare. */
   shelvesBare: boolean;
   /** Earl, the hired hand, works this farm, so he is on the Homestead. */
   handHired: boolean;
   /** The Greenhouse is built, so it stands on its stone footing. */
   greenhouseBuilt: boolean;
-  /** He climbed onto the tractor or off it. */
-  onDrivingChanged: (driving: boolean) => void;
   tool: StackAcresTool;
   /** Fired once, by nonce, to trigger the gold-burst effect on one unit --
    *  the client-side twin of a confirmed collect. */
@@ -397,6 +398,12 @@ export interface StackAcresWorldProps {
    * shell now; it replaced the drag tokens and the seed ring.
    */
   onUseSquare: (square: UseSquare) => void;
+  /** The Use key has been held long enough to show a row (the square in front), or was let go or walked off (null). */
+  onUseCharge: (square: UseSquare | null) => void;
+  /** The belt holds the hoe or seeds and the farm owns a better hoe, so a held Use key charges a row. */
+  hoeChargeable: boolean;
+  /** The beds a held press will work, drawn green until it is let go. */
+  workPreview: readonly { tx: number; ty: number }[];
   /** A finger landed on this district's fenced ground, on nothing in
    *  particular -- an offer to seed something there. `world` is the same
    *  point in world units, alongside the CSS-pixel `at` -- see

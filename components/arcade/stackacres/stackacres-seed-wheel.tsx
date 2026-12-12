@@ -4,6 +4,7 @@ import clsx from "clsx";
 import { useEffect, useRef } from "react";
 import type { StackAcresCrop } from "@/lib/stackacres/catalogue";
 import type { PainterName } from "./stackacres-art";
+import { SEED_SELLER_NAME, SEED_SELLER_WHERE } from "@/lib/stackacres/seed-seller";
 import { StackAcresIcon } from "./stackacres-icon";
 
 /**
@@ -23,8 +24,8 @@ import { StackAcresIcon } from "./stackacres-icon";
  *
  * An empty wheel used to offer a button through to Ray's shop. Seeds come off
  * the farmyard's berry bushes now (lib/stackacres/forage.ts), which is both
- * free and the first thing a new farm can do, so the empty row just says where
- * to look and does not send anyone shopping.
+ * free and the first thing a new farm can do, and Cora sells the rest in town
+ * (the barn stopped selling seed), so the empty row says where to look.
  */
 
 export interface SeedWheelItem {
@@ -72,7 +73,10 @@ export function StackAcresSeedWheel({ items, picked, onPick, onClose }: StackAcr
       </button>
       {empty ? (
         <div className="sa-gel-empty">
-          <p>No seeds on hand. Wheat seed is at the barn, and the berry bushes around the yard hold seed too.</p>
+          <p>
+            No seeds on hand. {SEED_SELLER_NAME} sells seed at {SEED_SELLER_WHERE}, and the berry bushes around the
+            Homestead hold some too.
+          </p>
         </div>
       ) : (
         <div className={clsx("sa-gel-scroll", { "is-scrollable": items.length > 3 })}>

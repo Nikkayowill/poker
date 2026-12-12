@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The Far Field: open land behind the Homestead's east gate, empty so the player can build on it.
 
-40x30 tiles. The same grass, litter, flowers and tree crowns as the Homestead, so walking through the gate
+40x30 tiles. The same grass and tree crowns as the Homestead, so walking through the gate
 reads as the next field over and not another game. A treeline runs round the edge with a gap at the west
 edge, where the gate is. Inside it the field is open: nothing stands in it and nothing is built, so the player
 has the whole of it to clear and build on (docs/stackacres-second-map-direction.md section 6a).
@@ -52,29 +52,11 @@ def _treeline(a):
             a.solid.add((tx, ty))
 
 
-def _flowers(a):
-    """Clumps scattered through the open field, thin, the way the Homestead's meadow carries them."""
-    kinds = farm_extras.KINDS
-    placed = 0
-    for y in range(8, MH * T, 11):
-        for x in range(8, MW * T, 11):
-            fx = x + int(kit.hash2(x, y, 21) * 8) - 4
-            fy = y + int(kit.hash2(x, y, 22) * 8) - 4
-            tx, ty = fx // T, fy // T
-            if tx < BORDER + 1 or tx >= MW - BORDER - 1 or ty < BORDER + 1 or ty >= MH - BORDER - 1:
-                continue
-            if kit.hash2(x, y, 23) < 0.05:
-                kind = kinds[int(kit.hash2(x, y, 24) * len(kinds))]
-                a.add(farm_extras.flower_clump(kind, placed), fx, fy, ground=True)
-                placed += 1
-
-
 def build(for_game=False):
     a = Area("empire", MW, MH)
     # The way back: the west edge, onto the Homestead's east gate.
     a.exit("homestead", 0, 224, 10, 32, (984, 480))
     _treeline(a)
-    _flowers(a)
     # A board above the lane in, so the way back reads from the first step.
     a.add(direction_sign.sign("HOMESTEAD", "west"), 130, 207, (6, 2))
     a.spawn = SPAWN

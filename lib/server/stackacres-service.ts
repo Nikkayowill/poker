@@ -226,7 +226,7 @@ import {
 } from "./stackacres-empire-building-store";
 import { createGrocery, readGrocery, writeGrocery, stackAcresGroceryFromBatchRow } from "./stackacres-grocery-store";
 import { applicantsFor, hiringFee } from "@/lib/stackacres/grocery-crew";
-import { bankTill, freshTill, groceryRates, readTill } from "@/lib/stackacres/grocery-economy";
+import { freshTill, groceryRates, groceryStockBin, readTill, settleTill } from "@/lib/stackacres/grocery-economy";
 import {
   ARRANGE_MESSAGES,
   GROCERY_ITEMS,
@@ -4880,13 +4880,16 @@ async function changeGrocery(
 ): Promise<GroceryState> {
   for (let attempt = 0; attempt < 4; attempt++) {
     const state = await requireGrocery(profileId, now);
-    const changed = change(state);
+    const settled = settleTill(state.till, state.stock, groceryRatesOf(state), now);
+    const effective = { ...state, till: settled.till, stock: settled.stock };
+    const changed = change(effective);
     const next = {
-      staff: changed.staff ?? state.staff,
-      layout: changed.layout ?? state.layout,
-      till: changed.till ?? bankTill(state.till, groceryRatesOf(state), now),
+      staff: changed.staff ?? effective.staff,
+      layout: changed.layout ?? effective.layout,
+      stock: changed.stock ?? effective.stock,
+      till: changed.till ?? effective.till,
       collected: changed.collected ?? state.collected,
-      loanOwed: changed.loanOwed ?? state.loanOwed,
+      loanOwed: changed.loanOwed ?? effective.loanOwed,
     };
     if (await writeGrocery(profileId, state.version, next)) return { ...next, version: state.version + 1 };
   }
@@ -5067,7 +5070,8 @@ export async function collectStackAcresGroceryTill(token: string, now = new Date
   let toLoan = 0;
   let from = 0;
   await changeGroceryChecked(profile.id, now, (current) => {
-    const reading = readTill(current.till, groceryRatesOf(current), now);
+    const settled = settleTill(current.till, current.stock, groceryRatesOf(current), now);
+    const reading = readTill(settled.till, groceryRatesOf(current), now);
     if (reading.pay <= 0 && !reading.full) throw new StackAcresRequestError("Nothing in the till yet.", 409);
     // While the Market is on a loan, a share of the takings goes to it. The rest is the player's, and no
     // more than the takings are ever taken: the wallet is never touched here.
@@ -5075,10 +5079,44 @@ export async function collectStackAcresGroceryTill(token: string, now = new Date
     pay = split.toPlayer;
     toLoan = split.toLoan;
     from = current.version;
-    return { till: freshTill(now), collected: current.collected + reading.pay, loanOwed: current.loanOwed - split.toLoan };
+    return {
+      till: freshTill(now),
+      stock: settled.stock,
+      collected: current.collected + reading.pay,
+      loanOwed: current.loanOwed - split.toLoan,
+    };
   });
   await payOutGold(profile.id, pay, `grocery-till:${profile.id}:${from}`, "stackacres_grocery_till");
   return { ...(await view(await ensureProfile(token), now)), groceryPaid: pay, groceryToLoan: toLoan };
+}
+
+/** Deposits farm goods into the owned store, whether carried to its stockroom or sent by the farm truck. */
+export async function depositStackAcresGroceryStock(
+  token: string,
+  input: { item: string; quantity: number },
+  now = new Date(),
+): Promise<StackAcresView> {
+  requireGroceryOpen();
+  const profile = await ensureProfile(token);
+  if (!isMachineItem(input.item) || !Number.isInteger(input.quantity) || input.quantity <= 0) {
+    throw new StackAcresRequestError("Choose a real farm good and a positive quantity.", 400, { round: await snapshots(profile.id, now) });
+  }
+  if (!groceryStockBin(input.item)) {
+    throw new StackAcresRequestError("That good does not belong in a grocery stock bin.", 400, { round: await snapshots(profile.id, now) });
+  }
+  const item = input.item;
+  if ((await adjustStackAcresInventory(profile.id, input.item, -input.quantity)) === null) {
+    throw new StackAcresRequestError("You do not have enough of that good.", 400, { round: await snapshots(profile.id, now) });
+  }
+  try {
+    await changeGroceryChecked(profile.id, now, (state) => ({
+      stock: { ...state.stock, [item]: (state.stock[item] ?? 0) + input.quantity },
+    }));
+  } catch (error) {
+    await adjustStackAcresInventory(profile.id, input.item, input.quantity).catch(() => null);
+    throw error;
+  }
+  return view(await ensureProfile(token), now);
 }
 
 /** Why the store can't be laid out like this, in the words the arrange bar shows. */

@@ -1,6 +1,7 @@
 import "server-only";
 
 import { isGroceryItemKind, type GroceryPlacement } from "@/lib/stackacres/grocery-layout";
+import type { GroceryStock } from "@/lib/stackacres/grocery-economy";
 import type { GroceryState } from "@/lib/stackacres/grocery";
 import { adminClient } from "./supabase-admin";
 
@@ -28,6 +29,7 @@ const clone = (state: GroceryState): GroceryState => ({
   ...state,
   staff: [...state.staff],
   layout: state.layout.map((item) => ({ ...item })),
+  stock: { ...state.stock },
   till: { ...state.till },
 });
 
@@ -48,6 +50,7 @@ export function stackAcresGroceryFromBatchRow(
   data: {
     staff: unknown[];
     layout: unknown;
+    stock?: unknown;
     till_takings: number | string;
     till_wages: number | string;
     till_since: string;
@@ -61,6 +64,7 @@ export function stackAcresGroceryFromBatchRow(
   return {
     staff: (data.staff ?? []).map(String),
     layout: layoutOf(data.layout),
+    stock: stockOf(data.stock),
     till: {
       takings: Number(data.till_takings),
       wages: Number(data.till_wages),
@@ -73,6 +77,14 @@ export function stackAcresGroceryFromBatchRow(
   };
 }
 
+function stockOf(value: unknown): GroceryStock {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  return Object.fromEntries(Object.entries(value).flatMap(([item, quantity]) => {
+    const amount = Number(quantity);
+    return Number.isInteger(amount) && amount > 0 ? [[item, amount]] : [];
+  })) as GroceryStock;
+}
+
 export async function readGrocery(profileId: string): Promise<GroceryState | null> {
   const supabase = adminClient();
   if (!supabase) {
@@ -81,7 +93,7 @@ export async function readGrocery(profileId: string): Promise<GroceryState | nul
   }
   const { data, error } = await supabase
     .from("empire_grocery")
-    .select("staff, layout, till_takings, till_wages, till_since, till_opened_at, collected, loan_owed, version")
+    .select("staff, layout, stock, till_takings, till_wages, till_since, till_opened_at, collected, loan_owed, version")
     .eq("profile_id", profileId)
     .maybeSingle();
   if (error) throw new Error(`Could not read your store: ${error.message}`);
@@ -103,6 +115,7 @@ export async function createGrocery(profileId: string, state: Omit<GroceryState,
         profile_id: profileId,
         staff: state.staff,
         layout: state.layout,
+        stock: state.stock,
         till_takings: state.till.takings,
         till_wages: state.till.wages,
         till_since: state.till.since,
@@ -135,6 +148,7 @@ export async function writeGrocery(profileId: string, expected: number, next: Om
     .update({
       staff: next.staff,
       layout: next.layout,
+      stock: next.stock,
       till_takings: next.till.takings,
       till_wages: next.till.wages,
       till_since: next.till.since,

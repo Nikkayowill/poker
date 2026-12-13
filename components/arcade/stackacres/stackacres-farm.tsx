@@ -4557,6 +4557,7 @@ export function StackAcresFarm() {
           focus={desk.focus}
           gold={profile?.goldBalance ?? 0}
           unlimitedGold={profile?.unlimitedGold ?? false}
+          inventory={processing.inventory}
           act={act}
           serverNowMs={serverNowMs}
           onArrange={onDeskArrange}
@@ -4984,6 +4985,12 @@ export function StackAcresFarm() {
           onLoad={(item, quantity) => {
             sellSound();
             void act({ action: "load-supply-bus", item, quantity });
+          }}
+          inventory={processing.inventory}
+          groceryOwned={Boolean(grocery?.owned)}
+          onShipToGrocery={(item, quantity) => {
+            sellSound();
+            void act({ action: "ship-to-grocery", item, quantity });
           }}
           onClose={() => {
             panelSound();

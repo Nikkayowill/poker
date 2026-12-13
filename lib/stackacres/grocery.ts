@@ -9,7 +9,7 @@
 
 import { MAX_STOCKERS, STARTING_CREW, storePerson, type StorePerson } from "@/lib/stackacres-td/store-cast";
 import { applicantsFor } from "./grocery-crew";
-import { freshTill, groceryRates, type GroceryRates, type GroceryTill } from "./grocery-economy";
+import { freshTill, groceryRates, groceryStockQuantity, groceryStockRetailValue, GROCERY_STOCK_BINS, type GroceryRates, type GroceryStock, type GroceryStockBin, type GroceryTill } from "./grocery-economy";
 import { DEFAULT_GROCERY_LAYOUT, layoutCapacity, type GroceryPlacement } from "./grocery-layout";
 
 /** The store can be bought, and run once it is, everywhere. */
@@ -26,6 +26,7 @@ export function groceryFreeTakeOverEnabled(): boolean {
 export interface GroceryState {
   staff: string[];
   layout: GroceryPlacement[];
+  stock: GroceryStock;
   till: GroceryTill;
   /** Everything ever collected from the till, in Gold. */
   collected: number;
@@ -38,6 +39,9 @@ export interface GroceryView {
   owned: boolean;
   staff: string[];
   layout: GroceryPlacement[];
+  stock: GroceryStock;
+  stockBins: Record<GroceryStockBin, number>;
+  stockRetailValue: number;
   /** Today's Help Wanted board, by name. */
   applicants: string[];
   rates: GroceryRates;
@@ -55,6 +59,7 @@ export function newGroceryState(now: Date): Omit<GroceryState, "version"> {
   return {
     staff: [...STARTING_CREW],
     layout: DEFAULT_GROCERY_LAYOUT.map((item) => ({ ...item })),
+    stock: {},
     till: freshTill(now),
     collected: 0,
     loanOwed: 0,
@@ -67,6 +72,9 @@ export function groceryView(state: GroceryState | null, profileId: string, now: 
     owned: state !== null,
     staff: shown.staff,
     layout: shown.layout,
+    stock: shown.stock,
+    stockBins: Object.fromEntries(GROCERY_STOCK_BINS.map((bin) => [bin, groceryStockQuantity(shown.stock, bin)])) as Record<GroceryStockBin, number>,
+    stockRetailValue: groceryStockRetailValue(shown.stock),
     applicants: applicantsFor(profileId, now.toISOString().slice(0, 10), shown.staff).map((person) => person.name),
     rates: groceryRates(shown.staff, layoutCapacity(shown.layout)),
     till: shown.till,

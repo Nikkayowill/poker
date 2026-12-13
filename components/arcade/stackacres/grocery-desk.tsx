@@ -7,6 +7,9 @@ import type { Action } from "@/lib/stackacres/farm-actions";
 import { noPostFor, type GroceryView } from "@/lib/stackacres/grocery";
 import { JOB_LABELS, hiringFee, hourlyWage, ratings, traitNotes } from "@/lib/stackacres/grocery-crew";
 import { GROCERY_ECONOMY, HOLD_UP_ADVICE, readTill, type HoldUp } from "@/lib/stackacres/grocery-economy";
+import { groceryStockBin, GROCERY_STOCK_BINS } from "@/lib/stackacres/grocery-economy";
+import { inventoryQuantity, type StackAcresInventory } from "@/lib/stackacres/inventory";
+import { machineItemLabel, machineItemSellPrice, type MachineItemId } from "@/lib/stackacres/machine-items";
 import { tillShareLabel } from "@/lib/stackacres/market-deal";
 import { storePerson, type StorePerson } from "@/lib/stackacres-td/store-cast";
 import { StaffPortrait } from "./grocery-art";
@@ -23,10 +26,11 @@ import type { ContractActionResult } from "./TownContractsModal";
  * is said under the thing that was pressed.
  */
 
-export type DeskTab = "till" | "staff" | "hiring";
+export type DeskTab = "till" | "stock" | "staff" | "hiring";
 
 const TABS: readonly { id: DeskTab; label: string; icon: LucideIcon }[] = [
   { id: "till", label: "Till", icon: Coins },
+  { id: "stock", label: "Stock", icon: Store },
   { id: "staff", label: "Staff", icon: Users },
   { id: "hiring", label: "Hiring", icon: UserPlus },
 ];
@@ -38,6 +42,7 @@ export interface GroceryDeskProps {
   /** Someone tapped in the shop, picked out on the staff tab. */
   focus: string | null;
   gold: number;
+  inventory: StackAcresInventory;
   unlimitedGold: boolean;
   act: (action: Action) => Promise<ContractActionResult>;
   /** The server's now in ms, which the till is read against. */
@@ -247,6 +252,52 @@ function TillTab({
   );
 }
 
+function StockTab({ grocery, inventory, act }: { grocery: GroceryView; inventory: StackAcresInventory; act: GroceryDeskProps["act"] }) {
+  const [busy, setBusy] = useState<string | null>(null);
+  const held = (Object.keys(inventory) as MachineItemId[]).filter((item) => groceryStockBin(item) && inventoryQuantity(inventory, item) > 0);
+  const deposit = async (item: MachineItemId, quantity: number) => {
+    setBusy(item);
+    await act({ action: "grocery-deposit", item, quantity });
+    setBusy(null);
+  };
+  return (
+    <div className="sa-grocery-till">
+      <section className="sa-grocery-card" aria-label="Backroom stock">
+        <p className="sa-grocery-kicker">Backroom stock</p>
+        <p className="sa-grocery-note">Farm goods sell at {GROCERY_ECONOMY.retailMultiplier}× their normal town value before wholesale stock fills the gap.</p>
+        <div className="sa-stock-cards">
+          {GROCERY_STOCK_BINS.map((bin) => {
+            const warning = grocery.stockBins[bin] > 0 && grocery.rates.stockCapacityPerHour[bin] <= 0 ? {
+              produce: "Needs a Produce Island on the floor to sell.",
+              "cold-goods": "Needs a Fridge on the floor to sell.",
+              bakery: "Needs a Bakery Counter on the floor to sell.",
+              "general-goods": "Needs standard Shelves on the floor to sell.",
+            }[bin] : null;
+            return <div key={bin} className="sa-stock-card"><h3>{bin.replace("-", " ")}</h3><p className="sa-stock-yield">{grocery.stockBins[bin].toLocaleString()} units</p>{warning && <p className="sa-grocery-note is-warn">{warning}</p>}</div>;
+          })}
+        </div>
+        <p className="sa-grocery-till-amount"><strong>{grocery.stockRetailValue.toLocaleString()} Gold estimated retail value</strong></p>
+      </section>
+      <section className="sa-grocery-card" aria-label="Deliver farm goods">
+        <p className="sa-grocery-kicker">Deliver from the farm</p>
+        {held.length === 0 ? <p className="sa-grocery-note">Nothing eligible is waiting on the farm shelf.</p> : <div className="sa-stock-cards">
+          {held.map((item) => {
+            const quantity = inventoryQuantity(inventory, item);
+            const bin = groceryStockBin(item)!;
+            const fixtureWarning = grocery.rates.stockCapacityPerHour[bin] <= 0 ? {
+              produce: "Needs a Produce Island on the floor to sell.",
+              "cold-goods": "Needs a Fridge on the floor to sell.",
+              bakery: "Needs a Bakery Counter on the floor to sell.",
+              "general-goods": "Needs standard Shelves on the floor to sell.",
+            }[bin] : null;
+            return <div className="sa-stock-card" key={item}><h3>{machineItemLabel(item, quantity)}</h3><p className="sa-stock-yield">{(quantity * machineItemSellPrice(item) * GROCERY_ECONOMY.retailMultiplier).toLocaleString()} Gold retail value</p>{fixtureWarning && <p className="sa-grocery-note is-warn">{fixtureWarning}</p>}<button type="button" className="sa-cta" disabled={busy === item} onClick={() => void deposit(item, quantity)}>{busy === item ? "Delivering…" : `Deliver ${quantity}`}</button></div>;
+          })}
+        </div>}
+      </section>
+    </div>
+  );
+}
+
 function StaffTab({ grocery, focus, act }: { grocery: GroceryView; focus: string | null; act: GroceryDeskProps["act"] }) {
   const [asking, setAsking] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -426,7 +477,7 @@ function LoanCard({
   );
 }
 
-export function GroceryDesk({ grocery, tab, onTab, focus, gold: walletGold, unlimitedGold, act, serverNowMs, onArrange, onClose }: GroceryDeskProps) {
+export function GroceryDesk({ grocery, tab, onTab, focus, gold: walletGold, unlimitedGold, inventory, act, serverNowMs, onArrange, onClose }: GroceryDeskProps) {
   const [taking, setTaking] = useState(false);
   const [refused, setRefused] = useState<string | null>(null);
   useEffect(() => {
@@ -503,6 +554,7 @@ export function GroceryDesk({ grocery, tab, onTab, focus, gold: walletGold, unli
               {tab === "till" && (
                 <TillTab grocery={grocery} act={act} serverNowMs={serverNowMs} walletGold={walletGold} unlimitedGold={unlimitedGold} onHire={() => onTab("hiring")} onArrange={onArrange} />
               )}
+              {tab === "stock" && <StockTab grocery={grocery} inventory={inventory} act={act} />}
               {tab === "staff" && <StaffTab grocery={grocery} focus={focus} act={act} />}
               {tab === "hiring" && <HiringTab grocery={grocery} walletGold={walletGold} unlimitedGold={unlimitedGold} act={act} />}
             </div>

@@ -1,6 +1,7 @@
 import { randomUUID } from "crypto";
 import { beforeEach, describe, expect, it } from "vitest";
 
+import { STARTER_SEED_CROP } from "@/lib/stackacres/starter-seeds";
 import { SOIL_TILE, soilTileAt } from "@/lib/stackacres/soil";
 import { CROP_FIELD_BEDS } from "@/lib/stackacres/world";
 import { ensureProfile } from "./profile-store";
@@ -28,7 +29,7 @@ beforeEach(() => {
   __resetStackAcresRevisionsForTest();
 });
 
-/** A new farm with Ray's three starter carrot seeds in waterable beds. */
+/** A new farm with Ray's three starter radish seeds in waterable beds. */
 async function wateredThreeBeds() {
   const token = randomUUID();
   const profile = await ensureProfile(token);
@@ -38,7 +39,7 @@ async function wateredThreeBeds() {
   for (let i = 0; i < 3; i += 1) {
     const tile = { tx: origin.tx + i * 2, ty: origin.ty };
     await placeStackAcresSoilTile(profile.id, tile.tx, tile.ty);
-    await stockStackAcres(token, { stock: "carrot", tile }, T0);
+    await stockStackAcres(token, { stock: STARTER_SEED_CROP, tile }, T0);
   }
   for (const unit of (await readStackAcres(token, T0)).units) await waterStackAcres(token, unit.id, T0);
   return { token, profileId: profile.id };

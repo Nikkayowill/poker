@@ -1,11 +1,13 @@
 import { randomUUID } from "crypto";
 import { beforeEach, describe, expect, it } from "vitest";
-import { NOT_SLEEPY, STACKACRES_DAY_MS, STACKACRES_HOUR_MS, WAKE_HOUR, gameHourAt } from "@/lib/stackacres/clock";
+import { NOT_SLEEPY, STACKACRES_DAY_MS, STACKACRES_HOUR_MS, WAKE_HOUR, gameHourAt, growDayAt } from "@/lib/stackacres/clock";
+import { sownCrop } from "@/lib/stackacres/crop-days";
+import { ENERGY_MAX, energyAt } from "@/lib/stackacres/energy";
 import { ensureProfile } from "./profile-store";
 import { __resetStackAcresClockForTest, writeStackAcresClockOffset } from "./stackacres-clock-store";
 import { insertStackAcresHiredHand } from "./stackacres-hired-hand-store";
-import { beginStackAcresDay, readStackAcres, sleepStackAcres } from "./stackacres-service";
-import { __resetStackAcresForTest } from "./stackacres-store";
+import { beginStackAcresDay, readStackAcres, sleepStackAcres, stockStackAcres, waterStackAcres } from "./stackacres-service";
+import { __resetStackAcresForTest, createStackAcresUnit, writeStackAcresEnergy } from "./stackacres-store";
 
 /** A real moment that is `hour` o'clock on a farm that has never slept. */
 const at = (hour: number) => new Date(2_000 * STACKACRES_DAY_MS + hour * STACKACRES_HOUR_MS);
@@ -39,15 +41,62 @@ describe("sleeping in the farmhouse bed", () => {
     }
   });
 
-  it("changes nothing but the clock", async () => {
+  it("changes nothing but the clock and energy", async () => {
     const token = await newFarm();
     const now = at(22);
     const before = await readStackAcres(token, now);
     const after = await sleepStackAcres(token, now);
     expect(after.profile.goldBalance).toBe(before.profile.goldBalance);
-    expect(after.energy).toEqual(before.energy);
     expect(after.units).toEqual(before.units);
     expect(after.clock.offsetMs).toBe(8 * STACKACRES_HOUR_MS);
+  });
+
+  it("fills energy to full, past the waiting cap", async () => {
+    const token = await newFarm();
+    const profile = await ensureProfile(token);
+    const now = at(20);
+    await writeStackAcresEnergy(profile.id, 0, { level: 7, updatedAt: now.toISOString() });
+    expect(energyAt((await readStackAcres(token, now)).energy, now)).toBe(7);
+    const view = await sleepStackAcres(token, now);
+    expect(energyAt(view.energy, now)).toBe(ENERGY_MAX);
+    expect(energyAt((await readStackAcres(token, now)).energy, now)).toBe(ENERGY_MAX);
+  });
+
+  it("leaves energy alone when it is too early to sleep", async () => {
+    const token = await newFarm();
+    const profile = await ensureProfile(token);
+    const now = at(12);
+    await writeStackAcresEnergy(profile.id, 0, { level: 7, updatedAt: now.toISOString() });
+    await expect(sleepStackAcres(token, now)).rejects.toThrow(NOT_SLEEPY);
+    expect(energyAt((await readStackAcres(token, now)).energy, now)).toBe(7);
+  });
+
+  it("grows a crop watered that day by exactly one day overnight, and leaves an unwatered one", async () => {
+    const token = await newFarm();
+    const profile = await ensureProfile(token);
+    const evening = at(19);
+    const sow = () =>
+      createStackAcresUnit(profile.id, {
+        stock: "radish",
+        stake: 0,
+        yieldQuantity: 1,
+        startedAt: evening,
+        readyAt: new Date(evening.getTime() + STACKACRES_DAY_MS),
+        lastFedAt: null,
+        lastWateredAt: null,
+        permanent: false,
+        crop: sownCrop(1, growDayAt(evening.getTime(), 0)),
+      });
+    const watered = await sow();
+    const dry = await sow();
+    await waterStackAcres(token, watered.id, evening);
+
+    const morning = await sleepStackAcres(token, evening);
+    const now = new Date(morning.clock.serverNowMs);
+    const after = (await readStackAcres(token, now)).units;
+    // The watered radish is ripe on waking. The other one waited dry and grew nothing.
+    expect(after.find((unit) => unit.id === watered.id)?.state).toBe("ready");
+    expect(after.find((unit) => unit.id === dry.id)?.state).toBe("dry");
   });
 
   it("refuses by day with the friendly line", async () => {

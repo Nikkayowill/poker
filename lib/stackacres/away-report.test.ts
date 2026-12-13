@@ -11,6 +11,9 @@ const crop = (over: Partial<Parameters<typeof buildAwayReport>[0]["units"][numbe
   readyAt: at(HOUR),
   hungryAt: null,
   thirstyAt: null,
+  // Ripened since the row was last written: two of its four days were still to grow then.
+  growDays: 4,
+  daysGrown: 2,
   ...over,
 });
 
@@ -34,7 +37,7 @@ describe("buildAwayReport", () => {
   });
 
   it("does not repeat a crop that was already ripe when the player last looked", () => {
-    expect(run({ units: [crop({ readyAt: at(6 * HOUR) })] })).toBeNull();
+    expect(run({ units: [crop({ daysGrown: 4 })] })).toBeNull();
   });
 
   it("separates animals from crops and reports hunger and thirst", () => {
@@ -42,7 +45,7 @@ describe("buildAwayReport", () => {
       units: [
         crop({ stock: "hen", readyAt: at(HOUR) }),
         crop({ stock: "hen", state: "hungry", readyAt: at(-HOUR), hungryAt: at(2 * HOUR) }),
-        crop({ state: "dry", readyAt: at(-HOUR), thirstyAt: at(2 * HOUR) }),
+        crop({ state: "dry" }),
       ],
     });
     expect(report?.lines).toEqual([

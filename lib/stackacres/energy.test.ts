@@ -7,6 +7,7 @@ import {
   applyEnergyDelta,
   energyAt,
   isFoodItem,
+  restedEnergy,
 } from "./energy";
 
 const T0 = new Date("2026-09-18T12:00:00.000Z");
@@ -58,6 +59,15 @@ describe("applyEnergyDelta", () => {
   it("starts regen from now when a spend drops below the cap", () => {
     const next = applyEnergyDelta(anchor(52), -5, at(ENERGY_REGEN_MS * 3));
     expect(next).toEqual({ level: 47, updatedAt: at(ENERGY_REGEN_MS * 3).toISOString() });
+  });
+});
+
+describe("restedEnergy", () => {
+  it("is full as of now, above the waiting cap", () => {
+    const rested = restedEnergy(T0);
+    expect(rested).toEqual({ level: ENERGY_MAX, updatedAt: T0.toISOString() });
+    expect(ENERGY_MAX).toBeGreaterThan(ENERGY_REGEN_CAP);
+    expect(energyAt(rested, at(ENERGY_REGEN_MS * 10))).toBe(ENERGY_MAX);
   });
 });
 

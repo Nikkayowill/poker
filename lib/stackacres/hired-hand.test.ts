@@ -13,16 +13,34 @@ const NOW = new Date("2026-10-04T12:00:00.000Z");
 const ago = (ms: number) => new Date(NOW.getTime() - ms).toISOString();
 const ahead = (ms: number) => new Date(NOW.getTime() + ms).toISOString();
 const MIN = 60_000;
+/** The farm's growing day. A carrot takes two. */
+const DAY = 100;
 
-function row(id: string, over: { stock?: StackAcresStock; startedAt?: string; readyAt?: string; lastWateredAt?: string | null; lastFedAt?: string | null } = {}) {
+interface RowOver {
+  stock?: StackAcresStock;
+  startedAt?: string;
+  readyAt?: string;
+  lastWateredAt?: string | null;
+  lastFedAt?: string | null;
+  daysGrown?: number;
+  wateredDay?: number | null;
+}
+
+/** A carrot watered today with a day grown, unless said otherwise. */
+function row(id: string, over: RowOver = {}) {
+  const lastWateredAt = over.lastWateredAt === undefined ? ago(2 * MIN) : over.lastWateredAt;
   return {
     id,
     status: "working" as const,
-    stock: over.stock ?? ("wheat" as StackAcresStock),
+    stock: over.stock ?? ("carrot" as StackAcresStock),
     startedAt: over.startedAt ?? ago(2 * MIN),
     readyAt: over.readyAt ?? ahead(3 * MIN),
     lastFedAt: over.lastFedAt ?? null,
-    lastWateredAt: over.lastWateredAt === undefined ? ago(2 * MIN) : over.lastWateredAt,
+    lastWateredAt,
+    growDays: 2,
+    daysGrown: over.daysGrown ?? 1,
+    settledDay: DAY,
+    wateredDay: over.wateredDay === undefined ? (lastWateredAt === null ? null : DAY) : over.wateredDay,
   };
 }
 
@@ -46,27 +64,27 @@ describe("hired hand chores timing", () => {
 describe("pickHiredHandChores", () => {
   it("waters unwatered seed first, then harvests what is ripe", () => {
     const rows = [
-      row("ripe", { startedAt: ago(6 * MIN), readyAt: ago(MIN), lastWateredAt: ago(6 * MIN) }),
-      row("seed", { stock: "carrot", lastWateredAt: null, startedAt: ago(MIN) }),
+      row("ripe", { daysGrown: 2, startedAt: ago(6 * MIN), lastWateredAt: ago(6 * MIN) }),
+      row("seed", { daysGrown: 0, lastWateredAt: null, startedAt: ago(MIN) }),
       row("growing"),
     ];
-    expect(pickHiredHandChores(rows, NOW, new Set())).toEqual({ water: ["seed"], harvest: ["ripe"] });
+    expect(pickHiredHandChores(rows, DAY, new Set())).toEqual({ water: ["seed"], harvest: ["ripe"] });
   });
 
   it("does at most a pass's worth of beds, oldest first", () => {
-    const seeds = Array.from({ length: 6 }, (_, i) => row(`seed-${i}`, { stock: "carrot", lastWateredAt: null, startedAt: ago((i + 1) * MIN) }));
-    const ripe = row("ripe", { startedAt: ago(6 * MIN), readyAt: ago(MIN), lastWateredAt: ago(6 * MIN) });
-    const picked = pickHiredHandChores([...seeds, ripe], NOW, new Set());
+    const seeds = Array.from({ length: 6 }, (_, i) => row(`seed-${i}`, { daysGrown: 0, lastWateredAt: null, startedAt: ago((i + 1) * MIN) }));
+    const ripe = row("ripe", { daysGrown: 2, startedAt: ago(6 * MIN), lastWateredAt: ago(6 * MIN) });
+    const picked = pickHiredHandChores([...seeds, ripe], DAY, new Set());
     expect(picked.water).toEqual(["seed-5", "seed-4", "seed-3", "seed-2"]);
     expect(picked.water).toHaveLength(HIRED_HAND_BEDS_PER_PASS);
     expect(picked.harvest).toEqual([]);
   });
 
-  it("leaves animals and piped beds alone", () => {
+  it("leaves animals and sprinkled beds alone", () => {
     const rows = [
       row("hen", { stock: "hen" as StackAcresStock, lastWateredAt: null, lastFedAt: ago(MIN), readyAt: ago(MIN), startedAt: ago(10 * MIN) }),
-      row("piped", { lastWateredAt: null, startedAt: ago(MIN) }),
+      row("piped", { daysGrown: 0, lastWateredAt: null, startedAt: ago(MIN) }),
     ];
-    expect(pickHiredHandChores(rows, NOW, new Set(["piped"]))).toEqual({ water: [], harvest: [] });
+    expect(pickHiredHandChores(rows, DAY, new Set(["piped"]))).toEqual({ water: [], harvest: [] });
   });
 });

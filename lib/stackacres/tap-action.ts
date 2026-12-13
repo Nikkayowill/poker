@@ -45,6 +45,12 @@ export type StackAcresTapAction =
 
 /** "12m", "3h 20m", "any moment" -- how long until a working unit is ready.
  *  Shared with the sidebar's own rows so the two never word it differently. */
+/** How long a crop has left, in growing days: one more per night it is watered. */
+export function cropWaitLabel(unit: Pick<StackAcresUnitSnapshot, "growDays" | "daysGrown">): string {
+  const left = Math.max(1, (unit.growDays ?? 1) - (unit.daysGrown ?? 0));
+  return `Ready in ${left} ${left === 1 ? "day" : "days"} if you water it`;
+}
+
 export function timeLeftLabel(readyAtIso: string, nowMs: number): string {
   const ms = Date.parse(readyAtIso) - nowMs;
   if (!Number.isFinite(ms) || ms <= 0) return "any moment";
@@ -94,7 +100,7 @@ export function tapActionFor(
     case "none":
       return {
         kind: "refused",
-        reason: `Ready in ${timeLeftLabel(unit.readyAt, context.nowMs)}`,
+        reason: unit.growDays != null ? cropWaitLabel(unit) : `Ready in ${timeLeftLabel(unit.readyAt, context.nowMs)}`,
         why: "waiting",
       };
   }

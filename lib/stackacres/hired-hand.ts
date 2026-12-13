@@ -16,8 +16,8 @@ import { isStackAcresUnitDry, isStackAcresUnitReady, type StackAcresUnitRow } fr
 
 export const HIRED_HAND_NAME = "Earl";
 
-/** Gold per game day. A game day is 20 real minutes. */
-export const HIRED_HAND_DAILY_WAGE = 60;
+/** Gold per game day. A game day is 15 real minutes, so this is 180 Gold per real hour. */
+export const HIRED_HAND_DAILY_WAGE = 45;
 
 /** Earl only hires on with a farm that has this many beds to work. */
 export const HIRED_HAND_BEDS_TO_HIRE = 6;
@@ -65,28 +65,38 @@ export function hiredHandChoresDue(choresAtMs: number, nowMs: number): boolean {
 
 type ChoreRow = Pick<
   StackAcresUnitRow,
-  "id" | "status" | "stock" | "startedAt" | "readyAt" | "lastFedAt" | "lastWateredAt"
+  | "id"
+  | "status"
+  | "stock"
+  | "startedAt"
+  | "readyAt"
+  | "lastFedAt"
+  | "lastWateredAt"
+  | "growDays"
+  | "daysGrown"
+  | "settledDay"
+  | "wateredDay"
 >;
 
 /**
  * Which crop beds Earl works this pass. Dry beds come first, since a dry
- * crop stops growing, and longest dry first. Ripe beds fill what is left,
+ * crop misses its day of growth, and longest dry first. Ripe beds fill what is left,
  * longest ripe first. Animals are never his: feeding and the sale barn stay
  * the player's.
  */
 export function pickHiredHandChores(
   rows: readonly ChoreRow[],
-  now: Date,
+  day: number,
   irrigated: ReadonlySet<string>,
   limit = HIRED_HAND_BEDS_PER_PASS,
 ): { water: string[]; harvest: string[] } {
   const crops = rows.filter((row) => row.status === "working" && isStackAcresCrop(row.stock));
   const dry = crops
-    .filter((row) => isStackAcresUnitDry(row, now, irrigated.has(row.id)))
+    .filter((row) => isStackAcresUnitDry(row, day, irrigated.has(row.id)))
     .sort((a, b) => Date.parse(a.lastWateredAt ?? a.startedAt) - Date.parse(b.lastWateredAt ?? b.startedAt));
   const water = dry.slice(0, limit).map((row) => row.id);
   const ripe = crops
-    .filter((row) => isStackAcresUnitReady(row, now, irrigated.has(row.id)))
+    .filter((row) => isStackAcresUnitReady(row, new Date(0), day, irrigated.has(row.id)))
     .sort((a, b) => Date.parse(a.readyAt) - Date.parse(b.readyAt));
   const harvest = ripe.slice(0, Math.max(0, limit - water.length)).map((row) => row.id);
   return { water, harvest };

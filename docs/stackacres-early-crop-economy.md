@@ -3,7 +3,11 @@
 Design spec, written 2026-09-16 from Kayo's brief ("Early-Game Crop Economy & Wheat
 Progression"). The first crop-role pass is now implemented in the live catalogue: carrot is
 the fast money crop, potato is bulk cooking supply, radish is a slower gift/bait crop, and
-wheat grows without watering for away play. Wheat remains the existing inventory ID for
+wheat grows without watering for away play.
+
+Timing update 2026-12-13: crops now grow in game days, not minutes (see `lib/stackacres/crop-days.ts`).
+Radish 1, carrot, lettuce and spinach 2, onion, cabbage and potato 3, wheat 4, tier-2 crops 6, corn 7,
+eggplant 8. Minute figures and thirst windows below are the old design and no longer apply. Wheat remains the existing inventory ID for
 compatibility, and new Wheat harvests now add Straw as a non-sale farm material.
 
 The goal: each of the four early crops has one job, a player can't win the early game by

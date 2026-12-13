@@ -1,3 +1,4 @@
+import { STACKACRES_DAY_MS } from "@/lib/stackacres/clock";
 import { randomUUID } from "crypto";
 import { beforeEach, describe, expect, it } from "vitest";
 import { isHoeableMapTile, isWildMapTile, mapToSoilTile } from "@/lib/stackacres/hoeable";
@@ -122,25 +123,27 @@ describe("sprinklers the player builds", () => {
     const token = randomUUID();
     const profile = await ensureProfile(token);
     await adjustStackAcresInventory(profile.id, "wood", 20);
-    await adjustStackAcresSeedStock(profile.id, "carrot", 2);
+    await adjustStackAcresSeedStock(profile.id, "tomato", 2);
     const bed = soilOf({ tx: GRASS.tx + 1, ty: GRASS.ty });
     const far = soilOf({ tx: GRASS.tx + 2, ty: GRASS.ty });
     await placeStackAcresSoilTile(token, bed, T0);
     await placeStackAcresSoilTile(token, far, T0);
-    await stockStackAcres(token, { stock: "carrot", tile: bed }, T0);
-    await stockStackAcres(token, { stock: "carrot", tile: far }, T0);
+    await stockStackAcres(token, { stock: "tomato", tile: bed }, T0);
+    await stockStackAcres(token, { stock: "tomato", tile: far }, T0);
     await placeStackAcresSprinklerPiece(token, { ...soilOf(GRASS), kind: "wooden" }, T0);
 
-    // A carrot dries two minutes after its last drink and ripens at five.
-    const later = new Date(T0.getTime() + 2.5 * 60_000);
-    const carrots = (await readStackAcres(token, later)).units.filter((unit) => unit.stock === "carrot");
-    expect(carrots).toHaveLength(2);
-    // The bed beside the sprinkler never goes dry; the one two squares off does.
-    expect(carrots.filter((unit) => unit.state === "dry")).toHaveLength(1);
-    expect(carrots.filter((unit) => unit.thirstyAt === null)).toHaveLength(1);
+    // The next morning the soil by the sprinkler is wet and has grown a day. The other bed is dry and has not.
+    const later = new Date(T0.getTime() + STACKACRES_DAY_MS);
+    const tomatoes = (await readStackAcres(token, later)).units.filter((unit) => unit.stock === "tomato");
+    expect(tomatoes).toHaveLength(2);
+    expect(tomatoes.filter((unit) => unit.state === "dry")).toHaveLength(1);
+    expect(tomatoes.filter((unit) => unit.selfWatering)).toHaveLength(1);
+    expect(Math.max(...tomatoes.map((unit) => unit.daysGrown ?? 0))).toBe(1);
 
+    // Picked up, the bed keeps what it grew and is dry again the morning after.
     await removeStackAcresSprinklerPiece(token, soilOf(GRASS), later);
-    const after = await readStackAcres(token, new Date(later.getTime() + 2.3 * 60_000));
-    expect(after.units.filter((unit) => unit.stock === "carrot" && unit.state === "dry")).toHaveLength(2);
+    const after = await readStackAcres(token, new Date(later.getTime() + STACKACRES_DAY_MS));
+    expect(after.units.filter((unit) => unit.stock === "tomato" && unit.state === "dry")).toHaveLength(2);
+    expect(Math.max(...after.units.map((unit) => unit.daysGrown ?? 0))).toBe(2);
   });
 });

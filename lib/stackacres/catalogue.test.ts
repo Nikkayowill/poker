@@ -1,29 +1,47 @@
 import { describe, expect, it } from "vitest";
 import { cropPurpose, STACKACRES_CATALOGUE } from "./catalogue";
+import { STACKACRES_DAY_MS } from "./clock";
 import { STACKACRES_YIELDS, yieldValue } from "./items";
 
 describe("StackAcres early crop loop", () => {
   it("gives starter crops distinct timing and tending jobs", () => {
-    expect(STACKACRES_CATALOGUE.carrot).toMatchObject({
-      seedCost: 1,
-      durationMs: 5 * 60 * 1000,
-      thirstMs: 2 * 60 * 1000,
+    expect(STACKACRES_CATALOGUE.radish).toMatchObject({ seedCost: 2, growDays: 1, needsWater: true });
+    expect(STACKACRES_CATALOGUE.carrot).toMatchObject({ seedCost: 1, growDays: 2, needsWater: true });
+    expect(STACKACRES_CATALOGUE.potato).toMatchObject({ seedCost: 1, growDays: 3, needsWater: true });
+    expect(STACKACRES_CATALOGUE.wheat).toMatchObject({ seedCost: 3, growDays: 4, needsWater: false });
+  });
+
+  it("counts every crop in growing days, none longer than eight", () => {
+    const days = Object.fromEntries(
+      Object.entries(STACKACRES_CATALOGUE)
+        .filter(([, def]) => def.growDays !== null)
+        .map(([stock, def]) => [stock, def.growDays]),
+    );
+    expect(days).toEqual({
+      radish: 1,
+      carrot: 2,
+      lettuce: 2,
+      spinach: 2,
+      onion: 3,
+      cabbage: 3,
+      potato: 3,
+      wheat: 4,
+      broccoli: 6,
+      pepper: 6,
+      bell_pepper: 6,
+      celery: 6,
+      green_bean: 6,
+      tomato: 6,
+      corn: 7,
+      eggplant: 8,
     });
-    expect(STACKACRES_CATALOGUE.potato).toMatchObject({
-      seedCost: 1,
-      durationMs: 7.5 * 60 * 1000,
-      thirstMs: 3 * 60 * 1000,
-    });
-    expect(STACKACRES_CATALOGUE.radish).toMatchObject({
-      seedCost: 2,
-      durationMs: 2.5 * 60 * 1000,
-      thirstMs: 90 * 1000,
-    });
-    expect(STACKACRES_CATALOGUE.wheat).toMatchObject({
-      seedCost: 3,
-      durationMs: 10 * 60 * 1000,
-      thirstMs: null,
-    });
+    for (const growDays of Object.values(days)) expect(growDays).toBeLessThanOrEqual(8);
+  });
+
+  it("keeps a crop's nominal duration in step with its days, and animals in real time", () => {
+    expect(STACKACRES_CATALOGUE.carrot.durationMs).toBe(2 * STACKACRES_DAY_MS);
+    expect(STACKACRES_CATALOGUE.hen.growDays).toBeNull();
+    expect(STACKACRES_CATALOGUE.hen.durationMs).toBe(15 * 60 * 1000);
   });
 
   it("makes the early crop yields reinforce their roles", () => {
@@ -33,13 +51,10 @@ describe("StackAcres early crop loop", () => {
     expect(yieldValue("potato")).toBe(3);
     expect(yieldValue("wheat")).toBe(28);
     expect(yieldValue("wheat")).toBeGreaterThan(yieldValue("carrot"));
-    expect(yieldValue("carrot") / STACKACRES_CATALOGUE.carrot.durationMs).toBeGreaterThan(
-      yieldValue("potato") / STACKACRES_CATALOGUE.potato.durationMs,
-    );
     // Wheat intentionally has the larger raw shelf value: its role is chosen
     // because it is no-water utility for hens and the Mill, not because it
     // wins the active carrot loop.
-    expect(STACKACRES_CATALOGUE.wheat.thirstMs).toBeNull();
+    expect(STACKACRES_CATALOGUE.wheat.needsWater).toBe(false);
   });
 
   it("teaches the four first-session crop jobs", () => {

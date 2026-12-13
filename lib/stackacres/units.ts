@@ -24,7 +24,19 @@
 
 import { STACKACRES_CATALOGUE, isLivestock, type StackAcresStock } from "./catalogue";
 import { baseYieldQuantity } from "./items";
-import { greenhouseDurationMs } from "./greenhouse";
+import {
+  cropDaysOf,
+  growsByDays,
+  cropProgress,
+  effectiveGrowDays,
+  isCropDry,
+  isCropRipe,
+  settleCrop,
+  sownCrop,
+  waterCrop,
+} from "./crop-days";
+import { STACKACRES_DAY_MS } from "./clock";
+import { GREENHOUSE_GROWTH_MULTIPLIER } from "./greenhouse";
 import { enrichedGrowthMultiplier } from "./soil-enrich";
 import { applyCare, CARE_BONUS_CAP, freshAnimalCare } from "./barn";
 import type { HerdAway } from "./herd-risk";
@@ -51,6 +63,16 @@ export interface StackAcresUnitRow {
    * started yet (see `seedClockOnFirstWater`).
    */
   lastWateredAt: string | null;
+  /**
+   * Crops only: how a crop grows, in growing days (./crop-days.ts). `growDays` is snapshotted at
+   * sowing, `daysGrown` is as of `settledDay`, and `wateredDay` is the growing day the soil was
+   * last watered. Null or absent on livestock, which runs on `readyAt`. For a crop `readyAt` is
+   * only a nominal estimate (sown time plus `growDays` real days) and never decides readiness.
+   */
+  growDays?: number | null;
+  daysGrown?: number | null;
+  settledDay?: number | null;
+  wateredDay?: number | null;
   /** What clearing this unit costs while it is mucked. Null unless mucked. */
   muckFee: number | null;
   /**
@@ -149,8 +171,17 @@ export interface StackAcresUnitSnapshot {
   progress: number | null;
   /** When this animal next needs feeding. Null for crops. */
   hungryAt: string | null;
-  /** When this crop's soil next dries out. Null for livestock. */
+  /** Always null now: soil dries at the morning turnover, which the browser works out from
+   *  `wateredDay` and its own clock. Kept so older readers still type-check. */
   thirstyAt: string | null;
+  /** Crop clock, copied off the row so the browser can age the crop on its own clock
+   *  (`withLocalClockUnit`). Absent on livestock. */
+  growDays?: number | null;
+  daysGrown?: number | null;
+  settledDay?: number | null;
+  wateredDay?: number | null;
+  /** True when this crop grows without being watered today: wheat, or a piped bed. */
+  selfWatering?: boolean;
   /**
    * Whether this crop's soil is wet enough for it to be growing right now.
    * True for every unit that cannot go dry at all (livestock, and anything
@@ -249,88 +280,33 @@ export function hungerWindowMs(catalogueHungerMs: number, comfort: number): numb
 }
 
 /**
- * When this row's crop next runs dry, or null if it never does.
- *
- * A crop with no `lastWateredAt` is seed that has not been watered yet, and
- * its soil is dry from the moment it was sown. Livestock returns null -- an
- * animal is tended by feeding, and asking this of one is not a question with
- * an answer.
+ * Whether a crop row is sown seed that has never been watered. It draws as a
+ * seed mound until its first water.
  */
-export function thirstyAtFor(
-  row: Pick<StackAcresUnitRow, "stock" | "startedAt" | "lastWateredAt">,
-): string | null {
-  const def = STACKACRES_CATALOGUE[row.stock];
-  if (def.thirstMs === null) return null;
-  if (row.lastWateredAt === null) return row.startedAt;
-  const watered = Date.parse(row.lastWateredAt);
-  if (!Number.isFinite(watered)) return null;
-  return new Date(watered + def.thirstMs).toISOString();
-}
-
-/** Whether a crop row is sown seed still waiting for its first water. Its
- *  growing clock has not started; watering starts it. */
 export function isUnwateredSeedRow(row: Pick<StackAcresUnitRow, "stock" | "lastWateredAt">): boolean {
-  return STACKACRES_CATALOGUE[row.stock].thirstMs !== null && row.lastWateredAt === null;
+  return STACKACRES_CATALOGUE[row.stock].needsWater && row.lastWateredAt === null;
 }
 
-/** Where a seed's clock lands once it is first watered: it starts now, with
- *  the same snapshotted cycle length it was sown with. */
-export function seedClockOnFirstWater(
-  row: Pick<StackAcresUnitRow, "startedAt" | "readyAt">,
-  nowMs: number,
-): { startedAt: Date; readyAt: Date } {
-  const started = Date.parse(row.startedAt);
-  const ready = Date.parse(row.readyAt);
-  if (!Number.isFinite(started) || !Number.isFinite(ready) || ready < started) {
-    throw new Error(`Seed has an unreadable clock: ${row.startedAt} -> ${row.readyAt}`);
-  }
-  return { startedAt: new Date(nowMs), readyAt: new Date(nowMs + (ready - started)) };
+/** Whether a crop grows without being watered today: wheat, or a bed a sprinkler reaches. */
+export function isSelfWatering(stock: StackAcresStock, irrigated: boolean): boolean {
+  return irrigated || !STACKACRES_CATALOGUE[stock].needsWater;
 }
 
 /**
- * Whether a working crop's soil has run dry.
- *
- * `isStackAcresUnitHungry`'s shape on the other track, and checked in the
- * same place for the same reason: a dry crop's clock is frozen, so this has
- * to be answered before readiness or a neglected row would quietly finish its
- * cycle anyway.
- *
- * ONE DELIBERATE DIVERGENCE FROM HUNGER, and it is the important line here: a
- * crop that finished growing BEFORE its ground dried is never dry. Soil is
- * what a plant grows in, not what a harvest keeps in -- so once the timer has
- * run out the produce is made, and a drought afterwards is nothing to it.
- *
- * Without this a ripe, uncollected row goes dry and stops being collectable,
- * and watering it then pushes `readyAt` forward by the drought (see
- * `waterStackAcres`), UN-RIPENING a finished crop and charging the player
- * again for time they had already waited. Hunger genuinely does behave that
- * way -- a ready cow that goes hungry must be fed before it is milked -- and
- * it is defensible there, because a neglected animal stopping is the point.
- * It is not defensible for produce that is already grown.
- *
- * Compared against `thirstyAt` rather than `now` on purpose: whether the crop
- * beat the drought is a fact about the row, settled once, not something that
- * flips as the clock moves. It also cannot call `isStackAcresUnitReady`,
- * which calls this.
+ * Whether a working crop's soil is dry on growing day `day`: it wants water, has not had any since
+ * the morning, and is not already ripe. Soil dries every morning (./crop-days.ts), so a bed watered
+ * yesterday reads dry today. A crop that finished growing is never dry: the produce is made, and
+ * the soil it stands in no longer matters.
  */
 export function isStackAcresUnitDry(
-  row: Pick<StackAcresUnitRow, "status" | "stock" | "startedAt" | "readyAt" | "lastWateredAt">,
-  now: Date,
+  row: Pick<StackAcresUnitRow, "status" | "stock" | "growDays" | "daysGrown" | "settledDay" | "wateredDay">,
+  day: number,
   irrigated = false,
 ): boolean {
-  // A crop connected to a hydrated irrigation pipe is watered continuously
-  // (lib/stackacres/sprinklers.ts) -- its soil never dries, so it never
-  // freezes. The service rolls last_watered_at forward for these on every
-  // layout change, so pulling the pipe later starts the drought from that
-  // moment rather than retroactively.
-  if (irrigated) return false;
   if (row.status !== "working" || isLivestock(row.stock)) return false;
-  const thirstyAt = thirstyAtFor(row);
-  if (!thirstyAt) return false;
-  const driedAt = Date.parse(thirstyAt);
-  if (driedAt > now.getTime()) return false;
-  const ready = Date.parse(row.readyAt);
-  return !(Number.isFinite(ready) && ready <= driedAt);
+  const crop = cropDaysOf(row, day);
+  if (!crop) return false;
+  return isCropDry(crop, day, isSelfWatering(row.stock, irrigated));
 }
 
 /**
@@ -426,37 +402,44 @@ export function isStackAcresUnitHungry(
   return Date.parse(hungryAt) <= now.getTime();
 }
 
-/** Whether a working row's timer has run out, by the caller's clock. */
+/**
+ * Whether a unit can be collected now. A crop is ripe once it has grown its days (`day` is the
+ * growing day, see ./clock.ts `growDayAt`), whether or not its soil is wet today. An animal is
+ * ready once its timer has run out and it is not hungry.
+ */
 export function isStackAcresUnitReady(
   row: Pick<
     StackAcresUnitRow,
-    "status" | "stock" | "readyAt" | "startedAt" | "lastFedAt" | "lastWateredAt"
+    | "status"
+    | "stock"
+    | "readyAt"
+    | "startedAt"
+    | "lastFedAt"
+    | "growDays"
+    | "daysGrown"
+    | "settledDay"
+    | "wateredDay"
   >,
   now: Date,
+  day: number,
   irrigated = false,
   comfort = 1,
 ): boolean {
   if (row.status !== "working") return false;
-  // A hungry unit is frozen: it cannot become ready while it is waiting to be
-  // fed, however long its own timestamp says it has been working. A dry crop
-  // is frozen the same way, for the same reason -- one guard per track, and
-  // no unit is ever subject to both.
+  if (!isLivestock(row.stock)) {
+    const crop = cropDaysOf(row, day);
+    return crop !== null && isCropRipe(crop, day, isSelfWatering(row.stock, irrigated));
+  }
+  // A hungry animal is frozen: it cannot become ready while it is waiting to be fed, however long
+  // its own timestamp says it has been working.
   if (isStackAcresUnitHungry(row, now, comfort)) return false;
-  // Only ever true for a crop that ran dry mid-cycle -- one that beat the
-  // drought to its own finish line, or one an irrigation pipe keeps watered,
-  // stays collectable. See its own comment.
-  if (isStackAcresUnitDry(row, now, irrigated)) return false;
-  // Effective, not raw: a spoils unit that fast-forwarded past a voided cycle
-  // is judged against ITS fresh readyAt, never the stale one it spoiled
-  // through.
+  // Effective, not raw: a spoils unit that fast-forwarded past a voided cycle is judged against ITS
+  // fresh readyAt, never the stale one it spoiled through.
   const effective = effectiveStackAcresCycle(row, now, comfort);
   const ready = Date.parse(effective.readyAt);
   return Number.isFinite(ready) && ready <= now.getTime();
 }
 
-/** Every owned unit a hydrated irrigation pipe currently waters, by unit id.
- *  Empty unless a caller passes one -- livestock and pipe-less farms just get
- *  the same behaviour they had before. */
 const NO_IRRIGATED_UNITS: ReadonlySet<string> = new Set<string>();
 const NO_AWAY_UNITS: ReadonlyMap<string, HerdAway> = new Map<string, HerdAway>();
 
@@ -464,6 +447,7 @@ const NO_AWAY_UNITS: ReadonlyMap<string, HerdAway> = new Map<string, HerdAway>()
 export function toStackAcresUnitSnapshots(
   rows: readonly StackAcresUnitRow[],
   now: Date,
+  day: number,
   irrigatedUnitIds: ReadonlySet<string> = NO_IRRIGATED_UNITS,
   comfort = 1,
   awayUnits: ReadonlyMap<string, HerdAway> = NO_AWAY_UNITS,
@@ -498,33 +482,65 @@ export function toStackAcresUnitSnapshots(
     }
 
     const irrigated = irrigatedUnitIds.has(row.id);
-    const hungry = isStackAcresUnitHungry(row, now, comfort);
-    const dry = isStackAcresUnitDry(row, now, irrigated);
     const away = awayUnits.get(row.id) ?? null;
-    const ready = away === null && isStackAcresUnitReady(row, now, irrigated, comfort);
-    const thirstyAt = thirstyAtFor(row);
-    // A dry crop's clock stopped the moment its soil did, so its bar is read
-    // at THAT moment rather than at `now`. Everything else is read live.
-    const readAtMs = dry && thirstyAt ? Date.parse(thirstyAt) : now.getTime();
+    const crop = isLivestock(row.stock) ? null : cropDaysOf(row, day);
+    if (crop) {
+      const selfWatering = isSelfWatering(row.stock, irrigated);
+      const dry = isCropDry(crop, day, selfWatering);
+      const ripe = isCropRipe(crop, day, selfWatering);
+      // Sent settled to today, the same step a write takes, so the browser starts from current days.
+      const settled = settleCrop(crop, day, selfWatering);
+      return {
+        id: row.id,
+        state: ripe ? "ready" : dry ? "dry" : "working",
+        stock: row.stock,
+        stake: row.stake,
+        yieldQuantity: row.yieldQuantity,
+        startedAt: row.startedAt,
+        readyAt: row.readyAt,
+        progress: cropProgress(crop, day, selfWatering),
+        hungryAt: null,
+        thirstyAt: null,
+        growDays: settled.growDays,
+        daysGrown: settled.daysGrown,
+        settledDay: settled.settledDay,
+        wateredDay: settled.wateredDay,
+        selfWatering,
+        isWatered: !dry,
+        seed: dry && isUnwateredSeedRow(row),
+        muckFee: null,
+        permanent: row.permanent,
+        housedIn: row.housedIn,
+        soilSlot: row.soilSlot,
+        mapTx: row.mapTx ?? null,
+        mapTy: row.mapTy ?? null,
+        caredOn: row.caredOn ?? null,
+        careStreak: row.careStreak ?? 0,
+        careBonus: row.careBonus ?? 0,
+        away,
+        feedBonus: row.feedBonus ?? 0,
+      };
+    }
+
+    const hungry = isStackAcresUnitHungry(row, now, comfort);
+    const ready = away === null && isStackAcresUnitReady(row, now, day, irrigated, comfort);
     // Effective, not raw: a spoils unit (the Hen Coop) that fast-forwarded
     // past a voided cycle displays that fresh cycle's own clock, not the
     // stale one it spoiled through -- a no-op for every other row.
     const effective = effectiveStackAcresCycle(row, now, comfort);
     return {
       id: row.id,
-      state: ready ? "ready" : hungry ? "hungry" : dry ? "dry" : "working",
+      state: ready ? "ready" : hungry ? "hungry" : "working",
       stock: row.stock,
       stake: row.stake,
       yieldQuantity: row.yieldQuantity,
       startedAt: effective.startedAt,
       readyAt: effective.readyAt,
-      progress: progressOf(effective.startedAt, effective.readyAt, readAtMs),
+      progress: progressOf(effective.startedAt, effective.readyAt, now.getTime()),
       hungryAt: hungryAtFor({ stock: row.stock, lastFedAt: effective.lastFedAt }, comfort),
-      // A piped crop never dries, and the browser re-derives dryness from
-      // this alone, so it has to say "never" rather than a time that passes.
-      thirstyAt: irrigated ? null : thirstyAt,
-      isWatered: !dry,
-      seed: dry && isUnwateredSeedRow(row),
+      thirstyAt: null,
+      isWatered: true,
+      seed: false,
       muckFee: null,
       permanent: row.permanent,
       housedIn: row.housedIn,
@@ -545,19 +561,30 @@ export function toStackAcresUnitSnapshots(
 }
 
 /**
- * A unit as this device's clock sees it at `nowMs`: readiness, hunger and dry
- * soil re-derived from its timestamps, so a crop ripens on screen without a
- * network trip. Both freeze conditions are checked before readiness and both
- * stop the progress bar where it stood, mirroring the server's own reads
- * above. If the two ever disagree the server wins, because it is the only one
- * that can pay.
- *
- * The farm's optimistic guesses read units through this too. The unit list
- * only moves when a response lands, so a crop that ripened since then is
- * still "working" in it, and a harvest guessed off that list removed nothing.
+ * A snapshot aged to the browser's own clock, so a crop can turn dry at the morning turnover and a
+ * hen can go hungry without a refetch. `day` is the farm's growing day (`growDayAt`). Display only:
+ * the server decides what can actually be collected.
  */
-export function withLocalClockUnit(unit: StackAcresUnitSnapshot, nowMs: number): StackAcresUnitSnapshot {
+export function withLocalClockUnit(unit: StackAcresUnitSnapshot, nowMs: number, day: number): StackAcresUnitSnapshot {
   if (unit.state === "mucked") return unit;
+  if (unit.growDays != null) {
+    const crop = {
+      growDays: unit.growDays,
+      daysGrown: unit.daysGrown ?? 0,
+      settledDay: unit.settledDay ?? day,
+      wateredDay: unit.wateredDay ?? null,
+    };
+    const selfWatering = unit.selfWatering === true;
+    // Settled to today, the same step a server write takes, so the days read right and a later pass
+    // from this snapshot cannot count a turnover twice.
+    const settled = settleCrop(crop, day, selfWatering);
+    const aged = { ...unit, daysGrown: settled.daysGrown, settledDay: settled.settledDay };
+    const ripe = isCropRipe(settled, day, selfWatering);
+    const progress = cropProgress(settled, day, selfWatering);
+    if (ripe && !unit.away) return { ...aged, state: "ready", progress: 1, isWatered: true };
+    if (isCropDry(settled, day, selfWatering)) return { ...aged, state: "dry", isWatered: false, progress };
+    return { ...aged, state: "working", progress, isWatered: true };
+  }
   const ready = Date.parse(unit.readyAt);
   const started = Date.parse(unit.startedAt);
   const progressAt = (atMs: number) =>
@@ -565,17 +592,6 @@ export function withLocalClockUnit(unit: StackAcresUnitSnapshot, nowMs: number):
 
   const hungry = unit.hungryAt !== null && Date.parse(unit.hungryAt) <= nowMs;
   if (hungry) return { ...unit, state: "hungry" };
-  const driedAt = unit.thirstyAt === null ? null : Date.parse(unit.thirstyAt);
-  // `ready > driedAt` mirrors isStackAcresUnitDry's own carve-out: a crop
-  // that finished growing before the ground dried is not dry, it is just
-  // waiting to be picked. Dropping this here would flip a ripe row to dry
-  // between refetches even though the server would still collect it.
-  const dry = driedAt !== null && Number.isFinite(driedAt) && driedAt <= nowMs && ready > driedAt;
-  // `ready > driedAt` is already false for an unparseable readyAt, so this
-  // branch always has real timestamps to read the frozen bar at: the moment
-  // the soil went dry rather than now, so a frozen crop's bar stops where it
-  // stopped instead of creeping on to a full bar it cannot cash.
-  if (dry) return { ...unit, state: "dry", isWatered: false, progress: progressAt(driedAt) };
   if (!Number.isFinite(ready) || !Number.isFinite(started)) return unit;
   if (ready <= nowMs && !unit.away) return { ...unit, state: "ready", progress: 1, isWatered: true };
   return { ...unit, state: "working", progress: progressAt(nowMs), isWatered: true };
@@ -640,73 +656,47 @@ export function optimisticallyCaredUnit(
 }
 
 /**
- * `optimisticallyFedUnit`'s mirror on the crop track -- see `waterStackAcres`.
- * Only ever called on a unit already `dry` (`unitRowAction` never offers
- * `water` otherwise), so `thirstyAt` is guaranteed set.
+ * The prediction for watering a crop: it stops reading dry and the soil darkens now, before the
+ * write lands. The server settles the row to today first, so this does the same.
  */
 export function optimisticallyWateredUnit(
   unit: StackAcresUnitSnapshot,
   nowMs: number,
+  day: number,
 ): StackAcresUnitSnapshot {
-  const thirstMs = STACKACRES_CATALOGUE[unit.stock].thirstMs;
-  if (unit.seed) {
-    const clock = seedClockOnFirstWater(unit, nowMs);
-    return {
-      ...unit,
-      state: "working",
-      startedAt: clock.startedAt.toISOString(),
-      readyAt: clock.readyAt.toISOString(),
-      progress: 0,
-      thirstyAt: thirstMs === null ? null : new Date(nowMs + thirstMs).toISOString(),
-      isWatered: true,
-      seed: false,
-      careBonus: Math.min(CARE_BONUS_CAP, (unit.careBonus ?? 0) + 1),
-    };
-  }
-  const driedAt = unit.thirstyAt ? Date.parse(unit.thirstyAt) : NaN;
-  const dryMs = Number.isFinite(driedAt) ? Math.max(0, nowMs - driedAt) : 0;
-  const readyAt = Date.parse(unit.readyAt);
-  const pushed = (Number.isFinite(readyAt) ? readyAt : nowMs) + dryMs;
+  const careBonus = Math.min(CARE_BONUS_CAP, (unit.careBonus ?? 0) + 1);
+  if (unit.growDays == null) return { ...unit, state: "working", careBonus };
+  const watered = waterCrop(
+    {
+      growDays: unit.growDays,
+      daysGrown: unit.daysGrown ?? 0,
+      settledDay: unit.settledDay ?? day,
+      wateredDay: unit.wateredDay ?? null,
+    },
+    day,
+    unit.selfWatering === true,
+  );
   return {
     ...unit,
-    // Mirrors the seed branch above: a unit can only reach this branch via
-    // `unitRowAction`'s "water" offer, which only fires while `state ===
-    // "dry"`. Without this, the stale "dry" state (and its cue bubble) rides
-    // along in the spread below until the real server response lands.
     state: "working",
-    readyAt: new Date(pushed).toISOString(),
-    thirstyAt: thirstMs === null ? null : new Date(nowMs + thirstMs).toISOString(),
-    careBonus: Math.min(CARE_BONUS_CAP, (unit.careBonus ?? 0) + 1),
+    daysGrown: watered.daysGrown,
+    settledDay: watered.settledDay,
+    wateredDay: watered.wateredDay,
+    progress: cropProgress(watered, day, unit.selfWatering === true),
+    isWatered: true,
+    seed: false,
+    careBonus,
   };
 }
 
-/**
- * The row this browser expects the instant it sends a `stock` or `buy-stock`
- * -- computed the same way `stockStackAcres`/`buyStackAcresStock` compute it
- * server-side (see lib/server/stackacres-service.ts): the clock starts now,
- * `readyAt` is one duration out (0.7x it inside the Greenhouse, the same
- * `greenhouseDurationMs` the server snapshots), and an animal's feed window
- * opens from now. A crop goes in as dry seed waiting for water.
- *
- * `id` is a throwaway the client mints -- the real row comes back with the
- * server's own id on the success response and replaces this one. A guess,
- * not a promise: a refusal's rollback drops it again.
- */
 export function optimisticallyStockedUnit(input: {
   id: string;
   stock: StackAcresStock;
-  /** True for `buy-stock` (an owned unit that re-sows itself), false for a
-   *  one-cycle `stock`. */
   permanent: boolean;
   inGreenhouse: boolean;
   nowMs: number;
-  /** The bed this crop should render on, when the caller already knows it
-   *  (the tile the player tapped) -- see `predictStackAcresAction`'s "stock"
-   *  case. Null (the default) is the honest answer everywhere else: the
-   *  server picks the real slot, and `cropSpot` scatters an unslotted crop
-   *  in the open field until the response lands. */
+  day: number;
   soilSlot?: number | null;
-  /** The known bed is enriched (./soil-enrich.ts), so predict its shorter cycle. */
   enriched?: boolean;
 }): StackAcresUnitSnapshot {
   const def = STACKACRES_CATALOGUE[input.stock];
@@ -715,15 +705,19 @@ export function optimisticallyStockedUnit(input: {
   // lowest free slot, which depends on what every other crop is standing in),
   // so the client cannot know it without duplicating that search and reading
   // the whole soil layout. The prediction is therefore PESSIMISTIC on tiered
-  // ground -- it shows the un-bonused cycle for the fraction of a second
-  // before the response lands and replaces the row with the real `ready_at`.
-  // Pessimistic is the right direction for a guess: a crop finishing sooner
-  // than predicted reads as a pleasant correction, one finishing later reads
-  // as the farm stalling.
-  const durationMs = Math.round(
-    greenhouseDurationMs(input.stock, def.durationMs, input.inGreenhouse) *
-      enrichedGrowthMultiplier(input.enriched === true),
-  );
+  // ground: it shows the un-bonused cycle for the fraction of a second before
+  // the response lands and replaces the row with the real one. A crop
+  // finishing sooner than predicted reads as a pleasant correction.
+  const crop = growsByDays(input.stock)
+    ? sownCrop(
+        effectiveGrowDays(
+          input.stock,
+          (input.inGreenhouse ? GREENHOUSE_GROWTH_MULTIPLIER : 1) * enrichedGrowthMultiplier(input.enriched === true),
+        ),
+        input.day,
+      )
+    : null;
+  const durationMs = crop ? crop.growDays * STACKACRES_DAY_MS : def.durationMs;
   return {
     id: input.id,
     stock: input.stock,
@@ -735,9 +729,19 @@ export function optimisticallyStockedUnit(input: {
     readyAt: new Date(input.nowMs + durationMs).toISOString(),
     progress: 0,
     hungryAt: def.hungerMs === null ? null : new Date(input.nowMs + def.hungerMs).toISOString(),
-    ...(def.thirstMs === null
-      ? { state: "working" as const, thirstyAt: null, isWatered: true, seed: false }
-      : { state: "dry" as const, thirstyAt: new Date(input.nowMs).toISOString(), isWatered: false, seed: true }),
+    thirstyAt: null,
+    ...(crop
+      ? {
+          growDays: crop.growDays,
+          daysGrown: 0,
+          settledDay: crop.settledDay,
+          wateredDay: null,
+          selfWatering: !def.needsWater,
+        }
+      : {}),
+    ...(def.needsWater
+      ? { state: "dry" as const, isWatered: false, seed: true }
+      : { state: "working" as const, isWatered: true, seed: false }),
     muckFee: null,
     permanent: input.permanent,
     housedIn: input.inGreenhouse ? "greenhouse" : null,
@@ -773,25 +777,25 @@ export function withoutStackAcresUnit(
 export function optimisticallyRestartedUnit(
   unit: StackAcresUnitSnapshot,
   nowMs: number,
+  day: number,
 ): StackAcresUnitSnapshot {
   const def = STACKACRES_CATALOGUE[unit.stock];
-  return {
+  const crop = unit.growDays != null;
+  const base = {
     ...unit,
-    state: "working",
     startedAt: new Date(nowMs).toISOString(),
-    readyAt: new Date(nowMs + def.durationMs).toISOString(),
+    readyAt: new Date(nowMs + (crop ? (unit.growDays ?? 1) * STACKACRES_DAY_MS : def.durationMs)).toISOString(),
     progress: 0,
-    // A crop restarts as dry seed, the same as a fresh sowing. A piped one
-    // (the server sends it `thirstyAt: null`) restarts watered, as the server
-    // restarts it.
-    ...(def.thirstMs === null || unit.thirstyAt === null
-      ? { thirstyAt: null, isWatered: true, seed: false }
-      : { state: "dry" as const, thirstyAt: new Date(nowMs).toISOString(), isWatered: false, seed: true }),
     muckFee: null,
     // The care bonus belongs to the batch that was just collected, so a
-    // restart starts it over -- the same rule `feedBonus` already follows in
-    // `collectStackAcresUnit`. The STREAK is not touched: that is a fact
+    // restart starts it over. The STREAK is not touched: that is a fact
     // about the player's habit, not about this cycle's produce.
     careBonus: 0,
   };
+  if (!crop) return { ...base, state: "working" };
+  const restarted = { ...base, daysGrown: 0, settledDay: day, wateredDay: null };
+  // A crop restarts as dry seed, the same as a fresh sowing. A piped one or wheat grows without water.
+  return unit.selfWatering === true
+    ? { ...restarted, state: "working", isWatered: true, seed: false }
+    : { ...restarted, state: "dry", isWatered: false, seed: true };
 }

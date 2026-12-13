@@ -1,15 +1,16 @@
 /**
- * The farm's clock: one game day every 20 real minutes, shared by the server and the browser.
+ * The farm's clock: one game day every 15 real minutes, shared by the server and the browser.
  *
  * Game time is world time: (now + offset) mod one day, read as 0..24 hours. A new farm's first open
  * sets its offset so it is 6 AM right then (`begin-day`); after that only sleeping moves the
- * offset, forward to the next 6 AM. It never touches crop, animal or machine timers, energy,
- * the UTC-day limits or Gold: the clock is how the farm looks, not what it earns.
+ * offset, forward to the next 6 AM. It never touches crop, animal or machine timers, the
+ * UTC-day limits or Gold. Besides moving the clock, a sleep refills energy (sleepStackAcres), so
+ * a day is the energy budget: the daylight part is 7.5 real minutes.
  */
 
 /** One game day, in real milliseconds. */
-export const STACKACRES_DAY_MS = 20 * 60_000;
-/** One game hour, in real milliseconds (50 s). */
+export const STACKACRES_DAY_MS = 15 * 60_000;
+/** One game hour, in real milliseconds (37.5 s). */
 export const STACKACRES_HOUR_MS = STACKACRES_DAY_MS / 24;
 /** Sleeping wakes you at this hour. */
 export const WAKE_HOUR = 6;
@@ -36,6 +37,16 @@ export function gameHourAt(nowMs: number, offsetMs: number): number {
  *  and a sleep (which always passes midnight) moves it on by one. */
 export function gameDayAt(nowMs: number, offsetMs: number): number {
   return Math.floor((nowMs + offsetMs) / STACKACRES_DAY_MS);
+}
+
+/**
+ * The growing day: crops grow and soil dries once per growing day, and the
+ * growing day turns over at 6 AM, the hour you wake. Sleeping from any time
+ * between 6 PM and 6 AM crosses exactly one 6 AM, so one sleep is one growing
+ * day, and a player who stays up simply meets the same turnover on the clock.
+ */
+export function growDayAt(nowMs: number, offsetMs: number): number {
+  return Math.floor((nowMs + offsetMs - WAKE_HOUR * STACKACRES_HOUR_MS) / STACKACRES_DAY_MS);
 }
 
 /** Evening and night: 6 PM up to 6 AM. */

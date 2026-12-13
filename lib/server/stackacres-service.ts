@@ -32,9 +32,7 @@ import {
   isStackAcresUnitDry,
   isStackAcresUnitHungry,
   isStackAcresUnitReady,
-  thirstyAtFor,
   isUnwateredSeedRow,
-  seedClockOnFirstWater,
   toStackAcresUnitSnapshots,
   type StackAcresUnitSnapshot,
 } from "@/lib/stackacres/units";
@@ -262,7 +260,7 @@ import {
   GREENHOUSE_BUILD_GOLD,
   GREENHOUSE_SLOT_CAP,
   greenhouseBuildCheck,
-  greenhouseDurationMs,
+  GREENHOUSE_GROWTH_MULTIPLIER,
   isGreenhouseStock,
 } from "@/lib/stackacres/greenhouse";
 import {
@@ -497,11 +495,20 @@ import {
   applyEnergyDelta,
   energyAt,
   isFoodItem,
+  restedEnergy,
   settleEnergy,
   type FoodItem,
   type StackAcresEnergyAnchor,
 } from "@/lib/stackacres/energy";
-import { NOT_SLEEPY, canSleepAt, gameDayAt, gameHourAt, offsetAfterSleep } from "@/lib/stackacres/clock";
+import { NOT_SLEEPY, STACKACRES_DAY_MS, canSleepAt, gameDayAt, gameHourAt, growDayAt, offsetAfterSleep } from "@/lib/stackacres/clock";
+import {
+  cropDaysOf,
+  effectiveGrowDays,
+  growsByDays,
+  sownCrop,
+  waterCrop,
+  type CropDays,
+} from "@/lib/stackacres/crop-days";
 import type { StackAcresSupplyBusView } from "@/lib/stackacres/supply-bus";
 import { loadSupplyBus, settleSupplyBuses, storeSupplyBusBeforeAction, supplyBusView, type BusFarm } from "./stackacres-supply-bus-service";
 import {
@@ -926,7 +933,7 @@ function sprinklableCrops(
 ): { unitId: string; tx: number; ty: number }[] {
   const crops: { unitId: string; tx: number; ty: number }[] = [];
   for (const row of rows) {
-    if (row.status !== "working" || STACKACRES_CATALOGUE[row.stock].thirstMs === null || row.soilSlot === null) continue;
+    if (row.status !== "working" || !STACKACRES_CATALOGUE[row.stock].needsWater || row.soilSlot === null) continue;
     const bed = soilSlotTile(soil, row.soilSlot);
     if (bed) crops.push({ unitId: row.id, tx: bed.tx, ty: bed.ty });
   }
@@ -963,25 +970,27 @@ async function irrigatedUnitIdsFor(
 }
 
 /**
- * Marks watered, as of `now`, every working crop in `stampIds` whose soil
- * reads dry, so pulling the water later starts the drought from here rather
- * than retroactively. `ready_at` does not move: the water cost it no growing
- * time. Seed that was never watered starts its growing clock here instead
- * (`seedClockOnFirstWater`), so time it sat unwatered is never counted as
- * growth. A lost version race is harmless: the next stamp settles it.
+ * Marks watered, on growing day `day`, every working crop in `stampIds` whose soil reads dry, so
+ * pulling the water later starts the drought from here rather than retroactively. Each crop is
+ * first settled to today the way it was watered until now: `before` is the coverage as it stood
+ * before the change that called this, so a crop a sprinkler has been watering since last week keeps
+ * its days, and one a sprinkler only just reached does not get credit for days it was dry. A lost
+ * version race is harmless: the next stamp settles it.
  */
 async function stampIrrigatedCrops(
   rows: readonly StoredStackAcresUnit[],
   stampIds: ReadonlySet<string>,
+  before: ReadonlySet<string>,
   now: Date,
+  day: number,
 ): Promise<void> {
   await Promise.all(
     rows
-      .filter((row) => row.status === "working" && stampIds.has(row.id) && isStackAcresUnitDry(row, now, false))
+      .filter((row) => row.status === "working" && stampIds.has(row.id) && isStackAcresUnitDry(row, day, false))
       .map((row) => {
-        if (!isUnwateredSeedRow(row)) return waterStackAcresUnit(row, now, new Date(row.readyAt));
-        const clock = seedClockOnFirstWater(row, now.getTime());
-        return waterStackAcresUnit(row, now, clock.readyAt, clock.startedAt);
+        const crop = cropDaysOf(row, day);
+        if (!crop) return null;
+        return waterStackAcresUnit(row, now, waterCrop(crop, day, before.has(row.id)));
       }),
   );
 }
@@ -991,7 +1000,8 @@ async function stampIrrigatedCrops(
  *  nobody has watered. */
 async function waterIrrigatedCrops(profileId: string, now: Date): Promise<void> {
   const rows = await listStackAcresUnits(profileId);
-  await stampIrrigatedCrops(rows, await irrigatedUnitIdsFor(profileId, rows), now);
+  const covered = await irrigatedUnitIdsFor(profileId, rows);
+  await stampIrrigatedCrops(rows, covered, covered, now, await farmGrowDay(profileId, now));
 }
 
 /** The full slot space for one farm: every bed it has dug. Both server callers that show the
@@ -1065,6 +1075,7 @@ async function snapshots(profileId: string, now: Date): Promise<StackAcresRoundS
   // Revision before rows, so the number never claims more than the rows show.
   const revision = await readStackAcresRevision(profileId);
   const rows = await listStackAcresUnits(profileId);
+  const day = await farmGrowDay(profileId, now);
   // Comfort is read here too, not just in `view`: a refusal's round repaints
   // the farm, and a Barn farm whose refusal round said an animal was hungry
   // while the next full view said it was not would flicker on every refusal.
@@ -1073,7 +1084,7 @@ async function snapshots(profileId: string, now: Date): Promise<StackAcresRoundS
     barnComfortFor(profileId),
     herdAwayFor(profileId, rows, now),
   ]);
-  return { units: toStackAcresUnitSnapshots(rows, now, irrigatedUnitIds, comfort, away), revision };
+  return { units: toStackAcresUnitSnapshots(rows, now, day, irrigatedUnitIds, comfort, away), revision };
 }
 
 /** Whether each secret item has ever been donated (see `readStackAcresMuseum`
@@ -1394,6 +1405,7 @@ async function view(profile: PlayerProfile, now: Date, placeholderRevision = 0):
   const units = toStackAcresUnitSnapshots(
     rows,
     now,
+    growDayAt(now.getTime(), clockOffset),
     irrigatedUnitIds,
     comfort,
     await herdAwayFor(profile.id, rows, now, fences, guardDogs),
@@ -2617,6 +2629,32 @@ function handView(hand: StoredHiredHand): HiredHandView {
   return { name: hand.name, wage: HIRED_HAND_DAILY_WAGE, paidThroughDay: hand.paidThroughDay };
 }
 
+/**
+ * The start of a new unit's clock. A crop is counted in growing days (`growDays` after the bed's soil
+ * and the Greenhouse have had their say, snapshotted here for good) and carries a nominal `readyAt`
+ * only for estimates; an animal keeps its real-time `readyAt`.
+ */
+function cropStart(
+  stock: StackAcresStock,
+  durationMs: number,
+  multiplier: number,
+  inGreenhouse: boolean,
+  now: Date,
+  day: number,
+): { readyAt: Date; crop: CropDays | null } {
+  if (!growsByDays(stock)) return { readyAt: new Date(now.getTime() + Math.round(durationMs * multiplier)), crop: null };
+  const crop = sownCrop(
+    effectiveGrowDays(stock, multiplier * (inGreenhouse ? GREENHOUSE_GROWTH_MULTIPLIER : 1)),
+    day,
+  );
+  return { readyAt: new Date(now.getTime() + crop.growDays * STACKACRES_DAY_MS), crop };
+}
+
+/** The farm's growing day, which crops are aged against (lib/stackacres/clock.ts `growDayAt`). */
+async function farmGrowDay(profileId: string, now: Date): Promise<number> {
+  return growDayAt(now.getTime(), await readStackAcresClockOffset(profileId));
+}
+
 async function farmGameDay(profileId: string, now: Date): Promise<number> {
   return gameDayAt(now.getTime(), await readStackAcresClockOffset(profileId));
 }
@@ -2696,11 +2734,11 @@ async function resowHarvestedBeds(
     }
   }
   if (sownSlots.size > 0) {
+    const day = await farmGrowDay(profileId, now);
     for (const seed of await listStackAcresUnits(profileId)) {
       if (seed.status !== "working" || seed.soilSlot === null || !sownSlots.has(seed.soilSlot) || !isUnwateredSeedRow(seed)) continue;
-      const { pushed, restartedAt } = waterPushFor(seed, now);
       // A miss means something else stamped it first. The next pass waters it.
-      await waterStackAcresUnit(seed, now, pushed, restartedAt);
+      await waterStackAcresUnit(seed, now, waterClockFor(seed, day));
     }
   }
   return sown;
@@ -2784,15 +2822,15 @@ export async function runStackAcresHiredHand(
 
   const rows = await listStackAcresUnits(profile.id);
   const irrigated = await irrigatedUnitIdsFor(profile.id, rows);
-  const picked = pickHiredHandChores(rows, now, irrigated);
+  const day = await farmGrowDay(profile.id, now);
+  const picked = pickHiredHandChores(rows, day, irrigated);
 
   const watered: string[] = [];
   for (const id of picked.water) {
     const unit = rows.find((row) => row.id === id);
     if (!unit) continue;
-    const { pushed, restartedAt } = waterPushFor(unit, now);
-    // A miss means the player or a pipe got there first. Nothing was spent, so it is just skipped.
-    if (await waterStackAcresUnit(unit, now, pushed, restartedAt)) watered.push(id);
+    // A miss means the player or a sprinkler got there first. Nothing was spent, so it is just skipped.
+    if (await waterStackAcresUnit(unit, now, waterClockFor(unit, day))) watered.push(id);
   }
   if (watered.length > 0) await recordStoryEvents(profile.id, [{ kind: "watered", count: watered.length }], now);
 
@@ -2848,6 +2886,7 @@ export async function buyStackAcresStock(
   }
   const price = stackacresStockPrice(stock);
   const profile = await ensureProfile(token);
+  const buyDay = await farmGrowDay(profile.id, now);
   if (isStackAcresCrop(stock)) {
     const built = await builtMachineKinds(profile.id);
     if (!isSeedUnlocked(stock, built)) {
@@ -2930,11 +2969,9 @@ export async function buyStackAcresStock(
           yieldQuantity: baseYield,
           startedAt: now,
           // Snapshotted here for good, the same as the sow path: the bed's
-          // growth multiplier is baked into `ready_at` once and never
+          // growth multiplier is baked into the crop's `growDays` once and never
           // re-derived at collection.
-          readyAt: new Date(
-            now.getTime() + Math.round(def.durationMs * soilAssignment.growthMultiplier),
-          ),
+          ...cropStart(stock, def.durationMs, soilAssignment.growthMultiplier, false, now, buyDay),
           lastFedAt: def.hungerMs === null ? null : now,
           // Dry seed until watered, same as the sow path.
           lastWateredAt: null,
@@ -3005,6 +3042,7 @@ export async function stockStackAcres(
   const stock: StackAcresStock = input.stock;
   const def = STACKACRES_CATALOGUE[stock];
   const profile = await ensureProfile(token);
+  const sowDay = await farmGrowDay(profile.id, now);
   const inGreenhouse = input.inGreenhouse === true;
   const tile = input.tile ?? null;
   const exactTile = input.exactTile === true && tile !== null;
@@ -3139,16 +3177,13 @@ export async function stockStackAcres(
       // what an already-growing crop returns -- the rule the Ante Up wager
       // ladders and `GREENHOUSE_GROWTH_MULTIPLIER` both state for themselves.
       // Rounded once, at the end, so the two multipliers cannot each round.
-      const durationMs = Math.round(
-        greenhouseDurationMs(stock, def.durationMs, inGreenhouse) * soilAssignment.growthMultiplier,
-      );
       try {
         await createStackAcresUnit(profile.id, {
           stock,
           stake: def.seedCost,
           yieldQuantity: baseYield,
           startedAt: now,
-          readyAt: new Date(now.getTime() + durationMs),
+          ...cropStart(stock, def.durationMs, soilAssignment.growthMultiplier, inGreenhouse, now, sowDay),
           // An animal counts as fed the moment it arrives; a crop never eats.
           lastFedAt: def.hungerMs === null ? null : now,
           // A crop goes in as dry seed and starts growing once it is watered.
@@ -3236,6 +3271,7 @@ export async function stockStackAcresGroup(
   const def = STACKACRES_CATALOGUE[stock];
   const produce = STACKACRES_YIELDS[stock];
   const profile = await ensureProfile(token);
+  const rowDay = await farmGrowDay(profile.id, now);
 
   const land = await readLand(profile.id);
   const zone = stockZone(stock);
@@ -3270,7 +3306,6 @@ export async function stockStackAcresGroup(
     const tileRow = soilSlotTile(soil, slot);
     const enriched = tileRow ? isSoilTileEnriched(tileRow) : false;
     const growthMultiplier = enrichedGrowthMultiplier(enriched);
-    const durationMs = Math.round(def.durationMs * growthMultiplier);
 
     try {
       await createStackAcresUnit(profile.id, {
@@ -3278,7 +3313,7 @@ export async function stockStackAcresGroup(
         stake: def.seedCost,
         yieldQuantity: produce.quantity,
         startedAt: now,
-        readyAt: new Date(now.getTime() + durationMs),
+        ...cropStart(stock, def.durationMs, growthMultiplier, false, now, rowDay),
         lastFedAt: null,
         lastWateredAt: null,
         permanent: false,
@@ -3932,28 +3967,17 @@ export async function careForStackAcresAnimal(
  * that write fails, the same order feed keeps. Pipes water for free and
  * never come through here.
  *
- * Watering a crop that is not dry is refused rather than treated as a
- * top-up. Allowing it would let a player push ready_at forward by zero all
- * day, which does nothing, and reset the thirst clock for free, which is the
- * whole tending loop -- so a drink only counts once the ground actually
- * needs it.
+ * Watering a crop that is not dry is a no-op: the soil is wet until the next
+ * morning, and a second drink the same day would add nothing. Water counts
+ * once per growing day per crop.
  */
-/** How far to push `ready_at` for a dry unit's next water: a seed's first
- *  drink starts its clock from zero (`seedClockOnFirstWater`), anything else
- *  keeps its progress and has the dry spell added on. Shared by
- *  `waterStackAcres` and `waterStackAcresGroup`, including each one's own
- *  version-guard retry, which needs the identical math against a freshly
- *  re-read row. */
-function waterPushFor(row: StoredStackAcresUnit, now: Date): { pushed: Date; restartedAt: Date | null } {
-  if (isUnwateredSeedRow(row)) {
-    const clock = seedClockOnFirstWater(row, now.getTime());
-    return { pushed: clock.readyAt, restartedAt: clock.startedAt };
-  }
-  const thirstyAt = thirstyAtFor(row);
-  const driedAt = thirstyAt ? Date.parse(thirstyAt) : NaN;
-  const dryMs = Number.isFinite(driedAt) ? Math.max(0, now.getTime() - driedAt) : 0;
-  const readyAt = Date.parse(row.readyAt);
-  return { pushed: new Date((Number.isFinite(readyAt) ? readyAt : now.getTime()) + dryMs), restartedAt: null };
+/** The crop clock a hand-watering writes: settled up to `day`, then marked watered today. Shared by
+ *  `waterStackAcres`, `waterStackAcresGroup` and the hired hand, including each one's own
+ *  version-guard retry, which needs the identical math against a freshly re-read row. */
+function waterClockFor(row: StoredStackAcresUnit, day: number): CropDays {
+  const crop = cropDaysOf(row, day);
+  if (!crop) throw new StackAcresRequestError("That does not grow in soil.", 400);
+  return waterCrop(crop, day, false);
 }
 
 /** Manual watering is a small positive interaction, not just a penalty
@@ -3981,7 +4005,7 @@ export async function waterStackAcres(
     });
   }
 
-  if (!thirstyAtFor(unit)) {
+  if (!STACKACRES_CATALOGUE[unit.stock].needsWater) {
     throw new StackAcresRequestError("That does not grow in soil.", 400, {
       round: await snapshots(profile.id, now),
     });
@@ -3998,9 +4022,8 @@ export async function waterStackAcres(
   // waters is never dry, so watering it is the same no-op.
   const rows = await listStackAcresUnits(profile.id);
   const irrigated = await irrigatedUnitIdsFor(profile.id, rows);
-  if (!isStackAcresUnitDry(unit, now, irrigated.has(unit.id))) return view(profile, now);
-
-  const { pushed, restartedAt } = waterPushFor(unit, now);
+  const day = await farmGrowDay(profile.id, now);
+  if (!isStackAcresUnitDry(unit, day, irrigated.has(unit.id))) return view(profile, now);
 
   const remaining = await adjustStackAcresWater(profile.id, -1);
   if (remaining === null) {
@@ -4011,7 +4034,7 @@ export async function waterStackAcres(
 
   let watered: StoredStackAcresUnit | null;
   try {
-    watered = await waterStackAcresUnit(unit, now, pushed, restartedAt, manualWaterCareBonus(unit));
+    watered = await waterStackAcresUnit(unit, now, waterClockFor(unit, day), manualWaterCareBonus(unit));
     // Same version-guard retry as waterStackAcresGroup below, and for the
     // same reason: a miss here almost always means this function's own read
     // at the top went stale for this one unit (irrigation's auto-water tick,
@@ -4024,17 +4047,10 @@ export async function waterStackAcres(
       if (
         fresh &&
         fresh.status === "working" &&
-        thirstyAtFor(fresh) !== null &&
-        isStackAcresUnitDry(fresh, now, irrigated.has(fresh.id))
+        STACKACRES_CATALOGUE[fresh.stock].needsWater &&
+        isStackAcresUnitDry(fresh, day, irrigated.has(fresh.id))
       ) {
-        const retryPush = waterPushFor(fresh, now);
-        watered = await waterStackAcresUnit(
-          fresh,
-          now,
-          retryPush.pushed,
-          retryPush.restartedAt,
-          manualWaterCareBonus(fresh),
-        );
+        watered = await waterStackAcresUnit(fresh, now, waterClockFor(fresh, day), manualWaterCareBonus(fresh));
       }
     }
   } catch (error) {
@@ -4074,12 +4090,13 @@ export async function waterStackAcresGroup(
 
   const rows = await listStackAcresUnits(profile.id);
   const irrigated = await irrigatedUnitIdsFor(profile.id, rows);
+  const day = await farmGrowDay(profile.id, now);
   const dry = rows.filter(
     (row) =>
       named.has(row.id) &&
       row.status === "working" &&
-      thirstyAtFor(row) !== null &&
-      isStackAcresUnitDry(row, now, irrigated.has(row.id)),
+      STACKACRES_CATALOGUE[row.stock].needsWater &&
+      isStackAcresUnitDry(row, day, irrigated.has(row.id)),
   );
   if (dry.length === 0) {
     throw new StackAcresRequestError("Nothing here to water.", 404, {
@@ -4092,11 +4109,9 @@ export async function waterStackAcresGroup(
     const remaining = await adjustStackAcresWater(profile.id, -1);
     if (remaining === null) break;
 
-    const { pushed, restartedAt } = waterPushFor(unit, now);
-
     let watered: StoredStackAcresUnit | null;
     try {
-      watered = await waterStackAcresUnit(unit, now, pushed, restartedAt, manualWaterCareBonus(unit));
+      watered = await waterStackAcresUnit(unit, now, waterClockFor(unit, day), manualWaterCareBonus(unit));
       // A version-guard miss here almost always means THIS SAME drop's own
       // read at the top of the function is a beat stale for this one unit --
       // a second in-flight action on the same crop (irrigation's own auto-
@@ -4113,17 +4128,10 @@ export async function waterStackAcresGroup(
         if (
           fresh &&
           fresh.status === "working" &&
-          thirstyAtFor(fresh) !== null &&
-          isStackAcresUnitDry(fresh, now, irrigated.has(fresh.id))
+          STACKACRES_CATALOGUE[fresh.stock].needsWater &&
+          isStackAcresUnitDry(fresh, day, irrigated.has(fresh.id))
         ) {
-          const retryPush = waterPushFor(fresh, now);
-          watered = await waterStackAcresUnit(
-            fresh,
-            now,
-            retryPush.pushed,
-            retryPush.restartedAt,
-            manualWaterCareBonus(fresh),
-          );
+          watered = await waterStackAcresUnit(fresh, now, waterClockFor(fresh, day), manualWaterCareBonus(fresh));
         }
       }
     } catch (error) {
@@ -4185,6 +4193,21 @@ async function moveStackAcresEnergy(
     const stored = await readStackAcresEnergy(profileId);
     const next = applyEnergyDelta(stored, delta, now);
     if (!next) return null;
+    if (await writeStackAcresEnergy(profileId, stored?.version ?? 0, next)) return next;
+  }
+  throw new StackAcresRequestError(ENERGY_BUSY, 409, { round: await snapshots(profileId, now) });
+}
+
+/**
+ * Fills energy to full, as a night's sleep does. Same version-guarded retry as
+ * `moveStackAcresEnergy`, but it writes a level instead of a delta, so a swing
+ * landing in between is simply overwritten by the rested level.
+ */
+async function restStackAcresEnergy(profileId: string, now: Date): Promise<StackAcresEnergyAnchor> {
+  for (let attempt = 0; attempt < ENERGY_WRITE_ATTEMPTS; attempt += 1) {
+    if (attempt > 0) await energyRetryPause(attempt);
+    const stored = await readStackAcresEnergy(profileId);
+    const next = restedEnergy(now);
     if (await writeStackAcresEnergy(profileId, stored?.version ?? 0, next)) return next;
   }
   throw new StackAcresRequestError(ENERGY_BUSY, 409, { round: await snapshots(profileId, now) });
@@ -4285,11 +4308,11 @@ export async function eatStackAcresFoodAction(
 
 /**
  * Sleeps in the farmhouse bed: this farm's clock jumps to the next 6 AM
- * (lib/stackacres/clock.ts). Only from 6 PM to 6 AM. It moves the clock
- * offset and nothing else, so crops, animals, machines, energy and Gold carry
- * on exactly as they were. The write is a compare-and-set on the old offset;
- * a second sleep that loses the race re-reads, finds it morning, and is
- * refused.
+ * (lib/stackacres/clock.ts) and energy is filled to full. Only from 6 PM to
+ * 6 AM. Crops, animals, machines and Gold carry on exactly as they were. The
+ * write is a compare-and-set on the old offset; a second sleep that loses the
+ * race re-reads, finds it morning, and is refused. Energy is filled first, so
+ * a failed fill leaves the clock where it was and the player can try again.
  */
 export async function sleepStackAcres(token: string, now = new Date()): Promise<StackAcresView> {
   const profile = await ensureProfile(token);
@@ -4297,6 +4320,7 @@ export async function sleepStackAcres(token: string, now = new Date()): Promise<
   for (let attempt = 0; attempt < 3; attempt += 1) {
     const offset = await readStackAcresClockOffset(profile.id);
     if (!canSleepAt(gameHourAt(nowMs, offset))) throw new StackAcresRequestError(NOT_SLEEPY, 409);
+    await restStackAcresEnergy(profile.id, now);
     if (await writeStackAcresClockOffset(profile.id, offset, offsetAfterSleep(nowMs, offset), now)) {
       return view(profile, now);
     }
@@ -5807,8 +5831,9 @@ export async function harvestStackAcres(
   // today. The roll is a fact of its id and the server's day, so asking again
   // gives the same answer; the animal and its finished cycle are untouched.
   const away = await herdAwayFor(profile.id, rows, now);
+  const day = await farmGrowDay(profile.id, now);
   const roundNow = async (): Promise<StackAcresRoundSnapshot> => ({
-    units: toStackAcresUnitSnapshots(rows, now, irrigated, comfort, away),
+    units: toStackAcresUnitSnapshots(rows, now, day, irrigated, comfort, away),
     revision: await readStackAcresRevision(profile.id),
   });
 
@@ -5834,9 +5859,9 @@ export async function harvestStackAcres(
       if (isStackAcresUnitHungry(row, now, comfort)) {
         throw new StackAcresRequestError("Feed them first.", 409, { round: await roundNow() });
       }
-      // The client's clock is decoration; this is the answer that counts, and
-      // the store's own ready_at guard backs it even if this check is raced.
-      if (!isStackAcresUnitReady(row, now, irrigated.has(row.id), comfort)) {
+      // The client's clock is decoration; this is the answer that counts. An animal's timer is
+      // backed by the store's own ready_at guard, and a crop by the row's version.
+      if (!isStackAcresUnitReady(row, now, day, irrigated.has(row.id), comfort)) {
         throw new StackAcresRequestError("Not ready yet.", 409, { round: await roundNow() });
       }
     }
@@ -5847,7 +5872,7 @@ export async function harvestStackAcres(
       (!named || named.has(row.id)) &&
       !isMarketLivestock(row.stock) &&
       !away.has(row.id) &&
-      isStackAcresUnitReady(row, now, irrigated.has(row.id), comfort),
+      isStackAcresUnitReady(row, now, day, irrigated.has(row.id), comfort),
   );
   if (ready.length === 0) {
     throw new StackAcresRequestError("Nothing is ready yet.", 409, { round: await roundNow() });
@@ -5879,11 +5904,17 @@ export async function harvestStackAcres(
   let mucked = 0;
   const settle = async (row: StoredStackAcresUnit): Promise<boolean> => {
     const muckFee = row.permanent ? null : rollMuck(row.stock);
+    // A crop restarts on its own snapshotted days, from today and unwatered; an animal on its real timer.
+    const restartCrop = row.permanent && growsByDays(row.stock) ? sownCrop(cropDaysOf(row, day)?.growDays ?? effectiveGrowDays(row.stock), day) : null;
     const restart = row.permanent
       ? {
-          readyAt: new Date(now.getTime() + STACKACRES_CATALOGUE[row.stock].durationMs),
+          readyAt: new Date(
+            now.getTime() +
+              (restartCrop ? restartCrop.growDays * STACKACRES_DAY_MS : STACKACRES_CATALOGUE[row.stock].durationMs),
+          ),
           // A water source waters the new cycle from its start.
           wateredAt: irrigated.has(row.id) ? now : null,
+          crop: restartCrop,
         }
       : null;
     const done = await collectStackAcresUnit(row, now, muckFee, restart);
@@ -5907,7 +5938,7 @@ export async function harvestStackAcres(
     const fresh = await listStackAcresUnits(profile.id);
     for (const was of lost) {
       const row = fresh.find((candidate) => candidate.id === was.id);
-      if (row && isStackAcresUnitReady(row, now, irrigated.has(row.id), comfort)) await settle(row);
+      if (row && isStackAcresUnitReady(row, now, day, irrigated.has(row.id), comfort)) await settle(row);
     }
   }
 
@@ -6113,7 +6144,7 @@ export async function shipStackAcresLivestock(
   const away = await herdAwayFor(profile.id, rows, now);
 
   const market = rows.filter((row) => isMarketLivestock(row.stock));
-  const ready = market.filter((row) => !away.has(row.id) && isStackAcresUnitReady(row, now, false, comfort));
+  const ready = market.filter((row) => !away.has(row.id) && isStackAcresUnitReady(row, now, 0, false, comfort));
   if (ready.length === 0) {
     throw new StackAcresRequestError(
       market.length === 0 ? "You have no hogs or steers to sell." : "Nothing is ready to sell yet.",
@@ -7122,15 +7153,14 @@ export async function sellStackAcresItem(
 /**
  * Stamps the crops a sprinkler layout waters, after it changes, so pulling a
  * sprinkler later starts the drought from that moment rather than
- * retroactively. `alsoStamp` carries the crops a just-picked-up sprinkler had
- * been watering, so they get the same fresh start. `ready_at` does not move:
- * the water cost the crop no growing time. A lost version race is harmless:
+ * retroactively. `before` is the coverage as it stood before the change, which
+ * is also who gets the fresh start when a sprinkler is picked up. A lost version race is harmless:
  * the next layout change, or a manual Water, settles it.
  */
 async function recomputeIrrigation(
   profileId: string,
   now: Date,
-  alsoStamp: ReadonlySet<string> = new Set<string>(),
+  before: ReadonlySet<string>,
 ): Promise<void> {
   const [rows, sprinklers, purchasedSoil] = await Promise.all([
     listStackAcresUnits(profileId),
@@ -7138,7 +7168,7 @@ async function recomputeIrrigation(
     listStackAcresSoilTiles(profileId),
   ]);
   const covered = irrigatedUnitIdsOf(rows, sprinklers, soilMapFor(purchasedSoil));
-  await stampIrrigatedCrops(rows, new Set<string>([...covered, ...alsoStamp]), now);
+  await stampIrrigatedCrops(rows, new Set<string>([...covered, ...before]), before, now, await farmGrowDay(profileId, now));
 }
 
 /**
@@ -7171,11 +7201,13 @@ export async function placeStackAcresSprinklerPiece(
   }
   const memoryTaken =
     beds.some((bed) => bed.tx === tx && bed.ty === ty) || fences.some((piece) => piece.tx === mx && piece.ty === my);
+  // What is being sprinkled before this one goes up, so crops are settled the way they were watered.
+  const wasWatering = await irrigatedUnitIdsFor(profile.id, await listStackAcresUnits(profile.id));
   const outcome = await placeSprinklerRow(profile.id, tx, ty, kind, memoryTaken);
   if (outcome === "short") throw new StackAcresRequestError(sprinklerNeeds(kind), 400, { round: await snapshots(profile.id, now) });
   if (outcome === "full") throw new StackAcresRequestError(SPRINKLER_FULL, 409, { round: await snapshots(profile.id, now) });
   if (outcome === "taken") throw new StackAcresRequestError("Something is already there.", 409, { round: await snapshots(profile.id, now) });
-  await recomputeIrrigation(profile.id, now);
+  await recomputeIrrigation(profile.id, now, wasWatering);
   return view(profile, now);
 }
 

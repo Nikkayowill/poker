@@ -37,6 +37,8 @@ vi.mock("./stackacres-seed-store", async (importOriginal) => {
 
 const T0 = new Date(Math.floor(Date.parse("2026-10-04T12:00:00.000Z") / STACKACRES_DAY_MS) * STACKACRES_DAY_MS + 60_000);
 const at = (ms: number) => new Date(T0.getTime() + ms);
+/** Four growing days of wheat, which needs no water, have gone by. */
+const RIPE = 4 * STACKACRES_DAY_MS;
 
 beforeEach(() => {
   between.run = null;
@@ -64,7 +66,7 @@ describe("Earl sowing a bed again", () => {
     await hireStackAcresHand(token, T0);
     await runStackAcresHiredHand(token, at(HIRED_HAND_CHORES_EVERY_MS));
 
-    const later = at(HIRED_HAND_CHORES_EVERY_MS + 10 * 60_000);
+    const later = at(RIPE);
     between.run = async () => {
       if ((await listStackAcresUnits(profile.id)).some((unit) => unit.stock === "wheat")) return false;
       await stockStackAcres(token, { stock: "wheat", tile: tiles[0] }, later);

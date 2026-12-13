@@ -36,6 +36,8 @@ import {
 const T0 = new Date(Math.floor(Date.parse("2026-10-04T12:00:00.000Z") / STACKACRES_DAY_MS) * STACKACRES_DAY_MS + 60_000);
 const PASS = HIRED_HAND_CHORES_EVERY_MS;
 const at = (ms: number) => new Date(T0.getTime() + ms);
+/** Wheat takes four growing days with no watering, so it is ripe four mornings on. */
+const RIPE = 4 * STACKACRES_DAY_MS;
 
 async function farm(gold: number, beds = HIRED_HAND_BEDS_TO_HIRE) {
   const token = randomUUID();
@@ -183,7 +185,7 @@ describe("Earl's chores", () => {
     await hireStackAcresHand(token, T0);
     await runStackAcresHiredHand(token, at(PASS));
     const before = (await readStackAcres(token, at(PASS))).inventory.wheat ?? 0;
-    const pass = await runStackAcresHiredHand(token, at(PASS + 10 * 60_000));
+    const pass = await runStackAcresHiredHand(token, at(RIPE));
     expect(pass.handChores.harvested).toHaveLength(1);
     expect(pass.inventory.wheat ?? 0).toBeGreaterThan(before);
   });
@@ -197,7 +199,7 @@ describe("Earl's chores", () => {
     // Leave one seed: the first bed goes back in, the second waits for more.
     const held = (await readStackAcresSeedStock(profileId)).wheat ?? 0;
     await adjustStackAcresSeedStock(profileId, "wheat", 1 - held);
-    const pass = await runStackAcresHiredHand(token, at(PASS + 10 * 60_000));
+    const pass = await runStackAcresHiredHand(token, at(RIPE));
     expect(pass.handChores.harvested).toHaveLength(2);
     const resown = pass.units.filter((unit) => unit.stock === "wheat");
     expect(resown).toHaveLength(1);
@@ -205,7 +207,8 @@ describe("Earl's chores", () => {
     expect(resown[0].isWatered).toBe(true);
     expect(resown[0].state).toBe("working");
     expect((await readStackAcresSeedStock(profileId)).wheat ?? 0).toBe(0);
-    expect(await gold(token)).toBe(1_000 - HIRED_HAND_DAILY_WAGE);
+    // One wage for the day he was hired and one for the day four mornings on.
+    expect(await gold(token)).toBe(1_000 - 2 * HIRED_HAND_DAILY_WAGE);
   });
 
   it("skips a bed whose crop is out of seed and still sows the rest", async () => {
@@ -217,12 +220,12 @@ describe("Earl's chores", () => {
     await stockStackAcres(token, { stock: "wheat", tile: tiles[2] }, T0);
     await hireStackAcresHand(token, T0);
     await runStackAcresHiredHand(token, at(PASS));
-    // Potato goes thirsty every three minutes and he only waters it on a pass, so these keep it growing.
-    // It is ripe before the wheat is, and no pass falls between the two.
-    for (const minutes of [2, 4, 6, 8]) await runStackAcresHiredHand(token, at(minutes * 60_000));
+    // The potato needs water each day, and he waters it on the first pass of each day. It ripens on the
+    // third morning, the wheat on the fourth, and no pass falls between the two.
+    for (const days of [1, 2]) await runStackAcresHiredHand(token, at(days * STACKACRES_DAY_MS + PASS));
     const wheatSeed = (await readStackAcresSeedStock(profileId)).wheat ?? 0;
 
-    const pass = await runStackAcresHiredHand(token, at(PASS + 10 * 60_000));
+    const pass = await runStackAcresHiredHand(token, at(RIPE));
     expect(pass.handChores.harvested).toHaveLength(3);
     const resown = pass.units.filter((unit) => unit.state === "working");
     expect(resown.map((unit) => unit.stock)).toEqual(["wheat", "wheat"]);

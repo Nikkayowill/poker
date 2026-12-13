@@ -188,6 +188,8 @@ export type Action =
   | { action: "grocery-hire"; name: string }
   | { action: "grocery-fire"; name: string }
   | { action: "grocery-collect" }
+  | { action: "grocery-deposit"; item: MachineItemId; quantity: number }
+  | { action: "ship-to-grocery"; item: MachineItemId; quantity: number }
   | { action: "grocery-buy"; kind: GroceryItemKind; tx: number; ty: number }
   | { action: "grocery-place"; id: string; tx: number; ty: number }
   | { action: "grocery-store"; id: string }

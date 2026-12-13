@@ -145,6 +145,8 @@ export interface GroceryItemDef {
   appeal: number;
   /** Most the store can have, placed or stored. */
   max: number;
+  /** Backroom category served by this fixture; the stockroom is the source of truth for quantities. */
+  stockBin?: "produce" | "cold-goods" | "bakery" | "general-goods";
   /** A lamp's glow, from the top-left in map px. */
   light?: { x: number; y: number; kind: string };
 }
@@ -209,6 +211,7 @@ export const GROCERY_ITEMS: Readonly<Record<GroceryItemKind, GroceryItemDef>> = 
     gold: 1500,
     appeal: 0,
     max: 4,
+    stockBin: "general-goods",
   },
   produce: {
     label: "Produce island",
@@ -238,6 +241,7 @@ export const GROCERY_ITEMS: Readonly<Record<GroceryItemKind, GroceryItemDef>> = 
     gold: 4000,
     appeal: 0,
     max: 1,
+    stockBin: "produce",
   },
   fridge: {
     label: "Dairy fridges",
@@ -253,6 +257,7 @@ export const GROCERY_ITEMS: Readonly<Record<GroceryItemKind, GroceryItemDef>> = 
     gold: 1200,
     appeal: 0,
     max: 3,
+    stockBin: "cold-goods",
   },
   wallshelf: {
     label: "Wall shelving",
@@ -268,6 +273,7 @@ export const GROCERY_ITEMS: Readonly<Record<GroceryItemKind, GroceryItemDef>> = 
     gold: 1000,
     appeal: 0,
     max: 3,
+    stockBin: "general-goods",
   },
   pantry: {
     label: "Pantry bins",
@@ -283,6 +289,7 @@ export const GROCERY_ITEMS: Readonly<Record<GroceryItemKind, GroceryItemDef>> = 
     gold: 900,
     appeal: 0,
     max: 2,
+    stockBin: "general-goods",
   },
   bulk: {
     label: "Bulk bins",
@@ -298,6 +305,7 @@ export const GROCERY_ITEMS: Readonly<Record<GroceryItemKind, GroceryItemDef>> = 
     gold: 800,
     appeal: 0,
     max: 3,
+    stockBin: "produce",
   },
   bakery: {
     label: "Bakery counter",
@@ -313,6 +321,7 @@ export const GROCERY_ITEMS: Readonly<Record<GroceryItemKind, GroceryItemDef>> = 
     gold: 1200,
     appeal: 0,
     max: 2,
+    stockBin: "bakery",
   },
   fern: decorDef("Fern box", "A planter of ferns.", 1, 1, 150, 6, 12),
   flowerbox: decorDef("Flower pot", "Pink flowers in a painted pot.", 1, 1, 200, 8, 12),
@@ -707,7 +716,11 @@ export function itemAt(layout: readonly GroceryPlacement[], cell: Cell): PlacedG
 /** What the layout gives the store to work with, for its takings (./grocery-economy.ts). */
 export interface GroceryCapacity {
   tills: number;
+  produceIslands: number;
   counters: number;
+  fridgeSpots: number;
+  bakerySpots: number;
+  generalShelfSpots: number;
   /** Squares shoppers browse shelves from. */
   shelfSpots: number;
   /** Squares of produce on the market tables. */
@@ -720,6 +733,9 @@ export function layoutCapacity(layout: readonly GroceryPlacement[]): GroceryCapa
   let shelfSpots = 0;
   let produceSpots = 0;
   let counters = 0;
+  let fridgeSpots = 0;
+  let bakerySpots = 0;
+  let generalShelfSpots = 0;
   let appeal = 0;
   for (const item of placed) {
     const def = GROCERY_ITEMS[item.kind];
@@ -728,9 +744,22 @@ export function layoutCapacity(layout: readonly GroceryPlacement[]): GroceryCapa
       if (zone.tag.startsWith("shelf:")) shelfSpots += zone.cells.length;
       if (zone.tag.startsWith("produce:table")) produceSpots += zone.cells.length;
       if (/^produce:\d+:clerk$/.test(zone.tag)) counters += 1;
+      if (item.kind === "fridge" && zone.tag.startsWith("shelf:")) fridgeSpots += zone.cells.length;
+      if (item.kind === "bakery" && zone.tag.startsWith("shelf:")) bakerySpots += zone.cells.length;
+      if (["gondola", "wallshelf", "pantry", "bulk"].includes(item.kind) && zone.tag.startsWith("shelf:")) generalShelfSpots += zone.cells.length;
     }
   }
-  return { tills: placed.filter((item) => item.kind === "lane").length, counters, shelfSpots, produceSpots, appeal };
+  return {
+    tills: placed.filter((item) => item.kind === "lane").length,
+    produceIslands: placed.filter((item) => item.kind === "produce").length,
+    counters,
+    fridgeSpots,
+    bakerySpots,
+    generalShelfSpots,
+    shelfSpots,
+    produceSpots,
+    appeal,
+  };
 }
 
 /**

@@ -2424,6 +2424,8 @@ describe("the currency wall", () => {
       "grocery-buy",
       // PAYS Gold: the till's takings less wages, never below nothing, at most once for what it held.
       "grocery-collect",
+      // Moves farm goods into the store's backroom; the same mutation powers the farm truck route.
+      "grocery-deposit",
       // Moves no Gold either way: someone let go.
       "grocery-fire",
       // SPENDS Gold: the hiring fee, refunded if the hire can't be written.
@@ -2487,6 +2489,7 @@ describe("the currency wall", () => {
       // PAYS Gold: every ready hog and steer at the sale barn, by weight, one
       // keyed credit for the rows that settled (lib/stackacres/sale-barn.ts).
       "ship-livestock",
+      "ship-to-grocery",
       // Moves no Gold either way: only the farm clock's offset.
       "sleep",
       "stock",

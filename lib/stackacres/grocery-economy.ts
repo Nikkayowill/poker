@@ -21,6 +21,8 @@ import { staffAtPosts, storePerson } from "@/lib/stackacres-td/store-cast";
 import type { Job } from "@/lib/stackacres-td/work-board";
 import { hourlyWage, workRate } from "./grocery-crew";
 import type { GroceryCapacity } from "./grocery-layout";
+import { STACKACRES_CROPS } from "./catalogue";
+import { machineItemSellPrice, type MachineItemId } from "./machine-items";
 
 // Tuned 2026-12-07 against the Market's 100,000 Gold price (./market-deal.ts), with the till collected once a
 // day. At 6 a thing the starting crew nets about 150 an hour (27 days to earn the price back), and the best
@@ -42,7 +44,38 @@ export const GROCERY_ECONOMY = {
   appealMax: 0.5,
   /** The till holds this many hours of takings. */
   tillHoldsHours: 24,
+  retailMultiplier: 1.75,
 } as const;
+
+export const GROCERY_STOCK_BINS = ["produce", "cold-goods", "bakery", "general-goods"] as const;
+export type GroceryStockBin = (typeof GROCERY_STOCK_BINS)[number];
+export type GroceryStock = Partial<Record<MachineItemId, number>>;
+
+const PRODUCE = new Set<MachineItemId>(STACKACRES_CROPS);
+const COLD_GOODS = new Set<MachineItemId>(["eggs", "milk", "cheese"]);
+const BAKERY = new Set<MachineItemId>(["flour", "bread", "cake", "biscuits", "pot_pie"]);
+const GENERAL = new Set<MachineItemId>(["cloth", "stew", "salad", "coleslaw", "wool_blanket", "cattle_feed"]);
+
+export function groceryStockBin(item: MachineItemId): GroceryStockBin | null {
+  if (PRODUCE.has(item)) return "produce";
+  if (COLD_GOODS.has(item)) return "cold-goods";
+  if (BAKERY.has(item)) return "bakery";
+  if (GENERAL.has(item)) return "general-goods";
+  return null;
+}
+
+export function groceryStockQuantity(stock: GroceryStock, bin: GroceryStockBin): number {
+  return Object.entries(stock).reduce((sum, [item, quantity]) => (
+    groceryStockBin(item as MachineItemId) === bin ? sum + Math.max(0, quantity ?? 0) : sum
+  ), 0);
+}
+
+export function groceryStockRetailValue(stock: GroceryStock): number {
+  return Object.entries(stock).reduce((sum, [item, quantity]) => {
+    if (!quantity || !groceryStockBin(item as MachineItemId)) return sum;
+    return sum + Math.floor(quantity * machineItemSellPrice(item as MachineItemId) * GROCERY_ECONOMY.retailMultiplier);
+  }, 0);
+}
 
 /** What's holding the shop back most, as the next thing to do about it. */
 export type HoldUp = "hire-cashier" | "add-lane" | "hire-produce" | "add-produce" | "hire-stocker" | "add-shelves";
@@ -62,6 +95,8 @@ export interface GroceryRates {
   holdUp: HoldUp | null;
   /** Hired, but with no till or place at the counter to work. They're still paid. */
   idle: string[];
+  /** Maximum stocked units/hour each matching fixture category can sell. */
+  stockCapacityPerHour: Record<GroceryStockBin, number>;
 }
 
 export function groceryRates(staff: readonly string[], capacity: GroceryCapacity): GroceryRates {
@@ -93,6 +128,13 @@ export function groceryRates(staff: readonly string[], capacity: GroceryCapacity
     service = demand > 0 ? sold / demand : 0;
   }
   const demandPerHour = shelf + fresh;
+  const shelfThroughput = Math.min(stock, tills);
+  const stockCapacityPerHour: Record<GroceryStockBin, number> = {
+    produce: capacity.produceIslands > 0 ? Math.min(fresh, produce, tills) : 0,
+    "cold-goods": capacity.fridgeSpots > 0 ? Math.min(capacity.fridgeSpots * E.shelfDemandPerSpot, shelfThroughput) : 0,
+    bakery: capacity.bakerySpots > 0 ? Math.min(capacity.bakerySpots * E.shelfDemandPerSpot, shelfThroughput) : 0,
+    "general-goods": Math.min(capacity.generalShelfSpots * E.shelfDemandPerSpot, shelfThroughput),
+  };
 
   const short = {
     tills: Math.max(0, Math.min(fresh, produce) + Math.min(shelf, stock) - tills),
@@ -123,6 +165,7 @@ export function groceryRates(staff: readonly string[], capacity: GroceryCapacity
     appealBonus,
     holdUp,
     idle: staff.filter((name) => storePerson(name) && !onDuty.has(name)),
+    stockCapacityPerHour,
   };
 }
 
@@ -170,6 +213,44 @@ export function readTill(till: GroceryTill, rates: Pick<GroceryRates, "takingsPe
 export function bankTill(till: GroceryTill, rates: Pick<GroceryRates, "takingsPerHour" | "wagesPerHour">, now: Date): GroceryTill {
   const { takings, wages } = readTill(till, rates, now);
   return { ...till, takings, wages, since: now.toISOString() };
+}
+
+/** Settles the elapsed period and consumes stocked goods before wholesale stock fills the remaining sales. */
+export function settleTill(
+  till: GroceryTill,
+  stock: GroceryStock,
+  rates: Pick<GroceryRates, "soldPerHour" | "wagesPerHour">,
+  now: Date,
+): { till: GroceryTill; stock: GroceryStock } {
+  const until = Math.min(now.getTime(), Date.parse(till.openedAt) + GROCERY_ECONOMY.tillHoldsHours * HOUR_MS);
+  const hours = Math.max(0, until - Date.parse(till.since)) / HOUR_MS;
+  const units = Math.floor(rates.soldPerHour * hours);
+  let retailPremium = 0;
+  const nextStock = { ...stock };
+  let remaining = units;
+  const capacityLeft = Object.fromEntries(
+    Object.entries(rates.stockCapacityPerHour).map(([bin, rate]) => [bin, Math.floor(rate * hours)]),
+  ) as Record<GroceryStockBin, number>;
+  for (const [rawItem, rawQuantity] of Object.entries(nextStock)) {
+    if (remaining <= 0 || !rawQuantity) continue;
+    const item = rawItem as MachineItemId;
+    const bin = groceryStockBin(item);
+    if (!bin || capacityLeft[bin] <= 0) continue;
+    const used = Math.min(Math.max(0, rawQuantity), remaining, capacityLeft[bin]);
+    nextStock[item] = rawQuantity - used;
+    remaining -= used;
+    capacityLeft[bin] -= used;
+    retailPremium += used * (machineItemSellPrice(item) * GROCERY_ECONOMY.retailMultiplier - GROCERY_ECONOMY.goldPerItem);
+  }
+  return {
+    till: {
+      ...till,
+      takings: till.takings + units * GROCERY_ECONOMY.goldPerItem + retailPremium,
+      wages: till.wages + rates.wagesPerHour * hours,
+      since: new Date(now.getTime()).toISOString(),
+    },
+    stock: nextStock,
+  };
 }
 
 /** An empty till, filling from now. */

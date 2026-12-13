@@ -28,34 +28,34 @@ beforeEach(() => {
 describe("loading the supply bus", () => {
   it("refuses until the bus is at the market square", async () => {
     const { profileId } = await newFarm();
-    await adjustStackAcresInventory(profileId, "wheat", 50);
-    expect(await loadSupplyBus(profileId, FARM, "wheat", 10, at(3, 5), NOW)).toEqual({ ok: false, reason: "not-here" });
-    expect(await loadSupplyBus(profileId, FARM, "wheat", 10, at(4, 10), NOW)).toEqual({ ok: false, reason: "not-here" });
-    expect((await readStackAcresInventory(profileId)).wheat).toBe(50);
+    await adjustStackAcresInventory(profileId, "radish", 50);
+    expect(await loadSupplyBus(profileId, FARM, "radish", 10, at(3, 5), NOW)).toEqual({ ok: false, reason: "not-here" });
+    expect(await loadSupplyBus(profileId, FARM, "radish", 10, at(4, 10), NOW)).toEqual({ ok: false, reason: "not-here" });
+    expect((await readStackAcresInventory(profileId)).radish).toBe(50);
   });
 
   it("takes goods from the barn and pays nothing yet", async () => {
     const { token, profileId } = await newFarm();
-    await adjustStackAcresInventory(profileId, "wheat", 50);
+    await adjustStackAcresInventory(profileId, "radish", 50);
     const before = (await ensureProfile(token)).goldBalance;
-    expect(await loadSupplyBus(profileId, FARM, "wheat", 10, at(3, 10), NOW)).toEqual({ ok: true, loaded: 10 });
-    expect((await readStackAcresInventory(profileId)).wheat).toBe(40);
+    expect(await loadSupplyBus(profileId, FARM, "radish", 10, at(3, 10), NOW)).toEqual({ ok: true, loaded: 3 });
+    expect((await readStackAcresInventory(profileId)).radish).toBe(47);
     expect((await ensureProfile(token)).goldBalance).toBe(before);
   });
 
   it("only takes what the bus still asks for, and what the barn has", async () => {
     const { profileId } = await newFarm();
-    await adjustStackAcresInventory(profileId, "wheat", 100);
-    // Four things growing: one step, 24 wheat.
-    expect(await loadSupplyBus(profileId, FARM, "wheat", 100, at(3, 10), NOW)).toEqual({ ok: true, loaded: 24 });
-    expect(await loadSupplyBus(profileId, FARM, "wheat", 1, at(3, 11), NOW)).toEqual({ ok: false, reason: "not-wanted" });
-    expect((await readStackAcresInventory(profileId)).wheat).toBe(76);
+    await adjustStackAcresInventory(profileId, "radish", 100);
+    // A fresh farm's opening order is three radishes, regardless of plot tier.
+    expect(await loadSupplyBus(profileId, FARM, "radish", 100, at(3, 10), NOW)).toEqual({ ok: true, loaded: 3 });
+    expect(await loadSupplyBus(profileId, FARM, "radish", 1, at(3, 11), NOW)).toEqual({ ok: false, reason: "not-wanted" });
+    expect((await readStackAcresInventory(profileId)).radish).toBe(97);
     expect(await loadSupplyBus(profileId, FARM, "eggs", 1, at(3, 11), NOW)).toEqual({ ok: false, reason: "not-wanted" });
   });
 
   it("will not load what the barn does not hold", async () => {
     const { profileId } = await newFarm();
-    expect(await loadSupplyBus(profileId, FARM, "wheat", 5, at(3, 10), NOW)).toEqual({ ok: false, reason: "none-to-load" });
+    expect(await loadSupplyBus(profileId, FARM, "radish", 5, at(3, 10), NOW)).toEqual({ ok: false, reason: "none-to-load" });
   });
 });
 
@@ -63,15 +63,15 @@ describe("sending the bus off", () => {
   it("pays a full bus its goods plus a quarter, and the Influence, exactly once", async () => {
     const { token, profileId } = await newFarm();
     const gold = (await ensureProfile(token)).goldBalance;
-    await adjustStackAcresInventory(profileId, "wheat", 24);
-    await loadSupplyBus(profileId, FARM, "wheat", 24, at(3, 10), NOW);
+    await adjustStackAcresInventory(profileId, "radish", 3);
+    await loadSupplyBus(profileId, FARM, "radish", 3, at(3, 10), NOW);
 
     // Still here: nothing to send off.
     expect(await settleSupplyBuses(profileId, at(3, 17), NOW)).toEqual({ settled: 0, gold: 0 });
     const influence = await readStackAcresInfluence(profileId);
 
     const first = await settleSupplyBuses(profileId, at(3, 19), NOW);
-    expect(first).toEqual({ settled: 1, gold: 24 * 7 + Math.floor(24 * 7 * 0.25) });
+    expect(first).toEqual({ settled: 1, gold: 3 * 2 + Math.floor(3 * 2 * 0.25) });
     expect((await ensureProfile(token)).goldBalance).toBe(gold + first.gold);
     expect((await readStackAcresInfluence(profileId)) - influence).toBe(15);
 
@@ -82,23 +82,23 @@ describe("sending the bus off", () => {
   it("pays a short bus just what was loaded, and leaves the shelves bare", async () => {
     const { token, profileId } = await newFarm();
     const gold = (await ensureProfile(token)).goldBalance;
-    await adjustStackAcresInventory(profileId, "wheat", 10);
-    await loadSupplyBus(profileId, FARM, "wheat", 10, at(3, 10), NOW);
+    await adjustStackAcresInventory(profileId, "radish", 2);
+    await loadSupplyBus(profileId, FARM, "radish", 2, at(3, 10), NOW);
 
     const sent = await settleSupplyBuses(profileId, at(4, 7), NOW);
-    expect(sent).toEqual({ settled: 1, gold: 70 });
-    expect((await ensureProfile(token)).goldBalance).toBe(gold + 70);
+    expect(sent).toEqual({ settled: 1, gold: 4 });
+    expect((await ensureProfile(token)).goldBalance).toBe(gold + 4);
     expect((await readRecentBuses(profileId))[0].bus.status).toBe("short");
 
     const view = await supplyBusView(profileId, FARM, {}, at(4, 7), NOW);
     expect(view.bareShelves).toBe(true);
-    expect(view.last).toEqual({ status: "short", paid: 70 });
+    expect(view.last).toEqual({ status: "short", paid: 4 });
   });
 
   it("a full bus keeps the shelves stocked", async () => {
     const { profileId } = await newFarm();
-    await adjustStackAcresInventory(profileId, "wheat", 24);
-    await loadSupplyBus(profileId, FARM, "wheat", 24, at(3, 10), NOW);
+    await adjustStackAcresInventory(profileId, "radish", 3);
+    await loadSupplyBus(profileId, FARM, "radish", 3, at(3, 10), NOW);
     await settleSupplyBuses(profileId, at(4, 7), NOW);
     expect((await supplyBusView(profileId, FARM, {}, at(4, 7), NOW)).bareShelves).toBe(false);
   });
@@ -107,8 +107,8 @@ describe("sending the bus off", () => {
 describe("the view and the draw", () => {
   it("shows the next bus's order a day ahead without writing, and stores it on the first action", async () => {
     const { profileId } = await newFarm();
-    const view = await supplyBusView(profileId, FARM, { wheat: 5 }, at(2, 10), NOW);
-    expect(view.lines).toEqual([{ item: "wheat", need: 24, loaded: 0, held: 5 }]);
+    const view = await supplyBusView(profileId, FARM, { radish: 5 }, at(2, 10), NOW);
+    expect(view.lines).toEqual([{ item: "radish", need: 3, loaded: 0, held: 5 }]);
     expect(await readRecentBuses(profileId)).toHaveLength(0);
 
     await storeSupplyBusBeforeAction(profileId, FARM, at(2, 10), NOW);
@@ -123,7 +123,7 @@ describe("the view and the draw", () => {
 
   it("flags a bus that has left and is waiting to be sent off", async () => {
     const { profileId } = await newFarm();
-    await loadSupplyBus(profileId, FARM, "wheat", 1, at(3, 10), NOW);
+    await loadSupplyBus(profileId, FARM, "radish", 1, at(3, 10), NOW);
     expect((await supplyBusView(profileId, FARM, {}, at(3, 10), NOW)).unsettled).toBe(false);
     expect((await supplyBusView(profileId, FARM, {}, at(3, 19), NOW)).unsettled).toBe(true);
   });

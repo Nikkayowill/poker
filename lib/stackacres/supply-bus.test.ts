@@ -37,18 +37,40 @@ describe("the bus calendar", () => {
 });
 
 describe("the manifest", () => {
-  it("is wheat alone on a bare farm, and never empty", () => {
-    expect(drawManifest("p", 1, bare, 1)).toEqual([{ item: "wheat", quantity: 24 }]);
+  it("starts with the actual opening crop, and never empty", () => {
+    expect(drawManifest("p", 1, bare, 1)).toEqual([{ item: "radish", quantity: 3 }]);
   });
 
   it("only asks for what the farm can make", () => {
-    const farm = { stocks: ["hen"], machines: ["mill"] } as const;
+    const farm = { stocks: ["hen", "wheat"], machines: ["mill"] } as const;
     for (let cycle = 0; cycle < 30; cycle += 1) {
       const items = drawManifest("p", cycle, farm, 4).map((line) => line.item);
-      expect(items[0]).toBe("wheat");
-      expect(items.every((item) => ["wheat", "flour", "eggs"].includes(item))).toBe(true);
+      expect(items.every((item) => ["eggs", "wood", "stone", "flour", "cattle_feed", "wheat"].includes(item))).toBe(true);
+      expect(items).toContain("eggs");
       expect(new Set(items).size).toBe(items.length);
     }
+    expect(Array.from({ length: 30 }, (_, cycle) => drawManifest("p", cycle, farm, 4)).some((manifest) => manifest.some((line) => ["flour", "cattle_feed"].includes(line.item)))).toBe(true);
+  });
+
+  it("can rotate a processed good into the third slot, and uses the legacy Sheep Pen id for wool", () => {
+    const farm = { stocks: ["hen", "pig", "wheat"], machines: ["mill"] } as const;
+    const manifests = Array.from({ length: 30 }, (_, cycle) => drawManifest("p", cycle, farm, 4));
+    expect(manifests.some((manifest) => manifest.some((line) => line.item === "flour"))).toBe(true);
+    expect(manifests.some((manifest) => manifest.some((line) => line.item === "wool"))).toBe(true);
+  });
+
+  it("does not request a processed good when its ingredients are not available", () => {
+    const farm = { stocks: ["hen"], machines: ["mill", "oven"] } as const;
+    const items = drawManifest("p", 1, farm, 4).map((line) => line.item);
+    expect(items.some((item) => ["flour", "bread", "cake", "biscuits"].includes(item))).toBe(false);
+  });
+
+  it("rotates the requested crop instead of making Wheat the permanent order", () => {
+    const farm = { stocks: ["carrot", "potato", "hen"], machines: [] } as const;
+    const manifests = Array.from({ length: 20 }, (_, cycle) => drawManifest("p", cycle, farm, 4));
+    const crops = new Set(manifests.map((manifest) => manifest.find((line) => ["carrot", "potato"].includes(line.item))?.item));
+    expect(crops).toEqual(new Set(["carrot", "potato"]));
+    expect(manifests.every((manifest) => manifest.some((line) => line.item === "eggs"))).toBe(true);
   });
 
   it("is the same for the same player and cycle, and not the same for everyone", () => {
@@ -60,7 +82,7 @@ describe("the manifest", () => {
 
   it("asks for more of a bigger farm, up to a limit", () => {
     expect([1, 8, 9, 17, 400].map(busTier)).toEqual([1, 1, 2, 3, 6]);
-    expect(drawManifest("p", 1, bare, 400)[0].quantity).toBe(24 * 6);
+    expect(drawManifest("p", 1, bare, 400)[0].quantity).toBe(3);
   });
 });
 

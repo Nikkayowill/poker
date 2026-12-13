@@ -4,7 +4,7 @@ import { X } from "lucide-react";
 import { useModalDismiss } from "@/components/use-modal-dismiss";
 import { STACKACRES_HOUR_MS, clockLabel } from "@/lib/stackacres/clock";
 import { machineItemIcon, machineItemNoun, type MachineItemId } from "@/lib/stackacres/machine-items";
-import { BUS_BONUS_SHARE, BUS_LEAVES_HOUR, type StackAcresSupplyBusView } from "@/lib/stackacres/supply-bus";
+import { BUS_BONUS_SHARE, BUS_LEAVES_HOUR, SUPPLY_TRUCK_ECONOMY, type StackAcresSupplyBusView } from "@/lib/stackacres/supply-bus";
 import type { PainterName } from "./stackacres-art";
 import { StackAcresIcon } from "./stackacres-icon";
 
@@ -93,9 +93,15 @@ export function SupplyBusSheet({
           )}
           <p className="sa-stock-terms">
             {location === "homestead"
-              ? <>Whatever you load is paid at its ordinary price when the truck unloads in town. A full load adds {Math.round(BUS_BONUS_SHARE * 100)}% and Influence.</>
+              ? <>Load Farm Resources from the barn at no Gold cost. The truck pays shared StackChips Gold when it unloads: ordinary value for a short load, plus {Math.round(BUS_BONUS_SHARE * 100)}% and Influence for a full load.</>
               : "The town receives the goods here. Return to the Homestead loading road for the next truck."}
           </p>
+          {location === "homestead" && (
+            <p className="sa-sheet-note">
+              Gold buys farm investments such as land, seeds, animals and machines. This delivery only consumes Farm Resources: crops, animal goods, wood, stone and processed goods.
+              <span className="sr-only"> Loading costs {SUPPLY_TRUCK_ECONOMY.loadGoldCost} Gold.</span>
+            </p>
+          )}
         </div>
       </section>
     </div>

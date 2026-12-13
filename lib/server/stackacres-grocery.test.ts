@@ -1,7 +1,7 @@
 import { randomUUID } from "crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { applicantsFor, hiringFee } from "@/lib/stackacres/grocery-crew";
-import { groceryRates, readTill } from "@/lib/stackacres/grocery-economy";
+import { groceryRates, readTill, settleTill } from "@/lib/stackacres/grocery-economy";
 import { GROCERY_ITEMS, isPlacedItem, layoutCapacity } from "@/lib/stackacres/grocery-layout";
 import { LOAN_TILL_SHARE, MARKET_PRICE, loanTerms } from "@/lib/stackacres/market-deal";
 import { STARTING_CREW, storePerson } from "@/lib/stackacres-td/store-cast";
@@ -145,7 +145,8 @@ describe("the city grocery", () => {
     const { token } = await owner();
     const view = await readStackAcres(token, T0);
     const rates = view.grocery!.rates;
-    const expected = Math.floor((rates.takingsPerHour - rates.wagesPerHour) * 3);
+    const state = (await readStackAcres(token, T0)).grocery!;
+    const expected = Math.floor(settleTill(state.till, state.stock, rates, at(3)).till.takings - settleTill(state.till, state.stock, rates, at(3)).till.wages);
     expect(expected).toBeGreaterThan(0);
     const before = await goldOf(token);
     const result = await collectStackAcresGroceryTill(token, at(3));
@@ -158,9 +159,11 @@ describe("the city grocery", () => {
 
   it("holds a day's takings, and staff aren't paid for the wait after", async () => {
     const { token } = await owner();
-    const rates = (await readStackAcres(token, T0)).grocery!.rates;
+    const state = (await readStackAcres(token, T0)).grocery!;
+    const rates = state.rates;
     const result = await collectStackAcresGroceryTill(token, at(40));
-    expect(result.groceryPaid).toBe(Math.floor((rates.takingsPerHour - rates.wagesPerHour) * 24));
+    const settled = settleTill(state.till, state.stock, rates, at(40)).till;
+    expect(result.groceryPaid).toBe(Math.floor(settled.takings - settled.wages));
   });
 
   it("banks what the till earned at the old rate before a hire changes it", async () => {
@@ -169,7 +172,7 @@ describe("the city grocery", () => {
     const start = (await readStackAcres(token, now)).grocery!;
     const hired = await hireStackAcresGroceryWorker(token, { name }, new Date(now.getTime() + 2 * HOUR));
     const till = hired.grocery!.till;
-    const earned = readTill(start.till, start.rates, new Date(now.getTime() + 2 * HOUR));
+    const earned = settleTill(start.till, start.stock, start.rates, new Date(now.getTime() + 2 * HOUR)).till;
     expect(till.takings).toBeCloseTo(earned.takings, 6);
     expect(till.wages).toBeCloseTo(earned.wages, 6);
     expect(hired.grocery!.rates.takingsPerHour).toBeGreaterThan(start.rates.takingsPerHour);
@@ -300,7 +303,9 @@ describe("paying the Market's loan", () => {
   it("keeps its share of the takings for the loan and pays the player the rest", async () => {
     const { token } = await onLoan(0);
     const rates = (await readStackAcres(token, T0)).grocery!.rates;
-    const takings = Math.floor((rates.takingsPerHour - rates.wagesPerHour) * 3);
+    const state = (await readStackAcres(token, T0)).grocery!;
+    const settled = settleTill(state.till, state.stock, rates, at(3)).till;
+    const takings = Math.floor(settled.takings - settled.wages);
     const before = await goldOf(token);
     const result = await collectStackAcresGroceryTill(token, at(3));
     expect(result.groceryToLoan).toBe(Math.floor(takings * LOAN_TILL_SHARE));
@@ -353,9 +358,10 @@ describe("paying the Market's loan", () => {
     expect(first.grocery?.loanOwed).toBe(0);
     const owedBefore = loanTerms(99_999).owed;
     expect(first.groceryToLoan).toBe(owedBefore);
-    const rates = (await readStackAcres(token, at(24))).grocery!.rates;
+    const state = (await readStackAcres(token, at(24))).grocery!;
     const second = await collectStackAcresGroceryTill(token, at(48));
+    const settled = settleTill(state.till, state.stock, state.rates, at(48)).till;
     expect(second.groceryToLoan).toBe(0);
-    expect(second.groceryPaid).toBe(Math.floor((rates.takingsPerHour - rates.wagesPerHour) * 24));
+    expect(second.groceryPaid).toBe(Math.floor(settled.takings - settled.wages));
   });
 });

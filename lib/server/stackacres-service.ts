@@ -5070,7 +5070,8 @@ export async function collectStackAcresGroceryTill(token: string, now = new Date
   let toLoan = 0;
   let from = 0;
   await changeGroceryChecked(profile.id, now, (current) => {
-    const reading = readTill(current.till, groceryRatesOf(current), now);
+    const settled = settleTill(current.till, current.stock, groceryRatesOf(current), now);
+    const reading = readTill(settled.till, groceryRatesOf(current), now);
     if (reading.pay <= 0 && !reading.full) throw new StackAcresRequestError("Nothing in the till yet.", 409);
     // While the Market is on a loan, a share of the takings goes to it. The rest is the player's, and no
     // more than the takings are ever taken: the wallet is never touched here.
@@ -5078,7 +5079,12 @@ export async function collectStackAcresGroceryTill(token: string, now = new Date
     pay = split.toPlayer;
     toLoan = split.toLoan;
     from = current.version;
-    return { till: freshTill(now), collected: current.collected + reading.pay, loanOwed: current.loanOwed - split.toLoan };
+    return {
+      till: freshTill(now),
+      stock: settled.stock,
+      collected: current.collected + reading.pay,
+      loanOwed: current.loanOwed - split.toLoan,
+    };
   });
   await payOutGold(profile.id, pay, `grocery-till:${profile.id}:${from}`, "stackacres_grocery_till");
   return { ...(await view(await ensureProfile(token), now)), groceryPaid: pay, groceryToLoan: toLoan };

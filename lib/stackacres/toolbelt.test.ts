@@ -133,7 +133,7 @@ describe("the seed pouch", () => {
 
   it("asks the player to pick a seed when the wheel is empty", () => {
     const action = resolveBeltAction("seeds", bareBed, ctx({ seed: null }));
-    expect(action).toHaveProperty("reason", "The pouch is empty. Cora keeps seed at the market in town.");
+    expect(action).toHaveProperty("reason", "The pouch is empty. Cora keeps seed at the market or the grocery in town.");
   });
 
   it("names the crop it has run out of", () => {

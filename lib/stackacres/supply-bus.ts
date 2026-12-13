@@ -16,8 +16,13 @@
  */
 
 import { hashString, mulberry32 } from "@/lib/seeded-random";
-import type { StackAcresStock } from "./catalogue";
-import { machineItemSellPrice, type MachineItemId } from "./machine-items";
+import { STACKACRES_CROPS, type StackAcresStock } from "./catalogue";
+import { STARTER_CARROT_COUNT, STARTER_SEED_CROP } from "./starter-seeds";
+import {
+  MACHINE_PROCESSED_ITEMS,
+  machineItemSellPrice,
+  type MachineItemId,
+} from "./machine-items";
 import type { MachineKind } from "./machines";
 import { RECIPE_CATALOGUE } from "./recipes";
 
@@ -30,6 +35,19 @@ export const BUS_LEAVES_HOUR = 18;
 export const BUS_BONUS_SHARE = 0.25;
 /** Influence for each line on a full bus. */
 export const BUS_INFLUENCE_PER_LINE = 15;
+
+/**
+ * The truck is a conversion point between the two economies, not a second
+ * wallet. Loading spends goods already produced on the farm. Leaving pays
+ * Gold into the shared StackChips purse. Nothing loaded asks for Gold.
+ */
+export const SUPPLY_TRUCK_ECONOMY = {
+  loadGoldCost: 0,
+  loadCurrency: "farm-resources",
+  payoutCurrency: "gold",
+} as const;
+
+export type SupplyResourceKind = "crop" | "animal-good" | "material" | "processed-good";
 
 export interface BusLine {
   readonly item: MachineItemId;
@@ -87,17 +105,51 @@ export interface BusFacts {
 
 interface Candidate {
   readonly item: MachineItemId;
+  readonly kind: SupplyResourceKind;
   readonly base: number;
   readonly can: (facts: BusFacts) => boolean;
 }
 
-/** Wheat for everyone; the rest as the farm grows into them. */
+/**
+ * The town asks for a useful mix rather than repeating one crop forever. Each
+ * lane has a different scale because a truckload of grain is not the same
+ * order as a crate of eggs or a finished machine good.
+ */
 const CANDIDATES: readonly Candidate[] = [
-  { item: "wheat", base: 24, can: () => true },
-  { item: "flour", base: 6, can: (f) => f.machines.includes(RECIPE_CATALOGUE.flour.machine) },
-  { item: "eggs", base: 12, can: (f) => f.stocks.includes("hen") },
-  { item: "milk", base: 6, can: (f) => f.stocks.includes("cattle") },
+  ...STACKACRES_CROPS.map((item) => ({ item, kind: "crop" as const, base: item === "wheat" ? 24 : 12, can: (f: BusFacts) => f.stocks.includes(item) })),
+  { item: "eggs", kind: "animal-good", base: 8, can: (f) => f.stocks.includes("hen") },
+  // `pig` is the legacy stored id for the Sheep Pen. See catalogue.ts; it is
+  // deliberately not renamed here because that would be a data migration.
+  { item: "wool", kind: "animal-good", base: 6, can: (f) => f.stocks.includes("pig") },
+  { item: "milk", kind: "animal-good", base: 6, can: (f) => f.stocks.includes("cattle") },
+  { item: "wood", kind: "material", base: 18, can: () => true },
+  { item: "stone", kind: "material", base: 12, can: () => true },
+  ...MACHINE_PROCESSED_ITEMS.map((item) => ({
+    item,
+    kind: "processed-good" as const,
+    base: 4,
+    can: (f: BusFacts) => canMakeItem(item, f),
+  })),
 ];
+
+/**
+ * A machine alone is not enough to make a fair order. Walk a recipe back to
+ * its ingredients so Cake cannot appear until the farm has an Oven, Mill,
+ * Dairy, Hen and Cattle, for example. `stocks` means the player has planted
+ * or bought that producer at least once; the truck does not require the
+ * player to be holding the finished item when the order is drawn.
+ */
+function canMakeItem(item: MachineItemId, facts: BusFacts, seen: ReadonlySet<string> = new Set()): boolean {
+  if (seen.has(item)) return false;
+  const next = new Set(seen).add(item);
+  if (item === "wood" || item === "stone") return true;
+  if ((STACKACRES_CROPS as readonly string[]).includes(item)) return facts.stocks.includes(item as StackAcresStock);
+  if (item === "eggs") return facts.stocks.includes("hen");
+  if (item === "wool") return facts.stocks.includes("pig");
+  if (item === "milk") return facts.stocks.includes("cattle");
+  const recipe = Object.values(RECIPE_CATALOGUE).find((entry) => entry.output.item === item);
+  return Boolean(recipe && facts.machines.includes(recipe.machine) && recipe.inputs.every((input) => canMakeItem(input.item, facts, next)));
+}
 
 /** A bigger farm is asked for more: one step for every eight things growing on it, up to this. */
 const MAX_TIER = 6;
@@ -106,19 +158,45 @@ export function busTier(plots: number): number {
   return Math.min(MAX_TIER, Math.max(1, Math.ceil(plots / 8)));
 }
 
+/** The resource track a line belongs to. Used by the truck sheet and tests. */
+export function supplyResourceKind(item: MachineItemId): SupplyResourceKind {
+  return CANDIDATES.find((candidate) => candidate.item === item)?.kind ?? "crop";
+}
+
 /**
- * The manifest for one bus: wheat always, and up to two more of what the farm makes. Deterministic from the
- * player and the cycle, so the server and the browser agree, but it is stored when first drawn: a farm that
- * buys a hen midday should not have the list change under it.
+ * The manifest for one bus: one crop, one animal good when the farm has one,
+ * then a third slot rotating between a material and a processed good when
+ * either is available. The list is deterministic from the player and cycle,
+ * so the server and browser agree, but it is stored when first drawn: buying
+ * a hen midday cannot change an order already posted by the town.
  */
 export function drawManifest(profileId: string, cycle: number, facts: BusFacts, plots: number): BusLine[] {
   const tier = busTier(plots);
-  const [first, ...rest] = CANDIDATES.filter((candidate) => candidate.can(facts));
   const random = mulberry32(hashString(`${profileId}:bus:${cycle}`));
-  const extras = [...rest];
-  const chosen = [first];
-  for (let i = 0; i < 2 && extras.length > 0; i += 1) {
-    chosen.push(extras.splice(Math.floor(random() * extras.length), 1)[0]);
+  const available = CANDIDATES.filter((candidate) => candidate.can(facts));
+  // A new farm gets the crop Ray actually hands it. This preserves a useful
+  // first contract without asking for a crop the opening farm cannot yet
+  // harvest. The starter quantity is deliberately not tier-scaled.
+  if (available.length === 2 && available.every((candidate) => candidate.kind === "material")) {
+    return [{ item: STARTER_SEED_CROP, quantity: STARTER_CARROT_COUNT }];
+  }
+  const chosen: Candidate[] = [];
+  const choose = (candidates: readonly Candidate[]): Candidate | undefined => {
+    if (candidates.length === 0) return undefined;
+    const selected = candidates[Math.floor(random() * candidates.length)];
+    chosen.push(selected);
+    return selected;
+  };
+  choose(available.filter((candidate) => candidate.kind === "crop"));
+  choose(available.filter((candidate) => candidate.kind === "animal-good"));
+  // Materials used to occupy this slot unconditionally, making processed
+  // goods unreachable. They now share the third slot and rotate fairly.
+  choose(available.filter((candidate) => candidate.kind === "material" || candidate.kind === "processed-good"));
+  // Farms with no crop or animal producer can still receive up to three
+  // sensible orders as they unlock machines/materials.
+  while (chosen.length < 3) {
+    const remaining = available.filter((candidate) => !chosen.includes(candidate));
+    if (!choose(remaining)) break;
   }
   return chosen.map((candidate) => ({ item: candidate.item, quantity: candidate.base * tier }));
 }

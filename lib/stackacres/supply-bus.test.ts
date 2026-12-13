@@ -38,7 +38,7 @@ describe("the bus calendar", () => {
 
 describe("the manifest", () => {
   it("starts with the actual opening crop, and never empty", () => {
-    expect(drawManifest("p", 1, bare, 1)).toEqual([{ item: "carrot", quantity: 3 }]);
+    expect(drawManifest("p", 1, bare, 1)).toEqual([{ item: "radish", quantity: 3 }]);
   });
 
   it("only asks for what the farm can make", () => {

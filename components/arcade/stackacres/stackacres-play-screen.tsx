@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import clsx from "clsx";
 import { startAmbience } from "@/lib/audio/stackacres-ambience";
@@ -35,12 +35,22 @@ const PLAY_TO_BLACK_MS = 520;
  */
 export function StackAcresPlayScreen({ onStart, willOpen, profile, onProfileSaved }: StackAcresPlayScreenProps) {
   const [isActive, setIsActive] = useState(true);
+  const [isStarting, setIsStarting] = useState(false);
   const [toBlack, setToBlack] = useState(false);
   const [menu, setMenu] = useState<MenuView>("root");
+  const transitionTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const { soundEnabled, toggleSound: toggleAppSound, musicEnabled, toggleMenuMusic } = useAppShell();
   const leave = useFloorBack();
 
+  useEffect(() => {
+    return () => {
+      if (transitionTimerRef.current) clearTimeout(transitionTimerRef.current);
+    };
+  }, []);
+
   const handlePlay = async () => {
+    if (isStarting) return;
+    setIsStarting(true);
     tapSound();
     // The farm's AudioContext is built here, inside the tap, and not in the
     // farm's own effect 300ms later: iOS hands back a suspended context for
@@ -55,7 +65,10 @@ export function StackAcresPlayScreen({ onStart, willOpen, profile, onProfileSave
     setToBlack(opening);
     setIsActive(false);
     // Let the fade finish before the farm takes over.
-    setTimeout(onStart, opening ? PLAY_TO_BLACK_MS : 300);
+    transitionTimerRef.current = setTimeout(() => {
+      transitionTimerRef.current = null;
+      onStart();
+    }, opening ? PLAY_TO_BLACK_MS : 300);
   };
 
   const open = (view: MenuView) => {
@@ -69,8 +82,14 @@ export function StackAcresPlayScreen({ onStart, willOpen, profile, onProfileSave
         <h1 className="sr-only">StackAcres</h1>
         <StackAcresLogo variant="stacked" className="sa-play-logo" aria-hidden="true" alt="" />
         <nav className="sa-play-menu" aria-label="StackAcres">
-          <button type="button" className="sa-play-go" onClick={() => void handlePlay()}>
-            Play
+          <button
+            type="button"
+            className="sa-play-go"
+            disabled={isStarting}
+            aria-busy={isStarting}
+            onClick={() => void handlePlay()}
+          >
+            {isStarting ? "Loading…" : "Play"}
           </button>
           <div className="sa-play-row">
             <button type="button" className="sa-play-item" onClick={() => open("settings")}>

@@ -3201,6 +3201,12 @@
   outline-offset: 4px;
 }
 
+.sa-play-go:disabled {
+  cursor: wait;
+  filter: saturate(.7);
+  opacity: .8;
+}
+
 .sa-play-foot {
   position: absolute;
   left: 0;

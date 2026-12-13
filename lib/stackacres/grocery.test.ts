@@ -62,6 +62,7 @@ describe("the grocery's floor", () => {
     for (const c of [...OWNER_SQUARES.desk, ...OWNER_SQUARES.board]) expect(blocked.has(`${c.tx},${c.ty}`)).toBe(false);
     expect(GROCERY_SHELL.props.some((p) => p.tag === "desk")).toBe(true);
     expect(GROCERY_SHELL.props.some((p) => p.tag === "jobboard")).toBe(true);
+    expect(GROCERY_SHELL.props.filter((p) => p.tag === "seeds").length).toBeGreaterThan(0);
   });
 
   it("refuses a shelf on top of another fixture or a square people shop from", () => {

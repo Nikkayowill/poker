@@ -19,13 +19,10 @@ import type { TapPoint } from "./world-contract";
 import { useKeepOnScreen } from "./use-keep-on-screen";
 
 /**
- * NPC friendship: a greet-and-gift dialogue, one NPC at a time, for anyone
- * in FRIENDSHIP_NPCS (Ray, Chef Pierre, Botanist Ivy) -- opened by
- * onWorldRayTap for Ray, and by onWorldTravelerTap for a traveler whose
- * quest line is already done. Screen-anchored, in two phases: a
+ * NPC friendship: Ivy's greet-and-gift dialogue, in two phases: a
  * "greeting" the player answers, then a "result" of what that answer did.
  *
- * "greeting" -- one of the NPC's rotating opening lines, a "Say hi" button
+ * "greeting" -- one of Ivy's rotating opening lines, a "Say hi" button
  * (always available, once already-greeted-today is simply what the server
  * answers), then a row per processing-track item the player currently holds
  * at least one of, each tappable to send that exact gift immediately (no

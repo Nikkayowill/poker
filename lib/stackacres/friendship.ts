@@ -45,7 +45,7 @@
 
 import type { MachineItemId } from "./machine-items";
 
-export const FRIENDSHIP_NPCS = ["ray", "pierre", "ivy"] as const;
+export const FRIENDSHIP_NPCS = ["ivy"] as const;
 
 export type NpcId = (typeof FRIENDSHIP_NPCS)[number];
 
@@ -71,30 +71,6 @@ export interface NpcGiftDef {
 }
 
 export const NPC_GIFT_CATALOGUE: Readonly<Record<NpcId, NpcGiftDef>> = {
-  ray: {
-    label: "Ray",
-    // He is the one who taught the farm to turn raw stock into something
-    // finer (the Mill, the Dairy, the Loom); it is the finished goods he
-    // lights up for, not the raw milk and wool he already sees every day.
-    preferences: {
-      cheese: "loved",
-      cloth: "loved",
-      flour: "liked",
-      bluegill: "liked",
-      trout: "liked",
-    },
-  },
-  pierre: {
-    label: "Chef Pierre",
-    // A finished dish is his own craft coming back to him; raw stock he
-    // already has plenty of in the four-colour kitchen he came from.
-    preferences: {
-      cake: "loved",
-      cheese: "liked",
-      catfish: "loved",
-      trout: "loved",
-    },
-  },
   ivy: {
     label: "Botanist Ivy",
     // What a seed becomes once it is grown and processed all the way
@@ -153,14 +129,6 @@ export function giftPoints(npc: NpcId, item: MachineItemId): number {
  * per-NPC item type.
  */
 export const KEEPSAKE_ITEMS = [
-  "carved_whistle",
-  "pocket_ledger",
-  "grandfathers_pocketwatch",
-  "family_photograph",
-  "chipped_ladle",
-  "laminated_recipe_card",
-  "scorched_apron_pin",
-  "signature_dish_plate",
   "pressed_seed_packet",
   "grafted_cutting",
   "hand_drawn_seed_chart",
@@ -179,46 +147,6 @@ export interface KeepsakeDef {
 }
 
 export const KEEPSAKE_CATALOGUE: Readonly<Record<KeepsakeId, KeepsakeDef>> = {
-  carved_whistle: {
-    label: "Carved Whistle",
-    blurb: "Whittled from a fence post, he says, the first season he ever worked this ground.",
-    icon: "🪈",
-  },
-  pocket_ledger: {
-    label: "Pocket Ledger",
-    blurb: "Every harvest this farm ever brought him, in a hand steadier than his own has been in years.",
-    icon: "📔",
-  },
-  grandfathers_pocketwatch: {
-    label: "Grandfather's Pocketwatch",
-    blurb: "Stopped decades ago, at an hour he has never once explained.",
-    icon: "⏱️",
-  },
-  family_photograph: {
-    label: "Family Photograph",
-    blurb: "Faces he never names, on land that looks a great deal like this one.",
-    icon: "🖼️",
-  },
-  chipped_ladle: {
-    label: "Chipped Ladle",
-    blurb: "The first tool he ever rendered for himself, four colours and a little worse for wear.",
-    icon: "🥄",
-  },
-  laminated_recipe_card: {
-    label: "Laminated Recipe Card",
-    blurb: "A dish from the four-colour kitchen, written out in a hand that never once shook.",
-    icon: "📇",
-  },
-  scorched_apron_pin: {
-    label: "Scorched Apron Pin",
-    blurb: "Singed at the edge. He says the story behind that is a better dish than the burn was.",
-    icon: "📌",
-  },
-  signature_dish_plate: {
-    label: "Signature Dish Plate",
-    blurb: "The one recipe he never wrote down, plated exactly the way he always imagined it here.",
-    icon: "🍽️",
-  },
   pressed_seed_packet: {
     label: "Pressed Seed Packet",
     blurb: "One of the tidy squares from her old greenhouse sim, kept flat between two pieces of glass.",
@@ -260,18 +188,6 @@ export interface FriendshipRung {
  *  3/8/15/25 days. A greet alone (1 point/day) takes
  *  9/24/45/75 days, the plain-friendship pace for someone never gifted at all. */
 export const FRIENDSHIP_LADDER: Readonly<Record<NpcId, readonly FriendshipRung[]>> = {
-  ray: [
-    { points: 9, keepsake: "carved_whistle", title: "Friendly Face" },
-    { points: 24, keepsake: "pocket_ledger", title: "Trusted Hand" },
-    { points: 45, keepsake: "grandfathers_pocketwatch", title: "Old Friend" },
-    { points: 75, keepsake: "family_photograph", title: "Family" },
-  ],
-  pierre: [
-    { points: 9, keepsake: "chipped_ladle", title: "Kitchen Regular" },
-    { points: 24, keepsake: "laminated_recipe_card", title: "Trusted Taster" },
-    { points: 45, keepsake: "scorched_apron_pin", title: "Sous Chef" },
-    { points: 75, keepsake: "signature_dish_plate", title: "Family Recipe" },
-  ],
   ivy: [
     { points: 9, keepsake: "pressed_seed_packet", title: "Greenhouse Regular" },
     { points: 24, keepsake: "grafted_cutting", title: "Trusted Hand" },
@@ -283,7 +199,7 @@ export const FRIENDSHIP_LADDER: Readonly<Record<NpcId, readonly FriendshipRung[]
 /** Just the thresholds, in ladder order -- identical across every NPC (see
  *  FRIENDSHIP_LADDER's own header), so this is what the server hands its
  *  RPC regardless of which npc the call is for. */
-export const FRIENDSHIP_RUNG_THRESHOLDS: readonly number[] = FRIENDSHIP_LADDER.ray.map((rung) => rung.points);
+export const FRIENDSHIP_RUNG_THRESHOLDS: readonly number[] = FRIENDSHIP_LADDER.ivy.map((rung) => rung.points);
 
 /** One player's standing with one NPC, as stored. `claimedRungs` holds
  *  indices into that NPC's own FRIENDSHIP_LADDER entry, never titles

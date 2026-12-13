@@ -271,61 +271,6 @@ export function questFlatObjectives(quest: StoryQuest): readonly StoryObjective[
 }
 
 export const TRAVELER_QUESTS: Readonly<Record<TravelerId, readonly StoryQuest[]>> = {
-  ray: [
-    // Ray teaches the opening loop in the order a new player can actually do
-    // it, on beds they dig themselves (digging is free): water, mill, harvest,
-    // sell to the town. His old first quest asked for three NEW beds, which the server
-    // refused back when the Crop Fields had to be bought first, so his line
-    // could never start.
-    {
-      id: "ray.q1",
-      title: "First Furrows",
-      objectives: [{ kind: "water", target: 3 }],
-      turnInLabel: "Show him the beds",
-      seeds: { crop: "wheat", quantity: 12 },
-    },
-    {
-      id: "ray.q2",
-      title: "First Flour",
-      objectives: [{ kind: "process", recipe: "flour", target: 1 }],
-      turnInLabel: "Show him the flour",
-    },
-    {
-      id: "ray.q3",
-      title: "A Full Basket",
-      objectives: [{ kind: "harvest-any-crop", target: 10 }],
-      turnInLabel: "Show him the harvest",
-    },
-    {
-      id: "ray.q4",
-      title: "First Order",
-      objectives: [{ kind: "contracts", target: 1 }],
-      turnInLabel: "Tell him about the order",
-      // Nine points is his first ladder rung (FRIENDSHIP_LADDER.ray[0]) --
-      // gifting him along the way while working the earlier quests opens
-      // this the moment its own objective clears. A player who never gifts
-      // him still gets there eventually; nothing on the farm waits on his
-      // line finishing (see this file's own header), only his keepsake does.
-      requires: [{ kind: "friendship", npc: "ray", points: 9 }],
-    },
-  ],
-  pierre: [
-    {
-      id: "pierre.q1",
-      title: "Real Ingredients",
-      objectives: [
-        { kind: "deliver", item: "potato", target: 5 },
-        { kind: "deliver", item: "carrot", target: 5 },
-      ],
-      turnInLabel: "Hand over the vegetables",
-    },
-    {
-      id: "pierre.q2",
-      title: "The Glitched Recipe",
-      objectives: [{ kind: "process", recipe: "cake", target: 1 }],
-      turnInLabel: "Present the cake",
-    },
-  ],
   ivy: [
     {
       id: "ivy.q1",

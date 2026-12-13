@@ -162,7 +162,7 @@ import { NpcWalkers, keepsRoutine } from "./npc-walkers";
 import { GatePointers, type GateTarget } from "./gate-pointers";
 import { SpeechBubbles } from "./npc-speech";
 import { TownChoices } from "./town-choices";
-import { BUS_FACE, BUS_FRONT, SupplyBusRig } from "./supply-bus-rig";
+import { SupplyBusRig } from "./supply-bus-rig";
 import { busPhaseAt } from "@/lib/stackacres/supply-bus";
 import type { Ask } from "@/lib/stackacres-td/town-talk";
 import { WorksiteCrew } from "./worksite-crew";
@@ -367,7 +367,7 @@ const PLACE_CHARACTERS: Partial<Record<TopdownArea, readonly string[]>> = {
 /** The Market's owner and his men stand just inside its door, the owner in front, until the store is bought. */
 const MARKET_OWNER_SPOTS: Record<string, Point> = { marlowe: { x: 232, y: 216 }, rocco: { x: 204, y: 224 }, dutch: { x: 260, y: 224 } };
 const MARKET_OWNER_NAMES: readonly string[] = [MARKET_OWNER.id, ...MARKET_OWNER.guards];
-const TRAVELERS_ON_MAP: readonly TravelerId[] = ["pierre", "ivy"];
+const TRAVELERS_ON_MAP: readonly TravelerId[] = ["ivy"];
 
 /** A pinned clock (setClock) keeps ticking for the people on their rounds, an hour an hour. */
 const PINNED_CLOCK_MS_PER_HOUR = 3_600_000;
@@ -545,8 +545,8 @@ export interface TopdownCallbacks {
   onSeedSellerTap: () => void;
   onTownBuyerTap: (buyer: TownBuyerId) => void;
   onMarketOwnerTap: () => void;
-  /** A finger landed on the supply bus while it is parked at the market square. */
-  onSupplyBusTap: () => void;
+  /** A finger landed on the supply bus at either the Homestead loading road or Town Square. */
+  onSupplyBusTap: (area: "homestead" | "city") => void;
   onSignpostTap: () => void;
   onWorkshopTap: () => void;
   onWellTap: (at: TapPoint) => void;
@@ -2611,7 +2611,7 @@ export class TopdownScene extends Phaser.Scene {
       const trades = name === SEED_SELLER || townBuyerOfNpc(name) !== null;
       if (box.contains(map.x, map.y)) consider({ kind: "npc", name, anchor: { x: node.sprite.x, y: node.sprite.y + 10 }, face: { x: node.sprite.x, y: node.sprite.y } }, node.sprite.depth + (trades ? 1000 : 0));
     }
-    if (this.busRig.hit(map)) return { kind: "tag", tag: "supply-bus", anchor: BUS_FRONT, face: BUS_FACE };
+    if (this.busRig.hit(map)) return { kind: "tag", tag: "supply-bus", anchor: this.busRig.front, face: this.busRig.face };
     // Land art can overlap because the sprite is taller than the tile it
     // blocks. A tap on an obstacle's base should work that obstacle instead
     // of whichever overlapping prop happens to have the greater draw depth.
@@ -3260,7 +3260,7 @@ export class TopdownScene extends Phaser.Scene {
     const [kind, detail] = target.tag.split(":") as [string, string | undefined];
     switch (kind) {
       case "supply-bus":
-        return cb.onSupplyBusTap();
+        return cb.onSupplyBusTap(this.areaName === "homestead" ? "homestead" : "city");
       case "barn":
         return cb.onBarnTap();
       case "signpost":
@@ -5065,10 +5065,11 @@ export class TopdownScene extends Phaser.Scene {
     ]);
   }
 
-  /** The supply bus at the market square: drawn from the farm clock, and the walk grid follows it in and out. */
+  /** The supply bus on the Homestead loading road or in Town Square, drawn from the farm clock. */
   private updateSupplyBus(): void {
     const phase = busPhaseAt(this.routineDay(), this.routineHour());
-    if (this.busRig.update(this.areaName === "city", phase.kind === "here", this.routineHour())) this.applyGates();
+    const area = this.areaName === "homestead" || this.areaName === "city" ? this.areaName : "other";
+    if (this.busRig.update(area, phase.kind === "here", this.routineHour())) this.applyGates();
   }
 
   /** Tells the world whether the town's shelves are bare (the last bus left short). Takes effect the next time the grocery opens. */

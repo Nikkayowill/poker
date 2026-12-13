@@ -1,7 +1,7 @@
 /**
- * The cast. Ray, Pierre and Ivy: an auroral shimmer dropped travelers onto
- * his land in East Preston, Nova Scotia, and these two stayed on the
- * Homestead itself.
+ * The active traveler cast. Ivy is the only story traveler. Ray is the
+ * homestead mentor and Pierre is a town cook/buyer, so neither belongs in
+ * this quest system.
  *
  * This is the identity source for the story: who each character is, where
  * they stand, when they will talk, and what finishing their line hands
@@ -18,18 +18,15 @@
  * also took the whole "finale" mechanic with it (./unlocks.ts, ./state.ts):
  * it only ever gated his own arrival, and nothing else in the game reads it.
  *
- * Everyone, Ray included, is drawn on the same character rig at the same
- * quality (Kayo: "same quality and same structure as Ray") -- the old
- * isometric-era "true pixel art in a flat-vector world" visual tell, and
- * Ray as a spirit rather than a person standing near his house, are both
- * stale. He is the land's own; Pierre and Ivy are the ones the shimmer
- * dropped onto it.
+ * Everyone is drawn on the same character rig at the same quality. Ray's
+ * portrait remains available to the tutorial, but he is not a traveler quest
+ * participant.
  */
 
 import type { StoryItemId } from "./items";
 import { levelUnlock, type StoryUnlock } from "./unlocks";
 
-export const TRAVELER_IDS = ["ray", "pierre", "ivy"] as const;
+export const TRAVELER_IDS = ["ivy"] as const;
 
 export type TravelerId = (typeof TRAVELER_IDS)[number];
 
@@ -50,20 +47,6 @@ export interface TravelerDef {
 }
 
 export const TRAVELER_CATALOGUE: Readonly<Record<TravelerId, TravelerDef>> = {
-  ray: {
-    name: "Ray",
-    title: "The Pioneer",
-    origin: "East Preston, Nova Scotia. Built the house himself, raised heritage stock, broke the ground with a team of oxen.",
-    unlock: levelUnlock(1),
-    reward: "rays_heritage_cap",
-  },
-  pierre: {
-    name: "Chef Pierre",
-    title: "The Retro Cook",
-    origin: "A four-colour kitchen where every dish was a sprite and nothing ever went cold.",
-    unlock: levelUnlock(2),
-    reward: "liquid_chowder_bowl",
-  },
   ivy: {
     name: "Botanist Ivy",
     title: "The Nursery Programmer",
@@ -77,7 +60,7 @@ export type PortraitExpression = "neutral" | "happy" | "sad" | "surprised" | "th
 
 /** A traveler's 64x64 dialogue portrait in one expression, drawn by art/stackacres-td/rich/portraits.py
  *  and exported by rich/export_rich.py. */
-export function travelerPortrait(id: TravelerId, expression: PortraitExpression): string {
+export function travelerPortrait(id: string, expression: PortraitExpression): string {
   return `/stackacres-td/portraits/${id}-${expression}.png`;
 }
 

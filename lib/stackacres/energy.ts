@@ -7,8 +7,15 @@
  * on read as a pure function of `now`, the same posture every other clock in
  * StackAcres keeps. Nothing ticks in the background.
  *
- * Waiting refills 1 point every 6 minutes, but only up to 50. Eating food is
- * the only way above 50, up to 100. Energy is never bought with Gold.
+ * Waiting refills 1 point every 6 minutes, but only up to 50. Sleeping in the
+ * farmhouse bed fills it to 100 (`restedEnergy`), and so does nothing else:
+ * food tops it up mid-day, sleep resets it overnight. Energy is never bought
+ * with Gold.
+ *
+ * A game day is 15 real minutes and sleep needs evening, so a full 100 is
+ * what one stretch of daylight (7.5 real minutes) is meant to spend: about 50
+ * swings, or 20 casts. Food is how a player keeps going when they run dry
+ * before bedtime.
  */
 
 import type { MachineItemId } from "./machine-items";
@@ -20,9 +27,9 @@ export const ENERGY_REGEN_MS = 6 * 60 * 1000;
 /** A farm with no energy row yet reads as full. */
 export const ENERGY_START = ENERGY_MAX;
 export const FISHING_CAST_ENERGY = 5;
-export const TOO_TIRED_TO_FISH = "You're too tired to fish. Eat in the kitchen, in your house.";
+export const TOO_TIRED_TO_FISH = "You're too tired to fish. Eat in your kitchen, or sleep once it's evening.";
 export const HUNTING_STALK_ENERGY = 10;
-export const TOO_TIRED_TO_HUNT = "You're too tired to hunt. Eat in the kitchen, in your house.";
+export const TOO_TIRED_TO_HUNT = "You're too tired to hunt. Eat in your kitchen, or sleep once it's evening.";
 
 export const FOOD_ITEMS = ["bread", "cake", "stew", "salad"] as const;
 export type FoodItem = (typeof FOOD_ITEMS)[number];
@@ -67,6 +74,11 @@ export function settleEnergy(anchor: StackAcresEnergyAnchor | null, now: Date): 
 /** The level right now. */
 export function energyAt(anchor: StackAcresEnergyAnchor | null, now: Date): number {
   return settleEnergy(anchor, now).level;
+}
+
+/** The anchor a night's sleep writes: full, as of `now`. */
+export function restedEnergy(now: Date): StackAcresEnergyAnchor {
+  return { level: ENERGY_MAX, updatedAt: now.toISOString() };
 }
 
 /**

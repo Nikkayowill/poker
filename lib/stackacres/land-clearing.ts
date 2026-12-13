@@ -24,7 +24,7 @@ import { seededRandom } from "./world";
  *  sector is a few sittings unless the player eats. */
 export const LAND_SWING_ENERGY = 2;
 
-export const TOO_TIRED_TO_CLEAR = "You're worn out. Eat something before you swing again.";
+export const TOO_TIRED_TO_CLEAR = "You're worn out. Eat something, or sleep once it's evening.";
 
 export type LandObstacleKind = "tree" | "boulder" | "scrub";
 

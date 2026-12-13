@@ -79,7 +79,7 @@ export const TUTORIAL_STEPS: readonly TutorialStep[] = [
     area: "homestead",
     stand: { x: 520, y: 360 },
     go: "Follow Ray to the field.",
-    pages: ["Now seed. Pick the seed pouch, then tap your bed. You've got carrots. They come up fast."],
+    pages: ["Now seed. Pick the seed pouch, then tap your bed. You've got radish seed. It's the quickest crop there is."],
     task: { signal: "planted", line: "Pick the seed pouch, then tap your bed." },
   },
   {
@@ -95,7 +95,7 @@ export const TUTORIAL_STEPS: readonly TutorialStep[] = [
     area: "homestead",
     stand: { x: 452, y: 322 },
     go: "Follow Ray to the well.",
-    pages: ["That's the well. When your can runs dry, walk up and tap it to fill the can again.", "Crops get thirsty every couple of minutes. Water them again or they stop growing."],
+    pages: ["That's the well. When your can runs dry, walk up and tap it to fill the can again.", "Soil dries out every morning. Water your crops each day, because a crop only grows overnight if it was watered."],
     task: null,
   },
   {
@@ -149,7 +149,7 @@ export const TUTORIAL_STEPS: readonly TutorialStep[] = [
     go: "Walk over to Ray.",
     pages: [
       "That's the whole loop. Dig, plant, water, pick, sell. Then save for the Market.",
-      "Your carrots take about five minutes. When they've turned, tap them to pick. Your Objectives always say what to do next. I'll be around.",
+      "Radishes grow overnight. Go to bed after 6 PM, and when you wake up they're ready. Tap them to pick. Your Objectives always say what to do next. I'll be around.",
     ],
     task: null,
   },

@@ -33,6 +33,13 @@ import {
 } from "./optimistic-actions";
 
 const NOW = new Date("2026-09-05T12:00:00.000Z");
+/** The farm's growing day at NOW. */
+const DAY = 100;
+
+/** A carrot sown and watered a day ago, dry again this morning. */
+function dryCarrot(id: string): StackAcresUnitSnapshot {
+  return unit({ id, stock: "carrot", state: "dry", growDays: 2, daysGrown: 1, settledDay: DAY, wateredDay: DAY - 1 });
+}
 
 function profile(overrides: Partial<PlayerProfile> = {}): PlayerProfile {
   return { id: "p1", goldBalance: 100_000, unlimitedGold: false, ...overrides } as PlayerProfile;
@@ -90,6 +97,7 @@ function ctx(overrides: Partial<FarmPredictContext> = {}): FarmPredictContext {
     wheatPlots: [],
     machines: [],
     nowMs: NOW.getTime(),
+    day: DAY,
     ...overrides,
   };
 }
@@ -264,51 +272,51 @@ describe("predictStackAcresAction: feed/water/clear", () => {
   });
 
   it("waters a dry crop without touching Gold", () => {
-    const crop = unit({ id: "c1", stock: "carrot", state: "dry", thirstyAt: new Date(NOW.getTime() - 1000).toISOString() });
+    const crop = dryCarrot("c1");
     const patch = predictStackAcresAction({ action: "water", unitId: crop.id }, ctx({ units: [crop] }));
     expect(patch?.units?.[0].id).toBe(crop.id);
     expect(patch?.profile).toBeUndefined();
   });
 
   it("spends one unit from the watering can", () => {
-    const crop = unit({ id: "c1", stock: "carrot", state: "dry", thirstyAt: new Date(NOW.getTime() - 1000).toISOString() });
+    const crop = dryCarrot("c1");
     const patch = predictStackAcresAction({ action: "water", unitId: crop.id }, ctx({ units: [crop], water: 4 }));
     expect(patch?.water).toBe(3);
   });
 
   it("refuses to water from an empty can", () => {
-    const crop = unit({ id: "c1", stock: "carrot", state: "dry", thirstyAt: new Date(NOW.getTime() - 1000).toISOString() });
+    const crop = dryCarrot("c1");
     expect(predictStackAcresAction({ action: "water", unitId: crop.id }, ctx({ units: [crop], water: 0 }))).toBeNull();
   });
 
   it("waters a whole group in one patch when unitIds names more than one", () => {
-    const a = unit({ id: "c1", stock: "carrot", state: "dry", thirstyAt: new Date(NOW.getTime() - 1000).toISOString() });
-    const b = unit({ id: "c2", stock: "carrot", state: "dry", thirstyAt: new Date(NOW.getTime() - 1000).toISOString() });
-    const c = unit({ id: "c3", stock: "carrot", state: "dry", thirstyAt: new Date(NOW.getTime() - 1000).toISOString() });
+    const a = dryCarrot("c1");
+    const b = dryCarrot("c2");
+    const c = dryCarrot("c3");
     const patch = predictStackAcresAction(
       { action: "water", unitId: a.id, unitIds: [a.id, b.id, c.id] },
       ctx({ units: [a, b, c], water: 10 }),
     );
     expect(patch?.water).toBe(7);
-    // All three moved past their old, already-dry thirstyAt.
+    // All three are wet today now.
     for (const before of [a, b, c]) {
       const after = patch?.units?.find((u) => u.id === before.id);
-      expect(Date.parse(after?.thirstyAt ?? "")).toBeGreaterThan(NOW.getTime());
+      expect(after?.wateredDay).toBe(DAY);
+      expect(after?.state).toBe("working");
     }
   });
 
   it("clamps a group water to however much water is actually left", () => {
-    const a = unit({ id: "c1", stock: "carrot", state: "dry", thirstyAt: new Date(NOW.getTime() - 1000).toISOString() });
-    const b = unit({ id: "c2", stock: "carrot", state: "dry", thirstyAt: new Date(NOW.getTime() - 1000).toISOString() });
-    const c = unit({ id: "c3", stock: "carrot", state: "dry", thirstyAt: new Date(NOW.getTime() - 1000).toISOString() });
+    const a = dryCarrot("c1");
+    const b = dryCarrot("c2");
+    const c = dryCarrot("c3");
     const patch = predictStackAcresAction(
       { action: "water", unitId: a.id, unitIds: [a.id, b.id, c.id] },
       ctx({ units: [a, b, c], water: 2 }),
     );
     expect(patch?.water).toBe(0);
-    // A watered crop's thirstyAt moves into the future; only 2 of the 3
-    // targets actually got poured on before the can ran dry.
-    const stillDue = patch?.units?.filter((u) => Date.parse(u.thirstyAt ?? "") <= NOW.getTime()) ?? [];
+    // Only 2 of the 3 targets actually got poured on before the can ran dry.
+    const stillDue = patch?.units?.filter((u) => u.wateredDay !== DAY) ?? [];
     expect(stillDue).toHaveLength(1);
   });
 
@@ -552,7 +560,7 @@ describe("predictStackAcresAction: buying and selling stock", () => {
     expect(patch?.units?.[1].soilSlot).toBeNull();
   });
 
-  it("predicts 75% of the grow time on an enriched bed and spends the enrichment", () => {
+  it("predicts 75% of the growing days on an enriched bed and spends the enrichment", () => {
     const patch = predictStackAcresAction(
       { action: "stock", stock: "corn", tx: 0, ty: 0 },
       ctx({
@@ -562,9 +570,7 @@ describe("predictStackAcresAction: buying and selling stock", () => {
       }),
     );
     const sown = patch?.units?.[0];
-    expect(Date.parse(sown?.readyAt ?? "") - Date.parse(sown?.startedAt ?? "")).toBe(
-      Math.round(STACKACRES_CATALOGUE.corn.durationMs * 0.75),
-    );
+    expect(sown?.growDays).toBe(Math.round((STACKACRES_CATALOGUE.corn.growDays ?? 0) * 0.75));
     expect(patch?.soilTiles?.[0].enriched).toBe(false);
   });
 

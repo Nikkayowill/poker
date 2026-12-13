@@ -47,6 +47,7 @@
  * other; the Workshop's own separate "wheat plots" are gone.
  */
 
+import { STACKACRES_DAY_MS } from "./clock";
 import type { MaterialCost } from "./machine-items";
 import type { StackAcresShopLock } from "./shop-locks";
 
@@ -150,31 +151,31 @@ export interface StackAcresStockDef {
   label: string;
   /** Gold debited when the unit is stocked for one cycle. */
   seedCost: number;
-  /** Working time until it can be collected, excluding any time spent hungry. */
+  /** Working time until it can be collected, excluding any time spent hungry. For a crop this is only
+   *  `growDays` as real time, a nominal figure for estimates: readiness is counted in growing days. */
   durationMs: number;
   /**
    * How long after its last feed an animal goes hungry. Null for crops, which
    * do not eat -- that is the whole difference between the two tracks. A crop
    * yields little and an animal yields more, and each is tended its own way:
-   * an animal is fed, a crop is watered (see `thirstMs`).
+   * an animal is fed, a crop is watered (see `needsWater`).
    */
   hungerMs: number | null;
   /**
-   * How long after its last watering a crop's soil dries out. Null for
-   * livestock, which drink from their own trough and are tended by feeding
-   * instead -- exactly the mirror of `hungerMs`, and deliberately the same
-   * shape so the two freeze-the-clock paths read alike.
+   * Whether a crop's soil has to be watered, once per growing day, for it to
+   * grow that day. False for livestock, which drink from their own trough and
+   * are tended by feeding, and for wheat, which grows on its own.
    *
-   * A dry crop stops growing outright: `isStackAcresUnitReady` refuses it,
-   * and watering pushes `readyAt` forward by however long it stood dry, so
-   * the neglected time is never silently credited as work. Same rule feeding
-   * already follows -- neglect costs time, never yield.
-   *
-   * Both numbers sit UNDER their kind's own `durationMs` on purpose. A
-   * thirsty crop that can finish before its first watering window has no
-   * tending loop, so early cash crops must keep that window reachable.
+   * A crop gains one day of growth at each 6 AM turnover, and only if it was
+   * watered the day before (./crop-days.ts). A dry day costs a day, never the
+   * yield. The soil dries again every morning, so watering is a daily chore.
    */
-  thirstMs: number | null;
+  needsWater: boolean;
+  /**
+   * Crops only: growing days from seed to ripe, at one day of growth per
+   * watered growing day. Null for livestock, which run on `durationMs`.
+   */
+  growDays: number | null;
   /**
    * Whether neglect can cost this stock its PAYOUT rather than just its time.
    * `feedStackAcres`'s own doc comment states the game's general rule --
@@ -214,25 +215,26 @@ export interface StackAcresStockDef {
 }
 
 /**
- * Early crops are intentionally measured in minutes, not seconds. The old
- * 15-second tier made planting and harvesting feel like a timer and meant
- * watering could never matter. The entries below give each starter crop a
- * distinct job while keeping the existing one-currency, snapshotted-unit model.
+ * Crops are counted in growing days (6 AM to 6 AM), like Stardew: one day of
+ * growth per watered day, so watering is a morning chore and sleeping is what
+ * moves a crop along. Radish is 1 day so the first loop closes on the first
+ * sleep, carrot 2, wheat 4, tier 2 six and tier 3 seven to eight.
+ * Livestock and machines stay on real-time clocks.
  */
 /** Carrot is the early active-money crop: cheap, quick, and thirsty enough
  * that staying on the farm matters. */
 // Real maturity data informs the crop order, while these short timers are
 // tuned for the opening loop: Carrot is the first active-money crop.
-const CARROT = { seedCost: 1, durationMs: 5 * 60 * 1000, hungerMs: null, thirstMs: 2 * 60 * 1000, spoils: false, muckFee: 2, ownableOutright: false } as const;
-const TIER1 = { seedCost: 1, durationMs: 5 * 60 * 1000, hungerMs: null, thirstMs: 2 * 60 * 1000, spoils: false, muckFee: 2, ownableOutright: false } as const;
-const POTATO = { seedCost: 1, durationMs: 7.5 * 60 * 1000, hungerMs: null, thirstMs: 3 * 60 * 1000, spoils: false, muckFee: 2, ownableOutright: false } as const;
+const CARROT = { seedCost: 1, durationMs: 2 * STACKACRES_DAY_MS, growDays: 2, hungerMs: null, needsWater: true, spoils: false, muckFee: 2, ownableOutright: false } as const;
+const TIER1 = { seedCost: 1, durationMs: 2 * STACKACRES_DAY_MS, growDays: 2, hungerMs: null, needsWater: true, spoils: false, muckFee: 2, ownableOutright: false } as const;
+const POTATO = { seedCost: 1, durationMs: 3 * STACKACRES_DAY_MS, growDays: 3, hungerMs: null, needsWater: true, spoils: false, muckFee: 2, ownableOutright: false } as const;
 /** Radish is an early crop as in real vegetable maturity data; gifts and bait remain its game uses. */
-const RADISH = { seedCost: 2, durationMs: 2.5 * 60 * 1000, hungerMs: null, thirstMs: 90 * 1000, spoils: false, muckFee: 2, ownableOutright: false } as const;
-const TIER2 = { seedCost: 55, durationMs: 90 * 60 * 1000, hungerMs: null, thirstMs: 40 * 60 * 1000, spoils: false, muckFee: 90, ownableOutright: true } as const;
+const RADISH = { seedCost: 2, durationMs: 1 * STACKACRES_DAY_MS, growDays: 1, hungerMs: null, needsWater: true, spoils: false, muckFee: 2, ownableOutright: false } as const;
+const TIER2 = { seedCost: 55, durationMs: 6 * STACKACRES_DAY_MS, growDays: 6, hungerMs: null, needsWater: true, spoils: false, muckFee: 90, ownableOutright: true } as const;
 /** Wheat is the crop players can plant before leaving: it feeds hens and the
  * Mill, so its purpose is infrastructure rather than active cash. */
-const WHEAT = { seedCost: 3, durationMs: 10 * 60 * 1000, hungerMs: null, thirstMs: null, spoils: false, muckFee: 26, ownableOutright: false } as const;
-const TIER3 = { seedCost: 120, durationMs: 4 * 60 * 60 * 1000, hungerMs: null, thirstMs: 90 * 60 * 1000, spoils: false, muckFee: 200, ownableOutright: true } as const;
+const WHEAT = { seedCost: 3, durationMs: 4 * STACKACRES_DAY_MS, growDays: 4, hungerMs: null, needsWater: false, spoils: false, muckFee: 26, ownableOutright: false } as const;
+const TIER3 = { seedCost: 120, durationMs: 8 * STACKACRES_DAY_MS, growDays: 8, hungerMs: null, needsWater: true, spoils: false, muckFee: 200, ownableOutright: true } as const;
 
 /** Straw is paid once when the permanent starter coop is built. */
 export const STACKACRES_HEN_COOP_STRAW_COST = 12;
@@ -247,10 +249,10 @@ export const STACKACRES_CATALOGUE: Readonly<Record<StackAcresStock, StackAcresSt
   lettuce: { label: "Lettuce", ...TIER1 },
   spinach: { label: "Spinach", ...TIER1 },
   radish: { label: "Radish", ...RADISH },
-  onion: { label: "Onion", ...TIER1 },
+  onion: { label: "Onion", ...TIER1, durationMs: 3 * STACKACRES_DAY_MS, growDays: 3 },
   carrot: { label: "Carrot", ...CARROT },
   potato: { label: "Potato", ...POTATO },
-  cabbage: { label: "Cabbage", ...TIER1 },
+  cabbage: { label: "Cabbage", ...TIER1, durationMs: 3 * STACKACRES_DAY_MS, growDays: 3 },
 
   // ---- Tier 2 (medium). ----
   broccoli: { label: "Broccoli", ...TIER2 },
@@ -263,7 +265,7 @@ export const STACKACRES_CATALOGUE: Readonly<Record<StackAcresStock, StackAcresSt
   // ---- Tier 3 (slow/valuable). ----
   // Corn's seed is cheaper than the rest of tier 3 so a bed of it pays at
   // the elevator's 30 a bushel and leaves corn over to fatten hogs on.
-  corn: { label: "Corn", ...TIER3, seedCost: 75, muckFee: 150 },
+  corn: { label: "Corn", ...TIER3, durationMs: 7 * STACKACRES_DAY_MS, growDays: 7, seedCost: 75, muckFee: 150 },
   eggplant: { label: "Eggplant", ...TIER3 },
   wheat: { label: "Wheat", ...WHEAT },
 
@@ -282,7 +284,8 @@ export const STACKACRES_CATALOGUE: Readonly<Record<StackAcresStock, StackAcresSt
     // exactly like every other animal -- frozen, never losing yield; only a
     // hen left hungry all the way through its own `readyAt` voids that cycle.
     hungerMs: 8 * 60 * 1000,
-    thirstMs: null,
+    needsWater: false,
+    growDays: null,
     spoils: true,
     muckFee: 26,
     ownableOutright: true,
@@ -297,7 +300,8 @@ export const STACKACRES_CATALOGUE: Readonly<Record<StackAcresStock, StackAcresSt
     seedCost: 170,
     durationMs: 4 * 60 * 60 * 1000,
     hungerMs: 2 * 60 * 60 * 1000,
-    thirstMs: null,
+    needsWater: false,
+    growDays: null,
     spoils: false,
     muckFee: 140,
     ownableOutright: true,
@@ -307,7 +311,8 @@ export const STACKACRES_CATALOGUE: Readonly<Record<StackAcresStock, StackAcresSt
     seedCost: 670,
     durationMs: 24 * 60 * 60 * 1000,
     hungerMs: 8 * 60 * 60 * 1000,
-    thirstMs: null,
+    needsWater: false,
+    growDays: null,
     spoils: false,
     muckFee: 580,
     ownableOutright: true,
@@ -319,7 +324,8 @@ export const STACKACRES_CATALOGUE: Readonly<Record<StackAcresStock, StackAcresSt
     seedCost: 250,
     durationMs: 2 * 60 * 60 * 1000,
     hungerMs: 30 * 60 * 1000,
-    thirstMs: null,
+    needsWater: false,
+    growDays: null,
     spoils: false,
     muckFee: 700,
     ownableOutright: false,
@@ -329,7 +335,8 @@ export const STACKACRES_CATALOGUE: Readonly<Record<StackAcresStock, StackAcresSt
     seedCost: 1_000,
     durationMs: 12 * 60 * 60 * 1000,
     hungerMs: 3 * 60 * 60 * 1000,
-    thirstMs: null,
+    needsWater: false,
+    growDays: null,
     spoils: false,
     muckFee: 3_200,
     ownableOutright: false,

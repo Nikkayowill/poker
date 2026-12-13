@@ -13,9 +13,9 @@ import {
 const at = (hour: number, days = 1000) => days * STACKACRES_DAY_MS + hour * STACKACRES_HOUR_MS;
 
 describe("gameHourAt", () => {
-  it("runs one game day every 20 real minutes", () => {
-    expect(STACKACRES_DAY_MS).toBe(20 * 60_000);
-    expect(STACKACRES_HOUR_MS).toBe(50_000);
+  it("runs one game day every 15 real minutes", () => {
+    expect(STACKACRES_DAY_MS).toBe(15 * 60_000);
+    expect(STACKACRES_HOUR_MS).toBe(37_500);
     expect(gameHourAt(at(0), 0)).toBe(0);
     expect(gameHourAt(at(12), 0)).toBe(12);
     expect(gameHourAt(at(12) + STACKACRES_DAY_MS, 0)).toBe(12);

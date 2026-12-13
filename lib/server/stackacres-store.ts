@@ -5,7 +5,8 @@ import type { StackAcresUnitRow } from "@/lib/stackacres/units";
 import { GREENHOUSE_BUILD_COST } from "@/lib/stackacres/greenhouse";
 import { greenhouseSiteFromRow, type GreenhouseSite } from "@/lib/stackacres/greenhouse-site";
 import { freshAnimalCare, type AnimalCare, CARE_BONUS_CAP } from "@/lib/stackacres/barn";
-import type { StackAcresStock } from "@/lib/stackacres/catalogue";
+import { isLivestock, type StackAcresStock } from "@/lib/stackacres/catalogue";
+import type { CropDays } from "@/lib/stackacres/crop-days";
 import type { SectorId } from "@/lib/stackacres/sectors";
 import {
   STACKACRES_STARTING_TIER,
@@ -303,7 +304,7 @@ export function __stackacresHarvestsForTest(): readonly StackAcresHarvestEntry[]
 }
 
 const UNIT_COLUMNS =
-  "id, profile_id, stock, status, stake, yield_quantity, started_at, ready_at, last_fed_at, last_watered_at, muck_fee, permanent, version, created_at, housed_in, soil_slot, feed_bonus, map_tx, map_ty, cared_on, care_streak, care_bonus";
+  "id, profile_id, stock, status, stake, yield_quantity, started_at, ready_at, last_fed_at, last_watered_at, grow_days, days_grown, settled_day, watered_day, muck_fee, permanent, version, created_at, housed_in, soil_slot, feed_bonus, map_tx, map_ty, cared_on, care_streak, care_bonus";
 
 export interface UnitDbRow {
   id: string;
@@ -316,6 +317,11 @@ export interface UnitDbRow {
   ready_at: string;
   last_fed_at: string | null;
   last_watered_at: string | null;
+  /** Crop growing days (lib/stackacres/crop-days.ts). Null on livestock. */
+  grow_days?: number | string | null;
+  days_grown?: number | string | null;
+  settled_day?: number | string | null;
+  watered_day?: number | string | null;
   muck_fee: number | string | null;
   permanent: boolean | null;
   version: number | string;
@@ -341,6 +347,10 @@ export interface UnitDbRow {
  *  select. */
 export { fromRow as stackAcresUnitFromBatchRow };
 
+function nullableInt(value: number | string | null | undefined): number | null {
+  return value === null || value === undefined ? null : Number(value);
+}
+
 function fromRow(row: UnitDbRow): StoredStackAcresUnit {
   return {
     id: String(row.id),
@@ -353,6 +363,10 @@ function fromRow(row: UnitDbRow): StoredStackAcresUnit {
     readyAt: String(row.ready_at),
     lastFedAt: row.last_fed_at ? String(row.last_fed_at) : null,
     lastWateredAt: row.last_watered_at ? String(row.last_watered_at) : null,
+    growDays: nullableInt(row.grow_days),
+    daysGrown: nullableInt(row.days_grown),
+    settledDay: nullableInt(row.settled_day),
+    wateredDay: nullableInt(row.watered_day),
     muckFee: row.muck_fee === null ? null : Number(row.muck_fee),
     permanent: row.permanent === true,
     version: Number(row.version),
@@ -485,6 +499,8 @@ export async function createStackAcresUnit(
     /** Null for a crop sown as dry seed, and for livestock, which never runs
      *  dry. Set only when a water source already waters the crop. */
     lastWateredAt: Date | null;
+    /** Crops only: the growing-day clock the crop starts on (`sownCrop`). Omit for livestock. */
+    crop?: CropDays | null;
     /** True when this was bought outright with Gold rather than sown. */
     permanent: boolean;
     /** Set to `"greenhouse"` when this crop is being stocked into the built
@@ -526,6 +542,10 @@ export async function createStackAcresUnit(
       readyAt: entry.readyAt.toISOString(),
       lastFedAt: entry.lastFedAt ? entry.lastFedAt.toISOString() : null,
       lastWateredAt: entry.lastWateredAt ? entry.lastWateredAt.toISOString() : null,
+      growDays: entry.crop?.growDays ?? null,
+      daysGrown: entry.crop?.daysGrown ?? null,
+      settledDay: entry.crop?.settledDay ?? null,
+      wateredDay: entry.crop?.wateredDay ?? null,
       muckFee: null,
       permanent: entry.permanent,
       version: 1,
@@ -553,6 +573,10 @@ export async function createStackAcresUnit(
       ready_at: entry.readyAt.toISOString(),
       last_fed_at: entry.lastFedAt ? entry.lastFedAt.toISOString() : null,
       last_watered_at: entry.lastWateredAt ? entry.lastWateredAt.toISOString() : null,
+      grow_days: entry.crop?.growDays ?? null,
+      days_grown: entry.crop?.daysGrown ?? null,
+      settled_day: entry.crop?.settledDay ?? null,
+      watered_day: entry.crop?.wateredDay ?? null,
       permanent: entry.permanent,
       version: 1,
       housed_in: housedIn,
@@ -736,21 +760,17 @@ export async function careStackAcresUnit(
 }
 
 /**
- * Waters a dry crop: pushes ready_at forward by however long the soil stood
- * dry, so the clock genuinely stopped. Deliberately the same shape as
- * `feedStackAcresUnit` -- same version/status guard, same null-means-lost-race
- * contract -- because it is the same freeze-and-resume mechanic on the other
- * track. It differs in one way only, and the difference is upstream: watering
- * spends nothing, so a caller has nothing to refund when this returns null.
- *
- * `newStartedAt` is set only for a seed's first water, which starts its
- * growing clock from zero.
+ * Waters a crop: settles its growing days up to today and records the watering
+ * (`crop` is the new clock, see `waterCrop` in lib/stackacres/crop-days.ts).
+ * Same version/status guard and null-means-lost-race contract as
+ * `feedStackAcresUnit`. Watering spends nothing, so a caller has nothing to
+ * refund when this returns null. `lastWateredAt` is only ever null for seed
+ * nobody has watered yet.
  */
 export async function waterStackAcresUnit(
   current: StoredStackAcresUnit,
   wateredAt: Date,
-  newReadyAt: Date,
-  newStartedAt: Date | null = null,
+  crop: CropDays,
   careBonus = current.careBonus ?? 0,
 ): Promise<StoredStackAcresUnit | null> {
   const supabase = adminClient();
@@ -761,9 +781,11 @@ export async function waterStackAcresUnit(
     if (!stored || stored.status !== "working" || stored.version !== current.version) return null;
     const updated: StoredStackAcresUnit = {
       ...stored,
-      ...(newStartedAt ? { startedAt: newStartedAt.toISOString() } : {}),
       lastWateredAt: wateredAt.toISOString(),
-      readyAt: newReadyAt.toISOString(),
+      growDays: crop.growDays,
+      daysGrown: crop.daysGrown,
+      settledDay: crop.settledDay,
+      wateredDay: crop.wateredDay,
       careBonus: Math.max(0, Math.min(CARE_BONUS_CAP, careBonus)),
       version,
     };
@@ -774,9 +796,11 @@ export async function waterStackAcresUnit(
   const { data, error } = await supabase
     .from("homestead_units")
     .update({
-      ...(newStartedAt ? { started_at: newStartedAt.toISOString() } : {}),
       last_watered_at: wateredAt.toISOString(),
-      ready_at: newReadyAt.toISOString(),
+      grow_days: crop.growDays,
+      days_grown: crop.daysGrown,
+      settled_day: crop.settledDay,
+      watered_day: crop.wateredDay,
       care_bonus: Math.max(0, Math.min(CARE_BONUS_CAP, careBonus)),
       version,
     })
@@ -816,10 +840,17 @@ export async function collectStackAcresUnit(
   current: StoredStackAcresUnit,
   now: Date,
   muckFee: number | null,
-  restart: { readyAt: Date; wateredAt: Date | null } | null,
+  restart: { readyAt: Date; wateredAt: Date | null; crop?: CropDays | null } | null,
 ): Promise<StoredStackAcresUnit | null> {
   const supabase = adminClient();
   const version = current.version + 1;
+  // An animal's timer is checked in the database too, so a fast-forwarded clock settles nothing. A
+  // crop's readiness is counted in growing days, which the database cannot work out (they depend on
+  // the farm's own clock), so a crop leans on the version guard alone: the caller judged it ripe
+  // from the exact row it is settling, and the row is unchanged or the write is refused.
+  const readyGuard = isLivestock(current.stock)
+    ? `ready_at.lte.${now.toISOString()}`
+    : "ready_at.not.is.null";
 
   if (restart) {
     // A re-sown crop goes back in as dry seed (`wateredAt` null) exactly as a
@@ -836,6 +867,14 @@ export async function collectStackAcresUnit(
       startedAt: now.toISOString(),
       readyAt: restart.readyAt.toISOString(),
       lastWateredAt: restart.wateredAt === null ? null : restart.wateredAt.toISOString(),
+      ...(restart.crop
+        ? {
+            growDays: restart.crop.growDays,
+            daysGrown: restart.crop.daysGrown,
+            settledDay: restart.crop.settledDay,
+            wateredDay: restart.crop.wateredDay,
+          }
+        : {}),
       muckFee: null,
       feedBonus: 0,
       // The care bonus belonged to the batch just collected. The STREAK and
@@ -851,7 +890,7 @@ export async function collectStackAcresUnit(
         !stored ||
         stored.status !== "working" ||
         stored.version !== current.version ||
-        Date.parse(stored.readyAt) > now.getTime()
+        isLivestock(stored.stock) && Date.parse(stored.readyAt) > now.getTime()
       ) {
         return null;
       }
@@ -865,6 +904,14 @@ export async function collectStackAcresUnit(
         started_at: next.startedAt,
         ready_at: next.readyAt,
         last_watered_at: next.lastWateredAt,
+        ...(restart.crop
+          ? {
+              grow_days: restart.crop.growDays,
+              days_grown: restart.crop.daysGrown,
+              settled_day: restart.crop.settledDay,
+              watered_day: restart.crop.wateredDay,
+            }
+          : {}),
         muck_fee: null,
         feed_bonus: 0,
         care_bonus: 0,
@@ -873,7 +920,7 @@ export async function collectStackAcresUnit(
       .eq("id", current.id)
       .eq("version", current.version)
       .eq("status", "working")
-      .lte("ready_at", now.toISOString())
+      .or(readyGuard)
       .select(UNIT_COLUMNS)
       .maybeSingle();
     if (error) throw new Error(`Could not collect from that: ${error.message}`);
@@ -888,7 +935,7 @@ export async function collectStackAcresUnit(
         !stored ||
         stored.status !== "working" ||
         stored.version !== current.version ||
-        Date.parse(stored.readyAt) > now.getTime()
+        isLivestock(stored.stock) && Date.parse(stored.readyAt) > now.getTime()
       ) {
         return null;
       }
@@ -901,7 +948,7 @@ export async function collectStackAcresUnit(
       .eq("id", current.id)
       .eq("version", current.version)
       .eq("status", "working")
-      .lte("ready_at", now.toISOString())
+      .or(readyGuard)
       .select(UNIT_COLUMNS)
       .maybeSingle();
     if (error) throw new Error(`Could not collect from that: ${error.message}`);
@@ -915,7 +962,7 @@ export async function collectStackAcresUnit(
       !stored ||
       stored.status !== "working" ||
       stored.version !== current.version ||
-      Date.parse(stored.readyAt) > now.getTime()
+      isLivestock(stored.stock) && Date.parse(stored.readyAt) > now.getTime()
     ) {
       return null;
     }
@@ -928,7 +975,7 @@ export async function collectStackAcresUnit(
     .eq("id", current.id)
     .eq("version", current.version)
     .eq("status", "working")
-    .lte("ready_at", now.toISOString())
+    .or(readyGuard)
     .select(UNIT_COLUMNS)
     .maybeSingle();
   if (error) throw new Error(`Could not collect from that: ${error.message}`);

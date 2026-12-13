@@ -21,7 +21,7 @@ export interface AwayReport {
   lines: string[];
 }
 
-type AwayUnit = Pick<StackAcresUnitSnapshot, "stock" | "state" | "readyAt" | "hungryAt" | "thirstyAt"> &
+type AwayUnit = Pick<StackAcresUnitSnapshot, "stock" | "state" | "readyAt" | "hungryAt" | "thirstyAt" | "growDays" | "daysGrown"> &
   Partial<Pick<StackAcresUnitSnapshot, "away">>;
 type AwayMachine = Pick<
   StackAcresMachineSnapshot,
@@ -93,13 +93,15 @@ export function buildAwayReport(input: {
       continue;
     }
     const label = STACKACRES_CATALOGUE[unit.stock].label;
-    if (within(unit.readyAt, lastSeenMs, nowMs)) {
-      if (isLivestock(unit.stock)) readyAnimals += 1;
-      else ripeCrops.push(label);
-    } else if (isLivestock(unit.stock) && within(unit.hungryAt, lastSeenMs, nowMs)) {
+    if (!isLivestock(unit.stock)) {
+      // A crop ripens at a morning turnover, so the row's `daysGrown` (as of its last write) falling
+      // short of `growDays` while it reads ripe means it finished while nobody was looking.
+      if (unit.state === "ready" && (unit.daysGrown ?? 0) < (unit.growDays ?? 0)) ripeCrops.push(label);
+      else if (unit.state === "dry") dry.push(label);
+    } else if (within(unit.readyAt, lastSeenMs, nowMs)) {
+      readyAnimals += 1;
+    } else if (within(unit.hungryAt, lastSeenMs, nowMs)) {
       hungry += 1;
-    } else if (!isLivestock(unit.stock) && within(unit.thirstyAt, lastSeenMs, nowMs)) {
-      dry.push(label);
     }
   }
   if (ripeCrops.length > 0) lines.push(`Ripe and ready to pick: ${tally(ripeCrops)}.`);

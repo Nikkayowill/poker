@@ -216,7 +216,7 @@ import {
   type FoodItem,
   type StackAcresEnergyAnchor,
 } from "@/lib/stackacres/energy";
-import { NOT_SLEEPY, canSleepAt, clockLabel, gameDayAt, gameHourAt, isNightHour, offsetAfterSleep } from "@/lib/stackacres/clock";
+import { NOT_SLEEPY, canSleepAt, clockLabel, gameDayAt, gameHourAt, growDayAt, isNightHour, offsetAfterSleep } from "@/lib/stackacres/clock";
 import { AXE_SWING_ENERGY, TOO_TIRED_TO_CHOP, type AxeLevel, type AxePayment } from "@/lib/stackacres/axe";
 import { shelfFeedFor } from "@/lib/stackacres/feeding";
 import { StackAcresHouse } from "./stackacres-house";
@@ -815,8 +815,8 @@ function BuyQuantityControls({
 
 /** Re-derives readiness, hunger and dry soil locally so a unit flips without a
  *  network trip. See `withLocalClockUnit`. */
-function withLocalClock(units: StackAcresUnitSnapshot[], nowMs: number): StackAcresUnitSnapshot[] {
-  return units.map((unit) => withLocalClockUnit(unit, nowMs));
+function withLocalClock(units: StackAcresUnitSnapshot[], nowMs: number, day: number): StackAcresUnitSnapshot[] {
+  return units.map((unit) => withLocalClockUnit(unit, nowMs, day));
 }
 
 const NO_CLAIMS: ReadonlySet<ClaimKey> = new Set();
@@ -927,19 +927,24 @@ export function StackAcresFarm() {
     [],
   );
   const gameDayNow = useCallback(() => gameDayAt(Date.now() + clockRef.current.skewMs, clockRef.current.offsetMs), []);
+  /** The growing day crops are aged against: turns over at 6 AM. */
+  const growDayNow = useCallback(() => growDayAt(Date.now() + clockRef.current.skewMs, clockRef.current.offsetMs), []);
   /** The server's now, in ms: what the grocery's till is read against, whatever this device's clock says. */
   const serverNowMs = useCallback(() => Date.now() + clockRef.current.skewMs, []);
   /** The hour the HUD clock shows, re-read every couple of seconds. */
   const [clockHour, setClockHour] = useState(() => gameHourAt(Date.now(), 0));
   /** The farm's day number, re-read with the hour: the supply bus's calendar needs both. */
   const [clockDay, setClockDay] = useState(() => gameDayAt(Date.now(), 0));
+  /** The growing day (turns at 6 AM), which ages the crops on screen. */
+  const [growDay, setGrowDay] = useState(() => growDayAt(Date.now(), 0));
   useEffect(() => {
     const timer = window.setInterval(() => {
       setClockHour(gameHourNow());
       setClockDay(gameDayNow());
+      setGrowDay(growDayNow());
     }, 2000);
     return () => window.clearInterval(timer);
-  }, [gameHourNow, gameDayNow]);
+  }, [gameHourNow, gameDayNow, growDayNow]);
   /** The bed's "Go to sleep?" card, where the bed was tapped, or null. */
   const [sleepDialog, setSleepDialog] = useState<TapPoint | null>(null);
   /** The map's own box, so a drag tool can be kept inside it. */
@@ -1848,6 +1853,7 @@ export function StackAcresFarm() {
       const stale = sleepingFrom.current !== null && offsetMs === sleepingFrom.current;
       clockRef.current = { offsetMs: stale ? clockRef.current.offsetMs : offsetMs, skewMs: serverNowMs - Date.now() };
       setClockHour(gameHourNow());
+      setGrowDay(growDayNow());
     }
     if (data.axe) setAxe(data.axe);
     if (data.friendship) setFriendship(data.friendship);
@@ -1887,7 +1893,7 @@ export function StackAcresFarm() {
     if (data.story) setStoryView(data.story);
     if (data.farmBoard) setFarmBoard(data.farmBoard);
     if (data.supplyBus !== undefined) setSupplyBus(data.supplyBus);
-  }, [acceptRevision, layFarm, gameHourNow]);
+  }, [acceptRevision, layFarm, gameHourNow, growDayNow]);
 
   /**
    * Everything an optimistic prediction reads, gathered off live state. A
@@ -1930,8 +1936,10 @@ export function StackAcresFarm() {
       wheatPlots: processing.wheatPlots,
       machines: processing.machines,
       nowMs: Date.now(),
+      day: growDayNow(),
     }),
     [
+      growDayNow,
       profile,
       units,
       feed,
@@ -2073,7 +2081,10 @@ export function StackAcresFarm() {
     return () => document.removeEventListener("visibilitychange", onVisible);
   }, [refresh]);
 
-  const liveUnits = useMemo(() => withLocalClock(units, nowMs), [units, nowMs]);
+  const liveUnits = useMemo(
+    () => withLocalClock(units, nowMs, growDay),
+    [units, nowMs, growDay],
+  );
 
   /** The barn as the HUD pill and the panel both read it. One derivation,
    *  so the badge count and the list can never disagree. */
@@ -2841,11 +2852,13 @@ export function StackAcresFarm() {
         offsetMs: offsetAfterSleep(Date.now() + clockRef.current.skewMs, from),
       };
       setClockHour(gameHourNow());
+      setGrowDay(growDayNow());
       try {
         const result = await act({ action: "sleep" });
         if (!result.ok) {
           clockRef.current = { ...clockRef.current, offsetMs: from };
           setClockHour(gameHourNow());
+          setGrowDay(growDayNow());
           // Another device may have slept already; read the farm's real clock.
           window.setTimeout(() => void refresh(), 0);
         }
@@ -2855,7 +2868,7 @@ export function StackAcresFarm() {
     };
     if (world.current) void world.current.sleep(whileDark);
     else void whileDark();
-  }, [act, gameHourNow, refresh]);
+  }, [act, gameHourNow, growDayNow, refresh]);
 
   /** The Eat tab in the player's house (./stackacres-kitchen.tsx). */
   const onEat = useCallback((item: FoodItem) => act({ action: "eat", item }), [act]);
@@ -4043,7 +4056,7 @@ export function StackAcresFarm() {
   // interval below picks up this farm's own offset.
   const [tod, setTod] = useState(() => timeOfDay(gameHourAt(Date.now(), 0)));
   useEffect(() => {
-    // A game day is 20 minutes, so the soundscape looks every 5 seconds.
+    // A game day is 15 minutes, so the soundscape looks every 5 seconds.
     const timer = window.setInterval(() => setTod(timeOfDay(gameHourNow())), 5_000);
     return () => window.clearInterval(timer);
   }, [gameHourNow]);
@@ -4589,7 +4602,7 @@ export function StackAcresFarm() {
         <div className="sa-hud">
           {!compactNav && secondaryHud}
           {/* The farm clock, in the row with Energy and Gold rather than hanging under it. */}
-          <p className="sa-clock" title="Time on the farm. A day lasts 20 minutes. Sleep in your bed from 6 PM.">
+          <p className="sa-clock" title="Time on the farm. A day lasts 15 minutes. Sleep in your bed from 6 PM to fill your energy.">
             {isNightHour(clockHour) ? <Moon size={14} aria-hidden="true" /> : <Sun size={14} aria-hidden="true" />}
             <strong>{clockLabel(clockHour)}</strong>
           </p>

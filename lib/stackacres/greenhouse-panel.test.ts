@@ -21,6 +21,8 @@ import { withLocalClockUnit } from "./units";
 import { WATER_CAPACITY } from "./water-can";
 
 const NOW = new Date("2026-10-05T12:00:00.000Z").getTime();
+/** The farm's growing day at NOW. */
+const DAY = 100;
 
 function ctx(overrides: Partial<FarmPredictContext> = {}): FarmPredictContext {
   const profile = { id: "p1", goldBalance: 1_000, unlimitedGold: false } as PlayerProfile;
@@ -52,6 +54,7 @@ function ctx(overrides: Partial<FarmPredictContext> = {}): FarmPredictContext {
     wheatPlots: [],
     machines: [],
     nowMs: NOW,
+    day: DAY,
     ...overrides,
   };
 }
@@ -105,8 +108,8 @@ describe("a Greenhouse crop from sowing to picking, as the panel shows it", () =
 
   it("does not grow on its own, however long it waits", () => {
     if (!seed) throw new Error("No seed was sown.");
-    const dayLater = withLocalClockUnit(seed, NOW + 24 * 60 * 60 * 1000);
-    expect(slotsFor([dayLater])[0]).toMatchObject({ kind: "growing", thirsty: true });
+    const weekLater = withLocalClockUnit(seed, NOW + 7 * 24 * 60 * 60 * 1000, DAY + 7);
+    expect(slotsFor([weekLater])[0]).toMatchObject({ kind: "growing", thirsty: true });
   });
 
   it("starts growing the moment it is watered, from the can", () => {
@@ -116,17 +119,16 @@ describe("a Greenhouse crop from sowing to picking, as the panel shows it", () =
     expect(slotsFor(watered?.units ?? [])[0]).toMatchObject({ kind: "growing", thirsty: false, progress: 0 });
   });
 
-  it("is ready to collect once its shortened cycle has run", () => {
+  it("is ready to collect after the shortened cycle, which is a day for lettuce under glass", () => {
     if (!seed) throw new Error("No seed was sown.");
     const sown = predictStackAcresAction({ action: "water", unitId: seed.id }, ctx({ units: [seed] }))?.units?.[0];
     if (!sown) throw new Error("The seed was not watered.");
-    // Kept watered the whole way. Left alone it would go dry after a couple of minutes, which is not what this checks.
-    const watered = { ...sown, thirstyAt: null };
-    const cycle = greenhouseDurationMs("lettuce", STACKACRES_CATALOGUE.lettuce.durationMs, true);
-    expect(slotsFor([withLocalClockUnit(watered, NOW + cycle - 1)])[0]).toMatchObject({ kind: "growing" });
-    expect(slotsFor([withLocalClockUnit(watered, NOW + cycle)])[0]).toEqual({
+    expect(sown.growDays).toBe(1);
+    // Watered today, it is still growing until the morning turnover.
+    expect(slotsFor([withLocalClockUnit(sown, NOW, DAY)])[0]).toMatchObject({ kind: "growing" });
+    expect(slotsFor([withLocalClockUnit(sown, NOW, DAY + 1)])[0]).toEqual({
       kind: "ready",
-      unitId: watered.id,
+      unitId: sown.id,
       stock: "lettuce",
     });
   });

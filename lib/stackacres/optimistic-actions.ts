@@ -207,6 +207,8 @@ export interface FarmPredictContext {
   wheatPlots: readonly StackAcresWheatPlotSnapshot[];
   machines: readonly MachineView[];
   nowMs: number;
+  /** The farm's growing day (`growDayAt`): what crops are aged against. */
+  day: number;
 }
 
 /**
@@ -288,8 +290,8 @@ function debited(ctx: FarmPredictContext, amount: number): PlayerProfile | null 
  * counts, so a phone clock running a little behind never un-ripens a crop the
  * server already called ready.
  */
-function isNow(unit: StackAcresUnitSnapshot, state: StackAcresUnitSnapshot["state"], nowMs: number): boolean {
-  return unit.state === state || withLocalClockUnit(unit, nowMs).state === state;
+function isNow(unit: StackAcresUnitSnapshot, state: StackAcresUnitSnapshot["state"], nowMs: number, day: number): boolean {
+  return unit.state === state || withLocalClockUnit(unit, nowMs, day).state === state;
 }
 
 /** Marks an id this browser invented rather than one the server issued.
@@ -477,7 +479,7 @@ export function predictStackAcresAction(
       // Same order the server feeds in: soonest-hungry first, as far as the
       // feed goes. Hens and cattle eat off the shelf first -- see ./feeding.ts.
       const hungry = ctx.units
-        .filter((u) => isNow(u, "hungry", ctx.nowMs) && stockZone(u.stock) === body.zone)
+        .filter((u) => isNow(u, "hungry", ctx.nowMs, ctx.day) && stockZone(u.stock) === body.zone)
         .sort((a, b) => (a.hungryAt ?? "").localeCompare(b.hungryAt ?? ""));
       const plan = planServings(
         hungry.map((u) => u.stock),
@@ -507,7 +509,7 @@ export function predictStackAcresAction(
       const wateredCount = Math.min(targets.length, ctx.water);
       const watered = new Set(targets.slice(0, wateredCount).map((u) => u.id));
       return {
-        units: ctx.units.map((u) => (watered.has(u.id) ? optimisticallyWateredUnit(u, ctx.nowMs) : u)),
+        units: ctx.units.map((u) => (watered.has(u.id) ? optimisticallyWateredUnit(u, ctx.nowMs, ctx.day) : u)),
         water: ctx.water - wateredCount,
       };
     }
@@ -530,7 +532,7 @@ export function predictStackAcresAction(
       const targets = ctx.units.filter(
         (u) =>
           !isMarketLivestock(u.stock) &&
-          isNow(u, "ready", ctx.nowMs) &&
+          isNow(u, "ready", ctx.nowMs, ctx.day) &&
           (!body.unitIds || body.unitIds.includes(u.id)),
       );
       if (targets.length === 0) return null;
@@ -542,7 +544,7 @@ export function predictStackAcresAction(
       // see this module's own header.
       const resown = targets
         .filter((u) => u.permanent)
-        .map((u) => optimisticallyRestartedUnit(u, ctx.nowMs));
+        .map((u) => optimisticallyRestartedUnit(u, ctx.nowMs, ctx.day));
       const enrichedSlots = new Set(
         targets
           .filter((u) => u.soilSlot !== null && enrichesSoil(u.stock))
@@ -560,7 +562,7 @@ export function predictStackAcresAction(
         !old ||
         isLivestock(old.stock) ||
         old.soilSlot === null ||
-        !isNow(old, "ready", ctx.nowMs) ||
+        !isNow(old, "ready", ctx.nowMs, ctx.day) ||
         (ctx.seedStock[old.stock] ?? 0) < 1
       ) {
         return null;
@@ -573,6 +575,7 @@ export function predictStackAcresAction(
         permanent: false,
         inGreenhouse: false,
         nowMs: ctx.nowMs,
+        day: ctx.day,
         soilSlot: old.soilSlot,
         enriched: isSoilTileEnriched(bed),
       });
@@ -599,6 +602,7 @@ export function predictStackAcresAction(
           permanent: false,
           inGreenhouse: false,
           nowMs: ctx.nowMs,
+        day: ctx.day,
         });
         return { units: [...ctx.units, unit], profile };
       }
@@ -635,6 +639,7 @@ export function predictStackAcresAction(
               permanent: false,
               inGreenhouse: false,
               nowMs: ctx.nowMs,
+              day: ctx.day,
               soilSlot: slot,
               enriched: bed !== null && isSoilTileEnriched(bed),
             }),
@@ -685,6 +690,7 @@ export function predictStackAcresAction(
         permanent: false,
         inGreenhouse: body.inGreenhouse === true,
         nowMs: ctx.nowMs,
+        day: ctx.day,
         soilSlot,
         enriched,
       });
@@ -717,6 +723,7 @@ export function predictStackAcresAction(
         permanent: true,
         inGreenhouse: false,
         nowMs: ctx.nowMs,
+        day: ctx.day,
       });
       return { units: [...ctx.units, unit], profile };
     }
@@ -1022,7 +1029,7 @@ export function predictStackAcresAction(
       // Every ready hog and steer that is home leaves for the sale barn. The
       // Gold is the server's to say, same as a sale.
       const going = new Set(
-        ctx.units.filter((u) => isMarketLivestock(u.stock) && !u.away && isNow(u, "ready", ctx.nowMs)).map((u) => u.id),
+        ctx.units.filter((u) => isMarketLivestock(u.stock) && !u.away && isNow(u, "ready", ctx.nowMs, ctx.day)).map((u) => u.id),
       );
       if (going.size === 0) return null;
       return { units: ctx.units.filter((u) => !going.has(u.id)) };

@@ -1,11 +1,11 @@
-# StackAcres rooms, the 20-minute day, and sleeping
+# StackAcres rooms, the 15-minute day, and sleeping
 
 Written 2026-09-23 with the change that redrew the house, barn and workshop and added the bed.
 
 ## What Kayo asked for
 
 Better rooms inside the house, the barn and the workshop, with Stardew Valley's farmhouse as the bar. A bed
-you can actually sleep in so time passes. A full day lasts 20 real minutes.
+you can actually sleep in so time passes. A full day lasts 15 real minutes.
 
 ## The rooms
 
@@ -73,11 +73,11 @@ Each target stands on or beside a rug so a young player can find it. Rebuild wit
 
 ### What we built
 
-- One game day, all 24 hours of it, lasts 20 real minutes, so a game hour is 50 seconds. The clock is shared
-  world time: `(server now + the player's offset) mod 20 min`. See `lib/stackacres/clock.ts`.
+- One game day, all 24 hours of it, lasts 15 real minutes, so a game hour is 37.5 seconds. The clock is shared
+  world time: `(server now + the player's offset) mod 15 min`. See `lib/stackacres/clock.ts`.
 - You can sleep from 6 PM to 6 AM. By day the bed says "Not sleepy yet. You can sleep from 6 PM."
-- Sleeping moves only that player's clock offset, so it is 6:00 AM right away. It does not touch crop,
-  animal or machine timers, energy, the daily limits or Gold. The farm economy stays on real time, as it was.
+- Sleeping moves only that player's clock offset, so it is 6:00 AM right away. It fills energy to 100 and does not touch crop,
+  animal or machine timers, the daily limits or Gold. The farm economy stays on real time, as it was.
   This follows the Minecraft precedent above. The server checks the hour itself and writes the new offset with
   a compare-and-set, so a double tap can't move it twice.
 - Daylight outside and inside follows the game clock. Indoors, by day the room is bright and the windows lay
@@ -90,7 +90,9 @@ Each target stands on or beside a rug so a young player can find it. Rebuild wit
 
 ### Open questions for Kayo
 
-- Should sleeping also refill energy, as it does in Stardew? It doesn't today, because food is how energy comes
-  back, and a free refill every 20 minutes would undercut the kitchen.
+- Sleeping refills energy (decided 2026-12-13, was open). Energy is the day's budget: 100 is about 50 swings or 20
+  casts, one stretch of daylight (7.5 real minutes) before bedtime. Food is how you keep going when you run dry
+  before 6 PM, and it is the only way to get a second tank in one day. Waiting still refills 1 point per 6 minutes up
+  to 50.
 - Should sleeping fast-forward the farm? Not built, because it would change the economy, and a nightly skip
   would be worth about 6 minutes of growth every 20 minutes.

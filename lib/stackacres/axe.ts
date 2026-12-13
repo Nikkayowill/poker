@@ -34,7 +34,7 @@ export const STARTING_AXE_LEVEL: AxeLevel = 1;
 /** Energy one axe swing costs, at any level. Same as a swing on land being cleared. */
 export const AXE_SWING_ENERGY = 2;
 
-export const TOO_TIRED_TO_CHOP = "You're worn out. Eat something before you swing again.";
+export const TOO_TIRED_TO_CHOP = "You're worn out. Eat something, or sleep once it's evening.";
 
 /**
  * How much of a tree's health one swing takes off. A Homestead tree has 3,

@@ -103,6 +103,8 @@ import {
   listStackAcresMachines,
   writeStackAcresSiloFeeds,
 } from "./stackacres-store";
+import { STACKACRES_DAY_MS, STACKACRES_HOUR_MS, WAKE_HOUR, growDayAt } from "@/lib/stackacres/clock";
+import { sownCrop } from "@/lib/stackacres/crop-days";
 import { ENERGY_MAX, ENERGY_REGEN_CAP, FISHING_CAST_ENERGY, HUNTING_STALK_ENERGY, TOO_TIRED_TO_FISH, TOO_TIRED_TO_HUNT, energyAt } from "@/lib/stackacres/energy";
 import { AXE_SWING_ENERGY } from "@/lib/stackacres/axe";
 import {
@@ -151,7 +153,7 @@ import {
   type StackAcresCrop,
   type StackAcresStock,
 } from "@/lib/stackacres/catalogue";
-import { STARTER_CARROT_COUNT, STARTER_SEED_COUNT } from "@/lib/stackacres/starter-seeds";
+import { STARTER_CARROT_COUNT, STARTER_SEED_COUNT, STARTER_SEED_CROP } from "@/lib/stackacres/starter-seeds";
 import { hungryAtFor } from "@/lib/stackacres/units";
 import {
   __resetStackAcresSeedStockForTest,
@@ -700,14 +702,14 @@ describe("buyStackAcresSeed — Ray's shelf", () => {
 });
 
 describe("claimStackAcresStarterSeeds, Ray's first pouch", () => {
-  it("shelves the starter carrot seed and takes no Gold", async () => {
+  it("shelves the starter radish seed and takes no Gold", async () => {
     const { token, id } = await funded();
-    await adjustStackAcresSeedStock(id, "carrot", -1000);
+    await adjustStackAcresSeedStock(id, STARTER_SEED_CROP, -1000);
     const start = await balance(token);
 
     const view = await claimStackAcresStarterSeeds(token, T0);
 
-    expect(view.seedStock.carrot).toBe(STARTER_SEED_COUNT);
+    expect(view.seedStock[STARTER_SEED_CROP]).toBe(STARTER_SEED_COUNT);
     // And a few carrots from his cellar, for the sale that ends his walk-through.
     expect(view.inventory.carrot).toBe(STARTER_CARROT_COUNT);
     expect(await balance(token)).toBe(start);
@@ -715,12 +717,12 @@ describe("claimStackAcresStarterSeeds, Ray's first pouch", () => {
 
   it("gives one pouch for the life of the farm, even from two taps at once", async () => {
     const { token, id } = await funded();
-    await adjustStackAcresSeedStock(id, "carrot", -1000);
+    await adjustStackAcresSeedStock(id, STARTER_SEED_CROP, -1000);
 
     await Promise.all([claimStackAcresStarterSeeds(token, T0), claimStackAcresStarterSeeds(token, T0)]);
     await claimStackAcresStarterSeeds(token, T0);
 
-    expect((await readStackAcres(token, T0)).seedStock.carrot).toBe(STARTER_SEED_COUNT);
+    expect((await readStackAcres(token, T0)).seedStock[STARTER_SEED_CROP]).toBe(STARTER_SEED_COUNT);
   });
 
   it("is what says a farm has seen the opening, on the read and nowhere else", async () => {
@@ -943,7 +945,7 @@ describe("hen spoiling", () => {
 });
 
 describe("the watering can", () => {
-  const dryAt = new Date(T0.getTime() + (SPROUT.thirstMs ?? 0) + 1000);
+  const dryAt = new Date(T0.getTime() + 1000);
 
   it("starts full and spends one unit per watering", async () => {
     const { token, id } = await funded();
@@ -987,7 +989,7 @@ describe("the watering can", () => {
 });
 
 describe("group-watering a >=2x2 block", () => {
-  const dryAt = new Date(T0.getTime() + (SPROUT.thirstMs ?? 0) + 1000);
+  const dryAt = new Date(T0.getTime() + 1000);
 
   const sowThree = async (token: string) => {
     let view = await stockStackAcres(token, { stock: "carrot" }, T0);
@@ -1134,202 +1136,160 @@ describe("group-planting a >=2x2 block", () => {
 });
 
 describe("thirst", () => {
-  // Corn, not the carrot this block used to sow: the starter cash crop has a
-  // short cycle now,
-  // long before its 8m thirst window, so it can no longer go dry mid-cycle.
-  // Corn's cycle outlasts two of its thirst windows, so a test that needs it
-  // to reach the finish line waters it through each drought.
+  // Corn: seven growing days, thirsty. A crop gains a day at each 6 AM turnover only if it was watered
+  // during the day that ended. Growing day d starts at 6 AM, one second in.
   const CROP = STACKACRES_CATALOGUE.corn;
-  const THIRST = CROP.thirstMs ?? 0;
-  /** Corn sown and given its first water at T0, so its clock starts there
-   *  and its first drought is at T0 + THIRST. */
-  const stackacresSprout = async (token: string) => {
+  const GROW_DAYS = CROP.growDays ?? 0;
+  const day = (d: number, extraMs = 1000) =>
+    new Date(T0.getTime() + WAKE_HOUR * STACKACRES_HOUR_MS + d * STACKACRES_DAY_MS + extraMs);
+  const sowCorn = async (token: string) => {
     const sown = await stockStackAcres(token, { stock: "corn" }, T0);
-    return waterStackAcres(token, unitOf(sown, "corn").id, T0);
+    return unitOf(sown, "corn").id;
   };
-  const dryAt = new Date(T0.getTime() + THIRST + 1000);
-  /** Waters at every drought after `lastWatered` until the unit's finish
-   *  line, each exactly as the ground dries so none of them adds time.
-   *  Returns that finish line. */
-  const waterUntilRipe = async (token: string, id: string, unitId: string, lastWatered: Date) => {
-    const readyAt = Date.parse((await getStackAcresUnit(id, unitId))?.readyAt ?? "");
-    for (let drink = lastWatered.getTime() + THIRST; drink < readyAt; drink += THIRST) {
-      await waterStackAcres(token, unitId, new Date(drink));
-    }
-    return readyAt;
+  /** Waters on each growing day from `from` to `to`, inclusive. */
+  const waterDays = async (token: string, unitId: string, from: number, to: number) => {
+    for (let d = from; d <= to; d += 1) await waterStackAcres(token, unitId, day(d));
   };
 
-  it("freezes a field past its watering window instead of letting it finish", async () => {
+  it("never ripens a crop nobody waters, however long it waits", async () => {
     const { token } = await funded();
-    const view = await stockStackAcres(token, { stock: "corn" }, T0);
-    const unitId = unitOf(view, "corn").id;
+    const unitId = await sowCorn(token);
 
-    // Well past readiness, but the soil went dry long before that.
-    const wayLater = new Date(T0.getTime() + CROP.durationMs + 60_000);
-    const later = await readStackAcres(token, wayLater);
-    expect(unitOf(later, "corn").state).toBe("dry");
-    expect(unitOf(later, "corn").isWatered).toBe(false);
-
-    await expect(collectOne(token, unitId, wayLater)).rejects.toBeInstanceOf(
-      StackAcresRequestError,
-    );
+    const later = unitOf(await readStackAcres(token, day(60)), "corn");
+    expect(later.state).toBe("dry");
+    expect(later.isWatered).toBe(false);
+    expect(later.progress).toBe(0);
+    await expect(collectOne(token, unitId, day(60))).rejects.toBeInstanceOf(StackAcresRequestError);
   });
 
-  it("pushes readiness out by the time spent dry, and spends nothing to do it", async () => {
+  it("grows one day for each day it is watered, and is ripe the morning after the last", async () => {
+    const { token, id } = await funded();
+    const unitId = await sowCorn(token);
+    await waterDays(token, unitId, 0, GROW_DAYS - 1);
+
+    // The last watering is still waiting on its night.
+    const lastDay = unitOf(await readStackAcres(token, day(GROW_DAYS - 1)), "corn");
+    expect(lastDay.state).toBe("working");
+    expect(lastDay.daysGrown).toBe(GROW_DAYS - 1);
+    await expect(collectOne(token, unitId, day(GROW_DAYS - 1))).rejects.toBeInstanceOf(StackAcresRequestError);
+
+    const morning = unitOf(await readStackAcres(token, day(GROW_DAYS)), "corn");
+    expect(morning.state).toBe("ready");
+    expect(morning.progress).toBe(1);
+
+    // And it yields. The seven manual waterings earned the capped +2 care bonus.
+    const before = await balance(token);
+    const paid = await collectOne(token, unitId, day(GROW_DAYS));
+    expect(paid.harvest.tally).toEqual([
+      { item: STACKACRES_YIELDS.corn.item, quantity: STACKACRES_YIELDS.corn.quantity + 2 },
+    ]);
+    expect(await balance(token)).toBe(before);
+    expect(await getStackAcresUnit(id, unitId)).toBeNull();
+  });
+
+  it("costs a missed day a day of growth, and nothing more", async () => {
+    const { token } = await funded();
+    const unitId = await sowCorn(token);
+    await waterDays(token, unitId, 0, 2);
+    // Day 3 is skipped. The next morning it is dry and has three days.
+    const skipped = unitOf(await readStackAcres(token, day(4)), "corn");
+    expect(skipped.state).toBe("dry");
+    expect(skipped.daysGrown).toBe(3);
+
+    await waterDays(token, unitId, 4, 7);
+    expect(unitOf(await readStackAcres(token, day(7)), "corn").state).toBe("working");
+    expect(unitOf(await readStackAcres(token, day(8)), "corn").state).toBe("ready");
+  });
+
+  it("dries the soil again every morning", async () => {
+    const { token } = await funded();
+    const unitId = await sowCorn(token);
+    const wet = unitOf(await waterStackAcres(token, unitId, day(0)), "corn");
+    expect(wet.isWatered).toBe(true);
+    expect(unitOf(await readStackAcres(token, day(0, 14 * 60_000)), "corn").isWatered).toBe(true);
+    expect(unitOf(await readStackAcres(token, day(1)), "corn").state).toBe("dry");
+  });
+
+  it("writes nothing when the ground is still wet, so the day cannot be watered twice for free", async () => {
+    const { token, id } = await funded();
+    const unitId = await sowCorn(token);
+    await waterStackAcres(token, unitId, day(0));
+    const before = await getStackAcresUnit(id, unitId);
+
+    // A no-op rather than a refusal: a phone whose clock runs fast paints the Water button itself, and
+    // erroring on it is unactionable. Nothing moves: same watering date, same days, no version bump.
+    await expect(waterStackAcres(token, unitId, day(0, 60_000))).resolves.toBeDefined();
+    const after = await getStackAcresUnit(id, unitId);
+    expect(after?.wateredDay).toBe(before?.wateredDay);
+    expect(after?.lastWateredAt).toBe(before?.lastWateredAt);
+    expect(after?.version).toBe(before?.version);
+  });
+
+  it("spends nothing at the till to water", async () => {
     const { token, id } = await funded();
     const startingGold = await balance(token);
-    const view = await stackacresSprout(token);
+    const unitId = await sowCorn(token);
     const spentOnSeed = startingGold - (await balance(token));
-
-    const unitId = unitOf(view, "corn").id;
-    const before = await getStackAcresUnit(id, unitId);
-    const wateredAt = new Date(dryAt.getTime() + 60_000);
-    await waterStackAcres(token, unitId, wateredAt);
-
-    const after = await getStackAcresUnit(id, unitId);
-    const parched = wateredAt.getTime() - (T0.getTime() + THIRST);
-    expect(Date.parse(after?.readyAt ?? "")).toBe(Date.parse(before?.readyAt ?? "") + parched);
-    expect(after?.lastWateredAt).toBe(wateredAt.toISOString());
-    // A crop's seed cost is paid at Ray's shop now, not at stocking (see the
-    // 2026-09-07 seed inventory pass) -- stocking spends a seed off the
-    // shelf, and watering is still free either way, so nothing here should
-    // touch the purse at all.
+    await waterStackAcres(token, unitId, day(0));
+    // A crop's seed cost is paid at Ray's shop, not at stocking, and watering is free either way.
     expect(spentOnSeed).toBe(0);
     expect(await balance(token)).toBe(startingGold);
     expect(await readStackAcresFeed(id)).toBe(0);
   });
 
-  it("lets the field finish once watered, on the pushed-out clock", async () => {
-    const { token, id } = await funded();
-    const view = await stackacresSprout(token);
-    const unitId = unitOf(view, "corn").id;
+  it("still harvests a crop that ripened, however long it stands dry afterwards", async () => {
+    const { token } = await funded();
+    const unitId = await sowCorn(token);
+    await waterDays(token, unitId, 0, GROW_DAYS - 1);
 
-    const wateredAt = new Date(dryAt.getTime() + 60_000);
-    const resumed = await waterStackAcres(token, unitId, wateredAt);
-    expect(unitOf(resumed, "corn").state).toBe("working");
-    expect(unitOf(resumed, "corn").isWatered).toBe(true);
-
-    // Ready at its own pushed-out clock -- the time the field stood dry was
-    // ADDED to the cycle, not credited to it. Each later drought is watered
-    // right as it lands, so none of them moves that clock again.
-    const readyAt = await waterUntilRipe(token, id, unitId, wateredAt);
-    expect(readyAt).toBe(Date.parse(unitOf(resumed, "corn").readyAt));
-    const done = await readStackAcres(token, new Date(readyAt));
-    expect(unitOf(done, "corn").state).toBe("ready");
-  });
-
-  it("preserves the time REMAINING across a drought, which is what freezing means", async () => {
-    const { token, id } = await funded();
-    const view = await stackacresSprout(token);
-    const unitId = unitOf(view, "corn").id;
-
-    // What was left to do at the moment the ground dried...
-    const before = await getStackAcresUnit(id, unitId);
-    const leftWhenItDried = Date.parse(before?.readyAt ?? "") - (T0.getTime() + THIRST);
-
-    // ...must still be what is left the instant it is watered, however long
-    // it stood there. The progress FRACTION drifts up (startedAt never moves,
-    // so the denominator grows) -- the remaining time is the real guarantee.
-    const wateredAt = new Date(T0.getTime() + THIRST + 42 * 60 * 1000);
-    await waterStackAcres(token, unitId, wateredAt);
-    const after = await getStackAcresUnit(id, unitId);
-    expect(Date.parse(after?.readyAt ?? "") - wateredAt.getTime()).toBe(leftWhenItDried);
-  });
-
-  it("writes nothing when the ground is still wet, so the thirst clock cannot be reset for free", async () => {
-    const { token, id } = await funded();
-    const view = await stackacresSprout(token);
-    const unitId = unitOf(view, "corn").id;
-    const before = await getStackAcresUnit(id, unitId);
-
-    // A no-op rather than a refusal -- a phone whose clock runs fast paints
-    // the Water button itself, and erroring on it is unactionable. What has to
-    // hold is that nothing MOVED: same watering date, same ready_at, and no
-    // version bump, so there is no free top-up to farm.
-    const stillWet = new Date(T0.getTime() + THIRST - 1000);
-    await expect(waterStackAcres(token, unitId, stillWet)).resolves.toBeDefined();
-
-    const after = await getStackAcresUnit(id, unitId);
-    expect(after?.lastWateredAt).toBe(T0.toISOString());
-    expect(after?.readyAt).toBe(before?.readyAt);
-    expect(after?.version).toBe(before?.version);
-  });
-
-  it("still harvests a crop that ripened before its ground dried", async () => {
-    const { token, id } = await funded();
-    const view = await stackacresSprout(token);
-    const unitId = unitOf(view, "corn").id;
-
-    // Water through each drought, so the crop finishes at its own clock and
-    // the ground only gives out after that last drink runs dry.
-    const readyAt = await waterUntilRipe(token, id, unitId, T0);
-
-    // Long after both the finish line and the next drought.
-    const muchLater = new Date(readyAt + 12 * 60 * 60 * 1000);
-    const late = await readStackAcres(token, muchLater);
-    expect(unitOf(late, "corn").state).toBe("ready");
-
-    // And it actually yields -- a drought after the harvest was made takes
-    // nothing away from it. The two manual watering touches earned the
-    // capped +2 care bonus for this cycle.
-    const before = await balance(token);
+    const muchLater = day(GROW_DAYS + 40);
+    expect(unitOf(await readStackAcres(token, muchLater), "corn").state).toBe("ready");
     const paid = await collectOne(token, unitId, muchLater);
-    expect(paid.harvest.tally).toEqual([
-      { item: STACKACRES_YIELDS.corn.item, quantity: STACKACRES_YIELDS.corn.quantity + 2 },
-    ]);
-    expect(paid.inventory.corn).toBe(STACKACRES_YIELDS.corn.quantity + 2);
-    expect(await balance(token)).toBe(before);
+    expect(paid.harvest.tally[0]?.item).toBe(STACKACRES_YIELDS.corn.item);
   });
 
-  it("restarts a bought crop as seed, and its first water starts a fresh cycle", async () => {
+  it("restarts a bought crop as seed, and it needs its full days again", async () => {
     const { token, id } = await funded();
     await createStackAcresMachine(id, "mill"); // Opens corn (seed-unlocks.ts).
     await buyStackAcresStock(token, { stock: "corn" }, T0);
     const unitId = unitOf(await readStackAcres(token, T0), "corn").id;
 
-    // First water at T0, then through every drought so it actually reaches
-    // the finish line.
-    await waterStackAcres(token, unitId, T0);
-    await waterUntilRipe(token, id, unitId, T0);
-
-    // Collected a full day after it ripened -- the realistic case for a
-    // permanent unit, which sits ready until someone comes back for it.
-    const collectedAt = new Date(T0.getTime() + 24 * 60 * 60 * 1000);
+    await waterDays(token, unitId, 0, GROW_DAYS - 1);
+    // Collected well after it ripened, the realistic case for a permanent unit.
+    const collectedAt = day(GROW_DAYS + 3);
     await collectOne(token, unitId, collectedAt);
 
-    // Back in as seed waiting for water...
+    // Back in as seed waiting for water.
     const restarted = await getStackAcresUnit(id, unitId);
     expect(restarted?.lastWateredAt).toBeNull();
+    expect(restarted?.daysGrown).toBe(0);
+    expect(restarted?.wateredDay).toBeNull();
     const fresh = unitOf(await readStackAcres(token, collectedAt), "corn");
     expect(fresh.state).toBe("dry");
     expect(fresh.progress).toBe(0);
 
-    // ...and watering it however much later starts a full cycle from then,
-    // never charging the time it sat ripe or sat as seed.
-    const wateredAt = new Date(collectedAt.getTime() + 2 * 60 * 60 * 1000);
-    await waterStackAcres(token, unitId, wateredAt);
-    const growing = await getStackAcresUnit(id, unitId);
-    expect(growing?.startedAt).toBe(wateredAt.toISOString());
-    expect(Date.parse(growing?.readyAt ?? "")).toBe(wateredAt.getTime() + CROP.durationMs);
+    // A full set of days again, counted from when it is watered.
+    await waterDays(token, unitId, GROW_DAYS + 3, GROW_DAYS + 3 + GROW_DAYS - 1);
+    expect(unitOf(await readStackAcres(token, day(GROW_DAYS + 3 + GROW_DAYS - 1)), "corn").state).toBe("working");
+    expect(unitOf(await readStackAcres(token, day(GROW_DAYS + 3 + GROW_DAYS)), "corn").state).toBe("ready");
   });
 
-  it("sows seed that waits for water, then grows on a cycle started by its first water", async () => {
+  it("sows seed that waits for water, and only the days after it is watered count", async () => {
     const { token, id } = await funded();
-    const view = await stockStackAcres(token, { stock: "corn" }, T0);
-    const unitId = unitOf(view, "corn").id;
+    const unitId = await sowCorn(token);
 
-    // An hour on, still seed: nothing grew while it sat unwatered.
-    const anHourOn = new Date(T0.getTime() + 60 * 60 * 1000);
-    const waiting = unitOf(await readStackAcres(token, anHourOn), "corn");
+    // A week on, still seed: nothing grew while it sat unwatered.
+    const waiting = unitOf(await readStackAcres(token, day(7)), "corn");
     expect(waiting.state).toBe("dry");
+    expect(waiting.seed).toBe(true);
     expect(waiting.progress).toBe(0);
 
-    const watered = unitOf(await waterStackAcres(token, unitId, anHourOn), "corn");
+    const watered = unitOf(await waterStackAcres(token, unitId, day(7)), "corn");
     expect(watered.state).toBe("working");
     expect(watered.progress).toBe(0);
     const row = await getStackAcresUnit(id, unitId);
-    expect(row?.startedAt).toBe(anHourOn.toISOString());
-    expect(Date.parse(row?.readyAt ?? "")).toBe(anHourOn.getTime() + CROP.durationMs);
+    expect(row?.daysGrown).toBe(0);
+    expect(row?.wateredDay).toBe(row?.settledDay);
   });
 
   it("refuses to water livestock, which has no soil", async () => {
@@ -1345,7 +1305,7 @@ describe("thirst", () => {
     const { token, id } = await funded();
     const view = await stockStackAcres(token, { stock: "corn" }, T0);
     const unitId = unitOf(view, "corn").id;
-    await waterStackAcres(token, unitId, new Date(dryAt.getTime() + 6 * 60 * 60 * 1000));
+    await waterStackAcres(token, unitId, new Date(T0.getTime() + 6 * 60 * 60 * 1000));
     const after = await getStackAcresUnit(id, unitId);
     expect(after?.yieldQuantity).toBe(STACKACRES_YIELDS.corn.quantity);
     expect(after?.careBonus).toBe(1);
@@ -1356,8 +1316,11 @@ describe("thirst", () => {
     const seedsBefore = (await readStackAcresSeedStock(id)).corn ?? 0;
     const sown = await stockStackAcres(token, { stock: "corn" }, T0);
     const unitId = unitOf(sown, "corn").id;
-    await waterStackAcres(token, unitId, T0);
-    const readyAt = new Date(await waterUntilRipe(token, id, unitId, T0));
+    const growDays = STACKACRES_CATALOGUE.corn.growDays ?? 0;
+    for (let d = 0; d < growDays; d += 1) {
+      await waterStackAcres(token, unitId, new Date(T0.getTime() + d * STACKACRES_DAY_MS + 1000));
+    }
+    const readyAt = new Date(T0.getTime() + growDays * STACKACRES_DAY_MS);
 
     const replanted = await replantStackAcres(token, unitId, new Date(readyAt.getTime() + 1000));
     expect(replanted.replanted).toBe(true);
@@ -1377,7 +1340,7 @@ describe("thirst", () => {
     const view = await readStackAcres(token, T0);
     const unitId = unitOf(view, "corn").id;
 
-    await waterStackAcres(token, unitId, new Date(dryAt.getTime() + 60_000));
+    await waterStackAcres(token, unitId, new Date(T0.getTime() + 60_000));
     expect(await balance(token)).toBe(goldAfterBuying);
     expect((await getStackAcresUnit(id, unitId))?.permanent).toBe(true);
   });
@@ -4801,6 +4764,8 @@ describe("Chapter 4a: feed crops and the first automation", () => {
 });
 
 describe("beans feed the soil", () => {
+  const BEAN_DAYS = STACKACRES_CATALOGUE.green_bean.growDays ?? 1;
+
   async function readyBeanOnFirstBed(id: string) {
     const [bed] = await listStackAcresSoilTiles(id);
     const unit = await createStackAcresUnit(id, {
@@ -4813,6 +4778,7 @@ describe("beans feed the soil", () => {
       lastWateredAt: T0,
       permanent: false,
       soilSlot: bed.order,
+      crop: { ...sownCrop(BEAN_DAYS, growDayAt(T0.getTime(), 0)), daysGrown: BEAN_DAYS },
     });
     return { bed, unit };
   }
@@ -4835,9 +4801,7 @@ describe("beans feed the soil", () => {
     const view = await stockStackAcres(token, { stock: "corn", tile: { tx: bed.tx, ty: bed.ty } }, T0);
     const corn = unitOf(view, "corn");
     expect(corn.soilSlot).toBe(bed.order);
-    expect(Date.parse(corn.readyAt) - T0.getTime()).toBe(
-      Math.round(STACKACRES_CATALOGUE.corn.durationMs * 0.75),
-    );
+    expect(corn.growDays).toBe(Math.round((STACKACRES_CATALOGUE.corn.growDays ?? 0) * 0.75));
     expect((await bedAt(id, bed.order))?.enriched).toBe(false);
   });
 
@@ -4856,9 +4820,7 @@ describe("beans feed the soil", () => {
     await stockStackAcres(token, { stock: "corn", tile: { tx: tile.tx, ty: tile.ty } }, T0);
     expect((await bedAt(id, tile.order))?.enriched).toBe(false);
     const view = await stockStackAcres(token, { stock: "carrot" }, T0);
-    expect(Date.parse(unitOf(view, "carrot").readyAt) - T0.getTime()).toBe(
-      STACKACRES_CATALOGUE.carrot.durationMs,
-    );
+    expect(unitOf(view, "carrot").growDays).toBe(STACKACRES_CATALOGUE.carrot.growDays);
   });
 });
 
@@ -5534,7 +5496,7 @@ describe("skills", () => {
     const { token, id } = await funded();
     const view = await stockStackAcres(token, { stock: "carrot" }, T0);
     const unitId = unitOf(view, "carrot").id;
-    const dryAt = new Date(T0.getTime() + (SPROUT.thirstMs ?? 0) + 1000);
+    const dryAt = new Date(T0.getTime() + 1000);
     await waterStackAcres(token, unitId, dryAt);
     expect(await xpOf(id, "farming")).toBe(SKILL_XP.water);
     expect(await xpOf(id, "husbandry")).toBe(0);

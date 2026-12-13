@@ -10,13 +10,19 @@ import {
   optimisticallyRestartedUnit,
   optimisticallyStockedUnit,
   optimisticallyWateredUnit,
-  seedClockOnFirstWater,
-  thirstyAtFor,
+  isUnwateredSeedRow,
   toStackAcresUnitSnapshots,
+  withLocalClockUnit,
   type StackAcresUnitRow,
 } from "./units";
 
 const NOW = new Date("2026-09-04T00:00:00.000Z");
+/** The farm's growing day at NOW. Crops are aged against this, animals against NOW. */
+const DAY = 100;
+
+const snaps = (rows: readonly StackAcresUnitRow[], now: Date = NOW, ...rest: [ReadonlySet<string>?, number?]) =>
+  toStackAcresUnitSnapshots(rows, now, DAY, ...rest);
+const isReady = (r: StackAcresUnitRow, now: Date = NOW, day = DAY) => isStackAcresUnitReady(r, now, day);
 
 /**
  * `lastFedAt` defaults to NOW (freshly fed), not some time in the past. The
@@ -72,12 +78,12 @@ describe("isStackAcresUnitHungry / isStackAcresUnitReady", () => {
   it("a fresh working animal is neither hungry nor ready", () => {
     const r = row();
     expect(isStackAcresUnitHungry(r, NOW)).toBe(false);
-    expect(isStackAcresUnitReady(r, NOW)).toBe(false);
+    expect(isReady(r, NOW)).toBe(false);
   });
 
   it("a ready working unit reports ready", () => {
     const r = row({ readyAt: new Date(NOW.getTime() - 1000).toISOString() });
-    expect(isStackAcresUnitReady(r, NOW)).toBe(true);
+    expect(isReady(r, NOW)).toBe(true);
   });
 
   it("a hungry animal is never ready, even past its own readyAt", () => {
@@ -87,7 +93,7 @@ describe("isStackAcresUnitHungry / isStackAcresUnitReady", () => {
       readyAt: new Date(NOW.getTime() - 1000).toISOString(),
     });
     expect(isStackAcresUnitHungry(r, NOW)).toBe(true);
-    expect(isStackAcresUnitReady(r, NOW)).toBe(false);
+    expect(isReady(r, NOW)).toBe(false);
   });
 
   it("crops never go hungry regardless of lastFedAt", () => {
@@ -97,26 +103,32 @@ describe("isStackAcresUnitHungry / isStackAcresUnitReady", () => {
       stock: "carrot",
       lastFedAt: null,
       lastWateredAt: NOW.toISOString(),
-      readyAt: new Date(NOW.getTime() - 1000).toISOString(),
+      growDays: 2,
+      daysGrown: 2,
+      settledDay: DAY,
+      wateredDay: DAY,
     });
     expect(isStackAcresUnitHungry(r, NOW)).toBe(false);
-    expect(isStackAcresUnitReady(r, NOW)).toBe(true);
+    expect(isReady(r, NOW)).toBe(true);
   });
 
-  it("potatoes tolerate a longer dry window but still stop growing when neglected", () => {
+  it("potatoes still need their days of growth before they are ready", () => {
     const r = row({
       stock: "potato",
       lastFedAt: null,
       lastWateredAt: NOW.toISOString(),
-      readyAt: new Date(NOW.getTime() + 60 * 1000).toISOString(),
+      growDays: 3,
+      daysGrown: 1,
+      settledDay: DAY,
+      wateredDay: DAY,
     });
-    expect(isStackAcresUnitReady(r, NOW)).toBe(false);
+    expect(isReady(r, NOW)).toBe(false);
   });
 
   it("a mucked row is never hungry or ready", () => {
     const r = row({ status: "mucked", muckFee: 22 });
     expect(isStackAcresUnitHungry(r, NOW)).toBe(false);
-    expect(isStackAcresUnitReady(r, NOW)).toBe(false);
+    expect(isReady(r, NOW)).toBe(false);
   });
 });
 
@@ -145,7 +157,7 @@ describe("effectiveStackAcresCycle", () => {
     });
     // The voided cycle pays nothing and the fresh one has not finished: not
     // ready, and not hungry either -- it was just "fed" at the spoil moment.
-    expect(isStackAcresUnitReady(r, at)).toBe(false);
+    expect(isReady(r, at)).toBe(false);
     expect(isStackAcresUnitHungry(r, at)).toBe(false);
   });
 
@@ -174,12 +186,12 @@ describe("effectiveStackAcresCycle", () => {
     });
     // 5 minutes into the fresh cycle: not yet hungry (8m window), not ready.
     expect(isStackAcresUnitHungry(r, at)).toBe(false);
-    expect(isStackAcresUnitReady(r, at)).toBe(false);
+    expect(isReady(r, at)).toBe(false);
 
     // toStackAcresUnitSnapshots displays the same fast-forwarded clock, so a
     // long-neglected hen reads as freshly working rather than eternally
     // frozen hungry.
-    const [snap] = toStackAcresUnitSnapshots([r], at);
+    const [snap] = snaps([r], at);
     expect(snap.state).toBe("working");
     expect(snap.startedAt).toBe(new Date(effectiveStartMs).toISOString());
     expect(snap.readyAt).toBe(new Date(effectiveStartMs + DURATION).toISOString());
@@ -206,20 +218,20 @@ describe("effectiveStackAcresCycle", () => {
     // Same before/after result as the raw helpers give today: frozen hungry
     // forever, never fast-forwarded, never silently paid.
     expect(isStackAcresUnitHungry(cattle, farFuture)).toBe(true);
-    expect(isStackAcresUnitReady(cattle, farFuture)).toBe(false);
+    expect(isStackAcresUnitReady(cattle, farFuture, 0)).toBe(false);
   });
 });
 
 describe("toStackAcresUnitSnapshots", () => {
   it("maps a mucked row with no progress and its fee", () => {
-    const [snap] = toStackAcresUnitSnapshots([row({ status: "mucked", muckFee: 22 })], NOW);
+    const [snap] = snaps([row({ status: "mucked", muckFee: 22 })], NOW);
     expect(snap.state).toBe("mucked");
     expect(snap.progress).toBeNull();
     expect(snap.muckFee).toBe(22);
   });
 
   it("maps a ready row with progress 1 and no fee", () => {
-    const [snap] = toStackAcresUnitSnapshots(
+    const [snap] = snaps(
       [row({ readyAt: new Date(NOW.getTime() - 1000).toISOString() })],
       NOW,
     );
@@ -229,7 +241,7 @@ describe("toStackAcresUnitSnapshots", () => {
   });
 
   it("maps a hungry row as hungry, not working or ready", () => {
-    const [snap] = toStackAcresUnitSnapshots(
+    const [snap] = snaps(
       [
         row({
           stock: "cattle",
@@ -243,102 +255,96 @@ describe("toStackAcresUnitSnapshots", () => {
   });
 
   it("carries permanent through untouched", () => {
-    const [snap] = toStackAcresUnitSnapshots([row({ permanent: true })], NOW);
+    const [snap] = snaps([row({ permanent: true })], NOW);
     expect(snap.permanent).toBe(true);
   });
 
   it("preserves row order and count", () => {
     const rows = [row({ id: "a" }), row({ id: "b" }), row({ id: "c", status: "mucked", muckFee: 1 })];
-    const snaps = toStackAcresUnitSnapshots(rows, NOW);
-    expect(snaps.map((s) => s.id)).toEqual(["a", "b", "c"]);
+    const out = snaps(rows, NOW);
+    expect(out.map((s) => s.id)).toEqual(["a", "b", "c"]);
   });
 });
 
 /* ------------------------------------------------------------------ */
-/* Soil watering                                                       */
+/* Soil watering, in growing days                                      */
 /* ------------------------------------------------------------------ */
 
-// Tier 2, not tier 1: these tests exercise the established thirst-freeze
-// mechanic with a longer-running crop. Starter crops now also have reachable
-// watering windows, but tomato keeps this suite independent of starter-role
-// balance changes.
+// Tier 2: six growing days, thirsty. A crop gains a day at each turnover only if it was watered
+// during the day that ended, and its soil dries again every morning (./crop-days.ts).
 const THIRSTY_CROP = STACKACRES_CATALOGUE.tomato;
-const THIRST = THIRSTY_CROP.thirstMs ?? 0;
+const GROW_DAYS = THIRSTY_CROP.growDays ?? 0;
 
-/** A crop sown `agoMs` before NOW and watered at sowing, unless
- *  `lastWateredAt` says otherwise. Its whole cycle fits inside the window
- *  these tests move NOW around in. */
-function crop(agoMs: number, overrides: Partial<StackAcresUnitRow> = {}): StackAcresUnitRow {
-  const sown = NOW.getTime() - agoMs;
+/** A tomato sown on growing day DAY - `sownDaysAgo`, with `daysGrown` settled on `settledDay`
+ *  (default: today) and last watered on `wateredDay` (default: never). */
+function crop(overrides: Partial<StackAcresUnitRow> = {}): StackAcresUnitRow {
   return row({
     stock: "tomato",
     stake: THIRSTY_CROP.seedCost,
     yieldQuantity: 3,
-    startedAt: new Date(sown).toISOString(),
-    readyAt: new Date(sown + THIRSTY_CROP.durationMs).toISOString(),
     lastFedAt: null,
-    lastWateredAt: new Date(sown).toISOString(),
+    growDays: GROW_DAYS,
+    daysGrown: 0,
+    settledDay: DAY,
+    wateredDay: null,
     ...overrides,
   });
 }
 
-describe("thirstyAtFor", () => {
-  it("dates a crop's next drink from its last watering", () => {
-    const sown = NOW.getTime() - 60_000;
-    const at = thirstyAtFor(crop(60_000));
-    expect(Date.parse(at ?? "")).toBe(sown + THIRST);
-  });
+/** A crop watered today, so its soil is wet. */
+const watered = (overrides: Partial<StackAcresUnitRow> = {}) =>
+  crop({ lastWateredAt: NOW.toISOString(), wateredDay: DAY, ...overrides });
 
-  it("counts seed that was never watered as dry from the moment it was sown", () => {
-    const sown = NOW.getTime() - 60_000;
-    expect(Date.parse(thirstyAtFor(crop(60_000, { lastWateredAt: null })) ?? "")).toBe(sown);
-  });
-
-  it("has no answer for livestock, which is tended by feeding instead", () => {
-    expect(thirstyAtFor(row({ stock: "cattle" }))).toBeNull();
-    expect(thirstyAtFor(row({ stock: "hen" }))).toBeNull();
+describe("catalogue growing days", () => {
+  it("gives every crop between 1 and 8 days, and a livestock no days at all", () => {
+    for (const [stock, def] of Object.entries(STACKACRES_CATALOGUE)) {
+      if (def.growDays === null) continue;
+      expect(def.growDays, stock).toBeGreaterThanOrEqual(1);
+      expect(def.growDays, stock).toBeLessThanOrEqual(8);
+    }
+    expect(STACKACRES_CATALOGUE.hen.growDays).toBeNull();
+    expect(STACKACRES_CATALOGUE.cattle.growDays).toBeNull();
   });
 });
 
 describe("sown seed", () => {
-  const seed = () => toStackAcresUnitSnapshots([crop(60_000, { lastWateredAt: null })], NOW)[0];
+  const seed = () => snaps([crop()])[0];
 
   it("is flagged seed only while it waits for its first water", () => {
     expect(seed().seed).toBe(true);
-    // Dried mid-cycle: dry, but it was watered and has grown.
-    expect(toStackAcresUnitSnapshots([crop(THIRST + 1000)], NOW)[0].seed).toBe(false);
-    expect(toStackAcresUnitSnapshots([row()], NOW)[0].seed).toBe(false);
-  });
-
-  it("refuses to start a clock it cannot read", () => {
-    expect(() => seedClockOnFirstWater(crop(60_000, { readyAt: "not a date" }), NOW.getTime())).toThrow();
-  });
-
-  it("starts the clock at the first water with the cycle it was sown with", () => {
-    const at = NOW.getTime() + 5_000;
-    const clock = seedClockOnFirstWater(crop(60_000, { lastWateredAt: null }), at);
-    expect(clock.startedAt.getTime()).toBe(at);
-    expect(clock.readyAt.getTime() - at).toBe(THIRSTY_CROP.durationMs);
+    expect(isUnwateredSeedRow(crop())).toBe(true);
+    // Watered once, then the day turned: dry again, but it is no longer seed.
+    const grown = crop({ lastWateredAt: NOW.toISOString(), daysGrown: 1, wateredDay: DAY - 1, settledDay: DAY - 1 });
+    expect(snaps([grown])[0].seed).toBe(false);
+    expect(snaps([row()])[0].seed).toBe(false);
   });
 
   it("predicts a sown crop as seed and an animal as working", () => {
-    const base = { id: "n", permanent: false, inGreenhouse: false, nowMs: NOW.getTime() };
+    const base = { id: "n", permanent: false, inGreenhouse: false, nowMs: NOW.getTime(), day: DAY };
     const cropUnit = optimisticallyStockedUnit({ ...base, stock: "tomato" });
     expect(cropUnit.seed).toBe(true);
     expect(cropUnit.state).toBe("dry");
     expect(cropUnit.isWatered).toBe(false);
+    expect(cropUnit.growDays).toBe(GROW_DAYS);
     const hen = optimisticallyStockedUnit({ ...base, stock: "hen" });
     expect(hen.state).toBe("working");
-    expect(hen.thirstyAt).toBeNull();
+    expect(hen.growDays).toBeUndefined();
   });
 
-  it("predicts watering a seed as a fresh cycle starting now", () => {
-    const at = NOW.getTime() + 30_000;
-    const watered = optimisticallyWateredUnit(seed(), at);
-    expect(watered.state).toBe("working");
-    expect(watered.progress).toBe(0);
-    expect(Date.parse(watered.startedAt)).toBe(at);
-    expect(Date.parse(watered.readyAt) - at).toBe(THIRSTY_CROP.durationMs);
+  it("predicts a Greenhouse crop and an enriched bed as shorter, never below a day", () => {
+    const base = { id: "n", permanent: false, nowMs: NOW.getTime(), day: DAY };
+    expect(optimisticallyStockedUnit({ ...base, stock: "tomato", inGreenhouse: true }).growDays).toBe(4);
+    expect(optimisticallyStockedUnit({ ...base, stock: "tomato", inGreenhouse: false, enriched: true }).growDays).toBe(5);
+    expect(optimisticallyStockedUnit({ ...base, stock: "radish", inGreenhouse: true, enriched: true }).growDays).toBe(1);
+  });
+
+  it("predicts watering a seed as wet today, with no growth until the turnover", () => {
+    const wet = optimisticallyWateredUnit(seed(), NOW.getTime(), DAY);
+    expect(wet.state).toBe("working");
+    expect(wet.isWatered).toBe(true);
+    expect(wet.seed).toBe(false);
+    expect(wet.wateredDay).toBe(DAY);
+    expect(wet.daysGrown).toBe(0);
   });
 
   it("predicts a bought crop restarting as seed", () => {
@@ -348,154 +354,136 @@ describe("sown seed", () => {
       permanent: true,
       inGreenhouse: false,
       nowMs: NOW.getTime(),
+      day: DAY,
     });
     const restarted = optimisticallyRestartedUnit(
-      { ...stocked, state: "ready", progress: 1, isWatered: true },
+      { ...stocked, state: "ready", progress: 1, isWatered: true, daysGrown: GROW_DAYS },
       NOW.getTime() + 1000,
+      DAY + GROW_DAYS,
     );
     expect(restarted.seed).toBe(true);
+    expect(restarted.daysGrown).toBe(0);
+    expect(restarted.settledDay).toBe(DAY + GROW_DAYS);
   });
 
-  it("predicts a bought crop on a piped bed restarting watered", () => {
+  it("predicts a bought crop on a sprinkled bed restarting watered", () => {
     const stocked = optimisticallyStockedUnit({
       id: "n",
       stock: "tomato",
       permanent: true,
       inGreenhouse: false,
       nowMs: NOW.getTime(),
+      day: DAY,
     });
     const restarted = optimisticallyRestartedUnit(
-      { ...stocked, state: "ready", progress: 1, isWatered: true, thirstyAt: null, seed: false },
+      { ...stocked, state: "ready", progress: 1, isWatered: true, seed: false, selfWatering: true },
       NOW.getTime() + 1000,
+      DAY,
     );
     expect(restarted.seed).toBe(false);
     expect(restarted.state).toBe("working");
-    expect(restarted.thirstyAt).toBeNull();
   });
 
-  it("tells the browser a piped crop never dries", () => {
-    const piped = toStackAcresUnitSnapshots([crop(60_000, { id: "p" })], NOW, new Set(["p"]))[0];
-    expect(piped.thirstyAt).toBeNull();
+  it("tells the browser a sprinkled crop never dries", () => {
+    const sprinkled = snaps([crop({ id: "p" })], NOW, new Set(["p"]))[0];
+    expect(sprinkled.selfWatering).toBe(true);
+    expect(sprinkled.state).toBe("working");
+    expect(sprinkled.thirstyAt).toBeNull();
   });
 });
 
 describe("isStackAcresUnitDry", () => {
-  it("is dry once past the watering window and not before", () => {
-    expect(isStackAcresUnitDry(crop(THIRST - 1000), NOW)).toBe(false);
-    expect(isStackAcresUnitDry(crop(THIRST + 1000), NOW)).toBe(true);
+  it("is wet on the day it was watered and dry on the next", () => {
+    expect(isStackAcresUnitDry(watered(), DAY)).toBe(false);
+    expect(isStackAcresUnitDry(watered({ settledDay: DAY - 1, wateredDay: DAY - 1 }), DAY)).toBe(true);
   });
 
-  it("is never true for livestock, however long ago it was stocked", () => {
-    expect(isStackAcresUnitDry(row({ stock: "cattle", startedAt: new Date(0).toISOString() }), NOW)).toBe(
-      false,
-    );
+  it("is dry on a crop nobody has watered", () => {
+    expect(isStackAcresUnitDry(crop(), DAY)).toBe(true);
+  });
+
+  it("is never true for livestock, wheat or a sprinkled bed", () => {
+    expect(isStackAcresUnitDry(row({ stock: "cattle" }), DAY)).toBe(false);
+    expect(isStackAcresUnitDry(crop({ stock: "wheat", growDays: 4 }), DAY)).toBe(false);
+    expect(isStackAcresUnitDry(crop(), DAY, true)).toBe(false);
   });
 
   it("is never true for a mucked row, which has stopped anyway", () => {
-    expect(isStackAcresUnitDry(crop(THIRST * 10, { status: "mucked", muckFee: 16 }), NOW)).toBe(false);
+    expect(isStackAcresUnitDry(crop({ status: "mucked", muckFee: 16 }), DAY)).toBe(false);
+  });
+
+  it("is never true once the crop has finished growing", () => {
+    expect(isStackAcresUnitDry(crop({ daysGrown: GROW_DAYS }), DAY + 5)).toBe(false);
   });
 });
 
-describe("a crop that beat the drought to its own finish line", () => {
-  // Sown two cycles ago, so it ripened one cycle ago. Watered late enough in
-  // that cycle that the ground only dries half a thirst window after it
-  // ripens, which is still well before NOW.
-  const CYCLE = THIRSTY_CROP.durationMs;
-  const lateWatered = () =>
-    crop(0, {
-      startedAt: new Date(NOW.getTime() - 2 * CYCLE).toISOString(),
-      readyAt: new Date(NOW.getTime() - CYCLE).toISOString(),
-      lastWateredAt: new Date(NOW.getTime() - CYCLE - THIRST / 2).toISOString(),
-    });
-
-  it("is never dry, however long the ground has been dry since", () => {
-    const row = lateWatered();
-    // The ground dried well before now...
-    expect(Date.parse(thirstyAtFor(row) ?? "")).toBeLessThan(NOW.getTime());
-    // ...but the crop was already finished when it did.
-    expect(isStackAcresUnitDry(row, NOW)).toBe(false);
-    expect(isStackAcresUnitDry(row, new Date(NOW.getTime() + 30 * 24 * 60 * 60 * 1000))).toBe(false);
+describe("growth at the morning turnover", () => {
+  it("gains a day overnight when watered, and not otherwise", () => {
+    const wetToday = watered({ daysGrown: 1 });
+    const next = snaps([wetToday], NOW)[0];
+    expect(next.state).toBe("working");
+    // Tomorrow morning, the browser's own day.
+    const tomorrow = withLocalClockUnit(next, NOW.getTime(), DAY + 1);
+    expect(tomorrow.daysGrown).toBe(2);
+    expect(tomorrow.state).toBe("dry");
+    expect(tomorrow.isWatered).toBe(false);
+    // A dry day in between: nothing more gained.
+    const dayAfter = withLocalClockUnit(tomorrow, NOW.getTime(), DAY + 2);
+    expect(dayAfter.daysGrown).toBe(2);
+    expect(dayAfter.state).toBe("dry");
   });
 
-  it("stays collectable, so a drought cannot un-ripen finished produce", () => {
-    expect(isStackAcresUnitReady(lateWatered(), NOW)).toBe(true);
-    const [snap] = toStackAcresUnitSnapshots([lateWatered()], NOW);
+  it("does not count a turnover twice when aged repeatedly", () => {
+    const [snap] = snaps([watered()]);
+    const once = withLocalClockUnit(snap, NOW.getTime(), DAY + 1);
+    const again = withLocalClockUnit(once, NOW.getTime() + 1000, DAY + 1);
+    expect(again.daysGrown).toBe(once.daysGrown);
+  });
+
+  it("a crop watered every day is ripe after its growing days", () => {
+    let unit = snaps([watered()])[0];
+    for (let d = 1; d <= GROW_DAYS; d += 1) {
+      unit = optimisticallyWateredUnit(withLocalClockUnit(unit, NOW.getTime(), DAY + d), NOW.getTime(), DAY + d);
+    }
+    expect(withLocalClockUnit(unit, NOW.getTime(), DAY + GROW_DAYS + 1).state).toBe("ready");
+  });
+
+  it("a crop that needs no water grows every day regardless", () => {
+    const wheat = crop({ stock: "wheat", growDays: 4 });
+    expect(isReady(wheat, NOW, DAY + 3)).toBe(false);
+    expect(isReady(wheat, NOW, DAY + 4)).toBe(true);
+  });
+
+  it("time away is not credited: one watered day, then it waits dry", () => {
+    const [snap] = snaps([watered()]);
+    const later = withLocalClockUnit(snap, NOW.getTime(), DAY + 20);
+    expect(later.daysGrown).toBe(1);
+    expect(later.state).toBe("dry");
+  });
+
+  it("a ripe crop stays ripe and collectable however long it waits", () => {
+    const ripe = crop({ daysGrown: GROW_DAYS, wateredDay: DAY - 3, settledDay: DAY - 3 });
+    expect(isReady(ripe, NOW, DAY + 30)).toBe(true);
+    const [snap] = snaps([ripe]);
     expect(snap.state).toBe("ready");
     expect(snap.isWatered).toBe(true);
     expect(snap.progress).toBe(1);
   });
 
-  it("still freezes the crop that ran dry BEFORE finishing", () => {
-    // Same row, but the watering is early enough that the soil gives out
-    // first -- this is the case the freeze exists for.
-    const row = crop(0, {
-      startedAt: new Date(NOW.getTime() - 2 * CYCLE).toISOString(),
-      readyAt: new Date(NOW.getTime() - CYCLE).toISOString(),
-      lastWateredAt: new Date(NOW.getTime() - 2 * CYCLE).toISOString(),
-    });
-    expect(isStackAcresUnitDry(row, NOW)).toBe(true);
-    expect(isStackAcresUnitReady(row, NOW)).toBe(false);
-  });
-});
-
-describe("growth pauses while a crop goes unwatered", () => {
-  // Sown long enough ago that the timer alone would have finished the cycle.
-  const wellPastReady = THIRSTY_CROP.durationMs + 60 * 60 * 1000;
-
-  it("refuses readiness for a dry crop however long its timer says it has run", () => {
-    const dry = crop(wellPastReady);
-    expect(Date.parse(dry.readyAt)).toBeLessThan(NOW.getTime());
-    expect(isStackAcresUnitDry(dry, NOW)).toBe(true);
-    expect(isStackAcresUnitReady(dry, NOW)).toBe(false);
+  it("a dry crop is not ready even if the calendar says it should be", () => {
+    expect(isReady(crop({ daysGrown: GROW_DAYS - 1 }), NOW, DAY + 10)).toBe(false);
   });
 
-  it("lets the same crop finish once it is watered late enough to cover the gap", () => {
-    // Watered just now, and readyAt pushed out the way waterStackAcres pushes
-    // it -- the cycle resumes rather than completing retroactively.
-    const watered = crop(wellPastReady, {
-      lastWateredAt: NOW.toISOString(),
-      readyAt: new Date(NOW.getTime() + 60_000).toISOString(),
-    });
-    expect(isStackAcresUnitDry(watered, NOW)).toBe(false);
-    expect(isStackAcresUnitReady(watered, NOW)).toBe(false);
-    expect(isStackAcresUnitReady(watered, new Date(NOW.getTime() + 120_000))).toBe(true);
-  });
-
-  it("freezes the progress bar where the soil dried instead of creeping to full", () => {
-    const dry = crop(wellPastReady);
-    const [frozen] = toStackAcresUnitSnapshots([dry], NOW);
-    // The clock stopped THIRST into a durationMs cycle, so the bar reads the
-    // fraction of the cycle that had actually been worked by then.
-    expect(frozen.state).toBe("dry");
-    expect(frozen.isWatered).toBe(false);
-    expect(frozen.progress).toBeCloseTo(THIRST / THIRSTY_CROP.durationMs, 6);
-    expect(frozen.progress).toBeLessThan(1);
-  });
-
-  it("does not move that frozen bar as more time passes", () => {
-    const dry = crop(wellPastReady);
-    const [now] = toStackAcresUnitSnapshots([dry], NOW);
-    const [muchLater] = toStackAcresUnitSnapshots(
-      [dry],
-      new Date(NOW.getTime() + 6 * 60 * 60 * 1000),
-    );
-    expect(muchLater.progress).toBe(now.progress);
-    expect(muchLater.state).toBe("dry");
-  });
-
-  it("still advances the bar while the ground is wet", () => {
-    const early = toStackAcresUnitSnapshots([crop(60_000)], NOW)[0];
-    const later = toStackAcresUnitSnapshots([crop(4 * 60_000)], NOW)[0];
-    expect(early.state).toBe("working");
-    expect(early.isWatered).toBe(true);
-    expect(later.progress ?? 0).toBeGreaterThan(early.progress ?? 0);
+  it("reports progress as days grown over days needed", () => {
+    const [snap] = snaps([watered({ daysGrown: 3 })]);
+    expect(snap.progress).toBeCloseTo(3 / GROW_DAYS, 6);
   });
 
   it("reports livestock and mucked rows as watered, since neither has soil", () => {
-    const [animal] = toStackAcresUnitSnapshots([row({ stock: "hen" })], NOW);
+    const [animal] = snaps([row({ stock: "hen" })]);
     expect(animal.isWatered).toBe(true);
     expect(animal.thirstyAt).toBeNull();
-    const [mucked] = toStackAcresUnitSnapshots([crop(THIRST * 10, { status: "mucked", muckFee: 16 })], NOW);
+    const [mucked] = snaps([crop({ status: "mucked", muckFee: 16 })]);
     expect(mucked.isWatered).toBe(true);
     expect(mucked.state).toBe("mucked");
   });
@@ -511,7 +499,7 @@ describe("optimisticallyFedUnit", () => {
   it("pushes readyAt forward by exactly the time spent starving", () => {
     const readyAt = NOW.getTime() + 5 * 60 * 1000;
     const hungryAt = NOW.getTime() - 2 * 60 * 1000; // starving for 2 minutes
-    const [hungry] = toStackAcresUnitSnapshots(
+    const [hungry] = snaps(
       [
         row({
           stock: "hen",
@@ -528,7 +516,7 @@ describe("optimisticallyFedUnit", () => {
   });
 
   it("restarts the feed window from the moment it was fed", () => {
-    const [hungry] = toStackAcresUnitSnapshots(
+    const [hungry] = snaps(
       [row({ stock: "hen", lastFedAt: new Date(NOW.getTime() - 60 * 60 * 1000).toISOString() })],
       NOW,
     );
@@ -537,42 +525,32 @@ describe("optimisticallyFedUnit", () => {
   });
 
   it("never predicts hunger for a kind that never eats", () => {
-    const [ready] = toStackAcresUnitSnapshots(
-      [crop(0, { readyAt: new Date(NOW.getTime() - 1000).toISOString() })],
-      NOW,
-    );
+    const [ready] = snaps([crop({ daysGrown: GROW_DAYS })], NOW);
     expect(optimisticallyFedUnit(ready, NOW.getTime()).hungryAt).toBeNull();
   });
 });
 
 describe("optimisticallyWateredUnit", () => {
-  it("pushes readyAt forward by exactly the time the soil stood dry", () => {
-    const dry = crop(THIRST + 3 * 60 * 1000); // 3 minutes past the watering window
-    const [snap] = toStackAcresUnitSnapshots([dry], NOW);
+  it("marks the soil wet today and keeps the days already grown", () => {
+    const dry = crop({ lastWateredAt: NOW.toISOString(), daysGrown: 2, wateredDay: DAY - 1, settledDay: DAY - 1 });
+    const [snap] = snaps([dry]);
     expect(snap.state).toBe("dry");
+    expect(snap.daysGrown).toBe(3);
 
-    const watered = optimisticallyWateredUnit(snap, NOW.getTime());
-    expect(Date.parse(watered.readyAt)).toBe(Date.parse(dry.readyAt) + 3 * 60 * 1000);
-  });
-
-  it("restarts the thirst window from the moment it was watered", () => {
-    const dry = crop(THIRST + 60_000);
-    const [snap] = toStackAcresUnitSnapshots([dry], NOW);
-    const watered = optimisticallyWateredUnit(snap, NOW.getTime());
-    expect(Date.parse(watered.thirstyAt ?? "")).toBe(NOW.getTime() + THIRST);
+    const wet = optimisticallyWateredUnit(snap, NOW.getTime(), DAY);
+    expect(wet.state).toBe("working");
+    expect(wet.wateredDay).toBe(DAY);
+    expect(wet.daysGrown).toBe(3);
   });
 
   it("shows the small harvest bonus earned by manual watering", () => {
-    const dry = crop(THIRST + 60_000);
-    const [snap] = toStackAcresUnitSnapshots([dry], NOW);
-    expect(optimisticallyWateredUnit(snap, NOW.getTime()).careBonus).toBe(1);
-    expect(
-      optimisticallyWateredUnit({ ...snap, careBonus: 2 }, NOW.getTime()).careBonus,
-    ).toBe(2);
+    const [snap] = snaps([crop()]);
+    expect(optimisticallyWateredUnit(snap, NOW.getTime(), DAY).careBonus).toBe(1);
+    expect(optimisticallyWateredUnit({ ...snap, careBonus: 2 }, NOW.getTime(), DAY).careBonus).toBe(2);
   });
 
   it("never predicts thirst for livestock, which drinks from its own trough", () => {
-    const [snap] = toStackAcresUnitSnapshots([row({ stock: "cattle" })], NOW);
-    expect(optimisticallyWateredUnit(snap, NOW.getTime()).thirstyAt).toBeNull();
+    const [snap] = snaps([row({ stock: "cattle" })]);
+    expect(optimisticallyWateredUnit(snap, NOW.getTime(), DAY).thirstyAt).toBeNull();
   });
 });

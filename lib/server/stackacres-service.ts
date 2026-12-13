@@ -5098,12 +5098,13 @@ export async function depositStackAcresGroceryStock(
   if (!groceryStockBin(input.item)) {
     throw new StackAcresRequestError("That good does not belong in a grocery stock bin.", 400, { round: await snapshots(profile.id, now) });
   }
+  const item = input.item;
   if ((await adjustStackAcresInventory(profile.id, input.item, -input.quantity)) === null) {
     throw new StackAcresRequestError("You do not have enough of that good.", 400, { round: await snapshots(profile.id, now) });
   }
   try {
     await changeGroceryChecked(profile.id, now, (state) => ({
-      stock: { ...state.stock, [input.item]: (state.stock[input.item] ?? 0) + input.quantity },
+      stock: { ...state.stock, [item]: (state.stock[item] ?? 0) + input.quantity },
     }));
   } catch (error) {
     await adjustStackAcresInventory(profile.id, input.item, input.quantity).catch(() => null);

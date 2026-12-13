@@ -219,7 +219,7 @@ export function bankTill(till: GroceryTill, rates: Pick<GroceryRates, "takingsPe
 export function settleTill(
   till: GroceryTill,
   stock: GroceryStock,
-  rates: Pick<GroceryRates, "soldPerHour" | "wagesPerHour">,
+  rates: Pick<GroceryRates, "soldPerHour" | "wagesPerHour" | "stockCapacityPerHour">,
   now: Date,
 ): { till: GroceryTill; stock: GroceryStock } {
   const until = Math.min(now.getTime(), Date.parse(till.openedAt) + GROCERY_ECONOMY.tillHoldsHours * HOUR_MS);

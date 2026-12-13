@@ -80,7 +80,7 @@ function ctx(overrides: Partial<FarmPredictContext> = {}): FarmPredictContext {
     contract: null,
     secrets: { held: {}, boostArmed: false },
     secretDonations: {} as FarmPredictContext["secretDonations"],
-    greenhouseBuilt: false,
+    greenhouse: null,
     cropFieldsUnlocked: false,
     soilTiles: [],
     forageNodes: [],
@@ -193,12 +193,49 @@ describe("predictStackAcresAction: the processing track", () => {
     expect(predictStackAcresAction({ action: "sell", buyer: "general-store", item: "milk", quantity: 1 }, ctx())).toBeNull();
   });
 
-  it("bakes a Cake on an idle Dairy, spending every input at once", () => {
+  it("puts a Cake in an idle Oven: every input leaves now and the Oven runs for its own time", () => {
     const patch = predictStackAcresAction(
       { action: "process", recipe: "cake" },
-      ctx({ machines: [machine({ id: "d1", kind: "dairy" })], inventory: { eggs: 2, milk: 1, flour: 1 } }),
+      ctx({ machines: [machine({ id: "o1", kind: "oven" })], inventory: { eggs: 2, milk: 1, flour: 1 } }),
     );
-    expect(patch?.inventory).toEqual({ eggs: 0, milk: 0, flour: 0, cake: 1 });
+    expect(patch?.inventory).toEqual({ eggs: 0, milk: 0, flour: 0 });
+    const oven = patch?.machines?.[0];
+    expect(oven).toMatchObject({ status: "working", recipeId: "cake", unitsProcessing: 1 });
+    expect(Date.parse(oven!.readyAt!)).toBe(NOW.getTime() + RECIPE_CATALOGUE.cake.processingMs);
+  });
+
+  it("refuses a Cake at the Dairy", () => {
+    expect(
+      predictStackAcresAction(
+        { action: "process", recipe: "cake" },
+        ctx({ machines: [machine({ id: "d1", kind: "dairy" })], inventory: { eggs: 2, milk: 1, flour: 1 } }),
+      ),
+    ).toBeNull();
+  });
+
+  it("makes a stack of an instant recipe in one step", () => {
+    const patch = predictStackAcresAction(
+      { action: "process", recipe: "cheese", batches: 3 },
+      ctx({ machines: [machine({ id: "d1", kind: "dairy" })], inventory: { milk: 10 } }),
+    );
+    expect(patch?.inventory).toEqual({ milk: 1, cheese: 3 });
+    expect(
+      predictStackAcresAction(
+        { action: "process", recipe: "cheese", batches: 4 },
+        ctx({ machines: [machine({ id: "d1", kind: "dairy" })], inventory: { milk: 10 } }),
+      ),
+    ).toBeNull();
+  });
+
+  it("queues a stack of Oven batches for N times the wait", () => {
+    const patch = predictStackAcresAction(
+      { action: "process", recipe: "bread", batches: 4 },
+      ctx({ machines: [machine({ id: "o1", kind: "oven" })], inventory: { flour: 5 } }),
+    );
+    expect(patch?.inventory).toEqual({ flour: 1 });
+    const oven = patch?.machines?.[0];
+    expect(oven?.unitsProcessing).toBe(4);
+    expect(Date.parse(oven!.readyAt!)).toBe(NOW.getTime() + RECIPE_CATALOGUE.bread.processingMs * 4);
   });
 
   it("leaves work and the vat to the server", () => {
@@ -350,6 +387,20 @@ describe("predictStackAcresAction: feed/water/clear", () => {
     expect(patch?.inventory?.bread).toBe(1);
     expect(predictStackAcresAction({ action: "eat", item: "bread" }, ctx({ energy: hungry, inventory: {} }))).toBeNull();
     expect(predictStackAcresAction({ action: "eat", item: "cake" }, ctx({ inventory: { cake: 1 } }))).toBeNull();
+  });
+
+  it("eats berries off a ready bush for energy and picks it over", () => {
+    const tired = { level: 20, updatedAt: NOW.toISOString() };
+    const bushes = [{ nodeId: "homestead-1" as const, ready: true, respawnProgress: null }];
+    const patch = predictStackAcresAction({ action: "gather-forage", nodeId: "homestead-1" }, ctx({ energy: tired, forageNodes: bushes }));
+    expect(patch?.energy?.level).toBe(28);
+    expect(patch?.forageNodes?.[0]).toMatchObject({ ready: false, respawnProgress: 0 });
+    expect(patch?.seedStock).toBeUndefined();
+    // Half full already: not hungry, so nothing is guessed.
+    const full = { level: 50, updatedAt: NOW.toISOString() };
+    expect(predictStackAcresAction({ action: "gather-forage", nodeId: "homestead-1" }, ctx({ energy: full, forageNodes: bushes }))).toBeNull();
+    const bare = [{ nodeId: "homestead-1" as const, ready: false, respawnProgress: 0.2 }];
+    expect(predictStackAcresAction({ action: "gather-forage", nodeId: "homestead-1" }, ctx({ energy: tired, forageNodes: bare }))).toBeNull();
   });
 
   it("spends 5 energy on a landed cast and guesses nothing when too tired", () => {
@@ -529,7 +580,7 @@ describe("predictStackAcresAction: buying and selling stock", () => {
   it("still guesses a Greenhouse crop with no bed -- it stands on the glasshouse grid", () => {
     const patch = predictStackAcresAction(
       { action: "stock", stock: "corn", inGreenhouse: true },
-      ctx({ profile: profile({ goldBalance: 10_000 }), seedStock: { corn: 2 }, greenhouseBuilt: true }),
+      ctx({ profile: profile({ goldBalance: 10_000 }), seedStock: { corn: 2 }, greenhouse: { tx: 40, ty: 20 } }),
     );
     expect(patch?.units).toHaveLength(1);
   });
@@ -614,7 +665,7 @@ describe("predictStackAcresAction: laying a soil tile", () => {
     expect(patch?.cropFieldsUnlocked).toBe(false);
   });
 
-  it("lays each bed of a tractor row the way a single press would, skipping one already dug", () => {
+  it("lays each bed of a hoe row the way a single press would, skipping one already dug", () => {
     const yardRow = (() => {
       const yard = (mx: number, my: number) => isFenceableMapTile(mx, my) && !isWildMapTile(mx, my);
       for (let my = 0; my < HOMESTEAD_MAP_HEIGHT; my++) {
@@ -862,10 +913,11 @@ describe("predictStackAcresAction: the rest of the shop", () => {
   });
 
   it("builds the Greenhouse once", () => {
-    const patch = predictStackAcresAction({ action: "build-greenhouse" }, ctx());
-    expect(patch?.greenhouseBuilt).toBe(true);
-    expect(predictStackAcresAction({ action: "build-greenhouse" }, ctx({ greenhouseBuilt: true }))).toBeNull();
+    const patch = predictStackAcresAction({ action: "build-greenhouse", tx: 40, ty: 20 }, ctx());
+    expect(patch?.greenhouse).toEqual({ tx: 40, ty: 20 });
+    expect(predictStackAcresAction({ action: "build-greenhouse", tx: 40, ty: 20 }, ctx({ greenhouse: { tx: 1, ty: 1 } }))).toBeNull();
   });
+
 });
 
 describe("predictStackAcresAction: dice rolls stay unpredicted", () => {
@@ -1041,6 +1093,12 @@ describe("predictStackAcresAction: fences", () => {
     }
     throw new Error("no yard grass on the Homestead");
   })();
+
+  it("keeps a piece off the Greenhouse once it stands", () => {
+    const body = { action: "place-fence" as const, ...grass };
+    expect(predictStackAcresAction(body, ctx({ inventory: { wood: 5 }, greenhouse: { tx: grass.tx - 1, ty: grass.ty - 1 } }))).toBeNull();
+    expect(predictStackAcresAction(body, ctx({ inventory: { wood: 5 }, greenhouse: { tx: grass.tx + 1, ty: grass.ty + 1 } }))?.fences).toEqual([grass]);
+  });
 
   it("puts the piece up and takes its Wood under the finger", () => {
     const patch = predictStackAcresAction({ action: "place-fence", ...grass }, ctx({ inventory: { wood: 5 } }));

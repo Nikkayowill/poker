@@ -14,7 +14,7 @@
 
 import { STACKACRES_FEED, isMarketLivestock } from "../catalogue";
 import type { Action } from "../farm-actions";
-import { isInstantRecipe } from "../recipes";
+import { RECIPE_CATALOGUE, isInstantRecipe } from "../recipes";
 import type { StackAcresUnitSnapshot } from "../units";
 import { stockZone } from "../world";
 import type { StoryEvent } from "./events";
@@ -51,7 +51,9 @@ export function storyEventsForAction(body: Action, ctx: StoryPredictContext): St
       return item ? [{ kind: "feed-bought", servings: item.servings * body.quantity }] : [];
     }
     case "process":
-      return isInstantRecipe(body.recipe) ? [{ kind: "processed", recipe: body.recipe, count: 1 }] : [];
+      return isInstantRecipe(body.recipe)
+        ? [{ kind: "processed", recipe: body.recipe, count: RECIPE_CATALOGUE[body.recipe].output.quantity * (body.batches ?? 1) }]
+        : [];
     case "place-soil-tile":
       return [{ kind: "soil-placed", count: 1 }];
     case "fulfill-contract":

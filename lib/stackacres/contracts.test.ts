@@ -71,14 +71,15 @@ describe("contractableItems", () => {
     expect(contractableItems({ machineKinds: ["loom"], ownedStocks: ["pig"], inventory: {} })).toContain("cloth");
   });
 
-  it("follows a chain: Cake needs Flour, so a Dairy alone cannot make it, but a Dairy and a Mill can", () => {
+  it("follows a chain: Cake is baked in the Oven and needs Flour, so an Oven alone cannot make it, but an Oven and a Mill can", () => {
     const farm = { ownedStocks: ["hen", "cattle"] as const, inventory: {} };
-    expect(contractableItems({ ...farm, ownedStocks: [...farm.ownedStocks], machineKinds: ["dairy"] })).not.toContain("cake");
-    expect(contractableItems({ ...farm, ownedStocks: [...farm.ownedStocks], machineKinds: ["dairy", "mill"] })).toContain("cake");
+    expect(contractableItems({ ...farm, ownedStocks: [...farm.ownedStocks], machineKinds: ["oven"] })).not.toContain("cake");
+    expect(contractableItems({ ...farm, ownedStocks: [...farm.ownedStocks], machineKinds: ["dairy", "mill"] })).not.toContain("cake");
+    expect(contractableItems({ ...farm, ownedStocks: [...farm.ownedStocks], machineKinds: ["oven", "mill"] })).toContain("cake");
   });
 
   it("offers Salad from a Counter alone and Stew from a Stew Pot alone, since their seed comes with the machine", () => {
-    expect(contractableItems({ machineKinds: ["counter"], ownedStocks: [], inventory: {} })).toEqual(["salad"]);
+    expect(contractableItems({ machineKinds: ["counter"], ownedStocks: [], inventory: {} })).toEqual(["salad", "coleslaw"]);
     expect(contractableItems({ machineKinds: ["stew_pot"], ownedStocks: [], inventory: {} })).toEqual(["stew"]);
   });
 });

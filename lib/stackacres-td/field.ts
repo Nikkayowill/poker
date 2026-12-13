@@ -6,7 +6,7 @@
  * The top-down maps are drawn in their own pixels, so the few places the
  * shell and the server care about are pinned here:
  *
- *   EVERY BED is on the Homestead, on one soil grid (lib/stackacres/hoeable.ts's
+ *   EVERY BED is on one soil grid, the Homestead's or the Far Field's stretch of it (lib/stackacres/hoeable.ts's
  *   `SOIL_TO_MAP`). A bed the server stores at soil tile (tx, ty) is drawn on
  *   exactly one map tile, and a tap on a map tile names exactly one soil tile.
  *   There used to be two grids -- the Crop Fields and the paddocks by the house,
@@ -25,7 +25,8 @@
  * Anything else has no place on the playable maps yet and maps to null.
  */
 
-import { SOIL_TO_MAP, isHoeableSoilTile } from "@/lib/stackacres/hoeable";
+import { FAR_FIELD_MAP_X } from "@/lib/stackacres/far-field-ground";
+import { SOIL_TO_MAP, isHoeableSoilTile, soilTileArea } from "@/lib/stackacres/hoeable";
 import { SOIL_TILE } from "@/lib/stackacres/soil";
 import { FISHING_SPOT } from "@/lib/stackacres/water";
 import { CROP_FIELD_BEDS, penFeedSpot, type WorldPoint } from "@/lib/stackacres/world";
@@ -66,20 +67,32 @@ export function inCropField(world: WorldPoint): boolean {
   );
 }
 
-/** A soil world point, in Homestead map pixels. Defined for every point: whether
- *  a bed may actually go there is `isBedSquare`'s question, not this one's. */
-export function soilWorldToMap(world: WorldPoint): { x: number; y: number } {
-  return { x: world.x + SOIL_OFFSET.x, y: world.y + SOIL_OFFSET.y };
+/** Map pixels between the shared soil plane and the Far Field's own top-left corner. */
+const FAR_FIELD_OFFSET_X = FAR_FIELD_MAP_X * SOIL_TILE;
+
+/** The maps a bed can be drawn on. The Far Field has its own stretch of the shared soil plane (far-field-ground.ts). */
+type BedArea = "homestead" | "empire";
+
+/** A soil world point, in the map pixels of `area` (the Homestead's by default). Defined for every point:
+ *  whether a bed may actually go there is `isBedSquare`'s question, not this one's. */
+export function soilWorldToMap(world: WorldPoint, area: BedArea = "homestead"): { x: number; y: number } {
+  const x = world.x + SOIL_OFFSET.x - (area === "empire" ? FAR_FIELD_OFFSET_X : 0);
+  return { x, y: world.y + SOIL_OFFSET.y };
 }
 
-/** A Homestead map pixel, as a soil world point. */
-export function mapToSoilWorld(map: { x: number; y: number }): WorldPoint {
-  return { x: map.x - SOIL_OFFSET.x, y: map.y - SOIL_OFFSET.y };
+/** A map pixel of `area`, as a soil world point. */
+export function mapToSoilWorld(map: { x: number; y: number }, area: BedArea = "homestead"): WorldPoint {
+  return { x: map.x - SOIL_OFFSET.x + (area === "empire" ? FAR_FIELD_OFFSET_X : 0), y: map.y - SOIL_OFFSET.y };
 }
 
-/** A soil tile's top-left corner in Homestead map pixels. */
-export function soilTileToMap(tx: number, ty: number): { x: number; y: number } {
-  return soilWorldToMap({ x: tx * SOIL_TILE, y: ty * SOIL_TILE });
+/** A soil tile's top-left corner in the map pixels of `area`. */
+export function soilTileToMap(tx: number, ty: number, area: BedArea = "homestead"): { x: number; y: number } {
+  return soilWorldToMap({ x: tx * SOIL_TILE, y: ty * SOIL_TILE }, area);
+}
+
+/** Whether a soil tile is drawn on `area`'s map: the Homestead's beds are not on the Far Field, and the other way round. */
+export function soilTileOnArea(tx: number, ty: number, area: TopdownArea): boolean {
+  return (area === "homestead" || area === "empire") && soilTileArea(tx, ty) === area;
 }
 
 /** Whether a bed can stand on this soil tile at all: grass the hoe may break.
@@ -95,6 +108,10 @@ export function worldToMap(world: WorldPoint): MapPoint | null {
   if (world.x === FISHING_SPOT.x && world.y === FISHING_SPOT.y) return { area: "homestead", ...HOMESTEAD_DOCK_END };
   const tx = Math.floor(world.x / SOIL_TILE);
   const ty = Math.floor(world.y / SOIL_TILE);
-  if (isBedSquare(tx, ty) || inCropField(world)) return { area: "homestead", ...soilWorldToMap(world) };
+  if (isBedSquare(tx, ty)) {
+    const area = soilTileArea(tx, ty);
+    return { area, ...soilWorldToMap(world, area) };
+  }
+  if (inCropField(world)) return { area: "homestead", ...soilWorldToMap(world) };
   return null;
 }

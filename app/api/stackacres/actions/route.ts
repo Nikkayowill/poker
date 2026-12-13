@@ -9,7 +9,7 @@ import {
 } from "@/lib/stackacres/catalogue";
 import { PEN_ZONE_IDS, ZONE_IDS, type ZoneId } from "@/lib/stackacres/zones";
 import { MACHINE_KINDS } from "@/lib/stackacres/machines";
-import { MAX_RUN_BATCHES, RECIPE_IDS } from "@/lib/stackacres/recipes";
+import { MAX_INSTANT_BATCHES, MAX_RUN_BATCHES, RECIPE_IDS } from "@/lib/stackacres/recipes";
 import { FOOD_ITEMS } from "@/lib/stackacres/energy";
 import { HIDDEN_ZONE_IDS, SECRET_ITEM_IDS } from "@/lib/stackacres/secrets";
 import { WOOD_NODE_IDS } from "@/lib/stackacres/tree-nodes";
@@ -18,7 +18,8 @@ import { FORAGE_NODE_IDS } from "@/lib/stackacres/forage";
 import { ALL_MACHINE_ITEM_IDS } from "@/lib/stackacres/machine-items";
 import { TOWN_BUYER_IDS } from "@/lib/stackacres/town-buyers";
 import { STACKACRES_BUYABLE_CUTTERS } from "@/lib/stackacres/cutters";
-import { STACKACRES_BUYABLE_EQUIPMENT, TRACTOR_ROW_MAX, TRACTOR_ROW_MIN } from "@/lib/stackacres/tractor";
+import { SPRINKLER_KINDS } from "@/lib/stackacres/sprinklers";
+import { STACKACRES_BUYABLE_EQUIPMENT, HOE_ROW_MAX, HOE_ROW_MIN } from "@/lib/stackacres/hoes";
 import { FRIENDSHIP_NPCS, GIFTABLE_ITEMS } from "@/lib/stackacres/friendship";
 import { STORY_ITEM_IDS } from "@/lib/stackacres/story/items";
 import { QUEST_PLACE_IDS } from "@/lib/stackacres/story/places";
@@ -86,6 +87,10 @@ import {
   moveStackAcresGuardDog,
   placeStackAcresFencePiece,
   removeStackAcresFencePiece,
+  placeStackAcresPathPiece,
+  removeStackAcresPathPiece,
+  placeStackAcresSprinklerPiece,
+  removeStackAcresSprinklerPiece,
   buyEmpireBuilding,
   buyStackAcresAcre,
   placeOwnedEmpireBuilding,
@@ -141,10 +146,11 @@ export const runtime = "nodejs";
  * a new action has to answer, and a new payer that does not reserve first is
  * the change to stop over.
  *
- * `collect`, `work`, `process`, `request-contract`, `build-greenhouse` and
- * `remove-soil-tile` move no Gold at all -- inventory only
- * (`build-greenhouse` spends processing-track Flour/Cloth; see
- * buildStackAcresGreenhouse's own header). `remove-soil-tile` is not a
+ * `build-greenhouse` also SPENDS Gold (once per farm, refunded if it does not build).
+ *
+ * `collect`, `work`, `process`, `request-contract` and
+ * `remove-soil-tile` move no Gold at all -- inventory only.
+ * `remove-soil-tile` is not a
  * refund: a placed soil bed is a spent sink, like a placed Mill. So do the four hidden-secrets actions
  * (`tap-secret-zone`, `donate-secret-item`, `consume-secret-item`,
  * `trade-secret-item`): a discovered Lucky Poker Dice only ever reshapes a
@@ -209,9 +215,9 @@ const bodySchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("hire-hand") }),
   z.object({ action: z.literal("dismiss-hand") }),
   z.object({ action: z.literal("hand-chores") }),
-  // Builds the Greenhouse once, spending processing-track goods, not Gold --
+  // Builds the Greenhouse once, on the yard square chosen. Gold and processing-track goods both leave;
   // see buildStackAcresGreenhouse's own header.
-  z.object({ action: z.literal("build-greenhouse") }),
+  z.object({ action: z.literal("build-greenhouse"), tx: z.number().int().min(0).max(255), ty: z.number().int().min(0).max(255) }),
   // `inGreenhouse` is optional and defaults to the ordinary open-air path;
   // sending it true only ever narrows what is accepted (crops only, the
   // Greenhouse must already stand, a free slot must exist) -- it can never
@@ -342,13 +348,13 @@ const bodySchema = z.discriminatedUnion("action", [
   // Gold; the client calls this on a short interval the same way the PvP
   // duel and cribbage shells run their own Realtime backup poll.
   z.object({ action: z.literal("work") }),
-  // One batch of a recipe. Instant for a Dairy or a Loom (one transaction, no
-  // queue row); a Mill enqueues and `work` collects it. Moves no Gold.
+  // One or more batches of a recipe. Instant for a Dairy, Loom, Stew Pot or Counter (one
+  // transaction, no queue row); a Mill or Oven enqueues and `work` collects it. Moves no Gold.
   z.object({
     action: z.literal("process"),
     recipe: z.enum(RECIPE_IDS as unknown as [string, ...string[]]),
-    // A run of this many batches in one tap, for a machine that runs on a clock. Absent means one.
-    batches: z.number().int().min(1).max(MAX_RUN_BATCHES).optional(),
+    // A run of this many batches in one tap. Absent means one. The service holds each recipe to its own cap.
+    batches: z.number().int().min(1).max(Math.max(MAX_RUN_BATCHES, MAX_INSTANT_BATCHES)).optional(),
   }),
   z.object({ action: z.literal("request-contract") }),
   z.object({ action: z.literal("fulfill-contract") }),
@@ -394,14 +400,14 @@ const bodySchema = z.discriminatedUnion("action", [
   // and placeStackAcresSoilTile itself is what actually confines a tile to
   // the Crop Fields. Breaking ground is free: `place-soil-tile` and
   // `remove-soil-tile` move no Gold and no stock.
-  // `tiles` is the tractor's row (lib/stackacres/tractor.ts): a straight line
-  // of beds, only from a farm that owns a tractor. `tx`/`ty` still name the
+  // `tiles` is a hoe's row (lib/stackacres/hoes.ts): a straight line
+  // of beds, only from a farm that owns a better hoe. `tx`/`ty` still name the
   // first bed so an older client and the intent key read the same.
   z.object({
     action: z.literal("place-soil-tile"),
     tx: z.number().int().min(-512).max(512),
     ty: z.number().int().min(-512).max(512),
-    tiles: z.array(soilTileCoordSchema).min(TRACTOR_ROW_MIN).max(TRACTOR_ROW_MAX).optional(),
+    tiles: z.array(soilTileCoordSchema).min(HOE_ROW_MIN).max(HOE_ROW_MAX).optional(),
   }),
   z.object({
     action: z.literal("remove-soil-tile"),
@@ -411,6 +417,17 @@ const bodySchema = z.discriminatedUnion("action", [
   // Fence pieces, by Homestead map square. Wood only, both ways; no Gold.
   z.object({ action: z.literal("place-fence"), tx: z.number().int().min(0).max(255), ty: z.number().int().min(0).max(255) }),
   z.object({ action: z.literal("remove-fence"), tx: z.number().int().min(0).max(255), ty: z.number().int().min(0).max(255) }),
+  // Sprinklers, by soil square. Wood and Stone only, both ways; no Gold.
+  z.object({
+    action: z.literal("place-sprinkler"),
+    tx: z.number().int().min(-512).max(512),
+    ty: z.number().int().min(-512).max(512),
+    kind: z.enum(SPRINKLER_KINDS),
+  }),
+  z.object({ action: z.literal("remove-sprinkler"), tx: z.number().int().min(-512).max(512), ty: z.number().int().min(-512).max(512) }),
+  // Cobblestone path pieces, by map square. Stone only, both ways; no Gold.
+  z.object({ action: z.literal("place-path"), tx: z.number().int().min(0).max(255), ty: z.number().int().min(0).max(255) }),
+  z.object({ action: z.literal("remove-path"), tx: z.number().int().min(0).max(255), ty: z.number().int().min(0).max(255) }),
   z.object({ action: z.literal("place-animal"), unitId: z.string().uuid(), tx: z.number().int().min(0).max(255), ty: z.number().int().min(0).max(255) }),
   z.object({ action: z.literal("pick-up-animal"), unitId: z.string().uuid() }),
   // The guard dog (lib/stackacres/guard-dog.ts), by Homestead map square. Buying SPENDS Gold, priced on
@@ -568,7 +585,7 @@ function run(token: string, action: StackAcresAction, now: Date) {
     case "hand-chores":
       return runStackAcresHiredHand(token, now);
     case "build-greenhouse":
-      return buildStackAcresGreenhouse(token, now);
+      return buildStackAcresGreenhouse(token, { tx: action.tx, ty: action.ty }, now);
     case "stock":
       return action.tiles && action.tiles.length > 1
         ? stockStackAcresGroup(token, { stock: action.stock, tiles: action.tiles }, now)
@@ -669,6 +686,14 @@ function run(token: string, action: StackAcresAction, now: Date) {
       return placeStackAcresFencePiece(token, { tx: action.tx, ty: action.ty }, now);
     case "remove-fence":
       return removeStackAcresFencePiece(token, { tx: action.tx, ty: action.ty }, now);
+    case "place-path":
+      return placeStackAcresPathPiece(token, { tx: action.tx, ty: action.ty }, now);
+    case "remove-path":
+      return removeStackAcresPathPiece(token, { tx: action.tx, ty: action.ty }, now);
+    case "place-sprinkler":
+      return placeStackAcresSprinklerPiece(token, { tx: action.tx, ty: action.ty, kind: action.kind }, now);
+    case "remove-sprinkler":
+      return removeStackAcresSprinklerPiece(token, { tx: action.tx, ty: action.ty }, now);
     case "place-animal":
       return placeStackAcresAnimal(token, { unitId: action.unitId, tx: action.tx, ty: action.ty }, now);
     case "pick-up-animal":

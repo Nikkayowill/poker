@@ -26,24 +26,17 @@
  *   - anything the client keeps no state for: there is nothing on screen to
  *     move.
  *
- * `place-pipe`/`remove-pipe` ARE predicted. Irrigation earned the exception
- * once the pipe tool's own drag gesture (lib/stackacres/tools.ts's `pipe`)
- * started firing one request per tile crossed: waiting on a round trip
- * before the next tile could even be evaluated made a five-tile run feel
- * like five separate button presses with a pause between each. The guess
- * reruns `recalculatePipeConnections` against the tile just added or
- * removed, so the mask/hydration/distance it shows are the real answer, not
- * a placeholder -- both are pure functions of tile topology, not of the
- * crops standing nearby, and this layer is never asked to predict which
- * crop that changes.
+ * `place-path`/`remove-path` and
+ * `place-sprinkler`/`remove-sprinkler` are NOT predicted: the server's answer carries the
+ * whole layout and a sprinkler is one deliberate press, not a stroke.
  *
  * `place-soil-tile`/`remove-soil-tile` are predicted the same way now that a
  * bed is one tile (./soil.ts's `SOIL_TILE`, one art unit): the outcome is
  * deterministic (bare ground or already-occupied is all there is to check,
  * plus whichever crop `soilSlotOnTile` says stands on a removed bed), so a
  * soil-brush drag across N tiles gets the same one-request-per-tile
- * responsiveness the pipe brush already has, instead of waiting on a round
- * trip before the next tile in the stroke can even be evaluated.
+ * responsiveness, instead of waiting on a round trip before the next tile
+ * in the stroke can even be evaluated.
  *
  * The processing track (`place-machine`, `process`) is predicted
  * too: each is plain arithmetic on the shelf, a plot list or a machine row,
@@ -81,7 +74,7 @@ import { nextToolTier, toolUpgradePrice, type StackAcresToolTier } from "./equip
 import { ownedStackAcresCutters, stackacresCutterDef, type StackAcresCutter } from "./cutters";
 import { applyInfluenceDiscount } from "./influence-tiers";
 import type { StackAcresUpkeepState } from "./upkeep";
-import { FORAGE_SEEDS_PER_PICK, nextForageCrop, type ForageNodeSnapshot } from "./forage";
+import { forageEnergyGain, type ForageNodeSnapshot } from "./forage";
 import {
   createSoilMap,
   moveSoilTileGroup,
@@ -115,6 +108,9 @@ import { buyerTakes } from "./town-buyers";
 import { acreGate } from "./acres";
 import { isHoeableSoilTile, isWildSoilTile, mapToSoilTile, soilToMapTile } from "./hoeable";
 import { herdKey, herdPlacementProblem, herdSquares, isHerdStock } from "./herd";
+import { greenhouseCovers, type GreenhouseSite } from "./greenhouse-site";
+import type { PathPiece } from "./cobblestone";
+import type { Sprinkler } from "./sprinklers";
 import { FENCE_CAP, FENCE_WOOD_COST, isFenceableMapTile, type FencePiece } from "./fences";
 import type { GuardDog } from "./guard-dog";
 import { overgrownSoilTile } from "./crop-field-obstacles";
@@ -182,16 +178,17 @@ export interface FarmPredictContext {
   contract: StackAcresContractRow | null;
   secrets: { held: Partial<Record<SecretItemId, number>>; boostArmed: boolean };
   secretDonations: Record<SecretItemId, boolean>;
-  greenhouseBuilt: boolean;
+  /** Where the Greenhouse stands, or null while the farm has none. */
+  greenhouse: GreenhouseSite | null;
   /** Whether the Crop Fields (./crop-fields.ts) have been unlocked. Same
-   *  posture as `greenhouseBuilt`: a permanent flag, not a `SectorId`, since
+   *  posture as the Greenhouse: a permanent flag, not a `SectorId`, since
    *  the 2026-09-08 district merge folded that district into the Farmstead. */
   cropFieldsUnlocked: boolean;
   /** This profile's placed soil beds, straight off the component's own state.
    *  What `place-soil-tile`/`remove-soil-tile` add to or remove from. */
   soilTiles: readonly SoilTile[];
   /** The forage bushes, straight off the component's own state. What
-   *  `gather-forage` reads to know which seed a bush is carrying -- the crop
+   *  `gather-forage` reads to know whether a bush can be picked --
    *  is in the snapshot precisely so this guess is the real answer rather
    *  than a placeholder (./forage.ts's header). */
   forageNodes: readonly ForageNodeSnapshot[];
@@ -230,12 +227,14 @@ export interface FarmStatePatch {
   tool?: StackAcresToolTier;
   cutters?: StackAcresCutter[];
   influence?: number;
-  greenhouseBuilt?: boolean;
+  greenhouse?: GreenhouseSite | null;
   cropFieldsUnlocked?: boolean;
   soilTiles?: SoilTile[];
   forageNodes?: ForageNodeSnapshot[];
   landObstacles?: LandObstacleSnapshot[];
   fences?: FencePiece[];
+  sprinklers?: Sprinkler[];
+  paths?: PathPiece[];
   guardDogs?: GuardDog[];
   contract?: StackAcresContractRow | null;
   inventory?: StackAcresInventory;
@@ -252,6 +251,8 @@ function predictedBed(ctx: FarmPredictContext, tx: number, ty: number): SoilTile
   if (!isHoeableSoilTile(tx, ty)) return null;
   if (overgrownSoilTile(tx, ty, clearedLandIds(ctx.landObstacles))) return null;
   if (!ownsMapTile(ctx, soilToMapTile(tx, ty))) return null;
+  const under = soilToMapTile(tx, ty);
+  if (greenhouseCovers(ctx.greenhouse, under.mx, under.my)) return null;
   // Every slot a crop currently holds, so the new bed's order clears them
   // all -- see `nextSoilOrder` on why max-plus-one over the beds alone would
   // let a fresh bed adopt an orphaned crop.
@@ -779,11 +780,11 @@ export function predictStackAcresAction(
     case "build-greenhouse": {
       // No material check here (this layer keeps no inventory state) --
       // an insufficient shelf refuses server-side and the snapshot restores.
-      if (ctx.greenhouseBuilt) return null;
-      return { greenhouseBuilt: true };
+      if (ctx.greenhouse) return null;
+      return { greenhouse: { tx: body.tx, ty: body.ty } };
     }
     case "place-soil-tile": {
-      // A tractor row guesses each bed the way a single press does, skipping
+      // A hoe row guesses each bed the way a single press does, skipping
       // the ones that press would not dig, as the server does.
       let soilTiles = ctx.soilTiles;
       let cropFieldsUnlocked = ctx.cropFieldsUnlocked;
@@ -875,14 +876,13 @@ export function predictStackAcresAction(
       if (!machine || machine.status !== "idle") return null;
       if (isInstantRecipe(body.recipe)) {
         // One transaction on the server, one arithmetic step here.
-        const applied = applyRecipeOptimistically(ctx.inventory, body.recipe);
+        const applied = applyRecipeOptimistically(ctx.inventory, body.recipe, body.batches ?? 1);
         if (!applied.ok) return null;
         return processingPatch(ctx, { inventory: applied.next });
       }
       // A queued run: the input leaves now, the output arrives when `work`
       // collects it. The row itself becomes the queue entry, snapshotting
-      // the recipe and yield exactly as `startStackAcresMachine` does. Every
-      // queued recipe today (only the Mill's Flour) has exactly one input.
+      // the recipe and yield exactly as `startStackAcresMachine` does.
       const batches = body.batches ?? 1;
       let inventory: StackAcresInventory | null = ctx.inventory;
       for (const input of def.inputs) {
@@ -931,6 +931,7 @@ export function predictStackAcresAction(
       // back down: open grass, no bed, no piece already, the cap, and the Wood.
       if (!isFenceableMapTile(body.tx, body.ty)) return null;
       if (!ownsMapTile(ctx, { mx: body.tx, my: body.ty })) return null;
+      if (greenhouseCovers(ctx.greenhouse, body.tx, body.ty)) return null;
       if (ctx.fences.some((piece) => piece.tx === body.tx && piece.ty === body.ty)) return null;
       if (ctx.fences.length >= FENCE_CAP) return null;
       const bed = mapToSoilTile(body.tx, body.ty);
@@ -950,6 +951,7 @@ export function predictStackAcresAction(
       // The server's own refusals, so an animal never lands and lifts back off.
       const unit = ctx.units.find((u) => u.id === body.unitId);
       if (!unit || !isHerdStock(unit.stock)) return null;
+      if (greenhouseCovers(ctx.greenhouse, body.tx, body.ty)) return null;
       const problem = herdPlacementProblem(body.tx, body.ty, {
         beds: new Set(ctx.soilTiles.map((tile) => {
           const { mx, my } = soilToMapTile(tile.tx, tile.ty);
@@ -999,29 +1001,20 @@ export function predictStackAcresAction(
       return energy ? { energy } : null;
     }
     case "gather-forage": {
-      // Fully predicted, which almost nothing that yields something else is.
-      // It earns that because nothing is rolled: the bush's snapshot already
-      // names the seed it is carrying, so the count this puts on the shelf
-      // is the count the server will write, not a placeholder that corrects
-      // itself a moment later.
+      // Fully predicted: nothing is rolled, so the energy this adds is the
+      // energy the server will write. Someone already at the berry cap isn't
+      // hungry and the bush stays full.
       const bush = ctx.forageNodes.find((node) => node.nodeId === body.nodeId);
       if (!bush || !bush.ready) return null;
-      const held = ctx.seedStock[bush.crop] ?? 0;
+      const now = new Date(ctx.nowMs);
+      const gain = forageEnergyGain(energyAt(ctx.energy, now));
+      const energy = gain > 0 ? applyEnergyDelta(ctx.energy, gain, now) : null;
+      if (!energy) return null;
       return {
-        seedStock: { ...ctx.seedStock, [bush.crop]: held + FORAGE_SEEDS_PER_PICK },
-        // Picked over right away, so the bush changes under the finger. The
-        // crop advances with it, the same walk `forageCrop` takes on the
-        // server, so a rolled-back guess and a real answer agree on what the
-        // bush will be carrying when it comes back.
+        energy,
+        // Picked over right away, so the bush changes under the finger.
         forageNodes: ctx.forageNodes.map((node) =>
-          node.nodeId === body.nodeId
-            ? {
-                ...node,
-                ready: false,
-                crop: nextForageCrop(node.crop),
-                respawnProgress: 0,
-              }
-            : node,
+          node.nodeId === body.nodeId ? { ...node, ready: false, respawnProgress: 0 } : node,
         ),
       };
     }
@@ -1060,8 +1053,8 @@ export function predictStackAcresAction(
     // The rest are dice rolls this browser cannot honestly guess (`collect`'s
     // own Gold, `tap-secret-zone`, `request-contract`, `work`), await their
     // own sheet's answer (`collect-vat`), or move nothing the
-    // client keeps state for (`build-greenhouse`'s materials aside from the
-    // flag itself). See this module's own header.
+    // client keeps state for (`build-greenhouse`'s Gold and materials aside
+    // from where it stands). See this module's own header.
     default:
       return null;
   }

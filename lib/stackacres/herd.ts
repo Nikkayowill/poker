@@ -22,7 +22,7 @@
  */
 
 import type { StackAcresStock } from "./catalogue";
-import { isHoeableMapTile, isWildMapTile } from "./hoeable";
+import { isHomesteadHoeableMapTile, isWildMapTile } from "./hoeable";
 
 /** The kinds that stand where the player puts them. Hens keep their Hen Haven spots. */
 export const HERD_STOCK = ["pig", "cattle", "hog", "steer"] as const;
@@ -48,7 +48,7 @@ export const HERD_PLACEMENT_MESSAGES: Record<HerdPlacementProblem, string> = {
 
 /** Whether an animal may stand on this map square, before beds, fences and other animals. */
 export function isHerdMapTile(tx: number, ty: number): boolean {
-  return Number.isInteger(tx) && Number.isInteger(ty) && isHoeableMapTile(tx, ty) && !isWildMapTile(tx, ty);
+  return Number.isInteger(tx) && Number.isInteger(ty) && isHomesteadHoeableMapTile(tx, ty) && !isWildMapTile(tx, ty);
 }
 
 /**

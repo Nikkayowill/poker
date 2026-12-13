@@ -56,10 +56,20 @@ describe("empire buildings", () => {
   it("won't stand on a tree, a rock or the map's own walls", () => {
     const [blocked] = [...EMPIRE_MAP.blocked].filter((k) => {
       const [tx, ty] = k.split(",").map(Number);
-      return tx > 3 && ty > 3 && tx < EMPIRE_MAP.width - 10 && ty < EMPIRE_MAP.height - 10;
+      // Inside the treeline, clear of the edge (which has its own answer), wherever a tree or rock still stands.
+      return tx > 0 && ty > 3 && tx < EMPIRE_MAP.width - 10 && ty < EMPIRE_MAP.height - 10;
     });
     const [tx, ty] = blocked.split(",").map(Number);
     expect(placementProblem("barn", tx, ty, [])).toBe("blocked");
+  });
+
+  it("won't cover a bed, but covers the squares around one fine", () => {
+    const fit = firstFit("barn");
+    const bed = new Set([`${fit.tx + 1},${fit.ty + 1}`]);
+    expect(placementProblem("barn", fit.tx, fit.ty, [], null, [], bed)).toBe("bed");
+    expect(placementProblem("barn", fit.tx, fit.ty, [], null, [], new Set())).toBeNull();
+    const elsewhere = new Set([`${fit.tx + 20},${fit.ty + 20}`]);
+    expect(placementProblem("barn", fit.tx, fit.ty, [], null, [], elsewhere)).toBeNull();
   });
 
   it("won't stand on another building, but a building doesn't block its own move", () => {

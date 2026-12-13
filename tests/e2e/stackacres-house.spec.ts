@@ -70,7 +70,7 @@ async function enter(page: Page, building: typeof HOUSE) {
 test("Ray never opens the kitchen, and the counter inside the house does", async ({ context, page }) => {
   await openStackAcres(context, page);
 
-  // Ray, out on the Homestead, opens his own bubble and nothing else. Ray keeps a routine (lib/stackacres-td/npc-schedules.ts): at 8 he is tending the greenhouse, out on the Homestead.
+  // Ray, out on the Homestead, opens his own bubble and nothing else. Ray keeps a routine (lib/stackacres-td/npc-schedules.ts): at 8 he is out on the Homestead, at the well or tending the greenhouse once one stands.
   await page.evaluate(() => (window as unknown as { __stackacres: TopdownHandle }).__stackacres.scene.setClock(8));
   // A frame or two for him to be put where his day has got to.
   await page.waitForTimeout(500);
@@ -127,7 +127,7 @@ test("the bed in the house is slept in by night and turns you away by day", asyn
   await tapWorld(page, BED);
   await page.waitForTimeout(WALK_MS);
 
-  // A game day is 13 minutes, so the test can land at any hour: by day the bed says when it can be slept in,
+  // A game day is 20 minutes, so the test can land at any hour: by day the bed says when it can be slept in,
   // from 6 PM it asks first. Both mean the bed was reached and heard.
   const refusal = page.getByText("Not sleepy yet. You can sleep from 6 PM.");
   const ask = page.getByRole("dialog", { name: "Go to sleep?" });

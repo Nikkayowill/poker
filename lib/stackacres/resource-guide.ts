@@ -135,11 +135,15 @@ const DESCRIPTIONS: Readonly<Record<GuideItemId, string>> = {
   flour: "Ground from wheat at the Feed Grinder.",
   cheese: "Made from milk at the Cream Separator.",
   cloth: "Woven from wool at the Loom.",
-  cake: "Baked from eggs, milk and flour.",
+  cake: "Baked from eggs, milk and flour in the kitchen oven.",
   bread: "Baked from flour in the kitchen oven.",
   stew: "Cooked from garden crops in the kitchen.",
   salad: "Tossed from greens at the kitchen counter.",
   cattle_feed: "Milled from corn for the cattle.",
+  biscuits: "Baked from flour and an egg in the kitchen oven.",
+  pot_pie: "Baked from flour and garden crops in the kitchen oven.",
+  coleslaw: "Chopped from cabbage and carrot at the kitchen counter.",
+  wool_blanket: "Woven from cloth at the Loom.",
 };
 
 /* ------------------------------------------------------------------ */

@@ -21,7 +21,8 @@ import {
   type StackAcresStock,
 } from "./catalogue";
 import type { StackAcresBuyableCutter } from "./cutters";
-import type { StackAcresBuyableEquipment } from "./tractor";
+import type { StackAcresBuyableEquipment } from "./hoes";
+import type { SprinklerKind } from "./sprinklers";
 import type { HiddenZoneId, SecretItemId } from "./secrets";
 import type { NpcId } from "./friendship";
 import type { MachineItemId } from "./machine-items";
@@ -37,7 +38,7 @@ import type { GroceryItemKind } from "./grocery-layout";
 
 export type Action =
   | { action: "expand-capacity"; stock: StackAcresStock }
-  | { action: "build-greenhouse" }
+  | { action: "build-greenhouse"; tx: number; ty: number }
   // `tx`/`ty` name the bed `onRadialSeed` tapped, when the tap named a real
   // bed -- see `predictStackAcresAction`'s "stock" case in
   // optimistic-actions.ts for why the optimistic guess needs them too, not
@@ -96,8 +97,8 @@ export type Action =
   // fills the shelf with Stone, same posture as `chop-tree`.
   | { action: "mine-stone"; nodeId: string }
   // One pick at one of the Homestead's forage bushes (lib/stackacres/forage.ts):
-  // fills the SEED shelf, not the inventory, and moves no Gold. No crop: the bush's own pick count decides which seed comes
-  // off it, so there is nothing here for a client to name.
+  // eats the berries for a little energy and moves no Gold. Nothing is rolled, so there is nothing here for a
+  // client to name.
   | { action: "gather-forage"; nodeId: string }
   | { action: "clear"; unitId: string }
   | { action: "buy-feed"; itemId: string; quantity: number }
@@ -111,7 +112,7 @@ export type Action =
   | { action: "upgrade-tool" }
   | { action: "upgrade-axe"; pay: AxePayment }
   | { action: "buy-cutter"; cutter: StackAcresBuyableCutter }
-  // A machine from Ray (./tractor.ts). Spends Gold and Metal.
+  // A better hoe (./hoes.ts). Spends Gold.
   | { action: "buy-equipment"; kind: StackAcresBuyableEquipment }
   // Earl, the hired hand (./hired-hand.ts). `hire-hand` pays his first day;
   // `hand-chores` pays any wage owed and lets him take a pass at the beds.
@@ -121,8 +122,8 @@ export type Action =
   // The processing track, all from the Workshop sheet (WorkshopModal.tsx).
   // `place-machine` spends Gold; the rest move inventory only.
   | { action: "place-machine"; kind: MachineKind }
-  // One batch. Instant for a Dairy or a Loom; a Mill enqueues and `work`
-  // collects it.
+  // One or more batches. Instant for a Dairy, Loom, Stew Pot or Counter; a Mill or
+  // Oven enqueues and `work` collects it.
   | { action: "process"; recipe: RecipeId; batches?: number }
   // The Vat and the Cellar take no new batches; one sealed before that still collects.
   | { action: "collect-vat" }
@@ -151,11 +152,17 @@ export type Action =
   // Placeable soil beds (./soil.ts). `tx`/`ty` are SOIL_TILE lattice
   // coordinates, not world units -- see soilTileAt. Breaking ground is free:
   // neither action spends or refunds anything.
-  // `tiles` is the tractor's straight row; `tx`/`ty` stay the first bed of it.
+  // `tiles` is a hoe's straight row; `tx`/`ty` stay the first bed of it.
   | { action: "place-soil-tile"; tx: number; ty: number; tiles?: { tx: number; ty: number }[] }
   | { action: "remove-soil-tile"; tx: number; ty: number }
   | { action: "place-fence"; tx: number; ty: number }
   | { action: "remove-fence"; tx: number; ty: number }
+  // Sprinklers (./sprinklers.ts), by soil square. Wood and Stone only, both ways; no Gold.
+  | { action: "place-sprinkler"; tx: number; ty: number; kind: SprinklerKind }
+  | { action: "remove-sprinkler"; tx: number; ty: number }
+  // Cobblestone path pieces (./cobblestone.ts), by map square. Stone only, both ways; no Gold.
+  | { action: "place-path"; tx: number; ty: number }
+  | { action: "remove-path"; tx: number; ty: number }
   // Sheep and cattle stand where the player sets them (./herd.ts), by Homestead
   // map square. Neither spends or refunds anything.
   | { action: "place-animal"; unitId: string; tx: number; ty: number }
@@ -282,7 +289,7 @@ export function intentOf(body: Action): string {
   // Likewise one piece of the grocery's floor, and one person at a time hired or let go. Keyed on kind as
   // well as the square, checked before the generic `tx` branch below: two different kinds can share a
   // square (a rug under a fixture), and buying one must never be taken for a retry of the other.
-  // A tractor row is its own intent, apart from a single bed at its first square.
+  // A hoe's row is its own intent, apart from a single bed at its first square.
   if (body.action === "place-soil-tile" && body.tiles && body.tiles.length > 0) {
     return `place-soil-tile:${body.tiles.map((tile) => `${tile.tx},${tile.ty}`).join(";")}`;
   }
@@ -365,7 +372,7 @@ export function purchaseCueText(body: Action): string | null {
     case "buy-cutter":
       return "New tool in hand!";
     case "build-greenhouse":
-      return "Greenhouse begun!";
+      return "Greenhouse raised!";
     case "deploy-drone":
       return "Drone deployed!";
     case "buy-building":

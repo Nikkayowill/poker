@@ -37,11 +37,11 @@ describe("intentOf: farm taps that must not swallow each other", () => {
     expect(intentOf({ action: "stock", stock: "carrot", tiles: [{ tx: 1, ty: 2 }, { tx: 2, ty: 2 }] })).not.toBe(here);
   });
 
-  it("keeps a tractor row apart from a single bed at its first square", () => {
+  it("keeps a hoe row apart from a single bed at its first square", () => {
     const single = intentOf({ action: "place-soil-tile", tx: 1, ty: 2 });
     const row = intentOf({ action: "place-soil-tile", tx: 1, ty: 2, tiles: [{ tx: 1, ty: 2 }, { tx: 2, ty: 2 }] });
     expect(row).not.toBe(single);
-    expect(intentOf({ action: "buy-equipment", kind: "tractor" })).toBe("buy-equipment:tractor");
+    expect(intentOf({ action: "buy-equipment", kind: "steel_hoe" })).toBe("buy-equipment:steel_hoe");
   });
 
   it("keeps two grocery fixtures of different kinds bought on the same square apart", () => {
@@ -88,7 +88,7 @@ describe("purchaseCueText: the instant toast a spend gets", () => {
     expect(purchaseCueText({ action: "buy-seed", crop: "corn", quantity: 1 })).toBeTruthy();
     expect(purchaseCueText({ action: "upgrade-tool" })).toBeTruthy();
     expect(purchaseCueText({ action: "buy-cutter", cutter: "mower" })).toBeTruthy();
-    expect(purchaseCueText({ action: "build-greenhouse" })).toBeTruthy();
+    expect(purchaseCueText({ action: "build-greenhouse", tx: 40, ty: 20 })).toBeTruthy();
     expect(purchaseCueText({ action: "deploy-drone" })).toBeTruthy();
   });
 

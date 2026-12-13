@@ -4,6 +4,7 @@ import { BARN_FOOTPRINT, FARM_ZONE, WHEAT_FIELD, growAreaBounds } from "./world"
 import {
   GREENHOUSE_ALLOWED_STOCK,
   GREENHOUSE_BUILD_COST,
+  GREENHOUSE_BUILD_GOLD,
   GREENHOUSE_GROWTH_MULTIPLIER,
   GREENHOUSE_PLOT,
   GREENHOUSE_SLOT_CAP,
@@ -104,34 +105,49 @@ describe("environmentModifierFor", () => {
 });
 
 describe("greenhouseBuildCheck", () => {
+  const RICH = GREENHOUSE_BUILD_GOLD;
+
   it("refuses when nothing is held", () => {
-    const check = greenhouseBuildCheck({}, false);
+    const check = greenhouseBuildCheck({}, 0, false);
     expect(check.ok).toBe(false);
     expect(check.alreadyBuilt).toBe(false);
+    expect(check.gold.met).toBe(false);
     expect(check.lines.every((line) => !line.met)).toBe(true);
   });
 
-  it("is ok once every line is met", () => {
-    const check = greenhouseBuildCheck({ flour: 20, cloth: 12 }, false);
+  it("is ok once the Gold and every line are met", () => {
+    const check = greenhouseBuildCheck({ flour: 20, cloth: 12 }, RICH, false);
     expect(check.ok).toBe(true);
+    expect(check.gold.met).toBe(true);
     expect(check.lines.every((line) => line.met)).toBe(true);
   });
 
   it("stays short by even one unit of one line", () => {
-    const check = greenhouseBuildCheck({ flour: 19, cloth: 12 }, false);
+    const check = greenhouseBuildCheck({ flour: 19, cloth: 12 }, RICH, false);
     expect(check.ok).toBe(false);
     const flourLine = check.lines.find((line) => line.item === "flour");
     expect(flourLine?.met).toBe(false);
   });
 
+  it("stays short by one Gold", () => {
+    const check = greenhouseBuildCheck({ flour: 20, cloth: 12 }, RICH - 1, false);
+    expect(check.ok).toBe(false);
+    expect(check.gold.met).toBe(false);
+  });
+
+  it("is met for an account that never runs out of Gold", () => {
+    const check = greenhouseBuildCheck({ flour: 20, cloth: 12 }, Number.POSITIVE_INFINITY, false);
+    expect(check.ok).toBe(true);
+  });
+
   it("refuses outright when already built, regardless of inventory", () => {
-    const check = greenhouseBuildCheck({ flour: 999, cloth: 999 }, true);
+    const check = greenhouseBuildCheck({ flour: 999, cloth: 999 }, RICH * 10, true);
     expect(check.ok).toBe(false);
     expect(check.alreadyBuilt).toBe(true);
   });
 
   it("its two cost lines match GREENHOUSE_BUILD_COST exactly", () => {
-    const check = greenhouseBuildCheck({}, false);
+    const check = greenhouseBuildCheck({}, 0, false);
     const items = check.lines.map((line) => line.item).sort();
     expect(items).toEqual(Object.keys(GREENHOUSE_BUILD_COST).sort());
   });

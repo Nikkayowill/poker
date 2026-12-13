@@ -1,5 +1,6 @@
 import Phaser from "phaser";
 import type { Grid, Point } from "@/lib/stackacres-td/movement";
+import type { Fisher } from "./angler-rig";
 import { Mind, NOTICE_REACH, GREET_REACH, pickChat, facingToward, type Other } from "@/lib/stackacres-td/npc-mind";
 import { composeChat, talkers, type Chat, type Topic } from "@/lib/stackacres-td/npc-talk";
 import { TownTalk, type Ask, type Moment, type Nearby } from "@/lib/stackacres-td/town-talk";
@@ -9,14 +10,15 @@ import {
   planDay,
   poseOn,
   seededRandom,
-  stepsFor,
+  stationNameOn,
   type AreaMap,
   type AreaSpecForRoutines,
   type DayPlan,
   type Dir,
   type Pose,
 } from "@/lib/stackacres-td/npc-routine";
-import { NPC_ROUTINES, NPC_STATIONS, NPC_TEMPERAMENTS } from "@/lib/stackacres-td/npc-schedules";
+import { NPC_ROUTINES, NPC_TEMPERAMENTS, scheduleFor, type FarmSchedule } from "@/lib/stackacres-td/npc-schedules";
+import type { GreenhouseSite } from "@/lib/stackacres/greenhouse-site";
 
 /** The NPC sheets' four-frame walk was timed for this pace. */
 const WALK_TIMED_FOR = 40;
@@ -53,8 +55,21 @@ interface Conversation {
   said: number;
 }
 
+/** A day's plan is a few ms of path finding (more on a phone), so a frame spends no more than this on
+ *  rebuilding old ones, and a rebuild that has not begun by then waits for the next frame. */
+const PLAN_MS_PER_FRAME = 3;
+/** From this hour the next day's plans are made ahead, so midnight doesn't plan everyone at once. */
+const PLAN_AHEAD_FROM_HOUR = 20;
+
 /** How long after the last word a bubble stays up. */
 const BUBBLE_LINGER_MS = 1200;
+
+function sameBlocked(a: ReadonlySet<string>, b: ReadonlySet<string>): boolean {
+  if (a === b) return true;
+  if (a.size !== b.size) return false;
+  for (const key of a) if (!b.has(key)) return false;
+  return true;
+}
 
 /** Whether someone keeps a routine, and so is placed by the clock rather than by area.json. */
 export function keepsRoutine(name: string): boolean {
@@ -72,11 +87,22 @@ export function keepsRoutine(name: string): boolean {
  * same on every device and different from yesterday.
  */
 export class NpcWalkers {
-  private plans = new Map<string, DayPlan>();
+  /** A plan and the state of the ground it was walked over, so a changed fence re-plans it a few at a time. */
+  private plans = new Map<string, { plan: DayPlan; ground: number }>();
+  /** Each area's picture of what blocks it is built once: the map itself never changes. */
+  private baseMaps = new WeakMap<AreaSpecForRoutines, AreaMap>();
+  /** The last live grid of every area the farmer has been in, kept for when he is somewhere else. */
+  private grids = new Map<string, Grid>();
+  /** Counts the times any area's blocked tiles really changed. */
+  private ground = 0;
+  /** Ms spent this frame on plans: a change to the ground must not re-plan everyone in one go. */
+  private planned = 0;
   private minds = new Map<string, Mind>();
   private keys = new Map<string, string>();
   private hooked = new WeakSet<Phaser.GameObjects.Sprite>();
   private live: { area: string; grid: Grid } | null = null;
+  /** Everyone's day on this farm: Ray and Ivy tend the Greenhouse only once one stands. */
+  private schedule: FarmSchedule = scheduleFor(null);
   /** People someone else is moving for now (the opening's choreography): left where they stand. */
   private held = new Set<string>();
   private msPerHour = 3_600_000;
@@ -100,6 +126,8 @@ export class NpcWalkers {
   private passing: { lines: { who: string; partner: string; text: string; at: number }[]; started: number; said: number }[] = [];
   private lastDay = 0;
   private lastHour = 12;
+  /** Who was fishing on the map on the last frame, and which way they face: the scene hangs a line on each. */
+  private fishing: Fisher[] = [];
   /** Who was on the map and where on the last frame, for who is about when someone is asked for news. */
   private lastShown: { name: string; x: number; y: number; doing: string }[] = [];
 
@@ -113,13 +141,10 @@ export class NpcWalkers {
 
   /** The kind of place someone is keeping at `hour` on `day`, by the end of their station's name ("stalls"), or undefined. */
   private placeOf(name: string, day: number, hour: number): string | undefined {
-    const routine = NPC_ROUTINES[name];
-    if (!routine) return undefined;
-    const steps = stepsFor(routine, day);
-    let at = steps[steps.length - 1];
-    for (const step of steps) if (step.hour <= hour) at = step;
+    if (!this.schedule.routines[name]) return undefined;
+    const kept = stationNameOn((d) => this.plan(name, d), day * 24 + hour);
     // "mabel-stalls-2" is the second spot at the stalls.
-    const tail = at?.station.split("-").slice(1).join("-").replace(/-\d+$/, "");
+    const tail = kept.split("-").slice(1).join("-").replace(/-\d+$/, "");
     return tail || undefined;
   }
 
@@ -160,6 +185,11 @@ export class NpcWalkers {
     private readonly standing: Record<Dir, string>,
   ) {}
 
+  /** The people fishing on this map right now. */
+  anglers(): readonly Fisher[] {
+    return this.fishing;
+  }
+
   names(): string[] {
     return Object.keys(NPC_ROUTINES);
   }
@@ -167,6 +197,18 @@ export class NpcWalkers {
   /** The walk grid of the area the farmer is in, with his fences and whatever stands today. */
   setLiveGrid(area: string, grid: Grid): void {
     this.live = { area, grid };
+    const before = this.grids.get(area);
+    this.grids.set(area, grid);
+    // Walking back into a place with nothing changed is not a reason to plan everyone's day again.
+    if (before && sameBlocked(before.blocked, grid.blocked)) return;
+    this.ground += 1;
+  }
+
+  /** The farm's Greenhouse went up (or came down): Ray and Ivy's days are planned again around it. */
+  setGreenhouse(site: GreenhouseSite | null): void {
+    const next = scheduleFor(site);
+    if (next === this.schedule) return;
+    this.schedule = next;
     this.stale = true;
   }
 
@@ -237,16 +279,26 @@ export class NpcWalkers {
       this.plans.clear();
     }
     const key = `${name}:${day}`;
-    let plan = this.plans.get(key);
-    if (!plan) {
-      const areas: Record<string, AreaMap> = {};
-      for (const [area, spec] of this.specs) areas[area] = areaMapOf(spec);
-      if (this.live && areas[this.live.area]) areas[this.live.area] = { ...areas[this.live.area], grid: this.live.grid };
-      plan = planDay(NPC_ROUTINES[name], NPC_STATIONS, areas, this.msPerHour, this.varied ? daySeed(name, day) : undefined, this.varied ? day : undefined);
-      this.plans.set(key, plan);
-      // Today and yesterday are all anyone needs; the oldest go first.
-      while (this.plans.size > this.names().length * 3) this.plans.delete(this.plans.keys().next().value!);
+    const kept = this.plans.get(key);
+    // A plan made over older ground is still a good guess: it is served until its turn to be rebuilt comes.
+    if (kept && (kept.ground === this.ground || this.planned >= PLAN_MS_PER_FRAME)) return kept.plan;
+    const began = performance.now();
+    const areas: Record<string, AreaMap> = {};
+    for (const [area, spec] of this.specs) {
+      let base = this.baseMaps.get(spec);
+      if (!base) {
+        base = areaMapOf(spec);
+        this.baseMaps.set(spec, base);
+      }
+      areas[area] = base;
     }
+    for (const [area, grid] of this.grids) if (areas[area]) areas[area] = { ...areas[area], grid };
+    const plan = planDay(this.schedule.routines[name], this.schedule.stations, areas, this.msPerHour, this.varied ? daySeed(name, day) : undefined, this.varied ? day : undefined);
+    this.plans.delete(key);
+    this.plans.set(key, { plan, ground: this.ground });
+    this.planned += performance.now() - began;
+    // Yesterday, today and tomorrow are all anyone needs; the oldest go first.
+    while (this.plans.size > this.names().length * 3) this.plans.delete(this.plans.keys().next().value!);
     return plan;
   }
 
@@ -288,6 +340,7 @@ export class NpcWalkers {
     speak: (name: string, partner: string, text: string, ms: number) => void,
   ): void {
     const dt = Math.min(delta, 100);
+    this.planned = 0;
     const gameHours = day * 24 + hour;
     const night = hour >= 22 || hour < 5;
     // Establish the day's streams before any NPC is asked for its mind. Calls
@@ -302,6 +355,7 @@ export class NpcWalkers {
     }
 
     const shown: { name: string; x: number; y: number; mind: Mind; doing: string }[] = [];
+    const fishing: Fisher[] = [];
     for (const name of this.names()) {
       const node = nodes.get(name);
       if (!node) continue;
@@ -361,6 +415,13 @@ export class NpcWalkers {
       this.place(node, look.x, look.y);
       shown.push({ name, x: look.x, y: look.y, mind, doing: look.anim });
       if (look.says) say(name, look.says);
+      // Someone fishing sideways to the water is animated by the angler rig (their casts, bites and catches),
+      // not by the looped chore here.
+      if (look.anim === "fish" && (look.facing === "left" || look.facing === "right")) {
+        fishing.push({ name, x: look.x, y: look.y, facing: look.facing, sprite: node.sprite });
+        this.keys.delete(name);
+        continue;
+      }
 
       const key = `${look.anim}_${look.facing}`;
       const timeScale = look.anim === "walk" ? look.walkSpeed / WALK_TIMED_FOR : look.animRate;
@@ -394,6 +455,7 @@ export class NpcWalkers {
       }
     }
 
+    this.fishing = fishing;
     this.lastShown = shown.map(({ name, x, y, doing }) => ({ name, x, y, doing }));
     if (!reducedMotion && !night && now >= this.nextChatCheck) {
       this.nextChatCheck = now + CHAT_CHECK_MS;
@@ -403,6 +465,18 @@ export class NpcWalkers {
     }
     this.speakLines(now, speak);
     this.speakPassing(now, speak);
+    this.planAhead(day, hour);
+  }
+
+  /** Late in the day, makes tomorrow's plans one or two a frame, so midnight finds them ready. */
+  private planAhead(day: number, hour: number): void {
+    if (hour < PLAN_AHEAD_FROM_HOUR) return;
+    for (const name of this.names()) {
+      if (this.planned >= PLAN_MS_PER_FRAME) return;
+      const have = this.plans.get(`${name}:${day + 1}`);
+      if (have && have.ground === this.ground) continue;
+      this.plan(name, day + 1);
+    }
   }
 
   /** Two people set off to meet: what they will say is settled now, and starts when they are face to face. */

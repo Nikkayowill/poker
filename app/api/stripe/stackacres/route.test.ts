@@ -32,8 +32,6 @@ import { POST } from "./route";
 function buy() {
   return new NextRequest("https://www.stackchips.test/api/stripe/stackacres", {
     method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ over18: true }),
   });
 }
 

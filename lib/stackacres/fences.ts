@@ -18,7 +18,7 @@
  * walks, not soil tiles. Pure: the server and the scene both import this.
  */
 
-import { isHoeableMapTile } from "./hoeable";
+import { isHomesteadHoeableMapTile } from "./hoeable";
 
 /** Wood one piece takes, and gives back when it comes up. */
 export const FENCE_WOOD_COST = 2;
@@ -37,7 +37,7 @@ export function fenceKey(tx: number, ty: number): string {
 
 /** Whether a piece may go on this map square, before beds and what the farm already has. */
 export function isFenceableMapTile(tx: number, ty: number): boolean {
-  return isHoeableMapTile(tx, ty);
+  return isHomesteadHoeableMapTile(tx, ty);
 }
 
 /**

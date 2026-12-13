@@ -26,6 +26,7 @@
  */
 
 import { pickCaughtFish, type CastTier, type FishSpecies } from "./fishing";
+import { fishingBarBonus } from "./skills";
 import { clampFrameMs } from "./world";
 
 /** Length of the fish marker as a fraction of the track. Shared by all
@@ -136,6 +137,9 @@ export type FishingGaugePhase = "playing" | "landed" | "escaped";
 
 export interface FishingGaugeState {
   readonly species: FishSpecies;
+  /** Length of the capture bar as a fraction of the track: the species' own
+   *  span plus what Fishing adds. */
+  readonly barSpan: number;
   readonly phase: FishingGaugePhase;
   /** Bottom edge of the capture bar, 0..1 - barSpan. */
   readonly barPos: number;
@@ -194,14 +198,17 @@ export function fishGaugeProfile(species: FishSpecies): FishGaugeProfile {
 export function createFishingGaugeState(
   species: FishSpecies,
   random: () => number = Math.random,
+  fishingLevel = 0,
 ): FishingGaugeState {
   const profile = fishGaugeProfile(species);
+  const barSpan = profile.barSpan + fishingBarBonus(fishingLevel);
   const fishPos = maxPos(FISH_MARKER_SPAN) / 2;
-  const centred = fishPos + FISH_MARKER_SPAN / 2 - profile.barSpan / 2;
+  const centred = fishPos + FISH_MARKER_SPAN / 2 - barSpan / 2;
   return {
     species,
+    barSpan,
     phase: "playing",
-    barPos: clamp(centred, 0, maxPos(profile.barSpan)),
+    barPos: clamp(centred, 0, maxPos(barSpan)),
     barVel: 0,
     fishPos,
     fishTarget: rollFishTarget(random),
@@ -218,8 +225,7 @@ export function createFishingGaugeState(
  * only a complete miss drains.
  */
 export function gaugeOverlap(state: FishingGaugeState): number {
-  const profile = fishGaugeProfile(state.species);
-  const barTop = state.barPos + profile.barSpan;
+  const barTop = state.barPos + state.barSpan;
   const fishTop = state.fishPos + FISH_MARKER_SPAN;
   const covered = Math.min(barTop, fishTop) - Math.max(state.barPos, state.fishPos);
   return clamp(covered / FISH_MARKER_SPAN, 0, 1);
@@ -252,8 +258,8 @@ export function stepFishingGauge(
   // so a bar held against the top does not bank momentum for the release.
   const accel = holding ? BAR_LIFT - BAR_GRAVITY : -BAR_GRAVITY;
   let barVel = clamp(state.barVel + accel * dt, -BAR_MAX_SPEED, BAR_MAX_SPEED);
-  const barLimit = maxPos(profile.barSpan);
-  const barFloor = -profile.barSpan * BAR_SINK;
+  const barLimit = maxPos(state.barSpan);
+  const barFloor = -state.barSpan * BAR_SINK;
   let barPos = state.barPos + barVel * dt;
   if (barPos <= barFloor) {
     barPos = barFloor;

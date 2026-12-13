@@ -42,7 +42,7 @@ function ctx(overrides: Partial<FarmPredictContext> = {}): FarmPredictContext {
     contract: null,
     secrets: { held: {}, boostArmed: false },
     secretDonations: {} as FarmPredictContext["secretDonations"],
-    greenhouseBuilt: true,
+    greenhouse: { tx: 40, ty: 20 },
     cropFieldsUnlocked: false,
     soilTiles: [],
     forageNodes: [],
@@ -137,13 +137,10 @@ function noop(): void {}
 /** The panel as the farm draws it, as HTML. */
 function panel(overrides: Partial<GreenhousePanelProps> = {}): string {
   const props: GreenhousePanelProps = {
-    built: true,
-    inventory: {},
     units: [],
     seedStock: {},
     water: WATER_CAPACITY,
     busy: false,
-    onBuild: noop,
     onSow: noop,
     onWater: noop,
     onCollect: noop,
@@ -188,9 +185,15 @@ describe("the Greenhouse panel", () => {
     expect(html).toContain(`${SEED_SELLER_NAME} sells it at`);
   });
 
-  it("says the build makes crops faster, not a slower pace", () => {
-    const html = panel({ built: false });
-    expect(html).toContain(`Crops grow ${GREENHOUSE_FASTER_PERCENT}% faster in here`);
+  it("says the beds are faster than the open field, not a slower pace", () => {
+    const html = panel();
+    expect(html).toContain(`${GREENHOUSE_FASTER_PERCENT}% faster than the open field`);
     expect(html).not.toContain("pace");
+  });
+
+  it("no longer has a build screen: that is the Workshop's and the map's", () => {
+    const html = panel();
+    expect(html).not.toContain("Build the Greenhouse");
+    expect(html).not.toContain("Not built yet");
   });
 });

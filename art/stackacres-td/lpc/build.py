@@ -173,6 +173,10 @@ def stepped(walk, stand):
 # stride is his. Everyone else keeps the 112 frame sheet the game already loads, except the grocery's
 # people, who walk the shop floor all day and are only loaded where the shop is.
 STORE_PEOPLE = set(cast.STORE_STAFF) | set(cast.STORE_SHOPPERS)
+# The few townsfolk who fish the river from its bank (lib/stackacres-td/npc-townsfolk.ts): the only farm
+# action a shopper's sheet carries.
+ANGLERS = {"sam", "hugo", "tilly"}
+ANGLING = ("fish",)
 STRIDES = {"farmer"} | STORE_PEOPLE | set(cast.FARM_HANDS)
 
 # What the grocery's people do, cut from LPC poses (lib/stackacres-td/work-board.ts `Act`): reaching out
@@ -274,7 +278,7 @@ def frames_for(name, height):
         out.append(("walk", d, [place(f, height) for f in pick], [WALK_MS] * 4))
     # The grocery's people never farm, so their sheets skip the farm's actions (the first sixteen frames,
     # the walk that holds the standing poses the scene names by index, stay where they are).
-    for action, how in ACTIONS.items() if name not in STORE_PEOPLE else ():
+    for action, how in ACTIONS.items() if name not in STORE_PEOPLE else ((a, h) for a, h in ACTIONS.items() if a in ANGLING and name in ANGLERS):
         for d in DIRS:
             who = dressed(how["tools"])
             if how.get("poses") == "pick":

@@ -1,5 +1,5 @@
 /**
- * The farm's clock: one game day every 13 real minutes, shared by the server and the browser.
+ * The farm's clock: one game day every 20 real minutes, shared by the server and the browser.
  *
  * Game time is world time: (now + offset) mod one day, read as 0..24 hours. A new farm's first open
  * sets its offset so it is 6 AM right then (`begin-day`); after that only sleeping moves the
@@ -8,8 +8,8 @@
  */
 
 /** One game day, in real milliseconds. */
-export const STACKACRES_DAY_MS = 13 * 60_000;
-/** One game hour, in real milliseconds (32.5 s). */
+export const STACKACRES_DAY_MS = 20 * 60_000;
+/** One game hour, in real milliseconds (50 s). */
 export const STACKACRES_HOUR_MS = STACKACRES_DAY_MS / 24;
 /** Sleeping wakes you at this hour. */
 export const WAKE_HOUR = 6;

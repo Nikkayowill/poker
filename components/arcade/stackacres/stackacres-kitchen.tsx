@@ -1,12 +1,20 @@
 "use client";
 
-import { useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { CELLAR_AGING_TIERS, toVatContainer, type VatContainer } from "@/lib/stackacres/aging";
 import { ENERGY_MAX, FOOD_ENERGY, FOOD_ITEMS, type FoodItem } from "@/lib/stackacres/energy";
-import { MACHINE_CATALOGUE, type MachineKind } from "@/lib/stackacres/machines";
+import { MACHINE_CATALOGUE, isMachineDone, machineProgress, type MachineKind } from "@/lib/stackacres/machines";
+import type { MachineView } from "@/lib/stackacres/optimistic-actions";
 import { machineItemIcon, machineItemLabel, type MachineItemId } from "@/lib/stackacres/machine-items";
-import { RECIPE_CATALOGUE, RECIPE_VERB, recipesForMachine, type RecipeId } from "@/lib/stackacres/recipes";
-import type { StackAcresInventory } from "@/lib/stackacres/inventory";
+import {
+  RECIPE_CATALOGUE,
+  RECIPE_VERB,
+  batchesAvailable,
+  isInstantRecipe,
+  recipesForMachine,
+  type RecipeId,
+} from "@/lib/stackacres/recipes";
+import { inventoryQuantity, type StackAcresInventory } from "@/lib/stackacres/inventory";
 import { missingLine, recipeIngredients } from "@/lib/stackacres/recipe-uses";
 import { BuildCostLines } from "./build-cost-lines";
 import { buildCost, buildShortfall, costSummary } from "@/lib/stackacres/build-cost";
@@ -19,6 +27,9 @@ import type { PainterName } from "./stackacres-art";
  * (./stackacres-house.tsx). Cook builds the Oven, the Stew Pot and the
  * Kitchen Counter and makes what they make; Eat turns food into energy. Food
  * is mainly for eating, so it sells for little more than what went in. The
+ * Oven runs on a short clock: a batch goes in, and the finished tray waits in
+ * the Oven until it is collected. The Stew Pot and the Counter are instant.
+ * Every recipe can also be made "all you can" in one tap. The
  * Preserves Cellar takes no new jars; its tab shows only while jars sealed
  * before that are still down there. Every button goes through the farm's own
  * `act`, so each one is optimistic like any other farm tap.
@@ -38,15 +49,16 @@ const KITCHEN_MACHINES = ["oven", "stew_pot", "counter"] as const satisfies read
 
 /** What each kitchen machine is for, before it is built. */
 const KITCHEN_PITCH: Record<(typeof KITCHEN_MACHINES)[number], string> = {
-  oven: "Bakes bread.",
+  oven: "Bakes bread, biscuits, pies and cake.",
   stew_pot: "Cooks garden stew.",
-  counter: "Tosses fresh garden salad.",
+  counter: "Tosses garden salad and chops coleslaw.",
 };
 
 const DONE_NOTE: Partial<Record<RecipeId, string>> = {
   bread: "Fresh bread!",
   stew: "A hot pot of stew!",
   salad: "A crisp garden salad!",
+  coleslaw: "Fresh coleslaw!",
 };
 
 export interface StackAcresKitchenProps {
@@ -54,13 +66,16 @@ export interface StackAcresKitchenProps {
   energy: number;
   inventory: StackAcresInventory;
   nowMs: number;
-  /** Which machines are placed. */
-  built: (kind: MachineKind) => boolean;
+  /** The machines the farm has placed, with any run in progress. */
+  machines: readonly MachineView[];
   /** Null while the profile is unknown; unlimited Gold passes Infinity. */
   goldBalance: number | null;
   busy: (intent: string) => boolean;
   onBuild: (kind: MachineKind) => Promise<KitchenResult>;
-  onMake: (recipe: RecipeId) => Promise<KitchenResult>;
+  /** `batches` makes that many in one tap. */
+  onMake: (recipe: RecipeId, batches?: number) => Promise<KitchenResult>;
+  /** Takes what a finished Oven run made. */
+  onCollect: () => Promise<KitchenResult>;
   onEat: (item: FoodItem) => Promise<KitchenResult>;
   /** Jars sealed in the Preserves Cellar before it stopped taking new ones. */
   cellar: VatContainer | null;
@@ -81,22 +96,41 @@ function waitLabel(ms: number): string {
   return rest === 0 ? `${hours}h` : `${hours}h ${rest}m`;
 }
 
+/** What the sheet says once a tap goes through. */
+function makeNote(recipe: RecipeId, batches: number): string {
+  const def = RECIPE_CATALOGUE[recipe];
+  if (!isInstantRecipe(recipe)) {
+    return batches > 1
+      ? `${batches} batches of ${def.label} are in the ${MACHINE_CATALOGUE[def.machine].label}. Come back for them.`
+      : `${def.label} is in the ${MACHINE_CATALOGUE[def.machine].label}. Come back for it.`;
+  }
+  if (batches > 1) return `Made ${machineItemLabel(def.output.item, def.output.quantity * batches)}!`;
+  return DONE_NOTE[recipe] ?? `Made ${machineItemLabel(def.output.item, 1)}!`;
+}
+
 export function StackAcresKitchen({
   tab,
   energy,
   inventory,
   nowMs,
-  built,
+  machines,
   goldBalance,
   busy,
   onBuild,
   onMake,
+  onCollect,
   onEat,
   cellar,
   onOpenCellar,
 }: StackAcresKitchenProps) {
   const [note, setNote] = useState<string | null>(null);
+  const [clock, setClock] = useState(() => Date.now());
   const full = energy >= ENERGY_MAX;
+  // The sheet is only open for a moment, so the clock just runs while it is.
+  useEffect(() => {
+    const id = window.setInterval(() => setClock(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, []);
 
   const run = async (call: () => Promise<KitchenResult>, done: string | ((result: KitchenResult) => string)) => {
     setNote(null);
@@ -143,24 +177,38 @@ export function StackAcresKitchen({
       {tab === "cook" && <p className="sa-sheet-note">Cook here, then eat when your energy runs low.</p>}
       {tab === "cook" && (
         <div className="sa-kitchen-grid">
-          {KITCHEN_MACHINES.map((kind) =>
-            built(kind)
-              ? recipesForMachine(kind).map((recipe) => (
+          {KITCHEN_MACHINES.map((kind) => {
+            const machine = machines.find((candidate) => candidate.kind === kind);
+            if (!machine) return buildCard(kind, KITCHEN_PITCH[kind]);
+            const inUse = machine.status === "working";
+            return (
+              <Fragment key={kind}>
+                {inUse && (
+                  <KitchenRun
+                    machine={machine}
+                    now={new Date(clock)}
+                    busy={busy}
+                    onCollect={() => void run(onCollect, "Taken out of the oven.")}
+                  />
+                )}
+                {recipesForMachine(kind).map((recipe) => (
                   <KitchenRecipe
                     key={recipe}
                     recipe={recipe}
                     inventory={inventory}
+                    inUse={inUse}
                     busy={busy}
-                    onMake={() =>
+                    onMake={(batches) =>
                       void run(
-                        () => onMake(recipe),
-                        DONE_NOTE[recipe] ?? `Made ${machineItemLabel(RECIPE_CATALOGUE[recipe].output.item, 1)}!`,
+                        () => onMake(recipe, batches),
+                        makeNote(recipe, batches),
                       )
                     }
                   />
-                ))
-              : buildCard(kind, KITCHEN_PITCH[kind]),
-          )}
+                ))}
+              </Fragment>
+            );
+          })}
         </div>
       )}
 
@@ -224,22 +272,32 @@ export function StackAcresKitchen({
 interface KitchenRecipeProps {
   recipe: RecipeId;
   inventory: StackAcresInventory;
+  /** The machine is busy with another run, so nothing new can go in. */
+  inUse: boolean;
   busy: (intent: string) => boolean;
-  onMake: () => void;
+  onMake: (batches: number) => void;
 }
 
 /** One recipe on a built machine, with what is held and what is still missing. */
-function KitchenRecipe({ recipe, inventory, busy, onMake }: KitchenRecipeProps) {
+function KitchenRecipe({ recipe, inventory, inUse, busy, onMake }: KitchenRecipeProps) {
   const ingredients = recipeIngredients(recipe, inventory);
   const ready = ingredients.every((ingredient) => ingredient.missing === 0);
   const def = RECIPE_CATALOGUE[recipe];
+  const batches = batchesAvailable(recipe, (item) => inventoryQuantity(inventory, item));
+  const pending = busy(`process:${recipe}`);
   return (
     <div className={ready ? "sa-stock-card sa-kitchen-card is-ready" : "sa-stock-card sa-kitchen-card"}>
       <h3>
         <StackAcresIcon name={icon(def.output.item)} size={22} />
-        <span>{def.label}</span>
+        <span>
+          {def.output.quantity > 1 ? `${def.output.quantity} ` : ""}
+          {def.label}
+        </span>
       </h3>
-      <p className="sa-kitchen-where">{MACHINE_CATALOGUE[def.machine].label}</p>
+      <p className="sa-kitchen-where">
+        {MACHINE_CATALOGUE[def.machine].label}
+        {!isInstantRecipe(recipe) && ` · ${Math.round(def.processingMs / 1000)}s`}
+      </p>
       <ul className="sa-kitchen-ingredients">
         {ingredients.map((ingredient) => {
           const short = missingLine(ingredient);
@@ -254,9 +312,52 @@ function KitchenRecipe({ recipe, inventory, busy, onMake }: KitchenRecipeProps) 
           );
         })}
       </ul>
-      <button type="button" className="sa-cta" disabled={busy(`process:${recipe}`) || !ready} onClick={onMake}>
+      <button type="button" className="sa-cta" disabled={pending || inUse || !ready} onClick={() => onMake(1)}>
         {RECIPE_VERB[recipe]} {def.label}
       </button>
+      {batches > 1 && (
+        <button type="button" className="sa-cta" disabled={pending || inUse} onClick={() => onMake(batches)}>
+          {RECIPE_VERB[recipe]} all · {machineItemLabel(def.output.item, def.output.quantity * batches)}
+        </button>
+      )}
+    </div>
+  );
+}
+
+interface KitchenRunProps {
+  machine: MachineView;
+  now: Date;
+  busy: (intent: string) => boolean;
+  onCollect: () => void;
+}
+
+/** What a machine on a clock is doing now: a countdown, or a finished tray waiting to be taken. */
+function KitchenRun({ machine, now, busy, onCollect }: KitchenRunProps) {
+  const done = isMachineDone(machine, now);
+  const progress = machineProgress(machine, now);
+  const recipe = machine.recipeId ? RECIPE_CATALOGUE[machine.recipeId] : null;
+  const what = recipe ? machineItemLabel(recipe.output.item, machine.unitsProcessing) : "A batch";
+  const left = machine.readyAt ? Math.max(0, Math.ceil((Date.parse(machine.readyAt) - now.getTime()) / 1000)) : 0;
+  return (
+    <div className={done ? "sa-stock-card sa-kitchen-card is-ready" : "sa-stock-card sa-kitchen-card"}>
+      <h3>{MACHINE_CATALOGUE[machine.kind].label}</h3>
+      {done ? (
+        <>
+          <p className="sa-stock-yield">{what} ready</p>
+          <button type="button" className="sa-cta" disabled={busy("work")} onClick={onCollect}>
+            Collect
+          </button>
+        </>
+      ) : (
+        <>
+          <p className="sa-stock-yield">
+            {what} · {Math.floor(left / 60)}:{(left % 60).toString().padStart(2, "0")}
+          </p>
+          <span className="sa-contract-bar" aria-hidden="true">
+            <span style={{ transform: `scaleX(${progress ?? 0})` }} />
+          </span>
+        </>
+      )}
     </div>
   );
 }

@@ -19,6 +19,22 @@ describe("applyRecipeOptimistically", () => {
     expect(result.next).toEqual({ eggs: 3, milk: 2, flour: 1, cake: 1 });
   });
 
+  it("scales a multi-input recipe by the batch count, and rolls back to the same shelf", () => {
+    const before = { eggs: 9, milk: 4, flour: 3 };
+    const result = applyRecipeOptimistically(before, "cake", 3);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.next).toEqual({ eggs: 3, milk: 1, flour: 0, cake: 3 });
+    expect(result.rollback()).toEqual(before);
+  });
+
+  it("refuses a stack the shelf cannot feed and says how short it is", () => {
+    const result = applyRecipeOptimistically({ milk: 7 }, "cheese", 3);
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result).toMatchObject({ item: "milk", shortfall: 2 });
+  });
+
   it("starts a byproduct the player has never held before at the batch size", () => {
     const result = applyRecipeOptimistically({ wool: 4 }, "cloth");
     expect(result.ok).toBe(true);

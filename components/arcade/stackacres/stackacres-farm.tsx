@@ -1,7 +1,9 @@
 "use client";
 
 import { fenceKey, type FencePiece } from "@/lib/stackacres/fences";
-import type { GuardDog } from "@/lib/stackacres/guard-dog";
+import { pathKey, type PathPiece } from "@/lib/stackacres/cobblestone";
+import { sprinklerKey, type Sprinkler, type SprinklerKind } from "@/lib/stackacres/sprinklers";
+import { dogSquares, type GuardDog } from "@/lib/stackacres/guard-dog";
 import { soilToMapTile } from "@/lib/stackacres/hoeable";
 import {
   useCallback,
@@ -124,11 +126,19 @@ import {
 import { machineItemLabel, machineItemNoun, type MachineItemId, type MachineProcessedItem } from "@/lib/stackacres/machine-items";
 import { FISHING_BAIT_ITEM, castTier, type FishSpecies } from "@/lib/stackacres/fishing";
 import { rollGaugeDifficulty } from "@/lib/stackacres/fishing-gauge";
+import {
+  NO_SKILL_XP,
+  levelForXp,
+  levelUpLine,
+  levelUpsBetween,
+  mergeSkillXp,
+  type SkillXp,
+} from "@/lib/stackacres/skills";
 import { rollQuarryDifficulty } from "@/lib/stackacres/hunt-proximity";
 import { QUARRY_CATALOGUE, bestWeapon, type QuarrySpecies } from "@/lib/stackacres/hunting";
 import type { WoodNodeSnapshot } from "@/lib/stackacres/wood";
 import type { StoneNodeSnapshot } from "@/lib/stackacres/stone-nodes";
-import type { ForageNodeSnapshot } from "@/lib/stackacres/forage";
+import { forageEnergyGain, type ForageNodeSnapshot } from "@/lib/stackacres/forage";
 import {
   ACTION_BATCH_WINDOW_MS,
   actionForUnits,
@@ -162,6 +172,7 @@ import { StackAcresSleepDialogue } from "./stackacres-sleep-dialogue";
 import { StackAcresFriendshipDialogue } from "./stackacres-friendship-dialogue";
 import { StackAcresSectorModal } from "./stackacres-sector-modal";
 import { StackAcresOpening } from "./stackacres-opening";
+import { useFarmPlaytime } from "./use-farm-playtime";
 import { useStackAcresOpening } from "./use-stackacres-opening";
 import { StackAcresTutorial } from "./stackacres-tutorial";
 import { useStackAcresTutorial } from "./use-stackacres-tutorial";
@@ -182,6 +193,7 @@ import { STORY_ITEM_CATALOGUE, isStoryItemId } from "@/lib/stackacres/story/item
 import type { StackAcresWorldApi, TapPoint, TravelerUnlocks } from "./world-contract";
 import { StackAcresToolbelt } from "./stackacres-toolbelt";
 import { StackAcresSeedWheel, type SeedWheelItem } from "./stackacres-seed-wheel";
+import { StackAcresBag } from "./stackacres-bag";
 import {
   BELT_TOOL_DEFS,
   beltAnimation,
@@ -256,17 +268,17 @@ import {
 } from "@/lib/stackacres/cutters";
 import { isUnbuiltCutter } from "@/lib/stackacres/unbuilt";
 import {
-  GET_OFF_TRACTOR_FIRST,
+  STACKACRES_EQUIPMENT,
   STACKACRES_EQUIPMENT_DEFS,
-  TRACTOR_ROW_LENGTH,
+  hoeRowLength,
   tilesAhead,
   workableRun,
   type StackAcresBuyableEquipment,
+  type Facing,
   type StackAcresEquipment,
-} from "@/lib/stackacres/tractor";
+} from "@/lib/stackacres/hoes";
 import {
   HIRED_HAND_BEDS_TO_HIRE,
-  HIRED_HAND_BLURB,
   HIRED_HAND_CHORES_EVERY_MS,
   HIRED_HAND_DAILY_WAGE,
   HIRED_HAND_NAME,
@@ -296,11 +308,13 @@ import {
 import { sendActionWithRetry } from "@/lib/stackacres/action-retry";
 import { EMPTY_EMPIRE, type EmpireSnapshot } from "@/lib/stackacres/empire-buildings";
 import { useEmpireBuild } from "./empire-build";
+import { useGreenhousePlace } from "./greenhouse-place";
+import { greenhouseSiteKey, type GreenhouseGround, type GreenhouseSite } from "@/lib/stackacres/greenhouse-site";
 import { useHerdPlace } from "./herd-place";
 import { comboLabel, nextCombo, type ComboState } from "@/lib/stackacres/combo";
 import { useAcreDeed } from "./acre-deed";
 import { acreGate, acresView, type StackAcresAcresView } from "@/lib/stackacres/acres";
-import { isHerdStock } from "@/lib/stackacres/herd";
+import { herdSquares, isHerdStock } from "@/lib/stackacres/herd";
 import type { GroceryView } from "@/lib/stackacres/grocery";
 import { useGroceryArrange } from "./grocery-arrange";
 import { GroceryDesk, type DeskTab } from "./grocery-desk";
@@ -488,11 +502,13 @@ interface StackAcresResponse {
    *  cutters, which leaves the Scythe alone in hand. */
   cutters?: StackAcresCutter[];
   boughtCutter?: StackAcresBuyableCutter;
-  /** Machines owned outright, like the tractor. Absent from a response older than them. */
+  /** The better hoes owned. Absent from a response older than them. */
   equipment?: StackAcresEquipment[];
   boughtEquipment?: StackAcresBuyableEquipment;
   /** Earl, or null when nobody works here. Absent from a response older than him. */
   hand?: HiredHandView | null;
+  /** XP in each skill (lib/stackacres/skills.ts). Absent from a response older than skills. */
+  skills?: SkillXp;
   hiredHand?: true;
   /** Only on `hand-chores`: what his pass did. */
   handChores?: HiredHandChores;
@@ -604,13 +620,16 @@ interface StackAcresResponse {
   /** Set by a `gather-forage` response to what THIS pick took. Null means
    *  the bush was already bare. Every other action's answer leaves this
    *  undefined. */
-  foraged?: { nodeId: string; crop: StackAcresCrop; quantity: number } | null;
+  foraged?: { nodeId: string; berries: number; energy: number } | null;
   /** Every forage bush's current state, always present -- see
    *  lib/stackacres/forage.ts's `ForageNodeSnapshot`. */
   forageNodes?: ForageNodeSnapshot[];
   landObstacles?: LandObstacleSnapshot[];
   /** Every fence piece this farm has put up, by Homestead map square. */
   fences?: FencePiece[];
+  /** Every sprinkler this farm has put up, by soil square. */
+  sprinklers?: Sprinkler[];
+  paths?: PathPiece[];
   /** The wild acres this farm owns and what the next one costs. */
   acres?: StackAcresAcresView;
   /** The guard dogs standing on the Homestead, by map square. */
@@ -622,12 +641,12 @@ interface StackAcresResponse {
    *  only from a response old enough to predate the feature. */
   secrets?: { held: Partial<Record<SecretItemId, number>>; boostArmed: boolean };
   secretDonations?: Record<SecretItemId, boolean>;
-  /** Whether the Greenhouse (lib/stackacres/greenhouse.ts) has been built.
-   *  Absent only from a response old enough to predate the feature, which
-   *  `applyResponse` reads as "not yet". */
-  greenhouseBuilt?: boolean;
+  /** Where the Greenhouse (lib/stackacres/greenhouse.ts) stands, or null while
+   *  the farm has none. Absent only from a response old enough to predate the
+   *  feature, which `applyResponse` reads as "not yet". */
+  greenhouse?: GreenhouseSite | null;
   /** Whether the Crop Fields (lib/stackacres/crop-fields.ts) have been
-   *  unlocked. Same "absent means not yet" posture as `greenhouseBuilt`. */
+   *  unlocked. Same "absent means not yet" posture as `greenhouse`. */
   cropFieldsUnlocked?: boolean;
   /** Whether this farm has already seen the opening (lib/stackacres/opening.ts). Only a live answer is
    *  trusted for it: the offline copy of the farm leaves it out. */
@@ -879,12 +898,14 @@ function farmFieldsOf(data: Partial<StackAcresResponse>): Partial<FarmFields> {
   if (data.tool) fields.tool = toStackAcresToolTier(data.tool);
   if (data.cutters) fields.cutters = ownedStackAcresCutters(data.cutters);
   if (typeof data.influence === "number") fields.influence = data.influence;
-  if (typeof data.greenhouseBuilt === "boolean") fields.greenhouseBuilt = data.greenhouseBuilt;
+  if (data.greenhouse !== undefined) fields.greenhouse = data.greenhouse;
   if (typeof data.cropFieldsUnlocked === "boolean") fields.cropFieldsUnlocked = data.cropFieldsUnlocked;
   if (data.soilTiles) fields.soilTiles = data.soilTiles;
   if (data.forageNodes) fields.forageNodes = data.forageNodes;
   if (data.landObstacles) fields.landObstacles = data.landObstacles;
   if (data.fences) fields.fences = data.fences;
+  if (data.sprinklers) fields.sprinklers = data.sprinklers;
+  if (data.paths) fields.paths = data.paths;
   if (data.guardDogs) fields.guardDogs = data.guardDogs;
   if (data.secrets) fields.secrets = data.secrets;
   if (data.secretDonations) fields.secretDonations = data.secretDonations;
@@ -954,10 +975,12 @@ export function StackAcresFarm() {
   // what is actually in hand: the pick while it is still owned, else the best.
   const [cutters, setCutters] = useState<StackAcresCutter[]>([STACKACRES_STARTING_CUTTER]);
   const [pickedCutter, setPickedCutter] = useState<StackAcresCutter | null>(null);
-  // The tractor, once bought, and whether he is up on it (the map says when that changes).
+  // The better hoes bought so far (lib/stackacres/hoes.ts).
   const [equipment, setEquipment] = useState<StackAcresEquipment[]>([]);
   const [hand, setHand] = useState<HiredHandView | null>(null);
-  const [driving, setDriving] = useState(false);
+  const [skills, setSkills] = useState<SkillXp>(NO_SKILL_XP);
+  /** The most skill XP any answer has shown, so a level-up is named once and a first load names none. */
+  const skillXpSeen = useRef<SkillXp | null>(null);
   const cutter = heldStackAcresCutter(pickedCutter, cutters);
   const visibleCutters = useMemo(
     () =>
@@ -1117,6 +1140,8 @@ export function StackAcresFarm() {
       ? pickedSeed
       : STACKACRES_CROPS.find((crop) => (seedStock[crop] ?? 0) > 0) ?? pickedSeed;
   const [seedWheelOpen, setSeedWheelOpen] = useState(false);
+  /** The bag page beside the belt: fence, sprinklers, and by the dock the rod and bait. */
+  const [bagOpen, setBagOpen] = useState(false);
   /** The one bed the hoe has asked about lifting. Cleared by anything else the player does. */
   const [armedLift, setArmedLift] = useState<{ tx: number; ty: number } | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -1206,7 +1231,7 @@ export function StackAcresFarm() {
   const [showGreenhouse, setShowGreenhouse] = useState(false);
   /** The player's house panel (./stackacres-house.tsx): the kitchen. */
   const [showHouse, setShowHouse] = useState(false);
-  const [greenhouseBuilt, setGreenhouseBuilt] = useState(false);
+  const [greenhouse, setGreenhouse] = useState<GreenhouseSite | null>(null);
   const [cropFieldsUnlocked, setCropFieldsUnlocked] = useState(false);
   /** Every choppable tree's current chop state -- see lib/stackacres/wood.ts.
    *  Empty until the first response lands, same "fresh player" posture
@@ -1216,13 +1241,19 @@ export function StackAcresFarm() {
    *  stone-nodes.ts. Same "fresh player" empty-until-first-response posture
    *  as `woodNodes` above. */
   const [stoneNodes, setStoneNodes] = useState<StoneNodeSnapshot[]>([]);
-  /** The forage bushes' ready/crop/respawn state, same "state lives in the
+  /** The forage bushes' ready/respawn state, same "state lives in the
    *  snapshot, never in the component" posture as `woodNodes` above. */
   const [forageNodes, setForageNodes] = useState<ForageNodeSnapshot[]>([]);
   /** What is still standing on land being cleared, same posture again
    *  (lib/stackacres/land-clearing.ts). */
   const [landObstacles, setLandObstacles] = useState<LandObstacleSnapshot[]>([]);
   const [fences, setFences] = useState<FencePiece[]>([]);
+  const [sprinklers, setSprinklers] = useState<Sprinkler[]>([]);
+  const [paths, setPaths] = useState<PathPiece[]>([]);
+  const pathAt = useMemo(() => new Set(paths.map((piece) => pathKey(piece.tx, piece.ty))), [paths]);
+  /** Which kind the Sprinkler slot puts up. A second press on the slot changes it. */
+  const [sprinklerKind, setSprinklerKind] = useState<SprinklerKind>("wooden");
+  const sprinklerAt = useMemo(() => new Map(sprinklers.map((sprinkler) => [sprinklerKey(sprinkler.tx, sprinkler.ty), sprinkler])), [sprinklers]);
   /** The run of quick picks, for the floating x2, x3. Feel only. */
   const pickCombo = useRef<ComboState | null>(null);
   /** The wild acres owned. Server answers only: an acre is never guessed. */
@@ -1412,6 +1443,7 @@ export function StackAcresFarm() {
   useOnboardingTour(profile, STACKACRES_TOUR_STEPS, farmFree && tutorial.settled && !tutorial.running);
 
   useStackAcresMusic(hasStarted, gameHourNow);
+  useFarmPlaytime();
 
   /**
    * The ambient soundscape, started by the same gesture the music is.
@@ -1778,12 +1810,14 @@ export function StackAcresFarm() {
     lay("tool", setToolTier);
     lay("cutters", setCutters);
     lay("influence", setInfluence);
-    lay("greenhouseBuilt", setGreenhouseBuilt);
+    lay("greenhouse", setGreenhouse);
     lay("cropFieldsUnlocked", setCropFieldsUnlocked);
     lay("soilTiles", setSoilTiles);
     lay("forageNodes", setForageNodes);
     lay("landObstacles", setLandObstacles);
     lay("fences", setFences);
+    lay("sprinklers", setSprinklers);
+    lay("paths", setPaths);
     lay("guardDogs", setGuardDogs);
     lay("secrets", setSecrets);
     lay("secretDonations", setSecretDonations);
@@ -1845,6 +1879,12 @@ export function StackAcresFarm() {
     if (data.acres) setAcres(data.acres);
     if (data.equipment) setEquipment(data.equipment);
     if (data.hand !== undefined) setHand(data.hand);
+    if (data.skills) {
+      const held = data.skills;
+      const merged = skillXpSeen.current ? mergeSkillXp(skillXpSeen.current, held) : held;
+      skillXpSeen.current = merged;
+      setSkills(merged);
+    }
     if (data.grocery !== undefined) setGrocery(data.grocery);
     // Fresh arrays on every answer; keeping the old one when nothing moved
     // saves the map a redraw.
@@ -1898,12 +1938,12 @@ export function StackAcresFarm() {
       contract: processing.contract,
       secrets,
       secretDonations,
-      greenhouseBuilt,
+      greenhouse,
       cropFieldsUnlocked,
       // This profile's placed soil.
       soilTiles,
-      // The bushes, so a pick can name the seed it is about to take and turn
-      // the bush picked-over without waiting on the round trip.
+      // The bushes, so a pick can turn the bush picked-over without waiting on
+      // the round trip.
       forageNodes,
       // What is still standing on land being cleared, so a swing counts down
       // under the finger.
@@ -1936,7 +1976,7 @@ export function StackAcresFarm() {
       processing,
       secrets,
       secretDonations,
-      greenhouseBuilt,
+      greenhouse,
       cropFieldsUnlocked,
       soilTiles,
     ],
@@ -2301,6 +2341,7 @@ export function StackAcresFarm() {
         }
         // This action's own claims are the one thing this answer is the truth
         // for, so they do not shield it.
+        const levelUps = data.skills && skillXpSeen.current ? levelUpsBetween(skillXpSeen.current, data.skills) : [];
         applyResponse(data, ownClaims);
         cacheStackAcresView(data);
         noteTutorialAction.current(body.action);
@@ -2382,7 +2423,7 @@ export function StackAcresFarm() {
         }
         if (body.action === "buy-equipment" && data.boughtEquipment) {
           goldSound();
-          setLastCollect({ text: "Your tractor is parked by the barn. Tap it to climb on.", nonce: Date.now() });
+          setLastCollect({ text: "A better hoe. It works more beds with each press.", nonce: Date.now() });
         }
         // A delivered contract sounds and toasts like the other Gold payer
         // does, so the two ways money arrives on this farm feel like the same
@@ -2518,6 +2559,7 @@ export function StackAcresFarm() {
             setLastCollect({ text: `${TRAVELER_CATALOGUE[data.storyResult.traveler].name} gives you ${gifts.join(", ")}`, nonce: Date.now() });
           }
         }
+        if (levelUps.length > 0) setLastCollect({ text: levelUpLine(levelUps[0]), nonce: Date.now() });
         return { ok: true, reward: data.contractReward, groceryPaid: data.groceryPaid, groceryToLoan: data.groceryToLoan, shipped: data.shipped };
       } catch {
         // The outcome is unknown -- the write may well have committed. The
@@ -2893,10 +2935,6 @@ export function StackAcresFarm() {
     };
   }, [builtKinds]);
   const millMachine = processing.machines.find((machine) => machine.kind === "mill") ?? null;
-  const kitchenBuilt = useCallback(
-    (kind: MachineKind) => processing.machines.some((machine) => machine.kind === kind),
-    [processing.machines],
-  );
   const onOpenCellar = useCallback(async () => {
     takeProcessingDelta();
     const result = await act({ action: "collect-cellar" });
@@ -3057,9 +3095,36 @@ export function StackAcresFarm() {
     unlimitedGold: profile?.unlimitedGold ?? false,
     act,
     farmerTile,
+    soilTiles,
+    paths,
   });
   const herdPlace = useHerdPlace({ active: onHomesteadMap, units: liveUnits, dogs: guardDogs, gold, act });
   const openHerd = herdPlace.open;
+  /** What already stands on the yard, for the Greenhouse's green and red squares. */
+  const greenhouseGround = useMemo<GreenhouseGround>(
+    () => ({
+      beds: new Set(
+        soilTiles.map((tile) => {
+          const { mx, my } = soilToMapTile(tile.tx, tile.ty);
+          return greenhouseSiteKey(mx, my);
+        }),
+      ),
+      fences: new Set(fences.map((piece) => greenhouseSiteKey(piece.tx, piece.ty))),
+      animals: new Set([...herdSquares(liveUnits), ...dogSquares(guardDogs)]),
+    }),
+    [soilTiles, fences, liveUnits, guardDogs],
+  );
+  const greenhousePlace = useGreenhousePlace({
+    active: onHomesteadMap,
+    greenhouse,
+    ground: greenhouseGround,
+    gold: profile?.goldBalance ?? 0,
+    unlimitedGold: profile?.unlimitedGold ?? false,
+    inventory: processing.inventory,
+    act,
+    farmerTile,
+  });
+  const beginGreenhouse = greenhousePlace.begin;
   const acreDeed = useAcreDeed({
     active: onHomesteadMap,
     acres,
@@ -3228,6 +3293,7 @@ export function StackAcresFarm() {
     toolSound();
     setError(null);
     setSeedWheelOpen(false);
+    setBagOpen(false);
     // Putting the hoe down forgets whichever bed it had asked about lifting, so
     // the question never outlives the tool that asked it.
     setArmedLift(null);
@@ -3387,6 +3453,7 @@ export function StackAcresFarm() {
         species: rollGaugeDifficulty(castTier(castPower)),
         title: "Something's on the line!",
         landedHint: "Reeling it in...",
+        fishingLevel: levelForXp(skills.fishing),
         onLanded: () => {
           world.current?.endFishingCast("landed");
           landedFish.current = null;
@@ -3425,13 +3492,12 @@ export function StackAcresFarm() {
         },
       });
     },
-    [act, energy],
+    [act, energy, skills.fishing],
   );
 
   /**
-   * A finger landed on the Greenhouse, or on the stone footing it goes up on
-   * (lib/stackacres/greenhouse.ts). Opens the same panel either way -- built
-   * or not is what decides which of its two screens shows.
+   * A finger landed on the built Greenhouse (lib/stackacres/greenhouse.ts).
+   * Opens its panel: the beds inside.
    */
   const onWorldGreenhouseTap = useCallback(() => {
     panelSound();
@@ -3444,11 +3510,6 @@ export function StackAcresFarm() {
     panelSound();
     setShowGreenhouse(false);
   }, []);
-
-  const onBuildGreenhouse = useCallback(() => {
-    buySound();
-    void act({ action: "build-greenhouse" });
-  }, [act]);
 
   const onSowGreenhouse = useCallback(
     (stock: StackAcresStock) => {
@@ -3724,7 +3785,7 @@ export function StackAcresFarm() {
   // beds already changed on screen under the optimistic patch.
   useEffect(() => () => flushSowRun(), [flushSowRun]);
 
-  /** The tractor's hoe: one request for the whole row, each bed held like a single till is. */
+  /** A better hoe's row: one request for the whole row, each bed held like a single till is. */
   const onPlaceSoilRow = useCallback(
     (tiles: { tx: number; ty: number }[]) => {
       const request = act({ action: "place-soil-tile", tx: tiles[0].tx, ty: tiles[0].ty, tiles });
@@ -3739,7 +3800,7 @@ export function StackAcresFarm() {
     [act],
   );
 
-  /** The tractor's seed drill: the row sown in one request, after any of its beds still being hoed. */
+  /** A better hoe's row, sown: the row sown in one request, after any of its beds still being hoed. */
   const onSowRow = useCallback(
     (stock: StackAcresCrop, tiles: { tx: number; ty: number }[]) => {
       flushSowRun();
@@ -3766,70 +3827,99 @@ export function StackAcresFarm() {
    * floated line per bed walked over would bury the map in text. A single press
    * says why, the same as a tap always has.
    */
+  /** What the belt needs to read a square: the target at a tile, and what the farmer holds. */
+  const beltView = useCallback(() => {
+    const targetFor = (tile: { tx: number; ty: number } | null, on: StackAcresUnitSnapshot | null): BeltTarget => ({
+      unit: on,
+      tile,
+      bedded: tile ? hasSoilTile(soilMapForTiles, tile.tx, tile.ty) : false,
+      armed: Boolean(tile && armedLift && armedLift.tx === tile.tx && armedLift.ty === tile.ty),
+      fenced: tile ? fencedSquares.has(soilSquareFenceKey(tile)) : false,
+      sprinkler: tile ? sprinklerAt.get(sprinklerKey(tile.tx, tile.ty)) ?? null : null,
+      pathed: tile ? pathAt.has(soilSquareFenceKey(tile)) : false,
+      gate: tile ? acreGateAtSoilTile(tile, ownedAcres) : undefined,
+    });
+    const beltContext: BeltContext = {
+      water,
+      feed,
+      shelfFeed: processing.inventory,
+      gold,
+      nowMs,
+      seed,
+      seedsHeld: seed ? seedStock[seed] ?? 0 : 0,
+      wood: processing.inventory.wood ?? 0,
+      stone: processing.inventory.stone ?? 0,
+      sprinklerKind,
+    };
+    return { targetFor, beltContext };
+  }, [armedLift, fencedSquares, sprinklerAt, pathAt, ownedAcres, soilMapForTiles, water, feed, processing.inventory, gold, nowMs, seed, seedStock, sprinklerKind]);
+
+  /**
+   * The row a better hoe (or the seed pouch) would work from the square in front of him: each bed the belt
+   * would till or plant, in a line, up to what the best hoe reaches. Null when there is no better hoe, no
+   * square, or the belt is holding something else. A single bed is a run of one.
+   */
+  const rowRunFor = useCallback(
+    (tile: { tx: number; ty: number } | null, facing: Facing | undefined) => {
+      const reach = hoeRowLength(equipment);
+      if (reach < 2 || (belt !== "hoe" && belt !== "seeds") || !tile || !facing) return null;
+      const { targetFor, beltContext } = beltView();
+      const want = belt === "hoe" ? "till" : "plant";
+      let seedsLeft = beltContext.seedsHeld;
+      const run = workableRun(tilesAhead(tile, facing, reach), (next) => {
+        if (want === "plant" && seedsLeft < 1) return false;
+        const slot = soilSlotForTile(soilMapForTiles, next.tx, next.ty);
+        const on = slot === null ? null : liveUnits.find((candidate) => candidate.soilSlot === slot) ?? null;
+        if (resolveBeltAction(belt, targetFor(next, on), beltContext).kind !== want) return false;
+        seedsLeft -= 1;
+        return true;
+      });
+      return { want, run } as const;
+    },
+    [equipment, belt, beltView, soilMapForTiles, liveUnits],
+  );
+
+  const [workPreview, setWorkPreview] = useState<readonly { tx: number; ty: number }[]>([]);
+  /** The Use key has been held still: show the squares a release will work, or clear them. */
+  const onUseCharge = useCallback(
+    (square: UseSquare | null) => {
+      const found = square ? rowRunFor(square.tile, square.facing) : null;
+      setWorkPreview(found && found.run.length > 0 ? found.run : []);
+    },
+    [rowRunFor],
+  );
+
   const onUseSquare = useCallback(
     (square: UseSquare) => {
-      // Driving, a tap on the ground is where to drive, not a bed to work.
-      if (square.bare && (driving || (belt !== "hoe" && belt !== "seeds" && belt !== "fence"))) return;
+      // A tap on the ground is where to walk, not a bed to work.
+      if (square.bare && belt !== "hoe" && belt !== "seeds" && belt !== "fence" && belt !== "sprinkler" && belt !== "path") return;
       const unit = square.unitId ? liveUnits.find((candidate) => candidate.id === square.unitId) ?? null : null;
-      const targetFor = (tile: { tx: number; ty: number } | null, on: StackAcresUnitSnapshot | null): BeltTarget => ({
-        unit: on,
-        tile,
-        bedded: tile ? hasSoilTile(soilMapForTiles, tile.tx, tile.ty) : false,
-        armed: Boolean(tile && armedLift && armedLift.tx === tile.tx && armedLift.ty === tile.ty),
-        fenced: tile ? fencedSquares.has(soilSquareFenceKey(tile)) : false,
-        gate: tile ? acreGateAtSoilTile(tile, ownedAcres) : undefined,
-      });
-      const beltContext: BeltContext = {
-        water,
-        feed,
-        shelfFeed: processing.inventory,
-        gold,
-        nowMs,
-        seed,
-        seedsHeld: seed ? seedStock[seed] ?? 0 : 0,
-        wood: processing.inventory.wood ?? 0,
-      };
+      const { targetFor, beltContext } = beltView();
       const action = resolveBeltAction(belt, targetFor(square.tile, unit), beltContext);
-      if (driving) {
-        // Up on the tractor the hoe and the seed pouch work the row ahead
-        // (lib/stackacres/tractor.ts); a lone bed falls through to the usual press.
-        if ((belt === "hoe" || belt === "seeds") && square.tile && square.facing) {
-          const want = belt === "hoe" ? "till" : "plant";
-          let seedsLeft = beltContext.seedsHeld;
-          const run = workableRun(tilesAhead(square.tile, square.facing, TRACTOR_ROW_LENGTH), (tile) => {
-            if (want === "plant" && seedsLeft < 1) return false;
-            const slot = soilSlotForTile(soilMapForTiles, tile.tx, tile.ty);
-            const on = slot === null ? null : liveUnits.find((candidate) => candidate.soilSlot === slot) ?? null;
-            if (resolveBeltAction(belt, targetFor(tile, on), beltContext).kind !== want) return false;
-            seedsLeft -= 1;
-            return true;
-          });
-          if (run.length > 1) {
-            if (armedLift) setArmedLift(null);
-            world.current?.farmerAction(want === "till" ? "hoe" : "plant", square.at);
-            tapAnchor.current = square.at;
-            if (want === "till") {
-              window.setTimeout(hoeSound, HOE_STRIKE_MS);
-              onPlaceSoilRow(run);
-            } else if (seed) {
-              sowSound();
-              onSowRow(seed, run);
-            }
-            return;
-          }
-        } else if (action.kind !== "idle") {
-          // Everything else waits until he climbs down, so nothing is done from a seat he isn't in.
-          if (!square.stroke) world.current?.floatAt(square.at, GET_OFF_TRACTOR_FIRST, "deny");
-          return;
+      // Held and let go over a row a better hoe reaches, the whole row is worked; a plain press is one bed.
+      const found = square.row ? rowRunFor(square.tile, square.facing) : null;
+      if (found && found.run.length > 1) {
+        const { want, run } = found;
+        if (armedLift) setArmedLift(null);
+        world.current?.farmerAction(want === "till" ? "hoe" : "plant", square.at);
+        world.current?.rowImpact(run, want === "till" ? "hoe" : "plant");
+        tapAnchor.current = square.at;
+        if (want === "till") {
+          window.setTimeout(hoeSound, HOE_STRIKE_MS);
+          onPlaceSoilRow(run);
+        } else if (seed) {
+          sowSound();
+          onSowRow(seed, run);
         }
+        return;
       }
       // Anything that is not the second half of a lift disarms it, so an armed
       // bed never sits waiting through a walk across the farm.
-      if (action.kind !== "arm-lift" && action.kind !== "lift" && action.kind !== "arm-unfence" && action.kind !== "unfence" && armedLift) {
+      if (action.kind !== "arm-lift" && action.kind !== "lift" && action.kind !== "arm-unfence" && action.kind !== "unfence" && action.kind !== "arm-unsprinkler" && action.kind !== "unsprinkler" && action.kind !== "arm-unpath" && action.kind !== "unpath" && armedLift) {
         setArmedLift(null);
       }
       if (action.kind === "idle") return;
-      if (action.kind === "arm-lift" || action.kind === "arm-unfence") {
+      if (action.kind === "arm-lift" || action.kind === "arm-unfence" || action.kind === "arm-unsprinkler" || action.kind === "arm-unpath") {
         if (square.stroke) return;
         setArmedLift({ tx: action.tx, ty: action.ty });
         world.current?.floatAt(square.at, action.reason, "deny");
@@ -3940,9 +4030,29 @@ export function StackAcresFarm() {
           void act({ action: "remove-fence", tx: mx, ty: my });
           return;
         }
+        case "sprinkler":
+          if (voice) buySound();
+          void act({ action: "place-sprinkler", tx: action.tx, ty: action.ty, kind: action.sprinklerKind });
+          return;
+        case "unsprinkler":
+          setArmedLift(null);
+          void act({ action: "remove-sprinkler", tx: action.tx, ty: action.ty });
+          return;
+        case "path": {
+          if (voice) buySound();
+          const { mx, my } = soilToMapTile(action.tx, action.ty);
+          void act({ action: "place-path", tx: mx, ty: my });
+          return;
+        }
+        case "unpath": {
+          setArmedLift(null);
+          const { mx, my } = soilToMapTile(action.tx, action.ty);
+          void act({ action: "remove-path", tx: mx, ty: my });
+          return;
+        }
       }
     },
-    [act, acreDeed, fencedSquares, ownedAcres, belt, driving, feed, gold, liveUnits, nowMs, processing.inventory, onPlaceSoilTile, onPlaceSoilRow, onSowTile, onSowRow, feedPen, seed, seedStock, onRemoveSoilTile, armedLift, queueSow, tapBatched, soilMapForTiles, triggerCascade, water],
+    [act, acreDeed, fencedSquares, sprinklerAt, sprinklerKind, ownedAcres, belt, equipment, beltView, rowRunFor, feed, gold, liveUnits, nowMs, processing.inventory, onPlaceSoilTile, onPlaceSoilRow, onSowTile, onSowRow, feedPen, seed, seedStock, onRemoveSoilTile, armedLift, queueSow, tapBatched, soilMapForTiles, triggerCascade, water],
   );
 
   const onMoveSoilTileGroup = useCallback(
@@ -3972,7 +4082,7 @@ export function StackAcresFarm() {
   // interval below picks up this farm's own offset.
   const [tod, setTod] = useState(() => timeOfDay(gameHourAt(Date.now(), 0)));
   useEffect(() => {
-    // A game day is 13 minutes, so the soundscape looks every 5 seconds.
+    // A game day is 20 minutes, so the soundscape looks every 5 seconds.
     const timer = window.setInterval(() => setTod(timeOfDay(gameHourNow())), 5_000);
     return () => window.clearInterval(timer);
   }, [gameHourNow]);
@@ -4017,8 +4127,8 @@ export function StackAcresFarm() {
    * two renderings of one answer, never two answers.
    */
   const shopProgress = useMemo<StackAcresShopProgress>(
-    () => ({ sectors, influence, greenhouseBuilt, cropFieldsUnlocked }),
-    [sectors, influence, greenhouseBuilt, cropFieldsUnlocked],
+    () => ({ sectors, influence, greenhouseBuilt: greenhouse !== null, cropFieldsUnlocked }),
+    [sectors, influence, greenhouse, cropFieldsUnlocked],
   );
 
   /**
@@ -4074,6 +4184,7 @@ export function StackAcresFarm() {
       water,
       nowMs,
       acrePrice: acres.price,
+      skills,
       bus: supplyBus ? { view: supplyBus, phase: busPhaseAt(clockDay, clockHour), hour: clockHour } : null,
       market: grocery ? { owned: grocery.owned, loanOwed: grocery.loanOwed, day: clockDay, hour: clockHour } : undefined,
     }),
@@ -4096,6 +4207,7 @@ export function StackAcresFarm() {
       water,
       nowMs,
       acres.price,
+      skills,
       supplyBus,
       grocery,
       clockDay,
@@ -4206,7 +4318,7 @@ export function StackAcresFarm() {
   /**
    * The farmer has walked up to one of the Homestead's own trees and is
    * already swinging (the scene plays the swing, and refuses the tap itself
-   * when the tree is still a stump). One tap is one swing.
+   * when the tree is still growing back). One tap is one swing.
    */
   const onWorldTreeTap = useCallback(
     (nodeId: string, at: TapPoint) => {
@@ -4220,8 +4332,9 @@ export function StackAcresFarm() {
    * A finger landed on one of the Homestead's forage bushes.
    *
    * Fires the pick straight off, like a swing at a tree, and the optimistic
-   * layer paints the seed before the server answers
-   * (lib/stackacres/optimistic-actions.ts).
+   * layer adds the energy before the server answers
+   * (lib/stackacres/optimistic-actions.ts). A farmer who is already half full
+   * isn't hungry, so the bush is left alone.
    */
   const onWorldForageTap = useCallback(
     (nodeId: string, at: TapPoint) => {
@@ -4233,10 +4346,14 @@ export function StackAcresFarm() {
         world.current?.floatAt(at, "Picked over", "deny");
         return;
       }
+      if (forageEnergyGain(energyAt(energy, new Date())) <= 0) {
+        world.current?.floatAt(at, "Not hungry", "deny");
+        return;
+      }
       forageSound();
       void act({ action: "gather-forage", nodeId });
     },
-    [act, forageNodes],
+    [act, forageNodes, energy],
   );
 
   /** A swing at one of the Mine's own boulders. Same split as `onWorldTreeTap`. */
@@ -4431,19 +4548,14 @@ export function StackAcresFarm() {
           {placeTag.name}
         </div>
       )}
-      {/* The empire district's own persistent resource HUD -- v1 scaffold,
-          docs/stackacres-second-map-direction.md section 6a. Gold is the
-          same shared balance the header pill below shows; Wood/Wheat/Workers
+      {/* The Far Field's own resource row -- v1 scaffold,
+          docs/stackacres-second-map-direction.md section 6a. Gold is already
+          in the header, so it is not repeated here; Wood/Wheat/Workers
           are honest zeros (StackAcresResponse's own doc comment) until that
           map's clearing/hiring economy exists. Only up while actually on
-          that map, top-left, over the canvas like every other pinned panel
-          in .sa-field. */}
+          that map, top right under the header, out of the belt's corner. */}
       {onEmpireMap && (
-        <div className="sa-empire-hud" role="status" aria-label="Empire district resources">
-          <span className="sa-empire-stat" title="Gold">
-            <StackAcresPixelIcon name="coin" />
-            <strong>{profile?.unlimitedGold ? "∞" : profile ? profile.goldBalance.toLocaleString() : "—"}</strong>
-          </span>
+        <div className="sa-empire-hud" role="status" aria-label="Far Field resources">
           <span className="sa-empire-stat" title="Wood">
             <StackAcresPixelIcon name="wood" />
             <strong>{empire.wood.toLocaleString()}</strong>
@@ -4461,6 +4573,7 @@ export function StackAcresFarm() {
       {build.controls}
       {arrange.controls}
       {herdPlace.controls}
+      {greenhousePlace.controls}
       {acreDeed.controls}
       {desk && grocery && (
         <GroceryDesk
@@ -4515,7 +4628,7 @@ export function StackAcresFarm() {
         <div className="sa-hud">
           {!compactNav && secondaryHud}
           {/* The farm clock, in the row with Energy and Gold rather than hanging under it. */}
-          <p className="sa-clock" title="Time on the farm. A day lasts 13 minutes. Sleep in your bed from 6 PM.">
+          <p className="sa-clock" title="Time on the farm. A day lasts 20 minutes. Sleep in your bed from 6 PM.">
             {isNightHour(clockHour) ? <Moon size={14} aria-hidden="true" /> : <Sun size={14} aria-hidden="true" />}
             <strong>{clockLabel(clockHour)}</strong>
           </p>
@@ -4567,20 +4680,32 @@ export function StackAcresFarm() {
               forageNodes={forageNodes}
               landObstacles={landObstacles}
               fences={fences}
+              sprinklers={sprinklers}
+              paths={paths}
+              onUseCharge={onUseCharge}
+              hoeChargeable={hoeRowLength(equipment) > 1 && (belt === "hoe" || belt === "seeds")}
+              workPreview={workPreview}
               guardDogs={guardDogs}
               empireBuildings={build.shown}
-              buildMode={build.buildMode || arrange.buildMode || herdPlace.buildMode}
+              buildMode={build.buildMode || arrange.buildMode || herdPlace.buildMode || greenhousePlace.buildMode}
               buildGhost={build.ghost}
-              onBuildTap={onGroceryMap ? arrange.onBuildTap : onEmpireMap ? build.onBuildTap : herdPlace.onBuildTap}
+              onBuildTap={
+                onGroceryMap
+                  ? arrange.onBuildTap
+                  : onEmpireMap
+                    ? build.onBuildTap
+                    : greenhousePlace.buildMode
+                      ? greenhousePlace.onBuildTap
+                      : herdPlace.onBuildTap
+              }
               grocery={groceryScene}
               groceryGhost={arrange.ghost}
               onJobBoardTap={onJobBoardTap}
               onStoreDeskTap={onStoreDeskTap}
               onStaffTap={onStaffTap}
-              tractorOwned={equipment.includes("tractor")}
               handHired={hand !== null}
-              greenhouseBuilt={greenhouseBuilt}
-              onDrivingChanged={setDriving}
+              greenhouse={greenhouse}
+              greenhouseGhost={greenhousePlace.ghost}
               onUseSquare={onUseSquare}
               useKeyLabel={belt === "rod" ? "Cast" : BELT_TOOL_DEFS[belt].label}
               rodHeld={belt === "rod"}
@@ -4597,6 +4722,7 @@ export function StackAcresFarm() {
               onTownBuyerTap={onWorldTownBuyerTap}
               onMarketOwnerTap={onWorldMarketOwnerTap}
               onSupplyBusTap={onWorldSupplyBusTap}
+              marketForSale={grocery !== null && !grocery.owned}
               shelvesBare={supplyBus?.bareShelves ?? false}
               onSignpostTap={onWorldSignpostTap}
               onWorkshopTap={onWorldWorkshopTap}
@@ -4671,18 +4797,40 @@ export function StackAcresFarm() {
             water={water}
             onOpenSeeds={() => {
               panelSound();
+              setBagOpen(false);
               setSeedWheelOpen(true);
             }}
-            nearWater={nearWater && onHomesteadMap}
-            baitOn={useBait}
-            baitHeld={radishesHeld}
-            onToggleBait={() => {
-              toolSound();
-              setUseBait((on) => !on);
+            sprinklerKind={sprinklerKind}
+            bagOpen={bagOpen}
+            onToggleBag={() => {
+              panelSound();
+              setSeedWheelOpen(false);
+              setBagOpen((open) => !open);
             }}
-            driving={driving}
-            onGetOff={() => world.current?.getOffTractor()}
+            panelOpen={bagOpen || seedWheelOpen}
           />
+
+          {bagOpen && (
+            <StackAcresBag
+              held={belt}
+              sprinklerKind={sprinklerKind}
+              nearWater={nearWater}
+              baitOn={useBait}
+              baitHeld={radishesHeld}
+              onPickFence={() => pickBeltTool("fence")}
+              onPickSprinkler={(kind) => {
+                setSprinklerKind(kind);
+                pickBeltTool("sprinkler");
+              }}
+              onPickPath={() => pickBeltTool("path")}
+              onPickRod={() => pickBeltTool("rod")}
+              onToggleBait={() => {
+                toolSound();
+                setUseBait((on) => !on);
+              }}
+              onClose={() => setBagOpen(false)}
+            />
+          )}
 
           {seedWheelOpen && (
             <StackAcresSeedWheel
@@ -4714,6 +4862,25 @@ export function StackAcresFarm() {
               friendship={friendship[giftDialogue.npc]}
               result={giftDialogue}
               busy={pendingByPrefix(`give-gift:${giftDialogue.npc}`) || pendingByPrefix(`greet-npc:${giftDialogue.npc}`)}
+              hand={
+                giftDialogue.npc === "ray" && (hand || (soilTiles.length >= HIRED_HAND_BEDS_TO_HIRE && gold >= HIRED_HAND_DAILY_WAGE))
+                  ? {
+                      hired: hand !== null,
+                      name: HIRED_HAND_NAME,
+                      wage: HIRED_HAND_DAILY_WAGE,
+                      busy: pendingByPrefix("hire-hand") || pendingByPrefix("dismiss-hand"),
+                      onHire: () => {
+                        buySound();
+                        setGiftDialogue(null);
+                        void act({ action: "hire-hand" });
+                      },
+                      onDismiss: () => {
+                        setGiftDialogue(null);
+                        void act({ action: "dismiss-hand" });
+                      },
+                    }
+                  : undefined
+              }
               onGift={(item) => onGiveGift(giftDialogue.npc, item)}
               onGreet={() => onGreetNpc(giftDialogue.npc)}
               onClose={() => setGiftDialogue(null)}
@@ -5240,20 +5407,23 @@ export function StackAcresFarm() {
                   </>
                   )}
 
-                  {/* Farm machinery. Bought once; the tractor then waits by the barn. */}
-                  <StoreShelf icon="ico-hoe">Farm Machinery</StoreShelf>
+                  {/* Better hoes. Bought once each; the Wide Hoe needs the Steel Hoe first. */}
+                  <StoreShelf icon="ico-hoe">Hoes</StoreShelf>
                   <div className="sa-stock-cards">
-                    {(() => {
-                      const def = STACKACRES_EQUIPMENT_DEFS.tractor;
-                      const owned = equipment.includes("tractor");
+                    {STACKACRES_EQUIPMENT.map((kind) => {
+                      const def = STACKACRES_EQUIPMENT_DEFS[kind];
+                      const owned = equipment.includes(kind);
+                      const locked = def.needs !== null && !equipment.includes(def.needs);
                       const enoughGold = (profile?.unlimitedGold ?? false) || (profile?.goldBalance ?? 0) >= def.gold;
                       return (
-                        <div className="sa-stock-card" data-testid="sa-buy-tractor">
-                          <span className="sa-tractor-art" aria-hidden="true" />
+                        <div className="sa-stock-card" key={kind} data-testid={`sa-buy-${kind}`}>
+                          <StackAcresPixelIcon name="hoe" />
                           <h3>{def.label}</h3>
                           <p className="sa-stock-terms">{def.blurb}</p>
                           {owned ? (
-                            <p className="sa-sheet-note">Yours. It is parked beside the barn.</p>
+                            <p className="sa-sheet-note">Yours.</p>
+                          ) : locked && def.needs ? (
+                            <p className="sa-sheet-note">Get the {STACKACRES_EQUIPMENT_DEFS[def.needs].label} first.</p>
                           ) : (
                             <>
                               <p className="sa-stock-yield">
@@ -5262,10 +5432,10 @@ export function StackAcresFarm() {
                               <button
                                 type="button"
                                 className="sa-cta"
-                                disabled={isPending("buy-equipment:tractor") || !enoughGold}
+                                disabled={isPending(`buy-equipment:${kind}`) || !enoughGold}
                                 onClick={() => {
                                   buySound();
-                                  void act({ action: "buy-equipment", kind: "tractor" });
+                                  void act({ action: "buy-equipment", kind });
                                 }}
                               >
                                 {!enoughGold ? "Not enough Gold" : "Buy"}
@@ -5274,63 +5444,7 @@ export function StackAcresFarm() {
                           )}
                         </div>
                       );
-                    })()}
-                  </div>
-
-                  {/* Hired help. Paid by the game day while the farm is open. */}
-                  <StoreShelf icon="ico-hoe">Hired Help</StoreShelf>
-                  <div className="sa-stock-cards">
-                    {(() => {
-                      const beds = soilTiles.length;
-                      const enoughBeds = beds >= HIRED_HAND_BEDS_TO_HIRE;
-                      const enoughGold = (profile?.unlimitedGold ?? false) || (profile?.goldBalance ?? 0) >= HIRED_HAND_DAILY_WAGE;
-                      return (
-                        <div className="sa-stock-card" data-testid="sa-hire-hand">
-                          <span className="sa-hand-art" aria-hidden="true" />
-                          <h3>{HIRED_HAND_NAME}</h3>
-                          <p className="sa-stock-terms">
-                            {HIRED_HAND_BLURB} {HIRED_HAND_DAILY_WAGE} Gold a day, paid each morning. If you can&apos;t
-                            pay, he quits.
-                          </p>
-                          {hand ? (
-                            <>
-                              <p className="sa-sheet-note">Working your farm.</p>
-                              <button
-                                type="button"
-                                className="sa-cta is-ghost"
-                                disabled={isPending("dismiss-hand")}
-                                onClick={() => void act({ action: "dismiss-hand" })}
-                              >
-                                Let him go
-                              </button>
-                            </>
-                          ) : (
-                            <>
-                              <p className="sa-stock-yield">
-                                <StoreCost amount={HIRED_HAND_DAILY_WAGE} /> a day
-                                {!enoughBeds && (
-                                  <span className="sa-store-cost">
-                                    {" "}
-                                    · {beds}/{HIRED_HAND_BEDS_TO_HIRE} beds dug
-                                  </span>
-                                )}
-                              </p>
-                              <button
-                                type="button"
-                                className="sa-cta"
-                                disabled={isPending("hire-hand") || !enoughBeds || !enoughGold}
-                                onClick={() => {
-                                  buySound();
-                                  void act({ action: "hire-hand" });
-                                }}
-                              >
-                                {!enoughBeds ? `Dig ${HIRED_HAND_BEDS_TO_HIRE} beds first` : !enoughGold ? "Not enough Gold" : "Hire"}
-                              </button>
-                            </>
-                          )}
-                        </div>
-                      );
-                    })()}
+                    })}
                   </div>
                 </>
               )}
@@ -5365,11 +5479,12 @@ export function StackAcresFarm() {
           energy={energyAt(energy, new Date(nowMs))}
           inventory={processing.inventory}
           nowMs={nowMs}
-          built={kitchenBuilt}
+          machines={processing.machines}
           goldBalance={profile ? (profile.unlimitedGold ? Infinity : profile.goldBalance) : null}
           busy={isPending}
           onBuild={onPlaceMachine}
           onMake={onProcessRecipe}
+          onCollect={onWork}
           cellar={cellar}
           onOpenCellar={onOpenCellar}
           onEat={onEat}
@@ -5427,15 +5542,12 @@ export function StackAcresFarm() {
         />
       )}
       {awayReport && !openingOn && <StackAcresAwayReport report={awayReport} onClose={() => setAwayReport(null)} />}
-      {showGreenhouse && (
+      {showGreenhouse && greenhouse && (
         <StackAcresGreenhousePanel
-          built={greenhouseBuilt}
-          inventory={processing.inventory}
           units={liveUnits}
           seedStock={seedStock}
           water={water}
-          busy={isPending("build-greenhouse") || pendingByPrefix("stock")}
-          onBuild={onBuildGreenhouse}
+          busy={pendingByPrefix("stock")}
           onSow={onSowGreenhouse}
           onWater={onWaterGreenhouse}
           onCollect={onCollectGreenhouse}
@@ -5489,6 +5601,16 @@ export function StackAcresFarm() {
           onOpenVat={() => { panelSound(); setShowVat(true); }}
           axe={axe}
           onUpgradeAxe={onUpgradeAxe}
+          greenhouse={greenhouse}
+          onRaiseGreenhouse={
+            beginGreenhouse
+              ? () => {
+                  panelSound();
+                  setShowWorkshop(false);
+                  beginGreenhouse();
+                }
+              : null
+          }
           onClose={() => { panelSound(); setShowWorkshop(false); }}
         />
       )}

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { REGROW_MS } from "@/lib/stackacres/stone-nodes";
 import { WOOD_RESPAWN_MS } from "@/lib/stackacres/wood";
 import { FORAGE_REGROW_MS } from "@/lib/stackacres/forage";
-import { CHUNK_ART, NODE_ART, gatherKindOfTag, spentForage, spentStones, spentTrees } from "./gather-nodes";
+import { BOULDER_FADE_MS, CHUNK_ART, PICKED_ART, SAPLING_GROW_MS, SAPLING_SCALE, gatherKindOfTag, regrowLook, regrowMs, spentForage, spentStones, spentTrees } from "./gather-nodes";
 
 const node = <Id extends string>(nodeId: Id, ready: boolean, respawnProgress: number | null) => ({
   nodeId,
@@ -23,7 +23,7 @@ describe("spentTrees", () => {
     expect(spentTrees([node("homestead-1", true, null), node("homestead-2", true, 1)], 1000)).toEqual([]);
   });
 
-  it("makes a stump of a tree that is still regrowing, named by its tag", () => {
+  it("lists a tree that is still regrowing, named by its tag", () => {
     const [tree] = spentTrees([node("homestead-3", false, 0.25)], 1000);
     expect(tree.tag).toBe("tree:homestead-3");
     expect(tree.regrowAt).toBe(1000 + WOOD_RESPAWN_MS * 0.75);
@@ -82,7 +82,7 @@ describe("gatherKindOfTag", () => {
 });
 
 describe("node art", () => {
-  for (const [kind, art] of [...Object.entries(NODE_ART), ...Object.entries(CHUNK_ART)]) {
+  for (const [kind, art] of [["picked", PICKED_ART] as const, ...Object.entries(CHUNK_ART)]) {
     it(`${kind}: is a clean rectangle that only uses colours it defines`, () => {
       const width = art.rows[0].length;
       for (const row of art.rows) {
@@ -95,4 +95,41 @@ describe("node art", () => {
       expect(art.rows[art.rows.length - 1].slice(2, -2)).toMatch(/^O+$/);
     });
   }
+});
+
+describe("regrowLook", () => {
+  it("brings a tree back as a small, faint sapling", () => {
+    expect(regrowLook("tree", 0)).toEqual({ scale: SAPLING_SCALE, alpha: 0 });
+  });
+
+  it("grows a tree to full size and full strength", () => {
+    expect(regrowLook("tree", 1)).toEqual({ scale: 1, alpha: 1 });
+  });
+
+  it("only gets bigger and clearer as it goes", () => {
+    let last = regrowLook("tree", 0);
+    for (let i = 1; i <= 20; i++) {
+      const next = regrowLook("tree", i / 20);
+      expect(next.scale).toBeGreaterThanOrEqual(last.scale);
+      expect(next.alpha).toBeGreaterThanOrEqual(last.alpha);
+      last = next;
+    }
+  });
+
+  it("fades a boulder in at its own size", () => {
+    expect(regrowLook("stone", 0)).toEqual({ scale: 1, alpha: 0 });
+    expect(regrowLook("stone", 0.5)).toEqual({ scale: 1, alpha: 0.5 });
+    expect(regrowLook("stone", 1)).toEqual({ scale: 1, alpha: 1 });
+  });
+
+  it("clamps progress outside 0..1", () => {
+    expect(regrowLook("tree", -2)).toEqual(regrowLook("tree", 0));
+    expect(regrowLook("stone", 5)).toEqual(regrowLook("stone", 1));
+  });
+
+  it("gives a tree longer than a boulder", () => {
+    expect(regrowMs("tree")).toBe(SAPLING_GROW_MS);
+    expect(regrowMs("stone")).toBe(BOULDER_FADE_MS);
+    expect(SAPLING_GROW_MS).toBeGreaterThan(BOULDER_FADE_MS);
+  });
 });

@@ -4,6 +4,7 @@ import clsx from "clsx";
 import { useEffect, useRef } from "react";
 import type { StackAcresCrop } from "@/lib/stackacres/catalogue";
 import type { PainterName } from "./stackacres-art";
+import { SEED_SELLER_NAME, SEED_SELLER_WHERE } from "@/lib/stackacres/seed-seller";
 import { StackAcresIcon } from "./stackacres-icon";
 
 /**
@@ -21,10 +22,8 @@ import { StackAcresIcon } from "./stackacres-icon";
  * (`.sa-seed-wheel` sets `touch-action: pan-x` over the token's own `none`),
  * which is what the old dock had to fight with `rowGesture` to fake.
  *
- * An empty wheel used to offer a button through to Ray's shop. Seeds come off
- * the farmyard's berry bushes now (lib/stackacres/forage.ts), which is both
- * free and the first thing a new farm can do, so the empty row just says where
- * to look and does not send anyone shopping.
+ * An empty wheel used to offer a button through to Ray's shop. Cora sells seed in town (the barn stopped selling it), and the berry bushes
+ * give energy, not seed, so the empty row says where to look.
  */
 
 export interface SeedWheelItem {
@@ -72,7 +71,9 @@ export function StackAcresSeedWheel({ items, picked, onPick, onClose }: StackAcr
       </button>
       {empty ? (
         <div className="sa-gel-empty">
-          <p>No seeds on hand. Wheat seed is at the barn, and the berry bushes around the yard hold seed too.</p>
+          <p>
+            No seeds on hand. {SEED_SELLER_NAME} sells seed at {SEED_SELLER_WHERE}.
+          </p>
         </div>
       ) : (
         <div className={clsx("sa-gel-scroll", { "is-scrollable": items.length > 3 })}>

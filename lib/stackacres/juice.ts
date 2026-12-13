@@ -105,9 +105,4 @@ export function goldTickerValue(total: number, t: number): number {
 /* Barn absorb                                                         */
 /* ------------------------------------------------------------------ */
 
-export interface Point {
-  x: number;
-  y: number;
-}
-
 export { STACKACRES_STOCK };

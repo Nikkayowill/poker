@@ -27,9 +27,21 @@ import type { StackAcresUnitSnapshot } from "./units";
 import type { StackAcresInventory } from "./inventory";
 import { FENCE_NEEDS_WOOD, FENCE_NOT_HERE, FENCE_WOOD_COST } from "./fences";
 import { acreGateMessage, type AcreGate } from "./acres";
+import { PATH_NEEDS_STONE, PATH_NOT_HERE, PATH_STONE_COST } from "./cobblestone";
+import { SPRINKLER_DEFS, SPRINKLER_NOT_HERE, sprinklerNeeds, type Sprinkler, type SprinklerKind } from "./sprinklers";
 
 /** The belt, in the order it is drawn. `hand` is the resting slot every session starts in. */
-export const BELT_TOOLS = ["hand", "hoe", "can", "seeds", "fence"] as const;
+export const BELT_TOOLS = ["hand", "hoe", "can", "seeds", "fence", "sprinkler", "path"] as const;
+
+/** The four slots that ride the belt. The rest are in the bag, one press away. */
+export const QUICK_TOOLS = ["hand", "hoe", "can", "seeds"] as const;
+
+/** Tools picked from the bag page: the fence and the sprinklers on the Homestead, the rod by the dock. */
+export const BAG_TOOLS = ["fence", "sprinkler", "path", "rod"] as const;
+
+export function isBagTool(tool: BeltTool): boolean {
+  return (BAG_TOOLS as readonly string[]).includes(tool);
+}
 
 /** Slots the belt only shows while he stands by the dock. */
 export const WATER_TOOLS = ["rod"] as const;
@@ -74,6 +86,16 @@ export const BELT_TOOL_DEFS: Readonly<Record<BeltTool, BeltToolDef>> = {
     hint: `Put up a fence piece for ${FENCE_WOOD_COST} Wood. Use it on a fence to take it down and get the Wood back.`,
     icon: "ico-fence",
   },
+  sprinkler: {
+    label: "Sprinkler",
+    hint: "Put up a sprinkler on open grass. It waters the beds round it all day. Use it on a sprinkler to pick it up and get the materials back. Tap the slot again to change the kind.",
+    icon: "ico-fence",
+  },
+  path: {
+    label: "Cobblestone",
+    hint: `Lay a cobblestone path piece on open ground for ${PATH_STONE_COST} Stone. Use it on a piece to pick it up and get the Stone back.`,
+    icon: "ico-fence",
+  },
   rod: {
     label: "Rod",
     hint: "Press Use to walk out on the dock and cast.",
@@ -96,6 +118,10 @@ export interface BeltTarget {
   armed?: boolean;
   /** A fence piece stands on this square. */
   fenced: boolean;
+  /** The sprinkler standing on this square, if any. */
+  sprinkler?: Sprinkler | null;
+  /** A cobblestone path piece lies on this square. */
+  pathed?: boolean;
   /** Whether the farm owns the wild acre under this square (./acres.ts). Missing reads as owned. */
   gate?: AcreGate;
 }
@@ -114,6 +140,10 @@ export interface BeltContext {
   seedsHeld: number;
   /** Wood on the shelf, which fence pieces are built from. */
   wood: number;
+  /** Stone on the shelf, which the bigger sprinklers are built from. */
+  stone?: number;
+  /** Which sprinkler the slot puts up. */
+  sprinklerKind?: SprinklerKind;
 }
 
 /**
@@ -141,6 +171,14 @@ export type BeltAction =
   /** The Fence on a piece, first press: ask before taking it down. */
   | { kind: "arm-unfence"; tx: number; ty: number; reason: string }
   | { kind: "unfence"; tx: number; ty: number }
+  | { kind: "sprinkler"; tx: number; ty: number; sprinklerKind: SprinklerKind }
+  /** The Sprinkler on one, first press: ask before picking it up. */
+  | { kind: "arm-unsprinkler"; tx: number; ty: number; reason: string }
+  | { kind: "unsprinkler"; tx: number; ty: number }
+  | { kind: "path"; tx: number; ty: number }
+  /** The Cobblestone on a piece, first press: ask before picking it up. */
+  | { kind: "arm-unpath"; tx: number; ty: number; reason: string }
+  | { kind: "unpath"; tx: number; ty: number }
   | { kind: "nothing"; reason: string; why: "blocked" | "waiting" };
 
 const blocked = (reason: string): BeltAction => ({ kind: "nothing", reason, why: "blocked" });
@@ -152,6 +190,10 @@ export function beltAnimation(action: BeltAction): "water" | "harvest" | "hoe" |
     // The same jab as planting, named apart so only a seed throws a seed puff.
     case "fence":
     case "unfence":
+    case "sprinkler":
+    case "unsprinkler":
+    case "path":
+    case "unpath":
       return "fence";
     case "water":
       return "water";
@@ -181,6 +223,10 @@ export function resolveBeltAction(tool: BeltTool, target: BeltTarget, ctx: BeltC
       return seedAction(target, ctx);
     case "fence":
       return fenceAction(target, ctx);
+    case "sprinkler":
+      return sprinklerAction(target, ctx);
+    case "path":
+      return pathAction(target, ctx);
     // The rod's Use press casts in the world (scene.ts `walkToCast`); a square it walks to is just a walk.
     case "rod":
       return { kind: "idle" };
@@ -200,10 +246,48 @@ function fenceAction(target: BeltTarget, ctx: BeltContext): BeltAction {
     return { kind: "arm-unfence", tx, ty, reason: "Press again to take this piece down." };
   }
   if (target.bedded) return blocked("There's a bed here.");
+  if (target.sprinkler) return blocked("There's a sprinkler there.");
+  if (target.pathed) return blocked("There's a path there.");
   const unowned = unownedGround(target);
   if (unowned) return unowned;
   if (ctx.wood < FENCE_WOOD_COST) return blocked(FENCE_NEEDS_WOOD);
   return { kind: "fence", tx, ty };
+}
+
+/** The Cobblestone lays a piece on open ground and picks one up, with the same two-press confirm the Fence has. */
+function pathAction(target: BeltTarget, ctx: BeltContext): BeltAction {
+  if (!target.tile) return blocked(PATH_NOT_HERE);
+  const { tx, ty } = target.tile;
+  if (target.pathed) {
+    if (target.armed) return { kind: "unpath", tx, ty };
+    return { kind: "arm-unpath", tx, ty, reason: "Press again to pick this piece up." };
+  }
+  if (target.bedded) return blocked("There's a bed here.");
+  if (target.fenced) return blocked("There's a fence there.");
+  if (target.sprinkler) return blocked("There's a sprinkler there.");
+  const unowned = unownedGround(target);
+  if (unowned) return unowned;
+  if ((ctx.stone ?? 0) < PATH_STONE_COST) return blocked(PATH_NEEDS_STONE);
+  return { kind: "path", tx, ty };
+}
+
+/** The Sprinkler puts one up on open grass and picks one up, with the same two-press confirm the Fence has. */
+function sprinklerAction(target: BeltTarget, ctx: BeltContext): BeltAction {
+  if (!target.tile) return blocked(SPRINKLER_NOT_HERE);
+  const { tx, ty } = target.tile;
+  if (target.sprinkler) {
+    if (target.armed) return { kind: "unsprinkler", tx, ty };
+    return { kind: "arm-unsprinkler", tx, ty, reason: "Press again to pick this sprinkler up." };
+  }
+  if (target.bedded) return blocked("There's a bed here.");
+  if (target.fenced) return blocked("There's a fence there.");
+  if (target.pathed) return blocked("There's a path there.");
+  const unowned = unownedGround(target);
+  if (unowned) return unowned;
+  const kind = ctx.sprinklerKind ?? "wooden";
+  const def = SPRINKLER_DEFS[kind];
+  if (ctx.wood < def.wood || (ctx.stone ?? 0) < def.stone) return blocked(sprinklerNeeds(kind));
+  return { kind: "sprinkler", tx, ty, sprinklerKind: kind };
 }
 
 /**
@@ -240,6 +324,8 @@ function canAction(target: BeltTarget, ctx: BeltContext): BeltAction {
 function hoeAction(target: BeltTarget, ctx: BeltContext): BeltAction {
   if (!target.tile) return blocked("Can't dig here. Beds go on open grass by the house, or in the Crop Fields.");
   if (target.fenced) return blocked("There's a fence there.");
+  if (target.sprinkler) return blocked("There's a sprinkler there.");
+  if (target.pathed) return blocked("There's a path there. Pick it up first.");
   const { tx, ty } = target.tile;
   if (target.bedded) {
     if (target.unit) return blocked("Something is growing here. Pick it first.");
@@ -271,7 +357,7 @@ function seedAction(target: BeltTarget, ctx: BeltContext): BeltAction {
     return blocked("Something is already growing here.");
   }
   if (!target.bedded) return blocked("Break the ground with the hoe first.");
-  if (!ctx.seed) return blocked("The pouch is empty. Cora keeps seed at the market in town.");
+  if (!ctx.seed) return blocked("The pouch is empty. Cora keeps seed at the market or the grocery in town.");
   if (ctx.seedsHeld < 1) return blocked(`No ${STACKACRES_CATALOGUE[ctx.seed].label} seeds left.`);
   return { kind: "plant", tx: target.tile.tx, ty: target.tile.ty, stock: ctx.seed };
 }

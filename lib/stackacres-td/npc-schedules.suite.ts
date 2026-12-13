@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { findPath, tileKey } from "./movement";
-import { areaMapOf, areaRoute, daySeed, planDay, poseAt, poseOn, routineSpots, type AreaMap, type AreaSpecForRoutines, type DayPlan } from "./npc-routine";
+import { areaMapOf, areaRoute, daySeed, planDay, poseAt, poseOn, routineSpots, stationNameOn, type AreaMap, type AreaSpecForRoutines, type DayPlan } from "./npc-routine";
 import { NPC_ROUTINES, NPC_STATIONS, NPC_TEMPERAMENTS } from "./npc-schedules";
 import { cropFieldObstaclePlacements } from "@/lib/stackacres/crop-field-obstacles";
 import { isWildMapTile } from "@/lib/stackacres/hoeable";
@@ -249,6 +249,36 @@ export function describeSharedRoutineChecks(): void {
 
       it("has them back on the Homestead for the evening", () => {
         for (const name of ["pierre", "ivy"]) expect(at(name, MARKET, 19.5), name).toBe("homestead");
+      });
+    });
+
+    describe("in the square's week", () => {
+      const kept = (name: string, day: number, hour: number) => {
+        const plans = new Map<number, DayPlan>();
+        const planFor = (d: number) => {
+          if (!plans.has(d)) plans.set(d, planDay(NPC_ROUTINES[name], NPC_STATIONS, areas, 3_600_000, daySeed(name, d), d));
+          return plans.get(d)!;
+        };
+        return stationNameOn(planFor, day * 24 + hour).split("-").slice(1).join("-").replace(/-\d+$/, "");
+      };
+
+      it("takes the churchgoers to church on the first day of the week and not on the others", () => {
+        for (const name of ["elsie", "winnie", "hugo", "uma", "mabel", "ada", "quinn", "ned"]) {
+          for (const day of [0, 7, 70]) expect(kept(name, day, 10.5), `${name} day ${day}`).toBe("church");
+          // Elsie and Winnie are at church most mornings anyway.
+          if (name === "elsie" || name === "winnie") continue;
+          for (const day of [1, 3, 5]) expect(kept(name, day, 10.5), `${name} day ${day}`).not.toBe("church");
+        }
+      });
+
+      it("fills the stalls and the bakery on market day", () => {
+        for (const name of ["gemma", "kiko", "yusuf", "dev", "rhea", "maya", "luis", "priya", "lena", "felix", "tomas", "sam", "pablo", "tilly", "bruno"]) {
+          for (const day of [6, 13, 69]) expect(["stalls", "bakery"], `${name} day ${day}`).toContain(kept(name, day, 10.7));
+        }
+      });
+
+      it("has them all home for the night either way", () => {
+        for (const name of ["elsie", "gemma", "bruno", "ned"]) for (const day of [0, 6]) expect(kept(name, day, 23), `${name} day ${day}`).toBe("home");
       });
     });
 

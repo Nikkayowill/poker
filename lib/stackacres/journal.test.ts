@@ -472,3 +472,18 @@ describe("the road to the Market", () => {
     expect(journalView(farm({ market: market({ owned: true, loanOwed: 0 }) })).market).toBeNull();
   });
 });
+
+describe("skills in the journal", () => {
+  it("lists all four, at level 0 on a fresh farm", () => {
+    const skills = journalView(farm({})).skills;
+    expect(skills.map((skill) => skill.label)).toEqual(["Farming", "Forestry", "Fishing", "Husbandry"]);
+    expect(skills.every((skill) => skill.level === 0 && skill.fraction === 0)).toBe(true);
+  });
+
+  it("shows the level and progress off the XP the server sent", () => {
+    const skills = journalView(farm({ skills: { farming: 0, forestry: 20, fishing: 0, husbandry: 0 } })).skills;
+    const forestry = skills.find((skill) => skill.skill === "forestry");
+    expect(forestry?.level).toBe(1);
+    expect(forestry?.intoLevel).toBe(5);
+  });
+});

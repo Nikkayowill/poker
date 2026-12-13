@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from "next/server";
-import { z } from "zod";
 import { ensureProfile, setStackAcresAccess } from "@/lib/server/profile-store";
 import { pendingAcceptances } from "@/lib/server/legal-store";
 import { enforceRateLimit } from "@/lib/server/rate-limit";
@@ -19,12 +18,7 @@ export const runtime = "nodejs";
  *
  * Nothing here grants anything. Access is turned on by the webhook (or the
  * return-trip verify) after Stripe says the session is paid.
- *
- * `over18` is the buyer's own confirmation and is stored on the session for
- * the record; it is not age verification.
  */
-const bodySchema = z.object({ over18: z.literal(true) });
-
 export async function POST(request: NextRequest) {
   const limited = await enforceRateLimit(request, "stripe:stackacres", 5, 60 * 1000);
   if (limited) return limited;
@@ -32,10 +26,6 @@ export async function POST(request: NextRequest) {
   try {
     const token = readSessionToken(request);
     if (!token) return NextResponse.json({ error: "Your table session expired." }, { status: 401 });
-    const parsed = bodySchema.safeParse(await request.json().catch(() => null));
-    if (!parsed.success) {
-      return NextResponse.json({ error: "Please confirm you are 18 or older." }, { status: 400 });
-    }
 
     const stripe = stripeClient();
     if (!stripe) return NextResponse.json({ error: "Payments are not configured yet." }, { status: 503 });
@@ -75,7 +65,6 @@ export async function POST(request: NextRequest) {
       metadata: {
         kind: "stackacres_purchase",
         profile_id: profile.id,
-        over18: "confirmed",
       },
     });
     return NextResponse.json({ url: session.url });

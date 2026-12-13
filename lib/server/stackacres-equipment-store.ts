@@ -4,11 +4,11 @@ import {
   ownedStackAcresEquipment,
   type StackAcresBuyableEquipment,
   type StackAcresEquipment,
-} from "@/lib/stackacres/tractor";
+} from "@/lib/stackacres/hoes";
 import { adminClient } from "./supabase-admin";
 
 /**
- * Farm equipment a player owns (lib/stackacres/tractor.ts), in
+ * The better hoes a player owns (lib/stackacres/hoes.ts), in
  * `homestead_equipment`. Same shape as `homestead_cutter`: the primary key is
  * the settlement guard, so paying is the service's job and happens first, and
  * a write that lands nothing tells it to refund.

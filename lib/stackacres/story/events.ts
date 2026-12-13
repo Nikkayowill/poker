@@ -18,7 +18,7 @@
  *   place-reached        <- reach-quest-place
  *   wood-chopped         <- chop-tree (the Wood a landed swing paid)
  *   stone-mined          <- mine-stone (the Stone a landed swing paid)
- *   forage-picked        <- gather-forage (the seed a picked bush paid)
+ *   forage-picked        <- gather-forage (the berries a picked bush gave)
  *
  * `deliver` objectives are not events. They read the inventory at turn-in.
  */
@@ -47,8 +47,8 @@ export type StoryEvent =
   // (../farm-board.ts), which needs the early-game actions a new farm can
   // actually do; no traveler quest asks for them yet, and the board is why
   // they emit at all. `count` is what the swing or the pick really paid, not
-  // one per tap -- an axe rung pays more Wood per swing, and a bush's seed
-  // count is its own roll.
+  // one per tap -- an axe rung pays more Wood per swing, and a bush gives
+  // a couple of berries.
   | { readonly kind: "wood-chopped"; readonly count: number }
   | { readonly kind: "stone-mined"; readonly count: number }
   | { readonly kind: "forage-picked"; readonly count: number };

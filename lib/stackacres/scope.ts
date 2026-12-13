@@ -27,7 +27,7 @@ export const STACKACRES_ACTIVE_LIVESTOCK: readonly StackAcresLivestock[] = ["hen
 
 /** Inventory items the Workshop sheet's shelf shows -- exactly what the
  *  active scope's loop actually produces: Eggs (Hens), Milk (Cattle), Wheat
- *  and Flour (the Mill), Cake (the Dairy's second recipe). Wool/Cheese/Cloth
+ *  and Flour (the Mill), and what the kitchen bakes. Wool/Cheese/Cloth
  *  stay held and sellable (nothing here changes what a player can DO with
  *  them) but are left off this display list -- crop produce isn't on it
  *  either yet; this shelf list is unrelated to `isActiveStock` and wasn't
@@ -41,6 +41,9 @@ export const STACKACRES_WORKSHOP_SHELF_ITEMS: readonly MachineItemId[] = [
   "bread",
   "stew",
   "salad",
+  "biscuits",
+  "pot_pie",
+  "coleslaw",
   "cattle_feed",
   // What the pond and the Vat and Loom give: held goods that sell, so each needs a row.
   "bluegill",
@@ -48,6 +51,7 @@ export const STACKACRES_WORKSHOP_SHELF_ITEMS: readonly MachineItemId[] = [
   "catfish",
   "cheese",
   "cloth",
+  "wool_blanket",
 ];
 
 /** Machine kinds kept on the Workshop sheet this pass. Mill (flour) and Dairy

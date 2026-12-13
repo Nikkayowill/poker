@@ -109,7 +109,7 @@ function project(
         stackacresMilestone({
           sectors: view.sectors,
           influence: view.influence,
-          greenhouseBuilt: view.greenhouseBuilt,
+          greenhouseBuilt: view.greenhouse !== null,
           cropFieldsUnlocked: view.cropFieldsUnlocked,
         }),
       ),
@@ -121,6 +121,8 @@ function project(
       units: view.units,
       soilTiles: view.soilTiles,
       fences: [...view.fences],
+      sprinklers: [...view.sprinklers],
+      paths: [...view.paths],
       guardDogs: [...view.guardDogs],
       // Placed only. A building in storage stands nowhere, so there is
       // nothing for the map to draw and nothing to tell a visitor about.

@@ -52,7 +52,7 @@ export interface OptimisticRecipeRefused {
 export type OptimisticRecipeResult = OptimisticRecipeApplied | OptimisticRecipeRefused;
 
 /**
- * Runs one batch of `recipe` against a local inventory.
+ * Runs `batches` batches of `recipe` against a local inventory.
  *
  * Refuses locally when the player plainly does not have enough of some
  * input, so an obviously-doomed tap never becomes a request -- the server
@@ -62,13 +62,15 @@ export type OptimisticRecipeResult = OptimisticRecipeApplied | OptimisticRecipeR
 export function applyRecipeOptimistically(
   inventory: StackAcresInventory,
   recipe: RecipeId,
+  batches = 1,
 ): OptimisticRecipeResult {
   const def = RECIPE_CATALOGUE[recipe];
 
   for (const input of def.inputs) {
     const held = inventoryQuantity(inventory, input.item);
-    if (held < input.quantity) {
-      return { ok: false, item: input.item, shortfall: input.quantity - held };
+    const need = input.quantity * batches;
+    if (held < need) {
+      return { ok: false, item: input.item, shortfall: need - held };
     }
   }
 
@@ -78,9 +80,9 @@ export function applyRecipeOptimistically(
   const snapshot: StackAcresInventory = { ...inventory };
   const next: StackAcresInventory = { ...inventory };
   for (const input of def.inputs) {
-    next[input.item] = inventoryQuantity(next, input.item) - input.quantity;
+    next[input.item] = inventoryQuantity(next, input.item) - input.quantity * batches;
   }
-  next[def.output.item] = inventoryQuantity(next, def.output.item) + def.output.quantity;
+  next[def.output.item] = inventoryQuantity(next, def.output.item) + def.output.quantity * batches;
 
   return { ok: true, next, rollback: () => ({ ...snapshot }) };
 }

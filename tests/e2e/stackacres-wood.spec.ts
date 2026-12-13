@@ -76,7 +76,7 @@ test("chopping a tree fills the barn with Wood and felling it takes a few swings
         expect(node.hitsRemaining).toBe(3 - swing);
       } else {
         // The third swing fells it -- a bonus on top of the ordinary yield,
-        // and the tree is a stump until its own respawn clock clears.
+        // and the tree is gone until its own respawn clock clears.
         expect(data.woodChopped!.felled).toBe(true);
         expect(node.ready).toBe(false);
       }

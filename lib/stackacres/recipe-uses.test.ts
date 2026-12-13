@@ -61,13 +61,13 @@ describe("the Garden Salad recipe", () => {
 
 describe("wantedForLine", () => {
   it("names the recipes that use a crop", () => {
-    expect(recipesUsing("potato")).toEqual(["stew"]);
-    expect(wantedForLine("potato")).toBe("For: Hearty Stew");
-    expect(wantedForLine("onion")).toBe("For: Hearty Stew");
+    expect(recipesUsing("potato")).toEqual(["stew", "pot_pie"]);
+    expect(wantedForLine("potato")).toBe("For: Hearty Stew, Pot Pie");
+    expect(wantedForLine("onion")).toBe("For: Hearty Stew, Pot Pie");
   });
 
   it("lists every recipe when more than one wants the item", () => {
-    expect(wantedForLine("flour")).toBe("For: Cake, Bread");
+    expect(wantedForLine("flour")).toBe("For: Cake, Bread, Biscuits, Pot Pie");
   });
 
   it("says nothing for an item nothing uses", () => {
@@ -83,7 +83,7 @@ describe("wantedForLine", () => {
     expect(otherUsesOf("spinach")).toEqual(["Hen feed (+1 egg)"]);
     expect(wantedForLine("spinach")).toBe("For: Garden Salad, Hen feed (+1 egg)");
     expect(wantedForLine("lettuce")).toBe("For: Garden Salad, Hen feed");
-    expect(wantedForLine("cabbage")).toBe("For: Hen feed");
+    expect(wantedForLine("cabbage")).toBe("For: Coleslaw, Hen feed");
     expect(wantedForLine("wheat")).toBe("For: Flour, Hen feed");
     expect(wantedForLine("radish")).toBe("For: Garden Salad, Fishing bait");
     expect(wantedForLine("corn")).toBe("For: Cattle feed (at the Feed Grinder), Fattens hogs");

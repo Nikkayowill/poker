@@ -89,27 +89,29 @@ import {
   stockZone,
 } from "@/lib/stackacres/world";
 import {
-  PIPE_PLACE_COST,
-  pipeTileCenter,
-  recalculatePipeConnections,
-  type IrrigableCrop,
-  type NetworkGrid,
-  type PipeFacing,
-  type PipeKind,
-  type PipeNode,
-} from "@/lib/stackacres/irrigation";
-// Re-exported for existing call sites (e.g. stackacres-pipe-service.test.ts)
-// that imported the price straight off this file before it moved to
-// lib/stackacres/irrigation.ts to be client-safe -- see that file's own
-// comment on PIPE_PLACE_COST for why.
-export { PIPE_PLACE_COST } from "@/lib/stackacres/irrigation";
+  SPRINKLER_FULL,
+  SPRINKLER_NOT_HERE,
+  isSprinklerKind,
+  isSprinklerSoilTile,
+  sprinklerNeeds,
+  sprinkledUnitIds,
+  type Sprinkler,
+} from "@/lib/stackacres/sprinklers";
 import {
-  listStackAcresPipes,
-  stackAcresPipeFromBatchRow,
-  syncStackAcresPipeNetwork,
-  type PipeDbRow,
-  type StoredPipe,
-} from "./stackacres-pipe-store";
+  PATH_FULL,
+  PATH_IN_THE_WAY,
+  PATH_NEEDS_STONE,
+  PATH_NOT_HERE,
+  isPathableMapTile,
+  type PathPiece,
+} from "@/lib/stackacres/cobblestone";
+import { farFieldPathKeys } from "@/lib/stackacres/cobblestone";
+import { listStackAcresPaths, placeStackAcresPath as placePathRow, removeStackAcresPath as removePathRow } from "./stackacres-path-store";
+import {
+  listStackAcresSprinklers,
+  placeStackAcresSprinkler as placeSprinklerRow,
+  removeStackAcresSprinkler as removeSprinklerRow,
+} from "./stackacres-sprinkler-store";
 import { readStackAcresBatch } from "./stackacres-read-batch";
 import {
   readStackAcresClockOffset,
@@ -128,7 +130,8 @@ import {
   type SoilTile,
   type SoilTileCoord,
 } from "@/lib/stackacres/soil";
-import { isHoeableSoilTile, isWildSoilTile, mapToSoilTile, soilToMapTile } from "@/lib/stackacres/hoeable";
+import { FAR_FIELD_MAP_X } from "@/lib/stackacres/far-field-ground";
+import { farFieldBedKeys, isHoeableSoilTile, isWildSoilTile, mapToSoilTile, soilToMapTile } from "@/lib/stackacres/hoeable";
 import {
   FENCE_FULL,
   FENCE_NEEDS_WOOD,
@@ -155,14 +158,18 @@ import {
 } from "./stackacres-guard-dog-store";
 import {
   STACKACRES_EQUIPMENT_DEFS,
-  TRACTOR_NEEDED,
-  TRACTOR_ROW_NOT_STRAIGHT,
+  HOE_NEEDED,
+  HOE_ROW_NOT_STRAIGHT,
+  HOE_ROW_TOO_LONG,
+  hoeRowLength,
   isStackAcresBuyableEquipment,
   isStraightRow,
   type StackAcresBuyableEquipment,
   type StackAcresEquipment,
-} from "@/lib/stackacres/tractor";
+} from "@/lib/stackacres/hoes";
 import { readStackAcresEquipment, recordStackAcresEquipment } from "./stackacres-equipment-store";
+import { addStackAcresSkillXp, readStackAcresSkillXp } from "./stackacres-skill-store";
+import { SKILL_XP, levelForXp, type SkillId, type SkillXp } from "@/lib/stackacres/skills";
 import {
   deleteStackAcresHiredHand,
   insertStackAcresHiredHand,
@@ -205,6 +212,7 @@ import {
   EMPIRE_BUILDINGS,
   PLACEMENT_MESSAGES,
   isEmpireBuildingKind,
+  buildingTiles,
   isPlaced,
   layoutFingerprint,
   placementProblem,
@@ -251,11 +259,20 @@ import {
   stackAcresSeedStockFromBatchRows,
 } from "./stackacres-seed-store";
 import {
+  GREENHOUSE_BUILD_GOLD,
   GREENHOUSE_SLOT_CAP,
   greenhouseBuildCheck,
   greenhouseDurationMs,
   isGreenhouseStock,
 } from "@/lib/stackacres/greenhouse";
+import {
+  GREENHOUSE_PROBLEM_MESSAGES,
+  greenhouseCovers,
+  greenhousePlacementProblem,
+  greenhouseSiteKey,
+  greenhouseSquares,
+  type GreenhouseSite,
+} from "@/lib/stackacres/greenhouse-site";
 import {
   HIDDEN_ZONES,
   SECRET_ITEM_CATALOGUE,
@@ -529,6 +546,7 @@ import {
 } from "@/lib/stackacres/land-clearing";
 import { OVERGROWN_SQUARE, overgrownSoilTile } from "@/lib/stackacres/crop-field-obstacles";
 import {
+  WOOD_HITS_TO_FELL,
   freshWoodNodeState,
   swingAtWoodNode,
   woodNodeSnapshot,
@@ -536,11 +554,11 @@ import {
   type WoodNodeState,
 } from "@/lib/stackacres/wood";
 import {
-  AXE_DAMAGE,
   AXE_LEVEL_DEFS,
   AXE_SWING_ENERGY,
   TOO_TIRED_TO_CHOP,
   nextAxeLevel,
+  skilledAxeDamage,
   type AxeLevel,
   type AxePayment,
 } from "@/lib/stackacres/axe";
@@ -548,6 +566,7 @@ import {
   FORAGE_NODE_IDS,
   forageNodeSnapshot,
   freshForageNodeState,
+  forageEnergyGain,
   isForageNodeId,
   pickForageNode,
   type ForageNodeId,
@@ -571,6 +590,7 @@ import {
   type StackAcresWheatPlotSnapshot,
 } from "@/lib/stackacres/wheat-plot";
 import {
+  AUTO_START_MACHINES,
   MACHINE_CAP,
   MACHINE_CATALOGUE,
   canStartMachine,
@@ -600,9 +620,10 @@ import {
 import {
   RECIPE_CATALOGUE,
   isInstantRecipe,
-  MAX_RUN_BATCHES,
+  maxBatchesFor,
   isRecipeId,
   recipesForMachine,
+  scaledInputs,
   type RecipeId,
 } from "@/lib/stackacres/recipes";
 import {
@@ -785,9 +806,9 @@ export interface StackAcresView {
    *  lib/stackacres/secrets.ts's own header for why a secret item is its own
    *  small registry rather than a member of `StackAcresItem`. */
   secretDonations: Record<SecretItemId, boolean>;
-  /** Whether this player has built the Greenhouse (lib/stackacres/greenhouse.ts).
-   *  Permanent once true; gates the `inGreenhouse` option on `stock`. */
-  greenhouseBuilt: boolean;
+  /** Where this player's Greenhouse stands (lib/stackacres/greenhouse.ts), or null while they have none.
+   *  Permanent once built; gates the `inGreenhouse` option on `stock`. */
+  greenhouse: GreenhouseSite | null;
   /** Whether this farm has seen the opening. It ends with Ray's seed pouch, which is claimed once per
    *  farm (lib/stackacres/opening.ts), so a farm with no claim is owed it. Only the read route
    *  (`readStackAcres`) sets it: the client asks once on load, so an action's answer skips the read. */
@@ -798,11 +819,11 @@ export interface StackAcresView {
    *  `sectors` above -- see that module's own header on the 2026-09-08
    *  district merge that made this a standalone flag instead. */
   cropFieldsUnlocked: boolean;
-  /** The irrigation pipe network: every placed tile with its recomputed
-   *  connector frame and hydration (lib/stackacres/irrigation.ts). The scene
-   *  renders straight off this; a crop a hydrated pipe waters is already
-   *  reflected in `units` (its `isWatered`/`state`), not re-derived here. */
-  irrigation: PipeNode[];
+  /** The sprinklers this farm has put up (lib/stackacres/sprinklers.ts). A crop one
+   *  waters is already reflected in `units` (its `isWatered`/`state`), not re-derived here. */
+  sprinklers: Sprinkler[];
+  /** The cobblestone path pieces this farm has laid (lib/stackacres/cobblestone.ts), on map squares of the shared plane. */
+  paths: PathPiece[];
   /** This profile's soil beds on the Crop Fields' own lattice
    *  (lib/stackacres/soil.ts) -- every one of it, since the free starter
    *  grant was removed (see that file's own "starter kit" section). */
@@ -865,10 +886,12 @@ export interface StackAcresView {
   acres: StackAcresAcresView;
   /** The guard dogs standing on this farm (lib/stackacres/guard-dog.ts), by Homestead map square. */
   guardDogs: GuardDog[];
-  /** Machines this farm owns outright, like the tractor (lib/stackacres/tractor.ts). */
+  /** The better hoes this farm owns (lib/stackacres/hoes.ts). */
   equipment: StackAcresEquipment[];
   /** The hired hand (lib/stackacres/hired-hand.ts), or null when nobody works here. */
   hand: HiredHandView | null;
+  /** XP in each skill (lib/stackacres/skills.ts). Levels come from it; the server alone adds to it. */
+  skills: SkillXp;
   /** The farm clock (lib/stackacres/clock.ts): this farm's offset, and the
    *  server's `now` for this read, so the client can correct for its own
    *  clock being off. `fresh` is a farm that has not had its first morning
@@ -893,71 +916,50 @@ export interface StackAcresView {
 }
 
 /**
- * The working crops the irrigation recompute cares about, each at the world
- * point it is actually DRAWN at -- the pure module never touches world
- * geometry beyond the tile size, so this resolves it here.
- *
- * THE SOIL MAP IS REQUIRED, and passing it fixes a real mismatch rather than
- * only serving the tiers. This used to call `cropSpot(zone, row.id)` with no
- * placement, which is the hash-SCATTER fallback -- while the scene draws the
- * same crop through `cropSpot(..., { soil, slot })`, i.e. on a bed. The two
- * disagreed, so a pipe's `PIPE_MAX_REACH` was measured from where the crop
- * ISN'T: a player could run a pipe right up to a plant and have it stay
- * thirsty, or water one nowhere near the network. Resolving the spot the same
- * way the renderer does is what makes reach mean what the player sees.
- *
- * `row.soilSlot` alone decides it now (2026-09-10) -- no rank-hash fallback
- * to keep in step with the scene's own any more, since the scene does not
- * have one either. A crop with no slot scatters on both sides identically,
- * by the same per-id hash `cropSpot` always falls back to, so the two still
- * never disagree.
+ * The working crops a sprinkler could water, each on the bed it stands on.
+ * A crop with no bed (it scatters) is nobody's to sprinkle. Livestock has no
+ * thirst, so it is skipped.
  */
-function irrigableCrops(
+function sprinklableCrops(
   rows: readonly StoredStackAcresUnit[],
   soil: SoilMap,
-): IrrigableCrop[] {
-  const working = rows.filter(
-    (row) => row.status === "working" && STACKACRES_CATALOGUE[row.stock].thirstMs !== null,
-  );
-  const crops: IrrigableCrop[] = [];
-  for (const row of working) {
-    // Livestock is already excluded above: thirstMs === null means the
-    // recompute would never mark it irrigated anyway, so skip the work.
-    const spot = cropSpot(stockZone(row.stock), row.id, { soil, slot: row.soilSlot });
-    crops.push({ unitId: row.id, worldX: spot.x, worldY: spot.y });
+): { unitId: string; tx: number; ty: number }[] {
+  const crops: { unitId: string; tx: number; ty: number }[] = [];
+  for (const row of rows) {
+    if (row.status !== "working" || STACKACRES_CATALOGUE[row.stock].thirstMs === null || row.soilSlot === null) continue;
+    const bed = soilSlotTile(soil, row.soilSlot);
+    if (bed) crops.push({ unitId: row.id, tx: bed.tx, ty: bed.ty });
   }
   return crops;
 }
 
 /**
- * The whole hydration picture for one farm: which working crops a water source
- * reaches right now. Today the only source is the pipe network.
- *
- * ONE PLACE, called by every site that needs it (`snapshots`, the view
- * builder, the pipe-removal before-shot and `recomputeIrrigation`), so a crop's
+ * The whole hydration picture for one farm: which working crops a sprinkler
+ * waters right now. ONE PLACE, called by every site that needs it (`snapshots`,
+ * the view builder and the sprinkler place and pick-up), so a crop's
  * `isWatered` cannot disagree with itself depending on which action last
- * answered. A second water source is added here and nowhere else.
+ * answered.
  */
-function irrigationGridFor(
+function irrigatedUnitIdsOf(
   rows: readonly StoredStackAcresUnit[],
-  pipes: Parameters<typeof recalculatePipeConnections>[0]["tiles"],
+  sprinklers: readonly Sprinkler[],
   soil: SoilMap,
-): NetworkGrid {
-  return recalculatePipeConnections({ tiles: pipes, crops: irrigableCrops(rows, soil) });
+): ReadonlySet<string> {
+  return sprinkledUnitIds(sprinklers, sprinklableCrops(rows, soil));
 }
 
-/** Which of `rows` a water source reaches right now. Every readiness and
- *  dryness check on the server has to be given this, or a piped crop reads as
- *  dry: its `lastWateredAt` only moves on a layout change. */
+/** Which of `rows` a sprinkler waters right now. Every readiness and
+ *  dryness check on the server has to be given this, or a sprinkled crop reads
+ *  as dry: its `lastWateredAt` only moves when the layout changes. */
 async function irrigatedUnitIdsFor(
   profileId: string,
   rows: readonly StoredStackAcresUnit[],
 ): Promise<ReadonlySet<string>> {
-  const [pipes, purchasedSoil] = await Promise.all([
-    listStackAcresPipes(profileId),
+  const [sprinklers, purchasedSoil] = await Promise.all([
+    listStackAcresSprinklers(profileId),
     listStackAcresSoilTiles(profileId),
   ]);
-  return irrigationGridFor(rows, pipes, soilMapFor(purchasedSoil)).irrigatedUnitIds;
+  return irrigatedUnitIdsOf(rows, sprinklers, soilMapFor(purchasedSoil));
 }
 
 /**
@@ -1171,8 +1173,8 @@ async function view(profile: PlayerProfile, now: Date, placeholderRevision = 0):
   // batch is available this slot does nothing; `listDrones` must never be
   // called a second time here, or every live-Supabase view() pays for a
   // real, wasted extra round trip whose result nothing reads.
-  // Equipment is read on its own too: its table is newer than the batch RPC.
-  const [batch, stoneNodeRows, fallback, equipment, storedHand] = await Promise.all([
+  // Equipment, sprinklers and skills are read on their own too: their tables are newer than the batch RPC.
+  const [batch, stoneNodeRows, fallback, equipment, storedHand, sprinklers, skills, paths] = await Promise.all([
     supabase ? readStackAcresBatch(profile.id, day) : Promise.resolve(null),
     readAllStoneNodes(now),
     supabase
@@ -1200,7 +1202,6 @@ async function view(profile: PlayerProfile, now: Date, placeholderRevision = 0):
           Promise.all(SECRET_ITEM_IDS.map((itemId) => readStackAcresSecretLedgerQty(profile.id, itemId))),
           readStackAcresGreenhouse(profile.id),
           readStackAcresCropFieldsUnlocked(profile.id),
-          listStackAcresPipes(profile.id),
           listStackAcresSoilTiles(profile.id),
           readStackAcresSeedStock(profile.id),
           // Nested Promise.all for the same reason SECRET_ITEM_IDS's own read
@@ -1226,6 +1227,9 @@ async function view(profile: PlayerProfile, now: Date, placeholderRevision = 0):
         ] as const),
     readStackAcresEquipment(profile.id),
     readStackAcresHiredHand(profile.id),
+    listStackAcresSprinklers(profile.id),
+    readStackAcresSkillXp(profile.id),
+    listStackAcresPaths(profile.id),
   ]);
 
   let rows: StoredStackAcresUnit[];
@@ -1243,9 +1247,8 @@ async function view(profile: PlayerProfile, now: Date, placeholderRevision = 0):
   let influence: number;
   let boostArmedQty: number;
   let heldQtys: number[];
-  let greenhouseBuilt: boolean;
+  let greenhouse: GreenhouseSite | null;
   let cropFieldsUnlocked: boolean;
-  let pipeRows: StoredPipe[];
   let soilTiles: StoredSoilTile[];
   let seedStock: SeedStock;
   let storedFriendships: StoredFriendshipRow[];
@@ -1281,9 +1284,8 @@ async function view(profile: PlayerProfile, now: Date, placeholderRevision = 0):
     const secretLedgerRows = batch.secret_ledger as { item_id: string; quantity: number | string }[];
     boostArmedQty = stackAcresSecretLedgerQtyFromBatchRows(secretLedgerRows, STACKACRES_DICE_BOOST_ARMED_KEY);
     heldQtys = SECRET_ITEM_IDS.map((itemId) => stackAcresSecretLedgerQtyFromBatchRows(secretLedgerRows, itemId));
-    greenhouseBuilt = stackAcresGreenhouseFromBatchRow(batch.greenhouse);
+    greenhouse = stackAcresGreenhouseFromBatchRow(batch.greenhouse);
     cropFieldsUnlocked = stackAcresCropFieldsUnlockedFromBatchRow(batch.crop_fields);
-    pipeRows = (batch.pipes as unknown as PipeDbRow[]).map(stackAcresPipeFromBatchRow);
     soilTiles = (batch.soil_tiles as unknown as SoilTileDbRow[]).map(stackAcresSoilTileFromBatchRow);
     seedStock = stackAcresSeedStockFromBatchRows(batch.seed_stock as { crop: string; quantity: number | string }[]);
     const friendshipRows = batch.friendship as {
@@ -1338,9 +1340,8 @@ async function view(profile: PlayerProfile, now: Date, placeholderRevision = 0):
       influence,
       boostArmedQty,
       heldQtys,
-      greenhouseBuilt,
+      greenhouse,
       cropFieldsUnlocked,
-      pipeRows,
       soilTiles,
       seedStock,
       storedFriendships,
@@ -1361,8 +1362,8 @@ async function view(profile: PlayerProfile, now: Date, placeholderRevision = 0):
     ] = fallback as [
       StoredStackAcresUnit[], number, number, Partial<Record<StackAcresStock, number>>, SectorId[], number,
       string[], StackAcresToolTier, StoredWheatPlot[], StoredMachine[], StackAcresInventory, StoredContract | null,
-      number, number, number[], boolean, boolean,
-      StoredPipe[], StoredSoilTile[], SeedStock, StoredFriendshipRow[],
+      number, number, number[], GreenhouseSite | null, boolean,
+      StoredSoilTile[], SeedStock, StoredFriendshipRow[],
       StoredVatManifest[], StackAcresCutter[], StoredStoryRow,
       StoredStackAcresEnergy | null,
       number,
@@ -1384,7 +1385,7 @@ async function view(profile: PlayerProfile, now: Date, placeholderRevision = 0):
     if (heldQtys[index] > 0) held[itemId] = heldQtys[index];
   });
 
-  const irrigationGrid = irrigationGridFor(rows, pipeRows, soilMapFor(soilTiles));
+  const irrigatedUnitIds = irrigatedUnitIdsOf(rows, sprinklers, soilMapFor(soilTiles));
   const friendship = {} as Record<NpcId, StackAcresFriendshipView>;
   FRIENDSHIP_NPCS.forEach((npc, index) => {
     friendship[npc] = friendshipView(npc, storedFriendships[index], now);
@@ -1393,7 +1394,7 @@ async function view(profile: PlayerProfile, now: Date, placeholderRevision = 0):
   const units = toStackAcresUnitSnapshots(
     rows,
     now,
-    irrigationGrid.irrigatedUnitIds,
+    irrigatedUnitIds,
     comfort,
     await herdAwayFor(profile.id, rows, now, fences, guardDogs),
   );
@@ -1449,9 +1450,10 @@ async function view(profile: PlayerProfile, now: Date, placeholderRevision = 0):
     influence,
     secrets: { held, boostArmed: boostArmedQty >= 1 },
     secretDonations,
-    greenhouseBuilt,
+    greenhouse,
     cropFieldsUnlocked,
-    irrigation: [...irrigationGrid.nodes],
+    sprinklers,
+    paths,
     soilTiles: mergedSoilTiles(soilTiles),
     seedStock,
     friendship,
@@ -1464,7 +1466,7 @@ async function view(profile: PlayerProfile, now: Date, placeholderRevision = 0):
     // shelf's can never disagree.
     story: storyView(
       storedStory.story,
-      { sectors, influence, greenhouseBuilt, cropFieldsUnlocked },
+      { sectors, influence, greenhouseBuilt: greenhouse !== null, cropFieldsUnlocked },
       inventory,
       {
         tool,
@@ -1488,6 +1490,7 @@ async function view(profile: PlayerProfile, now: Date, placeholderRevision = 0):
     guardDogs,
     equipment,
     hand: storedHand ? handView(storedHand) : null,
+    skills,
     clock: { offsetMs: clockOffset, serverNowMs: now.getTime(), fresh: clockOffset === 0 && !storedHand },
     revision,
     // Wood and Wheat are the shared inventory's: the barn the Far
@@ -1745,7 +1748,7 @@ export type StackAcresActionResult = StackAcresView & {
   /** Set by `gatherStackAcresForage` to what THIS pick took -- null when the
    *  bush was bare (picked by a faster request), and undefined for every
    *  other action. */
-  foraged?: { nodeId: ForageNodeId; crop: StackAcresCrop; quantity: number } | null;
+  foraged?: { nodeId: ForageNodeId; berries: number; energy: number } | null;
   /** Set by `meetStackAcresTraveler`/`turnInStackAcresTravelerQuest` to what
    *  THIS call just did -- never named `story`, which is StackAcresView's
    *  own always-present standing and would collide with it in this
@@ -1787,9 +1790,10 @@ const VIEW_KEYS: ReadonlySet<string> = new Set(
     influence: true,
     secrets: true,
     secretDonations: true,
-    greenhouseBuilt: true,
+    greenhouse: true,
     cropFieldsUnlocked: true,
-    irrigation: true,
+    sprinklers: true,
+    paths: true,
     soilTiles: true,
     seedStock: true,
     friendship: true,
@@ -1807,6 +1811,7 @@ const VIEW_KEYS: ReadonlySet<string> = new Set(
     guardDogs: true,
     equipment: true,
     hand: true,
+    skills: true,
     clock: true,
     revision: true,
     empire: true,
@@ -2133,13 +2138,13 @@ export async function payStackAcresUpkeep(
  * afford, so there is exactly one place that derivation is written.
  */
 async function readShopProgress(profileId: string): Promise<StackAcresShopProgress> {
-  const [{ sectors }, influence, greenhouseBuilt, cropFieldsUnlocked] = await Promise.all([
+  const [{ sectors }, influence, greenhouse, cropFieldsUnlocked] = await Promise.all([
     readLand(profileId),
     readStackAcresInfluence(profileId),
     readStackAcresGreenhouse(profileId),
     readStackAcresCropFieldsUnlocked(profileId),
   ]);
-  return { sectors, influence, greenhouseBuilt, cropFieldsUnlocked };
+  return { sectors, influence, greenhouseBuilt: greenhouse !== null, cropFieldsUnlocked };
 }
 
 /**
@@ -2193,53 +2198,99 @@ function requireOpenStockSector(sectors: readonly SectorId[], stock: StackAcresS
 
 
 /**
- * Builds the Greenhouse, exactly once: debits `GREENHOUSE_BUILD_COST`
- * (lib/stackacres/greenhouse.ts) out of the processing-track inventory and
- * records the permanent row, both inside `buildStackAcresGreenhouseRow`'s own
- * database transaction -- see the migration for why this is one atomic,
- * row-locked RPC rather than a check-then-debit-then-write done here.
+ * Builds the Greenhouse, exactly once, on the yard square the player chose.
  *
- * NOT A GOLD PATH. This spends processing-track goods (Flour, Cloth), the
- * same currency `fulfillStackAcresTownContract`'s inputs and a Mill recipe's
- * inputs already move in -- there is nothing here for the file header's Gold
- * asymmetry note to answer, since no Gold changes hands either way.
+ * GOLD leaves once, as `GREENHOUSE_BUILD_GOLD`, and never comes back in. The price is taken before the
+ * Greenhouse exists, and handed back, once, if it does not get built: a refused write or a lost race.
+ * The Flour and Cloth leave inside `buildStackAcresGreenhouseRow`'s own database transaction, together
+ * with the row that records where it stands, so the goods never need refunding. The square is checked
+ * against the yard, the beds, the fences and the animals here, never taken on trust from the request.
  */
 export async function buildStackAcresGreenhouse(
   token: string,
+  input: { tx: number; ty: number },
   now = new Date(),
 ): Promise<StackAcresView> {
   const profile = await ensureProfile(token);
+  const site: GreenhouseSite = { tx: Math.trunc(input.tx), ty: Math.trunc(input.ty) };
 
   // Checked here for a clean 400/409 ahead of the database's own row-locked
   // RPC, the same "checked here, enforced for real there" split every other
   // action in this file already takes.
-  const [inventory, alreadyBuilt] = await Promise.all([
+  const [inventory, existing, beds, fences, units, dogs] = await Promise.all([
     readStackAcresInventory(profile.id),
     readStackAcresGreenhouse(profile.id),
+    listStackAcresSoilTiles(profile.id),
+    listStackAcresFences(profile.id),
+    listStackAcresUnits(profile.id),
+    listStackAcresGuardDogs(profile.id),
   ]);
-  const check = greenhouseBuildCheck(inventory, alreadyBuilt);
+  const check = greenhouseBuildCheck(
+    inventory,
+    profile.unlimitedGold ? Number.POSITIVE_INFINITY : Math.max(0, profile.goldBalance),
+    existing !== null,
+  );
   if (check.alreadyBuilt) {
     throw new StackAcresRequestError("The Greenhouse already stands.", 409, {
+      round: await snapshots(profile.id, now),
+    });
+  }
+  const problem = greenhousePlacementProblem(site, {
+    beds: new Set(
+      beds.map((bed) => {
+        const { mx, my } = soilToMapTile(bed.tx, bed.ty);
+        return greenhouseSiteKey(mx, my);
+      }),
+    ),
+    fences: new Set(fences.map((piece) => greenhouseSiteKey(piece.tx, piece.ty))),
+    animals: new Set([...herdSquares(units), ...dogSquares(dogs)]),
+  });
+  if (problem) {
+    throw new StackAcresRequestError(GREENHOUSE_PROBLEM_MESSAGES[problem], problem === "ground" ? 400 : 409, {
       round: await snapshots(profile.id, now),
     });
   }
   if (!check.ok) {
     const short = check.lines.find((line) => !line.met);
     throw new StackAcresRequestError(
-      short
-        ? `Building the Greenhouse needs ${short.needed.toLocaleString()} ${short.item} (you have ${short.held.toLocaleString()}).`
-        : "Not yet.",
+      !check.gold.met
+        ? `The Greenhouse costs ${GREENHOUSE_BUILD_GOLD.toLocaleString()} Gold.`
+        : short
+          ? `Building the Greenhouse needs ${short.needed.toLocaleString()} ${short.item} (you have ${short.held.toLocaleString()}).`
+          : "Not yet.",
       400,
       { round: await snapshots(profile.id, now) },
     );
   }
 
-  const built = await buildStackAcresGreenhouseRow(profile.id);
-  if (!built) {
+  const paid = await debitGoldByProfile(profile.id, GREENHOUSE_BUILD_GOLD);
+  if (!paid) {
+    throw new StackAcresRequestError(`The Greenhouse costs ${GREENHOUSE_BUILD_GOLD.toLocaleString()} Gold.`, 400, {
+      round: await snapshots(profile.id, now),
+    });
+  }
+  const giveBack = async () => {
+    if (!profile.unlimitedGold) await refundGold(profile.id, GREENHOUSE_BUILD_GOLD);
+  };
+
+  let wrote: boolean;
+  try {
+    wrote = await buildStackAcresGreenhouseRow(profile.id, site);
+  } catch (error) {
+    // The write may have landed with only its answer lost; then it is theirs and stays paid for.
+    const landed = await readStackAcresGreenhouse(profile.id)
+      .then((row) => row !== null)
+      .catch(() => false);
+    if (!landed) {
+      await giveBack();
+      throw error;
+    }
+    wrote = true;
+  }
+  if (!wrote) {
     // Another tab either built it, or beat this one to the same materials,
-    // between the check above and now. Nothing was spent by this call
-    // either way -- the RPC's own transaction guarantees that -- so there is
-    // nothing to refund.
+    // between the check above and now. The RPC spent nothing for this call.
+    await giveBack();
     throw new StackAcresRequestError(
       "That didn't go through -- check your materials and try again.",
       409,
@@ -2247,7 +2298,7 @@ export async function buildStackAcresGreenhouse(
     );
   }
 
-  return view(profile, now);
+  return view(await ensureProfile(token), now);
 }
 
 /**
@@ -2505,7 +2556,8 @@ export async function buyStackAcresCutter(
 }
 
 /**
- * Buys a machine from Ray, like the tractor (lib/stackacres/tractor.ts).
+ * Buys a better hoe at the Supply Store (lib/stackacres/hoes.ts). The Wide Hoe
+ * needs the Steel Hoe first.
  *
  * Rule 1: the Gold leaves first, and only then is the row written, guarded by
  * its primary key. A write that lands nothing (another tab bought it first) or
@@ -2517,12 +2569,18 @@ export async function buyStackAcresEquipment(
   kindInput: string,
   now = new Date(),
 ): Promise<StackAcresView & { boughtEquipment: StackAcresBuyableEquipment }> {
-  if (!isStackAcresBuyableEquipment(kindInput)) throw new StackAcresRequestError("Ray doesn't sell that.", 400);
+  if (!isStackAcresBuyableEquipment(kindInput)) throw new StackAcresRequestError("The store doesn't sell that.", 400);
   const kind = kindInput;
   const def = STACKACRES_EQUIPMENT_DEFS[kind];
   const profile = await ensureProfile(token);
-  if ((await readStackAcresEquipment(profile.id)).includes(kind)) {
+  const owned = await readStackAcresEquipment(profile.id);
+  if (owned.includes(kind)) {
     throw new StackAcresRequestError(`You already own the ${def.label}.`, 409, { round: await snapshots(profile.id, now) });
+  }
+  if (def.needs && !owned.includes(def.needs)) {
+    throw new StackAcresRequestError(`Get the ${STACKACRES_EQUIPMENT_DEFS[def.needs].label} first.`, 400, {
+      round: await snapshots(profile.id, now),
+    });
   }
 
   const paid = await debitGoldByProfile(profile.id, def.gold);
@@ -2972,10 +3030,10 @@ export async function stockStackAcres(
   // The caps are what bound this faucet; see lib/stackacres/catalogue.ts.
   // Checked here for a clean 409, enforced for real by the advisory-locked
   // trigger in the migration, which two racing requests cannot squeeze past.
-  const [occupied, cap, greenhouseBuilt, greenhouseOccupied] = await Promise.all([
+  const [occupied, cap, greenhouseStands, greenhouseOccupied] = await Promise.all([
     countOccupiedStackAcresUnits(profile.id, stock),
     capacityFor(profile.id, stock),
-    inGreenhouse ? readStackAcresGreenhouse(profile.id) : Promise.resolve(true),
+    inGreenhouse ? readStackAcresGreenhouse(profile.id) : Promise.resolve(null),
     inGreenhouse ? countGreenhouseStackAcresUnits(profile.id) : Promise.resolve(0),
   ]);
   if (occupied >= cap) {
@@ -2987,7 +3045,7 @@ export async function stockStackAcres(
       { round: await snapshots(profile.id, now) },
     );
   }
-  if (inGreenhouse && !greenhouseBuilt) {
+  if (inGreenhouse && greenhouseStands === null) {
     throw new StackAcresRequestError("Build the Greenhouse first.", 409, {
       round: await snapshots(profile.id, now),
     });
@@ -3611,7 +3669,7 @@ export async function feedStackAcres(
     });
   }
 
-  await recordStoryEvents(profile.id, [{ kind: "fed", count: 1 }], now);
+  await Promise.all([recordStoryEvents(profile.id, [{ kind: "fed", count: 1 }], now), grantSkillXp(profile.id, "husbandry", SKILL_XP.feed)]);
   return { ...(await view(profile, now)), ...fedResult([source]) };
 }
 
@@ -3708,7 +3766,7 @@ export async function feedStackAcresPen(
       round: await snapshots(profile.id, now),
     });
   }
-  await recordStoryEvents(profile.id, [{ kind: "fed", count: fedCount }], now);
+  await Promise.all([recordStoryEvents(profile.id, [{ kind: "fed", count: fedCount }], now), grantSkillXp(profile.id, "husbandry", SKILL_XP.feed * fedCount)]);
   return { ...(await view(profile, now)), ...fedResult(sources) };
 }
 
@@ -3990,7 +4048,7 @@ export async function waterStackAcres(
     });
   }
 
-  await recordStoryEvents(profile.id, [{ kind: "watered", count: 1 }], now);
+  await Promise.all([recordStoryEvents(profile.id, [{ kind: "watered", count: 1 }], now), grantSkillXp(profile.id, "farming", SKILL_XP.water)]);
   return view(profile, now);
 }
 
@@ -4086,7 +4144,7 @@ export async function waterStackAcresGroup(
       round: await snapshots(profile.id, now),
     });
   }
-  await recordStoryEvents(profile.id, [{ kind: "watered", count: wateredCount }], now);
+  await Promise.all([recordStoryEvents(profile.id, [{ kind: "watered", count: wateredCount }], now), grantSkillXp(profile.id, "farming", SKILL_XP.water * wateredCount)]);
   return view(profile, now);
 }
 
@@ -4186,7 +4244,7 @@ export async function catchStackAcresFish(
     await refundEnergy();
     throw error;
   }
-  await recordStoryEvents(profile.id, [{ kind: "fish-caught", species }], now);
+  await Promise.all([recordStoryEvents(profile.id, [{ kind: "fish-caught", species }], now), grantSkillXp(profile.id, "fishing", SKILL_XP.fish)]);
   return { ...(await view(profile, now)), fishCaught: { species } };
 }
 
@@ -4297,11 +4355,7 @@ export async function bagStackAcresQuarry(
 
 const FENCE_IN_THE_WAY = "There's a fence there.";
 
-/** Whether this farm has a fence piece on the map square under a soil tile. */
-async function fencedSoilTile(profileId: string, tx: number, ty: number): Promise<boolean> {
-  const { mx, my } = soilToMapTile(tx, ty);
-  return (await listStackAcresFences(profileId)).some((piece) => piece.tx === mx && piece.ty === my);
-}
+const GREENHOUSE_IN_THE_WAY = "The Greenhouse is in the way.";
 
 /**
  * Puts one fence piece up on a Homestead map square (lib/stackacres/fences.ts).
@@ -4319,11 +4373,27 @@ export async function placeStackAcresFencePiece(
   const tx = Math.trunc(input.tx);
   const ty = Math.trunc(input.ty);
   if (!isFenceableMapTile(tx, ty)) throw new StackAcresRequestError(FENCE_NOT_HERE, 400);
-  await requireOwnedGround(profile.id, [{ mx: tx, my: ty }], now);
+  // The square is checked against four things; they are read together, then judged in this order.
+  const [ownership, greenhouse, beds, sprinklers, paths] = await Promise.all([
+    requireOwnedGround(profile.id, [{ mx: tx, my: ty }], now).then(() => null, (error: unknown) => error),
+    readStackAcresGreenhouse(profile.id),
+    listStackAcresSoilTiles(profile.id),
+    listStackAcresSprinklers(profile.id),
+    listStackAcresPaths(profile.id),
+  ]);
+  if (ownership) throw ownership;
+  if (greenhouseCovers(greenhouse, tx, ty)) {
+    throw new StackAcresRequestError(GREENHOUSE_IN_THE_WAY, 409, { round: await snapshots(profile.id, now) });
+  }
   const { tx: sx, ty: sy } = mapToSoilTile(tx, ty);
-  const beds = await listStackAcresSoilTiles(profile.id);
   if (beds.some((bed) => bed.tx === sx && bed.ty === sy)) {
     throw new StackAcresRequestError("There's a bed there.", 409, { round: await snapshots(profile.id, now) });
+  }
+  if (sprinklers.some((sprinkler) => sprinkler.tx === sx && sprinkler.ty === sy)) {
+    throw new StackAcresRequestError("There's a sprinkler there.", 409, { round: await snapshots(profile.id, now) });
+  }
+  if (paths.some((piece) => piece.tx === tx && piece.ty === ty)) {
+    throw new StackAcresRequestError(PATH_IN_THE_WAY, 409, { round: await snapshots(profile.id, now) });
   }
   const outcome = await placeFenceRow(profile.id, tx, ty);
   if (outcome === "short") throw new StackAcresRequestError(FENCE_NEEDS_WOOD, 400, { round: await snapshots(profile.id, now) });
@@ -4358,11 +4428,12 @@ export async function placeStackAcresAnimal(
   now = new Date(),
 ): Promise<StackAcresView> {
   const profile = await ensureProfile(token);
-  const [units, beds, fences, dogs] = await Promise.all([
+  const [units, beds, fences, dogs, greenhouse] = await Promise.all([
     listStackAcresUnits(profile.id),
     listStackAcresSoilTiles(profile.id),
     listStackAcresFences(profile.id),
     listStackAcresGuardDogs(profile.id),
+    readStackAcresGreenhouse(profile.id),
   ]);
   const unit = units.find((candidate) => candidate.id === input.unitId);
   if (!unit || !isHerdStock(unit.stock)) throw new StackAcresRequestError("That isn't one of your animals.", 404);
@@ -4382,6 +4453,10 @@ export async function placeStackAcresAnimal(
     throw new StackAcresRequestError(HERD_PLACEMENT_MESSAGES[problem], problem === "off_yard" ? 400 : 409, {
       round: await snapshots(profile.id, now),
     });
+  }
+
+  if (greenhouseCovers(greenhouse, input.tx, input.ty)) {
+    throw new StackAcresRequestError(GREENHOUSE_IN_THE_WAY, 409, { round: await snapshots(profile.id, now) });
   }
 
   const outcome = await setStackAcresUnitPosition(profile.id, unit.id, { tx: input.tx, ty: input.ty });
@@ -4421,12 +4496,15 @@ async function dogSquareProblem(
   ty: number,
   exceptDogId: string | null,
 ): Promise<{ problem: ReturnType<typeof dogPlacementProblem>; dogs: GuardDog[] }> {
-  const [units, beds, fences, dogs] = await Promise.all([
+  const [units, beds, fences, dogs, greenhouse] = await Promise.all([
     listStackAcresUnits(profileId),
     listStackAcresSoilTiles(profileId),
     listStackAcresFences(profileId),
     listStackAcresGuardDogs(profileId),
+    readStackAcresGreenhouse(profileId),
   ]);
+  // The Greenhouse counts as something standing there: its message is the dog's own "Something is already standing there."
+  const glass = greenhouse ? greenhouseSquares(greenhouse).map((square) => herdKey(square.tx, square.ty)) : [];
   const problem = dogPlacementProblem(tx, ty, {
     beds: new Set(
       beds.map((bed) => {
@@ -4435,7 +4513,7 @@ async function dogSquareProblem(
       }),
     ),
     fences: new Set(fences.map((piece) => herdKey(piece.tx, piece.ty))),
-    animals: new Set([...herdSquares(units), ...dogSquares(dogs, exceptDogId)]),
+    animals: new Set([...herdSquares(units), ...dogSquares(dogs, exceptDogId), ...glass]),
   });
   return { problem, dogs };
 }
@@ -4521,6 +4599,12 @@ export async function moveStackAcresGuardDog(
   return view(profile, now);
 }
 
+/** The Far Field squares a building may not cover: where a bed is dug or a path is laid. */
+async function occupiedFarFieldKeys(profileId: string): Promise<Set<string>> {
+  const [soil, paths] = await Promise.all([listStackAcresSoilTiles(profileId), listStackAcresPaths(profileId)]);
+  return new Set([...farFieldBedKeys(soil), ...farFieldPathKeys(paths)]);
+}
+
 /** Why a Far Field spot is refused, in the same words the build bar shows. */
 type EmpireRefusal = { status: 404 | 409; message: string };
 
@@ -4539,7 +4623,8 @@ async function placeEmpireBuildingChecked(
   for (let attempt = 0; attempt < 4; attempt++) {
     const owned = await listEmpireBuildings(profileId);
     if (id !== null && !owned.some((b) => b.id === id)) return { status: 404, message: "That building isn't yours." };
-    const problem = placementProblem(kind, tx, ty, owned.filter(isPlaced), id);
+    const beds = await occupiedFarFieldKeys(profileId);
+    const problem = placementProblem(kind, tx, ty, owned.filter(isPlaced), id, [], beds);
     if (problem) return { status: 409, message: PLACEMENT_MESSAGES[problem] };
     const outcome = await placeEmpireBuildingRow(profileId, id, kind, tx, ty, layoutFingerprint(owned));
     if (typeof outcome === "object") return outcome;
@@ -4570,7 +4655,8 @@ export async function buyEmpireBuilding(
   const ty = Math.trunc(input.ty);
   // Refused up front when the spot is plainly wrong, so nothing is spent for it.
   const before = await listEmpireBuildings(profile.id);
-  const problem = placementProblem(kind, tx, ty, before.filter(isPlaced));
+  const beds = await occupiedFarFieldKeys(profile.id);
+  const problem = placementProblem(kind, tx, ty, before.filter(isPlaced), null, [], beds);
   if (problem) throw new StackAcresRequestError(PLACEMENT_MESSAGES[problem], 409, { round: await snapshots(profile.id, now) });
 
   const { refund: refundMaterials } = await spendStackAcresMaterials(
@@ -5104,7 +5190,10 @@ export async function workStackAcresLand(
     if (swing.item === "wood") await recordStoryEvents(profile.id, [{ kind: "wood-chopped", count: swing.quantity }], now);
     if (swing.item === "stone") await recordStoryEvents(profile.id, [{ kind: "stone-mined", count: swing.quantity }], now);
   }
-  const opened = swing.cleared ? await openIfCleared(profile.id, obstacle.ground, now) : false;
+  const [, opened] = await Promise.all([
+    grantSkillXp(profile.id, "forestry", swingXp(swing.cleared)),
+    swing.cleared ? openIfCleared(profile.id, obstacle.ground, now) : Promise.resolve(false),
+  ]);
   return {
     ...(await view(profile, now)),
     landCleared: {
@@ -5178,11 +5267,13 @@ export async function chopStackAcresWoodTree(
   const spent = await moveStackAcresEnergy(profile.id, -AXE_SWING_ENERGY, now);
   if (!spent) throw new StackAcresRequestError(TOO_TIRED_TO_CHOP, 400, { round: await snapshots(profile.id, now) });
 
-  const [current, axe]: [StoredWoodNode, AxeLevel] = await Promise.all([
+  const [current, axe, skills]: [StoredWoodNode, AxeLevel, SkillXp] = await Promise.all([
     getOrCreateStackAcresWoodNode(profile.id, nodeId),
     readStackAcresAxeLevel(profile.id),
+    readStackAcresSkillXp(profile.id),
   ]);
-  const swing = swingAtWoodNode(current, now, AXE_DAMAGE[axe]);
+  // The axe sets how many swings a tree takes and Forestry can save one. What it pays does not change.
+  const swing = swingAtWoodNode(current, now, skilledAxeDamage(WOOD_HITS_TO_FELL, axe, levelForXp(skills.forestry)));
   // Not choppable (felled between the tap and this request) or a lost race
   // (another swing wrote first): a quiet no-op, and the energy goes back.
   const written = swing ? await writeStackAcresWoodNodeSwing(current, swing.nextState) : null;
@@ -5192,7 +5283,7 @@ export async function chopStackAcresWoodTree(
   }
 
   await adjustStackAcresInventory(profile.id, "wood", swing.woodGained);
-  await recordStoryEvents(profile.id, [{ kind: "wood-chopped", count: swing.woodGained }], now);
+  await Promise.all([recordStoryEvents(profile.id, [{ kind: "wood-chopped", count: swing.woodGained }], now), grantSkillXp(profile.id, "forestry", swingXp(swing.felled))]);
   return {
     ...(await view(profile, now)),
     woodChopped: { nodeId, quantity: swing.woodGained, felled: swing.felled },
@@ -5234,7 +5325,7 @@ export async function mineStackAcresStoneNode(
   }
 
   await adjustStackAcresInventory(profile.id, "stone", outcome.yield);
-  await recordStoryEvents(profile.id, [{ kind: "stone-mined", count: outcome.yield }], now);
+  await Promise.all([recordStoryEvents(profile.id, [{ kind: "stone-mined", count: outcome.yield }], now), grantSkillXp(profile.id, "forestry", swingXp(outcome.broke))]);
   return {
     ...(await view(profile, now)),
     stoneMined: { landed: true, broke: outcome.broke, amount: outcome.yield },
@@ -5242,25 +5333,17 @@ export async function mineStackAcresStoneNode(
 }
 
 /**
- * One pick at one of the Homestead's four forage bushes.
+ * One pick at one of the Homestead's four forage bushes: eats the berries and gives back a little energy
+ * (lib/stackacres/forage.ts).
  *
- * WHAT MAKES THIS SAFE TO RETRY is not an intent key but the same
- * version-guarded write a chop uses: `writeStackAcresForagePick` bumps the
- * row's version, so a duplicated request finds nothing to update and pays no
- * seed. It needs no dice of its own either -- which crop a bush carries is a
- * pure function of its stored pick count (lib/stackacres/forage.ts's
- * `forageCrop`), so a replay could only ever have produced the same seed.
+ * WHAT MAKES THIS SAFE TO RETRY is the version-guarded write a chop uses: `writeStackAcresForagePick` bumps the
+ * row's version, so a duplicated request finds nothing to update and gives no energy. Nothing is rolled.
  *
- * NO LADDER CHECK, deliberately. `isSeedUnlocked` gates what Ray SELLS; it
- * does not gate what the land gives, which is the whole point of foraging
- * (see lib/stackacres/forage.ts's header). Planting spends off the seed
- * shelf without re-checking the ladder, so a foraged Radish seed goes in the
- * ground with no Kitchen Counter built.
+ * A farmer already at the regen cap isn't hungry: nothing is eaten and the bush stays full. Berries never lift
+ * energy past that cap, so cooked food still matters.
  *
- * Free to attempt, like a chop: there is no Gold in this transaction at all,
- * in either direction, so there is nothing to refund when a bush turns out
- * to be bare. If the seed credit itself fails, the pick is put back rather
- * than spending the bush for nothing.
+ * Free to attempt, like a chop: no Gold moves in either direction. If the energy credit itself fails, the pick
+ * is put back rather than spending the bush for nothing.
  */
 export async function gatherStackAcresForage(
   token: string,
@@ -5273,8 +5356,11 @@ export async function gatherStackAcresForage(
   const nodeId: ForageNodeId = nodeIdInput;
   const profile = await ensureProfile(token);
 
+  const gain = forageEnergyGain(energyAt(await readStackAcresEnergy(profile.id), now));
+  if (gain <= 0) return { ...(await view(profile, now)), foraged: null };
+
   const current: StoredForageNode = await getOrCreateStackAcresForageNode(profile.id, nodeId);
-  const picked = pickForageNode(nodeId, current, now);
+  const picked = pickForageNode(current, now);
   if (!picked) {
     // Bare right now: the bush was picked between the tap and this request
     // landing. A quiet no-op, the same posture a lost chop race takes.
@@ -5287,20 +5373,24 @@ export async function gatherStackAcresForage(
     return { ...(await view(profile, now)), foraged: null };
   }
 
-  const held = await adjustStackAcresSeedStock(profile.id, picked.crop, picked.quantity);
-  if (held === null) {
-    // A credit cannot go negative, so null means the shelf row moved under
-    // us. Put the bush back rather than charging a pick for seed that never
-    // arrived -- guarded on the row this call just wrote, so a pick that
-    // landed in between is left where it is.
+  let moved: StackAcresEnergyAnchor | null = null;
+  try {
+    moved = await moveStackAcresEnergy(profile.id, gain, now);
+  } catch (error) {
+    await writeStackAcresForagePick(written, current).catch(() => null);
+    throw error;
+  }
+  if (!moved) {
+    // Put the bush back rather than charging a pick for energy that never arrived, guarded on the row this call
+    // just wrote so a pick that landed in between is left where it is.
     await writeStackAcresForagePick(written, current).catch(() => null);
     return { ...(await view(profile, now)), foraged: null };
   }
 
-  await recordStoryEvents(profile.id, [{ kind: "forage-picked", count: picked.quantity }], now);
+  await recordStoryEvents(profile.id, [{ kind: "forage-picked", count: picked.berries }], now);
   return {
     ...(await view(profile, now)),
-    foraged: { nodeId, crop: picked.crop, quantity: picked.quantity },
+    foraged: { nodeId, berries: picked.berries, energy: gain },
   };
 }
 
@@ -5919,11 +6009,16 @@ export async function harvestStackAcres(
   // above, so a story hiccup can never cost a harvest (see recordStoryEvents).
   const settledByStock = new Map<StackAcresStock, number>();
   for (const row of settled) settledByStock.set(row.stock, (settledByStock.get(row.stock) ?? 0) + 1);
-  await recordStoryEvents(
-    profile.id,
-    [...settledByStock].map(([stock, count]) => ({ kind: "harvested", stock, count })),
-    now,
-  );
+  const animalsCollected = settled.filter((row) => isHerdStock(row.stock)).length;
+  await Promise.all([
+    recordStoryEvents(
+      profile.id,
+      [...settledByStock].map(([stock, count]) => ({ kind: "harvested", stock, count })),
+      now,
+    ),
+    grantSkillXp(profile.id, "farming", SKILL_XP.harvest * (settled.length - animalsCollected)),
+    grantSkillXp(profile.id, "husbandry", SKILL_XP.collect * animalsCollected),
+  ]);
 
   return {
     ...(await view(profile, now)),
@@ -6400,15 +6495,15 @@ export async function workStackAcres(
       // their milk the moment a poll came round -- a Dairy is a choice
       // (`processRecipe`), a Mill is a queue. Only queued recipes belong to
       // the worker pass.
+      if (!(AUTO_START_MACHINES as readonly string[]).includes(machine.kind)) continue;
       const recipe = recipesForMachine(machine.kind).find((id) => !isInstantRecipe(id));
       if (!recipe) continue;
       const def = RECIPE_CATALOGUE[recipe];
       // Rule 1: every input leaves inventory before the run that consumes it
       // exists. `adjustStackAcresInventory` is the real, atomic guard -- a
       // prior read of the inventory (in `view`) can be stale, but this call
-      // cannot be. Looped rather than a single call: every queued recipe
-      // today (only the Mill's Flour) has exactly one input, but this works
-      // unchanged if a queued recipe ever needs more than one.
+      // cannot be. Looped rather than a single call so it works for any
+      // recipe, however many inputs it takes.
       const debited: { item: MachineItemId; quantity: number }[] = [];
       let short = false;
       for (const input of def.inputs) {
@@ -6506,11 +6601,12 @@ function isWheatPlotReadyRow(row: Pick<StoredWheatPlot, "readyAt">, now: Date): 
  *
  * TWO PACINGS, one entry point (see lib/stackacres/recipes.ts's header):
  *
- *   - An INSTANT recipe (Dairy, Loom) settles in `process_homestead_recipe`:
+ *   - An INSTANT recipe (Dairy, Loom, Stew Pot, Counter) settles in one RPC:
  *     the input debit and the output credit are one transaction, so there is
  *     no window where the milk is gone and the cheese never arrived. No queue
- *     row is written at all.
- *   - A QUEUED recipe (Mill) debits the input, then starts the machine under
+ *     row is written at all. A run of several batches is the same one
+ *     transaction with every quantity scaled.
+ *   - A QUEUED recipe (Mill, Oven) debits the input, then starts the machine under
  *     its version guard, snapshotting `recipe_id`/`units_processing` onto the
  *     row. A lost start refunds the input, exactly as `workStackAcres` does.
  *
@@ -6538,12 +6634,9 @@ export async function processRecipe(
   batches = 1,
 ): Promise<ProcessRecipeResult> {
   const def = RECIPE_CATALOGUE[recipeId];
-  if (!Number.isInteger(batches) || batches < 1 || batches > MAX_RUN_BATCHES) {
-    throw new StackAcresRequestError(`Run between 1 and ${MAX_RUN_BATCHES} batches at a time.`, 400);
-  }
-  // An instant recipe settles in one transaction, so it is always one batch.
-  if (isInstantRecipe(recipeId) && batches > 1) {
-    throw new StackAcresRequestError("That makes one batch at a time.", 400);
+  const maxBatches = maxBatchesFor(recipeId);
+  if (!Number.isInteger(batches) || batches < 1 || batches > maxBatches) {
+    throw new StackAcresRequestError(`Run between 1 and ${maxBatches} batches at a time.`, 400);
   }
 
   const machines = await listStackAcresMachines(profileId);
@@ -6571,20 +6664,21 @@ export async function processRecipe(
   if (isInstantRecipe(recipeId)) {
     // One transaction: every input's negative delta under its own row lock,
     // then the positive delta on the byproduct. Null means the lock-guarded
-    // check refused some input and NOTHING was written. Flour/Cheese/Cloth
-    // have exactly one input and use the single-input RPC; Cake has three
-    // and needs the multi one -- see lib/stackacres/recipes.ts's header.
-    const produced =
-      def.inputs.length === 1
-        ? await processStackAcresRecipe(profileId, def.inputs[0], def.output)
-        : await processStackAcresRecipeMulti(profileId, def.inputs, def.output);
-    if (produced === null) throw shortfall();
-    return { recipe: recipeId, produced: { ...def.output }, readyAt: null };
+    // check refused some input and NOTHING was written. A one-input recipe
+    // uses the single-input RPC; the rest need the multi one. Either way a run
+    // of N batches is one call with every quantity times N.
+    const inputs = scaledInputs(recipeId, batches);
+    const output = { item: def.output.item, quantity: def.output.quantity * batches };
+    const total =
+      inputs.length === 1
+        ? await processStackAcresRecipe(profileId, inputs[0], output)
+        : await processStackAcresRecipeMulti(profileId, inputs, output);
+    if (total === null) throw shortfall();
+    return { recipe: recipeId, produced: output, readyAt: null };
   }
 
   // Rule 1: every input leaves inventory before the run that consumes it
-  // exists. Every queued recipe today has exactly one input (see
-  // workStackAcres's own comment on why this is looped anyway).
+  // exists. Looped, since the Oven's queued recipes take several inputs.
   const debited: { item: MachineItemId; quantity: number }[] = [];
   let short = false;
   for (const input of def.inputs) {
@@ -7022,42 +7116,142 @@ export async function sellStackAcresItem(
 }
 
 /* ------------------------------------------------------------------ */
-/* Irrigation pipe network                                             */
+/* Sprinklers                                                          */
 /* ------------------------------------------------------------------ */
 
 /**
- * Recomputes the network after a layout change, writes the derived
- * framing/hydration back, and keeps `last_watered_at` honest for the crops
- * it touches.
- *
- * The stamp rolls `last_watered_at` forward with ZERO excluded time --
- * `ready_at` is passed through unchanged. Irrigation cost the crop no
- * growing time (`isStackAcresUnitDry` returns false for an irrigated crop,
- * so it never froze), so moving `ready_at` would be charging for time that
- * was not lost. What the stamp buys is that pulling the pipe later starts
- * the drought from that moment rather than retroactively from whenever the
- * soil first ran dry. `alsoStamp` carries the crops that a just-removed
- * tile had been watering, so they get the same fresh start.
- *
- * A lost version race on a stamp is harmless: the next layout change, or a
- * manual Water, settles it.
+ * Stamps the crops a sprinkler layout waters, after it changes, so pulling a
+ * sprinkler later starts the drought from that moment rather than
+ * retroactively. `alsoStamp` carries the crops a just-picked-up sprinkler had
+ * been watering, so they get the same fresh start. `ready_at` does not move:
+ * the water cost the crop no growing time. A lost version race is harmless:
+ * the next layout change, or a manual Water, settles it.
  */
 async function recomputeIrrigation(
   profileId: string,
   now: Date,
   alsoStamp: ReadonlySet<string> = new Set<string>(),
-): Promise<NetworkGrid> {
-  const [rows, pipes, purchasedSoil] = await Promise.all([
+): Promise<void> {
+  const [rows, sprinklers, purchasedSoil] = await Promise.all([
     listStackAcresUnits(profileId),
-    listStackAcresPipes(profileId),
+    listStackAcresSprinklers(profileId),
     listStackAcresSoilTiles(profileId),
   ]);
-  const grid = irrigationGridFor(rows, pipes, soilMapFor(purchasedSoil));
-  await syncStackAcresPipeNetwork(profileId, grid);
+  const covered = irrigatedUnitIdsOf(rows, sprinklers, soilMapFor(purchasedSoil));
+  await stampIrrigatedCrops(rows, new Set<string>([...covered, ...alsoStamp]), now);
+}
 
-  await stampIrrigatedCrops(rows, new Set<string>([...grid.irrigatedUnitIds, ...alsoStamp]), now);
+/**
+ * Puts one sprinkler up on a soil square (lib/stackacres/sprinklers.ts).
+ *
+ * Open grass only, and never on a bed, a fence piece or another sprinkler.
+ * The Wood and Stone leave in the same transaction the sprinkler goes up in
+ * (`place_homestead_sprinkler`), so there is nothing to refund. No Gold moves.
+ */
+export async function placeStackAcresSprinklerPiece(
+  token: string,
+  input: { tx: number; ty: number; kind: string },
+  now = new Date(),
+): Promise<StackAcresView> {
+  if (!isSprinklerKind(input.kind)) throw new StackAcresRequestError("That isn't a sprinkler.", 400);
+  const kind = input.kind;
+  const profile = await ensureProfile(token);
+  const tx = Math.trunc(input.tx);
+  const ty = Math.trunc(input.ty);
+  if (!isSprinklerSoilTile(tx, ty)) throw new StackAcresRequestError(SPRINKLER_NOT_HERE, 400);
+  const { mx, my } = soilToMapTile(tx, ty);
+  await requireOwnedGround(profile.id, [{ mx, my }], now);
+  const [beds, fences, paths] = await Promise.all([
+    listStackAcresSoilTiles(profile.id),
+    listStackAcresFences(profile.id),
+    listStackAcresPaths(profile.id),
+  ]);
+  if (paths.some((piece) => piece.tx === mx && piece.ty === my)) {
+    throw new StackAcresRequestError(PATH_IN_THE_WAY, 409, { round: await snapshots(profile.id, now) });
+  }
+  const memoryTaken =
+    beds.some((bed) => bed.tx === tx && bed.ty === ty) || fences.some((piece) => piece.tx === mx && piece.ty === my);
+  const outcome = await placeSprinklerRow(profile.id, tx, ty, kind, memoryTaken);
+  if (outcome === "short") throw new StackAcresRequestError(sprinklerNeeds(kind), 400, { round: await snapshots(profile.id, now) });
+  if (outcome === "full") throw new StackAcresRequestError(SPRINKLER_FULL, 409, { round: await snapshots(profile.id, now) });
+  if (outcome === "taken") throw new StackAcresRequestError("Something is already there.", 409, { round: await snapshots(profile.id, now) });
+  await recomputeIrrigation(profile.id, now);
+  return view(profile, now);
+}
 
-  return grid;
+/** Picks one sprinkler up and gives its Wood and Stone back, in one transaction (`remove_homestead_sprinkler`). */
+export async function removeStackAcresSprinklerPiece(
+  token: string,
+  input: { tx: number; ty: number },
+  now = new Date(),
+): Promise<StackAcresView> {
+  const profile = await ensureProfile(token);
+  const tx = Math.trunc(input.tx);
+  const ty = Math.trunc(input.ty);
+  // What it was watering, read before it goes, so those crops get a fresh start.
+  const [rows, before, purchasedSoil] = await Promise.all([
+    listStackAcresUnits(profile.id),
+    listStackAcresSprinklers(profile.id),
+    listStackAcresSoilTiles(profile.id),
+  ]);
+  const wasWatering = irrigatedUnitIdsOf(rows, before, soilMapFor(purchasedSoil));
+  if (await removeSprinklerRow(profile.id, tx, ty)) await recomputeIrrigation(profile.id, now, wasWatering);
+  return view(profile, now);
+}
+
+/**
+ * Lays one cobblestone path piece on a map square (lib/stackacres/cobblestone.ts).
+ *
+ * Open grass only, on the Homestead or the Far Field, and never on a bed, a fence piece, a sprinkler, a building
+ * or another path. The Stone leaves in the same transaction the piece goes down in (`place_homestead_path`), so
+ * there is nothing to refund. No Gold moves.
+ */
+export async function placeStackAcresPathPiece(
+  token: string,
+  input: { tx: number; ty: number },
+  now = new Date(),
+): Promise<StackAcresView> {
+  const profile = await ensureProfile(token);
+  const tx = Math.trunc(input.tx);
+  const ty = Math.trunc(input.ty);
+  if (!isPathableMapTile(tx, ty)) throw new StackAcresRequestError(PATH_NOT_HERE, 400);
+  await requireOwnedGround(profile.id, [{ mx: tx, my: ty }], now);
+  const [greenhouse, beds, fences, sprinklers, buildings] = await Promise.all([
+    readStackAcresGreenhouse(profile.id),
+    listStackAcresSoilTiles(profile.id),
+    listStackAcresFences(profile.id),
+    listStackAcresSprinklers(profile.id),
+    listEmpireBuildings(profile.id),
+  ]);
+  if (greenhouseCovers(greenhouse, tx, ty)) {
+    throw new StackAcresRequestError(GREENHOUSE_IN_THE_WAY, 409, { round: await snapshots(profile.id, now) });
+  }
+  const { tx: sx, ty: sy } = mapToSoilTile(tx, ty);
+  const farX = tx - FAR_FIELD_MAP_X;
+  const underBuilding = buildings
+    .filter(isPlaced)
+    .some((building) => buildingTiles(building.kind, building.tx, building.ty).some((t) => t.tx === farX && t.ty === ty));
+  if (underBuilding) throw new StackAcresRequestError("A building is in the way.", 409, { round: await snapshots(profile.id, now) });
+  const memoryTaken =
+    beds.some((bed) => bed.tx === sx && bed.ty === sy) ||
+    sprinklers.some((sprinkler) => sprinkler.tx === sx && sprinkler.ty === sy) ||
+    fences.some((piece) => piece.tx === tx && piece.ty === ty);
+  const outcome = await placePathRow(profile.id, tx, ty, memoryTaken);
+  if (outcome === "short") throw new StackAcresRequestError(PATH_NEEDS_STONE, 400, { round: await snapshots(profile.id, now) });
+  if (outcome === "full") throw new StackAcresRequestError(PATH_FULL, 409, { round: await snapshots(profile.id, now) });
+  if (outcome === "taken") throw new StackAcresRequestError("Something is already there.", 409, { round: await snapshots(profile.id, now) });
+  return view(profile, now);
+}
+
+/** Picks one path piece up and gives its Stone back, in one transaction (`remove_homestead_path`). */
+export async function removeStackAcresPathPiece(
+  token: string,
+  input: { tx: number; ty: number },
+  now = new Date(),
+): Promise<StackAcresView> {
+  const profile = await ensureProfile(token);
+  await removePathRow(profile.id, Math.trunc(input.tx), Math.trunc(input.ty));
+  return view(profile, now);
 }
 
 /**
@@ -7099,8 +7293,9 @@ export async function placeStackAcresSoilTile(
 }
 
 /**
- * The tractor's hoe: a straight row of 2 to 12 new beds in one request
- * (lib/stackacres/tractor.ts). Only a farm that owns a tractor may send one.
+ * A better hoe's row: a straight line of 2 to 5 new beds in one request
+ * (lib/stackacres/hoes.ts). The row can be no longer than the best hoe the farm
+ * owns reaches, and a farm with none may not send one.
  * Each bed goes through exactly what a single bed does, so the rules and the
  * cost per bed (nothing) are the same. A bed refused on its own (a road, a bed
  * already there) is skipped and the rest are still dug; the row is refused
@@ -7112,18 +7307,20 @@ export async function placeStackAcresSoilRow(
   now = new Date(),
 ): Promise<StackAcresView> {
   const tiles = input.tiles.map((tile) => ({ tx: Math.trunc(tile.tx), ty: Math.trunc(tile.ty) }));
-  if (!isStraightRow(tiles)) throw new StackAcresRequestError(TRACTOR_ROW_NOT_STRAIGHT, 400);
+  if (!isStraightRow(tiles)) throw new StackAcresRequestError(HOE_ROW_NOT_STRAIGHT, 400);
   const profile = await ensureProfile(token);
-  if (!(await readStackAcresEquipment(profile.id)).includes("tractor")) {
-    throw new StackAcresRequestError(TRACTOR_NEEDED, 403);
-  }
+  // The row's beds are checked against the same ground, so it is read once for all of them.
+  const [equipment, facts] = await Promise.all([readStackAcresEquipment(profile.id), readGroundFacts(profile.id)]);
+  const reach = hoeRowLength(equipment);
+  if (reach < 2) throw new StackAcresRequestError(HOE_NEEDED, 403);
+  if (tiles.length > reach) throw new StackAcresRequestError(HOE_ROW_TOO_LONG, 403);
 
   let dug = 0;
   let inMeadow = false;
   let firstRefusal: StackAcresRequestError | null = null;
   for (const { tx, ty } of tiles) {
     try {
-      if (await breakGround(profile.id, tx, ty, now)) inMeadow = true;
+      if (await breakGround(profile.id, tx, ty, now, facts)) inMeadow = true;
       dug += 1;
     } catch (error) {
       if (error instanceof StackAcresRequestError) {
@@ -7148,16 +7345,73 @@ export async function placeStackAcresSoilRow(
  * when the bed is out in the wild land, which is the Crop Fields milestone.
  * Throws a `StackAcresRequestError` for a square the hoe may not break.
  */
-async function breakGround(profileId: string, tx: number, ty: number, now: Date): Promise<boolean> {
+/** What stands on a farm's ground that a new bed has to keep clear of, read once. */
+interface GroundFacts {
+  fences: ReadonlySet<string>;
+  sprinklers: ReadonlySet<string>;
+  ownedAcres: ReadonlySet<string>;
+  greenhouse: GreenhouseSite | null;
+  cleared: ReturnType<typeof clearedObstacleIds>;
+  /** Far Field squares a building stands on, as plane map-tile keys like the fences'. */
+  farBuildings: ReadonlySet<string>;
+  /** Squares with a cobblestone path laid, as map-tile keys. */
+  paths: ReadonlySet<string>;
+}
+
+/** The six reads a bed's square is checked against, together: one wait, not six. */
+async function readGroundFacts(profileId: string): Promise<GroundFacts> {
+  const [fences, sprinklers, acres, greenhouse, obstacleStates, farBuildings, paths] = await Promise.all([
+    listStackAcresFences(profileId),
+    listStackAcresSprinklers(profileId),
+    listStackAcresAcres(profileId),
+    readStackAcresGreenhouse(profileId),
+    listStackAcresLandObstacleStates(profileId),
+    listEmpireBuildings(profileId),
+    listStackAcresPaths(profileId),
+  ]);
+  return {
+    paths: new Set(paths.map((piece) => `${piece.tx},${piece.ty}`)),
+    fences: new Set(fences.map((piece) => `${piece.tx},${piece.ty}`)),
+    sprinklers: new Set(sprinklers.map((sprinkler) => `${sprinkler.tx},${sprinkler.ty}`)),
+    ownedAcres: new Set(acres.map((entry) => entry.id)),
+    greenhouse,
+    cleared: clearedObstacleIds(obstacleStates),
+    farBuildings: new Set(
+      farBuildings
+        .filter(isPlaced)
+        .flatMap((building) => buildingTiles(building.kind, building.tx, building.ty))
+        .map((t) => `${FAR_FIELD_MAP_X + t.tx},${t.ty}`),
+    ),
+  };
+}
+
+/** Why a bed can't go on this soil square, or null. The first problem wins, in the order a player would meet them. */
+function groundProblem(facts: GroundFacts, tx: number, ty: number): { message: string; status: number } | null {
+  const { mx, my } = soilToMapTile(tx, ty);
+  if (facts.fences.has(`${mx},${my}`)) return { message: FENCE_IN_THE_WAY, status: 409 };
+  if (facts.sprinklers.has(`${tx},${ty}`)) return { message: "A sprinkler is in the way.", status: 409 };
+  if (facts.paths.has(`${mx},${my}`)) return { message: PATH_IN_THE_WAY, status: 409 };
+  if (facts.farBuildings.has(`${mx},${my}`)) return { message: "A building is in the way.", status: 409 };
+  const gate = acreGate(mx, my, facts.ownedAcres);
+  if (!gate.ok) return { message: acreGateMessage(gate), status: gate.reason === "treeline" ? 400 : 409 };
+  if (greenhouseCovers(facts.greenhouse, mx, my)) return { message: GREENHOUSE_IN_THE_WAY, status: 409 };
+  if (overgrownSoilTile(tx, ty, facts.cleared)) return { message: OVERGROWN_SQUARE, status: 409 };
+  return null;
+}
+
+async function breakGround(
+  profileId: string,
+  tx: number,
+  ty: number,
+  now: Date,
+  known?: GroundFacts,
+): Promise<boolean> {
   if (!isHoeableSoilTile(tx, ty)) {
     throw new StackAcresRequestError("The hoe only breaks grass.", 400);
   }
-  if (await fencedSoilTile(profileId, tx, ty)) {
-    throw new StackAcresRequestError(FENCE_IN_THE_WAY, 409, { round: await snapshots(profileId, now) });
-  }
-  await requireOwnedGround(profileId, [soilToMapTile(tx, ty)], now);
-  if (overgrownSoilTile(tx, ty, clearedObstacleIds(await listStackAcresLandObstacleStates(profileId)))) {
-    throw new StackAcresRequestError(OVERGROWN_SQUARE, 409, { round: await snapshots(profileId, now) });
+  const problem = groundProblem(known ?? (await readGroundFacts(profileId)), tx, ty);
+  if (problem) {
+    throw new StackAcresRequestError(problem.message, problem.status, { round: await snapshots(profileId, now) });
   }
 
   // The slots the crops are holding, so the new bed's order clears them --
@@ -7212,9 +7466,20 @@ export async function moveStackAcresSoilTileGroup(
 
   // No unlock check: a bed can only be here because this farm broke the
   // ground itself, which is what records the flag in the first place.
-  const purchased = await listStackAcresSoilTiles(profile.id);
+  const [purchased, sprinklers, obstacleStates, fencePieces, greenhouse] = await Promise.all([
+    listStackAcresSoilTiles(profile.id),
+    listStackAcresSprinklers(profile.id),
+    listStackAcresLandObstacleStates(profile.id),
+    listStackAcresFences(profile.id),
+    readStackAcresGreenhouse(profile.id),
+  ]);
   const soil = soilMapFor(purchased);
-  const plan = planSoilGroupRelocation(soil, tx, ty, toTx, toTy, isHoeableSoilTile);
+  // A sprinkler's square is not open ground for a bed.
+  const sprinklerSquares = new Set(sprinklers.map((sprinkler) => `${sprinkler.tx},${sprinkler.ty}`));
+  const plan = planSoilGroupRelocation(
+    soil, tx, ty, toTx, toTy,
+    (x, y) => isHoeableSoilTile(x, y) && !sprinklerSquares.has(`${x},${y}`),
+  );
 
   if (plan.kind === "empty") {
     throw new StackAcresRequestError("There is no bed there to move.", 400);
@@ -7230,7 +7495,7 @@ export async function moveStackAcresSoilTileGroup(
       round: await snapshots(profile.id, now),
     });
   }
-  const cleared = clearedObstacleIds(await listStackAcresLandObstacleStates(profile.id));
+  const cleared = clearedObstacleIds(obstacleStates);
   const holding = new Set(plan.moves.map((move) => soilTileKey(move.from.tx, move.from.ty)));
   if (plan.moves.some(({ to }) => !holding.has(soilTileKey(to.tx, to.ty)) && overgrownSoilTile(to.tx, to.ty, cleared))) {
     throw new StackAcresRequestError(OVERGROWN_SQUARE, 409, { round: await snapshots(profile.id, now) });
@@ -7242,9 +7507,13 @@ export async function moveStackAcresSoilTileGroup(
     now,
   );
 
-  const fenced = new Set((await listStackAcresFences(profile.id)).map((piece) => fenceKey(piece.tx, piece.ty)));
+  const fenced = new Set(fencePieces.map((piece) => fenceKey(piece.tx, piece.ty)));
   if (plan.moves.some(({ to }) => { const { mx, my } = soilToMapTile(to.tx, to.ty); return fenced.has(fenceKey(mx, my)); })) {
     throw new StackAcresRequestError(FENCE_IN_THE_WAY, 409, { round: await snapshots(profile.id, now) });
+  }
+
+  if (plan.moves.some(({ to }) => { const { mx, my } = soilToMapTile(to.tx, to.ty); return greenhouseCovers(greenhouse, mx, my); })) {
+    throw new StackAcresRequestError(GREENHOUSE_IN_THE_WAY, 409, { round: await snapshots(profile.id, now) });
   }
 
   const outcome = await moveSoilTileGroupRow(profile.id, plan.moves);
@@ -7472,6 +7741,24 @@ const STORY_WRITE_ATTEMPTS = 3;
  * real day's board, and would make every test that passes a fixed `now`
  * count against whatever today happens to be.
  */
+/** XP for one landed swing, with the extra for the one that fells or breaks. */
+function swingXp(finishing: boolean): number {
+  return SKILL_XP.swing + (finishing ? SKILL_XP.finishingSwing : 0);
+}
+
+/**
+ * Adds XP for work that has already landed. Never moves Gold, and never fails
+ * the action: the work is done, so a hiccup here only costs a little XP.
+ */
+async function grantSkillXp(profileId: string, skill: SkillId, amount: number): Promise<void> {
+  if (!(amount >= 1)) return;
+  try {
+    await addStackAcresSkillXp(profileId, skill, amount);
+  } catch (error) {
+    console.error("stackacres.skill_xp_failed", { profileId, skill, amount, error });
+  }
+}
+
 async function recordStoryEvents(
   profileId: string,
   events: readonly StoryEvent[],

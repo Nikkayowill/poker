@@ -1,11 +1,11 @@
-# StackAcres rooms, the 13-minute day, and sleeping
+# StackAcres rooms, the 20-minute day, and sleeping
 
 Written 2026-09-23 with the change that redrew the house, barn and workshop and added the bed.
 
 ## What Kayo asked for
 
 Better rooms inside the house, the barn and the workshop, with Stardew Valley's farmhouse as the bar. A bed
-you can actually sleep in so time passes. A full day lasts 13 real minutes.
+you can actually sleep in so time passes. A full day lasts 20 real minutes.
 
 ## The rooms
 
@@ -73,8 +73,8 @@ Each target stands on or beside a rug so a young player can find it. Rebuild wit
 
 ### What we built
 
-- One game day, all 24 hours of it, lasts 13 real minutes, so a game hour is 32.5 seconds. The clock is shared
-  world time: `(server now + the player's offset) mod 13 min`. See `lib/stackacres/clock.ts`.
+- One game day, all 24 hours of it, lasts 20 real minutes, so a game hour is 50 seconds. The clock is shared
+  world time: `(server now + the player's offset) mod 20 min`. See `lib/stackacres/clock.ts`.
 - You can sleep from 6 PM to 6 AM. By day the bed says "Not sleepy yet. You can sleep from 6 PM."
 - Sleeping moves only that player's clock offset, so it is 6:00 AM right away. It does not touch crop,
   animal or machine timers, energy, the daily limits or Gold. The farm economy stays on real time, as it was.
@@ -91,6 +91,6 @@ Each target stands on or beside a rug so a young player can find it. Rebuild wit
 ### Open questions for Kayo
 
 - Should sleeping also refill energy, as it does in Stardew? It doesn't today, because food is how energy comes
-  back, and a free refill every 13 minutes would undercut the kitchen.
+  back, and a free refill every 20 minutes would undercut the kitchen.
 - Should sleeping fast-forward the farm? Not built, because it would change the economy, and a nightly skip
-  would be worth about 4 minutes of growth every 13 minutes.
+  would be worth about 6 minutes of growth every 20 minutes.

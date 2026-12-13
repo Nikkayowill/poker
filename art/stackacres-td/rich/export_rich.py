@@ -37,6 +37,7 @@ import build_area  # noqa: E402
 import characters  # noqa: E402
 import critters  # noqa: E402
 import decor  # noqa: E402
+import blocks  # noqa: E402
 import export as rig_export  # noqa: E402
 import extras  # noqa: E402
 import interiors  # noqa: E402
@@ -53,7 +54,6 @@ import ripe_crops  # noqa: E402
 import scene  # noqa: E402
 import sprites  # noqa: E402
 import terrain  # noqa: E402
-import tractor  # noqa: E402
 import water_film  # noqa: E402
 import area as area_mod  # noqa: E402
 from area import T  # noqa: E402
@@ -114,8 +114,8 @@ def write_hoeable(area, ground, data):
     # Squares that walk but are not ground to dig: the terrace's stair.
     blocked.update(getattr(area, "no_hoe", ()))
     # Ground that already answers a tap keeps its own job. Grass inside the hen
-    # pen feeds the hens, and the greenhouse's footing opens the greenhouse; if
-    # the hoe could break a bed there, the same tap would start digging instead.
+    # pen feeds the hens; if the hoe could break a bed there, the same tap would
+    # start digging instead.
     for tag, zx, zy, zw, zh in area.zones:
         for ty in range(zy // T, (zy + zh - 1) // T + 1):
             for tx in range(zx // T, (zx + zw - 1) // T + 1):
@@ -408,6 +408,8 @@ def export_area(module, out_root):
     sheet.save(os.path.join(out, "props.png"))
     with open(os.path.join(out, "props.json"), "w") as fh:
         json.dump(atlas_json, fh, separators=(",", ":"))
+    # A block with nothing drawn on it is an invisible wall: drop those (areas/rig/blocks.py).
+    blocks.drop_bare_blocks(entries, atlas_json["frames"], sheet, area.w, area.h, T)
 
     spawn = area.spawn or (area.w * T // 2, area.h * T // 2)
     data = {
@@ -649,11 +651,6 @@ def export_common(out_root):
     fence_pieces.fence_sheet(kit).save(os.path.join(out, "fence.png"))
     with open(os.path.join(out, "sprites.json"), "w") as fh:
         json.dump(atlas_json, fh, separators=(",", ":"))
-    # The tractor is its own atlas: sixteen 64x54 frames the common sheet shouldn't carry for a player who has none.
-    tractor_sheet, tractor_json = rig_export.atlas(tractor.frames(), "tractor.png")
-    tractor_sheet.save(os.path.join(out, "tractor.png"))
-    with open(os.path.join(out, "tractor.json"), "w") as fh:
-        json.dump(tractor_json, fh, separators=(",", ":"))
     print("common ->", out, "|", len(named), "frames")
 
 

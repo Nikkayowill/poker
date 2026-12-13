@@ -1,6 +1,6 @@
 import { expect, test, type BrowserContext, type Page } from "./fixtures";
 
-/** What a player sees when they gather: stumps, rubble and walk-through bushes. The server rules are in the wood and mining specs. */
+/** What a player sees when they gather: felled trees, mined boulders and walk-through bushes. The server rules are in the wood and mining specs. */
 
 interface Handle {
   scene: {
@@ -17,7 +17,7 @@ interface Handle {
 /** Where things stand on the Homestead (public/stackacres-td/areas/homestead/area.json).
  *  The four choppable trees stand in the yard, between the buildings and the lake. */
 const TREE_3 = { x: 566, y: 170 };
-/** Trunk tiles that only one tree stands on: tree 3's outer tile, and the one under tree 4's foot, which is the tile its stump keeps. */
+/** Trunk tiles that only one tree stands on: tree 3's outer tile, and the one under tree 4's foot. */
 const TREE_3_OUTER = { x: 584, y: 168 };
 const TREE_4_FOOT = { x: 728, y: 232 };
 /** Bush 1 of the four berried ones, which are the forage nodes (lib/stackacres/forage.ts). */
@@ -69,7 +69,7 @@ async function hitsLeft(page: Page, list: "woodNodes" | "stoneNodes", nodeId: st
   return node.ready ? node.hitsRemaining : 0;
 }
 
-test("felling a tree in the game leaves a stump, and only that tree", async ({ context, page }) => {
+test("felling a tree in the game leaves nothing behind, and only that tree goes", async ({ context, page }) => {
   await openStackAcres(context, page);
   expect(await sceneCall(page, "nodeDrawn", "tree:homestead-3")).toBe("standing");
 
@@ -94,14 +94,15 @@ test("felling a tree in the game leaves a stump, and only that tree", async ({ c
 
   await expect.poll(() => sceneCall(page, "nodeDrawn", "tree:homestead-3")).toBe("spent");
   expect(await sceneCall(page, "nodeDrawn", "tree:homestead-4")).toBe("standing");
-  // A standing trunk is three tiles wide; the stump only stops you at its middle.
+  // A standing trunk is three tiles wide; once it is gone the whole spot can be walked over.
   expect(await sceneCall(page, "isBlockedAt", TREE_3_OUTER)).toBe(false);
+  expect(await sceneCall(page, "isBlockedAt", TREE_3)).toBe(false);
 });
 
 /** One of the yard's natural trees, on open ground with no other tree near. Its id comes from where it stands. */
 const YARD_TREE = { x: 312, y: 472, id: "homestead-tree-312-472" };
 
-test("any tree in the yard can be felled, and its stump blocks only one tile", async ({ context, page }) => {
+test("any tree in the yard can be felled, and nothing blocks its spot", async ({ context, page }) => {
   await openStackAcres(context, page);
   const tag = `tree:${YARD_TREE.id}`;
   expect(await sceneCall(page, "nodeDrawn", tag)).toBe("standing");
@@ -119,15 +120,15 @@ test("any tree in the yard can be felled, and its stump blocks only one tile", a
   }
   await expect.poll(() => sceneCall(page, "nodeDrawn", tag)).toBe("spent");
 
-  // The trunk is three tiles wide while it stands; the stump keeps just one of them.
+  // The trunk is three tiles wide while it stands; with the tree gone none of them blocks.
   let blockedTiles = 0;
   for (const dx of [-1, 0, 1]) {
     if (await sceneCall(page, "isBlockedAt", { x: YARD_TREE.x + dx * 16, y: YARD_TREE.y })) blockedTiles++;
   }
-  expect(blockedTiles).toBe(1);
+  expect(blockedTiles).toBe(0);
 });
 
-test("a tree felled earlier is already a stump when the farm opens", async ({ context, page }) => {
+test("a tree felled earlier is already gone when the farm opens", async ({ context, page }) => {
   const { profile } = (await (await context.request.post("/api/profile")).json()) as { profile: { id: string } };
   expect((await context.request.post("/api/admin/session", { data: { secret: "playwright-admin-secret" } })).ok()).toBe(true);
   expect(
@@ -146,7 +147,7 @@ test("a tree felled earlier is already a stump when the farm opens", async ({ co
 
   await expect.poll(() => sceneCall(page, "nodeDrawn", "tree:homestead-4")).toBe("spent");
   expect(await sceneCall(page, "nodeDrawn", "tree:homestead-3")).toBe("standing");
-  expect(await sceneCall(page, "isBlockedAt", TREE_4_FOOT)).toBe(true);
+  expect(await sceneCall(page, "isBlockedAt", TREE_4_FOOT)).toBe(false);
 });
 
 test("a bush is walked through, and a house wall still stops you", async ({ context, page }) => {
@@ -168,40 +169,24 @@ test("a bush is walked through, and a house wall still stops you", async ({ cont
   expect(Math.abs(arrived.y - beyond.y)).toBeLessThan(16);
 });
 
-test("picking a bush gives crop seed and leaves it picked over", async ({ context, page }) => {
+test("a farmer who is not tired leaves the berry bush alone", async ({ context, page }) => {
+  // Berries give energy up to the half-way mark and nothing past it, so a new farm, which starts full, gets
+  // "Not hungry" and the bush stays standing. The picking rules are in lib/stackacres/forage.test.ts and the
+  // service tests.
   await openStackAcres(context, page);
   expect(await sceneCall(page, "nodeDrawn", "forage:homestead-2")).toBe("standing");
-
-  // What the bush is carrying is a pure function of its pick count, so the
-  // view can name the seed before the pick -- which is what makes the pick
-  // fully predictable client-side (lib/stackacres/forage.ts).
-  const before = (await (await context.request.get("/api/stackacres")).json()) as {
-    forageNodes?: { nodeId: string; ready: boolean; crop: string }[];
-    seedStock?: Record<string, number>;
-  };
-  const bush = before.forageNodes?.find((node) => node.nodeId === "homestead-2");
-  expect(bush?.ready).toBe(true);
-  const crop = bush!.crop;
-  const held = before.seedStock?.[crop] ?? 0;
 
   await sceneCall(page, "placeFarmer", "homestead", { x: FORAGE_BUSH.x - 40, y: FORAGE_BUSH.y + 10 });
   await page.waitForTimeout(500);
   const point = await sceneCall(page, "clientPointFor", FORAGE_BUSH.x, FORAGE_BUSH.y - 4);
   await page.mouse.click(point.x, point.y);
+  await page.waitForTimeout(1000);
 
-  // No popup, unlike a tree or a boulder: a pick is one stoop.
-  await expect
-    .poll(async () => {
-      const view = (await (await context.request.get("/api/stackacres")).json()) as {
-        seedStock?: Record<string, number>;
-      };
-      return view.seedStock?.[crop] ?? 0;
-    })
-    .toBeGreaterThan(held);
-
-  await expect.poll(() => sceneCall(page, "nodeDrawn", "forage:homestead-2")).toBe("spent");
-  // Only that bush: the other three still carry seed.
-  expect(await sceneCall(page, "nodeDrawn", "forage:homestead-3")).toBe("standing");
-  // And it is still walked through once picked.
+  expect(await sceneCall(page, "nodeDrawn", "forage:homestead-2")).toBe("standing");
+  const view = (await (await context.request.get("/api/stackacres")).json()) as {
+    forageNodes?: { nodeId: string; ready: boolean }[];
+  };
+  expect(view.forageNodes?.find((node) => node.nodeId === "homestead-2")?.ready).toBe(true);
+  // And it is still walked through.
   expect(await sceneCall(page, "isBlockedAt", FORAGE_BUSH)).toBe(false);
 });

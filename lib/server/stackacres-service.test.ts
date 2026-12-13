@@ -2,6 +2,9 @@ import { randomUUID } from "crypto";
 import { readFileSync } from "fs";
 import { join } from "path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { addStackAcresSkillXp, readStackAcresSkillXp } from "./stackacres-skill-store";
+import { upgradeStackAcresAxeLevel } from "./stackacres-store";
+import { SKILL_XP, levelForXp, xpForLevel, type SkillId } from "@/lib/stackacres/skills";
 import {
   StackAcresRequestError,
   buyStackAcresFeed,
@@ -60,7 +63,7 @@ import {
 } from "./stackacres-service";
 import { resetStoneNodeStoreForTests } from "./stone-node-store";
 import { HITS_TO_BREAK, REGROW_MS } from "@/lib/stackacres/stone-nodes";
-import { FORAGE_REGROW_MS, FORAGE_SEEDS_PER_PICK, nextForageCrop } from "@/lib/stackacres/forage";
+import { BERRY_ENERGY, FORAGE_BERRIES_PER_PICK, FORAGE_REGROW_MS } from "@/lib/stackacres/forage";
 import type { StackAcresShopProgress } from "@/lib/stackacres/shop-locks";
 import { INFLUENCE_TIERS, applyInfluenceDiscount } from "@/lib/stackacres/influence-tiers";
 import { __resetStackAcresIntentsForTest } from "./stackacres-intent-store";
@@ -101,7 +104,7 @@ import {
   listStackAcresMachines,
   writeStackAcresSiloFeeds,
 } from "./stackacres-store";
-import { ENERGY_MAX, FISHING_CAST_ENERGY, HUNTING_STALK_ENERGY, TOO_TIRED_TO_FISH, TOO_TIRED_TO_HUNT, energyAt } from "@/lib/stackacres/energy";
+import { ENERGY_MAX, ENERGY_REGEN_CAP, FISHING_CAST_ENERGY, HUNTING_STALK_ENERGY, TOO_TIRED_TO_FISH, TOO_TIRED_TO_HUNT, energyAt } from "@/lib/stackacres/energy";
 import { AXE_SWING_ENERGY } from "@/lib/stackacres/axe";
 import {
   LAND_OBSTACLES,
@@ -188,7 +191,7 @@ import {
   WHEAT_YIELD_QUANTITY,
 } from "@/lib/stackacres/wheat-plot";
 import { MACHINE_CAP, MACHINE_CATALOGUE, MACHINE_KINDS, isRetiredMachine } from "@/lib/stackacres/machines";
-import { MAX_RUN_BATCHES, RECIPE_CATALOGUE } from "@/lib/stackacres/recipes";
+import { MAX_INSTANT_BATCHES, MAX_RUN_BATCHES, RECIPE_CATALOGUE } from "@/lib/stackacres/recipes";
 import {
   HIDDEN_ZONES,
   STACKACRES_DICE_BOOST_ARMED_KEY,
@@ -609,7 +612,7 @@ describe("stocking", () => {
     const refused = stockStackAcres(token, { stock: "carrot" }, T0);
     await expect(refused).rejects.toBeInstanceOf(StackAcresRequestError);
     // Seed comes from Cora in town now, not Ray's barn.
-    await expect(refused).rejects.toThrow("You have no Carrot seeds. Cora sells them at the market in town");
+    await expect(refused).rejects.toThrow("You have no Carrot seeds. Cora sells them at the market or the grocery in town");
     expect(await balance(token)).toBe(before);
     expect((await readStackAcres(token, T0)).units).toEqual([]);
   });
@@ -2416,7 +2419,7 @@ describe("the currency wall", () => {
       "buy-cutter",
       // Spends Gold on a guard dog, refunded if it can't be set down.
       "buy-dog",
-      // Spends Gold and Metal on a machine like the tractor, refunded if the row can't be written.
+      // Spends Gold on a better hoe, refunded if the row can't be written.
       "buy-equipment",
       "buy-feed",
       "buy-seed",
@@ -2499,13 +2502,20 @@ describe("the currency wall", () => {
       // Moves no Gold either way: a fence piece takes Wood and gives it back.
       "place-fence",
       "place-machine",
+      // Moves no Gold either way: a cobblestone piece takes Stone and gives it back.
+      "place-path",
       "place-soil-tile",
+      // Moves no Gold either way: a sprinkler takes Wood and Stone and gives them back.
+      "place-sprinkler",
       "process",
       // Moves no Gold either way: records that a quest's own named spot was
       // reached, nothing more. See lib/stackacres/story/places.ts's header.
       "reach-quest-place",
       "remove-fence",
+      "remove-path",
       "remove-soil-tile",
+      // Moves no Gold either way: a sprinkler picked up gives its Wood and Stone back.
+      "remove-sprinkler",
       "replant",
       "request-contract",
       "retire",
@@ -2551,9 +2561,10 @@ describe("the currency wall", () => {
     // spend and `sell` are the only two doors from it back to Gold;
     // `upgrade-tool` included, which is a pure sink, and the critical harvest
     // it buys is bonus produce inside `collect`, never Gold;
-    // `work`, `process`, `request-contract` and `build-greenhouse` included,
-    // which move inventory only (`build-greenhouse` spends processing-track
-    // Flour/Cloth, never Gold). `collect` moves no Gold either: it credits
+    // `work`, `process` and `request-contract` included, which move inventory
+    // only. `build-greenhouse` is a pure sink, same category as `place-machine`:
+    // it takes Gold, refunded if the Greenhouse cannot be written, and its
+    // processing-track Flour/Cloth. `collect` moves no Gold either: it credits
     // inventory, and only `sell` turns that into Gold. The
     // four hidden-secrets actions are included too, which move an item count
     // or reshape a probability/target an existing payer already reserves
@@ -3734,11 +3745,56 @@ describe("recipes", () => {
       expect(view.machines[0].status).toBe("idle");
     });
 
-    it("bounds a run and keeps an instant recipe to one batch", async () => {
+    it("bounds a run, and holds an instant recipe and a queued one to their own caps", async () => {
       const { id } = await funded();
       await expect(processRecipe(id, "flour", T0, 0)).rejects.toBeInstanceOf(StackAcresRequestError);
       await expect(processRecipe(id, "flour", T0, MAX_RUN_BATCHES + 1)).rejects.toBeInstanceOf(StackAcresRequestError);
-      await expect(processRecipe(id, "cheese", T0, 2)).rejects.toBeInstanceOf(StackAcresRequestError);
+      await expect(processRecipe(id, "cheese", T0, MAX_INSTANT_BATCHES + 1)).rejects.toBeInstanceOf(StackAcresRequestError);
+    });
+
+    it("makes a stack of an instant recipe in one step: every input leaves once and the whole stack arrives", async () => {
+      const { token, id } = await funded();
+      await placeStackAcresMachine(token, "dairy", T0);
+      await adjustStackAcresInventory(id, "milk", 13);
+      const gold = await balance(token);
+
+      const result = await processRecipe(id, "cheese", T0, 4);
+
+      expect(result.produced).toEqual({ item: "cheese", quantity: 4 });
+      expect(result.readyAt).toBeNull();
+      const view = await readStackAcres(token, T0);
+      expect(view.inventory.milk).toBe(1);
+      expect(view.inventory.cheese).toBe(4);
+      expect(view.machines[0].status).toBe("idle");
+      expect(await balance(token)).toBe(gold);
+    });
+
+    it("makes a stack of a multi-input instant recipe, and a short stack changes nothing", async () => {
+      const { token, id } = await funded();
+      await placeStackAcresMachine(token, "counter", T0);
+      await adjustStackAcresInventory(id, "cabbage", 6);
+      await adjustStackAcresInventory(id, "carrot", 3);
+
+      await expect(processRecipe(id, "coleslaw", T0, 4)).rejects.toBeInstanceOf(StackAcresRequestError);
+      let view = await readStackAcres(token, T0);
+      expect(view.inventory).toMatchObject({ cabbage: 6, carrot: 3 });
+      expect(view.inventory.coleslaw ?? 0).toBe(0);
+
+      const made = await processRecipe(id, "coleslaw", T0, 3);
+      expect(made.produced).toEqual({ item: "coleslaw", quantity: 3 });
+      view = await readStackAcres(token, T0);
+      expect(view.inventory).toMatchObject({ cabbage: 0, carrot: 0, coleslaw: 3 });
+    });
+
+    it("weaves a Wool Blanket from 2 Cloth at the Loom", async () => {
+      const { token, id } = await funded();
+      await placeStackAcresMachine(token, "loom", T0);
+      await adjustStackAcresInventory(id, "cloth", 5);
+
+      await processRecipe(id, "wool_blanket", T0, 2);
+
+      const view = await readStackAcres(token, T0);
+      expect(view.inventory).toMatchObject({ cloth: 1, wool_blanket: 2 });
     });
 
     it("refuses a second batch while the machine is still running the first", async () => {
@@ -3766,9 +3822,9 @@ describe("recipes", () => {
       expect(result.inventory.cheese ?? 0).toBe(0);
     });
 
-    it("bakes a Cake from 2 Eggs, 1 Milk and 1 Flour in one step, and moves no Gold", async () => {
+    it("bakes a Cake in the Oven from 2 Eggs, 1 Milk and 1 Flour: the inputs go in now and the Cake waits to be collected", async () => {
       const { token, id } = await funded();
-      await placeStackAcresMachine(token, "dairy", T0);
+      await placeStackAcresMachine(token, "oven", T0);
       await adjustStackAcresInventory(id, "eggs", 2);
       await adjustStackAcresInventory(id, "milk", 1);
       await adjustStackAcresInventory(id, "flour", 1);
@@ -3776,17 +3832,69 @@ describe("recipes", () => {
 
       const result = await processRecipe(id, "cake", T0);
 
-      expect(result.produced).toEqual({ item: "cake", quantity: 1 });
-      expect(result.readyAt).toBeNull();
-      const view = await readStackAcres(token, T0);
-      expect(view.inventory).toMatchObject({ eggs: 0, milk: 0, flour: 0, cake: 1 });
-      expect(view.machines[0].status).toBe("idle");
+      expect(result.produced).toBeNull();
+      const ms = RECIPE_CATALOGUE.cake.processingMs;
+      expect(result.readyAt).toBe(new Date(T0.getTime() + ms).toISOString());
+      const running = await readStackAcres(token, T0);
+      expect(running.inventory).toMatchObject({ eggs: 0, milk: 0, flour: 0 });
+      expect(running.inventory.cake ?? 0).toBe(0);
+      expect(running.machines[0]).toMatchObject({ status: "working", recipeId: "cake", unitsProcessing: 1 });
+
+      const early = await workStackAcres(token, new Date(T0.getTime() + ms - 1));
+      expect(early.inventory.cake ?? 0).toBe(0);
+      const done = await workStackAcres(token, new Date(T0.getTime() + ms));
+      expect(done.inventory.cake).toBe(1);
+      expect(done.machines[0].status).toBe("idle");
       expect(await balance(token)).toBe(before);
+    });
+
+    it("refuses a Cake at the Dairy now that it is baked in the Oven", async () => {
+      const { token, id } = await funded();
+      await placeStackAcresMachine(token, "dairy", T0);
+      await adjustStackAcresInventory(id, "eggs", 2);
+      await adjustStackAcresInventory(id, "milk", 1);
+      await adjustStackAcresInventory(id, "flour", 1);
+      await expect(processRecipe(id, "cake", T0)).rejects.toBeInstanceOf(StackAcresRequestError);
+    });
+
+    it("never starts the Oven from the worker pass, so flour is only spent when asked", async () => {
+      const { token, id } = await funded();
+      await placeStackAcresMachine(token, "oven", T0);
+      await adjustStackAcresInventory(id, "flour", 9);
+      const result = await workStackAcres(token, T0);
+      expect(result.work.machinesStarted).toBe(0);
+      expect(result.inventory.flour).toBe(9);
+    });
+
+    it("bakes a stack of Biscuits in one run: the wait is N batches and it pays N trays", async () => {
+      const { token, id } = await funded();
+      await placeStackAcresMachine(token, "oven", T0);
+      await adjustStackAcresInventory(id, "flour", 7);
+      await adjustStackAcresInventory(id, "eggs", 3);
+
+      await processRecipe(id, "biscuits", T0, 3);
+
+      const ms = RECIPE_CATALOGUE.biscuits.processingMs * 3;
+      const running = await readStackAcres(token, T0);
+      expect(running.inventory).toMatchObject({ flour: 1, eggs: 0 });
+      expect(running.machines[0].unitsProcessing).toBe(12);
+      const done = await workStackAcres(token, new Date(T0.getTime() + ms));
+      expect(done.inventory.biscuits).toBe(12);
+    });
+
+    it("refuses an Oven run on a running Oven and keeps the second batch's inputs", async () => {
+      const { token, id } = await funded();
+      await placeStackAcresMachine(token, "oven", T0);
+      await adjustStackAcresInventory(id, "flour", 5);
+      await processRecipe(id, "bread", T0);
+      await expect(processRecipe(id, "bread", T0)).rejects.toBeInstanceOf(StackAcresRequestError);
+      const view = await readStackAcres(token, T0);
+      expect(view.inventory.flour).toBe(4);
     });
 
     it("refuses a Cake short of any one input and changes nothing", async () => {
       const { token, id } = await funded();
-      await placeStackAcresMachine(token, "dairy", T0);
+      await placeStackAcresMachine(token, "oven", T0);
       await adjustStackAcresInventory(id, "eggs", 2);
       await adjustStackAcresInventory(id, "milk", 1);
 
@@ -4357,7 +4465,7 @@ async function earnEveryMilestone(id: string): Promise<void> {
   // Cloth) rather than taking it on faith, so it needs stock on hand first.
   await adjustStackAcresInventory(id, "flour", 20);
   await adjustStackAcresInventory(id, "cloth", 12);
-  await buildStackAcresGreenhouseRow(id);
+  await buildStackAcresGreenhouseRow(id, { tx: 40, ty: 20 });
 }
 
 describe("Chapter 1: the bread basket", () => {
@@ -4393,7 +4501,7 @@ describe("Chapter 1: the bread basket", () => {
     expect(await readStackAcresFeed(id)).toBe(feedBefore);
   });
 
-  it("builds the Oven for 500 Gold and bakes 1 Flour into 1 Bread instantly", async () => {
+  it("builds the Oven for 500 Gold and bakes 1 Flour into 1 Bread on a short timer", async () => {
     const { token, id } = await funded();
     const before = await balance(token);
     const view = await placeStackAcresMachine(token, "oven", T0);
@@ -4403,9 +4511,11 @@ describe("Chapter 1: the bread basket", () => {
 
     await adjustStackAcresInventory(id, "flour", 2);
     const baked = await processStackAcresRecipeAction(token, "bread", T0);
-    expect(baked.processed.produced).toEqual({ item: "bread", quantity: 1 });
+    expect(baked.processed.produced).toBeNull();
     expect(baked.inventory.flour).toBe(1);
-    expect(baked.inventory.bread).toBe(1);
+    expect(baked.inventory.bread ?? 0).toBe(0);
+    const done = await workStackAcres(token, new Date(T0.getTime() + RECIPE_CATALOGUE.bread.processingMs));
+    expect(done.inventory.bread).toBe(1);
   });
 
   it("refunds the Oven's Gold when the machine write fails", async () => {
@@ -5060,7 +5170,11 @@ describe("mineStackAcresStoneNode", () => {
 });
 
 describe("gatherStackAcresForage", () => {
-  const seedsOf = (view: StackAcresView, crop: StackAcresCrop) => view.seedStock[crop] ?? 0;
+  /** A farmer who has worked down to `level` energy: berries only help someone under the regen cap. */
+  const tiredAt = async (id: string, level: number) => {
+    const stored = await readStackAcresEnergy(id);
+    await writeStackAcresEnergy(id, stored?.version ?? 0, { level, updatedAt: T0.toISOString() });
+  };
 
   it("rejects an unknown bush", async () => {
     const { token } = await funded();
@@ -5069,63 +5183,63 @@ describe("gatherStackAcresForage", () => {
     );
   });
 
-  it("puts the seed the bush was carrying on the shelf, and moves no Gold", async () => {
-    const { token } = await funded();
+  it("gives energy for the berries, takes no seed, and moves no Gold", async () => {
+    const { token, id } = await funded();
+    await tiredAt(id, 20);
     const before = await balance(token);
+    const seedsBefore = (await readStackAcres(token, T0)).seedStock;
     const bush = (await readStackAcres(token, T0)).forageNodes[0];
     expect(bush.ready).toBe(true);
 
     const picked = await gatherStackAcresForage(token, bush.nodeId, T0);
-    expect(picked.foraged).toEqual({
-      nodeId: bush.nodeId,
-      crop: bush.crop,
-      quantity: FORAGE_SEEDS_PER_PICK,
-    });
-    expect(seedsOf(picked, bush.crop)).toBe(
-      seedsOf(await readStackAcres(token, T0), bush.crop),
-    );
-    // Free in both directions: a pick is not a purchase.
+    const gain = FORAGE_BERRIES_PER_PICK * BERRY_ENERGY;
+    expect(picked.foraged).toEqual({ nodeId: bush.nodeId, berries: FORAGE_BERRIES_PER_PICK, energy: gain });
+    expect(picked.energy.level).toBe(20 + gain);
+    expect(picked.seedStock).toEqual(seedsBefore);
     expect(await balance(token)).toBe(before);
   });
 
-  it("ignores the seed ladder -- a foraged crop needs no building", async () => {
+  it("leaves the bush alone when the farmer is already half full", async () => {
     const { token } = await funded();
     const bush = (await readStackAcres(token, T0)).forageNodes[0];
-    // The same crop Ray would refuse to sell, because nothing that uses it
-    // is built (see lib/stackacres/seed-unlocks.ts).
-    await expect(
-      buyStackAcresSeed(token, { crop: bush.crop, quantity: 1 }, T0),
-    ).rejects.toThrow("locked");
+    const refused = await gatherStackAcresForage(token, bush.nodeId, T0);
+    expect(refused.foraged).toBeNull();
+    expect(refused.forageNodes.find((node) => node.nodeId === bush.nodeId)?.ready).toBe(true);
+    expect(refused.energy.level).toBe(ENERGY_MAX);
+  });
+
+  it("stops at the regen cap instead of filling the bar", async () => {
+    const { token, id } = await funded();
+    await tiredAt(id, ENERGY_REGEN_CAP - 3);
+    const bush = (await readStackAcres(token, T0)).forageNodes[0];
     const picked = await gatherStackAcresForage(token, bush.nodeId, T0);
-    expect(picked.foraged?.crop).toBe(bush.crop);
+    expect(picked.energy.level).toBe(ENERGY_REGEN_CAP);
+    expect(picked.foraged?.energy).toBe(3);
   });
 
   it("goes bare after a pick and refuses another until it has come back", async () => {
-    const { token } = await funded();
+    const { token, id } = await funded();
+    await tiredAt(id, 5);
     const bush = (await readStackAcres(token, T0)).forageNodes[0];
     const picked = await gatherStackAcresForage(token, bush.nodeId, T0);
-    const after = picked.forageNodes.find((node) => node.nodeId === bush.nodeId);
-    expect(after?.ready).toBe(false);
-    // Already showing the NEXT seed, so the bush reads as changed rather
-    // than merely emptied.
-    expect(after?.crop).toBe(nextForageCrop(bush.crop));
+    expect(picked.forageNodes.find((node) => node.nodeId === bush.nodeId)?.ready).toBe(false);
 
-    const seedsBefore = seedsOf(picked, bush.crop);
     const refused = await gatherStackAcresForage(token, bush.nodeId, T0);
     expect(refused.foraged).toBeNull();
-    expect(seedsOf(refused, bush.crop)).toBe(seedsBefore);
+    expect(refused.energy.level).toBe(picked.energy.level);
 
     const later = new Date(T0.getTime() + FORAGE_REGROW_MS + 1000);
     const again = await gatherStackAcresForage(token, bush.nodeId, later);
-    expect(again.foraged?.crop).toBe(nextForageCrop(bush.crop));
+    expect(again.foraged?.berries).toBe(FORAGE_BERRIES_PER_PICK);
   });
 
   it("keeps the four bushes independent", async () => {
-    const { token } = await funded();
+    const { token, id } = await funded();
+    await tiredAt(id, 5);
     const bushes = (await readStackAcres(token, T0)).forageNodes;
     await gatherStackAcresForage(token, bushes[0].nodeId, T0);
     const other = await gatherStackAcresForage(token, bushes[1].nodeId, T0);
-    expect(other.foraged?.crop).toBe(bushes[1].crop);
+    expect(other.foraged?.nodeId).toBe(bushes[1].nodeId);
   });
 });
 
@@ -5491,5 +5605,189 @@ describe("the guard dog", () => {
 
     await buyStackAcresGuardDog(token, { tx: kennel.tx, ty: kennel.ty }, night);
     expect(unitOf(await readStackAcres(token, night), "pig").away ?? null).toBeNull();
+  });
+});
+
+describe("skills", () => {
+  const TREE = "homestead-1";
+
+  async function xpOf(id: string, skill: SkillId): Promise<number> {
+    return (await readStackAcresSkillXp(id))[skill];
+  }
+
+  async function swingsToFellTree(token: string, tree: string): Promise<number> {
+    let swings = 0;
+    for (let i = 0; i < 5; i += 1) {
+      const result = await chopStackAcresWoodTree(token, tree, T0);
+      swings += 1;
+      if (result.woodChopped?.felled) break;
+    }
+    return swings;
+  }
+
+  it("starts every skill at nothing, and a read moves nothing", async () => {
+    const { token, id } = await funded();
+    const view = await readStackAcres(token, T0);
+    expect(view.skills).toEqual({ farming: 0, forestry: 0, fishing: 0, husbandry: 0 });
+    expect(await xpOf(id, "forestry")).toBe(0);
+  });
+
+  it("earns Forestry from each swing and a bonus for felling the tree", async () => {
+    const { token, id } = await funded();
+    await swingsToFellTree(token, TREE);
+    expect(await xpOf(id, "forestry")).toBe(3 * SKILL_XP.swing + SKILL_XP.finishingSwing);
+    expect((await readStackAcres(token, T0)).skills.forestry).toBe(5);
+  });
+
+  it("earns Forestry from mining and from a swing at land being cleared", async () => {
+    const { token, id } = await funded();
+    await workStackAcresLand(token, LAND_OBSTACLES.cropfields[0].id, T0);
+    const cleared = await xpOf(id, "forestry");
+    expect(cleared).toBeGreaterThanOrEqual(SKILL_XP.swing);
+
+    let landed = 0;
+    for (let i = 0; i < HITS_TO_BREAK; i += 1) {
+      const mined = await mineStackAcresStoneNode(token, "stone:mine-1", T0);
+      if (mined.stoneMined?.landed) landed += 1;
+    }
+    expect(landed).toBe(HITS_TO_BREAK);
+    expect(await xpOf(id, "forestry")).toBe(cleared + HITS_TO_BREAK * SKILL_XP.swing + SKILL_XP.finishingSwing);
+  });
+
+  it("earns nothing for a swing that did not land", async () => {
+    const { token, id } = await funded();
+    await swingsToFellTree(token, TREE);
+    const before = await xpOf(id, "forestry");
+    await chopStackAcresWoodTree(token, TREE, T0);
+    expect(await xpOf(id, "forestry")).toBe(before);
+  });
+
+  it("earns Fishing for a landed fish", async () => {
+    const { token, id } = await funded();
+    await catchStackAcresFish(token, false, 0.5, T0);
+    expect(await xpOf(id, "fishing")).toBe(SKILL_XP.fish);
+  });
+
+  it("earns Farming for watering and for bringing in a crop", async () => {
+    const { token, id } = await funded();
+    const view = await stockStackAcres(token, { stock: "carrot" }, T0);
+    const unitId = unitOf(view, "carrot").id;
+    const dryAt = new Date(T0.getTime() + (SPROUT.thirstMs ?? 0) + 1000);
+    await waterStackAcres(token, unitId, dryAt);
+    expect(await xpOf(id, "farming")).toBe(SKILL_XP.water);
+    expect(await xpOf(id, "husbandry")).toBe(0);
+  });
+
+  it("earns Husbandry for feeding and for collecting from an animal", async () => {
+    const { token, id } = await funded();
+    const view = await stockStackAcres(token, { stock: "cattle" }, T0);
+    const unitId = unitOf(view, "cattle").id;
+    await adjustStackAcresFeed(id, 2);
+    await feedStackAcres(token, unitId, new Date(T0.getTime() + (CATTLE.hungerMs ?? 0) + 60_000));
+    expect(await xpOf(id, "husbandry")).toBe(SKILL_XP.feed);
+
+    const ready = await createStackAcresUnit(id, {
+      stock: "cattle",
+      stake: 0,
+      yieldQuantity: STACKACRES_YIELDS.cattle.quantity,
+      startedAt: new Date(T0.getTime() - CATTLE.durationMs),
+      readyAt: T0,
+      lastFedAt: T0,
+      lastWateredAt: null,
+      permanent: false,
+    });
+    await harvestStackAcres(token, { unitIds: [ready.id] }, T0);
+    expect(await xpOf(id, "husbandry")).toBe(SKILL_XP.feed + SKILL_XP.collect);
+    expect(await xpOf(id, "farming")).toBe(0);
+  });
+
+  describe("what a level changes", () => {
+    it("saves one swing on a tree at Forestry 3, and never more", async () => {
+      const plain = await funded();
+      expect(await swingsToFellTree(plain.token, TREE)).toBe(3);
+
+      const skilled = await funded();
+      await addStackAcresSkillXp(skilled.id, "forestry", xpForLevel(3));
+      expect(await swingsToFellTree(skilled.token, TREE)).toBe(2);
+
+      const master = await funded();
+      await addStackAcresSkillXp(master.id, "forestry", xpForLevel(10));
+      expect(await swingsToFellTree(master.token, TREE)).toBe(2);
+    });
+
+    it("saves a swing with a better axe too, and never goes below one", async () => {
+      const honed = await funded();
+      await upgradeStackAcresAxeLevel(honed.id, 1, 2);
+      await addStackAcresSkillXp(honed.id, "forestry", xpForLevel(10));
+      expect(await swingsToFellTree(honed.token, TREE)).toBe(1);
+
+      const steel = await funded();
+      await upgradeStackAcresAxeLevel(steel.id, 1, 2);
+      await upgradeStackAcresAxeLevel(steel.id, 2, 3);
+      await addStackAcresSkillXp(steel.id, "forestry", xpForLevel(10));
+      expect(await swingsToFellTree(steel.token, TREE)).toBe(1);
+    });
+
+    it("never changes what a tree pays, or touches Gold", async () => {
+      const plain = await funded();
+      const skilled = await funded();
+      await addStackAcresSkillXp(skilled.id, "forestry", xpForLevel(10));
+      const woodBefore = [(await readStackAcresInventory(plain.id)).wood ?? 0, (await readStackAcresInventory(skilled.id)).wood ?? 0];
+      const goldBefore = [await balance(plain.token), await balance(skilled.token)];
+
+      await swingsToFellTree(plain.token, TREE);
+      await swingsToFellTree(skilled.token, TREE);
+
+      const gained = [
+        ((await readStackAcresInventory(plain.id)).wood ?? 0) - woodBefore[0],
+        ((await readStackAcresInventory(skilled.id)).wood ?? 0) - woodBefore[1],
+      ];
+      expect(gained[1]).toBe(gained[0]);
+      expect(gained[0]).toBe(8);
+      expect([await balance(plain.token), await balance(skilled.token)]).toEqual(goldBefore);
+    });
+
+    it("never changes what a harvest pays, whatever the Farming and Husbandry level", async () => {
+      const results: unknown[] = [];
+      for (const level of [0, 10]) {
+        const { token, id } = await funded();
+        if (level > 0) {
+          await addStackAcresSkillXp(id, "farming", xpForLevel(level));
+          await addStackAcresSkillXp(id, "husbandry", xpForLevel(level));
+        }
+        const unit = await createStackAcresUnit(id, {
+          stock: "cattle",
+          stake: 0,
+          yieldQuantity: STACKACRES_YIELDS.cattle.quantity,
+          startedAt: new Date(T0.getTime() - CATTLE.durationMs),
+          readyAt: T0,
+          lastFedAt: T0,
+          lastWateredAt: null,
+          permanent: false,
+        });
+        const gold = await balance(token);
+        const harvest = (await harvestStackAcres(token, { unitIds: [unit.id] }, T0)).harvest;
+        expect(await balance(token)).toBe(gold);
+        results.push({ tally: harvest.tally, gross: harvest.gross });
+      }
+      expect(results[1]).toEqual(results[0]);
+    });
+
+    it("leaves a landed fish and its energy the same at any Fishing level", async () => {
+      const { token, id } = await funded();
+      await addStackAcresSkillXp(id, "fishing", xpForLevel(10));
+      const gold = await balance(token);
+      const caught = await catchStackAcresFish(token, false, 0.5, T0);
+      expect(caught.energy.level).toBe(ENERGY_MAX - FISHING_CAST_ENERGY);
+      expect(await balance(token)).toBe(gold);
+      expect(levelForXp(await xpOf(id, "fishing"))).toBe(10);
+    });
+  });
+
+  it("keeps skill XP out of the Gold code", () => {
+    for (const file of ["lib/stackacres/skills.ts", "lib/server/stackacres-skill-store.ts"]) {
+      const source = readFileSync(join(process.cwd(), file), "utf8");
+      expect(source).not.toMatch(/creditGold|adjustGold|gold_ledger|payOutGold/);
+    }
   });
 });

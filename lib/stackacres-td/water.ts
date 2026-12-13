@@ -18,7 +18,7 @@ export const FILM_SIZE = 128;
 /** Frames across the sheet; the rest wrap onto the next row. */
 export const FILM_COLUMNS = 5;
 /** How strongly the film is laid over the water. */
-export const FILM_OPACITY = 0.42;
+export const FILM_OPACITY = 0.30;
 /** How long the film takes to drift up one ground-picture px: Stardew's farm pace (16 art px in ~10.7 s,
  *  so 32 of ours). */
 export const FILM_DRIFT_MS = 333;
@@ -38,6 +38,22 @@ export function filmFrame(ms: number): number {
   return Math.floor(ms / FILM_FRAME_MS) % FILM_FRAMES;
 }
 
+/** How far into the next film frame it is at `ms`, 0 to 1. The shader lays the next frame over this one by
+ *  this much, so the film melts from frame to frame instead of popping at ten a second. */
+export function filmFrameMix(ms: number): number {
+  const t = (ms % FILM_FRAME_MS) / FILM_FRAME_MS;
+  return t * t * (3 - 2 * t);
+}
+
+/** How far the foam has gone over to the other set of dashes, 0 (the first set shows) to 1 (the second).
+ *  Each swap takes the last quarter of the set's second, so the dashes fade over rather than jump. */
+export function foamMix(ms: number): number {
+  const turn = ms / FOAM_SWAP_MS;
+  const t = Math.min(1, Math.max(0, (turn - Math.floor(turn) - 0.75) / 0.25));
+  const eased = t * t * (3 - 2 * t);
+  return Math.floor(turn) % 2 === 0 ? eased : 1 - eased;
+}
+
 /** How far the film has drifted up at `ms`, in whole ground-picture px, wrapped to its repeat. */
 export function filmDrift(ms: number): number {
   return Math.floor(ms / FILM_DRIFT_MS) % FILM_SIZE;
@@ -51,4 +67,27 @@ export function foamSet(ms: number): 1 | 2 {
 /** The film sheet's size in px: FILM_COLUMNS frames across, as many rows as the rest need. */
 export function filmSheetSize(): { width: number; height: number } {
   return { width: FILM_COLUMNS * FILM_SIZE, height: Math.ceil(FILM_FRAMES / FILM_COLUMNS) * FILM_SIZE };
+}
+
+/** A picture that stands near the water, for the reflection under it (see WaterFilm.build). */
+export interface ReflectSource {
+  texture: string;
+  frame: string | number;
+  /** Top left of the picture on the map, and its scale. */
+  x: number;
+  y: number;
+  scale: number;
+  /** The map y it stands on: the mirror line. */
+  foot: number;
+}
+
+/** A standing thing reflects when water touches its foot: under it, on it or a few units beyond. */
+export const REFLECT_PROBES: readonly number[] = [-1, 2, 5, 9];
+
+/**
+ * Where a picture's mirror image goes, for a draw that flips on its own y: the mirror line is the foot,
+ * `scaleY` is negative, and the draw's anchor (its top left before the flip) sits at the mirrored top.
+ */
+export function mirrorAnchorY(sourceTop: number, foot: number): number {
+  return 2 * foot - sourceTop;
 }

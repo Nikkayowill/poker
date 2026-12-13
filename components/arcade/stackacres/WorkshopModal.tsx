@@ -15,6 +15,9 @@ import { Cog, Coins, Lock } from "lucide-react";
 import { useModalDismiss } from "@/components/use-modal-dismiss";
 import { BuildCostLines } from "./build-cost-lines";
 import { buildCost, buildShortfall, costSummary } from "@/lib/stackacres/build-cost";
+import { GREENHOUSE_SLOT_CAP, greenhouseBuildCheck } from "@/lib/stackacres/greenhouse";
+import type { GreenhouseSite } from "@/lib/stackacres/greenhouse-site";
+import { GREENHOUSE_FASTER_PERCENT } from "./stackacres-greenhouse-panel";
 import type { VatContainer } from "@/lib/stackacres/aging";
 import { inventoryQuantity, type StackAcresInventory } from "@/lib/stackacres/inventory";
 import {
@@ -107,7 +110,7 @@ export interface WorkshopModalProps {
    *  pending set, so one key greys on its own action only. */
   isPending: (intent: string) => boolean;
   onPlaceMachine: (kind: MachineKind) => Promise<WorkshopActionResult>;
-  /** `batches` queues a stack on a machine that runs on a clock, in one tap. */
+  /** `batches` makes or queues that many in one tap. */
   onProcess: (recipe: RecipeId, batches?: number) => Promise<WorkshopActionResult>;
   onWork: () => Promise<WorkshopActionResult>;
   /** Opens the vat's own sheet on top of this one. */
@@ -115,6 +118,10 @@ export interface WorkshopModalProps {
   /** The axe held, and the Workshop's way to a better one (lib/stackacres/axe.ts). */
   axe: AxeLevel;
   onUpgradeAxe: (pay: AxePayment) => Promise<WorkshopActionResult>;
+  /** Where the Greenhouse stands, or null while the farm has none. */
+  greenhouse: GreenhouseSite | null;
+  /** Closes the sheet and starts putting the Greenhouse down on the yard. Null where that cannot be done. */
+  onRaiseGreenhouse: (() => void) | null;
   onClose: () => void;
 }
 
@@ -184,6 +191,51 @@ function AxeCard({
   );
 }
 
+/** The Greenhouse: paid for here, then put down on the yard where the player likes. */
+function GreenhouseCard({
+  inventory,
+  gold,
+  greenhouse,
+  onRaise,
+}: {
+  inventory: StackAcresInventory;
+  gold: number;
+  greenhouse: GreenhouseSite | null;
+  onRaise: (() => void) | null;
+}) {
+  const check = greenhouseBuildCheck(inventory, gold, greenhouse !== null);
+  return (
+    <article className="sa-stock-card sa-workshop-machine">
+      <h3>Greenhouse</h3>
+      <p className="sa-workshop-job">
+        Crops grow {GREENHOUSE_FASTER_PERCENT}% faster under glass, rain or shine, up to {GREENHOUSE_SLOT_CAP} at once.
+      </p>
+      {greenhouse ? (
+        <p className="sa-stock-yield">Standing in your yard. Tap it to tend the beds.</p>
+      ) : (
+        <>
+          <p className="sa-build-cost">
+            <span className="sa-build-where">Put down in the yard</span>
+            <span className={clsx("sa-build-cost-item", { "is-short": !check.gold.met })}>
+              {check.gold.needed.toLocaleString()} Gold
+              {Number.isFinite(check.gold.held) && <em> (have {check.gold.held.toLocaleString()})</em>}
+            </span>
+            {check.lines.map((line) => (
+              <span key={line.item} className={clsx("sa-build-cost-item", { "is-short": !line.met })}>
+                {machineItemLabel(line.item, line.needed)}
+                <em> (have {line.held.toLocaleString()})</em>
+              </span>
+            ))}
+          </p>
+          <button type="button" className="sa-cta" disabled={!check.ok || onRaise === null} onClick={contain(() => onRaise?.())}>
+            {check.ok ? "Choose a spot" : "Not enough yet"}
+          </button>
+        </>
+      )}
+    </article>
+  );
+}
+
 type Note = { readonly tone: "paid" | "refused" | "pending"; readonly text: string };
 
 /** How long after one automatic `work` this sheet waits before it will fire
@@ -214,8 +266,8 @@ const SILO_LINE = "Feeds hungry animals from your barn while you're away";
 /** One plain sentence per machine: what it does and why it is worth building. */
 const MACHINE_JOB: Partial<Record<MachineKind, string>> = {
   mill: "Grinds Corn into Cattle Feed for your animals, and Wheat into Flour for bread and cakes.",
-  dairy: "Skims your Milk to make Cheese, or a Cake with Eggs and Flour.",
-  loom: "Weaves Wool into Cloth.",
+  dairy: "Skims your Milk to make Cheese.",
+  loom: "Weaves Wool into Cloth, and Cloth into a Wool Blanket.",
   smelter: "It takes no new batches.",
   vat: "It takes no new batches. Open it to collect what is inside.",
   feed_silo: SILO_LINE,
@@ -229,6 +281,7 @@ const ITEM_SOURCE: Partial<Record<MachineItemId, string>> = {
   eggs: "your hens",
   wool: "your sheep",
   cheese: `the ${MACHINE_CATALOGUE.dairy.label}`,
+  cloth: `the ${MACHINE_CATALOGUE.loom.label}`,
 };
 
 function shortfalls(recipe: RecipeId, inventory: StackAcresInventory) {
@@ -272,7 +325,7 @@ function workNote(work: NonNullable<Extract<WorkshopActionResult, { ok: true }>[
   if (work.wheatCollected > 0) {
     parts.push(`brought in ${machineItemLabel("wheat", work.wheatCollected * WHEAT_YIELD_QUANTITY)}`);
   }
-  if (work.machinesCollected > 0) parts.push(`collected the ${MACHINE_CATALOGUE.mill.label}`);
+  if (work.machinesCollected > 0) parts.push("took what the machines made");
   if (work.machinesStarted > 0) parts.push(`started the ${MACHINE_CATALOGUE.mill.label}`);
   if (work.siloServings > 0) parts.push(`the Feed Silo fed ${work.siloServings} time${work.siloServings === 1 ? "" : "s"}`);
   if (parts.length === 0) return null;
@@ -293,6 +346,8 @@ export function WorkshopModal({
   onOpenVat,
   axe,
   onUpgradeAxe,
+  greenhouse,
+  onRaiseGreenhouse,
   onClose,
 }: WorkshopModalProps) {
   const [now, setNow] = useState(() => Date.now());
@@ -622,6 +677,16 @@ export function WorkshopModal({
                                     .map((entry) => `${entry.short} more ${machineItemNoun(entry.item, entry.short)}`)
                                     .join(" + ")}`}
                             </button>
+                            {missing.length === 0 && batches > 1 && (
+                              <button
+                                type="button"
+                                className="sa-cta"
+                                disabled={isPending(`process:${recipe}`)}
+                                onClick={contain(() => void handleProcess(recipe, 1))}
+                              >
+                                {RECIPE_VERB[recipe]} just {machineItemLabel(output.item, output.quantity)}
+                              </button>
+                            )}
                             {sources.length > 0 && (
                               <p className="sa-workshop-source">Get it from {sources.join(" and ")}.</p>
                             )}
@@ -642,6 +707,14 @@ export function WorkshopModal({
                 More machines ({hiddenMachineKindCount})
               </button>
             )}
+
+            <p className="sa-group-label">The Greenhouse</p>
+            <GreenhouseCard
+              inventory={inventory}
+              gold={unlimitedGold ? Number.POSITIVE_INFINITY : goldBalance}
+              greenhouse={greenhouse}
+              onRaise={onRaiseGreenhouse}
+            />
           </div>
         </div>
       </section>

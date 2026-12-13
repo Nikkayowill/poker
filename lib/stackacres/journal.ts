@@ -63,6 +63,7 @@ import type { StackAcresUnitSnapshot } from "./units";
 import type { StackAcresStoryView } from "./story/state";
 import { STORY_MAX_LEVEL, storyLevel } from "./story/unlocks";
 import { TRAVELER_CATALOGUE, TRAVELER_IDS, type TravelerId } from "./story/travelers";
+import { SKILL_IDS, skillProgress, type SkillProgress, type SkillXp } from "./skills";
 import { MARKET_PRICE, goldLabel, ownerVisit, tillShareLabel } from "./market-deal";
 
 /* ------------------------------------------------------------------ */
@@ -239,6 +240,8 @@ export interface JournalView {
   readonly bus: JournalBus | null;
   /** The road to owning the Market, or what is left owed on it. Null before a snapshot, and once it is paid for. */
   readonly market: JournalMarket | null;
+  /** Each skill, its level and how far it is to the next. */
+  readonly skills: readonly SkillProgress[];
 }
 
 /** One line of the road to the Market. */
@@ -345,6 +348,8 @@ export interface JournalInput {
   readonly acrePrice?: AcrePrice | null;
   /** The supply bus, when a snapshot has landed. Left out, the Journal says nothing about it. */
   readonly bus?: JournalBus | null;
+  /** XP in each skill off the last snapshot. Left out, every skill reads level 0. */
+  readonly skills?: SkillXp;
 }
 
 /* ------------------------------------------------------------------ */
@@ -755,6 +760,7 @@ export function journalView(input: JournalInput): JournalView {
     board: input.farmBoard?.lines ?? [],
     bus: input.bus ?? null,
     market: journalMarket(input),
+    skills: SKILL_IDS.map((id) => skillProgress(id, input.skills?.[id] ?? 0)),
   };
 }
 

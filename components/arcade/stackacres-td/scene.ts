@@ -2533,11 +2533,17 @@ export class TopdownScene extends Phaser.Scene {
     this.gates.update(targets, free);
   }
 
-  /** A tap on a market stall with nobody at it: away on a break, or closed for the night. */
+  /** A tap on a market stall with nobody at it: closed for the night, or the keeper is away. Cora's seed stalls
+   *  open anyway by day, since the seed is the same wherever she is standing. */
   private stallTap(stall: string | undefined, at: Point): void {
-    const keeper = this.npcSprites.get(Number(stall) >= 5 ? "hank" : SEED_SELLER)?.sprite;
+    const seeds = Number(stall) < 5;
+    const keeper = this.npcSprites.get(seeds ? SEED_SELLER : "hank")?.sprite;
     const out = keeper?.visible ?? false;
     if (out && Math.hypot(keeper!.x - at.x, keeper!.y - at.y) < STALL_REACH) return;
+    if (out && seeds) {
+      this.callbacks.onSeedSellerTap();
+      return;
+    }
     this.floatAt(this.mapToCss({ x: this.pos.x, y: this.pos.y - 40 }), out ? STALL_AWAY : STALL_CLOSED, "deny");
   }
 
@@ -3282,6 +3288,8 @@ export class TopdownScene extends Phaser.Scene {
         return cb.onLandTap(detail ?? "", at);
       case "stall":
         return this.stallTap(detail, at);
+      case "seeds":
+        return cb.onSeedSellerTap();
       case "greenhouse":
         return cb.onGreenhouseTap();
       case "farmhouse":

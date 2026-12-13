@@ -738,9 +738,10 @@ def grocery():
     P.append(Prop(piece(SI + "Buckets.png", 0, 0), 12 * HT + 16, base(3)))                    # the mop bucket
     # The Help Wanted board hangs on the stockroom bay's front, beside the staff's doors, at eye height.
     P.append(Prop(notice_board(34, 28), 13 * HT + 18, base(4), tag="jobboard", lift=base(4) - 142))
-    P.append(Prop(piece(F + "Crate.png", 0, 1), 19 * HT + 16, base(4)))                       # the delivery
-    P.append(Prop(piece(F + "Crate.png", 1, 1), 19 * HT + 16, base(4) + 1, lift=24))
-    P.append(Prop(piece(F + "Crate.png", 0, 0), 19 * HT + 16, base(3)))
+    # The delivery: crates of seed, which is bought from them.
+    P.append(Prop(piece(F + "Crate.png", 0, 1), 19 * HT + 16, base(4), tag="seeds"))
+    P.append(Prop(piece(F + "Crate.png", 1, 1), 19 * HT + 16, base(4) + 1, lift=24, tag="seeds"))
+    P.append(Prop(piece(F + "Crate.png", 0, 0), 19 * HT + 16, base(3), tag="seeds"))
     P.append(Prop(piece(F + "Seating/Chair, Dining A.png", 0, 4), 18 * HT + 16, base(5), passable=True))
     pantry = [piece(F + "Barrel.png", 0, 0), grain_bin(2), piece(F + "Barrel.png", 2, 0), grain_bin(4),
               piece(SI + "Baskets A.png", 2, 0, 1, 2), grain_bin(6)]

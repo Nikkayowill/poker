@@ -25,18 +25,20 @@ comment on column public.homestead_units.grow_days is
 comment on column public.homestead_units.days_grown is
   'Crops only: growing days grown as of settled_day.';
 comment on column public.homestead_units.settled_day is
-  'Crops only: the growing day days_grown was last brought up to (floor((now + offset_ms - 6h) / 15 min)).';
+  'Crops only: the growing day days_grown was last brought up to (floor((now + offset_ms - 225000 ms) / 15 min), 225000 ms being 6 AM).';
 comment on column public.homestead_units.watered_day is
   'Crops only: the growing day the soil was last watered. Null if never. Soil is dry on any later day.';
 
 -- Crops already in the ground keep their progress. Each working crop's fraction done becomes whole days
 -- done (rounded down) and it counts as watered today, so it grows tonight. Seed that was never watered
 -- starts at zero and unwatered (wheat needs no water, so it keeps its progress). A crop that already finished stays finished.
+-- Rows that already have grow_days are skipped, so running this twice cannot undo growth.
 with farm_day as (
   select
     u.id,
+    -- 225000 ms is 6 AM on a 15 minute day (6 game hours of 37.5 s), the same as growDayAt in clock.ts.
     floor(
-      (extract(epoch from now()) * 1000 + coalesce(c.offset_ms, 0) - 6 * 3600000) / 900000
+      (extract(epoch from now()) * 1000 + coalesce(c.offset_ms, 0) - 225000) / 900000
     )::integer as today
   from public.homestead_units u
   left join public.homestead_clock c on c.profile_id = u.profile_id
@@ -86,4 +88,5 @@ update public.homestead_units u
   join farm_day f on f.id = d.id
  where u.id = d.id
    and d.need is not null
+   and u.grow_days is null
    and u.status = 'working';

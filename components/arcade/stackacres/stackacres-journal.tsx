@@ -142,7 +142,7 @@ function SupplyBusCard({ bus }: { bus: JournalBus }) {
       </ul>
       {here && !view.full && (
         <span className="sa-journal-where">
-          <MapPin size={12} aria-hidden="true" /> Tap the bus at the market square
+          <MapPin size={12} aria-hidden="true" /> Load the truck at the Homestead road; it unloads in Town Square
         </span>
       )}
       {view.last && (

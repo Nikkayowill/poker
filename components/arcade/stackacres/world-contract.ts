@@ -412,8 +412,8 @@ export interface StackAcresWorldProps {
   onTownBuyerTap: (buyer: TownBuyerId) => void;
   /** A finger landed on the Market's owner or one of his men (lib/stackacres/market-deal.ts). */
   onMarketOwnerTap: () => void;
-  /** A finger landed on the supply bus while it is parked at the market square. */
-  onSupplyBusTap: () => void;
+  /** A finger landed on the supply bus at either the Homestead loading road or Town Square. */
+  onSupplyBusTap: (area: "homestead" | "city") => void;
   /** A finger landed on the signpost, the Town Board's entryway now that
    *  the places list is gone. */
   onSignpostTap: () => void;

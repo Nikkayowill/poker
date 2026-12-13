@@ -182,7 +182,7 @@ import { buildAwayReport, type AwayReport } from "@/lib/stackacres/away-report";
 import { StackAcresStoryDialogue } from "./stackacres-story-dialogue";
 import { useStackAcresStory, type StackAcresStoryController } from "@/lib/stackacres/story/use-stackacres-story";
 import { storyEventsForAction } from "@/lib/stackacres/story/predict";
-import { travelerHasStoryToTell, type StackAcresStoryView } from "@/lib/stackacres/story/state";
+import type { StackAcresStoryView } from "@/lib/stackacres/story/state";
 import type { FarmBoardView } from "@/lib/stackacres/farm-board";
 import type { StoryIntent } from "@/lib/stackacres/story/dialogue";
 import type { QuestPlaceId } from "@/lib/stackacres/story/places";
@@ -278,9 +278,7 @@ import {
   type StackAcresEquipment,
 } from "@/lib/stackacres/hoes";
 import {
-  HIRED_HAND_BEDS_TO_HIRE,
   HIRED_HAND_CHORES_EVERY_MS,
-  HIRED_HAND_DAILY_WAGE,
   HIRED_HAND_NAME,
   HIRED_HAND_QUIT,
   type HiredHandChores,
@@ -406,28 +404,6 @@ const NOTICE_MS = 3200;
  *  request can never hold a player's taps forever -- see `flushBatch`. */
 const BATCH_FLUSH_ATTEMPTS = 3;
 
-/** Ray's own opening lines, in the same drawl the welcome
- *  modal already uses. One is picked at random
- *  each time his gift dialogue opens; the prompt itself lives in
- *  StackAcresFriendshipDialogue, not here. */
-const RAY_GIFT_LINES: readonly string[] = [
-  "Well now, what've you got for me?",
-  "You didn't have to bring me anything, but I won't say no.",
-  "This old farm's given me plenty over the years. Nice to see a bit of it come back around.",
-  "Whatever you've got, I expect I'll find a use for it.",
-];
-
-/** Chef Pierre's own rotating lines, once his own quest line is done and a
- *  tap opens the plain greet/gift dialogue instead of a story bubble --
- *  same convention RAY_GIFT_LINES sets, in his own four-colour-kitchen
- *  voice (see TRAVELER_CATALOGUE.pierre's own origin line). */
-const PIERRE_GIFT_LINES: readonly string[] = [
-  "Every dish deserves a second look, and so does a second visit. Good to see you.",
-  "The pixel realm never had a farm this fresh. I still notice it every day.",
-  "You keep good company for a man who talks to his own pans.",
-  "Bring me something and I'll tell you exactly what I'd do with it. Free of charge.",
-];
-
 /** Botanist Ivy's own rotating lines, same convention as Pierre's above, in
  *  her own greenhouse-sim voice. */
 const IVY_GIFT_LINES: readonly string[] = [
@@ -443,7 +419,7 @@ const IVY_GIFT_LINES: readonly string[] = [
  *  own line array's type. Module scope, not component state: the lines
  *  never change at runtime, so a fresh object every render would only
  *  cost `onWorldTravelerTap` its memoization for nothing. */
-const TRAVELER_GIFT_LINES: Partial<Record<TravelerId, readonly string[]>> = { pierre: PIERRE_GIFT_LINES, ivy: IVY_GIFT_LINES };
+const TRAVELER_GIFT_LINES: Partial<Record<TravelerId, readonly string[]>> = { ivy: IVY_GIFT_LINES };
 
 /** The processing track as this component holds it. The full machine
  *  snapshot (with the server's `canStart`), not the farmhand planner's
@@ -2770,43 +2746,28 @@ export function StackAcresFarm() {
   /* ---------------------------------------------------------------- */
 
   /**
-   * Ray carries two separate interactions: his own story line (he is one of
-   * the three travelers, `TRAVELER_IDS` in travelers.ts) and the
-   * gift-giving loop `friendship.ts` only ever wired to him. Before this, a
-   * tap always opened gifts, so his story line could never start. Story
-   * first when he actually has something to say, same as every other
-   * traveler; gifts otherwise, so the everyday loop still works once his
-   * current beat is done.
+   * Ray is the farm's mentor and hired hand. His old story and reputation
+   * tracks are gone; tapping him only points back to the tutorial.
    */
   const onWorldRayTap = useCallback(
-    (at: TapPoint) => {
+    (_at: TapPoint) => {
       // While he is walking the player round he has no second set of words to give.
       if (tutorial.running) return;
-      const ray = story.view?.travelers.ray;
-      const hasSomethingToSay = ray && travelerHasStoryToTell(ray);
-      if (hasSomethingToSay) {
-        story.open("ray", at);
-        return;
-      }
-      setGiftDialogue({ npc: "ray", phase: "greeting", at, line: RAY_GIFT_LINES[Math.floor(Math.random() * RAY_GIFT_LINES.length)] });
+      setRayLine({ text: "Ray is keeping an eye on the farm. Check the tutorial for his next lesson.", nonce: Date.now() });
     },
-    [story, tutorial.running],
+    [tutorial.running],
   );
 
   /**
-   * A finger landed on one of the eleven story travelers. `at` is already
+   * A finger landed on one of the story travelers. `at` is already
    * the point over their head (the scene computed it), not the finger --
    * see stackacres-scene.ts's `travelerHeadPoint`. `story.open` only decides
    * which node to show; nothing here calls the server unless the fallback
    * below fires, and only a committing button inside the bubble ever
    * reaches `storySubmit`.
    *
-   * Pierre and Ivy carry the same two-layer interaction Ray does
-   * (`onWorldRayTap`'s own header): story first when they have something to
-   * say, the greet/gift dialogue otherwise. Before this, once their quest
-   * line finished a tap only ever opened the same static "nothing new" story
-   * bubble forever -- see lib/stackacres/friendship.ts's own header for why
-   * they, and not the other eight travelers, are in FRIENDSHIP_NPCS.
+   * Ivy retains the active traveler/friendship flow. Pierre's tap points back
+   * to his town buying and kitchen role instead of opening a quest bubble.
    */
   const onWorldTravelerTap = useCallback(
     (traveler: TravelerId, at: TapPoint) => {
@@ -4862,25 +4823,6 @@ export function StackAcresFarm() {
               friendship={friendship[giftDialogue.npc]}
               result={giftDialogue}
               busy={pendingByPrefix(`give-gift:${giftDialogue.npc}`) || pendingByPrefix(`greet-npc:${giftDialogue.npc}`)}
-              hand={
-                giftDialogue.npc === "ray" && (hand || (soilTiles.length >= HIRED_HAND_BEDS_TO_HIRE && gold >= HIRED_HAND_DAILY_WAGE))
-                  ? {
-                      hired: hand !== null,
-                      name: HIRED_HAND_NAME,
-                      wage: HIRED_HAND_DAILY_WAGE,
-                      busy: pendingByPrefix("hire-hand") || pendingByPrefix("dismiss-hand"),
-                      onHire: () => {
-                        buySound();
-                        setGiftDialogue(null);
-                        void act({ action: "hire-hand" });
-                      },
-                      onDismiss: () => {
-                        setGiftDialogue(null);
-                        void act({ action: "dismiss-hand" });
-                      },
-                    }
-                  : undefined
-              }
               onGift={(item) => onGiveGift(giftDialogue.npc, item)}
               onGreet={() => onGreetNpc(giftDialogue.npc)}
               onClose={() => setGiftDialogue(null)}

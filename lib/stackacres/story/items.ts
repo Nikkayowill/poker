@@ -9,7 +9,7 @@
  * header). Ray's, Pierre's and Ivy's are all that remain.
  */
 
-export const STORY_ITEM_IDS = ["rays_heritage_cap", "liquid_chowder_bowl", "hyperdense_square_seeds"] as const;
+export const STORY_ITEM_IDS = ["hyperdense_square_seeds"] as const;
 
 export type StoryItemId = (typeof STORY_ITEM_IDS)[number];
 
@@ -27,16 +27,6 @@ export interface StoryItemDef {
 }
 
 export const STORY_ITEM_CATALOGUE: Readonly<Record<StoryItemId, StoryItemDef>> = {
-  rays_heritage_cap: {
-    label: "Ray's Heritage Cap",
-    blurb: "Sun-faded and sweat-stained. He wore it every day he worked this land, and he says it fits you.",
-    icon: "🧢",
-  },
-  liquid_chowder_bowl: {
-    label: "Liquid Chowder Bowl",
-    blurb: "Never empties, never cools. Pierre insists the recipe was a rendering bug and refuses to fix it.",
-    icon: "🍲",
-  },
   hyperdense_square_seeds: {
     label: "Hyperdense Square Seeds",
     blurb: "Ivy's proudest cross. Each one is a perfect square and refuses to explain how.",

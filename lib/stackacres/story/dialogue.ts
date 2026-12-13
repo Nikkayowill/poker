@@ -104,52 +104,6 @@ interface TravelerScript {
 }
 
 const SCRIPTS: Readonly<Record<TravelerId, TravelerScript>> = {
-  ray: {
-    locked: "Take your time, kid. I've got nowhere to be.",
-    hello:
-      "There you are. This was my land before it was yours, and it'll hold you the same way it held me. I can't lift a spade anymore, but I can still tell you where to put one. Shall we start?",
-    quests: [
-      {
-        progress:
-          "Get some water on those beds by the house. The ground here is stubborn until it's wet, then it'll give you anything.",
-        done: "Look at that. Water down, seed in. That's the first honest day's work this place has seen in a long while.",
-      },
-      {
-        progress:
-          "Wheat's only wheat until you grind it. Put up a feed grinder in the workshop and run a batch through. You'll want timber off those trees first.",
-        done: "Flour. Some weeks it pays to grind it, some weeks the elevator pays better for the grain. You'll learn which.",
-      },
-      {
-        progress: "Now let it grow. Ten of anything, doesn't matter what. A farm is patience with a fence around it.",
-        done: "A full basket. You've got the hands for this. I always figured you would.",
-      },
-      {
-        progress:
-          "The town posts what it wants on the board by the road. Fill one of their orders. That's how they learn your name out here.",
-        done: "Word travels. They'll ask for you by name now. Here, take my cap. It's kept the sun off this family for a long time.",
-        blocked:
-          "Slow down, kid. I don't hand a body my name until I know them a little. Come around more, we'll get there.",
-      },
-    ],
-    home: "Go on and see to your guests. Strange folk, but lost is lost, and we've always kept a door open here.",
-  },
-  pierre: {
-    locked: "Non non, not yet. Ze kitchen is not ready, and neither, I think, are you.",
-    hello:
-      "Zut! Zis potato has DIRT on it. In my kitchen a potato is four pixels and appears when you press A. Bring me real ones, and carrots, and I will test my glitched recipes on them.",
-    quests: [
-      {
-        progress: "Five potatoes, five carrots. Do not wash them, I wish to study ze dirt.",
-        done: "Magnifique. Zey are lumpy. Zey are imperfect. I have never been so happy.",
-      },
-      {
-        progress:
-          "Now, ze Workshop. Bake me one cake. In my world a cake is a single sprite and it never rises. I need to see one rise.",
-        done: "It ROSE. It has crumb. Take zis bowl, it never empties, a bug I have decided is a feature.",
-      },
-    ],
-    home: "I am opening a bistro in ze square when I get home. Ze menu will have dirt on it.",
-  },
   ivy: {
     locked: "Not yet! My nursery grid's not initialised and neither is your farm.",
     hello:

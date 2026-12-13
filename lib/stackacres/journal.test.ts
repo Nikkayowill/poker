@@ -210,7 +210,7 @@ describe("the one line", () => {
       travelers: Object.fromEntries(
         TRAVELER_IDS.map((id) => [
           id,
-          { unlocked: id === "ray", hint: null, met: false, done: false, quest: null, ready: false },
+          { unlocked: id === "ivy", hint: null, met: false, done: false, quest: null, ready: false },
         ]),
       ),
     } as unknown as StackAcresStoryView;
@@ -220,11 +220,11 @@ describe("the one line", () => {
     // Once Ray has been met and has a quest still running, the building leads again.
     const met = {
       ...story,
-      travelers: { ...story.travelers, ray: { ...story.travelers.ray, met: true, quest: { index: 0, total: 3, title: "First Furrows", objectives: [] } } },
+      travelers: { ...story.travelers, ivy: { ...story.travelers.ivy, met: true, quest: { index: 0, total: 2, title: "Real Roots", objectives: [] } } },
     } as unknown as StackAcresStoryView;
     expect(cueFor({ story: met })).toBe("gather");
     expect(journalView(farm({ story })).callers).toEqual([
-      { traveler: "ray", name: "Ray", state: "waiting", detail: null },
+      { traveler: "ivy", name: "Botanist Ivy", state: "waiting", detail: null },
     ]);
   });
 
@@ -423,7 +423,7 @@ describe("the expansion track", () => {
   });
 
   it("says what one more flag opens, whichever flag it turns out to be", () => {
-    expect(journalView(FRESH).nextMilestoneOpens).toContain("Chef Pierre");
+    expect(journalView(FRESH).nextMilestoneOpens).toContain("Iron Shovel on Ray's shelf");
   });
 
   it("promises nothing once every flag is earned", () => {

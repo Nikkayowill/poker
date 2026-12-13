@@ -367,7 +367,7 @@ const PLACE_CHARACTERS: Partial<Record<TopdownArea, readonly string[]>> = {
 /** The Market's owner and his men stand just inside its door, the owner in front, until the store is bought. */
 const MARKET_OWNER_SPOTS: Record<string, Point> = { marlowe: { x: 232, y: 216 }, rocco: { x: 204, y: 224 }, dutch: { x: 260, y: 224 } };
 const MARKET_OWNER_NAMES: readonly string[] = [MARKET_OWNER.id, ...MARKET_OWNER.guards];
-const TRAVELERS_ON_MAP: readonly TravelerId[] = ["pierre", "ivy"];
+const TRAVELERS_ON_MAP: readonly TravelerId[] = ["ivy"];
 
 /** A pinned clock (setClock) keeps ticking for the people on their rounds, an hour an hour. */
 const PINNED_CLOCK_MS_PER_HOUR = 3_600_000;

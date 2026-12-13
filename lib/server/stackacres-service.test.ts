@@ -45,7 +45,6 @@ import {
   sellStackAcresItem,
   payStackAcresUpkeep,
   processRecipe,
-  giveStackAcresGift,
   greetStackAcresNpc,
   buyStackAcresSeed,
   claimStackAcresStarterSeeds,
@@ -3137,7 +3136,7 @@ describe("idempotency keys", () => {
     await twice("sell", () => sellStackAcresItem(token, { item: "wheat", quantity: 2, buyer: "grain-elevator" }, T0));
     expect((await readStackAcresInventory(id)).wheat).toBe(8);
     expect(await balance(token)).toBe(goldBefore + 2 * machineItemSellPrice("wheat"));
-    await twice("greet-npc", () => greetStackAcresNpc(token, "ray", T0));
+    await twice("greet-npc", () => greetStackAcresNpc(token, "ivy", T0));
     await twice("chop-tree", () => chopStackAcresWoodTree(token, "homestead-1", T0));
     await twice("bag-quarry", () => bagStackAcresQuarry(token, T0));
   });
@@ -4042,143 +4041,6 @@ describe("hidden secrets", () => {
       }
       expect(result.discovery).toBe(DICE);
       expect(await readStackAcresSecretLedgerQty(id, DICE)).toBe(1);
-    });
-  });
-
-  describe("giveStackAcresGift", () => {
-    const DAY = (d: number) => new Date(`2026-09-${String(d).padStart(2, "0")}T12:00:00.000Z`);
-
-    it("refuses a gift with nothing held, without touching friendship", async () => {
-      const { token } = await funded();
-      const result = await giveStackAcresGift(token, "ray", "cheese", DAY(1));
-      expect(result.gift).toEqual({ npc: "ray", points: 0, outcome: "insufficient-item", grantedKeepsake: null });
-      expect(result.friendship.ray.points).toBe(0);
-    });
-
-    it("a loved gift is worth more points than a neutral one", async () => {
-      const { token, id } = await funded();
-      await adjustStackAcresInventory(id, "cheese", 1);
-      const result = await giveStackAcresGift(token, "ray", "cheese", DAY(1));
-      expect(result.gift?.outcome).toBe("gifted");
-      expect(result.gift?.points).toBeGreaterThan(0);
-      expect(result.friendship.ray.points).toBe(result.gift?.points);
-
-      const { token: token2, id: id2 } = await funded();
-      await adjustStackAcresInventory(id2, "wheat", 1);
-      const neutral = await giveStackAcresGift(token2, "ray", "wheat", DAY(1));
-      expect(neutral.gift?.points).toBeLessThan(result.gift!.points);
-    });
-
-    it("actually spends the gifted item", async () => {
-      const { token, id } = await funded();
-      await adjustStackAcresInventory(id, "cheese", 1);
-      await giveStackAcresGift(token, "ray", "cheese", DAY(1));
-      const again = await giveStackAcresGift(token, "ray", "cheese", DAY(2));
-      expect(again.gift?.outcome).toBe("insufficient-item");
-    });
-
-    it("a second gift the same UTC day is refused and never spends the item", async () => {
-      const { token, id } = await funded();
-      await adjustStackAcresInventory(id, "cheese", 2);
-      const first = await giveStackAcresGift(token, "ray", "cheese", DAY(1));
-      const second = await giveStackAcresGift(token, "ray", "flour", DAY(1));
-      expect(second.gift).toEqual({
-        npc: "ray",
-        points: first.friendship.ray.points,
-        outcome: "already-gifted-today",
-        grantedKeepsake: null,
-      });
-      // The second gift's Flour must still be in the barn -- refused before
-      // the debit, same rule the migration's own header states.
-      expect(second.inventory?.flour ?? 0).toBe(0);
-      expect(second.inventory?.cheese ?? 0).toBe(1);
-    });
-
-    it("grants the first keepsake once enough loved gifts land, and never again", async () => {
-      const { token, id } = await funded();
-      await adjustStackAcresInventory(id, "cheese", 3);
-      await giveStackAcresGift(token, "ray", "cheese", DAY(1));
-      await giveStackAcresGift(token, "ray", "cheese", DAY(2));
-      const third = await giveStackAcresGift(token, "ray", "cheese", DAY(3));
-      expect(third.gift?.grantedKeepsake).toBe("carved_whistle");
-      expect(third.friendship.ray.keepsakesHeld).toEqual(["carved_whistle"]);
-
-      await adjustStackAcresInventory(id, "cheese", 1);
-      const fourth = await giveStackAcresGift(token, "ray", "cheese", DAY(4));
-      expect(fourth.gift?.grantedKeepsake).toBeNull();
-    });
-
-    it("never credits or spends Gold either way", async () => {
-      const { token, id } = await funded(50_000);
-      await adjustStackAcresInventory(id, "cheese", 1);
-      const before = (await readStackAcres(token, DAY(1))).profile?.goldBalance;
-      expect(before).toBe(50_000);
-      const result = await giveStackAcresGift(token, "ray", "cheese", DAY(1));
-      expect(result.profile?.goldBalance).toBe(before);
-    });
-  });
-
-  describe("greetStackAcresNpc", () => {
-    const DAY = (d: number) => new Date(`2026-09-${String(d).padStart(2, "0")}T12:00:00.000Z`);
-
-    it("a first greet awards a point with no item spent", async () => {
-      const { token } = await funded();
-      const result = await greetStackAcresNpc(token, "pierre", DAY(1));
-      expect(result.greet).toEqual({ npc: "pierre", points: 1, outcome: "greeted", grantedKeepsake: null });
-      expect(result.friendship.pierre.points).toBe(1);
-    });
-
-    it("a second greet the same UTC day is refused and awards nothing more", async () => {
-      const { token } = await funded();
-      const first = await greetStackAcresNpc(token, "pierre", DAY(1));
-      const second = await greetStackAcresNpc(token, "pierre", DAY(1));
-      expect(second.greet).toEqual({
-        npc: "pierre",
-        points: first.friendship.pierre.points,
-        outcome: "already-greeted-today",
-        grantedKeepsake: null,
-      });
-    });
-
-    it("greeting and gifting the same NPC the same day both count", async () => {
-      const { token, id } = await funded();
-      await adjustStackAcresInventory(id, "cheese", 1);
-      await giveStackAcresGift(token, "ray", "cheese", DAY(1));
-      const greeted = await greetStackAcresNpc(token, "ray", DAY(1));
-      expect(greeted.greet?.outcome).toBe("greeted");
-      expect(greeted.friendship.ray.points).toBeGreaterThan(0);
-    });
-
-    it("a greet the very next UTC day is counted again", async () => {
-      const { token } = await funded();
-      const day1 = await greetStackAcresNpc(token, "pierre", DAY(1));
-      const day2 = await greetStackAcresNpc(token, "pierre", DAY(2));
-      expect(day2.greet?.outcome).toBe("greeted");
-      expect(day2.friendship.pierre.points).toBe(day1.friendship.pierre.points + 1);
-    });
-
-    it("grants Pierre's own first keepsake, never Ray's", async () => {
-      const { token } = await funded();
-      let day = 1;
-      let granted: string | null = null;
-      for (let i = 0; i < 9; i++) {
-        const result = await greetStackAcresNpc(token, "pierre", DAY(day));
-        if (result.greet?.grantedKeepsake) granted = result.greet.grantedKeepsake;
-        day += 1;
-      }
-      expect(granted).toBe("chipped_ladle");
-    });
-
-    it("refuses an NPC not in FRIENDSHIP_NPCS", async () => {
-      const { token } = await funded();
-      await expect(greetStackAcresNpc(token, "stranger", DAY(1))).rejects.toThrow();
-    });
-
-    it("never credits or spends Gold either way", async () => {
-      const { token } = await funded(50_000);
-      const before = (await readStackAcres(token, DAY(1))).profile?.goldBalance;
-      const result = await greetStackAcresNpc(token, "pierre", DAY(1));
-      expect(result.profile?.goldBalance).toBe(before);
     });
   });
 

@@ -9,18 +9,19 @@ import type { PainterName } from "./stackacres-art";
 import { StackAcresIcon } from "./stackacres-icon";
 
 /**
- * The supply bus at the market square, opened by tapping it (lib/stackacres/supply-bus.ts). One row per thing the
- * town asked for, with what is loaded, what the barn holds, and a button to load it. Loading pays nothing; the
- * Gold comes when the bus leaves.
+ * The supply bus opens at the Homestead loading road or Town Square. Loading
+ * belongs to the Homestead; Town Square is the unloading side of the trip.
  */
 export function SupplyBusSheet({
   bus,
+  location,
   hour,
   isPending,
   onLoad,
   onClose,
 }: {
   bus: StackAcresSupplyBusView;
+  location: "homestead" | "city";
   /** The farm clock's hour, for how long is left. */
   hour: number;
   isPending: (intent: string) => boolean;
@@ -36,14 +37,16 @@ export function SupplyBusSheet({
     <div className="sa-store-scrim" role="presentation" onMouseDown={onBackdropMouseDown}>
       <section className="sa-store-card" role="dialog" aria-modal="true" aria-label="The supply bus">
         <header className="sa-store-head">
-          <h2>The supply bus</h2>
+          <h2>{location === "homestead" ? "Load the town truck" : "Town delivery"}</h2>
           <button ref={closeButtonRef} type="button" className="sa-store-close" aria-label="Close" onClick={onClose}>
             <X size={16} aria-hidden="true" />
           </button>
         </header>
         <div className="sa-store-panel">
           <p className="sa-sheet-note">
-            {bus.full
+            {location === "city"
+              ? "The truck has reached Town Square. Its farm goods are being unloaded for the town."
+              : bus.full
               ? "Loaded and ready. It goes at the end of the day, and the town's shelves stay full."
               : `Leaves at ${clockLabel(BUS_LEAVES_HOUR)}, in about ${minutesLeft} min. Fill it and the town pays a quarter extra. Send it short and the shelves run bare.`}
           </p>
@@ -64,7 +67,7 @@ export function SupplyBusSheet({
                   <span className="sa-journal-meter" aria-hidden="true">
                     <span style={{ width: `${Math.min(1, line.loaded / line.need) * 100}%` }} />
                   </span>
-                  {room > 0 && (
+                  {location === "homestead" && room > 0 && (
                     <div className="sa-buy-qty-row">
                       <button type="button" className="sa-cta" disabled={load <= 0 || isPending(`load-supply-bus:${line.item}:${load}`)} onClick={() => onLoad(line.item, load)}>
                         {load > 0 ? `Load ${load}` : "None in the barn"}
@@ -75,7 +78,7 @@ export function SupplyBusSheet({
               );
             })}
           </div>
-          {everything.length > 1 && (
+          {location === "homestead" && everything.length > 1 && (
             <div className="sa-buy-qty-row">
               <button
                 type="button"
@@ -89,7 +92,9 @@ export function SupplyBusSheet({
             </div>
           )}
           <p className="sa-stock-terms">
-            Whatever you load is paid at its ordinary price when the bus leaves. A full bus adds {Math.round(BUS_BONUS_SHARE * 100)}% and Influence.
+            {location === "homestead"
+              ? <>Whatever you load is paid at its ordinary price when the truck unloads in town. A full load adds {Math.round(BUS_BONUS_SHARE * 100)}% and Influence.</>
+              : "The town receives the goods here. Return to the Homestead loading road for the next truck."}
           </p>
         </div>
       </section>

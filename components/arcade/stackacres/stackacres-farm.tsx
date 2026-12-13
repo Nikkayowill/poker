@@ -1050,7 +1050,7 @@ export function StackAcresFarm() {
   const [farmBoard, setFarmBoard] = useState<FarmBoardView | null>(null);
   /** The supply bus the town is waiting on (lib/stackacres/supply-bus.ts), and whether its sheet is open. */
   const [supplyBus, setSupplyBus] = useState<StackAcresSupplyBusView | null>(null);
-  const [busOpen, setBusOpen] = useState(false);
+  const [busOpen, setBusOpen] = useState<"homestead" | "city" | false>(false);
   /**
    * Land the player may work, and what keeping it costs today.
    *
@@ -3362,10 +3362,10 @@ export function StackAcresFarm() {
     setOwnerOpen(true);
   }, []);
 
-  /** A finger landed on the supply bus at the market square. Nothing goes to the server until something is loaded. */
-  const onWorldSupplyBusTap = useCallback(() => {
+  /** A finger landed on the truck: load at the Homestead, or inspect its unloading in Town Square. */
+  const onWorldSupplyBusTap = useCallback((area: "homestead" | "city") => {
     panelSound();
-    setBusOpen(true);
+    setBusOpen(area);
   }, []);
 
   /** A finger landed on the signpost, the Town Board's entryway now that
@@ -5023,6 +5023,7 @@ export function StackAcresFarm() {
       {busOpen && supplyBus && (
         <SupplyBusSheet
           bus={supplyBus}
+          location={busOpen}
           hour={clockHour}
           isPending={isPending}
           onLoad={(item, quantity) => {

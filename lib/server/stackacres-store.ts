@@ -1704,13 +1704,13 @@ export async function adjustStackAcresFeed(profileId: string, delta: number): Pr
 /** The watering can's level. No row yet means a full can. */
 /** Same "missing row means full, present row clamped to capacity" logic
  *  `readStackAcresWater` returns below, pulled out for the batch RPC path. */
-export function stackAcresWaterFromBatchRow(row: { level: number | string } | null): number {
-  return row ? Math.min(WATER_CAPACITY, Number(row.level)) : WATER_CAPACITY;
+export function stackAcresWaterFromBatchRow(row: { level: number | string } | null, capacity = WATER_CAPACITY): number {
+  return row ? Math.min(capacity, Number(row.level)) : capacity;
 }
 
-export async function readStackAcresWater(profileId: string): Promise<number> {
+export async function readStackAcresWater(profileId: string, capacity = WATER_CAPACITY): Promise<number> {
   const supabase = adminClient();
-  if (!supabase) return memoryWater.get(profileId) ?? WATER_CAPACITY;
+  if (!supabase) return Math.min(capacity, memoryWater.get(profileId) ?? capacity);
 
   const { data, error } = await supabase
     .from("homestead_water")
@@ -1718,7 +1718,7 @@ export async function readStackAcresWater(profileId: string): Promise<number> {
     .eq("profile_id", profileId)
     .maybeSingle();
   if (error) throw new Error(`Could not read your watering can: ${error.message}`);
-  return stackAcresWaterFromBatchRow(data as { level: number | string } | null);
+  return stackAcresWaterFromBatchRow(data as { level: number | string } | null, capacity);
 }
 
 /**
@@ -1726,12 +1726,16 @@ export async function readStackAcresWater(profileId: string): Promise<number> {
  * or null when there was not enough water, which callers treat like a lost
  * race.
  */
-export async function adjustStackAcresWater(profileId: string, delta: number): Promise<number | null> {
+export async function adjustStackAcresWater(
+  profileId: string,
+  delta: number,
+  capacity = WATER_CAPACITY,
+): Promise<number | null> {
   const supabase = adminClient();
   if (!supabase) {
-    const next = (memoryWater.get(profileId) ?? WATER_CAPACITY) + delta;
+    const next = (memoryWater.get(profileId) ?? capacity) + delta;
     if (next < 0) return null;
-    const level = Math.min(WATER_CAPACITY, next);
+    const level = Math.min(capacity, next);
     memoryWater.set(profileId, level);
     return level;
   }
@@ -1739,7 +1743,7 @@ export async function adjustStackAcresWater(profileId: string, delta: number): P
   const { data, error } = await supabase.rpc("adjust_homestead_water", {
     p_profile_id: profileId,
     p_delta: delta,
-    p_capacity: WATER_CAPACITY,
+    p_capacity: capacity,
   });
   if (error) {
     if (error.code === "23514") return null;
@@ -1749,16 +1753,16 @@ export async function adjustStackAcresWater(profileId: string, delta: number): P
 }
 
 /** Fills the can to the brim. Returns the new level. */
-export async function fillStackAcresWater(profileId: string): Promise<number> {
+export async function fillStackAcresWater(profileId: string, capacity = WATER_CAPACITY): Promise<number> {
   const supabase = adminClient();
   if (!supabase) {
-    memoryWater.set(profileId, WATER_CAPACITY);
-    return WATER_CAPACITY;
+    memoryWater.set(profileId, capacity);
+    return capacity;
   }
 
   const { data, error } = await supabase.rpc("fill_homestead_water", {
     p_profile_id: profileId,
-    p_capacity: WATER_CAPACITY,
+    p_capacity: capacity,
   });
   if (error) throw new Error(`Could not fill your watering can: ${error.message}`);
   return Number(data);

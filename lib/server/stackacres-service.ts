@@ -166,6 +166,7 @@ import {
   type StackAcresEquipment,
 } from "@/lib/stackacres/hoes";
 import { readStackAcresEquipment, recordStackAcresEquipment } from "./stackacres-equipment-store";
+import { waterCapacity } from "@/lib/stackacres/water-can";
 import { addStackAcresSkillXp, readStackAcresSkillXp } from "./stackacres-skill-store";
 import { SKILL_XP, levelForXp, type SkillId, type SkillXp } from "@/lib/stackacres/skills";
 import {
@@ -1303,7 +1304,7 @@ async function view(profile: PlayerProfile, now: Date, placeholderRevision = 0):
   if (batch) {
     rows = (batch.units as unknown as UnitDbRow[]).map(stackAcresUnitFromBatchRow);
     feed = stackAcresFeedFromBatchRow(batch.feed as { servings: number | string } | null);
-    water = stackAcresWaterFromBatchRow(batch.water as { level: number | string } | null);
+    water = stackAcresWaterFromBatchRow(batch.water as { level: number | string } | null, waterCapacity(equipment));
     capacity = stackAcresCapacityFromBatchRows(batch.capacity as { stock: string; extra_slots: number | string }[]);
     cleared = stackAcresSectorsFromBatchRows(batch.sectors as { sector: string }[]);
     upkeepPaid = stackAcresUpkeepFromBatchRow(batch.upkeep as { bushels: number | string } | null);
@@ -1410,6 +1411,8 @@ async function view(profile: PlayerProfile, now: Date, placeholderRevision = 0):
       GroceryState | null,
       OwnedAcre[],
     ];
+    // Memory mode read the can before the shed was known, and a farm with no row yet starts full whatever it holds.
+    water = await readStackAcresWater(profile.id, waterCapacity(equipment));
   }
 
   const secretDonations = secretItemDonations(donated);
@@ -4021,6 +4024,7 @@ export async function waterStackAcres(
 ): Promise<StackAcresView> {
   const unitId = parseUnitId(unitIdInput);
   const profile = await ensureProfile(token);
+  const capacity = waterCapacity(await readStackAcresEquipment(profile.id));
 
   const unit = await getStackAcresUnit(profile.id, unitId);
   if (!unit || unit.status !== "working") {
@@ -4049,7 +4053,7 @@ export async function waterStackAcres(
   const day = await farmGrowDay(profile.id, now);
   if (!isStackAcresUnitDry(unit, day, irrigated.has(unit.id))) return view(profile, now);
 
-  const remaining = await adjustStackAcresWater(profile.id, -1);
+  const remaining = await adjustStackAcresWater(profile.id, -1, capacity);
   if (remaining === null) {
     throw new StackAcresRequestError("Your watering can is empty. Fill it at the well.", 400, {
       round: await snapshots(profile.id, now),
@@ -4078,11 +4082,11 @@ export async function waterStackAcres(
       }
     }
   } catch (error) {
-    await adjustStackAcresWater(profile.id, 1).catch(() => null);
+    await adjustStackAcresWater(profile.id, 1, capacity).catch(() => null);
     throw error;
   }
   if (!watered) {
-    await adjustStackAcresWater(profile.id, 1).catch(() => null);
+    await adjustStackAcresWater(profile.id, 1, capacity).catch(() => null);
     throw new StackAcresRequestError("That moved on.", 409, {
       round: await snapshots(profile.id, now),
     });
@@ -4110,6 +4114,7 @@ export async function waterStackAcresGroup(
   now = new Date(),
 ): Promise<StackAcresView> {
   const profile = await ensureProfile(token);
+  const capacity = waterCapacity(await readStackAcresEquipment(profile.id));
   const named = new Set(unitIdsInput.map((id) => parseUnitId(id)));
 
   const rows = await listStackAcresUnits(profile.id);
@@ -4130,7 +4135,7 @@ export async function waterStackAcresGroup(
 
   let wateredCount = 0;
   for (const unit of dry) {
-    const remaining = await adjustStackAcresWater(profile.id, -1);
+    const remaining = await adjustStackAcresWater(profile.id, -1, capacity);
     if (remaining === null) break;
 
     let watered: StoredStackAcresUnit | null;
@@ -4159,13 +4164,13 @@ export async function waterStackAcresGroup(
         }
       }
     } catch (error) {
-      await adjustStackAcresWater(profile.id, 1).catch(() => null);
+      await adjustStackAcresWater(profile.id, 1, capacity).catch(() => null);
       // Whatever already went through stays watered. Only throw if nothing did.
       if (wateredCount === 0) throw error;
       break;
     }
     if (!watered) {
-      await adjustStackAcresWater(profile.id, 1).catch(() => null);
+      await adjustStackAcresWater(profile.id, 1, capacity).catch(() => null);
       continue;
     }
     wateredCount += 1;
@@ -4183,7 +4188,7 @@ export async function waterStackAcresGroup(
 /** Fills the watering can at the well. Free, and a no-op on a full can. */
 export async function drawStackAcresWater(token: string, now = new Date()): Promise<StackAcresView> {
   const profile = await ensureProfile(token);
-  await fillStackAcresWater(profile.id);
+  await fillStackAcresWater(profile.id, waterCapacity(await readStackAcresEquipment(profile.id)));
   return view(profile, now);
 }
 

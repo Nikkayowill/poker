@@ -257,6 +257,7 @@ export function StackAcresVisit({ profileId }: { profileId: string }) {
               onUseCharge={noop}
               hoeChargeable={false}
               workPreview={[]}
+              sprinklerPreview={null}
               onGroundTap={noop}
               onBarnTap={noop}
               onSeedSellerTap={noop}

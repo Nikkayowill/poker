@@ -5,8 +5,8 @@ Status: built 2026-12-12, in a smaller form than this proposal. What shipped: tw
 watered too few beds), built straight from Wood and Stone on the spot and returned in full when picked
 up, so there is no stock table, no craft machine and no Gold buy. They go on open grass through a
 Sprinkler slot on the tool belt (press the slot again to change kind). The irrigation pipes are
-gone. Still open: a coverage preview while placing, a spray animation, a third tier, and a Gold
-route. The text below is the original proposal.
+gone. A coverage preview now shades the beds round the square he faces while a sprinkler is on the belt.
+Still open: a spray animation, a third tier, and a Gold route. The text below is the original proposal.
 
 Kayo's direction: the enriched and hydro soil bags go away (done, see below) and the irrigation
 pipe network is replaced by sprinklers.

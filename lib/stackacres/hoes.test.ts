@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   HOE_ROW_MAX,
   STACKACRES_EQUIPMENT_DEFS,
+  canRowLength,
   hoeRowLength,
   isStraightRow,
   ownedStackAcresEquipment,
@@ -83,9 +84,32 @@ describe("hoeRowLength", () => {
     expect(hoeRowLength(["steel_hoe", "wide_hoe"])).toBe(5);
   });
 
+  it("ignores cans", () => {
+    expect(hoeRowLength(["steel_can"])).toBe(1);
+    expect(hoeRowLength(["steel_hoe", "steel_can"])).toBe(3);
+  });
+
   it("never runs past what a request may name", () => {
     for (const def of Object.values(STACKACRES_EQUIPMENT_DEFS)) expect(def.rowLength).toBeLessThanOrEqual(HOE_ROW_MAX);
   });
+});
+
+describe("canRowLength", () => {
+  it("is one bed with no better can, then three, then five", () => {
+    expect(canRowLength([])).toBe(1);
+    expect(canRowLength(["copper_can"])).toBe(3);
+    expect(canRowLength(["copper_can", "steel_can"])).toBe(5);
+  });
+
+  it("ignores hoes", () => {
+    expect(canRowLength(["steel_hoe", "wide_hoe"])).toBe(1);
+  });
+});
+
+it("asks for the Copper Can before the Steel Can", () => {
+  expect(STACKACRES_EQUIPMENT_DEFS.copper_can.needs).toBeNull();
+  expect(STACKACRES_EQUIPMENT_DEFS.steel_can.needs).toBe("copper_can");
+  expect(STACKACRES_EQUIPMENT_DEFS.steel_can.gold).toBeGreaterThan(STACKACRES_EQUIPMENT_DEFS.copper_can.gold);
 });
 
 it("asks for the Steel Hoe before the Wide Hoe", () => {

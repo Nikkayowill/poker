@@ -191,7 +191,6 @@ import {
 import { gridRouter } from "@/lib/stackacres-td/work-board";
 import type { AreaExit, AreaSpecForRoutines } from "@/lib/stackacres-td/npc-routine";
 import { WindSway } from "./wind-sway";
-import { placeSignposts } from "./signposts";
 import { LandmarkLabel } from "./landmark-label";
 import { nameOfPerson, nameOfTag } from "@/lib/stackacres-td/landmark-names";
 import { HandRig, type HandJobKind } from "./hand-rig";
@@ -682,8 +681,6 @@ export class TopdownScene extends Phaser.Scene {
   private pos: Point = { x: 0, y: 0 };
   /** Device pixels per art pixel, from topdown-world.tsx's `pickZoom`. */
   private zoom = 1;
-  /** The squares the area's signposts stand on. */
-  private signSquares: [number, number][] = [];
   private playerShadow!: Phaser.GameObjects.Ellipse;
   private animated: { sprite: Phaser.GameObjects.Image; frames: string[] }[] = [];
   private millRunning = false;
@@ -1613,7 +1610,6 @@ export class TopdownScene extends Phaser.Scene {
       const shadow = this.keep(this.add.ellipse(x + 1, y + 1, 13, 4, 0x140c1c, 0.28).setDepth(-1));
       this.npcSprites.set(name, { sprite, shadow });
     };
-    this.signSquares = placeSignposts(this, name, this.area.tile, (object) => this.keep(object));
     for (const npc of this.area.npcs) if (!keepsRoutine(npc.name)) spawnNpc(npc.name, npc.x, npc.y, false);
     for (const name of this.walkers.names()) {
       // The Town Square's people have no picture until the player has been there.
@@ -1865,7 +1861,6 @@ export class TopdownScene extends Phaser.Scene {
       for (const extra of extras ?? []) extra.setVisible(visible);
       if (visible) for (const [tx, ty] of spec.blocks) blocked.add(tileKey(tx, ty));
     }
-    for (const [tx, ty] of this.signSquares) blocked.add(tileKey(tx, ty));
     // The supply bus blocks the squares under its wheels while it stands at the market.
     for (const t of this.busRig?.tiles(this.area.tile) ?? []) blocked.add(tileKey(t.tx, t.ty));
     // A fence piece stands on its square like anything else built there, and so does a dog.
@@ -2598,9 +2593,9 @@ export class TopdownScene extends Phaser.Scene {
   }
 
   /** The ways out of the Homestead a new farmer is told about, by name. */
-  private static readonly GATE_LABELS: Readonly<Record<string, string>> = { city: "Town Square", empire: "The Far Field" };
+  private static readonly GATE_LABELS: Readonly<Record<string, string>> = { city: "Town Square", empire: "The Far Field", thicket: "Deep Woods" };
 
-  /** Labels the Town Square bridge and the Far Field gate as the farmer comes near them. */
+  /** Labels the Town Square bridge, the Far Field gate and the Deep Woods trail as the farmer comes near them. */
   private updateGatePointers(): void {
     const free = this.booted && this.areaName === "homestead" && !this.travelling && !this.opening && !this.buildMode;
     const targets: GateTarget[] = [];

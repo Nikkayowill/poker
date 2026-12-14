@@ -37,6 +37,7 @@ import {
   feedStackAcresPen,
   careForStackAcresAnimal,
   eatStackAcresFoodAction,
+  buyStackAcresLoungeRefreshment,
   sleepStackAcres,
   beginStackAcresDay,
   retireStackAcresStock,
@@ -345,6 +346,10 @@ const bodySchema = z.discriminatedUnion("action", [
     action: z.literal("eat"),
     item: z.enum(FOOD_ITEMS as unknown as [string, ...string[]]),
   }),
+  z.object({
+    action: z.literal("buy-lounge-refreshment"),
+    item: z.enum(FOOD_ITEMS as unknown as [string, ...string[]]),
+  }),
   // Sleeps in the farmhouse bed: the farm clock jumps to 6 AM. The server
   // reads the hour itself and refuses by day. Moves nothing else.
   z.object({ action: z.literal("sleep") }),
@@ -640,6 +645,8 @@ function run(token: string, action: StackAcresAction, now: Date) {
       return catchStackAcresFish(token, action.bait, action.cast, now);
     case "eat":
       return eatStackAcresFoodAction(token, action.item, now);
+    case "buy-lounge-refreshment":
+      return buyStackAcresLoungeRefreshment(token, action.item, now);
     case "sleep":
       return sleepStackAcres(token, now);
     case "begin-day":

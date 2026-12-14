@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { navigateWithOrb } from "@/lib/loading/orb-transition";
 import clsx from "clsx";
@@ -71,6 +71,11 @@ export function HeadsUpShell() {
   const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const fromStackAcres = useSyncExternalStore(
+    () => () => undefined,
+    () => new URLSearchParams(window.location.search).get("from") === "stackacres",
+    () => false,
+  );
 
   // Keeps a poll that left before a join or leave from flipping the lobby back.
   const [sequence] = useState(() => createRequestSequence<HeadsUpTable>());
@@ -182,6 +187,7 @@ export function HeadsUpShell() {
     <main className="duel-shell">
       <header className="floor-bar">
         <FloorBackLink />
+        {fromStackAcres && <a className="sa-return-lounge" href="/games/stackacres?lounge=1">← Return to Lounge</a>}
         <span className="gold-balance floor-wallet">
           <Coins size={13} aria-hidden="true" />
           <strong>

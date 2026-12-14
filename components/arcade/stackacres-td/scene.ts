@@ -605,6 +605,7 @@ export interface TopdownCallbacks {
   onStoreDeskTap: () => void;
   /** A finger landed on someone working at the grocery: their name, and the point over their head. */
   onStaffTap: (name: string, at: TapPoint) => void;
+  onLoungeDoorTap: () => void;
 }
 
 /**
@@ -3311,6 +3312,8 @@ export class TopdownScene extends Phaser.Scene {
         return cb.onSupplyBusTap(this.areaName === "homestead" ? "homestead" : "city");
       case "barn":
         return cb.onBarnTap();
+      case "inn":
+        return cb.onLoungeDoorTap();
       case "signpost":
         return cb.onSignpostTap();
       case "workshop":

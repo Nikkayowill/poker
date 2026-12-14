@@ -83,17 +83,19 @@ export type Action =
   // `bait` spends one Radish on the hook for better odds.
   | { action: "catch-fish"; bait: boolean; cast: number }
   | { action: "eat"; item: FoodItem }
-  // The Deep Woods (lib/stackacres/hunting.ts). `buy-hunting-tag` spends Gold
-  // at the Supply Store. `start-hunt` asks the server what the woods turn up
-  // (species, whether it is grown) and spends the stalk's energy. `take-shot`
-  // reports only when the finger came up and the breath was caught; the zone
-  // is replayed on the server. A harvest moves no Gold.
+  | { action: "buy-lounge-refreshment"; item: FoodItem }
+  // The Deep Woods hunting actions are server-authoritative: the client only
+  // names the intent and reports the shot timing.
   | { action: "buy-hunting-tag" }
   | { action: "start-hunt"; assist: boolean }
   | { action: "take-shot"; attemptId: string; releaseMs: number; holdStartMs: number | null }
   | { action: "abandon-hunt" }
-  // One swing at a tree (lib/stackacres/wood.ts): fills the shelf with Wood,
+  // A completed stalk at the Oak's treeline: which quarry it was, and so how
+  // much meat and how many pelts it gives, is the server's own dice roll --
   // same posture as `catch-fish`.
+  | { action: "bag-quarry" }
+  // One swing at a tree (lib/stackacres/wood.ts): fills the shelf with Wood,
+  // same posture as `catch-fish`/`bag-quarry`.
   | { action: "chop-tree"; nodeId: string }
   // Clearing land: one swing at what is standing on it. Land is never
   // bought; the sector opens when the last one comes down.
@@ -310,7 +312,7 @@ export function intentOf(body: Action): string {
   // greet carries no item at all, so it is keyed on the npc alone --
   // there is only ever one greet in flight for a given NPC at a time.
   if ("npc" in body) return "item" in body ? `${body.action}:${body.npc}:${body.item}` : `${body.action}:${body.npc}`;
-  if (body.action === "eat") return `eat:${body.item}`;
+  if (body.action === "eat" || body.action === "buy-lounge-refreshment") return `${body.action}:${body.item}`;
   if ("item" in body) return `${body.action}:${body.item}:${body.quantity}`;
   if ("itemId" in body) return `${body.action}:${body.itemId}`;
   // A forage claim on one drone must never dedupe against or block a claim

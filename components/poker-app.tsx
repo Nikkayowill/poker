@@ -138,6 +138,8 @@ function subscribeToHistory(onChange: () => void) {
   return () => window.removeEventListener("popstate", onChange);
 }
 const readTableParam = () => new URLSearchParams(window.location.search).get("table");
+const readStackAcresReturn = () => new URLSearchParams(window.location.search).get("from") === "stackacres";
+const readNoStackAcresReturn = () => false;
 const readNoTableParam = () => null;
 
 export function PokerApp() {
@@ -169,6 +171,7 @@ export function PokerApp() {
   // table's own loading splash shows instead. deepLinkSettled is the table id
   // whose open attempt has finished, so a failed open falls back to the lobby.
   const tableParam = useSyncExternalStore(subscribeToHistory, readTableParam, readNoTableParam);
+  const fromStackAcres = useSyncExternalStore(subscribeToHistory, readStackAcresReturn, readNoStackAcresReturn);
   const [deepLinkSettled, setDeepLinkSettled] = useState<string | null>(null);
 
   // The profile, the entry gate, and the fetch that keeps them current now
@@ -1777,6 +1780,7 @@ export function PokerApp() {
           other lobby chrome gated on that flag below. */}
       {!game && entryComplete && !openingDeepLink && (
         <header className={`lobby-header${navShowing ? " is-scrolling-up" : ""}`}>
+          {fromStackAcres && <a className="sa-return-lounge" href="/games/stackacres?lounge=1">← Return to Lounge</a>}
           {/* The full "StackChips" wordmark, small: this is the lobby's own
               nav brand slot, not the app icon/favicon (that's the single "S"
               glyph — see app/icon.svg and StackChipsMark) and not the

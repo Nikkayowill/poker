@@ -2405,6 +2405,8 @@ describe("the currency wall", () => {
       "buy-feed",
       // SPENDS Gold: a Hunting Tag, refunded if the week's count or the shelf can't be written.
       "buy-hunting-tag",
+      // Spends Gold on one barkeep refreshment, then credits the shared food shelf.
+      "buy-lounge-refreshment",
       "buy-seed",
       "buy-stock",
       // Moves no money at all, in either direction: the daily barn tend

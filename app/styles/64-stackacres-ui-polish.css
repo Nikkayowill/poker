@@ -1,0 +1,114 @@
+/* StackAcres UI polish: the last, deliberately small cascade for the
+   store, manager's desk, nightly recap, and Lantern Lounge sheets. */
+
+.sa-store-card,
+.sa-grocery-desk,
+.sa-day-summary,
+.sa-lounge-panel,
+.sa-card-sheet {
+  gap: 16px;
+}
+
+.sa-store-tabs,
+.sa-store-panel,
+.sa-grocery-desk .sa-store-panel {
+  gap: 8px;
+}
+
+.sa-store-tab,
+.sa-store-close,
+.sa-store-card .sa-cta,
+.sa-grocery-desk .sa-cta,
+.sa-day-summary .sa-cta,
+.sa-monk-dialogue-actions button,
+.sa-lounge-actions button,
+.sa-lounge-leave,
+.sa-card-links a,
+.sa-card-sheet > button {
+  min-height: 44px;
+}
+
+.sa-store-tab,
+.sa-store-close,
+.sa-lounge-leave,
+.sa-card-sheet > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sa-stock-card,
+.sa-grocery-card {
+  gap: 8px;
+}
+
+/* Gold is always the warm coin badge; farm stock stays in the cooler resource
+   family so prices cannot be mistaken for inventory. */
+.sa-store-cost {
+  min-height: 24px;
+  padding: 2px 7px;
+  border: 1px solid #c99532;
+  border-radius: 999px;
+  background: #fff0b8;
+  color: #6f4610;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.sa-store-cost svg,
+.sa-store-cost img {
+  flex: 0 0 auto;
+}
+
+.sa-stock-yield,
+.sa-grocery-till-split,
+.sa-grocery-foot {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  min-height: 24px;
+  padding: 2px 7px;
+  border: 1px solid #82a878;
+  border-radius: 999px;
+  background: #eaf5df;
+  color: #315d36;
+}
+
+.sa-stock-yield .sa-store-cost {
+  margin: -2px -7px;
+}
+
+.sa-lounge-wallet strong,
+.sa-card-sheet > p strong {
+  display: inline-block;
+  padding: 2px 8px;
+  border: 1px solid #c99532;
+  border-radius: 999px;
+  background: #fff0b8;
+  color: #6f4610;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 600px) {
+  .sa-store-scrim,
+  .sa-day-summary-scrim,
+  .sa-card-modal {
+    padding: 10px;
+  }
+
+  .sa-store-card {
+    width: min(100% - 8px, 780px);
+  }
+
+  .sa-store-tabs {
+    overflow-x: auto;
+  }
+
+  .sa-store-tab {
+    min-width: 92px;
+  }
+
+  .sa-lounge-actions {
+    grid-template-columns: 1fr;
+  }
+}

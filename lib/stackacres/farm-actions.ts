@@ -33,7 +33,7 @@ import type { FoodItem } from "./energy";
 import type { ZoneId } from "./zones";
 import type { QuestPlaceId } from "./story/places";
 import type { TravelerId } from "./story/travelers";
-import { EMPIRE_BUILDINGS, type EmpireBuildingKind } from "./empire-buildings";
+import { EMPIRE_BUILDINGS, type BuildingArea, type EmpireBuildingKind } from "./empire-buildings";
 import type { GroceryItemKind } from "./grocery-layout";
 
 export type Action =
@@ -174,7 +174,7 @@ export type Action =
   // Far Field buildings (./empire-buildings.ts), by the top-left square of
   // their plan. Buying spends Gold, Wood and Metal; placing one you own and
   // picking it up are free.
-  | { action: "buy-building"; kind: EmpireBuildingKind; tx: number; ty: number }
+  | { action: "buy-building"; area?: BuildingArea; kind: EmpireBuildingKind; tx: number; ty: number }
   | { action: "place-building"; id: string; tx: number; ty: number }
   | { action: "pick-up-building"; id: string }
   // One acre of the wild land (./acres.ts): Gold, Wood and Stone, priced by the server.

@@ -5,6 +5,8 @@ import {
   EMPIRE_BUILDINGS,
   isEmpireBuildingKind,
   layoutFingerprint,
+  BUILDING_AREAS,
+  type BuildingArea,
   type EmpireBuilding,
   type EmpireBuildingKind,
 } from "@/lib/stackacres/empire-buildings";
@@ -45,20 +47,22 @@ function overlaps(a: { tx: number; ty: number; w: number; h: number }, b: { tx: 
 export function stackAcresEmpireBuildingFromBatchRow(row: {
   id: unknown;
   kind: unknown;
+  area?: unknown;
   tx: number | string | null;
   ty: number | string | null;
 }): EmpireBuilding | null {
   const kind = String(row.kind);
   if (!isEmpireBuildingKind(kind)) return null;
-  return { id: String(row.id), kind, tx: row.tx === null ? null : Number(row.tx), ty: row.ty === null ? null : Number(row.ty) };
+  const area = BUILDING_AREAS.includes(String(row.area) as BuildingArea) ? (String(row.area) as BuildingArea) : "empire";
+  return { id: String(row.id), kind, area, tx: row.tx === null ? null : Number(row.tx), ty: row.ty === null ? null : Number(row.ty) };
 }
 
 export async function listEmpireBuildings(profileId: string): Promise<EmpireBuilding[]> {
   const supabase = adminClient();
-  if (!supabase) return (memoryBuildings.get(profileId) ?? []).map(({ id, kind, tx, ty }) => ({ id, kind, tx, ty }));
+  if (!supabase) return (memoryBuildings.get(profileId) ?? []).map(({ id, kind, area, tx, ty }) => ({ id, kind, area, tx, ty }));
   const { data, error } = await supabase
     .from("empire_buildings")
-    .select("id, kind, tx, ty")
+    .select("id, kind, area, tx, ty")
     .eq("profile_id", profileId)
     .order("created_at", { ascending: true });
   if (error) throw new Error(`Could not read your buildings: ${error.message}`);
@@ -80,18 +84,40 @@ export async function placeEmpireBuilding(
   tx: number,
   ty: number,
   expected: string,
+): Promise<EmpirePlacement>;
+export async function placeEmpireBuilding(
+  profileId: string,
+  id: string | null,
+  kind: EmpireBuildingKind,
+  area: BuildingArea,
+  tx: number,
+  ty: number,
+  expected: string,
+): Promise<EmpirePlacement>;
+export async function placeEmpireBuilding(
+  profileId: string,
+  id: string | null,
+  kind: EmpireBuildingKind,
+  areaOrTx: BuildingArea | number,
+  txOrTy: number,
+  tyOrExpected: number | string,
+  maybeExpected?: string,
 ): Promise<EmpirePlacement> {
+  const area = typeof areaOrTx === "number" ? "empire" : areaOrTx;
+  const tx = typeof areaOrTx === "number" ? areaOrTx : txOrTy;
+  const ty = typeof areaOrTx === "number" ? txOrTy : tyOrExpected as number;
+  const expected = typeof areaOrTx === "number" ? tyOrExpected as string : maybeExpected as string;
   const { w, h } = EMPIRE_BUILDINGS[kind];
   const supabase = adminClient();
   if (!supabase) {
     const owned = memoryBuildings.get(profileId) ?? [];
     if (layoutFingerprint(owned) !== expected) return "stale";
     const spot = { tx, ty, w, h };
-    if (owned.some((b) => b.id !== id && b.tx !== null && b.ty !== null && overlaps({ tx: b.tx, ty: b.ty, w: b.w, h: b.h }, spot))) {
+    if (owned.some((b) => (b.area ?? "empire") === area && b.id !== id && b.tx !== null && b.ty !== null && overlaps({ tx: b.tx, ty: b.ty, w: b.w, h: b.h }, spot))) {
       return "overlap";
     }
     if (id === null) {
-      const building: StoredBuilding = { id: randomUUID(), kind, tx, ty, w, h };
+      const building: StoredBuilding = { id: randomUUID(), kind, area, tx, ty, w, h };
       memoryBuildings.set(profileId, [...owned, building]);
       return { placed: building.id };
     }
@@ -104,6 +130,7 @@ export async function placeEmpireBuilding(
     p_profile_id: profileId,
     p_id: id,
     p_kind: kind,
+    p_area: area,
     p_tx: tx,
     p_ty: ty,
     p_w: w,

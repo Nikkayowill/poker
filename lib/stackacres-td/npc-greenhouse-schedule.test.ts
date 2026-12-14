@@ -16,11 +16,16 @@ const areas: Record<string, AreaMap> = Object.fromEntries(
 for (const obstacle of cropFieldObstaclePlacements()) areas.homestead.grid.blocked.add(tileKey(obstacle.tx, obstacle.ty));
 
 const EMPTY: GreenhouseGround = { beds: new Set(), fences: new Set(), animals: new Set() };
+const open = (x: number, y: number) => !areas.homestead.grid.blocked.has(tileKey(Math.floor(x / 16), Math.floor(y / 16)));
 const sites: GreenhouseSite[] = [];
 for (let ty = 0; ty < HOMESTEAD_MAP_HEIGHT; ty++) {
-  for (let tx = 0; tx < HOMESTEAD_MAP_WIDTH; tx++) if (greenhousePlacementProblem({ tx, ty }, EMPTY) === null) sites.push({ tx, ty });
+  for (let tx = 0; tx < HOMESTEAD_MAP_WIDTH; tx++) {
+    const site = { tx, ty };
+    if (greenhousePlacementProblem(site, EMPTY) === null && greenhouseSquares(site).every((square) => open(square.tx * 16 + 8, square.ty * 16 + 8))) {
+      sites.push(site);
+    }
+  }
 }
-const open = (x: number, y: number) => !areas.homestead.grid.blocked.has(tileKey(Math.floor(x / 16), Math.floor(y / 16)));
 const GREENHOUSE_STATIONS = ["ray-greenhouse", "ivy-greenhouse"];
 
 describe("a farm with no Greenhouse", () => {

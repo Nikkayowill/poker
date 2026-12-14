@@ -445,6 +445,7 @@ const bodySchema = z.discriminatedUnion("action", [
   // priced on the server; placing an owned one and picking it up move nothing.
   z.object({
     action: z.literal("buy-building"),
+    area: z.enum(["homestead", "empire"]).optional(),
     kind: z.string().max(32),
     tx: z.number().int().min(0).max(255),
     ty: z.number().int().min(0).max(255),
@@ -706,7 +707,7 @@ function run(token: string, action: StackAcresAction, now: Date) {
     case "move-dog":
       return moveStackAcresGuardDog(token, { id: action.id, tx: action.tx, ty: action.ty }, now);
     case "buy-building":
-      return buyEmpireBuilding(token, { kind: action.kind, tx: action.tx, ty: action.ty }, now);
+      return buyEmpireBuilding(token, { area: action.area, kind: action.kind, tx: action.tx, ty: action.ty }, now);
     case "place-building":
       return placeOwnedEmpireBuilding(token, { id: action.id, tx: action.tx, ty: action.ty }, now);
     case "buy-acre":

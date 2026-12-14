@@ -3107,7 +3107,8 @@ export function StackAcresFarm() {
 
   const farmerTile = useCallback(() => world.current?.farmerTile() ?? null, []);
   const build = useEmpireBuild({
-    active: onEmpireMap,
+    active: onEmpireMap || onHomesteadMap,
+    area: onEmpireMap ? "empire" : "homestead",
     empire,
     gold: profile?.goldBalance ?? 0,
     unlimitedGold: profile?.unlimitedGold ?? false,
@@ -3275,10 +3276,7 @@ export function StackAcresFarm() {
   const openPenFeed = useCallback(
     (zone: ZoneId, at: TapPoint) => {
       const residents = liveUnits.filter((unit) => stockZone(unit.stock) === zone);
-      if (residents.length === 0) {
-        world.current?.floatAt(at, "Nothing lives here yet.", "deny");
-        return;
-      }
+      if (residents.length === 0) return;
       if (!residents.some((unit) => unit.state === "hungry")) {
         world.current?.floatAt(at, "Nobody here is hungry.", "deny");
         return;
@@ -4733,7 +4731,7 @@ export function StackAcresFarm() {
               onBuildTap={
                 onGroceryMap
                   ? arrange.onBuildTap
-                  : onEmpireMap
+                  : (onEmpireMap || onHomesteadMap) && build.buildMode
                     ? build.onBuildTap
                     : greenhousePlace.buildMode
                       ? greenhousePlace.onBuildTap

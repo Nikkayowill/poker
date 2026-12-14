@@ -127,6 +127,8 @@ import { HERD_AWAY_MESSAGES, herdAway } from "@/lib/stackacres/herd-risk";
 import { GUARD_DOG_CAP, GUARD_DOG_GOLD, GUARD_DOG_RANGE } from "@/lib/stackacres/guard-dog";
 import { isHoeableMapTile, isWildMapTile, mapToSoilTile, soilToMapTile } from "@/lib/stackacres/hoeable";
 import { HOMESTEAD_MAP_HEIGHT, HOMESTEAD_MAP_WIDTH } from "@/lib/stackacres/homestead-ground";
+import { listEmpireBuildings, placeEmpireBuilding as placeEmpireBuildingRow } from "./stackacres-empire-building-store";
+import { layoutFingerprint } from "@/lib/stackacres/empire-buildings";
 
 /** `n` bed squares side by side on open yard grass, read off the real map. */
 function yardRow(n: number): { tx: number; ty: number }[] {
@@ -354,6 +356,15 @@ async function funded(
         origin.ty + Math.floor(i / FUNDED_BED_ROW),
       );
     }
+  }
+  // Legacy service tests exercise animal economics, not the new construction
+  // prerequisite. Give their funded farm the same starter coop and yard a
+  // player would build through the UI; dedicated prerequisite tests use a
+  // fresh profile instead.
+  await placeEmpireBuildingRow(profile.id, null, "coop", "homestead", 36, 27, "");
+  for (const [tx, ty] of [[35, 27], [40, 27], [36, 26], [36, 30]] as const) {
+    const buildings = await listEmpireBuildings(profile.id);
+    await placeEmpireBuildingRow(profile.id, null, "fence", "homestead", tx, ty, layoutFingerprint(buildings));
   }
   return { token, id: profile.id };
 }

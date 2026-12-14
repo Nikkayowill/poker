@@ -95,12 +95,8 @@ describe("where a bed may go", () => {
     expect(share).toBeLessThan(0.9);
   });
 
-  it("keeps the hen pen for the hens", () => {
-    const pen = area.zones.find((z) => z.tag === "pen:henhaven");
-    expect(pen).toBeDefined();
-    const mx = Math.floor((pen!.x + pen!.w / 2) / SOIL_TILE);
-    const my = Math.floor((pen!.y + pen!.h / 2) / SOIL_TILE);
-    expect(isHoeableMapTile(mx, my)).toBe(false);
+  it("leaves the old static hen pen out of the map", () => {
+    expect(area.zones.find((z) => z.tag === "pen:henhaven")).toBeUndefined();
   });
 
   it("never lets the edge of the world be dug", () => {

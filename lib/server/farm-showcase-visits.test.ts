@@ -16,6 +16,8 @@ import { __resetStackAcresShowcaseForTest, writeFarmVisibility } from "./stackac
 import { readFarmShowcase, reactToFarmShowcase } from "./farm-showcase-visits";
 import { readShowcaseSettings, setShowcaseVisibility } from "./stackacres-showcase-service";
 import { readStackAcres, stockStackAcres } from "./stackacres-service";
+import { listEmpireBuildings, placeEmpireBuilding } from "./stackacres-empire-building-store";
+import { layoutFingerprint } from "@/lib/stackacres/empire-buildings";
 
 /**
  * Visitor Mode's authorization, and the promise that a visitor cannot change
@@ -46,6 +48,14 @@ async function befriend(a: string, b: string) {
   if (sent.status !== "sent") throw new Error(`expected sent, got ${sent.status}`);
   const accepted = await respondToFriendRequest(b, sent.requestId, "accept");
   if (accepted.status !== "accepted") throw new Error(`expected accepted, got ${accepted.status}`);
+}
+
+async function seedStarterCoop(profileId: string) {
+  await placeEmpireBuilding(profileId, null, "coop", "homestead", 36, 27, "");
+  for (const [tx, ty] of [[35, 27], [40, 27], [36, 26], [36, 30]] as const) {
+    const current = await listEmpireBuildings(profileId);
+    await placeEmpireBuilding(profileId, null, "fence", "homestead", tx, ty, layoutFingerprint(current));
+  }
 }
 
 /** The one refusal every closed door gives. */
@@ -150,6 +160,7 @@ describe("what a visitor is shown", () => {
     await befriend(owner.id, friend.id);
     await setShowcaseVisibility(owner.token, "friends");
     await adjustGold(owner.id, 40_000);
+    await seedStarterCoop(owner.id);
     await stockStackAcres(owner.token, { stock: "hen" }, NOW);
     return { owner, friend };
   }
@@ -221,6 +232,7 @@ describe("a visitor cannot change the farm", () => {
     await befriend(owner.id, friend.id);
     await setShowcaseVisibility(owner.token, "friends");
     await adjustGold(friend.id, 40_000);
+    await seedStarterCoop(friend.id);
 
     const before = await readFarmShowcase(friend.token, owner.id, NOW);
     await stockStackAcres(friend.token, { stock: "hen" }, NOW);

@@ -16,11 +16,39 @@ import numpy as np
 from PIL import Image
 
 import gable_buildings as G
+import fields as F
+import sprites as S
+from pal import Canvas
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
 OUT = os.path.join(ROOT, "public", "stackacres-td", "common")
-# The grocery (G.grocery) belongs to the city, which draws it there, not to the Far Field.
-BUILDINGS = {"barn": G.barn}
+def doghouse():
+    """Small matching pixel doghouse, sized for the two-tile building footprint."""
+    c = Canvas(48, 42)
+    for y in range(16, 37):
+        for x in range(7, 41):
+            c.put(x, y, "wood", 4.5 if (x + y) % 5 else 3.0)
+    for y in range(4, 17):
+        half = 6 + (y - 4) * 18 // 13
+        for x in range(24 - half, 25 + half): c.put(x, y, "barnred", 4.0 if y % 3 else 2.5)
+    for y in range(24, 37):
+        for x in range(18, 31): c.put(x, y, "ink", 0.6)
+    c.rect(16, 22, 17, 2, "wood", 5.5)
+    c.rect(6, 36, 36, 3, "stone", 2.4)
+    return c.outline().image()
+
+
+def greenhouse():
+    """The existing glasshouse art, reduced to a crisp atlas-sized building sprite."""
+    source = Image.open(os.path.join(ROOT, "public", "stackacres", "sprites", "greenhouse.webp")).convert("RGBA")
+    return source.resize((200, 160), Image.Resampling.NEAREST)
+
+
+# The grocery belongs to the city, which draws it there, not to the Far Field.
+# Coop and fence art come from the existing rich farm sprites; the pen reuses the
+# existing weathered field shed, while the greenhouse uses the supplied glasshouse
+# art and the doghouse is a small matching pixel sprite.
+BUILDINGS = {"barn": G.barn, "coop": S.coop, "pen": F.shed_old, "greenhouse": greenhouse, "doghouse": doghouse}
 PAD = 2
 
 
@@ -54,7 +82,8 @@ def shadow(width):
 def main():
     frames = {}
     for name, draw in BUILDINGS.items():
-        art = crop(draw())
+        raw = draw()
+        art = crop(raw[0] if isinstance(raw, tuple) else raw)
         frames[name] = art
         frames[f"{name}-shadow"] = shadow(art.width)
     # One row, padded apart so filtering never bleeds a neighbour in.

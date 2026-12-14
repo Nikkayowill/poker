@@ -76,6 +76,8 @@ async function loadSimulation() {
   const world = await import("@/lib/stackacres/world");
   const soil = await import("@/lib/stackacres/soil");
   const items = await import("@/lib/stackacres/items");
+  const buildings = await import("./stackacres-empire-building-store");
+  const buildingRules = await import("@/lib/stackacres/empire-buildings");
 
   return {
     service,
@@ -91,7 +93,20 @@ async function loadSimulation() {
     world,
     soil,
     items,
+    buildings,
+    buildingRules,
   };
+}
+
+async function seedStarterCoop(
+  sim: Pick<Awaited<ReturnType<typeof loadSimulation>>, "buildings" | "buildingRules">,
+  profileId: string,
+): Promise<void> {
+  await sim.buildings.placeEmpireBuilding(profileId, null, "coop", "homestead", 36, 27, "");
+  for (const [tx, ty] of [[35, 27], [40, 27], [36, 26], [36, 30]] as const) {
+    const current = await sim.buildings.listEmpireBuildings(profileId);
+    await sim.buildings.placeEmpireBuilding(profileId, null, "fence", "homestead", tx, ty, sim.buildingRules.layoutFingerprint(current));
+  }
 }
 
 afterEach(() => {
@@ -179,11 +194,12 @@ async function growPigToReady(
 
 describe("Chrono-DeLorean Mode driving a multi-day StackAcres run", () => {
   it("collapses a hen's full 15-minute grow cycle into a simulated instant, at zero Land Maintenance", async () => {
-    const { service, profileStore, chrono, catalogue } = await loadSimulation();
+    const { service, profileStore, chrono, catalogue, buildings, buildingRules } = await loadSimulation();
 
     const token = randomUUID();
     const profile = await profileStore.ensureProfile(token);
     await profileStore.adjustGold(profile.id, 500_000 - profile.goldBalance);
+    await seedStarterCoop({ buildings, buildingRules }, profile.id);
 
     const ledger: Array<{ step: string; state: string | undefined; upkeepFee: number }> = [];
     const record = (step: string, view: Awaited<ReturnType<typeof service.readStackAcres>>) =>
@@ -264,11 +280,14 @@ describe("Chrono-DeLorean Mode driving a multi-day StackAcres run", () => {
       world,
       soil,
       items,
+      buildings,
+      buildingRules,
     } = await loadSimulation();
 
     const token = randomUUID();
     const profile = await profileStore.ensureProfile(token);
     await profileStore.adjustGold(profile.id, 500_000 - profile.goldBalance);
+    await seedStarterCoop({ buildings, buildingRules }, profile.id);
     await store.adjustStackAcresInventory(profile.id, "straw", 1000);
     // Ray's seed shelf gates planting a crop now -- see the 2026-09-07 seed
     // inventory pass. The two carrot sowings below (unit-count gates for

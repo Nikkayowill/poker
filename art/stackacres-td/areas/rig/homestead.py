@@ -94,10 +94,6 @@ def _yard(a):
     a.add(kit.signpost(), 540, 358, (5, 2), tag="signpost")
     a.add(kit.mailbox(), 458, 302, (4, 2))
     a.add(kit.loose_board(), 704, 284, tag="secret:loose-board")
-    a.add(kit.coop(), 578, 430, (14, 3), tag="pen:henhaven")
-    a.zone("pen:henhaven", 534, 390, 130, 96)
-    a.zone("hen-spots", 552, 438, 100, 40)
-    a.add(kit.trough(), 640, 470, (11, 2))
     for x, y in ((700, 300), (712, 312)):
         a.add(kit.hay_bale(), x, y, (9, 2))
     for x, y in ((402, 284), (414, 292)):
@@ -109,8 +105,7 @@ def _yard(a):
     for i, (x, y) in enumerate(((268, 196), (360, 168), (566, 170), (740, 236))):
         a.add(kit.round_tree(i + 40), x, y, (14, 4), tag=f"tree:homestead-{i + 1}")
     forage = 0
-    for (x, y), b in (((250, 300), True), ((764, 300), True), ((290, 450), True), ((742, 470), True),
-                      ((470, 450), False), ((620, 350), False)):
+    for (x, y), b in (((250, 300), True), ((764, 300), True), ((290, 450), True), ((742, 470), True)):
         if b:
             forage += 1
         a.add(kit.bush(berries=b), x, y, (7, 2), tag=f"forage:homestead-{forage}" if b else None)
@@ -126,15 +121,6 @@ def _lake(a):
             continue
         if kit.hash2(x, 3, 11) < 0.55:
             a.add(kit.reeds(), x, int(lake_line(x)) + 4)
-
-
-def _flowers(a):
-    """Beds either side of the porch steps. The yard itself stays bare: it is the ground the hoe breaks, and a
-    flower painted into it would show under the dug earth."""
-    for i, x in enumerate(range(452, 478, 6)):
-        a.add(farm_extras.flower_clump("red" if i % 2 else "yellow", i), x, 306, ground=True)
-    for i, x in enumerate(range(506, 534, 6)):
-        a.add(farm_extras.flower_clump("pink" if i % 2 else "white", i + 9), x, 306, ground=True)
 
 
 _ROAD = set()
@@ -269,7 +255,6 @@ def build(for_game=False):
     _hill(a)
     _gates(a)
     _treeline(a)
-    _flowers(a)
     _wild(a)
     a.character("ray", 460, 330)
     a.character("pierre", 580, 352)

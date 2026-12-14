@@ -8,12 +8,13 @@ import {
   layoutFingerprint,
   placementProblem,
   type PlacedEmpireBuilding,
+  type EmpireBuildingKind,
 } from "./empire-buildings";
 
-const barnAt = (id: string, tx: number, ty: number): PlacedEmpireBuilding => ({ id, kind: "barn", tx, ty });
+const barnAt = (id: string, tx: number, ty: number): PlacedEmpireBuilding => ({ id, kind: "barn", area: "empire", tx, ty });
 
 /** The first top-left tile, scanning from the map's middle outward, where `kind` fits beside `placed`. */
-function firstFit(kind: "barn", placed: PlacedEmpireBuilding[] = []): { tx: number; ty: number } {
+function firstFit(kind: EmpireBuildingKind, placed: PlacedEmpireBuilding[] = []): { tx: number; ty: number } {
   for (let ty = 0; ty < EMPIRE_MAP.height; ty++) {
     for (let tx = 0; tx < EMPIRE_MAP.width; tx++) {
       if (placementProblem(kind, tx, ty, placed) === null) return { tx, ty };

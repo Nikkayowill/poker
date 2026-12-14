@@ -164,6 +164,8 @@ export interface FarmPredictContext {
   feed: number;
   /** Water left in the watering can. */
   water: number;
+  /** What the can holds when full. Missing reads as the base can. */
+  waterCapacity?: number;
   /** The energy anchor, straight off the component's state. */
   energy: StackAcresEnergyAnchor;
   capacity: Partial<Record<StackAcresStock, number>>;
@@ -513,8 +515,10 @@ export function predictStackAcresAction(
         water: ctx.water - wateredCount,
       };
     }
-    case "draw-water":
-      return ctx.water >= WATER_CAPACITY ? null : { water: WATER_CAPACITY };
+    case "draw-water": {
+      const full = ctx.waterCapacity ?? WATER_CAPACITY;
+      return ctx.water >= full ? null : { water: full };
+    }
     case "clear": {
       const unit = ctx.units.find((u) => u.id === body.unitId);
       if (!unit || unit.muckFee === null) return null;

@@ -130,7 +130,7 @@ import {
 import { besideSquare, facedTile, tileCentre, workSpot, type MapTile } from "@/lib/stackacres-td/work-square";
 import { fenceFrame, fenceKey, type FencePiece } from "@/lib/stackacres/fences";
 import { pathFrame, pathKey, type PathPiece } from "@/lib/stackacres/cobblestone";
-import type { Sprinkler } from "@/lib/stackacres/sprinklers";
+import { SPRINKLER_DEFS, isSprinklerSoilTile, sprinklerKey, type Sprinkler, type SprinklerKind } from "@/lib/stackacres/sprinklers";
 import { FAR_FIELD_MAP_X } from "@/lib/stackacres/far-field-ground";
 import { isWildMapTile, mapToSoilTile, soilToMapTile } from "@/lib/stackacres/hoeable";
 import { cropFieldObstaclePlacements } from "@/lib/stackacres/crop-field-obstacles";
@@ -741,6 +741,11 @@ export class TopdownScene extends Phaser.Scene {
   private preview: Phaser.GameObjects.Graphics | null = null;
   /** The squares a held Use key will work, drawn green until it is let go. */
   private workPreview: Phaser.GameObjects.Container | null = null;
+  /** The sprinkler on the belt, while one is: the beds it would water are shaded round the square he faces. */
+  private sprinklerKind: SprinklerKind | null = null;
+  private sprinklerPreview: Phaser.GameObjects.Container | null = null;
+  /** Which square and kind the shading was drawn for, so it is only redrawn when one changes. */
+  private sprinklerPreviewKey = "";
   /** The belt holds something a better hoe works in a row, so a held Use key charges instead of firing at once. */
   private chargeable = false;
   /** When the Use key went down, while it is being held still. */
@@ -1029,6 +1034,7 @@ export class TopdownScene extends Phaser.Scene {
     else if (this.path.length > 0) this.walk(delta);
     if (this.areaName === "homestead") this.hand.update(time, delta, this.grid, this.reducedMotion);
     if (this.charging !== null) this.updateCharge(time);
+    if (this.sprinklerKind !== null) this.updateSprinklerPreview();
     if (this.useDown && this.isWalking()) this.useSquare(true);
     this.checkNearWater();
     if (this.shake.ms > 0) this.shake.ms = Math.max(0, this.shake.ms - delta);
@@ -3215,8 +3221,17 @@ export class TopdownScene extends Phaser.Scene {
    * A row landing (the shell's better-hoe press): the swing's own puff already went up on the first bed,
    * so each bed after it gets one a beat later, and the hoe's blow gives the ground one small shake.
    */
-  rowImpact(tiles: readonly { tx: number; ty: number }[], kind: "hoe" | "plant"): void {
+  rowImpact(tiles: readonly { tx: number; ty: number }[], kind: "hoe" | "plant" | "water"): void {
     if (!this.booted || !this.bedArea() || tiles.length === 0) return;
+    if (kind === "water") {
+      // One pour over the whole row: the can takes every square it is asked for before it tips, then splashes
+      // them all. The nearest bed goes in last, so it is the one the stream lands on.
+      for (const tile of [...tiles].reverse()) {
+        const corner = this.soilTilePoint(tile.tx, tile.ty);
+        if (corner) this.farmerAction("water", this.mapToCss({ x: corner.x + SOIL_TILE / 2, y: corner.y + SOIL_TILE / 2 }));
+      }
+      return;
+    }
     const strike = kind === "hoe" ? HOE_STRIKE_MS : SWING_STRIKE_MS;
     if (kind === "hoe" && !this.reducedMotion) {
       this.time.delayedCall(strike, () => {
@@ -3394,6 +3409,55 @@ export class TopdownScene extends Phaser.Scene {
   setChargeable(on: boolean): void {
     this.chargeable = on;
     if (!on) this.cancelCharge();
+  }
+
+  /** The belt picked a sprinkler up (its kind) or put it down (null). */
+  setSprinklerPreview(kind: SprinklerKind | null): void {
+    this.sprinklerKind = kind;
+    if (kind === null) this.clearSprinklerPreview();
+  }
+
+  private clearSprinklerPreview(): void {
+    this.sprinklerPreview?.destroy();
+    this.sprinklerPreview = null;
+    this.sprinklerPreviewKey = "";
+  }
+
+  /**
+   * Shades the beds a sprinkler would water, round the square he is facing, so the 3x3 or 5x5 is seen before
+   * it is put down. Still, and faint: it is a hint, not a prompt. Nothing shows over a sprinkler already
+   * standing there (a press picks that one up) or on ground that can't take one.
+   */
+  private updateSprinklerPreview(): void {
+    const kind = this.sprinklerKind;
+    const tile = kind && this.bedArea() && !this.travelling ? this.frontSquare(false).tile : null;
+    const standing = tile ? this.sprinklers.some((sprinkler) => sprinkler.tx === tile.tx && sprinkler.ty === tile.ty) : false;
+    const shown = kind && tile && !standing && isSprinklerSoilTile(tile.tx, tile.ty);
+    const key = shown ? `${kind}:${sprinklerKey(tile.tx, tile.ty)}` : "";
+    if (key === this.sprinklerPreviewKey) return;
+    this.clearSprinklerPreview();
+    if (!shown) return;
+    this.sprinklerPreviewKey = key;
+    const group = this.keep(this.add.container(0, 0).setDepth(-4));
+    const centre = this.soilTilePoint(tile.tx, tile.ty);
+    if (centre) {
+      group.add(
+        this.add
+          .rectangle(centre.x + SOIL_TILE / 2, centre.y + SOIL_TILE / 2, SOIL_TILE, SOIL_TILE, 0x8fd0ff, 0.3)
+          .setStrokeStyle(1, 0xdff2ff, 0.9),
+      );
+    }
+    for (const [dx, dy] of SPRINKLER_DEFS[kind].pattern) {
+      const covered = { tx: tile.tx + dx, ty: tile.ty + dy };
+      const at = isSprinklerSoilTile(covered.tx, covered.ty) ? this.soilTilePoint(covered.tx, covered.ty) : null;
+      if (!at) continue;
+      group.add(
+        this.add
+          .rectangle(at.x + SOIL_TILE / 2, at.y + SOIL_TILE / 2, SOIL_TILE, SOIL_TILE, 0x8fd0ff, 0.16)
+          .setStrokeStyle(1, 0xdff2ff, 0.45),
+      );
+    }
+    this.sprinklerPreview = group;
   }
 
   /** The squares the shell says a held press will work, as soil tiles; empty clears them. */

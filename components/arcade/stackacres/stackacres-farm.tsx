@@ -6,6 +6,7 @@ import { sprinklerKey, type Sprinkler, type SprinklerKind } from "@/lib/stackacr
 import { dogSquares, type GuardDog } from "@/lib/stackacres/guard-dog";
 import { soilToMapTile } from "@/lib/stackacres/hoeable";
 import {
+  Fragment,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -205,7 +206,7 @@ import {
   type BeltTool,
 } from "@/lib/stackacres/toolbelt";
 import type { UseSquare } from "./world-contract";
-import { WATER_CAPACITY } from "@/lib/stackacres/water-can";
+import { WATER_CAPACITY, waterCapacity } from "@/lib/stackacres/water-can";
 import {
   ENERGY_MAX,
   ENERGY_REGEN_CAP,
@@ -272,6 +273,7 @@ import { isUnbuiltCutter } from "@/lib/stackacres/unbuilt";
 import {
   STACKACRES_EQUIPMENT,
   STACKACRES_EQUIPMENT_DEFS,
+  canRowLength,
   hoeRowLength,
   tilesAhead,
   workableRun,
@@ -967,6 +969,8 @@ export function StackAcresFarm() {
   const [pickedCutter, setPickedCutter] = useState<StackAcresCutter | null>(null);
   // The better hoes bought so far (lib/stackacres/hoes.ts).
   const [equipment, setEquipment] = useState<StackAcresEquipment[]>([]);
+  /** What the best can in the shed holds. */
+  const canCapacity = useMemo(() => waterCapacity(equipment), [equipment]);
   const [hand, setHand] = useState<HiredHandView | null>(null);
   const [skills, setSkills] = useState<SkillXp>(NO_SKILL_XP);
   /** The most skill XP any answer has shown, so a level-up is named once and a first load names none. */
@@ -1918,6 +1922,7 @@ export function StackAcresFarm() {
       units,
       feed,
       water,
+      waterCapacity: canCapacity,
       energy,
       capacity,
       seedStock,
@@ -1954,6 +1959,7 @@ export function StackAcresFarm() {
       units,
       feed,
       water,
+      canCapacity,
       energy,
       capacity,
       seedStock,
@@ -2437,7 +2443,12 @@ export function StackAcresFarm() {
         }
         if (body.action === "buy-equipment" && data.boughtEquipment) {
           goldSound();
-          setLastCollect({ text: "A better hoe. It works more beds with each press.", nonce: Date.now() });
+          setLastCollect({
+            text: STACKACRES_EQUIPMENT_DEFS[data.boughtEquipment].tool === "can"
+              ? "A better can. It holds more water. Hold still to pour a whole row."
+              : "A better hoe. It works more beds with each press.",
+            nonce: Date.now(),
+          });
         }
         // A delivered contract sounds and toasts like the other Gold payer
         // does, so the two ways money arrives on this farm feel like the same
@@ -3413,15 +3424,15 @@ export function StackAcresFarm() {
    *  the ring on a well the player dug. */
   const onWorldWellTap = useCallback(
     (at: TapPoint) => {
-      if (water >= WATER_CAPACITY) {
+      if (water >= canCapacity) {
         world.current?.floatAt(at, "Your watering can is already full.", "deny");
         return;
       }
       waterSound();
-      world.current?.floatAt(at, `+${WATER_CAPACITY - water} water`, "gain", "ico-water");
+      world.current?.floatAt(at, `+${canCapacity - water} water`, "gain", "ico-water");
       void act({ action: "draw-water" });
     },
-    [act, water],
+    [act, water, canCapacity],
   );
 
   /**
@@ -3862,25 +3873,31 @@ export function StackAcresFarm() {
   }, [armedLift, fencedSquares, sprinklerAt, pathAt, ownedAcres, soilMapForTiles, water, feed, processing.inventory, gold, nowMs, seed, seedStock, sprinklerKind]);
 
   /**
-   * The row a better hoe (or the seed pouch) would work from the square in front of him: each bed the belt
-   * would till or plant, in a line, up to what the best hoe reaches. Null when there is no better hoe, no
-   * square, or the belt is holding something else. A single bed is a run of one.
+   * The row a better hoe, a better can (or the seed pouch) would work from the square in front of him: each
+   * bed the belt would till, plant or water, in a line, up to what the best one reaches. Null when there is no
+   * better tool, no square, or the belt is holding something else. A single bed is a run of one.
+   *
+   * A hoe or the pouch stops at the first bed it can't work. A can waters the thirsty ones and walks past a
+   * bed that's already wet, so a row with a gap in it still gets poured.
    */
   const rowRunFor = useCallback(
     (tile: { tx: number; ty: number } | null, facing: Facing | undefined) => {
-      const reach = hoeRowLength(equipment);
-      if (reach < 2 || (belt !== "hoe" && belt !== "seeds") || !tile || !facing) return null;
+      if ((belt !== "hoe" && belt !== "seeds" && belt !== "can") || !tile || !facing) return null;
+      const reach = belt === "can" ? canRowLength(equipment) : hoeRowLength(equipment);
+      if (reach < 2) return null;
       const { targetFor, beltContext } = beltView();
-      const want = belt === "hoe" ? "till" : "plant";
-      let seedsLeft = beltContext.seedsHeld;
-      const run = workableRun(tilesAhead(tile, facing, reach), (next) => {
-        if (want === "plant" && seedsLeft < 1) return false;
+      const want = belt === "hoe" ? "till" : belt === "can" ? "water" : "plant";
+      let left = belt === "can" ? beltContext.water : beltContext.seedsHeld;
+      const works = (next: { tx: number; ty: number }): boolean => {
+        if (want !== "till" && left < 1) return false;
         const slot = soilSlotForTile(soilMapForTiles, next.tx, next.ty);
         const on = slot === null ? null : liveUnits.find((candidate) => candidate.soilSlot === slot) ?? null;
         if (resolveBeltAction(belt, targetFor(next, on), beltContext).kind !== want) return false;
-        seedsLeft -= 1;
+        left -= 1;
         return true;
-      });
+      };
+      const ahead = tilesAhead(tile, facing, reach);
+      const run = want === "water" ? ahead.filter(works) : workableRun(ahead, works);
       return { want, run } as const;
     },
     [equipment, belt, beltView, soilMapForTiles, liveUnits],
@@ -3903,14 +3920,27 @@ export function StackAcresFarm() {
       const unit = square.unitId ? liveUnits.find((candidate) => candidate.id === square.unitId) ?? null : null;
       const { targetFor, beltContext } = beltView();
       const action = resolveBeltAction(belt, targetFor(square.tile, unit), beltContext);
-      // Held and let go over a row a better hoe reaches, the whole row is worked; a plain press is one bed.
+      // Held and let go over a row a better hoe or can reaches, the whole row is worked; a plain press is one bed.
       const found = square.row ? rowRunFor(square.tile, square.facing) : null;
-      if (found && found.run.length > 1) {
+      if (found && found.run.length > (found.want === "water" ? 0 : 1)) {
         const { want, run } = found;
         if (armedLift) setArmedLift(null);
+        tapAnchor.current = square.at;
+        if (want === "water") {
+          const ids = run.flatMap((next) => {
+            const slot = soilSlotForTile(soilMapForTiles, next.tx, next.ty);
+            const on = slot === null ? null : liveUnits.find((candidate) => candidate.soilSlot === slot) ?? null;
+            return on ? [on.id] : [];
+          });
+          const body = actionForUnits("water", ids);
+          if (body) {
+            world.current?.rowImpact(run, "water");
+            void act(body);
+          }
+          return;
+        }
         world.current?.farmerAction(want === "till" ? "hoe" : "plant", square.at);
         world.current?.rowImpact(run, want === "till" ? "hoe" : "plant");
-        tapAnchor.current = square.at;
         if (want === "till") {
           window.setTimeout(hoeSound, HOE_STRIKE_MS);
           onPlaceSoilRow(run);
@@ -4510,7 +4540,7 @@ export function StackAcresFarm() {
       >
         <StackAcresPixelIcon name="water" />
         <strong>{water}</strong>
-        <span className="sa-sr">of {WATER_CAPACITY} water in your can</span>
+        <span className="sa-sr">of {canCapacity} water in your can</span>
       </span>
       {/* "Who can visit my farm", and what the visitors thought. Same
           standing-badge posture as the pills above it: a setting worth a
@@ -4693,8 +4723,9 @@ export function StackAcresFarm() {
               sprinklers={sprinklers}
               paths={paths}
               onUseCharge={onUseCharge}
-              hoeChargeable={hoeRowLength(equipment) > 1 && (belt === "hoe" || belt === "seeds")}
+              hoeChargeable={(hoeRowLength(equipment) > 1 && (belt === "hoe" || belt === "seeds")) || (canRowLength(equipment) > 1 && belt === "can")}
               workPreview={workPreview}
+              sprinklerPreview={belt === "sprinkler" ? sprinklerKind : null}
               guardDogs={guardDogs}
               empireBuildings={build.shown}
               buildMode={build.buildMode || arrange.buildMode || herdPlace.buildMode || greenhousePlace.buildMode}
@@ -5416,17 +5447,19 @@ export function StackAcresFarm() {
                   </>
                   )}
 
-                  {/* Better hoes. Bought once each; the Wide Hoe needs the Steel Hoe first. */}
-                  <StoreShelf icon="ico-hoe">Hoes</StoreShelf>
+                  {/* Better hoes and cans. Bought once each; the second of each needs the first. */}
+                  {(["hoe", "can"] as const).map((tool) => (
+                  <Fragment key={tool}>
+                  <StoreShelf icon={tool === "hoe" ? "ico-hoe" : "ico-watering-can"}>{tool === "hoe" ? "Hoes" : "Watering cans"}</StoreShelf>
                   <div className="sa-stock-cards">
-                    {STACKACRES_EQUIPMENT.map((kind) => {
+                    {STACKACRES_EQUIPMENT.filter((kind) => STACKACRES_EQUIPMENT_DEFS[kind].tool === tool).map((kind) => {
                       const def = STACKACRES_EQUIPMENT_DEFS[kind];
                       const owned = equipment.includes(kind);
                       const locked = def.needs !== null && !equipment.includes(def.needs);
                       const enoughGold = (profile?.unlimitedGold ?? false) || (profile?.goldBalance ?? 0) >= def.gold;
                       return (
                         <div className="sa-stock-card" key={kind} data-testid={`sa-buy-${kind}`}>
-                          <StackAcresPixelIcon name="hoe" />
+                          <StackAcresPixelIcon name={tool === "hoe" ? "hoe" : "water"} />
                           <h3>{def.label}</h3>
                           <p className="sa-stock-terms">{def.blurb}</p>
                           {owned ? (
@@ -5455,6 +5488,8 @@ export function StackAcresFarm() {
                       );
                     })}
                   </div>
+                  </Fragment>
+                  ))}
                 </>
               )}
             </div>

@@ -1,6 +1,6 @@
 import type { FencePiece } from "@/lib/stackacres/fences";
 import type { PathPiece } from "@/lib/stackacres/cobblestone";
-import type { Sprinkler } from "@/lib/stackacres/sprinklers";
+import type { Sprinkler, SprinklerKind } from "@/lib/stackacres/sprinklers";
 import type { GuardDog } from "@/lib/stackacres/guard-dog";
 import type { GreenhouseSite } from "@/lib/stackacres/greenhouse-site";
 import type { EmpireBuildingKind, PlacedEmpireBuilding, Tile } from "@/lib/stackacres/empire-buildings";
@@ -207,7 +207,7 @@ export interface StackAcresWorldApi {
   /** The farmer acts out a water, harvest, hoe or planting drop where he stands. */
   farmerAction: (action: FarmerAction, impact?: TapPoint) => void;
   /** A better hoe's row landing: dust ripples down the beds after the first, and a hoe gives the ground a small shake. */
-  rowImpact: (tiles: readonly { tx: number; ty: number }[], kind: "hoe" | "plant") => void;
+  rowImpact: (tiles: readonly { tx: number; ty: number }[], kind: "hoe" | "plant" | "water") => void;
   /** Plays the opening a new farm gets once (lib/stackacres/opening.ts). `onStaged` fires when the first
    *  frame is set, `onLine` carries Ray's words (null clears them) and `onDone` fires when the player has
    *  the farmer back, whether it played out or was skipped. */
@@ -419,6 +419,8 @@ export interface StackAcresWorldProps {
   hoeChargeable: boolean;
   /** The beds a held press will work, drawn green until it is let go. */
   workPreview: readonly { tx: number; ty: number }[];
+  /** The sprinkler on the belt, or null: the beds it would water are shaded round the square he faces. */
+  sprinklerPreview: SprinklerKind | null;
   /** A finger landed on this district's fenced ground, on nothing in
    *  particular -- an offer to seed something there. `world` is the same
    *  point in world units, alongside the CSS-pixel `at` -- see

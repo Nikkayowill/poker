@@ -325,6 +325,11 @@ describe("predictStackAcresAction: feed/water/clear", () => {
     expect(predictStackAcresAction({ action: "draw-water" }, ctx({ water: WATER_CAPACITY }))).toBeNull();
   });
 
+  it("fills a bigger can to its own brim", () => {
+    expect(predictStackAcresAction({ action: "draw-water" }, ctx({ water: WATER_CAPACITY, waterCapacity: 70 }))?.water).toBe(70);
+    expect(predictStackAcresAction({ action: "draw-water" }, ctx({ water: 70, waterCapacity: 70 }))).toBeNull();
+  });
+
   it("feeds a pen's hungry animals soonest-hungry first, one serving each", () => {
     const early = unit({ id: "h1", stock: "hen", state: "hungry", hungryAt: new Date(NOW.getTime() - 10 * 60_000).toISOString() });
     const late = unit({ id: "h2", stock: "hen", state: "hungry", hungryAt: new Date(NOW.getTime() - 60_000).toISOString() });

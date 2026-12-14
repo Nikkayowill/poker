@@ -61,3 +61,79 @@ def drop_bare_blocks(props, frames, sheet, width, height, tile, ring=3):
         dropped += len(prop["blocks"]) - len(kept)
         prop["blocks"] = kept
     return dropped
+
+
+# A tile this far (px) from every pixel of its own prop's picture is an invisible wall, not a footprint.
+FAR_FROM_ART = 8
+
+# Bare ground blocked by the map itself (not by a prop), judged by the base art on it: boxes are
+# (first tx, first ty, last tx, last ty), and a tile needs MIN_GROUND_ART opaque pixels of art to stay blocked.
+# The City's row house is boxed one tile wider than it is drawn on the left, right and top.
+GROUND_TRIMS = {"city": [(21, 32, 36, 36)]}
+MIN_GROUND_ART = 48
+
+
+def own_art_distance(prop, tx, ty, frames, sheet, tile):
+    """Px from tile (tx, ty) to the nearest opaque pixel of this prop's own base picture; None when it has none."""
+    f = frames[prop["frame"]]["frame"]
+    scale = prop.get("scale", 1)
+    picture = sheet.crop((f["x"], f["y"], f["x"] + f["w"], f["y"] + f["h"]))
+    size = (max(1, round(f["w"] * scale)), max(1, round(f["h"] * scale)))
+    if picture.size != size:
+        picture = picture.resize(size, Image.NEAREST)
+    ys, xs = np.nonzero(np.array(picture.getchannel("A")) > ALPHA_SOLID)
+    if len(xs) == 0:
+        return None
+    xs = xs + prop["x"] - prop["ax"]
+    ys = ys + prop["y"] - prop["ay"]
+    dx = np.maximum(np.maximum(tx * tile - xs, xs - (tx * tile + tile - 1)), 0)
+    dy = np.maximum(np.maximum(ty * tile - ys, ys - (ty * tile + tile - 1)), 0)
+    return float(np.hypot(dx, dy).min())
+
+
+def drop_far_blocks(props, frames, sheet, width, height, tile, ring=3):
+    """Removes, in place, blocked tiles that sit FAR_FROM_ART or more from every pixel of the prop that blocks them,
+    even when a neighbouring prop's art happens to cover the tile (drop_bare_blocks counts any prop's art).
+    Buildings and the outer `ring` are left alone, as in drop_bare_blocks. Returns how many went."""
+    dropped = 0
+    for prop in props:
+        if is_walled_building(prop) or prop.get("atlas") or prop["frame"] not in frames:
+            continue
+        kept = []
+        for tx, ty in prop["blocks"]:
+            if min(tx, ty, width - 1 - tx, height - 1 - ty) < ring:
+                kept.append([tx, ty])
+                continue
+            far = own_art_distance(prop, tx, ty, frames, sheet, tile)
+            if far is None or far < FAR_FROM_ART:
+                kept.append([tx, ty])
+        dropped += len(prop["blocks"]) - len(kept)
+        prop["blocks"] = kept
+    return dropped
+
+
+def trim_trunks(props, tile):
+    """Cuts every choppable tree's footprint (tag `tree:`) down to the one tile its trunk stands on, so the farmer
+    walks right up to the trunk to swing. The tile is the one holding the tree's base point. Returns how many went."""
+    dropped = 0
+    for prop in props:
+        if not (prop.get("tag") or "").startswith("tree:") or len(prop["blocks"]) <= 1:
+            continue
+        trunk = [prop["x"] // tile, (prop["y"] - 1) // tile]
+        if trunk not in prop["blocks"]:
+            trunk = min(prop["blocks"], key=lambda b: abs(b[0] - trunk[0]) + abs(b[1] - trunk[1]))
+        dropped += len(prop["blocks"]) - 1
+        prop["blocks"] = [trunk]
+    return dropped
+
+
+def drop_bare_ground(area_name, blocked, props, frames, sheet, width, height, tile):
+    """Drops, from the map's own blocked list, the tiles inside GROUND_TRIMS[area_name] with under MIN_GROUND_ART pixels
+    of art on them. `blocked` is a list of [tx, ty]; returns the new list."""
+    boxes = GROUND_TRIMS.get(area_name)
+    if not boxes:
+        return blocked
+    counts = art_per_tile(props, frames, sheet, width, height, tile)
+    def bare(tx, ty):
+        return any(x0 <= tx <= x1 and y0 <= ty <= y1 for x0, y0, x1, y1 in boxes) and counts[ty][tx] < MIN_GROUND_ART
+    return [[tx, ty] for tx, ty in blocked if not bare(tx, ty)]

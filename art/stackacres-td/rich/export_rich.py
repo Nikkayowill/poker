@@ -410,6 +410,8 @@ def export_area(module, out_root):
         json.dump(atlas_json, fh, separators=(",", ":"))
     # A block with nothing drawn on it is an invisible wall: drop those (areas/rig/blocks.py).
     blocks.drop_bare_blocks(entries, atlas_json["frames"], sheet, area.w, area.h, T)
+    blocks.drop_far_blocks(entries, atlas_json["frames"], sheet, area.w, area.h, T)
+    blocks.trim_trunks(entries, T)
 
     spawn = area.spawn or (area.w * T // 2, area.h * T // 2)
     data = {
@@ -427,6 +429,7 @@ def export_area(module, out_root):
         "ambient": {**ambient_tiles(area, ground, entries), "canopies": canopies},
         "water": water[1] if water else None,
     }
+    data["blocked"] = blocks.drop_bare_ground(area.name, data["blocked"], entries, atlas_json["frames"], sheet, area.w, area.h, T)
     with open(os.path.join(out, "area.json"), "w") as fh:
         json.dump(data, fh, separators=(",", ":"))
     if area.name == "homestead":

@@ -251,6 +251,62 @@ export function steer(grid: Grid, from: Point, dir: Point, distance: number): Po
   return at;
 }
 
+/** The box of tiles a prop blocks, in world px (x1 and y1 are the far edges). */
+export interface Footprint {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+}
+
+/** How near his feet must be to a tree or rock's footprint to swing at it: one tile. */
+export const FOOTPRINT_REACH = 16;
+
+/** The box round a prop's blocked tiles, or null for a prop that blocks nothing. */
+export function footprintOf(tile: number, blocks: readonly (readonly [number, number])[]): Footprint | null {
+  if (blocks.length === 0) return null;
+  return {
+    x0: Math.min(...blocks.map(([tx]) => tx)) * tile,
+    y0: Math.min(...blocks.map(([, ty]) => ty)) * tile,
+    x1: (Math.max(...blocks.map(([tx]) => tx)) + 1) * tile,
+    y1: (Math.max(...blocks.map(([, ty]) => ty)) + 1) * tile,
+  };
+}
+
+/** Straight-line px from `p` to the nearest edge of the footprint; 0 inside it. */
+export function distanceToFootprint(p: Point, f: Footprint): number {
+  return Math.hypot(Math.max(f.x0 - p.x, 0, p.x - f.x1), Math.max(f.y0 - p.y, 0, p.y - f.y1));
+}
+
+/**
+ * Where to stand to work a tree or rock: just outside its blocked footprint, on whichever of the
+ * four sides is open and nearest wherever he already is (`from`). `approachSpot` sizes the gap from
+ * the whole picture, canopy included, which parked him two or three tiles from the trunk.
+ */
+export function approachFootprint(grid: Grid, from: Point, at: Point, f: Footprint): { anchor: Point; face: Point } {
+  const gapX = FOOT.halfWidth + 1;
+  const gapY = FOOT.halfHeight + 1;
+  const alongY = Math.min(Math.max(at.y, f.y0 + FOOT.halfHeight), f.y1 - FOOT.halfHeight);
+  const candidates: Point[] = [
+    { x: at.x, y: f.y1 + gapY },
+    { x: at.x, y: f.y0 - gapY },
+    { x: f.x0 - gapX, y: alongY },
+    { x: f.x1 + gapX, y: alongY },
+  ];
+  const open = candidates.filter((p) => footClear(grid, p));
+  const pool = open.length ? open : candidates;
+  let anchor = pool[0];
+  let nearest = Infinity;
+  for (const p of pool) {
+    const d = Math.hypot(p.x - from.x, p.y - from.y);
+    if (d < nearest) {
+      nearest = d;
+      anchor = p;
+    }
+  }
+  return { anchor, face: at };
+}
+
 /**
  * Where to stand to work a prop at `at` (a tree, a stone, a signpost): one of its four sides, picked
  * as whichever is open ground and nearest wherever he already is (`from`), so he approaches -- and so

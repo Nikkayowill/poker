@@ -1,5 +1,5 @@
 import Phaser from "phaser";
-import { advance, approachSpot, findPath, footClear, steer, tileKey, type Grid, type Point } from "@/lib/stackacres-td/movement";
+import { FOOTPRINT_REACH, advance, approachFootprint, approachSpot, distanceToFootprint, findPath, footClear, footprintOf, steer, tileKey, type Footprint, type Grid, type Point } from "@/lib/stackacres-td/movement";
 import {
   clampCentre,
   clampZoom,
@@ -616,7 +616,8 @@ export interface TopdownCallbacks {
 type Target =
   | { kind: "unit"; id: string; anchor: Point; face: Point }
   | { kind: "npc"; name: string; anchor: Point; face: Point }
-  | { kind: "tag"; tag: string; anchor: Point; face: Point | null }
+  /** `reach` is a tree or rock's blocked footprint: he swings only from within a tile of it. */
+  | { kind: "tag"; tag: string; anchor: Point; face: Point | null; reach?: Footprint }
   | { kind: "field"; anchor: Point; face: Point; world: WorldPoint }
   | { kind: "nothing" };
 
@@ -2464,7 +2465,7 @@ export class TopdownScene extends Phaser.Scene {
           ? { x: target.anchor.x, y: target.anchor.y + SOIL_TILE * 2 + 2 }
           : target.anchor;
     this.pending = target.kind === "nothing" ? null : target;
-    if (this.pending && target.kind !== "nothing" && Math.hypot(target.anchor.x - from.x, target.anchor.y - from.y) <= REACH) {
+    if (this.pending && target.kind !== "nothing" && this.inReach(target, from)) {
       this.path = [];
       this.arrive();
       return;
@@ -2588,6 +2589,25 @@ export class TopdownScene extends Phaser.Scene {
     );
   }
 
+  /**
+   * Where to stand to work a prop. A tree, rock or land obstacle is walked up to by its blocked
+   * footprint, so he stands at its foot and not a canopy's width away; anything else keeps the
+   * picture-sized spot.
+   */
+  private propApproach(spec: PropSpec): { anchor: Point; face: Point; reach?: Footprint } {
+    const at = { x: spec.x, y: spec.y };
+    const swung = spec.tag !== undefined && /^(tree|stone|land):/.test(spec.tag);
+    const footprint = swung ? footprintOf(this.grid.tile, spec.blocks) : null;
+    if (footprint) return { ...approachFootprint(this.grid, this.pos, at, footprint), reach: footprint };
+    return approachSpot(this.grid, this.pos, at, spec.w, spec.h);
+  }
+
+  /** Close enough to work `target`: within a tile of a tree or rock's foot, else within `REACH` of its spot. */
+  private inReach(target: Exclude<Target, { kind: "nothing" }>, from: Point): boolean {
+    if (target.kind === "tag" && target.reach) return distanceToFootprint(from, target.reach) <= FOOTPRINT_REACH;
+    return Math.hypot(target.anchor.x - from.x, target.anchor.y - from.y) <= REACH;
+  }
+
   private targetAt(map: Point): Target {
     // Crops are small, so a finger gets a few pixels of grace around each one.
     const hitImage = (image: Phaser.GameObjects.Image, pad: number) =>
@@ -2622,8 +2642,8 @@ export class TopdownScene extends Phaser.Scene {
       .sort((a, b) => a.distance - b.distance)[0];
     if (landTarget) {
       const { spec } = landTarget;
-      const { anchor, face } = approachSpot(this.grid, this.pos, { x: spec.x, y: spec.y }, spec.w, spec.h);
-      return { kind: "tag", tag: spec.tag!, anchor, face };
+      const { anchor, face, reach } = this.propApproach(spec);
+      return { kind: "tag", tag: spec.tag!, anchor, face, reach };
     }
     // A felled tree or mined boulder leaves nothing to see, but a tap at its foot still gets the "still growing back" answer.
     const emptySpot = this.propImages
@@ -2633,8 +2653,8 @@ export class TopdownScene extends Phaser.Scene {
       .sort((a, b) => a.distance - b.distance)[0];
     if (emptySpot) {
       const { spec } = emptySpot;
-      const { anchor, face } = approachSpot(this.grid, this.pos, { x: spec.x, y: spec.y }, spec.w, spec.h);
-      return { kind: "tag", tag: spec.tag!, anchor, face };
+      const { anchor, face, reach } = this.propApproach(spec);
+      return { kind: "tag", tag: spec.tag!, anchor, face, reach };
     }
     for (const { spec, image } of this.propImages) {
       if (!spec.tag || !image.visible) continue;
@@ -2657,8 +2677,8 @@ export class TopdownScene extends Phaser.Scene {
       }
       // Whichever side of it he is already nearest -- not always the south side -- so he isn't
       // walked round to the same spot and turned to face away from the camera every time.
-      const { anchor, face } = approachSpot(this.grid, this.pos, { x: spec.x, y: spec.y }, spec.w, spec.h);
-      consider({ kind: "tag", tag: spec.tag, anchor, face }, spec.y);
+      const { anchor, face, reach } = this.propApproach(spec);
+      consider({ kind: "tag", tag: spec.tag, anchor, face, reach }, spec.y);
     }
     if (best) return (best as { target: Target }).target;
     const dock = this.propImages.find(({ spec }) => spec.tag === "dock");
@@ -2704,12 +2724,11 @@ export class TopdownScene extends Phaser.Scene {
     }
     this.stand();
     if (!target || target.kind === "nothing") return;
-    const distance = Math.hypot(target.anchor.x - this.pos.x, target.anchor.y - this.pos.y);
     // Do not let a failed or incomplete path turn into a remote interaction.
-    // `approachSpot` already chooses a reachable standing point for props, so
+    // `propApproach` already chooses a reachable standing point for props, so
     // the action should only fire inside the same reach window used by the
     // early-arrival fast path and by nearby-unit targeting.
-    if (distance > REACH) {
+    if (!this.inReach(target, this.pos)) {
       this.floatAt(this.mapToCss(target.anchor), "Can't reach that from here", "deny");
       this.emote("farmer", "sweat");
       return;

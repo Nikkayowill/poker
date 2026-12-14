@@ -73,6 +73,7 @@ import {
   STACKACRES_LIVESTOCK,
   STACKACRES_SEED_BAGS_PER_PURCHASE,
   cropPurpose,
+  isStackAcresCrop,
   isLivestock,
   isMarketLivestock,
   type SeedStock,
@@ -169,6 +170,7 @@ import { StackAcresMusicToggle } from "./stackacres-music-toggle";
 import { StackAcresPlayScreen } from "./stackacres-play-screen";
 import { STOCK_ICON } from "./stock-icon";
 import { StackAcresSleepDialogue } from "./stackacres-sleep-dialogue";
+import { StackAcresDaySummary, type StackAcresDaySummaryData } from "./stackacres-day-summary";
 import { StackAcresFriendshipDialogue } from "./stackacres-friendship-dialogue";
 import { StackAcresSectorModal } from "./stackacres-sector-modal";
 import { StackAcresOpening } from "./stackacres-opening";
@@ -449,6 +451,7 @@ interface StackAcresResponse {
   /** The energy anchor (lib/stackacres/energy.ts). Absent from a response
    *  older than Chapter 1. */
   energy?: StackAcresEnergyAnchor;
+  rainy?: boolean;
   /** The farm clock (lib/stackacres/clock.ts): this farm's offset and the
    *  server's own now for the read. */
   clock?: { offsetMs: number; serverNowMs: number; fresh?: boolean };
@@ -463,6 +466,8 @@ interface StackAcresResponse {
   groceryPaid?: number;
   /** Only on a settled `grocery-collect`: the part of the till that went to the Market's loan. */
   groceryToLoan?: number;
+  /** Only on a settled `settle-supply-bus`: the Gold the truck paid. */
+  busSettled?: { settled: number; gold: number };
   /** Only on a settled `ship-livestock`: what each animal fetched at the sale barn. */
   shipped?: StackAcresShipment;
   capacity: Partial<Record<StackAcresStock, number>>;
@@ -913,6 +918,7 @@ export function StackAcresFarm() {
     level: ENERGY_START,
     updatedAt: new Date().toISOString(),
   }));
+  const [rainy, setRainy] = useState(false);
   /**
    * The farm clock (lib/stackacres/clock.ts): this farm's offset, and how far
    * the server's clock is ahead of this device's. A ref, because the map reads
@@ -947,6 +953,9 @@ export function StackAcresFarm() {
   }, [gameHourNow, gameDayNow, growDayNow]);
   /** The bed's "Go to sleep?" card, where the bed was tapped, or null. */
   const [sleepDialog, setSleepDialog] = useState<TapPoint | null>(null);
+  const [daySummary, setDaySummary] = useState<StackAcresDaySummaryData | null>(null);
+  const daySummaryRef = useRef<StackAcresDaySummaryData>({ watered: 0, ready: 0, truckGold: 0, groceryGold: 0, wages: 0 });
+  const daySummaryOpen = useRef(false);
   /** The map's own box, so a drag tool can be kept inside it. */
   const fieldRef = useRef<HTMLDivElement>(null);
   const [capacity, setCapacity] = useState<Partial<Record<StackAcresStock, number>>>({});
@@ -1868,6 +1877,7 @@ export function StackAcresFarm() {
       setSkills(merged);
     }
     if (data.grocery !== undefined) setGrocery(data.grocery);
+    if (typeof data.rainy === "boolean") setRainy(data.rainy);
     // Fresh arrays on every answer; keeping the old one when nothing moved
     // saves the map a redraw.
     if (data.woodNodes) {
@@ -2329,9 +2339,24 @@ export function StackAcresFarm() {
         // This action's own claims are the one thing this answer is the truth
         // for, so they do not shield it.
         const levelUps = data.skills && skillXpSeen.current ? levelUpsBetween(skillXpSeen.current, data.skills) : [];
+        const confirmedBefore = confirmedFarm.current.units ?? [];
         applyResponse(data, ownClaims);
         cacheStackAcresView(data);
         noteTutorialAction.current(body.action);
+        if (body.action === "water") {
+          const beforeById = new Map(confirmedBefore.map((unit) => [unit.id, unit]));
+          const actuallyWatered = (data.units ?? []).filter(
+            (unit) => isStackAcresCrop(unit.stock) && !beforeById.get(unit.id)?.isWatered && unit.isWatered,
+          );
+          daySummaryRef.current.watered += new Set(actuallyWatered.map((unit) => unit.id)).size;
+        }
+        if (body.action === "grocery-collect" && data.groceryPaid) {
+          daySummaryRef.current.groceryGold += data.groceryPaid;
+        }
+        if (body.action === "settle-supply-bus" && data.busSettled) {
+          daySummaryRef.current.truckGold += data.busSettled.gold;
+        }
+        if (daySummaryOpen.current) setDaySummary({ ...daySummaryRef.current });
         // What a tap on the just-made crop will match its provisional id
         // against, recorded before React has committed the list above.
         if (createGate && data.units) unitsFromLastCreate.current = data.units;
@@ -2399,6 +2424,8 @@ export function StackAcresFarm() {
         }
         if (body.action === "hand-chores" && data.handChores) {
           const chores = data.handChores;
+          daySummaryRef.current.watered += chores.watered.length;
+          daySummaryRef.current.wages += chores.wagePaid;
           if (chores.quit) setLastCollect({ text: HIRED_HAND_QUIT, nonce: Date.now() });
           else if (chores.wagePaid > 0) {
             setLastCollect({ text: `Paid ${HIRED_HAND_NAME} ${chores.wagePaid} Gold for the day`, nonce: Date.now() });
@@ -2840,7 +2867,7 @@ export function StackAcresFarm() {
   /**
    * Sleep: the clock jumps to 6 AM here while the view is dark, then the
    * server is asked. A refusal puts the old offset back, and `act` shows why.
-   * No toast on success: waking up to morning light is the answer.
+   * The confirmed response also opens the nightly accounting screen.
    */
   const onSleep = useCallback(() => {
     setSleepDialog(null);
@@ -2861,6 +2888,10 @@ export function StackAcresFarm() {
           setGrowDay(growDayNow());
           // Another device may have slept already; read the farm's real clock.
           window.setTimeout(() => void refresh(), 0);
+        } else {
+          daySummaryRef.current.ready = unitsRef.current.filter((unit) => unit.state === "ready").length;
+          daySummaryOpen.current = true;
+          setDaySummary({ ...daySummaryRef.current });
         }
       } finally {
         sleepingFrom.current = null;
@@ -3046,6 +3077,7 @@ export function StackAcresFarm() {
   const [onEmpireMap, setOnEmpireMap] = useState(false);
   /** The same for the grocery, whose Arrange key and desk are only there. */
   const [onGroceryMap, setOnGroceryMap] = useState(false);
+  const [inside, setInside] = useState(false);
   /** The farmer is out on the Homestead itself (not a room, the City or the Far Field): where the herd is set down. */
   const [onHomesteadMap, setOnHomesteadMap] = useState(true);
   const onPlaceEntered = useCallback((name: string) => {
@@ -3053,6 +3085,7 @@ export function StackAcresFarm() {
     setOnHomesteadMap(name === "The Homestead");
     setOnEmpireMap(name === "The Far Field");
     setOnGroceryMap(name === "The Grocery");
+    setInside(name === "Barn" || name === "Workshop" || name === "Your House" || name === "The Grocery");
     if (name !== "The Grocery") setDesk(null);
   }, []);
   useEffect(() => {
@@ -4638,6 +4671,8 @@ export function StackAcresFarm() {
         </div>
       )}
 
+      {rainy && !inside && <div className="sa-rain" aria-label="Rainy day" role="status"><span>Rainy day · outdoor crops are watered</span></div>}
+
       <div className="sa-main">
         {/* The world. Everything after it inside .sa-field is chrome pinned
             over the canvas; the canvas itself is the only thing that moves
@@ -4699,6 +4734,7 @@ export function StackAcresFarm() {
               onSupplyBusTap={onWorldSupplyBusTap}
               marketForSale={grocery !== null && !grocery.owned}
               shelvesBare={supplyBus?.bareShelves ?? false}
+              millRunning={millMachine?.status === "working" && millMachine.readyAt !== null}
               onSignpostTap={onWorldSignpostTap}
               onWorkshopTap={onWorldWorkshopTap}
               onWellTap={onWorldWellTap}
@@ -4824,6 +4860,17 @@ export function StackAcresFarm() {
           {/* The bed's "Go to sleep?" card, pinned where the bed was tapped. */}
           {sleepDialog && (
             <StackAcresSleepDialogue at={sleepDialog} onSleep={onSleep} onClose={() => setSleepDialog(null)} />
+          )}
+
+          {daySummary && (
+            <StackAcresDaySummary
+              data={daySummary}
+              onClose={() => {
+                daySummaryOpen.current = false;
+                setDaySummary(null);
+                daySummaryRef.current = { watered: 0, ready: 0, truckGold: 0, groceryGold: 0, wages: 0 };
+              }}
+            />
           )}
 
           {/* NPC friendship's gift dialogue, same screen-anchored treatment

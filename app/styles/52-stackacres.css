@@ -2135,6 +2135,84 @@
   animation: sa-splash-ring 520ms cubic-bezier(.16, .84, .32, 1) forwards;
 }
 
+/* Nightly accounting: one calm, readable answer to "what did today do?" */
+.sa-day-summary-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(19, 29, 48, .58);
+}
+
+/* A restrained world-state cue: the map remains readable while the diagonal
+   stripes make a rainy morning unmistakable on a phone. */
+.sa-rain {
+  position: fixed;
+  z-index: 30;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  background: repeating-linear-gradient(112deg, transparent 0 22px, rgb(173 211 229 / .2) 23px 24px, transparent 25px 42px);
+  animation: sa-rain-drift 900ms linear infinite;
+}
+.sa-rain span {
+  position: absolute;
+  top: 74px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 5px 10px;
+  border: 1px solid rgb(255 255 255 / .35);
+  border-radius: 999px;
+  background: rgb(29 65 91 / .72);
+  color: #eefaff;
+  font-size: 12px;
+  font-weight: 800;
+}
+@keyframes sa-rain-drift { to { background-position: 0 42px; } }
+
+.sa-day-summary {
+  width: min(100%, 430px);
+  padding: 26px;
+  border: 2px solid var(--sa-ink);
+  border-radius: 16px;
+  background: #fff9e9;
+  color: var(--sa-ink);
+  box-shadow: 0 18px 50px rgba(21, 28, 44, .35);
+}
+
+.sa-day-summary-kicker {
+  margin: 0 0 4px;
+  color: #6b789c;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+
+.sa-day-summary h2 { margin: 0; font-size: 28px; }
+.sa-day-summary-subtitle { margin: 5px 0 20px; color: var(--sa-ink-soft); }
+.sa-day-summary-lines { display: grid; gap: 10px; }
+.sa-day-summary-line { display: flex; justify-content: space-between; gap: 18px; }
+.sa-day-summary-line span { color: var(--sa-ink-soft); }
+.sa-day-summary-line strong { font-variant-numeric: tabular-nums; }
+.sa-day-summary .is-positive { color: #26743a; }
+.sa-day-summary .is-negative { color: #a14d35; }
+
+.sa-day-summary-net {
+  display: flex;
+  justify-content: space-between;
+  margin: 20px 0;
+  padding-top: 14px;
+  border-top: 1px solid rgba(44, 55, 82, .2);
+  font-size: 18px;
+  font-weight: 800;
+}
+
+.sa-day-summary-net strong { font-size: 24px; font-variant-numeric: tabular-nums; }
+.sa-day-summary .sa-cta { width: 100%; }
+
 /* The one part of the popup that scrolls. Seeds is Ray's whole crop
    catalogue and will always run past one screen; every other shelf is
    short enough to just fit, so this rule does not need to know which shelf

@@ -97,6 +97,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
     rodHeld,
     marketForSale,
     shelvesBare,
+    millRunning,
     handHired,
     greenhouse,
     greenhouseGhost,
@@ -538,6 +539,9 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
   useEffect(() => {
     sceneRef.current?.setShelvesBare(shelvesBare);
   }, [shelvesBare]);
+  useEffect(() => {
+    sceneRef.current?.setMillRunning(millRunning);
+  }, [millRunning]);
   useEffect(() => {
     sceneRef.current?.setHandHired(handHired);
   }, [handHired]);

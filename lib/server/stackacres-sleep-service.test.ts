@@ -2,6 +2,7 @@ import { randomUUID } from "crypto";
 import { beforeEach, describe, expect, it } from "vitest";
 import { NOT_SLEEPY, STACKACRES_DAY_MS, STACKACRES_HOUR_MS, WAKE_HOUR, gameHourAt, growDayAt } from "@/lib/stackacres/clock";
 import { sownCrop } from "@/lib/stackacres/crop-days";
+import { isRainyDay } from "@/lib/stackacres/weather";
 import { ENERGY_MAX, energyAt } from "@/lib/stackacres/energy";
 import { ensureProfile } from "./profile-store";
 import { __resetStackAcresClockForTest, writeStackAcresClockOffset } from "./stackacres-clock-store";
@@ -97,6 +98,32 @@ describe("sleeping in the farmhouse bed", () => {
     // The watered radish is ripe on waking. The other one waited dry and grew nothing.
     expect(after.find((unit) => unit.id === watered.id)?.state).toBe("ready");
     expect(after.find((unit) => unit.id === dry.id)?.state).toBe("dry");
+  });
+
+  it("rain writes the same wateredDay field used by overnight growth", async () => {
+    const evening = at(19);
+    let token = await newFarm();
+    let profile = await ensureProfile(token);
+    const morningDay = growDayAt(evening.getTime(), 11 * STACKACRES_HOUR_MS);
+    while (!isRainyDay(profile.id, morningDay)) {
+      token = await newFarm();
+      profile = await ensureProfile(token);
+    }
+    const crop = await createStackAcresUnit(profile.id, {
+      stock: "radish",
+      stake: 0,
+      yieldQuantity: 1,
+      startedAt: evening,
+      readyAt: new Date(evening.getTime() + 2 * STACKACRES_DAY_MS),
+      lastFedAt: null,
+      lastWateredAt: null,
+      permanent: false,
+      crop: sownCrop(2, growDayAt(evening.getTime(), 0)),
+    });
+    const view = await sleepStackAcres(token, evening);
+    const watered = view.units.find((unit) => unit.id === crop.id);
+    expect(watered?.wateredDay).toBe(morningDay);
+    expect(watered?.isWatered).toBe(true);
   });
 
   it("refuses by day with the friendly line", async () => {

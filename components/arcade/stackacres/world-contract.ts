@@ -387,6 +387,8 @@ export interface StackAcresWorldProps {
   marketForSale: boolean;
   /** The last supply bus left short, so the town's shelves are bare. */
   shelvesBare: boolean;
+  /** A mill is actively grinding, so the windmill's blades may turn. */
+  millRunning: boolean;
   /** Earl, the hired hand, works this farm, so he is on the Homestead. */
   handHired: boolean;
   /** Where the Greenhouse stands, or null while the farm has none. */

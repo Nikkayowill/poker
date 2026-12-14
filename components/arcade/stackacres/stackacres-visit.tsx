@@ -247,6 +247,7 @@ export function StackAcresVisit({ profileId }: { profileId: string }) {
               onJobBoardTap={noop}
               onStoreDeskTap={noop}
               onStaffTap={noop}
+              onLoungeDoorTap={noop}
               marketForSale={false}
               shelvesBare={false}
               millRunning={false}

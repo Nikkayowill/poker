@@ -162,6 +162,7 @@ import { StackAcresPixelIcon } from "./stackacres-pixel-icon";
 import { StackAcresGreenhousePanel } from "./stackacres-greenhouse-panel";
 import { TownContractsModal, type ContractActionResult } from "./TownContractsModal";
 import { WorkshopModal, type WorkshopActionResult } from "./WorkshopModal";
+import { CityLounge } from "./city-lounge";
 import { FermentingVatModal, type VatActionResult } from "./FermentingVatModal";
 import { ResourceGuideSheet } from "./resource-guide-sheet";
 import type { GuideDestinationId } from "@/lib/stackacres/resource-guide";
@@ -3163,6 +3164,7 @@ export function StackAcresFarm() {
   /** The same for the grocery, whose Arrange key and desk are only there. */
   const [onGroceryMap, setOnGroceryMap] = useState(false);
   const [inside, setInside] = useState(false);
+  const [loungeOpen, setLoungeOpen] = useState(() => new URLSearchParams(window.location.search).get("lounge") === "1");
   /** The farmer is out on the Homestead itself (not a room, the City or the Far Field): where the herd is set down. */
   const [onHomesteadMap, setOnHomesteadMap] = useState(true);
   const onPlaceEntered = useCallback((name: string) => {
@@ -3244,6 +3246,10 @@ export function StackAcresFarm() {
   const onJobBoardTap = useCallback(() => setDesk({ tab: "hiring", focus: null }), []);
   const onStoreDeskTap = useCallback(() => setDesk({ tab: "till", focus: null }), []);
   const onStaffTap = useCallback((name: string) => setDesk({ tab: "staff", focus: name }), []);
+  const onLoungeDoorTap = useCallback(() => {
+    panelSound();
+    setLoungeOpen(true);
+  }, []);
   const onDeskArrange = useCallback(() => {
     setDesk(null);
     arrange.openTray();
@@ -4797,6 +4803,7 @@ export function StackAcresFarm() {
               onJobBoardTap={onJobBoardTap}
               onStoreDeskTap={onStoreDeskTap}
               onStaffTap={onStaffTap}
+              onLoungeDoorTap={onLoungeDoorTap}
               handHired={hand !== null}
               greenhouse={greenhouse}
               greenhouseGhost={greenhousePlace.ghost}
@@ -4843,6 +4850,18 @@ export function StackAcresFarm() {
               onPlaceEntered={onPlaceEntered}
               soilTiles={mergedSoilTiles}
               api={world}
+            />
+          )}
+          {loungeOpen && (
+            <CityLounge
+              gold={profile?.unlimitedGold ? Number.POSITIVE_INFINITY : profile?.goldBalance ?? null}
+              energy={energyAt(energy, new Date(nowMs))}
+              inventory={processing.inventory}
+              act={act}
+              onClose={() => {
+                setLoungeOpen(false);
+                window.history.replaceState(null, "", "/games/stackacres");
+              }}
             />
           )}
           {bootPhase !== "hidden" && (

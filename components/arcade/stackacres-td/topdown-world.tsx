@@ -225,6 +225,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
           onJobBoardTap: () => p().onJobBoardTap(),
           onStoreDeskTap: () => p().onStoreDeskTap(),
           onStaffTap: (name, at) => p().onStaffTap(name, at),
+          onLoungeDoorTap: () => p().onLoungeDoorTap(),
         },
         host,
         // Fixed at boot, not read through `p()`: the scene keeps it for its

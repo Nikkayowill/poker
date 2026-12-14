@@ -4368,6 +4368,29 @@ export async function eatStackAcresFoodAction(
   throw new StackAcresRequestError("That moved on.", 409, { round: await snapshots(profile.id, now) });
 }
 
+/** Buys a single lounge refreshment, then leaves it on the shared food shelf. */
+export async function buyStackAcresLoungeRefreshment(
+  token: string,
+  itemInput: string,
+  now = new Date(),
+): Promise<StackAcresView> {
+  if (!isFoodItem(itemInput)) throw new StackAcresRequestError("The barkeep doesn't serve that.", 400);
+  const item: FoodItem = itemInput;
+  const prices: Record<FoodItem, number> = { bread: 8, stew: 18, cake: 24, salad: 10, meat_pie: 28, venison_stew: 32 };
+  const profile = await ensureProfile(token);
+  const correlation = `lounge-buy:${profile.id}:${item}:${now.getTime()}`;
+  const paid = await spendGoldByProfileLedgered(profile.id, prices[item], correlation, "stackacres_lounge_refreshment");
+  if (!paid.success) throw new StackAcresRequestError(`You need ${prices[item].toLocaleString()} Gold.`, 400, { round: await snapshots(profile.id, now) });
+  try {
+    if ((await adjustStackAcresInventory(profile.id, item, 1)) === null) throw new Error("refreshment inventory refused");
+    await confirmGoldSpent(correlation);
+  } catch (error) {
+    await refundGoldLedgered(profile.id, prices[item], correlation);
+    throw error;
+  }
+  return view(profile, now);
+}
+
 /**
  * Sleeps in the farmhouse bed: this farm's clock jumps to the next 6 AM
  * (lib/stackacres/clock.ts) and energy is filled to full. Only from 6 PM to

@@ -1,5 +1,6 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { FOOT, advance, approachSpot, findPath, footClear, lineClear, steer, stickVector, tileKey, type Grid } from "./movement";
+import { FOOT, FOOTPRINT_REACH, advance, approachFootprint, approachSpot, distanceToFootprint, footprintOf, findPath, footClear, lineClear, steer, stickVector, tileKey, type Grid } from "./movement";
 
 function grid(rows: string[]): Grid {
   const blocked = new Set<string>();
@@ -79,6 +80,98 @@ describe("approachSpot", () => {
     const { anchor } = approachSpot(g, { x: 0, y: 40 }, tree, 24, 24);
     expect(footClear(g, anchor)).toBe(true);
     expect(anchor.x).toBeGreaterThan(tree.x);
+  });
+});
+
+describe("footprintOf and distanceToFootprint", () => {
+  it("boxes the blocked tiles in world px", () => {
+    expect(footprintOf(16, [[21, 9], [23, 9], [21, 10], [23, 10]])).toEqual({ x0: 336, y0: 144, x1: 384, y1: 176 });
+    expect(footprintOf(16, [])).toBeNull();
+  });
+
+  it("measures to the nearest edge, and is 0 inside", () => {
+    const f = { x0: 32, y0: 32, x1: 64, y1: 64 };
+    expect(distanceToFootprint({ x: 48, y: 48 }, f)).toBe(0);
+    expect(distanceToFootprint({ x: 80, y: 48 }, f)).toBe(16);
+    expect(distanceToFootprint({ x: 48, y: 20 }, f)).toBe(12);
+    expect(distanceToFootprint({ x: 67, y: 68 }, f)).toBe(5);
+  });
+});
+
+describe("approachFootprint", () => {
+  // A 3x2 tree footprint at tiles 2-4 across, 2-3 down, on open ground.
+  const g = grid(["........", "........", "..###...", "..###...", "........", "........"]);
+  const f = footprintOf(16, [[2, 2], [3, 2], [4, 2], [2, 3], [3, 3], [4, 3]])!;
+  const base = { x: 56, y: 62 };
+
+  it("stands at the foot of the footprint on the side he is already on", () => {
+    for (const from of [{ x: 0, y: 48 }, { x: 120, y: 48 }, { x: 56, y: 0 }, { x: 56, y: 95 }]) {
+      const { anchor, face } = approachFootprint(g, from, base, f);
+      expect(face).toEqual(base);
+      expect(footClear(g, anchor)).toBe(true);
+      expect(distanceToFootprint(anchor, f)).toBeLessThanOrEqual(FOOT.halfWidth + 1);
+    }
+    expect(approachFootprint(g, { x: 0, y: 48 }, base, f).anchor.x).toBeLessThan(f.x0);
+    expect(approachFootprint(g, { x: 120, y: 48 }, base, f).anchor.x).toBeGreaterThan(f.x1);
+    expect(approachFootprint(g, { x: 56, y: 0 }, base, f).anchor.y).toBeLessThan(f.y0);
+    expect(approachFootprint(g, { x: 56, y: 95 }, base, f).anchor.y).toBeGreaterThan(f.y1);
+  });
+
+  it("uses the one open side when the rest are blocked", () => {
+    const boxed = grid(["#######", "#######", "####..#", "####..#", "#######", "#######"]);
+    const fp = footprintOf(16, [[4, 2], [4, 3]])!;
+    const { anchor } = approachFootprint(boxed, { x: 0, y: 40 }, { x: 72, y: 56 }, fp);
+    expect(footClear(boxed, anchor)).toBe(true);
+    expect(anchor.x).toBeGreaterThan(fp.x1);
+  });
+
+  it("puts him closer to the trunk than the canopy-sized spot did", () => {
+    const wide = approachSpot(g, { x: 0, y: 48 }, base, 56, 62).anchor;
+    const foot = approachFootprint(g, { x: 0, y: 48 }, base, f).anchor;
+    expect(distanceToFootprint(foot, f)).toBeLessThan(distanceToFootprint(wide, f));
+  });
+});
+
+describe("approach spots on the real Homestead", () => {
+  const area = JSON.parse(readFileSync("public/stackacres-td/areas/homestead/area.json", "utf8")) as {
+    width: number;
+    height: number;
+    tile: number;
+    blocked: [number, number][];
+    props: { x: number; y: number; tag?: string; blocks: [number, number][] }[];
+  };
+  const blocked = new Set<string>(area.blocked.map(([tx, ty]) => tileKey(tx, ty)));
+  for (const prop of area.props) for (const [tx, ty] of prop.blocks) blocked.add(tileKey(tx, ty));
+  const real: Grid = { width: area.width, height: area.height, tile: area.tile, blocked };
+  const trees = area.props.filter((p) => p.tag?.startsWith("tree:"));
+
+  it("has trees to check", () => expect(trees.length).toBeGreaterThan(0));
+
+  it("blocks only the tile each choppable tree's trunk stands on", () => {
+    for (const tree of trees) {
+      expect(tree.blocks, tree.tag).toEqual([[Math.floor(tree.x / area.tile), Math.floor((tree.y - 1) / area.tile)]]);
+    }
+  });
+
+  it("leaves the City row house's bare margin open", () => {
+    const city = JSON.parse(readFileSync("public/stackacres-td/areas/city/area.json", "utf8")) as { blocked: [number, number][] };
+    const shut = new Set(city.blocked.map(([tx, ty]) => tileKey(tx, ty)));
+    // One tile left of, right of and above the house's drawn walls.
+    for (const [tx, ty] of [[21, 33], [21, 35], [36, 33], [36, 35], [26, 32], [28, 32]]) expect(shut.has(tileKey(tx, ty)), `${tx},${ty}`).toBe(false);
+    // The walls and a chimney are still solid.
+    for (const [tx, ty] of [[24, 34], [30, 35], [23, 32]]) expect(shut.has(tileKey(tx, ty)), `${tx},${ty}`).toBe(true);
+  });
+
+  it("stands him within a tile of every tree's foot from all four sides", () => {
+    for (const tree of trees) {
+      const fp = footprintOf(area.tile, tree.blocks)!;
+      const at = { x: tree.x, y: tree.y };
+      for (const from of [{ x: at.x - 120, y: at.y }, { x: at.x + 120, y: at.y }, { x: at.x, y: at.y - 120 }, { x: at.x, y: at.y + 120 }]) {
+        const { anchor } = approachFootprint(real, from, at, fp);
+        expect(footClear(real, anchor), tree.tag).toBe(true);
+        expect(distanceToFootprint(anchor, fp), tree.tag).toBeLessThanOrEqual(FOOTPRINT_REACH);
+      }
+    }
   });
 });
 

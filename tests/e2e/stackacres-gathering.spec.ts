@@ -17,9 +17,9 @@ interface Handle {
 /** Where things stand on the Homestead (public/stackacres-td/areas/homestead/area.json).
  *  The four choppable trees stand in the yard, between the buildings and the lake. */
 const TREE_3 = { x: 566, y: 170 };
-/** Trunk tiles that only one tree stands on: tree 3's outer tile, and the one under tree 4's foot. */
+/** A tile beside tree 3's trunk, and the tile under tree 4's trunk. */
 const TREE_3_OUTER = { x: 584, y: 168 };
-const TREE_4_FOOT = { x: 728, y: 232 };
+const TREE_4_FOOT = { x: 744, y: 232 };
 /** Bush 1 of the four berried ones, which are the forage nodes (lib/stackacres/forage.ts). */
 const BUSH = { x: 250, y: 300 };
 /** Bush 2, picked by the forage test below so the walk-through test above keeps its own. */
@@ -73,7 +73,9 @@ test("felling a tree in the game leaves nothing behind, and only that tree goes"
   await openStackAcres(context, page);
   expect(await sceneCall(page, "nodeDrawn", "tree:homestead-3")).toBe("standing");
 
-  expect(await sceneCall(page, "isBlockedAt", TREE_3_OUTER)).toBe(true);
+  // Only the trunk tile blocks; the ground beside it is open.
+  expect(await sceneCall(page, "isBlockedAt", TREE_3)).toBe(true);
+  expect(await sceneCall(page, "isBlockedAt", TREE_3_OUTER)).toBe(false);
   await sceneCall(page, "placeFarmer", "homestead", { x: TREE_3.x, y: TREE_3.y + 40 });
   await page.waitForTimeout(500);
   // The trunk BASE, not the canopy. Tree 3 stands at the top edge of the map,
@@ -94,8 +96,7 @@ test("felling a tree in the game leaves nothing behind, and only that tree goes"
 
   await expect.poll(() => sceneCall(page, "nodeDrawn", "tree:homestead-3")).toBe("spent");
   expect(await sceneCall(page, "nodeDrawn", "tree:homestead-4")).toBe("standing");
-  // A standing trunk is three tiles wide; once it is gone the whole spot can be walked over.
-  expect(await sceneCall(page, "isBlockedAt", TREE_3_OUTER)).toBe(false);
+  // Once it is gone the trunk tile can be walked over too.
   expect(await sceneCall(page, "isBlockedAt", TREE_3)).toBe(false);
 });
 

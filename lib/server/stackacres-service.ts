@@ -501,6 +501,7 @@ import {
   type StackAcresEnergyAnchor,
 } from "@/lib/stackacres/energy";
 import { NOT_SLEEPY, STACKACRES_DAY_MS, canSleepAt, gameDayAt, gameHourAt, growDayAt, offsetAfterSleep } from "@/lib/stackacres/clock";
+import { isRainyDay } from "@/lib/stackacres/weather";
 import {
   cropDaysOf,
   effectiveGrowDays,
@@ -773,6 +774,8 @@ export interface StackAcresView {
   /** Energy as of this read, already settled for regen (lib/stackacres/
    *  energy.ts). The client runs `energyAt` on it to tick the HUD. */
   energy: StackAcresEnergyAnchor;
+  /** Whether the current growing day has rain. */
+  rainy: boolean;
   /** Purchased extra capacity slots, by stock kind. */
   capacity: Partial<Record<StackAcresStock, number>>;
   /**
@@ -1002,6 +1005,25 @@ async function waterIrrigatedCrops(profileId: string, now: Date): Promise<void> 
   const rows = await listStackAcresUnits(profileId);
   const covered = await irrigatedUnitIdsFor(profileId, rows);
   await stampIrrigatedCrops(rows, covered, covered, now, await farmGrowDay(profileId, now));
+}
+
+/** Rain is free irrigation: it stamps every thirsty outdoor crop for the new morning. */
+async function waterRainyCrops(profileId: string, now: Date, day: number): Promise<number> {
+  const rows = await listStackAcresUnits(profileId);
+  const thirsty = rows.filter(
+    (row) =>
+      row.status === "working" &&
+      row.housedIn !== "greenhouse" &&
+      STACKACRES_CATALOGUE[row.stock].needsWater &&
+      isStackAcresUnitDry(row, day, false),
+  );
+  const watered = await Promise.all(
+    thirsty.map((row) => {
+      const crop = cropDaysOf(row, day);
+      return crop ? waterStackAcresUnit(row, now, waterCrop(crop, day, false)) : null;
+    }),
+  );
+  return watered.filter(Boolean).length;
 }
 
 /** The full slot space for one farm: every bed it has dug. Both server callers that show the
@@ -1444,6 +1466,7 @@ async function view(profile: PlayerProfile, now: Date, placeholderRevision = 0):
     feed,
     water,
     energy: settledEnergy,
+    rainy: isRainyDay(profile.id, growDayAt(now.getTime(), clockOffset)),
     capacity,
     sectors,
     // Reported, never charged, from here: a read must not move a purse. The
@@ -1789,6 +1812,7 @@ const VIEW_KEYS: ReadonlySet<string> = new Set(
     feed: true,
     water: true,
     energy: true,
+    rainy: true,
     capacity: true,
     sectors: true,
     upkeep: true,
@@ -4321,7 +4345,10 @@ export async function sleepStackAcres(token: string, now = new Date()): Promise<
     const offset = await readStackAcresClockOffset(profile.id);
     if (!canSleepAt(gameHourAt(nowMs, offset))) throw new StackAcresRequestError(NOT_SLEEPY, 409);
     await restStackAcresEnergy(profile.id, now);
-    if (await writeStackAcresClockOffset(profile.id, offset, offsetAfterSleep(nowMs, offset), now)) {
+    const nextOffset = offsetAfterSleep(nowMs, offset);
+    if (await writeStackAcresClockOffset(profile.id, offset, nextOffset, now)) {
+      const morning = growDayAt(nowMs, nextOffset);
+      if (isRainyDay(profile.id, morning)) await waterRainyCrops(profile.id, now, morning);
       return view(profile, now);
     }
   }

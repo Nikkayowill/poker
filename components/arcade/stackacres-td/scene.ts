@@ -679,6 +679,7 @@ export class TopdownScene extends Phaser.Scene {
   private zoom = 1;
   private playerShadow!: Phaser.GameObjects.Ellipse;
   private animated: { sprite: Phaser.GameObjects.Image; frames: string[] }[] = [];
+  private millRunning = false;
   private falls: Phaser.GameObjects.TileSprite[] = [];
   /** `canopy` is a tree's swaying top; `stump` marks the picked-over stub drawn in place of a bush with no seed. */
   private propImages: {
@@ -1091,6 +1092,15 @@ export class TopdownScene extends Phaser.Scene {
     this.seeThrough.update(this.pos, delta, this.reducedMotion);
     this.worksite?.update(delta, this.reducedMotion);
     this.storeSpeaker(time);
+    if (!this.reducedMotion && this.millRunning) {
+      for (const { spec, image } of this.propImages) {
+        if (spec.frame === "windmillBlades") image.rotation += delta * 0.004;
+      }
+    }
+  }
+
+  setMillRunning(running: boolean): void {
+    this.millRunning = running;
   }
 
   /** Everything standing on this map that might stand at the water's edge, for its reflection (water-film.ts). */
@@ -1823,6 +1833,11 @@ export class TopdownScene extends Phaser.Scene {
       const held = spec.tag !== undefined && this.holding.has(spec.tag);
       const visible = held ? !stump : stump ? isSpent : !(isSpent || down);
       image.setVisible(visible);
+      const shelfDisplay = this.areaName === "grocery" && /shelf|produce|table/i.test(spec.tag ?? "");
+      if (shelfDisplay) {
+        image.setTint(this.shelvesBare ? 0x8a8f95 : 0xffffff);
+        for (const extra of extras ?? []) extra.setTint(this.shelvesBare ? 0x8a8f95 : 0xffffff);
+      }
       canopy?.setVisible(visible);
       for (const extra of extras ?? []) extra.setVisible(visible);
       if (visible) for (const [tx, ty] of spec.blocks) blocked.add(tileKey(tx, ty));
@@ -5095,6 +5110,7 @@ export class TopdownScene extends Phaser.Scene {
   setShelvesBare(bare: boolean): void {
     this.shelvesBare = bare;
     if (this.walkers) this.walkers.shelvesBare = bare;
+    if (this.areaName === "grocery") this.applyGates();
   }
 
   /** The choices follow their person, and go when the farmer walks off or leaves them hanging. */

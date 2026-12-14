@@ -249,6 +249,7 @@ export function StackAcresVisit({ profileId }: { profileId: string }) {
               onStaffTap={noop}
               marketForSale={false}
               shelvesBare={false}
+              millRunning={false}
               handHired={false}
               greenhouse={null}
               greenhouseGhost={null}

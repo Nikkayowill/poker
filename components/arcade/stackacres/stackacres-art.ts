@@ -265,9 +265,13 @@ type CorePainterName =
   | "ico-fish-bluegill"
   | "ico-fish-trout"
   | "ico-fish-catfish"
-  | "ico-camera"
-  | "ico-telephoto"
-  | "ico-fieldnotes"
+  | "ico-bow"
+  | "ico-longbow"
+  | "ico-meat"
+  | "ico-venison"
+  | "ico-pelt"
+  | "ico-curedpelt"
+  | "ico-huntingtag"
   | "ico-trailphoto"
   | "ico-wood"
   | "ico-stone"
@@ -2110,71 +2114,126 @@ const DRAWN: Record<PainterName, Painter> = {
     F(c, "#161310");
   }),
 
-  // The two observation gear tiers (lib/stackacres/hunting.ts) and what a
-  // logged stalk yields. Drawn as tools and goods, never as anything in use
-  // -- see that module's header on the non-violent tone this loop keeps.
-  "ico-camera": painter(24, 24, (c) => {
-    rr(c, 3, 8.5, 18, 11.5, 2.2);
-    F(c, lin(c, 3, 8.5, 21, 20, [[0, "#4a4d52"], [1, "#2f3236"]]));
-    stroke(c, "#1c1e21", 1);
-    rr(c, 8.5, 5.2, 6, 3.4, 1.1);
-    F(c, "#2f3236");
-    ell(c, 12, 14.5, 5, 5);
-    F(c, "#1c1e21");
-    ell(c, 12, 14.5, 3.5, 3.5);
-    F(c, lin(c, 9, 11.5, 15, 17.5, [[0, "#8d9298"], [1, "#4a4d52"]]));
-    ell(c, 12, 14.5, 1.5, 1.5);
-    F(c, "#1c1e21");
-    ell(c, 18, 10.6, 1.1, 1.1);
+  // The two bows (lib/stackacres/hunting.ts) and what a clean harvest brings
+  // home. The bow is drawn on its own with an arrow nocked, never in use.
+  "ico-bow": painter(24, 24, (c) => {
+    c.beginPath();
+    c.moveTo(16, 3);
+    c.quadraticCurveTo(4, 12, 16, 21);
+    stroke(c, "#7a5230", 2.4);
+    c.beginPath();
+    c.moveTo(16, 3);
+    c.lineTo(16, 21);
+    stroke(c, "#efe5cf", 0.9);
+    c.beginPath();
+    c.moveTo(7.5, 12);
+    c.lineTo(21, 12);
+    stroke(c, "#a8917c", 1.3);
+    poly(c, [[21, 12], [18.4, 10.3], [18.4, 13.7]]);
+    F(c, "#8d9298");
+    poly(c, [[8.5, 12], [6.6, 10.4], [8.4, 10.9]]);
+    F(c, "#d04648");
+    poly(c, [[8.5, 12], [6.6, 13.6], [8.4, 13.1]]);
+    F(c, "#d04648");
+  }),
+
+  "ico-longbow": painter(24, 24, (c) => {
+    c.beginPath();
+    c.moveTo(15.5, 1.8);
+    c.quadraticCurveTo(2.5, 12, 15.5, 22.2);
+    stroke(c, "#5c3c22", 2.8);
+    c.beginPath();
+    c.moveTo(15.5, 1.8);
+    c.quadraticCurveTo(2.5, 12, 15.5, 22.2);
+    stroke(c, "#a8743c", 1);
+    c.beginPath();
+    c.moveTo(15.5, 1.8);
+    c.lineTo(15.5, 22.2);
+    stroke(c, "#efe5cf", 0.9);
+    ell(c, 15.5, 2, 1.3, 1.3);
+    F(c, "#dd9a4a");
+    ell(c, 15.5, 22, 1.3, 1.3);
+    F(c, "#dd9a4a");
+    c.beginPath();
+    c.moveTo(6.5, 12);
+    c.lineTo(21.5, 12);
+    stroke(c, "#a8917c", 1.3);
+    poly(c, [[21.8, 12], [19, 10.2], [19, 13.8]]);
+    F(c, "#8d9298");
+  }),
+
+  "ico-meat": painter(24, 24, (c) => {
+    ell(c, 12.5, 11, 7.8, 5.6, -0.5);
+    F(c, lin(c, 6, 6, 19, 16, [[0, "#d27a62"], [1, "#a4453a"]]));
+    stroke(c, "#6b2a24", 1);
+    ell(c, 10.4, 9.8, 2.3, 1.6, -0.5);
+    F(c, "#e8a58f");
+    c.beginPath();
+    c.moveTo(16.5, 14.5);
+    c.lineTo(20.5, 19);
+    stroke(c, "#efe5cf", 2.4);
+    ell(c, 20.8, 19.6, 1.5, 1.5);
+    F(c, "#efe5cf");
+    ell(c, 19.2, 20.4, 1.2, 1.2);
     F(c, "#efe5cf");
   }),
 
-  "ico-telephoto": painter(24, 24, (c) => {
-    c.beginPath();
-    c.moveTo(3.5, 18.5);
-    c.lineTo(7.8, 15);
-    stroke(c, "#3f3a32", 3);
-    c.beginPath();
-    c.moveTo(7.5, 15.5);
-    c.lineTo(20.5, 5.5);
-    stroke(c, "#4a4d52", 4.4);
-    c.beginPath();
-    c.moveTo(7.5, 15.5);
-    c.lineTo(20.5, 5.5);
-    stroke(c, "#8d9298", 1.3);
-    // Zoom rings along the barrel.
-    for (const t of [0.32, 0.52, 0.72] as const) {
-      const x = 7.5 + (20.5 - 7.5) * t;
-      const y = 15.5 + (5.5 - 15.5) * t;
+  "ico-venison": painter(24, 24, (c) => {
+    ell(c, 12, 12, 8.2, 6, -0.2);
+    F(c, lin(c, 4, 6, 20, 18, [[0, "#c9584a"], [1, "#7e2a2a"]]));
+    stroke(c, "#4f1b1b", 1);
+    for (const [x1, y1, x2, y2] of [[7, 12, 13, 8.8], [9, 15, 16, 11.4]] as const) {
       c.beginPath();
-      c.moveTo(x - 0.9, y + 1.1);
-      c.lineTo(x + 0.9, y - 1.1);
-      stroke(c, "#2f3236", 1.6);
+      c.moveTo(x1, y1);
+      c.lineTo(x2, y2);
+      stroke(c, "#f0c6b8", 1);
     }
-    ell(c, 20.5, 5.5, 2.6, 2.6);
-    F(c, "#1c1e21");
-    ell(c, 20.5, 5.5, 1.5, 1.5);
-    F(c, lin(c, 19, 4, 22, 7, [[0, "#8fd6ee"], [1, "#2a7e9e"]]));
+    ell(c, 18.6, 6, 3, 3);
+    F(c, "#dd9a4a");
+    stroke(c, "#79491b", 0.9);
+    poly(c, [[18.6, 4.2], [19.2, 5.6], [20.6, 5.7], [19.5, 6.6], [19.9, 8], [18.6, 7.2], [17.3, 8], [17.7, 6.6], [16.6, 5.7], [18, 5.6]]);
+    F(c, "#fff3c4");
   }),
 
-  "ico-fieldnotes": painter(24, 24, (c) => {
-    rr(c, 5.5, 3, 13, 18, 1.4);
-    F(c, "#efe5cf");
-    stroke(c, "#b9a87e", 1);
-    rr(c, 5.5, 3, 4, 18, 1.4);
-    F(c, "#b9a87e");
-    for (const y of [8, 11.5, 15] as const) {
-      c.beginPath();
-      c.moveTo(12, y);
-      c.lineTo(16.5, y);
-      stroke(c, "#a8917c", 1);
+  "ico-pelt": painter(24, 24, (c) => {
+    poly(c, [[7, 3], [12, 5], [17, 3], [19.5, 8], [17.5, 11], [20, 15], [17, 21], [12, 19], [7, 21], [4, 15], [6.5, 11], [4.5, 8]]);
+    F(c, lin(c, 4, 3, 20, 21, [[0, "#b98450"], [1, "#7a5230"]]));
+    stroke(c, "#4a3018", 1);
+    for (const [x, y] of [[9.5, 9], [14.5, 11], [10.5, 14.5], [14, 16.5]] as const) {
+      ell(c, x, y, 1.3, 1);
+      F(c, "#5c3c22");
     }
+  }),
+
+  "ico-curedpelt": painter(24, 24, (c) => {
+    rr(c, 4, 6, 16, 12, 2);
+    F(c, lin(c, 4, 6, 20, 18, [[0, "#c79a63"], [1, "#8a5c33"]]));
+    stroke(c, "#4a3018", 1);
     c.beginPath();
-    c.moveTo(6.5, 20.5);
-    c.lineTo(19, 6.5);
-    stroke(c, "#dd9a4a", 1.8);
-    ell(c, 19.4, 6.1, 0.9, 0.9);
+    c.moveTo(4.6, 12);
+    c.lineTo(19.4, 12);
+    stroke(c, "#6e4a2a", 1);
+    rr(c, 10.4, 4.5, 3.2, 15, 1);
+    F(c, "#efe5cf");
+    stroke(c, "#a8917c", 0.8);
+  }),
+
+  "ico-huntingtag": painter(24, 24, (c) => {
+    poly(c, [[7, 8], [17, 8], [19.5, 11], [19.5, 20], [4.5, 20], [4.5, 11]]);
+    F(c, lin(c, 4, 8, 20, 20, [[0, "#f2c777"], [1, "#d49a3d"]]));
+    stroke(c, "#79491b", 1);
+    ell(c, 12, 12, 1.6, 1.6);
     F(c, "#79491b");
+    c.beginPath();
+    c.moveTo(12, 10.5);
+    c.quadraticCurveTo(12, 3.5, 17.5, 3.2);
+    stroke(c, "#a8917c", 1.1);
+    for (const y of [15, 17.5] as const) {
+      c.beginPath();
+      c.moveTo(7.5, y);
+      c.lineTo(16.5, y);
+      stroke(c, "#79491b", 0.9);
+    }
   }),
 
   "ico-trailphoto": painter(24, 24, (c) => {

@@ -437,7 +437,9 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
             {
               species: request.species,
               weapon: request.weapon,
-              baggedHint: request.baggedHint,
+              level: request.level,
+              assist: request.assist,
+              seed: request.seed,
               dpr: canvasDpr(),
               // The stalk plays on the open map now, so the scene reads the
               // farmer's live position and a screen projection straight off
@@ -446,7 +448,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
               worldToScreen: (point) => sceneRef.current?.screenPoint(point) ?? { x: 0, y: 0 },
             },
             {
-              onBagged: () => request.onBagged?.(),
+              onShot: (report) => request.onShot?.(report),
               onLost: () => request.onLost?.(),
               onClosed: () => {
                 scopeRef.current = null;
@@ -462,14 +464,14 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
 
   const onStick = useCallback((push: Point | null) => sceneRef.current?.setStick(push), []);
   const onUseHeld = useCallback((down: boolean) => {
-    // While a stalk is up the Use key attempts a catch instead of working
-    // the square underneath -- the farmer is still walking the open map
-    // (the joystick keeps driving him), but a press means "take it" rather
-    // than "water/harvest/plant here". Only the press acts; the release is
-    // the stroke gesture's, which the stalk has no use for.
+    // While a hunt is up the Use key works the shot instead of the square
+    // underneath -- the farmer is still walking the open map (the joystick
+    // keeps driving him), but a press opens the ring or catches the breath
+    // and the release lets the shot go.
     const scope = scopeRef.current;
     if (scope) {
-      if (down) scope.attemptCatch();
+      if (down) scope.useDown();
+      else scope.useUp();
       return;
     }
     sceneRef.current?.setUseHeld(down);

@@ -104,11 +104,18 @@ const ITEM_BUYER: Readonly<Record<MachineItemId, TownBuyerId | null>> = {
   pot_pie: STORE,
   coleslaw: STORE,
   wool_blanket: STORE,
+  meat_pie: STORE,
+  venison_stew: STORE,
+  cured_pelt: STORE,
   // What the pond and the woods give.
   bluegill: STORE,
   trout: STORE,
   catfish: STORE,
   meat: STORE,
+  prime_venison: STORE,
+  pelt: STORE,
+  // A licence. Nobody buys it.
+  hunting_tag: null,
   wood: STORE,
   // Kept for building.
   stone: null,
@@ -141,6 +148,8 @@ export function townBuyerOfNpc(name: string): TownBuyerId | null {
 /** "Gus buys this at the grain elevator.", or what to do with something nobody buys. */
 export function whoBuysLine(item: MachineItemId): string {
   const buyer = townBuyerFor(item);
-  if (buyer === null) return "Nobody in town buys this. Keep it for building.";
+  if (buyer === null) {
+    return item === "hunting_tag" ? "A licence. Nobody in town buys it." : "Nobody in town buys this. Keep it for building.";
+  }
   return `${TOWN_BUYERS[buyer].name} buys this at ${TOWN_BUYERS[buyer].place} in town.`;
 }

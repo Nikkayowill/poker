@@ -6,13 +6,17 @@ import {
   HUNT_WEAPON_PROFILES,
   QUARRY_PROFILES,
   abandonStalk,
-  attemptCatch,
+  CLOSE_ZONE,
+  CLOSE_ZONE_WARINESS,
+  awarenessState,
+  beginAim,
   createHuntProximityState,
+  finishAim,
   huntWeaponProfile,
   inFocusRange,
   markDistance,
   quarryProfile,
-  rollQuarryDifficulty,
+  noticeRadius,
   stalkAlarm,
   stepHuntProximity,
   type HuntProximityState,
@@ -59,11 +63,11 @@ describe("HUNT_WEAPON_PROFILES", () => {
     expect(Object.keys(HUNT_WEAPON_PROFILES).sort()).toEqual([...HUNTING_WEAPONS].sort());
   });
 
-  it("makes the rifle reach farther and discount the approach more, since it is an earned reward", () => {
+  it("makes the Longbow reach farther and discount the approach more, since it is an earned reward", () => {
     const bow = huntWeaponProfile("bow");
-    const rifle = huntWeaponProfile("rifle");
-    expect(rifle.focusRadius).toBeGreaterThan(bow.focusRadius);
-    expect(rifle.approachDiscount).toBeGreaterThan(bow.approachDiscount);
+    const longbow = huntWeaponProfile("longbow");
+    expect(longbow.focusRadius).toBeGreaterThan(bow.focusRadius);
+    expect(longbow.approachDiscount).toBeGreaterThan(bow.approachDiscount);
   });
 });
 
@@ -80,15 +84,6 @@ describe("QUARRY_PROFILES", () => {
   });
 });
 
-describe("rollQuarryDifficulty", () => {
-  it("only ever returns a real species", () => {
-    const random = seededRandom(1);
-    for (let i = 0; i < 50; i += 1) {
-      expect(QUARRY_SPECIES).toContain(rollQuarryDifficulty(random));
-    }
-  });
-});
-
 describe("createHuntProximityState", () => {
   it("starts stalking, unalerted, with the quarry already moving", () => {
     const state = createHuntProximityState("rabbit", "bow", ORIGIN, seededRandom(1));
@@ -98,7 +93,7 @@ describe("createHuntProximityState", () => {
   });
 
   it("spawns the quarry within ROAM_HALF_EXTENT of the player, not on top of them", () => {
-    const state = createHuntProximityState("boar", "rifle", ORIGIN, seededRandom(2));
+    const state = createHuntProximityState("boar", "longbow", ORIGIN, seededRandom(2));
     expect(markDistance(state)).toBeGreaterThan(0);
   });
 });
@@ -146,11 +141,35 @@ describe("stepHuntProximity", () => {
   });
 
   it("staying put near a resting, watching quarry only builds the base clock's worth of alert", () => {
-    const state = resting({ x: 30, y: 0 });
+    const state = resting({ x: 80, y: 0 });
     const player = { x: 0, y: 0 };
     const stepped = stepHuntProximity(state, FRAME_MS, player, seededRandom(9));
     const baseline = quarryProfile("deer").warinessPerSec * ALERT_MAX * (FRAME_MS / 1000);
     expect(stepped.alertMeter).toBeCloseTo(baseline, 5);
+  });
+
+  it("fills the meter faster inside the close zone", () => {
+    const far = stepHuntProximity(resting({ x: CLOSE_ZONE + 20, y: 0 }), FRAME_MS, ORIGIN, seededRandom(9));
+    const near = stepHuntProximity(resting({ x: CLOSE_ZONE - 10, y: 0 }), FRAME_MS, ORIGIN, seededRandom(9));
+    expect(near.alertMeter / far.alertMeter).toBeCloseTo(CLOSE_ZONE_WARINESS, 5);
+  });
+
+  it("lets a skilled hunter stay quiet: a smaller notice radius and a slower meter", () => {
+    expect(noticeRadius(10)).toBeLessThan(noticeRadius(0));
+    const at: WorldPoint = { x: 80, y: 0 };
+    const novice = stepHuntProximity(resting(at), FRAME_MS, ORIGIN, seededRandom(9));
+    const expert = stepHuntProximity(
+      { ...resting(at), level: 10 },
+      FRAME_MS,
+      ORIGIN,
+      seededRandom(9),
+    );
+    expect(expert.alertMeter).toBeLessThan(novice.alertMeter);
+  });
+
+  it("freezes the whole stalk while the ring is up", () => {
+    const aiming: HuntProximityState = { ...resting({ x: 10, y: 0 }), phase: "aiming" };
+    expect(stepHuntProximity(aiming, FRAME_MS, { x: 90, y: 90 }, seededRandom(1))).toBe(aiming);
   });
 
   it("eventually flees a stalk that never closes in, from wariness alone", () => {
@@ -164,24 +183,42 @@ describe("stepHuntProximity", () => {
   });
 });
 
-describe("attemptCatch", () => {
-  it("bags the animal when inRange and under ALERT_MAX", () => {
+describe("beginAim and finishAim", () => {
+  it("opens the ring when inRange and under ALERT_MAX", () => {
     const state: HuntProximityState = { ...resting({ x: 10, y: 0 }), phase: "inRange", alertMeter: 40 };
-    expect(attemptCatch(state).phase).toBe("bagged");
+    expect(beginAim(state).phase).toBe("aiming");
   });
 
-  it("is a no-op while only stalking", () => {
+  it("is a no-op while only stalking, so a tap too early costs nothing", () => {
     const state = createHuntProximityState("rabbit", "bow", ORIGIN, seededRandom(1));
-    expect(attemptCatch(state)).toBe(state);
+    expect(beginAim(state)).toBe(state);
   });
 
-  it("refuses a catch once alert has already filled, even if inRange lingers", () => {
-    const state: HuntProximityState = {
-      ...resting({ x: 10, y: 0 }),
-      phase: "inRange",
-      alertMeter: ALERT_MAX,
-    };
-    expect(attemptCatch(state)).toBe(state);
+  it("refuses once alert has already filled, even if inRange lingers", () => {
+    const state: HuntProximityState = { ...resting({ x: 10, y: 0 }), phase: "inRange", alertMeter: ALERT_MAX };
+    expect(beginAim(state)).toBe(state);
+  });
+
+  it("bags on a clean release and spooks on any other", () => {
+    const aiming: HuntProximityState = { ...resting({ x: 10, y: 0 }), phase: "aiming" };
+    expect(finishAim(aiming, true).phase).toBe("bagged");
+    const spooked = finishAim(aiming, false);
+    expect(spooked.phase).toBe("fled");
+    expect(spooked.alertMeter).toBe(ALERT_MAX);
+  });
+
+  it("only settles a ring that is actually up", () => {
+    const stalking = createHuntProximityState("rabbit", "bow", ORIGIN, seededRandom(1));
+    expect(finishAim(stalking, true)).toBe(stalking);
+  });
+});
+
+describe("awarenessState", () => {
+  it("is calm for a walking animal, watching for a resting one nearby, alert near the top", () => {
+    const walking = { ...resting({ x: 90, y: 0 }), quarryMode: "moving" as const };
+    expect(awarenessState(walking)).toBe("calm");
+    expect(awarenessState(resting({ x: 90, y: 0 }))).toBe("watching");
+    expect(awarenessState({ ...walking, alertMeter: 80 })).toBe("alert");
   });
 });
 

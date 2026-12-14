@@ -2,7 +2,7 @@
  * The farmer's own skills.
  *
  * A tool sets the ceiling and a skill decides how much of it you get. Skills
- * rise only by doing the work: no points to spend, no picks, no choices. Four
+ * rise only by doing the work: no points to spend, no picks, no choices. Five
  * of them, named the way a working farm would name them.
  *
  * Levels run 0 to 10. XP comes from the work itself, written by the server
@@ -14,10 +14,11 @@
  * pays, what goes through the Gold ledger or any daily limit.
  *
  * Farming and Husbandry only count XP for now. Their effects come with the
- * wider hoe and watering rows.
+ * wider hoe and watering rows. Hunting steadies the bow and quiets the
+ * farmer (./hunt-aim.ts, ./hunt-proximity.ts).
  */
 
-export const SKILL_IDS = ["farming", "forestry", "fishing", "husbandry"] as const;
+export const SKILL_IDS = ["farming", "forestry", "fishing", "husbandry", "hunting"] as const;
 export type SkillId = (typeof SKILL_IDS)[number];
 
 export const SKILL_LABELS: Readonly<Record<SkillId, string>> = {
@@ -25,6 +26,7 @@ export const SKILL_LABELS: Readonly<Record<SkillId, string>> = {
   forestry: "Forestry",
   fishing: "Fishing",
   husbandry: "Husbandry",
+  hunting: "Hunting",
 };
 
 /** What each skill is learned by, for the Journal. */
@@ -33,6 +35,7 @@ export const SKILL_BLURBS: Readonly<Record<SkillId, string>> = {
   forestry: "Learned with the axe and the pick.",
   fishing: "Learned at the dock.",
   husbandry: "Learned by feeding and collecting from animals.",
+  hunting: "Learned in the Deep Woods, one clean shot at a time.",
 };
 
 export const MAX_SKILL_LEVEL = 10;
@@ -44,7 +47,7 @@ export function isSkillId(value: unknown): value is SkillId {
 /** XP held in each skill. */
 export type SkillXp = Readonly<Record<SkillId, number>>;
 
-export const NO_SKILL_XP: SkillXp = { farming: 0, forestry: 0, fishing: 0, husbandry: 0 };
+export const NO_SKILL_XP: SkillXp = { farming: 0, forestry: 0, fishing: 0, husbandry: 0, hunting: 0 };
 
 /** Total XP that gets a skill to `level`. Level 0 is where everyone starts. */
 export function xpForLevel(level: number): number {
@@ -98,6 +101,7 @@ export function skillLevels(xp: SkillXp): Record<SkillId, number> {
     forestry: levelForXp(xp.forestry),
     fishing: levelForXp(xp.fishing),
     husbandry: levelForXp(xp.husbandry),
+    hunting: levelForXp(xp.hunting),
   };
 }
 
@@ -142,6 +146,7 @@ export function mergeSkillXp(a: SkillXp, b: SkillXp): SkillXp {
     forestry: Math.max(a.forestry, b.forestry),
     fishing: Math.max(a.fishing, b.fishing),
     husbandry: Math.max(a.husbandry, b.husbandry),
+    hunting: Math.max(a.hunting, b.hunting),
   };
 }
 

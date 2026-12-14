@@ -42,7 +42,9 @@ export type TopdownArea =
   // The city grocery (docs/stackacres-second-map-direction.md), walked into from the City's square.
   | "grocery"
   // The City, the market town over the Homestead's west bridge (art/stackacres-td/areas/rig/city.py).
-  | "city";
+  | "city"
+  // The Deep Woods, through the cave in the Homestead's northeast hill (art/stackacres-td/areas/rig/thicket_compose.py).
+  | "thicket";
 
 export interface MapPoint {
   area: TopdownArea;

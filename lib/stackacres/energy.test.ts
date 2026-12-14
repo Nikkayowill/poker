@@ -79,3 +79,21 @@ describe("isFoodItem", () => {
     expect(isFoodItem("eggs")).toBe(false);
   });
 });
+
+describe("the game dishes as food", () => {
+  it("restores 45 to 55 energy for the pie and the venison stew, and is a meal as good as Hearty Stew", () => {
+    expect(isFoodItem("meat_pie")).toBe(true);
+    expect(isFoodItem("venison_stew")).toBe(true);
+    expect(FOOD_ENERGY.meat_pie).toBeGreaterThanOrEqual(45);
+    expect(FOOD_ENERGY.meat_pie).toBeLessThanOrEqual(55);
+    expect(FOOD_ENERGY.venison_stew).toBeGreaterThanOrEqual(45);
+    expect(FOOD_ENERGY.venison_stew).toBeLessThanOrEqual(55);
+  });
+
+  it("leaves Cured Pelt, game meat and Prime Venison uneatable", () => {
+    for (const item of ["cured_pelt", "meat", "prime_venison", "pelt", "hunting_tag"]) {
+      expect(isFoodItem(item), item).toBe(false);
+    }
+  });
+
+});

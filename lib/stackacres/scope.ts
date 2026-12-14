@@ -45,6 +45,8 @@ export const STACKACRES_WORKSHOP_SHELF_ITEMS: readonly MachineItemId[] = [
   "pot_pie",
   "coleslaw",
   "cattle_feed",
+  "meat_pie",
+  "venison_stew",
   // What the pond and the Vat and Loom give: held goods that sell, so each needs a row.
   "bluegill",
   "trout",
@@ -52,6 +54,11 @@ export const STACKACRES_WORKSHOP_SHELF_ITEMS: readonly MachineItemId[] = [
   "cheese",
   "cloth",
   "wool_blanket",
+  // What the Deep Woods give.
+  "meat",
+  "prime_venison",
+  "pelt",
+  "cured_pelt",
 ];
 
 /** Machine kinds kept on the Workshop sheet this pass. Mill (flour) and Dairy

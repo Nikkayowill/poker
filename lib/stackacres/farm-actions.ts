@@ -83,12 +83,17 @@ export type Action =
   // `bait` spends one Radish on the hook for better odds.
   | { action: "catch-fish"; bait: boolean; cast: number }
   | { action: "eat"; item: FoodItem }
-  // A completed stalk at the Oak's treeline: which quarry it was, and so how
-  // much meat and how many pelts it gives, is the server's own dice roll --
-  // same posture as `catch-fish`.
-  | { action: "bag-quarry" }
+  // The Deep Woods (lib/stackacres/hunting.ts). `buy-hunting-tag` spends Gold
+  // at the Supply Store. `start-hunt` asks the server what the woods turn up
+  // (species, whether it is grown) and spends the stalk's energy. `take-shot`
+  // reports only when the finger came up and the breath was caught; the zone
+  // is replayed on the server. A harvest moves no Gold.
+  | { action: "buy-hunting-tag" }
+  | { action: "start-hunt"; assist: boolean }
+  | { action: "take-shot"; attemptId: string; releaseMs: number; holdStartMs: number | null }
+  | { action: "abandon-hunt" }
   // One swing at a tree (lib/stackacres/wood.ts): fills the shelf with Wood,
-  // same posture as `catch-fish`/`bag-quarry`.
+  // same posture as `catch-fish`.
   | { action: "chop-tree"; nodeId: string }
   // Clearing land: one swing at what is standing on it. Land is never
   // bought; the sector opens when the last one comes down.

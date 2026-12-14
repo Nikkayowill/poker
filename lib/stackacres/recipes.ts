@@ -74,6 +74,9 @@ export const RECIPE_IDS = [
   "pot_pie",
   "coleslaw",
   "wool_blanket",
+  "meat_pie",
+  "venison_stew",
+  "cured_pelt",
 ] as const;
 export type RecipeId = (typeof RECIPE_IDS)[number];
 
@@ -223,6 +226,41 @@ export const RECIPE_CATALOGUE: Readonly<Record<RecipeId, RecipeDef>> = {
     output: { item: "wool_blanket", quantity: 1 },
     processingMs: 0,
   },
+  // The Oven again, with game meat from the Deep Woods (./hunting.ts).
+  meat_pie: {
+    label: "Hearty Meat Pie",
+    machine: "oven",
+    inputs: [
+      { item: "flour", quantity: 1 },
+      { item: "meat", quantity: 2 },
+      { item: "potato", quantity: 1 },
+      { item: "onion", quantity: 1 },
+    ],
+    output: { item: "meat_pie", quantity: 1 },
+    processingMs: 45 * 1000,
+  },
+  // Needs a Prime Venison, so a clean shot in the heart of the green pays at the stew pot too.
+  venison_stew: {
+    label: "Venison Stew",
+    machine: "stew_pot",
+    inputs: [
+      { item: "prime_venison", quantity: 1 },
+      { item: "meat", quantity: 1 },
+      { item: "potato", quantity: 2 },
+      { item: "carrot", quantity: 2 },
+      { item: "onion", quantity: 1 },
+    ],
+    output: { item: "venison_stew", quantity: 1 },
+    processingMs: 0,
+  },
+  // The Kitchen Counter cures a clean pelt. Instant, like Coleslaw.
+  cured_pelt: {
+    label: "Cured Pelt",
+    machine: "counter",
+    inputs: [{ item: "pelt", quantity: 1 }],
+    output: { item: "cured_pelt", quantity: 1 },
+    processingMs: 0,
+  },
 };
 
 /** What the button says while making one batch of `recipe`. */
@@ -239,6 +277,9 @@ export const RECIPE_VERB: Readonly<Record<RecipeId, string>> = {
   pot_pie: "Bake",
   coleslaw: "Chop",
   wool_blanket: "Weave",
+  meat_pie: "Bake",
+  venison_stew: "Cook",
+  cured_pelt: "Cure",
 };
 
 /** Whether this recipe settles in one transaction rather than through a

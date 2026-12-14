@@ -1,6 +1,6 @@
 import "server-only";
 import { AsyncLocalStorage } from "node:async_hooks";
-import { createHash, randomUUID } from "node:crypto";
+import { createHash, randomInt, randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { adminClient } from "./supabase-admin";
 import { secureRandom } from "@/lib/secure-random";
@@ -536,7 +536,29 @@ import { isSeedUnlocked, seedLockedMessage } from "@/lib/stackacres/seed-unlocks
 import { SEED_SELLER_NAME, SEED_SELLER_WHERE } from "@/lib/stackacres/seed-seller";
 import { TOWN_BUYERS, buyerTakes, isTownBuyer, townBuyerFor } from "@/lib/stackacres/town-buyers";
 import { STARTER_CARROT_COUNT, STARTER_SEED_COUNT, STARTER_SEED_CROP, STARTER_SEEDS_LEDGER_KEY } from "@/lib/stackacres/starter-seeds";
-import { QUARRY_CATALOGUE, pickQuarry, type QuarrySpecies } from "@/lib/stackacres/hunting";
+import {
+  QUARRY_CATALOGUE,
+  bestWeapon,
+  harvestYield,
+  huntingXp,
+  isBigGame,
+  rollSighting,
+  sightingLabel,
+  whyNotTakeable,
+  type QuarrySpecies,
+} from "@/lib/stackacres/hunting";
+import { resolveAim, isCleanShot } from "@/lib/stackacres/hunt-aim";
+import {
+  HUNTING_TAG_PRICE,
+  HUNTING_TAGS_PER_WEEK,
+  afterBuyingTag,
+  daysLeftInWeek,
+  gameWeekOf,
+  tagLimitMessage,
+  tagsLeftIn,
+} from "@/lib/stackacres/hunting-tags";
+import type { HuntStarted, HuntView, ShotOutcome } from "@/lib/stackacres/hunt-types";
+import { readStackAcresHunt, writeStackAcresHunt, type StoredHunt } from "./stackacres-hunt-store";
 import { WOOD_NODE_IDS, isWoodNodeId, type WoodNodeId } from "@/lib/stackacres/tree-nodes";
 import {
   CLEARING_GROUNDS,
@@ -904,6 +926,8 @@ export interface StackAcresView {
   hand: HiredHandView | null;
   /** XP in each skill (lib/stackacres/skills.ts). Levels come from it; the server alone adds to it. */
   skills: SkillXp;
+  /** The Hunting Tag counter and how long the woods stay quiet (lib/stackacres/hunting-tags.ts). */
+  hunt: HuntView;
   /** The farm clock (lib/stackacres/clock.ts): this farm's offset, and the
    *  server's `now` for this read, so the client can correct for its own
    *  clock being off. `fresh` is a farm that has not had its first morning
@@ -1209,7 +1233,7 @@ async function view(profile: PlayerProfile, now: Date, placeholderRevision = 0):
   // called a second time here, or every live-Supabase view() pays for a
   // real, wasted extra round trip whose result nothing reads.
   // Equipment, sprinklers and skills are read on their own too: their tables are newer than the batch RPC.
-  const [batch, stoneNodeRows, fallback, equipment, storedHand, sprinklers, skills, paths] = await Promise.all([
+  const [batch, stoneNodeRows, fallback, equipment, storedHand, sprinklers, skills, paths, storedHunt] = await Promise.all([
     supabase ? readStackAcresBatch(profile.id, day) : Promise.resolve(null),
     readAllStoneNodes(now),
     supabase
@@ -1265,6 +1289,7 @@ async function view(profile: PlayerProfile, now: Date, placeholderRevision = 0):
     listStackAcresSprinklers(profile.id),
     readStackAcresSkillXp(profile.id),
     listStackAcresPaths(profile.id),
+    readStackAcresHunt(profile.id),
   ]);
 
   let rows: StoredStackAcresUnit[];
@@ -1460,7 +1485,7 @@ async function view(profile: PlayerProfile, now: Date, placeholderRevision = 0):
     now,
     batch ? farmBoardsFromBatch(batch.farm_board_daily, batch.farm_board_weekly) : undefined,
   );
-  const supplyBus = await supplyBusView(profile.id, busFarmOf(units.map((unit) => unit.stock), machineRows.map((row) => row.kind)), inventory, clockOffset, now).catch((error) => {
+  const supplyBus = await supplyBusView(profile.id, busFarmOf(units.map((unit) => unit.stock), machineRows.map((row) => row.kind), skills.hunting > 0), inventory, clockOffset, now).catch((error) => {
     console.error("stackacres.supply_bus_view_failed", { profileId: profile.id, error });
     return null;
   });
@@ -1530,6 +1555,7 @@ async function view(profile: PlayerProfile, now: Date, placeholderRevision = 0):
     equipment,
     hand: storedHand ? handView(storedHand) : null,
     skills,
+    hunt: huntView(storedHunt, gameDayAt(now.getTime(), clockOffset), now),
     clock: { offsetMs: clockOffset, serverNowMs: now.getTime(), fresh: clockOffset === 0 && !storedHand },
     revision,
     // Wood and Wheat are the shared inventory's: the barn the Far
@@ -1771,10 +1797,13 @@ export type StackAcresActionResult = StackAcresView & {
     bonus: number;
     gift: { servings: number; line: string } | null;
   };
-  /** Set by `bagStackAcresQuarry` to what THIS stalk brought back -- every
-   *  other action leaves this undefined. The scope never learns this until
-   *  it lands, which is the whole point: it plays a difficulty, not a prize. */
-  quarryBagged?: { species: QuarrySpecies; meat: number };
+  /** Set by `startStackAcresHunt` to the animal the woods turned up. The
+   *  browser plays the stalk against exactly this and nothing else. */
+  huntStarted?: HuntStarted;
+  /** Set by `takeStackAcresShot` to how the shot went. */
+  shot?: ShotOutcome;
+  /** Set by `buyStackAcresHuntingTag` when a tag was bought. */
+  boughtTag?: true;
   /** Set by `chopStackAcresWoodTree` to what THIS swing did -- null when the
    *  swing missed its tree entirely (already felled by a faster request),
    *  every other action leaves this undefined. `felled` is true only on the
@@ -1852,6 +1881,7 @@ const VIEW_KEYS: ReadonlySet<string> = new Set(
     equipment: true,
     hand: true,
     skills: true,
+    hunt: true,
     clock: true,
     revision: true,
     empire: true,
@@ -4379,37 +4409,242 @@ export async function beginStackAcresDay(token: string, now = new Date()): Promi
   return view(profile, now);
 }
 
+/* ------------------------------------------------------------------ */
+/* The Deep Woods                                                      */
+/* ------------------------------------------------------------------ */
+
+function huntView(hunt: StoredHunt, gameDay: number, now: Date): HuntView {
+  return {
+    tagsLeft: tagsLeftIn(hunt.tags, gameWeekOf(gameDay)),
+    daysLeft: daysLeftInWeek(gameDay),
+    tagPrice: HUNTING_TAG_PRICE,
+    perWeek: HUNTING_TAGS_PER_WEEK,
+    quietMs: Math.max(0, hunt.quietUntilMs - now.getTime()),
+  };
+}
+
+/** How long the woods stay quiet after a refused sighting or a spooked shot. */
+const HUNT_REFUSED_QUIET_MS = 20_000;
+const HUNT_SPOOKED_QUIET_MS = 60_000;
+/** A stalk older than this is dropped. */
+const HUNT_ATTEMPT_LIFETIME_MS = 10 * 60_000;
+/** The least a stalk can take on top of the ring's own time. */
+const HUNT_MIN_STALK_MS = 2_000;
+
+const WOODS_ARE_STILL = "The woods are still. Give it a moment.";
+
 /**
- * A completed stalk in the Oak's brush. Which quarry it was is decided HERE,
- * never by the client -- the scope only reports that the player held a mark
- * steady and took it, exactly the separation `catchStackAcresFish` keeps
- * between "the cast completed" and "here is what it landed".
- *
- * A stalk costs HUNTING_STALK_ENERGY, spent before anything is credited and
- * handed back if a credit fails, the same order fishing keeps. The scope only
- * reports that a stalk finished, so energy is what stops a script calling
- * this in a loop.
+ * Buys a Hunting Tag at the Supply Store. Rule 1: the Gold leaves first, then
+ * the week's count is written, guarded by its version; a write that lands
+ * nothing refunds. The tag only goes on the shelf once that write is
+ * confirmed, and if the shelf will not take it the Gold and the count are
+ * handed back.
  */
-export async function bagStackAcresQuarry(
+export async function buyStackAcresHuntingTag(
   token: string,
   now = new Date(),
-): Promise<StackAcresActionResult> {
+): Promise<StackAcresView & { boughtTag: true }> {
   const profile = await ensureProfile(token);
-  const spent = await moveStackAcresEnergy(profile.id, -HUNTING_STALK_ENERGY, now);
-  if (!spent) {
-    throw new StackAcresRequestError(TOO_TIRED_TO_HUNT, 409, {
+  const day = await farmGameDay(profile.id, now);
+  const week = gameWeekOf(day);
+  const hunt = await readStackAcresHunt(profile.id);
+  const nextTags = afterBuyingTag(hunt.tags, week);
+  if (!nextTags) {
+    throw new StackAcresRequestError(tagLimitMessage(day), 409, { round: await snapshots(profile.id, now) });
+  }
+
+  const paid = await debitGoldByProfile(profile.id, HUNTING_TAG_PRICE);
+  if (!paid) {
+    throw new StackAcresRequestError(`A Hunting Tag costs ${HUNTING_TAG_PRICE} Gold.`, 400, {
       round: await snapshots(profile.id, now),
     });
   }
-  const species: QuarrySpecies = pickQuarry();
-  const { meat } = QUARRY_CATALOGUE[species];
+  const giveBack = async () => {
+    if (!profile.unlimitedGold) await refundGold(profile.id, HUNTING_TAG_PRICE);
+  };
+
+  let landed: boolean;
   try {
-    await adjustStackAcresInventory(profile.id, "meat", meat);
+    landed = await writeStackAcresHunt(profile.id, hunt.version, { ...hunt, tags: nextTags }, now);
   } catch (error) {
-    await moveStackAcresEnergy(profile.id, HUNTING_STALK_ENERGY, now).catch(() => null);
+    await giveBack();
     throw error;
   }
-  return { ...(await view(profile, now)), quarryBagged: { species, meat } };
+  if (!landed) {
+    await giveBack();
+    throw new StackAcresRequestError("The store was busy. Try that again.", 409, {
+      round: await snapshots(profile.id, now),
+    });
+  }
+
+  try {
+    await adjustStackAcresInventory(profile.id, "hunting_tag", 1);
+  } catch (error) {
+    await giveBack();
+    const current = await readStackAcresHunt(profile.id).catch(() => null);
+    if (current) {
+      await writeStackAcresHunt(profile.id, current.version, { ...current, tags: hunt.tags }, now).catch(() => false);
+    }
+    throw error;
+  }
+  return { ...(await view(await ensureProfile(token), now)), boughtTag: true };
+}
+
+/**
+ * The woods turn up an animal. WHICH one, and whether it is grown, is rolled
+ * here and nowhere else, so the browser only ever plays the stalk it is
+ * handed. A young animal, or a deer or boar with no tag in the pack, is a
+ * sighting and nothing more: it costs no energy, and the woods go quiet
+ * for a moment so it cannot be rerolled for free.
+ */
+export async function startStackAcresHunt(
+  token: string,
+  input: { assist: boolean },
+  now = new Date(),
+): Promise<StackAcresActionResult> {
+  const profile = await ensureProfile(token);
+  const hunt = await readStackAcresHunt(profile.id);
+  if (hunt.quietUntilMs > now.getTime()) {
+    throw new StackAcresRequestError(WOODS_ARE_STILL, 409, { round: await snapshots(profile.id, now) });
+  }
+
+  const [skills, inventory] = await Promise.all([readStackAcresSkillXp(profile.id), readStackAcresInventory(profile.id)]);
+  const level = levelForXp(skills.hunting);
+  const weapon = bestWeapon(skills);
+  const sighting = rollSighting(weapon);
+  const blocked = whyNotTakeable(sighting, (inventory.hunting_tag ?? 0) >= 1);
+  const base = { species: sighting.species, mature: sighting.mature, weapon, level, assist: input.assist };
+
+  if (blocked) {
+    await writeStackAcresHunt(
+      profile.id,
+      hunt.version,
+      { ...hunt, attempt: null, quietUntilMs: now.getTime() + HUNT_REFUSED_QUIET_MS },
+      now,
+    ).catch(() => false);
+    return { ...(await view(profile, now)), huntStarted: { ...base, blocked } };
+  }
+
+  const spent = await moveStackAcresEnergy(profile.id, -HUNTING_STALK_ENERGY, now);
+  if (!spent) {
+    throw new StackAcresRequestError(TOO_TIRED_TO_HUNT, 409, { round: await snapshots(profile.id, now) });
+  }
+  const attempt = {
+    id: randomUUID(),
+    species: sighting.species,
+    seed: randomInt(1, 2 ** 31 - 1),
+    assist: input.assist,
+    startedAtMs: now.getTime(),
+  };
+  let landed = false;
+  try {
+    landed = await writeStackAcresHunt(profile.id, hunt.version, { ...hunt, attempt }, now);
+  } finally {
+    if (!landed) await moveStackAcresEnergy(profile.id, HUNTING_STALK_ENERGY, now).catch(() => null);
+  }
+  if (!landed) {
+    throw new StackAcresRequestError("The woods were busy. Try that again.", 409, {
+      round: await snapshots(profile.id, now),
+    });
+  }
+  return {
+    ...(await view(profile, now)),
+    huntStarted: { ...base, attemptId: attempt.id, seed: attempt.seed },
+  };
+}
+
+/**
+ * Settles a shot. The browser reports only when the finger came up and when
+ * the breath was caught; the zone it landed in is replayed here from the
+ * attempt's own seed (lib/stackacres/hunt-aim.ts), so a client cannot claim
+ * a clean shot it did not make. The attempt is cleared by one version-guarded
+ * write, and only after that write is confirmed does anything go on the
+ * shelf (money-ordering rule 2).
+ *
+ * A release in the red, or a ring left to close, spooks the animal and
+ * keeps the tag. Nothing is ever wounded.
+ */
+export async function takeStackAcresShot(
+  token: string,
+  input: { attemptId: string; releaseMs: number; holdStartMs: number | null },
+  now = new Date(),
+): Promise<StackAcresActionResult> {
+  const profile = await ensureProfile(token);
+  const hunt = await readStackAcresHunt(profile.id);
+  const attempt = hunt.attempt;
+  if (!attempt || attempt.id !== input.attemptId) {
+    throw new StackAcresRequestError("That hunt is over.", 409, { round: await snapshots(profile.id, now) });
+  }
+  const elapsed = now.getTime() - attempt.startedAtMs;
+  if (elapsed > HUNT_ATTEMPT_LIFETIME_MS) {
+    await writeStackAcresHunt(profile.id, hunt.version, { ...hunt, attempt: null }, now).catch(() => false);
+    throw new StackAcresRequestError("The animal wandered off.", 409, { round: await snapshots(profile.id, now) });
+  }
+
+  const skills = await readStackAcresSkillXp(profile.id);
+  const level = levelForXp(skills.hunting);
+  const aimed = resolveAim(
+    { species: attempt.species, level, assist: attempt.assist, seed: attempt.seed },
+    { releaseMs: input.releaseMs, holdStartMs: input.holdStartMs },
+  );
+  if (!aimed.ok) {
+    throw new StackAcresRequestError(aimed.reason, 400, { round: await snapshots(profile.id, now) });
+  }
+  if (elapsed < input.releaseMs + HUNT_MIN_STALK_MS) {
+    throw new StackAcresRequestError("That shot came too fast.", 400, { round: await snapshots(profile.id, now) });
+  }
+
+  const species = attempt.species;
+  const settle = (quietMs: number) =>
+    writeStackAcresHunt(
+      profile.id,
+      hunt.version,
+      { ...hunt, attempt: null, quietUntilMs: quietMs > 0 ? now.getTime() + quietMs : hunt.quietUntilMs },
+      now,
+    );
+  const lost = async () => new StackAcresRequestError("That shot was already settled.", 409, {
+    round: await snapshots(profile.id, now),
+  });
+
+  if (!isCleanShot(aimed.zone) || !aimed.quality) {
+    if (!(await settle(HUNT_SPOOKED_QUIET_MS))) throw await lost();
+    return {
+      ...(await view(profile, now)),
+      shot: { zone: aimed.zone, species, spooked: "The shot was off and it bolted.", xp: 0 },
+    };
+  }
+
+  if (!(await settle(0))) throw await lost();
+
+  if (isBigGame(species)) {
+    const left = await adjustStackAcresInventory(profile.id, "hunting_tag", -1);
+    if (left === null) {
+      return {
+        ...(await view(profile, now)),
+        shot: { zone: aimed.zone, species, spooked: "You had no tag left, so you let it go.", xp: 0 },
+      };
+    }
+  }
+
+  const harvest = harvestYield(species, aimed.quality);
+  try {
+    await adjustStackAcresInventory(profile.id, harvest.item, harvest.quantity);
+    if (harvest.pelts > 0) await adjustStackAcresInventory(profile.id, "pelt", harvest.pelts);
+  } catch (error) {
+    if (isBigGame(species)) await adjustStackAcresInventory(profile.id, "hunting_tag", 1).catch(() => null);
+    throw error;
+  }
+  const xp = huntingXp(species, aimed.quality);
+  await grantSkillXp(profile.id, "hunting", xp);
+  return { ...(await view(profile, now)), shot: { zone: aimed.zone, species, harvest, xp } };
+}
+
+/** Gives the stalk up. No cost and no cooldown: walking away is allowed. */
+export async function abandonStackAcresHunt(token: string, now = new Date()): Promise<StackAcresActionResult> {
+  const profile = await ensureProfile(token);
+  const hunt = await readStackAcresHunt(profile.id);
+  if (hunt.attempt) await writeStackAcresHunt(profile.id, hunt.version, { ...hunt, attempt: null }, now).catch(() => false);
+  return view(profile, now);
 }
 
 const FENCE_IN_THE_WAY = "There's a fence there.";
@@ -7075,13 +7310,17 @@ export async function fulfillStackAcresTownContract(
 }
 
 /** What the supply bus needs to know of a farm. */
-function busFarmOf(stocks: readonly StackAcresStock[], machines: readonly MachineKind[]): BusFarm {
-  return { facts: { stocks, machines }, plots: stocks.length };
+function busFarmOf(stocks: readonly StackAcresStock[], machines: readonly MachineKind[], hunts: boolean): BusFarm {
+  return { facts: { stocks, machines, hunts }, plots: stocks.length };
 }
 
 async function busFarmFor(profileId: string): Promise<BusFarm> {
-  const [rows, machines] = await Promise.all([listStackAcresUnits(profileId), listStackAcresMachines(profileId)]);
-  return busFarmOf(rows.map((row) => row.stock), machines.map((machine) => machine.kind));
+  const [rows, machines, skills] = await Promise.all([
+    listStackAcresUnits(profileId),
+    listStackAcresMachines(profileId),
+    readStackAcresSkillXp(profileId),
+  ]);
+  return busFarmOf(rows.map((row) => row.stock), machines.map((machine) => machine.kind), skills.hunting > 0);
 }
 
 /** Stores the supply bus's manifest before an action runs, once the bus is a day away. Never throws; moves nothing. */

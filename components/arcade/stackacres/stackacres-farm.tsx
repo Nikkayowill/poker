@@ -136,8 +136,9 @@ import {
   mergeSkillXp,
   type SkillXp,
 } from "@/lib/stackacres/skills";
-import { rollQuarryDifficulty } from "@/lib/stackacres/hunt-proximity";
-import { QUARRY_CATALOGUE, bestWeapon, type QuarrySpecies } from "@/lib/stackacres/hunting";
+import { QUARRY_CATALOGUE } from "@/lib/stackacres/hunting";
+import { HUNTING_TAG_PRICE } from "@/lib/stackacres/hunting-tags";
+import type { HuntStarted, HuntView, ShotOutcome } from "@/lib/stackacres/hunt-types";
 import type { WoodNodeSnapshot } from "@/lib/stackacres/wood";
 import type { StoneNodeSnapshot } from "@/lib/stackacres/stone-nodes";
 import { forageEnergyGain, type ForageNodeSnapshot } from "@/lib/stackacres/forage";
@@ -573,7 +574,13 @@ interface StackAcresResponse {
     bonus: number;
     gift: { servings: number; line: string } | null;
   };
-  quarryBagged?: { species: QuarrySpecies; meat: number };
+  /** The Hunting Tag counter. Absent from a response older than the Deep Woods. */
+  hunt?: HuntView;
+  /** Only on `start-hunt`: what the woods turned up. */
+  huntStarted?: HuntStarted;
+  /** Only on `take-shot`: how the shot went. */
+  shot?: ShotOutcome;
+  boughtTag?: true;
   /** Set by a `chop-tree` response to what THIS swing did; null when the
    *  swing missed (the tree was already felled by a faster request). Every
    *  other action's answer leaves this undefined. */
@@ -732,12 +739,13 @@ function StoreShelf({ icon, children }: { icon: PainterName; children: ReactNode
  * Nothing here pays Gold. Selling happens in town, to the buyer who takes
  * that good (lib/stackacres/town-buyers.ts, ./town-buyer-sheet.tsx).
  */
-type StoreTab = "livestock" | "feed" | "equipment";
+type StoreTab = "livestock" | "feed" | "equipment" | "hunting";
 
 const STORE_TABS: { id: StoreTab; label: string; icon: PainterName }[] = [
   { id: "livestock", label: "Livestock", icon: "ico-egg" },
   { id: "feed", label: "Feed", icon: "ico-feed" },
   { id: "equipment", label: "Tools", icon: "ico-scythe" },
+  { id: "hunting", label: "Hunting", icon: "ico-bow" },
 ];
 
 /** A bag/serving/seed price, spelled out unambiguously as Gold rather than
@@ -972,6 +980,33 @@ export function StackAcresFarm() {
   /** What the best can in the shed holds. */
   const canCapacity = useMemo(() => waterCapacity(equipment), [equipment]);
   const [hand, setHand] = useState<HiredHandView | null>(null);
+  // The Hunting Tag counter, and the easier aim a player may switch on. The
+  // choice is theirs alone and lives in this browser; the server is told with
+  // each `start-hunt` and keeps it for that attempt.
+  const [hunt, setHunt] = useState<HuntView | null>(null);
+  const [huntAssist, setHuntAssist] = useState(false);
+  const huntAssistRef = useRef(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      try {
+        const on = window.localStorage.getItem("sa-hunt-assist") === "1";
+        huntAssistRef.current = on;
+        setHuntAssist(on);
+      } catch {
+        // Blocked storage: the standard aim stays.
+      }
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, []);
+  const chooseHuntAssist = useCallback((on: boolean) => {
+    huntAssistRef.current = on;
+    setHuntAssist(on);
+    try {
+      window.localStorage.setItem("sa-hunt-assist", on ? "1" : "0");
+    } catch {
+      // Blocked storage: it holds for this visit only.
+    }
+  }, []);
   const [skills, setSkills] = useState<SkillXp>(NO_SKILL_XP);
   /** The most skill XP any answer has shown, so a level-up is named once and a first load names none. */
   const skillXpSeen = useRef<SkillXp | null>(null);
@@ -1874,6 +1909,7 @@ export function StackAcresFarm() {
     if (data.acres) setAcres(data.acres);
     if (data.equipment) setEquipment(data.equipment);
     if (data.hand !== undefined) setHand(data.hand);
+    if (data.hunt) setHunt(data.hunt);
     if (data.skills) {
       const held = data.skills;
       const merged = skillXpSeen.current ? mergeSkillXp(skillXpSeen.current, held) : held;
@@ -2484,16 +2520,54 @@ export function StackAcresFarm() {
         if (body.action === "catch-fish" && data.fishCaught) {
           landedFish.current = data.fishCaught.species;
         }
-        // A stalk pays no Gold either -- it fills the shelf with meat. The scope's own banner already played; this names what the
-        // server's dice roll actually gave, the same beat a catch gets.
-        if (body.action === "bag-quarry" && data.quarryBagged) {
-          const { species, meat } = data.quarryBagged;
-          const meatLabel = machineItemLabel("meat", meat);
-          setLastCollect({
-            text: `${QUARRY_CATALOGUE[species].label}! ${meatLabel}.`,
-            nonce: Date.now(),
-          });
-          if (anchor) world.current?.floatAt(anchor, `+${meatLabel}`, "gain");
+        // A hunt moves no Gold either. `start-hunt` says what the woods turned up and the map plays the stalk against exactly
+        // that; `take-shot` says how the report was settled.
+        if (body.action === "start-hunt" && data.huntStarted) {
+          const started = data.huntStarted;
+          if (started.blocked || !started.attemptId || started.seed === undefined) {
+            refusedSound();
+            if (started.blocked) {
+              setLastCollect({ text: started.blocked, nonce: Date.now() });
+              if (anchor) world.current?.floatAt(anchor, started.blocked, "deny");
+            }
+          } else {
+            const attemptId = started.attemptId;
+            world.current?.startHuntScope({
+              species: started.species,
+              weapon: started.weapon,
+              level: started.level,
+              assist: started.assist,
+              seed: started.seed,
+              onShot: (report) => {
+                void actForOpening.current?.({
+                  action: "take-shot",
+                  attemptId,
+                  releaseMs: report.releaseMs,
+                  holdStartMs: report.holdStartMs,
+                });
+              },
+              onLost: () => {
+                void actForOpening.current?.({ action: "abandon-hunt" });
+                if (anchor) world.current?.floatAt(anchor, "It got startled off.", "deny");
+              },
+            });
+          }
+        }
+        if (body.action === "take-shot" && data.shot) {
+          const { shot } = data;
+          if (shot.harvest) {
+            const { harvest } = shot;
+            const parts = [machineItemLabel(harvest.item, harvest.quantity)];
+            if (harvest.pelts > 0) parts.push(machineItemLabel("pelt", harvest.pelts));
+            setLastCollect({ text: `${QUARRY_CATALOGUE[shot.species].label}! ${parts.join(" and ")}.`, nonce: Date.now() });
+            if (anchor) world.current?.floatAt(anchor, `+${parts.join(" +")}`, "gain");
+          } else if (shot.spooked) {
+            setLastCollect({ text: shot.spooked, nonce: Date.now() });
+          }
+        }
+        if (body.action === "buy-hunting-tag" && data.boughtTag) {
+          goldSound();
+          setLastCollect({ text: "Hunting Tag bought.", nonce: Date.now() });
         }
         // Chopping, mining and clearing are answered in the scene: the swing,
         // the strike and the pieces bursting into his hands. Only a sector
@@ -4299,43 +4373,24 @@ export function StackAcresFarm() {
   const carrying = readyUnits.length;
 
   /**
-   * A finger landed on the brush at the Ancestral Oak. From here it is a
-   * stalk played on the open map: closing the distance without startling the
-   * animal, then pressing Use, is what decides whether `bag-quarry` is sent
-   * at all (see lib/stackacres/hunt-proximity.ts).
-   *
-   * The species here is DIFFICULTY ONLY, rolled locally to pick how hard the
-   * stalk is; what this one actually yields is the server's roll inside
-   * `bag-quarry`, so the scope's copy stays species-free and the response's
-   * toast is what names it. The GEAR is the real input -- the Handheld
-   * Camera until the farm reaches Level 4, the Telephoto Lens Scanner after.
+   * A finger landed on the Deep Woods' brush. The server decides what the
+   * woods turn up (`start-hunt`); the map then plays the stalk against exactly
+   * that. A young animal, or big game with no Hunting Tag, comes back as a
+   * sighting with nothing to stalk and costs no energy.
    */
   const onWorldThicketTap = useCallback(
     (at: TapPoint) => {
       tapAnchor.current = at;
-      // Checked before the stalk, so a tired player is never made to finish
-      // one the server would refuse. The server checks again on `bag-quarry`.
+      // Checked before the request, so a tired player is not sent to the
+      // server for a refusal. The server checks again.
       if (energyAt(energy, new Date()) < HUNTING_STALK_ENERGY) {
         refusedSound();
         world.current?.floatAt(at, TOO_TIRED_TO_HUNT, "deny");
         return;
       }
-      world.current?.startHuntScope({
-        species: rollQuarryDifficulty(),
-        weapon: bestWeapon(shopProgress),
-        baggedHint: "Back to the farm",
-        onBagged: () => {
-          void act({ action: "bag-quarry" });
-        },
-        onLost: () => {
-          // No catch, no cost: it simply heard something and moved off.
-          // Said where the stalk started, the same place a refusal here
-          // would be said.
-          world.current?.floatAt(at, "It got startled off.", "deny");
-        },
-      });
+      void act({ action: "start-hunt", assist: huntAssistRef.current });
     },
-    [act, energy, shopProgress],
+    [act, energy],
   );
 
   /** Checked before he swings the axe or clears land, so a tired farmer is
@@ -5284,6 +5339,59 @@ export function StackAcresFarm() {
                     You have <strong>{feed}</strong> {feed === 1 ? "serving" : "servings"} in the
                     barn.
                   </p>
+                </>
+              )}
+
+              {storeTab === "hunting" && (
+                <>
+                  <StoreShelf icon="ico-huntingtag">Hunting Tags</StoreShelf>
+                  <div className="sa-stock-cards">
+                    <div className="sa-stock-card" data-testid="sa-buy-hunting-tag">
+                      <StackAcresIcon name="ico-huntingtag" size={40} />
+                      <h3>Hunting Tag</h3>
+                      <p className="sa-stock-terms">
+                        Lets you take one deer or boar in the Deep Woods. Rabbits need no tag. Only grown animals,
+                        and only a clean shot uses the tag.
+                      </p>
+                      <p className="sa-stock-yield">
+                        <StoreCost amount={hunt?.tagPrice ?? HUNTING_TAG_PRICE} />
+                      </p>
+                      <p className="sa-sheet-note">
+                        You hold {processing.inventory.hunting_tag ?? 0}.{" "}
+                        {hunt
+                          ? `${hunt.tagsLeft} of ${hunt.perWeek} on sale this game week${
+                              hunt.tagsLeft === 0
+                                ? `, back in ${hunt.daysLeft} game ${hunt.daysLeft === 1 ? "day" : "days"}`
+                                : ""
+                            }.`
+                          : ""}
+                      </p>
+                      <button
+                        type="button"
+                        className="sa-cta"
+                        disabled={
+                          isPending("buy-hunting-tag") ||
+                          (hunt !== null && hunt.tagsLeft === 0) ||
+                          !((profile?.unlimitedGold ?? false) || (profile?.goldBalance ?? 0) >= (hunt?.tagPrice ?? HUNTING_TAG_PRICE))
+                        }
+                        onClick={() => {
+                          buySound();
+                          void act({ action: "buy-hunting-tag" });
+                        }}
+                      >
+                        {hunt !== null && hunt.tagsLeft === 0 ? "Sold out this week" : "Buy"}
+                      </button>
+                    </div>
+                  </div>
+                  <StoreShelf icon="ico-bow">Aim</StoreShelf>
+                  <label className="sa-sheet-note" data-testid="sa-hunt-assist">
+                    <input
+                      type="checkbox"
+                      checked={huntAssist}
+                      onChange={(event) => chooseHuntAssist(event.target.checked)}
+                    />{" "}
+                    Easy aim: a wider green zone, but no prime cut.
+                  </label>
                 </>
               )}
 

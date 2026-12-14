@@ -68,7 +68,7 @@ describe("stored XP", () => {
         { skill: "fishing", xp: -4 },
         { skill: "husbandry", xp: "7" },
       ]),
-    ).toEqual({ farming: 12, forestry: 0, fishing: 0, husbandry: 7 });
+    ).toEqual({ farming: 12, forestry: 0, fishing: 0, husbandry: 7, hunting: 0 });
   });
 
   it("keeps the higher reading and never gives XP back", () => {
@@ -128,7 +128,7 @@ describe("what a level changes", () => {
     expect(fishingBarBonus(99)).toBe(fishingBarBonus(MAX_SKILL_LEVEL));
   });
 
-  it("names the four trades and no others", () => {
-    expect([...SKILL_IDS]).toEqual(["farming", "forestry", "fishing", "husbandry"]);
+  it("names the five trades and no others", () => {
+    expect([...SKILL_IDS]).toEqual(["farming", "forestry", "fishing", "husbandry", "hunting"]);
   });
 });

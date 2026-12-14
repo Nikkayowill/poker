@@ -60,7 +60,10 @@ import {
   claimStackAcresStarterSeeds,
   payStackAcresUpkeep,
   drawStackAcresWater,
-  bagStackAcresQuarry,
+  buyStackAcresHuntingTag,
+  startStackAcresHunt,
+  takeStackAcresShot,
+  abandonStackAcresHunt,
   chopStackAcresWoodTree,
   gatherStackAcresForage,
   mineStackAcresStoneNode,
@@ -279,10 +282,17 @@ const bodySchema = z.discriminatedUnion("action", [
   // no Gold. Which fish is the server's own dice roll.
   // `bait` spends one Radish for better odds.
   z.object({ action: z.literal("catch-fish"), bait: z.boolean(), cast: z.number().min(0).max(1) }),
-  // A completed stalk at the Oak's treeline. Fills the shelf with meat and a
-  // meat, same as a catch -- moves no Gold. Which quarry it was is the
-  // server's own dice roll.
-  z.object({ action: z.literal("bag-quarry") }),
+  // The Deep Woods. A tag spends Gold; a harvest moves none. The server rolls
+  // the animal and replays the shot, so none of this names a prize.
+  z.object({ action: z.literal("buy-hunting-tag") }),
+  z.object({ action: z.literal("start-hunt"), assist: z.boolean() }),
+  z.object({
+    action: z.literal("take-shot"),
+    attemptId: z.string().uuid(),
+    releaseMs: z.number().int().min(0).max(60_000),
+    holdStartMs: z.number().int().min(0).max(60_000).nullable(),
+  }),
+  z.object({ action: z.literal("abandon-hunt") }),
   // One swing at a tree (lib/stackacres/wood.ts). Fills the shelf with Wood,
   // same as a catch or a bagged stalk -- moves no Gold.
   z.object({
@@ -634,8 +644,18 @@ function run(token: string, action: StackAcresAction, now: Date) {
       return sleepStackAcres(token, now);
     case "begin-day":
       return beginStackAcresDay(token, now);
-    case "bag-quarry":
-      return bagStackAcresQuarry(token, now);
+    case "buy-hunting-tag":
+      return buyStackAcresHuntingTag(token, now);
+    case "start-hunt":
+      return startStackAcresHunt(token, { assist: action.assist }, now);
+    case "take-shot":
+      return takeStackAcresShot(
+        token,
+        { attemptId: action.attemptId, releaseMs: action.releaseMs, holdStartMs: action.holdStartMs },
+        now,
+      );
+    case "abandon-hunt":
+      return abandonStackAcresHunt(token, now);
     case "chop-tree":
       return chopStackAcresWoodTree(token, action.nodeId, now);
     case "gather-forage":

@@ -237,6 +237,8 @@ const AREAS: TopdownArea[] = [
   "empire",
   // The City, reached over the Homestead's west bridge, and the grocery on its square.
   "city", "grocery",
+  // The Deep Woods, through the cave in the Homestead's northeast hill.
+  "thicket",
 ];
 /**
  * Which place's pictures each area loads with. The Homestead's load with the game and stay. Every other place's
@@ -249,6 +251,7 @@ const LOADS_WITH: Record<TopdownArea, TopdownArea> = {
   homestead: "homestead", barn: "homestead", workshop: "homestead", farmhouse: "homestead",
   empire: "empire",
   city: "city", grocery: "city",
+  thicket: "thicket",
 };
 /** Atlases an area draws from beyond its own props sheet. */
 const AREA_ATLASES: Partial<Record<TopdownArea, readonly string[]>> = { grocery: ["decor"] };
@@ -287,6 +290,7 @@ export const AREA_NAMES: Record<TopdownArea, string> = {
   empire: "The Far Field",
   grocery: "The Grocery",
   city: "Town Square",
+  thicket: "The Deep Woods",
 };
 /** What a stall says when nobody is minding it. */
 const STALL_CLOSED = "Closed for now. Opens in the morning";

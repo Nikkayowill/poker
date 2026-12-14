@@ -1,46 +1,31 @@
 /**
- * What lives in the Oak's brush, what a photographed sighting logs, and
- * which gear is in hand.
+ * What lives in the Deep Woods, what a clean harvest brings home, and which
+ * bow is in hand.
  *
- * NON-VIOLENT BY DESIGN. This loop was reskinned from a hunting frame to a
- * wildlife-photography one: the player is documenting the treeline's animals,
- * not taking them. Internal identifiers ("bow"/"rifle", `meat`) are
- * left exactly as they were -- they are not shown to a player, and `meat`'s
- * item_id is already written into production `homestead_inventory` rows for
- * anyone who logged a sighting before this reskin, so renaming the id itself
- * would orphan those rows. Only the words a player actually reads --
- * `HUNTING_WEAPON_DEFS`' labels/hints and ./machine-items.ts's own catalogue
- * entries -- changed.
+ * ETHICAL BY RULE, NOT BY LABEL. Three things hold the loop honest:
  *
- * Pure, and split from ./hunt-proximity.ts the same way ./fishing.ts is split
- * from ./fishing-gauge.ts: this file is the catalogue and the odds, that one
- * is the skill check. Which quarry a completed stalk actually gives is the
- * server's roll (`bagStackAcresQuarry` calls `pickQuarry`), never the
- * client's -- the scanner only decides that the player earned one.
+ * - Only a MATURE animal can be taken. Young ones (a fawn, a kit, a piglet)
+ *   still wander the woods, and the ring refuses them.
+ * - Deer and boar are big game and need a Hunting Tag, bought for Gold at the
+ *   Supply Store and capped per game week (./hunting-tags.ts). Rabbits are
+ *   small game and need none.
+ * - A shot is clean or it is nothing. A release in the red aborts and
+ *   spooks the animal; it never wounds one (./hunt-aim.ts).
  *
- * WHY THIS EXISTS AT ALL. ./wildlife.ts's predators used to walk onto the
- * farm at night and chew a fence down. The top-down world never drew any of
- * that (every one of its defense methods is a named no-op in
- * components/arcade/stackacres-td/topdown-world.tsx), so the animals were a
- * system nobody could see. Hunting turns the same population the other way
- * round: the player goes to the treeline instead of the treeline coming to
- * the player. ./wildlife.ts is left exactly as it is -- still the source of
- * the fence tiers the districts are priced against -- and nothing here
- * reads or writes it.
+ * Pure, and split from ./hunt-proximity.ts (the stalk) and ./hunt-aim.ts
+ * (the shot) the same way ./fishing.ts is split from ./fishing-gauge.ts:
+ * this file is the catalogue, the odds and the yields. WHICH animal a stalk
+ * meets, whether it is mature and how well a shot lands are all the server's
+ * to decide (`startStackAcresHunt`, `takeStackAcresShot`), never the client's.
  *
- * The Ancestral Oak was where this happened: its map had the only "thicket"
- * tag in the game (art/stackacres-td/areas/rig/oak.py), so reaching the Oak
- * WAS the gate, without this file needing one of its own. That has been
- * moot since HOMESTEAD_ONLY shut every outer district on 2026-09-22 --
- * nothing in the live game has tapped a thicket since -- and the Oak's map
- * is gone outright as of 2026-09-28 (../story/travelers.ts's own header),
- * so there is currently no way back in. Everything below still compiles and
- * still holds its own tests; it is waiting on a thicket somewhere reachable,
- * not rewritten.
+ * Item ids: `meat` is the game meat every harvest gives (it has been a stored
+ * inventory id since the first hunting pass); a shot in the heart of the
+ * green gives `prime_venison` instead, plus a clean pelt from big game.
+ *
+ * Internal ids `bow` and `longbow` are never shown to a player.
  */
 
-import { levelUnlock, storyLevel, type StoryUnlock } from "./story/unlocks";
-import type { StackAcresShopProgress } from "./shop-locks";
+import { levelForXp, type SkillXp } from "./skills";
 
 /* ------------------------------------------------------------------ */
 /* Quarry                                                              */
@@ -51,8 +36,7 @@ export const QUARRY_SPECIES = ["rabbit", "deer", "boar"] as const;
 export type QuarrySpecies = (typeof QUARRY_SPECIES)[number];
 
 /** Out of 100, the same common/uncommon/rare shape ./fishing.ts's own
- *  `FISH_WEIGHTS` uses -- a player who has learned what a Catfish means
- *  already knows what a Boar means. */
+ *  `FISH_WEIGHTS` uses. */
 const QUARRY_WEIGHTS: Readonly<Record<QuarrySpecies, number>> = {
   rabbit: 55,
   deer: 32,
@@ -61,47 +45,101 @@ const QUARRY_WEIGHTS: Readonly<Record<QuarrySpecies, number>> = {
 
 export interface QuarryDef {
   readonly label: string;
-  /** Field Notes a logged sighting yields -- see ./machine-items.ts's `meat`
-   *  catalogue entry, whose item_id stays `meat` (see this file's header)
-   *  even though the label a player reads is not. Always at least 1, so no
-   *  completed stalk ever ends in an empty shelf. */
+  /** What a young one of this species is called. */
+  readonly youngLabel: string;
+  /** Big game needs a Hunting Tag; small game does not. */
+  readonly bigGame: boolean;
+  /** Game meat a clean harvest gives. Always at least 1. */
   readonly meat: number;
+  /** Clean pelts a clean harvest gives. Small game gives none. */
+  readonly pelts: number;
+}
+
+export const QUARRY_CATALOGUE: Readonly<Record<QuarrySpecies, QuarryDef>> = {
+  rabbit: { label: "Rabbit", youngLabel: "Kit", bigGame: false, meat: 1, pelts: 0 },
+  deer: { label: "Deer", youngLabel: "Fawn", bigGame: true, meat: 3, pelts: 1 },
+  boar: { label: "Boar", youngLabel: "Piglet", bigGame: true, meat: 5, pelts: 1 },
+};
+
+export function isBigGame(species: QuarrySpecies): boolean {
+  return QUARRY_CATALOGUE[species].bigGame;
+}
+
+/** Share of the woods' animals that are grown. The rest are young and left alone. */
+export const MATURE_SHARE = 0.78;
+
+export interface Sighting {
+  readonly species: QuarrySpecies;
+  readonly mature: boolean;
 }
 
 /**
- * Priced through ./machine-items.ts's own Field Notes sell
- * price rather than here, so one stalk is worth roughly what one cast is: a
- * Rabbit lands around a Bluegill, a Deer around a Trout, a Boar a little
- * under a Catfish. The ladder is deliberately flatter than fishing's -- a
- * Boar is 13% of stalks against a Catfish's 10%, and the stalk itself is the
- * harder game.
+ * What a walk into the brush turns up. Boar only roams for a hunter with a
+ * Longbow: the bow is for rabbit and deer, and a bigger animal wants a
+ * bigger bow. Takes the RNG as a parameter, same reason `pickCaughtFish` does.
  */
-export const QUARRY_CATALOGUE: Readonly<Record<QuarrySpecies, QuarryDef>> = {
-  rabbit: { label: "Rabbit", meat: 1 },
-  deer: { label: "Deer", meat: 3 },
-  boar: { label: "Boar", meat: 5 },
-};
-
-/** Which quarry a completed stalk gives, weighted by `QUARRY_WEIGHTS`. Takes
- *  the RNG as a parameter for the same reason `pickCaughtFish` does: a test
- *  hands it a fixed sequence instead of patching `Math.random`. */
-export function pickQuarry(random: () => number = Math.random): QuarrySpecies {
-  const roll = random() * 100;
+export function rollSighting(weapon: HuntingWeapon, random: () => number = Math.random): Sighting {
+  const pool = QUARRY_SPECIES.filter((species) => species !== "boar" || weapon === "longbow");
+  const total = pool.reduce((sum, species) => sum + QUARRY_WEIGHTS[species], 0);
+  const roll = random() * total;
   let acc = 0;
-  for (const species of QUARRY_SPECIES) {
-    acc += QUARRY_WEIGHTS[species];
-    if (roll < acc) return species;
+  let species: QuarrySpecies = pool[pool.length - 1];
+  for (const candidate of pool) {
+    acc += QUARRY_WEIGHTS[candidate];
+    if (roll < acc) {
+      species = candidate;
+      break;
+    }
   }
-  return QUARRY_SPECIES[QUARRY_SPECIES.length - 1];
+  return { species, mature: random() < MATURE_SHARE };
+}
+
+/** What a sighting is called on screen: "Deer", or "Fawn" for a young one. */
+export function sightingLabel(sighting: Sighting): string {
+  const def = QUARRY_CATALOGUE[sighting.species];
+  return sighting.mature ? def.label : def.youngLabel;
+}
+
+/** What a sighting that cannot be taken says, or null when it can be. */
+export function whyNotTakeable(sighting: Sighting, hasTag: boolean): string | null {
+  if (!sighting.mature) {
+    return `A ${QUARRY_CATALOGUE[sighting.species].youngLabel.toLowerCase()}. Too young to take. Let it grow.`;
+  }
+  if (isBigGame(sighting.species) && !hasTag) {
+    return `A ${QUARRY_CATALOGUE[sighting.species].label.toLowerCase()}. You need a Hunting Tag for big game. The Supply Store sells them.`;
+  }
+  return null;
+}
+
+/* ------------------------------------------------------------------ */
+/* Yield                                                               */
+/* ------------------------------------------------------------------ */
+
+/** How well a shot landed. `prime` is the heart of the green band. */
+export type ShotQuality = "clean" | "prime";
+
+export interface HarvestYield {
+  readonly item: "meat" | "prime_venison";
+  readonly quantity: number;
+  /** Clean pelts, on top of the meat. */
+  readonly pelts: number;
+}
+
+/**
+ * What a clean harvest brings home. Small game has no prime cut (a rabbit is
+ * a rabbit), so a prime shot at one is still plain game meat.
+ */
+export function harvestYield(species: QuarrySpecies, quality: ShotQuality): HarvestYield {
+  const def = QUARRY_CATALOGUE[species];
+  const prime = quality === "prime" && def.bigGame;
+  return { item: prime ? "prime_venison" : "meat", quantity: def.meat, pelts: def.pelts };
 }
 
 /* ------------------------------------------------------------------ */
 /* Gear                                                                */
 /* ------------------------------------------------------------------ */
 
-// Internal ids stay "bow"/"rifle" -- see this file's header on why the
-// reskin only ever touches the words a player reads.
-export const HUNTING_WEAPONS = ["bow", "rifle"] as const;
+export const HUNTING_WEAPONS = ["bow", "longbow"] as const;
 
 export type HuntingWeapon = (typeof HUNTING_WEAPONS)[number];
 
@@ -110,54 +148,50 @@ export interface HuntingWeaponDef {
   /** One line for the slot's title, same shape as `BeltToolDef.hint`. */
   readonly hint: string;
   /** A painter in components/arcade/stackacres/stackacres-art.ts, kept a
-   *  plain string so this file stays free of a components/ import -- the
-   *  same posture ./toolbelt.ts and ./items.ts both take. */
+   *  plain string so this file stays free of a components/ import. */
   readonly icon: string;
 }
 
-/** A Handheld Camera first, a Telephoto Lens Scanner at Level 4 (see
- *  `TELEPHOTO_LEVEL`). Both are photography gear, never weapons -- what a
- *  player carries into the brush documents a sighting, and what a stalk
- *  actually ends in is `attemptCatch` in ./hunt-proximity.ts triggering a
- *  camera shutter flash, never a discharge of any kind. */
 export const HUNTING_WEAPON_DEFS: Readonly<Record<HuntingWeapon, HuntingWeaponDef>> = {
   bow: {
-    label: "Handheld Camera",
-    hint: "Track something in the brush and frame your shot.",
-    icon: "ico-camera",
+    label: "Hunting Bow",
+    hint: "Stalk quietly, steady your breath and take one clean shot.",
+    icon: "ico-bow",
   },
-  rifle: {
-    label: "Telephoto Lens Scanner",
-    hint: "A longer, steadier lens -- it frames a clear shot from farther back.",
-    icon: "ico-telephoto",
+  longbow: {
+    label: "Longbow",
+    hint: "Reaches farther and opens the woods to boar.",
+    icon: "ico-longbow",
   },
 };
 
 /**
- * The Telephoto Lens Scanner's gate. DERIVED, NEVER STORED, the same rule
- * ./shop-locks.ts sets for Ray's shelf and ./story/unlocks.ts for the
- * travelers: this is `levelUnlock(4)`, which is the very same milestone
- * count the Mine already opens on, so a player reading "Requires: three
- * milestones" in two places is being told the same thing by the same code.
- *
- * A stored `owns_telephoto` column was the alternative and was not taken: it
- * would be a migration, and a second source of truth for a fact the farm
- * already knows.
+ * The Longbow's gate: Hunting skill level, the way Palia gates each bow tier
+ * on its own skill. DERIVED, NEVER STORED -- the level comes from the XP the
+ * server already keeps (./skills.ts), so there is no second source of truth
+ * and nothing to migrate.
  */
-export const RIFLE_LEVEL = 4;
+export const LONGBOW_HUNTING_LEVEL = 4;
 
-export const RIFLE_UNLOCK: StoryUnlock = levelUnlock(RIFLE_LEVEL);
-
-/** Whether this farm has earned the Telephoto Lens Scanner yet. */
-export function rifleUnlocked(progress: StackAcresShopProgress): boolean {
-  return storyLevel(progress) >= RIFLE_LEVEL;
+export function longbowUnlocked(skills: SkillXp): boolean {
+  return levelForXp(skills.hunting) >= LONGBOW_HUNTING_LEVEL;
 }
 
-/** The best gear this farm may carry: the Telephoto Lens Scanner once it is
- *  earned, the Handheld Camera before that. There is never an empty-handed
- *  state -- the camera is the floor, the way `hand` is the belt's resting
- *  slot. */
-export function bestWeapon(progress: StackAcresShopProgress): HuntingWeapon {
-  return rifleUnlocked(progress) ? "rifle" : "bow";
+/** The best bow this farmer may carry. There is never an empty-handed state. */
+export function bestWeapon(skills: SkillXp): HuntingWeapon {
+  return longbowUnlocked(skills) ? "longbow" : "bow";
 }
 
+/** Hunting XP one clean harvest earns. A spooked shot earns none. */
+export const HUNTING_XP: Readonly<Record<QuarrySpecies, number>> = {
+  rabbit: 6,
+  deer: 14,
+  boar: 20,
+};
+
+/** Extra XP for a prime shot. */
+export const PRIME_SHOT_XP = 4;
+
+export function huntingXp(species: QuarrySpecies, quality: ShotQuality): number {
+  return HUNTING_XP[species] + (quality === "prime" ? PRIME_SHOT_XP : 0);
+}

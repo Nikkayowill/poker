@@ -53,8 +53,8 @@ describe("RECIPE_CATALOGUE", () => {
       expect(recipesForMachine(kind).length).toBeGreaterThan(0);
     }
     expect(recipesForMachine("dairy")).toEqual(["cheese"]);
-    expect(recipesForMachine("oven")).toEqual(["cake", "bread", "biscuits", "pot_pie"]);
-    expect(recipesForMachine("counter")).toEqual(["salad", "coleslaw"]);
+    expect(recipesForMachine("oven")).toEqual(["cake", "bread", "biscuits", "pot_pie", "meat_pie"]);
+    expect(recipesForMachine("counter")).toEqual(["salad", "coleslaw", "cured_pelt"]);
     expect(recipesForMachine("loom")).toEqual(["cloth", "wool_blanket"]);
   });
 
@@ -132,6 +132,31 @@ describe("batches", () => {
   });
 });
 
+describe("the game recipes", () => {
+  it("prices the meat pie, the stew and the cured pelt off what their inputs sell for", () => {
+    // A Flour at 24, 2 Game Meat at 10, a Potato at 1 and an Onion at 2.
+    expect(recipeRawGoldValue("meat_pie")).toBe(47);
+    // A Prime Venison at 18, a Game Meat at 10, 2 Potatoes at 1, 2 Carrots at 5 and an Onion at 2.
+    expect(recipeRawGoldValue("venison_stew")).toBe(42);
+    // One Clean Pelt at 14.
+    expect(recipeRawGoldValue("cured_pelt")).toBe(14);
+    expect(machineItemSellPrice("meat_pie")).toBe(52);
+    expect(machineItemSellPrice("venison_stew")).toBe(47);
+    expect(machineItemSellPrice("cured_pelt")).toBe(16);
+  });
+
+  it("runs the pie in the Oven, the stew in the Stew Pot and the cure at the Counter", () => {
+    expect(RECIPE_CATALOGUE.meat_pie.machine).toBe("oven");
+    expect(RECIPE_CATALOGUE.venison_stew.machine).toBe("stew_pot");
+    expect(RECIPE_CATALOGUE.cured_pelt.machine).toBe("counter");
+  });
+
+  it("makes a Prime Venison the one thing only a prime shot can feed", () => {
+    const needsPrime = RECIPE_IDS.filter((id) => RECIPE_CATALOGUE[id].inputs.some((input) => input.item === "prime_venison"));
+    expect(needsPrime).toEqual(["venison_stew"]);
+  });
+});
+
 describe("recipeRawGoldValue", () => {
   it("prices the new dishes off what their inputs sell for", () => {
     // 2 Flour at 24 and an Egg at 12, four to a tray.
@@ -199,7 +224,7 @@ describe("machine item purpose hints", () => {
   it("give common raw resources a useful next step", () => {
     expect(machineItemPurpose("wood").toLowerCase()).toContain("building material");
     expect(machineItemPurpose("bluegill")).toContain("sell for Gold");
-    expect(machineItemPurpose("meat")).toContain("Exploration find");
+    expect(machineItemPurpose("meat")).toContain("Deep Woods");
     expect(machineItemPurpose("flour")).toContain("recipes");
     expect(machineItemPurpose("straw")).toContain("coop and animal bedding");
   });

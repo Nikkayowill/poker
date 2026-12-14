@@ -36,14 +36,14 @@ import { FISH_SPECIES } from "./fishing";
 
 /** Wheat, the pond's three catchable fish, and what a stalk in the Oak's
  *  brush brings back: nothing crafted, nothing harvested off a stocked unit
- *  either -- see this file's header. Meat and pelts join the fish for exactly
- *  the same reason they did, and like them nothing consumes either yet. Wood
+ *  either -- see this file's header. Game meat, pelts and the Hunting Tag join them: hunted
+ *  or bought, not grown, though the kitchen now cooks the meat. Wood
  *  and Stone join the bucket the same way again: chopped/mined, not grown or
  *  crafted, and each is a required building material
  *  (./machines.ts's `woodCost`/`stoneCost`) rather than something a recipe
  *  consumes. */
 export const MACHINE_RAW_ITEMS = [
-  ...FISH_SPECIES, "meat", "wood", "stone", "straw",
+  ...FISH_SPECIES, "meat", "prime_venison", "pelt", "hunting_tag", "wood", "stone", "straw",
 ] as const;
 export const MACHINE_PROCESSED_ITEMS = [
   "flour",
@@ -58,6 +58,9 @@ export const MACHINE_PROCESSED_ITEMS = [
   "pot_pie",
   "coleslaw",
   "wool_blanket",
+  "meat_pie",
+  "venison_stew",
+  "cured_pelt",
 ] as const;
 
 export type MachineRawItem = (typeof MACHINE_RAW_ITEMS)[number];
@@ -138,10 +141,18 @@ export const MACHINE_ITEM_CATALOGUE: Readonly<
   bluegill: { label: "Bluegill", plural: "Bluegill", icon: "ico-fish-bluegill", sellPrice: 3 },
   trout: { label: "Trout", plural: "Trout", icon: "ico-fish-trout", sellPrice: 9 },
   catfish: { label: "Catfish", plural: "Catfish", icon: "ico-fish-catfish", sellPrice: 26 },
-  // What a logged sighting yields (./hunting.ts's QUARRY_CATALOGUE). The
-  // item_id stays "meat": the label is a reskin and never touched the key
-  // already written into production `homestead_inventory` rows.
-  meat: { label: "Field Notes", plural: "Field Notes", icon: "ico-fieldnotes", sellPrice: 2 },
+  // What a clean harvest brings home (./hunting.ts). Priced so a deer or boar
+  // taken with a Hunting Tag (50 Gold, ./hunting-tags.ts) comes out a little
+  // ahead on average, with the weekly tag cap holding the total down. Rabbit
+  // meat needs no tag and is worth just one piece a stalk.
+  meat: { label: "Game Meat", plural: "Game Meat", icon: "ico-meat", sellPrice: 10 },
+  // A shot in the heart of the green band on deer or boar.
+  prime_venison: { label: "Prime Venison", plural: "Prime Venison", icon: "ico-venison", sellPrice: 18 },
+  // One from each clean deer or boar.
+  pelt: { label: "Clean Pelt", plural: "Clean Pelts", icon: "ico-pelt", sellPrice: 14 },
+  // Bought at the Supply Store and spent on a clean deer or boar harvest. It
+  // is a licence, not goods: nobody buys it, so it sells for nothing.
+  hunting_tag: { label: "Hunting Tag", plural: "Hunting Tags", icon: "ico-huntingtag", sellPrice: 0 },
   // Chopped off the Homestead's own treeline (./wood.ts). Priced low and
   // deliberately: Wood's real job is being spent on machine placement
   // (./machines.ts's `MachineDef.woodCost`), not being sold -- a Sell price
@@ -182,6 +193,12 @@ export const MACHINE_ITEM_CATALOGUE: Readonly<
   coleslaw: { label: "Coleslaw", plural: "Coleslaw", icon: "ico-cabbage", sellPrice: 10 },
   // Two Cloth at 170: 340 raw. Borrows the cloth icon.
   wool_blanket: { label: "Wool Blanket", plural: "Wool Blankets", icon: "ico-cloth", sellPrice: 380 },
+  // Flour, two Game Meat, a Potato and an Onion: 47 raw. Borrows the potato icon.
+  meat_pie: { label: "Hearty Meat Pie", plural: "Hearty Meat Pies", icon: "ico-potato", sellPrice: 52 },
+  // A Prime Venison, a Game Meat, two Potatoes, two Carrots and an Onion: 42 raw. Borrows the potato icon.
+  venison_stew: { label: "Venison Stew", plural: "Venison Stew", icon: "ico-potato", sellPrice: 47 },
+  // One Clean Pelt, cured at the counter: 14 raw.
+  cured_pelt: { label: "Cured Pelt", plural: "Cured Pelts", icon: "ico-curedpelt", sellPrice: 16 },
   // None of these has its own art yet, so each borrows its main crop's icon.
 };
 
@@ -219,7 +236,9 @@ export function machineItemPurpose(item: MachineItemId): string {
   if (item === "wood" || item === "stone") return "Building material — keep some for farm upgrades.";
   if (item === "straw") return "Farm material — keep it for coop and animal bedding.";
   if (item === "bluegill" || item === "trout" || item === "catfish") return "Catch from the pond, then sell for Gold.";
-  if (item === "meat") return "Exploration find. Sell it in town.";
+  if (item === "meat" || item === "prime_venison") return "From a clean harvest in the Deep Woods. Cook it, ship it or sell it.";
+  if (item === "pelt") return "A clean pelt. Cure it at the kitchen counter, or sell it.";
+  if (item === "hunting_tag") return "Lets you take one deer or boar. Spent on a clean harvest.";
   if (isMachineProcessedItem(item)) return "Use in recipes or town orders, or sell it in town.";
   return "Use in recipes, animal care, gifts, or town orders.";
 }

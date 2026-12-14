@@ -101,6 +101,8 @@ export function busHasLeft(cycle: number, gameDay: number, hour: number): boolea
 export interface BusFacts {
   readonly stocks: readonly StackAcresStock[];
   readonly machines: readonly MachineKind[];
+  /** The farmer has taken game in the Deep Woods, so the town may ask for it. */
+  readonly hunts?: boolean;
 }
 
 interface Candidate {
@@ -122,6 +124,10 @@ const CANDIDATES: readonly Candidate[] = [
   // deliberately not renamed here because that would be a data migration.
   { item: "wool", kind: "animal-good", base: 6, can: (f) => f.stocks.includes("pig") },
   { item: "milk", kind: "animal-good", base: 6, can: (f) => f.stocks.includes("cattle") },
+  // Game from the Deep Woods. Small bases: a hunter takes a few big animals a game week at most (./hunting-tags.ts).
+  { item: "meat", kind: "animal-good", base: 3, can: (f) => f.hunts === true },
+  { item: "prime_venison", kind: "animal-good", base: 2, can: (f) => f.hunts === true },
+  { item: "pelt", kind: "material", base: 2, can: (f) => f.hunts === true },
   { item: "wood", kind: "material", base: 18, can: () => true },
   { item: "stone", kind: "material", base: 12, can: () => true },
   ...MACHINE_PROCESSED_ITEMS.map((item) => ({
@@ -147,6 +153,7 @@ function canMakeItem(item: MachineItemId, facts: BusFacts, seen: ReadonlySet<str
   if (item === "eggs") return facts.stocks.includes("hen");
   if (item === "wool") return facts.stocks.includes("pig");
   if (item === "milk") return facts.stocks.includes("cattle");
+  if (item === "meat" || item === "prime_venison" || item === "pelt") return facts.hunts === true;
   const recipe = Object.values(RECIPE_CATALOGUE).find((entry) => entry.output.item === item);
   return Boolean(recipe && facts.machines.includes(recipe.machine) && recipe.inputs.every((input) => canMakeItem(input.item, facts, next)));
 }

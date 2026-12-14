@@ -1,42 +1,32 @@
 /**
- * The stalk itself, played on the open world instead of behind glass.
+ * The stalk: walking up to an animal on the open map without being noticed.
  *
- * Replaces this module's own previous shape (a lens-and-lock minigame drawn
- * inside a fenced-off patch): there is no modal patch any more, no drag
- * target, no bow/rifle lens size or lock rate. The player walks up to the
- * quarry on the same ground the farm stands on, and the whole skill check is
- * proximity plus patience -- get close enough while `alertMeter` is still
- * under `ALERT_MAX`, then press Use.
+ * The whole skill check is proximity plus patience. Get close enough while
+ * `alertMeter` is still under `ALERT_MAX`, then tap the animal to open the
+ * shot (./hunt-aim.ts). The ring is where the harvest is won or lost; the
+ * stalk only decides whether the player gets to try.
  *
- * WHAT STAYS. ./hunting.ts still decides WHICH quarry a bagged stalk gives
- * (the server's roll inside `bag-quarry`) and nothing here reads or writes
- * that. `QUARRY_PROFILES`' idle/roam shape -- walk to a spot, stand on it,
- * pick another -- is kept exactly, because it is the same shape
- * ./wildlife.ts's `stepPeacefulCreature` already gives every other
- * wandering animal on this map; only the space it moves in changed, from a
- * 0..1 patch fraction to the world's own device-pixel units (see
- * ./world.ts's `WorldPoint`). And RED-LIGHT-GREEN-LIGHT survives too: an
- * animal only reads what is happening near it while it is standing still and
- * looking around (`quarryMode === "resting"`); while it is walking, it is
- * busy, and closing distance is free. That pair of rules was measured and
- * kept after two speed-based alternatives failed playtests (see git history
- * on this module's prior lens-based form), and nothing about moving the
- * stalk onto the open map changes why it works.
+ * Which animal it is, and whether it is grown, is the server's roll
+ * (`startStackAcresHunt`) and nothing here reads or writes that. The
+ * idle/roam shape (walk to a spot, stand on it, pick another) is the same one
+ * ./wildlife.ts's `stepPeacefulCreature` gives every other wandering animal.
  *
- * WHAT'S GONE. No lens radius, no lock meter, no "hold the mark", no vector
- * aiming line, no bow-draw or rifle-shot trajectory. A weapon now changes
- * exactly one pair of numbers -- `focusRadius`, how close is close enough,
- * and `approachDiscount`, how much of a rushed final approach it forgives --
- * and nothing about how the world is drawn. The rifle is still the earned
- * reward (see ./hunting.ts's `RIFLE_LEVEL`); it just reaches farther and
- * forgives more instead of aiming steadier.
+ * RED LIGHT, GREEN LIGHT. An animal only reads what is happening near it
+ * while it is standing still and looking around (`quarryMode === "resting"`);
+ * while it walks it is busy, and closing distance is free. Two speed-based
+ * alternatives failed playtests and this pair of rules was kept.
+ *
+ * AWARENESS IS SHOWN. Stealth games fill a meter gradually and tell the
+ * player where it stands. `awarenessState` turns the meter into three
+ * readable states (calm, watching, alert) for the scene to draw. The meter
+ * fills faster inside `CLOSE_ZONE`, and Hunting skill shrinks both the radius
+ * an animal notices from and how fast the meter fills.
  *
  * Every function takes its RNG as a parameter, same reason ./hunting.ts's
- * `pickQuarry` does: a test hands it a fixed sequence instead of patching
- * `Math.random`.
+ * `rollSighting` does: a test hands it a fixed sequence.
  */
 
-import { QUARRY_SPECIES, type HuntingWeapon, type QuarrySpecies } from "./hunting";
+import type { HuntingWeapon, QuarrySpecies } from "./hunting";
 import { clampFrameMs, type WorldPoint } from "./world";
 
 /**
@@ -62,6 +52,29 @@ const PLAYER_STILL_SPEED = 6;
  */
 const NOTICE_RADIUS = 110;
 
+/** Each Hunting level takes this share off the radius an animal notices from. */
+export const NOTICE_SKILL_RELIEF = 0.04;
+
+/** Each Hunting level takes this share off how fast the alert meter fills. */
+export const WARINESS_SKILL_RELIEF = 0.03;
+
+/** Inside this distance the alert meter fills faster: it is a close-up animal's own sense of you. */
+export const CLOSE_ZONE = 45;
+export const CLOSE_ZONE_WARINESS = 1.4;
+
+/** Alert at which an animal is watching, and at which it is about to bolt. */
+export const WATCHING_AT = 30;
+export const ALERT_AT = 70;
+
+function levelOf(level: number): number {
+  return Math.max(0, Math.min(10, Number.isFinite(level) ? Math.trunc(level) : 0));
+}
+
+/** The radius a resting animal notices a moving farmer from, at a Hunting level. */
+export function noticeRadius(level: number): number {
+  return NOTICE_RADIUS * (1 - NOTICE_SKILL_RELIEF * levelOf(level));
+}
+
 /** How long a stalk may run before wariness alone ends it, in seconds, at a
  *  species' baseline. Not enforced as a timer -- it falls out of
  *  `warinessPerSec` filling `alertMeter` -- but it is the number that field
@@ -74,29 +87,29 @@ export const ALERT_MAX = 100;
 
 export interface HuntWeaponProfile {
   /** The focus range window: how close the player must be to the quarry's
-   *  centre to attempt a catch, in world units. The Telephoto Lens Scanner
-   *  reaches farther -- it is a Level 4 reward, and a reward that only a
-   *  camera's own arm's-length approach could use would not read as one
-   *  (see ./hunting.ts's `RIFLE_UNLOCK`). */
+   *  centre to take a shot, in world units. The Longbow
+   *  reaches farther -- it is an earned reward, and one that only the bow's own
+   *  arm's-length approach could use would not read as one (see
+   *  ./hunting.ts's `LONGBOW_HUNTING_LEVEL`). */
   readonly focusRadius: number;
   /** 0..1, how much of a rushed final approach's alert cost the weapon
-   *  forgives. The rifle means a longer, steadier hold from farther back;
+   *  forgives. The Longbow means a longer, steadier hold from farther back;
    *  the bow means getting properly close and staying careful the whole
    *  way in. */
   readonly approachDiscount: number;
 }
 
-/** Bow first, rifle at Level 4 (see ./hunting.ts's `RIFLE_UNLOCK`). The
- *  rifle is better at both numbers, deliberately -- it is earned, and
- *  StackAcres' audience should not have to work out a trade-off to know an
- *  upgrade happened. The stalk stays hard because the QUARRY scales, not
- *  because the tool fights the player. */
+/** Bow first, Longbow at Hunting level 4 (see ./hunting.ts's
+ *  `LONGBOW_HUNTING_LEVEL`). The Longbow is better at both numbers,
+ *  deliberately -- it is earned, and the audience should not have to work out
+ *  a trade-off to know an upgrade happened. The stalk stays hard because the
+ *  QUARRY scales, not because the tool fights the player. */
 export const HUNT_WEAPON_PROFILES: Readonly<Record<HuntingWeapon, HuntWeaponProfile>> = {
   bow: {
     focusRadius: 26,
     approachDiscount: 0,
   },
-  rifle: {
+  longbow: {
     focusRadius: 46,
     approachDiscount: 0.35,
   },
@@ -148,16 +161,15 @@ export const QUARRY_PROFILES: Readonly<Record<QuarrySpecies, QuarryProfile>> = {
 };
 
 /**
- * `stalking` -- tracking, out of the focus range window (or too alert to
- *               try).
- * `inRange`  -- close enough that Use would attempt a catch right now; the
- *               scene's own cue to show the quick-time prompt.
- * `bagged`   -- Use was pressed while `inRange` and alert was under
- *               `ALERT_MAX`. The one winning end.
- * `fled`     -- alert filled: the animal was startled off before the shot
- *               was taken. No catch, no cost.
+ * `stalking` -- tracking, out of the focus range window.
+ * `inRange`  -- close enough that a tap on the animal opens the shot.
+ * `aiming`   -- the ring is up (./hunt-aim.ts). The stalk is frozen: the
+ *               animal stands still while the player breathes and aims.
+ * `bagged`   -- a clean release. The one winning end.
+ * `fled`     -- the animal was startled off, by wariness or by a release in
+ *               the red. No harvest, no wound.
  */
-export type HuntProximityPhase = "stalking" | "inRange" | "bagged" | "fled";
+export type HuntProximityPhase = "stalking" | "inRange" | "aiming" | "bagged" | "fled";
 
 export interface HuntProximityState {
   readonly species: QuarrySpecies;
@@ -175,6 +187,8 @@ export interface HuntProximityState {
   /** 0..`ALERT_MAX`. Filling it ends the stalk in `fled`. */
   readonly alertMeter: number;
   readonly elapsedMs: number;
+  /** Hunting level, 0 to 10: shrinks the notice radius and slows the alert meter. */
+  readonly level: number;
 }
 
 function clamp(value: number, min: number, max: number): number {
@@ -204,15 +218,6 @@ export function quarryProfile(species: QuarrySpecies): QuarryProfile {
   return QUARRY_PROFILES[species];
 }
 
-/** Which difficulty a fresh stalk plays at, weighted the same way the
- *  reward roll is, so the stalk a player fights is as hard as the thing
- *  they are statistically about to be given -- without this module ever
- *  learning what that thing turns out to be. */
-export function rollQuarryDifficulty(random: () => number = Math.random): QuarrySpecies {
-  const roll = random() * QUARRY_SPECIES.length;
-  return QUARRY_SPECIES[Math.min(QUARRY_SPECIES.length - 1, Math.floor(roll))];
-}
-
 /**
  * A fresh stalk, centred on where the player is standing when it starts.
  * The quarry spawns already partway into a roam, so the first frame has
@@ -223,8 +228,10 @@ export function createHuntProximityState(
   weapon: HuntingWeapon,
   player: WorldPoint,
   random: () => number = Math.random,
+  level = 0,
 ): HuntProximityState {
   return {
+    level: levelOf(level),
     species,
     weapon,
     phase: "stalking",
@@ -266,7 +273,7 @@ export function stepHuntProximity(
   player: WorldPoint,
   random: () => number = Math.random,
 ): HuntProximityState {
-  if (state.phase === "bagged" || state.phase === "fled") return state;
+  if (state.phase === "bagged" || state.phase === "fled" || state.phase === "aiming") return state;
 
   const frameMs = clampFrameMs(dtMs);
   const dt = frameMs / 1000;
@@ -317,12 +324,15 @@ export function stepHuntProximity(
 
   // Alert: the stalk's own clock, plus whatever a watching animal caught.
   // Only a RESTING animal is watching (red light, green light -- see this
-  // file's header), and only within `NOTICE_RADIUS`, so closing distance
+  // file's header), and only within `noticeRadius`, so closing distance
   // while it walks is free and only a moving approach while it is standing
   // still and looking around costs anything.
-  let alertDelta = profile.warinessPerSec * ALERT_MAX * dt;
+  const gap = distance(player, quarry);
+  const closeScale = gap <= CLOSE_ZONE ? CLOSE_ZONE_WARINESS : 1;
+  let alertDelta =
+    profile.warinessPerSec * (1 - WARINESS_SKILL_RELIEF * state.level) * closeScale * ALERT_MAX * dt;
   const watching = quarryMode === "resting";
-  const near = distance(player, quarry) <= NOTICE_RADIUS;
+  const near = gap <= noticeRadius(state.level);
   if (watching && near && playerSpeed > PLAYER_STILL_SPEED) {
     const closing = (playerSpeed - PLAYER_STILL_SPEED) * (1 - weapon.approachDiscount) * profile.jumpiness;
     alertDelta += closing * dt * 0.15;
@@ -341,21 +351,22 @@ export function stepHuntProximity(
 }
 
 /**
- * Takes the mark: the player's own Use press. Succeeds only while `inRange`
- * and under `ALERT_MAX` -- both already true of every `inRange` state, since
- * `stepHuntProximity` only sets that phase when alert has not filled, but
- * checked again here so a press that lands the same frame alert tips over
- * cannot sneak a catch through.
- *
- * Pressed at any other moment, this is a deliberate no-op returning the same
- * state, NOT a miss that costs the stalk -- an accidental press should never
- * cost a stalk the player had not yet earned, and a young player mashing
- * Use while tracking is the expected way to learn what the key does.
+ * Opens the shot: the player's tap on the animal. Works only while `inRange`
+ * and under `ALERT_MAX`. Pressed at any other moment it is a deliberate
+ * no-op returning the same state, NOT a miss that costs the stalk, so a
+ * young player tapping while still closing in cannot lose a stalk they had
+ * not yet earned.
  */
-export function attemptCatch(state: HuntProximityState): HuntProximityState {
+export function beginAim(state: HuntProximityState): HuntProximityState {
   if (state.phase !== "inRange") return state;
   if (state.alertMeter >= ALERT_MAX) return state;
-  return { ...state, phase: "bagged" };
+  return { ...state, phase: "aiming", quarryMode: "resting" };
+}
+
+/** The ring's outcome: a clean release bags it, anything else spooks it off. */
+export function finishAim(state: HuntProximityState, clean: boolean): HuntProximityState {
+  if (state.phase !== "aiming") return state;
+  return clean ? { ...state, phase: "bagged" } : { ...state, phase: "fled", alertMeter: ALERT_MAX };
 }
 
 /**
@@ -374,4 +385,18 @@ export function abandonStalk(state: HuntProximityState): HuntProximityState {
  *  fraction. */
 export function stalkAlarm(state: HuntProximityState): number {
   return state.alertMeter / ALERT_MAX;
+}
+
+export type AwarenessState = "calm" | "watching" | "alert";
+
+/**
+ * What the animal's awareness looks like to the player. Calm: it has not
+ * noticed anything. Watching: it is standing still and looking around near
+ * you, or the meter has started to fill. Alert: it is about to bolt.
+ */
+export function awarenessState(state: HuntProximityState): AwarenessState {
+  if (state.alertMeter >= ALERT_AT) return "alert";
+  const looking = state.quarryMode === "resting" && markDistance(state) <= noticeRadius(state.level);
+  if (looking || state.alertMeter >= WATCHING_AT) return "watching";
+  return "calm";
 }

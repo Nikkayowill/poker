@@ -120,25 +120,38 @@ export interface FishingGaugeRequest {
   readonly onClosed?: () => void;
 }
 
+/** How a shot went, as the browser saw it. The server replays the timing and decides. */
+export interface HuntShotReport {
+  /** Milliseconds after the ring opened that the finger came up. */
+  readonly releaseMs: number;
+  /** Milliseconds after the ring opened that the hold began, or null if it never did. */
+  readonly holdStartMs: number | null;
+  readonly zone: "prime" | "clean" | "early" | "late";
+}
+
 /**
- * One stalk, played on the open map, as the shell asks for it.
+ * One hunt, played on the open map, as the shell asks for it.
  *
- * `species` picks how hard the stalk plays -- how fast the animal moves and
- * how briefly it stands still -- and NOTHING else, the same way
- * `FishingGaugeRequest.species` does. It is not the prize: what a bagged
- * stalk yields is rolled server-side inside `bag-quarry`, which is why the
- * copy fields exist and why the shell passes a species-free line (see
- * `rollQuarryDifficulty` in lib/stackacres/hunt-proximity.ts).
+ * Everything here is what the SERVER turned up (`start-hunt`): the animal,
+ * the seed the ring sways on, the Hunting level. The map draws and plays it
+ * and reports only what the player did. It decides nothing: whether a shot
+ * counts, and what it brings home, is replayed and rolled server-side inside
+ * `take-shot`.
  *
- * `weapon` is the real progression input: the bow until the farm reaches
- * Level 4, the rifle after (see `bestWeapon` in lib/stackacres/hunting.ts).
+ * `weapon` is the real progression input: the Hunting Bow until the farmer's
+ * Hunting level reaches `LONGBOW_HUNTING_LEVEL`, the Longbow after (see
+ * `bestWeapon` in lib/stackacres/hunting.ts).
  */
 export interface HuntScopeRequest {
   readonly species: QuarrySpecies;
   readonly weapon: HuntingWeapon;
-  /** Hint under the alert gauge once the animal is taken. */
-  readonly baggedHint?: string;
-  readonly onBagged?: () => void;
+  readonly level: number;
+  /** Assist mode: a wider green band, no prime cut. */
+  readonly assist: boolean;
+  readonly seed: number;
+  /** The shot was taken, clean or not. */
+  readonly onShot?: (report: HuntShotReport) => void;
+  /** The animal was startled off before a shot, or the player gave up. */
   readonly onLost?: () => void;
   readonly onClosed?: () => void;
 }
@@ -243,9 +256,9 @@ export interface StackAcresWorldApi {
    * floating alert gauge is a Phaser scene layered on the same game, and the
    * world is what holds that game and the farmer's live position.
    *
-   * The shell decides what each outcome MEANS -- bagging one is what sends
-   * `bag-quarry` -- so this only reports which way the stalk went. Exactly
-   * one of `onBagged`/`onLost` fires, always followed by `onClosed`, and
+   * The shell decides what each outcome MEANS -- a shot is what sends
+   * `take-shot` -- so this only reports which way the stalk went. Exactly
+   * one of `onShot`/`onLost` fires, always followed by `onClosed`, and
    * `onClosed` fires on its own if there is no map to stalk on.
    */
   startHuntScope: (request: HuntScopeRequest) => void;
@@ -459,10 +472,9 @@ export interface StackAcresWorldProps {
    * See scene.ts's `beginCast`.
    */
   onDockTap: (at: TapPoint, castPower: number) => void;
-  /** A finger landed on the treeline at the Ancestral Oak -- the entryway to
-   *  a stalk, the way the dock is the entryway to a cast. The shell decides
-   *  whether one is on offer and with which weapon; the map only reports the
-   *  tap. */
+  /** A finger landed on the Deep Woods' brush -- the entryway to a hunt, the
+   *  way the dock is the entryway to a cast. The shell asks the server what
+   *  the woods turn up; the map only reports the tap. */
   onThicketTap: (at: TapPoint) => void;
   /** A finger landed on one of the Homestead's own choppable trees (see
    *  lib/stackacres/tree-nodes.ts). The farmer is already swinging his axe at

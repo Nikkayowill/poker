@@ -14,11 +14,13 @@ import {
 
 /** What the farm builds with and nobody in town buys. */
 const KEPT_FOR_BUILDING = ["stone"] as const;
+/** A licence, not goods. */
+const NOT_GOODS = ["hunting_tag"] as const;
 
 describe("town buyers", () => {
   it("gives every sellable item exactly one buyer", () => {
     const sellable = [...new Set(ALL_MACHINE_ITEM_IDS)].filter(
-      (item) => !(KEPT_FOR_BUILDING as readonly string[]).includes(item),
+      (item) => !(KEPT_FOR_BUILDING as readonly string[]).includes(item) && !(NOT_GOODS as readonly string[]).includes(item),
     );
     for (const item of sellable) {
       const takers = TOWN_BUYER_IDS.filter((buyer) => buyerTakes(buyer, item));
@@ -27,6 +29,13 @@ describe("town buyers", () => {
     const listed = TOWN_BUYER_IDS.flatMap((buyer) => itemsBoughtBy(buyer));
     expect(listed.length).toBe(new Set(listed).size);
     expect(new Set(listed)).toEqual(new Set(sellable));
+  });
+
+  it("buys no Hunting Tag anywhere, since a tag is a licence", () => {
+    for (const item of NOT_GOODS) {
+      expect(townBuyerFor(item), item).toBeNull();
+      expect(whoBuysLine(item)).toBe("A licence. Nobody in town buys it.");
+    }
   });
 
   it("buys no Stone anywhere, so the farm keeps it for building", () => {

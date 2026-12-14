@@ -61,18 +61,24 @@ describe("the Garden Salad recipe", () => {
 
 describe("wantedForLine", () => {
   it("names the recipes that use a crop", () => {
-    expect(recipesUsing("potato")).toEqual(["stew", "pot_pie"]);
-    expect(wantedForLine("potato")).toBe("For: Hearty Stew, Pot Pie");
-    expect(wantedForLine("onion")).toBe("For: Hearty Stew, Pot Pie");
+    expect(recipesUsing("potato")).toEqual(["stew", "pot_pie", "meat_pie", "venison_stew"]);
+    expect(wantedForLine("potato")).toBe("For: Hearty Stew, Pot Pie, Hearty Meat Pie, Venison Stew");
+    expect(wantedForLine("onion")).toBe("For: Hearty Stew, Pot Pie, Hearty Meat Pie, Venison Stew");
   });
 
   it("lists every recipe when more than one wants the item", () => {
-    expect(wantedForLine("flour")).toBe("For: Cake, Bread, Biscuits, Pot Pie");
+    expect(wantedForLine("flour")).toBe("For: Cake, Bread, Biscuits, Pot Pie, Hearty Meat Pie");
   });
 
   it("says nothing for an item nothing uses", () => {
-    expect(recipesUsing("meat")).toEqual([]);
-    expect(wantedForLine("meat")).toBeNull();
+    expect(recipesUsing("bluegill")).toEqual([]);
+    expect(wantedForLine("bluegill")).toBeNull();
+  });
+
+  it("sends game meat to the pie and the stew", () => {
+    expect(recipesUsing("meat")).toEqual(["meat_pie", "venison_stew"]);
+    expect(recipesUsing("prime_venison")).toEqual(["venison_stew"]);
+    expect(recipesUsing("pelt")).toEqual(["cured_pelt"]);
   });
 
   it("tells a wheat seed card that the Mill grinds it", () => {

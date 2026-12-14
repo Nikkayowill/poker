@@ -13,13 +13,16 @@
  * Gold enters nowhere here. It leaves once per building, on purchase (lib/server/stackacres-service.ts).
  */
 
-import area from "@/public/stackacres-td/areas/empire/area.json";
+import homesteadArea from "@/public/stackacres-td/areas/homestead/area.json";
+import empireArea from "@/public/stackacres-td/areas/empire/area.json";
 import type { MaterialCost } from "./machine-items";
 
 // The grocery is not here on purpose: it stands in the city, already running, and is bought through its
 // manager (docs/stackacres-second-map-direction.md). The Far Field is for farm and industry buildings.
-export const EMPIRE_BUILDING_KINDS = ["barn"] as const;
+export const EMPIRE_BUILDING_KINDS = ["coop", "barn", "pen", "greenhouse", "fence", "doghouse"] as const;
 export type EmpireBuildingKind = (typeof EMPIRE_BUILDING_KINDS)[number];
+export const BUILDING_AREAS = ["homestead", "empire"] as const;
+export type BuildingArea = (typeof BUILDING_AREAS)[number];
 
 export interface EmpireBuildingDef {
   label: string;
@@ -32,10 +35,25 @@ export interface EmpireBuildingDef {
   h: number;
   /** The door's column within the plan. The square in front of it, just below the plan, must stay open. */
   doorDx: number;
+  /** Areas where this kind may be placed. */
+  areas: readonly BuildingArea[];
+  /** Livestock structures must be kept away from the Farmhouse. */
+  livestock?: boolean;
 }
 
 // Prices are a first pass for the economy tuning to revisit (docs/stackacres-second-map-direction.md).
 export const EMPIRE_BUILDINGS: Readonly<Record<EmpireBuildingKind, EmpireBuildingDef>> = {
+  coop: {
+    label: "Chicken Coop",
+    blurb: "A proper home for hens, with room to fence a yard.",
+    gold: 2500,
+    materials: [{ item: "wood", quantity: 25 }],
+    w: 4,
+    h: 3,
+    doorDx: 1,
+    areas: ["homestead", "empire"],
+    livestock: true,
+  },
   barn: {
     label: "Barn",
     blurb: "Stores the harvest until it's hauled to market.",
@@ -44,6 +62,49 @@ export const EMPIRE_BUILDINGS: Readonly<Record<EmpireBuildingKind, EmpireBuildin
     w: 7,
     h: 6,
     doorDx: 3,
+    areas: ["homestead", "empire"],
+    livestock: true,
+  },
+  pen: {
+    label: "Livestock Pen",
+    blurb: "A larger fenced shelter for sheep and cattle.",
+    gold: 5000,
+    materials: [{ item: "wood", quantity: 45 }],
+    w: 8,
+    h: 5,
+    doorDx: 3,
+    areas: ["homestead", "empire"],
+    livestock: true,
+  },
+  greenhouse: {
+    label: "Greenhouse",
+    blurb: "A glasshouse for protected crops.",
+    gold: 8000,
+    materials: [{ item: "wood", quantity: 30 }],
+    w: 5,
+    h: 4,
+    doorDx: 2,
+    areas: ["homestead", "empire"],
+  },
+  fence: {
+    label: "Fence",
+    blurb: "A short fence section for closing a pasture yard.",
+    gold: 250,
+    materials: [{ item: "wood", quantity: 4 }],
+    w: 1,
+    h: 1,
+    doorDx: 0,
+    areas: ["homestead", "empire"],
+  },
+  doghouse: {
+    label: "Doghouse",
+    blurb: "A little house for a farm dog.",
+    gold: 1200,
+    materials: [{ item: "wood", quantity: 12 }],
+    w: 2,
+    h: 2,
+    doorDx: 0,
+    areas: ["homestead", "empire"],
   },
 };
 
@@ -54,6 +115,8 @@ export function isEmpireBuildingKind(value: string): value is EmpireBuildingKind
 export interface EmpireBuilding {
   id: string;
   kind: EmpireBuildingKind;
+  /** Omitted by legacy Far Field snapshots; those rows are treated as `empire`. */
+  area?: BuildingArea;
   /** Top-left tile of the plan, or null while it sits in storage. */
   tx: number | null;
   ty: number | null;
@@ -100,23 +163,45 @@ export function doorTile(kind: EmpireBuildingKind, tx: number, ty: number): Tile
 }
 
 /** The Far Field's own walk grid: its size, and what its walls, trees and rocks already take up. */
-export const EMPIRE_MAP = (() => {
-  const blocked = new Set<string>();
-  for (const [tx, ty] of area.blocked) blocked.add(key(tx, ty));
-  for (const prop of area.props) for (const [tx, ty] of prop.blocks) blocked.add(key(tx, ty));
-  // The way in over the bridge, and a square round where you land: never built on.
-  const keepClear = new Set<string>();
-  const { tile } = area;
-  const around = (x0: number, y0: number, x1: number, y1: number) => {
+type PlacementMap = {
+  width: number;
+  height: number;
+  tile: number;
+  blocked: Set<string>;
+  keepClear: Set<string>;
+  spawn: Tile;
+};
+
+const PLACEMENT_MAPS = (() => {
+  const map = (area: { width: number; height: number; tile: number; blocked: readonly number[][]; props: readonly { blocks: readonly number[][] }[]; exits: readonly { x: number; y: number; w: number; h: number }[]; spawn: { x: number; y: number } }): PlacementMap => {
+    const blocked = new Set<string>();
+    for (const [tx, ty] of area.blocked) blocked.add(key(tx, ty));
+    for (const prop of area.props) for (const [tx, ty] of prop.blocks) blocked.add(key(tx, ty));
+    // The way in over the bridge, and a square round where you land: never built on.
+    const keepClear = new Set<string>();
+    const { tile } = area;
+    const around = (x0: number, y0: number, x1: number, y1: number) => {
     for (let ty = Math.floor(y0 / tile) - 1; ty <= Math.floor((y1 - 1) / tile) + 1; ty++) {
       for (let tx = Math.floor(x0 / tile) - 1; tx <= Math.floor((x1 - 1) / tile) + 1; tx++) keepClear.add(key(tx, ty));
     }
+    };
+    for (const exit of area.exits) around(exit.x, exit.y, exit.x + exit.w, exit.y + exit.h);
+    around(area.spawn.x - tile / 2, area.spawn.y - tile / 2, area.spawn.x + tile / 2, area.spawn.y + tile / 2);
+    const spawn: Tile = { tx: Math.floor(area.spawn.x / tile), ty: Math.floor(area.spawn.y / tile) };
+    return { width: area.width, height: area.height, tile, blocked, keepClear, spawn };
   };
-  for (const exit of area.exits) around(exit.x, exit.y, exit.x + exit.w, exit.y + exit.h);
-  around(area.spawn.x - tile / 2, area.spawn.y - tile / 2, area.spawn.x + tile / 2, area.spawn.y + tile / 2);
-  const spawn: Tile = { tx: Math.floor(area.spawn.x / tile), ty: Math.floor(area.spawn.y / tile) };
-  return { width: area.width, height: area.height, tile, blocked, keepClear, spawn };
+  return { homestead: map(homesteadArea), empire: map(empireArea) };
 })();
+
+/** The Far Field map, retained as the public legacy export used by existing callers. */
+export const EMPIRE_MAP = PLACEMENT_MAPS.empire;
+export const HOMESTEAD_MAP = PLACEMENT_MAPS.homestead;
+
+export const HOMESTEAD_FARMHOUSE = { tx: 31, ty: 18 } as const;
+
+export function mapForArea(area: BuildingArea) {
+  return PLACEMENT_MAPS[area];
+}
 
 /**
  * Which buildings stand where, as one string: placed buildings by id, `id:tx:ty` joined by commas. The server
@@ -126,13 +211,13 @@ export const EMPIRE_MAP = (() => {
 export function layoutFingerprint(buildings: readonly EmpireBuilding[]): string {
   return buildings
     .filter(isPlaced)
-    .map((b) => ({ id: b.id, at: `${b.id}:${b.tx}:${b.ty}` }))
+    .map((b) => ({ id: b.id, at: `${b.id}:${b.area ? `${b.area}:` : ""}${b.tx}:${b.ty}` }))
     .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
     .map((b) => b.at)
     .join(",");
 }
 
-export type PlacementProblem = "edge" | "blocked" | "bridge" | "bed" | "overlap" | "door" | "path";
+export type PlacementProblem = "edge" | "blocked" | "bridge" | "bed" | "overlap" | "door" | "path" | "farmhouse";
 
 export const PLACEMENT_MESSAGES: Readonly<Record<PlacementProblem, string>> = {
   edge: "It doesn't fit there.",
@@ -142,6 +227,7 @@ export const PLACEMENT_MESSAGES: Readonly<Record<PlacementProblem, string>> = {
   overlap: "Another building is there.",
   door: "Leave room in front of the door.",
   path: "That would block a door or you in.",
+  farmhouse: "Too close to the farmhouse — livestock need pasture space",
 };
 
 /**
@@ -151,7 +237,8 @@ export const PLACEMENT_MESSAGES: Readonly<Record<PlacementProblem, string>> = {
  * nobody builds themselves into a corner; the server doesn't know where he stands). `beds` are the Far Field
  * tiles (as "x,y" keys) with a bed dug or a path laid on them, which a building may not cover.
  */
-export function placementProblem(
+export function placementProblemForArea(
+  area: BuildingArea,
   kind: EmpireBuildingKind,
   tx: number,
   ty: number,
@@ -160,8 +247,10 @@ export function placementProblem(
   alsoReach: readonly Tile[] = [],
   beds: ReadonlySet<string> = new Set(),
 ): PlacementProblem | null {
-  const { width, height, blocked, keepClear, spawn } = EMPIRE_MAP;
-  const others = placed.filter((building) => building.id !== movingId);
+  const { width, height, blocked, keepClear, spawn } = mapForArea(area);
+  const def = EMPIRE_BUILDINGS[kind];
+  if (!def.areas.includes(area)) return "blocked";
+  const others = placed.filter((building) => (building.area ?? "empire") === area && building.id !== movingId);
   const taken = new Set<string>();
   for (const other of others) for (const t of buildingTiles(other.kind, other.tx, other.ty)) taken.add(key(t.tx, t.ty));
 
@@ -174,6 +263,10 @@ export function placementProblem(
   if (tiles.some((t) => beds.has(key(t.tx, t.ty)))) return "bed";
   if (tiles.some((t) => taken.has(key(t.tx, t.ty)))) return "overlap";
   if (blocked.has(key(door.tx, door.ty)) || taken.has(key(door.tx, door.ty))) return "door";
+  if (def.livestock && area === "homestead") {
+    const tooClose = tiles.some((t) => Math.max(Math.abs(t.tx - HOMESTEAD_FARMHOUSE.tx), Math.abs(t.ty - HOMESTEAD_FARMHOUSE.ty)) <= 7);
+    if (tooClose) return "farmhouse";
+  }
 
   // Every door, this one's and everyone else's, still reachable from the bridge.
   for (const t of tiles) taken.add(key(t.tx, t.ty));
@@ -193,4 +286,17 @@ export function placementProblem(
   const doors = [door, ...others.map((other) => doorTile(other.kind, other.tx, other.ty)), ...alsoReach];
   if (doors.some((d) => !reached.has(key(d.tx, d.ty)))) return "path";
   return null;
+}
+
+/** Backwards-compatible Far Field shorthand used by older callers and tests. */
+export function placementProblem(
+  kind: EmpireBuildingKind,
+  tx: number,
+  ty: number,
+  placed: readonly PlacedEmpireBuilding[],
+  movingId: string | null = null,
+  alsoReach: readonly Tile[] = [],
+  beds: ReadonlySet<string> = new Set(),
+): PlacementProblem | null {
+  return placementProblemForArea("empire", kind, tx, ty, placed, movingId, alsoReach, beds);
 }

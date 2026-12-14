@@ -171,7 +171,7 @@ import { SPEAKER_DUCK, roomMusicGain, roomOf } from "@/lib/stackacres/ambience-p
 import { duckStackAcresMusic, setStackAcresMusicRoomGain } from "@/lib/audio/stackacres-music";
 import { StoreAnnouncer } from "@/lib/stackacres-td/store-announcements";
 import { greenhouseDoor, greenhouseFront, greenhouseSquares, type GreenhouseSite } from "@/lib/stackacres/greenhouse-site";
-import { EMPIRE_BUILDINGS, buildingTiles, doorTile, type PlacedEmpireBuilding, type Tile } from "@/lib/stackacres/empire-buildings";
+import { EMPIRE_BUILDINGS, buildingTiles, doorTile, isPlaced, type PlacedEmpireBuilding, type Tile } from "@/lib/stackacres/empire-buildings";
 import type { BuildGhost, GreenhouseGhost, GroceryGhost, GroceryScene } from "../stackacres/world-contract";
 import { WORKSITE_TUNING, bareShelves, Worksite, marketLayout, type MarketArea, type WorksiteEvent } from "@/lib/stackacres-td/worksite";
 import { STAFF_SPRITES, STORE_SHOPPERS, STORE_STAFF, staffAtPosts } from "@/lib/stackacres-td/store-cast";
@@ -404,12 +404,6 @@ const DOCK_PLANKS = new Phaser.Geom.Rectangle(400, 16, 32, 96);
 const NEAR_WATER = 64;
 /** A tap this close to a bank, or on the water out from it, fishes from it. */
 const BANK_TAP_REACH = 24;
-/** Where each pen's animals stand: the area, its spots zone, and how the grid of them is laid out.
- *  Hen Haven is the only pen left (2026-09-28): the Fold's and Cattle Pasture's own rows went with
- *  those two districts. */
-const PENS: Partial<Record<ZoneId, { area: TopdownArea; spots: string; cols: number; rowGap: number }>> = {
-  henhaven: { area: "homestead", spots: "hen-spots", cols: 4, rowGap: 22 },
-};
 const WALK_SPEED = 72; // px/s
 /** The farmer's 8-frame walk (art/stackacres-td/pixellab) is timed for full walking speed, so it plays at 1x there. */
 const WALK_TIMED_FOR = 72;
@@ -1854,9 +1848,10 @@ export class TopdownScene extends Phaser.Scene {
       const at = this.sprinklerSquare(sprinkler);
       if (at) blocked.add(tileKey(at.tx, at.ty));
     }
-    // So does a building on the Far Field, over its whole plan.
-    if (this.areaName === "empire") {
+    // So does a placed building on the active buildable map, over its whole plan.
+    if (this.areaName === "empire" || this.areaName === "homestead") {
       for (const building of this.empireBuildings) {
+        if ((building.area ?? "empire") !== this.areaName) continue;
         for (const t of buildingTiles(building.kind, building.tx, building.ty)) blocked.add(tileKey(t.tx, t.ty));
       }
     }
@@ -2043,15 +2038,15 @@ export class TopdownScene extends Phaser.Scene {
       const { tx, ty } = soilTileAt(world.x, world.y);
       return soilTileOnArea(tx, ty, area) ? soilWorldToMap(world, area) : null;
     }
-    const pen = PENS[zone];
-    if (pen && this.areaName === pen.area) {
-      const spots = this.area.zones.find((z) => z.tag === pen.spots);
-      if (!spots) return null;
+    if (zone === "henhaven" && this.areaName === "homestead") {
+      const coop = this.empireBuildings.find((building) => (building.area ?? "empire") === "homestead" && building.kind === "coop" && isPlaced(building));
+      if (!coop) return null;
       const herd = this.units.filter((u) => stockZone(u.stock) === zone).map((u) => u.id).sort();
       const i = herd.indexOf(unit.id);
+      const { tile } = this.area;
       return {
-        x: spots.x + 12 + ((i % pen.cols) * (spots.w - 24)) / (pen.cols - 1),
-        y: spots.y + 14 + Math.floor(i / pen.cols) * pen.rowGap,
+        x: (coop.tx + 0.6 + (i % 4) * 0.95) * tile,
+        y: (coop.ty + EMPIRE_BUILDINGS[coop.kind].h + 0.8 + Math.floor(i / 4) * 1.1) * tile,
       };
     }
     return null;
@@ -2104,7 +2099,7 @@ export class TopdownScene extends Phaser.Scene {
       if (existing?.signature === signature) continue;
       const isNew = !existing;
       existing?.sprite.destroy();
-      const animal = PENS[stockZone(unit.stock)] !== undefined || isHerdStock(unit.stock);
+      const animal = stockZone(unit.stock) === "henhaven" || isHerdStock(unit.stock);
       // A plant stands up out of the lower half of its square; seed lies in the
       // middle of it, so it sits on the dug earth rather than on the grass edge.
       const seed = frame === "crop_seeds";
@@ -4413,8 +4408,14 @@ export class TopdownScene extends Phaser.Scene {
   private drawBuildings(): void {
     for (const image of this.buildingImages) image.destroy();
     this.buildingImages = [];
-    if (this.areaName !== "empire") return;
+    if (this.areaName !== "empire" && this.areaName !== "homestead") return;
     for (const building of this.empireBuildings) {
+      if ((building.area ?? "empire") !== this.areaName) continue;
+      if (building.kind === "fence") {
+        const image = this.add.image(building.tx * this.area.tile, (building.ty + 1) * this.area.tile - FENCE_FRAME.height, "fence", 0).setOrigin(0).setDepth((building.ty + 1) * this.area.tile);
+        this.buildingImages.push(image);
+        continue;
+      }
       const base = this.buildingBase(building.kind, building.tx, building.ty);
       const shadow = this.add.image(base.x, base.y - 2, "buildings", `${building.kind}-shadow`).setScale(0.5).setDepth(-1);
       const image = this.add.image(base.x, base.y, "buildings", building.kind).setOrigin(0.5, 1).setScale(0.5).setDepth(base.y);
@@ -4552,7 +4553,7 @@ export class TopdownScene extends Phaser.Scene {
     for (const object of this.ghostObjects) object.destroy();
     this.ghostObjects = [];
     const ghost = this.buildGhost;
-    if (!ghost || this.areaName !== "empire") return;
+    if (!ghost || (this.areaName !== "empire" && this.areaName !== "homestead")) return;
     const { tile } = this.area;
     const colour = ghost.ok ? 0x71ad66 : 0xc84e38;
     const top = 1_000_000;
@@ -4574,6 +4575,12 @@ export class TopdownScene extends Phaser.Scene {
         .setDepth(top),
     );
     const base = this.buildingBase(ghost.kind, ghost.tx, ghost.ty);
+    if (ghost.kind === "fence") {
+      this.ghostObjects.push(
+        this.add.image(ghost.tx * tile, (ghost.ty + 1) * tile - FENCE_FRAME.height, "fence", 0).setOrigin(0).setAlpha(0.72).setDepth(top + 1),
+      );
+      return;
+    }
     this.ghostObjects.push(
       this.add.image(base.x, base.y, "buildings", ghost.kind).setOrigin(0.5, 1).setScale(0.5).setAlpha(0.72).setDepth(top + 1),
     );

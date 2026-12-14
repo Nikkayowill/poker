@@ -209,13 +209,14 @@ import {
 import {
   EMPIRE_BUILDINGS,
   PLACEMENT_MESSAGES,
+  placementProblemForArea,
   isEmpireBuildingKind,
   buildingTiles,
   isPlaced,
   layoutFingerprint,
-  placementProblem,
   type EmpireBuilding,
   type EmpireBuildingKind,
+  type BuildingArea,
   type EmpireSnapshot,
 } from "@/lib/stackacres/empire-buildings";
 import {
@@ -1347,7 +1348,7 @@ async function view(profile: PlayerProfile, now: Date, placeholderRevision = 0):
     );
     axe = stackAcresAxeLevelFromBatchRow((batch.axe ?? null) as { level?: unknown } | null);
     empireBuildings = (
-      (batch.empire_buildings ?? []) as { id: unknown; kind: unknown; tx: number | string | null; ty: number | string | null }[]
+      (batch.empire_buildings ?? []) as { id: unknown; kind: unknown; area?: unknown; tx: number | string | null; ty: number | string | null }[]
     ).flatMap((row) => {
       const building = stackAcresEmpireBuildingFromBatchRow(row);
       return building ? [building] : [];
@@ -2910,6 +2911,7 @@ export async function buyStackAcresStock(
   }
   const price = stackacresStockPrice(stock);
   const profile = await ensureProfile(token);
+  await requireLivestockBuilding(profile.id, stock);
   const buyDay = await farmGrowDay(profile.id, now);
   if (isStackAcresCrop(stock)) {
     const built = await builtMachineKinds(profile.id);
@@ -3066,6 +3068,7 @@ export async function stockStackAcres(
   const stock: StackAcresStock = input.stock;
   const def = STACKACRES_CATALOGUE[stock];
   const profile = await ensureProfile(token);
+  await requireLivestockBuilding(profile.id, stock);
   const sowDay = await farmGrowDay(profile.id, now);
   const inGreenhouse = input.inGreenhouse === true;
   const tile = input.tile ?? null;
@@ -4488,6 +4491,7 @@ export async function placeStackAcresAnimal(
   ]);
   const unit = units.find((candidate) => candidate.id === input.unitId);
   if (!unit || !isHerdStock(unit.stock)) throw new StackAcresRequestError("That isn't one of your animals.", 404);
+  await requireLivestockBuilding(profile.id, unit.stock);
 
   // A dog's square counts as an animal's: nothing stands on the dog.
   const problem = herdPlacementProblem(input.tx, input.ty, {
@@ -4651,9 +4655,47 @@ export async function moveStackAcresGuardDog(
 }
 
 /** The Far Field squares a building may not cover: where a bed is dug or a path is laid. */
-async function occupiedFarFieldKeys(profileId: string): Promise<Set<string>> {
+async function occupiedBuildingKeys(profileId: string, area: BuildingArea): Promise<Set<string>> {
   const [soil, paths] = await Promise.all([listStackAcresSoilTiles(profileId), listStackAcresPaths(profileId)]);
-  return new Set([...farFieldBedKeys(soil), ...farFieldPathKeys(paths)]);
+  if (area === "empire") return new Set([...farFieldBedKeys(soil), ...farFieldPathKeys(paths)]);
+  return new Set(soil.map((tile) => {
+    const { mx, my } = soilToMapTile(tile.tx, tile.ty);
+    return `${mx},${my}`;
+  }));
+}
+
+const HEN_COOP_REQUIRED = "Build and place a Chicken Coop with a fenced yard before buying or placing Hens.";
+
+/** A coop is usable only when it is placed and at least four fence pieces touch its footprint. */
+async function requireLivestockBuilding(profileId: string, stock: StackAcresStock): Promise<void> {
+  const needsCoop = stock === "hen";
+  const needsBarn = stock === "cattle" || stock === "pig" || isMarketLivestock(stock);
+  if (!needsCoop && !needsBarn) return;
+
+  const buildings = (await listEmpireBuildings(profileId)).filter(isPlaced);
+  if (needsBarn) {
+    // Ray's original Homestead Barn is a permanent starter landmark, so it
+    // counts even though it is map art rather than an empire_buildings row.
+    // It is always present in the Homestead map, so no database row is needed.
+    return;
+  }
+  if (!needsCoop) return;
+
+  const fences = await listStackAcresFences(profileId);
+  const fenceKeys = new Set(fences.map((piece) => `${piece.tx},${piece.ty}`));
+  const coop = buildings.find((building) => building.kind === "coop");
+  if (!coop) throw new StackAcresRequestError(HEN_COOP_REQUIRED, 409);
+  for (const fence of buildings.filter((building) => building.kind === "fence" && (building.area ?? "empire") === (coop.area ?? "empire"))) {
+    fenceKeys.add(`${fence.tx},${fence.ty}`);
+  }
+  const touching = new Set<string>();
+  for (const tile of buildingTiles(coop.kind, coop.tx, coop.ty)) {
+    for (const [tx, ty] of [[tile.tx - 1, tile.ty], [tile.tx + 1, tile.ty], [tile.tx, tile.ty - 1], [tile.tx, tile.ty + 1]]) {
+      const key = `${tx},${ty}`;
+      if (fenceKeys.has(key)) touching.add(key);
+    }
+  }
+  if (touching.size < 4) throw new StackAcresRequestError(HEN_COOP_REQUIRED, 409);
 }
 
 /** Why a Far Field spot is refused, in the same words the build bar shows. */
@@ -4668,16 +4710,17 @@ async function placeEmpireBuildingChecked(
   profileId: string,
   id: string | null,
   kind: EmpireBuildingKind,
+  area: BuildingArea,
   tx: number,
   ty: number,
 ): Promise<{ placed: string } | EmpireRefusal> {
   for (let attempt = 0; attempt < 4; attempt++) {
     const owned = await listEmpireBuildings(profileId);
     if (id !== null && !owned.some((b) => b.id === id)) return { status: 404, message: "That building isn't yours." };
-    const beds = await occupiedFarFieldKeys(profileId);
-    const problem = placementProblem(kind, tx, ty, owned.filter(isPlaced), id, [], beds);
+    const beds = await occupiedBuildingKeys(profileId, area);
+    const problem = placementProblemForArea(area, kind, tx, ty, owned.filter(isPlaced), id, [], beds);
     if (problem) return { status: 409, message: PLACEMENT_MESSAGES[problem] };
-    const outcome = await placeEmpireBuildingRow(profileId, id, kind, tx, ty, layoutFingerprint(owned));
+    const outcome = await placeEmpireBuildingRow(profileId, id, kind, area, tx, ty, layoutFingerprint(owned));
     if (typeof outcome === "object") return outcome;
     if (outcome === "overlap") return { status: 409, message: PLACEMENT_MESSAGES.overlap };
     if (outcome === "missing") return { status: 404, message: "That building isn't yours." };
@@ -4695,19 +4738,20 @@ async function placeEmpireBuildingChecked(
  */
 export async function buyEmpireBuilding(
   token: string,
-  input: { kind: string; tx: number; ty: number },
+  input: { kind: string; area?: BuildingArea; tx: number; ty: number },
   now = new Date(),
 ): Promise<StackAcresView> {
   if (!isEmpireBuildingKind(input.kind)) throw new StackAcresRequestError("Not a real building.", 400);
   const kind = input.kind;
+  const area = input.area ?? "empire";
   const def = EMPIRE_BUILDINGS[kind];
   const profile = await ensureProfile(token);
   const tx = Math.trunc(input.tx);
   const ty = Math.trunc(input.ty);
   // Refused up front when the spot is plainly wrong, so nothing is spent for it.
   const before = await listEmpireBuildings(profile.id);
-  const beds = await occupiedFarFieldKeys(profile.id);
-  const problem = placementProblem(kind, tx, ty, before.filter(isPlaced), null, [], beds);
+  const beds = await occupiedBuildingKeys(profile.id, area);
+  const problem = placementProblemForArea(area, kind, tx, ty, before.filter(isPlaced), null, [], beds);
   if (problem) throw new StackAcresRequestError(PLACEMENT_MESSAGES[problem], 409, { round: await snapshots(profile.id, now) });
 
   const { refund: refundMaterials } = await spendStackAcresMaterials(
@@ -4737,11 +4781,11 @@ export async function buyEmpireBuilding(
 
   let outcome: Awaited<ReturnType<typeof placeEmpireBuildingChecked>> | undefined;
   try {
-    outcome = await placeEmpireBuildingChecked(profile.id, null, kind, tx, ty);
+    outcome = await placeEmpireBuildingChecked(profile.id, null, kind, area, tx, ty);
   } catch (error) {
     // The write may have landed with only its answer lost; then the building is theirs and stays paid for.
     const landed = await listEmpireBuildings(profile.id)
-      .then((owned) => owned.some((b) => b.kind === kind && b.tx === tx && b.ty === ty && !before.some((old) => old.id === b.id)))
+      .then((owned) => owned.some((b) => b.kind === kind && b.area === area && b.tx === tx && b.ty === ty && !before.some((old) => old.id === b.id)))
       .catch(() => false);
     if (!landed) {
       await giveBack();
@@ -4857,7 +4901,7 @@ export async function placeOwnedEmpireBuilding(
   const profile = await ensureProfile(token);
   const building = (await listEmpireBuildings(profile.id)).find((b) => b.id === input.id);
   if (!building) throw new StackAcresRequestError("That building isn't yours.", 404, { round: await snapshots(profile.id, now) });
-  const outcome = await placeEmpireBuildingChecked(profile.id, building.id, building.kind, Math.trunc(input.tx), Math.trunc(input.ty));
+  const outcome = await placeEmpireBuildingChecked(profile.id, building.id, building.kind, building.area ?? "empire", Math.trunc(input.tx), Math.trunc(input.ty));
   if (!("placed" in outcome)) {
     throw new StackAcresRequestError(outcome.message, outcome.status, { round: await snapshots(profile.id, now) });
   }

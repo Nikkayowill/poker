@@ -39,12 +39,172 @@
     "w": 246,
     "h": 28
    }
+  },
+  "coop": {
+   "frame": {
+    "x": 458,
+    "y": 2,
+    "w": 36,
+    "h": 34
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 36,
+    "h": 34
+   },
+   "sourceSize": {
+    "w": 36,
+    "h": 34
+   }
+  },
+  "coop-shadow": {
+   "frame": {
+    "x": 496,
+    "y": 2,
+    "w": 76,
+    "h": 28
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 76,
+    "h": 28
+   },
+   "sourceSize": {
+    "w": 76,
+    "h": 28
+   }
+  },
+  "pen": {
+   "frame": {
+    "x": 574,
+    "y": 2,
+    "w": 66,
+    "h": 54
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 66,
+    "h": 54
+   },
+   "sourceSize": {
+    "w": 66,
+    "h": 54
+   }
+  },
+  "pen-shadow": {
+   "frame": {
+    "x": 642,
+    "y": 2,
+    "w": 106,
+    "h": 28
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 106,
+    "h": 28
+   },
+   "sourceSize": {
+    "w": 106,
+    "h": 28
+   }
+  },
+  "greenhouse": {
+   "frame": {
+    "x": 750,
+    "y": 2,
+    "w": 200,
+    "h": 160
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 200,
+    "h": 160
+   },
+   "sourceSize": {
+    "w": 200,
+    "h": 160
+   }
+  },
+  "greenhouse-shadow": {
+   "frame": {
+    "x": 952,
+    "y": 2,
+    "w": 240,
+    "h": 28
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 240,
+    "h": 28
+   },
+   "sourceSize": {
+    "w": 240,
+    "h": 28
+   }
+  },
+  "doghouse": {
+   "frame": {
+    "x": 1194,
+    "y": 2,
+    "w": 48,
+    "h": 38
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 48,
+    "h": 38
+   },
+   "sourceSize": {
+    "w": 48,
+    "h": 38
+   }
+  },
+  "doghouse-shadow": {
+   "frame": {
+    "x": 1244,
+    "y": 2,
+    "w": 88,
+    "h": 28
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 88,
+    "h": 28
+   },
+   "sourceSize": {
+    "w": 88,
+    "h": 28
+   }
   }
  },
  "meta": {
   "image": "buildings.png",
   "size": {
-   "w": 458,
+   "w": 1334,
    "h": 210
   },
   "scale": "1"

@@ -19,6 +19,7 @@ function propKey(prop: Pick<TreeProp, "x" | "y" | "frame">): string {
 // Ids are saved per player, so they come from where the tree stands, not its
 // place in area.json. Adding or reordering props must not rename anyone's trees.
 function idForProp(prop: TreeProp): string {
+  if (prop.tag?.startsWith("tree:")) return prop.tag.slice("tree:".length);
   return LEGACY_TREE_IDS.get(propKey(prop)) ?? `homestead-tree-${prop.x}-${prop.y}`;
 }
 

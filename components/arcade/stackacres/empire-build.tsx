@@ -4,16 +4,17 @@ import { useCallback, useMemo, useState } from "react";
 import clsx from "clsx";
 import type { Action } from "@/lib/stackacres/farm-actions";
 import { farFieldPathKeys, type PathPiece } from "@/lib/stackacres/cobblestone";
-import { farFieldBedKeys } from "@/lib/stackacres/hoeable";
+import { farFieldBedKeys, soilToMapTile } from "@/lib/stackacres/hoeable";
 import type { SoilTile } from "@/lib/stackacres/soil";
 import {
   EMPIRE_BUILDINGS,
   EMPIRE_BUILDING_KINDS,
-  EMPIRE_MAP,
+  mapForArea,
   PLACEMENT_MESSAGES,
   buildingTiles,
   isPlaced,
-  placementProblem,
+  placementProblemForArea,
+  type BuildingArea,
   type EmpireBuildingKind,
   type EmpireSnapshot,
   type PlacedEmpireBuilding,
@@ -37,13 +38,13 @@ import type { BuildGhost } from "./world-contract";
  */
 
 type Placing =
-  | { from: "buy"; kind: EmpireBuildingKind; tx: number; ty: number }
-  | { from: "owned"; id: string; kind: EmpireBuildingKind; tx: number; ty: number; stored: boolean };
+  | { from: "buy"; area: BuildingArea; kind: EmpireBuildingKind; tx: number; ty: number }
+  | { from: "owned"; area: BuildingArea; id: string; kind: EmpireBuildingKind; tx: number; ty: number; stored: boolean };
 
 type Mode = { at: "off" } | { at: "arrange" } | { at: "tray" } | { at: "placing"; placing: Placing };
 
 /** What the screen shows ahead of the server: a building put somewhere, or picked up. */
-type Pending = { id: string; kind: EmpireBuildingKind; tx: number; ty: number } | { id: string; pickedUp: true };
+type Pending = { id: string; area: BuildingArea; kind: EmpireBuildingKind; tx: number; ty: number } | { id: string; pickedUp: true };
 
 const PENDING_NEW = "pending-new";
 
@@ -65,19 +66,21 @@ function shortOf(kind: EmpireBuildingKind, wallet: Wallet): string | null {
 
 /** The nearest top-left tile to `want` where `kind` may stand, searching outward, or `want` itself if none. */
 function nearestFit(
+  area: BuildingArea,
   kind: EmpireBuildingKind,
   want: Tile,
   placed: readonly PlacedEmpireBuilding[],
   movingId: string | null,
   beds: ReadonlySet<string>,
 ): Tile {
-  for (let r = 0; r <= Math.max(EMPIRE_MAP.width, EMPIRE_MAP.height); r++) {
+  const map = mapForArea(area);
+  for (let r = 0; r <= Math.max(map.width, map.height); r++) {
     for (let dy = -r; dy <= r; dy++) {
       for (let dx = -r; dx <= r; dx++) {
         if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
         const tx = want.tx + dx;
         const ty = want.ty + dy;
-        if (placementProblem(kind, tx, ty, placed, movingId, [], beds) === null) return { tx, ty };
+        if (placementProblemForArea(area, kind, tx, ty, placed, movingId, [], beds) === null) return { tx, ty };
       }
     }
   }
@@ -85,8 +88,9 @@ function nearestFit(
 }
 
 export interface EmpireBuildProps {
-  /** The farmer is on the Far Field. Everything here is off anywhere else. */
+  /** The farmer is on the active buildable map. Everything here is off anywhere else. */
   active: boolean;
+  area: BuildingArea;
   empire: EmpireSnapshot;
   gold: number;
   unlimitedGold: boolean;
@@ -107,8 +111,17 @@ export interface EmpireBuild {
   controls: React.ReactNode;
 }
 
-export function useEmpireBuild({ active, empire, gold, unlimitedGold, act, farmerTile, soilTiles, paths }: EmpireBuildProps): EmpireBuild {
-  const beds = useMemo(() => new Set([...farFieldBedKeys(soilTiles), ...farFieldPathKeys(paths)]), [soilTiles, paths]);
+export function useEmpireBuild({ active, area, empire, gold, unlimitedGold, act, farmerTile, soilTiles, paths }: EmpireBuildProps): EmpireBuild {
+  const beds = useMemo(
+    () =>
+      area === "empire"
+        ? new Set([...farFieldBedKeys(soilTiles), ...farFieldPathKeys(paths)])
+        : new Set(soilTiles.map((tile) => {
+            const mapTile = soilToMapTile(tile.tx, tile.ty);
+            return `${mapTile.mx},${mapTile.my}`;
+          })),
+    [area, soilTiles, paths],
+  );
   const [mode, setMode] = useState<Mode>({ at: "off" });
   const [pending, setPending] = useState<Pending | null>(null);
   /** The last refusal, said on the bar until the next thing is tried. */
@@ -130,18 +143,18 @@ export function useEmpireBuild({ active, empire, gold, unlimitedGold, act, farme
     } else if (pending) {
       buildings = buildings.some((b) => b.id === pending.id)
         ? buildings.map((b) => (b.id === pending.id ? { ...b, tx: pending.tx, ty: pending.ty } : b))
-        : [...buildings, { id: pending.id, kind: pending.kind, tx: pending.tx, ty: pending.ty }];
+        : [...buildings, { id: pending.id, area: pending.area, kind: pending.kind, tx: pending.tx, ty: pending.ty }];
     }
     return buildings;
   }, [empire.buildings, pending]);
 
   const placed = useMemo(() => withPending.filter(isPlaced), [withPending]);
-  const stored = useMemo(() => withPending.filter((b) => !isPlaced(b)), [withPending]);
+  const stored = useMemo(() => withPending.filter((b) => !isPlaced(b) && (b.area ?? "empire") === area), [withPending, area]);
 
   const placing = mode.at === "placing" ? mode.placing : null;
   // A building being moved stays where it stands, solid, until the move is put down: lifting it would open
   // its squares to the farmer, and a cancel would drop it back on top of him.
-  const shown = placed;
+  const shown = placed.filter((b) => (b.area ?? "empire") === area);
 
   /** What's wrong with the spot, the farmer's square read now (he may have walked since the last tap). */
   const spotProblem = useCallback(
@@ -150,10 +163,10 @@ export function useEmpireBuild({ active, empire, gold, unlimitedGold, act, farme
       if (farmer && buildingTiles(at.kind, at.tx, at.ty).some((t) => t.tx === farmer.tx && t.ty === farmer.ty)) {
         return "Step out of the way first.";
       }
-      const rule = placementProblem(at.kind, at.tx, at.ty, placed, at.from === "owned" ? at.id : null, farmer ? [farmer] : [], beds);
+      const rule = placementProblemForArea(area, at.kind, at.tx, at.ty, placed, at.from === "owned" ? at.id : null, farmer ? [farmer] : [], beds);
       return rule ? PLACEMENT_MESSAGES[rule] : null;
     },
-    [farmerTile, placed, beds],
+    [area, farmerTile, placed, beds],
   );
 
   const problem = useMemo(() => (placing ? spotProblem(placing) : null), [placing, spotProblem]);
@@ -173,10 +186,10 @@ export function useEmpireBuild({ active, empire, gold, unlimitedGold, act, farme
   const startSpot = useCallback(
     (kind: EmpireBuildingKind, movingIdNow: string | null): Tile => {
       const def = EMPIRE_BUILDINGS[kind];
-      const farmer = farmerTile() ?? EMPIRE_MAP.spawn;
-      return nearestFit(kind, { tx: farmer.tx - def.doorDx, ty: farmer.ty - def.h - 1 }, placed, movingIdNow, beds);
+      const farmer = farmerTile() ?? mapForArea(area).spawn;
+      return nearestFit(area, kind, { tx: farmer.tx - def.doorDx, ty: farmer.ty - def.h - 1 }, placed, movingIdNow, beds);
     },
-    [farmerTile, placed, beds],
+    [area, farmerTile, placed, beds],
   );
 
   const onBuildTap = useCallback(
@@ -190,14 +203,14 @@ export function useEmpireBuild({ active, empire, gold, unlimitedGold, act, farme
       if (mode.at !== "arrange") return;
       // Not one still on its way to the server: it has no id to move it by yet.
       const hit = placed.find(
-        (b) => b.id !== PENDING_NEW && buildingTiles(b.kind, b.tx, b.ty).some((t) => t.tx === tile.tx && t.ty === tile.ty),
+        (b) => (b.area ?? "empire") === area && b.id !== PENDING_NEW && buildingTiles(b.kind, b.tx, b.ty).some((t) => t.tx === tile.tx && t.ty === tile.ty),
       );
       if (hit) {
         setNotice(null);
-        setMode({ at: "placing", placing: { from: "owned", id: hit.id, kind: hit.kind, tx: hit.tx, ty: hit.ty, stored: false } });
+        setMode({ at: "placing", placing: { from: "owned", area, id: hit.id, kind: hit.kind, tx: hit.tx, ty: hit.ty, stored: false } });
       }
     },
-    [mode, placed],
+    [area, mode, placed],
   );
 
   const send = useCallback(
@@ -223,9 +236,9 @@ export function useEmpireBuild({ active, empire, gold, unlimitedGold, act, farme
       return;
     }
     if (placing.from === "buy") {
-      void send({ action: "buy-building", kind: placing.kind, tx: placing.tx, ty: placing.ty }, { id: PENDING_NEW, kind: placing.kind, tx: placing.tx, ty: placing.ty });
+      void send({ action: "buy-building", area: placing.area, kind: placing.kind, tx: placing.tx, ty: placing.ty }, { id: PENDING_NEW, area: placing.area, kind: placing.kind, tx: placing.tx, ty: placing.ty });
     } else {
-      void send({ action: "place-building", id: placing.id, tx: placing.tx, ty: placing.ty }, { id: placing.id, kind: placing.kind, tx: placing.tx, ty: placing.ty });
+      void send({ action: "place-building", id: placing.id, tx: placing.tx, ty: placing.ty }, { id: placing.id, area: placing.area, kind: placing.kind, tx: placing.tx, ty: placing.ty });
     }
   };
 
@@ -239,10 +252,10 @@ export function useEmpireBuild({ active, empire, gold, unlimitedGold, act, farme
     const inStorage = stored.find((b) => b.kind === kind);
     if (inStorage) {
       const spot = startSpot(kind, inStorage.id);
-      setMode({ at: "placing", placing: { from: "owned", id: inStorage.id, kind, ...spot, stored: true } });
+      setMode({ at: "placing", placing: { from: "owned", area, id: inStorage.id, kind, ...spot, stored: true } });
       return;
     }
-    setMode({ at: "placing", placing: { from: "buy", kind, ...startSpot(kind, null) } });
+    setMode({ at: "placing", placing: { from: "buy", area, kind, ...startSpot(kind, null) } });
   };
 
   let controls: React.ReactNode = null;
@@ -286,8 +299,8 @@ export function useEmpireBuild({ active, empire, gold, unlimitedGold, act, farme
                   const short = inStorage > 0 ? null : shortOf(kind, wallet);
                   return (
                     <li key={kind} className="sa-build-item">
-                      {/* eslint-disable-next-line @next/next/no-img-element -- pixel art at its own size, no optimising */}
-                      <img className="sa-build-pic" src={`/stackacres-td/common/building-${kind}.png`} alt="" />
+                      {/* eslint-disable-next-line @next/next/no-img-element -- small generated pixel-art preview */}
+                      <img className="sa-build-pic" src={kind === "fence" ? "/stackacres-td/common/fence.png" : `/stackacres-td/common/building-${kind}.png`} alt="" />
                       <div className="sa-build-about">
                         <h3>{def.label}</h3>
                         <p>{def.blurb}</p>

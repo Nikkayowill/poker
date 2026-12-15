@@ -41,6 +41,8 @@ export type TopdownArea =
   | "empire"
   // The city grocery (docs/stackacres-second-map-direction.md), walked into from the City's square.
   | "grocery"
+  // The Lantern Lounge / Card Hall, entered from the City's inn.
+  | "lounge"
   // The City, the market town over the Homestead's west bridge (art/stackacres-td/areas/rig/city.py).
   | "city"
   // The Deep Woods, through the cave in the Homestead's northeast hill (art/stackacres-td/areas/rig/thicket_compose.py).

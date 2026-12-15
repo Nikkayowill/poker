@@ -398,6 +398,7 @@ export interface StackAcresWorldProps {
   onStaffTap: (name: string, at: TapPoint) => void;
   /** The City's inn opens the enterable Card Hall / Lounge. */
   onLoungeDoorTap: () => void;
+  onLoungeCardTableTap: () => void;
   /** The Market is still Marlowe's to sell: the server has answered and the player does not own it. False until it has. */
   marketForSale: boolean;
   /** The last supply bus left short, so the town's shelves are bare. */

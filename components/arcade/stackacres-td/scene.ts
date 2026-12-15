@@ -238,7 +238,7 @@ const AREAS: TopdownArea[] = [
   "homestead", "barn", "workshop", "farmhouse",
   "empire",
   // The City, reached over the Homestead's west bridge, and the grocery on its square.
-  "city", "grocery",
+  "city", "grocery", "lounge",
   // The Deep Woods, through the cave in the Homestead's northeast hill.
   "thicket",
 ];
@@ -252,7 +252,7 @@ const AREAS: TopdownArea[] = [
 const LOADS_WITH: Record<TopdownArea, TopdownArea> = {
   homestead: "homestead", barn: "homestead", workshop: "homestead", farmhouse: "homestead",
   empire: "empire",
-  city: "city", grocery: "city",
+  city: "city", grocery: "city", lounge: "city",
   thicket: "thicket",
 };
 /** Atlases an area draws from beyond its own props sheet. */
@@ -291,6 +291,7 @@ export const AREA_NAMES: Record<TopdownArea, string> = {
   // item 4 leaves the empire layer's own name an open question.
   empire: "The Far Field",
   grocery: "The Grocery",
+  lounge: "The Lantern Lounge",
   city: "Town Square",
   thicket: "The Deep Woods",
 };
@@ -611,6 +612,7 @@ export interface TopdownCallbacks {
   /** A finger landed on someone working at the grocery: their name, and the point over their head. */
   onStaffTap: (name: string, at: TapPoint) => void;
   onLoungeDoorTap: () => void;
+  onLoungeCardTableTap: () => void;
 }
 
 /**
@@ -2484,6 +2486,13 @@ export class TopdownScene extends Phaser.Scene {
       return;
     }
     const target = this.targetAt(map);
+    // The City's inn is a compact enterable building: once its facade is
+    // tapped, use the authored door warp directly rather than asking the
+    // outdoor pathfinder to thread through the building footprint.
+    if (target.kind === "tag" && target.tag === "inn" && this.areaName === "city") {
+      this.travelTo("lounge", { x: 256, y: 288 });
+      return;
+    }
     const named = this.nameOfTarget(target);
     if (named) this.landmarks.show(named, map, this.time.now, TAP_LABEL_MS);
     else this.landmarks.hide();
@@ -2709,6 +2718,12 @@ export class TopdownScene extends Phaser.Scene {
       if (box.contains(map.x, map.y)) consider({ kind: "npc", name, anchor: { x: node.sprite.x, y: node.sprite.y + 10 }, face: { x: node.sprite.x, y: node.sprite.y } }, node.sprite.depth + (trades ? 1000 : 0));
     }
     if (this.busRig.hit(map)) return { kind: "tag", tag: "supply-bus", anchor: this.busRig.front, face: this.busRig.face };
+    // The inn's facade is a single large City prop. Keep its door hitbox
+    // stable even when the tall facade is occluded by the camera's depth
+    // ordering or a town walker.
+    if (this.areaName === "city" && map.x >= 220 && map.x <= 376 && map.y >= 344 && map.y <= 494) {
+      return { kind: "tag", tag: "inn", anchor: { x: 298, y: 486 }, face: { x: 298, y: 486 } };
+    }
     // Land art can overlap because the sprite is taller than the tile it
     // blocks. A tap on an obstacle's base should work that obstacle instead
     // of whichever overlapping prop happens to have the greater draw depth.
@@ -3370,6 +3385,10 @@ export class TopdownScene extends Phaser.Scene {
         return cb.onBarnTap();
       case "inn":
         return cb.onLoungeDoorTap();
+      case "lounge-barkeep":
+        return cb.onLoungeDoorTap();
+      case "lounge-card-table":
+        return cb.onLoungeCardTableTap();
       case "signpost":
         return cb.onSignpostTap();
       case "workshop":

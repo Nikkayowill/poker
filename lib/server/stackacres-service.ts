@@ -227,6 +227,22 @@ import {
   stackAcresEmpireBuildingFromBatchRow,
 } from "./stackacres-empire-building-store";
 import { createGrocery, readGrocery, writeGrocery, stackAcresGroceryFromBatchRow } from "./stackacres-grocery-store";
+import { createLounge, readLounge, writeLounge } from "./stackacres-lounge-store";
+import {
+  LOUNGE_FULL_OF_ENERGY,
+  LOUNGE_PRICE,
+  LOUNGE_SNACKS,
+  freshLoungeTill,
+  isLoungeMeal,
+  isLoungeSnack,
+  loungeSnackEnergy,
+  loungeView,
+  newLoungeState,
+  readLoungeTill,
+  settleLounge,
+  type LoungeState,
+  type LoungeView,
+} from "@/lib/stackacres/lounge";
 import { applicantsFor, hiringFee } from "@/lib/stackacres/grocery-crew";
 import { freshTill, groceryRates, groceryStockBin, readTill, settleTill } from "@/lib/stackacres/grocery-economy";
 import {
@@ -949,6 +965,8 @@ export interface StackAcresView {
   empire: EmpireSnapshot;
   /** The city grocery, owned or not; null where owning it isn't open yet (lib/stackacres/grocery.ts). */
   grocery: GroceryView | null;
+  /** The Lantern Lounge, owned or not (lib/stackacres/lounge.ts). */
+  lounge: LoungeView;
 }
 
 /**
@@ -1233,7 +1251,7 @@ async function view(profile: PlayerProfile, now: Date, placeholderRevision = 0):
   // called a second time here, or every live-Supabase view() pays for a
   // real, wasted extra round trip whose result nothing reads.
   // Equipment, sprinklers and skills are read on their own too: their tables are newer than the batch RPC.
-  const [batch, stoneNodeRows, fallback, equipment, storedHand, sprinklers, skills, paths, storedHunt] = await Promise.all([
+  const [batch, stoneNodeRows, fallback, equipment, storedHand, sprinklers, skills, paths, storedHunt, storedLounge] = await Promise.all([
     supabase ? readStackAcresBatch(profile.id, day) : Promise.resolve(null),
     readAllStoneNodes(now),
     supabase
@@ -1290,6 +1308,7 @@ async function view(profile: PlayerProfile, now: Date, placeholderRevision = 0):
     readStackAcresSkillXp(profile.id),
     listStackAcresPaths(profile.id),
     readStackAcresHunt(profile.id),
+    readLounge(profile.id),
   ]);
 
   let rows: StoredStackAcresUnit[];
@@ -1567,6 +1586,7 @@ async function view(profile: PlayerProfile, now: Date, placeholderRevision = 0):
       buildings: empireBuildings,
     },
     grocery: groceryOwnershipEnabled() ? groceryView(groceryState, profile.id, now) : null,
+    lounge: loungeView(storedLounge, now),
   };
 }
 
@@ -1735,6 +1755,8 @@ export type StackAcresActionResult = StackAcresView & {
   groceryPaid?: number;
   /** The part of what the till held that went to the Market's loan. */
   groceryToLoan?: number;
+  /** Set by `collectStackAcresLoungeTill` to the Gold THIS emptying paid out. */
+  loungePaid?: number;
   /** Set by `shipStackAcresLivestock` to what THIS load sold for. */
   shipped?: StackAcresShipment;
   /** Set (to an item id or null) by `tapStackAcresSecretZone`; every other
@@ -1886,6 +1908,7 @@ const VIEW_KEYS: ReadonlySet<string> = new Set(
     revision: true,
     empire: true,
     grocery: true,
+    lounge: true,
     openingSeen: true,
   } satisfies Record<keyof StackAcresView, true>),
 );
@@ -4368,27 +4391,148 @@ export async function eatStackAcresFoodAction(
   throw new StackAcresRequestError("That moved on.", 409, { round: await snapshots(profile.id, now) });
 }
 
-/** Buys a single lounge refreshment, then leaves it on the shared food shelf. */
+/**
+ * Buys a snack at the Lounge bar. The energy lands on the spot and nothing goes in the pack, so a snack can
+ * never be sold back for more than it cost. Refused at full energy before any Gold is taken. Rule 1: the Gold
+ * leaves first, and goes back if the energy can't be written.
+ */
 export async function buyStackAcresLoungeRefreshment(
   token: string,
   itemInput: string,
   now = new Date(),
 ): Promise<StackAcresView> {
-  if (!isFoodItem(itemInput)) throw new StackAcresRequestError("The barkeep doesn't serve that.", 400);
-  const item: FoodItem = itemInput;
-  const prices: Record<FoodItem, number> = { bread: 8, stew: 18, cake: 24, salad: 10, meat_pie: 28, venison_stew: 32 };
+  if (!isLoungeSnack(itemInput)) throw new StackAcresRequestError("The barkeep doesn't serve that.", 400);
+  const item = itemInput;
+  const { price } = LOUNGE_SNACKS[item];
   const profile = await ensureProfile(token);
-  const correlation = `lounge-buy:${profile.id}:${item}:${now.getTime()}`;
-  const paid = await spendGoldByProfileLedgered(profile.id, prices[item], correlation, "stackacres_lounge_refreshment");
-  if (!paid.success) throw new StackAcresRequestError(`You need ${prices[item].toLocaleString()} Gold.`, 400, { round: await snapshots(profile.id, now) });
+  if (energyAt(await readStackAcresEnergy(profile.id), now) >= ENERGY_MAX) {
+    throw new StackAcresRequestError(LOUNGE_FULL_OF_ENERGY, 409, { round: await snapshots(profile.id, now) });
+  }
+  const correlation = `lounge-snack:${profile.id}:${randomUUID()}`;
+  const paid = await spendGoldByProfileLedgered(profile.id, price, correlation, "stackacres_lounge_refreshment");
+  if (!paid.success) throw new StackAcresRequestError(`You need ${price.toLocaleString()} Gold.`, 400, { round: await snapshots(profile.id, now) });
   try {
-    if ((await adjustStackAcresInventory(profile.id, item, 1)) === null) throw new Error("refreshment inventory refused");
-    await confirmGoldSpent(correlation);
+    await moveStackAcresEnergy(profile.id, loungeSnackEnergy(item), now);
   } catch (error) {
-    await refundGoldLedgered(profile.id, prices[item], correlation);
+    await refundGoldLedgered(profile.id, price, correlation);
     throw error;
   }
-  return view(profile, now);
+  await confirmGoldSpent(correlation);
+  return view(await ensureProfile(token), now);
+}
+
+/* ------------------------------------------------------------------------ */
+/* The Lantern Lounge business (lib/stackacres/lounge.ts)                    */
+/* ------------------------------------------------------------------------ */
+
+/**
+ * GOLD: enters when the till is emptied. Leaves as the price of the Lounge, paid before it is written as the
+ * player's and given back, once, if that write doesn't land.
+ */
+
+async function requireLounge(profileId: string, now: Date): Promise<LoungeState> {
+  const state = await readLounge(profileId);
+  if (!state) throw new StackAcresRequestError("The Lounge isn't yours yet.", 404, { round: await snapshots(profileId, now) });
+  return state;
+}
+
+/**
+ * Reads the Lounge, works out the change and writes it if nothing else wrote in between, otherwise reads it
+ * again, a few times. What the kitchen served since the last write is banked first, so every change banks it.
+ */
+async function changeLounge(
+  profileId: string,
+  now: Date,
+  change: (state: LoungeState) => Partial<Omit<LoungeState, "version">>,
+): Promise<LoungeState> {
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const state = await requireLounge(profileId, now);
+    const settled = settleLounge(state, now);
+    const effective = { ...state, stock: settled.stock, till: settled.till };
+    let changed: Partial<Omit<LoungeState, "version">>;
+    try {
+      changed = change(effective);
+    } catch (error) {
+      if (error instanceof StackAcresRequestError && !error.round) {
+        throw new StackAcresRequestError(error.message, error.status, { round: await snapshots(profileId, now) });
+      }
+      throw error;
+    }
+    const next = {
+      stock: changed.stock ?? effective.stock,
+      till: changed.till ?? effective.till,
+      collected: changed.collected ?? state.collected,
+    };
+    if (await writeLounge(profileId, state.version, next)) return { ...next, version: state.version + 1 };
+  }
+  throw new StackAcresRequestError("Something else changed in the Lounge. Try again.", 409, { round: await snapshots(profileId, now) });
+}
+
+/** Buys the Lantern Lounge from Marlowe. Rule 1: the Gold leaves first, and goes back if the Lounge can't be written. */
+export async function buyStackAcresLounge(token: string, now = new Date()): Promise<StackAcresView> {
+  const profile = await ensureProfile(token);
+  const refuse = async (message: string, status = 409) =>
+    new StackAcresRequestError(message, status, { round: await snapshots(profile.id, now) });
+  if ((await readLounge(profile.id)) !== null) throw await refuse("The Lounge is already yours.");
+
+  const correlation = `lounge-buy:${profile.id}:${randomUUID()}`;
+  const paid = await spendGoldByProfileLedgered(profile.id, LOUNGE_PRICE, correlation, "stackacres_lounge_buy");
+  if (!paid.success) throw await refuse(`The Lounge costs ${LOUNGE_PRICE.toLocaleString()} Gold.`, 400);
+  try {
+    if (!(await createLounge(profile.id, newLoungeState(now)))) {
+      throw new StackAcresRequestError("The Lounge is already yours.", 409);
+    }
+  } catch (error) {
+    await refundGoldLedgered(profile.id, LOUNGE_PRICE, correlation);
+    if (error instanceof StackAcresRequestError && !error.round) throw await refuse(error.message, error.status);
+    throw error;
+  }
+  await confirmGoldSpent(correlation);
+  return view(await ensureProfile(token), now);
+}
+
+/** Puts cooked meals from the pack into the Lounge kitchen. The meals leave the pack first and go back if the stock can't be written. */
+export async function stockStackAcresLounge(
+  token: string,
+  input: { item: string; quantity: number },
+  now = new Date(),
+): Promise<StackAcresView> {
+  const profile = await ensureProfile(token);
+  if (!isLoungeMeal(input.item) || !Number.isInteger(input.quantity) || input.quantity <= 0) {
+    throw new StackAcresRequestError("Choose a meal the kitchen serves and a positive amount.", 400, { round: await snapshots(profile.id, now) });
+  }
+  const item = input.item;
+  await requireLounge(profile.id, now);
+  if ((await adjustStackAcresInventory(profile.id, item, -input.quantity)) === null) {
+    throw new StackAcresRequestError("You do not have enough of that.", 400, { round: await snapshots(profile.id, now) });
+  }
+  try {
+    await changeLounge(profile.id, now, (state) => ({ stock: { ...state.stock, [item]: (state.stock[item] ?? 0) + input.quantity } }));
+  } catch (error) {
+    await adjustStackAcresInventory(profile.id, item, input.quantity).catch(() => null);
+    throw error;
+  }
+  return view(await ensureProfile(token), now);
+}
+
+/**
+ * Empties the Lounge till. Rule 2: the till is emptied first, guarded on the version it was read at, and only
+ * once that write has landed is the pay credited, under that version's own ledger key, so what it held is
+ * paid at most once.
+ */
+export async function collectStackAcresLoungeTill(token: string, now = new Date()): Promise<StackAcresActionResult> {
+  const profile = await ensureProfile(token);
+  let pay = 0;
+  let from = 0;
+  await changeLounge(profile.id, now, (current) => {
+    const reading = readLoungeTill(current.till, now);
+    if (reading.pay <= 0) throw new StackAcresRequestError("Nothing in the till yet.", 409);
+    pay = reading.pay;
+    from = current.version;
+    return { till: freshLoungeTill(now), collected: current.collected + reading.pay };
+  });
+  await payOutGold(profile.id, pay, `lounge-till:${profile.id}:${from}`, "stackacres_lounge_till");
+  return { ...(await view(await ensureProfile(token), now)), loungePaid: pay };
 }
 
 /**

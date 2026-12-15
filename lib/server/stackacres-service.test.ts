@@ -55,6 +55,10 @@ import {
   takeStackAcresShot,
   catchStackAcresFish,
   eatStackAcresFoodAction,
+  buyStackAcresLounge,
+  buyStackAcresLoungeRefreshment,
+  collectStackAcresLoungeTill,
+  stockStackAcresLounge,
   processStackAcresRecipeAction,
   collectStackAcresCellar,
   mineStackAcresStoneNode,
@@ -69,6 +73,8 @@ import { BERRY_ENERGY, FORAGE_BERRIES_PER_PICK, FORAGE_REGROW_MS } from "@/lib/s
 import type { StackAcresShopProgress } from "@/lib/stackacres/shop-locks";
 import { INFLUENCE_TIERS, applyInfluenceDiscount } from "@/lib/stackacres/influence-tiers";
 import { __resetStackAcresHuntForTest } from "./stackacres-hunt-store";
+import { __resetStackAcresLoungeForTest } from "./stackacres-lounge-store";
+import { LOUNGE_PRICE } from "@/lib/stackacres/lounge";
 import { __resetStackAcresIntentsForTest } from "./stackacres-intent-store";
 import { __resetStackAcresRevisionsForTest } from "./stackacres-revision-store";
 import {
@@ -461,6 +467,7 @@ beforeEach(() => {
   __resetStackAcresSoilTilesForTest();
   __resetStackAcresRevisionsForTest();
   __resetStackAcresHuntForTest();
+  __resetStackAcresLoungeForTest();
   resetStoneNodeStoreForTests();
   vi.mocked(createStackAcresUnit).mockImplementation(REAL.createStackAcresUnit);
   vi.mocked(getStackAcresUnit).mockImplementation(REAL.getStackAcresUnit);
@@ -2336,9 +2343,9 @@ describe("the currency wall", () => {
     expect(SERVICE).toContain("await creditGoldByProfile(profileId, gold).catch(() => null);");
     expect(SERVICE).toContain("async function payOutGold(");
     // The payers are the vat and cellar collect, the contract, Sell, the
-    // sale barn and the grocery till, and the four that skim Land
-    // Maintenance do so first.
-    expect(calls(SERVICE, "await payOutGold")).toBe(5);
+    // sale barn, the grocery till and the Lounge till, and the four that
+    // skim Land Maintenance do so first.
+    expect(calls(SERVICE, "await payOutGold")).toBe(6);
     const netUpkeepCalls = SERVICE.split("await netUpkeepFromPayout(profile.id, now,").length - 1;
     expect(netUpkeepCalls).toBe(4);
 
@@ -2465,6 +2472,12 @@ describe("the currency wall", () => {
       "hire-hand",
       // Moves no Gold either way: goods go from the barn onto the supply bus, refunded to the barn if the write loses a race.
       "load-supply-bus",
+      // SPENDS Gold: the price of the Lantern Lounge, refunded if the Lounge can't be written.
+      "lounge-buy",
+      // PAYS Gold: the Lounge till's takings, at most once for what it held.
+      "lounge-collect",
+      // Moves no Gold either way: cooked meals go from the pack into the Lounge kitchen, returned if the write loses a race.
+      "lounge-stock",
       // SPENDS Gold: the whole price for cash, or the down payment on a loan, refunded if the store can't be written.
       "market-buy",
       // SPENDS Gold: a payment toward the Market's loan, refunded if the balance can't be written down.
@@ -4406,6 +4419,85 @@ describe("Chapter 1: the bread basket", () => {
     // Full at 100: the cake stays on the shelf.
     await expect(eatStackAcresFoodAction(token, "cake", T0)).rejects.toBeInstanceOf(StackAcresRequestError);
     expect((await readStackAcresInventory(id)).cake).toBe(1);
+  });
+
+  it("a Lounge snack lifts energy on the spot and never lands in the pack", async () => {
+    const { token, id } = await funded();
+    await writeStackAcresEnergy(id, 0, { level: 30, updatedAt: T0.toISOString() });
+    const before = await balance(token);
+
+    const view = await buyStackAcresLoungeRefreshment(token, "cake", T0);
+
+    expect(view.energy.level).toBe(55);
+    expect(await balance(token)).toBe(before - 24);
+    expect((await readStackAcresInventory(id)).cake ?? 0).toBe(0);
+  });
+
+  it("refuses a Lounge snack at full energy before taking any Gold", async () => {
+    const { token } = await funded();
+    const before = await balance(token);
+    await expect(buyStackAcresLoungeRefreshment(token, "cake", T0)).rejects.toMatchObject({ status: 409 });
+    expect(await balance(token)).toBe(before);
+    await expect(buyStackAcresLoungeRefreshment(token, "salad", T0)).rejects.toMatchObject({ status: 400 });
+  });
+
+  it("sells the Lounge once, for its price, and refuses a second sale", async () => {
+    const { token } = await funded();
+    const before = await balance(token);
+
+    const view = await buyStackAcresLounge(token, T0);
+
+    expect(view.lounge.owned).toBe(true);
+    expect(await balance(token)).toBe(before - LOUNGE_PRICE);
+    await expect(buyStackAcresLounge(token, T0)).rejects.toMatchObject({ status: 409 });
+    expect(await balance(token)).toBe(before - LOUNGE_PRICE);
+  });
+
+  it("refuses to sell the Lounge to someone who can't pay", async () => {
+    const { token } = await funded(100);
+    await expect(buyStackAcresLounge(token, T0)).rejects.toMatchObject({ status: 400 });
+    expect(await balance(token)).toBe(100);
+    expect((await readStackAcres(token, T0)).lounge.owned).toBe(false);
+  });
+
+  it("takes no meals for a Lounge that isn't owned", async () => {
+    const { token, id } = await funded();
+    await adjustStackAcresInventory(id, "bread", 3);
+    await expect(stockStackAcresLounge(token, { item: "bread", quantity: 3 }, T0)).rejects.toMatchObject({ status: 404 });
+    expect((await readStackAcresInventory(id)).bread).toBe(3);
+  });
+
+  it("stocks the kitchen from the pack, and only with meals the kitchen serves", async () => {
+    const { token, id } = await funded();
+    await buyStackAcresLounge(token, T0);
+    await adjustStackAcresInventory(id, "bread", 3);
+    await adjustStackAcresInventory(id, "flour", 3);
+
+    const view = await stockStackAcresLounge(token, { item: "bread", quantity: 2 }, T0);
+
+    expect(view.lounge.stock.bread).toBe(2);
+    expect(view.inventory.bread).toBe(1);
+    await expect(stockStackAcresLounge(token, { item: "flour", quantity: 1 }, T0)).rejects.toMatchObject({ status: 400 });
+    await expect(stockStackAcresLounge(token, { item: "bread", quantity: 5 }, T0)).rejects.toMatchObject({ status: 400 });
+    expect((await readStackAcresInventory(id)).bread).toBe(1);
+  });
+
+  it("serves from the kitchen over time and pays the till once", async () => {
+    const { token, id } = await funded();
+    await buyStackAcresLounge(token, T0);
+    await adjustStackAcresInventory(id, "bread", 4);
+    await stockStackAcresLounge(token, { item: "bread", quantity: 4 }, T0);
+    const later = new Date(T0.getTime() + 3 * 3_600_000);
+    const before = await balance(token);
+
+    await expect(collectStackAcresLoungeTill(token, T0)).rejects.toMatchObject({ status: 409 });
+    const paid = await collectStackAcresLoungeTill(token, later);
+
+    expect(paid.loungePaid).toBe(4 * 32);
+    expect(await balance(token)).toBe(before + 4 * 32);
+    expect(paid.lounge.stock.bread ?? 0).toBe(0);
+    await expect(collectStackAcresLoungeTill(token, later)).rejects.toMatchObject({ status: 409 });
+    expect(await balance(token)).toBe(before + 4 * 32);
   });
 
   it("spends 5 energy per landed cast and refuses a tired one with nothing credited", async () => {

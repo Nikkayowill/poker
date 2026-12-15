@@ -11,6 +11,7 @@ import { PEN_ZONE_IDS, ZONE_IDS, type ZoneId } from "@/lib/stackacres/zones";
 import { MACHINE_KINDS } from "@/lib/stackacres/machines";
 import { MAX_INSTANT_BATCHES, MAX_RUN_BATCHES, RECIPE_IDS } from "@/lib/stackacres/recipes";
 import { FOOD_ITEMS } from "@/lib/stackacres/energy";
+import { LOUNGE_SNACK_ITEMS } from "@/lib/stackacres/lounge";
 import { HIDDEN_ZONE_IDS, SECRET_ITEM_IDS } from "@/lib/stackacres/secrets";
 import { WOOD_NODE_IDS } from "@/lib/stackacres/tree-nodes";
 import { STONE_NODE_IDS } from "@/lib/stackacres/stone-nodes";
@@ -37,7 +38,10 @@ import {
   feedStackAcresPen,
   careForStackAcresAnimal,
   eatStackAcresFoodAction,
+  buyStackAcresLounge,
   buyStackAcresLoungeRefreshment,
+  collectStackAcresLoungeTill,
+  stockStackAcresLounge,
   sleepStackAcres,
   beginStackAcresDay,
   retireStackAcresStock,
@@ -346,10 +350,15 @@ const bodySchema = z.discriminatedUnion("action", [
     action: z.literal("eat"),
     item: z.enum(FOOD_ITEMS as unknown as [string, ...string[]]),
   }),
+  // SPENDS Gold on a snack at the Lounge bar and adds the energy on the spot. Nothing goes in the pack.
   z.object({
     action: z.literal("buy-lounge-refreshment"),
-    item: z.enum(FOOD_ITEMS as unknown as [string, ...string[]]),
+    item: z.enum(LOUNGE_SNACK_ITEMS),
   }),
+  // The Lantern Lounge business: buying it SPENDS Gold, stocking moves meals out of the pack, the till PAYS Gold.
+  z.object({ action: z.literal("lounge-buy") }),
+  z.object({ action: z.literal("lounge-stock"), item: z.string().max(32), quantity: z.number().int().min(1).max(100000) }),
+  z.object({ action: z.literal("lounge-collect") }),
   // Sleeps in the farmhouse bed: the farm clock jumps to 6 AM. The server
   // reads the hour itself and refuses by day. Moves nothing else.
   z.object({ action: z.literal("sleep") }),
@@ -647,6 +656,12 @@ function run(token: string, action: StackAcresAction, now: Date) {
       return eatStackAcresFoodAction(token, action.item, now);
     case "buy-lounge-refreshment":
       return buyStackAcresLoungeRefreshment(token, action.item, now);
+    case "lounge-buy":
+      return buyStackAcresLounge(token, now);
+    case "lounge-stock":
+      return stockStackAcresLounge(token, { item: action.item, quantity: action.quantity }, now);
+    case "lounge-collect":
+      return collectStackAcresLoungeTill(token, now);
     case "sleep":
       return sleepStackAcres(token, now);
     case "begin-day":

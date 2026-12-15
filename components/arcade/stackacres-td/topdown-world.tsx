@@ -339,6 +339,11 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
       focusZone: (zone) => sceneRef.current?.focusZone(zone),
       currentPlace: () => sceneRef.current?.currentPlace() ?? "farmstead",
       farmerTile: () => sceneRef.current?.farmerTile() ?? null,
+      enterLounge: async () => {
+        const scene = sceneRef.current;
+        if (!scene) throw new Error("The world isn't ready.");
+        await scene.enterLounge();
+      },
       fieldPointFor: (x, y) => sceneRef.current?.fieldPointFor(x, y) ?? null,
       // A drag pans and a pinch zooms (scene.ts's free-camera section); these are the same moves without a gesture.
       zoomBy: (factor) => sceneRef.current?.zoomBy(factor),

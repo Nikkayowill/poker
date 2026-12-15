@@ -187,6 +187,8 @@ export interface StackAcresWorldApi {
   currentPlace: () => MapPlaceId;
   /** The map square under the farmer's feet, in the area he is in. */
   farmerTile: () => Tile | null;
+  /** Puts the farmer just inside the Lantern Lounge's door, for a return from a card table. */
+  enterLounge: () => Promise<void>;
   /** The squash-and-stretch a tapped unit answers with, before the network
    *  has said anything at all. */
   popUnit: (unitId: string) => void;

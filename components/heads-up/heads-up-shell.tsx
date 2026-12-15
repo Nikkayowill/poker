@@ -14,6 +14,7 @@ import type { PlayerProfile } from "@/lib/profile/types";
 import { createRequestSequence } from "@/lib/ui/request-sequence";
 import { HEADS_UP_STATE_CHANGED, headsUpChannelName } from "@/lib/heads-up/heads-up-channel";
 import { watchInvalidations } from "@/lib/realtime/watch-invalidations";
+import { hasStackAcresReturn, keepStackAcresReturn } from "@/lib/stackacres-return";
 import { browserSupabase } from "@/lib/supabase/browser-client";
 
 /**
@@ -73,7 +74,7 @@ export function HeadsUpShell() {
   const [error, setError] = useState<string | null>(null);
   const fromStackAcres = useSyncExternalStore(
     () => () => undefined,
-    () => new URLSearchParams(window.location.search).get("from") === "stackacres",
+    () => hasStackAcresReturn(window.location.search),
     () => false,
   );
 
@@ -178,7 +179,7 @@ export function HeadsUpShell() {
   // The whole reason this shell exists: the instant the match deals, hand
   // off to the real table. No in-shell match frame at all.
   useEffect(() => {
-    if (table?.gameId) navigateWithOrb(() => router.push(`/?table=${table.gameId}`));
+    if (table?.gameId) navigateWithOrb(() => router.push(keepStackAcresReturn(`/?table=${table.gameId}`, window.location.search)));
   }, [table?.gameId, router]);
 
   const balance = profile?.unlimitedGold ? Infinity : profile?.goldBalance ?? 0;

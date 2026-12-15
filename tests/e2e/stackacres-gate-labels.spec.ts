@@ -1,7 +1,7 @@
 import { expect, test, type BrowserContext, type Page } from "./fixtures";
 
 /**
- * The "Town Square" and "The Far Field" labels on the Homestead: none in the middle of the field, one by each
+ * The "Town Square", "The Far Field" and "Deep Woods" labels on the Homestead: none in the middle of the field, one by each
  * gate as the farmer walks up to it.
  */
 
@@ -51,6 +51,7 @@ test("the gate labels show only near their gate", async ({ context, page }) => {
   await place(page, "homestead", { x: 496, y: 344 });
   await expect(pill(page, "city")).toHaveCount(0);
   await expect(pill(page, "empire")).toHaveCount(0);
+  await expect(pill(page, "thicket")).toHaveCount(0);
 
   // Walking up to the west bridge brings its label, and only its label.
   await place(page, "homestead", { x: 70, y: 464 });
@@ -60,4 +61,9 @@ test("the gate labels show only near their gate", async ({ context, page }) => {
   await place(page, "homestead", { x: 950, y: 480 });
   await expect(pill(page, "empire")).toHaveText("The Far Field");
   await expect(pill(page, "city")).toHaveCount(0);
+  await expect(pill(page, "thicket")).toHaveCount(0);
+
+  await place(page, "homestead", { x: 940, y: 200 });
+  await expect(pill(page, "thicket")).toHaveText("Deep Woods");
+  await expect(pill(page, "empire")).toHaveCount(0);
 });

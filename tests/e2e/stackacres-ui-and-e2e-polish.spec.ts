@@ -29,6 +29,11 @@ async function openFarm(context: BrowserContext, page: Page) {
   await page.waitForFunction(() => "__stackacres" in window, null, { timeout: 60_000 });
 }
 
+async function tapMap(page: Page, x: number, y: number) {
+  const point = await page.evaluate((at) => (window as unknown as SceneHandle).__stackacres.scene.clientPointFor(at.x, at.y), { x, y });
+  await page.mouse.click(point.x, point.y);
+}
+
 test("places a zoned Homestead building through the authoritative action", async ({ context }) => {
   const profileId = await admit(context);
   const wood = await context.request.post("/api/admin/stackacres-items", { data: { profileId, item: "wood", delta: 4 } });
@@ -59,6 +64,25 @@ test("enters the Deep Woods and buys a hunting tag", async ({ context, page }) =
   expect(tag.ok(), await tag.text()).toBe(true);
   const snapshot = (await (await context.request.get("/api/stackacres")).json()) as { inventory: Record<string, number> };
   expect(snapshot.inventory.hunting_tag).toBeGreaterThan(0);
+});
+
+test("walks through the City's inn door into the real Lantern Lounge room", async ({ context, page }) => {
+  await openFarm(context, page);
+  await page.evaluate(() => (window as unknown as SceneHandle).__stackacres.scene.placeFarmer("city", { x: 298, y: 520 }));
+  await tapMap(page, 298, 486);
+  await expect.poll(() => page.evaluate(() => {
+    const scene = (window as unknown as SceneHandle).__stackacres.scene;
+    return scene.travelling ? "" : scene.areaName;
+  })).toBe("lounge");
+  await expect(page.locator(".sa-place-tag")).toHaveText("The Lantern Lounge");
+  await tapMap(page, 208, 160);
+  await expect(page.getByRole("heading", { name: "Choose your table" })).toBeVisible();
+  await page.getByRole("button", { name: "Back to the lounge" }).click();
+  await tapMap(page, 256, 312);
+  await expect.poll(() => page.evaluate(() => {
+    const scene = (window as unknown as SceneHandle).__stackacres.scene;
+    return scene.travelling ? "" : scene.areaName;
+  })).toBe("city");
 });
 
 test("opens the Lounge from ?lounge=1 and exposes a returnable Card Table", async ({ context, page }) => {

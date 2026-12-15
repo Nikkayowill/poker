@@ -3154,6 +3154,7 @@ export function StackAcresFarm() {
   const [onGroceryMap, setOnGroceryMap] = useState(false);
   const [inside, setInside] = useState(false);
   const [loungeOpen, setLoungeOpen] = useState(() => new URLSearchParams(window.location.search).get("lounge") === "1");
+  const [loungeCompact, setLoungeCompact] = useState(false);
   /** The farmer is out on the Homestead itself (not a room, the City or the Far Field): where the herd is set down. */
   const [onHomesteadMap, setOnHomesteadMap] = useState(true);
   const onPlaceEntered = useCallback((name: string) => {
@@ -3161,7 +3162,7 @@ export function StackAcresFarm() {
     setOnHomesteadMap(name === "The Homestead");
     setOnEmpireMap(name === "The Far Field");
     setOnGroceryMap(name === "The Grocery");
-    setInside(name === "Barn" || name === "Workshop" || name === "Your House" || name === "The Grocery");
+    setInside(name === "Barn" || name === "Workshop" || name === "Your House" || name === "The Grocery" || name === "The Lantern Lounge");
     if (name !== "The Grocery") setDesk(null);
   }, []);
   useEffect(() => {
@@ -3237,6 +3238,12 @@ export function StackAcresFarm() {
   const onStaffTap = useCallback((name: string) => setDesk({ tab: "staff", focus: name }), []);
   const onLoungeDoorTap = useCallback(() => {
     panelSound();
+    setLoungeCompact(false);
+    setLoungeOpen(true);
+  }, []);
+  const onLoungeCardTableTap = useCallback(() => {
+    panelSound();
+    setLoungeCompact(true);
     setLoungeOpen(true);
   }, []);
   const onDeskArrange = useCallback(() => {
@@ -4793,6 +4800,7 @@ export function StackAcresFarm() {
               onStoreDeskTap={onStoreDeskTap}
               onStaffTap={onStaffTap}
               onLoungeDoorTap={onLoungeDoorTap}
+              onLoungeCardTableTap={onLoungeCardTableTap}
               handHired={hand !== null}
               greenhouse={greenhouse}
               greenhouseGhost={greenhousePlace.ghost}
@@ -4847,8 +4855,10 @@ export function StackAcresFarm() {
               energy={energyAt(energy, new Date(nowMs))}
               inventory={processing.inventory}
               act={act}
+              compact={loungeCompact}
               onClose={() => {
                 setLoungeOpen(false);
+                setLoungeCompact(false);
                 window.history.replaceState(null, "", "/games/stackacres");
               }}
             />

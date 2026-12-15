@@ -11,6 +11,7 @@ type LoungeProps = {
   inventory: StackAcresInventory;
   act: (action: Action) => Promise<unknown>;
   onClose: () => void;
+  compact?: boolean;
 };
 
 const FOOD = [
@@ -20,8 +21,8 @@ const FOOD = [
 ];
 const COOKED = ["bread", "stew", "cake", "salad", "biscuits", "pot_pie", "meat_pie", "venison_stew", "coleslaw"] as const;
 
-export function CityLounge({ gold, energy, inventory, act, onClose }: LoungeProps) {
-  const [cardOpen, setCardOpen] = useState(false);
+export function CityLounge({ gold, energy, inventory, act, onClose, compact = false }: LoungeProps) {
+  const [cardOpen, setCardOpen] = useState(compact);
   const [notice, setNotice] = useState("The room hums with low conversation.");
 
   async function enjoy(item: (typeof FOOD)[number]) {
@@ -49,7 +50,7 @@ export function CityLounge({ gold, energy, inventory, act, onClose }: LoungeProp
   }
 
   return (
-    <div className="sa-lounge" role="dialog" aria-modal="true" aria-labelledby="sa-lounge-title">
+    <div className={`sa-lounge${compact ? " is-compact" : ""}`} role="dialog" aria-modal="true" aria-labelledby="sa-lounge-title">
       <div className="sa-lounge-room">
         <header className="sa-lounge-header">
           <div><p className="sa-lounge-kicker">City · Card Hall</p><h2 id="sa-lounge-title">The Lantern Lounge</h2></div>
@@ -75,7 +76,7 @@ export function CityLounge({ gold, energy, inventory, act, onClose }: LoungeProp
         </section>
         <button className="sa-lounge-leave" type="button" onClick={onClose}>← Return to Town Square</button>
       </div>
-      {cardOpen && <div className="sa-card-modal" role="dialog" aria-modal="true" aria-labelledby="sa-card-title"><div className="sa-card-sheet"><p className="sa-lounge-kicker">StackChips at the Lounge</p><h2 id="sa-card-title">Choose your table</h2><p>Shared Gold: <strong>{gold === null ? "—" : gold.toLocaleString()}</strong></p><div className="sa-card-links"><Link href="/?from=stackacres">Texas Hold&apos;em<small>Six-max tables</small></Link><Link href="/games/heads-up?from=stackacres">1v1 Duels<small>Challenge a player</small></Link></div><button type="button" onClick={() => setCardOpen(false)}>Back to the lounge</button></div></div>}
+      {cardOpen && <div className="sa-card-modal" role="dialog" aria-modal="true" aria-labelledby="sa-card-title"><div className="sa-card-sheet"><p className="sa-lounge-kicker">StackChips at the Lounge</p><h2 id="sa-card-title">Choose your table</h2><p>Shared Gold: <strong>{gold === null ? "—" : gold.toLocaleString()}</strong></p><div className="sa-card-links"><Link href="/?from=stackacres">Texas Hold&apos;em<small>Six-max tables</small></Link><Link href="/games/heads-up?from=stackacres">1v1 Duels<small>Challenge a player</small></Link></div><button type="button" onClick={() => compact ? onClose() : setCardOpen(false)}>Back to the lounge</button></div></div>}
     </div>
   );
 }

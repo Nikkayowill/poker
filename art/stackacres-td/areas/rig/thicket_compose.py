@@ -8,7 +8,8 @@ keeps the map the same on every run.
 
 Run from the repo root:  python3 art/stackacres-td/areas/rig/thicket_compose.py
 Writes public/stackacres-td/areas/thicket/ and adds the cave exit to the Homestead's area.json.
-This is a first-pass layout for review, not final art.
+The floor dressing (ferns, fallen logs, leaf litter, moss and the dappled ground) is drawn in
+thicket_dressing.py and appended to the thicket's copy of the props sheet.
 """
 import json
 import os
@@ -16,6 +17,8 @@ import random
 import shutil
 
 from PIL import Image, ImageEnhance
+
+import thicket_dressing
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..", ".."))
 AREAS = os.path.join(ROOT, "public", "stackacres-td", "areas")
@@ -149,6 +152,71 @@ def build_props(found):
     return shadows + props
 
 
+def floor_props(dims, props):
+    """Ferns, fallen logs, leaf litter and moss. Its own random stream, so the trees stay where they were."""
+    rng = random.Random(2214)
+    feet = [(p["x"], p["y"]) for p in props if p["blocks"] and p["frame"] in TREES]
+    obstacles = [(p["x"], p["y"]) for p in props if p["blocks"]]
+    decals, upright = [], []
+
+    def make(name, x, y, blocks=None, passable=False):
+        d = dims[name]
+        prop = {"frame": f"{name}_0", "frames": [f"{name}_0"], "ax": d["ax"], "ay": d["ay"],
+                "w": d["w"], "h": d["h"], "scale": 0.5, "x": int(x), "y": int(y), "blocks": blocks or []}
+        if passable:
+            prop["passable"] = True
+        return prop
+
+    def inside(x, y):
+        return 24 <= x <= MW * TILE - 24 and 50 <= y <= MH * TILE - 20
+
+    # Leaf litter and moss round the foot of the trees.
+    for _ in range(46):
+        fx, fy = rng.choice(feet)
+        x, y = fx + rng.randint(-16, 16), fy + rng.randint(-10, 6)
+        if inside(x, y):
+            decals.append(make(f"tt{rng.randint(0, 1)}", x, y - 7))
+    for _ in range(16):
+        fx, fy = rng.choice(feet)
+        x, y = fx + rng.randint(-20, 20), fy + rng.randint(-8, 4)
+        if inside(x, y):
+            decals.append(make(f"tm{rng.randint(0, 1)}", x, y - 6))
+
+    # Fallen logs, only where they will not shut a lane or sit on a tree.
+    logs = []
+    for _ in range(400):
+        if len(logs) >= 6:
+            break
+        x, y = rng.randint(70, MW * TILE - 70), rng.randint(110, MH * TILE - 70)
+        kind = len(logs) % 2
+        half = dims[f"tl{kind}"]["w"] // 4
+        if not in_clear(x - half, y, 22) or not in_clear(x + half, y, 22) or not in_clear(x, y, 22):
+            continue
+        if any(abs(x - ox) < half + 22 and abs(y - oy) < 20 for ox, oy in obstacles + logs):
+            continue
+        if any(abs(x - lx) < 130 and abs(y - ly) < 90 for lx, ly in logs):
+            continue
+        logs.append((x, y))
+        cells = [[tx, y // TILE] for tx in range((x - half) // TILE, (x + half) // TILE + 1)]
+        upright.append(make(f"tl{kind}", x, y, cells))
+        decals.append(make(f"tm{rng.randint(0, 1)}", x + rng.randint(-6, 6), y - 5))
+        for side in (-1, 1):
+            upright.append(make(f"tf{rng.randint(0, 2)}", x + side * (half + 6), y + rng.randint(-2, 2), passable=True))
+
+    # Ferns: in drifts at the foot of the trees and along the edge of each clearing.
+    for _ in range(90):
+        fx, fy = rng.choice(feet)
+        x, y = fx + rng.randint(-22, 22), fy + rng.randint(-4, 12)
+        if inside(x, y) and not any(abs(x - ox) < 9 and abs(y - oy) < 6 for ox, oy in obstacles):
+            upright.append(make(f"tf{rng.randint(0, 2)}", x, y, passable=True))
+    for cx, cy, cw, ch in CLEARINGS:
+        for i in range(9):
+            x = cx + int(cw * (i + 0.5) / 9) + rng.randint(-5, 5)
+            y = (cy + ch + 14 if i % 2 else cy - 8) + rng.randint(-2, 2)
+            upright.append(make(f"tf{rng.randint(0, 2)}", x, y, passable=True))
+    return decals, upright
+
+
 def build_ground():
     far = Image.open(os.path.join(AREAS, "empire", "ground-0.png")).convert("RGB")
     patch = far.crop((260, 220, 660, 620))
@@ -163,7 +231,8 @@ def build_ground():
             ground.paste(tile, (x, y))
     # Shade: a touch darker and cooler than the open fields.
     ground = ImageEnhance.Brightness(ground).enhance(0.8)
-    return ImageEnhance.Color(ground).enhance(0.92)
+    ground = ImageEnhance.Color(ground).enhance(0.92)
+    return thicket_dressing.dappled(ground)
 
 
 def main():
@@ -171,6 +240,14 @@ def main():
     home = read(home_path)
     found = templates(home)
     props = build_props(found)
+    os.makedirs(OUT, exist_ok=True)
+    for name in ("props.png", "props.json"):
+        shutil.copyfile(os.path.join(AREAS, "homestead", name), os.path.join(OUT, name))
+    dims = thicket_dressing.add_frames(os.path.join(OUT, "props.png"), os.path.join(OUT, "props.json"))
+    decals, upright = floor_props(dims, props)
+    shadows = [p for p in props if p["frame"].startswith("t")]
+    rest = sorted([p for p in props if not p["frame"].startswith("t")] + upright, key=lambda p: p["y"])
+    props = shadows + decals + rest
     blocked = []
     for x in range(MW):
         for y in (0, 1):
@@ -192,11 +269,8 @@ def main():
         "ambient": {"meadow": meadow, "pond": [], "canopies": []},
         "water": None,
     }
-    os.makedirs(OUT, exist_ok=True)
     write(os.path.join(OUT, "area.json"), area)
     build_ground().save(os.path.join(OUT, "ground-0.png"), optimize=True)
-    for name in ("props.png", "props.json"):
-        shutil.copyfile(os.path.join(AREAS, "homestead", name), os.path.join(OUT, name))
 
     if not any(e["to"] == "thicket" for e in home["exits"]):
         home["exits"].append(CAVE_EXIT)

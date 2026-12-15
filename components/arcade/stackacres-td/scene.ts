@@ -191,6 +191,8 @@ import {
 import { gridRouter } from "@/lib/stackacres-td/work-board";
 import type { AreaExit, AreaSpecForRoutines } from "@/lib/stackacres-td/npc-routine";
 import { WindSway } from "./wind-sway";
+import { LandmarkLabel } from "./landmark-label";
+import { nameOfPerson, nameOfTag } from "@/lib/stackacres-td/landmark-names";
 import { HandRig, type HandJobKind } from "./hand-rig";
 import { depthStrips, type DepthStrip } from "@/lib/stackacres-td/building-depth";
 import { SeeThrough } from "./see-through";
@@ -434,6 +436,9 @@ const TAP_SLOP = 14; // css px a finger may drift and still count as a tap
 /** Share of the remaining gap the camera closes per frame easing back onto the farmer. */
 const CAMERA_RETURN_RATE = 0.18;
 /** Same, for a pinch settling onto its whole-number zoom once the fingers lift. */
+/** How often a resting mouse is looked at for a name, and how long a tap's label stays. */
+const HOVER_LOOK_MS = 70;
+const TAP_LABEL_MS = 2200;
 const ZOOM_SETTLE_RATE = 0.3;
 /** Map px the camera may still be off the farmer and count as back on him. */
 const CAMERA_HOME_EPSILON = 0.5;
@@ -799,6 +804,9 @@ export class TopdownScene extends Phaser.Scene {
   private walkers!: NpcWalkers;
   private speech!: SpeechBubbles;
   private choices!: TownChoices;
+  private landmarks!: LandmarkLabel;
+  /** When a resting mouse was last looked at for a name, so a long sweep does not hit-test every event. */
+  private hoverAt = 0;
   private busRig!: SupplyBusRig;
   /** The town is short of stock because the last bus left short: bare shelves in the grocery. */
   private shelvesBare = false;
@@ -955,6 +963,7 @@ export class TopdownScene extends Phaser.Scene {
     this.host.addEventListener("pointermove", this.onPointerMove);
     this.host.addEventListener("pointerup", this.onPointerUp);
     this.host.addEventListener("pointercancel", this.onPointerCancel);
+    this.host.addEventListener("pointerleave", this.onPointerLeave);
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
     this.reducedMotion = motion.matches;
     const onMotion = (event: MediaQueryListEvent) => {
@@ -966,6 +975,7 @@ export class TopdownScene extends Phaser.Scene {
       this.host.removeEventListener("pointermove", this.onPointerMove);
       this.host.removeEventListener("pointerup", this.onPointerUp);
       this.host.removeEventListener("pointercancel", this.onPointerCancel);
+      this.host.removeEventListener("pointerleave", this.onPointerLeave);
       motion.removeEventListener("change", onMotion);
     });
     this.daylight = new DaylightLayer(this, (object) => this.keep(object));
@@ -982,6 +992,7 @@ export class TopdownScene extends Phaser.Scene {
     this.walkers.setGreenhouse(this.greenhouse);
     this.speech = new SpeechBubbles(this.host, (p) => this.mapToCss(p));
     this.choices = new TownChoices(this.host, (p) => this.mapToCss(p));
+    this.landmarks = new LandmarkLabel(this.host, (p) => this.mapToCss(p), () => this.reducedMotion);
     this.busRig = new SupplyBusRig(this, (object) => this.keep(object));
     this.hand = new HandRig(this, (object) => this.keep(object));
     this.hand.setHired(this.handHired, "");
@@ -995,6 +1006,7 @@ export class TopdownScene extends Phaser.Scene {
       this.speech.clear();
       this.choices.close();
       this.gates.clear();
+      this.landmarks.hide();
     });
     this.drops = new ChunkDrops(
       this,
@@ -1082,6 +1094,7 @@ export class TopdownScene extends Phaser.Scene {
     );
     this.anglers.update(time, this.walkers.anglers(), this.reducedMotion);
     this.speech.update(time);
+    this.landmarks.update(time);
     this.updateTownChoices(time);
     this.updateSupplyBus();
     this.updateGatePointers();
@@ -1469,6 +1482,7 @@ export class TopdownScene extends Phaser.Scene {
     this.speech.clear();
     this.choices.close();
     this.gates.clear();
+    this.landmarks.hide();
     this.anglers.reset();
     // Having been through a gate is all the pointer to it was for.
     if (name === "city" || name === "empire") this.gates.markSeen(name);
@@ -2170,7 +2184,11 @@ export class TopdownScene extends Phaser.Scene {
   };
 
   private onPointerMove = (event: PointerEvent): void => {
-    if (!this.touches.has(event.pointerId)) return;
+    if (!this.touches.has(event.pointerId)) {
+      this.hoverLabel(event);
+      return;
+    }
+    this.landmarks.hide();
     const was = this.touches.get(event.pointerId)!;
     const now = this.hostPoint(event);
     this.touches.set(event.pointerId, now);
@@ -2189,6 +2207,41 @@ export class TopdownScene extends Phaser.Scene {
     if (this.gesture !== "pan") return;
     this.panBy(was.x - now.x, was.y - now.y);
   };
+
+  private onPointerLeave = (): void => {
+    this.landmarks.hide();
+  };
+
+  /** A mouse resting on a building or a person names it. Touch has no hover: its label comes with the tap. */
+  private hoverLabel(event: PointerEvent): void {
+    if (event.pointerType !== "mouse") return;
+    if (!this.booted || this.travelling || this.opening?.directing || this.cast || this.swing || this.buildMode) {
+      this.landmarks.hide();
+      return;
+    }
+    if (event.timeStamp - this.hoverAt < HOVER_LOOK_MS) return;
+    this.hoverAt = event.timeStamp;
+    const at = this.hostPoint(event);
+    const map = this.cssToMap(at.x, at.y);
+    const name = this.landmarkAt(map);
+    if (name) this.landmarks.show(name, map, this.time.now, null);
+    else this.landmarks.hide();
+  }
+
+  /** The name of the person or landmark at a map point, if it has one. */
+  private landmarkAt(map: Point): string | null {
+    if (this.hand.drawn) {
+      const earl = this.hand.position;
+      if (Math.abs(map.x - earl.x) <= 9 && map.y >= earl.y - 30 && map.y <= earl.y + 2) return nameOfPerson("earl");
+    }
+    return this.nameOfTarget(this.targetAt(map));
+  }
+
+  private nameOfTarget(target: Target): string | null {
+    if (target.kind === "npc") return nameOfPerson(target.name);
+    if (target.kind === "tag") return nameOfTag(target.tag);
+    return null;
+  }
 
   private onPointerUp = (event: PointerEvent): void => {
     const down = this.down;
@@ -2440,6 +2493,9 @@ export class TopdownScene extends Phaser.Scene {
       this.travelTo("lounge", { x: 256, y: 288 });
       return;
     }
+    const named = this.nameOfTarget(target);
+    if (named) this.landmarks.show(named, map, this.time.now, TAP_LABEL_MS);
+    else this.landmarks.hide();
     // A building with a door (the barn, the workshop) is walked into: its exit is named for the building's tag,
     // and what opens its menu stands inside.
     const door =
@@ -2546,9 +2602,9 @@ export class TopdownScene extends Phaser.Scene {
   }
 
   /** The ways out of the Homestead a new farmer is told about, by name. */
-  private static readonly GATE_LABELS: Readonly<Record<string, string>> = { city: "Town Square", empire: "The Far Field" };
+  private static readonly GATE_LABELS: Readonly<Record<string, string>> = { city: "Town Square", empire: "The Far Field", thicket: "Deep Woods" };
 
-  /** Labels the Town Square bridge and the Far Field gate as the farmer comes near them. */
+  /** Labels the Town Square bridge, the Far Field gate and the Deep Woods trail as the farmer comes near them. */
   private updateGatePointers(): void {
     const free = this.booted && this.areaName === "homestead" && !this.travelling && !this.opening && !this.buildMode;
     const targets: GateTarget[] = [];

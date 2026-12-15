@@ -2532,28 +2532,12 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* The 1x / 20x pair. Each key carries a quantity and its total, so they run
-   side by side at one height rather than stacking two lines of text: the
-   quantity leads, the price follows it in the same line, quieter.
-
-   Quieter than the lone Buy/Deploy key `.sa-store-card .sa-cta` gets. A seed card can carry two or three of these side by
-   side, and the bright rim is written to mark the one commit action on a
-   shelf -- three of them in a row was three competing highlights, which is
-   exactly the clutter this pass is for. They stay told apart from the card
-   they sit in by a hairline and a touch more fill, nothing louder. Higher
-   specificity than `.sa-store-card .sa-cta` (three classes, not two), so
-   this wins regardless of source order. */
+/* The quantity picker and one commit action. Quantity is chosen before buying;
+   there is no second "buy max" action competing for room on a phone card. */
 .sa-store-card .sa-buy-qty-row { min-width: 0; gap: 6px; }
 
-/* Just the quantity now -- "1 / seed" already sets the unit price two lines
-   up, so a "20x, 20 Gold" button was the same fact stated twice at two
-   different sizes. The Gold amount is still there for anyone who needs it
-   (`aria-label` on the button in stackacres-farm.tsx), it just isn't
-   printed on the button any more.
-
-   `min-width: 0` stays regardless -- it is the same grid-blowout floor
-   `.sa-stock-card`'s own comment explains, and costs nothing now that the
-   content is short enough it was never actually going to trigger it. */
+/* Keep the purchase key compact: the quantity and total are readable at a
+   glance, while the card's price chip remains the unit price. */
 .sa-store-card .sa-buy-qty-row .sa-cta {
   display: flex;
   align-items: center;
@@ -2561,9 +2545,6 @@
   min-width: 0;
   min-height: 42px;
   padding: 6px 8px;
-  border: 2px solid var(--sa-paint-line-soft);
-  background: var(--sa-paint-fill-quiet);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .18);
   font-size: 14px;
 }
 
@@ -4573,10 +4554,9 @@
   font-weight: 800;
   letter-spacing: 0.04em;
 }
-/* Building on the Far Field (empire-build.tsx): the Build key, the bar you
-   place with, and the tray of buildings. Bottom centre, clear of the belt on
-   the left and the thumb stick on the right. */
-.sa-build-open,
+/* Building on the Far Field (empire-build.tsx): the contextual bar you place
+   with and the tray of buildings. The entry point lives in the bag so the map
+   stays clear when the player is doing something else. */
 .sa-build-bar {
   position: fixed;
   left: 50%;
@@ -4584,22 +4564,6 @@
   z-index: 40;
   transform: translateX(-50%);
 }
-.sa-build-open {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  min-height: 48px;
-  padding: 0 8px 2px 4px;
-  border: 10px solid transparent;
-  border-image: var(--sa-9-chip) 5 fill / 10px stretch;
-  background: none;
-  color: var(--sa-ink);
-  font-family: var(--sa-font-pixel);
-  font-size: 16px;
-  font-weight: 700;
-  image-rendering: pixelated;
-}
-.sa-build-open:active { border-image-source: var(--sa-9-chip-down); transform: translate(-50%, 1px); }
 /* One row, so the map above it stays in view while placing. */
 .sa-build-bar {
   display: flex;
@@ -5814,7 +5778,6 @@
 
 /* Bottom centre, between the two thumb controls: placing animals or buildings,
    and Harvest when something is ready. */
-.sa-build-open,
 .sa-build-bar {
   bottom: var(--hud-bottom);
 }

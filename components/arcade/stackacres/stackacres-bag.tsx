@@ -26,6 +26,9 @@ export interface StackAcresBagProps {
   baitOn: boolean;
   /** Radishes held, which is what the bait is. */
   baitHeld: number;
+  /** Build is available only on the Homestead and Far Field, but is not pinned to either map. */
+  canBuild: boolean;
+  onOpenBuild: () => void;
   onPickFence: () => void;
   onPickSprinkler: (kind: SprinklerKind) => void;
   onPickPath: () => void;
@@ -44,6 +47,8 @@ export function StackAcresBag({
   nearWater,
   baitOn,
   baitHeld,
+  canBuild,
+  onOpenBuild,
   onPickFence,
   onPickSprinkler,
   onPickPath,
@@ -68,9 +73,18 @@ export function StackAcresBag({
       <button type="button" className="sa-bag-close" aria-label="Close" onClick={onClose}>
         ×
       </button>
+      {canBuild && (
+        <button type="button" ref={firstRef} className="sa-bag-row sa-bag-action" onClick={onOpenBuild}>
+          <StackAcresPixelIcon name="build" />
+          <span className="sa-bag-text">
+            <strong>Build &amp; arrange</strong>
+            <span>Place a building or move one already on the farm.</span>
+          </span>
+        </button>
+      )}
       <button
         type="button"
-        ref={firstRef}
+        ref={canBuild ? undefined : firstRef}
         className={clsx("sa-bag-row", { "is-held": held === "fence" })}
         aria-pressed={held === "fence"}
         onClick={onPickFence}

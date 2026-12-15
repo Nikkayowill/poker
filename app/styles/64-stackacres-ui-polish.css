@@ -89,6 +89,81 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Market cards have one decision, not two competing purchase keys. Keep the
+   quantity picker tactile and give the single purchase action the remaining
+   width so it survives narrow phones without wrapping. */
+.sa-store-card .sa-buy-qty-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: stretch;
+  gap: 8px;
+}
+
+.sa-store-card .sa-qty-stepper {
+  min-height: 44px;
+  padding: 2px;
+  border: 1px solid #82a878;
+  border-radius: 14px;
+  background: #eaf5df;
+  gap: 1px;
+}
+
+.sa-store-card .sa-qty-btn {
+  min-width: 34px;
+  min-height: 38px;
+  border: 0;
+  border-radius: 11px;
+  background: transparent;
+  color: #315d36;
+}
+
+.sa-store-card .sa-qty-btn:hover:not(:disabled) {
+  background: rgba(130, 168, 120, .22);
+}
+
+.sa-store-card .sa-qty-value {
+  min-width: 24px;
+  color: #315d36;
+}
+
+.sa-store-card .sa-buy-qty-row .sa-cta {
+  flex-direction: row;
+  justify-content: space-between;
+  gap: 8px;
+  padding-inline: 12px;
+  white-space: nowrap;
+}
+
+.sa-store-card .sa-buy-qty-row .sa-cta .sa-store-cost {
+  margin: 0;
+  font-size: 12px;
+}
+
+/* This is a contextual tools drawer, not a second permanent navigation rail.
+   Make the action entry feel deliberate so Build can live here without
+   needing a floating key over the map. */
+.sa-bag {
+  width: min(286px, calc(100vw - var(--hud-left) - var(--hud-u) - var(--hud-gap) - var(--hud-right)));
+  padding: 8px 32px 8px 8px;
+  border: 1px solid rgba(78, 67, 48, .28);
+  border-radius: 18px;
+  background: rgba(255, 248, 225, .96);
+  box-shadow: 0 14px 30px rgba(30, 24, 14, .22);
+}
+
+.sa-bag-row {
+  min-height: 48px;
+  border-radius: 13px;
+}
+
+.sa-bag-row.sa-bag-action {
+  margin-bottom: 5px;
+  border: 1px solid rgba(201, 149, 50, .48);
+  background: #fff0b8;
+}
+
+.sa-bag-row.sa-bag-action strong { color: #6f4610; }
+
 @media (max-width: 600px) {
   .sa-store-scrim,
   .sa-day-summary-scrim,

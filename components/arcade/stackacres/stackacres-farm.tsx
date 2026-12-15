@@ -781,7 +781,6 @@ function BuyQuantityControls({
   const [quantity, setQuantity] = useState(1);
   const clamped = Math.min(Math.max(1, quantity), maxQuantity);
   const cost = unitPrice * clamped;
-  const maxAffordable = unitPrice > 0 ? Math.max(0, Math.min(maxQuantity, Math.floor(gold / unitPrice))) : maxQuantity;
   return (
     <div className="sa-buy-qty-row">
       <div className="sa-qty-stepper" role="group" aria-label="Quantity">
@@ -812,18 +811,8 @@ function BuyQuantityControls({
         aria-label={`Buy ${clamped}, ${cost.toLocaleString()} Gold`}
         onClick={() => onBuy(clamped)}
       >
-        <span>Buy {clamped}x</span>
+        <span>Buy {clamped} {clamped === 1 ? "seed" : "seeds"}</span>
         <StoreCost amount={cost} />
-      </button>
-      <button
-        type="button"
-        className="sa-cta is-ghost"
-        disabled={pending || maxAffordable === 0}
-        aria-label={`Buy max, ${maxAffordable} for ${(maxAffordable * unitPrice).toLocaleString()} Gold`}
-        onClick={() => onBuy(maxAffordable)}
-      >
-        <span>Buy Max</span>
-        <span className="sa-store-cost">{maxAffordable}x</span>
       </button>
     </div>
   );
@@ -4931,6 +4920,12 @@ export function StackAcresFarm() {
               nearWater={nearWater}
               baitOn={useBait}
               baitHeld={radishesHeld}
+              canBuild={onEmpireMap || onHomesteadMap}
+              onOpenBuild={() => {
+                panelSound();
+                setBagOpen(false);
+                build.open();
+              }}
               onPickFence={() => pickBeltTool("fence")}
               onPickSprinkler={(kind) => {
                 setSprinklerKind(kind);

@@ -7,7 +7,8 @@ Far Field's ground, darkened a little for the shade. The trees are placed with a
 keeps the map the same on every run.
 
 Run from the repo root:  python3 art/stackacres-td/areas/rig/thicket_compose.py
-Writes public/stackacres-td/areas/thicket/ and adds the cave exit to the Homestead's area.json.
+Writes public/stackacres-td/areas/thicket/ and adds the cave exit, and the trail signpost beside it, to the
+Homestead's area.json (a rebuild of the Homestead drops both, so run this after it).
 The floor dressing (ferns, fallen logs, leaf litter, moss and the dappled ground) is drawn in
 thicket_dressing.py and appended to the thicket's copy of the props sheet.
 """
@@ -32,6 +33,11 @@ GATE = {"x": 288, "y": 462, "w": 64, "h": 18}
 HOME_LANDING = {"x": 976, "y": 188}
 # The cave mouth in the Homestead's hill, and the exit that leads here from in front of it.
 CAVE_EXIT = {"to": "thicket", "x": 960, "y": 158, "w": 32, "h": 14, "spawn": SPAWN}
+
+# The trail signpost beside the cave: the Town Board's own wooden post, board pointing east at the cave. Its words
+# come from the tag (lib/stackacres-td/landmark-names.ts), shown on a tap or a hover. One tile blocked, its foot.
+TRAIL_SIGN = {"frame": "p17_0", "frames": ["p17_0"], "x": 922, "y": 186, "ax": 10, "ay": 22, "w": 20, "h": 24,
+              "scale": 1, "blocks": [[57, 11]], "tag": "trail"}
 
 # Open ground where the animals are, as (x, y, w, h) in map pixels. Each is a tappable thicket.
 CLEARINGS = [(72, 100, 120, 64), (400, 150, 130, 64), (210, 290, 130, 64)]
@@ -159,12 +165,14 @@ def floor_props(dims, props):
     obstacles = [(p["x"], p["y"]) for p in props if p["blocks"]]
     decals, upright = [], []
 
-    def make(name, x, y, blocks=None, passable=False):
+    def make(name, x, y, blocks=None, passable=False, flat=False):
         d = dims[name]
         prop = {"frame": f"{name}_0", "frames": [f"{name}_0"], "ax": d["ax"], "ay": d["ay"],
                 "w": d["w"], "h": d["h"], "scale": 0.5, "x": int(x), "y": int(y), "blocks": blocks or []}
         if passable:
             prop["passable"] = True
+        if flat:
+            prop["flat"] = True
         return prop
 
     def inside(x, y):
@@ -214,6 +222,20 @@ def floor_props(dims, props):
             x = cx + int(cw * (i + 0.5) / 9) + rng.randint(-5, 5)
             y = (cy + ch + 14 if i % 2 else cy - 8) + rng.randint(-2, 2)
             upright.append(make(f"tf{rng.randint(0, 2)}", x, y, passable=True))
+
+    # The clearings themselves: a patch of trodden earth in each, and prints leading in from the south, where
+    # the player comes from. Its own random stream, so nothing above moves. Flat, so the farmer walks over it.
+    wild = random.Random(1215)
+    # Mostly deer, with a boar's print in one clearing and a rabbit's in another.
+    odd_one = ["th0", "tb0", "tp0"]
+    for i, (cx, cy, cw, ch) in enumerate(CLEARINGS):
+        mx, my = cx + cw // 2, cy + ch // 2
+        decals.append(make(f"tw{i}", mx, my, flat=True))
+        steps = 5
+        for k in range(steps):
+            y = cy + ch - 8 - k * ((ch - 16) // (steps - 1))
+            x = mx + (-5 if k % 2 else 5) + wild.randint(-3, 3)
+            decals.append(make(odd_one[i] if k % 3 == 2 else "th0", x, y, flat=True))
     return decals, upright
 
 
@@ -272,8 +294,14 @@ def main():
     write(os.path.join(OUT, "area.json"), area)
     build_ground().save(os.path.join(OUT, "ground-0.png"), optimize=True)
 
+    changed = False
     if not any(e["to"] == "thicket" for e in home["exits"]):
         home["exits"].append(CAVE_EXIT)
+        changed = True
+    if not any(p.get("tag") == "trail" for p in home["props"]):
+        home["props"].append(TRAIL_SIGN)
+        changed = True
+    if changed:
         write(home_path, home)
     print("thicket:", len(props), "props,", len(area["zones"]), "clearings")
 

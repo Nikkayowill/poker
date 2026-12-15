@@ -21,6 +21,7 @@ interface AreaProp {
   y: number;
   blocks: [number, number][];
   tag?: string;
+  flat?: boolean;
 }
 
 interface AreaZone {
@@ -175,5 +176,65 @@ describe("the Deep Woods", () => {
         expect(y).toBeLessThan(woods.height);
       }
     }
+  });
+});
+
+describe("what marks the clearings", () => {
+  const inside = (zone: AreaZone, prop: AreaProp) =>
+    prop.x >= zone.x && prop.x <= zone.x + zone.w && prop.y >= zone.y && prop.y <= zone.y + zone.h;
+
+  it("lays a patch of trodden earth in the middle of every clearing", () => {
+    for (const zone of woods.zones) {
+      const patches = woods.props.filter((prop) => /^tw\d_0$/.test(prop.frame) && inside(zone, prop));
+      expect(patches, JSON.stringify(zone)).toHaveLength(1);
+      expect(Math.abs(patches[0].x - (zone.x + zone.w / 2))).toBeLessThanOrEqual(2);
+    }
+  });
+
+  it("leads a trail of prints across each patch, from the south where the farmer comes in", () => {
+    for (const zone of woods.zones) {
+      const prints = woods.props.filter((prop) => /^t[hbp]0_0$/.test(prop.frame) && inside(zone, prop));
+      expect(prints.length, JSON.stringify(zone)).toBeGreaterThanOrEqual(4);
+    }
+  });
+
+  it("lies flat and never shuts a path", () => {
+    const marks = woods.props.filter((prop) => /^t(w\d|[hbp]0)_0$/.test(prop.frame));
+    expect(marks.length).toBeGreaterThan(0);
+    for (const prop of marks) {
+      expect(prop.flat, prop.frame).toBe(true);
+      expect(prop.blocks, prop.frame).toEqual([]);
+    }
+  });
+});
+
+describe("the trail sign", () => {
+  const signs = homestead.props.filter((prop) => prop.tag === "trail");
+  const cave = homestead.exits.find((exit) => exit.to === "thicket")!;
+
+  it("stands beside the cave, as the Town Board's own post", () => {
+    expect(signs).toHaveLength(1);
+    const board = homestead.props.find((prop) => prop.tag === "signpost")!;
+    expect(signs[0].frame).toBe(board.frame);
+    expect(Math.abs(signs[0].x - (cave.x + cave.w / 2))).toBeLessThanOrEqual(6 * homestead.tile);
+    expect(Math.abs(signs[0].y - cave.y)).toBeLessThanOrEqual(6 * homestead.tile);
+  });
+
+  it("keeps clear of the cave mouth and where the farmer comes out", () => {
+    const [sx, sy] = signs[0].blocks[0];
+    const inCave = (x: number, y: number) =>
+      x >= cave.x && x < cave.x + cave.w && y >= cave.y && y < cave.y + cave.h;
+    expect(inCave(sx * homestead.tile, sy * homestead.tile)).toBe(false);
+    expect(tileOf(homestead, woods.exits[0].spawn.x, woods.exits[0].spawn.y)).not.toBe(`${sx},${sy}`);
+  });
+
+  it("takes one open tile and leaves the cave walkable from the Homestead's spawn", () => {
+    expect(signs[0].blocks).toHaveLength(1);
+    const [sx, sy] = signs[0].blocks[0];
+    const others = new Set(homestead.blocked.map(([x, y]) => `${x},${y}`));
+    for (const prop of homestead.props) if (prop !== signs[0]) for (const [x, y] of prop.blocks) others.add(`${x},${y}`);
+    expect(others.has(`${sx},${sy}`)).toBe(false);
+    const seen = reachable(homestead, homestead.spawn);
+    expect(seen.has(tileOf(homestead, cave.x + cave.w / 2, cave.y + cave.h - 1))).toBe(true);
   });
 });

@@ -1,5 +1,5 @@
-"""Hand-placed pixel art for the Deep Woods floor: ferns, fallen logs, leaf litter and moss, plus the
-ground's dappled light and canopy shade.
+"""Hand-placed pixel art for the Deep Woods floor: ferns, fallen logs, leaf litter and moss, the trodden
+earth and animal tracks that mark where the clearings are, plus the ground's dappled light and canopy shade.
 
 The Homestead's props sheet has no ferns or logs, so these frames are drawn here and appended to the
 thicket's own copy of that sheet. Each sprite is a handful of coordinates picked by hand, with a hard
@@ -31,6 +31,11 @@ PAL = {
     "y": "#c98a2c",  # litter gold
     "z": "#6a3e22",  # litter brown
     "k": "#2b4a22",  # damp soil
+    "e": "#6b5233",  # trodden earth
+    "E": "#8c6d40",  # trodden earth, dry
+    "q": "#3f2c1b",  # print, pressed soil
+    "g": "#b79a4a",  # flattened dry grass
+    "u": "#9a7a48",  # soil thrown up at a print's edge
 }
 
 
@@ -193,6 +198,85 @@ def moss(seed):
     return c
 
 
+def worn(seed):
+    """Trodden ground where the animals come out into the open: packed earth, flattened grass, a ragged edge
+    that lets the floor show through. No outline: it is floor, and it is the cue that this is a place to stalk."""
+    rng = np.random.default_rng(seed)
+    w, h = 176, 84
+    c = Canvas(w, h)
+    for y in range(h):
+        for x in range(w):
+            d = ((x - w / 2) / (w / 2 - 1)) ** 2 + ((y - h / 2) / (h / 2 - 1)) ** 2
+            if d + rng.random() * 0.4 > 1:
+                continue
+            if d > 0.62 and rng.random() < d - 0.3:
+                continue
+            roll = rng.random()
+            if d < 0.5 and roll < 0.14:
+                ch = "q"
+            elif roll < 0.22:
+                ch = "E"
+            elif d > 0.5 and roll < 0.28:
+                ch = "g"
+            else:
+                ch = "e"
+            c.px(x, y, ch)
+    return c
+
+
+def hoof():
+    """A deer's cloven print, toes up: two narrow lobes, soil pushed up along the lower edge."""
+    rows = [
+        "..qq..qq..",
+        ".qqq..qqq.",
+        ".qqq..qqq.",
+        ".qqq..qqq.",
+        "..qq..qq..",
+        "..uu..uu..",
+    ]
+    return rows
+
+
+def boar_print():
+    """Rounder and wider than a deer's, with the two dewclaw dots behind."""
+    rows = [
+        ".qqq...qqq.",
+        "qqqqq.qqqqq",
+        "qqqqq.qqqqq",
+        ".qqq...qqq.",
+        "..uu...uu..",
+        "...q...q...",
+    ]
+    return rows
+
+
+def rabbit_print():
+    """A hop: two small fore prints, then the two long hind prints that land ahead of them."""
+    rows = [
+        "..q......q..",
+        ".............",
+        ".............",
+        ".qq......qq.",
+        ".qq......qq.",
+        ".qq......qq.",
+        ".uu......uu.",
+    ]
+    return rows
+
+
+def print_sprite(rows):
+    """Each cell of the sketch is a 2x2 block, so a print is as chunky as the rest of the sheet's pixels."""
+    w, h = max(len(r) for r in rows) * 2 + 2, len(rows) * 2 + 2
+    c = Canvas(w, h)
+    for y, row in enumerate(rows):
+        for x, ch in enumerate(row):
+            if ch != ".":
+                for dx in (0, 1):
+                    for dy in (0, 1):
+                        c.px(x * 2 + 1 + dx, y * 2 + 1 + dy, ch)
+    return c
+
+
 def sprites():
     """Name -> (image, anchor x, anchor y). Anchors sit at the foot, where the prop meets the ground."""
     out = {}
@@ -206,6 +290,12 @@ def sprites():
         out[f"tt{i}"] = (litter(40 + i).image(outline=False), 28, 0)
     for i in range(2):
         out[f"tm{i}"] = (moss(70 + i).image(outline=False), 24, 0)
+    # The clearings: trodden earth, centred on its anchor, and the prints that lead across it.
+    for i in range(3):
+        out[f"tw{i}"] = (worn(90 + i).image(outline=False), 88, 42)
+    for name, rows in (("th", hoof()), ("tb", boar_print()), ("tp", rabbit_print())):
+        c = print_sprite(rows)
+        out[f"{name}0"] = (c.image(outline=False), c.w // 2, c.h // 2)
     return out
 
 

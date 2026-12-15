@@ -20,7 +20,7 @@ import type { Point } from "@/lib/stackacres-td/movement";
 export type TutorialArea = TopdownArea;
 
 /** Something the player did that a step can be waiting for. */
-export type TutorialSignal = "dug" | "planted" | "watered" | "sold";
+export type TutorialSignal = "dug" | "planted" | "watered" | "sold" | "hunted";
 
 export type TutorialStepId =
   | "welcome"
@@ -29,6 +29,9 @@ export type TutorialStepId =
   | "water"
   | "well"
   | "house"
+  | "cave"
+  | "woods"
+  | "tag"
   | "farfield"
   | "sell"
   | "market"
@@ -110,6 +113,40 @@ export const TUTORIAL_STEPS: readonly TutorialStep[] = [
     task: null,
   },
   {
+    id: "cave",
+    area: "homestead",
+    stand: { x: 944, y: 200 },
+    go: "Follow Ray up to the cave.",
+    pages: [
+      "See the cave in the hill? It opens onto the Deep Woods. That's where you hunt.",
+      "Meat comes from in there. Come on through and I'll show you how it's done.",
+    ],
+    task: null,
+  },
+  {
+    id: "woods",
+    area: "thicket",
+    stand: { x: 300, y: 380 },
+    go: "Follow Ray through the cave.",
+    pages: [
+      "The Deep Woods. Rabbits, deer and boar live in here. You only take grown ones, and only with a clean shot.",
+      "Tap the grassy clearing next to me and something turns up. Walk up on it slow. A stalk costs some energy.",
+      "When it's close, press and hold to steady your breath. Let go with the ring in the green. Let go in the red and it just runs off.",
+    ],
+    task: { signal: "hunted", line: "Tap the clearing, creep up, hold, and let go in the green." },
+  },
+  {
+    id: "tag",
+    area: "thicket",
+    stand: { x: 300, y: 380 },
+    go: "Walk back over to Ray.",
+    pages: [
+      "Rabbits are free to take, any time you like.",
+      "Deer and boar need a Hunting Tag. The Supply Store sells a few each game week. Come back when you have one.",
+    ],
+    task: null,
+  },
+  {
     id: "farfield",
     area: "empire",
     stand: { x: 160, y: 240 },
@@ -157,17 +194,19 @@ export const TUTORIAL_STEPS: readonly TutorialStep[] = [
 
 /** Which maps join, for working out where Ray waits while the player is somewhere else. */
 const NEIGHBOURS: Readonly<Record<string, readonly TutorialArea[]>> = {
-  homestead: ["empire", "city"],
+  homestead: ["empire", "city", "thicket"],
   empire: ["homestead"],
   city: ["homestead", "grocery"],
   grocery: ["city"],
+  thicket: ["homestead"],
 };
 
 /** Where Ray waits inside a map, in front of the gate that leads to the next one. Each is open ground. */
 export const TUTORIAL_GATE_POINTS: Readonly<Record<string, Readonly<Record<string, Point>>>> = {
-  homestead: { empire: { x: 984, y: 480 }, city: { x: 40, y: 464 } },
+  homestead: { empire: { x: 984, y: 480 }, city: { x: 40, y: 464 }, thicket: { x: 944, y: 184 } },
   empire: { homestead: { x: 40, y: 240 } },
   city: { homestead: { x: 928, y: 456 } },
+  thicket: { homestead: { x: 300, y: 420 } },
 };
 
 /** The first map to head for on the way from `from` to `to`, or null when they do not join up. */
@@ -263,8 +302,11 @@ export function tutorialScreen(state: TutorialState): TutorialScreen {
   return { kind: "dialog", text: step.pages[state.page], button: last ? (step.task ? "Got it" : "Okay") : "Next", last, progress };
 }
 
-/** What an action the farm confirmed means to the walk-through, or null when it means nothing to it. */
-export function tutorialSignalFor(action: string): TutorialSignal | null {
+/**
+ * What an action the farm confirmed means to the walk-through, or null when it means nothing to it.
+ * A shot only counts when it was clean: a release in the red spooks the animal and Ray keeps waiting.
+ */
+export function tutorialSignalFor(action: string, result?: { cleanShot?: boolean }): TutorialSignal | null {
   switch (action) {
     case "place-soil-tile":
       return "dug";
@@ -274,6 +316,8 @@ export function tutorialSignalFor(action: string): TutorialSignal | null {
       return "watered";
     case "sell":
       return "sold";
+    case "take-shot":
+      return result?.cleanShot ? "hunted" : null;
     default:
       return null;
   }
@@ -289,8 +333,13 @@ export function tutorialStorageKey(profileId: string): string {
 }
 
 export function serializeTutorial(state: TutorialState): string {
-  return JSON.stringify(state);
+  // The step is saved by name as well as by number, so adding a step later cannot move anyone's place.
+  const id = TUTORIAL_STEPS[state.step]?.id ?? null;
+  return JSON.stringify({ ...state, id });
 }
+
+/** The walk-through's steps as they stood before the hunting stops were added. A save with no step name is read against these. */
+const LEGACY_STEP_IDS: readonly TutorialStepId[] = ["welcome", "dig", "plant", "water", "well", "house", "farfield", "sell", "market", "done"];
 
 /** What was saved, or null for nothing usable. A step that no longer exists reads as finished. */
 export function parseTutorial(raw: string | null): TutorialState | null {
@@ -298,11 +347,18 @@ export function parseTutorial(raw: string | null): TutorialState | null {
   try {
     const value: unknown = JSON.parse(raw);
     if (typeof value !== "object" || value === null) return null;
-    const { step, phase, page } = value as Record<string, unknown>;
+    const { step, phase, page, id } = value as Record<string, unknown>;
     if (typeof step !== "number" || !Number.isInteger(step) || step < 0) return null;
     if (phase !== "arrive" && phase !== "talk" && phase !== "do") return null;
     if (typeof page !== "number" || !Number.isInteger(page) || page < 0) return null;
-    const known = Math.min(step, TUTORIAL_STEPS.length);
+    let known = TUTORIAL_STEPS.length;
+    if (typeof id === "string") {
+      const at = TUTORIAL_STEPS.findIndex((candidate) => candidate.id === id);
+      known = at >= 0 ? at : Math.min(step, TUTORIAL_STEPS.length);
+    } else if (step < LEGACY_STEP_IDS.length) {
+      known = TUTORIAL_STEPS.findIndex((candidate) => candidate.id === LEGACY_STEP_IDS[step]);
+      if (known < 0) known = TUTORIAL_STEPS.length;
+    }
     const pages = TUTORIAL_STEPS[known]?.pages.length ?? 1;
     return { step: known, phase, page: Math.min(page, pages - 1) };
   } catch {

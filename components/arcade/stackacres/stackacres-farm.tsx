@@ -975,6 +975,9 @@ export function StackAcresFarm() {
   // each `start-hunt` and keeps it for that attempt.
   const [hunt, setHunt] = useState<HuntView | null>(null);
   const [huntAssist, setHuntAssist] = useState(false);
+  // The map a stalk is running on, from the moment it starts until its scene has closed, so Ray does not talk over
+  // the shot's banner. A rebuilt map takes a running stalk with it without saying so, which is why it is a map and not a flag.
+  const [huntUpOn, setHuntUpOn] = useState<number | null>(null);
   const huntAssistRef = useRef(false);
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -1117,6 +1120,10 @@ export function StackAcresFarm() {
   const [worldReady, setWorldReady] = useState(false);
   // How many maps have come up: the opening has to know if the one it was playing on was replaced.
   const [worldEpoch, setWorldEpoch] = useState(0);
+  const worldEpochRef = useRef(0);
+  useEffect(() => {
+    worldEpochRef.current = worldEpoch;
+  }, [worldEpoch]);
   /**
    * The intents with a request in the air right now, mirrored into render so
    * a button can grey out ITS OWN action while it settles -- and only its
@@ -1451,6 +1458,8 @@ export function StackAcresFarm() {
     profileId: profile?.id ?? null,
     openingSeen,
     off: OPENING_OFF,
+    paused: huntUpOn !== null && huntUpOn === worldEpoch,
+    huntingXp: skills.hunting,
     world,
     worldEpoch,
   });
@@ -2374,7 +2383,7 @@ export function StackAcresFarm() {
         const confirmedBefore = confirmedFarm.current.units ?? [];
         applyResponse(data, ownClaims);
         cacheStackAcresView(data);
-        noteTutorialAction.current(body.action);
+        noteTutorialAction.current(body.action, { cleanShot: body.action === "take-shot" && Boolean(data.shot?.harvest) });
         if (body.action === "water") {
           const beforeById = new Map(confirmedBefore.map((unit) => [unit.id, unit]));
           const actuallyWatered = (data.units ?? []).filter(
@@ -2522,6 +2531,8 @@ export function StackAcresFarm() {
             }
           } else {
             const attemptId = started.attemptId;
+            // Only when there is a map to play it on: with none, nothing would ever call `onClosed`.
+            if (world.current) setHuntUpOn(worldEpochRef.current);
             world.current?.startHuntScope({
               species: started.species,
               weapon: started.weapon,
@@ -2540,6 +2551,7 @@ export function StackAcresFarm() {
                 void actForOpening.current?.({ action: "abandon-hunt" });
                 if (anchor) world.current?.floatAt(anchor, "It got startled off.", "deny");
               },
+              onClosed: () => setHuntUpOn(null),
             });
           }
         }

@@ -25,7 +25,7 @@ import type { StackAcresWorldApi } from "./world-contract";
 /** How often to check whether the player has caught up with Ray while he waits. */
 const NEAR_POLL_MS = 250;
 /** The maps Ray can be led across; a room is off the route and leaves him to his day. */
-const ROUTE_AREAS: readonly TopdownArea[] = ["homestead", "empire", "city"];
+const ROUTE_AREAS: readonly TopdownArea[] = ["homestead", "empire", "city", "thicket"];
 
 /** `?tutorial=1` plays Ray's walk-through for anyone, from the start. Read when asked, never at render time on the server. */
 function replayRequested(): boolean {
@@ -56,6 +56,10 @@ interface Input {
   openingSeen: boolean | null;
   /** The specs turn it off for every fresh farm. */
   off: boolean;
+  /** Something else has the screen (a hunt is still playing out): Ray holds his words until it is gone. */
+  paused: boolean;
+  /** The farm's Hunting XP. A farm that has already taken an animal is not asked to again. */
+  huntingXp: number;
   world: RefObject<StackAcresWorldApi | null>;
   /** Counts every time a map comes up, so Ray is stood again on a rebuilt one. */
   worldEpoch: number;
@@ -70,7 +74,7 @@ interface Input {
  * A saved place picks up where it left off, `?tutorial=1` and `replay` start it again.
  */
 export function useStackAcresTutorial(input: Input) {
-  const { ready, profileId, openingSeen, off, world, worldEpoch } = input;
+  const { ready, profileId, openingSeen, off, paused, huntingXp, world, worldEpoch } = input;
   const [state, setState] = useState<TutorialState | null>(null);
   // True once the farm has been asked whether it is owed the walk-through, whichever way that came out.
   const [settled, setSettled] = useState(false);
@@ -118,7 +122,7 @@ export function useStackAcresTutorial(input: Input) {
   }, [stepId, worldEpoch, world]);
 
   // Waiting at a spot: the player has caught up when they are near him.
-  const arriving = running && state?.phase === "arrive";
+  const arriving = running && !paused && state?.phase === "arrive";
   useEffect(() => {
     if (!arriving) return;
     const check = () => {
@@ -139,11 +143,20 @@ export function useStackAcresTutorial(input: Input) {
     if (state && tutorialFinished(state)) world.current?.setRayLead(null);
   }, [state, world]);
 
-  const next = useCallback(() => setState((now) => (now ? tutorialNext(now) : now)), []);
+  // A farm that has already taken an animal is not asked to take one again: reading Ray's words is enough, and he moves on.
+  const next = useCallback(
+    () =>
+      setState((now) => {
+        if (!now) return now;
+        const moved = tutorialNext(now);
+        return huntingXp > 0 ? tutorialNote(moved, "hunted") : moved;
+      }),
+    [huntingXp],
+  );
 
   /** A farm action the server confirmed. Moves on only if it is the thing Ray asked for. */
-  const noteAction = useCallback((action: string) => {
-    const signal = tutorialSignalFor(action);
+  const noteAction = useCallback((action: string, result?: { cleanShot?: boolean }) => {
+    const signal = tutorialSignalFor(action, result);
     if (signal) setState((now) => (now ? tutorialNote(now, signal) : now));
   }, []);
 

@@ -10,12 +10,14 @@ import {
   PRIME_SHOT_XP,
   QUARRY_CATALOGUE,
   QUARRY_SPECIES,
+  FIRST_SIGHTING,
   bestWeapon,
   harvestYield,
   huntingXp,
   isBigGame,
   longbowUnlocked,
   rollSighting,
+  sightingFor,
   sightingLabel,
   whyNotTakeable,
 } from "./hunting";
@@ -135,5 +137,18 @@ describe("huntingXp", () => {
     expect(HUNTING_XP.deer).toBeLessThan(HUNTING_XP.boar);
     expect(huntingXp("deer", "prime")).toBe(HUNTING_XP.deer + PRIME_SHOT_XP);
     expect(huntingXp("deer", "clean")).toBe(HUNTING_XP.deer);
+  });
+});
+
+describe("sightingFor", () => {
+  it("sends a hunter with no Hunting XP a grown rabbit, which needs no tag", () => {
+    expect(FIRST_SIGHTING).toEqual({ species: "rabbit", mature: true });
+    // A roll that would be a young deer, and a Longbow that would allow boar: neither matters on the first hunt.
+    expect(sightingFor(0, "longbow", () => 0.99)).toEqual(FIRST_SIGHTING);
+    expect(whyNotTakeable(sightingFor(0, "bow"), false)).toBeNull();
+  });
+
+  it("rolls as normal once there is XP", () => {
+    expect(sightingFor(1, "bow", () => 0.99)).toEqual(rollSighting("bow", () => 0.99));
   });
 });

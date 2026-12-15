@@ -94,6 +94,19 @@ export function rollSighting(weapon: HuntingWeapon, random: () => number = Math.
   return { species, mature: random() < MATURE_SHARE };
 }
 
+/**
+ * What a farm that has never taken an animal is sent: a grown rabbit, so
+ * Ray's first hunt works the first time. It needs no tag and cannot be
+ * turned away as too young. Once a clean shot has earned Hunting XP the
+ * woods roll as normal.
+ */
+export const FIRST_SIGHTING: Sighting = { species: "rabbit", mature: true };
+
+/** The sighting for a hunter with `xp` Hunting XP to their name. */
+export function sightingFor(xp: number, weapon: HuntingWeapon, random: () => number = Math.random): Sighting {
+  return xp > 0 ? rollSighting(weapon, random) : FIRST_SIGHTING;
+}
+
 /** What a sighting is called on screen: "Deer", or "Fawn" for a young one. */
 export function sightingLabel(sighting: Sighting): string {
   const def = QUARRY_CATALOGUE[sighting.species];

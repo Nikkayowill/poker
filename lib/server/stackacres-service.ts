@@ -542,7 +542,7 @@ import {
   harvestYield,
   huntingXp,
   isBigGame,
-  rollSighting,
+  sightingFor,
   sightingLabel,
   whyNotTakeable,
   type QuarrySpecies,
@@ -4534,7 +4534,7 @@ export async function startStackAcresHunt(
   const [skills, inventory] = await Promise.all([readStackAcresSkillXp(profile.id), readStackAcresInventory(profile.id)]);
   const level = levelForXp(skills.hunting);
   const weapon = bestWeapon(skills);
-  const sighting = rollSighting(weapon);
+  const sighting = sightingFor(skills.hunting, weapon);
   const blocked = whyNotTakeable(sighting, (inventory.hunting_tag ?? 0) >= 1);
   const base = { species: sighting.species, mature: sighting.mature, weapon, level, assist: input.assist };
 

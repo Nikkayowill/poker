@@ -107,6 +107,8 @@ export interface EmpireBuild {
   shown: PlacedEmpireBuilding[];
   buildMode: boolean;
   ghost: BuildGhost | null;
+  /** Opens the contextual arrange controls without pinning a Build key to the map. */
+  open: () => void;
   onBuildTap: (tile: Tile) => void;
   controls: React.ReactNode;
 }
@@ -258,16 +260,12 @@ export function useEmpireBuild({ active, area, empire, gold, unlimitedGold, act,
     setMode({ at: "placing", placing: { from: "buy", area, kind, ...startSpot(kind, null) } });
   };
 
+  const open = useCallback(() => setMode({ at: "arrange" }), []);
+
   let controls: React.ReactNode = null;
   if (active) {
     controls = (
       <>
-        {mode.at === "off" && (
-          <button type="button" className="sa-build-open" onClick={() => setMode({ at: "arrange" })}>
-            <StackAcresPixelIcon name="build" />
-            <span>Build</span>
-          </button>
-        )}
         {mode.at === "arrange" && (
           <div className="sa-build-bar" role="toolbar" aria-label="Building">
             <p className={clsx("sa-build-say", notice && "is-problem")}>
@@ -358,5 +356,5 @@ export function useEmpireBuild({ active, area, empire, gold, unlimitedGold, act,
     );
   }
 
-  return { shown, buildMode: active && mode.at !== "off", ghost: active ? ghost : null, onBuildTap, controls };
+  return { shown, buildMode: active && mode.at !== "off", ghost: active ? ghost : null, open, onBuildTap, controls };
 }

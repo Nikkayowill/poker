@@ -282,6 +282,9 @@ function shrunk(image: HTMLImageElement | HTMLCanvasElement, width: number, heig
  *  Exported so the shell (stackacres-farm.tsx) can key its own per-place UI (the empire
  *  district's resource HUD) off the same name this scene hands `onPlaceEntered`, rather than
  *  a second copy of the string. */
+/** Where the farmer stands just inside the Lounge's door. */
+const LOUNGE_DOOR_SPAWN: Point = { x: 256, y: 288 };
+
 export const AREA_NAMES: Record<TopdownArea, string> = {
   homestead: "The Homestead",
   barn: "Barn",
@@ -2490,7 +2493,7 @@ export class TopdownScene extends Phaser.Scene {
     // tapped, use the authored door warp directly rather than asking the
     // outdoor pathfinder to thread through the building footprint.
     if (target.kind === "tag" && target.tag === "inn" && this.areaName === "city") {
-      this.travelTo("lounge", { x: 256, y: 288 });
+      this.travelTo("lounge", LOUNGE_DOOR_SPAWN);
       return;
     }
     const named = this.nameOfTarget(target);
@@ -5097,6 +5100,11 @@ export class TopdownScene extends Phaser.Scene {
         resolve();
       }),
     );
+  }
+
+  /** Puts the farmer just inside the Lantern Lounge's door. */
+  enterLounge(): Promise<void> {
+    return this.placeFarmer("lounge", LOUNGE_DOOR_SPAWN);
   }
 
   /** Which map place the farmer is standing in, for the map sheet's "you are here". The grocery counts

@@ -30,6 +30,7 @@ import type { TownBuyerId } from "./town-buyers";
 import type { MachineKind } from "./machines";
 import type { RecipeId } from "./recipes";
 import type { FoodItem } from "./energy";
+import type { LoungeSnack } from "./lounge";
 import type { ZoneId } from "./zones";
 import type { QuestPlaceId } from "./story/places";
 import type { TravelerId } from "./story/travelers";
@@ -83,7 +84,12 @@ export type Action =
   // `bait` spends one Radish on the hook for better odds.
   | { action: "catch-fish"; bait: boolean; cast: number }
   | { action: "eat"; item: FoodItem }
-  | { action: "buy-lounge-refreshment"; item: FoodItem }
+  // The Lounge bar: the energy lands on the spot and nothing goes in the pack.
+  | { action: "buy-lounge-refreshment"; item: LoungeSnack }
+  // The Lantern Lounge as a business (./lounge.ts): buying it, stocking its kitchen, emptying its till.
+  | { action: "lounge-buy" }
+  | { action: "lounge-stock"; item: MachineItemId; quantity: number }
+  | { action: "lounge-collect" }
   // The Deep Woods hunting actions are server-authoritative: the client only
   // names the intent and reports the shot timing.
   | { action: "buy-hunting-tag" }

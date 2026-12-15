@@ -85,14 +85,15 @@ test("walks through the City's inn door into the real Lantern Lounge room", asyn
   })).toBe("city");
 });
 
-test("opens the Lounge from ?lounge=1 and exposes a returnable Card Table", async ({ context, page }) => {
+test("returns to the inside of the Lounge from ?lounge=1 and offers the card tables", async ({ context, page }) => {
   await admit(context);
   await context.request.post("/api/profile/onboarding");
   await page.addInitScript(() => localStorage.setItem("sa-ray-welcomed", "1"));
   await page.goto("/games/stackacres?lounge=1");
   await page.getByRole("button", { name: "Play", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "The Lantern Lounge" })).toBeVisible({ timeout: 60_000 });
-  await page.getByRole("button", { name: "Open StackChips card table" }).click();
+  await expect(page.locator(".sa-place-tag")).toHaveText("The Lantern Lounge", { timeout: 60_000 });
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await tapMap(page, 208, 160);
   await expect(page.getByRole("heading", { name: "Choose your table" })).toBeVisible();
   await expect(page.getByText("Shared Gold:")).toBeVisible();
   await expect(page.getByRole("link", { name: /Texas Hold'em/ })).toHaveAttribute("href", "/?from=stackacres");

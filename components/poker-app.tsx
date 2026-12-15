@@ -87,6 +87,7 @@ import { usePhoneViewport } from "@/components/use-phone-viewport";
 import type { ConnectionState } from "@/components/table/poker-table";
 import { TableLoadingSplash } from "@/components/table/table-loading-splash";
 import { useTableReactions } from "@/lib/game/use-table-reactions";
+import { hasStackAcresReturn, keepStackAcresReturn } from "@/lib/stackacres-return";
 
 /**
  * The table, fetched only when there is one to show.
@@ -138,7 +139,7 @@ function subscribeToHistory(onChange: () => void) {
   return () => window.removeEventListener("popstate", onChange);
 }
 const readTableParam = () => new URLSearchParams(window.location.search).get("table");
-const readStackAcresReturn = () => new URLSearchParams(window.location.search).get("from") === "stackacres";
+const readStackAcresReturn = () => hasStackAcresReturn(window.location.search);
 const readNoStackAcresReturn = () => false;
 const readNoTableParam = () => null;
 
@@ -521,7 +522,7 @@ export function PokerApp() {
     // No sound here: the game-on edge above fires off `game` itself, so this
     // path and the ?table= deep link it rewrites to now sound the same.
     ingest(data);
-    window.history.replaceState({}, "", `/?table=${data.game.id}`);
+    window.history.replaceState({}, "", keepStackAcresReturn(`/?table=${data.game.id}`, window.location.search));
   }, [ingest]);
 
   useEffect(() => {
@@ -613,7 +614,7 @@ export function PokerApp() {
       void opened
         .catch((caught) => {
           setError(caught instanceof Error ? caught.message : "Could not open that table.");
-          window.history.replaceState({}, "", "/");
+          window.history.replaceState({}, "", keepStackAcresReturn("/", window.location.search));
         })
         .finally(() => {
           if (tableId) setDeepLinkSettled(tableId);
@@ -639,7 +640,7 @@ export function PokerApp() {
     if (!tournamentWinnerId || !gameId) return;
     const params = new URLSearchParams(window.location.search);
     if (params.get("table") !== gameId) return;
-    window.history.replaceState({}, "", "/");
+    window.history.replaceState({}, "", keepStackAcresReturn("/", window.location.search));
   }, [tournamentWinnerId, gameId]);
 
   /**
@@ -1039,7 +1040,7 @@ export function PokerApp() {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error ?? "Could not find you a table.");
       ingest(data);
-      window.history.pushState({}, "", `/?table=${data.game.id}`);
+      window.history.pushState({}, "", keepStackAcresReturn(`/?table=${data.game.id}`, window.location.search));
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Could not find you a table.");
     } finally {
@@ -1060,7 +1061,7 @@ export function PokerApp() {
       if (!response.ok) throw new Error(data.error ?? "Could not host a table.");
       ingest(data);
       if (data.game?.roomCode) setCreatedRoomCode(data.game.roomCode);
-      window.history.pushState({}, "", `/?table=${data.game.id}`);
+      window.history.pushState({}, "", keepStackAcresReturn(`/?table=${data.game.id}`, window.location.search));
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Could not host a table.");
     } finally {
@@ -1216,7 +1217,7 @@ export function PokerApp() {
     leftGameIdRef.current = game?.id ?? null;
     setGame(null);
     setError(null);
-    window.history.replaceState({}, "", "/");
+    window.history.replaceState({}, "", keepStackAcresReturn("/", window.location.search));
   };
 
   const leaveSeat = async () => {

@@ -320,6 +320,7 @@ import { useAcreDeed } from "./acre-deed";
 import { acreGate, acresView, type StackAcresAcresView } from "@/lib/stackacres/acres";
 import { herdSquares, isHerdStock } from "@/lib/stackacres/herd";
 import type { GroceryView } from "@/lib/stackacres/grocery";
+import type { LoungeView } from "@/lib/stackacres/lounge";
 import { useGroceryArrange } from "./grocery-arrange";
 import { GroceryDesk, type DeskTab } from "./grocery-desk";
 import { MarketOwnerSheet } from "./market-owner-sheet";
@@ -465,6 +466,8 @@ interface StackAcresResponse {
   empire?: EmpireSnapshot;
   /** The city grocery (lib/stackacres/grocery.ts): null where owning it isn't open yet, absent from an older response. */
   grocery?: GroceryView | null;
+  /** The Lantern Lounge (lib/stackacres/lounge.ts). Absent from an older response. */
+  lounge?: LoungeView;
   /** Only on a settled `grocery-collect`: the Gold that emptying actually paid, which may be a moment fresher
    *  than the till's own client-side estimate at the instant it was pressed. */
   groceryPaid?: number;
@@ -911,6 +914,7 @@ export function StackAcresFarm() {
   const [empire, setEmpire] = useState<EmpireSnapshot>(EMPTY_EMPIRE);
   /** The city grocery as the server last said, and the manager's desk while it's open. */
   const [grocery, setGrocery] = useState<GroceryView | null>(null);
+  const [lounge, setLounge] = useState<LoungeView | null>(null);
   const [desk, setDesk] = useState<{ tab: DeskTab; focus: string | null } | null>(null);
   const [feed, setFeed] = useState(0);
   const [water, setWater] = useState(WATER_CAPACITY);
@@ -1907,6 +1911,7 @@ export function StackAcresFarm() {
       setSkills(merged);
     }
     if (data.grocery !== undefined) setGrocery(data.grocery);
+    if (data.lounge) setLounge(data.lounge);
     if (typeof data.rainy === "boolean") setRainy(data.rainy);
     // Fresh arrays on every answer; keeping the old one when nothing moved
     // saves the map a redraw.
@@ -3153,7 +3158,9 @@ export function StackAcresFarm() {
   /** The same for the grocery, whose Arrange key and desk are only there. */
   const [onGroceryMap, setOnGroceryMap] = useState(false);
   const [inside, setInside] = useState(false);
-  const [loungeOpen, setLoungeOpen] = useState(() => new URLSearchParams(window.location.search).get("lounge") === "1");
+  const [loungeOpen, setLoungeOpen] = useState(false);
+  // Coming back from a card table: the farmer starts inside the Lounge, not on the Homestead.
+  const arriveInLounge = useRef(new URLSearchParams(window.location.search).get("lounge") === "1");
   const [loungeCompact, setLoungeCompact] = useState(false);
   /** The farmer is out on the Homestead itself (not a room, the City or the Far Field): where the herd is set down. */
   const [onHomesteadMap, setOnHomesteadMap] = useState(true);
@@ -4481,6 +4488,17 @@ export function StackAcresFarm() {
 
   const bootPhase = useMinHoldFade(!loaded || !worldReady, { minMs: 500, fadeMs: 320 });
 
+  // A return from a card table (?lounge=1) puts the farmer inside the Lounge once the world is up.
+  useEffect(() => {
+    const handle = world.current;
+    if (!worldReady || !arriveInLounge.current || !handle) return;
+    arriveInLounge.current = false;
+    window.history.replaceState(null, "", "/games/stackacres");
+    handle.enterLounge().catch((error: unknown) => {
+      setError(error instanceof Error ? error.message : "The Lounge didn't open.");
+    });
+  }, [worldReady]);
+
   // The opening reaches the server through whatever `act` is now, not what it was at mount.
   useEffect(() => {
     actForOpening.current = act;
@@ -4854,12 +4872,12 @@ export function StackAcresFarm() {
               gold={profile?.unlimitedGold ? Number.POSITIVE_INFINITY : profile?.goldBalance ?? null}
               energy={energyAt(energy, new Date(nowMs))}
               inventory={processing.inventory}
+              lounge={lounge}
               act={act}
               compact={loungeCompact}
               onClose={() => {
                 setLoungeOpen(false);
                 setLoungeCompact(false);
-                window.history.replaceState(null, "", "/games/stackacres");
               }}
             />
           )}

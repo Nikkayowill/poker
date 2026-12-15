@@ -3,80 +3,135 @@
 import Link from "next/link";
 import { useState } from "react";
 import type { Action } from "@/lib/stackacres/farm-actions";
-import type { StackAcresInventory } from "@/lib/stackacres/inventory";
+import { inventoryQuantity, type StackAcresInventory } from "@/lib/stackacres/inventory";
+import { machineItemLabel, machineItemNoun } from "@/lib/stackacres/machine-items";
+import {
+  LOUNGE_MEALS,
+  LOUNGE_SNACKS,
+  LOUNGE_SNACK_ITEMS,
+  loungeSnackEnergy,
+  type LoungeMeal,
+  type LoungeSnack,
+  type LoungeView,
+} from "@/lib/stackacres/lounge";
+import type { ContractActionResult } from "./TownContractsModal";
 
 type LoungeProps = {
   gold: number | null;
   energy: number;
   inventory: StackAcresInventory;
-  act: (action: Action) => Promise<unknown>;
+  lounge: LoungeView | null;
+  act: (action: Action) => Promise<ContractActionResult>;
   onClose: () => void;
+  /** Opened from the card table: only the table choice shows. */
   compact?: boolean;
 };
 
-const FOOD = [
-  { item: "bread" as const, label: "Warm bread", price: 8, energy: 20 },
-  { item: "stew" as const, label: "Barkeep's stew", price: 18, energy: 50 },
-  { item: "cake" as const, label: "Honey cake", price: 24, energy: 25 },
-];
-const COOKED = ["bread", "stew", "cake", "salad", "biscuits", "pot_pie", "meat_pie", "venison_stew", "coleslaw"] as const;
+const fmt = (amount: number) => amount.toLocaleString();
 
-export function CityLounge({ gold, energy, inventory, act, onClose, compact = false }: LoungeProps) {
+export function CityLounge({ gold: wallet, energy, inventory, lounge, act, onClose, compact = false }: LoungeProps) {
   const [cardOpen, setCardOpen] = useState(compact);
   const [notice, setNotice] = useState("The room hums with low conversation.");
+  const [busy, setBusy] = useState(false);
 
-  async function enjoy(item: (typeof FOOD)[number]) {
-    try {
-      await act({ action: "buy-lounge-refreshment", item: item.item });
-      await act({ action: "eat", item: item.item });
-      setNotice(`${item.label} restores ${item.energy} energy.`);
-    } catch {
-      setNotice(`Ask the barkeep for ${item.label.toLowerCase()} after cooking some at home.`);
-    }
+  // One place that sends an action, so a refusal is shown as a refusal and never as the success line.
+  async function run(action: Action, done: string) {
+    setBusy(true);
+    const result = await act(action);
+    setBusy(false);
+    setNotice(result.ok ? done : result.message);
   }
 
-  async function sell(item: (typeof COOKED)[number]) {
-    const quantity = inventory[item] ?? 0;
-    if (!quantity) {
-      setNotice(`You have no ${item.replaceAll("_", " ")} to sell.`);
-      return;
-    }
-    try {
-      await act({ action: "sell", buyer: "general-store", item, quantity: 1 });
-      setNotice(`The barkeep bought your ${item.replaceAll("_", " ")}.`);
-    } catch {
-      setNotice("The barkeep couldn't complete that sale.");
-    }
-  }
+  const buySnack = (item: LoungeSnack) =>
+    run({ action: "buy-lounge-refreshment", item }, `${LOUNGE_SNACKS[item].label} restores ${loungeSnackEnergy(item)} energy.`);
+  const buyLounge = () => run({ action: "lounge-buy" }, "The Lounge is yours. Stock the kitchen and it serves while you're away.");
+  const stock = (item: LoungeMeal, quantity: number) =>
+    run({ action: "lounge-stock", item, quantity }, `${machineItemLabel(item, quantity)} went into the kitchen.`);
+  const collect = () => run({ action: "lounge-collect" }, "You emptied the till.");
+
+  const canAfford = (price: number) => wallet !== null && wallet >= price;
 
   return (
     <div className={`sa-lounge${compact ? " is-compact" : ""}`} role="dialog" aria-modal="true" aria-labelledby="sa-lounge-title">
       <div className="sa-lounge-room">
         <header className="sa-lounge-header">
           <div><p className="sa-lounge-kicker">City · Card Hall</p><h2 id="sa-lounge-title">The Lantern Lounge</h2></div>
-          <div className="sa-lounge-wallet">Shared Gold <strong>{gold === null ? "—" : gold.toLocaleString()}</strong></div>
+          <div className="sa-lounge-wallet">Shared Gold <strong>{wallet === null ? "—" : fmt(wallet)}</strong></div>
         </header>
-        <div className="sa-lounge-art" aria-label="A warm pixel-art lounge with a bar and card table">
-          <div className="sa-lounge-lamps"><i /><i /><i /></div>
-          <div className="sa-lounge-bar"><span className="sa-lounge-barkeep">●</span><strong>MARLOWE</strong><small>“Pull up a chair.”</small></div>
-          <button className="sa-lounge-card-table" type="button" onClick={() => setCardOpen(true)} aria-label="Open StackChips card table">
-            <span>♠ ♥</span><strong>STACKCHIPS</strong><small>Tap to play</small>
-          </button>
-          <div className="sa-lounge-guest sa-lounge-guest-a">●<small>“Nice hand.”</small></div>
-          <div className="sa-lounge-guest sa-lounge-guest-b">●<small>“Your turn.”</small></div>
-          <div className="sa-lounge-rug" />
-        </div>
         <p className="sa-lounge-notice" role="status">{notice}</p>
+
         <section className="sa-lounge-panel" aria-label="Barkeep refreshments">
-          <div><p className="sa-lounge-kicker">Barkeep Marlowe</p><h3>Refreshments & trade</h3><p className="sa-lounge-muted">Energy: {energy}/100 · Cooked goods sell for their normal town price.</p></div>
+          <div>
+            <p className="sa-lounge-kicker">Barkeep Marlowe</p>
+            <h3>The bar</h3>
+            <p className="sa-lounge-muted">Energy: {energy}/100 · A snack lifts it as soon as you pay.</p>
+          </div>
           <div className="sa-lounge-actions">
-            {FOOD.map((item) => <button type="button" key={item.item} onClick={() => void enjoy(item)}>Buy {item.label}<small>{item.price} Gold · +{item.energy} energy</small></button>)}
-            {COOKED.map((item) => <button type="button" className="sa-lounge-sell" key={item} onClick={() => void sell(item)}>Sell {item.replaceAll("_", " ")}<small>{inventory[item] ?? 0} in pack</small></button>)}
+            {LOUNGE_SNACK_ITEMS.map((item) => (
+              <button type="button" key={item} disabled={busy || energy >= 100 || !canAfford(LOUNGE_SNACKS[item].price)} onClick={() => void buySnack(item)}>
+                {LOUNGE_SNACKS[item].label}
+                <small>{LOUNGE_SNACKS[item].price} Gold · +{loungeSnackEnergy(item)} energy</small>
+              </button>
+            ))}
           </div>
         </section>
-        <button className="sa-lounge-leave" type="button" onClick={onClose}>← Return to Town Square</button>
+
+        {lounge && !lounge.owned && (
+          <section className="sa-lounge-panel" aria-label="Buy the Lounge">
+            <div>
+              <p className="sa-lounge-kicker">For sale</p>
+              <h3>The Lantern Lounge</h3>
+              <p className="sa-lounge-muted">
+                Marlowe will sell you the place. Stock its kitchen with cooked meals and it serves {lounge.servesPerHour} an hour while you&apos;re away. The takings wait in the till.
+              </p>
+            </div>
+            <div className="sa-lounge-actions">
+              <button type="button" disabled={busy || !canAfford(lounge.price)} onClick={() => void buyLounge()}>
+                Buy the Lounge
+                <small>{fmt(lounge.price)} Gold</small>
+              </button>
+            </div>
+          </section>
+        )}
+
+        {lounge?.owned && (
+          <section className="sa-lounge-panel" aria-label="Lounge kitchen">
+            <div>
+              <p className="sa-lounge-kicker">Your Lounge</p>
+              <h3>The kitchen</h3>
+              <p className="sa-lounge-muted">
+                It serves {lounge.servesPerHour} meals an hour from what you stock, in the order listed. The till holds a day of takings.
+              </p>
+            </div>
+            <div className="sa-lounge-till">
+              <span>In the till <strong>{fmt(lounge.till.pay)} Gold</strong>{lounge.till.full ? " · full" : ""}</span>
+              <button type="button" disabled={busy || lounge.till.pay <= 0} onClick={() => void collect()}>Empty the till</button>
+            </div>
+            <ul className="sa-lounge-stock">
+              {LOUNGE_MEALS.map((meal) => {
+                const inKitchen = lounge.stock[meal] ?? 0;
+                const inPack = inventoryQuantity(inventory, meal);
+                return (
+                  <li key={meal}>
+                    <span>
+                      {machineItemNoun(meal, 2)}
+                      <small>{fmt(lounge.prices[meal])} Gold a serving · {inKitchen} in the kitchen · {inPack} in your pack</small>
+                    </span>
+                    <button type="button" disabled={busy || inPack < 1} onClick={() => void stock(meal, 1)}>Stock 1</button>
+                    <button type="button" disabled={busy || inPack < 2} onClick={() => void stock(meal, inPack)}>Stock all</button>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        )}
+
+        <div className="sa-lounge-foot">
+          <button type="button" className="sa-lounge-cards" onClick={() => setCardOpen(true)}>Open the card table</button>
+          <button className="sa-lounge-leave" type="button" onClick={onClose}>← Back to the room</button>
+        </div>
       </div>
-      {cardOpen && <div className="sa-card-modal" role="dialog" aria-modal="true" aria-labelledby="sa-card-title"><div className="sa-card-sheet"><p className="sa-lounge-kicker">StackChips at the Lounge</p><h2 id="sa-card-title">Choose your table</h2><p>Shared Gold: <strong>{gold === null ? "—" : gold.toLocaleString()}</strong></p><div className="sa-card-links"><Link href="/?from=stackacres">Texas Hold&apos;em<small>Six-max tables</small></Link><Link href="/games/heads-up?from=stackacres">1v1 Duels<small>Challenge a player</small></Link></div><button type="button" onClick={() => compact ? onClose() : setCardOpen(false)}>Back to the lounge</button></div></div>}
+      {cardOpen && <div className="sa-card-modal" role="dialog" aria-modal="true" aria-labelledby="sa-card-title"><div className="sa-card-sheet"><p className="sa-lounge-kicker">StackChips at the Lounge</p><h2 id="sa-card-title">Choose your table</h2><p>Shared Gold: <strong>{wallet === null ? "—" : fmt(wallet)}</strong></p><div className="sa-card-links"><Link href="/?from=stackacres">Texas Hold&apos;em<small>Six-max tables</small></Link><Link href="/games/heads-up?from=stackacres">1v1 Duels<small>Challenge a player</small></Link></div><button type="button" onClick={() => compact ? onClose() : setCardOpen(false)}>Back to the lounge</button></div></div>}
     </div>
   );
 }

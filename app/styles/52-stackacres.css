@@ -209,6 +209,17 @@
     0 2px 0 var(--sa-outline), 0 3px 6px rgba(52, 34, 18, .5);
 }
 
+/* LimeZu Farm pixels stay at their native grid and only use integer-sized
+   source families when the chrome asks for a larger icon. */
+.sa-asset-icon {
+  display: inline-block;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  background: var(--sa-asset) center / contain no-repeat;
+  image-rendering: pixelated;
+}
+
 /* Every glyph on this surface, including the ones inside shared components
    the farm borrows (the how-to-play modal, the error line, Ray's welcome).
    The lobby's Inter/Georgia pairing stops at the edge of this route. */

@@ -94,7 +94,7 @@ export function StackAcresToolbelt({
               if (pouch && !seed) onOpenSeeds();
             }}
           >
-            {cropIcon ? <StackAcresIcon name={cropIcon} size={24} /> : <StackAcresPixelIcon name={SLOT_ICON[tool]} />}
+            {cropIcon ? <StackAcresIcon name={cropIcon} size={24} variant="seed" /> : <StackAcresPixelIcon name={SLOT_ICON[tool]} />}
             {count !== null && <span className="sa-belt-count">{count}</span>}
             {isHeld && !panelOpen && <span className="sa-belt-name">{heldName}</span>}
           </button>

@@ -217,16 +217,6 @@ for (y, x) in zip(*np.where(soil)):
         c = img(p); emit((y * 16 + 16, c, x * 16, y * 16 + 16 - c.height))
 
 KIND = "prop"
-# ---- animals
-def cellf(p, fw, fh): return img(p).crop((0, 0, fw, fh))
-A = f"{MF}/Animals_16x16"
-for p, fw, fh, cx, by in [(f"{A}/Cows/Cow_16x16.png", 48, 48, 55.5, 18.4), (f"{A}/Cows/Cow_Caramel_16x16.png", 48, 48, 58.8, 23.4),
-                          (f"{A}/Sheeps/Sheep_Yellow_16x16.png", 64, 64, 54.0, 22.6), (f"{A}/Sheeps/Sheep_Yellow_16x16.png", 64, 64, 57.3, 26.2),
-                          (f"{A}/Chickens_and_Roosters/Chicken_Brown_16x16.png", 32, 32, 25.5, 31.8), (f"{A}/Chickens_and_Roosters/Chicken_White_16x16.png", 32, 32, 22.4, 31.0),
-                          (f"{A}/Chickens_and_Roosters/Rooster_Brown_16x16.png", 32, 32, 26.6, 28.8),
-                          (f"{A}/Dogs/Dog_Basenji_Brown_16x16.png", 32, 32, 23.4, 24.6)]:
-    if os.path.exists(p): put(cellf(p, fw, fh), cx, by, block=False)
-
 TUFT_FLOWERS = [img(f"{SF}/Props_and_Buildings_16x16/Grass_Tufts_Flowers_{i}.png") for i in (1, 2, 3, 5, 7, 9)]
 # ---- yard life, orchard, more animals
 for n, cx, by in [("Canopy_Tools_Big", 16.6, 31.2), ("Trunk_Load_Vertical", 3.6, 31.6), ("Wood_Board_Load", 15.2, 37.6), ("Trunk_Big_1", 6.0, 39.6),
@@ -239,11 +229,18 @@ for n, cx, by in [("Canopy_Tools_Big", 16.6, 31.2), ("Trunk_Load_Vertical", 3.6,
 for i, (x, y) in enumerate([(51.5, 5.5), (54.5, 4.8), (57.5, 5.8), (52.8, 9.0), (56.0, 8.6), (59.2, 9.6), (49.6, 10.4)]):
     n = ["Fruit_Tree_Apple_Ripe_Big", "Fruit_Tree_Peach_Ripe_Big", "Fruit_Tree_Orange_Ripe_Big", "Fruit_Tree_Lemon_Ripe_Big", "Fruit_Tree_Apple_Unripe_Big", "Fruit_Tree_Peach_Unripe_Big", "Fruit_Tree_Apple_Ripe_Big"][i]
     t = prop(n); emit((y * 16, t, int(x * 16 - t.width / 2), int(y * 16 - t.height + 6)), "tree"); occ[int(y) - 1:int(y) + 1, int(x) - 1:int(x) + 2] = True
-for p, fw, fh, cx, by in [(f"{A}/Pigs/Piglet_Gray_16x16.png", 32, 32, 53.6, 27.2), (f"{A}/Goats/Goat_Baby_Brown_16x16.png", 32, 32, 60.4, 20.6),
-                          (f"{A}/Donkeys/Donkey_16x16.png", 48, 48, 60.2, 25.4), (f"{A}/Ducks/Duck_Brown_16x16.png", 32, 32, 51.0, 44.6),
-                          (f"{A}/Ducks/Duck_Brown_16x16.png", 32, 32, 53.8, 45.4), (f"{A}/Rabbits/Rabbit_Baby_Brown_16x16.png", 32, 32, 41.5, 41.2),
-                          (f"{A}/Cats/Cat_Kira.png", 32, 32, 20.0, 22.6)]:
-    if os.path.exists(p): put(cellf(p, fw, fh), cx, by, block=False)
+# ---- farm landmarks: the pump windmill by the lake, a grape trellis row on the north lawn, two more fruit trees
+mill = img(f"{ME}/24_Additional_Houses_Singles_16x16/24_Additional_Houses_Post_Apocalyptic_House_Wind_Mill_No_Propeller_16x16.png")   # anims.py turns the blades
+put(mill, 39.0, 8.6, trim=False, pad=1, tag="windmill")
+VINE = [img(f"{SF}/Crops_16x16/Crop_Grapes_{n}_16x16.png") for n in ("Ripe_1", "Ripe_2", "Stage_1")]
+for row, by in enumerate((10.2, 11.4)):
+    for i in range(8):
+        v = VINE[(i + row) % 3]; emit((by * 16, v, int((5.4 + i * 1.15) * 16), int(by * 16) - v.height), "decor")
+    occ[int(by) - 1:int(by) + 1, 5:15] = True
+for n, x, y in [("Banana_Ripe_Big", 29.0, 11.6), ("Lemon_Ripe_Big", 35.4, 9.0)]:
+    t = prop(f"Fruit_Tree_{n}"); emit((y * 16, t, int(x * 16 - t.width / 2), int(y * 16 - t.height + 6)), "tree"); occ[int(y) - 1:int(y) + 1, int(x) - 1:int(x) + 2] = True
+for n, cx, by in [("Fruit_Sign_Banana", 27.4, 13.4), ("Crate_Dark_Brown_Lemons", 28.4, 16.4), ("Basket_Peach", 31.0, 14.0)]:
+    put(prop(n), cx, by, block=False)
 for x in range(12, 22, 1):
     if rng.random() < .7: emit((20.4 * 16, rng.choice(TUFT_FLOWERS), x * 16 + rng.randint(-3, 3), int(20.4 * 16) - 6), "decor")
 

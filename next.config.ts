@@ -29,8 +29,7 @@ const siteOrigin = "https://www.stackchips.app";
 
 const csp = [
   "default-src 'self'",
-  // 'wasm-unsafe-eval' is for the 3D table room's Meshopt decoder
-  `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' ${turnstileOrigin}${isDev ? " 'unsafe-eval'" : ""}`,
+  `script-src 'self' 'unsafe-inline' ${turnstileOrigin}${isDev ? " 'unsafe-eval'" : ""}`,
   // 'unsafe-inline' above stays so pages can keep being served statically
   // (nonces would force a server render per visit). This still blocks inline
   // event-handler attributes like <img onerror=...>, the usual shape of an
@@ -41,11 +40,7 @@ const csp = [
   "font-src 'self' data:",
   // Sentry's session-replay integration compresses events in a Worker
   "worker-src 'self' blob:",
-  // blob: is for the 3D table room's GLTFLoader. Dev HMR needs ws: for its
-  // websocket -- the bare scheme (any host) rather than a specific LAN IP,
-  // so this doesn't leak a developer's home network address into source
-  // control and still works from any device on the LAN, not just one.
-  `connect-src 'self' blob:${supabaseConnectSrc} ${sentryIngestOrigin} ${turnstileOrigin}${isDev ? " ws:" : ""}`,
+  `connect-src 'self'${supabaseConnectSrc} ${sentryIngestOrigin} ${turnstileOrigin}${isDev ? " ws:" : ""}`,
   `frame-src 'self' ${turnstileOrigin}`,
   "frame-ancestors 'none'",
   "base-uri 'self'",

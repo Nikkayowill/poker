@@ -72,12 +72,8 @@ export const SOUND_FILES: Record<SoundEffect, string | null> = {
   // sound like a stadium" complaint this split fixes. Still 2.5s, since it
   // has to finish reacting before the next hand deals.
   win: "/sounds/freesound_community-crowd-cheer-ii-6263.mp3",
-  // Every other pot. One of the two supplied alternatives noted above,
-  // `Winning_a_regular_pot_2.mp3`, turned out to hold its real hit in the
-  // first 1.7s with over two seconds of trailing silence baked into the
-  // export; trimmed to that, at 1.85s, it clears NEXT_HAND_DELAY_MS the same
-  // as the cheer. (Its sibling `Winning_a_regular_pot.mp3` has a genuine
-  // 5.2s hit and still doesn't fit, so it's left on disk unused.)
+  // Every other pot uses the trimmed regular-pot hit, at 1.85s, so it clears
+  // NEXT_HAND_DELAY_MS the same as the cheer.
   "win-modest": "/sounds/Winning_a_regular_pot_trimmed.mp3",
   // The one sound that has to reach someone who is not looking at the screen.
   // It borrowed the UI tap for want of a dedicated asset; it has a real cue
@@ -114,9 +110,6 @@ export const SOUND_FILES: Record<SoundEffect, string | null> = {
 const FILE_LEVEL_DB: Record<string, number> = {
   "/sounds/All_In.mp3": -21.9,
   "/sounds/Game_On.mp3": -25.6,
-  "/sounds/Ante_Tap.mp3": -29.3,
-  "/sounds/Tap_Select1.mp3": -24.6,
-  "/sounds/Toggle.mp3": -39.5,
   "/sounds/Ante_Select.mp3": -23.3,
   "/sounds/UI_Click.mp3": -16.8,
   "/sounds/UI_Select.mp3": -23.9,

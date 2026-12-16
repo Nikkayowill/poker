@@ -216,11 +216,6 @@ function StackAcresSettingsPanel({
   );
 }
 
-const LAND_ARTISTS =
-  "Lanea Zimmerman (Sharm), Daniel Eddeland, Casper Nilsson, Johann Charlot, Skyler Robert Colladay, " +
-  "Stephen Challener (Redshrike), Charles Sanchez (CharlesGabriel), Manuel Riecke (MrBeast) and " +
-  "Daniel Armstrong (HughSpectrum)";
-
 function StackAcresCreditsPanel({ onClose }: { onClose: () => void }) {
   const { closeButtonRef, onBackdropMouseDown } = useModalDismiss(onClose);
 
@@ -258,9 +253,9 @@ function StackAcresCreditsPanel({ onClose }: { onClose: () => void }) {
           </p>
           <h3>The land</h3>
           <p>
-            The Homestead, the City, the Far Field and every room are LimeZu art: Modern Farm, Modern Exteriors and
-            Modern Interiors. The Deep Woods still uses Liberated Pixel Cup art by {LAND_ARTISTS}. CC-BY-SA 3.0 and GPL
-            3.0.
+            The Homestead, the City, the Far Field, the Deep Woods and every room are LimeZu art: Modern Farm, Modern
+            Exteriors and Modern Interiors. The forest past the edge of the map is [LPC] Trees by bluecarrot16 and
+            others, under CC-BY-SA 3.0.
           </p>
           <h3>Lettering</h3>
           <p>Pixelify Sans by Stefie Justprince and Baloo 2 by Ek Type, both under the SIL Open Font License.</p>

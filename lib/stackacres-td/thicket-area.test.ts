@@ -19,6 +19,7 @@ interface AreaProp {
   frame: string;
   x: number;
   y: number;
+  h: number;
   blocks: [number, number][];
   tag?: string;
   flat?: boolean;
@@ -212,12 +213,13 @@ describe("the trail sign", () => {
   const signs = homestead.props.filter((prop) => prop.tag === "trail");
   const trail = homestead.exits.find((exit) => exit.to === "thicket")!;
 
-  it("stands beside the trail, as the Town Board's own post", () => {
+  it("is a visible directional marker beside the trail", () => {
     expect(signs).toHaveLength(1);
     const board = homestead.props.find((prop) => prop.tag === "signpost")!;
-    expect(signs[0].frame).toBe(board.frame);
-    expect(Math.abs(signs[0].x - (trail.x + trail.w / 2))).toBeLessThanOrEqual(6 * homestead.tile);
-    expect(Math.abs(signs[0].y - trail.y)).toBeLessThanOrEqual(6 * homestead.tile);
+    expect(signs[0].frame).not.toBe(board.frame);
+    expect(signs[0].h).toBeGreaterThanOrEqual(24);
+    expect(Math.abs(signs[0].x - (trail.x + trail.w / 2))).toBeLessThanOrEqual(4 * homestead.tile);
+    expect(Math.abs(signs[0].y - (trail.y + trail.h / 2))).toBeLessThanOrEqual(4 * homestead.tile);
   });
 
   it("keeps clear of the trail and where the farmer comes out", () => {

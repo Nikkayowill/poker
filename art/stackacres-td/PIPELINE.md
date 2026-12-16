@@ -4,10 +4,9 @@ The shipped world is generated from the LimeZu sources in `limezu/`. The scripts
 write the area sheets, common atlases, character sheets, wardrobe layers, and
 portraits consumed from `public/stackacres-td/`.
 
-The Deep Woods is the one deliberate LPC exception. Its builder remains in
-`areas/rig/thicket_compose.py` and `areas/rig/thicket_dressing.py`; it copies
-the Homestead prop atlas and dresses a separate `areas/thicket/` scene. Keep
-those scripts and the `areas/rig/` modules they import.
+The Deep Woods is built by `limezu/thicket.py` like the other areas. The one
+LPC picture left in the game is `common/forest.png`, the forest drawn past the
+edge of the outdoor maps.
 
 Runtime asset ownership is visible in `components/arcade/stackacres-td/scene.ts`:
 area sheets are loaded from `public/stackacres-td/areas/`, while the shared

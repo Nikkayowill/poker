@@ -34,18 +34,16 @@ export function greeting(name: string, hour: number): EmoteKind {
 }
 
 /**
- * The people and hens on the map, alive while nobody is tapping them:
+ * The people on the map, alive while nobody is tapping them (animals walk in livestock.ts):
  * - everyone standing where area.json puts them breathes and blinks on their own rhythm (the rig's `idle` tag),
  *   turns to face the farmer when he comes close and greets him with an emote bubble (not more than once a
  *   minute and a half per person). People keeping a routine have a mind of their own (npc-walkers.ts);
  * - the farmer idles too once he has stood still a moment;
- * - hens peck and turn in place, and sheep and cattle turn now and then, never leaving their spot (they are tap targets);
  * - emote bubbles pop up over a head, hold, and fade in steps.
- * Under prefers-reduced-motion people stand still and hens don't peck; emotes still show (they say something).
+ * Under prefers-reduced-motion people stand still; emotes still show (they say something).
  */
 export class PeopleLife {
   private npcs = new Map<string, Npc>();
-  private hens = new Map<string, { sprite: Phaser.GameObjects.Image; base: string; next: number; until: number }>();
   private emotes = new Map<EmoteTarget, { image: Phaser.GameObjects.Image; sprite: Phaser.GameObjects.Sprite; born: number }>();
   private stoodAt = 0;
 
@@ -58,7 +56,6 @@ export class PeopleLife {
   /** Called on entering an area, after the area's objects were cleared. */
   clear(): void {
     this.npcs.clear();
-    this.hens.clear();
     this.emotes.clear();
   }
 
@@ -69,20 +66,6 @@ export class PeopleLife {
   /** The farmer has just come to a stop (arrived, or finished acting something out). */
   stood(time: number): void {
     this.stoodAt = time;
-  }
-
-  /** Called after the scene redraws the player's units: picks up new hens, forgets gone ones. */
-  syncHens(nodes: Iterable<[string, Phaser.GameObjects.Image]>, time: number): void {
-    const seen = new Set<string>();
-    for (const [id, sprite] of nodes) {
-      if (!/^(hen|sheep|cattle|hog)_/.test(sprite.frame.name)) continue;
-      seen.add(id);
-      const known = this.hens.get(id);
-      if (!known || known.sprite !== sprite) {
-        this.hens.set(id, { sprite, base: sprite.frame.name, next: time + 800 + Math.random() * 3000, until: 0 });
-      }
-    }
-    for (const id of this.hens.keys()) if (!seen.has(id)) this.hens.delete(id);
   }
 
   emote(who: EmoteTarget, kind: EmoteKind, time: number, farmer: Phaser.GameObjects.Sprite): void {
@@ -127,32 +110,6 @@ export class PeopleLife {
     } else if (reducedMotion && player.anims.currentAnim?.key.startsWith("idle_")) {
       player.anims.stop();
       player.setFrame(this.standing[farmer.facing]);
-    }
-
-    for (const [id, hen] of this.hens) {
-      if (!hen.sprite.active) {
-        this.hens.delete(id);
-        continue;
-      }
-      if (reducedMotion) {
-        if (hen.sprite.frame.name !== hen.base) hen.sprite.setFrame(hen.base);
-        continue;
-      }
-      if (hen.until && time >= hen.until) {
-        hen.sprite.setFrame(hen.base);
-        hen.until = 0;
-      }
-      if (time < hen.next) continue;
-      const pecks = hen.base.startsWith("hen_");
-      if (pecks && Math.random() < 0.65) {
-        hen.sprite.setFrame(`${hen.base}_peck`);
-        hen.until = time + 170;
-      } else {
-        hen.base = hen.base.includes("_left") ? hen.base.replace("_left", "_right") : hen.base.replace("_right", "_left");
-        hen.sprite.setFrame(hen.base);
-      }
-      // Sheep, cattle and hogs only turn now and then; hens are busier.
-      hen.next = time + (pecks ? (Math.random() < 0.3 ? 300 : 1400 + Math.random() * 3600) : 4000 + Math.random() * 7000);
     }
 
     for (const [who, emote] of this.emotes) {

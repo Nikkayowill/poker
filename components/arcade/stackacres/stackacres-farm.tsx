@@ -4842,6 +4842,7 @@ export function StackAcresFarm() {
               marketForSale={grocery !== null && !grocery.owned}
               shelvesBare={supplyBus?.bareShelves ?? false}
               millRunning={millMachine?.status === "working" && millMachine.readyAt !== null}
+              rainy={rainy}
               onSignpostTap={onWorldSignpostTap}
               onWorkshopTap={onWorldWorkshopTap}
               onWellTap={onWorldWellTap}

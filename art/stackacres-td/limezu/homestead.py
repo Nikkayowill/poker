@@ -179,7 +179,7 @@ for n, cx, by in [("Hay_Fresh_Pile", 46.8, 26.4), ("Raw_Bale_Big", 48.2, 24.8), 
                   ("Chicken_Coop", 23.8, 29.4), ("Henhouse", 27.6, 30.2), ("Scarecrow", 24.4, 32.6),
                   ("Sign_1", 5.6, 38.6), ("Sign_2", 60.4, 34.4), ("Sign_1", 29.6, 22.3),
                   ("Stone_Oven_1", 6.2, 14.0)]:
-    put(prop(n), cx, by, block=not n.startswith(("Sign", "Raw", "Hay_F")), tag={("Sign_1", 29.6, 22.3): "signpost"}.get((n, cx, by)))
+    put(prop(n), cx, by, block=not n.startswith(("Sign", "Raw", "Hay_F")), tag={("Sign_1", 29.6, 22.3): "signpost", ("Hay_Manger_Horizontal_Full", 57.8, 20.4): "paddock"}.get((n, cx, by)))
 put(ext("11_Camping_Singles_16x16", "Camping_16x16_Sign_7"), 63.0, 3.0, block=False, tag="trail")
 
 # dock: one tagged picture, the planks running north out over the lake

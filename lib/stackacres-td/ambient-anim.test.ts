@@ -21,7 +21,8 @@ describe("the looping animations", () => {
     expect(travelAt(run, 1000, 0)).toBeNull();
     expect(travelAt(run, 1499, 0)).toBeNull();
     expect(travelAt(run, 1500, 0)).toBe(0);
-    expect(travelAt(run, 0, 0.5)).toBeNull();
+    expect(travelAt(run, 0, 0.5)).toBe(0.75);
+    expect(travelAt(run, 0, 0.9)).toBeNull();
   });
 
   it("starts two copies at different points", () => {

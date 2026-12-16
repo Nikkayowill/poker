@@ -61,7 +61,7 @@ function readArea(area: string): AreaFile {
 function stops(area: string): { name: string; at: Point }[] {
   const spec = readArea(area);
   const list = [{ name: "spawn", at: spec.spawn }];
-  const wanted = new Set(["barn", "farmhouse", "workshop", "dock", "well", "signpost", "inn", "grocery", "bakery", "markethall", "chapel", "mill"]);
+  const wanted = new Set(["barn", "farmhouse", "workshop", "dock", "well", "signpost", "windmill", "paddock", "inn", "grocery", "bakery", "markethall", "chapel", "mill"]);
   const seen = new Set<string>();
   for (const prop of spec.props) {
     const tag = prop.tag?.split(":")[0];

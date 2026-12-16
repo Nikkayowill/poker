@@ -45,7 +45,7 @@ export type TopdownArea =
   | "lounge"
   // The City, the market town over the Homestead's west bridge (art/stackacres-td/areas/rig/city.py).
   | "city"
-  // The Deep Woods, through the cave in the Homestead's northeast hill (art/stackacres-td/areas/rig/thicket_compose.py).
+  // The Deep Woods, up the trail from the Homestead's north-east corner (art/stackacres-td/limezu/thicket.py).
   | "thicket";
 
 export interface MapPoint {

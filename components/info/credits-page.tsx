@@ -1,9 +1,8 @@
 import Link from "next/link";
 
 /**
- * Art/audio attribution for StackAcres. Most of the map is drawn in code
- * (Canvas2D/Phaser painters, no external asset), but a real minority of it
- * is baked PNGs or MP3s from outside sources, and those need real credit.
+ * Art/audio attribution for StackAcres and StackDead. StackAcres' world is
+ * LimeZu art; what is still from other sources is credited here.
  *
  * Reuses the /legal shell + .info-page-section like How to Play. Sourcing
  * here came from stackacres-sprites.ts's own header comment and the git
@@ -29,11 +28,8 @@ export function CreditsPage() {
         <section className="info-page-section">
           <h2>How the farm is drawn</h2>
           <p>
-            Most of StackAcres — the ground, the buildings, the crops&rsquo;
-            old sprout art, the HUD icons — is drawn in code: shapes and
-            gradients painted by hand, not downloaded. A smaller set of
-            things are real image or audio files from outside sources, and
-            those are credited below.
+            StackAcres&rsquo; world is LimeZu pixel art. The logo, menus, icons, crops and a few farm sprites are
+            drawn for the game in its own pixel art, and the rest is credited below.
           </p>
         </section>
 
@@ -54,60 +50,20 @@ export function CreditsPage() {
           <h2>Licensed &amp; sourced art</h2>
           <ul>
             <li>
-              <strong>The land of StackAcres</strong> — the ground, water,
-              rocks, bushes, the Homestead&rsquo;s hill and the Town Square&rsquo;s
-              headstones, water lilies and birdbath are from the
-              Liberated Pixel Cup terrain set on OpenGameArt, drawn by Lanea
-              Zimmerman (Sharm), Daniel Eddeland, Casper Nilsson, Johann
-              Charlot, Skyler Robert Colladay, Stephen Challener (Redshrike),
-              Charles Sanchez (CharlesGabriel), Manuel Riecke (MrBeast) and
-              Daniel Armstrong (HughSpectrum), with the grass-topped cliffs
-              edited from Sharm&rsquo;s originals. The trees are{" "}
-              <a href="https://opengameart.org/content/lpc-trees">[LPC] Trees</a>{" "}
-              by bluecarrot16, Jetrel, Zabin, Hyptosis, Surt, Buch, Johann
-              Charlot, Stephen Challener, Gaurav Munjal, Ivan Voirol, Guido
-              Bos, Yar, Paulina Riva, William Thompson, Casper Nilsson,
-              ansimuz, qubodup, Bart K., Blarumyrran, Lanea Zimmerman, Leonard
-              Pabin, Chris Phillips, Barbara Rivera and Talosaurus. All under
-              CC-BY-SA 3.0 (some also GPL 3.0), full lists in{" "}
-              <a href="/stackacres-td/lpc/Attribution.txt">Attribution.txt</a>{" "}
-              and{" "}
-              <a href="/stackacres-td/lpc/CREDITS-trees.txt">CREDITS-trees.txt</a>.
-              The Homestead&rsquo;s stone terrace and its stair are from{" "}
-              <a href="https://opengameart.org/content/lpc-mountains">[LPC] Mountains</a>{" "}
-              by bluecarrot16, remixing work by Lanea Zimmerman (Sharm), ElizaWy,
-              Jetrel, Zabin, Hyptosis, Daneeklu, Redshrike, Bertram, Daniel Cook,
-              Saphy, Stephen Challener, George Bailey, Rayane Félix, Buch and
-              others, under CC-BY-SA 3.0/4.0 and the licences listed in{" "}
-              <a href="/stackacres-td/lpc/CREDITS-mountains.txt">CREDITS-mountains.txt</a>.
+              <strong>The land, the buildings, the rooms and the people of StackAcres</strong> — the Homestead,
+              the City, the Far Field, the Deep Woods, every room, and every character and their animations are from{" "}
+              <a href="https://limezu.itch.io/">LimeZu</a>&rsquo;s Modern Farm, Modern Exteriors and Modern Interiors
+              packs, used under their licence.
             </li>
             <li>
-              <strong>The people of StackAcres</strong> — the farmer, Ray and
-              the travelers are built from the{" "}
-              <a href="https://github.com/LiberatedPixelCup/Universal-LPC-Spritesheet-Character-Generator">
-                Universal LPC Spritesheet Character Generator
-              </a>
-              , art from the Liberated Pixel Cup collection on OpenGameArt.
-              Drawn by Benjamin K. Smith (BenCreating), bluecarrot16, Durrani,
-              Eliza Wyatt (ElizaWy), Evert, Inboxninja, JaidynReiman, Joe
-              White, Johannes Sjölund (wulax), Manuel Riecke (MrBeast), Marcel
-              van de Steeg (MadMarcel), Matthew Krohn (makrohn), Michael
-              Whitlock (bigbeargames), MuffinElZangano, Napsio (Vitruvian
-              Studio), Nila122, Pierre Vigier (pvigier), Stephen Challener
-              (Redshrike), TheraHedwig and Tuomo Untinen (reemax), under CC0,
-              OGA-BY 3.0, CC-BY 3.0 and CC-BY 4.0. The full list, layer by
-              layer, is in{" "}
-              <a href="/stackacres-td/characters/CREDITS.md">CREDITS.md</a>.
-            </li>
-            <li>
-              <strong>Inside the house, the barn and the workshop, and the Town Square&rsquo;s streets</strong> — the
-              walls, floors, windows, rugs and furniture, and the Town Square&rsquo;s street lamps, planters, barrels and
-              shop goods, are{" "}
-              <a href="https://github.com/ElizaWy/LPC">LPC Revised</a>, drawn by
-              Eliza Wyatt (ElizaWy), Lanea Zimmerman (Sharm), bluecarrot16,
-              Hyptosis, Richard Kettering (Jetrel) and YuriNikolai, under OGA-BY
-              3.0. Every sheet used is listed in{" "}
-              <a href="/stackacres-td/rooms-CREDITS.md">rooms-CREDITS.md</a>.
+              <strong>The forest beyond the edge of the map</strong> — the trees seen past the edge of the outdoor
+              maps are{" "}
+              <a href="https://opengameart.org/content/lpc-trees">[LPC] Trees</a> by bluecarrot16, Jetrel, Zabin,
+              Hyptosis, Surt, Buch, Johann Charlot, Stephen Challener, Gaurav Munjal, Ivan Voirol, Guido Bos, Yar,
+              Paulina Riva, William Thompson, Casper Nilsson, ansimuz, qubodup, Bart K., Blarumyrran, Lanea
+              Zimmerman, Leonard Pabin, Chris Phillips, Barbara Rivera and Talosaurus, under CC-BY-SA 3.0 (some also
+              GPL 3.0). The full list is in{" "}
+              <a href="/stackstrike/art/lpc/CREDITS-trees.txt">CREDITS-trees.txt</a>.
             </li>
             <li>
               <strong>Lettering</strong> — Pixelify Sans by Stefie Justprince
@@ -124,7 +80,7 @@ export function CreditsPage() {
               <a href="https://github.com/LiberatedPixelCup/Universal-LPC-Spritesheet-Character-Generator">
                 Universal LPC Spritesheet Character Generator
               </a>
-              , the same Liberated Pixel Cup art as StackAcres&rsquo; people. Drawn by bluecarrot16, JaidynReiman,
+              , art from the Liberated Pixel Cup collection on OpenGameArt. Drawn by bluecarrot16, JaidynReiman,
               Benjamin K. Smith (BenCreating), Evert, Eliza Wyatt (ElizaWy), TheraHedwig, MuffinElZangano, Durrani,
               Johannes Sjölund (wulax), Stephen Challener (Redshrike), Manuel Riecke (MrBeast), Joe White, Nila122,
               Mandi Paugh, Pierre Vigier (pvigier), Matthew Krohn (makrohn), Marcel van de Steeg (MadMarcel), Nyom,
@@ -134,8 +90,15 @@ export function CreditsPage() {
             </li>
             <li>
               <strong>The map</strong> — the ground, water, trees, farmhouse, barn, workshop, bus, church, cottage, graves,
-              boulders, rowboat, reeds and barrels are the StackAcres art credited above (the Liberated Pixel Cup
-              terrain and trees, LPC Revised, and the Town Square set). The silo, windmill, guard tower, smokestack,
+              boulders, rowboat, reeds and barrels come from StackAcres&rsquo; earlier art. The ground, water and
+              rocks are the Liberated Pixel Cup terrain set on OpenGameArt, drawn by Lanea Zimmerman (Sharm), Daniel
+              Eddeland, Casper Nilsson, Johann Charlot, Skyler Robert Colladay, Stephen Challener (Redshrike), Charles
+              Sanchez (CharlesGabriel), Manuel Riecke (MrBeast) and Daniel Armstrong (HughSpectrum), under CC-BY-SA 3.0
+              (some also GPL 3.0), listed in <a href="/stackstrike/art/lpc/Attribution.txt">Attribution.txt</a>. The
+              trees are [LPC] Trees, credited above. The buildings, barrels and street pieces are{" "}
+              <a href="https://github.com/ElizaWy/LPC">LPC Revised</a>, drawn by Eliza Wyatt (ElizaWy), Lanea
+              Zimmerman (Sharm), bluecarrot16, Hyptosis, Richard Kettering (Jetrel) and YuriNikolai, under OGA-BY 3.0,
+              listed in <a href="/stackstrike/art/lpc/rooms-CREDITS.md">rooms-CREDITS.md</a>. The silo, windmill, guard tower, smokestack,
               plant, mine, bridge, corn, cellar hatch and gates were drawn pixel by pixel for this game, and so were
               the guns and muzzle flashes. Those are original, so no credit is owed.
             </li>

@@ -242,7 +242,7 @@ field, seeded (`random.seed(20260924)`) so it's reproducible, clear of the perim
 doorway, and a buffer around the spawn point. Built via a new `scripts/gen-empire-wilderness-props.py`
 that calls the Homestead's own art-generator functions directly (`kit.round_tree`, `kit.spruce`,
 `kit.bush`, `props.rockfall` from `art/stackacres-td/areas/rig/kit.py`/`props.py`) — same code, same
-palette, not invented art — and packs them into a real per-area atlas via `export_rich.py`'s
+palette, not invented art — and packs them into a real per-area atlas via the current area export
 pipeline (found to be the actual active exporter; the older `areas/rig/export.py` is superseded).
 `empire/area.json` kept its existing `name`/`width`/`height`/`tile`/`spawn`/`npcs`/`blocked`/
 `zones`/`exits`/`indoor`/`lights`/`emitters`/`ambient` byte-for-byte identical — only `props` (plus
@@ -257,7 +257,7 @@ Deliberately still not built: the actual clearing interaction/mechanic (chop/min
 props), real Wood/Wheat/Workers numbers, payroll, NPCs, the store, or anything from section 3's
 town scale. **Next slice:** the clearing interaction itself (turning these props into something a
 player can actually chop/mine, reusing the Homestead's chop-node/land-obstacle pattern rather than
-`export_rich.py`'s decorative-only props), then wiring real resource state once the economy
+decorative-only props), then wiring real resource state once the economy
 questions in section 8 have answers.
 
 **Verified working 2026-09-24 via screenshot** (isolated memory-mode dev server, no real writes):
@@ -352,7 +352,7 @@ gameplay state.
 **v2: a grocery market sim, not a farm (2026-09-25, same branch).** Kayo: "this sim is a grocery market
 sim. not the farming sim", staff sell produce shipped in and hand it out, nobody stands on plots. The farm
 side (`work-farm.ts`, plots, farmhands, haulers) is gone. The sim now runs the city grocery's walk-in
-interior (`lpc_rooms.grocery()`, exported to `public/stackacres-td/areas/grocery/`), and reads every work
+interior (exported to `public/stackacres-td/areas/grocery/`), and reads every work
 and shopping square from zones painted on the room itself: shelves and bulk bins, a served produce market,
 two tills with one shared queue, the stockroom doors, a break chair. Deliveries come in at 7 AM and 1 PM.
 Staff are named and wear the store's forest green (`lib/stackacres-td/store-cast.ts`): June and Omar on
@@ -363,8 +363,8 @@ Day-long runs: about 120 visits, 80+ produce orders, satisfaction 79-82.
 
 **V3 floor plan (2026-09-25, same branch).** The grocery is now 28 by 18 tiles: a stockroom bay stepping out
 of the back wall, two double-sided aisles with endcaps, a pantry and bulk bins, a produce island the clerk
-works from inside, and a manager's corner. The plan lives in `art/stackacres-td/rich/grocery-v3/` with the
-painting guides Kayo paints the final art from; `lpc_rooms.grocery()` builds it from the LPC pack until that
+works from inside, and a manager's corner. The plan lives in the grocery area export and its
+painting guides until that
 art arrives. Tested over five simulated days before it was built. A one-row staff floor inside the island
 jammed the clerk and stocker, so the island's floor is two rows and open at both ends. Collision stays on
 whole 16px tiles.

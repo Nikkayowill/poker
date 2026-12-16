@@ -216,7 +216,8 @@ import { treeNodeIdForProp } from "@/lib/stackacres/tree-nodes";
  * thing walks the farmer over to it first, and the shell's menu opens when he
  * arrives.
  *
- * Everything static was drawn by the art pipeline and exported by art/stackacres-td/rich/export_rich.py:
+ * Everything static was drawn by the current area exporters in art/stackacres-td/limezu/
+ * and art/stackacres-td/areas/rig/:
  *   areas/<area>/ground-<f>.png   terrain, ground items, cast shadows, reflections; one per water frame (`frames`)
  *   areas/<area>/props.*          standing props, with what tapping each one does (`tag`) and a swaying part (`sway`)
  *   areas/<area>/area.json        props, NPCs, spawn, zones, exits, water that blocks walking, lights, emitters
@@ -418,7 +419,7 @@ const NEAR_WATER = 64;
 /** A tap this close to a bank, or on the water out from it, fishes from it. */
 const BANK_TAP_REACH = 24;
 const WALK_SPEED = 72; // px/s
-/** The farmer's 8-frame walk (art/stackacres-td/pixellab) is timed for full walking speed, so it plays at 1x there. */
+/** The farmer's 6-frame walk from the character export is timed for full walking speed, so it plays at 1x there. */
 const WALK_TIMED_FOR = 72;
 /** The people on their rounds were drawn to walk at this pace (npc-walkers.ts), a slower step than the farmer's. */
 const NPC_WALK_TIMED_FOR = 40;
@@ -455,7 +456,7 @@ type Dir = "down" | "up" | "left" | "right";
 
 /**
  * Every character sheet starts with walk_down/up/left/right, four frames each; frame 1 of each is the standing
- * pose. The farmer's walk tags point at his 8-frame walk further down the sheet, but these four slots stay, so
+ * pose. The farmer's walk tags point at his 6-frame walk further down the sheet, but these four slots stay, so
  * every frame index here and in fishing-cast.ts means the same thing on every sheet.
  */
 const STANDING: Record<Dir, string> = { down: "1", up: "5", left: "9", right: "13" };

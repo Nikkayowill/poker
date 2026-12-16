@@ -23,7 +23,7 @@ you can actually sleep in so time passes. A full day lasts 15 real minutes.
 
 ### What we built
 
-`art/stackacres-td/rich/lpc_rooms.py` builds each room from **LPC Revised** (Eliza Wyatt and the LPC artists,
+The current area exporters build each room from the shipped art sources (with **LPC Revised** retained for
 github.com/ElizaWy/LPC). Every sheet it uses is OGA-BY 3.0, so it can ship commercially, including in the
 iOS and Android wrappers, with credit. The sheets are vendored under `art/stackacres-td/lpc/interior/` and
 listed in its `CREDITS.md`, which is also published at `/stackacres-td/rooms-CREDITS.md` and linked from the
@@ -57,7 +57,7 @@ The tap targets are the same kinds as before:
 | `workshop` | the carpenter's bench | opens the Workshop |
 
 Each target stands on or beside a rug so a young player can find it. Rebuild with
-`python3 art/stackacres-td/rich/export_rich.py --out <scratch> farmhouse barn workshop`, then copy the three
+Run the current area export into a scratch directory, then copy the three
 `areas/<room>/` folders into `public/stackacres-td/areas/`.
 
 ## Time and sleep

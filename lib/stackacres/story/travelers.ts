@@ -58,8 +58,7 @@ export const TRAVELER_CATALOGUE: Readonly<Record<TravelerId, TravelerDef>> = {
 
 export type PortraitExpression = "neutral" | "happy" | "sad" | "surprised" | "thinking" | "love";
 
-/** A traveler's 64x64 dialogue portrait in one expression, drawn by art/stackacres-td/rich/portraits.py
- *  and exported by rich/export_rich.py. */
+/** A traveler's 64x64 dialogue portrait in one expression from the shipped character art. */
 export function travelerPortrait(id: string, expression: PortraitExpression): string {
   return `/stackacres-td/portraits/${id}-${expression}.png`;
 }

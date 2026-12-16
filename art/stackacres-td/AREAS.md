@@ -8,14 +8,9 @@ current world is the Homestead, the City (over its west bridge) and the Far Fiel
 east gate) -- see `docs/stackacres-second-map-direction.md` for what actually exists. Kept below
 for history only; nothing here should be read as current.
 
-Every place a player can visit in the top-down rewrite, how the places connect, and what
-opens each one. Written 2026-09-16 and checked against the live code in
-`lib/stackacres/` on that date. Map page: https://claude.ai/artifact/LFQwLCCQNfBTaku9CMnqov
-
-**All eight areas are drawn** (2026-09-16, later the same day): every area at 2x with phone
-views, the cast, and every sprite are on https://claude.ai/artifact/KBcywDhr8Q9tmdSviZmX4F.
-Each area is `areas/rig/<name>.py` and renders to `areas/<name>/`. Kayo has not reviewed
-the seven new areas yet; the Homestead was approved before its five edits.
+This file is a historical map record, written 2026-09-16 and checked against the live code
+on that date. The removed district list and old review artifacts below are retained for
+context only. Current area generation and runtime ownership are documented in `PIPELINE.md`.
 
 ## The two rules
 

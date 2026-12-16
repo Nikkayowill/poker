@@ -2868,7 +2868,7 @@ export function StackAcresFarm() {
    * tracks are gone; tapping him only points back to the tutorial.
    */
   const onWorldRayTap = useCallback(
-    (_at: TapPoint) => {
+    () => {
       // While he is walking the player round he has no second set of words to give.
       if (tutorial.running) return;
       setRayLine({ text: "Ray is keeping an eye on the farm. Check the tutorial for his next lesson.", nonce: Date.now() });
@@ -3189,8 +3189,9 @@ export function StackAcresFarm() {
     farmerTile,
     soilTiles,
     paths,
+    landObstacles,
   });
-  const herdPlace = useHerdPlace({ active: onHomesteadMap, units: liveUnits, dogs: guardDogs, gold, act });
+  const herdPlace = useHerdPlace({ active: onHomesteadMap || onEmpireMap, area: onEmpireMap ? "empire" : "homestead", units: liveUnits, dogs: guardDogs, gold, act });
   const openHerd = herdPlace.open;
   /** What already stands on the yard, for the Greenhouse's green and red squares. */
   const greenhouseGround = useMemo<GreenhouseGround>(
@@ -4170,7 +4171,7 @@ export function StackAcresFarm() {
         }
       }
     },
-    [act, acreDeed, fencedSquares, sprinklerAt, sprinklerKind, ownedAcres, belt, equipment, beltView, rowRunFor, feed, gold, liveUnits, nowMs, processing.inventory, onPlaceSoilTile, onPlaceSoilRow, onSowTile, onSowRow, feedPen, seed, seedStock, onRemoveSoilTile, armedLift, queueSow, tapBatched, soilMapForTiles, triggerCascade, water],
+    [act, acreDeed, armedLift, belt, beltView, feedPen, liveUnits, onPlaceSoilRow, onPlaceSoilTile, onRemoveSoilTile, onSowRow, onSowTile, queueSow, rowRunFor, seed, soilMapForTiles, tapBatched, triggerCascade],
   );
 
   const onMoveSoilTileGroup = useCallback(
@@ -5193,6 +5194,7 @@ export function StackAcresFarm() {
                 Maintenance is paid out of Gold when the farm opens, so
                 neither needed a home here. */}
             <header className="sa-store-head">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src="/stackacres/sprites/grandfather-ray-portrait.webp" alt="" className="sa-store-mark" />
               <h2>StackAcres Supply Co.</h2>
               <button
@@ -5441,6 +5443,7 @@ export function StackAcresFarm() {
                 <>
                   <StoreShelf icon="toolGoldenSpade">Spade</StoreShelf>
                   <div className="sa-tool-rack">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={stackacresToolTierDef(toolTier).sprite}
                       alt=""
@@ -5487,6 +5490,7 @@ export function StackAcresFarm() {
                     return (
                       <div className="sa-stock-cards">
                         <div className={lock.isUnlocked ? "sa-stock-card" : "sa-stock-card is-locked"}>
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img src={def.sprite} alt="" className="sa-tool-art" width={72} height={72} />
                           <h3>{def.label}</h3>
                           <p className="sa-stock-terms">{def.blurb}</p>

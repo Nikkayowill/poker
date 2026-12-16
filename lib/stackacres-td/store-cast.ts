@@ -1,6 +1,6 @@
 /**
  * Who works at the grocery and who shops there. Each name is also their character sheet
- * (public/stackacres-td/characters/<name>.png, built by art/stackacres-td/lpc/cast.py).
+ * (public/stackacres-td/characters/<name>.png, built by art/stackacres-td/limezu/characters.py).
  *
  * Staff wear the store's colours so a player can tell them from shoppers at a glance: a forest-green
  * apron over a white shirt for the cashiers, the same apron with a straw cap for the produce clerks, who

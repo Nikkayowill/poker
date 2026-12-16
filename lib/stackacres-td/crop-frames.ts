@@ -3,7 +3,7 @@
  *
  * The carrot, potato, radish and wheat are drawn at every stage. The rest grow
  * as the generic plant and ripen into their own drawing
- * (art/stackacres-td/rich/ripe_crops.py), so a ripe crop always shows what it
+ * (the shipped crops atlas), so a ripe crop always shows what it
  * is. ./crop-frames.test.ts checks every name here is really in the atlas.
  */
 

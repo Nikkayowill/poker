@@ -3,16 +3,13 @@ import { join } from "node:path";
 import sharp from "sharp";
 import { describe, expect, it } from "vitest";
 import { bakeFarmerSheet, bakePreview, decodePng, layerFilesFor, type BakeData, type RgbaImage } from "./bake";
-import { normalizeLook } from "./look";
-import { WARDROBE_SLOTS, type FarmerLook, type WardrobeCatalogue } from "./types";
+import type { FarmerLook, WardrobeCatalogue } from "./types";
 
 const ROOT = join(__dirname, "..", "..", "..");
 const WARDROBE = join(ROOT, "public", "stackacres-td", "wardrobe");
-const FIXTURES = join(__dirname, "__fixtures__");
 
 const catalogue = JSON.parse(readFileSync(join(WARDROBE, "catalogue.json"), "utf8")) as WardrobeCatalogue;
 const bake = JSON.parse(readFileSync(join(WARDROBE, "bake.json"), "utf8")) as BakeData;
-const looks = JSON.parse(readFileSync(join(FIXTURES, "looks.json"), "utf8")) as Record<string, FarmerLook>;
 
 const loadLayer = async (path: string): Promise<RgbaImage> => decodePng(new Uint8Array(readFileSync(join(WARDROBE, path))));
 
@@ -30,134 +27,57 @@ function differing(a: RgbaImage, b: RgbaImage): number {
   return n;
 }
 
+const farmerSheet = join(ROOT, "public", "stackacres-td", "characters", "farmer.png");
+const farmerFrames = (JSON.parse(readFileSync(join(ROOT, "public", "stackacres-td", "characters", "farmer.json"), "utf8")) as {
+  frames: Record<string, { frame: { x: number; y: number } }>;
+}).frames;
+
 describe("bakeFarmerSheet", () => {
-  it("bakes the default look byte-identical to the shipped farmer.png", async () => {
+  it("bakes the default look byte for byte into the shipped farmer.png", async () => {
     const got = await bakeFarmerSheet(catalogue.defaultLook, catalogue, bake, loadLayer);
-    const want = await sharpRgba(join(ROOT, "public", "stackacres-td", "characters", "farmer.png"));
-    expect([got.width, got.height]).toEqual([192, 2352]);
-    expect(differing(got, want)).toBe(0);
+    expect(differing(got, await sharpRgba(farmerSheet))).toBe(0);
   });
 
-  it("the default look in the fixtures is the catalogue's", () => {
-    expect(looks.default).toEqual(catalogue.defaultLook);
+  it("puts each frame where farmer.json says it is", () => {
+    expect(bake.frames.length).toBe(Object.keys(farmerFrames).length);
+    bake.frames.forEach(([x, y], index) => expect([x, y], `frame ${index}`).toEqual([farmerFrames[String(index)].frame.x, farmerFrames[String(index)].frame.y]));
   });
 
-  for (const name of ["female-ponytail", "male-bare", "male-cavalier"]) {
-    it(`bakes ${name} byte-identical to build.py's sheet for it`, async () => {
-      const got = await bakeFarmerSheet(looks[name], catalogue, bake, loadLayer);
-      const want = await sharpRgba(join(FIXTURES, `${name}.png`));
-      expect(differing(got, want)).toBe(0);
-    });
-  }
-
-  it("previews frames that match the sheet's shape", async () => {
-    const frames = await bakePreview(catalogue.defaultLook, catalogue, bake, loadLayer, [1, 5, 9, 13, 112, 113]);
-    expect([...frames.keys()].sort((a, b) => a - b)).toEqual([1, 5, 9, 13, 112, 113]);
-    for (const f of frames.values()) expect([f.width, f.height]).toEqual([48, 48]);
+  it("previews just the frames asked for, matching the full bake", async () => {
+    const look: FarmerLook = { ...catalogue.defaultLook, picks: { ...catalogue.defaultLook.picks, hat: { item: null, colour: null } } };
+    const sheet = await bakeFarmerSheet(look, catalogue, bake, loadLayer);
+    const frames = await bakePreview(look, catalogue, bake, loadLayer, [1, 5, 9, 13]);
+    for (const [index, frame] of frames) {
+      const [x, y] = bake.frames[index];
+      for (let row = 0; row < bake.cell; row++) {
+        const a = frame.data.subarray(row * bake.cell * 4, (row + 1) * bake.cell * 4);
+        const start = ((y + row) * sheet.width + x) * 4;
+        expect(Array.from(a)).toEqual(Array.from(sheet.data.subarray(start, start + bake.cell * 4)));
+      }
+    }
   });
 
-  it("bakes a picked colour, the same every time, and not as one of the presets", async () => {
-    const base = catalogue.defaultLook;
-    const free: FarmerLook = {
-      ...base,
-      picks: {
-        ...base.picks,
-        hair: { item: "hair_plain", colour: "#3fa07a" },
-        top: { item: "torso_clothes_longsleeve", colour: "#d94fa0" },
-        skin: { item: "skin", colour: "#c98a5e" },
-        eyes: { item: "eyes", colour: "#22aa88" },
-      },
-    };
-    expect(normalizeLook(free, catalogue, new Set())).toEqual(free);
-    const first = await bakeFarmerSheet(free, catalogue, bake, loadLayer);
-    const again = await bakeFarmerSheet(free, catalogue, bake, loadLayer);
-    const plain = await bakeFarmerSheet(base, catalogue, bake, loadLayer);
-    expect([first.width, first.height]).toEqual([192, 2352]);
-    expect(differing(first, again)).toBe(0);
-    expect(differing(first, plain)).toBeGreaterThan(5000);
-  });
-
-  it("refuses a picked colour on an item that is only drawn in set colours", async () => {
-    const base = catalogue.defaultLook;
-    const glasses = catalogue.items.find((i) => i.id === "facial_glasses")!;
-    expect(glasses.tint).toBeUndefined();
-    const look: FarmerLook = { ...base, picks: { ...base.picks, glasses: { item: glasses.id, colour: "#3fa07a" } } };
-    await expect(bakeFarmerSheet(look, catalogue, bake, loadLayer)).rejects.toThrow(/wardrobe bake/);
-  });
-
-  it("throws on things the catalogue does not offer", async () => {
-    const base = catalogue.defaultLook;
+  it("refuses a look the catalogue can't draw", async () => {
     const bad: FarmerLook[] = [
-      { ...base, picks: { ...base.picks, hat: { item: "hat_formal_tophat", colour: "cloth:red" } } },
-      { ...base, picks: { ...base.picks, top: { item: "torso_clothes_longsleeve", colour: "cloth:plaid" } } },
-      { ...base, picks: { ...base.picks, beard: { item: "beards_trimmed", colour: null } }, body: "female" },
-      { ...base, picks: { ...base.picks, top: { item: null, colour: null } } },
-      { ...base, picks: { ...base.picks, hair: { item: "hair_plain", colour: "cloth:red" } } },
+      { ...catalogue.defaultLook, picks: { ...catalogue.defaultLook.picks, hair: { item: "hair-short", colour: "cloth-red" } } },
+      { ...catalogue.defaultLook, picks: { ...catalogue.defaultLook.picks, outfit: { item: null, colour: null } } },
+      { ...catalogue.defaultLook, picks: { ...catalogue.defaultLook.picks, hat: { item: "crown", colour: "cloth-red" } } },
     ];
     for (const look of bad) await expect(bakeFarmerSheet(look, catalogue, bake, loadLayer)).rejects.toThrow(/wardrobe bake/);
   });
 });
 
-describe("the wardrobe's files", () => {
-  it("catalogue.json is a WardrobeCatalogue whose default look normalizes to itself", () => {
-    for (const item of catalogue.items) {
-      expect(WARDROBE_SLOTS).toContain(item.slot);
-      expect(item.bodies.length).toBeGreaterThan(0);
-      for (const colour of item.colours) expect(catalogue.colours[colour], `${item.id} ${colour}`).toBeDefined();
-      expect(item.price === null || (Number.isInteger(item.price) && item.price > 0)).toBe(true);
-    }
-    for (const [id, colour] of Object.entries(catalogue.colours)) {
-      expect(colour.id).toBe(id);
-      expect(colour.swatch).toMatch(/^#[0-9a-f]{6}$/);
-    }
-    expect(normalizeLook(catalogue.defaultLook, catalogue, new Set())).toEqual(catalogue.defaultLook);
-    for (const look of Object.values(looks)) expect(normalizeLook(look, catalogue, null)).toEqual(look);
-  });
-
-  it("every item, colour and body the catalogue offers resolves to layer files that exist", () => {
+describe("the wardrobe's layer sheets", () => {
+  it("ship a sheet of the bake's size for every item in every colour it comes in", async () => {
     const files = new Set(readdirSync(join(WARDROBE, "layers")).map((f) => `layers/${f}`));
-    let looksChecked = 0;
     for (const item of catalogue.items) {
-      if (item.slot === "skin" || item.slot === "eyes") continue;
-      for (const body of item.bodies) {
-        // A free colour needs the same files as any other, so one picked colour per item is enough.
-        if (item.tint) layerFilesFor({ body, picks: { ...catalogue.defaultLook.picks, [item.slot]: { item: item.id, colour: "#3fa07a" } } }, catalogue, bake);
-        for (const colour of item.colours.length ? item.colours : [null]) {
-          const base = catalogue.defaultLook;
-          const look: FarmerLook = {
-            body,
-            picks: {
-              ...base.picks,
-              [item.slot]: { item: item.id, colour },
-            },
-          };
-          for (const file of layerFilesFor(look, catalogue, bake)) expect(files.has(file), file).toBe(true);
-          looksChecked++;
-        }
+      for (const colour of item.colours) {
+        const look = { ...catalogue.defaultLook, picks: { ...catalogue.defaultLook.picks, [item.slot]: { item: item.id, colour } } };
+        for (const file of layerFilesFor(look, catalogue, bake)) expect(files.has(file), file).toBe(true);
+        const sheet = bake.layers[`${item.id}/${colour}`];
+        const meta = await sharp(join(WARDROBE, sheet)).metadata();
+        expect([meta.width, meta.height], sheet).toEqual([bake.width, bake.height]);
       }
-    }
-    for (const id of ["skin", "eyes"]) {
-      const item = catalogue.items.find((i) => i.id === id);
-      expect(item?.colours.length).toBeGreaterThan(0);
-      for (const colour of item?.colours ?? []) expect(bake.colourRamps[colour], colour).toBeDefined();
-    }
-    for (const colour of Object.keys(catalogue.colours)) expect(bake.colourRamps[colour], colour).toBeDefined();
-    expect(looksChecked).toBeGreaterThan(600);
-  });
-
-  it("decodePng reads every layer atlas exactly as sharp does", async () => {
-    for (const file of readdirSync(join(WARDROBE, "layers"))) {
-      const path = join(WARDROBE, "layers", file);
-      const ours = await decodePng(new Uint8Array(readFileSync(path)));
-      const theirs = await sharpRgba(path);
-      // Fully transparent pixels carry no colour anywhere in the bake.
-      for (let i = 0; i < ours.data.length; i += 4) {
-        if (ours.data[i + 3] === 0 && theirs.data[i + 3] === 0) {
-          ours.data.fill(0, i, i + 4);
-          theirs.data.fill(0, i, i + 4);
-        }
-      }
-      expect(differing(ours, theirs), file).toBe(0);
     }
   });
 });

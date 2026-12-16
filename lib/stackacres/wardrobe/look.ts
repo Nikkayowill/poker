@@ -16,7 +16,6 @@ import {
   type WardrobePick,
   type WardrobeSlot,
 } from "./types";
-import { isHexColour } from "./tint";
 
 /** How an owned paid item is recorded in player_cosmetics. */
 export function wardrobeCosmeticId(itemId: string): string {
@@ -37,10 +36,9 @@ export function isWearable(item: WardrobeItem, owned: ReadonlySet<string>): bool
   return item.price === null || owned.has(wardrobeCosmeticId(item.id));
 }
 
-/** Whether an item can be worn in a colour: one it lists, or any "#rrggbb" if it takes free colours. */
+/** Whether an item can be worn in a colour: one of the colours it ships in. */
 export function colourAllowed(item: WardrobeItem, colour: unknown): colour is string {
-  if (typeof colour !== "string") return false;
-  return item.colours.includes(colour) || (item.tint === true && isHexColour(colour));
+  return typeof colour === "string" && item.colours.includes(colour);
 }
 
 function isBody(value: unknown): value is WardrobeBody {

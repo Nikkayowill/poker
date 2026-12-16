@@ -40,7 +40,7 @@ const reachable = (area: string, from: Point, to: Point) => {
   return path.length > 0 && Math.hypot(last.x - to.x, last.y - to.y) <= 1;
 };
 /** Where the farmer comes in on each map, from area.json's own spawn. */
-const ARRIVES: Record<string, Point> = { homestead: { x: 496, y: 344 }, empire: { x: 40, y: 240 }, city: { x: 896, y: 448 } };
+const ARRIVES: Record<string, Point> = { homestead: { x: 472, y: 408 }, empire: { x: 40, y: 240 }, city: { x: 1048, y: 392 } };
 
 describe("Ray's walk-through script", () => {
   it("stands Ray on open ground he can walk to on every map", () => {

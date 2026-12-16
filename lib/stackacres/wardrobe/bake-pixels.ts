@@ -1,6 +1,6 @@
 /**
  * The pixel operations the farmer's sheet is made with, each one integer-exact with the Pillow call
- * art/stackacres-td/lpc/build.py makes, so a baked sheet is byte-identical to one build.py writes.
+ * art/stackacres-td/limezu/characters.py makes, so a baked sheet uses the same source pixels.
  */
 
 /** Straight (not premultiplied) RGBA, row-major. */
@@ -54,49 +54,4 @@ export function compositeOver(
       d[di + 3] = ((a >> 8) + a) >> 8;
     }
   }
-}
-
-/** Pillow's getbbox() on RGBA (alpha only): [left, top, right, bottom], or null when empty. */
-export function alphaBox(img: RgbaImage): [number, number, number, number] | null {
-  let left = img.width;
-  let top = img.height;
-  let right = -1;
-  let bottom = -1;
-  for (let y = 0; y < img.height; y++) {
-    for (let x = 0; x < img.width; x++) {
-      if (img.data[(y * img.width + x) * 4 + 3] === 0) continue;
-      if (x < left) left = x;
-      if (x > right) right = x;
-      if (y < top) top = y;
-      bottom = y;
-    }
-  }
-  return right < 0 ? null : [left, top, right + 1, bottom + 1];
-}
-
-/** A new image with `img` drawn over nothing at (dx, dy): build.shifted, and a paste into a frame. */
-export function drawnAt(img: RgbaImage, width: number, height: number, dx: number, dy: number): RgbaImage {
-  const out = blankImage(width, height);
-  compositeOver(out, img, 0, 0, img.width, img.height, dx, dy);
-  return out;
-}
-
-/** An RGB triple as one number, for colour tables. */
-export function rgbKey(r: number, g: number, b: number): number {
-  return (r << 16) | (g << 8) | b;
-}
-
-/** lpc.recolor: every visible pixel whose colour is in the table takes the new colour. */
-export function recolour(img: RgbaImage, table: ReadonlyMap<number, number>): RgbaImage {
-  if (table.size === 0) return img;
-  const data = new Uint8ClampedArray(img.data);
-  for (let i = 0; i < data.length; i += 4) {
-    if (data[i + 3] === 0) continue;
-    const hit = table.get(rgbKey(data[i], data[i + 1], data[i + 2]));
-    if (hit === undefined) continue;
-    data[i] = hit >> 16;
-    data[i + 1] = (hit >> 8) & 255;
-    data[i + 2] = hit & 255;
-  }
-  return { width: img.width, height: img.height, data };
 }

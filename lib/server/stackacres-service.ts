@@ -74,18 +74,13 @@ import { stackacresStockOwnableOutright, stackacresStockPrice } from "@/lib/stac
 import {
   STACKACRES_SECTORS,
   isSectorUnlocked,
-  sectorClearCheck,
   sectorLabel,
   unlockedPlotCount,
   unlockedSectors,
   type SectorId,
 } from "@/lib/stackacres/sectors";
-import { PEN_ZONE_IDS, ZONE_IDS, type ZoneId } from "@/lib/stackacres/zones";
-import {
-  cropSpot,
-  growAreaAt,
-  stockZone,
-} from "@/lib/stackacres/world";
+import { PEN_ZONE_IDS, type ZoneId } from "@/lib/stackacres/zones";
+import { stockZone } from "@/lib/stackacres/world";
 import {
   SPRINKLER_FULL,
   SPRINKLER_NOT_HERE,
@@ -129,6 +124,7 @@ import {
   type SoilTileCoord,
 } from "@/lib/stackacres/soil";
 import { FAR_FIELD_MAP_X } from "@/lib/stackacres/far-field-ground";
+import { farFieldObstacleKeys, farFieldObstacleOnMapTile } from "@/lib/stackacres/far-field-obstacles";
 import { farFieldBedKeys, isHoeableSoilTile, isWildSoilTile, mapToSoilTile, soilToMapTile } from "@/lib/stackacres/hoeable";
 import {
   FENCE_FULL,
@@ -553,15 +549,12 @@ import { SEED_SELLER_NAME, SEED_SELLER_WHERE } from "@/lib/stackacres/seed-selle
 import { TOWN_BUYERS, buyerTakes, isTownBuyer, townBuyerFor } from "@/lib/stackacres/town-buyers";
 import { STARTER_CARROT_COUNT, STARTER_SEED_COUNT, STARTER_SEED_CROP, STARTER_SEEDS_LEDGER_KEY } from "@/lib/stackacres/starter-seeds";
 import {
-  QUARRY_CATALOGUE,
   bestWeapon,
   harvestYield,
   huntingXp,
   isBigGame,
   rollSighting,
-  sightingLabel,
   whyNotTakeable,
-  type QuarrySpecies,
 } from "@/lib/stackacres/hunting";
 import { resolveAim, isCleanShot } from "@/lib/stackacres/hunt-aim";
 import {
@@ -3131,7 +3124,6 @@ export async function stockStackAcres(
   const exactTile = input.exactTile === true && tile !== null;
 
   const land = await readLand(profile.id);
-  const zone = stockZone(stock);
   requireOpenStockSector(land.sectors, stock, `${def.label}s`);
   // The Farmstead itself is a HOME sector -- always open -- so
   // `requireOpenSector` above passes trivially for every crop (they are all
@@ -4885,23 +4877,32 @@ export async function removeStackAcresFencePiece(
  */
 export async function placeStackAcresAnimal(
   token: string,
-  input: { unitId: string; tx: number; ty: number },
+  input: { unitId: string; tx: number; ty: number; area?: "homestead" | "empire" },
   now = new Date(),
 ): Promise<StackAcresView> {
   const profile = await ensureProfile(token);
-  const [units, beds, fences, dogs, greenhouse] = await Promise.all([
+  const area = input.area ?? "homestead";
+  const mapTx = area === "empire" ? FAR_FIELD_MAP_X + input.tx : input.tx;
+  const [units, beds, fences, dogs, greenhouse, obstacleStates] = await Promise.all([
     listStackAcresUnits(profile.id),
     listStackAcresSoilTiles(profile.id),
     listStackAcresFences(profile.id),
     listStackAcresGuardDogs(profile.id),
     readStackAcresGreenhouse(profile.id),
+    area === "empire" ? listStackAcresLandObstacleStates(profile.id) : Promise.resolve({} as Record<string, LandObstacleState>),
   ]);
   const unit = units.find((candidate) => candidate.id === input.unitId);
   if (!unit || !isHerdStock(unit.stock)) throw new StackAcresRequestError("That isn't one of your animals.", 404);
   await requireLivestockBuilding(profile.id, unit.stock);
+  if (area === "empire") {
+    const obstacle = farFieldObstacleOnMapTile(input.tx, input.ty);
+    if (obstacle && !obstacleStates[obstacle.id]?.clearedAt) {
+      throw new StackAcresRequestError(OVERGROWN_SQUARE, 409, { round: await snapshots(profile.id, now) });
+    }
+  }
 
   // A dog's square counts as an animal's: nothing stands on the dog.
-  const problem = herdPlacementProblem(input.tx, input.ty, {
+  const problem = herdPlacementProblem(mapTx, input.ty, {
     beds: new Set(
       beds.map((bed) => {
         const { mx, my } = soilToMapTile(bed.tx, bed.ty);
@@ -4910,18 +4911,18 @@ export async function placeStackAcresAnimal(
     ),
     fences: new Set(fences.map((piece) => herdKey(piece.tx, piece.ty))),
     animals: new Set([...herdSquares(units, unit.id), ...dogSquares(dogs)]),
-  });
+  }, area);
   if (problem) {
     throw new StackAcresRequestError(HERD_PLACEMENT_MESSAGES[problem], problem === "off_yard" ? 400 : 409, {
       round: await snapshots(profile.id, now),
     });
   }
 
-  if (greenhouseCovers(greenhouse, input.tx, input.ty)) {
+  if (area === "homestead" && greenhouseCovers(greenhouse, mapTx, input.ty)) {
     throw new StackAcresRequestError(GREENHOUSE_IN_THE_WAY, 409, { round: await snapshots(profile.id, now) });
   }
 
-  const outcome = await setStackAcresUnitPosition(profile.id, unit.id, { tx: input.tx, ty: input.ty });
+  const outcome = await setStackAcresUnitPosition(profile.id, unit.id, { tx: mapTx, ty: input.ty });
   if (outcome === "missing") throw new StackAcresRequestError("That isn't one of your animals.", 404);
   if (outcome === "taken") {
     throw new StackAcresRequestError(HERD_PLACEMENT_MESSAGES.occupied, 409, { round: await snapshots(profile.id, now) });
@@ -5125,7 +5126,10 @@ async function placeEmpireBuildingChecked(
     const owned = await listEmpireBuildings(profileId);
     if (id !== null && !owned.some((b) => b.id === id)) return { status: 404, message: "That building isn't yours." };
     const beds = await occupiedBuildingKeys(profileId, area);
-    const problem = placementProblemForArea(area, kind, tx, ty, owned.filter(isPlaced), id, [], beds);
+    const standing = area === "empire"
+      ? farFieldObstacleKeys(clearedObstacleIds(await listStackAcresLandObstacleStates(profileId)))
+      : new Set<string>();
+    const problem = placementProblemForArea(area, kind, tx, ty, owned.filter(isPlaced), id, [], beds, standing);
     if (problem) return { status: 409, message: PLACEMENT_MESSAGES[problem] };
     const outcome = await placeEmpireBuildingRow(profileId, id, kind, area, tx, ty, layoutFingerprint(owned));
     if (typeof outcome === "object") return outcome;
@@ -5158,7 +5162,10 @@ export async function buyEmpireBuilding(
   // Refused up front when the spot is plainly wrong, so nothing is spent for it.
   const before = await listEmpireBuildings(profile.id);
   const beds = await occupiedBuildingKeys(profile.id, area);
-  const problem = placementProblemForArea(area, kind, tx, ty, before.filter(isPlaced), null, [], beds);
+  const standing = area === "empire"
+    ? farFieldObstacleKeys(clearedObstacleIds(await listStackAcresLandObstacleStates(profile.id)))
+    : new Set<string>();
+  const problem = placementProblemForArea(area, kind, tx, ty, before.filter(isPlaced), null, [], beds, standing);
   if (problem) throw new StackAcresRequestError(PLACEMENT_MESSAGES[problem], 409, { round: await snapshots(profile.id, now) });
 
   const { refund: refundMaterials } = await spendStackAcresMaterials(
@@ -5751,7 +5758,7 @@ export async function workStackAcresLand(
  *  until the Fold is open. The map says the same thing with a fence. The Crop
  *  Fields are part of the farm itself, so nothing comes before them. */
 async function assertLandReachable(profileId: string, ground: ClearingGround, now: Date): Promise<void> {
-  if (ground === "cropfields") return;
+  if (ground === "cropfields" || ground === "empire") return;
   const requires = STACKACRES_SECTORS[ground].requires;
   if (!requires) return;
   const { sectors } = await readLand(profileId);

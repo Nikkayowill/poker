@@ -1,6 +1,6 @@
 import type Phaser from "phaser";
 
-/** A chimney (or anything else that smokes), exported per area by rich/export_rich.py. */
+/** A chimney (or anything else that smokes), exported per area. */
 export interface Emitter {
   kind: "smoke";
   x: number;

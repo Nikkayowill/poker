@@ -246,6 +246,7 @@ export function placementProblemForArea(
   movingId: string | null = null,
   alsoReach: readonly Tile[] = [],
   beds: ReadonlySet<string> = new Set(),
+  standing: ReadonlySet<string> = new Set(),
 ): PlacementProblem | null {
   const { width, height, blocked, keepClear, spawn } = mapForArea(area);
   const def = EMPIRE_BUILDINGS[kind];
@@ -259,7 +260,7 @@ export function placementProblemForArea(
   if (tiles.some((t) => t.tx < 0 || t.ty < 0 || t.tx >= width || t.ty >= height)) return "edge";
   if (door.ty >= height) return "edge";
   if (tiles.some((t) => keepClear.has(key(t.tx, t.ty)))) return "bridge";
-  if (tiles.some((t) => blocked.has(key(t.tx, t.ty)))) return "blocked";
+  if (tiles.some((t) => blocked.has(key(t.tx, t.ty)) || (area === "empire" && standing.has(key(t.tx, t.ty))))) return "blocked";
   if (tiles.some((t) => beds.has(key(t.tx, t.ty)))) return "bed";
   if (tiles.some((t) => taken.has(key(t.tx, t.ty)))) return "overlap";
   if (blocked.has(key(door.tx, door.ty)) || taken.has(key(door.tx, door.ty))) return "door";
@@ -297,6 +298,7 @@ export function placementProblem(
   movingId: string | null = null,
   alsoReach: readonly Tile[] = [],
   beds: ReadonlySet<string> = new Set(),
+  standing: ReadonlySet<string> = new Set(),
 ): PlacementProblem | null {
-  return placementProblemForArea("empire", kind, tx, ty, placed, movingId, alsoReach, beds);
+  return placementProblemForArea("empire", kind, tx, ty, placed, movingId, alsoReach, beds, standing);
 }

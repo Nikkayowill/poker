@@ -7,7 +7,7 @@
  * store and its customers, then the staff.
  *
  * The layout comes off the room itself: the grocery's area.json carries a zone on every square someone
- * works or shops from (art/stackacres-td/rich/lpc_rooms.py `grocery`), and `marketLayout` reads them. Nothing
+ * works or shops from the exported grocery `area.json`, and `marketLayout` reads them. Nothing
  * here reads the wall clock or Math.random: time only moves through `step`, and the randomness is seeded,
  * so the same day plays out the same on any device, or on the server. It holds no Gold.
  *

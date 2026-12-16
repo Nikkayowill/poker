@@ -39,23 +39,23 @@ export const OPENING_CARDS: readonly OpeningCard[] = [
 /** How long a card is held before the next one comes up on its own. */
 export const OPENING_CARD_MS = 3400;
 
-/** Homestead map points, in the same units as area.json. The bus comes in along the west corridor, the same
- *  strip the gate to the city opens onto, and stops where no tree, rock or bush stands over it
+/** Homestead map points, in the same units as area.json. The bus comes in along the south road, the same
+ *  strip that reaches the city gate, and stops where no tree, rock or bush stands over it
  *  (lib/stackacres/opening.test.ts checks the bus against the map's props). */
-export const OPENING_BUS_FROM: Point = { x: -64, y: 476 };
-export const OPENING_BUS_STOP: Point = { x: 200, y: 476 };
+export const OPENING_BUS_FROM: Point = { x: -64, y: 598 };
+export const OPENING_BUS_STOP: Point = { x: 108, y: 598 };
 /** The bus stop's post stands just past the bus's nose, a step behind the path he walks (it is drawn behind him). */
-export const OPENING_SIGN: Point = { x: 268, y: 477 };
+export const OPENING_SIGN: Point = { x: 176, y: 599 };
 /** Where he steps off the bus: just in front of its open door, which is at the bus's front end. */
-export const OPENING_DOOR: Point = { x: 216, y: 480 };
-/** Ray waits down the corridor, facing the bus. */
-export const OPENING_RAY_WAIT: Point = { x: 330, y: 486 };
+export const OPENING_DOOR: Point = { x: 124, y: 602 };
+/** Ray waits on the road, facing the bus. */
+export const OPENING_RAY_WAIT: Point = { x: 204, y: 594 };
 /** The two stand a few steps apart to talk. */
-export const OPENING_MEET_FARMER: Point = { x: 296, y: 486 };
+export const OPENING_MEET_FARMER: Point = { x: 170, y: 594 };
 /** The porch of the house, where Ray leaves him. Ray stands at the well's far spot, which is where
  *  his morning round has him, so handing him back to the schedule is not a jump. */
-export const OPENING_PORCH_RAY: Point = { x: 452, y: 322 };
-export const OPENING_PORCH_FARMER: Point = { x: 496, y: 344 };
+export const OPENING_PORCH_RAY: Point = { x: 272, y: 414 };
+export const OPENING_PORCH_FARMER: Point = { x: 300, y: 380 };
 
 /** Walking pace for the walk up to the house, map units a second. Ray's own is half the farmer's. */
 export const OPENING_WALK_SPEED = 44;

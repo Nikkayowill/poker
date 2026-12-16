@@ -28,7 +28,7 @@ export const ENRICHED_SOIL_TINT = 0xd6f0b4;
 
 /**
  * Watered ground: the same dirt, a shade browner. A bed is the road's own
- * tan dirt now (art/stackacres-td/rich/lpc_ground.py's `bed_tile`), and the
+ * tan dirt now, and the
  * old tint -- tuned for the dark beds that came before -- turned that grey,
  * which read as a shadow falling on it. This one keeps the warmth and only
  * pulls the green and blue down, so wet earth reads as damp soil. Slight on

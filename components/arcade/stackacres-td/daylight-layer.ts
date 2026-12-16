@@ -5,7 +5,7 @@ import { brightness, daylightAt, indoorDaylightAt, tintColor, type Daylight } fr
 type GlowKind = "window" | "lamp" | "lantern";
 
 /**
- * A light exported per area by rich/export_rich.py. A window, porch lamp or lantern glows when it gets dark.
+ * A light exported per area. A window, porch lamp or lantern glows when it gets dark.
  * A `sun` is a patch of window light on a floor, drawn from `frame` in that area's props atlas with its top-left
  * at x,y, and fades out as the lamps come on.
  */

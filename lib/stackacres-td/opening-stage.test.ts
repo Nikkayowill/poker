@@ -46,7 +46,7 @@ function fakeWorld(options: { walls?: [number, number][] } = {}) {
   };
   const grid: Grid = { width: 64, height: 52, tile: 16, blocked: new Set((options.walls ?? []).map(([tx, ty]) => tileKey(tx, ty))) };
   const bodies = { farmer: { sprite: sprite(), shadow: sprite() }, ray: { sprite: sprite(), shadow: sprite() } };
-  const positions: Record<"farmer" | "ray", Point> = { farmer: { ...OPENING_DOOR }, ray: { x: 330, y: 486 } };
+  const positions: Record<"farmer" | "ray", Point> = { farmer: { ...OPENING_DOOR }, ray: { x: 204, y: 594 } };
   const looks: Point[] = [];
   const sounds: string[] = [];
   const idles: string[] = [];
@@ -127,7 +127,7 @@ describe("the opening stage", () => {
   it("walks someone to the exact spot, facing the way they go, and leaves them idling there", async () => {
     const fake = fakeWorld();
     const stage = new SceneOpeningStage(fake.world);
-    const target = { x: 296, y: 486 };
+    const target = { x: 170, y: 594 };
     let arrived = false;
     void stage.walk("farmer", target, 44).then(() => (arrived = true));
     run(stage, 500);
@@ -144,15 +144,15 @@ describe("the opening stage", () => {
     const wall: [number, number][] = Array.from({ length: 52 }, (_, ty) => [20, ty]);
     const fake = fakeWorld({ walls: wall });
     const stage = new SceneOpeningStage(fake.world);
-    await expect(stage.walk("farmer", { x: 400, y: 486 }, 44)).rejects.toThrow(/no way for farmer/);
-    await expect(stage.walk("farmer", { x: 400, y: 486 }, 44)).rejects.not.toBeInstanceOf(OpeningSkipped);
+    await expect(stage.walk("farmer", { x: 672, y: 330 }, 44)).rejects.toThrow(/no way for farmer/);
+    await expect(stage.walk("farmer", { x: 672, y: 330 }, 44)).rejects.not.toBeInstanceOf(OpeningSkipped);
   });
 
   it("makes everything still waiting say it was skipped, and starts nothing new", async () => {
     const fake = fakeWorld();
     const stage = new SceneOpeningStage(fake.world);
     const waiting = stage.wait(5000);
-    const walking = stage.walk("ray", { x: 300, y: 486 }, 44);
+    const walking = stage.walk("ray", { x: 200, y: 594 }, 44);
     const outcomes = Promise.allSettled([waiting, walking]);
     stage.abort();
     const settled = await outcomes;
@@ -227,7 +227,7 @@ describe("the opening stage", () => {
     const stage = new SceneOpeningStage(fake.world);
     stage.face("ray", "left");
     expect(fake.idles).toEqual(["ray:left"]);
-    void stage.walk("farmer", { x: 296, y: 486 }, 44);
+    void stage.walk("farmer", { x: 170, y: 594 }, 44);
     run(stage, 4000);
     await Promise.resolve();
     expect(fake.idles[fake.idles.length - 1]).toBe("farmer:right");

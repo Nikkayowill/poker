@@ -2,7 +2,7 @@
  * A small PNG decoder for the wardrobe's layer atlases, so the baker never goes through a canvas.
  *
  * A canvas stores pixels premultiplied, which changes the colour of every half-transparent pixel on
- * the way back out (LPC hair has thousands), and some browsers add noise to canvas reads to stop
+ * the way back out (source hair has many colours), and some browsers add noise to canvas reads to stop
  * fingerprinting. Either would make the baked farmer differ from build.py's. Decoding the PNG
  * here gives the exact bytes. Inflate is the platform's DecompressionStream (browsers and Node 18+).
  *

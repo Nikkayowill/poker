@@ -4,6 +4,7 @@ import { useCallback, useMemo, useState } from "react";
 import clsx from "clsx";
 import type { Action } from "@/lib/stackacres/farm-actions";
 import { herdKey, isHerdStock, isPlaced, unplacedHerd, type HerdUnit } from "@/lib/stackacres/herd";
+import { FAR_FIELD_MAP_X } from "@/lib/stackacres/far-field-ground";
 import { GUARD_DOG_CAP, GUARD_DOG_GOLD, GUARD_DOG_RANGE, type GuardDog } from "@/lib/stackacres/guard-dog";
 import type { Tile } from "@/lib/stackacres/empire-buildings";
 import type { ContractActionResult } from "./TownContractsModal";
@@ -31,6 +32,7 @@ type Mode = "closed" | "open";
 export interface HerdPlaceProps {
   /** The farmer is out on the Homestead. Everything here is off anywhere else. */
   active: boolean;
+  area: "homestead" | "empire";
   units: readonly (HerdUnit & { id: string })[];
   dogs: readonly GuardDog[];
   /** Gold on hand, so the Dog key only shows once a dog is something the farm can buy. */
@@ -62,7 +64,7 @@ function noun(unit: HerdUnit): string {
   return "animal";
 }
 
-export function useHerdPlace({ active, units, dogs, gold, act }: HerdPlaceProps): HerdPlace {
+export function useHerdPlace({ active, area, units, dogs, gold, act }: HerdPlaceProps): HerdPlace {
   const [mode, setMode] = useState<Mode>("closed");
   /** The one just lifted (or the dog about to be bought), so the next tap sets that down and not another. */
   const [carrying, setCarrying] = useState<Carrying | null>(null);
@@ -88,10 +90,13 @@ export function useHerdPlace({ active, units, dogs, gold, act }: HerdPlaceProps)
 
   const squares = useMemo(() => {
     const map = new Map<string, Standing>();
-    for (const unit of herd) if (isPlaced(unit)) map.set(herdKey(unit.mapTx as number, unit.mapTy as number), { kind: "animal", id: unit.id });
+    for (const unit of herd) if (isPlaced(unit)) {
+      const tx = area === "empire" ? (unit.mapTx as number) - FAR_FIELD_MAP_X : (unit.mapTx as number);
+      if (tx >= 0) map.set(herdKey(tx, unit.mapTy as number), { kind: "animal", id: unit.id });
+    }
     for (const dog of dogs) map.set(herdKey(dog.tx, dog.ty), { kind: "dog", id: dog.id });
     return map;
-  }, [herd, dogs]);
+  }, [herd, dogs, area]);
 
   const onBuildTap = useCallback(
     (tile: Tile) => {
@@ -116,7 +121,7 @@ export function useHerdPlace({ active, units, dogs, gold, act }: HerdPlaceProps)
       setCarrying(null);
       const request: Action =
         next.kind === "animal"
-          ? { action: "place-animal", unitId: next.id, tx: tile.tx, ty: tile.ty }
+          ? { action: "place-animal", unitId: next.id, tx: tile.tx, ty: tile.ty, area }
           : next.kind === "dog"
             ? { action: "move-dog", id: next.id, tx: tile.tx, ty: tile.ty }
             : { action: "buy-dog", tx: tile.tx, ty: tile.ty };
@@ -127,7 +132,7 @@ export function useHerdPlace({ active, units, dogs, gold, act }: HerdPlaceProps)
         }
       });
     },
-    [open, squares, carrying, waiting, act],
+    [open, squares, carrying, waiting, act, area],
   );
 
   const inHand = carrying ?? (waiting[0] ? { kind: "animal" as const, id: waiting[0].id } : null);

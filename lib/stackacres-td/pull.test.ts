@@ -42,7 +42,8 @@ describe("a picked crop moves with the farmer's hands", () => {
   });
 
   it("is tucked away before the pick finishes, so a row can be picked at walking pace", () => {
-    expect(PULL_CATCH_MS + PULL_SETTLE_MS).toBeLessThanOrEqual(msBefore("down", 4));
+    const tag = sheet.meta.frameTags.find((t) => t.name === "harvest_down")!;
+    expect(PULL_CATCH_MS + PULL_SETTLE_MS).toBeLessThanOrEqual(msBefore("down", tag.to - tag.from + 1));
   });
 });
 

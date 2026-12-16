@@ -13,10 +13,9 @@
  * it. One tap now starts the whole thing and the farmer acts it out on the
  * dock, so the only skill left in a cast is the gauge's own.
  *
- * FRAMES COME OUT OF THE RIG'S ONE FISHING TAG. Every character shares one
- * body with six animations per direction (public/stackacres-td/characters/
- * farmer.json), and `fish_left`/`fish_right` are four frames each: wind up,
- * swing, release, rod out. The art has no line; the scene draws it from the
+ * FRAMES COME OUT OF THE RIG'S ONE FISHING TAG. `fish_left`/`fish_right` on
+ * the farmer's sheet (public/stackacres-td/characters/farmer.json) are four
+ * beats of the LimeZu cast each: wind up, swing, release, rod out. The art has no line; the scene draws it from the
  * rod tip (`ROD_TIP`, ./fishing-line.ts). The beats below are cut from those
  * four --
  * forward for the cast, the last frame held for the wait, the last two
@@ -39,8 +38,8 @@ export type CastPhase = "aim" | "cast" | "nibble" | "tension" | "landing" | "sho
 
 /** The rig's fishing tag, per direction, as first and last frame index. */
 const FISH_TAG: Readonly<Record<CastSide, readonly [number, number]>> = {
-  left: [72, 75],
-  right: [76, 79],
+  left: [100, 103],
+  right: [104, 107],
 };
 
 /** How long the swing takes, start to rod-out. */
@@ -168,17 +167,17 @@ export function castHeadroom(feetY: number, hudArtPx: number): number {
 /**
  * Where the rod ends on each frame that draws it, from his feet, measured off
  * the sheet (./fishing-cast.test.ts checks each is a drawn rod pixel). The
- * rod runs past the 48px frame, so this is where the drawn rod stops, and the
- * line picks up from there. The first frame of each swing has the rod behind
+ * pack's rod comes with a line of its own, which the exporter takes off, so
+ * this is where the drawn rod stops and the line picks up. The first frame of each swing has the rod behind
  * him and no tip to hang a line from.
  */
 export const ROD_TIP: Readonly<Record<string, { x: number; y: number }>> = {
-  "73": { x: -24, y: -20 },
-  "74": { x: -24, y: -16 },
-  "75": { x: -24, y: -19 },
-  "77": { x: 23, y: -21 },
-  "78": { x: 23, y: -17 },
-  "79": { x: 23, y: -19 },
+  "101": { x: -11, y: -29 },
+  "102": { x: -18, y: -18 },
+  "103": { x: -18, y: -20 },
+  "105": { x: 10, y: -29 },
+  "106": { x: 17, y: -18 },
+  "107": { x: 17, y: -20 },
 };
 
 /** The frame he holds while the power bar charges: rod up, ready to throw. */

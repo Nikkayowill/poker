@@ -1,4 +1,5 @@
 import Phaser from "phaser";
+import { CHARACTER_ORIGIN_Y } from "@/lib/stackacres-td/character-frame";
 import type { Dir } from "@/lib/stackacres-td/npc-routine";
 import type { Tile, WalkerView } from "@/lib/stackacres-td/work-board";
 import type { Mood } from "@/lib/stackacres-td/work-store";
@@ -102,7 +103,7 @@ export class WorksiteCrew {
     let node = this.nodes.get(walker.id);
     if (node) return node;
     const { x, y } = this.centre(walker.from);
-    const sprite = this.scene.add.sprite(x, y, walker.sprite, this.standing[walker.facing]).setOrigin(0.5, 44 / 48).setDepth(y);
+    const sprite = this.scene.add.sprite(x, y, walker.sprite, this.standing[walker.facing]).setOrigin(0.5, CHARACTER_ORIGIN_Y).setDepth(y);
     this.scene.anims.createFromAseprite(walker.sprite, undefined, sprite);
     const shadow = this.scene.add.ellipse(x + 1, y + 1, 13, 4, 0x140c1c, 0.28).setDepth(-1);
     node = { sprite, shadow, tween: null, at: walker.from, anim: "" };

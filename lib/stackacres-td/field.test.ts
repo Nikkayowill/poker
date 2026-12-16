@@ -60,17 +60,16 @@ describe("the Crop Fields are the wild land round the yard", () => {
         expect(isHoeableMapTile(mx, my), `wild ${mx},${my}`).toBe(true);
       }
     }
-    expect(wild).toBeGreaterThan(500);
+    expect(wild).toBeGreaterThan(160);
   });
 
-  it("rings the yard: wild land to the west, the east and the south", () => {
+  it("lies south and east of the yard", () => {
     const some = (x0: number, y0: number, x1: number, y1: number) => {
       for (let my = y0; my <= y1; my++) for (let mx = x0; mx <= x1; mx++) if (isWildMapTile(mx, my)) return true;
       return false;
     };
-    expect(some(3, 10, 13, 40)).toBe(true);
-    expect(some(50, 10, 60, 40)).toBe(true);
-    expect(some(15, 32, 48, 40)).toBe(true);
+    expect(some(24, 38, 50, 46)).toBe(true);
+    expect(some(44, 30, 62, 46)).toBe(true);
   });
 
   it("leaves the yard out of it", () => {
@@ -91,11 +90,11 @@ describe("where a bed may go", () => {
       for (let mx = 0; mx < HOMESTEAD_MAP_WIDTH; mx++) if (isHoeableMapTile(mx, my)) grass++;
     }
     const share = grass / (HOMESTEAD_MAP_WIDTH * HOMESTEAD_MAP_HEIGHT);
-    expect(share).toBeGreaterThan(0.4);
+    expect(share).toBeGreaterThan(0.15);
     expect(share).toBeLessThan(0.9);
   });
 
-  it("leaves the old static hen pen out of the map", () => {
+  it("leaves the legacy hen-pen zone out of the map", () => {
     expect(area.zones.find((z) => z.tag === "pen:henhaven")).toBeUndefined();
   });
 
@@ -111,7 +110,9 @@ describe("where a bed may go", () => {
 
 describe("worldToMap", () => {
   it("puts any bed square on the Homestead", () => {
-    const yard = mapToSoilTile(28, 24);
+    const mapTile = { mx: 40, my: 30 };
+    const yard = mapToSoilTile(mapTile.mx, mapTile.my);
+    expect(isHoeableMapTile(mapTile.mx, mapTile.my)).toBe(true);
     expect(isBedSquare(yard.tx, yard.ty)).toBe(true);
     const world = { x: yard.tx * SOIL_TILE + 8, y: yard.ty * SOIL_TILE + 8 };
     expect(worldToMap(world)).toEqual({ area: "homestead", ...soilWorldToMap(world) });

@@ -32,7 +32,12 @@ const CLOUD_DEPTH = 8_900;
 /** On the water or the ground: over the ground image (-10), under beds (-5) and everything standing. */
 const WATER_DEPTH = -9;
 const GROUND_SHADOW_DEPTH = -8;
-const BUTTERFLY_KINDS = ["white", "yellow", "blue"] as const;
+/** The LimeZu critters (common/critters.png, written by art/stackacres-td/limezu/anims.py). */
+const CRITTERS = "critters";
+const BUTTERFLY_KINDS = ["1", "2", "3", "4", "5", "6"] as const;
+const BUTTERFLY_FRAMES = 4;
+const BIRD_FRAMES = 6;
+const LEAF_FRAMES = 15;
 const MAX_LEAVES = 6;
 
 type Keep = <T extends Phaser.GameObjects.GameObject>(object: T) => T;
@@ -123,9 +128,9 @@ export class AmbientLife {
     }
   }
 
-  private wanderer(tiles: Tile[], frame: string, seed: number, view: Phaser.Geom.Rectangle): Wanderer {
+  private wanderer(tiles: Tile[], frame: string, seed: number, view: Phaser.Geom.Rectangle, atlas = "common"): Wanderer {
     const [x, y] = this.tileNear(tiles, view, false);
-    const image = this.keep(this.scene.add.image(x, y, "common", frame).setOrigin(0, 0));
+    const image = this.keep(this.scene.add.image(x, y, atlas, frame).setOrigin(0, 0));
     return { image, x, y, target: null, restUntil: 0, seed };
   }
 
@@ -180,7 +185,7 @@ export class AmbientLife {
     if (on && this.butterflies.length === 0 && this.meadowTiles.length > 0) {
       for (let i = 0; i < BUTTERFLIES; i++) {
         const kind = BUTTERFLY_KINDS[i % BUTTERFLY_KINDS.length];
-        this.butterflies.push(this.wanderer(this.meadowTiles, `butterfly_${kind}_0`, i * 2.3, view));
+        this.butterflies.push(this.wanderer(this.meadowTiles, `butterfly_${kind}_0`, i * 2.3, view, CRITTERS));
         this.butterflies[i].image.setDepth(FLYER_DEPTH).setData("kind", kind);
       }
     }
@@ -193,8 +198,9 @@ export class AmbientLife {
       if (!resting && this.stepToward(b, this.meadow, 3, 11, delta) && Math.random() < 0.35) {
         b.restUntil = time + 700 + Math.random() * 1500;
       }
-      const open = resting ? Math.floor(time / 600) % 2 === 0 : Math.floor(time / 110 + i) % 2 === 0;
-      b.image.setFrame(`butterfly_${kind}_${open ? 0 : 1}`);
+      // Resting, it opens and shuts its wings slowly; flying, it runs the pack's four-frame flap.
+      const frame = resting ? (Math.floor(time / 600) % 2) * 2 : Math.floor(time / 110 + i) % BUTTERFLY_FRAMES;
+      b.image.setFrame(`butterfly_${kind}_${frame}`);
       const flutter = resting ? 0 : Math.round(Math.sin(time / 160 + b.seed) * 1.5);
       this.place(b.image, b.x, b.y + flutter - 6);
     });
@@ -250,8 +256,7 @@ export class AmbientLife {
         this.nextBird = time + between(BIRD_EVERY, Math.random);
         return;
       }
-      const frames = [0, 1, 2, 1];
-      b.image.setFrame(`bird_${frames[Math.floor((time - b.born) / 110) % frames.length]}`);
+      b.image.setFrame(`bird_${Math.floor((time - b.born) / 110) % BIRD_FRAMES}`);
       this.place(b.image, b.x, b.y + Math.round(Math.sin((time - b.born) / 300) * 1.5));
       this.place(b.shadow, b.x + 8, b.y + 26);
       return;
@@ -269,7 +274,7 @@ export class AmbientLife {
     const east = Math.random() < 0.5;
     const y = rows[Math.floor(Math.random() * rows.length)];
     const x = east ? view.x - 12 : view.right + 12;
-    const image = this.keep(this.scene.add.image(x, y, "common", "bird_0").setOrigin(0, 0).setDepth(BIRD_DEPTH).setFlipX(!east));
+    const image = this.keep(this.scene.add.image(x, y, CRITTERS, "bird_0").setOrigin(0, 0).setDepth(BIRD_DEPTH).setFlipX(!east));
     const shadow = this.keep(this.scene.add.image(x, y, "common", "bird_shadow").setOrigin(0, 0).setDepth(GROUND_SHADOW_DEPTH));
     this.bird = { image, shadow, x, y, vx: east ? 46 : -46, born: time };
   }
@@ -304,7 +309,7 @@ export class AmbientLife {
         leaf.image.destroy();
         return false;
       }
-      if (!fall.landed) leaf.image.setFrame(`leaf_${Math.floor((time - leaf.born) / 160) % 4}`);
+      if (!fall.landed) leaf.image.setFrame(`leaf_${Math.floor((time - leaf.born) / 90) % LEAF_FRAMES}`);
       leaf.image.setPosition(leaf.x + fall.dx, leaf.y + fall.dy).setAlpha(fall.alpha).setVisible(on);
       return true;
     });
@@ -317,7 +322,7 @@ export class AmbientLife {
     const canopy = near[Math.floor(Math.random() * near.length)];
     const x = canopy.x + Math.round((Math.random() - 0.5) * 20);
     const y = canopy.y + Math.round((Math.random() - 0.5) * 10);
-    const image = this.keep(this.scene.add.image(x, y, "common", "leaf_0").setOrigin(0, 0).setDepth(canopy.y + 28));
+    const image = this.keep(this.scene.add.image(x, y, CRITTERS, "leaf_0").setOrigin(0, 0).setDepth(canopy.y + 28));
     this.leaves.push({ image, x, y, drop: 16 + Math.round(Math.random() * 14), born: time });
     const gusty = gustAt(time, canopy.x) > 0.5;
     this.nextLeaf = time + between(LEAF_EVERY, Math.random) * (gusty ? 0.35 : 1);

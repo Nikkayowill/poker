@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { PATH_CAP, PATH_NEEDS_STONE, PATH_NOT_HERE, PATH_STONE_COST } from "@/lib/stackacres/cobblestone";
 import { EMPIRE_MAP, buildingTiles, placementProblem } from "@/lib/stackacres/empire-buildings";
 import { FAR_FIELD_MAP_X, isFarFieldHoeable } from "@/lib/stackacres/far-field-ground";
+import { farFieldObstacleKeys } from "@/lib/stackacres/far-field-obstacles";
 import { isHoeableMapTile, isWildMapTile, mapToSoilTile } from "@/lib/stackacres/hoeable";
 import { HOMESTEAD_MAP_HEIGHT, HOMESTEAD_MAP_WIDTH } from "@/lib/stackacres/homestead-ground";
 import { adjustGold, ensureProfile } from "./profile-store";
@@ -125,7 +126,10 @@ describe("cobblestone paths the player lays", () => {
     }
     let at: { tx: number; ty: number } | null = null;
     for (let ty = 0; ty < EMPIRE_MAP.height && !at; ty++) {
-      for (let tx = 0; tx < EMPIRE_MAP.width; tx++) if (placementProblem("barn", tx, ty, []) === null) { at = { tx, ty }; break; }
+      for (let tx = 0; tx < EMPIRE_MAP.width; tx++) if (
+        placementProblem("barn", tx, ty, [], null, [], new Set(), farFieldObstacleKeys(new Set())) === null &&
+        buildingTiles("barn", tx, ty).every((tile) => isFarFieldHoeable(tile.tx, tile.ty))
+      ) { at = { tx, ty }; break; }
     }
     if (!at) throw new Error("no room");
     const [under] = buildingTiles("barn", at.tx, at.ty);

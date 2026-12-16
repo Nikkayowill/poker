@@ -1,4 +1,5 @@
 import Phaser from "phaser";
+import { CHARACTER_ORIGIN_Y } from "@/lib/stackacres-td/character-frame";
 import { FOOTPRINT_REACH, advance, approachFootprint, approachSpot, distanceToFootprint, findPath, footClear, footprintOf, steer, tileKey, type Footprint, type Grid, type Point } from "@/lib/stackacres-td/movement";
 import {
   clampCentre,
@@ -134,6 +135,7 @@ import { SPRINKLER_DEFS, isSprinklerSoilTile, sprinklerKey, type Sprinkler, type
 import { FAR_FIELD_MAP_X } from "@/lib/stackacres/far-field-ground";
 import { isWildMapTile, mapToSoilTile, soilToMapTile } from "@/lib/stackacres/hoeable";
 import { cropFieldObstaclePlacements } from "@/lib/stackacres/crop-field-obstacles";
+import { farFieldObstaclePlacements } from "@/lib/stackacres/far-field-obstacles";
 import type { SoilTier } from "@/lib/stackacres/soil-tiers";
 import { STACKACRES_HOUR_MS } from "@/lib/stackacres/clock";
 import { OPENING_PORCH_FARMER, OPENING_PORCH_RAY, OPENING_RAY_WAIT, facingToward } from "@/lib/stackacres/opening";
@@ -152,6 +154,7 @@ import type { ZoneId } from "@/lib/stackacres/zones";
 import type { StackAcresSceneUnit, TapPoint, TravelerUnlocks, UseSquare } from "../stackacres/world-contract";
 import type { EmoteKind, EmoteTarget, FarmerAction, RevealedFish } from "../stackacres/world-contract";
 import { AmbientLife, type AmbientSpec } from "./ambient-life";
+import { AmbientAnims } from "./ambient-anim";
 import { ChimneySmoke, type Emitter } from "./chimney-smoke";
 import { AnglerRig } from "./angler-rig";
 import { DaylightLayer, type LightPoint } from "./daylight-layer";
@@ -198,7 +201,7 @@ import { depthStrips, type DepthStrip } from "@/lib/stackacres-td/building-depth
 import { SeeThrough } from "./see-through";
 import { drawNodeTextures } from "./node-textures";
 import { PICKED_ART, gatherKindOfTag, regrowLook, regrowMs, spentForage, spentStones, spentTrees, type SpentNode } from "@/lib/stackacres-td/gather-nodes";
-import { LAND_ART_SCALE, LAND_TEXTURES, landArt, type LandObstaclePlacement } from "@/lib/stackacres-td/land-obstacles";
+import { LAND_ART_SCALE, landArt, type LandObstaclePlacement } from "@/lib/stackacres-td/land-obstacles";
 import type { LandObstacleSnapshot } from "@/lib/stackacres/land-clearing";
 import type { ForageNodeSnapshot } from "@/lib/stackacres/forage";
 import type { StoneNodeSnapshot } from "@/lib/stackacres/stone-nodes";
@@ -263,7 +266,7 @@ function areaArt(area: TopdownArea, spec: AreaSpec): { key: string; file: string
   const dir = `${ASSETS}/areas/${area}`;
   const art = Array.from({ length: spec.frames }, (_, f) => ({ key: `ground:${area}:${f}`, file: `${dir}/ground-${f}`, atlas: false }));
   if (spec.water) art.push({ key: `water:${area}`, file: `${dir}/water`, atlas: false });
-  for (const sheet of ["props", ...(AREA_ATLASES[area] ?? [])]) art.push({ key: `${sheet}:${area}`, file: `${dir}/${sheet}`, atlas: true });
+  for (const sheet of ["props", "anims", ...(AREA_ATLASES[area] ?? [])]) art.push({ key: `${sheet}:${area}`, file: `${dir}/${sheet}`, atlas: true });
   return art;
 }
 /** `image` drawn smoothed into a new canvas of `width` x `height`. */
@@ -404,12 +407,12 @@ const EMPIRE_ENABLED: boolean = true;
  * be sideways: the farmer throws a rod left or right and has no pose for throwing
  * one at the camera (see lib/stackacres-td/fishing-cast.ts).
  */
-const DOCK_CAST_SPOT: Point = { x: 416, y: 44 };
+const DOCK_CAST_SPOT: Point = { x: 398, y: 96 };
 /**
  * The dock's planks, from the mooring post back to the shore. A tap anywhere on them fishes, not just
  * on the post: the post is at the top of the map, under the HUD bar on a landscape phone.
  */
-const DOCK_PLANKS = new Phaser.Geom.Rectangle(400, 16, 32, 96);
+const DOCK_PLANKS = new Phaser.Geom.Rectangle(382, 80, 32, 112);
 /** How close to the dock he has to be for the belt to show the rod and the bait. */
 const NEAR_WATER = 64;
 /** A tap this close to a bank, or on the water out from it, fishes from it. */
@@ -502,7 +505,7 @@ interface PropSpec {
   ay: number;
   w: number;
   h: number;
-  /** What its picture is drawn at: 1 for the map's own one-pixel-per-unit art, 0.5 for the LPC pack's trees,
+  /** What its picture is drawn at: 1 for the map's own one-pixel-per-unit art, 0.5 for the large tree sheets,
    *  which are drawn at twice the map's resolution. `x`, `y`, `ax`, `ay`, `w` and `h` are map units either way. */
   scale: number;
   tag?: string;
@@ -801,6 +804,7 @@ export class TopdownScene extends Phaser.Scene {
   private sunlight!: SunlightLayer;
   private readonly wind = new WindSway();
   private smoke!: ChimneySmoke;
+  private loops!: AmbientAnims;
   private life!: AmbientLife;
   private water!: WaterFilm;
   private people!: PeopleLife;
@@ -925,6 +929,7 @@ export class TopdownScene extends Phaser.Scene {
       this.load.json(`area:${area}`, `${ASSETS}/areas/${area}/area.json`);
     }
     this.load.atlas("common", `${ASSETS}/common/sprites.png`, `${ASSETS}/common/sprites.json`);
+    this.load.atlas("critters", `${ASSETS}/common/critters.png`, `${ASSETS}/common/critters.json`);
     this.load.atlas("buildings", `${ASSETS}/common/buildings.png`, `${ASSETS}/common/buildings.json`);
     this.load.image("forest", `${ASSETS}/common/forest.png`);
     this.load.image("bus", `${ASSETS}/common/bus.png`);
@@ -938,7 +943,6 @@ export class TopdownScene extends Phaser.Scene {
     this.load.image("waterfall", `${ASSETS}/common/waterfall.png`);
     this.load.image("water-film", `${ASSETS}/common/water-film.png`);
     this.load.spritesheet("fish", `${ASSETS}/common/fish.png`, { frameWidth: FISH_CELL, frameHeight: FISH_CELL });
-    for (const texture of LAND_TEXTURES) this.load.image(texture, `${ASSETS}/common/${texture}.png`);
     // A farm that has its Greenhouse already gets the picture with everything else, so it is standing
     // when the map first shows. Everyone else fetches it the day they build one (`greenhouseArtReady`).
     if (this.greenhouse) this.load.image(GREENHOUSE.source, GREENHOUSE.art);
@@ -985,6 +989,7 @@ export class TopdownScene extends Phaser.Scene {
     if (this.clockSource) this.daylight.setSource(this.clockSource);
     this.sunlight = new SunlightLayer(this, (object) => this.keep(object), this.wind);
     this.smoke = new ChimneySmoke(this, (object) => this.keep(object));
+    this.loops = new AmbientAnims(this, (object) => this.keep(object));
     this.life = new AmbientLife(this, (object) => this.keep(object));
     this.water = new WaterFilm(this, (object) => this.keep(object));
     this.anglers = new AnglerRig(this, (object) => this.keep(object));
@@ -1064,6 +1069,7 @@ export class TopdownScene extends Phaser.Scene {
     this.regrowNodes(time);
     if (!this.reducedMotion) for (const fall of this.falls) fall.tilePositionY -= (delta / 1000) * FALL_SPEED / fall.tileScaleY;
     this.smoke.update(time, this.reducedMotion);
+    this.loops.update(time, this.daylight.hour(), this.reducedMotion);
     this.drops.update(time, delta);
     this.daylight.update(time, this.reducedMotion);
     this.sunlight.update(time, this.daylight.hour(), this.reducedMotion, this.cameras.main.worldView);
@@ -1540,7 +1546,7 @@ export class TopdownScene extends Phaser.Scene {
           .setDepth(-20),
       );
     }
-    // The ground picture is drawn at the LPC atlas's own 32px per tile while the
+    // The ground picture is drawn at the large atlas's own 32px per tile while the
     // map is authored at 16 units per tile, so it is sized to the map rather
     // than to its own pixels. That is the whole of the resolution change: twice
     // the texels per world unit, same size on screen, and no coordinate moved.
@@ -1608,7 +1614,7 @@ export class TopdownScene extends Phaser.Scene {
     // where area.json puts them.
     const stepSound = this.area.indoor ? floorStepSound : grassStepSound;
     const spawnNpc = (name: string, x: number, y: number, driven: boolean) => {
-      const sprite = this.keep(this.add.sprite(x, y, name, STANDING.down).setOrigin(0.5, 44 / 48).setDepth(y));
+      const sprite = this.keep(this.add.sprite(x, y, name, STANDING.down).setOrigin(0.5, CHARACTER_ORIGIN_Y).setDepth(y));
       this.anims.createFromAseprite(name, undefined, sprite);
       this.bindFootsteps(sprite, stepSound, false);
       this.people.addNpc(name, sprite, driven);
@@ -1630,7 +1636,7 @@ export class TopdownScene extends Phaser.Scene {
       this.syncMarketOwner();
     }
 
-    this.player = this.keep(this.add.sprite(spawn.x, spawn.y, this.farmerKey, STANDING[this.facing]).setOrigin(0.5, 44 / 48).setDepth(spawn.y));
+    this.player = this.keep(this.add.sprite(spawn.x, spawn.y, this.farmerKey, STANDING[this.facing]).setOrigin(0.5, CHARACTER_ORIGIN_Y).setDepth(spawn.y));
     this.anims.createFromAseprite(this.farmerKey, undefined, this.player);
     this.player.on(Phaser.Animations.Events.ANIMATION_UPDATE, (anim: Phaser.Animations.Animation, frame: Phaser.Animations.AnimationFrame) => {
       if (anim.key.startsWith("water_") && frame.index === POUR_FRAME_INDEX) this.pour();
@@ -1641,6 +1647,7 @@ export class TopdownScene extends Phaser.Scene {
     this.resetCamera();
     this.daylight.build(this.area.width * this.area.tile, this.area.height * this.area.tile, this.area.lights, this.area.indoor, `props:${name}`);
     this.smoke.build(this.area.emitters);
+    this.loops.build(name);
     this.life.build(this.area.ambient, this.area.width * this.area.tile, this.area.height * this.area.tile);
     this.water.build(this.area.water, `water:${name}`, `ground:${name}:0`, this.reflectable());
 
@@ -1765,6 +1772,9 @@ export class TopdownScene extends Phaser.Scene {
     if (this.areaName === "homestead") {
       for (const placement of cropFieldObstaclePlacements()) this.buildLandObstacle(placement);
     }
+    if (this.areaName === "empire") {
+      for (const placement of farFieldObstaclePlacements()) this.buildLandObstacle(placement);
+    }
   }
 
   /**
@@ -1781,11 +1791,12 @@ export class TopdownScene extends Phaser.Scene {
     const tag = `land:${placement.id}`;
     this.landKinds.set(placement.id, placement.kind);
     const blocks: [number, number][] = [[placement.tx, placement.ty]];
+    const sheet = `props:${this.areaName}`;
     if (placement.kind !== "tree") {
       const { texture, flip } = landArt(placement.kind, placement.id);
       const image = this.keep(
         this.add
-          .image(placement.x, placement.y, texture)
+          .image(placement.x, placement.y, sheet, texture)
           .setOrigin(0.5, 1)
           .setScale(LAND_ART_SCALE)
           .setFlipX(flip)
@@ -1810,7 +1821,6 @@ export class TopdownScene extends Phaser.Scene {
     }
     const template = this.landTemplate(placement);
     if (!template) return;
-    const sheet = `props:${this.areaName}`;
     const image = this.keep(
       this.add
         .image(placement.x - template.ax, placement.y - template.ay, sheet, template.frame)
@@ -2054,9 +2064,14 @@ export class TopdownScene extends Phaser.Scene {
     if (unit.housedIn) return null;
     // Sheep, cattle, hogs and steers stand on the square the player set them on. One not set down yet is not drawn.
     if (isHerdStock(unit.stock)) {
-      if (unit.mapTx == null || unit.mapTy == null || unit.away || this.areaName !== "homestead") return null;
+      if (unit.mapTx == null || unit.mapTy == null || unit.away) return null;
       const { tile } = this.area;
-      return { x: unit.mapTx * tile + tile / 2, y: (unit.mapTy + 1) * tile - 2 };
+      if (this.areaName === "homestead") return { x: unit.mapTx * tile + tile / 2, y: (unit.mapTy + 1) * tile - 2 };
+      if (this.areaName === "empire" && unit.mapTx >= FAR_FIELD_MAP_X) {
+        const tx = unit.mapTx - FAR_FIELD_MAP_X;
+        return { x: tx * tile + tile / 2, y: (unit.mapTy + 1) * tile - 2 };
+      }
+      return null;
     }
     const zone = stockZone(unit.stock);
     if (zone === "farmstead") {
@@ -3112,7 +3127,9 @@ export class TopdownScene extends Phaser.Scene {
       return;
     }
     if (this.reducedMotion || parts.length === 0) return;
-    const images = parts.flatMap(({ image, canopy }) => (canopy ? [image, canopy] : [image]));
+    // A tree with the pack's shake frames runs them; anything else gets a small shiver.
+    const shivering = parts.filter(({ spec, image, canopy }) => !this.loops.shake(image, spec.frame, canopy));
+    const images = shivering.flatMap(({ image, canopy }) => (canopy ? [image, canopy] : [image]));
     for (const image of images) {
       const x = image.x;
       this.tweens.add({ targets: image, x: { from: x + 1.5, to: x }, duration: 150, ease: "Sine.easeOut" });

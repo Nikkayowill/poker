@@ -2,6 +2,7 @@ import { randomUUID } from "crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { EMPIRE_BUILDINGS, EMPIRE_MAP, buildingTiles, isPlaced, placementProblem, type PlacedEmpireBuilding } from "@/lib/stackacres/empire-buildings";
 import { FAR_FIELD_MAP_X, isFarFieldHoeable } from "@/lib/stackacres/far-field-ground";
+import { farFieldObstacleKeys } from "@/lib/stackacres/far-field-obstacles";
 import { mapToSoilTile } from "@/lib/stackacres/hoeable";
 import * as profileStore from "./profile-store";
 import { adjustGold, ensureProfile, setUnlimitedGold } from "./profile-store";
@@ -40,7 +41,10 @@ async function purse(token: string, id: string) {
 /** The first top-left tile where `kind` fits beside `placed`. */
 function spot(kind: "barn", placed: PlacedEmpireBuilding[] = []): { tx: number; ty: number } {
   for (let ty = 0; ty < EMPIRE_MAP.height; ty++) {
-    for (let tx = 0; tx < EMPIRE_MAP.width; tx++) if (placementProblem(kind, tx, ty, placed) === null) return { tx, ty };
+    for (let tx = 0; tx < EMPIRE_MAP.width; tx++) if (
+      placementProblem(kind, tx, ty, placed, null, [], new Set(), farFieldObstacleKeys(new Set())) === null &&
+      buildingTiles(kind, tx, ty).every((tile) => isFarFieldHoeable(tile.tx, tile.ty))
+    ) return { tx, ty };
   }
   throw new Error("no room");
 }

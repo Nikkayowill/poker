@@ -1,4 +1,5 @@
 import sharp from "sharp";
+import { CHARACTER_CELL, CHARACTER_FEET_Y } from "./character-frame";
 import { describe, expect, it } from "vitest";
 import farmerRig from "@/public/stackacres-td/characters/farmer.json";
 import {
@@ -127,9 +128,9 @@ describe("ROD_TIP", () => {
     const frames = farmerRig.frames as Record<string, { frame: { x: number; y: number } }>;
     for (const [name, tip] of Object.entries(ROD_TIP)) {
       const { frame } = frames[name];
-      // The sprite's origin is his feet, 24 across and 44 down a 48px frame.
-      const x = frame.x + 24 + tip.x;
-      const y = frame.y + 44 + tip.y;
+      // The sprite's origin is his feet, in the middle of the frame and CHARACTER_FEET_Y down it.
+      const x = frame.x + CHARACTER_CELL / 2 + tip.x;
+      const y = frame.y + CHARACTER_FEET_Y + tip.y;
       expect(data[(y * info.width + x) * 4 + 3], `rod tip on frame ${name}`).toBe(255);
     }
   });

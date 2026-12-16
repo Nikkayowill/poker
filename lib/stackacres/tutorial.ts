@@ -55,7 +55,7 @@ export const TUTORIAL_STEPS: readonly TutorialStep[] = [
   {
     id: "welcome",
     area: "homestead",
-    stand: { x: 452, y: 322 },
+    stand: { x: 272, y: 414 },
     go: "Walk over to Ray.",
     pages: [
       "Right. Let me show you how this place works.",
@@ -66,7 +66,7 @@ export const TUTORIAL_STEPS: readonly TutorialStep[] = [
   {
     id: "dig",
     area: "homestead",
-    stand: { x: 520, y: 360 },
+    stand: { x: 624, y: 480 },
     go: "Follow Ray to the field.",
     pages: [
       "This grass is yours to dig. Every crop starts with a bed.",
@@ -77,7 +77,7 @@ export const TUTORIAL_STEPS: readonly TutorialStep[] = [
   {
     id: "plant",
     area: "homestead",
-    stand: { x: 520, y: 360 },
+    stand: { x: 624, y: 480 },
     go: "Follow Ray to the field.",
     pages: ["Now seed. Pick the seed pouch, then tap your bed. You've got radish seed. It's the quickest crop there is."],
     task: { signal: "planted", line: "Pick the seed pouch, then tap your bed." },
@@ -85,7 +85,7 @@ export const TUTORIAL_STEPS: readonly TutorialStep[] = [
   {
     id: "water",
     area: "homestead",
-    stand: { x: 520, y: 360 },
+    stand: { x: 624, y: 480 },
     go: "Follow Ray back to the field.",
     pages: ["Seeds need water. Pick the can from your tool belt and tap your bed. It's full to start."],
     task: { signal: "watered", line: "Pick the can, then tap your bed." },
@@ -93,7 +93,7 @@ export const TUTORIAL_STEPS: readonly TutorialStep[] = [
   {
     id: "well",
     area: "homestead",
-    stand: { x: 452, y: 322 },
+    stand: { x: 272, y: 414 },
     go: "Follow Ray to the well.",
     pages: ["That's the well. When your can runs dry, walk up and tap it to fill the can again.", "Soil dries out every morning. Water your crops each day, because a crop only grows overnight if it was watered."],
     task: null,
@@ -101,7 +101,7 @@ export const TUTORIAL_STEPS: readonly TutorialStep[] = [
   {
     id: "house",
     area: "homestead",
-    stand: { x: 473, y: 304 },
+    stand: { x: 296, y: 372 },
     go: "Follow Ray to the house.",
     pages: [
       "That's your house. The kitchen is inside.",
@@ -123,7 +123,7 @@ export const TUTORIAL_STEPS: readonly TutorialStep[] = [
   {
     id: "sell",
     area: "city",
-    stand: { x: 467, y: 410 },
+    stand: { x: 589, y: 448 },
     go: "Follow Ray across the west bridge to Town Square.",
     pages: [
       "Town Square. Three folks here buy what you grow. Gus takes grain, Iris takes vegetables and eggs, Hank takes animals.",
@@ -134,7 +134,7 @@ export const TUTORIAL_STEPS: readonly TutorialStep[] = [
   {
     id: "market",
     area: "city",
-    stand: { x: 498, y: 372 },
+    stand: { x: 556, y: 409 },
     go: "Follow Ray to the Market.",
     pages: [
       "See the big shop? That's the Market. It isn't yours yet. It costs 100,000 Gold.",
@@ -145,7 +145,7 @@ export const TUTORIAL_STEPS: readonly TutorialStep[] = [
   {
     id: "done",
     area: "city",
-    stand: { x: 498, y: 372 },
+    stand: { x: 556, y: 409 },
     go: "Walk over to Ray.",
     pages: [
       "That's the whole loop. Dig, plant, water, pick, sell. Then save for the Market.",
@@ -165,9 +165,9 @@ const NEIGHBOURS: Readonly<Record<string, readonly TutorialArea[]>> = {
 
 /** Where Ray waits inside a map, in front of the gate that leads to the next one. Each is open ground. */
 export const TUTORIAL_GATE_POINTS: Readonly<Record<string, Readonly<Record<string, Point>>>> = {
-  homestead: { empire: { x: 984, y: 480 }, city: { x: 40, y: 464 } },
+  homestead: { empire: { x: 992, y: 540 }, city: { x: 40, y: 604 } },
   empire: { homestead: { x: 40, y: 240 } },
-  city: { homestead: { x: 928, y: 456 } },
+  city: { homestead: { x: 1048, y: 392 } },
 };
 
 /** The first map to head for on the way from `from` to `to`, or null when they do not join up. */

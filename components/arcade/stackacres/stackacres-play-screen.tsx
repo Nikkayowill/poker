@@ -216,12 +216,6 @@ function StackAcresSettingsPanel({
   );
 }
 
-const CAST_ARTISTS =
-  "Benjamin K. Smith (BenCreating), bluecarrot16, Durrani, Eliza Wyatt (ElizaWy), Evert, Inboxninja, " +
-  "JaidynReiman, Joe White, Johannes Sjölund (wulax), Manuel Riecke (MrBeast), Marcel van de Steeg (MadMarcel), " +
-  "Matthew Krohn (makrohn), Michael Whitlock (bigbeargames), MuffinElZangano, Napsio (Vitruvian Studio), " +
-  "Nila122, Pierre Vigier (pvigier), Stephen Challener (Redshrike), TheraHedwig and Tuomo Untinen (reemax)";
-
 const LAND_ARTISTS =
   "Lanea Zimmerman (Sharm), Daniel Eddeland, Casper Nilsson, Johann Charlot, Skyler Robert Colladay, " +
   "Stephen Challener (Redshrike), Charles Sanchez (CharlesGabriel), Manuel Riecke (MrBeast) and " +
@@ -259,11 +253,15 @@ function StackAcresCreditsPanel({ onClose }: { onClose: () => void }) {
           <p>Made for StackChips. The logo, menus and icons are drawn for the farm in its own pixel art.</p>
           <h3>The people</h3>
           <p>
-            Built from the Universal LPC Spritesheet Character Generator, art from the Liberated Pixel Cup on
-            OpenGameArt. Drawn by {CAST_ARTISTS}. CC0, OGA-BY 3.0, CC-BY 3.0 and CC-BY 4.0.
+            Characters and their animations by LimeZu, from the Modern Interiors and Modern Farm character
+            generators.
           </p>
           <h3>The land</h3>
-          <p>Ground, water, paths and props use Liberated Pixel Cup art by {LAND_ARTISTS}. CC-BY-SA 3.0 and GPL 3.0.</p>
+          <p>
+            The Homestead, the City, the Far Field and every room are LimeZu art: Modern Farm, Modern Exteriors and
+            Modern Interiors. The Deep Woods still uses Liberated Pixel Cup art by {LAND_ARTISTS}. CC-BY-SA 3.0 and GPL
+            3.0.
+          </p>
           <h3>Lettering</h3>
           <p>Pixelify Sans by Stefie Justprince and Baloo 2 by Ek Type, both under the SIL Open Font License.</p>
           <p>

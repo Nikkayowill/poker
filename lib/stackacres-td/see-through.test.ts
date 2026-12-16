@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { CHARACTER_CELL } from "./character-frame";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
@@ -51,16 +52,16 @@ describe("nearBody", () => {
 
 describe("the body points", () => {
   it("stay inside the farmer's drawn frames", () => {
-    // The standing frames cover x 15..33 and y 14..46 of a 48px frame whose feet are at row 44.
+    // The LimeZu body is 16 x 32, standing in the middle of the frame with its feet CHARACTER_FEET_Y down.
     const sheet = JSON.parse(readFileSync(join(process.cwd(), "public/stackacres-td/characters/farmer.json"), "utf8")) as {
       frames: Record<string, { frame: { w: number; h: number } }>;
     };
-    expect(sheet.frames["1"].frame).toMatchObject({ w: 48, h: 48 });
+    expect(sheet.frames["1"].frame).toMatchObject({ w: CHARACTER_CELL, h: CHARACTER_CELL });
     for (const point of BODY_POINTS) {
-      expect(24 + point.x).toBeGreaterThanOrEqual(15);
-      expect(24 + point.x).toBeLessThan(33);
-      expect(44 + point.y).toBeGreaterThanOrEqual(14);
-      expect(44 + point.y).toBeLessThan(46);
+      expect(point.x).toBeGreaterThanOrEqual(-8);
+      expect(point.x).toBeLessThan(8);
+      expect(point.y).toBeGreaterThanOrEqual(-32);
+      expect(point.y).toBeLessThan(0);
     }
   });
 });

@@ -178,7 +178,7 @@ export type Action =
   | { action: "remove-path"; tx: number; ty: number }
   // Sheep and cattle stand where the player sets them (./herd.ts), by Homestead
   // map square. Neither spends or refunds anything.
-  | { action: "place-animal"; unitId: string; tx: number; ty: number }
+  | { action: "place-animal"; unitId: string; tx: number; ty: number; area?: "homestead" | "empire" }
   | { action: "pick-up-animal"; unitId: string }
   // The guard dog (./guard-dog.ts), by Homestead map square. Buying spends
   // Gold; moving one you own is free.

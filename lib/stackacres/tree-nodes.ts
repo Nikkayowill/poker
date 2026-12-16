@@ -1,13 +1,6 @@
 import homesteadArea from "@/public/stackacres-td/areas/homestead/area.json";
 
 /** Every natural Homestead tree is a profile-owned wood node. */
-const LEGACY_TREE_IDS = new Map<string, string>([
-  ["360:168:p30_0", "homestead-2"],
-  ["566:170:p31_0", "homestead-3"],
-  ["268:196:p29_0", "homestead-1"],
-  ["740:236:p32_0", "homestead-4"],
-]);
-
 type TreeProp = { x: number; y: number; frame: string; h: number; sway?: unknown; tag?: string };
 
 const treeProps = (homesteadArea.props as TreeProp[]).filter((prop) => prop.sway !== undefined && prop.h >= 30);
@@ -20,12 +13,12 @@ function propKey(prop: Pick<TreeProp, "x" | "y" | "frame">): string {
 // place in area.json. Adding or reordering props must not rename anyone's trees.
 function idForProp(prop: TreeProp): string {
   if (prop.tag?.startsWith("tree:")) return prop.tag.slice("tree:".length);
-  return LEGACY_TREE_IDS.get(propKey(prop)) ?? `homestead-tree-${prop.x}-${prop.y}`;
+  return `homestead-tree-${prop.x}-${prop.y}`;
 }
 
 const TREE_ID_BY_KEY = new Map(treeProps.map((prop) => [propKey(prop), idForProp(prop)]));
 
-/** Every natural tree on the Homestead, including the original four ids. */
+/** Every natural tree on the current Homestead map. */
 export const WOOD_NODE_IDS: readonly string[] = [...TREE_ID_BY_KEY.values()];
 
 export type WoodNodeId = string;

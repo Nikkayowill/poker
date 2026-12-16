@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 /**
- * The City's crossings (art/stackacres-td/areas/rig/city.py): the Homestead's west bridge and the City's road back,
+ * The City's connections (art/stackacres-td/limezu/city.py): the Homestead road and the City's road back,
  * and the grocery's front door and the shop door back out. Nothing in the scene's types says an exit's `to` names a
  * real area or that its spawn lands where the farmer can stand, so these pin both.
  */
@@ -63,7 +63,7 @@ describe("the Homestead's west bridge", () => {
 });
 
 describe("the grocery's front door", () => {
-  it("leads in from the City's square and back out onto it", () => {
+  it("leads in from the City's plaza and back out onto it", () => {
     onlyExit(city, "grocery");
     onlyExit(grocery, "city");
   });
@@ -92,9 +92,9 @@ describe("the City's townsfolk", () => {
   });
 });
 
-describe("the City's river", () => {
-  it("is not walkable south of the bridge, where the quay meets the water", () => {
-    // Open water: the quay's edge, and the middle of the river a little further out.
-    for (const [x, y] of [[746, 568], [746, 590], [770, 600], [780, 560], [760, 520]]) expect(isWalkable(city, x, y), `${x},${y}`).toBe(false);
+describe("the City's harbour basin", () => {
+  it("is not walkable in the basin beyond the pier", () => {
+    // Open water: the basin's edge and the water farther out.
+    for (const [x, y] of [[720, 920], [760, 950], [840, 920], [900, 960], [1000, 930]]) expect(isWalkable(city, x, y), `${x},${y}`).toBe(false);
   });
 });

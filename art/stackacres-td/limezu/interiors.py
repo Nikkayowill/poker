@@ -1,0 +1,705 @@
+"""Build the StackAcres interiors (farmhouse, barn, workshop, lounge) from LimeZu Modern Interiors and Modern Farm.
+
+Reads the extracted packs from the first argument (mint/ and mfarm/). Writes each room's ground, props and
+area files under <out root>/<room>/, where <out root> is the second argument (the repo's
+public/stackacres-td/areas, or a scratch folder for previews). Run:
+
+    python3 -I art/stackacres-td/limezu/interiors.py <packs dir> <out root> [room ...]
+
+Rooms are built the way the pack builds them: a floor laid in each room, back walls two tiles tall with a cap
+along the top, side walls as a thin cap with a 3D slant beside the back wall, and a thin cap along the front.
+Rooms join through doorways. Furniture comes from the pack's numbered singles."""
+import glob, hashlib, json, os, re, sys
+import numpy as np
+from PIL import Image
+
+BASE, OUTROOT = sys.argv[1], sys.argv[2]
+REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", ".."))
+ONLY = set(sys.argv[3:])
+MINT = f"{BASE}/mint/1_Interiors/16x16"
+RB = f"{MINT}/Room_Builder_subfiles"
+TS = f"{MINT}/Theme_Sorter_Singles"
+SF = f"{BASE}/mfarm/16x16/Single_Files_16x16"
+ME = f"{BASE}/mext/Modern_Exteriors_16x16/ME_Theme_Sorter_16x16"
+T = 16
+
+_c = {}
+def img(p):
+    if p not in _c: _c[p] = Image.open(p).convert("RGBA")
+    return _c[p]
+THEMES = {"kitchen": "12_Kitchen_Singles", "living": "2_Living_Room_Singles", "bedroom": "4_Bedroom_Singles",
+          "basement": "14_Basement_Singles", "music": "6_Music_and_Sport", "bath": "3_Bathroom_Singles",
+          "grocery": "16_Grocery_Store_Singles", "fishing": "9_Fishing_Singles", "generic": "1_Generic_Singles",
+          "classroom": "5_Classroom_and_Library_Singles", "art": "7_Art_Singles", "clothing": "21_Clothing_Store_Singles"}
+def single(theme, n):
+    """a numbered single from a theme folder of the Modern Interiors pack"""
+    hits = glob.glob(f"{TS}/{THEMES[theme]}/*_{n}.png")
+    if not hits: raise FileNotFoundError(f"{theme} {n}")
+    return img(hits[0])
+def farm(n):
+    for d in ("Props_and_Buildings_16x16", "Fences_16x16", "Fruit_Trees_16x16"):
+        for suf in ("_16x16.png", ".png"):
+            f = f"{SF}/{d}/{n}{suf}"
+            if os.path.exists(f): return img(f)
+    raise FileNotFoundError(n)
+def ext(theme, name): return img(f"{ME}/{theme}/ME_Singles_{name}.png")
+
+# ---- named objects cut from the Modern Interiors theme sheets: (sheet, (x0, y0, x1, y1)) in sheet pixels.
+# Chosen from numbered contact sheets of every theme; rectangles are the objects' own pixel bounds.
+OBJ = {
+    "arm_red": ("14_Basement_16x16", (75, 564, 94, 591)),
+    "arm_red2": ("14_Basement_16x16", (102, 563, 122, 587)),
+    "arm_red3": ("14_Basement_16x16", (34, 628, 53, 655)),
+    "arm_yellow": ("14_Basement_16x16", (43, 564, 62, 591)),
+    "arm_yellow2": ("14_Basement_16x16", (66, 628, 85, 655)),
+    "bench_a": ("1_Generic_16x16", (1, 254, 31, 272)),
+    "bench_b": ("1_Generic_16x16", (33, 254, 63, 272)),
+    "board": ("12_Kitchen_16x16", (176, 565, 192, 574)),
+    "bookcase_a": ("2_LivingRoom_16x16", (160, 390, 192, 424)),
+    "bookcase_b": ("2_LivingRoom_16x16", (192, 390, 224, 424)),
+    "bookcase_c": ("2_LivingRoom_16x16", (224, 390, 256, 424)),
+    "bookpile_a": ("5_Classroom_and_library_16x16", (194, 246, 222, 269)),
+    "bookpile_b": ("5_Classroom_and_library_16x16", (192, 304, 208, 318)),
+    "bookpile_c": ("5_Classroom_and_library_16x16", (211, 304, 221, 319)),
+    "books_a": ("5_Classroom_and_library_16x16", (0, 210, 48, 250)),
+    "books_b": ("5_Classroom_and_library_16x16", (67, 210, 94, 250)),
+    "books_c": ("5_Classroom_and_library_16x16", (130, 219, 157, 250)),
+    "books_d": ("5_Classroom_and_library_16x16", (0, 306, 48, 346)),
+    "books_e": ("5_Classroom_and_library_16x16", (67, 306, 94, 346)),
+    "booth_l": ("14_Basement_16x16", (57, 70, 79, 128)),
+    "booth_l2": ("14_Basement_16x16", (57, 134, 79, 192)),
+    "booth_r": ("14_Basement_16x16", (81, 70, 103, 128)),
+    "booth_r2": ("14_Basement_16x16", (81, 134, 103, 192)),
+    "bottle_shelf": ("7_Art_16x16", (144, 11, 256, 61)),
+    "bottles": ("12_Kitchen_16x16", (243, 210, 252, 223)),
+    "bottles_a": ("2_LivingRoom_16x16", (160, 438, 192, 472)),
+    "bottles_b": ("2_LivingRoom_16x16", (192, 438, 224, 472)),
+    "bottles_c": ("2_LivingRoom_16x16", (224, 438, 256, 472)),
+    "bread_a": ("12_Kitchen_16x16", (3, 738, 13, 750)),
+    "bread_b": ("12_Kitchen_16x16", (18, 736, 32, 750)),
+    "bread_c": ("12_Kitchen_16x16", (34, 738, 46, 751)),
+    "bread_d": ("12_Kitchen_16x16", (224, 737, 239, 751)),
+    "bread_e": ("12_Kitchen_16x16", (240, 737, 255, 752)),
+    "bread_f": ("12_Kitchen_16x16", (1, 752, 15, 767)),
+    "cabinet_small": ("2_LivingRoom_16x16", (0, 245, 16, 265)),
+    "cake": ("12_Kitchen_16x16", (162, 771, 174, 784)),
+    "card_table": ("14_Basement_16x16", (72, 409, 120, 447)),
+    "chair_a": ("1_Generic_16x16", (65, 801, 79, 815)),
+    "chair_b": ("1_Generic_16x16", (146, 801, 159, 822)),
+    "chair_c": ("1_Generic_16x16", (145, 833, 158, 854)),
+    "chalkboard": ("5_Classroom_and_library_16x16", (210, 87, 238, 110)),
+    "clock": ("2_LivingRoom_16x16", (224, 243, 240, 280)),
+    "corkboard": ("5_Classroom_and_library_16x16", (3, 96, 29, 109)),
+    "counter_long_a": ("12_Kitchen_16x16", (145, 274, 175, 288)),
+    "counter_long_b": ("12_Kitchen_16x16", (193, 274, 239, 288)),
+    "cupboard_a": ("2_LivingRoom_16x16", (114, 68, 141, 107)),
+    "cupboard_b": ("2_LivingRoom_16x16", (179, 73, 206, 105)),
+    "cupboard_c": ("2_LivingRoom_16x16", (211, 73, 238, 105)),
+    "curtain_brown": ("1_Generic_16x16", (182, 727, 217, 755)),
+    "curtain_grey": ("1_Generic_16x16", (134, 727, 169, 755)),
+    "curtain_red": ("1_Generic_16x16", (87, 727, 122, 755)),
+    "cushion_a": ("2_LivingRoom_16x16", (201, 482, 214, 495)),
+    "cushion_b": ("2_LivingRoom_16x16", (233, 482, 246, 495)),
+    "desk_lamp": ("2_LivingRoom_16x16", (192, 122, 224, 144)),
+    "donuts": ("12_Kitchen_16x16", (64, 621, 96, 638)),
+    "door_a": ("1_Generic_16x16", (1, 651, 15, 672)),
+    "door_b": ("1_Generic_16x16", (17, 651, 31, 672)),
+    "door_c": ("1_Generic_16x16", (33, 651, 47, 672)),
+    "drawers_a": ("1_Generic_16x16", (212, 948, 221, 957)),
+    "drawers_b": ("1_Generic_16x16", (113, 1016, 128, 1034)),
+    "drawers_c": ("1_Generic_16x16", (129, 1016, 144, 1034)),
+    "drawers_d": ("1_Generic_16x16", (145, 1016, 160, 1034)),
+    "dresser_a": ("2_LivingRoom_16x16", (19, 245, 46, 268)),
+    "dresser_b": ("2_LivingRoom_16x16", (52, 245, 77, 266)),
+    "dresser_bed_a": ("4_Bedroom_16x16", (1, 504, 30, 528)),
+    "dresser_bed_b": ("4_Bedroom_16x16", (1, 536, 30, 560)),
+    "dresser_bed_c": ("4_Bedroom_16x16", (1, 568, 30, 592)),
+    "dresser_c": ("2_LivingRoom_16x16", (80, 245, 112, 266)),
+    "easel": ("7_Art_16x16", (33, 78, 63, 104)),
+    "fireplace": ("2_LivingRoom_16x16", (64, 384, 96, 424)),
+    "fish_painting_a": ("9_Fishing_16x16", (65, 119, 95, 135)),
+    "fish_painting_b": ("9_Fishing_16x16", (38, 407, 58, 423)),
+    "fish_painting_c": ("9_Fishing_16x16", (70, 407, 90, 423)),
+    "floorlamp_a": ("2_LivingRoom_16x16", (176, 183, 191, 208)),
+    "floorlamp_b": ("2_LivingRoom_16x16", (193, 200, 206, 233)),
+    "fridge_white": ("12_Kitchen_16x16", (208, 602, 221, 640)),
+    "fruit_a": ("2_LivingRoom_16x16", (1, 152, 16, 169)),
+    "fruit_b": ("2_LivingRoom_16x16", (17, 151, 31, 169)),
+    "fruit_c": ("2_LivingRoom_16x16", (33, 151, 47, 169)),
+    "glasses_a": ("12_Kitchen_16x16", (195, 217, 206, 235)),
+    "glasses_b": ("12_Kitchen_16x16", (209, 217, 224, 235)),
+    "glasses_c": ("12_Kitchen_16x16", (225, 218, 240, 231)),
+    "glasses_d": ("12_Kitchen_16x16", (242, 227, 255, 240)),
+    "globe": ("2_LivingRoom_16x16", (193, 353, 206, 374)),
+    "globe_b": ("5_Classroom_and_library_16x16", (209, 17, 222, 38)),
+    "hook_a": ("1_Generic_16x16", (0, 779, 15, 793)),
+    "hook_b": ("1_Generic_16x16", (16, 779, 31, 784)),
+    "hook_c": ("1_Generic_16x16", (32, 779, 47, 793)),
+    "hook_d": ("1_Generic_16x16", (48, 779, 63, 792)),
+    "hook_row": ("1_Generic_16x16", (0, 811, 64, 827)),
+    "island_a": ("12_Kitchen_16x16", (105, 320, 135, 346)),
+    "island_b": ("12_Kitchen_16x16", (105, 352, 135, 378)),
+    "jar_a": ("7_Art_16x16", (1, 44, 16, 60)),
+    "jar_b": ("7_Art_16x16", (17, 44, 32, 60)),
+    "jars": ("12_Kitchen_16x16", (0, 70, 256, 127)),
+    "kettle": ("12_Kitchen_16x16", (6, 315, 17, 322)),
+    "lamp_hang_a": ("14_Basement_16x16", (243, 37, 252, 54)),
+    "lamp_hang_b": ("14_Basement_16x16", (243, 69, 252, 86)),
+    "lamp_hang_c": ("14_Basement_16x16", (243, 101, 252, 118)),
+    "lockers_a": ("14_Basement_16x16", (117, 321, 139, 352)),
+    "lockers_b": ("14_Basement_16x16", (213, 337, 235, 368)),
+    "lockers_c": ("14_Basement_16x16", (165, 369, 187, 400)),
+    "map": ("2_LivingRoom_16x16", (160, 361, 192, 380)),
+    "mat_blue": ("1_Generic_16x16", (180, 201, 204, 219)),
+    "mat_green": ("1_Generic_16x16", (180, 169, 204, 187)),
+    "mat_red": ("1_Generic_16x16", (148, 169, 172, 187)),
+    "mirror_small": ("1_Generic_16x16", (178, 476, 190, 492)),
+    "mirror_stand": ("2_LivingRoom_16x16", (134, 360, 154, 392)),
+    "mirror_wall": ("1_Generic_16x16", (146, 472, 174, 493)),
+    "mixer": ("12_Kitchen_16x16", (240, 382, 255, 397)),
+    "net": ("9_Fishing_16x16", (144, 78, 160, 101)),
+    "night_a": ("4_Bedroom_16x16", (0, 1150, 15, 1168)),
+    "night_b": ("4_Bedroom_16x16", (16, 1150, 31, 1168)),
+    "night_c": ("4_Bedroom_16x16", (32, 1150, 47, 1168)),
+    "paint_a": ("2_LivingRoom_16x16", (2, 426, 15, 441)),
+    "paint_b": ("2_LivingRoom_16x16", (18, 426, 31, 441)),
+    "paint_c": ("2_LivingRoom_16x16", (34, 426, 47, 441)),
+    "paint_d": ("2_LivingRoom_16x16", (2, 458, 15, 473)),
+    "paint_e": ("2_LivingRoom_16x16", (2, 490, 15, 505)),
+    "paint_f": ("2_LivingRoom_16x16", (2, 522, 15, 537)),
+    "paint_green": ("1_Generic_16x16", (5, 218, 26, 231)),
+    "paint_sea": ("1_Generic_16x16", (66, 219, 94, 232)),
+    "paint_sunset": ("1_Generic_16x16", (34, 219, 62, 232)),
+    "painting_a": ("7_Art_16x16", (162, 74, 175, 89)),
+    "painting_b": ("7_Art_16x16", (178, 74, 191, 89)),
+    "painting_c": ("7_Art_16x16", (194, 74, 207, 89)),
+    "painting_d": ("7_Art_16x16", (210, 74, 223, 89)),
+    "painting_e": ("7_Art_16x16", (226, 74, 239, 89)),
+    "painting_f": ("7_Art_16x16", (242, 74, 255, 89)),
+    "pendant_a": ("1_Generic_16x16", (212, 1127, 221, 1144)),
+    "pendant_b": ("1_Generic_16x16", (212, 1159, 221, 1176)),
+    "phone": ("1_Generic_16x16", (167, 633, 183, 646)),
+    "pie_a": ("12_Kitchen_16x16", (162, 739, 174, 751)),
+    "pie_b": ("12_Kitchen_16x16", (178, 738, 190, 752)),
+    "plant_a": ("1_Generic_16x16", (215, 457, 233, 488)),
+    "plant_b": ("1_Generic_16x16", (240, 457, 256, 488)),
+    "plant_c": ("1_Generic_16x16", (113, 908, 127, 937)),
+    "plant_d": ("1_Generic_16x16", (133, 905, 155, 935)),
+    "plant_e": ("1_Generic_16x16", (97, 914, 111, 937)),
+    "plant_f": ("1_Generic_16x16", (224, 1011, 239, 1030)),
+    "plant_g": ("1_Generic_16x16", (240, 1021, 256, 1046)),
+    "plant_h": ("2_LivingRoom_16x16", (193, 322, 207, 345)),
+    "plant_i": ("2_LivingRoom_16x16", (213, 345, 235, 375)),
+    "plant_j": ("2_LivingRoom_16x16", (241, 348, 255, 377)),
+    "plant_palm": ("1_Generic_16x16", (212, 408, 235, 439)),
+    "plates_a": ("12_Kitchen_16x16", (34, 626, 46, 636)),
+    "plates_b": ("12_Kitchen_16x16", (50, 626, 62, 636)),
+    "pool_small": ("14_Basement_16x16", (55, 336, 89, 368)),
+    "pot_a": ("12_Kitchen_16x16", (19, 326, 30, 333)),
+    "pot_b": ("12_Kitchen_16x16", (35, 326, 46, 333)),
+    "rack_pans": ("12_Kitchen_16x16", (0, 279, 32, 293)),
+    "rack_utensils": ("12_Kitchen_16x16", (32, 266, 48, 276)),
+    "rod_a": ("9_Fishing_16x16", (116, 25, 135, 57)),
+    "rod_rack": ("9_Fishing_16x16", (208, 24, 240, 45)),
+    "round_a": ("14_Basement_16x16", (20, 8, 44, 32)),
+    "round_b": ("14_Basement_16x16", (20, 56, 44, 80)),
+    "round_c": ("14_Basement_16x16", (20, 104, 44, 128)),
+    "rug_beige": ("1_Generic_16x16", (0, 738, 48, 766)),
+    "rug_blue": ("1_Generic_16x16", (212, 82, 252, 142)),
+    "rug_bluegold": ("1_Generic_16x16", (146, 116, 206, 156)),
+    "rug_green": ("1_Generic_16x16", (147, 499, 173, 527)),
+    "rug_greenborder": ("1_Generic_16x16", (3, 706, 46, 734)),
+    "rug_ornate": ("1_Generic_16x16", (196, 339, 252, 397)),
+    "rug_oval": ("4_Bedroom_16x16", (55, 107, 107, 152)),
+    "rug_red": ("1_Generic_16x16", (146, 68, 206, 108)),
+    "rug_redtall": ("1_Generic_16x16", (212, 146, 252, 206)),
+    "rug_round_grey": ("4_Bedroom_16x16", (209, 1106, 239, 1134)),
+    "rug_round_orange": ("4_Bedroom_16x16", (161, 1106, 191, 1134)),
+    "sidetable_lamp": ("2_LivingRoom_16x16", (52, 181, 77, 202)),
+    "sidetable_lamp2": ("2_LivingRoom_16x16", (80, 180, 128, 202)),
+    "sofa_grey": ("2_LivingRoom_16x16", (16, 452, 64, 480)),
+    "sofa_side_l": ("2_LivingRoom_16x16", (57, 518, 79, 576)),
+    "sofa_side_l2": ("2_LivingRoom_16x16", (121, 518, 143, 576)),
+    "sofa_side_r": ("2_LivingRoom_16x16", (81, 518, 103, 576)),
+    "sofa_side_r2": ("2_LivingRoom_16x16", (145, 518, 167, 576)),
+    "sofa_tan": ("2_LivingRoom_16x16", (112, 452, 160, 480)),
+    "sofa_white": ("2_LivingRoom_16x16", (64, 452, 112, 480)),
+    "spices": ("12_Kitchen_16x16", (0, 22, 256, 64)),
+    "stool_a": ("1_Generic_16x16", (1, 284, 14, 297)),
+    "stool_b": ("1_Generic_16x16", (17, 284, 30, 297)),
+    "stool_wood_a": ("14_Basement_16x16", (184, 442, 192, 459)),
+    "stool_wood_b": ("14_Basement_16x16", (200, 442, 216, 459)),
+    "stool_wood_c": ("14_Basement_16x16", (224, 442, 232, 459)),
+    "stool_wood_d": ("14_Basement_16x16", (240, 442, 248, 459)),
+    "stove_double": ("12_Kitchen_16x16", (128, 178, 160, 206)),
+    "swag_blue": ("1_Generic_16x16", (182, 775, 217, 800)),
+    "swag_brown": ("1_Generic_16x16", (86, 775, 121, 800)),
+    "swag_red": ("1_Generic_16x16", (134, 775, 169, 800)),
+    "table_b": ("1_Generic_16x16", (13, 129, 51, 166)),
+    "table_big": ("1_Generic_16x16", (13, 81, 51, 118)),
+    "table_long_a": ("12_Kitchen_16x16", (145, 338, 175, 352)),
+    "table_long_b": ("12_Kitchen_16x16", (193, 338, 239, 352)),
+    "table_low": ("1_Generic_16x16", (85, 104, 123, 125)),
+    "tablecloth_pink": ("12_Kitchen_16x16", (57, 384, 87, 422)),
+    "tablecloth_red": ("12_Kitchen_16x16", (57, 336, 87, 374)),
+    "tablelamp_a": ("2_LivingRoom_16x16", (226, 154, 238, 170)),
+    "tablelamp_b": ("2_LivingRoom_16x16", (242, 154, 254, 172)),
+    "tablelamp_c": ("2_LivingRoom_16x16", (226, 216, 238, 234)),
+    "tablelamp_d": ("2_LivingRoom_16x16", (242, 216, 254, 236)),
+    "tool_a": ("1_Generic_16x16", (2, 877, 8, 888)),
+    "tool_b": ("1_Generic_16x16", (10, 877, 16, 887)),
+    "tool_c": ("1_Generic_16x16", (17, 877, 29, 894)),
+    "tool_d": ("1_Generic_16x16", (34, 877, 40, 888)),
+    "tool_e": ("1_Generic_16x16", (42, 877, 48, 887)),
+    "tool_f": ("1_Generic_16x16", (47, 877, 61, 896)),
+    "vase_a": ("2_LivingRoom_16x16", (1, 364, 16, 380)),
+    "vase_b": ("2_LivingRoom_16x16", (17, 364, 32, 380)),
+    "vase_c": ("2_LivingRoom_16x16", (33, 364, 48, 380)),
+    "wardrobe_a": ("4_Bedroom_16x16", (0, 1576, 47, 1616)),
+    "wardrobe_b": ("4_Bedroom_16x16", (112, 1575, 159, 1616)),
+    "win_a": ("1_Generic_16x16", (99, 695, 124, 715)),
+    "win_b": ("1_Generic_16x16", (131, 695, 156, 715)),
+    "win_c": ("1_Generic_16x16", (163, 695, 188, 715)),
+    "win_d": ("1_Generic_16x16", (195, 695, 220, 715)),
+    "win_dark": ("1_Generic_16x16", (227, 759, 252, 779)),
+    "win_e": ("1_Generic_16x16", (227, 695, 252, 715)),
+    "win_panes": ("1_Generic_16x16", (83, 151, 108, 171)),
+    "win_red": ("1_Generic_16x16", (227, 727, 252, 747)),
+    "win_small": ("1_Generic_16x16", (116, 137, 141, 152)),
+}
+def obj(name):
+    sheet, box = OBJ[name]
+    return img(f"{MINT}/Theme_Sorter/{sheet}.png").crop(box)
+
+# ---- the room kit
+FLOORS = img(f"{RB}/Room_Builder_Floors_16x16.png")
+W3D = img(f"{RB}/Room_Builder_3d_walls_16x16.png")
+def floor_tile(gx, gy):
+    """a 32 x 32 floor patch from the floors sheet, tiled across a room"""
+    return FLOORS.crop((gx, gy, gx + 32, gy + 32))
+def wall_kit(gx, gy):
+    """the pieces of one 3D wall style: a group of 8 x 7 tiles on the 3D walls sheet"""
+    def p(cx, cy): return W3D.crop((gx + cx * T, gy + cy * T, gx + cx * T + T, gy + cy * T + T))
+    return {"back_top": p(3, 2), "back_bottom": p(3, 3), "front": p(3, 5),
+            "left": [p(1, 1), p(1, 2), p(1, 3), p(1, 4), p(1, 5)], "right": [p(6, 1), p(6, 2), p(6, 3), p(6, 4), p(6, 5)]}
+VOID = (36, 32, 44, 255)
+
+class Building:
+    """rooms on a tile grid: each room is a box (x0, y0, x1, y1) whose top two rows are its back wall"""
+    def __init__(self, name, w, h):
+        self.name, self.W, self.H = name, w, h
+        self.canvas = Image.new("RGBA", (w * T, h * T), VOID)
+        self.walk = np.zeros((h, w), bool)
+        self.objs, self.tags, self.lights = [], [], []
+        self.rooms = []
+    def room(self, box, floor, kit):
+        self.rooms.append((box, floor, kit))
+    def door(self, tiles):
+        self.doors = getattr(self, "doors", set()) | set(tiles)
+    def build(self):
+        doors = getattr(self, "doors", set())
+        for (x0, y0, x1, y1), floor, kit in self.rooms:
+            for ty in range(y0 + 2, y1):
+                for tx in range(x0, x1 + 1):
+                    self.canvas.alpha_composite(floor.crop(((tx % 2) * T, (ty % 2) * T, (tx % 2) * T + T, (ty % 2) * T + T)), (tx * T, ty * T))
+                    self.walk[ty, tx] = True
+        for (x0, y0, x1, y1), floor, kit in self.rooms:
+            for tx in range(x0 + 1, x1):                                  # back wall, two tiles tall
+                if (tx, y0 + 1) in doors:
+                    for ty in (y0, y0 + 1):
+                        self.canvas.alpha_composite(floor.crop(((tx % 2) * T, (ty % 2) * T, (tx % 2) * T + T, (ty % 2) * T + T)), (tx * T, ty * T)); self.walk[ty, tx] = True
+                    continue
+                self.canvas.alpha_composite(kit["back_top"], (tx * T, y0 * T)); self.canvas.alpha_composite(kit["back_bottom"], (tx * T, (y0 + 1) * T))
+            for tx in range(x0 + 1, x1):                                  # front cap
+                if (tx, y1) in doors:
+                    self.canvas.alpha_composite(floor.crop(((tx % 2) * T, (y1 % 2) * T, (tx % 2) * T + T, (y1 % 2) * T + T)), (tx * T, y1 * T)); self.walk[y1, tx] = True
+                    continue
+                self.canvas.alpha_composite(kit["front"], (tx * T, y1 * T))
+            for side, tx in (("left", x0), ("right", x1)):                # side walls with the slant beside the back wall
+                for i, ty in enumerate(range(y0, y1 + 1)):
+                    if (tx, ty) in doors:
+                        self.canvas.alpha_composite(floor.crop(((tx % 2) * T, (ty % 2) * T, (tx % 2) * T + T, (ty % 2) * T + T)), (tx * T, ty * T)); self.walk[ty, tx] = True
+                        continue
+                    self.walk[ty, tx] = False
+                    self.canvas.alpha_composite(kit[side][min(i, 4)], (tx * T, ty * T))
+                    if ty == y1: self.canvas.alpha_composite(kit["front"], (tx * T, ty * T))
+    def decal(self, sprite, tx, ty_foot):
+        """a rug or mat, painted onto the floor so everything stands on it"""
+        bb = sprite.getbbox(); im = sprite.crop(bb) if bb else sprite
+        self.canvas.alpha_composite(im, (int(tx * T), int((ty_foot + 1) * T) - im.height))
+    # furniture: a sprite stood on its foot line, footprint the bottom rows
+    def put(self, sprite, tx, ty_foot, tag=None, rows=1, block=True, cols=None, flip=False, wall=False, z=0, lift=0):
+        """sprite with its left edge on tile column tx and its bottom on the bottom of row ty_foot"""
+        im = sprite.transpose(Image.FLIP_LEFT_RIGHT) if flip else sprite
+        bb = im.getbbox()
+        if bb: im = im.crop((bb[0], 0, bb[2], bb[3]))
+        lx, by = int(round(tx * T)), int(round((ty_foot + 1) * T)) - lift
+        rec = {"im": im, "lx": lx, "ty": by - im.height, "base": by - (0 if not wall else 0), "tag": tag, "block": block}
+        if block:
+            c0, c1 = lx // T, (lx + im.width - 1) // T
+            rec["blocks"] = [(c, r) for r in range(int(ty_foot) - rows + 1, int(ty_foot) + 1) for c in range(c0, c1 + 1)]
+        else: rec["blocks"] = []
+        if wall: rec["base"] = (int(ty_foot) + 1) * T - 1
+        rec["base"] += z
+        self.objs.append(rec); return rec
+
+def export(b, exits, spawn, lights, zones=()):
+    out = f"{OUTROOT}/{b.name}"; os.makedirs(out, exist_ok=True)
+    b.canvas.resize((b.W * T * 2, b.H * T * 2), Image.NEAREST).save(f"{out}/ground-0.png", optimize=True)
+    frames, uniq = {}, []
+    def frame_of(im):
+        key = hashlib.md5(im.size[0].to_bytes(2, "big") + im.tobytes()).hexdigest()
+        if key not in frames: frames[key] = f"i{len(frames)}_0"; uniq.append((frames[key], im))
+        return frames[key]
+    for rec in b.objs: rec["frame"] = frame_of(rec["im"])
+    SHEET_W, PAD = 1024, 2
+    cx, cy, rh, atlas = 0, 0, 0, {}
+    for name, im in sorted(uniq, key=lambda u: -u[1].height):
+        w, h = im.size
+        if cx + w + PAD > SHEET_W: cx, cy, rh = 0, cy + rh + PAD, 0
+        atlas[name] = (cx, cy, w, h); cx += w + PAD; rh = max(rh, h)
+    sheet = Image.new("RGBA", (SHEET_W, max(1, cy + rh)), (0, 0, 0, 0))
+    for name, im in uniq: sheet.paste(im, atlas[name][:2])
+    sheet.save(f"{out}/props.png", optimize=True)
+    json.dump({"frames": {n: {"frame": {"x": x, "y": y, "w": w, "h": h}, "rotated": False, "trimmed": False,
+                               "spriteSourceSize": {"x": 0, "y": 0, "w": w, "h": h}, "sourceSize": {"w": w, "h": h}}
+                        for n, (x, y, w, h) in atlas.items()},
+               "meta": {"image": "props.png", "size": {"w": SHEET_W, "h": sheet.height}}}, open(f"{out}/props.json", "w"), separators=(",", ":"))
+    props, stand = [], set()
+    for rec in sorted(b.objs, key=lambda r: r["base"]):
+        w, h = rec["im"].size
+        blocks = sorted({(c, r) for c, r in rec["blocks"] if 0 <= c < b.W and 0 <= r < b.H})
+        stand |= set(blocks)
+        p = {"frame": rec["frame"], "frames": [rec["frame"]], "x": rec["lx"] + w // 2, "y": rec["base"], "ax": w // 2,
+             "ay": max(0, min(h, rec["base"] - rec["ty"])), "w": w, "h": h, "scale": 1, "blocks": [list(c) for c in blocks]}
+        if rec["tag"]: p["tag"] = rec["tag"]
+        props.append(p)
+    blocked = [[x, y] for y in range(b.H) for x in range(b.W) if not b.walk[y, x]]
+    area = {"name": b.name, "width": b.W, "height": b.H, "tile": T, "frames": 1, "spawn": spawn, "npcs": [], "indoor": True,
+            "zones": list(zones), "exits": exits, "lights": lights, "emitters": [], "ambient": {"meadow": [], "pond": [], "canopies": []},
+            "water": None, "props": props, "blocked": blocked}
+    json.dump(area, open(f"{out}/area.json", "w"), separators=(",", ":"))
+    sx, sy = spawn["x"] // T, spawn["y"] // T
+    print(b.name, f"{b.W}x{b.H}", len(props), "props", len(uniq), "frames | spawn open", bool(b.walk[sy, sx]) and (sx, sy) not in stand)
+    return area
+
+# ======================================================================================= the farmhouse
+def farmhouse():
+    """A farmer's home. In off the porch through a small entry hall (coats on hooks, a boot bench, a mat), up into
+    the sitting room round the fireplace; the kitchen and dining table on the left with the utility room below it,
+    the bedroom and bathroom on the right."""
+    b = Building("farmhouse", 24, 16)
+    WOOD = wall_kit(0, 0); CREAM = wall_kit(128, 336); BLUE = wall_kit(256, 0); GREEN = wall_kit(0, 112)
+    b.room((0, 0, 9, 10), floor_tile(64, 320), WOOD)        # kitchen: brown checked tiles
+    b.room((0, 10, 9, 15), floor_tile(128, 512), GREEN)     # utility room: pale tiles
+    b.room((9, 0, 17, 11), floor_tile(0, 192), WOOD)        # sitting room: oak boards
+    b.room((9, 11, 17, 15), floor_tile(192, 416), WOOD)     # entry hall: dark boards
+    b.room((17, 0, 23, 9), floor_tile(192, 416), CREAM)     # bedroom
+    b.room((17, 9, 23, 15), floor_tile(128, 544), BLUE)     # bathroom
+    b.door([(9, 5), (9, 6), (9, 7)])                        # kitchen to sitting room
+    b.door([(3, 10), (4, 10), (3, 11), (4, 11)])            # kitchen down to the utility room
+    b.door([(13, 11), (14, 11), (13, 12), (14, 12)])        # sitting room down to the entry hall
+    b.door([(17, 4), (17, 5)])                              # sitting room to bedroom
+    b.door([(17, 13), (17, 14)])                            # entry hall to bathroom
+    b.door([(12, 15), (13, 15)])                            # the front door
+    b.build()
+    k = lambda n: single("kitchen", n); bd = lambda n: single("bedroom", n); ba = lambda n: single("bath", n)
+    on = dict(block=False, lift=11, z=3)                    # standing on a counter or table top
+    wall = dict(block=False, wall=True)
+    # ---- kitchen
+    b.put(obj("win_panes"), 4, 1, **wall); b.put(obj("rack_utensils"), 2, 1, **wall); b.put(obj("rack_pans"), 6.6, 1, **wall)
+    b.put(obj("fridge_white"), 1, 2)
+    b.put(k(121), 2, 2); b.put(obj("bread_a"), 2.2, 2, **on); b.put(obj("board"), 3.2, 2, **on)
+    b.put(k(148), 4, 2, tag="farmhouse")                    # the stove: tap to cook
+    b.put(k(141), 5, 2); b.put(k(122), 6, 2); b.put(obj("kettle"), 6.3, 2, **on)
+    b.put(obj("cupboard_a"), 8, 3)                          # the pantry cupboard
+    b.decal(obj("rug_bluegold"), 2, 8)
+    b.put(obj("table_long_a"), 3, 6, rows=2)
+    b.put(obj("plates_a"), 3.4, 6, **on); b.put(obj("fruit_a"), 4.4, 6, **on); b.put(obj("vase_a"), 5.2, 5.6, block=False, lift=12, z=3)
+    for (x, y, fl) in [(2, 5, False), (2, 6, False), (6.2, 5, True), (6.2, 6, True)]: b.put(k(280), x, y, flip=fl)
+    b.put(obj("plant_c"), 8, 9); b.put(farm("Basket_Apple"), 1, 9); b.put(farm("Basket_Orange"), 2, 9)
+    # ---- utility room
+    b.put(obj("paint_sea"), 6.5, 11, **wall)
+    b.put(ba(87), 1, 12); b.put(ba(88), 2.2, 12); b.put(ba(83), 6, 12); b.put(ba(58), 7.4, 12, block=False)
+    b.put(farm("Crate_Brown_Apples"), 1, 14); b.put(farm("Box_Load"), 7, 14); b.decal(obj("mat_green"), 3, 14)
+    # ---- sitting room: the fireplace with paintings either side, the sofa and armchairs round a low table
+    b.put(obj("fireplace"), 12, 3, rows=1)
+    b.put(obj("paint_sunset"), 10.4, 1, **wall); b.put(obj("paint_green"), 14.8, 1, **wall)
+    b.put(obj("bookcase_a"), 10, 3); b.put(obj("clock"), 16, 3)
+    b.put(single("camping", 0) if False else farm("Wood_Board"), 14.5, 3, block=False) if False else None
+    b.decal(obj("rug_ornate"), 11, 9)
+    b.put(obj("sofa_tan"), 11.6, 7)
+    b.put(obj("table_low"), 11.8, 9, rows=1); b.put(obj("bookpile_a"), 12.4, 9, **on); b.put(obj("vase_b"), 13.6, 9, **on)
+    b.put(obj("arm_yellow"), 10, 8); b.put(obj("arm_yellow2"), 15.6, 8, flip=True)
+    b.put(obj("floorlamp_a"), 16, 6); b.put(obj("sidetable_lamp"), 10, 5.5) if False else b.put(obj("plant_h"), 16, 10)
+    b.put(obj("globe"), 10.2, 5)
+    # ---- entry hall: coats on hooks, a boot bench, the mat at the door
+    b.put(obj("hook_row"), 9.8, 12, **wall); b.put(obj("paint_f"), 15.6, 12, **wall)
+    b.put(obj("bench_a"), 15, 14); b.put(obj("plant_b"), 10, 14); b.decal(obj("mat_red"), 12, 14)
+    # ---- bedroom: a curtained window, the bed between two nightstands with lamps, wardrobe, dresser, mirror
+    b.put(obj("swag_brown"), 19.4, 1, **wall); b.put(obj("paint_d"), 18, 1, **wall)
+    b.put(bd(246), 19.5, 4, tag="bed", rows=2)
+    b.put(obj("night_a"), 18.3, 3); b.put(obj("tablelamp_c"), 18.4, 3, **on)
+    b.put(obj("night_b"), 21.7, 3); b.put(obj("bookpile_b"), 21.8, 3, **on)
+    b.decal(obj("rug_round_orange"), 19.2, 7)
+    b.put(obj("wardrobe_a"), 18, 7, rows=1); b.put(obj("dresser_bed_a"), 20.5, 8); b.put(obj("mirror_stand"), 22.2, 7, tag="mirror")
+    # ---- bathroom
+    b.put(obj("mirror_wall"), 18.2, 10, **wall); b.put(obj("win_small"), 21, 10, **wall)
+    b.put(single("generic", 201) if False else ba(2), 18, 11); b.put(ba(21), 22, 11)
+    b.put(ba(156), 19.6, 14, rows=2); b.decal(obj("mat_blue"), 18.2, 12); b.put(obj("plant_a"), 22, 14)
+    exits = [{"to": "homestead", "x": 12 * T, "y": 15 * T + 8, "w": 2 * T, "h": 8, "spawn": {"x": 305, "y": 363}}]
+    spawn = {"x": 13 * T, "y": 14 * T + 6}
+    lights = [{"kind": "lamp", "x": 13 * T, "y": 3 * T}, {"kind": "lamp", "x": 16 * T + 8, "y": 5 * T}, {"kind": "lamp", "x": 18 * T + 8, "y": 3 * T},
+              {"kind": "lamp", "x": 4 * T, "y": 6 * T}, {"kind": "lamp", "x": 13 * T, "y": 13 * T}]
+    return b, exits, spawn, lights
+
+def fence(b, x0, x1, y, gaps=()):
+    """a run of wooden stall rail along row y from x0 to x1, open at the gap columns"""
+    for x in range(x0, x1 + 1):
+        if x not in gaps: b.put(farm("Wooden_Fence_Type_1_Brown_Modular_1"), x, y)
+def fence_v(b, x, y0, y1):
+    for y in range(y0, y1 + 1): b.put(farm("Wooden_Fence_Type_1_Brown_4"), x, y)
+def ws(n): return ext("8_Worksite_Singles_16x16", f"Worksite_16x16_{n}")
+
+def barn():
+    """Ray's barn. Three stalls along the back wall on straw, each with a hay manger and a water trough; the hay
+    store by the door with bales, a pitchfork, sacks of feed and the wheelbarrow; tools hung on the wall; and
+    Ray's feed-and-seed counter on the right with a scale, the till, a seed display, a price board and stock."""
+    b = Building("barn", 26, 13)
+    b.room((0, 0, 25, 12), floor_tile(64, 192), wall_kit(0, 448))
+    b.door([(12, 12), (13, 12)])
+    b.build()
+    for (tx, ty) in [(x, y) for x in range(1, 13) for y in range(2, 8)]:                 # straw in the stalls
+        b.canvas.alpha_composite(floor_tile(0, 224).crop(((tx % 2) * T, (ty % 2) * T, (tx % 2) * T + T, (ty % 2) * T + T)), (tx * T, ty * T))
+    g = lambda n: single("grocery", n)
+    on = dict(block=False, lift=11, z=3); wall = dict(block=False, wall=True)
+    # three stalls: rails between them and along the front, a gate gap in each
+    for x in (4, 8): fence_v(b, x, 2, 6)
+    fence(b, 1, 12, 7, gaps={2, 3, 6, 7, 10, 11}); fence_v(b, 12, 2, 6)
+    for x0 in (1, 5, 9):
+        b.put(farm("Hay_Manger_Small_Full_1"), x0, 2); b.put(farm("Drinking_Trough_Small_Full"), x0 + 2, 2)
+        b.put(farm("Hay_Fresh_Bits_1"), x0 + 1, 5, block=False); b.put(farm("Hay_Fresh_Bits_2"), x0 + 1.5, 6, block=False)
+    for x in (2, 6, 10): b.put(farm("Manger_Hanging_Full_Small"), x, 1, **wall)
+    # the hay store and feed by the door
+    b.put(farm("Raw_Bale_Big"), 1, 10); b.put(farm("Raw_Bale_Big"), 1, 11); b.put(farm("Raw_Bale_Small"), 3, 11)
+    b.put(farm("Hay_Dry_Pile_Rake_Red"), 4, 10); b.put(farm("Sack_Jute_Load_1"), 7, 11); b.put(farm("Sack_Jute_Load_2"), 8, 11)
+    b.put(ext("17_Garden_Singles_16x16", "Garden_16x16_Big_Wood_Cart_Empty"), 9.5, 11)
+    b.put(farm("Milk_Can_1"), 6, 9); b.put(farm("Milk_Can_2"), 6.8, 9); b.put(farm("Bucket_1_Single"), 10, 9, block=False)
+    # tools on the wall over the aisle
+    for i, n in enumerate(("tool_a", "tool_b", "tool_c", "tool_d")): b.put(obj(n), 13 + i * 0.7, 1, **wall)
+    b.put(farm("Wooden_Shovel_1_Stone_Oven"), 15.4, 2, block=False); b.put(farm("Bucket_2_Single"), 14.2, 2.6, block=False)
+    # Ray's counter: a long wooden counter with the scale and till on it, seed and stock behind and beside
+    run(b, [obj("counter_long_a"), obj("counter_long_b")], 17, 6, tag=lambda i: "barn" if i == 0 else None)
+    b.put(g(305), 17.4, 6, **on); b.put(g(174), 20.2, 6, **on); b.put(obj("board"), 21.6, 6, **on)
+    b.put(obj("chalkboard"), 19, 1, **wall)                                              # the price board
+    b.put(g(398), 23.4, 6)                                                               # seed packet display
+    for x in (16.4, 18.6, 21, 23): b.put(g(403 + int(x) % 4), x, 2)                       # stacked crates of stock
+    b.put(farm("Sign_1_Market_Stand"), 15.4, 8, block=False)
+    for (x, y) in [(17, 9), (19, 9), (21, 9)]: b.put(g(357 + (x % 5)), x, y)                # produce out front
+    b.put(obj("plant_e"), 24, 10)
+    exits = [{"to": "homestead", "x": 12 * T, "y": 12 * T + 8, "w": 2 * T, "h": 8, "spawn": {"x": 672, "y": 378}}]
+    spawn = {"x": 13 * T, "y": 11 * T + 6}
+    lights = [{"kind": "lamp", "x": 20 * T, "y": 4 * T}, {"kind": "lamp", "x": 6 * T, "y": 4 * T}, {"kind": "lamp", "x": 13 * T, "y": 8 * T},
+              {"kind": "lantern", "x": 6 * T, "y": T}, {"kind": "lantern", "x": 20 * T, "y": T}]
+    return b, exits, spawn, lights
+
+def workshop():
+    """The workshop. The main bench against the back wall under a wall of tools; a paint-and-repair bench beside it;
+    a lumber store along the left wall; an unfinished chair on sawdust in the middle; drawers, a toolbox and barrels."""
+    b = Building("workshop", 18, 12)
+    b.room((0, 0, 17, 11), floor_tile(192, 416), wall_kit(0, 448))
+    b.door([(2, 11), (3, 11)])
+    b.build()
+    on = dict(block=False, lift=11, z=3); wall = dict(block=False, wall=True)
+    b.put(farm("Woodwork_Crafting_Table_Full"), 6, 3, tag="workshop", rows=2)            # the bench: tap to work
+    for i, n in enumerate(("tool_a", "tool_b", "tool_c", "tool_d", "tool_e", "tool_f")): b.put(obj(n), 6 + i * 0.6, 1, **wall)
+    b.put(farm("Tools_Woodwork_Crafting_Table"), 10.4, 1, **wall)
+    b.put(farm("DIY_Crafting_Table_Full"), 11, 3, rows=2)
+    b.put(farm("Color_Can_Full_DIY_Crafting_Table"), 14, 3, block=False); b.put(farm("Color_Can_Empty_DIY_Crafting_Table"), 14.6, 3.2, block=False)
+    b.put(obj("drawers_b"), 15.6, 2); b.put(obj("drawers_c"), 16.4, 2)
+    # lumber store along the left wall
+    b.put(farm("Wood_Board_Load"), 1, 3); b.put(farm("Wood_Board_Load"), 1, 5); b.put(farm("Trunk_Load_Vertical"), 3.2, 4, rows=2)
+    b.put(farm("Crate_Dark_Brown_Empty"), 1, 8); b.put(farm("Crate_Brown_Empty"), 2, 8); b.put(farm("Trunk_Big_1"), 3.2, 8)
+    # an unfinished chair on sawdust in the middle of the floor
+    b.put(farm("Hay_Dry_Bits_1"), 8, 7, block=False); b.put(farm("Hay_Dry_Bits_2"), 9, 7.4, block=False)
+    b.put(single("kitchen", 284), 8.4, 7); b.put(farm("Wood_Board"), 9.6, 7, block=False)
+    b.put(farm("Woodwork_Crafting_Table"), 12, 8, rows=2)                                # the cutting bench
+    b.put(farm("Handsaw_Woodwork_Crafting_Table"), 12.6, 8, **on) if False else None
+    b.put(ws("Tool_Box_1"), 15.4, 7); b.put(ext("3_City_Props_Singles_16x16", "City_Props_16x16_Brown_Barrel_1"), 16, 10)
+    b.put(ext("3_City_Props_Singles_16x16", "City_Props_16x16_Brown_Barrel_2"), 15, 10)
+    b.put(obj("plant_g"), 6, 10); b.decal(obj("mat_red"), 2, 10)
+    exits = [{"to": "homestead", "x": 2 * T, "y": 11 * T + 8, "w": 2 * T, "h": 8, "spawn": {"x": 130, "y": 567}}]
+    spawn = {"x": 3 * T, "y": 10 * T + 6}
+    lights = [{"kind": "lamp", "x": 7 * T, "y": 3 * T}, {"kind": "lamp", "x": 12 * T, "y": 3 * T}, {"kind": "lamp", "x": 10 * T, "y": 8 * T}]
+    return b, exits, spawn, lights
+
+def run(b, sprites, tx, ty, **kw):
+    """sprites stood side by side with no gaps, from tile column tx; returns the records"""
+    out, x = [], tx
+    for i, sp in enumerate(sprites):
+        bb = sp.getbbox(); w = (bb[2] - bb[0]) if bb else sp.width
+        out.append(b.put(sp, x, ty, **{k: (v(i) if callable(v) else v) for k, v in kw.items()})); x += w / T
+    return out
+
+def lounge():
+    """The Lantern Lounge. A long bar down the left of the back wall with bottle shelving behind it, glasses on the
+    counter, stools and pendant lamps; two booths along the left wall; the card table on an ornate rug in the
+    middle under a hanging lamp; a fireside nook with armchairs under the paintings; the piano on its own little
+    stage in the right-hand corner; round tables by the windows."""
+    b = Building("lounge", 26, 16)
+    b.room((0, 0, 25, 15), floor_tile(128, 160), wall_kit(256, 448))
+    b.door([(12, 15), (13, 15)])
+    b.build()
+    for (tx, ty) in [(x, y) for x in range(1, 12) for y in range(2, 7)]:                 # dark boards behind and at the bar
+        b.canvas.alpha_composite(floor_tile(192, 416).crop(((tx % 2) * T, (ty % 2) * T, (tx % 2) * T + T, (ty % 2) * T + T)), (tx * T, ty * T))
+    k = lambda n: single("kitchen", n)
+    on = dict(block=False, lift=11, z=3); wall = dict(block=False, wall=True)
+    # the bar
+    run(b, [obj("bottles_a"), obj("bottles_b"), obj("bottles_c"), obj("bottles_a")], 1, 2)            # bottle shelving on the back wall
+    b.put(obj("bottle_shelf"), 1.5, 1, **wall) if False else None
+    run(b, [obj("counter_long_a"), obj("counter_long_b"), obj("counter_long_a")], 1.5, 5, tag=lambda i: "lounge-barkeep" if i == 1 else None)
+    for i, n in enumerate(("glasses_a", "bottles", "glasses_c", "glasses_b", "glasses_d")): b.put(obj(n), 2 + i * 1.7, 5, **on)
+    for x in (2, 3.6, 5.2, 6.8, 8.4): b.put(obj("stool_wood_a"), x, 6)
+    for x in (3, 7): b.put(obj("pendant_a"), x, 4, block=False, lift=40, z=60)
+    # two booths along the left wall
+    for y in (10, 13):
+        b.put(obj("booth_r"), 1, y, rows=2); b.put(obj("round_a"), 2.4, y); b.put(obj("booth_l"), 4, y, rows=2)
+        b.put(obj("plates_b"), 2.9, y, **on)
+    # the card table on an ornate rug under a hanging lamp
+    b.decal(obj("rug_ornate"), 10, 12); b.decal(obj("rug_ornate"), 13, 12)
+    b.put(obj("card_table"), 11, 11, tag="lounge-card-table", rows=2)
+    for (x, y, fl) in [(10, 10, False), (10, 11, False), (14.2, 10, True), (14.2, 11, True)]: b.put(k(282), x, y, flip=fl)
+    b.put(obj("lamp_hang_a"), 12.2, 9, block=False, lift=40, z=60)
+    # fireside nook under the paintings
+    b.put(obj("fireplace"), 13, 3); b.put(obj("painting_a"), 11.6, 1, **wall); b.put(obj("painting_d"), 15.4, 1, **wall)
+    b.decal(obj("rug_greenborder"), 12, 7)
+    b.put(obj("arm_red"), 12, 6); b.put(obj("arm_red2"), 15, 6, flip=True); b.put(obj("table_low"), 13.4, 7)
+    # the piano on its stage
+    b.decal(obj("rug_redtall"), 20, 6); b.decal(obj("rug_red"), 21, 5)
+    b.put(single("music", 3), 21, 3); b.put(obj("floorlamp_b"), 19.4, 4); b.put(obj("floorlamp_b"), 24, 4)
+    b.put(obj("swag_red"), 18, 1, **wall); b.put(obj("swag_red"), 22.6, 1, **wall)
+    # round tables by the windows on the right
+    for (x, y) in [(19, 10), (19, 13)]:
+        b.put(obj("round_b"), x, y); b.put(k(283), x - 1, y); b.put(k(283), x + 2, y, flip=True); b.put(obj("vase_c"), x + .4, y, **on)
+    b.put(obj("swag_red"), 6.4, 8, **wall) if False else None
+    for (x, y) in [(24, 9), (24, 14), (16, 14), (8, 14)]: b.put(obj("plant_d"), x, y)
+    city = json.load(open(os.path.join(REPO, "public/stackacres-td/areas/city/area.json")))
+    inn = next(p for p in city["props"] if p.get("tag") == "inn")
+    exits = [{"to": "city", "x": 12 * T, "y": 15 * T, "w": 2 * T, "h": 16, "spawn": {"x": inn["x"], "y": inn["y"] + 22}}]
+    spawn = {"x": 13 * T, "y": 14 * T + 6}
+    lights = [{"kind": "lamp", "x": x * T, "y": 4 * T} for x in (3, 7)] + [{"kind": "lamp", "x": 12 * T, "y": 10 * T}, {"kind": "lamp", "x": 14 * T, "y": 3 * T},
+              {"kind": "lamp", "x": 20 * T, "y": 4 * T}, {"kind": "lamp", "x": 24 * T, "y": 4 * T}, {"kind": "lamp", "x": 3 * T, "y": 11 * T}]
+    return b, exits, spawn, lights
+
+def grocery():
+    """The City grocery. The room keeps the old one's size, doors, zones and fixed squares exactly: the movable
+    fixtures (lib/stackacres/grocery-layout.ts) take their pictures from whatever stands on their default squares,
+    so each fixture below is drawn on those squares. Shop floor in pale tiles, the produce corner in green,
+    a staff area by the stockroom door at the back, the manager's corner with its desk at the bottom right."""
+    import subprocess
+    old = json.loads(subprocess.run(["git", "-C", REPO, "show", "f90e9be8:public/stackacres-td/areas/grocery/area.json"], capture_output=True, text=True, check=True).stdout)
+    b = Building("grocery", old["width"], old["height"])                 # 28 x 18
+    b.room((0, 1, 27, 17), floor_tile(128, 512), wall_kit(128, 224))     # back wall rows 1-2: fixtures stand against it on row 3
+    b.door([(12, 17), (13, 17), (14, 17), (15, 17)])
+    b.build()
+    for (tx, ty) in [(x, y) for x in range(14, 22) for y in range(6, 12)]:        # the produce corner: green tiles
+        b.canvas.alpha_composite(floor_tile(128, 384).crop(((tx % 2) * T, (ty % 2) * T, (tx % 2) * T + T, (ty % 2) * T + T)), (tx * T, ty * T))
+    for (tx, ty) in [(x, y) for x in range(21, 28) for y in range(15, 17)]:       # the manager's corner: boards
+        b.canvas.alpha_composite(floor_tile(0, 192).crop(((tx % 2) * T, (ty % 2) * T, (tx % 2) * T + T, (ty % 2) * T + T)), (tx * T, ty * T))
+    g = lambda n: single("grocery", n)
+    def over(sp, cell, **kw):
+        """a sprite whose bottom-left stands on a fixture square (cell), so the fixture claims it"""
+        return b.put(sp, cell[0], cell[1], **kw)
+    # fixed: the stockroom door at the back, the seed shelf, the Help Wanted board, the manager's desk
+    b.put(g(265), 15, 2, block=False, wall=True)                                 # back door to the stockroom
+    over(g(398), (19, 3), tag="seeds"); over(g(398), (19, 4), tag="seeds", block=False)
+    over(farm("Sign_1_Market_Stand"), (13, 4), tag="jobboard", block=False)               # Help Wanted board
+    over(single("bedroom", 393), (24, 16), tag="desk")
+    # fixtures on their default squares
+    for x in (1, 3): over(g(57 if x == 1 else 63), (x, 3))                        # dairy fridges
+    for x in range(5, 12, 2): over(g(98 + (x % 4)), (x, 3))                       # wall shelving
+    for x in (20, 22, 24): over(g(421 + (x // 2) % 4), (x, 3))                    # pantry bins
+    for row_y in (7, 10):                                                         # two aisles of shelving
+        for x in range(2, 11): over(g(113 + (x % 4)), (x, row_y))
+    for row_y in (7, 10):                                                         # the produce island
+        for x in (15, 17, 19): over(g(357 + ((x + row_y) % 5)), (x, row_y))
+    for y in range(6, 11): over(g(129 + (y % 8)), (26, y))                        # bulk bins
+    for x in (22, 24): over(g(249 + (x // 2) % 2), (22 + (x - 22), 14))          # bakery counter
+    for tx in (1, 4, 7, 10):                                                      # checkout lanes
+        over(g(186), (tx + 1, 14)); over(g(174), (tx + 2, 13))
+    over(g(5), (17, 16)); over(g(6), (18, 16), block=False)                       # carts
+    over(obj("plant_c"), (26, 12))                                                # the fig
+    # dressing that never blocks (the store's walking rules only know the room's walls and the fixtures)
+    soft = dict(block=False)
+    for i, x in enumerate((8.6, 9.6, 10.6)): b.put(g(27 + i), x, 16, **soft)                    # basket station by the doors
+    for i, x in enumerate((19.5, 20.5)): b.put(g(3 + i * 2), x, 16, **soft)                     # more carts
+    for i, x in enumerate((16.2, 17.0, 17.8)): b.put(g(476 + i * 2), x, 15, **soft)                   # flower buckets at the door
+    b.put(g(2), 11.2, 15, **soft)                                                               # the OPEN sign
+    b.put(g(154), 12, 4, **soft)                                                                # a freezer chest
+    b.put(single("basement", 44), 17, 3, **soft); b.put(single("kitchen", 282), 18, 5, **soft)  # staff lockers, the break chair
+    b.put(farm("Crate_Dark_Brown_Empty"), 13.6, 3, **soft); b.put(farm("Crate_Brown_Empty"), 14.4, 3, **soft); b.put(farm("Box_Load"), 16.4, 3, **soft)    # stock in from the back door
+    b.decal(obj("rug_beige"), 21.5, 16)                                                         # the manager's corner
+    b.put(obj("drawers_b"), 26.4, 15, **soft); b.put(obj("plant_f"), 21, 15, **soft); b.put(single("kitchen", 283), 25.4, 16, **soft)
+    # walking is the old room's exactly: its walls plus the default fixtures' squares (grocery-layout.ts reads it)
+    for rec in b.objs: rec["blocks"] = []
+    b.walk[:, :] = True
+    for (x, y) in old["blocked"]: b.walk[y, x] = False
+    zones = old["zones"]
+    exits = old["exits"]
+    city = json.load(open(os.path.join(REPO, "public/stackacres-td/areas/city/area.json")))
+    door = next(e for e in city["exits"] if e["to"] == "grocery")                   # out onto the City's front step
+    for e in exits: e["spawn"] = {"x": door["x"] + door["w"] // 2, "y": door["y"] + 20}
+    spawn = old["spawn"]
+    lights = [{"kind": "lamp", "x": x * T, "y": y * T} for x, y in [(6, 6), (17, 6), (6, 12), (17, 12), (24, 9)]]
+    return b, exits, spawn, lights, zones
+
+def nine_slice(src, w, h, m=6):
+    """a bordered rug stretched to w x h pixels by repeating its edges and middle, corners kept whole"""
+    out = Image.new("RGBA", (w, h)); sw, sh = src.size
+    cw, ch = sw - 2 * m, sh - 2 * m
+    def tile(box, dx, dy, dw, dh):
+        piece = src.crop(box)
+        for y in range(dy, dy + dh, piece.height):
+            for x in range(dx, dx + dw, piece.width):
+                out.alpha_composite(piece.crop((0, 0, min(piece.width, dx + dw - x), min(piece.height, dy + dh - y))), (x, y))
+    tile((m, m, m + cw, m + ch), m, m, w - 2 * m, h - 2 * m)
+    tile((m, 0, m + cw, m), m, 0, w - 2 * m, m); tile((m, sh - m, m + cw, sh), m, h - m, w - 2 * m, m)
+    tile((0, m, m, m + ch), 0, m, m, h - 2 * m); tile((sw - m, m, sw, m + ch), w - m, m, m, h - 2 * m)
+    for (bx, by, ox, oy) in [(0, 0, 0, 0), (sw - m, 0, w - m, 0), (0, sh - m, 0, h - m), (sw - m, sh - m, w - m, h - m)]:
+        out.alpha_composite(src.crop((bx, by, bx + m, by + m)), (ox, oy))
+    return out
+
+def grocery_decor(out):
+    """The decor an owner can buy for the grocery (plans in tiles live in lib/stackacres/grocery-layout.ts): a standing
+    piece on the middle of its plan's bottom edge, a rug flat from its top-left corner. Drawn at 2x like the old sheet."""
+    g = lambda n: single("grocery", n)
+    stand = {"topiary": (obj("plant_c"), 1), "fern": (obj("plant_a"), 1), "floorlamp": (obj("floorlamp_a"), 1),
+             "clock": (obj("clock"), 1), "bench": (obj("bench_a"), 2), "flowerbox": (g(476), 1),
+             "barrel": (ext("3_City_Props_Singles_16x16", "City_Props_16x16_Brown_Barrel_1"), 1)}
+    rugs = {"rug-large": (obj("rug_greenborder"), 8, 4), "rug-small": (obj("rug_greenborder"), 4, 3), "rug-gold": (obj("rug_bluegold"), 4, 2)}
+    named, pieces = [], {}
+    for kind, (spr, w) in stand.items():
+        spr = spr.crop(spr.getbbox()); mw, mh = spr.width, spr.height
+        named.append((kind, spr.resize((mw * 2, mh * 2), Image.NEAREST)))
+        pieces[kind] = [{"frame": kind, "x": w * T // 2, "y": T - 1, "ax": mw // 2, "ay": mh, "w": mw, "h": mh, "scale": 0.5}]
+    for kind, (spr, w, h) in rugs.items():
+        rug = nine_slice(spr, w * T, h * T)
+        named.append((kind, rug.resize((w * T * 2, h * T * 2), Image.NEAREST)))
+        pieces[kind] = [{"frame": kind, "x": 0, "y": 0, "ax": 0, "ay": 0, "w": w * T, "h": h * T, "scale": 0.5, "flat": True}]
+    sw = sum(i.width for _, i in named); sh = max(i.height for _, i in named)
+    sheet = Image.new("RGBA", (sw, sh)); frames = {}; x = 0
+    for kind, im in named:
+        sheet.alpha_composite(im, (x, 0))
+        frames[kind] = {"frame": {"x": x, "y": 0, "w": im.width, "h": im.height}, "rotated": False, "trimmed": False,
+                        "spriteSourceSize": {"x": 0, "y": 0, "w": im.width, "h": im.height}, "sourceSize": {"w": im.width, "h": im.height}}
+        x += im.width
+    sheet.save(os.path.join(out, "decor.png"))
+    json.dump({"frames": frames, "meta": {"image": "decor.png", "size": {"w": sw, "h": sh}}}, open(os.path.join(out, "decor.json"), "w"), separators=(",", ":"))
+    json.dump(pieces, open(os.path.join(out, "decor-pieces.json"), "w"), separators=(",", ":"), sort_keys=True)
+
+ROOMS = {"farmhouse": farmhouse, "barn": barn, "workshop": workshop, "lounge": lounge, "grocery": grocery}
+for name, make in ROOMS.items():
+    if ONLY and name not in ONLY: continue
+    made = make()
+    export(*made)
+    if name == "grocery": grocery_decor(os.path.join(OUTROOT, "grocery"))

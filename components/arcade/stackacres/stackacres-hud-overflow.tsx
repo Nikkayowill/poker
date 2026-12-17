@@ -23,7 +23,7 @@ import { StackAcresPixelIcon } from "./stackacres-pixel-icon";
  * in here are whole existing controls -- the Journal opens its own sheet,
  * the music toggle is a real on/off, neither of which is "pick a row and go".
  */
-export function StackAcresHudOverflow({ children }: { children: ReactNode }) {
+export function StackAcresHudOverflow({ children, onReturnHome }: { children: ReactNode; onReturnHome?: () => void }) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement | null>(null);
 
@@ -82,6 +82,17 @@ export function StackAcresHudOverflow({ children }: { children: ReactNode }) {
         // closing on a row select. Nothing in here needs to stay open once
         // the player has acted on it or looked at it.
         <div className="sa-hud-more-popover" role="menu" onClick={close}>
+          {onReturnHome && (
+            <button
+              type="button"
+              className="sa-hud-more-home"
+              role="menuitem"
+              onClick={onReturnHome}
+            >
+              <StackAcresPixelIcon name="back" />
+              <span>Return to home screen</span>
+            </button>
+          )}
           {children}
         </div>
       )}

@@ -23,8 +23,8 @@ const SLOT_ICON: Readonly<Record<(typeof QUICK_TOOLS)[number], PixelIconName>> =
  * be every tool in a column, which was a lot of small pictures to tell apart.
  *
  * One tool is always held, and what it holds decides what the Use key and a tap on a square do.
- * The held tool's name is written beside its slot so nobody has to read the picture. The seed pouch
- * is the one slot with a second press: tapping it while it is held opens the seed wheel
+ * The held slot is raised and lit; there is no text beside it, the pictures have to tell the tools
+ * apart. The seed pouch is the one slot with a second press: tapping it while it is held opens the seed wheel
  * (stackacres-seed-wheel.tsx), and it draws the crop it sows rather than a generic pouch. The bag
  * slot draws whatever bag tool is held, and the satchel when none is.
  */
@@ -45,8 +45,6 @@ export interface StackAcresToolbeltProps {
   sprinklerKind: SprinklerKind;
   bagOpen: boolean;
   onToggleBag: () => void;
-  /** A panel is open beside the belt, so the held tool's name steps aside. */
-  panelOpen: boolean;
 }
 
 export function StackAcresToolbelt({
@@ -60,7 +58,6 @@ export function StackAcresToolbelt({
   sprinklerKind,
   bagOpen,
   onToggleBag,
-  panelOpen,
 }: StackAcresToolbeltProps) {
   const heldName = held === "sprinkler" ? SPRINKLER_DEFS[sprinklerKind].label : BELT_TOOL_DEFS[held].label;
   const bagHeld = isBagTool(held);
@@ -96,7 +93,6 @@ export function StackAcresToolbelt({
           >
             {cropIcon ? <StackAcresIcon name={cropIcon} size={24} variant="seed" /> : <StackAcresPixelIcon name={SLOT_ICON[tool]} />}
             {count !== null && <span className="sa-belt-count">{count}</span>}
-            {isHeld && !panelOpen && <span className="sa-belt-name">{heldName}</span>}
           </button>
         );
       })}
@@ -114,7 +110,6 @@ export function StackAcresToolbelt({
         ) : (
           <StackAcresPixelIcon name={held === "fence" ? "fence" : held === "sprinkler" ? "sprinkler" : held === "path" ? "cobble" : "bag"} />
         )}
-        {bagHeld && !panelOpen && <span className="sa-belt-name">{heldName}</span>}
       </button>
     </div>
   );

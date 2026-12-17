@@ -582,120 +582,95 @@
 }
 
 
-/* ---- the thumb stick --------------------------------------------------
- * Bottom-left, where a left thumb rests with the phone on its side
- * (stackacres-td/joystick.tsx). Touch screens only: a mouse clicks where it
- * wants to go. */
+/* ---- the thumb controls -----------------------------------------------
+ * Movement bottom-left, action bottom-right: where both thumbs rest with the phone on its side
+ * (stackacres-td/joystick.tsx, use-key.tsx). Both are fixed on screen so a young player sees them
+ * before touching them, both sit on the one bottom line, and both size off --hud-thumb. The stick is
+ * touch only; the Use key shows on a mouse too, since it is the only way to work the square underfoot
+ * without tapping it. Holding the key while walking strokes a whole row. Neither carries text. */
+.sa-joystick,
+.sa-use-key {
+  position: absolute;
+  bottom: var(--hud-bottom);
+  z-index: 3;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  transition: opacity var(--duration-fast, 120ms), transform var(--duration-fast, 120ms);
+}
+
 .sa-joystick {
   --kx: 0px;
   --ky: 0px;
   display: none;
-  position: absolute;
-  right: max(22px, calc(var(--safe-right) + 10px));
-  bottom: max(18px, calc(var(--safe-bottom) + 8px));
-  z-index: 3;
-  width: 100px;
-  height: 100px;
-  border: 2px solid var(--sa-paint-line);
-  border-radius: 50%;
-  background: var(--sa-paint-fill);
-  box-shadow: var(--sa-paint-rim-sm), var(--sa-drop);
+  left: var(--hud-left);
+  width: var(--hud-thumb);
+  height: var(--hud-thumb);
+  background: url("/stackacres-td/ui/joy.png") center / 100% 100% no-repeat;
+  image-rendering: pixelated;
   touch-action: none;
-  user-select: none;
-  -webkit-user-select: none;
-  -webkit-touch-callout: none;
-  opacity: .78;
-  transition: opacity var(--duration-fast, 120ms);
+  opacity: .9;
 }
-
 @media (pointer: coarse) {
   .sa-joystick { display: block; }
 }
-
 .sa-joystick.is-held { opacity: 1; }
 
-/* Both controls stand down for a cast: the farmer is locked on the dock and
-   neither key would do anything, so leaving them lit reads as the game having
-   stopped responding (stackacres-td/topdown-world.tsx's `castLocked`). Faded
-   rather than unmounted, so a thumb already resting on one still gets its
-   release. */
+/* Written from a ref while dragging (joystick.tsx), so the knob tracks the thumb exactly and only
+   eases on the way back to centre. */
+.sa-joystick-knob {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 44%;
+  height: 44%;
+  background: url("/stackacres-td/ui/nub.png") center / 100% 100% no-repeat;
+  image-rendering: pixelated;
+  transform: translate3d(var(--kx), var(--ky), 0);
+  transition: transform 160ms var(--sa-ease-out, ease-out);
+  will-change: transform;
+  pointer-events: none;
+}
+.sa-joystick.is-held .sa-joystick-knob { transition: none; }
+
+.sa-use-key {
+  right: var(--hud-right);
+  display: grid;
+  place-items: center;
+  width: calc(var(--hud-thumb) * .8);
+  height: calc(var(--hud-thumb) * .8);
+  padding: 0;
+  border: 2px solid var(--sa-ink);
+  border-radius: 50%;
+  background: var(--sa-corn);
+  box-shadow: inset 0 3px 0 #fff6bb, inset 0 -5px 0 var(--sa-corn-rim), var(--sa-drop);
+  cursor: pointer;
+  opacity: .95;
+}
+.sa-use-key svg {
+  width: 50%;
+  height: 50%;
+  fill: var(--sa-ink);
+  pointer-events: none;
+}
+.sa-use-key.is-held {
+  opacity: 1;
+  transform: scale(.94);
+  background: var(--sa-harvest);
+  box-shadow: inset 0 2px 0 #fff0a8, inset 0 -2px 0 var(--sa-harvest-2);
+}
+
+/* Both stand down for a cast: the farmer is locked on the dock and neither would do anything
+   (topdown-world.tsx's `castLocked`). Faded, not unmounted, so a thumb already resting on one
+   still gets its release. */
 .sa-joystick.is-away,
 .sa-use-key.is-away {
   opacity: 0;
   pointer-events: none;
 }
 
-.sa-joystick-knob {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 44px;
-  height: 44px;
-  margin: -22px 0 0 -22px;
-  border: 2px solid var(--sa-paint-line);
-  border-radius: 50%;
-  background: color-mix(in srgb, var(--sa-cream) 82%, transparent);
-  box-shadow: var(--sa-paint-rim-sm), var(--sa-drop);
-  transform: translate3d(var(--kx), var(--ky), 0);
-  transition: transform 160ms var(--sa-ease-out, ease-out);
-  will-change: transform;
-  pointer-events: none;
-}
-
-/* Under the thumb it tracks exactly; the ease is only for springing back. */
-.sa-joystick.is-held .sa-joystick-knob {
-  background: var(--sa-corn);
-  transition: none;
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .sa-joystick-knob { transition: none; }
-}
-
-/* ---- the Use key ------------------------------------------------------
- * Bottom right, across from the thumb stick: the left thumb walks while the
- * right one chops, waters or harvests, and holding it down while walking is
- * what strokes a whole row (stackacres-td/use-key.tsx). Shown on a mouse too,
- * unlike the stick, because it is the only way to work the square underfoot
- * without tapping it. */
-.sa-use-key {
-  position: absolute;
-  left: max(22px, calc(var(--safe-left) + 10px));
-  bottom: max(18px, calc(var(--safe-bottom) + 8px));
-  z-index: 3;
-  display: grid;
-  place-items: center;
-  width: 72px;
-  height: 72px;
-  padding: 0;
-  border: 2px solid var(--sa-paint-line);
-  border-radius: 50%;
-  background: var(--sa-paint-fill);
-  box-shadow: var(--sa-paint-rim-sm), var(--sa-drop);
-  touch-action: none;
-  user-select: none;
-  -webkit-user-select: none;
-  -webkit-touch-callout: none;
-  cursor: pointer;
-  opacity: .78;
-  transition: opacity var(--duration-fast, 120ms), transform var(--duration-fast, 120ms);
-}
-
-.sa-use-key svg {
-  width: 38px;
-  height: 38px;
-  fill: color-mix(in srgb, var(--sa-cream) 82%, transparent);
-  pointer-events: none;
-}
-
-.sa-use-key.is-held {
-  opacity: 1;
-  transform: scale(.94);
-}
-
-.sa-use-key.is-held svg { fill: var(--sa-corn); }
-
-@media (prefers-reduced-motion: reduce) {
+  .sa-joystick-knob,
   .sa-use-key { transition: none; }
   .sa-use-key.is-held { transform: none; }
 }
@@ -903,41 +878,47 @@
 }
 
 /* ---- the tool belt ----------------------------------------------------
-   Four slots stacked down the left edge: hand, hoe, watering can, seed pouch
-   (stackacres-toolbelt.tsx). A column keeps the belt out of the top row, which
-   is already full of the back link and Map on a short phone. */
+   A barn-board tray of five slots under the top row (stackacres-toolbelt.tsx): hand, hoe, can,
+   pouch and the bag. The held slot turns gold and sits up a step. No text: the pictures tell the
+   tools apart. The board is drawn outside the grid so it takes no room from the map. */
 .sa-toolbelt {
   position: absolute;
-  top: calc(var(--sa-header-h) + 10px);
-  left: calc(10px + var(--safe-left));
+  top: var(--hud-below-top);
+  left: var(--hud-left);
   z-index: 3;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
+  display: grid;
+  grid-template-columns: repeat(5, var(--hud-u));
+  width: max-content;
+  padding: 6px;
+  gap: 5px;
+  border-image: var(--sa-9-barn) 6 fill / 12px / 6px 6px 8px stretch;
+  background: color-mix(in srgb, var(--sa-barn) 78%, transparent);
+  image-rendering: pixelated;
 }
 
 .sa-belt-slot {
   position: relative;
   display: grid;
   place-items: center;
-  width: var(--sa-tap);
-  height: var(--sa-tap);
-  border: 2px solid var(--sa-paint-line);
-  border-radius: var(--sa-r-chip);
-  background: var(--sa-paint-fill-open);
-  box-shadow: var(--sa-paint-rim-sm), var(--sa-drop);
+  box-sizing: border-box;
+  width: var(--hud-u);
+  height: var(--hud-u);
+  border: 10px solid transparent;
+  border-image: var(--sa-9-slot) 6 fill / 8px stretch;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
   color: var(--sa-ink);
-  font-family: var(--sa-font);
-  -webkit-tap-highlight-color: transparent;
-  touch-action: manipulation;
+  image-rendering: pixelated;
+  transition: transform 120ms ease, filter 120ms ease;
 }
-
-/* Held: the same corn tint every selected surface on the farm wears. */
+.sa-belt-slot .sa-px-lg { margin: -6px; }
 .sa-belt-slot.is-held {
-  background: var(--sa-tint-corn);
-  box-shadow: var(--sa-paint-rim-lit);
+  border-image-source: var(--sa-9-slot-on);
+  transform: translateY(-3px);
+  filter: brightness(1.08);
 }
+.sa-belt-slot:active { box-shadow: none; }
 
 /* Run out of what it uses. Still pressable -- the refusal says why, which
    teaches more than a dead key does. */
@@ -946,15 +927,16 @@
 /* How much soil, water or seed the slot has left, in its corner. */
 .sa-belt-count {
   position: absolute;
-  right: 1px;
-  bottom: 0;
-  padding: 0 3px;
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--sa-ink) 72%, transparent);
-  color: var(--sa-cream);
-  font-size: 10px;
-  font-weight: 800;
-  line-height: 1.4;
+  right: -5px;
+  bottom: -5px;
+  padding: 0 4px;
+  border-radius: 0;
+  background: var(--sa-ink);
+  color: #ffffff;
+  font-family: var(--sa-font-pixel);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 14px;
 }
 
 /* ---- the seed wheel ---------------------------------------------------
@@ -5027,6 +5009,24 @@
 }
 .sa-px-lg { width: 32px; height: 32px; }
 
+/* Earl standing, facing you: his idle_down frame (96) off characters/earl, at 2x. */
+.sa-hand-art {
+  display: block;
+  width: 96px;
+  height: 96px;
+  margin: 0 auto;
+  background: url("/stackacres-td/characters/earl.png") 0 -2304px / 384px 4224px no-repeat;
+  image-rendering: pixelated;
+}
+
+/* ---- keys ------------------------------------------------------------ */
+/* Sprout green is go: buy, plant, okay. */
+.sa-cta,
+.sa-buy-btn,
+.sa-harvest-all,
+.sa-story-dialogue-yes {
+  border: 12px solid transparent;
+  border-image: var(--sa-9-go) 6 fill / 12px stretch;
 /* ---- the tool belt ---------------------------------------------------- */
 /* A barn board down the left edge holding whitewash slots; the held tool
    turns harvest gold and sits up a step. */
@@ -5055,62 +5055,6 @@
 }
 .sa-belt-slot:active { box-shadow: none; }
 .sa-belt-slot .sa-px-lg { margin: -4px; }
-/* Earl standing, facing you: his idle_down frame (96) off characters/earl, at 2x. */
-.sa-hand-art {
-  display: block;
-  width: 96px;
-  height: 96px;
-  margin: 0 auto;
-  background: url("/stackacres-td/characters/earl.png") 0 -2304px / 384px 4224px no-repeat;
-  image-rendering: pixelated;
-}
-.sa-belt-count {
-  right: -10px;
-  bottom: -10px;
-  padding: 0 4px;
-  border-radius: 0;
-  background: var(--sa-ink);
-  color: #ffffff;
-  font-family: var(--sa-font-pixel);
-  font-size: 11px;
-  font-weight: 700;
-  line-height: 14px;
-}
-
-/* ---- the thumb stick and the Use key --------------------------------- */
-.sa-joystick {
-  border: 0;
-  border-radius: 50%;
-  background: url("/stackacres-td/ui/joy.png") center / 100% 100% no-repeat;
-  box-shadow: none;
-  image-rendering: pixelated;
-  opacity: .92;
-}
-.sa-joystick-knob,
-.sa-joystick.is-held .sa-joystick-knob {
-  border: 0;
-  background: url("/stackacres-td/ui/nub.png") center / 100% 100% no-repeat;
-  box-shadow: none;
-  image-rendering: pixelated;
-}
-.sa-use-key {
-  border: 2px solid var(--sa-ink);
-  background: var(--sa-wash);
-  box-shadow: inset 0 2px 0 #ffffff, inset 0 -4px 0 var(--sa-trim-2), var(--sa-drop);
-  opacity: .95;
-}
-.sa-use-key svg { fill: var(--sa-ink); }
-.sa-use-key.is-held { background: var(--sa-harvest); box-shadow: inset 0 2px 0 #fff0a8, inset 0 -2px 0 var(--sa-harvest-2); }
-.sa-use-key.is-held svg { fill: var(--sa-ink); }
-
-/* ---- keys ------------------------------------------------------------ */
-/* Sprout green is go: buy, plant, okay. */
-.sa-cta,
-.sa-buy-btn,
-.sa-harvest-all,
-.sa-story-dialogue-yes {
-  border: 12px solid transparent;
-  border-image: var(--sa-9-go) 6 fill / 12px stretch;
   border-radius: 0;
   background: none;
   box-shadow: none;
@@ -5268,21 +5212,6 @@
     .sa-energy,
   .sa-prestige-badge { min-height: 40px; }
   .sa-music-toggle { width: 40px; min-height: 40px; }
-  .sa-toolbelt { gap: 3px; }
-  .sa-belt-slot { width: 44px; height: 44px; }
-  .sa-belt-slot .sa-px-lg { margin: -6px; }
-
-  /* The stick and the Use key are sized for a full-height phone; at 390-430px
-     tall they read as two oversized blobs eating the corners. Both are
-     background-image sprites at 100%/100%, so shrinking the box scales the
-     art with it -- nothing to resize separately. */
-  .sa-joystick { width: 84px; height: 84px; }
-  .sa-joystick-knob { width: 36px; height: 36px; margin: -18px 0 0 -18px; }
-  /* Pulled closer to the true bottom-left corner (less padding above the
-     safe-area inset) so it clears the belt's own column above it instead of
-     crowding its last slot on a short screen. */
-  .sa-use-key { width: 60px; height: 60px; bottom: max(10px, calc(var(--safe-bottom) + 4px)); }
-  .sa-use-key svg { width: 32px; height: 32px; }
 }
 
 /* The Resource Guide: a list of what you hold, then one item's uses and sources. */
@@ -5666,54 +5595,10 @@
   image-rendering: pixelated;
 }
 
-/* The belt: slots alone down the left edge, the same height as the tags above.
-   Five rows; by the dock the rod and the bait start a second column beside it. */
-.sa-toolbelt {
-  top: var(--hud-below-top);
-  left: var(--hud-left);
-  display: grid;
-  grid-auto-flow: column;
-  grid-template-rows: repeat(5, var(--hud-u));
-  grid-auto-columns: var(--hud-u);
-  gap: var(--hud-gap);
-  border-image-source: none;
-}
-.sa-belt-slot {
-  box-sizing: border-box;
-  width: var(--hud-u);
-  height: var(--hud-u);
-  border-width: 10px;
-  border-image-width: 10px;
-}
-.sa-belt-slot.is-held { transform: none; }
-.sa-belt-slot .sa-px-lg { margin: -6px; }
-.sa-belt-bait.is-on { border-image-source: var(--sa-9-slot-on); }
-.sa-belt-bait:disabled { cursor: default; }
-.sa-belt-count { right: -8px; bottom: -8px; }
-
 /* The seed wheel opens beside the pouch, the fourth slot. */
 .sa-seed-wheel {
   top: calc(var(--hud-below-top) + 3 * (var(--hud-u) + var(--hud-gap)));
   left: calc(var(--hud-left) + var(--hud-u) + var(--hud-gap));
-}
-
-/* The held tool says its own name beside its slot. */
-.sa-belt-name {
-  position: absolute;
-  /* 100% stops at the slot's inner edge, inside its 10px frame. */
-  left: calc(100% + 10px + var(--hud-gap));
-  top: 50%;
-  transform: translateY(-50%);
-  padding: 2px 7px 3px;
-  border-radius: var(--sa-r-chip);
-  background: color-mix(in srgb, var(--sa-ink) 78%, transparent);
-  color: var(--sa-cream);
-  font-family: var(--sa-font-pixel);
-  font-size: 13px;
-  font-weight: 700;
-  line-height: 1.2;
-  white-space: nowrap;
-  pointer-events: none;
 }
 
 /* The bag opens beside its slot, the fifth. One tool to a row, named and priced in words. */
@@ -5773,16 +5658,6 @@
 .sa-bag-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 .sa-bag-text strong { font-size: 14px; line-height: 1.2; }
 .sa-bag-text span { font-size: 11px; line-height: 1.25; opacity: .8; }
-
-/* The thumb controls share the bottom line: movement left, action right. */
-.sa-joystick {
-  left: var(--hud-left);
-  bottom: var(--hud-bottom);
-}
-.sa-use-key {
-  right: var(--hud-right);
-  bottom: var(--hud-bottom);
-}
 
 /* Bottom centre, between the two thumb controls: placing animals or buildings,
    and Harvest when something is ready. */

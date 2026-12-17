@@ -102,7 +102,6 @@ export function StackAcresUseKey({
       <svg viewBox="0 0 100 100" aria-hidden="true">
         <circle cx="50" cy="50" r="30" />
       </svg>
-      <span className="sa-control-caption">{label}</span>
     </button>
   );
 }

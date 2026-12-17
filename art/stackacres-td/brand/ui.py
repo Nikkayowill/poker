@@ -29,25 +29,30 @@ def panel(S=32):
         c.px(x,y,'steel'); c.px(x+1,y,'steel2'); c.px(x,y+1,'steel2'); c.px(x+1,y+1,'steel3')
     c.outline('ink',1,diag=False)
     return c
-def joy_base(S=48):
+def joy_base(S=50):
+    # A wood-rimmed dark dish with a chevron pointing out each way. Dark in the middle so the knob
+    # reads against any ground, and nothing like the cream-and-red of a poker chip.
     c=Canvas(S,S); yy,xx=np.mgrid[0:S,0:S]; r=np.hypot(xx+.5-S/2,yy+.5-S/2)
-    ring=(r<=S/2-1.5)&(r>=S/2-5.5); c.put(ring,'wash'); c.put(ring&(yy<S/2-6)&(r>S/2-3),'white'); c.put(ring&(yy>S/2+6)&(r<S/2-3.5),'trim2')
-    c.a[(r<S/2-5.5)]=(58,21,17,70)
+    rim=(r<=S/2-1.5)&(r>=S/2-5.5); c.put(rim,'dirt')
+    c.put(rim&(yy<S/2-4)&(r>S/2-3.5),'goldhi'); c.put(rim&(yy>S/2+4)&(r<S/2-3.5),'dirt2')
+    c.put(rim&(yy>S/2+4)&(r<S/2-4.5),'dirt3')
+    dish=r<S/2-5.5; c.a[dish]=(58,21,17,150)
+    n=4
     for dx,dy in ((0,-1),(0,1),(-1,0),(1,0)):
-        cx=S/2+dx*(S/2-12); cy=S/2+dy*(S/2-12)
-        c.put((np.abs(xx+.5-cx)<1.2)&(np.abs(yy+.5-cy)<1.2),'#ffffff')
+        cx=int(S/2+dx*(S/2-12)); cy=int(S/2+dy*(S/2-12))
+        for k in range(n):                       # a triangle, apex pointing out
+            for w in range(-k,k+1):
+                back=n-1-k                       # how far behind the apex this row sits
+                c.px(cx+dx*back+(w if dy else 0), cy+dy*back+(w if dx else 0),'trim')
     c.outline('ink',1,diag=False)
-    inner=(r<S/2-5.5)&(r>=S/2-6.5); c.put(inner,'ink')
     return c
 def joy_nub(S=22):
+    # A round green knob, lit from the top left.
     c=Canvas(S,S); yy,xx=np.mgrid[0:S,0:S]; r=np.hypot(xx+.5-S/2,yy+.5-S/2)
-    face=r<=S/2-1.5; c.put(face,'red'); c.put(face&(r>S/2-4)&(yy>S/2),'red2')
-    ang=np.arctan2(yy+.5-S/2,xx+.5-S/2)
-    for k in range(6):
-        a0=k*np.pi/3
-        d=np.abs(np.angle(np.exp(1j*(ang-a0))))
-        c.put(face&(r>S/2-4.5)&(d<0.22),'trim')
-    c.put(face&(r<=S/2-5.5),'red'); c.put((r<=S/2-5.5)&(r>S/2-6.5),'red2'); c.put(face&(r<S/2-7)&(yy<S/2-1)&(xx<S/2-1),'redhi')
+    face=r<=S/2-1.5; c.put(face,'green')
+    c.put(face&(r>S/2-4.5)&((xx+yy)>S),'green2'); c.put(face&(r>S/2-3)&((xx+yy)>S+2),'green3')
+    c.put(face&(r>S/2-4.5)&((xx+yy)<S-4),'greenhi')
+    c.put(face&(r<=4.5)&(r>2.5)&(xx<S/2)&(yy<S/2),'greenhi')
     c.outline('ink',1,diag=False); return c
 def plaque(w=24,h=14):
     c=box(w,h,2,'wash','white','trim2',2)

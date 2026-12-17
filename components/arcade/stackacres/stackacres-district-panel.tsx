@@ -2,8 +2,8 @@
 
 import { isLivestock, type StackAcresStock } from "@/lib/stackacres/catalogue";
 import type { BuyOption } from "@/lib/stackacres/district-panel";
-import type { PainterName } from "./stackacres-art";
 import { StackAcresIcon } from "./stackacres-icon";
+import { STOCK_ICON } from "./stock-icon";
 
 /**
  * Buy outright, Cycle Lease, expand capacity. All that is left of the old
@@ -11,34 +11,6 @@ import { StackAcresIcon } from "./stackacres-icon";
  * The sidebar is gone; this section now renders inside the Supply Store's
  * Livestock shelf, which is where buying an animal belongs anyway.
  */
-
-/** Which painter stands for a stock. Livestock draws the animal; crops draw
- *  their ripe produce rather than the sprout -- a buy button is answering
- *  "what do I get", and one green speck looks like every other green speck. */
-const STOCK_ICON: Readonly<Record<StackAcresStock, PainterName>> = {
-  // All 16 crops.
-  bell_pepper: "ico-bell_pepper",
-  broccoli: "ico-broccoli",
-  cabbage: "ico-cabbage",
-  carrot: "ico-carrot",
-  celery: "ico-celery",
-  corn: "ico-corn",
-  eggplant: "ico-eggplant",
-  green_bean: "ico-green_bean",
-  lettuce: "ico-lettuce",
-  onion: "ico-onion",
-  pepper: "ico-pepper",
-  potato: "ico-potato",
-  radish: "ico-radish",
-  spinach: "ico-spinach",
-  tomato: "ico-tomato",
-  wheat: "ico-wheat",
-  hen: "hen",
-  pig: "sheep",
-  cattle: "cow",
-  hog: "hog",
-  steer: "ox",
-};
 
 export interface StackAcresBuySectionProps {
   options: readonly BuyOption[];

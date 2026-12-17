@@ -234,6 +234,11 @@ STALL_AT = [(28.8, 36.0), (33.8, 36.0), (38.8, 36.0), (43.8, 37.0), (39.6, 30.0)
 stall_recs = [put(prop(n), x, y, tag=f"stall:{i}") for i, (n, (x, y)) in enumerate(zip(STALLS, STALL_AT), 1)]
 BENCH = cityprop("Bench_1")
 benches = [put(BENCH, x, y, block=False) for (x, y) in [(29.8, 32.6), (36.2, 32.6), (29.8, 29.0), (36.2, 29.0)]]
+# the weekend garage sale on the plaza's two side bays: tables of goods, blankets laid out, boxes, a signboard
+def sale(n): return ext("6_Garage_Sales_Singles_16x16", f"Garage_Sales_16x16_{n}")
+for n, x, y in [("Table_3", 24.6, 34.2), ("Cloth_3", 24.2, 36.0), ("Box_3", 26.6, 34.6), ("Box_9", 22.8, 36.2), ("Signboard_1", 25.4, 32.6),
+                ("Table_4", 41.6, 33.8), ("Cloth_2", 41.4, 35.8), ("Box_11", 43.6, 35.0), ("Table_2", 44.2, 33.2)]:
+    tryput(lambda n=n: sale(n), x, y, block=False)
 LAMP = cityprop("Street_Lamp_2")
 lamps = [put(LAMP, x, y, pad=0) for (x, y) in [(23.6, 26.0), (46.6, 28.6), (53.0, 28.0), (60.0, 27.4), (6.0, 23.0), (17.6, 38.4),
                                                (34.4, 46.8), (42.0, 50.4), (52.0, 50.0)]]

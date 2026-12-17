@@ -559,6 +559,10 @@ def lounge():
     b.put(obj("bottle_shelf"), 1.5, 1, **wall) if False else None
     run(b, [obj("counter_long_a"), obj("counter_long_b"), obj("counter_long_a")], 1.5, 5, tag=lambda i: "lounge-barkeep" if i == 1 else None)
     for i, n in enumerate(("glasses_a", "bottles", "glasses_c", "glasses_b", "glasses_d")): b.put(obj(n), 2 + i * 1.7, 5, **on)
+    # the kitchen behind the bar: fridge, range and a prep counter on the back wall, pots and a board on top
+    b.put(k(158), 9, 2); b.put(k(194), 10, 2); b.put(k(121), 11, 2)
+    b.put(obj("cake"), 11.1, 2, **on); b.put(obj("bread_b"), 11.9, 2, **on)                                # fresh from the kitchen
+    b.put(obj("donuts"), 6.4, 5, **on)                                                                    # a plate along the bar
     for x in (2, 3.6, 5.2, 6.8, 8.4): b.put(obj("stool_wood_a"), x, 6)
     for x in (3, 7): b.put(obj("pendant_a"), x, 4, block=False, lift=40, z=60)
     # two booths along the left wall
@@ -635,7 +639,7 @@ def grocery():
     for i, x in enumerate((19.5, 20.5)): b.put(g(3 + i * 2), x, 16, **soft)                     # more carts
     for i, x in enumerate((16.2, 17.0, 17.8)): b.put(g(476 + i * 2), x, 15, **soft)                   # flower buckets at the door
     b.put(g(2), 11.2, 15, **soft)                                                               # the OPEN sign
-    b.put(g(154), 12, 4, **soft)                                                                # a freezer chest
+    b.put(g(149), 11.5, 4, **soft); b.put(g(256), 22.5, 4.2, **soft)                            # a deli case by the aisles, a bakery oven on the right
     b.put(single("basement", 44), 17, 3, **soft); b.put(single("kitchen", 282), 18, 5, **soft)  # staff lockers, the break chair
     b.put(farm("Crate_Dark_Brown_Empty"), 13.6, 3, **soft); b.put(farm("Crate_Brown_Empty"), 14.4, 3, **soft); b.put(farm("Box_Load"), 16.4, 3, **soft)    # stock in from the back door
     b.decal(obj("rug_beige"), 21.5, 16)                                                         # the manager's corner

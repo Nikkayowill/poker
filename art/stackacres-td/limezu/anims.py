@@ -235,6 +235,8 @@ def single(theme, name): return Image.open(f"{ME}/{theme}/ME_Singles_{name}.png"
 
 
 def homestead(a):
+    mill = Image.open(f"{ME}/24_Additional_Houses_Singles_16x16/24_Additional_Houses_Post_Apocalyptic_House_Wind_Mill_No_Propeller_16x16.png").convert("RGBA")
+    a.over(mill, strip(f"{EA}Additional_Houses_Wind_Mill_16x16.png", 64), 140)             # the windmill turning on its tower
     oven = Image.open(f"{SF}/Props_and_Buildings_16x16/Stone_Oven_1_16x16.png").convert("RGBA")
     a.over(oven, strip(f"{FA}Stone_Oven_Smoke_16x16.png", 48), 150)                      # smoke from the bread oven
     a.shakes_for_trees(f"{SF}/Trees_16x16", [f"{k}_{c}_{s}" for k in ("Oak", "Pine", "Birch") for c in ("Green", "Blue_Green", "Dark_Green", "Brown", "Yellow", "Blue")
@@ -245,6 +247,8 @@ def city(a):
     for n in (1, 2, 3):                                                                  # washing moving on the lines
         a.over(single("3_City_Props_Singles_16x16", f"City_Props_16x16_Hanging_Clothes_{n}"), strip(f"{EA}Clothes_Hanging_{n}_16x16.png", 64), 200, need=0)
     a.over(single("10_Vehicles_Singles_16x16", "Vehicles_16x16_Boat_1_Right_1"), strip(f"{EA}Boat_1_right_1_16x16.png", 64), 220, need=0)
+    van = strip(f"{BASE}/mext/Modern_Exteriors_16x16/Animated_16x16/Vehicles_16x16/Delivery_Truck_16x16.png", 144, 144, row=1, take=(0, 6))
+    a.at(van, 25.5 * T, 15 * T, 110, travel={"x": 18 * T, "y": 0, "ms": 16000, "rest": 14000}, hours=[7, 19])   # a delivery van along the service lane
     gulls = strip(f"{EA}Beach_Seagull_Idle_Left_16x16.png", 32)
     for (x, y) in [(50.2, 57.2), (51.6, 61.0), (39.0, 55.4)]:                            # gulls on the pier and quay
         a.at(gulls, x * T, y * T, 240)

@@ -179,7 +179,7 @@ for n, cx, by in [("Hay_Fresh_Pile", 46.8, 26.4), ("Raw_Bale_Big", 48.2, 24.8), 
                   ("Chicken_Coop", 23.8, 29.4), ("Henhouse", 27.6, 30.2), ("Scarecrow", 24.4, 32.6),
                   ("Sign_1", 5.6, 38.6), ("Sign_2", 60.4, 34.4), ("Sign_1", 29.6, 22.3),
                   ("Stone_Oven_1", 6.2, 14.0)]:
-    put(prop(n), cx, by, block=not n.startswith(("Sign", "Raw", "Hay_F")), tag={("Sign_1", 29.6, 22.3): "signpost"}.get((n, cx, by)))
+    put(prop(n), cx, by, block=not n.startswith(("Sign", "Raw", "Hay_F")), tag={("Sign_1", 29.6, 22.3): "signpost", ("Hay_Manger_Horizontal_Full", 57.8, 20.4): "paddock"}.get((n, cx, by)))
 put(ext("11_Camping_Singles_16x16", "Camping_16x16_Sign_7"), 63.0, 3.0, block=False, tag="trail")
 
 # dock: one tagged picture, the planks running north out over the lake
@@ -240,6 +240,18 @@ for n, cx, by in [("Canopy_Tools_Big", 16.6, 31.2), ("Trunk_Load_Vertical", 3.6,
 for i, (x, y) in enumerate([(51.5, 5.5), (54.5, 4.8), (57.5, 5.8), (52.8, 9.0), (56.0, 8.6), (59.2, 9.6), (49.6, 10.4)]):
     n = ["Fruit_Tree_Apple_Ripe_Big", "Fruit_Tree_Peach_Ripe_Big", "Fruit_Tree_Orange_Ripe_Big", "Fruit_Tree_Lemon_Ripe_Big", "Fruit_Tree_Apple_Unripe_Big", "Fruit_Tree_Peach_Unripe_Big", "Fruit_Tree_Apple_Ripe_Big"][i]
     t = prop(n); emit((y * 16, t, int(x * 16 - t.width / 2), int(y * 16 - t.height + 6)), "tree"); occ[int(y) - 1:int(y) + 1, int(x) - 1:int(x) + 2] = True
+# ---- farm landmarks: the pump windmill by the lake, a grape trellis row on the north lawn, two more fruit trees
+mill = img(f"{ME}/24_Additional_Houses_Singles_16x16/24_Additional_Houses_Post_Apocalyptic_House_Wind_Mill_No_Propeller_16x16.png")   # anims.py turns the blades
+put(mill, 39.0, 8.6, trim=False, pad=1, tag="windmill")
+VINE = [img(f"{SF}/Crops_16x16/Crop_Grapes_{n}_16x16.png") for n in ("Ripe_1", "Ripe_2", "Stage_1")]
+for row, by in enumerate((10.2, 11.4)):
+    for i in range(8):
+        v = VINE[(i + row) % 3]; emit((by * 16, v, int((5.4 + i * 1.15) * 16), int(by * 16) - v.height), "decor")
+    occ[int(by) - 1:int(by) + 1, 5:15] = True
+for n, x, y in [("Banana_Ripe_Big", 29.0, 11.6), ("Lemon_Ripe_Big", 35.4, 9.0)]:
+    t = prop(f"Fruit_Tree_{n}"); emit((y * 16, t, int(x * 16 - t.width / 2), int(y * 16 - t.height + 6)), "tree"); occ[int(y) - 1:int(y) + 1, int(x) - 1:int(x) + 2] = True
+for n, cx, by in [("Fruit_Sign_Banana", 27.4, 13.4), ("Crate_Dark_Brown_Lemons", 28.4, 16.4), ("Basket_Peach", 31.0, 14.0)]:
+    put(prop(n), cx, by, block=False)
 put(img(f"{MF}/Animals_16x16/Cats/Cat_Kira.png").crop((0, 0, 32, 32)), 20.0, 22.6, block=False)
 for x in range(12, 22, 1):
     if rng.random() < .7: emit((20.4 * 16, rng.choice(TUFT_FLOWERS), x * 16 + rng.randint(-3, 3), int(20.4 * 16) - 6), "decor")

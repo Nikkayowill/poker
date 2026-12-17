@@ -16,6 +16,10 @@ export type PixelIconName =
 const LARGE: ReadonlySet<PixelIconName> = new Set(["hand", "hoe", "can", "pouch", "fence", "sprinkler", "cobble", "bag", "egg", "sack", "build"]);
 
 export function StackAcresPixelIcon({ name, className }: { name: PixelIconName; className?: string }) {
+  const limezu = name === "can" ? "tool-can" : name === "bag" ? "tool-bag" : name === "pouch" ? "seed-empty" : null;
+  if (limezu) {
+    return <span className={clsx("sa-asset-icon", className)} style={{ "--sa-asset": `url("/stackacres-td/icons/${limezu}-32.png")` } as CSSProperties} aria-hidden="true" />;
+  }
   return (
     <span
       aria-hidden="true"

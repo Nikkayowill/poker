@@ -21,6 +21,8 @@ export interface AmbientAnim {
   flat?: boolean;
   /** A slow wander around the anchor, for things that fly: how far each way, and how long one loop takes. */
   drift?: { x: number; y: number; ms: number };
+  /** A drive along a street: it covers (x, y) over `ms`, then is out of sight for `rest` before the next run. */
+  travel?: { x: number; y: number; ms: number; rest: number };
   /** Only shown between these hours (a fire lit in the evening). */
   hours?: [number, number];
 }
@@ -47,6 +49,13 @@ export function spotPhase(x: number, y: number): number {
 export function frameAt(spec: Pick<AmbientAnim, "frames" | "ms">, time: number, phase: number): number {
   const length = spec.frames.length;
   return Math.floor(time / spec.ms + phase * length) % length;
+}
+
+/** How far along its run a travelling loop is at `time`, 0 to 1, or null while it is out of sight between runs. */
+export function travelAt(travel: NonNullable<AmbientAnim["travel"]>, time: number, phase: number): number | null {
+  const cycle = travel.ms + travel.rest;
+  const at = (((time + phase * cycle) % cycle) + cycle) % cycle;
+  return at < travel.ms ? at / travel.ms : null;
 }
 
 /** How long each of a struck tree's shake frames shows. */
@@ -108,9 +117,15 @@ export class AmbientAnims {
   /** Steps every loop. With reduced motion they hold their first frame and stay put. */
   update(time: number, hour: number, reducedMotion: boolean): void {
     for (const { spec, sprite, phase } of this.playing) {
-      sprite.setVisible(!spec.hours || inHours(hour, spec.hours));
+      const inTime = !spec.hours || inHours(hour, spec.hours);
+      // With reduced motion a driver stays parked out of sight rather than sliding about.
+      const run = spec.travel ? (reducedMotion ? null : travelAt(spec.travel, time, phase)) : 0;
+      sprite.setVisible(inTime && run !== null);
       if (reducedMotion) continue;
       sprite.setFrame(spec.frames[frameAt(spec, time, phase)]);
+      if (spec.travel && run !== null) {
+        sprite.setPosition(Math.round(spec.x - spec.ax + spec.travel.x * run), Math.round(spec.y - spec.ay + spec.travel.y * run));
+      }
       if (spec.drift) {
         const t = (time / spec.drift.ms + phase) * Math.PI * 2;
         sprite.setPosition(

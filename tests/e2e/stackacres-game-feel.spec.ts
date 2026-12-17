@@ -337,7 +337,7 @@ test("the house is walked into as a room that floats whole on screen, and its ki
     expect(inside.view.h).toBeGreaterThanOrEqual(176);
 
     // The stove in the kitchen run along the back wall opens the house panel.
-    await tapMap(72, 38);
+    await tapMap(104, 38);
     await expect(page.getByRole("dialog", { name: "Your house" })).toBeVisible({ timeout: 15_000 });
     await page.getByRole("dialog", { name: "Your house" }).getByRole("button", { name: "Close" }).click();
 

@@ -421,12 +421,12 @@ def farmhouse():
     at = lambda *a, **kw: centred(b, *a, **kw)
     wall = dict(block=False, wall=True)
     KITCHEN, SITTING, BED = 4 * T, 10 * T, 16 * T          # bay axes; the bays are tiles 1-6, 7-12 and 13-18
-    # ---- kitchen: fridge, counter, stove and sink in one run on the back wall, a table for two on its axis
-    at(obj("rack_utensils"), 2 * T + 8 + 8, 1, **wall); at(obj("win_panes"), 6 * T, 1, **wall)
+    # ---- kitchen: fridge, counter, sink and stove in one run on the back wall, a table for two on its axis
+    at(obj("rack_utensils"), 3 * T, 1, **wall); at(obj("win_panes"), 5 * T, 1, **wall)
     at(k(158), 1 * T + 8, 2)                                # fridge, tile 1
     at(topped(k(121), (obj("bread_a"), -7, 5)), 3 * T, 2)          # counter with a loaf on it, tiles 2-3
-    at(k(148), 4 * T + 8, 2, tag="farmhouse")               # the stove, tile 4: tap to cook
-    at(k(122), 6 * T, 2)                                    # counter with the sink, tiles 5-6
+    at(k(122), 5 * T, 2)                                    # counter with the sink, tiles 4-5
+    at(k(148), 6 * T + 8, 2, tag="farmhouse")               # the stove, tile 6, clear of the tool belt: tap to cook
     dining = obj("rug_bluegold"); b.decal(dining, (KITCHEN - dining.getbbox()[2] / 2) / T, 6.45)
     table = at(topped(k(310), (obj("plates_a"), -6, 13), (obj("fruit_a"), 6, 12)), KITCHEN, 6, rows=2)
     tl, tr = table["lx"], table["lx"] + table["im"].width

@@ -14,8 +14,11 @@ import {
   tileId,
   type Tile,
 } from "@/lib/stackacres-td/ambient";
+import { footClear, wildlifeStep, type Grid, type Point } from "@/lib/stackacres-td/movement";
 import { gustAt } from "@/lib/stackacres-td/wind";
 import { DAYLIGHT_DEPTH } from "./daylight-layer";
+import { ensureQuarryTexture } from "./quarry-sprites";
+import type { QuarrySpecies } from "@/lib/stackacres/hunting";
 
 /** The tiles critters may use and the broadleaf canopies that drop leaves, exported per area. */
 export interface AmbientSpec {
@@ -51,6 +54,17 @@ interface Wanderer {
   seed: number;
 }
 
+interface Wildlife {
+  image: Phaser.GameObjects.Image;
+  shadow: Phaser.GameObjects.Ellipse;
+  species: QuarrySpecies;
+  x: number;
+  y: number;
+  target: Point | null;
+  restUntil: number;
+  distance: number;
+}
+
 /**
  * Ambient critters on the farm (lib/stackacres-td/ambient.ts decides who is out and how they move): butterflies over
  * the meadow, a dragonfly darting over the pond, now and then a bird crossing the view with its shadow on the ground,
@@ -74,6 +88,7 @@ export class AmbientLife {
   private nextFish = 0;
   private leaves: { image: Phaser.GameObjects.Image; x: number; y: number; drop: number; born: number }[] = [];
   private nextLeaf = 0;
+  private wildlife: Wildlife[] = [];
   private clouds: { image: Phaser.GameObjects.Image; x: number; y: number }[] = [];
   private cloudsOn = false;
   private lastTime = 0;
@@ -97,6 +112,7 @@ export class AmbientLife {
     this.bird = null;
     this.fish = null;
     this.leaves = [];
+    this.wildlife = [];
     this.clouds = [0, 1].map((i) => {
       const image = this.keep(this.scene.add.image(0, 0, "common", `cloud_${i}`).setOrigin(0, 0).setDepth(CLOUD_DEPTH).setVisible(false));
       return { image, x: Math.random() * mapWidth, y: (mapHeight / 3) * (i + 0.5) };
@@ -107,7 +123,7 @@ export class AmbientLife {
     this.cloudsOn = on;
   }
 
-  update(time: number, hour: number, reducedMotion: boolean, view: Phaser.Geom.Rectangle): void {
+  update(time: number, hour: number, reducedMotion: boolean, view: Phaser.Geom.Rectangle, field?: Grid): void {
     const delta = Math.min(100, time - this.lastTime);
     this.lastTime = time;
     const active = reducedMotion ? new Set() : activeCritters(hour);
@@ -118,6 +134,7 @@ export class AmbientLife {
     this.updateBird(time, delta, active.has("birds"), view);
     this.updateFish(time, active.has("fish"));
     this.updateLeaves(time, active.has("leaves"), view);
+    if (field) this.updateWildlife(time, delta, reducedMotion, field);
     for (const cloud of this.clouds) {
       const on = this.cloudsOn && !reducedMotion;
       cloud.image.setVisible(on);
@@ -175,6 +192,48 @@ export class AmbientLife {
     w.y += (dy / dist) * step;
     if (Math.abs(dx) > 0.5) w.image.setFlipX(dx < 0);
     return false;
+  }
+
+  private updateWildlife(time: number, delta: number, still: boolean, grid: Grid): void {
+    if (!this.wildlife.length) {
+      const sites = [["deer", 232, 168], ["rabbit", 216, 368], ["deer", 568, 392], ["rabbit", 904, 264]] as const;
+      for (const [species, x, y] of sites) {
+        const image = this.keep(this.scene.add.image(x, y, ensureQuarryTexture(this.scene, species)).setOrigin(0.5, 1).setScale(species === "deer" ? 0.68 : 0.8));
+        const shadow = this.keep(this.scene.add.ellipse(x, y + 1, species === "deer" ? 20 : 12, 5, 0x140c1c, 0.25));
+        this.wildlife.push({ image, shadow, species, x, y, target: null, restUntil: time + Math.random() * 2000, distance: 0 });
+      }
+    }
+    for (const a of this.wildlife) {
+      const open = footClear(grid, a);
+      a.image.setVisible(open);
+      a.shadow.setVisible(open);
+      if (!open) continue;
+      if (!still && time >= a.restUntil) {
+        a.target ??= wildlifeStep(grid, a, Math.random);
+        const dx = a.target.x - a.x;
+        const dy = a.target.y - a.y;
+        const remaining = Math.hypot(dx, dy);
+        const step = Math.min(remaining, delta * (a.species === "deer" ? 0.022 : 0.032));
+        const x = a.x + dx * step / (remaining || 1);
+        const y = a.y + dy * step / (remaining || 1);
+        const safe = footClear(grid, { x, y });
+        if (safe) {
+          a.x = x;
+          a.y = y;
+          a.distance += step;
+          if (Math.abs(dx) > 0.1) a.image.setFlipX(dx < 0);
+        }
+        if (!safe || step >= remaining) {
+          a.restUntil = time + 1200 + Math.random() * 2600;
+          a.target = null;
+        }
+      }
+      const frame = !still && a.target ? 1 + Math.floor(a.distance / 3) % 4 : 0;
+      const hop = (frame % 2) * (a.species === "rabbit" ? 2 : 1);
+      a.image.setTexture(ensureQuarryTexture(this.scene, a.species, frame));
+      a.image.setPosition(a.x, a.y - hop).setDepth(a.y);
+      a.shadow.setPosition(a.x, a.y + 1).setDepth(a.y - 1);
+    }
   }
 
   private place(image: Phaser.GameObjects.Image, x: number, y: number): void {

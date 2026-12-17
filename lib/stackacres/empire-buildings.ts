@@ -15,6 +15,7 @@
 
 import homesteadArea from "@/public/stackacres-td/areas/homestead/area.json";
 import empireArea from "@/public/stackacres-td/areas/empire/area.json";
+import { FAR_FIELD_TIMBER } from "./far-field-timber";
 import type { MaterialCost } from "./machine-items";
 
 // The grocery is not here on purpose: it stands in the city, already running, and is bought through its
@@ -179,6 +180,12 @@ const PLACEMENT_MAPS = (() => {
     for (const prop of area.props) for (const [tx, ty] of prop.blocks) blocked.add(key(tx, ty));
     // The way in over the bridge, and a square round where you land: never built on.
     const keepClear = new Set<string>();
+    if (area === empireArea) {
+      for (const tree of FAR_FIELD_TIMBER) blocked.add(key(tree.tx, tree.ty));
+      for (const [x0,x1,y0,y1] of [[34,43,17,20],[35,45,28,30]]) {
+        for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) keepClear.add(key(x,y));
+      }
+    }
     const { tile } = area;
     const around = (x0: number, y0: number, x1: number, y1: number) => {
     for (let ty = Math.floor(y0 / tile) - 1; ty <= Math.floor((y1 - 1) / tile) + 1; ty++) {

@@ -219,7 +219,10 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
           onSecretZoneTap: (zoneId, at) => p().onSecretZoneTap(zoneId, at),
           onQuestPlaceTap: (placeId, at) => p().onQuestPlaceTap(placeId, at),
           onViewMoved: () => p().onViewMoved(),
-          onPlaceEntered: (name) => p().onPlaceEntered(name),
+          onPlaceEntered: (name) => {
+            scopeRef.current?.giveUp();
+            p().onPlaceEntered(name);
+          },
           onInputLocked: setCastLocked,
           onNearWater: (near) => p().onNearWater(near),
           onBuildTap: (tile) => p().onBuildTap(tile),
@@ -421,6 +424,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
           );
         })();
       },
+      endHunt: () => scopeRef.current?.giveUp(),
       startHuntScope: (request) => {
         const game = gameRef.current;
         const host = hostRef.current;
@@ -454,6 +458,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
               // farmer's live position and a screen projection straight off
               // TopdownScene every frame rather than owning either itself.
               getPlayerWorld: () => sceneRef.current?.farmerPoint() ?? { x: 0, y: 0 },
+              walk: (from, random, player) => sceneRef.current?.quarryWalk(from, random, player) ?? from,
               worldToScreen: (point) => sceneRef.current?.screenPoint(point) ?? { x: 0, y: 0 },
             },
             {
@@ -472,6 +477,36 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
   );
 
   const onStick = useCallback((push: Point | null) => sceneRef.current?.setStick(push), []);
+  // Phaser's input manager is disabled. Intercept only an in-range tap
+  // or an aiming hold before the map turns that press into a walk.
+  useEffect(() => {
+    const host = hostRef.current;
+    if (!host) return;
+    let held: number | null = null;
+    const down = (event: PointerEvent) => {
+      if (!scopeRef.current || held !== null) return;
+      const rect = host.getBoundingClientRect();
+      if (!scopeRef.current.pressAt(event.clientX - rect.left, event.clientY - rect.top)) return;
+      held = event.pointerId;
+      host.setPointerCapture(held);
+      event.stopImmediatePropagation();
+    };
+    const up = (event: PointerEvent) => {
+      if (held !== event.pointerId) return;
+      held = null;
+      event.stopImmediatePropagation();
+      if (event.type === "pointercancel") scopeRef.current?.giveUp();
+      else scopeRef.current?.useUp();
+    };
+    host.addEventListener("pointerdown", down, true);
+    host.addEventListener("pointerup", up, true);
+    host.addEventListener("pointercancel", up, true);
+    return () => {
+      host.removeEventListener("pointerdown", down, true);
+      host.removeEventListener("pointerup", up, true);
+      host.removeEventListener("pointercancel", up, true);
+    };
+  }, []);
   const onUseHeld = useCallback((down: boolean) => {
     // While a hunt is up the Use key works the shot instead of the square
     // underneath -- the farmer is still walking the open map (the joystick

@@ -264,6 +264,7 @@ export interface StackAcresWorldApi {
    * `onClosed` fires on its own if there is no map to stalk on.
    */
   startHuntScope: (request: HuntScopeRequest) => void;
+  endHunt: () => void;
   /**
    * Hands the gauge's answer back to the map, so the farmer can act it out:
    * landed keeps him on a bent rod until `revealCatch`, escaped snaps the rod

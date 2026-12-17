@@ -4,6 +4,11 @@ import { quarryGrid, quarrySize } from "./quarry-sprites";
 
 describe("quarry sprites", () => {
   for (const species of QUARRY_SPECIES) {
+    it(`${species} has four distinct walking poses and a standing pose`, () => {
+      const frames = Array.from({ length: 5 }, (_, frame) => quarryGrid(species, frame));
+      expect(new Set(frames.map((pose) => pose.join(""))).size).toBe(5);
+      expect(frames.flat().every((row) => row.length === quarrySize(species).w - 2)).toBe(true);
+    });
     it(`${species}: every row is the same width and the size adds the outline`, () => {
       const rows = quarryGrid(species);
       expect(new Set(rows.map((row) => row.length)).size).toBe(1);

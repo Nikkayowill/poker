@@ -4516,9 +4516,7 @@
   }
 }
 
-/* The empire district's own resource HUD (v1 scaffold) -- top-left, over the
-   canvas, up only while the farmer is on that map. See stackacres-farm.tsx's
-   own doc comment on `onEmpireMap`. */
+/* Hunting is opt-in. Leave the ground free for walking and tools. */
 .sa-empire-hud {
   position: fixed;
   top: var(--hud-below-top, 64px);
@@ -4543,6 +4541,46 @@
   font-size: 12px;
   font-weight: 800;
   letter-spacing: 0.04em;
+}
+.sa-field-hunt {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  min-height: 34px;
+  color: var(--sa-ink);
+  font-family: var(--sa-font);
+  font-size: 13px;
+  font-weight: 800;
+}
+.sa-field-hunt:hover { text-decoration: underline; }
+.sa-field-guide {
+  pointer-events: auto;
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  display: grid;
+  gap: 10px;
+  width: min(286px, 90vw);
+  max-height: calc(100dvh - var(--hud-below-top, 64px) - 70px);
+  overflow: auto;
+  background: var(--sa-paint-fill-open);
+  border: 2px solid var(--sa-paint-line);
+  border-radius: var(--sa-r-chip);
+  box-shadow: var(--sa-paint-rim-sm), var(--sa-drop);
+  padding: 14px;
+  color: var(--sa-ink);
+  font: 600 13px/1.4 var(--sa-font);
+}
+.sa-field-guide label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
 }
 /* Building on the Far Field (empire-build.tsx): the contextual bar you place
    with and the tray of buildings. The entry point lives in the bag so the map

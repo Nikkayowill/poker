@@ -197,6 +197,30 @@ export function footClear(grid: Grid, p: Point): boolean {
   return true;
 }
 
+/** A wandering animal needs a clear stride, including room for its feet
+ * around corners. Try progressively shorter walks in tight clearings. */
+export function wildlifeStep(grid: Grid, from: Point, random: () => number, near = from): Point {
+  const start = random() * 2 * Math.PI;
+  for (let i = 0; i < 24; i++) {
+    const angle = start + i * 2.4;
+    const length = (64 + random() * 32) / (1 + Math.floor(i / 8));
+    const dx = Math.cos(angle) * length;
+    const dy = Math.sin(angle) * length;
+    const end = { x: from.x + dx, y: from.y + dy };
+    if (Math.hypot(end.x - near.x, end.y - near.y) > 132 || !lineClear(grid, from, end)) continue;
+    const steps = Math.ceil(length / 2);
+    let fits = true;
+    for (let j = 1; j <= steps; j++) {
+      if (!footClear(grid, { x: from.x + dx * j / steps, y: from.y + dy * j / steps })) {
+        fits = false;
+        break;
+      }
+    }
+    if (fits) return end;
+  }
+  return from;
+}
+
 /**
  * One step of `distance` px along the unit vector `dir`: straight on if his feet fit, sliding along a wall
  * if only one axis is blocked, or nudged round a corner he is nearly past.

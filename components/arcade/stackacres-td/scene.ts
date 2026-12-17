@@ -137,6 +137,10 @@ import { FAR_FIELD_MAP_X } from "@/lib/stackacres/far-field-ground";
 import { isWildMapTile, mapToSoilTile, soilToMapTile } from "@/lib/stackacres/hoeable";
 import { cropFieldObstaclePlacements } from "@/lib/stackacres/crop-field-obstacles";
 import { farFieldObstaclePlacements } from "@/lib/stackacres/far-field-obstacles";
+import { FAR_FIELD_TIMBER } from "@/lib/stackacres/far-field-timber";
+import { wildlifeStep } from "@/lib/stackacres-td/movement";
+import { farFieldBedKeys } from "@/lib/stackacres/hoeable";
+import { farFieldPathKeys } from "@/lib/stackacres/cobblestone";
 import type { SoilTier } from "@/lib/stackacres/soil-tiers";
 import { STACKACRES_HOUR_MS } from "@/lib/stackacres/clock";
 import { OPENING_PORCH_FARMER, OPENING_PORCH_RAY, OPENING_RAY_WAIT, facingToward } from "@/lib/stackacres/opening";
@@ -705,6 +709,7 @@ export class TopdownScene extends Phaser.Scene {
     spec: PropSpec;
     image: Phaser.GameObjects.Image;
     canopy?: Phaser.GameObjects.Image;
+    treeShade?: Phaser.GameObjects.Ellipse;
     stump?: boolean;
     /** The rest of a building drawn in strips (`image` is the first), and where each sorts. */
     extras?: Phaser.GameObjects.Image[];
@@ -1099,7 +1104,7 @@ export class TopdownScene extends Phaser.Scene {
     this.drops.update(time, delta);
     this.daylight.update(time, this.reducedMotion);
     this.sunlight.update(time, this.daylight.hour(), this.reducedMotion, this.cameras.main.worldView);
-    if (!this.area.indoor) this.life.update(time, this.daylight.hour(), this.reducedMotion, this.cameras.main.worldView);
+    if (!this.area.indoor) this.life.update(time, this.daylight.hour(), this.reducedMotion, this.cameras.main.worldView, this.areaName === "empire" ? this.grid : undefined);
     this.water.update(time, this.reducedMotion);
     this.livestock.update(time, delta, this.pos, this.animalOpenAt, this.reducedMotion);
     this.rain.update(time, delta, this.cameras.main.worldView, this.reducedMotion);
@@ -1593,8 +1598,12 @@ export class TopdownScene extends Phaser.Scene {
         .setDepth(-10)
         .setDisplaySize(this.area.width * this.area.tile, this.area.height * this.area.tile),
     );
-    for (const rawSpec of this.area.props) {
-      const naturalTreeId = treeNodeIdForProp(rawSpec);
+    const timber = name === "empire" ? FAR_FIELD_TIMBER.flatMap((tree): PropSpec[] => {
+      const template = this.landTemplate(tree);
+      return template ? [{ ...template, x: tree.x, y: tree.y, tag: `tree:${tree.id}`, blocks: [[tree.tx, tree.ty]] }] : [];
+    }) : [];
+    for (const rawSpec of [...this.area.props, ...timber]) {
+      const naturalTreeId = name === "homestead" ? treeNodeIdForProp(rawSpec) : null;
       const spec = naturalTreeId && !rawSpec.tag ? { ...rawSpec, tag: `tree:${naturalTreeId}` } : rawSpec;
       const image = this.keep(
         this.add
@@ -1629,7 +1638,10 @@ export class TopdownScene extends Phaser.Scene {
           ),
         );
       }
-      this.propImages.push({ spec, image, canopy, extras: cut?.extras, strips: cut?.strips });
+      const treeShade = spec.tag?.startsWith("tree:far-")
+        ? this.keep(this.add.ellipse(spec.x + 2, spec.y, spec.w * 0.76, 8, 0x183722, 0.28).setDepth(-1))
+        : undefined;
+      this.propImages.push({ spec, image, canopy, treeShade, extras: cut?.extras, strips: cut?.strips });
       if (gatherKindOfTag(spec.tag) === "forage") {
         // The picked-over stub, hidden until the bush is spent. It keeps the tag so a tap on it still answers.
         // A felled tree or mined boulder leaves nothing: its own picture just goes, and its tiles stop blocking.
@@ -1898,13 +1910,26 @@ export class TopdownScene extends Phaser.Scene {
    *  breaks himself, so nothing bars the way north. */
   private applyGates(): void {
     const blocked = new Set(this.area.blocked.map(([tx, ty]) => tileKey(tx, ty)));
-    for (const { spec, image, canopy, extras, stump } of this.propImages) {
+    // Saves from the original meadow take priority over new trees.
+    const cultivated = new Set<string>();
+    if (this.areaName === "empire") {
+      for (const key of farFieldBedKeys(this.soil)) cultivated.add(key);
+      for (const key of farFieldPathKeys(this.paths)) cultivated.add(key);
+      for (const b of this.empireBuildings) {
+        if ((b.area ?? "empire") !== "empire") continue;
+        for (const t of buildingTiles(b.kind, b.tx, b.ty)) cultivated.add(tileKey(t.tx, t.ty));
+        const door = doorTile(b.kind, b.tx, b.ty);
+        cultivated.add(tileKey(door.tx, door.ty));
+      }
+    }
+    for (const { spec, image, canopy, treeShade, extras, stump } of this.propImages) {
       const [kind, detail] = (spec.tag ?? "").split(":") as [string, ZoneId | undefined];
       const isSpent = spec.tag !== undefined && gatherKindOfTag(spec.tag) !== null && this.spent.has(spec.tag);
       const down = kind === "land" && detail !== undefined && (this.landDown.has(detail) || this.bedOverObstacle(detail));
       // Something that came down mid-swing stands until the blade lands on it.
       const held = spec.tag !== undefined && this.holding.has(spec.tag);
-      const visible = held ? !stump : stump ? isSpent : !(isSpent || down);
+      const covered = spec.tag?.startsWith("tree:far-") && spec.blocks.some(([x,y]) => cultivated.has(tileKey(x,y)));
+      const visible = !covered && (held ? !stump : stump ? isSpent : !(isSpent || down));
       image.setVisible(visible);
       const shelfDisplay = this.areaName === "grocery" && /shelf|produce|table/i.test(spec.tag ?? "");
       if (shelfDisplay) {
@@ -1912,6 +1937,7 @@ export class TopdownScene extends Phaser.Scene {
         for (const extra of extras ?? []) extra.setTint(this.shelvesBare ? 0x8a8f95 : 0xffffff);
       }
       canopy?.setVisible(visible);
+      treeShade?.setVisible(visible);
       for (const extra of extras ?? []) extra.setVisible(visible);
       if (visible) for (const [tx, ty] of spec.blocks) blocked.add(tileKey(tx, ty));
     }
@@ -3823,15 +3849,13 @@ export class TopdownScene extends Phaser.Scene {
   /** The map square a bed target stands on: a bare bed or grass, or the bed a crop
    *  grows in. Null for anything that is not worked on a bed -- an animal, a prop. */
   private bedSquareOf(target: Target): MapTile | null {
-    if (target.kind === "field") {
-      const { tx, ty } = soilTileAt(target.world.x, target.world.y);
-      return soilToMapTile(tx, ty);
-    }
-    if (target.kind === "unit") {
-      const tile = this.tileOfUnit.get(target.id);
-      return tile ? soilToMapTile(tile.tx, tile.ty) : null;
-    }
-    return null;
+    const tile = target.kind === "field" ? soilTileAt(target.world.x, target.world.y)
+      : target.kind === "unit" ? this.tileOfUnit.get(target.id) : undefined;
+    if (!tile) return null;
+    // The pathfinder uses local tiles. The shared soil plane places the Far
+    // Field 128 columns to the east, outside the pathfinder's grid.
+    const { mx, my } = soilToMapTile(tile.tx, tile.ty);
+    return { mx: this.areaName === "empire" ? mx - FAR_FIELD_MAP_X : mx, my };
   }
 
   /** Whether he can stand on this map square: on the map, and nothing blocking it. */
@@ -4613,6 +4637,7 @@ export class TopdownScene extends Phaser.Scene {
   setPaths(placed: readonly PathPiece[]): void {
     this.paths = [...placed];
     if (!this.booted) return;
+    if (this.areaName === "empire") this.applyGates();
     this.drawPaths();
   }
 
@@ -5216,6 +5241,10 @@ export class TopdownScene extends Phaser.Scene {
    *  lib/stackacres/hunt-proximity.ts plays its stalk in. Read fresh every
    *  frame rather than cached, since the joystick keeps moving him while a
    *  stalk is up. */
+  quarryWalk(from: Point, random: () => number, player: Point): Point {
+    return wildlifeStep(this.grid, from, random, player);
+  }
+
   farmerPoint(): Point {
     return { ...this.pos };
   }

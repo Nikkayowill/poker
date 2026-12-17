@@ -109,8 +109,29 @@ const GRIDS: Readonly<Record<QuarrySpecies, readonly string[]>> = {
 };
 
 /** The animal's picture, row by row, before the outline goes on. */
-export function quarryGrid(species: QuarrySpecies): readonly string[] {
-  return GRIDS[species];
+export function quarryGrid(species: QuarrySpecies, frame = 0): readonly string[] {
+  const rows = GRIDS[species];
+  if (!frame) return rows;
+  // Two extended poses and two passing poses. Pivot each leg at the
+  // shoulder/hip, lifting the trailing hooves as the other pair plants.
+  const top = { rabbit: 11, deer: 19, boar: 15 }[species];
+  const feet = species === "boar" ? rows.length - 2 : rows.length - 1;
+  const stride = [0, 1, 0, -1, 0][frame];
+  const passing = frame === 2 ? 1 : frame === 4 ? -1 : 0;
+  const result = rows.map((row, y) => y < top ? [...row] : Array<string>(row.length).fill("."));
+  for (let y = top; y <= feet; y++) {
+    const t = (y - top) / (feet - top);
+    [...rows[y]].forEach((cell, x) => {
+      if (cell === ".") return;
+      const near = species === "rabbit" ? x < 9 : species === "boar" ? x < 10 || x >= 26 : x < 10 || x >= 22;
+      const side = near ? 1 : -1;
+      const swing = species === "rabbit" ? 2 : 4;
+      const dx = side * Math.round(stride * swing * t + passing * Math.sin(Math.PI * t) * 1.5);
+      const lift = passing === side ? Math.round(t * t * (species === "rabbit" ? 1 : 2)) : 0;
+      result[y - lift][x + dx] = cell;
+    });
+  }
+  return result.map((row) => row.join(""));
 }
 
 export function quarryTextureKey(species: QuarrySpecies): string {
@@ -124,10 +145,10 @@ export function quarrySize(species: QuarrySpecies): { w: number; h: number } {
 }
 
 /** Draws the animal into a texture once; later calls are free. */
-export function ensureQuarryTexture(scene: Phaser.Scene, species: QuarrySpecies): string {
-  const key = quarryTextureKey(species);
+export function ensureQuarryTexture(scene: Phaser.Scene, species: QuarrySpecies, frame = 0): string {
+  const key = quarryTextureKey(species) + (frame ? `-walk-${frame}` : "");
   if (scene.textures.exists(key)) return key;
-  const rows = GRIDS[species];
+  const rows = quarryGrid(species, frame);
   const { w, h } = quarrySize(species);
   const texture = scene.textures.createCanvas(key, w, h);
   if (!texture) return key;

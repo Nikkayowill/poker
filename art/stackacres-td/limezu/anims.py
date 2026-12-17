@@ -201,11 +201,8 @@ candle = lambda: strip(f"{MI}candle.png", 16)
 
 
 def farmhouse(a):
-    a.at(fire(), 13 * T, 3 * T + 13, 120, z=1)                            # the fire in the sitting-room grate
-    a.at(cat(), 14 * T + 4, 5 * T + 12, 260)                              # the cat asleep in front of it
-    a.at(strip(f"{MI}cuckoo_clock.png", 16), 14 * T + 10, 12 * T + 14, 400, depth=12 * T + 15)   # entry hall clock
-    a.at(coffee(), 5 * T + 8, 3 * T - 1, 180, lift=11, z=3)               # a cup steaming on the kitchen counter
-    a.at(candle(), 4 * T + 8, 7 * T - 1, 200, lift=11, z=3, hours=NIGHT)   # supper candles on the dining table
+    a.at(fire(), 10 * T, 2 * T + 13, 120, z=1)                            # the fire in the grate, on the door's axis
+    a.at(coffee(), 3 * T + 8, 3 * T - 1, 180, lift=11, z=3)               # a cup steaming on the kitchen counter
 
 
 def barn(a):
@@ -219,10 +216,8 @@ def workshop(a):
 
 
 def lounge(a):
-    a.at(fire(), 14 * T, 3 * T + 13, 120, z=1)                            # the fire in the grate
-    for x in (10 * T + 8, 17 * T + 4): a.at(wall_candle(), x, 2 * T - 2, 220, depth=2 * T)   # sconces on the back wall
-    for (x, y) in [(20 * T, 11 * T - 1), (20 * T, 14 * T - 1)]: a.at(candle(), x + 6, y, 200, lift=11, z=3)  # table candles
-    a.at(coffee(), 9 * T + 8, 6 * T - 1, 180, lift=11, z=3)               # something hot on the bar
+    a.at(fire(), 13 * T, 2 * T + 13, 120, z=1)                            # the fire in the grate, on the door's axis
+    for x in (13 * T - 56, 13 * T + 56): a.at(wall_candle(), x, 2 * T - 2, 220, depth=2 * T)   # sconces either side
 
 
 def grocery(a):

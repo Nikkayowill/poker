@@ -174,6 +174,19 @@ def glove(d):
     d.polygon([(4,10),(4,6),(5,5),(6,6),(6,3),(7,2),(8,3),(8,2),(9,1),(10,2),(10,3),(11,3),(12,4),(12,7),(13,5),(14,6),(13,9),(11,10)],fill=C('dirt'))
     for x in (7,9): d.line([(x,3),(x,7)],fill=C('dirt2'))
     d.line([(11,4),(11,7)],fill=C('dirt2')); d.line([(5,6),(5,9)],fill=C('goldhi'))
+def hand(d):
+    # An open bare hand, fingers up, in a red cuff. Skin is the one warm tone in the set so it
+    # cannot be read as a shell or a glove next to the brown tools.
+    skin, shade, hi = '#f2b98d', '#d98f62', '#ffe0c2'
+    d.rectangle([4,8,11,12],fill=skin)                       # palm
+    for x0,top in ((4,4),(6,2),(8,1),(10,3)):                 # four fingers
+        d.rectangle([x0,top,x0+1,8],fill=skin)
+        d.line([(x0,top),(x0,top+1)],fill=hi)
+    d.polygon([(4,9),(1,6),(0,7),(1,10),(4,12)],fill=skin)    # thumb
+    d.line([(1,7),(1,8)],fill=hi)
+    for x in (6,8,10): d.line([(x,5 if x==6 else 4,),(x,8)],fill=shade)  # finger gaps
+    d.line([(11,9),(11,12)],fill=shade); d.line([(4,12),(11,12)],fill=shade)
+    d.rectangle([3,13,12,14],fill=C('red')); d.line([(3,14),(12,14)],fill=C('red2')); d.line([(3,13),(12,13)],fill=C('redhi'))
 def egg(d):
     d.ellipse([4,2,11,14],fill=C('trim')); d.ellipse([5,3,9,9],fill=C('white')); d.line([(10,8),(10,12)],fill=C('trim2')); d.line([(6,13),(9,13)],fill=C('trim2'))
 def sack(d):
@@ -228,7 +241,7 @@ def cobble(d):
             d.rectangle([x0,y,x1,y+3],fill=C('steel'))
             d.line([(x0,y),(x1,y)],fill=C('white')); d.line([(x0,y),(x0,y+3)],fill=C('white'))
             d.line([(x0,y+3),(x1,y+3)],fill=C('steel3')); d.line([(x1,y),(x1,y+3)],fill=C('steel2'))
-TOOLS={'cobble':cobble,'bag':bag,'hand':glove,'hoe':hoe,'can':can,'pouch':pouch,'fence':fence,'egg':egg,'sack':sack,'build':build}
+TOOLS={'cobble':cobble,'bag':bag,'hand':hand,'hoe':hoe,'can':can,'pouch':pouch,'fence':fence,'egg':egg,'sack':sack,'build':build}
 def coin():
     c=Canvas(12,12); yy,xx=np.mgrid[0:12,0:12]; r=np.hypot(xx+0.5-6,yy+0.5-6)
     face=r<=5.6; c.put(face,'gold')

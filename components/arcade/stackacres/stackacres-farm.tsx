@@ -4930,7 +4930,6 @@ export function StackAcresFarm() {
               setSeedWheelOpen(false);
               setBagOpen((open) => !open);
             }}
-            panelOpen={bagOpen || seedWheelOpen}
           />
 
           {bagOpen && (

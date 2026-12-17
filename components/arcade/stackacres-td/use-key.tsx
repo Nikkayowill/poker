@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 
 /**
- * The Use key, bottom left across from the thumb stick: work the square under the
+ * The Use key, bottom right across from the thumb stick: work the square under the
  * farmer's feet with whatever the belt is holding (components/arcade/stackacres/stackacres-toolbelt.tsx).
  *
  * Press it and the one square he is standing on is worked. HOLD it and walk,
@@ -102,6 +102,7 @@ export function StackAcresUseKey({
       <svg viewBox="0 0 100 100" aria-hidden="true">
         <circle cx="50" cy="50" r="30" />
       </svg>
+      <span className="sa-control-caption">{label}</span>
     </button>
   );
 }

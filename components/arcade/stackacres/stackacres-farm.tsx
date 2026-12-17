@@ -4703,18 +4703,6 @@ export function StackAcresFarm() {
       )}
       <header className="floor-bar">
         <div className="floor-bar-left">
-          {/* Not the shared FloorBackLink: that one leaves for the StackChips
-              games list, but StackAcres has its own front door now (Play /
-              Profile / Settings / Leave, stackacres-play-screen.tsx) -- this
-              returns there instead of bouncing a player all the way out of
-              the farm. */}
-          <button
-            type="button"
-            className="floor-back"
-            onClick={() => { panelSound(); setHasStarted(false); }}
-          >
-            <StackAcresPixelIcon name="back" /> Back
-          </button>
           <button type="button" className="htp-trigger" onClick={openMap}>
             <StackAcresPixelIcon name="map" /> Map
           </button>
@@ -4764,7 +4752,9 @@ export function StackAcresFarm() {
                 fully funded account. */}
             <strong>{profile?.unlimitedGold ? "∞" : profile ? profile.goldBalance.toLocaleString() : "—"}</strong>
           </span>
-          {compactNav && <StackAcresHudOverflow>{secondaryHud}</StackAcresHudOverflow>}
+          <StackAcresHudOverflow onReturnHome={() => { panelSound(); setHasStarted(false); }}>
+            {compactNav ? secondaryHud : <span className="sa-sr">Farm menu</span>}
+          </StackAcresHudOverflow>
         </div>
       </header>
 

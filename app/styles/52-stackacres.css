@@ -583,7 +583,7 @@
 
 
 /* ---- the thumb stick --------------------------------------------------
- * Bottom-right, where a right thumb rests with the phone on its side
+ * Bottom-left, where a left thumb rests with the phone on its side
  * (stackacres-td/joystick.tsx). Touch screens only: a mouse clicks where it
  * wants to go. */
 .sa-joystick {
@@ -653,8 +653,8 @@
 }
 
 /* ---- the Use key ------------------------------------------------------
- * Bottom left, across from the thumb stick: the right thumb walks while the
- * left one chops, waters or harvests, and holding it down while walking is
+ * Bottom right, across from the thumb stick: the left thumb walks while the
+ * right one chops, waters or harvests, and holding it down while walking is
  * what strokes a whole row (stackacres-td/use-key.tsx). Shown on a mouse too,
  * unlike the stick, because it is the only way to work the square underfoot
  * without tapping it. */
@@ -5774,13 +5774,13 @@
 .sa-bag-text strong { font-size: 14px; line-height: 1.2; }
 .sa-bag-text span { font-size: 11px; line-height: 1.25; opacity: .8; }
 
-/* The thumb controls share the bottom line. */
+/* The thumb controls share the bottom line: movement left, action right. */
 .sa-joystick {
-  right: var(--hud-right);
+  left: var(--hud-left);
   bottom: var(--hud-bottom);
 }
 .sa-use-key {
-  left: var(--hud-left);
+  right: var(--hud-right);
   bottom: var(--hud-bottom);
 }
 

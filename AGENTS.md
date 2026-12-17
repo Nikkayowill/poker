@@ -53,6 +53,14 @@ This applies to every sub-agent and every Codex CLI run, with no exceptions and 
   has uncommitted work: `git worktree add .claude/worktrees/<name> -b <branch> origin/main`, then
   `codex exec -C <that worktree>`. The person who started it reviews the diff and merges that branch.
 
+## Multi-agent git safety
+
+- Always work in an isolated `git worktree` on a feature branch off `origin/main`.
+- If `origin/main` advances while you are working: commit your current changes first, then run
+  `git fetch origin && git rebase origin/main` and resolve any conflicts before pushing. Fetch again right before
+  you push or open a PR.
+- The destructive-git ban above covers `git checkout -- .` too.
+
 ## Commands
 
 `npm run dev` · `npm test` · `npm run test:e2e` · `npm run lint` · `npm run build`

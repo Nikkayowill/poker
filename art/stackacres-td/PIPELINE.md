@@ -14,8 +14,8 @@ sprites, critters, buildings, forest, bus, fence, sprinkler, waterfall,
 water-film, and fish assets are loaded from `public/stackacres-td/common/`.
 
 Most of the old `rich/` and `pixellab/` generators are retired. The retained
-`rich/` modules are still dependencies of `areas/rig/homestead.py` and
-`rich/export_buildings.py`, which produce live Homestead/common art. The
+`rich/` modules are still dependencies of `areas/rig/homestead.py`, which produces live Homestead/common art.
+The placeable buildings atlas and the eight LimeZu crops come from `limezu/buildings.py` and `limezu/crops.py`. The
 character rig remains a source for `areas/rig/export.py`; it is separate from
 the current LimeZu character generator. Do not remove a loaded asset without
 tracing its Phaser preload and area JSON.

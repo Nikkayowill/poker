@@ -101,7 +101,7 @@ import {
   waterSound,
 } from "@/lib/audio/stackacres-sfx";
 import { bedIsWet, showsSeeds, soilTint } from "@/lib/stackacres/soil-moisture";
-import { cropFrame } from "@/lib/stackacres-td/crop-frames";
+import { cropFrame, witheredFrame } from "@/lib/stackacres-td/crop-frames";
 import type { ReflectSource, WaterSpec } from "@/lib/stackacres-td/water";
 import { BED_DROP_FROM, BED_DROP_MS, HOE_STRIKE_MS } from "@/lib/stackacres-td/hoe";
 import { CRIT_BUZZ, TOOL_BUZZ, buzz } from "@/lib/stackacres/haptics";
@@ -2160,7 +2160,7 @@ export class TopdownScene extends Phaser.Scene {
     if (unit.stock === "steer") return `cattle_${side}_hereford`;
     if (zone === "wallow") return `sheep_${side}`;
     if (zone === "oxfields") return unit.id.charCodeAt(0) % 2 ? `cattle_${side}` : `cattle_${side}_plain`;
-    if (unit.state === "mucked") return "crop_withered";
+    if (unit.state === "mucked") return witheredFrame(unit.stock);
     if (showsSeeds(unit)) return "crop_seeds";
     const stage = unit.state === "ready" ? 2 : (unit.progress ?? 0) < 0.5 ? 0 : 1;
     return cropFrame(unit.stock, stage);

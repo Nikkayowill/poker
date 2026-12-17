@@ -559,7 +559,7 @@ fh, fh_out = door("farmhouse", 121, 16)
 bn, bn_out = door("barn", 120, 40)
 ws, ws_out = door("workshop", 40, 16)
 SPAWN = {"x": 472, "y": 408}
-exits = [dict(fh, to="farmhouse", spawn={"x": 208, "y": 230}), dict(bn, to="barn", spawn={"x": 208, "y": 182}), dict(ws, to="workshop", spawn={"x": 48, "y": 166}),
+exits = [dict(fh, to="farmhouse", spawn={"x": 160, "y": 150}), dict(bn, to="barn", spawn={"x": 208, "y": 182}), dict(ws, to="workshop", spawn={"x": 48, "y": 166}),
          {"to": "empire", "x": 1014, "y": 520, "w": 10, "h": 40, "spawn": {"x": 48, "y": 240}},
          {"to": "city", "x": 0, "y": 584, "w": 10, "h": 40, "spawn": {"x": 1048, "y": 392}},
          {"to": "thicket", "x": 968, "y": 20, "w": 40, "h": 12, "spawn": {"x": 320, "y": 430}}]

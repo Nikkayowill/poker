@@ -8,6 +8,7 @@ type SceneHandle = {
       placeFarmer: (area: string, at: { x: number; y: number }) => Promise<void>;
       areaName: string;
       travelling: boolean;
+      isWalking: () => boolean;
     };
   };
 };
@@ -75,10 +76,15 @@ test("walks through the City's inn door into the real Lantern Lounge room", asyn
     return scene.travelling ? "" : scene.areaName;
   })).toBe("lounge");
   await expect(page.locator(".sa-place-tag")).toHaveText("The Lantern Lounge");
+  await page.waitForTimeout(700);
+  await page.screenshot({ path: test.info().outputPath("inside-lounge.png") });
   await tapMap(page, 208, 160);
   await expect(page.getByRole("heading", { name: "Choose your table" })).toBeVisible();
   await page.getByRole("button", { name: "Back to the lounge" }).click();
-  await tapMap(page, 256, 312);
+  // Out through the doorway, back in front of the inn.
+  await tapMap(page, 208, 230);
+  await expect.poll(() => page.evaluate(() => (window as unknown as SceneHandle).__stackacres.scene.isWalking())).toBe(false);
+  await tapMap(page, 208, 248);
   await expect.poll(() => page.evaluate(() => {
     const scene = (window as unknown as SceneHandle).__stackacres.scene;
     return scene.travelling ? "" : scene.areaName;

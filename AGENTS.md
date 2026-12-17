@@ -42,6 +42,17 @@ Realtime is invalidation only: clients receive a version signal, then refetch a 
 - Treat `river_*` cookies/module names and Sentry slugs as legacy compatibility IDs, not branding; migrate deliberately.
 - Do not touch unrelated user changes; `.claude/` may be locally untracked.
 
+## Hard rule: no destructive git, and Codex gets its own worktree
+
+This applies to every sub-agent and every Codex CLI run, with no exceptions and no "just this once".
+
+- Never run `git restore`, `git reset --hard`, `git checkout -- <path>` or `git clean` (any flags). Never delete or
+  overwrite files you did not create to get back to a clean tree either (`rm`, `cp` from `git show`, and so on).
+- Changes in files outside your allowed list are not yours to undo. Leave them and say so in your report.
+- Codex CLI always runs in its own isolated git worktree on its own branch, never in a worktree where someone else
+  has uncommitted work: `git worktree add .claude/worktrees/<name> -b <branch> origin/main`, then
+  `codex exec -C <that worktree>`. The person who started it reviews the diff and merges that branch.
+
 ## Commands
 
 `npm run dev` · `npm test` · `npm run test:e2e` · `npm run lint` · `npm run build`

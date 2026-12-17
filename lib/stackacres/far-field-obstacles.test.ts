@@ -2,9 +2,24 @@ import { describe, expect, it } from "vitest";
 import { LAND_OBSTACLES } from "./land-clearing";
 import { farFieldObstaclePlacements } from "./far-field-obstacles";
 import { FAR_FIELD_WILD_ROWS } from "./far-field-ground";
+import { FAR_FIELD_TIMBER } from "./far-field-timber";
+import { tilePath } from "@/lib/stackacres-td/movement";
+import { isWoodNodeId } from "./tree-nodes";
 import { EMPIRE_BUILDINGS, mapForArea, placementProblem } from "./empire-buildings";
 
 describe("Far Field clearing deal", () => {
+  it("keeps every renewable grove reachable alongside the original clearing deal", () => {
+    const map = mapForArea("empire");
+    const original = farFieldObstaclePlacements().map(t => `${t.tx},${t.ty}`);
+    const grid = { ...map, blocked: new Set([...map.blocked, ...original]) };
+    for (const { tx, ty, id } of FAR_FIELD_TIMBER) {
+      expect(isWoodNodeId(id)).toBe(true);
+      expect(original).not.toContain(`${tx},${ty}`);
+      expect(FAR_FIELD_WILD_ROWS[ty][tx]).toBe("1");
+      expect([[1,0],[-1,0],[0,1],[0,-1]].some(([dx,dy]) =>
+        tilePath(grid, [map.spawn.tx,map.spawn.ty], [tx+dx,ty+dy]) !== null), id).toBe(true);
+    }
+  });
   it("deals the complete seeded mix onto wild ground", () => {
     const placed = farFieldObstaclePlacements();
     expect(placed).toHaveLength(LAND_OBSTACLES.empire.length);

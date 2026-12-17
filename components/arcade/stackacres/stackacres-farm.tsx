@@ -979,6 +979,8 @@ export function StackAcresFarm() {
   // each `start-hunt` and keeps it for that attempt.
   const [hunt, setHunt] = useState<HuntView | null>(null);
   const [huntAssist, setHuntAssist] = useState(false);
+  const [huntGuide, setHuntGuide] = useState(false);
+  const [stalking, setStalking] = useState(false);
   const huntAssistRef = useRef(false);
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -2527,7 +2529,9 @@ export function StackAcresFarm() {
             }
           } else {
             const attemptId = started.attemptId;
+            setStalking(!!world.current);
             world.current?.startHuntScope({
+              onClosed: () => setStalking(false),
               species: started.species,
               weapon: started.weapon,
               level: started.level,
@@ -3168,6 +3172,7 @@ export function StackAcresFarm() {
     setPlaceTag((was) => ({ name, n: (was?.n ?? 0) + 1 }));
     setOnHomesteadMap(name === "The Homestead");
     setOnEmpireMap(name === "The Far Field");
+    setHuntGuide(false);
     setOnGroceryMap(name === "The Grocery");
     setInside(name === "Barn" || name === "Workshop" || name === "Your House" || name === "The Grocery" || name === "The Lantern Lounge");
     if (name !== "The Grocery") setDesk(null);
@@ -4659,26 +4664,40 @@ export function StackAcresFarm() {
           {placeTag.name}
         </div>
       )}
-      {/* The Far Field's own resource row -- v1 scaffold,
-          docs/stackacres-second-map-direction.md section 6a. Gold is already
-          in the header, so it is not repeated here; Wood/Wheat/Workers
-          are honest zeros (StackAcresResponse's own doc comment) until that
-          map's clearing/hiring economy exists. Only up while actually on
-          that map, top right under the header, out of the belt's corner. */}
-      {onEmpireMap && (
-        <div className="sa-empire-hud" role="status" aria-label="Far Field resources">
+      {stalking && (
+        <div className="sa-empire-hud">
+          <button type="button" className="sa-field-hunt" onClick={() => world.current?.endHunt()}>Leave hunt</button>
+        </div>
+      )}
+      {onEmpireMap && !build.buildMode && !stalking && (
+        <div className="sa-empire-hud" role="group" aria-label="Far Field">
           <span className="sa-empire-stat" title="Wood">
             <StackAcresPixelIcon name="wood" />
-            <strong>{empire.wood.toLocaleString()}</strong>
+            <strong>{(processing.inventory.wood ?? 0).toLocaleString()} wood</strong>
           </span>
-          <span className="sa-empire-stat" title="Wheat">
-            <StackAcresPixelIcon name="wheat" />
-            <strong>{empire.wheat.toLocaleString()}</strong>
-          </span>
-          <span className="sa-empire-stat" title="Workers">
-            <StackAcresPixelIcon name="workers" />
-            <strong>{empire.workers.toLocaleString()}</strong>
-          </span>
+          <button type="button" className="sa-field-hunt" aria-expanded={huntGuide} onClick={() => setHuntGuide(!huntGuide)}>
+            <StackAcresIcon name="ico-bow" size={20} /> Hunt
+          </button>
+          {huntGuide && (
+            <section className="sa-field-guide" aria-label="Hunting guide">
+              <strong>On the trail</strong>
+              <span>Move while the animal walks. Stop when it watches. Tap it up close to aim, then hold and release in the green.</span>
+              <span>Big game needs a tag. You have {processing.inventory.hunting_tag ?? 0}.</span>
+              <label>
+                <input type="checkbox" checked={huntAssist} onChange={(event) => chooseHuntAssist(event.target.checked)} />
+                Easy aim · wider target, no prime cut
+              </label>
+              <button type="button" className="sa-cta" disabled={isPending("start-hunt")}
+                onClick={() => {
+                  setHuntGuide(false);
+                  const field = fieldRef.current?.getBoundingClientRect();
+                  onWorldThicketTap({ x: (field?.width ?? window.innerWidth) / 2, y: (field?.height ?? window.innerHeight) / 2 });
+                }}>
+                Track game · {HUNTING_STALK_ENERGY} energy
+              </button>
+              <button type="button" className="sa-field-hunt" onClick={() => setHuntGuide(false)}>Keep exploring</button>
+            </section>
+          )}
         </div>
       )}
       {build.controls}
@@ -5384,7 +5403,7 @@ export function StackAcresFarm() {
                       <StackAcresIcon name="ico-huntingtag" size={40} />
                       <h3>Hunting Tag</h3>
                       <p className="sa-stock-terms">
-                        Lets you take one deer or boar in the Deep Woods. Rabbits need no tag. Only grown animals,
+                        Lets you take one deer or boar in the Deep Woods or Far Field. Rabbits need no tag. Only grown animals,
                         and only a clean shot uses the tag.
                       </p>
                       <p className="sa-stock-yield">

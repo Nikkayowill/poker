@@ -12,7 +12,7 @@ outcrop, an old stable by the track, a windpump, a lake pier and a campsite hidd
 tagged but the well."""
 import glob, hashlib, json, math, os, random, sys
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw
 
 sys.path.insert(0, os.path.dirname(__file__))
 from autotile import Block, paint_padded
@@ -135,7 +135,19 @@ _m = water | road | field
 for _ in range(1): _m = _m | np.roll(_m, 1, 0) | np.roll(_m, -1, 0) | np.roll(_m, 1, 1) | np.roll(_m, -1, 1)
 tall &= ~_m
 paint_padded(tidy(tall, 1), Block(EAUTO, 12, by_alpha=True), canvas)
-paint_padded(road, Block(AUTO, 0), canvas)
+# Worn footpaths remain plantable, keeping the original wild-ground deal
+# stable for saved farms. Connect both bridge landings and the lake pier.
+walks = road.copy()
+for points in [
+    [(13,16),(11,23),(10,31),(9,37),(9,41),(11,45),(11,47)],
+    [(30,18),(29,23),(30,27),(30,30),(37,30)],
+    [(42,30),(49,30),(49,24),(46,18)],
+    [(50,30),(52,37),(57,40),(65,42),(70,41),(74,41)],
+    [(57,40),(59,44),(62,47),(66,49)],
+    [(12,23),(18,21),(24,21),(29,23)],
+]:
+    walks |= stroke_mask(points, 1.07, .12)
+paint_padded(walks & ~water, Block(AUTO, 0), canvas)
 paint_padded(water, Block(AUTO, 2), canvas)
 
 TERR = f"{ME}/1_Terrains_and_Fences_Singles_16x16/ME_Singles_Terrains_and_Fences_16x16_"
@@ -155,8 +167,44 @@ for _ in range(900):
 for (y, x) in zip(*np.where(erode(water, 2))):
     if rng.random() < .1: canvas.alpha_composite(rng.choice(PWATER), (x * 16, y * 16))
 PLANK = ext("11_Camping_Singles_16x16", "Camping_16x16_Pier_11")
-PLANK_H = PLANK.rotate(90, expand=True)
-for (y, x) in zip(*np.where(bridge)): canvas.alpha_composite(PLANK_H.crop((0, 0, 16, 16)), (x * 16, y * 16))
+POST_CAP = ext("11_Camping_Singles_16x16", "Camping_16x16_Pier_Bridge_3")
+POST_CAP = POST_CAP.crop(POST_CAP.getbbox())
+
+
+def paint_footbridge(x, y, width, depth):
+    # Extend the grain along the boards without repeating the end seams of
+    # the pier tile. The full deck still matches the existing walkable mask.
+    grain = PLANK.rotate(90, expand=True).crop((0, 4, 16, 12))
+    span = Image.new("RGBA", (width + 4, depth + 23))
+    draw = ImageDraw.Draw(span)
+    draw.polygon([(4, 18), (width, 18), (width + 3, depth + 14), (6, depth + 17)],
+                 fill=(25, 42, 55, 92))
+    posts = sorted(set([4, width - 1] + list(range(26, width - 17, 22))))
+    for post in posts:
+        draw.rectangle((post - 2, depth, post + 3, depth + 21), fill="#3e3030")
+        draw.rectangle((post - 1, depth, post + 1, depth + 19), fill="#745039")
+    draw.rectangle((2, 10, width + 1, depth + 14), fill="#4b3734")
+    for board_y in range(0, depth, grain.height):
+        for board_x in range(0, width, grain.width):
+            span.alpha_composite(grain, (2 + board_x, 10 + board_y))
+    draw.rectangle((2, depth + 10, width + 1, depth + 12), fill="#93603b")
+    draw.line((2, depth + 13, width + 1, depth + 13), fill="#694432")
+
+    # The lower rail sits above the exposed fascia. Leave both ends open
+    # across the centre of the deck.
+    for rail_y in (5, depth + 3):
+        draw.rectangle((4, rail_y, width - 1, rail_y + 3), fill="#5c3a2d")
+        draw.line((4, rail_y, width - 1, rail_y), fill="#c9985d")
+        for post in posts:
+            draw.rectangle((post - 2, rail_y - 2, post + 2, rail_y + 6), fill="#63412f")
+            draw.line((post - 1, rail_y, post - 1, rail_y + 5), fill="#b77e49")
+            span.alpha_composite(POST_CAP, (post - POST_CAP.width // 2, rail_y - POST_CAP.height // 2 - 1))
+    canvas.alpha_composite(span, (x - 2, y - 10))
+
+
+for y0, y1 in BRIDGES:
+    cols = np.where(bridge[y0])[0]
+    paint_footbridge(cols[0] * T, y0 * T, len(cols) * T, (y1 - y0) * T)
 pier = np.zeros((H, W), bool); pier[45:50, 10:12] = True; pier &= water | np.roll(water, 1, 0)
 for (y, x) in zip(*np.where(pier)): canvas.alpha_composite(PLANK.crop((0, 0, 16, 16)), (x * 16, y * 16))
 

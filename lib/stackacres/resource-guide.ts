@@ -129,7 +129,7 @@ const DESCRIPTIONS: Readonly<Record<GuideItemId, string>> = {
   bluegill: "The common catch from the Homestead lake.",
   trout: "A fair catch from the Homestead lake.",
   catfish: "The rare catch from the Homestead lake.",
-  meat: "Game meat from a clean harvest in the Deep Woods.",
+  meat: "Game meat from a clean harvest in the Deep Woods or the Far Field.",
   prime_venison: "The best cut, from a shot in the heart of the green.",
   pelt: "A clean pelt from a deer or boar.",
   hunting_tag: "A licence for one deer or boar. Bought at the Supply Store.",
@@ -164,8 +164,8 @@ const DESCRIPTIONS: Readonly<Record<GuideItemId, string>> = {
  */
 export const GATHER_SOURCES: Readonly<Record<"fishing" | "hunting" | "wood" | "stone", ResourceSource>> = {
   fishing: { label: "Fish off the dock at the Homestead lake", open: true },
-  hunting: { label: "Hunt in the Deep Woods, past the cave in the Homestead's northeast hill", open: true },
-  wood: { label: "Chop the trees on the Homestead", open: true },
+  hunting: { label: "Hunt in the Deep Woods or choose Hunt in the Far Field", open: true },
+  wood: { label: "Chop the trees on the Homestead or in the Far Field", open: true },
   stone: { label: "Break the boulders in the wild land round the yard", open: true },
 };
 

@@ -1,4 +1,5 @@
 import homesteadArea from "@/public/stackacres-td/areas/homestead/area.json";
+import { FAR_FIELD_TIMBER } from "./far-field-timber";
 
 /** Every natural Homestead tree is a profile-owned wood node. */
 type TreeProp = { x: number; y: number; frame: string; h: number; sway?: unknown; tag?: string };
@@ -19,7 +20,7 @@ function idForProp(prop: TreeProp): string {
 const TREE_ID_BY_KEY = new Map(treeProps.map((prop) => [propKey(prop), idForProp(prop)]));
 
 /** Every natural tree on the current Homestead map. */
-export const WOOD_NODE_IDS: readonly string[] = [...TREE_ID_BY_KEY.values()];
+export const WOOD_NODE_IDS: readonly string[] = [...TREE_ID_BY_KEY.values(), ...FAR_FIELD_TIMBER.map(t => t.id)];
 
 export type WoodNodeId = string;
 

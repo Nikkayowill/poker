@@ -7,6 +7,7 @@ import {
   NIBBLE_MIN_MS,
   CAST_SHOWN_ABOVE_FEET,
   CAST_MAX_REACH,
+  CAST_SIDES,
   CAST_MIN_REACH,
   CAST_SWEEP_MS,
   ROD_TIP,
@@ -56,10 +57,10 @@ describe("castAnims", () => {
     expect(tension.yoyo).toBe(true);
   });
 
-  it("registers both sides of every beat under a unique key", () => {
+  it("registers every side of every beat under a unique key", () => {
     const keys = castAnims().map((a) => a.key);
     expect(new Set(keys).size).toBe(keys.length);
-    expect(keys).toHaveLength(6);
+    expect(keys).toHaveLength(12);
   });
 });
 
@@ -67,6 +68,8 @@ describe("rodOutFrame", () => {
   it("holds the last frame of the swing, where the rod is already out", () => {
     expect(rodOutFrame("left")).toBe(String(TAGS.get("fish_left")!.to));
     expect(rodOutFrame("right")).toBe(String(TAGS.get("fish_right")!.to));
+    expect(rodOutFrame("up")).toBe(String(TAGS.get("fish_up")!.to));
+    expect(rodOutFrame("down")).toBe(String(TAGS.get("fish_down")!.to));
   });
 });
 
@@ -96,6 +99,10 @@ describe("bobberSpot", () => {
     expect(bobberSpot(stand, "left", 40).x).toBeLessThan(stand.x);
     expect(bobberSpot(stand, "right", 40).x).toBeGreaterThan(stand.x);
     expect(bobberSpot(stand, "left", 40).y).toBe(bobberSpot(stand, "right", 40).y);
+    expect(bobberSpot(stand, "up", 40).y).toBeLessThan(stand.y);
+    expect(bobberSpot(stand, "down", 40).y).toBeGreaterThan(stand.y);
+    expect(bobberSpot(stand, "up", 40).x).toBe(stand.x);
+    expect(bobberSpot(stand, "down", 40).x).toBe(stand.x);
   });
 });
 
@@ -136,7 +143,7 @@ describe("ROD_TIP", () => {
   });
 
   it("covers the frames the fight and the wait hold", () => {
-    for (const side of ["left", "right"] as const) {
+    for (const side of CAST_SIDES) {
       expect(ROD_TIP[rodOutFrame(side)]).toBeDefined();
       expect(ROD_TIP[aimFrame(side)]).toBeDefined();
       const tension = castAnims().find((a) => a.key === castAnimKey("tension", side))!;

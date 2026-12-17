@@ -48,6 +48,7 @@ import {
   type CastSide,
 } from "@/lib/stackacres-td/fishing-cast";
 import { CITY_BANKS, bankReach, type FishingBank } from "@/lib/stackacres-td/city-fishing";
+import { nearestShoreSpot, shoreAt, shoreReach, type Shore } from "@/lib/stackacres-td/shore-casting";
 import {
   DRIP_EVERY_MS,
   DRIP_FALL_PX,
@@ -420,6 +421,8 @@ const DOCK_PLANKS = new Phaser.Geom.Rectangle(382, 80, 32, 112);
 const NEAR_WATER = 64;
 /** A tap this close to a bank, or on the water out from it, fishes from it. */
 const BANK_TAP_REACH = 24;
+/** On the Homestead the rod comes out within this many px of any water, not only the dock. */
+const NEAR_SHORE = 36;
 const WALK_SPEED = 72; // px/s
 /** The farmer's 6-frame walk from the character export is timed for full walking speed, so it plays at 1x there. */
 const WALK_TIMED_FOR = 72;
@@ -651,6 +654,8 @@ interface UnitNode {
 interface CastRun {
   phase: CastPhase;
   side: CastSide;
+  /** The Homestead water this cast lands in, null on the City's banks and anywhere else (shore-casting.ts). */
+  shore: Shore | null;
   at: TapPoint;
   /** The power bar's reading when the cast was let go, 0 to 1 (fishing-cast.ts `castPowerAt`). */
   power: number;
@@ -2675,6 +2680,48 @@ export class TopdownScene extends Phaser.Scene {
     return best && nearest <= REACH ? best : null;
   }
 
+  /** Whether this map point is Homestead pond water, the dock's own planks included. */
+  private isPondAt = (x: number, y: number): boolean => {
+    const { tile } = this.area;
+    return this.waterTiles.has(tileKey(Math.floor(x / tile), Math.floor(y / tile)));
+  };
+
+  /** The water he can cast into from where he stands on the Homestead, dock or bank. */
+  private shoreHere(): Shore | null {
+    if (this.areaName !== "homestead") return null;
+    return shoreAt(this.isPondAt, this.pos, this.facing);
+  }
+
+  /** Cast from this spot on the water's edge: the face point is out over the water. */
+  private shoreTarget(spot: Point, side: Shore["side"]): Extract<Target, { kind: "tag" }> {
+    const dx = side === "left" ? -40 : side === "right" ? 40 : 0;
+    const dy = side === "up" ? -40 : side === "down" ? 40 : 0;
+    return { kind: "tag", tag: "dock", anchor: spot, face: { x: spot.x + dx, y: spot.y + dy } };
+  }
+
+  /** The closest dry square with water beside it, to walk to and cast from. */
+  private shoreSpotNear(from: Point): Point | null {
+    if (this.areaName !== "homestead") return null;
+    return nearestShoreSpot(from, this.area.tile, (tx, ty) => this.isOpenTile(tx, ty) && !this.waterTiles.has(tileKey(tx, ty)), this.isPondAt);
+  }
+
+  /** Any pond water within a short step of his feet. */
+  private waterBeside(): boolean {
+    const { tile } = this.area;
+    const reach = Math.ceil(NEAR_SHORE / tile);
+    const tx = Math.floor(this.pos.x / tile);
+    const ty = Math.floor(this.pos.y / tile);
+    for (let dy = -reach; dy <= reach; dy++) {
+      for (let dx = -reach; dx <= reach; dx++) {
+        if (!this.waterTiles.has(tileKey(tx + dx, ty + dy))) continue;
+        const cx = (tx + dx + 0.5) * tile;
+        const cy = (ty + dy + 0.5) * tile;
+        if (Math.hypot(cx - this.pos.x, cy - this.pos.y) <= NEAR_SHORE) return true;
+      }
+    }
+    return false;
+  }
+
   /** The ways out of the Homestead a new farmer is told about, by name. */
   private static readonly GATE_LABELS: Readonly<Record<string, string>> = { city: "Town Square", empire: "The Far Field", thicket: "Deep Woods" };
 
@@ -2851,6 +2898,11 @@ export class TopdownScene extends Phaser.Scene {
     if (dock?.image.visible && DOCK_PLANKS.contains(map.x, map.y)) return this.dockTarget(dock.spec);
     const bank = this.bankAt(map);
     if (bank) return this.bankTarget(bank);
+    // With the rod out, a tap on the pond walks to the nearest bit of shore and casts from it.
+    if (this.rodHeld && this.areaName === "homestead" && this.isPondAt(map.x, map.y)) {
+      const spot = this.shoreSpotNear(map);
+      if (spot) return this.shoreTarget(spot, shoreAt(this.isPondAt, spot)?.side ?? "left");
+    }
 
     // Any grass on the Homestead is ground the hoe can break, and any bed is
     // ground a crop can stand on -- so a tap on either resolves to its square,
@@ -3683,6 +3735,7 @@ export class TopdownScene extends Phaser.Scene {
       const dy = Math.max(DOCK_PLANKS.top - this.pos.y, 0, this.pos.y - DOCK_PLANKS.bottom);
       near = Math.hypot(dx, dy) <= NEAR_WATER;
     }
+    if (this.areaName === "homestead" && !this.travelling && this.waterBeside()) near = true;
     if (this.areaName === "city" && !this.travelling) {
       near = CITY_BANKS.some((bank) => Math.hypot(bank.anchor.x - this.pos.x, bank.anchor.y - this.pos.y) <= NEAR_WATER);
     }
@@ -3710,8 +3763,26 @@ export class TopdownScene extends Phaser.Scene {
       if (!bank || this.swing) return;
       target = this.bankTarget(bank);
     } else {
-      if (!dock || this.swing) return;
-      target = this.dockTarget(dock.spec);
+      if (this.swing) return;
+      const here = this.shoreHere();
+      if (here) {
+        target = this.shoreTarget(this.pos, here.side);
+      } else {
+        // The dry edge of the pond or the end of the dock, whichever is the shorter walk.
+        const spot = this.shoreSpotNear(this.pos);
+        const dockTarget = dock?.image.visible ? this.dockTarget(dock.spec) : null;
+        const spotDistance = spot ? Math.hypot(spot.x - this.pos.x, spot.y - this.pos.y) : Infinity;
+        const dockDistance = dockTarget ? Math.hypot(dockTarget.anchor.x - this.pos.x, dockTarget.anchor.y - this.pos.y) : Infinity;
+        if (spot && spotDistance <= dockDistance) {
+          const side = shoreAt(this.isPondAt, spot)?.side ?? "left";
+          target = this.shoreTarget(spot, side);
+        } else if (dockTarget) {
+          target = dockTarget;
+        } else {
+          this.floatAt(this.mapToCss({ x: this.pos.x, y: this.pos.y - 24 }), "No water close enough", "deny");
+          return;
+        }
+      }
     }
     this.pending = target;
     if (Math.hypot(target.anchor.x - this.pos.x, target.anchor.y - this.pos.y) <= REACH) {
@@ -3840,7 +3911,7 @@ export class TopdownScene extends Phaser.Scene {
     if (this.cast) return;
     const dock = this.propImages.find(({ spec }) => spec.tag === "dock");
     const bank = this.bankUnderFoot();
-    if (!dock && !bank) return;
+    if (!dock && !bank && !this.shoreHere()) return;
 
     this.path = [];
     this.pending = null;
@@ -3852,7 +3923,9 @@ export class TopdownScene extends Phaser.Scene {
 
     // Turned to the water before he is stood up, so the one frame between the
     // two is already the right way round.
-    const side = bank ? bank.side : castSideFor(this.pos.x, dock!.spec.x);
+    const shore = this.shoreHere();
+    const side = bank ? bank.side : shore ? shore.side : castSideFor(this.pos.x, dock?.spec.x ?? this.pos.x - 1);
+    const castShore = bank ? null : shore;
     this.facing = side;
     this.stand();
 
@@ -3862,6 +3935,7 @@ export class TopdownScene extends Phaser.Scene {
     const run: CastRun = {
       phase: "aim",
       side,
+      shore: castShore,
       at: { x: 0, y: 0 },
       power: 0,
       chargeFrom: null,
@@ -3942,7 +4016,8 @@ export class TopdownScene extends Phaser.Scene {
     const tip = this.rodTip() ?? { x: this.player.x, y: this.player.y - 20 };
     // On the City's river the far bank is close: a full cast would land on the grass beyond it.
     const bank = this.bankUnderFoot();
-    const reach = bank ? bankReach(bank, castReach(run.power)) : castReach(run.power);
+    const usual = castReach(run.power);
+    const reach = bank ? bankReach(bank, usual) : run.shore ? shoreReach(run.shore, usual) : usual;
     const spot = bobberSpot(this.pos, run.side, reach);
     const flight = fishFlight(tip, spot, castApex(reach), CAST_GRAVITY);
     run.bobber.setPosition(tip.x, tip.y).setDepth(this.player.depth + 0.4).setVisible(true);
@@ -4085,10 +4160,11 @@ export class TopdownScene extends Phaser.Scene {
     this.player.anims.stop();
     this.player.setFrame(rodOutFrame(run.side));
     // The recoil of a line going slack: he rocks away from the water and back.
-    const kick = run.side === "left" ? 3 : -3;
+    const kick = run.side === "left" || run.side === "up" ? 3 : -3;
+    const along = run.side === "up" || run.side === "down" ? "y" : "x";
     this.tweens.add({
       targets: this.player,
-      x: this.player.x + kick,
+      [along]: this.player[along] + kick,
       duration: SNAP_MS / 2,
       yoyo: true,
       ease: "Quad.easeOut",

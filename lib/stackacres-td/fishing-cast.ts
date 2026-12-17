@@ -28,9 +28,13 @@
  * hands it a fixed sequence instead of patching Math.random.
  */
 
-/** Which way the farmer faces to cast. Sideways only: a rod thrown at the
- *  camera or away from it reads as nothing at all at this sprite size. */
-export type CastSide = "left" | "right";
+/** Which way the farmer faces to cast. Sideways reads best; north shows the rod standing up and the
+ *  line running away from him. South draws the rod pointing at the camera, down his chest, so the line
+ *  starts at the foot of it. */
+export type CastSide = "left" | "right" | "up" | "down";
+
+/** Every way a cast can go, in the order a tie between two shores is settled. */
+export const CAST_SIDES: readonly CastSide[] = ["left", "right", "up", "down"];
 
 /** `landing` waits on the server to say which fish it was, and `show` is him
  *  holding it up (./fish-catch.ts). */
@@ -38,6 +42,8 @@ export type CastPhase = "aim" | "cast" | "nibble" | "tension" | "landing" | "sho
 
 /** The rig's fishing tag, per direction, as first and last frame index. */
 const FISH_TAG: Readonly<Record<CastSide, readonly [number, number]>> = {
+  down: [92, 95],
+  up: [96, 99],
   left: [100, 103],
   right: [104, 107],
 };
@@ -92,7 +98,7 @@ function range(from: number, to: number): number[] {
  */
 export function castAnims(): CastAnim[] {
   const anims: CastAnim[] = [];
-  for (const side of ["left", "right"] as const) {
+  for (const side of CAST_SIDES) {
     const [first, last] = FISH_TAG[side];
     anims.push({ key: castAnimKey("cast", side), frames: range(first, last), frameMs: CAST_FRAME_MS, repeat: 0, yoyo: false });
     // The rod is already out and bent by the last two frames, so the fight is
@@ -129,6 +135,7 @@ export function castSideFor(standX: number, waterX: number): CastSide {
 
 /** Where the float lands, `reach` map pixels out on the side he cast to (`castReach`). */
 export function bobberSpot(stand: { x: number; y: number }, side: CastSide, reach: number): { x: number; y: number } {
+  if (side === "up" || side === "down") return { x: stand.x, y: stand.y + FLOAT_DY + (side === "up" ? -reach : reach) };
   return { x: stand.x + (side === "left" ? -reach : reach), y: stand.y + FLOAT_DY };
 }
 
@@ -172,6 +179,16 @@ export function castHeadroom(feetY: number, hudArtPx: number): number {
  * him and no tip to hang a line from.
  */
 export const ROD_TIP: Readonly<Record<string, { x: number; y: number }>> = {
+  // Facing us the rod is drawn leaning over his shoulder on the wind-up, then points at the camera
+  // down his chest: its tip is the foot of the stripe that shows there.
+  "92": { x: -9, y: -31 },
+  "93": { x: -1, y: -5 },
+  "94": { x: -1, y: -2 },
+  "95": { x: -1, y: -3 },
+  // Facing away the rod stands straight up behind his head.
+  "97": { x: 0, y: -34 },
+  "98": { x: 0, y: -35 },
+  "99": { x: 0, y: -33 },
   "101": { x: -11, y: -29 },
   "102": { x: -18, y: -18 },
   "103": { x: -18, y: -20 },
@@ -182,7 +199,8 @@ export const ROD_TIP: Readonly<Record<string, { x: number; y: number }>> = {
 
 /** The frame he holds while the power bar charges: rod up, ready to throw. */
 export function aimFrame(side: CastSide): string {
-  return String(FISH_TAG[side][0] + 1);
+  // Facing us the rod is only up on the first frame; the rest of that swing points it at the camera.
+  return String(FISH_TAG[side][0] + (side === "down" ? 0 : 1));
 }
 
 /** One sweep of the power bar, empty to full. Stardew's is 0.001 per ms, a second each way. */

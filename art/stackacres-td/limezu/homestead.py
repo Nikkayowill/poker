@@ -463,10 +463,13 @@ for rec in kept:
     if rec.get("crown"): p["sway"] = {"frame": rec["crown"], "amp": 1.5, "rustle": False}
     if rec["passable"]: p["passable"] = True
     if rec["tag"]: p["tag"] = rec["tag"]
+    if rec["tag"] == "dock": p["flat"] = True     # drawn under the farmer, who walks out along it
     props.append(p)
 
 dense = (crown >= 2) & ~dirt
 blocked_mask = water | dense | (ring & ~dirt)
+deck = np.zeros((H, W), bool); deck[5:12, 24:26] = True       # the dock's planks are walked on, water under them or not
+blocked_mask &= ~deck
 blocked = [[int(x), int(y)] for y, x in zip(*np.where(blocked_mask))]
 
 # what the hoe may break: open grass with nothing standing on it and no crown over it

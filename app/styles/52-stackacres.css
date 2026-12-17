@@ -2157,16 +2157,14 @@
   background: rgba(19, 29, 48, .58);
 }
 
-/* A restrained world-state cue: the map remains readable while the diagonal
-   stripes make a rainy morning unmistakable on a phone. */
+/* The rain itself falls in the scene (rain-layer.ts); this only holds the
+   "Rainy day" note at the top of the screen. */
 .sa-rain {
   position: fixed;
   z-index: 30;
   inset: 0;
   pointer-events: none;
   overflow: hidden;
-  background: repeating-linear-gradient(112deg, transparent 0 22px, rgb(173 211 229 / .2) 23px 24px, transparent 25px 42px);
-  animation: sa-rain-drift 900ms linear infinite;
 }
 .sa-rain span {
   position: absolute;
@@ -2181,7 +2179,6 @@
   font-size: 12px;
   font-weight: 800;
 }
-@keyframes sa-rain-drift { to { background-position: 0 42px; } }
 
 .sa-day-summary {
   width: min(100%, 430px);

@@ -217,6 +217,17 @@ for (y, x) in zip(*np.where(soil)):
         c = img(p); emit((y * 16 + 16, c, x * 16, y * 16 + 16 - c.height))
 
 KIND = "prop"
+# ---- animals: drawn and walked by the scene (livestock.ts) from the "animals" list, not baked in.
+# Each one roams a box of tiles: the paddock, the hens' yard, the pond, the meadow.
+PADDOCK, HEN_YARD, DOG_YARD = (52, 15, 61, 27), (19, 22, 29, 24), (19, 22, 27, 24)
+POND, MEADOW = (47, 41, 57, 47), (36, 37, 46, 44)
+ANIMALS = [("cow", PADDOCK), ("cow_caramel", PADDOCK), ("sheep", PADDOCK), ("sheep", PADDOCK), ("sheep_yellow", PADDOCK),
+           ("goat", PADDOCK), ("donkey", PADDOCK), ("hen", HEN_YARD), ("hen", HEN_YARD), ("hen_white", HEN_YARD),
+           ("hen_white", HEN_YARD), ("rooster", HEN_YARD), ("dog", DOG_YARD), ("duck", POND), ("duck", POND),
+           ("rabbit", MEADOW), ("rabbit", MEADOW)]
+animals = [{"breed": b, "roam": {"x": x0 * 16, "y": y0 * 16, "w": (x1 - x0 + 1) * 16, "h": (y1 - y0 + 1) * 16},
+            **({"water": True} if box == POND else {})} for b, box in ANIMALS for (x0, y0, x1, y1) in [box]]
+
 TUFT_FLOWERS = [img(f"{SF}/Props_and_Buildings_16x16/Grass_Tufts_Flowers_{i}.png") for i in (1, 2, 3, 5, 7, 9)]
 # ---- yard life, orchard, more animals
 for n, cx, by in [("Canopy_Tools_Big", 16.6, 31.2), ("Trunk_Load_Vertical", 3.6, 31.6), ("Wood_Board_Load", 15.2, 37.6), ("Trunk_Big_1", 6.0, 39.6),
@@ -241,6 +252,7 @@ for n, x, y in [("Banana_Ripe_Big", 29.0, 11.6), ("Lemon_Ripe_Big", 35.4, 9.0)]:
     t = prop(f"Fruit_Tree_{n}"); emit((y * 16, t, int(x * 16 - t.width / 2), int(y * 16 - t.height + 6)), "tree"); occ[int(y) - 1:int(y) + 1, int(x) - 1:int(x) + 2] = True
 for n, cx, by in [("Fruit_Sign_Banana", 27.4, 13.4), ("Crate_Dark_Brown_Lemons", 28.4, 16.4), ("Basket_Peach", 31.0, 14.0)]:
     put(prop(n), cx, by, block=False)
+put(img(f"{MF}/Animals_16x16/Cats/Cat_Kira.png").crop((0, 0, 32, 32)), 20.0, 22.6, block=False)
 for x in range(12, 22, 1):
     if rng.random() < .7: emit((20.4 * 16, rng.choice(TUFT_FLOWERS), x * 16 + rng.randint(-3, 3), int(20.4 * 16) - 6), "decor")
 
@@ -534,9 +546,12 @@ WATER_BOX = {"x": wx0 * T, "y": wy0 * T, "w": (wx1 - wx0) * T, "h": (wy1 - wy0) 
 
 # doors, exits, spawn
 def tagged(tag): return next(r for r in kept if r["tag"] == tag)
+# The doorstep is the first tile row below the building's footprint. The bottom row of the picture is
+# blocked, so a step placed there could never be reached.
 def door(tag, dx, wide):
     r = tagged(tag); bottom = r["ty"] + r["im"].height; x = r["lx"] + dx
-    return {"x": x - wide // 2, "y": bottom, "w": wide, "h": 12}, {"x": x, "y": bottom + 20}
+    step = ((bottom - 1) // T + 1) * T
+    return {"x": x - wide // 2, "y": step, "w": wide, "h": 12}, {"x": x, "y": step + 24}
 fh, fh_out = door("farmhouse", 121, 16)
 bn, bn_out = door("barn", 120, 40)
 ws, ws_out = door("workshop", 40, 16)
@@ -556,7 +571,7 @@ area = {"name": "homestead", "width": W, "height": H, "tile": T, "frames": 1, "s
         "npcs": [{"name": "ray", "x": 330, "y": 352}, {"name": "pierre", "x": 500, "y": 400}, {"name": "ivy", "x": 400, "y": 380}],
         "blocked": blocked, "indoor": False, "zones": [], "exits": exits, "lights": lights,
         "emitters": [{"kind": "smoke", "x": fhr["lx"] + 53, "y": fhr["ty"] + 14}],
-        "ambient": {"meadow": meadow, "pond": pond_tiles, "canopies": []}, "water": WATER_BOX}
+        "ambient": {"meadow": meadow, "pond": pond_tiles, "canopies": []}, "water": WATER_BOX, "animals": animals}
 json.dump(area, open(f"{OUT}/area.json", "w"), separators=(",", ":"))
 
 # where the doors let you out: patch the other areas' return points
@@ -571,3 +586,7 @@ retarget("city", {"x": 24, "y": 608}); retarget("empire", {"x": 1000, "y": 538})
 print("exported:", len(props), "props,", len(uniq), "frames, atlas", SHEET_W, "x", SHEET_H, "| hoeable", int(hoe.sum()), "wild", int(wild.sum()), "walkable", int(walk.sum()))
 print("forage", [(p["x"], p["y"]) for p in props if p.get("tag", "").startswith("forage")])
 print("spawn", SPAWN, "walkable", bool(walk[SPAWN["y"] // T, SPAWN["x"] // T]), "| doors", fh_out, bn_out, ws_out)
+blocked_set = {tuple(b) for b in blocked} | {tuple(b) for b in blockers}
+for d, out in ((fh, fh_out), (bn, bn_out), (ws, ws_out)):
+    cells = {(x // T, d["y"] // T) for x in range(d["x"], d["x"] + d["w"])} | {(out["x"] // T, out["y"] // T)}
+    assert not cells & blocked_set, f"door {d} or its way out {out} is on a blocked tile"

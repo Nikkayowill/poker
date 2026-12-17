@@ -73,9 +73,15 @@ describe("sleeping in the farmhouse bed", () => {
   });
 
   it("grows a crop watered that day by exactly one day overnight, and leaves an unwatered one", async () => {
-    const token = await newFarm();
-    const profile = await ensureProfile(token);
     const evening = at(19);
+    // Weather rolls per farm, and a rainy morning would water the dry radish too, so pick a farm with a dry one.
+    const morningDay = growDayAt(evening.getTime(), 11 * STACKACRES_HOUR_MS);
+    let token = await newFarm();
+    let profile = await ensureProfile(token);
+    while (isRainyDay(profile.id, morningDay)) {
+      token = await newFarm();
+      profile = await ensureProfile(token);
+    }
     const sow = () =>
       createStackAcresUnit(profile.id, {
         stock: "radish",

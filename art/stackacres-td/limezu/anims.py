@@ -14,9 +14,6 @@ import sys
 import numpy as np
 from PIL import Image
 
-sys.path.insert(0, os.path.dirname(__file__))
-from animals import HOMESTEAD_HERD, idle
-
 BASE, REPO = sys.argv[1], sys.argv[2]
 T = 16
 MI = f"{BASE}/mint/3_Animated_objects/16x16/spritesheets/animated_"
@@ -238,8 +235,6 @@ def single(theme, name): return Image.open(f"{ME}/{theme}/ME_Singles_{name}.png"
 
 
 def homestead(a):
-    for kind, face, cx, by in HOMESTEAD_HERD:                                            # the herd, breathing and shifting about
-        a.at(idle(BASE, kind, face), cx * T, by * T, 240)
     mill = Image.open(f"{ME}/24_Additional_Houses_Singles_16x16/24_Additional_Houses_Post_Apocalyptic_House_Wind_Mill_No_Propeller_16x16.png").convert("RGBA")
     a.over(mill, strip(f"{EA}Additional_Houses_Wind_Mill_16x16.png", 64), 140)             # the windmill turning on its tower
     oven = Image.open(f"{SF}/Props_and_Buildings_16x16/Stone_Oven_1_16x16.png").convert("RGBA")

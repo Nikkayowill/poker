@@ -252,6 +252,7 @@ export function StackAcresVisit({ profileId }: { profileId: string }) {
               marketForSale={false}
               shelvesBare={false}
               millRunning={false}
+              rainy={false}
               handHired={false}
               greenhouse={null}
               greenhouseGhost={null}

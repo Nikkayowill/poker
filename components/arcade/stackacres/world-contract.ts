@@ -407,6 +407,8 @@ export interface StackAcresWorldProps {
   shelvesBare: boolean;
   /** A mill is actively grinding, so the windmill's blades may turn. */
   millRunning: boolean;
+  /** Today is a rainy day: rain falls on the outdoor maps. */
+  rainy: boolean;
   /** Earl, the hired hand, works this farm, so he is on the Homestead. */
   handHired: boolean;
   /** Where the Greenhouse stands, or null while the farm has none. */

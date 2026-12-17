@@ -161,6 +161,8 @@ import { DaylightLayer, type LightPoint } from "./daylight-layer";
 import { SunlightLayer } from "./sunlight-layer";
 import { WaterFilm } from "./water-film";
 import { PeopleLife, greeting } from "./people-life";
+import { RainLayer } from "./rain-layer";
+import { LIVESTOCK_TEXTURE, Livestock, breedForStock, type AreaAnimal, type Roam } from "./livestock";
 import { NpcWalkers, keepsRoutine } from "./npc-walkers";
 import { GatePointers, type GateTarget } from "./gate-pointers";
 import { SpeechBubbles } from "./npc-speech";
@@ -544,6 +546,8 @@ interface AreaSpec {
   /** The lake's film-of-light mask (water-film.ts): null where the area has no water. Missing from an area
    *  not exported since the film was added, which is every area but the Homestead; those get no film. */
   water?: WaterSpec | null;
+  /** Animals the area keeps itself, walked by livestock.ts. */
+  animals?: AreaAnimal[];
 }
 
 export interface TopdownCallbacks {
@@ -635,7 +639,7 @@ type Target =
   | { kind: "nothing" };
 
 interface UnitNode {
-  sprite: Phaser.GameObjects.Image;
+  sprite: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite;
   signature: string;
 }
 
@@ -809,6 +813,22 @@ export class TopdownScene extends Phaser.Scene {
   private life!: AmbientLife;
   private water!: WaterFilm;
   private people!: PeopleLife;
+  private livestock!: Livestock;
+  private rain!: RainLayer;
+  /** Today is a rainy one: rain falls outdoors. */
+  private rainy = false;
+  /** The area's water squares, for the ducks. */
+  private waterTiles = new Set<string>();
+  /** Where an animal may stand: on the map, and on water for a swimmer or open dry ground for everyone else. */
+  private animalOpenAt = (x: number, y: number, water: boolean): boolean => {
+    const { tile, width, height } = this.area;
+    const tx = Math.floor(x / tile);
+    const ty = Math.floor(y / tile);
+    if (tx < 0 || ty < 0 || tx >= width || ty >= height) return false;
+    const key = tileKey(tx, ty);
+    if (water) return this.waterTiles.has(key);
+    return !this.waterTiles.has(key) && !this.grid.blocked.has(key);
+  };
   private walkers!: NpcWalkers;
   private speech!: SpeechBubbles;
   private choices!: TownChoices;
@@ -931,6 +951,7 @@ export class TopdownScene extends Phaser.Scene {
     }
     this.load.atlas("common", `${ASSETS}/common/sprites.png`, `${ASSETS}/common/sprites.json`);
     this.load.atlas("critters", `${ASSETS}/common/critters.png`, `${ASSETS}/common/critters.json`);
+    this.load.atlas(LIVESTOCK_TEXTURE, `${ASSETS}/common/livestock.png`, `${ASSETS}/common/livestock.json`);
     this.load.atlas("buildings", `${ASSETS}/common/buildings.png`, `${ASSETS}/common/buildings.json`);
     this.load.image("forest", `${ASSETS}/common/forest.png`);
     this.load.image("bus", `${ASSETS}/common/bus.png`);
@@ -995,6 +1016,8 @@ export class TopdownScene extends Phaser.Scene {
     this.water = new WaterFilm(this, (object) => this.keep(object));
     this.anglers = new AnglerRig(this, (object) => this.keep(object));
     this.people = new PeopleLife(this, (object) => this.keep(object), STANDING);
+    this.livestock = new Livestock(this, (object) => this.keep(object));
+    this.rain = new RainLayer(this, (object) => this.keep(object));
     this.walkers = new NpcWalkers(new Map<string, AreaSpecForRoutines>(this.specs), STANDING);
     this.walkers.setHourLength(STACKACRES_HOUR_MS);
     this.walkers.shelvesBare = this.shelvesBare;
@@ -1076,6 +1099,8 @@ export class TopdownScene extends Phaser.Scene {
     this.sunlight.update(time, this.daylight.hour(), this.reducedMotion, this.cameras.main.worldView);
     if (!this.area.indoor) this.life.update(time, this.daylight.hour(), this.reducedMotion, this.cameras.main.worldView);
     this.water.update(time, this.reducedMotion);
+    this.livestock.update(time, delta, this.pos, this.animalOpenAt, this.reducedMotion);
+    this.rain.update(time, delta, this.cameras.main.worldView, this.reducedMotion);
     this.walkers.update(
       time,
       delta,
@@ -1127,6 +1152,12 @@ export class TopdownScene extends Phaser.Scene {
         if (spec.frame === "windmillBlades") image.rotation += delta * 0.004;
       }
     }
+  }
+
+  setRainy(rainy: boolean): void {
+    if (rainy === this.rainy) return;
+    this.rainy = rainy;
+    if (this.booted) this.rain.build(rainy, this.area.indoor, this.area.width * this.area.tile, this.area.height * this.area.tile);
   }
 
   setMillRunning(running: boolean): void {
@@ -1485,6 +1516,8 @@ export class TopdownScene extends Phaser.Scene {
     this.drops.clear();
     this.wind.clear();
     this.people.clear();
+    this.livestock.clear();
+    this.waterTiles = new Set();
     this.npcSprites.clear();
     this.rayLedIn = null;
     this.rayStage = null;
@@ -1648,6 +1681,7 @@ export class TopdownScene extends Phaser.Scene {
     this.resetCamera();
     this.daylight.build(this.area.width * this.area.tile, this.area.height * this.area.tile, this.area.lights, this.area.indoor, `props:${name}`);
     this.smoke.build(this.area.emitters);
+    this.rain.build(this.rainy, this.area.indoor, this.area.width * this.area.tile, this.area.height * this.area.tile);
     this.loops.build(name);
     this.life.build(this.area.ambient, this.area.width * this.area.tile, this.area.height * this.area.tile);
     this.water.build(this.area.water, `water:${name}`, `ground:${name}:0`, this.reflectable());
@@ -1664,6 +1698,8 @@ export class TopdownScene extends Phaser.Scene {
     this.drawGroceryGhost();
     if (name === "grocery" && !this.buildMode) this.openGrocery();
     this.drawUnits();
+    this.waterTiles = new Set((this.area.ambient?.pond ?? []).map(([tx, ty]) => tileKey(tx, ty)));
+    if (!this.area.indoor) this.livestock.spawnArea(this.area.animals ?? [], this.animalOpenAt);
     this.hand.build(name);
     this.applyRayLead();
     // Nothing of the place he left is drawn any more, so its pictures go (LOADS_WITH). Not when he has come out
@@ -2089,13 +2125,30 @@ export class TopdownScene extends Phaser.Scene {
       if (!coop) return null;
       const herd = this.units.filter((u) => stockZone(u.stock) === zone).map((u) => u.id).sort();
       const i = herd.indexOf(unit.id);
-      const { tile } = this.area;
+      const yard = this.henYard(coop);
+      // Scattered over the yard in front of the coop (a golden-ratio spread), not stood in rows. They wander from here.
       return {
-        x: (coop.tx + 0.6 + (i % 4) * 0.95) * tile,
-        y: (coop.ty + EMPIRE_BUILDINGS[coop.kind].h + 0.8 + Math.floor(i / 4) * 1.1) * tile,
+        x: Math.round(yard.x + 8 + ((i * 0.618) % 1) * (yard.w - 16)),
+        y: Math.round(yard.y + 8 + ((i * 0.382 + 0.25) % 1) * (yard.h - 16)),
       };
     }
     return null;
+  }
+
+  /** The ground in front of a coop where its hens scratch about. */
+  private henYard(coop: PlacedEmpireBuilding): Roam {
+    const { tile } = this.area;
+    const size = EMPIRE_BUILDINGS[coop.kind];
+    return { x: (coop.tx - 1) * tile, y: (coop.ty + size.h) * tile, w: (size.w + 2) * tile, h: 3 * tile };
+  }
+
+  /** How far one of the player's animals may wander: hens over the coop yard, the herd a step either way of its square. */
+  private unitRoam(unit: StackAcresSceneUnit, at: { x: number; y: number }): Roam {
+    if (stockZone(unit.stock) === "henhaven") {
+      const coop = this.empireBuildings.find((building) => (building.area ?? "empire") === "homestead" && building.kind === "coop" && isPlaced(building));
+      if (coop) return this.henYard(coop);
+    }
+    return { x: at.x - 20, y: at.y - 14, w: 40, h: 24 };
   }
 
   private unitFrame(unit: StackAcresSceneUnit): string {
@@ -2139,18 +2192,23 @@ export class TopdownScene extends Phaser.Scene {
         this.occupiedTiles.add(key);
         if (bedIsWet(unit)) this.wetTiles.add(key);
       }
-      const frame = this.unitFrame(unit);
+      const animal = stockZone(unit.stock) === "henhaven" || isHerdStock(unit.stock);
+      const breed = animal ? breedForStock(unit.stock, unit.id) : null;
+      const frame = breed ? `livestock:${breed}` : this.unitFrame(unit);
       const signature = `${frame}|${at.x},${at.y}`;
       const existing = this.unitNodes.get(unit.id);
       if (existing?.signature === signature) continue;
       const isNew = !existing;
       existing?.sprite.destroy();
-      const animal = stockZone(unit.stock) === "henhaven" || isHerdStock(unit.stock);
       // A plant stands up out of the lower half of its square; seed lies in the
       // middle of it, so it sits on the dug earth rather than on the grass edge.
       const seed = frame === "crop_seeds";
       const baseY = animal ? at.y : seed ? at.y + 3 : at.y + 6;
-      const sprite = this.keep(this.add.image(at.x, baseY, "common", frame).setOrigin(0.5, 1).setDepth(baseY));
+      const walker = breed ? this.livestock.makeSprite(breed, { x: at.x, y: baseY }) : null;
+      const sprite = walker
+        ? this.keep(walker)
+        : this.keep(this.add.image(at.x, baseY, "common", this.unitFrame(unit)).setOrigin(0.5, 1).setDepth(baseY));
+      if (walker && breed) this.livestock.own(unit.id, breed, walker, this.unitRoam(unit, at));
       this.unitNodes.set(unit.id, { sprite, signature });
       // A crop this small, on a bed the farmer is standing right next to, is otherwise easy to
       // miss under his own swing and the toast that lands on the same spot -- see stackacres-farm.tsx's
@@ -2165,10 +2223,7 @@ export class TopdownScene extends Phaser.Scene {
       node.sprite.destroy();
       this.unitNodes.delete(id);
     }
-    this.people.syncHens(
-      [...this.unitNodes].map(([id, node]): [string, Phaser.GameObjects.Image] => [id, node.sprite]),
-      this.time.now,
-    );
+    this.livestock.keepOwned(seen);
     // The ground under the crops, now that this draw knows which of them have
     // water in them. It has to be here rather than in `drawSoil`: a crop going
     // dry or being watered changes no soil row at all, so the bed only hears

@@ -964,6 +964,7 @@ export class TopdownScene extends Phaser.Scene {
     this.load.image("bus", `${ASSETS}/common/bus.png`);
     this.load.image("bus-open", `${ASSETS}/common/bus-open.png`);
     this.load.image("bus-stop-sign", `${ASSETS}/common/bus-stop-sign.png`);
+    this.load.spritesheet("delivery-truck", `${ASSETS}/common/delivery-truck.png`, { frameWidth: 144, frameHeight: 144 });
     this.load.spritesheet("bus-dust", `${ASSETS}/common/bus-dust.png`, { frameWidth: 40, frameHeight: 32 });
     this.load.spritesheet("cobble", `${ASSETS}/common/cobble.png`, { frameWidth: 32, frameHeight: 32 });
     this.load.image("sprinkler-wooden", `${ASSETS}/common/sprinkler-wooden.png`);
@@ -1941,7 +1942,7 @@ export class TopdownScene extends Phaser.Scene {
       for (const extra of extras ?? []) extra.setVisible(visible);
       if (visible) for (const [tx, ty] of spec.blocks) blocked.add(tileKey(tx, ty));
     }
-    // The supply bus blocks the squares under its wheels while it stands at the market.
+    // The Supply Truck blocks the squares under it while it is parked.
     for (const t of this.busRig?.tiles(this.area.tile) ?? []) blocked.add(tileKey(t.tx, t.ty));
     // A fence piece stands on its square like anything else built there, and so does a dog.
     if (this.areaName === "homestead") {
@@ -2865,8 +2866,10 @@ export class TopdownScene extends Phaser.Scene {
     // The inn's facade is a single large City prop. Keep its door hitbox
     // stable even when the tall facade is occluded by the camera's depth
     // ordering or a town walker.
-    if (this.areaName === "city" && map.x >= 220 && map.x <= 376 && map.y >= 344 && map.y <= 494) {
-      return { kind: "tag", tag: "inn", anchor: { x: 298, y: 486 }, face: { x: 298, y: 486 } };
+    const inn = this.areaName === "city" ? this.area.props.find((spec) => spec.tag === "inn") : undefined;
+    if (inn && map.x >= inn.x - inn.ax && map.x <= inn.x - inn.ax + inn.w && map.y >= inn.y - inn.ay && map.y <= inn.y - inn.ay + inn.h) {
+      const door = { x: inn.x, y: inn.y + 22 };
+      return { kind: "tag", tag: "inn", anchor: door, face: door };
     }
     // Land art can overlap because the sprite is taller than the tile it
     // blocks. A tap on an obstacle's base should work that obstacle instead
@@ -5435,11 +5438,11 @@ export class TopdownScene extends Phaser.Scene {
     ]);
   }
 
-  /** The supply bus on the Homestead loading road or in Town Square, drawn from the farm clock. */
+  /** The Supply Truck driving to, parked at, or leaving the Homestead or the Town, drawn from the farm clock. */
   private updateSupplyBus(): void {
     const phase = busPhaseAt(this.routineDay(), this.routineHour());
     const area = this.areaName === "homestead" || this.areaName === "city" ? this.areaName : "other";
-    if (this.busRig.update(area, phase.kind === "here", this.routineHour())) this.applyGates();
+    if (this.busRig.update(area, phase.kind === "here", this.routineHour(), this.time.now)) this.applyGates();
   }
 
   /** Tells the world whether the town's shelves are bare (the last bus left short). Takes effect the next time the grocery opens. */

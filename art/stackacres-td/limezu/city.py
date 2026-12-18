@@ -142,7 +142,7 @@ gardens = tidy(gardens & (N2 > .25) | gardens & erode(gardens, 1), 1)
 beds = np.zeros((H, W), bool)
 for (x0, y0, x1, y1) in [(21, 27, 23, 29), (44, 30, 46, 32), (30, 38, 33, 39), (36, 38, 39, 39)]:
     beds[y0:y1, x0:x1] = True
-DOORS = [(4.8, 17.6), (11.4, 17.8), (19.6, 17.6), (51.6, 21.0), (62.0, 21.0), (4.6, 34.0), (5.0, 60.4)]
+DOORS = [(4.2, 17.6), (10.4, 17.8), (18.0, 17.6), (51.6, 21.0), (62.0, 21.0), (4.6, 34.0), (5.0, 60.4)]
 door_paths = np.zeros((H, W), bool)
 for (dx, dy) in DOORS:
     door_paths |= mask_of([(dx, dy - .5), (dx, dy + 3.5)], .7, 0)
@@ -175,9 +175,10 @@ for _ in range(500):
         canvas.alpha_composite(rng.choice(PGRASS), (x * 16 + rng.randint(-4, 4), y * 16 + rng.randint(-4, 4)) if x > 0 and y > 0 else (x * 16, y * 16))
 # ---- props
 occ = water | road
+bldocc = np.zeros((H, W), bool)          # where buildings stand, for keeping walkways between them clear
 objs = []
 def emit(base, im, lx, ty, kind="prop", tag=None):
-    objs.append({"base": base, "im": im, "lx": int(lx), "ty": int(ty), "kind": kind, "tag": tag})
+    objs.append({"base": base, "im": im, "lx": int(lx), "ty": int(ty), "kind": kind, "tag": tag, "building": False})
     return objs[-1]
 def put(sprite, cx, bottom, block=True, pad=1, tag=None, kind=None, trim=True):
     im = sprite; bb = im.getbbox()
@@ -187,6 +188,7 @@ def put(sprite, cx, bottom, block=True, pad=1, tag=None, kind=None, trim=True):
     if block:
         x0, x1 = int(left // 16), int((left + im.width) // 16); y0, y1 = int((top + im.height * .5) // 16), int(bottom)
         occ[max(0, y0 - pad):min(H, y1 + pad + 1), max(0, x0 - pad):min(W, x1 + pad + 1)] = True
+        if im.width >= 64 or im.height >= 64: bldocc[max(0, int((top + 12) // 16)):min(H, y1 + 1), max(0, x0):min(W, x1 + 1)] = True
     return rec
 def mid(rec): return rec["lx"] + rec["im"].width // 2
 def foot(rec): return rec["ty"] + rec["im"].height
@@ -199,69 +201,71 @@ def tryput(fn, *a, **k):
 
 # residential north-west: three homes up the lane, each behind a front lawn
 home_recs = {}
-home_recs["manager"] = put(house("Victorian_House_7"), 4.8, 17.6, tag="home:manager", trim=False, pad=0)
-home_recs["mabel"] = put(villa(1), 11.4, 17.8, tag="home:mabel", trim=False, pad=0)
-home_recs["gus"] = put(prop("Farmer_House_1"), 19.6, 17.6, tag="home:gus", trim=False, pad=0)
+home_recs["manager"] = put(house("Victorian_House_7"), 4.2, 17.6, tag="home:manager", trim=False, pad=0)
+home_recs["mabel"] = put(villa(1), 10.4, 17.8, tag="home:mabel", trim=False, pad=0)
+# Gus stands a little west so a two-tile walk runs up beside the tailor to the service lane.
+home_recs["gus"] = put(prop("Farmer_House_1"), 18.0, 17.6, tag="home:gus", trim=False, pad=0)
 # residential north-east: a terrace and a villa above the Homestead road
 home_recs["priya"] = put(house("Terraced_House_1"), 51.6, 21.0, tag="home:priya", trim=False, pad=0)
 home_recs["hank"] = put(villa(3), 62.0, 21.0, tag="home:hank", trim=False, pad=0)
 # commercial: the plaza's north side, set back by different amounts
 ROOF_RED = module("Roof_2"); ROOF_GOLD = module("Roof_3"); ROOF_GREY = module("Roof_6")
-tailor = put(stack(ROOF_RED, module("Ground_Floor_Shop_1")), 27.4, 25.0, tag="tailor", trim=False, pad=0)
+tailor = put(stack(ROOF_RED, module("Ground_Floor_Shop_1")), 28.0, 25.0, tag="tailor", trim=False, pad=0)
 grocery = put(ext("9_Shopping_Center_and_Markets_Singles_16x16", "Shopping_Center_and_Markets_16x16_Market_Medium_1"), 35.0, 25.0, tag="grocery", trim=False, pad=0)
 bakery = put(stack(ROOF_GOLD, module("Ground_Floor_Bakery_1")), 42.6, 26.0, tag="bakery", trim=False, pad=0)
-inn = put(villa(5), 14.6, 34.8, tag="inn", trim=False, pad=0)
-cafe = put(stack(ROOF_GREY, module("Ground_Floor_Ice_Cream_Shop_1")), 48.6, 34.0, trim=False, pad=0)
+inn = put(villa(5), 15.6, 34.8, tag="inn", trim=False, pad=0)
+# set down off the bakery so the plaza opens to the north-east
+cafe = put(stack(ROOF_GREY, module("Ground_Floor_Ice_Cream_Shop_1")), 48.6, 36.4, trim=False, pad=0)
 home_recs["tomas"] = put(prop("Farmer_House_1").transpose(Image.FLIP_LEFT_RIGHT), 4.6, 34.0, tag="home:tomas", trim=False, pad=0)
 # civic: the market hall south of the plaza, on its own forecourt
 hall = put(house("Victorian_House_5"), 27.0, 54.0, tag="markethall", trim=False, pad=0)
 post = put(img(f"{ME}/22_Post_Office_Singles_16x16/22_Post_Office_16x16_Building_1.png"), 32.0, 12.8, trim=False, pad=0)
 # industrial and harbour: worker homes, the feed store and the workshop yard
+# Two-tile passages down to the quay: west of the row, between the second and third homes, and before the mill.
 row = [put(stack(module(r), module(f"Ground_Floor_Condo_{g}")), cx, by, tag="millrow", trim=False, pad=0)
-       for r, g, cx, by in (("Roof_2", 4, 39.8, 52.6), ("Roof_1", 8, 47.2, 53.0), ("Roof_4", 12, 54.6, 52.4))]
+       for r, g, cx, by in (("Roof_2", 4, 41.5, 52.6), ("Roof_1", 8, 48.5, 53.0), ("Roof_4", 12, 57.5, 52.4))]
 feed = put(prop("Barn_Small"), 63.0, 38.6, trim=False, pad=0)
 home_recs["lena"] = put(villa(4), 5.0, 60.4, tag="home:lena", trim=False, pad=0)
 chapel = put(ext("19_Graveyard_Singles_16x16", "Graveyard_16x16_Grace_Chapel"), 4.6, 45.0, tag="chapel", trim=False, pad=0)
-mill = put(house("Post_Apocalyptic_House_Wind_Mill"), 63.6, 53.4, tag="mill", trim=False, pad=0)
-put(prop("Fish_Sign_Market_Stand"), 38.2, 55.0, tag="crane")
+mill = put(house("Post_Apocalyptic_House_Wind_Mill"), 65.0, 53.4, tag="mill", trim=False, pad=0)
+put(prop("Fish_Sign_Market_Stand"), 41.0, 54.6, tag="crane")
+
+for rec in [*home_recs.values(), tailor, grocery, bakery, inn, cafe, hall, post, *row, feed, chapel, mill]: rec["building"] = True
 
 # the plaza: fountain in the middle, the well and notice board, six stalls, benches, planted trees
 cross = put(garden("Fountain_2_1"), 33.0, 32.0, tag="cross")
-well = put(prop("Well_Stone"), 22.0, 33.4, tag="well")
+well = put(prop("Well_Stone"), 28.8, 30.2, tag="well")
 board = put(prop("Sign_2"), 22.6, 29.0, tag="noticeboard")
 STALLS = ["Market_Stand_Blue_Big", "Market_Stand_Green_Big", "Market_Stand_Pink_Big", "Market_Stand_Yellow_Big", "Market_Stand_Green_Small", "Market_Stand_Blue_Small"]
-STALL_AT = [(28.8, 36.0), (33.8, 36.0), (38.8, 36.0), (43.8, 37.0), (39.6, 30.0), (26.4, 30.0)]
+# two clear tiles between the big stalls so nobody walks the long way round to a stall's front
+STALL_AT = [(26.0, 36.0), (33.3, 36.0), (40.6, 36.0), (41.4, 31.6), (25.6, 28.0), (25.6, 32.6)]
 stall_recs = [put(prop(n), x, y, tag=f"stall:{i}") for i, (n, (x, y)) in enumerate(zip(STALLS, STALL_AT), 1)]
 BENCH = cityprop("Bench_1")
-benches = [put(BENCH, x, y, block=False) for (x, y) in [(29.8, 32.6), (36.2, 32.6), (29.8, 29.0), (36.2, 29.0)]]
+benches = [put(BENCH, x, y, pad=0) for (x, y) in [(26.0, 38.8), (40.6, 38.8)]]      # on the pavement below the stalls
 # the weekend garage sale on the plaza's two side bays: tables of goods, blankets laid out, boxes, a signboard
 def sale(n): return ext("6_Garage_Sales_Singles_16x16", f"Garage_Sales_16x16_{n}")
-for n, x, y in [("Table_3", 24.6, 34.2), ("Cloth_3", 24.2, 36.0), ("Box_3", 26.6, 34.6), ("Box_9", 22.8, 36.2), ("Signboard_1", 25.4, 32.6),
-                ("Table_4", 41.6, 33.8), ("Cloth_2", 41.4, 35.8), ("Box_11", 43.6, 35.0), ("Table_2", 44.2, 33.2)]:
-    tryput(lambda n=n: sale(n), x, y, block=False)
+for n, x, y, b in [("Table_3", 13.0, 40.2, True), ("Cloth_3", 14.4, 41.8, False), ("Box_3", 15.2, 40.4, True), ("Signboard_1", 11.6, 39.8, True)]:
+    tryput(lambda n=n: sale(n), x, y, block=b, pad=0)
 LAMP = cityprop("Street_Lamp_2")
-lamps = [put(LAMP, x, y, pad=0) for (x, y) in [(23.6, 26.0), (46.6, 28.6), (53.0, 28.0), (60.0, 27.4), (6.0, 23.0), (17.6, 38.4),
-                                               (34.4, 46.8), (42.0, 50.4), (52.0, 50.0)]]
-for (n, x, y) in [("Tree_13", 21.8, 28.8), ("Tree_14", 45.0, 31.6)]:
-    tryput(lambda n=n: cityprop(n), x, y, pad=0)
+lamps = [put(LAMP, x, y, pad=0) for (x, y) in [(23.6, 26.0), (51.8, 28.0), (60.0, 27.4), (6.0, 23.0), (17.6, 38.4),
+                                               (34.4, 46.8), (53.0, 55.2), (60.0, 55.4)]]
 
 propocc = occ & ~road & ~water
 FRONTS = [(mid(r), foot(r)) for r in [*home_recs.values(), inn, tailor, grocery, bakery, cafe, hall, *row, feed, post, chapel]]
 # street trees in planters along the kerb, every few tiles, where nothing else stands
 kerb = grow(road, 1) & ~road & pavement & ~grow(plaza, 2) & (YS > 16) & ~((XS < 20) & (YS > 42))
+kerb &= ~((XS >= 39) & (XS <= 51) & (YS >= 41) & (YS <= 43))        # the Supply Truck's loading bay below the market
 last = []
 for (y, x) in sorted(zip(*np.where(kerb)), key=lambda t: (t[1] * 7 + t[0] * 13) % 101):
     if propocc[max(0, y - 1):y + 2, max(0, x - 1):x + 2].any() or any(abs(x - a) + abs(y - b) < 6 for a, b in last): continue
     if any(abs(x * 16 + 8 - fx) < 64 and 0 <= y * 16 - fy < 80 for fx, fy in FRONTS): continue      # never in front of a door
-    if tryput(lambda: cityprop("Tree_10"), x + .5, y + 1.0, pad=1): last.append((x, y))
+    # never in or at the mouth of a walkway between two buildings
+    if any(not bldocc[r, x:x + 2].any() and bldocc[r, max(0, x - 3):x].any() and bldocc[r, x + 2:x + 5].any() for r in range(max(0, y - 3), min(H, y + 4))): continue
+    off = .5 if road[y, x - 1] else -.5 if x + 1 < W and road[y, x + 1] else 0          # the pot sits on the kerb, clear of the road
+    if tryput(lambda: cityprop("Tree_10"), x + .5 + off, y + 1.0, pad=1): last.append((x, y))
 
 # outside the shops and the cafe: tables, pots, crates, signs
-for (x, y) in [(46.4, 36.2), (50.8, 36.2)]:
-    tryput(lambda: camp("Tiny_Table_1"), x, y, pad=0)
-    tryput(lambda: camp("Chair_1"), x - 1.0, y, block=False); tryput(lambda: camp("Chair_2"), x + 1.0, y, block=False)
-for (x, y) in [(20.0, 30.4), (20.0, 33.0)]:
-    tryput(lambda: camp("Benched_Table_1"), x, y, pad=0)                       # the inn's beer garden
-for (n, x, y) in [("Bush_Potted_1", 23.4, 25.6), ("Bush_Potted_3", 31.4, 25.6), ("Bush_Potted_4", 46.4, 26.4), ("Bush_Potted_5", 52.4, 34.6)]:
+for (n, x, y) in [("Bush_Potted_3", 31.4, 25.6), ("Bush_Potted_5", 52.4, 34.6)]:
     tryput(lambda n=n: garden(n), x, y, pad=0)
 tryput(lambda: prop("Crate_Brown_Apples"), 38.8, 25.6, pad=0)
 # front gardens: flowers and a mailbox at each home
@@ -270,14 +274,13 @@ for (n, x, y) in [("Big_Red_Flower", 2.4, 19.0), ("Big_Yellow_Flower", 8.4, 19.0
     tryput(lambda n=n: garden(n), x, y, block=False)
 # the feed store's yard and the workshop yard beside it
 for (n, x, y, b) in [("Sign_1_Market_Stand", 58.6, 39.4, False), ("Box_Load", 59.4, 41.4, True), ("Raw_Bale_Small", 66.0, 40.0, False),
-                     ("Canopy_Big", 61.0, 46.4, True), ("Woodwork_Crafting_Table_Full", 64.6, 47.6, True), ("Wood_Board_Load", 58.0, 47.8, True),
-                     ("Trunk_Big_1", 66.0, 45.0, True), ("Trunk_Load_Vertical", 58.4, 44.2, True)]:
+                     ("Canopy_Big", 65.0, 45.4, True), ("Woodwork_Crafting_Table_Full", 64.8, 45.2, True)]:
     tryput(lambda n=n: prop(n), x, y, block=b, pad=0)
 tryput(lambda: garden("Big_Wood_Cart_Full_2"), 61.0, 41.0, pad=0)
 # the harbour: crates and fish boxes, a bollard or two
-for (n, x, y) in [("Crate_Brown_Empty", 36.2, 55.4), ("Crate_Dark_Brown_Empty", 37.0, 56.2)]:
+for (n, x, y) in [("Crate_Brown_Empty", 36.6, 56.4)]:
     tryput(lambda n=n: prop(n), x, y, pad=0)
-for i, (x, y) in enumerate([(41.2, 55.6), (57.0, 55.4)]):
+for i, (x, y) in enumerate([(43.2, 56.6), (57.0, 55.4)]):
     tryput(lambda i=i: camp(f"Fish_Crate_{i + 1}"), x, y, pad=0)
 # the harbour: bollards, a lamp, barrels and buoys; the hall's forecourt: planters and benches
 for (n, x, y) in [("Pier_Barrel_1", 35.0, 56.0), ("Life_Buoy_1", 49.0, 55.0), ("Pier_Barrel_2", 56.6, 55.6)]:
@@ -337,8 +340,6 @@ for (n, x, y) in [("Basket_Apple", 32.0, 26.0), ("Basket_Orange", 33.0, 26.2), (
 for (n, x, y) in [("Bread_Pot_1_Stone_Oven", 40.4, 26.8), ("Bread_Pot_2_Stone_Oven", 44.8, 26.8)]:
     put_soft(lambda n=n: prop(n), x, y)                                                         # bakery: loaves cooling
 put_soft(lambda: prop("Sign_2_Market_Stand"), 45.6, 27.0)
-for (n, x, y) in [("Modern_House_Tiny_Table_With_Drinks_2", 46.4, 36.2), ("Modern_House_Tiny_Table_With_Drinks_5", 50.8, 36.2)]:
-    put_soft(lambda n=n: house(n), x, y)                                                         # cafe: drinks on the patio tables
 for (n, x, y) in [("Brown_Barrel_1", 10.6, 30.6), ("Brown_Barrel_2", 11.6, 30.8)]:
     put_soft(lambda n=n: cityprop(n), x, y)                                                     # inn: beer barrels by the door
 for (n, x, y) in [("22_Post_Office_Big_Blue_Mailbox", 27.8, 13.4), ("22_Post_Office_Red_Mailbox_1_Front", 36.2, 13.4)]:
@@ -354,12 +355,11 @@ def tryput_img(path, x, y, block=True):
     try: return put(img(path), x, y, block=block, pad=0)
     except FileNotFoundError: return None
 PO = f"{ME}/22_Post_Office_Singles_16x16/22_Post_Office_16x16_"
-tryput_img(PO + "Truck_Left_Side.png", 42.2, 12.8)                                 # the delivery van in the loading yard
-for (n, x, y) in [("Dumpster_1", 30.6, 15.0), ("Dumpster_3", 38.6, 15.0), ("Trashbin_2", 24.0, 15.0), ("Trashbin_5", 41.2, 15.0)]:
+for (n, x, y) in [("Dumpster_1", 30.6, 16.0), ("Dumpster_3", 38.6, 16.4), ("Trashbin_2", 26.4, 16.0), ("Trashbin_5", 41.2, 16.8)]:
     tryput(lambda n=n: cityprop(n), x, y, pad=0)                                    # bins behind the shops
-for (n, x, y) in [("Stacked_Material_3", 25.6, 15.0), ("Stacked_Material_5", 33.6, 15.0)]:
+for (n, x, y) in [("Stacked_Material_3", 28.0, 16.0), ("Stacked_Material_5", 33.6, 16.4)]:
     tryput(lambda n=n: ext("8_Worksite_Singles_16x16", f"Worksite_16x16_{n}"), x, y, pad=0)   # pallets waiting to go in
-for (n, x, y) in [("Box_Load", 35.4, 15.0), ("Crate_Dark_Brown_Empty", 43.6, 15.0)]:
+for (n, x, y) in [("Box_Load", 35.4, 16.4), ("Crate_Dark_Brown_Empty", 43.6, 16.8)]:
     tryput(lambda n=n: prop(n), x, y, pad=0)
 for (n, x, y) in [("Car_Up_1", 27.6, 58.0), ("Car_Up_5", 30.0, 58.0), ("Car_Up_9", 32.4, 58.0)]:
     tryput(lambda n=n: veh(n), x, y, pad=0)                                         # residents' cars
@@ -371,7 +371,7 @@ for (n, x, y) in [("Boat_1_Right_1", 46.0, 58.6), ("Boat_2_Left_1", 55.4, 60.6)]
     put_soft(lambda n=n: veh(n), x, y)                                              # boats tied up by the pier
 
 # the harbour at work: ropes, crates and nets, buoys and fishing gear on the pier
-for (n, x, y) in [("Rope_1", 40.6, 55.6), ("Pier_Crates_1", 37.4, 55.8), ("Pier_Crates_3", 55.4, 55.8), ("Pier_Clothes_2", 58.6, 55.2), ("Rope_2", 52.6, 55.4)]:
+for (n, x, y) in [("Rope_1", 39.0, 56.4), ("Pier_Crates_1", 37.6, 56.6), ("Pier_Crates_3", 55.4, 55.8), ("Pier_Clothes_2", 58.6, 55.2), ("Rope_2", 52.6, 55.4)]:
     put_soft(lambda n=n: camp(n), x, y)
 for (n, x, y) in [("Pier_Props_13", 49.4, 56.0), ("Fish_Bucket_1", 50.6, 56.0)]:
     put_soft(lambda n=n: camp(n), x, y)
@@ -432,8 +432,14 @@ def footprint(rec):
     if kind == "tree": return {((lx + w // 2) // T, (int(rec["base"]) - 1) // T)}
     if kind == "prop":
         big = h >= 64 or w >= 64
-        depth = min(int(h * .5), 80) if big else 12
+        # A building blocks all of itself but a roof lip, so nobody walks over the back of a roof.
+        depth = max(12, h - 12) if rec["building"] else min(int(h * .5), 80) if big else 12
         x0, x1 = (lx + (3 if big else 2)) // T, (lx + w - (4 if big else 3)) // T
+        if not big:
+            # A small thing blocks only where its foot stands: a lamp's post, not its arm.
+            a = np.asarray(im)[max(0, h - 6):, :, 3] > 0
+            cols = np.where(a.any(axis=0))[0]
+            if len(cols): x0, x1 = (lx + cols[0] + 1) // T, (lx + cols[-1] - 1) // T
         return {(tx, y_) for y_ in range((bottom - depth) // T, (bottom - 1) // T + 1) for tx in range(x0, max(x0, x1) + 1)}
     return set()
 CLEAR = [(W * T - 140, 21 * T, W * T, 29 * T), (0, 760, 150, 900)]
@@ -490,7 +496,7 @@ for rec in kept:
     if rec["tag"]: p["tag"] = rec["tag"]
     props.append(p)
 walkway = town | pier
-blocked_mask = (water & ~pier) | (((crown >= 2) | ring) & ~walkway)
+blocked_mask = (water & ~pier) | (((crown >= 2) | ring) & ~walkway) | rail      # nobody walks through the park railings
 blocked = [[int(x), int(y)] for y, x in zip(*np.where(blocked_mask))]
 
 # water film: red where the shimmer lies, one tile in from the banks, none under the pier
@@ -539,7 +545,7 @@ ANCHORS += [
     ("bench-w", (178, 386), (mid(benches[0]) - 32, foot(benches[0]) + 8)), ("bench-e", (410, 442), (mid(benches[1]) + 32, foot(benches[1]) + 8)),
     ("quay", (700, 560), (46 * T, 54 * T + 4), "turn"), ("bridge", (910, 454), (W * T - 72, 24 * T + 8)),
     ("allotments", (450, 712), (14 * T, 58 * T)), ("beds-n", (420, 696), (12 * T, 57 * T)), ("beds-e", (510, 696), (16 * T, 57 * T)), ("beds-s", (420, 750), (14 * T, 59 * T + 8)),
-    ("green", (130, 640), (15 * T, 51 * T)), ("yard", (262, 795), (12 * T, 46 * T + 8)), ("road-e", (620, 205), (16 * T, 21 * T + 8), .5), ("hank-stall", (604, 440), (630, 504)), ("spawn", (896, 448), (SPAWN["x"], SPAWN["y"])),
+    ("green", (130, 640), (15 * T, 51 * T)), ("yard", (262, 795), (12 * T, 46 * T + 8)), ("road-e", (620, 205), (16 * T, 21 * T + 8), .5), ("hank-stall", (604, 440), (mid(stall_recs[3]) - 4, foot(stall_recs[3]) + 32)), ("spawn", (896, 448), (SPAWN["x"], SPAWN["y"])),
 ]
 json.dump({"anchors": [{"name": a[0], "old": list(a[1]), "new": [int(v) for v in a[2]], **({"how": a[3]} if len(a) > 3 else {})} for a in ANCHORS],
            "banks": [{"x": PIER[2] * T - 4, "y": y * T + 8, "side": "right", "maxReach": 76} for y in (57, 58)]

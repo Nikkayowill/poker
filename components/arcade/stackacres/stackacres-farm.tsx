@@ -176,11 +176,13 @@ import { StackAcresSleepDialogue } from "./stackacres-sleep-dialogue";
 import { StackAcresDaySummary, type StackAcresDaySummaryData } from "./stackacres-day-summary";
 import { StackAcresFriendshipDialogue } from "./stackacres-friendship-dialogue";
 import { StackAcresSectorModal } from "./stackacres-sector-modal";
-import { StackAcresOpening } from "./stackacres-opening";
 import { useFarmPlaytime } from "./use-farm-playtime";
-import { useStackAcresOpening } from "./use-stackacres-opening";
-import { StackAcresTutorial } from "./stackacres-tutorial";
-import { useStackAcresTutorial } from "./use-stackacres-tutorial";
+import { StackAcresRayLetter } from "./stackacres-first-days";
+import { useStackAcresFirstDays } from "./use-stackacres-first-days";
+import { StackAcresIntro } from "./stackacres-intro";
+import { INTRO_PANELS, introOwed } from "@/lib/stackacres/intro";
+import { rayGreeting } from "@/lib/stackacres/first-days";
+import { rayPortrait, type RayMood } from "@/lib/stackacres/ray-portrait";
 import { StackAcresMillCard } from "./stackacres-mill-card";
 import { StackAcresAwayReport } from "./stackacres-away-report";
 import { buildAwayReport, type AwayReport } from "@/lib/stackacres/away-report";
@@ -643,8 +645,9 @@ interface StackAcresResponse {
   /** Whether the Crop Fields (lib/stackacres/crop-fields.ts) have been
    *  unlocked. Same "absent means not yet" posture as `greenhouse`. */
   cropFieldsUnlocked?: boolean;
-  /** Whether this farm has already seen the opening (lib/stackacres/opening.ts). Only a live answer is
-   *  trusted for it: the offline copy of the farm leaves it out. */
+  /** Whether Ray's seed pouch has been handed over (lib/stackacres/starter-seeds.ts), which is how a new farm
+   *  is told apart. The name is from when the opening handed it over. Only a live answer is trusted for it:
+   *  the offline copy of the farm leaves it out. */
   openingSeen?: boolean;
   /** Purchased soil beds (lib/stackacres/soil.ts). Absent only from a
    *  response old enough to predate the feature, which `applyResponse` reads
@@ -830,8 +833,10 @@ function withLocalClock(units: StackAcresUnitSnapshot[], nowMs: number, day: num
 
 const NO_CLAIMS: ReadonlySet<ClaimKey> = new Set();
 
-/** The specs turn the opening off for every fresh farm; the one that tests it asks for it with `?opening=1`. */
-const OPENING_OFF = process.env.NEXT_PUBLIC_STACKACRES_SKIP_OPENING === "1";
+/** The specs turn the first-run prompts (the intro and "make your farmer") off for every fresh farm. */
+const FIRST_RUN_OFF = process.env.NEXT_PUBLIC_STACKACRES_SKIP_FIRST_RUN === "1";
+/** `?firstrun=1` gives a fresh farm its first run even with FIRST_RUN_OFF: the spec that checks Ray's pouch uses it. */
+const firstRunAsked = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("firstrun") === "1";
 
 const STACKACRES_OFFLINE_CACHE_PREFIX = "stackacres-view:";
 const STACKACRES_LAST_PROFILE_KEY = "stackacres-last-profile";
@@ -1309,37 +1314,40 @@ export function StackAcresFarm() {
    *  (lib/stackacres/barn.ts CARE_GIFT_LADDER). A sentence rather than a
    *  number, so it gets its own quiet banner and a long enough beat to read
    *  it -- the 1.9s toast above is the wrong shape for a quotation. */
-  const [rayLine, setRayLine] = useState<{ text: string; nonce: number } | null>(null);
+  const [rayLine, setRayLine] = useState<{ text: string; mood: RayMood; nonce: number } | null>(null);
   // Gates a tap-to-play splash: nothing plays until the player has made a
   // real gesture, which also doubles as the autoplay-policy unlock every
   // browser requires before it will let audio start on its own.
   const [hasStarted, setHasStarted] = useState(false);
-  // The opening a new farm gets once (use-stackacres-opening.ts). `openingSeen` is the server's answer to
-  // whether Ray's seed pouch has been claimed. A cached copy of the farm never says, so offline is never owed it.
-  const [openingSeen, setOpeningSeen] = useState<boolean | null>(null);
-  const actForOpening = useRef<((request: Action) => Promise<ContractActionResult>) | null>(null);
+  // Whether Ray's seed pouch has been claimed, from the server's first answer. A cached copy of the farm never
+  // says, so an offline visit is never treated as a new farm.
+  const [starterClaimed, setStarterClaimed] = useState<boolean | null>(null);
+  const actRef = useRef<((request: Action) => Promise<ContractActionResult>) | null>(null);
   const claimStarterSeeds = useCallback(async () => {
-    const result = await actForOpening.current?.({ action: "claim-starter-seeds" });
+    const result = await actRef.current?.({ action: "claim-starter-seeds" });
     return result?.ok === true;
   }, []);
-  const markOpeningSeen = useCallback(() => setOpeningSeen(true), []);
+  const markStarterClaimed = useCallback(() => setStarterClaimed(true), []);
   const world = useRef<StackAcresWorldApi | null>(null);
-  const opening = useStackAcresOpening({
-    hasStarted,
-    loaded,
-    worldReady,
-    worldEpoch,
-    seen: openingSeen,
+  const firstDays = useStackAcresFirstDays({
+    profileId: profile?.id ?? null,
+    starterClaimed,
     claimSeeds: claimStarterSeeds,
-    onClaimed: markOpeningSeen,
-    world,
-    off: OPENING_OFF,
+    onClaimed: markStarterClaimed,
+    claimOff: FIRST_RUN_OFF && !firstRunAsked,
   });
-  const openingOn = opening.active;
-  const rayCheckDone = opening.checked;
+  // The intro slot (lib/stackacres/intro.ts): settled in the render the farm first shows, so a new farm owed it
+  // goes straight from the title screen's black into the first panel. With no panels it is never owed.
+  const [intro, setIntro] = useState<"unchecked" | "on" | "off">("unchecked");
+  const introReplay = () => new URLSearchParams(window.location.search).get("intro") === "1";
+  if (intro === "unchecked" && hasStarted && loaded) {
+    setIntro(introOwed({ newFarm: starterClaimed === false, replay: introReplay(), off: FIRST_RUN_OFF }) ? "on" : "off");
+  }
+  const openingOn = intro === "on";
+  const rayCheckDone = intro !== "unchecked";
 
   // The farmer's look (the wardrobe, ./wardrobe-sheet.tsx): read once the farm starts. `chosen` false means this
-  // player has never saved one, which offers "make your farmer" once, right after the opening.
+  // player has never saved one, which offers "make your farmer" once, as the farm first comes up.
   const [wardrobe, setWardrobe] = useState<{ state: FarmerWardrobeState; owned: string[]; chosen: boolean } | null>(null);
   const [wardrobeSettled, setWardrobeSettled] = useState(false);
   const [wardrobeOpen, setWardrobeOpen] = useState<"first" | "mirror" | null>(null);
@@ -1437,9 +1445,8 @@ export function StackAcresFarm() {
   // side, across all three screens. Gated on the world actually being loaded
   // and Ray's hello either dismissed or never owed, so it never races either
   // splash for the player's attention.
-  // "Make your farmer" comes straight after the opening, before the tour. The specs skip it with the opening;
-  // `?farmer=1` asks for it again.
-  const owesFirstLook = !OPENING_OFF && wardrobe !== null && !wardrobe.chosen;
+  // "Make your farmer" comes first on a new farm, before the tour. The specs skip it; `?farmer=1` asks for it again.
+  const owesFirstLook = !FIRST_RUN_OFF && wardrobe !== null && !wardrobe.chosen;
   const askedForFirstLook = useRef(false);
   useEffect(() => {
     if (!hasStarted || !rayCheckDone || openingOn || wardrobe === null || wardrobeOpen !== null) return;
@@ -1453,22 +1460,13 @@ export function StackAcresFarm() {
     }, 0);
     return () => window.clearTimeout(timer);
   }, [hasStarted, rayCheckDone, openingOn, wardrobe, owesFirstLook, wardrobeOpen]);
-  // Ray's walk-through (use-stackacres-tutorial.ts) comes first on a new farm; the spotlight tour waits for it.
   const farmFree = hasStarted && loaded && rayCheckDone && !openingOn && wardrobeSettled && !owesFirstLook && wardrobeOpen === null;
-  const tutorial = useStackAcresTutorial({
-    ready: farmFree,
-    profileId: profile?.id ?? null,
-    openingSeen,
-    off: OPENING_OFF,
-    world,
-    worldEpoch,
-  });
   // `act`, which sees what the farm confirmed, is defined further down and reads this.
-  const noteTutorialAction = useRef(tutorial.noteAction);
+  const noteFirstDaysAction = useRef(firstDays.noteAction);
   useEffect(() => {
-    noteTutorialAction.current = tutorial.noteAction;
-  }, [tutorial.noteAction]);
-  useOnboardingTour(profile, STACKACRES_TOUR_STEPS, farmFree && tutorial.settled && !tutorial.running);
+    noteFirstDaysAction.current = firstDays.noteAction;
+  }, [firstDays.noteAction]);
+  useOnboardingTour(profile, STACKACRES_TOUR_STEPS, farmFree);
 
   useStackAcresMusic(hasStarted, gameHourNow);
   useFarmPlaytime();
@@ -2058,7 +2056,7 @@ export function StackAcresFarm() {
       if (response.ok) {
         applyResponse(data);
         const seen = data.openingSeen;
-        if (typeof seen === "boolean") setOpeningSeen((prev) => prev ?? seen);
+        if (typeof seen === "boolean") setStarterClaimed((prev) => prev ?? seen);
         cacheStackAcresView(data);
         setOffline(false);
         ok = true;
@@ -2385,7 +2383,7 @@ export function StackAcresFarm() {
         const confirmedBefore = confirmedFarm.current.units ?? [];
         applyResponse(data, ownClaims);
         cacheStackAcresView(data);
-        noteTutorialAction.current(body.action);
+        noteFirstDaysAction.current(body.action);
         if (body.action === "water") {
           const beforeById = new Map(confirmedBefore.map((unit) => [unit.id, unit]));
           const actuallyWatered = (data.units ?? []).filter(
@@ -2513,7 +2511,7 @@ export function StackAcresFarm() {
         // one thing about the barn routine the player would otherwise never
         // see happen, and it happens exactly three times in a farm's life.
         if (body.action === "care" && data.cared?.gift) {
-          setRayLine({ text: data.cared.gift.line, nonce: Date.now() });
+          setRayLine({ text: data.cared.gift.line, mood: "happy", nonce: Date.now() });
         }
         // A cast pays no Gold -- it fills the shelf, same as a harvest. This
         // is the server's dice roll, the first point anything knows which fish
@@ -2542,7 +2540,7 @@ export function StackAcresFarm() {
               assist: started.assist,
               seed: started.seed,
               onShot: (report) => {
-                void actForOpening.current?.({
+                void actRef.current?.({
                   action: "take-shot",
                   attemptId,
                   releaseMs: report.releaseMs,
@@ -2550,7 +2548,7 @@ export function StackAcresFarm() {
                 });
               },
               onLost: () => {
-                void actForOpening.current?.({ action: "abandon-hunt" });
+                void actRef.current?.({ action: "abandon-hunt" });
                 if (anchor) world.current?.floatAt(anchor, "It got startled off.", "deny");
               },
             });
@@ -2872,17 +2870,13 @@ export function StackAcresFarm() {
   /* ---------------------------------------------------------------- */
 
   /**
-   * Ray is the farm's mentor and hired hand. His old story and reputation
-   * tracks are gone; tapping him only points back to the tutorial.
+   * Ray is the farm's mentor. Tapped, he points at the next first-days job while that list is out,
+   * and otherwise passes the time of day (lib/stackacres/first-days.ts).
    */
-  const onWorldRayTap = useCallback(
-    () => {
-      // While he is walking the player round he has no second set of words to give.
-      if (tutorial.running) return;
-      setRayLine({ text: "Ray is keeping an eye on the farm. Check the tutorial for his next lesson.", nonce: Date.now() });
-    },
-    [tutorial.running],
-  );
+  const onWorldRayTap = useCallback(() => {
+    const said = rayGreeting(firstDays.state ?? { done: ["letter"], hidden: true }, gameHourNow());
+    setRayLine({ ...said, nonce: Date.now() });
+  }, [firstDays.state, gameHourNow]);
 
   /**
    * A finger landed on one of the story travelers. `at` is already
@@ -4509,9 +4503,9 @@ export function StackAcresFarm() {
     });
   }, [worldReady]);
 
-  // The opening reaches the server through whatever `act` is now, not what it was at mount.
+  // Callbacks set up once (the pouch claim, a hunt's shot) reach the server through whatever `act` is now.
   useEffect(() => {
-    actForOpening.current = act;
+    actRef.current = act;
   }, [act]);
 
   // Today's land upkeep comes out of Gold once the farm is on screen (past Play
@@ -4586,7 +4580,7 @@ export function StackAcresFarm() {
     return (
       <StackAcresPlayScreen
         onStart={() => setHasStarted(true)}
-        willOpen={opening.willPlay}
+        willOpen={() => introOwed({ newFarm: starterClaimed === false, replay: introReplay(), off: FIRST_RUN_OFF })}
         profile={profile}
         onProfileSaved={setProfile}
       />
@@ -4662,7 +4656,7 @@ export function StackAcresFarm() {
   );
 
   return (
-    <main className={clsx("duel-shell ante-shell sa-shell", opening.hidesHud && "sa-opening-on", opening.revealing && "sa-opening-reveal")}>
+    <main className="duel-shell ante-shell sa-shell">
       {placeTag && (
         <div key={placeTag.n} className="sa-place-tag" role="status">
           {placeTag.name}
@@ -4858,6 +4852,8 @@ export function StackAcresFarm() {
               millRunning={millMachine?.status === "working" && millMachine.readyAt !== null}
               rainy={rainy}
               onSignpostTap={onWorldSignpostTap}
+              rayLetter={firstDays.letterOnStep}
+              onRayLetterTap={() => { panelSound(); firstDays.openLetter(); }}
               onWorkshopTap={onWorldWorkshopTap}
               onWellTap={onWorldWellTap}
               onDockTap={onWorldFishHooked}
@@ -4926,10 +4922,14 @@ export function StackAcresFarm() {
           )}
 
           {rayLine && (
-            <p key={rayLine.nonce} className="sa-ray-line" role="status">
-              <span className="sa-ray-line-who">Ray</span>
-              {rayLine.text}
-            </p>
+            <div key={rayLine.nonce} className="sa-ray-line" role="status">
+              {/* eslint-disable-next-line @next/next/no-img-element -- a 48px pixel portrait */}
+              <img src={rayPortrait(rayLine.mood)} alt="" className="sa-ray-line-portrait" />
+              <p>
+                <span className="sa-ray-line-who">Ray</span>
+                {rayLine.text}
+              </p>
+            </div>
           )}
           {/* The tool belt, top left. The places list is gone and so is the old
               tool dock: Shop, Town Board and Workshop are walked up
@@ -5209,7 +5209,7 @@ export function StackAcresFarm() {
                 neither needed a home here. */}
             <header className="sa-store-head">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/stackacres/sprites/grandfather-ray-portrait.webp" alt="" className="sa-store-mark" />
+              <img src={rayPortrait("happy")} alt="" className="sa-store-mark" />
               <h2>StackAcres Supply Co.</h2>
               <button
                 type="button"
@@ -5711,7 +5711,12 @@ export function StackAcresFarm() {
         <StackAcresJournalSheet
           view={journal}
           onClaimBoard={onClaimBoard}
-          onReplayWalkthrough={() => { setShowGoals(false); tutorial.replay(); }}
+          firstDays={{
+            state: firstDays.state ?? { done: [], hidden: true },
+            onReadLetter: () => { setShowGoals(false); firstDays.openLetter(); },
+            onHide: firstDays.hide,
+            onShow: firstDays.show,
+          }}
           onClose={() => { panelSound(); setShowGoals(false); }}
         />
       )}
@@ -5740,17 +5745,8 @@ export function StackAcresFarm() {
         />
       )}
 
-      {tutorial.screen && <StackAcresTutorial screen={tutorial.screen} onNext={tutorial.next} onSkip={tutorial.skip} />}
-      {opening.phase !== "off" && (
-        <StackAcresOpening
-          phase={opening.phase}
-          line={opening.line}
-          covered={opening.covered}
-          ending={opening.ending}
-          onCardsDone={opening.finishCards}
-          onSkip={opening.skip}
-        />
-      )}
+      {intro === "on" && <StackAcresIntro panels={INTRO_PANELS} onDone={() => setIntro("off")} />}
+      {firstDays.letterOpen && <StackAcresRayLetter onClose={() => { panelSound(); firstDays.closeLetter(); }} />}
       {awayReport && !openingOn && <StackAcresAwayReport report={awayReport} onClose={() => setAwayReport(null)} />}
       {showGreenhouse && greenhouse && (
         <StackAcresGreenhousePanel

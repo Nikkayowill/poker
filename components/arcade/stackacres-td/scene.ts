@@ -77,8 +77,6 @@ import { SOIL_TILE, createSoilMap, soilNeighborMask, soilTileAt, soilTileKey, ty
 import { isSoilTileEnriched } from "@/lib/stackacres/soil-enrich";
 import {
   axeSound,
-  busDoorSound,
-  busPullInSound,
   doorSound,
   toolSound,
   floorStepSound,
@@ -143,11 +141,6 @@ import { farFieldBedKeys } from "@/lib/stackacres/hoeable";
 import { farFieldPathKeys } from "@/lib/stackacres/cobblestone";
 import type { SoilTier } from "@/lib/stackacres/soil-tiers";
 import { STACKACRES_HOUR_MS } from "@/lib/stackacres/clock";
-import { OPENING_PORCH_FARMER, OPENING_PORCH_RAY, OPENING_RAY_WAIT, facingToward } from "@/lib/stackacres/opening";
-import { TUTORIAL_NEAR_RAY } from "@/lib/stackacres/tutorial";
-import { directOpening, OpeningSkipped } from "@/lib/stackacres-td/opening-director";
-import { SceneOpeningStage } from "@/lib/stackacres-td/opening-stage";
-import { reportFatalError } from "@/lib/monitoring/monitor";
 import type { HiddenZoneId } from "@/lib/stackacres/secrets";
 import type { QuestPlaceId } from "@/lib/stackacres/story/places";
 import { isTravelerId, type TravelerId } from "@/lib/stackacres/story/travelers";
@@ -174,6 +167,7 @@ import { SpeechBubbles } from "./npc-speech";
 import { TownChoices } from "./town-choices";
 import { SupplyBusRig } from "./supply-bus-rig";
 import { busPhaseAt } from "@/lib/stackacres/supply-bus";
+import { HOMESTEAD_PORCH, RAY_LETTER_AT } from "@/lib/stackacres/first-days";
 import type { Ask } from "@/lib/stackacres-td/town-talk";
 import { WorksiteCrew } from "./worksite-crew";
 import { setAmbienceRoom } from "@/lib/audio/stackacres-ambience";
@@ -427,18 +421,6 @@ const NEAR_SHORE = 36;
 const WALK_SPEED = 72; // px/s
 /** The farmer's 6-frame walk from the character export is timed for full walking speed, so it plays at 1x there. */
 const WALK_TIMED_FOR = 72;
-/** The people on their rounds were drawn to walk at this pace (npc-walkers.ts), a slower step than the farmer's. */
-const NPC_WALK_TIMED_FOR = 40;
-/** After the opening Ray walks back to his round if it is no further than this, at this pace, and for no longer than this. */
-const RAY_HANDBACK_REACH = 700;
-const RAY_HANDBACK_SPEED = 38;
-const RAY_HANDBACK_MS = 25_000;
-/** Ray's pace when he walks ahead of the player in the walk-through (lib/stackacres/tutorial.ts), map units a second. */
-const RAY_LEAD_SPEED = 52;
-/** He is close enough to have caught up when the farmer is within this many map units of him. */
-const RAY_LEAD_NEAR = TUTORIAL_NEAR_RAY;
-/** He has reached his spot when he is this close to it. */
-const RAY_LEAD_ARRIVED = 6;
 const WATER_FRAME_MS = 170;
 /** How long the Use key is held still before a better hoe shows the row it will work. */
 const CHARGE_MS = 350;
@@ -567,6 +549,8 @@ export interface TopdownCallbacks {
   /** A finger landed on the supply bus at either the Homestead loading road or Town Square. */
   onSupplyBusTap: (area: "homestead" | "city") => void;
   onSignpostTap: () => void;
+  /** Ray's letter on the doorstep (lib/stackacres/first-days.ts). */
+  onRayLetterTap: () => void;
   onWorkshopTap: () => void;
   onWellTap: (at: TapPoint) => void;
   /** Something bit. `castPower` is the power bar the cast was thrown on, 0 to 1. */
@@ -861,13 +845,6 @@ export class TopdownScene extends Phaser.Scene {
   private travelling = false;
   /** When each far place's pictures were last started loading ahead of him (`warmPlaces`). */
   private warmTriedAt = new Map<TopdownArea, number>();
-  /** The opening scene while it plays, and for Ray's walk back to his round after it: the player is only watching. */
-  private opening: { stage: SceneOpeningStage; directing: boolean } | null = null;
-  /** Where the walk-through wants Ray on each map, or null when he is on his own day. */
-  private rayLeads: Partial<Record<TopdownArea, Point>> | null = null;
-  /** The map Ray has been led on since it was last built: on the first visit he is set down at his spot, after that he walks to it. */
-  private rayLedIn: TopdownArea | null = null;
-  private rayStage: SceneOpeningStage | null = null;
 
   // What the shell last said, kept so an area rebuild can redraw it.
   private units: StackAcresSceneUnit[] = [];
@@ -962,11 +939,8 @@ export class TopdownScene extends Phaser.Scene {
     this.load.atlas(LIVESTOCK_TEXTURE, `${ASSETS}/common/livestock.png`, `${ASSETS}/common/livestock.json`);
     this.load.atlas("buildings", `${ASSETS}/common/buildings.png`, `${ASSETS}/common/buildings.json`);
     this.load.image("forest", `${ASSETS}/common/forest.png`);
-    this.load.image("bus", `${ASSETS}/common/bus.png`);
-    this.load.image("bus-open", `${ASSETS}/common/bus-open.png`);
-    this.load.image("bus-stop-sign", `${ASSETS}/common/bus-stop-sign.png`);
+    this.load.image("ray-letter", `${ASSETS}/common/ray-letter.png`);
     this.load.spritesheet("delivery-truck", `${ASSETS}/common/delivery-truck.png`, { frameWidth: 144, frameHeight: 144 });
-    this.load.spritesheet("bus-dust", `${ASSETS}/common/bus-dust.png`, { frameWidth: 40, frameHeight: 32 });
     this.load.spritesheet("cobble", `${ASSETS}/common/cobble.png`, { frameWidth: 32, frameHeight: 32 });
     this.load.image("sprinkler-wooden", `${ASSETS}/common/sprinkler-wooden.png`);
     this.load.image("sprinkler-stone", `${ASSETS}/common/sprinkler-stone.png`);
@@ -1068,15 +1042,14 @@ export class TopdownScene extends Phaser.Scene {
     // Once, here: an animation is a shared keyed thing in Phaser, and building
     // one mid-play blanks the sprite for a frame.
     this.buildCastAnims();
-    this.enterArea("homestead", this.specs.get("homestead")!.spawn);
+    // Every visit starts in front of the farmhouse, by the well (lib/stackacres/first-days.ts).
+    this.enterArea("homestead", HOMESTEAD_PORCH);
     this.booted = true;
     if (this.pendingSheet !== undefined) this.setFarmerSheet(this.pendingSheet);
     this.callbacks.onReady();
   }
 
   update(time: number, delta: number): void {
-    this.tickOpening(delta);
-    this.rayStage?.tick(delta);
     this.marketOwnerClock += delta;
     if (this.marketOwnerClock > 1000) {
       this.marketOwnerClock = 0;
@@ -1144,15 +1117,12 @@ export class TopdownScene extends Phaser.Scene {
     this.updateGatePointers();
     // A cast holds its poses as still frames (the rod out, a fish held up), so
     // it counts as busy: the idle fidget would otherwise take him over mid-cast.
-    // The opening poses the two of them itself, frame by frame.
-    if (!this.opening) {
-      this.people.update(
-        time,
-        { sprite: this.player, x: this.pos.x, y: this.pos.y, facing: this.facing, walking: this.isWalking() || this.cast !== null },
-        this.daylight.hour(),
-        this.reducedMotion,
-      );
-    }
+    this.people.update(
+      time,
+      { sprite: this.player, x: this.pos.x, y: this.pos.y, facing: this.facing, walking: this.isWalking() || this.cast !== null },
+      this.daylight.hour(),
+      this.reducedMotion,
+    );
     this.seeThrough.update(this.pos, delta, this.reducedMotion);
     this.worksite?.update(delta, this.reducedMotion);
     this.storeSpeaker(time);
@@ -1528,8 +1498,6 @@ export class TopdownScene extends Phaser.Scene {
     this.livestock.clear();
     this.waterTiles = new Set();
     this.npcSprites.clear();
-    this.rayLedIn = null;
-    this.rayStage = null;
     this.walkers.clear();
     this.speech.clear();
     this.choices.close();
@@ -1711,13 +1679,13 @@ export class TopdownScene extends Phaser.Scene {
     this.drawBuildings();
     this.drawGhost();
     this.drawGroceryGhost();
+    this.drawRayLetter();
     if (name === "grocery" && !this.buildMode) this.openGrocery();
     this.drawUnits();
     this.waterTiles = new Set((this.area.ambient?.pond ?? []).map(([tx, ty]) => tileKey(tx, ty)));
     if (name === "homestead") this.drawPets();
     else if (!this.area.indoor) this.livestock.spawnArea(this.area.animals ?? [], this.animalOpenAt);
     this.hand.build(name);
-    this.applyRayLead();
     // Nothing of the place he left is drawn any more, so its pictures go (LOADS_WITH). Not when he has come out
     // of its gate and stands at it: dropping them only for `warmPlaces` to load them again the next frame
     // is a decode and an upload for nothing, right as the new map is drawn. They go once he walks off.
@@ -2266,8 +2234,6 @@ export class TopdownScene extends Phaser.Scene {
   // ------------------------------------------------------------------ input
 
   private onPointerDown = (event: PointerEvent): void => {
-    // The opening is watched, not played: no tap, pan or pinch reaches the map.
-    if (this.opening?.directing) return;
     // Captured so a drag that leaves the canvas keeps panning instead of sticking mid-gesture.
     try {
       this.host.setPointerCapture(event.pointerId);
@@ -2321,7 +2287,7 @@ export class TopdownScene extends Phaser.Scene {
   /** A mouse resting on a building or a person names it. Touch has no hover: its label comes with the tap. */
   private hoverLabel(event: PointerEvent): void {
     if (event.pointerType !== "mouse") return;
-    if (!this.booted || this.travelling || this.opening?.directing || this.cast || this.swing || this.buildMode) {
+    if (!this.booted || this.travelling || this.cast || this.swing || this.buildMode) {
       this.landmarks.hide();
       return;
     }
@@ -2559,7 +2525,7 @@ export class TopdownScene extends Phaser.Scene {
 
   /** A tap at a viewport point: find what it landed on, walk there, and hand it to the shell on arrival. */
   tapAt(clientX: number, clientY: number): void {
-    if (!this.booted || this.travelling || this.opening?.directing) return;
+    if (!this.booted || this.travelling) return;
     // Somebody else's farm. The pan and the pinch that got the visitor here
     // have already happened by now; this is where every tap stops.
     if (this.visitor) return;
@@ -2754,7 +2720,7 @@ export class TopdownScene extends Phaser.Scene {
 
   /** Labels the Town Square bridge, the Far Field gate and the Deep Woods trail as the farmer comes near them. */
   private updateGatePointers(): void {
-    const free = this.booted && this.areaName === "homestead" && !this.travelling && !this.opening && !this.buildMode;
+    const free = this.booted && this.areaName === "homestead" && !this.travelling && !this.buildMode;
     const targets: GateTarget[] = [];
     if (free) {
       for (const exit of this.area.exits) {
@@ -2797,7 +2763,7 @@ export class TopdownScene extends Phaser.Scene {
 
   /** A gate pointer was tapped: walk to that gate the way a tap on a door does, and through it. */
   private walkToGate(to: string): void {
-    if (!this.booted || this.travelling || this.opening?.directing || this.buildMode) return;
+    if (!this.booted || this.travelling || this.buildMode) return;
     const gate = this.area.exits.find((e) => e.to === to);
     if (!gate) return;
     const inside = { x: gate.x + gate.w / 2, y: gate.y + gate.h / 2 };
@@ -2865,6 +2831,7 @@ export class TopdownScene extends Phaser.Scene {
       const trades = name === SEED_SELLER || townBuyerOfNpc(name) !== null;
       if (box.contains(map.x, map.y)) consider({ kind: "npc", name, anchor: { x: node.sprite.x, y: node.sprite.y + 10 }, face: { x: node.sprite.x, y: node.sprite.y } }, node.sprite.depth + (trades ? 1000 : 0));
     }
+    if (this.rayLetter?.active && hitImage(this.rayLetter, 4)) return { kind: "tag", tag: "ray-letter", anchor: RAY_LETTER_AT, face: RAY_LETTER_AT };
     if (this.busRig.hit(map)) return { kind: "tag", tag: "supply-bus", anchor: this.busRig.front, face: this.busRig.face };
     // The inn's facade is a single large City prop. Keep its door hitbox
     // stable even when the tall facade is occluded by the camera's depth
@@ -3548,6 +3515,8 @@ export class TopdownScene extends Phaser.Scene {
         return cb.onLoungeCardTableTap();
       case "signpost":
         return cb.onSignpostTap();
+      case "ray-letter":
+        return cb.onRayLetterTap();
       case "workshop":
         return cb.onWorkshopTap();
       case "well":
@@ -3604,7 +3573,7 @@ export class TopdownScene extends Phaser.Scene {
    * reaches it, which is how a row gets watered or hoed in one walk.
    */
   setUseHeld(down: boolean): void {
-    if (!this.booted || this.travelling || this.opening?.directing) return;
+    if (!this.booted || this.travelling) return;
     // Same as a tap during a cast: it backs out of a line that has not been
     // taken yet, does nothing once the fight has started, and puts a catch
     // he is holding up away.
@@ -3901,7 +3870,7 @@ export class TopdownScene extends Phaser.Scene {
   }
 
   setStick(push: Point | null): void {
-    if (!this.booted || this.opening?.directing) return;
+    if (!this.booted) return;
     // Visitor Mode hides the stick outright (topdown-world.tsx), so this is
     // the belt to that suspenders: nothing walks somebody else's farmer.
     if (this.visitor) return;
@@ -5562,6 +5531,21 @@ export class TopdownScene extends Phaser.Scene {
 
   private marketOwnerClock = 0;
   private marketForSale = false;
+  private rayLetterShown = false;
+  private rayLetter: Phaser.GameObjects.Image | null = null;
+
+  /** Whether Ray's letter still lies on the step by the front door. It goes once it has been read. */
+  setRayLetter(shown: boolean): void {
+    this.rayLetterShown = shown;
+    if (this.booted) this.drawRayLetter();
+  }
+
+  private drawRayLetter(): void {
+    if (this.rayLetter?.active) this.rayLetter.destroy();
+    this.rayLetter = null;
+    if (!this.rayLetterShown || this.areaName !== "homestead") return;
+    this.rayLetter = this.keep(this.add.image(RAY_LETTER_AT.x, RAY_LETTER_AT.y, "ray-letter").setOrigin(0.5, 1).setDepth(RAY_LETTER_AT.y));
+  }
 
   /** Whether the Market is still Marlowe's to sell. Not the same as `grocery === null`, which is also true while the player's own store is loading. */
   setMarketForSale(forSale: boolean): void {
@@ -5693,210 +5677,6 @@ export class TopdownScene extends Phaser.Scene {
     // The shell hands this over as soon as the game exists, before `create` has built the daylight layer.
     this.clockSource = source;
     this.daylight?.setSource(source);
-  }
-
-  /** The hands the opening and the walk-through move people with: the farmer, Ray and the camera, borrowed from this scene. */
-  private sceneStage(ray: { sprite: Phaser.GameObjects.Sprite; shadow: Phaser.GameObjects.Ellipse }): SceneOpeningStage {
-    return new SceneOpeningStage({
-      scene: this,
-      grid: () => this.grid,
-      body: (who) => (who === "farmer" ? { sprite: this.player, shadow: this.playerShadow } : ray),
-      place: (who, at) => {
-        if (who === "farmer") this.setPlayerAt(at);
-        else {
-          const x = Math.round(at.x);
-          const y = Math.round(at.y);
-          ray.sprite.setPosition(x, y).setDepth(y);
-          ray.shadow.setPosition(x + 1, y + 1);
-        }
-      },
-      at: (who) => (who === "farmer" ? { ...this.pos } : { x: ray.sprite.x, y: ray.sprite.y }),
-      standingFrame: (facing) => STANDING[facing],
-      idle: (who, facing) => {
-        const sprite = who === "farmer" ? this.player : ray.sprite;
-        const key = `idle_${facing}`;
-        if (sprite.anims.currentAnim?.key !== key || !sprite.anims.isPlaying) sprite.play({ key, repeat: -1 });
-      },
-      sound: (cue) => (cue === "bus-pull-in" ? busPullInSound() : busDoorSound()),
-      timedFor: (who) => (who === "farmer" ? WALK_TIMED_FOR : NPC_WALK_TIMED_FOR),
-      lookAt: (point) => {
-        this.following = false;
-        this.returning = false;
-        this.centre = { ...point };
-      },
-      reducedMotion: () => this.reducedMotion,
-    });
-  }
-
-  /**
-   * Where the walk-through (lib/stackacres/tutorial.ts) wants Ray on each map. He walks to his spot, waits there
-   * for the player, and on a map the player has just come into he is already standing at it. Null hands him back
-   * to his day.
-   */
-  setRayLead(leads: Partial<Record<TopdownArea, Point>> | null): void {
-    this.rayLeads = leads;
-    if (!this.booted) return;
-    this.applyRayLead();
-  }
-
-  /** Whether the farmer has caught up with Ray where the walk-through has him. */
-  farmerNearRay(): boolean {
-    const ray = this.npcSprites.get("ray");
-    const spot = this.rayLeads?.[this.areaName];
-    if (!spot || !ray?.sprite.visible) return false;
-    // He has to have got to his spot first: a player standing where he is setting off from has not caught up.
-    if (Math.hypot(spot.x - ray.sprite.x, spot.y - ray.sprite.y) > RAY_LEAD_ARRIVED) return false;
-    return Math.hypot(this.pos.x - ray.sprite.x, this.pos.y - ray.sprite.y) <= RAY_LEAD_NEAR;
-  }
-
-  private applyRayLead(): void {
-    // The opening moves him itself and hands the walk-through to a player who has the farmer back.
-    if (this.opening) return;
-    const ray = this.npcSprites.get("ray");
-    if (!ray) return;
-    const target = this.rayLeads?.[this.areaName];
-    if (!target) {
-      if (this.rayStage) {
-        this.rayStage = null;
-        this.walkers.release("ray");
-      }
-      return;
-    }
-    this.walkers.hold("ray");
-    ray.sprite.setVisible(true).setAlpha(1);
-    ray.shadow.setVisible(true).setAlpha(1);
-    const stage = (this.rayStage ??= this.sceneStage(ray));
-    const arrived = () => {
-      const farmer = { x: this.pos.x, y: this.pos.y };
-      stage.face("ray", facingToward(stage.position("ray"), farmer));
-    };
-    if (this.rayLedIn !== this.areaName) {
-      this.rayLedIn = this.areaName;
-      stage.place("ray", target);
-      arrived();
-      return;
-    }
-    stage.walk("ray", target, RAY_LEAD_SPEED).then(arrived, (error: unknown) => {
-      // A bed or a fence across the way: he stands at the spot instead of walking through it.
-      if (error instanceof OpeningSkipped) return;
-      stage.place("ray", target);
-      arrived();
-    });
-  }
-
-  /**
-   * The opening a new farm gets once (lib/stackacres/opening.ts): the bus, Ray at the stop, the walk up to
-   * the house. Taps, the stick and every gesture are refused until Ray says he is free to go. `onStaged`
-   * fires once the first frame is set, so the shell can lift its black cover onto the finished picture, and
-   * `onDone` when the player has the farmer back, whether it played out, was skipped or broke. A break is
-   * reported after the farmer is handed back, so a fault in the scene never leaves a player on black.
-   */
-  async startOpening(hooks: { onLine: (text: string | null) => void; onStaged: () => void; onDone: () => void }): Promise<void> {
-    if (!this.booted) throw new Error("The opening was asked for before the map was up.");
-    if (this.opening) return;
-    if (this.areaName !== "homestead") throw new Error(`The opening plays on the Homestead, not the ${this.areaName}.`);
-    const ray = this.npcSprites.get("ray");
-    if (!ray) throw new Error("Ray is not on the Homestead.");
-    const stage = this.sceneStage(ray);
-    stage.onLine(hooks.onLine);
-    this.opening = { stage, directing: true };
-    let played = true;
-    let failure: unknown = null;
-    try {
-      this.path = [];
-      this.pending = null;
-      this.stick = null;
-      this.stickWalking = false;
-      this.useDown = false;
-      this.cancelCharge();
-      this.clearMarker();
-      this.stand();
-      this.walkers.hold("ray");
-      ray.sprite.setVisible(true).setAlpha(1);
-      ray.shadow.setVisible(true).setAlpha(1);
-      stage.place("ray", OPENING_RAY_WAIT);
-      // The director's first step stages the picture, so it is set by the time it first waits.
-      const run = directOpening(stage);
-      hooks.onStaged();
-      await run;
-    } catch (error) {
-      played = false;
-      if (!(error instanceof OpeningSkipped)) failure = error;
-    }
-    this.finishOpening(stage, played);
-    hooks.onLine(null);
-    hooks.onDone();
-    if (failure) throw failure;
-  }
-
-  /** The player skipped: the scene jumps to where it would have ended. */
-  skipOpening(): void {
-    this.opening?.stage.abort();
-  }
-
-  /** One frame of the opening's own movement. A fault in it ends the opening and is reported; it never reaches the render loop. */
-  private tickOpening(delta: number): void {
-    const opening = this.opening;
-    if (!opening) return;
-    try {
-      opening.stage.tick(delta);
-    } catch (error) {
-      reportFatalError(error);
-      opening.stage.abort();
-    }
-  }
-
-  /**
-   * Gives the farmer back at the porch, with Ray back on his round. A scene that played out leaves them where
-   * they stand and eases the camera back to him; one that was cut short jumps to the porch, which the shell
-   * has covered in black.
-   */
-  private finishOpening(stage: SceneOpeningStage, played: boolean): void {
-    if (this.opening) this.opening.directing = false;
-    stage.tidy();
-    const ray = this.npcSprites.get("ray");
-    if (!played) {
-      stage.place("farmer", OPENING_PORCH_FARMER);
-      if (ray) stage.place("ray", OPENING_PORCH_RAY);
-    }
-    this.facing = "left";
-    this.stand();
-    if (ray) {
-      ray.sprite.anims.stop();
-      ray.sprite.setFrame(STANDING.right);
-    }
-    if (played) this.homeCamera();
-    else {
-      this.following = true;
-      this.returning = false;
-    }
-    this.callbacks.onViewMoved();
-    const handBack = () => {
-      this.walkers.release("ray");
-      this.opening = null;
-      // The walk-through may have asked for Ray while the opening still had him, and applyRayLead turned it down.
-      this.applyRayLead();
-    };
-    // Ray goes back to where his round has him by walking there, so he does not blink from the porch to the well.
-    const there = this.walkers.scheduledAt("ray", this.routineDay(), this.routineHour());
-    const walkable = played && there !== null && there.area === this.areaName && Math.hypot(there.x - OPENING_PORCH_RAY.x, there.y - OPENING_PORCH_RAY.y) < RAY_HANDBACK_REACH;
-    if (!walkable || !there) {
-      handBack();
-      return;
-    }
-    // Walking back is the stage's too, so it stays alive for that. A hard stop keeps a stuck walk from holding Ray forever.
-    const hardStop = this.time.delayedCall(RAY_HANDBACK_MS, handBack);
-    stage.walk("ray", there, RAY_HANDBACK_SPEED).then(
-      () => {
-        hardStop.remove(false);
-        handBack();
-      },
-      (error: unknown) => {
-        hardStop.remove(false);
-        if (!(error instanceof OpeningSkipped)) reportFatalError(error);
-        handBack();
-      },
-    );
   }
 
   /**

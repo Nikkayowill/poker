@@ -2017,6 +2017,7 @@
   border-radius: 50%;
   object-fit: cover;
   object-position: top center;
+  image-rendering: pixelated;
   background: rgba(255, 255, 255, .07);
   box-shadow: var(--sa-paint-rim-sm);
 }
@@ -5523,12 +5524,14 @@
 /* "Move animals" beside Done in the sheet's head. */
 .sa-sheet-head-keys { display: flex; flex: none; gap: 6px; }
 
-/* Ray's own line, when a care streak earns one of his three gifts
-   (lib/stackacres/barn.ts). A quotation, not a number: quieter than
-   .sa-toast, and it holds long enough to actually be read. It fires three
-   times in a farm's whole life, so it is allowed to take the room. */
+/* Ray's own line, with his face: what he says when tapped, and when a care
+   streak earns one of his gifts (lib/stackacres/barn.ts). A quotation, not a
+   number: quieter than .sa-toast, and it holds long enough to be read. */
 
 .sa-ray-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   position: absolute;
   top: calc(var(--sa-header-h) + 14px);
   left: 50%;
@@ -5546,10 +5549,13 @@
   font-size: 14px;
   font-style: italic;
   line-height: 1.35;
-  text-align: center;
+  text-align: left;
   pointer-events: none;
   animation: sa-ray-line 6s var(--sa-ease-out) forwards;
 }
+
+.sa-ray-line-portrait { width: 48px; height: 48px; }
+.sa-ray-line p { margin: 0; }
 
 .sa-ray-line-who {
   display: block;
@@ -5714,167 +5720,8 @@
 }
 .sa-harvest-all:not(:disabled):active { transform: translate(-50%, 2px); }
 
-/* ---- the opening (stackacres-opening.tsx) ------------------------------ */
-
-/* While it plays, only the map shows: the header, belt, stick and every pinned panel step aside. */
-.sa-opening-on > :not(.sa-main):not(.sa-opening) { display: none !important; }
-.sa-opening-on .sa-field > :not(.sa-world):not(.sa-loading) { display: none !important; }
-
-.sa-opening {
-  --sa-opening-bar: max(9vh, 28px);
-  position: fixed;
-  inset: 0;
-  z-index: 80;
-  pointer-events: none;
-  transition: opacity 500ms ease;
-}
-.sa-opening:focus { outline: none; }
-.sa-opening.is-ending { opacity: 0; }
-.sa-opening.is-ending * { pointer-events: none; }
-.sa-opening-cards {
-  pointer-events: auto;
-  background: #000;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0 max(8vw, var(--safe-right)) 0 max(8vw, var(--safe-left));
-  cursor: pointer;
-}
-.sa-opening-card {
-  max-width: 28em;
-  text-align: center;
-  font-family: var(--sa-font-pixel);
-  font-size: clamp(16px, 4.2vh, 26px);
-  line-height: 1.5;
-  color: #f4ead2;
-  opacity: 0;
-  animation: sa-opening-card both ease-in-out;
-}
-.sa-opening-card p { margin: 0; }
-/* Ray's letter, over the words of the cards that mention it. It fades up with the first of them and away after the last. */
-.sa-opening-letter {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: min(24vw, 28vh, 170px);
-  height: auto;
-  transform: translate(-50%, calc(-50% - min(19vh, 84px)));
-  image-rendering: pixelated;
-  opacity: 0;
-  transition: opacity 800ms ease;
-  pointer-events: none;
-}
-.sa-opening-letter.is-up { opacity: 1; }
-.sa-opening-logo { display: block; width: min(60vw, 46vh, 380px); height: auto; margin: 0 auto; }
-.sa-opening-rest { visibility: hidden; }
-@keyframes sa-opening-card {
-  0% { opacity: 0; }
-  18% { opacity: 1; }
-  82% { opacity: 1; }
-  100% { opacity: 0; }
-}
-
-.sa-opening-bar {
-  position: absolute;
-  left: 0;
-  right: 0;
-  height: var(--sa-opening-bar);
-  background: #000;
-}
-.sa-opening-bar-top { top: 0; }
-.sa-opening-bar-bottom { bottom: 0; }
-
-.sa-opening-words {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: calc(var(--sa-opening-bar) + 10px);
-  display: flex;
-  justify-content: center;
-  padding: 0 max(16px, var(--safe-right)) 0 max(16px, var(--safe-left));
-}
-.sa-opening-line {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  max-width: 34em;
-  padding: 8px 14px 8px 8px;
-  border: 2px solid var(--sa-paint-line);
-  border-radius: var(--sa-r-block);
-  background: var(--sa-paint-fill-open);
-  box-shadow: var(--sa-paint-rim), var(--sa-drop-lg);
-  color: var(--sa-ink);
-  animation: sa-radial-in 160ms var(--sa-bounce) backwards;
-}
-.sa-opening-line p {
-  margin: 0;
-  font-size: 13px;
-  font-style: italic;
-  line-height: 1.35;
-}
-.sa-opening-portrait {
-  display: block;
-  width: 44px;
-  height: 44px;
-  flex: 0 0 auto;
-  image-rendering: pixelated;
-  object-fit: cover;
-  object-position: top center;
-}
-.sa-opening-who {
-  display: block;
-  font-size: 11px;
-  font-style: normal;
-  font-weight: 800;
-  letter-spacing: .04em;
-  text-transform: uppercase;
-}
-
-/* Black over the map until the first frame is set, and again for a skip. */
-.sa-opening-cover {
-  position: absolute;
-  inset: 0;
-  background: #000;
-  opacity: 0;
-  transition: opacity 900ms ease;
-}
-.sa-opening-cover.is-covered { opacity: 1; transition-duration: 350ms; }
-.sa-opening-cards .sa-opening-cover { display: none; }
-
-.sa-opening-skip {
-  position: absolute;
-  top: 10px;
-  right: calc(12px + var(--safe-right));
-  z-index: 1;
-  pointer-events: auto;
-  min-height: 32px;
-  padding: 4px 14px;
-  border: 0;
-  border-radius: var(--sa-r-chip);
-  background: rgba(0, 0, 0, .55);
-  color: #f4ead2;
-  font: 700 12px/1 var(--sa-font);
-  cursor: pointer;
-}
-.sa-opening-skip:hover { background: rgba(0, 0, 0, .75); }
-
-/* The map's own controls fade back in once the opening's bars and words are gone. */
-@keyframes sa-opening-reveal {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-.sa-opening-reveal > :not(.sa-main):not(.sa-opening),
-.sa-opening-reveal .sa-field > :not(.sa-world):not(.sa-loading) {
-  animation: sa-opening-reveal 500ms ease-out both;
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .sa-opening-reveal > :not(.sa-main):not(.sa-opening),
-  .sa-opening-reveal .sa-field > :not(.sa-world):not(.sa-loading) { animation: none; }
   .sa-play-screen::after { transition: none; }
-  .sa-opening-card { animation: none; opacity: 1; }
-  .sa-opening-line { animation: none; }
-  .sa-opening-cover { transition: none; }
 }
 
 /* The wardrobe (wardrobe-sheet.tsx): the store's card, with the farmer on a
@@ -6023,24 +5870,38 @@
   .sa-wardrobe-picker-colour input[type="range"] { height: 18px; }
 }
 
-/* ---- Ray's walk-through -------------------------------------------------
- * lib/stackacres/tutorial.ts. While Ray talks, `.sa-tutorial-freeze` covers the whole screen and takes every tap,
- * so the game holds until his button is pressed. While he waits for the player to do something, `.sa-tutorial-task`
- * is one line at the top and the game is theirs. */
-.sa-tutorial-freeze {
+/* ---- the intro slot (stackacres-intro.tsx, lib/stackacres/intro.ts): still panels over black ---- */
+.sa-intro { position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; background: #000; color: #f4ead2; cursor: pointer; }
+.sa-intro:focus { outline: none; }
+.sa-intro-image { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; }
+.sa-intro-text {
+  position: absolute; left: 50%; bottom: calc(32px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%);
+  width: min(620px, calc(100% - 32px)); margin: 0; font: 700 17px/1.45 var(--sa-font); text-align: center; text-shadow: 0 2px 0 #000;
+}
+.sa-intro-skip {
+  position: absolute; top: calc(12px + env(safe-area-inset-top, 0px)); right: 12px; min-height: 36px; padding: 0 14px;
+  border: 0; border-radius: 999px; background: rgba(0, 0, 0, .55); color: #f4ead2; font: 700 12px/1 var(--sa-font); cursor: pointer;
+}
+
+/* ---- Ray's letter and his first-days list (lib/stackacres/first-days.ts) ----
+ * The letter is a card the player opens by tapping it on the doorstep, or from the Objectives sheet. Nothing
+ * is held while it is up except the map behind it, and the close button or a tap outside puts it away. */
+.sa-letter-backdrop {
   position: fixed;
   inset: 0;
   z-index: 60;
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   justify-content: center;
-  padding: 0 12px calc(24px + env(safe-area-inset-bottom, 0px));
-  background: rgba(10, 5, 18, .38);
+  padding: 16px 12px calc(16px + env(safe-area-inset-bottom, 0px));
+  background: rgba(10, 5, 18, .42);
 }
 
-.sa-tutorial-card {
-  width: min(420px, 100%);
-  padding: 12px 14px 14px;
+.sa-letter {
+  width: min(460px, 100%);
+  max-height: 100%;
+  overflow-y: auto;
+  padding: 14px 16px 16px;
   border: 2px solid var(--sa-paint-line);
   border-radius: var(--sa-r-block);
   background: var(--sa-paint-fill-open);
@@ -6049,50 +5910,33 @@
   animation: sa-radial-in 160ms var(--sa-bounce) backwards;
 }
 
-.sa-tutorial-head {
+.sa-letter-head {
   display: flex;
   align-items: center;
-  gap: 10px;
-  margin-bottom: 8px;
+  gap: 12px;
+  margin-bottom: 10px;
 }
 
-.sa-tutorial-portrait {
+.sa-letter-portrait,
+.sa-ray-line-portrait,
+.sa-first-days-face {
   display: block;
-  width: 64px;
-  height: 64px;
   flex: 0 0 auto;
   image-rendering: pixelated;
 }
 
-.sa-tutorial-name {
-  margin: 0;
-  font-size: 14px;
-  font-weight: 800;
-}
+.sa-letter-portrait { width: 64px; height: 64px; }
 
-.sa-tutorial-step,
-.sa-tutorial-task-step {
-  font-size: 11px;
-  opacity: .7;
-}
+.sa-letter-head h2 { margin: 0; font-size: 16px; font-weight: 800; }
+.sa-letter-head p { margin: 2px 0 0; font-size: 12px; opacity: .7; }
+.sa-letter-body p { margin: 0 0 10px; font-size: 15px; line-height: 1.45; }
+.sa-letter-sign { font-style: italic; font-weight: 700; }
 
-.sa-tutorial-line {
-  margin: 0 0 12px;
-  font-size: 15px;
-  font-style: italic;
-  line-height: 1.4;
-}
-
-.sa-tutorial-actions {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.sa-tutorial-next {
+.sa-letter-close {
+  display: block;
   min-width: 112px;
   min-height: var(--sa-tap);
+  margin: 4px 0 0 auto;
   border: 2px solid var(--sa-paint-line);
   border-radius: var(--sa-r-chip);
   background: var(--sa-tint-corn);
@@ -6103,53 +5947,42 @@
   cursor: pointer;
 }
 
-.sa-tutorial-next:hover { filter: brightness(1.05); }
+.sa-letter-close:hover { filter: brightness(1.05); }
 
-.sa-tutorial-skip {
+.sa-first-days { display: grid; gap: 8px; margin: 0 0 12px; }
+.sa-first-days-head { display: flex; align-items: center; gap: 10px; }
+.sa-first-days-face { width: 40px; height: 40px; }
+.sa-first-days-head h3 { margin: 0; font-size: 15px; }
+.sa-first-days-head p { margin: 0; font-size: 12px; opacity: .75; }
+.sa-first-days-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.sa-first-days-list li { display: grid; grid-template-columns: 22px 1fr; gap: 2px 8px; align-items: start; }
+.sa-first-days-tick {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin-top: 1px;
+  border: 2px solid var(--sa-paint-line);
+  border-radius: 5px;
+  background: rgb(255 255 255 / .5);
+}
+.sa-first-days-list li.is-done .sa-first-days-tick { background: #8fc36b; }
+.sa-first-days-list li.is-done strong { text-decoration: line-through; opacity: .6; }
+.sa-first-days-list li > span,
+.sa-first-days-list li > button { grid-column: 2; justify-self: start; font-size: 12px; opacity: .75; }
+.sa-first-days-list li.is-done > span { display: none; }
+.sa-first-days-actions { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.sa-first-days-actions button,
+.sa-first-days-list button {
+  min-height: 32px;
+  padding: 0;
   border: 0;
   background: none;
-  color: var(--sa-ink);
+  color: inherit;
   font-size: 12px;
   text-decoration: underline;
-  opacity: .65;
+  opacity: .8;
   cursor: pointer;
-}
-
-.sa-tutorial-skip:hover { opacity: 1; }
-
-.sa-tutorial-task {
-  position: fixed;
-  /* Under the clock, energy and Gold row, not over it: on a phone in landscape it sat across all three. */
-  top: calc(58px + env(safe-area-inset-top, 0px));
-  left: 50%;
-  z-index: 40;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: min(440px, calc(100vw - 24px));
-  padding: 8px 12px;
-  transform: translateX(-50%);
-  border: 2px solid var(--sa-paint-line);
-  border-radius: var(--sa-r-block);
-  background: var(--sa-paint-fill-open);
-  box-shadow: var(--sa-paint-rim), var(--sa-drop);
-  color: var(--sa-ink);
-}
-
-.sa-tutorial-task-face {
-  width: 40px;
-  height: 40px;
-  flex: 0 0 auto;
-  image-rendering: pixelated;
-}
-
-.sa-tutorial-task-words {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-width: 0;
-  font-size: 14px;
-  line-height: 1.3;
 }
 
 /* The Market's owner at the sale, and the loan on the manager's desk. */
@@ -6169,7 +6002,7 @@
 .sa-grocery-loan-bar > i { display: block; height: 100%; background: #8fc36b; }
 .sa-grocery-loan-pay { display: flex; gap: 8px; flex-wrap: wrap; }
 
-/* Objectives: the "do this next" label, the road to the Market, and the walk-through replay. */
+/* Objectives: the "do this next" label, the road to the Market, and the letter and list buttons at the foot. */
 .sa-journal-kicker { margin: 0 0 2px; font-size: 0.72em; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.75; }
 .sa-journal-market { display: grid; gap: 8px; }
 .sa-journal-market h3 { margin: 0; }
@@ -6178,4 +6011,5 @@
 .sa-journal-market-count { margin: 0; font-weight: 600; }
 .sa-journal-market-steps { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
 .sa-journal-market-steps li.is-done { opacity: 0.6; }
+.sa-journal-foot-actions { display: flex; flex-wrap: wrap; gap: 0 18px; }
 .sa-journal-replay { margin-top: 12px; min-height: 40px; background: none; border: 0; color: inherit; text-decoration: underline; opacity: 0.85; }

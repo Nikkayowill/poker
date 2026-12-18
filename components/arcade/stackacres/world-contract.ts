@@ -26,8 +26,6 @@ import type { StoneNodeSnapshot } from "@/lib/stackacres/stone-nodes";
 import type { ForageNodeSnapshot } from "@/lib/stackacres/forage";
 import type { LandObstacleSnapshot } from "@/lib/stackacres/land-clearing";
 import type { Facing } from "@/lib/stackacres/hoes";
-import type { TopdownArea } from "@/lib/stackacres-td/field";
-import type { Point } from "@/lib/stackacres-td/movement";
 
 /**
  * What the farm shell (stackacres-farm.tsx) hands the map under it, and what it
@@ -223,17 +221,6 @@ export interface StackAcresWorldApi {
   farmerAction: (action: FarmerAction, impact?: TapPoint) => void;
   /** A better hoe's row landing: dust ripples down the beds after the first, and a hoe gives the ground a small shake. */
   rowImpact: (tiles: readonly { tx: number; ty: number }[], kind: "hoe" | "plant" | "water") => void;
-  /** Plays the opening a new farm gets once (lib/stackacres/opening.ts). `onStaged` fires when the first
-   *  frame is set, `onLine` carries Ray's words (null clears them) and `onDone` fires when the player has
-   *  the farmer back, whether it played out or was skipped. */
-  startOpening: (hooks: { onLine: (text: string | null) => void; onStaged: () => void; onDone: () => void }) => void;
-  /** Cuts the opening short: the scene jumps to where it ends. */
-  skipOpening: () => void;
-  /** Where Ray's walk-through (lib/stackacres/tutorial.ts) has him on each map: he walks to the spot and waits
-   *  for the player, and is already there on a map the player has just come into. Null gives him back to his day. */
-  setRayLead: (leads: Partial<Record<TopdownArea, Point>> | null) => void;
-  /** Whether the farmer has caught up with Ray where the walk-through has him. */
-  farmerNearRay: () => boolean;
   /** Draw the farmer from a sheet baked from the player's look, or the shipped sheet with null. */
   setFarmerSheet: (image: HTMLImageElement | null) => void;
   /** A small emote bubble over someone's head for a moment: a heart when a gift lands, a note when a
@@ -405,6 +392,8 @@ export interface StackAcresWorldProps {
   onLoungeCardTableTap: () => void;
   /** The Market is still Marlowe's to sell: the server has answered and the player does not own it. False until it has. */
   marketForSale: boolean;
+  /** Ray's letter still lies on the step by the front door (lib/stackacres/first-days.ts). */
+  rayLetter: boolean;
   /** The last supply bus left short, so the town's shelves are bare. */
   shelvesBare: boolean;
   /** A mill is actively grinding, so the windmill's blades may turn. */
@@ -465,6 +454,8 @@ export interface StackAcresWorldProps {
   /** A finger landed on the signpost, the Town Board's entryway now that
    *  the places list is gone. */
   onSignpostTap: () => void;
+  /** Ray's letter on the doorstep was tapped. */
+  onRayLetterTap: () => void;
   /** The workbench inside the workshop was tapped: the Workshop's recipes. */
   onWorkshopTap: () => void;
   /** A finger landed on the yard's well. Fills the watering can. */

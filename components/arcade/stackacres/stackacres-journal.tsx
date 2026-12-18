@@ -10,7 +10,10 @@ import { clockLabel } from "@/lib/stackacres/clock";
 import { machineItemNoun } from "@/lib/stackacres/machine-items";
 import { BUS_LEAVES_HOUR } from "@/lib/stackacres/supply-bus";
 import { journalChapterLabel } from "@/lib/stackacres/journal";
+import { rayPortrait, type RayMood } from "@/lib/stackacres/ray-portrait";
+import type { FirstDaysState } from "@/lib/stackacres/first-days";
 import { StackAcresPixelIcon } from "./stackacres-pixel-icon";
+import { FirstDaysCard } from "./stackacres-first-days";
 
 /**
  * The Objectives sheet (it was the Journal), and the chip that opens it.
@@ -27,28 +30,28 @@ import { StackAcresPixelIcon } from "./stackacres-pixel-icon";
  */
 
 /** Ray's face matches the register of the line, not the player's mood. */
-const CUE_PORTRAIT: Record<JournalCue["kind"], string> = {
-  hungry: "ray-sad",
-  collect: "ray-happy",
-  contract: "ray-happy",
-  bus: "ray-surprised",
-  "bus-soon": "ray-thinking",
-  ship: "ray-happy",
-  harvest: "ray-happy",
-  water: "ray-thinking",
-  sow: "ray-happy",
-  seeds: "ray-thinking",
-  caller: "ray-surprised",
-  build: "ray-happy",
-  gather: "ray-thinking",
-  reach: "ray-thinking",
-  idle: "ray-neutral",
+const CUE_PORTRAIT: Record<JournalCue["kind"], RayMood> = {
+  hungry: "sad",
+  collect: "happy",
+  contract: "happy",
+  bus: "surprised",
+  "bus-soon": "neutral",
+  ship: "happy",
+  harvest: "happy",
+  water: "tired",
+  sow: "happy",
+  seeds: "neutral",
+  caller: "surprised",
+  build: "happy",
+  gather: "neutral",
+  reach: "neutral",
+  idle: "neutral",
 };
 
 function NowBlock({ cue }: { cue: JournalCue }) {
   return (
     <div className="sa-journal-now" data-cue={cue.kind}>
-      <img src={`/stackacres-td/portraits/${CUE_PORTRAIT[cue.kind]}.png`} alt="" />
+      <img src={rayPortrait(CUE_PORTRAIT[cue.kind])} alt="" />
       <div>
         <p className="sa-journal-kicker">Do this next</p>
         <p className="sa-journal-now-line">&ldquo;{cue.line}&rdquo;</p>
@@ -247,13 +250,13 @@ const TABS: readonly { id: JournalTab; label: string }[] = [
 export function StackAcresJournalSheet({
   view,
   onClaimBoard,
-  onReplayWalkthrough,
+  firstDays,
   onClose,
 }: {
   view: JournalView;
   onClaimBoard: (code: string) => void;
-  /** Starts Ray's walk-through again from the top. */
-  onReplayWalkthrough?: () => void;
+  /** The first-days list (lib/stackacres/first-days.ts) and what its buttons do. */
+  firstDays: { state: FirstDaysState; onReadLetter: () => void; onHide: () => void; onShow: () => void };
   onClose: () => void;
 }) {
   const { closeButtonRef, onBackdropMouseDown } = useModalDismiss(onClose);
@@ -275,6 +278,7 @@ export function StackAcresJournalSheet({
 
         <div className="sa-journal">
           <NowBlock cue={view.now} />
+          {!firstDays.state.hidden && <FirstDaysCard state={firstDays.state} onReadLetter={firstDays.onReadLetter} onHide={firstDays.onHide} />}
 
           <div className="sa-journal-tabs" role="tablist" aria-label="Objectives sections">
             {TABS.map(({ id, label }) => (
@@ -412,11 +416,16 @@ export function StackAcresJournalSheet({
             </div>
           )}
 
-          {onReplayWalkthrough && (
-            <button type="button" className="sa-journal-replay" onClick={onReplayWalkthrough}>
-              Replay Ray&apos;s walk-through
+          <div className="sa-journal-foot-actions">
+            <button type="button" className="sa-journal-replay" onClick={firstDays.onReadLetter}>
+              Read Ray&apos;s letter
             </button>
-          )}
+            {firstDays.state.hidden && (
+              <button type="button" className="sa-journal-replay" onClick={firstDays.onShow}>
+                Show the first-days list
+              </button>
+            )}
+          </div>
         </div>
       </section>
     </div>

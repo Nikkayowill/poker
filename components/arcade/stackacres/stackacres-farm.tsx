@@ -3,7 +3,6 @@
 import { fenceKey, type FencePiece } from "@/lib/stackacres/fences";
 import { pathKey, type PathPiece } from "@/lib/stackacres/cobblestone";
 import { sprinklerKey, type Sprinkler, type SprinklerKind } from "@/lib/stackacres/sprinklers";
-import { HOMESTEAD_CAT_GOLD } from "@/lib/stackacres/pets";
 import { dogSquares, type GuardDog } from "@/lib/stackacres/guard-dog";
 import { soilToMapTile } from "@/lib/stackacres/hoeable";
 import {
@@ -5843,7 +5842,7 @@ export function StackAcresFarm() {
           hasBarn={hasBarn}
           onTend={onTendAnimal}
           onBuyCat={onHomesteadMap && !ownsCat ? () => { void act({ action: "buy-cat" }); } : null}
-          catPurchaseDisabled={gold < HOMESTEAD_CAT_GOLD || isPending("buy-cat")}
+          catPurchaseDisabled={isPending("buy-cat")}
           onBuyDog={herdPlace.buyDog ? () => {
             panelSound();
             setShowBarn(false);

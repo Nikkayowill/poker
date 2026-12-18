@@ -23,6 +23,7 @@ import {
 import { __resetStackAcresSoilTilesForTest, placeStackAcresSoilTile } from "./stackacres-soil-store";
 import {
   __resetStackAcresForTest,
+  recordStackAcresCat,
   recordStackAcresCropFieldsUnlocked,
   takeStackAcresUpkeep,
   recordStackAcresSectorCleared,
@@ -43,6 +44,14 @@ vi.mock("./profile-store", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./profile-store")>();
   return {
     ...actual,
+    spendConfirmedGoldByProfile: async (profileId: string, amount: number, correlationId: string, reason: string) => {
+      const result = await actual.spendConfirmedGoldByProfile(profileId, amount, correlationId, reason);
+      if (result) {
+        ledger.debits.set(correlationId, amount);
+        ledger.settled.add(correlationId);
+      }
+      return result;
+    },
     spendGoldByProfileLedgered: async (profileId: string, amount: number, correlationId: string, reason: string) => {
       const result = await actual.spendGoldByProfileLedgered(profileId, amount, correlationId, reason);
       if (result.success && !result.alreadyApplied) ledger.debits.set(correlationId, amount);
@@ -62,7 +71,7 @@ vi.mock("./profile-store", async (importOriginal) => {
 
 vi.mock("./stackacres-store", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./stackacres-store")>();
-  return { ...actual, takeStackAcresUpkeep: vi.fn(actual.takeStackAcresUpkeep) };
+  return { ...actual, recordStackAcresCat: vi.fn(actual.recordStackAcresCat), takeStackAcresUpkeep: vi.fn(actual.takeStackAcresUpkeep) };
 });
 
 /** What the 05:00 sweep would hand back. */
@@ -113,6 +122,20 @@ describe("farm Gold spends and the nightly orphan sweep", () => {
     expect(await gold(token)).toBe(0);
     expect(ledger.debits.size).toBe(1);
     expect(sweepRefund()).toBe(0);
+  });
+
+  it("can grant an already-paid cat after a temporary farm write failure", async () => {
+    const token = await farm(HOMESTEAD_CAT_GOLD);
+    vi.mocked(recordStackAcresCat).mockRejectedValueOnce(new Error("store unavailable"));
+
+    await expect(buyStackAcresCat(token, T0)).rejects.toThrow("Your cat is paid for");
+    expect((await readStackAcres(token, T0)).ownsCat).toBe(false);
+    expect(await gold(token)).toBe(0);
+    expect(sweepRefund()).toBe(0);
+
+    expect((await buyStackAcresCat(token, T0)).ownsCat).toBe(true);
+    expect(await gold(token)).toBe(0);
+    expect(ledger.debits.size).toBe(1);
   });
 
   it("does not place a cat when the purchase is unaffordable", async () => {

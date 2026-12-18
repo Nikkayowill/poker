@@ -340,7 +340,8 @@ import {
   abandonStackAcresUnit,
   adjustStackAcresSecretLedger,
   readStackAcresSecretLedgerQty,
-  recordStackAcresMemoryCat,
+  readStackAcresMemorySecretFlags,
+  recordStackAcresCat,
   adjustStackAcresCapacity,
   adjustStackAcresFeed,
   eatStackAcresFood as eatStackAcresFoodRow,
@@ -476,6 +477,7 @@ import {
   creditGoldByProfileLedgered,
   debitGoldByProfile,
   ensureProfile,
+  spendConfirmedGoldByProfile,
   spendGoldByProfile,
   spendGoldByProfileLedgered,
 } from "./profile-store";
@@ -1266,8 +1268,7 @@ async function view(profile: PlayerProfile, now: Date, placeholderRevision = 0):
           readStackAcresInventory(profile.id),
           readStackAcresOpenContract(profile.id),
           readStackAcresInfluence(profile.id),
-          readStackAcresSecretLedgerQty(profile.id, STACKACRES_DICE_BOOST_ARMED_KEY),
-          readStackAcresSecretLedgerQty(profile.id, HOMESTEAD_CAT_FLAG),
+          readStackAcresMemorySecretFlags(profile.id, STACKACRES_DICE_BOOST_ARMED_KEY),
           // One nested Promise.all rather than spreading SECRET_ITEM_IDS.map(...)
           // into this array literal: a spread of a variable-length array would
           // widen every sibling element's inferred type too, since Promise.all's
@@ -1417,8 +1418,7 @@ async function view(profile: PlayerProfile, now: Date, placeholderRevision = 0):
       inventory,
       contract,
       influence,
-      boostArmedQty,
-      catQty,
+      [boostArmedQty, catQty],
       heldQtys,
       greenhouse,
       cropFieldsUnlocked,
@@ -5035,23 +5035,15 @@ export async function buyStackAcresGuardDog(
 /** A one-time Gold purchase. Retries use the same debit and finish recording ownership. */
 export async function buyStackAcresCat(token: string, now = new Date()): Promise<StackAcresView> {
   const profile = await ensureProfile(token);
-  const supabase = adminClient();
-  let bought: boolean;
-  if (supabase) {
-    const { data, error } = await supabase.rpc("buy_homestead_cat", { p_profile_id: profile.id });
-    if (error) throw new Error(`Could not buy the Homestead cat: ${error.message}`);
-    bought = data === true;
-  } else {
-    const correlation = `stackacres-cat:${profile.id}`;
-    const paid = await spendGoldByProfileLedgered(profile.id, HOMESTEAD_CAT_GOLD, correlation, "stackacres_buy_cat");
-    bought = paid.success;
-    if (bought) {
-      recordStackAcresMemoryCat(profile.id);
-      await confirmGoldSpent(correlation);
-    }
-  }
+  const correlation = `stackacres-cat:${profile.id}`;
+  const bought = await spendConfirmedGoldByProfile(profile.id, HOMESTEAD_CAT_GOLD, correlation, "stackacres_buy_cat");
   if (!bought) {
     throw new StackAcresRequestError(`A cat costs ${HOMESTEAD_CAT_GOLD.toLocaleString()} Gold.`, 400);
+  }
+  try {
+    await recordStackAcresCat(profile.id);
+  } catch {
+    throw new StackAcresRequestError("Your cat is paid for. Try again to bring it home.", 503);
   }
   return view(await ensureProfile(token), now);
 }

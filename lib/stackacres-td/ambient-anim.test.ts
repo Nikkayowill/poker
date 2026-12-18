@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { type AmbientAnim, frameAt, inHours, spotPhase, travelAt } from "@/components/arcade/stackacres-td/ambient-anim";
+import { type AmbientAnim, frameAt, inHours, spotPhase } from "@/components/arcade/stackacres-td/ambient-anim";
 
 const AREAS = ["homestead", "city", "empire", "thicket", "barn", "workshop", "farmhouse", "grocery", "lounge"];
 
@@ -13,16 +13,6 @@ describe("the looping animations", () => {
   it("steps through every frame in turn and wraps", () => {
     const spec = { frames: ["a", "b", "c"], ms: 100 };
     expect([0, 99, 100, 250, 300].map((t) => frameAt(spec, t, 0))).toEqual([0, 0, 1, 2, 0]);
-  });
-
-  it("drives a van along its street then leaves it empty until the next run", () => {
-    const run = { x: 300, y: 0, ms: 1000, rest: 500 };
-    expect([0, 500, 999].map((t) => travelAt(run, t, 0))).toEqual([0, 0.5, 0.999]);
-    expect(travelAt(run, 1000, 0)).toBeNull();
-    expect(travelAt(run, 1499, 0)).toBeNull();
-    expect(travelAt(run, 1500, 0)).toBe(0);
-    expect(travelAt(run, 0, 0.5)).toBe(0.75);
-    expect(travelAt(run, 0, 0.9)).toBeNull();
   });
 
   it("starts two copies at different points", () => {

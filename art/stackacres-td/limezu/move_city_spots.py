@@ -19,13 +19,26 @@ BASE = "f90e9be8"      # the last commit with the old City map
 def head(path):
     return subprocess.run(["git", "-C", REPO, "show", f"{BASE}:{path}"], capture_output=True, text=True, check=True).stdout
 
+AREA = json.load(open(f"{REPO}/public/stackacres-td/areas/city/area.json"))
+SHUT = {tuple(b) for b in AREA["blocked"]} | {tuple(b) for p in AREA["props"] for b in p["blocks"]}
+
+def walkable(x, y):
+    """the spot itself if someone can stand there, else the nearest open tile centre"""
+    if (x // 16, y // 16) not in SHUT: return x, y
+    for r in range(1, 6):
+        ring = [(dx, dy) for dy in range(-r, r + 1) for dx in range(-r, r + 1) if max(abs(dx), abs(dy)) == r]
+        for dx, dy in sorted(ring, key=lambda d: math.hypot(*d)):
+            tx, ty = x // 16 + dx, y // 16 + dy
+            if (tx, ty) not in SHUT: return tx * 16 + 8, ty * 16 + 8
+    return x, y
+
 def move(x, y):
-    """Move a spot by the nearest landmark's delta and optional scale or turn."""
+    """Move a spot by the nearest landmark's delta and optional scale or turn, onto ground someone can stand on."""
     old, new, how = min(ANCHORS, key=lambda a: math.hypot(a[0][0] - x, a[0][1] - y))
     dx, dy = x - old[0], y - old[1]
     if how == "turn": dx, dy = dy, dx / 4
     elif isinstance(how, (int, float)): dx, dy = dx * how, dy * how
-    return int(round(new[0] + dx)), int(round(new[1] + dy))
+    return walkable(int(round(new[0] + dx)), int(round(new[1] + dy)))
 
 SPOT = re.compile(r"spot\((\d+), (\d+), \"(\w+)\"(, \"(\w+)\")?")
 def move_spots(text):

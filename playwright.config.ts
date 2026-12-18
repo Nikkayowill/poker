@@ -68,9 +68,8 @@ export default defineConfig({
       // effect in a production build -- see limitsLifted in rate-limit.ts.
       RIVER_DISABLE_RATE_LIMITS: "1",
       E2E_NO_DEV_INDICATORS: "1",
-      // A fresh farm would start with the opening and its black cards over the map. Only its own spec
-      // plays it, by asking for it in the address.
-      NEXT_PUBLIC_STACKACRES_SKIP_OPENING: "1",
+      // A fresh farm would open "make your farmer" (and the intro, once it has panels) over the map.
+      NEXT_PUBLIC_STACKACRES_SKIP_FIRST_RUN: "1",
     },
   },
 });

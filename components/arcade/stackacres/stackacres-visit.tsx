@@ -251,6 +251,7 @@ export function StackAcresVisit({ profileId }: { profileId: string }) {
               onLoungeDoorTap={noop}
               onLoungeCardTableTap={noop}
               marketForSale={false}
+              rayLetter={false}
               shelvesBare={false}
               millRunning={false}
               rainy={false}
@@ -269,6 +270,7 @@ export function StackAcresVisit({ profileId }: { profileId: string }) {
               onMarketOwnerTap={noop}
               onSupplyBusTap={noop}
               onSignpostTap={noop}
+              onRayLetterTap={noop}
               onWorkshopTap={noop}
               onWellTap={noop}
               onDockTap={noop}

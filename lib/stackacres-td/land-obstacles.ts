@@ -198,6 +198,8 @@ const LAND_ART: Readonly<Record<"boulder" | "scrub", readonly string[]>> = {
   boulder: ["land-boulder-0", "land-boulder-1", "land-boulder-2", "land-boulder-3"],
   scrub: ["land-scrub-0", "land-scrub-1", "land-scrub-2", "land-scrub-3", "land-scrub-4", "land-scrub-5"],
 };
+const GARDEN_WEED_ART = ["land-grass", "land-wildflowers"];
+const WILD_LAND_SCRUB_ART = [...GARDEN_WEED_ART, "land-branch", ...LAND_ART.scrub];
 export const LAND_TEXTURES: readonly string[] = [...LAND_ART.boulder, ...LAND_ART.scrub];
 
 export interface LandArt {
@@ -208,7 +210,9 @@ export interface LandArt {
 
 /** Picked by id so every device draws the same field; the hash is stirred so sequential ids don't get sequential pictures. */
 export function landArt(kind: "boulder" | "scrub", id: string): LandArt {
-  const pool = LAND_ART[kind];
+  let pool = LAND_ART[kind];
+  if (kind === "scrub" && id.startsWith("garden-weed-")) pool = GARDEN_WEED_ART;
+  if (kind === "scrub" && id.startsWith("cropfields-")) pool = WILD_LAND_SCRUB_ART;
   let hash = 0;
   for (const character of id) hash = (hash * 31 + character.charCodeAt(0)) >>> 0;
   hash ^= hash >>> 16;

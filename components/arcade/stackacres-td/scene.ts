@@ -135,7 +135,7 @@ import { pathFrame, pathKey, type PathPiece } from "@/lib/stackacres/cobblestone
 import { SPRINKLER_DEFS, isSprinklerSoilTile, sprinklerKey, type Sprinkler, type SprinklerKind } from "@/lib/stackacres/sprinklers";
 import { FAR_FIELD_MAP_X } from "@/lib/stackacres/far-field-ground";
 import { isWildMapTile, mapToSoilTile, soilToMapTile } from "@/lib/stackacres/hoeable";
-import { cropFieldObstaclePlacements } from "@/lib/stackacres/crop-field-obstacles";
+import { cropFieldObstaclePlacements, kitchenGardenWeedPlacements } from "@/lib/stackacres/crop-field-obstacles";
 import { farFieldObstaclePlacements } from "@/lib/stackacres/far-field-obstacles";
 import { FAR_FIELD_TIMBER } from "@/lib/stackacres/far-field-timber";
 import { wildlifeStep } from "@/lib/stackacres-td/movement";
@@ -902,7 +902,8 @@ export class TopdownScene extends Phaser.Scene {
   private paths: PathPiece[] = [];
   private pathImages: Phaser.GameObjects.Image[] = [];
   /** The guard dogs on the Homestead, and what draws them. */
-  private guardDogs: GuardDog[] = [];
+  private guardDogs: readonly GuardDog[] = [];
+  private ownsCat = false;
   private guardDogImages: Phaser.GameObjects.Image[] = [];
   /** The buildings standing on the Far Field, and what draws them there. */
   private empireBuildings: PlacedEmpireBuilding[] = [];
@@ -1707,14 +1708,14 @@ export class TopdownScene extends Phaser.Scene {
     this.drawFences();
     this.drawSprinklers();
     this.drawPaths();
-    this.drawGuardDogs();
     this.drawBuildings();
     this.drawGhost();
     this.drawGroceryGhost();
     if (name === "grocery" && !this.buildMode) this.openGrocery();
     this.drawUnits();
     this.waterTiles = new Set((this.area.ambient?.pond ?? []).map(([tx, ty]) => tileKey(tx, ty)));
-    if (!this.area.indoor) this.livestock.spawnArea(this.area.animals ?? [], this.animalOpenAt);
+    if (name === "homestead") this.drawPets();
+    else if (!this.area.indoor) this.livestock.spawnArea(this.area.animals ?? [], this.animalOpenAt);
     this.hand.build(name);
     this.applyRayLead();
     // Nothing of the place he left is drawn any more, so its pictures go (LOADS_WITH). Not when he has come out
@@ -1823,6 +1824,7 @@ export class TopdownScene extends Phaser.Scene {
     // per-sector tables) are gone (2026-09-28).
     if (this.areaName === "homestead") {
       for (const placement of cropFieldObstaclePlacements()) this.buildLandObstacle(placement);
+      for (const placement of kitchenGardenWeedPlacements) this.buildLandObstacle(placement);
     }
     if (this.areaName === "empire") {
       for (const placement of farFieldObstaclePlacements()) this.buildLandObstacle(placement);
@@ -1944,10 +1946,10 @@ export class TopdownScene extends Phaser.Scene {
     }
     // The Supply Truck blocks the squares under it while it is parked.
     for (const t of this.busRig?.tiles(this.area.tile) ?? []) blocked.add(tileKey(t.tx, t.ty));
-    // A fence piece stands on its square like anything else built there, and so does a dog.
+    // Dogs stand on their assigned squares while the player is placing animals.
     if (this.areaName === "homestead") {
       for (const piece of this.fences) blocked.add(tileKey(piece.tx, piece.ty));
-      for (const dog of this.guardDogs) blocked.add(tileKey(dog.tx, dog.ty));
+      if (this.buildMode) for (const dog of this.guardDogs) blocked.add(tileKey(dog.tx, dog.ty));
     }
     // A sprinkler stands on its square on whichever map its bed is on.
     for (const sprinkler of this.sprinklers) {
@@ -2022,7 +2024,8 @@ export class TopdownScene extends Phaser.Scene {
   /** Whether a bed already stands on this soil tile. */
   /** A bed dug in the Crop Fields before they were overgrown keeps its square: nothing stands on it. */
   private bedOverObstacle(id: string): boolean {
-    const placement = cropFieldObstaclePlacements().find((candidate) => candidate.id === id);
+    const byId = (candidate: LandObstaclePlacement) => candidate.id === id;
+    const placement = kitchenGardenWeedPlacements.find(byId) ?? cropFieldObstaclePlacements().find(byId);
     if (!placement) return false;
     const { tx, ty } = mapToSoilTile(placement.tx, placement.ty);
     return this.hasBed(tx, ty);
@@ -4667,25 +4670,37 @@ export class TopdownScene extends Phaser.Scene {
     }
   }
 
-  setGuardDogs(dogs: readonly GuardDog[]): void {
-    this.guardDogs = [...dogs];
-    if (!this.booted) return;
+  setPets(dogs: readonly GuardDog[], ownsCat: boolean): void {
+    const unchanged = this.ownsCat === ownsCat && this.guardDogs.length === dogs.length &&
+      this.guardDogs.every((dog, i) => dog.id === dogs[i].id && dog.tx === dogs[i].tx && dog.ty === dogs[i].ty);
+    this.guardDogs = dogs;
+    this.ownsCat = ownsCat;
+    if (unchanged || !this.booted || this.areaName !== "homestead") return;
     this.applyGates();
-    this.drawGuardDogs();
+    this.drawPets();
   }
 
-  /** Each dog on its square, facing the way its id says, sorted in by its feet like the herd. */
-  private drawGuardDogs(): void {
+  private drawPets(): void {
     for (const image of this.guardDogImages) image.destroy();
     this.guardDogImages = [];
-    if (this.areaName !== "homestead") return;
     const { tile } = this.area;
+    const yard: Roam = { x: 176, y: 324, w: 624, h: 124 };
+    const pets: AreaAnimal[] = this.ownsCat ? [{ breed: "cat", roam: yard, start: { x: 296, y: 366 } }] : [];
     for (const dog of this.guardDogs) {
-      const side = dog.id.charCodeAt(dog.id.length - 1) % 2 ? "left" : "right";
+      const x = dog.tx * tile + tile / 2;
       const y = (dog.ty + 1) * tile - 2;
-      const image = this.add.image(dog.tx * tile + tile / 2, y, "common", `dog_${side}`).setOrigin(0.5, 1).setDepth(y);
-      this.guardDogImages.push(image);
+      if (this.buildMode) {
+        const side = dog.id.charCodeAt(dog.id.length - 1) % 2 ? "left" : "right";
+        const image = this.add.image(x, y, "common", `dog_${side}`).setOrigin(0.5, 1).setDepth(y);
+        this.guardDogImages.push(image);
+        continue;
+      }
+      // Dogs at the farmhouse roam the shared yard. Dogs stationed farther out stay near their post.
+      const inYard = x >= yard.x && x <= yard.x + yard.w && y >= yard.y && y <= yard.y + yard.h;
+      const roam = inYard ? yard : { x: x - 24, y: y - 24, w: 48, h: 48 };
+      pets.push({ breed: "dog", roam, start: { x, y } });
     }
+    this.livestock.spawnArea(pets, this.animalOpenAt);
   }
 
   setEmpireBuildings(buildings: readonly PlacedEmpireBuilding[]): void {
@@ -4698,6 +4713,10 @@ export class TopdownScene extends Phaser.Scene {
   setBuildMode(on: boolean): void {
     const was = this.buildMode;
     this.buildMode = on;
+    if (this.booted && this.areaName === "homestead" && was !== on && this.guardDogs.length > 0) {
+      this.applyGates();
+      this.drawPets();
+    }
     // The grocery shuts while it's being arranged, so nobody is left standing where a shelf is about to go, and
     // opens again with the new floor when it's done.
     if (!this.booted || this.areaName !== "grocery" || was === on) return;

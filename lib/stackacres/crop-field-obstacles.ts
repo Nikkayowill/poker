@@ -26,7 +26,7 @@ import { dealLandObstacles, type LandObstaclePlacement } from "@/lib/stackacres-
 import { tileKey } from "@/lib/stackacres-td/movement";
 import { isHoeableMapTile, isWildMapTile, soilToMapTile } from "./hoeable";
 import { HOMESTEAD_MAP_HEIGHT, HOMESTEAD_MAP_WIDTH, HOMESTEAD_WALKABLE_ROWS } from "./homestead-ground";
-import { LAND_OBSTACLES } from "./land-clearing";
+import { KITCHEN_GARDEN_WEEDS, WILD_LAND_OBSTACLES } from "./land-clearing";
 import { farFieldObstacleOnMapTile } from "./far-field-obstacles";
 import { FAR_FIELD_MAP_X } from "./far-field-ground";
 
@@ -53,7 +53,7 @@ export function cropFieldObstaclePlacements(): readonly LandObstaclePlacement[] 
     }
   }
   dealt = dealLandObstacles(
-    LAND_OBSTACLES.cropfields,
+    WILD_LAND_OBSTACLES,
     {
       width: HOMESTEAD_MAP_WIDTH,
       height: HOMESTEAD_MAP_HEIGHT,
@@ -67,9 +67,14 @@ export function cropFieldObstaclePlacements(): readonly LandObstaclePlacement[] 
   return dealt;
 }
 
-/** The Crop Fields obstacle dealt onto this map tile, if any, standing or not. */
+export const kitchenGardenWeedPlacements: readonly LandObstaclePlacement[] = KITCHEN_GARDEN_WEEDS.map(
+  ({ id, tx, ty }) => ({ id, kind: "scrub", tx, ty, x: tx * MAP_TILE + MAP_TILE / 2, y: (ty + 1) * MAP_TILE }),
+);
+
+/** Standing or cleared growth on a Homestead map tile. */
 export function cropFieldObstacleOnMapTile(mx: number, my: number): LandObstaclePlacement | null {
-  return cropFieldObstaclePlacements().find((p) => p.tx === mx && p.ty === my) ?? null;
+  const atTile = (p: LandObstaclePlacement) => p.tx === mx && p.ty === my;
+  return kitchenGardenWeedPlacements.find(atTile) ?? cropFieldObstaclePlacements().find(atTile) ?? null;
 }
 
 /** The Crop Fields obstacle dealt onto the map tile under this soil tile, if any. */

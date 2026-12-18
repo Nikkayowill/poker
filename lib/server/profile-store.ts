@@ -1200,6 +1200,31 @@ export async function spendGoldByProfileLedgered(
   return { success: true, goldBalance: result.gold_balance, alreadyApplied: result.already_applied };
 }
 
+/** Confirms a purchase payment in the same transaction as the debit.
+ * The caller must use a stable correlation id and grant the purchase idempotently.
+ */
+export async function spendConfirmedGoldByProfile(
+  profileId: string,
+  amount: number,
+  correlationId: string,
+  reason: string,
+): Promise<boolean> {
+  const supabase = adminClient();
+  if (!supabase) {
+    const paid = await spendGoldByProfileLedgered(profileId, amount, correlationId, reason);
+    if (paid.success) await confirmGoldDebitLedgered(correlationId);
+    return paid.success;
+  }
+  const { data, error } = await supabase.rpc("spend_confirmed_gold_by_profile", {
+    p_profile_id: profileId,
+    p_amount: amount,
+    p_correlation_id: correlationId,
+    p_reason: reason,
+  });
+  if (error) throw new Error(`Could not complete the Gold payment: ${error.message}`);
+  return data === true;
+}
+
 /**
  * `spendGoldByProfileLedgered` in the `PlayerProfile | null` shape the older
  * `spendGoldByProfile` call sites were written against: the caller's profile

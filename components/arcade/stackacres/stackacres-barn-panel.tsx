@@ -1,5 +1,7 @@
 "use client";
 
+import { GUARD_DOG_GOLD } from "@/lib/stackacres/guard-dog";
+import { HOMESTEAD_CAT_GOLD } from "@/lib/stackacres/pets";
 import { useCallback, useMemo, useState, type SyntheticEvent } from "react";
 import { Heart } from "lucide-react";
 import { useModalDismiss } from "@/components/use-modal-dismiss";
@@ -140,6 +142,9 @@ export interface StackAcresBarnPanelProps {
   busy: boolean;
   hasBarn: boolean;
   onTend: (unitId: string) => void;
+  onBuyCat: (() => void) | null;
+  onBuyDog: (() => void) | null;
+  catPurchaseDisabled: boolean;
   /** Closes the sheet and opens the herd bar to move animals around. Null when there is no herd out on the Homestead. */
   onMoveAnimals: (() => void) | null;
   onClose: () => void;
@@ -152,6 +157,9 @@ export function StackAcresBarnPanel({
   busy,
   hasBarn,
   onTend,
+  onBuyCat,
+  onBuyDog,
+  catPurchaseDisabled,
   onMoveAnimals,
   onClose,
 }: StackAcresBarnPanelProps) {
@@ -218,6 +226,16 @@ export function StackAcresBarnPanel({
             <h2 id="sa-barn-title">Who lives here</h2>
           </div>
           <div className="sa-sheet-head-keys">
+            {onBuyCat && (
+              <button type="button" className="sa-sheet-close" disabled={catPurchaseDisabled} onClick={contain(onBuyCat)}>
+                Buy cat ({HOMESTEAD_CAT_GOLD.toLocaleString()} Gold)
+              </button>
+            )}
+            {onBuyDog && (
+              <button type="button" className="sa-sheet-close" onClick={contain(onBuyDog)}>
+                Buy dog ({GUARD_DOG_GOLD.toLocaleString()} Gold)
+              </button>
+            )}
             {onMoveAnimals && (
               <button type="button" className="sa-sheet-close" onClick={contain(onMoveAnimals)}>
                 Move animals
@@ -236,7 +254,7 @@ export function StackAcresBarnPanel({
 
         <p className="sa-sheet-note">
           {cards.length === 0
-            ? "Nobody lives here yet. Buy a hen, a sheep, a cow or a pig and they will show up on this list."
+            ? "The barn is empty. Hens, sheep, cows and pigs appear here after purchase."
             : waiting > 0
               ? `${waiting} of your ${cards.length} animals haven't had your time today.`
               : "Everyone has had your time today."}

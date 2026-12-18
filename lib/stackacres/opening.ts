@@ -81,6 +81,8 @@ export const OPENING_LINES: readonly OpeningBeat[] = [
   { at: "stop", text: "Come on. The house is just up past the trees." },
   { at: "porch", text: "This is it. House, barn, the old workshop. All of it's yours now." },
   { at: "porch", text: "Roof leaks over the kitchen. Bed's good. Well's better." },
+  { at: "porch", text: "I sold the livestock before I left. The barn and the doghouse are yours to fill." },
+  { at: "porch", text: "My old kitchen garden's by the house. It's dry and a little weedy, but the soil's still good." },
   { at: "porch", text: "Past the bridge on the west side is town. That's where you buy seed." },
   { at: "porch", text: "Town runs on what this farm ships. Gus, Iris and Hank buy it, and a bus comes every few days for what it needs." },
   { at: "porch", text: "You're the head farmer now. Keep the town stocked and the Gold follows." },

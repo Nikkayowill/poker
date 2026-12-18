@@ -47,6 +47,7 @@ export interface HerdPlace {
   controls: React.ReactNode;
   /** Opens the bar, for the Animals sheet. Null off the Homestead or with no herd to move. */
   open: (() => void) | null;
+  buyDog: (() => void) | null;
 }
 
 /** Something standing on a square that a tap can lift. */
@@ -86,7 +87,10 @@ export function useHerdPlace({ active, area, units, dogs, gold, act }: HerdPlace
     else if (waiting.length > 0) setMode("open");
   }
 
-  const open = active && mode === "open" && herd.length > 0;
+  const canBuyDog = area === "homestead" && dogs.length < GUARD_DOG_CAP && gold >= GUARD_DOG_GOLD;
+  const hasDog = area === "homestead" && dogs.length > 0;
+  const canOpen = active && (herd.length > 0 || hasDog || canBuyDog);
+  const open = canOpen && mode === "open";
 
   const squares = useMemo(() => {
     const map = new Map<string, Standing>();
@@ -94,7 +98,7 @@ export function useHerdPlace({ active, area, units, dogs, gold, act }: HerdPlace
       const tx = area === "empire" ? (unit.mapTx as number) - FAR_FIELD_MAP_X : (unit.mapTx as number);
       if (tx >= 0) map.set(herdKey(tx, unit.mapTy as number), { kind: "animal", id: unit.id });
     }
-    for (const dog of dogs) map.set(herdKey(dog.tx, dog.ty), { kind: "dog", id: dog.id });
+    if (area === "homestead") for (const dog of dogs) map.set(herdKey(dog.tx, dog.ty), { kind: "dog", id: dog.id });
     return map;
   }, [herd, dogs, area]);
 
@@ -137,8 +141,6 @@ export function useHerdPlace({ active, area, units, dogs, gold, act }: HerdPlace
 
   const inHand = carrying ?? (waiting[0] ? { kind: "animal" as const, id: waiting[0].id } : null);
   const inHandUnit = inHand?.kind === "animal" ? herd.find((unit) => unit.id === inHand.id) : undefined;
-  // Out of reach, the key was only a 20,000 Gold price sitting beside a first pig.
-  const canBuyDog = dogs.length < GUARD_DOG_CAP && gold >= GUARD_DOG_GOLD;
 
   let say: string;
   if (inHand?.kind === "new-dog") say = `Tap open grass to set your dog down. It keeps animals within ${GUARD_DOG_RANGE} squares home at night.`;
@@ -180,5 +182,15 @@ export function useHerdPlace({ active, area, units, dogs, gold, act }: HerdPlace
     );
   }
 
-  return { buildMode: open, onBuildTap, controls, open: active && herd.length > 0 ? () => setMode("open") : null };
+  return {
+    buildMode: open,
+    onBuildTap,
+    controls,
+    open: active && (herd.length > 0 || hasDog) ? () => setMode("open") : null,
+    buyDog: active && canBuyDog ? () => {
+      setNotice(null);
+      setCarrying({ kind: "new-dog" });
+      setMode("open");
+    } : null,
+  };
 }

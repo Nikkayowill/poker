@@ -14,6 +14,7 @@ from PIL import Image
 
 sys.path.insert(0, os.path.dirname(__file__))
 from autotile import Block, paint_padded
+from homestead_debris import debris_sprites, paint_dry_furrows
 
 BASE, REPO = sys.argv[1], sys.argv[2]
 W, H = 64, 52
@@ -116,6 +117,7 @@ garden = fenced_plot(3, 11, 11, 19)
 plot2 = fenced_plot(21, 29, 28, 35)
 soil = tidy(garden | plot2, 1)
 paint_padded(soil, Block(AUTO, 12, bg_override=(73, 150, 87)), canvas)
+paint_dry_furrows(canvas)
 paint_padded(dirt, Block(AUTO, 0), canvas)
 paint_padded(water, Block(AUTO, 2), canvas)
 
@@ -206,27 +208,9 @@ fence_run((3, 11), (11, 19), gaps={(10, 19), (11, 18)})      # kitchen garden
 fence_run((21, 29), (28, 35), gaps={(27, 29), (28, 30)})     # vegetable plot
 fence_run((51, 13), (62, 28), gaps={(51, 20), (51, 21), (51, 22), (55, 28), (56, 28)})     # paddock
 
-KIND = "crop"
-# ---- crops in the fenced plots
-kinds = ["Carrot", "Cabbage", "Tomato", "Corn", "Pumpkin", "Grain"]; stages = ["Sprout", "Stage_1", "Ripe", "Ripe"]
-for (y, x) in zip(*np.where(soil)):
-    k = kinds[(x // 2 + y // 2) % len(kinds)]; st = rng.choice(stages)
-    name = "Crop_Carrot_Ripe_1" if (k == "Carrot" and st == "Ripe") else ("Crop_Grain_Stage_2" if (k == "Grain" and st == "Stage_1") else f"Crop_{k}_{st}")
-    p = f"{SF}/Crops_16x16/{name}_16x16.png"
-    if os.path.exists(p):
-        c = img(p); emit((y * 16 + 16, c, x * 16, y * 16 + 16 - c.height))
-
-KIND = "prop"
-# ---- animals: drawn and walked by the scene (livestock.ts) from the "animals" list, not baked in.
-# Each one roams a box of tiles: the paddock, the hens' yard, the pond, the meadow.
-PADDOCK, HEN_YARD, DOG_YARD = (52, 15, 61, 27), (19, 22, 29, 24), (19, 22, 27, 24)
-POND, MEADOW = (47, 41, 57, 47), (36, 37, 46, 44)
-ANIMALS = [("cow", PADDOCK), ("cow_caramel", PADDOCK), ("sheep", PADDOCK), ("sheep", PADDOCK), ("sheep_yellow", PADDOCK),
-           ("goat", PADDOCK), ("donkey", PADDOCK), ("hen", HEN_YARD), ("hen", HEN_YARD), ("hen_white", HEN_YARD),
-           ("hen_white", HEN_YARD), ("rooster", HEN_YARD), ("dog", DOG_YARD), ("duck", POND), ("duck", POND),
-           ("rabbit", MEADOW), ("rabbit", MEADOW)]
-animals = [{"breed": b, "roam": {"x": x0 * 16, "y": y0 * 16, "w": (x1 - x0 + 1) * 16, "h": (y1 - y0 + 1) * 16},
-            **({"water": True} if box == POND else {})} for b, box in ANIMALS for (x0, y0, x1, y1) in [box]]
+# Preserve the established map's random stream after retiring the placeholder crop props.
+for _ in range(int(soil.sum())):
+    rng.randrange(4)
 
 TUFT_FLOWERS = [img(f"{SF}/Props_and_Buildings_16x16/Grass_Tufts_Flowers_{i}.png") for i in (1, 2, 3, 5, 7, 9)]
 # ---- yard life, orchard, more animals
@@ -240,19 +224,14 @@ for n, cx, by in [("Canopy_Tools_Big", 16.6, 31.2), ("Trunk_Load_Vertical", 3.6,
 for i, (x, y) in enumerate([(51.5, 5.5), (54.5, 4.8), (57.5, 5.8), (52.8, 9.0), (56.0, 8.6), (59.2, 9.6), (49.6, 10.4)]):
     n = ["Fruit_Tree_Apple_Ripe_Big", "Fruit_Tree_Peach_Ripe_Big", "Fruit_Tree_Orange_Ripe_Big", "Fruit_Tree_Lemon_Ripe_Big", "Fruit_Tree_Apple_Unripe_Big", "Fruit_Tree_Peach_Unripe_Big", "Fruit_Tree_Apple_Ripe_Big"][i]
     t = prop(n); emit((y * 16, t, int(x * 16 - t.width / 2), int(y * 16 - t.height + 6)), "tree"); occ[int(y) - 1:int(y) + 1, int(x) - 1:int(x) + 2] = True
-# ---- farm landmarks: the pump windmill by the lake, a grape trellis row on the north lawn, two more fruit trees
+# ---- farm landmarks: the pump windmill by the lake and two more fruit trees
 mill = img(f"{ME}/24_Additional_Houses_Singles_16x16/24_Additional_Houses_Post_Apocalyptic_House_Wind_Mill_No_Propeller_16x16.png")   # anims.py turns the blades
 put(mill, 39.0, 8.6, trim=False, pad=1, tag="windmill")
-VINE = [img(f"{SF}/Crops_16x16/Crop_Grapes_{n}_16x16.png") for n in ("Ripe_1", "Ripe_2", "Stage_1")]
-for row, by in enumerate((10.2, 11.4)):
-    for i in range(8):
-        v = VINE[(i + row) % 3]; emit((by * 16, v, int((5.4 + i * 1.15) * 16), int(by * 16) - v.height), "decor")
-    occ[int(by) - 1:int(by) + 1, 5:15] = True
+occ[9:12, 5:15] = True  # reserve the open north lawn where the grape rows stood
 for n, x, y in [("Banana_Ripe_Big", 29.0, 11.6), ("Lemon_Ripe_Big", 35.4, 9.0)]:
     t = prop(f"Fruit_Tree_{n}"); emit((y * 16, t, int(x * 16 - t.width / 2), int(y * 16 - t.height + 6)), "tree"); occ[int(y) - 1:int(y) + 1, int(x) - 1:int(x) + 2] = True
 for n, cx, by in [("Fruit_Sign_Banana", 27.4, 13.4), ("Crate_Dark_Brown_Lemons", 28.4, 16.4), ("Basket_Peach", 31.0, 14.0)]:
     put(prop(n), cx, by, block=False)
-put(img(f"{MF}/Animals_16x16/Cats/Cat_Kira.png").crop((0, 0, 32, 32)), 20.0, 22.6, block=False)
 for x in range(12, 22, 1):
     if rng.random() < .7: emit((20.4 * 16, rng.choice(TUFT_FLOWERS), x * 16 + rng.randint(-3, 3), int(20.4 * 16) - 6), "decor")
 
@@ -433,6 +412,7 @@ _rocks = sorted(glob.glob(f"{ME}/11_Camping_Singles_16x16/ME_Singles_Camping_16x
 _bush = [f for f in sorted(glob.glob(f"{ME}/17_Garden_Singles_16x16/ME_Singles_Garden_16x16_Bush_*.png")) if img(f).height <= 24]
 for index, path in enumerate(_rocks[:4]): uniq.append((f"land-boulder-{index}", img(path)))
 for index, path in enumerate(_bush[:6]): uniq.append((f"land-scrub-{index}", img(path)))
+uniq.extend(debris_sprites().items())
 SHEET_W, PAD = 2048, 2
 cx_, cy_, row_h, atlas = 0, 0, 0, {}
 for name, im in sorted(uniq, key=lambda u: -u[1].height):
@@ -574,7 +554,7 @@ area = {"name": "homestead", "width": W, "height": H, "tile": T, "frames": 1, "s
         "npcs": [{"name": "ray", "x": 330, "y": 352}, {"name": "pierre", "x": 500, "y": 400}, {"name": "ivy", "x": 400, "y": 380}],
         "blocked": blocked, "indoor": False, "zones": [], "exits": exits, "lights": lights,
         "emitters": [{"kind": "smoke", "x": fhr["lx"] + 53, "y": fhr["ty"] + 14}],
-        "ambient": {"meadow": meadow, "pond": pond_tiles, "canopies": []}, "water": WATER_BOX, "animals": animals}
+        "ambient": {"meadow": meadow, "pond": pond_tiles, "canopies": []}, "water": WATER_BOX}
 json.dump(area, open(f"{OUT}/area.json", "w"), separators=(",", ":"))
 
 # where the doors let you out: patch the other areas' return points

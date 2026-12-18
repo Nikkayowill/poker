@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cropFieldObstaclePlacements } from "./crop-field-obstacles";
+import { cropFieldObstaclePlacements, kitchenGardenWeedPlacements } from "./crop-field-obstacles";
 import {
   CLEARABLE_SECTORS,
   CLEARING_GROUNDS,
@@ -192,7 +192,7 @@ describe("what stands on a map", () => {
   const all = CLEARING_GROUNDS.flatMap((ground) => LAND_OBSTACLES[ground]);
 
   it("is exactly what the scene deals round the Homestead's yard", () => {
-    const dealt = cropFieldObstaclePlacements().map((placement) => placement.id).sort();
+    const dealt = [...cropFieldObstaclePlacements(), ...kitchenGardenWeedPlacements].map((placement) => placement.id).sort();
     expect(all.filter(isLandObstacleOnAMap).map((obstacle) => obstacle.id).sort()).toEqual(dealt);
   });
 

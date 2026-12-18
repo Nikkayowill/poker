@@ -239,6 +239,7 @@ export interface FarmStatePatch {
   sprinklers?: Sprinkler[];
   paths?: PathPiece[];
   guardDogs?: GuardDog[];
+  ownsCat?: boolean;
   contract?: StackAcresContractRow | null;
   inventory?: StackAcresInventory;
   wheatPlots?: StackAcresWheatPlotSnapshot[];

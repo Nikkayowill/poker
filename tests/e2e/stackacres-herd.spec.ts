@@ -1,3 +1,4 @@
+import { HOMESTEAD_CAT_GOLD } from "@/lib/stackacres/pets";
 import { expect, test, type BrowserContext, type Page } from "./fixtures";
 
 /**
@@ -10,9 +11,10 @@ import { expect, test, type BrowserContext, type Page } from "./fixtures";
 test.use({ viewport: { width: 932, height: 430 } });
 
 const T = 16;
-const GRASS_A = { tx: 28, ty: 24 };
-const GRASS_B = { tx: 29, ty: 24 };
-const GRASS_C = { tx: 30, ty: 24 };
+// The open lawn south of the barn. The shared yard’s road no longer takes livestock.
+const GRASS_A = { tx: 40, ty: 32 };
+const GRASS_B = { tx: 41, ty: 32 };
+const GRASS_C = { tx: 42, ty: 32 };
 /** The south road out of the yard: road, not grass. */
 const ROAD = { tx: 31, ty: 36 };
 
@@ -34,6 +36,8 @@ interface FarmView {
   units: Unit[];
   profile: { goldBalance: number };
   inventory: Record<string, number>;
+  guardDogs: { id: string; tx: number; ty: number }[];
+  ownsCat: boolean;
 }
 
 async function admit(context: BrowserContext) {
@@ -92,8 +96,55 @@ async function openFarm(page: Page) {
   await page.waitForTimeout(1500);
 }
 
+function visiblePets(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const scene = (window as unknown as { __stackacres: { scene: {
+      children: { list: { visible?: boolean; frame?: { name: string } }[] };
+    } } }).__stackacres.scene;
+    return scene.children.list.flatMap((sprite) => {
+      const frame = sprite.frame?.name;
+      const breed = typeof frame === "string" ? frame.split("_")[0] : "";
+      return sprite.visible && (breed === "cat" || breed === "dog") ? [breed] : [];
+    }).sort();
+  });
+}
+
+test("the inherited farm has no pets until they are bought", async ({ context, page }) => {
+  await admit(context);
+  const before = await read(context);
+  expect(before.ownsCat).toBe(false);
+  expect(before.guardDogs).toEqual([]);
+
+  await openFarm(page);
+  expect(await visiblePets(page)).toEqual([]);
+  await page.getByRole("button", { name: "More", exact: true }).click();
+  await page.getByRole("button", { name: "Pets", exact: true }).click({ timeout: 15_000 });
+  const buyCat = page.getByRole("button", { name: /Buy cat/ });
+  await buyCat.click();
+  await expect(buyCat).toHaveCount(0);
+  await expect.poll(() => visiblePets(page)).toEqual(["cat"]);
+  const withCat = await read(context);
+  expect(withCat.ownsCat).toBe(true);
+  expect(withCat.profile.goldBalance).toBe(before.profile.goldBalance - HOMESTEAD_CAT_GOLD);
+  const retry = await view(context, { action: "buy-cat" });
+  expect(retry.profile.goldBalance).toBe(withCat.profile.goldBalance);
+
+  await page.getByRole("button", { name: /Buy dog/ }).click();
+  await expect(page.getByRole("toolbar", { name: "Herd" })).toContainText("set your dog down");
+  const x = (GRASS_A.tx + 0.5) * T;
+  const y = (GRASS_A.ty + 0.5) * T;
+  await sceneCall(page, "placeFarmer", "homestead", { x, y: y + 40 });
+  await page.waitForTimeout(500);
+  const point = await sceneCall(page, "clientPointFor", x, y);
+  await page.mouse.click(point.x, point.y);
+  await expect.poll(async () => (await read(context)).guardDogs).toEqual([expect.objectContaining(GRASS_A)]);
+  await page.getByRole("toolbar", { name: "Herd" }).getByRole("button", { name: "Done" }).click();
+  await expect.poll(() => visiblePets(page)).toEqual(["cat", "dog"]);
+});
+
 test("a bought sheep and cow wait unplaced, then stand where the rules allow", async ({ context }) => {
   await admit(context);
+  expect((await read(context)).units).toEqual([]);
   const bought = await view(context, { action: "buy-stock", stock: "pig" });
   const sheep = bought.units.find((unit) => unit.stock === "pig");
   expect(sheep, "the sheep exists after buying").toBeTruthy();

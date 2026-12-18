@@ -2404,6 +2404,8 @@ describe("the currency wall", () => {
       "buy-acre",
       // Spends Gold (plus Wood and Metal) on a Far Field building, refunded if it can't go down.
       "buy-building",
+      // Spends Gold once on the Homestead cat.
+      "buy-cat",
       "buy-cutter",
       // Spends Gold on a guard dog, refunded if it can't be set down.
       "buy-dog",

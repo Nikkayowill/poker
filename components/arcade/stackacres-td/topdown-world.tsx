@@ -90,6 +90,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
     workPreview,
     sprinklerPreview,
     guardDogs,
+    ownsCat = false,
     empireBuildings,
     buildMode,
     buildGhost,
@@ -145,6 +146,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
     sprinklers,
     paths,
     guardDogs,
+    ownsCat,
     empireBuildings,
     buildMode,
     buildGhost,
@@ -163,6 +165,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
       sprinklers,
       paths,
       guardDogs,
+      ownsCat,
       empireBuildings,
       buildMode,
       buildGhost,
@@ -279,7 +282,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
       scene.setPaths(now.paths);
       scene.setChargeable(p().hoeChargeable);
       scene.setSprinklerPreview(p().sprinklerPreview);
-      scene.setGuardDogs(now.guardDogs);
+      scene.setPets(now.guardDogs, now.ownsCat);
       scene.setEmpireBuildings(now.empireBuildings);
       scene.setBuildMode(now.buildMode);
       scene.setBuildGhost(now.buildGhost);
@@ -570,8 +573,8 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
   }, [sprinklerPreview]);
 
   useEffect(() => {
-    sceneRef.current?.setGuardDogs(guardDogs);
-  }, [guardDogs]);
+    sceneRef.current?.setPets(guardDogs, ownsCat);
+  }, [guardDogs, ownsCat]);
 
   useEffect(() => {
     sceneRef.current?.setEmpireBuildings(empireBuildings);

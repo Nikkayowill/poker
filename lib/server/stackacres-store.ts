@@ -1,4 +1,6 @@
 import "server-only";
+
+import { HOMESTEAD_CAT_FLAG } from "@/lib/stackacres/pets";
 import { randomUUID } from "crypto";
 import { AXE_LEVELS, STARTING_AXE_LEVEL, isAxeLevel, type AxeLevel } from "@/lib/stackacres/axe";
 import type { StackAcresUnitRow } from "@/lib/stackacres/units";
@@ -1902,6 +1904,28 @@ export function stackAcresSecretLedgerQtyFromBatchRows(
 ): number {
   const row = rows.find((entry) => entry.item_id === itemId);
   return row ? Number(row.quantity) : 0;
+}
+
+/** Grants the cat once, including when a previously paid request is retried. */
+export async function recordStackAcresCat(profileId: string): Promise<void> {
+  const supabase = adminClient();
+  if (!supabase) {
+    memoryStackAcresSecretLedger.set(`${profileId}:${HOMESTEAD_CAT_FLAG}`, 1);
+    return;
+  }
+  const { error } = await supabase.from("homestead_secret_ledger").upsert(
+    { profile_id: profileId, item_id: HOMESTEAD_CAT_FLAG, quantity: 1 },
+    { onConflict: "profile_id,item_id", ignoreDuplicates: true },
+  );
+  if (error) throw new Error(`Could not save the cat: ${error.message}`);
+}
+
+/** Fetches both farm flags from the in-memory ledger. Live snapshots already carry the ledger rows. */
+export function readStackAcresMemorySecretFlags(profileId: string, boostKey: string): readonly [number, number] {
+  return [
+    memoryStackAcresSecretLedger.get(`${profileId}:${boostKey}`) ?? 0,
+    memoryStackAcresSecretLedger.get(`${profileId}:${HOMESTEAD_CAT_FLAG}`) ?? 0,
+  ];
 }
 
 export async function readStackAcresSecretLedgerQty(profileId: string, itemId: string): Promise<number> {

@@ -382,6 +382,7 @@ export interface StackAcresWorldProps {
   paths: readonly PathPiece[];
   /** The guard dogs standing on the Homestead, by map square (lib/stackacres/guard-dog.ts). */
   guardDogs: readonly GuardDog[];
+  ownsCat?: boolean;
   /** The buildings standing on the Far Field (lib/stackacres/empire-buildings.ts). */
   empireBuildings: readonly PlacedEmpireBuilding[];
   /** Placing a building: taps pick a square (`onBuildTap`) instead of walking the farmer there. */

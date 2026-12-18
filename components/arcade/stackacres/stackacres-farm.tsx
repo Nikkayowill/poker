@@ -628,6 +628,7 @@ interface StackAcresResponse {
   acres?: StackAcresAcresView;
   /** The guard dogs standing on the Homestead, by map square. */
   guardDogs?: GuardDog[];
+  ownsCat?: boolean;
   /** Set (to an item id or null) by a `tap-secret-zone` response only --
    *  absent from every other action's answer. */
   discovery?: SecretItemId | null;
@@ -891,6 +892,7 @@ function farmFieldsOf(data: Partial<StackAcresResponse>): Partial<FarmFields> {
   if (data.sprinklers) fields.sprinklers = data.sprinklers;
   if (data.paths) fields.paths = data.paths;
   if (data.guardDogs) fields.guardDogs = data.guardDogs;
+  if (typeof data.ownsCat === "boolean") fields.ownsCat = data.ownsCat;
   if (data.secrets) fields.secrets = data.secrets;
   if (data.secretDonations) fields.secretDonations = data.secretDonations;
   // All four move together or not at all: a response either carries the
@@ -1285,6 +1287,7 @@ export function StackAcresFarm() {
   const [acres, setAcres] = useState<StackAcresAcresView>(() => acresView([]));
   const ownedAcres = useMemo(() => new Set(acres.owned), [acres]);
   const [guardDogs, setGuardDogs] = useState<GuardDog[]>([]);
+  const [ownsCat, setOwnsCat] = useState(false);
   /** Which map squares hold a piece, for the belt's "is there a fence here". */
   const fencedSquares = useMemo(() => new Set(fences.map((piece) => fenceKey(piece.tx, piece.ty))), [fences]);
   /** Same sidecar for the Workshop and the vat: what the last processing
@@ -1844,6 +1847,7 @@ export function StackAcresFarm() {
     lay("sprinklers", setSprinklers);
     lay("paths", setPaths);
     lay("guardDogs", setGuardDogs);
+    lay("ownsCat", setOwnsCat);
     lay("secrets", setSecrets);
     lay("secretDonations", setSecretDonations);
     // Four fields in one atom.
@@ -4631,16 +4635,16 @@ export function StackAcresFarm() {
           about the barn worth a glance, and it is why this pill exists at
           all: the feed and care reminder lives here rather than as a
           floating marker over each animal. */}
-      {barnCards.length > 0 && (
+      {(barnCards.length > 0 || onHomesteadMap) && (
         <button
           type="button"
-          className={clsx("sa-prestige-badge sa-barn-badge", { "is-waiting": barnWaiting > 0 })}
+          className={clsx("sa-prestige-badge", { "sa-barn-badge": barnCards.length > 0, "is-waiting": barnWaiting > 0 })}
           onClick={() => { panelSound(); setShowBarn(true); }}
-          title="Your animals"
-          data-label="Animals"
+          title={barnCards.length > 0 ? "Your animals" : "Pets"}
+          data-label={barnCards.length > 0 ? "Animals" : "Pets"}
         >
           <Heart size={13} aria-hidden="true" />
-          <strong>{barnWaiting > 0 ? barnWaiting : barnCards.length}</strong>
+          {barnCards.length > 0 && <strong>{barnWaiting > 0 ? barnWaiting : barnCards.length}</strong>}
         </button>
       )}
       <button
@@ -4810,6 +4814,7 @@ export function StackAcresFarm() {
               workPreview={workPreview}
               sprinklerPreview={belt === "sprinkler" ? sprinklerKind : null}
               guardDogs={guardDogs}
+              ownsCat={ownsCat}
               empireBuildings={build.shown}
               buildMode={build.buildMode || arrange.buildMode || herdPlace.buildMode || greenhousePlace.buildMode}
               buildGhost={build.ghost}
@@ -5836,6 +5841,13 @@ export function StackAcresFarm() {
           busy={pendingByPrefix("care")}
           hasBarn={hasBarn}
           onTend={onTendAnimal}
+          onBuyCat={onHomesteadMap && !ownsCat ? () => { void act({ action: "buy-cat" }); } : null}
+          catPurchaseDisabled={isPending("buy-cat")}
+          onBuyDog={herdPlace.buyDog ? () => {
+            panelSound();
+            setShowBarn(false);
+            herdPlace.buyDog?.();
+          } : null}
           onMoveAnimals={
             openHerd
               ? () => {

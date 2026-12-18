@@ -115,10 +115,22 @@ function dealObstacles(ground: ClearingGround): LandObstacle[] {
   }));
 }
 
+/** Stable ids and locations for the few weeds in Ray's Kitchen Garden. */
+export const KITCHEN_GARDEN_WEEDS = [
+  { id: "garden-weed-1", tx: 5, ty: 15 },
+  { id: "garden-weed-2", tx: 8, ty: 17 },
+  { id: "garden-weed-3", tx: 10, ty: 15 },
+] as const;
+
+export const WILD_LAND_OBSTACLES: readonly LandObstacle[] = dealObstacles("cropfields");
+
 export const LAND_OBSTACLES: Readonly<Record<ClearingGround, readonly LandObstacle[]>> = {
   wallow: dealObstacles("wallow"),
   oxfields: dealObstacles("oxfields"),
-  cropfields: dealObstacles("cropfields"),
+  cropfields: [
+    ...WILD_LAND_OBSTACLES,
+    ...KITCHEN_GARDEN_WEEDS.map(({ id }): LandObstacle => ({ id, kind: "scrub", ground: "cropfields" })),
+  ],
   empire: dealObstacles("empire"),
 };
 

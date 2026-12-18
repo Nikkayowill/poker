@@ -30,7 +30,7 @@ import {
   stockStackAcres,
   workStackAcresLand,
 } from "./stackacres-service";
-import { OVERGROWN_SQUARE, cropFieldObstaclePlacements } from "@/lib/stackacres/crop-field-obstacles";
+import { OVERGROWN_SQUARE, cropFieldObstaclePlacements, kitchenGardenWeedPlacements } from "@/lib/stackacres/crop-field-obstacles";
 import { LAND_OBSTACLES, LAND_OBSTACLE_DEFS, landObstacle } from "@/lib/stackacres/land-clearing";
 import {
   __resetStackAcresForTest,
@@ -670,5 +670,27 @@ describe("the Crop Fields start overgrown", () => {
     const view = await readStackAcres(token, T0);
     const ids = view.landObstacles.filter((snapshot) => snapshot.ground === "cropfields").map((snapshot) => snapshot.id);
     expect(ids.sort()).toEqual(LAND_OBSTACLES.cropfields.map((obstacle) => obstacle.id).sort());
+  });
+});
+
+describe("Ray's Kitchen Garden", () => {
+  it("starts with no stock and lets the player clear and plant the dry garden", async () => {
+    const token = randomUUID();
+    const initial = await readStackAcres(token, T0);
+    expect(initial.units).toEqual([]);
+    expect(initial.soilTiles).toEqual([]);
+
+    const weed = kitchenGardenWeedPlacements[0];
+    const square = mapToSoilTile(weed.tx, weed.ty);
+    await expect(placeStackAcresSoilTile(token, square, T0)).rejects.toThrow(OVERGROWN_SQUARE);
+    for (let hit = 0; hit < LAND_OBSTACLE_DEFS.scrub.hits; hit += 1) {
+      await workStackAcresLand(token, weed.id, T0);
+    }
+
+    const reloaded = await readStackAcres(token, T0);
+    expect(reloaded.landObstacles.find(({ id }) => id === weed.id)?.cleared).toBe(true);
+    const replanted = await placeStackAcresSoilTile(token, square, T0);
+    expect(replanted.soilTiles).toEqual([expect.objectContaining(square)]);
+    expect(replanted.cropFieldsUnlocked).toBe(false);
   });
 });

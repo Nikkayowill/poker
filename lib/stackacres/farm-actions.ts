@@ -182,6 +182,7 @@ export type Action =
   | { action: "pick-up-animal"; unitId: string }
   // The guard dog (./guard-dog.ts), by Homestead map square. Buying spends
   // Gold; moving one you own is free.
+  | { action: "buy-cat" }
   | { action: "buy-dog"; tx: number; ty: number }
   | { action: "move-dog"; id: string; tx: number; ty: number }
   // Far Field buildings (./empire-buildings.ts), by the top-left square of
@@ -392,6 +393,8 @@ export function purchaseCueText(body: Action): string | null {
       return "Drone deployed!";
     case "buy-building":
       return `${EMPIRE_BUILDINGS[body.kind].label} built!`;
+    case "buy-cat":
+      return "Your cat is home.";
     case "buy-dog":
       return "Your dog's on watch!";
     default:

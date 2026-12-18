@@ -9,7 +9,8 @@ const atlas = JSON.parse(readFileSync(path.join(process.cwd(), "public/stackacre
   breeds: Record<string, { idle: number; walk: number; eat: number }>;
 };
 const homestead = JSON.parse(readFileSync(path.join(process.cwd(), "public/stackacres-td/areas/homestead/area.json"), "utf8")) as {
-  animals: { breed: string }[];
+  props: { x: number; y: number; frame: string }[];
+  animals?: { breed: string }[];
 };
 
 function hasFrames(breed: string): boolean {
@@ -31,8 +32,10 @@ describe("livestock atlas", () => {
     }
   });
 
-  it("has frames for every animal the Homestead keeps", () => {
-    expect(homestead.animals.length).toBeGreaterThan(0);
-    for (const { breed } of homestead.animals) expect(hasFrames(breed), breed).toBe(true);
+  it("keeps an empty doghouse and provides frames for purchased pets", () => {
+    expect(homestead.props.some(({ x, y }) => x === 357 && y === 345)).toBe(true);
+    expect(homestead.animals ?? []).toEqual([]);
+    expect(hasFrames("cat")).toBe(true);
+    expect(hasFrames("dog")).toBe(true);
   });
 });

@@ -340,6 +340,7 @@ import {
   abandonStackAcresUnit,
   adjustStackAcresSecretLedger,
   readStackAcresSecretLedgerQty,
+  recordStackAcresMemoryCat,
   adjustStackAcresCapacity,
   adjustStackAcresFeed,
   eatStackAcresFood as eatStackAcresFoodRow,
@@ -468,6 +469,7 @@ import {
   releaseStackAcresIntent,
 } from "./stackacres-intent-store";
 import { bumpStackAcresRevision, readStackAcresRevision } from "./stackacres-revision-store";
+import { HOMESTEAD_CAT_FLAG, HOMESTEAD_CAT_GOLD } from "@/lib/stackacres/pets";
 import {
   confirmGoldDebitLedgered,
   creditGoldByProfile,
@@ -929,6 +931,7 @@ export interface StackAcresView {
   acres: StackAcresAcresView;
   /** The guard dogs standing on this farm (lib/stackacres/guard-dog.ts), by Homestead map square. */
   guardDogs: GuardDog[];
+  ownsCat: boolean;
   /** The better hoes this farm owns (lib/stackacres/hoes.ts). */
   equipment: StackAcresEquipment[];
   /** The hired hand (lib/stackacres/hired-hand.ts), or null when nobody works here. */
@@ -1264,6 +1267,7 @@ async function view(profile: PlayerProfile, now: Date, placeholderRevision = 0):
           readStackAcresOpenContract(profile.id),
           readStackAcresInfluence(profile.id),
           readStackAcresSecretLedgerQty(profile.id, STACKACRES_DICE_BOOST_ARMED_KEY),
+          readStackAcresSecretLedgerQty(profile.id, HOMESTEAD_CAT_FLAG),
           // One nested Promise.all rather than spreading SECRET_ITEM_IDS.map(...)
           // into this array literal: a spread of a variable-length array would
           // widen every sibling element's inferred type too, since Promise.all's
@@ -1318,6 +1322,7 @@ async function view(profile: PlayerProfile, now: Date, placeholderRevision = 0):
   let contract: StoredContract | null;
   let influence: number;
   let boostArmedQty: number;
+  let catQty: number;
   let heldQtys: number[];
   let greenhouse: GreenhouseSite | null;
   let cropFieldsUnlocked: boolean;
@@ -1355,6 +1360,7 @@ async function view(profile: PlayerProfile, now: Date, placeholderRevision = 0):
     influence = stackAcresInfluenceFromBatchRow(batch.influence as { influence: number | string } | null);
     const secretLedgerRows = batch.secret_ledger as { item_id: string; quantity: number | string }[];
     boostArmedQty = stackAcresSecretLedgerQtyFromBatchRows(secretLedgerRows, STACKACRES_DICE_BOOST_ARMED_KEY);
+    catQty = stackAcresSecretLedgerQtyFromBatchRows(secretLedgerRows, HOMESTEAD_CAT_FLAG);
     heldQtys = SECRET_ITEM_IDS.map((itemId) => stackAcresSecretLedgerQtyFromBatchRows(secretLedgerRows, itemId));
     greenhouse = stackAcresGreenhouseFromBatchRow(batch.greenhouse);
     cropFieldsUnlocked = stackAcresCropFieldsUnlockedFromBatchRow(batch.crop_fields);
@@ -1396,6 +1402,7 @@ async function view(profile: PlayerProfile, now: Date, placeholderRevision = 0):
       : null;
     ownedAcres = stackAcresAcresFromBatchRows((batch.acres ?? []) as { acre_id: string; source: string }[]);
   } else {
+    if (!fallback) throw new Error("Could not read the farm.");
     [
       rows,
       feed,
@@ -1411,6 +1418,7 @@ async function view(profile: PlayerProfile, now: Date, placeholderRevision = 0):
       contract,
       influence,
       boostArmedQty,
+      catQty,
       heldQtys,
       greenhouse,
       cropFieldsUnlocked,
@@ -1431,24 +1439,7 @@ async function view(profile: PlayerProfile, now: Date, placeholderRevision = 0):
       empireBuildings,
       groceryState,
       ownedAcres,
-    ] = fallback as [
-      StoredStackAcresUnit[], number, number, Partial<Record<StackAcresStock, number>>, SectorId[], number,
-      string[], StackAcresToolTier, StoredWheatPlot[], StoredMachine[], StackAcresInventory, StoredContract | null,
-      number, number, number[], GreenhouseSite | null, boolean,
-      StoredSoilTile[], SeedStock, StoredFriendshipRow[],
-      StoredVatManifest[], StackAcresCutter[], StoredStoryRow,
-      StoredStackAcresEnergy | null,
-      number,
-      Record<WoodNodeId, WoodNodeState>,
-      Partial<Record<ForageNodeId, ForageNodeState>>,
-      Record<string, LandObstacleState>,
-      FencePiece[],
-      GuardDog[],
-      AxeLevel,
-      EmpireBuilding[],
-      GroceryState | null,
-      OwnedAcre[],
-    ];
+    ] = fallback;
     // Memory mode read the can before the shed was known, and a farm with no row yet starts full whatever it holds.
     water = await readStackAcresWater(profile.id, waterCapacity(equipment));
   }
@@ -1564,6 +1555,7 @@ async function view(profile: PlayerProfile, now: Date, placeholderRevision = 0):
     fences,
     acres: acresView(ownedAcres),
     guardDogs,
+    ownsCat: catQty > 0,
     equipment,
     hand: storedHand ? handView(storedHand) : null,
     skills,
@@ -1893,6 +1885,7 @@ const VIEW_KEYS: ReadonlySet<string> = new Set(
     fences: true,
     acres: true,
     guardDogs: true,
+    ownsCat: true,
     equipment: true,
     hand: true,
     skills: true,
@@ -5035,6 +5028,30 @@ export async function buyStackAcresGuardDog(
     throw new StackAcresRequestError(DOG_PLACEMENT_MESSAGES[outcome === "full" ? "full" : "occupied"], 409, {
       round: await snapshots(profile.id, now),
     });
+  }
+  return view(await ensureProfile(token), now);
+}
+
+/** A one-time Gold purchase. Retries use the same debit and finish recording ownership. */
+export async function buyStackAcresCat(token: string, now = new Date()): Promise<StackAcresView> {
+  const profile = await ensureProfile(token);
+  const supabase = adminClient();
+  let bought: boolean;
+  if (supabase) {
+    const { data, error } = await supabase.rpc("buy_homestead_cat", { p_profile_id: profile.id });
+    if (error) throw new Error(`Could not buy the Homestead cat: ${error.message}`);
+    bought = data === true;
+  } else {
+    const correlation = `stackacres-cat:${profile.id}`;
+    const paid = await spendGoldByProfileLedgered(profile.id, HOMESTEAD_CAT_GOLD, correlation, "stackacres_buy_cat");
+    bought = paid.success;
+    if (bought) {
+      recordStackAcresMemoryCat(profile.id);
+      await confirmGoldSpent(correlation);
+    }
+  }
+  if (!bought) {
+    throw new StackAcresRequestError(`A cat costs ${HOMESTEAD_CAT_GOLD.toLocaleString()} Gold.`, 400);
   }
   return view(await ensureProfile(token), now);
 }

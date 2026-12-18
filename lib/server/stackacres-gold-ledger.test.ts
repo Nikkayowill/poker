@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { STACKACRES_DAY_MS } from "@/lib/stackacres/clock";
 import { HIRED_HAND_BEDS_TO_HIRE, HIRED_HAND_DAILY_WAGE } from "@/lib/stackacres/hired-hand";
+import { HOMESTEAD_CAT_GOLD } from "@/lib/stackacres/pets";
 import { SECTOR_LADDER } from "@/lib/stackacres/sectors";
 import { SOIL_TILE, soilTileAt } from "@/lib/stackacres/soil";
 import { CROP_FIELD_BEDS } from "@/lib/stackacres/world";
@@ -12,9 +13,11 @@ import { __resetStackAcresIntentsForTest } from "./stackacres-intent-store";
 import { __resetStackAcresRevisionsForTest } from "./stackacres-revision-store";
 import { __resetStackAcresSeedStockForTest, adjustStackAcresSeedStock } from "./stackacres-seed-store";
 import {
+  buyStackAcresCat,
   dismissStackAcresHand,
   hireStackAcresHand,
   payStackAcresUpkeep,
+  readStackAcres,
   runStackAcresHiredHand,
 } from "./stackacres-service";
 import { __resetStackAcresSoilTilesForTest, placeStackAcresSoilTile } from "./stackacres-soil-store";
@@ -101,6 +104,24 @@ beforeEach(() => {
 });
 
 describe("farm Gold spends and the nightly orphan sweep", () => {
+  it("charges for the cat once and remembers the purchase across concurrent retries", async () => {
+    const token = await farm(HOMESTEAD_CAT_GOLD);
+    expect((await readStackAcres(token, T0)).ownsCat).toBe(false);
+    const bought = await Promise.all([buyStackAcresCat(token, T0), buyStackAcresCat(token, T0)]);
+    expect(bought.every(({ ownsCat }) => ownsCat)).toBe(true);
+    expect((await readStackAcres(token, T0)).ownsCat).toBe(true);
+    expect(await gold(token)).toBe(0);
+    expect(ledger.debits.size).toBe(1);
+    expect(sweepRefund()).toBe(0);
+  });
+
+  it("does not place a cat when the purchase is unaffordable", async () => {
+    const token = await farm(HOMESTEAD_CAT_GOLD - 1);
+    await expect(buyStackAcresCat(token, T0)).rejects.toThrow(/A cat costs/);
+    expect((await readStackAcres(token, T0)).ownsCat).toBe(false);
+    expect(ledger.debits.size).toBe(0);
+  });
+
   it("leaves nothing to refund after Earl is hired and paid his next day", async () => {
     const token = await farm(1_000);
     await hireStackAcresHand(token, T0);

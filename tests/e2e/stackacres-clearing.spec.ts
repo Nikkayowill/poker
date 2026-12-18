@@ -99,3 +99,16 @@ test("the Crop Fields start overgrown, and a swing clears a square", async ({ co
   await swingUntilDown(page, target.id);
   expect(await sceneCall(page, "isBlockedAt", target.at)).toBe(false);
 });
+
+test("Ray's Kitchen Garden starts with weeds the player can clear", async ({ context, page }) => {
+  await openStackAcres(context, page);
+
+  const id = "garden-weed-3";
+  const at = await sceneCall(page, "landObstaclePoint", id);
+  expect(at).not.toBeNull();
+  if (!at) return;
+  expect(await sceneCall(page, "isBlockedAt", at)).toBe(true);
+  await sceneCall(page, "placeFarmer", "homestead", { x: at.x, y: at.y + 16 });
+  await swingUntilDown(page, id);
+  expect(await sceneCall(page, "isBlockedAt", at)).toBe(false);
+});

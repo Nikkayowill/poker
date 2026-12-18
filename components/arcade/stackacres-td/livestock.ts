@@ -8,10 +8,11 @@ export interface Roam {
   h: number;
 }
 
-/** An animal the area itself keeps (area.json `animals`): Ray's paddock, the yard hens, the pond ducks. */
+/** A roaming animal outside the livestock inventory, such as a purchased Homestead pet. */
 export interface AreaAnimal {
   breed: string;
   roam: Roam;
+  start?: { x: number; y: number };
   /** Swims: keeps to water squares instead of dry ones. */
   water?: boolean;
 }
@@ -51,6 +52,7 @@ const PACE: Record<string, { speed: number; shy: number }> = {
   duck: { speed: 10, shy: 28 },
   rabbit: { speed: 30, shy: 40 },
   dog: { speed: 34, shy: 0 },
+  cat: { speed: 23, shy: 0 },
 };
 const DEFAULT_PACE = { speed: 14, shy: 0 };
 /** Two animals don't pick spots closer than this, or than a share of their widths for big ones. */
@@ -100,6 +102,7 @@ export class Livestock {
     const breeds = (texture.customData as { breeds?: Record<string, BreedMeta> }).breeds ?? {};
     for (const [breed, meta] of Object.entries(breeds)) {
       for (const anim of ["idle", "walk", "eat"] as const) {
+        if (meta[anim] === 0) continue;
         for (const dir of DIRS) {
           const key = animKey(breed, anim, dir);
           if (this.scene.anims.exists(key)) continue;
@@ -119,12 +122,21 @@ export class Livestock {
 
   /** The area's own animals, set down on open squares inside their boxes. */
   spawnArea(list: readonly AreaAnimal[], open: OpenAt): void {
+    for (const [key, animal] of this.animals) {
+      if (!key.startsWith("area:")) continue;
+      animal.sprite.destroy();
+      this.animals.delete(key);
+    }
+    if (list.length === 0) return;
     const breeds = this.ensureAnims();
     list.forEach((spec, i) => {
       const meta = breeds[spec.breed];
       if (!meta) return;
       const water = spec.water === true;
-      const spot = this.pickSpot(spec.roam, water, open, null, 40, meta.w);
+      const start = spec.start;
+      const spot = start && open(start.x, start.y, water)
+        ? start
+        : this.pickSpot(spec.roam, water, open, null, 40, meta.w);
       if (!spot) return;
       const sprite = this.keep(this.scene.add.sprite(spot.x, spot.y, LIVESTOCK_TEXTURE, `${spec.breed}_idle_down_0`));
       this.add(`area:${i}`, spec.breed, meta, sprite, spec.roam, water, false);

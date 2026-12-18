@@ -1,4 +1,6 @@
 import "server-only";
+
+import { HOMESTEAD_CAT_FLAG } from "@/lib/stackacres/pets";
 import { randomUUID } from "crypto";
 import { AXE_LEVELS, STARTING_AXE_LEVEL, isAxeLevel, type AxeLevel } from "@/lib/stackacres/axe";
 import type { StackAcresUnitRow } from "@/lib/stackacres/units";
@@ -1902,6 +1904,11 @@ export function stackAcresSecretLedgerQtyFromBatchRows(
 ): number {
   const row = rows.find((entry) => entry.item_id === itemId);
   return row ? Number(row.quantity) : 0;
+}
+
+/** Mirrors the cat entitlement for the no-env store. Live purchases use buy_homestead_cat. */
+export function recordStackAcresMemoryCat(profileId: string): void {
+  memoryStackAcresSecretLedger.set(`${profileId}:${HOMESTEAD_CAT_FLAG}`, 1);
 }
 
 export async function readStackAcresSecretLedgerQty(profileId: string, itemId: string): Promise<number> {

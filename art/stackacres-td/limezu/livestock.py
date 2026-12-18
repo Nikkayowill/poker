@@ -11,6 +11,9 @@ import json, os, sys
 import numpy as np
 from PIL import Image
 
+sys.path.insert(0, os.path.dirname(__file__))
+from homestead_debris import cat_frames
+
 BASE, REPO = sys.argv[1], sys.argv[2]
 A = f"{BASE}/mfarm/16x16/Animals_16x16"
 DIRS = ("right", "up", "left", "down")
@@ -58,6 +61,10 @@ for breed, (path, rows) in BREEDS.items():
                 if a.any(): foot = max(foot, int(np.where(a.any(axis=1))[0].max()) + 1)
                 cells.append((f"{breed}_{anim}_{dname}_{i}", im))
     meta[breed] = {"w": cw, "h": ch, "foot": foot, **counts}
+
+cat = Image.open(f"{A}/Cats/Cat_Kira.png").convert("RGBA").crop((0, 0, 32, 32))
+extra, meta["cat"] = cat_frames(cat)
+cells.extend(extra)
 
 # shelf-pack, tallest first
 cells.sort(key=lambda c: (-c[1].height, c[0]))

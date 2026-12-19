@@ -17,6 +17,7 @@ import {
 import { footClear, wildlifeStep, type Grid, type Point } from "@/lib/stackacres-td/movement";
 import { gustAt } from "@/lib/stackacres-td/wind";
 import { DAYLIGHT_DEPTH } from "./daylight-layer";
+import { SHADOW_SMOOTHNESS, sortAt } from "./depth";
 import { ensureQuarryTexture } from "./quarry-sprites";
 import type { QuarrySpecies } from "@/lib/stackacres/hunting";
 
@@ -199,7 +200,7 @@ export class AmbientLife {
       const sites = [["deer", 232, 168], ["rabbit", 216, 368], ["deer", 568, 392], ["rabbit", 904, 264]] as const;
       for (const [species, x, y] of sites) {
         const image = this.keep(this.scene.add.image(x, y, ensureQuarryTexture(this.scene, species)).setOrigin(0.5, 1).setScale(species === "deer" ? 0.68 : 0.8));
-        const shadow = this.keep(this.scene.add.ellipse(x, y + 1, species === "deer" ? 20 : 12, 5, 0x140c1c, 0.25));
+        const shadow = this.keep(this.scene.add.ellipse(x, y + 1, species === "deer" ? 20 : 12, 5, 0x140c1c, 0.25).setSmoothness(SHADOW_SMOOTHNESS));
         this.wildlife.push({ image, shadow, species, x, y, target: null, restUntil: time + Math.random() * 2000, distance: 0 });
       }
     }
@@ -231,8 +232,8 @@ export class AmbientLife {
       const frame = !still && a.target ? 1 + Math.floor(a.distance / 3) % 4 : 0;
       const hop = (frame % 2) * (a.species === "rabbit" ? 2 : 1);
       a.image.setTexture(ensureQuarryTexture(this.scene, a.species, frame));
-      a.image.setPosition(a.x, a.y - hop).setDepth(a.y);
-      a.shadow.setPosition(a.x, a.y + 1).setDepth(a.y - 1);
+      sortAt(a.image.setPosition(a.x, a.y - hop), a.y);
+      sortAt(a.shadow.setPosition(a.x, a.y + 1), a.y - 1);
     }
   }
 

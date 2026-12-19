@@ -116,6 +116,7 @@ import {
   pourDrops,
 } from "@/lib/stackacres-td/water-pour";
 import { ChunkDrops } from "./chunk-drops";
+import { SHADOW_SMOOTHNESS } from "./depth";
 import { CHUNKS_PER_BREAK, FELL_MS, chunkRests, fallAngle, fallSide, type FallSide } from "@/lib/stackacres-td/chunks";
 import {
   PULL_CATCH_MS,
@@ -1679,7 +1680,7 @@ export class TopdownScene extends Phaser.Scene {
       this.anims.createFromAseprite(name, undefined, sprite);
       this.bindFootsteps(sprite, stepSound, false);
       this.people.addNpc(name, sprite, driven);
-      const shadow = this.keep(this.add.ellipse(x + 1, y + 1, 13, 4, 0x140c1c, 0.28).setDepth(-1));
+      const shadow = this.keep(this.add.ellipse(x + 1, y + 1, 13, 4, 0x140c1c, 0.28).setDepth(-1).setSmoothness(SHADOW_SMOOTHNESS));
       this.npcSprites.set(name, { sprite, shadow });
     };
     for (const npc of this.area.npcs) if (!keepsRoutine(npc.name)) spawnNpc(npc.name, npc.x, npc.y, false);
@@ -1703,7 +1704,7 @@ export class TopdownScene extends Phaser.Scene {
       if (anim.key.startsWith("water_") && frame.index === POUR_FRAME_INDEX) this.pour();
     });
     this.bindFootsteps(this.player, stepSound, true);
-    this.playerShadow = this.keep(this.add.ellipse(spawn.x + 1, spawn.y + 1, 13, 4, 0x140c1c, 0.28).setDepth(-1));
+    this.playerShadow = this.keep(this.add.ellipse(spawn.x + 1, spawn.y + 1, 13, 4, 0x140c1c, 0.28).setDepth(-1).setSmoothness(SHADOW_SMOOTHNESS));
     this.setPlayerAt(spawn);
     this.resetCamera();
     this.daylight.build(this.area.width * this.area.tile, this.area.height * this.area.tile, this.area.lights, this.area.indoor, `props:${name}`);
@@ -4481,13 +4482,21 @@ export class TopdownScene extends Phaser.Scene {
 
   // ------------------------------------------------------------------ coordinates
 
+  /** The host's size in CSS px, handed in when it resizes. Every speech bubble and label asks for the scale
+   *  each frame, and reading `clientWidth` after another bubble moved forces the page to lay out again. */
+  private hostSize: { width: number; height: number } | null = null;
+
+  setHostSize(width: number, height: number): void {
+    this.hostSize = { width, height };
+  }
+
   /** Art pixels per host CSS pixel. */
   private scaleX(): number {
-    return this.cameras.main.worldView.width / Math.max(1, this.host.clientWidth);
+    return this.cameras.main.worldView.width / Math.max(1, this.hostSize?.width ?? this.host.clientWidth);
   }
 
   private scaleY(): number {
-    return this.cameras.main.worldView.height / Math.max(1, this.host.clientHeight);
+    return this.cameras.main.worldView.height / Math.max(1, this.hostSize?.height ?? this.host.clientHeight);
   }
 
   private cssToMap(x: number, y: number): Point {

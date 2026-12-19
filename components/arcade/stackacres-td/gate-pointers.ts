@@ -72,6 +72,8 @@ export class GatePointers {
     for (const to of [...this.pointers.keys()]) {
       if (!wanted.some((t) => t.to === to)) this.drop(to);
     }
+    // Nothing to lay out, and no reason to ask the page for its size every frame to find that out.
+    if (wanted.length === 0) return;
     const width = this.host.clientWidth;
     const height = this.host.clientHeight;
     if (width === 0 || height === 0) return;

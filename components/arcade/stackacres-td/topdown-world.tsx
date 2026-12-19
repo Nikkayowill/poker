@@ -279,6 +279,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
       game = instance;
       gameRef.current = instance;
       sceneRef.current = scene;
+      scene.setHostSize(host.clientWidth, host.clientHeight);
       scene.setZoom(first.zoom);
       const now = latest.current;
       scene.setUnits(now.sceneUnits);
@@ -316,7 +317,9 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
         return next.zoom;
       };
       const fit = () => {
-        if (instance.isBooted) scene.setZoom(resize());
+        if (!instance.isBooted) return;
+        scene.setHostSize(host.clientWidth, host.clientHeight);
+        scene.setZoom(resize());
       };
       instance.events.once("ready", fit);
       observer = new ResizeObserver(fit);

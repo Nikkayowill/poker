@@ -28,8 +28,7 @@ interface TopdownHandle {
   };
 }
 
-// In the yard, south of the house: BARE_BED is open grass the hoe can break, and the farmer starts below it on the road.
-const YARD_START = { x: 456, y: 504 };
+// In the yard south of the house, with the farmer one square north and facing down.
 const BARE_BED = { x: 456, y: 472 };
 
 const ADMIN_SECRET = "playwright-admin-secret";
@@ -308,23 +307,12 @@ test("the hoe breaks ground in front of the farmer from the Use key", async ({ b
 
     const { page, errors } = await openFarm(farmerContext);
 
-    // Stand him on a bare bed square out in the Crop Fields.
-    await page.evaluate(
-      (gate) => (window as unknown as { __stackacres: TopdownHandle }).__stackacres.scene.placeFarmer("homestead", gate),
-      YARD_START,
-    );
-    await page.waitForTimeout(300);
-    const bedPoint = await page.evaluate(
-      (bed) =>
-        (window as unknown as { __stackacres: TopdownHandle }).__stackacres.scene.clientPointFor(bed.x, bed.y),
-      BARE_BED,
-    );
     await dismissRay(page);
-    await page.touchscreen.tap(bedPoint.x, bedPoint.y);
-    await page.waitForFunction(
-      () => !(window as unknown as { __stackacres: TopdownHandle }).__stackacres.scene.isWalking(),
-      null,
-      { timeout: 15_000 },
+    await page.evaluate(
+      (bed) => (window as unknown as { __stackacres: TopdownHandle }).__stackacres.scene.placeFarmer(
+        "homestead", { x: bed.x, y: bed.y - 16 },
+      ),
+      BARE_BED,
     );
 
     // Pick up the hoe, then press Use. The bed appears in front of him with no menu

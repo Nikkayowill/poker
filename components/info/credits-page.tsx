@@ -53,7 +53,8 @@ export function CreditsPage() {
               <strong>The land, the buildings, the rooms and the people of StackAcres</strong> — the Homestead,
               the City, the Far Field, the Deep Woods, every room, and every character and their animations are from{" "}
               <a href="https://limezu.itch.io/">LimeZu</a>&rsquo;s Modern Farm, Modern Exteriors and Modern Interiors
-              packs, used under their licence.
+              packs, and the dialogue portraits are from their Modern User Interface pack, all used under their
+              licence.
             </li>
             <li>
               <strong>The forest beyond the edge of the map</strong> — the trees seen past the edge of the outdoor

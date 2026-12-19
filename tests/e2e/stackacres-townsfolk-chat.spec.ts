@@ -1,6 +1,6 @@
 import { expect, test, type BrowserContext, type Page } from "./fixtures";
 
-/** Tapping a townsperson who doesn't trade gives two choices, and each one gets an answer. */
+/** Tapping a townsperson who doesn't trade puts their card in the dialog dock with two choices, and each one gets an answer. */
 
 interface TopdownHandle {
   scene: {
@@ -63,12 +63,15 @@ test("a townsperson offers Chat and What's new, and answers each", async ({ cont
   const tap = await page.evaluate(({ x, y }) => (window as unknown as Handle).__stackacres.scene.clientPointFor(x, y - 12), where!);
   await page.mouse.click(tap.x, tap.y);
 
-  const choices = page.locator('[data-town-choices="mabel"]');
-  await expect(choices).toBeVisible({ timeout: 10_000 });
-  await expect(choices.locator("button")).toHaveText(["Chat", "What's new?"]);
+  const card = page.locator('[data-dock-card="town-mabel"]');
+  await expect(card).toBeVisible({ timeout: 10_000 });
+  const choices = card.locator(".sa-dock-choice");
+  await expect(choices).toHaveText(["Chat", "What's new?"]);
+  const said = card.locator(".sa-speech-line .sr-only");
 
-  await choices.locator("button", { hasText: "Chat" }).click();
-  await expect(page.locator('[data-npc-speech="mabel"]')).toBeVisible();
-  await choices.locator("button", { hasText: "What's new?" }).click();
-  await expect(page.locator('[data-npc-speech="mabel"]')).toBeVisible();
+  await choices.filter({ hasText: "Chat" }).click();
+  await expect(said).not.toHaveText("");
+  const chat = await said.textContent();
+  await choices.filter({ hasText: "What's new?" }).click();
+  await expect(said).not.toHaveText(chat ?? "");
 });

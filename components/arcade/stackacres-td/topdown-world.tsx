@@ -210,6 +210,8 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
           onSeedSellerTap: () => p().onSeedSellerTap(),
           onTownBuyerTap: (buyer) => p().onTownBuyerTap(buyer),
           onMarketOwnerTap: () => p().onMarketOwnerTap(),
+          onTownTalk: (talk) => p().onTownTalk(talk),
+          onTownChoices: (open) => p().onTownChoices(open),
           onSupplyBusTap: (area) => p().onSupplyBusTap(area),
           onSignpostTap: () => p().onSignpostTap(),
           onRayLetterTap: () => p().onRayLetterTap(),

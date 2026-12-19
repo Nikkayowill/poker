@@ -1,3 +1,4 @@
+import { inView, type CityView } from "./city-view";
 import type Phaser from "phaser";
 
 /** A chimney (or anything else that smokes), exported per area. */
@@ -44,14 +45,17 @@ export class ChimneySmoke {
     this.nextAt = 0;
   }
 
-  update(timeMs: number, reducedMotion: boolean): void {
+  update(timeMs: number, reducedMotion: boolean, view?: CityView): void {
     if (reducedMotion) {
       for (const puff of this.puffs) puff.image.setVisible(false);
       return;
     }
     if (timeMs >= this.nextAt && this.emitters.length > 0) {
       this.nextAt = timeMs + EVERY_MS;
-      for (const emitter of this.emitters) this.spawn(emitter, timeMs);
+      for (const emitter of this.emitters) {
+        // Allow for the whole rise and eastward drift, including the largest puff.
+        if (!view || inView(view, emitter.x - 24, emitter.y - 56, 56, 56)) this.spawn(emitter, timeMs);
+      }
     }
     for (const puff of this.puffs) {
       const age = timeMs - puff.born;

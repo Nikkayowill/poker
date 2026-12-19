@@ -96,12 +96,66 @@ export function tilePath(grid: Grid, from: [number, number], to: [number, number
 
 /** Waypoints from `from` to `to` (the last one is the destination), or [] when nothing is reachable. */
 export function findPath(grid: Grid, from: Point, to: Point): Point[] {
-  const { tile } = grid;
-  const [sx, sy] = tileOf(from, tile);
-  const [gx, gy] = tileOf(to, tile);
-  const centre = (tx: number, ty: number): Point => ({ x: tx * tile + tile / 2, y: ty * tile + tile / 2 });
+  const [sx, sy] = tileOf(from, grid.tile);
+  const [gx, gy] = tileOf(to, grid.tile);
+  return waypoints(grid, from, to, searchTiles(grid, sx, sy, gx, gy));
+}
 
-  const { tiles: walked, reachedGoal } = searchTiles(grid, sx, sy, gx, gy);
+/** Many walks on one immutable grid (the city's daily routines). Keep the same BFS
+ * neighbour order and corner rule, but reuse numeric links and scratch space.
+ * Fall back to the original nearest-tile search for unreachable destinations. */
+export function preparePaths(grid: Grid): (from: Point, to: Point) => Point[] {
+  const { width, height, tile } = grid;
+  const count = width * height;
+  const links = new Int32Array(count * STEPS.length);
+  const degree = new Uint8Array(count);
+  const queue = new Int32Array(count);
+  const parent = new Int32Array(count);
+  const available = new Uint8Array(count);
+  for (let i = 0; i < count; i++) available[i] = Number(open(grid, i % width, Math.floor(i / width)));
+  for (let i = 0; i < count; i++) {
+    const x = i % width;
+    const y = Math.floor(i / width);
+    for (const [dx, dy] of STEPS) {
+      const nx = x + dx;
+      const ny = y + dy;
+      if (nx < 0 || nx >= width || ny < 0 || ny >= height || !available[ny * width + nx]) continue;
+      if (dx && dy && (!available[y * width + nx] || !available[ny * width + x])) continue;
+      links[i * STEPS.length + degree[i]++] = ny * width + nx;
+    }
+  }
+  return (from, to) => {
+    const [sx, sy] = tileOf(from, tile);
+    const [gx, gy] = tileOf(to, tile);
+    if (sx < 0 || sx >= width || sy < 0 || sy >= height || !open(grid, gx, gy)) return findPath(grid, from, to);
+    const start = sy * width + sx;
+    const goal = gy * width + gx;
+    parent.fill(-1);
+    parent[start] = start;
+    queue[0] = start;
+    let tail = 1;
+    for (let head = 0; head < tail && parent[goal] === -1; head++) {
+      const at = queue[head];
+      for (let k = 0; k < degree[at]; k++) {
+        const next = links[at * STEPS.length + k];
+        if (parent[next] !== -1) continue;
+        parent[next] = at;
+        queue[tail++] = next;
+      }
+    }
+    if (parent[goal] === -1) return findPath(grid, from, to);
+    const tiles: [number, number][] = [];
+    for (let at = goal; ; at = parent[at]) {
+      tiles.push([at % width, Math.floor(at / width)]);
+      if (at === start) break;
+    }
+    return waypoints(grid, from, to, { tiles: tiles.reverse(), reachedGoal: true });
+  };
+}
+
+function waypoints(grid: Grid, from: Point, to: Point, { tiles: walked, reachedGoal }: ReturnType<typeof searchTiles>): Point[] {
+  const { tile } = grid;
+  const centre = (tx: number, ty: number): Point => ({ x: tx * tile + tile / 2, y: ty * tile + tile / 2 });
   const tiles: Point[] = walked.map(([tx, ty]) => centre(tx, ty));
   tiles.shift();
   if (reachedGoal) {

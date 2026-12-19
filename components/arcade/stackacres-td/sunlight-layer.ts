@@ -1,6 +1,7 @@
 import Phaser from "phaser";
 import { sunlightAt, type Sunlight } from "@/lib/stackacres-td/daylight";
 import { DAYLIGHT_DEPTH } from "./daylight-layer";
+import { cullScenery } from "./city-view";
 import type { WindSway } from "./wind-sway";
 
 /**
@@ -151,7 +152,7 @@ export class SunlightLayer {
    * The sunlit top of one canopy: a warm copy of its upper half, added over it and swaying with it.
    * Called wherever the scene builds a tree's canopy, for the map's own trees and the wild land's alike.
    */
-  lightCanopy(canopy: Phaser.GameObjects.Image, x: number, y: number, amp: number, rustle: boolean): void {
+  lightCanopy(canopy: Phaser.GameObjects.Image, x: number, y: number, amp: number, rustle: boolean, cull = false): void {
     if (this.indoor) return;
     const lit = this.keep(
       this.scene.add
@@ -165,6 +166,7 @@ export class SunlightLayer {
     );
     // The sun is high and to the left: only the top of the crown catches it.
     lit.setCrop(0, 0, canopy.frame.width, Math.round(canopy.frame.height * 0.55));
+    if (cull) cullScenery(lit);
     this.wind.add(lit, x, y, amp, rustle);
     this.canopies.push({ lit, canopy });
   }

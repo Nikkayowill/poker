@@ -1,5 +1,6 @@
 import Phaser from "phaser";
-import type { Grid, Point } from "@/lib/stackacres-td/movement";
+import { preparePaths, type Grid, type Point } from "@/lib/stackacres-td/movement";
+import { inView, type CityView } from "./city-view";
 import type { Fisher } from "./angler-rig";
 import { Mind, NOTICE_REACH, GREET_REACH, pickChat, facingToward, type Other } from "@/lib/stackacres-td/npc-mind";
 import { composeChat, talkers, type Chat, type Topic } from "@/lib/stackacres-td/npc-talk";
@@ -95,6 +96,7 @@ export class NpcWalkers {
   private grids = new Map<string, Grid>();
   /** Counts the times any area's blocked tiles really changed. */
   private ground = 0;
+  private cityPaths?: ReturnType<typeof preparePaths>;
   /** Ms spent this frame on plans: a change to the ground must not re-plan everyone in one go. */
   private planned = 0;
   private minds = new Map<string, Mind>();
@@ -201,6 +203,7 @@ export class NpcWalkers {
     this.grids.set(area, grid);
     // Walking back into a place with nothing changed is not a reason to plan everyone's day again.
     if (before && sameBlocked(before.blocked, grid.blocked)) return;
+    if (area === "city") this.cityPaths = preparePaths(grid);
     this.ground += 1;
   }
 
@@ -293,6 +296,7 @@ export class NpcWalkers {
       areas[area] = base;
     }
     for (const [area, grid] of this.grids) if (areas[area]) areas[area] = { ...areas[area], grid };
+    if (this.live?.area === "city") areas.city = { ...areas.city, route: this.cityPaths };
     const plan = planDay(this.schedule.routines[name], this.schedule.stations, areas, this.msPerHour, this.varied ? daySeed(name, day) : undefined, this.varied ? day : undefined);
     this.plans.delete(key);
     this.plans.set(key, { plan, ground: this.ground });
@@ -338,6 +342,7 @@ export class NpcWalkers {
     say: (name: string, what: Says) => void,
     /** Someone says a line to their chat partner: shown as a bubble over them for `ms`. */
     speak: (name: string, partner: string, text: string, ms: number) => void,
+    cityView?: CityView,
   ): void {
     const dt = Math.min(delta, 100);
     this.planned = 0;
@@ -362,10 +367,32 @@ export class NpcWalkers {
       if (this.held.has(name)) continue;
       const mind = this.mind(name, day);
       const at = (lagMs: number) => this.scheduled(name, gameHours - lagMs / (this.clockMsPerHour ?? this.msPerHour), reducedMotion);
-      const seen = at(mind.behind());
+      const lag = mind.behind();
+      const seen = at(lag);
       const here = seen.area === area && !seen.indoors && allowed(name);
       node.sprite.setVisible(here);
       node.shadow.setVisible(here);
+      if (cityView) {
+        // Visibility means "in town" for walkToPerson and the market. Keep the absolute
+        // clock and position live even when Phaser can skip animation, AI and rendering.
+        // Pad for heads, rods and sidesteps. Free-camera pans must not interrupt a talk
+        // or a walk to the farmer, including the catch-up after a long conversation.
+        const awake = here && (inView(cityView, seen.x - 64, seen.y - 64, 128, 128)
+          || Math.hypot(seen.x - farmer.x, seen.y - farmer.y) < OVERHEAR_REACH
+          || waitingFor === name || this.talk?.name === name || mind.chatting() || lag > 0);
+        if (node.sprite.active !== awake) {
+          node.sprite.setActive(awake);
+          node.sprite.cameraFilter = node.shadow.cameraFilter = awake ? 0 : node.sprite.scene.cameras.main.id;
+          if (!awake) {
+            mind.reset();
+            this.keys.delete(name);
+          }
+        }
+        if (!awake) {
+          if (here) node.sprite.setPosition(Math.round(seen.x), Math.round(seen.y));
+          continue;
+        }
+      }
       if (!here) {
         mind.reset();
         this.keys.delete(name);
@@ -374,7 +401,7 @@ export class NpcWalkers {
 
       if (reducedMotion) {
         // Standing at their station, only turning to the farmer when he is close: nothing walks.
-        const pose = at(0);
+        const pose = lag === 0 ? seen : at(0);
         const dx = farmer.x - pose.x;
         const dy = farmer.y - pose.y;
         const near = Math.hypot(dx, dy) < NOTICE_REACH;
@@ -392,13 +419,17 @@ export class NpcWalkers {
 
       const others: Other[] = [];
       for (const [other, otherNode] of nodes) {
-        if (other !== name && otherNode.sprite.visible) others.push({ name: other, x: otherNode.sprite.x, y: otherNode.sprite.y });
+        const sprite = otherNode.sprite;
+        if (other === name || !sprite.visible) continue;
+        // Even idle glances only reach 110px. Leave margin for steering and chat detours.
+        if (cityView && (Math.abs(sprite.x - seen.x) > 192 || Math.abs(sprite.y - seen.y) > 192)) continue;
+        others.push({ name: other, x: sprite.x, y: sprite.y });
       }
       const look = mind.step({
         now,
         dt,
         night,
-        scheduled: at,
+        scheduled: (ms) => ms === lag ? seen : at(ms),
         farmer,
         talking: this.talk?.name === name || waitingFor === name,
         others,
@@ -423,7 +454,12 @@ export class NpcWalkers {
         continue;
       }
 
-      const key = `${look.anim}_${look.facing}`;
+      // Town sheets have reach/idle instead of the farmer's chore clips. Retrying
+      // a missing clip on every frame floods the WebView console.
+      const requested = `${look.anim}_${look.facing}`;
+      const reach = `reach_${look.facing}`;
+      const key = !cityView || node.sprite.anims.exists(requested) ? requested
+        : node.sprite.anims.exists(reach) ? reach : `idle_${look.facing}`;
       const timeScale = look.anim === "walk" ? look.walkSpeed / WALK_TIMED_FOR : look.animRate;
       const chore = look.anim !== "walk" && look.anim !== "idle";
       if (!this.hooked.has(node.sprite)) {
@@ -578,7 +614,9 @@ export class NpcWalkers {
   private place(node: WalkerNode, x: number, y: number): void {
     const rx = Math.round(x);
     const ry = Math.round(y);
-    node.sprite.setPosition(rx, ry).setDepth(ry);
+    node.sprite.setPosition(rx, ry);
+    // Phaser queues a sort of the entire display list even on equal depth writes.
+    if (node.sprite.depth !== ry) node.sprite.setDepth(ry);
     node.shadow.setPosition(rx + 1, ry + 1);
   }
 }

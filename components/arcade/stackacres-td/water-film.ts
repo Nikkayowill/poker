@@ -1,3 +1,4 @@
+import { inView, type CityView } from "./city-view";
 import Phaser from "phaser";
 import {
   FILM_COLUMNS,
@@ -233,8 +234,14 @@ export class WaterFilm {
       .setOrigin(0, 0);
   }
 
-  update(timeMs: number, reducedMotion: boolean): void {
+  update(timeMs: number, reducedMotion: boolean, view?: CityView): void {
     if (!this.shader) return;
+    if (view && this.water) {
+      const { x, y, w, h } = this.water;
+      this.shader.setVisible(inView(view, x, y, w, h));
+      this.reflection?.setVisible(inView(view, x, -y - h, w, h));
+      if (!this.shader.visible && !this.reflection?.visible) return;
+    }
     const ms = reducedMotion ? 0 : timeMs;
     // The shimmer's clock wraps every ten minutes, so a long session never runs the float maths out of digits.
     const clock = Math.floor((ms % SHIMMER_WRAP_MS) / SHIMMER_STEP_MS) * SHIMMER_STEP_MS;

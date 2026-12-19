@@ -22,6 +22,8 @@ interface TopdownHandle {
     clientPointFor: (x: number, y: number) => { x: number; y: number };
     placeFarmer: (area: string, at: { x: number; y: number }) => void;
     isWalking: () => boolean;
+    toolTarget: { x: number; y: number; visible: boolean } | null;
+    toolTargetKind: string | null;
     cameraState: () => { zoom: number; following: boolean; centre: { x: number; y: number } };
   };
 }
@@ -331,6 +333,11 @@ test("the hoe breaks ground in front of the farmer from the Use key", async ({ b
     await expect(hoe).toHaveAttribute("aria-label", /hoe/i);
     await hoe.click();
     await expect(hoe).toHaveAttribute("aria-checked", "true");
+
+    await expect.poll(() => page.evaluate(() => {
+      const { toolTarget, toolTargetKind } = (window as unknown as { __stackacres: TopdownHandle }).__stackacres.scene;
+      return toolTarget?.visible ? { kind: toolTargetKind, x: toolTarget.x, y: toolTarget.y } : null;
+    })).toEqual({ kind: "hoe", ...BARE_BED });
 
     const soilBefore = (await probe(page)).beds;
     // What the Use key is supposed to send. Watched on the wire rather than

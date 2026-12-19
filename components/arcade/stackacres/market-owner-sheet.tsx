@@ -13,7 +13,8 @@ import {
   tillShareLabel,
 } from "@/lib/stackacres/market-deal";
 import { useModalDismiss } from "@/components/use-modal-dismiss";
-import { StaffPortrait } from "./grocery-art";
+import type { Gesture } from "@/lib/stackacres/speech";
+import { StackAcresSpeech } from "./stackacres-speech";
 import type { ContractActionResult } from "./TownContractsModal";
 
 type Step = "hello" | "price" | "loan" | "sold";
@@ -39,6 +40,7 @@ export function MarketOwnerSheet({
   const [busy, setBusy] = useState(false);
   const [refused, setRefused] = useState<string | null>(null);
   const [said, setSaid] = useState<string>(OWNER_LINES.hello);
+  const [gesture, setGesture] = useState<{ kind: Gesture; nonce: number } | null>(null);
 
   const afford = (amount: number) => unlimitedGold || gold >= amount;
 
@@ -53,6 +55,8 @@ export function MarketOwnerSheet({
     setRefused(null);
     const result = await act(action);
     setBusy(false);
+    // He nods on the sale and shakes his head when it falls through.
+    setGesture({ kind: result.ok ? "nod" : "shake", nonce: Date.now() });
     if (result.ok) go("sold", OWNER_LINES.sold);
     else setRefused(result.message);
   };
@@ -67,10 +71,7 @@ export function MarketOwnerSheet({
           </button>
         </header>
         <div className="sa-store-panel">
-          <div className="sa-market-owner-said">
-            <StaffPortrait name={MARKET_OWNER.id} />
-            <p className="sa-sheet-note">&ldquo;{said}&rdquo;</p>
-          </div>
+          <StackAcresSpeech who={MARKET_OWNER.id} name={MARKET_OWNER.name} line={said} gesture={gesture} />
           {refused && (
             <p className="sa-grocery-said is-bad" role="alert">
               {refused}

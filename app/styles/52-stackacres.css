@@ -820,7 +820,6 @@
 .sa-belt-slot,
 .sa-use-key,
 .sa-buy-btn,
-.sa-harvest-all,
 .sa-gel-token,
 .sa-cta,
 .sa-theme .sa-sheet-close {
@@ -839,7 +838,6 @@
 .sa-music-toggle:active,
 .sa-belt-slot:active,
 .sa-buy-btn:not(:disabled):active,
-.sa-harvest-all:not(:disabled):active,
 .sa-gel-token:not(:disabled):active,
 .sa-cta:not(:disabled):active,
 .sa-theme .sa-sheet-close:active {
@@ -857,7 +855,6 @@
 .sa-belt-slot:focus-visible,
 .sa-use-key:focus-visible,
 .sa-buy-btn:focus-visible,
-.sa-harvest-all:focus-visible,
 .sa-gel-token:focus-visible,
 .sa-cta:focus-visible,
 .sa-theme .sa-sheet-close:focus-visible {
@@ -869,7 +866,6 @@
    can't afford still reads as a button. Each one carries a `title` saying
    why (see district-panel.ts's `seedReason`). */
 .sa-buy-btn:disabled,
-.sa-harvest-all:disabled,
 .sa-gel-token:disabled,
 .sa-cta:disabled {
   filter: saturate(.35) brightness(.94);
@@ -1428,30 +1424,10 @@
 .sa-monk-dialogue-yes:disabled { opacity: .6; cursor: default; }
 
 /* ---- the NPC friendship gift dialogue ---------------------------------
- * Same screen-anchored speech-bubble posture as .sa-monk-dialogue above --
- * a separate block rather than a shared class because the "greeting" phase
+ * A card in the dialog dock (.sa-dock) -- a separate block rather than a
+ * shared class with .sa-monk-dialogue because the "greeting" phase
  * here draws an item picker (a variable-length list of buttons) that the
  * plain yes/no card never needs. */
-.sa-gift-dialogue {
-  position: absolute;
-  z-index: 5;
-  width: 0;
-  height: 0;
-  pointer-events: none;
-}
-
-.sa-gift-dialogue-pin {
-  position: absolute;
-  left: -6px;
-  top: -6px;
-  width: 12px;
-  height: 12px;
-  border: var(--sa-outline-w) solid var(--sa-outline);
-  border-radius: var(--sa-r-chip);
-  background: var(--sa-sky, #8fa9d6);
-  box-shadow: var(--sa-drop);
-}
-
 .sa-gift-dialogue-card {
   position: absolute;
   left: 16px;
@@ -1481,13 +1457,6 @@
 }
 
 .sa-gift-dialogue-close:hover { opacity: 1; }
-
-.sa-gift-dialogue-line {
-  margin: 0 18px 8px 0;
-  font-size: 13px;
-  font-style: italic;
-  line-height: 1.35;
-}
 
 .sa-gift-dialogue-prompt {
   margin: 0 0 8px;
@@ -1607,34 +1576,9 @@
 .sa-gift-dialogue-greet:disabled { opacity: .6; cursor: default; }
 
 /* ---- the travelers' story dialogue -------------------------------------
- * Same screen-anchored speech-bubble posture as .sa-monk-dialogue above,
- * anchored over the traveler's head rather than the finger (see
- * stackacres-scene.ts's `travelerHeadPoint`). A portrait + name header the
- * gift dialogue doesn't carry (they draw their own character in the
- * canvas; a traveler's true pixel art next to the flat-vector world is the
- * whole point of showing it again here), then the line and however many
- * choices the current node has -- one for a locked/home beat that only
- * closes, two for hello/turn-in beats where one commits. */
-.sa-story-dialogue {
-  position: absolute;
-  z-index: 5;
-  width: 0;
-  height: 0;
-  pointer-events: none;
-}
-
-.sa-story-dialogue-pin {
-  position: absolute;
-  left: -6px;
-  top: -6px;
-  width: 12px;
-  height: 12px;
-  border: var(--sa-outline-w) solid var(--sa-outline);
-  border-radius: var(--sa-r-chip);
-  background: var(--sa-sky, #8fa9d6);
-  box-shadow: var(--sa-drop);
-}
-
+ * A card in the dialog dock (.sa-dock): the traveler's speech box, then
+ * however many choices the current node has -- one for a locked/home beat
+ * that only closes, two for hello/turn-in beats where one commits. */
 .sa-story-dialogue-card {
   position: absolute;
   left: 16px;
@@ -1664,34 +1608,6 @@
 }
 
 .sa-story-dialogue-close:hover { opacity: 1; }
-
-.sa-story-dialogue-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0 18px 8px 0;
-}
-
-.sa-story-dialogue-portrait {
-  display: block;
-  height: 64px;
-  width: 64px;
-  flex: 0 0 auto;
-  image-rendering: pixelated;
-}
-
-.sa-story-dialogue-name {
-  margin: 0;
-  font-size: 13.5px;
-  font-weight: 800;
-}
-
-.sa-story-dialogue-line {
-  margin: 0 0 10px;
-  font-size: 12.5px;
-  font-style: italic;
-  line-height: 1.35;
-}
 
 .sa-story-dialogue-actions {
   display: flex;
@@ -2695,14 +2611,6 @@
 /* Disabled keys fade elsewhere; a pinned one fading lets the copy under it show
    through, so it keeps full opacity and says "not yet" with the washed-out colour. */
 .sa-theme .htp-modal .htp-body > .sa-cta:disabled { opacity: 1; }
-
-/* The "While you were away" list (stackacres-away-report.tsx). */
-.sa-away-lines {
-  margin: 0;
-  padding-left: 20px;
-  display: grid;
-  gap: 6px;
-}
 
 /* The checklist/card grid shell, originally built for the now-deleted Ray's
    Museum panel and kept because the Greenhouse panel
@@ -4471,26 +4379,18 @@
   font-weight: 700;
 }
 
-/* ---- a character's speech bubble on a phone held sideways ---------------
- * useKeepOnScreen slides the card back inside the screen; these make sure it
- * can fit in the first place. A card taller than the screen scrolls inside
- * itself, and Ray's gift picker lays its items two across instead of in one
- * tall column. */
-.sa-gift-dialogue-card,
-.sa-story-dialogue-card {
-  max-height: calc(100dvh - 16px);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
-
+/* ---- a character's card on a phone held sideways ------------------------
+ * The card itself never scrolls (that would clip the name tab riding its top
+ * edge); Ivy's gift picker scrolls on its own and lays its items two across
+ * instead of in one tall column. */
 @media (orientation: landscape) and (max-height: 520px) {
-  .sa-gift-dialogue-card { width: 340px; }
   .sa-gift-dialogue-items {
     display: grid;
     grid-template-columns: 1fr 1fr;
     max-height: 132px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
   }
-  .sa-story-dialogue-card { width: 320px; }
 
   .sa-kitchen-grid { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
   .sa-kitchen-card h3 { font-size: 14px; }
@@ -5077,7 +4977,6 @@
 /* Sprout green is go: buy, plant, okay. */
 .sa-cta,
 .sa-buy-btn,
-.sa-harvest-all,
 .sa-story-dialogue-yes {
   border: 12px solid transparent;
   border-image: var(--sa-9-go) 6 fill / 12px stretch;
@@ -5119,7 +5018,6 @@
 }
 .sa-cta:not(:disabled):active,
 .sa-buy-btn:not(:disabled):active,
-.sa-harvest-all:not(:disabled):active,
 .sa-story-dialogue-yes:not(:disabled):active {
   border-image-source: var(--sa-9-go-down);
   box-shadow: none;
@@ -5539,56 +5437,6 @@
 /* "Move animals" beside Done in the sheet's head. */
 .sa-sheet-head-keys { display: flex; flex: none; gap: 6px; }
 
-/* Ray's own line, with his face: what he says when tapped, and when a care
-   streak earns one of his gifts (lib/stackacres/barn.ts). A quotation, not a
-   number: quieter than .sa-toast, and it holds long enough to be read. */
-
-.sa-ray-line {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  position: absolute;
-  top: calc(var(--sa-header-h) + 14px);
-  left: 50%;
-  z-index: 4;
-  transform: translateX(-50%);
-  max-width: min(560px, calc(100% - 32px));
-  margin: 0;
-  padding: 9px 16px;
-  border: 2px solid var(--sa-paint-line);
-  border-radius: var(--sa-r-block);
-  background: var(--sa-paint-fill-ctl);
-  box-shadow: var(--sa-paint-rim), var(--sa-drop-lg);
-  color: var(--sa-ink);
-  font-family: var(--sa-font);
-  font-size: 14px;
-  font-style: italic;
-  line-height: 1.35;
-  text-align: left;
-  pointer-events: none;
-  animation: sa-ray-line 6s var(--sa-ease-out) forwards;
-}
-
-.sa-ray-line-portrait { width: 48px; height: 48px; }
-.sa-ray-line p { margin: 0; }
-
-.sa-ray-line-who {
-  display: block;
-  color: var(--sa-barn-2);
-  font-size: 11px;
-  font-style: normal;
-  font-weight: 800;
-  letter-spacing: .06em;
-  text-transform: uppercase;
-}
-
-@keyframes sa-ray-line {
-  0% { opacity: 0; transform: translate(-50%, -6px); }
-  6% { opacity: 1; transform: translate(-50%, 0); }
-  88% { opacity: 1; transform: translate(-50%, 0); }
-  100% { opacity: 0; transform: translate(-50%, -6px); }
-}
-
 /* ---- the HUD grid ------------------------------------------------------
    One spacing rule for everything pinned over the map. Every box sits the same
    distance in from its screen edge, every tag and belt slot is one height, and
@@ -5604,7 +5452,7 @@
   --hud-left: max(var(--hud-edge), var(--safe-left));
   --hud-right: max(var(--hud-edge), var(--safe-right));
   --hud-bottom: max(var(--hud-edge), var(--safe-bottom));
-  /* The line under the top row. Toasts, the place sign and Ray's line hang off it. */
+  /* The line under the top row. Toasts and the place sign hang off it. */
   --sa-header-h: calc(var(--hud-top) + var(--hud-u));
   --hud-below-top: calc(var(--sa-header-h) + var(--hud-gap));
   /* Room the stick and the Use key take at the bottom corners. */
@@ -5718,22 +5566,13 @@
 .sa-bag-text strong { font-size: 14px; line-height: 1.2; }
 .sa-bag-text span { font-size: 11px; line-height: 1.25; opacity: .8; }
 
-/* Bottom centre, between the two thumb controls: placing animals or buildings,
-   and Harvest when something is ready. */
+/* Bottom centre, between the two thumb controls: placing animals or buildings. */
 .sa-build-bar {
   bottom: var(--hud-bottom);
 }
 .sa-build-bar {
   width: min(520px, calc(100vw - 2 * (var(--hud-edge) + var(--hud-thumb) + var(--hud-gap))));
 }
-.sa-harvest-all {
-  position: absolute;
-  left: 50%;
-  bottom: var(--hud-bottom);
-  z-index: 3;
-  transform: translateX(-50%);
-}
-.sa-harvest-all:not(:disabled):active { transform: translate(-50%, 2px); }
 
 @media (prefers-reduced-motion: reduce) {
   .sa-play-screen::after { transition: none; }
@@ -5933,14 +5772,13 @@
 }
 
 .sa-letter-portrait,
-.sa-ray-line-portrait,
 .sa-first-days-face {
   display: block;
   flex: 0 0 auto;
   image-rendering: pixelated;
 }
 
-.sa-letter-portrait { width: 64px; height: 64px; }
+.sa-letter-portrait { width: 64px; height: 64px; image-rendering: pixelated; }
 
 .sa-letter-head h2 { margin: 0; font-size: 16px; font-weight: 800; }
 .sa-letter-head p { margin: 2px 0 0; font-size: 12px; opacity: .7; }
@@ -6001,8 +5839,6 @@
 }
 
 /* The Market's owner at the sale, and the loan on the manager's desk. */
-.sa-market-owner-said { display: flex; gap: 12px; align-items: center; }
-.sa-market-owner-said .sa-sheet-note { margin: 0; }
 .sa-market-owner-choices { display: grid; gap: 8px; margin-top: 12px; }
 .sa-market-owner-terms { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .sa-market-owner-term {
@@ -6028,3 +5864,172 @@
 .sa-journal-market-steps li.is-done { opacity: 0.6; }
 .sa-journal-foot-actions { display: flex; flex-wrap: wrap; gap: 0 18px; }
 .sa-journal-replay { margin-top: 12px; min-height: 40px; background: none; border: 0; color: inherit; text-decoration: underline; opacity: 0.85; }
+
+/* The speech box every character talks in (stackacres-speech.tsx). Its frame, portrait inset and name tab are
+   LimeZu Modern UI pieces cut at twice size (art/stackacres-td/portraits/speech_box.py); --sa-px is one art pixel,
+   so the frame and the portrait always share a pixel size. */
+.sa-speech {
+  --sa-px: 2px;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: calc(var(--sa-px) * 6);
+  min-width: 0;
+  margin-top: calc(var(--sa-px) * 9);
+  padding: calc(var(--sa-px) * 2) calc(var(--sa-px) * 4) calc(var(--sa-px) * 2) 0;
+  border-style: solid;
+  border-color: transparent;
+  border-width: calc(var(--sa-px) * 8) calc(var(--sa-px) * 7) calc(var(--sa-px) * 6) calc(var(--sa-px) * 8);
+  border-image: url(/stackacres-td/ui/speech/frame.png) 16 14 12 16 fill / calc(var(--sa-px) * 8) calc(var(--sa-px) * 7) calc(var(--sa-px) * 6) calc(var(--sa-px) * 8) stretch;
+  image-rendering: pixelated;
+  color: #3a3a50;
+  font-family: var(--sa-font);
+  font-style: normal;
+  text-align: left;
+}
+
+.sa-speech-name {
+  position: absolute;
+  top: calc(var(--sa-px) * -17);
+  left: calc(var(--sa-px) * 2);
+  padding: 0 calc(var(--sa-px) * 3);
+  border-style: solid;
+  border-color: transparent;
+  border-width: calc(var(--sa-px) * 3);
+  border-image: url(/stackacres-td/ui/speech/tab.png) 6 fill / calc(var(--sa-px) * 3) stretch;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: .04em;
+  line-height: calc(var(--sa-px) * 7);
+  white-space: nowrap;
+}
+
+.sa-speech-face {
+  flex: none;
+  border-style: solid;
+  border-color: transparent;
+  border-width: calc(var(--sa-px) * 6) calc(var(--sa-px) * 5);
+  border-image: url(/stackacres-td/ui/speech/inset.png) 12 10 fill / calc(var(--sa-px) * 6) calc(var(--sa-px) * 5) stretch;
+}
+
+.sa-speech-portrait {
+  width: calc(var(--sa-px) * 64);
+  height: calc(var(--sa-px) * 64);
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+}
+
+.sa-speech-line {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.sa-speech-unsaid { visibility: hidden; }
+
+@media (max-height: 520px) {
+  .sa-speech { --sa-px: 1.5px; }
+  .sa-speech-line { font-size: 13.5px; }
+}
+
+/* A speech box inside a card that is itself the wooden window: the name tab rides the card's top edge. */
+.sa-speech.is-bare {
+  margin-top: 0;
+  padding: calc(var(--sa-px) * 4) 0 calc(var(--sa-px) * 3);
+  border: 0;
+  border-image: none;
+}
+.sa-speech.is-bare .sa-speech-name { top: calc(var(--sa-px) * -13); left: 0; }
+
+/* The character dialogs on the map wear the same wooden window as the speech box, wide enough for the portrait. */
+.sa-story-dialogue-card,
+.sa-gift-dialogue-card,
+.sa-dock-card {
+  --sa-px: 2px;
+  width: min(440px, calc(100vw - 32px));
+  padding: 0 calc(var(--sa-px) * 2) calc(var(--sa-px) * 2) 0;
+  border-style: solid;
+  border-color: transparent;
+  border-width: calc(var(--sa-px) * 8) calc(var(--sa-px) * 7) calc(var(--sa-px) * 6) calc(var(--sa-px) * 8);
+  border-radius: 0;
+  border-image: url(/stackacres-td/ui/speech/frame.png) 16 14 12 16 fill / calc(var(--sa-px) * 8) calc(var(--sa-px) * 7) calc(var(--sa-px) * 6) calc(var(--sa-px) * 8) stretch;
+  background: none;
+  box-shadow: none;
+  filter: drop-shadow(0 4px 6px rgb(0 0 0 / 0.35));
+  image-rendering: pixelated;
+  color: #3a3a50;
+}
+
+@media (max-height: 520px) {
+  .sa-story-dialogue-card,
+  .sa-gift-dialogue-card,
+  .sa-dock-card { --sa-px: 1.5px; }
+}
+.sa-story-dialogue-card .sa-speech,
+.sa-gift-dialogue-card .sa-speech,
+.sa-dock-card .sa-speech { padding-right: 18px; }
+
+/* The dialog dock (stackacres-dialog-dock.tsx): every conversation the farmer is in, along the bottom between the
+   two thumb controls. Two speakers sit side by side. */
+.sa-dock {
+  position: absolute;
+  left: 50%;
+  bottom: var(--hud-bottom);
+  z-index: 6;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 10px;
+  width: min(940px, calc(100vw - 2 * (var(--hud-edge) + var(--hud-thumb) + var(--hud-gap))));
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.sa-dock > * {
+  position: relative;
+  left: auto;
+  top: auto;
+  flex: 0 1 460px;
+  width: auto;
+  min-width: 0;
+  pointer-events: auto;
+}
+.sa-dock .sa-gift-dialogue-items { max-height: 30dvh; overflow-y: auto; }
+
+.sa-dock-close {
+  position: absolute;
+  right: 4px;
+  top: 2px;
+  z-index: 1;
+  border: 0;
+  background: none;
+  color: #3a3a50;
+  font-size: 18px;
+  line-height: 1;
+  opacity: .7;
+  cursor: pointer;
+}
+.sa-dock-close:hover { opacity: 1; }
+
+/* What the farmer can say to someone he has stopped, on that person's card: the pack's light tab as a button. */
+.sa-dock-choices { display: flex; flex-wrap: wrap; gap: 8px; margin-top: calc(var(--sa-px) * 2); }
+.sa-dock-choice {
+  min-height: 36px;
+  padding: 0 calc(var(--sa-px) * 4);
+  border-style: solid;
+  border-color: transparent;
+  border-width: calc(var(--sa-px) * 3);
+  border-image: url(/stackacres-td/ui/speech/tab.png) 6 fill / calc(var(--sa-px) * 3) stretch;
+  background: none;
+  color: #3a3a50;
+  font-family: var(--sa-font);
+  font-size: 14px;
+  font-weight: 800;
+  image-rendering: pixelated;
+  cursor: pointer;
+}
+.sa-dock-choice:active { transform: translateY(1px); }
+.sa-dock-choice:focus-visible { outline: 2px solid #3a3a50; outline-offset: 2px; }

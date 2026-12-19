@@ -75,7 +75,6 @@ import {
   cropPurpose,
   isStackAcresCrop,
   isLivestock,
-  isMarketLivestock,
   type SeedStock,
   type StackAcresCrop,
   type StackAcresMarketLivestock,
@@ -181,10 +180,8 @@ import { useStackAcresFirstDays } from "./use-stackacres-first-days";
 import { StackAcresIntro } from "./stackacres-intro";
 import { INTRO_PANELS, introOwed } from "@/lib/stackacres/intro";
 import { rayGreeting } from "@/lib/stackacres/first-days";
-import { rayPortrait, type RayMood } from "@/lib/stackacres/ray-portrait";
+import { rayMoodGesture, rayPortrait, type RayMood } from "@/lib/stackacres/ray-portrait";
 import { StackAcresMillCard } from "./stackacres-mill-card";
-import { StackAcresAwayReport } from "./stackacres-away-report";
-import { buildAwayReport, type AwayReport } from "@/lib/stackacres/away-report";
 import { StackAcresStoryDialogue } from "./stackacres-story-dialogue";
 import { useStackAcresStory, type StackAcresStoryController } from "@/lib/stackacres/story/use-stackacres-story";
 import { storyEventsForAction } from "@/lib/stackacres/story/predict";
@@ -233,7 +230,7 @@ import { lookKey, sameLook } from "@/lib/stackacres/wardrobe/look";
 import type { FarmerLook, FarmerWardrobeState } from "@/lib/stackacres/wardrobe/types";
 import { isActiveStock } from "@/lib/stackacres/scope";
 import { isSeedUnlocked, seedLockLine } from "@/lib/stackacres/seed-unlocks";
-import { SEED_SELLER_NAME } from "@/lib/stackacres/seed-seller";
+import { SEED_SELLER, SEED_SELLER_NAME } from "@/lib/stackacres/seed-seller";
 import type { TownBuyerId } from "@/lib/stackacres/town-buyers";
 import type { StackAcresShipment } from "@/lib/stackacres/sale-barn";
 import { TownBuyerSheet } from "./town-buyer-sheet";
@@ -325,7 +322,11 @@ import type { LoungeView } from "@/lib/stackacres/lounge";
 import { useGroceryArrange } from "./grocery-arrange";
 import { GroceryDesk, type DeskTab } from "./grocery-desk";
 import { MarketOwnerSheet } from "./market-owner-sheet";
-import type { GroceryScene } from "./world-contract";
+import type { GroceryScene, TownTalk, TownTalkChoices } from "./world-contract";
+import { StackAcresDialogDock, DOCK_MAX, type DockCard } from "./stackacres-dialog-dock";
+import { StackAcresSpeech } from "./stackacres-speech";
+import { isSpeaker, readMs } from "@/lib/stackacres/speech";
+import { nameOfPerson } from "@/lib/stackacres-td/landmark-names";
 import {
   GuessClaims,
   guessClaims,
@@ -1047,18 +1048,17 @@ export function StackAcresFarm() {
     return initial;
   });
   /**
-   * A gift dialogue, one NPC at a time -- opened by `onWorldRayTap` (the
-   * "greeting" phase, a line plus his own item picker), closed by the next
-   * world tap (`onViewMoved`) or its own close button, or replaced by the
+   * A gift dialogue, one NPC at a time, shown in the dialog dock -- opened by
+   * tapping Ivy (the "greeting" phase, a line plus her item picker), closed when
+   * the view moves (`onViewMoved`) or by its own close button, or replaced by the
    * "result" phase once a gift answers. A gift result also says WHICH NPC
    * it was for.
    */
   type GiftDialogueState =
-    | { phase: "greeting"; npc: NpcId; at: TapPoint; line: string }
+    | { phase: "greeting"; npc: NpcId; line: string }
     | {
         phase: "result";
         npc: NpcId;
-        at: TapPoint;
         outcome: GiftOutcome | "insufficient-item" | GreetOutcome;
         points: number;
         grantedKeepsake: KeepsakeId | null;
@@ -1313,6 +1313,10 @@ export function StackAcresFarm() {
    *  number, so it gets its own quiet banner and a long enough beat to read
    *  it -- the 1.9s toast above is the wrong shape for a quotation. */
   const [rayLine, setRayLine] = useState<{ text: string; mood: RayMood; nonce: number } | null>(null);
+  /** What townsfolk have said to the farmer lately, newest last, each up until `until`. */
+  const [townTalk, setTownTalk] = useState<{ name: string; text: string; at: number; until: number }[]>([]);
+  /** Someone the farmer has stopped, and what he can say to them. */
+  const [townChoices, setTownChoices] = useState<TownTalkChoices | null>(null);
   // Gates a tap-to-play splash: nothing plays until the player has made a
   // real gesture, which also doubles as the autoplay-policy unlock every
   // browser requires before it will let audio start on its own.
@@ -1395,48 +1399,6 @@ export function StackAcresFarm() {
     };
   }, [worldReady, wornLook, worldEpoch]);
 
-  // "While you were away": read once per visit, after the welcome and the world
-  // are out of the way. `sa-last-seen` is bumped while the farm is open, so the
-  // gap it measures is the real time since the player last looked.
-  const [awayReport, setAwayReport] = useState<AwayReport | null>(null);
-  const awayChecked = useRef(false);
-  // What `sa-last-seen` held when this visit began, captured before the stamp
-  // below overwrites it.
-  const previousSeenMs = useRef<number | null>(null);
-  useEffect(() => {
-    if (!hasStarted) return;
-    const stamp = () => {
-      try {
-        window.localStorage.setItem("sa-last-seen", String(Date.now()));
-      } catch {
-        // Nothing to persist if storage is blocked.
-      }
-    };
-    try {
-      const stored = Number(window.localStorage.getItem("sa-last-seen"));
-      previousSeenMs.current = Number.isFinite(stored) && stored > 0 ? stored : null;
-    } catch {
-      previousSeenMs.current = null;
-    }
-    stamp();
-    const timer = window.setInterval(stamp, 30_000);
-    window.addEventListener("pagehide", stamp);
-    return () => {
-      window.clearInterval(timer);
-      window.removeEventListener("pagehide", stamp);
-    };
-  }, [hasStarted]);
-  useEffect(() => {
-    if (!hasStarted || !loaded || !rayCheckDone || openingOn || awayChecked.current) return;
-    const timer = window.setTimeout(() => {
-      awayChecked.current = true;
-      const lastSeenMs = previousSeenMs.current;
-      if (lastSeenMs !== null) {
-        setAwayReport(buildAwayReport({ units, machines: processing.machines, lastSeenMs, nowMs: Date.now() }));
-      }
-    }, 0);
-    return () => window.clearTimeout(timer);
-  }, [hasStarted, loaded, rayCheckDone, openingOn, units, processing.machines]);
 
   // The spotlight tour, same mechanism as the lobby and table halves
   // (lib/onboarding/use-onboarding-tour.ts): fires once per profile, server
@@ -2592,7 +2554,7 @@ export function StackAcresFarm() {
         // response a gift ever gives -- a decline never reaches this
         // function at all.
         if (body.action === "give-gift" && data.gift) {
-          setGiftDialogue((prev) => (prev ? { phase: "result", at: prev.at, ...data.gift! } : null));
+          setGiftDialogue((prev) => (prev ? { phase: "result", ...data.gift! } : null));
           if (data.gift.outcome === "gifted") {
             panelSound();
             if (anchor) world.current?.floatAt(anchor, "🎁", "gain");
@@ -2613,7 +2575,7 @@ export function StackAcresFarm() {
         // traveler whose quest is done) still moves this relationship
         // forward.
         if (body.action === "greet-npc" && data.greet) {
-          setGiftDialogue((prev) => (prev ? { phase: "result", at: prev.at, ...data.greet! } : null));
+          setGiftDialogue((prev) => (prev ? { phase: "result", ...data.greet! } : null));
           if (data.greet.outcome === "greeted") {
             panelSound();
             if (anchor) world.current?.floatAt(anchor, "👋", "gain");
@@ -2894,7 +2856,7 @@ export function StackAcresFarm() {
         const view = story.view?.travelers[traveler];
         const hasSomethingToSay = view && view.unlocked && !view.done && (!view.met || view.ready);
         if (!hasSomethingToSay && view?.unlocked) {
-          setGiftDialogue({ npc: traveler as NpcId, phase: "greeting", at, line: lines[Math.floor(Math.random() * lines.length)] });
+          setGiftDialogue({ npc: traveler as NpcId, phase: "greeting", line: lines[Math.floor(Math.random() * lines.length)] });
           return;
         }
       }
@@ -3052,17 +3014,6 @@ export function StackAcresFarm() {
     [act],
   );
 
-  /**
-   * Bring in everything that is ready, in one act. This is the only control
-   * that can earn a Bountiful Harvest: the synergy is a property of what was
-   * gathered TOGETHER, so a unit tapped on its own can never qualify.
-   */
-  const onHarvestAll = useCallback(() => {
-    // Same as a single collect: `act` answers with the loudest thing the
-    // sweep brought in. The key only renders while `carrying > 0`, so there
-    // is always something to answer with.
-    void act({ action: "collect" });
-  }, [act]);
 
 
   const onSeed = useCallback(
@@ -3419,6 +3370,65 @@ export function StackAcresFarm() {
     panelSound();
     setOwnerOpen(true);
   }, []);
+
+  /** A townsperson spoke to the farmer: their card joins the dock, replacing their last one. */
+  const onWorldTownTalk = useCallback((talk: TownTalk) => {
+    const now = Date.now();
+    setTownTalk((prev) =>
+      [
+        ...prev.filter((t) => t.name !== talk.name),
+        { name: talk.name, text: talk.text, at: now, until: now + Math.max(talk.ms, readMs(talk.text)) },
+      ].slice(-DOCK_MAX),
+    );
+  }, []);
+  const onWorldTownChoices = useCallback((open: TownTalkChoices | null) => setTownChoices(open), []);
+
+  // Cards that close themselves go once they have been read: Ray's word, and the townsfolk's, though not the line
+  // of someone the farmer is still talking with.
+  useEffect(() => {
+    const ends = [...townTalk.map((t) => t.until), ...(rayLine ? [rayLine.nonce + readMs(rayLine.text)] : [])];
+    if (ends.length === 0) return;
+    const timer = window.setTimeout(() => {
+      const now = Date.now();
+      setTownTalk((prev) => prev.filter((t) => t.until > now || t.name === townChoices?.name));
+      setRayLine((prev) => (prev && prev.nonce + readMs(prev.text) > now ? prev : null));
+    }, Math.max(0, Math.min(...ends) - Date.now()) + 50);
+    return () => window.clearTimeout(timer);
+  }, [townTalk, rayLine, townChoices]);
+
+  const dockCards = useMemo(() => {
+    const cards: { at: number; card: DockCard }[] = [];
+    if (rayLine) {
+      cards.push({
+        at: rayLine.nonce,
+        card: {
+          key: `ray-${rayLine.nonce}`,
+          who: "ray",
+          name: "Ray",
+          line: rayLine.text,
+          gesture: rayMoodGesture(rayLine.mood, rayLine.nonce),
+          onClose: () => setRayLine(null),
+        },
+      });
+    }
+    const card = (name: string, line: string): DockCard => ({
+      key: `town-${name}`,
+      who: isSpeaker(name) ? name : undefined,
+      name: nameOfPerson(name).split(",")[0],
+      line,
+      choices: townChoices?.name === name ? townChoices.choices : undefined,
+      onClose: () => {
+        setTownTalk((prev) => prev.filter((t) => t.name !== name));
+        if (townChoices?.name === name) setTownChoices(null);
+      },
+    });
+    for (const t of townTalk) cards.push({ at: t.at, card: card(t.name, t.text) });
+    // Stopped someone who has not said anything yet: their card, with what he can say.
+    if (townChoices && !townTalk.some((t) => t.name === townChoices.name)) {
+      cards.push({ at: Number.MAX_SAFE_INTEGER, card: card(townChoices.name, "") });
+    }
+    return cards.sort((a, b) => a.at - b.at).map((c) => c.card);
+  }, [rayLine, townTalk, townChoices]);
 
   /** A finger landed on the truck: load at the Homestead, or inspect its unloading in Town Square. */
   const onWorldSupplyBusTap = useCallback((area: "homestead" | "city") => {
@@ -4339,13 +4349,6 @@ export function StackAcresFarm() {
 
 
   /** Produce in the barn, in catalogue order so the list never reshuffles. */
-  /** Everything standing ready right now. The Harvest key's whole subject. */
-  const readyUnits = useMemo(
-    // A ready hog or steer is sold at the sale barn, not brought in here.
-    () => liveUnits.filter((unit) => unit.state === "ready" && !isMarketLivestock(unit.stock)),
-    [liveUnits],
-  );
-  const carrying = readyUnits.length;
 
   /**
    * A finger landed on the Deep Woods' brush. The server decides what the
@@ -4809,6 +4812,8 @@ export function StackAcresFarm() {
               onSeedSellerTap={onWorldSeedSellerTap}
               onTownBuyerTap={onWorldTownBuyerTap}
               onMarketOwnerTap={onWorldMarketOwnerTap}
+              onTownTalk={onWorldTownTalk}
+              onTownChoices={onWorldTownChoices}
               onSupplyBusTap={onWorldSupplyBusTap}
               marketForSale={grocery !== null && !grocery.owned}
               shelvesBare={supplyBus?.bareShelves ?? false}
@@ -4884,16 +4889,6 @@ export function StackAcresFarm() {
             </p>
           )}
 
-          {rayLine && (
-            <div key={rayLine.nonce} className="sa-ray-line" role="status">
-              {/* eslint-disable-next-line @next/next/no-img-element -- a 48px pixel portrait */}
-              <img src={rayPortrait(rayLine.mood)} alt="" className="sa-ray-line-portrait" />
-              <p>
-                <span className="sa-ray-line-who">Ray</span>
-                {rayLine.text}
-              </p>
-            </div>
-          )}
           {/* The tool belt, top left. The places list is gone and so is the old
               tool dock: Shop, Town Board and Workshop are walked up
               to (Ray, the signpost, the windmill), and the ground is worked with
@@ -4977,59 +4972,33 @@ export function StackAcresFarm() {
             />
           )}
 
-          {/* NPC friendship's gift dialogue, same screen-anchored treatment
-              as the seed menu above. */}
-          {giftDialogue && (
-            <StackAcresFriendshipDialogue
-              at={giftDialogue.at}
-              npc={giftDialogue.npc}
-              npcLabel={NPC_GIFT_CATALOGUE[giftDialogue.npc].label}
-              inventory={processing.inventory}
-              friendship={friendship[giftDialogue.npc]}
-              result={giftDialogue}
-              busy={pendingByPrefix(`give-gift:${giftDialogue.npc}`) || pendingByPrefix(`greet-npc:${giftDialogue.npc}`)}
-              onGift={(item) => onGiveGift(giftDialogue.npc, item)}
-              onGreet={() => onGreetNpc(giftDialogue.npc)}
-              onClose={() => setGiftDialogue(null)}
-            />
-          )}
+          {/* Every conversation the farmer is in, as cards along the bottom: Ivy's dialogs wait for an answer, Ray's
+              word and the townsfolk's lines close themselves. A second speaker's card joins the first. */}
+          <StackAcresDialogDock cards={dockCards}>
+            {giftDialogue && (
+              <StackAcresFriendshipDialogue
+                npc={giftDialogue.npc}
+                npcLabel={NPC_GIFT_CATALOGUE[giftDialogue.npc].label}
+                inventory={processing.inventory}
+                friendship={friendship[giftDialogue.npc]}
+                result={giftDialogue}
+                busy={pendingByPrefix(`give-gift:${giftDialogue.npc}`) || pendingByPrefix(`greet-npc:${giftDialogue.npc}`)}
+                onGift={(item) => onGiveGift(giftDialogue.npc, item)}
+                onGreet={() => onGreetNpc(giftDialogue.npc)}
+                onClose={() => setGiftDialogue(null)}
+              />
+            )}
+            {story.dialogue && (
+              <StackAcresStoryDialogue
+                traveler={story.dialogue.traveler}
+                node={story.dialogue.node}
+                busy={story.busy}
+                onChoose={(choice) => void story.choose(choice)}
+                onClose={story.close}
+              />
+            )}
+          </StackAcresDialogDock>
 
-          {/* One of the eleven story travelers' dialogue, same screen-anchored
-              treatment as the gift dialogue above --
-              anchored over their head, not the finger (see the scene's own
-              `travelerHeadPoint`). */}
-          {story.dialogue && (
-            <StackAcresStoryDialogue
-              traveler={story.dialogue.traveler}
-              at={story.dialogue.at}
-              node={story.dialogue.node}
-              busy={story.busy}
-              onChoose={(choice) => void story.choose(choice)}
-              onClose={story.close}
-            />
-          )}
-
-          {/* Bring the whole farm in at once.
-              THIS IS THE ONLY CONTROL THAT CAN EARN A SYNERGY, and that is why
-              it exists as its own affordance rather than being implied by
-              tapping units one at a time: Bountiful Harvest is a property of
-              what was gathered TOGETHER, so a farm collected a tap at a time
-              earns nothing. It only appears when there is something to bring
-              in -- a permanently-visible disabled key on a canvas is chrome a
-              player learns to stop reading. */}
-          {carrying > 0 && onHomesteadMap && (
-            <button
-              type="button"
-              className="sa-harvest-all"
-              disabled={isPending("collect")}
-              onClick={onHarvestAll}
-            >
-              <StackAcresIcon name="ico-harvest" size={18} />
-              <span>
-                Bring in {carrying}
-              </span>
-            </button>
-          )}
 
         </div>
       </div>
@@ -5057,10 +5026,11 @@ export function StackAcresFarm() {
               </button>
             </header>
             <div className="sa-store-panel">
-          <p className="sa-sheet-note">
-            &ldquo;Ray sent you? Wheat is a forgiving crop: give it a bed, a drink and a little time. The rest
-            can wait.&rdquo;
-          </p>
+          <StackAcresSpeech
+            who={SEED_SELLER}
+            name={SEED_SELLER_NAME}
+            line="Ray sent you? Wheat is a forgiving crop: give it a bed, a drink and a little time. The rest can wait."
+          />
           <div className="sa-stock-cards">
             {openSeeds.map((crop) => {
               const def = STACKACRES_CATALOGUE[crop];
@@ -5709,7 +5679,6 @@ export function StackAcresFarm() {
 
       {intro === "on" && <StackAcresIntro panels={INTRO_PANELS} onDone={() => setIntro("off")} />}
       {firstDays.letterOpen && <StackAcresRayLetter onClose={() => { panelSound(); firstDays.closeLetter(); }} />}
-      {awayReport && !openingOn && <StackAcresAwayReport report={awayReport} onClose={() => setAwayReport(null)} />}
       {showGreenhouse && greenhouse && (
         <StackAcresGreenhousePanel
           units={liveUnits}

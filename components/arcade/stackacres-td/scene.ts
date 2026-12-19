@@ -179,7 +179,7 @@ import { duckStackAcresMusic, setStackAcresMusicRoomGain } from "@/lib/audio/sta
 import { StoreAnnouncer } from "@/lib/stackacres-td/store-announcements";
 import { greenhouseDoor, greenhouseFront, greenhouseSquares, type GreenhouseSite } from "@/lib/stackacres/greenhouse-site";
 import { EMPIRE_BUILDINGS, buildingTiles, doorTile, isPlaced, type PlacedEmpireBuilding, type Tile } from "@/lib/stackacres/empire-buildings";
-import type { BuildGhost, GreenhouseGhost, GroceryGhost, GroceryScene } from "../stackacres/world-contract";
+import type { BuildGhost, GreenhouseGhost, GroceryGhost, GroceryScene, TownTalk, TownTalkChoices } from "../stackacres/world-contract";
 import { WORKSITE_TUNING, bareShelves, Worksite, marketLayout, type MarketArea, type WorksiteEvent } from "@/lib/stackacres-td/worksite";
 import { STAFF_SPRITES, STORE_SHOPPERS, STORE_STAFF, staffAtPosts } from "@/lib/stackacres-td/store-cast";
 import { SEED_SELLER } from "@/lib/stackacres/seed-seller";
@@ -557,6 +557,8 @@ export interface TopdownCallbacks {
   onSeedSellerTap: () => void;
   onTownBuyerTap: (buyer: TownBuyerId) => void;
   onMarketOwnerTap: () => void;
+  onTownTalk: (talk: TownTalk) => void;
+  onTownChoices: (open: TownTalkChoices | null) => void;
   /** A finger landed on the supply bus at either the Homestead loading road or Town Square. */
   onSupplyBusTap: (area: "homestead" | "city") => void;
   onSignpostTap: () => void;
@@ -1023,7 +1025,7 @@ export class TopdownScene extends Phaser.Scene {
     this.walkers.shelvesBare = this.shelvesBare;
     this.walkers.setGreenhouse(this.greenhouse);
     this.speech = new SpeechBubbles(this.host, (p) => this.mapToCss(p));
-    this.choices = new TownChoices(this.host, (p) => this.mapToCss(p));
+    this.choices = new TownChoices((open) => this.callbacks.onTownChoices(open));
     this.landmarks = new LandmarkLabel(this.host, (p) => this.mapToCss(p), () => this.reducedMotion);
     this.busRig = new SupplyBusRig(this, (object) => this.keep(object));
     this.hand = new HandRig(this, (object) => this.keep(object));
@@ -1119,10 +1121,10 @@ export class TopdownScene extends Phaser.Scene {
       this.pending?.kind === "npc" ? this.pending.name : null,
       (name, what) => {
         if (!isEmoteTarget(name)) {
-          // Someone in town says a word as the farmer comes up, made up for the hour and their trade.
+          // Someone in town says a word as the farmer comes up, made up for the hour and their trade. It is said to
+          // him, so it shows as their card in the dialog dock rather than a bubble over their head.
           const line = this.walkers.farmerLine(name);
-          const node = this.npcSprites.get(name);
-          if (line && node) this.speech.say(name, "farmer", line, 2600, time, () => (node.sprite.visible ? { x: node.sprite.x, y: node.sprite.y } : null));
+          if (line && this.npcSprites.has(name)) this.callbacks.onTownTalk({ name, text: line, ms: 2600 + line.length * 55 });
           return;
         }
         this.people.emote(name, greeting(name, this.daylight.hour()), time, this.player);
@@ -5507,7 +5509,7 @@ export class TopdownScene extends Phaser.Scene {
     return true;
   }
 
-  /** Two things to say to someone who has stopped: small talk, or what's going on. Hung under them. */
+  /** Two things to say to someone who has stopped: small talk, or what's going on. On their card in the dialog dock. */
   private openTownChoices(name: string): void {
     const node = this.npcSprites.get(name);
     if (!node) return;
@@ -5519,7 +5521,7 @@ export class TopdownScene extends Phaser.Scene {
         this.choices.close();
         return;
       }
-      this.speech.say(name, "farmer", answer.text, 2200 + answer.text.length * 55, this.time.now, anchor);
+      this.callbacks.onTownTalk({ name, text: answer.text, ms: 2200 + answer.text.length * 55 });
       if (answer.done) this.choices.close();
     };
     this.choicesAt = this.time.now;

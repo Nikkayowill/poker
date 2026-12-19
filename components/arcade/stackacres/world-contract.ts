@@ -340,6 +340,19 @@ export interface GroceryScene {
   staff: readonly string[];
 }
 
+/** A townsperson's line to the farmer: their card in the dialog dock, for `ms`. */
+export interface TownTalk {
+  name: string;
+  text: string;
+  ms: number;
+}
+
+/** The things the farmer can say to someone he has stopped, shown on that person's card in the dock. */
+export interface TownTalkChoices {
+  name: string;
+  choices: readonly { label: string; pick: () => void }[];
+}
+
 export interface StackAcresWorldProps {
   /**
    * This map belongs to somebody else and is being looked at, not played
@@ -453,6 +466,10 @@ export interface StackAcresWorldProps {
   onTownBuyerTap: (buyer: TownBuyerId) => void;
   /** A finger landed on the Market's owner or one of his men (lib/stackacres/market-deal.ts). */
   onMarketOwnerTap: () => void;
+  /** A townsperson said something to the farmer: as he came near, or answering him. */
+  onTownTalk: (talk: TownTalk) => void;
+  /** The farmer stopped someone and can chat with them, or null once that is over. */
+  onTownChoices: (open: TownTalkChoices | null) => void;
   /** A finger landed on the supply bus at either the Homestead loading road or Town Square. */
   onSupplyBusTap: (area: "homestead" | "city") => void;
   /** A finger landed on the signpost, the Town Board's entryway now that

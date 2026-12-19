@@ -13,8 +13,7 @@ fishing line or axe swing has room. Writes:
   same order, as before (frames 0-15 are the four standing frames per facing, down/up/left/right).
 - public/stackacres-td/wardrobe/: catalogue.json, bake.json and a sheet per pickable layer, each laid out exactly
   like farmer.png so the browser bakes a look by stacking them (lib/stackacres/wardrobe/bake.ts).
-- public/stackacres-td/portraits/<ivy|pierre>-<mood>.png: head-and-shoulders close-ups from idle_down. Ray's are drawn
-  separately (art/stackacres-td/portraits/ray_moods.py) and left alone here.
+- Dialogue portraits are not made here: art/stackacres-td/portraits/portraits.py builds them from the Modern UI Portrait Generator.
 """
 import json
 import os
@@ -233,14 +232,6 @@ def town_layers(body, eyes, outfit, hair, *over):
             img(cloth), img(CG + f"Hairstyles/16x16/Hairstyle_{hair}.png")] + [img(ADDONS + f) for f in over]
 
 
-def portrait(name, sheet, at):
-    """64 x 64: the head and shoulders of the first standing frame, at four times"""
-    x, y = at
-    head = sheet.crop((x + BX, y + BY, x + BX + 16, y + BY + 16)).resize((64, 64), Image.NEAREST)
-    for mood in ("happy", "love", "neutral", "sad", "surprised", "thinking"):
-        head.save(f"{OUT}/portraits/{name}-{mood}.png", optimize=True)
-
-
 # ---- the mirror's wardrobe: every Farmer Generator part, by slot. Colours are the pack's own files.
 SKINS = {"fair": 2, "light": 3, "tan": 7, "olive": 5, "deep": 4}
 SKIN_SWATCH = {"fair": "#ffcbb0", "light": "#ffb893", "tan": "#f0ae80", "olive": "#cdb57a", "deep": "#bb845c"}
@@ -312,16 +303,12 @@ def wardrobe(keys, order, at, width, height):
 
 
 os.makedirs(f"{OUT}/characters", exist_ok=True)
-os.makedirs(f"{OUT}/portraits", exist_ok=True)
-for f in os.listdir(f"{OUT}/portraits"):
-    if not ONLY and not f.startswith("ray-"): os.remove(f"{OUT}/portraits/{f}")
 cast = {**{n: ("farm", v) for n, v in FARM_CAST.items()}, **{n: ("town", v) for n, v in TOWN_CAST.items()}}
 for name, (gen, parts) in sorted(cast.items()):
     if ONLY and name not in ONLY: continue
     tags = old_tags("ada" if name == "postman" else name)       # a new person plays the tags every townsperson does
     layers = farm_layers(*parts) if gen == "farm" else town_layers(*parts)
     keys, order, at, sheet = write_atlas(f"{OUT}/characters/{name}", layers, FARM if gen == "farm" else TOWN, tags)
-    if name in ("ivy", "pierre"): portrait(name, sheet, at[keys[1]])
     if name == "farmer":
         wardrobe(keys, order, at, sheet.width, sheet.height)
         # where the bare rod ends on each cast frame, from his feet: lib/stackacres-td/fishing-cast.ts ROD_TIP

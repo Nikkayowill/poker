@@ -343,7 +343,7 @@ class Building:
         rec["base"] += z
         self.objs.append(rec); return rec
 
-def export(b, exits, spawn, lights, zones=()):
+def export(b, exits, spawn, lights, zones=(), npcs=()):
     out = f"{OUTROOT}/{b.name}"; os.makedirs(out, exist_ok=True)
     b.canvas.resize((b.W * T * 2, b.H * T * 2), Image.NEAREST).save(f"{out}/ground-0.png", optimize=True)
     frames, uniq = {}, []
@@ -375,7 +375,7 @@ def export(b, exits, spawn, lights, zones=()):
         if rec["tag"]: p["tag"] = rec["tag"]
         props.append(p)
     blocked = [[x, y] for y in range(b.H) for x in range(b.W) if not b.walk[y, x]]
-    area = {"name": b.name, "width": b.W, "height": b.H, "tile": T, "frames": 1, "spawn": spawn, "npcs": [], "indoor": True,
+    area = {"name": b.name, "width": b.W, "height": b.H, "tile": T, "frames": 1, "spawn": spawn, "npcs": list(npcs), "indoor": True,
             "zones": list(zones), "exits": exits, "lights": lights, "emitters": [], "ambient": {"meadow": [], "pond": [], "canopies": []},
             "water": None, "props": props, "blocked": blocked}
     json.dump(area, open(f"{out}/area.json", "w"), separators=(",", ":"))
@@ -714,7 +714,78 @@ def grocery_decor(out):
     json.dump({"frames": frames, "meta": {"image": "decor.png", "size": {"w": sw, "h": sh}}}, open(os.path.join(out, "decor.json"), "w"), separators=(",", ":"))
     json.dump(pieces, open(os.path.join(out, "decor-pieces.json"), "w"), separators=(",", ":"), sort_keys=True)
 
-ROOMS = {"farmhouse": farmhouse, "barn": barn, "workshop": workshop, "lounge": lounge, "grocery": grocery}
+
+def gym():
+    """The City gym: the pack's own Gym design (6_Home_Designs/Gym_Designs), its floor and walls and equipment drawn as the pack
+    draws them, with the walking rules read off the design: its walls, the notch, and the pieces that stand on the floor.
+    The door is the passage at the bottom. The back alcove on the right is the rest corner (zone "gym-rest")."""
+    D = f"{BASE}/mint/6_Home_Designs/Gym_Designs/16x16"
+    b = Building("gym", 19, 15)
+    b.canvas.alpha_composite(img(f"{D}/Gym_layer_1.png")); b.canvas.alpha_composite(img(f"{D}/Gym_layer_2.png"))
+    b.walk[1:13, 1:18] = True
+    b.walk[13:15, 11:14] = True
+    shut = [(0, 0, 18, 1), (0, 0, 0, 13), (18, 0, 18, 13), (10, 0, 10, 4), (11, 0, 12, 3),              # the back wall, sides, the notch
+            (0, 8, 10, 9), (14, 9, 14, 11), (14, 9, 18, 10),                                              # the divider wall and the right alcove's
+            (0, 13, 10, 14), (14, 13, 18, 14),                                                            # the front wall, either side of the door
+            (1, 2, 2, 2), (1, 3, 2, 4), (6, 2, 7, 2), (8, 2, 9, 4), (11, 4, 11, 5), (10, 5, 10, 5),         # racks and the big ball
+            (1, 5, 1, 5), (6, 6, 7, 7), (9, 6, 10, 7),                                                    # the red ball, the plate stacks and the bag
+            (13, 2, 13, 2), (15, 2, 15, 2), (17, 2, 17, 2), (14, 3, 14, 5), (16, 3, 16, 5),               # hanging and standing bags
+            (12, 4, 12, 5), (15, 8, 16, 8),                                                               # the weight tree, the half ball
+            (2, 10, 2, 10), (3, 10, 4, 11), (5, 10, 6, 11), (7, 10, 8, 10), (9, 10, 10, 10),              # the lower room's bag, treadmills and bikes
+            (15, 10, 16, 11), (17, 10, 17, 11)]                                                           # the benches in the alcove
+    for x0, y0, x1, y1 in shut: b.walk[y0:y1 + 1, x0:x1 + 1] = False
+    city = json.load(open(os.path.join(REPO, "public/stackacres-td/areas/city/area.json")))
+    door = next(e for e in city["exits"] if e["to"] == "gym")
+    exits = [{"to": "city", "x": 11 * T, "y": 14 * T, "w": 3 * T, "h": T, "spawn": {"x": door["x"] + door["w"] // 2, "y": door["y"] + 30}}]
+    spawn = {"x": 12 * T + 8, "y": 12 * T + 8}
+    lights = [{"kind": "lamp", "x": x * T, "y": y * T} for x, y in [(4, 4), (14, 6), (4, 12), (16, 12), (12, 11)]]
+    zones = [{"tag": "gym-rest", "x": 15 * T, "y": 12 * T, "w": 3 * T, "h": T}]
+    return b, exits, spawn, lights, zones
+
+def postoffice():
+    """The City post office: a counter across the room with the postman behind it, post boxes and parcels along the back
+    wall, a bench and a rug on the customers' side. The counter is the Town Board's: orders and deliveries are taken there."""
+    PO = f"{ME}/22_Post_Office_Singles_16x16"
+    def po(n): return img(f"{PO}/22_Post_Office_16x16_{n}.png")
+    b = Building("postoffice", 20, 12)
+    b.room((0, 0, 19, 11), floor_tile(128, 512), wall_kit(128, 224))
+    b.door([(9, 11), (10, 11)])
+    b.build()
+    at = lambda *a, **kw: centred(b, *a, **kw)
+    wall = dict(block=False, wall=True)
+    # ---- the back wall: a window either side of the clock, the notice board, the post boxes and the parcel shelves
+    at(obj("win_a"), 4 * T, 1, **wall); at(obj("win_a"), 15 * T, 1, **wall); at(obj("clock"), 10 * T, 1, **wall)
+    at(obj("corkboard"), 7 * T, 1, **wall); at(obj("map"), 13 * T, 1, **wall)
+    for i, n in enumerate(("Blue_Mailbox_1_Front", "Red_Mailbox_1_Front", "Black_Mailbox_1_Front", "Blue_Mailbox_2_Front")):
+        at(po(n), (1.5 + i) * T + 8, 3)
+    at(obj("lockers_a"), 17 * T, 3); at(obj("lockers_b"), 18 * T + 4, 3)
+    # ---- behind the counter: the parcels waiting, a desk lamp, the postman's floor
+    at(po("Multiple_Packages_1"), 7 * T, 4); at(po("Single_Package_2"), 8.5 * T, 4); at(po("Big_Single_Package_1"), 13 * T, 4)
+    at(po("Single_Package_4"), 12 * T, 4)
+    # ---- the counter, tiles 3 to 16, with the lamp at one end and the phone at the other; the piece in front of the postman is the one to tap
+    long_, short = obj("counter_long_b"), obj("counter_long_a")
+    x = 3 * T
+    for piece, tag in ((long_, None), (long_, None), (short, "postoffice-counter"), (long_, None), (long_, None)):
+        rec = b.put(piece, x / T, 6, tag=tag); x += rec["im"].width
+    b.put(obj("desk_lamp"), 3.2, 6, block=False); b.put(obj("phone"), 15.4, 6, block=False)
+    # the counter's ends are shut by tall cabinets so nobody walks round to the postman
+    for tx in (1, 2, 17, 18):
+        b.put(obj("cabinet_small"), tx, 6)
+    # ---- customers' side
+    runner = obj("rug_redtall"); b.decal(runner, (10 * T - runner.getbbox()[2] / 2) / T, 10)
+    at(obj("bench_a"), 3.5 * T, 9); at(obj("bench_a"), 16.5 * T, 9, flip=True)
+    at(obj("plant_c"), 1.5 * T, 9); at(obj("plant_c"), 18.5 * T - 8, 9)
+    mat = obj("mat_red"); b.decal(mat, (10 * T - mat.getbbox()[2] / 2) / T, 11)
+    # the postman stands behind the middle of the counter: a sprite and a label, nothing written for him
+    npcs = [{"name": "postman", "x": 10 * T, "y": 4 * T + 10}]
+    city = json.load(open(os.path.join(REPO, "public/stackacres-td/areas/city/area.json")))
+    door = next(e for e in city["exits"] if e["to"] == "postoffice")
+    exits = [{"to": "city", "x": 9 * T, "y": 11 * T + 8, "w": 2 * T, "h": 8, "spawn": {"x": door["x"] + door["w"] // 2, "y": door["y"] + 24}}]
+    spawn = {"x": 10 * T, "y": 10 * T + 4}
+    lights = [{"kind": "lamp", "x": x * T, "y": 3 * T} for x in (5, 10, 15)] + [{"kind": "lamp", "x": 10 * T, "y": 9 * T}]
+    return b, exits, spawn, lights, (), npcs
+
+ROOMS = {"farmhouse": farmhouse, "barn": barn, "workshop": workshop, "lounge": lounge, "grocery": grocery, "gym": gym, "postoffice": postoffice}
 for name, make in ROOMS.items():
     if ONLY and name not in ONLY: continue
     made = make()

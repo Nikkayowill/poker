@@ -20,7 +20,8 @@ import { isWildMapTile } from "@/lib/stackacres/hoeable";
  */
 
 const AREA_DIR = join(process.cwd(), "public/stackacres-td/areas");
-const areaNames = [...new Set(Object.values(NPC_STATIONS).map((station) => station.area)), "homestead"];
+// The Country Road has no stations but is the way between the Homestead and the City, so people walk through it.
+const areaNames = [...new Set(Object.values(NPC_STATIONS).map((station) => station.area)), "homestead", "roadside"];
 interface AreaSpecFull extends AreaSpecForRoutines {
   props: { x: number; y: number; ax: number; ay: number; w: number; h: number; blocks?: [number, number][] }[];
 }
@@ -82,11 +83,12 @@ export function describeRoutine(name: string): void {
 
     it("can walk to every station from the Homestead", () => {
       for (const { station, area, spot } of routineSpots(routine, NPC_STATIONS)) {
-        expect(areaRoute(areas, "homestead", area), `${station} in ${area}`).not.toBeNull();
+        const route = areaRoute(areas, "homestead", area);
+        expect(route, `${station} in ${area}`).not.toBeNull();
         // The barn counter is walled off on purpose: Ray steps round behind it. Everything else is
         // walked to all the way.
         if (station === "ray-counter") continue;
-        const [entry] = area === "homestead" ? [{ x: 496, y: 344 }] : areas[area].exits.filter((exit) => exit.to === "homestead").map((exit) => ({ x: exit.x + exit.w / 2, y: exit.y + exit.h / 2 }));
+        const [entry] = area === "homestead" ? [{ x: 496, y: 344 }] : areas[area].exits.filter((exit) => exit.to === (route!.length > 1 ? route![route!.length - 2].to : "homestead")).map((exit) => ({ x: exit.x + exit.w / 2, y: exit.y + exit.h / 2 }));
         const path = findPath(areas[area].grid, entry, spot);
         expect(path.at(-1), `${station} at ${spot.x},${spot.y}`).toEqual({ x: spot.x, y: spot.y });
       }

@@ -18,6 +18,11 @@ const TAG_NAMES: Readonly<Record<string, string>> = {
   markethall: "Market Hall",
   chapel: "Chapel",
   mill: "Mill",
+  gym: "Gym",
+  postoffice: "Post Office",
+  "postoffice-counter": "Post Counter",
+  firestation: "Fire Station",
+  policestation: "Police Station",
 };
 
 /** What the people who do a job for the farm are called, where a bare first name would not say who they are. */

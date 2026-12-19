@@ -149,6 +149,7 @@ import { cropSpot, penFeedSpot, stockZone, type WorldPoint } from "@/lib/stackac
 import { isHerdStock } from "@/lib/stackacres/herd";
 import type { GuardDog } from "@/lib/stackacres/guard-dog";
 import type { MapPlaceId } from "@/lib/stackacres/map-places";
+import type { MapAreaId, MapPin } from "@/lib/stackacres/map-layout";
 import type { ZoneId } from "@/lib/stackacres/zones";
 import type { StackAcresSceneUnit, StackAcresWorldProps, TapPoint, TravelerUnlocks, UseSquare } from "../stackacres/world-contract";
 import type { EmoteKind, EmoteTarget, FarmerAction, RevealedFish } from "../stackacres/world-contract";
@@ -236,15 +237,13 @@ import { treeNodeIdForProp } from "@/lib/stackacres/tree-nodes";
  */
 
 const ASSETS = "/stackacres-td";
-/** Where the map sheet's "Crop Fields" button drops the farmer: on the south road where it
- *  leaves the yard for the wild land, which is what the Crop Fields are now. */
-const CROP_FIELDS_GATE = { x: 512, y: 520 } as const;
-
 const AREAS: TopdownArea[] = [
   "homestead", "barn", "workshop", "farmhouse",
   "empire",
   // The City, reached over the Homestead's west bridge, and the grocery on its square.
-  "city", "grocery", "lounge",
+  "city", "grocery", "lounge", "gym", "postoffice",
+  // The Country Road between the Homestead's west gate and the City.
+  "roadside",
   // The Deep Woods, through the cave in the Homestead's northeast hill.
   "thicket",
 ];
@@ -258,7 +257,8 @@ const AREAS: TopdownArea[] = [
 const LOADS_WITH: Record<TopdownArea, TopdownArea> = {
   homestead: "homestead", barn: "homestead", workshop: "homestead", farmhouse: "homestead",
   empire: "empire",
-  city: "city", grocery: "city", lounge: "city",
+  city: "city", grocery: "city", lounge: "city", gym: "city", postoffice: "city",
+  roadside: "roadside",
   thicket: "thicket",
 };
 /** Atlases an area draws from beyond its own props sheet. */
@@ -298,7 +298,10 @@ export const AREA_NAMES: Record<TopdownArea, string> = {
   empire: "The Far Field",
   grocery: "The Grocery",
   lounge: "The Lantern Lounge",
+  gym: "The Gym",
+  postoffice: "The Post Office",
   city: "Town Square",
+  roadside: "Country Road",
   thicket: "The Deep Woods",
 };
 /** What a stall says when nobody is minding it. */
@@ -372,10 +375,12 @@ const SLEEP_FADE_MS = 900;
 const SLEEP_FADE_REDUCED_MS = 150;
 const SLEEP_DARK_MS = 700;
 const CHARACTERS = ["farmer", "ray", "pierre", "ivy", "earl"];
+/** The post office's postman: a person on the map by his job, who stands behind the counter. */
+const POSTMAN = "postman";
 /** People seen only in one place's areas, whose sheets load and go with its pictures (LOADS_WITH). The grocery's
  *  staff and shoppers; the shoppers also walk the City as its townsfolk. */
 const PLACE_CHARACTERS: Partial<Record<TopdownArea, readonly string[]>> = {
-  city: [...STAFF_SPRITES, ...STORE_SHOPPERS, MARKET_OWNER.id, ...MARKET_OWNER.guards],
+  city: [...STAFF_SPRITES, ...STORE_SHOPPERS, MARKET_OWNER.id, ...MARKET_OWNER.guards, POSTMAN],
 };
 /** The Market's owner and his men stand just inside its door, the owner in front, until the store is bought. */
 const MARKET_OWNER_SPOTS: Record<string, Point> = { marlowe: { x: 232, y: 216 }, rocco: { x: 204, y: 224 }, dutch: { x: 260, y: 224 } };
@@ -3497,6 +3502,7 @@ export class TopdownScene extends Phaser.Scene {
       this.walkers.talkTo(target.name, this.pos, this.time.now);
       const node = this.npcSprites.get(target.name);
       const at = this.mapToCss(node ? { x: node.sprite.x, y: node.sprite.y - 20 } : target.anchor);
+      if (target.name === POSTMAN) return;                 // he has a name on the map and nothing to say yet
       if (target.name === "ray") cb.onRayTap(at);
       else if (target.name === SEED_SELLER) cb.onSeedSellerTap();
       else if (townBuyerOfNpc(target.name)) cb.onTownBuyerTap(townBuyerOfNpc(target.name) as TownBuyerId);
@@ -3521,6 +3527,7 @@ export class TopdownScene extends Phaser.Scene {
       case "lounge-card-table":
         return cb.onLoungeCardTableTap();
       case "signpost":
+      case "postoffice-counter":
         return cb.onSignpostTap();
       case "ray-letter":
         return cb.onRayLetterTap();
@@ -5244,33 +5251,20 @@ export class TopdownScene extends Phaser.Scene {
     if (this.booted) this.homeCamera();
   }
 
-  /** The map sheet's travel buttons: the Crop Fields and Hen Haven are ground on the Homestead itself. */
-  focusZone(zone: MapPlaceId): void {
-    if (!this.booted) return;
-    if (zone === "cropfields" || zone === "farmstead" || zone === "henhaven") {
-      const arriving = this.areaName !== "homestead";
-      const spawn =
-        zone === "cropfields" ? CROP_FIELDS_GATE : zone === "henhaven" ? { x: 600, y: 500 } : this.specs.get("homestead")!.spawn;
-      this.path = [];
-      this.pending = null;
-      this.enterArea("homestead", spawn);
-      this.callbacks.onViewMoved();
-      // Coming back from another area has to say so, or the shell keeps showing that area's controls.
-      if (arriving) this.callbacks.onPlaceEntered(AREA_NAMES.homestead);
-      return;
+  /** Where the farmer is for the map's pin: the outdoor area and the spot in it, in tiles. A room reports the
+   *  door he came in by, so a farmer in the grocery shows at its door in Town Square. */
+  mapPin(): MapPin {
+    let area: TopdownArea = this.areaName;
+    let at: Point = this.pos;
+    for (let hops = 0; this.specs.get(area)?.indoor && hops < 3; hops++) {
+      const door = this.specs.get(area)?.exits[0];
+      if (!door) break;
+      area = door.to;
+      at = door.spawn;
     }
-    if (zone === "city" || zone === "farfield") {
-      const to: TopdownArea = zone === "city" ? "city" : "empire";
-      if (this.areaName === to || this.travelling) return;
-      // Arrive where the Homestead's own bridge or gate would have put him.
-      const exit = this.specs.get("homestead")!.exits.find((e) => e.to === to);
-      if (!exit || !this.canEnter(to)) return;
-      this.path = [];
-      this.pending = null;
-      this.travelTo(to, exit.spawn);
-      return;
-    }
-    this.floatAt({ x: this.host.clientWidth / 2, y: this.host.clientHeight / 2 }, "That place isn't in this preview yet", "deny");
+    const spec = this.specs.get(area);
+    const tile = spec?.tile ?? 16;
+    return { area: area as MapAreaId, x: at.x / tile, y: at.y / tile };
   }
 
   // ------------------------------------------------------------------ dev handle (e2e specs, never production)
@@ -5341,7 +5335,9 @@ export class TopdownScene extends Phaser.Scene {
   /** Which map place the farmer is standing in, for the map sheet's "you are here". The grocery counts
    *  as the City and the Homestead's rooms as the Homestead; the Crop Fields are its own wild ground. */
   currentPlace(): MapPlaceId {
-    if (this.areaName === "city" || this.areaName === "grocery") return "city";
+    if (this.areaName === "city" || this.areaName === "grocery" || this.areaName === "lounge" || this.areaName === "gym" || this.areaName === "postoffice") return "city";
+    if (this.areaName === "roadside") return "roadside";
+    if (this.areaName === "thicket") return "thicket";
     if (this.areaName === "empire") return "farfield";
     return this.onCropField(this.pos) ? "cropfields" : "farmstead";
   }

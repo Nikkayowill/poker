@@ -47,18 +47,26 @@ const homestead = readArea("homestead");
 const city = readArea("city");
 const grocery = readArea("grocery");
 
-describe("the Homestead's west bridge", () => {
-  it("leads to the City, and the City's road leads back", () => {
-    expect(onlyExit(homestead, "city").x).toBe(0);
-    const back = onlyExit(city, "homestead");
+describe("the road from the Homestead to the City", () => {
+  const road = readArea("roadside");
+
+  it("runs Homestead, then the Country Road, then the City, and back", () => {
+    expect(onlyExit(homestead, "roadside").x).toBe(0);
+    expect(homestead.exits.some((e) => e.to === "city")).toBe(false);
+    const east = onlyExit(road, "homestead");
+    expect(east.x + east.w).toBe(road.width * road.tile);
+    expect(onlyExit(road, "city").x).toBe(0);
+    const back = onlyExit(city, "roadside");
     expect(back.x + back.w).toBe(city.width * city.tile);
+    expect(city.exits.some((e) => e.to === "homestead")).toBe(false);
   });
 
-  it("lands the farmer on open ground at both ends", () => {
-    const over = onlyExit(homestead, "city").spawn;
-    expect(isWalkable(city, over.x, over.y)).toBe(true);
-    const back = onlyExit(city, "homestead").spawn;
-    expect(isWalkable(homestead, back.x, back.y)).toBe(true);
+  it("lands the farmer on open ground at every end", () => {
+    const pairs: [AreaJson, AreaJson, string][] = [[homestead, road, "roadside"], [road, city, "city"], [city, road, "roadside"], [road, homestead, "homestead"]];
+    for (const [from, into, to] of pairs) {
+      const at = onlyExit(from, to).spawn;
+      expect(isWalkable(into, at.x, at.y), `into ${to} at ${at.x},${at.y}`).toBe(true);
+    }
   });
 });
 

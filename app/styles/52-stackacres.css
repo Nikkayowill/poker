@@ -859,7 +859,6 @@
 .sa-buy-btn:focus-visible,
 .sa-harvest-all:focus-visible,
 .sa-gel-token:focus-visible,
-.sa-map-place:focus-visible,
 .sa-cta:focus-visible,
 .sa-theme .sa-sheet-close:focus-visible {
   outline: 3px solid var(--sa-corn);
@@ -973,77 +972,93 @@
 /* ---- the hint and the toast ------------------------------------------ */
 /* ---- the world map (stackacres-map-sheet.tsx) ------------------------- */
 
-/* The eight places, laid out the way they join up. It replaced the How to
-   Play modal, so it is the one screen that has to be readable at a glance on
-   a phone held sideways: fixed-ratio cells, no scrolling inside the grid. */
-.sa-map-grid {
-  display: grid;
-  grid-template-columns: repeat(var(--sa-map-cols), 1fr);
-  grid-auto-rows: minmax(46px, auto);
-  gap: 6px;
-  margin: 2px 0 10px;
+/* The world as a picture, laid out the way the gates join up: Town Square, the Country Road, the Homestead and
+   the Far Field in a row, the Deep Woods above. Wider than a phone, so it scrolls sideways. Nothing on it is a
+   button. */
+.sa-map-world {
+  overflow: auto;
+  max-height: min(calc(100dvh - 170px), 460px);
+  margin: 2px 0 8px;
+  padding: 8px;
+  border-radius: 12px;
+  background: var(--sa-paint-fill-open);
+  box-shadow: var(--sa-paint-rim-sm);
+  -webkit-overflow-scrolling: touch;
 }
-
-.sa-map-place {
+.sa-map-canvas { position: relative; }
+.sa-map-area {
+  position: absolute;
+  margin: 0;
+  border: 2px solid var(--sa-paint-line);
+  border-radius: 6px;
+  overflow: hidden;
+  box-sizing: content-box;
+  translate: -2px -2px;
+}
+.sa-map-area img { display: block; image-rendering: auto; pointer-events: none; user-select: none; }
+.sa-map-area.is-here { border-color: var(--sa-corn-side); }
+.sa-map-area-name {
+  position: absolute;
+  left: 4px;
+  top: 4px;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: rgba(30, 24, 14, .72);
+  color: #fff;
+  font-size: 10.5px;
+  font-weight: 800;
+  line-height: 1.3;
+}
+.sa-map-label {
+  position: absolute;
+  translate: -50% -50%;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: rgba(255, 250, 235, .86);
+  color: var(--sa-ink);
+  font-size: 8.5px;
+  font-weight: 800;
+  line-height: 1.35;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.sa-map-pin {
+  position: absolute;
+  translate: -50% -50%;
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  gap: 2px;
-  padding: 6px 9px;
-  border: 2px solid var(--sa-paint-line);
-  border-radius: 12px;
-  background: var(--sa-paint-fill-ctl);
-  box-shadow: var(--sa-paint-rim-sm);
-  color: var(--sa-ink);
-  text-align: left;
-  cursor: pointer;
-  transition: transform var(--duration-base) ease, box-shadow var(--duration-base) ease;
-}
-.sa-map-place:hover { transform: translateY(-1px); }
-
-.sa-map-place-name {
-  display: flex;
   align-items: center;
-  gap: 4px;
-  font-size: 12.5px;
-  font-weight: 800;
-  line-height: 1.2;
+  pointer-events: none;
+  transition: left 480ms linear, top 480ms linear;
 }
-
-.sa-map-place-note {
+.sa-map-pin-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--sa-corn);
+  box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--sa-corn-side);
+  animation: sa-map-pin-pulse 1.6s ease-in-out infinite;
+}
+.sa-map-pin-note {
+  margin-top: 3px;
+  padding: 0 5px;
+  border-radius: 6px;
+  background: var(--sa-corn-side);
+  color: #fff;
+  font-size: 9.5px;
+  font-weight: 800;
+}
+.sa-map-hint {
+  margin: 0 0 4px;
   color: var(--sa-ink-soft);
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 650;
-  line-height: 1.25;
 }
-
-/* Shut land reads as somewhere you cannot work yet, not as a dead button:
-   tapping still walks you to its gate, which is what says how to open it. */
-.sa-map-place.is-shut {
-  background: var(--sa-paint-fill-open);
-  color: var(--sa-ink-soft);
-  filter: grayscale(1);
-  opacity: .62;
-}
-
-/* Where the farmer is standing. */
-.sa-map-place.is-here {
-  border-color: var(--sa-corn-side);
-  box-shadow: var(--sa-paint-rim-sm), 0 0 0 1px var(--sa-corn-side) inset;
-}
-
-.sa-map-here {
-  display: flex;
-  align-items: center;
-  gap: 3px;
-  color: var(--sa-corn);
-  font-size: 10.5px;
-  font-weight: 800;
-}
+@keyframes sa-map-pin-pulse { 50% { box-shadow: 0 0 0 2px #fff, 0 0 0 7px rgba(255, 255, 255, 0); } }
 
 @media (prefers-reduced-motion: reduce) {
-  .sa-map-place { transition: none; }
-  .sa-map-place:hover { transform: none; }
+  .sa-map-pin { transition: none; }
+  .sa-map-pin-dot { animation: none; }
 }
 
 /* ---- the toast ------------------------------------------------------- */

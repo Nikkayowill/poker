@@ -20,7 +20,7 @@ MI = f"{BASE}/mint/3_Animated_objects/16x16/spritesheets/animated_"
 EA = f"{BASE}/mext/Modern_Exteriors_16x16/Animated_16x16/Animated_sheets_16x16/"
 FA = f"{BASE}/mfarm/16x16/Animated_16x16/Animated_sheets_16x16/"
 ES = f"{BASE}/mext/Modern_Exteriors_16x16/Modern_Exteriors_Complete_Singles_16x16/"
-AREAS = ["homestead", "city", "empire", "thicket", "barn", "workshop", "farmhouse", "grocery", "lounge"]
+AREAS = ["homestead", "city", "empire", "roadside", "thicket", "barn", "workshop", "farmhouse", "grocery", "lounge", "gym", "postoffice"]
 
 
 def strip(path, fw, fh=None, row=0, take=None):
@@ -253,6 +253,18 @@ def empire(a):
 
 
 def thicket(a):
+    pass
+
+
+def roadside(a):
+    pass
+
+
+def gym(a):
+    pass
+
+
+def postoffice(a):
     pass
 
 

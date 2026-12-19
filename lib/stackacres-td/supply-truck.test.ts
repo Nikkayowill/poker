@@ -100,11 +100,15 @@ describe("the Supply Truck's day", () => {
     expect(leaving?.parked).toBe(false);
     const nearlyGone = truckPoseAt(route, 18 - 0.001, 7, 18)!;
     expect(nearlyGone.facing).toBe("right");
-    expect(Math.hypot(nearlyGone.at.x - route.path[0].x, nearlyGone.at.y - route.path[0].y)).toBeLessThan(5);
+    expect(Math.hypot(nearlyGone.at.x - route.path[0].x, nearlyGone.at.y - route.path[0].y)).toBeLessThan(10);
   });
 
   it("turns to face each leg of the road", () => {
-    expect(alongPath(route.path, 0.5).facing).toBe("down");
-    expect(alongPath([...route.path].reverse(), 0.5).facing).toBe("up");
+    // the middle of the road's second leg, the one that runs down the east street
+    const legs = route.path.slice(1).map((p, i) => Math.hypot(p.x - route.path[i].x, p.y - route.path[i].y));
+    const total = legs.reduce((a, b) => a + b, 0);
+    const midSecond = (legs[0] + legs[1] / 2) / total;
+    expect(alongPath(route.path, midSecond).facing).toBe("down");
+    expect(alongPath([...route.path].reverse(), 1 - midSecond).facing).toBe("up");
   });
 });

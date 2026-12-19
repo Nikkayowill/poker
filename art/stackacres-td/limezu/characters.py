@@ -25,6 +25,7 @@ import numpy as np
 from PIL import Image
 
 BASE, REPO = sys.argv[1], sys.argv[2]
+ONLY = set(sys.argv[3:])                  # build just these people, leaving every other sheet and the wardrobe alone
 FG = f"{BASE}/mfarm/Farmer_Generator_Pieces/"
 FP = FG + "Character Pieces/"
 CG = f"{BASE}/mint/2_Characters/Character_Generator/"
@@ -211,6 +212,8 @@ TOWN_CAST = {
     "tomas": (7, 3, "16_02", "07_01"), "uma": (4, 3, "07_01", "26_07"), "vince": (3, 6, "05_01", "22_02"),
     "winnie": (7, 3, "13_01", "17_05"), "wren": (3, 2, "20_03", "11_01"), "yusuf": (1, 3, "02_03", "23_07"),
     "zeke": (1, 3, "17_01", "16_04"),
+    # the post office's postman: the Exteriors add-on's postman outfit, with its cap and bag. A role, no name or lines.
+    "postman": (3, 2, "Outfit_Postman_16x16.png", "01_03", "Accessory_26_Postman_Hat_and_Bag_16x16.png"),
 }
 
 
@@ -220,9 +223,14 @@ def farm_layers(body, eyes, outfit, hair, hat):
     return [img(p) for p in parts]
 
 
-def town_layers(body, eyes, outfit, hair):
+ADDONS = f"{BASE}/mext/Modern_Exteriors_16x16/Character_Generator_Addons_16x16/"
+
+
+def town_layers(body, eyes, outfit, hair, *over):
+    """the Interiors generator's pieces; `outfit` may be an Exteriors add-on file and `over` more add-on files drawn last"""
+    cloth = ADDONS + outfit if outfit.endswith(".png") else CG + f"Outfits/16x16/Outfit_{outfit}.png"
     return [img(CG + f"Bodies/16x16/Body_{body:02d}.png"), img(CG + f"Eyes/16x16/Eyes_{eyes:02d}.png"),
-            img(CG + f"Outfits/16x16/Outfit_{outfit}.png"), img(CG + f"Hairstyles/16x16/Hairstyle_{hair}.png")]
+            img(cloth), img(CG + f"Hairstyles/16x16/Hairstyle_{hair}.png")] + [img(ADDONS + f) for f in over]
 
 
 def portrait(name, sheet, at):
@@ -306,10 +314,11 @@ def wardrobe(keys, order, at, width, height):
 os.makedirs(f"{OUT}/characters", exist_ok=True)
 os.makedirs(f"{OUT}/portraits", exist_ok=True)
 for f in os.listdir(f"{OUT}/portraits"):
-    if not f.startswith("ray-"): os.remove(f"{OUT}/portraits/{f}")
+    if not ONLY and not f.startswith("ray-"): os.remove(f"{OUT}/portraits/{f}")
 cast = {**{n: ("farm", v) for n, v in FARM_CAST.items()}, **{n: ("town", v) for n, v in TOWN_CAST.items()}}
 for name, (gen, parts) in sorted(cast.items()):
-    tags = old_tags(name)
+    if ONLY and name not in ONLY: continue
+    tags = old_tags("ada" if name == "postman" else name)       # a new person plays the tags every townsperson does
     layers = farm_layers(*parts) if gen == "farm" else town_layers(*parts)
     keys, order, at, sheet = write_atlas(f"{OUT}/characters/{name}", layers, FARM if gen == "farm" else TOWN, tags)
     if name in ("ivy", "pierre"): portrait(name, sheet, at[keys[1]])

@@ -149,7 +149,7 @@ import { cropSpot, penFeedSpot, stockZone, type WorldPoint } from "@/lib/stackac
 import { isHerdStock } from "@/lib/stackacres/herd";
 import type { GuardDog } from "@/lib/stackacres/guard-dog";
 import type { MapPlaceId } from "@/lib/stackacres/map-places";
-import type { MapAreaId, MapPin } from "@/lib/stackacres/map-layout";
+import { MAP_AREA_NAMES, type MapAreaId, type MapPin } from "@/lib/stackacres/map-layout";
 import type { ZoneId } from "@/lib/stackacres/zones";
 import type { StackAcresSceneUnit, StackAcresWorldProps, TapPoint, TravelerUnlocks, UseSquare } from "../stackacres/world-contract";
 import type { EmoteKind, EmoteTarget, FarmerAction, RevealedFish } from "../stackacres/world-contract";
@@ -240,7 +240,7 @@ const ASSETS = "/stackacres-td";
 const AREAS: TopdownArea[] = [
   "homestead", "barn", "workshop", "farmhouse",
   "empire",
-  // The City, reached over the Homestead's west bridge, and the grocery on its square.
+  // The City, reached along the Country Road from the Homestead's west gate, and the shops and rooms on its streets.
   "city", "grocery", "lounge", "gym", "postoffice",
   // The Country Road between the Homestead's west gate and the City.
   "roadside",
@@ -2788,7 +2788,7 @@ export class TopdownScene extends Phaser.Scene {
   }
 
   /** The way out the finger is on when a tree or bush drawn over it would otherwise take the tap. The forest
-   *  along the Homestead's west edge hangs its canopy across the bridge to the City. */
+   *  along the Homestead's west edge hangs its canopy across the gate to the Country Road. */
   private exitUnderTap(map: Point, tag: string): AreaExit | undefined {
     if (gatherKindOfTag(tag) === null) return undefined;
     return this.area.exits.find(
@@ -3527,6 +3527,7 @@ export class TopdownScene extends Phaser.Scene {
       case "lounge-card-table":
         return cb.onLoungeCardTableTap();
       case "signpost":
+      // The Post Office counter takes orders and deliveries, which are what the Town Board lists.
       case "postoffice-counter":
         return cb.onSignpostTap();
       case "ray-letter":
@@ -5253,7 +5254,7 @@ export class TopdownScene extends Phaser.Scene {
 
   /** Where the farmer is for the map's pin: the outdoor area and the spot in it, in tiles. A room reports the
    *  door he came in by, so a farmer in the grocery shows at its door in Town Square. */
-  mapPin(): MapPin {
+  mapPin(): MapPin | null {
     let area: TopdownArea = this.areaName;
     let at: Point = this.pos;
     for (let hops = 0; this.specs.get(area)?.indoor && hops < 3; hops++) {
@@ -5262,8 +5263,9 @@ export class TopdownScene extends Phaser.Scene {
       area = door.to;
       at = door.spawn;
     }
-    const spec = this.specs.get(area);
-    const tile = spec?.tile ?? 16;
+    // A room with no way out to an outdoor area has no place on the map.
+    if (!(area in MAP_AREA_NAMES)) return null;
+    const tile = this.specs.get(area)?.tile ?? 16;
     return { area: area as MapAreaId, x: at.x / tile, y: at.y / tile };
   }
 

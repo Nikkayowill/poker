@@ -1,4 +1,5 @@
 import type Phaser from "phaser";
+import { sortAt } from "./depth";
 
 /** A box of map px an animal keeps inside. */
 export interface Roam {
@@ -216,7 +217,7 @@ export class Livestock {
             this.setState(a, "idle", time + 800, a.dir);
           }
         }
-        a.sprite.setPosition(Math.round(a.x), Math.round(a.y)).setDepth(a.y);
+        sortAt(a.sprite.setPosition(Math.round(a.x), Math.round(a.y)), a.y);
         continue;
       }
       if (time < a.until) continue;

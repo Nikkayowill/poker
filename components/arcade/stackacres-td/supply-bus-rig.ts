@@ -56,23 +56,22 @@ export class SupplyBusRig {
     }
     if (!this.image) {
       this.image = this.keep(this.scene.add.sprite(0, 0, TEXTURE, 0));
-      this.shadow = this.keep(this.scene.add.ellipse(0, 0, 10, 10, 0x140c1c, 0.28));
+      this.shadow = this.keep(this.scene.add.ellipse(0, 0, 10, 10, 0x140c1c, 0.28).setDepth(-1));
     }
     const { at, facing, parked } = this.pose;
     const look = FACING[facing];
     const step = parked ? 0 : Math.floor(time / WHEEL_FRAME_MS) % 6;
     const foot = truckFootprint(facing);
+    if (this.image.depth !== at.y + foot.down) this.image.setDepth(at.y + foot.down);
     this.image
       .setFrame(look.frame + step)
       .setOrigin(look.ox, look.oy)
       .setPosition(Math.round(at.x), Math.round(at.y))
-      .setDepth(at.y + foot.down)
       .setVisible(true);
     this.shadow
       ?.setPosition(Math.round(at.x), Math.round(at.y + foot.down - 4))
       .setSize(foot.halfW * 2, 8)
       .setDisplaySize(foot.halfW * 2, 8)
-      .setDepth(-1)
       .setVisible(true);
     return parked !== wasParked;
   }

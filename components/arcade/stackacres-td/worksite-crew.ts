@@ -1,4 +1,5 @@
 import Phaser from "phaser";
+import { SHADOW_SMOOTHNESS, sortAt } from "./depth";
 import { CHARACTER_ORIGIN_Y } from "@/lib/stackacres-td/character-frame";
 import type { Dir } from "@/lib/stackacres-td/npc-routine";
 import type { Tile, WalkerView } from "@/lib/stackacres-td/work-board";
@@ -105,7 +106,7 @@ export class WorksiteCrew {
     const { x, y } = this.centre(walker.from);
     const sprite = this.scene.add.sprite(x, y, walker.sprite, this.standing[walker.facing]).setOrigin(0.5, CHARACTER_ORIGIN_Y).setDepth(y);
     this.scene.anims.createFromAseprite(walker.sprite, undefined, sprite);
-    const shadow = this.scene.add.ellipse(x + 1, y + 1, 13, 4, 0x140c1c, 0.28).setDepth(-1);
+    const shadow = this.scene.add.ellipse(x + 1, y + 1, 13, 4, 0x140c1c, 0.28).setDepth(-1).setSmoothness(SHADOW_SMOOTHNESS);
     node = { sprite, shadow, tween: null, at: walker.from, anim: "" };
     this.nodes.set(walker.id, node);
     return node;
@@ -182,7 +183,7 @@ export class WorksiteCrew {
   }
 
   private place(node: CrewNode, x: number, y: number): void {
-    node.sprite.setPosition(x, y).setDepth(Math.round(y));
+    sortAt(node.sprite.setPosition(x, y), Math.round(y));
     node.shadow.setPosition(Math.round(x) + 1, Math.round(y) + 1);
   }
 

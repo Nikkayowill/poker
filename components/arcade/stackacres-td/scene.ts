@@ -116,6 +116,7 @@ import {
   pourDrops,
 } from "@/lib/stackacres-td/water-pour";
 import { ChunkDrops } from "./chunk-drops";
+import { SHADOW_SMOOTHNESS } from "./depth";
 import { CHUNKS_PER_BREAK, FELL_MS, chunkRests, fallAngle, fallSide, type FallSide } from "@/lib/stackacres-td/chunks";
 import {
   PULL_CATCH_MS,
@@ -196,6 +197,7 @@ import {
 } from "@/lib/stackacres/grocery-layout";
 import { gridRouter } from "@/lib/stackacres-td/work-board";
 import type { AreaExit, AreaSpecForRoutines } from "@/lib/stackacres-td/npc-routine";
+import { CityFrameBudget, cullScenery } from "./city-view";
 import { WindSway } from "./wind-sway";
 import { LandmarkLabel } from "./landmark-label";
 import { nameOfPerson, nameOfTag } from "@/lib/stackacres-td/landmark-names";
@@ -543,6 +545,8 @@ interface AreaSpec {
 }
 
 export interface TopdownCallbacks {
+  /** Resize the backing canvas and return its follow zoom. Null restores normal sizing. */
+  onCityScale: (maxZoom: number | null) => number;
   onReady: () => void;
   onUseSquare: (square: UseSquare) => void;
   fieldToolPreview: NonNullable<StackAcresWorldProps["fieldToolPreview"]>;
@@ -927,12 +931,16 @@ export class TopdownScene extends Phaser.Scene {
    * value while a visitor's finger is down.
    */
   private readonly visitor: boolean;
+  private readonly touch: boolean;
+  private readonly cityBudget = new CityFrameBudget();
+  private readonly cityView = new Phaser.Geom.Rectangle();
 
-  constructor(callbacks: TopdownCallbacks, host: HTMLElement, options: { visitor?: boolean } = {}) {
+  constructor(callbacks: TopdownCallbacks, host: HTMLElement, options: { visitor?: boolean; touch?: boolean } = {}) {
     super("stackacres-td");
     this.callbacks = callbacks;
     this.host = host;
     this.visitor = options.visitor === true;
+    this.touch = options.touch === true;
   }
 
   preload(): void {
@@ -1075,6 +1083,10 @@ export class TopdownScene extends Phaser.Scene {
     this.updateToolTarget();
     this.checkNearWater();
     if (this.shake.ms > 0) this.shake.ms = Math.max(0, this.shake.ms - delta);
+    if (this.areaName === "city" && this.touch && this.fitZoom > 1 && !this.travelling && !this.cast
+      && !this.zoomedByPlayer && this.touches.size === 0 && this.cityBudget.shouldReduce(this.game.loop.rawDelta)) {
+      this.setZoom(this.callbacks.onCityScale(this.fitZoom - 1));
+    }
     this.easeCamera(delta);
     this.easeHeadroom(delta);
     this.placeCamera();
@@ -1084,13 +1096,14 @@ export class TopdownScene extends Phaser.Scene {
     this.warmPlaces(time);
     this.regrowNodes(time);
     if (!this.reducedMotion) for (const fall of this.falls) fall.tilePositionY -= (delta / 1000) * FALL_SPEED / fall.tileScaleY;
-    this.smoke.update(time, this.reducedMotion);
+    const cityView = this.areaName === "city" ? this.cityView : undefined;
+    this.smoke.update(time, this.reducedMotion, cityView);
     this.loops.update(time, this.daylight.hour(), this.reducedMotion);
     this.drops.update(time, delta);
-    this.daylight.update(time, this.reducedMotion);
+    this.daylight.update(time, this.reducedMotion, cityView);
     this.sunlight.update(time, this.daylight.hour(), this.reducedMotion, this.cameras.main.worldView);
     if (!this.area.indoor) this.life.update(time, this.daylight.hour(), this.reducedMotion, this.cameras.main.worldView, this.areaName === "empire" ? this.grid : undefined);
-    this.water.update(time, this.reducedMotion);
+    this.water.update(time, this.reducedMotion, cityView);
     this.livestock.update(time, delta, this.pos, this.animalOpenAt, this.reducedMotion);
     this.rain.update(time, delta, this.cameras.main.worldView, this.reducedMotion);
     this.walkers.update(
@@ -1118,6 +1131,7 @@ export class TopdownScene extends Phaser.Scene {
         const node = this.npcSprites.get(name);
         if (node) this.speech.say(name, partner, text, ms, time, () => (node.sprite.visible ? { x: node.sprite.x, y: node.sprite.y } : null));
       },
+      cityView,
     );
     this.anglers.update(time, this.walkers.anglers(), this.reducedMotion);
     this.speech.update(time);
@@ -1136,7 +1150,7 @@ export class TopdownScene extends Phaser.Scene {
     this.seeThrough.update(this.pos, delta, this.reducedMotion);
     this.worksite?.update(delta, this.reducedMotion);
     this.storeSpeaker(time);
-    if (!this.reducedMotion && this.millRunning) {
+    if (!cityView && !this.reducedMotion && this.millRunning) {
       for (const { spec, image } of this.propImages) {
         if (spec.frame === "windmillBlades") image.rotation += delta * 0.004;
       }
@@ -1380,7 +1394,8 @@ export class TopdownScene extends Phaser.Scene {
     this.pos = at;
     const x = this.snap(at.x);
     const y = this.snap(at.y);
-    this.player.setPosition(x, y).setDepth(y);
+    this.player.setPosition(x, y);
+    if (this.player.depth !== y) this.player.setDepth(y);
     this.playerShadow.setPosition(x + 1, y + 1);
   }
 
@@ -1416,6 +1431,8 @@ export class TopdownScene extends Phaser.Scene {
     const left = this.snap(at.x - viewW / 2 + kick);
     const top = this.snap(at.y - viewH / 2);
     // Phaser zooms about the camera's centre, so scroll is the view's left edge shifted by the zoomed-away margin.
+    // worldView is still the previous frame here. Cover a pan, pinch or area jump immediately.
+    if (this.areaName === "city") this.cityView.setTo(left, top, viewW, viewH);
     cam.setScroll(left + viewW / 2 - cam.width / 2, top + viewH / 2 - cam.height / 2);
   }
 
@@ -1541,6 +1558,10 @@ export class TopdownScene extends Phaser.Scene {
     this.toolTargetKind = null;
     this.marker = null;
 
+    if (this.touch && (this.areaName === "city") !== (name === "city")) {
+      this.cityBudget.reset();
+      this.fitZoom = this.callbacks.onCityScale(name === "city" ? Infinity : null);
+    }
     this.areaName = name;
     // Shut inside a building the outdoor sounds stop (and the grocery gets its own).
     setAmbienceRoom(roomOf(name));
@@ -1603,10 +1624,18 @@ export class TopdownScene extends Phaser.Scene {
           this.add.image(image.x, image.y, `props:${name}`, spec.sway.frame).setOrigin(0, 0).setScale(spec.scale).setDepth(spec.y + 0.5),
         );
         this.wind.add(canopy, spec.x, spec.y, spec.sway.amp, spec.sway.rustle);
-        this.sunlight.lightCanopy(canopy, spec.x, spec.y, spec.sway.amp, spec.sway.rustle);
+        // Interleaving hundreds of ADD copies with normal props flushes WebGL at every switch.
+        if (name !== "city" || !this.touch) {
+          this.sunlight.lightCanopy(canopy, spec.x, spec.y, spec.sway.amp, spec.sway.rustle, name === "city");
+        }
       } else if (spec.passable && !spec.flat) {
         // A bush has no separate top, so the whole sprite shivers.
         this.wind.add(image, spec.x, spec.y, 0, true);
+      }
+      if (name === "city") {
+        cullScenery(image);
+        if (canopy) cullScenery(canopy);
+        for (const strip of cut?.extras ?? []) cullScenery(strip);
       }
       if (spec.falls) {
         // The drawn waterfall stays put under its lip and splash; the sheet between them is scrolled downward.
@@ -1639,6 +1668,9 @@ export class TopdownScene extends Phaser.Scene {
     this.placeGreenhouse();
     this.drawGreenhouseGhost();
     this.trackSeeThrough();
+    // Plan town walks against the live grid once. Building it after spawning
+    // invalidates the entire crowd's freshly computed paths on the first frame.
+    if (name === "city") this.applyGates();
     // Someone who keeps a routine is placed by the clock wherever their day has taken them, so they are
     // made in every area and shown only in the one they are in (npc-walkers.ts). Everyone else stands
     // where area.json puts them.
@@ -1648,7 +1680,7 @@ export class TopdownScene extends Phaser.Scene {
       this.anims.createFromAseprite(name, undefined, sprite);
       this.bindFootsteps(sprite, stepSound, false);
       this.people.addNpc(name, sprite, driven);
-      const shadow = this.keep(this.add.ellipse(x + 1, y + 1, 13, 4, 0x140c1c, 0.28).setDepth(-1));
+      const shadow = this.keep(this.add.ellipse(x + 1, y + 1, 13, 4, 0x140c1c, 0.28).setDepth(-1).setSmoothness(SHADOW_SMOOTHNESS));
       this.npcSprites.set(name, { sprite, shadow });
     };
     for (const npc of this.area.npcs) if (!keepsRoutine(npc.name)) spawnNpc(npc.name, npc.x, npc.y, false);
@@ -1672,7 +1704,7 @@ export class TopdownScene extends Phaser.Scene {
       if (anim.key.startsWith("water_") && frame.index === POUR_FRAME_INDEX) this.pour();
     });
     this.bindFootsteps(this.player, stepSound, true);
-    this.playerShadow = this.keep(this.add.ellipse(spawn.x + 1, spawn.y + 1, 13, 4, 0x140c1c, 0.28).setDepth(-1));
+    this.playerShadow = this.keep(this.add.ellipse(spawn.x + 1, spawn.y + 1, 13, 4, 0x140c1c, 0.28).setDepth(-1).setSmoothness(SHADOW_SMOOTHNESS));
     this.setPlayerAt(spawn);
     this.resetCamera();
     this.daylight.build(this.area.width * this.area.tile, this.area.height * this.area.tile, this.area.lights, this.area.indoor, `props:${name}`);
@@ -1682,7 +1714,7 @@ export class TopdownScene extends Phaser.Scene {
     this.life.build(this.area.ambient, this.area.width * this.area.tile, this.area.height * this.area.tile);
     this.water.build(this.area.water, `water:${name}`, `ground:${name}:0`, this.reflectable());
 
-    this.applyGates();
+    if (name !== "city") this.applyGates();
     this.applyNpcs();
     this.drawSoil();
     this.drawFences();
@@ -4450,13 +4482,21 @@ export class TopdownScene extends Phaser.Scene {
 
   // ------------------------------------------------------------------ coordinates
 
+  /** The host's size in CSS px, handed in when it resizes. Every speech bubble and label asks for the scale
+   *  each frame, and reading `clientWidth` after another bubble moved forces the page to lay out again. */
+  private hostSize: { width: number; height: number } | null = null;
+
+  setHostSize(width: number, height: number): void {
+    this.hostSize = { width, height };
+  }
+
   /** Art pixels per host CSS pixel. */
   private scaleX(): number {
-    return this.cameras.main.worldView.width / Math.max(1, this.host.clientWidth);
+    return this.cameras.main.worldView.width / Math.max(1, this.hostSize?.width ?? this.host.clientWidth);
   }
 
   private scaleY(): number {
-    return this.cameras.main.worldView.height / Math.max(1, this.host.clientHeight);
+    return this.cameras.main.worldView.height / Math.max(1, this.hostSize?.height ?? this.host.clientHeight);
   }
 
   private cssToMap(x: number, y: number): Point {

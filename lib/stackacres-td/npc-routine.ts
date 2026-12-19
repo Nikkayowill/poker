@@ -80,6 +80,8 @@ export interface AreaExit {
 
 export interface AreaMap {
   grid: Grid;
+  /** Optional prepared search over this exact grid. */
+  route?: (from: Point, to: Point) => Point[];
   exits: AreaExit[];
 }
 
@@ -136,7 +138,7 @@ function legLength(points: Point[]): number {
 /** A leg from `from` to `to` over the grid. When `to` can't be reached, the walk goes as near as it can
  *  and steps the rest of the way straight (a shopkeeper slipping behind a counter). */
 function walkLeg(map: AreaMap, area: string, from: Point, to: Point): Leg {
-  const path = findPath(map.grid, from, to);
+  const path = map.route ? map.route(from, to) : findPath(map.grid, from, to);
   const last = path[path.length - 1];
   const points = [from, ...path];
   if (!last || Math.hypot(last.x - to.x, last.y - to.y) > 0.5) points.push({ x: to.x, y: to.y });

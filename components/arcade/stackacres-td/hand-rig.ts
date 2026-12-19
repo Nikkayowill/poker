@@ -1,4 +1,5 @@
 import type Phaser from "phaser";
+import { SHADOW_SMOOTHNESS, sortAt } from "./depth";
 import { CHARACTER_ORIGIN_Y } from "@/lib/stackacres-td/character-frame";
 import { advance, findPath, type Grid, type Point } from "@/lib/stackacres-td/movement";
 
@@ -62,7 +63,7 @@ export class HandRig {
     const sprite = this.keep(this.scene.add.sprite(this.at.x, this.at.y, "earl").setOrigin(0.5, CHARACTER_ORIGIN_Y).setDepth(this.at.y));
     this.scene.anims.createFromAseprite("earl", undefined, sprite);
     this.sprite = sprite;
-    this.shadow = this.keep(this.scene.add.ellipse(this.at.x + 1, this.at.y + 1, 13, 4, 0x140c1c, 0.28).setDepth(-1));
+    this.shadow = this.keep(this.scene.add.ellipse(this.at.x + 1, this.at.y + 1, 13, 4, 0x140c1c, 0.28).setDepth(-1).setSmoothness(SHADOW_SMOOTHNESS));
     this.play(this.working ? `${this.working.kind}_${this.dir}` : this.path.length > 0 ? `walk_${this.dir}` : `idle_${this.dir}`);
   }
 
@@ -157,7 +158,7 @@ export class HandRig {
 
   private place(at: Point): void {
     this.at = { ...at };
-    this.sprite?.setPosition(at.x, at.y).setDepth(at.y);
+    if (this.sprite) sortAt(this.sprite.setPosition(at.x, at.y), at.y);
     this.shadow?.setPosition(at.x + 1, at.y + 1);
   }
 

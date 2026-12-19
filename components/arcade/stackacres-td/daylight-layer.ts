@@ -1,3 +1,4 @@
+import { inView, type CityView } from "./city-view";
 import Phaser from "phaser";
 import { gameHourAt } from "@/lib/stackacres/clock";
 import { brightness, daylightAt, indoorDaylightAt, tintColor, type Daylight } from "@/lib/stackacres-td/daylight";
@@ -116,7 +117,7 @@ export class DaylightLayer {
     this.sampledAt = Number.NEGATIVE_INFINITY;
   }
 
-  update(timeMs: number, reducedMotion: boolean): void {
+  update(timeMs: number, reducedMotion: boolean, view?: CityView): void {
     if (!this.overlay) return;
     if (timeMs - this.sampledAt >= SAMPLE_MS) {
       this.sampledAt = timeMs;
@@ -125,7 +126,17 @@ export class DaylightLayer {
       else this.overlay.setFillStyle(0x1c2350, (1 - brightness(this.light)) * 0.9);
       for (const beam of this.sunbeams) beam.setAlpha((1 - this.light.lamps) * SUNBEAM_ALPHA);
     }
+    if (view && this.light.lamps === 0) {
+      // Only the transition to daylight needs to extinguish the previous frame's lamps.
+      if (this.sampledAt === timeMs) for (const glow of this.glows) glow.image.setVisible(false);
+      return;
+    }
     for (const glow of this.glows) {
+      if (view) {
+        const { image } = glow;
+        image.setVisible(inView(view, image.x, image.y, image.width, image.height));
+        if (!image.visible) continue;
+      }
       const spec = GLOW[glow.kind];
       const flicker =
         reducedMotion || spec.flicker === 0

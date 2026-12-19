@@ -12,6 +12,7 @@ import type { StackAcresSceneUnit } from "../stackacres/world-contract";
 import type { StackAcresWorldProps } from "../stackacres/world-contract";
 import { StackAcresJoystick } from "./joystick";
 import { StackAcresUseKey } from "./use-key";
+import { cityResolution } from "./city-view";
 import type { TopdownScene } from "./scene";
 
 /**
@@ -32,7 +33,7 @@ import type { TopdownScene } from "./scene";
  * draws them. Every area IS drawn now (scene.ts's own list).
  *
  * Pixel art at a whole-number zoom: the canvas is the host at full device
- * resolution, and the camera zooms by the largest whole number that still
+ * resolution (lower in town on touch screens), and the camera zooms by the largest whole number that still
  * shows 20 tiles across and 13 down. Rendering at device resolution rather
  * than one canvas pixel per art pixel is what lets the farmer and the camera
  * glide a device pixel at a time; at art resolution every step was a 4px jump
@@ -185,8 +186,14 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
       const [Phaser, { TopdownScene: SceneClass }] = await Promise.all([import("phaser"), import("./scene")]);
       if (cancelled) return;
       const p = () => propsRef.current;
+      const touch = navigator.maxTouchPoints > 0 || window.matchMedia("(pointer: coarse)").matches;
+      let cityZoomLimit: number | null = null;
       const scene = new SceneClass(
         {
+          onCityScale: (maxZoom) => {
+            cityZoomLimit = maxZoom;
+            return resize();
+          },
           onReady: () => {
             // e2e specs drive the scene through this, and ChronoDevPanel steps `game`'s clocks.
             // Set on ready, so its presence means the map is up.
@@ -243,11 +250,12 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
         // change would rebuild the scene rather than leave a live map running
         // under the wrong rules -- a farm never changes hands mid-scene, so
         // that rebuild never actually happens.
-        { visitor: visitor === true },
+        { visitor: visitor === true, touch },
       );
       const size = () => {
-        const dpr = canvasDpr();
-        const zoom = pickZoom(host.clientWidth, host.clientHeight, dpr);
+        const native = canvasDpr();
+        const full = pickZoom(host.clientWidth, host.clientHeight, native);
+        const { dpr, zoom } = cityZoomLimit === null ? { dpr: native, zoom: full } : cityResolution(native, full, cityZoomLimit);
         return {
           width: Math.max(16, Math.floor(host.clientWidth * dpr)),
           height: Math.max(16, Math.floor(host.clientHeight * dpr)),
@@ -271,6 +279,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
       game = instance;
       gameRef.current = instance;
       sceneRef.current = scene;
+      scene.setHostSize(host.clientWidth, host.clientHeight);
       scene.setZoom(first.zoom);
       const now = latest.current;
       scene.setUnits(now.sceneUnits);
@@ -301,12 +310,16 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
       scene.setClockSource(() => p().clockHour());
       scene.setDaySource(() => p().clockDay());
 
-      const fit = () => {
-        if (!instance.isBooted) return;
+      const resize = () => {
         const next = size();
         // Resized first, so the scene works out its zoom (a room's depends on the canvas) from the new size.
         if (instance.scale.width !== next.width || instance.scale.height !== next.height) instance.scale.resize(next.width, next.height);
-        scene.setZoom(next.zoom);
+        return next.zoom;
+      };
+      const fit = () => {
+        if (!instance.isBooted) return;
+        scene.setHostSize(host.clientWidth, host.clientHeight);
+        scene.setZoom(resize());
       };
       instance.events.once("ready", fit);
       observer = new ResizeObserver(fit);
@@ -399,7 +412,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
               landedHint: request.landedHint,
               fishingLevel: request.fishingLevel,
               host,
-              dpr: canvasDpr(),
+              dpr: host.clientWidth ? game.canvas.width / host.clientWidth : canvasDpr(),
             },
             {
               onLanded: () => request.onLanded?.(),

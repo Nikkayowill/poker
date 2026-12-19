@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ACRE_NOT_YOURS, ACRE_TREELINE, acreById } from "./acres";
-import { BAG_TOOLS, BELT_TOOLS, QUICK_TOOLS, WATER_TOOLS, beltAnimation, isBagTool, resolveBeltAction, type BeltContext, type BeltTarget } from "./toolbelt";
+import { BAG_TOOLS, BELT_TOOLS, QUICK_TOOLS, WATER_TOOLS, beltAnimation, fieldToolPreview, isBagTool, resolveBeltAction, type BeltContext, type BeltTarget } from "./toolbelt";
 import type { StackAcresUnitSnapshot } from "./units";
 
 const NOW = Date.parse("2026-09-17T12:00:00.000Z");
@@ -38,6 +38,36 @@ const bareBed: BeltTarget = { unit: null, tile: { tx: 4, ty: 7 }, bedded: true, 
 const bareGround: BeltTarget = { unit: null, tile: { tx: 4, ty: 7 }, bedded: false, fenced: false };
 const offField: BeltTarget = { unit: null, tile: null, bedded: false, fenced: false };
 const fencedGround: BeltTarget = { unit: null, tile: { tx: 4, ty: 7 }, bedded: false, fenced: true };
+
+describe("the one-tile preview", () => {
+  it("distinguishes open ground from paths, fences, and already worked beds", () => {
+    expect(fieldToolPreview("hoe", bareGround, ctx())).toBe("hoe");
+    for (const target of [offField, fencedGround, bareBed, { ...bareGround, pathed: true }]) {
+      expect(fieldToolPreview("hoe", target, ctx())).toBe("blocked");
+    }
+  });
+
+  it("shows where the seed in the pouch can be planted or replanted", () => {
+    expect(fieldToolPreview("seeds", bareBed, ctx())).toBe("seed");
+    expect(fieldToolPreview("seeds", { ...bareBed, unit: unit({ state: "ready" }) }, ctx())).toBe("seed");
+    expect(fieldToolPreview("seeds", bareGround, ctx())).toBe("blocked");
+    expect(fieldToolPreview("seeds", bareBed, ctx({ seedsHeld: 0 }))).toBe("blocked");
+  });
+
+  it("marks a thirsty crop when the can can water it", () => {
+    const dry = { ...bareBed, unit: unit({ state: "dry" }) };
+    expect(fieldToolPreview("can", dry, ctx())).toBe("water");
+    expect(fieldToolPreview("can", dry, ctx({ water: 0 }))).toBe("blocked");
+    expect(fieldToolPreview("can", { ...bareBed, unit: unit() }, ctx())).toBe("blocked");
+  });
+
+  it("shows a hand marker only for a ripe field crop", () => {
+    expect(fieldToolPreview("hand", { ...bareBed, unit: unit({ state: "ready" }) }, ctx())).toBe("harvest");
+    expect(fieldToolPreview("hand", { ...bareBed, unit: unit() }, ctx())).toBeNull();
+    expect(fieldToolPreview("hand", { ...offField, unit: unit({ stock: "hen", state: "ready" }) }, ctx())).toBeNull();
+    expect(fieldToolPreview("sprinkler", bareGround, ctx())).toBeNull();
+  });
+});
 
 describe("the watering can", () => {
   it("waters a dry crop", () => {

@@ -196,6 +196,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
             p().onReady();
           },
           onUseSquare: (square) => p().onUseSquare(square),
+          fieldToolPreview: (tile, unitId) => p().fieldToolPreview?.(tile, unitId) ?? null,
           onUseCharge: (square) => p().onUseCharge(square),
           onGroundTap: (zone, at, world) => p().onGroundTap(zone, at, world),
           onBarnTap: () => p().onBarnTap(),

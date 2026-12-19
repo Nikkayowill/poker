@@ -205,6 +205,7 @@ import {
   BELT_TOOL_DEFS,
   beltAnimation,
   resolveBeltAction,
+  fieldToolPreview,
   type BeltContext,
   type BeltTarget,
   type BeltTool,
@@ -3957,6 +3958,14 @@ export function StackAcresFarm() {
     return { targetFor, beltContext };
   }, [armedLift, fencedSquares, sprinklerAt, pathAt, ownedAcres, soilMapForTiles, water, feed, processing.inventory, gold, nowMs, seed, seedStock, sprinklerKind]);
 
+  // The scene reads this while walking. Index crops and capture the tool context once per farm update.
+  const previewFieldTool = useMemo(() => {
+    const { targetFor, beltContext } = beltView();
+    const byId = new Map(liveUnits.map((unit) => [unit.id, unit]));
+    return (tile: UseSquare["tile"], unitId: UseSquare["unitId"]) =>
+      fieldToolPreview(belt, targetFor(tile, unitId === null ? null : byId.get(unitId) ?? null), beltContext);
+  }, [belt, beltView, liveUnits]);
+
   /**
    * The row a better hoe, a better can (or the seed pouch) would work from the square in front of him: each
    * bed the belt would till, plant or water, in a line, up to what the best one reaches. Null when there is no
@@ -4055,8 +4064,7 @@ export function StackAcresFarm() {
       }
       if (action.kind === "nothing") {
         if (square.stroke) return;
-        if (action.why === "blocked") refusedSound();
-        world.current?.floatAt(square.at, action.reason, "deny");
+        world.current?.floatAt(square.at, action.reason, "hint");
         return;
       }
       // Act it out where he stands, before the request goes anywhere: the
@@ -4803,6 +4811,7 @@ export function StackAcresFarm() {
               fences={fences}
               sprinklers={sprinklers}
               paths={paths}
+              fieldToolPreview={farmFree && !offline && !stalking ? previewFieldTool : undefined}
               onUseCharge={onUseCharge}
               hoeChargeable={(hoeRowLength(equipment) > 1 && (belt === "hoe" || belt === "seeds")) || (canRowLength(equipment) > 1 && belt === "can")}
               workPreview={workPreview}

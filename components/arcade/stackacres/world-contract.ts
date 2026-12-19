@@ -182,7 +182,7 @@ export interface StackAcresWorldApi {
   zoomBy: (factor: number) => void;
   recenter: () => void;
   /** Where the farmer is for the map's pin. */
-  mapPin: () => MapPin;
+  mapPin: () => MapPin | null;
   /** Which map place the farmer is standing in right now. */
   currentPlace: () => MapPlaceId;
   /** The map square under the farmer's feet, in the area he is in. */

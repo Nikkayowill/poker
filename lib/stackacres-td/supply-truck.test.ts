@@ -98,9 +98,11 @@ describe("the Supply Truck's day", () => {
     expect(truckPoseAt(route, 12, 7, 18)?.parked).toBe(true);
     const leaving = truckPoseAt(route, 18 - TRUCK_DRIVE_HOURS / 2, 7, 18);
     expect(leaving?.parked).toBe(false);
+    // a thousandth of an hour from the end it is the same fraction of the road short of the start
+    const pathLength = route.path.slice(1).reduce((sum, p, i) => sum + Math.hypot(p.x - route.path[i].x, p.y - route.path[i].y), 0);
     const nearlyGone = truckPoseAt(route, 18 - 0.001, 7, 18)!;
     expect(nearlyGone.facing).toBe("right");
-    expect(Math.hypot(nearlyGone.at.x - route.path[0].x, nearlyGone.at.y - route.path[0].y)).toBeLessThan(10);
+    expect(Math.hypot(nearlyGone.at.x - route.path[0].x, nearlyGone.at.y - route.path[0].y)).toBeLessThan(pathLength * 0.005);
   });
 
   it("turns to face each leg of the road", () => {

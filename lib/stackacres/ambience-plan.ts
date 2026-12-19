@@ -276,6 +276,8 @@ const ROOMS: Readonly<Record<string, SoundRoom>> = {
   barn: "barn",
   workshop: "workshop",
   grocery: "grocery",
+  gym: "house",
+  postoffice: "house",
 };
 
 /** The room an area is: its own for a building, outdoors for anywhere else. */

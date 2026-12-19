@@ -131,11 +131,6 @@ export function expandSound() {
   window.setTimeout(() => playFarmVoice("post-hammer", 0.6), 260);
 }
 
-/** Travelling to a district via the signpost. */
-export function travelSound() {
-  playFarmVoice("travel-steps", 0.7);
-}
-
 /**
  * A refused action, usually "you cannot afford that yet". A short soft blip
  * rather than a buzzer: it is frequent and ordinary, and a harsh error tone

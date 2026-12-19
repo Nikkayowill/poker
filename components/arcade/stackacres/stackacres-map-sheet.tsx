@@ -44,8 +44,15 @@ export function StackAcresMapSheet({ readPin, onClose }: StackAcresMapSheetProps
     const box = scroller.current;
     if (!box) return;
     const extent = mapExtent();
-    const fit = Math.min((box.clientHeight - 16) / extent.h, (box.clientWidth - 16) / extent.w);
-    setScale(Math.max(MIN_SCALE, Math.min(MAX_SCALE, Math.floor(fit * 10) / 10)));
+    const refit = () => {
+      const fit = Math.min((box.clientHeight - 16) / extent.h, (box.clientWidth - 16) / extent.w);
+      setScale(Math.max(MIN_SCALE, Math.min(MAX_SCALE, Math.floor(fit * 10) / 10)));
+    };
+    refit();
+    // A phone turned sideways with the map open changes the box.
+    const watcher = new ResizeObserver(refit);
+    watcher.observe(box);
+    return () => watcher.disconnect();
   }, []);
 
   useEffect(() => {
@@ -105,7 +112,7 @@ export function StackAcresMapSheet({ readPin, onClose }: StackAcresMapSheetProps
               </figure>
             ))}
             {here && (
-              <span className="sa-map-pin" style={{ left: here.left, top: here.top }} aria-hidden="true">
+              <span key={pin?.area} className="sa-map-pin" style={{ left: here.left, top: here.top }} aria-hidden="true">
                 <span className="sa-map-pin-dot" />
                 <span className="sa-map-pin-note">You</span>
               </span>

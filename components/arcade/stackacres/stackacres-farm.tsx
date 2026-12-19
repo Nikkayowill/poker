@@ -62,7 +62,6 @@ import {
   sowSound,
   toolSound,
   townFavorSound,
-  travelSound,
   waterSound,
 } from "@/lib/audio/stackacres-sfx";
 import { HOE_STRIKE_MS } from "@/lib/stackacres-td/hoe";
@@ -194,8 +193,7 @@ import type { FarmBoardView } from "@/lib/stackacres/farm-board";
 import type { StoryIntent } from "@/lib/stackacres/story/dialogue";
 import type { QuestPlaceId } from "@/lib/stackacres/story/places";
 import { TRAVELER_CATALOGUE, type TravelerId } from "@/lib/stackacres/story/travelers";
-import { type MapPlaceId } from "@/lib/stackacres/map-places";
-import { StackAcresMapSheet, mapPlaceStates } from "./stackacres-map-sheet";
+import { StackAcresMapSheet } from "./stackacres-map-sheet";
 import { STORY_ITEM_CATALOGUE, isStoryItemId } from "@/lib/stackacres/story/items";
 import type { StackAcresWorldApi, TapPoint, TravelerUnlocks } from "./world-contract";
 import { StackAcresToolbelt } from "./stackacres-toolbelt";
@@ -1192,7 +1190,6 @@ export function StackAcresFarm() {
   /** The chapter Ray is congratulating the player on, or null. */
   const [chapterCard, setChapterCard] = useState<Chapter | null>(null);
   /** Where the farmer stood when the map was opened, for its "you are here". */
-  const [mapHere, setMapHere] = useState<MapPlaceId>("farmstead");
   const [showStore, setShowStore] = useState(false);
   const [showSeedSeller, setShowSeedSeller] = useState(false);
   /** Which of the City's buyers is open, or null. */
@@ -3090,56 +3087,13 @@ export function StackAcresFarm() {
   );
 
 
-  const travel = useCallback(
-    (zone: ZoneId) => {
-      travelSound();
-      setPlace(zone);
-      world.current?.focusZone(zone);
-      // Picking wild land off the signpost flies you there AND makes the
-      // offer. Landing at a wood with no explanation would be the one place
-      // on this screen where going somewhere tells you nothing.
-      setClearing(isSectorUnlocked(zone, sectors) ? null : zone);
-    },
-    [sectors],
-  );
-
-  /** A place picked off the map: walk there, and say what is still in the way. */
-  const travelToPlace = useCallback(
-    (id: MapPlaceId) => {
-      setShowMap(false);
-      // The Crop Fields are not a place with a gate on it any more -- they
-      // are overgrown ground the player walks straight onto and breaks
-      // himself (see stackacres-service.ts's `placeStackAcresSoilTile`), so
-      // this only aims the camera at them.
-      if (id === "cropfields" || id === "city" || id === "farfield") {
-        travelSound();
-        world.current?.focusZone(id);
-        return;
-      }
-      travel(id);
-    },
-    [travel],
-  );
-
-  /** The map button: the farmer's own place is read off the scene here, on the
-   *  press, since React has no way to observe him walking. */
+  /** The map button. The map only shows where the farmer is; the gates between places are walked through. */
   const openMap = useCallback(() => {
     mapSound();
-    setMapHere(world.current?.currentPlace() ?? "farmstead");
     setShowMap(true);
   }, []);
-
-  /** Every place, in map order: the City, the Homestead, the Far Field and the Homestead's Crop Fields.
-   *  All are always open, so this never has a locked label to show. */
-  const mapPlaces = useMemo(
-    () =>
-      mapPlaceStates(
-        mapHere,
-        () => true,
-        () => null,
-      ),
-    [mapHere],
-  );
+  /** Where the farmer is standing, read off the scene each time the map asks, since React cannot watch him walk. */
+  const readMapPin = useCallback(() => world.current?.mapPin() ?? null, []);
 
   // The view moving under whatever is pinned to it closes both screen-
   // anchored panels the same way -- neither is anchored to the world, so
@@ -3172,7 +3126,7 @@ export function StackAcresFarm() {
     setOnEmpireMap(name === "The Far Field");
     setHuntGuide(false);
     setOnGroceryMap(name === "The Grocery");
-    setInside(name === "Barn" || name === "Workshop" || name === "Your House" || name === "The Grocery" || name === "The Lantern Lounge");
+    setInside(name === "Barn" || name === "Workshop" || name === "Your House" || name === "The Grocery" || name === "The Lantern Lounge" || name === "The Gym" || name === "The Post Office");
     if (name !== "The Grocery") setDesk(null);
   }, []);
   useEffect(() => {
@@ -5727,8 +5681,7 @@ export function StackAcresFarm() {
 
       {showMap && (
         <StackAcresMapSheet
-          places={mapPlaces}
-          onTravel={travelToPlace}
+          readPin={readMapPin}
           onClose={() => { mapSound(); setShowMap(false); }}
         />
       )}

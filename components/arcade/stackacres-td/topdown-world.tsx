@@ -346,7 +346,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
       removeSoilAt: (x, y) => sceneRef.current?.removeSoilAt(x, y) ?? false,
       previewSoilAt: (world) => sceneRef.current?.previewSoilAt(world),
       tapAt: (clientX, clientY) => sceneRef.current?.tapAt(clientX, clientY),
-      focusZone: (zone) => sceneRef.current?.focusZone(zone),
+      mapPin: () => sceneRef.current?.mapPin() ?? { area: "homestead", x: 0, y: 0 },
       currentPlace: () => sceneRef.current?.currentPlace() ?? "farmstead",
       farmerTile: () => sceneRef.current?.farmerTile() ?? null,
       enterLounge: async () => {

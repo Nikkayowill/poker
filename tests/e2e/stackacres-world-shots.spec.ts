@@ -23,7 +23,7 @@ const VIEWPORTS = [
 ] as const;
 
 const HOURS = [6, 12, 18, 23];
-const AREAS = ["homestead", "city", "empire", "thicket", "barn", "workshop", "farmhouse", "grocery", "lounge"] as const;
+const AREAS = ["homestead", "city", "roadside", "empire", "thicket", "barn", "workshop", "farmhouse", "grocery", "lounge", "gym", "postoffice"] as const;
 
 interface Point {
   x: number;

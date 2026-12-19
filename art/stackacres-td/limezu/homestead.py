@@ -541,7 +541,7 @@ ws, ws_out = door("workshop", 40, 16)
 SPAWN = {"x": 472, "y": 408}
 exits = [dict(fh, to="farmhouse", spawn={"x": 160, "y": 150}), dict(bn, to="barn", spawn={"x": 208, "y": 182}), dict(ws, to="workshop", spawn={"x": 48, "y": 166}),
          {"to": "empire", "x": 1014, "y": 520, "w": 10, "h": 40, "spawn": {"x": 48, "y": 240}},
-         {"to": "city", "x": 0, "y": 584, "w": 10, "h": 40, "spawn": {"x": 1048, "y": 392}},
+         {"to": "roadside", "x": 0, "y": 584, "w": 10, "h": 40, "spawn": {"x": 536, "y": 152}},
          {"to": "thicket", "x": 968, "y": 20, "w": 40, "h": 12, "spawn": {"x": 320, "y": 430}}]
 fhr, bnr = tagged("farmhouse"), tagged("barn")
 lights = [{"kind": "window", "x": fhr["lx"] + 62, "y": fhr["ty"] + 104}, {"kind": "window", "x": fhr["lx"] + 104, "y": fhr["ty"] + 104},
@@ -565,7 +565,7 @@ def retarget(name, spawn):
         if e["to"] == "homestead": e["spawn"] = spawn
     json.dump(spec, open(path, "w"), separators=(",", ":"))
 retarget("farmhouse", fh_out); retarget("barn", bn_out); retarget("workshop", ws_out)
-retarget("city", {"x": 24, "y": 608}); retarget("empire", {"x": 1000, "y": 538}); retarget("thicket", {"x": 988, "y": 64})
+retarget("empire", {"x": 1000, "y": 538}); retarget("thicket", {"x": 988, "y": 64})
 print("exported:", len(props), "props,", len(uniq), "frames, atlas", SHEET_W, "x", SHEET_H, "| hoeable", int(hoe.sum()), "wild", int(wild.sum()), "walkable", int(walk.sum()))
 print("forage", [(p["x"], p["y"]) for p in props if p.get("tag", "").startswith("forage")])
 print("spawn", SPAWN, "walkable", bool(walk[SPAWN["y"] // T, SPAWN["x"] // T]), "| doors", fh_out, bn_out, ws_out)

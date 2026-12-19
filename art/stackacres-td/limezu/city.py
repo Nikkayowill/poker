@@ -515,7 +515,7 @@ def front(rec, dx=None):
     return x, rec["ty"] + rec["im"].height
 gx, gy = front(grocery)
 exits = [{"to": "grocery", "x": gx - 16, "y": gy, "w": 32, "h": 12, "spawn": {"x": 224, "y": 262}},
-         {"to": "homestead", "x": W * T - 10, "y": 23 * T, "w": 10, "h": 3 * T, "spawn": {"x": 24, "y": 608}}]
+         {"to": "roadside", "x": W * T - 10, "y": 23 * T, "w": 10, "h": 3 * T, "spawn": {"x": 40, "y": 152}}]
 SPAWN = {"x": W * T - 40, "y": 24 * T + 8}
 zones = []
 for name, rec in home_recs.items():

@@ -10,6 +10,7 @@ import type { StackAcresUnitSnapshot } from "@/lib/stackacres/units";
 import type { StackAcresTool } from "@/lib/stackacres/tools";
 import type { StackAcresCutter } from "@/lib/stackacres/cutters";
 import type { HiddenZoneId } from "@/lib/stackacres/secrets";
+import type { MapPin } from "@/lib/stackacres/map-layout";
 import type { MapPlaceId } from "@/lib/stackacres/map-places";
 import type { TownBuyerId } from "@/lib/stackacres/town-buyers";
 import type { QuestPlaceId } from "@/lib/stackacres/story/places";
@@ -179,8 +180,8 @@ export type EmoteKind = "heart" | "exclaim" | "question" | "note" | "sleep" | "s
 export interface StackAcresWorldApi {
   zoomBy: (factor: number) => void;
   recenter: () => void;
-  /** Travel to a district's gate (lib/stackacres/zones.ts). */
-  focusZone: (zone: MapPlaceId) => void;
+  /** Where the farmer is for the map's pin. */
+  mapPin: () => MapPin;
   /** Which map place the farmer is standing in right now. */
   currentPlace: () => MapPlaceId;
   /** The map square under the farmer's feet, in the area he is in. */

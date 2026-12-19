@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { type AmbientAnim, frameAt, inHours, spotPhase } from "@/components/arcade/stackacres-td/ambient-anim";
 
-const AREAS = ["homestead", "city", "empire", "thicket", "barn", "workshop", "farmhouse", "grocery", "lounge"];
+const AREAS = ["homestead", "city", "empire", "roadside", "thicket", "barn", "workshop", "farmhouse", "grocery", "lounge", "gym", "postoffice"];
 
 interface AnimSheet {
   frames: Record<string, { frame: { w: number; h: number } }>;

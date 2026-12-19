@@ -8,7 +8,7 @@ import { findPath, tileKey } from "./movement";
 import { areaMapOf, daySeed, planDay, poseAt, routineSpots, type AreaMap, type AreaSpecForRoutines } from "./npc-routine";
 import { NPC_ROUTINES, NPC_STATIONS, scheduleFor } from "./npc-schedules";
 
-const areaNames = [...new Set(Object.values(NPC_STATIONS).map((station) => station.area)), "homestead"];
+const areaNames = [...new Set(Object.values(NPC_STATIONS).map((station) => station.area)), "homestead", "roadside"];
 const areas: Record<string, AreaMap> = Object.fromEntries(
   areaNames.map((name) => [name, areaMapOf(JSON.parse(readFileSync(join(process.cwd(), "public/stackacres-td/areas", name, "area.json"), "utf8")) as AreaSpecForRoutines)]),
 );

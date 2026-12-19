@@ -20,9 +20,9 @@ export interface TruckRoute {
 export const TRUCK_ROUTES: Readonly<Record<"homestead" | "city", TruckRoute>> = {
   // In through the Homestead's east gate along the dirt road, parked short of the barn yard.
   homestead: { path: [{ x: 1140, y: 528 }, { x: 880, y: 528 }], stand: { x: 880, y: 506 } },
-  // In along the Homestead road, down the east street, and parked on the street below the market.
+  // In from the east gate along the civic block's road and the east street, down to the street below the market.
   city: {
-    path: [{ x: 1200, y: 396 }, { x: 872, y: 396 }, { x: 872, y: 648 }, { x: 744, y: 648 }],
+    path: [{ x: 1800, y: 396 }, { x: 872, y: 396 }, { x: 872, y: 648 }, { x: 744, y: 648 }],
     stand: { x: 744, y: 622 },
   },
 };

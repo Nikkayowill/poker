@@ -8,6 +8,7 @@ import type { GroceryItemKind, GroceryPlacement } from "@/lib/stackacres/grocery
 import type { Ref } from "react";
 import type { StackAcresUnitSnapshot } from "@/lib/stackacres/units";
 import type { StackAcresTool } from "@/lib/stackacres/tools";
+import type { FieldToolPreview } from "@/lib/stackacres/toolbelt";
 import type { StackAcresCutter } from "@/lib/stackacres/cutters";
 import type { HiddenZoneId } from "@/lib/stackacres/secrets";
 import type { MapPin } from "@/lib/stackacres/map-layout";
@@ -274,7 +275,7 @@ export interface StackAcresWorldApi {
   revealCatch: (fish: RevealedFish | null) => void;
   /** A line of text that lifts off the tap and fades -- the reward, or the
    *  reason there wasn't one. */
-  floatAt: (at: TapPoint, text: string, tone: "gain" | "deny", icon?: PainterName) => void;
+  floatAt: (at: TapPoint, text: string, tone: "gain" | "deny" | "hint", icon?: PainterName) => void;
   /** Shows or hides each traveler as their own unlock is met -- nobody
    *  stands on the farm before that. Same "push, never rebuild" contract as
    *  `setSoil`: called with the full eleven-entry record whenever the
@@ -425,6 +426,8 @@ export interface StackAcresWorldProps {
    * shell now; it replaced the drag tokens and the seed ring.
    */
   onUseSquare: (square: UseSquare) => void;
+  /** Reads the current belt and farm for a single faced square. */
+  fieldToolPreview?: (tile: UseSquare["tile"], unitId: UseSquare["unitId"]) => FieldToolPreview | null;
   /** The Use key has been held long enough to show a row (the square in front), or was let go or walked off (null). */
   onUseCharge: (square: UseSquare | null) => void;
   /** The belt holds the hoe or seeds and the farm owns a better hoe, so a held Use key charges a row. */

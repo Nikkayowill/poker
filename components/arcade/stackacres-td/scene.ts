@@ -73,7 +73,8 @@ import {
   type Rope,
 } from "@/lib/stackacres-td/fishing-line";
 import { PERFECT_CAST } from "@/lib/stackacres/fishing";
-import { SOIL_TILE, createSoilMap, soilNeighborMask, soilTileAt, soilTileKey, type SoilTile } from "@/lib/stackacres/soil";
+import { SOIL_TILE, createSoilMap, hasSoilTile, soilNeighborMask, soilTileAt, soilTileKey, type SoilTile } from "@/lib/stackacres/soil";
+import type { FieldToolPreview } from "@/lib/stackacres/toolbelt";
 import { isSoilTileEnriched } from "@/lib/stackacres/soil-enrich";
 import {
   axeSound,
@@ -150,7 +151,7 @@ import type { GuardDog } from "@/lib/stackacres/guard-dog";
 import type { MapPlaceId } from "@/lib/stackacres/map-places";
 import type { MapAreaId, MapPin } from "@/lib/stackacres/map-layout";
 import type { ZoneId } from "@/lib/stackacres/zones";
-import type { StackAcresSceneUnit, TapPoint, TravelerUnlocks, UseSquare } from "../stackacres/world-contract";
+import type { StackAcresSceneUnit, StackAcresWorldProps, TapPoint, TravelerUnlocks, UseSquare } from "../stackacres/world-contract";
 import type { EmoteKind, EmoteTarget, FarmerAction, RevealedFish } from "../stackacres/world-contract";
 import { AmbientLife, type AmbientSpec } from "./ambient-life";
 import { AmbientAnims } from "./ambient-anim";
@@ -544,6 +545,7 @@ interface AreaSpec {
 export interface TopdownCallbacks {
   onReady: () => void;
   onUseSquare: (square: UseSquare) => void;
+  fieldToolPreview: NonNullable<StackAcresWorldProps["fieldToolPreview"]>;
   /** The Use key has been held long enough to show what a better hoe will work; null once it is let go or he walks. */
   onUseCharge: (square: UseSquare | null) => void;
   onGroundTap: (zone: ZoneId, at: TapPoint, world: WorldPoint) => void;
@@ -754,6 +756,8 @@ export class TopdownScene extends Phaser.Scene {
   private preview: Phaser.GameObjects.Graphics | null = null;
   /** The squares a held Use key will work, drawn green until it is let go. */
   private workPreview: Phaser.GameObjects.Container | null = null;
+  private toolTarget: Phaser.GameObjects.Graphics | null = null;
+  private toolTargetKind: FieldToolPreview | null = null;
   /** The sprinkler on the belt, while one is: the beds it would water are shaded round the square he faces. */
   private sprinklerKind: SprinklerKind | null = null;
   private sprinklerPreview: Phaser.GameObjects.Container | null = null;
@@ -1068,6 +1072,7 @@ export class TopdownScene extends Phaser.Scene {
     if (this.charging !== null) this.updateCharge(time);
     if (this.sprinklerKind !== null) this.updateSprinklerPreview();
     if (this.useDown && this.isWalking()) this.useSquare(true);
+    this.updateToolTarget();
     this.checkNearWater();
     if (this.shake.ms > 0) this.shake.ms = Math.max(0, this.shake.ms - delta);
     this.easeCamera(delta);
@@ -1532,6 +1537,8 @@ export class TopdownScene extends Phaser.Scene {
     this.wetTiles.clear();
     this.unitNodes.clear();
     this.preview = null;
+    this.toolTarget = null;
+    this.toolTargetKind = null;
     this.marker = null;
 
     this.areaName = name;
@@ -2005,7 +2012,7 @@ export class TopdownScene extends Phaser.Scene {
   }
 
   private hasBed(tx: number, ty: number): boolean {
-    return this.soil.some((tile) => tile.tx === tx && tile.ty === ty);
+    return hasSoilTile(this.soilMap, tx, ty);
   }
 
   /**
@@ -3705,6 +3712,54 @@ export class TopdownScene extends Phaser.Scene {
     this.workPreview = group;
   }
 
+  private updateToolTarget(): void {
+    if (this.visitor || !this.bedArea() || this.travelling || this.buildMode ||
+        this.cast || this.swing || this.acting || this.workPreview?.active) {
+      this.toolTarget?.setVisible(false);
+      return;
+    }
+    const { mx, my } = facedTile(this.pos, this.facing, SOIL_TILE);
+    if (mx < 0 || my < 0 || mx >= this.grid.width || my >= this.grid.height) {
+      this.toolTarget?.setVisible(false);
+      return;
+    }
+    const front = tileCentre({ mx, my }, SOIL_TILE);
+    const tile = this.isOpenTile(mx, my) ? this.soilSquareAt(front) : null;
+    const unitId = tile ? this.unitTiles.get(soilTileKey(tile.tx, tile.ty)) ?? null : null;
+    const kind = this.callbacks.fieldToolPreview(tile, unitId);
+    if (!kind) {
+      this.toolTarget?.setVisible(false);
+      return;
+    }
+
+    const mark = this.toolTarget ??= this.keep(this.add.graphics());
+    if (this.toolTargetKind !== kind) {
+      mark.clear();
+      this.drawToolTarget(mark, kind);
+      this.toolTargetKind = kind;
+    }
+    const crop = kind === "harvest" && unitId !== null ? this.unitNodes.get(unitId)?.sprite : undefined;
+    const depth = crop ? crop.depth + 0.5 : kind === "blocked" ? front.y + SOIL_TILE : -4;
+    if (mark.depth !== depth) mark.setDepth(depth);
+    mark.setPosition(crop?.x ?? front.x, crop ? crop.y - crop.displayHeight - 3 : front.y).setVisible(true);
+  }
+
+  private drawToolTarget(mark: Phaser.GameObjects.Graphics, kind: FieldToolPreview): void {
+    if (kind === "harvest") {
+      mark.fillStyle(0xffde85, 0.9).fillRect(-0.5, -2.5, 1, 5).fillRect(-2.5, -0.5, 5, 1);
+      return;
+    }
+    if (kind === "blocked") {
+      mark.fillStyle(0xe0ba9d, 0.55).fillRect(-2, 1, 4, 1);
+      return;
+    }
+    const color = kind === "water" ? 0x9ce1ff : kind === "seed" ? 0xbbef9f : 0xffe1a3;
+    mark.fillStyle(color, 0.16).fillRect(-7, -7, 14, 14);
+    mark.lineStyle(1, color, 0.75).strokeRect(-6.5, -6.5, 13, 13);
+    if (kind === "seed") mark.fillStyle(color, 0.95).fillRect(-1, 0, 2, 2).fillRect(2, -2, 1, 1);
+    if (kind === "water") mark.fillStyle(color, 0.95).fillRect(-0.5, -3, 1, 2).fillRect(-1.5, -1, 3, 2);
+  }
+
   /** Held still long enough, show the row; moving off first makes it the plain press it always was. */
   private updateCharge(time: number): void {
     if (this.charging === null) return;
@@ -5091,8 +5146,18 @@ export class TopdownScene extends Phaser.Scene {
     this.floatAt(this.mapToCss({ x: node.sprite.x, y: node.sprite.y - node.sprite.height / 2 - 4 }), critFlashLabel(multiplier), "gain", 1300);
   }
 
-  /** Floating text over the map, as a DOM element in the host so it stays crisp at any zoom. */
-  floatAt(at: TapPoint, text: string, tone: "gain" | "deny", ms = tone === "deny" ? 1600 : 1100): void {
+  private lastHint: { area: TopdownArea; text: string; at: number; attempts: number } | null = null;
+
+  /** Routine hints appear once on the third attempt. A pause or a different refusal starts a new series. */
+  floatAt(at: TapPoint, text: string, tone: "gain" | "deny" | "hint", ms = tone === "gain" ? 1100 : 1600): void {
+    if (tone === "hint") {
+      const now = performance.now();
+      const last = this.lastHint;
+      const repeated = last?.area === this.areaName && last.text === text && now - last.at <= 3500;
+      const attempts = repeated ? last.attempts + 1 : 1;
+      this.lastHint = { area: this.areaName, text, at: now, attempts };
+      if (attempts !== 3) return;
+    }
     const el = document.createElement("div");
     el.textContent = text;
     Object.assign(el.style, {
@@ -5104,8 +5169,8 @@ export class TopdownScene extends Phaser.Scene {
       whiteSpace: "nowrap",
       font: "700 15px var(--font-sa-display, system-ui), system-ui, sans-serif",
       color: tone === "gain" ? "#dad45e" : "#deeed6",
-      background: tone === "deny" ? "rgba(20, 12, 28, 0.78)" : "transparent",
-      padding: tone === "deny" ? "3px 8px" : "0",
+      background: tone === "gain" ? "transparent" : "rgba(20, 12, 28, 0.78)",
+      padding: tone === "gain" ? "0" : "3px 8px",
       borderRadius: "6px",
       textShadow: "0 1px 0 #140c1c, 0 0 3px #140c1c",
       zIndex: "5",

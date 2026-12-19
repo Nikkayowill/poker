@@ -29,7 +29,7 @@ interface TopdownHandle {
 }
 
 // In the yard south of the house, with the farmer one square north and facing down.
-const BARE_BED = { x: 456, y: 472 };
+const BARE_BED = { x: 504, y: 488 };
 
 const ADMIN_SECRET = "playwright-admin-secret";
 /** A phone held sideways: short, wide, and the shape the farm is played in. */

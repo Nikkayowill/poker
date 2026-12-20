@@ -602,6 +602,10 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
   }, [rodHeld]);
 
   useEffect(() => {
+    sceneRef.current?.setSmartHighlight(smartLit);
+  }, [smartLit]);
+
+  useEffect(() => {
     sceneRef.current?.setMarketForSale(marketForSale);
   }, [marketForSale]);
   useEffect(() => {

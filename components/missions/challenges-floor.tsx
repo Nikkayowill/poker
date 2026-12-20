@@ -12,12 +12,12 @@ import { useMissions } from "./use-missions";
  * The challenges floor: the daily/weekly missions catalogue, on its own route.
  *
  * Eight rows of title/description/progress bar don't belong stacked above
- * the hub grid, the same reasoning arcade-floor.tsx's header gives for
+ * the hub grid, the same reasoning the rewards hub gives for
  * /games. The lobby keeps a compact "3/4 today" door (missions-panel.tsx);
  * this is what it opens.
  *
  * Fetches its own missions rather than taking them as a prop, matching
- * arcade-floor.tsx's wallet fetch: this route does not mount PokerApp, so
+ * the rewards hub's wallet fetch: this route does not mount PokerApp, so
  * there is nothing to receive them from.
  */
 export function ChallengesFloor() {

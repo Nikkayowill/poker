@@ -124,6 +124,7 @@ import {
   type NpcId,
   type StackAcresFriendshipView,
 } from "@/lib/stackacres/friendship";
+import { GIFT_GREETINGS, giftGreeting } from "@/lib/stackacres/greetings";
 import { INSTITUTION_IDS, type CommunitySupply, type InstitutionId } from "@/lib/stackacres/institutions";
 import { FRESH_REVIVAL, type RevivalStages } from "@/lib/stackacres/revival";
 import { RevivalSheet } from "./RevivalSheet";
@@ -417,22 +418,7 @@ const NOTICE_MS = 3200;
  *  request can never hold a player's taps forever -- see `flushBatch`. */
 const BATCH_FLUSH_ATTEMPTS = 3;
 
-/** Botanist Ivy's own rotating lines, same convention as Pierre's above, in
- *  her own greenhouse-sim voice. */
-const IVY_GIFT_LINES: readonly string[] = [
-  "Every plant on this farm is a little less tidy than my old lookup tables. I like it better this way.",
-  "You've got good instincts for the ground. Better than my simulation ever gave me credit for.",
-  "I keep meaning to chart everything you've grown here. One of these days.",
-  "Bring me something and I'll tell you exactly what cross I'd try with it.",
-];
-
-/** Which of the eleven story travelers also carry a greet/gift dialogue
- *  once their quest line is done -- keyed off FRIENDSHIP_NPCS, restated
- *  here as a lookup rather than iterated from it so each entry keeps its
- *  own line array's type. Module scope, not component state: the lines
- *  never change at runtime, so a fresh object every render would only
- *  cost `onWorldTravelerTap` its memoization for nothing. */
-const TRAVELER_GIFT_LINES: Partial<Record<TravelerId, readonly string[]>> = { ivy: IVY_GIFT_LINES };
+const TRAVELER_GIFT_LINES: Partial<Record<TravelerId, readonly string[]>> = { ivy: GIFT_GREETINGS.ivy };
 
 /** The processing track as this component holds it. The full machine
  *  snapshot (with the server's `canStart`), not the farmhand planner's
@@ -3414,7 +3400,7 @@ export function StackAcresFarm() {
   /** "Give a gift" on someone's card: the same picker Beara's tap opens, with no opening line of its own. */
   const onWorldGiftTo = useCallback((npc: NpcId) => {
     setTownChoices(null);
-    setGiftDialogue({ npc, phase: "greeting", line: "" });
+    setGiftDialogue({ npc, phase: "greeting", line: giftGreeting(npc, Math.random()) });
   }, []);
 
   // Cards that close themselves go once they have been read: Ray's word, and the townsfolk's, though not the line
@@ -4885,6 +4871,7 @@ export function StackAcresFarm() {
               millRunning={millMachine?.status === "working" && millMachine.readyAt !== null}
               rainy={rainy}
               rainyDays={rainyDays}
+              revival={revival}
               onSignpostTap={onWorldSignpostTap}
               rayLetter={firstDays.letterOnStep}
               onRayLetterTap={() => { panelSound(); firstDays.openLetter(); }}

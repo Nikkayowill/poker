@@ -22,6 +22,8 @@
  * Pure, tested without Phaser (npc-routine.test.ts).
  */
 
+import type { InstitutionId } from "@/lib/stackacres/institutions";
+import type { RevivalStages } from "@/lib/stackacres/revival";
 import { findPath, type Grid, type Point } from "./movement";
 
 export type Dir = "down" | "up" | "left" | "right";
@@ -63,13 +65,20 @@ export interface Routine {
   /** What they do on a rainy day instead, whatever the weekday. Like a weekly variant, it should end where
    *  `steps` ends. A routine without one keeps its usual day in the rain. */
   rainy?: RoutineStep[];
+  /** Their everyday steps once a Town Revival institution has come far enough (lib/stackacres/revival.ts). The
+   *  last one that applies wins; rain and the weekday still come first. Each should end where `steps` ends. */
+  revived?: readonly { institution: InstitutionId; atLeast: number; steps: RoutineStep[] }[];
 }
 
-/** The steps a routine follows on `day`. With no day given, the everyday steps. Rain wins over the weekday. */
-export function stepsFor(routine: Routine, day?: number, rainy = false): RoutineStep[] {
+/** The steps a routine follows on `day`. With no day given, the everyday steps. Rain wins over the weekday, and
+ *  the weekday over a Town Revival day. */
+export function stepsFor(routine: Routine, day?: number, rainy = false, revival?: RevivalStages): RoutineStep[] {
   if (day === undefined) return routine.steps;
   if (rainy && routine.rainy) return routine.rainy;
-  return routine.weekly?.[((Math.floor(day) % 7) + 7) % 7] ?? routine.steps;
+  const weekly = routine.weekly?.[((Math.floor(day) % 7) + 7) % 7];
+  if (weekly) return weekly;
+  const revived = revival ? routine.revived?.filter((variant) => revival[variant.institution] >= variant.atLeast).at(-1) : undefined;
+  return revived?.steps ?? routine.steps;
 }
 
 export interface AreaExit {
@@ -347,9 +356,9 @@ function stepPose(step: StepPlan, ms: number): Pose {
  * that day's own variation on the routine; without one it is the routine to the letter. With a `day`, a
  * routine's weekly variant for that weekday (`Routine.weekly`) stands in for its everyday steps.
  */
-export function planDay(routine: Routine, stations: Record<string, Station>, areas: Record<string, AreaMap>, msPerHour: number, seed?: number, day?: number, rainy = false): DayPlan {
+export function planDay(routine: Routine, stations: Record<string, Station>, areas: Record<string, AreaMap>, msPerHour: number, seed?: number, day?: number, rainy = false, revival?: RevivalStages): DayPlan {
   const random = seed === undefined ? null : seededRandom(seed);
-  const steps = [...stepsFor(routine, day, rainy)].sort((a, b) => a.hour - b.hour);
+  const steps = [...stepsFor(routine, day, rainy, revival)].sort((a, b) => a.hour - b.hour);
   if (steps.length === 0) throw new Error("a routine needs at least one step");
   for (const step of steps) {
     for (const name of [step.station, ...(step.or ?? [])]) {
@@ -447,7 +456,7 @@ export function stationNameOn(planFor: (day: number) => DayPlan, gameHours: numb
 export function routineSpots(routine: Routine, stations: Record<string, Station>): { station: string; area: string; spot: Spot }[] {
   const seen = new Set<string>();
   const out: { station: string; area: string; spot: Spot }[] = [];
-  for (const step of [...routine.steps, ...Object.values(routine.weekly ?? {}).flat(), ...(routine.rainy ?? [])]) {
+  for (const step of [...routine.steps, ...Object.values(routine.weekly ?? {}).flat(), ...(routine.rainy ?? []), ...(routine.revived ?? []).flatMap((variant) => variant.steps)]) {
     if (!step) continue;
     for (const name of [step.station, ...(step.or ?? [])]) {
       if (seen.has(name)) continue;

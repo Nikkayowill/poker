@@ -10,6 +10,7 @@
  * and each visit, so two people at the stalls are not on the same square.
  */
 
+import type { InstitutionId } from "@/lib/stackacres/institutions";
 import type { Temperament } from "./npc-mind";
 import type { Chore, Dir, Routine, Spot, Station } from "./npc-routine";
 
@@ -42,6 +43,12 @@ const PLACES: Record<string, Spot[]> = {
   church: [spot(92, 730, "up", "idle", 10_000), spot(76, 746, "up", "idle", 10_000), spot(92, 746, "up", "idle", 10_000), spot(68, 754, "up", "idle", 10_000), spot(84, 754, "up", "idle", 10_000), spot(100, 738, "up", "idle", 10_000), spot(76, 762, "up", "idle", 10_000)],
   yard: [spot(202, 759, "left"), spot(170, 731, "up"), spot(214, 729, "left", "idle", 12_000), spot(178, 749, "right", "idle", 12_000)],
   mill: [spot(1030, 866, "up"), spot(1044, 864, "right"), spot(1042, 864, "down", "idle", 12_000)],
+  // The Town Revival places (lib/stackacres/revival.ts): only ever in a `revived` day, so nobody goes until the
+  // place has been restored far enough.
+  gym: [spot(1160, 362, "up", "idle", 10_000), spot(1240, 360, "left", "idle", 10_000)],
+  firehall: [spot(1404, 362, "up", "idle", 10_000), spot(1500, 360, "up", "idle", 12_000), spot(1428, 360, "right", "idle", 10_000)],
+  precinct: [spot(1290, 362, "up", "idle", 10_000)],
+  shelter: [spot(72, 748, "up", "idle", 10_000), spot(132, 748, "left", "idle", 10_000), spot(40, 728, "right", "idle", 12_000)],
 };
 
 /** The doors people go in at for the night, taken from the Town Square's existing homes. */
@@ -71,12 +78,21 @@ interface Person {
   /** The last step is always "home": a day starts from where the one before it ended. */
   day: Plan[];
   temperament: Temperament;
+  /** Their day once a Town Revival institution is restored far enough; the last that applies wins. Each ends at
+   *  home like `day`. Where they go comes from Kayo's personality board (2026-12-19). */
+  revived?: readonly { institution: InstitutionId; atLeast: number; day: Plan[] }[];
 }
 
 const PEOPLE: Record<string, Person> = {
   ada: {
     speed: 40,
     day: [[6.5, "hall"], [9, "board", ["well", "cross"]], [11.5, "bench", ["well"]], [13, "stalls", ["bakery"]], [15.5, "hall", ["green"]], [18, "inn", ["bench"]], [21, "home"]],
+    revived: [
+      // The shelter is where she stays; once it is open she spends her mornings and afternoons there.
+      { institution: "shelter", atLeast: 1, day: [[6.5, "shelter"], [9, "board", ["well", "cross"]], [11.5, "bench", ["well"]], [13, "stalls", ["bakery"]], [15.5, "shelter", ["green"]], [18, "inn", ["bench"]], [21, "home"]] },
+      // And the gym, once Kito has it going.
+      { institution: "gym", atLeast: 2, day: [[6.5, "shelter"], [9, "board", ["well", "cross"]], [11.5, "gym"], [13, "stalls", ["bakery"]], [15.5, "shelter", ["green"]], [18, "inn", ["bench"]], [21, "home"]] },
+    ],
     temperament: { react: [240, 440], attention: [4000, 7000], fidget: [3000, 6500], chatty: 0.7, tempo: 1 },
   },
   bruno: {
@@ -107,6 +123,7 @@ const PEOPLE: Record<string, Person> = {
   kiko: {
     speed: 46,
     day: [[6.5, "green"], [9, "stalls", ["cross"]], [11.5, "bridge"], [14, "bakery", ["green"]], [16.5, "cross", ["bench"]], [19.5, "home"]],
+    revived: [{ institution: "gym", atLeast: 1, day: [[6.5, "gym"], [9, "stalls", ["cross"]], [11.5, "gym"], [14, "bakery", ["green"]], [16.5, "gym"], [19.5, "home"]] }],
     temperament: { react: [180, 320], attention: [2500, 4500], fidget: [1800, 4200], chatty: 0.7, tempo: 1.12 },
   },
   luis: {
@@ -132,21 +149,25 @@ const PEOPLE: Record<string, Person> = {
   rhea: {
     speed: 46,
     day: [[6.5, "bridge"], [8.5, "road", ["stalls"]], [10.5, "stalls"], [12.5, "quay", ["bench"]], [15, "green", ["cross"]], [17.5, "bakery"], [20, "home"]],
+    revived: [{ institution: "safety", atLeast: 1, day: [[6.5, "bridge"], [8.5, "precinct"], [10.5, "stalls"], [12.5, "quay", ["bench"]], [15, "precinct", ["cross"]], [17.5, "bakery"], [20, "home"]] }],
     temperament: { react: [180, 340], attention: [2500, 5000], fidget: [2200, 5000], chatty: 0.6, tempo: 1.1 },
   },
   uma: {
     speed: 38,
     day: [[7, "yard"], [9.5, "beds", ["allotments"]], [12, "church", ["bench"]], [14.5, "well", ["cross"]], [17, "yard"], [19.5, "home"]],
+    revived: [{ institution: "shelter", atLeast: 2, day: [[7, "yard"], [9.5, "beds", ["allotments"]], [11.5, "shelter"], [14.5, "well", ["cross"]], [17, "shelter"], [19.5, "home"]] }],
     temperament: { react: [320, 600], attention: [4500, 8000], fidget: [4000, 8000], chatty: 0.55, tempo: 0.9 },
   },
   vince: {
     speed: 38,
     day: [[6.5, "road", ["bench"]], [10, "inn", ["board"]], [12.5, "grocery"], [15, "bench", ["quay"]], [18, "inn"], [22.5, "home"]],
+    revived: [{ institution: "safety", atLeast: 1, day: [[6.5, "firehall"], [10, "inn", ["board"]], [12.5, "grocery"], [15, "firehall", ["quay"]], [18, "inn"], [22.5, "home"]] }],
     temperament: { react: [340, 640], attention: [3000, 5500], fidget: [4500, 9000], chatty: 0.4, tempo: 0.88 },
   },
   yusuf: {
     speed: 42,
     day: [[7, "stalls"], [10.5, "bridge", ["quay"]], [12.5, "table", ["bakery"]], [15, "stalls", ["cross"]], [17.5, "bench", ["well"]], [20, "home"]],
+    revived: [{ institution: "safety", atLeast: 2, day: [[7, "firehall"], [10.5, "bridge", ["quay"]], [12.5, "table", ["bakery"]], [15, "stalls", ["cross"]], [17.5, "firehall", ["bench"]], [20, "home"]] }],
     temperament: { react: [220, 400], attention: [4000, 7500], fidget: [2800, 6000], chatty: 0.7, tempo: 1.04 },
   },
 };
@@ -179,13 +200,20 @@ function build(): { stations: Record<string, Station>; routines: Record<string, 
       stations[key] = slice(place, (who * 3 + visit * 2) % PLACES[place].length);
       return key;
     };
-    routines[name] = {
-      speed,
-      steps: day.map(([hour, place, or]) => {
+    const stepsOf = (plans: Plan[]) =>
+      plans.map(([hour, place, or]) => {
         const station = stationAt(place);
         return or ? { hour, station, or: or.map(stationAt) } : { hour, station };
-      }),
-    };
+      });
+    routines[name] = { speed, steps: stepsOf(day) };
+    const revived = PEOPLE[name].revived;
+    if (revived) {
+      routines[name].revived = revived.map((variant) => {
+        // Station names count visits within one day, so each variant starts counting afresh.
+        visits.clear();
+        return { institution: variant.institution, atLeast: variant.atLeast, steps: stepsOf(variant.day) };
+      });
+    }
     temperaments[name] = temperament;
   });
   return { stations, routines, temperaments };

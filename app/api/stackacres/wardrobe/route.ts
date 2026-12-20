@@ -7,15 +7,18 @@ import { enforceRateLimit } from "@/lib/server/rate-limit";
 import { readSessionToken, withRequestSessionCookie } from "@/lib/server/session";
 import { stackacresLocked, tokenHasStackAcresAccess } from "@/lib/server/stackacres-access";
 import { readFarmerWardrobe, writeFarmerWardrobe } from "@/lib/server/wardrobe-store";
+import { readStackAcresRevival } from "@/lib/server/stackacres-revival-store";
 import { WARDROBE_CATALOGUE } from "@/lib/stackacres/wardrobe/catalogue";
+import { earnedCosmetics } from "@/lib/stackacres/wardrobe/earned";
 import { normalizeLook, readWardrobe, wardrobeCosmeticId, wardrobeItem } from "@/lib/stackacres/wardrobe/look";
 import { OUTFIT_SLOTS, type FarmerWardrobeState } from "@/lib/stackacres/wardrobe/types";
 
 export const runtime = "nodejs";
 
-/** Paid wardrobe items this player owns, as player_cosmetics ids. */
+/** Wardrobe items this player owns, as player_cosmetics ids: what they bought, plus what Town Revival earned them. */
 async function ownedWardrobe(profileId: string): Promise<Set<string>> {
-  return new Set((await listOwnedCosmetics(profileId)).filter((id) => id.startsWith("farmer:")));
+  const [bought, stages] = await Promise.all([listOwnedCosmetics(profileId), readStackAcresRevival(profileId)]);
+  return new Set([...bought.filter((id) => id.startsWith("farmer:")), ...earnedCosmetics(stages)]);
 }
 
 async function wardrobeView(profileId: string) {

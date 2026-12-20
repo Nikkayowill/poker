@@ -256,8 +256,10 @@ def wardrobe(keys, order, at, width, height):
         for k in order: sheet.alpha_composite(cell([img(path)], k, with_tool=False), at[k])
         return sheet
 
-    def add(slot, item, label, colour_ids, path_of, price=None):
-        items.append({"id": item, "slot": slot, "label": label, "bodies": ["male", "female"], "colours": colour_ids, "price": price})
+    def add(slot, item, label, colour_ids, path_of, price=None, earned=False):
+        entry = {"id": item, "slot": slot, "label": label, "bodies": ["male", "female"], "colours": colour_ids, "price": price}
+        if earned: entry["earned"] = True                 # never sold: only Town Revival gives it (lib/stackacres/wardrobe/earned.ts)
+        items.append(entry)
         for cid in colour_ids:
             name = f"layers/{item}-{cid}.png"
             layer_sheet(path_of(cid)).save(f"{wdir}/{name}", optimize=True)
@@ -289,6 +291,8 @@ def wardrobe(keys, order, at, width, height):
         avail = [c for c in CLOTH_SWATCH if f"Accessory_{style}_{c}.png" in hat_files]
         add("hat", f"hat-{style.lower().replace('_', '-')}", label, ["cloth-" + c.lower().replace("_", "-") for c in avail],
             lambda cid, style=style: FP + f"Accessories/16x16/Accessory_{style}_{next(c for c in CLOTH_SWATCH if 'cloth-' + c.lower().replace('_', '-') == cid)}.png", price)
+    # The pack's one piece the farmer could not wear yet: Fire & Police hand it out once their station is restored.
+    add("hat", "hat-gas-mask", "Gas mask", ["cloth-black"], lambda cid: FP + "Accessories/16x16/Accessory_Gas_Mask.png", None, earned=True)
     tools = Image.new("RGBA", (width, height))
     for k in order: tools.alpha_composite(cell([], k), at[k])
     tools.save(f"{wdir}/layers/tools.png", optimize=True)

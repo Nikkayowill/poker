@@ -31,8 +31,10 @@ export function itemsFor(catalogue: WardrobeCatalogue, slot: WardrobeSlot, body:
   return catalogue.items.filter((item) => item.slot === slot && item.bodies.includes(body));
 }
 
-/** Whether the player may wear it: free, or bought. */
+/** Whether the player may wear it: free, bought, or earned through Town Revival (./earned.ts). An earned-only
+ *  piece has no price and is wearable only once earned. */
 export function isWearable(item: WardrobeItem, owned: ReadonlySet<string>): boolean {
+  if (item.earned) return owned.has(wardrobeCosmeticId(item.id));
   return item.price === null || owned.has(wardrobeCosmeticId(item.id));
 }
 

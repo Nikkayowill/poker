@@ -58,6 +58,8 @@ export interface WardrobeItem {
   readonly colours: readonly string[];
   /** Null: free to everyone. A number: Gold to buy it once, after which it is owned. */
   readonly price: number | null;
+  /** Never sold: only Town Revival gives it (./earned.ts). Its price is null but it is not free. */
+  readonly earned?: boolean;
 }
 
 /** The generated catalogue (public/stackacres-td/wardrobe/catalogue.json), as the app reads it. */

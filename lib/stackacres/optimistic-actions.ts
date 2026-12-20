@@ -57,6 +57,8 @@
 
 import { AXE_SWING_ENERGY, STARTING_AXE_LEVEL, type AxeLevel } from "./axe";
 import { drainedEnergy } from "./fitness";
+import type { MachineRawItem } from "./machine-items";
+import { landTreeThickness } from "./land-tree-thickness";
 import { levelForXp, type SkillXp } from "./skills";
 import type { PlayerProfile } from "@/lib/profile/types";
 import {
@@ -123,6 +125,7 @@ import {
   landObstacle,
   landObstacleStateOf,
   swingAtLandObstacle,
+  LAND_OBSTACLE_DEFS,
   withLandObstacleState,
   isClearableSector,
   type ClearingGround,
@@ -991,7 +994,7 @@ export function predictStackAcresAction(
       if (!obstacle) return null;
       const now = new Date(ctx.nowMs);
       const damage = landSwingDamage(obstacle.kind, ctx.axe ?? STARTING_AXE_LEVEL);
-      const swing = swingAtLandObstacle(obstacle.kind, landObstacleStateOf(ctx.landObstacles, obstacle), now, damage);
+      const swing = swingAtLandObstacle(obstacle.kind, landObstacleStateOf(ctx.landObstacles, obstacle), now, damage, landTreeThickness(obstacle));
       if (!swing) return null;
       // Energy first, same order the server keeps -- a swing nobody has the
       // energy for never happened, so nothing else here is guessed either.
@@ -1088,6 +1091,25 @@ export type OptimisticOutcome = "reconcile" | "restore-refusal" | "restore-and-r
  *                     committed, so put the snapshot back to stop showing a
  *                     guess and re-read the farm from the server.
  */
+/**
+ * What a swing at land being cleared will do, for the text that floats off it the moment the finger lands: what it
+ * pays and how many swings the thing has left. The same math `predictStackAcresAction` uses, so the number shown is the
+ * number the server is expected to pay. Null when the swing wouldn't land.
+ */
+export function predictLandSwing(
+  body: Action,
+  ctx: FarmPredictContext,
+): { item: MachineRawItem | null; quantity: number; swingsLeft: number; left: number; total: number; cleared: boolean } | null {
+  if (body.action !== "work-land") return null;
+  const obstacle = landObstacle(body.obstacleId);
+  if (!obstacle) return null;
+  const damage = landSwingDamage(obstacle.kind, ctx.axe ?? STARTING_AXE_LEVEL);
+  const swing = swingAtLandObstacle(obstacle.kind, landObstacleStateOf(ctx.landObstacles, obstacle), new Date(ctx.nowMs), damage, landTreeThickness(obstacle));
+  if (!swing) return null;
+  const left = swing.nextState.hitsRemaining;
+  return { item: swing.item, quantity: swing.quantity, swingsLeft: Math.ceil(left / damage), left, total: LAND_OBSTACLE_DEFS[obstacle.kind].hits, cleared: swing.cleared };
+}
+
 export function resolveOptimisticOutcome(input: {
   ok: boolean;
   hasJsonBody: boolean;

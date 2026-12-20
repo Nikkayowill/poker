@@ -575,6 +575,7 @@ import {
 } from "@/lib/stackacres/hunting-tags";
 import type { HuntStarted, HuntView, ShotOutcome } from "@/lib/stackacres/hunt-types";
 import { readStackAcresHunt, writeStackAcresHunt, type StoredHunt } from "./stackacres-hunt-store";
+import { landTreeThickness } from "@/lib/stackacres/land-tree-thickness";
 import { WOOD_NODE_IDS, isWoodNodeId, treeThickness, type WoodNodeId } from "@/lib/stackacres/tree-nodes";
 import {
   CLEARING_GROUNDS,
@@ -5744,7 +5745,7 @@ export async function workStackAcresLand(
     getOrCreateStackAcresLandObstacle(profile.id, obstacle.id),
     readStackAcresAxeLevel(profile.id),
   ]);
-  const swing = swingAtLandObstacle(obstacle.kind, current, now, landSwingDamage(obstacle.kind, axe));
+  const swing = swingAtLandObstacle(obstacle.kind, current, now, landSwingDamage(obstacle.kind, axe), landTreeThickness(obstacle));
   const written = swing ? await writeStackAcresLandObstacle(current, swing.nextState) : null;
   if (!swing || !written) {
     // Already down, or another tap got there first. Nothing happened, so the

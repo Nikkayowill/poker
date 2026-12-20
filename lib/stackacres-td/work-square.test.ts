@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { besideSquare, facedTile, tileCentre, workSpot, type Facing } from "./work-square";
+import { besideSquare, facedTile, strokeWorks, tileCentre, workSpot, type Facing } from "./work-square";
 
 const T = 16;
 const everywhereOpen = () => true;
@@ -68,5 +68,33 @@ describe("besideSquare", () => {
     expect(besideSquare({ mx: 5, my: 5 }, { mx: 5, my: 6 })).toBe(true);
     expect(besideSquare({ mx: 5, my: 5 }, { mx: 6, my: 6 })).toBe(false);
     expect(besideSquare({ mx: 5, my: 5 }, { mx: 5, my: 5 })).toBe(false);
+  });
+});
+
+describe("strokeWorks", () => {
+  it("always lets a plain press through", () => {
+    expect(strokeWorks(false, null, new Set())).toBe(true);
+    expect(strokeWorks(false, "3,4", new Set(["3,4"]))).toBe(true);
+  });
+
+  it("works each square once per hold", () => {
+    const worked = new Set<string>();
+    expect(strokeWorks(true, "3,4", worked)).toBe(true);
+    worked.add("3,4");
+    expect(strokeWorks(true, "3,4", worked)).toBe(false);
+  });
+
+  it("does not water a bed it just planted when he turns back to it", () => {
+    const worked = new Set<string>();
+    for (const key of ["3,4", "3,5"]) {
+      expect(strokeWorks(true, key, worked)).toBe(true);
+      worked.add(key);
+    }
+    // Back to the first bed: a single remembered square would have forgotten it.
+    expect(strokeWorks(true, "3,4", worked)).toBe(false);
+  });
+
+  it("skips squares that are not ground for a bed", () => {
+    expect(strokeWorks(true, null, new Set())).toBe(false);
   });
 });

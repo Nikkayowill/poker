@@ -1,6 +1,6 @@
 import { expect, test, type BrowserContext, type Page } from "./fixtures";
 
-/** Tapping a townsperson who doesn't trade puts their card in the dialog dock with two choices, and each one gets an answer. */
+/** Tapping a townsperson who doesn't trade puts their card in the dialog dock with Chat as the only choice. Walking up to them shows a greeting over their head and opens nothing. */
 
 interface TopdownHandle {
   scene: {
@@ -50,7 +50,33 @@ async function inTown(page: Page, hour: number) {
   await page.waitForTimeout(500);
 }
 
-test("a townsperson offers Chat and What's new, and answers each", async ({ context, page }) => {
+test("walking up to a townsperson does not open their dialogue", async ({ context, page }) => {
+  // With reduced motion the greeting fires as soon as he is within reach, so this does not depend on how the townsperson wanders.
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await openFarm(context, page);
+  await inTown(page, 11);
+
+  const where = await page.evaluate(() => {
+    const node = (window as unknown as Handle).__stackacres.scene.npcSprites.get("mabel");
+    return node ? { x: node.sprite.x, y: node.sprite.y } : null;
+  });
+  expect(where).not.toBeNull();
+  await place(page, "city", { x: where!.x - 14, y: where!.y + 8 });
+  // A greeting line used to show its card for a few seconds, so watch the whole stretch rather than look once at the end.
+  const seen = await page.evaluate(() => new Promise<number>((resolve) => {
+    let most = 0;
+    const timer = window.setInterval(() => {
+      most = Math.max(most, document.querySelectorAll("[data-dock-card]").length);
+    }, 50);
+    window.setTimeout(() => {
+      window.clearInterval(timer);
+      resolve(most);
+    }, 4_000);
+  }));
+  expect(seen).toBe(0);
+});
+
+test("tapping a townsperson offers only Chat, and it answers", async ({ context, page }) => {
   await openFarm(context, page);
   await inTown(page, 11);
 
@@ -66,12 +92,9 @@ test("a townsperson offers Chat and What's new, and answers each", async ({ cont
   const card = page.locator('[data-dock-card="town-mabel"]');
   await expect(card).toBeVisible({ timeout: 10_000 });
   const choices = card.locator(".sa-dock-choice");
-  await expect(choices).toHaveText(["Chat", "What's new?"]);
+  await expect(choices).toHaveText(["Chat"]);
   const said = card.locator(".sa-speech-line .sr-only");
 
   await choices.filter({ hasText: "Chat" }).click();
   await expect(said).not.toHaveText("");
-  const chat = await said.textContent();
-  await choices.filter({ hasText: "What's new?" }).click();
-  await expect(said).not.toHaveText(chat ?? "");
 });

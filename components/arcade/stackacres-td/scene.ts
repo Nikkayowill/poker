@@ -131,7 +131,7 @@ import {
   PULL_SETTLE_MS,
   pullHopPoint,
 } from "@/lib/stackacres-td/pull";
-import { besideSquare, facedTile, tileCentre, workSpot, type MapTile } from "@/lib/stackacres-td/work-square";
+import { besideSquare, facedTile, strokeWorks, tileCentre, workSpot, type MapTile } from "@/lib/stackacres-td/work-square";
 import { fenceFrame, fenceKey, type FencePiece } from "@/lib/stackacres/fences";
 import { pathFrame, pathKey, type PathPiece } from "@/lib/stackacres/cobblestone";
 import { SPRINKLER_DEFS, isSprinklerSoilTile, sprinklerKey, type Sprinkler, type SprinklerKind } from "@/lib/stackacres/sprinklers";
@@ -394,10 +394,6 @@ const TRAVELERS_ON_MAP: readonly TravelerId[] = ["ivy"];
 
 /** A pinned clock (setClock) keeps ticking for the people on their rounds, an hour an hour. */
 const PINNED_CLOCK_MS_PER_HOUR = 3_600_000;
-
-function isEmoteTarget(name: string): name is EmoteTarget {
-  return name === "ray" || (TRAVELERS_ON_MAP as readonly string[]).includes(name);
-}
 
 /**
  * Whether the empire district (the Far Field) can be walked into (Kayo,
@@ -745,7 +741,8 @@ export class TopdownScene extends Phaser.Scene {
   /** What `onNearWater` last said, so it only fires on a change. */
   private nearWater = false;
   /** The last bed a held stroke worked, so one step never fires twice. */
-  private stroked: string | null = null;
+  /** Squares already worked since Use went down, so turning back to a bed he just planted does not water it in the same hold. */
+  private stroked = new Set<string>();
   /** An action animation is playing and must not be trampled by the walk cycle. */
   private acting = false;
   /** Squares he has been asked to water that the can has not poured on yet. */
@@ -792,7 +789,7 @@ export class TopdownScene extends Phaser.Scene {
   private frontTarget: Target | null = null;
   /** The shell has an action for the front square: mark it. */
   private smartLit = false;
-  private frontMark: Phaser.GameObjects.Image | null = null;
+  private frontMark: Phaser.GameObjects.Graphics | null = null;
   private booted = false;
   private down: { x: number; y: number; t: number } | null = null;
   /**
@@ -973,7 +970,6 @@ export class TopdownScene extends Phaser.Scene {
     this.load.atlas(LIVESTOCK_TEXTURE, `${ASSETS}/common/livestock.png`, `${ASSETS}/common/livestock.json`);
     this.load.atlas("buildings", `${ASSETS}/common/buildings.png`, `${ASSETS}/common/buildings.json`);
     this.load.image("forest", `${ASSETS}/common/forest.png`);
-    this.load.image("kit-bracket", `${ASSETS}/ui/mui/bracket-tile.png`);
     this.load.image("ray-letter", `${ASSETS}/common/ray-letter.png`);
     this.load.spritesheet("delivery-truck", `${ASSETS}/common/delivery-truck.png`, { frameWidth: 144, frameHeight: 144 });
     this.load.spritesheet("cobble", `${ASSETS}/common/cobble.png`, { frameWidth: 32, frameHeight: 32 });
@@ -1136,14 +1132,8 @@ export class TopdownScene extends Phaser.Scene {
       (name) => this.npcVisible(name),
       this.reducedMotion,
       this.pending?.kind === "npc" ? this.pending.name : null,
-      (name, what) => {
-        if (!isEmoteTarget(name)) {
-          // Someone in town says a word as the farmer comes up, made up for the hour and their trade. It is said to
-          // him, so it shows as their card in the dialog dock rather than a bubble over their head.
-          const line = this.walkers.farmerLine(name);
-          if (line && this.npcSprites.has(name)) this.callbacks.onTownTalk({ name, text: line, ms: 2600 + line.length * 55 });
-          return;
-        }
+      (name) => {
+        // A greeting is only the cue over their head. Talking starts when the farmer picks Chat.
         this.people.emote(name, greeting(name, this.daylight.hour()), time, this.player);
       },
       (name, partner, text, ms) => {
@@ -3569,7 +3559,7 @@ export class TopdownScene extends Phaser.Scene {
       else if (townBuyerOfNpc(target.name)) cb.onTownBuyerTap(townBuyerOfNpc(target.name) as TownBuyerId);
       else if (MARKET_OWNER_NAMES.includes(target.name)) cb.onMarketOwnerTap();
       else if (isTravelerId(target.name)) cb.onTravelerTap(target.name, at);
-      // The rest of the City's townsfolk turn to look, and he can chat or ask what's new.
+      // The rest of the City's townsfolk turn to look and offer Chat.
       else this.openTownChoices(target.name);
       return;
     }
@@ -3666,9 +3656,11 @@ export class TopdownScene extends Phaser.Scene {
       if (down) this.walkToCast();
       return;
     }
+    if (this.useDown === down) return;
     this.useDown = down;
+    if (down) this.stroked.clear();
     if (!down) {
-      this.stroked = null;
+      this.stroked.clear();
       // Let go while the row was showing: work it. Let go sooner: it was a plain press.
       if (this.charging !== null) {
         const row = this.chargeShown;
@@ -3885,8 +3877,8 @@ export class TopdownScene extends Phaser.Scene {
   private useSquare(stroke: boolean, row = false): void {
     const square = this.frontSquare(stroke);
     const key = square.tile ? soilTileKey(square.tile.tx, square.tile.ty) : null;
-    if (stroke && (key === null || key === this.stroked)) return;
-    this.stroked = key;
+    if (!strokeWorks(stroke, key, this.stroked)) return;
+    if (key !== null) this.stroked.add(key);
     this.callbacks.onUseSquare(row ? { ...square, row: true } : square);
   }
 
@@ -3957,7 +3949,7 @@ export class TopdownScene extends Phaser.Scene {
     return target.kind === "tag" && this.spent.has(target.tag);
   }
 
-  /** The shell has something for the front square (or has not): show or drop the faint mark on it. */
+  /** Show the white corners only while the front square has an available action. */
   setSmartHighlight(on: boolean): void {
     if (this.smartLit === on) return;
     this.smartLit = on;
@@ -3970,8 +3962,21 @@ export class TopdownScene extends Phaser.Scene {
       return;
     }
     if (!this.frontMark || !this.frontMark.active) {
-      // The pack's own selection corners, cut to one map tile (art/stackacres-td/brand/mui.py).
-      this.frontMark = this.keep(this.add.image(at.x, at.y, "kit-bracket").setDepth(-3));
+      const mark = this.keep(this.add.graphics().setDepth(10_001));
+      const edge = SOIL_TILE / 2 - 1;
+      const arm = SOIL_TILE / 3;
+      // Dark edging keeps the bold white corners legible on pale paths too.
+      for (const [width, colour] of [[4, 0x202020], [2, 0xffffff]]) {
+        mark.lineStyle(width, colour, 1);
+        for (const x of [-1, 1]) for (const y of [-1, 1]) {
+          mark.beginPath();
+          mark.moveTo(x * (edge - arm), y * edge);
+          mark.lineTo(x * edge, y * edge);
+          mark.lineTo(x * edge, y * (edge - arm));
+          mark.strokePath();
+        }
+      }
+      this.frontMark = mark;
     }
     this.frontMark.setPosition(at.x, at.y).setVisible(true);
   }
@@ -4076,7 +4081,7 @@ export class TopdownScene extends Phaser.Scene {
     this.stick = null;
     this.useDown = false;
     this.cancelCharge();
-    this.stroked = null;
+    this.stroked.clear();
     this.clearMarker();
 
     // Turned to the water before he is stood up, so the one frame between the
@@ -5598,7 +5603,6 @@ export class TopdownScene extends Phaser.Scene {
     this.choicesAt = this.time.now;
     this.choices.open(name, anchor, [
       { label: "Chat", onPick: ask("chat") },
-      { label: "What's new?", onPick: ask("news") },
       // Everyone on the personality board takes gifts (lib/stackacres/friendship.ts).
       ...(isNpcId(name)
         ? [{ label: "Give a gift", onPick: () => { this.choices.close(); this.callbacks.onGiftTo(name); } }]

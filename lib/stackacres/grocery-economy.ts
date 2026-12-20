@@ -54,7 +54,7 @@ export type GroceryStock = Partial<Record<MachineItemId, number>>;
 const PRODUCE = new Set<MachineItemId>(STACKACRES_CROPS);
 const COLD_GOODS = new Set<MachineItemId>(["eggs", "milk", "cheese", "meat", "prime_venison"]);
 const BAKERY = new Set<MachineItemId>(["flour", "bread", "cake", "biscuits", "pot_pie", "meat_pie"]);
-const GENERAL = new Set<MachineItemId>(["cloth", "stew", "salad", "coleslaw", "wool_blanket", "cattle_feed", "venison_stew", "cured_pelt"]);
+const GENERAL = new Set<MachineItemId>(["cloth", "stew", "salad", "coleslaw", "wool_blanket", "cattle_feed", "venison_stew", "cured_pelt", "fish_fry", "fish_chowder", "catfish_stew"]);
 
 export function groceryStockBin(item: MachineItemId): GroceryStockBin | null {
   if (PRODUCE.has(item)) return "produce";

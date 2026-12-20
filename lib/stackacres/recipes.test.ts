@@ -12,7 +12,7 @@ import {
   recipesForMachine,
   scaledInputs,
 } from "./recipes";
-import { CONTRACT_RUNGS } from "./contracts";
+import { CONTRACT_RUNGS, contractUnitValue } from "./contracts";
 import { MACHINE_KINDS } from "./machines";
 import {
   isMachineItem,
@@ -197,6 +197,12 @@ describe("recipeRawGoldValue", () => {
 
 describe("contract pricing", () => {
 
+  it("pays the same 1.25x premium over unit value on every rung", () => {
+    for (const rung of CONTRACT_RUNGS) {
+      expect(rung.goldReward, `${rung.item} x${rung.quantity}`).toBe(Math.floor(1.25 * contractUnitValue(rung.item) * rung.quantity));
+    }
+  });
+
   it("asks for no Cheese or Cloth", () => {
     expect(CONTRACT_RUNGS.filter((rung) => rung.item === "cheese" || rung.item === "cloth")).toEqual([]);
   });
@@ -223,7 +229,8 @@ describe("contract pricing", () => {
 describe("machine item purpose hints", () => {
   it("give common raw resources a useful next step", () => {
     expect(machineItemPurpose("wood").toLowerCase()).toContain("building material");
-    expect(machineItemPurpose("bluegill")).toContain("sell for Gold");
+    expect(machineItemPurpose("bluegill")).toContain("stew pot");
+    expect(machineItemPurpose("tomato")).toContain("supply orders");
     expect(machineItemPurpose("meat")).toContain("Deep Woods");
     expect(machineItemPurpose("flour")).toContain("recipes");
     expect(machineItemPurpose("straw")).toContain("coop and animal bedding");

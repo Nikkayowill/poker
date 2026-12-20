@@ -31,6 +31,7 @@
  * instant the world does and there is no second source of truth to drift.
  */
 
+import type { CommunitySupply } from "./institutions";
 import { CHAPTERS } from "./chapters";
 import type { FarmBoardLine, FarmBoardView } from "./farm-board";
 import { buildCost, buildPlace, costLines, costSummary, type BuildCost, type BuildLine, type BuildPlace } from "./build-cost";
@@ -242,6 +243,8 @@ export interface JournalView {
   readonly market: JournalMarket | null;
   /** Each skill, its level and how far it is to the next. */
   readonly skills: readonly SkillProgress[];
+  /** What the farm has sent the shelter and the grocery. Null until something has been delivered. */
+  readonly community: CommunitySupply | null;
 }
 
 /** One line of the road to the Market. */
@@ -312,6 +315,8 @@ export interface JournalBus {
 
 export interface JournalInput {
   readonly gold: number;
+  /** Units delivered to the shelter and the grocery, off the last snapshot. Left out before one lands. */
+  readonly community?: CommunitySupply;
   /** The Market: whether it is the player's, what is still owed on it, and the game day and hour. Left out
    *  before the first snapshot lands. */
   readonly market?: { readonly owned: boolean; readonly loanOwed: number; readonly day: number; readonly hour: number };
@@ -761,6 +766,7 @@ export function journalView(input: JournalInput): JournalView {
     bus: input.bus ?? null,
     market: journalMarket(input),
     skills: SKILL_IDS.map((id) => skillProgress(id, input.skills?.[id] ?? 0)),
+    community: input.community && input.community.shelter + input.community.grocery > 0 ? input.community : null,
   };
 }
 

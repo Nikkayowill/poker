@@ -487,3 +487,14 @@ describe("skills in the journal", () => {
     expect(forestry?.intoLevel).toBe(5);
   });
 });
+
+describe("the community supply card", () => {
+  it("stays hidden until something has been delivered", () => {
+    expect(journalView(farm({})).community).toBeNull();
+    expect(journalView(farm({ community: { shelter: 0, grocery: 0 } })).community).toBeNull();
+  });
+
+  it("shows what the shelter and grocery have had", () => {
+    expect(journalView(farm({ community: { shelter: 3, grocery: 8 } })).community).toEqual({ shelter: 3, grocery: 8 });
+  });
+});

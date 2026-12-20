@@ -43,7 +43,7 @@
  * race can safely re-derive the same answer from the same stored row.
  */
 
-import type { MachineItemId } from "./machine-items";
+import { FRESH_SUPPLY_CROPS, type MachineItemId } from "./machine-items";
 
 export const FRIENDSHIP_NPCS = ["ivy"] as const;
 
@@ -85,10 +85,10 @@ export const NPC_GIFT_CATALOGUE: Readonly<Record<NpcId, NpcGiftDef>> = {
   },
 };
 
-/** What can be handed to an NPC: the processing track, not raw harvest. Eggs
- *  and crops sit in the same inventory now, but they were never gifts, and
- *  the route's own schema and the dialogue's picker both read this list so
- *  the two can't drift apart. */
+/** What can be handed to an NPC. The route's own schema and the dialogue's picker both read
+ *  this list so the two can't drift apart. Eggs and the cheap starter crops are still not gifts;
+ *  the seven fresh supply crops are, since gifts and supply orders are their whole use
+ *  (docs/stackacres-direction.md section 8). */
 export const GIFTABLE_ITEMS: readonly MachineItemId[] = [
   "wheat",
   "milk",
@@ -100,7 +100,11 @@ export const GIFTABLE_ITEMS: readonly MachineItemId[] = [
   "bluegill",
   "trout",
   "catfish",
+  "fish_fry",
+  "fish_chowder",
+  "catfish_stew",
   "meat",
+  ...FRESH_SUPPLY_CROPS,
 ];
 
 export function isGiftableItem(item: MachineItemId): boolean {

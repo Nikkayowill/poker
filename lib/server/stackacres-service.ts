@@ -395,6 +395,7 @@ import {
   readStackAcresInfluence,
   readStackAcresInventory,
   readStackAcresOpenContract,
+  listStackAcresFilledSupply,
   readStackAcresLastContractPassDay,
   passStackAcresContract as passStoredContract,
   adjustStackAcresInfluence,
@@ -520,6 +521,7 @@ import {
 } from "@/lib/stackacres/energy";
 import { NOT_SLEEPY, STACKACRES_DAY_MS, canSleepAt, gameDayAt, gameHourAt, growDayAt, offsetAfterSleep } from "@/lib/stackacres/clock";
 import { isRainyDay } from "@/lib/stackacres/weather";
+import { communitySupplyFrom, type CommunitySupply } from "@/lib/stackacres/institutions";
 import {
   cropDaysOf,
   effectiveGrowDays,
@@ -842,6 +844,9 @@ export interface StackAcresView {
   inventory: StackAcresInventory;
   /** The town's one open request, or null when there is not one. */
   contract: StackAcresContractRow | null;
+  /** Units delivered to the shelter and the grocery, added up from every filled supply order
+   *  (lib/stackacres/institutions.ts). */
+  community: CommunitySupply;
   /** Town Influence earned to date, total. */
   influence: number;
   /** Hidden secrets: how many of each secret item this player currently
@@ -1249,7 +1254,7 @@ async function view(profile: PlayerProfile, now: Date, placeholderRevision = 0):
   // called a second time here, or every live-Supabase view() pays for a
   // real, wasted extra round trip whose result nothing reads.
   // Equipment, sprinklers and skills are read on their own too: their tables are newer than the batch RPC.
-  const [batch, stoneNodeRows, fallback, equipment, storedHand, sprinklers, skills, paths, storedHunt, storedLounge] = await Promise.all([
+  const [batch, stoneNodeRows, fallback, equipment, storedHand, sprinklers, skills, paths, storedHunt, storedLounge, filledSupply] = await Promise.all([
     supabase ? readStackAcresBatch(profile.id, day) : Promise.resolve(null),
     readAllStoneNodes(now),
     supabase
@@ -1307,6 +1312,7 @@ async function view(profile: PlayerProfile, now: Date, placeholderRevision = 0):
     listStackAcresPaths(profile.id),
     readStackAcresHunt(profile.id),
     readLounge(profile.id),
+    listStackAcresFilledSupply(profile.id),
   ]);
 
   let rows: StoredStackAcresUnit[];
@@ -1514,6 +1520,7 @@ async function view(profile: PlayerProfile, now: Date, placeholderRevision = 0):
     })),
     inventory,
     contract: contract ? toContractView(contract) : null,
+    community: communitySupplyFrom(filledSupply),
     influence,
     secrets: { held, boostArmed: boostArmedQty >= 1 },
     secretDonations,
@@ -1863,6 +1870,7 @@ const VIEW_KEYS: ReadonlySet<string> = new Set(
     machines: true,
     inventory: true,
     contract: true,
+    community: true,
     influence: true,
     secrets: true,
     secretDonations: true,

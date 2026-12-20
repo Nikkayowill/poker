@@ -28,6 +28,7 @@ import {
   Sun,
   X,
 } from "lucide-react";
+import { StackAcresLoading } from "./stackacres-loading";
 import { StackAcresLogo } from "@/components/brand/stackacres-logo";
 import { useMinHoldFade } from "@/components/loading/use-min-hold-fade";
 import { useLandscape } from "@/components/use-landscape";
@@ -4927,17 +4928,16 @@ export function StackAcresFarm() {
             />
           )}
           {bootPhase !== "hidden" && (
-            <div className={clsx("sa-loading", bootPhase === "hiding" && "sa-loading-hiding")}>
-              <StackAcresLogo variant="stacked" className="sa-loading-logo" alt="" aria-hidden="true" />
+            <StackAcresLoading hiding={bootPhase === "hiding"}>
               {loadFailed && (
-                <div className="sa-loading-error" role="alert">
+                <>
                   <p>The farm didn&apos;t load.</p>
-                  <button type="button" className="sa-cta" onClick={retryLoad}>
+                  <button type="button" className="sa-loading-action" onClick={retryLoad}>
                     Try again
                   </button>
-                </div>
+                </>
               )}
-            </div>
+            </StackAcresLoading>
           )}
 
 

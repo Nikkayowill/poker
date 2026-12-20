@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { LoadingScreen } from "@/components/loading/loading-screen";
+import { StackAcresLoading } from "./stackacres-loading";
 
 /**
  * Visitor Mode's code-split boundary, in its own file for the same reason
@@ -14,5 +14,5 @@ import { LoadingScreen } from "@/components/loading/loading-screen";
  */
 export const StackAcresVisitDynamic = dynamic(
   () => import("./stackacres-visit").then((module) => module.StackAcresVisit),
-  { ssr: false, loading: () => <LoadingScreen /> },
+  { ssr: false, loading: () => <StackAcresLoading fullscreen /> },
 );

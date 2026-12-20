@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import clsx from "clsx";
 import { ArrowLeft, Sprout } from "lucide-react";
+import { StackAcresLoading } from "./stackacres-loading";
 import { StackAcresLogo } from "@/components/brand/stackacres-logo";
 import {
   SHOWCASE_REACTIONS,
@@ -307,31 +308,24 @@ export function StackAcresVisit({ profileId }: { profileId: string }) {
             />
           )}
 
-          {state.phase === "loading" && (
-            <div className="sa-loading">
-              <StackAcresLogo variant="stacked" className="sa-loading-logo" alt="" aria-hidden="true" />
-            </div>
-          )}
+          {state.phase === "loading" && <StackAcresLoading />}
 
           {(state.phase === "closed" || state.phase === "failed") && (
-            <div className="sa-loading">
-              <StackAcresLogo variant="stacked" className="sa-loading-logo" alt="" aria-hidden="true" />
-              <div className="sa-loading-error" role="alert">
-                <p>{state.message}</p>
-                {/* A closed farm is an answer, not a hiccup -- offering
-                    "Try again" on it would invite somebody to sit there
-                    retrying a door that is locked on purpose. */}
-                {state.phase === "failed" ? (
-                  <button type="button" className="sa-cta" onClick={retry}>
-                    Try again
-                  </button>
-                ) : (
-                  <Link href="/games/stackacres" className="sa-cta">
-                    Back to your farm
-                  </Link>
-                )}
-              </div>
-            </div>
+            <StackAcresLoading>
+              <p>{state.message}</p>
+              {/* A closed farm is an answer, not a hiccup -- offering
+                  "Try again" on it would invite somebody to sit there
+                  retrying a door that is locked on purpose. */}
+              {state.phase === "failed" ? (
+                <button type="button" className="sa-loading-action" onClick={retry}>
+                  Try again
+                </button>
+              ) : (
+                <Link href="/games/stackacres" className="sa-loading-action">
+                  Back to your farm
+                </Link>
+              )}
+            </StackAcresLoading>
           )}
         </div>
       </div>

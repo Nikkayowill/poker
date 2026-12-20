@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { LoadingScreen } from "@/components/loading/loading-screen";
+import { StackAcresLoading } from "./stackacres-loading";
 
 /**
  * The farm's code-split boundary, in its own file because `ssr: false` is the
@@ -19,5 +19,5 @@ import { LoadingScreen } from "@/components/loading/loading-screen";
  */
 export const StackAcresFarmDynamic = dynamic(
   () => import("./stackacres-farm").then((module) => module.StackAcresFarm),
-  { ssr: false, loading: () => <LoadingScreen /> },
+  { ssr: false, loading: () => <StackAcresLoading fullscreen /> },
 );

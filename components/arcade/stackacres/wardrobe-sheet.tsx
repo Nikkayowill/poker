@@ -4,6 +4,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import clsx from "clsx";
 import { ChevronLeft, ChevronRight, Lock, Shirt, X } from "lucide-react";
 import { isWearable, itemsFor, sameLook, wardrobeItem, withColour, withItem } from "@/lib/stackacres/wardrobe/look";
+import { EARNED_PIECES } from "@/lib/stackacres/wardrobe/earned";
+import { INSTITUTION_LABELS } from "@/lib/stackacres/institutions";
 import {
   OPTIONAL_SLOTS,
   type FarmerLook,
@@ -91,6 +93,12 @@ function Preview({ look, facing, render }: { look: FarmerLook; facing: number; r
       {failed && <p className="sa-wardrobe-hint">The preview did not load. The last picture is still showing.</p>}
     </>
   );
+}
+
+/** "Restore the Fire & Police to stage 2 to earn it." for a Town Revival piece (lib/stackacres/wardrobe/earned.ts). */
+function earnedHint(itemId: string): string | null {
+  const piece = EARNED_PIECES[itemId];
+  return piece ? `Restore the ${INSTITUTION_LABELS[piece.institution]} to stage ${piece.stage} to earn it.` : null;
 }
 
 export function WardrobeSheet({
@@ -253,17 +261,23 @@ export function WardrobeSheet({
                         {item.label}
                         {!isWearable(item, owned) && (
                           <em className="sa-wardrobe-price">
-                            <Lock size={11} aria-hidden="true" /> {item.price?.toLocaleString()}
+                            <Lock size={11} aria-hidden="true" /> {item.earned ? "Earned" : item.price?.toLocaleString()}
                           </em>
                         )}
                       </button>
                     ))}
                   </div>
                   {swatches(slot)}
-                  {pickedItem && !isWearable(pickedItem, owned) && (
+                  {pickedItem && !isWearable(pickedItem, owned) && pickedItem.earned && (
+                    <div className="sa-wardrobe-buy">
+                      <p>Trying it on is free. {earnedHint(pickedItem.id) ?? "It can't be bought."}</p>
+                    </div>
+                  )}
+                  {pickedItem && !isWearable(pickedItem, owned) && !pickedItem.earned && (
                     <div className="sa-wardrobe-buy">
                       <p>
                         Trying it on is free. Buy the {pickedItem.label} for {pickedItem.price?.toLocaleString()} Gold to keep it.
+                        {earnedHint(pickedItem.id) ? ` Or: ${earnedHint(pickedItem.id)}` : null}
                       </p>
                       <button
                         type="button"
@@ -340,7 +354,7 @@ export function WardrobeSheet({
             </button>
           )}
           {unowned.length > 0 && (
-            <span className="sa-wardrobe-hint">Buy or take off the {unowned.map((item) => item.label).join(" and ")} to keep this look.</span>
+            <span className="sa-wardrobe-hint">Buy, earn or take off the {unowned.map((item) => item.label).join(" and ")} to keep this look.</span>
           )}
           <button
             type="button"

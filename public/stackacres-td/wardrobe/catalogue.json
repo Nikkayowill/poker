@@ -231,6 +231,20 @@
     "cloth-brown-dull"
    ],
    "price": 5000
+  },
+  {
+   "id": "hat-gas-mask",
+   "slot": "hat",
+   "label": "Gas mask",
+   "bodies": [
+    "male",
+    "female"
+   ],
+   "colours": [
+    "cloth-black"
+   ],
+   "price": null,
+   "earned": true
   }
  ],
  "colours": {

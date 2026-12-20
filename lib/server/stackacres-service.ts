@@ -1501,7 +1501,7 @@ async function view(profile: PlayerProfile, now: Date, placeholderRevision = 0):
     now,
     batch ? farmBoardsFromBatch(batch.farm_board_daily, batch.farm_board_weekly) : undefined,
   );
-  const supplyBus = await supplyBusView(profile.id, busFarmOf(units.map((unit) => unit.stock), machineRows.map((row) => row.kind), skills.hunting > 0), inventory, clockOffset, now).catch((error) => {
+  const supplyBus = await supplyBusView(profile.id, busFarmOf(units.map((unit) => unit.stock), machineRows.map((row) => row.kind), skills.hunting > 0), inventory, clockOffset, now, groceryState !== null).catch((error) => {
     console.error("stackacres.supply_bus_view_failed", { profileId: profile.id, error });
     return null;
   });
@@ -7525,7 +7525,7 @@ async function busFarmFor(profileId: string): Promise<BusFarm> {
 /** Stores the supply bus's manifest before an action runs, once the bus is a day away. Never throws; moves nothing. */
 export async function storeStackAcresSupplyBusBeforeAction(token: string, now = new Date()): Promise<void> {
   const profile = await ensureProfile(token);
-  await storeSupplyBusBeforeAction(profile.id, await busFarmFor(profile.id), await readStackAcresClockOffset(profile.id), now);
+  await storeSupplyBusBeforeAction(profile.id, await busFarmFor(profile.id), await readStackAcresClockOffset(profile.id), now, async () => (await readGrocery(profile.id)) !== null);
 }
 
 const BUS_REFUSALS = {
@@ -7544,6 +7544,10 @@ export async function loadStackAcresSupplyBus(
   const profile = await ensureProfile(token);
   if (!isMachineItem(input.item) || !Number.isInteger(input.quantity) || input.quantity <= 0) {
     throw new StackAcresRequestError("Load a real amount of something the bus wants.", 400, { round: await snapshots(profile.id, now) });
+  }
+  // The bus is the Market's mass supply run. Until the Market is theirs, the town's orders are the local ones.
+  if ((await readGrocery(profile.id)) === null) {
+    throw new StackAcresRequestError("The supply bus is for the Market. Take it over from Mr. Marlowe first.", 400, { round: await snapshots(profile.id, now) });
   }
   const result = await loadSupplyBus(profile.id, await busFarmFor(profile.id), input.item, input.quantity, await readStackAcresClockOffset(profile.id), now);
   if (!result.ok) {

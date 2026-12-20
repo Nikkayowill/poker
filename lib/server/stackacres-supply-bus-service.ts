@@ -45,10 +45,14 @@ export async function supplyBusView(
   inventory: StackAcresInventory,
   offset: number,
   now: Date,
-): Promise<StackAcresSupplyBusView> {
+  /** Whether the farmer has taken the Market over. Until then the town's orders are local ones and there is no bus. */
+  ownsMarket: boolean,
+): Promise<StackAcresSupplyBusView | null> {
   const { day, hour } = gameNow(now, offset);
   const phase = busPhaseAt(day, hour);
   const rows = await readRecentBuses(profileId);
+  // A bus loaded before the Market was theirs still gets sent off and paid; nothing new is drawn.
+  if (!ownsMarket && !rows.some((row) => row.bus.status === "open")) return null;
   const current = rows.find((row) => row.cycle === phase.cycle)?.bus ?? freshBus(drawManifest(profileId, phase.cycle, farm.facts, farm.plots));
   const last = rows.find((row) => row.cycle < phase.cycle && row.bus.status !== "open") ?? null;
   return {
@@ -57,18 +61,20 @@ export async function supplyBusView(
     full: busFull(current),
     unsettled: rows.some((row) => row.cycle < phase.cycle && row.bus.status === "open"),
     last: last ? { status: last.bus.status === "full" ? "full" : "short", paid: last.bus.paid } : null,
-    bareShelves: shelvesBare(last?.bus ?? null),
+    // Shelves are only bare for a Market that is theirs to stock.
+    bareShelves: ownsMarket && shelvesBare(last?.bus ?? null),
   };
 }
 
 /** Stores the bus's manifest once it is a day away or less. Never throws; moves nothing. */
-export async function storeSupplyBusBeforeAction(profileId: string, farm: BusFarm, offset: number, now: Date): Promise<void> {
+export async function storeSupplyBusBeforeAction(profileId: string, farm: BusFarm, offset: number, now: Date, ownsMarket: () => Promise<boolean>): Promise<void> {
   try {
     const { day, hour } = gameNow(now, offset);
     const phase = busPhaseAt(day, hour);
     if (phase.kind === "coming" && phase.daysAway > 1) return;
     const rows = await readRecentBuses(profileId, 1);
     if (rows[0]?.cycle === phase.cycle) return;
+    if (!(await ownsMarket())) return;
     await drawBus(profileId, phase.cycle, freshBus(drawManifest(profileId, phase.cycle, farm.facts, farm.plots)));
   } catch (error) {
     console.error("stackacres.supply_bus_store_failed", { profileId, error });

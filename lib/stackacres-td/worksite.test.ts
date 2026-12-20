@@ -5,7 +5,7 @@ import { tileKey, tilePath, type Grid } from "./movement";
 import { Board, Crowd, gridRouter, keyOf, standingAt, stepWalk, walkAmong, type Job, type Tile } from "./work-board";
 import { DEFAULT_PROFILE, LOOK_EVERY_MS, Worker, type Plan, type WorkContext, type WorkerProfile } from "./work-crew";
 import { STORE_SHOPPERS, STORE_STAFF } from "./store-cast";
-import { WORKSITE_TUNING, bareShelves, Worksite, marketGrid, marketLayout, type MarketArea, type Post, type WorksiteEvent } from "./worksite";
+import { WORKSITE_TUNING, bareShelves, quietShop, Worksite, marketGrid, marketLayout, type MarketArea, type Post, type WorksiteEvent } from "./worksite";
 
 const AREA = JSON.parse(readFileSync(join(process.cwd(), "public/stackacres-td/areas/grocery/area.json"), "utf8")) as MarketArea;
 const GRID = marketGrid(AREA);
@@ -541,5 +541,18 @@ describe("when the supply bus left short", () => {
     expect(bare.openStock).toBeLessThan(0.5);
     expect(bare.delivery).toBeLessThan(WORKSITE_TUNING.delivery);
     expect(bare.deliveries.length).toBeLessThan(WORKSITE_TUNING.deliveries.length);
+  });
+});
+
+describe("the shop before it is the farmer's", () => {
+  it("is quieter than the owned shop over the same morning", () => {
+    const busy = (tuning: typeof WORKSITE_TUNING) => {
+      const site = market({ tuning, hourAt: () => 12 });
+      let most = 0;
+      run(site, 5 * 60_000, () => { most = Math.max(most, site.view().customers.length); });
+      return most;
+    };
+    expect(busy(quietShop(WORKSITE_TUNING))).toBeLessThan(busy(WORKSITE_TUNING));
+    expect(busy(quietShop(WORKSITE_TUNING))).toBeLessThanOrEqual(8);
   });
 });

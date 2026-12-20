@@ -539,7 +539,18 @@ export class GroceryMarket {
     const [min, max] = this.tuning.customerEvery;
     const base = min + this.random() * (max - min);
     const standing = 1.4 - (this.reputation / 100) * 0.8;
-    return (base * standing) / this.rush(now);
+    return (base * standing) / (this.rush(now) * this.drawn());
+  }
+
+  /** Bare shelves bring fewer people in: 1 while they are at least half full, down to a trickle when empty. */
+  private drawn(): number {
+    let stock = 0;
+    let cap = 0;
+    for (const d of this.displays) {
+      stock += d.stock;
+      cap += d.cap;
+    }
+    return cap === 0 ? 1 : Math.max(0.15, Math.min(1, (stock / cap) * 2));
   }
 
   /** How many times busier than usual it is: 1 off-peak, 1 + rushLift at the height of lunch and dinner. */
@@ -811,6 +822,11 @@ export class GroceryMarket {
           if (this.wait(customer, dt, now)) return;
           if (now - customer.since < this.tuning.browseMs + this.tuning.shelfWaitMs) return;
           customer.missed += 1;
+          // A second empty shelf is enough: they put it all back and leave.
+          if (customer.missed >= 2) {
+            this.walkOut(customer, "empty-shelf", now);
+            return;
+          }
         }
         customer.list.shift();
         this.afterItem(customer, now);

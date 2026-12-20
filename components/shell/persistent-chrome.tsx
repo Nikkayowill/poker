@@ -30,16 +30,13 @@ export function PersistentChrome() {
   if (pathname === "/" || immersive || !profile) return null;
 
   if (phone) {
-    // Ante Up and the leaderboard are real routes with an exact destination;
-    // Play and Profile only exist as panes inside the `/` shell, so a tap on
-    // either writes the pane it means before landing there, the same key
-    // MobileShell already reads on its own mount.
-    const activeIndex = pathname.startsWith("/games") ? 1
-      : pathname === "/leaderboard" ? 2
-      : null;
+    // The leaderboard is a real route with an exact destination; Play, Ante Up
+    // and Profile only exist as panes inside the `/` shell, so a tap on one
+    // writes the pane it means before landing there, the same key MobileShell
+    // already reads on its own mount.
+    const activeIndex = pathname === "/leaderboard" ? 2 : null;
 
     const select = (index: number) => {
-      if (index === 1) { navigateWithOrb(() => router.push("/games")); return; }
       if (index === 2) { navigateWithOrb(() => router.push("/leaderboard")); return; }
       try {
         browserSessionStorage()?.setItem(LOBBY_PANE_STORAGE_KEY, String(index));

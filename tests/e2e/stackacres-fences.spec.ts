@@ -95,6 +95,7 @@ test("a piece is drawn and stops the farmer, and the Fence on the belt puts one 
   });
   await page.goto("/games/stackacres");
   await page.getByRole("button", { name: "Play", exact: true }).click({ timeout: 15_000 });
+  await page.getByRole("button", { name: "Open farm save 1" }).click({ timeout: 15_000 });
   await page.waitForFunction(() => Boolean((window as unknown as { __stackacres?: unknown }).__stackacres));
   await page.waitForTimeout(1500);
 

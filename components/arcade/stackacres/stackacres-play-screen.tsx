@@ -12,6 +12,7 @@ import { useFloorBack } from "@/components/arcade/floor-back-link";
 import { StackAcresLogo } from "@/components/brand/stackacres-logo";
 import { ProfileModal } from "@/components/profile/profile-modal";
 import type { PlayerProfile } from "@/lib/profile/types";
+import { StackAcresKeyboardSettings } from "../stackacres-td/keyboard-settings";
 import { StackAcresLake } from "./stackacres-lake";
 import { StackAcresPixelIcon } from "./stackacres-pixel-icon";
 
@@ -24,7 +25,8 @@ interface StackAcresPlayScreenProps {
   onProfileSaved: (profile: PlayerProfile) => void;
 }
 
-type MenuView = "root" | "settings" | "profile" | "credits";
+type MenuView = "root" | "settings" | "profile" | "credits" | "saves";
+type FarmSaveSlot = { slot: number; exists: boolean; name: string | null; lastPlayedAt: string | null };
 
 /** How long the title screen takes to go to black for the opening. */
 const PLAY_TO_BLACK_MS = 520;
@@ -34,6 +36,12 @@ export function StackAcresPlayScreen({ onStart, willOpen, profile, onProfileSave
   const [isStarting, setIsStarting] = useState(false);
   const [toBlack, setToBlack] = useState(false);
   const [menu, setMenu] = useState<MenuView>("root");
+  const [saveSlots, setSaveSlots] = useState<FarmSaveSlot[]>([]);
+  const [saveSlotsLoading, setSaveSlotsLoading] = useState(false);
+  const [saveSlotsError, setSaveSlotsError] = useState<string | null>(null);
+  const [selectingSlot, setSelectingSlot] = useState<number | null>(null);
+  const [deletingSlot, setDeletingSlot] = useState<number | null>(null);
+  const [savesNonce, setSavesNonce] = useState(0);
   const transitionTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const { soundEnabled, toggleSound: toggleAppSound, musicEnabled, toggleMenuMusic } = useAppShell();
   const leave = useFloorBack();
@@ -44,7 +52,7 @@ export function StackAcresPlayScreen({ onStart, willOpen, profile, onProfileSave
     };
   }, []);
 
-  const handlePlay = async () => {
+  const startFarm = async () => {
     if (isStarting) return;
     setIsStarting(true);
     tapSound();
@@ -65,6 +73,75 @@ export function StackAcresPlayScreen({ onStart, willOpen, profile, onProfileSave
       transitionTimerRef.current = null;
       onStart();
     }, opening ? PLAY_TO_BLACK_MS : 300);
+  };
+
+  const handlePlay = () => {
+    if (isStarting) return;
+    tapSound();
+    setSaveSlotsLoading(true);
+    setSaveSlotsError(null);
+    setMenu("saves");
+  };
+
+  useEffect(() => {
+    if (menu !== "saves") return;
+    let active = true;
+    void fetch("/api/stackacres/save-slots", { cache: "no-store" })
+      .then(async (response) => {
+        const data = (await response.json().catch(() => null)) as { slots?: FarmSaveSlot[]; error?: string } | null;
+        if (!response.ok || !data?.slots) throw new Error(data?.error ?? "Could not load farm saves.");
+        if (active) setSaveSlots(data.slots);
+      })
+      .catch((error: unknown) => {
+        if (active) setSaveSlotsError(error instanceof Error ? error.message : "Could not load farm saves.");
+      })
+      .finally(() => {
+        if (active) setSaveSlotsLoading(false);
+      });
+    return () => { active = false; };
+  }, [menu, savesNonce]);
+
+  const chooseSave = async (slot: number, name?: string) => {
+    if (selectingSlot !== null || deletingSlot !== null || isStarting) return;
+    setSelectingSlot(slot);
+    setSaveSlotsError(null);
+    try {
+      const response = await fetch("/api/stackacres/save-slots/select", {
+        method: "POST",
+        cache: "no-store",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(name ? { slot, name } : { slot }),
+      });
+      const data = (await response.json().catch(() => null)) as { error?: string } | null;
+      if (!response.ok) throw new Error(data?.error ?? "Could not open that farm save.");
+      await startFarm();
+    } catch (error) {
+      setSaveSlotsError(error instanceof Error ? error.message : "Could not open that farm save.");
+    } finally {
+      setSelectingSlot(null);
+    }
+  };
+
+  const deleteSave = async (slot: number) => {
+    if (deletingSlot !== null || selectingSlot !== null) return;
+    setDeletingSlot(slot);
+    setSaveSlotsError(null);
+    try {
+      const response = await fetch("/api/stackacres/save-slots/delete", {
+        method: "POST",
+        cache: "no-store",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ slot }),
+      });
+      const data = (await response.json().catch(() => null)) as { error?: string } | null;
+      if (!response.ok) throw new Error(data?.error ?? "Could not delete that farm.");
+      setSaveSlotsLoading(true);
+      setSavesNonce((n) => n + 1);
+    } catch (error) {
+      setSaveSlotsError(error instanceof Error ? error.message : "Could not delete that farm.");
+    } finally {
+      setDeletingSlot(null);
+    }
   };
 
   const open = (view: MenuView) => {
@@ -139,6 +216,159 @@ export function StackAcresPlayScreen({ onStart, willOpen, profile, onProfileSave
       )}
 
       {menu === "credits" && <StackAcresCreditsPanel onClose={() => setMenu("settings")} />}
+
+      {menu === "saves" && (
+        <StackAcresSaveSlotsPanel
+          slots={saveSlots}
+          loading={saveSlotsLoading}
+          error={saveSlotsError}
+          selectingSlot={selectingSlot}
+          deletingSlot={deletingSlot}
+          onSelect={(slot, name) => void chooseSave(slot, name)}
+          onDelete={(slot) => deleteSave(slot)}
+          onClose={() => setMenu("root")}
+        />
+      )}
+    </div>
+  );
+}
+
+function StackAcresSaveSlotsPanel({
+  slots,
+  loading,
+  error,
+  selectingSlot,
+  deletingSlot,
+  onSelect,
+  onDelete,
+  onClose,
+}: {
+  slots: FarmSaveSlot[];
+  loading: boolean;
+  error: string | null;
+  selectingSlot: number | null;
+  deletingSlot: number | null;
+  onSelect: (slot: number, name?: string) => void;
+  onDelete: (slot: number) => Promise<void>;
+  onClose: () => void;
+}) {
+  const { closeButtonRef, onBackdropMouseDown } = useModalDismiss(onClose);
+  const [confirming, setConfirming] = useState<number | null>(null);
+  const [naming, setNaming] = useState<number | null>(null);
+  const [farmName, setFarmName] = useState("");
+  const busyAny = selectingSlot !== null || deletingSlot !== null;
+
+  return (
+    <div className="profile-overlay" role="presentation" onMouseDown={onBackdropMouseDown}>
+      <section className="profile-modal htp-modal sa-save-slots" role="dialog" aria-modal="true" aria-labelledby="sa-save-slots-title">
+        <header className="profile-modal-header">
+          <div>
+            <h2 id="sa-save-slots-title">Choose a farm</h2>
+            <p>Each save has its own farm and progress.</p>
+          </div>
+          <button
+            ref={closeButtonRef}
+            className="modal-close"
+            onClick={() => {
+              tapSound();
+              onClose();
+            }}
+            aria-label="Back to title screen"
+          >
+            <StackAcresPixelIcon name="back" />
+          </button>
+        </header>
+        <div className="htp-body sa-save-slots-body" aria-busy={loading || busyAny}>
+          {loading && <p className="sa-save-status" role="status">Loading farm saves…</p>}
+          {!loading && slots.map((slot) => {
+            const busy = selectingSlot === slot.slot;
+            const lastPlayed = slot.lastPlayedAt ? new Date(slot.lastPlayedAt).toLocaleDateString() : null;
+            if (naming === slot.slot) {
+              const name = farmName.trim();
+              return (
+                <form
+                  key={slot.slot}
+                  className="sa-save-confirm"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    if (name && !busyAny) onSelect(slot.slot, name);
+                  }}
+                >
+                  <label htmlFor="sa-farm-name"><strong>Name your farm</strong></label>
+                  <input
+                    id="sa-farm-name"
+                    className="sa-save-name"
+                    value={farmName}
+                    maxLength={24}
+                    autoFocus
+                    autoComplete="off"
+                    placeholder="Maple Hollow"
+                    onChange={(event) => setFarmName(event.target.value)}
+                  />
+                  <div className="sa-save-confirm-actions">
+                    <button type="submit" className="sa-save-keep" disabled={busyAny || !name}>
+                      {busy ? "Starting…" : "Start farm"}
+                    </button>
+                    <button type="button" className="sa-save-keep" disabled={busyAny} onClick={() => { tapSound(); setNaming(null); }}>
+                      Back
+                    </button>
+                  </div>
+                </form>
+              );
+            }
+            if (confirming === slot.slot) {
+              const deleting = deletingSlot === slot.slot;
+              return (
+                <div key={slot.slot} className="sa-save-confirm" role="group" aria-label={`Delete farm ${slot.slot}`}>
+                  <strong>Delete Farm {slot.slot}?</strong>
+                  <span>Its land, animals, items and progress are erased for good. Your chips and account stay.</span>
+                  <div className="sa-save-confirm-actions">
+                    <button type="button" className="sa-save-delete" disabled={busyAny} onClick={() => void onDelete(slot.slot).then(() => setConfirming(null))}>
+                      {deleting ? "Deleting…" : "Delete farm"}
+                    </button>
+                    <button type="button" className="sa-save-keep" disabled={busyAny} onClick={() => { tapSound(); setConfirming(null); }}>
+                      Keep it
+                    </button>
+                  </div>
+                </div>
+              );
+            }
+            return (
+              <div key={slot.slot} className="sa-save-row">
+                <button
+                  type="button"
+                  className="sa-save-card"
+                  disabled={busyAny}
+                  onClick={() => {
+                    if (slot.exists) onSelect(slot.slot);
+                    else { tapSound(); setFarmName(""); setNaming(slot.slot); }
+                  }}
+                  aria-label={slot.exists ? `Open farm save ${slot.slot}` : `Start a new farm in save slot ${slot.slot}`}
+                >
+                  <span className="sa-save-card-icon"><StackAcresPixelIcon name={slot.exists ? "journal" : "plus"} /></span>
+                  <span className="sa-save-card-copy">
+                    <strong>{slot.exists ? (slot.name ?? `Farm ${slot.slot}`) : `Empty slot ${slot.slot}`}</strong>
+                    <span>{busy ? "Opening farm…" : slot.exists ? (lastPlayed ? `Last played ${lastPlayed}` : "Your current farm") : "Start a new farm"}</span>
+                  </span>
+                  <span className="sa-save-card-action" aria-hidden="true">{busy ? "…" : "›"}</span>
+                </button>
+                {slot.exists && (
+                  <button
+                    type="button"
+                    className="sa-save-delete-open"
+                    disabled={busyAny}
+                    onClick={() => { tapSound(); setConfirming(slot.slot); }}
+                    aria-label={`Delete farm save ${slot.slot}`}
+                  >
+                    Delete
+                  </button>
+                )}
+              </div>
+            );
+          })}
+          {error && <p className="sa-save-error" role="alert">{error}</p>}
+        </div>
+      </section>
     </div>
   );
 }
@@ -213,6 +443,7 @@ function StackAcresSettingsPanel({
             <span className="sa-settings-row-label">Player profile</span>
             <span className="sa-settings-row-value">Edit</span>
           </button>
+          <StackAcresKeyboardSettings />
           <button type="button" className="sa-settings-row" onClick={onCredits}>
             <StackAcresPixelIcon name="journal" />
             <span className="sa-settings-row-label">Credits</span>

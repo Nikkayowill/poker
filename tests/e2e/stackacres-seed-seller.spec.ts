@@ -40,6 +40,7 @@ async function start(page: Page) {
   });
   await page.goto("/games/stackacres");
   await page.getByRole("button", { name: "Play", exact: true }).click();
+  await page.getByRole("button", { name: "Open farm save 1" }).click();
   await page.waitForFunction(() => "__stackacres" in window, null, { timeout: 60_000 });
 }
 
@@ -48,6 +49,7 @@ test("a new farm is handed Ray's pouch on its first visit, once", async ({ conte
   // Every fresh farm in this suite skips the first run; ask for it.
   await page.goto("/games/stackacres?firstrun=1");
   await page.getByRole("button", { name: "Play", exact: true }).click();
+  await page.getByRole("button", { name: "Open farm save 1" }).click();
 
   await expect.poll(async () => (await farm(context)).seedStock.radish, { timeout: 10_000 }).toBe(3);
 

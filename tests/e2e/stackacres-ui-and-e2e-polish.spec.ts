@@ -27,6 +27,7 @@ async function openFarm(context: BrowserContext, page: Page) {
   await page.addInitScript(() => localStorage.setItem("sa-ray-welcomed", "1"));
   await page.goto("/games/stackacres");
   await page.getByRole("button", { name: "Play", exact: true }).click();
+  await page.getByRole("button", { name: "Open farm save 1" }).click();
   await page.waitForFunction(() => "__stackacres" in window, null, { timeout: 60_000 });
 }
 
@@ -97,6 +98,7 @@ test("returns to the inside of the Lounge from ?lounge=1 and offers the card tab
   await page.addInitScript(() => localStorage.setItem("sa-ray-welcomed", "1"));
   await page.goto("/games/stackacres?lounge=1");
   await page.getByRole("button", { name: "Play", exact: true }).click();
+  await page.getByRole("button", { name: "Open farm save 1" }).click();
   await expect(page.locator(".sa-place-tag")).toHaveText("The Lantern Lounge", { timeout: 60_000 });
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await tapMap(page, 208, 160);

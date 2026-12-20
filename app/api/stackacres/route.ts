@@ -4,6 +4,7 @@ import { enforceRateLimit } from "@/lib/server/rate-limit";
 import { stackacresLocked, tokenHasStackAcresAccess } from "@/lib/server/stackacres-access";
 import { readSessionToken } from "@/lib/server/session";
 import { resolveChronoNow } from "@/lib/server/chrono-delorean";
+import { parseStackAcresSaveSlot, withStackAcresSaveSlot } from "@/lib/server/stackacres-save-slot-context";
 
 export const runtime = "nodejs";
 
@@ -43,7 +44,8 @@ export async function GET(request: NextRequest) {
 
   try {
     const now = await resolveChronoNow(token);
-    return NextResponse.json(await readStackAcres(token, now));
+    const slot = parseStackAcresSaveSlot(request.cookies.get("stackacres-save-slot")?.value);
+    return NextResponse.json(await withStackAcresSaveSlot(slot, () => readStackAcres(token, now)));
   } catch (error) {
     return toStackAcresErrorResponse(error);
   }

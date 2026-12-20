@@ -72,6 +72,7 @@ async function openBarnFarm(context: BrowserContext, page: Page, animals = 2) {
 
   await page.goto("/games/stackacres");
   await page.getByRole("button", { name: "Play", exact: true }).click({ timeout: 15_000 });
+  await page.getByRole("button", { name: "Open farm save 1" }).click({ timeout: 15_000 });
   await page.waitForFunction(() => "__stackacres" in window, null, { timeout: 60_000 });
   return profile;
 }
@@ -155,6 +156,7 @@ test("a tend survives a reload, and the same day cannot be tended twice", async 
   // The server kept it: a fresh page still shows the animal as tended.
   await page.reload();
   await page.getByRole("button", { name: "Play", exact: true }).click({ timeout: 15_000 });
+  await page.getByRole("button", { name: "Open farm save 1" }).click({ timeout: 15_000 });
   await page.waitForFunction(() => "__stackacres" in window, null, { timeout: 60_000 });
 
   const reopened = await openBarn(page);

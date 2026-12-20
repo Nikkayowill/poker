@@ -112,6 +112,7 @@ test("the lobby does not fetch the farm until the tile is clicked", async ({ bro
     await page.waitForURL("**/games/stackacres");
     // The farm opens on its own Play screen and only draws once that is pressed.
     await page.getByRole("button", { name: "Play", exact: true }).click({ timeout: 15_000 });
+    await page.getByRole("button", { name: "Open farm save 1" }).click({ timeout: 15_000 });
     await page.waitForFunction(() => "__stackacres" in window, null, { timeout: 60_000 });
 
     const art = requested.filter((entry) => entry.includes("/stackacres-td/"));

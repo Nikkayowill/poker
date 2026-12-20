@@ -6,7 +6,9 @@ import { describe, expect, it } from "vitest";
 // separate database. The last two that did went with the systems they belonged to
 // (20261003030350); farm Gold goes through profile-store's ledgered functions from
 // TypeScript instead.
-const KNOWN_FARM_GOLD_FUNCTIONS: string[] = [];
+// activate_stackacres_save_slot only seeds a private save-slot profile with a zero balance;
+// farm Gold itself still resolves to the owning player through profile-store.
+const KNOWN_FARM_GOLD_FUNCTIONS: string[] = ["activate_stackacres_save_slot"];
 
 const MIGRATIONS_DIR = join(process.cwd(), "supabase", "migrations");
 

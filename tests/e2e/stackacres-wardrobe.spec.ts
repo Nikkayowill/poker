@@ -32,6 +32,7 @@ async function openFarm(context: BrowserContext, page: Page, query = "") {
   });
   await page.goto(`/games/stackacres${query}`);
   await page.getByRole("button", { name: "Play", exact: true }).click();
+  await page.getByRole("button", { name: "Open farm save 1" }).click();
   await page.waitForFunction(() => "__stackacres" in window, null, { timeout: 60_000 });
   await page.evaluate(() => (window as unknown as Handle).__stackacres.scene.setClock(11));
 }
@@ -69,6 +70,7 @@ test("the looking-glass changes his look, and it is still his look after a reloa
 
   await page.reload();
   await page.getByRole("button", { name: "Play", exact: true }).click();
+  await page.getByRole("button", { name: "Open farm save 1" }).click();
   await page.waitForFunction(() => "__stackacres" in window, null, { timeout: 60_000 });
   await expect.poll(() => wearingBaked(page), { timeout: 20_000 }).toBe(true);
 });

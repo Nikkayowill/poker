@@ -11,6 +11,7 @@ import type { HuntScopeScene } from "./hunt-scope-scene";
 import type { StackAcresSceneUnit } from "../stackacres/world-contract";
 import type { StackAcresWorldProps } from "../stackacres/world-contract";
 import { StackAcresJoystick } from "./joystick";
+import { StackAcresDesktopControls } from "./desktop-controls";
 import { StackAcresUseKey } from "./use-key";
 import { cityResolution } from "./city-view";
 import type { TopdownScene } from "./scene";
@@ -668,6 +669,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
           game having frozen, which is what the cast lock's `hidden` already
           exists to avoid. */}
       {!visitor && <StackAcresJoystick onStick={onStick} hidden={castLocked} />}
+      {!visitor && <StackAcresDesktopControls onStick={onStick} onUseHeld={onUseHeld} hidden={castLocked} />}
       {!visitor && (
         <StackAcresUseKey
           onHeld={onUseHeld}

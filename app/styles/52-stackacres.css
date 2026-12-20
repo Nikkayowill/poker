@@ -3193,6 +3193,101 @@
 }
 
 /* Settings rows: a pixel icon, the name, and its value on the right. */
+.sa-save-slots .profile-modal-header p {
+  margin: 3px 0 0;
+  color: var(--sa-ink-soft);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.sa-save-slots-body {
+  display: grid;
+  gap: 10px;
+}
+
+.sa-save-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 76px;
+  padding: 10px 14px;
+  border: 2px solid var(--sa-paint-line);
+  border-radius: var(--sa-r-block);
+  background: var(--sa-cream);
+  box-shadow: var(--sa-paint-rim-sm), var(--sa-drop);
+  color: var(--sa-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.sa-save-card:not(:disabled):hover,
+.sa-save-card:not(:disabled):focus-visible {
+  background: var(--sa-tint-corn);
+}
+
+.sa-save-card:focus-visible {
+  outline: 3px solid var(--sa-harvest);
+  outline-offset: 2px;
+}
+
+.sa-save-card:disabled { cursor: wait; opacity: .8; }
+.sa-save-card-icon { display: grid; place-items: center; width: 42px; height: 42px; flex: none; }
+.sa-save-card-icon .sa-px { width: 36px; height: 36px; }
+.sa-save-card-copy { display: grid; min-width: 0; flex: 1; gap: 2px; }
+.sa-save-card-copy strong { font-size: 17px; line-height: 1.2; }
+.sa-save-card-copy > span { color: var(--sa-ink-soft); font-size: 13px; font-weight: 700; }
+.sa-save-card-action { color: var(--sa-barn-2); font-family: var(--sa-font-pixel); font-size: 32px; line-height: 1; }
+.sa-save-status,
+.sa-save-error { margin: 5px 0; font-size: 14px; font-weight: 700; }
+.sa-save-error { color: #8e302d; }
+
+.sa-save-row { display: flex; align-items: stretch; gap: 8px; }
+.sa-save-row .sa-save-card { flex: 1; min-width: 0; }
+.sa-save-delete-open,
+.sa-save-delete,
+.sa-save-keep {
+  min-height: var(--sa-tap);
+  padding: 0 14px;
+  border: 2px solid var(--sa-paint-line);
+  border-radius: var(--sa-r-block);
+  background: var(--sa-cream);
+  color: var(--sa-ink);
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.sa-save-delete-open { flex: none; align-self: center; color: #8e302d; }
+.sa-save-delete { background: #8e302d; border-color: #5e1d1b; color: #fff; }
+.sa-save-delete-open:disabled,
+.sa-save-delete:disabled,
+.sa-save-keep:disabled { cursor: wait; opacity: .8; }
+.sa-save-confirm {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 2px solid #8e302d;
+  border-radius: var(--sa-r-block);
+  background: var(--sa-cream);
+  color: var(--sa-ink);
+}
+.sa-save-confirm > span { color: var(--sa-ink-soft); font-size: 13px; font-weight: 700; }
+.sa-save-name {
+  min-height: var(--sa-tap);
+  padding: 0 12px;
+  border: 2px solid var(--sa-paint-line);
+  border-radius: var(--sa-r-block);
+  background: #fff;
+  color: var(--sa-ink);
+  font: inherit;
+  font-size: 16px;
+}
+.sa-save-confirm-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+
 .sa-settings-row {
   display: flex;
   align-items: center;

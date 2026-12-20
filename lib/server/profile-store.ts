@@ -7,6 +7,8 @@ import { defaultEquipped, normalizeEquipped, type EquippedCosmetics } from "@/li
 import { BACKSTOP_COOLDOWN_MS, BACKSTOP_GRANT } from "@/lib/profile/backstop";
 import { isSameUtcDay } from "@/lib/profile/daily-gold";
 import { adminClient } from "./supabase-admin";
+import { currentStackAcresSaveSlot } from "./stackacres-save-slot-context";
+import { activateStackAcresSaveSlot, deleteStackAcresSaveSlot, listStackAcresSaveSlots } from "./stackacres-save-slot-store";
 import { markHeartbeatWritten, touchSession } from "./session-heartbeat";
 
 // isRegistered is omitted and derived from userId in publicProfile, so the
@@ -56,10 +58,17 @@ function adminProfileView(profile: StoredProfile): AdminProfileSummary {
 declare global {
   var __riverRoomProfiles: Map<string, StoredProfile> | undefined;
   var __riverGoldLedger: Map<string, { profileId: string; amount: number; kind: "debit" | "credit" }> | undefined;
+  var __riverStackAcresFarmProfileOwners: Map<string, string> | undefined;
 }
 
 const memoryProfiles = globalThis.__riverRoomProfiles ?? new Map<string, StoredProfile>();
 globalThis.__riverRoomProfiles = memoryProfiles;
+const farmProfileOwners = globalThis.__riverStackAcresFarmProfileOwners ?? new Map<string, string>();
+globalThis.__riverStackAcresFarmProfileOwners = farmProfileOwners;
+
+function goldOwnerProfileId(profileId: string): string {
+  return farmProfileOwners.get(profileId) ?? profileId;
+}
 
 // Memory-mode mirror of gold_ledger, keyed the same way the migration's
 // unique index is: `${correlationId}:${kind}`. Only used when adminClient()
@@ -210,7 +219,7 @@ export function setEquippedInMemory(token: string, equipped: EquippedCosmetics, 
 }
 
 
-export async function ensureProfile(token: string, preferredName?: string): Promise<PlayerProfile> {
+async function ensureBaseProfile(token: string, preferredName?: string): Promise<PlayerProfile> {
   const startingName = startingDisplayName(preferredName);
   const supabase = adminClient();
   if (!supabase) {
@@ -296,6 +305,36 @@ export async function ensureProfile(token: string, preferredName?: string): Prom
     throw new Error(`Could not create profile: ${error.message}`);
   }
   return publicProfile(fromRow(data));
+}
+
+/** The profile identity StackAcres stores under for the active farm slot.
+ * Slot 1 intentionally stays the player's existing identity, preserving every
+ * current save. Extra slots use private profile IDs; Gold still resolves to
+ * the owning player through goldOwnerProfileId(). */
+export async function ensureProfile(token: string, preferredName?: string): Promise<PlayerProfile> {
+  const owner = await ensureBaseProfile(token, preferredName);
+  const slot = currentStackAcresSaveSlot();
+  if (slot === null || slot === 1) return owner;
+  const farmProfileId = await activateStackAcresSaveSlot(owner.id, slot);
+  farmProfileOwners.set(farmProfileId, owner.id);
+  return { ...owner, id: farmProfileId };
+}
+
+export async function listFarmSaves(token: string) {
+  const owner = await ensureBaseProfile(token);
+  return listStackAcresSaveSlots(owner.id);
+}
+
+export async function deleteFarmSave(token: string, slot: number): Promise<boolean> {
+  const owner = await ensureBaseProfile(token);
+  return deleteStackAcresSaveSlot(owner.id, slot);
+}
+
+export async function selectFarmSave(token: string, slot: number, name?: string): Promise<string> {
+  const owner = await ensureBaseProfile(token);
+  const farmProfileId = await activateStackAcresSaveSlot(owner.id, slot, name);
+  if (farmProfileId !== owner.id) farmProfileOwners.set(farmProfileId, owner.id);
+  return farmProfileId;
 }
 
 /**
@@ -1006,6 +1045,7 @@ export async function recordSeenIp(token: string, ip: string): Promise<void> {
  * fixes, tournament prizes), not a purchase.
  */
 export async function adjustGold(profileId: string, delta: number): Promise<PlayerProfile> {
+  profileId = goldOwnerProfileId(profileId);
   if (!Number.isInteger(delta) || delta === 0) throw new Error("Invalid Gold adjustment.");
   const now = new Date().toISOString();
   const supabase = adminClient();
@@ -1058,6 +1098,7 @@ export async function spendGoldByProfile(
   profileId: string,
   amount: number,
 ): Promise<PlayerProfile | null> {
+  profileId = goldOwnerProfileId(profileId);
   if (!(await debitGoldByProfile(profileId, amount))) return null;
   const supabase = adminClient();
   if (!supabase) {
@@ -1080,6 +1121,7 @@ export async function spendGoldByProfile(
  * profile read afterwards can fail with the Gold already taken.
  */
 export async function debitGoldByProfile(profileId: string, amount: number): Promise<boolean> {
+  profileId = goldOwnerProfileId(profileId);
   if (!Number.isInteger(amount) || amount <= 0) throw new Error("Invalid Gold amount.");
   const supabase = adminClient();
   if (!supabase) {
@@ -1114,6 +1156,7 @@ export async function creditGoldByProfile(
   profileId: string,
   amount: number,
 ): Promise<PlayerProfile | null> {
+  profileId = goldOwnerProfileId(profileId);
   if (!Number.isInteger(amount) || amount <= 0) throw new Error("Invalid Gold amount.");
   const supabase = adminClient();
   if (!supabase) {
@@ -1167,6 +1210,7 @@ export async function spendGoldByProfileLedgered(
   correlationId: string,
   reason: string,
 ): Promise<LedgeredGoldResult> {
+  profileId = goldOwnerProfileId(profileId);
   if (!Number.isInteger(amount) || amount <= 0) throw new Error("Invalid Gold amount.");
   if (!correlationId) throw new Error("correlationId is required.");
   const supabase = adminClient();
@@ -1253,6 +1297,7 @@ export async function creditGoldByProfileLedgered(
   correlationId: string,
   reason: string,
 ): Promise<LedgeredGoldResult> {
+  profileId = goldOwnerProfileId(profileId);
   if (!Number.isInteger(amount) || amount <= 0) throw new Error("Invalid Gold amount.");
   if (!correlationId) throw new Error("correlationId is required.");
   const supabase = adminClient();
@@ -1375,5 +1420,6 @@ export async function completeOnboardingTour(token: string): Promise<void> {
 
 /** Flags (or unflags) a profile so spendGold never actually deducts from it, for gifting a specific person free play. */
 export async function setUnlimitedGold(profileId: string, unlimited: boolean): Promise<void> {
+  profileId = goldOwnerProfileId(profileId);
   return setProfileFlag(profileId, "unlimitedGold", unlimited, "unlimited_gold", "Gold flag");
 }

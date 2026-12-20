@@ -394,6 +394,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
       setFarmerSheet: (image) => sceneRef.current?.setFarmerSheet(image),
       emote: (who, kind) => sceneRef.current?.emote(who, kind),
       gymSession: (station) => sceneRef.current?.gymSession(station),
+      swingHit: (tag, left, total, item) => sceneRef.current?.swingHit(tag, left, total, item),
       sleep: async (whileDark) => {
         const scene = sceneRef.current;
         if (scene) await scene.sleep(whileDark);

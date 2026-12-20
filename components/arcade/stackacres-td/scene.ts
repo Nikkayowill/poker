@@ -441,6 +441,9 @@ const CHARGE_MS = 350;
 /** Gap between one bed of a row and the next going off, so the dust runs down it like a wave. */
 const ROW_RIPPLE_MS = 55;
 /** How long the Gym's bags and treadmills move after a session. */
+/** How long a tree or boulder keeps its health bar up after the last swing, and the depth it draws at (over everything). */
+const HEALTH_BAR_MS = 2600;
+const HEALTH_BAR_DEPTH = 1_000_000;
 const GYM_SESSION_MS = 2400;
 const REACH = 26; // how close the farmer stands before the shell's menu opens
 const TAP_SLOP = 14; // css px a finger may drift and still count as a tap
@@ -3066,6 +3069,54 @@ export class TopdownScene extends Phaser.Scene {
   /** A session at one of the Gym's stations: the bags swing or the treadmills run for a few seconds. The weights have no loop. */
   gymSession(station: GymStationId): void {
     this.loops.trigger(`gym-${station}`, this.time.now, GYM_SESSION_MS);
+  }
+
+  /**
+   * A swing at a tree, boulder or clearing target has landed (the shell worked out what it left). A health bar shows over
+   * it for a couple of seconds and a piece of Wood or Stone drops off it, so every swing shows. Nothing here is
+   * authority: what it paid is the server's, and the felling itself is `breakApart`.
+   */
+  swingHit(tag: string, left: number, total: number, item: "wood" | "stone"): void {
+    if (!this.booted) return;
+    this.time.delayedCall(SWING_STRIKE_MS, () => {
+      const parts = this.propImages.filter(({ spec, stump }) => spec.tag === tag && !stump);
+      if (parts.length === 0) return;
+      const images = parts.flatMap(({ image, canopy }) => (canopy ? [image, canopy] : [image]));
+      const base = { x: parts[0].spec.x, y: parts[0].spec.y };
+      if (left <= 0) {
+        this.clearHealthBar(tag);
+        return;
+      }
+      const top = Math.min(...images.map((image) => image.y - image.originY * image.displayHeight));
+      this.showHealthBar(tag, base.x, Math.max(top - 4, base.y - 60), left / total);
+      if (this.reducedMotion) return;
+      const away = this.player.x > base.x ? -1 : 1;
+      const rest = { x: base.x + away * (6 + Math.random() * 6), y: base.y + 2 + Math.random() * 3 };
+      this.drops.drop(item, { x: base.x, y: base.y - 14 - Math.random() * 8 }, [rest], this.time.now);
+    });
+  }
+
+  private healthBars = new Map<string, { back: Phaser.GameObjects.Rectangle; fill: Phaser.GameObjects.Rectangle; timer: Phaser.Time.TimerEvent }>();
+
+  private clearHealthBar(tag: string): void {
+    const bar = this.healthBars.get(tag);
+    if (!bar) return;
+    bar.timer.remove(false);
+    bar.back.destroy();
+    bar.fill.destroy();
+    this.healthBars.delete(tag);
+  }
+
+  private showHealthBar(tag: string, x: number, y: number, fraction: number): void {
+    this.clearHealthBar(tag);
+    const width = 20;
+    const back = this.keep(this.add.rectangle(x, y, width + 2, 4, 0x1a1210, 0.9).setDepth(HEALTH_BAR_DEPTH));
+    const colour = fraction > 0.6 ? 0x6fcf5a : fraction > 0.3 ? 0xe6c04a : 0xd8523f;
+    const fill = this.keep(
+      this.add.rectangle(x - width / 2, y, Math.max(1, Math.round(width * fraction)), 2, colour).setOrigin(0, 0.5).setDepth(HEALTH_BAR_DEPTH + 1),
+    );
+    const timer = this.time.delayedCall(HEALTH_BAR_MS, () => this.clearHealthBar(tag));
+    this.healthBars.set(tag, { back, fill, timer });
   }
 
   /** An emote bubble over the farmer or someone on the map (see people-life.ts). */

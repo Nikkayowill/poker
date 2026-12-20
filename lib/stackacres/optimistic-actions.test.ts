@@ -1,4 +1,6 @@
 import { cropFieldObstaclePlacements } from "./crop-field-obstacles";
+import { landTreeThickness } from "./land-tree-thickness";
+import { WOOD_PER_HIT_BY_THICKNESS } from "./wood";
 import { isWildMapTile, mapToSoilTile } from "./hoeable";
 import { acreAtMapTile } from "./acres";
 import { isFenceableMapTile } from "./fences";
@@ -1054,7 +1056,10 @@ describe("clearing land", () => {
       ctx({ energy: { level: 50, updatedAt: NOW.toISOString() } }),
     );
     expect(patch?.energy?.level).toBe(50 - LAND_SWING_ENERGY);
-    expect(patch?.inventory?.wood).toBe(def.perHit);
+    // A tree pays by its trunk, so the guess is the same number the server pays.
+    const thickness = landTreeThickness(tree);
+    expect(thickness).toBeDefined();
+    expect(patch?.inventory?.wood).toBe(WOOD_PER_HIT_BY_THICKNESS[thickness ?? "medium"]);
     const guessed = patch?.landObstacles?.find((obstacle) => obstacle.id === tree.id);
     expect(guessed?.hitsRemaining).toBe(def.hits - 1);
     expect(guessed?.cleared).toBe(false);

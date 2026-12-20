@@ -247,6 +247,8 @@ export interface StackAcresWorldApi {
   emote: (who: EmoteTarget, kind: EmoteKind) => void;
   /** The Gym's equipment moves for a few seconds after a session at this station. */
   gymSession: (station: GymStationId) => void;
+  /** A swing at a tree, boulder or clearing target landed: its health bar and a falling piece. `left` is health out of `total`. */
+  swingHit: (tag: string, left: number, total: number, item: "wood" | "stone") => void;
   /**
    * Puts the fishing gauge up over the map: the skill half of a cast (see
    * lib/stackacres/fishing-gauge.ts). The world owns it because the gauge is

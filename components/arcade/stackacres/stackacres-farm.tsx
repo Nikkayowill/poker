@@ -147,6 +147,7 @@ import { HUNTING_TAG_PRICE } from "@/lib/stackacres/hunting-tags";
 import type { HuntStarted, HuntView, ShotOutcome } from "@/lib/stackacres/hunt-types";
 import type { WoodNodeSnapshot } from "@/lib/stackacres/wood";
 import type { StoneNodeSnapshot } from "@/lib/stackacres/stone-nodes";
+import { previewStoneSwing, previewTreeSwing, swingFloatText } from "@/lib/stackacres/swing-preview";
 import { forageEnergyGain, type ForageNodeSnapshot } from "@/lib/stackacres/forage";
 import {
   ACTION_BATCH_WINDOW_MS,
@@ -309,6 +310,7 @@ import { type Action, intentOf, newIntentKey, purchaseCueText, unitsBeingCollect
 import {
   createsStackAcresUnit,
   isOptimisticUnitId,
+  predictLandSwing,
   predictStackAcresAction,
   unitIdsIn,
   withResolvedUnitIds,
@@ -2203,6 +2205,17 @@ export function StackAcresFarm() {
       const guessedFrom = buildPredictContext();
       const patch = predictStackAcresAction(requested, guessedFrom);
       const optimisticApplied = patch !== null;
+      // A swing at land being cleared floats what it pays and how many swings are left right now, off the same guess,
+      // instead of after the server's answer.
+      const landSwing = patch ? predictLandSwing(requested, guessedFrom) : null;
+      if (landSwing && requested.action === "work-land" && landSwing.item) {
+        const item = landSwing.item === "stone" ? "stone" : "wood";
+        if (tapAnchor.current && landSwing.quantity > 0) {
+          const left = landSwing.cleared ? "Down!" : `${landSwing.swingsLeft} ${landSwing.swingsLeft === 1 ? "swing" : "swings"} left`;
+          world.current?.floatAt(tapAnchor.current, `+${landSwing.quantity} ${item === "stone" ? "Stone" : "Wood"} · ${left}`, "gain");
+        }
+        world.current?.swingHit(`land:${requested.obstacleId}`, landSwing.left, landSwing.total, item);
+      }
       const guessed = patch ? guessClaims(guessedFrom, patch) : [];
       // A made-up crop is already held by its own sowing until that lands, so
       // a guess on one does not hold it too; it is carried onto the real row
@@ -2568,17 +2581,6 @@ export function StackAcresFarm() {
           world.current?.gymSession(data.workedOut.station);
           world.current?.floatAt(anchor, `+${data.workedOut.xp} Fitness · ${def.energy} energy`, "gain");
           if (data.workedOut.leveledUp) setLastCollect({ text: `Fitness is now level ${data.workedOut.level}. Hard work wears you out less.`, nonce: Date.now() });
-        }
-        // A swing at a tree or boulder floats what it paid and how much health the thing has left.
-        if (body.action === "chop-tree" && data.woodChopped && anchor) {
-          const left = data.woodNodes?.find((node) => node.nodeId === data.woodChopped?.nodeId)?.hitsRemaining ?? 0;
-          const tail = data.woodChopped.felled ? "Timber!" : `${left} ${left === 1 ? "swing" : "swings"} left`;
-          world.current?.floatAt(anchor, `+${data.woodChopped.quantity} Wood · ${tail}`, "gain");
-        }
-        if (body.action === "mine-stone" && data.stoneMined?.landed && anchor) {
-          const left = data.stoneNodes?.find((node) => body.action === "mine-stone" && node.nodeId === body.nodeId)?.hitsRemaining ?? 0;
-          const tail = data.stoneMined.broke ? "Broke!" : `${left} ${left === 1 ? "swing" : "swings"} left`;
-          world.current?.floatAt(anchor, `+${data.stoneMined.amount} Stone · ${tail}`, "gain");
         }
         // The dialogue moves from "greeting" to "result" here, on the one
         // response a gift ever gives -- a decline never reaches this
@@ -4464,9 +4466,15 @@ export function StackAcresFarm() {
   const onWorldTreeTap = useCallback(
     (nodeId: string, at: TapPoint) => {
       tapAnchor.current = at;
+      // What this swing pays and leaves is known now, so the bar, the falling Wood and the float come with the blow.
+      const preview = inFlight.current.has(intentOf({ action: "chop-tree", nodeId })) ? null : previewTreeSwing(woodNodes.find((node) => node.nodeId === nodeId), nodeId, axe, levelForXp(skills.forestry), new Date());
+      if (preview) {
+        world.current?.floatAt(at, swingFloatText(preview), "gain");
+        world.current?.swingHit(`tree:${nodeId}`, preview.left, preview.total, "wood");
+      }
       void act({ action: "chop-tree", nodeId });
     },
-    [act],
+    [act, woodNodes, axe, skills.forestry],
   );
 
   /**
@@ -4501,9 +4509,14 @@ export function StackAcresFarm() {
   const onWorldStoneTap = useCallback(
     (nodeId: string, at: TapPoint) => {
       tapAnchor.current = at;
+      const preview = inFlight.current.has(intentOf({ action: "mine-stone", nodeId })) ? null : previewStoneSwing(stoneNodes.find((node) => node.nodeId === nodeId));
+      if (preview) {
+        world.current?.floatAt(at, swingFloatText(preview), "gain");
+        world.current?.swingHit(nodeId, preview.left, preview.total, "stone");
+      }
       void act({ action: "mine-stone", nodeId });
     },
-    [act],
+    [act, stoneNodes],
   );
 
   /** A swing at something standing on land being cleared. Same split as `onWorldTreeTap`. */

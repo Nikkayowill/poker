@@ -16,6 +16,8 @@
 
 import { AXE_DAMAGE, type AxeLevel } from "./axe";
 import { STONE_NODES_ON_A_MAP } from "./stone-nodes";
+import type { TreeThickness } from "./tree-nodes";
+import { WOOD_FELL_BONUS_BY_THICKNESS, WOOD_PER_HIT_BY_THICKNESS } from "./wood";
 import type { MachineRawItem } from "./machine-items";
 import type { SectorId } from "./sectors";
 import { seededRandom } from "./world";
@@ -180,6 +182,7 @@ export function swingAtLandObstacle(
   state: LandObstacleState,
   now: Date,
   damage = 1,
+  thickness?: TreeThickness,
 ): LandSwingResult | null {
   if (isLandObstacleCleared(state)) return null;
   const def = LAND_OBSTACLE_DEFS[kind];
@@ -187,7 +190,10 @@ export function swingAtLandObstacle(
   const dealt = Math.min(Math.max(1, Math.trunc(damage)), Math.max(1, state.hitsRemaining));
   const hitsRemaining = state.hitsRemaining - dealt;
   const cleared = hitsRemaining <= 0;
-  const quantity = def.item === null ? 0 : def.perHit * dealt + (cleared ? def.clearBonus : 0);
+  // A tree pays by its trunk, the same as a Homestead tree (./wood.ts); anything else pays its own flat rate.
+  const perHit = kind === "tree" && thickness ? WOOD_PER_HIT_BY_THICKNESS[thickness] : def.perHit;
+  const clearBonus = kind === "tree" && thickness ? WOOD_FELL_BONUS_BY_THICKNESS[thickness] : def.clearBonus;
+  const quantity = def.item === null ? 0 : perHit * dealt + (cleared ? clearBonus : 0);
   return {
     nextState: cleared ? { hitsRemaining: 0, clearedAt: now.toISOString() } : { hitsRemaining, clearedAt: null },
     item: def.item,

@@ -184,6 +184,7 @@ test("the farm screen keeps one purse, hides the Harvest key until something is 
     await page.addInitScript(() => window.localStorage.setItem("sa-ray-welcomed", "1"));
     await page.goto("/games/stackacres");
     await page.getByRole("button", { name: "Play", exact: true }).click({ timeout: 15_000 });
+    await page.getByRole("button", { name: "Open farm save 1" }).click({ timeout: 15_000 });
     await page.waitForFunction(() => Boolean((window as unknown as { __stackacres?: unknown }).__stackacres));
     await page.waitForTimeout(1500);
 

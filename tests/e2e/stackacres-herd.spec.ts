@@ -92,6 +92,7 @@ async function openFarm(page: Page) {
   });
   await page.goto("/games/stackacres");
   await page.getByRole("button", { name: "Play", exact: true }).click({ timeout: 15_000 });
+  await page.getByRole("button", { name: "Open farm save 1" }).click({ timeout: 15_000 });
   await page.waitForFunction(() => Boolean((window as unknown as { __stackacres?: unknown }).__stackacres), null, { timeout: 60_000 });
   await page.waitForTimeout(1500);
 }
@@ -209,6 +210,7 @@ test("the herd bar opens on its own and a tap on grass sets the sheep down", asy
   // A reload keeps the sheep where it stands.
   await page.reload();
   await page.getByRole("button", { name: "Play", exact: true }).click({ timeout: 15_000 });
+  await page.getByRole("button", { name: "Open farm save 1" }).click({ timeout: 15_000 });
   await page.waitForFunction(() => Boolean((window as unknown as { __stackacres?: unknown }).__stackacres), null, { timeout: 60_000 });
   expect((await read(context)).units.find((unit) => unit.id === sheep.id)).toMatchObject({ mapTx: GRASS_C.tx, mapTy: GRASS_C.ty });
 });

@@ -30,6 +30,7 @@ async function openFarm(context: BrowserContext, page: Page) {
   });
   await page.goto("/games/stackacres");
   await page.getByRole("button", { name: "Play", exact: true }).click({ timeout: 30_000 });
+  await page.getByRole("button", { name: "Open farm save 1" }).click({ timeout: 30_000 });
   await page.waitForFunction(() => "__stackacres" in window, null, { timeout: 60_000 });
 }
 

@@ -88,6 +88,7 @@ test("the title screen offers Play, Settings and Back to StackChips", async ({ b
 
     // Play enters the farm.
     await page.getByRole("button", { name: "Play", exact: true }).click();
+    await page.getByRole("button", { name: "Open farm save 1" }).click();
     await page.waitForFunction(() => "__stackacres" in window, null, { timeout: 60_000 });
   } finally {
     await farmerContext.close();
@@ -208,6 +209,7 @@ test("a first-time profile gets the spotlight tour over the tool belt, the world
     });
     await page.goto("/games/stackacres");
     await page.getByRole("button", { name: "Play", exact: true }).click();
+    await page.getByRole("button", { name: "Open farm save 1" }).click();
     await page.waitForFunction(() => "__stackacres" in window, null, { timeout: 60_000 });
 
     // driver.js's popover carries this class regardless of which step is live.

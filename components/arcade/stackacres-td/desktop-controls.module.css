@@ -1,0 +1,34 @@
+.controls { display: none; }
+@media (hover: hover) and (pointer: fine) {
+  .controls:not([hidden]) {
+    display: grid;
+    justify-items: center;
+    gap: 6px;
+    position: absolute;
+    left: var(--hud-left, 16px);
+    bottom: var(--hud-bottom, 16px);
+    z-index: 3;
+    color: #fff4d2;
+    text-shadow: 0 1px 3px #000;
+  }
+}
+.pad { display: grid; grid-template: repeat(2, 38px) / repeat(3, 38px); gap: 4px; }
+.pad button, .settings {
+  border: 2px solid #b98b50;
+  border-radius: 8px;
+  background: #34291fed;
+  color: #fff4d2;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+}
+.pad button { font-size: 24px; line-height: 1; }
+.pad button:hover, .settings:hover { background: #61482e; }
+.pad button:active { background: #94703f; }
+.pad button:focus-visible, .settings:focus-visible { outline: 3px solid #ffe5a0; outline-offset: 2px; }
+.up { grid-area: 1 / 2; }
+.left { grid-area: 2 / 1; }
+.down { grid-area: 2 / 2; }
+.right { grid-area: 2 / 3; }
+.settings { padding: 5px 10px; font-size: 12px; }
+.controls small { font-size: 11px; background: #241c16dc; padding: 3px 6px; border-radius: 4px; }

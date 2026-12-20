@@ -2837,15 +2837,23 @@ export async function listStackAcresFilledSupply(profileId: string): Promise<{ i
       .filter((contract) => contract.profileId === profileId && contract.status === "fulfilled")
       .map((contract) => ({ item: contract.item, quantity: contract.quantity }));
   }
-  const { data, error } = await supabase
-    .from("homestead_contracts")
-    .select("item, quantity")
-    .eq("profile_id", profileId)
-    .eq("status", "fulfilled");
-  if (error) throw new Error(`Could not read filled supply orders: ${error.message}`);
-  return ((data ?? []) as { item: string; quantity: number | string }[]).flatMap((row) =>
-    isMachineItem(row.item) ? [{ item: row.item, quantity: Number(row.quantity) }] : [],
-  );
+  // Paged, since the API caps a single read at 1,000 rows and a long-time player can fill more orders than that.
+  const PAGE = 1000;
+  const rows: { item: string; quantity: number | string }[] = [];
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await supabase
+      .from("homestead_contracts")
+      .select("item, quantity")
+      .eq("profile_id", profileId)
+      .eq("status", "fulfilled")
+      .order("id")
+      .range(from, from + PAGE - 1);
+    if (error) throw new Error(`Could not read filled supply orders: ${error.message}`);
+    const page = (data ?? []) as { item: string; quantity: number | string }[];
+    rows.push(...page);
+    if (page.length < PAGE) break;
+  }
+  return rows.flatMap((row) => (isMachineItem(row.item) ? [{ item: row.item, quantity: Number(row.quantity) }] : []));
 }
 
 /**

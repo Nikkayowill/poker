@@ -197,3 +197,15 @@ describe("the Community & Grocery Supply Board", () => {
     expect(MACHINE_PROCESSED_ITEMS.length).toBeGreaterThan(0);
   });
 });
+
+describe("orders the farm can refill", () => {
+  it("never posts a good the farm only holds a few of and can't make again", () => {
+    const items = contractableItems({ machineKinds: [], ownedStocks: [], inventory: { wool_blanket: 1, venison_stew: 2 } });
+    expect(items).not.toContain("wool_blanket");
+    expect(items).not.toContain("venison_stew");
+  });
+
+  it("still counts held goods as recipe inputs", () => {
+    expect(contractableItems({ machineKinds: ["dairy"], ownedStocks: [], inventory: { milk: 3 } })).toContain("cheese");
+  });
+});

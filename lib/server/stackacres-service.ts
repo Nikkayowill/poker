@@ -520,7 +520,7 @@ import {
   type StackAcresEnergyAnchor,
 } from "@/lib/stackacres/energy";
 import { NOT_SLEEPY, STACKACRES_DAY_MS, canSleepAt, gameDayAt, gameHourAt, growDayAt, offsetAfterSleep } from "@/lib/stackacres/clock";
-import { communitySupplyFrom, INSTITUTION_LABELS, isInstitutionId, type CommunitySupply } from "@/lib/stackacres/institutions";
+import { communitySupplyFrom, INSTITUTION_LABELS, isInstitutionId, type CommunitySupply, type InstitutionId } from "@/lib/stackacres/institutions";
 import { nextStage, repairBlock, repairBlockMessage, type RevivalStages } from "@/lib/stackacres/revival";
 import { advanceStackAcresRevival, readStackAcresRevival } from "./stackacres-revival-store";
 import { isRainyDay, rainyDaysAround } from "@/lib/stackacres/weather";
@@ -8594,8 +8594,12 @@ export async function repairStackAcresInstitution(token: string, institutionInpu
   try {
     advanced = await advanceStackAcresRevival(profile.id, institution, next.number - 1);
   } catch (error) {
-    // The write may have landed with only its answer lost; then the repair stands and stays paid for.
-    const landed = await readStackAcresRevival(profile.id).then((now) => now[institution] >= next.number).catch(() => false);
+    // The write may have landed with only its answer lost; then the repair stands and stays paid for. If even the
+    // re-read fails we can't tell, and refunding then could hand out a free stage, so nothing goes back.
+    const landed = await confirmRevivalStage(profile.id, institution, next.number);
+    if (landed === null) {
+      throw new StackAcresRequestError("Couldn't confirm the repair. Reload to see where it stands.", 503);
+    }
     if (!landed) {
       await giveBack();
       throw error;
@@ -8607,4 +8611,16 @@ export async function repairStackAcresInstitution(token: string, institutionInpu
     throw new StackAcresRequestError(`The ${label} was already repaired.`, 409, { round: await snapshots(profile.id, now) });
   }
   return view(await ensureProfile(token), now);
+}
+
+/** Whether `institution` has reached `stage`, read up to twice, or null when neither read answered. */
+async function confirmRevivalStage(profileId: string, institution: InstitutionId, stage: number): Promise<boolean | null> {
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      return (await readStackAcresRevival(profileId))[institution] >= stage;
+    } catch {
+      // Read again once.
+    }
+  }
+  return null;
 }

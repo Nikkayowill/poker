@@ -75,7 +75,6 @@ import {
 } from "@/lib/stackacres-td/fishing-line";
 import { PERFECT_CAST } from "@/lib/stackacres/fishing";
 import { SOIL_TILE, createSoilMap, hasSoilTile, soilNeighborMask, soilTileAt, soilTileKey, type SoilTile } from "@/lib/stackacres/soil";
-import type { FieldToolPreview } from "@/lib/stackacres/toolbelt";
 import { isSoilTileEnriched } from "@/lib/stackacres/soil-enrich";
 import {
   axeSound,
@@ -153,7 +152,8 @@ import type { GuardDog } from "@/lib/stackacres/guard-dog";
 import type { MapPlaceId } from "@/lib/stackacres/map-places";
 import { MAP_AREA_NAMES, type MapAreaId, type MapPin } from "@/lib/stackacres/map-layout";
 import type { ZoneId } from "@/lib/stackacres/zones";
-import type { StackAcresSceneUnit, StackAcresWorldProps, TapPoint, TravelerUnlocks, UseSquare } from "../stackacres/world-contract";
+import type { FrontProbe, StackAcresSceneUnit, TapPoint, TravelerUnlocks, UseSquare } from "../stackacres/world-contract";
+import { interactWordForTag, type SmartWorldTarget } from "@/lib/stackacres/smart-action";
 import type { EmoteKind, EmoteTarget, FarmerAction, RevealedFish } from "../stackacres/world-contract";
 import { AmbientLife, type AmbientSpec } from "./ambient-life";
 import { AmbientAnims } from "./ambient-anim";
@@ -354,14 +354,14 @@ const FOREST_SHRINK = 16;
 const FALL_SPEED = 40;
 /**
  * The built Greenhouse, put up on the yard square the player chose (lib/stackacres/greenhouse-site.ts). Its
- * picture is the supplied glasshouse in public/stackacres/sprites, the only one there is, fetched once a farm
+ * picture is the glasshouse in public/stackacres-td/common, the only one there is, fetched once a farm
  * builds it or starts placing it, and shrunk to the props sheet's two texels per map unit (`bakeGreenhouse`).
  * `front` is where its two front walls meet the ground, as a share of the picture: that corner stands on the
  * middle of its plan's bottom edge.
  */
 const GREENHOUSE = {
   tag: "greenhouse",
-  art: "/stackacres/sprites/greenhouse.webp",
+  art: "/stackacres-td/common/building-greenhouse.png",
   source: "greenhouse-source",
   texture: "greenhouse",
   /** Map units across: its plan's 80 and a little glass beyond. */
@@ -550,7 +550,8 @@ export interface TopdownCallbacks {
   onCityScale: (maxZoom: number | null) => number;
   onReady: () => void;
   onUseSquare: (square: UseSquare) => void;
-  fieldToolPreview: NonNullable<StackAcresWorldProps["fieldToolPreview"]>;
+  /** What stands in front of him, said only when his tile, his facing or an action changes. Null where nothing can be worked: indoors, mid-cast, mid-crossing. */
+  onFront: (probe: FrontProbe | null) => void;
   /** The Use key has been held long enough to show what a better hoe will work; null once it is let go or he walks. */
   onUseCharge: (square: UseSquare | null) => void;
   onGroundTap: (zone: ZoneId, at: TapPoint, world: WorldPoint) => void;
@@ -764,8 +765,6 @@ export class TopdownScene extends Phaser.Scene {
   private preview: Phaser.GameObjects.Graphics | null = null;
   /** The squares a held Use key will work, drawn green until it is let go. */
   private workPreview: Phaser.GameObjects.Container | null = null;
-  private toolTarget: Phaser.GameObjects.Graphics | null = null;
-  private toolTargetKind: FieldToolPreview | null = null;
   /** The sprinkler on the belt, while one is: the beds it would water are shaded round the square he faces. */
   private sprinklerKind: SprinklerKind | null = null;
   private sprinklerPreview: Phaser.GameObjects.Container | null = null;
@@ -780,6 +779,17 @@ export class TopdownScene extends Phaser.Scene {
   private path: Point[] = [];
   private pending: Target | null = null;
   private facing: Dir = "down";
+  /** Where he stood and which way he faced when the front was last probed, so the probe runs on a change and never per frame. */
+  private frontTx = NaN;
+  private frontTy = NaN;
+  private frontFacing: Dir | null = null;
+  private frontIndoor = false;
+  private frontDirty = true;
+  /** The tap target in front of him (a person, a counter, a tree, a rock, a bush), kept for the Smart Action press. */
+  private frontTarget: Target | null = null;
+  /** The shell has an action for the front square: mark it. */
+  private smartLit = false;
+  private frontMark: Phaser.GameObjects.Image | null = null;
   private booted = false;
   private down: { x: number; y: number; t: number } | null = null;
   /**
@@ -960,6 +970,7 @@ export class TopdownScene extends Phaser.Scene {
     this.load.atlas(LIVESTOCK_TEXTURE, `${ASSETS}/common/livestock.png`, `${ASSETS}/common/livestock.json`);
     this.load.atlas("buildings", `${ASSETS}/common/buildings.png`, `${ASSETS}/common/buildings.json`);
     this.load.image("forest", `${ASSETS}/common/forest.png`);
+    this.load.image("kit-bracket", `${ASSETS}/ui/mui/bracket-tile.png`);
     this.load.image("ray-letter", `${ASSETS}/common/ray-letter.png`);
     this.load.spritesheet("delivery-truck", `${ASSETS}/common/delivery-truck.png`, { frameWidth: 144, frameHeight: 144 });
     this.load.spritesheet("cobble", `${ASSETS}/common/cobble.png`, { frameWidth: 32, frameHeight: 32 });
@@ -1085,8 +1096,8 @@ export class TopdownScene extends Phaser.Scene {
     if (this.charging !== null) this.updateCharge(time);
     if (this.sprinklerKind !== null) this.updateSprinklerPreview();
     if (this.useDown && this.isWalking()) this.useSquare(true);
-    this.updateToolTarget();
     this.checkNearWater();
+    this.checkFront();
     if (this.shake.ms > 0) this.shake.ms = Math.max(0, this.shake.ms - delta);
     if (this.areaName === "city" && this.touch && this.fitZoom > 1 && !this.travelling && !this.cast
       && !this.zoomedByPlayer && this.touches.size === 0 && this.cityBudget.shouldReduce(this.game.loop.rawDelta)) {
@@ -1507,6 +1518,9 @@ export class TopdownScene extends Phaser.Scene {
 
   private enterArea(name: TopdownArea, spawn: Point): void {
     this.moves += 1;
+    this.frontDirty = true;
+    this.frontMark = null;
+    this.frontTarget = null;
     // A cast's bobber and line are kept objects on the old area's layer, so a
     // rebuild would leave the run pointing at destroyed sprites and the input
     // lock on forever. Dropping it here is the one place that cannot happen.
@@ -1567,8 +1581,6 @@ export class TopdownScene extends Phaser.Scene {
     this.wetTiles.clear();
     this.unitNodes.clear();
     this.preview = null;
-    this.toolTarget = null;
-    this.toolTargetKind = null;
     this.marker = null;
 
     if (this.touch && (this.areaName === "city") !== (name === "city")) {
@@ -3029,6 +3041,7 @@ export class TopdownScene extends Phaser.Scene {
 
   private onActionDone = (): void => {
     this.acting = false;
+    this.frontDirty = true;
     if (this.path.length === 0) this.player.setFrame(STANDING[this.facing]);
     this.people.stood(this.time.now);
   };
@@ -3758,54 +3771,6 @@ export class TopdownScene extends Phaser.Scene {
     this.workPreview = group;
   }
 
-  private updateToolTarget(): void {
-    if (this.visitor || !this.bedArea() || this.travelling || this.buildMode ||
-        this.cast || this.swing || this.acting || this.workPreview?.active) {
-      this.toolTarget?.setVisible(false);
-      return;
-    }
-    const { mx, my } = facedTile(this.pos, this.facing, SOIL_TILE);
-    if (mx < 0 || my < 0 || mx >= this.grid.width || my >= this.grid.height) {
-      this.toolTarget?.setVisible(false);
-      return;
-    }
-    const front = tileCentre({ mx, my }, SOIL_TILE);
-    const tile = this.isOpenTile(mx, my) ? this.soilSquareAt(front) : null;
-    const unitId = tile ? this.unitTiles.get(soilTileKey(tile.tx, tile.ty)) ?? null : null;
-    const kind = this.callbacks.fieldToolPreview(tile, unitId);
-    if (!kind) {
-      this.toolTarget?.setVisible(false);
-      return;
-    }
-
-    const mark = this.toolTarget ??= this.keep(this.add.graphics());
-    if (this.toolTargetKind !== kind) {
-      mark.clear();
-      this.drawToolTarget(mark, kind);
-      this.toolTargetKind = kind;
-    }
-    const crop = kind === "harvest" && unitId !== null ? this.unitNodes.get(unitId)?.sprite : undefined;
-    const depth = crop ? crop.depth + 0.5 : kind === "blocked" ? front.y + SOIL_TILE : -4;
-    if (mark.depth !== depth) mark.setDepth(depth);
-    mark.setPosition(crop?.x ?? front.x, crop ? crop.y - crop.displayHeight - 3 : front.y).setVisible(true);
-  }
-
-  private drawToolTarget(mark: Phaser.GameObjects.Graphics, kind: FieldToolPreview): void {
-    if (kind === "harvest") {
-      mark.fillStyle(0xffde85, 0.9).fillRect(-0.5, -2.5, 1, 5).fillRect(-2.5, -0.5, 5, 1);
-      return;
-    }
-    if (kind === "blocked") {
-      mark.fillStyle(0xe0ba9d, 0.55).fillRect(-2, 1, 4, 1);
-      return;
-    }
-    const color = kind === "water" ? 0x9ce1ff : kind === "seed" ? 0xbbef9f : 0xffe1a3;
-    mark.fillStyle(color, 0.16).fillRect(-7, -7, 14, 14);
-    mark.lineStyle(1, color, 0.75).strokeRect(-6.5, -6.5, 13, 13);
-    if (kind === "seed") mark.fillStyle(color, 0.95).fillRect(-1, 0, 2, 2).fillRect(2, -2, 1, 1);
-    if (kind === "water") mark.fillStyle(color, 0.95).fillRect(-0.5, -3, 1, 2).fillRect(-1.5, -1, 3, 2);
-  }
-
   /** Held still long enough, show the row; moving off first makes it the plain press it always was. */
   private updateCharge(time: number): void {
     if (this.charging === null) return;
@@ -3926,7 +3891,91 @@ export class TopdownScene extends Phaser.Scene {
     const tile = this.soilSquareAt(front);
     const key = tile ? soilTileKey(tile.tx, tile.ty) : null;
     const unitId = key !== null ? this.unitTiles.get(key) ?? null : this.nearestUnit();
-    return { tile, unitId, at: this.mapToCss(front), stroke, facing: this.facing };
+    return { tile, unitId, at: this.mapToCss(front), stroke, facing: this.facing, world: this.frontWorld() };
+  }
+
+  /** What the last probe found in front of him, for the shell's priority rules. */
+  private frontWorld(): SmartWorldTarget | null {
+    const target = this.frontTarget;
+    if (!target) return null;
+    if (target.kind === "npc") return { kind: "interact", word: "Talk" };
+    if (target.kind !== "tag") return null;
+    const kind = target.tag.split(":")[0];
+    if (kind === "tree") return { kind: "axe" };
+    if (kind === "stone") return { kind: "pickaxe" };
+    if (kind === "land") {
+      const landKind = this.landKinds.get(target.tag.split(":")[1] ?? "");
+      return swingToolFor(target.tag, landKind) === "pick" ? { kind: "pickaxe" } : { kind: "axe" };
+    }
+    if (kind === "forage") return { kind: "forage" };
+    const word = interactWordForTag(target.tag);
+    return word ? { kind: "interact", word } : null;
+  }
+
+  /**
+   * Looks at what is in front of him, but only when his tile, his facing or the ground
+   * changes: an integer compare per frame, and the hit-test only on a change.
+   */
+  private checkFront(): void {
+    const tx = Math.floor(this.pos.x / SOIL_TILE);
+    const ty = Math.floor(this.pos.y / SOIL_TILE);
+    const indoor = this.area.indoor;
+    if (!this.frontDirty && tx === this.frontTx && ty === this.frontTy && this.facing === this.frontFacing && indoor === this.frontIndoor) return;
+    this.frontTx = tx;
+    this.frontTy = ty;
+    this.frontFacing = this.facing;
+    this.frontIndoor = indoor;
+    this.frontDirty = false;
+    this.probeFront();
+  }
+
+  private probeFront(): void {
+    this.frontTarget = null;
+    if (!this.booted || this.travelling || this.cast || this.visitor || this.area.indoor) {
+      this.placeFrontMark(null);
+      this.callbacks.onFront(null);
+      return;
+    }
+    const ahead = tileCentre(facedTile(this.pos, this.facing, SOIL_TILE), SOIL_TILE);
+    const target = this.targetAt(ahead);
+    if ((target.kind === "npc" || target.kind === "tag") && this.inReach(target, this.pos) && !this.spentTag(target)) {
+      this.frontTarget = target;
+    }
+    const square = this.frontSquare(false);
+    // Nothing worth a button in front of him means the shell hides it, so there is no mark either.
+    this.placeFrontMark(this.smartLit ? ahead : null);
+    this.callbacks.onFront({ square, world: square.world ?? null });
+  }
+
+  /** A tree that is down, a rock that is mined out, a bush with nothing on it. */
+  private spentTag(target: Target): boolean {
+    return target.kind === "tag" && this.spent.has(target.tag);
+  }
+
+  /** The shell has something for the front square (or has not): show or drop the faint mark on it. */
+  setSmartHighlight(on: boolean): void {
+    if (this.smartLit === on) return;
+    this.smartLit = on;
+    this.frontDirty = true;
+  }
+
+  private placeFrontMark(at: Point | null): void {
+    if (!at) {
+      this.frontMark?.setVisible(false);
+      return;
+    }
+    if (!this.frontMark || !this.frontMark.active) {
+      // The pack's own selection corners, cut to one map tile (art/stackacres-td/brand/mui.py).
+      this.frontMark = this.keep(this.add.image(at.x, at.y, "kit-bracket").setDepth(-3));
+    }
+    this.frontMark.setPosition(at.x, at.y).setVisible(true);
+  }
+
+  /** The Smart Action press for a person, counter, tree, rock or bush in front of him: the same path a tap on it takes. */
+  useFront(): void {
+    if (!this.booted || this.travelling || this.cast) return;
+    this.probeFront();
+    if (this.frontTarget) this.fire(this.frontTarget);
   }
 
   /** The map square a bed target stands on: a bare bed or grass, or the bed a crop
@@ -4526,11 +4575,13 @@ export class TopdownScene extends Phaser.Scene {
 
   setUnits(units: StackAcresSceneUnit[]): void {
     this.units = units;
+    this.frontDirty = true;
     if (this.booted) this.drawUnits();
   }
 
   setSoil(tiles: readonly SoilTile[]): void {
     this.soil = [...tiles];
+    this.frontDirty = true;
     this.soilMap = createSoilMap(this.soil);
     if (!this.booted) return;
     this.applyGates();
@@ -4560,17 +4611,20 @@ export class TopdownScene extends Phaser.Scene {
 
   /** The choppable trees' latest snapshots: the ones not ready yet are stumps (lib/stackacres-td/gather-nodes.ts). */
   setWoodNodes(nodes: readonly WoodNodeSnapshot[]): void {
+    this.frontDirty = true;
     this.setSpent("tree:", spentTrees(nodes, Date.now()));
   }
 
   /** The Mine's boulders' latest snapshots: the ones not ready yet are rubble. */
   setStoneNodes(nodes: readonly StoneNodeSnapshot[]): void {
+    this.frontDirty = true;
     this.setSpent("stone:", spentStones(nodes, Date.now()));
   }
 
   /** The forage bushes' latest snapshots: the ones not ready yet are picked
    *  over (lib/stackacres-td/gather-nodes.ts's `PICKED_ART`). */
   setForageNodes(nodes: readonly ForageNodeSnapshot[]): void {
+    this.frontDirty = true;
     this.setSpent("forage:", spentForage(nodes, Date.now()));
   }
 
@@ -5014,6 +5068,7 @@ export class TopdownScene extends Phaser.Scene {
   }
 
   setLandObstacles(snapshots: readonly LandObstacleSnapshot[]): void {
+    this.frontDirty = true;
     const down = new Set(snapshots.filter((snapshot) => snapshot.cleared).map((snapshot) => snapshot.id));
     const fell = [...down].filter((id) => !this.landDown.has(id));
     this.landDown = down;

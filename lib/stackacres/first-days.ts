@@ -37,9 +37,9 @@ export interface FirstDaysItem {
 export const FIRST_DAYS_ITEMS: readonly FirstDaysItem[] = [
   { id: "letter", label: "Read Ray's letter", hint: "It's on the step by the front door." },
   { id: "clear", label: "Pull the weeds", hint: "Tap a weed in the old kitchen garden beside the house." },
-  { id: "dig", label: "Dig a bed", hint: "Pick the hoe, then tap the bare soil in the kitchen garden." },
-  { id: "plant", label: "Plant some seed", hint: "Pick the seed pouch, then tap the bed." },
-  { id: "water", label: "Water it", hint: "Pick the can, then tap the bed. The well fills it." },
+  { id: "dig", label: "Dig a bed", hint: "Tap the bare soil in the kitchen garden. The hoe comes out on its own." },
+  { id: "plant", label: "Plant some seed", hint: "Tap the bed. The seed goes in on its own." },
+  { id: "water", label: "Water it", hint: "Tap the bed. The can comes out on its own. The well fills it." },
   { id: "pick", label: "Pick a crop", hint: "Crops grow overnight. Sleep from 6 PM, then tap what's ripe." },
   { id: "sell", label: "Sell something in town", hint: "Iris in Town Square buys vegetables. Take the west road." },
 ];

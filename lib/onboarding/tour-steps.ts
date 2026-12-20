@@ -63,15 +63,17 @@ export const TABLE_TOUR_STEPS: DriveStep[] = [
  * StackAcres' half. The farm itself is a canvas (StackAcresTopdownWorld), so
  * there is no per-crop or per-NPC DOM node to point at -- `farm-world` covers
  * the whole canvas and its copy calls out what lives inside it (beds, Ray,
- * the barn) rather than inventing a selector that doesn't exist. `tool-belt`
- * and `gold-balance` are real DOM chrome pinned over that canvas.
+ * the barn) rather than inventing a selector that doesn't exist. `gold-balance`
+ * is real DOM chrome pinned over that canvas. The step for the Use button points at the
+ * kit key beside it, because the Use button itself fades out when there is nothing in
+ * front of you to do.
  */
 export const STACKACRES_TOUR_STEPS: DriveStep[] = [
   {
-    element: '[data-tour="sa-tool-belt"]',
+    element: '[data-tour="sa-kit-key"]',
     popover: {
-      title: "Your tool belt",
-      description: "Whatever's held here decides what a tap does. Switch tools any time — the hoe tills, the can waters, the pouch sows.",
+      title: "Use button and kit key",
+      description: "Face a square and the big Use button lights up with the one job that fits: dig, plant, water, harvest, talk. The tool comes out on its own. This small key swaps seeds, and holding it opens the kit to pick a tool by hand.",
     },
   },
   {

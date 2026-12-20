@@ -233,20 +233,9 @@ export function resolveBeltAction(tool: BeltTool, target: BeltTarget, ctx: BeltC
   }
 }
 
-export type FieldToolPreview = "hoe" | "seed" | "water" | "harvest" | "blocked";
-
-/** What a plain Use press would do on the square in front of the farmer. */
-export function fieldToolPreview(tool: BeltTool, target: BeltTarget, ctx: BeltContext): FieldToolPreview | null {
-  if (tool === "hand") {
-    return target.tile && target.unit && !isLivestock(target.unit.stock) &&
-      resolveBeltAction(tool, target, ctx).kind === "collect" ? "harvest" : null;
-  }
-  if (tool !== "hoe" && tool !== "seeds" && tool !== "can") return null;
-  const { kind } = resolveBeltAction(tool, target, ctx);
-  if (kind === "till") return "hoe";
-  if (kind === "plant" || kind === "replant") return "seed";
-  if (kind === "water") return "water";
-  return "blocked";
+/** The action does something: it is not a walk and not a refusal. */
+export function isLiveAction(action: BeltAction): boolean {
+  return action.kind !== "idle" && action.kind !== "nothing";
 }
 
 /**

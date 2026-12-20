@@ -1,4 +1,4 @@
-"""Writes the barn-paint UI kit and the StackAcres logo into public/.
+"""Writes the joystick, the title screen and the StackAcres logo into public/. The HUD frames and icons come from mui.py.
 
     BALOO_TTF=/path/to/Baloo2-ExtraBold.ttf python3 export.py
 
@@ -6,7 +6,6 @@ Everything is drawn at 1 art pixel per image pixel; the CSS shows it at 2x
 (app/styles/52-stackacres.css), the same grid as the map.
 """
 import os
-from icons import all_icons
 from ui import PARTS
 import lockups
 from title import title
@@ -14,13 +13,10 @@ from title import title
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../public")
 UI = f"{ROOT}/stackacres-td/ui"
 BRAND = f"{ROOT}/brand/stackacres"
-os.makedirs(f"{UI}/icons", exist_ok=True)
 os.makedirs(BRAND, exist_ok=True)
 
 for name, (canvas, _slice) in PARTS.items():
     canvas.img().save(f"{UI}/{name}.png", optimize=True)
-for name, canvas in all_icons().items():
-    canvas.img().save(f"{UI}/icons/{name}.png", optimize=True)
 title().save(f"{UI}/title.png", optimize=True)
 
 lockups.wordmark().save(f"{BRAND}/wordmark.png", optimize=True)

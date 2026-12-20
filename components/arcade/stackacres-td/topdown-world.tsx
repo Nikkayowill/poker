@@ -97,6 +97,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
     grocery,
     groceryGhost,
     rodHeld,
+    smartLit,
     marketForSale,
     rayLetter,
     shelvesBare,
@@ -126,6 +127,8 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
    *  what takes the shot, see `startHuntScope`), so hiding the controls there
    *  would take away the button the player needs. */
   const [castLocked, setCastLocked] = useState(false);
+  /** A stalk is up: the Use key takes the shot, so it stays lit however little there is to do on the square. */
+  const [hunting, setHunting] = useState(false);
 
   // The scene calls back into whatever the shell currently is, not whatever it was at boot.
   // A layout effect, like the pushes below: a Phaser frame can land between a
@@ -204,7 +207,6 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
             p().onReady();
           },
           onUseSquare: (square) => p().onUseSquare(square),
-          fieldToolPreview: (tile, unitId) => p().fieldToolPreview?.(tile, unitId) ?? null,
           onUseCharge: (square) => p().onUseCharge(square),
           onGroundTap: (zone, at, world) => p().onGroundTap(zone, at, world),
           onBarnTap: () => p().onBarnTap(),
@@ -241,6 +243,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
           },
           onInputLocked: setCastLocked,
           onNearWater: (near) => p().onNearWater(near),
+          onFront: (probe) => p().onFront(probe),
           onBuildTap: (tile) => p().onBuildTap(tile),
           onJobBoardTap: () => p().onJobBoardTap(),
           onStoreDeskTap: () => p().onStoreDeskTap(),
@@ -304,6 +307,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
       scene.setGrocery(now.grocery);
       scene.setGroceryGhost(now.groceryGhost);
       scene.setRodHeld(p().rodHeld);
+      scene.setSmartHighlight(p().smartLit);
       scene.setMarketForSale(p().marketForSale);
       scene.setRayLetter(p().rayLetter);
       scene.setShelvesBare(p().shelvesBare);
@@ -379,6 +383,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
       recenter: () => sceneRef.current?.recenter(),
       farmerAction: (action, impact) => sceneRef.current?.farmerAction(action, impact),
       rowImpact: (tiles, kind) => sceneRef.current?.rowImpact(tiles, kind),
+      useFront: () => sceneRef.current?.useFront(),
       setFarmerSheet: (image) => sceneRef.current?.setFarmerSheet(image),
       emote: (who, kind) => sceneRef.current?.emote(who, kind),
       sleep: async (whileDark) => {
@@ -451,6 +456,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
             request.onClosed?.();
             return;
           }
+          setHunting(true);
           scopeRef.current = launchHuntScope(
             game,
             {
@@ -472,6 +478,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
               onLost: () => request.onLost?.(),
               onClosed: () => {
                 scopeRef.current = null;
+                setHunting(false);
                 request.onClosed?.();
               },
             },
@@ -647,7 +654,16 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
           game having frozen, which is what the cast lock's `hidden` already
           exists to avoid. */}
       {!visitor && <StackAcresJoystick onStick={onStick} hidden={castLocked} />}
-      {!visitor && <StackAcresUseKey onHeld={onUseHeld} label={props.useKeyLabel} hidden={castLocked} />}
+      {!visitor && (
+        <StackAcresUseKey
+          onHeld={onUseHeld}
+          label={props.useKeyLabel}
+          word={props.useKeyWord}
+          icon={props.useKeyIcon}
+          idle={props.useKeyIdle && !hunting}
+          hidden={castLocked}
+        />
+      )}
     </>
   );
 }

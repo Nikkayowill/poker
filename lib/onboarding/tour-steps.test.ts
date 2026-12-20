@@ -40,9 +40,9 @@ describe.each([
 });
 
 describe("STACKACRES_TOUR_STEPS", () => {
-  it("points at the tool belt, the farm world, and the Gold balance", () => {
+  it("points at the kit key, the farm world, and the Gold balance", () => {
     const selectors = STACKACRES_TOUR_STEPS.map((step) => step.element);
-    expect(selectors).toContain('[data-tour="sa-tool-belt"]');
+    expect(selectors).toContain('[data-tour="sa-kit-key"]');
     expect(selectors).toContain('[data-tour="sa-farm-world"]');
     expect(selectors).toContain('[data-tour="sa-gold-balance"]');
   });

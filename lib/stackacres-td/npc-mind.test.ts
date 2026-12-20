@@ -119,6 +119,17 @@ describe("fishing", () => {
   });
 });
 
+describe("sitting", () => {
+  it("stays on the seat facing the same way, without fidgeting, until someone comes to talk", () => {
+    const s = sim(standing(100, 100, "left", "sit"));
+    s.run(1500);
+    for (const look of s.run(60_000)) {
+      expect(look.facing).toBe("left");
+      expect(look.anim).toBe("sit");
+    }
+  });
+});
+
 describe("walking", () => {
   it("turns the way they are going and takes a breath before setting off", () => {
     const s = sim(leavesAt(1000));

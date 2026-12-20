@@ -26,7 +26,7 @@ const PLACES: Record<string, Spot[]> = {
   cross: [spot(514, 524, "down"), spot(542, 524, "left"), spot(528, 532, "down", "idle", 10_000), spot(506, 526, "right", "idle", 10_000), spot(651, 546, "left", "idle", 12_000)],
   board: [spot(362, 474, "up"), spot(374, 474, "up", "idle", 8_000), spot(354, 476, "up")],
   well: [spot(461, 505, "up"), spot(476, 505, "right")],
-  bench: [spot(392, 600, "right", "idle", 12_000), spot(494, 510, "right", "idle", 10_000), spot(682, 629, "left", "idle", 10_000), spot(472, 455, "left", "idle", 10_000)],
+  bench: [spot(392, 600, "right", "idle", 12_000), spot(494, 510, "right", "idle", 10_000), spot(660, 634, "left", "sit", 10_000), spot(472, 455, "left", "idle", 10_000)],
   bakery: [spot(661, 439, "up"), spot(691, 445, "down"), spot(703, 441, "up", "idle", 12_000), spot(711, 445, "up")],
   table: [spot(661, 437, "up", "idle", 10_000)],
   inn: [spot(237, 569, "down"), spot(259, 573, "left"), spot(408, 600, "right", "idle", 12_000), spot(253, 583, "right", "idle", 12_000)],

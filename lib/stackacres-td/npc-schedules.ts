@@ -98,7 +98,7 @@ const FOUNDING_STATIONS: Record<string, Station> = {
   "priya-stalls": { area: "city", spots: [spot(555, 600, "down", "idle", 9_000), spot(659, 600, "up", "idle", 9_000)] },
   "priya-grocery": { area: "city", spots: [spot(558, 431, "down", "idle", 9_000), spot(582, 431, "left", "idle", 9_000)] },
   "priya-cross": { area: "city", spots: [spot(506, 526, "right", "idle", 10_000)] },
-  "priya-bench": { area: "city", spots: [spot(682, 629, "left", "idle", 10_000)] },
+  "priya-bench": { area: "city", spots: [spot(660, 634, "left", "sit", 10_000)] },
   "priya-stalls-2": { area: "city", spots: [spot(410, 472, "down", "idle", 9_000), spot(380, 538, "up", "idle", 9_000)] },
   "priya-inn": { area: "city", spots: [spot(408, 600, "right", "idle", 12_000)] },
   "priya-home": { area: "city", spots: [{ ...spot(837, 363, "up", "idle", 60_000), indoors: true }] },

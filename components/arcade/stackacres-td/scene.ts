@@ -974,6 +974,7 @@ export class TopdownScene extends Phaser.Scene {
     this.load.image("forest", `${ASSETS}/common/forest.png`);
     this.load.image("ray-letter", `${ASSETS}/common/ray-letter.png`);
     this.load.spritesheet("delivery-truck", `${ASSETS}/common/delivery-truck.png`, { frameWidth: 144, frameHeight: 144 });
+    this.load.spritesheet("shopping-cart", `${ASSETS}/common/shopping-cart.png`, { frameWidth: 32, frameHeight: 32 });
     this.load.spritesheet("cobble", `${ASSETS}/common/cobble.png`, { frameWidth: 32, frameHeight: 32 });
     this.load.image("sprinkler-wooden", `${ASSETS}/common/sprinkler-wooden.png`);
     this.load.image("sprinkler-stone", `${ASSETS}/common/sprinkler-stone.png`);

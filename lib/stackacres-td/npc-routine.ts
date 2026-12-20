@@ -29,7 +29,7 @@ import { findPath, type Grid, type Point } from "./movement";
 export type Dir = "down" | "up" | "left" | "right";
 
 /** What a person acts out at a spot. Each is a tag on every character sheet (`water_down` and so on). */
-export type Chore = "idle" | "water" | "harvest" | "chop" | "fish";
+export type Chore = "idle" | "sit" | "water" | "harvest" | "chop" | "fish";
 
 export interface Spot extends Point {
   facing: Dir;

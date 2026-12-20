@@ -187,7 +187,7 @@ import { StoreAnnouncer } from "@/lib/stackacres-td/store-announcements";
 import { greenhouseDoor, greenhouseFront, greenhouseSquares, type GreenhouseSite } from "@/lib/stackacres/greenhouse-site";
 import { EMPIRE_BUILDINGS, buildingTiles, doorTile, isPlaced, type PlacedEmpireBuilding, type Tile } from "@/lib/stackacres/empire-buildings";
 import type { BuildGhost, GreenhouseGhost, GroceryGhost, GroceryScene, TownTalk, TownTalkChoices } from "../stackacres/world-contract";
-import { WORKSITE_TUNING, bareShelves, Worksite, marketLayout, type MarketArea, type WorksiteEvent } from "@/lib/stackacres-td/worksite";
+import { WORKSITE_TUNING, bareShelves, quietShop, Worksite, marketLayout, type MarketArea, type WorksiteEvent } from "@/lib/stackacres-td/worksite";
 import { STAFF_SPRITES, STORE_SHOPPERS, STORE_STAFF, staffAtPosts } from "@/lib/stackacres-td/store-cast";
 import { SEED_SELLER } from "@/lib/stackacres/seed-seller";
 import type { TownBuyerId } from "@/lib/stackacres/town-buyers";
@@ -5602,7 +5602,8 @@ export class TopdownScene extends Phaser.Scene {
     const site = new Worksite(layout, (from, to, avoid) => gridRouter(this.grid)(from, to, avoid), {
       seed,
       customerSprites: STORE_SHOPPERS,
-      tuning: this.shelvesBare ? bareShelves(MARKET_TUNING) : MARKET_TUNING,
+      // Marlowe's store runs quiet and with its shelves as they are; bare shelves are the new owner's to worry about.
+      tuning: this.marketForSale ? quietShop(MARKET_TUNING) : this.shelvesBare ? bareShelves(MARKET_TUNING) : MARKET_TUNING,
       // The store keeps the farm clock's hours, rushes and all: the hour it opened on, carried forward by
       // site time, so the site itself never reads the wall clock.
       hourAt: (now) => (startHour + (now - head) / STACKACRES_HOUR_MS + 24) % 24,
@@ -5818,8 +5819,11 @@ export class TopdownScene extends Phaser.Scene {
 
   /** Whether the Market is still Marlowe's to sell. Not the same as `grocery === null`, which is also true while the player's own store is loading. */
   setMarketForSale(forSale: boolean): void {
+    const changed = this.marketForSale !== forSale;
     this.marketForSale = forSale;
     this.syncMarketOwner();
+    // Buying it opens the doors to the full crowd without waiting for the next visit.
+    if (changed && this.booted && this.areaName === "grocery" && !this.buildMode) this.openGrocery();
   }
 
   /**

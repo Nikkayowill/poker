@@ -48,6 +48,11 @@ export function bareShelves(tuning: WorksiteTuning): WorksiteTuning {
   return { ...tuning, openStock: 0.25, delivery: 40, deliveries: [13] };
 }
 
+/** The shop while it is still Marlowe's: a few shoppers now and then. Once it is the farmer's it opens up to the full crowd. */
+export function quietShop(tuning: WorksiteTuning): WorksiteTuning {
+  return { ...tuning, maxCustomers: Math.min(tuning.maxCustomers, 8), customerEvery: [10_000, 20_000] };
+}
+
 export const WORKSITE_TUNING: WorksiteTuning = {
   msPerTile: 300,
   restMs: 20_000,

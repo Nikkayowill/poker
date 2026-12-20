@@ -90,7 +90,7 @@ describe("sending the bus off", () => {
     expect((await ensureProfile(token)).goldBalance).toBe(gold + 4);
     expect((await readRecentBuses(profileId))[0].bus.status).toBe("short");
 
-    const view = await supplyBusView(profileId, FARM, {}, at(4, 7), NOW);
+    const view = (await supplyBusView(profileId, FARM, {}, at(4, 7), NOW, true))!;
     expect(view.bareShelves).toBe(true);
     expect(view.last).toEqual({ status: "short", paid: 4 });
   });
@@ -100,31 +100,49 @@ describe("sending the bus off", () => {
     await adjustStackAcresInventory(profileId, "radish", 3);
     await loadSupplyBus(profileId, FARM, "radish", 3, at(3, 10), NOW);
     await settleSupplyBuses(profileId, at(4, 7), NOW);
-    expect((await supplyBusView(profileId, FARM, {}, at(4, 7), NOW)).bareShelves).toBe(false);
+    expect((await supplyBusView(profileId, FARM, {}, at(4, 7), NOW, true))!.bareShelves).toBe(false);
   });
 });
 
 describe("the view and the draw", () => {
+  const owns = async () => true;
   it("shows the next bus's order a day ahead without writing, and stores it on the first action", async () => {
     const { profileId } = await newFarm();
-    const view = await supplyBusView(profileId, FARM, { radish: 5 }, at(2, 10), NOW);
+    const view = (await supplyBusView(profileId, FARM, { radish: 5 }, at(2, 10), NOW, true))!;
     expect(view.lines).toEqual([{ item: "radish", need: 3, loaded: 0, held: 5 }]);
     expect(await readRecentBuses(profileId)).toHaveLength(0);
 
-    await storeSupplyBusBeforeAction(profileId, FARM, at(2, 10), NOW);
+    await storeSupplyBusBeforeAction(profileId, FARM, at(2, 10), NOW, owns);
     expect(await readRecentBuses(profileId)).toHaveLength(1);
   });
 
   it("does not store anything while the bus is still two or more days off", async () => {
     const { profileId } = await newFarm();
-    await storeSupplyBusBeforeAction(profileId, FARM, at(1, 10), NOW);
+    await storeSupplyBusBeforeAction(profileId, FARM, at(1, 10), NOW, owns);
     expect(await readRecentBuses(profileId)).toHaveLength(0);
   });
 
   it("flags a bus that has left and is waiting to be sent off", async () => {
     const { profileId } = await newFarm();
     await loadSupplyBus(profileId, FARM, "radish", 1, at(3, 10), NOW);
-    expect((await supplyBusView(profileId, FARM, {}, at(3, 10), NOW)).unsettled).toBe(false);
-    expect((await supplyBusView(profileId, FARM, {}, at(3, 19), NOW)).unsettled).toBe(true);
+    expect((await supplyBusView(profileId, FARM, {}, at(3, 10), NOW, true))!.unsettled).toBe(false);
+    expect((await supplyBusView(profileId, FARM, {}, at(3, 19), NOW, true))!.unsettled).toBe(true);
+  });
+});
+
+describe("before the Market is theirs", () => {
+  it("shows no bus and stores no order, so the town's orders stay local ones", async () => {
+    const { profileId } = await newFarm();
+    expect(await supplyBusView(profileId, FARM, { radish: 5 }, at(2, 10), NOW, false)).toBeNull();
+    await storeSupplyBusBeforeAction(profileId, FARM, at(2, 10), NOW, async () => false);
+    expect(await readRecentBuses(profileId)).toHaveLength(0);
+  });
+
+  it("still shows a bus loaded earlier so it gets sent off and paid, but never leaves shelves bare", async () => {
+    const { profileId } = await newFarm();
+    await loadSupplyBus(profileId, FARM, "radish", 1, at(3, 10), NOW);
+    const view = await supplyBusView(profileId, FARM, {}, at(3, 19), NOW, false);
+    expect(view?.unsettled).toBe(true);
+    expect(view?.bareShelves).toBe(false);
   });
 });

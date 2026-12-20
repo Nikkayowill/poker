@@ -12,6 +12,7 @@ import { useFloorBack } from "@/components/arcade/floor-back-link";
 import { StackAcresLogo } from "@/components/brand/stackacres-logo";
 import { ProfileModal } from "@/components/profile/profile-modal";
 import type { PlayerProfile } from "@/lib/profile/types";
+import { StackAcresLake } from "./stackacres-lake";
 import { StackAcresPixelIcon } from "./stackacres-pixel-icon";
 
 interface StackAcresPlayScreenProps {
@@ -28,11 +29,6 @@ type MenuView = "root" | "settings" | "profile" | "credits";
 /** How long the title screen takes to go to black for the opening. */
 const PLAY_TO_BLACK_MS = 520;
 
-/**
- * The title screen: Play, Settings, Credits and Leave over the Homestead at
- * golden hour. Settings and Credits open over this screen; Leave goes back to
- * the arcade the same way the farm's back link does.
- */
 export function StackAcresPlayScreen({ onStart, willOpen, profile, onProfileSaved }: StackAcresPlayScreenProps) {
   const [isActive, setIsActive] = useState(true);
   const [isStarting, setIsStarting] = useState(false);
@@ -78,41 +74,45 @@ export function StackAcresPlayScreen({ onStart, willOpen, profile, onProfileSave
 
   return (
     <div className={clsx("sa-play-screen", { "is-fading": !isActive && !toBlack, "is-fading-dark": !isActive && toBlack })}>
-      <div className="sa-play-content">
+      <StackAcresLake paused={menu !== "root"} />
+      <div className="sa-play-content" inert={menu !== "root"}>
         <h1 className="sr-only">StackAcres</h1>
-        <StackAcresLogo variant="stacked" className="sa-play-logo" aria-hidden="true" alt="" />
+        <StackAcresLogo variant="wordmark" className="sa-play-logo" aria-hidden="true" alt="" />
         <nav className="sa-play-menu" aria-label="StackAcres">
           <button
             type="button"
             className="sa-play-go"
+            aria-label={isStarting ? "Loading" : "Play"}
             disabled={isStarting}
             aria-busy={isStarting}
             onClick={() => void handlePlay()}
           >
-            {isStarting ? "Loading…" : "Play"}
+            {isStarting ? "LOADING…" : "PLAY"}
           </button>
-          <div className="sa-play-row">
-            <button type="button" className="sa-play-item" onClick={() => open("settings")}>
-              Settings
-            </button>
-            <button type="button" className="sa-play-item" onClick={() => open("credits")}>
-              Credits
-            </button>
-            <button
-              type="button"
-              className="sa-play-item"
-              onClick={() => {
-                tapSound();
-                leave();
-              }}
-            >
-              <StackAcresPixelIcon name="back" />
-              Leave
-            </button>
-          </div>
+          <button
+            type="button"
+            className="sa-play-item"
+            aria-label="Settings"
+            title="Settings"
+            onClick={() => open("settings")}
+          >
+            <svg aria-hidden="true" width="28" height="28" viewBox="0 0 14 14" fill="currentColor">
+              <path fillRule="evenodd" d="M5 0h4v2h1V1h2v1h1v2h-1v1h2v4h-2v1h1v2h-1v1h-2v-1H9v2H5v-2H4v1H2v-1H1v-2h1V9H0V5h2V4H1V2h1V1h2v1h1zM5 4v1H4v4h1v1h4V9h1V5H9V4z" />
+            </svg>
+          </button>
+          <button
+            type="button"
+            className="sa-play-item"
+            onClick={() => {
+              tapSound();
+              leave();
+            }}
+          >
+            <StackAcresPixelIcon name="back" />
+            Back to StackChips
+          </button>
         </nav>
       </div>
-      <p className="sa-play-foot">A StackChips game</p>
 
       {menu === "settings" && (
         <StackAcresSettingsPanel
@@ -121,6 +121,7 @@ export function StackAcresPlayScreen({ onStart, willOpen, profile, onProfileSave
           musicEnabled={musicEnabled}
           onToggleMenuMusic={toggleMenuMusic}
           profileReady={profile !== null}
+          onCredits={() => open("credits")}
           onEditProfile={() => open("profile")}
           onClose={() => setMenu("root")}
         />
@@ -137,7 +138,7 @@ export function StackAcresPlayScreen({ onStart, willOpen, profile, onProfileSave
         />
       )}
 
-      {menu === "credits" && <StackAcresCreditsPanel onClose={() => setMenu("root")} />}
+      {menu === "credits" && <StackAcresCreditsPanel onClose={() => setMenu("settings")} />}
     </div>
   );
 }
@@ -148,6 +149,7 @@ function StackAcresSettingsPanel({
   musicEnabled,
   onToggleMenuMusic,
   profileReady,
+  onCredits,
   onEditProfile,
   onClose,
 }: {
@@ -156,6 +158,7 @@ function StackAcresSettingsPanel({
   musicEnabled: boolean;
   onToggleMenuMusic: () => void;
   profileReady: boolean;
+  onCredits: () => void;
   onEditProfile: () => void;
   onClose: () => void;
 }) {
@@ -209,6 +212,10 @@ function StackAcresSettingsPanel({
             <StackAcresPixelIcon name="journal" />
             <span className="sa-settings-row-label">Player profile</span>
             <span className="sa-settings-row-value">Edit</span>
+          </button>
+          <button type="button" className="sa-settings-row" onClick={onCredits}>
+            <StackAcresPixelIcon name="journal" />
+            <span className="sa-settings-row-label">Credits</span>
           </button>
         </div>
       </section>

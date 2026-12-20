@@ -739,69 +739,76 @@
   flex: none;
 }
 
-/* The screen shown while the Phaser scene boots: just the wordmark, breathing
-   gently, over a solid dark ground -- no farm art, no flavor text, nothing
-   that hints at the layout underneath. `z-index` here is deliberate and
-   matters: everything else in .sa-field (toolbelt, signpost, camera buttons)
-   carries its own z-index up to 5 for stacking
-   *among themselves*, and without a higher one here those later DOM siblings
-   painted on TOP of this overlay -- the very "you can see all the elements
-   while it's loading" bug this screen exists to prevent. Fills .sa-field
-   exactly, same box the old Ray-cutout version filled.
-   `bootPhase` (stackacres-farm.tsx, useMinHoldFade) holds this up for a
-   minimum beat and fades it out rather than swapping straight to the world
-   the instant onReady fires -- onReady lands before Phaser's own render
-   loop has actually painted a frame, so an abrupt swap could expose that
-   gap as a pop. The fade covers it. */
+/* Keep the same lake in view from the route fallback through world boot.
+   The in-field overlay must cover the HUD until Phaser paints its first frame. */
 .sa-loading {
   position: absolute;
   inset: 0;
   z-index: 10;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 24px 20px;
-  margin: 0;
-  background: var(--sa-choc-rim);
-  opacity: 1;
+  overflow: hidden;
+  background: #58439a;
+  image-rendering: pixelated;
   transition: opacity 320ms ease;
-  pointer-events: none;
 }
-.sa-loading-hiding {
-  opacity: 0;
+.sa-loading-full { position: fixed; z-index: 9999; }
+.sa-loading-hiding { opacity: 0; pointer-events: none; }
+.sa-loading .sa-play-logo { filter: drop-shadow(0 4px 0 #32162e55); }
+
+.sa-loading-status,
+.sa-loading-error {
+  position: absolute;
+  right: max(4vw, env(safe-area-inset-right, 0px) + 8px);
+  bottom: max(8dvh, env(safe-area-inset-bottom, 0px) + 8px);
+  color: #fff5d6;
+  text-align: center;
+  background: #382039;
+  border: 3px solid #301b30;
+  border-radius: 8px;
+  box-shadow: inset 0 0 0 2px #bc7656, 0 4px #29163188;
+  padding: 10px 16px 12px;
 }
 
-.sa-loading-logo {
-  width: 372px;
-  max-width: 88vw;
-  height: auto;
-  image-rendering: pixelated;
-  filter: drop-shadow(0 4px 12px rgba(0, 0, 0, .4));
-  animation: sa-loading-breathe 1800ms ease-in-out infinite;
+.sa-loading-status {
+  width: clamp(160px, 22vw, 260px);
+  font: 700 clamp(18px, 4dvh, 25px)/1.2 var(--sa-font-pixel);
 }
-@keyframes sa-loading-breathe {
-  0%, 100% { opacity: 1; }
-  50% { opacity: .6; }
+.sa-loading-track {
+  display: block;
+  margin-top: 6px;
+  background: #21152e;
+  padding: 2px;
+}
+.sa-loading-track::before {
+  content: "";
+  display: block;
+  width: 40%;
+  height: 8px;
+  background: linear-gradient(#fff3a0 25%, #ffc344 25% 75%, #ef8528 75%);
+  animation: sa-loading-glide 1.3s steps(24) infinite alternate;
+}
+@keyframes sa-loading-glide {
+  to { transform: translateX(150%); }
 }
 
 .sa-loading-error {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 12%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
+  display: grid;
+  justify-items: center;
   gap: 10px;
-  pointer-events: auto;
-  color: #fff;
-  font-family: var(--sa-font);
+  max-width: min(340px, 85vw);
+  max-height: 62%;
+  overflow: auto;
+  font: 700 16px/1.3 var(--sa-font);
 }
 .sa-loading-error p { margin: 0; }
-
+.sa-loading-error .sa-loading-action {
+  padding-inline: 18px;
+  min-width: 130px;
+  font: 700 17px/1 var(--sa-font-pixel);
+  text-decoration: none;
+}
 @media (prefers-reduced-motion: reduce) {
   .sa-loading { transition: none; }
-  .sa-loading-logo { animation: none; }
+  .sa-loading-track::before { animation: none; width: 100%; }
 }
 
 /* ---- the pressable key -----------------------------------------------
@@ -3004,8 +3011,6 @@
 }
 
 /* ---- the title screen ------------------------------------------------ */
-/* The Homestead from the lake at golden hour (public/stackacres-td/ui/title.png),
-   the stacked logo, and Play / Settings / Credits / Leave. */
 .sa-play-screen {
   position: fixed;
   inset: 0;
@@ -3013,17 +3018,15 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--sa-lake) url("/stackacres-td/ui/title.png") center 30% / cover no-repeat;
+  overflow: hidden;
+  background: #58439a;
   image-rendering: pixelated;
   user-select: none;
-  opacity: 1;
-  transition: opacity 300ms ease-out;
 }
 
-.sa-play-screen.is-fading {
-  pointer-events: none;
-  opacity: 0;
-}
+/* Leave the lake and wordmark in place for the world loader. */
+.sa-play-screen.is-fading { pointer-events: none; }
+.sa-play-screen.is-fading .sa-play-menu { opacity: 0; }
 
 /* Into the opening: the screen stays and black comes down over it, so the cards start on a black the
    player has already watched arrive. */
@@ -3031,6 +3034,7 @@
   content: "";
   position: absolute;
   inset: 0;
+  z-index: 3;
   background: #000;
   opacity: 0;
   transition: opacity 480ms ease-in;
@@ -3039,100 +3043,153 @@
 .sa-play-screen.is-fading-dark { pointer-events: none; }
 .sa-play-screen.is-fading-dark::after { opacity: 1; }
 
-.sa-play-content {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 22px;
-  padding: 24px 20px 40px;
+/* The canvas and its background share a crop, including on wide phones.
+   Limit the vertical crop so the dock and sky survive short browser windows. */
+.sa-title-lake {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: max(100%, 147dvh);
+  height: clamp(100%, 56.25vw, 133%);
+  transform: translate(-50%, -50%);
+  background: url("/brand/stackacres/lakeside.webp") center / 100% 100% no-repeat;
+  pointer-events: none;
 }
 
-/* Drawn at 186x67; shown at 3x, or 2x on a phone held sideways. */
+.sa-play-content {
+  position: absolute;
+  inset: 0;
+  filter: drop-shadow(0 4px 0 #32162e55);
+}
+
 .sa-play-logo {
-  width: 558px;
-  max-width: 92vw;
+  position: absolute;
+  top: max(9%, env(safe-area-inset-top, 0px));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(49vw, 103dvh, 744px);
   height: auto;
   image-rendering: pixelated;
-  filter: drop-shadow(0 6px 0 rgba(58, 21, 17, .35));
 }
 
 .sa-play-menu {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 12px;
+  position: absolute;
+  right: max(3.4vw, env(safe-area-inset-right, 0px) + 8px);
+  bottom: max(5dvh, env(safe-area-inset-bottom, 0px) + 6px);
+  display: grid;
+  grid-template-columns: var(--key) 1fr;
+  --key: clamp(44px, 12dvh, 56px);
+  gap: clamp(5px, 1.6dvh, 9px);
+  width: clamp(222px, 27vw, 250px);
+  transition: opacity 300ms ease-out;
+  filter: drop-shadow(0 2px 0 #391a3399) drop-shadow(0 3px 8px #24103980);
 }
 
-.sa-play-row {
+/* Stepped corners, a sunlit rim and a darker lip below the face. */
+:is(.sa-play-menu button, .sa-loading-action) {
+  --edge: polygon(0 8px, 4px 8px, 4px 4px, 8px 4px, 8px 0, calc(100% - 8px) 0,
+    calc(100% - 8px) 4px, calc(100% - 4px) 4px, calc(100% - 4px) 8px, 100% 8px,
+    100% calc(100% - 8px), calc(100% - 4px) calc(100% - 8px), calc(100% - 4px) calc(100% - 4px),
+    calc(100% - 8px) calc(100% - 4px), calc(100% - 8px) 100%, 8px 100%,
+    8px calc(100% - 4px), 4px calc(100% - 4px), 4px calc(100% - 8px), 0 calc(100% - 8px));
+  position: relative;
+  isolation: isolate;
+  clip-path: var(--edge);
   display: flex;
-  gap: 10px;
-}
-
-.sa-play-go,
-.sa-play-item {
-  display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  border: 10px solid transparent;
-  border-image: var(--sa-9-go) 5 fill / 10px stretch;
-  background: none;
-  color: var(--sa-ink);
-  font-family: var(--sa-font-pixel);
-  font-weight: 700;
-  image-rendering: pixelated;
+  gap: 4px;
+  height: var(--key, 48px);
+  background: #411f2a;
+  border: 0;
+  color: #472234;
+  padding: 0 0 4px;
+  font: 800 15px/1 var(--sa-font);
+  white-space: nowrap;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
   touch-action: manipulation;
 }
 
-.sa-play-go {
-  min-width: 240px;
-  min-height: 60px;
-  padding: 0 12px 4px;
-  font-size: 26px;
-}
-
-.sa-play-item {
-  min-width: 132px;
-  min-height: 48px;
-  padding: 0 6px 3px;
-  border-image-source: var(--sa-9-wash);
-  font-size: 18px;
-}
-
-.sa-play-go:active { border-image-source: var(--sa-9-go-down); transform: translateY(2px); }
-.sa-play-item:active { border-image-source: var(--sa-9-wash-down); transform: translateY(2px); }
-
-.sa-play-go:focus-visible,
-.sa-play-item:focus-visible {
-  outline: 3px solid var(--sa-harvest);
-  outline-offset: 4px;
-}
-
-.sa-play-go:disabled {
-  cursor: wait;
-  filter: saturate(.7);
-  opacity: .8;
-}
-
-.sa-play-foot {
+:is(.sa-play-menu button, .sa-loading-action)::before {
+  content: "";
   position: absolute;
-  left: 0;
-  right: 0;
-  bottom: max(12px, var(--safe-bottom));
-  margin: 0;
-  color: #ffffff;
-  font-size: 13px;
-  font-weight: 700;
-  text-align: center;
-  text-shadow: 0 2px 0 var(--sa-ink);
+  z-index: -1;
+  inset: 3px;
+  clip-path: var(--edge);
+  background:
+    linear-gradient(#fff, #fff) 8px 4px / 14px 2px no-repeat,
+    linear-gradient(#fff, #fff) 5px 6px / 3px 3px no-repeat,
+    linear-gradient(#fff3d0 6%, #fff9dc 12%, #ffeabd 44%, #ffce8b 45%, #ffe2a9 78%);
+  box-shadow:
+    inset 0 3px #fffdec, inset 0 -4px #b65536, inset 0 -7px #ef9958,
+    inset 3px 0 #fff2b2, inset -3px 0 #e89b67;
 }
 
-@media (max-height: 520px) {
-  .sa-play-content { gap: 16px; padding-bottom: 32px; }
-  .sa-play-logo { width: 372px; }
-  .sa-play-go { min-height: 56px; font-size: 24px; }
+.sa-play-menu .sa-play-go {
+  grid-column: 1 / -1;
+  height: calc(var(--key) + 10px);
+  gap: 12px;
+  font: 700 clamp(28px, 7dvh, 36px)/1 var(--sa-font-pixel);
+  letter-spacing: .05em;
+  text-shadow: 0 2px #ffe999;
+}
+
+.sa-play-menu .sa-play-go::before,
+.sa-loading-error .sa-loading-action::before {
+  background:
+    linear-gradient(116deg, transparent 44%, #fffad688 44% 49%, transparent 49% 51%,
+      #fffbd55c 51% 53%, transparent 53%) 150% 0 / 220% 100% no-repeat,
+    linear-gradient(#fff, #fff) 10px 5px / 14% 3px no-repeat,
+    linear-gradient(#fff, #fff) 6px 8px / 4px 4px no-repeat,
+    linear-gradient(#fff9bb, #fff9bb) right 10px top 5px / 8px 3px no-repeat,
+    linear-gradient(#ffdc55 5%, #fff193 13%, #ffda53 42%, #ffac19 43%, #ffc631 75%, #ffe765 90%);
+  box-shadow:
+    inset 0 4px #fff7a3, inset 0 -5px #af4120, inset 0 -8px #e76a16,
+    inset 0 -10px #ff9b18, inset 4px 0 #ffe867, inset -4px 0 #fa8b1d;
+}
+
+/* Only the first background moves. Keep the lettering free of glare. */
+@keyframes sa-play-sheen {
+  0%, 75% { background-position-x: 118%, 10px, 6px, right 10px, 0; }
+  99%, 100% { background-position-x: -18%, 10px, 6px, right 10px, 0; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sa-play-go::before { animation: sa-play-sheen 6s -3.5s infinite linear; }
+  .sa-play-content[inert] .sa-play-go::before { animation-play-state: paused; }
+}
+
+.sa-play-go::after {
+  content: "";
+  order: -1;
+  width: .5em;
+  height: .7em;
+  background: url("/stackacres-td/ui/mui/glyph-play.png") center / contain no-repeat;
+}
+
+.sa-play-item:last-child .sa-px { width: 20px; height: 20px; }
+:is(.sa-play-menu button, .sa-loading-action):hover:not(:disabled) { filter: brightness(1.1); }
+:is(.sa-play-menu button, .sa-loading-action):active:not(:disabled) { transform: translateY(3px); filter: brightness(.95); }
+:is(.sa-play-menu button, .sa-loading-action):focus-visible { background: white; outline: none; }
+:is(.sa-play-menu button, .sa-loading-action):disabled { cursor: wait; opacity: .8; }
+
+@media (min-height: 540px) and (min-width: 900px) {
+  .sa-play-logo { top: 13%; }
+  .sa-play-menu {
+    right: max(5vw, env(safe-area-inset-right));
+    bottom: 7%;
+    width: clamp(260px, 22vw, 320px);
+    --key: clamp(56px, 7dvh, 68px);
+    gap: 10px;
+  }
+  .sa-play-menu .sa-play-item { font-size: clamp(17px, 1.4vw, 21px); }
+  .sa-play-menu .sa-play-go { height: calc(var(--key) + 18px); font-size: 40px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sa-play-menu,
+  .sa-play-screen::after { transition: none; }
 }
 
 /* Settings rows: a pixel icon, the name, and its value on the right. */
@@ -5058,10 +5115,6 @@
 .sa-journal-meter { height: 6px; border-radius: 0; background: var(--sa-trim-2); }
 .sa-journal-meter > span { background: var(--sa-sprout); }
 .sa-journal-waiting > li.is-ready .sa-journal-meter > span { background: var(--sa-sprout-3); }
-
-/* ---- the boot screen ----------------------------------------------------- */
-.sa-loading { background: var(--sa-lake); }
-.sa-loading-logo { filter: drop-shadow(0 4px 0 rgba(58, 21, 17, .35)); }
 
 @media (orientation: landscape) and (max-height: 520px) {
   .sa-theme .floor-back,

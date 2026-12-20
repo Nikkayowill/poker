@@ -8332,8 +8332,19 @@ export async function workOutAtGym(token: string, stationInput: string, now = ne
   const spent = await moveStackAcresEnergy(profile.id, -def.energy, now);
   if (!spent) throw new StackAcresRequestError(TOO_TIRED_TO_WORK_OUT, 409, { round: await snapshots(profile.id, now) });
 
-  await grantSkillXp(profile.id, "fitness", def.xp);
-  const after = levelForXp(skills.fitness + def.xp);
+  // Not `grantSkillXp`: that one swallows a failed write because the work it follows already paid out. Here the XP is
+  // the whole payout, so a failed write gives the energy back and says so instead of floating XP that was never saved.
+  // Two sessions that race past the station's cap can overshoot it by what the energy spend allows (the spend is
+  // guarded, so a full tank is a few sessions), never by more.
+  let total: number;
+  try {
+    total = await addStackAcresSkillXp(profile.id, "fitness", def.xp);
+  } catch (error) {
+    await moveStackAcresEnergy(profile.id, def.energy, now).catch(() => null);
+    console.error("stackacres.fitness_xp_failed", { profileId: profile.id, error });
+    throw new StackAcresRequestError("The workout didn't count. Try again.", 503, { round: await snapshots(profile.id, now) });
+  }
+  const after = levelForXp(total);
   return {
     ...(await view(profile, now)),
     workedOut: { station, xp: def.xp, level: after, leveledUp: after > before },

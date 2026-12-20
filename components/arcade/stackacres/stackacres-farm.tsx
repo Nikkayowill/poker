@@ -3586,7 +3586,7 @@ export function StackAcresFarm() {
         },
       });
     },
-    [act, energy, skills.fishing],
+    [act, energy, skills.fishing, skills.fitness],
   );
 
   /**
@@ -4441,7 +4441,7 @@ export function StackAcresFarm() {
       }
       void act({ action: "start-hunt", assist: huntAssistRef.current });
     },
-    [act, energy],
+    [act, energy, skills.fitness],
   );
 
   /** Checked before he swings the axe or clears land, so a tired farmer is
@@ -4453,7 +4453,7 @@ export function StackAcresFarm() {
       world.current?.floatAt(at, TOO_TIRED_TO_CHOP, "deny");
       return false;
     },
-    [energy],
+    [energy, skills.fitness],
   );
 
   /**

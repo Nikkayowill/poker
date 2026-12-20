@@ -22,7 +22,8 @@ export const KIKO: Persona = {
     { say: "The treadmill is running! Legs and lungs. Go there now, the bag is behind you.", when: all(stage("gym", 2), fitness(3), not(fitness(6))) },
     { say: "You have outgrown the treadmill. Fix the gym once more and we get the weights.", when: all(below("gym", 3), fitness(6)) },
     { say: "Weights now. The bench in the corner. Slow and steady, no rush.", when: all(stage("gym", 3), fitness(6), not(fitness(10))) },
-    { say: "Have you noticed? The axe does not tire you like before. Training pays you back every day.", when: fitness(1) },
+    { say: "Have you noticed? Casting a line does not wear you like before. Training pays you back.", when: all(fitness(3), not(fitness(6))) },
+    { say: "Have you noticed? The axe does not tire you like before. Training pays you back every day.", when: fitness(6) },
     { say: "I have nothing left to teach you. You are as strong as a person can be. Now go and show the farm.", when: fitness(10) },
   ],
   needs: [

@@ -190,7 +190,9 @@ describe("Kito as the gym's trainer", () => {
     expect(trainerLines({ revival: { ...FRESH_REVIVAL, gym: 2 }, fitness: 3 }).join(" ")).toMatch(/treadmill is running/);
   });
 
-  it("notices the farmer is less tired once they have trained", () => {
-    expect(trainerLines({ fitness: 1 }).join(" ")).toMatch(/does not tire you/);
+  it("only says training has paid off once the farmer's energy cost really has dropped", () => {
+    expect(trainerLines({ fitness: 2 }).join(" ")).not.toMatch(/pays you back/);
+    expect(trainerLines({ fitness: 3 }).join(" ")).toMatch(/Casting a line/);
+    expect(trainerLines({ fitness: 6 }).join(" ")).toMatch(/does not tire you/);
   });
 });

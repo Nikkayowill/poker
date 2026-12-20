@@ -1,5 +1,5 @@
 import { randomUUID } from "crypto";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { GYM_STATIONS } from "@/lib/stackacres/fitness";
 import { levelForXp } from "@/lib/stackacres/skills";
 import { adjustGold, ensureProfile } from "./profile-store";
@@ -9,6 +9,22 @@ import { addStackAcresSkillXp } from "./stackacres-skill-store";
 import { WOOD_NODE_IDS } from "@/lib/stackacres/tree-nodes";
 import { xpForLevel, MAX_SKILL_LEVEL } from "@/lib/stackacres/skills";
 import { adjustStackAcresInventory, createStackAcresContract } from "./stackacres-store";
+
+// Lets one test make the next XP write fail, to see a session give its energy back.
+const xpWrites = vi.hoisted(() => ({ failNext: false }));
+vi.mock("./stackacres-skill-store", async (importOriginal) => {
+  const real = await importOriginal<typeof import("./stackacres-skill-store")>();
+  return {
+    ...real,
+    addStackAcresSkillXp: async (...args: Parameters<typeof real.addStackAcresSkillXp>) => {
+      if (xpWrites.failNext) {
+        xpWrites.failNext = false;
+        throw new Error("database down");
+      }
+      return real.addStackAcresSkillXp(...args);
+    },
+  };
+});
 
 const T0 = new Date("2026-12-20T15:00:00Z");
 
@@ -73,6 +89,25 @@ describe("working out at the Community Gym", () => {
     // A full tank of 100 energy is 16 sessions of 6, then the next is refused.
     expect(landed).toBe(Math.floor(100 / GYM_STATIONS.bag.energy));
     expect((await readStackAcresSkillXp(id)).fitness).toBe(landed * GYM_STATIONS.bag.xp);
+  });
+
+  it("gives the energy back and says so when the XP can't be saved", async () => {
+    const { token, id } = await farm();
+    await openGym(token, id);
+    xpWrites.failNext = true;
+    await expect(workOutAtGym(token, "bag", T0)).rejects.toBeInstanceOf(StackAcresRequestError);
+    expect((await readStackAcresSkillXp(id)).fitness).toBe(0);
+    // The whole tank is still there: a full set of sessions follows.
+    let landed = 0;
+    while (landed < 40) {
+      try {
+        await workOutAtGym(token, "bag", T0);
+        landed += 1;
+      } catch {
+        break;
+      }
+    }
+    expect(landed).toBe(Math.floor(100 / GYM_STATIONS.bag.energy));
   });
 
   it("raises the level when the XP crosses it", async () => {

@@ -3062,12 +3062,12 @@ export class TopdownScene extends Phaser.Scene {
     this.people.stood(this.time.now);
   };
 
-  /** An emote bubble over the farmer or someone on the map (see people-life.ts). */
-  /** A session at one of the Gym's stations: the bags swing and the treadmills run for a few seconds. */
+  /** A session at one of the Gym's stations: the bags swing or the treadmills run for a few seconds. The weights have no loop. */
   gymSession(station: GymStationId): void {
     this.loops.trigger(`gym-${station}`, this.time.now, GYM_SESSION_MS);
   }
 
+  /** An emote bubble over the farmer or someone on the map (see people-life.ts). */
   emote(who: EmoteTarget, kind: EmoteKind): void {
     if (!this.booted) return;
     this.people.emote(who, kind, this.time.now, this.player);

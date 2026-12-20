@@ -718,6 +718,9 @@ def grocery_decor(out):
 # The Gym's hanging punching bags: which of the pack's swinging sheets, and where its 32x32 frame sits on the floor plan.
 # Same list as anims.py's gym().
 GYM_BAGS = [("left", (208, 16)), ("left_2", (240, 16)), ("left_3", (272, 16)), ("right_3", (16, 144))]
+# The two treadmills in the lower room, as the columns they cover on the plan. The pack's animated treadmill stands in for
+# each (anims.py's gym() draws it), so the baked ones come out.
+GYM_TREADMILLS = [(53, 75), (85, 107)]
 
 
 def gym():
@@ -740,6 +743,8 @@ def gym():
                 mask[ys[keep], xs[keep]] = True
     # The right-hand plate stack stood across the only way into the left room, so it comes out and the room can be walked into.
     mask[96:128, 144:176] = True
+    for x0, x1 in GYM_TREADMILLS:
+        mask[140:192, x0 - 1:x1 + 1] = True
     pixels = np.array(furniture)
     pixels[mask] = 0
     b.canvas.alpha_composite(img(f"{D}/Gym_layer_1.png")); b.canvas.alpha_composite(Image.fromarray(pixels))
@@ -761,9 +766,9 @@ def gym():
     spawn = {"x": 12 * T + 8, "y": 12 * T + 8}
     lights = [{"kind": "lamp", "x": x * T, "y": y * T} for x, y in [(4, 4), (14, 6), (4, 12), (16, 12), (12, 11)]]
     # The stations (lib/stackacres/fitness.ts): each rectangle is the equipment and the floor in front of it. The weights are
-    # the bench press in the alcove, listed before the rest corner that shares its floor.
+    # the bench press in the alcove, just its bench row so the rest corner keeps the floor in front.
     zones = [{"tag": tag, "x": x * T, "y": y * T, "w": w * T, "h": h * T}
-             for tag, x, y, w, h in [("gym-bag", 13, 2, 5, 5), ("gym-treadmill", 3, 11, 4, 2), ("gym-weights", 15, 11, 3, 2)]]
+             for tag, x, y, w, h in [("gym-bag", 13, 2, 5, 5), ("gym-treadmill", 3, 11, 4, 2), ("gym-weights", 15, 11, 3, 1)]]
     zones.append({"tag": "gym-rest", "x": 15 * T, "y": 12 * T, "w": 3 * T, "h": T})
     return b, exits, spawn, lights, zones
 

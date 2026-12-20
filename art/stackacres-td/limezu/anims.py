@@ -265,7 +265,19 @@ def roadside(a):
 GYM_BAGS = [("left", (208, 16)), ("left_2", (240, 16)), ("left_3", (272, 16)), ("right_3", (16, 144))]
 
 
+# The two treadmills interiors.py took out: the columns they covered, and the floor row their feet stand on. Same list as
+# interiors.py's GYM_TREADMILLS.
+GYM_TREADMILLS = [(53, 75), (85, 107)]
+GYM_TREADMILL_FOOT = 185
+
+
 def gym(a):
+    treadmill = strip(f"{MI}treadmill.png", 48)
+    box = union_box(treadmill)
+    for x0, x1 in GYM_TREADMILLS:
+        left = (x0 + x1) // 2 - (box[2] - box[0]) // 2
+        top = GYM_TREADMILL_FOOT - (box[3] - box[1])
+        a.add(treadmill, left, top, GYM_TREADMILL_FOOT, 120, trigger="gym-treadmill")
     for sheet, (x, y) in GYM_BAGS:
         frames = strip(f"{MI}punching_bag_{sheet}.png", 32)
         box = union_box(frames)

@@ -162,16 +162,20 @@ export function contractableItems(farm: {
   ownedStocks: readonly StackAcresStock[];
   inventory: StackAcresInventory;
 }): MachineItemId[] {
-  const reachable = new Set<MachineItemId>(FISH_SPECIES);
+  // What the farm can produce again and again. Only these are ever posted: an order for a good the farm merely
+  // holds a few of (a leftover blanket, say) could never be refilled once those are gone.
+  const producible = new Set<MachineItemId>(FISH_SPECIES);
   const built = new Set(farm.machineKinds);
   for (const stock of STACKACRES_STOCK) {
     const item = yieldItemOf(stock);
-    if (item && !isLivestock(stock) && isSeedUnlocked(stock, built)) reachable.add(item);
+    if (item && !isLivestock(stock) && isSeedUnlocked(stock, built)) producible.add(item);
   }
   for (const stock of farm.ownedStocks) {
     const item = isLivestock(stock) ? yieldItemOf(stock) : null;
-    if (item) reachable.add(item);
+    if (item) producible.add(item);
   }
+  // Held goods still count as recipe inputs: a farm with milk on the shelf can make Cheese today.
+  const reachable = new Set<MachineItemId>(producible);
   for (const [item, quantity] of Object.entries(farm.inventory)) {
     if ((quantity ?? 0) > 0 && isMachineItem(item)) reachable.add(item);
   }
@@ -181,13 +185,14 @@ export function contractableItems(farm: {
     grew = false;
     for (const id of recipes) {
       const recipe = RECIPE_CATALOGUE[id];
-      if (reachable.has(recipe.output.item)) continue;
+      if (producible.has(recipe.output.item)) continue;
       if (!recipe.inputs.every((input) => reachable.has(input.item))) continue;
+      producible.add(recipe.output.item);
       reachable.add(recipe.output.item);
       grew = true;
     }
   }
-  return [...reachable];
+  return [...producible];
 }
 
 /** A source of numbers in [0, 1). Injected so a test can make it boring --

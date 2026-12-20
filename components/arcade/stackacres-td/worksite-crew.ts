@@ -231,6 +231,9 @@ export class WorksiteCrew {
   /** A customer's cart, as full as their basket and turned the way they go; its wheels turn while they walk. */
   private pushCart(node: CrewNode, walker: WalkerView, reducedMotion: boolean): void {
     if (!node.cart) return;
+    const has = (walker as { cart?: boolean }).cart ?? true;
+    node.cart.setVisible(has);
+    if (!has) return;
     const facing = this.facingNow(walker);
     const key = `cart_${fullness(walker.carrying)}_${facing}`;
     const moving = !reducedMotion && MOVING.has(walker.doing) && walker.stepMs > 0;

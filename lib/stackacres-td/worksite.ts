@@ -202,6 +202,7 @@ export function marketLayout(area: MarketArea): MarketLayout {
     tillLine: shared("till:line", tills),
     entrances,
     exits,
+    carts: (byTag.get("cart") ?? []).map((t) => spot(t, "down")),
     staffOnly: byTag.get("staff") ?? [],
     breakSpot: breakTile ? spot(breakTile, "down") : null,
   };

@@ -38,8 +38,9 @@ const OVERHEAR_REACH = 120;
 /** Talking holds someone only while the farmer stays with them. */
 const TALK_REACH = 48;
 
-/** A bench seat sits this far above the pavement in front of it, and a sitter rises this much a frame. */
-const SEAT_LIFT = 16;
+/** Where a seat is from the square they walk to, unless the spot says: straight up onto it. A sitter eases
+ *  across this many px a frame. */
+const DEFAULT_SEAT = { x: 0, y: -16 };
 const SEAT_STEP = 2;
 
 export interface WalkerNode {
@@ -108,7 +109,7 @@ export class NpcWalkers {
   private minds = new Map<string, Mind>();
   private keys = new Map<string, string>();
   private hooked = new WeakSet<Phaser.GameObjects.Sprite>();
-  private lifts = new WeakMap<WalkerNode, number>();
+  private lifts = new WeakMap<WalkerNode, Point>();
   private live: { area: string; grid: Grid } | null = null;
   /** Everyone's day on this farm: Ray and Ivy tend the Greenhouse only once one stands. */
   private schedule: FarmSchedule = scheduleFor(null);
@@ -474,7 +475,7 @@ export class NpcWalkers {
         continue;
       }
       // Someone sitting on a bench walked to the open pavement in front of it and sits up onto it.
-      const lift = this.seatLift(node, look.anim === "sit");
+      const lift = this.seatLift(node, look.anim === "sit" ? look.seat ?? DEFAULT_SEAT : null);
       this.place(node, look.x, look.y, lift);
       shown.push({ name, x: look.x, y: look.y, mind, doing: look.anim });
       if (look.says) say(name, look.says);
@@ -643,20 +644,26 @@ export class NpcWalkers {
     });
   }
 
-  /** How far up onto the seat someone is, easing toward it (or back down) a little each frame. */
-  private seatLift(node: WalkerNode, sitting: boolean): number {
-    const now = this.lifts.get(node) ?? 0;
-    const next = sitting ? Math.min(SEAT_LIFT, now + SEAT_STEP) : Math.max(0, now - SEAT_STEP);
-    if (next !== now) this.lifts.set(node, next);
+  /** How far onto the seat someone is, easing toward it (or back to where they stood) a little each frame. */
+  private seatLift(node: WalkerNode, seat: Point | null): Point {
+    const now = this.lifts.get(node) ?? { x: 0, y: 0 };
+    const to = seat ?? { x: 0, y: 0 };
+    const dx = to.x - now.x;
+    const dy = to.y - now.y;
+    const gap = Math.hypot(dx, dy);
+    if (gap === 0) return now;
+    const k = Math.min(1, SEAT_STEP / gap);
+    const next = { x: now.x + dx * k, y: now.y + dy * k };
+    this.lifts.set(node, next);
     return next;
   }
 
-  private place(node: WalkerNode, x: number, y: number, lift = 0): void {
+  private place(node: WalkerNode, x: number, y: number, lift: Point = { x: 0, y: 0 }): void {
     const rx = Math.round(x);
     const ry = Math.round(y);
-    node.sprite.setPosition(rx, ry - Math.round(lift));
+    node.sprite.setPosition(rx + Math.round(lift.x), ry + Math.round(lift.y));
     // Phaser queues a sort of the entire display list even on equal depth writes.
     if (node.sprite.depth !== ry) node.sprite.setDepth(ry);
-    node.shadow.setPosition(rx + 1, ry + 1 - Math.round(lift));
+    node.shadow.setPosition(rx + 1 + Math.round(lift.x), ry + 1 + Math.round(lift.y));
   }
 }

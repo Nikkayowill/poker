@@ -78,6 +78,8 @@ export interface Look extends Point {
   animRate: number;
   /** They greet the farmer with an emote this frame. */
   says: "greet" | null;
+  /** Sitting: where the seat is from where they stand. */
+  seat?: Point;
 }
 
 /** How far the farmer is when they first notice him, in map px. */
@@ -415,6 +417,7 @@ export class Mind {
       walkSpeed: strolling ? MEET_PACE : anim === "walk" ? pose.speed * this.rate : 0,
       animRate: anim === "idle" ? tempo : tempo * Math.max(1, this.rate),
       says,
+      ...(pose.seat ? { seat: pose.seat } : {}),
     };
   }
 

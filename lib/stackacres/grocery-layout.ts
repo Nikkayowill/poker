@@ -476,6 +476,7 @@ export const OWNER_SQUARES: Readonly<Record<"desk" | "board", readonly Cell[]>> 
 const KEEP_CLEAR = new Set<string>(
   [
     ...[...shellCells("door:in"), ...shellCells("door:out")].map((d) => ({ tx: d.tx, ty: d.ty - 1 })),
+    ...shellCells("cart"),
     ...OWNER_SQUARES.desk,
     ...OWNER_SQUARES.board,
   ].map((c) => key(c.tx, c.ty)),

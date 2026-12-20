@@ -63,14 +63,14 @@ test("nobody in town buys Stone, so the farm keeps it for building", async ({ co
   await tapTownPerson(page, "gus");
   const elevator = page.getByRole("dialog", { name: "Grain Elevator" });
   await expect(elevator).toBeVisible();
-  await expect(elevator).toContainText("Nothing on hand that Gus buys.");
+  await expect(elevator).toContainText("Nothing on hand that the grain elevator buys.");
   await elevator.getByRole("button", { name: "Close" }).click();
   await expect(elevator).toHaveCount(0);
 
   await tapTownPerson(page, "iris");
   const store = page.getByRole("dialog", { name: "General Store" });
   await expect(store).toBeVisible();
-  await expect(store).toContainText("Nothing on hand that Iris buys.");
+  await expect(store).toContainText("Nothing on hand that the general store buys.");
   await expect(store.locator(".sa-stock-card", { hasText: "Stone" })).toHaveCount(0);
 });
 

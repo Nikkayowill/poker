@@ -300,7 +300,7 @@ export function StackAcresBarnPanel({
                   <p className="sa-barn-weight">
                     Weight {card.market.weight} of {card.market.maxWeight}.{" "}
                     {card.market.ready
-                      ? `Hank will pay ${card.market.gold.toLocaleString()} Gold at the sale barn.`
+                      ? `The sale barn pays ${card.market.gold.toLocaleString()} Gold.`
                       : `Feed it ${card.market.food} to put on weight.`}
                   </p>
                 )}

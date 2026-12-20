@@ -189,7 +189,7 @@ import type { BuildGhost, GreenhouseGhost, GroceryGhost, GroceryScene, TownTalk,
 import { WORKSITE_TUNING, bareShelves, Worksite, marketLayout, type MarketArea, type WorksiteEvent } from "@/lib/stackacres-td/worksite";
 import { STAFF_SPRITES, STORE_SHOPPERS, STORE_STAFF, staffAtPosts } from "@/lib/stackacres-td/store-cast";
 import { SEED_SELLER } from "@/lib/stackacres/seed-seller";
-import { townBuyerOfNpc, type TownBuyerId } from "@/lib/stackacres/town-buyers";
+import type { TownBuyerId } from "@/lib/stackacres/town-buyers";
 import { MARKET_OWNER, ownerIsInTown } from "@/lib/stackacres/market-deal";
 import {
   DEFAULT_GROCERY_LAYOUT,
@@ -249,7 +249,7 @@ const AREAS: TopdownArea[] = [
   "homestead", "barn", "workshop", "farmhouse",
   "empire",
   // The City, reached along the Country Road from the Homestead's west gate, and the shops and rooms on its streets.
-  "city", "grocery", "lounge", "gym", "postoffice",
+  "city", "grocery", "lounge", "gym", "postoffice", "elevator", "generalstore", "salebarn",
   // The Country Road between the Homestead's west gate and the City.
   "roadside",
   // The Deep Woods, through the cave in the Homestead's northeast hill.
@@ -265,7 +265,7 @@ const AREAS: TopdownArea[] = [
 const LOADS_WITH: Record<TopdownArea, TopdownArea> = {
   homestead: "homestead", barn: "homestead", workshop: "homestead", farmhouse: "homestead",
   empire: "empire",
-  city: "city", grocery: "city", lounge: "city", gym: "city", postoffice: "city",
+  city: "city", grocery: "city", lounge: "city", gym: "city", postoffice: "city", elevator: "city", generalstore: "city", salebarn: "city",
   roadside: "roadside",
   thicket: "thicket",
 };
@@ -308,6 +308,9 @@ export const AREA_NAMES: Record<TopdownArea, string> = {
   lounge: "The Lantern Lounge",
   gym: "The Gym",
   postoffice: "The Post Office",
+  elevator: "Grain Elevator",
+  generalstore: "General Store",
+  salebarn: "Sale Barn",
   city: "Town Square",
   roadside: "Country Road",
   thicket: "The Deep Woods",
@@ -2906,10 +2909,7 @@ export class TopdownScene extends Phaser.Scene {
     for (const [name, node] of this.npcSprites) {
       if (!node.sprite.visible) continue;
       const box = new Phaser.Geom.Rectangle(node.sprite.x - 9, node.sprite.y - 30, 18, 32);
-      // Someone who trades (Cora, the town's buyers) wins over a prop drawn in front of them, so Gus is
-      // still tappable behind the quay's crane.
-      const trades = name === SEED_SELLER || townBuyerOfNpc(name) !== null;
-      if (box.contains(map.x, map.y)) consider({ kind: "npc", name, anchor: { x: node.sprite.x, y: node.sprite.y + 10 }, face: { x: node.sprite.x, y: node.sprite.y } }, node.sprite.depth + (trades ? 1000 : 0));
+      if (box.contains(map.x, map.y)) consider({ kind: "npc", name, anchor: { x: node.sprite.x, y: node.sprite.y + 10 }, face: { x: node.sprite.x, y: node.sprite.y } }, node.sprite.depth);
     }
     if (this.rayLetter?.active && hitImage(this.rayLetter, 4)) return { kind: "tag", tag: "ray-letter", anchor: RAY_LETTER_AT, face: RAY_LETTER_AT };
     if (this.busRig.hit(map)) return { kind: "tag", tag: "supply-bus", anchor: this.busRig.front, face: this.busRig.face };
@@ -3573,8 +3573,6 @@ export class TopdownScene extends Phaser.Scene {
       const at = this.mapToCss(node ? { x: node.sprite.x, y: node.sprite.y - 20 } : target.anchor);
       if (target.name === POSTMAN) return;                 // he has a name on the map and nothing to say yet
       if (target.name === "ray") cb.onRayTap(at);
-      else if (target.name === SEED_SELLER) cb.onSeedSellerTap();
-      else if (townBuyerOfNpc(target.name)) cb.onTownBuyerTap(townBuyerOfNpc(target.name) as TownBuyerId);
       else if (MARKET_OWNER_NAMES.includes(target.name)) cb.onMarketOwnerTap();
       else if (isTravelerId(target.name)) cb.onTravelerTap(target.name, at);
       // The rest of the City's townsfolk turn to look and offer Chat.
@@ -3601,6 +3599,13 @@ export class TopdownScene extends Phaser.Scene {
       // The Post Office counter takes orders and deliveries, which are what the Town Board lists.
       case "postoffice-counter":
         return cb.onSignpostTap();
+      // The three places the farm sells at. The counter is the buyer: nobody has to be standing at it.
+      case "elevator-counter":
+        return cb.onTownBuyerTap("grain-elevator");
+      case "generalstore-counter":
+        return cb.onTownBuyerTap("general-store");
+      case "salebarn-counter":
+        return cb.onTownBuyerTap("sale-barn");
       case "ray-letter":
         return cb.onRayLetterTap();
       case "workshop":
@@ -5473,7 +5478,7 @@ export class TopdownScene extends Phaser.Scene {
   /** Which map place the farmer is standing in, for the map sheet's "you are here". The grocery counts
    *  as the City and the Homestead's rooms as the Homestead; the Crop Fields are its own wild ground. */
   currentPlace(): MapPlaceId {
-    if (this.areaName === "city" || this.areaName === "grocery" || this.areaName === "lounge" || this.areaName === "gym" || this.areaName === "postoffice") return "city";
+    if (this.areaName === "city" || this.areaName === "grocery" || this.areaName === "lounge" || this.areaName === "gym" || this.areaName === "postoffice" || this.areaName === "elevator" || this.areaName === "generalstore" || this.areaName === "salebarn") return "city";
     if (this.areaName === "roadside") return "roadside";
     if (this.areaName === "thicket") return "thicket";
     if (this.areaName === "empire") return "farfield";

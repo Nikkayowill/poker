@@ -21,7 +21,7 @@ export const RAY_LETTER: readonly string[] = [
   "I've worked this place most of my life and my knees have had enough of it. So it's yours now. It's run down, I know. Don't let that put you off. The ground is better than it looks.",
   "I sold the livestock before I left, so the barn and the doghouse are yours to fill.",
   "My old kitchen garden is beside the house. It's dry and a little weedy, but the soil's still good. Pull the weeds, dig a couple of beds with the hoe, put the radish seed in and water it from the well. Radishes come up by the next morning.",
-  "I left a few carrots from my cellar in the barn. Iris buys vegetables in Town Square, down the west road, if you want some money in your pocket.",
+  "I left a few carrots from my cellar in the barn. The general store in Town Square, down the west road, buys vegetables, if you want some money in your pocket.",
   "Most mornings I'm by the well. Come say hello.",
 ];
 

@@ -44,6 +44,10 @@ export type TopdownArea =
   // The City's gym and post office, walked into from the new civic block on its east road.
   | "gym"
   | "postoffice"
+  // The City's three trading places: the grain elevator beside the windmill, the general store and the sale barn.
+  | "elevator"
+  | "generalstore"
+  | "salebarn"
   // The Lantern Lounge / Card Hall, entered from the City's inn.
   | "lounge"
   // The City, the market town over the Homestead's west bridge (art/stackacres-td/areas/rig/city.py).

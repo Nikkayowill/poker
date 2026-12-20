@@ -114,7 +114,7 @@ describe("tapping a ready hog", () => {
     } satisfies StackAcresUnitSnapshot;
     expect(tapActionFor(unit, { feed: 0, gold: 0, nowMs: 0 })).toEqual({
       kind: "refused",
-      reason: "Ready to sell. Take it to Hank at the sale barn.",
+      reason: "Ready to sell. Take it to the sale barn in town.",
       why: "waiting",
     });
   });

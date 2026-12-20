@@ -20,7 +20,7 @@ MI = f"{BASE}/mint/3_Animated_objects/16x16/spritesheets/animated_"
 EA = f"{BASE}/mext/Modern_Exteriors_16x16/Animated_16x16/Animated_sheets_16x16/"
 FA = f"{BASE}/mfarm/16x16/Animated_16x16/Animated_sheets_16x16/"
 ES = f"{BASE}/mext/Modern_Exteriors_16x16/Modern_Exteriors_Complete_Singles_16x16/"
-AREAS = ["homestead", "city", "empire", "roadside", "thicket", "barn", "workshop", "farmhouse", "grocery", "lounge", "gym", "postoffice"]
+AREAS = ["homestead", "city", "empire", "roadside", "thicket", "barn", "workshop", "farmhouse", "grocery", "lounge", "gym", "postoffice", "elevator", "generalstore", "salebarn"]
 
 
 def strip(path, fw, fh=None, row=0, take=None):
@@ -222,6 +222,23 @@ def lounge(a):
 
 def grocery(a):
     a.at(coffee(), 25 * T, 17 * T - 1, 180, lift=11, z=3)                 # the manager's cup on the desk
+
+
+def elevator(a):
+    a.at(coffee(), 13 * T, 7 * T - 1, 180, lift=11, z=3)                  # the miller's cup on the counter
+    a.at(cat(), 2 * T + 8, 5 * T - 2, 260)                                # the mill cat, watching the grain bins
+    a.at(lantern(), 6 * T + 4, 7 * T - 1, 160, lift=11, z=3, hours=NIGHT)  # a lantern by the ledger after dark
+    for x in (3 * T, 16 * T): a.at(wall_candle(), x, 2 * T - 2, 220, depth=2 * T)
+
+
+def generalstore(a):
+    a.at(coffee(), 13.4 * T, 7 * T - 1, 180, lift=11, z=3)                # a cup beside the till
+    for x in (7 * T, 13 * T): a.at(wall_candle(), x, 2 * T - 2, 220, depth=2 * T)
+
+
+def salebarn(a):
+    a.at(cat(), 15 * T + 8, 6 * T - 2, 260)                               # the barn cat in the aisle
+    a.at(lantern(), 19 * T + 4, 7 * T - 1, 160, lift=11, z=3, hours=NIGHT)  # a lantern on the dealer's counter after dark
 
 
 ME = f"{BASE}/mext/Modern_Exteriors_16x16/ME_Theme_Sorter_16x16"

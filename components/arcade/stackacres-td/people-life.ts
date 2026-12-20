@@ -1,5 +1,5 @@
 import type Phaser from "phaser";
-import type { EmoteKind, EmoteTarget } from "../stackacres/world-contract";
+import type { EmoteKind } from "../stackacres/world-contract";
 
 export type Dir = "down" | "up" | "left" | "right";
 
@@ -44,7 +44,7 @@ export function greeting(name: string, hour: number): EmoteKind {
  */
 export class PeopleLife {
   private npcs = new Map<string, Npc>();
-  private emotes = new Map<EmoteTarget, { image: Phaser.GameObjects.Image; sprite: Phaser.GameObjects.Sprite; born: number }>();
+  private emotes = new Map<string, { image: Phaser.GameObjects.Image; sprite: Phaser.GameObjects.Sprite; born: number }>();
   private stoodAt = 0;
 
   constructor(
@@ -68,7 +68,7 @@ export class PeopleLife {
     this.stoodAt = time;
   }
 
-  emote(who: EmoteTarget, kind: EmoteKind, time: number, farmer: Phaser.GameObjects.Sprite): void {
+  emote(who: string, kind: EmoteKind, time: number, farmer: Phaser.GameObjects.Sprite): void {
     const sprite = who === "farmer" ? farmer : this.npcs.get(who)?.sprite;
     if (!sprite?.visible) return;
     this.emotes.get(who)?.image.destroy();
@@ -99,7 +99,7 @@ export class PeopleLife {
       npc.facing = facing;
       if (near && !npc.near && time - npc.greetedAt > GREET_COOLDOWN_MS) {
         npc.greetedAt = time;
-        this.emote(name as EmoteTarget, greeting(name, hour), time, farmer.sprite);
+        this.emote(name, greeting(name, hour), time, farmer.sprite);
       }
       npc.near = near;
     }

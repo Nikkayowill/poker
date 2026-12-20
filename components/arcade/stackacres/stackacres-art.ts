@@ -449,19 +449,15 @@ function simpleCropIcon(mat: Ramp): Paint {
 
 /** A crop's seed-strip/shop icon: its own mature-stage (stage-2) sprite,
  *  scaled to fit the icon's square box without stretching -- a crop's own
- *  portrait is nothing close to square, so `spriteBacked`'s plain
- *  `drawImage(img, 0, 0, w, h)` would squash it. Falls back to
+ *  picture is nothing close to square, so it is fitted to the box rather than stretched. Falls back to
  *  `simpleCropIcon`'s flat blob, tinted the same as the crop's own ramp,
  *  until that sprite has loaded (`CROP_ICON_SPRITE` below is how
  *  stackacres-icon.tsx knows to repaint once it does).
  *
  *  This used to be `simpleCropIcon` for every crop -- same blob, differently
  *  tinted, so crops sharing a ramp (onion/potato/cabbage all
- *  RAMPS.cream, say) were literally the same icon. The real art is a bold,
- *  flat-shaded low-poly render (public/stackacres/sprites), not dense
- *  pixel-art detail, so unlike the hand-drawn ripe-frame glyphs this file's
- *  own header once warned would "smudge" at icon size, it still reads
- *  clearly this small. */
+ *  RAMPS.cream, say) were literally the same icon. The picture is the crop's
+ *  ripe frame off the map's atlas (public/stackacres-td/ui/items). */
 function cropIcon(sprite: PainterSpriteName, mat: Ramp): Paint {
   const fallback = simpleCropIcon(mat);
   return (c) => {
@@ -2517,8 +2513,15 @@ const DRAWN: Record<PainterName, Painter> = {
 function spriteBacked(name: PainterSpriteName, drawn: Painter): Painter {
   const p = ((c: Ctx) => {
     const img = spriteImage(name);
-    if (img) c.drawImage(img, 0, 0, drawn.w, drawn.h);
-    else drawn(c);
+    if (!img) {
+      drawn(c);
+      return;
+    }
+    // Fit the picture in the painter's box without stretching it, resting on the bottom edge.
+    const k = Math.min(drawn.w / img.naturalWidth, drawn.h / img.naturalHeight);
+    const w = img.naturalWidth * k;
+    const h = img.naturalHeight * k;
+    c.drawImage(img, (drawn.w - w) / 2, drawn.h - h, w, h);
   }) as Painter;
   p.w = drawn.w;
   p.h = drawn.h;
@@ -2527,210 +2530,36 @@ function spriteBacked(name: PainterSpriteName, drawn: Painter): Painter {
   return p;
 }
 
-/** Every painter, by name, with the generated sprites standing in front of
- *  the code that used to draw them. See stackacres-sprites.ts for what they
- *  cost and why there are only this many. */
+/** Every painter, by name, with a picture in front of the few that have one (stackacres-sprites.ts). */
 export const PAINTERS: Record<PainterName, Painter> = {
   ...DRAWN,
+  // These stand a picture in front of the drawn painter: the animals, a ripe crop, the equipment ladder.
   cow: spriteBacked("cow", DRAWN.cow),
   hen: spriteBacked("hen", DRAWN.hen),
   sheep: spriteBacked("sheep", DRAWN.sheep),
   ox: spriteBacked("ox", DRAWN.ox),
   hog: spriteBacked("hog", DRAWN.hog),
-  barn: spriteBacked("barn", DRAWN.barn),
-  barnOpen: spriteBacked("barnOpen", DRAWN.barnOpen),
-  windmill: spriteBacked("windmill", DRAWN.windmill),
-  rayHouse: spriteBacked("rayHouse", DRAWN.rayHouse),
-  rayHouseOpen: spriteBacked("rayHouseOpen", DRAWN.rayHouseOpen),
-  greenhouse: spriteBacked("greenhouse", DRAWN.greenhouse),
-  greenhouseOpen: spriteBacked("greenhouseOpen", DRAWN.greenhouseOpen),
-  factory: spriteBacked("factory", DRAWN.factory),
-  factoryOpen: spriteBacked("factoryOpen", DRAWN.factoryOpen),
-  // The eleven story travelers (lib/stackacres/story/placement.ts) --
-  // pixel-art PNGs, plus Ray's own real art; see `travelerFallback` in
-  // art-props.ts for the drawn version each wraps.
-  travelerRay: spriteBacked("travelerRay", DRAWN.travelerRay),
-  travelerRayActive: spriteBacked("travelerRayActive", DRAWN.travelerRayActive),
-  travelerPierre: spriteBacked("travelerPierre", DRAWN.travelerPierre),
-  travelerMiles: spriteBacked("travelerMiles", DRAWN.travelerMiles),
-  travelerSkye: spriteBacked("travelerSkye", DRAWN.travelerSkye),
-  travelerBarnaby: spriteBacked("travelerBarnaby", DRAWN.travelerBarnaby),
-  travelerArthur: spriteBacked("travelerArthur", DRAWN.travelerArthur),
-  travelerBrayden: spriteBacked("travelerBrayden", DRAWN.travelerBrayden),
-  travelerIvy: spriteBacked("travelerIvy", DRAWN.travelerIvy),
-  travelerWes: spriteBacked("travelerWes", DRAWN.travelerWes),
-  travelerBea: spriteBacked("travelerBea", DRAWN.travelerBea),
-  travelerLeo: spriteBacked("travelerLeo", DRAWN.travelerLeo),
-  // The yard props and woodland litter (lib/stackacres/props.ts,
-  // art-props.ts's PROP_PAINTERS) -- see stackacres-sprites.ts's own comment
-  // for the organic-isometric STYLE these were generated at, distinct from
-  // the plant pack and from the flat-vector RAMPS system.
-  //
-  // `well`/`wheelbarrow`/`toolBarrel` reverted to the plain procedural
-  // painter -- Kayo pulled their FLUX renders (blurry against this style's
-  // grain) in favor of a different asset, not yet wired in. Revert this once
-  // that replacement lands rather than re-adding `spriteBacked(...)`
-  // wrapping a texture key nothing loads anymore.
   well: DRAWN.well,
   wheelbarrow: DRAWN.wheelbarrow,
-  crate: spriteBacked("crate", DRAWN.crate),
-  logPile: spriteBacked("logPile", DRAWN.logPile),
   toolBarrel: DRAWN.toolBarrel,
-  mailbox: spriteBacked("mailbox", DRAWN.mailbox),
-  signpost: spriteBacked("signpost", DRAWN.signpost),
-  lampPost: spriteBacked("lampPost", DRAWN.lampPost),
-  flowerBed: spriteBacked("flowerBed", DRAWN.flowerBed),
-  stoneWall: spriteBacked("stoneWall", DRAWN.stoneWall),
-  scarecrow: spriteBacked("scarecrow", DRAWN.scarecrow),
-  truck: spriteBacked("truck", DRAWN.truck),
-  windmillBlades: spriteBacked("windmillBlades", DRAWN.windmillBlades),
-  log: spriteBacked("log", DRAWN.log),
-  mushroom: spriteBacked("mushroom", DRAWN.mushroom),
-  boulder: spriteBacked("boulder", DRAWN.boulder),
-  // The Farmstead clutter band's new variety, off the same Gr8FarmPack the
-  // crop roster uses -- see scripts/prepare-stackacres-farmpack-props.py and
-  // lib/stackacres/props.ts's CLUTTER_KINDS.
-  hayBale1: spriteBacked("hayBale1", DRAWN.hayBale1),
-  hayBale2: spriteBacked("hayBale2", DRAWN.hayBale2),
-  bucket: spriteBacked("bucket", DRAWN.bucket),
-  stringLights: spriteBacked("stringLights", DRAWN.stringLights),
-  smallBush1: spriteBacked("smallBush1", DRAWN.smallBush1),
-  smallBush2: spriteBacked("smallBush2", DRAWN.smallBush2),
-  wildflowers1: spriteBacked("wildflowers1", DRAWN.wildflowers1),
-  wildflowers2: spriteBacked("wildflowers2", DRAWN.wildflowers2),
-  flowerBush1: spriteBacked("flowerBush1", DRAWN.flowerBush1),
-  flowerBush2: spriteBacked("flowerBush2", DRAWN.flowerBush2),
-  flowerSprig1: spriteBacked("flowerSprig1", DRAWN.flowerSprig1),
-  flowerSprig2: spriteBacked("flowerSprig2", DRAWN.flowerSprig2),
-  barbEndWest: spriteBacked("barbEndWest", DRAWN.barbEndWest),
-  barbEndEast: spriteBacked("barbEndEast", DRAWN.barbEndEast),
-  barbStraight1: spriteBacked("barbStraight1", DRAWN.barbStraight1),
-  barbStraight2: spriteBacked("barbStraight2", DRAWN.barbStraight2),
-  // The wild scenery. `treeRound` in three ramps was the cheapest thing in
-  // this file and the weakest thing on the map -- three tones, three puffs,
-  // one silhouette, and the woodland pass below multiplied it by about three,
-  // so the same outline now stands in groves and treelines where it used to
-  // be spread thin enough to get away with. These five are the same trade the
-  // animals took (see stackacres-sprites.ts), and the drawn versions stay
-  // exactly where they are as the fallback.
-  // The equipment ladder, so the tool floating over a mow drag is the tool the
-  // player actually bought. The shelf has shown these three PNGs since the
-  // ladder shipped; nothing had ever put one on the canvas.
   toolTrowel: spriteBacked("toolTrowel", DRAWN.toolTrowel),
   toolIronShovel: spriteBacked("toolIronShovel", DRAWN.toolIronShovel),
   toolGoldenSpade: spriteBacked("toolGoldenSpade", DRAWN.toolGoldenSpade),
-  // The Mower (lib/stackacres/cutters.ts). Same trade as the equipment ladder
-  // above, and the same sprite this scene now drives across the meadow.
-  cutterMower: spriteBacked("cutterMower", DRAWN.cutterMower),
-  // The canopy. These five were the carve-out that kept the drawn trees while
-  // the scrub around them came off the plant pack; that carve-out is reversed
-  // (2026-09-06) and the whole wild flora is one pack now. See
-  // stackacres-sprites.ts.
-  tree1: spriteBacked("tree1", DRAWN.tree1),
-  tree2: spriteBacked("tree2", DRAWN.tree2),
-  tree3: spriteBacked("tree3", DRAWN.tree3),
-  pine: spriteBacked("pine", DRAWN.pine),
-  pine2: spriteBacked("pine2", DRAWN.pine2),
-  pine3: spriteBacked("pine3", DRAWN.pine3),
-  pine4: spriteBacked("pine4", DRAWN.pine4),
-  pine5: spriteBacked("pine5", DRAWN.pine5),
-  pine6: spriteBacked("pine6", DRAWN.pine6),
-  pine7: spriteBacked("pine7", DRAWN.pine7),
-  pine8: spriteBacked("pine8", DRAWN.pine8),
-  bush: spriteBacked("bush", DRAWN.bush),
-  bush2: spriteBacked("bush2", DRAWN.bush2),
-  bush3: spriteBacked("bush3", DRAWN.bush3),
-  // Grass, everywhere it stands up off the ground rather than being part of
-  // the lawn texture: the Long Meadow's three mown heights and the open
-  // world's own clumps. The drawn versions behind them were three and five
-  // quadratic strokes, which is the same trade the trees took and for the
-  // same reason -- at the size a phone actually shows a meadow tile, a stroke
-  // is a line and a render is grass.
-  grassTall: spriteBacked("grassTall", DRAWN.grassTall),
-  grassMid: spriteBacked("grassMid", DRAWN.grassMid),
-  grassStubble: spriteBacked("grassStubble", DRAWN.grassStubble),
-  tuft: spriteBacked("tuft", DRAWN.tuft),
-  tuft2: spriteBacked("tuft2", DRAWN.tuft2),
-  swirl1: spriteBacked("swirl1", DRAWN.swirl1),
-  swirl2: spriteBacked("swirl2", DRAWN.swirl2),
-  // Scrub and ground cover: the band between a grass clump and a bush, which
-  // is where most of the map's variety now lives.
-  weedTall: spriteBacked("weedTall", DRAWN.weedTall),
-  weedShort: spriteBacked("weedShort", DRAWN.weedShort),
-  weed3: spriteBacked("weed3", DRAWN.weed3),
-  weed4: spriteBacked("weed4", DRAWN.weed4),
-  weed5: spriteBacked("weed5", DRAWN.weed5),
-  weed6: spriteBacked("weed6", DRAWN.weed6),
-  scrubLow: spriteBacked("scrubLow", DRAWN.scrubLow),
-  scrubRound: spriteBacked("scrubRound", DRAWN.scrubRound),
-  scrubFan: spriteBacked("scrubFan", DRAWN.scrubFan),
-  scrubPlume: spriteBacked("scrubPlume", DRAWN.scrubPlume),
-  scrubBroad: spriteBacked("scrubBroad", DRAWN.scrubBroad),
-  scrubLeafy: spriteBacked("scrubLeafy", DRAWN.scrubLeafy),
-  scrubSprig: spriteBacked("scrubSprig", DRAWN.scrubSprig),
-  scrubBristle: spriteBacked("scrubBristle", DRAWN.scrubBristle),
-  scrubThicket: spriteBacked("scrubThicket", DRAWN.scrubThicket),
-  scrubRosette: spriteBacked("scrubRosette", DRAWN.scrubRosette),
-  scrubPatch: spriteBacked("scrubPatch", DRAWN.scrubPatch),
-  scrubMound: spriteBacked("scrubMound", DRAWN.scrubMound),
-  frond1: spriteBacked("frond1", DRAWN.frond1),
-  frond2: spriteBacked("frond2", DRAWN.frond2),
-  frond3: spriteBacked("frond3", DRAWN.frond3),
-  frond4: spriteBacked("frond4", DRAWN.frond4),
-  frond5: spriteBacked("frond5", DRAWN.frond5),
-  // All 16 crops' three growth frames each. The drawn fallback for the two
-  // unripe stages is a couple of quadratic-curve strokes -- legible as
-  // "something is growing here" and nothing more, which is what these
-  // replace. Every ripe frame is ALSO wrapped here; the seed-strip icons
-  // below draw their own flat `simpleCropIcon` shape rather than the sprite,
-  // so field and icon deliberately differ once the sprite loads.
-  bell_pepper0: spriteBacked("bell_pepper0", DRAWN.bell_pepper0),
-  bell_pepper1: spriteBacked("bell_pepper1", DRAWN.bell_pepper1),
   bell_pepper2: spriteBacked("bell_pepper2", DRAWN.bell_pepper2),
-  broccoli0: spriteBacked("broccoli0", DRAWN.broccoli0),
-  broccoli1: spriteBacked("broccoli1", DRAWN.broccoli1),
   broccoli2: spriteBacked("broccoli2", DRAWN.broccoli2),
-  cabbage0: spriteBacked("cabbage0", DRAWN.cabbage0),
-  cabbage1: spriteBacked("cabbage1", DRAWN.cabbage1),
   cabbage2: spriteBacked("cabbage2", DRAWN.cabbage2),
-  carrot0: spriteBacked("carrot0", DRAWN.carrot0),
-  carrot1: spriteBacked("carrot1", DRAWN.carrot1),
   carrot2: spriteBacked("carrot2", DRAWN.carrot2),
-  celery0: spriteBacked("celery0", DRAWN.celery0),
-  celery1: spriteBacked("celery1", DRAWN.celery1),
   celery2: spriteBacked("celery2", DRAWN.celery2),
-  corn0: spriteBacked("corn0", DRAWN.corn0),
-  corn1: spriteBacked("corn1", DRAWN.corn1),
   corn2: spriteBacked("corn2", DRAWN.corn2),
-  eggplant0: spriteBacked("eggplant0", DRAWN.eggplant0),
-  eggplant1: spriteBacked("eggplant1", DRAWN.eggplant1),
   eggplant2: spriteBacked("eggplant2", DRAWN.eggplant2),
-  green_bean0: spriteBacked("green_bean0", DRAWN.green_bean0),
-  green_bean1: spriteBacked("green_bean1", DRAWN.green_bean1),
   green_bean2: spriteBacked("green_bean2", DRAWN.green_bean2),
-  lettuce0: spriteBacked("lettuce0", DRAWN.lettuce0),
-  lettuce1: spriteBacked("lettuce1", DRAWN.lettuce1),
   lettuce2: spriteBacked("lettuce2", DRAWN.lettuce2),
-  onion0: spriteBacked("onion0", DRAWN.onion0),
-  onion1: spriteBacked("onion1", DRAWN.onion1),
   onion2: spriteBacked("onion2", DRAWN.onion2),
-  pepper0: spriteBacked("pepper0", DRAWN.pepper0),
-  pepper1: spriteBacked("pepper1", DRAWN.pepper1),
   pepper2: spriteBacked("pepper2", DRAWN.pepper2),
-  potato0: spriteBacked("potato0", DRAWN.potato0),
-  potato1: spriteBacked("potato1", DRAWN.potato1),
   potato2: spriteBacked("potato2", DRAWN.potato2),
-  radish0: spriteBacked("radish0", DRAWN.radish0),
-  radish1: spriteBacked("radish1", DRAWN.radish1),
   radish2: spriteBacked("radish2", DRAWN.radish2),
-  spinach0: spriteBacked("spinach0", DRAWN.spinach0),
-  spinach1: spriteBacked("spinach1", DRAWN.spinach1),
   spinach2: spriteBacked("spinach2", DRAWN.spinach2),
-  tomato0: spriteBacked("tomato0", DRAWN.tomato0),
-  tomato1: spriteBacked("tomato1", DRAWN.tomato1),
   tomato2: spriteBacked("tomato2", DRAWN.tomato2),
-  wheat0: spriteBacked("wheat0", DRAWN.wheat0),
-  wheat1: spriteBacked("wheat1", DRAWN.wheat1),
   wheat2: spriteBacked("wheat2", DRAWN.wheat2),
 };
 

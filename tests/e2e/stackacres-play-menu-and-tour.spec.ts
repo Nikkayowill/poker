@@ -142,7 +142,7 @@ test("a first-time profile gets the spotlight tour over the tool belt, the world
     // driver.js's popover carries this class regardless of which step is live.
     const popover = page.locator(".driver-popover");
     await expect(popover).toBeVisible({ timeout: 15_000 });
-    await expect(popover).toContainText("tool belt");
+    await expect(popover).toContainText("Use button and kit key");
 
     await popover.getByRole("button", { name: /next/i }).click();
     await expect(popover).toContainText("Tap to work the land");

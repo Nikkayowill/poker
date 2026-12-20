@@ -239,6 +239,11 @@ export function StackAcresVisit({ profileId }: { profileId: string }) {
               tool="inspect"
               cutter={STACKACRES_STARTING_CUTTER}
               useKeyLabel=""
+              useKeyWord=""
+              useKeyIcon={null}
+              useKeyIdle
+              onFront={noop}
+              smartLit={false}
               rodHeld={false}
               onNearWater={noop}
               viewExpansion={1}

@@ -3,13 +3,13 @@ import type { NpcId } from "@/lib/stackacres/friendship";
 import type { PathPiece } from "@/lib/stackacres/cobblestone";
 import type { Sprinkler, SprinklerKind } from "@/lib/stackacres/sprinklers";
 import type { GuardDog } from "@/lib/stackacres/guard-dog";
+import type { SmartIcon, SmartWorldTarget } from "@/lib/stackacres/smart-action";
 import type { GreenhouseSite } from "@/lib/stackacres/greenhouse-site";
 import type { EmpireBuildingKind, PlacedEmpireBuilding, Tile } from "@/lib/stackacres/empire-buildings";
 import type { GroceryItemKind, GroceryPlacement } from "@/lib/stackacres/grocery-layout";
 import type { Ref } from "react";
 import type { StackAcresUnitSnapshot } from "@/lib/stackacres/units";
 import type { StackAcresTool } from "@/lib/stackacres/tools";
-import type { FieldToolPreview } from "@/lib/stackacres/toolbelt";
 import type { StackAcresCutter } from "@/lib/stackacres/cutters";
 import type { HiddenZoneId } from "@/lib/stackacres/secrets";
 import type { MapPin } from "@/lib/stackacres/map-layout";
@@ -97,6 +97,14 @@ export interface UseSquare {
   bare?: boolean;
   /** Set when the Use key was held long enough to show the row, then let go: work the whole row ahead. */
   row?: boolean;
+  /** A person, counter, tree, rock or bush in front of him that is not a bed (lib/stackacres/smart-action.ts). */
+  world?: SmartWorldTarget | null;
+}
+
+/** What stands in front of him, said by the map when his tile, his facing or an action changes. */
+export interface FrontProbe {
+  square: UseSquare;
+  world: SmartWorldTarget | null;
 }
 
 /**
@@ -223,6 +231,8 @@ export interface StackAcresWorldApi {
   /** The farmer acts out a water, harvest, hoe or planting drop where he stands. */
   farmerAction: (action: FarmerAction, impact?: TapPoint) => void;
   /** A better hoe's row landing: dust ripples down the beds after the first, and a hoe gives the ground a small shake. */
+  /** The Smart Action press for a person, counter, tree, rock or bush in front of him. */
+  useFront: () => void;
   rowImpact: (tiles: readonly { tx: number; ty: number }[], kind: "hoe" | "plant" | "water") => void;
   /** Draw the farmer from a sheet baked from the player's look, or the shipped sheet with null. */
   setFarmerSheet: (image: HTMLImageElement | null) => void;
@@ -430,8 +440,17 @@ export interface StackAcresWorldProps {
    *  the client-side twin of a confirmed collect. */
   celebrate: { unitId: string; nonce: number } | null;
   onReady: () => void;
-  /** What the belt is holding, so the Use key beside the thumb stick names the job it will do. */
+  /** What the Smart Action button will do, so the key beside the thumb stick names the job. */
   useKeyLabel: string;
+  /** One word and one picture for that job. */
+  useKeyWord: string;
+  useKeyIcon: SmartIcon | null;
+  /** Nothing to do on the square in front: the key stands down (unless a hunt or a held press needs it). */
+  useKeyIdle: boolean;
+  /** The map's say on what is in front of him, only when his tile, his facing or an action changes. */
+  onFront: (probe: FrontProbe | null) => void;
+  /** Mark the square in front: the shell has something to do there. */
+  smartLit: boolean;
   /** The belt is holding the rod: the Use key walks him out on the dock and casts. */
   rodHeld: boolean;
   /** He walked up to the dock, or away from it. The belt grows a rod and a bait slot while he is there. */
@@ -443,8 +462,6 @@ export interface StackAcresWorldProps {
    * shell now; it replaced the drag tokens and the seed ring.
    */
   onUseSquare: (square: UseSquare) => void;
-  /** Reads the current belt and farm for a single faced square. */
-  fieldToolPreview?: (tile: UseSquare["tile"], unitId: UseSquare["unitId"]) => FieldToolPreview | null;
   /** The Use key has been held long enough to show a row (the square in front), or was let go or walked off (null). */
   onUseCharge: (square: UseSquare | null) => void;
   /** The belt holds the hoe or seeds and the farm owns a better hoe, so a held Use key charges a row. */

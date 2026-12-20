@@ -242,8 +242,8 @@ test("a tap on the dock casts side-on, waits for a bite, and opens the gauge", a
     // And they come back the moment he has himself again.
     await page.evaluate((key) => (window as unknown as Handle).__stackacres.game.scene.getScene(key)?.giveUp(), GAUGE_SCENE_KEY);
     await page.waitForFunction(() => (window as unknown as Handle).__stackacres.scene.cast === null, null, { timeout: 15_000 });
+    // The Use key only lights again when there is something in front of him to use, so only the stick is checked.
     await expect(page.locator(".sa-joystick")).not.toHaveClass(/is-away/);
-    await expect(page.locator(".sa-use-key")).not.toHaveClass(/is-away/);
 
     expect(errors).toEqual([]);
   } finally {

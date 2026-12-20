@@ -195,18 +195,18 @@ import { StackAcresMapSheet } from "./stackacres-map-sheet";
 import { STORY_ITEM_CATALOGUE, isStoryItemId } from "@/lib/stackacres/story/items";
 import type { StackAcresWorldApi, TapPoint, TravelerUnlocks } from "./world-contract";
 import { StackAcresToolbelt } from "./stackacres-toolbelt";
+import { StackAcresKitButton } from "./stackacres-kit-button";
+import { NO_PLAN, liveTools, nextSeed, resolveSmartAction } from "@/lib/stackacres/smart-action";
 import { StackAcresSeedWheel, type SeedWheelItem } from "./stackacres-seed-wheel";
 import { StackAcresBag } from "./stackacres-bag";
 import {
-  BELT_TOOL_DEFS,
   beltAnimation,
   resolveBeltAction,
-  fieldToolPreview,
   type BeltContext,
   type BeltTarget,
   type BeltTool,
 } from "@/lib/stackacres/toolbelt";
-import type { UseSquare } from "./world-contract";
+import type { FrontProbe, UseSquare } from "./world-contract";
 import { WATER_CAPACITY, waterCapacity } from "@/lib/stackacres/water-can";
 import {
   ENERGY_MAX,
@@ -1161,13 +1161,18 @@ export function StackAcresFarm() {
    */
   /** He is standing by the dock, so the belt shows the rod and the bait (scene.ts `onNearWater`). */
   const [nearWater, setNearWater] = useState(false);
-  const [belt, setBelt] = useState<BeltTool>("hand");
+  /** What he picked by hand in the kit drawer. The Smart Action key falls back to it when nothing fits better. */
+  const [pinned, setBelt] = useState<BeltTool>("hand");
   // Walking away from the dock puts the rod down: its slot is gone, so the hand is what is held.
   const [wasNearWater, setWasNearWater] = useState(nearWater);
   if (nearWater !== wasNearWater) {
     setWasNearWater(nearWater);
-    if (!nearWater && belt === "rod") setBelt("hand");
+    if (!nearWater && pinned === "rod") setBelt("hand");
   }
+  /** What stands in front of him, said by the map only when his tile, facing or an action changes. Null indoors. */
+  const [front, setFront] = useState<FrontProbe | null>(null);
+  /** The kit drawer (the belt and the bag) is open. */
+  const [kitOpen, setKitOpen] = useState(false);
   /** The crop the seed pouch sows, and whether its wheel is open. Until one is
    *  picked, or once the picked one runs out, the pouch takes the first seed
    *  held, so a new farm with only Ray's wheat can sow without opening the wheel. */
@@ -3315,6 +3320,7 @@ export function StackAcresFarm() {
     setError(null);
     setSeedWheelOpen(false);
     setBagOpen(false);
+    setKitOpen(false);
     // Putting the hoe down forgets whichever bed it had asked about lifting, so
     // the question never outlives the tool that asked it.
     setArmedLift(null);
@@ -3940,13 +3946,23 @@ export function StackAcresFarm() {
     return { targetFor, beltContext };
   }, [armedLift, fencedSquares, sprinklerAt, pathAt, ownedAcres, soilMapForTiles, water, feed, processing.inventory, gold, nowMs, seed, seedStock, sprinklerKind]);
 
-  // The scene reads this while walking. Index crops and capture the tool context once per farm update.
-  const previewFieldTool = useMemo(() => {
+  /**
+   * What the Smart Action key will do, from what the map says is in front of him. The map only
+   * reports when his tile, his facing or an action changes; this re-reads the farm (water, seeds,
+   * crops) against that, and costs a handful of comparisons.
+   */
+  const { smart, live } = useMemo(() => {
+    if (!front) return { smart: NO_PLAN, live: new Set<BeltTool>() as ReadonlySet<BeltTool> };
     const { targetFor, beltContext } = beltView();
-    const byId = new Map(liveUnits.map((unit) => [unit.id, unit]));
-    return (tile: UseSquare["tile"], unitId: UseSquare["unitId"]) =>
-      fieldToolPreview(belt, targetFor(tile, unitId === null ? null : byId.get(unitId) ?? null), beltContext);
-  }, [belt, beltView, liveUnits]);
+    const on = front.square.unitId ? liveUnits.find((candidate) => candidate.id === front.square.unitId) ?? null : null;
+    const soil = targetFor(front.square.tile, on);
+    return {
+      smart: resolveSmartAction({ world: front.world, soil, ctx: beltContext, pinned, nearWater }),
+      live: liveTools(soil, beltContext, nearWater),
+    };
+  }, [front, beltView, liveUnits, pinned, nearWater]);
+  /** The belt tool at work this moment: the one the plan names, else the one he pinned. */
+  const belt: BeltTool = smart.tool ?? pinned;
 
   /**
    * The row a better hoe, a better can (or the seed pouch) would work from the square in front of him: each
@@ -3957,18 +3973,18 @@ export function StackAcresFarm() {
    * bed that's already wet, so a row with a gap in it still gets poured.
    */
   const rowRunFor = useCallback(
-    (tile: { tx: number; ty: number } | null, facing: Facing | undefined) => {
-      if ((belt !== "hoe" && belt !== "seeds" && belt !== "can") || !tile || !facing) return null;
-      const reach = belt === "can" ? canRowLength(equipment) : hoeRowLength(equipment);
+    (tile: { tx: number; ty: number } | null, facing: Facing | undefined, tool: BeltTool = belt) => {
+      if ((tool !== "hoe" && tool !== "seeds" && tool !== "can") || !tile || !facing) return null;
+      const reach = tool === "can" ? canRowLength(equipment) : hoeRowLength(equipment);
       if (reach < 2) return null;
       const { targetFor, beltContext } = beltView();
-      const want = belt === "hoe" ? "till" : belt === "can" ? "water" : "plant";
-      let left = belt === "can" ? beltContext.water : beltContext.seedsHeld;
+      const want = tool === "hoe" ? "till" : tool === "can" ? "water" : "plant";
+      let left = tool === "can" ? beltContext.water : beltContext.seedsHeld;
       const works = (next: { tx: number; ty: number }): boolean => {
         if (want !== "till" && left < 1) return false;
         const slot = soilSlotForTile(soilMapForTiles, next.tx, next.ty);
         const on = slot === null ? null : liveUnits.find((candidate) => candidate.soilSlot === slot) ?? null;
-        if (resolveBeltAction(belt, targetFor(next, on), beltContext).kind !== want) return false;
+        if (resolveBeltAction(tool, targetFor(next, on), beltContext).kind !== want) return false;
         left -= 1;
         return true;
       };
@@ -3991,13 +4007,20 @@ export function StackAcresFarm() {
 
   const onUseSquare = useCallback(
     (square: UseSquare) => {
-      // A tap on the ground is where to walk, not a bed to work.
-      if (square.bare && belt !== "hoe" && belt !== "seeds" && belt !== "fence" && belt !== "sprinkler" && belt !== "path") return;
       const unit = square.unitId ? liveUnits.find((candidate) => candidate.id === square.unitId) ?? null : null;
       const { targetFor, beltContext } = beltView();
-      const action = resolveBeltAction(belt, targetFor(square.tile, unit), beltContext);
+      const soil = targetFor(square.tile, unit);
+      // Decided from this very square rather than last render's, so a stroke across a row picks the right job at every step.
+      const plan = resolveSmartAction({ world: square.world ?? null, soil, ctx: beltContext, pinned, nearWater });
+      if (plan.world) {
+        // A person, counter, tree, rock or bush: the map's own tap path, with its own energy check and swing. A stroke never reaches for one.
+        if (!square.stroke) world.current?.useFront();
+        return;
+      }
+      const tool = plan.tool ?? pinned;
+      const action = resolveBeltAction(tool, soil, beltContext);
       // Held and let go over a row a better hoe or can reaches, the whole row is worked; a plain press is one bed.
-      const found = square.row ? rowRunFor(square.tile, square.facing) : null;
+      const found = square.row ? rowRunFor(square.tile, square.facing, tool) : null;
       if (found && found.run.length > (found.want === "water" ? 0 : 1)) {
         const { want, run } = found;
         if (armedLift) setArmedLift(null);
@@ -4044,11 +4067,8 @@ export function StackAcresFarm() {
         acreDeed.open(action.acreId);
         return;
       }
-      if (action.kind === "nothing") {
-        if (square.stroke) return;
-        world.current?.floatAt(square.at, action.reason, "hint");
-        return;
-      }
+      // Nothing to do here: the key is already away, so a press that still lands says nothing.
+      if (action.kind === "nothing") return;
       // Act it out where he stands, before the request goes anywhere: the
       // optimistic patch inside `act` lands in the same tick, so the swing and
       // the change on the ground are one beat rather than two.
@@ -4164,7 +4184,7 @@ export function StackAcresFarm() {
         }
       }
     },
-    [act, acreDeed, armedLift, belt, beltView, feedPen, liveUnits, onPlaceSoilRow, onPlaceSoilTile, onRemoveSoilTile, onSowRow, onSowTile, queueSow, rowRunFor, seed, soilMapForTiles, tapBatched, triggerCascade],
+    [act, acreDeed, armedLift, beltView, feedPen, liveUnits, nearWater, onPlaceSoilRow, onPlaceSoilTile, onRemoveSoilTile, onSowRow, onSowTile, pinned, queueSow, rowRunFor, seed, soilMapForTiles, tapBatched, triggerCascade],
   );
 
   const onMoveSoilTileGroup = useCallback(
@@ -4788,9 +4808,8 @@ export function StackAcresFarm() {
               fences={fences}
               sprinklers={sprinklers}
               paths={paths}
-              fieldToolPreview={farmFree && !offline && !stalking ? previewFieldTool : undefined}
               onUseCharge={onUseCharge}
-              hoeChargeable={(hoeRowLength(equipment) > 1 && (belt === "hoe" || belt === "seeds")) || (canRowLength(equipment) > 1 && belt === "can")}
+              hoeChargeable={!smart.world && ((hoeRowLength(equipment) > 1 && (belt === "hoe" || belt === "seeds")) || (canRowLength(equipment) > 1 && belt === "can"))}
               workPreview={workPreview}
               sprinklerPreview={belt === "sprinkler" ? sprinklerKind : null}
               guardDogs={guardDogs}
@@ -4818,7 +4837,12 @@ export function StackAcresFarm() {
               greenhouse={greenhouse}
               greenhouseGhost={greenhousePlace.ghost}
               onUseSquare={onUseSquare}
-              useKeyLabel={belt === "rod" ? "Cast" : BELT_TOOL_DEFS[belt].label}
+              useKeyLabel={smart.word || "Use"}
+              useKeyWord={smart.word}
+              useKeyIcon={smart.kind === "none" ? null : smart.icon}
+              useKeyIdle={smart.kind === "none"}
+              onFront={setFront}
+              smartLit={smart.kind !== "none"}
               rodHeld={belt === "rod"}
               onNearWater={setNearWater}
               tool={tool}
@@ -4915,68 +4939,94 @@ export function StackAcresFarm() {
               tool dock: Shop, Town Board and Workshop are walked up
               to (Ray, the signpost, the windmill), and the ground is worked with
               whichever slot is held plus the Use key across from the thumb stick. */}
-          <StackAcresToolbelt
-            held={belt}
-            onPick={pickBeltTool}
-            seed={seed}
+          <StackAcresKitButton
             seedIcon={seed ? STOCK_ICON[seed] : null}
-            seedsHeld={seed ? seedStock[seed] ?? 0 : 0}
-            water={water}
-            onOpenSeeds={() => {
-              panelSound();
-              setBagOpen(false);
-              setSeedWheelOpen(true);
+            canCycle={nextSeed(STACKACRES_CROPS, seedStock, seed) !== null}
+            open={kitOpen && front !== null}
+            away={front === null}
+            onCycle={() => {
+              const next = nextSeed(STACKACRES_CROPS, seedStock, seed);
+              if (!next) return;
+              toolSound();
+              setSeed(next);
             }}
-            sprinklerKind={sprinklerKind}
-            bagOpen={bagOpen}
-            onToggleBag={() => {
+            onToggle={() => {
               panelSound();
               setSeedWheelOpen(false);
-              setBagOpen((open) => !open);
+              if (kitOpen) setBagOpen(false);
+              setKitOpen((open) => !open);
             }}
           />
 
-          {bagOpen && (
-            <StackAcresBag
-              held={belt}
-              sprinklerKind={sprinklerKind}
-              nearWater={nearWater}
-              baitOn={useBait}
-              baitHeld={radishesHeld}
-              canBuild={onEmpireMap || onHomesteadMap}
-              onOpenBuild={() => {
+          {/* The drawer, the bag and the seed wheel open in one row above the keys (65-stackacres-kit.css). */}
+          <div className="sa-kit-stack">
+            {kitOpen && front && (
+            <StackAcresToolbelt
+              held={pinned}
+              live={live}
+              onPick={pickBeltTool}
+              seed={seed}
+              seedIcon={seed ? STOCK_ICON[seed] : null}
+              seedsHeld={seed ? seedStock[seed] ?? 0 : 0}
+              water={water}
+              waterMax={canCapacity}
+              onOpenSeeds={() => {
                 panelSound();
                 setBagOpen(false);
-                build.open();
+                setSeedWheelOpen(true);
               }}
-              onPickFence={() => pickBeltTool("fence")}
-              onPickSprinkler={(kind) => {
-                setSprinklerKind(kind);
-                pickBeltTool("sprinkler");
-              }}
-              onPickPath={() => pickBeltTool("path")}
-              onPickRod={() => pickBeltTool("rod")}
-              onToggleBait={() => {
-                toolSound();
-                setUseBait((on) => !on);
-              }}
-              onClose={() => setBagOpen(false)}
-            />
-          )}
-
-          {seedWheelOpen && (
-            <StackAcresSeedWheel
-              items={seedWheelItems}
-              picked={seed}
-              onPick={(stock) => {
-                toolSound();
-                setSeed(stock);
-                setBelt("seeds");
+              sprinklerKind={sprinklerKind}
+              bagOpen={bagOpen}
+              onToggleBag={() => {
+                panelSound();
                 setSeedWheelOpen(false);
+                setBagOpen((open) => !open);
               }}
-              onClose={() => setSeedWheelOpen(false)}
             />
-          )}
+            )}
+
+            {bagOpen && kitOpen && (
+              <StackAcresBag
+                held={pinned}
+                sprinklerKind={sprinklerKind}
+                nearWater={nearWater}
+                baitOn={useBait}
+                baitHeld={radishesHeld}
+                canBuild={onEmpireMap || onHomesteadMap}
+                onOpenBuild={() => {
+                  panelSound();
+                  setBagOpen(false);
+                  build.open();
+                }}
+                onPickFence={() => pickBeltTool("fence")}
+                onPickSprinkler={(kind) => {
+                  setSprinklerKind(kind);
+                  pickBeltTool("sprinkler");
+                }}
+                onPickPath={() => pickBeltTool("path")}
+                onPickRod={() => pickBeltTool("rod")}
+                onToggleBait={() => {
+                  toolSound();
+                  setUseBait((on) => !on);
+                }}
+                onClose={() => setBagOpen(false)}
+              />
+            )}
+
+            {seedWheelOpen && (
+              <StackAcresSeedWheel
+                items={seedWheelItems}
+                picked={seed}
+                onPick={(stock) => {
+                  toolSound();
+                  setSeed(stock);
+                  setBelt("seeds");
+                  setSeedWheelOpen(false);
+                }}
+                onClose={() => setSeedWheelOpen(false)}
+              />
+            )}
+          </div>
 
           {/* The bed's "Go to sleep?" card, pinned where the bed was tapped. */}
           {sleepDialog && (

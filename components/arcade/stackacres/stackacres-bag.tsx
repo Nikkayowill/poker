@@ -7,7 +7,7 @@ import { FENCE_WOOD_COST } from "@/lib/stackacres/fences";
 import { SPRINKLER_DEFS, SPRINKLER_KINDS, type SprinklerKind } from "@/lib/stackacres/sprinklers";
 import type { BeltTool } from "@/lib/stackacres/toolbelt";
 import { StackAcresIcon } from "./stackacres-icon";
-import { StackAcresPixelIcon } from "./stackacres-pixel-icon";
+import { StackAcresMuiIcon } from "./stackacres-mui-icon";
 
 /**
  * The bag: the tools that are not on the belt.
@@ -75,7 +75,7 @@ export function StackAcresBag({
       </button>
       {canBuild && (
         <button type="button" ref={firstRef} className="sa-bag-row sa-bag-action" onClick={onOpenBuild}>
-          <StackAcresPixelIcon name="build" />
+          <StackAcresMuiIcon name="build" />
           <span className="sa-bag-text">
             <strong>Build &amp; arrange</strong>
             <span>Place a building or move one already on the farm.</span>
@@ -89,7 +89,7 @@ export function StackAcresBag({
         aria-pressed={held === "fence"}
         onClick={onPickFence}
       >
-        <StackAcresPixelIcon name="fence" />
+        <StackAcresMuiIcon name="fence" />
         <span className="sa-bag-text">
           <strong>Fence</strong>
           <span>{FENCE_WOOD_COST} Wood a piece</span>
@@ -106,7 +106,7 @@ export function StackAcresBag({
             aria-pressed={on}
             onClick={() => onPickSprinkler(kind)}
           >
-            <StackAcresPixelIcon name="sprinkler" />
+            <StackAcresMuiIcon name="sprinkler" />
             <span className="sa-bag-text">
               <strong>{def.label}</strong>
               <span>{def.blurb} {cost(def.wood, def.stone)}.</span>
@@ -120,7 +120,7 @@ export function StackAcresBag({
         aria-pressed={held === "path"}
         onClick={onPickPath}
       >
-        <StackAcresPixelIcon name="cobble" />
+        <StackAcresMuiIcon name="cobble" />
         <span className="sa-bag-text">
           <strong>Cobblestone</strong>
           <span>Lay a path. {PATH_STONE_COST} Stone a piece, back when you pick it up.</span>
@@ -134,7 +134,7 @@ export function StackAcresBag({
             aria-pressed={held === "rod"}
             onClick={onPickRod}
           >
-            <StackAcresIcon name="ico-rod" size={24} />
+            <StackAcresMuiIcon name="rod" />
             <span className="sa-bag-text">
               <strong>Rod</strong>
               <span>Cast from the dock.</span>

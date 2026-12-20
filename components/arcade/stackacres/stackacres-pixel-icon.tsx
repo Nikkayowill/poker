@@ -1,19 +1,15 @@
 import type { CSSProperties } from "react";
 import clsx from "clsx";
 
-/** The barn-paint icons in public/stackacres-td/ui/icons/ (art/stackacres-td/brand/icons.py). */
+/** The HUD icons in public/stackacres-td/ui/icons/, cut from the Modern UI and Modern Farm packs (art/stackacres-td/brand/mui.py). */
 export type PixelIconName =
-  | "back" | "close" | "more" | "plus" | "minus"
+  | "back" | "close" | "more" | "gear" | "plus" | "minus"
   | "coin" | "energy" | "water" | "map" | "journal" | "sound" | "mute"
-  | "hand" | "hoe" | "can" | "pouch" | "fence" | "sprinkler" | "cobble" | "bag" | "egg" | "sack"
-  // The empire district's own resource HUD (Wood/Wheat/Workers). Placeholder
-  // glyphs -- see scripts/gen-empire-hud-icons.py -- not a real art pass.
-  | "wood" | "wheat" | "workers"
-  // The Far Field's Build button.
-  | "build";
+  | "hand" | "hoe" | "can" | "pouch" | "bag" | "sack" | "build"
+  | "wood" | "workers";
 
-/** Tools are drawn at 16 art pixels, the rest at 12. Both show at 2x. */
-const LARGE: ReadonlySet<PixelIconName> = new Set(["hand", "hoe", "can", "pouch", "fence", "sprinkler", "cobble", "bag", "egg", "sack", "build"]);
+/** Tools are 16 art pixels, the rest 14. Both show at 2x. */
+const LARGE: ReadonlySet<PixelIconName> = new Set(["hand", "hoe", "can", "pouch", "bag", "sack", "build", "wood"]);
 
 export function StackAcresPixelIcon({ name, className }: { name: PixelIconName; className?: string }) {
   const limezu = name === "can" ? "tool-can" : name === "bag" ? "tool-bag" : name === "pouch" ? "seed-empty" : null;

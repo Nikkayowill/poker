@@ -1,10 +1,14 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import clsx from "clsx";
+import { useEffect, useRef, useState } from "react";
+import type { SmartIcon } from "@/lib/stackacres/smart-action";
+import { StackAcresMuiIcon } from "../stackacres/stackacres-mui-icon";
 
 /**
- * The Use key, bottom right across from the thumb stick: work the square under the
- * farmer's feet with whatever the belt is holding (components/arcade/stackacres/stackacres-toolbelt.tsx).
+ * The Smart Action button, bottom right across from the thumb stick: do the most useful thing
+ * on the square he faces (lib/stackacres/smart-action.ts), drawn as that job's picture and one word.
+ * When there is nothing to do it fades out instead of sitting there lit and doing nothing.
  *
  * Press it and the one square he is standing on is worked. HOLD it and walk,
  * and every bed he steps onto is worked as he reaches it, which is how a row
@@ -18,16 +22,26 @@ import { useEffect, useRef } from "react";
 export function StackAcresUseKey({
   onHeld,
   label,
+  word,
+  icon,
+  idle,
   hidden,
 }: {
   onHeld: (down: boolean) => void;
   /** What the belt is holding, so the key announces the job rather than "Use". */
   label: string;
+  /** One word for the job, drawn under the picture. */
+  word: string;
+  icon: SmartIcon | null;
+  /** Nothing to do on the square in front. Fades the key away, but never takes it from a thumb already holding it. */
+  idle: boolean;
   /** Stood down while the world has the farmer (a cast). Faded, not unmounted,
    *  for the same reason the stick is. */
   hidden?: boolean;
 }) {
   const held = useRef(false);
+  /** Repaints the held look; `held` is the ref the handlers read. */
+  const [down, setDown] = useState(false);
   const onHeldRef = useRef(onHeld);
   useEffect(() => {
     onHeldRef.current = onHeld;
@@ -36,6 +50,7 @@ export function StackAcresUseKey({
   const release = () => {
     if (!held.current) return;
     held.current = false;
+    setDown(false);
     onHeldRef.current(false);
   };
 
@@ -51,8 +66,7 @@ export function StackAcresUseKey({
       document.removeEventListener("visibilitychange", onHidden);
       if (held.current) onHeldRef.current(false);
     };
-    // `release` only reads refs.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // `release` only reads refs and a stable setter.
   }, []);
 
   // Standing down mid-press lets go, so the stroke doesn't survive the cast
@@ -65,20 +79,18 @@ export function StackAcresUseKey({
     if (held.current) return;
     event.preventDefault();
     held.current = true;
+    setDown(true);
     event.currentTarget.setPointerCapture(event.pointerId);
-    event.currentTarget.classList.add("is-held");
     onHeldRef.current(true);
   };
 
-  const lift = (event: { currentTarget: HTMLElement }) => {
-    event.currentTarget.classList.remove("is-held");
-    release();
-  };
+  const lift = () => release();
 
   return (
     <button
       type="button"
-      className={hidden ? "sa-use-key is-away" : "sa-use-key"}
+      className={clsx("sa-use-key", { "is-away": hidden || (idle && !down), "is-held": down })}
+      data-smart={word || undefined}
       aria-label={label}
       title={label}
       onPointerDown={press}
@@ -91,6 +103,7 @@ export function StackAcresUseKey({
         event.preventDefault();
         if (held.current) return;
         held.current = true;
+        setDown(true);
         onHeldRef.current(true);
       }}
       onKeyUp={(event) => {
@@ -99,9 +112,8 @@ export function StackAcresUseKey({
       }}
       onBlur={release}
     >
-      <svg viewBox="0 0 100 100" aria-hidden="true">
-        <circle cx="50" cy="50" r="30" />
-      </svg>
+      {icon && <StackAcresMuiIcon name={icon} />}
+      {word && <span className="sa-use-word">{word}</span>}
     </button>
   );
 }

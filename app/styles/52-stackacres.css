@@ -170,11 +170,6 @@
   --sa-9-go-down: url("/stackacres-td/ui/btn-green-down.png");
   --sa-9-wash: url("/stackacres-td/ui/btn-wash.png");
   --sa-9-wash-down: url("/stackacres-td/ui/btn-wash-down.png");
-  --sa-9-barn: url("/stackacres-td/ui/btn-red.png");
-  --sa-9-barn-down: url("/stackacres-td/ui/btn-red-down.png");
-  --sa-9-gold: url("/stackacres-td/ui/btn-gold.png");
-  --sa-9-slot: url("/stackacres-td/ui/slot.png");
-  --sa-9-slot-on: url("/stackacres-td/ui/slot-on.png");
   --sa-9-card: url("/stackacres-td/ui/card.png");
   --sa-9-card-on: url("/stackacres-td/ui/card-sel.png");
   --sa-9-plaque: url("/stackacres-td/ui/plaque.png");
@@ -671,7 +666,8 @@
 
 @media (prefers-reduced-motion: reduce) {
   .sa-joystick-knob,
-  .sa-use-key { transition: none; }
+  .sa-use-key,
+  .sa-kit-key { transition: none; }
   .sa-use-key.is-held { transform: none; }
 }
 
@@ -819,6 +815,7 @@
 .sa-music-toggle,
 .sa-belt-slot,
 .sa-use-key,
+.sa-kit-key,
 .sa-buy-btn,
 .sa-gel-token,
 .sa-cta,
@@ -854,6 +851,7 @@
 .sa-music-toggle:focus-visible,
 .sa-belt-slot:focus-visible,
 .sa-use-key:focus-visible,
+.sa-kit-key:focus-visible,
 .sa-buy-btn:focus-visible,
 .sa-gel-token:focus-visible,
 .sa-cta:focus-visible,
@@ -870,68 +868,6 @@
 .sa-cta:disabled {
   filter: saturate(.35) brightness(.94);
   cursor: not-allowed;
-}
-
-/* ---- the tool belt ----------------------------------------------------
-   A barn-board tray of five slots under the top row (stackacres-toolbelt.tsx): hand, hoe, can,
-   pouch and the bag. The held slot turns gold and sits up a step. No text: the pictures tell the
-   tools apart. The board is drawn outside the grid so it takes no room from the map. */
-.sa-toolbelt {
-  position: absolute;
-  top: var(--hud-below-top);
-  left: var(--hud-left);
-  z-index: 3;
-  display: grid;
-  grid-template-columns: repeat(5, var(--hud-u));
-  width: max-content;
-  padding: 6px;
-  gap: 5px;
-  border-image: var(--sa-9-barn) 6 fill / 12px / 6px 6px 8px stretch;
-  background: color-mix(in srgb, var(--sa-barn) 78%, transparent);
-  image-rendering: pixelated;
-}
-
-.sa-belt-slot {
-  position: relative;
-  display: grid;
-  place-items: center;
-  box-sizing: border-box;
-  width: var(--hud-u);
-  height: var(--hud-u);
-  border: 10px solid transparent;
-  border-image: var(--sa-9-slot) 6 fill / 8px stretch;
-  border-radius: 0;
-  background: none;
-  box-shadow: none;
-  color: var(--sa-ink);
-  image-rendering: pixelated;
-  transition: transform 120ms ease, filter 120ms ease;
-}
-.sa-belt-slot .sa-px-lg { margin: -6px; }
-.sa-belt-slot.is-held {
-  border-image-source: var(--sa-9-slot-on);
-  transform: translateY(-3px);
-  filter: brightness(1.08);
-}
-.sa-belt-slot:active { box-shadow: none; }
-
-/* Run out of what it uses. Still pressable -- the refusal says why, which
-   teaches more than a dead key does. */
-.sa-belt-slot.is-spent { opacity: .55; }
-
-/* How much soil, water or seed the slot has left, in its corner. */
-.sa-belt-count {
-  position: absolute;
-  right: -5px;
-  bottom: -5px;
-  padding: 0 4px;
-  border-radius: 0;
-  background: var(--sa-ink);
-  color: #ffffff;
-  font-family: var(--sa-font-pixel);
-  font-size: 11px;
-  font-weight: 700;
-  line-height: 14px;
 }
 
 /* ---- the seed wheel ---------------------------------------------------
@@ -3138,8 +3074,8 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  border: 12px solid transparent;
-  border-image: var(--sa-9-go) 6 fill / 12px stretch;
+  border: 10px solid transparent;
+  border-image: var(--sa-9-go) 5 fill / 10px stretch;
   background: none;
   color: var(--sa-ink);
   font-family: var(--sa-font-pixel);
@@ -4515,8 +4451,8 @@
   gap: 10px;
   width: min(520px, calc(100vw - 32px));
   padding: 0 2px;
-  border: 12px solid transparent;
-  border-image: var(--sa-9-panel) 10 fill / 16px / 2px stretch;
+  border: 10px solid transparent;
+  border-image: var(--sa-9-panel) 5 fill / 10px stretch;
   color: var(--sa-ink);
   image-rendering: pixelated;
 }
@@ -4715,7 +4651,7 @@
   font-weight: 700;
   image-rendering: pixelated;
 }
-.sa-grocery-tray-tab.is-on { border-image-source: var(--sa-9-tab-on); color: #ffffff; }
+.sa-grocery-tray-tab.is-on { border-image-source: var(--sa-9-tab-on); }
 .sa-grocery-tray-appeal { margin: 0 0 8px; font-size: 13px; }
 .sa-grocery-tray-item { grid-template-columns: 72px 1fr auto; }
 .sa-grocery-gives { color: var(--sa-sprout-3); font-weight: 800; }
@@ -4940,12 +4876,12 @@
   background: none;
   box-sizing: content-box;
 }
-.sa-energy-bar > span { border-radius: 0; background: linear-gradient(#f7a877 0 2px, #eb8a55 2px 6px, var(--sa-ember) 6px); }
+.sa-energy-bar > span { border-radius: 0; background: url("/stackacres-td/ui/mui/bar-gold.png") 0 0 / 100% 100% no-repeat; image-rendering: pixelated; }
 
 /* The More popover: a small barn board. */
 .sa-hud-more-popover {
-  border: 16px solid transparent;
-  border-image: var(--sa-9-panel) 10 fill / 20px / 4px stretch;
+  border: 10px solid transparent;
+  border-image: var(--sa-9-panel) 5 fill / 10px stretch;
   border-radius: 0;
   background: none;
   box-shadow: none;
@@ -4956,8 +4892,8 @@
 .sa-px {
   display: inline-block;
   flex: none;
-  width: 24px;
-  height: 24px;
+  width: 28px;
+  height: 28px;
   background: var(--sa-px) center / 100% 100% no-repeat;
   image-rendering: pixelated;
 }
@@ -4978,36 +4914,8 @@
 .sa-cta,
 .sa-buy-btn,
 .sa-story-dialogue-yes {
-  border: 12px solid transparent;
-  border-image: var(--sa-9-go) 6 fill / 12px stretch;
-/* ---- the tool belt ---------------------------------------------------- */
-/* A barn board down the left edge holding whitewash slots; the held tool
-   turns harvest gold and sits up a step. */
-.sa-toolbelt {
-  top: calc(var(--sa-header-h) + 14px);
-  gap: 4px;
-  /* The board is drawn outside the column so it takes no room from the map. */
-  border-image: var(--sa-9-barn) 6 fill / 12px / 6px 6px 8px stretch;
-  image-rendering: pixelated;
-}
-.sa-belt-slot {
-  width: 48px;
-  height: 48px;
-  border: 12px solid transparent;
-  border-image: var(--sa-9-slot) 6 fill / 12px stretch;
-  border-radius: 0;
-  background: none;
-  box-shadow: none;
-  image-rendering: pixelated;
-}
-.sa-belt-slot.is-held {
-  border-image-source: var(--sa-9-slot-on);
-  background: none;
-  box-shadow: none;
-  transform: translateY(-2px);
-}
-.sa-belt-slot:active { box-shadow: none; }
-.sa-belt-slot .sa-px-lg { margin: -4px; }
+  border: 10px solid transparent;
+  border-image: var(--sa-9-go) 5 fill / 10px stretch;
   border-radius: 0;
   background: none;
   box-shadow: none;
@@ -5028,8 +4936,8 @@
 .sa-store-close,
 .sa-theme .modal-close,
 .sa-story-dialogue-no {
-  border: 12px solid transparent;
-  border-image: var(--sa-9-wash) 6 fill / 12px stretch;
+  border: 10px solid transparent;
+  border-image: var(--sa-9-wash) 5 fill / 10px stretch;
   border-radius: 0;
   background: none;
   box-shadow: none;
@@ -5056,8 +4964,8 @@
 .sa-theme .profile-modal,
 .sa-gate-card,
 .sa-story-dialogue-card {
-  border: 20px solid transparent;
-  border-image: var(--sa-9-panel) 10 fill / 20px stretch;
+  border: 10px solid transparent;
+  border-image: var(--sa-9-panel) 5 fill / 10px stretch;
   border-radius: 0;
   background: none;
   box-shadow: 0 6px 0 -2px rgba(58, 21, 17, .35);
@@ -5113,7 +5021,6 @@
   border-image-source: var(--sa-9-tab-on);
   background: none;
   box-shadow: none;
-  color: #ffffff;
 }
 
 /* A tap on a store key leaves a ring; ink, so it shows on whitewash. */
@@ -5132,8 +5039,8 @@
 .sa-place-tag {
   top: calc(var(--sa-header-h) + 18px);
   padding: 0 8px 2px;
-  border: 12px solid transparent;
-  border-image: var(--sa-9-plaque) 6 fill / 12px stretch;
+  border: 10px solid transparent;
+  border-image: var(--sa-9-plaque) 5 fill / 10px stretch;
   border-radius: 0;
   background: none;
   box-shadow: none;

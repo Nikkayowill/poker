@@ -97,7 +97,7 @@ export const STACKACRES_TOOL_TIER_DEFS: Readonly<
     label: "Trowel",
     blurb: "The one in your back pocket. Gets lucky now and then.",
     price: null,
-    sprite: "/stackacres/sprites/tool-trowel.webp",
+    sprite: "/stackacres-td/ui/items/tool-trowel.png",
     icon: "toolTrowel",
     // A small chance from the very first harvest, so luck is part of the game before anything
     // is bought. The Iron Shovel is a clear step up from it.
@@ -108,7 +108,7 @@ export const STACKACRES_TOOL_TIER_DEFS: Readonly<
     label: "Iron Shovel",
     blurb: "Harvests start coming up rich.",
     price: 45_000,
-    sprite: "/stackacres/sprites/tool-iron-shovel.webp",
+    sprite: "/stackacres-td/ui/items/tool-iron-shovel.png",
     icon: "toolIronShovel",
     critChance: 0.15,
     critBonus: 0.75,
@@ -125,7 +125,7 @@ export const STACKACRES_TOOL_TIER_DEFS: Readonly<
     label: "Golden Spade",
     blurb: "A quarter of harvests come in double.",
     price: 250_000,
-    sprite: "/stackacres/sprites/tool-golden-spade.webp",
+    sprite: "/stackacres-td/ui/items/tool-golden-spade.png",
     icon: "toolGoldenSpade",
     critChance: 0.25,
     critBonus: 1,

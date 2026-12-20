@@ -14,7 +14,10 @@ import type { InstitutionId } from "@/lib/stackacres/institutions";
 import type { Temperament } from "./npc-mind";
 import type { Chore, Dir, Routine, Spot, Station } from "./npc-routine";
 
-const spot = (x: number, y: number, facing: Dir, chore: Chore = "idle", ms = 9_000): Spot => ({ x, y, facing, chore, ms });
+const spot = (x: number, y: number, facing: Dir, chore: Chore = "idle", ms = 9_000, seat?: Spot["seat"]): Spot => ({ x, y, facing, chore, ms, ...(seat ? { seat } : {}) });
+/** The plaza's two benches: the open square beside or in front of each, and how far up onto the seat that is. */
+const WEST_SEAT = { x: 24, y: 17 };
+const EAST_SEAT = { x: -8, y: -16 };
 
 /** A kind of place and the spots people keep there. The key is also the tail of the station's name, which
  *  the talk code reads to say something about where they are (town-talk.ts PLACES). */
@@ -26,7 +29,7 @@ const PLACES: Record<string, Spot[]> = {
   cross: [spot(514, 524, "down"), spot(542, 524, "left"), spot(528, 532, "down", "idle", 10_000), spot(506, 526, "right", "idle", 10_000), spot(651, 546, "left", "idle", 12_000)],
   board: [spot(362, 474, "up"), spot(374, 474, "up", "idle", 8_000), spot(354, 476, "up")],
   well: [spot(461, 505, "up"), spot(476, 505, "right")],
-  bench: [spot(392, 600, "right", "idle", 12_000), spot(494, 510, "right", "idle", 10_000), spot(682, 629, "left", "idle", 10_000), spot(472, 455, "left", "idle", 10_000)],
+  bench: [spot(392, 600, "right", "sit", 12_000, WEST_SEAT), spot(494, 510, "right", "idle", 10_000), spot(660, 634, "left", "sit", 10_000, EAST_SEAT), spot(472, 455, "left", "idle", 10_000)],
   bakery: [spot(661, 439, "up"), spot(691, 445, "down"), spot(703, 441, "up", "idle", 12_000), spot(711, 445, "up")],
   table: [spot(661, 437, "up", "idle", 10_000)],
   inn: [spot(237, 569, "down"), spot(259, 573, "left"), spot(408, 600, "right", "idle", 12_000), spot(253, 583, "right", "idle", 12_000)],

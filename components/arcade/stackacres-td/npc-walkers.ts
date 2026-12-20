@@ -38,6 +38,11 @@ const OVERHEAR_REACH = 120;
 /** Talking holds someone only while the farmer stays with them. */
 const TALK_REACH = 48;
 
+/** Where a seat is from the square they walk to, unless the spot says: straight up onto it. A sitter eases
+ *  across this many px a frame. */
+const DEFAULT_SEAT = { x: 0, y: -16 };
+const SEAT_STEP = 2;
+
 export interface WalkerNode {
   sprite: Phaser.GameObjects.Sprite;
   shadow: Phaser.GameObjects.Ellipse;
@@ -104,6 +109,7 @@ export class NpcWalkers {
   private minds = new Map<string, Mind>();
   private keys = new Map<string, string>();
   private hooked = new WeakSet<Phaser.GameObjects.Sprite>();
+  private lifts = new WeakMap<WalkerNode, Point>();
   private live: { area: string; grid: Grid } | null = null;
   /** Everyone's day on this farm: Ray and Ivy tend the Greenhouse only once one stands. */
   private schedule: FarmSchedule = scheduleFor(null);
@@ -468,7 +474,9 @@ export class NpcWalkers {
         this.keys.delete(name);
         continue;
       }
-      this.place(node, look.x, look.y);
+      // Someone sitting on a bench walked to the open pavement in front of it and sits up onto it.
+      const lift = this.seatLift(node, look.anim === "sit" ? look.seat ?? DEFAULT_SEAT : null);
+      this.place(node, look.x, look.y, lift);
       shown.push({ name, x: look.x, y: look.y, mind, doing: look.anim });
       if (look.says) say(name, look.says);
       // Someone fishing sideways to the water is animated by the angler rig (their casts, bites and catches),
@@ -484,14 +492,14 @@ export class NpcWalkers {
       const requested = `${look.anim}_${look.facing}`;
       const reach = `reach_${look.facing}`;
       const key = !cityView || node.sprite.anims.exists(requested) ? requested
-        : node.sprite.anims.exists(reach) ? reach : `idle_${look.facing}`;
+        : look.anim !== "sit" && node.sprite.anims.exists(reach) ? reach : `idle_${look.facing}`;
       const timeScale = look.anim === "walk" ? look.walkSpeed / WALK_TIMED_FOR : look.animRate;
-      const chore = look.anim !== "walk" && look.anim !== "idle";
+      const chore = look.anim !== "walk" && look.anim !== "idle" && look.anim !== "sit";
       if (!this.hooked.has(node.sprite)) {
         this.hooked.add(node.sprite);
         // Nobody works like a metronome: a fresh pause before every swing of the can or pull at a plant.
         node.sprite.on(Phaser.Animations.Events.ANIMATION_REPEAT, (anim: Phaser.Animations.Animation) => {
-          if (!anim.key.startsWith("walk_") && !anim.key.startsWith("idle_")) node.sprite.anims.repeatDelay = this.mind(name).choreRest();
+          if (!anim.key.startsWith("walk_") && !anim.key.startsWith("idle_") && !anim.key.startsWith("sit_")) node.sprite.anims.repeatDelay = this.mind(name).choreRest();
         });
       }
       if (key !== this.keys.get(name) || !node.sprite.anims.isPlaying) {
@@ -636,12 +644,26 @@ export class NpcWalkers {
     });
   }
 
-  private place(node: WalkerNode, x: number, y: number): void {
+  /** How far onto the seat someone is, easing toward it (or back to where they stood) a little each frame. */
+  private seatLift(node: WalkerNode, seat: Point | null): Point {
+    const now = this.lifts.get(node) ?? { x: 0, y: 0 };
+    const to = seat ?? { x: 0, y: 0 };
+    const dx = to.x - now.x;
+    const dy = to.y - now.y;
+    const gap = Math.hypot(dx, dy);
+    if (gap === 0) return now;
+    const k = Math.min(1, SEAT_STEP / gap);
+    const next = { x: now.x + dx * k, y: now.y + dy * k };
+    this.lifts.set(node, next);
+    return next;
+  }
+
+  private place(node: WalkerNode, x: number, y: number, lift: Point = { x: 0, y: 0 }): void {
     const rx = Math.round(x);
     const ry = Math.round(y);
-    node.sprite.setPosition(rx, ry);
+    node.sprite.setPosition(rx + Math.round(lift.x), ry + Math.round(lift.y));
     // Phaser queues a sort of the entire display list even on equal depth writes.
     if (node.sprite.depth !== ry) node.sprite.setDepth(ry);
-    node.shadow.setPosition(rx + 1, ry + 1);
+    node.shadow.setPosition(rx + 1 + Math.round(lift.x), ry + 1 + Math.round(lift.y));
   }
 }

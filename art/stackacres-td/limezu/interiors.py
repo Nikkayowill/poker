@@ -661,7 +661,7 @@ def grocery():
     for rec in b.objs: rec["blocks"] = []
     b.walk[:, :] = True
     for (x, y) in old["blocked"]: b.walk[y, x] = False
-    zones = old["zones"]
+    zones = old["zones"] + [{"tag": "cart", "x": tx * T, "y": 15 * T, "w": T, "h": T} for tx in (19, 20)]     # the cart rack: customers take one on the way in and return it on the way out
     exits = old["exits"]
     city = json.load(open(os.path.join(REPO, "public/stackacres-td/areas/city/area.json")))
     door = next(e for e in city["exits"] if e["to"] == "grocery")                   # out onto the City's front step

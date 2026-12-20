@@ -44,7 +44,7 @@ export interface Temperament {
   tempo: number;
 }
 
-export type Anim = "walk" | "idle" | "water" | "harvest" | "chop" | "fish";
+export type Anim = "walk" | "idle" | "sit" | "water" | "harvest" | "chop" | "fish";
 
 export interface Other extends Point {
   name: string;
@@ -78,6 +78,8 @@ export interface Look extends Point {
   animRate: number;
   /** They greet the farmer with an emote this frame. */
   says: "greet" | null;
+  /** Sitting: where the seat is from where they stand. */
+  seat?: Point;
 }
 
 /** How far the farmer is when they first notice him, in map px. */
@@ -256,7 +258,7 @@ export class Mind {
     this.lag = Math.max(0, this.lag + dt * (1 - this.rate));
     if (this.lag === 0 && this.rate > 1) this.rate = 1;
     const pose = f.scheduled(this.lag);
-    const work = pose.doing === "walk" || (pose.doing !== "idle" && pose.doing !== "fish");
+    const work = pose.doing === "walk" || (pose.doing !== "idle" && pose.doing !== "sit" && pose.doing !== "fish");
     this.energy = Math.max(0, Math.min(1, this.energy + (work ? -dt / 480_000 : dt / 150_000)));
     this.socialNeed = Math.max(0, Math.min(1, this.socialNeed + (f.talking || this.chat ? -dt / 90_000 : dt / 240_000)));
 
@@ -415,6 +417,7 @@ export class Mind {
       walkSpeed: strolling ? MEET_PACE : anim === "walk" ? pose.speed * this.rate : 0,
       animRate: anim === "idle" ? tempo : tempo * Math.max(1, this.rate),
       says,
+      ...(pose.seat ? { seat: pose.seat } : {}),
     };
   }
 
@@ -504,7 +507,7 @@ export class Mind {
       }
       return null;
     }
-    if (pose.doing === "fish") return null;
+    if (pose.doing === "fish" || pose.doing === "sit") return null;
     // A long chore: straighten up and catch a breath.
     return roll < 0.35 ? { facing: null, anim: "idle", until: now + 1200 + this.random() * 1000 } : null;
   }

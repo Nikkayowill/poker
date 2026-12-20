@@ -25,6 +25,22 @@ interface CrewNode {
   /** The grid square the sprite was last sent to. */
   at: Tile;
   anim: string;
+  /** The shopping cart a customer pushes ahead of them. */
+  cart: Phaser.GameObjects.Sprite | null;
+  cartKey: string;
+}
+
+/** The cart's sheet (art/stackacres-td/limezu/carts.py): three frames a row, a row per fullness and facing. */
+export const CART_TEXTURE = "shopping-cart";
+const CART_FRAMES = 3;
+const CART_FACINGS: readonly Dir[] = ["down", "up", "left", "right"];
+/** Where the cart sits from the pusher's feet, so the handle is in their hands. */
+const CART_AHEAD: Record<Dir, { x: number; y: number }> = { down: { x: 0, y: 12 }, up: { x: 0, y: -10 }, left: { x: -13, y: 0 }, right: { x: 13, y: 0 } };
+/** The cart's feet, as a share of its 32 px frame. */
+const CART_ORIGIN_Y = 30 / 32;
+/** How full the basket looks: the pack draws empty and three loads. */
+function fullness(items: number): number {
+  return items <= 0 ? 0 : items < 3 ? 1 : items < 5 ? 2 : 3;
 }
 
 /**
@@ -53,7 +69,17 @@ export class WorksiteCrew {
     private readonly standing: Record<Dir, string>,
     /** Told what happened in the shop each frame (a sale, a delivery), for its sounds. */
     private readonly onEvents: (events: WorksiteEvent[]) => void = () => {},
-  ) {}
+  ) {
+    if (!scene.textures.exists(CART_TEXTURE)) return;
+    CART_FACINGS.forEach((facing, d) => {
+      for (let full = 0; full < 4; full++) {
+        const key = `cart_${full}_${facing}`;
+        if (scene.anims.exists(key)) continue;
+        const start = (full * CART_FACINGS.length + d) * CART_FRAMES;
+        scene.anims.create({ key, frames: scene.anims.generateFrameNumbers(CART_TEXTURE, { start, end: start + CART_FRAMES - 1 }), frameRate: 6, repeat: -1 });
+      }
+    });
+  }
 
   update(delta: number, reducedMotion: boolean): void {
     this.clock += delta;
@@ -107,7 +133,11 @@ export class WorksiteCrew {
     const sprite = this.scene.add.sprite(x, y, walker.sprite, this.standing[walker.facing]).setOrigin(0.5, CHARACTER_ORIGIN_Y).setDepth(y);
     this.scene.anims.createFromAseprite(walker.sprite, undefined, sprite);
     const shadow = this.scene.add.ellipse(x + 1, y + 1, 13, 4, 0x140c1c, 0.28).setDepth(-1).setSmoothness(SHADOW_SMOOTHNESS);
-    node = { sprite, shadow, tween: null, at: walker.from, anim: "" };
+    const shopping = (walker as { mood?: Mood }).mood !== undefined;
+    const cart = shopping && this.scene.textures.exists(CART_TEXTURE)
+      ? this.scene.add.sprite(x, y, CART_TEXTURE, 0).setOrigin(0.5, CART_ORIGIN_Y)
+      : null;
+    node = { sprite, shadow, tween: null, at: walker.from, anim: "", cart, cartKey: "" };
     this.nodes.set(walker.id, node);
     return node;
   }
@@ -137,6 +167,7 @@ export class WorksiteCrew {
       }
     }
 
+    this.pushCart(node, walker, reducedMotion);
     if (reducedMotion) {
       if (node.sprite.anims.isPlaying) node.sprite.anims.stop();
       if (node.sprite.frame.name !== this.standing[walker.facing]) node.sprite.setFrame(this.standing[walker.facing]);
@@ -185,10 +216,42 @@ export class WorksiteCrew {
   private place(node: CrewNode, x: number, y: number): void {
     sortAt(node.sprite.setPosition(x, y), Math.round(y));
     node.shadow.setPosition(Math.round(x) + 1, Math.round(y) + 1);
+    this.holdCart(node);
+  }
+
+  /** The cart keeps its place ahead of its customer, behind them when they face away from the camera. */
+  private holdCart(node: CrewNode): void {
+    if (!node.cart) return;
+    const facing = CART_FACINGS.find((f) => node.cartKey.endsWith(`_${f}`)) ?? "down";
+    const ahead = CART_AHEAD[facing];
+    node.cart.setPosition(node.sprite.x + ahead.x, node.sprite.y + ahead.y);
+    sortAt(node.cart, Math.round(node.sprite.y) + (facing === "up" ? -1 : 1));
+  }
+
+  /** A customer's cart, as full as their basket and turned the way they go; its wheels turn while they walk. */
+  private pushCart(node: CrewNode, walker: WalkerView, reducedMotion: boolean): void {
+    if (!node.cart) return;
+    const has = (walker as { cart?: boolean }).cart ?? true;
+    node.cart.setVisible(has);
+    if (!has) return;
+    const facing = this.facingNow(walker);
+    const key = `cart_${fullness(walker.carrying)}_${facing}`;
+    const moving = !reducedMotion && MOVING.has(walker.doing) && walker.stepMs > 0;
+    if (key !== node.cartKey) {
+      node.cartKey = key;
+      node.cart.play({ key, repeat: -1 });
+    }
+    if (moving) {
+      if (!node.cart.anims.isPlaying) node.cart.anims.resume();
+    } else if (node.cart.anims.isPlaying) {
+      node.cart.anims.pause();
+    }
+    this.holdCart(node);
   }
 
   private remove(node: CrewNode): void {
     node.tween?.stop();
+    node.cart?.destroy();
     node.sprite.destroy();
     node.shadow.destroy();
   }

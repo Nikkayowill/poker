@@ -312,6 +312,8 @@ cast = {**{n: ("farm", v) for n, v in FARM_CAST.items()}, **{n: ("town", v) for 
 for name, (gen, parts) in sorted(cast.items()):
     if ONLY and name not in ONLY: continue
     tags = old_tags("ada" if name == "postman" else name)       # a new person plays the tags every townsperson does
+    if gen == "town" and not any(t.startswith("sit_") for t in tags):
+        tags += [f"sit_{d}" for d in OUT_DIRS]                   # anyone in town can take a bench
     layers = farm_layers(*parts) if gen == "farm" else town_layers(*parts)
     keys, order, at, sheet = write_atlas(f"{OUT}/characters/{name}", layers, FARM if gen == "farm" else TOWN, tags)
     if name == "farmer":

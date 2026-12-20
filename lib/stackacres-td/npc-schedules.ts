@@ -17,7 +17,7 @@ import type { Temperament } from "./npc-mind";
 import type { Routine, Spot, Station } from "./npc-routine";
 import { TOWNSFOLK_ROUTINES, TOWNSFOLK_STATIONS, TOWNSFOLK_TEMPERAMENTS, withTownWeek } from "./npc-townsfolk";
 
-const spot = (x: number, y: number, facing: Spot["facing"], chore: Spot["chore"], ms: number): Spot => ({ x, y, facing, chore, ms });
+const spot = (x: number, y: number, facing: Spot["facing"], chore: Spot["chore"], ms: number, seat?: Spot["seat"]): Spot => ({ x, y, facing, chore, ms, ...(seat ? { seat } : {}) });
 
 const FOUNDING_STATIONS: Record<string, Station> = {
   // Ray's home used to be in Town Square, off the east road -- gone with that district (2026-09-28,
@@ -91,14 +91,14 @@ const FOUNDING_STATIONS: Record<string, Station> = {
   "mabel-stalls": { area: "city", spots: [spot(421, 606, "down", "idle", 9_000), spot(515, 600, "up", "idle", 9_000)] },
   "mabel-board": { area: "city", spots: [spot(362, 474, "up", "idle", 9_000)] },
   "mabel-well": { area: "city", spots: [spot(461, 505, "up", "idle", 9_000)] },
-  "mabel-bench": { area: "city", spots: [spot(392, 600, "right", "idle", 9_000)] },
+  "mabel-bench": { area: "city", spots: [spot(392, 600, "right", "sit", 9_000, { x: 24, y: 17 })] },
   "mabel-cross": { area: "city", spots: [spot(514, 524, "down", "idle", 9_000), spot(542, 524, "left", "idle", 9_000)] },
   "mabel-bakery": { area: "city", spots: [spot(703, 441, "up", "idle", 12_000)] },
   "mabel-home": { area: "city", spots: [{ ...spot(168, 312, "up", "idle", 60_000), indoors: true }] },
   "priya-stalls": { area: "city", spots: [spot(555, 600, "down", "idle", 9_000), spot(659, 600, "up", "idle", 9_000)] },
   "priya-grocery": { area: "city", spots: [spot(558, 431, "down", "idle", 9_000), spot(582, 431, "left", "idle", 9_000)] },
   "priya-cross": { area: "city", spots: [spot(506, 526, "right", "idle", 10_000)] },
-  "priya-bench": { area: "city", spots: [spot(682, 629, "left", "idle", 10_000)] },
+  "priya-bench": { area: "city", spots: [spot(660, 634, "left", "sit", 10_000, { x: -8, y: -16 })] },
   "priya-stalls-2": { area: "city", spots: [spot(410, 472, "down", "idle", 9_000), spot(380, 538, "up", "idle", 9_000)] },
   "priya-inn": { area: "city", spots: [spot(408, 600, "right", "idle", 12_000)] },
   "priya-home": { area: "city", spots: [{ ...spot(837, 363, "up", "idle", 60_000), indoors: true }] },
@@ -118,7 +118,7 @@ const FOUNDING_STATIONS: Record<string, Station> = {
   "sam-inn": { area: "city", spots: [spot(237, 569, "down", "idle", 9_000), spot(259, 573, "left", "idle", 9_000)] },
   "sam-well": { area: "city", spots: [spot(476, 505, "right", "idle", 9_000)] },
   "sam-hall": { area: "city", spots: [spot(419, 879, "up", "idle", 9_000)] },
-  "sam-bench": { area: "city", spots: [spot(392, 600, "right", "idle", 12_000)] },
+  "sam-bench": { area: "city", spots: [spot(392, 600, "right", "sit", 12_000, { x: 24, y: 17 })] },
   "sam-inn-2": { area: "city", spots: [spot(241, 571, "down", "idle", 14_000)] },
   // Fishing from the harbour pier, facing the water (CITY_FISHING has the same pier spots).
   "sam-river": { area: "city", spots: [spot(812, 920, "right", "fish", 24_000)] },

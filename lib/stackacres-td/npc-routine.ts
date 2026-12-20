@@ -29,7 +29,7 @@ import { findPath, type Grid, type Point } from "./movement";
 export type Dir = "down" | "up" | "left" | "right";
 
 /** What a person acts out at a spot. Each is a tag on every character sheet (`water_down` and so on). */
-export type Chore = "idle" | "water" | "harvest" | "chop" | "fish";
+export type Chore = "idle" | "sit" | "water" | "harvest" | "chop" | "fish";
 
 export interface Spot extends Point {
   facing: Dir;
@@ -38,6 +38,8 @@ export interface Spot extends Point {
   ms: number;
   /** They have gone in at a door here and are not seen until they come out again. */
   indoors?: boolean;
+  /** Sitting: how far from this square (where they walk to) the seat is, so they sit up onto it. */
+  seat?: Point;
 }
 
 export interface Station {
@@ -108,6 +110,8 @@ export interface Pose extends Point {
   speed: number;
   /** Indoors: placed, but not shown. */
   indoors?: boolean;
+  /** Sitting: where the seat is from where they stand. */
+  seat?: Point;
 }
 
 /** One stretch of walking inside one area. `points[0]` is where it starts. */
@@ -322,7 +326,7 @@ function travelPose(legs: Leg[], distance: number, speed: number): Pose | null {
 }
 
 function standingAt(area: string, spot: Spot): Pose {
-  return { area, x: spot.x, y: spot.y, facing: spot.facing, doing: spot.chore, speed: 0, ...(spot.indoors ? { indoors: true } : {}) };
+  return { area, x: spot.x, y: spot.y, facing: spot.facing, doing: spot.chore, speed: 0, ...(spot.indoors ? { indoors: true } : {}), ...(spot.seat ? { seat: spot.seat } : {}) };
 }
 
 function loopPose(step: StepPlan, elapsedMs: number): Pose {

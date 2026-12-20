@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { rainyDaysAround, isRainyDay } from "@/lib/stackacres/weather";
-import { composeChat } from "./npc-talk";
+import { allLines, composeChat } from "./npc-talk";
 import { seededRandom, stepsFor, type Routine } from "./npc-routine";
 import { NPC_ROUTINES, NPC_STATIONS, scheduleFor } from "./npc-schedules";
 import { TownTalk, type Moment } from "./town-talk";
@@ -74,11 +74,18 @@ describe("rain routines", () => {
 });
 
 describe("rain talk", () => {
-  it("never has the farm cast talk about the sky in the rain while there are no rain lines", () => {
+  it("talks about the sky in the rain only with rain lines", () => {
+    const dry = new Set(allLines().filter((line) => line.topic === "sky").map((line) => line.text));
+    const drySky = ["Clear sky. Good for the hay.", "Clear day. Perfect for measuring.", "Nice light. Tomatoes love this."];
+    let rainyTalk = 0;
     for (let seed = 1; seed < 300; seed += 1) {
       const chat = composeChat("ray", "ivy", 10, seededRandom(seed), undefined, true);
-      expect(chat?.topic).not.toBe("sky");
+      if (chat?.topic !== "sky") continue;
+      rainyTalk += 1;
+      for (const line of chat.lines) expect(drySky).not.toContain(line.text);
     }
+    expect(rainyTalk).toBeGreaterThan(0);
+    expect(dry.size).toBeGreaterThan(0);
   });
 
   it("still talks about the sky on a dry day", () => {

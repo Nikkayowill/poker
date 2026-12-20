@@ -102,6 +102,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
     shelvesBare,
     millRunning,
     rainy,
+    rainyDays,
     handHired,
     greenhouse,
     greenhouseGhost,
@@ -306,6 +307,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
       scene.setRayLetter(p().rayLetter);
       scene.setShelvesBare(p().shelvesBare);
       scene.setRainy(p().rainy);
+      scene.setRainyDays(p().rainyDays);
       scene.setHandHired(p().handHired);
       scene.setGreenhouse(p().greenhouse);
       scene.setGreenhouseGhost(p().greenhouseGhost);
@@ -603,6 +605,11 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
   useEffect(() => {
     sceneRef.current?.setRainy(rainy);
   }, [rainy]);
+  // Keyed on the days themselves, so a fresh array with the same days does not replan anyone.
+  const rainyKey = rainyDays.join(",");
+  useEffect(() => {
+    sceneRef.current?.setRainyDays(rainyKey ? rainyKey.split(",").map(Number) : []);
+  }, [rainyKey]);
   useEffect(() => {
     sceneRef.current?.setHandHired(handHired);
   }, [handHired]);

@@ -60,11 +60,15 @@ export interface Routine {
   /** Days of the week (farm day number mod 7) that keep their own steps instead of `steps`: a rest day,
    *  a market day. A variant should end where `steps` ends, so the next day starts from the same place. */
   weekly?: Partial<Record<number, RoutineStep[]>>;
+  /** What they do on a rainy day instead, whatever the weekday. Like a weekly variant, it should end where
+   *  `steps` ends. A routine without one keeps its usual day in the rain. */
+  rainy?: RoutineStep[];
 }
 
-/** The steps a routine follows on `day`. With no day given, the everyday steps. */
-export function stepsFor(routine: Routine, day?: number): RoutineStep[] {
+/** The steps a routine follows on `day`. With no day given, the everyday steps. Rain wins over the weekday. */
+export function stepsFor(routine: Routine, day?: number, rainy = false): RoutineStep[] {
   if (day === undefined) return routine.steps;
+  if (rainy && routine.rainy) return routine.rainy;
   return routine.weekly?.[((Math.floor(day) % 7) + 7) % 7] ?? routine.steps;
 }
 
@@ -343,9 +347,9 @@ function stepPose(step: StepPlan, ms: number): Pose {
  * that day's own variation on the routine; without one it is the routine to the letter. With a `day`, a
  * routine's weekly variant for that weekday (`Routine.weekly`) stands in for its everyday steps.
  */
-export function planDay(routine: Routine, stations: Record<string, Station>, areas: Record<string, AreaMap>, msPerHour: number, seed?: number, day?: number): DayPlan {
+export function planDay(routine: Routine, stations: Record<string, Station>, areas: Record<string, AreaMap>, msPerHour: number, seed?: number, day?: number, rainy = false): DayPlan {
   const random = seed === undefined ? null : seededRandom(seed);
-  const steps = [...stepsFor(routine, day)].sort((a, b) => a.hour - b.hour);
+  const steps = [...stepsFor(routine, day, rainy)].sort((a, b) => a.hour - b.hour);
   if (steps.length === 0) throw new Error("a routine needs at least one step");
   for (const step of steps) {
     for (const name of [step.station, ...(step.or ?? [])]) {
@@ -443,7 +447,7 @@ export function stationNameOn(planFor: (day: number) => DayPlan, gameHours: numb
 export function routineSpots(routine: Routine, stations: Record<string, Station>): { station: string; area: string; spot: Spot }[] {
   const seen = new Set<string>();
   const out: { station: string; area: string; spot: Spot }[] = [];
-  for (const step of [...routine.steps, ...Object.values(routine.weekly ?? {}).flat()]) {
+  for (const step of [...routine.steps, ...Object.values(routine.weekly ?? {}).flat(), ...(routine.rainy ?? [])]) {
     if (!step) continue;
     for (const name of [step.station, ...(step.or ?? [])]) {
       if (seen.has(name)) continue;

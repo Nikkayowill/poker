@@ -520,8 +520,8 @@ import {
   type StackAcresEnergyAnchor,
 } from "@/lib/stackacres/energy";
 import { NOT_SLEEPY, STACKACRES_DAY_MS, canSleepAt, gameDayAt, gameHourAt, growDayAt, offsetAfterSleep } from "@/lib/stackacres/clock";
-import { isRainyDay } from "@/lib/stackacres/weather";
 import { communitySupplyFrom, type CommunitySupply } from "@/lib/stackacres/institutions";
+import { isRainyDay, rainyDaysAround } from "@/lib/stackacres/weather";
 import {
   cropDaysOf,
   effectiveGrowDays,
@@ -815,6 +815,8 @@ export interface StackAcresView {
   energy: StackAcresEnergyAnchor;
   /** Whether the current growing day has rain. */
   rainy: boolean;
+  /** The rainy growing days among yesterday, today and tomorrow (lib/stackacres/weather.ts). */
+  rainyDays: number[];
   /** Purchased extra capacity slots, by stock kind. */
   capacity: Partial<Record<StackAcresStock, number>>;
   /**
@@ -1505,6 +1507,7 @@ async function view(profile: PlayerProfile, now: Date, placeholderRevision = 0):
     water,
     energy: settledEnergy,
     rainy: isRainyDay(profile.id, growDayAt(now.getTime(), clockOffset)),
+    rainyDays: rainyDaysAround(profile.id, growDayAt(now.getTime(), clockOffset)),
     capacity,
     sectors,
     // Reported, never charged, from here: a read must not move a purse. The
@@ -1860,6 +1863,7 @@ const VIEW_KEYS: ReadonlySet<string> = new Set(
     water: true,
     energy: true,
     rainy: true,
+    rainyDays: true,
     capacity: true,
     sectors: true,
     upkeep: true,

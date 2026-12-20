@@ -79,6 +79,9 @@ async function fetchShowcase(profileId: string): Promise<LoadState> {
   }
 }
 
+/** A visit shows the farm dry, so nobody keeps a rain day there. */
+const NO_RAIN: readonly number[] = [];
+
 export function StackAcresVisit({ profileId }: { profileId: string }) {
   const [state, setState] = useState<LoadState>({ phase: "loading" });
   const [reacting, setReacting] = useState<ShowcaseReactionId | null>(null);
@@ -255,6 +258,7 @@ export function StackAcresVisit({ profileId }: { profileId: string }) {
               shelvesBare={false}
               millRunning={false}
               rainy={false}
+              rainyDays={NO_RAIN}
               handHired={false}
               greenhouse={null}
               greenhouseGhost={null}

@@ -1024,6 +1024,7 @@ export class TopdownScene extends Phaser.Scene {
     this.walkers.setHourLength(STACKACRES_HOUR_MS);
     this.walkers.shelvesBare = this.shelvesBare;
     this.walkers.setGreenhouse(this.greenhouse);
+    this.walkers.setRainyDays(this.rainyDays);
     this.speech = new SpeechBubbles(this.host, (p) => this.mapToCss(p));
     this.choices = new TownChoices((open) => this.callbacks.onTownChoices(open));
     this.landmarks = new LandmarkLabel(this.host, (p) => this.mapToCss(p), () => this.reducedMotion);
@@ -1158,6 +1159,14 @@ export class TopdownScene extends Phaser.Scene {
       }
     }
   }
+
+  /** The farm days the server says are rainy: Ray, Pierre, Ivy and the market crowd keep their rain days. */
+  setRainyDays(days: readonly number[]): void {
+    this.rainyDays = days;
+    this.walkers?.setRainyDays(days);
+  }
+
+  private rainyDays: readonly number[] = [];
 
   setRainy(rainy: boolean): void {
     if (rainy === this.rainy) return;

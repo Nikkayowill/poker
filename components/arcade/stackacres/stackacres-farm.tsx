@@ -129,6 +129,7 @@ import {
 import { giftGreeting } from "@/lib/stackacres/greetings";
 import { INSTITUTION_IDS, type CommunitySupply, type InstitutionId } from "@/lib/stackacres/institutions";
 import { FRESH_REVIVAL, type RevivalStages } from "@/lib/stackacres/revival";
+import { GYM_STATIONS, drainedEnergy, workOutBlock, workOutBlockMessage, type GymStationId } from "@/lib/stackacres/fitness";
 import { RevivalSheet } from "./RevivalSheet";
 import { machineItemLabel, machineItemNoun, type MachineItemId, type MachineProcessedItem } from "@/lib/stackacres/machine-items";
 import { FISHING_BAIT_ITEM, castTier, type FishSpecies } from "@/lib/stackacres/fishing";
@@ -593,6 +594,8 @@ interface StackAcresResponse {
    *  means the node was already broken and had not yet regrown. Every other
    *  action's answer leaves this undefined. */
   stoneMined?: { landed: boolean; broke: boolean; amount: number };
+  /** Set by a `work-out` response to what THIS session did. Every other action leaves this undefined. */
+  workedOut?: { station: GymStationId; xp: number; level: number; leveledUp: boolean };
   /** What one swing at (or one blast on) something standing on unclaimed
    *  land did -- see lib/server/stackacres-service.ts's `workStackAcresLand`.
    *  Null when nothing landed, the same "a lost race says nothing" posture
@@ -1953,9 +1956,11 @@ export function StackAcresFarm() {
       wheatPlots: processing.wheatPlots,
       machines: processing.machines,
       nowMs: Date.now(),
+      skills,
       day: growDayNow(),
     }),
     [
+      skills,
       growDayNow,
       profile,
       units,
@@ -2556,6 +2561,13 @@ export function StackAcresFarm() {
           goldSound();
           setLastCollect({ text: `${found.icon} Found the ${found.label}!`, nonce: Date.now() });
           if (anchor) world.current?.floatAt(anchor, `${found.icon} ${found.label}!`, "gain");
+        }
+        // A session at the Gym floats what it earned and where that leaves Fitness.
+        if (body.action === "work-out" && data.workedOut && anchor) {
+          const def = GYM_STATIONS[data.workedOut.station];
+          world.current?.gymSession(data.workedOut.station);
+          world.current?.floatAt(anchor, `+${data.workedOut.xp} Fitness · ${def.energy} energy`, "gain");
+          if (data.workedOut.leveledUp) setLastCollect({ text: `Fitness is now level ${data.workedOut.level}. Hard work wears you out less.`, nonce: Date.now() });
         }
         // The dialogue moves from "greeting" to "result" here, on the one
         // response a gift ever gives -- a decline never reaches this
@@ -3357,6 +3369,7 @@ export function StackAcresFarm() {
       return {
         rainy,
         revival,
+        fitness: levelForXp(skills.fitness),
         community,
         holding: processing.inventory,
         points: view?.points ?? 0,
@@ -3364,7 +3377,7 @@ export function StackAcresFarm() {
         wanted,
       };
     },
-    [friendship, processing.inventory, rainy, revival, community],
+    [friendship, processing.inventory, rainy, revival, community, skills.fitness],
   );
 
   /** A townsperson spoke to the farmer: their card joins the dock, replacing their last one. */
@@ -3511,7 +3524,7 @@ export function StackAcresFarm() {
       tapAnchor.current = at;
       // Checked before the fight, so a tired player is never made to land a
       // fish the server would refuse. The server checks again on `catch-fish`.
-      if (energyAt(energy, new Date()) < FISHING_CAST_ENERGY) {
+      if (energyAt(energy, new Date()) < drainedEnergy(FISHING_CAST_ENERGY, levelForXp(skills.fitness))) {
         world.current?.endFishingCast("escaped");
         refusedSound();
         world.current?.floatAt(at, TOO_TIRED_TO_FISH, "deny");
@@ -3672,6 +3685,29 @@ export function StackAcresFarm() {
   const onPassContract = useCallback(
     () => act({ action: "pass-contract" }),
     [act],
+  );
+
+  /**
+   * A tap on one of the Gym's stations. Refused here, in words, while the Gym is still a fixer-upper or the station
+   * has nothing left to teach; the server checks all of it again. A session itself is the server's answer.
+   */
+  const onWorldGymTap = useCallback(
+    (station: GymStationId, at: TapPoint) => {
+      const block = workOutBlock({
+        station,
+        gymStage: revival.gym,
+        level: levelForXp(skills.fitness),
+        energy: energyAt(energy, new Date()),
+      });
+      if (block) {
+        refusedSound();
+        world.current?.floatAt(at, workOutBlockMessage(station, block), "hint");
+        return;
+      }
+      tapAnchor.current = at;
+      void act({ action: "work-out", station });
+    },
+    [act, energy, revival.gym, skills.fitness],
   );
 
   /** A City building that stands for a Town Revival institution was tapped: its repair sheet. */
@@ -4387,7 +4423,7 @@ export function StackAcresFarm() {
       tapAnchor.current = at;
       // Checked before the request, so a tired player is not sent to the
       // server for a refusal. The server checks again.
-      if (energyAt(energy, new Date()) < HUNTING_STALK_ENERGY) {
+      if (energyAt(energy, new Date()) < drainedEnergy(HUNTING_STALK_ENERGY, levelForXp(skills.fitness))) {
         refusedSound();
         world.current?.floatAt(at, TOO_TIRED_TO_HUNT, "deny");
         return;
@@ -4401,7 +4437,7 @@ export function StackAcresFarm() {
    *  told so instead of swinging at nothing. The server checks again. */
   const onWorldMaySwing = useCallback(
     (at: TapPoint) => {
-      if (energyAt(energy, new Date()) >= AXE_SWING_ENERGY) return true;
+      if (energyAt(energy, new Date()) >= drainedEnergy(AXE_SWING_ENERGY, levelForXp(skills.fitness))) return true;
       refusedSound();
       world.current?.floatAt(at, TOO_TIRED_TO_CHOP, "deny");
       return false;
@@ -4847,6 +4883,7 @@ export function StackAcresFarm() {
               onGiftTo={onWorldGiftTo}
               talkSituation={talkSituation}
               onRevivalTap={onWorldRevivalTap}
+              onGymTap={onWorldGymTap}
               onSupplyBusTap={onWorldSupplyBusTap}
               marketForSale={grocery !== null && !grocery.owned}
               shelvesBare={supplyBus?.bareShelves ?? false}

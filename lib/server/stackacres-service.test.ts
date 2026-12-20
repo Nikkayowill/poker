@@ -2545,6 +2545,8 @@ describe("the currency wall", () => {
       "work",
       // Moves no Gold: a swing at what stands on wild land pays the barn.
       "work-land",
+      // Moves no Gold: a session at the Community Gym spends only energy and pays only Fitness XP.
+      "work-out",
     ]);
 
     // The claim that actually matters, held separately from the list so it
@@ -5736,7 +5738,7 @@ describe("skills", () => {
   it("starts every skill at nothing, and a read moves nothing", async () => {
     const { token, id } = await funded();
     const view = await readStackAcres(token, T0);
-    expect(view.skills).toEqual({ farming: 0, forestry: 0, fishing: 0, husbandry: 0, hunting: 0 });
+    expect(view.skills).toEqual({ farming: 0, forestry: 0, fishing: 0, husbandry: 0, hunting: 0, fitness: 0 });
     expect(await xpOf(id, "forestry")).toBe(0);
   });
 

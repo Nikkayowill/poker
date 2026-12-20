@@ -715,20 +715,41 @@ def grocery_decor(out):
     json.dump(pieces, open(os.path.join(out, "decor-pieces.json"), "w"), separators=(",", ":"), sort_keys=True)
 
 
+# The Gym's hanging punching bags: which of the pack's swinging sheets, and where its 32x32 frame sits on the floor plan.
+# Same list as anims.py's gym().
+GYM_BAGS = [("left", (208, 16)), ("left_2", (240, 16)), ("left_3", (272, 16)), ("right_3", (16, 144))]
+
+
 def gym():
     """The City gym: the pack's own Gym design (6_Home_Designs/Gym_Designs), its floor and walls and equipment drawn as the pack
     draws them, with the walking rules read off the design: its walls, the notch, and the pieces that stand on the floor.
     The door is the passage at the bottom. The back alcove on the right is the rest corner (zone "gym-rest")."""
     D = f"{BASE}/mint/6_Home_Designs/Gym_Designs/16x16"
     b = Building("gym", 19, 15)
-    b.canvas.alpha_composite(img(f"{D}/Gym_layer_1.png")); b.canvas.alpha_composite(img(f"{D}/Gym_layer_2.png"))
+    furniture = img(f"{D}/Gym_layer_2.png")
+    # The hanging bags are drawn by anims.py instead (they swing while someone trains), so they come out of the baked
+    # picture: each bag's resting pose, a pixel wider, is cleared. Same list as anims.py's gym().
+    mask = np.zeros((furniture.height, furniture.width), bool)
+    for sheet, (x, y) in GYM_BAGS:
+        rest = np.asarray(img(f"{BASE}/mint/3_Animated_objects/16x16/spritesheets/animated_punching_bag_{sheet}.png").crop((0, 0, 32, 32)))[..., 3] > 0
+        ys0, xs0 = np.nonzero(rest)
+        for dy in (-1, 0, 1):
+            for dx in (-1, 0, 1):
+                ys, xs = ys0 + y + dy, xs0 + x + dx
+                keep = (ys >= 0) & (ys < mask.shape[0]) & (xs >= 0) & (xs < mask.shape[1])
+                mask[ys[keep], xs[keep]] = True
+    # The right-hand plate stack stood across the only way into the left room, so it comes out and the room can be walked into.
+    mask[96:128, 144:176] = True
+    pixels = np.array(furniture)
+    pixels[mask] = 0
+    b.canvas.alpha_composite(img(f"{D}/Gym_layer_1.png")); b.canvas.alpha_composite(Image.fromarray(pixels))
     b.walk[1:13, 1:18] = True
     b.walk[13:15, 11:14] = True
     shut = [(0, 0, 18, 1), (0, 0, 0, 13), (18, 0, 18, 13), (10, 0, 10, 4), (11, 0, 12, 3),              # the back wall, sides, the notch
             (0, 8, 10, 9), (14, 9, 14, 11), (14, 9, 18, 10),                                              # the divider wall and the right alcove's
             (0, 13, 10, 14), (14, 13, 18, 14),                                                            # the front wall, either side of the door
             (1, 2, 2, 2), (1, 3, 2, 4), (6, 2, 7, 2), (8, 2, 9, 4), (11, 4, 11, 5), (10, 5, 10, 5),         # racks and the big ball
-            (1, 5, 1, 5), (6, 6, 7, 7), (9, 6, 10, 7),                                                    # the red ball, the plate stacks and the bag
+            (1, 5, 1, 5), (6, 6, 7, 7),                                                                   # the red ball, the left plate stack and the bag
             (13, 2, 13, 2), (15, 2, 15, 2), (17, 2, 17, 2), (14, 3, 14, 5), (16, 3, 16, 5),               # hanging and standing bags
             (12, 4, 12, 5), (15, 8, 16, 8),                                                               # the weight tree, the half ball
             (2, 10, 2, 10), (3, 10, 4, 11), (5, 10, 6, 11), (7, 10, 8, 10), (9, 10, 10, 10),              # the lower room's bag, treadmills and bikes
@@ -739,7 +760,11 @@ def gym():
     exits = [{"to": "city", "x": 11 * T, "y": 14 * T, "w": 3 * T, "h": T, "spawn": {"x": door["x"] + door["w"] // 2, "y": door["y"] + 30}}]
     spawn = {"x": 12 * T + 8, "y": 12 * T + 8}
     lights = [{"kind": "lamp", "x": x * T, "y": y * T} for x, y in [(4, 4), (14, 6), (4, 12), (16, 12), (12, 11)]]
-    zones = [{"tag": "gym-rest", "x": 15 * T, "y": 12 * T, "w": 3 * T, "h": T}]
+    # The stations (lib/stackacres/fitness.ts): each rectangle is the equipment and the floor in front of it. The weights are
+    # the bench press in the alcove, listed before the rest corner that shares its floor.
+    zones = [{"tag": tag, "x": x * T, "y": y * T, "w": w * T, "h": h * T}
+             for tag, x, y, w, h in [("gym-bag", 13, 2, 5, 5), ("gym-treadmill", 3, 11, 4, 2), ("gym-weights", 15, 11, 3, 2)]]
+    zones.append({"tag": "gym-rest", "x": 15 * T, "y": 12 * T, "w": 3 * T, "h": T})
     return b, exits, spawn, lights, zones
 
 def postoffice():

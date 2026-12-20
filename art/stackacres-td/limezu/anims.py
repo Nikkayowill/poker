@@ -260,8 +260,16 @@ def roadside(a):
     pass
 
 
+# The hanging bags interiors.py took out of the baked picture: the pack's swinging sheet and where its 32x32 frame sits. Same list as
+# interiors.py's GYM_BAGS. Each rests on its first frame and swings for a few seconds after a session at the bag.
+GYM_BAGS = [("left", (208, 16)), ("left_2", (240, 16)), ("left_3", (272, 16)), ("right_3", (16, 144))]
+
+
 def gym(a):
-    pass
+    for sheet, (x, y) in GYM_BAGS:
+        frames = strip(f"{MI}punching_bag_{sheet}.png", 32)
+        box = union_box(frames)
+        a.add(frames, x + box[0], y + box[1], y + box[3] - 1, 110, trigger="gym-bag")
 
 
 def postoffice(a):

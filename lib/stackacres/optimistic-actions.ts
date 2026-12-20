@@ -56,6 +56,8 @@
  */
 
 import { AXE_SWING_ENERGY, STARTING_AXE_LEVEL, type AxeLevel } from "./axe";
+import { drainedEnergy } from "./fitness";
+import { levelForXp, type SkillXp } from "./skills";
 import type { PlayerProfile } from "@/lib/profile/types";
 import {
   STACKACRES_CATALOGUE,
@@ -208,6 +210,8 @@ export interface FarmPredictContext {
   wheatPlots: readonly StackAcresWheatPlotSnapshot[];
   machines: readonly MachineView[];
   nowMs: number;
+  /** XP in each skill. Only Fitness is read here, to take its share off the energy hard work costs. Missing reads as level 0. */
+  skills?: SkillXp;
   /** The farm's growing day (`growDayAt`): what crops are aged against. */
   day: number;
 }
@@ -292,6 +296,10 @@ function debited(ctx: FarmPredictContext, amount: number): PlayerProfile | null 
  * counts, so a phone clock running a little behind never un-ripens a crop the
  * server already called ready.
  */
+function fitnessLevelOf(ctx: { skills?: SkillXp }): number {
+  return levelForXp(ctx.skills?.fitness ?? 0);
+}
+
 function isNow(unit: StackAcresUnitSnapshot, state: StackAcresUnitSnapshot["state"], nowMs: number, day: number): boolean {
   return unit.state === state || withLocalClockUnit(unit, nowMs, day).state === state;
 }
@@ -926,7 +934,7 @@ export function predictStackAcresAction(
     case "catch-fish": {
       // Only the energy and the bait are predicted; which fish is the
       // server's own roll.
-      const energy = applyEnergyDelta(ctx.energy, -FISHING_CAST_ENERGY, new Date(ctx.nowMs));
+      const energy = applyEnergyDelta(ctx.energy, -drainedEnergy(FISHING_CAST_ENERGY, fitnessLevelOf(ctx)), new Date(ctx.nowMs));
       if (!energy) return null;
       if (!body.bait) return { energy };
       const inventory = removeFromInventory(ctx.inventory, FISHING_BAIT_ITEM, 1);
@@ -987,7 +995,7 @@ export function predictStackAcresAction(
       if (!swing) return null;
       // Energy first, same order the server keeps -- a swing nobody has the
       // energy for never happened, so nothing else here is guessed either.
-      const energy = applyEnergyDelta(ctx.energy, -LAND_SWING_ENERGY, now);
+      const energy = applyEnergyDelta(ctx.energy, -drainedEnergy(LAND_SWING_ENERGY, fitnessLevelOf(ctx)), now);
       if (!energy) return null;
       const landObstacles = withLandObstacleState(ctx.landObstacles, obstacle, swing.nextState);
       const inventory =
@@ -1003,7 +1011,7 @@ export function predictStackAcresAction(
       // Only the energy is guessed, so the bar moves on the swing. Whether it
       // fells the tree is the server's answer, and the scene holds the tree up
       // until the blade lands either way.
-      const energy = applyEnergyDelta(ctx.energy, -AXE_SWING_ENERGY, new Date(ctx.nowMs));
+      const energy = applyEnergyDelta(ctx.energy, -drainedEnergy(AXE_SWING_ENERGY, fitnessLevelOf(ctx)), new Date(ctx.nowMs));
       return energy ? { energy } : null;
     }
     case "gather-forage": {

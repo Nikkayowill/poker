@@ -519,6 +519,7 @@ import {
 } from "@/lib/stackacres/energy";
 import { NOT_SLEEPY, STACKACRES_DAY_MS, canSleepAt, gameDayAt, gameHourAt, growDayAt, offsetAfterSleep } from "@/lib/stackacres/clock";
 import { communitySupplyFrom, INSTITUTION_LABELS, isInstitutionId, type CommunitySupply, type InstitutionId } from "@/lib/stackacres/institutions";
+import { GYM_STATIONS, TOO_TIRED_TO_WORK_OUT, drainedEnergy, isGymStationId, workOutBlock, workOutBlockMessage, type GymStationId } from "@/lib/stackacres/fitness";
 import { nextStage, repairBlock, repairBlockMessage, type RevivalStages } from "@/lib/stackacres/revival";
 import { advanceStackAcresRevival, readStackAcresRevival } from "./stackacres-revival-store";
 import { isRainyDay, rainyDaysAround } from "@/lib/stackacres/weather";
@@ -1825,6 +1826,8 @@ export type StackAcresActionResult = StackAcresView & {
    *  other action leaves this undefined. `landed: false` means the node was
    *  already broken and had not yet regrown, so nothing was mined. */
   stoneMined?: { landed: boolean; broke: boolean; amount: number };
+  /** Set by `workOutAtGym` to what the session did: the Fitness XP it earned and the level that leaves. */
+  workedOut?: { station: GymStationId; xp: number; level: number; leveledUp: boolean };
   /** Set by `gatherStackAcresForage` to what THIS pick took -- null when the
    *  bush was bare (picked by a faster request), and undefined for every
    *  other action. */
@@ -4315,13 +4318,14 @@ export async function catchStackAcresFish(
   now = new Date(),
 ): Promise<StackAcresActionResult> {
   const profile = await ensureProfile(token);
-  const spent = await moveStackAcresEnergy(profile.id, -FISHING_CAST_ENERGY, now);
+  const castEnergy = await fitnessDrain(profile.id, FISHING_CAST_ENERGY);
+  const spent = await moveStackAcresEnergy(profile.id, -castEnergy, now);
   if (!spent) {
     throw new StackAcresRequestError(TOO_TIRED_TO_FISH, 409, {
       round: await snapshots(profile.id, now),
     });
   }
-  const refundEnergy = () => moveStackAcresEnergy(profile.id, FISHING_CAST_ENERGY, now).catch(() => null);
+  const refundEnergy = () => moveStackAcresEnergy(profile.id, castEnergy, now).catch(() => null);
   if (bait) {
     let baitLeft: number | null;
     try {
@@ -4685,7 +4689,8 @@ export async function startStackAcresHunt(
     return { ...(await view(profile, now)), huntStarted: { ...base, blocked } };
   }
 
-  const spent = await moveStackAcresEnergy(profile.id, -HUNTING_STALK_ENERGY, now);
+  const stalkEnergy = drainedEnergy(HUNTING_STALK_ENERGY, levelForXp(skills.fitness));
+  const spent = await moveStackAcresEnergy(profile.id, -stalkEnergy, now);
   if (!spent) {
     throw new StackAcresRequestError(TOO_TIRED_TO_HUNT, 409, { round: await snapshots(profile.id, now) });
   }
@@ -4700,7 +4705,7 @@ export async function startStackAcresHunt(
   try {
     landed = await writeStackAcresHunt(profile.id, hunt.version, { ...hunt, attempt }, now);
   } finally {
-    if (!landed) await moveStackAcresEnergy(profile.id, HUNTING_STALK_ENERGY, now).catch(() => null);
+    if (!landed) await moveStackAcresEnergy(profile.id, stalkEnergy, now).catch(() => null);
   }
   if (!landed) {
     throw new StackAcresRequestError("The woods were busy. Try that again.", 409, {
@@ -5731,7 +5736,8 @@ export async function workStackAcresLand(
   const profile = await ensureProfile(token);
   await assertLandReachable(profile.id, obstacle.ground, now);
 
-  const spent = await moveStackAcresEnergy(profile.id, -LAND_SWING_ENERGY, now);
+  const landEnergy = await fitnessDrain(profile.id, LAND_SWING_ENERGY);
+  const spent = await moveStackAcresEnergy(profile.id, -landEnergy, now);
   if (!spent) throw new StackAcresRequestError(TOO_TIRED_TO_CLEAR, 400, { round: await snapshots(profile.id, now) });
 
   const [current, axe] = await Promise.all([
@@ -5744,7 +5750,7 @@ export async function workStackAcresLand(
     // Already down, or another tap got there first. Nothing happened, so the
     // energy goes back. A refund that loses every try leaves the energy spent
     // rather than turn a missed swing into an error.
-    await moveStackAcresEnergy(profile.id, LAND_SWING_ENERGY, now).catch(() => null);
+    await moveStackAcresEnergy(profile.id, landEnergy, now).catch(() => null);
     return { ...(await view(profile, now)), landCleared: null };
   }
 
@@ -5828,7 +5834,8 @@ export async function chopStackAcresWoodTree(
 
   // Energy before the swing, back again if it does not land: the order
   // workStackAcresLand keeps.
-  const spent = await moveStackAcresEnergy(profile.id, -AXE_SWING_ENERGY, now);
+  const swingEnergy = await fitnessDrain(profile.id, AXE_SWING_ENERGY);
+  const spent = await moveStackAcresEnergy(profile.id, -swingEnergy, now);
   if (!spent) throw new StackAcresRequestError(TOO_TIRED_TO_CHOP, 400, { round: await snapshots(profile.id, now) });
 
   const [current, axe, skills]: [StoredWoodNode, AxeLevel, SkillXp] = await Promise.all([
@@ -5842,7 +5849,7 @@ export async function chopStackAcresWoodTree(
   // (another swing wrote first): a quiet no-op, and the energy goes back.
   const written = swing ? await writeStackAcresWoodNodeSwing(current, swing.nextState) : null;
   if (!swing || !written) {
-    await moveStackAcresEnergy(profile.id, AXE_SWING_ENERGY, now).catch(() => null);
+    await moveStackAcresEnergy(profile.id, swingEnergy, now).catch(() => null);
     return { ...(await view(profile, now)), woodChopped: null };
   }
 
@@ -8298,6 +8305,39 @@ const STORY_WRITE_ATTEMPTS = 3;
 /** XP for one landed swing, with the extra for the one that fells or breaks. */
 function swingXp(finishing: boolean): number {
   return SKILL_XP.swing + (finishing ? SKILL_XP.finishingSwing : 0);
+}
+
+/** What hard work that costs `base` energy costs this farmer, after their Fitness (lib/stackacres/fitness.ts). */
+async function fitnessDrain(profileId: string, base: number): Promise<number> {
+  return drainedEnergy(base, levelForXp((await readStackAcresSkillXp(profileId)).fitness));
+}
+
+/**
+ * One session at one of the Community Gym's stations (lib/stackacres/fitness.ts).
+ *
+ * The Gym has to be repaired far enough to open the station, and the station only teaches up to its own Fitness
+ * level. A session costs energy and nothing else: the energy is spent first, and the Fitness XP is granted only
+ * once it has been, so a refused session never pays out. Gold neither enters nor leaves.
+ */
+export async function workOutAtGym(token: string, stationInput: string, now = new Date()): Promise<StackAcresActionResult> {
+  if (!isGymStationId(stationInput)) throw new StackAcresRequestError("That isn't gym equipment.", 400);
+  const station = stationInput;
+  const def = GYM_STATIONS[station];
+  const profile = await ensureProfile(token);
+  const [stages, skills] = await Promise.all([readStackAcresRevival(profile.id), readStackAcresSkillXp(profile.id)]);
+  const before = levelForXp(skills.fitness);
+  const block = workOutBlock({ station, gymStage: stages.gym, level: before, energy: Number.POSITIVE_INFINITY });
+  if (block) throw new StackAcresRequestError(workOutBlockMessage(station, block), 409, { round: await snapshots(profile.id, now) });
+
+  const spent = await moveStackAcresEnergy(profile.id, -def.energy, now);
+  if (!spent) throw new StackAcresRequestError(TOO_TIRED_TO_WORK_OUT, 409, { round: await snapshots(profile.id, now) });
+
+  await grantSkillXp(profile.id, "fitness", def.xp);
+  const after = levelForXp(skills.fitness + def.xp);
+  return {
+    ...(await view(profile, now)),
+    workedOut: { station, xp: def.xp, level: after, leveledUp: after > before },
+  };
 }
 
 /**

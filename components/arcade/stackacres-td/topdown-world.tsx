@@ -219,6 +219,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
           onGiftTo: (npc) => p().onGiftTo(npc),
           talkSituation: (npc) => p().talkSituation(npc),
           onRevivalTap: (institution) => p().onRevivalTap(institution),
+          onGymTap: (station, at) => p().onGymTap(station, at),
           onSupplyBusTap: (area) => p().onSupplyBusTap(area),
           onSignpostTap: () => p().onSignpostTap(),
           onRayLetterTap: () => p().onRayLetterTap(),
@@ -391,6 +392,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
       useFront: () => sceneRef.current?.useFront(),
       setFarmerSheet: (image) => sceneRef.current?.setFarmerSheet(image),
       emote: (who, kind) => sceneRef.current?.emote(who, kind),
+      gymSession: (station) => sceneRef.current?.gymSession(station),
       sleep: async (whileDark) => {
         const scene = sceneRef.current;
         if (scene) await scene.sleep(whileDark);

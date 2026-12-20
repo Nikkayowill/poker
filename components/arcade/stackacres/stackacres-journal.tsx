@@ -373,6 +373,7 @@ export function StackAcresJournalSheet({
                       <span className="sa-journal-waiting-detail">
                         {skill.maxed ? "As good as it gets" : `${skill.intoLevel} of ${skill.levelSpan} to the next`}
                       </span>
+                      <span className="sa-journal-waiting-detail">{skill.blurb}</span>
                       <span className="sa-journal-meter" aria-hidden="true">
                         <span style={{ width: `${skill.fraction * 100}%` }} />
                       </span>

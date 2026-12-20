@@ -11,6 +11,7 @@
  * app/api/stackacres/actions/route.ts is the wire authority.
  */
 
+import type { GymStationId } from "./fitness";
 import type { InstitutionId } from "./institutions";
 import type { AxePayment } from "./axe";
 import {
@@ -196,6 +197,8 @@ export type Action =
   | { action: "buy-acre"; acreId: string }
   // The next Town Revival stage of one institution (./revival.ts): Gold and materials, priced by the server.
   | { action: "repair-institution"; institution: InstitutionId }
+  // One session at one of the Community Gym's stations (./fitness.ts): energy in, Fitness XP out.
+  | { action: "work-out"; station: GymStationId }
   // The city grocery (./grocery.ts): taking it over, its staff, its till, and arranging its floor.
   | { action: "grocery-take-over" }
   // Buying the Market from its owner, outright or on a loan with something down (./market-deal.ts).
@@ -298,6 +301,8 @@ export function intentOf(body: Action): string {
   // "buy-seed" intent.
   if ("crop" in body) return `${body.action}:${body.crop}`;
   if (body.action === "repair-institution") return `${body.action}:${body.institution}`;
+  // A session at one station must never dedupe against a session at another.
+  if (body.action === "work-out") return `${body.action}:${body.station}`;
   // One building at a time is moved or picked up; two different ones are two intents.
   if (body.action === "place-building" || body.action === "pick-up-building") return `building:${body.id}`;
   // One dog at a time is moved; two different dogs are two intents.

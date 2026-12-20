@@ -14,6 +14,7 @@ import { MAX_INSTANT_BATCHES, MAX_RUN_BATCHES, RECIPE_IDS } from "@/lib/stackacr
 import { FOOD_ITEMS } from "@/lib/stackacres/energy";
 import { LOUNGE_SNACK_ITEMS } from "@/lib/stackacres/lounge";
 import { HIDDEN_ZONE_IDS, SECRET_ITEM_IDS } from "@/lib/stackacres/secrets";
+import { GYM_STATION_IDS } from "@/lib/stackacres/fitness";
 import { WOOD_NODE_IDS } from "@/lib/stackacres/tree-nodes";
 import { STONE_NODE_IDS } from "@/lib/stackacres/stone-nodes";
 import { FORAGE_NODE_IDS } from "@/lib/stackacres/forage";
@@ -104,6 +105,7 @@ import {
   buyEmpireBuilding,
   buyStackAcresAcre,
   repairStackAcresInstitution,
+  workOutAtGym,
   placeOwnedEmpireBuilding,
   pickUpOwnedEmpireBuilding,
   takeOverStackAcresGrocery,
@@ -488,6 +490,7 @@ const bodySchema = z.discriminatedUnion("action", [
   // priced on the server from how many acres the farm already owns.
   z.object({ action: z.literal("buy-acre"), acreId: z.string().min(1).max(8) }),
   z.object({ action: z.literal("repair-institution"), institution: z.enum(INSTITUTION_IDS) }),
+  z.object({ action: z.literal("work-out"), station: z.enum(GYM_STATION_IDS) }),
   // The city grocery (lib/stackacres/grocery.ts). Taking it over is free and development-only; hiring and
   // buying fixtures SPEND Gold, priced on the server; emptying the till CREDITS takings less wages; firing,
   // moving and storing move nothing.
@@ -755,6 +758,8 @@ function run(token: string, action: StackAcresAction, now: Date) {
       return buyStackAcresAcre(token, { acreId: action.acreId }, now);
     case "repair-institution":
       return repairStackAcresInstitution(token, action.institution, now);
+    case "work-out":
+      return workOutAtGym(token, action.station, now);
     case "pick-up-building":
       return pickUpOwnedEmpireBuilding(token, { id: action.id }, now);
     case "grocery-take-over":

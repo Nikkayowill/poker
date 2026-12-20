@@ -1,4 +1,4 @@
-import { below, has, stage, type Persona } from "../types";
+import { all, below, fitness, has, not, stage, type Persona } from "../types";
 
 /** Kito (stored as `kiko`): trainer. Warm Nigerian cadence, calm authority, "one rep, one day at a time." */
 export const KIKO: Persona = {
@@ -16,6 +16,14 @@ export const KIKO: Persona = {
     "Do not compare. Only be better than yesterday.",
     "Venison stew after a long run. Ah. Perfect.",
     "Carrying water is training. You are already an athlete.",
+    // Training at the gym: what to do next, by how far the gym is fixed and how fit the farmer is.
+    { say: "The bag is ready inside. Hit it, rest, hit it again. Each round costs a little energy and gives you strength.", when: all(stage("gym", 1), not(fitness(3))) },
+    { say: "The bag cannot teach you more. The treadmill can, once the gym has its next repair. Wood and stone, my friend.", when: all(below("gym", 2), fitness(3)) },
+    { say: "The treadmill is running! Legs and lungs. Go there now, the bag is behind you.", when: all(stage("gym", 2), fitness(3), not(fitness(6))) },
+    { say: "You have outgrown the treadmill. Fix the gym once more and we get the weights.", when: all(below("gym", 3), fitness(6)) },
+    { say: "Weights now. The bench in the corner. Slow and steady, no rush.", when: all(stage("gym", 3), fitness(6), not(fitness(10))) },
+    { say: "Have you noticed? The axe does not tire you like before. Training pays you back every day.", when: fitness(1) },
+    { say: "I have nothing left to teach you. You are as strong as a person can be. Now go and show the farm.", when: fitness(10) },
   ],
   needs: [
     { say: "Spinach! Broccoli! Bell pepper! Now we are talking, those make a strong body.", when: has("spinach", "broccoli", "bell_pepper") },

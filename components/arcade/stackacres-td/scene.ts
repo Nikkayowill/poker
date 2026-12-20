@@ -1,4 +1,5 @@
 import Phaser from "phaser";
+import { isNpcId, type NpcId } from "@/lib/stackacres/friendship";
 import { CHARACTER_ORIGIN_Y } from "@/lib/stackacres-td/character-frame";
 import { FOOTPRINT_REACH, advance, approachFootprint, approachSpot, distanceToFootprint, findPath, footClear, footprintOf, steer, tileKey, type Footprint, type Grid, type Point } from "@/lib/stackacres-td/movement";
 import {
@@ -559,6 +560,7 @@ export interface TopdownCallbacks {
   onMarketOwnerTap: () => void;
   onTownTalk: (talk: TownTalk) => void;
   onTownChoices: (open: TownTalkChoices | null) => void;
+  onGiftTo: (npc: NpcId) => void;
   /** A finger landed on the supply bus at either the Homestead loading road or Town Square. */
   onSupplyBusTap: (area: "homestead" | "city") => void;
   onSignpostTap: () => void;
@@ -5537,6 +5539,10 @@ export class TopdownScene extends Phaser.Scene {
     this.choices.open(name, anchor, [
       { label: "Chat", onPick: ask("chat") },
       { label: "What's new?", onPick: ask("news") },
+      // Everyone on the personality board takes gifts (lib/stackacres/friendship.ts).
+      ...(isNpcId(name)
+        ? [{ label: "Give a gift", onPick: () => { this.choices.close(); this.callbacks.onGiftTo(name); } }]
+        : []),
     ]);
   }
 

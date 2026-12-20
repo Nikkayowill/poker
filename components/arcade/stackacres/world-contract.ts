@@ -1,4 +1,5 @@
 import type { FencePiece } from "@/lib/stackacres/fences";
+import type { NpcId } from "@/lib/stackacres/friendship";
 import type { PathPiece } from "@/lib/stackacres/cobblestone";
 import type { Sprinkler, SprinklerKind } from "@/lib/stackacres/sprinklers";
 import type { GuardDog } from "@/lib/stackacres/guard-dog";
@@ -174,7 +175,7 @@ export type TravelerUnlocks = Readonly<Record<TravelerId, boolean>>;
 export type FarmerAction = "water" | "harvest" | "hoe" | "plant" | "fence";
 
 /** Who an emote bubble pops up over: the farmer, or a person on the map by their rig name. */
-export type EmoteTarget = "farmer" | "ray" | TravelerId;
+export type EmoteTarget = "farmer" | "ray" | TravelerId | NpcId;
 /** Stardew's emote set is the reference; each is a small icon bubble in the common atlas. */
 export type EmoteKind = "heart" | "exclaim" | "question" | "note" | "sleep" | "sweat" | "sparkle";
 
@@ -473,6 +474,8 @@ export interface StackAcresWorldProps {
   onTownTalk: (talk: TownTalk) => void;
   /** The farmer stopped someone and can chat with them, or null once that is over. */
   onTownChoices: (open: TownTalkChoices | null) => void;
+  /** "Give a gift" was picked on someone's card: open the gift picker for them. */
+  onGiftTo: (npc: NpcId) => void;
   /** A finger landed on the supply bus at either the Homestead loading road or Town Square. */
   onSupplyBusTap: (area: "homestead" | "city") => void;
   /** A finger landed on the signpost, the Town Board's entryway now that

@@ -48,7 +48,7 @@ export interface TravelerDef {
 
 export const TRAVELER_CATALOGUE: Readonly<Record<TravelerId, TravelerDef>> = {
   ivy: {
-    name: "Botanist Ivy",
+    name: "Beara",
     title: "The Nursery Programmer",
     origin: "A greenhouse simulation where every seed was a tidy square and every cross was a lookup table.",
     unlock: levelUnlock(4),

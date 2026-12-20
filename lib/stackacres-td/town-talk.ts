@@ -6,6 +6,7 @@
  * Pierre and Ivy keep their written lines in npc-talk.ts.
  */
 
+import { displayName } from "@/lib/stackacres/display-names";
 import type { Chat, Line } from "./npc-talk";
 
 export type Period = "dawn" | "morning" | "midday" | "afternoon" | "evening" | "night";
@@ -419,7 +420,8 @@ function keepsCapital(text: string): boolean {
   return first === "I" || Object.hasOwn(PERSONAS, first.toLowerCase());
 }
 
-const cap = (name: string) => name.charAt(0).toUpperCase() + name.slice(1);
+/** A person's name as the player reads it (./display-names.ts). */
+const cap = (name: string) => displayName(name);
 
 /** How a person's words come out, given who they are: a French cook and an old farmhand keep their own accent. */
 function accented(text: string, accent: Persona["accent"]): string {

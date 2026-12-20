@@ -302,7 +302,7 @@ import {
 import {
   FRIENDSHIP_LADDER,
   FRIENDSHIP_NPCS,
-  FRIENDSHIP_RUNG_THRESHOLDS,
+  rungThresholdsFor,
   GREET_POINTS,
   friendshipView,
   giftPoints,
@@ -8265,7 +8265,7 @@ export async function giveStackAcresGift(
   const profile = await ensureProfile(token);
   const today = stackacresExchangeDay(now);
 
-  const result = await giveStackAcresGift_store(profile.id, npc, item, giftPoints(npc, item), today, FRIENDSHIP_RUNG_THRESHOLDS);
+  const result = await giveStackAcresGift_store(profile.id, npc, item, giftPoints(npc, item), today, rungThresholdsFor(npc));
   const grantedKeepsake = result.grantedRung === null ? null : FRIENDSHIP_LADDER[npc][result.grantedRung].keepsake;
   return {
     ...(await view(profile, now)),
@@ -8287,7 +8287,7 @@ export async function greetStackAcresNpc(token: string, npcInput: string, now = 
   const profile = await ensureProfile(token);
   const today = stackacresExchangeDay(now);
 
-  const result = await greetStackAcresNpc_store(profile.id, npc, GREET_POINTS, today, FRIENDSHIP_RUNG_THRESHOLDS);
+  const result = await greetStackAcresNpc_store(profile.id, npc, GREET_POINTS, today, rungThresholdsFor(npc));
   const grantedKeepsake = result.grantedRung === null ? null : FRIENDSHIP_LADDER[npc][result.grantedRung].keepsake;
   return {
     ...(await view(profile, now)),

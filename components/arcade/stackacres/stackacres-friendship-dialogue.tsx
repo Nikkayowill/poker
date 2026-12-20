@@ -1,5 +1,6 @@
 "use client";
 
+import { isSpeaker } from "@/lib/stackacres/speech";
 import { useEffect, useRef } from "react";
 import {
   KEEPSAKE_CATALOGUE,
@@ -58,6 +59,7 @@ export interface StackAcresFriendshipDialogueProps {
 }
 
 function friendshipProgressLine(friendship: StackAcresFriendshipView, npcLabel: string): string {
+  if (!friendship.hasLadder) return `${friendship.points} friendship ${friendship.points === 1 ? "point" : "points"} with ${npcLabel}.`;
   if (!friendship.nextRungTitle) return `Every keepsake ${npcLabel} keeps is now yours.`;
   const remaining = Math.max(0, friendship.nextRungPoints! - friendship.points);
   return remaining <= 0
@@ -103,7 +105,7 @@ export function StackAcresFriendshipDialogue({
       </button>
       {result.phase === "greeting" ? (
         <>
-          <StackAcresSpeech bare who={npc} name={npcLabel} line={result.line} />
+          {result.line ? <StackAcresSpeech bare who={isSpeaker(npc) ? npc : undefined} name={npcLabel} line={result.line} /> : null}
           <div className="sa-gift-dialogue-actions">
             {/* Never pre-disabled by `greetedToday`, same posture every gift-item
                 button already takes toward `giftedToday`: a repeat tap is a real,
@@ -116,7 +118,7 @@ export function StackAcresFriendshipDialogue({
           </div>
           {heldItems.length === 0 ? (
             <p className="sa-gift-dialogue-prompt">
-              Nothing on hand to give {npcLabel} right now -- the Feed Grinder, the Cream Separator or the Loom might fix that.
+              Nothing on hand to give {npcLabel} right now.
             </p>
           ) : (
             <>
@@ -171,7 +173,7 @@ export function StackAcresFriendshipDialogue({
         <>
           <StackAcresSpeech
             bare
-            who={npc}
+            who={isSpeaker(npc) ? npc : undefined}
             name={npcLabel}
             line={
               result.outcome === "already-gifted-today"

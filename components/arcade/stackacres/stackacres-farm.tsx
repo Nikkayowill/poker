@@ -3394,6 +3394,11 @@ export function StackAcresFarm() {
     );
   }, []);
   const onWorldTownChoices = useCallback((open: TownTalkChoices | null) => setTownChoices(open), []);
+  /** "Give a gift" on someone's card: the same picker Beara's tap opens, with no opening line of its own. */
+  const onWorldGiftTo = useCallback((npc: NpcId) => {
+    setTownChoices(null);
+    setGiftDialogue({ npc, phase: "greeting", line: "" });
+  }, []);
 
   // Cards that close themselves go once they have been read: Ray's word, and the townsfolk's, though not the line
   // of someone the farmer is still talking with.
@@ -3419,6 +3424,7 @@ export function StackAcresFarm() {
           name: "Ray",
           line: rayLine.text,
           gesture: rayMoodGesture(rayLine.mood, rayLine.nonce),
+          choices: [{ label: "Give a gift", pick: () => { setRayLine(null); onWorldGiftTo("ray"); } }],
           onClose: () => setRayLine(null),
         },
       });
@@ -3440,7 +3446,7 @@ export function StackAcresFarm() {
       cards.push({ at: Number.MAX_SAFE_INTEGER, card: card(townChoices.name, "") });
     }
     return cards.sort((a, b) => a.at - b.at).map((c) => c.card);
-  }, [rayLine, townTalk, townChoices]);
+  }, [rayLine, townTalk, townChoices, onWorldGiftTo]);
 
   /** A finger landed on the truck: load at the Homestead, or inspect its unloading in Town Square. */
   const onWorldSupplyBusTap = useCallback((area: "homestead" | "city") => {
@@ -4828,6 +4834,7 @@ export function StackAcresFarm() {
               onMarketOwnerTap={onWorldMarketOwnerTap}
               onTownTalk={onWorldTownTalk}
               onTownChoices={onWorldTownChoices}
+              onGiftTo={onWorldGiftTo}
               onSupplyBusTap={onWorldSupplyBusTap}
               marketForSale={grocery !== null && !grocery.owned}
               shelvesBare={supplyBus?.bareShelves ?? false}

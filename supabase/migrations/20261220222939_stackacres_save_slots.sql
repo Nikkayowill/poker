@@ -30,6 +30,7 @@ language plpgsql
 security definer
 set search_path = public
 as $$
+#variable_conflict use_column
 begin
   insert into public.stackacres_save_slots (owner_profile_id, slot_number, farm_profile_id)
   select p_owner_profile_id, s.slot_number::smallint,

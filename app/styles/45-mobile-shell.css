@@ -280,6 +280,14 @@
     scrollbar-width: none;
   }
   .mshell-rail::-webkit-scrollbar { display: none; }
+
+  /* The Ante Up pane: every game, wrapped into a grid instead of a rail. */
+  .mshell-game-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .mshell-game-grid .mshell-game-card { width: auto; }
   .mshell-rail > * { flex: none; scroll-snap-align: start; }
 
   .mshell-section-link {

@@ -78,7 +78,7 @@ export type ArcadeGameId =
  *
 
  * `puzzle` currently has no members, but stays as a type value (and
- * `splitArcadeFloor`/`arcade-floor.tsx` keep their "Free today" branch,
+ * `splitArcadeFloor` keeps their "Free today" branch,
  * which the empty-bucket guard already hides at zero code cost) in case a
  * genuinely free-only puzzle is added later.
  *
@@ -559,7 +559,10 @@ const PLAY_RAIL_COUNT = 10;
  * duel is left out of `cards` so one game is never on screen twice. Rows with
  * no href are dropped: a card that cannot open anything is a dead tap.
  */
-export function playRailGames(games: readonly ArcadeGame[] = ARCADE_GAMES): {
+export function playRailGames(
+  games: readonly ArcadeGame[] = ARCADE_GAMES,
+  limit: number = PLAY_RAIL_COUNT,
+): {
   featuredDuel: ArcadeGame | null;
   cards: ArcadeGame[];
   total: number;
@@ -574,9 +577,9 @@ export function playRailGames(games: readonly ArcadeGame[] = ARCADE_GAMES): {
   const cards: ArcadeGame[] = [];
   let s = 0;
   let d = 0;
-  while (cards.length < PLAY_RAIL_COUNT && (s < solo.length || d < restDuels.length)) {
-    for (let i = 0; i < 2 && s < solo.length && cards.length < PLAY_RAIL_COUNT; i += 1) cards.push(solo[s++]);
-    if (d < restDuels.length && cards.length < PLAY_RAIL_COUNT) cards.push(restDuels[d++]);
+  while (cards.length < limit && (s < solo.length || d < restDuels.length)) {
+    for (let i = 0; i < 2 && s < solo.length && cards.length < limit; i += 1) cards.push(solo[s++]);
+    if (d < restDuels.length && cards.length < limit) cards.push(restDuels[d++]);
   }
 
   return { featuredDuel, cards, total: solo.length + duelPool.length };

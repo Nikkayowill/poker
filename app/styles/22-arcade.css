@@ -22,7 +22,7 @@
   align-items: stretch;
   justify-content: flex-start;
   gap: 8px;
-  /* The panel is not clickable -- the See all link inside it is. */
+  /* The panel is not clickable -- the game links inside it are. */
   cursor: default;
   /* The art scrim in .hub-tile fades top-left to bottom-right for a corner
      ornament. This panel fills its whole box with text, so it takes an even
@@ -44,19 +44,34 @@
 }
 .arcade-head-copy small { color: #93a1bb; font-size: 11.5px; line-height: 1.4; }
 
-/* One line of titles, clipped rather than wrapped: this is a taste of what is
-   behind the door, and a three-line paragraph of game names in a hub tile is
-   the list this panel just stopped being. */
-.arcade-preview {
-  overflow: hidden;
+/* Every game as a link chip. Wraps, and scrolls inside the tile if the
+   catalogue outgrows it. */
+.arcade-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-height: 132px;
   margin: 0;
-  color: #6f7b92;
-  font-size: 11px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
 }
+.arcade-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 10px;
+  color: #e9dcfb;
+  font-size: 12px;
+  text-decoration: none;
+  border-radius: var(--radius-control);
+  box-shadow: var(--accent-edge);
+}
+a.arcade-link:hover { color: #fff; box-shadow: var(--accent-edge), var(--accent-glow); }
+a.arcade-link:focus-visible { outline: 0; box-shadow: var(--brand-focus); }
+.arcade-link-locked { color: #6f7b92; box-shadow: none; border: 1px solid rgba(255,255,255,.08); }
 
-/* Pushed to the bottom of the tile by the auto margin, so the panel's control
+/* Pushed to the bottom of the tile by the auto margin, so the balance row
    lines up with the other tiles' labels regardless of how tall the grid row
    ends up. */
 .arcade-see-all {
@@ -90,7 +105,7 @@
 }
 
 /* ===========================================================================
-   The floor -- /games. See components/arcade/arcade-floor.tsx.
+   Shared game-screen styles (.floor-*), still used by the game shells.
    =========================================================================== */
 
 .floor-shell {
@@ -209,8 +224,7 @@
    gradient fill, yellow-lit edge and filled CTA below were the concept the
    Neon Marquee design canvas argued for the lobby/floor specifically -- since
    promoted to the chamfered "card" recipe every duel/puzzle panel and phone
-   tile now shares too (55-ante-up-neon.css). .floor-row below stays on the
-   restrained hairline treatment; it is a list row, not a card. */
+   tile now shares too (55-ante-up-neon.css). */
 /* The chamfered clip-path corner is the same "upgraded" finish every Ante Up
    card/button wears (55-ante-up-neon.css) -- this used to be a plain rounded
    rect everywhere except the Beat the board row (a `variant="ante"` prop on
@@ -270,18 +284,9 @@
 /* ---- Game preview: a tiny hand-drawn board/mechanic icon, not a
    screenshot -- see components/arcade/game-preview.tsx's own header for
    why. Shared by every card shape below: a .floor-card stacks it above the
-   name, a .floor-row sits it beside the name at a fraction of the size, so
-   the two contexts size it differently rather than the icon itself
-   changing shape. */
+   name. */
 .game-preview { display: flex; flex: 0 0 auto; align-items: center; justify-content: center; }
 .floor-card .game-preview { height: 34px; margin-bottom: 6px; }
-.floor-row .game-preview {
-  width: 34px;
-  height: 34px;
-  border-radius: var(--radius-sm);
-  background: var(--brand-surface-2);
-  overflow: hidden;
-}
 
 .pv-grid { display: grid; grid-template-columns: repeat(var(--pv-cols), 7px); grid-auto-rows: 7px; gap: 1.5px; }
 .pv-cell {
@@ -353,49 +358,6 @@
 .pv-peg.pv-tone-gold { box-shadow: 0 0 4px var(--neon-yellow); }
 .pv-peg.pv-tone-purple-bright { box-shadow: 0 0 4px var(--neon-purple-bright); }
 
-.floor-staked-list { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
-
-.floor-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 13px 14px;
-  border-radius: var(--radius-card);
-  transition: background var(--duration-base) ease;
-}
-/* A zebra wash rather than row rules: a fill, not a line. Nine hairlines down
-   a list is nine boxes' worth of edge, which is what the borderless pass
-   removed everywhere else in the chrome. */
-.floor-row:nth-child(odd) { background: rgba(182, 166, 219,.035); }
-.floor-row:hover { background: var(--brand-surface); }
-.floor-row-blocked { opacity: .6; }
-
-/* min-width:0 so a long name ellipsizes instead of shoving the stake and the
-   button off the edge -- a flex item's default min-width is auto. */
-.floor-row-identity { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; }
-.floor-row-identity strong {
-  overflow: hidden;
-  color: #eef2f8;
-  font: 500 15px Georgia, serif;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.floor-row-identity small {
-  overflow: hidden;
-  color: #7f8ba4;
-  font-size: 11px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.floor-row-stake {
-  flex: 0 0 auto;
-  color: var(--brand-gold-light);
-  font-size: 13px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-
 /* Both a <button> (blocked) and a next/link <a> (playable) wear this, so it
    states the box explicitly rather than relying on button defaults. */
 .floor-play {
@@ -430,7 +392,6 @@
 }
 
 @media (max-width: 560px) {
-  .floor-row { padding: 12px; }
   .floor-card { padding: 13px 13px 12px; }
   .floor-card strong { font-size: 15.5px; }
   .floor-card small { font-size: 11px; }
@@ -443,7 +404,6 @@
   .arcade-see-all,
   .floor-back,
   .floor-card,
-  .floor-row,
   .floor-play { transition: none; }
 }
 

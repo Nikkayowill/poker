@@ -11,8 +11,8 @@ import { expect, test, type Page } from "./fixtures";
  *     that never fires is indistinguishable from one that does until the
  *     viewport actually changes size, which is the same trap
  *     `racetrack-landscape.spec.ts` was written for.
- *   - The panes are the real `/games` and `/leaderboard` components with
- *     `embedded` set. If either grows a hard dependency on being a route, it
+ *   - The Leaderboard pane is the real `/leaderboard` component with
+ *     `embedded` set. If it grows a hard dependency on being a route, it
  *     breaks here and nowhere else.
  *   - The tab bar has to stay on screen while a pane scrolls under it. That is
  *     a flex/overflow arrangement, so nothing but a rendered page can check it.
@@ -55,10 +55,8 @@ test.describe("phone lobby", () => {
     await expect(nav.getByRole("button", { name: "Ante Up", exact: true }))
       .toHaveAttribute("aria-current", "page");
 
-    // The arcade floor's own heading, proving the route component rendered
-    // inline rather than a second copy of the catalogue.
-    await expect(pane(page, "Ante Up").getByRole("heading", { name: "Wager against the House or challenge a friend." }))
-      .toBeVisible();
+    // The pane lists the games as cards that link to each game's page.
+    await expect(pane(page, "Ante Up").locator(".mshell-game-card").first()).toBeVisible();
 
     await nav.getByRole("button", { name: "Leaderboard", exact: true }).click();
     await expect(pane(page, "Leaderboard").getByRole("heading", { name: "The leaderboard." }))
@@ -143,7 +141,7 @@ test.describe("phone lobby", () => {
       .toHaveAttribute("aria-current", "page");
   });
 
-  test("the Play tab shows the Ante Up rail, and All games opens the full floor", async ({ page }) => {
+  test("the Play tab shows the Ante Up rail, and All games opens the Ante Up tab", async ({ page }) => {
     await enterAsGuest(page);
     const play = pane(page, "Texas Hold'em");
 
@@ -153,8 +151,7 @@ test.describe("phone lobby", () => {
     await play.getByRole("button", { name: /^All \d+ games$/ }).click();
     await expect(tabBar(page).getByRole("button", { name: "Ante Up", exact: true }))
       .toHaveAttribute("aria-current", "page");
-    await expect(pane(page, "Ante Up").getByRole("heading", { name: "Wager against the House or challenge a friend." }))
-      .toBeVisible();
+    await expect(pane(page, "Ante Up").locator(".mshell-game-card").first()).toBeVisible();
   });
 
   /* The rails scroll sideways, so a drag that starts on one must not also turn

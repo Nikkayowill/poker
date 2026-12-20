@@ -1,4 +1,6 @@
 import Phaser from "phaser";
+import { INSTITUTION_IDS } from "@/lib/stackacres/institutions";
+import { FRESH_REVIVAL, type RevivalStages } from "@/lib/stackacres/revival";
 import { preparePaths, type Grid, type Point } from "@/lib/stackacres-td/movement";
 import { inView, type CityView } from "./city-view";
 import type { Fisher } from "./angler-rig";
@@ -227,6 +229,16 @@ export class NpcWalkers {
 
   private rainyDays = new Set<number>();
 
+  /** How far each Town Revival institution has come (lib/stackacres/revival.ts): routines with a `revived` day
+   *  keep it once theirs is far enough along. */
+  setRevival(stages: RevivalStages): void {
+    if (INSTITUTION_IDS.every((id) => stages[id] === this.revival[id])) return;
+    this.revival = stages;
+    this.stale = true;
+  }
+
+  private revival: RevivalStages = FRESH_REVIVAL;
+
   /** How long a game hour lasts in real ms. */
   setHourLength(ms: number): void {
     if (ms === this.msPerHour) return;
@@ -310,7 +322,7 @@ export class NpcWalkers {
     for (const [area, grid] of this.grids) if (areas[area]) areas[area] = { ...areas[area], grid };
     if (this.live?.area === "city") areas.city = { ...areas.city, route: this.cityPaths };
     // A pinned clock keeps the routine to the letter, rain or not (see setPinnedClock).
-    const plan = planDay(this.schedule.routines[name], this.schedule.stations, areas, this.msPerHour, this.varied ? daySeed(name, day) : undefined, this.varied ? day : undefined, this.varied && this.rainyDays.has(day));
+    const plan = planDay(this.schedule.routines[name], this.schedule.stations, areas, this.msPerHour, this.varied ? daySeed(name, day) : undefined, this.varied ? day : undefined, this.varied && this.rainyDays.has(day), this.varied ? this.revival : undefined);
     this.plans.delete(key);
     this.plans.set(key, { plan, ground: this.ground });
     this.planned += performance.now() - began;

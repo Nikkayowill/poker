@@ -1,7 +1,7 @@
 import Phaser from "phaser";
 import { isNpcId, type NpcId } from "@/lib/stackacres/friendship";
-import type { InstitutionId } from "@/lib/stackacres/institutions";
-import { INSTITUTION_OF_TAG } from "@/lib/stackacres/revival";
+import { INSTITUTION_IDS, type InstitutionId } from "@/lib/stackacres/institutions";
+import { FRESH_REVIVAL, INSTITUTION_OF_TAG, revivalGateShows, type RevivalGate, type RevivalStages } from "@/lib/stackacres/revival";
 import { CHARACTER_ORIGIN_Y } from "@/lib/stackacres-td/character-frame";
 import { FOOTPRINT_REACH, advance, approachFootprint, approachSpot, distanceToFootprint, findPath, footClear, footprintOf, steer, tileKey, type Footprint, type Grid, type Point } from "@/lib/stackacres-td/movement";
 import {
@@ -521,6 +521,8 @@ interface PropSpec {
   atlas?: string;
   /** Lies on the floor under everything (a rug). */
   flat?: boolean;
+  /** A Town Revival prop, shown only while its institution's stage is in this band (lib/stackacres/revival.ts). */
+  revival?: RevivalGate;
 }
 
 interface AreaSpec {
@@ -1041,6 +1043,7 @@ export class TopdownScene extends Phaser.Scene {
     this.walkers.shelvesBare = this.shelvesBare;
     this.walkers.setGreenhouse(this.greenhouse);
     this.walkers.setRainyDays(this.rainyDays);
+    this.walkers.setRevival(this.revival);
     this.speech = new SpeechBubbles(this.host, (p) => this.mapToCss(p));
     this.choices = new TownChoices((open) => this.callbacks.onTownChoices(open));
     this.landmarks = new LandmarkLabel(this.host, (p) => this.mapToCss(p), () => this.reducedMotion);
@@ -1175,6 +1178,16 @@ export class TopdownScene extends Phaser.Scene {
       }
     }
   }
+
+  /** How far the town's institutions have been restored: the City's revival props and the townsfolk's days follow it. */
+  setRevival(stages: RevivalStages): void {
+    if (INSTITUTION_IDS.every((id) => stages[id] === this.revival[id])) return;
+    this.revival = stages;
+    this.walkers?.setRevival(stages);
+    if (this.booted && this.areaName === "city") this.applyGates();
+  }
+
+  private revival: RevivalStages = FRESH_REVIVAL;
 
   /** The farm days the server says are rainy: Ray, Pierre, Ivy and the market crowd keep their rain days. */
   setRainyDays(days: readonly number[]): void {
@@ -1972,7 +1985,8 @@ export class TopdownScene extends Phaser.Scene {
       // Something that came down mid-swing stands until the blade lands on it.
       const held = spec.tag !== undefined && this.holding.has(spec.tag);
       const covered = spec.tag?.startsWith("tree:far-") && spec.blocks.some(([x,y]) => cultivated.has(tileKey(x,y)));
-      const visible = !covered && (held ? !stump : stump ? isSpent : !(isSpent || down));
+      const staged = spec.revival ? revivalGateShows(spec.revival, this.revival) : true;
+      const visible = staged && !covered && (held ? !stump : stump ? isSpent : !(isSpent || down));
       image.setVisible(visible);
       const shelfDisplay = this.areaName === "grocery" && /shelf|produce|table/i.test(spec.tag ?? "");
       if (shelfDisplay) {

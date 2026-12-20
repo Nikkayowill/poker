@@ -4885,6 +4885,7 @@ export function StackAcresFarm() {
               millRunning={millMachine?.status === "working" && millMachine.readyAt !== null}
               rainy={rainy}
               rainyDays={rainyDays}
+              revival={revival}
               onSignpostTap={onWorldSignpostTap}
               rayLetter={firstDays.letterOnStep}
               onRayLetterTap={() => { panelSound(); firstDays.openLetter(); }}

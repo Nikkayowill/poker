@@ -1,5 +1,6 @@
 "use client";
 
+import { FRESH_REVIVAL } from "@/lib/stackacres/revival";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import clsx from "clsx";
@@ -265,6 +266,7 @@ export function StackAcresVisit({ profileId }: { profileId: string }) {
               millRunning={false}
               rainy={false}
               rainyDays={NO_RAIN}
+              revival={FRESH_REVIVAL}
               handHired={false}
               greenhouse={null}
               greenhouseGhost={null}

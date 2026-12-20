@@ -156,6 +156,19 @@ export function revivalFromRows(rows: readonly { readonly institution: string; r
   return stages;
 }
 
+/** A City prop that belongs to one stage band of an institution (art/stackacres-td/limezu/revival_props.py): shown
+ *  while the stage is at least `from` and below `until`. */
+export interface RevivalGate {
+  readonly institution: InstitutionId;
+  readonly from: number;
+  readonly until?: number;
+}
+
+export function revivalGateShows(gate: RevivalGate, stages: RevivalStages): boolean {
+  const stage = stages[gate.institution] ?? 0;
+  return stage >= gate.from && (gate.until === undefined || stage < gate.until);
+}
+
 /** The building on the City map that stands for each institution, by its prop tag. */
 export const INSTITUTION_OF_TAG: Readonly<Record<string, InstitutionId>> = {
   chapel: "shelter",

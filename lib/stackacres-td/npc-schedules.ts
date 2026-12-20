@@ -24,6 +24,8 @@ const FOUNDING_STATIONS: Record<string, Station> = {
   // ../story/travelers.ts's own header). He still turns in for the night by the same road, at the
   // gate that leads to the Far Field now.
   "ray-home": { area: "homestead", spots: [spot(976, 536, "down", "idle", 60_000)] },
+  // Sunday mornings he sings in the church choir (Kayo's personality board, 2026-12-19): the City chapel's pews.
+  "ray-church": { area: "city", spots: [spot(84, 746, "up", "idle", 60_000)] },
   "ray-well": {
     area: "homestead",
     spots: [spot(246, 414, "up", "water", 7000), spot(272, 414, "left", "idle", 3000)],
@@ -208,6 +210,16 @@ const FOUNDING_ROUTINES: Record<string, Routine> = {
     // Day 6 of the week the barn stays shut: he lies in, still feeds the hens, and spends the rest of
     // the day on the porch and at the berries.
     weekly: {
+      // Church day (day 0): choir in the morning, back for the hens, then his usual afternoon.
+      0: [
+        { hour: 6, station: "ray-well" },
+        { hour: 7, station: "ray-church" },
+        { hour: 12.5, station: "ray-hens" },
+        { hour: 14, station: "ray-counter" },
+        { hour: 16, station: "ray-berries" },
+        { hour: 18, station: "ray-porch" },
+        { hour: 20.5, station: "ray-home" },
+      ],
       6: [
         { hour: 7.5, station: "ray-porch" },
         { hour: 10, station: "ray-hens" },

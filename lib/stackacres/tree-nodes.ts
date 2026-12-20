@@ -24,6 +24,25 @@ export const WOOD_NODE_IDS: readonly string[] = [...TREE_ID_BY_KEY.values(), ...
 
 export type WoodNodeId = string;
 
+/** How big a tree's trunk reads on the map, from its sprite height. Thicker
+ *  trees pay more Wood per swing (./wood.ts). */
+export type TreeThickness = "thin" | "medium" | "thick";
+
+export function thicknessForHeight(h: number): TreeThickness {
+  if (h < 72) return "thin";
+  if (h < 90) return "medium";
+  return "thick";
+}
+
+const THICKNESS_BY_ID = new Map<string, TreeThickness>(
+  treeProps.map((prop): [string, TreeThickness] => [idForProp(prop), thicknessForHeight(prop.h)]),
+);
+
+/** The Homestead's trees are sized by their sprite. Far Field timber has no sprite size, so it counts as medium. */
+export function treeThickness(id: string): TreeThickness {
+  return THICKNESS_BY_ID.get(id) ?? "medium";
+}
+
 /** Gets the persisted node id for a map prop, or null for non-tree scenery. */
 export function treeNodeIdForProp(prop: Pick<TreeProp, "x" | "y" | "frame">): string | null {
   return TREE_ID_BY_KEY.get(propKey(prop)) ?? null;

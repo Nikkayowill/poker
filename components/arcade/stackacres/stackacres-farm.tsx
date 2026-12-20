@@ -2569,6 +2569,17 @@ export function StackAcresFarm() {
           world.current?.floatAt(anchor, `+${data.workedOut.xp} Fitness · ${def.energy} energy`, "gain");
           if (data.workedOut.leveledUp) setLastCollect({ text: `Fitness is now level ${data.workedOut.level}. Hard work wears you out less.`, nonce: Date.now() });
         }
+        // A swing at a tree or boulder floats what it paid and how much health the thing has left.
+        if (body.action === "chop-tree" && data.woodChopped && anchor) {
+          const left = data.woodNodes?.find((node) => node.nodeId === data.woodChopped?.nodeId)?.hitsRemaining ?? 0;
+          const tail = data.woodChopped.felled ? "Timber!" : `${left} ${left === 1 ? "swing" : "swings"} left`;
+          world.current?.floatAt(anchor, `+${data.woodChopped.quantity} Wood · ${tail}`, "gain");
+        }
+        if (body.action === "mine-stone" && data.stoneMined?.landed && anchor) {
+          const left = data.stoneNodes?.find((node) => body.action === "mine-stone" && node.nodeId === body.nodeId)?.hitsRemaining ?? 0;
+          const tail = data.stoneMined.broke ? "Broke!" : `${left} ${left === 1 ? "swing" : "swings"} left`;
+          world.current?.floatAt(anchor, `+${data.stoneMined.amount} Stone · ${tail}`, "gain");
+        }
         // The dialogue moves from "greeting" to "result" here, on the one
         // response a gift ever gives -- a decline never reaches this
         // function at all.

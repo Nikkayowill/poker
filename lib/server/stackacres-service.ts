@@ -575,7 +575,7 @@ import {
 } from "@/lib/stackacres/hunting-tags";
 import type { HuntStarted, HuntView, ShotOutcome } from "@/lib/stackacres/hunt-types";
 import { readStackAcresHunt, writeStackAcresHunt, type StoredHunt } from "./stackacres-hunt-store";
-import { WOOD_NODE_IDS, isWoodNodeId, type WoodNodeId } from "@/lib/stackacres/tree-nodes";
+import { WOOD_NODE_IDS, isWoodNodeId, treeThickness, type WoodNodeId } from "@/lib/stackacres/tree-nodes";
 import {
   CLEARING_GROUNDS,
   LAND_OBSTACLES,
@@ -5844,7 +5844,7 @@ export async function chopStackAcresWoodTree(
     readStackAcresSkillXp(profile.id),
   ]);
   // The axe sets how many swings a tree takes and Forestry can save one. What it pays does not change.
-  const swing = swingAtWoodNode(current, now, skilledAxeDamage(WOOD_HITS_TO_FELL, axe, levelForXp(skills.forestry)));
+  const swing = swingAtWoodNode(current, now, skilledAxeDamage(WOOD_HITS_TO_FELL, axe, levelForXp(skills.forestry)), treeThickness(nodeId));
   // Not choppable (felled between the tap and this request) or a lost race
   // (another swing wrote first): a quiet no-op, and the energy goes back.
   const written = swing ? await writeStackAcresWoodNodeSwing(current, swing.nextState) : null;

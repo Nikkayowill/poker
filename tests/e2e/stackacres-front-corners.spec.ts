@@ -1,10 +1,13 @@
 import { expect, test, type BrowserContext, type Page } from "./fixtures";
 
+test.use({ hasTouch: true });
+
 /** The white corners sit on the square he faces only while the adaptive toolkit has something to do there. */
 
 interface TopdownHandle {
   scene: {
     placeFarmer: (area: string, at: { x: number; y: number }) => Promise<void>;
+    facing: "up" | "down" | "left" | "right";
     setSmartHighlight: (on: boolean) => void;
     frontMark: { type: string; visible: boolean; x: number; y: number } | null;
     farmerTile: () => { tx: number; ty: number };
@@ -39,6 +42,26 @@ async function openFarm(context: BrowserContext, page: Page) {
 
 const markVisible = (page: Page) =>
   page.evaluate(() => (window as unknown as Handle).__stackacres.scene.frontMark?.visible ?? false);
+
+test("the action button updates the facing tile corners on a touch screen", async ({ context, page }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await openFarm(context, page);
+  await page.evaluate(() => { (window as unknown as Handle).__stackacres.scene.facing = "up"; });
+  await page.evaluate((at) => (window as unknown as Handle).__stackacres.scene.placeFarmer("homestead", at), { x: 888, y: 568 });
+  // Do not call setSmartHighlight: the real React prop must reach the scene.
+  await expect(page.locator(".sa-use-key")).toHaveAttribute("data-smart", "Pick");
+  await expect(page.locator(".sa-use-key")).not.toHaveClass(/is-away/);
+  await expect.poll(() => markVisible(page)).toBe(true);
+
+  await page.evaluate(() => (window as unknown as Handle).__stackacres.scene.placeFarmer("homestead", { x: 456, y: 496 }));
+  await expect(page.locator(".sa-use-key")).toHaveClass(/is-away/);
+  await expect.poll(() => markVisible(page)).toBe(false);
+
+  await page.evaluate((at) => (window as unknown as Handle).__stackacres.scene.placeFarmer("homestead", at), { x: 888, y: 568 });
+  await expect(page.locator(".sa-use-key")).toHaveAttribute("data-smart", "Pick");
+  await expect(page.locator(".sa-use-key")).not.toHaveClass(/is-away/);
+  await expect.poll(() => markVisible(page)).toBe(true);
+});
 
 test("the corner markers show only while the toolkit has an action, and follow the facing square", async ({ context, page }) => {
   await openFarm(context, page);

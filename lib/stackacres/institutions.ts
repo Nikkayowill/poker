@@ -13,6 +13,10 @@ import type { MachineItemId } from "./machine-items";
 export const INSTITUTION_IDS = ["shelter", "grocery", "gym", "safety"] as const;
 export type InstitutionId = (typeof INSTITUTION_IDS)[number];
 
+export function isInstitutionId(value: string): value is InstitutionId {
+  return (INSTITUTION_IDS as readonly string[]).includes(value);
+}
+
 export const INSTITUTION_LABELS: Readonly<Record<InstitutionId, string>> = {
   shelter: "Town Shelter",
   grocery: "City Grocery",

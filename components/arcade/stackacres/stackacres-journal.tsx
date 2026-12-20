@@ -1,6 +1,7 @@
 "use client";
 
-import { INSTITUTION_LABELS, type CommunitySupply } from "@/lib/stackacres/institutions";
+import { INSTITUTION_IDS, INSTITUTION_LABELS, type CommunitySupply } from "@/lib/stackacres/institutions";
+import { REVIVAL_MAX_STAGE, type RevivalStages } from "@/lib/stackacres/revival";
 import { Check, MapPin, X } from "lucide-react";
 import { useState } from "react";
 import clsx from "clsx";
@@ -74,6 +75,20 @@ function CommunityCard({ community }: { community: CommunitySupply }) {
       <p className="sa-journal-market-count">
         {community.shelter.toLocaleString()} to the {INSTITUTION_LABELS.shelter} · {community.grocery.toLocaleString()} to the {INSTITUTION_LABELS.grocery}
       </p>
+    </section>
+  );
+}
+
+/** How far the town's four institutions have been restored. Each is repaired at its own building in the City. */
+function RevivalCard({ revival }: { revival: RevivalStages }) {
+  return (
+    <section className="sa-journal-card sa-journal-market" aria-label="Town Revival">
+      <h3>Town Revival</h3>
+      {INSTITUTION_IDS.map((id) => (
+        <p key={id} className="sa-journal-market-count">
+          {INSTITUTION_LABELS[id]}: stage {revival[id]} of {REVIVAL_MAX_STAGE}
+        </p>
+      ))}
     </section>
   );
 }
@@ -315,6 +330,7 @@ export function StackAcresJournalSheet({
             <div role="tabpanel" id="sa-journal-panel-week" aria-labelledby="sa-journal-tab-week" className="sa-journal-panel">
               {view.market && <MarketRoad market={view.market} />}
               {view.community && <CommunityCard community={view.community} />}
+              {view.revival && <RevivalCard revival={view.revival} />}
               {view.bus && <SupplyBusCard bus={view.bus} />}
               {rest.length > 0 && (
                 <section className="sa-journal-block" aria-labelledby="sa-journal-board">

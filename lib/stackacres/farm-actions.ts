@@ -11,6 +11,7 @@
  * app/api/stackacres/actions/route.ts is the wire authority.
  */
 
+import type { InstitutionId } from "./institutions";
 import type { AxePayment } from "./axe";
 import {
   isLivestock,
@@ -193,6 +194,8 @@ export type Action =
   | { action: "pick-up-building"; id: string }
   // One acre of the wild land (./acres.ts): Gold, Wood and Stone, priced by the server.
   | { action: "buy-acre"; acreId: string }
+  // The next Town Revival stage of one institution (./revival.ts): Gold and materials, priced by the server.
+  | { action: "repair-institution"; institution: InstitutionId }
   // The city grocery (./grocery.ts): taking it over, its staff, its till, and arranging its floor.
   | { action: "grocery-take-over" }
   // Buying the Market from its owner, outright or on a loan with something down (./market-deal.ts).
@@ -298,6 +301,7 @@ export function intentOf(body: Action): string {
   // which would otherwise collapse every crop's buy onto one shared
   // "buy-seed" intent.
   if ("crop" in body) return `${body.action}:${body.crop}`;
+  if (body.action === "repair-institution") return `${body.action}:${body.institution}`;
   // One building at a time is moved or picked up; two different ones are two intents.
   if (body.action === "place-building" || body.action === "pick-up-building") return `building:${body.id}`;
   // One dog at a time is moved; two different dogs are two intents.

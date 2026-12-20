@@ -520,7 +520,9 @@ import {
   type StackAcresEnergyAnchor,
 } from "@/lib/stackacres/energy";
 import { NOT_SLEEPY, STACKACRES_DAY_MS, canSleepAt, gameDayAt, gameHourAt, growDayAt, offsetAfterSleep } from "@/lib/stackacres/clock";
-import { communitySupplyFrom, type CommunitySupply } from "@/lib/stackacres/institutions";
+import { communitySupplyFrom, INSTITUTION_LABELS, isInstitutionId, type CommunitySupply } from "@/lib/stackacres/institutions";
+import { nextStage, repairBlock, repairBlockMessage, type RevivalStages } from "@/lib/stackacres/revival";
+import { advanceStackAcresRevival, readStackAcresRevival } from "./stackacres-revival-store";
 import { isRainyDay, rainyDaysAround } from "@/lib/stackacres/weather";
 import {
   cropDaysOf,
@@ -849,6 +851,8 @@ export interface StackAcresView {
   /** Units delivered to the shelter and the grocery, added up from every filled supply order
    *  (lib/stackacres/institutions.ts). */
   community: CommunitySupply;
+  /** How far each institution has been repaired (lib/stackacres/revival.ts). */
+  revival: RevivalStages;
   /** Town Influence earned to date, total. */
   influence: number;
   /** Hidden secrets: how many of each secret item this player currently
@@ -1256,7 +1260,7 @@ async function view(profile: PlayerProfile, now: Date, placeholderRevision = 0):
   // called a second time here, or every live-Supabase view() pays for a
   // real, wasted extra round trip whose result nothing reads.
   // Equipment, sprinklers and skills are read on their own too: their tables are newer than the batch RPC.
-  const [batch, stoneNodeRows, fallback, equipment, storedHand, sprinklers, skills, paths, storedHunt, storedLounge, filledSupply] = await Promise.all([
+  const [batch, stoneNodeRows, fallback, equipment, storedHand, sprinklers, skills, paths, storedHunt, storedLounge, filledSupply, revival] = await Promise.all([
     supabase ? readStackAcresBatch(profile.id, day) : Promise.resolve(null),
     readAllStoneNodes(now),
     supabase
@@ -1315,6 +1319,7 @@ async function view(profile: PlayerProfile, now: Date, placeholderRevision = 0):
     readStackAcresHunt(profile.id),
     readLounge(profile.id),
     listStackAcresFilledSupply(profile.id),
+    readStackAcresRevival(profile.id),
   ]);
 
   let rows: StoredStackAcresUnit[];
@@ -1524,6 +1529,7 @@ async function view(profile: PlayerProfile, now: Date, placeholderRevision = 0):
     inventory,
     contract: contract ? toContractView(contract) : null,
     community: communitySupplyFrom(filledSupply),
+    revival,
     influence,
     secrets: { held, boostArmed: boostArmedQty >= 1 },
     secretDonations,
@@ -1875,6 +1881,7 @@ const VIEW_KEYS: ReadonlySet<string> = new Set(
     inventory: true,
     contract: true,
     community: true,
+    revival: true,
     influence: true,
     secrets: true,
     secretDonations: true,
@@ -6807,11 +6814,11 @@ export async function sowStackAcresWheat(token: string, now = new Date()): Promi
  */
 async function spendStackAcresMaterials(
   profileId: string,
-  materials: readonly MaterialCost[],
+  materials: readonly { readonly item: MachineItemId; readonly quantity: number }[],
   now: Date,
-  short: (material: MaterialCost) => string,
+  short: (material: { readonly item: MachineItemId; readonly quantity: number }) => string,
 ): Promise<{ refund: () => Promise<void> }> {
-  const taken: MaterialCost[] = [];
+  const taken: { readonly item: MachineItemId; readonly quantity: number }[] = [];
   const refund = async (): Promise<void> => {
     for (const material of taken) {
       await adjustStackAcresInventory(profileId, material.item, material.quantity);
@@ -8529,4 +8536,75 @@ export async function turnInStackAcresTravelerQuest(
 /** Maps a thrown error to the response every StackAcres route sends. */
 export function toStackAcresErrorResponse(error: unknown): NextResponse {
   return toArcadeErrorResponse(error, "That could not be worked.");
+}
+
+/**
+ * Repairs the next stage of one Town Revival institution (lib/stackacres/revival.ts).
+ *
+ * Money order, the same as buying a Far Field building: the materials leave, then the Gold, and only then is
+ * the stage moved on, guarded on the stage it was at. If the stage moved under us (a second tab) or anything
+ * after the materials fails, everything taken goes back once. Gold enters nowhere here.
+ */
+export async function repairStackAcresInstitution(token: string, institutionInput: string, now = new Date()): Promise<StackAcresView> {
+  if (!isInstitutionId(institutionInput)) throw new StackAcresRequestError("There is nothing like that to repair.", 400);
+  const institution = institutionInput;
+  const label = INSTITUTION_LABELS[institution];
+  const profile = await ensureProfile(token);
+  const [stages, filled, inventory] = await Promise.all([
+    readStackAcresRevival(profile.id),
+    listStackAcresFilledSupply(profile.id),
+    readStackAcresInventory(profile.id),
+  ]);
+  const next = nextStage(stages, institution);
+  const block = repairBlock({
+    institution,
+    stages,
+    community: communitySupplyFrom(filled),
+    held: (item) => inventoryQuantity(inventory, item),
+    // Gold is the debit's own answer below, so it can't race a spend elsewhere.
+    gold: null,
+  });
+  if (block) throw new StackAcresRequestError(repairBlockMessage(block, institution), 409, { round: await snapshots(profile.id, now) });
+  if (!next) throw new StackAcresRequestError(`The ${label} is fully restored.`, 409, { round: await snapshots(profile.id, now) });
+
+  const { gold, materials } = next.stage.cost;
+  const { refund: refundMaterials } = await spendStackAcresMaterials(
+    profile.id,
+    materials,
+    now,
+    (material) => `This repair needs ${machineItemLabel(material.item, material.quantity)}.`,
+  );
+  let paid: boolean;
+  try {
+    paid = await debitGoldByProfile(profile.id, gold);
+  } catch (error) {
+    await refundMaterials();
+    throw error;
+  }
+  if (!paid) {
+    await refundMaterials();
+    throw new StackAcresRequestError(`This repair costs ${gold.toLocaleString()} Gold.`, 400, { round: await snapshots(profile.id, now) });
+  }
+  const giveBack = async () => {
+    if (!profile.unlimitedGold) await refundGold(profile.id, gold);
+    await refundMaterials();
+  };
+
+  let advanced: number | null;
+  try {
+    advanced = await advanceStackAcresRevival(profile.id, institution, next.number - 1);
+  } catch (error) {
+    // The write may have landed with only its answer lost; then the repair stands and stays paid for.
+    const landed = await readStackAcresRevival(profile.id).then((now) => now[institution] >= next.number).catch(() => false);
+    if (!landed) {
+      await giveBack();
+      throw error;
+    }
+    advanced = next.number;
+  }
+  if (advanced === null) {
+    await giveBack();
+    throw new StackAcresRequestError(`The ${label} was already repaired.`, 409, { round: await snapshots(profile.id, now) });
+  }
+  return view(await ensureProfile(token), now);
 }

@@ -2519,6 +2519,8 @@ describe("the currency wall", () => {
       "remove-soil-tile",
       // Moves no Gold either way: a sprinkler picked up gives its Wood and Stone back.
       "remove-sprinkler",
+      // Moves Gold one way only, out: a Town Revival repair costs Gold and materials (lib/stackacres/revival.ts).
+      "repair-institution",
       "replant",
       "request-contract",
       "retire",

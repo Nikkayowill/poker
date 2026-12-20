@@ -4,6 +4,7 @@ import { PEOPLE } from "@/lib/stackacres/talk/people";
 import type { TalkSituation, Topic } from "@/lib/stackacres/talk/types";
 import Phaser from "phaser";
 import { type NpcId } from "@/lib/stackacres/friendship";
+import { isGymStationId, type GymStationId } from "@/lib/stackacres/fitness";
 import { INSTITUTION_IDS, type InstitutionId } from "@/lib/stackacres/institutions";
 import { FRESH_REVIVAL, INSTITUTION_OF_TAG, revivalGateShows, type RevivalGate, type RevivalStages } from "@/lib/stackacres/revival";
 import { CHARACTER_ORIGIN_Y } from "@/lib/stackacres-td/character-frame";
@@ -439,6 +440,8 @@ const WATER_FRAME_MS = 170;
 const CHARGE_MS = 350;
 /** Gap between one bed of a row and the next going off, so the dust runs down it like a wave. */
 const ROW_RIPPLE_MS = 55;
+/** How long the Gym's bags and treadmills move after a session. */
+const GYM_SESSION_MS = 2400;
 const REACH = 26; // how close the farmer stands before the shell's menu opens
 const TAP_SLOP = 14; // css px a finger may drift and still count as a tap
 /** Share of the remaining gap the camera closes per frame easing back onto the farmer. */
@@ -570,6 +573,8 @@ export interface TopdownCallbacks {
   onGiftTo: (npc: NpcId) => void;
   talkSituation: (npc: string) => TalkSituation;
   onRevivalTap: (institution: InstitutionId) => void;
+  /** A tap on one of the Community Gym's stations (lib/stackacres/fitness.ts), where the tap landed. */
+  onGymTap: (station: GymStationId, at: TapPoint) => void;
   /** A finger landed on the supply bus at either the Homestead loading road or Town Square. */
   onSupplyBusTap: (area: "homestead" | "city") => void;
   onSignpostTap: () => void;
@@ -3058,6 +3063,11 @@ export class TopdownScene extends Phaser.Scene {
     this.people.stood(this.time.now);
   };
 
+  /** A session at one of the Gym's stations: the bags swing or the treadmills run for a few seconds. The weights have no loop. */
+  gymSession(station: GymStationId): void {
+    this.loops.trigger(`gym-${station}`, this.time.now, GYM_SESSION_MS);
+  }
+
   /** An emote bubble over the farmer or someone on the map (see people-life.ts). */
   emote(who: EmoteTarget, kind: EmoteKind): void {
     if (!this.booted) return;
@@ -3585,6 +3595,8 @@ export class TopdownScene extends Phaser.Scene {
     const [kind, detail] = target.tag.split(":") as [string, string | undefined];
     // The chapel (the shelter), the grocery, the gym and the stations: their Town Revival repairs.
     if (this.areaName === "city" && INSTITUTION_OF_TAG[kind]) return cb.onRevivalTap(INSTITUTION_OF_TAG[kind]);
+    // The Gym's own stations: the bag, the treadmills and the weights.
+    if (this.areaName === "gym" && kind.startsWith("gym-") && isGymStationId(kind.slice(4))) return cb.onGymTap(kind.slice(4) as GymStationId, at);
     switch (kind) {
       case "supply-bus":
         return cb.onSupplyBusTap(this.areaName === "homestead" ? "homestead" : "city");

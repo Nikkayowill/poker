@@ -474,14 +474,14 @@ describe("the road to the Market", () => {
 });
 
 describe("skills in the journal", () => {
-  it("lists all five, at level 0 on a fresh farm", () => {
+  it("lists all six, at level 0 on a fresh farm", () => {
     const skills = journalView(farm({})).skills;
-    expect(skills.map((skill) => skill.label)).toEqual(["Farming", "Forestry", "Fishing", "Husbandry", "Hunting"]);
+    expect(skills.map((skill) => skill.label)).toEqual(["Farming", "Forestry", "Fishing", "Husbandry", "Hunting", "Fitness"]);
     expect(skills.every((skill) => skill.level === 0 && skill.fraction === 0)).toBe(true);
   });
 
   it("shows the level and progress off the XP the server sent", () => {
-    const skills = journalView(farm({ skills: { farming: 0, forestry: 20, fishing: 0, husbandry: 0, hunting: 0 } })).skills;
+    const skills = journalView(farm({ skills: { farming: 0, forestry: 20, fishing: 0, husbandry: 0, hunting: 0, fitness: 0 } })).skills;
     const forestry = skills.find((skill) => skill.skill === "forestry");
     expect(forestry?.level).toBe(1);
     expect(forestry?.intoLevel).toBe(5);

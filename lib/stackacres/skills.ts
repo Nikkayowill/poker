@@ -18,7 +18,7 @@
  * farmer (./hunt-aim.ts, ./hunt-proximity.ts).
  */
 
-export const SKILL_IDS = ["farming", "forestry", "fishing", "husbandry", "hunting"] as const;
+export const SKILL_IDS = ["farming", "forestry", "fishing", "husbandry", "hunting", "fitness"] as const;
 export type SkillId = (typeof SKILL_IDS)[number];
 
 export const SKILL_LABELS: Readonly<Record<SkillId, string>> = {
@@ -27,6 +27,7 @@ export const SKILL_LABELS: Readonly<Record<SkillId, string>> = {
   fishing: "Fishing",
   husbandry: "Husbandry",
   hunting: "Hunting",
+  fitness: "Fitness",
 };
 
 /** What each skill is learned by, for the Journal. */
@@ -36,6 +37,7 @@ export const SKILL_BLURBS: Readonly<Record<SkillId, string>> = {
   fishing: "Learned at the dock.",
   husbandry: "Learned by feeding and collecting from animals.",
   hunting: "Learned in the Deep Woods, one clean shot at a time.",
+  fitness: "Trained at the Community Gym. The fitter you are, the less hard work wears you out.",
 };
 
 export const MAX_SKILL_LEVEL = 10;
@@ -47,7 +49,7 @@ export function isSkillId(value: unknown): value is SkillId {
 /** XP held in each skill. */
 export type SkillXp = Readonly<Record<SkillId, number>>;
 
-export const NO_SKILL_XP: SkillXp = { farming: 0, forestry: 0, fishing: 0, husbandry: 0, hunting: 0 };
+export const NO_SKILL_XP: SkillXp = { farming: 0, forestry: 0, fishing: 0, husbandry: 0, hunting: 0, fitness: 0 };
 
 /** Total XP that gets a skill to `level`. Level 0 is where everyone starts. */
 export function xpForLevel(level: number): number {
@@ -65,6 +67,8 @@ export function levelForXp(xp: number): number {
 export interface SkillProgress {
   readonly skill: SkillId;
   readonly label: string;
+  /** What the skill is learned by, for the Journal. */
+  readonly blurb: string;
   readonly level: number;
   readonly xp: number;
   /** XP earned since this level began. */
@@ -86,6 +90,7 @@ export function skillProgress(skill: SkillId, xpInput: number): SkillProgress {
   return {
     skill,
     label: SKILL_LABELS[skill],
+    blurb: SKILL_BLURBS[skill],
     level,
     xp,
     intoLevel,
@@ -102,6 +107,7 @@ export function skillLevels(xp: SkillXp): Record<SkillId, number> {
     fishing: levelForXp(xp.fishing),
     husbandry: levelForXp(xp.husbandry),
     hunting: levelForXp(xp.hunting),
+    fitness: levelForXp(xp.fitness),
   };
 }
 
@@ -147,6 +153,7 @@ export function mergeSkillXp(a: SkillXp, b: SkillXp): SkillXp {
     fishing: Math.max(a.fishing, b.fishing),
     husbandry: Math.max(a.husbandry, b.husbandry),
     hunting: Math.max(a.hunting, b.hunting),
+    fitness: Math.max(a.fitness, b.fitness),
   };
 }
 

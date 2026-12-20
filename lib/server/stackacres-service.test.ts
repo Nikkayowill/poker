@@ -1,4 +1,10 @@
 import { randomUUID } from "crypto";
+import { WOOD_NODE_IDS, treeThickness } from "@/lib/stackacres/tree-nodes";
+import { WOOD_FELL_BONUS_BY_THICKNESS, WOOD_PER_HIT_BY_THICKNESS } from "@/lib/stackacres/wood";
+
+// What felling a tree pays in all: three swings, and the bonus on the last, both set by how thick the tree is.
+const payFor = (tree: string) => 3 * WOOD_PER_HIT_BY_THICKNESS[treeThickness(tree)] + WOOD_FELL_BONUS_BY_THICKNESS[treeThickness(tree)];
+const TREE_PAYS = payFor("homestead-1");
 import { supplyInstitutionOf } from "@/lib/stackacres/institutions";
 import { readFileSync } from "fs";
 import { join } from "path";
@@ -2545,6 +2551,8 @@ describe("the currency wall", () => {
       "work",
       // Moves no Gold: a swing at what stands on wild land pays the barn.
       "work-land",
+      // Moves no Gold: a session at the Community Gym spends only energy and pays only Fitness XP.
+      "work-out",
     ]);
 
     // The claim that actually matters, held separately from the list so it
@@ -5171,6 +5179,22 @@ describe("gatherStackAcresForage", () => {
 describe("the axe", () => {
   const TREE = "homestead-1";
 
+  it("pays more from a thick tree than from a thin one", async () => {
+    const thin = WOOD_NODE_IDS.find((node) => treeThickness(node) === "thin");
+    const thick = WOOD_NODE_IDS.find((node) => treeThickness(node) === "thick");
+    expect(thin && thick).toBeTruthy();
+    const { token, id } = await funded();
+    const wood = async () => (await readStackAcresInventory(id)).wood ?? 0;
+    const start = await wood();
+    for (let i = 0; i < 3; i += 1) await chopStackAcresWoodTree(token, thin!, T0);
+    const fromThin = (await wood()) - start;
+    for (let i = 0; i < 3; i += 1) await chopStackAcresWoodTree(token, thick!, T0);
+    const fromThick = (await wood()) - start - fromThin;
+    expect(fromThin).toBe(payFor(thin!));
+    expect(fromThick).toBe(payFor(thick!));
+    expect(fromThick).toBeGreaterThan(fromThin);
+  });
+
   it("fells a tree in three swings with the starting axe, for 2 energy a swing", async () => {
     const { token, id } = await funded();
     const before = (await readStackAcresInventory(id)).wood ?? 0;
@@ -5178,7 +5202,7 @@ describe("the axe", () => {
     for (let i = 0; i < 3; i += 1) swings.push(await chopStackAcresWoodTree(token, TREE, T0));
     expect(swings.map((swing) => swing.woodChopped?.felled)).toEqual([false, false, true]);
     expect(swings[2].energy.level).toBe(ENERGY_MAX - 3 * AXE_SWING_ENERGY);
-    expect(((await readStackAcresInventory(id)).wood ?? 0) - before).toBe(8);
+    expect(((await readStackAcresInventory(id)).wood ?? 0) - before).toBe(TREE_PAYS);
   });
 
   it("will not swing when worn out, and takes nothing for the refusal", async () => {
@@ -5213,7 +5237,7 @@ describe("the axe", () => {
     const first = await chopStackAcresWoodTree(token, TREE, T0);
     const second = await chopStackAcresWoodTree(token, TREE, T0);
     expect([first.woodChopped?.felled, second.woodChopped?.felled]).toEqual([false, true]);
-    expect(((await readStackAcresInventory(id)).wood ?? 0) - woodAfterAxe).toBe(8);
+    expect(((await readStackAcresInventory(id)).wood ?? 0) - woodAfterAxe).toBe(TREE_PAYS);
   });
 
   it("can be bought for Gold instead, one level at a time", async () => {
@@ -5229,7 +5253,7 @@ describe("the axe", () => {
     await expect(upgradeStackAcresAxe(token, "gold", T0)).rejects.toBeInstanceOf(StackAcresRequestError);
     expect(await balance(token)).toBe(before - 1_500 - 8_000);
     // The best axe fells a tree in one.
-    expect((await chopStackAcresWoodTree(token, TREE, T0)).woodChopped).toMatchObject({ felled: true, quantity: 8 });
+    expect((await chopStackAcresWoodTree(token, TREE, T0)).woodChopped).toMatchObject({ felled: true, quantity: TREE_PAYS });
   });
 
   it("takes nothing when the farm is short", async () => {
@@ -5736,7 +5760,7 @@ describe("skills", () => {
   it("starts every skill at nothing, and a read moves nothing", async () => {
     const { token, id } = await funded();
     const view = await readStackAcres(token, T0);
-    expect(view.skills).toEqual({ farming: 0, forestry: 0, fishing: 0, husbandry: 0, hunting: 0 });
+    expect(view.skills).toEqual({ farming: 0, forestry: 0, fishing: 0, husbandry: 0, hunting: 0, fitness: 0 });
     expect(await xpOf(id, "forestry")).toBe(0);
   });
 
@@ -5851,7 +5875,7 @@ describe("skills", () => {
         ((await readStackAcresInventory(skilled.id)).wood ?? 0) - woodBefore[1],
       ];
       expect(gained[1]).toBe(gained[0]);
-      expect(gained[0]).toBe(8);
+      expect(gained[0]).toBe(TREE_PAYS);
       expect([await balance(plain.token), await balance(skilled.token)]).toEqual(goldBefore);
     });
 

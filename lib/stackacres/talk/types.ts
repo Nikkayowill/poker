@@ -15,6 +15,8 @@ export interface TalkContext {
   day: number;
   rainy: boolean;
   revival: RevivalStages;
+  /** The farmer's Fitness level, 0 to 10 (lib/stackacres/fitness.ts). */
+  fitness: number;
   /** Deliveries made to the shelter and grocery through Supply Board orders. */
   community: CommunitySupply;
   /** What the farmer is carrying. */
@@ -85,6 +87,10 @@ export const delivered =
   (to: SupplyInstitution, atLeast: number): When =>
   (c) =>
     c.community[to] >= atLeast;
+export const fitness =
+  (atLeast: number): When =>
+  (c) =>
+    c.fitness >= atLeast;
 export const not =
   (when: When): When =>
   (c) =>

@@ -143,3 +143,12 @@ describe("a better axe", () => {
     expect(finished.woodGained).toBe(6);
   });
 });
+
+describe("tree thickness", () => {
+  it("pays less per swing from a thin tree and more from a thick one", () => {
+    const fresh = freshWoodNodeState();
+    expect(swingAtWoodNode(fresh, NOW, 1, "thin")!.woodGained).toBe(1);
+    expect(swingAtWoodNode(fresh, NOW, 1, "medium")!.woodGained).toBe(2);
+    expect(swingAtWoodNode(fresh, NOW, 1, "thick")!.woodGained).toBe(3);
+  });
+});

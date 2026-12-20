@@ -1,6 +1,7 @@
 import type { TalkSituation } from "@/lib/stackacres/talk/types";
 import type { FencePiece } from "@/lib/stackacres/fences";
 import type { NpcId } from "@/lib/stackacres/friendship";
+import type { GymStationId } from "@/lib/stackacres/fitness";
 import type { InstitutionId } from "@/lib/stackacres/institutions";
 import type { RevivalStages } from "@/lib/stackacres/revival";
 import type { PathPiece } from "@/lib/stackacres/cobblestone";
@@ -244,6 +245,8 @@ export interface StackAcresWorldApi {
   /** A small emote bubble over someone's head for a moment: a heart when a gift lands, a note when a
    *  traveler's story moves on. Nothing happens when that person isn't on the map the player is looking at. */
   emote: (who: EmoteTarget, kind: EmoteKind) => void;
+  /** The Gym's equipment moves for a few seconds after a session at this station. */
+  gymSession: (station: GymStationId) => void;
   /**
    * Puts the fishing gauge up over the map: the skill half of a cast (see
    * lib/stackacres/fishing-gauge.ts). The world owns it because the gauge is
@@ -500,6 +503,7 @@ export interface StackAcresWorldProps {
   revival: RevivalStages;
   /** A City building that stands for a Town Revival institution was tapped (lib/stackacres/revival.ts). */
   onRevivalTap: (institution: InstitutionId) => void;
+  onGymTap: (station: GymStationId, at: TapPoint) => void;
   /** "Give a gift" was picked on someone's card: open the gift picker for them. */
   onGiftTo: (npc: NpcId) => void;
   /** What is true of the farm when he stops someone to talk: weather, repairs, deliveries, his bag, the friendship. */

@@ -23,6 +23,8 @@ export interface AmbientAnim {
   drift?: { x: number; y: number; ms: number };
   /** Only shown between these hours (a fire lit in the evening). */
   hours?: [number, number];
+  /** Holds its first frame until something calls `AmbientAnims.trigger` with this name (a punching bag swings while someone hits it). */
+  trigger?: string;
 }
 
 interface Playing {
@@ -30,6 +32,9 @@ interface Playing {
   sprite: Phaser.GameObjects.Image;
   /** Starts each copy of the same loop at its own point, so a row of candles doesn't flicker in step. */
   phase: number;
+  /** For a triggered loop: when it was set going, and until when it plays. */
+  startedAt: number;
+  until: number;
 }
 
 /** Whether `hour` falls in a span that may wrap midnight, like 17 to 7. */
@@ -80,7 +85,7 @@ export class AmbientAnims {
           .setOrigin(0, 0)
           .setDepth(spec.flat ? -4 : (spec.depth ?? spec.y)),
       );
-      this.playing.push({ spec, sprite, phase: spotPhase(spec.x, spec.y) });
+      this.playing.push({ spec, sprite, phase: spotPhase(spec.x, spec.y), startedAt: 0, until: 0 });
     }
   }
 
@@ -105,11 +110,26 @@ export class AmbientAnims {
     return true;
   }
 
+  /** Sets every loop waiting on `name` going for `ms`, from its first frame. */
+  trigger(name: string, time: number, ms: number): void {
+    for (const each of this.playing) {
+      if (each.spec.trigger !== name) continue;
+      each.startedAt = time;
+      each.until = time + ms;
+    }
+  }
+
   /** Steps every loop. With reduced motion they hold their first frame and stay put. */
   update(time: number, hour: number, reducedMotion: boolean): void {
-    for (const { spec, sprite, phase } of this.playing) {
+    for (const playing of this.playing) {
+      const { spec, sprite, phase } = playing;
       sprite.setVisible(!spec.hours || inHours(hour, spec.hours));
       if (reducedMotion) continue;
+      if (spec.trigger) {
+        // Rests on its first frame, and runs from the start while it has been set going.
+        sprite.setFrame(spec.frames[time < playing.until ? frameAt(spec, time - playing.startedAt, 0) : 0]);
+        continue;
+      }
       sprite.setFrame(spec.frames[frameAt(spec, time, phase)]);
       if (spec.drift) {
         const t = (time / spec.drift.ms + phase) * Math.PI * 2;

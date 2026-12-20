@@ -12,6 +12,7 @@ const ctx = (over: Partial<TalkContext> = {}): TalkContext => ({
   day: 5,
   rainy: false,
   revival: FRESH_REVIVAL,
+  fitness: 0,
   community: { shelter: 0, grocery: 0 },
   holding: {},
   points: 0,
@@ -169,5 +170,29 @@ describe("what they remember", () => {
     expect(memory.lastDay).toBe(30);
     expect(memory.seen.length).toBeLessThanOrEqual(40);
     expect(memory.seen[memory.seen.length - 1]).toBe("c30");
+  });
+});
+
+describe("Kito as the gym's trainer", () => {
+  const trainerLines = (over: Partial<TalkContext>) =>
+    PEOPLE.kiko.general.flatMap((line) => (typeof line === "string" || !line.when || line.when(ctx(over)) ? (typeof line === "string" ? [] : [line.say]) : []));
+
+  it("says nothing about the bag while the gym is still boarded up", () => {
+    expect(trainerLines({})).toEqual([]);
+  });
+
+  it("sends a new farmer to the bag once the gym is open", () => {
+    expect(trainerLines({ revival: { ...FRESH_REVIVAL, gym: 1 } }).join(" ")).toMatch(/bag/);
+  });
+
+  it("points a farmer who has outgrown the bag at the next repair, then at the treadmill", () => {
+    expect(trainerLines({ revival: { ...FRESH_REVIVAL, gym: 1 }, fitness: 3 }).join(" ")).toMatch(/next repair/);
+    expect(trainerLines({ revival: { ...FRESH_REVIVAL, gym: 2 }, fitness: 3 }).join(" ")).toMatch(/treadmill is running/);
+  });
+
+  it("only says training has paid off once the farmer's energy cost really has dropped", () => {
+    expect(trainerLines({ fitness: 2 }).join(" ")).not.toMatch(/pays you back/);
+    expect(trainerLines({ fitness: 3 }).join(" ")).toMatch(/Casting a line/);
+    expect(trainerLines({ fitness: 6 }).join(" ")).toMatch(/does not tire you/);
   });
 });

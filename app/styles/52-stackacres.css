@@ -5959,6 +5959,74 @@
 }
 .sa-dock .sa-gift-dialogue-items { max-height: 30dvh; overflow-y: auto; }
 
+/* A townsperson's card is a slim strip, so the people on the map stay in view while they talk: a small portrait,
+   the line, and what the farmer can do stacked on the right. One art pixel is 1px here at every screen size. */
+.sa-dock-card,
+.sa-dock-card .sa-speech { --sa-px: 1px; }
+.sa-dock-card {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: min(560px, calc(100vw - 32px));
+}
+.sa-dock > .sa-dock-card { flex: 0 1 560px; }
+.sa-dock-card .sa-speech { flex: 1; min-width: 0; padding-right: 18px; }
+.sa-dock-card .sa-speech-line { font-size: 14px; line-height: 1.3; }
+.sa-dock-card .sa-speech-name { font-size: 11px; top: -12px; }
+.sa-dock-card .sa-dock-choices {
+  flex: none;
+  flex-direction: column;
+  flex-wrap: nowrap;
+  gap: 4px;
+  margin: 0 24px 0 0;
+}
+.sa-dock-card .sa-dock-choice { min-height: 28px; font-size: 13px; white-space: nowrap; }
+
+/* Someone starts talking: their card pops up with a warm glow, and a band of light sweeps across it. A dock card
+   sweeps again on every new line (.sa-dock-shine is keyed by the line). */
+.sa-dock-card,
+.sa-dock .sa-gift-dialogue-card,
+.sa-dock .sa-story-dialogue-card {
+  animation: sa-dock-in 220ms cubic-bezier(.2, 1.4, .4, 1) both, sa-dock-glow 900ms ease-out both;
+}
+.sa-dock .sa-gift-dialogue-card::after,
+.sa-dock .sa-story-dialogue-card::after,
+.sa-dock-shine {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background: linear-gradient(105deg, transparent 35%, rgb(255 248 214 / 0.75) 48%, rgb(255 255 255 / 0.9) 50%, rgb(255 248 214 / 0.75) 52%, transparent 65%) no-repeat;
+  background-size: 300% 100%;
+  background-position: 100% 0;
+  mix-blend-mode: screen;
+  animation: sa-dock-sweep 700ms ease-out 120ms both;
+}
+@keyframes sa-dock-in {
+  from { opacity: 0; transform: translateY(14px) scale(.94); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes sa-dock-glow {
+  0% { filter: drop-shadow(0 0 0 rgb(255 210 63 / 0)) drop-shadow(0 4px 6px rgb(0 0 0 / 0.35)); }
+  30% { filter: drop-shadow(0 0 10px rgb(255 210 63 / 0.85)) drop-shadow(0 4px 6px rgb(0 0 0 / 0.35)); }
+  100% { filter: drop-shadow(0 0 0 rgb(255 210 63 / 0)) drop-shadow(0 4px 6px rgb(0 0 0 / 0.35)); }
+}
+@keyframes sa-dock-sweep {
+  from { background-position: 100% 0; opacity: 1; }
+  to { background-position: 0% 0; opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sa-dock-card,
+  .sa-dock .sa-gift-dialogue-card,
+  .sa-dock .sa-story-dialogue-card { animation: none; }
+  .sa-dock .sa-gift-dialogue-card::after,
+  .sa-dock .sa-story-dialogue-card::after,
+  .sa-dock-shine { display: none; }
+}
+
 .sa-dock-close {
   position: absolute;
   right: 4px;

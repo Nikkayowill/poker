@@ -7,7 +7,6 @@ import {
   giftPreference,
   isGiftableItem,
   type GiftOutcome,
-  type GreetOutcome,
   type KeepsakeId,
   type NpcId,
   type StackAcresFriendshipView,
@@ -19,18 +18,14 @@ import type { PainterName } from "./stackacres-art";
 import { StackAcresSpeech } from "./stackacres-speech";
 
 /**
- * NPC friendship: Ivy's greet-and-gift dialogue, in two phases: a
- * "greeting" the player answers, then a "result" of what that answer did.
+ * The gift card, in two phases: a "greeting" line, then a "result" of what
+ * the gift did. Talking earns nothing; only a gift moves friendship.
  *
- * "greeting" -- one of Ivy's rotating opening lines, a "Say hi" button
- * (always available, once already-greeted-today is simply what the server
- * answers), then a row per processing-track item the player currently holds
- * at least one of, each tappable to send that exact gift immediately (no
- * separate confirm step, the same "the tap IS the commitment" posture
- * StackAcresRadialMenu's own seed buttons already take). Holding nothing to
- * give still shows "Say hi" -- there is only no picker to draw.
+ * "greeting" -- one of the person's opening lines, then a row per
+ * processing-track item the player currently holds at least one of, each
+ * tappable to send that exact gift immediately (no separate confirm step).
  *
- * "result" -- shown once a gift OR a greet answers. Leads with what THIS
+ * "result" -- shown once a gift answers. Leads with what THIS
  * one did (points earned, or the day-gate/insufficient-item refusal line),
  * then a keepsake-grant line only when one was just earned, then the
  * ongoing standing (title, progress to the next rung, keepsakes held) so a
@@ -46,7 +41,7 @@ export interface StackAcresFriendshipDialogueProps {
     | { phase: "greeting"; line: string }
     | {
         phase: "result";
-        outcome: GiftOutcome | "insufficient-item" | GreetOutcome;
+        outcome: GiftOutcome | "insufficient-item";
         points: number;
         grantedKeepsake: KeepsakeId | null;
       };
@@ -54,7 +49,6 @@ export interface StackAcresFriendshipDialogueProps {
   /** Ray only: hiring and letting go of the hand. Absent when there is nothing to offer. */
   hand?: { hired: boolean; name: string; wage: number; busy: boolean; onHire: () => void; onDismiss: () => void };
   onGift: (item: MachineItemId) => void;
-  onGreet: () => void;
   onClose: () => void;
 }
 
@@ -76,7 +70,6 @@ export function StackAcresFriendshipDialogue({
   busy,
   hand,
   onGift,
-  onGreet,
   onClose,
 }: StackAcresFriendshipDialogueProps) {
   const firstRef = useRef<HTMLButtonElement | null>(null);
@@ -106,16 +99,6 @@ export function StackAcresFriendshipDialogue({
       {result.phase === "greeting" ? (
         <>
           {result.line ? <StackAcresSpeech bare who={isSpeaker(npc) ? npc : undefined} name={npcLabel} line={result.line} /> : null}
-          <div className="sa-gift-dialogue-actions">
-            {/* Never pre-disabled by `greetedToday`, same posture every gift-item
-                button already takes toward `giftedToday`: a repeat tap is a real,
-                server-refused request (the "result" phase explains it), not a dead
-                button -- a disabled button also cannot hold the dialogue's own
-                mount-time autofocus, which this one always carries. */}
-            <button type="button" className="sa-gift-dialogue-greet" disabled={busy} onClick={onGreet} ref={firstRef}>
-              👋 Say hi
-            </button>
-          </div>
           {heldItems.length === 0 ? (
             <p className="sa-gift-dialogue-prompt">
               Nothing on hand to give {npcLabel} right now.
@@ -164,7 +147,7 @@ export function StackAcresFriendshipDialogue({
             </div>
           )}
           <div className="sa-gift-dialogue-actions">
-            <button type="button" className="sa-gift-dialogue-no" onClick={onClose}>
+            <button type="button" className="sa-gift-dialogue-no" ref={firstRef} onClick={onClose}>
               Not today
             </button>
           </div>
@@ -178,13 +161,11 @@ export function StackAcresFriendshipDialogue({
             line={
               result.outcome === "already-gifted-today"
                 ? `You have already given ${npcLabel} something today. Come back tomorrow.`
-                : result.outcome === "already-greeted-today"
-                  ? `You already said hi to ${npcLabel} today. Come back tomorrow.`
-                  : result.outcome === "insufficient-item"
-                    ? "That's already spent -- check what you're still holding."
-                    : `${npcLabel} is glad ${result.outcome === "greeted" ? "to see you" : "to have it"}. ${friendship.points} points now.`
+                : result.outcome === "insufficient-item"
+                  ? "That's already spent -- check what you're still holding."
+                  : `${npcLabel} is glad to have it. ${friendship.points} points now.`
             }
-            gesture={{ kind: result.outcome === "gifted" || result.outcome === "greeted" ? "nod" : "shake", nonce: 1 }}
+            gesture={{ kind: result.outcome === "gifted" ? "nod" : "shake", nonce: 1 }}
           />
           {result.grantedKeepsake && (
             <p className="sa-gift-dialogue-keepsake">

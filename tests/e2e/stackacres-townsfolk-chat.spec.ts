@@ -76,7 +76,7 @@ test("walking up to a townsperson does not open their dialogue", async ({ contex
   expect(seen).toBe(0);
 });
 
-test("tapping a townsperson offers only Chat, and it answers", async ({ context, page }) => {
+test("tapping a townsperson starts a conversation, and the farmer picks what to say back", async ({ context, page }) => {
   await openFarm(context, page);
   await inTown(page, 11);
 
@@ -92,9 +92,13 @@ test("tapping a townsperson offers only Chat, and it answers", async ({ context,
   const card = page.locator('[data-dock-card="town-mabel"]');
   await expect(card).toBeVisible({ timeout: 10_000 });
   const choices = card.locator(".sa-dock-choice");
-  await expect(choices).toHaveText(["Chat"]);
   const said = card.locator(".sa-speech-line .sr-only");
-
-  await choices.filter({ hasText: "Chat" }).click();
   await expect(said).not.toHaveText("");
+  const first = await said.textContent();
+  // Topics to bring up, never more than two, and a way to leave.
+  await expect(choices.filter({ hasText: "See you" })).toHaveCount(1);
+  expect(await choices.count()).toBeLessThanOrEqual(4);
+
+  await choices.first().click();
+  await expect(said).not.toHaveText(first ?? "");
 });

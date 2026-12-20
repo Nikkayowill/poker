@@ -1,5 +1,6 @@
 "use client";
 
+import type { TalkSituation } from "@/lib/stackacres/talk/types";
 import { fenceKey, type FencePiece } from "@/lib/stackacres/fences";
 import { pathKey, type PathPiece } from "@/lib/stackacres/cobblestone";
 import { sprinklerKey, type Sprinkler, type SprinklerKind } from "@/lib/stackacres/sprinklers";
@@ -119,12 +120,13 @@ import {
   freshFriendship,
   friendshipView,
   type GiftOutcome,
-  type GreetOutcome,
+  isGiftableItem,
+  isNpcId,
   type KeepsakeId,
   type NpcId,
   type StackAcresFriendshipView,
 } from "@/lib/stackacres/friendship";
-import { GIFT_GREETINGS, giftGreeting } from "@/lib/stackacres/greetings";
+import { giftGreeting } from "@/lib/stackacres/greetings";
 import { INSTITUTION_IDS, type CommunitySupply, type InstitutionId } from "@/lib/stackacres/institutions";
 import { FRESH_REVIVAL, type RevivalStages } from "@/lib/stackacres/revival";
 import { RevivalSheet } from "./RevivalSheet";
@@ -184,7 +186,7 @@ import { StackAcresRayLetter } from "./stackacres-first-days";
 import { useStackAcresFirstDays } from "./use-stackacres-first-days";
 import { StackAcresIntro } from "./stackacres-intro";
 import { INTRO_PANELS, introOwed } from "@/lib/stackacres/intro";
-import { rayGreeting } from "@/lib/stackacres/first-days";
+import { firstDaysNext, rayGreeting } from "@/lib/stackacres/first-days";
 import { rayMoodGesture, rayPortrait, type RayMood } from "@/lib/stackacres/ray-portrait";
 import { StackAcresMillCard } from "./stackacres-mill-card";
 import { StackAcresStoryDialogue } from "./stackacres-story-dialogue";
@@ -417,8 +419,6 @@ const NOTICE_MS = 3200;
  *  clear before sending anyway and letting `act` answer. Bounded so a stuck
  *  request can never hold a player's taps forever -- see `flushBatch`. */
 const BATCH_FLUSH_ATTEMPTS = 3;
-
-const TRAVELER_GIFT_LINES: Partial<Record<TravelerId, readonly string[]>> = { ivy: GIFT_GREETINGS.ivy };
 
 /** The processing track as this component holds it. The full machine
  *  snapshot (with the server's `canStart`), not the farmhand planner's
@@ -668,13 +668,6 @@ interface StackAcresResponse {
     npc: NpcId;
     points: number;
     outcome: GiftOutcome | "insufficient-item";
-    grantedKeepsake: KeepsakeId | null;
-  };
-  /** Set only by a `greet-npc` response; same posture `gift` above takes. */
-  greet?: {
-    npc: NpcId;
-    points: number;
-    outcome: GreetOutcome;
     grantedKeepsake: KeepsakeId | null;
   };
   /** The travelers' story, straight off `StackAcresView.story`. Always
@@ -1058,7 +1051,7 @@ export function StackAcresFarm() {
     | {
         phase: "result";
         npc: NpcId;
-        outcome: GiftOutcome | "insufficient-item" | GreetOutcome;
+        outcome: GiftOutcome | "insufficient-item";
         points: number;
         grantedKeepsake: KeepsakeId | null;
       };
@@ -2583,27 +2576,6 @@ export function StackAcresFarm() {
             });
           }
         }
-        // A plain "say hi" -- same shape as a gift's own result handling
-        // just above, minus the item and its refusal outcome. A tap that
-        // has nothing else to say (Ray's own line already spent, or a
-        // traveler whose quest is done) still moves this relationship
-        // forward.
-        if (body.action === "greet-npc" && data.greet) {
-          setGiftDialogue((prev) => (prev ? { phase: "result", ...data.greet! } : null));
-          if (data.greet.outcome === "greeted") {
-            panelSound();
-            if (anchor) world.current?.floatAt(anchor, "👋", "gain");
-            world.current?.emote(body.npc, "exclaim");
-          }
-          if (data.greet.grantedKeepsake) {
-            const keepsake = KEEPSAKE_CATALOGUE[data.greet.grantedKeepsake];
-            goldSound();
-            setLastCollect({
-              text: `${keepsake.icon} ${NPC_GIFT_CATALOGUE[data.greet.npc].label} gives you their ${keepsake.label}`,
-              nonce: Date.now(),
-            });
-          }
-        }
         // The travelers' story. Unlike the gift dialogue above,
         // there is no separate "phase" state to flip here -- the bubble's
         // node is derived straight off `storyView` (see `dialogueNodeFor`),
@@ -2848,8 +2820,10 @@ export function StackAcresFarm() {
    * and otherwise passes the time of day (lib/stackacres/first-days.ts).
    */
   const onWorldRayTap = useCallback(() => {
-    const said = rayGreeting(firstDays.state ?? { done: ["letter"], hidden: true }, gameHourNow());
-    setRayLine({ ...said, nonce: Date.now() });
+    const state = firstDays.state ?? { done: ["letter"], hidden: true };
+    // While the first-days list is still out, Ray points at the next job. After that he just talks.
+    if ((state.hidden || !firstDaysNext(state)) && world.current?.startTalk("ray")) return;
+    setRayLine({ ...rayGreeting(state, gameHourNow()), nonce: Date.now() });
   }, [firstDays.state, gameHourNow]);
 
   /**
@@ -2865,14 +2839,11 @@ export function StackAcresFarm() {
    */
   const onWorldTravelerTap = useCallback(
     (traveler: TravelerId, at: TapPoint) => {
-      const lines = TRAVELER_GIFT_LINES[traveler];
-      if (lines) {
+      if (traveler === "ivy" || traveler === "pierre") {
         const view = story.view?.travelers[traveler];
         const hasSomethingToSay = view && view.unlocked && !view.done && (!view.met || view.ready);
-        if (!hasSomethingToSay && view?.unlocked) {
-          setGiftDialogue({ npc: traveler as NpcId, phase: "greeting", line: lines[Math.floor(Math.random() * lines.length)] });
-          return;
-        }
+        // A quest to give or hand in comes first. Otherwise they talk (lib/stackacres/talk/).
+        if (!hasSomethingToSay && view?.unlocked && world.current?.startTalk(traveler)) return;
       }
       story.open(traveler, at);
     },
@@ -3018,15 +2989,6 @@ export function StackAcresFarm() {
     [act],
   );
 
-  /** The only path that ever sends `greet-npc`. Same "no optimistic guess"
-   *  posture `onGiveGift` above takes -- a keepsake only ever shows once the
-   *  server confirms it. */
-  const onGreetNpc = useCallback(
-    (npc: NpcId) => {
-      void act({ action: "greet-npc", npc });
-    },
-    [act],
-  );
 
 
 
@@ -3385,6 +3347,25 @@ export function StackAcresFarm() {
     panelSound();
     setOwnerOpen(true);
   }, []);
+
+  /** What townsfolk can react to when the farmer stops them (lib/stackacres/talk/). Read fresh on every tap. */
+  const talkSituation = useCallback(
+    (npc: string): TalkSituation => {
+      const known = isNpcId(npc) ? npc : null;
+      const view = known ? friendship[known] : null;
+      const wanted = known ? (Object.keys(processing.inventory) as MachineItemId[]).filter((item) => isGiftableItem(item) && (processing.inventory[item] ?? 0) > 0).length : 0;
+      return {
+        rainy,
+        revival,
+        community,
+        holding: processing.inventory,
+        points: view?.points ?? 0,
+        giftedToday: view?.giftedToday ?? false,
+        wanted,
+      };
+    },
+    [friendship, processing.inventory, rainy, revival, community],
+  );
 
   /** A townsperson spoke to the farmer: their card joins the dock, replacing their last one. */
   const onWorldTownTalk = useCallback((talk: TownTalk) => {
@@ -4864,6 +4845,7 @@ export function StackAcresFarm() {
               onTownTalk={onWorldTownTalk}
               onTownChoices={onWorldTownChoices}
               onGiftTo={onWorldGiftTo}
+              talkSituation={talkSituation}
               onRevivalTap={onWorldRevivalTap}
               onSupplyBusTap={onWorldSupplyBusTap}
               marketForSale={grocery !== null && !grocery.owned}
@@ -5060,9 +5042,8 @@ export function StackAcresFarm() {
                 inventory={processing.inventory}
                 friendship={friendship[giftDialogue.npc]}
                 result={giftDialogue}
-                busy={pendingByPrefix(`give-gift:${giftDialogue.npc}`) || pendingByPrefix(`greet-npc:${giftDialogue.npc}`)}
+                busy={pendingByPrefix(`give-gift:${giftDialogue.npc}`)}
                 onGift={(item) => onGiveGift(giftDialogue.npc, item)}
-                onGreet={() => onGreetNpc(giftDialogue.npc)}
                 onClose={() => setGiftDialogue(null)}
               />
             )}

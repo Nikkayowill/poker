@@ -200,6 +200,14 @@ describe("answering the farmer", () => {
     expect(new Set([first?.text, second?.text, third?.text, fourth?.text]).size).toBe(4);
   });
 
+  it("never uses the old stock filler for anyone", () => {
+    for (const name of TOWN) {
+      const t = talk(9);
+      const said = Array.from({ length: 4 }, () => t.answer(name, "chat", moment())?.text ?? "").join(" ");
+      expect(said, name).not.toMatch(/Mustn't grumble|Never a dull moment|Can't complain, can I/);
+    }
+  });
+
   it("starts the count again each day", () => {
     const t = talk(3);
     for (let i = 0; i < 3; i++) t.answer("lena", "chat", moment());

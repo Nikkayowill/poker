@@ -1,3 +1,4 @@
+import type { TalkSituation } from "@/lib/stackacres/talk/types";
 import type { FencePiece } from "@/lib/stackacres/fences";
 import type { NpcId } from "@/lib/stackacres/friendship";
 import type { InstitutionId } from "@/lib/stackacres/institutions";
@@ -228,6 +229,8 @@ export interface StackAcresWorldApi {
   /** Walks the farmer to a traveler, or to the door of the building they are in. Null when they
    *  can't be reached from the map he is on. */
   walkToPerson: (name: string) => "here" | "inside" | null;
+  /** Starts a conversation with someone on the map (lib/stackacres/talk/), as if the farmer had tapped them. False when they aren't on this map, so the page can answer another way. */
+  startTalk: (name: string) => boolean;
   /** Earl walks to the beds his last chores pass worked and acts each one out (lib/stackacres/hired-hand.ts). */
   handChores: (jobs: { unitId: string; kind: "water" | "harvest" }[]) => void;
   /** The farmer acts out a water, harvest, hoe or planting drop where he stands. */
@@ -499,6 +502,8 @@ export interface StackAcresWorldProps {
   onRevivalTap: (institution: InstitutionId) => void;
   /** "Give a gift" was picked on someone's card: open the gift picker for them. */
   onGiftTo: (npc: NpcId) => void;
+  /** What is true of the farm when he stops someone to talk: weather, repairs, deliveries, his bag, the friendship. */
+  talkSituation: (npc: string) => TalkSituation;
   /** A finger landed on the supply bus at either the Homestead loading road or Town Square. */
   onSupplyBusTap: (area: "homestead" | "city") => void;
   /** A finger landed on the signpost, the Town Board's entryway now that

@@ -280,6 +280,7 @@ export function StackAcresVisit({ profileId }: { profileId: string }) {
               onTownTalk={noop}
               onTownChoices={noop}
               onGiftTo={noop}
+              onRevivalTap={noop}
               onSupplyBusTap={noop}
               onSignpostTap={noop}
               onRayLetterTap={noop}

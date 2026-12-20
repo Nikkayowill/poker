@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { INSTITUTION_IDS } from "@/lib/stackacres/institutions";
 import { z } from "zod";
 import {
   STACKACRES_CROPS,
@@ -102,6 +103,7 @@ import {
   removeStackAcresSprinklerPiece,
   buyEmpireBuilding,
   buyStackAcresAcre,
+  repairStackAcresInstitution,
   placeOwnedEmpireBuilding,
   pickUpOwnedEmpireBuilding,
   takeOverStackAcresGrocery,
@@ -486,6 +488,7 @@ const bodySchema = z.discriminatedUnion("action", [
   // One acre of the wild land (lib/stackacres/acres.ts). SPENDS Gold, Wood and Stone,
   // priced on the server from how many acres the farm already owns.
   z.object({ action: z.literal("buy-acre"), acreId: z.string().min(1).max(8) }),
+  z.object({ action: z.literal("repair-institution"), institution: z.enum(INSTITUTION_IDS) }),
   // The city grocery (lib/stackacres/grocery.ts). Taking it over is free and development-only; hiring and
   // buying fixtures SPEND Gold, priced on the server; emptying the till CREDITS takings less wages; firing,
   // moving and storing move nothing.
@@ -758,6 +761,8 @@ function run(token: string, action: StackAcresAction, now: Date) {
       return placeOwnedEmpireBuilding(token, { id: action.id, tx: action.tx, ty: action.ty }, now);
     case "buy-acre":
       return buyStackAcresAcre(token, { acreId: action.acreId }, now);
+    case "repair-institution":
+      return repairStackAcresInstitution(token, action.institution, now);
     case "pick-up-building":
       return pickUpOwnedEmpireBuilding(token, { id: action.id }, now);
     case "grocery-take-over":

@@ -1,5 +1,6 @@
 import type { FencePiece } from "@/lib/stackacres/fences";
 import type { NpcId } from "@/lib/stackacres/friendship";
+import type { InstitutionId } from "@/lib/stackacres/institutions";
 import type { PathPiece } from "@/lib/stackacres/cobblestone";
 import type { Sprinkler, SprinklerKind } from "@/lib/stackacres/sprinklers";
 import type { GuardDog } from "@/lib/stackacres/guard-dog";
@@ -491,6 +492,8 @@ export interface StackAcresWorldProps {
   onTownTalk: (talk: TownTalk) => void;
   /** The farmer stopped someone and can chat with them, or null once that is over. */
   onTownChoices: (open: TownTalkChoices | null) => void;
+  /** A City building that stands for a Town Revival institution was tapped (lib/stackacres/revival.ts). */
+  onRevivalTap: (institution: InstitutionId) => void;
   /** "Give a gift" was picked on someone's card: open the gift picker for them. */
   onGiftTo: (npc: NpcId) => void;
   /** A finger landed on the supply bus at either the Homestead loading road or Town Square. */

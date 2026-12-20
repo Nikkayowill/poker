@@ -1,5 +1,7 @@
 import Phaser from "phaser";
 import { isNpcId, type NpcId } from "@/lib/stackacres/friendship";
+import type { InstitutionId } from "@/lib/stackacres/institutions";
+import { INSTITUTION_OF_TAG } from "@/lib/stackacres/revival";
 import { CHARACTER_ORIGIN_Y } from "@/lib/stackacres-td/character-frame";
 import { FOOTPRINT_REACH, advance, approachFootprint, approachSpot, distanceToFootprint, findPath, footClear, footprintOf, steer, tileKey, type Footprint, type Grid, type Point } from "@/lib/stackacres-td/movement";
 import {
@@ -562,6 +564,7 @@ export interface TopdownCallbacks {
   onTownTalk: (talk: TownTalk) => void;
   onTownChoices: (open: TownTalkChoices | null) => void;
   onGiftTo: (npc: NpcId) => void;
+  onRevivalTap: (institution: InstitutionId) => void;
   /** A finger landed on the supply bus at either the Homestead loading road or Town Square. */
   onSupplyBusTap: (area: "homestead" | "city") => void;
   onSignpostTap: () => void;
@@ -3573,6 +3576,8 @@ export class TopdownScene extends Phaser.Scene {
     if (target.kind !== "tag") return;
     const at = this.mapToCss({ x: target.anchor.x, y: target.anchor.y - 16 });
     const [kind, detail] = target.tag.split(":") as [string, string | undefined];
+    // The chapel (the shelter), the grocery, the gym and the stations: their Town Revival repairs.
+    if (this.areaName === "city" && INSTITUTION_OF_TAG[kind]) return cb.onRevivalTap(INSTITUTION_OF_TAG[kind]);
     switch (kind) {
       case "supply-bus":
         return cb.onSupplyBusTap(this.areaName === "homestead" ? "homestead" : "city");

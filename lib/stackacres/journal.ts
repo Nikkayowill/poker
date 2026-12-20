@@ -32,6 +32,7 @@
  */
 
 import type { CommunitySupply } from "./institutions";
+import type { RevivalStages } from "./revival";
 import { CHAPTERS } from "./chapters";
 import type { FarmBoardLine, FarmBoardView } from "./farm-board";
 import { buildCost, buildPlace, costLines, costSummary, type BuildCost, type BuildLine, type BuildPlace } from "./build-cost";
@@ -245,6 +246,8 @@ export interface JournalView {
   readonly skills: readonly SkillProgress[];
   /** What the farm has sent the shelter and the grocery. Null until something has been delivered. */
   readonly community: CommunitySupply | null;
+  /** The four institutions and their stages, shown once the farm has delivered anything or repaired a stage. */
+  readonly revival: RevivalStages | null;
 }
 
 /** One line of the road to the Market. */
@@ -317,6 +320,8 @@ export interface JournalInput {
   readonly gold: number;
   /** Units delivered to the shelter and the grocery, off the last snapshot. Left out before one lands. */
   readonly community?: CommunitySupply;
+  /** How far each Town Revival institution has been repaired, off the last snapshot. */
+  readonly revival?: RevivalStages;
   /** The Market: whether it is the player's, what is still owed on it, and the game day and hour. Left out
    *  before the first snapshot lands. */
   readonly market?: { readonly owned: boolean; readonly loanOwed: number; readonly day: number; readonly hour: number };
@@ -767,6 +772,10 @@ export function journalView(input: JournalInput): JournalView {
     market: journalMarket(input),
     skills: SKILL_IDS.map((id) => skillProgress(id, input.skills?.[id] ?? 0)),
     community: input.community && input.community.shelter + input.community.grocery > 0 ? input.community : null,
+    revival:
+      input.revival && ((input.community && input.community.shelter + input.community.grocery > 0) || Object.values(input.revival).some((stage) => stage > 0))
+        ? input.revival
+        : null,
   };
 }
 

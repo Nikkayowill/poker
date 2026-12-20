@@ -123,7 +123,9 @@ import {
   type NpcId,
   type StackAcresFriendshipView,
 } from "@/lib/stackacres/friendship";
-import type { CommunitySupply } from "@/lib/stackacres/institutions";
+import { INSTITUTION_IDS, type CommunitySupply, type InstitutionId } from "@/lib/stackacres/institutions";
+import { FRESH_REVIVAL, type RevivalStages } from "@/lib/stackacres/revival";
+import { RevivalSheet } from "./RevivalSheet";
 import { machineItemLabel, machineItemNoun, type MachineItemId, type MachineProcessedItem } from "@/lib/stackacres/machine-items";
 import { FISHING_BAIT_ITEM, castTier, type FishSpecies } from "@/lib/stackacres/fishing";
 import { rollGaugeDifficulty } from "@/lib/stackacres/fishing-gauge";
@@ -538,6 +540,8 @@ interface StackAcresResponse {
   contract?: StackAcresContractRow | null;
   /** Units delivered to the shelter and the grocery (lib/stackacres/institutions.ts). */
   community?: CommunitySupply;
+  /** How far each Town Revival institution has been repaired (lib/stackacres/revival.ts). */
+  revival?: RevivalStages;
   /** Standing earned to date, for the town board's own header. Optional on the
    *  same terms as the four above. */
   influence?: number;
@@ -935,6 +939,8 @@ export function StackAcresFarm() {
   }));
   const [rainy, setRainy] = useState(false);
   const [community, setCommunity] = useState<CommunitySupply>({ shelter: 0, grocery: 0 });
+  const [revival, setRevival] = useState<RevivalStages>(FRESH_REVIVAL);
+  const [revivalOpen, setRevivalOpen] = useState<InstitutionId | null>(null);
   const [rainyDays, setRainyDays] = useState<readonly number[]>([]);
   /**
    * The farm clock (lib/stackacres/clock.ts): this farm's offset, and how far
@@ -1888,6 +1894,10 @@ export function StackAcresFarm() {
     if (data.grocery !== undefined) setGrocery(data.grocery);
     if (data.lounge) setLounge(data.lounge);
     if (typeof data.rainy === "boolean") setRainy(data.rainy);
+    const nextRevival = data.revival;
+    if (nextRevival) {
+      setRevival((now) => (INSTITUTION_IDS.every((id) => now[id] === nextRevival[id]) ? now : nextRevival));
+    }
     const nextCommunity = data.community;
     if (nextCommunity) {
       setCommunity((now) => (now.shelter === nextCommunity.shelter && now.grocery === nextCommunity.grocery ? now : nextCommunity));
@@ -3696,6 +3706,12 @@ export function StackAcresFarm() {
     [act],
   );
 
+  /** A City building that stands for a Town Revival institution was tapped: its repair sheet. */
+  const onWorldRevivalTap = useCallback((institution: InstitutionId) => {
+    panelSound();
+    setRevivalOpen(institution);
+  }, []);
+
   /**
    * The Workshop's actions, adapted from `act`'s fixed `ContractActionResult`
    * shape: `lastProcessing` is where the
@@ -4320,10 +4336,12 @@ export function StackAcresFarm() {
       bus: supplyBus ? { view: supplyBus, phase: busPhaseAt(clockDay, clockHour), hour: clockHour } : null,
       market: grocery ? { owned: grocery.owned, loanOwed: grocery.loanOwed, day: clockDay, hour: clockHour } : undefined,
       community,
+      revival,
     }),
     [
       gold,
       community,
+      revival,
       processing.inventory,
       processing.contract,
       processing.machines,
@@ -4859,6 +4877,7 @@ export function StackAcresFarm() {
               onTownTalk={onWorldTownTalk}
               onTownChoices={onWorldTownChoices}
               onGiftTo={onWorldGiftTo}
+              onRevivalTap={onWorldRevivalTap}
               onSupplyBusTap={onWorldSupplyBusTap}
               marketForSale={grocery !== null && !grocery.owned}
               shelvesBare={supplyBus?.bareShelves ?? false}
@@ -5761,6 +5780,18 @@ export function StackAcresFarm() {
           onWater={onWaterGreenhouse}
           onCollect={onCollectGreenhouse}
           onClose={closeGreenhouse}
+        />
+      )}
+      {revivalOpen && (
+        <RevivalSheet
+          institution={revivalOpen}
+          stages={revival}
+          community={community}
+          held={(item) => processing.inventory[item] ?? 0}
+          gold={profile?.unlimitedGold ? null : gold}
+          busy={isPending(`repair-institution:${revivalOpen}`)}
+          onRepair={() => act({ action: "repair-institution", institution: revivalOpen })}
+          onClose={() => { panelSound(); setRevivalOpen(null); }}
         />
       )}
       {showContracts && (

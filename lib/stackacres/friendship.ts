@@ -3,19 +3,14 @@
  * earns points toward a permanent ladder of keepsake rewards, Stardew
  * Valley's own gift-giving loop scaled down to StackAcres' own cadence.
  *
- * A SECOND, FREE DAY GATE: alongside a gift, a player can also just say hi
- * (`applyGreet`) -- no item, a smaller flat award, and its own
- * `lastGreetedDay` so greeting and gifting never compete for the same
- * counted-once-a-day slot. This is what makes clicking an NPC with nothing
- * else to say ("nothing to give him," or a traveler whose quest is already
- * done) still build the relationship rather than doing nothing.
+ * Talking earns nothing. Friendship only grows from gifts. `lastGreetedDay`
+ * is a leftover column from the old "say hi" point and is no longer written.
  *
  * Pierre and Ivy are in `FRIENDSHIP_NPCS` for exactly this reason: they are
  * two of the eleven story travelers (lib/stackacres/story/) who stay on the
  * farm once their own quest line finishes, and until now a tap after that
  * point always showed the same static "nothing new to say" line forever.
- * A greet gives them the same slow-building relationship Ray's gifts
- * already have. Their gift preferences start empty (every gift reads
+ * Their gift preferences start empty (every gift reads
  * "neutral") rather than invented from nothing -- a later pass can give
  * them real preferences once they have items associated with their
  * personalities.
@@ -213,7 +208,7 @@ export const KEEPSAKE_CATALOGUE: Readonly<Record<KeepsakeId, KeepsakeDef>> = {
 };
 
 /** One rung on the ladder: the point total it takes, the keepsake it grants
- *  the first time a gift or greet reaches it, and the title the dialogue
+ *  the first time a gift reaches it, and the title the dialogue
  *  shows from then on. Short by design -- a handful of real moments, not a
  *  grind. Every `points` value in
  *  one NPC's ladder is unique and ascending; friendship.test.ts holds both. */
@@ -228,8 +223,7 @@ export interface FriendshipRung {
  *  npc), but each NPC's own keepsakes and titles, since a keepsake earned
  *  from Pierre reading "Ray gives you his Carved Whistle" would be a bug,
  *  not a reuse. At one loved gift (3 points) per UTC day, the ladder takes
- *  3/8/15/25 days. A greet alone (1 point/day) takes
- *  9/24/45/75 days, the plain-friendship pace for someone never gifted at all. */
+ *  3/8/15/25 days. */
 export const FRIENDSHIP_LADDER: Readonly<Record<NpcId, readonly FriendshipRung[]>> = {
   ivy: [
     { points: 9, keepsake: "pressed_seed_packet", title: "Greenhouse Regular" },
@@ -237,8 +231,8 @@ export const FRIENDSHIP_LADDER: Readonly<Record<NpcId, readonly FriendshipRung[]
     { points: 45, keepsake: "hand_drawn_seed_chart", title: "Fellow Botanist" },
     { points: 75, keepsake: "hyperdense_bloom", title: "Kindred Sprout" },
   ],
-  // Keepsakes and titles for everyone else are Kayo's to write. Until then their ladder is empty: gifts and
-  // greets still build points, and nothing is granted.
+  // Keepsakes and titles for everyone else are Kayo's to write. Until then their ladder is empty: gifts still build
+  // points, and nothing is granted.
   ray: [],
   pierre: [],
   ada: [],
@@ -258,7 +252,7 @@ export const FRIENDSHIP_LADDER: Readonly<Record<NpcId, readonly FriendshipRung[]
   uma: [],
 };
 
-/** The point thresholds the server's gift and greet calls check for `npc`: that NPC's own ladder, so someone
+/** The point thresholds the server's gift call check for `npc`: that NPC's own ladder, so someone
  *  with no keepsakes written yet can never be handed a rung that does not exist. */
 export function rungThresholdsFor(npc: NpcId): readonly number[] {
   return FRIENDSHIP_LADDER[npc].map((rung) => rung.points);
@@ -277,9 +271,7 @@ export interface StoredFriendship {
   points: number;
   /** `YYYY-MM-DD` in UTC, or null before a first gift. */
   lastGiftedDay: string | null;
-  /** `YYYY-MM-DD` in UTC, or null before a first plain greet. A separate
-   *  gate from `lastGiftedDay` -- see this file's own header for why
-   *  greeting and gifting can never share one gate. */
+  /** Left over from the removed "say hi" point. Still read from the table, never written. */
   lastGreetedDay: string | null;
   claimedRungs: readonly number[];
 }
@@ -288,17 +280,9 @@ export function freshFriendship(): StoredFriendship {
   return { points: 0, lastGiftedDay: null, lastGreetedDay: null, claimedRungs: [] };
 }
 
-/** A plain "say hi" awards, per NPC per UTC day -- flat, and never above a
- *  "neutral" gift's own 1 point (it can tie one, on an item the NPC has no
- *  preference for at all, but never beat a liked or loved gift). A greet
- *  costs nothing, so every NPC in FRIENDSHIP_NPCS needs at least one liked
- *  or loved item in NPC_GIFT_CATALOGUE or gifting them would never be worth
- *  more than showing up for free -- friendship.test.ts holds that rule. */
-export const GREET_POINTS = 1;
-
 /** The first ladder rung whose threshold `points` has now reached that is
- *  not already in `claimedRungs` -- at most one, since a single gift or
- *  greet only ever adds a few points and the ladder's own gaps are wider
+ *  not already in `claimedRungs` -- at most one, since a single gift
+ *  only ever adds a few points and the ladder's own gaps are wider
  *  than the richest gift is worth. */
 function nextUnclaimedRung(npc: NpcId, points: number, claimedRungs: readonly number[]): number | null {
   const ladder = FRIENDSHIP_LADDER[npc];
@@ -341,44 +325,12 @@ export function applyGift(stored: StoredFriendship, npc: NpcId, item: MachineIte
   };
 }
 
-export type GreetOutcome = "greeted" | "already-greeted-today";
-
-export interface GreetResult {
-  next: StoredFriendship;
-  outcome: GreetOutcome;
-  pointsAwarded: number;
-  grantedRung: number | null;
-}
-
-/**
- * What saying hi to `npc` right now does to a stored friendship record. Same
- * shape as `applyGift` but its own day gate (`lastGreetedDay`) and no item
- * -- see this file's own header for why the two never share a gate. Pure,
- * same posture as `applyGift`.
- */
-export function applyGreet(stored: StoredFriendship, npc: NpcId, today: string): GreetResult {
-  if (stored.lastGreetedDay === today) {
-    return { next: stored, outcome: "already-greeted-today", pointsAwarded: 0, grantedRung: null };
-  }
-  const pointsAwarded = GREET_POINTS;
-  const points = stored.points + pointsAwarded;
-  const grantedRung = nextUnclaimedRung(npc, points, stored.claimedRungs);
-  const claimedRungs = grantedRung === null ? stored.claimedRungs : [...stored.claimedRungs, grantedRung];
-  return {
-    next: { ...stored, points, lastGreetedDay: today, claimedRungs },
-    outcome: "greeted",
-    pointsAwarded,
-    grantedRung,
-  };
-}
-
 /** The read-only projection the client renders. Points never lapse or
  *  decay -- a missed day costs nothing at all,
  *  the same "no punishment" posture this file's own header commits to. */
 export interface StackAcresFriendshipView {
   points: number;
   giftedToday: boolean;
-  greetedToday: boolean;
   /** The highest claimed rung's title, or null before the first one. */
   title: string | null;
   nextRungPoints: number | null;
@@ -401,7 +353,6 @@ export function friendshipView(npc: NpcId, stored: StoredFriendship, now: Date):
   return {
     points: stored.points,
     giftedToday: stored.lastGiftedDay === today,
-    greetedToday: stored.lastGreetedDay === today,
     title: lastClaimed?.title ?? null,
     nextRungPoints: nextRung?.points ?? null,
     nextRungTitle: nextRung?.title ?? null,

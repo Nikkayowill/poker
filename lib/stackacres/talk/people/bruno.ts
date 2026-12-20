@@ -1,0 +1,38 @@
+import { below, delivered, has, morning, stage, type Persona } from "../types";
+
+/** Bruno: laid-back, candid, likes simple routines and no-strings company. */
+export const BRUNO: Persona = {
+  asks: { general: "How's the slow life?" },
+  hello: {
+    first: ["Oh, hey. You're the new farmer? Cool. I'm Bruno. I mostly walk around.", "Hey! New face. That's rare. In a good way."],
+    regular: ["Hey. No rush, right?", "Oh, hey. Walking anywhere? I'll walk.", "Farmer! Good timing. I was doing nothing.", { say: "Morning. Best part of the day, honestly.", when: morning }],
+    again: ["Hey, round two. I'm not complaining.", "You keep finding me. I'm easy to find."],
+    away: ["There you are. Thought you'd moved to the city.", "Hey stranger. Missed having someone to talk to."],
+  },
+  general: [
+    "Turns out I don't need much. Bread, a walk, a bench.",
+    "I work from the bench sometimes. Best office I've had.",
+    "Mateo's biscuits ruin every other biscuit.",
+    "Fish chowder at the quay. That's a day done right.",
+    "Ever just watch the river? Underrated.",
+    "Pierre gets it. Too much pressure fries you.",
+    "Pablo beat me at cards again. I'm getting closer. Maybe.",
+    "Small life. Good naps.",
+  ],
+  needs: [
+    { say: "Is that fish fry? Okay, now I'm hungry.", when: has("fish_fry", "fish_chowder") },
+    { say: "The grocery runs on the Supply Board. Fresh stuff from farms like yours keeps it open.", when: below("grocery", 1) },
+    { say: "Quinn's got the deliveries she needs. The grocery just needs fixing up now.", when: delivered("grocery", 20) },
+    { say: "Grocery looks great since the fix-up. I go every day now. Twice, sometimes.", when: stage("grocery", 1) },
+    "Me? I'm good. But the board always wants fresh food. Tomatoes, corn, the works.",
+  ],
+  story: [
+    "I grew up with a big house and a pool. Never felt this relaxed there.",
+    "Old friends only called when they wanted something. You just say hi. I like that.",
+    { say: "Offices made me feel boxed in. Here I can breathe.", minTalks: 2 },
+    { say: "My family still thinks I'm wasting my life. I think I found it.", minTalks: 5 },
+    { say: "You're a real friend, you know that? Didn't have many before.", minTalks: 8 },
+  ],
+  gift: ["For me? You're making my whole week.", "No way. Okay, let's see."],
+  bye: ["Alright, I'm off to the docks.", "Catch you later. No hurry.", "Good chat. Seriously.", "Bakery's calling. Later."],
+};

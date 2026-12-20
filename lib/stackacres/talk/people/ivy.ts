@@ -1,0 +1,36 @@
+import { below, delivered, has, stage, type Persona } from "../types";
+
+/** Beara (stored as `ivy`): civil engineering student, farmhand and friend. Upbeat, articulate, lights up about how things are built. */
+export const IVY: Persona = {
+  asks: { general: "What are you working on?", needs: "Can I help?" },
+  hello: {
+    first: ["Hey, you! I'm Beara. I'm studying civil engineering. Need a hand with anything?", "Oh, hi! You're the farmer? I have so many ideas for your drainage."],
+    regular: ["Hey, you! Need a hand with anything?", "Oh, hi! I've been thinking about your irrigation.", "Hey! Good timing. I just solved something.", "Hi! How's the farm? And, importantly, the soil?"],
+    again: ["Hi again! I thought of something while you were gone.", "Oh, hey! I was just about to find you."],
+    away: ["You're back! I've drawn three diagrams since you left.", "Hi! I kept your beds watered. Was that okay?"],
+  },
+  general: [
+    "I fixed the coop hinge. You're welcome!",
+    "Got a puzzle for me? Or a biscuit? Either works.",
+    "I'm mapping the town's drains. For fun.",
+    "This square needs better benches. I've drawn them already.",
+    "Elsie and Pierre are my favourite people to talk to. Different reasons, both great.",
+    "Everything's a puzzle if you ask the right question.",
+  ],
+  needs: [
+    { say: "Biscuits? Cake? Okay, you know me too well.", when: has("biscuits", "cake") },
+    { say: "Is that salad? I could eat that all day. Hand it over!", when: has("salad", "lettuce", "spinach") },
+    { say: "The shelter's repairs are my favourite project. I've drawn the roof three times.", when: below("shelter", 1) },
+    { say: "Deliveries are in. The shelter just needs Gold, wood and stone, and I can start on the roof.", when: delivered("shelter", 8) },
+    { say: "The shelter roof is done and it's perfect. The load calculations are chef's kiss.", when: stage("shelter", 1) },
+    "The grocery's next. The shelving layout is a fun puzzle. Keep those deliveries coming.",
+  ],
+  story: [
+    "I'm a civil engineering student. I like structures, water, and weird drawings.",
+    "I helped design the new shelter supports. It's the best thing I've done.",
+    { say: "I volunteer here because it matters. A good building feeds a whole street.", minTalks: 3 },
+    { say: "I turned down a summer job to stay. I'd do it again.", minTalks: 6 },
+  ],
+  gift: ["For me? You're the best! Let me see!", "A gift! Okay, I'm too excited. Show me!"],
+  bye: ["Okay, back to my diagrams!", "See you soon! Think about drainage.", "Bye! Go be brilliant.", "Catch you later!"],
+};

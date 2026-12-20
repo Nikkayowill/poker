@@ -1,0 +1,37 @@
+import { below, has, stage, type Persona } from "../types";
+
+/** Kito (stored as `kiko`): trainer. Warm Nigerian cadence, calm authority, "one rep, one day at a time." */
+export const KIKO: Persona = {
+  asks: { general: "How's training?", needs: "Can I help?" },
+  hello: {
+    first: ["Welcome, my friend. I am Kito. I train people. You look strong already.", "Ah, hello! Breathe first, then we talk."],
+    regular: ["My friend! How is the body today?", "Ah, good to see you. Stand tall.", "Welcome, welcome. You look strong today.", "Hello, farmer. Shoulders back."],
+    again: ["You are back! Good. Consistency is everything.", "Twice today! You are training already."],
+    away: ["A few days away! The body forgets. Let us start easy.", "My friend! Where have you been? Come, stretch."],
+  },
+  general: [
+    "Small steps every day. That is how a mountain moves.",
+    "Bruno did ten push-ups today. Ten! I am proud.",
+    "Rest is part of training. Sleep well tonight.",
+    "Do not compare. Only be better than yesterday.",
+    "Venison stew after a long run. Ah. Perfect.",
+    "Carrying water is training. You are already an athlete.",
+  ],
+  needs: [
+    { say: "Spinach! Broccoli! Bell pepper! Now we are talking, those make a strong body.", when: has("spinach", "broccoli", "bell_pepper") },
+    { say: "Is that trout? High-protein. Beautiful.", when: has("trout", "prime_venison", "venison_stew") },
+    { say: "The gym is waiting on the shelter. Once people are warm and fed, we rebuild it together.", when: below("gym", 1) },
+    { say: "The gym is open! Bring wood and stone for the next stage, and we will grow it.", when: stage("gym", 1) },
+    { say: "A strong town starts at the shelter. Then the gym. Then everything.", when: below("shelter", 2) },
+    "Eat your greens. Spinach, broccoli. Your legs will thank you.",
+  ],
+  story: [
+    "I ran a gym once, back home. Good people. Hard work.",
+    "I have five nieces and nephews. They would beat you in a race. All five.",
+    { say: "Here, I have a new start. I do not take it for granted.", minTalks: 3 },
+    { say: "I came with very little. But I learned this: the body can rebuild, and so can a life.", minTalks: 6 },
+    { say: "You have made this town my home. Thank you, my friend.", minTalks: 9 },
+  ],
+  gift: ["For me? You are too kind. Let me see.", "A gift! My friend. Thank you. Show me."],
+  bye: ["Go well. Drink water.", "One rep, one day. See you, my friend.", "Shoulders back as you walk away. Good.", "Come train with us soon."],
+};

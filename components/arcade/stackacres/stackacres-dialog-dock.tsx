@@ -34,6 +34,8 @@ export function StackAcresDialogDock({ cards, children }: { cards: readonly Dock
       {waiting}
       {shown.map((card) => (
         <section key={card.key} className="sa-dock-card" aria-label={card.name} data-dock-card={card.key}>
+          {/* Keyed by the line, so every new thing they say sweeps a shine across the card again. */}
+          <span key={card.line} className="sa-dock-shine" aria-hidden="true" />
           {card.onClose && (
             <button type="button" className="sa-dock-close" aria-label="Close" onClick={card.onClose}>
               ×

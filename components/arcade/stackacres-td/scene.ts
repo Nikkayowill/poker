@@ -1,5 +1,9 @@
+import { Conversation } from "@/lib/stackacres/talk/conversation";
+import { afterTalk, recall, remember } from "@/lib/stackacres/talk/memory";
+import { PEOPLE } from "@/lib/stackacres/talk/people";
+import type { TalkSituation, Topic } from "@/lib/stackacres/talk/types";
 import Phaser from "phaser";
-import { isNpcId, type NpcId } from "@/lib/stackacres/friendship";
+import { type NpcId } from "@/lib/stackacres/friendship";
 import { INSTITUTION_IDS, type InstitutionId } from "@/lib/stackacres/institutions";
 import { FRESH_REVIVAL, INSTITUTION_OF_TAG, revivalGateShows, type RevivalGate, type RevivalStages } from "@/lib/stackacres/revival";
 import { CHARACTER_ORIGIN_Y } from "@/lib/stackacres-td/character-frame";
@@ -174,7 +178,6 @@ import { TownChoices } from "./town-choices";
 import { SupplyBusRig } from "./supply-bus-rig";
 import { busPhaseAt } from "@/lib/stackacres/supply-bus";
 import { HOMESTEAD_PORCH, RAY_LETTER_AT } from "@/lib/stackacres/first-days";
-import type { Ask } from "@/lib/stackacres-td/town-talk";
 import { WorksiteCrew } from "./worksite-crew";
 import { setAmbienceRoom } from "@/lib/audio/stackacres-ambience";
 import { SPEAKER_DUCK, roomMusicGain, roomOf } from "@/lib/stackacres/ambience-plan";
@@ -562,6 +565,7 @@ export interface TopdownCallbacks {
   onTownTalk: (talk: TownTalk) => void;
   onTownChoices: (open: TownTalkChoices | null) => void;
   onGiftTo: (npc: NpcId) => void;
+  talkSituation: (npc: string) => TalkSituation;
   onRevivalTap: (institution: InstitutionId) => void;
   /** A finger landed on the supply bus at either the Homestead loading road or Town Square. */
   onSupplyBusTap: (area: "homestead" | "city") => void;
@@ -5599,13 +5603,68 @@ export class TopdownScene extends Phaser.Scene {
     return true;
   }
 
-  /** Two things to say to someone who has stopped: small talk, or what's going on. On their card in the dialog dock. */
-  private openTownChoices(name: string): void {
+  /**
+   * Tapping someone starts a conversation (lib/stackacres/talk/). They open with a hello that fits, and the farmer
+   * picks what to bring up on their card: how they are, what they need, the news, their story, a gift. They
+   * answer from what is true in his game, and remember earlier visits. Anyone without lines written yet falls back
+   * to the town-talk answers with a Next button.
+   */
+  private openTownChoices(name: string): boolean {
     const node = this.npcSprites.get(name);
-    if (!node) return;
+    if (!node) return false;
     const anchor = () => (node.sprite.visible ? { x: node.sprite.x, y: node.sprite.y } : null);
-    const ask = (kind: Ask) => () => {
-      const answer = this.walkers.answerFarmer(name, kind);
+    this.choicesAt = this.time.now;
+    const persona = PEOPLE[name];
+    if (!persona) {
+      this.openTownTalkChoices(name, anchor);
+      return true;
+    }
+    const day = this.routineDay();
+    const memory = recall(name, day);
+    const talk = new Conversation(
+      persona,
+      { ...this.callbacks.talkSituation(name), hour: this.routineHour(), day, talks: memory.talks, lastDay: memory.lastDay },
+      memory.seen,
+      Math.random,
+    );
+    const show = (turn: { line: string; replies: readonly Topic[]; done: boolean }) => {
+      // The idle clock starts once the line has been read, so a long line doesn't eat the time to answer.
+      this.choicesAt = this.time.now + turn.line.length * 55;
+      remember(name, afterTalk(memory, talk.said, day));
+      this.callbacks.onTownTalk({ name, text: turn.line, ms: 2200 + turn.line.length * 55 });
+      if (turn.done || turn.replies.length === 0) {
+        this.choices.close();
+        return;
+      }
+      this.choices.open(
+        name,
+        anchor,
+        turn.replies.map((topic) => ({
+          label: talk.label(topic),
+          onPick: () => {
+            if (topic !== "gift") {
+              show(talk.ask(topic));
+              return;
+            }
+            show(talk.ask("gift"));
+            this.callbacks.onGiftTo(name as NpcId);
+          },
+        })),
+      );
+    };
+    show(talk.open());
+    return true;
+  }
+
+  /** Opens a conversation with someone on the map, for taps the page decides how to answer (lib/stackacres/talk/). */
+  startTalk(name: string): boolean {
+    return this.openTownChoices(name);
+  }
+
+  /** Someone with no written lines yet: what town-talk.ts says, one answer after another. */
+  private openTownTalkChoices(name: string, anchor: () => { x: number; y: number } | null): void {
+    const next = (): void => {
+      const answer = this.walkers.answerFarmer(name, "chat");
       this.choicesAt = this.time.now;
       if (!answer) {
         this.choices.close();
@@ -5614,14 +5673,8 @@ export class TopdownScene extends Phaser.Scene {
       this.callbacks.onTownTalk({ name, text: answer.text, ms: 2200 + answer.text.length * 55 });
       if (answer.done) this.choices.close();
     };
-    this.choicesAt = this.time.now;
-    this.choices.open(name, anchor, [
-      { label: "Chat", onPick: ask("chat") },
-      // Everyone on the personality board takes gifts (lib/stackacres/friendship.ts).
-      ...(isNpcId(name)
-        ? [{ label: "Give a gift", onPick: () => { this.choices.close(); this.callbacks.onGiftTo(name); } }]
-        : []),
-    ]);
+    this.choices.open(name, anchor, [{ label: "Next", onPick: next }]);
+    next();
   }
 
   /** The Supply Truck driving to, parked at, or leaving the Homestead or the Town, drawn from the farm clock. */

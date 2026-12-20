@@ -1,0 +1,35 @@
+import { has, rainy, type Persona } from "../types";
+
+/** Mabel: has shopped these stalls for forty years. Gentle, chatty, a little slow on her knees, knows everyone's business kindly. */
+export const MABEL: Persona = {
+  asks: { general: "How are your knees?", story: "Tell me about the old days" },
+  hello: {
+    first: ["Oh, hello, dear. You're the new farmer. Forty years I've shopped these stalls and I know every face but yours.", "Well now. A new face at the stalls. Come, let me look at you."],
+    regular: ["Hello again, dear.", "Oh, there you are. I was just thinking about you.", "Hello, dear. Mind the cobbles, they're slick.", { say: "Rain, dear. I'm going slow today.", when: rainy }],
+    again: ["Back again, dear? You'll wear a path.", "Twice in a day. I do like that."],
+    away: ["Oh, you've been away, dear. The stalls felt quiet.", "There you are! I was starting to worry."],
+  },
+  general: [
+    "My knees aren't what they were. The long way round suits me fine.",
+    "I take the long way to the stalls just to be out.",
+    "Lena came by with a loaf. That girl will be the end of my budget.",
+    "Hugo and I sit on the green some afternoons. He talks, I nod.",
+    "Cora's seed stall used to be a handcart, you know.",
+    "I know how every vegetable on this square should feel in the hand.",
+  ],
+  needs: [
+    { say: "Are those tomatoes? Oh, they're lovely. Mine never come out half as plump.", when: has("tomato", "potato", "corn") },
+    { say: "Is that cheese? Set it down, dear, let me see.", when: has("cheese", "milk", "eggs") },
+    "Fresh food on the Supply Board keeps the shelves full for folks without a pantry.",
+    "A good stew on the board does more for the shelter than a sermon.",
+    "I buy what's freshest. Whoever grows that is doing a fine thing.",
+  ],
+  story: [
+    "Forty years of Saturdays at these stalls. I could shop them blindfolded.",
+    "My husband carried my basket. I still hold it the way he did.",
+    { say: "This square was mud when I first came. Then they laid the stone.", minTalks: 3 },
+    { say: "You've been kind to an old woman who talks too much. I'll remember it.", minTalks: 6 },
+  ],
+  gift: ["For me, dear? You shouldn't have. Let me see.", "Oh my. A present. Show me."],
+  bye: ["Off you go, dear. Mind the cobbles.", "Lovely talking. Take your time.", "Goodbye, dear. Come by the stalls.", "I'll see you Saturday. And every other day."],
+};

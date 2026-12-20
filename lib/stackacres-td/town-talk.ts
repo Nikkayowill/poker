@@ -395,8 +395,6 @@ const GENERIC_REPLY = [
   "You're not wrong.", "I'd say so.", "Is that so?", "Well, there you go.", "That's the way of it.", "Hm. Fair point.",
 ];
 
-const BUSY = ["Busy, though.", "Never a dull moment.", "Mustn't grumble.", "Same as ever.", "Can't complain, can I?"];
-
 const CLOSERS: Record<Exclude<Period, "night">, readonly string[]> = {
   dawn: ["Better get on before it gets busy.", "I'll leave you to your morning.", "See you later, then.", "Mind the cold."],
   morning: ["Best get on.", "Can't stand about all day.", "Good talking.", "Off I go, then."],
@@ -572,7 +570,7 @@ export class TownTalk {
     if (ask === "chat") {
       if (times === 0) return reply(this.say(speaker, this.pick(place && this.random() < 0.5 ? place.open : forWeather(PERIOD_OPEN[period], moment.rainy), speaker)));
       if (times === 1) return reply(this.say(speaker, this.pick(persona.work, speaker)));
-      if (times === 2) return reply(this.say(speaker, persona.fond ? `I do love ${persona.fond}. Never get tired of it.` : this.pick(BUSY, speaker)));
+      if (times === 2) return reply(this.say(speaker, persona.fond ? `I do love ${persona.fond}. Never get tired of it.` : this.pick(persona.work, speaker)));
       return { text: this.say(speaker, this.pick(WRAP_UP, speaker)), done: true };
     }
     const choices: string[] = [];
@@ -641,7 +639,6 @@ export class TownTalk {
         op(opener, this.pick(lead.work, opener));
         const mine = PERSONAS[replier] ?? FALLBACK;
         op(replier, this.random() < 0.5 ? this.pick(GENERIC_REPLY, replier) : this.pick(mine.work, replier));
-        if (this.random() < 0.4) op(opener, this.pick(BUSY, opener));
         break;
       }
       case "gossip": {

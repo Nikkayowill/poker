@@ -46,7 +46,6 @@ import {
   sellStackAcresItem,
   payStackAcresUpkeep,
   processRecipe,
-  greetStackAcresNpc,
   buyStackAcresSeed,
   claimStackAcresStarterSeeds,
   gatherStackAcresForage,
@@ -2451,8 +2450,6 @@ describe("the currency wall", () => {
       "gather-forage",
       // Moves no Gold either way: a gift spends a processing-track item, not a purse.
       "give-gift",
-      // Moves no Gold either way, and no item either -- a plain greet.
-      "greet-npc",
       // The city grocery. Buying a fixture or decor SPENDS Gold, refunded if it can't go down.
       "grocery-buy",
       // PAYS Gold: the till's takings less wages, never below nothing, at most once for what it held.
@@ -3147,7 +3144,6 @@ describe("idempotency keys", () => {
     await twice("sell", () => sellStackAcresItem(token, { item: "wheat", quantity: 2, buyer: "grain-elevator" }, T0));
     expect((await readStackAcresInventory(id)).wheat).toBe(8);
     expect(await balance(token)).toBe(goldBefore + 2 * machineItemSellPrice("wheat"));
-    await twice("greet-npc", () => greetStackAcresNpc(token, "ivy", T0));
     await twice("chop-tree", () => chopStackAcresWoodTree(token, "homestead-1", T0));
     await twice("buy-hunting-tag", () => buyStackAcresHuntingTag(token, T0));
   });

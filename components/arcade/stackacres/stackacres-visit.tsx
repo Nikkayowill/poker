@@ -283,6 +283,7 @@ export function StackAcresVisit({ profileId }: { profileId: string }) {
               onTownTalk={noop}
               onTownChoices={noop}
               onGiftTo={noop}
+              talkSituation={() => ({ rainy: false, revival: FRESH_REVIVAL, community: { shelter: 0, grocery: 0 }, holding: {}, points: 0, giftedToday: false, wanted: 0 })}
               onRevivalTap={noop}
               onSupplyBusTap={noop}
               onSignpostTap={noop}

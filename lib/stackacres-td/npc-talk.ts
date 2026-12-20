@@ -29,6 +29,9 @@ export interface Chat {
 type SharedTopic = Exclude<Topic, "pair" | "town">;
 interface Voice {
   topics: Record<SharedTopic, { open: string[]; reply: string[] }>;
+  /** The "sky" topic on a rainy day, for Kayo to write. Until both speakers have lines here, a rainy day
+   *  skips the sky topic rather than have someone praise the sunshine in a downpour. */
+  rainySky?: { open: string[]; reply: string[] };
   /** Short acknowledgements, the "mm" of someone listening. */
   nod: string[];
 }
@@ -105,6 +108,11 @@ function topicsFor(hour: number): SharedTopic[] {
   return ORDER.filter((topic) => topic !== "supper" || (hour >= 11 && hour < 20));
 }
 
+/** Whether a voice has rain lines to open and answer the sky topic with. */
+function hasRainySky(voice: Voice): boolean {
+  return (voice.rainySky?.open.length ?? 0) > 0 && (voice.rainySky?.reply.length ?? 0) > 0;
+}
+
 /** Reading time for a line, in ms: a beat to start, then the length of it. */
 function readMs(text: string): number {
   return 1300 + text.length * 32;
@@ -113,9 +121,10 @@ function readMs(text: string): number {
 /**
  * Two people's chat. `lastTopic` is the topic they had last time (never picked again straight away). About
  * half the time it is an exchange only this pair would have; otherwise small talk on a shared topic, where
- * either can open, the other answers, and sometimes the opener gives a short nod to close.
+ * either can open, the other answers, and sometimes the opener gives a short nod to close. On a rainy day the
+ * sky topic uses each voice's `rainySky` lines, or is skipped while either has none.
  */
-export function composeChat(a: string, b: string, hour: number, random: () => number, lastTopic?: Topic): Chat | null {
+export function composeChat(a: string, b: string, hour: number, random: () => number, lastTopic?: Topic, rainy = false): Chat | null {
   const first = VOICES[a];
   const second = VOICES[b];
   if (!first || !second) return null;
@@ -127,14 +136,17 @@ export function composeChat(a: string, b: string, hour: number, random: () => nu
     topic = "pair";
     texts = pick(exchanges);
   } else {
-    const options = topicsFor(hour).filter((option) => option !== lastTopic);
-    topic = pick(options);
+    const wetSky = rainy && hasRainySky(first) && hasRainySky(second);
+    const options = topicsFor(hour).filter((option) => option !== lastTopic && (option !== "sky" || !rainy || wetSky));
+    const shared: SharedTopic = pick(options);
+    topic = shared;
     const [opener, replier, openVoice, replyVoice] = random() < 0.5 ? [a, b, first, second] : [b, a, second, first];
+    const linesOf = (voice: Voice) => (shared === "sky" && wetSky && voice.rainySky ? voice.rainySky : voice.topics[shared]);
     texts = [
-      [opener, pick(openVoice.topics[topic].open)],
-      [replier, pick(replyVoice.topics[topic].reply)],
+      [opener, pick(linesOf(openVoice).open)],
+      [replier, pick(linesOf(replyVoice).reply)],
     ];
-    if (random() < 0.4) texts.push([opener, random() < 0.5 ? pick(openVoice.nod) : pick(openVoice.topics[topic].reply)]);
+    if (random() < 0.4) texts.push([opener, random() < 0.5 ? pick(openVoice.nod) : pick(linesOf(openVoice).reply)]);
   }
   const lines: Line[] = [];
   let at = 0;
@@ -147,7 +159,10 @@ export function composeChat(a: string, b: string, hour: number, random: () => nu
 
 /** Every line anyone can say, for tests that check them. */
 export function allLines(): { who: string; topic: Topic; text: string }[] {
-  const shared = Object.entries(VOICES).flatMap(([who, voice]) => ORDER.flatMap((topic) => [...voice.topics[topic].open, ...voice.topics[topic].reply].map((text) => ({ who, topic, text }))));
+  const shared = Object.entries(VOICES).flatMap(([who, voice]) => [
+    ...ORDER.flatMap((topic) => [...voice.topics[topic].open, ...voice.topics[topic].reply].map((text) => ({ who, topic, text }))),
+    ...[...(voice.rainySky?.open ?? []), ...(voice.rainySky?.reply ?? [])].map((text) => ({ who, topic: "sky" as Topic, text })),
+  ]);
   const nods = Object.entries(VOICES).flatMap(([who, voice]) => voice.nod.map((text) => ({ who, topic: "work" as Topic, text })));
   const paired = Object.values(PAIRS).flatMap((list) => list.flatMap((lines) => lines.map(([who, text]) => ({ who, topic: "pair" as Topic, text }))));
   return [...shared, ...nods, ...paired];

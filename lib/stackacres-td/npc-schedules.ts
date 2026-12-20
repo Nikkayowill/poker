@@ -217,6 +217,14 @@ const FOUNDING_ROUTINES: Record<string, Routine> = {
         { hour: 20.5, station: "ray-home" },
       ],
     },
+    // Rain: no well run, the day at his barn counter, out to the hens at noon, then the covered porch.
+    rainy: [
+      { hour: 7, station: "ray-counter" },
+      { hour: 12, station: "ray-hens" },
+      { hour: 13, station: "ray-counter" },
+      { hour: 18, station: "ray-porch" },
+      { hour: 20.5, station: "ray-home" },
+    ],
   },
   pierre: {
     speed: 38,
@@ -241,6 +249,13 @@ const FOUNDING_ROUTINES: Record<string, Routine> = {
         { hour: 21, station: "pierre-rest" },
       ],
     },
+    // Rain: no market trip, most of the day under the porch roof.
+    rainy: [
+      { hour: 7, station: "pierre-yard" },
+      { hour: 9, station: "ray-porch" },
+      { hour: 17, station: "pierre-yard" },
+      { hour: 21, station: "pierre-rest" },
+    ],
   },
   ivy: {
     speed: 38,
@@ -264,6 +279,13 @@ const FOUNDING_ROUTINES: Record<string, Routine> = {
         { hour: 21, station: "ivy-rest" },
       ],
     },
+    // Rain: under glass all day, out only to help with the hens.
+    rainy: [
+      { hour: 7, station: "ivy-greenhouse" },
+      { hour: 17, station: "ray-hens" },
+      { hour: 18, station: "ivy-greenhouse" },
+      { hour: 21, station: "ivy-rest" },
+    ],
   },
   // The Town Square. Cora's seed stall and Hank's stock stall are open from before six until the night, with
   // no break in the middle, because a day is only 13 minutes long and a stall that is shut for a lunch or
@@ -471,7 +493,7 @@ const FOUNDING_TEMPERAMENTS: Record<string, Temperament> = {
 function without(routine: Routine, stations: readonly string[]): Routine {
   const keep = (steps: Routine["steps"]) => steps.filter((step) => !stations.includes(step.station));
   const weekly = routine.weekly && Object.fromEntries(Object.entries(routine.weekly).map(([day, steps]) => [day, keep(steps ?? [])]));
-  return { ...routine, steps: keep(routine.steps), ...(weekly ? { weekly } : {}) };
+  return { ...routine, steps: keep(routine.steps), ...(weekly ? { weekly } : {}), ...(routine.rainy ? { rainy: keep(routine.rainy) } : {}) };
 }
 
 export interface FarmSchedule {

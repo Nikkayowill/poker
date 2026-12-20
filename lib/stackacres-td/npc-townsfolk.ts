@@ -258,6 +258,9 @@ export function withTownWeek(routines: Record<string, Routine>, stations: Record
         return or ? { hour, station, or: or.map(stationAt) } : { hour, station };
       });
       outRoutines[name] = { ...outRoutines[name], weekly: { ...routine.weekly, [week.day]: [...kept, ...added].sort((a, b) => a.hour - b.hour) } };
+      // A wet market day thins out: the crowd keeps its ordinary day instead. The stall keepers are not on
+      // this list, so the stalls stay open. Church goes ahead in any weather.
+      if (week.day === MARKET_DAY && !routine.rainy) outRoutines[name] = { ...outRoutines[name], rainy: routine.steps };
     });
   }
   return { routines: outRoutines, stations: outStations };

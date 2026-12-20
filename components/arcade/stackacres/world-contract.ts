@@ -415,6 +415,9 @@ export interface StackAcresWorldProps {
   millRunning: boolean;
   /** Today is a rainy day: rain falls on the outdoor maps. */
   rainy: boolean;
+  /** The farm days around today that are rainy (yesterday, today, tomorrow at most), so the
+   *  townsfolk can keep their rain routines. */
+  rainyDays: readonly number[];
   /** Earl, the hired hand, works this farm, so he is on the Homestead. */
   handHired: boolean;
   /** Where the Greenhouse stands, or null while the farm has none. */

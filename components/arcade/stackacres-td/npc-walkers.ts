@@ -176,6 +176,7 @@ export class NpcWalkers {
       farmerNear,
       metToday: partner ? this.townTalk.metTimes(name, partner) : 0,
       shelvesBare: this.shelvesBare,
+      rainy: this.rainyDays.has(this.lastDay),
     };
   }
 
@@ -214,6 +215,17 @@ export class NpcWalkers {
     this.schedule = next;
     this.stale = true;
   }
+
+  /** The farm days (routine day numbers) that are rainy, as the server rolled them. Plans for those days use
+   *  each routine's rain variant. */
+  setRainyDays(days: readonly number[]): void {
+    const next = new Set(days);
+    if (next.size === this.rainyDays.size && [...next].every((day) => this.rainyDays.has(day))) return;
+    this.rainyDays = next;
+    this.stale = true;
+  }
+
+  private rainyDays = new Set<number>();
 
   /** How long a game hour lasts in real ms. */
   setHourLength(ms: number): void {
@@ -297,7 +309,8 @@ export class NpcWalkers {
     }
     for (const [area, grid] of this.grids) if (areas[area]) areas[area] = { ...areas[area], grid };
     if (this.live?.area === "city") areas.city = { ...areas.city, route: this.cityPaths };
-    const plan = planDay(this.schedule.routines[name], this.schedule.stations, areas, this.msPerHour, this.varied ? daySeed(name, day) : undefined, this.varied ? day : undefined);
+    // A pinned clock keeps the routine to the letter, rain or not (see setPinnedClock).
+    const plan = planDay(this.schedule.routines[name], this.schedule.stations, areas, this.msPerHour, this.varied ? daySeed(name, day) : undefined, this.varied ? day : undefined, this.varied && this.rainyDays.has(day));
     this.plans.delete(key);
     this.plans.set(key, { plan, ground: this.ground });
     this.planned += performance.now() - began;
@@ -528,7 +541,7 @@ export class NpcWalkers {
     const written = talkers().includes(pair.a) && talkers().includes(pair.b);
     let script: Chat | null;
     if (written) {
-      script = composeChat(pair.a, pair.b, hour, this.socialRandom, this.lastTopic.get(pairKey));
+      script = composeChat(pair.a, pair.b, hour, this.socialRandom, this.lastTopic.get(pairKey), this.rainyDays.has(this.lastDay));
     } else {
       const at = { x: (pair.meetA.x + pair.meetB.x) / 2, y: (pair.meetA.y + pair.meetB.y) / 2 };
       const nearby: Nearby[] = shown

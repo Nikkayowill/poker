@@ -460,6 +460,7 @@ interface StackAcresResponse {
    *  older than Chapter 1. */
   energy?: StackAcresEnergyAnchor;
   rainy?: boolean;
+  rainyDays?: number[];
   /** The farm clock (lib/stackacres/clock.ts): this farm's offset and the
    *  server's own now for the read. */
   clock?: { offsetMs: number; serverNowMs: number; fresh?: boolean };
@@ -934,6 +935,7 @@ export function StackAcresFarm() {
   }));
   const [rainy, setRainy] = useState(false);
   const [community, setCommunity] = useState<CommunitySupply>({ shelter: 0, grocery: 0 });
+  const [rainyDays, setRainyDays] = useState<readonly number[]>([]);
   /**
    * The farm clock (lib/stackacres/clock.ts): this farm's offset, and how far
    * the server's clock is ahead of this device's. A ref, because the map reads
@@ -1885,6 +1887,8 @@ export function StackAcresFarm() {
     if (nextCommunity) {
       setCommunity((now) => (now.shelter === nextCommunity.shelter && now.grocery === nextCommunity.grocery ? now : nextCommunity));
     }
+    const nextRainyDays = data.rainyDays;
+    if (Array.isArray(nextRainyDays)) setRainyDays((days) => (days.join(",") === nextRainyDays.join(",") ? days : nextRainyDays));
     // Fresh arrays on every answer; keeping the old one when nothing moved
     // saves the map a redraw.
     if (data.woodNodes) {
@@ -4829,6 +4833,7 @@ export function StackAcresFarm() {
               shelvesBare={supplyBus?.bareShelves ?? false}
               millRunning={millMachine?.status === "working" && millMachine.readyAt !== null}
               rainy={rainy}
+              rainyDays={rainyDays}
               onSignpostTap={onWorldSignpostTap}
               rayLetter={firstDays.letterOnStep}
               onRayLetterTap={() => { panelSound(); firstDays.openLetter(); }}

@@ -44,6 +44,8 @@ export interface Moment {
   metToday: number;
   /** The last supply bus left short, so the shelves in town are thin. */
   shelvesBare?: boolean;
+  /** Today is a rainy day (lib/stackacres/weather.ts). */
+  rainy?: boolean;
 }
 
 type Voice = "warm" | "brisk" | "dry" | "shy" | "bright" | "gruff" | "gentle" | "wry";
@@ -339,6 +341,32 @@ const PERIOD_REPLY: Record<Exclude<Period, "night">, readonly string[]> = {
   evening: ["Always goes too fast.", "I'm ready for my chair.", "Smells like somebody's stew.", "Tomorrow's another one.", "Time to put my feet up."],
 };
 
+/**
+ * Rain talk, for Kayo to write. A rainy day adds a "weather" subject to what two people can talk about
+ * once RAIN_OPEN has lines; RAIN_REPLY answers it (GENERIC_REPLY stands in while it is empty).
+ */
+export const RAIN_OPEN: readonly string[] = [];
+export const RAIN_REPLY: readonly string[] = [];
+
+/** Lines above that only make sense on a dry day. A rainy day leaves them out. */
+const FAIR_WEATHER = new Set<string>([
+  "Nice and bright out.",
+  "Not a cloud about.",
+  "Sun's right overhead.",
+  "Shade's worth its weight.",
+  "Makes a change from rain.",
+  "Too hot to think.",
+  "Sit in the shade, then.",
+  "Nice light this evening.",
+]);
+
+/** `lines` without the dry-day ones when it rains, unless that would leave nothing. */
+function forWeather(lines: readonly string[], rainy: boolean | undefined): readonly string[] {
+  if (!rainy) return lines;
+  const kept = lines.filter((line) => !FAIR_WEATHER.has(line) && !line.includes("Lovely out"));
+  return kept.length > 0 ? kept : lines;
+}
+
 /** Replies that suit any opener. */
 const GENERIC_REPLY = [
   "Mm, true enough.", "I was just thinking that.", "Funny you should say.", "Can't argue with that.", "That's about right.", "Hadn't thought of it.",
@@ -511,7 +539,7 @@ export class TownTalk {
           evening: [`Evening, ${other}.`, "Evening. Heading home?", `${other}. Nearly done for the day.`],
         }[period];
     if (marketDay && !again) lines.push(`Busy day, ${other}!`, "Market day. Mind the crowd.");
-    const first = this.say(a, this.pick(lines, a), false);
+    const first = this.say(a, this.pick(forWeather(lines, moment.rainy), a), false);
     const out = [{ who: a, text: first }];
     if (this.random() < 0.75) {
       const echo = { dawn: "Morning.", morning: "Morning.", midday: "Afternoon.", afternoon: "Afternoon.", evening: "Evening." }[period];
@@ -539,7 +567,7 @@ export class TownTalk {
     // After the third answer they have had their say: the choices close and the next tap starts with a goodbye.
     const reply = (text: string) => ({ text, done: times >= 2 });
     if (ask === "chat") {
-      if (times === 0) return reply(this.say(speaker, this.pick(place && this.random() < 0.5 ? place.open : PERIOD_OPEN[period], speaker)));
+      if (times === 0) return reply(this.say(speaker, this.pick(place && this.random() < 0.5 ? place.open : forWeather(PERIOD_OPEN[period], moment.rainy), speaker)));
       if (times === 1) return reply(this.say(speaker, this.pick(persona.work, speaker)));
       if (times === 2) return reply(this.say(speaker, persona.fond ? `I do love ${persona.fond}. Never get tired of it.` : this.pick(BUSY, speaker)));
       return { text: this.say(speaker, this.pick(WRAP_UP, speaker)), done: true };
@@ -600,7 +628,7 @@ export class TownTalk {
     switch (kind) {
       case "place": {
         const place = PLACES[moment.place ?? ""];
-        if (!place) return this.fallbackChat(opener, replier, period);
+        if (!place) return this.fallbackChat(opener, replier, period, moment.rainy);
         op(opener, this.pick(place.open, opener));
         op(replier, this.pick([...place.reply, ...GENERIC_REPLY], replier));
         if (this.random() < 0.5) op(opener, this.pick(lead.work, opener));
@@ -614,7 +642,7 @@ export class TownTalk {
         break;
       }
       case "gossip": {
-        if (!third) return this.fallbackChat(opener, replier, period);
+        if (!third) return this.fallbackChat(opener, replier, period, moment.rainy);
         const about = describeNearby(third);
         op(opener, about);
         op(replier, this.pick([`That's ${cap(third.name)} for you.`, "Leave them to it.", "Someone ought to give them a hand.", `Seems ${cap(third.name)} never stops.`, "Wonder where they're off to.", "Always something, with that one."], replier));
@@ -633,10 +661,15 @@ export class TownTalk {
         op(replier, this.pick(FARMER_REPLY, replier));
         break;
       }
+      case "weather": {
+        op(opener, this.pick(RAIN_OPEN, opener));
+        op(replier, this.pick(RAIN_REPLY.length > 0 ? RAIN_REPLY : GENERIC_REPLY, replier));
+        break;
+      }
       default: {
-        const when = PERIOD_OPEN[period];
+        const when = forWeather(PERIOD_OPEN[period], moment.rainy);
         op(opener, this.pick(when, opener));
-        op(replier, this.random() < 0.6 ? this.pick(PERIOD_REPLY[period], replier) : `${this.pick(GENERIC_REPLY, replier)}`);
+        op(replier, this.random() < 0.6 ? this.pick(forWeather(PERIOD_REPLY[period], moment.rainy), replier) : `${this.pick(GENERIC_REPLY, replier)}`);
       }
     }
     // Sometimes the one who closes the chat gives a reason to leave, or says who they are going to see.
@@ -666,6 +699,7 @@ export class TownTalk {
     if (this.thirdParty(moment, [a, b])) kinds.push("gossip", "gossip", "gossip");
     if (((Math.floor(moment.day) % 7) + 7) % 7 === 6) kinds.push("market", "market", "market", "market");
     if (moment.farmerNear) kinds.push("farmer", "farmer", "farmer", "farmer");
+    if (moment.rainy && RAIN_OPEN.length > 0) kinds.push("weather", "weather", "weather");
     return kinds;
   }
 
@@ -675,9 +709,9 @@ export class TownTalk {
     return candidates[Math.floor(this.random() * candidates.length)];
   }
 
-  private fallbackChat(opener: string, replier: string, period: Exclude<Period, "night">): Chat {
-    const first = this.say(opener, this.pick(PERIOD_OPEN[period], opener));
-    const second = this.say(replier, this.pick(PERIOD_REPLY[period], replier));
+  private fallbackChat(opener: string, replier: string, period: Exclude<Period, "night">, rainy?: boolean): Chat {
+    const first = this.say(opener, this.pick(forWeather(PERIOD_OPEN[period], rainy), opener));
+    const second = this.say(replier, this.pick(forWeather(PERIOD_REPLY[period], rainy), replier));
     return {
       topic: "town",
       lines: [

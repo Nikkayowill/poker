@@ -785,7 +785,114 @@ def postoffice():
     lights = [{"kind": "lamp", "x": x * T, "y": 3 * T} for x in (5, 10, 15)] + [{"kind": "lamp", "x": 10 * T, "y": 9 * T}]
     return b, exits, spawn, lights, (), npcs
 
-ROOMS = {"farmhouse": farmhouse, "barn": barn, "workshop": workshop, "lounge": lounge, "grocery": grocery, "gym": gym, "postoffice": postoffice}
+def elevator():
+    """The City's grain elevator, beside the windmill: grain bins and sacks along the back wall, a long counter with the scale and
+    the ledger where the load is weighed and bought, sacks and crates waiting on the farmers' side. The counter is the buyer's."""
+    b = Building("elevator", 20, 13)
+    b.room((0, 0, 19, 12), floor_tile(64, 192), wall_kit(0, 448))
+    b.door([(9, 12), (10, 12)])
+    b.build()
+    at = lambda *a, **kw: centred(b, *a, **kw)
+    wall = dict(block=False, wall=True); on = dict(block=False, lift=11, z=3)
+    # ---- the back wall: windows, the price board, the clock, and the miller's tools on their hooks
+    at(obj("win_small"), 4 * T, 1, **wall); at(obj("win_small"), 15 * T, 1, **wall)
+    at(obj("chalkboard"), 7 * T + 8, 1, **wall); at(obj("clock"), 10 * T, 1, **wall); at(obj("hook_row"), 13 * T, 1, **wall)
+    # ---- the bins and sacks stacked along the back, each kind of grain in its own place
+    for i, n in enumerate(("Grain_2", "Grain_3", "Grain_4", "Grain_2")):
+        b.put(farm(n), 1.2 + i * 1.1, 3, block=False)
+    g = lambda n: single("grocery", n)
+    for i in range(5): b.put(g(129 + i), 6 + i * 1.7, 3)                                   # the bulk bins: flour, corn, feed, meal
+    b.put(farm("Bucket_Load"), 17.5, 3)
+    # ---- the counter, tiles 4 to 15, with the scale and the till on it; the piece in front of the scale is the one to tap
+    x = 4 * T
+    for piece, tag in ((obj("counter_long_b"), None), (obj("counter_long_a"), "elevator-counter"), (obj("counter_long_b"), None), (obj("counter_long_a"), None)):
+        rec = b.put(piece, x / T, 6, tag=tag); x += rec["im"].width
+    b.put(farm("Scale_Market_Stand"), 8.6, 6, **on); b.put(farm("Register_Market_Stand"), 11.4, 6, **on); b.put(obj("desk_lamp"), 5, 6, **on)
+    for tx in (2, 3, 16, 17): b.put(farm("Crate_Brown_Empty"), tx, 6)                          # crates shut the ends
+    # ---- the farmers' side: loads waiting to be weighed, a bench, a mat at the door
+    b.put(farm("Box_Load"), 2, 10); b.put(farm("Box_Load"), 3.6, 10); b.put(farm("Box_Load"), 16, 10); b.put(farm("Bucket_Load"), 17.6, 10)
+    b.put(farm("Sign_2_Market_Stand"), 6, 9, block=False)
+    at(obj("bench_a"), 5 * T, 9); at(obj("plant_c"), 1.6 * T, 8)
+    mat = obj("mat_green"); b.decal(mat, (10 * T - mat.getbbox()[2] / 2) / T, 11)
+    city = json.load(open(os.path.join(REPO, "public/stackacres-td/areas/city/area.json")))
+    door = next(e for e in city["exits"] if e["to"] == "elevator")
+    exits = [{"to": "city", "x": 9 * T, "y": 12 * T + 8, "w": 2 * T, "h": 8, "spawn": {"x": door["x"] + door["w"] // 2, "y": door["y"] + 24}}]
+    spawn = {"x": 10 * T, "y": 11 * T}
+    lights = [{"kind": "lamp", "x": x * T, "y": 4 * T} for x in (5, 10, 15)] + [{"kind": "lamp", "x": 10 * T, "y": 9 * T}]
+    return b, exits, spawn, lights, (), ()
+
+def generalstore():
+    """The City general store: the kitchen's shop. Shelves of jars, spices, pans and bread along the back wall, a cold case, baskets of
+    eggs, milk cans and cheese on the floor, and a counter with the scale and till. The farm sells its eggs, milk and garden goods here;
+    a cook buys what a kitchen needs. The counter is the shop's."""
+    b = Building("generalstore", 20, 13)
+    b.room((0, 0, 19, 12), floor_tile(128, 512), wall_kit(128, 224))
+    b.door([(9, 12), (10, 12)])
+    b.build()
+    at = lambda *a, **kw: centred(b, *a, **kw)
+    wall = dict(block=False, wall=True); on = dict(block=False, lift=11, z=3)
+    at(obj("win_a"), 4 * T, 1, **wall); at(obj("win_a"), 15 * T, 1, **wall); at(obj("clock"), 10 * T, 1, **wall)
+    at(obj("rack_pans"), 7 * T + 4, 1, **wall); at(obj("rack_utensils"), 13 * T - 4, 1, **wall)
+    # ---- the shelves along the back: jars, spices, plates, bread, and the cold case at the end
+    g = lambda n: single("grocery", n)
+    for x in (1, 3): b.put(g(57 if x == 1 else 63), x, 3)                                  # the cold cases
+    for i, x in enumerate(range(5, 12, 2)): b.put(g(98 + i % 4), x, 3)                     # shelves of jars and tins
+    for i, x in enumerate((13, 15, 17)): b.put(g(421 + i % 4), x, 3)                       # pantry bins
+    # ---- the counter with the scale and till; the middle piece is the one to tap
+    x = 5 * T
+    for piece, tag in ((obj("counter_long_b"), None), (obj("counter_long_a"), "generalstore-counter"), (obj("counter_long_b"), None)):
+        rec = b.put(piece, x / T, 6, tag=tag); x += rec["im"].width
+    b.put(farm("Scale_Market_Stand"), 8.8, 6, **on); b.put(farm("Register_Market_Stand"), 11.2, 6, **on); b.put(obj("desk_lamp"), 6, 6, **on)
+    for tx in (3, 4, 15, 16): b.put(farm("Crate_Brown_Empty"), tx, 6)
+    # ---- the shop floor: eggs, milk and garden goods on stands, a cart, a sign by the door
+    b.put(farm("Market_Stand_Yellow_Small"), 3, 9); b.put(farm("Market_Stand_Green_Small"), 6, 9); b.put(farm("Market_Stand_Pink_Small"), 14, 9)
+    b.put(farm("Milk_Can_1"), 12, 9); b.put(farm("Milk_Can_2"), 12.8, 9); b.put(farm("Egg_Box"), 11, 9, block=False)
+    b.put(farm("Basket_Empty"), 17, 9); b.put(farm("Sign_1_Market_Stand"), 8, 9, block=False)
+    at(obj("plant_c"), 1.5 * T, 9); at(obj("plant_c"), 18.4 * T, 9)
+    rug = obj("rug_redtall"); b.decal(rug, (10 * T - rug.getbbox()[2] / 2) / T, 10)
+    mat = obj("mat_red"); b.decal(mat, (10 * T - mat.getbbox()[2] / 2) / T, 11)
+    city = json.load(open(os.path.join(REPO, "public/stackacres-td/areas/city/area.json")))
+    door = next(e for e in city["exits"] if e["to"] == "generalstore")
+    exits = [{"to": "city", "x": 9 * T, "y": 12 * T + 8, "w": 2 * T, "h": 8, "spawn": {"x": door["x"] + door["w"] // 2, "y": door["y"] + 28}}]
+    spawn = {"x": 10 * T, "y": 11 * T}
+    lights = [{"kind": "lamp", "x": x * T, "y": 4 * T} for x in (5, 10, 15)] + [{"kind": "lamp", "x": 10 * T, "y": 9 * T}]
+    return b, exits, spawn, lights, (), ()
+
+def salebarn():
+    """The City sale barn, in the feed barn: stalls along the back wall where the feeder pigs and calves wait on straw, hay and sacks by
+    the door, and the dealer's counter on the right with the scale and the ledger. The counter is the sale barn's."""
+    b = Building("salebarn", 26, 13)
+    b.room((0, 0, 25, 12), floor_tile(64, 192), wall_kit(0, 448))
+    b.door([(12, 12), (13, 12)])
+    b.build()
+    for (tx, ty) in [(x, y) for x in range(1, 13) for y in range(2, 8)]:
+        b.canvas.alpha_composite(floor_tile(0, 224).crop(((tx % 2) * T, (ty % 2) * T, (tx % 2) * T + T, (ty % 2) * T + T)), (tx * T, ty * T))
+    wall = dict(block=False, wall=True); on = dict(block=False, lift=11, z=3)
+    for x in (4, 8): fence_v(b, x, 2, 6)
+    fence(b, 1, 12, 7, gaps={2, 3, 6, 7, 10, 11}); fence_v(b, 12, 2, 6)
+    for x0, sign in ((1, "Pig_Sign"), (5, "Cow_Sign"), (9, "Pig_Sign")):
+        b.put(farm("Hay_Manger_Small_Full_1"), x0, 2); b.put(farm("Drinking_Trough_Small_Full"), x0 + 2, 2)
+        b.put(farm("Hay_Fresh_Bits_1"), x0 + 1, 5, block=False); b.put(farm(sign), x0 + 1, 1, **wall)
+    b.put(farm("Raw_Bale_Big"), 1, 10); b.put(farm("Raw_Bale_Big"), 1, 11); b.put(farm("Raw_Bale_Small"), 3, 11)
+    b.put(farm("Sack_Jute_Load_1"), 7, 11); b.put(farm("Sack_Jute_Load_2"), 8, 11); b.put(farm("Hay_Dry_Pile_Rake_Red"), 4, 10)
+    b.put(farm("Bucket_1_Single"), 10, 9, block=False)
+    for i, n in enumerate(("tool_a", "tool_b", "tool_c", "tool_d")): b.put(obj(n), 13 + i * 0.7, 1, **wall)
+    run(b, [obj("counter_long_a"), obj("counter_long_b")], 17, 6, tag=lambda i: "salebarn-counter" if i == 0 else None)
+    b.put(farm("Scale_Market_Stand"), 17.6, 6, **on); b.put(farm("Register_Market_Stand"), 20.4, 6, **on); b.put(obj("board"), 21.8, 6, **on)
+    b.put(obj("chalkboard"), 19, 1, **wall)
+    for x in (16.4, 23.2): b.put(farm("Crate_Brown_Empty"), x, 6)
+    b.put(farm("Sign_2_Market_Stand"), 15.4, 8, block=False)
+    for x in (17, 21): b.put(farm("Box_Load"), x, 10)
+    b.put(obj("plant_e"), 24, 10)
+    city = json.load(open(os.path.join(REPO, "public/stackacres-td/areas/city/area.json")))
+    door = next(e for e in city["exits"] if e["to"] == "salebarn")
+    exits = [{"to": "city", "x": 12 * T, "y": 12 * T + 8, "w": 2 * T, "h": 8, "spawn": {"x": door["x"] + door["w"] // 2, "y": door["y"] + 30}}]
+    spawn = {"x": 13 * T, "y": 11 * T + 6}
+    lights = [{"kind": "lamp", "x": 20 * T, "y": 4 * T}, {"kind": "lamp", "x": 6 * T, "y": 4 * T}, {"kind": "lamp", "x": 13 * T, "y": 8 * T},
+              {"kind": "lantern", "x": 6 * T, "y": T}, {"kind": "lantern", "x": 20 * T, "y": T}]
+    return b, exits, spawn, lights, (), ()
+
+ROOMS = {"farmhouse": farmhouse, "barn": barn, "workshop": workshop, "lounge": lounge, "grocery": grocery, "gym": gym, "postoffice": postoffice, "elevator": elevator, "generalstore": generalstore, "salebarn": salebarn}
 for name, make in ROOMS.items():
     if ONLY and name not in ONLY: continue
     made = make()

@@ -181,7 +181,7 @@ describe("the one line", () => {
   it("points at Hank when a hog is ready, not at bringing it in", () => {
     const cue = journalView(farm({ units: [unit("working"), unit("ready", "hog")] })).now;
     expect(cue.kind).toBe("ship");
-    expect(cue.line).toBe("Your hog is ready to sell. Take it to Hank at the sale barn.");
+    expect(cue.line).toBe("Your hog is ready to sell. Take it to the sale barn in town.");
     expect(cue.where).toBe("Town Square");
   });
 

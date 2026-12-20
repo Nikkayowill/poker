@@ -295,7 +295,7 @@ export function journalMarket(input: JournalInput): JournalMarket | null {
     target: MARKET_PRICE,
     fill: Math.min(1, Math.max(0, input.gold / MARKET_PRICE)),
     steps: [
-      { text: "Grow crops and sell them to Gus, Iris and Hank in Town Square.", done: enough },
+      { text: "Grow crops and sell them at the grain elevator, general store and sale barn in town.", done: enough },
       { text: `Save ${goldLabel(MARKET_PRICE)}, or enough to put something down on a loan.`, done: enough },
       {
         text: visit.here
@@ -659,7 +659,7 @@ function candidateCues(input: JournalInput, chapters: readonly JournalChapter[])
   if (toSell.length > 0) {
     const kinds = [...new Set(toSell.map((unit) => STACKACRES_CATALOGUE[unit.stock].label.toLowerCase()))];
     const what = toSell.length === 1 ? `Your ${kinds[0]} is` : `Your ${kinds.join("s and ")}s are`;
-    cues.push(cue("ship", `${what} ready to sell. Take ${toSell.length === 1 ? "it" : "them"} to Hank at the sale barn.`, "Town Square"));
+    cues.push(cue("ship", `${what} ready to sell. Take ${toSell.length === 1 ? "it" : "them"} to the sale barn in town.`, "Town Square"));
   }
 
   const ready = input.units.filter((unit) => unit.state === "ready" && !isMarketLivestock(unit.stock)).length;

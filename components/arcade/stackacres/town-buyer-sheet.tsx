@@ -87,7 +87,7 @@ export function TownBuyerSheet({
         </header>
         <div className="sa-store-panel">
           <p className="sa-sheet-note">
-            {def.name}: &ldquo;{def.greeting}&rdquo;
+            {def.greeting}
           </p>
           {note && (
             <p className={`sa-contracts-note is-${note.tone}`} role={note.tone === "refused" ? "alert" : "status"}>
@@ -96,7 +96,7 @@ export function TownBuyerSheet({
           )}
           {saleBarn && <SaleBarnPanel {...saleBarn} isPending={isPending} onNote={setNote} />}
           {takes.length > 0 && held.length === 0 && (
-            <p className="sa-stock-terms">Nothing on hand that {def.name} buys.</p>
+            <p className="sa-stock-terms">Nothing on hand that {def.place} buys.</p>
           )}
           {held.length > 0 && (
             <div className="sa-stock-cards">

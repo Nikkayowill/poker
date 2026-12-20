@@ -77,6 +77,9 @@ export const RECIPE_IDS = [
   "meat_pie",
   "venison_stew",
   "cured_pelt",
+  "fish_fry",
+  "fish_chowder",
+  "catfish_stew",
 ] as const;
 export type RecipeId = (typeof RECIPE_IDS)[number];
 
@@ -261,6 +264,40 @@ export const RECIPE_CATALOGUE: Readonly<Record<RecipeId, RecipeDef>> = {
     output: { item: "cured_pelt", quantity: 1 },
     processingMs: 0,
   },
+  // One stew pot recipe per pond fish, so every catch has somewhere to go besides the till.
+  fish_fry: {
+    label: "Fish Fry",
+    machine: "stew_pot",
+    inputs: [
+      { item: "bluegill", quantity: 3 },
+      { item: "flour", quantity: 1 },
+    ],
+    output: { item: "fish_fry", quantity: 1 },
+    processingMs: 0,
+  },
+  fish_chowder: {
+    label: "Fish Chowder",
+    machine: "stew_pot",
+    inputs: [
+      { item: "trout", quantity: 2 },
+      { item: "potato", quantity: 2 },
+      { item: "onion", quantity: 1 },
+    ],
+    output: { item: "fish_chowder", quantity: 1 },
+    processingMs: 0,
+  },
+  catfish_stew: {
+    label: "Catfish Stew",
+    machine: "stew_pot",
+    inputs: [
+      { item: "catfish", quantity: 1 },
+      { item: "potato", quantity: 2 },
+      { item: "onion", quantity: 1 },
+      { item: "carrot", quantity: 1 },
+    ],
+    output: { item: "catfish_stew", quantity: 1 },
+    processingMs: 0,
+  },
 };
 
 /** What the button says while making one batch of `recipe`. */
@@ -280,6 +317,9 @@ export const RECIPE_VERB: Readonly<Record<RecipeId, string>> = {
   meat_pie: "Bake",
   venison_stew: "Cook",
   cured_pelt: "Cure",
+  fish_fry: "Fry",
+  fish_chowder: "Cook",
+  catfish_stew: "Cook",
 };
 
 /** Whether this recipe settles in one transaction rather than through a

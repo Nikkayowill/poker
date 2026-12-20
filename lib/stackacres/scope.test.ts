@@ -35,7 +35,7 @@ describe("the Workshop shelf", () => {
   it("lists only real inventory items, the ones the active loop makes", () => {
     expect([...STACKACRES_WORKSHOP_SHELF_ITEMS]).toEqual([
       "eggs", "milk", "wheat", "flour", "cake", "bread", "stew", "salad", "biscuits", "pot_pie", "coleslaw",
-      "cattle_feed", "meat_pie", "venison_stew", "bluegill", "trout", "catfish", "cheese", "cloth", "wool_blanket",
+      "cattle_feed", "meat_pie", "venison_stew", "fish_fry", "fish_chowder", "catfish_stew", "bluegill", "trout", "catfish", "cheese", "cloth", "wool_blanket",
       "meat", "prime_venison", "pelt", "cured_pelt",
     ]);
     for (const item of STACKACRES_WORKSHOP_SHELF_ITEMS) expect(isMachineItem(item)).toBe(true);

@@ -2759,7 +2759,7 @@ export async function collectStackAcresVatManifest(
 export interface StoredContract {
   id: string;
   profileId: string;
-  item: MachineProcessedItem;
+  item: MachineItemId;
   quantity: number;
   goldReward: number;
   influenceReward: number;
@@ -2789,7 +2789,7 @@ export function contractFromRow(row: ContractDbRow): StoredContract {
   return {
     id: String(row.id),
     profileId: String(row.profile_id),
-    item: (isMachineProcessedItem(row.item) ? row.item : "flour") as MachineProcessedItem,
+    item: isMachineItem(row.item) ? row.item : "flour",
     quantity: Number(row.quantity),
     goldReward: Number(row.gold_reward),
     influenceReward: Number(row.influence_reward),
@@ -2828,6 +2828,26 @@ export async function readStackAcresOpenContract(profileId: string): Promise<Sto
   return stackAcresOpenContractFromBatchRow(data as ContractDbRow | null);
 }
 
+/** Every order this player has filled, item and quantity only: what the community totals are added up from
+ *  (lib/stackacres/institutions.ts). Fulfilled rows are never deleted. */
+export async function listStackAcresFilledSupply(profileId: string): Promise<{ item: MachineItemId; quantity: number }[]> {
+  const supabase = adminClient();
+  if (!supabase) {
+    return [...memoryContracts.values()]
+      .filter((contract) => contract.profileId === profileId && contract.status === "fulfilled")
+      .map((contract) => ({ item: contract.item, quantity: contract.quantity }));
+  }
+  const { data, error } = await supabase
+    .from("homestead_contracts")
+    .select("item, quantity")
+    .eq("profile_id", profileId)
+    .eq("status", "fulfilled");
+  if (error) throw new Error(`Could not read filled supply orders: ${error.message}`);
+  return ((data ?? []) as { item: string; quantity: number | string }[]).flatMap((row) =>
+    isMachineItem(row.item) ? [{ item: row.item, quantity: Number(row.quantity) }] : [],
+  );
+}
+
 /**
  * Posts a new open contract. Returns null when this player already has one
  * open -- the database's own partial unique index on `(profile_id) where
@@ -2836,7 +2856,7 @@ export async function readStackAcresOpenContract(profileId: string): Promise<Sto
  */
 export async function createStackAcresContract(
   profileId: string,
-  def: { item: MachineProcessedItem; quantity: number; goldReward: number; influenceReward: number },
+  def: { item: MachineItemId; quantity: number; goldReward: number; influenceReward: number },
 ): Promise<StoredContract | null> {
   const supabase = adminClient();
   const now = new Date().toISOString();

@@ -150,6 +150,9 @@ const DESCRIPTIONS: Readonly<Record<GuideItemId, string>> = {
   meat_pie: "Baked from flour, game meat and garden crops in the kitchen oven.",
   venison_stew: "Cooked from prime venison, game meat and garden crops.",
   cured_pelt: "A clean pelt, cured at the kitchen counter.",
+  fish_fry: "Bluegill fried at the stew pot.",
+  fish_chowder: "Trout chowder from the stew pot.",
+  catfish_stew: "Catfish stewed with garden crops.",
 };
 
 /* ------------------------------------------------------------------ */

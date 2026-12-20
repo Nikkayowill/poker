@@ -12,6 +12,24 @@ The most important thing to understand:
 The game has grown from a simple farm/investment concept into a much more complete 2D farming
 game. That complexity is welcome, but it must not make the original economic purpose disappear.
 
+## 0. Core creative direction (Kayo, 2026-12-19)
+
+StackAcres is a community-driven homesteading sim where the player helps Ray (an aging farmer)
+revive his farm to support our small town's homeless shelter, affordable grocery store, community
+gym, and local fire/police services, helping low-income and unhoused townspeople find stability,
+food, and housing.
+
+What this means for design:
+
+- The farm's output has somewhere to go besides the till. Crops, fish and cooked food feed the
+  town's shelter and grocery store through the Town Board.
+- The Town Board is the **Community & Grocery Supply Board**. It takes fresh crops, fish, fish
+  dishes, hearty meals and warm goods like blankets. The old flour-only restriction was a
+  leftover and is gone.
+- Supply orders keep the uniform premium in `lib/stackacres/contracts.ts`: every order pays the
+  same 1.25x over what its goods (or a dish's raw inputs) sell for, so no single good turns the
+  board into the main income.
+
 ## 1. The core vision
 
 StackChips is the broader game ecosystem. Players earn Gold through active play: PvP duels, solo
@@ -203,6 +221,11 @@ Wheat
 
 That creates real decisions: *Do I sell this? Process it? Use it for feed? Save it for a recipe?*
 Much better than every crop being `grow → sell → Gold`.
+
+Fish follow the same rule: bluegill, trout and catfish cook at the stew pot (Fish Fry, Fish
+Chowder, Catfish Stew), fill supply orders, and can be given as gifts. Broccoli, hot pepper, bell
+pepper, celery, green bean, tomato and eggplant have no recipe since the 2026-12-06 dish cut, so
+their uses are grocery/shelter supply orders and gifts.
 
 ## 9. Gold should create meaningful choices
 

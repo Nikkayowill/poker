@@ -61,18 +61,24 @@ describe("the Garden Salad recipe", () => {
 
 describe("wantedForLine", () => {
   it("names the recipes that use a crop", () => {
-    expect(recipesUsing("potato")).toEqual(["stew", "pot_pie", "meat_pie", "venison_stew"]);
-    expect(wantedForLine("potato")).toBe("For: Hearty Stew, Pot Pie, Hearty Meat Pie, Venison Stew");
-    expect(wantedForLine("onion")).toBe("For: Hearty Stew, Pot Pie, Hearty Meat Pie, Venison Stew");
+    expect(recipesUsing("potato")).toEqual(["stew", "pot_pie", "meat_pie", "venison_stew", "fish_chowder", "catfish_stew"]);
+    expect(wantedForLine("potato")).toBe("For: Hearty Stew, Pot Pie, Hearty Meat Pie, Venison Stew, Fish Chowder, Catfish Stew");
+    expect(wantedForLine("onion")).toBe("For: Hearty Stew, Pot Pie, Hearty Meat Pie, Venison Stew, Fish Chowder, Catfish Stew");
   });
 
   it("lists every recipe when more than one wants the item", () => {
-    expect(wantedForLine("flour")).toBe("For: Cake, Bread, Biscuits, Pot Pie, Hearty Meat Pie");
+    expect(wantedForLine("flour")).toBe("For: Cake, Bread, Biscuits, Pot Pie, Hearty Meat Pie, Fish Fry");
   });
 
   it("says nothing for an item nothing uses", () => {
-    expect(recipesUsing("bluegill")).toEqual([]);
-    expect(wantedForLine("bluegill")).toBeNull();
+    expect(recipesUsing("broccoli")).toEqual([]);
+    expect(wantedForLine("broccoli")).toBeNull();
+  });
+
+  it("cooks each pond fish into its own dish", () => {
+    expect(recipesUsing("bluegill")).toEqual(["fish_fry"]);
+    expect(recipesUsing("trout")).toEqual(["fish_chowder"]);
+    expect(recipesUsing("catfish")).toEqual(["catfish_stew"]);
   });
 
   it("sends game meat to the pie and the stew", () => {

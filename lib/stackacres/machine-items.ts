@@ -61,6 +61,9 @@ export const MACHINE_PROCESSED_ITEMS = [
   "meat_pie",
   "venison_stew",
   "cured_pelt",
+  "fish_fry",
+  "fish_chowder",
+  "catfish_stew",
 ] as const;
 
 export type MachineRawItem = (typeof MACHINE_RAW_ITEMS)[number];
@@ -199,8 +202,26 @@ export const MACHINE_ITEM_CATALOGUE: Readonly<
   venison_stew: { label: "Venison Stew", plural: "Venison Stew", icon: "ico-potato", sellPrice: 47 },
   // One Clean Pelt, cured at the counter: 14 raw.
   cured_pelt: { label: "Cured Pelt", plural: "Cured Pelts", icon: "ico-curedpelt", sellPrice: 16 },
-  // None of these has its own art yet, so each borrows its main crop's icon.
+  // Three Bluegill and a Flour at the stew pot: 33 raw.
+  fish_fry: { label: "Fish Fry", plural: "Fish Fry", icon: "ico-fish-bluegill", sellPrice: 37 },
+  // Two Trout, two Potatoes and an Onion: 22 raw.
+  fish_chowder: { label: "Fish Chowder", plural: "Fish Chowder", icon: "ico-fish-trout", sellPrice: 25 },
+  // A Catfish, two Potatoes, an Onion and a Carrot: 35 raw.
+  catfish_stew: { label: "Catfish Stew", plural: "Catfish Stew", icon: "ico-fish-catfish", sellPrice: 40 },
+  // None of these has its own art yet, so each borrows its main crop's or fish's icon.
 };
+
+/** The tier-2 and tier-3 crops with no recipe since the 2026-12-06 dish cut. Their use is the
+ *  grocery and shelter supply orders (./contracts.ts) and gifts (./friendship.ts). */
+export const FRESH_SUPPLY_CROPS = [
+  "broccoli",
+  "pepper",
+  "bell_pepper",
+  "celery",
+  "green_bean",
+  "tomato",
+  "eggplant",
+] as const satisfies readonly StackAcresItem[];
 
 /** What one of `item` sells for, whatever space it started in. */
 export function machineItemSellPrice(item: MachineItemId): number {
@@ -235,7 +256,10 @@ export function machineItemLabel(item: MachineItemId, quantity: number): string 
 export function machineItemPurpose(item: MachineItemId): string {
   if (item === "wood" || item === "stone") return "Building material — keep some for farm upgrades.";
   if (item === "straw") return "Farm material — keep it for coop and animal bedding.";
-  if (item === "bluegill" || item === "trout" || item === "catfish") return "Catch from the pond, then sell for Gold.";
+  if (item === "bluegill") return "Fry it at the stew pot, fill a supply order, or give it as a gift.";
+  if (item === "trout") return "Cook it into chowder, fill a supply order, or give it as a gift.";
+  if (item === "catfish") return "Stew it at the stew pot, fill a supply order, or give it as a gift.";
+  if ((FRESH_SUPPLY_CROPS as readonly string[]).includes(item)) return "Fresh produce for grocery and shelter supply orders, or a gift.";
   if (item === "meat" || item === "prime_venison") return "From a clean harvest in the Deep Woods. Cook it, ship it or sell it.";
   if (item === "pelt") return "A clean pelt. Cure it at the kitchen counter, or sell it.";
   if (item === "hunting_tag") return "Lets you take one deer or boar. Spent on a clean harvest.";

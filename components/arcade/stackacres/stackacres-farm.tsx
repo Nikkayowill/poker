@@ -123,6 +123,7 @@ import {
   type NpcId,
   type StackAcresFriendshipView,
 } from "@/lib/stackacres/friendship";
+import type { CommunitySupply } from "@/lib/stackacres/institutions";
 import { machineItemLabel, machineItemNoun, type MachineItemId, type MachineProcessedItem } from "@/lib/stackacres/machine-items";
 import { FISHING_BAIT_ITEM, castTier, type FishSpecies } from "@/lib/stackacres/fishing";
 import { rollGaugeDifficulty } from "@/lib/stackacres/fishing-gauge";
@@ -534,6 +535,8 @@ interface StackAcresResponse {
   machines?: (StackAcresMachineSnapshot & { canStart: boolean })[];
   inventory?: StackAcresInventory;
   contract?: StackAcresContractRow | null;
+  /** Units delivered to the shelter and the grocery (lib/stackacres/institutions.ts). */
+  community?: CommunitySupply;
   /** Standing earned to date, for the town board's own header. Optional on the
    *  same terms as the four above. */
   influence?: number;
@@ -930,6 +933,7 @@ export function StackAcresFarm() {
     updatedAt: new Date().toISOString(),
   }));
   const [rainy, setRainy] = useState(false);
+  const [community, setCommunity] = useState<CommunitySupply>({ shelter: 0, grocery: 0 });
   /**
    * The farm clock (lib/stackacres/clock.ts): this farm's offset, and how far
    * the server's clock is ahead of this device's. A ref, because the map reads
@@ -1877,6 +1881,10 @@ export function StackAcresFarm() {
     if (data.grocery !== undefined) setGrocery(data.grocery);
     if (data.lounge) setLounge(data.lounge);
     if (typeof data.rainy === "boolean") setRainy(data.rainy);
+    const nextCommunity = data.community;
+    if (nextCommunity) {
+      setCommunity((now) => (now.shelter === nextCommunity.shelter && now.grocery === nextCommunity.grocery ? now : nextCommunity));
+    }
     // Fresh arrays on every answer; keeping the old one when nothing moved
     // saves the map a redraw.
     if (data.woodNodes) {
@@ -4281,9 +4289,11 @@ export function StackAcresFarm() {
       skills,
       bus: supplyBus ? { view: supplyBus, phase: busPhaseAt(clockDay, clockHour), hour: clockHour } : null,
       market: grocery ? { owned: grocery.owned, loanOwed: grocery.loanOwed, day: clockDay, hour: clockHour } : undefined,
+      community,
     }),
     [
       gold,
+      community,
       processing.inventory,
       processing.contract,
       processing.machines,
@@ -5695,6 +5705,7 @@ export function StackAcresFarm() {
         <TownContractsModal
           inventory={processing.inventory}
           contract={processing.contract}
+          community={community}
           influence={influence}
           busy={isPending("fulfill-contract") || isPending("request-contract") || isPending("pass-contract")}
           onSettle={onSettleContract}

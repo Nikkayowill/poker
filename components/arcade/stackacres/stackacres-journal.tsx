@@ -1,5 +1,6 @@
 "use client";
 
+import { INSTITUTION_LABELS, type CommunitySupply } from "@/lib/stackacres/institutions";
 import { Check, MapPin, X } from "lucide-react";
 import { useState } from "react";
 import clsx from "clsx";
@@ -62,6 +63,18 @@ function NowBlock({ cue }: { cue: JournalCue }) {
         )}
       </div>
     </div>
+  );
+}
+
+/** What the farm has sent the town's shelter and grocery through the Supply Board. */
+function CommunityCard({ community }: { community: CommunitySupply }) {
+  return (
+    <section className="sa-journal-card sa-journal-market" aria-label="Community supply">
+      <h3>Community supply</h3>
+      <p className="sa-journal-market-count">
+        {community.shelter.toLocaleString()} to the {INSTITUTION_LABELS.shelter} · {community.grocery.toLocaleString()} to the {INSTITUTION_LABELS.grocery}
+      </p>
+    </section>
   );
 }
 
@@ -301,6 +314,7 @@ export function StackAcresJournalSheet({
           {tab === "week" && (
             <div role="tabpanel" id="sa-journal-panel-week" aria-labelledby="sa-journal-tab-week" className="sa-journal-panel">
               {view.market && <MarketRoad market={view.market} />}
+              {view.community && <CommunityCard community={view.community} />}
               {view.bus && <SupplyBusCard bus={view.bus} />}
               {rest.length > 0 && (
                 <section className="sa-journal-block" aria-labelledby="sa-journal-board">

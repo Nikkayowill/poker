@@ -10,9 +10,9 @@ import {
   isPostedRung,
   type StackAcresContractRow,
 } from "./contracts";
-import { MACHINE_PROCESSED_ITEMS } from "./machine-items";
+import { ALL_MACHINE_ITEM_IDS, FRESH_SUPPLY_CROPS, MACHINE_PROCESSED_ITEMS, isMachineProcessedItem } from "./machine-items";
 
-const EVERYTHING = [...MACHINE_PROCESSED_ITEMS];
+const EVERYTHING = [...ALL_MACHINE_ITEM_IDS];
 
 describe("drawContract", () => {
   it("is deterministic under an injected random source", () => {
@@ -48,8 +48,18 @@ describe("drawContract", () => {
 });
 
 describe("contractableItems", () => {
-  it("offers nothing to a farm with no machine", () => {
-    expect(contractableItems({ machineKinds: [], ownedStocks: ["hen", "cattle", "pig"], inventory: {} })).toEqual([]);
+  it("offers no made good to a farm with no machine, only raw goods like pond fish", () => {
+    const items = contractableItems({ machineKinds: [], ownedStocks: ["hen", "cattle", "pig"], inventory: {} });
+    expect(items.filter(isMachineProcessedItem)).toEqual([]);
+    expect(items).toEqual(expect.arrayContaining(["bluegill", "trout", "catfish"]));
+  });
+
+  it("cooks every pond fish at the Stew Pot, once Flour is in reach for the fry", () => {
+    expect(contractableItems({ machineKinds: ["stew_pot"], ownedStocks: [], inventory: {} })).toEqual(
+      expect.arrayContaining(["fish_chowder", "catfish_stew"]),
+    );
+    expect(contractableItems({ machineKinds: ["stew_pot"], ownedStocks: [], inventory: {} })).not.toContain("fish_fry");
+    expect(contractableItems({ machineKinds: ["stew_pot", "mill"], ownedStocks: [], inventory: {} })).toContain("fish_fry");
   });
 
   it("offers Flour for a Mill alone, since seed can always be had", () => {
@@ -79,8 +89,10 @@ describe("contractableItems", () => {
   });
 
   it("offers Salad from a Counter alone and Stew from a Stew Pot alone, since their seed comes with the machine", () => {
-    expect(contractableItems({ machineKinds: ["counter"], ownedStocks: [], inventory: {} })).toEqual(["salad", "coleslaw"]);
-    expect(contractableItems({ machineKinds: ["stew_pot"], ownedStocks: [], inventory: {} })).toEqual(["stew"]);
+    const made = (kinds: ("counter" | "stew_pot")[]) =>
+      contractableItems({ machineKinds: kinds, ownedStocks: [], inventory: {} }).filter(isMachineProcessedItem);
+    expect(made(["counter"])).toEqual(["salad", "coleslaw"]);
+    expect(made(["stew_pot"])).toEqual(["stew", "fish_chowder", "catfish_stew"]);
   });
 });
 
@@ -150,5 +162,38 @@ describe("passing on an order", () => {
     for (const status of ["cancelled", "PASSED", ""]) {
       expect(isStackAcresContractStatus(status)).toBe(false);
     }
+  });
+});
+
+describe("the Community & Grocery Supply Board", () => {
+  it("takes the seven fresh crops, every pond fish and every fish dish", () => {
+    const goods = new Set(CONTRACT_RUNGS.map((rung) => rung.item));
+    for (const item of [...FRESH_SUPPLY_CROPS, "bluegill", "trout", "catfish", "fish_fry", "fish_chowder", "catfish_stew"] as const) {
+      expect(goods.has(item), item).toBe(true);
+    }
+  });
+
+  it("takes hearty meals and blankets, and no longer only Flour", () => {
+    const goods = new Set(CONTRACT_RUNGS.map((rung) => rung.item));
+    for (const item of ["stew", "pot_pie", "meat_pie", "venison_stew", "wool_blanket"] as const) expect(goods.has(item), item).toBe(true);
+    expect(goods.size).toBeGreaterThan(1);
+  });
+
+  it("keeps the old Flour rungs paying exactly what they did", () => {
+    expect(CONTRACT_RUNGS.filter((rung) => rung.item === "flour")).toEqual([
+      { item: "flour", quantity: 2, goldReward: 52, influenceReward: 10 },
+      { item: "flour", quantity: 4, goldReward: 105, influenceReward: 25 },
+      { item: "flour", quantity: 8, goldReward: 210, influenceReward: 60 },
+    ]);
+  });
+
+  it("never has two rungs for the same good and size, since the board matches on both", () => {
+    const keys = CONTRACT_RUNGS.map((rung) => `${rung.item}-${rung.quantity}`);
+    expect(new Set(keys).size).toBe(keys.length);
+  });
+
+  it("only posts goods that are real made goods or raw goods", () => {
+    for (const rung of CONTRACT_RUNGS) expect(EVERYTHING).toContain(rung.item);
+    expect(MACHINE_PROCESSED_ITEMS.length).toBeGreaterThan(0);
   });
 });

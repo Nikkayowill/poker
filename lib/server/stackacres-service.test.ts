@@ -1,4 +1,5 @@
 import { randomUUID } from "crypto";
+import { supplyInstitutionOf } from "@/lib/stackacres/institutions";
 import { readFileSync } from "fs";
 import { join } from "path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -3483,33 +3484,25 @@ describe("wheat and machines", () => {
 });
 
 describe("Town Contracts", () => {
-  /** Grows and mills enough Flour to fulfil whatever contract this player is
-   *  holding, regardless of which rung was drawn. */
-  async function stockpileFlour(token: string, flour: number, at = T0): Promise<Date> {
-    let now = at;
-    let made = 0;
-    while (made < flour) {
-      await sowStackAcresWheat(token, now);
-      now = new Date(now.getTime() + WHEAT_DURATION_MS);
-      await workStackAcres(token, now); // collects wheat, starts the mill
-      now = new Date(now.getTime() + RECIPE_CATALOGUE.flour.processingMs);
-      await workStackAcres(token, now); // collects the run into inventory
-      made += RECIPE_CATALOGUE.flour.output.quantity;
-    }
-    return now;
-  }
-
   it("will not post a Cheese order to a Dairy with no cattle behind it", async () => {
     const { token } = await funded();
     await placeStackAcresMachine(token, "dairy", T0);
-    await expect(requestStackAcresContract(token, T0)).rejects.toBeInstanceOf(StackAcresRequestError);
+    const view = await requestStackAcresContract(token, T0);
+    expect(view.contract?.item).not.toBe("cheese");
   });
 
   it("never posts a Cheese order, even once the farm keeps cattle", async () => {
     const { token } = await funded();
     await placeStackAcresMachine(token, "dairy", T0);
     await stockStackAcres(token, { stock: "cattle" }, T0);
-    await expect(requestStackAcresContract(token, T0)).rejects.toBeInstanceOf(StackAcresRequestError);
+    const view = await requestStackAcresContract(token, T0);
+    expect(view.contract?.item).not.toBe("cheese");
+  });
+
+  it("posts a pond fish order to a farm with no machine at all", async () => {
+    const { token } = await funded();
+    const view = await requestStackAcresContract(token, T0);
+    expect(["bluegill", "trout", "catfish"]).toContain(view.contract?.item);
   });
 
   it("posts one open contract and refuses a second while one is open", async () => {
@@ -3523,11 +3516,12 @@ describe("Town Contracts", () => {
   });
 
   it("fulfilling pays Gold and Influence, deducts the goods, and closes the contract", async () => {
-    const { token } = await funded();
+    const { token, id } = await funded();
     await placeStackAcresMachine(token, "mill", T0);
     const opened = await requestStackAcresContract(token, T0);
     const contract = opened.contract!;
-    const now = await stockpileFlour(token, contract.quantity, T0);
+    await adjustStackAcresInventory(id, contract.item, contract.quantity);
+    const now = T0;
 
     const before = await balance(token);
     const result = await fulfillStackAcresTownContract(token, now);
@@ -3538,8 +3532,9 @@ describe("Town Contracts", () => {
     });
     expect(await balance(token)).toBe(before + contract.goldReward);
     expect(result.influence).toBe(contract.influenceReward);
-    expect(result.inventory.flour ?? 0).toBe(0);
+    expect(result.inventory[contract.item] ?? 0).toBe(0);
     expect(result.contract).toBeNull();
+    expect(result.community[supplyInstitutionOf(contract.item)]).toBe(contract.quantity);
   });
 
   it("refuses fulfilment without enough of the goods on hand, spending nothing", async () => {
@@ -3922,14 +3917,13 @@ describe("recipes", () => {
   });
 
   describe("the whole loop", () => {
-    it("fills a Flour order from the Feed Grinder and is paid once", async () => {
+    it("fills a supply order from a farm with a Mill and is paid once", async () => {
       const { token, id } = await funded();
       await placeStackAcresMachine(token, "mill", T0);
 
       const opened = await requestStackAcresContract(token, T0);
       const contract = opened.contract!;
-      expect(contract.item).toBe("flour");
-      await adjustStackAcresInventory(id, "flour", contract.quantity);
+      await adjustStackAcresInventory(id, contract.item, contract.quantity);
 
       const before = await balance(token);
       const result = await fulfillStackAcresTownContract(token, T0);

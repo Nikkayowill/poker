@@ -148,7 +148,7 @@ export const config = {
      * pure round-trip tax on every load with nothing downstream to consume
      * the refreshed cookie. /rewards is left out of this list on purpose --
      * unlike those, it fetches /api/profile client-side to show a real Gold
-     * balance and claim states, the same as /games and /challenges do.
+     * balance and claim states, the same as /challenges does.
      * robots.txt/sitemap.xml/opengraph-image are crawler-fetched constants
      * with no session to refresh either -- same reasoning, added when those
      * routes were added rather than left to inherit the slow path by default.

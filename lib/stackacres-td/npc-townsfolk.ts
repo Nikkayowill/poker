@@ -46,7 +46,7 @@ const PLACES: Record<string, Spot[]> = {
   // The Town Revival places (lib/stackacres/revival.ts): only ever in a `revived` day, so nobody goes until the
   // place has been restored far enough.
   gym: [spot(1160, 362, "up", "idle", 10_000), spot(1240, 360, "left", "idle", 10_000)],
-  firehall: [spot(1404, 362, "up", "idle", 10_000), spot(1500, 360, "up", "idle", 12_000), spot(1452, 358, "left", "idle", 10_000)],
+  firehall: [spot(1404, 362, "up", "idle", 10_000), spot(1500, 360, "up", "idle", 12_000), spot(1428, 360, "right", "idle", 10_000)],
   precinct: [spot(1290, 362, "up", "idle", 10_000)],
   shelter: [spot(72, 748, "up", "idle", 10_000), spot(132, 748, "left", "idle", 10_000), spot(40, 728, "right", "idle", 12_000)],
 };

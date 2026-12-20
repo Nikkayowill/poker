@@ -224,7 +224,7 @@ describe("the one line", () => {
     } as unknown as StackAcresStoryView;
     expect(cueFor({ story: met })).toBe("gather");
     expect(journalView(farm({ story })).callers).toEqual([
-      { traveler: "ivy", name: "Botanist Ivy", state: "waiting", detail: null },
+      { traveler: "ivy", name: "Beara", state: "waiting", detail: null },
     ]);
   });
 

@@ -43,9 +43,31 @@
  * race can safely re-derive the same answer from the same stored row.
  */
 
+import { displayName } from "./display-names";
 import { FRESH_SUPPLY_CROPS, type MachineItemId } from "./machine-items";
 
-export const FRIENDSHIP_NPCS = ["ivy"] as const;
+/** Everyone on Kayo's personality board (2026-12-19). Ids are the stored ones: `ivy` shows as Beara, `kiko` as
+ *  Kito, `maya` as Mateo and `uma` as Umar (./display-names.ts). Renaming an id would orphan its friendship row. */
+export const FRIENDSHIP_NPCS = [
+  "ivy",
+  "ray",
+  "pierre",
+  "ada",
+  "bruno",
+  "dev",
+  "elsie",
+  "gemma",
+  "jonah",
+  "kiko",
+  "rhea",
+  "vince",
+  "yusuf",
+  "luis",
+  "pablo",
+  "quinn",
+  "maya",
+  "uma",
+] as const;
 
 export type NpcId = (typeof FRIENDSHIP_NPCS)[number];
 
@@ -70,41 +92,58 @@ export interface NpcGiftDef {
   preferences: Partial<Record<MachineItemId, GiftPreference>>;
 }
 
+const L = "loved" as const;
+const K = "liked" as const;
+
+/**
+ * Who likes what, from Kayo's personality board, mapped onto items the game has. Board items the game does not
+ * have (beer, coffee, tea, flowers, herbs, honey, puzzles, trinkets, berries, which are eaten off the bush) are
+ * left out, and Milk stands in for Ray's and Vince's drink so the game stays right for younger players.
+ */
 export const NPC_GIFT_CATALOGUE: Readonly<Record<NpcId, NpcGiftDef>> = {
-  ivy: {
-    label: "Botanist Ivy",
-    // What a seed becomes once it is grown and processed all the way
-    // through -- the same "past the lookup table, into real ground" arc
-    // her own origin line gives her.
-    preferences: {
-      flour: "loved",
-      wheat: "loved",
-      cloth: "liked",
-      meat: "loved",
-    },
-  },
+  ivy: { label: displayName("ivy"), preferences: { cake: L, biscuits: L, salad: K, bread: K } },
+  ray: { label: displayName("ray"), preferences: { stew: L, meat_pie: L, venison_stew: L, fish_chowder: L, milk: L, eggs: K, bread: K, biscuits: K } },
+  pierre: { label: displayName("pierre"), preferences: { tomato: L, bell_pepper: L, prime_venison: L, trout: L, cheese: L, flour: K, bread: K, spinach: K, lettuce: K, stew: K } },
+  ada: { label: displayName("ada"), preferences: { pot_pie: L, biscuits: L, cake: L, stew: L, wool_blanket: L, bread: K, salad: K } },
+  bruno: { label: displayName("bruno"), preferences: { cake: L, biscuits: L, bread: L, fish_fry: L, fish_chowder: L, tomato: K, corn: K } },
+  dev: { label: displayName("dev"), preferences: { pot_pie: L, stew: L, potato: L, corn: L, wool_blanket: L, carrot: K, cabbage: K, green_bean: K } },
+  elsie: { label: displayName("elsie"), preferences: { cake: L, biscuits: L, bread: L, milk: K, eggs: K, flour: K } },
+  gemma: { label: displayName("gemma"), preferences: { cloth: L, wool_blanket: L, cured_pelt: L, wool: L, biscuits: K } },
+  jonah: { label: displayName("jonah"), preferences: { fish_fry: L, fish_chowder: L, meat_pie: L, venison_stew: L, biscuits: L, radish: K, corn: K, potato: K } },
+  kiko: { label: displayName("kiko"), preferences: { prime_venison: L, venison_stew: L, trout: L, fish_fry: L, spinach: L, broccoli: L, bell_pepper: L, eggs: K, bread: K } },
+  rhea: { label: displayName("rhea"), preferences: { biscuits: L, bread: L, cake: L, stew: L, cheese: K, salad: K } },
+  vince: { label: displayName("vince"), preferences: { meat_pie: L, venison_stew: L, pot_pie: L, milk: L, wood: K, cured_pelt: K, potato: K, corn: K } },
+  yusuf: { label: displayName("yusuf"), preferences: { fish_fry: L, fish_chowder: L, trout: L, pepper: L, bell_pepper: L, tomato: K, green_bean: K, bread: K } },
+  luis: { label: displayName("luis"), preferences: { tomato: L, broccoli: L, green_bean: L, celery: L, eggplant: L, salad: L, bread: K, straw: K } },
+  pablo: { label: displayName("pablo"), preferences: { meat_pie: L, biscuits: L, cheese: L, cloth: K, bread: K, potato: K } },
+  quinn: { label: displayName("quinn"), preferences: { tomato: L, bell_pepper: L, broccoli: L, corn: L, eggs: L, cheese: L, flour: K, bread: K, trout: K } },
+  maya: { label: displayName("maya"), preferences: { flour: L, eggs: L, milk: L, biscuits: K, cake: K } },
+  uma: { label: displayName("uma"), preferences: { spinach: L, lettuce: L, radish: L, bread: L, tomato: K, stew: K, wool_blanket: K } },
 };
 
 /** What can be handed to an NPC. The route's own schema and the dialogue's picker both read
- *  this list so the two can't drift apart. Eggs and the cheap starter crops are still not gifts;
- *  the seven fresh supply crops are, since gifts and supply orders are their whole use
- *  (docs/stackacres-direction.md section 8). */
+ *  this list so the two can't drift apart: the processing goods, the fish and fish dishes, the seven fresh
+ *  supply crops, and whatever anyone on the board likes. */
 export const GIFTABLE_ITEMS: readonly MachineItemId[] = [
-  "wheat",
-  "milk",
-  "wool",
-  "flour",
-  "cheese",
-  "cloth",
-  "cake",
-  "bluegill",
-  "trout",
-  "catfish",
-  "fish_fry",
-  "fish_chowder",
-  "catfish_stew",
-  "meat",
-  ...FRESH_SUPPLY_CROPS,
+  ...new Set<MachineItemId>([
+    "wheat",
+    "milk",
+    "wool",
+    "flour",
+    "cheese",
+    "cloth",
+    "cake",
+    "bluegill",
+    "trout",
+    "catfish",
+    "fish_fry",
+    "fish_chowder",
+    "catfish_stew",
+    "meat",
+    ...FRESH_SUPPLY_CROPS,
+    // Everything someone on the board likes or loves.
+    ...Object.values(NPC_GIFT_CATALOGUE).flatMap((def) => Object.keys(def.preferences) as MachineItemId[]),
+  ]),
 ];
 
 export function isGiftableItem(item: MachineItemId): boolean {
@@ -198,7 +237,32 @@ export const FRIENDSHIP_LADDER: Readonly<Record<NpcId, readonly FriendshipRung[]
     { points: 45, keepsake: "hand_drawn_seed_chart", title: "Fellow Botanist" },
     { points: 75, keepsake: "hyperdense_bloom", title: "Kindred Sprout" },
   ],
+  // Keepsakes and titles for everyone else are Kayo's to write. Until then their ladder is empty: gifts and
+  // greets still build points, and nothing is granted.
+  ray: [],
+  pierre: [],
+  ada: [],
+  bruno: [],
+  dev: [],
+  elsie: [],
+  gemma: [],
+  jonah: [],
+  kiko: [],
+  rhea: [],
+  vince: [],
+  yusuf: [],
+  luis: [],
+  pablo: [],
+  quinn: [],
+  maya: [],
+  uma: [],
 };
+
+/** The point thresholds the server's gift and greet calls check for `npc`: that NPC's own ladder, so someone
+ *  with no keepsakes written yet can never be handed a rung that does not exist. */
+export function rungThresholdsFor(npc: NpcId): readonly number[] {
+  return FRIENDSHIP_LADDER[npc].map((rung) => rung.points);
+}
 
 /** Just the thresholds, in ladder order -- identical across every NPC (see
  *  FRIENDSHIP_LADDER's own header), so this is what the server hands its
@@ -320,6 +384,8 @@ export interface StackAcresFriendshipView {
   nextRungPoints: number | null;
   nextRungTitle: string | null;
   keepsakesHeld: readonly KeepsakeId[];
+  /** Whether this NPC has any keepsakes written yet. False means points build with nothing to unlock so far. */
+  hasLadder: boolean;
 }
 
 /** `now` rather than a pre-computed day string. The UTC-day derivation
@@ -339,6 +405,7 @@ export function friendshipView(npc: NpcId, stored: StoredFriendship, now: Date):
     title: lastClaimed?.title ?? null,
     nextRungPoints: nextRung?.points ?? null,
     nextRungTitle: nextRung?.title ?? null,
-    keepsakesHeld: stored.claimedRungs.map((i) => ladder[i].keepsake),
+    keepsakesHeld: stored.claimedRungs.flatMap((i) => (ladder[i] ? [ladder[i].keepsake] : [])),
+    hasLadder: ladder.length > 0,
   };
 }

@@ -1,3 +1,4 @@
+import { displayName } from "@/lib/stackacres/display-names";
 import { SEED_SELLER } from "@/lib/stackacres/seed-seller";
 
 /** What a building or landmark is called, by the tag its prop carries. Tags with no entry get no label. */
@@ -32,7 +33,7 @@ const ROLES: Readonly<Record<string, string>> = {
 };
 
 function titleCase(name: string): string {
-  return name.charAt(0).toUpperCase() + name.slice(1);
+  return displayName(name);
 }
 
 /** The name for a prop tag, or null when the thing is not a landmark. */

@@ -1,6 +1,5 @@
 "use client";
 
-import { Capacitor } from "@capacitor/core";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
@@ -15,18 +14,15 @@ import { SwipeToPay } from "./swipe-to-pay";
  * Also settles the return trip (?payment=success&session_id=...) so a player
  * lands in the farm even if the webhook is a beat behind.
  *
- * The native shell never sells it. The stores take a cut of, and have rules
- * about, in-app sales, so the app only points at the website.
+ * BrowserOnly mounts this component only in a browser.
  */
 export function StackAcresBuy({ offer, registered }: { offer: StackAcresOffer; registered: boolean }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [native, setNative] = useState(false);
 
   useEffect(() => {
-    // Capacitor and the URL are only known after mount.
+    // The URL is only known after mount.
     const timer = window.setTimeout(() => {
-      setNative(Capacitor.isNativePlatform());
       const params = new URLSearchParams(window.location.search);
       const sessionId = params.get("session_id");
       if (params.get("payment") !== "success" || !sessionId) return;
@@ -49,10 +45,6 @@ export function StackAcresBuy({ offer, registered }: { offer: StackAcresOffer; r
     }, 0);
     return () => window.clearTimeout(timer);
   }, []);
-
-  if (native) {
-    return <p>StackAcres is bought on the website at stackchips.app.</p>;
-  }
 
   const price = formatStackAcresPrice(offer);
 

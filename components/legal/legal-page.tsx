@@ -22,6 +22,7 @@ export function LegalPage({ slug }: { slug: LegalDocumentSlug }) {
       </article>
 
       <footer className="legal-page-footer">
+        {slug === "privacy_policy" && <Link href="/legal/delete-account">Delete account</Link>}
         <Link href="/">Back to StackChips</Link>
         <a href="mailto:support@stackchips.app">Questions? Contact support</a>
       </footer>

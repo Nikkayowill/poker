@@ -43,12 +43,14 @@ import {
   clearSessionContinuity,
   markAccountLinkAnnounced,
   markEntryOpened,
+  SESSION_ENTRY_OPENED_KEY,
   readPendingFriendInvite,
   shouldAnnounceAccountLink,
   writePendingFriendInvite,
 } from "@/lib/profile/session-continuity";
 import { useStoredPreference } from "@/components/use-stored-preference";
 import { useAppShell } from "@/components/shell/app-shell";
+import { browserPlatform } from "@/components/shell/browser-only";
 import { playSound, primeTableSounds } from "@/lib/audio/sound-effects";
 import { gameOnSound } from "@/lib/audio/ui-sounds";
 import {
@@ -1455,6 +1457,17 @@ export function PokerApp() {
   }, []);
 
   const signIn = async (): Promise<void> => {
+    // Reopen email entry without clearing guest progress. Google OAuth
+    // cannot run in an embedded WebView.
+    if (browserPlatform() !== "web") {
+      try {
+        browserSessionStorage()?.removeItem(SESSION_ENTRY_OPENED_KEY);
+        window.location.assign("/");
+      } catch {
+        setError("Could not open sign-in. Please reopen the app.");
+      }
+      return;
+    }
     const client = authClient();
     if (!client) return;
     setError(null);

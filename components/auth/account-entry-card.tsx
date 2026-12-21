@@ -1,6 +1,7 @@
 "use client";
 
 import { ArrowRight, Eye, EyeOff, LoaderCircle, LogOut, Mail } from "lucide-react";
+import { BrowserOnly } from "@/components/shell/browser-only";
 import { FormEvent, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import type { PlayerProfile } from "@/lib/profile/types";
@@ -157,7 +158,7 @@ export function AccountEntryCard({
     if (TURNSTILE_SITE_KEY && !captchaToken) {
       setFormError(
         captchaLoadFailed
-          ? "Verification failed to load. Check your connection, or continue with Google instead."
+          ? "Verification failed to load. Check your connection and try again."
           : "Please complete the verification below.",
       );
       return;
@@ -189,7 +190,7 @@ export function AccountEntryCard({
     if (TURNSTILE_SITE_KEY && !captchaToken) {
       setFormError(
         captchaLoadFailed
-          ? "Verification failed to load. Check your connection, or continue with Google instead."
+          ? "Verification failed to load. Check your connection and try again."
           : "Please complete the verification below.",
       );
       return;
@@ -301,34 +302,36 @@ export function AccountEntryCard({
                   </p>
                 )}
 
-                <button
-                  type="button"
-                  // Gold (the one saturated fill DESIGN.md's Single Fill Rule
-                  // allows per screen) while Google is the front screen's own
-                  // lead choice; steps down to the quieter oauth surface once
-                  // opening the email panel below hands that one fill to its
-                  // own submit button instead -- never both gold at once.
-                  className={emailFormOpen ? "account-oauth-action" : "account-primary-action"}
-                  disabled={busy}
-                  onClick={() => {
-                    if (!ageConfirmed) {
-                      setAgeError(true);
-                      return;
-                    }
-                    selectSound();
-                    // This button serves both "sign in" and "create account"
-                    // (Google gives no way to tell which before the redirect
-                    // completes); see the note above submitEmailForm.
-                    // Asking here too is harmless for a returning player:
-                    // once permission is granted or denied, the browser
-                    // answers instantly with no dialog on every later call.
-                    void requestPushPermissionAndSubscribe();
-                    onSignIn();
-                  }}
-                >
-                  <GoogleMark />
-                  {pending ? "Opening Google…" : "Continue with Google"}
-                </button>
+                <BrowserOnly>
+                  <button
+                    type="button"
+                    // Gold (the one saturated fill DESIGN.md's Single Fill Rule
+                    // allows per screen) while Google is the front screen's own
+                    // lead choice; steps down to the quieter oauth surface once
+                    // opening the email panel below hands that one fill to its
+                    // own submit button instead -- never both gold at once.
+                    className={emailFormOpen ? "account-oauth-action" : "account-primary-action"}
+                    disabled={busy}
+                    onClick={() => {
+                      if (!ageConfirmed) {
+                        setAgeError(true);
+                        return;
+                      }
+                      selectSound();
+                      // This button serves both "sign in" and "create account"
+                      // (Google gives no way to tell which before the redirect
+                      // completes); see the note above submitEmailForm.
+                      // Asking here too is harmless for a returning player:
+                      // once permission is granted or denied, the browser
+                      // answers instantly with no dialog on every later call.
+                      void requestPushPermissionAndSubscribe();
+                      onSignIn();
+                    }}
+                  >
+                    <GoogleMark />
+                    {pending ? "Opening Google…" : "Continue with Google"}
+                  </button>
+                </BrowserOnly>
 
                 {/* A real toggle, not a one-way reveal: tapping it again
                     collapses the form back, same button either direction. */}
@@ -465,7 +468,7 @@ export function AccountEntryCard({
                         wrong is a blank strip where the widget should be. */}
                     {captchaLoadFailed && (
                       <p className="account-entry-error" role="alert">
-                        Verification failed to load. Check your connection, or continue with Google instead.
+                        Verification failed to load. Check your connection and try again.
                       </p>
                     )}
 

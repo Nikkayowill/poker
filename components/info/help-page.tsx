@@ -13,8 +13,7 @@ const FAQ: Array<{ q: string; a: React.ReactNode }> = [
         <Link href="/challenges">Challenges</Link> credit Gold automatically on
         completion, the player menu offers a daily Gold grant (bigger the more
         days in a row you claim it), and if your balance drops below the
-        cheapest table&rsquo;s buy-in the lobby offers a one-time recovery top-up. Buying Gold directly is also
-        always optional, never required to play.
+        cheapest table&rsquo;s buy-in the lobby offers a one-time recovery top-up.
       </>
     ),
   },
@@ -55,6 +54,7 @@ export function HelpPage() {
       </header>
 
       <article className="legal-page-document">
+        <p><Link href="/legal/delete-account">Delete my StackChips account and data</Link></p>
         <dl className="info-faq-list">
           {FAQ.map(({ q, a }) => (
             <div className="info-faq-item" key={q}>

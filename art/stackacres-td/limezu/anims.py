@@ -283,6 +283,23 @@ def city(a):
         for x, y in coords:
             a.at(frames, x, y, ms, **kw)
 
+    # Both clock faces use the same pair of hands. Sheets begin at one
+    # o'clock, and the pivot is pixel (32, 24) before trimming.
+    for hand in ("Hours", "Minutes"):
+        frames = strip(f"{EA}School_Clock_Tower_Hand_{hand}_16x16.png", 64)
+        frames = frames[-1:] + frames[:-1]
+        left, top, _, _ = union_box(frames)
+        for x, y, base in [(64, 141, 283), (333, 723, 862)]:
+            a.add(frames, x-32+left, y-24+top, base, 1000, clock=hand.lower())
+
+    # The school plinth is wider than the fire station's pavement.
+    for n, x in [(2, 1370), (1, 1618)]:
+        flags = strip(f"{EA}School_Flag_{n}_16x16.png", 48)
+        a.at([f.crop((0, 0, 48, 102)) for f in flags], x, 354, 165)
+    spots("Drinking_Fountain_2_loop_3-6", 32, 170, [(690, 607)])
+    spots("Beach_Floating_Rock_Moss_3_16x16", 16, 220,
+          [(659, 988), (975, 988), (1164, 933), (1517, 978), (1588, 936)])
+
     # Busy square during shop hours, quiet churchyard after dark.
     spots("Pigeon_16x16", 16, 160, [(481, 504), (555, 516), (747, 867), (1415, 608)], hours=[6, 19])
     spots("Pigeon_2_16x16", 16, 180, [(466, 515), (762, 861), (570, 524)], hours=[6, 19])

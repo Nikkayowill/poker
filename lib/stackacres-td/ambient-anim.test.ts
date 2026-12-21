@@ -1,7 +1,7 @@
 import type Phaser from "phaser";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { AmbientAnims, type AmbientAnim, frameAt, inHours, spotPhase } from "@/components/arcade/stackacres-td/ambient-anim";
+import { AmbientAnims, type AmbientAnim, clockFrame, frameAt, inHours, spotPhase } from "@/components/arcade/stackacres-td/ambient-anim";
 
 const AREAS = ["homestead", "city", "empire", "roadside", "thicket", "barn", "workshop", "farmhouse", "grocery", "lounge", "gym", "postoffice"];
 
@@ -122,4 +122,18 @@ it("moves every windmill depth strip together without adding a second tower", ()
   loops.update(mill.ms, 12, false);
   expect(first.frame.name).not.toBe(start);
   expect(last.frame.name).toBe(first.frame.name);
+});
+
+it("keeps both city towers on farm time, including noon and midnight", () => {
+  const clocks = city.anims.filter(a => a.clock);
+  expect(clocks).toHaveLength(4);
+  for (const dial of clocks) expect(new Set(dial.frames).size).toBe(12);
+  expect(clockFrame("hours", 12)).toBe(0);
+  expect(clockFrame("minutes", 0)).toBe(0);
+  const { loops, images } = cityLoops(clocks);
+  loops.build("city");
+  loops.update(0, 21.5, true);
+  clocks.forEach((dial, i) => {
+    expect(images[i].frame.name).toBe(dial.frames[dial.clock === "hours" ? 9 : 6]);
+  });
 });

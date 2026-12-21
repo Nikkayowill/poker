@@ -14,6 +14,7 @@ export interface AmbientAnim {
   /** Car colour slot on the civic loop, or a crossing light sharing its clock. */
   traffic?: number;
   signal?: boolean;
+  clock?: "hours" | "minutes";
   /** Where its anchor sits, in map units, and the anchor's offset into the picture. */
   x: number;
   y: number;
@@ -58,6 +59,11 @@ export function spotPhase(x: number, y: number): number {
 export function frameAt(spec: Pick<AmbientAnim, "frames" | "ms">, time: number, phase: number): number {
   const length = spec.frames.length;
   return Math.floor(time / spec.ms + phase * length) % length;
+}
+
+/** Twelve detents per dial. Keep reading farm time even with motion disabled. */
+export function clockFrame(hand: "hours" | "minutes", hour: number): number {
+  return Math.floor(hour * (hand === "hours" ? 1 : 12)) % 12;
 }
 
 // One visitor at a time. Slow to the red at the fire station, turn in front
@@ -202,7 +208,9 @@ export class AmbientAnims {
       if (view && !inView(view, spec.x - spec.ax - dx, spec.y - spec.ay - dy,
                           sprite.width + dx * 2, sprite.height + dy * 2)) continue;
       let index = 0;
-      if (!reducedMotion) {
+      if (spec.clock) {
+        index = clockFrame(spec.clock, hour);
+      } else if (!reducedMotion) {
         if (spec.trigger) {
           if (time < playing.until) index = frameAt(spec, time - playing.startedAt, 0);
         } else if (spec.signal) {

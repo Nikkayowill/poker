@@ -115,6 +115,53 @@ def streets(packs, repo):
         stamp(arrow.transpose(Image.ROTATE_270), x-12, 420)
     stamp(prop("Parking_Meter_1"), 404, 881)
     stamp(prop("EV_Charging_Station_2"), 666, 166)
+    # Keep upright details in the scenery atlas so the farmer can walk in
+    # front of them. Rebuild only our final row on subsequent exports.
+    details = {
+        "Traffic_Sign_18": [(145, 313), (262, 618), (841, 484), (1057, 364)],
+        "Traffic_Sign_19": [(651, 167), (407, 882)],
+        "Traffic_Sign_41": [(364, 323), (835, 619), (1063, 448)],
+        "Traffic_Sign_9": [(1603, 358)],
+        "Mailbox_1": [(194, 285), (325, 553), (971, 339), (136, 971)],
+        "Antenna": [(1268, 220), (1563, 141)],
+        "Hydrant_1": [(353, 424), (666, 614), (1088, 462)],
+        "Cone_10": [(1454, 343), (1523, 343)],
+        "Trashbin_1": [(438, 614), (594, 190), (1178, 464), (1465, 619)],
+        "Flower_Bush_1": [(423, 192), (612, 191), (260, 556), (548, 621),
+                          (749, 365), (790, 365), (1017, 356), (1501, 617)],
+        "Blue_Closed_Trash_Can": [(707, 230)],
+        "Barrel_1": [(670, 899), (947, 898)],
+        "Candies_Cart_1": [(379, 493)],
+    }
+    atlas = json.loads((out / "props.json").read_text())
+    frames = atlas["frames"]
+    old = Image.open(out / "props.png").convert("RGBA")
+    row = min((entry["frame"]["y"] for key, entry in frames.items()
+               if key.startswith("street_")), default=old.height + 1)
+    atlas["frames"] = {k: v for k, v in frames.items() if not k.startswith("street_")}
+    spec["props"] = [p for p in spec["props"] if not p["frame"].startswith("street_")]
+    sheet = Image.new("RGBA", (old.width, row + 64))
+    sheet.paste(old.crop((0, 0, old.width, row - 1)))
+    left = 0
+    for name, anchors in details.items():
+        pic = prop(name)
+        pic = pic.crop(pic.getbbox())
+        w, h = pic.size
+        key = "street_" + name
+        sheet.alpha_composite(pic, (left, row))
+        atlas["frames"][key] = {
+            "frame": dict(x=left, y=row, w=w, h=h), "rotated": False, "trimmed": False,
+            "spriteSourceSize": dict(x=0, y=0, w=w, h=h), "sourceSize": dict(w=w, h=h),
+        }
+        left += w + 1
+        for x, y in anchors:
+            # Roof dishes sort with the building front rather than behind it.
+            depth = 353 if name == "Antenna" else y
+            spec["props"].append(dict(frame=key, frames=[key], x=x, y=depth, ax=w//2, ay=h+depth-y,
+                                      w=w, h=h, scale=1, blocks=[]))
+    atlas["meta"]["size"]["h"] = sheet.height
+    sheet.save(out / "props.png", optimize=True)
+    (out / "props.json").write_text(json.dumps(atlas, separators=(",", ":")))
     ground.save(out / "ground-0.png", optimize=True)
     (out / "area.json").write_text(json.dumps(spec, separators=(",", ":")))
 

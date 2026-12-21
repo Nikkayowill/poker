@@ -1,4 +1,5 @@
 import type Phaser from "phaser";
+import { cullScenery, inView, type CityView } from "./city-view";
 
 /**
  * The little loops that make a place feel lived in: a fire in the grate, steam off a pot, the checkout belt, gulls
@@ -8,6 +9,11 @@ import type Phaser from "phaser";
  */
 export interface AmbientAnim {
   frames: string[];
+  /** Use the existing prop so silhouettes, collision and see-through stay aligned. */
+  replaces?: string;
+  /** Car colour slot on the civic loop, or a crossing light sharing its clock. */
+  traffic?: number;
+  signal?: boolean;
   /** Where its anchor sits, in map units, and the anchor's offset into the picture. */
   x: number;
   y: number;
@@ -54,6 +60,45 @@ export function frameAt(spec: Pick<AmbientAnim, "frames" | "ms">, time: number, 
   return Math.floor(time / spec.ms + phase * length) % length;
 }
 
+// One visitor at a time. Slow to the red at the fire station, turn in front
+// of the gym, then merge back onto the country road. Positions are wheel centres.
+const VISIT_MS = 24000;
+function civicCar(sprite: Phaser.GameObjects.Image, spec: AmbientAnim, time: number, hour: number,
+                  reduced: boolean, view?: CityView) {
+  const t = (time % VISIT_MS) / 1000;
+  if (reduced || hour < 8 || hour >= 17.5 || Math.floor(time / VISIT_MS) % 3 !== spec.traffic || t >= 19) {
+    if (sprite.visible) sprite.setVisible(false);
+    return;
+  }
+  let x: number;
+  let y = 388;
+  let frame = 0;
+  if (t < 5) {
+    // Linear approach, easing the last second into a two-second stop.
+    x = t < 2 ? 1766 - 96 * t : 1526 + 48 * Math.max(0, 3 - t) ** 2;
+  } else if (t < 10) {
+    x = t < 6 ? 1526 - 40 * (t - 5) ** 2 : 1486 - 80 * (t - 6);
+  } else if (t < 11.6) {
+    const angle = (t - 10) * Math.PI / 1.6;
+    x = 1166 - 38 * Math.sin(angle);
+    y = 408 - 20 * Math.cos(angle);
+    frame = Math.round(6 * angle / Math.PI);
+  } else {
+    x = 1166 + (t - 11.6) * 82;
+    y = 428 - Math.min(36, Math.max(0, (x - 1570) * .36));
+    frame = 6;
+  }
+  const left = Math.round(x - sprite.width / 2);
+  const top = Math.round(y - sprite.height / 2 - 5);
+  const visible = !view || inView(view, left, top, sprite.width, sprite.height);
+  if (sprite.visible !== visible) sprite.setVisible(visible);
+  if (!visible) return;
+  if (sprite.frame.name !== spec.frames[frame]) sprite.setFrame(spec.frames[frame]);
+  if (sprite.x !== left || sprite.y !== top) sprite.setPosition(left, top);
+  const depth = Math.round(y + 12);
+  if (sprite.depth !== depth) sprite.setDepth(depth);
+}
+
 /** How long each of a struck tree's shake frames shows. */
 const SHAKE_FRAME_MS = 70;
 
@@ -69,7 +114,12 @@ export class AmbientAnims {
   ) {}
 
   /** Lays out the area's loops. The previous area's sprites go with the scene's layer, so this only forgets them. */
-  build(area: string): void {
+  build(area: string, props: readonly {
+    spec: { frame: string; x: number; y: number };
+    image: Phaser.GameObjects.Image;
+    extras?: Phaser.GameObjects.Image[];
+    strips?: readonly { x0: number; x1: number }[];
+  }[] = []): void {
     this.playing = [];
     this.shakes.clear();
     const key = `anims:${area}`;
@@ -79,13 +129,30 @@ export class AmbientAnims {
     for (const [frame, frames] of Object.entries(data.shakes ?? {})) this.shakes.set(frame, frames);
     const specs = data.anims ?? [];
     for (const spec of specs) {
+      const original = spec.replaces && props.find(({ spec: p }) =>
+        p.frame === spec.replaces && p.x === spec.x && p.y === spec.y);
+      const phase = spotPhase(spec.x, spec.y);
+      if (original) {
+        // Tall landmarks are split into crops for depth sorting. Animate every
+        // strip in phase, keeping its depth and adjusting for the new trim.
+        const parts = [original.image, ...(original.extras ?? [])];
+        parts.forEach((sprite, i) => {
+          sprite.setTexture(key, spec.frames[0]).setPosition(spec.x - spec.ax, spec.y - spec.ay);
+          const strip = original.strips?.[i];
+          if (strip) sprite.setCrop(strip.x0 - sprite.x, 0, strip.x1 - strip.x0, sprite.height);
+          this.playing.push({ spec, sprite, phase, startedAt: 0, until: 0 });
+        });
+        continue;
+      }
       const sprite = this.keep(
         this.scene.add
           .image(spec.x - spec.ax, spec.y - spec.ay, key, spec.frames[0])
           .setOrigin(0, 0)
           .setDepth(spec.flat ? -4 : (spec.depth ?? spec.y)),
       );
-      this.playing.push({ spec, sprite, phase: spotPhase(spec.x, spec.y), startedAt: 0, until: 0 });
+      if (area === "city") cullScenery(sprite);
+      if (spec.traffic !== undefined || spec.hours) sprite.setVisible(false);
+      this.playing.push({ spec, sprite, phase, startedAt: 0, until: 0 });
     }
   }
 
@@ -120,17 +187,36 @@ export class AmbientAnims {
   }
 
   /** Steps every loop. With reduced motion they hold their first frame and stay put. */
-  update(time: number, hour: number, reducedMotion: boolean): void {
+  update(time: number, hour: number, reducedMotion: boolean, view?: CityView): void {
     for (const playing of this.playing) {
       const { spec, sprite, phase } = playing;
-      sprite.setVisible(!spec.hours || inHours(hour, spec.hours));
-      if (reducedMotion) continue;
-      if (spec.trigger) {
-        // Rests on its first frame, and runs from the start while it has been set going.
-        sprite.setFrame(spec.frames[time < playing.until ? frameAt(spec, time - playing.startedAt, 0) : 0]);
+      if (spec.traffic !== undefined) {
+        civicCar(sprite, spec, time, hour, reducedMotion, view);
         continue;
       }
-      sprite.setFrame(spec.frames[frameAt(spec, time, phase)]);
+      const visible = spec.hours ? inHours(hour, spec.hours) : sprite.visible;
+      if (sprite.visible !== visible) sprite.setVisible(visible);
+      if (!visible) continue;
+      const dx = spec.drift?.x ?? 0;
+      const dy = spec.drift?.y ?? 0;
+      if (view && !inView(view, spec.x - spec.ax - dx, spec.y - spec.ay - dy,
+                          sprite.width + dx * 2, sprite.height + dy * 2)) continue;
+      let index = 0;
+      if (!reducedMotion) {
+        if (spec.trigger) {
+          if (time < playing.until) index = frameAt(spec, time - playing.startedAt, 0);
+        } else if (spec.signal) {
+          const ms = time % VISIT_MS;
+          index = ms < 5000 || ms >= 20500 ? 0 : ms >= 19000 ? 1 : 2;
+        } else {
+          index = frameAt(spec, time, phase);
+        }
+      }
+      if (sprite.frame.name !== spec.frames[index]) sprite.setFrame(spec.frames[index]);
+      if (reducedMotion) {
+        if (spec.drift) sprite.setPosition(spec.x - spec.ax, spec.y - spec.ay);
+        continue;
+      }
       if (spec.drift) {
         const t = (time / spec.drift.ms + phase) * Math.PI * 2;
         sprite.setPosition(

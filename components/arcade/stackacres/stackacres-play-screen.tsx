@@ -26,7 +26,7 @@ interface StackAcresPlayScreenProps {
 }
 
 type MenuView = "root" | "settings" | "profile" | "credits" | "saves";
-type FarmSaveSlot = { slot: number; exists: boolean; name: string | null; lastPlayedAt: string | null };
+type FarmSaveSlot = { slot: number; exists: boolean; name: string | null; lastPlayedAt: string | null; farmRevision: number };
 
 /** How long the title screen takes to go to black for the opening. */
 const PLAY_TO_BLACK_MS = 520;
@@ -131,10 +131,17 @@ export function StackAcresPlayScreen({ onStart, willOpen, profile, onProfileSave
         method: "POST",
         cache: "no-store",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ slot }),
+        body: JSON.stringify({ slot, expectedRevision: saveSlots.find((candidate) => candidate.slot === slot)?.farmRevision ?? 0 }),
       });
-      const data = (await response.json().catch(() => null)) as { error?: string } | null;
-      if (!response.ok) throw new Error(data?.error ?? "Could not delete that farm.");
+      const data = (await response.json().catch(() => null)) as { error?: string; code?: string } | null;
+      if (!response.ok) {
+        // The farm moved on another screen. Reload the list so the next delete quotes the new revision.
+        if (data?.code === "REVISION_CONFLICT") {
+          setSaveSlotsLoading(true);
+          setSavesNonce((n) => n + 1);
+        }
+        throw new Error(data?.error ?? "Could not delete that farm.");
+      }
       setSaveSlotsLoading(true);
       setSavesNonce((n) => n + 1);
     } catch (error) {

@@ -325,9 +325,9 @@ export async function listFarmSaves(token: string) {
   return listStackAcresSaveSlots(owner.id);
 }
 
-export async function deleteFarmSave(token: string, slot: number): Promise<boolean> {
+export async function deleteFarmSave(token: string, slot: number, expectedFarmRevision: number) {
   const owner = await ensureBaseProfile(token);
-  return deleteStackAcresSaveSlot(owner.id, slot);
+  return deleteStackAcresSaveSlot(owner.id, slot, expectedFarmRevision);
 }
 
 export async function selectFarmSave(token: string, slot: number, name?: string): Promise<string> {

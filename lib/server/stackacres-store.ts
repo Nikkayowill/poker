@@ -54,6 +54,7 @@ import { freshStory, type StoredStory } from "@/lib/stackacres/story/state";
 import { WATER_CAPACITY } from "@/lib/stackacres/water-can";
 import type { FoodItem, StackAcresEnergyAnchor } from "@/lib/stackacres/energy";
 import { adminClient } from "./supabase-admin";
+import { bumpStackAcresRevision } from "./stackacres-revision-store";
 
 /**
  * Persistence for StackAcres: one row per owned unit (an animal or a crop,
@@ -3549,6 +3550,72 @@ export async function writeStackAcresWoodNodeSwing(
     .maybeSingle();
   if (error) throw new Error(`Could not chop that tree: ${error.message}`);
   return data ? woodNodeFromRow(data as WoodNodeDbRow) : null;
+}
+
+/**
+ * One swing's whole result in a single transaction: the tree's new state, the Wood on the shelf and
+ * the revision bump commit together or not at all. The node's version is still the guard, so two
+ * rapid taps cannot both land the felling swing; the loser gets null and nothing changes.
+ * Returns the stored node and the revision the commit produced.
+ */
+export async function commitStackAcresWoodSwing(
+  current: StoredWoodNode,
+  next: WoodNodeState,
+  wood: number,
+): Promise<{ node: StoredWoodNode; revision: number } | null> {
+  const supabase = adminClient();
+  if (!supabase) {
+    const node = await writeStackAcresWoodNodeSwing(current, next);
+    if (!node) return null;
+    if (wood > 0) await adjustStackAcresInventory(current.profileId, "wood", wood);
+    return { node, revision: await bumpStackAcresRevision(current.profileId) };
+  }
+
+  const { data, error } = await supabase
+    .rpc("chop_stackacres_wood_node", {
+      p_profile_id: current.profileId,
+      p_node_id: current.nodeId,
+      p_expected_version: current.version,
+      p_next_hits: next.hitsRemaining,
+      p_next_felled_at: next.felledAt,
+      p_wood: wood,
+    })
+    .single();
+  if (error) throw new Error(`Could not chop that tree: ${error.message}`);
+  const row = data as { landed: boolean; hits_remaining: number; felled_at: string | null; version: number | string; revision: number | string | null };
+  if (!row.landed || row.revision === null) return null;
+  return {
+    node: { ...current, hitsRemaining: row.hits_remaining, felledAt: row.felled_at, version: Number(row.version) },
+    revision: Number(row.revision),
+  };
+}
+
+/**
+ * Pays a harvest's whole tally and bumps the revision in one transaction (`credit_homestead_harvest`).
+ * Either every item lands or none does, so a failed call can simply be tried again without paying
+ * anything twice. Returns the revision the commit produced.
+ */
+export async function creditStackAcresHarvest(
+  profileId: string,
+  credits: readonly { item: MachineItemId; quantity: number }[],
+): Promise<number> {
+  const supabase = adminClient();
+  if (!supabase) {
+    // The database refuses a bad line and pays nothing; memory mode checks every line before the first write.
+    for (const { item, quantity } of credits) {
+      if (!isMachineItem(item) || !Number.isInteger(quantity) || quantity <= 0 || quantity > 10_000) {
+        throw new Error("Could not pay that harvest: invalid harvest credit");
+      }
+    }
+    for (const { item, quantity } of credits) await adjustStackAcresInventory(profileId, item, quantity);
+    return bumpStackAcresRevision(profileId);
+  }
+  const { data, error } = await supabase.rpc("credit_homestead_harvest", {
+    p_profile_id: profileId,
+    p_credits: credits.map(({ item, quantity }) => ({ item, quantity })),
+  });
+  if (error) throw new Error(`Could not pay that harvest: ${error.message}`);
+  return Number(data);
 }
 
 /** Every node's current state for one profile, keyed by node id -- for the

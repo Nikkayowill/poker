@@ -8,6 +8,8 @@ import {
   type StoneNodeRow,
 } from "@/lib/stackacres/stone-nodes";
 import { adminClient } from "./supabase-admin";
+import { adjustStackAcresInventory } from "./stackacres-store";
+import { bumpStackAcresRevision } from "./stackacres-revision-store";
 
 /**
  * Persistence for the Mine's three Stone nodes -- GLOBAL rows, not one per
@@ -138,5 +140,56 @@ export async function mineStoneNode(
     broke: result.broke,
     yield: result.yield_amount,
     node: stoneNodeFromRow(result),
+  };
+}
+
+export interface MineStoneForProfileOutcome extends MineStoneNodeOutcome {
+  /** The revision the commit produced; null when the swing did not land and nothing changed. */
+  readonly revision: number | null;
+}
+
+/**
+ * `mineStoneNode`, plus the Stone credit and this profile's revision bump in the same transaction
+ * (`mine_stackacres_stone_node_for_profile`). A landed swing that fails to pay now rolls back whole
+ * instead of spending the boulder's hit for nothing.
+ */
+export async function mineStoneNodeForProfile(
+  profileId: string,
+  nodeId: StoneNodeId,
+  now: Date,
+): Promise<MineStoneForProfileOutcome> {
+  const supabase = adminClient();
+  if (!supabase) {
+    const outcome = await mineStoneNode(nodeId, now);
+    if (!outcome.landed) return { ...outcome, revision: null };
+    await adjustStackAcresInventory(profileId, "stone", outcome.yield);
+    return { ...outcome, revision: await bumpStackAcresRevision(profileId) };
+  }
+
+  const { data, error } = await supabase
+    .rpc("mine_stackacres_stone_node_for_profile", {
+      p_profile_id: profileId,
+      p_node_id: nodeId,
+      p_quality: "sweet",
+      p_now: now.toISOString(),
+    })
+    .single();
+  if (error) throw new Error(`Could not swing at that boulder: ${error.message}`);
+  const result = data as {
+    landed: boolean;
+    broke: boolean;
+    yield_amount: number;
+    node_id: string;
+    hits_remaining: number;
+    broken_at: string | null;
+    version: number;
+    revision: number | string | null;
+  };
+  return {
+    landed: result.landed,
+    broke: result.broke,
+    yield: result.yield_amount,
+    node: stoneNodeFromRow(result),
+    revision: result.revision === null ? null : Number(result.revision),
   };
 }

@@ -138,16 +138,49 @@ export function startingWardrobe(catalogue: WardrobeCatalogue): FarmerWardrobeSt
 }
 
 /**
+ * The look with each piece that can't be worn here swapped for what that slot
+ * starts with, keeping everything else. A piece Town Revival earned on one farm
+ * save is not worn on another until it is earned there too, but the farmer
+ * keeps their body, hair and the rest of the outfit.
+ */
+export function wearableLook(look: FarmerLook, catalogue: WardrobeCatalogue, owned: ReadonlySet<string>): FarmerLook {
+  const picks = { ...look.picks };
+  for (const slot of WARDROBE_SLOTS) {
+    const id = picks[slot].item;
+    const item = id ? wardrobeItem(catalogue, id) : null;
+    if (!item || isWearable(item, owned)) continue;
+    const start = catalogue.defaultLook.picks[slot];
+    const startItem = start.item ? wardrobeItem(catalogue, start.item) : null;
+    if (startItem && startItem.bodies.includes(look.body) && isWearable(startItem, owned)) {
+      picks[slot] = start;
+      continue;
+    }
+    const free = itemsFor(catalogue, slot, look.body).find((candidate) => !candidate.earned && candidate.price === null);
+    picks[slot] = OPTIONAL_SLOTS.includes(slot) || !free ? { item: null, colour: null } : { item: free.id, colour: free.colours[0] ?? null };
+  }
+  return { body: look.body, picks };
+}
+
+/**
  * A stored wardrobe read back, with anything the catalogue no longer has
  * dropped: a bad look becomes the default, a bad outfit an empty slot. A farm
  * always loads.
+ *
+ * With `owned`, what is returned is what can be worn here: a piece not owned in
+ * this save is swapped out of the look and the outfits (`wearableLook`). Pass
+ * `null` to read the wardrobe as stored, for writing back: a piece earned on
+ * another save stays in it.
  */
-export function readWardrobe(raw: unknown, catalogue: WardrobeCatalogue, owned: ReadonlySet<string>): FarmerWardrobeState {
+export function readWardrobe(raw: unknown, catalogue: WardrobeCatalogue, owned: ReadonlySet<string> | null): FarmerWardrobeState {
   const start = startingWardrobe(catalogue);
   if (!raw || typeof raw !== "object") return start;
   const record = raw as Record<string, unknown>;
-  const look = normalizeLook(record.look, catalogue, owned) ?? start.look;
+  const here = (value: unknown): FarmerLook | null => {
+    const stored = normalizeLook(value, catalogue, null);
+    return stored && owned ? wearableLook(stored, catalogue, owned) : stored;
+  };
+  const look = here(record.look) ?? start.look;
   const saved = Array.isArray(record.outfits) ? record.outfits : [];
-  const outfits = start.outfits.map((_, index) => (saved[index] == null ? null : normalizeLook(saved[index], catalogue, owned)));
+  const outfits = start.outfits.map((_, index) => (saved[index] == null ? null : here(saved[index])));
   return { look, outfits };
 }

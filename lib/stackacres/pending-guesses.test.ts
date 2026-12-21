@@ -48,6 +48,8 @@ function base(overrides: Partial<GuessBase> = {}): GuessBase {
     soilTiles: [],
     forageNodes: [],
     landObstacles: [],
+    woodNodes: [],
+    stoneNodes: [],
     fences: [],
     seedStock: {},
     inventory: {},

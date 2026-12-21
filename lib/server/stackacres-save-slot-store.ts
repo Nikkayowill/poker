@@ -67,6 +67,71 @@ export async function activateStackAcresSaveSlot(ownerProfileId: string, slot: n
   return data;
 }
 
+/**
+ * The farm profile a slot already has, or null when the slot is empty. A plain read: playing a save never writes
+ * to it. Only picking a save on the title screen (`activateStackAcresSaveSlot`) creates the farm.
+ */
+export async function readStackAcresSaveSlotFarm(ownerProfileId: string, slot: number): Promise<string | null> {
+  if (!Number.isInteger(slot) || slot < 1 || slot > STACKACRES_SAVE_SLOT_COUNT) {
+    throw new RangeError("Invalid StackAcres save slot.");
+  }
+  if (slot === 1) return ownerProfileId;
+  const supabase = adminClient();
+  if (!supabase) return memorySlots.get(key(ownerProfileId, slot))?.farmProfileId ?? null;
+
+  const { data, error } = await supabase
+    .from("stackacres_save_slots")
+    .select("farm_profile_id")
+    .eq("owner_profile_id", ownerProfileId)
+    .eq("slot_number", slot)
+    .maybeSingle();
+  if (error) throw new Error(`Could not load farm save: ${error.message}`);
+  const farmProfileId = (data as { farm_profile_id: string | null } | null)?.farm_profile_id;
+  return typeof farmProfileId === "string" ? farmProfileId : null;
+}
+
+/** How long one server keeps a save's "last played" before writing it again. */
+export const SAVE_SLOT_TOUCH_MS = 5 * 60_000;
+
+declare global {
+  var __riverStackAcresSaveSlotTouches: Map<string, number> | undefined;
+}
+
+const lastTouched = globalThis.__riverStackAcresSaveSlotTouches ?? new Map<string, number>();
+globalThis.__riverStackAcresSaveSlotTouches = lastTouched;
+
+/**
+ * Moves a save's "last played" up while it is being played. Called from the farm's once-a-minute playtime ping,
+ * and written at most once per SAVE_SLOT_TOUCH_MS per server, so playing never costs a write per action.
+ * Returns whether it wrote.
+ */
+export async function touchStackAcresSaveSlot(ownerProfileId: string, slot: number, now = Date.now()): Promise<boolean> {
+  if (!Number.isInteger(slot) || slot < 1 || slot > STACKACRES_SAVE_SLOT_COUNT) return false;
+  const slotKey = key(ownerProfileId, slot);
+  const last = lastTouched.get(slotKey);
+  if (last !== undefined && now - last < SAVE_SLOT_TOUCH_MS) return false;
+  lastTouched.set(slotKey, now);
+  const at = new Date(now).toISOString();
+  const supabase = adminClient();
+  if (!supabase) {
+    const found = memorySlots.get(slotKey);
+    if (found) memorySlots.set(slotKey, { ...found, lastPlayedAt: at });
+    return true;
+  }
+  // Only a save that has a farm. An empty slot stays empty.
+  const { error } = await supabase
+    .from("stackacres_save_slots")
+    .update({ last_played_at: at })
+    .eq("owner_profile_id", ownerProfileId)
+    .eq("slot_number", slot)
+    .not("farm_profile_id", "is", null);
+  if (error) {
+    lastTouched.delete(slotKey);
+    throw new Error(`Could not mark the farm save played: ${error.message}`);
+  }
+  return true;
+}
+
 /** Wipes one farm so the slot starts over. Slot 1 keeps the player's profile and Gold. */
 export async function deleteStackAcresSaveSlot(ownerProfileId: string, slot: number): Promise<boolean> {
   if (!Number.isInteger(slot) || slot < 1 || slot > STACKACRES_SAVE_SLOT_COUNT) {

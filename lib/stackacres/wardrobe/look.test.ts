@@ -8,6 +8,7 @@ import {
   withBody,
   withColour,
   withItem,
+  wearableLook,
 } from "./look";
 import type { FarmerLook, WardrobeCatalogue, WardrobeItem } from "./types";
 
@@ -32,6 +33,8 @@ const catalogue: WardrobeCatalogue = {
     item("bonnie", "hat", ["tan", "red"]),
     item("cavalier", "hat", ["red"], { price: 1500 }),
     item("dungarees", "outfit", ["forest", "red"]),
+    item("vest", "outfit", ["brown"], { price: 900 }),
+    item("gas-mask", "hat", [], { earned: true }),
   ],
   defaultLook: {
     body: "male",
@@ -122,5 +125,31 @@ describe("readWardrobe", () => {
     const state = readWardrobe({ look: stale, outfits: [look, stale] }, catalogue, nobody);
     expect(state.look).toEqual(look);
     expect(state.outfits).toEqual([look, null, null, null]);
+  });
+});
+
+describe("earned pieces belong to the save that earned them", () => {
+  const mine = { ...look, picks: { ...look.picks, hair: { item: "plain", colour: "black" }, outfit: { item: "vest", colour: "brown" }, hat: { item: "gas-mask", colour: null } } };
+  const earnedHere = new Set([wardrobeCosmeticId("vest"), wardrobeCosmeticId("gas-mask")]);
+
+  it("wears them on the save that earned them", () => {
+    expect(readWardrobe({ look: mine, outfits: [mine] }, catalogue, earnedHere).look).toEqual(mine);
+  });
+
+  it("on another save swaps out only those pieces and keeps the rest of the farmer", () => {
+    const state = readWardrobe({ look: mine, outfits: [mine] }, catalogue, nobody);
+    expect(state.look.picks.outfit).toEqual(look.picks.outfit);
+    expect(state.look.picks.hat).toEqual(look.picks.hat);
+    expect(state.look.picks.hair).toEqual({ item: "plain", colour: "black" });
+    expect(state.outfits[0]).toEqual(state.look);
+    expect(normalizeLook(state.look, catalogue, nobody)).toEqual(state.look);
+  });
+
+  it("read as stored keeps them, so saving on another save never strips them", () => {
+    expect(readWardrobe({ look: mine }, catalogue, null).look).toEqual(mine);
+  });
+
+  it("leaves a look that is all wearable alone", () => {
+    expect(wearableLook(look, catalogue, nobody)).toEqual(look);
   });
 });

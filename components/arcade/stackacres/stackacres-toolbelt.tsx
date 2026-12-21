@@ -32,15 +32,19 @@ const BAG_ICON: Readonly<Record<string, SmartIcon>> = { fence: "fence", sprinkle
  * held one so a pinned tool is never lost, and the bag. The bag (stackacres-bag.tsx) holds the
  * fence, the sprinklers and, by the dock, the rod and bait.
  *
- * Pinned means this is what the key falls back to when nothing fits better. The seed pouch is the
- * one slot with a second press: tapping it while pinned opens the seed wheel
- * (stackacres-seed-wheel.tsx), and it draws the crop it sows. The bag slot draws whatever bag tool
+ * Pinned means this is what the key falls back to when nothing fits better. Two slots have a
+ * second press: the seed pouch's opens the seed wheel (stackacres-seed-wheel.tsx), and it draws
+ * the crop it sows; the hoe's switches it between digging and lifting beds, and the slot says which. The bag slot draws whatever bag tool
  * is pinned, and the satchel when none is.
  */
 
 export interface StackAcresToolbeltProps {
   held: BeltTool;
   onPick: (tool: BeltTool) => void;
+  /** The held hoe is switched to lifting beds. */
+  hoeLifts: boolean;
+  /** A second press on the held hoe: switch between digging and lifting. */
+  onToggleHoeLift: () => void;
   /** The crop on the seed wheel, drawn in the pouch slot when there is one. */
   seed: StackAcresCrop | null;
   /** That crop's own icon, so the pouch shows what it sows. */
@@ -62,6 +66,8 @@ export interface StackAcresToolbeltProps {
 export function StackAcresToolbelt({
   held,
   onPick,
+  hoeLifts,
+  onToggleHoeLift,
   seed,
   seedIcon,
   seedsHeld,
@@ -81,19 +87,20 @@ export function StackAcresToolbelt({
         const def = BELT_TOOL_DEFS[tool];
         const isHeld = held === tool;
         const pouch = tool === "seeds";
+        const lifting = tool === "hoe" && isHeld && hoeLifts;
         // The little number in the slot's corner. The pouch draws the crop it
         // sows once one is picked.
         const cropIcon = pouch && seedIcon ? seedIcon : null;
         const count = pouch ? (seed ? seedsHeld : null) : tool === "can" ? water : null;
         const bar = tool === "can";
-        const label = pouch && seed ? `Seed pouch: ${seed.replace(/_/g, " ")}` : def.label;
+        const label = pouch && seed ? `Seed pouch: ${seed.replace(/_/g, " ")}` : lifting ? "Hoe, set to lift beds" : def.label;
         return (
           <button
             key={tool}
             type="button"
             role="radio"
             aria-checked={isHeld}
-            className={clsx("sa-belt-slot", { "is-held": isHeld, "is-spent": count === 0 })}
+            className={clsx("sa-belt-slot", { "is-held": isHeld, "is-spent": count === 0, "is-lifting": lifting })}
             data-tool={tool}
             aria-label={label}
             title={def.hint}
@@ -101,6 +108,11 @@ export function StackAcresToolbelt({
               // A second press on the pouch is "change the seed", not "put it down".
               if (pouch && isHeld) {
                 onOpenSeeds();
+                return;
+              }
+              // A second press on the hoe is "dig or lift", not "put it down".
+              if (tool === "hoe" && isHeld) {
+                onToggleHoeLift();
                 return;
               }
               onPick(tool);
@@ -118,7 +130,7 @@ export function StackAcresToolbelt({
                 style={{ "--fill": waterMax > 0 ? Math.min(1, water / waterMax) : 0 } as CSSProperties}
               />
             )}
-            {!bar && <span className="sa-belt-word">{SLOT_WORD[tool]}</span>}
+            {!bar && <span className="sa-belt-word">{lifting ? "Lift" : SLOT_WORD[tool]}</span>}
             {count !== null && !bar && <span className="sa-belt-count">{count}</span>}
           </button>
         );

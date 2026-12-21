@@ -7,8 +7,15 @@ import { defaultEquipped, normalizeEquipped, type EquippedCosmetics } from "@/li
 import { BACKSTOP_COOLDOWN_MS, BACKSTOP_GRANT } from "@/lib/profile/backstop";
 import { isSameUtcDay } from "@/lib/profile/daily-gold";
 import { adminClient } from "./supabase-admin";
-import { currentStackAcresSaveSlot } from "./stackacres-save-slot-context";
-import { activateStackAcresSaveSlot, deleteStackAcresSaveSlot, listStackAcresSaveSlots } from "./stackacres-save-slot-store";
+import { ArcadeRequestError } from "./arcade-request";
+import { currentStackAcresSaveSlot, farmProfileIdForRequest } from "./stackacres-save-slot-context";
+import {
+  activateStackAcresSaveSlot,
+  deleteStackAcresSaveSlot,
+  listStackAcresSaveSlots,
+  readStackAcresSaveSlotFarm,
+  touchStackAcresSaveSlot,
+} from "./stackacres-save-slot-store";
 import { markHeartbeatWritten, touchSession } from "./session-heartbeat";
 
 // isRegistered is omitted and derived from userId in publicProfile, so the
@@ -315,9 +322,37 @@ export async function ensureProfile(token: string, preferredName?: string): Prom
   const owner = await ensureBaseProfile(token, preferredName);
   const slot = currentStackAcresSaveSlot();
   if (slot === null || slot === 1) return owner;
-  const farmProfileId = await activateStackAcresSaveSlot(owner.id, slot);
-  farmProfileOwners.set(farmProfileId, owner.id);
+  // A read, once per request. Picking the save on the title screen is what creates its farm and stamps it played.
+  const farmProfileId = await farmProfileIdForRequest(() => farmProfileIdOf(owner.id, slot));
   return { ...owner, id: farmProfileId };
+}
+
+/** The farm profile behind one of a player's saves. Slot 1 is the player's own. */
+async function farmProfileIdOf(ownerProfileId: string, slot: number): Promise<string> {
+  const found = await readStackAcresSaveSlotFarm(ownerProfileId, slot);
+  if (!found) throw new ArcadeRequestError<never>(FARM_SAVE_GONE, 409);
+  farmProfileOwners.set(found, ownerProfileId);
+  return found;
+}
+
+/**
+ * The player and the farm save that is open, for what belongs to each: a bought
+ * wardrobe piece is the player's in every save, a piece Town Revival hands out
+ * belongs to the save that earned it.
+ */
+export async function ensurePlayerAndFarmSave(token: string, slot: number): Promise<{ player: PlayerProfile; farmProfileId: string }> {
+  const player = await ensureBaseProfile(token);
+  const farmProfileId = slot === 1 ? player.id : await farmProfileIdOf(player.id, slot);
+  return { player, farmProfileId };
+}
+
+/** The cookie names a save that has no farm: it was deleted, maybe on another device. */
+export const FARM_SAVE_GONE = "That farm save is gone. Go back to the title screen and pick a farm.";
+
+/** The playtime ping's "this save is still being played". Throttled in the store. */
+export async function touchFarmSave(token: string, slot: number): Promise<void> {
+  const owner = await ensureBaseProfile(token);
+  await touchStackAcresSaveSlot(owner.id, slot);
 }
 
 export async function listFarmSaves(token: string) {

@@ -3,6 +3,7 @@
 alter table public.stackacres_purchases alter column profile_id drop not null;
 alter table public.stripe_subscriptions alter column profile_id drop not null;
 alter table public.account_deletion_requests add column pending_avatar text;
+grant update (pending_avatar) on public.account_deletion_requests to service_role;
 
 create function public.prepare_account_erasure(p_user_id uuid)
 returns text language plpgsql security invoker set search_path = '' as $$

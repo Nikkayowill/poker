@@ -72,8 +72,8 @@ jobs:
       - name: Boot Android and load the local preview
         run: |
           export JAVA_HOME="$JAVA_HOME_21_X64"
-          export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
-          sudo chmod 666 /dev/kvm
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+          sudo chown "$USER" /dev/kvm
           sdkmanager "system-images;android-35;google_apis;x86_64" "emulator"
           echo no | avdmanager create avd -n preview -k "system-images;android-35;google_apis;x86_64" --force
           emulator -avd preview -no-window -no-audio -no-snapshot -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &

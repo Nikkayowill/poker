@@ -10,7 +10,7 @@ or boat landing (zone "transit-slot"). The Gym and the Post Office are rooms (in
 Police Stations are outside only.
 
 Run order after this one: interiors.py (gym, postoffice), roadside.py (its City gate follows this one),
-anims.py, overview.py."""
+streets.py (after other City edits), anims.py, overview.py."""
 import hashlib, json, os, random, subprocess, sys
 import numpy as np
 from PIL import Image

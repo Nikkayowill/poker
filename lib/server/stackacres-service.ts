@@ -437,7 +437,8 @@ import {
   writeStackAcresLandObstacle,
   stackAcresLandObstacleStatesFromBatchRows,
   getOrCreateStackAcresWoodNode,
-  writeStackAcresWoodNodeSwing,
+  commitStackAcresWoodSwing,
+  creditStackAcresHarvest,
   listStackAcresWoodNodeStates,
   stackAcresWoodNodeStatesFromBatchRows,
   getOrCreateStackAcresForageNode,
@@ -628,7 +629,7 @@ import {
   type StoneNodeId,
   type StoneNodeSnapshot,
 } from "@/lib/stackacres/stone-nodes";
-import { mineStoneNode, readAllStoneNodes } from "./stone-node-store";
+import { mineStoneNodeForProfile, readAllStoneNodes } from "./stone-node-store";
 import { inventoryQuantity, type StackAcresInventory } from "@/lib/stackacres/inventory";
 import {
   WHEAT_DURATION_MS,
@@ -1214,6 +1215,13 @@ function bumpRevisionOnce(scope: RevisionScope): Promise<number | null> {
     return null;
   });
   return scope.revision;
+}
+
+/** An atomic commit already bumped the revision inside its own transaction. Hand that number to the
+ *  scope so `view()` and `runStackAcresAction` use it instead of bumping a second time. */
+function adoptCommittedRevision(revision: number | null): void {
+  const scope = revisionScope.getStore();
+  if (scope && revision !== null) scope.revision = Promise.resolve(revision);
 }
 
 /**
@@ -5848,13 +5856,21 @@ export async function chopStackAcresWoodTree(
   const swing = swingAtWoodNode(current, now, skilledAxeDamage(WOOD_HITS_TO_FELL, axe, levelForXp(skills.forestry)), treeThickness(nodeId));
   // Not choppable (felled between the tap and this request) or a lost race
   // (another swing wrote first): a quiet no-op, and the energy goes back.
-  const written = swing ? await writeStackAcresWoodNodeSwing(current, swing.nextState) : null;
-  if (!swing || !written) {
+  // The tree, the Wood and the revision commit in one transaction. If it throws nothing was written,
+  // so the energy goes back before the error is raised.
+  let committed: Awaited<ReturnType<typeof commitStackAcresWoodSwing>> = null;
+  try {
+    committed = swing ? await commitStackAcresWoodSwing(current, swing.nextState, swing.woodGained) : null;
+  } catch (error) {
+    await moveStackAcresEnergy(profile.id, swingEnergy, now).catch(() => null);
+    throw error;
+  }
+  if (!swing || !committed) {
     await moveStackAcresEnergy(profile.id, swingEnergy, now).catch(() => null);
     return { ...(await view(profile, now)), woodChopped: null };
   }
+  adoptCommittedRevision(committed.revision);
 
-  await adjustStackAcresInventory(profile.id, "wood", swing.woodGained);
   await Promise.all([recordStoryEvents(profile.id, [{ kind: "wood-chopped", count: swing.woodGained }], now), grantSkillXp(profile.id, "forestry", swingXp(swing.felled))]);
   return {
     ...(await view(profile, now)),
@@ -5888,15 +5904,15 @@ export async function mineStackAcresStoneNode(
   const nodeId: StoneNodeId = nodeIdInput;
   const profile = await ensureProfile(token);
 
-  const outcome = await mineStoneNode(nodeId, now);
+  const outcome = await mineStoneNodeForProfile(profile.id, nodeId, now);
   if (!outcome.landed) {
     return {
       ...(await view(profile, now)),
       stoneMined: { landed: false, broke: false, amount: 0 },
     };
   }
+  adoptCommittedRevision(outcome.revision);
 
-  await adjustStackAcresInventory(profile.id, "stone", outcome.yield);
   await Promise.all([recordStoryEvents(profile.id, [{ kind: "stone-mined", count: outcome.yield }], now), grantSkillXp(profile.id, "forestry", swingXp(outcome.broke))]);
   return {
     ...(await view(profile, now)),
@@ -6552,13 +6568,19 @@ export async function harvestStackAcres(
   }
   for (const [item, bonus] of critBonusTally) finalTally.set(item, (finalTally.get(item) ?? 0) + bonus);
 
-  const credited: { item: MachineItemId; quantity: number }[] = [];
-  for (const [item, quantity] of finalTally) {
+  // One transaction pays every item and bumps the revision, so a failed call paid nothing and trying
+  // again cannot pay twice. Three tries; if all fail the units stay settled, the full tally is logged
+  // for a manual credit, and the answer reports nothing landed.
+  const credits = [...finalTally].map(([item, quantity]) => ({ item, quantity }));
+  let credited: { item: MachineItemId; quantity: number }[] = [];
+  for (let attempt = 1; attempt <= 3; attempt += 1) {
     try {
-      await adjustStackAcresInventory(profile.id, item, quantity);
-      credited.push({ item, quantity });
+      adoptCommittedRevision(await creditStackAcresHarvest(profile.id, credits));
+      credited = credits;
+      break;
     } catch (error) {
-      console.error("stackacres.harvest_credit_failed", { profileId: profile.id, item, quantity, error });
+      console.error("stackacres.harvest_credit_failed", { profileId: profile.id, credits, attempt, error });
+      if (attempt < 3) await new Promise((resolve) => setTimeout(resolve, attempt * 150));
     }
   }
 

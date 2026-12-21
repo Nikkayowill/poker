@@ -1,5 +1,8 @@
 "use client";
 
+import type { RealtimeChannel } from "@supabase/supabase-js";
+import { browserSupabase } from "@/lib/supabase/browser-client";
+import { FARM_CHANGED, farmChannelName, farmSignalIsAhead, parseFarmChanged } from "@/lib/stackacres/farm-channel";
 import type { TalkSituation } from "@/lib/stackacres/talk/types";
 import { fenceKey, type FencePiece } from "@/lib/stackacres/fences";
 import { pathKey, type PathPiece } from "@/lib/stackacres/cobblestone";
@@ -1380,7 +1383,9 @@ function StackAcresFarmScreen({ onBackToTitle }: { onBackToTitle: () => void }) 
 
   // The farmer's look (the wardrobe, ./wardrobe-sheet.tsx): read once the farm starts. `chosen` false means this
   // player has never saved one, which offers "make your farmer" once, as the farm first comes up.
-  const [wardrobe, setWardrobe] = useState<{ state: FarmerWardrobeState; owned: string[]; chosen: boolean } | null>(null);
+  const [wardrobe, setWardrobe] = useState<{ state: FarmerWardrobeState; owned: string[]; chosen: boolean; revision: number } | null>(null);
+  // The revision a look save quotes back. A ref, so the save callback always reads the newest one.
+  const wardrobeRevisionRef = useRef(1);
   const [wardrobeSettled, setWardrobeSettled] = useState(false);
   const [wardrobeOpen, setWardrobeOpen] = useState<"first" | "mirror" | null>(null);
   useEffect(() => {
@@ -1388,9 +1393,12 @@ function StackAcresFarmScreen({ onBackToTitle }: { onBackToTitle: () => void }) 
     let live = true;
     void fetch("/api/stackacres/wardrobe", { cache: "no-store" })
       .then(async (response) => (response.ok ? response.json() : null))
-      .then((data: { wardrobe: FarmerWardrobeState; owned: string[]; chosen: boolean } | null) => {
+      .then((data: { wardrobe: FarmerWardrobeState; owned: string[]; chosen: boolean; revision: number } | null) => {
         if (!live) return;
-        if (data) setWardrobe({ state: data.wardrobe, owned: data.owned, chosen: data.chosen });
+        if (data) {
+          wardrobeRevisionRef.current = data.revision;
+          setWardrobe({ state: data.wardrobe, owned: data.owned, chosen: data.chosen, revision: data.revision });
+        }
         setWardrobeSettled(true);
       })
       .catch(() => {
@@ -2164,6 +2172,45 @@ function StackAcresFarmScreen({ onBackToTitle }: { onBackToTitle: () => void }) 
     document.addEventListener("visibilitychange", onVisible);
     return () => document.removeEventListener("visibilitychange", onVisible);
   }, [refresh]);
+
+  // The server says when this farm moved (lib/stackacres/farm-channel.ts): another device, a hired hand,
+  // a timer. A signal only counts if it is ahead of the revision this screen already holds. This tab's own
+  // actions signal too, so the fetch waits a beat and re-checks; by then the action's own answer has
+  // usually moved the revision forward and nothing is fetched.
+  const farmProfileId = profile?.id ?? null;
+  useEffect(() => {
+    const supabase = browserSupabase();
+    if (!supabase || !farmProfileId || !hasStarted) return;
+    let disposed = false;
+    let dropped = false;
+    let timer: number | null = null;
+    const channel: RealtimeChannel = supabase
+      .channel(farmChannelName(farmProfileId))
+      .on("broadcast", { event: FARM_CHANGED }, (message) => {
+        const event = parseFarmChanged(message.payload);
+        if (!event || !farmSignalIsAhead(event, revisionRef.current)) return;
+        if (timer !== null) window.clearTimeout(timer);
+        timer = window.setTimeout(() => {
+          timer = null;
+          if (!disposed && farmSignalIsAhead(event, revisionRef.current)) void refresh();
+        }, 500);
+      })
+      .subscribe((status) => {
+        if (disposed) return;
+        if (status === "SUBSCRIBED") {
+          // Back after a drop: signals sent while it was down are lost, so read the farm again.
+          if (dropped) void refresh();
+          dropped = false;
+        } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
+          dropped = true;
+        }
+      });
+    return () => {
+      disposed = true;
+      if (timer !== null) window.clearTimeout(timer);
+      void supabase.removeChannel(channel);
+    };
+  }, [farmProfileId, hasStarted, refresh]);
 
   const liveUnits = useMemo(
     () => withLocalClock(units, nowMs, growDay),
@@ -2973,16 +3020,29 @@ function StackAcresFarmScreen({ onBackToTitle }: { onBackToTitle: () => void }) 
   }, []);
 
   const wardrobeAct = useCallback(async (body: Record<string, unknown>): Promise<string | null> => {
+    const savesLook = body.action === "save-look" || body.action === "save-outfit";
     const response = await fetch("/api/stackacres/wardrobe", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
+      body: JSON.stringify(savesLook ? { ...body, expectedRevision: wardrobeRevisionRef.current } : body),
     });
     const data = (await response.json().catch(() => null)) as
-      | { wardrobe?: FarmerWardrobeState; owned?: string[]; chosen?: boolean; profile?: PlayerProfile; error?: string }
+      | {
+          wardrobe?: FarmerWardrobeState;
+          owned?: string[];
+          chosen?: boolean;
+          revision?: number;
+          profile?: PlayerProfile;
+          error?: string;
+        }
       | null;
+    // The server's look is the truth. On a conflict (409) take it as is and say so; saving again is the
+    // player's call, so a stale copy never loops back over a newer one.
+    if (data?.wardrobe && typeof data.revision === "number") {
+      wardrobeRevisionRef.current = data.revision;
+      setWardrobe({ state: data.wardrobe, owned: data.owned ?? [], chosen: data.chosen ?? true, revision: data.revision });
+    }
     if (!response.ok || !data?.wardrobe) return data?.error ?? "That did not go through.";
-    setWardrobe({ state: data.wardrobe, owned: data.owned ?? [], chosen: data.chosen ?? true });
     if (data.profile) setProfile(data.profile);
     return null;
   }, []);

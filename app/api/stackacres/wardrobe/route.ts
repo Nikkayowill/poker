@@ -38,12 +38,14 @@ async function ownedWardrobe({ playerId, farmProfileId }: WardrobeOwners): Promi
 }
 
 async function wardrobeView(owners: WardrobeOwners) {
-  const [raw, owned] = await Promise.all([readFarmerWardrobe(owners.playerId), ownedWardrobe(owners)]);
+  const [{ raw, revision }, owned] = await Promise.all([readFarmerWardrobe(owners.playerId), ownedWardrobe(owners)]);
   return {
     wardrobe: readWardrobe(raw, WARDROBE_CATALOGUE, owned),
     owned: [...owned],
     // Never saved a look: the farm offers "make your farmer" once.
     chosen: raw !== undefined,
+    // What a save must quote back, so a stale copy cannot overwrite a newer one.
+    revision,
   };
 }
 
@@ -63,8 +65,13 @@ export async function GET(request: NextRequest) {
 
 const lookSchema = z.object({ body: z.string(), picks: z.record(z.string(), z.unknown()) });
 const requestSchema = z.discriminatedUnion("action", [
-  z.object({ action: z.literal("save-look"), look: lookSchema }),
-  z.object({ action: z.literal("save-outfit"), slot: z.number().int().min(0).max(OUTFIT_SLOTS - 1), look: lookSchema.nullable() }),
+  z.object({ action: z.literal("save-look"), look: lookSchema, expectedRevision: z.number().int().min(1) }),
+  z.object({
+    action: z.literal("save-outfit"),
+    slot: z.number().int().min(0).max(OUTFIT_SLOTS - 1),
+    look: lookSchema.nullable(),
+    expectedRevision: z.number().int().min(1),
+  }),
   z.object({ action: z.literal("buy"), item: z.string().min(1).max(64) }),
 ]);
 
@@ -102,7 +109,7 @@ export async function POST(request: NextRequest) {
       return withRequestSessionCookie(request, NextResponse.json({ ...(await wardrobeView(owners)), profile: bought.profile }), token);
     }
 
-    const [raw, owned] = await Promise.all([readFarmerWardrobe(profile.id), ownedWardrobe(owners)]);
+    const [{ raw }, owned] = await Promise.all([readFarmerWardrobe(profile.id), ownedWardrobe(owners)]);
     // Kept as stored, so saving here never strips a piece another save earned. Only what is worn now is checked.
     const current = readWardrobe(raw, WARDROBE_CATALOGUE, null);
     const look = body.look === null ? null : normalizeLook(body.look, WARDROBE_CATALOGUE, owned);
@@ -117,7 +124,18 @@ export async function POST(request: NextRequest) {
       outfits[body.slot] = look;
       next = { ...current, outfits };
     }
-    await writeFarmerWardrobe(profile.id, next);
+    const saved = await writeFarmerWardrobe(profile.id, next, body.expectedRevision);
+    if (!saved.ok) {
+      // Another screen saved first. Send what is stored now so the client shows it instead of guessing.
+      return withRequestSessionCookie(
+        request,
+        NextResponse.json(
+          { error: "Your look changed on another screen. Showing the latest.", code: "REVISION_CONFLICT", ...(await wardrobeView(owners)) },
+          { status: 409 },
+        ),
+        token,
+      );
+    }
     return withRequestSessionCookie(request, NextResponse.json(await wardrobeView(owners)), token);
   } catch (error) {
     return NextResponse.json({ error: publicErrorMessage(error, "Could not save your look.") }, { status: 400 });

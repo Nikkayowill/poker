@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ACRE_NOT_YOURS, ACRE_TREELINE, acreById } from "./acres";
-import { BAG_TOOLS, BELT_TOOLS, QUICK_TOOLS, WATER_TOOLS, beltAnimation, isBagTool, resolveBeltAction, type BeltContext, type BeltTarget } from "./toolbelt";
+import { BAG_TOOLS, BELT_TOOLS, QUICK_TOOLS, WATER_TOOLS, HOE_SET_TO_LIFT, beltAnimation, isBagTool, resolveBeltAction, type BeltContext, type BeltTarget } from "./toolbelt";
 import type { StackAcresUnitSnapshot } from "./units";
 
 const NOW = Date.parse("2026-09-17T12:00:00.000Z");
@@ -83,19 +83,33 @@ describe("the hoe", () => {
     expect(resolveBeltAction("hoe", bareGround, ctx())).toEqual({ kind: "till", tx: 4, ty: 7 });
   });
 
-  it("asks before lifting a bed that is already down, then lifts it", () => {
-    expect(resolveBeltAction("hoe", bareBed, ctx())).toEqual({
+  it("only digs: pressing again on a bed it just dug never lifts it, armed or not", () => {
+    expect(resolveBeltAction("hoe", bareBed, ctx())).toMatchObject({ kind: "nothing", why: "waiting" });
+    expect(resolveBeltAction("hoe", { ...bareBed, armed: true }, ctx())).toMatchObject({ kind: "nothing", why: "waiting" });
+  });
+
+  it("switched to lifting, asks before lifting a bed that is already down, then lifts it", () => {
+    const lifting = ctx({ hoeLifts: true });
+    expect(resolveBeltAction("hoe", bareBed, lifting)).toEqual({
       kind: "arm-lift",
       tx: 4,
       ty: 7,
       reason: "Press again to lift this bed.",
     });
-    expect(resolveBeltAction("hoe", { ...bareBed, armed: true }, ctx())).toEqual({ kind: "lift", tx: 4, ty: 7 });
+    expect(resolveBeltAction("hoe", { ...bareBed, armed: true }, lifting)).toEqual({ kind: "lift", tx: 4, ty: 7 });
+  });
+
+  it("switched to lifting, digs nothing and says how to dig again", () => {
+    expect(resolveBeltAction("hoe", bareGround, ctx({ hoeLifts: true }))).toEqual({
+      kind: "nothing",
+      reason: HOE_SET_TO_LIFT,
+      why: "blocked",
+    });
   });
 
   it("never lifts a bed with something growing on it, armed or not", () => {
     const planted: BeltTarget = { ...bareBed, armed: true, unit: unit() };
-    expect(resolveBeltAction("hoe", planted, ctx())).toMatchObject({ kind: "nothing", why: "blocked" });
+    expect(resolveBeltAction("hoe", planted, ctx({ hoeLifts: true }))).toMatchObject({ kind: "nothing", why: "blocked" });
   });
 
   it("refuses off the paddocks and the Crop Fields, where there is no bed to lay", () => {
@@ -208,7 +222,7 @@ describe("wild ground the farm has not bought", () => {
   });
 
   it("lets a bed they already have be lifted, whoever owns the ground now", () => {
-    expect(resolveBeltAction("hoe", { ...bareBed, gate: { ok: false, reason: "treeline" } }, ctx())).toMatchObject({ kind: "arm-lift" });
+    expect(resolveBeltAction("hoe", { ...bareBed, gate: { ok: false, reason: "treeline" } }, ctx({ hoeLifts: true }))).toMatchObject({ kind: "arm-lift" });
   });
 
   it("never swings the farmer for a deed", () => {

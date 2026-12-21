@@ -147,7 +147,8 @@ import { HUNTING_TAG_PRICE } from "@/lib/stackacres/hunting-tags";
 import type { HuntStarted, HuntView, ShotOutcome } from "@/lib/stackacres/hunt-types";
 import type { WoodNodeSnapshot } from "@/lib/stackacres/wood";
 import type { StoneNodeSnapshot } from "@/lib/stackacres/stone-nodes";
-import { previewStoneSwing, previewTreeSwing, swingFloatText } from "@/lib/stackacres/swing-preview";
+import { swingFloatText } from "@/lib/stackacres/swing-preview";
+import { queuedSwingIntent, queuedSwingTarget } from "@/lib/stackacres/swing-queue";
 import { forageEnergyGain, type ForageNodeSnapshot } from "@/lib/stackacres/forage";
 import {
   ACTION_BATCH_WINDOW_MS,
@@ -312,6 +313,8 @@ import {
   isOptimisticUnitId,
   predictLandSwing,
   predictStackAcresAction,
+  predictedStoneSwing,
+  predictedTreeSwing,
   unitIdsIn,
   withResolvedUnitIds,
   type FarmPredictContext,
@@ -342,7 +345,6 @@ import {
   guessClaims,
   isClaimOnUnit,
   layFarmField,
-  sameOrNext,
   type ClaimKey,
   type FarmFields,
   type GuessField,
@@ -836,8 +838,9 @@ const STACKACRES_LAST_PROFILE_KEY = "stackacres-last-profile";
 
 /** The offline copy is presentation-only. It is never used as authority for
  * Gold, inventory, seeds, readiness, or a write. The server remains the only
- * place where those values become real. */
-function cacheStackAcresView(data: Partial<StackAcresResponse>): void {
+ * place where those values become real. Each farm save keeps its own copy and
+ * its own "last farm" pointer, so an offline open of one save never shows another. */
+function cacheStackAcresView(data: Partial<StackAcresResponse>, slot: number): void {
   const profileId = data.profile?.id;
   if (!profileId || !data.units) return;
   try {
@@ -845,15 +848,15 @@ function cacheStackAcresView(data: Partial<StackAcresResponse>): void {
       `${STACKACRES_OFFLINE_CACHE_PREFIX}${profileId}`,
       JSON.stringify({ savedAt: Date.now(), data }),
     );
-    window.localStorage.setItem(STACKACRES_LAST_PROFILE_KEY, profileId);
+    window.localStorage.setItem(`${STACKACRES_LAST_PROFILE_KEY}:${slot}`, profileId);
   } catch {
     // Private browsing and full storage are both valid browser states.
   }
 }
 
-function readCachedStackAcresView(): Partial<StackAcresResponse> | null {
+function readCachedStackAcresView(slot: number): Partial<StackAcresResponse> | null {
   try {
-    const profileId = window.localStorage.getItem(STACKACRES_LAST_PROFILE_KEY);
+    const profileId = window.localStorage.getItem(`${STACKACRES_LAST_PROFILE_KEY}:${slot}`);
     if (!profileId) return null;
     const raw = window.localStorage.getItem(`${STACKACRES_OFFLINE_CACHE_PREFIX}${profileId}`);
     if (!raw) return null;
@@ -886,6 +889,8 @@ function farmFieldsOf(data: Partial<StackAcresResponse>): Partial<FarmFields> {
   if (data.soilTiles) fields.soilTiles = data.soilTiles;
   if (data.forageNodes) fields.forageNodes = data.forageNodes;
   if (data.landObstacles) fields.landObstacles = data.landObstacles;
+  if (data.woodNodes) fields.woodNodes = data.woodNodes;
+  if (data.stoneNodes) fields.stoneNodes = data.stoneNodes;
   if (data.fences) fields.fences = data.fences;
   if (data.sprinklers) fields.sprinklers = data.sprinklers;
   if (data.paths) fields.paths = data.paths;
@@ -905,8 +910,19 @@ function farmFieldsOf(data: Partial<StackAcresResponse>): Partial<FarmFields> {
   return fields;
 }
 
-/** The farm shell, over the top-down world (components/arcade/stackacres-td/). */
+/**
+ * The farm, from the title screen on. Going back to the title starts a new one
+ * from scratch (`key`), so the next save picked never opens on what the last one
+ * left in state: the farm, guesses held from it, the revision, the opening.
+ */
 export function StackAcresFarm() {
+  const [visit, setVisit] = useState(0);
+  const backToTitle = useCallback(() => setVisit((n) => n + 1), []);
+  return <StackAcresFarmScreen key={visit} onBackToTitle={backToTitle} />;
+}
+
+/** The farm shell, over the top-down world (components/arcade/stackacres-td/). */
+function StackAcresFarmScreen({ onBackToTitle }: { onBackToTitle: () => void }) {
   const [units, setUnits] = useState<StackAcresUnitSnapshot[]>([]);
   const [profile, setProfile] = useState<PlayerProfile | null>(null);
   /** The empire district's own resource HUD -- see StackAcresResponse's own
@@ -1177,6 +1193,9 @@ export function StackAcresFarm() {
   const [bagOpen, setBagOpen] = useState(false);
   /** The one bed the hoe has asked about lifting. Cleared by anything else the player does. */
   const [armedLift, setArmedLift] = useState<{ tx: number; ty: number } | null>(null);
+  /** The hoe switched to lifting beds, by a second press on its slot. Off unless chosen: the hoe digs. */
+  const [hoeLifting, setHoeLifting] = useState(false);
+  const hoeLifts = pinned === "hoe" && hoeLifting;
   const [nowMs, setNowMs] = useState(() => Date.now());
   /** Hidden secrets: what is held, and whether a crit boost is armed. Empty
    *  and unarmed until the first read lands. */
@@ -1326,12 +1345,21 @@ export function StackAcresFarm() {
   // Whether Ray's seed pouch has been claimed, from the server's first answer. A cached copy of the farm never
   // says, so an offline visit is never treated as a new farm.
   const [starterClaimed, setStarterClaimed] = useState<boolean | null>(null);
+  /** The same answer, readable the moment the first load lands, before a render has caught up with it. */
+  const starterClaimedRef = useRef<boolean | null>(null);
+  /** The save picked on the title screen. Nothing is read from the server until there is one. */
+  const slotRef = useRef<number | null>(null);
+  /** The player's own profile for the title screen's settings. The farm's profile can name a save instead. */
+  const [playerProfile, setPlayerProfile] = useState<PlayerProfile | null>(null);
   const actRef = useRef<((request: Action) => Promise<ContractActionResult>) | null>(null);
   const claimStarterSeeds = useCallback(async () => {
     const result = await actRef.current?.({ action: "claim-starter-seeds" });
     return result?.ok === true;
   }, []);
-  const markStarterClaimed = useCallback(() => setStarterClaimed(true), []);
+  const markStarterClaimed = useCallback(() => {
+    starterClaimedRef.current = true;
+    setStarterClaimed(true);
+  }, []);
   const world = useRef<StackAcresWorldApi | null>(null);
   const firstDays = useStackAcresFirstDays({
     profileId: profile?.id ?? null,
@@ -1431,7 +1459,7 @@ export function StackAcresFarm() {
   useOnboardingTour(profile, STACKACRES_TOUR_STEPS, farmFree);
 
   useStackAcresMusic(hasStarted, gameHourNow);
-  useFarmPlaytime();
+  useFarmPlaytime(hasStarted);
 
   /**
    * The ambient soundscape, started by the same gesture the music is.
@@ -1606,6 +1634,10 @@ export function StackAcresFarm() {
    * outcome, win or lose, before it asks.
    */
   const pendingSoilPlacements = useRef(new Map<string, Promise<ContractActionResult>>());
+  /** The last swing queued at each tree, boulder or obstacle (lib/stackacres/swing-queue.ts): settles once its answer is in. */
+  const swingTails = useRef(new Map<string, Promise<void>>());
+  /** Numbers each queued swing, so swings at one target never share an in-flight mark or a retry key. */
+  const swingSeq = useRef(0);
   /**
    * Every unit-creating request still in the air (`stock`, `buy-stock`).
    *
@@ -1803,6 +1835,8 @@ export function StackAcresFarm() {
     lay("soilTiles", setSoilTiles);
     lay("forageNodes", setForageNodes);
     lay("landObstacles", setLandObstacles);
+    lay("woodNodes", setWoodNodes);
+    lay("stoneNodes", setStoneNodes);
     lay("fences", setFences);
     lay("sprinklers", setSprinklers);
     lay("paths", setPaths);
@@ -1889,16 +1923,8 @@ export function StackAcresFarm() {
     }
     const nextRainyDays = data.rainyDays;
     if (Array.isArray(nextRainyDays)) setRainyDays((days) => (days.join(",") === nextRainyDays.join(",") ? days : nextRainyDays));
-    // Fresh arrays on every answer; keeping the old one when nothing moved
-    // saves the map a redraw.
-    if (data.woodNodes) {
-      const next = data.woodNodes;
-      setWoodNodes((prev) => sameOrNext(prev, next));
-    }
-    if (data.stoneNodes) {
-      const next = data.stoneNodes;
-      setStoneNodes((prev) => sameOrNext(prev, next));
-    }
+    // Trees and boulders go through `layFarm` with the rest of what a guess
+    // can hold, so a swing still in the air keeps its health on screen.
     // `!== undefined` rather than a truthiness check: null is the real
     // "no vat placed" answer.
     if (data.vat !== undefined) setVat(data.vat);
@@ -1952,6 +1978,8 @@ export function StackAcresFarm() {
       // What is still standing on land being cleared, so a swing counts down
       // under the finger.
       landObstacles,
+      woodNodes,
+      stoneNodes,
       fences,
       ownedAcres: acres.owned,
       inventory: processing.inventory,
@@ -1974,6 +2002,8 @@ export function StackAcresFarm() {
       seedStock,
       forageNodes,
       landObstacles,
+      woodNodes,
+      stoneNodes,
       fences,
       acres,
       toolTier,
@@ -1994,6 +2024,9 @@ export function StackAcresFarm() {
   // Safe with taps in the air: an answer never paints over what a guess still
   // holds (see heldGuesses), so there is nothing to hold a refresh off for.
   const refresh = useCallback(async () => {
+    // Before a save is picked there is no farm to read: the title screen is up.
+    const slot = slotRef.current;
+    if (slot === null) return;
     let ok = false;
     try {
       const response = await fetch("/api/stackacres", { cache: "no-store" });
@@ -2013,7 +2046,7 @@ export function StackAcresFarm() {
       // the session or account is no longer valid and must not reveal an old
       // farm from this browser.
       if (response.status >= 500) {
-        const cached = !hasLoadedOnce.current ? readCachedStackAcresView() : null;
+        const cached = !hasLoadedOnce.current ? readCachedStackAcresView(slot) : null;
         if (cached && mounted.current) {
           applyResponse(cached);
           setOffline(true);
@@ -2030,8 +2063,11 @@ export function StackAcresFarm() {
       if (response.ok) {
         applyResponse(data);
         const seen = data.openingSeen;
-        if (typeof seen === "boolean") setStarterClaimed((prev) => prev ?? seen);
-        cacheStackAcresView(data);
+        if (typeof seen === "boolean") {
+          starterClaimedRef.current ??= seen;
+          setStarterClaimed((prev) => prev ?? seen);
+        }
+        cacheStackAcresView(data, slot);
         setOffline(false);
         ok = true;
         // A new farm's first morning is 6 AM. Asked for before the loading screen drops, so the old sky is never seen.
@@ -2048,7 +2084,7 @@ export function StackAcresFarm() {
         }
       }
     } catch {
-      const cached = !hasLoadedOnce.current ? readCachedStackAcresView() : null;
+      const cached = !hasLoadedOnce.current ? readCachedStackAcresView(slot) : null;
       if (cached && mounted.current) {
         applyResponse(cached);
         setOffline(true);
@@ -2077,10 +2113,33 @@ export function StackAcresFarm() {
     void refresh();
   }, [refresh]);
 
+  // The first read waits for the title screen: the save picked there is the farm
+  // that is read, so a farm from another save is never on screen, not even for
+  // a moment. It is awaited there, so the farm is ready as the title fades.
+  const loadSave = useCallback(
+    async (slot: number) => {
+      slotRef.current = slot;
+      await refresh();
+    },
+    [refresh],
+  );
+
+  // The title screen's settings edit the player, so they get the player's own
+  // profile rather than waiting on a save.
   useEffect(() => {
-    const timer = window.setTimeout(() => void refresh(), 0);
-    return () => window.clearTimeout(timer);
-  }, [refresh]);
+    let live = true;
+    void fetch("/api/profile", { cache: "no-store" })
+      .then((response) => (response.ok ? (response.json() as Promise<{ profile?: PlayerProfile | null }>) : null))
+      .then((data) => {
+        if (live && data?.profile) setPlayerProfile(data.profile);
+      })
+      .catch(() => {
+        // The settings row stays disabled; nothing else needs it.
+      });
+    return () => {
+      live = false;
+    };
+  }, []);
 
   useEffect(() => {
     const onOffline = () => setOffline(true);
@@ -2186,15 +2245,19 @@ export function StackAcresFarm() {
       // (`options.after`). Neither is a reason for the crop to wait, so the
       // guess is painted now and only the request is held.
       const provisional = unitIdsIn(requested).some(isOptimisticUnitId);
-      const waits = provisional || options?.after !== undefined;
-      // A second press at something already being asked about is a duplicate,
-      // not a second request. Dropped here rather than sent and deduplicated
-      // server-side: the cheapest duplicate is the one that never leaves.
-      const pressIntent = intentOf(requested);
+      // Swings at one tree, boulder or obstacle queue rather than drop: each
+      // one counts on screen now and is sent once the swing before it has
+      // answered (lib/stackacres/swing-queue.ts).
+      const swingTarget = queuedSwingTarget(requested);
+      const swingAhead = swingTarget ? swingTails.current.get(swingTarget) : undefined;
+      const waits = provisional || options?.after !== undefined || swingAhead !== undefined;
+      // Any other second press at something already being asked about is a
+      // duplicate, not a second request. Dropped here rather than sent and
+      // deduplicated server-side: the cheapest duplicate is the one that never leaves.
+      const pressIntent = swingTarget ? queuedSwingIntent(swingTarget, ++swingSeq.current) : intentOf(requested);
       if (inFlight.current.has(pressIntent)) {
         return { ok: false, message: "That is already on its way." };
       }
-      markInFlight(pressIntent);
       setError(null);
       // Assume the server says yes. `predictStackAcresAction` returns the
       // patch a success would produce (or null when the outcome is a dice
@@ -2205,6 +2268,26 @@ export function StackAcresFarm() {
       const guessedFrom = buildPredictContext();
       const patch = predictStackAcresAction(requested, guessedFrom);
       const optimisticApplied = patch !== null;
+      // A swing queued behind another that has nothing left to hit (the guess
+      // says the tree is already down) is not sent: the server would only
+      // answer it with a no-op.
+      if (swingAhead && !patch) {
+        tapAnchor.current = null;
+        return { ok: false, message: "There is nothing left to swing at." };
+      }
+      markInFlight(pressIntent);
+      const swingGate = swingTarget ? settleable() : null;
+      if (swingTarget && swingGate) swingTails.current.set(swingTarget, swingGate.promise);
+      // A swing at a tree or boulder shows what it pays and the health left
+      // right now, off the same guess, like a swing at land being cleared below.
+      if (patch && (requested.action === "chop-tree" || requested.action === "mine-stone")) {
+        const tree = requested.action === "chop-tree";
+        const swing = tree ? predictedTreeSwing(requested.nodeId, guessedFrom) : predictedStoneSwing(requested.nodeId, guessedFrom);
+        if (swing) {
+          if (tapAnchor.current) world.current?.floatAt(tapAnchor.current, swingFloatText(swing), "gain");
+          world.current?.swingHit(tree ? `tree:${requested.nodeId}` : requested.nodeId, swing.left, swing.total, swing.item);
+        }
+      }
       // A swing at land being cleared floats what it pays and how many swings are left right now, off the same guess,
       // instead of after the server's answer.
       const landSwing = patch ? predictLandSwing(requested, guessedFrom) : null;
@@ -2251,6 +2334,8 @@ export function StackAcresFarm() {
       let answered = false;
       try {
         if (options?.after) await Promise.allSettled([options.after]);
+        // The swing ahead in the queue answers first. Its gate only ever resolves.
+        if (swingAhead) await swingAhead;
         if (provisional) {
           const resolved = await settleProvisionalTargets(requested);
           if (!resolved) {
@@ -2367,7 +2452,7 @@ export function StackAcresFarm() {
         const levelUps = data.skills && skillXpSeen.current ? levelUpsBetween(skillXpSeen.current, data.skills) : [];
         const confirmedBefore = confirmedFarm.current.units ?? [];
         applyResponse(data, ownClaims);
-        cacheStackAcresView(data);
+        if (slotRef.current !== null) cacheStackAcresView(data, slotRef.current);
         noteFirstDaysAction.current(body.action);
         if (body.action === "water") {
           const beforeById = new Map(confirmedBefore.map((unit) => [unit.id, unit]));
@@ -2649,8 +2734,14 @@ export function StackAcresFarm() {
           pendingUnitCreates.current.delete(createGate.promise);
           createGate.settle();
         }
+        // The next swing in the queue goes now. The last one out clears the queue.
+        if (swingTarget && swingGate) {
+          swingGate.settle();
+          if (swingTails.current.get(swingTarget) === swingGate.promise) swingTails.current.delete(swingTarget);
+        }
         if (ownsIntent) clearInFlight(intent);
-        if (answered) pendingKeys.current.delete(intent);
+        // A queued swing's key is its own: the next press is a new swing, never a retry of this one.
+        if (answered || swingTarget) pendingKeys.current.delete(intent);
         // One request, one anchor. Leaving it set would float the NEXT
         // action's reward out of the last place a finger happened to be.
         tapAnchor.current = null;
@@ -3306,10 +3397,24 @@ export function StackAcresFarm() {
     setBagOpen(false);
     setKitOpen(false);
     // Putting the hoe down forgets whichever bed it had asked about lifting, so
-    // the question never outlives the tool that asked it.
+    // the question never outlives the tool that asked it. Picking any tool sets
+    // the hoe back to digging: lifting is only ever on while it is chosen.
     setArmedLift(null);
+    setHoeLifting(false);
     setBelt(next);
   }, []);
+
+  /** A second press on the held Hoe: switch it between digging and lifting beds. */
+  const toggleHoeLift = useCallback(() => {
+    toolSound();
+    setError(null);
+    setArmedLift(null);
+    setHoeLifting(!hoeLifting);
+    setLastCollect({
+      text: hoeLifting ? "The hoe digs again." : "The hoe now lifts beds. Press Use twice on an empty bed to lift it.",
+      nonce: Date.now(),
+    });
+  }, [hoeLifting]);
 
   /** Scythe or Mower, from the picker beside the Mow key or the shop. */
   const pickCutter = useCallback((next: StackAcresCutter) => {
@@ -3975,9 +4080,10 @@ export function StackAcresFarm() {
       wood: processing.inventory.wood ?? 0,
       stone: processing.inventory.stone ?? 0,
       sprinklerKind,
+      hoeLifts,
     };
     return { targetFor, beltContext };
-  }, [armedLift, fencedSquares, sprinklerAt, pathAt, ownedAcres, soilMapForTiles, water, feed, processing.inventory, gold, nowMs, seed, seedStock, sprinklerKind]);
+  }, [armedLift, fencedSquares, sprinklerAt, pathAt, ownedAcres, soilMapForTiles, water, feed, processing.inventory, gold, nowMs, seed, seedStock, sprinklerKind, hoeLifts]);
 
   /**
    * What the Smart Action key will do, from what the map says is in front of him. The map only
@@ -4465,16 +4571,12 @@ export function StackAcresFarm() {
    */
   const onWorldTreeTap = useCallback(
     (nodeId: string, at: TapPoint) => {
+      // `act` guesses the swing: the bar, the falling Wood and the float come
+      // with the blow, and a quick run of swings queues instead of being dropped.
       tapAnchor.current = at;
-      // What this swing pays and leaves is known now, so the bar, the falling Wood and the float come with the blow.
-      const preview = inFlight.current.has(intentOf({ action: "chop-tree", nodeId })) ? null : previewTreeSwing(woodNodes.find((node) => node.nodeId === nodeId), nodeId, axe, levelForXp(skills.forestry), new Date());
-      if (preview) {
-        world.current?.floatAt(at, swingFloatText(preview), "gain");
-        world.current?.swingHit(`tree:${nodeId}`, preview.left, preview.total, "wood");
-      }
       void act({ action: "chop-tree", nodeId });
     },
-    [act, woodNodes, axe, skills.forestry],
+    [act],
   );
 
   /**
@@ -4509,14 +4611,9 @@ export function StackAcresFarm() {
   const onWorldStoneTap = useCallback(
     (nodeId: string, at: TapPoint) => {
       tapAnchor.current = at;
-      const preview = inFlight.current.has(intentOf({ action: "mine-stone", nodeId })) ? null : previewStoneSwing(stoneNodes.find((node) => node.nodeId === nodeId));
-      if (preview) {
-        world.current?.floatAt(at, swingFloatText(preview), "gain");
-        world.current?.swingHit(nodeId, preview.left, preview.total, "stone");
-      }
       void act({ action: "mine-stone", nodeId });
     },
-    [act, stoneNodes],
+    [act],
   );
 
   /** A swing at something standing on land being cleared. Same split as `onWorldTreeTap`. */
@@ -4631,9 +4728,13 @@ export function StackAcresFarm() {
     return (
       <StackAcresPlayScreen
         onStart={() => setHasStarted(true)}
-        willOpen={() => introOwed({ newFarm: starterClaimed === false, replay: introReplay(), off: FIRST_RUN_OFF })}
-        profile={profile}
-        onProfileSaved={setProfile}
+        onSaveChosen={loadSave}
+        // Read from the ref: this runs right after the save's first load, before a render has caught up with it.
+        willOpen={() =>
+          introOwed({ newFarm: (starterClaimed ?? starterClaimedRef.current) === false, replay: introReplay(), off: FIRST_RUN_OFF })
+        }
+        profile={playerProfile}
+        onProfileSaved={setPlayerProfile}
       />
     );
   }
@@ -4820,7 +4921,7 @@ export function StackAcresFarm() {
                 fully funded account. */}
             <strong>{profile?.unlimitedGold ? "∞" : profile ? profile.goldBalance.toLocaleString() : "—"}</strong>
           </span>
-          <StackAcresHudOverflow onReturnHome={() => { panelSound(); setHasStarted(false); }}>
+          <StackAcresHudOverflow onReturnHome={() => { panelSound(); onBackToTitle(); }}>
             {compactNav ? secondaryHud : <span className="sa-sr">Farm menu</span>}
           </StackAcresHudOverflow>
         </div>
@@ -4855,7 +4956,7 @@ export function StackAcresFarm() {
               sprinklers={sprinklers}
               paths={paths}
               onUseCharge={onUseCharge}
-              hoeChargeable={!smart.world && ((hoeRowLength(equipment) > 1 && (belt === "hoe" || belt === "seeds")) || (canRowLength(equipment) > 1 && belt === "can"))}
+              hoeChargeable={!smart.world && ((hoeRowLength(equipment) > 1 && ((belt === "hoe" && !hoeLifts) || belt === "seeds")) || (canRowLength(equipment) > 1 && belt === "can"))}
               workPreview={workPreview}
               sprinklerPreview={belt === "sprinkler" ? sprinklerKind : null}
               guardDogs={guardDogs}
@@ -5014,6 +5115,8 @@ export function StackAcresFarm() {
               held={pinned}
               live={live}
               onPick={pickBeltTool}
+              hoeLifts={hoeLifts}
+              onToggleHoeLift={toggleHoeLift}
               seed={seed}
               seedIcon={seed ? STOCK_ICON[seed] : null}
               seedsHeld={seed ? seedStock[seed] ?? 0 : 0}

@@ -49,6 +49,8 @@ function ctx(overrides: Partial<FarmPredictContext> = {}): FarmPredictContext {
     soilTiles: [],
     forageNodes: [],
     landObstacles: [],
+    woodNodes: [],
+    stoneNodes: [],
     fences: [],
     inventory: {},
     wheatPlots: [],

@@ -3,8 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import clsx from "clsx";
-import { startAmbience } from "@/lib/audio/stackacres-ambience";
-import { playStackAcresMusic } from "@/lib/audio/stackacres-music";
+import { startAmbience, stopAmbience } from "@/lib/audio/stackacres-ambience";
+import { playStackAcresMusic, stopStackAcresMusic } from "@/lib/audio/stackacres-music";
 import { tapSound, toggleSound } from "@/lib/audio/ui-sounds";
 import { useAppShell } from "@/components/shell/app-shell";
 import { useModalDismiss } from "@/components/use-modal-dismiss";
@@ -18,9 +18,11 @@ import { StackAcresPixelIcon } from "./stackacres-pixel-icon";
 
 interface StackAcresPlayScreenProps {
   onStart: () => void;
-  /** Asked as Play is pressed: true when the opening follows, so the screen fades to black for it instead of to the farm. */
+  /** Loads the save just picked, and settles once it is on hand (or failed). Nothing of a farm is read before this. */
+  onSaveChosen: (slot: number) => Promise<void>;
+  /** Asked once the save has loaded: true when the opening follows, so the screen fades to black for it instead of to the farm. */
   willOpen: () => boolean;
-  /** Loads in the background under this screen; null until it arrives. */
+  /** The player's own profile, for the settings page. Null until it arrives. */
   profile: PlayerProfile | null;
   onProfileSaved: (profile: PlayerProfile) => void;
 }
@@ -31,7 +33,7 @@ type FarmSaveSlot = { slot: number; exists: boolean; name: string | null; lastPl
 /** How long the title screen takes to go to black for the opening. */
 const PLAY_TO_BLACK_MS = 520;
 
-export function StackAcresPlayScreen({ onStart, willOpen, profile, onProfileSaved }: StackAcresPlayScreenProps) {
+export function StackAcresPlayScreen({ onStart, onSaveChosen, willOpen, profile, onProfileSaved }: StackAcresPlayScreenProps) {
   const [isActive, setIsActive] = useState(true);
   const [isStarting, setIsStarting] = useState(false);
   const [toBlack, setToBlack] = useState(false);
@@ -52,17 +54,11 @@ export function StackAcresPlayScreen({ onStart, willOpen, profile, onProfileSave
     };
   }, []);
 
-  const startFarm = async () => {
+  /** Fades the title away once the save is loaded. The sound was already started by the tap that picked it. */
+  const startFarm = async (music: Promise<void>) => {
     if (isStarting) return;
     setIsStarting(true);
-    tapSound();
-    // The farm's AudioContext is built here, inside the tap, and not in the
-    // farm's own effect 300ms later: iOS hands back a suspended context for
-    // anything built outside a gesture, and the farm then played music with
-    // no footsteps or tool sounds until the next touch. The farm's effect
-    // still owns stopping it; its own start call is a no-op after this one.
-    startAmbience();
-    await playStackAcresMusic();
+    await music;
     // The opening starts on black, so this screen goes to black too: fading to clear would show the app
     // behind it for a moment before the cards.
     const opening = willOpen();
@@ -105,6 +101,14 @@ export function StackAcresPlayScreen({ onStart, willOpen, profile, onProfileSave
     if (selectingSlot !== null || deletingSlot !== null || isStarting) return;
     setSelectingSlot(slot);
     setSaveSlotsError(null);
+    tapSound();
+    // The farm's AudioContext and music are started here, inside the tap, before
+    // anything is awaited: iOS hands back a suspended context for anything built
+    // after the gesture, and the farm then played music with no footsteps or tool
+    // sounds until the next touch. The farm's effect still owns stopping it; its
+    // own start call is a no-op after this one.
+    startAmbience();
+    const music = playStackAcresMusic();
     try {
       const response = await fetch("/api/stackacres/save-slots/select", {
         method: "POST",
@@ -114,8 +118,13 @@ export function StackAcresPlayScreen({ onStart, willOpen, profile, onProfileSave
       });
       const data = (await response.json().catch(() => null)) as { error?: string } | null;
       if (!response.ok) throw new Error(data?.error ?? "Could not open that farm save.");
-      await startFarm();
+      // The farm is read only now, for the save just picked, while the card still says it is opening.
+      await onSaveChosen(slot);
+      await startFarm(music);
     } catch (error) {
+      // Still on the title screen, so the farm's sound started by the tap stops again.
+      stopAmbience();
+      stopStackAcresMusic();
       setSaveSlotsError(error instanceof Error ? error.message : "Could not open that farm save.");
     } finally {
       setSelectingSlot(null);

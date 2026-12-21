@@ -60,6 +60,9 @@ import { drainedEnergy } from "./fitness";
 import type { MachineRawItem } from "./machine-items";
 import { landTreeThickness } from "./land-tree-thickness";
 import { levelForXp, type SkillXp } from "./skills";
+import { previewStoneSwing, previewTreeSwing, type SwingPreview } from "./swing-preview";
+import type { WoodNodeSnapshot } from "./wood";
+import type { StoneNodeSnapshot } from "./stone-nodes";
 import type { PlayerProfile } from "@/lib/profile/types";
 import {
   STACKACRES_CATALOGUE,
@@ -202,6 +205,10 @@ export interface FarmPredictContext {
    *  obstacle's own swings-left off here so the popup counts down under the
    *  finger rather than waiting on the round trip. */
   landObstacles: readonly LandObstacleSnapshot[];
+  /** The trees an axe can swing at, and the Mine's boulders. A swing takes its
+   *  health off here, so the bar drops on the tap rather than on the answer. */
+  woodNodes: readonly WoodNodeSnapshot[];
+  stoneNodes: readonly StoneNodeSnapshot[];
   /** The fence pieces this farm has put up, by Homestead map square. */
   fences: readonly FencePiece[];
   /** The wild acres this farm owns (./acres.ts). Missing means unknown, so nothing is refused on it. */
@@ -242,6 +249,8 @@ export interface FarmStatePatch {
   soilTiles?: SoilTile[];
   forageNodes?: ForageNodeSnapshot[];
   landObstacles?: LandObstacleSnapshot[];
+  woodNodes?: WoodNodeSnapshot[];
+  stoneNodes?: StoneNodeSnapshot[];
   fences?: FencePiece[];
   sprinklers?: Sprinkler[];
   paths?: PathPiece[];
@@ -1011,11 +1020,30 @@ export function predictStackAcresAction(
       };
     }
     case "chop-tree": {
-      // Only the energy is guessed, so the bar moves on the swing. Whether it
-      // fells the tree is the server's answer, and the scene holds the tree up
-      // until the blade lands either way.
-      const energy = applyEnergyDelta(ctx.energy, -drainedEnergy(AXE_SWING_ENERGY, fitnessLevelOf(ctx)), new Date(ctx.nowMs));
-      return energy ? { energy } : null;
+      // Fully predicted, like a swing on land being cleared: the energy, the
+      // tree's health, the Wood it pays and whether it comes down are all the
+      // same arithmetic the server runs (./swing-preview.ts). The scene holds
+      // a felled tree up until the blade lands.
+      const now = new Date(ctx.nowMs);
+      const swing = predictedTreeSwing(body.nodeId, ctx);
+      if (!swing) return null;
+      const energy = applyEnergyDelta(ctx.energy, -drainedEnergy(AXE_SWING_ENERGY, fitnessLevelOf(ctx)), now);
+      if (!energy) return null;
+      return {
+        energy,
+        woodNodes: ctx.woodNodes.map((node) => (node.nodeId === body.nodeId ? swungNode(node, swing) : node)),
+        ...processingPatch(ctx, { inventory: addToInventory(ctx.inventory, "wood", swing.quantity) }),
+      };
+    }
+    case "mine-stone": {
+      // Fully predicted too. A boulder is shared by every farm, so another
+      // player's swing can land first; the answer then says so and wins.
+      const swing = predictedStoneSwing(body.nodeId, ctx);
+      if (!swing) return null;
+      return {
+        stoneNodes: ctx.stoneNodes.map((node) => (node.nodeId === body.nodeId ? swungNode(node, swing) : node)),
+        ...processingPatch(ctx, { inventory: addToInventory(ctx.inventory, "stone", swing.quantity) }),
+      };
     }
     case "gather-forage": {
       // Fully predicted: nothing is rolled, so the energy this adds is the
@@ -1096,6 +1124,24 @@ export type OptimisticOutcome = "reconcile" | "restore-refusal" | "restore-and-r
  * pays and how many swings the thing has left. The same math `predictStackAcresAction` uses, so the number shown is the
  * number the server is expected to pay. Null when the swing wouldn't land.
  */
+/** What one swing at this tree will do, from the farm as it stands with every swing still in the air counted. */
+export function predictedTreeSwing(nodeId: string, ctx: FarmPredictContext): SwingPreview | null {
+  const node = ctx.woodNodes.find((candidate) => candidate.nodeId === nodeId);
+  return previewTreeSwing(node, nodeId, ctx.axe ?? STARTING_AXE_LEVEL, levelForXp(ctx.skills?.forestry ?? 0), new Date(ctx.nowMs));
+}
+
+/** The same for a boulder at the Mine. */
+export function predictedStoneSwing(nodeId: string, ctx: FarmPredictContext): SwingPreview | null {
+  return previewStoneSwing(ctx.stoneNodes.find((candidate) => candidate.nodeId === nodeId));
+}
+
+/** A tree or boulder after one swing: its health down, or down and regrowing from the start. */
+function swungNode<T extends WoodNodeSnapshot | StoneNodeSnapshot>(node: T, swing: SwingPreview): T {
+  return swing.done
+    ? { ...node, ready: false, hitsRemaining: 0, respawnProgress: 0 }
+    : { ...node, ready: true, hitsRemaining: swing.left };
+}
+
 export function predictLandSwing(
   body: Action,
   ctx: FarmPredictContext,

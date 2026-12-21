@@ -1,6 +1,7 @@
 """City finish pass, after civic.py. Reads the licensed Modern Exteriors tiles.
 
 python3 -I art/stackacres-td/limezu/streets.py <packs dir> <repo root>
+Run approach.py on fresh city and roadside exports for the connecting road, shadows and walkable tiles.
 Then run anims.py with the same arguments and 'city', and overview.py.
 All dimensions below are native 16px world coordinates. The ground is stored at 2x.
 """

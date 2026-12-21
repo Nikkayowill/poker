@@ -20,7 +20,7 @@ interface AreaJson {
   width: number;
   tile: number;
   blocked: [number, number][];
-  props: { blocks: [number, number][] }[];
+  props: { frame: string; blocks: [number, number][] }[];
   npcs: { name: string; x: number; y: number }[];
   exits: AreaExit[];
 }
@@ -45,10 +45,10 @@ function onlyExit(from: AreaJson, to: string): AreaExit {
 
 const homestead = readArea("homestead");
 const city = readArea("city");
+const road = readArea("roadside");
 const grocery = readArea("grocery");
 
 describe("the road from the Homestead to the City", () => {
-  const road = readArea("roadside");
 
   it("runs Homestead, then the Country Road, then the City, and back", () => {
     expect(onlyExit(homestead, "roadside").x).toBe(0);
@@ -104,5 +104,29 @@ describe("the City's harbour basin", () => {
   it("is not walkable in the basin beyond the pier", () => {
     // Open water: the basin's edge and the water farther out.
     for (const [x, y] of [[720, 920], [760, 950], [840, 920], [900, 960], [1000, 930]]) expect(isWalkable(city, x, y), `${x},${y}`).toBe(false);
+  });
+});
+
+describe("the approach to the square", () => {
+  it("opens the full east exit and a continuous lane past the bus stop to the bakery corner", () => {
+    const exit = onlyExit(city, "roadside");
+    for (let y = exit.y + 8; y < exit.y + exit.h; y += city.tile) {
+      expect(isWalkable(city, exit.x + 5, y)).toBe(true);
+    }
+    for (let x = 744; x < city.width * city.tile; x += city.tile) {
+      expect(isWalkable(city, x, 392), String(x)).toBe(true);
+    }
+    for (let y = 392; y <= 440; y += city.tile) expect(isWalkable(city, 760, y)).toBe(true);
+    for (let x = 552; x <= 760; x += city.tile) expect(isWalkable(city, x, 440)).toBe(true);
+    for (let x = 8; x < road.width * road.tile; x += road.tile) {
+      expect(isWalkable(road, x, 152), String(x)).toBe(true);
+    }
+  });
+
+  it("leaves lamps and planters walkable and blocks the orchard trunks only", () => {
+    for (const p of city.props) {
+      if (["c84_0", "n3_0", "c87_0", "n5_0"].includes(p.frame)) expect(p.blocks).toEqual([]);
+      if (["c44_0", "c104_0", "c147_0"].includes(p.frame)) expect(p.blocks).toHaveLength(1);
+    }
   });
 });

@@ -1,0 +1,55 @@
+name: Native builds
+on:
+  workflow_dispatch:
+  push:
+    branches: [release/native-preparation]
+    paths: ['android/**', 'ios/**', 'native-web/**', 'capacitor.config.ts', 'pnpm-lock.yaml', '.github/workflows/native.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: android
+            runner: ubuntu-latest
+          - platform: ios
+            runner: macos-26
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec cap sync ${{ matrix.platform }}
+        env:
+          CAPACITOR_SERVER_URL: https://www.stackchips.app
+      - if: matrix.platform == 'android'
+        working-directory: android
+        run: |
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          ./gradlew --no-daemon :app:bundleRelease :app:assembleDebug
+          mkdir ../artifacts
+          cp app/build/outputs/bundle/release/*.aab app/build/outputs/apk/debug/*.apk ../artifacts/
+      - if: matrix.platform == 'ios'
+        run: |
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/App.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO archive
+          mkdir artifacts
+          ditto -c -k --keepParent "$RUNNER_TEMP/App.xcarchive" artifacts/App.xcarchive.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.platform }}-unsigned-release
+          path: artifacts/
+          if-no-files-found: error
+          retention-days: 7

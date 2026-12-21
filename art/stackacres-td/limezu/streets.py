@@ -131,7 +131,7 @@ def streets(packs, repo):
                           (749, 365), (790, 365), (1017, 356), (1501, 617)],
         "Blue_Closed_Trash_Can": [(707, 230)],
         "Barrel_1": [(670, 899), (947, 898)],
-        "Candies_Cart_1": [(379, 493)],
+        "Candies_Cart_1": [(1480, 514)],
     }
     atlas = json.loads((out / "props.json").read_text())
     frames = atlas["frames"]

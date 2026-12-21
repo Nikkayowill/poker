@@ -6,7 +6,7 @@ adb reverse tcp:3000 tcp:3000
 adb shell input keyevent 82
 adb install android/app/build/outputs/apk/debug/app-debug.apk
 adb shell am start -W -n app.stackchips.mobile/.MainActivity
-trap 'adb exec-out screencap -p > evidence/entry.png' EXIT
+trap 'adb exec-out screencap -p > evidence/failure.png' ERR
 pid=$(adb shell pidof -s app.stackchips.mobile | tr -d '\r')
 adb forward tcp:9222 localabstract:webview_devtools_remote_"$pid"
 node --input-type=module <<'NODE'
@@ -44,3 +44,20 @@ for (let attempt = 0; attempt < 45; attempt++) {
 }
 throw Error("WebView did not expose the expected native entry screen");
 NODE
+
+# WebView can expose the DOM before the compositor displays its first frame.
+for attempt in {1..6}; do
+  sleep 5
+  adb exec-out screencap -p > evidence/entry.png
+  if node --input-type=module <<'NODE'
+import sharp from "sharp";
+const screen = sharp("evidence/entry.png");
+const { width, height } = await screen.metadata();
+const middle = await screen.extract({ left: 0, top: Math.floor(height * .15), width, height: Math.floor(height * .7) }).png().toBuffer();
+const stats = await sharp(middle).stats();
+process.exit(stats.channels.some(c => c.stdev > 10) ? 0 : 1);
+NODE
+  then exit 0; fi
+done
+echo "The center of the Android screen remained blank" >&2
+exit 1

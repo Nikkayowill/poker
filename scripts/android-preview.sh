@@ -3,7 +3,10 @@ set -euo pipefail
 mkdir -p evidence
 curl -fsS http://localhost:3000/ -o /dev/null
 adb reverse tcp:3000 tcp:3000
+adb shell wm size 720x1280
+adb shell wm density 300
 adb shell input keyevent 82
+sleep 8
 adb install android/app/build/outputs/apk/debug/app-debug.apk
 adb shell am start -W -n app.stackchips.mobile/.MainActivity
 trap 'adb exec-out screencap -p > evidence/failure.png' ERR

@@ -221,6 +221,8 @@ export function liveTools(soil: BeltTarget, ctx: BeltContext, nearWater: boolean
   for (const tool of ["hand", "hoe", "can", "seeds", "fence", "sprinkler", "path"] as const) {
     if (isLiveAction(resolveBeltAction(tool, soil, ctx))) live.add(tool);
   }
+  // The hoe stays in the drawer over a bed it could lift, so it can be picked and switched to lifting.
+  if (isLiveAction(resolveBeltAction("hoe", soil, { ...ctx, hoeLifts: !ctx.hoeLifts }))) live.add("hoe");
   if (nearWater) live.add("rod");
   return live;
 }

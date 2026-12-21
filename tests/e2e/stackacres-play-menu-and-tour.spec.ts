@@ -107,7 +107,7 @@ test("landscape title keeps the controls on the right and the lake visible throu
     const page = await farmer.newPage();
     let failLoad = true;
     let resume!: () => void;
-    const pending = new Promise<void>(resolve => { resume = resolve; });
+    let pending = new Promise<void>(resolve => { resume = resolve; });
     await page.route("**/api/stackacres", async route => {
       await pending;
       if (failLoad) await route.fulfill({ status: 503 });
@@ -151,15 +151,22 @@ test("landscape title keeps the controls on the right and the lake visible throu
     expect(await frame()).toBe(still);
 
     await play.tap();
+    // The farm is only read once a save is picked, and the save's card says so while it is.
+    const save = page.getByRole("button", { name: "Open farm save 1" });
+    await save.tap();
+    await expect(save).toContainText("Opening farm");
+    resume();
+    // A failed first read lands on the farm's loading screen with a retry.
     const loading = page.locator(".sa-field .sa-loading");
-    await expect(loading.getByRole("status")).toContainText("Loading");
+    await expect(loading.getByRole("alert")).toBeVisible();
     await expect(loading.locator(".sa-play-logo")).toHaveAttribute("src", "/brand/stackacres/wordmark.png");
     await expect(loading.locator(".sa-title-lake")).toBeVisible();
+    failLoad = false;
+    pending = new Promise<void>(resolve => { resume = resolve; });
+    await loading.getByRole("button", { name: "Try again" }).tap();
+    await expect(loading.getByRole("status")).toContainText("Loading");
     expect(await loading.locator(".sa-loading-track").evaluate(el => getComputedStyle(el, "::before").animationName)).toBe("none");
     resume();
-    await expect(loading.getByRole("alert")).toBeVisible();
-    failLoad = false;
-    await loading.getByRole("button", { name: "Try again" }).tap();
     await expect(loading).toBeHidden({ timeout: 60_000 });
   } finally {
     await farmer.close();

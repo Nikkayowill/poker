@@ -4,12 +4,15 @@ import { readSessionToken } from "@/lib/server/session";
 import { stackacresLocked, tokenHasStackAcresAccess } from "@/lib/server/stackacres-access";
 import { recordStackAcresPlaytime } from "@/lib/server/stackacres-playtime";
 import { publicErrorMessage } from "@/lib/server/public-error";
+import { touchFarmSave } from "@/lib/server/profile-store";
+import { parseStackAcresSaveSlot } from "@/lib/server/stackacres-save-slot-context";
 
 export const runtime = "nodejs";
 
 /**
  * The farm's once-a-minute "still here". It carries no time: the server adds
- * the seconds since the last ping (lib/server/stackacres-playtime.ts).
+ * the seconds since the last ping (lib/server/stackacres-playtime.ts). It also
+ * moves the open farm save's "last played" date along.
  * Limiter first, then the access gate, same order as the read route.
  */
 export async function POST(request: NextRequest) {
@@ -21,6 +24,12 @@ export async function POST(request: NextRequest) {
 
   try {
     await recordStackAcresPlaytime(token);
+    // The same ping keeps the open save's "last played" current, so playing never writes to the save per action.
+    // Best-effort: a missed stamp only leaves the date a little old.
+    const slot = parseStackAcresSaveSlot(request.cookies.get("stackacres-save-slot")?.value);
+    await touchFarmSave(token, slot).catch((error: unknown) => {
+      console.error("stackacres.save_slot_touch_failed", { slot, error });
+    });
     return NextResponse.json({ ok: true });
   } catch (error) {
     return NextResponse.json({ error: publicErrorMessage(error, "Could not record play time.") }, { status: 500 });

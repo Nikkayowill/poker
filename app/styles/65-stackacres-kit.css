@@ -132,6 +132,8 @@
   white-space: nowrap;
 }
 .sa-shell .sa-belt-slot.is-spent { opacity: .6; }
+/* The hoe switched to lifting beds wears the pack's darker plate, so the mode reads at a glance. */
+.sa-shell .sa-belt-slot.is-lifting { border-image-source: url("/stackacres-td/ui/mui/plate-dim.png"); }
 
 /* The pack draws a selection as four loose corners. They sit on the slot in hand. */
 .sa-shell .sa-belt-slot.is-held::after,

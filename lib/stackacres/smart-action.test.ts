@@ -99,11 +99,20 @@ describe("resolveSmartAction priority", () => {
   });
 
   it("the pinned item is the last resort", () => {
-    expect(plan({ soil: bareBed, ctx: ctx({ seedsHeld: 0, wood: 10 }), pinned: "hoe" })).toMatchObject({ kind: "pinned", tier: 4, tool: "hoe", word: "Lift" });
+    expect(plan({ soil: bareBed, ctx: ctx({ seedsHeld: 0, wood: 10, hoeLifts: true }), pinned: "hoe" })).toMatchObject({ kind: "pinned", tier: 4, tool: "hoe", word: "Lift" });
   });
 
-  it("a hoe picked by hand lifts a bare bed even with seeds in the pouch", () => {
-    expect(plan({ soil: bareBed, pinned: "hoe" })).toMatchObject({ kind: "pinned", tool: "hoe", word: "Lift" });
+  it("a hoe picked by hand plants the bed it just dug, and never offers to lift it", () => {
+    expect(plan({ soil: bareBed, pinned: "hoe" })).toMatchObject({ kind: "plant", tool: "seeds" });
+    expect(plan({ soil: bareBed, ctx: ctx({ seedsHeld: 0 }), pinned: "hoe" }).kind).toBe("none");
+  });
+
+  it("a hoe switched to lifting lifts a bare bed even with seeds in the pouch", () => {
+    expect(plan({ soil: bareBed, ctx: ctx({ hoeLifts: true }), pinned: "hoe" })).toMatchObject({ kind: "pinned", tool: "hoe", word: "Lift" });
+  });
+
+  it("keeps the hoe in the drawer over a bed it could lift, so it can be switched to lifting", () => {
+    expect(liveTools(bareBed, ctx({ seedsHeld: 0 }), false).has("hoe")).toBe(true);
   });
 
   it("the hand pinned still plants on that bed, so lifting only follows a deliberate pick", () => {

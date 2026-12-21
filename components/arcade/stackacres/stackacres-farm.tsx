@@ -5845,3 +5845,14 @@ export function StackAcresFarm() {
     </main>
   );
 }
+import { useLandscapeLock } from "./use-landscape-lock";
+import { useBackgroundSaveFlush } from "./use-background-save-flush";
+  useLandscapeLock(hasStarted);
+
+  const flushPendingSaves = useCallback(() => {
+    for (const kind of [...batchWindows.current.keys()]) {
+      flushBatchRef.current(kind, BATCH_FLUSH_ATTEMPTS);
+    }
+    flushSowRun();
+  }, [flushSowRun]);
+  useBackgroundSaveFlush(hasStarted, flushPendingSaves);

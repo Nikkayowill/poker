@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [release/native-preparation]
-    paths: ['android/**', 'ios/**', 'native-web/**', 'capacitor.config.ts', 'pnpm-lock.yaml', '.github/workflows/native.yml']
+    paths: ['scripts/android-preview.sh', 'android/**', 'ios/**', 'native-web/**', 'capacitor.config.ts', 'pnpm-lock.yaml', '.github/workflows/native.yml']
 
 permissions:
   contents: read
@@ -73,7 +73,10 @@ jobs:
         run: |
           export JAVA_HOME="$JAVA_HOME_21_X64"
           sudo chown "$USER" /dev/kvm
-          CAPACITOR_SERVER_URL=http://localhost:3000 pnpm exec cap sync android
+          # Only this disposable debug build loads the runner over adb reverse.
+          mkdir -p android/app/src/debug
+          echo '<manifest xmlns:android="http://schemas.android.com/apk/res/android"><application android:usesCleartextTraffic="true"/></manifest>' > android/app/src/debug/AndroidManifest.xml
+          CAPACITOR_SERVER_URL=http://127.0.0.1:3000 pnpm exec cap sync android
           android/gradlew -p android --no-daemon :app:assembleDebug
           pnpm start > "$RUNNER_TEMP/next.log" 2>&1 &
       - name: Launch the preview on Android

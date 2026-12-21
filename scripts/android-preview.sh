@@ -6,12 +6,41 @@ adb reverse tcp:3000 tcp:3000
 adb shell input keyevent 82
 adb install android/app/build/outputs/apk/debug/app-debug.apk
 adb shell am start -W -n app.stackchips.mobile/.MainActivity
-for attempt in {1..15}; do
-  sleep 2
-  adb shell uiautomator dump /sdcard/entry.xml || continue
-  adb pull /sdcard/entry.xml evidence/entry.xml
-  if grep -qi 'Play as guest' evidence/entry.xml; then break; fi
-done
-adb exec-out screencap -p > evidence/entry.png
-grep -qi 'Play as guest' evidence/entry.xml
-grep -qi 'Simulated poker' evidence/entry.xml
+trap 'adb exec-out screencap -p > evidence/entry.png' EXIT
+pid=$(adb shell pidof -s app.stackchips.mobile | tr -d '\r')
+adb forward tcp:9222 localabstract:webview_devtools_remote_"$pid"
+node --input-type=module <<'NODE'
+import { setTimeout as wait } from "node:timers/promises";
+for (let attempt = 0; attempt < 45; attempt++) {
+  const targets = await fetch("http://127.0.0.1:9222/json").then(r => r.json()).catch(() => []);
+  const target = targets.find(t => t.type === "page" && t.webSocketDebuggerUrl);
+  if (target) {
+    const socket = new WebSocket(target.webSocketDebuggerUrl.replace("localhost", "127.0.0.1"));
+    const result = await new Promise(resolve => {
+      const timer = setTimeout(() => resolve(null), 2500);
+      socket.onopen = () => socket.send(JSON.stringify({
+        id: 1, method: "Runtime.evaluate", params: {
+          expression: "({text:document.body?.innerText, native:window.Capacitor?.isNativePlatform()})",
+          returnByValue: true
+        }
+      }));
+      socket.onerror = () => resolve(null);
+      socket.onmessage = ({ data }) => {
+        const response = JSON.parse(data);
+        if (response.id === 1) {
+          clearTimeout(timer);
+          resolve(response.result?.result?.value);
+        }
+      };
+    });
+    socket.close();
+    if (attempt % 10 === 0) console.log("Preview", result?.native, result?.text?.slice(0, 160));
+    if (result?.native && /play as guest/i.test(result.text) && /simulated poker/i.test(result.text)) {
+      console.log("Android WebView rendered the guest entry and disclosure");
+      process.exit(0);
+    }
+  }
+  await wait(1000);
+}
+throw Error("WebView did not expose the expected native entry screen");
+NODE

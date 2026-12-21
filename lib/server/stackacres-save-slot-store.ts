@@ -51,13 +51,17 @@ export async function listStackAcresSaveSlots(ownerProfileId: string): Promise<S
     farm_name: string | null;
     last_played_at: string | null;
     farm_revision: number | string | null;
+    farm_cleared?: boolean | null;
   }>;
   return Array.from({ length: STACKACRES_SAVE_SLOT_COUNT }, (_, index) => {
     const slot = index + 1;
     const row = rows.find((candidate) => Number(candidate.slot_number) === slot);
+    // Slot 1 is the player's own profile, so it always has a farm id. A delete flags it cleared instead,
+    // until the player starts a farm there again.
+    const cleared = slot === 1 && row?.farm_cleared === true && !row.last_played_at;
     return {
       slot,
-      exists: Boolean(row?.farm_profile_id),
+      exists: Boolean(row?.farm_profile_id) && !cleared,
       name: row?.farm_name ?? null,
       lastPlayedAt: row?.last_played_at ?? null,
       farmRevision: Number(row?.farm_revision ?? 0),

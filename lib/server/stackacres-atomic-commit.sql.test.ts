@@ -72,6 +72,7 @@ describe.skipIf(!CONTAINER)("atomic commits against real Postgres", () => {
       "20260920225058_stackacres_wood_stone_inventory.sql",
       "20261220222939_stackacres_save_slots.sql",
       "20261221024222_stackacres_atomic_commits.sql",
+      "20261221105707_stackacres_slot_one_cleared.sql",
     ]) {
       await psql(migration(file));
     }
@@ -154,5 +155,12 @@ describe.skipIf(!CONTAINER)("atomic commits against real Postgres", () => {
     const fresh = await psql(`select ok, farm_revision, was_reset from public.reset_stackacres_save_slot_if_unchanged('${P2}', 1::smallint, 4::bigint)`);
     expect(fresh).toBe("t|4|t");
     expect(await psql(`select count(*) from public.homestead_wood_nodes where profile_id = '${P2}'`)).toBe("0");
+  });
+
+  it("flags a deleted slot 1 as cleared until a farm is started there again", async () => {
+    const flags = `select slot_number, farm_cleared, farm_name, last_played_at is not null from public.list_stackacres_save_slots_v2('${P2}') order by slot_number`;
+    expect(await psql(flags)).toBe("1|t||f\n2|f||f\n3|f||f");
+    await psql(`select public.activate_stackacres_save_slot('${P2}', 1::smallint, 'Maple')`);
+    expect(await psql(flags)).toBe("1|t|Maple|t\n2|f||f\n3|f||f");
   });
 });

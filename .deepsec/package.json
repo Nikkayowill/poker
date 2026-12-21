@@ -7,7 +7,25 @@
   "workspaces": [],
   "packageManager": "pnpm@9.15.4",
   "dependencies": {
-    "deepsec": "2.3.9",
-    "vercel": "^59.15.1"
+    "deepsec": "2.3.16",
+    "vercel": "^69.6.1"
+  },
+  "overrides": {
+    "tar@7": "^8.0.2",
+    "undici@5": "^6.29.1",
+    "undici@6": "^6.29.1",
+    "undici@8": "^8.12.2",
+    "@fastify/busboy@2": "^3.2.1",
+    "brace-expansion@5": "^5.1.0",
+    "brace-expansion@1": "^1.1.22",
+    "minimatch@10": "^10.2.3",
+    "zod@4": "^4.6.6",
+    "smol-toml": "^1.7.1",
+    "path-to-regexp@6": "^6.3.0",
+    "js-yaml@4": "^4.3.2",
+    "path-to-regexp@8": "^8.4.0",
+    "cross-spawn": "7.1.2",
+    "ws": "^8.23.0",
+    "minimatch@11": "^11.0.7"
   }
 }

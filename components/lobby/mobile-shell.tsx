@@ -1,5 +1,7 @@
 "use client";
 
+import { BrowserOnly } from "@/components/shell/browser-only";
+
 /**
  * The phone lobby: four panes on one horizontal track, a tab bar underneath.
  *
@@ -749,11 +751,17 @@ function YouPane({
             <strong>Rewards</strong>
             <small>Every way to earn Gold</small>
           </Link>
-          <Link className="mshell-card mshell-tile" href="/store/gold" onClick={tapSound}>
-            <Coins size={19} strokeWidth={1.8} aria-hidden="true" />
-            <strong>Buy Gold</strong>
-            <small>Never required to play</small>
-          </Link>
+          <BrowserOnly fallback={<Link className="mshell-card mshell-tile" href="/help" onClick={tapSound}>
+            <HelpCircle size={19} strokeWidth={1.8} aria-hidden="true" />
+            <strong>Account help</strong>
+            <small>Support and privacy</small>
+          </Link>}>
+            <Link className="mshell-card mshell-tile" href="/store/gold" onClick={tapSound}>
+              <Coins size={19} strokeWidth={1.8} aria-hidden="true" />
+              <strong>Buy Gold</strong>
+              <small>Never required to play</small>
+            </Link>
+          </BrowserOnly>
           {/* SiteFooter below already links here, but as small footer text --
               this tile is the same "always reachable" affordance the desktop
               lobby's footer gives, sized for a thumb instead of a mouse. */}

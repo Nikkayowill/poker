@@ -53,3 +53,52 @@ jobs:
           path: artifacts/
           if-no-files-found: error
           retention-days: 7
+
+  android-preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Build web preview with memory persistence
+        run: pnpm build
+      - name: Boot Android and load the local preview
+        run: |
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+          sudo chmod 666 /dev/kvm
+          sdkmanager "system-images;android-35;google_apis;x86_64" "emulator"
+          echo no | avdmanager create avd -n preview -k "system-images;android-35;google_apis;x86_64" --force
+          emulator -avd preview -no-window -no-audio -no-snapshot -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          pnpm start > "$RUNNER_TEMP/next.log" 2>&1 &
+          CAPACITOR_SERVER_URL=http://localhost:3000 pnpm exec cap sync android
+          android/gradlew -p android --no-daemon :app:assembleDebug
+          timeout 180 adb wait-for-device
+          timeout 180 bash -c 'until adb shell getprop sys.boot_completed | grep -q 1; do sleep 2; done'
+          adb reverse tcp:3000 tcp:3000
+          adb shell input keyevent 82
+          adb install android/app/build/outputs/apk/debug/app-debug.apk
+          adb shell am start -W -n app.stackchips.mobile/.MainActivity
+          mkdir evidence
+          for attempt in {1..15}; do
+            sleep 2
+            adb shell uiautomator dump /sdcard/entry.xml || continue
+            adb pull /sdcard/entry.xml evidence/entry.xml
+            if grep -qi 'Play as guest' evidence/entry.xml; then break; fi
+          done
+          adb exec-out screencap -p > evidence/entry.png
+          grep -qi 'Play as guest' evidence/entry.xml
+          grep -qi 'Simulated poker' evidence/entry.xml
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-preview
+          path: evidence/
+          retention-days: 7

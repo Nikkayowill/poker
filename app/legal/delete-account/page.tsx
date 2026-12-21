@@ -26,6 +26,7 @@ export default function DeleteAccountPage() {
       <h1>Delete your StackChips account</h1>
       <article className="legal-page-document">
         <p>Sign in to the account you want to delete. This request covers your entire StackChips account, including your StackAcres farm, Gold, collection and game history.</p>
+        <p>Submitting this request does not cancel recurring support payments. We review active billing before processing deletion.</p>
         <p>Once processed, deletion is permanent. We keep records required for legal, tax or accounting purposes, such as payment history.</p>
         {status === "queued" ? (
           <p role="status">Your request is queued for manual processing. Your account is still active until deletion is complete.</p>

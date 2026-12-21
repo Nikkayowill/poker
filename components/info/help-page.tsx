@@ -29,7 +29,7 @@ const FAQ: Array<{ q: string; a: React.ReactNode }> = [
     q: "Does supporting StackChips get me anything in the game?",
     a: (
       <>
-        No. A support payment on the <Link href="/store">Support page</Link> is
+        No. A support payment is
         a voluntary gift toward running costs — it never touches your Gold
         balance, odds, or matchmaking.
       </>

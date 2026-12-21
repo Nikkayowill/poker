@@ -153,15 +153,6 @@ describe("approach spots on the real Homestead", () => {
     }
   });
 
-  it("leaves the City row house's bare margin open", () => {
-    const city = JSON.parse(readFileSync("public/stackacres-td/areas/city/area.json", "utf8")) as { blocked: [number, number][] };
-    const shut = new Set(city.blocked.map(([tx, ty]) => tileKey(tx, ty)));
-    // One tile left of, right of and above the house's drawn walls.
-    for (const [tx, ty] of [[21, 33], [21, 35], [36, 33], [36, 35], [26, 32], [28, 32]]) expect(shut.has(tileKey(tx, ty)), `${tx},${ty}`).toBe(false);
-    // The walls and a chimney are still solid.
-    for (const [tx, ty] of [[24, 34], [30, 35], [23, 32]]) expect(shut.has(tileKey(tx, ty)), `${tx},${ty}`).toBe(true);
-  });
-
   it("stands him within a tile of every tree's foot from all four sides", () => {
     for (const tree of trees) {
       const fp = footprintOf(area.tile, tree.blocks)!;

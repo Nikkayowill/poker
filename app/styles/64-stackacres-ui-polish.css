@@ -164,64 +164,11 @@
 
 .sa-bag-row.sa-bag-action strong { color: #6f4610; }
 
-/* The farm follows the familiar two-thumb game layout: movement on the left,
-   work/action on the right. The old belt was a narrow vertical rail, which
-   made the farm feel like a utility panel instead of a game. Keep it near the
-   top-left for reachability, but turn it into a compact tray with a clear
-   selected state and room for short labels. */
-.sa-toolbelt {
-  grid-auto-flow: row;
-  grid-template-rows: none;
-  grid-template-columns: repeat(5, var(--hud-u));
-  grid-auto-columns: auto;
-  width: max-content;
-  padding: 6px;
-  gap: 5px;
-  border-image: var(--sa-9-barn) 6 fill / 12px / 6px 6px 8px stretch;
-  background: color-mix(in srgb, var(--sa-barn) 78%, transparent);
-}
-
-.sa-belt-slot {
-  border-image-width: 8px;
-  transition: transform 120ms ease, filter 120ms ease;
-}
-
-.sa-belt-slot.is-held {
-  transform: translateY(-3px);
-  filter: brightness(1.08);
-}
-
-.sa-belt-count {
-  right: -5px;
-  bottom: -5px;
-}
-
 .sa-seed-wheel,
 .sa-bag {
   top: calc(var(--hud-below-top) + var(--hud-u) + var(--hud-gap));
   left: var(--hud-left);
 }
-
-/* A short verb removes the guesswork from the two controls for a first-time
-   player. It is deliberately secondary to the large art, so it stays legible
-   without turning the controls into chunky text buttons. */
-.sa-control-caption {
-  position: absolute;
-  left: 50%;
-  bottom: 7px;
-  transform: translateX(-50%);
-  padding: 1px 5px 2px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--sa-ink) 78%, transparent);
-  color: var(--sa-cream);
-  font: 700 9px/1 var(--sa-font-pixel);
-  letter-spacing: .04em;
-  text-transform: uppercase;
-  white-space: nowrap;
-  pointer-events: none;
-}
-
-.sa-use-key .sa-control-caption { bottom: 5px; }
 
 .sa-hud-more-home {
   display: flex;
@@ -242,23 +189,6 @@
 .sa-hud-more-home:hover,
 .sa-hud-more-home:focus-visible {
   background: color-mix(in srgb, var(--sa-corn) 28%, transparent);
-}
-
-@media (pointer: coarse) {
-  .sa-joystick,
-  .sa-use-key {
-    opacity: .96;
-    filter: drop-shadow(0 4px 0 rgba(60, 40, 23, .22));
-  }
-
-  .sa-joystick {
-    background-color: color-mix(in srgb, var(--sa-lake) 72%, var(--sa-cream));
-  }
-
-  .sa-use-key {
-    background: var(--sa-corn);
-    box-shadow: inset 0 3px 0 #fff6bb, inset 0 -5px 0 var(--sa-corn-rim), var(--sa-drop);
-  }
 }
 
 @media (max-width: 600px) {

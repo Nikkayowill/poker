@@ -3,14 +3,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import clsx from "clsx";
 import { ChevronLeft, ChevronRight, Lock, Shirt, X } from "lucide-react";
-import { hexToHsl, hslToHex, type Hsl } from "@/lib/stackacres/wardrobe/hsl";
-import { isHexColour } from "@/lib/stackacres/wardrobe/tint";
-import { isWearable, itemsFor, sameLook, wardrobeItem, withBody, withColour, withItem } from "@/lib/stackacres/wardrobe/look";
+import { isWearable, itemsFor, sameLook, wardrobeItem, withColour, withItem } from "@/lib/stackacres/wardrobe/look";
+import { EARNED_PIECES } from "@/lib/stackacres/wardrobe/earned";
+import { INSTITUTION_LABELS } from "@/lib/stackacres/institutions";
 import {
   OPTIONAL_SLOTS,
   type FarmerLook,
   type FarmerWardrobeState,
-  type WardrobeBody,
   type WardrobeCatalogue,
   type WardrobeItem,
   type WardrobeSlot,
@@ -26,16 +25,10 @@ import {
 type Tab = WardrobeSlot | "body" | "outfits";
 
 const TABS: { id: Tab; label: string }[] = [
-  { id: "body", label: "Body" },
+  { id: "body", label: "Face" },
   { id: "hair", label: "Hair" },
-  { id: "beard", label: "Beard" },
+  { id: "outfit", label: "Clothes" },
   { id: "hat", label: "Hat" },
-  { id: "glasses", label: "Glasses" },
-  { id: "neck", label: "Neck" },
-  { id: "top", label: "Top" },
-  { id: "over", label: "Overwear" },
-  { id: "bottom", label: "Bottoms" },
-  { id: "shoes", label: "Shoes" },
   { id: "outfits", label: "Outfits" },
 ];
 
@@ -57,49 +50,6 @@ export interface WardrobeSheetProps {
   onSaveOutfit: (slot: number, look: FarmerLook | null) => Promise<string | null>;
   onBuy: (itemId: string) => Promise<string | null>;
   onClose: () => void;
-}
-
-/** Pick any colour: hue, saturation and lightness sliders. `value` is what is worn now, a catalogue swatch or a custom "#rrggbb". */
-function ColourPicker({ value, onPick }: { value: string; onPick: (hex: string) => void }) {
-  const [state, setState] = useState<{ hsl: Hsl; seen: string }>(() => ({ hsl: hexToHsl(value), seen: value }));
-  // Wearing another colour or item moves the sliders to it; dragging them does not.
-  if (state.seen !== value) setState({ hsl: hslToHex(state.hsl) === value ? state.hsl : hexToHsl(value), seen: value });
-  const hsl = state.hsl;
-  const move = (part: keyof Hsl, to: number) => {
-    const next = { ...hsl, [part]: to };
-    const hex = hslToHex(next);
-    setState({ hsl: next, seen: hex });
-    onPick(hex);
-  };
-  const track = {
-    h: "linear-gradient(90deg, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00)",
-    s: `linear-gradient(90deg, ${hslToHex({ ...hsl, s: 0 })}, ${hslToHex({ ...hsl, s: 100 })})`,
-    l: `linear-gradient(90deg, #000, ${hslToHex({ ...hsl, l: 50 })}, #fff)`,
-  };
-  return (
-    <div className="sa-wardrobe-picker-colour" role="group" aria-label="Pick any colour">
-      {(
-        [
-          ["h", "Hue", 360],
-          ["s", "Richness", 100],
-          ["l", "Lightness", 100],
-        ] as const
-      ).map(([part, label, max]) => (
-        <label key={part}>
-          <span>{label}</span>
-          <input
-            type="range"
-            min={0}
-            max={max}
-            value={hsl[part]}
-            aria-label={label}
-            style={{ background: track[part] }}
-            onChange={(event) => move(part, Number(event.target.value))}
-          />
-        </label>
-      ))}
-    </div>
-  );
 }
 
 function Preview({ look, facing, render }: { look: FarmerLook; facing: number; render: WardrobeSheetProps["renderPreview"] }) {
@@ -134,14 +84,21 @@ function Preview({ look, facing, render }: { look: FarmerLook; facing: number; r
     if (!ctx) return;
     ctx.imageSmoothingEnabled = false;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
-    ctx.drawImage(frame, 0, 0);
+    // The frame is an 80 x 80 cell with the figure standing in the middle; show just the figure and its hat.
+    ctx.drawImage(frame, -24, -16);
   }, [frames, facing]);
   return (
     <>
-      <canvas ref={ref} width={48} height={48} className="sa-wardrobe-figure" aria-label="Your farmer" role="img" />
+      <canvas ref={ref} width={32} height={40} className="sa-wardrobe-figure" aria-label="Your farmer" role="img" />
       {failed && <p className="sa-wardrobe-hint">The preview did not load. The last picture is still showing.</p>}
     </>
   );
+}
+
+/** "Restore the Fire & Police to stage 2 to earn it." for a Town Revival piece (lib/stackacres/wardrobe/earned.ts). */
+function earnedHint(itemId: string): string | null {
+  const piece = EARNED_PIECES[itemId];
+  return piece ? `Restore the ${INSTITUTION_LABELS[piece.institution]} to stage ${piece.stage} to earn it.` : null;
 }
 
 export function WardrobeSheet({
@@ -197,10 +154,7 @@ export function WardrobeSheet({
   const swatches = (target: WardrobeSlot) => {
     const item = look.picks[target].item ? wardrobeItem(catalogue, look.picks[target].item!) : null;
     if (!item || item.colours.length === 0) return null;
-    const worn = look.picks[target].colour;
-    const wornHex = worn ? (isHexColour(worn) ? worn : (catalogue.colours[worn]?.swatch ?? "#888888")) : "#888888";
     return (
-      <>
       <div className="sa-wardrobe-swatches" role="radiogroup" aria-label="Colour">
         {item.colours.map((id) => {
           const colour = catalogue.colours[id];
@@ -219,12 +173,8 @@ export function WardrobeSheet({
           );
         })}
       </div>
-      {item.tint && <ColourPicker key={`${target}:${item.id}`} value={wornHex} onPick={(hex) => setLook(withColour(look, target, hex))} />}
-      </>
     );
   };
-
-  const setBody = (body: WardrobeBody) => setLook(withBody(look, body, catalogue));
 
   return (
     <div className="sa-store-scrim sa-wardrobe-scrim" role="dialog" aria-modal="true" aria-label={first ? "Make your farmer" : "Wardrobe"}>
@@ -275,20 +225,6 @@ export function WardrobeSheet({
             <div className="sa-store-panel sa-wardrobe-panel" role="tabpanel">
               {tab === "body" && (
                 <>
-                  <div className="sa-wardrobe-choices" role="radiogroup" aria-label="Body">
-                    {(["male", "female"] as const).map((body) => (
-                      <button
-                        key={body}
-                        type="button"
-                        role="radio"
-                        aria-checked={look.body === body}
-                        className={clsx("sa-wardrobe-choice", look.body === body && "is-on")}
-                        onClick={() => setBody(body)}
-                      >
-                        {body === "male" ? "Male" : "Female"}
-                      </button>
-                    ))}
-                  </div>
                   <p className="sa-wardrobe-label">Skin</p>
                   {swatches("skin")}
                   <p className="sa-wardrobe-label">Eyes</p>
@@ -325,17 +261,23 @@ export function WardrobeSheet({
                         {item.label}
                         {!isWearable(item, owned) && (
                           <em className="sa-wardrobe-price">
-                            <Lock size={11} aria-hidden="true" /> {item.price?.toLocaleString()}
+                            <Lock size={11} aria-hidden="true" /> {item.earned ? "Earned" : item.price?.toLocaleString()}
                           </em>
                         )}
                       </button>
                     ))}
                   </div>
                   {swatches(slot)}
-                  {pickedItem && !isWearable(pickedItem, owned) && (
+                  {pickedItem && !isWearable(pickedItem, owned) && pickedItem.earned && (
+                    <div className="sa-wardrobe-buy">
+                      <p>Trying it on is free. {earnedHint(pickedItem.id) ?? "It can't be bought."}</p>
+                    </div>
+                  )}
+                  {pickedItem && !isWearable(pickedItem, owned) && !pickedItem.earned && (
                     <div className="sa-wardrobe-buy">
                       <p>
                         Trying it on is free. Buy the {pickedItem.label} for {pickedItem.price?.toLocaleString()} Gold to keep it.
+                        {earnedHint(pickedItem.id) ? ` Or: ${earnedHint(pickedItem.id)}` : null}
                       </p>
                       <button
                         type="button"
@@ -412,7 +354,7 @@ export function WardrobeSheet({
             </button>
           )}
           {unowned.length > 0 && (
-            <span className="sa-wardrobe-hint">Buy or take off the {unowned.map((item) => item.label).join(" and ")} to keep this look.</span>
+            <span className="sa-wardrobe-hint">Buy, earn or take off the {unowned.map((item) => item.label).join(" and ")} to keep this look.</span>
           )}
           <button
             type="button"

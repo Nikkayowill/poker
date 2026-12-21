@@ -23,6 +23,8 @@ import {
 import { StackAcresPixelIcon } from "./stackacres-pixel-icon";
 import type { ContractActionResult } from "./TownContractsModal";
 import type { BuildGhost } from "./world-contract";
+import type { LandObstacleSnapshot } from "@/lib/stackacres/land-clearing";
+import { farFieldObstacleKeys } from "@/lib/stackacres/far-field-obstacles";
 
 /**
  * Building on the Far Field (lib/stackacres/empire-buildings.ts): the Build button, the tray of
@@ -72,6 +74,7 @@ function nearestFit(
   placed: readonly PlacedEmpireBuilding[],
   movingId: string | null,
   beds: ReadonlySet<string>,
+  standing: ReadonlySet<string>,
 ): Tile {
   const map = mapForArea(area);
   for (let r = 0; r <= Math.max(map.width, map.height); r++) {
@@ -80,7 +83,7 @@ function nearestFit(
         if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
         const tx = want.tx + dx;
         const ty = want.ty + dy;
-        if (placementProblemForArea(area, kind, tx, ty, placed, movingId, [], beds) === null) return { tx, ty };
+        if (placementProblemForArea(area, kind, tx, ty, placed, movingId, [], beds, standing) === null) return { tx, ty };
       }
     }
   }
@@ -100,6 +103,8 @@ export interface EmpireBuildProps {
   soilTiles: readonly SoilTile[];
   /** And the cobblestone paths laid. */
   paths: readonly PathPiece[];
+  /** Standing Far Field obstacles remain unavailable until cleared. */
+  landObstacles: readonly LandObstacleSnapshot[];
 }
 
 export interface EmpireBuild {
@@ -113,7 +118,7 @@ export interface EmpireBuild {
   controls: React.ReactNode;
 }
 
-export function useEmpireBuild({ active, area, empire, gold, unlimitedGold, act, farmerTile, soilTiles, paths }: EmpireBuildProps): EmpireBuild {
+export function useEmpireBuild({ active, area, empire, gold, unlimitedGold, act, farmerTile, soilTiles, paths, landObstacles }: EmpireBuildProps): EmpireBuild {
   const beds = useMemo(
     () =>
       area === "empire"
@@ -137,6 +142,12 @@ export function useEmpireBuild({ active, area, empire, gold, unlimitedGold, act,
   }
 
   const wallet: Wallet = { gold, unlimitedGold, wood: empire.wood };
+  const standing = useMemo(
+    () => area === "empire"
+      ? farFieldObstacleKeys(new Set(landObstacles.filter((obstacle) => !obstacle.cleared).map((obstacle) => obstacle.id)))
+      : new Set<string>(),
+    [area, landObstacles],
+  );
 
   const withPending = useMemo(() => {
     let buildings = empire.buildings;
@@ -165,10 +176,10 @@ export function useEmpireBuild({ active, area, empire, gold, unlimitedGold, act,
       if (farmer && buildingTiles(at.kind, at.tx, at.ty).some((t) => t.tx === farmer.tx && t.ty === farmer.ty)) {
         return "Step out of the way first.";
       }
-      const rule = placementProblemForArea(area, at.kind, at.tx, at.ty, placed, at.from === "owned" ? at.id : null, farmer ? [farmer] : [], beds);
+      const rule = placementProblemForArea(area, at.kind, at.tx, at.ty, placed, at.from === "owned" ? at.id : null, farmer ? [farmer] : [], beds, standing);
       return rule ? PLACEMENT_MESSAGES[rule] : null;
     },
-    [area, farmerTile, placed, beds],
+    [area, farmerTile, placed, beds, standing],
   );
 
   const problem = useMemo(() => (placing ? spotProblem(placing) : null), [placing, spotProblem]);
@@ -189,9 +200,9 @@ export function useEmpireBuild({ active, area, empire, gold, unlimitedGold, act,
     (kind: EmpireBuildingKind, movingIdNow: string | null): Tile => {
       const def = EMPIRE_BUILDINGS[kind];
       const farmer = farmerTile() ?? mapForArea(area).spawn;
-      return nearestFit(area, kind, { tx: farmer.tx - def.doorDx, ty: farmer.ty - def.h - 1 }, placed, movingIdNow, beds);
+      return nearestFit(area, kind, { tx: farmer.tx - def.doorDx, ty: farmer.ty - def.h - 1 }, placed, movingIdNow, beds, standing);
     },
-    [area, farmerTile, placed, beds],
+    [area, farmerTile, placed, beds, standing],
   );
 
   const onBuildTap = useCallback(

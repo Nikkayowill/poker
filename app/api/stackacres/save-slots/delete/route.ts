@@ -1,0 +1,32 @@
+import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
+import { deleteFarmSave } from "@/lib/server/profile-store";
+import { enforceRateLimit } from "@/lib/server/rate-limit";
+import { stackacresLocked, tokenHasStackAcresAccess } from "@/lib/server/stackacres-access";
+import { readSessionToken } from "@/lib/server/session";
+
+export const runtime = "nodejs";
+
+const bodySchema = z.object({ slot: z.number().int().min(1).max(3), expectedRevision: z.number().int().min(0) });
+
+export async function POST(request: NextRequest) {
+  const limited = await enforceRateLimit(request, "stackacres:saves:delete", 6, 60_000);
+  if (limited) return limited;
+  const token = readSessionToken(request);
+  if (!token || !(await tokenHasStackAcresAccess(token))) return stackacresLocked();
+  const parsed = bodySchema.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) return NextResponse.json({ error: "Choose one of the three farm saves." }, { status: 400 });
+
+  try {
+    const result = await deleteFarmSave(token, parsed.data.slot, parsed.data.expectedRevision);
+    if (!result.ok) {
+      return NextResponse.json(
+        { error: "That farm was played since you opened this list. Nothing was deleted.", code: "REVISION_CONFLICT", revision: result.farmRevision },
+        { status: 409 },
+      );
+    }
+    return NextResponse.json({ slot: parsed.data.slot });
+  } catch {
+    return NextResponse.json({ error: "Could not delete that farm." }, { status: 500 });
+  }
+}

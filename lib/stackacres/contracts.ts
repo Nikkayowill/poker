@@ -32,44 +32,85 @@
 import { STACKACRES_STOCK, isLivestock, type StackAcresStock } from "./catalogue";
 import { yieldItemOf } from "./items";
 import type { StackAcresInventory } from "./inventory";
-import type { MachineProcessedItem } from "./machine-items";
+import { FISH_SPECIES } from "./fishing";
+import { FRESH_SUPPLY_CROPS, isMachineItem, machineItemSellPrice, type MachineItemId } from "./machine-items";
 import type { MachineKind } from "./machines";
-import { RECIPE_CATALOGUE, recipesForMachine } from "./recipes";
+import { RECIPE_CATALOGUE, RECIPE_IDS, recipeRawGoldValue, recipesForMachine } from "./recipes";
 import { isSeedUnlocked } from "./seed-unlocks";
 
 export interface ContractDef {
-  item: MachineProcessedItem;
+  item: MachineItemId;
   quantity: number;
   goldReward: number;
   influenceReward: number;
 }
 
+/** What one unit of `item` is worth for pricing an order: a made good's raw inputs
+ *  (`recipeRawGoldValue`), or a raw good's own sell price. */
+export function contractUnitValue(item: MachineItemId): number {
+  const recipe = RECIPE_IDS.find((id) => RECIPE_CATALOGUE[id].output.item === item);
+  return recipe ? recipeRawGoldValue(recipe) : machineItemSellPrice(item);
+}
+
+/** Every order pays this much over its goods' unit value. */
+export const CONTRACT_PREMIUM = 1.25;
+
+/** Influence by rung size (small, medium, large), the same for every good. */
+const RUNG_INFLUENCE = [10, 25, 60] as const;
+
+/**
+ * The Community & Grocery Supply Board: each good the town takes, with its three order sizes.
+ * Fresh crops and fish feed the grocery and shelter, cooked meals feed the shelter, and
+ * blankets keep it warm (docs/stackacres-direction.md section 0).
+ *
+ * Sizes are set so a rare catch or a big dish asks for a few and a common one for more.
+ * No Cheese or Cloth orders: neither is something the town's supply drive asks for.
+ */
+const SUPPLY_LADDERS: ReadonlyArray<readonly [MachineItemId, readonly [number, number, number]]> = [
+  ["flour", [2, 4, 8]],
+  ...FRESH_SUPPLY_CROPS.map((crop) => [crop, [3, 6, 12]] as const),
+  ["bluegill", [4, 8, 16]],
+  ["trout", [2, 4, 8]],
+  ["catfish", [1, 2, 3]],
+  ["fish_fry", [1, 2, 4]],
+  ["fish_chowder", [1, 2, 4]],
+  ["catfish_stew", [1, 2, 3]],
+  ["stew", [2, 4, 8]],
+  ["pot_pie", [1, 2, 4]],
+  ["meat_pie", [1, 2, 4]],
+  ["venison_stew", [1, 2, 3]],
+  ["wool_blanket", [1, 2, 3]],
+];
+
 /**
  * The rungs a contract is drawn from.
  *
- * Every rung pays 1.25x what its goods' raw inputs sell for
- * (`recipeRawGoldValue`), pinned by a test in ./recipes.test.ts. That beats
- * selling the made good itself (at most 1.15x raw, ./machine-items.ts), so an
- * order is still worth filling, but only by a little: the farm's money is raw
- * goods sold in bulk in town, not orders (2026-10-02 economy rebase).
+ * Every rung pays `CONTRACT_PREMIUM` (1.25x) over its goods' unit value, pinned by a test in
+ * ./recipes.test.ts. That beats selling a made good (at most 1.15x raw, ./machine-items.ts) and
+ * selling a raw good, so an order is worth filling, but only by a little: the farm's money is
+ * still goods sold in bulk in town (2026-10-02 economy rebase).
  *
- * No Cheese or Cloth orders. A rung for a good the Dairy or Loom makes would
- * pay hundreds per unit and turn the board back into the main income.
- *
- * The premium is uniform on purpose. A ladder where one good paid better per
- * unit of raw material would turn the single open contract into an arbitrage
- * puzzle -- reroll until the rich one comes up -- and there is no reroll, so
- * it would just be a bad draw the player is stuck with.
+ * The premium is uniform on purpose. A ladder where one good paid better per unit would turn
+ * the single open contract into an arbitrage puzzle, and there is no reroll, so it would just
+ * be a bad draw the player is stuck with.
  */
-export const CONTRACT_RUNGS: readonly ContractDef[] = [
-  { item: "flour", quantity: 2, goldReward: 52, influenceReward: 10 },
-  { item: "flour", quantity: 4, goldReward: 105, influenceReward: 25 },
-  { item: "flour", quantity: 8, goldReward: 210, influenceReward: 60 },
-];
+export const CONTRACT_RUNGS: readonly ContractDef[] = SUPPLY_LADDERS.flatMap(([item, sizes]) =>
+  sizes.map((quantity, index) => ({
+    item,
+    quantity,
+    goldReward: Math.floor(CONTRACT_PREMIUM * contractUnitValue(item) * quantity),
+    influenceReward: RUNG_INFLUENCE[index],
+  })),
+);
+
+/** The three sizes of order for `item`, smallest first. */
+export function rungsForItem(item: MachineItemId): readonly ContractDef[] {
+  return CONTRACT_RUNGS.filter((rung) => rung.item === item);
+}
 
 export interface StackAcresContractRow {
   id: string;
-  item: MachineProcessedItem;
+  item: MachineItemId;
   quantity: number;
   goldReward: number;
   influenceReward: number;
@@ -105,47 +146,53 @@ export function contractPassSpent(lastPassDay: string | null, today: string): bo
 }
 
 /**
- * The goods this farm can really turn out right now: a machine for the recipe AND
- * every input within reach. A machine alone is not enough. A Dairy on a farm with no
- * cattle would be handed a Cheese order it can never fill, and with one open contract
- * and one pass a day that is a stuck board (see the header).
+ * The goods this farm can really supply right now. A made good counts when there is a machine
+ * for its recipe AND every input within reach; a raw good counts when it is within reach. A
+ * machine alone is not enough: a Dairy on a farm with no cattle would be handed a Cheese order
+ * it can never fill, and with one open contract and one pass a day that is a stuck board.
  *
- * An input is within reach when the farm already holds some, when it is the produce of
- * a crop whose seed Ray sells this farm (see ./seed-unlocks.ts), when a kind of
- * livestock the farm owns yields it, or when another recipe the farm can run makes it.
- * That last one is why this runs to a fixed point: Cake needs Flour, and Flour needs a Mill.
+ * An input is within reach when the farm already holds some, when it is the produce of a crop
+ * whose seed Ray sells this farm (see ./seed-unlocks.ts), when a kind of livestock the farm owns
+ * yields it, when it is a pond fish (the rod is free and the pond is on every Homestead), or when
+ * another recipe the farm can run makes it. That last one is why this runs to a fixed point:
+ * Cake needs Flour, and Flour needs a Mill.
  */
 export function contractableItems(farm: {
   machineKinds: readonly MachineKind[];
   ownedStocks: readonly StackAcresStock[];
   inventory: StackAcresInventory;
-}): MachineProcessedItem[] {
-  const reachable = new Set<string>();
+}): MachineItemId[] {
+  // What the farm can produce again and again. Only these are ever posted: an order for a good the farm merely
+  // holds a few of (a leftover blanket, say) could never be refilled once those are gone.
+  const producible = new Set<MachineItemId>(FISH_SPECIES);
   const built = new Set(farm.machineKinds);
   for (const stock of STACKACRES_STOCK) {
     const item = yieldItemOf(stock);
-    if (item && !isLivestock(stock) && isSeedUnlocked(stock, built)) reachable.add(item);
+    if (item && !isLivestock(stock) && isSeedUnlocked(stock, built)) producible.add(item);
   }
   for (const stock of farm.ownedStocks) {
     const item = isLivestock(stock) ? yieldItemOf(stock) : null;
-    if (item) reachable.add(item);
+    if (item) producible.add(item);
   }
-  for (const [item, quantity] of Object.entries(farm.inventory)) if ((quantity ?? 0) > 0) reachable.add(item);
+  // Held goods still count as recipe inputs: a farm with milk on the shelf can make Cheese today.
+  const reachable = new Set<MachineItemId>(producible);
+  for (const [item, quantity] of Object.entries(farm.inventory)) {
+    if ((quantity ?? 0) > 0 && isMachineItem(item)) reachable.add(item);
+  }
 
   const recipes = [...new Set(farm.machineKinds)].flatMap((kind) => recipesForMachine(kind));
-  const made = new Set<MachineProcessedItem>();
   for (let grew = true; grew; ) {
     grew = false;
     for (const id of recipes) {
       const recipe = RECIPE_CATALOGUE[id];
-      if (made.has(recipe.output.item)) continue;
+      if (producible.has(recipe.output.item)) continue;
       if (!recipe.inputs.every((input) => reachable.has(input.item))) continue;
-      made.add(recipe.output.item);
+      producible.add(recipe.output.item);
       reachable.add(recipe.output.item);
       grew = true;
     }
   }
-  return [...made];
+  return [...producible];
 }
 
 /** A source of numbers in [0, 1). Injected so a test can make it boring --
@@ -164,7 +211,7 @@ export type Random = () => number;
  * ./catalogue.ts's muck chance follows.
  */
 export function drawContract(
-  producible: readonly MachineProcessedItem[],
+  producible: readonly MachineItemId[],
   random: Random = Math.random,
 ): ContractDef | null {
   const eligible = CONTRACT_RUNGS.filter((rung) => producible.includes(rung.item));

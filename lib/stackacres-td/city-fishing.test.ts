@@ -31,7 +31,7 @@ async function loadCity() {
   return { area, inWater };
 }
 
-describe("the City's fishing banks", () => {
+describe("the City's fishing pier", () => {
   it("stand on open ground", async () => {
     const { area } = await loadCity();
     const map = areaMapOf({ ...area, indoor: false } as unknown as Parameters<typeof areaMapOf>[0]);

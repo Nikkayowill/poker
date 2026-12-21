@@ -29,7 +29,7 @@ export type GuessField = keyof FarmFields;
 /** One field (`water`), or one thing inside one (`soilTiles:3,4`). */
 export type ClaimKey = string;
 
-type EntityField = "units" | "soilTiles" | "forageNodes" | "landObstacles" | "fences";
+type EntityField = "units" | "soilTiles" | "forageNodes" | "landObstacles" | "woodNodes" | "stoneNodes" | "fences";
 type CountField = "seedStock" | "inventory" | "capacity";
 
 const ENTITY_ID: { [F in EntityField]: (entity: FarmFields[F][number]) => string } = {
@@ -37,6 +37,8 @@ const ENTITY_ID: { [F in EntityField]: (entity: FarmFields[F][number]) => string
   soilTiles: (tile) => `${tile.tx},${tile.ty}`,
   forageNodes: (node) => node.nodeId,
   landObstacles: (obstacle) => obstacle.id,
+  woodNodes: (node) => node.nodeId,
+  stoneNodes: (node) => node.nodeId,
   fences: (piece) => `${piece.tx},${piece.ty}`,
 };
 

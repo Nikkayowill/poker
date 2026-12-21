@@ -112,13 +112,10 @@ test("the lobby does not fetch the farm until the tile is clicked", async ({ bro
     await page.waitForURL("**/games/stackacres");
     // The farm opens on its own Play screen and only draws once that is pressed.
     await page.getByRole("button", { name: "Play", exact: true }).click({ timeout: 15_000 });
+    await page.getByRole("button", { name: "Open farm save 1" }).click({ timeout: 15_000 });
     await page.waitForFunction(() => "__stackacres" in window, null, { timeout: 60_000 });
 
-    // Art from either tree counts: the farm draws from /stackacres-td/ now,
-    // and /stackacres/sprites/ still holds the shop and HUD icons.
-    const art = requested.filter(
-      (entry) => entry.includes("/stackacres/sprites/") || entry.includes("/stackacres-td/"),
-    );
+    const art = requested.filter((entry) => entry.includes("/stackacres-td/"));
     expect(art.length, `nothing was pulled down:\n  ${requested.join("\n  ")}`).toBeGreaterThan(0);
   } finally {
     await playerContext.close();

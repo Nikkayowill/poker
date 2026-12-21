@@ -1,4 +1,6 @@
 import "server-only";
+
+import { HOMESTEAD_CAT_FLAG } from "@/lib/stackacres/pets";
 import { randomUUID } from "crypto";
 import { AXE_LEVELS, STARTING_AXE_LEVEL, isAxeLevel, type AxeLevel } from "@/lib/stackacres/axe";
 import type { StackAcresUnitRow } from "@/lib/stackacres/units";
@@ -52,6 +54,7 @@ import { freshStory, type StoredStory } from "@/lib/stackacres/story/state";
 import { WATER_CAPACITY } from "@/lib/stackacres/water-can";
 import type { FoodItem, StackAcresEnergyAnchor } from "@/lib/stackacres/energy";
 import { adminClient } from "./supabase-admin";
+import { bumpStackAcresRevision } from "./stackacres-revision-store";
 
 /**
  * Persistence for StackAcres: one row per owned unit (an animal or a crop,
@@ -1904,6 +1907,28 @@ export function stackAcresSecretLedgerQtyFromBatchRows(
   return row ? Number(row.quantity) : 0;
 }
 
+/** Grants the cat once, including when a previously paid request is retried. */
+export async function recordStackAcresCat(profileId: string): Promise<void> {
+  const supabase = adminClient();
+  if (!supabase) {
+    memoryStackAcresSecretLedger.set(`${profileId}:${HOMESTEAD_CAT_FLAG}`, 1);
+    return;
+  }
+  const { error } = await supabase.from("homestead_secret_ledger").upsert(
+    { profile_id: profileId, item_id: HOMESTEAD_CAT_FLAG, quantity: 1 },
+    { onConflict: "profile_id,item_id", ignoreDuplicates: true },
+  );
+  if (error) throw new Error(`Could not save the cat: ${error.message}`);
+}
+
+/** Fetches both farm flags from the in-memory ledger. Live snapshots already carry the ledger rows. */
+export function readStackAcresMemorySecretFlags(profileId: string, boostKey: string): readonly [number, number] {
+  return [
+    memoryStackAcresSecretLedger.get(`${profileId}:${boostKey}`) ?? 0,
+    memoryStackAcresSecretLedger.get(`${profileId}:${HOMESTEAD_CAT_FLAG}`) ?? 0,
+  ];
+}
+
 export async function readStackAcresSecretLedgerQty(profileId: string, itemId: string): Promise<number> {
   const supabase = adminClient();
   if (!supabase) return memoryStackAcresSecretLedger.get(`${profileId}:${itemId}`) ?? 0;
@@ -2735,7 +2760,7 @@ export async function collectStackAcresVatManifest(
 export interface StoredContract {
   id: string;
   profileId: string;
-  item: MachineProcessedItem;
+  item: MachineItemId;
   quantity: number;
   goldReward: number;
   influenceReward: number;
@@ -2765,7 +2790,7 @@ export function contractFromRow(row: ContractDbRow): StoredContract {
   return {
     id: String(row.id),
     profileId: String(row.profile_id),
-    item: (isMachineProcessedItem(row.item) ? row.item : "flour") as MachineProcessedItem,
+    item: isMachineItem(row.item) ? row.item : "flour",
     quantity: Number(row.quantity),
     goldReward: Number(row.gold_reward),
     influenceReward: Number(row.influence_reward),
@@ -2804,6 +2829,34 @@ export async function readStackAcresOpenContract(profileId: string): Promise<Sto
   return stackAcresOpenContractFromBatchRow(data as ContractDbRow | null);
 }
 
+/** Every order this player has filled, item and quantity only: what the community totals are added up from
+ *  (lib/stackacres/institutions.ts). Fulfilled rows are never deleted. */
+export async function listStackAcresFilledSupply(profileId: string): Promise<{ item: MachineItemId; quantity: number }[]> {
+  const supabase = adminClient();
+  if (!supabase) {
+    return [...memoryContracts.values()]
+      .filter((contract) => contract.profileId === profileId && contract.status === "fulfilled")
+      .map((contract) => ({ item: contract.item, quantity: contract.quantity }));
+  }
+  // Paged, since the API caps a single read at 1,000 rows and a long-time player can fill more orders than that.
+  const PAGE = 1000;
+  const rows: { item: string; quantity: number | string }[] = [];
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await supabase
+      .from("homestead_contracts")
+      .select("item, quantity")
+      .eq("profile_id", profileId)
+      .eq("status", "fulfilled")
+      .order("id")
+      .range(from, from + PAGE - 1);
+    if (error) throw new Error(`Could not read filled supply orders: ${error.message}`);
+    const page = (data ?? []) as { item: string; quantity: number | string }[];
+    rows.push(...page);
+    if (page.length < PAGE) break;
+  }
+  return rows.flatMap((row) => (isMachineItem(row.item) ? [{ item: row.item, quantity: Number(row.quantity) }] : []));
+}
+
 /**
  * Posts a new open contract. Returns null when this player already has one
  * open -- the database's own partial unique index on `(profile_id) where
@@ -2812,7 +2865,7 @@ export async function readStackAcresOpenContract(profileId: string): Promise<Sto
  */
 export async function createStackAcresContract(
   profileId: string,
-  def: { item: MachineProcessedItem; quantity: number; goldReward: number; influenceReward: number },
+  def: { item: MachineItemId; quantity: number; goldReward: number; influenceReward: number },
 ): Promise<StoredContract | null> {
   const supabase = adminClient();
   const now = new Date().toISOString();
@@ -3011,8 +3064,7 @@ export interface StoredFriendshipRow {
 const FRESH_FRIENDSHIP: StoredFriendshipRow = { points: 0, lastGiftedDay: null, lastGreetedDay: null, claimedRungs: [] };
 
 /** The stored friendship record for a profile/NPC pair, or a fresh one if
- *  no gift has ever landed. Read-only -- `giveStackAcresGift` and
- *  `greetStackAcresNpc` are the only writers. */
+ *  no gift has ever landed. Read-only -- `giveStackAcresGift` is the only writer. */
 /** The single reader below filters `npc` server-side and reads one row; the
  *  batch RPC instead hands back every friendship row this profile has, so
  *  this does that same lookup client-side, then the identical "missing
@@ -3143,67 +3195,6 @@ export async function giveStackAcresGift(
   return {
     points: Number(row.points),
     outcome: row.outcome as GiftAttemptResult["outcome"],
-    grantedRung: row.granted_rung === null ? null : Number(row.granted_rung),
-  };
-}
-
-/** What one call to `greet_homestead_npc` reports -- same shape as
- *  `GiftAttemptResult` but there is no item to fail on, so "greeted" or
- *  "already-greeted-today" are the only two outcomes. */
-export interface GreetAttemptResult {
-  points: number;
-  outcome: "greeted" | "already-greeted-today";
-  grantedRung: number | null;
-}
-
-/**
- * Advances the caller's friendship with `npc` by a plain greet, for one UTC
- * day, atomically. Its own day gate (`last_greeted_day`), separate from
- * `giveStackAcresGift`'s -- see lib/stackacres/friendship.ts's own header for
- * why greeting and gifting can never share one gate. No inventory touches
- * either branch, unlike a gift.
- */
-export async function greetStackAcresNpc(
-  profileId: string,
-  npc: NpcId,
-  points: number,
-  today: string,
-  rungThresholds: readonly number[],
-): Promise<GreetAttemptResult> {
-  const supabase = adminClient();
-  if (!supabase) {
-    const key = `${profileId}:${npc}`;
-    const stored = memoryFriendship.get(key) ?? FRESH_FRIENDSHIP;
-    if (stored.lastGreetedDay === today) {
-      return { points: stored.points, outcome: "already-greeted-today", grantedRung: null };
-    }
-    const newPoints = stored.points + points;
-    let grantedRung: number | null = null;
-    for (let i = 0; i < rungThresholds.length; i++) {
-      if (newPoints >= rungThresholds[i] && !stored.claimedRungs.includes(i)) {
-        grantedRung = i;
-        break;
-      }
-    }
-    const claimedRungs = grantedRung === null ? stored.claimedRungs : [...stored.claimedRungs, grantedRung];
-    memoryFriendship.set(key, { ...stored, points: newPoints, lastGreetedDay: today, claimedRungs });
-    return { points: newPoints, outcome: "greeted", grantedRung };
-  }
-
-  const { data, error } = await supabase
-    .rpc("greet_homestead_npc", {
-      p_profile_id: profileId,
-      p_npc: npc,
-      p_points: points,
-      p_today: today,
-      p_rung_thresholds: rungThresholds,
-    })
-    .maybeSingle();
-  if (error) throw new Error(`Could not say hi to them: ${error.message}`);
-  const row = data as { points: number | string; outcome: string; granted_rung: number | string | null };
-  return {
-    points: Number(row.points),
-    outcome: row.outcome as GreetAttemptResult["outcome"],
     grantedRung: row.granted_rung === null ? null : Number(row.granted_rung),
   };
 }
@@ -3559,6 +3550,72 @@ export async function writeStackAcresWoodNodeSwing(
     .maybeSingle();
   if (error) throw new Error(`Could not chop that tree: ${error.message}`);
   return data ? woodNodeFromRow(data as WoodNodeDbRow) : null;
+}
+
+/**
+ * One swing's whole result in a single transaction: the tree's new state, the Wood on the shelf and
+ * the revision bump commit together or not at all. The node's version is still the guard, so two
+ * rapid taps cannot both land the felling swing; the loser gets null and nothing changes.
+ * Returns the stored node and the revision the commit produced.
+ */
+export async function commitStackAcresWoodSwing(
+  current: StoredWoodNode,
+  next: WoodNodeState,
+  wood: number,
+): Promise<{ node: StoredWoodNode; revision: number } | null> {
+  const supabase = adminClient();
+  if (!supabase) {
+    const node = await writeStackAcresWoodNodeSwing(current, next);
+    if (!node) return null;
+    if (wood > 0) await adjustStackAcresInventory(current.profileId, "wood", wood);
+    return { node, revision: await bumpStackAcresRevision(current.profileId) };
+  }
+
+  const { data, error } = await supabase
+    .rpc("chop_stackacres_wood_node", {
+      p_profile_id: current.profileId,
+      p_node_id: current.nodeId,
+      p_expected_version: current.version,
+      p_next_hits: next.hitsRemaining,
+      p_next_felled_at: next.felledAt,
+      p_wood: wood,
+    })
+    .single();
+  if (error) throw new Error(`Could not chop that tree: ${error.message}`);
+  const row = data as { landed: boolean; hits_remaining: number; felled_at: string | null; version: number | string; revision: number | string | null };
+  if (!row.landed || row.revision === null) return null;
+  return {
+    node: { ...current, hitsRemaining: row.hits_remaining, felledAt: row.felled_at, version: Number(row.version) },
+    revision: Number(row.revision),
+  };
+}
+
+/**
+ * Pays a harvest's whole tally and bumps the revision in one transaction (`credit_homestead_harvest`).
+ * Either every item lands or none does, so a failed call can simply be tried again without paying
+ * anything twice. Returns the revision the commit produced.
+ */
+export async function creditStackAcresHarvest(
+  profileId: string,
+  credits: readonly { item: MachineItemId; quantity: number }[],
+): Promise<number> {
+  const supabase = adminClient();
+  if (!supabase) {
+    // The database refuses a bad line and pays nothing; memory mode checks every line before the first write.
+    for (const { item, quantity } of credits) {
+      if (!isMachineItem(item) || !Number.isInteger(quantity) || quantity <= 0 || quantity > 10_000) {
+        throw new Error("Could not pay that harvest: invalid harvest credit");
+      }
+    }
+    for (const { item, quantity } of credits) await adjustStackAcresInventory(profileId, item, quantity);
+    return bumpStackAcresRevision(profileId);
+  }
+  const { data, error } = await supabase.rpc("credit_homestead_harvest", {
+    p_profile_id: profileId,
+    p_credits: credits.map(({ item, quantity }) => ({ item, quantity })),
+  });
+  if (error) throw new Error(`Could not pay that harvest: ${error.message}`);
+  return Number(data);
 }
 
 /** Every node's current state for one profile, keyed by node id -- for the

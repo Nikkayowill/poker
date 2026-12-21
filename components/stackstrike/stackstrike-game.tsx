@@ -502,6 +502,9 @@ function TitleScreen({ touch, progress, onPlay, onTogether, inviteCode }: { touc
         }}
       >
         <div>
+          <Link href="/" style={{ position: "absolute", top: "max(12px, env(safe-area-inset-top))", left: "max(16px, env(safe-area-inset-left))", zIndex: 2, color: "#fff", fontSize: 13, fontWeight: 800, textDecoration: "none", padding: "8px 12px", borderRadius: 999, background: "rgba(8,6,20,.72)", border: "1px solid rgba(255,255,255,.28)" }}>
+            ← StackChips home
+          </Link>
           <StackDeadLogo
             variant="title"
             className="ss-logo"

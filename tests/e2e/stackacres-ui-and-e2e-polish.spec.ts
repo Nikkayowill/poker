@@ -8,6 +8,7 @@ type SceneHandle = {
       placeFarmer: (area: string, at: { x: number; y: number }) => Promise<void>;
       areaName: string;
       travelling: boolean;
+      isWalking: () => boolean;
     };
   };
 };
@@ -26,6 +27,7 @@ async function openFarm(context: BrowserContext, page: Page) {
   await page.addInitScript(() => localStorage.setItem("sa-ray-welcomed", "1"));
   await page.goto("/games/stackacres");
   await page.getByRole("button", { name: "Play", exact: true }).click();
+  await page.getByRole("button", { name: "Open farm save 1" }).click();
   await page.waitForFunction(() => "__stackacres" in window, null, { timeout: 60_000 });
 }
 
@@ -75,10 +77,15 @@ test("walks through the City's inn door into the real Lantern Lounge room", asyn
     return scene.travelling ? "" : scene.areaName;
   })).toBe("lounge");
   await expect(page.locator(".sa-place-tag")).toHaveText("The Lantern Lounge");
+  await page.waitForTimeout(700);
+  await page.screenshot({ path: test.info().outputPath("inside-lounge.png") });
   await tapMap(page, 208, 160);
   await expect(page.getByRole("heading", { name: "Choose your table" })).toBeVisible();
   await page.getByRole("button", { name: "Back to the lounge" }).click();
-  await tapMap(page, 256, 312);
+  // Out through the doorway, back in front of the inn.
+  await tapMap(page, 208, 230);
+  await expect.poll(() => page.evaluate(() => (window as unknown as SceneHandle).__stackacres.scene.isWalking())).toBe(false);
+  await tapMap(page, 208, 248);
   await expect.poll(() => page.evaluate(() => {
     const scene = (window as unknown as SceneHandle).__stackacres.scene;
     return scene.travelling ? "" : scene.areaName;
@@ -91,6 +98,7 @@ test("returns to the inside of the Lounge from ?lounge=1 and offers the card tab
   await page.addInitScript(() => localStorage.setItem("sa-ray-welcomed", "1"));
   await page.goto("/games/stackacres?lounge=1");
   await page.getByRole("button", { name: "Play", exact: true }).click();
+  await page.getByRole("button", { name: "Open farm save 1" }).click();
   await expect(page.locator(".sa-place-tag")).toHaveText("The Lantern Lounge", { timeout: 60_000 });
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await tapMap(page, 208, 160);

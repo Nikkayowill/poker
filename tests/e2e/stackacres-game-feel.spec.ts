@@ -77,6 +77,7 @@ async function openFarm(browser: Browser): Promise<{ page: Page; errors: string[
 
   await page.goto("/games/stackacres");
   await page.getByRole("button", { name: "Play", exact: true }).click({ timeout: 15_000 });
+  await page.getByRole("button", { name: "Open farm save 1" }).click({ timeout: 15_000 });
   await page.waitForFunction(() => "__stackacres" in window, null, { timeout: 60_000 });
   await page.waitForTimeout(2_000);
   for (let attempt = 0; attempt < 6; attempt += 1) {
@@ -323,9 +324,9 @@ test("the house is walked into as a room that floats whole on screen, and its ki
     };
 
     // Tapping the house walks him in through its red door.
-    await page.evaluate(() => (window as unknown as Handle).__stackacres.scene.placeFarmer("homestead", { x: 481, y: 312 }));
+    await page.evaluate(() => (window as unknown as Handle).__stackacres.scene.placeFarmer("homestead", { x: 305, y: 372 }));
     await page.waitForTimeout(1500); // the camera takes a moment to settle on him
-    await tapMap(470, 262); // the house's front wall beside its door
+    await tapMap(300, 300); // the house's front wall beside its door
     await expect.poll(async () => (await scene()).area, { timeout: 15_000 }).toBe("farmhouse");
     await page.waitForTimeout(700);
     await page.screenshot({ path: test.info().outputPath("inside-house.png") });
@@ -336,10 +337,14 @@ test("the house is walked into as a room that floats whole on screen, and its ki
     expect(inside.view.w).toBeGreaterThanOrEqual(320);
     expect(inside.view.h).toBeGreaterThanOrEqual(176);
 
-    // The kitchen run along the back wall opens the house panel.
-    await tapMap(56, 60);
+    // The stove in the kitchen run along the back wall opens the house panel.
+    await tapMap(104, 38);
     await expect(page.getByRole("dialog", { name: "Your house" })).toBeVisible({ timeout: 15_000 });
     await page.getByRole("dialog", { name: "Your house" }).getByRole("button", { name: "Close" }).click();
+
+    // He can walk right up to the bed; by day it says when he can sleep.
+    await tapMap(256, 44);
+    await expect(page.getByText("Not sleepy yet.", { exact: false })).toBeVisible({ timeout: 15_000 });
 
     // Out through the doorway, back in front of the house.
     await tapMap(160, 150);

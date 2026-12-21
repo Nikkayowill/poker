@@ -124,6 +124,7 @@ function project(
       sprinklers: [...view.sprinklers],
       paths: [...view.paths],
       guardDogs: [...view.guardDogs],
+      ownsCat: view.ownsCat,
       // Placed only. A building in storage stands nowhere, so there is
       // nothing for the map to draw and nothing to tell a visitor about.
       empireBuildings: view.empire.buildings.filter(isPlaced),

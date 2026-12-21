@@ -74,18 +74,13 @@ import { stackacresStockOwnableOutright, stackacresStockPrice } from "@/lib/stac
 import {
   STACKACRES_SECTORS,
   isSectorUnlocked,
-  sectorClearCheck,
   sectorLabel,
   unlockedPlotCount,
   unlockedSectors,
   type SectorId,
 } from "@/lib/stackacres/sectors";
-import { PEN_ZONE_IDS, ZONE_IDS, type ZoneId } from "@/lib/stackacres/zones";
-import {
-  cropSpot,
-  growAreaAt,
-  stockZone,
-} from "@/lib/stackacres/world";
+import { PEN_ZONE_IDS, type ZoneId } from "@/lib/stackacres/zones";
+import { stockZone } from "@/lib/stackacres/world";
 import {
   SPRINKLER_FULL,
   SPRINKLER_NOT_HERE,
@@ -129,6 +124,7 @@ import {
   type SoilTileCoord,
 } from "@/lib/stackacres/soil";
 import { FAR_FIELD_MAP_X } from "@/lib/stackacres/far-field-ground";
+import { farFieldObstacleKeys, farFieldObstacleOnMapTile } from "@/lib/stackacres/far-field-obstacles";
 import { farFieldBedKeys, isHoeableSoilTile, isWildSoilTile, mapToSoilTile, soilToMapTile } from "@/lib/stackacres/hoeable";
 import {
   FENCE_FULL,
@@ -306,8 +302,7 @@ import {
 import {
   FRIENDSHIP_LADDER,
   FRIENDSHIP_NPCS,
-  FRIENDSHIP_RUNG_THRESHOLDS,
-  GREET_POINTS,
+  rungThresholdsFor,
   friendshipView,
   giftPoints,
   isNpcId,
@@ -344,6 +339,8 @@ import {
   abandonStackAcresUnit,
   adjustStackAcresSecretLedger,
   readStackAcresSecretLedgerQty,
+  readStackAcresMemorySecretFlags,
+  recordStackAcresCat,
   adjustStackAcresCapacity,
   adjustStackAcresFeed,
   eatStackAcresFood as eatStackAcresFoodRow,
@@ -397,6 +394,7 @@ import {
   readStackAcresInfluence,
   readStackAcresInventory,
   readStackAcresOpenContract,
+  listStackAcresFilledSupply,
   readStackAcresLastContractPassDay,
   passStackAcresContract as passStoredContract,
   adjustStackAcresInfluence,
@@ -411,7 +409,6 @@ import {
   countGreenhouseStackAcresUnits,
   readStackAcresFriendship,
   giveStackAcresGift as giveStackAcresGift_store,
-  greetStackAcresNpc as greetStackAcresNpc_store,
   readStackAcresStory,
   writeStackAcresStory,
   turnInStackAcresStory,
@@ -440,7 +437,8 @@ import {
   writeStackAcresLandObstacle,
   stackAcresLandObstacleStatesFromBatchRows,
   getOrCreateStackAcresWoodNode,
-  writeStackAcresWoodNodeSwing,
+  commitStackAcresWoodSwing,
+  creditStackAcresHarvest,
   listStackAcresWoodNodeStates,
   stackAcresWoodNodeStatesFromBatchRows,
   getOrCreateStackAcresForageNode,
@@ -472,12 +470,14 @@ import {
   releaseStackAcresIntent,
 } from "./stackacres-intent-store";
 import { bumpStackAcresRevision, readStackAcresRevision } from "./stackacres-revision-store";
+import { HOMESTEAD_CAT_FLAG, HOMESTEAD_CAT_GOLD } from "@/lib/stackacres/pets";
 import {
   confirmGoldDebitLedgered,
   creditGoldByProfile,
   creditGoldByProfileLedgered,
   debitGoldByProfile,
   ensureProfile,
+  spendConfirmedGoldByProfile,
   spendGoldByProfile,
   spendGoldByProfileLedgered,
 } from "./profile-store";
@@ -519,7 +519,11 @@ import {
   type StackAcresEnergyAnchor,
 } from "@/lib/stackacres/energy";
 import { NOT_SLEEPY, STACKACRES_DAY_MS, canSleepAt, gameDayAt, gameHourAt, growDayAt, offsetAfterSleep } from "@/lib/stackacres/clock";
-import { isRainyDay } from "@/lib/stackacres/weather";
+import { communitySupplyFrom, INSTITUTION_LABELS, isInstitutionId, type CommunitySupply, type InstitutionId } from "@/lib/stackacres/institutions";
+import { GYM_STATIONS, TOO_TIRED_TO_WORK_OUT, drainedEnergy, isGymStationId, workOutBlock, workOutBlockMessage, type GymStationId } from "@/lib/stackacres/fitness";
+import { nextStage, repairBlock, repairBlockMessage, type RevivalStages } from "@/lib/stackacres/revival";
+import { advanceStackAcresRevival, readStackAcresRevival } from "./stackacres-revival-store";
+import { isRainyDay, rainyDaysAround } from "@/lib/stackacres/weather";
 import {
   cropDaysOf,
   effectiveGrowDays,
@@ -553,15 +557,12 @@ import { SEED_SELLER_NAME, SEED_SELLER_WHERE } from "@/lib/stackacres/seed-selle
 import { TOWN_BUYERS, buyerTakes, isTownBuyer, townBuyerFor } from "@/lib/stackacres/town-buyers";
 import { STARTER_CARROT_COUNT, STARTER_SEED_COUNT, STARTER_SEED_CROP, STARTER_SEEDS_LEDGER_KEY } from "@/lib/stackacres/starter-seeds";
 import {
-  QUARRY_CATALOGUE,
   bestWeapon,
   harvestYield,
   huntingXp,
   isBigGame,
   rollSighting,
-  sightingLabel,
   whyNotTakeable,
-  type QuarrySpecies,
 } from "@/lib/stackacres/hunting";
 import { resolveAim, isCleanShot } from "@/lib/stackacres/hunt-aim";
 import {
@@ -575,7 +576,8 @@ import {
 } from "@/lib/stackacres/hunting-tags";
 import type { HuntStarted, HuntView, ShotOutcome } from "@/lib/stackacres/hunt-types";
 import { readStackAcresHunt, writeStackAcresHunt, type StoredHunt } from "./stackacres-hunt-store";
-import { WOOD_NODE_IDS, isWoodNodeId, type WoodNodeId } from "@/lib/stackacres/tree-nodes";
+import { landTreeThickness } from "@/lib/stackacres/land-tree-thickness";
+import { WOOD_NODE_IDS, isWoodNodeId, treeThickness, type WoodNodeId } from "@/lib/stackacres/tree-nodes";
 import {
   CLEARING_GROUNDS,
   LAND_OBSTACLES,
@@ -627,7 +629,7 @@ import {
   type StoneNodeId,
   type StoneNodeSnapshot,
 } from "@/lib/stackacres/stone-nodes";
-import { mineStoneNode, readAllStoneNodes } from "./stone-node-store";
+import { mineStoneNodeForProfile, readAllStoneNodes } from "./stone-node-store";
 import { inventoryQuantity, type StackAcresInventory } from "@/lib/stackacres/inventory";
 import {
   WHEAT_DURATION_MS,
@@ -816,6 +818,8 @@ export interface StackAcresView {
   energy: StackAcresEnergyAnchor;
   /** Whether the current growing day has rain. */
   rainy: boolean;
+  /** The rainy growing days among yesterday, today and tomorrow (lib/stackacres/weather.ts). */
+  rainyDays: number[];
   /** Purchased extra capacity slots, by stock kind. */
   capacity: Partial<Record<StackAcresStock, number>>;
   /**
@@ -845,6 +849,11 @@ export interface StackAcresView {
   inventory: StackAcresInventory;
   /** The town's one open request, or null when there is not one. */
   contract: StackAcresContractRow | null;
+  /** Units delivered to the shelter and the grocery, added up from every filled supply order
+   *  (lib/stackacres/institutions.ts). */
+  community: CommunitySupply;
+  /** How far each institution has been repaired (lib/stackacres/revival.ts). */
+  revival: RevivalStages;
   /** Town Influence earned to date, total. */
   influence: number;
   /** Hidden secrets: how many of each secret item this player currently
@@ -936,6 +945,7 @@ export interface StackAcresView {
   acres: StackAcresAcresView;
   /** The guard dogs standing on this farm (lib/stackacres/guard-dog.ts), by Homestead map square. */
   guardDogs: GuardDog[];
+  ownsCat: boolean;
   /** The better hoes this farm owns (lib/stackacres/hoes.ts). */
   equipment: StackAcresEquipment[];
   /** The hired hand (lib/stackacres/hired-hand.ts), or null when nobody works here. */
@@ -1207,6 +1217,13 @@ function bumpRevisionOnce(scope: RevisionScope): Promise<number | null> {
   return scope.revision;
 }
 
+/** An atomic commit already bumped the revision inside its own transaction. Hand that number to the
+ *  scope so `view()` and `runStackAcresAction` use it instead of bumping a second time. */
+function adoptCommittedRevision(revision: number | null): void {
+  const scope = revisionScope.getStore();
+  if (scope && revision !== null) scope.revision = Promise.resolve(revision);
+}
+
 /**
  * `revision` is deliberately NOT one more entry in this function's own
  * per-profile fan-out below (see lib/server/stackacres-read-budget.test.ts's
@@ -1251,7 +1268,7 @@ async function view(profile: PlayerProfile, now: Date, placeholderRevision = 0):
   // called a second time here, or every live-Supabase view() pays for a
   // real, wasted extra round trip whose result nothing reads.
   // Equipment, sprinklers and skills are read on their own too: their tables are newer than the batch RPC.
-  const [batch, stoneNodeRows, fallback, equipment, storedHand, sprinklers, skills, paths, storedHunt, storedLounge] = await Promise.all([
+  const [batch, stoneNodeRows, fallback, equipment, storedHand, sprinklers, skills, paths, storedHunt, storedLounge, filledSupply, revival] = await Promise.all([
     supabase ? readStackAcresBatch(profile.id, day) : Promise.resolve(null),
     readAllStoneNodes(now),
     supabase
@@ -1270,7 +1287,7 @@ async function view(profile: PlayerProfile, now: Date, placeholderRevision = 0):
           readStackAcresInventory(profile.id),
           readStackAcresOpenContract(profile.id),
           readStackAcresInfluence(profile.id),
-          readStackAcresSecretLedgerQty(profile.id, STACKACRES_DICE_BOOST_ARMED_KEY),
+          readStackAcresMemorySecretFlags(profile.id, STACKACRES_DICE_BOOST_ARMED_KEY),
           // One nested Promise.all rather than spreading SECRET_ITEM_IDS.map(...)
           // into this array literal: a spread of a variable-length array would
           // widen every sibling element's inferred type too, since Promise.all's
@@ -1309,6 +1326,8 @@ async function view(profile: PlayerProfile, now: Date, placeholderRevision = 0):
     listStackAcresPaths(profile.id),
     readStackAcresHunt(profile.id),
     readLounge(profile.id),
+    listStackAcresFilledSupply(profile.id),
+    readStackAcresRevival(profile.id),
   ]);
 
   let rows: StoredStackAcresUnit[];
@@ -1325,6 +1344,7 @@ async function view(profile: PlayerProfile, now: Date, placeholderRevision = 0):
   let contract: StoredContract | null;
   let influence: number;
   let boostArmedQty: number;
+  let catQty: number;
   let heldQtys: number[];
   let greenhouse: GreenhouseSite | null;
   let cropFieldsUnlocked: boolean;
@@ -1362,6 +1382,7 @@ async function view(profile: PlayerProfile, now: Date, placeholderRevision = 0):
     influence = stackAcresInfluenceFromBatchRow(batch.influence as { influence: number | string } | null);
     const secretLedgerRows = batch.secret_ledger as { item_id: string; quantity: number | string }[];
     boostArmedQty = stackAcresSecretLedgerQtyFromBatchRows(secretLedgerRows, STACKACRES_DICE_BOOST_ARMED_KEY);
+    catQty = stackAcresSecretLedgerQtyFromBatchRows(secretLedgerRows, HOMESTEAD_CAT_FLAG);
     heldQtys = SECRET_ITEM_IDS.map((itemId) => stackAcresSecretLedgerQtyFromBatchRows(secretLedgerRows, itemId));
     greenhouse = stackAcresGreenhouseFromBatchRow(batch.greenhouse);
     cropFieldsUnlocked = stackAcresCropFieldsUnlockedFromBatchRow(batch.crop_fields);
@@ -1403,6 +1424,7 @@ async function view(profile: PlayerProfile, now: Date, placeholderRevision = 0):
       : null;
     ownedAcres = stackAcresAcresFromBatchRows((batch.acres ?? []) as { acre_id: string; source: string }[]);
   } else {
+    if (!fallback) throw new Error("Could not read the farm.");
     [
       rows,
       feed,
@@ -1417,7 +1439,7 @@ async function view(profile: PlayerProfile, now: Date, placeholderRevision = 0):
       inventory,
       contract,
       influence,
-      boostArmedQty,
+      [boostArmedQty, catQty],
       heldQtys,
       greenhouse,
       cropFieldsUnlocked,
@@ -1438,24 +1460,7 @@ async function view(profile: PlayerProfile, now: Date, placeholderRevision = 0):
       empireBuildings,
       groceryState,
       ownedAcres,
-    ] = fallback as [
-      StoredStackAcresUnit[], number, number, Partial<Record<StackAcresStock, number>>, SectorId[], number,
-      string[], StackAcresToolTier, StoredWheatPlot[], StoredMachine[], StackAcresInventory, StoredContract | null,
-      number, number, number[], GreenhouseSite | null, boolean,
-      StoredSoilTile[], SeedStock, StoredFriendshipRow[],
-      StoredVatManifest[], StackAcresCutter[], StoredStoryRow,
-      StoredStackAcresEnergy | null,
-      number,
-      Record<WoodNodeId, WoodNodeState>,
-      Partial<Record<ForageNodeId, ForageNodeState>>,
-      Record<string, LandObstacleState>,
-      FencePiece[],
-      GuardDog[],
-      AxeLevel,
-      EmpireBuilding[],
-      GroceryState | null,
-      OwnedAcre[],
-    ];
+    ] = fallback;
     // Memory mode read the can before the shed was known, and a farm with no row yet starts full whatever it holds.
     water = await readStackAcresWater(profile.id, waterCapacity(equipment));
   }
@@ -1504,7 +1509,7 @@ async function view(profile: PlayerProfile, now: Date, placeholderRevision = 0):
     now,
     batch ? farmBoardsFromBatch(batch.farm_board_daily, batch.farm_board_weekly) : undefined,
   );
-  const supplyBus = await supplyBusView(profile.id, busFarmOf(units.map((unit) => unit.stock), machineRows.map((row) => row.kind), skills.hunting > 0), inventory, clockOffset, now).catch((error) => {
+  const supplyBus = await supplyBusView(profile.id, busFarmOf(units.map((unit) => unit.stock), machineRows.map((row) => row.kind), skills.hunting > 0), inventory, clockOffset, now, groceryState !== null).catch((error) => {
     console.error("stackacres.supply_bus_view_failed", { profileId: profile.id, error });
     return null;
   });
@@ -1515,6 +1520,7 @@ async function view(profile: PlayerProfile, now: Date, placeholderRevision = 0):
     water,
     energy: settledEnergy,
     rainy: isRainyDay(profile.id, growDayAt(now.getTime(), clockOffset)),
+    rainyDays: rainyDaysAround(profile.id, growDayAt(now.getTime(), clockOffset)),
     capacity,
     sectors,
     // Reported, never charged, from here: a read must not move a purse. The
@@ -1530,6 +1536,8 @@ async function view(profile: PlayerProfile, now: Date, placeholderRevision = 0):
     })),
     inventory,
     contract: contract ? toContractView(contract) : null,
+    community: communitySupplyFrom(filledSupply),
+    revival,
     influence,
     secrets: { held, boostArmed: boostArmedQty >= 1 },
     secretDonations,
@@ -1571,6 +1579,7 @@ async function view(profile: PlayerProfile, now: Date, placeholderRevision = 0):
     fences,
     acres: acresView(ownedAcres),
     guardDogs,
+    ownsCat: catQty > 0,
     equipment,
     hand: storedHand ? handView(storedHand) : null,
     skills,
@@ -1771,15 +1780,6 @@ export type StackAcresActionResult = StackAcresView & {
     outcome: "gifted" | "already-gifted-today" | "insufficient-item";
     grantedKeepsake: KeepsakeId | null;
   };
-  /** Set by `greetStackAcresNpc` to what THIS greet just did -- same
-   *  reasoning `gift` above gives for staying out of the always-present
-   *  `friendship` slice. */
-  greet?: {
-    npc: NpcId;
-    points: number;
-    outcome: "greeted" | "already-greeted-today";
-    grantedKeepsake: KeepsakeId | null;
-  };
   /** Set by `collectStackAcresVat` to what THIS collection just paid --
    *  never named `vat`, which is StackAcresView's own always-present current
    *  standing and would collide with it in this intersection. */
@@ -1835,6 +1835,8 @@ export type StackAcresActionResult = StackAcresView & {
    *  other action leaves this undefined. `landed: false` means the node was
    *  already broken and had not yet regrown, so nothing was mined. */
   stoneMined?: { landed: boolean; broke: boolean; amount: number };
+  /** Set by `workOutAtGym` to what the session did: the Fitness XP it earned and the level that leaves. */
+  workedOut?: { station: GymStationId; xp: number; level: number; leveledUp: boolean };
   /** Set by `gatherStackAcresForage` to what THIS pick took -- null when the
    *  bush was bare (picked by a faster request), and undefined for every
    *  other action. */
@@ -1868,6 +1870,7 @@ const VIEW_KEYS: ReadonlySet<string> = new Set(
     water: true,
     energy: true,
     rainy: true,
+    rainyDays: true,
     capacity: true,
     sectors: true,
     upkeep: true,
@@ -1878,6 +1881,8 @@ const VIEW_KEYS: ReadonlySet<string> = new Set(
     machines: true,
     inventory: true,
     contract: true,
+    community: true,
+    revival: true,
     influence: true,
     secrets: true,
     secretDonations: true,
@@ -1900,6 +1905,7 @@ const VIEW_KEYS: ReadonlySet<string> = new Set(
     fences: true,
     acres: true,
     guardDogs: true,
+    ownsCat: true,
     equipment: true,
     hand: true,
     skills: true,
@@ -3131,7 +3137,6 @@ export async function stockStackAcres(
   const exactTile = input.exactTile === true && tile !== null;
 
   const land = await readLand(profile.id);
-  const zone = stockZone(stock);
   requireOpenStockSector(land.sectors, stock, `${def.label}s`);
   // The Farmstead itself is a HOME sector -- always open -- so
   // `requireOpenSector` above passes trivially for every crop (they are all
@@ -4322,13 +4327,14 @@ export async function catchStackAcresFish(
   now = new Date(),
 ): Promise<StackAcresActionResult> {
   const profile = await ensureProfile(token);
-  const spent = await moveStackAcresEnergy(profile.id, -FISHING_CAST_ENERGY, now);
+  const castEnergy = await fitnessDrain(profile.id, FISHING_CAST_ENERGY);
+  const spent = await moveStackAcresEnergy(profile.id, -castEnergy, now);
   if (!spent) {
     throw new StackAcresRequestError(TOO_TIRED_TO_FISH, 409, {
       round: await snapshots(profile.id, now),
     });
   }
-  const refundEnergy = () => moveStackAcresEnergy(profile.id, FISHING_CAST_ENERGY, now).catch(() => null);
+  const refundEnergy = () => moveStackAcresEnergy(profile.id, castEnergy, now).catch(() => null);
   if (bait) {
     let baitLeft: number | null;
     try {
@@ -4692,7 +4698,8 @@ export async function startStackAcresHunt(
     return { ...(await view(profile, now)), huntStarted: { ...base, blocked } };
   }
 
-  const spent = await moveStackAcresEnergy(profile.id, -HUNTING_STALK_ENERGY, now);
+  const stalkEnergy = drainedEnergy(HUNTING_STALK_ENERGY, levelForXp(skills.fitness));
+  const spent = await moveStackAcresEnergy(profile.id, -stalkEnergy, now);
   if (!spent) {
     throw new StackAcresRequestError(TOO_TIRED_TO_HUNT, 409, { round: await snapshots(profile.id, now) });
   }
@@ -4707,7 +4714,7 @@ export async function startStackAcresHunt(
   try {
     landed = await writeStackAcresHunt(profile.id, hunt.version, { ...hunt, attempt }, now);
   } finally {
-    if (!landed) await moveStackAcresEnergy(profile.id, HUNTING_STALK_ENERGY, now).catch(() => null);
+    if (!landed) await moveStackAcresEnergy(profile.id, stalkEnergy, now).catch(() => null);
   }
   if (!landed) {
     throw new StackAcresRequestError("The woods were busy. Try that again.", 409, {
@@ -4885,23 +4892,32 @@ export async function removeStackAcresFencePiece(
  */
 export async function placeStackAcresAnimal(
   token: string,
-  input: { unitId: string; tx: number; ty: number },
+  input: { unitId: string; tx: number; ty: number; area?: "homestead" | "empire" },
   now = new Date(),
 ): Promise<StackAcresView> {
   const profile = await ensureProfile(token);
-  const [units, beds, fences, dogs, greenhouse] = await Promise.all([
+  const area = input.area ?? "homestead";
+  const mapTx = area === "empire" ? FAR_FIELD_MAP_X + input.tx : input.tx;
+  const [units, beds, fences, dogs, greenhouse, obstacleStates] = await Promise.all([
     listStackAcresUnits(profile.id),
     listStackAcresSoilTiles(profile.id),
     listStackAcresFences(profile.id),
     listStackAcresGuardDogs(profile.id),
     readStackAcresGreenhouse(profile.id),
+    area === "empire" ? listStackAcresLandObstacleStates(profile.id) : Promise.resolve({} as Record<string, LandObstacleState>),
   ]);
   const unit = units.find((candidate) => candidate.id === input.unitId);
   if (!unit || !isHerdStock(unit.stock)) throw new StackAcresRequestError("That isn't one of your animals.", 404);
   await requireLivestockBuilding(profile.id, unit.stock);
+  if (area === "empire") {
+    const obstacle = farFieldObstacleOnMapTile(input.tx, input.ty);
+    if (obstacle && !obstacleStates[obstacle.id]?.clearedAt) {
+      throw new StackAcresRequestError(OVERGROWN_SQUARE, 409, { round: await snapshots(profile.id, now) });
+    }
+  }
 
   // A dog's square counts as an animal's: nothing stands on the dog.
-  const problem = herdPlacementProblem(input.tx, input.ty, {
+  const problem = herdPlacementProblem(mapTx, input.ty, {
     beds: new Set(
       beds.map((bed) => {
         const { mx, my } = soilToMapTile(bed.tx, bed.ty);
@@ -4910,18 +4926,18 @@ export async function placeStackAcresAnimal(
     ),
     fences: new Set(fences.map((piece) => herdKey(piece.tx, piece.ty))),
     animals: new Set([...herdSquares(units, unit.id), ...dogSquares(dogs)]),
-  });
+  }, area);
   if (problem) {
     throw new StackAcresRequestError(HERD_PLACEMENT_MESSAGES[problem], problem === "off_yard" ? 400 : 409, {
       round: await snapshots(profile.id, now),
     });
   }
 
-  if (greenhouseCovers(greenhouse, input.tx, input.ty)) {
+  if (area === "homestead" && greenhouseCovers(greenhouse, mapTx, input.ty)) {
     throw new StackAcresRequestError(GREENHOUSE_IN_THE_WAY, 409, { round: await snapshots(profile.id, now) });
   }
 
-  const outcome = await setStackAcresUnitPosition(profile.id, unit.id, { tx: input.tx, ty: input.ty });
+  const outcome = await setStackAcresUnitPosition(profile.id, unit.id, { tx: mapTx, ty: input.ty });
   if (outcome === "missing") throw new StackAcresRequestError("That isn't one of your animals.", 404);
   if (outcome === "taken") {
     throw new StackAcresRequestError(HERD_PLACEMENT_MESSAGES.occupied, 409, { round: await snapshots(profile.id, now) });
@@ -5038,6 +5054,22 @@ export async function buyStackAcresGuardDog(
   return view(await ensureProfile(token), now);
 }
 
+/** A one-time Gold purchase. Retries use the same debit and finish recording ownership. */
+export async function buyStackAcresCat(token: string, now = new Date()): Promise<StackAcresView> {
+  const profile = await ensureProfile(token);
+  const correlation = `stackacres-cat:${profile.id}`;
+  const bought = await spendConfirmedGoldByProfile(profile.id, HOMESTEAD_CAT_GOLD, correlation, "stackacres_buy_cat");
+  if (!bought) {
+    throw new StackAcresRequestError(`A cat costs ${HOMESTEAD_CAT_GOLD.toLocaleString()} Gold.`, 400);
+  }
+  try {
+    await recordStackAcresCat(profile.id);
+  } catch {
+    throw new StackAcresRequestError("Your cat is paid for. Try again to bring it home.", 503);
+  }
+  return view(await ensureProfile(token), now);
+}
+
 /** Moves a dog the player owns to another square. No Gold moves. */
 export async function moveStackAcresGuardDog(
   token: string,
@@ -5125,7 +5157,10 @@ async function placeEmpireBuildingChecked(
     const owned = await listEmpireBuildings(profileId);
     if (id !== null && !owned.some((b) => b.id === id)) return { status: 404, message: "That building isn't yours." };
     const beds = await occupiedBuildingKeys(profileId, area);
-    const problem = placementProblemForArea(area, kind, tx, ty, owned.filter(isPlaced), id, [], beds);
+    const standing = area === "empire"
+      ? farFieldObstacleKeys(clearedObstacleIds(await listStackAcresLandObstacleStates(profileId)))
+      : new Set<string>();
+    const problem = placementProblemForArea(area, kind, tx, ty, owned.filter(isPlaced), id, [], beds, standing);
     if (problem) return { status: 409, message: PLACEMENT_MESSAGES[problem] };
     const outcome = await placeEmpireBuildingRow(profileId, id, kind, area, tx, ty, layoutFingerprint(owned));
     if (typeof outcome === "object") return outcome;
@@ -5158,7 +5193,10 @@ export async function buyEmpireBuilding(
   // Refused up front when the spot is plainly wrong, so nothing is spent for it.
   const before = await listEmpireBuildings(profile.id);
   const beds = await occupiedBuildingKeys(profile.id, area);
-  const problem = placementProblemForArea(area, kind, tx, ty, before.filter(isPlaced), null, [], beds);
+  const standing = area === "empire"
+    ? farFieldObstacleKeys(clearedObstacleIds(await listStackAcresLandObstacleStates(profile.id)))
+    : new Set<string>();
+  const problem = placementProblemForArea(area, kind, tx, ty, before.filter(isPlaced), null, [], beds, standing);
   if (problem) throw new StackAcresRequestError(PLACEMENT_MESSAGES[problem], 409, { round: await snapshots(profile.id, now) });
 
   const { refund: refundMaterials } = await spendStackAcresMaterials(
@@ -5707,20 +5745,21 @@ export async function workStackAcresLand(
   const profile = await ensureProfile(token);
   await assertLandReachable(profile.id, obstacle.ground, now);
 
-  const spent = await moveStackAcresEnergy(profile.id, -LAND_SWING_ENERGY, now);
+  const landEnergy = await fitnessDrain(profile.id, LAND_SWING_ENERGY);
+  const spent = await moveStackAcresEnergy(profile.id, -landEnergy, now);
   if (!spent) throw new StackAcresRequestError(TOO_TIRED_TO_CLEAR, 400, { round: await snapshots(profile.id, now) });
 
   const [current, axe] = await Promise.all([
     getOrCreateStackAcresLandObstacle(profile.id, obstacle.id),
     readStackAcresAxeLevel(profile.id),
   ]);
-  const swing = swingAtLandObstacle(obstacle.kind, current, now, landSwingDamage(obstacle.kind, axe));
+  const swing = swingAtLandObstacle(obstacle.kind, current, now, landSwingDamage(obstacle.kind, axe), landTreeThickness(obstacle));
   const written = swing ? await writeStackAcresLandObstacle(current, swing.nextState) : null;
   if (!swing || !written) {
     // Already down, or another tap got there first. Nothing happened, so the
     // energy goes back. A refund that loses every try leaves the energy spent
     // rather than turn a missed swing into an error.
-    await moveStackAcresEnergy(profile.id, LAND_SWING_ENERGY, now).catch(() => null);
+    await moveStackAcresEnergy(profile.id, landEnergy, now).catch(() => null);
     return { ...(await view(profile, now)), landCleared: null };
   }
 
@@ -5751,7 +5790,7 @@ export async function workStackAcresLand(
  *  until the Fold is open. The map says the same thing with a fence. The Crop
  *  Fields are part of the farm itself, so nothing comes before them. */
 async function assertLandReachable(profileId: string, ground: ClearingGround, now: Date): Promise<void> {
-  if (ground === "cropfields") return;
+  if (ground === "cropfields" || ground === "empire") return;
   const requires = STACKACRES_SECTORS[ground].requires;
   if (!requires) return;
   const { sectors } = await readLand(profileId);
@@ -5804,7 +5843,8 @@ export async function chopStackAcresWoodTree(
 
   // Energy before the swing, back again if it does not land: the order
   // workStackAcresLand keeps.
-  const spent = await moveStackAcresEnergy(profile.id, -AXE_SWING_ENERGY, now);
+  const swingEnergy = await fitnessDrain(profile.id, AXE_SWING_ENERGY);
+  const spent = await moveStackAcresEnergy(profile.id, -swingEnergy, now);
   if (!spent) throw new StackAcresRequestError(TOO_TIRED_TO_CHOP, 400, { round: await snapshots(profile.id, now) });
 
   const [current, axe, skills]: [StoredWoodNode, AxeLevel, SkillXp] = await Promise.all([
@@ -5813,16 +5853,24 @@ export async function chopStackAcresWoodTree(
     readStackAcresSkillXp(profile.id),
   ]);
   // The axe sets how many swings a tree takes and Forestry can save one. What it pays does not change.
-  const swing = swingAtWoodNode(current, now, skilledAxeDamage(WOOD_HITS_TO_FELL, axe, levelForXp(skills.forestry)));
+  const swing = swingAtWoodNode(current, now, skilledAxeDamage(WOOD_HITS_TO_FELL, axe, levelForXp(skills.forestry)), treeThickness(nodeId));
   // Not choppable (felled between the tap and this request) or a lost race
   // (another swing wrote first): a quiet no-op, and the energy goes back.
-  const written = swing ? await writeStackAcresWoodNodeSwing(current, swing.nextState) : null;
-  if (!swing || !written) {
-    await moveStackAcresEnergy(profile.id, AXE_SWING_ENERGY, now).catch(() => null);
+  // The tree, the Wood and the revision commit in one transaction. If it throws nothing was written,
+  // so the energy goes back before the error is raised.
+  let committed: Awaited<ReturnType<typeof commitStackAcresWoodSwing>> = null;
+  try {
+    committed = swing ? await commitStackAcresWoodSwing(current, swing.nextState, swing.woodGained) : null;
+  } catch (error) {
+    await moveStackAcresEnergy(profile.id, swingEnergy, now).catch(() => null);
+    throw error;
+  }
+  if (!swing || !committed) {
+    await moveStackAcresEnergy(profile.id, swingEnergy, now).catch(() => null);
     return { ...(await view(profile, now)), woodChopped: null };
   }
+  adoptCommittedRevision(committed.revision);
 
-  await adjustStackAcresInventory(profile.id, "wood", swing.woodGained);
   await Promise.all([recordStoryEvents(profile.id, [{ kind: "wood-chopped", count: swing.woodGained }], now), grantSkillXp(profile.id, "forestry", swingXp(swing.felled))]);
   return {
     ...(await view(profile, now)),
@@ -5856,15 +5904,15 @@ export async function mineStackAcresStoneNode(
   const nodeId: StoneNodeId = nodeIdInput;
   const profile = await ensureProfile(token);
 
-  const outcome = await mineStoneNode(nodeId, now);
+  const outcome = await mineStoneNodeForProfile(profile.id, nodeId, now);
   if (!outcome.landed) {
     return {
       ...(await view(profile, now)),
       stoneMined: { landed: false, broke: false, amount: 0 },
     };
   }
+  adoptCommittedRevision(outcome.revision);
 
-  await adjustStackAcresInventory(profile.id, "stone", outcome.yield);
   await Promise.all([recordStoryEvents(profile.id, [{ kind: "stone-mined", count: outcome.yield }], now), grantSkillXp(profile.id, "forestry", swingXp(outcome.broke))]);
   return {
     ...(await view(profile, now)),
@@ -6520,13 +6568,19 @@ export async function harvestStackAcres(
   }
   for (const [item, bonus] of critBonusTally) finalTally.set(item, (finalTally.get(item) ?? 0) + bonus);
 
-  const credited: { item: MachineItemId; quantity: number }[] = [];
-  for (const [item, quantity] of finalTally) {
+  // One transaction pays every item and bumps the revision, so a failed call paid nothing and trying
+  // again cannot pay twice. Three tries; if all fail the units stay settled, the full tally is logged
+  // for a manual credit, and the answer reports nothing landed.
+  const credits = [...finalTally].map(([item, quantity]) => ({ item, quantity }));
+  let credited: { item: MachineItemId; quantity: number }[] = [];
+  for (let attempt = 1; attempt <= 3; attempt += 1) {
     try {
-      await adjustStackAcresInventory(profile.id, item, quantity);
-      credited.push({ item, quantity });
+      adoptCommittedRevision(await creditStackAcresHarvest(profile.id, credits));
+      credited = credits;
+      break;
     } catch (error) {
-      console.error("stackacres.harvest_credit_failed", { profileId: profile.id, item, quantity, error });
+      console.error("stackacres.harvest_credit_failed", { profileId: profile.id, credits, attempt, error });
+      if (attempt < 3) await new Promise((resolve) => setTimeout(resolve, attempt * 150));
     }
   }
 
@@ -6779,11 +6833,11 @@ export async function sowStackAcresWheat(token: string, now = new Date()): Promi
  */
 async function spendStackAcresMaterials(
   profileId: string,
-  materials: readonly MaterialCost[],
+  materials: readonly { readonly item: MachineItemId; readonly quantity: number }[],
   now: Date,
-  short: (material: MaterialCost) => string,
+  short: (material: { readonly item: MachineItemId; readonly quantity: number }) => string,
 ): Promise<{ refund: () => Promise<void> }> {
-  const taken: MaterialCost[] = [];
+  const taken: { readonly item: MachineItemId; readonly quantity: number }[] = [];
   const refund = async (): Promise<void> => {
     for (const material of taken) {
       await adjustStackAcresInventory(profileId, material.item, material.quantity);
@@ -7493,7 +7547,7 @@ async function busFarmFor(profileId: string): Promise<BusFarm> {
 /** Stores the supply bus's manifest before an action runs, once the bus is a day away. Never throws; moves nothing. */
 export async function storeStackAcresSupplyBusBeforeAction(token: string, now = new Date()): Promise<void> {
   const profile = await ensureProfile(token);
-  await storeSupplyBusBeforeAction(profile.id, await busFarmFor(profile.id), await readStackAcresClockOffset(profile.id), now);
+  await storeSupplyBusBeforeAction(profile.id, await busFarmFor(profile.id), await readStackAcresClockOffset(profile.id), now, async () => (await readGrocery(profile.id)) !== null);
 }
 
 const BUS_REFUSALS = {
@@ -7512,6 +7566,10 @@ export async function loadStackAcresSupplyBus(
   const profile = await ensureProfile(token);
   if (!isMachineItem(input.item) || !Number.isInteger(input.quantity) || input.quantity <= 0) {
     throw new StackAcresRequestError("Load a real amount of something the bus wants.", 400, { round: await snapshots(profile.id, now) });
+  }
+  // The bus is the Market's mass supply run. Until the Market is theirs, the town's orders are the local ones.
+  if ((await readGrocery(profile.id)) === null) {
+    throw new StackAcresRequestError("The supply bus is for the Market. Take it over from Mr. Marlowe first.", 400, { round: await snapshots(profile.id, now) });
   }
   const result = await loadSupplyBus(profile.id, await busFarmFor(profile.id), input.item, input.quantity, await readStackAcresClockOffset(profile.id), now);
   if (!result.ok) {
@@ -8237,33 +8295,11 @@ export async function giveStackAcresGift(
   const profile = await ensureProfile(token);
   const today = stackacresExchangeDay(now);
 
-  const result = await giveStackAcresGift_store(profile.id, npc, item, giftPoints(npc, item), today, FRIENDSHIP_RUNG_THRESHOLDS);
+  const result = await giveStackAcresGift_store(profile.id, npc, item, giftPoints(npc, item), today, rungThresholdsFor(npc));
   const grantedKeepsake = result.grantedRung === null ? null : FRIENDSHIP_LADDER[npc][result.grantedRung].keepsake;
   return {
     ...(await view(profile, now)),
     gift: { npc, points: result.points, outcome: result.outcome, grantedKeepsake },
-  };
-}
-
-/**
- * Says hi to an NPC, at no item cost, advancing friendship with them for the
- * UTC day. Its own day gate, separate from a gift's -- see
- * lib/stackacres/friendship.ts's own header for why greeting and gifting
- * never share one gate. Same posture as `giveStackAcresGift` otherwise:
- * re-validates `npc` independently of the route's own zod schema, and the
- * store's own RPC (`greet_homestead_npc`) is the whole idempotency story.
- */
-export async function greetStackAcresNpc(token: string, npcInput: string, now = new Date()): Promise<StackAcresActionResult> {
-  if (!isNpcId(npcInput)) throw new StackAcresRequestError("There is nobody there to say hi to.", 400);
-  const npc: NpcId = npcInput;
-  const profile = await ensureProfile(token);
-  const today = stackacresExchangeDay(now);
-
-  const result = await greetStackAcresNpc_store(profile.id, npc, GREET_POINTS, today, FRIENDSHIP_RUNG_THRESHOLDS);
-  const grantedKeepsake = result.grantedRung === null ? null : FRIENDSHIP_LADDER[npc][result.grantedRung].keepsake;
-  return {
-    ...(await view(profile, now)),
-    greet: { npc, points: result.points, outcome: result.outcome, grantedKeepsake },
   };
 }
 
@@ -8296,6 +8332,50 @@ const STORY_WRITE_ATTEMPTS = 3;
 /** XP for one landed swing, with the extra for the one that fells or breaks. */
 function swingXp(finishing: boolean): number {
   return SKILL_XP.swing + (finishing ? SKILL_XP.finishingSwing : 0);
+}
+
+/** What hard work that costs `base` energy costs this farmer, after their Fitness (lib/stackacres/fitness.ts). */
+async function fitnessDrain(profileId: string, base: number): Promise<number> {
+  return drainedEnergy(base, levelForXp((await readStackAcresSkillXp(profileId)).fitness));
+}
+
+/**
+ * One session at one of the Community Gym's stations (lib/stackacres/fitness.ts).
+ *
+ * The Gym has to be repaired far enough to open the station, and the station only teaches up to its own Fitness
+ * level. A session costs energy and nothing else: the energy is spent first, and the Fitness XP is granted only
+ * once it has been, so a refused session never pays out. Gold neither enters nor leaves.
+ */
+export async function workOutAtGym(token: string, stationInput: string, now = new Date()): Promise<StackAcresActionResult> {
+  if (!isGymStationId(stationInput)) throw new StackAcresRequestError("That isn't gym equipment.", 400);
+  const station = stationInput;
+  const def = GYM_STATIONS[station];
+  const profile = await ensureProfile(token);
+  const [stages, skills] = await Promise.all([readStackAcresRevival(profile.id), readStackAcresSkillXp(profile.id)]);
+  const before = levelForXp(skills.fitness);
+  const block = workOutBlock({ station, gymStage: stages.gym, level: before, energy: Number.POSITIVE_INFINITY });
+  if (block) throw new StackAcresRequestError(workOutBlockMessage(station, block), 409, { round: await snapshots(profile.id, now) });
+
+  const spent = await moveStackAcresEnergy(profile.id, -def.energy, now);
+  if (!spent) throw new StackAcresRequestError(TOO_TIRED_TO_WORK_OUT, 409, { round: await snapshots(profile.id, now) });
+
+  // Not `grantSkillXp`: that one swallows a failed write because the work it follows already paid out. Here the XP is
+  // the whole payout, so a failed write gives the energy back and says so instead of floating XP that was never saved.
+  // Two sessions that race past the station's cap can overshoot it by what the energy spend allows (the spend is
+  // guarded, so a full tank is a few sessions), never by more.
+  let total: number;
+  try {
+    total = await addStackAcresSkillXp(profile.id, "fitness", def.xp);
+  } catch (error) {
+    await moveStackAcresEnergy(profile.id, def.energy, now).catch(() => null);
+    console.error("stackacres.fitness_xp_failed", { profileId: profile.id, error });
+    throw new StackAcresRequestError("The workout didn't count. Try again.", 503, { round: await snapshots(profile.id, now) });
+  }
+  const after = levelForXp(total);
+  return {
+    ...(await view(profile, now)),
+    workedOut: { station, xp: def.xp, level: after, leveledUp: after > before },
+  };
 }
 
 /**
@@ -8501,4 +8581,91 @@ export async function turnInStackAcresTravelerQuest(
 /** Maps a thrown error to the response every StackAcres route sends. */
 export function toStackAcresErrorResponse(error: unknown): NextResponse {
   return toArcadeErrorResponse(error, "That could not be worked.");
+}
+
+/**
+ * Repairs the next stage of one Town Revival institution (lib/stackacres/revival.ts).
+ *
+ * Money order, the same as buying a Far Field building: the materials leave, then the Gold, and only then is
+ * the stage moved on, guarded on the stage it was at. If the stage moved under us (a second tab) or anything
+ * after the materials fails, everything taken goes back once. Gold enters nowhere here.
+ */
+export async function repairStackAcresInstitution(token: string, institutionInput: string, now = new Date()): Promise<StackAcresView> {
+  if (!isInstitutionId(institutionInput)) throw new StackAcresRequestError("There is nothing like that to repair.", 400);
+  const institution = institutionInput;
+  const label = INSTITUTION_LABELS[institution];
+  const profile = await ensureProfile(token);
+  const [stages, filled, inventory] = await Promise.all([
+    readStackAcresRevival(profile.id),
+    listStackAcresFilledSupply(profile.id),
+    readStackAcresInventory(profile.id),
+  ]);
+  const next = nextStage(stages, institution);
+  const block = repairBlock({
+    institution,
+    stages,
+    community: communitySupplyFrom(filled),
+    held: (item) => inventoryQuantity(inventory, item),
+    // Gold is the debit's own answer below, so it can't race a spend elsewhere.
+    gold: null,
+  });
+  if (block) throw new StackAcresRequestError(repairBlockMessage(block, institution), 409, { round: await snapshots(profile.id, now) });
+  if (!next) throw new StackAcresRequestError(`The ${label} is fully restored.`, 409, { round: await snapshots(profile.id, now) });
+
+  const { gold, materials } = next.stage.cost;
+  const { refund: refundMaterials } = await spendStackAcresMaterials(
+    profile.id,
+    materials,
+    now,
+    (material) => `This repair needs ${machineItemLabel(material.item, material.quantity)}.`,
+  );
+  let paid: boolean;
+  try {
+    paid = await debitGoldByProfile(profile.id, gold);
+  } catch (error) {
+    await refundMaterials();
+    throw error;
+  }
+  if (!paid) {
+    await refundMaterials();
+    throw new StackAcresRequestError(`This repair costs ${gold.toLocaleString()} Gold.`, 400, { round: await snapshots(profile.id, now) });
+  }
+  const giveBack = async () => {
+    if (!profile.unlimitedGold) await refundGold(profile.id, gold);
+    await refundMaterials();
+  };
+
+  let advanced: number | null;
+  try {
+    advanced = await advanceStackAcresRevival(profile.id, institution, next.number - 1);
+  } catch (error) {
+    // The write may have landed with only its answer lost; then the repair stands and stays paid for. If even the
+    // re-read fails we can't tell, and refunding then could hand out a free stage, so nothing goes back.
+    const landed = await confirmRevivalStage(profile.id, institution, next.number);
+    if (landed === null) {
+      throw new StackAcresRequestError("Couldn't confirm the repair. Reload to see where it stands.", 503);
+    }
+    if (!landed) {
+      await giveBack();
+      throw error;
+    }
+    advanced = next.number;
+  }
+  if (advanced === null) {
+    await giveBack();
+    throw new StackAcresRequestError(`The ${label} was already repaired.`, 409, { round: await snapshots(profile.id, now) });
+  }
+  return view(await ensureProfile(token), now);
+}
+
+/** Whether `institution` has reached `stage`, read up to twice, or null when neither read answered. */
+async function confirmRevivalStage(profileId: string, institution: InstitutionId, stage: number): Promise<boolean | null> {
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      return (await readStackAcresRevival(profileId))[institution] >= stage;
+    } catch {
+      // Read again once.
+    }
+  }
+  return null;
 }

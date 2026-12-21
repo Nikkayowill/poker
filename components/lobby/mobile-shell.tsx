@@ -5,8 +5,8 @@ import { BrowserOnly } from "@/components/shell/browser-only";
 /**
  * The phone lobby: four panes on one horizontal track, a tab bar underneath.
  *
- * It is not three routes because Ante Up (`/games`) and the leaderboard
- * (`/leaderboard`) are real routes, and every one of them unmounts PokerApp on
+ * It is not separate routes because the leaderboard (`/leaderboard`) is a
+ * real route, and navigating to it unmounts PokerApp on
  * the way in, which is what makes the desktop hub flash the sign-in screen on
  * a back-navigation and refetch the profile each time. A tab bar built on those
  * routes would inherit all of it and could not be swiped between at all. So the
@@ -14,12 +14,11 @@ import { BrowserOnly } from "@/components/shell/browser-only";
  * the routes stay exactly where they are for deep links and desktop.
  *
  * Consequences worth knowing before editing:
- *   - `ArcadeFloor` and `Leaderboard` are the same components the routes mount,
- *     given `embedded` so they drop their own `<main>` and back-link. They are
- *     not reimplemented here, and must not be.
- *   - `ArcadeFloor` takes `profile` from us rather than fetching its own, or
- *     the shell would hold two diverging copies of the wallet and a buy-in
- *     would update only one of them.
+ *   - `Leaderboard` is the same component the route mounts, given `embedded`
+ *     so it drops its own `<main>` and back-link. It is not reimplemented here,
+ *     and must not be.
+ *   - The Ante Up pane lists every game as direct links to their own pages.
+ *     There is no separate catalogue route.
  *   - Everything here is under PokerApp, so `tapSound`/`selectSound` may be
  *     called directly; see the note at the top of lobby.tsx.
  *
@@ -72,7 +71,7 @@ import type { PlayerProfile } from "@/lib/profile/types";
 import type { DailyGoldState } from "@/lib/profile/daily-gold";
 import { browserSessionStorage } from "@/lib/profile/session-continuity";
 import { selectSound, tapSound } from "@/lib/audio/ui-sounds";
-import { playRailGames, toArcadeWallet } from "@/lib/arcade/games";
+import { ARCADE_GAMES, playRailGames, toArcadeWallet } from "@/lib/arcade/games";
 import {
   beginSwipe,
   clampPage,
@@ -80,18 +79,17 @@ import {
   trackSwipe,
   type SwipeGesture,
 } from "@/lib/ui/swipe-pager";
-import { ArcadeFloor } from "@/components/arcade/arcade-floor";
 import { Leaderboard } from "@/components/leaderboard/leaderboard";
 import { LOBBY_PANE_STORAGE_KEY, TAB_COUNT, TAB_LABELS, TabBar } from "@/components/shell/tab-bar";
 import { SiteFooter } from "@/components/nav/site-footer";
 import { ProfileAvatar } from "@/components/profile/profile-avatar";
 import { RankUpCard } from "@/components/profile/rank-up-card";
-import { jumpToSoloWagers } from "@/components/arcade/arcade-floor";
 import { InstallPrompt } from "@/components/install-prompt";
 import { LobbyNotices } from "./lobby-notices";
 import { FirstRunStrip } from "./first-run-strip";
 import { PlayRail } from "./play-rail";
 import { AnteUpRail } from "./ante-up-rail";
+import { RailGameCard } from "./rail-game-card";
 
 /**
  * The settle transition's duration at a full pane width of travel — matches
@@ -108,7 +106,7 @@ const MIN_SETTLE_MS = 90;
  * lands where they left rather than back on Play.
  *
  * Half of this shell's doors (Collection, Achievements, Rewards, Buy Gold,
- * Challenges, every tile on Ante Up) are real routes; components/shell/
+ * Challenges, every game card on Play) are real routes; components/shell/
  * persistent-chrome.tsx writes this same key before navigating here for a
  * tab with no standalone route of its own, so a tap from outside `/` lands on
  * the right pane too, not always back on Play.
@@ -308,7 +306,7 @@ export function MobileShell({
      * happens to survive that (the browser retargets it back), which is why
      * this was invisible on a phone; with a mouse, every link and button
      * inside the panes was simply dead: Collection, Achievements, Rewards,
-     * Buy Gold, Challenges, every tile on the Ante Up pane, the whole footer.
+     * Buy Gold, Challenges, every game card on Ante Up, the whole footer.
      *
      * `trackSwipe` only reports "horizontal" once the finger has travelled
      * AXIS_LOCK_PX, and a tap never travels that far, so taking capture here
@@ -395,14 +393,13 @@ export function MobileShell({
               onHostPrivate={onHostPrivate}
               onJoinCode={onJoinCode}
               onOpenFriends={onOpenFriends}
-              onRankUp={() => { goTo(1); jumpToSoloWagers(); }}
+              onRankUp={() => goTo(0)}
               onSeeArcade={() => goTo(1)}
             />
           </section>
 
           <section className={paneClass(1)} aria-label="Ante Up" inert={page !== 1}>
-            {/* The route's own component, not a copy of it */}
-            <ArcadeFloor profile={profile} embedded />
+            <AnteUpPane profile={profile} />
           </section>
 
           <section className={paneClass(2)} aria-label="Leaderboard" inert={page !== 2}>
@@ -438,6 +435,30 @@ export function MobileShell({
 
       <TabBar activeIndex={page} onSelect={goTo} profile={profile} />
     </div>
+  );
+}
+
+/* -------------------------------------------------------- Ante Up pane */
+
+const ALL_ARCADE_GAMES = playRailGames(ARCADE_GAMES, Number.POSITIVE_INFINITY);
+
+function AnteUpPane({ profile }: { profile: PlayerProfile }) {
+  const wallet = toArcadeWallet(profile);
+  const games = ALL_ARCADE_GAMES.featuredDuel
+    ? [ALL_ARCADE_GAMES.featuredDuel, ...ALL_ARCADE_GAMES.cards]
+    : ALL_ARCADE_GAMES.cards;
+  return (
+    <section className="mshell-section" aria-labelledby="mshell-anteup-pane-heading">
+      <div className="mshell-section-head">
+        <h2 id="mshell-anteup-pane-heading" className="lobby-kicker">Ante Up</h2>
+        <span className="mshell-section-link">{games.length} games</span>
+      </div>
+      <div className="mshell-game-grid">
+        {games.map((game) => (
+          <RailGameCard key={game.id} game={game} wallet={wallet} />
+        ))}
+      </div>
+    </section>
   );
 }
 

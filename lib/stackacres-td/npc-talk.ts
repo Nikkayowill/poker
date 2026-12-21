@@ -29,72 +29,78 @@ export interface Chat {
 type SharedTopic = Exclude<Topic, "pair" | "town">;
 interface Voice {
   topics: Record<SharedTopic, { open: string[]; reply: string[] }>;
+  /** The "sky" topic on a rainy day, for Kayo to write. Until both speakers have lines here, a rainy day
+   *  skips the sky topic rather than have someone praise the sunshine in a downpour. */
+  rainySky?: { open: string[]; reply: string[] };
   /** Short acknowledgements, the "mm" of someone listening. */
   nod: string[];
 }
 
 /**
- * Each person's way of saying it, from how the story writes them (lib/stackacres/story/dialogue.ts): Ray the
- * unhurried pioneer with a proverb for most things, Pierre the excitable retro chef who is delighted by dirt,
- * and Ivy the botanist who is thrilled by anything that does not sit on a grid. `open` starts a topic, `reply`
- * answers whoever did.
+ * Each person's way of saying it, written from Kayo's persona list (~/Documents/CharacterPersonalities list,
+ * 2026-12-20). `open` starts a topic, `reply` answers whoever did.
  */
 const VOICES: Record<string, Voice> = {
+  // Ray: few words while working, warm and funny once the chores are done (Kayo's persona list).
   ray: {
-    nod: ["Mm.", "Aye.", "That so."],
+    nod: ["Mm.", "Yup.", "Fair enough."],
     topics: {
-      hens: { open: ["Those hens are in a mood today.", "Counted the hens twice. Same both times."], reply: ["A hen knows who feeds her.", "Stubborn birds. Good birds."] },
-      well: { open: ["Well's running sweet this year.", "Cold enough to ache your teeth."], reply: ["Never once let me down.", "Dug the first of it myself."] },
-      pond: { open: ["Anybody catch anything?", "Bass'll bite by supper. Mark me."], reply: ["Fish keep their own hours.", "Don't tell me where. I'll want to go."] },
-      sky: { open: ["Feels like weather coming in.", "Good growing sky today."], reply: ["My knee says rain. It's never wrong.", "A farm is patience with a fence around it."] },
-      supper: { open: ["Getting on toward supper.", "Somebody's stew is on. I can smell it."], reply: ["Best part of any day.", "Set a place. There's always room."] },
-      farmer: { open: ["Our farmer's coming along.", "That one's got the hands for it."], reply: ["Reminds me of me, once.", "The land's in good hands."] },
-      work: { open: ["Always one more job.", "The oxen never asked when we'd be done."], reply: ["Slow and steady gets it done.", "That's how you know it's home."] },
+      hens: { open: ["Hens are laying. That's a good day.", "That brown hen's the boss. Don't tell her."], reply: ["Feed them right, they pay you back.", "Hens don't care what day it is."] },
+      well: { open: ["Well's running cold and clean.", "Drew water before the sun was up."], reply: ["Good water's half of farming.", "My father dug that well. Still going."] },
+      pond: { open: ["Fish are rising. Somebody catch supper.", "Pond's calm this morning."], reply: ["Fish know when you're in a hurry.", "Catch enough for the shelter, too."] },
+      sky: { open: ["Clear sky. Good for the hay.", "Wind's coming round from the east."], reply: ["We'll get the work in before it turns.", "Can't change the sky. Just work under it."] },
+      supper: { open: ["Stew's on. Come eat.", "Smells like somebody made biscuits."], reply: ["Nothing beats a hot plate after chores.", "Make extra. Somebody's always hungry."] },
+      farmer: { open: ["Our farmer's getting the hang of it.", "Kid works harder than I did at that age."], reply: ["Soil's in good hands.", "Teach them right, they teach the next one."] },
+      work: { open: ["Chores won't do themselves.", "Up at five. Always have been."], reply: ["Slow and steady gets it done.", "Work first. Then we sing."] },
     },
+    rainySky: { open: ["Rain's good for the ground. Bad for my knees.", "Barn work today. Rain's settled in."], reply: ["Let it soak. The beds need it.", "Stay dry. The hens will wait."] },
   },
+  // Pierre: an old-school Italian chef, proud of his craft and quick to joke at his own expense.
   pierre: {
-    nod: ["Oui, oui.", "Ah, bien sur.", "Hmm! Yes!"],
+    nod: ["Sì.", "Allora.", "Hm. Okay."],
     topics: {
-      hens: { open: ["Ze hen! She looked at my apron!", "Zis egg is WARM. Nothing was warm at home."], reply: ["She is judging my soup, I know it.", "In my kitchen, eggs were four pixels."] },
-      well: { open: ["Ze water is wet! Incroyable!", "Race you to ze well!"], reply: ["I am parched already, mon ami.", "Too slow, too slow!"] },
-      pond: { open: ["Do you think zere is a big one?", "I would fish, but I would fall in."], reply: ["Catch me a fish. I will make magic.", "Bah, I would catch a boot."] },
-      sky: { open: ["Look at zose clouds! No two ze same.", "Ze weather changes! Nobody told me."], reply: ["In my world it was always noon.", "Not one sprite in sight. Beautiful."] },
-      supper: { open: ["I could eat ze whole pot.", "Is it supper yet? Now?"], reply: ["You said zat an hour ago.", "I will carry ze plates!"] },
-      farmer: { open: ["Ze farmer brings potatoes with dirt!", "Zat farmer never sits still."], reply: ["Same as me, no?", "I like zem. Zey are lumpy."] },
-      work: { open: ["Too many dishes, too little time.", "My back says stop. I say non."], reply: ["We are doing magnifique.", "Just one more pot."] },
+      hens: { open: ["Fresh eggs. This is how pasta starts.", "These hens eat better than I used to."], reply: ["A good egg needs nothing. Maybe salt.", "Respect the hen, respect the egg."] },
+      well: { open: ["Cold water, good water. Pasta water.", "My nonna would love this well."], reply: ["Simple things. That's the whole secret.", "Water first. Then everything else."] },
+      pond: { open: ["Bring me a trout. I'll show you something.", "Fish this fresh needs lemon. Nothing else."], reply: ["Just don't overcook it. Please.", "Fresh fish forgives a lot. Not everything."] },
+      sky: { open: ["Nice light. Tomatoes love this.", "Good sun for ripening, eh?"], reply: ["The weather cooks before we do.", "Sun does the work. I take the credit."] },
+      supper: { open: ["Who's hungry? I made too much. Always.", "Sauce has been going since noon."], reply: ["Sit, sit. Eat while it's hot.", "Food is better when people need it."] },
+      farmer: { open: ["The farmer grows a good tomato.", "This one brings me real ingredients."], reply: ["With produce like this, I can cook again.", "Good soil, good cook. Easy math."] },
+      work: { open: ["Back at a stove. Feels right.", "I burned one batch. Only one. Today."], reply: ["One dish at a time. That's enough.", "Not the old kitchen. Maybe better."] },
     },
+    rainySky: { open: ["Rain day. Perfect for a long sauce.", "Nobody fights over the porch in the rain."], reply: ["Stay under the roof. I'll make soup.", "Rain means soup. Always."] },
   },
+  // Beara (stored id ivy): a civil engineering student who volunteers on the farm and loves a good problem.
   ivy: {
-    nod: ["Right, right.", "Yes! Exactly.", "Huh. Okay."],
+    nod: ["Oh, totally.", "Right!", "Ooh, okay."],
     topics: {
-      hens: { open: ["Hens aren't random. Just unlogged.", "Six hens. Zero pattern. I love it."], reply: ["I tried to model their pecking. Failed.", "Chaos with feathers."] },
-      well: { open: ["The water level never changes. Suspicious.", "Hear that echo? Free reverb."], reply: ["Okay, okay, it's just water.", "I checked twice. It's a well."] },
-      pond: { open: ["Lily pads! Every one different!", "Nothing in that pond is on a grid."], reply: ["I can't stop looking at it.", "Ray says the fish are moody."] },
-      sky: { open: ["The clouds don't tile. Anywhere.", "Light this uneven should be a bug."], reply: ["Best bug I've ever seen.", "I stopped trying to fix it."] },
-      supper: { open: ["Is there soup? I forgot to eat.", "I skipped lunch debugging a bean."], reply: ["Pierre's cooking is the one table I trust.", "Save me a bowl?"] },
-      farmer: { open: ["The farmer's beds are WILD.", "Every harvest surprises me. Every one."], reply: ["I'm writing a whole new table for them.", "Best data I've ever had."] },
-      work: { open: ["Sorry, I lost my place. Again.", "I have forty notes and no filing system."], reply: ["That's fine. It's fine.", "I'll get there."] },
+      hens: { open: ["The coop door sticks. I can fix the hinge.", "Have you seen how the hens line up? Neat."], reply: ["Good airflow makes happy hens.", "I'm sketching a better nesting box."] },
+      well: { open: ["This well's stonework is so tidy.", "A pipe from here would save us trips."], reply: ["Gravity does the work. I love that.", "Old builders knew their stuff."] },
+      pond: { open: ["The pond drains east. Did you notice?", "A little dock right there would be perfect."], reply: ["Water always finds the easy way.", "I'll draw it up tonight."] },
+      sky: { open: ["Clear day. Perfect for measuring.", "Nice breeze. Good for drying seed."], reply: ["I'll take a clear day over a puzzle. Almost.", "Sun's out. Let's get the beds done."] },
+      supper: { open: ["I'm starving. Is that biscuits?", "Pierre made extra. He always does."], reply: ["Save me a plate, please!", "Food tastes better after hoeing."] },
+      farmer: { open: ["Our farmer's rows are getting so straight.", "Happy to lend a hand out there."], reply: ["Ask me anything about watering. Anything.", "No pay needed. I like helping."] },
+      work: { open: ["Hoed six beds. Want to see?", "I have a plan for the shelter roof."], reply: ["One problem at a time. Then the next.", "This is better than any homework."] },
     },
+    rainySky: { open: ["Rain test! Let's see where it pools.", "Greenhouse day. I don't mind one bit."], reply: ["The gutters held. I'm so proud.", "Perfect weather for a brainteaser."] },
   },
 };
 
 /**
- * Things only these two would say to each other. People are written through each other as much as through
- * themselves: Ray does not know what Pierre's dirt is for, Ivy can't find a pattern in Ray's beds. Keyed by
- * the two names sorted; each exchange is 2 or 3 lines, fixed speakers.
+ * Things only these two would say to each other. Keyed by the two names sorted; each exchange is 2 or 3 lines,
+ * fixed speakers.
  */
 const PAIRS: Record<string, [string, string][][]> = {
   "ivy|pierre": [
-    [["pierre", "Ivy, zis carrot is crooked!"], ["ivy", "Not crooked. Non-linear."], ["pierre", "Zen I cook a non-linear soup."]],
-    [["ivy", "Pierre, does your kitchen have a save file?"], ["pierre", "Non! Burn ze soup, it stays burned."], ["ivy", "Terrifying. I love it."]],
+    [["pierre", "Beara, taste this. Honest answer."], ["ivy", "It's perfect. Can I have the recipe?"], ["pierre", "Maybe. If you fix my oven door."]],
+    [["ivy", "Your kitchen layout wastes steps."], ["pierre", "My kitchen has a soul, not a layout."], ["ivy", "It can have both!"]],
   ],
   "ivy|ray": [
-    [["ivy", "Ray, how did you know where to plant?"], ["ray", "Didn't. Put it in and waited."], ["ivy", "That's not a method! I love it."]],
-    [["ray", "Found a pattern in the beds yet?"], ["ivy", "None! It's wonderful."]],
+    [["ivy", "Ray, how deep do the old drains go?"], ["ray", "Deeper than I wanted to dig."], ["ivy", "I'll map them. You'll see."]],
+    [["ray", "You're here early."], ["ivy", "The beds won't hoe themselves!"], ["ray", "That's my line."]],
   ],
   "pierre|ray": [
-    [["pierre", "Ray! Zis dirt, it is PERFECT!"], ["ray", "Dirt's just dirt, friend."], ["pierre", "Nothing is 'just' anything."]],
-    [["ray", "Something smells good."], ["pierre", "Zat is ze onions. And my pride."]],
+    [["ray", "Smells good."], ["pierre", "Your carrots. My hands. Teamwork."], ["ray", "Make extra for the shelter."]],
+    [["pierre", "Ray, you ever cook?"], ["ray", "Stew. Same stew. Forty years."], ["pierre", "Then you are a master. Of one dish."]],
   ],
 };
 
@@ -105,6 +111,11 @@ function topicsFor(hour: number): SharedTopic[] {
   return ORDER.filter((topic) => topic !== "supper" || (hour >= 11 && hour < 20));
 }
 
+/** Whether a voice has rain lines to open and answer the sky topic with. */
+function hasRainySky(voice: Voice): boolean {
+  return (voice.rainySky?.open.length ?? 0) > 0 && (voice.rainySky?.reply.length ?? 0) > 0;
+}
+
 /** Reading time for a line, in ms: a beat to start, then the length of it. */
 function readMs(text: string): number {
   return 1300 + text.length * 32;
@@ -113,9 +124,10 @@ function readMs(text: string): number {
 /**
  * Two people's chat. `lastTopic` is the topic they had last time (never picked again straight away). About
  * half the time it is an exchange only this pair would have; otherwise small talk on a shared topic, where
- * either can open, the other answers, and sometimes the opener gives a short nod to close.
+ * either can open, the other answers, and sometimes the opener gives a short nod to close. On a rainy day the
+ * sky topic uses each voice's `rainySky` lines, or is skipped while either has none.
  */
-export function composeChat(a: string, b: string, hour: number, random: () => number, lastTopic?: Topic): Chat | null {
+export function composeChat(a: string, b: string, hour: number, random: () => number, lastTopic?: Topic, rainy = false): Chat | null {
   const first = VOICES[a];
   const second = VOICES[b];
   if (!first || !second) return null;
@@ -127,14 +139,17 @@ export function composeChat(a: string, b: string, hour: number, random: () => nu
     topic = "pair";
     texts = pick(exchanges);
   } else {
-    const options = topicsFor(hour).filter((option) => option !== lastTopic);
-    topic = pick(options);
+    const wetSky = rainy && hasRainySky(first) && hasRainySky(second);
+    const options = topicsFor(hour).filter((option) => option !== lastTopic && (option !== "sky" || !rainy || wetSky));
+    const shared: SharedTopic = pick(options);
+    topic = shared;
     const [opener, replier, openVoice, replyVoice] = random() < 0.5 ? [a, b, first, second] : [b, a, second, first];
+    const linesOf = (voice: Voice) => (shared === "sky" && wetSky && voice.rainySky ? voice.rainySky : voice.topics[shared]);
     texts = [
-      [opener, pick(openVoice.topics[topic].open)],
-      [replier, pick(replyVoice.topics[topic].reply)],
+      [opener, pick(linesOf(openVoice).open)],
+      [replier, pick(linesOf(replyVoice).reply)],
     ];
-    if (random() < 0.4) texts.push([opener, random() < 0.5 ? pick(openVoice.nod) : pick(openVoice.topics[topic].reply)]);
+    if (random() < 0.4) texts.push([opener, random() < 0.5 ? pick(openVoice.nod) : pick(linesOf(openVoice).reply)]);
   }
   const lines: Line[] = [];
   let at = 0;
@@ -147,7 +162,10 @@ export function composeChat(a: string, b: string, hour: number, random: () => nu
 
 /** Every line anyone can say, for tests that check them. */
 export function allLines(): { who: string; topic: Topic; text: string }[] {
-  const shared = Object.entries(VOICES).flatMap(([who, voice]) => ORDER.flatMap((topic) => [...voice.topics[topic].open, ...voice.topics[topic].reply].map((text) => ({ who, topic, text }))));
+  const shared = Object.entries(VOICES).flatMap(([who, voice]) => [
+    ...ORDER.flatMap((topic) => [...voice.topics[topic].open, ...voice.topics[topic].reply].map((text) => ({ who, topic, text }))),
+    ...[...(voice.rainySky?.open ?? []), ...(voice.rainySky?.reply ?? [])].map((text) => ({ who, topic: "sky" as Topic, text })),
+  ]);
   const nods = Object.entries(VOICES).flatMap(([who, voice]) => voice.nod.map((text) => ({ who, topic: "work" as Topic, text })));
   const paired = Object.values(PAIRS).flatMap((list) => list.flatMap((lines) => lines.map(([who, text]) => ({ who, topic: "pair" as Topic, text }))));
   return [...shared, ...nods, ...paired];

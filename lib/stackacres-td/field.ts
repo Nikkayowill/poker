@@ -41,11 +41,21 @@ export type TopdownArea =
   | "empire"
   // The city grocery (docs/stackacres-second-map-direction.md), walked into from the City's square.
   | "grocery"
+  // The City's gym and post office, walked into from the new civic block on its east road.
+  | "gym"
+  | "postoffice"
+  // The City's three trading places: the grain elevator beside the windmill, the general store and the sale barn.
+  | "elevator"
+  | "generalstore"
+  | "salebarn"
   // The Lantern Lounge / Card Hall, entered from the City's inn.
   | "lounge"
   // The City, the market town over the Homestead's west bridge (art/stackacres-td/areas/rig/city.py).
   | "city"
-  // The Deep Woods, through the cave in the Homestead's northeast hill (art/stackacres-td/areas/rig/thicket_compose.py).
+  // The Country Road, the short walk between the Homestead's west gate and the City's east gate
+  // (art/stackacres-td/limezu/roadside.py). It has a bus stop with room for a shelter.
+  | "roadside"
+  // The Deep Woods, up the trail from the Homestead's north-east corner (art/stackacres-td/limezu/thicket.py).
   | "thicket";
 
 export interface MapPoint {

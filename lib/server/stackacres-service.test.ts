@@ -1,4 +1,11 @@
 import { randomUUID } from "crypto";
+import { WOOD_NODE_IDS, treeThickness } from "@/lib/stackacres/tree-nodes";
+import { WOOD_FELL_BONUS_BY_THICKNESS, WOOD_PER_HIT_BY_THICKNESS } from "@/lib/stackacres/wood";
+
+// What felling a tree pays in all: three swings, and the bonus on the last, both set by how thick the tree is.
+const payFor = (tree: string) => 3 * WOOD_PER_HIT_BY_THICKNESS[treeThickness(tree)] + WOOD_FELL_BONUS_BY_THICKNESS[treeThickness(tree)];
+const TREE_PAYS = payFor("homestead-1");
+import { supplyInstitutionOf } from "@/lib/stackacres/institutions";
 import { readFileSync } from "fs";
 import { join } from "path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -45,7 +52,6 @@ import {
   sellStackAcresItem,
   payStackAcresUpkeep,
   processRecipe,
-  greetStackAcresNpc,
   buyStackAcresSeed,
   claimStackAcresStarterSeeds,
   gatherStackAcresForage,
@@ -2404,6 +2410,8 @@ describe("the currency wall", () => {
       "buy-acre",
       // Spends Gold (plus Wood and Metal) on a Far Field building, refunded if it can't go down.
       "buy-building",
+      // Spends Gold once on the Homestead cat.
+      "buy-cat",
       "buy-cutter",
       // Spends Gold on a guard dog, refunded if it can't be set down.
       "buy-dog",
@@ -2448,8 +2456,6 @@ describe("the currency wall", () => {
       "gather-forage",
       // Moves no Gold either way: a gift spends a processing-track item, not a purse.
       "give-gift",
-      // Moves no Gold either way, and no item either -- a plain greet.
-      "greet-npc",
       // The city grocery. Buying a fixture or decor SPENDS Gold, refunded if it can't go down.
       "grocery-buy",
       // PAYS Gold: the till's takings less wages, never below nothing, at most once for what it held.
@@ -2516,6 +2522,8 @@ describe("the currency wall", () => {
       "remove-soil-tile",
       // Moves no Gold either way: a sprinkler picked up gives its Wood and Stone back.
       "remove-sprinkler",
+      // Moves Gold one way only, out: a Town Revival repair costs Gold and materials (lib/stackacres/revival.ts).
+      "repair-institution",
       "replant",
       "request-contract",
       "retire",
@@ -2543,6 +2551,8 @@ describe("the currency wall", () => {
       "work",
       // Moves no Gold: a swing at what stands on wild land pays the barn.
       "work-land",
+      // Moves no Gold: a session at the Community Gym spends only energy and pays only Fitness XP.
+      "work-out",
     ]);
 
     // The claim that actually matters, held separately from the list so it
@@ -3142,7 +3152,6 @@ describe("idempotency keys", () => {
     await twice("sell", () => sellStackAcresItem(token, { item: "wheat", quantity: 2, buyer: "grain-elevator" }, T0));
     expect((await readStackAcresInventory(id)).wheat).toBe(8);
     expect(await balance(token)).toBe(goldBefore + 2 * machineItemSellPrice("wheat"));
-    await twice("greet-npc", () => greetStackAcresNpc(token, "ivy", T0));
     await twice("chop-tree", () => chopStackAcresWoodTree(token, "homestead-1", T0));
     await twice("buy-hunting-tag", () => buyStackAcresHuntingTag(token, T0));
   });
@@ -3481,33 +3490,25 @@ describe("wheat and machines", () => {
 });
 
 describe("Town Contracts", () => {
-  /** Grows and mills enough Flour to fulfil whatever contract this player is
-   *  holding, regardless of which rung was drawn. */
-  async function stockpileFlour(token: string, flour: number, at = T0): Promise<Date> {
-    let now = at;
-    let made = 0;
-    while (made < flour) {
-      await sowStackAcresWheat(token, now);
-      now = new Date(now.getTime() + WHEAT_DURATION_MS);
-      await workStackAcres(token, now); // collects wheat, starts the mill
-      now = new Date(now.getTime() + RECIPE_CATALOGUE.flour.processingMs);
-      await workStackAcres(token, now); // collects the run into inventory
-      made += RECIPE_CATALOGUE.flour.output.quantity;
-    }
-    return now;
-  }
-
   it("will not post a Cheese order to a Dairy with no cattle behind it", async () => {
     const { token } = await funded();
     await placeStackAcresMachine(token, "dairy", T0);
-    await expect(requestStackAcresContract(token, T0)).rejects.toBeInstanceOf(StackAcresRequestError);
+    const view = await requestStackAcresContract(token, T0);
+    expect(view.contract?.item).not.toBe("cheese");
   });
 
   it("never posts a Cheese order, even once the farm keeps cattle", async () => {
     const { token } = await funded();
     await placeStackAcresMachine(token, "dairy", T0);
     await stockStackAcres(token, { stock: "cattle" }, T0);
-    await expect(requestStackAcresContract(token, T0)).rejects.toBeInstanceOf(StackAcresRequestError);
+    const view = await requestStackAcresContract(token, T0);
+    expect(view.contract?.item).not.toBe("cheese");
+  });
+
+  it("posts a pond fish order to a farm with no machine at all", async () => {
+    const { token } = await funded();
+    const view = await requestStackAcresContract(token, T0);
+    expect(["bluegill", "trout", "catfish"]).toContain(view.contract?.item);
   });
 
   it("posts one open contract and refuses a second while one is open", async () => {
@@ -3521,11 +3522,12 @@ describe("Town Contracts", () => {
   });
 
   it("fulfilling pays Gold and Influence, deducts the goods, and closes the contract", async () => {
-    const { token } = await funded();
+    const { token, id } = await funded();
     await placeStackAcresMachine(token, "mill", T0);
     const opened = await requestStackAcresContract(token, T0);
     const contract = opened.contract!;
-    const now = await stockpileFlour(token, contract.quantity, T0);
+    await adjustStackAcresInventory(id, contract.item, contract.quantity);
+    const now = T0;
 
     const before = await balance(token);
     const result = await fulfillStackAcresTownContract(token, now);
@@ -3536,8 +3538,9 @@ describe("Town Contracts", () => {
     });
     expect(await balance(token)).toBe(before + contract.goldReward);
     expect(result.influence).toBe(contract.influenceReward);
-    expect(result.inventory.flour ?? 0).toBe(0);
+    expect(result.inventory[contract.item] ?? 0).toBe(0);
     expect(result.contract).toBeNull();
+    expect(result.community[supplyInstitutionOf(contract.item)]).toBe(contract.quantity);
   });
 
   it("refuses fulfilment without enough of the goods on hand, spending nothing", async () => {
@@ -3920,14 +3923,13 @@ describe("recipes", () => {
   });
 
   describe("the whole loop", () => {
-    it("fills a Flour order from the Feed Grinder and is paid once", async () => {
+    it("fills a supply order from a farm with a Mill and is paid once", async () => {
       const { token, id } = await funded();
       await placeStackAcresMachine(token, "mill", T0);
 
       const opened = await requestStackAcresContract(token, T0);
       const contract = opened.contract!;
-      expect(contract.item).toBe("flour");
-      await adjustStackAcresInventory(id, "flour", contract.quantity);
+      await adjustStackAcresInventory(id, contract.item, contract.quantity);
 
       const before = await balance(token);
       const result = await fulfillStackAcresTownContract(token, T0);
@@ -5177,6 +5179,22 @@ describe("gatherStackAcresForage", () => {
 describe("the axe", () => {
   const TREE = "homestead-1";
 
+  it("pays more from a thick tree than from a thin one", async () => {
+    const thin = WOOD_NODE_IDS.find((node) => treeThickness(node) === "thin");
+    const thick = WOOD_NODE_IDS.find((node) => treeThickness(node) === "thick");
+    expect(thin && thick).toBeTruthy();
+    const { token, id } = await funded();
+    const wood = async () => (await readStackAcresInventory(id)).wood ?? 0;
+    const start = await wood();
+    for (let i = 0; i < 3; i += 1) await chopStackAcresWoodTree(token, thin!, T0);
+    const fromThin = (await wood()) - start;
+    for (let i = 0; i < 3; i += 1) await chopStackAcresWoodTree(token, thick!, T0);
+    const fromThick = (await wood()) - start - fromThin;
+    expect(fromThin).toBe(payFor(thin!));
+    expect(fromThick).toBe(payFor(thick!));
+    expect(fromThick).toBeGreaterThan(fromThin);
+  });
+
   it("fells a tree in three swings with the starting axe, for 2 energy a swing", async () => {
     const { token, id } = await funded();
     const before = (await readStackAcresInventory(id)).wood ?? 0;
@@ -5184,7 +5202,7 @@ describe("the axe", () => {
     for (let i = 0; i < 3; i += 1) swings.push(await chopStackAcresWoodTree(token, TREE, T0));
     expect(swings.map((swing) => swing.woodChopped?.felled)).toEqual([false, false, true]);
     expect(swings[2].energy.level).toBe(ENERGY_MAX - 3 * AXE_SWING_ENERGY);
-    expect(((await readStackAcresInventory(id)).wood ?? 0) - before).toBe(8);
+    expect(((await readStackAcresInventory(id)).wood ?? 0) - before).toBe(TREE_PAYS);
   });
 
   it("will not swing when worn out, and takes nothing for the refusal", async () => {
@@ -5219,7 +5237,7 @@ describe("the axe", () => {
     const first = await chopStackAcresWoodTree(token, TREE, T0);
     const second = await chopStackAcresWoodTree(token, TREE, T0);
     expect([first.woodChopped?.felled, second.woodChopped?.felled]).toEqual([false, true]);
-    expect(((await readStackAcresInventory(id)).wood ?? 0) - woodAfterAxe).toBe(8);
+    expect(((await readStackAcresInventory(id)).wood ?? 0) - woodAfterAxe).toBe(TREE_PAYS);
   });
 
   it("can be bought for Gold instead, one level at a time", async () => {
@@ -5235,7 +5253,7 @@ describe("the axe", () => {
     await expect(upgradeStackAcresAxe(token, "gold", T0)).rejects.toBeInstanceOf(StackAcresRequestError);
     expect(await balance(token)).toBe(before - 1_500 - 8_000);
     // The best axe fells a tree in one.
-    expect((await chopStackAcresWoodTree(token, TREE, T0)).woodChopped).toMatchObject({ felled: true, quantity: 8 });
+    expect((await chopStackAcresWoodTree(token, TREE, T0)).woodChopped).toMatchObject({ felled: true, quantity: TREE_PAYS });
   });
 
   it("takes nothing when the farm is short", async () => {
@@ -5742,7 +5760,7 @@ describe("skills", () => {
   it("starts every skill at nothing, and a read moves nothing", async () => {
     const { token, id } = await funded();
     const view = await readStackAcres(token, T0);
-    expect(view.skills).toEqual({ farming: 0, forestry: 0, fishing: 0, husbandry: 0, hunting: 0 });
+    expect(view.skills).toEqual({ farming: 0, forestry: 0, fishing: 0, husbandry: 0, hunting: 0, fitness: 0 });
     expect(await xpOf(id, "forestry")).toBe(0);
   });
 
@@ -5857,7 +5875,7 @@ describe("skills", () => {
         ((await readStackAcresInventory(skilled.id)).wood ?? 0) - woodBefore[1],
       ];
       expect(gained[1]).toBe(gained[0]);
-      expect(gained[0]).toBe(8);
+      expect(gained[0]).toBe(TREE_PAYS);
       expect([await balance(plain.token), await balance(skilled.token)]).toEqual(goldBefore);
     });
 

@@ -23,6 +23,7 @@
 
 import type { StackAcresStock } from "./catalogue";
 import { isHomesteadHoeableMapTile, isWildMapTile } from "./hoeable";
+import { FAR_FIELD_MAP_X, isFarFieldHoeable } from "./far-field-ground";
 
 /** The kinds that stand where the player puts them. Hens keep their Hen Haven spots. */
 export const HERD_STOCK = ["pig", "cattle", "hog", "steer"] as const;
@@ -47,8 +48,10 @@ export const HERD_PLACEMENT_MESSAGES: Record<HerdPlacementProblem, string> = {
 };
 
 /** Whether an animal may stand on this map square, before beds, fences and other animals. */
-export function isHerdMapTile(tx: number, ty: number): boolean {
-  return Number.isInteger(tx) && Number.isInteger(ty) && isHomesteadHoeableMapTile(tx, ty) && !isWildMapTile(tx, ty);
+export function isHerdMapTile(tx: number, ty: number, area: "homestead" | "empire" = "homestead"): boolean {
+  if (!Number.isInteger(tx) || !Number.isInteger(ty)) return false;
+  if (area === "empire") return isFarFieldHoeable(tx - FAR_FIELD_MAP_X, ty);
+  return isHomesteadHoeableMapTile(tx, ty) && !isWildMapTile(tx, ty);
 }
 
 /**
@@ -62,8 +65,9 @@ export function herdPlacementProblem(
   tx: number,
   ty: number,
   taken: { beds: ReadonlySet<string>; fences: ReadonlySet<string>; animals: ReadonlySet<string> },
+  area: "homestead" | "empire" = "homestead",
 ): HerdPlacementProblem | null {
-  if (!isHerdMapTile(tx, ty)) return "off_yard";
+  if (!isHerdMapTile(tx, ty, area)) return "off_yard";
   const key = herdKey(tx, ty);
   if (taken.beds.has(key)) return "bed";
   if (taken.fences.has(key)) return "fence";

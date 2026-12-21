@@ -40,6 +40,7 @@ async function start(page: Page) {
   });
   await page.goto("/games/stackacres");
   await page.getByRole("button", { name: "Play", exact: true }).click();
+  await page.getByRole("button", { name: "Open farm save 1" }).click();
   await page.waitForFunction(() => "__stackacres" in window, null, { timeout: 60_000 });
   await page.evaluate(() => (window as unknown as Handle).__stackacres.scene.setClock(11));
 }
@@ -63,14 +64,14 @@ test("nobody in town buys Stone, so the farm keeps it for building", async ({ co
   await tapTownPerson(page, "gus");
   const elevator = page.getByRole("dialog", { name: "Grain Elevator" });
   await expect(elevator).toBeVisible();
-  await expect(elevator).toContainText("Nothing on hand that Gus buys.");
+  await expect(elevator).toContainText("Nothing on hand that the grain elevator buys.");
   await elevator.getByRole("button", { name: "Close" }).click();
   await expect(elevator).toHaveCount(0);
 
   await tapTownPerson(page, "iris");
   const store = page.getByRole("dialog", { name: "General Store" });
   await expect(store).toBeVisible();
-  await expect(store).toContainText("Nothing on hand that Iris buys.");
+  await expect(store).toContainText("Nothing on hand that the general store buys.");
   await expect(store.locator(".sa-stock-card", { hasText: "Stone" })).toHaveCount(0);
 });
 

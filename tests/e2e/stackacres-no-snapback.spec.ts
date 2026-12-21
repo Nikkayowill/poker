@@ -23,6 +23,7 @@ interface TopdownHandle {
     units: SceneUnit[];
     clientPointFor: (x: number, y: number) => { x: number; y: number };
     placeFarmer: (area: string, at: { x: number; y: number }) => void;
+    farmerTile: () => { tx: number; ty: number };
     isWalking: () => boolean;
     soilTiles: () => { tx: number; ty: number }[];
   };
@@ -31,6 +32,7 @@ interface TopdownHandle {
 // Same squares as stackacres-instant-water.spec.ts: in the yard,
 // with the farmer starting just below BARE_BED.
 const YARD_START = { x: 456, y: 504 };
+const HARVEST_WALK_START = { x: 392, y: 472 };
 const BARE_BED = { x: 456, y: 472 };
 const BED_TILE = { tx: -4, ty: 7 };
 const ADMIN_SECRET = "playwright-admin-secret";
@@ -42,8 +44,8 @@ const SERVER_DELAY_MS = 9_000;
 /** A tap walks him the last step to the crop first, so a pick gets longer than a
  *  Use press, but still well inside the held answer. */
 const BEFORE_ANSWER_MS = 6_000;
-/** Wheat ripens in ten minutes with no water; the clocks are moved past that rather than waited out. */
-const WHEAT_RIPENS_MS = 11 * 60 * 1000;
+/** Wheat ripens after four 15-minute growing days without water. */
+const WHEAT_RIPENS_MS = 61 * 60 * 1000;
 
 const handle = (page: Page) =>
   page.evaluate(() => {
@@ -119,6 +121,7 @@ async function openSlowFarmWithWheat(browser: Browser) {
   });
   await page.goto("/games/stackacres");
   await page.getByRole("button", { name: "Play", exact: true }).click({ timeout: 15_000 });
+  await page.getByRole("button", { name: "Open farm save 1" }).click({ timeout: 15_000 });
   await page.waitForFunction(() => "__stackacres" in window, null, { timeout: 60_000 });
   await page.waitForTimeout(3_000);
   await dismissRay(page);
@@ -126,11 +129,17 @@ async function openSlowFarmWithWheat(browser: Browser) {
   const answered: string[] = [];
   await page.route("**/api/stackacres/actions", async (route) => {
     const request = route.request();
+    const { action } = JSON.parse(request.postData() ?? "{}");
+    // Advancing the farm clock can also settle a departing bus. Only hold the field actions under test.
+    if (action !== "collect" && action !== "place-soil-tile") {
+      await route.continue();
+      return;
+    }
     await new Promise((resolve) => setTimeout(resolve, SERVER_DELAY_MS));
     const headers = { ...request.headers() };
     delete headers.origin;
     const response = await farmerContext.request.post(request.url(), { headers, data: request.postData() ?? "" });
-    answered.push(`${JSON.parse(request.postData() ?? "{}").action}:${response.status()}`);
+    answered.push(`${action}:${response.status()}`);
     await route.fulfill({ response });
   });
 
@@ -184,24 +193,31 @@ async function openSlowFarmWithWheat(browser: Browser) {
         .toBe("ready");
       answered.length = 0;
     },
-    slots: page.locator(".sa-belt-slot"),
   };
 }
 
-test("a crop that ripened on screen leaves the ground the moment it is picked", async ({ browser }) => {
+test("a ripe crop has no global harvest button and is picked after walking up to it", async ({ browser }) => {
   test.setTimeout(240_000);
   const farm = await openSlowFarmWithWheat(browser);
   try {
-    const { page, answered, slots, cropId, tap, ripen } = farm;
+    const { page, answered, cropId, tap, ripen } = farm;
     // Ripe by the page's own clock; the last answer the page had said "working".
     await ripen();
+    await expect(page.getByRole("button", { name: /^Bring in/i })).toHaveCount(0);
+    await page.evaluate(
+      (start) => (window as unknown as { __stackacres: TopdownHandle }).__stackacres.scene.placeFarmer("homestead", start),
+      HARVEST_WALK_START,
+    );
 
-    // The hand, then a tap on the crop: he is already beside it.
-    await slots.nth(0).click();
+    // The crop stays in the ground while he walks to the side of the bed.
     await tap(BARE_BED);
+    await page.waitForFunction(() => (window as unknown as { __stackacres: TopdownHandle }).__stackacres.scene.isWalking());
+    expect((await handle(page)).units.find((unit) => unit.id === cropId)?.state).toBe("ready");
     await expect
       .poll(async () => (await handle(page)).units.some((u) => u.id === cropId), { timeout: BEFORE_ANSWER_MS, intervals: [50] })
       .toBe(false);
+    expect(await page.evaluate(() => (window as unknown as { __stackacres: TopdownHandle }).__stackacres.scene.farmerTile()))
+      .toEqual({ tx: 27, ty: 29 });
     expect(answered).toEqual([]);
 
     await expect.poll(() => answered, { timeout: SERVER_DELAY_MS * 3 }).toEqual(["collect:200"]);
@@ -216,7 +232,7 @@ test("a bed hoed while an older answer is still out never flicks back to grass",
   test.setTimeout(240_000);
   const farm = await openSlowFarmWithWheat(browser);
   try {
-    const { page, answered, slots, tap, ripen } = farm;
+    const { page, answered, tap, ripen } = farm;
     await ripen();
 
     // Pick the wheat: its answer is read on the server before the hoe below
@@ -224,15 +240,13 @@ test("a bed hoed while an older answer is still out never flicks back to grass",
     const t0 = Date.now();
     const marks: string[] = [];
     const mark = (what: string) => marks.push(`${what} +${Date.now() - t0}ms answered=${answered.join("|")}`);
-    await slots.nth(0).click();
     await tap(BARE_BED);
     await expect.poll(async () => (await handle(page)).units.length, { timeout: BEFORE_ANSWER_MS }).toBe(0);
     mark("picked");
 
     // Then hoe the square beside it.
     const before = (await handle(page)).beds.length;
-    await slots.nth(1).click();
-    mark("hoe in hand");
+    mark("next square");
     await tap({ x: BARE_BED.x + 16, y: BARE_BED.y });
     mark("tapped");
     await expect

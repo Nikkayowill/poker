@@ -1,5 +1,6 @@
 "use client";
 
+import { rayPortrait } from "@/lib/stackacres/ray-portrait";
 import { X } from "lucide-react";
 import { useModalDismiss } from "@/components/use-modal-dismiss";
 import { nextStep, type Chapter, type ChapterView } from "@/lib/stackacres/chapters";
@@ -24,7 +25,7 @@ export function StackAcresChapterCard({ chapter, built, next, onClose }: { chapt
           </button>
         </header>
         <div className="htp-body">
-          <img src="/stackacres-td/portraits/ray-happy.png" alt="" className="sa-ray-welcome-portrait" />
+          <img src={rayPortrait("happy")} alt="" className="sa-ray-welcome-portrait" />
           <p>&ldquo;{chapter.doneLine}&rdquo;</p>
           {opened && <p className="sa-chapter-opened">{opened}.</p>}
           <p className="sa-chapter-next">

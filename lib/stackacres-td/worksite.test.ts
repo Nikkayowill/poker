@@ -5,7 +5,7 @@ import { tileKey, tilePath, type Grid } from "./movement";
 import { Board, Crowd, gridRouter, keyOf, standingAt, stepWalk, walkAmong, type Job, type Tile } from "./work-board";
 import { DEFAULT_PROFILE, LOOK_EVERY_MS, Worker, type Plan, type WorkContext, type WorkerProfile } from "./work-crew";
 import { STORE_SHOPPERS, STORE_STAFF } from "./store-cast";
-import { WORKSITE_TUNING, bareShelves, Worksite, marketGrid, marketLayout, type MarketArea, type Post, type WorksiteEvent } from "./worksite";
+import { WORKSITE_TUNING, bareShelves, quietShop, Worksite, marketGrid, marketLayout, type MarketArea, type Post, type WorksiteEvent } from "./worksite";
 
 const AREA = JSON.parse(readFileSync(join(process.cwd(), "public/stackacres-td/areas/grocery/area.json"), "utf8")) as MarketArea;
 const GRID = marketGrid(AREA);
@@ -225,6 +225,33 @@ describe("a day at the market", () => {
     }
   });
 
+  it("customers take a cart from the rack on the way in and put it back before they leave", DAY, () => {
+    expect(LAYOUT.carts?.length).toBeGreaterThan(0);
+    const rack = new Set((LAYOUT.carts ?? []).map(keyOf));
+    const site = market();
+    const atRack = new Set<string>();
+    const lastCart = new Map<string, boolean>();
+    const hadOne = new Set<string>();
+    const gone = new Set<string>();
+    run(site, 12 * 60_000, () => {
+      const now = new Set<string>();
+      for (const c of site.view().customers) {
+        now.add(c.id);
+        if (rack.has(keyOf(c.tile))) atRack.add(c.id);
+        // Nobody pushes a cart they haven't been to the rack for.
+        if (c.cart) {
+          hadOne.add(c.id);
+          expect(atRack.has(c.id), `${c.id} has a cart without visiting the rack`).toBe(true);
+        }
+        lastCart.set(c.id, c.cart);
+      }
+      for (const id of lastCart.keys()) if (!now.has(id)) gone.add(id);
+    });
+    expect(hadOne.size).toBeGreaterThan(0);
+    // Everyone who took a cart had handed it back by the time they left.
+    for (const id of gone) if (hadOne.has(id)) expect(lastCart.get(id), `${id} left holding a cart`).toBe(false);
+  });
+
   it("never makes or loses anything", DAY, () => {
     const site = market();
     const stocked = () => {
@@ -366,7 +393,7 @@ describe("a day at the market", () => {
     run(site, 2 * 60_000, () => {
       for (const c of store.customers) {
         if (!lanes.has(keyOf(c.walker.tile))) continue;
-        expect(["TILL_LINE", "TO_TILL", "PAY", "LEAVE", "DESPAIR"], `${c.state} at ${keyOf(c.walker.tile)}`).toContain(c.state);
+        expect(["TILL_LINE", "TO_TILL", "PAY", "RETURN_CART", "LEAVE", "DESPAIR"], `${c.state} at ${keyOf(c.walker.tile)}`).toContain(c.state);
       }
     });
   });
@@ -514,5 +541,18 @@ describe("when the supply bus left short", () => {
     expect(bare.openStock).toBeLessThan(0.5);
     expect(bare.delivery).toBeLessThan(WORKSITE_TUNING.delivery);
     expect(bare.deliveries.length).toBeLessThan(WORKSITE_TUNING.deliveries.length);
+  });
+});
+
+describe("the shop before it is the farmer's", () => {
+  it("is quieter than the owned shop over the same morning", () => {
+    const busy = (tuning: typeof WORKSITE_TUNING) => {
+      const site = market({ tuning, hourAt: () => 12 });
+      let most = 0;
+      run(site, 5 * 60_000, () => { most = Math.max(most, site.view().customers.length); });
+      return most;
+    };
+    expect(busy(quietShop(WORKSITE_TUNING))).toBeLessThan(busy(WORKSITE_TUNING));
+    expect(busy(quietShop(WORKSITE_TUNING))).toBeLessThanOrEqual(8);
   });
 });

@@ -1,7 +1,7 @@
 import Phaser from "phaser";
 import { fishFlight, fishFrame } from "@/lib/stackacres-td/fish-catch";
 import { advanceAngling, startAngling, type Angling } from "@/lib/stackacres-td/angling";
-import { ROD_TIP } from "@/lib/stackacres-td/fishing-cast";
+import { ROD_TIP, rodOutFrame } from "@/lib/stackacres-td/fishing-cast";
 import type { Dir } from "@/lib/stackacres-td/npc-routine";
 
 /** Over the water and the people on it. */
@@ -89,7 +89,8 @@ export class AnglerRig {
   }
 
   private tip(fisher: Fisher, run: Run): { x: number; y: number } {
-    const rod = ROD_TIP[run.facing === "left" ? "75" : "79"];
+    // Every angler's cast is the same exported art as the farmer's, so his rod-out tip is theirs too.
+    const rod = ROD_TIP[rodOutFrame(run.facing)];
     return { x: fisher.x + rod.x, y: fisher.y + rod.y };
   }
 

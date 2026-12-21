@@ -27,7 +27,6 @@ describe("first-run steps", () => {
     );
     for (const step of FIRST_RUN_STEPS) {
       if (step.action.kind !== "link") continue;
-      if (step.action.href === "/games") continue; // the arcade index, not a game
       expect(liveHrefs.has(step.action.href)).toBe(true);
     }
   });

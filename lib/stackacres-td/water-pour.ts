@@ -1,8 +1,10 @@
 /**
  * Water leaving the can.
  *
- * The farmer's `water` animation is four frames, and on the fourth the can is
- * tipped spout-down. The water pours on that frame, not on the tap: drops leave
+ * The farmer's `water` animation is four beats of the LimeZu watering row
+ * (art/stackacres-td/limezu/characters.py), and on the fourth the can is
+ * tipped. The pack draws its own stream; the exporter takes it off so the
+ * water here is the only water. The water pours on that frame, not on the tap: drops leave
  * the spout, fall onto the square he is watering and splash there. Without it
  * he mimes with an empty can and the bed just changes colour.
  *
@@ -27,7 +29,7 @@ export const POUR_FRAMES_BEFORE = 3;
 export const POUR_FRAME_INDEX = POUR_FRAMES_BEFORE + 1;
 
 /** Ms from the start of a watering loop to the can tipping. */
-export const POUR_MS = 480;
+export const POUR_MS = 360;
 
 /** How long the can stays tipped. Every drop leaves the spout inside it. */
 export const POUR_HOLD_MS = 160;
@@ -39,10 +41,11 @@ export const POUR_HOLD_MS = 160;
  * is held out behind him.
  */
 export const SPOUT: Readonly<Record<Facing, { at: Point; lift: number }>> = {
-  down: { at: { x: -4, y: -2 }, lift: 4 },
-  up: { at: { x: 7, y: -18 }, lift: 10 },
-  left: { at: { x: -15, y: -6 }, lift: 6 },
-  right: { at: { x: 14, y: -6 }, lift: 6 },
+  down: { at: { x: -1, y: -9 }, lift: 4 },
+  // Facing away he holds the can in front of him, out of sight: the water leaves from just over his head.
+  up: { at: { x: 0, y: -22 }, lift: 10 },
+  left: { at: { x: -16, y: -21 }, lift: 6 },
+  right: { at: { x: 15, y: -21 }, lift: 6 },
 };
 
 /**

@@ -3,12 +3,12 @@
  *
  * Three of the City's townsfolk (art/stackacres-td/areas/rig/city.py) stand in for the places a
  * Midwest farm sold through: Gus down by the quay is the grain elevator, Iris outside the grocery is the
- * general store, and Hank on the market square is the sale barn. Real buildings come with a later redraw of
- * the City; for now the person is the place.
+ * general store, and Hank on the market square is the sale barn. Each is a building with a counter now
+ * (art/stackacres-td/limezu/places.py): the elevator beside the windmill, the general store and the sale barn.
  *
  * Every item has exactly one buyer, or none (`ITEM_BUYER` below is a full Record, so a new item will not
  * compile until someone decides who takes it). The `sell` action names its buyer and the server refuses an
- * item that buyer does not take, so selling means walking to the right person.
+ * item that buyer does not take, so selling means walking to the right counter.
  *
  * NOBODY BUYS STONE, IRON ORE OR METAL. The Crop Fields' boulders are the only Stone and Ore a farm will
  * ever have and they never grow back, and the acres, the Feed Silo, the Smelter and the Far Field are all
@@ -31,7 +31,7 @@ export interface TownBuyerDef {
   readonly title: string;
   /** What they say when the sheet opens. */
   readonly greeting: string;
-  /** What they buy, for a line like "Gus buys grain." */
+  /** What they buy, for a line like "The elevator buys grain." */
   readonly buys: string;
 }
 
@@ -41,7 +41,7 @@ export const TOWN_BUYERS: Readonly<Record<TownBuyerId, TownBuyerDef>> = {
     name: "Gus",
     place: "the grain elevator",
     title: "Grain Elevator",
-    greeting: "I buy grain by the load. Wheat, corn, flour and feed.",
+    greeting: "Grain is bought by the load at the counter: wheat, corn, flour and feed.",
     buys: "grain",
   },
   "general-store": {
@@ -49,7 +49,7 @@ export const TOWN_BUYERS: Readonly<Record<TownBuyerId, TownBuyerDef>> = {
     name: "Iris",
     place: "the general store",
     title: "General Store",
-    greeting: "Eggs, milk, wool and garden crops. I'll take what the house makes too.",
+    greeting: "Eggs, milk, wool and garden crops are bought here, and so is what the house makes. Kitchen supplies are sold here too.",
     buys: "eggs, milk and garden goods",
   },
   "sale-barn": {
@@ -57,7 +57,7 @@ export const TOWN_BUYERS: Readonly<Record<TownBuyerId, TownBuyerDef>> = {
     name: "Hank",
     place: "the sale barn",
     title: "Sale Barn",
-    greeting: "I sell feeder pigs and calves. Raise them fat and I'll buy them back by weight.",
+    greeting: "Feeder pigs and calves are sold here. Raise them fat and the barn buys them back by weight.",
     buys: "hogs and steers",
   },
 };
@@ -107,6 +107,9 @@ const ITEM_BUYER: Readonly<Record<MachineItemId, TownBuyerId | null>> = {
   meat_pie: STORE,
   venison_stew: STORE,
   cured_pelt: STORE,
+  fish_fry: STORE,
+  fish_chowder: STORE,
+  catfish_stew: STORE,
   // What the pond and the woods give.
   bluegill: STORE,
   trout: STORE,
@@ -145,11 +148,13 @@ export function townBuyerOfNpc(name: string): TownBuyerId | null {
   return TOWN_BUYER_IDS.find((id) => TOWN_BUYERS[id].npc === name) ?? null;
 }
 
-/** "Gus buys this at the grain elevator.", or what to do with something nobody buys. */
+/** "The grain elevator in town buys this.", or what to do with something nobody buys. */
+const cap = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
+
 export function whoBuysLine(item: MachineItemId): string {
   const buyer = townBuyerFor(item);
   if (buyer === null) {
     return item === "hunting_tag" ? "A licence. Nobody in town buys it." : "Nobody in town buys this. Keep it for building.";
   }
-  return `${TOWN_BUYERS[buyer].name} buys this at ${TOWN_BUYERS[buyer].place} in town.`;
+  return `${cap(TOWN_BUYERS[buyer].place)} in town buys this.`;
 }

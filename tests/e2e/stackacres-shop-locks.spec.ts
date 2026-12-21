@@ -143,6 +143,7 @@ test("the supply store shows a locked row greyed, named and told what it wants",
     await page.addInitScript(() => window.localStorage.setItem("sa-ray-welcomed", "1"));
     await page.goto("/games/stackacres");
     await page.getByRole("button", { name: "Play", exact: true }).click({ timeout: 15_000 });
+    await page.getByRole("button", { name: "Open farm save 1" }).click({ timeout: 15_000 });
     await page.waitForFunction(() => Boolean((window as unknown as { __stackacres?: unknown }).__stackacres));
     await page.waitForTimeout(1500);
 

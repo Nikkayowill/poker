@@ -1,5 +1,5 @@
 /**
- * Where the Crop Fields' overgrowth stands: the wild land round the Homestead's yard.
+ * Where the Crop Fields' overgrowth stands: the wild land south and east of the Homestead yard.
  *
  * The wild land starts covered in trees, boulders and scrub
  * (./land-clearing.ts's "cropfields" list), and a square with something
@@ -26,11 +26,13 @@ import { dealLandObstacles, type LandObstaclePlacement } from "@/lib/stackacres-
 import { tileKey } from "@/lib/stackacres-td/movement";
 import { isHoeableMapTile, isWildMapTile, soilToMapTile } from "./hoeable";
 import { HOMESTEAD_MAP_HEIGHT, HOMESTEAD_MAP_WIDTH, HOMESTEAD_WALKABLE_ROWS } from "./homestead-ground";
-import { LAND_OBSTACLES } from "./land-clearing";
+import { KITCHEN_GARDEN_WEEDS, WILD_LAND_OBSTACLES } from "./land-clearing";
+import { farFieldObstacleOnMapTile } from "./far-field-obstacles";
+import { FAR_FIELD_MAP_X } from "./far-field-ground";
 
 const MAP_TILE = 16;
-/** Where the farmer starts, on the road in front of the house: SPAWN in art/stackacres-td/areas/rig/homestead.py. */
-const START = { tx: 31, ty: 21 } as const;
+/** Where the farmer starts, on the road in front of the house: SPAWN in art/stackacres-td/limezu/homestead.py. */
+const START = { tx: 29, ty: 25 } as const;
 const SEED = 0x5eed_f1e1d;
 
 let dealt: readonly LandObstaclePlacement[] | null = null;
@@ -51,7 +53,7 @@ export function cropFieldObstaclePlacements(): readonly LandObstaclePlacement[] 
     }
   }
   dealt = dealLandObstacles(
-    LAND_OBSTACLES.cropfields,
+    WILD_LAND_OBSTACLES,
     {
       width: HOMESTEAD_MAP_WIDTH,
       height: HOMESTEAD_MAP_HEIGHT,
@@ -65,9 +67,14 @@ export function cropFieldObstaclePlacements(): readonly LandObstaclePlacement[] 
   return dealt;
 }
 
-/** The Crop Fields obstacle dealt onto this map tile, if any, standing or not. */
+export const kitchenGardenWeedPlacements: readonly LandObstaclePlacement[] = KITCHEN_GARDEN_WEEDS.map(
+  ({ id, tx, ty }) => ({ id, kind: "scrub", tx, ty, x: tx * MAP_TILE + MAP_TILE / 2, y: (ty + 1) * MAP_TILE }),
+);
+
+/** Standing or cleared growth on a Homestead map tile. */
 export function cropFieldObstacleOnMapTile(mx: number, my: number): LandObstaclePlacement | null {
-  return cropFieldObstaclePlacements().find((p) => p.tx === mx && p.ty === my) ?? null;
+  const atTile = (p: LandObstaclePlacement) => p.tx === mx && p.ty === my;
+  return kitchenGardenWeedPlacements.find(atTile) ?? cropFieldObstaclePlacements().find(atTile) ?? null;
 }
 
 /** The Crop Fields obstacle dealt onto the map tile under this soil tile, if any. */
@@ -79,7 +86,11 @@ export function cropFieldObstacleOnSoilTile(tx: number, ty: number): LandObstacl
 /** Whether a Crop Fields obstacle still stands on this soil tile, given the ids already cleared. */
 export function overgrownSoilTile(tx: number, ty: number, cleared: ReadonlySet<string>): boolean {
   const obstacle = cropFieldObstacleOnSoilTile(tx, ty);
-  return obstacle !== null && !cleared.has(obstacle.id);
+  if (obstacle !== null && !cleared.has(obstacle.id)) return true;
+  const { mx, my } = soilToMapTile(tx, ty);
+  if (mx < FAR_FIELD_MAP_X) return false;
+  const far = farFieldObstacleOnMapTile(mx - FAR_FIELD_MAP_X, my);
+  return far !== null && !cleared.has(far.id);
 }
 
 /** What the hoe says when something is still standing on the square. */

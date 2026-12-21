@@ -170,11 +170,6 @@
   --sa-9-go-down: url("/stackacres-td/ui/btn-green-down.png");
   --sa-9-wash: url("/stackacres-td/ui/btn-wash.png");
   --sa-9-wash-down: url("/stackacres-td/ui/btn-wash-down.png");
-  --sa-9-barn: url("/stackacres-td/ui/btn-red.png");
-  --sa-9-barn-down: url("/stackacres-td/ui/btn-red-down.png");
-  --sa-9-gold: url("/stackacres-td/ui/btn-gold.png");
-  --sa-9-slot: url("/stackacres-td/ui/slot.png");
-  --sa-9-slot-on: url("/stackacres-td/ui/slot-on.png");
   --sa-9-card: url("/stackacres-td/ui/card.png");
   --sa-9-card-on: url("/stackacres-td/ui/card-sel.png");
   --sa-9-plaque: url("/stackacres-td/ui/plaque.png");
@@ -207,6 +202,17 @@
     -1.5px -1.5px 0 var(--sa-outline), 1.5px -1.5px 0 var(--sa-outline),
     -1.5px 1.5px 0 var(--sa-outline), 1.5px 1.5px 0 var(--sa-outline),
     0 2px 0 var(--sa-outline), 0 3px 6px rgba(52, 34, 18, .5);
+}
+
+/* LimeZu Farm pixels stay at their native grid and only use integer-sized
+   source families when the chrome asks for a larger icon. */
+.sa-asset-icon {
+  display: inline-block;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  background: var(--sa-asset) center / contain no-repeat;
+  image-rendering: pixelated;
 }
 
 /* Every glyph on this surface, including the ones inside shared components
@@ -571,121 +577,97 @@
 }
 
 
-/* ---- the thumb stick --------------------------------------------------
- * Bottom-left, where a left thumb rests with the phone on its side
- * (stackacres-td/joystick.tsx). Touch screens only: a mouse clicks where it
- * wants to go. */
+/* ---- the thumb controls -----------------------------------------------
+ * Movement bottom-left, action bottom-right: where both thumbs rest with the phone on its side
+ * (stackacres-td/joystick.tsx, use-key.tsx). Both are fixed on screen so a young player sees them
+ * before touching them, both sit on the one bottom line, and both size off --hud-thumb. The stick is
+ * touch only; the Use key shows on a mouse too, since it is the only way to work the square underfoot
+ * without tapping it. Holding the key while walking strokes a whole row. Neither carries text. */
+.sa-joystick,
+.sa-use-key {
+  position: absolute;
+  bottom: var(--hud-bottom);
+  z-index: 3;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  transition: opacity var(--duration-fast, 120ms), transform var(--duration-fast, 120ms);
+}
+
 .sa-joystick {
   --kx: 0px;
   --ky: 0px;
   display: none;
-  position: absolute;
-  right: max(22px, calc(var(--safe-right) + 10px));
-  bottom: max(18px, calc(var(--safe-bottom) + 8px));
-  z-index: 3;
-  width: 100px;
-  height: 100px;
-  border: 2px solid var(--sa-paint-line);
-  border-radius: 50%;
-  background: var(--sa-paint-fill);
-  box-shadow: var(--sa-paint-rim-sm), var(--sa-drop);
+  left: var(--hud-left);
+  width: var(--hud-thumb);
+  height: var(--hud-thumb);
+  background: url("/stackacres-td/ui/joy.png") center / 100% 100% no-repeat;
+  image-rendering: pixelated;
   touch-action: none;
-  user-select: none;
-  -webkit-user-select: none;
-  -webkit-touch-callout: none;
-  opacity: .78;
-  transition: opacity var(--duration-fast, 120ms);
+  opacity: .9;
 }
-
 @media (pointer: coarse) {
   .sa-joystick { display: block; }
 }
-
 .sa-joystick.is-held { opacity: 1; }
 
-/* Both controls stand down for a cast: the farmer is locked on the dock and
-   neither key would do anything, so leaving them lit reads as the game having
-   stopped responding (stackacres-td/topdown-world.tsx's `castLocked`). Faded
-   rather than unmounted, so a thumb already resting on one still gets its
-   release. */
+/* Written from a ref while dragging (joystick.tsx), so the knob tracks the thumb exactly and only
+   eases on the way back to centre. */
+.sa-joystick-knob {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 44%;
+  height: 44%;
+  background: url("/stackacres-td/ui/nub.png") center / 100% 100% no-repeat;
+  image-rendering: pixelated;
+  transform: translate3d(var(--kx), var(--ky), 0);
+  transition: transform 160ms var(--sa-ease-out, ease-out);
+  will-change: transform;
+  pointer-events: none;
+}
+.sa-joystick.is-held .sa-joystick-knob { transition: none; }
+
+.sa-use-key {
+  right: var(--hud-right);
+  display: grid;
+  place-items: center;
+  width: calc(var(--hud-thumb) * .8);
+  height: calc(var(--hud-thumb) * .8);
+  padding: 0;
+  border: 2px solid var(--sa-ink);
+  border-radius: 50%;
+  background: var(--sa-corn);
+  box-shadow: inset 0 3px 0 #fff6bb, inset 0 -5px 0 var(--sa-corn-rim), var(--sa-drop);
+  cursor: pointer;
+  opacity: .95;
+}
+.sa-use-key svg {
+  width: 50%;
+  height: 50%;
+  fill: var(--sa-ink);
+  pointer-events: none;
+}
+.sa-use-key.is-held {
+  opacity: 1;
+  transform: scale(.94);
+  background: var(--sa-harvest);
+  box-shadow: inset 0 2px 0 #fff0a8, inset 0 -2px 0 var(--sa-harvest-2);
+}
+
+/* Both stand down for a cast: the farmer is locked on the dock and neither would do anything
+   (topdown-world.tsx's `castLocked`). Faded, not unmounted, so a thumb already resting on one
+   still gets its release. */
 .sa-joystick.is-away,
 .sa-use-key.is-away {
   opacity: 0;
   pointer-events: none;
 }
 
-.sa-joystick-knob {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 44px;
-  height: 44px;
-  margin: -22px 0 0 -22px;
-  border: 2px solid var(--sa-paint-line);
-  border-radius: 50%;
-  background: color-mix(in srgb, var(--sa-cream) 82%, transparent);
-  box-shadow: var(--sa-paint-rim-sm), var(--sa-drop);
-  transform: translate3d(var(--kx), var(--ky), 0);
-  transition: transform 160ms var(--sa-ease-out, ease-out);
-  will-change: transform;
-  pointer-events: none;
-}
-
-/* Under the thumb it tracks exactly; the ease is only for springing back. */
-.sa-joystick.is-held .sa-joystick-knob {
-  background: var(--sa-corn);
-  transition: none;
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .sa-joystick-knob { transition: none; }
-}
-
-/* ---- the Use key ------------------------------------------------------
- * Bottom right, across from the thumb stick: the left thumb walks while the
- * right one chops, waters or harvests, and holding it down while walking is
- * what strokes a whole row (stackacres-td/use-key.tsx). Shown on a mouse too,
- * unlike the stick, because it is the only way to work the square underfoot
- * without tapping it. */
-.sa-use-key {
-  position: absolute;
-  left: max(22px, calc(var(--safe-left) + 10px));
-  bottom: max(18px, calc(var(--safe-bottom) + 8px));
-  z-index: 3;
-  display: grid;
-  place-items: center;
-  width: 72px;
-  height: 72px;
-  padding: 0;
-  border: 2px solid var(--sa-paint-line);
-  border-radius: 50%;
-  background: var(--sa-paint-fill);
-  box-shadow: var(--sa-paint-rim-sm), var(--sa-drop);
-  touch-action: none;
-  user-select: none;
-  -webkit-user-select: none;
-  -webkit-touch-callout: none;
-  cursor: pointer;
-  opacity: .78;
-  transition: opacity var(--duration-fast, 120ms), transform var(--duration-fast, 120ms);
-}
-
-.sa-use-key svg {
-  width: 38px;
-  height: 38px;
-  fill: color-mix(in srgb, var(--sa-cream) 82%, transparent);
-  pointer-events: none;
-}
-
-.sa-use-key.is-held {
-  opacity: 1;
-  transform: scale(.94);
-}
-
-.sa-use-key.is-held svg { fill: var(--sa-corn); }
-
-@media (prefers-reduced-motion: reduce) {
-  .sa-use-key { transition: none; }
+  .sa-joystick-knob,
+  .sa-use-key,
+  .sa-kit-key { transition: none; }
   .sa-use-key.is-held { transform: none; }
 }
 
@@ -757,69 +739,76 @@
   flex: none;
 }
 
-/* The screen shown while the Phaser scene boots: just the wordmark, breathing
-   gently, over a solid dark ground -- no farm art, no flavor text, nothing
-   that hints at the layout underneath. `z-index` here is deliberate and
-   matters: everything else in .sa-field (toolbelt, signpost, camera buttons)
-   carries its own z-index up to 5 for stacking
-   *among themselves*, and without a higher one here those later DOM siblings
-   painted on TOP of this overlay -- the very "you can see all the elements
-   while it's loading" bug this screen exists to prevent. Fills .sa-field
-   exactly, same box the old Ray-cutout version filled.
-   `bootPhase` (stackacres-farm.tsx, useMinHoldFade) holds this up for a
-   minimum beat and fades it out rather than swapping straight to the world
-   the instant onReady fires -- onReady lands before Phaser's own render
-   loop has actually painted a frame, so an abrupt swap could expose that
-   gap as a pop. The fade covers it. */
+/* Keep the same lake in view from the route fallback through world boot.
+   The in-field overlay must cover the HUD until Phaser paints its first frame. */
 .sa-loading {
   position: absolute;
   inset: 0;
   z-index: 10;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 24px 20px;
-  margin: 0;
-  background: var(--sa-choc-rim);
-  opacity: 1;
+  overflow: hidden;
+  background: #58439a;
+  image-rendering: pixelated;
   transition: opacity 320ms ease;
-  pointer-events: none;
 }
-.sa-loading-hiding {
-  opacity: 0;
+.sa-loading-full { position: fixed; z-index: 9999; }
+.sa-loading-hiding { opacity: 0; pointer-events: none; }
+.sa-loading .sa-play-logo { filter: drop-shadow(0 4px 0 #32162e55); }
+
+.sa-loading-status,
+.sa-loading-error {
+  position: absolute;
+  right: max(4vw, env(safe-area-inset-right, 0px) + 8px);
+  bottom: max(8dvh, env(safe-area-inset-bottom, 0px) + 8px);
+  color: #fff5d6;
+  text-align: center;
+  background: #382039;
+  border: 3px solid #301b30;
+  border-radius: 8px;
+  box-shadow: inset 0 0 0 2px #bc7656, 0 4px #29163188;
+  padding: 10px 16px 12px;
 }
 
-.sa-loading-logo {
-  width: 372px;
-  max-width: 88vw;
-  height: auto;
-  image-rendering: pixelated;
-  filter: drop-shadow(0 4px 12px rgba(0, 0, 0, .4));
-  animation: sa-loading-breathe 1800ms ease-in-out infinite;
+.sa-loading-status {
+  width: clamp(160px, 22vw, 260px);
+  font: 700 clamp(18px, 4dvh, 25px)/1.2 var(--sa-font-pixel);
 }
-@keyframes sa-loading-breathe {
-  0%, 100% { opacity: 1; }
-  50% { opacity: .6; }
+.sa-loading-track {
+  display: block;
+  margin-top: 6px;
+  background: #21152e;
+  padding: 2px;
+}
+.sa-loading-track::before {
+  content: "";
+  display: block;
+  width: 40%;
+  height: 8px;
+  background: linear-gradient(#fff3a0 25%, #ffc344 25% 75%, #ef8528 75%);
+  animation: sa-loading-glide 1.3s steps(24) infinite alternate;
+}
+@keyframes sa-loading-glide {
+  to { transform: translateX(150%); }
 }
 
 .sa-loading-error {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 12%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
+  display: grid;
+  justify-items: center;
   gap: 10px;
-  pointer-events: auto;
-  color: #fff;
-  font-family: var(--sa-font);
+  max-width: min(340px, 85vw);
+  max-height: 62%;
+  overflow: auto;
+  font: 700 16px/1.3 var(--sa-font);
 }
 .sa-loading-error p { margin: 0; }
-
+.sa-loading-error .sa-loading-action {
+  padding-inline: 18px;
+  min-width: 130px;
+  font: 700 17px/1 var(--sa-font-pixel);
+  text-decoration: none;
+}
 @media (prefers-reduced-motion: reduce) {
   .sa-loading { transition: none; }
-  .sa-loading-logo { animation: none; }
+  .sa-loading-track::before { animation: none; width: 100%; }
 }
 
 /* ---- the pressable key -----------------------------------------------
@@ -833,8 +822,8 @@
 .sa-music-toggle,
 .sa-belt-slot,
 .sa-use-key,
+.sa-kit-key,
 .sa-buy-btn,
-.sa-harvest-all,
 .sa-gel-token,
 .sa-cta,
 .sa-theme .sa-sheet-close {
@@ -853,7 +842,6 @@
 .sa-music-toggle:active,
 .sa-belt-slot:active,
 .sa-buy-btn:not(:disabled):active,
-.sa-harvest-all:not(:disabled):active,
 .sa-gel-token:not(:disabled):active,
 .sa-cta:not(:disabled):active,
 .sa-theme .sa-sheet-close:active {
@@ -870,10 +858,9 @@
 .sa-music-toggle:focus-visible,
 .sa-belt-slot:focus-visible,
 .sa-use-key:focus-visible,
+.sa-kit-key:focus-visible,
 .sa-buy-btn:focus-visible,
-.sa-harvest-all:focus-visible,
 .sa-gel-token:focus-visible,
-.sa-map-place:focus-visible,
 .sa-cta:focus-visible,
 .sa-theme .sa-sheet-close:focus-visible {
   outline: 3px solid var(--sa-corn);
@@ -884,66 +871,10 @@
    can't afford still reads as a button. Each one carries a `title` saying
    why (see district-panel.ts's `seedReason`). */
 .sa-buy-btn:disabled,
-.sa-harvest-all:disabled,
 .sa-gel-token:disabled,
 .sa-cta:disabled {
   filter: saturate(.35) brightness(.94);
   cursor: not-allowed;
-}
-
-/* ---- the tool belt ----------------------------------------------------
-   Four slots stacked down the left edge: hand, hoe, watering can, seed pouch
-   (stackacres-toolbelt.tsx). A column keeps the belt out of the top row, which
-   is already full of the back link and Map on a short phone. */
-.sa-toolbelt {
-  position: absolute;
-  top: calc(var(--sa-header-h) + 10px);
-  left: calc(10px + var(--safe-left));
-  z-index: 3;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-}
-
-.sa-belt-slot {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: var(--sa-tap);
-  height: var(--sa-tap);
-  border: 2px solid var(--sa-paint-line);
-  border-radius: var(--sa-r-chip);
-  background: var(--sa-paint-fill-open);
-  box-shadow: var(--sa-paint-rim-sm), var(--sa-drop);
-  color: var(--sa-ink);
-  font-family: var(--sa-font);
-  -webkit-tap-highlight-color: transparent;
-  touch-action: manipulation;
-}
-
-/* Held: the same corn tint every selected surface on the farm wears. */
-.sa-belt-slot.is-held {
-  background: var(--sa-tint-corn);
-  box-shadow: var(--sa-paint-rim-lit);
-}
-
-/* Run out of what it uses. Still pressable -- the refusal says why, which
-   teaches more than a dead key does. */
-.sa-belt-slot.is-spent { opacity: .55; }
-
-/* How much soil, water or seed the slot has left, in its corner. */
-.sa-belt-count {
-  position: absolute;
-  right: 1px;
-  bottom: 0;
-  padding: 0 3px;
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--sa-ink) 72%, transparent);
-  color: var(--sa-cream);
-  font-size: 10px;
-  font-weight: 800;
-  line-height: 1.4;
 }
 
 /* ---- the seed wheel ---------------------------------------------------
@@ -980,77 +911,93 @@
 /* ---- the hint and the toast ------------------------------------------ */
 /* ---- the world map (stackacres-map-sheet.tsx) ------------------------- */
 
-/* The eight places, laid out the way they join up. It replaced the How to
-   Play modal, so it is the one screen that has to be readable at a glance on
-   a phone held sideways: fixed-ratio cells, no scrolling inside the grid. */
-.sa-map-grid {
-  display: grid;
-  grid-template-columns: repeat(var(--sa-map-cols), 1fr);
-  grid-auto-rows: minmax(46px, auto);
-  gap: 6px;
-  margin: 2px 0 10px;
+/* The world as a picture, laid out the way the gates join up: Town Square, the Country Road, the Homestead and
+   the Far Field in a row, the Deep Woods above. Wider than a phone, so it scrolls sideways. Nothing on it is a
+   button. */
+.sa-map-world {
+  overflow: auto;
+  max-height: min(calc(100dvh - 170px), 460px);
+  margin: 2px 0 8px;
+  padding: 8px;
+  border-radius: 12px;
+  background: var(--sa-paint-fill-open);
+  box-shadow: var(--sa-paint-rim-sm);
+  -webkit-overflow-scrolling: touch;
 }
-
-.sa-map-place {
+.sa-map-canvas { position: relative; }
+.sa-map-area {
+  position: absolute;
+  margin: 0;
+  border: 2px solid var(--sa-paint-line);
+  border-radius: 6px;
+  overflow: hidden;
+  box-sizing: content-box;
+  translate: -2px -2px;
+}
+.sa-map-area img { display: block; image-rendering: auto; pointer-events: none; user-select: none; }
+.sa-map-area.is-here { border-color: var(--sa-corn-side); }
+.sa-map-area-name {
+  position: absolute;
+  left: 4px;
+  top: 4px;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: rgba(30, 24, 14, .72);
+  color: #fff;
+  font-size: 10.5px;
+  font-weight: 800;
+  line-height: 1.3;
+}
+.sa-map-label {
+  position: absolute;
+  translate: -50% -50%;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: rgba(255, 250, 235, .86);
+  color: var(--sa-ink);
+  font-size: 8.5px;
+  font-weight: 800;
+  line-height: 1.35;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.sa-map-pin {
+  position: absolute;
+  translate: -50% -50%;
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  gap: 2px;
-  padding: 6px 9px;
-  border: 2px solid var(--sa-paint-line);
-  border-radius: 12px;
-  background: var(--sa-paint-fill-ctl);
-  box-shadow: var(--sa-paint-rim-sm);
-  color: var(--sa-ink);
-  text-align: left;
-  cursor: pointer;
-  transition: transform var(--duration-base) ease, box-shadow var(--duration-base) ease;
-}
-.sa-map-place:hover { transform: translateY(-1px); }
-
-.sa-map-place-name {
-  display: flex;
   align-items: center;
-  gap: 4px;
-  font-size: 12.5px;
-  font-weight: 800;
-  line-height: 1.2;
+  pointer-events: none;
+  transition: left 480ms linear, top 480ms linear;
 }
-
-.sa-map-place-note {
+.sa-map-pin-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--sa-corn);
+  box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--sa-corn-side);
+  animation: sa-map-pin-pulse 1.6s ease-in-out infinite;
+}
+.sa-map-pin-note {
+  margin-top: 3px;
+  padding: 0 5px;
+  border-radius: 6px;
+  background: var(--sa-corn-side);
+  color: #fff;
+  font-size: 9.5px;
+  font-weight: 800;
+}
+.sa-map-hint {
+  margin: 0 0 4px;
   color: var(--sa-ink-soft);
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 650;
-  line-height: 1.25;
 }
-
-/* Shut land reads as somewhere you cannot work yet, not as a dead button:
-   tapping still walks you to its gate, which is what says how to open it. */
-.sa-map-place.is-shut {
-  background: var(--sa-paint-fill-open);
-  color: var(--sa-ink-soft);
-  filter: grayscale(1);
-  opacity: .62;
-}
-
-/* Where the farmer is standing. */
-.sa-map-place.is-here {
-  border-color: var(--sa-corn-side);
-  box-shadow: var(--sa-paint-rim-sm), 0 0 0 1px var(--sa-corn-side) inset;
-}
-
-.sa-map-here {
-  display: flex;
-  align-items: center;
-  gap: 3px;
-  color: var(--sa-corn);
-  font-size: 10.5px;
-  font-weight: 800;
-}
+@keyframes sa-map-pin-pulse { 50% { box-shadow: 0 0 0 2px #fff, 0 0 0 7px rgba(255, 255, 255, 0); } }
 
 @media (prefers-reduced-motion: reduce) {
-  .sa-map-place { transition: none; }
-  .sa-map-place:hover { transform: none; }
+  .sa-map-pin { transition: none; }
+  .sa-map-pin-dot { animation: none; }
 }
 
 /* ---- the toast ------------------------------------------------------- */
@@ -1420,30 +1367,10 @@
 .sa-monk-dialogue-yes:disabled { opacity: .6; cursor: default; }
 
 /* ---- the NPC friendship gift dialogue ---------------------------------
- * Same screen-anchored speech-bubble posture as .sa-monk-dialogue above --
- * a separate block rather than a shared class because the "greeting" phase
+ * A card in the dialog dock (.sa-dock) -- a separate block rather than a
+ * shared class with .sa-monk-dialogue because the "greeting" phase
  * here draws an item picker (a variable-length list of buttons) that the
  * plain yes/no card never needs. */
-.sa-gift-dialogue {
-  position: absolute;
-  z-index: 5;
-  width: 0;
-  height: 0;
-  pointer-events: none;
-}
-
-.sa-gift-dialogue-pin {
-  position: absolute;
-  left: -6px;
-  top: -6px;
-  width: 12px;
-  height: 12px;
-  border: var(--sa-outline-w) solid var(--sa-outline);
-  border-radius: var(--sa-r-chip);
-  background: var(--sa-sky, #8fa9d6);
-  box-shadow: var(--sa-drop);
-}
-
 .sa-gift-dialogue-card {
   position: absolute;
   left: 16px;
@@ -1473,13 +1400,6 @@
 }
 
 .sa-gift-dialogue-close:hover { opacity: 1; }
-
-.sa-gift-dialogue-line {
-  margin: 0 18px 8px 0;
-  font-size: 13px;
-  font-style: italic;
-  line-height: 1.35;
-}
 
 .sa-gift-dialogue-prompt {
   margin: 0 0 8px;
@@ -1599,34 +1519,9 @@
 .sa-gift-dialogue-greet:disabled { opacity: .6; cursor: default; }
 
 /* ---- the travelers' story dialogue -------------------------------------
- * Same screen-anchored speech-bubble posture as .sa-monk-dialogue above,
- * anchored over the traveler's head rather than the finger (see
- * stackacres-scene.ts's `travelerHeadPoint`). A portrait + name header the
- * gift dialogue doesn't carry (they draw their own character in the
- * canvas; a traveler's true pixel art next to the flat-vector world is the
- * whole point of showing it again here), then the line and however many
- * choices the current node has -- one for a locked/home beat that only
- * closes, two for hello/turn-in beats where one commits. */
-.sa-story-dialogue {
-  position: absolute;
-  z-index: 5;
-  width: 0;
-  height: 0;
-  pointer-events: none;
-}
-
-.sa-story-dialogue-pin {
-  position: absolute;
-  left: -6px;
-  top: -6px;
-  width: 12px;
-  height: 12px;
-  border: var(--sa-outline-w) solid var(--sa-outline);
-  border-radius: var(--sa-r-chip);
-  background: var(--sa-sky, #8fa9d6);
-  box-shadow: var(--sa-drop);
-}
-
+ * A card in the dialog dock (.sa-dock): the traveler's speech box, then
+ * however many choices the current node has -- one for a locked/home beat
+ * that only closes, two for hello/turn-in beats where one commits. */
 .sa-story-dialogue-card {
   position: absolute;
   left: 16px;
@@ -1656,34 +1551,6 @@
 }
 
 .sa-story-dialogue-close:hover { opacity: 1; }
-
-.sa-story-dialogue-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0 18px 8px 0;
-}
-
-.sa-story-dialogue-portrait {
-  display: block;
-  height: 64px;
-  width: 64px;
-  flex: 0 0 auto;
-  image-rendering: pixelated;
-}
-
-.sa-story-dialogue-name {
-  margin: 0;
-  font-size: 13.5px;
-  font-weight: 800;
-}
-
-.sa-story-dialogue-line {
-  margin: 0 0 10px;
-  font-size: 12.5px;
-  font-style: italic;
-  line-height: 1.35;
-}
 
 .sa-story-dialogue-actions {
   display: flex;
@@ -2024,6 +1891,7 @@
   border-radius: 50%;
   object-fit: cover;
   object-position: top center;
+  image-rendering: pixelated;
   background: rgba(255, 255, 255, .07);
   box-shadow: var(--sa-paint-rim-sm);
 }
@@ -2146,16 +2014,14 @@
   background: rgba(19, 29, 48, .58);
 }
 
-/* A restrained world-state cue: the map remains readable while the diagonal
-   stripes make a rainy morning unmistakable on a phone. */
+/* The rain itself falls in the scene (rain-layer.ts); this only holds the
+   "Rainy day" note at the top of the screen. */
 .sa-rain {
   position: fixed;
   z-index: 30;
   inset: 0;
   pointer-events: none;
   overflow: hidden;
-  background: repeating-linear-gradient(112deg, transparent 0 22px, rgb(173 211 229 / .2) 23px 24px, transparent 25px 42px);
-  animation: sa-rain-drift 900ms linear infinite;
 }
 .sa-rain span {
   position: absolute;
@@ -2170,7 +2036,6 @@
   font-size: 12px;
   font-weight: 800;
 }
-@keyframes sa-rain-drift { to { background-position: 0 42px; } }
 
 .sa-day-summary {
   width: min(100%, 430px);
@@ -2690,14 +2555,6 @@
    through, so it keeps full opacity and says "not yet" with the washed-out colour. */
 .sa-theme .htp-modal .htp-body > .sa-cta:disabled { opacity: 1; }
 
-/* The "While you were away" list (stackacres-away-report.tsx). */
-.sa-away-lines {
-  margin: 0;
-  padding-left: 20px;
-  display: grid;
-  gap: 6px;
-}
-
 /* The checklist/card grid shell, originally built for the now-deleted Ray's
    Museum panel and kept because the Greenhouse panel
    (stackacres-greenhouse-panel.tsx) reuses it for both of its screens -- the
@@ -3154,8 +3011,6 @@
 }
 
 /* ---- the title screen ------------------------------------------------ */
-/* The Homestead from the lake at golden hour (public/stackacres-td/ui/title.png),
-   the stacked logo, and Play / Settings / Credits / Leave. */
 .sa-play-screen {
   position: fixed;
   inset: 0;
@@ -3163,17 +3018,15 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--sa-lake) url("/stackacres-td/ui/title.png") center 30% / cover no-repeat;
+  overflow: hidden;
+  background: #58439a;
   image-rendering: pixelated;
   user-select: none;
-  opacity: 1;
-  transition: opacity 300ms ease-out;
 }
 
-.sa-play-screen.is-fading {
-  pointer-events: none;
-  opacity: 0;
-}
+/* Leave the lake and wordmark in place for the world loader. */
+.sa-play-screen.is-fading { pointer-events: none; }
+.sa-play-screen.is-fading .sa-play-menu { opacity: 0; }
 
 /* Into the opening: the screen stays and black comes down over it, so the cards start on a black the
    player has already watched arrive. */
@@ -3181,6 +3034,7 @@
   content: "";
   position: absolute;
   inset: 0;
+  z-index: 3;
   background: #000;
   opacity: 0;
   transition: opacity 480ms ease-in;
@@ -3189,103 +3043,251 @@
 .sa-play-screen.is-fading-dark { pointer-events: none; }
 .sa-play-screen.is-fading-dark::after { opacity: 1; }
 
-.sa-play-content {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 22px;
-  padding: 24px 20px 40px;
+/* The canvas and its background share a crop, including on wide phones.
+   Limit the vertical crop so the dock and sky survive short browser windows. */
+.sa-title-lake {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: max(100%, 147dvh);
+  height: clamp(100%, 56.25vw, 133%);
+  transform: translate(-50%, -50%);
+  background: url("/brand/stackacres/lakeside.webp") center / 100% 100% no-repeat;
+  pointer-events: none;
 }
 
-/* Drawn at 186x67; shown at 3x, or 2x on a phone held sideways. */
+.sa-play-content {
+  position: absolute;
+  inset: 0;
+  filter: drop-shadow(0 4px 0 #32162e55);
+}
+
 .sa-play-logo {
-  width: 558px;
-  max-width: 92vw;
+  position: absolute;
+  top: max(9%, env(safe-area-inset-top, 0px));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(49vw, 103dvh, 744px);
   height: auto;
   image-rendering: pixelated;
-  filter: drop-shadow(0 6px 0 rgba(58, 21, 17, .35));
 }
 
 .sa-play-menu {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 12px;
+  position: absolute;
+  right: max(3.4vw, env(safe-area-inset-right, 0px) + 8px);
+  bottom: max(5dvh, env(safe-area-inset-bottom, 0px) + 6px);
+  display: grid;
+  grid-template-columns: var(--key) 1fr;
+  --key: clamp(44px, 12dvh, 56px);
+  gap: clamp(5px, 1.6dvh, 9px);
+  width: clamp(222px, 27vw, 250px);
+  transition: opacity 300ms ease-out;
+  filter: drop-shadow(0 2px 0 #391a3399) drop-shadow(0 3px 8px #24103980);
 }
 
-.sa-play-row {
+/* Stepped corners, a sunlit rim and a darker lip below the face. */
+:is(.sa-play-menu button, .sa-loading-action) {
+  --edge: polygon(0 8px, 4px 8px, 4px 4px, 8px 4px, 8px 0, calc(100% - 8px) 0,
+    calc(100% - 8px) 4px, calc(100% - 4px) 4px, calc(100% - 4px) 8px, 100% 8px,
+    100% calc(100% - 8px), calc(100% - 4px) calc(100% - 8px), calc(100% - 4px) calc(100% - 4px),
+    calc(100% - 8px) calc(100% - 4px), calc(100% - 8px) 100%, 8px 100%,
+    8px calc(100% - 4px), 4px calc(100% - 4px), 4px calc(100% - 8px), 0 calc(100% - 8px));
+  position: relative;
+  isolation: isolate;
+  clip-path: var(--edge);
   display: flex;
-  gap: 10px;
-}
-
-.sa-play-go,
-.sa-play-item {
-  display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  border: 12px solid transparent;
-  border-image: var(--sa-9-go) 6 fill / 12px stretch;
-  background: none;
-  color: var(--sa-ink);
-  font-family: var(--sa-font-pixel);
-  font-weight: 700;
-  image-rendering: pixelated;
+  gap: 4px;
+  height: var(--key, 48px);
+  background: #411f2a;
+  border: 0;
+  color: #472234;
+  padding: 0 0 4px;
+  font: 800 15px/1 var(--sa-font);
+  white-space: nowrap;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
   touch-action: manipulation;
 }
 
-.sa-play-go {
-  min-width: 240px;
-  min-height: 60px;
-  padding: 0 12px 4px;
-  font-size: 26px;
-}
-
-.sa-play-item {
-  min-width: 132px;
-  min-height: 48px;
-  padding: 0 6px 3px;
-  border-image-source: var(--sa-9-wash);
-  font-size: 18px;
-}
-
-.sa-play-go:active { border-image-source: var(--sa-9-go-down); transform: translateY(2px); }
-.sa-play-item:active { border-image-source: var(--sa-9-wash-down); transform: translateY(2px); }
-
-.sa-play-go:focus-visible,
-.sa-play-item:focus-visible {
-  outline: 3px solid var(--sa-harvest);
-  outline-offset: 4px;
-}
-
-.sa-play-go:disabled {
-  cursor: wait;
-  filter: saturate(.7);
-  opacity: .8;
-}
-
-.sa-play-foot {
+:is(.sa-play-menu button, .sa-loading-action)::before {
+  content: "";
   position: absolute;
-  left: 0;
-  right: 0;
-  bottom: max(12px, var(--safe-bottom));
-  margin: 0;
-  color: #ffffff;
-  font-size: 13px;
-  font-weight: 700;
-  text-align: center;
-  text-shadow: 0 2px 0 var(--sa-ink);
+  z-index: -1;
+  inset: 3px;
+  clip-path: var(--edge);
+  background:
+    linear-gradient(#fff, #fff) 8px 4px / 14px 2px no-repeat,
+    linear-gradient(#fff, #fff) 5px 6px / 3px 3px no-repeat,
+    linear-gradient(#fff3d0 6%, #fff9dc 12%, #ffeabd 44%, #ffce8b 45%, #ffe2a9 78%);
+  box-shadow:
+    inset 0 3px #fffdec, inset 0 -4px #b65536, inset 0 -7px #ef9958,
+    inset 3px 0 #fff2b2, inset -3px 0 #e89b67;
 }
 
-@media (max-height: 520px) {
-  .sa-play-content { gap: 16px; padding-bottom: 32px; }
-  .sa-play-logo { width: 372px; }
-  .sa-play-go { min-height: 56px; font-size: 24px; }
+.sa-play-menu .sa-play-go {
+  grid-column: 1 / -1;
+  height: calc(var(--key) + 10px);
+  gap: 12px;
+  font: 700 clamp(28px, 7dvh, 36px)/1 var(--sa-font-pixel);
+  letter-spacing: .05em;
+  text-shadow: 0 2px #ffe999;
+}
+
+.sa-play-menu .sa-play-go::before,
+.sa-loading-error .sa-loading-action::before {
+  background:
+    linear-gradient(116deg, transparent 44%, #fffad688 44% 49%, transparent 49% 51%,
+      #fffbd55c 51% 53%, transparent 53%) 150% 0 / 220% 100% no-repeat,
+    linear-gradient(#fff, #fff) 10px 5px / 14% 3px no-repeat,
+    linear-gradient(#fff, #fff) 6px 8px / 4px 4px no-repeat,
+    linear-gradient(#fff9bb, #fff9bb) right 10px top 5px / 8px 3px no-repeat,
+    linear-gradient(#ffdc55 5%, #fff193 13%, #ffda53 42%, #ffac19 43%, #ffc631 75%, #ffe765 90%);
+  box-shadow:
+    inset 0 4px #fff7a3, inset 0 -5px #af4120, inset 0 -8px #e76a16,
+    inset 0 -10px #ff9b18, inset 4px 0 #ffe867, inset -4px 0 #fa8b1d;
+}
+
+/* Only the first background moves. Keep the lettering free of glare. */
+@keyframes sa-play-sheen {
+  0%, 75% { background-position-x: 118%, 10px, 6px, right 10px, 0; }
+  99%, 100% { background-position-x: -18%, 10px, 6px, right 10px, 0; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sa-play-go::before { animation: sa-play-sheen 6s -3.5s infinite linear; }
+  .sa-play-content[inert] .sa-play-go::before { animation-play-state: paused; }
+}
+
+.sa-play-go::after {
+  content: "";
+  order: -1;
+  width: .5em;
+  height: .7em;
+  background: url("/stackacres-td/ui/mui/glyph-play.png") center / contain no-repeat;
+}
+
+.sa-play-item:last-child .sa-px { width: 20px; height: 20px; }
+:is(.sa-play-menu button, .sa-loading-action):hover:not(:disabled) { filter: brightness(1.1); }
+:is(.sa-play-menu button, .sa-loading-action):active:not(:disabled) { transform: translateY(3px); filter: brightness(.95); }
+:is(.sa-play-menu button, .sa-loading-action):focus-visible { background: white; outline: none; }
+:is(.sa-play-menu button, .sa-loading-action):disabled { cursor: wait; opacity: .8; }
+
+@media (min-height: 540px) and (min-width: 900px) {
+  .sa-play-logo { top: 13%; }
+  .sa-play-menu {
+    right: max(5vw, env(safe-area-inset-right));
+    bottom: 7%;
+    width: clamp(260px, 22vw, 320px);
+    --key: clamp(56px, 7dvh, 68px);
+    gap: 10px;
+  }
+  .sa-play-menu .sa-play-item { font-size: clamp(17px, 1.4vw, 21px); }
+  .sa-play-menu .sa-play-go { height: calc(var(--key) + 18px); font-size: 40px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sa-play-menu,
+  .sa-play-screen::after { transition: none; }
 }
 
 /* Settings rows: a pixel icon, the name, and its value on the right. */
+.sa-save-slots .profile-modal-header p {
+  margin: 3px 0 0;
+  color: var(--sa-ink-soft);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.sa-save-slots-body {
+  display: grid;
+  gap: 10px;
+}
+
+.sa-save-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 76px;
+  padding: 10px 14px;
+  border: 2px solid var(--sa-paint-line);
+  border-radius: var(--sa-r-block);
+  background: var(--sa-cream);
+  box-shadow: var(--sa-paint-rim-sm), var(--sa-drop);
+  color: var(--sa-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.sa-save-card:not(:disabled):hover,
+.sa-save-card:not(:disabled):focus-visible {
+  background: var(--sa-tint-corn);
+}
+
+.sa-save-card:focus-visible {
+  outline: 3px solid var(--sa-harvest);
+  outline-offset: 2px;
+}
+
+.sa-save-card:disabled { cursor: wait; opacity: .8; }
+.sa-save-card-icon { display: grid; place-items: center; width: 42px; height: 42px; flex: none; }
+.sa-save-card-icon .sa-px { width: 36px; height: 36px; }
+.sa-save-card-copy { display: grid; min-width: 0; flex: 1; gap: 2px; }
+.sa-save-card-copy strong { font-size: 17px; line-height: 1.2; }
+.sa-save-card-copy > span { color: var(--sa-ink-soft); font-size: 13px; font-weight: 700; }
+.sa-save-card-action { color: var(--sa-barn-2); font-family: var(--sa-font-pixel); font-size: 32px; line-height: 1; }
+.sa-save-status,
+.sa-save-error { margin: 5px 0; font-size: 14px; font-weight: 700; }
+.sa-save-error { color: #8e302d; }
+
+.sa-save-row { display: flex; align-items: stretch; gap: 8px; }
+.sa-save-row .sa-save-card { flex: 1; min-width: 0; }
+.sa-save-delete-open,
+.sa-save-delete,
+.sa-save-keep {
+  min-height: var(--sa-tap);
+  padding: 0 14px;
+  border: 2px solid var(--sa-paint-line);
+  border-radius: var(--sa-r-block);
+  background: var(--sa-cream);
+  color: var(--sa-ink);
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.sa-save-delete-open { flex: none; align-self: center; color: #8e302d; }
+.sa-save-delete { background: #8e302d; border-color: #5e1d1b; color: #fff; }
+.sa-save-delete-open:disabled,
+.sa-save-delete:disabled,
+.sa-save-keep:disabled { cursor: wait; opacity: .8; }
+.sa-save-confirm {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 2px solid #8e302d;
+  border-radius: var(--sa-r-block);
+  background: var(--sa-cream);
+  color: var(--sa-ink);
+}
+.sa-save-confirm > span { color: var(--sa-ink-soft); font-size: 13px; font-weight: 700; }
+.sa-save-name {
+  min-height: var(--sa-tap);
+  padding: 0 12px;
+  border: 2px solid var(--sa-paint-line);
+  border-radius: var(--sa-r-block);
+  background: #fff;
+  color: var(--sa-ink);
+  font: inherit;
+  font-size: 16px;
+}
+.sa-save-confirm-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+
 .sa-settings-row {
   display: flex;
   align-items: center;
@@ -4465,26 +4467,18 @@
   font-weight: 700;
 }
 
-/* ---- a character's speech bubble on a phone held sideways ---------------
- * useKeepOnScreen slides the card back inside the screen; these make sure it
- * can fit in the first place. A card taller than the screen scrolls inside
- * itself, and Ray's gift picker lays its items two across instead of in one
- * tall column. */
-.sa-gift-dialogue-card,
-.sa-story-dialogue-card {
-  max-height: calc(100dvh - 16px);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
-
+/* ---- a character's card on a phone held sideways ------------------------
+ * The card itself never scrolls (that would clip the name tab riding its top
+ * edge); Ivy's gift picker scrolls on its own and lays its items two across
+ * instead of in one tall column. */
 @media (orientation: landscape) and (max-height: 520px) {
-  .sa-gift-dialogue-card { width: 340px; }
   .sa-gift-dialogue-items {
     display: grid;
     grid-template-columns: 1fr 1fr;
     max-height: 132px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
   }
-  .sa-story-dialogue-card { width: 320px; }
 
   .sa-kitchen-grid { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
   .sa-kitchen-card h3 { font-size: 14px; }
@@ -4526,9 +4520,7 @@
   }
 }
 
-/* The empire district's own resource HUD (v1 scaffold) -- top-left, over the
-   canvas, up only while the farmer is on that map. See stackacres-farm.tsx's
-   own doc comment on `onEmpireMap`. */
+/* Hunting is opt-in. Leave the ground free for walking and tools. */
 .sa-empire-hud {
   position: fixed;
   top: var(--hud-below-top, 64px);
@@ -4554,6 +4546,46 @@
   font-weight: 800;
   letter-spacing: 0.04em;
 }
+.sa-field-hunt {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  min-height: 34px;
+  color: var(--sa-ink);
+  font-family: var(--sa-font);
+  font-size: 13px;
+  font-weight: 800;
+}
+.sa-field-hunt:hover { text-decoration: underline; }
+.sa-field-guide {
+  pointer-events: auto;
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  display: grid;
+  gap: 10px;
+  width: min(286px, 90vw);
+  max-height: calc(100dvh - var(--hud-below-top, 64px) - 70px);
+  overflow: auto;
+  background: var(--sa-paint-fill-open);
+  border: 2px solid var(--sa-paint-line);
+  border-radius: var(--sa-r-chip);
+  box-shadow: var(--sa-paint-rim-sm), var(--sa-drop);
+  padding: 14px;
+  color: var(--sa-ink);
+  font: 600 13px/1.4 var(--sa-font);
+}
+.sa-field-guide label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+}
 /* Building on the Far Field (empire-build.tsx): the contextual bar you place
    with and the tray of buildings. The entry point lives in the bag so the map
    stays clear when the player is doing something else. */
@@ -4571,8 +4603,8 @@
   gap: 10px;
   width: min(520px, calc(100vw - 32px));
   padding: 0 2px;
-  border: 12px solid transparent;
-  border-image: var(--sa-9-panel) 10 fill / 16px / 2px stretch;
+  border: 10px solid transparent;
+  border-image: var(--sa-9-panel) 5 fill / 10px stretch;
   color: var(--sa-ink);
   image-rendering: pixelated;
 }
@@ -4771,7 +4803,7 @@
   font-weight: 700;
   image-rendering: pixelated;
 }
-.sa-grocery-tray-tab.is-on { border-image-source: var(--sa-9-tab-on); color: #ffffff; }
+.sa-grocery-tray-tab.is-on { border-image-source: var(--sa-9-tab-on); }
 .sa-grocery-tray-appeal { margin: 0 0 8px; font-size: 13px; }
 .sa-grocery-tray-item { grid-template-columns: 72px 1fr auto; }
 .sa-grocery-gives { color: var(--sa-sprout-3); font-weight: 800; }
@@ -4996,12 +5028,12 @@
   background: none;
   box-sizing: content-box;
 }
-.sa-energy-bar > span { border-radius: 0; background: linear-gradient(#f7a877 0 2px, #eb8a55 2px 6px, var(--sa-ember) 6px); }
+.sa-energy-bar > span { border-radius: 0; background: url("/stackacres-td/ui/mui/bar-gold.png") 0 0 / 100% 100% no-repeat; image-rendering: pixelated; }
 
 /* The More popover: a small barn board. */
 .sa-hud-more-popover {
-  border: 16px solid transparent;
-  border-image: var(--sa-9-panel) 10 fill / 20px / 4px stretch;
+  border: 10px solid transparent;
+  border-image: var(--sa-9-panel) 5 fill / 10px stretch;
   border-radius: 0;
   background: none;
   box-shadow: none;
@@ -5012,41 +5044,13 @@
 .sa-px {
   display: inline-block;
   flex: none;
-  width: 24px;
-  height: 24px;
+  width: 28px;
+  height: 28px;
   background: var(--sa-px) center / 100% 100% no-repeat;
   image-rendering: pixelated;
 }
 .sa-px-lg { width: 32px; height: 32px; }
 
-/* ---- the tool belt ---------------------------------------------------- */
-/* A barn board down the left edge holding whitewash slots; the held tool
-   turns harvest gold and sits up a step. */
-.sa-toolbelt {
-  top: calc(var(--sa-header-h) + 14px);
-  gap: 4px;
-  /* The board is drawn outside the column so it takes no room from the map. */
-  border-image: var(--sa-9-barn) 6 fill / 12px / 6px 6px 8px stretch;
-  image-rendering: pixelated;
-}
-.sa-belt-slot {
-  width: 48px;
-  height: 48px;
-  border: 12px solid transparent;
-  border-image: var(--sa-9-slot) 6 fill / 12px stretch;
-  border-radius: 0;
-  background: none;
-  box-shadow: none;
-  image-rendering: pixelated;
-}
-.sa-belt-slot.is-held {
-  border-image-source: var(--sa-9-slot-on);
-  background: none;
-  box-shadow: none;
-  transform: translateY(-2px);
-}
-.sa-belt-slot:active { box-shadow: none; }
-.sa-belt-slot .sa-px-lg { margin: -4px; }
 /* Earl standing, facing you: his idle_down frame (96) off characters/earl, at 2x. */
 .sa-hand-art {
   display: block;
@@ -5056,53 +5060,14 @@
   background: url("/stackacres-td/characters/earl.png") 0 -2304px / 384px 4224px no-repeat;
   image-rendering: pixelated;
 }
-.sa-belt-count {
-  right: -10px;
-  bottom: -10px;
-  padding: 0 4px;
-  border-radius: 0;
-  background: var(--sa-ink);
-  color: #ffffff;
-  font-family: var(--sa-font-pixel);
-  font-size: 11px;
-  font-weight: 700;
-  line-height: 14px;
-}
-
-/* ---- the thumb stick and the Use key --------------------------------- */
-.sa-joystick {
-  border: 0;
-  border-radius: 50%;
-  background: url("/stackacres-td/ui/joy.png") center / 100% 100% no-repeat;
-  box-shadow: none;
-  image-rendering: pixelated;
-  opacity: .92;
-}
-.sa-joystick-knob,
-.sa-joystick.is-held .sa-joystick-knob {
-  border: 0;
-  background: url("/stackacres-td/ui/nub.png") center / 100% 100% no-repeat;
-  box-shadow: none;
-  image-rendering: pixelated;
-}
-.sa-use-key {
-  border: 2px solid var(--sa-ink);
-  background: var(--sa-wash);
-  box-shadow: inset 0 2px 0 #ffffff, inset 0 -4px 0 var(--sa-trim-2), var(--sa-drop);
-  opacity: .95;
-}
-.sa-use-key svg { fill: var(--sa-ink); }
-.sa-use-key.is-held { background: var(--sa-harvest); box-shadow: inset 0 2px 0 #fff0a8, inset 0 -2px 0 var(--sa-harvest-2); }
-.sa-use-key.is-held svg { fill: var(--sa-ink); }
 
 /* ---- keys ------------------------------------------------------------ */
 /* Sprout green is go: buy, plant, okay. */
 .sa-cta,
 .sa-buy-btn,
-.sa-harvest-all,
 .sa-story-dialogue-yes {
-  border: 12px solid transparent;
-  border-image: var(--sa-9-go) 6 fill / 12px stretch;
+  border: 10px solid transparent;
+  border-image: var(--sa-9-go) 5 fill / 10px stretch;
   border-radius: 0;
   background: none;
   box-shadow: none;
@@ -5113,7 +5078,6 @@
 }
 .sa-cta:not(:disabled):active,
 .sa-buy-btn:not(:disabled):active,
-.sa-harvest-all:not(:disabled):active,
 .sa-story-dialogue-yes:not(:disabled):active {
   border-image-source: var(--sa-9-go-down);
   box-shadow: none;
@@ -5124,8 +5088,8 @@
 .sa-store-close,
 .sa-theme .modal-close,
 .sa-story-dialogue-no {
-  border: 12px solid transparent;
-  border-image: var(--sa-9-wash) 6 fill / 12px stretch;
+  border: 10px solid transparent;
+  border-image: var(--sa-9-wash) 5 fill / 10px stretch;
   border-radius: 0;
   background: none;
   box-shadow: none;
@@ -5152,8 +5116,8 @@
 .sa-theme .profile-modal,
 .sa-gate-card,
 .sa-story-dialogue-card {
-  border: 20px solid transparent;
-  border-image: var(--sa-9-panel) 10 fill / 20px stretch;
+  border: 10px solid transparent;
+  border-image: var(--sa-9-panel) 5 fill / 10px stretch;
   border-radius: 0;
   background: none;
   box-shadow: 0 6px 0 -2px rgba(58, 21, 17, .35);
@@ -5209,7 +5173,6 @@
   border-image-source: var(--sa-9-tab-on);
   background: none;
   box-shadow: none;
-  color: #ffffff;
 }
 
 /* A tap on a store key leaves a ring; ink, so it shows on whitewash. */
@@ -5228,8 +5191,8 @@
 .sa-place-tag {
   top: calc(var(--sa-header-h) + 18px);
   padding: 0 8px 2px;
-  border: 12px solid transparent;
-  border-image: var(--sa-9-plaque) 6 fill / 12px stretch;
+  border: 10px solid transparent;
+  border-image: var(--sa-9-plaque) 5 fill / 10px stretch;
   border-radius: 0;
   background: none;
   box-shadow: none;
@@ -5248,10 +5211,6 @@
 .sa-journal-meter > span { background: var(--sa-sprout); }
 .sa-journal-waiting > li.is-ready .sa-journal-meter > span { background: var(--sa-sprout-3); }
 
-/* ---- the boot screen ----------------------------------------------------- */
-.sa-loading { background: var(--sa-lake); }
-.sa-loading-logo { filter: drop-shadow(0 4px 0 rgba(58, 21, 17, .35)); }
-
 @media (orientation: landscape) and (max-height: 520px) {
   .sa-theme .floor-back,
   .sa-theme .htp-trigger,
@@ -5260,21 +5219,6 @@
     .sa-energy,
   .sa-prestige-badge { min-height: 40px; }
   .sa-music-toggle { width: 40px; min-height: 40px; }
-  .sa-toolbelt { gap: 3px; }
-  .sa-belt-slot { width: 44px; height: 44px; }
-  .sa-belt-slot .sa-px-lg { margin: -6px; }
-
-  /* The stick and the Use key are sized for a full-height phone; at 390-430px
-     tall they read as two oversized blobs eating the corners. Both are
-     background-image sprites at 100%/100%, so shrinking the box scales the
-     art with it -- nothing to resize separately. */
-  .sa-joystick { width: 84px; height: 84px; }
-  .sa-joystick-knob { width: 36px; height: 36px; margin: -18px 0 0 -18px; }
-  /* Pulled closer to the true bottom-left corner (less padding above the
-     safe-area inset) so it clears the belt's own column above it instead of
-     crowding its last slot on a short screen. */
-  .sa-use-key { width: 60px; height: 60px; bottom: max(10px, calc(var(--safe-bottom) + 4px)); }
-  .sa-use-key svg { width: 32px; height: 32px; }
 }
 
 /* The Resource Guide: a list of what you hold, then one item's uses and sources. */
@@ -5548,51 +5492,6 @@
 /* "Move animals" beside Done in the sheet's head. */
 .sa-sheet-head-keys { display: flex; flex: none; gap: 6px; }
 
-/* Ray's own line, when a care streak earns one of his three gifts
-   (lib/stackacres/barn.ts). A quotation, not a number: quieter than
-   .sa-toast, and it holds long enough to actually be read. It fires three
-   times in a farm's whole life, so it is allowed to take the room. */
-
-.sa-ray-line {
-  position: absolute;
-  top: calc(var(--sa-header-h) + 14px);
-  left: 50%;
-  z-index: 4;
-  transform: translateX(-50%);
-  max-width: min(560px, calc(100% - 32px));
-  margin: 0;
-  padding: 9px 16px;
-  border: 2px solid var(--sa-paint-line);
-  border-radius: var(--sa-r-block);
-  background: var(--sa-paint-fill-ctl);
-  box-shadow: var(--sa-paint-rim), var(--sa-drop-lg);
-  color: var(--sa-ink);
-  font-family: var(--sa-font);
-  font-size: 14px;
-  font-style: italic;
-  line-height: 1.35;
-  text-align: center;
-  pointer-events: none;
-  animation: sa-ray-line 6s var(--sa-ease-out) forwards;
-}
-
-.sa-ray-line-who {
-  display: block;
-  color: var(--sa-barn-2);
-  font-size: 11px;
-  font-style: normal;
-  font-weight: 800;
-  letter-spacing: .06em;
-  text-transform: uppercase;
-}
-
-@keyframes sa-ray-line {
-  0% { opacity: 0; transform: translate(-50%, -6px); }
-  6% { opacity: 1; transform: translate(-50%, 0); }
-  88% { opacity: 1; transform: translate(-50%, 0); }
-  100% { opacity: 0; transform: translate(-50%, -6px); }
-}
-
 /* ---- the HUD grid ------------------------------------------------------
    One spacing rule for everything pinned over the map. Every box sits the same
    distance in from its screen edge, every tag and belt slot is one height, and
@@ -5608,7 +5507,7 @@
   --hud-left: max(var(--hud-edge), var(--safe-left));
   --hud-right: max(var(--hud-edge), var(--safe-right));
   --hud-bottom: max(var(--hud-edge), var(--safe-bottom));
-  /* The line under the top row. Toasts, the place sign and Ray's line hang off it. */
+  /* The line under the top row. Toasts and the place sign hang off it. */
   --sa-header-h: calc(var(--hud-top) + var(--hud-u));
   --hud-below-top: calc(var(--sa-header-h) + var(--hud-gap));
   /* Room the stick and the Use key take at the bottom corners. */
@@ -5658,54 +5557,10 @@
   image-rendering: pixelated;
 }
 
-/* The belt: slots alone down the left edge, the same height as the tags above.
-   Five rows; by the dock the rod and the bait start a second column beside it. */
-.sa-toolbelt {
-  top: var(--hud-below-top);
-  left: var(--hud-left);
-  display: grid;
-  grid-auto-flow: column;
-  grid-template-rows: repeat(5, var(--hud-u));
-  grid-auto-columns: var(--hud-u);
-  gap: var(--hud-gap);
-  border-image-source: none;
-}
-.sa-belt-slot {
-  box-sizing: border-box;
-  width: var(--hud-u);
-  height: var(--hud-u);
-  border-width: 10px;
-  border-image-width: 10px;
-}
-.sa-belt-slot.is-held { transform: none; }
-.sa-belt-slot .sa-px-lg { margin: -6px; }
-.sa-belt-bait.is-on { border-image-source: var(--sa-9-slot-on); }
-.sa-belt-bait:disabled { cursor: default; }
-.sa-belt-count { right: -8px; bottom: -8px; }
-
 /* The seed wheel opens beside the pouch, the fourth slot. */
 .sa-seed-wheel {
   top: calc(var(--hud-below-top) + 3 * (var(--hud-u) + var(--hud-gap)));
   left: calc(var(--hud-left) + var(--hud-u) + var(--hud-gap));
-}
-
-/* The held tool says its own name beside its slot. */
-.sa-belt-name {
-  position: absolute;
-  /* 100% stops at the slot's inner edge, inside its 10px frame. */
-  left: calc(100% + 10px + var(--hud-gap));
-  top: 50%;
-  transform: translateY(-50%);
-  padding: 2px 7px 3px;
-  border-radius: var(--sa-r-chip);
-  background: color-mix(in srgb, var(--sa-ink) 78%, transparent);
-  color: var(--sa-cream);
-  font-family: var(--sa-font-pixel);
-  font-size: 13px;
-  font-weight: 700;
-  line-height: 1.2;
-  white-space: nowrap;
-  pointer-events: none;
 }
 
 /* The bag opens beside its slot, the fifth. One tool to a row, named and priced in words. */
@@ -5766,194 +5621,16 @@
 .sa-bag-text strong { font-size: 14px; line-height: 1.2; }
 .sa-bag-text span { font-size: 11px; line-height: 1.25; opacity: .8; }
 
-/* The thumb controls share the bottom line: movement left, action right. */
-.sa-joystick {
-  left: var(--hud-left);
-  bottom: var(--hud-bottom);
-}
-.sa-use-key {
-  right: var(--hud-right);
-  bottom: var(--hud-bottom);
-}
-
-/* Bottom centre, between the two thumb controls: placing animals or buildings,
-   and Harvest when something is ready. */
+/* Bottom centre, between the two thumb controls: placing animals or buildings. */
 .sa-build-bar {
   bottom: var(--hud-bottom);
 }
 .sa-build-bar {
   width: min(520px, calc(100vw - 2 * (var(--hud-edge) + var(--hud-thumb) + var(--hud-gap))));
 }
-.sa-harvest-all {
-  position: absolute;
-  left: 50%;
-  bottom: var(--hud-bottom);
-  z-index: 3;
-  transform: translateX(-50%);
-}
-.sa-harvest-all:not(:disabled):active { transform: translate(-50%, 2px); }
-
-/* ---- the opening (stackacres-opening.tsx) ------------------------------ */
-
-/* While it plays, only the map shows: the header, belt, stick and every pinned panel step aside. */
-.sa-opening-on > :not(.sa-main):not(.sa-opening) { display: none !important; }
-.sa-opening-on .sa-field > :not(.sa-world):not(.sa-loading) { display: none !important; }
-
-.sa-opening {
-  --sa-opening-bar: max(9vh, 28px);
-  position: fixed;
-  inset: 0;
-  z-index: 80;
-  pointer-events: none;
-  transition: opacity 500ms ease;
-}
-.sa-opening:focus { outline: none; }
-.sa-opening.is-ending { opacity: 0; }
-.sa-opening.is-ending * { pointer-events: none; }
-.sa-opening-cards {
-  pointer-events: auto;
-  background: #000;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0 max(8vw, var(--safe-right)) 0 max(8vw, var(--safe-left));
-  cursor: pointer;
-}
-.sa-opening-card {
-  max-width: 28em;
-  text-align: center;
-  font-family: var(--sa-font-pixel);
-  font-size: clamp(16px, 4.2vh, 26px);
-  line-height: 1.5;
-  color: #f4ead2;
-  opacity: 0;
-  animation: sa-opening-card both ease-in-out;
-}
-.sa-opening-card p { margin: 0; }
-/* Ray's letter, over the words of the cards that mention it. It fades up with the first of them and away after the last. */
-.sa-opening-letter {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: min(24vw, 28vh, 170px);
-  height: auto;
-  transform: translate(-50%, calc(-50% - min(19vh, 84px)));
-  image-rendering: pixelated;
-  opacity: 0;
-  transition: opacity 800ms ease;
-  pointer-events: none;
-}
-.sa-opening-letter.is-up { opacity: 1; }
-.sa-opening-logo { display: block; width: min(60vw, 46vh, 380px); height: auto; margin: 0 auto; }
-.sa-opening-rest { visibility: hidden; }
-@keyframes sa-opening-card {
-  0% { opacity: 0; }
-  18% { opacity: 1; }
-  82% { opacity: 1; }
-  100% { opacity: 0; }
-}
-
-.sa-opening-bar {
-  position: absolute;
-  left: 0;
-  right: 0;
-  height: var(--sa-opening-bar);
-  background: #000;
-}
-.sa-opening-bar-top { top: 0; }
-.sa-opening-bar-bottom { bottom: 0; }
-
-.sa-opening-words {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: calc(var(--sa-opening-bar) + 10px);
-  display: flex;
-  justify-content: center;
-  padding: 0 max(16px, var(--safe-right)) 0 max(16px, var(--safe-left));
-}
-.sa-opening-line {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  max-width: 34em;
-  padding: 8px 14px 8px 8px;
-  border: 2px solid var(--sa-paint-line);
-  border-radius: var(--sa-r-block);
-  background: var(--sa-paint-fill-open);
-  box-shadow: var(--sa-paint-rim), var(--sa-drop-lg);
-  color: var(--sa-ink);
-  animation: sa-radial-in 160ms var(--sa-bounce) backwards;
-}
-.sa-opening-line p {
-  margin: 0;
-  font-size: 13px;
-  font-style: italic;
-  line-height: 1.35;
-}
-.sa-opening-portrait {
-  display: block;
-  width: 44px;
-  height: 44px;
-  flex: 0 0 auto;
-  image-rendering: pixelated;
-  object-fit: cover;
-  object-position: top center;
-}
-.sa-opening-who {
-  display: block;
-  font-size: 11px;
-  font-style: normal;
-  font-weight: 800;
-  letter-spacing: .04em;
-  text-transform: uppercase;
-}
-
-/* Black over the map until the first frame is set, and again for a skip. */
-.sa-opening-cover {
-  position: absolute;
-  inset: 0;
-  background: #000;
-  opacity: 0;
-  transition: opacity 900ms ease;
-}
-.sa-opening-cover.is-covered { opacity: 1; transition-duration: 350ms; }
-.sa-opening-cards .sa-opening-cover { display: none; }
-
-.sa-opening-skip {
-  position: absolute;
-  top: 10px;
-  right: calc(12px + var(--safe-right));
-  z-index: 1;
-  pointer-events: auto;
-  min-height: 32px;
-  padding: 4px 14px;
-  border: 0;
-  border-radius: var(--sa-r-chip);
-  background: rgba(0, 0, 0, .55);
-  color: #f4ead2;
-  font: 700 12px/1 var(--sa-font);
-  cursor: pointer;
-}
-.sa-opening-skip:hover { background: rgba(0, 0, 0, .75); }
-
-/* The map's own controls fade back in once the opening's bars and words are gone. */
-@keyframes sa-opening-reveal {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-.sa-opening-reveal > :not(.sa-main):not(.sa-opening),
-.sa-opening-reveal .sa-field > :not(.sa-world):not(.sa-loading) {
-  animation: sa-opening-reveal 500ms ease-out both;
-}
 
 @media (prefers-reduced-motion: reduce) {
-  .sa-opening-reveal > :not(.sa-main):not(.sa-opening),
-  .sa-opening-reveal .sa-field > :not(.sa-world):not(.sa-loading) { animation: none; }
   .sa-play-screen::after { transition: none; }
-  .sa-opening-card { animation: none; opacity: 1; }
-  .sa-opening-line { animation: none; }
-  .sa-opening-cover { transition: none; }
 }
 
 /* The wardrobe (wardrobe-sheet.tsx): the store's card, with the farmer on a
@@ -6102,24 +5779,38 @@
   .sa-wardrobe-picker-colour input[type="range"] { height: 18px; }
 }
 
-/* ---- Ray's walk-through -------------------------------------------------
- * lib/stackacres/tutorial.ts. While Ray talks, `.sa-tutorial-freeze` covers the whole screen and takes every tap,
- * so the game holds until his button is pressed. While he waits for the player to do something, `.sa-tutorial-task`
- * is one line at the top and the game is theirs. */
-.sa-tutorial-freeze {
+/* ---- the intro slot (stackacres-intro.tsx, lib/stackacres/intro.ts): still panels over black ---- */
+.sa-intro { position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; background: #000; color: #f4ead2; cursor: pointer; }
+.sa-intro:focus { outline: none; }
+.sa-intro-image { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; }
+.sa-intro-text {
+  position: absolute; left: 50%; bottom: calc(32px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%);
+  width: min(620px, calc(100% - 32px)); margin: 0; font: 700 17px/1.45 var(--sa-font); text-align: center; text-shadow: 0 2px 0 #000;
+}
+.sa-intro-skip {
+  position: absolute; top: calc(12px + env(safe-area-inset-top, 0px)); right: 12px; min-height: 36px; padding: 0 14px;
+  border: 0; border-radius: 999px; background: rgba(0, 0, 0, .55); color: #f4ead2; font: 700 12px/1 var(--sa-font); cursor: pointer;
+}
+
+/* ---- Ray's letter and his first-days list (lib/stackacres/first-days.ts) ----
+ * The letter is a card the player opens by tapping it on the doorstep, or from the Objectives sheet. Nothing
+ * is held while it is up except the map behind it, and the close button or a tap outside puts it away. */
+.sa-letter-backdrop {
   position: fixed;
   inset: 0;
   z-index: 60;
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   justify-content: center;
-  padding: 0 12px calc(24px + env(safe-area-inset-bottom, 0px));
-  background: rgba(10, 5, 18, .38);
+  padding: 16px 12px calc(16px + env(safe-area-inset-bottom, 0px));
+  background: rgba(10, 5, 18, .42);
 }
 
-.sa-tutorial-card {
-  width: min(420px, 100%);
-  padding: 12px 14px 14px;
+.sa-letter {
+  width: min(460px, 100%);
+  max-height: 100%;
+  overflow-y: auto;
+  padding: 14px 16px 16px;
   border: 2px solid var(--sa-paint-line);
   border-radius: var(--sa-r-block);
   background: var(--sa-paint-fill-open);
@@ -6128,50 +5819,32 @@
   animation: sa-radial-in 160ms var(--sa-bounce) backwards;
 }
 
-.sa-tutorial-head {
+.sa-letter-head {
   display: flex;
   align-items: center;
-  gap: 10px;
-  margin-bottom: 8px;
+  gap: 12px;
+  margin-bottom: 10px;
 }
 
-.sa-tutorial-portrait {
+.sa-letter-portrait,
+.sa-first-days-face {
   display: block;
-  width: 64px;
-  height: 64px;
   flex: 0 0 auto;
   image-rendering: pixelated;
 }
 
-.sa-tutorial-name {
-  margin: 0;
-  font-size: 14px;
-  font-weight: 800;
-}
+.sa-letter-portrait { width: 64px; height: 64px; image-rendering: pixelated; }
 
-.sa-tutorial-step,
-.sa-tutorial-task-step {
-  font-size: 11px;
-  opacity: .7;
-}
+.sa-letter-head h2 { margin: 0; font-size: 16px; font-weight: 800; }
+.sa-letter-head p { margin: 2px 0 0; font-size: 12px; opacity: .7; }
+.sa-letter-body p { margin: 0 0 10px; font-size: 15px; line-height: 1.45; }
+.sa-letter-sign { font-style: italic; font-weight: 700; }
 
-.sa-tutorial-line {
-  margin: 0 0 12px;
-  font-size: 15px;
-  font-style: italic;
-  line-height: 1.4;
-}
-
-.sa-tutorial-actions {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.sa-tutorial-next {
+.sa-letter-close {
+  display: block;
   min-width: 112px;
   min-height: var(--sa-tap);
+  margin: 4px 0 0 auto;
   border: 2px solid var(--sa-paint-line);
   border-radius: var(--sa-r-chip);
   background: var(--sa-tint-corn);
@@ -6182,58 +5855,45 @@
   cursor: pointer;
 }
 
-.sa-tutorial-next:hover { filter: brightness(1.05); }
+.sa-letter-close:hover { filter: brightness(1.05); }
 
-.sa-tutorial-skip {
+.sa-first-days { display: grid; gap: 8px; margin: 0 0 12px; }
+.sa-first-days-head { display: flex; align-items: center; gap: 10px; }
+.sa-first-days-face { width: 40px; height: 40px; }
+.sa-first-days-head h3 { margin: 0; font-size: 15px; }
+.sa-first-days-head p { margin: 0; font-size: 12px; opacity: .75; }
+.sa-first-days-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.sa-first-days-list li { display: grid; grid-template-columns: 22px 1fr; gap: 2px 8px; align-items: start; }
+.sa-first-days-tick {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin-top: 1px;
+  border: 2px solid var(--sa-paint-line);
+  border-radius: 5px;
+  background: rgb(255 255 255 / .5);
+}
+.sa-first-days-list li.is-done .sa-first-days-tick { background: #8fc36b; }
+.sa-first-days-list li.is-done strong { text-decoration: line-through; opacity: .6; }
+.sa-first-days-list li > span,
+.sa-first-days-list li > button { grid-column: 2; justify-self: start; font-size: 12px; opacity: .75; }
+.sa-first-days-list li.is-done > span { display: none; }
+.sa-first-days-actions { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.sa-first-days-actions button,
+.sa-first-days-list button {
+  min-height: 32px;
+  padding: 0;
   border: 0;
   background: none;
-  color: var(--sa-ink);
+  color: inherit;
   font-size: 12px;
   text-decoration: underline;
-  opacity: .65;
+  opacity: .8;
   cursor: pointer;
 }
 
-.sa-tutorial-skip:hover { opacity: 1; }
-
-.sa-tutorial-task {
-  position: fixed;
-  /* Under the clock, energy and Gold row, not over it: on a phone in landscape it sat across all three. */
-  top: calc(58px + env(safe-area-inset-top, 0px));
-  left: 50%;
-  z-index: 40;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: min(440px, calc(100vw - 24px));
-  padding: 8px 12px;
-  transform: translateX(-50%);
-  border: 2px solid var(--sa-paint-line);
-  border-radius: var(--sa-r-block);
-  background: var(--sa-paint-fill-open);
-  box-shadow: var(--sa-paint-rim), var(--sa-drop);
-  color: var(--sa-ink);
-}
-
-.sa-tutorial-task-face {
-  width: 40px;
-  height: 40px;
-  flex: 0 0 auto;
-  image-rendering: pixelated;
-}
-
-.sa-tutorial-task-words {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-width: 0;
-  font-size: 14px;
-  line-height: 1.3;
-}
-
 /* The Market's owner at the sale, and the loan on the manager's desk. */
-.sa-market-owner-said { display: flex; gap: 12px; align-items: center; }
-.sa-market-owner-said .sa-sheet-note { margin: 0; }
 .sa-market-owner-choices { display: grid; gap: 8px; margin-top: 12px; }
 .sa-market-owner-terms { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .sa-market-owner-term {
@@ -6248,7 +5908,7 @@
 .sa-grocery-loan-bar > i { display: block; height: 100%; background: #8fc36b; }
 .sa-grocery-loan-pay { display: flex; gap: 8px; flex-wrap: wrap; }
 
-/* Objectives: the "do this next" label, the road to the Market, and the walk-through replay. */
+/* Objectives: the "do this next" label, the road to the Market, and the letter and list buttons at the foot. */
 .sa-journal-kicker { margin: 0 0 2px; font-size: 0.72em; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.75; }
 .sa-journal-market { display: grid; gap: 8px; }
 .sa-journal-market h3 { margin: 0; }
@@ -6257,4 +5917,242 @@
 .sa-journal-market-count { margin: 0; font-weight: 600; }
 .sa-journal-market-steps { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
 .sa-journal-market-steps li.is-done { opacity: 0.6; }
+.sa-journal-foot-actions { display: flex; flex-wrap: wrap; gap: 0 18px; }
 .sa-journal-replay { margin-top: 12px; min-height: 40px; background: none; border: 0; color: inherit; text-decoration: underline; opacity: 0.85; }
+
+/* The speech box every character talks in (stackacres-speech.tsx). Its frame, portrait inset and name tab are
+   LimeZu Modern UI pieces cut at twice size (art/stackacres-td/portraits/speech_box.py); --sa-px is one art pixel,
+   so the frame and the portrait always share a pixel size. */
+.sa-speech {
+  --sa-px: 2px;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: calc(var(--sa-px) * 6);
+  min-width: 0;
+  margin-top: calc(var(--sa-px) * 9);
+  padding: calc(var(--sa-px) * 2) calc(var(--sa-px) * 4) calc(var(--sa-px) * 2) 0;
+  border-style: solid;
+  border-color: transparent;
+  border-width: calc(var(--sa-px) * 8) calc(var(--sa-px) * 7) calc(var(--sa-px) * 6) calc(var(--sa-px) * 8);
+  border-image: url(/stackacres-td/ui/speech/frame.png) 16 14 12 16 fill / calc(var(--sa-px) * 8) calc(var(--sa-px) * 7) calc(var(--sa-px) * 6) calc(var(--sa-px) * 8) stretch;
+  image-rendering: pixelated;
+  color: #3a3a50;
+  font-family: var(--sa-font);
+  font-style: normal;
+  text-align: left;
+}
+
+.sa-speech-name {
+  position: absolute;
+  top: calc(var(--sa-px) * -17);
+  left: calc(var(--sa-px) * 2);
+  padding: 0 calc(var(--sa-px) * 3);
+  border-style: solid;
+  border-color: transparent;
+  border-width: calc(var(--sa-px) * 3);
+  border-image: url(/stackacres-td/ui/speech/tab.png) 6 fill / calc(var(--sa-px) * 3) stretch;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: .04em;
+  line-height: calc(var(--sa-px) * 7);
+  white-space: nowrap;
+}
+
+.sa-speech-face {
+  flex: none;
+  border-style: solid;
+  border-color: transparent;
+  border-width: calc(var(--sa-px) * 6) calc(var(--sa-px) * 5);
+  border-image: url(/stackacres-td/ui/speech/inset.png) 12 10 fill / calc(var(--sa-px) * 6) calc(var(--sa-px) * 5) stretch;
+}
+
+.sa-speech-portrait {
+  width: calc(var(--sa-px) * 64);
+  height: calc(var(--sa-px) * 64);
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+}
+
+.sa-speech-line {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.sa-speech-unsaid { visibility: hidden; }
+
+@media (max-height: 520px) {
+  .sa-speech { --sa-px: 1.5px; }
+  .sa-speech-line { font-size: 13.5px; }
+}
+
+/* A speech box inside a card that is itself the wooden window: the name tab rides the card's top edge. */
+.sa-speech.is-bare {
+  margin-top: 0;
+  padding: calc(var(--sa-px) * 4) 0 calc(var(--sa-px) * 3);
+  border: 0;
+  border-image: none;
+}
+.sa-speech.is-bare .sa-speech-name { top: calc(var(--sa-px) * -13); left: 0; }
+
+/* The character dialogs on the map wear the same wooden window as the speech box, wide enough for the portrait. */
+.sa-story-dialogue-card,
+.sa-gift-dialogue-card,
+.sa-dock-card {
+  --sa-px: 2px;
+  width: min(440px, calc(100vw - 32px));
+  padding: 0 calc(var(--sa-px) * 2) calc(var(--sa-px) * 2) 0;
+  border-style: solid;
+  border-color: transparent;
+  border-width: calc(var(--sa-px) * 8) calc(var(--sa-px) * 7) calc(var(--sa-px) * 6) calc(var(--sa-px) * 8);
+  border-radius: 0;
+  border-image: url(/stackacres-td/ui/speech/frame.png) 16 14 12 16 fill / calc(var(--sa-px) * 8) calc(var(--sa-px) * 7) calc(var(--sa-px) * 6) calc(var(--sa-px) * 8) stretch;
+  background: none;
+  box-shadow: none;
+  filter: drop-shadow(0 4px 6px rgb(0 0 0 / 0.35));
+  image-rendering: pixelated;
+  color: #3a3a50;
+}
+
+@media (max-height: 520px) {
+  .sa-story-dialogue-card,
+  .sa-gift-dialogue-card,
+  .sa-dock-card { --sa-px: 1.5px; }
+}
+.sa-story-dialogue-card .sa-speech,
+.sa-gift-dialogue-card .sa-speech,
+.sa-dock-card .sa-speech { padding-right: 18px; }
+
+/* The dialog dock (stackacres-dialog-dock.tsx): every conversation the farmer is in, along the bottom between the
+   two thumb controls. Two speakers sit side by side. */
+.sa-dock {
+  position: absolute;
+  left: 50%;
+  bottom: var(--hud-bottom);
+  z-index: 6;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 10px;
+  width: min(940px, calc(100vw - 2 * (var(--hud-edge) + var(--hud-thumb) + var(--hud-gap))));
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.sa-dock > * {
+  position: relative;
+  left: auto;
+  top: auto;
+  flex: 0 1 460px;
+  width: auto;
+  min-width: 0;
+  pointer-events: auto;
+}
+.sa-dock .sa-gift-dialogue-items { max-height: 30dvh; overflow-y: auto; }
+
+/* A townsperson's card is a slim strip, so the people on the map stay in view while they talk: a small portrait,
+   the line, and what the farmer can do stacked on the right. One art pixel is 1px here at every screen size. */
+.sa-dock-card,
+.sa-dock-card .sa-speech { --sa-px: 1px; }
+.sa-dock-card {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: min(560px, calc(100vw - 32px));
+}
+.sa-dock > .sa-dock-card { flex: 0 1 560px; }
+.sa-dock-card .sa-speech { flex: 1; min-width: 0; padding-right: 18px; }
+.sa-dock-card .sa-speech-line { font-size: 14px; line-height: 1.3; }
+.sa-dock-card .sa-speech-name { font-size: 11px; top: -12px; }
+.sa-dock-card .sa-dock-choices {
+  flex: none;
+  flex-direction: column;
+  flex-wrap: nowrap;
+  gap: 4px;
+  margin: 0 24px 0 0;
+}
+.sa-dock-card .sa-dock-choice { min-height: 28px; font-size: 13px; white-space: nowrap; }
+
+/* Someone starts talking: their card pops up with a warm glow, and a band of light sweeps across it. A dock card
+   sweeps again on every new line (.sa-dock-shine is keyed by the line). */
+.sa-dock-card,
+.sa-dock .sa-gift-dialogue-card,
+.sa-dock .sa-story-dialogue-card {
+  animation: sa-dock-in 220ms cubic-bezier(.2, 1.4, .4, 1) both, sa-dock-glow 900ms ease-out both;
+}
+.sa-dock .sa-gift-dialogue-card::after,
+.sa-dock .sa-story-dialogue-card::after,
+.sa-dock-shine {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background: linear-gradient(105deg, transparent 35%, rgb(255 248 214 / 0.75) 48%, rgb(255 255 255 / 0.9) 50%, rgb(255 248 214 / 0.75) 52%, transparent 65%) no-repeat;
+  background-size: 300% 100%;
+  background-position: 100% 0;
+  mix-blend-mode: screen;
+  animation: sa-dock-sweep 700ms ease-out 120ms both;
+}
+@keyframes sa-dock-in {
+  from { opacity: 0; transform: translateY(14px) scale(.94); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes sa-dock-glow {
+  0% { filter: drop-shadow(0 0 0 rgb(255 210 63 / 0)) drop-shadow(0 4px 6px rgb(0 0 0 / 0.35)); }
+  30% { filter: drop-shadow(0 0 10px rgb(255 210 63 / 0.85)) drop-shadow(0 4px 6px rgb(0 0 0 / 0.35)); }
+  100% { filter: drop-shadow(0 0 0 rgb(255 210 63 / 0)) drop-shadow(0 4px 6px rgb(0 0 0 / 0.35)); }
+}
+@keyframes sa-dock-sweep {
+  from { background-position: 100% 0; opacity: 1; }
+  to { background-position: 0% 0; opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sa-dock-card,
+  .sa-dock .sa-gift-dialogue-card,
+  .sa-dock .sa-story-dialogue-card { animation: none; }
+  .sa-dock .sa-gift-dialogue-card::after,
+  .sa-dock .sa-story-dialogue-card::after,
+  .sa-dock-shine { display: none; }
+}
+
+.sa-dock-close {
+  position: absolute;
+  right: 4px;
+  top: 2px;
+  z-index: 1;
+  border: 0;
+  background: none;
+  color: #3a3a50;
+  font-size: 18px;
+  line-height: 1;
+  opacity: .7;
+  cursor: pointer;
+}
+.sa-dock-close:hover { opacity: 1; }
+
+/* What the farmer can say to someone he has stopped, on that person's card: the pack's light tab as a button. */
+.sa-dock-choices { display: flex; flex-wrap: wrap; gap: 8px; margin-top: calc(var(--sa-px) * 2); }
+.sa-dock-choice {
+  min-height: 36px;
+  padding: 0 calc(var(--sa-px) * 4);
+  border-style: solid;
+  border-color: transparent;
+  border-width: calc(var(--sa-px) * 3);
+  border-image: url(/stackacres-td/ui/speech/tab.png) 6 fill / calc(var(--sa-px) * 3) stretch;
+  background: none;
+  color: #3a3a50;
+  font-family: var(--sa-font);
+  font-size: 14px;
+  font-weight: 800;
+  image-rendering: pixelated;
+  cursor: pointer;
+}
+.sa-dock-choice:active { transform: translateY(1px); }
+.sa-dock-choice:focus-visible { outline: 2px solid #3a3a50; outline-offset: 2px; }

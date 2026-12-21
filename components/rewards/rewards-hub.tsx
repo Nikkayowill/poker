@@ -29,7 +29,7 @@ import { tapSound } from "@/lib/audio/ui-sounds";
  * routes back to where each mechanism actually lives.
  *
  * Fetches its own profile, same reasoning and same deferred-timer shape as
- * components/arcade/arcade-floor.tsx: this route doesn't mount PokerApp, so
+ * the other arcade routes: this route doesn't mount PokerApp, so
  * there is no profile in scope to receive as a prop.
  */
 export function RewardsHub() {

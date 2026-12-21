@@ -73,3 +73,12 @@ export function workSpot(
   }
   return best ? { mx: best.mx, my: best.my, facing: best.facing } : null;
 }
+
+/**
+ * Whether a use of the belt goes ahead. A plain press always does. A stroke (Use held while
+ * walking) skips ground that is not a bed and any square already worked since Use went down, so
+ * turning back to a bed he just planted does not water it in the same hold.
+ */
+export function strokeWorks(stroke: boolean, key: string | null, worked: ReadonlySet<string>): boolean {
+  return !stroke || (key !== null && !worked.has(key));
+}

@@ -11,6 +11,8 @@
  * app/api/stackacres/actions/route.ts is the wire authority.
  */
 
+import type { GymStationId } from "./fitness";
+import type { InstitutionId } from "./institutions";
 import type { AxePayment } from "./axe";
 import {
   isLivestock,
@@ -178,10 +180,11 @@ export type Action =
   | { action: "remove-path"; tx: number; ty: number }
   // Sheep and cattle stand where the player sets them (./herd.ts), by Homestead
   // map square. Neither spends or refunds anything.
-  | { action: "place-animal"; unitId: string; tx: number; ty: number }
+  | { action: "place-animal"; unitId: string; tx: number; ty: number; area?: "homestead" | "empire" }
   | { action: "pick-up-animal"; unitId: string }
   // The guard dog (./guard-dog.ts), by Homestead map square. Buying spends
   // Gold; moving one you own is free.
+  | { action: "buy-cat" }
   | { action: "buy-dog"; tx: number; ty: number }
   | { action: "move-dog"; id: string; tx: number; ty: number }
   // Far Field buildings (./empire-buildings.ts), by the top-left square of
@@ -192,6 +195,10 @@ export type Action =
   | { action: "pick-up-building"; id: string }
   // One acre of the wild land (./acres.ts): Gold, Wood and Stone, priced by the server.
   | { action: "buy-acre"; acreId: string }
+  // The next Town Revival stage of one institution (./revival.ts): Gold and materials, priced by the server.
+  | { action: "repair-institution"; institution: InstitutionId }
+  // One session at one of the Community Gym's stations (./fitness.ts): energy in, Fitness XP out.
+  | { action: "work-out"; station: GymStationId }
   // The city grocery (./grocery.ts): taking it over, its staff, its till, and arranging its floor.
   | { action: "grocery-take-over" }
   // Buying the Market from its owner, outright or on a loan with something down (./market-deal.ts).
@@ -225,10 +232,6 @@ export type Action =
   // NPC friendship: a gift, from the friendship dialogue's own item picker.
   // See lib/stackacres/friendship.ts's own header.
   | { action: "give-gift"; npc: NpcId; item: MachineItemId }
-  // NPC friendship: a plain "say hi", from the same dialogue's own greet
-  // button. No item -- see lib/stackacres/friendship.ts's own header for
-  // why greeting and gifting are two separate day gates on one record.
-  | { action: "greet-npc"; npc: NpcId }
   // The travelers' story (./story/). Both move no Gold: `story-meet` accepts
   // a traveler's first quest, `story-turn-in` hands the active one in --
   // debiting only the items it asked for, and paying a story keepsake,
@@ -297,6 +300,9 @@ export function intentOf(body: Action): string {
   // which would otherwise collapse every crop's buy onto one shared
   // "buy-seed" intent.
   if ("crop" in body) return `${body.action}:${body.crop}`;
+  if (body.action === "repair-institution") return `${body.action}:${body.institution}`;
+  // A session at one station must never dedupe against a session at another.
+  if (body.action === "work-out") return `${body.action}:${body.station}`;
   // One building at a time is moved or picked up; two different ones are two intents.
   if (body.action === "place-building" || body.action === "pick-up-building") return `building:${body.id}`;
   // One dog at a time is moved; two different dogs are two intents.
@@ -314,10 +320,8 @@ export function intentOf(body: Action): string {
   if ("sector" in body) return `${body.action}:${body.sector}`;
   // Checked before the generic "item" branch below: a gift carries `item`
   // but no `quantity` (it is always exactly one unit), and gifting one NPC
-  // must never be conflated with gifting another over the same item. A
-  // greet carries no item at all, so it is keyed on the npc alone --
-  // there is only ever one greet in flight for a given NPC at a time.
-  if ("npc" in body) return "item" in body ? `${body.action}:${body.npc}:${body.item}` : `${body.action}:${body.npc}`;
+  // must never be conflated with gifting another over the same item.
+  if ("npc" in body) return `${body.action}:${body.npc}:${body.item}`;
   if (body.action === "eat" || body.action === "buy-lounge-refreshment") return `${body.action}:${body.item}`;
   if ("item" in body) return `${body.action}:${body.item}:${body.quantity}`;
   if ("itemId" in body) return `${body.action}:${body.itemId}`;
@@ -392,6 +396,8 @@ export function purchaseCueText(body: Action): string | null {
       return "Drone deployed!";
     case "buy-building":
       return `${EMPIRE_BUILDINGS[body.kind].label} built!`;
+    case "buy-cat":
+      return "Your cat is home.";
     case "buy-dog":
       return "Your dog's on watch!";
     default:

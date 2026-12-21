@@ -5,8 +5,9 @@ import { useCallback, useEffect, useMemo, useState, type SyntheticEvent } from "
 import clsx from "clsx";
 import { Check, Coins, Lock, ScrollText, Sparkles } from "lucide-react";
 import { useModalDismiss } from "@/components/use-modal-dismiss";
+import { INSTITUTION_LABELS, supplyInstitutionOf, type CommunitySupply } from "@/lib/stackacres/institutions";
 import {
-  CONTRACT_RUNGS,
+  rungsForItem,
   contractProgress,
   isPostedRung,
   type ContractDef,
@@ -47,8 +48,9 @@ import type { PainterName } from "./stackacres-art";
  * the loop this feature is. That index holds against two racing tabs and is
  * not a thing a component may talk its way around.
  *
- * So the three rows here are the three RUNGS the town draws from
- * (`CONTRACT_RUNGS`), not three open contracts. Exactly one of them is
+ * So the three rows here are the three sizes of order for the posted good
+ * (`rungsForItem`), not three open contracts. The board has many goods now, so
+ * only the posted good's ladder is shown. Exactly one of them is
  * POSTED at a time -- the one the server actually rolled -- and only that one
  * has a live Deliver button. The other two still carry their own progress
  * bar, because that is the genuinely useful thing this screen can say: it is
@@ -159,6 +161,8 @@ export interface TownContractsModalProps {
   inventory: StackAcresInventory;
   /** The town's one open request, or null when there is not one. */
   contract: StackAcresContractRow | null;
+  /** Units delivered to the shelter and the grocery so far. */
+  community: CommunitySupply;
   /** Town Influence earned to date. */
   influence: number;
   /** Something else on the page is already talking to the server. */
@@ -232,10 +236,10 @@ function rungKey(def: ContractDef): string {
   return `${def.item}-${def.quantity}`;
 }
 
-/** "2 Flour for the town" -- built from the requirement rather than stored, so
+/** "2 Flour for the City Grocery" -- built from the requirement rather than stored, so
  *  a retune of the ladder cannot leave a title describing the old rung. */
 function rungTitle(def: ContractDef): string {
-  return `${machineItemLabel(def.item, def.quantity)} for the town`;
+  return `${machineItemLabel(def.item, def.quantity)} for the ${INSTITUTION_LABELS[supplyInstitutionOf(def.item)]}`;
 }
 
 function rewardsOf(def: ContractDef): readonly ContractReward[] {
@@ -248,6 +252,7 @@ function rewardsOf(def: ContractDef): readonly ContractReward[] {
 export function TownContractsModal({
   inventory,
   contract,
+  community,
   influence,
   busy,
   onSettle,
@@ -289,7 +294,7 @@ export function TownContractsModal({
 
   const board = useMemo<readonly Contract[]>(
     () =>
-      CONTRACT_RUNGS.map((def) => {
+      (contract ? rungsForItem(contract.item) : []).map((def) => {
         const posted = isPostedRung(contract, def);
         const requirements: readonly ContractRequirement[] = [
           { item: def.item, required: def.quantity, held: heldOf(def.item) },
@@ -490,9 +495,9 @@ export function TownContractsModal({
         <header className="sa-sheet-head">
           <div>
             <p className="sa-clear-kicker">
-              <ScrollText size={13} aria-hidden="true" /> Town board
+              <ScrollText size={13} aria-hidden="true" /> Supply board
             </p>
-            <h2 id="sa-contracts-title">What the town wants</h2>
+            <h2 id="sa-contracts-title">Community &amp; Grocery Supply</h2>
           </div>
           <button
             ref={closeButtonRef}
@@ -505,9 +510,13 @@ export function TownContractsModal({
         </header>
 
         <p className="sa-sheet-note">
-          The town posts one order at a time. Fill it and it pays in Gold and in standing —
-          the other two are what it is likely to ask for next, so you know whether to keep the
-          mill turning.
+          The town posts one order at a time, for the shelter or the grocery. Fill it and it pays in
+          Gold and in standing. The other two rows are the same good in other amounts.
+        </p>
+
+        <p className="sa-sheet-note">
+          Delivered so far: {community.shelter.toLocaleString()} to the {INSTITUTION_LABELS.shelter},{" "}
+          {community.grocery.toLocaleString()} to the {INSTITUTION_LABELS.grocery}.
         </p>
 
         <p className="sa-contracts-standing">

@@ -1,3 +1,5 @@
+import type { TreeThickness } from "./tree-nodes";
+
 /**
  * Choppable trees: the farm's first "walk up and extract a raw material"
  * loop, as opposed to a bed you plant and a machine that runs on a timer.
@@ -29,11 +31,15 @@ export const WOOD_HITS_TO_FELL = 3;
  *  bottleneck resource. */
 export const WOOD_RESPAWN_MS = 8 * 60 * 1000;
 
-/** Wood every swing yields. */
+/** Wood every swing yields on a medium tree. Thin trees give less, thick more
+ *  (`WOOD_PER_HIT_BY_THICKNESS`), the way a bigger trunk is more timber. */
 export const WOOD_PER_HIT = 2;
-/** Extra Wood the swing that fells the tree yields, on top of `WOOD_PER_HIT`,
+/** Extra Wood the swing that fells a medium tree yields, on top of `WOOD_PER_HIT`,
  *  so felling reads as the bigger moment. */
 export const WOOD_FELL_BONUS = 2;
+
+export const WOOD_PER_HIT_BY_THICKNESS: Readonly<Record<TreeThickness, number>> = { thin: 1, medium: WOOD_PER_HIT, thick: 3 };
+export const WOOD_FELL_BONUS_BY_THICKNESS: Readonly<Record<TreeThickness, number>> = { thin: 1, medium: WOOD_FELL_BONUS, thick: 4 };
 
 /** One tree node's persisted state, as much of it as the pure math needs.
  *  See lib/server/stackacres-store.ts's `StoredWoodNode` for the full
@@ -101,6 +107,7 @@ export function swingAtWoodNode(
   state: WoodNodeState,
   now: Date,
   damage = 1,
+  thickness: TreeThickness = "medium",
 ): WoodSwingResult | null {
   if (!isWoodNodeChoppable(state, now)) return null;
 
@@ -111,7 +118,7 @@ export function swingAtWoodNode(
   const dealt = Math.min(Math.max(1, Math.trunc(damage)), Math.max(1, standing.hitsRemaining));
   const hitsRemaining = standing.hitsRemaining - dealt;
   const felled = hitsRemaining <= 0;
-  const woodGained = WOOD_PER_HIT * dealt + (felled ? WOOD_FELL_BONUS : 0);
+  const woodGained = WOOD_PER_HIT_BY_THICKNESS[thickness] * dealt + (felled ? WOOD_FELL_BONUS_BY_THICKNESS[thickness] : 0);
 
   const nextState: WoodNodeState = felled
     ? { hitsRemaining: 0, felledAt: now.toISOString() }

@@ -10,7 +10,7 @@
  * So this file is the other half. Hand it a field (tile grid, blocked tiles,
  * the strips to leave alone, and where the farmer walks in) and the sector's
  * obstacle list, and it deals every obstacle a tile, the same seeded,
- * deterministic way the obstacle list itself was dealt: the Fold looks the
+ * deterministic way the obstacle list itself was dealt: the same field looks the
  * same on every device and after every reload, without a single position
  * being stored anywhere.
  *
@@ -45,6 +45,8 @@ export interface LandField {
   /** The tile the farmer arrives on. Everything is dealt, and every
    *  reachability rule judged, from here. */
   readonly from: Tile;
+  /** Optional tiles where obstacles may stand; other open tiles remain walkable but never receive growth. */
+  readonly eligible?: ReadonlySet<string>;
 }
 
 export interface LandObstaclePlacement {
@@ -62,7 +64,7 @@ export interface LandObstaclePlacement {
 /** Tiles an obstacle keeps between itself and the next one, so a field reads
  *  as scattered growth rather than a hedge. Relaxed a step at a time when a
  *  field is too tight to seat everything (see `dealLandObstacles`). */
-const SPACINGS = [2, 1] as const;
+const SPACINGS = [2, 1, 0] as const;
 
 /** Tiles of margin left around the outside of an area: its edge strip is
  *  treeline and fence in every drawn area, and an obstacle dealt into it
@@ -123,6 +125,7 @@ function candidateTiles(field: LandField): Tile[] {
   for (let ty = EDGE_MARGIN; ty < field.height - EDGE_MARGIN; ty += 1) {
     for (let tx = EDGE_MARGIN; tx < field.width - EDGE_MARGIN; tx += 1) {
       if (!walkable.has(tileKey(tx, ty))) continue;
+      if (field.eligible && !field.eligible.has(tileKey(tx, ty))) continue;
       const x = tx * field.tile;
       const y = ty * field.tile;
       if (field.keepClear.some((rect) => intersects(rect, x, y, field.tile))) continue;
@@ -189,12 +192,14 @@ export function dealLandObstacles(
   return [];
 }
 
-/** Boulder and scrub pictures, built from the LPC terrain pack by art/stackacres-td/rich/lpc_land.py and drawn at half size. */
-export const LAND_ART_SCALE = 0.5;
+/** Far Field boulders and scrub are LimeZu atlas frames emitted by farfield.py at native size. */
+export const LAND_ART_SCALE = 1;
 const LAND_ART: Readonly<Record<"boulder" | "scrub", readonly string[]>> = {
   boulder: ["land-boulder-0", "land-boulder-1", "land-boulder-2", "land-boulder-3"],
   scrub: ["land-scrub-0", "land-scrub-1", "land-scrub-2", "land-scrub-3", "land-scrub-4", "land-scrub-5"],
 };
+const GARDEN_WEED_ART = ["land-grass", "land-wildflowers"];
+const WILD_LAND_SCRUB_ART = [...GARDEN_WEED_ART, "land-branch", ...LAND_ART.scrub];
 export const LAND_TEXTURES: readonly string[] = [...LAND_ART.boulder, ...LAND_ART.scrub];
 
 export interface LandArt {
@@ -205,7 +210,9 @@ export interface LandArt {
 
 /** Picked by id so every device draws the same field; the hash is stirred so sequential ids don't get sequential pictures. */
 export function landArt(kind: "boulder" | "scrub", id: string): LandArt {
-  const pool = LAND_ART[kind];
+  let pool = LAND_ART[kind];
+  if (kind === "scrub" && id.startsWith("garden-weed-")) pool = GARDEN_WEED_ART;
+  if (kind === "scrub" && id.startsWith("cropfields-")) pool = WILD_LAND_SCRUB_ART;
   let hash = 0;
   for (const character of id) hash = (hash * 31 + character.charCodeAt(0)) >>> 0;
   hash ^= hash >>> 16;

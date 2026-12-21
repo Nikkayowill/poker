@@ -5,7 +5,7 @@ import { FISH_SPECIES } from "@/lib/stackacres/fishing";
 import {
   FISH_AT_CHEST,
   FISH_CELL,
-  FISH_OVERHEAD,
+  FISH_HELD,
   FISH_TURN_MS,
   HOLD_FRAME_MS,
   LIFT_END_MS,
@@ -14,11 +14,11 @@ import {
   fishFrame,
   heldOffset,
 } from "./fish-catch";
+import { CHARACTER_CELL, CHARACTER_FEET_Y } from "./character-frame";
 import { bobberSpot } from "./fishing-cast";
 
-/** Where a character's feet are in a 48px frame (the sprite's origin in scene.ts). */
-const FEET = { x: 24, y: 44 };
-const FRAME = 48;
+/** Where a character's feet are in their frame (the sprite's origin in scene.ts). */
+const FEET = { x: CHARACTER_CELL / 2, y: CHARACTER_FEET_Y };
 
 interface Pixels {
   data: Buffer;
@@ -44,14 +44,6 @@ function framePos(index: number): { x: number; y: number } {
   return frame;
 }
 
-/** The first drawn row of a sheet frame, as a distance above his feet. */
-function topAboveFeet(index: number): number {
-  const at = framePos(index);
-  for (let y = 0; y < FRAME; y++) {
-    for (let x = 0; x < FRAME; x++) if (alpha(farmer, at.x + x, at.y + y) > 0) return FEET.y - y;
-  }
-  throw new Error(`frame ${index} is empty`);
-}
 
 describe("the farmer's hold_down frames", () => {
   it("are on the sheet with the holds the lift is timed against", () => {
@@ -63,19 +55,10 @@ describe("the farmer's hold_down frames", () => {
     expect(holds).toEqual([...HOLD_FRAME_MS]);
   });
 
-  it("hold the fish clear of his hat, not through his face", () => {
-    const hatTop = topAboveFeet(hold.to);
-    for (const species of FISH_SPECIES) {
-      // The fish is drawn centred on FISH_OVERHEAD; find its lowest drawn row.
-      const cellX = fishFrame(species) * FISH_CELL;
-      let bottom = -1;
-      for (let y = 0; y < FISH_CELL; y++) {
-        for (let x = 0; x < FISH_CELL; x++) if (alpha(fish, cellX + x, y) > 0) bottom = y;
-      }
-      const belly = -FISH_OVERHEAD.y - (bottom - FISH_CELL / 2);
-      expect(belly, species).toBeGreaterThanOrEqual(hatTop);
-      expect(belly - hatTop, species).toBeLessThanOrEqual(2);
-    }
+  it("hold the fish in front of him, over his body", () => {
+    // Where he holds it once he has straightened is on him, not floating beside or over him.
+    const at = framePos(hold.to);
+    expect(alpha(farmer, at.x + FEET.x + FISH_HELD.x, at.y + FEET.y + FISH_HELD.y)).toBeGreaterThan(0);
   });
 
   it("start with his hands together at his chest, where the fish lands", () => {
@@ -128,8 +111,8 @@ describe("heldOffset", () => {
     expect(heldOffset(LIFT_START_MS)).toEqual(FISH_AT_CHEST);
     const mid = heldOffset((LIFT_START_MS + LIFT_END_MS) / 2);
     expect(mid.y).toBeLessThan(FISH_AT_CHEST.y);
-    expect(mid.y).toBeGreaterThan(FISH_OVERHEAD.y);
-    expect(heldOffset(LIFT_END_MS)).toEqual(FISH_OVERHEAD);
-    expect(heldOffset(LIFT_END_MS + 1000)).toEqual(FISH_OVERHEAD);
+    expect(mid.y).toBeGreaterThan(FISH_HELD.y);
+    expect(heldOffset(LIFT_END_MS)).toEqual(FISH_HELD);
+    expect(heldOffset(LIFT_END_MS + 1000)).toEqual(FISH_HELD);
   });
 });

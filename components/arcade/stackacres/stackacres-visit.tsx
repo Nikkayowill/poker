@@ -1,9 +1,11 @@
 "use client";
 
+import { FRESH_REVIVAL } from "@/lib/stackacres/revival";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import clsx from "clsx";
 import { ArrowLeft, Sprout } from "lucide-react";
+import { StackAcresLoading } from "./stackacres-loading";
 import { StackAcresLogo } from "@/components/brand/stackacres-logo";
 import {
   SHOWCASE_REACTIONS,
@@ -78,6 +80,9 @@ async function fetchShowcase(profileId: string): Promise<LoadState> {
     return { phase: "failed", message: "That farm didn't load. Check your connection." };
   }
 }
+
+/** A visit shows the farm dry, so nobody keeps a rain day there. */
+const NO_RAIN: readonly number[] = [];
 
 export function StackAcresVisit({ profileId }: { profileId: string }) {
   const [state, setState] = useState<LoadState>({ phase: "loading" });
@@ -224,6 +229,7 @@ export function StackAcresVisit({ profileId }: { profileId: string }) {
               sprinklers={showcase.world.sprinklers}
               paths={showcase.world.paths}
               guardDogs={showcase.world.guardDogs}
+              ownsCat={showcase.world.ownsCat}
               empireBuildings={showcase.world.empireBuildings}
               grocery={showcase.world.grocery}
               clockHour={clock.hour}
@@ -235,6 +241,11 @@ export function StackAcresVisit({ profileId }: { profileId: string }) {
               tool="inspect"
               cutter={STACKACRES_STARTING_CUTTER}
               useKeyLabel=""
+              useKeyWord=""
+              useKeyIcon={null}
+              useKeyIdle
+              onFront={noop}
+              smartLit={false}
               rodHeld={false}
               onNearWater={noop}
               viewExpansion={1}
@@ -250,8 +261,12 @@ export function StackAcresVisit({ profileId }: { profileId: string }) {
               onLoungeDoorTap={noop}
               onLoungeCardTableTap={noop}
               marketForSale={false}
+              rayLetter={false}
               shelvesBare={false}
               millRunning={false}
+              rainy={false}
+              rainyDays={NO_RAIN}
+              revival={FRESH_REVIVAL}
               handHired={false}
               greenhouse={null}
               greenhouseGhost={null}
@@ -265,8 +280,15 @@ export function StackAcresVisit({ profileId }: { profileId: string }) {
               onSeedSellerTap={noop}
               onTownBuyerTap={noop}
               onMarketOwnerTap={noop}
+              onTownTalk={noop}
+              onTownChoices={noop}
+              onGiftTo={noop}
+              talkSituation={() => ({ rainy: false, revival: FRESH_REVIVAL, fitness: 0, community: { shelter: 0, grocery: 0 }, holding: {}, points: 0, giftedToday: false, wanted: 0 })}
+              onRevivalTap={noop}
+              onGymTap={noop}
               onSupplyBusTap={noop}
               onSignpostTap={noop}
+              onRayLetterTap={noop}
               onWorkshopTap={noop}
               onWellTap={noop}
               onDockTap={noop}
@@ -290,31 +312,24 @@ export function StackAcresVisit({ profileId }: { profileId: string }) {
             />
           )}
 
-          {state.phase === "loading" && (
-            <div className="sa-loading">
-              <StackAcresLogo variant="stacked" className="sa-loading-logo" alt="" aria-hidden="true" />
-            </div>
-          )}
+          {state.phase === "loading" && <StackAcresLoading />}
 
           {(state.phase === "closed" || state.phase === "failed") && (
-            <div className="sa-loading">
-              <StackAcresLogo variant="stacked" className="sa-loading-logo" alt="" aria-hidden="true" />
-              <div className="sa-loading-error" role="alert">
-                <p>{state.message}</p>
-                {/* A closed farm is an answer, not a hiccup -- offering
-                    "Try again" on it would invite somebody to sit there
-                    retrying a door that is locked on purpose. */}
-                {state.phase === "failed" ? (
-                  <button type="button" className="sa-cta" onClick={retry}>
-                    Try again
-                  </button>
-                ) : (
-                  <Link href="/games/stackacres" className="sa-cta">
-                    Back to your farm
-                  </Link>
-                )}
-              </div>
-            </div>
+            <StackAcresLoading>
+              <p>{state.message}</p>
+              {/* A closed farm is an answer, not a hiccup -- offering
+                  "Try again" on it would invite somebody to sit there
+                  retrying a door that is locked on purpose. */}
+              {state.phase === "failed" ? (
+                <button type="button" className="sa-loading-action" onClick={retry}>
+                  Try again
+                </button>
+              ) : (
+                <Link href="/games/stackacres" className="sa-loading-action">
+                  Back to your farm
+                </Link>
+              )}
+            </StackAcresLoading>
           )}
         </div>
       </div>

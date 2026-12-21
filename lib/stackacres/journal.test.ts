@@ -181,7 +181,7 @@ describe("the one line", () => {
   it("points at Hank when a hog is ready, not at bringing it in", () => {
     const cue = journalView(farm({ units: [unit("working"), unit("ready", "hog")] })).now;
     expect(cue.kind).toBe("ship");
-    expect(cue.line).toBe("Your hog is ready to sell. Take it to Hank at the sale barn.");
+    expect(cue.line).toBe("Your hog is ready to sell. Take it to the sale barn in town.");
     expect(cue.where).toBe("Town Square");
   });
 
@@ -224,7 +224,7 @@ describe("the one line", () => {
     } as unknown as StackAcresStoryView;
     expect(cueFor({ story: met })).toBe("gather");
     expect(journalView(farm({ story })).callers).toEqual([
-      { traveler: "ivy", name: "Botanist Ivy", state: "waiting", detail: null },
+      { traveler: "ivy", name: "Beara", state: "waiting", detail: null },
     ]);
   });
 
@@ -474,16 +474,27 @@ describe("the road to the Market", () => {
 });
 
 describe("skills in the journal", () => {
-  it("lists all five, at level 0 on a fresh farm", () => {
+  it("lists all six, at level 0 on a fresh farm", () => {
     const skills = journalView(farm({})).skills;
-    expect(skills.map((skill) => skill.label)).toEqual(["Farming", "Forestry", "Fishing", "Husbandry", "Hunting"]);
+    expect(skills.map((skill) => skill.label)).toEqual(["Farming", "Forestry", "Fishing", "Husbandry", "Hunting", "Fitness"]);
     expect(skills.every((skill) => skill.level === 0 && skill.fraction === 0)).toBe(true);
   });
 
   it("shows the level and progress off the XP the server sent", () => {
-    const skills = journalView(farm({ skills: { farming: 0, forestry: 20, fishing: 0, husbandry: 0, hunting: 0 } })).skills;
+    const skills = journalView(farm({ skills: { farming: 0, forestry: 20, fishing: 0, husbandry: 0, hunting: 0, fitness: 0 } })).skills;
     const forestry = skills.find((skill) => skill.skill === "forestry");
     expect(forestry?.level).toBe(1);
     expect(forestry?.intoLevel).toBe(5);
+  });
+});
+
+describe("the community supply card", () => {
+  it("stays hidden until something has been delivered", () => {
+    expect(journalView(farm({})).community).toBeNull();
+    expect(journalView(farm({ community: { shelter: 0, grocery: 0 } })).community).toBeNull();
+  });
+
+  it("shows what the shelter and grocery have had", () => {
+    expect(journalView(farm({ community: { shelter: 3, grocery: 8 } })).community).toEqual({ shelter: 3, grocery: 8 });
   });
 });

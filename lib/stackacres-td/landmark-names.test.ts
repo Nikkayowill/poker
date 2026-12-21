@@ -8,6 +8,10 @@ describe("landmark names", () => {
     expect(nameOfTag("inn")).toBe("City Inn & Lantern Lounge");
   });
 
+  it("says what the cave's trail sign says, and where the tags are sold", () => {
+    expect(nameOfTag("trail")).toBe("Deep Woods Trail. Hunting Tags are sold at the Supply Store.");
+  });
+
   it("names a townsperson's house and door after them", () => {
     expect(nameOfTag("home:mabel")).toBe("Mabel's House");
     expect(nameOfTag("door:gus")).toBe("Gus's House");

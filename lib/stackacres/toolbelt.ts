@@ -66,7 +66,7 @@ export const BELT_TOOL_DEFS: Readonly<Record<BeltTool, BeltToolDef>> = {
   },
   hoe: {
     label: "Hoe",
-    hint: "Break new ground. Tap bare grass to dig a bed.",
+    hint: "Break new ground. Tap bare grass to dig a bed. Tap the Hoe again to switch it to lifting beds.",
     icon: "ico-hoe",
   },
   can: {
@@ -144,6 +144,9 @@ export interface BeltContext {
   stone?: number;
   /** Which sprinkler the slot puts up. */
   sprinklerKind?: SprinklerKind;
+  /** The hoe is switched to lifting beds (its slot pressed a second time). Off, the
+   *  hoe only ever digs, so a quick run of presses after digging never lifts a bed. */
+  hoeLifts?: boolean;
 }
 
 /**
@@ -233,6 +236,11 @@ export function resolveBeltAction(tool: BeltTool, target: BeltTarget, ctx: BeltC
   }
 }
 
+/** The action does something: it is not a walk and not a refusal. */
+export function isLiveAction(action: BeltAction): boolean {
+  return action.kind !== "idle" && action.kind !== "nothing";
+}
+
 /**
  * The Fence puts a piece up on open grass and takes one down. Taking one down
  * is two presses, the same confirm lifting a bed has, even though the Wood all
@@ -315,11 +323,11 @@ function canAction(target: BeltTarget, ctx: BeltContext): BeltAction {
 }
 
 /**
- * The hoe breaks new ground, and on ground already broken it lifts the bed back
- * up. Lifting takes two presses: the first arms this one tile and says so, the
- * second does it. That confirm came from the gel dock's own `armedRemoveBed` and
- * moved here with the job -- a bed is bought, and one mis-aimed press should
- * never throw one away.
+ * The hoe has two jobs that never mix. Digging is what it does. Lifting a bed
+ * back up only happens once the player has switched it over (`hoeLifts`), so
+ * pressing again on a bed just dug can never take it away. Switched over, the
+ * hoe digs nothing, and lifting still takes two presses: the first arms this
+ * one tile and says so, the second does it.
  */
 function hoeAction(target: BeltTarget, ctx: BeltContext): BeltAction {
   if (!target.tile) return blocked("Can't dig here. Beds go on open grass by the house, or in the Crop Fields.");
@@ -327,13 +335,19 @@ function hoeAction(target: BeltTarget, ctx: BeltContext): BeltAction {
   if (target.sprinkler) return blocked("There's a sprinkler there.");
   if (target.pathed) return blocked("There's a path there. Pick it up first.");
   const { tx, ty } = target.tile;
-  if (target.bedded) {
-    if (target.unit) return blocked("Something is growing here. Pick it first.");
-    if (target.armed) return { kind: "lift", tx, ty };
-    return { kind: "arm-lift", tx, ty, reason: "Press again to lift this bed." };
+  if (!ctx.hoeLifts) {
+    // Quiet, not a refusal: a bed is what the hoe was for.
+    if (target.bedded) return waiting("This bed is dug.");
+    return unownedGround(target) ?? { kind: "till", tx, ty };
   }
-  return unownedGround(target) ?? { kind: "till", tx, ty };
+  if (!target.bedded) return blocked(HOE_SET_TO_LIFT);
+  if (target.unit) return blocked("Something is growing here. Pick it first.");
+  if (target.armed) return { kind: "lift", tx, ty };
+  return { kind: "arm-lift", tx, ty, reason: "Press again to lift this bed." };
 }
+
+/** What the hoe says on grass while it is switched to lifting. */
+export const HOE_SET_TO_LIFT = "The hoe is set to lift beds. Tap the Hoe to dig again.";
 
 /** What the hoe and the fence say on wild ground the farm has not bought, or null when it is theirs. */
 function unownedGround(target: BeltTarget): BeltAction | null {

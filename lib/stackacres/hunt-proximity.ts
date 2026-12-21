@@ -229,21 +229,25 @@ export function createHuntProximityState(
   player: WorldPoint,
   random: () => number = Math.random,
   level = 0,
+  walk?: QuarryWalk,
 ): HuntProximityState {
+  const quarry = walk?.(player, random, player) ?? rollWithin(player, ROAM_HALF_EXTENT, random);
   return {
     level: levelOf(level),
     species,
     weapon,
     phase: "stalking",
     player,
-    quarry: rollWithin(player, ROAM_HALF_EXTENT, random),
-    quarryTarget: rollWithin(player, ROAM_HALF_EXTENT, random),
+    quarry,
+    quarryTarget: walk?.(quarry, random, player) ?? rollWithin(player, ROAM_HALF_EXTENT, random),
     quarryMode: "moving",
     restMs: 0,
     alertMeter: 0,
     elapsedMs: 0,
   };
 }
+
+export type QuarryWalk = (from: WorldPoint, random: () => number, player: WorldPoint) => WorldPoint;
 
 /** Distance from the player to the quarry's centre, in world units. */
 export function markDistance(state: HuntProximityState): number {
@@ -272,6 +276,7 @@ export function stepHuntProximity(
   dtMs: number,
   player: WorldPoint,
   random: () => number = Math.random,
+  walk?: QuarryWalk,
 ): HuntProximityState {
   if (state.phase === "bagged" || state.phase === "fled" || state.phase === "aiming") return state;
 
@@ -296,7 +301,7 @@ export function stepHuntProximity(
   if (quarryMode === "resting") {
     restMs -= frameMs;
     if (restMs <= 0) {
-      quarryTarget = rollWithin(player, ROAM_HALF_EXTENT, random);
+      quarryTarget = walk?.(quarry, random, player) ?? rollWithin(player, ROAM_HALF_EXTENT, random);
       quarryMode = "moving";
     }
   } else {

@@ -15,6 +15,7 @@
 
 import homesteadArea from "@/public/stackacres-td/areas/homestead/area.json";
 import empireArea from "@/public/stackacres-td/areas/empire/area.json";
+import { FAR_FIELD_TIMBER } from "./far-field-timber";
 import type { MaterialCost } from "./machine-items";
 
 // The grocery is not here on purpose: it stands in the city, already running, and is bought through its
@@ -179,6 +180,12 @@ const PLACEMENT_MAPS = (() => {
     for (const prop of area.props) for (const [tx, ty] of prop.blocks) blocked.add(key(tx, ty));
     // The way in over the bridge, and a square round where you land: never built on.
     const keepClear = new Set<string>();
+    if (area === empireArea) {
+      for (const tree of FAR_FIELD_TIMBER) blocked.add(key(tree.tx, tree.ty));
+      for (const [x0,x1,y0,y1] of [[34,43,17,20],[35,45,28,30]]) {
+        for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) keepClear.add(key(x,y));
+      }
+    }
     const { tile } = area;
     const around = (x0: number, y0: number, x1: number, y1: number) => {
     for (let ty = Math.floor(y0 / tile) - 1; ty <= Math.floor((y1 - 1) / tile) + 1; ty++) {
@@ -246,6 +253,7 @@ export function placementProblemForArea(
   movingId: string | null = null,
   alsoReach: readonly Tile[] = [],
   beds: ReadonlySet<string> = new Set(),
+  standing: ReadonlySet<string> = new Set(),
 ): PlacementProblem | null {
   const { width, height, blocked, keepClear, spawn } = mapForArea(area);
   const def = EMPIRE_BUILDINGS[kind];
@@ -259,7 +267,7 @@ export function placementProblemForArea(
   if (tiles.some((t) => t.tx < 0 || t.ty < 0 || t.tx >= width || t.ty >= height)) return "edge";
   if (door.ty >= height) return "edge";
   if (tiles.some((t) => keepClear.has(key(t.tx, t.ty)))) return "bridge";
-  if (tiles.some((t) => blocked.has(key(t.tx, t.ty)))) return "blocked";
+  if (tiles.some((t) => blocked.has(key(t.tx, t.ty)) || (area === "empire" && standing.has(key(t.tx, t.ty))))) return "blocked";
   if (tiles.some((t) => beds.has(key(t.tx, t.ty)))) return "bed";
   if (tiles.some((t) => taken.has(key(t.tx, t.ty)))) return "overlap";
   if (blocked.has(key(door.tx, door.ty)) || taken.has(key(door.tx, door.ty))) return "door";
@@ -297,6 +305,7 @@ export function placementProblem(
   movingId: string | null = null,
   alsoReach: readonly Tile[] = [],
   beds: ReadonlySet<string> = new Set(),
+  standing: ReadonlySet<string> = new Set(),
 ): PlacementProblem | null {
-  return placementProblemForArea("empire", kind, tx, ty, placed, movingId, alsoReach, beds);
+  return placementProblemForArea("empire", kind, tx, ty, placed, movingId, alsoReach, beds, standing);
 }

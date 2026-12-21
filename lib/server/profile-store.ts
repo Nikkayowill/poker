@@ -7,6 +7,15 @@ import { defaultEquipped, normalizeEquipped, type EquippedCosmetics } from "@/li
 import { BACKSTOP_COOLDOWN_MS, BACKSTOP_GRANT } from "@/lib/profile/backstop";
 import { isSameUtcDay } from "@/lib/profile/daily-gold";
 import { adminClient } from "./supabase-admin";
+import { ArcadeRequestError } from "./arcade-request";
+import { currentStackAcresSaveSlot, farmProfileIdForRequest } from "./stackacres-save-slot-context";
+import {
+  activateStackAcresSaveSlot,
+  deleteStackAcresSaveSlot,
+  listStackAcresSaveSlots,
+  readStackAcresSaveSlotFarm,
+  touchStackAcresSaveSlot,
+} from "./stackacres-save-slot-store";
 import { markHeartbeatWritten, touchSession } from "./session-heartbeat";
 
 // isRegistered is omitted and derived from userId in publicProfile, so the
@@ -56,10 +65,17 @@ function adminProfileView(profile: StoredProfile): AdminProfileSummary {
 declare global {
   var __riverRoomProfiles: Map<string, StoredProfile> | undefined;
   var __riverGoldLedger: Map<string, { profileId: string; amount: number; kind: "debit" | "credit" }> | undefined;
+  var __riverStackAcresFarmProfileOwners: Map<string, string> | undefined;
 }
 
 const memoryProfiles = globalThis.__riverRoomProfiles ?? new Map<string, StoredProfile>();
 globalThis.__riverRoomProfiles = memoryProfiles;
+const farmProfileOwners = globalThis.__riverStackAcresFarmProfileOwners ?? new Map<string, string>();
+globalThis.__riverStackAcresFarmProfileOwners = farmProfileOwners;
+
+function goldOwnerProfileId(profileId: string): string {
+  return farmProfileOwners.get(profileId) ?? profileId;
+}
 
 // Memory-mode mirror of gold_ledger, keyed the same way the migration's
 // unique index is: `${correlationId}:${kind}`. Only used when adminClient()
@@ -210,7 +226,7 @@ export function setEquippedInMemory(token: string, equipped: EquippedCosmetics, 
 }
 
 
-export async function ensureProfile(token: string, preferredName?: string): Promise<PlayerProfile> {
+async function ensureBaseProfile(token: string, preferredName?: string): Promise<PlayerProfile> {
   const startingName = startingDisplayName(preferredName);
   const supabase = adminClient();
   if (!supabase) {
@@ -296,6 +312,64 @@ export async function ensureProfile(token: string, preferredName?: string): Prom
     throw new Error(`Could not create profile: ${error.message}`);
   }
   return publicProfile(fromRow(data));
+}
+
+/** The profile identity StackAcres stores under for the active farm slot.
+ * Slot 1 intentionally stays the player's existing identity, preserving every
+ * current save. Extra slots use private profile IDs; Gold still resolves to
+ * the owning player through goldOwnerProfileId(). */
+export async function ensureProfile(token: string, preferredName?: string): Promise<PlayerProfile> {
+  const owner = await ensureBaseProfile(token, preferredName);
+  const slot = currentStackAcresSaveSlot();
+  if (slot === null || slot === 1) return owner;
+  // A read, once per request. Picking the save on the title screen is what creates its farm and stamps it played.
+  const farmProfileId = await farmProfileIdForRequest(() => farmProfileIdOf(owner.id, slot));
+  return { ...owner, id: farmProfileId };
+}
+
+/** The farm profile behind one of a player's saves. Slot 1 is the player's own. */
+async function farmProfileIdOf(ownerProfileId: string, slot: number): Promise<string> {
+  const found = await readStackAcresSaveSlotFarm(ownerProfileId, slot);
+  if (!found) throw new ArcadeRequestError<never>(FARM_SAVE_GONE, 409);
+  farmProfileOwners.set(found, ownerProfileId);
+  return found;
+}
+
+/**
+ * The player and the farm save that is open, for what belongs to each: a bought
+ * wardrobe piece is the player's in every save, a piece Town Revival hands out
+ * belongs to the save that earned it.
+ */
+export async function ensurePlayerAndFarmSave(token: string, slot: number): Promise<{ player: PlayerProfile; farmProfileId: string }> {
+  const player = await ensureBaseProfile(token);
+  const farmProfileId = slot === 1 ? player.id : await farmProfileIdOf(player.id, slot);
+  return { player, farmProfileId };
+}
+
+/** The cookie names a save that has no farm: it was deleted, maybe on another device. */
+export const FARM_SAVE_GONE = "That farm save is gone. Go back to the title screen and pick a farm.";
+
+/** The playtime ping's "this save is still being played". Throttled in the store. */
+export async function touchFarmSave(token: string, slot: number): Promise<void> {
+  const owner = await ensureBaseProfile(token);
+  await touchStackAcresSaveSlot(owner.id, slot);
+}
+
+export async function listFarmSaves(token: string) {
+  const owner = await ensureBaseProfile(token);
+  return listStackAcresSaveSlots(owner.id);
+}
+
+export async function deleteFarmSave(token: string, slot: number, expectedFarmRevision: number) {
+  const owner = await ensureBaseProfile(token);
+  return deleteStackAcresSaveSlot(owner.id, slot, expectedFarmRevision);
+}
+
+export async function selectFarmSave(token: string, slot: number, name?: string): Promise<string> {
+  const owner = await ensureBaseProfile(token);
+  const farmProfileId = await activateStackAcresSaveSlot(owner.id, slot, name);
+  if (farmProfileId !== owner.id) farmProfileOwners.set(farmProfileId, owner.id);
+  return farmProfileId;
 }
 
 /**
@@ -1006,6 +1080,7 @@ export async function recordSeenIp(token: string, ip: string): Promise<void> {
  * fixes, tournament prizes), not a purchase.
  */
 export async function adjustGold(profileId: string, delta: number): Promise<PlayerProfile> {
+  profileId = goldOwnerProfileId(profileId);
   if (!Number.isInteger(delta) || delta === 0) throw new Error("Invalid Gold adjustment.");
   const now = new Date().toISOString();
   const supabase = adminClient();
@@ -1058,6 +1133,7 @@ export async function spendGoldByProfile(
   profileId: string,
   amount: number,
 ): Promise<PlayerProfile | null> {
+  profileId = goldOwnerProfileId(profileId);
   if (!(await debitGoldByProfile(profileId, amount))) return null;
   const supabase = adminClient();
   if (!supabase) {
@@ -1080,6 +1156,7 @@ export async function spendGoldByProfile(
  * profile read afterwards can fail with the Gold already taken.
  */
 export async function debitGoldByProfile(profileId: string, amount: number): Promise<boolean> {
+  profileId = goldOwnerProfileId(profileId);
   if (!Number.isInteger(amount) || amount <= 0) throw new Error("Invalid Gold amount.");
   const supabase = adminClient();
   if (!supabase) {
@@ -1114,6 +1191,7 @@ export async function creditGoldByProfile(
   profileId: string,
   amount: number,
 ): Promise<PlayerProfile | null> {
+  profileId = goldOwnerProfileId(profileId);
   if (!Number.isInteger(amount) || amount <= 0) throw new Error("Invalid Gold amount.");
   const supabase = adminClient();
   if (!supabase) {
@@ -1167,6 +1245,7 @@ export async function spendGoldByProfileLedgered(
   correlationId: string,
   reason: string,
 ): Promise<LedgeredGoldResult> {
+  profileId = goldOwnerProfileId(profileId);
   if (!Number.isInteger(amount) || amount <= 0) throw new Error("Invalid Gold amount.");
   if (!correlationId) throw new Error("correlationId is required.");
   const supabase = adminClient();
@@ -1200,6 +1279,31 @@ export async function spendGoldByProfileLedgered(
   return { success: true, goldBalance: result.gold_balance, alreadyApplied: result.already_applied };
 }
 
+/** Confirms a purchase payment in the same transaction as the debit.
+ * The caller must use a stable correlation id and grant the purchase idempotently.
+ */
+export async function spendConfirmedGoldByProfile(
+  profileId: string,
+  amount: number,
+  correlationId: string,
+  reason: string,
+): Promise<boolean> {
+  const supabase = adminClient();
+  if (!supabase) {
+    const paid = await spendGoldByProfileLedgered(profileId, amount, correlationId, reason);
+    if (paid.success) await confirmGoldDebitLedgered(correlationId);
+    return paid.success;
+  }
+  const { data, error } = await supabase.rpc("spend_confirmed_gold_by_profile", {
+    p_profile_id: profileId,
+    p_amount: amount,
+    p_correlation_id: correlationId,
+    p_reason: reason,
+  });
+  if (error) throw new Error(`Could not complete the Gold payment: ${error.message}`);
+  return data === true;
+}
+
 /**
  * `spendGoldByProfileLedgered` in the `PlayerProfile | null` shape the older
  * `spendGoldByProfile` call sites were written against: the caller's profile
@@ -1228,6 +1332,7 @@ export async function creditGoldByProfileLedgered(
   correlationId: string,
   reason: string,
 ): Promise<LedgeredGoldResult> {
+  profileId = goldOwnerProfileId(profileId);
   if (!Number.isInteger(amount) || amount <= 0) throw new Error("Invalid Gold amount.");
   if (!correlationId) throw new Error("correlationId is required.");
   const supabase = adminClient();
@@ -1350,5 +1455,6 @@ export async function completeOnboardingTour(token: string): Promise<void> {
 
 /** Flags (or unflags) a profile so spendGold never actually deducts from it, for gifting a specific person free play. */
 export async function setUnlimitedGold(profileId: string, unlimited: boolean): Promise<void> {
+  profileId = goldOwnerProfileId(profileId);
   return setProfileFlag(profileId, "unlimitedGold", unlimited, "unlimited_gold", "Gold flag");
 }

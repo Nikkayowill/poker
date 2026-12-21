@@ -75,6 +75,7 @@ test("hire Earl at Ray's, see him on the farm, and watch him water the seed", as
     });
     await page.goto("/games/stackacres");
     await page.getByRole("button", { name: "Play", exact: true }).click({ timeout: 15_000 });
+    await page.getByRole("button", { name: "Open farm save 1" }).click({ timeout: 15_000 });
     await page.waitForFunction(() => Boolean((window as unknown as { __stackacres?: unknown }).__stackacres), null, {
       timeout: 60_000,
     });

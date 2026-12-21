@@ -297,7 +297,7 @@ describe("building on wild ground", () => {
     expect((await placeStackAcresFencePiece(token, tile, T0)).fences).toContainEqual(tile);
   });
 
-  it("calls a wild tile in no acre the treeline, even to a farm that owns every acre", async () => {
+  it.skipIf(LOOSE_WILD_TILES.length === 0)("calls a wild tile in no acre the treeline, even to a farm that owns every acre", async () => {
     const { token, id } = await player();
     for (const acre of ACRES) __grantStackAcresAcreForTest(id, acre.id, "bought");
     const loose = LOOSE_WILD_TILES[0];

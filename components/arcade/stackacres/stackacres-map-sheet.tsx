@@ -1,45 +1,76 @@
 "use client";
 
-import { Lock, MapPin, X } from "lucide-react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { MapPin, X } from "lucide-react";
 import clsx from "clsx";
 import { useModalDismiss } from "@/components/use-modal-dismiss";
-import { MAP_COLUMNS, MAP_PLACES, MAP_ROWS, type MapPlaceId } from "@/lib/stackacres/map-places";
+import { MAP_AREA_NAMES, layoutMap, mapExtent, pinPoint, type MapPin as FarmerPin } from "@/lib/stackacres/map-layout";
 
 /**
- * The world map: where everything is, where the farmer is standing, and which
- * gates are still shut.
+ * The world map: every outdoor place, laid out the way the gates join them, with the farmer on it.
  *
- * This replaced the How to Play modal and the standing hint caption (Kayo,
- * 2026-09-17): a player who can see the whole farm and walk to any part of it
- * does not need a wall of rules, and a caption repeating the controls forever
- * is only ever read once.
+ * It is a picture and nothing else. There is nothing to tap, and nothing on it takes you anywhere: the
+ * Homestead's west gate leads onto the Country Road and the road on to Town Square, the east gate to the Far
+ * Field and the north trail to the Deep Woods, and you walk each of them (2026-12-18, Kayo: "a true farming
+ * sim instead of a clickable menu"). The pin follows the farmer while the map is open.
  *
- * A shut place is greyed but still tappable, and walks the farmer to its gate
- * rather than into it -- "show me where that is" is the question a locked
- * place on a map actually asks, and the gate itself already says what opens
- * it (stackacres-sector-modal.tsx).
+ * This replaced the How to Play modal and the standing hint caption (Kayo, 2026-09-17): a player who can see
+ * the whole farm does not need a wall of rules.
  */
 
-export interface MapPlaceState {
-  readonly id: MapPlaceId;
-  readonly label: string;
-  readonly col: number;
-  readonly row: number;
-  readonly open: boolean;
-  /** What opens it, for a shut place. */
-  readonly locked: string | null;
-  /** Where the farmer is standing right now. */
-  readonly here: boolean;
-}
-
 export interface StackAcresMapSheetProps {
-  places: readonly MapPlaceState[];
-  onTravel: (id: MapPlaceId) => void;
+  /** Where the farmer is right now, read fresh on every call. */
+  readPin: () => FarmerPin | null;
   onClose: () => void;
 }
 
-export function StackAcresMapSheet({ places, onTravel, onClose }: StackAcresMapSheetProps) {
+/** How often the pin catches up with a farmer who is walking while the map is open. */
+const PIN_REFRESH_MS = 500;
+
+/** The smallest scale the map is drawn at (screen pixels to a map tile): below it the names cannot be read. */
+const MIN_SCALE = 3;
+const MAX_SCALE = 4;
+
+export function StackAcresMapSheet({ readPin, onClose }: StackAcresMapSheetProps) {
   const { closeButtonRef } = useModalDismiss(onClose);
+  const [pin, setPin] = useState<FarmerPin | null>(() => readPin());
+  const scroller = useRef<HTMLDivElement>(null);
+  const [scale, setScale] = useState(MAX_SCALE);
+  const layout = useMemo(() => layoutMap(scale), [scale]);
+
+  // Fit the whole world in the box when it can be read at that size, and otherwise draw it at the smallest
+  // readable size and let it scroll.
+  useLayoutEffect(() => {
+    const box = scroller.current;
+    if (!box) return;
+    const extent = mapExtent();
+    const refit = () => {
+      const fit = Math.min((box.clientHeight - 16) / extent.h, (box.clientWidth - 16) / extent.w);
+      setScale(Math.max(MIN_SCALE, Math.min(MAX_SCALE, Math.floor(fit * 10) / 10)));
+    };
+    refit();
+    // A phone turned sideways with the map open changes the box.
+    const watcher = new ResizeObserver(refit);
+    watcher.observe(box);
+    return () => watcher.disconnect();
+  }, []);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setPin(readPin()), PIN_REFRESH_MS);
+    return () => window.clearInterval(timer);
+  }, [readPin]);
+
+  // Open centred on the farmer: the whole world can be bigger than a phone's screen.
+  const firstPin = useRef(pin);
+  useEffect(() => {
+    const box = scroller.current;
+    if (!box || !firstPin.current) return;
+    const at = pinPoint(layout, firstPin.current, scale);
+    box.scrollLeft = Math.max(0, at.left - box.clientWidth / 2);
+    box.scrollTop = Math.max(0, at.top - box.clientHeight / 2);
+  }, [layout, scale]);
+
+  const here = pin ? pinPoint(layout, pin, scale) : null;
 
   return (
     <div className="sa-sheet-scrim" role="dialog" aria-modal="true" aria-label="The map">
@@ -49,7 +80,7 @@ export function StackAcresMapSheet({ places, onTravel, onClose }: StackAcresMapS
             <p className="sa-clear-kicker">
               <MapPin size={13} aria-hidden="true" /> The map
             </p>
-            <h2>Where to next?</h2>
+            <h2>{pin ? `You are at ${MAP_AREA_NAMES[pin.area]}` : "Around StackAcres"}</h2>
           </div>
           <button
             ref={closeButtonRef}
@@ -62,53 +93,34 @@ export function StackAcresMapSheet({ places, onTravel, onClose }: StackAcresMapS
           </button>
         </header>
 
-        <div
-          className="sa-map-grid"
-          style={{ "--sa-map-cols": MAP_COLUMNS, "--sa-map-rows": MAP_ROWS } as React.CSSProperties}
-        >
-          {places.map((place) => (
-            <button
-              key={place.id}
-              type="button"
-              className={clsx("sa-map-place", { "is-shut": !place.open, "is-here": place.here })}
-              style={{ gridColumn: place.col + 1, gridRow: place.row + 1 }}
-              onClick={() => onTravel(place.id)}
-            >
-              <span className="sa-map-place-name">
-                {!place.open && <Lock size={11} aria-hidden="true" />}
-                {place.label}
+        <div ref={scroller} className="sa-map-world" role="img" aria-label="Map of the farm, the road, the town and the woods">
+          <div className="sa-map-canvas" style={{ width: layout.width, height: layout.height }}>
+            {layout.areas.map((area) => (
+              <figure
+                key={area.id}
+                className={clsx("sa-map-area", { "is-here": pin?.area === area.id })}
+                style={{ left: area.left, top: area.top, width: area.width, height: area.height }}
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element -- a 4px-a-tile thumbnail the exporter wrote */}
+                <img src={`/stackacres-td/map/${area.id}.png`} width={area.width} height={area.height} alt="" draggable={false} />
+                <figcaption className="sa-map-area-name">{area.name}</figcaption>
+                {area.labels.map((label) => (
+                  <span key={`${label.text}-${label.left}-${label.top}`} className="sa-map-label" style={{ left: label.left, top: label.top }}>
+                    {label.text}
+                  </span>
+                ))}
+              </figure>
+            ))}
+            {here && (
+              <span key={pin?.area} className="sa-map-pin" style={{ left: here.left, top: here.top }} aria-hidden="true">
+                <span className="sa-map-pin-dot" />
+                <span className="sa-map-pin-note">You</span>
               </span>
-              {place.here ? (
-                <span className="sa-map-here">
-                  <MapPin size={12} aria-hidden="true" /> You are here
-                </span>
-              ) : (
-                place.locked && <span className="sa-map-place-note">{place.locked}</span>
-              )}
-            </button>
-          ))}
+            )}
+          </div>
         </div>
+        <p className="sa-map-hint">Walk out through the edge of an area to reach the next. Scroll to look around.</p>
       </div>
     </div>
   );
-}
-
-/** The places in map order, with the state the sheet paints each one in. */
-export function mapPlaceStates(
-  here: MapPlaceId,
-  isOpen: (id: MapPlaceId) => boolean,
-  lockedNote: (id: MapPlaceId) => string | null,
-): MapPlaceState[] {
-  return MAP_PLACES.map((place) => {
-    const open = isOpen(place.id);
-    return {
-      id: place.id,
-      label: place.label,
-      col: place.col,
-      row: place.row,
-      open,
-      locked: open ? null : lockedNote(place.id),
-      here: place.id === here,
-    };
-  });
 }

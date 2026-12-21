@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { CHARACTER_CELL, CHARACTER_FEET_Y } from "./character-frame";
 import sharp from "sharp";
 import { describe, expect, it } from "vitest";
 import {
@@ -20,7 +21,7 @@ interface Sheet {
 const FACINGS = ["down", "up", "left", "right"] as const;
 const sheet = JSON.parse(readFileSync("public/stackacres-td/characters/farmer.json", "utf8")) as Sheet;
 /** The point the scene anchors him by: sprite origin (0.5, 44/48) of a 48 frame. */
-const FEET = { x: 24, y: 44 };
+const FEET = { x: CHARACTER_CELL / 2, y: CHARACTER_FEET_Y };
 
 function tag(facing: string) {
   const found = sheet.meta.frameTags.find((t) => t.name === `water_${facing}`);

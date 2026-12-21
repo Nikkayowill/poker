@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 import { stickVector, type Point } from "@/lib/stackacres-td/movement";
 
 /**
- * The thumb stick in the bottom-left corner, for phones: a plain ring and a knob, no arrows.
+ * The thumb stick in the bottom-left corner, for phones: a wood-rimmed dish with a knob and a chevron each way, no text.
  * Tap-to-move still works everywhere else on the map.
  *
  * A fixed base rather than one that appears under the thumb: young players need to see it before
@@ -106,7 +106,6 @@ export function StackAcresJoystick({
       }}
     >
       <span className="sa-joystick-knob" />
-      <span className="sa-control-caption">Move</span>
     </div>
   );
 }

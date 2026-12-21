@@ -1,12 +1,12 @@
 "use client";
 
+import { isSpeaker } from "@/lib/stackacres/speech";
 import { useEffect, useRef } from "react";
 import {
   KEEPSAKE_CATALOGUE,
   giftPreference,
   isGiftableItem,
   type GiftOutcome,
-  type GreetOutcome,
   type KeepsakeId,
   type NpcId,
   type StackAcresFriendshipView,
@@ -15,22 +15,17 @@ import { machineItemIcon, machineItemLabel, type MachineItemId } from "@/lib/sta
 import type { StackAcresInventory } from "@/lib/stackacres/inventory";
 import { StackAcresIcon } from "./stackacres-icon";
 import type { PainterName } from "./stackacres-art";
-import type { TapPoint } from "./world-contract";
-import { useKeepOnScreen } from "./use-keep-on-screen";
+import { StackAcresSpeech } from "./stackacres-speech";
 
 /**
- * NPC friendship: Ivy's greet-and-gift dialogue, in two phases: a
- * "greeting" the player answers, then a "result" of what that answer did.
+ * The gift card, in two phases: a "greeting" line, then a "result" of what
+ * the gift did. Talking earns nothing; only a gift moves friendship.
  *
- * "greeting" -- one of Ivy's rotating opening lines, a "Say hi" button
- * (always available, once already-greeted-today is simply what the server
- * answers), then a row per processing-track item the player currently holds
- * at least one of, each tappable to send that exact gift immediately (no
- * separate confirm step, the same "the tap IS the commitment" posture
- * StackAcresRadialMenu's own seed buttons already take). Holding nothing to
- * give still shows "Say hi" -- there is only no picker to draw.
+ * "greeting" -- one of the person's opening lines, then a row per
+ * processing-track item the player currently holds at least one of, each
+ * tappable to send that exact gift immediately (no separate confirm step).
  *
- * "result" -- shown once a gift OR a greet answers. Leads with what THIS
+ * "result" -- shown once a gift answers. Leads with what THIS
  * one did (points earned, or the day-gate/insufficient-item refusal line),
  * then a keepsake-grant line only when one was just earned, then the
  * ongoing standing (title, progress to the next rung, keepsakes held) so a
@@ -38,7 +33,6 @@ import { useKeepOnScreen } from "./use-keep-on-screen";
  */
 
 export interface StackAcresFriendshipDialogueProps {
-  at: TapPoint;
   npc: NpcId;
   npcLabel: string;
   inventory: StackAcresInventory;
@@ -47,7 +41,7 @@ export interface StackAcresFriendshipDialogueProps {
     | { phase: "greeting"; line: string }
     | {
         phase: "result";
-        outcome: GiftOutcome | "insufficient-item" | GreetOutcome;
+        outcome: GiftOutcome | "insufficient-item";
         points: number;
         grantedKeepsake: KeepsakeId | null;
       };
@@ -55,11 +49,11 @@ export interface StackAcresFriendshipDialogueProps {
   /** Ray only: hiring and letting go of the hand. Absent when there is nothing to offer. */
   hand?: { hired: boolean; name: string; wage: number; busy: boolean; onHire: () => void; onDismiss: () => void };
   onGift: (item: MachineItemId) => void;
-  onGreet: () => void;
   onClose: () => void;
 }
 
 function friendshipProgressLine(friendship: StackAcresFriendshipView, npcLabel: string): string {
+  if (!friendship.hasLadder) return `${friendship.points} friendship ${friendship.points === 1 ? "point" : "points"} with ${npcLabel}.`;
   if (!friendship.nextRungTitle) return `Every keepsake ${npcLabel} keeps is now yours.`;
   const remaining = Math.max(0, friendship.nextRungPoints! - friendship.points);
   return remaining <= 0
@@ -68,7 +62,6 @@ function friendshipProgressLine(friendship: StackAcresFriendshipView, npcLabel: 
 }
 
 export function StackAcresFriendshipDialogue({
-  at,
   npc,
   npcLabel,
   inventory,
@@ -77,11 +70,9 @@ export function StackAcresFriendshipDialogue({
   busy,
   hand,
   onGift,
-  onGreet,
   onClose,
 }: StackAcresFriendshipDialogueProps) {
   const firstRef = useRef<HTMLButtonElement | null>(null);
-  const cardRef = useKeepOnScreen<HTMLDivElement>();
 
   useEffect(() => {
     const timer = window.setTimeout(() => firstRef.current?.focus(), 0);
@@ -101,113 +92,104 @@ export function StackAcresFriendshipDialogue({
   );
 
   return (
-    <div className="sa-gift-dialogue" style={{ left: `${at.x}px`, top: `${at.y}px` }}>
-      <span className="sa-gift-dialogue-pin" aria-hidden="true" />
-      <div ref={cardRef} className="sa-gift-dialogue-card" role="dialog" aria-label={`Talk to ${npcLabel}`}>
-        <button type="button" className="sa-gift-dialogue-close" aria-label="Close" onClick={onClose}>
-          ×
-        </button>
-        {result.phase === "greeting" ? (
-          <>
-            <p className="sa-gift-dialogue-line">{result.line}</p>
-            <div className="sa-gift-dialogue-actions">
-              {/* Never pre-disabled by `greetedToday`, same posture every gift-item
-                  button already takes toward `giftedToday`: a repeat tap is a real,
-                  server-refused request (the "result" phase explains it), not a dead
-                  button -- a disabled button also cannot hold the dialogue's own
-                  mount-time autofocus, which this one always carries. */}
-              <button type="button" className="sa-gift-dialogue-greet" disabled={busy} onClick={onGreet} ref={firstRef}>
-                👋 Say hi
-              </button>
-            </div>
-            {heldItems.length === 0 ? (
-              <p className="sa-gift-dialogue-prompt">
-                Nothing on hand to give {npcLabel} right now -- the Feed Grinder, the Cream Separator or the Loom might fix that.
-              </p>
-            ) : (
-              <>
-                <p className="sa-gift-dialogue-prompt">Give {npcLabel} something?</p>
-                <ul className="sa-gift-dialogue-items">
-                  {heldItems.map((item) => {
-                    const preference = giftPreference(npc, item);
-                    return (
-                      <li key={item}>
-                        <button
-                          type="button"
-                          className="sa-gift-dialogue-item"
-                          disabled={busy}
-                          onClick={() => onGift(item)}
-                        >
-                          <span className="sa-gift-dialogue-item-badge" aria-hidden="true">
-                            <StackAcresIcon name={machineItemIcon(item) as PainterName} size={22} />
-                          </span>
-                          <span className="sa-gift-dialogue-item-name">
-                            {machineItemLabel(item, inventory[item] ?? 0)}
-                          </span>
-                          <span className={`sa-gift-dialogue-item-pref is-${preference}`}>
-                            {preference === "loved" ? "❤ Loved" : preference === "liked" ? "🙂 Liked" : ""}
-                          </span>
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </>
-            )}
-            {hand && (
-              <div className="sa-gift-dialogue-actions" data-testid="sa-hire-hand">
-                {hand.hired ? (
-                  <button type="button" className="sa-gift-dialogue-no" disabled={hand.busy} onClick={hand.onDismiss}>
-                    Let {hand.name} go
-                  </button>
-                ) : (
-                  <button type="button" className="sa-gift-dialogue-greet" disabled={hand.busy} onClick={hand.onHire}>
-                    Hire a hand ({hand.wage} Gold a day)
-                  </button>
-                )}
-              </div>
-            )}
-            <div className="sa-gift-dialogue-actions">
-              <button type="button" className="sa-gift-dialogue-no" onClick={onClose}>
-                Not today
-              </button>
-            </div>
-          </>
-        ) : (
-          <>
-            <p className="sa-gift-dialogue-line">
-              {result.outcome === "already-gifted-today"
-                ? `You have already given ${npcLabel} something today. Come back tomorrow.`
-                : result.outcome === "already-greeted-today"
-                  ? `You already said hi to ${npcLabel} today. Come back tomorrow.`
-                  : result.outcome === "insufficient-item"
-                    ? "That's already spent -- check what you're still holding."
-                    : `${npcLabel} is glad ${result.outcome === "greeted" ? "to see you" : "to have it"}. ${friendship.points} points now.`}
+    <div className="sa-gift-dialogue-card" role="dialog" aria-label={`Talk to ${npcLabel}`}>
+      <button type="button" className="sa-gift-dialogue-close" aria-label="Close" onClick={onClose}>
+        ×
+      </button>
+      {result.phase === "greeting" ? (
+        <>
+          {result.line ? <StackAcresSpeech bare who={isSpeaker(npc) ? npc : undefined} name={npcLabel} line={result.line} /> : null}
+          {heldItems.length === 0 ? (
+            <p className="sa-gift-dialogue-prompt">
+              Nothing on hand to give {npcLabel} right now.
             </p>
-            {result.grantedKeepsake && (
-              <p className="sa-gift-dialogue-keepsake">
-                {KEEPSAKE_CATALOGUE[result.grantedKeepsake].icon} {npcLabel} gives you their{" "}
-                {KEEPSAKE_CATALOGUE[result.grantedKeepsake].label} -- {KEEPSAKE_CATALOGUE[result.grantedKeepsake].blurb}
-              </p>
-            )}
-            <p className="sa-gift-dialogue-progress">{friendshipProgressLine(friendship, npcLabel)}</p>
-            {friendship.keepsakesHeld.length > 0 && (
-              <p className="sa-gift-dialogue-keepsakes-held" aria-label="Keepsakes held">
-                {friendship.keepsakesHeld.map((id) => (
-                  <span key={id} title={KEEPSAKE_CATALOGUE[id].label}>
-                    {KEEPSAKE_CATALOGUE[id].icon}
-                  </span>
-                ))}
-              </p>
-            )}
-            <div className="sa-gift-dialogue-actions">
-              <button type="button" className="sa-gift-dialogue-no" ref={firstRef} onClick={onClose}>
-                Thanks
-              </button>
+          ) : (
+            <>
+              <p className="sa-gift-dialogue-prompt">Give {npcLabel} something?</p>
+              <ul className="sa-gift-dialogue-items">
+                {heldItems.map((item) => {
+                  const preference = giftPreference(npc, item);
+                  return (
+                    <li key={item}>
+                      <button
+                        type="button"
+                        className="sa-gift-dialogue-item"
+                        disabled={busy}
+                        onClick={() => onGift(item)}
+                      >
+                        <span className="sa-gift-dialogue-item-badge" aria-hidden="true">
+                          <StackAcresIcon name={machineItemIcon(item) as PainterName} size={22} />
+                        </span>
+                        <span className="sa-gift-dialogue-item-name">
+                          {machineItemLabel(item, inventory[item] ?? 0)}
+                        </span>
+                        <span className={`sa-gift-dialogue-item-pref is-${preference}`}>
+                          {preference === "loved" ? "❤ Loved" : preference === "liked" ? "🙂 Liked" : ""}
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </>
+          )}
+          {hand && (
+            <div className="sa-gift-dialogue-actions" data-testid="sa-hire-hand">
+              {hand.hired ? (
+                <button type="button" className="sa-gift-dialogue-no" disabled={hand.busy} onClick={hand.onDismiss}>
+                  Let {hand.name} go
+                </button>
+              ) : (
+                <button type="button" className="sa-gift-dialogue-greet" disabled={hand.busy} onClick={hand.onHire}>
+                  Hire a hand ({hand.wage} Gold a day)
+                </button>
+              )}
             </div>
-          </>
-        )}
-      </div>
+          )}
+          <div className="sa-gift-dialogue-actions">
+            <button type="button" className="sa-gift-dialogue-no" ref={firstRef} onClick={onClose}>
+              Not today
+            </button>
+          </div>
+        </>
+      ) : (
+        <>
+          <StackAcresSpeech
+            bare
+            who={isSpeaker(npc) ? npc : undefined}
+            name={npcLabel}
+            line={
+              result.outcome === "already-gifted-today"
+                ? `You have already given ${npcLabel} something today. Come back tomorrow.`
+                : result.outcome === "insufficient-item"
+                  ? "That's already spent -- check what you're still holding."
+                  : `${npcLabel} is glad to have it. ${friendship.points} points now.`
+            }
+            gesture={{ kind: result.outcome === "gifted" ? "nod" : "shake", nonce: 1 }}
+          />
+          {result.grantedKeepsake && (
+            <p className="sa-gift-dialogue-keepsake">
+              {KEEPSAKE_CATALOGUE[result.grantedKeepsake].icon} {npcLabel} gives you their{" "}
+              {KEEPSAKE_CATALOGUE[result.grantedKeepsake].label} -- {KEEPSAKE_CATALOGUE[result.grantedKeepsake].blurb}
+            </p>
+          )}
+          <p className="sa-gift-dialogue-progress">{friendshipProgressLine(friendship, npcLabel)}</p>
+          {friendship.keepsakesHeld.length > 0 && (
+            <p className="sa-gift-dialogue-keepsakes-held" aria-label="Keepsakes held">
+              {friendship.keepsakesHeld.map((id) => (
+                <span key={id} title={KEEPSAKE_CATALOGUE[id].label}>
+                  {KEEPSAKE_CATALOGUE[id].icon}
+                </span>
+              ))}
+            </p>
+          )}
+          <div className="sa-gift-dialogue-actions">
+            <button type="button" className="sa-gift-dialogue-no" ref={firstRef} onClick={onClose}>
+              Thanks
+            </button>
+          </div>
+        </>
+      )}
     </div>
   );
 }

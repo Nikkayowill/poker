@@ -1,6 +1,6 @@
 /**
  * A landed fish: it jumps out of the water, lands in the farmer's hands and
- * he holds it up over his head while "+1 Trout" shows above it.
+ * he holds it out in front of him while "+1 Trout" shows above it.
  *
  * Timed off Stardew Valley's own catch (decompiled 1.6, FishingRod.cs
  * `doPullFishFromWater` and `tickUpdate`). There the fish flies on a gravity
@@ -10,10 +10,11 @@
  * our 16px ones. Its flights run 0.6 to 1.2 s; the dock's comes out at about
  * one second.
  *
- * The pose is the sheet's `hold_down` (art/stackacres-td/lpc/build.py HOLD):
- * hands at his chest, arms spreading, then up over his head and held. The
- * fish follows those frames, which ./fish-catch.test.ts reads out of the
- * sheet so a redraw that moves the hands fails a test instead of drifting.
+ * The pose is the sheet's `hold_down`, the end of the LimeZu farmer's harvest
+ * row (art/stackacres-td/limezu/characters.py): straightening up with both
+ * hands out in front of him. The pack has no arms-overhead pose, so the fish
+ * stays in his hands. ./fish-catch.test.ts reads the frames out of the sheet
+ * so a redraw that moves the hands fails a test instead of drifting.
  *
  * The art is public/stackacres-td/common/fish.png, one 18px cell per
  * species in `FISH_SPECIES` order (art/stackacres-td/rich/fish.py), drawn
@@ -45,19 +46,19 @@ export const FISH_APEX_PX = 28;
 /** Stardew turns him to face the camera this far into the flight, ready to take it. */
 export const FISH_TURN_MS = 500;
 
-/** Where the fish lands, above his feet: in his hands at his chest (the first `hold_down` frame). */
-export const FISH_AT_CHEST: Point = { x: 0, y: -11 };
+/** Where the fish lands, above his feet: in his hands at his waist (the first `hold_down` frame). */
+export const FISH_AT_CHEST: Point = { x: 0, y: -10 };
 
-/** Where he holds it up, above his feet: its belly just clear of his hat (the last two frames). */
-export const FISH_OVERHEAD: Point = { x: 0, y: -36 };
+/** Where he holds it once he has straightened, above his feet: out in front of his chest, under his chin. */
+export const FISH_HELD: Point = { x: 0, y: -12 };
 
-/** The `hold_down` frame holds, in order, as build.py writes them: chest, arms out, up, held. */
+/** The `hold_down` frame holds, in order, as characters.py writes them: catch, straighten, straighten, held. */
 export const HOLD_FRAME_MS = [140, 90, 90, 600] as const;
 
 /** From the catch until the fish starts up: the first frame, with it at his chest. */
 export const LIFT_START_MS = HOLD_FRAME_MS[0];
 
-/** From the catch until it is over his head: chest, then the two frames the arms rise through. */
+/** From the catch until he holds it out: the first frame, then the two he straightens through. */
 export const LIFT_END_MS = HOLD_FRAME_MS[0] + HOLD_FRAME_MS[1] + HOLD_FRAME_MS[2];
 
 /** How long he shows it off once it is up. A tap lets go sooner. */
@@ -100,16 +101,16 @@ export function fishFlight(from: Point, to: Point, apex = FISH_APEX_PX, gravity 
 
 /**
  * Where the fish sits on him `t` ms after it lands, above his feet: at his
- * chest for the first frame, rising with his arms through the next two, then
- * held up.
+ * waist for the first frame, rising as he straightens through the next two,
+ * then held out in front of him.
  */
 export function heldOffset(t: number): Point {
   if (t <= LIFT_START_MS) return FISH_AT_CHEST;
-  if (t >= LIFT_END_MS) return FISH_OVERHEAD;
+  if (t >= LIFT_END_MS) return FISH_HELD;
   const k = (t - LIFT_START_MS) / (LIFT_END_MS - LIFT_START_MS);
   const eased = 1 - (1 - k) * (1 - k);
   return {
-    x: FISH_AT_CHEST.x + (FISH_OVERHEAD.x - FISH_AT_CHEST.x) * eased,
-    y: FISH_AT_CHEST.y + (FISH_OVERHEAD.y - FISH_AT_CHEST.y) * eased,
+    x: FISH_AT_CHEST.x + (FISH_HELD.x - FISH_AT_CHEST.x) * eased,
+    y: FISH_AT_CHEST.y + (FISH_HELD.y - FISH_AT_CHEST.y) * eased,
   };
 }

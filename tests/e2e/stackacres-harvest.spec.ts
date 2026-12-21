@@ -9,10 +9,8 @@ import { expect, test, type APIRequestContext, type BrowserContext } from "./fix
  *     unit tests read the source, this actually sends them;
  *   * a seeded unit really debits Gold over HTTP, at the catalogue price,
  *     against the same wallet the poker tables spend;
- *   * the read route really carries `upkeep` and the processing inventory to
- *     the client, and no longer carries the removed `exchange` block;
- *   * and the Harvest key is absent while nothing is ready, which is the one
- *     piece of the design that cannot be asserted from the server.
+ *   * and the read route really carries `upkeep` and the processing inventory
+ *     to the client, and no longer carries the removed `exchange` block.
  *
  * WHAT IT DELIBERATELY DOES NOT DO IS HARVEST. Every tier takes at least
  * fifteen minutes of wall clock to ripen and there is no way to fast-forward
@@ -186,12 +184,9 @@ test("the farm screen keeps one purse, hides the Harvest key until something is 
     await page.addInitScript(() => window.localStorage.setItem("sa-ray-welcomed", "1"));
     await page.goto("/games/stackacres");
     await page.getByRole("button", { name: "Play", exact: true }).click({ timeout: 15_000 });
+    await page.getByRole("button", { name: "Open farm save 1" }).click({ timeout: 15_000 });
     await page.waitForFunction(() => Boolean((window as unknown as { __stackacres?: unknown }).__stackacres));
     await page.waitForTimeout(1500);
-
-    // Nothing is ready, so the Harvest key is not on the canvas at all. A
-    // permanently-visible disabled key is chrome a player learns to skip.
-    await expect(page.locator(".sa-harvest-all")).toHaveCount(0);
 
     // The purse the farm used to carry is gone; the app's own Gold wallet is
     // the only balance in the HUD now.

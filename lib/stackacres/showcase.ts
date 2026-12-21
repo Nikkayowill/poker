@@ -167,6 +167,7 @@ export interface ShowcaseWorld {
   sprinklers: Sprinkler[];
   paths: PathPiece[];
   guardDogs: GuardDog[];
+  ownsCat?: boolean;
   empireBuildings: PlacedEmpireBuilding[];
   woodNodes: WoodNodeSnapshot[];
   stoneNodes: StoneNodeSnapshot[];

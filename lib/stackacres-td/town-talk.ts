@@ -6,6 +6,7 @@
  * Pierre and Ivy keep their written lines in npc-talk.ts.
  */
 
+import { displayName } from "@/lib/stackacres/display-names";
 import type { Chat, Line } from "./npc-talk";
 
 export type Period = "dawn" | "morning" | "midday" | "afternoon" | "evening" | "night";
@@ -44,6 +45,8 @@ export interface Moment {
   metToday: number;
   /** The last supply bus left short, so the shelves in town are thin. */
   shelvesBare?: boolean;
+  /** Today is a rainy day (lib/stackacres/weather.ts). */
+  rainy?: boolean;
 }
 
 type Voice = "warm" | "brisk" | "dry" | "shy" | "bright" | "gruff" | "gentle" | "wry";
@@ -56,8 +59,6 @@ interface Persona {
   offer?: readonly string[];
   /** A word they like to close on. */
   fond?: string;
-  /** Pierre's way of speaking, and Ray's. */
-  accent?: "french" | "farmhand";
 }
 
 const PERSONAS: Record<string, Persona> = {
@@ -126,69 +127,81 @@ const PERSONAS: Record<string, Persona> = {
     voice: "bright",
     work: ["The wheel's turning nicely.", "Flour dust gets into everything.", "I like the sound of the mill."],
   },
+  // The personality board's people, written from Kayo's persona list (~/Documents/CharacterPersonalities list).
   ada: {
-    voice: "bright",
-    work: ["The hall has more books than shelves.", "I read the noticeboard so nobody else has to.", "Ask me anything. I probably read about it."],
+    voice: "dry",
+    work: ["Hall's warm. That's why I'm here.", "Don't need help. Thanks, though.", "Board says blankets are short again.", "I'm fine. Really."],
   },
   bruno: {
-    voice: "gruff",
-    work: ["Sacks of flour don't carry themselves.", "Up at four, and it shows.", "A loaf is honest work."],
+    voice: "wry",
+    work: ["Slow morning. Best kind.", "Bakery, grocery, docks. That's my route.", "Work's done by noon. I like it that way.", "Fresh air beats any office."],
+    fond: "a slow walk down to the docks",
   },
   dev: {
-    voice: "bright",
-    work: ["Bet I can beat you to the bridge.", "I've got errands. Three of them. Maybe four.", "Everything's better at a run."],
+    voice: "brisk",
+    work: ["Beans want staking. Somebody tell Luis.", "Soil's too wet. Wait two days.", "Walked the bridge twice. Good for the legs.", "We used to plant by the moon. Still works."],
   },
   elsie: {
-    voice: "gentle",
-    work: ["The bell rings a little flat these days.", "I've sat on this bench since before it had a back.", "Be kind, and keep your hat on in the wind."],
+    voice: "shy",
+    work: ["Warm dough rises faster. That's the yeast.", "There's a cat by the bakery. I named her.", "I like it quiet here in the mornings.", "Butter should be cold for biscuits."],
+    fond: "the bakery cat",
   },
   gemma: {
     voice: "brisk",
-    work: ["I know which stall has the best price, and I'm not telling.", "Three errands before noon, that's the rule.", "Quick in, quick out."],
+    work: ["That coat's worn thin. Bring it by.", "Hemmed three interview suits today.", "Wool's the best thing for winter.", "Stand up straight. We'll get you hired."],
+    offer: ["The Supply Board takes blankets. Bring some.", "Cloth and wool keep this town warm, farmer.", "Got a cured pelt? That's a winter coat."],
+    fond: "a well-made coat",
   },
   jonah: {
-    voice: "dry",
-    work: ["The river gives and the river takes.", "Nothing's biting. Something always is, tomorrow.", "A good day is a quiet one."],
+    voice: "bright",
+    work: ["Catfish were bitin' like crazy this mornin'!", "River's my best friend. Don't tell nobody.", "Caught three. Lost two. Still a good day!", "Shelter kitchen gets my best fish."],
+    fond: "fishin' at sunup",
   },
   kiko: {
-    voice: "bright",
-    work: ["The stalls have the best smells.", "I found a feather. A good one.", "Nobody ever looks up at the roofs."],
+    voice: "warm",
+    work: ["One rep, one day at a time.", "Shoulders back. Good posture is free.", "Stretch first. Always stretch first.", "Strong body, strong mind. Both together."],
+    fond: "an early run on the green",
   },
   luis: {
-    voice: "wry",
-    work: ["Allotment's coming along, whatever the slugs say.", "My beans have opinions.", "Dirt under the nails is a good sign."],
+    voice: "gentle",
+    work: ["Tomatoes are almost there. Patience.", "Ten minutes and I'll teach you to plant.", "Garden boxes go to the grocery today.", "Always got seeds in my pocket."],
+    offer: ["Fresh greens go far. The board takes them.", "Spare vegetables? Families need them."],
+    fond: "the garden beds in spring",
   },
   maya: {
-    voice: "warm",
-    work: ["Something's always rising in this town.", "A warm loaf fixes most things.", "I save the crusts for the sparrows."],
+    voice: "bright",
+    work: ["You rush the dough, you get a brick.", "Up at four. Ovens don't light themselves.", "Give people time to rise. Like bread.", "One more coffee and I'm a new man."],
+    fond: "the smell of the first loaf",
   },
   pablo: {
     voice: "wry",
-    work: ["Measure twice, then argue about it.", "Every door in this square sticks. I've seen to most.", "Sawdust gets everywhere."],
+    work: ["Odds say rain by Friday.", "Hauled cloth for Gemma all morning.", "Supply Board reads like an odds sheet.", "I hear everything at the inn."],
   },
   quinn: {
-    voice: "dry",
-    work: ["I keep the lists. Somebody has to.", "Ledgers don't balance themselves.", "Three notices up this week, all misspelled."],
+    voice: "brisk",
+    work: ["Eggs, milk, flour. Shelves look good.", "Fair price for every shopper. That's the rule.", "Clipboard says we're low on greens.", "Nothing good goes to waste in my store."],
+    offer: ["Check the Supply Board, farmer. We need stock.", "Fresh crops sell fast here. Keep them coming."],
   },
   rhea: {
-    voice: "bright",
-    work: ["Messages to run, a whole square of them.", "I know a shortcut. It's not shorter.", "If it's urgent, I'm already late."],
+    voice: "brisk",
+    work: ["Quiet night by the bridge. That's good.", "Checked the benches. Everyone's alright.", "Shelter's got beds tonight. Pass it on.", "Rolls from the bakery, end of shift."],
   },
   uma: {
     voice: "gentle",
-    work: ["Chamomile's coming up by the beds.", "A little rest cures most things.", "The yard hums in the afternoon."],
+    work: ["This well is older than the town hall.", "Tea by the bench, if you need a sit.", "The beds remember who tends them.", "Ray sings a fine bass on Sundays."],
+    fond: "a pot of tea by the well",
   },
   vince: {
     voice: "gruff",
-    work: ["Used to be louder in here.", "I'll have what I always have.", "The road looks the same every day. That's the point."],
+    work: ["Checked three smoke alarms already.", "That woodstove needs a new pipe.", "Old wiring scares me more than fire.", "Safe house is a happy house."],
   },
   yusuf: {
     voice: "warm",
-    work: ["I trade a little of everything.", "A fair price is the one nobody grumbles at.", "Come back tomorrow, I'll have more."],
+    work: ["Drink some water. Paramedic's orders.", "Pepper fish on the quay grill tonight.", "Scraped knee? I've got a kit.", "Everybody eats. That's the rule."],
   },
-  ray: { voice: "gruff", work: ["Always one more job.", "The place doesn't run itself."], accent: "farmhand" },
-  pierre: { voice: "bright", work: ["So many dishes, so little time!", "Zis dirt, it is magnifique!"], accent: "french" },
-  ivy: { voice: "shy", work: ["I have forty notes and no filing system.", "Nothing here is on a grid. I love it."] },
+  ray: { voice: "gruff", work: ["Always one more job.", "Hay's in. Good week."] },
+  pierre: { voice: "warm", work: ["Real tomatoes. Finally.", "A kitchen needs people to feed."] },
+  ivy: { voice: "bright", work: ["I'm mapping the town's drains. For fun.", "This square needs better benches."] },
 };
 
 const FALLBACK: Persona = { voice: "warm", work: ["Busy day.", "Always something."] };
@@ -339,13 +352,48 @@ const PERIOD_REPLY: Record<Exclude<Period, "night">, readonly string[]> = {
   evening: ["Always goes too fast.", "I'm ready for my chair.", "Smells like somebody's stew.", "Tomorrow's another one.", "Time to put my feet up."],
 };
 
+/** Rain talk: a rainy day adds a "weather" subject to what two people can talk about. */
+export const RAIN_OPEN: readonly string[] = [
+  "Proper soaker today.",
+  "Rain again. Good for the gardens.",
+  "Should've brought a coat.",
+  "Everyone's under the awnings.",
+  "Puddles everywhere by the stalls.",
+  "Smells like wet stone out here.",
+];
+export const RAIN_REPLY: readonly string[] = [
+  "The gardens will thank it.",
+  "I'm drenched already.",
+  "Stay dry, now.",
+  "It'll blow over by supper.",
+  "Good day for soup.",
+  "Mind the puddles.",
+];
+
+/** Lines above that only make sense on a dry day. A rainy day leaves them out. */
+const FAIR_WEATHER = new Set<string>([
+  "Nice and bright out.",
+  "Not a cloud about.",
+  "Sun's right overhead.",
+  "Shade's worth its weight.",
+  "Makes a change from rain.",
+  "Too hot to think.",
+  "Sit in the shade, then.",
+  "Nice light this evening.",
+]);
+
+/** `lines` without the dry-day ones when it rains, unless that would leave nothing. */
+function forWeather(lines: readonly string[], rainy: boolean | undefined): readonly string[] {
+  if (!rainy) return lines;
+  const kept = lines.filter((line) => !FAIR_WEATHER.has(line) && !line.includes("Lovely out"));
+  return kept.length > 0 ? kept : lines;
+}
+
 /** Replies that suit any opener. */
 const GENERIC_REPLY = [
   "Mm, true enough.", "I was just thinking that.", "Funny you should say.", "Can't argue with that.", "That's about right.", "Hadn't thought of it.",
   "You're not wrong.", "I'd say so.", "Is that so?", "Well, there you go.", "That's the way of it.", "Hm. Fair point.",
 ];
-
-const BUSY = ["Busy, though.", "Never a dull moment.", "Mustn't grumble.", "Same as ever.", "Can't complain, can I?"];
 
 const CLOSERS: Record<Exclude<Period, "night">, readonly string[]> = {
   dawn: ["Better get on before it gets busy.", "I'll leave you to your morning.", "See you later, then.", "Mind the cold."],
@@ -391,27 +439,8 @@ function keepsCapital(text: string): boolean {
   return first === "I" || Object.hasOwn(PERSONAS, first.toLowerCase());
 }
 
-const cap = (name: string) => name.charAt(0).toUpperCase() + name.slice(1);
-
-/** How a person's words come out, given who they are: a French cook and an old farmhand keep their own accent. */
-function accented(text: string, accent: Persona["accent"]): string {
-  if (accent === "french") {
-    return text
-      .replace(/\bThe\b/g, "Ze")
-      .replace(/\bthe\b/g, "ze")
-      .replace(/\bThis\b/g, "Zis")
-      .replace(/\bthis\b/g, "zis")
-      .replace(/\bThat\b/g, "Zat")
-      .replace(/\bthat\b/g, "zat")
-      .replace(/\bThey\b/g, "Zey")
-      .replace(/\bthey\b/g, "zey")
-      .replace(/\bThere\b/g, "Zere")
-      .replace(/\bthere\b/g, "zere")
-      .replace(/\bThink\b/g, "Zink")
-      .replace(/\bthink\b/g, "zink");
-  }
-  return text;
-}
+/** A person's name as the player reads it (./display-names.ts). */
+const cap = (name: string) => displayName(name);
 
 /** What the farmer can ask someone who stops to talk: small talk, or what is going on around town. */
 export type Ask = "chat" | "news";
@@ -486,7 +515,7 @@ export class TownTalk {
       if (tail) text = text.replace(/[.!?]$/, "") + tail;
     }
     if (!/[.!?…]$/.test(text)) text += ".";
-    return accented(text, persona.accent);
+    return text;
   }
 
   // ------------------------------------------------------------------ greetings in passing
@@ -511,7 +540,7 @@ export class TownTalk {
           evening: [`Evening, ${other}.`, "Evening. Heading home?", `${other}. Nearly done for the day.`],
         }[period];
     if (marketDay && !again) lines.push(`Busy day, ${other}!`, "Market day. Mind the crowd.");
-    const first = this.say(a, this.pick(lines, a), false);
+    const first = this.say(a, this.pick(forWeather(lines, moment.rainy), a), false);
     const out = [{ who: a, text: first }];
     if (this.random() < 0.75) {
       const echo = { dawn: "Morning.", morning: "Morning.", midday: "Afternoon.", afternoon: "Afternoon.", evening: "Evening." }[period];
@@ -539,9 +568,9 @@ export class TownTalk {
     // After the third answer they have had their say: the choices close and the next tap starts with a goodbye.
     const reply = (text: string) => ({ text, done: times >= 2 });
     if (ask === "chat") {
-      if (times === 0) return reply(this.say(speaker, this.pick(place && this.random() < 0.5 ? place.open : PERIOD_OPEN[period], speaker)));
+      if (times === 0) return reply(this.say(speaker, this.pick(place && this.random() < 0.5 ? place.open : forWeather(PERIOD_OPEN[period], moment.rainy), speaker)));
       if (times === 1) return reply(this.say(speaker, this.pick(persona.work, speaker)));
-      if (times === 2) return reply(this.say(speaker, persona.fond ? `I do love ${persona.fond}. Never get tired of it.` : this.pick(BUSY, speaker)));
+      if (times === 2) return reply(this.say(speaker, persona.fond ? `I do love ${persona.fond}. Never get tired of it.` : this.pick(persona.work, speaker)));
       return { text: this.say(speaker, this.pick(WRAP_UP, speaker)), done: true };
     }
     const choices: string[] = [];
@@ -600,7 +629,7 @@ export class TownTalk {
     switch (kind) {
       case "place": {
         const place = PLACES[moment.place ?? ""];
-        if (!place) return this.fallbackChat(opener, replier, period);
+        if (!place) return this.fallbackChat(opener, replier, period, moment.rainy);
         op(opener, this.pick(place.open, opener));
         op(replier, this.pick([...place.reply, ...GENERIC_REPLY], replier));
         if (this.random() < 0.5) op(opener, this.pick(lead.work, opener));
@@ -610,11 +639,10 @@ export class TownTalk {
         op(opener, this.pick(lead.work, opener));
         const mine = PERSONAS[replier] ?? FALLBACK;
         op(replier, this.random() < 0.5 ? this.pick(GENERIC_REPLY, replier) : this.pick(mine.work, replier));
-        if (this.random() < 0.4) op(opener, this.pick(BUSY, opener));
         break;
       }
       case "gossip": {
-        if (!third) return this.fallbackChat(opener, replier, period);
+        if (!third) return this.fallbackChat(opener, replier, period, moment.rainy);
         const about = describeNearby(third);
         op(opener, about);
         op(replier, this.pick([`That's ${cap(third.name)} for you.`, "Leave them to it.", "Someone ought to give them a hand.", `Seems ${cap(third.name)} never stops.`, "Wonder where they're off to.", "Always something, with that one."], replier));
@@ -633,10 +661,15 @@ export class TownTalk {
         op(replier, this.pick(FARMER_REPLY, replier));
         break;
       }
+      case "weather": {
+        op(opener, this.pick(RAIN_OPEN, opener));
+        op(replier, this.pick(RAIN_REPLY.length > 0 ? RAIN_REPLY : GENERIC_REPLY, replier));
+        break;
+      }
       default: {
-        const when = PERIOD_OPEN[period];
+        const when = forWeather(PERIOD_OPEN[period], moment.rainy);
         op(opener, this.pick(when, opener));
-        op(replier, this.random() < 0.6 ? this.pick(PERIOD_REPLY[period], replier) : `${this.pick(GENERIC_REPLY, replier)}`);
+        op(replier, this.random() < 0.6 ? this.pick(forWeather(PERIOD_REPLY[period], moment.rainy), replier) : `${this.pick(GENERIC_REPLY, replier)}`);
       }
     }
     // Sometimes the one who closes the chat gives a reason to leave, or says who they are going to see.
@@ -666,6 +699,7 @@ export class TownTalk {
     if (this.thirdParty(moment, [a, b])) kinds.push("gossip", "gossip", "gossip");
     if (((Math.floor(moment.day) % 7) + 7) % 7 === 6) kinds.push("market", "market", "market", "market");
     if (moment.farmerNear) kinds.push("farmer", "farmer", "farmer", "farmer");
+    if (moment.rainy && RAIN_OPEN.length > 0) kinds.push("weather", "weather", "weather");
     return kinds;
   }
 
@@ -675,9 +709,9 @@ export class TownTalk {
     return candidates[Math.floor(this.random() * candidates.length)];
   }
 
-  private fallbackChat(opener: string, replier: string, period: Exclude<Period, "night">): Chat {
-    const first = this.say(opener, this.pick(PERIOD_OPEN[period], opener));
-    const second = this.say(replier, this.pick(PERIOD_REPLY[period], replier));
+  private fallbackChat(opener: string, replier: string, period: Exclude<Period, "night">, rainy?: boolean): Chat {
+    const first = this.say(opener, this.pick(forWeather(PERIOD_OPEN[period], rainy), opener));
+    const second = this.say(replier, this.pick(forWeather(PERIOD_REPLY[period], rainy), replier));
     return {
       topic: "town",
       lines: [

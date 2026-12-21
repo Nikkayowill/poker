@@ -1,7 +1,13 @@
+import type { TalkSituation } from "@/lib/stackacres/talk/types";
 import type { FencePiece } from "@/lib/stackacres/fences";
+import type { NpcId } from "@/lib/stackacres/friendship";
+import type { GymStationId } from "@/lib/stackacres/fitness";
+import type { InstitutionId } from "@/lib/stackacres/institutions";
+import type { RevivalStages } from "@/lib/stackacres/revival";
 import type { PathPiece } from "@/lib/stackacres/cobblestone";
 import type { Sprinkler, SprinklerKind } from "@/lib/stackacres/sprinklers";
 import type { GuardDog } from "@/lib/stackacres/guard-dog";
+import type { SmartIcon, SmartWorldTarget } from "@/lib/stackacres/smart-action";
 import type { GreenhouseSite } from "@/lib/stackacres/greenhouse-site";
 import type { EmpireBuildingKind, PlacedEmpireBuilding, Tile } from "@/lib/stackacres/empire-buildings";
 import type { GroceryItemKind, GroceryPlacement } from "@/lib/stackacres/grocery-layout";
@@ -10,6 +16,7 @@ import type { StackAcresUnitSnapshot } from "@/lib/stackacres/units";
 import type { StackAcresTool } from "@/lib/stackacres/tools";
 import type { StackAcresCutter } from "@/lib/stackacres/cutters";
 import type { HiddenZoneId } from "@/lib/stackacres/secrets";
+import type { MapPin } from "@/lib/stackacres/map-layout";
 import type { MapPlaceId } from "@/lib/stackacres/map-places";
 import type { TownBuyerId } from "@/lib/stackacres/town-buyers";
 import type { QuestPlaceId } from "@/lib/stackacres/story/places";
@@ -26,8 +33,6 @@ import type { StoneNodeSnapshot } from "@/lib/stackacres/stone-nodes";
 import type { ForageNodeSnapshot } from "@/lib/stackacres/forage";
 import type { LandObstacleSnapshot } from "@/lib/stackacres/land-clearing";
 import type { Facing } from "@/lib/stackacres/hoes";
-import type { TopdownArea } from "@/lib/stackacres-td/field";
-import type { Point } from "@/lib/stackacres-td/movement";
 
 /**
  * What the farm shell (stackacres-farm.tsx) hands the map under it, and what it
@@ -96,6 +101,14 @@ export interface UseSquare {
   bare?: boolean;
   /** Set when the Use key was held long enough to show the row, then let go: work the whole row ahead. */
   row?: boolean;
+  /** A person, counter, tree, rock or bush in front of him that is not a bed (lib/stackacres/smart-action.ts). */
+  world?: SmartWorldTarget | null;
+}
+
+/** What stands in front of him, said by the map when his tile, his facing or an action changes. */
+export interface FrontProbe {
+  square: UseSquare;
+  world: SmartWorldTarget | null;
 }
 
 /**
@@ -174,15 +187,15 @@ export type TravelerUnlocks = Readonly<Record<TravelerId, boolean>>;
 export type FarmerAction = "water" | "harvest" | "hoe" | "plant" | "fence";
 
 /** Who an emote bubble pops up over: the farmer, or a person on the map by their rig name. */
-export type EmoteTarget = "farmer" | "ray" | TravelerId;
+export type EmoteTarget = "farmer" | "ray" | TravelerId | NpcId;
 /** Stardew's emote set is the reference; each is a small icon bubble in the common atlas. */
 export type EmoteKind = "heart" | "exclaim" | "question" | "note" | "sleep" | "sweat" | "sparkle";
 
 export interface StackAcresWorldApi {
   zoomBy: (factor: number) => void;
   recenter: () => void;
-  /** Travel to a district's gate (lib/stackacres/zones.ts). */
-  focusZone: (zone: MapPlaceId) => void;
+  /** Where the farmer is for the map's pin. */
+  mapPin: () => MapPin | null;
   /** Which map place the farmer is standing in right now. */
   currentPlace: () => MapPlaceId;
   /** The map square under the farmer's feet, in the area he is in. */
@@ -217,28 +230,25 @@ export interface StackAcresWorldApi {
   /** Walks the farmer to a traveler, or to the door of the building they are in. Null when they
    *  can't be reached from the map he is on. */
   walkToPerson: (name: string) => "here" | "inside" | null;
+  /** Starts a conversation with someone on the map (lib/stackacres/talk/), as if the farmer had tapped them. False when they aren't on this map, so the page can answer another way. */
+  startTalk: (name: string) => boolean;
   /** Earl walks to the beds his last chores pass worked and acts each one out (lib/stackacres/hired-hand.ts). */
   handChores: (jobs: { unitId: string; kind: "water" | "harvest" }[]) => void;
   /** The farmer acts out a water, harvest, hoe or planting drop where he stands. */
   farmerAction: (action: FarmerAction, impact?: TapPoint) => void;
   /** A better hoe's row landing: dust ripples down the beds after the first, and a hoe gives the ground a small shake. */
+  /** The Smart Action press for a person, counter, tree, rock or bush in front of him. */
+  useFront: () => void;
   rowImpact: (tiles: readonly { tx: number; ty: number }[], kind: "hoe" | "plant" | "water") => void;
-  /** Plays the opening a new farm gets once (lib/stackacres/opening.ts). `onStaged` fires when the first
-   *  frame is set, `onLine` carries Ray's words (null clears them) and `onDone` fires when the player has
-   *  the farmer back, whether it played out or was skipped. */
-  startOpening: (hooks: { onLine: (text: string | null) => void; onStaged: () => void; onDone: () => void }) => void;
-  /** Cuts the opening short: the scene jumps to where it ends. */
-  skipOpening: () => void;
-  /** Where Ray's walk-through (lib/stackacres/tutorial.ts) has him on each map: he walks to the spot and waits
-   *  for the player, and is already there on a map the player has just come into. Null gives him back to his day. */
-  setRayLead: (leads: Partial<Record<TopdownArea, Point>> | null) => void;
-  /** Whether the farmer has caught up with Ray where the walk-through has him. */
-  farmerNearRay: () => boolean;
   /** Draw the farmer from a sheet baked from the player's look, or the shipped sheet with null. */
   setFarmerSheet: (image: HTMLImageElement | null) => void;
   /** A small emote bubble over someone's head for a moment: a heart when a gift lands, a note when a
    *  traveler's story moves on. Nothing happens when that person isn't on the map the player is looking at. */
   emote: (who: EmoteTarget, kind: EmoteKind) => void;
+  /** The Gym's equipment moves for a few seconds after a session at this station. */
+  gymSession: (station: GymStationId) => void;
+  /** A swing at a tree, boulder or clearing target landed: its health bar and a falling piece. `left` is health out of `total`. */
+  swingHit: (tag: string, left: number, total: number, item: "wood" | "stone") => void;
   /**
    * Puts the fishing gauge up over the map: the skill half of a cast (see
    * lib/stackacres/fishing-gauge.ts). The world owns it because the gauge is
@@ -264,6 +274,7 @@ export interface StackAcresWorldApi {
    * `onClosed` fires on its own if there is no map to stalk on.
    */
   startHuntScope: (request: HuntScopeRequest) => void;
+  endHunt: () => void;
   /**
    * Hands the gauge's answer back to the map, so the farmer can act it out:
    * landed keeps him on a bent rod until `revealCatch`, escaped snaps the rod
@@ -285,7 +296,7 @@ export interface StackAcresWorldApi {
   revealCatch: (fish: RevealedFish | null) => void;
   /** A line of text that lifts off the tap and fades -- the reward, or the
    *  reason there wasn't one. */
-  floatAt: (at: TapPoint, text: string, tone: "gain" | "deny", icon?: PainterName) => void;
+  floatAt: (at: TapPoint, text: string, tone: "gain" | "deny" | "hint", icon?: PainterName) => void;
   /** Shows or hides each traveler as their own unlock is met -- nobody
    *  stands on the farm before that. Same "push, never rebuild" contract as
    *  `setSoil`: called with the full eleven-entry record whenever the
@@ -350,6 +361,19 @@ export interface GroceryScene {
   staff: readonly string[];
 }
 
+/** A townsperson's line to the farmer: their card in the dialog dock, for `ms`. */
+export interface TownTalk {
+  name: string;
+  text: string;
+  ms: number;
+}
+
+/** The things the farmer can say to someone he has stopped, shown on that person's card in the dock. */
+export interface TownTalkChoices {
+  name: string;
+  choices: readonly { label: string; pick: () => void }[];
+}
+
 export interface StackAcresWorldProps {
   /**
    * This map belongs to somebody else and is being looked at, not played
@@ -381,6 +405,7 @@ export interface StackAcresWorldProps {
   paths: readonly PathPiece[];
   /** The guard dogs standing on the Homestead, by map square (lib/stackacres/guard-dog.ts). */
   guardDogs: readonly GuardDog[];
+  ownsCat?: boolean;
   /** The buildings standing on the Far Field (lib/stackacres/empire-buildings.ts). */
   empireBuildings: readonly PlacedEmpireBuilding[];
   /** Placing a building: taps pick a square (`onBuildTap`) instead of walking the farmer there. */
@@ -403,10 +428,17 @@ export interface StackAcresWorldProps {
   onLoungeCardTableTap: () => void;
   /** The Market is still Marlowe's to sell: the server has answered and the player does not own it. False until it has. */
   marketForSale: boolean;
+  /** Ray's letter still lies on the step by the front door (lib/stackacres/first-days.ts). */
+  rayLetter: boolean;
   /** The last supply bus left short, so the town's shelves are bare. */
   shelvesBare: boolean;
   /** A mill is actively grinding, so the windmill's blades may turn. */
   millRunning: boolean;
+  /** Today is a rainy day: rain falls on the outdoor maps. */
+  rainy: boolean;
+  /** The farm days around today that are rainy (yesterday, today, tomorrow at most), so the
+   *  townsfolk can keep their rain routines. */
+  rainyDays: readonly number[];
   /** Earl, the hired hand, works this farm, so he is on the Homestead. */
   handHired: boolean;
   /** Where the Greenhouse stands, or null while the farm has none. */
@@ -418,8 +450,17 @@ export interface StackAcresWorldProps {
    *  the client-side twin of a confirmed collect. */
   celebrate: { unitId: string; nonce: number } | null;
   onReady: () => void;
-  /** What the belt is holding, so the Use key beside the thumb stick names the job it will do. */
+  /** What the Smart Action button will do, so the key beside the thumb stick names the job. */
   useKeyLabel: string;
+  /** One word and one picture for that job. */
+  useKeyWord: string;
+  useKeyIcon: SmartIcon | null;
+  /** Nothing to do on the square in front: the key stands down (unless a hunt or a held press needs it). */
+  useKeyIdle: boolean;
+  /** The map's say on what is in front of him, only when his tile, his facing or an action changes. */
+  onFront: (probe: FrontProbe | null) => void;
+  /** Mark the square in front: the shell has something to do there. */
+  smartLit: boolean;
   /** The belt is holding the rod: the Use key walks him out on the dock and casts. */
   rodHeld: boolean;
   /** He walked up to the dock, or away from it. The belt grows a rod and a bait slot while he is there. */
@@ -456,11 +497,26 @@ export interface StackAcresWorldProps {
   onTownBuyerTap: (buyer: TownBuyerId) => void;
   /** A finger landed on the Market's owner or one of his men (lib/stackacres/market-deal.ts). */
   onMarketOwnerTap: () => void;
+  /** A townsperson said something to the farmer: as he came near, or answering him. */
+  onTownTalk: (talk: TownTalk) => void;
+  /** The farmer stopped someone and can chat with them, or null once that is over. */
+  onTownChoices: (open: TownTalkChoices | null) => void;
+  /** How far each Town Revival institution has been restored: what the City shows and how townsfolk spend their day. */
+  revival: RevivalStages;
+  /** A City building that stands for a Town Revival institution was tapped (lib/stackacres/revival.ts). */
+  onRevivalTap: (institution: InstitutionId) => void;
+  onGymTap: (station: GymStationId, at: TapPoint) => void;
+  /** "Give a gift" was picked on someone's card: open the gift picker for them. */
+  onGiftTo: (npc: NpcId) => void;
+  /** What is true of the farm when he stops someone to talk: weather, repairs, deliveries, his bag, the friendship. */
+  talkSituation: (npc: string) => TalkSituation;
   /** A finger landed on the supply bus at either the Homestead loading road or Town Square. */
   onSupplyBusTap: (area: "homestead" | "city") => void;
   /** A finger landed on the signpost, the Town Board's entryway now that
    *  the places list is gone. */
   onSignpostTap: () => void;
+  /** Ray's letter on the doorstep was tapped. */
+  onRayLetterTap: () => void;
   /** The workbench inside the workshop was tapped: the Workshop's recipes. */
   onWorkshopTap: () => void;
   /** A finger landed on the yard's well. Fills the watering can. */

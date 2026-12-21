@@ -5,7 +5,7 @@
  * tends the greenhouse beds, minds his counter in the barn, feeds the hens at noon, picks berries in
  * the afternoon, sits on the porch at dusk and turns in by the east road again at night. Pierre and
  * Ivy work their corner but break at midday and wander for the evening. On day 6 of each week Ray
- * keeps a rest day (Routine.weekly) and Pierre and Ivy go over the bridge to the Town Square's market.
+ * keeps a rest day (Routine.weekly) and Pierre and Ivy go over to the Town Square's market.
  *
  * Every spot is a map point on open ground (npc-schedules.test.ts checks each one against the
  * exported area.json, and that every walk between them can be made). When the Homestead is redrawn,
@@ -17,150 +17,152 @@ import type { Temperament } from "./npc-mind";
 import type { Routine, Spot, Station } from "./npc-routine";
 import { TOWNSFOLK_ROUTINES, TOWNSFOLK_STATIONS, TOWNSFOLK_TEMPERAMENTS, withTownWeek } from "./npc-townsfolk";
 
-const spot = (x: number, y: number, facing: Spot["facing"], chore: Spot["chore"], ms: number): Spot => ({ x, y, facing, chore, ms });
+const spot = (x: number, y: number, facing: Spot["facing"], chore: Spot["chore"], ms: number, seat?: Spot["seat"]): Spot => ({ x, y, facing, chore, ms, ...(seat ? { seat } : {}) });
 
 const FOUNDING_STATIONS: Record<string, Station> = {
   // Ray's home used to be in Town Square, off the east road -- gone with that district (2026-09-28,
   // ../story/travelers.ts's own header). He still turns in for the night by the same road, at the
   // gate that leads to the Far Field now.
-  "ray-home": { area: "homestead", spots: [spot(976, 480, "down", "idle", 60_000)] },
+  "ray-home": { area: "homestead", spots: [spot(976, 536, "down", "idle", 60_000)] },
+  // Sunday mornings he sings in the church choir (Kayo's personality board, 2026-12-19): the City chapel's pews.
+  "ray-church": { area: "city", spots: [spot(84, 746, "up", "idle", 60_000)] },
   "ray-well": {
     area: "homestead",
-    spots: [spot(430, 318, "up", "water", 7000), spot(452, 322, "left", "idle", 3000)],
+    spots: [spot(246, 414, "up", "water", 7000), spot(272, 414, "left", "idle", 3000)],
   },
   // Behind his counter in the barn, stocking the shelves between customers. The counter walls that
   // corner off, so he steps round behind it the way a shopkeeper would.
   "ray-counter": {
     area: "barn",
-    spots: [spot(280, 72, "down", "idle", 9000), spot(256, 58, "up", "harvest", 4000), spot(304, 58, "up", "harvest", 4000)],
+    spots: [spot(312, 84, "down", "idle", 9000), spot(288, 68, "up", "harvest", 4000), spot(344, 68, "up", "harvest", 4000)],
   },
   "ray-hens": {
     area: "homestead",
-    spots: [spot(560, 432, "down", "harvest", 4200), spot(624, 436, "left", "harvest", 4200), spot(596, 412, "down", "idle", 3600)],
+    spots: [spot(318, 482, "down", "harvest", 4200), spot(494, 470, "left", "harvest", 4200), spot(326, 458, "down", "idle", 3600)],
   },
   // The two berry bushes at the yard's edge, picked from the yard side.
   "ray-berries": {
     area: "homestead",
-    spots: [spot(266, 300, "left", "harvest", 6000), spot(748, 300, "right", "harvest", 6000)],
+    spots: [spot(884, 560, "right", "harvest", 6000), spot(916, 640, "right", "harvest", 6000)],
   },
   "ray-porch": {
     area: "homestead",
-    spots: [spot(520, 330, "down", "idle", 14_000), spot(540, 374, "up", "idle", 5000)],
+    spots: [spot(296, 372, "down", "idle", 14_000), spot(284, 396, "up", "idle", 5000)],
   },
 
   // A rest by the well, west of where Ray draws water. Pierre takes his evening break here.
   "well-bench": {
     area: "homestead",
-    spots: [spot(412, 322, "up", "idle", 10_000), spot(372, 330, "right", "idle", 6000)],
+    spots: [spot(304, 420, "up", "idle", 10_000), spot(312, 440, "left", "idle", 6000)],
   },
 
   // Two of the travelers who stay on the Homestead once they've arrived. They keep to their corner.
   "pierre-yard": {
     area: "homestead",
-    spots: [spot(580, 352, "down", "idle", 7000), spot(546, 406, "down", "harvest", 4000), spot(616, 372, "left", "idle", 5000)],
+    spots: [spot(520, 404, "down", "idle", 7000), spot(486, 440, "down", "harvest", 4000), spot(540, 440, "left", "idle", 5000)],
   },
-  "pierre-rest": { area: "homestead", spots: [spot(580, 352, "down", "idle", 60_000)] },
+  "pierre-rest": { area: "homestead", spots: [spot(520, 404, "down", "idle", 60_000)] },
   // Where Ivy turns in for the night when there is no Greenhouse to turn in beside.
-  "ivy-rest": { area: "homestead", spots: [spot(690, 370, "down", "idle", 60_000)] },
+  "ivy-rest": { area: "homestead", spots: [spot(470, 440, "down", "idle", 60_000)] },
 
-  // Market day, the weekly rest day: Pierre and Ivy walk over the west bridge to the Town Square.
-  "pierre-market": { area: "city", spots: [spot(346, 510, "up", "idle", 9000), spot(396, 510, "up", "idle", 9000)] },
-  "pierre-bakery": { area: "city", spots: [spot(644, 412, "up", "idle", 12_000)] },
-  "ivy-market": { area: "city", spots: [spot(532, 472, "up", "idle", 9000), spot(556, 480, "left", "idle", 7000)] },
-  "ivy-allotments": { area: "city", spots: [spot(500, 700, "up", "idle", 9000), spot(440, 704, "up", "idle", 9000)] },
+  // Market day, the weekly rest day: Pierre and Ivy walk over to the Town Square.
+  "pierre-market": { area: "city", spots: [spot(625, 600, "up", "idle", 9000), spot(675, 600, "up", "idle", 9000)] },
+  "pierre-bakery": { area: "city", spots: [spot(695, 449, "up", "idle", 12_000)] },
+  "ivy-market": { area: "city", spots: [spot(430, 478, "up", "idle", 9000), spot(396, 548, "left", "idle", 7000)] },
+  "ivy-allotments": { area: "city", spots: [spot(246, 916, "up", "idle", 9000), spot(214, 920, "up", "idle", 9000)] },
 
   // The Town Square's shopkeepers (lib/stackacres/town-buyers.ts, seed-seller.ts). Each keeps a stall or a
   // doorstep through the day (Iris and Gus break for an hour at midday), and goes in at their own door at
   // night, when the shop is shut. The spots are open ground in the City's own area.json.
-  "cora-stall": { area: "city", spots: [spot(328, 504, "up", "harvest", 4200), spot(360, 504, "down", "idle", 8000)] },
-  "cora-home": { area: "city", spots: [{ ...spot(408, 664, "up", "idle", 60_000), indoors: true }] },
-  "hank-stall": { area: "city", spots: [spot(616, 424, "down", "idle", 9000), spot(600, 424, "right", "idle", 5000)] },
-  "hank-inn": { area: "city", spots: [spot(232, 376, "right", "idle", 60_000)] },
-  "hank-home": { area: "city", spots: [{ ...spot(472, 184, "up", "idle", 60_000), indoors: true }] },
-  "iris-store": { area: "city", spots: [spot(472, 392, "down", "idle", 9000), spot(440, 392, "right", "idle", 5000)] },
-  "iris-lunch": { area: "city", spots: [spot(632, 404, "up", "idle", 60_000)] },
-  "iris-home": { area: "city", spots: [{ ...spot(440, 664, "up", "idle", 60_000), indoors: true }] },
-  "gus-quay": { area: "city", spots: [spot(700, 542, "right", "idle", 9000), spot(692, 614, "right", "harvest", 4000)] },
-  "gus-lunch": { area: "city", spots: [spot(232, 376, "right", "idle", 60_000)] },
-  "gus-home": { area: "city", spots: [{ ...spot(280, 184, "up", "idle", 60_000), indoors: true }] },
+  "cora-stall": { area: "city", spots: [spot(543, 594, "up", "harvest", 4200), spot(639, 594, "down", "idle", 8000)] },
+  "cora-home": { area: "city", spots: [{ ...spot(682, 860, "up", "idle", 60_000), indoors: true }] },
+  "hank-stall": { area: "city", spots: [spot(670, 522, "down", "idle", 9000), spot(654, 522, "right", "idle", 5000)] },
+  "hank-inn": { area: "city", spots: [spot(253, 583, "right", "idle", 60_000)] },
+  "hank-home": { area: "city", spots: [{ ...spot(1000, 357, "up", "idle", 60_000), indoors: true }] },
+  "iris-store": { area: "city", spots: [spot(530, 429, "down", "idle", 9000), spot(712, 579, "right", "idle", 5000)] },
+  "iris-lunch": { area: "city", spots: [spot(683, 441, "up", "idle", 60_000)] },
+  "iris-home": { area: "city", spots: [{ ...spot(754, 866, "up", "idle", 60_000), indoors: true }] },
+  "gus-quay": { area: "city", spots: [spot(718, 868, "right", "idle", 9000), spot(790, 866, "right", "harvest", 4000)] },
+  "gus-lunch": { area: "city", spots: [spot(253, 583, "right", "idle", 60_000)] },
+  "gus-home": { area: "city", spots: [{ ...spot(270, 304, "up", "idle", 60_000), indoors: true }] },
 
-  // The rest of the Town Square. They shop, sit, tend the allotments and watch the river through the
+  // The rest of the Town Square. They shop, sit, tend the garden beds and watch the harbour through the
   // day, and go in at their own door at night. Each place is open ground in the City's own area.json.
-  "mabel-stalls": { area: "city", spots: [spot(272, 508, "down", "idle", 9_000), spot(300, 510, "up", "idle", 9_000)] },
-  "mabel-board": { area: "city", spots: [spot(120, 392, "up", "idle", 9_000)] },
-  "mabel-well": { area: "city", spots: [spot(253, 436, "up", "idle", 9_000)] },
-  "mabel-bench": { area: "city", spots: [spot(178, 386, "right", "idle", 9_000)] },
-  "mabel-cross": { area: "city", spots: [spot(330, 454, "down", "idle", 9_000), spot(358, 454, "left", "idle", 9_000)] },
-  "mabel-bakery": { area: "city", spots: [spot(652, 404, "up", "idle", 12_000)] },
-  "mabel-home": { area: "city", spots: [{ ...spot(216, 184, "up", "idle", 60_000), indoors: true }] },
-  "priya-stalls": { area: "city", spots: [spot(340, 510, "down", "idle", 9_000), spot(380, 510, "up", "idle", 9_000)] },
-  "priya-grocery": { area: "city", spots: [spot(500, 394, "down", "idle", 9_000), spot(524, 394, "left", "idle", 9_000)] },
-  "priya-cross": { area: "city", spots: [spot(322, 456, "right", "idle", 10_000)] },
-  "priya-bench": { area: "city", spots: [spot(410, 442, "left", "idle", 10_000)] },
-  "priya-stalls-2": { area: "city", spots: [spot(512, 466, "down", "idle", 9_000), spot(540, 470, "up", "idle", 9_000)] },
-  "priya-inn": { area: "city", spots: [spot(200, 384, "right", "idle", 12_000)] },
-  "priya-home": { area: "city", spots: [{ ...spot(392, 184, "up", "idle", 60_000), indoors: true }] },
-  "lena-bakery": { area: "city", spots: [spot(610, 402, "up", "idle", 9_000), spot(640, 408, "down", "idle", 9_000)] },
-  "lena-stalls": { area: "city", spots: [spot(570, 478, "down", "idle", 9_000), spot(540, 474, "up", "idle", 9_000)] },
-  "lena-bench": { area: "city", spots: [spot(310, 440, "right", "idle", 10_000)] },
-  "lena-hall": { area: "city", spots: [spot(170, 540, "up", "idle", 9_000), spot(200, 540, "down", "idle", 9_000)] },
-  "lena-cross": { area: "city", spots: [spot(372, 456, "left", "idle", 12_000)] },
-  "lena-home": { area: "city", spots: [{ ...spot(536, 184, "up", "idle", 60_000), indoors: true }] },
-  "tomas-road": { area: "city", spots: [spot(640, 206, "down", "idle", 9_000), spot(600, 204, "left", "idle", 9_000)] },
-  "tomas-board": { area: "city", spots: [spot(132, 392, "up", "idle", 8_000)] },
-  "tomas-grocery": { area: "city", spots: [spot(520, 396, "up", "idle", 9_000)] },
-  "tomas-quay": { area: "city", spots: [spot(704, 502, "right", "idle", 12_000)] },
-  "tomas-stalls": { area: "city", spots: [spot(512, 468, "up", "idle", 9_000)] },
-  "tomas-inn": { area: "city", spots: [spot(236, 380, "right", "idle", 12_000)] },
-  "tomas-home": { area: "city", spots: [{ ...spot(648, 184, "up", "idle", 60_000), indoors: true }] },
-  "sam-inn": { area: "city", spots: [spot(216, 362, "down", "idle", 9_000), spot(238, 366, "left", "idle", 9_000)] },
-  "sam-well": { area: "city", spots: [spot(268, 436, "right", "idle", 9_000)] },
-  "sam-hall": { area: "city", spots: [spot(150, 540, "up", "idle", 9_000)] },
-  "sam-bench": { area: "city", spots: [spot(178, 386, "right", "idle", 12_000)] },
-  "sam-inn-2": { area: "city", spots: [spot(220, 364, "down", "idle", 14_000)] },
-  // Fishing off the river bank beside the bridge, facing the water (CITY_FISHING in the scene has the same banks).
-  "sam-river": { area: "city", spots: [spot(734, 394, "right", "fish", 24_000)] },
-  "sam-river-2": { area: "city", spots: [spot(716, 506, "right", "fish", 26_000)] },
-  "sam-river-3": { area: "city", spots: [spot(718, 522, "right", "fish", 26_000)] },
-  "sam-home": { area: "city", spots: [{ ...spot(212, 356, "up", "idle", 60_000), indoors: true }] },
-  "felix-stalls": { area: "city", spots: [spot(420, 510, "down", "idle", 9_000), spot(450, 506, "up", "idle", 9_000)] },
-  "felix-bridge": { area: "city", spots: [spot(900, 452, "right", "idle", 12_000)] },
-  "felix-bakery": { area: "city", spots: [spot(660, 408, "up", "idle", 9_000)] },
-  "felix-beds": { area: "city", spots: [spot(400, 696, "up", "water", 5_200), spot(440, 696, "up", "harvest", 4_200)] },
-  "felix-cross": { area: "city", spots: [spot(344, 462, "down", "idle", 10_000)] },
-  "felix-home": { area: "city", spots: [{ ...spot(552, 664, "up", "idle", 60_000), indoors: true }] },
-  "ned-tailor": { area: "city", spots: [spot(336, 368, "up", "idle", 9_000), spot(312, 384, "right", "idle", 9_000)] },
-  "ned-road": { area: "city", spots: [spot(260, 204, "right", "idle", 9_000), spot(316, 204, "left", "idle", 9_000)] },
-  "ned-bench": { area: "city", spots: [spot(264, 386, "left", "idle", 10_000)] },
-  "ned-beds": { area: "city", spots: [spot(480, 696, "up", "water", 5_200), spot(520, 696, "up", "harvest", 4_200)] },
-  "ned-tailor-2": { area: "city", spots: [spot(340, 370, "down", "idle", 10_000)] },
-  "ned-home": { area: "city", spots: [{ ...spot(336, 370, "up", "idle", 60_000), indoors: true }] },
-  "olive-bakery": { area: "city", spots: [spot(632, 406, "down", "idle", 9_000), spot(608, 404, "right", "idle", 9_000)] },
-  "olive-table": { area: "city", spots: [spot(610, 400, "up", "idle", 10_000)] },
-  "olive-road": { area: "city", spots: [spot(451, 206, "down", "idle", 9_000), spot(420, 204, "right", "idle", 9_000)] },
-  "olive-bakery-2": { area: "city", spots: [spot(644, 406, "down", "idle", 12_000)] },
-  "olive-home": { area: "city", spots: [{ ...spot(632, 392, "up", "idle", 60_000), indoors: true }] },
-  "hugo-green": { area: "city", spots: [spot(138, 622, "right", "idle", 12_000)] },
-  "hugo-bench": { area: "city", spots: [spot(82, 668, "up", "idle", 12_000)] },
-  "hugo-board": { area: "city", spots: [spot(112, 394, "up", "idle", 9_000)] },
-  "hugo-church": { area: "city", spots: [spot(172, 800, "up", "idle", 10_000)] },
-  "hugo-green-2": { area: "city", spots: [spot(162, 628, "left", "idle", 12_000)] },
-  "hugo-river": { area: "city", spots: [spot(718, 540, "right", "fish", 28_000)] },
-  "hugo-home": { area: "city", spots: [{ ...spot(76, 214, "up", "idle", 60_000), indoors: true }] },
-  "winnie-yard": { area: "city", spots: [spot(272, 810, "left", "idle", 9_000), spot(240, 782, "up", "idle", 9_000)] },
-  "winnie-church": { area: "city", spots: [spot(172, 800, "down", "idle", 10_000)] },
-  "winnie-yard-2": { area: "city", spots: [spot(284, 780, "left", "idle", 12_000)] },
-  "winnie-beds": { area: "city", spots: [spot(360, 744, "up", "water", 5_200), spot(400, 744, "up", "harvest", 4_200)] },
-  "winnie-yard-3": { area: "city", spots: [spot(248, 800, "right", "idle", 12_000)] },
-  "winnie-home": { area: "city", spots: [{ ...spot(172, 802, "up", "idle", 60_000), indoors: true }] },
-  "tilly-mill": { area: "city", spots: [spot(700, 818, "up", "idle", 9_000), spot(714, 816, "right", "idle", 9_000)] },
-  "tilly-quay": { area: "city", spots: [spot(704, 504, "right", "idle", 10_000)] },
-  "tilly-bridge": { area: "city", spots: [spot(920, 456, "left", "idle", 10_000)] },
-  "tilly-stalls": { area: "city", spots: [spot(570, 482, "up", "idle", 9_000), spot(596, 486, "left", "idle", 9_000)] },
-  "tilly-mill-2": { area: "city", spots: [spot(712, 816, "down", "idle", 12_000)] },
-  "tilly-river": { area: "city", spots: [spot(824, 406, "left", "fish", 24_000)] },
-  "tilly-river-2": { area: "city", spots: [spot(824, 410, "left", "fish", 24_000)] },
-  "tilly-home": { area: "city", spots: [{ ...spot(714, 818, "up", "idle", 60_000), indoors: true }] },
+  "mabel-stalls": { area: "city", spots: [spot(421, 606, "down", "idle", 9_000), spot(515, 600, "up", "idle", 9_000)] },
+  "mabel-board": { area: "city", spots: [spot(362, 474, "up", "idle", 9_000)] },
+  "mabel-well": { area: "city", spots: [spot(461, 505, "up", "idle", 9_000)] },
+  "mabel-bench": { area: "city", spots: [spot(392, 600, "right", "sit", 9_000, { x: 24, y: 17 })] },
+  "mabel-cross": { area: "city", spots: [spot(514, 524, "down", "idle", 9_000), spot(542, 524, "left", "idle", 9_000)] },
+  "mabel-bakery": { area: "city", spots: [spot(703, 441, "up", "idle", 12_000)] },
+  "mabel-home": { area: "city", spots: [{ ...spot(168, 312, "up", "idle", 60_000), indoors: true }] },
+  "priya-stalls": { area: "city", spots: [spot(555, 600, "down", "idle", 9_000), spot(659, 600, "up", "idle", 9_000)] },
+  "priya-grocery": { area: "city", spots: [spot(558, 431, "down", "idle", 9_000), spot(582, 431, "left", "idle", 9_000)] },
+  "priya-cross": { area: "city", spots: [spot(506, 526, "right", "idle", 10_000)] },
+  "priya-bench": { area: "city", spots: [spot(660, 634, "left", "sit", 10_000, { x: -8, y: -16 })] },
+  "priya-stalls-2": { area: "city", spots: [spot(410, 472, "down", "idle", 9_000), spot(380, 538, "up", "idle", 9_000)] },
+  "priya-inn": { area: "city", spots: [spot(408, 600, "right", "idle", 12_000)] },
+  "priya-home": { area: "city", spots: [{ ...spot(837, 363, "up", "idle", 60_000), indoors: true }] },
+  "lena-bakery": { area: "city", spots: [spot(661, 439, "up", "idle", 9_000), spot(691, 445, "down", "idle", 9_000)] },
+  "lena-stalls": { area: "city", spots: [spot(410, 546, "down", "idle", 9_000), spot(380, 542, "up", "idle", 9_000)] },
+  "lena-bench": { area: "city", spots: [spot(494, 510, "right", "idle", 10_000)] },
+  "lena-hall": { area: "city", spots: [spot(439, 879, "up", "idle", 9_000), spot(469, 879, "down", "idle", 9_000)] },
+  "lena-cross": { area: "city", spots: [spot(651, 546, "left", "idle", 12_000)] },
+  "lena-home": { area: "city", spots: [{ ...spot(69, 992, "up", "idle", 60_000), indoors: true }] },
+  "tomas-road": { area: "city", spots: [spot(266, 344, "down", "idle", 9_000), spot(246, 344, "left", "idle", 9_000)] },
+  "tomas-board": { area: "city", spots: [spot(374, 474, "up", "idle", 8_000)] },
+  "tomas-grocery": { area: "city", spots: [spot(578, 433, "up", "idle", 9_000)] },
+  "tomas-quay": { area: "city", spots: [spot(678, 869, "right", "idle", 12_000)] },
+  "tomas-stalls": { area: "city", spots: [spot(410, 474, "up", "idle", 9_000)] },
+  "tomas-inn": { area: "city", spots: [spot(257, 587, "right", "idle", 12_000)] },
+  "tomas-home": { area: "city", spots: [{ ...spot(92, 566, "up", "idle", 60_000), indoors: true }] },
+  "sam-inn": { area: "city", spots: [spot(237, 569, "down", "idle", 9_000), spot(259, 573, "left", "idle", 9_000)] },
+  "sam-well": { area: "city", spots: [spot(476, 505, "right", "idle", 9_000)] },
+  "sam-hall": { area: "city", spots: [spot(419, 879, "up", "idle", 9_000)] },
+  "sam-bench": { area: "city", spots: [spot(392, 600, "right", "sit", 12_000, { x: 24, y: 17 })] },
+  "sam-inn-2": { area: "city", spots: [spot(241, 571, "down", "idle", 14_000)] },
+  // Fishing from the harbour pier, facing the water (CITY_FISHING has the same pier spots).
+  "sam-river": { area: "city", spots: [spot(812, 920, "right", "fish", 24_000)] },
+  "sam-river-2": { area: "city", spots: [spot(812, 920, "right", "fish", 26_000)] },
+  "sam-river-3": { area: "city", spots: [spot(812, 920, "right", "fish", 26_000)] },
+  "sam-home": { area: "city", spots: [{ ...spot(233, 563, "up", "idle", 60_000), indoors: true }] },
+  "felix-stalls": { area: "city", spots: [spot(660, 538, "down", "idle", 9_000), spot(690, 534, "up", "idle", 9_000)] },
+  "felix-bridge": { area: "city", spots: [spot(1052, 396, "right", "idle", 12_000)] },
+  "felix-bakery": { area: "city", spots: [spot(711, 445, "up", "idle", 9_000)] },
+  "felix-beds": { area: "city", spots: [spot(172, 912, "up", "water", 5_200), spot(214, 912, "up", "harvest", 4_200)] },
+  "felix-cross": { area: "city", spots: [spot(528, 532, "down", "idle", 10_000)] },
+  "felix-home": { area: "city", spots: [{ ...spot(938, 856, "up", "idle", 60_000), indoors: true }] },
+  "ned-tailor": { area: "city", spots: [spot(449, 411, "up", "idle", 9_000), spot(425, 427, "right", "idle", 9_000)] },
+  "ned-road": { area: "city", spots: [spot(250, 324, "right", "idle", 9_000), spot(306, 324, "left", "idle", 9_000)] },
+  "ned-bench": { area: "city", spots: [spot(472, 455, "left", "idle", 10_000)] },
+  "ned-beds": { area: "city", spots: [spot(216, 920, "up", "water", 5_200), spot(266, 912, "up", "harvest", 4_200)] },
+  "ned-tailor-2": { area: "city", spots: [spot(453, 413, "down", "idle", 10_000)] },
+  "ned-home": { area: "city", spots: [{ ...spot(449, 413, "up", "idle", 60_000), indoors: true }] },
+  "olive-bakery": { area: "city", spots: [spot(683, 443, "down", "idle", 9_000), spot(659, 441, "right", "idle", 9_000)] },
+  "olive-table": { area: "city", spots: [spot(661, 437, "up", "idle", 10_000)] },
+  "olive-road": { area: "city", spots: [spot(193, 349, "down", "idle", 9_000), spot(170, 347, "right", "idle", 9_000)] },
+  "olive-bakery-2": { area: "city", spots: [spot(695, 443, "down", "idle", 12_000)] },
+  "olive-home": { area: "city", spots: [{ ...spot(683, 429, "up", "idle", 60_000), indoors: true }] },
+  "hugo-green": { area: "city", spots: [spot(248, 798, "right", "idle", 12_000)] },
+  "hugo-bench": { area: "city", spots: [spot(192, 844, "up", "idle", 12_000)] },
+  "hugo-board": { area: "city", spots: [spot(354, 476, "up", "idle", 9_000)] },
+  "hugo-church": { area: "city", spots: [spot(92, 730, "up", "idle", 10_000)] },
+  "hugo-green-2": { area: "city", spots: [spot(272, 804, "left", "idle", 12_000)] },
+  "hugo-river": { area: "city", spots: [spot(812, 920, "right", "fish", 28_000)] },
+  "hugo-home": { area: "city", spots: [{ ...spot(65, 301, "up", "idle", 60_000), indoors: true }] },
+  "winnie-yard": { area: "city", spots: [spot(202, 759, "left", "idle", 9_000), spot(170, 731, "up", "idle", 9_000)] },
+  "winnie-church": { area: "city", spots: [spot(92, 730, "down", "idle", 10_000)] },
+  "winnie-yard-2": { area: "city", spots: [spot(214, 729, "left", "idle", 12_000)] },
+  "winnie-beds": { area: "city", spots: [spot(164, 946, "up", "water", 5_200), spot(200, 936, "up", "harvest", 4_200)] },
+  "winnie-yard-3": { area: "city", spots: [spot(178, 749, "right", "idle", 12_000)] },
+  "winnie-home": { area: "city", spots: [{ ...spot(92, 732, "up", "idle", 60_000), indoors: true }] },
+  "tilly-mill": { area: "city", spots: [spot(1030, 866, "up", "idle", 9_000), spot(1044, 864, "right", "idle", 9_000)] },
+  "tilly-quay": { area: "city", spots: [spot(680, 869, "right", "idle", 10_000)] },
+  "tilly-bridge": { area: "city", spots: [spot(1026, 394, "left", "idle", 10_000)] },
+  "tilly-stalls": { area: "city", spots: [spot(410, 550, "up", "idle", 9_000), spot(436, 554, "left", "idle", 9_000)] },
+  "tilly-mill-2": { area: "city", spots: [spot(1042, 864, "down", "idle", 12_000)] },
+  "tilly-river": { area: "city", spots: [spot(788, 984, "left", "fish", 24_000)] },
+  "tilly-river-2": { area: "city", spots: [spot(788, 984, "left", "fish", 24_000)] },
+  "tilly-home": { area: "city", spots: [{ ...spot(1044, 866, "up", "idle", 60_000), indoors: true }] },
 };
 
 /**
@@ -208,6 +210,16 @@ const FOUNDING_ROUTINES: Record<string, Routine> = {
     // Day 6 of the week the barn stays shut: he lies in, still feeds the hens, and spends the rest of
     // the day on the porch and at the berries.
     weekly: {
+      // Church day (day 0): choir in the morning, back for the hens, then his usual afternoon.
+      0: [
+        { hour: 6, station: "ray-well" },
+        { hour: 7, station: "ray-church" },
+        { hour: 12.5, station: "ray-hens" },
+        { hour: 14, station: "ray-counter" },
+        { hour: 16, station: "ray-berries" },
+        { hour: 18, station: "ray-porch" },
+        { hour: 20.5, station: "ray-home" },
+      ],
       6: [
         { hour: 7.5, station: "ray-porch" },
         { hour: 10, station: "ray-hens" },
@@ -217,6 +229,14 @@ const FOUNDING_ROUTINES: Record<string, Routine> = {
         { hour: 20.5, station: "ray-home" },
       ],
     },
+    // Rain: no well run, the day at his barn counter, out to the hens at noon, then the covered porch.
+    rainy: [
+      { hour: 7, station: "ray-counter" },
+      { hour: 12, station: "ray-hens" },
+      { hour: 13, station: "ray-counter" },
+      { hour: 18, station: "ray-porch" },
+      { hour: 20.5, station: "ray-home" },
+    ],
   },
   pierre: {
     speed: 38,
@@ -228,7 +248,7 @@ const FOUNDING_ROUTINES: Record<string, Routine> = {
       { hour: 19, station: "pierre-yard" },
       { hour: 21, station: "pierre-rest" },
     ],
-    // Market day (day 6, Ray's rest day): out over the bridge to the stalls and the bakery, home by the
+    // Market day (day 6, Ray's rest day): out to the stalls and the bakery, home by the
     // afternoon.
     weekly: {
       6: [
@@ -241,6 +261,13 @@ const FOUNDING_ROUTINES: Record<string, Routine> = {
         { hour: 21, station: "pierre-rest" },
       ],
     },
+    // Rain: no market trip, most of the day under the porch roof.
+    rainy: [
+      { hour: 7, station: "pierre-yard" },
+      { hour: 9, station: "ray-porch" },
+      { hour: 17, station: "pierre-yard" },
+      { hour: 21, station: "pierre-rest" },
+    ],
   },
   ivy: {
     speed: 38,
@@ -252,7 +279,7 @@ const FOUNDING_ROUTINES: Record<string, Routine> = {
       { hour: 19, station: "ivy-greenhouse" },
       { hour: 21, station: "ivy-rest" },
     ],
-    // Market day: the stalls, then the town's allotments, which a botanist would want to see.
+    // Market day: the stalls, then the town's garden beds, which a botanist would want to see.
     weekly: {
       6: [
         { hour: 7, station: "ivy-greenhouse" },
@@ -264,6 +291,13 @@ const FOUNDING_ROUTINES: Record<string, Routine> = {
         { hour: 21, station: "ivy-rest" },
       ],
     },
+    // Rain: under glass all day, out only to help with the hens.
+    rainy: [
+      { hour: 7, station: "ivy-greenhouse" },
+      { hour: 17, station: "ray-hens" },
+      { hour: 18, station: "ivy-greenhouse" },
+      { hour: 21, station: "ivy-rest" },
+    ],
   },
   // The Town Square. Cora's seed stall and Hank's stock stall are open from before six until the night, with
   // no break in the middle, because a day is only 13 minutes long and a stall that is shut for a lunch or
@@ -303,7 +337,7 @@ const FOUNDING_ROUTINES: Record<string, Routine> = {
   },
 
   // The rest of the square's people keep a slower, looser day than the shopkeepers: an errand, a sit, a
-  // look at the river. Nobody is out after ten.
+  // look toward the harbour. Nobody is out after ten.
   mabel: {
     speed: 38,
     steps: [
@@ -450,7 +484,7 @@ const FOUNDING_TEMPERAMENTS: Record<string, Temperament> = {
   hank: { react: [260, 480], attention: [3500, 6500], fidget: [3500, 7500], chatty: 0.6, tempo: 1.02 },
   // Quick to look up, easy with strangers.
   iris: { react: [200, 360], attention: [4000, 7500], fidget: [2800, 6000], chatty: 0.7, tempo: 1.05 },
-  // Slow and weathered, says little: the quay has taught him to wait.
+  // Slow and weathered, says little: the harbour has taught him to wait.
   gus: { react: [340, 640], attention: [3000, 5500], fidget: [4500, 9000], chatty: 0.35, tempo: 0.9 },
   mabel: { react: [360, 660], attention: [6000, 10_000], fidget: [3500, 8000], chatty: 0.75, tempo: 0.86 },
   priya: { react: [220, 400], attention: [4000, 7000], fidget: [2800, 6000], chatty: 0.7, tempo: 1.04 },
@@ -471,7 +505,7 @@ const FOUNDING_TEMPERAMENTS: Record<string, Temperament> = {
 function without(routine: Routine, stations: readonly string[]): Routine {
   const keep = (steps: Routine["steps"]) => steps.filter((step) => !stations.includes(step.station));
   const weekly = routine.weekly && Object.fromEntries(Object.entries(routine.weekly).map(([day, steps]) => [day, keep(steps ?? [])]));
-  return { ...routine, steps: keep(routine.steps), ...(weekly ? { weekly } : {}) };
+  return { ...routine, steps: keep(routine.steps), ...(weekly ? { weekly } : {}), ...(routine.rainy ? { rainy: keep(routine.rainy) } : {}) };
 }
 
 export interface FarmSchedule {

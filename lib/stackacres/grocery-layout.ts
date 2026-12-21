@@ -7,7 +7,7 @@
  * board) never moves: it is the exported room (public/stackacres-td/areas/grocery/area.json) with every
  * default fixture lifted out. Each fixture's picture is the pieces of that room that stood on it, so a
  * fixture that moves looks exactly as it did where the floor plan put it. Decor comes from its own sheet
- * (`art/stackacres-td/rich/lpc_rooms.py`'s `grocery_decor()`, exported by `export_grocery_decor.py`).
+ * (the shipped grocery decor export).
  *
  * A fixture brings its own squares with it: the ones it stands on, the ones people work or shop from (the
  * zones the store simulation reads, lib/stackacres-td/worksite.ts), and the ones that must stay open floor
@@ -354,7 +354,7 @@ export function isPlacedItem(item: GroceryPlacement): item is PlacedGroceryItem 
   return item.tx !== null && item.ty !== null;
 }
 
-/** The floor plan the store comes with (art/stackacres-td/rich/grocery-v3/plan.py). */
+/** The floor plan the store comes with (the shipped grocery export). */
 export const DEFAULT_GROCERY_LAYOUT: readonly PlacedGroceryItem[] = [
   { id: "fridge-1", kind: "fridge", tx: 1, ty: 3 },
   { id: "wallshelf-1", kind: "wallshelf", tx: 5, ty: 3 },
@@ -374,7 +374,7 @@ export const DEFAULT_GROCERY_LAYOUT: readonly PlacedGroceryItem[] = [
 ];
 
 const ROOM = room as unknown as GroceryRoomSpec;
-/** The decor sheet's pieces by kind (art/stackacres-td/rich/export_grocery_decor.py). */
+/** The decor sheet's pieces by kind (the shipped grocery export). */
 const DECOR_SHEET = decorPieces as unknown as Record<string, Omit<GroceryPiece, "atlas">[] | undefined>;
 const TILE = ROOM.tile;
 const key = (tx: number, ty: number) => `${tx},${ty}`;
@@ -476,6 +476,7 @@ export const OWNER_SQUARES: Readonly<Record<"desk" | "board", readonly Cell[]>> 
 const KEEP_CLEAR = new Set<string>(
   [
     ...[...shellCells("door:in"), ...shellCells("door:out")].map((d) => ({ tx: d.tx, ty: d.ty - 1 })),
+    ...shellCells("cart"),
     ...OWNER_SQUARES.desk,
     ...OWNER_SQUARES.board,
   ].map((c) => key(c.tx, c.ty)),

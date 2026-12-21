@@ -56,6 +56,13 @@
  */
 
 import { AXE_SWING_ENERGY, STARTING_AXE_LEVEL, type AxeLevel } from "./axe";
+import { drainedEnergy } from "./fitness";
+import type { MachineRawItem } from "./machine-items";
+import { landTreeThickness } from "./land-tree-thickness";
+import { levelForXp, type SkillXp } from "./skills";
+import { previewStoneSwing, previewTreeSwing, type SwingPreview } from "./swing-preview";
+import type { WoodNodeSnapshot } from "./wood";
+import type { StoneNodeSnapshot } from "./stone-nodes";
 import type { PlayerProfile } from "@/lib/profile/types";
 import {
   STACKACRES_CATALOGUE,
@@ -121,6 +128,7 @@ import {
   landObstacle,
   landObstacleStateOf,
   swingAtLandObstacle,
+  LAND_OBSTACLE_DEFS,
   withLandObstacleState,
   isClearableSector,
   type ClearingGround,
@@ -197,6 +205,10 @@ export interface FarmPredictContext {
    *  obstacle's own swings-left off here so the popup counts down under the
    *  finger rather than waiting on the round trip. */
   landObstacles: readonly LandObstacleSnapshot[];
+  /** The trees an axe can swing at, and the Mine's boulders. A swing takes its
+   *  health off here, so the bar drops on the tap rather than on the answer. */
+  woodNodes: readonly WoodNodeSnapshot[];
+  stoneNodes: readonly StoneNodeSnapshot[];
   /** The fence pieces this farm has put up, by Homestead map square. */
   fences: readonly FencePiece[];
   /** The wild acres this farm owns (./acres.ts). Missing means unknown, so nothing is refused on it. */
@@ -208,6 +220,8 @@ export interface FarmPredictContext {
   wheatPlots: readonly StackAcresWheatPlotSnapshot[];
   machines: readonly MachineView[];
   nowMs: number;
+  /** XP in each skill. Only Fitness is read here, to take its share off the energy hard work costs. Missing reads as level 0. */
+  skills?: SkillXp;
   /** The farm's growing day (`growDayAt`): what crops are aged against. */
   day: number;
 }
@@ -235,10 +249,13 @@ export interface FarmStatePatch {
   soilTiles?: SoilTile[];
   forageNodes?: ForageNodeSnapshot[];
   landObstacles?: LandObstacleSnapshot[];
+  woodNodes?: WoodNodeSnapshot[];
+  stoneNodes?: StoneNodeSnapshot[];
   fences?: FencePiece[];
   sprinklers?: Sprinkler[];
   paths?: PathPiece[];
   guardDogs?: GuardDog[];
+  ownsCat?: boolean;
   contract?: StackAcresContractRow | null;
   inventory?: StackAcresInventory;
   wheatPlots?: StackAcresWheatPlotSnapshot[];
@@ -291,6 +308,10 @@ function debited(ctx: FarmPredictContext, amount: number): PlayerProfile | null 
  * counts, so a phone clock running a little behind never un-ripens a crop the
  * server already called ready.
  */
+function fitnessLevelOf(ctx: { skills?: SkillXp }): number {
+  return levelForXp(ctx.skills?.fitness ?? 0);
+}
+
 function isNow(unit: StackAcresUnitSnapshot, state: StackAcresUnitSnapshot["state"], nowMs: number, day: number): boolean {
   return unit.state === state || withLocalClockUnit(unit, nowMs, day).state === state;
 }
@@ -925,7 +946,7 @@ export function predictStackAcresAction(
     case "catch-fish": {
       // Only the energy and the bait are predicted; which fish is the
       // server's own roll.
-      const energy = applyEnergyDelta(ctx.energy, -FISHING_CAST_ENERGY, new Date(ctx.nowMs));
+      const energy = applyEnergyDelta(ctx.energy, -drainedEnergy(FISHING_CAST_ENERGY, fitnessLevelOf(ctx)), new Date(ctx.nowMs));
       if (!energy) return null;
       if (!body.bait) return { energy };
       const inventory = removeFromInventory(ctx.inventory, FISHING_BAIT_ITEM, 1);
@@ -982,11 +1003,11 @@ export function predictStackAcresAction(
       if (!obstacle) return null;
       const now = new Date(ctx.nowMs);
       const damage = landSwingDamage(obstacle.kind, ctx.axe ?? STARTING_AXE_LEVEL);
-      const swing = swingAtLandObstacle(obstacle.kind, landObstacleStateOf(ctx.landObstacles, obstacle), now, damage);
+      const swing = swingAtLandObstacle(obstacle.kind, landObstacleStateOf(ctx.landObstacles, obstacle), now, damage, landTreeThickness(obstacle));
       if (!swing) return null;
       // Energy first, same order the server keeps -- a swing nobody has the
       // energy for never happened, so nothing else here is guessed either.
-      const energy = applyEnergyDelta(ctx.energy, -LAND_SWING_ENERGY, now);
+      const energy = applyEnergyDelta(ctx.energy, -drainedEnergy(LAND_SWING_ENERGY, fitnessLevelOf(ctx)), now);
       if (!energy) return null;
       const landObstacles = withLandObstacleState(ctx.landObstacles, obstacle, swing.nextState);
       const inventory =
@@ -999,11 +1020,30 @@ export function predictStackAcresAction(
       };
     }
     case "chop-tree": {
-      // Only the energy is guessed, so the bar moves on the swing. Whether it
-      // fells the tree is the server's answer, and the scene holds the tree up
-      // until the blade lands either way.
-      const energy = applyEnergyDelta(ctx.energy, -AXE_SWING_ENERGY, new Date(ctx.nowMs));
-      return energy ? { energy } : null;
+      // Fully predicted, like a swing on land being cleared: the energy, the
+      // tree's health, the Wood it pays and whether it comes down are all the
+      // same arithmetic the server runs (./swing-preview.ts). The scene holds
+      // a felled tree up until the blade lands.
+      const now = new Date(ctx.nowMs);
+      const swing = predictedTreeSwing(body.nodeId, ctx);
+      if (!swing) return null;
+      const energy = applyEnergyDelta(ctx.energy, -drainedEnergy(AXE_SWING_ENERGY, fitnessLevelOf(ctx)), now);
+      if (!energy) return null;
+      return {
+        energy,
+        woodNodes: ctx.woodNodes.map((node) => (node.nodeId === body.nodeId ? swungNode(node, swing) : node)),
+        ...processingPatch(ctx, { inventory: addToInventory(ctx.inventory, "wood", swing.quantity) }),
+      };
+    }
+    case "mine-stone": {
+      // Fully predicted too. A boulder is shared by every farm, so another
+      // player's swing can land first; the answer then says so and wins.
+      const swing = predictedStoneSwing(body.nodeId, ctx);
+      if (!swing) return null;
+      return {
+        stoneNodes: ctx.stoneNodes.map((node) => (node.nodeId === body.nodeId ? swungNode(node, swing) : node)),
+        ...processingPatch(ctx, { inventory: addToInventory(ctx.inventory, "stone", swing.quantity) }),
+      };
     }
     case "gather-forage": {
       // Fully predicted: nothing is rolled, so the energy this adds is the
@@ -1079,6 +1119,43 @@ export type OptimisticOutcome = "reconcile" | "restore-refusal" | "restore-and-r
  *                     committed, so put the snapshot back to stop showing a
  *                     guess and re-read the farm from the server.
  */
+/**
+ * What a swing at land being cleared will do, for the text that floats off it the moment the finger lands: what it
+ * pays and how many swings the thing has left. The same math `predictStackAcresAction` uses, so the number shown is the
+ * number the server is expected to pay. Null when the swing wouldn't land.
+ */
+/** What one swing at this tree will do, from the farm as it stands with every swing still in the air counted. */
+export function predictedTreeSwing(nodeId: string, ctx: FarmPredictContext): SwingPreview | null {
+  const node = ctx.woodNodes.find((candidate) => candidate.nodeId === nodeId);
+  return previewTreeSwing(node, nodeId, ctx.axe ?? STARTING_AXE_LEVEL, levelForXp(ctx.skills?.forestry ?? 0), new Date(ctx.nowMs));
+}
+
+/** The same for a boulder at the Mine. */
+export function predictedStoneSwing(nodeId: string, ctx: FarmPredictContext): SwingPreview | null {
+  return previewStoneSwing(ctx.stoneNodes.find((candidate) => candidate.nodeId === nodeId));
+}
+
+/** A tree or boulder after one swing: its health down, or down and regrowing from the start. */
+function swungNode<T extends WoodNodeSnapshot | StoneNodeSnapshot>(node: T, swing: SwingPreview): T {
+  return swing.done
+    ? { ...node, ready: false, hitsRemaining: 0, respawnProgress: 0 }
+    : { ...node, ready: true, hitsRemaining: swing.left };
+}
+
+export function predictLandSwing(
+  body: Action,
+  ctx: FarmPredictContext,
+): { item: MachineRawItem | null; quantity: number; swingsLeft: number; left: number; total: number; cleared: boolean } | null {
+  if (body.action !== "work-land") return null;
+  const obstacle = landObstacle(body.obstacleId);
+  if (!obstacle) return null;
+  const damage = landSwingDamage(obstacle.kind, ctx.axe ?? STARTING_AXE_LEVEL);
+  const swing = swingAtLandObstacle(obstacle.kind, landObstacleStateOf(ctx.landObstacles, obstacle), new Date(ctx.nowMs), damage, landTreeThickness(obstacle));
+  if (!swing) return null;
+  const left = swing.nextState.hitsRemaining;
+  return { item: swing.item, quantity: swing.quantity, swingsLeft: Math.ceil(left / damage), left, total: LAND_OBSTACLE_DEFS[obstacle.kind].hits, cleared: swing.cleared };
+}
+
 export function resolveOptimisticOutcome(input: {
   ok: boolean;
   hasJsonBody: boolean;

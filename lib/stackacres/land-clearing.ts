@@ -16,6 +16,8 @@
 
 import { AXE_DAMAGE, type AxeLevel } from "./axe";
 import { STONE_NODES_ON_A_MAP } from "./stone-nodes";
+import type { TreeThickness } from "./tree-nodes";
+import { WOOD_FELL_BONUS_BY_THICKNESS, WOOD_PER_HIT_BY_THICKNESS } from "./wood";
 import type { MachineRawItem } from "./machine-items";
 import type { SectorId } from "./sectors";
 import { seededRandom } from "./world";
@@ -54,11 +56,9 @@ export interface LandObstacle {
 }
 
 /**
- * The two sectors this mechanic knows how to take. Wild ground nobody can
- * reach right now -- their own maps are gone (2026-09-28, ../story/travelers.ts's
- * own header) and swinging needs somewhere to stand -- but the swing mechanic
- * itself is untouched, ready for a place-it-yourself building to bring them
- * back onto real ground.
+ * The two sectors this mechanic knows how to take, plus the real Far Field
+ * map. Far Field coordinates are dealt by ./far-field-obstacles.ts and the
+ * cleared state is reusable for beds, buildings and livestock.
  */
 export const CLEARABLE_SECTORS = ["wallow", "oxfields"] as const satisfies readonly SectorId[];
 export type ClearableSectorId = (typeof CLEARABLE_SECTORS)[number];
@@ -75,17 +75,20 @@ export function isClearableSector(value: string): value is ClearableSectorId {
  * starts overgrown, every square something stands on is a square the hoe
  * cannot break, and the work of clearing it pays Wood and Stone.
  */
-export const CLEARING_GROUNDS = [...CLEARABLE_SECTORS, "cropfields"] as const;
+export const CLEARING_GROUNDS = [...CLEARABLE_SECTORS, "cropfields", "empire"] as const;
 export type ClearingGround = (typeof CLEARING_GROUNDS)[number];
+/** Legacy sector/ground iteration used by the old sector progress and board math. */
+export const LEGACY_CLEARING_GROUNDS = [...CLEARABLE_SECTORS, "cropfields"] as const;
 
 /** How much stands on each one, and in what mix. The Pasture is the bigger
- *  field and the later rung, so it is the longer job. The Crop Fields are the
- *  whole wild ring round the Homestead's yard, meant to look properly overgrown,
- *  so theirs is by far the most, heavy on scrub, the two-swing kind. */
+ *  field and the later rung, so it is the longer job. The Crop Fields cover
+ *  the wild ground south and east of the Homestead yard, so theirs is the
+ *  largest mix and is heavy on two-swing scrub. */
 const GROUND_MIX: Readonly<Record<ClearingGround, Readonly<Record<LandObstacleKind, number>>>> = {
   wallow: { tree: 12, boulder: 6, scrub: 6 },
   oxfields: { tree: 16, boulder: 9, scrub: 5 },
-  cropfields: { tree: 44, boulder: 32, scrub: 84 },
+  cropfields: { tree: 24, boulder: 20, scrub: 44 },
+  empire: { tree: 34, boulder: 18, scrub: 52 },
 };
 
 /**
@@ -114,10 +117,23 @@ function dealObstacles(ground: ClearingGround): LandObstacle[] {
   }));
 }
 
+/** Stable ids and locations for the few weeds in Ray's Kitchen Garden. */
+export const KITCHEN_GARDEN_WEEDS = [
+  { id: "garden-weed-1", tx: 5, ty: 15 },
+  { id: "garden-weed-2", tx: 8, ty: 17 },
+  { id: "garden-weed-3", tx: 10, ty: 15 },
+] as const;
+
+export const WILD_LAND_OBSTACLES: readonly LandObstacle[] = dealObstacles("cropfields");
+
 export const LAND_OBSTACLES: Readonly<Record<ClearingGround, readonly LandObstacle[]>> = {
   wallow: dealObstacles("wallow"),
   oxfields: dealObstacles("oxfields"),
-  cropfields: dealObstacles("cropfields"),
+  cropfields: [
+    ...WILD_LAND_OBSTACLES,
+    ...KITCHEN_GARDEN_WEEDS.map(({ id }): LandObstacle => ({ id, kind: "scrub", ground: "cropfields" })),
+  ],
+  empire: dealObstacles("empire"),
 };
 
 const BY_ID = new Map<string, LandObstacle>(
@@ -166,6 +182,7 @@ export function swingAtLandObstacle(
   state: LandObstacleState,
   now: Date,
   damage = 1,
+  thickness?: TreeThickness,
 ): LandSwingResult | null {
   if (isLandObstacleCleared(state)) return null;
   const def = LAND_OBSTACLE_DEFS[kind];
@@ -173,7 +190,10 @@ export function swingAtLandObstacle(
   const dealt = Math.min(Math.max(1, Math.trunc(damage)), Math.max(1, state.hitsRemaining));
   const hitsRemaining = state.hitsRemaining - dealt;
   const cleared = hitsRemaining <= 0;
-  const quantity = def.item === null ? 0 : def.perHit * dealt + (cleared ? def.clearBonus : 0);
+  // A tree pays by its trunk, the same as a Homestead tree (./wood.ts); anything else pays its own flat rate.
+  const perHit = kind === "tree" && thickness ? WOOD_PER_HIT_BY_THICKNESS[thickness] : def.perHit;
+  const clearBonus = kind === "tree" && thickness ? WOOD_FELL_BONUS_BY_THICKNESS[thickness] : def.clearBonus;
+  const quantity = def.item === null ? 0 : perHit * dealt + (cleared ? clearBonus : 0);
   return {
     nextState: cleared ? { hitsRemaining: 0, clearedAt: now.toISOString() } : { hitsRemaining, clearedAt: null },
     item: def.item,
@@ -198,7 +218,7 @@ function landObstacleYieldLeft(kind: LandObstacleKind, state: LandObstacleState)
 export function stoneLeftToBreak(states: Readonly<Record<string, LandObstacleState>>): number {
   if (STONE_NODES_ON_A_MAP.length > 0) return Number.POSITIVE_INFINITY;
   let left = 0;
-  for (const ground of CLEARING_GROUNDS) {
+  for (const ground of LEGACY_CLEARING_GROUNDS) {
     for (const obstacle of LAND_OBSTACLES[ground]) {
       if (!isLandObstacleOnAMap(obstacle) || LAND_OBSTACLE_DEFS[obstacle.kind].item !== "stone") continue;
       left += landObstacleYieldLeft(obstacle.kind, states[obstacle.id] ?? freshLandObstacleState(obstacle.kind));

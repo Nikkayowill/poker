@@ -44,7 +44,7 @@ describe("town buyers", () => {
       for (const buyer of TOWN_BUYER_IDS) expect(buyerTakes(buyer, item), `${buyer} ${item}`).toBe(false);
       expect(whoBuysLine(item)).toBe("Nobody in town buys this. Keep it for building.");
     }
-    expect(whoBuysLine("wood")).toBe("Iris buys this at the general store in town.");
+    expect(whoBuysLine("wood")).toBe("The general store in town buys this.");
   });
 
   it("sends grain to the elevator and eggs, milk and garden crops to the store", () => {

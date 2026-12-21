@@ -10,9 +10,10 @@ import type { FishingGaugeScene } from "../stackacres/fishing-gauge-scene";
 import type { HuntScopeScene } from "./hunt-scope-scene";
 import type { StackAcresSceneUnit } from "../stackacres/world-contract";
 import type { StackAcresWorldProps } from "../stackacres/world-contract";
-import { reportFatalError } from "@/lib/monitoring/monitor";
 import { StackAcresJoystick } from "./joystick";
+import { StackAcresDesktopControls } from "./desktop-controls";
 import { StackAcresUseKey } from "./use-key";
+import { cityResolution } from "./city-view";
 import type { TopdownScene } from "./scene";
 
 /**
@@ -33,7 +34,7 @@ import type { TopdownScene } from "./scene";
  * draws them. Every area IS drawn now (scene.ts's own list).
  *
  * Pixel art at a whole-number zoom: the canvas is the host at full device
- * resolution, and the camera zooms by the largest whole number that still
+ * resolution (lower in town on touch screens), and the camera zooms by the largest whole number that still
  * shows 20 tiles across and 13 down. Rendering at device resolution rather
  * than one canvas pixel per art pixel is what lets the farmer and the camera
  * glide a device pixel at a time; at art resolution every step was a 4px jump
@@ -90,15 +91,21 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
     workPreview,
     sprinklerPreview,
     guardDogs,
+    ownsCat = false,
     empireBuildings,
     buildMode,
     buildGhost,
     grocery,
     groceryGhost,
     rodHeld,
+    smartLit,
     marketForSale,
+    rayLetter,
     shelvesBare,
     millRunning,
+    rainy,
+    rainyDays,
+    revival,
     handHired,
     greenhouse,
     greenhouseGhost,
@@ -122,6 +129,8 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
    *  what takes the shot, see `startHuntScope`), so hiding the controls there
    *  would take away the button the player needs. */
   const [castLocked, setCastLocked] = useState(false);
+  /** A stalk is up: the Use key takes the shot, so it stays lit however little there is to do on the square. */
+  const [hunting, setHunting] = useState(false);
 
   // The scene calls back into whatever the shell currently is, not whatever it was at boot.
   // A layout effect, like the pushes below: a Phaser frame can land between a
@@ -144,6 +153,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
     sprinklers,
     paths,
     guardDogs,
+    ownsCat,
     empireBuildings,
     buildMode,
     buildGhost,
@@ -162,6 +172,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
       sprinklers,
       paths,
       guardDogs,
+      ownsCat,
       empireBuildings,
       buildMode,
       buildGhost,
@@ -181,8 +192,14 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
       const [Phaser, { TopdownScene: SceneClass }] = await Promise.all([import("phaser"), import("./scene")]);
       if (cancelled) return;
       const p = () => propsRef.current;
+      const touch = navigator.maxTouchPoints > 0 || window.matchMedia("(pointer: coarse)").matches;
+      let cityZoomLimit: number | null = null;
       const scene = new SceneClass(
         {
+          onCityScale: (maxZoom) => {
+            cityZoomLimit = maxZoom;
+            return resize();
+          },
           onReady: () => {
             // e2e specs drive the scene through this, and ChronoDevPanel steps `game`'s clocks.
             // Set on ready, so its presence means the map is up.
@@ -198,8 +215,15 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
           onSeedSellerTap: () => p().onSeedSellerTap(),
           onTownBuyerTap: (buyer) => p().onTownBuyerTap(buyer),
           onMarketOwnerTap: () => p().onMarketOwnerTap(),
+          onTownTalk: (talk) => p().onTownTalk(talk),
+          onTownChoices: (open) => p().onTownChoices(open),
+          onGiftTo: (npc) => p().onGiftTo(npc),
+          talkSituation: (npc) => p().talkSituation(npc),
+          onRevivalTap: (institution) => p().onRevivalTap(institution),
+          onGymTap: (station, at) => p().onGymTap(station, at),
           onSupplyBusTap: (area) => p().onSupplyBusTap(area),
           onSignpostTap: () => p().onSignpostTap(),
+          onRayLetterTap: () => p().onRayLetterTap(),
           onWorkshopTap: () => p().onWorkshopTap(),
           onWellTap: (at) => p().onWellTap(at),
           onDockTap: (at, castPower) => p().onDockTap(at, castPower),
@@ -218,9 +242,13 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
           onSecretZoneTap: (zoneId, at) => p().onSecretZoneTap(zoneId, at),
           onQuestPlaceTap: (placeId, at) => p().onQuestPlaceTap(placeId, at),
           onViewMoved: () => p().onViewMoved(),
-          onPlaceEntered: (name) => p().onPlaceEntered(name),
+          onPlaceEntered: (name) => {
+            scopeRef.current?.giveUp();
+            p().onPlaceEntered(name);
+          },
           onInputLocked: setCastLocked,
           onNearWater: (near) => p().onNearWater(near),
+          onFront: (probe) => p().onFront(probe),
           onBuildTap: (tile) => p().onBuildTap(tile),
           onJobBoardTap: () => p().onJobBoardTap(),
           onStoreDeskTap: () => p().onStoreDeskTap(),
@@ -234,11 +262,12 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
         // change would rebuild the scene rather than leave a live map running
         // under the wrong rules -- a farm never changes hands mid-scene, so
         // that rebuild never actually happens.
-        { visitor: visitor === true },
+        { visitor: visitor === true, touch },
       );
       const size = () => {
-        const dpr = canvasDpr();
-        const zoom = pickZoom(host.clientWidth, host.clientHeight, dpr);
+        const native = canvasDpr();
+        const full = pickZoom(host.clientWidth, host.clientHeight, native);
+        const { dpr, zoom } = cityZoomLimit === null ? { dpr: native, zoom: full } : cityResolution(native, full, cityZoomLimit);
         return {
           width: Math.max(16, Math.floor(host.clientWidth * dpr)),
           height: Math.max(16, Math.floor(host.clientHeight * dpr)),
@@ -262,6 +291,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
       game = instance;
       gameRef.current = instance;
       sceneRef.current = scene;
+      scene.setHostSize(host.clientWidth, host.clientHeight);
       scene.setZoom(first.zoom);
       const now = latest.current;
       scene.setUnits(now.sceneUnits);
@@ -275,27 +305,36 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
       scene.setPaths(now.paths);
       scene.setChargeable(p().hoeChargeable);
       scene.setSprinklerPreview(p().sprinklerPreview);
-      scene.setGuardDogs(now.guardDogs);
+      scene.setPets(now.guardDogs, now.ownsCat);
       scene.setEmpireBuildings(now.empireBuildings);
       scene.setBuildMode(now.buildMode);
       scene.setBuildGhost(now.buildGhost);
       scene.setGrocery(now.grocery);
       scene.setGroceryGhost(now.groceryGhost);
       scene.setRodHeld(p().rodHeld);
+      scene.setSmartHighlight(p().smartLit);
       scene.setMarketForSale(p().marketForSale);
+      scene.setRayLetter(p().rayLetter);
       scene.setShelvesBare(p().shelvesBare);
+      scene.setRainy(p().rainy);
+      scene.setRainyDays(p().rainyDays);
+      scene.setRevival(p().revival);
       scene.setHandHired(p().handHired);
       scene.setGreenhouse(p().greenhouse);
       scene.setGreenhouseGhost(p().greenhouseGhost);
       scene.setClockSource(() => p().clockHour());
       scene.setDaySource(() => p().clockDay());
 
-      const fit = () => {
-        if (!instance.isBooted) return;
+      const resize = () => {
         const next = size();
         // Resized first, so the scene works out its zoom (a room's depends on the canvas) from the new size.
         if (instance.scale.width !== next.width || instance.scale.height !== next.height) instance.scale.resize(next.width, next.height);
-        scene.setZoom(next.zoom);
+        return next.zoom;
+      };
+      const fit = () => {
+        if (!instance.isBooted) return;
+        scene.setHostSize(host.clientWidth, host.clientHeight);
+        scene.setZoom(resize());
       };
       instance.events.once("ready", fit);
       observer = new ResizeObserver(fit);
@@ -328,6 +367,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
       celebrateCrit: (unitId, multiplier) => sceneRef.current?.celebrateCrit(unitId, multiplier),
       handChores: (jobs) => sceneRef.current?.handChores(jobs),
       walkToPerson: (name) => sceneRef.current?.walkToPerson(name) ?? null,
+      startTalk: (name) => sceneRef.current?.startTalk(name) ?? false,
       floatAt: (at, text, tone) => sceneRef.current?.floatAt(at, text, tone),
       setTravelerUnlocks: (unlocked) => sceneRef.current?.setTravelerUnlocks(unlocked),
       soilTiles: () => sceneRef.current?.soilTiles() ?? [],
@@ -336,7 +376,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
       removeSoilAt: (x, y) => sceneRef.current?.removeSoilAt(x, y) ?? false,
       previewSoilAt: (world) => sceneRef.current?.previewSoilAt(world),
       tapAt: (clientX, clientY) => sceneRef.current?.tapAt(clientX, clientY),
-      focusZone: (zone) => sceneRef.current?.focusZone(zone),
+      mapPin: () => sceneRef.current?.mapPin() ?? null,
       currentPlace: () => sceneRef.current?.currentPlace() ?? "farmstead",
       farmerTile: () => sceneRef.current?.farmerTile() ?? null,
       enterLounge: async () => {
@@ -350,26 +390,11 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
       recenter: () => sceneRef.current?.recenter(),
       farmerAction: (action, impact) => sceneRef.current?.farmerAction(action, impact),
       rowImpact: (tiles, kind) => sceneRef.current?.rowImpact(tiles, kind),
-      startOpening: (hooks) => {
-        const scene = sceneRef.current;
-        // The map went away under the shell: there is nothing to play it on, so it is over.
-        if (!scene) {
-          hooks.onStaged();
-          hooks.onDone();
-          return;
-        }
-        // The scene hands the farmer back before it throws, so these two are for a throw before it got that far.
-        scene.startOpening(hooks).catch((error: unknown) => {
-          reportFatalError(error);
-          hooks.onStaged();
-          hooks.onDone();
-        });
-      },
-      skipOpening: () => sceneRef.current?.skipOpening(),
-      setRayLead: (leads) => sceneRef.current?.setRayLead(leads),
-      farmerNearRay: () => sceneRef.current?.farmerNearRay() ?? false,
+      useFront: () => sceneRef.current?.useFront(),
       setFarmerSheet: (image) => sceneRef.current?.setFarmerSheet(image),
       emote: (who, kind) => sceneRef.current?.emote(who, kind),
+      gymSession: (station) => sceneRef.current?.gymSession(station),
+      swingHit: (tag, left, total, item) => sceneRef.current?.swingHit(tag, left, total, item),
       sleep: async (whileDark) => {
         const scene = sceneRef.current;
         if (scene) await scene.sleep(whileDark);
@@ -406,7 +431,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
               landedHint: request.landedHint,
               fishingLevel: request.fishingLevel,
               host,
-              dpr: canvasDpr(),
+              dpr: host.clientWidth ? game.canvas.width / host.clientWidth : canvasDpr(),
             },
             {
               onLanded: () => request.onLanded?.(),
@@ -419,6 +444,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
           );
         })();
       },
+      endHunt: () => scopeRef.current?.giveUp(),
       startHuntScope: (request) => {
         const game = gameRef.current;
         const host = hostRef.current;
@@ -439,6 +465,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
             request.onClosed?.();
             return;
           }
+          setHunting(true);
           scopeRef.current = launchHuntScope(
             game,
             {
@@ -452,6 +479,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
               // farmer's live position and a screen projection straight off
               // TopdownScene every frame rather than owning either itself.
               getPlayerWorld: () => sceneRef.current?.farmerPoint() ?? { x: 0, y: 0 },
+              walk: (from, random, player) => sceneRef.current?.quarryWalk(from, random, player) ?? from,
               worldToScreen: (point) => sceneRef.current?.screenPoint(point) ?? { x: 0, y: 0 },
             },
             {
@@ -459,6 +487,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
               onLost: () => request.onLost?.(),
               onClosed: () => {
                 scopeRef.current = null;
+                setHunting(false);
                 request.onClosed?.();
               },
             },
@@ -470,6 +499,36 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
   );
 
   const onStick = useCallback((push: Point | null) => sceneRef.current?.setStick(push), []);
+  // Phaser's input manager is disabled. Intercept only an in-range tap
+  // or an aiming hold before the map turns that press into a walk.
+  useEffect(() => {
+    const host = hostRef.current;
+    if (!host) return;
+    let held: number | null = null;
+    const down = (event: PointerEvent) => {
+      if (!scopeRef.current || held !== null) return;
+      const rect = host.getBoundingClientRect();
+      if (!scopeRef.current.pressAt(event.clientX - rect.left, event.clientY - rect.top)) return;
+      held = event.pointerId;
+      host.setPointerCapture(held);
+      event.stopImmediatePropagation();
+    };
+    const up = (event: PointerEvent) => {
+      if (held !== event.pointerId) return;
+      held = null;
+      event.stopImmediatePropagation();
+      if (event.type === "pointercancel") scopeRef.current?.giveUp();
+      else scopeRef.current?.useUp();
+    };
+    host.addEventListener("pointerdown", down, true);
+    host.addEventListener("pointerup", up, true);
+    host.addEventListener("pointercancel", up, true);
+    return () => {
+      host.removeEventListener("pointerdown", down, true);
+      host.removeEventListener("pointerup", up, true);
+      host.removeEventListener("pointercancel", up, true);
+    };
+  }, []);
   const onUseHeld = useCallback((down: boolean) => {
     // While a hunt is up the Use key works the shot instead of the square
     // underneath -- the farmer is still walking the open map (the joystick
@@ -533,8 +592,8 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
   }, [sprinklerPreview]);
 
   useEffect(() => {
-    sceneRef.current?.setGuardDogs(guardDogs);
-  }, [guardDogs]);
+    sceneRef.current?.setPets(guardDogs, ownsCat);
+  }, [guardDogs, ownsCat]);
 
   useEffect(() => {
     sceneRef.current?.setEmpireBuildings(empireBuildings);
@@ -549,14 +608,32 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
   }, [rodHeld]);
 
   useEffect(() => {
+    sceneRef.current?.setSmartHighlight(smartLit);
+  }, [smartLit]);
+
+  useEffect(() => {
     sceneRef.current?.setMarketForSale(marketForSale);
   }, [marketForSale]);
+  useEffect(() => {
+    sceneRef.current?.setRayLetter(rayLetter);
+  }, [rayLetter]);
   useEffect(() => {
     sceneRef.current?.setShelvesBare(shelvesBare);
   }, [shelvesBare]);
   useEffect(() => {
     sceneRef.current?.setMillRunning(millRunning);
   }, [millRunning]);
+  useEffect(() => {
+    sceneRef.current?.setRainy(rainy);
+  }, [rainy]);
+  useEffect(() => {
+    sceneRef.current?.setRevival(revival);
+  }, [revival]);
+  // Keyed on the days themselves, so a fresh array with the same days does not replan anyone.
+  const rainyKey = rainyDays.join(",");
+  useEffect(() => {
+    sceneRef.current?.setRainyDays(rainyKey ? rainyKey.split(",").map(Number) : []);
+  }, [rainyKey]);
   useEffect(() => {
     sceneRef.current?.setHandHired(handHired);
   }, [handHired]);
@@ -593,7 +670,17 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
           game having frozen, which is what the cast lock's `hidden` already
           exists to avoid. */}
       {!visitor && <StackAcresJoystick onStick={onStick} hidden={castLocked} />}
-      {!visitor && <StackAcresUseKey onHeld={onUseHeld} label={props.useKeyLabel} hidden={castLocked} />}
+      {!visitor && <StackAcresDesktopControls onStick={onStick} onUseHeld={onUseHeld} hidden={castLocked} />}
+      {!visitor && (
+        <StackAcresUseKey
+          onHeld={onUseHeld}
+          label={props.useKeyLabel}
+          word={props.useKeyWord}
+          icon={props.useKeyIcon}
+          idle={props.useKeyIdle && !hunting}
+          hidden={castLocked}
+        />
+      )}
     </>
   );
 }

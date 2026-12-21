@@ -1,7 +1,7 @@
 import { expect, test, type BrowserContext, type Page } from "./fixtures";
 
 /**
- * The supply bus: it stands at the market square on every third game day between its arrival and departure
+ * The supply bus: it parks on the street below the market square on every third game day between its arrival and departure
  * hours, and tapping it opens its load sheet. Loading and paying are the server's, and covered in
  * lib/server/stackacres-supply-bus-service.test.ts.
  */
@@ -38,6 +38,7 @@ async function openFarm(context: BrowserContext, page: Page) {
   });
   await page.goto("/games/stackacres");
   await page.getByRole("button", { name: "Play", exact: true }).click();
+  await page.getByRole("button", { name: "Open farm save 1" }).click();
   await page.waitForFunction(() => "__stackacres" in window, null, { timeout: 60_000 });
   await page.evaluate(() => (window as unknown as Handle).__stackacres.scene.setClock(11));
 }
@@ -57,7 +58,7 @@ async function inTownOn(page: Page, day: number, hour: number) {
     },
     { day, hour },
   );
-  await page.evaluate(() => (window as unknown as Handle).__stackacres.scene.placeFarmer("city", { x: 560, y: 520 }));
+  await page.evaluate(() => (window as unknown as Handle).__stackacres.scene.placeFarmer("city", { x: 744, y: 596 }));
   await expect.poll(() => page.evaluate(() => (window as unknown as Handle).__stackacres.scene.travelling), { timeout: 10_000 }).toBe(false);
   await page.waitForTimeout(600);
 }
@@ -67,18 +68,18 @@ test("the bus is at the market square on a bus day and tapping it opens the load
   await inTownOn(page, 3, 10);
   await page.screenshot({ path: "test-results/supply-bus-here.png" });
 
-  const at = await page.evaluate(() => (window as unknown as Handle).__stackacres.scene.clientPointFor(592, 450));
+  const at = await page.evaluate(() => (window as unknown as Handle).__stackacres.scene.clientPointFor(744, 626));
   await page.mouse.click(at.x, at.y);
   const sheet = page.getByRole("dialog", { name: "The supply bus" });
   await expect(sheet).toBeVisible();
-  await expect(sheet).toContainText("Wheat");
+  await expect(sheet).toContainText(/\d+ of \d+ loaded/);
   await page.screenshot({ path: "test-results/supply-bus-sheet.png" });
 });
 
 test("no bus on the days in between", async ({ context, page }) => {
   await openFarm(context, page);
   await inTownOn(page, 4, 10);
-  const at = await page.evaluate(() => (window as unknown as Handle).__stackacres.scene.clientPointFor(592, 450));
+  const at = await page.evaluate(() => (window as unknown as Handle).__stackacres.scene.clientPointFor(744, 626));
   await page.mouse.click(at.x, at.y);
   await expect(page.getByRole("dialog", { name: "The supply bus" })).toHaveCount(0);
 });

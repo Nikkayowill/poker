@@ -6,7 +6,7 @@
  * slowly up (on its farm, one 16 px square every ~10.7 s), laid on at about 42%, and a dashed foam line
  * round the shore whose two sets of dashes take turns once a second.
  *
- * The sheet's numbers must match art/stackacres-td/rich/water_film.py, which draws it; water.test.ts
+ * The sheet's numbers must match the shipped water-film export; water.test.ts
  * reads the exported picture to hold them together.
  */
 

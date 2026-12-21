@@ -31,6 +31,8 @@
  * instant the world does and there is no second source of truth to drift.
  */
 
+import type { CommunitySupply } from "./institutions";
+import type { RevivalStages } from "./revival";
 import { CHAPTERS } from "./chapters";
 import type { FarmBoardLine, FarmBoardView } from "./farm-board";
 import { buildCost, buildPlace, costLines, costSummary, type BuildCost, type BuildLine, type BuildPlace } from "./build-cost";
@@ -242,6 +244,10 @@ export interface JournalView {
   readonly market: JournalMarket | null;
   /** Each skill, its level and how far it is to the next. */
   readonly skills: readonly SkillProgress[];
+  /** What the farm has sent the shelter and the grocery. Null until something has been delivered. */
+  readonly community: CommunitySupply | null;
+  /** The four institutions and their stages, shown once the farm has delivered anything or repaired a stage. */
+  readonly revival: RevivalStages | null;
 }
 
 /** One line of the road to the Market. */
@@ -289,7 +295,7 @@ export function journalMarket(input: JournalInput): JournalMarket | null {
     target: MARKET_PRICE,
     fill: Math.min(1, Math.max(0, input.gold / MARKET_PRICE)),
     steps: [
-      { text: "Grow crops and sell them to Gus, Iris and Hank in Town Square.", done: enough },
+      { text: "Grow crops and sell them at the grain elevator, general store and sale barn in town.", done: enough },
       { text: `Save ${goldLabel(MARKET_PRICE)}, or enough to put something down on a loan.`, done: enough },
       {
         text: visit.here
@@ -312,6 +318,10 @@ export interface JournalBus {
 
 export interface JournalInput {
   readonly gold: number;
+  /** Units delivered to the shelter and the grocery, off the last snapshot. Left out before one lands. */
+  readonly community?: CommunitySupply;
+  /** How far each Town Revival institution has been repaired, off the last snapshot. */
+  readonly revival?: RevivalStages;
   /** The Market: whether it is the player's, what is still owed on it, and the game day and hour. Left out
    *  before the first snapshot lands. */
   readonly market?: { readonly owned: boolean; readonly loanOwed: number; readonly day: number; readonly hour: number };
@@ -649,7 +659,7 @@ function candidateCues(input: JournalInput, chapters: readonly JournalChapter[])
   if (toSell.length > 0) {
     const kinds = [...new Set(toSell.map((unit) => STACKACRES_CATALOGUE[unit.stock].label.toLowerCase()))];
     const what = toSell.length === 1 ? `Your ${kinds[0]} is` : `Your ${kinds.join("s and ")}s are`;
-    cues.push(cue("ship", `${what} ready to sell. Take ${toSell.length === 1 ? "it" : "them"} to Hank at the sale barn.`, "Town Square"));
+    cues.push(cue("ship", `${what} ready to sell. Take ${toSell.length === 1 ? "it" : "them"} to the sale barn in town.`, "Town Square"));
   }
 
   const ready = input.units.filter((unit) => unit.state === "ready" && !isMarketLivestock(unit.stock)).length;
@@ -761,6 +771,11 @@ export function journalView(input: JournalInput): JournalView {
     bus: input.bus ?? null,
     market: journalMarket(input),
     skills: SKILL_IDS.map((id) => skillProgress(id, input.skills?.[id] ?? 0)),
+    community: input.community && input.community.shelter + input.community.grocery > 0 ? input.community : null,
+    revival:
+      input.revival && ((input.community && input.community.shelter + input.community.grocery > 0) || Object.values(input.revival).some((stage) => stage > 0))
+        ? input.revival
+        : null,
   };
 }
 

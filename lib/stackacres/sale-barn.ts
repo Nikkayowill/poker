@@ -23,7 +23,7 @@ import {
 } from "./catalogue";
 
 /** What a tap or a stray request to collect from a hog or steer is told. */
-export const MARKET_ANIMAL_NOT_COLLECTED = "Hogs and steers aren't collected. Sell them to Hank at the sale barn.";
+export const MARKET_ANIMAL_NOT_COLLECTED = "Hogs and steers aren't collected. Sell them at the sale barn in town.";
 
 /** One animal on its way to market, and what it fetched. */
 export interface ShippedAnimal {

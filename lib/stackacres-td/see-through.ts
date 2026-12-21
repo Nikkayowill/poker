@@ -17,7 +17,7 @@ export const HIDES_FROM_HEIGHT = 24;
 /** World px above its base where a faded thing still takes a tap. */
 export const TAP_FOOT = 16;
 
-/** Points on the farmer's body, from his feet (his standing frames are 18 x 32 px above them). */
+/** Points on the farmer's body, from his feet (the LimeZu body is 16 x 32 px above them). */
 export const BODY_POINTS: readonly Point[] = [
   { x: 0, y: -28 },
   { x: 0, y: -22 },

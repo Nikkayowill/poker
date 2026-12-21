@@ -1,0 +1,341 @@
+/* ---- the kit ----------------------------------------------------------
+   One family of wooden plates for the Smart Action key, the small kit key, the drawer, the bag and the
+   seed wheel, cut from LimeZu's Modern User Interface (art/stackacres-td/brand/mui.py). The plates are
+   written at 2x, so every border-image below is 1:1 and nothing is scaled.
+
+   The two keys sit by the thumb; the drawer, the bag and the seed wheel open above them, right edge to
+   right edge, so a thumb that opened one is already next to its rows. Loaded after 64 so these win the
+   old belt, bag and gel-token rules without the cascade needing to be argued. */
+
+.sa-shell {
+  --kit-slot: 52px;
+  --kit-key: calc(var(--hud-thumb) * .85);
+  --kit-kit-key: 56px;
+  /* The line the open menus stand on: over the keys. */
+  --kit-rise: calc(var(--hud-bottom) + var(--kit-key) + 14px);
+  --kit-ink: #3a3552;
+}
+
+/* One row on the line over the keys: the drawer at the thumb's end, the bag or the seed wheel beside it. */
+.sa-shell .sa-kit-stack {
+  position: absolute;
+  right: var(--hud-right);
+  bottom: var(--kit-rise);
+  z-index: 4;
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: flex-end;
+  gap: 8px;
+  max-width: calc(100% - var(--hud-left) - var(--hud-right));
+  pointer-events: none;
+}
+.sa-shell .sa-kit-stack > * { pointer-events: auto; }
+
+.sa-shell .sa-toolbelt,
+.sa-shell .sa-bag,
+.sa-shell .sa-seed-wheel {
+  position: relative;
+  inset: auto;
+  z-index: auto;
+  box-sizing: border-box;
+  border: 10px solid transparent;
+  border-image: url("/stackacres-td/ui/mui/plate-panel.png") 10 fill / 10px stretch;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--kit-ink);
+  image-rendering: pixelated;
+  animation: none;
+}
+
+/* The drawer: the slots with something to do here, and the bag. */
+.sa-shell .sa-toolbelt {
+  display: flex;
+  flex: none;
+  gap: 6px;
+  width: max-content;
+  padding: 2px;
+}
+
+/* The bag and the seed wheel take what height is left above the keys, and scroll past it. */
+.sa-shell .sa-bag,
+.sa-shell .sa-seed-wheel {
+  min-width: 0;
+  max-height: calc(100dvh - var(--kit-rise) - var(--hud-below-top) - 12px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* ---- a slot: the raised plate, sunk when it is the one in hand ---- */
+.sa-shell .sa-belt-slot,
+.sa-shell .sa-bag-row,
+.sa-shell .sa-gel-token,
+.sa-shell .sa-kit-key,
+.sa-shell .sa-use-key {
+  box-sizing: border-box;
+  border: 10px solid transparent;
+  border-width: 10px 10px 12px;
+  border-image: url("/stackacres-td/ui/mui/plate-slot.png") 10 10 12 fill / 10px 10px 12px stretch;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--kit-ink);
+  font-family: var(--sa-font-pixel);
+  image-rendering: pixelated;
+  cursor: pointer;
+  transition: transform 90ms ease, filter 120ms ease;
+}
+.sa-shell .sa-belt-slot:not(:disabled):active,
+.sa-shell .sa-bag-row:not(:disabled):active,
+.sa-shell .sa-gel-token:not(:disabled):active,
+.sa-shell .sa-kit-key:active,
+.sa-shell .sa-use-key.is-held,
+.sa-shell .sa-belt-slot.is-held,
+.sa-shell .sa-bag-row.is-held,
+.sa-shell .sa-gel-token.is-held,
+.sa-shell .sa-kit-key.is-open {
+  border-width: 10px;
+  border-image-source: url("/stackacres-td/ui/mui/plate-slot-down.png");
+  border-image-slice: 10 fill;
+  border-image-width: 10px;
+  transform: translateY(2px);
+}
+/* A held row in the bag is the pack's darker plate, so it reads at a glance among cream ones. */
+.sa-shell .sa-bag-row.is-held {
+  border-image-source: url("/stackacres-td/ui/mui/plate-dim.png");
+  transform: none;
+}
+.sa-shell .sa-belt-slot:hover:not(:disabled),
+.sa-shell .sa-bag-row:hover:not(:disabled),
+.sa-shell .sa-gel-token:hover:not(:disabled) { filter: brightness(1.06); }
+
+.sa-shell .sa-belt-slot {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: calc(var(--kit-slot) + 6px);
+  height: 74px;
+  padding: 0;
+}
+.sa-shell .sa-belt-word {
+  max-width: 100%;
+  color: var(--kit-ink);
+  font-family: var(--sa-font-pixel);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.sa-shell .sa-belt-slot.is-spent { opacity: .6; }
+/* The hoe switched to lifting beds wears the pack's darker plate, so the mode reads at a glance. */
+.sa-shell .sa-belt-slot.is-lifting { border-image-source: url("/stackacres-td/ui/mui/plate-dim.png"); }
+
+/* The pack draws a selection as four loose corners. They sit on the slot in hand. */
+.sa-shell .sa-belt-slot.is-held::after,
+.sa-shell .sa-gel-token.is-held::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  background: url("/stackacres-td/ui/mui/bracket-slot.png") center / 48px 48px no-repeat;
+  pointer-events: none;
+}
+
+/* The pouch is the pack's seed bag with the crop it sows on its belly. */
+.sa-shell .sa-belt-crop {
+  position: absolute;
+  left: 50%;
+  top: 48%;
+  translate: -50% -50%;
+  pointer-events: none;
+}
+
+/* What is left, in the corner: white pixel text with an ink edge, no second plate. */
+.sa-shell .sa-belt-count {
+  position: absolute;
+  right: 3px;
+  top: 1px;
+  padding: 0;
+  background: none;
+  color: #fff;
+  font-family: var(--sa-font-pixel);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  text-shadow: 1px 0 var(--kit-ink), -1px 0 var(--kit-ink), 0 1px var(--kit-ink), 0 -1px var(--kit-ink);
+}
+
+/* Water in the can: the pack's blue bar where the other slots keep their word. */
+.sa-shell .sa-kit-bar {
+  position: relative;
+  align-self: stretch;
+  flex: none;
+  height: 16px;
+  margin: 0 -4px;
+  border: 0 solid transparent;
+  border-image: url("/stackacres-td/ui/mui/bar-trough.png") 0 6 fill / 0 6px stretch;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+.sa-shell .sa-kit-bar::after {
+  content: "";
+  position: absolute;
+  left: 5px;
+  top: 4px;
+  height: 8px;
+  width: calc((100% - 10px) * var(--fill, 0));
+  background: url("/stackacres-td/ui/mui/bar-water-fill.png") left center / auto 8px repeat-x;
+  image-rendering: pixelated;
+}
+
+/* The picture itself: cut size, never scaled. */
+.sa-mui {
+  display: block;
+  flex: none;
+  background: var(--mui) center / 100% 100% no-repeat;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+
+/* ---- the Smart Action key and the small key beside it ---- */
+.sa-shell .sa-use-key {
+  right: var(--hud-right);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: var(--kit-key);
+  height: calc(var(--kit-key) + 2px);
+  padding: 0;
+  opacity: 1;
+}
+.sa-shell .sa-use-key.is-held { opacity: 1; }
+/* Nothing in front of him to do: the key is not there at all, not an empty plate. */
+.sa-shell .sa-use-key.is-away { opacity: 0; pointer-events: none; }
+.sa-shell .sa-use-word {
+  max-width: 100%;
+  color: var(--kit-ink);
+  font-family: var(--sa-font-pixel);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.sa-shell .sa-kit-key {
+  position: absolute;
+  bottom: var(--hud-bottom);
+  right: calc(var(--hud-right) + var(--kit-key) + 8px);
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: var(--kit-kit-key);
+  height: calc(var(--kit-kit-key) + 2px);
+  padding: 0;
+  opacity: 1;
+  touch-action: manipulation;
+}
+.sa-shell .sa-kit-key.is-away { opacity: 0; pointer-events: none; }
+/* "There is another seed to swap to": the pack's own orange, ringed in its ink. */
+.sa-shell .sa-kit-key-pip {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 8px;
+  height: 8px;
+  border: 2px solid var(--kit-ink);
+  background: #e08a3a;
+}
+
+/* ---- the bag's rows: the same plate, with words ---- */
+.sa-shell .sa-bag {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: min(280px, 60vw);
+  padding: 2px 30px 2px 2px;
+}
+.sa-shell .sa-bag-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 52px;
+  padding: 0 4px;
+  text-align: left;
+}
+.sa-shell .sa-bag-row.sa-bag-action { margin: 0; }
+.sa-shell .sa-bag-row:disabled { cursor: default; opacity: .6; }
+.sa-shell .sa-bag-row .sa-mui { margin: 0 2px; }
+.sa-shell .sa-bag-text strong { color: var(--kit-ink); font-family: var(--sa-font-pixel); font-size: 14px; }
+.sa-shell .sa-bag-row.sa-bag-action strong { color: var(--kit-ink); }
+.sa-shell .sa-bag-text span { color: var(--kit-ink); font-size: 11px; opacity: .8; }
+
+/* ---- the seed wheel: the same plate, one token to a slot ---- */
+.sa-shell .sa-seed-wheel {
+  display: flex;
+  align-items: center;
+  max-width: calc(100% - var(--hud-left) - var(--hud-right));
+  padding-right: 30px;
+}
+.sa-shell .sa-gel-scroll {
+  --sa-gel-token-w: 68px;
+  --sa-gel-gap: 6px;
+  padding: 2px;
+}
+.sa-shell .sa-seed-wheel .sa-gel-token {
+  position: relative;
+  min-height: var(--kit-slot);
+  padding: 0 2px;
+  gap: 0;
+  overflow: visible;
+  cursor: pointer;
+  touch-action: pan-x;
+}
+.sa-shell .sa-seed-wheel .sa-gel-token.is-spent { opacity: .6; }
+.sa-shell .sa-seed-wheel .sa-gel-token.is-held { background: none; box-shadow: none; }
+.sa-shell .sa-gel-name {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--kit-ink);
+  font-size: 10px;
+  line-height: 1.1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sa-shell .sa-gel-qty { color: var(--kit-ink); font-size: 11px; font-weight: 700; }
+.sa-shell .sa-gel-empty { padding: 4px 6px; color: var(--kit-ink); font-size: 12px; }
+
+/* The small close mark on the bag and the seed wheel. */
+.sa-shell .sa-bag-close,
+.sa-shell .sa-gel-close {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 0;
+  background: url("/stackacres-td/ui/mui/glyph-close.png") center / auto no-repeat;
+  box-shadow: none;
+  color: transparent;
+  font-size: 0;
+  cursor: pointer;
+  image-rendering: pixelated;
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sa-shell .sa-belt-slot,
+  .sa-shell .sa-bag-row,
+  .sa-shell .sa-gel-token,
+  .sa-shell .sa-kit-key,
+  .sa-shell .sa-use-key { transition: none; }
+}

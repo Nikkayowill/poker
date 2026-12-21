@@ -36,3 +36,34 @@ export const STOCK_ICON: Readonly<Record<StackAcresStock, PainterName>> = {
   hog: "hog",
   steer: "ox",
 };
+
+/** LimeZu Farm assets used by the shared chrome icon component. Missing crops
+ * deliberately stay on their existing painter rather than becoming guesses. */
+export const LIMEZU_PRODUCE_ASSET: Readonly<Partial<Record<PainterName, string>>> = {
+  "ico-carrot": "crop-carrot",
+  "ico-corn": "crop-corn",
+  "ico-onion": "crop-onion",
+  "ico-lettuce": "crop-lettuce",
+  "ico-radish": "crop-radish",
+  "ico-tomato": "crop-tomato",
+  "ico-pepper": "crop-pepper",
+  "ico-wheat": "crop-wheat",
+  "ico-cheese": "food-cheese",
+  "ico-egg": "food-egg",
+  "ico-flour": "food-grain",
+  "ico-meat": "food-meat",
+  "ico-cloth": "product-wool",
+  "ico-fleece": "product-wool",
+  "ico-milk": "tool-milk",
+};
+
+export const LIMEZU_SEED_ASSET: Readonly<Partial<Record<PainterName, string>>> = {
+  "ico-carrot": "seed-carrot",
+  "ico-corn": "seed-corn",
+  "ico-onion": "seed-onion",
+  "ico-lettuce": "seed-lettuce",
+  "ico-radish": "seed-radish",
+  "ico-tomato": "seed-tomato",
+  "ico-pepper": "seed-pepper",
+  "ico-wheat": "seed-wheat",
+};

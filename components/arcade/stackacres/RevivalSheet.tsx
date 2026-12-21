@@ -1,0 +1,130 @@
+"use client";
+
+import { useCallback, useState, type SyntheticEvent } from "react";
+import { Hammer } from "lucide-react";
+import { useModalDismiss } from "@/components/use-modal-dismiss";
+import { INSTITUTION_LABELS, type CommunitySupply, type InstitutionId } from "@/lib/stackacres/institutions";
+import { machineItemLabel, type MachineItemId } from "@/lib/stackacres/machine-items";
+import {
+  REVIVAL_MAX_STAGE,
+  REVIVAL_STAGE_TEXT,
+  gateProgress,
+  nextStage,
+  repairBlock,
+  repairBlockMessage,
+  type RevivalStages,
+  type StageGate,
+} from "@/lib/stackacres/revival";
+import type { ContractActionResult } from "./TownContractsModal";
+
+/**
+ * A Town Revival institution's repair sheet, opened by tapping its building in the City (the chapel for the
+ * shelter, the grocery, the gym, the fire or police station). Says how far it has come, what the next stage
+ * needs, and repairs it. The rules are lib/stackacres/revival.ts, the same ones the server checks.
+ */
+
+function contain<E extends SyntheticEvent>(handler?: (event: E) => void) {
+  return (event: E) => {
+    event.stopPropagation();
+    handler?.(event);
+  };
+}
+
+function gateLine(gate: StageGate, have: number): string {
+  if (gate.kind === "deliveries") {
+    return `${Math.min(have, gate.units).toLocaleString()} / ${gate.units.toLocaleString()} deliveries to the ${INSTITUTION_LABELS[gate.to]}`;
+  }
+  return `${INSTITUTION_LABELS[gate.of]} at stage ${gate.atLeast} (now ${have})`;
+}
+
+export interface RevivalSheetProps {
+  institution: InstitutionId;
+  stages: RevivalStages;
+  community: CommunitySupply;
+  held: (item: MachineItemId) => number;
+  gold: number | null;
+  busy: boolean;
+  onRepair: () => Promise<ContractActionResult>;
+  onClose: () => void;
+}
+
+export function RevivalSheet({ institution, stages, community, held, gold, busy, onRepair, onClose }: RevivalSheetProps) {
+  const [note, setNote] = useState<{ tone: "paid" | "refused"; text: string } | null>(null);
+  const [working, setWorking] = useState(false);
+  const closeAll = useCallback(() => onClose(), [onClose]);
+  const { closeButtonRef, onBackdropMouseDown } = useModalDismiss(closeAll, !working);
+
+  const label = INSTITUTION_LABELS[institution];
+  const done = stages[institution];
+  const next = nextStage(stages, institution);
+  const block = repairBlock({ institution, stages, community, held, gold });
+  const text = next ? REVIVAL_STAGE_TEXT[institution][next.number - 1] : null;
+
+  const repair = useCallback(async () => {
+    if (working || busy) return;
+    setWorking(true);
+    setNote(null);
+    const result = await onRepair();
+    setWorking(false);
+    setNote(result.ok ? { tone: "paid", text: `Stage ${done + 1} of the ${label} is done.` } : { tone: "refused", text: result.message });
+  }, [working, busy, onRepair, done, label]);
+
+  return (
+    <div
+      className="sa-sheet-scrim"
+      role="presentation"
+      onMouseDown={contain(onBackdropMouseDown)}
+      onPointerDown={contain()}
+      onPointerUp={contain()}
+      onClick={contain()}
+    >
+      <section className="sa-sheet sa-contracts" role="dialog" aria-modal="true" aria-labelledby="sa-revival-title" onClick={contain()}>
+        <header className="sa-sheet-head">
+          <div>
+            <p className="sa-clear-kicker">
+              <Hammer size={13} aria-hidden="true" /> Town Revival
+            </p>
+            <h2 id="sa-revival-title">{label}</h2>
+          </div>
+          <button ref={closeButtonRef} type="button" className="sa-sheet-close" onClick={contain(closeAll)}>
+            Done
+          </button>
+        </header>
+
+        <p className="sa-sheet-note">
+          Restored: stage {done} of {REVIVAL_MAX_STAGE}.
+        </p>
+
+        {note && (
+          <p className={`sa-contracts-note is-${note.tone}`} role={note.tone === "refused" ? "alert" : "status"}>
+            {note.text}
+          </p>
+        )}
+
+        {next ? (
+          <>
+            <p className="sa-sheet-note">
+              <strong>{text?.title || `Stage ${next.number} of ${REVIVAL_MAX_STAGE}`}</strong>
+              {text?.blurb ? ` · ${text.blurb}` : null}
+            </p>
+            <ul className="sa-sheet-note">
+              <li>{gateLine(next.stage.gate, gateProgress(next.stage.gate, stages, community).have)}</li>
+              <li>{next.stage.cost.gold.toLocaleString()} Gold</li>
+              {next.stage.cost.materials.map((material) => (
+                <li key={material.item}>
+                  {machineItemLabel(material.item, material.quantity)} (you have {held(material.item).toLocaleString()})
+                </li>
+              ))}
+            </ul>
+            {block && <p className="sa-sheet-note">{repairBlockMessage(block, institution)}</p>}
+            <button type="button" className="sa-cta sa-contracts-ask" disabled={working || busy || block !== null} onClick={contain(() => void repair())}>
+              Repair it
+            </button>
+          </>
+        ) : (
+          <p className="sa-sheet-note">The {label} is fully restored.</p>
+        )}
+      </section>
+    </div>
+  );
+}

@@ -58,6 +58,7 @@ import {
   stalkAlarm,
   stepHuntProximity,
   type HuntProximityState,
+  type QuarryWalk,
 } from "@/lib/stackacres/hunt-proximity";
 import type { HuntingWeapon, QuarrySpecies } from "@/lib/stackacres/hunting";
 import type { WorldPoint } from "@/lib/stackacres/world";
@@ -124,6 +125,7 @@ export interface HuntScopeSceneOptions {
    *  frame -- TopdownScene.farmerPoint() -- so the joystick keeps driving
    *  him toward the quarry while the stalk runs. */
   readonly getPlayerWorld: () => WorldPoint;
+  readonly walk?: QuarryWalk;
   /** A world point projected to CSS pixels relative to the canvas host --
    *  TopdownScene.screenPoint(), the same conversion every other DOM/HUD
    *  overlay on this screen already uses. */
@@ -185,6 +187,7 @@ export class HuntScopeScene extends Phaser.Scene {
       player,
       options.random ?? Math.random,
       options.level,
+      options.walk,
     );
     this.lastQuarryX = this.state.quarry.x;
   }
@@ -262,8 +265,6 @@ export class HuntScopeScene extends Phaser.Scene {
 
     this.root.add([this.gaugeTrack, this.gaugeFill, this.awareness, this.hint, this.prompt, this.banner]);
 
-    this.input.on("pointerdown", (pointer: Phaser.Input.Pointer) => this.onPointerDown(pointer));
-    this.input.on("pointerup", () => this.useUp());
   }
 
   override update(_time: number, delta: number): void {
@@ -279,7 +280,7 @@ export class HuntScopeScene extends Phaser.Scene {
 
     const player = this.options.getPlayerWorld();
     const wasInRange = this.state.phase === "inRange";
-    this.state = stepHuntProximity(this.state, delta, player, this.options.random ?? Math.random);
+    this.state = stepHuntProximity(this.state, delta, player, this.options.random ?? Math.random, this.options.walk);
     if (this.state.phase === "fled") {
       this.resolveLost();
       return;
@@ -304,17 +305,18 @@ export class HuntScopeScene extends Phaser.Scene {
     if (this.aimMs >= AIM_CLOSE_MS + AIM_LATE_GRACE_MS) this.release(true);
   }
 
-  private onPointerDown(pointer: Phaser.Input.Pointer): void {
-    if (this.resolved) return;
+  /** The world host receives native pointer events in CSS pixels. */
+  pressAt(x: number, y: number): boolean {
+    if (this.resolved) return false;
     if (this.state.phase === "aiming") {
       this.useDown();
-      return;
+      return true;
     }
-    if (this.state.phase !== "inRange") return;
-    const px = this.options.dpr;
+    if (this.state.phase !== "inRange") return false;
     const at = this.options.worldToScreen(this.state.quarry);
-    if (Math.hypot(pointer.x / px - at.x, pointer.y / px - at.y) > TAP_RADIUS) return;
+    if (Math.hypot(x - at.x, y - at.y) > TAP_RADIUS) return false;
     this.openRing();
+    return true;
   }
 
   private openRing(): void {
@@ -374,7 +376,10 @@ export class HuntScopeScene extends Phaser.Scene {
   private draw(): void {
     const px = this.options.dpr;
     const anchor = this.options.worldToScreen(this.state.quarry);
-    this.animal.setPosition(anchor.x * px, anchor.y * px);
+    const walking = this.state.quarryMode === "moving" && this.state.phase !== "aiming";
+    const frame = walking ? 1 + Math.floor(this.state.elapsedMs / 105) % 4 : 0;
+    this.animal.setTexture(ensureQuarryTexture(this, this.options.species, frame));
+    this.animal.setPosition(anchor.x * px, (anchor.y - (frame % 2) * 2) * px);
     if (Math.abs(this.state.quarry.x - this.lastQuarryX) > 0.05) {
       this.animal.setFlipX(this.state.quarry.x < this.lastQuarryX);
     }
@@ -500,19 +505,8 @@ export class HuntScopeScene extends Phaser.Scene {
       return;
     }
     if (!clean) this.cameras.main.shake(180, 0.003);
-    // A clean harvest is a cut-away: the animal is simply gone. A spooked one bolts off.
-    if (clean) {
-      this.tweens.add({ targets: this.animal, alpha: 0, duration: 120 });
-    } else {
-      const away = this.animal.flipX ? -1 : 1;
-      this.tweens.add({
-        targets: this.animal,
-        x: this.animal.x + away * 120 * this.options.dpr,
-        alpha: 0,
-        duration: 420,
-        ease: "Sine.easeIn",
-      });
-    }
+    // Fade at the last safe position, even beside water or a forest wall.
+    this.tweens.add({ targets: this.animal, alpha: 0, duration: clean ? 120 : 300 });
     this.banner.setAlpha(0).setScale(0.4);
     this.tweens.chain({
       targets: this.banner,

@@ -10,57 +10,67 @@
  * and each visit, so two people at the stalls are not on the same square.
  */
 
+import type { InstitutionId } from "@/lib/stackacres/institutions";
 import type { Temperament } from "./npc-mind";
 import type { Chore, Dir, Routine, Spot, Station } from "./npc-routine";
 
-const spot = (x: number, y: number, facing: Dir, chore: Chore = "idle", ms = 9_000): Spot => ({ x, y, facing, chore, ms });
+const spot = (x: number, y: number, facing: Dir, chore: Chore = "idle", ms = 9_000, seat?: Spot["seat"]): Spot => ({ x, y, facing, chore, ms, ...(seat ? { seat } : {}) });
+/** The plaza's two benches: the open square beside or in front of each, and how far up onto the seat that is. */
+const WEST_SEAT = { x: 24, y: 17 };
+const EAST_SEAT = { x: -8, y: -16 };
 
 /** A kind of place and the spots people keep there. The key is also the tail of the station's name, which
  *  the talk code reads to say something about where they are (town-talk.ts PLACES). */
 const PLACES: Record<string, Spot[]> = {
   stalls: [
-    spot(272, 508, "down"), spot(300, 510, "up"), spot(340, 510, "down"), spot(380, 510, "up"), spot(420, 510, "down"), spot(450, 506, "up"), spot(512, 468, "up"), spot(570, 482, "up"), spot(596, 486, "left"),
-    spot(360, 498, "up"), spot(392, 498, "down"), spot(408, 490, "up"), spot(432, 498, "down"), spot(440, 482, "up"),
+    spot(421, 606, "down"), spot(515, 600, "up"), spot(555, 600, "down"), spot(659, 600, "up"), spot(660, 538, "down"), spot(690, 534, "up"), spot(410, 474, "up"), spot(410, 550, "up"), spot(436, 554, "left"),
+    spot(639, 588, "up"), spot(671, 588, "down"), spot(648, 518, "up"), spot(672, 526, "down"), spot(680, 520, "up"),
   ],
-  cross: [spot(330, 454, "down"), spot(358, 454, "left"), spot(344, 462, "down", "idle", 10_000), spot(322, 456, "right", "idle", 10_000), spot(372, 456, "left", "idle", 12_000)],
-  board: [spot(120, 392, "up"), spot(132, 392, "up", "idle", 8_000), spot(112, 394, "up")],
-  well: [spot(253, 436, "up"), spot(268, 436, "right")],
-  bench: [spot(178, 386, "right", "idle", 12_000), spot(310, 440, "right", "idle", 10_000), spot(410, 442, "left", "idle", 10_000), spot(264, 386, "left", "idle", 10_000)],
-  bakery: [spot(610, 402, "up"), spot(640, 408, "down"), spot(652, 404, "up", "idle", 12_000), spot(660, 408, "up")],
-  table: [spot(610, 400, "up", "idle", 10_000)],
-  inn: [spot(216, 362, "down"), spot(238, 366, "left"), spot(200, 384, "right", "idle", 12_000), spot(232, 376, "right", "idle", 12_000)],
-  grocery: [spot(500, 394, "down"), spot(524, 394, "left"), spot(520, 396, "up"), spot(472, 392, "down")],
-  hall: [spot(150, 540, "up"), spot(170, 540, "up"), spot(200, 540, "down")],
-  road: [spot(640, 206, "down"), spot(600, 204, "left"), spot(260, 204, "right"), spot(316, 204, "left"), spot(451, 206, "down"), spot(420, 204, "right")],
-  quay: [spot(700, 542, "right", "idle", 9_000), spot(692, 614, "right", "harvest", 4_000), spot(704, 502, "right", "idle", 12_000)],
-  bridge: [spot(900, 452, "right", "idle", 12_000), spot(920, 456, "left", "idle", 10_000)],
-  beds: [spot(400, 696, "up", "water", 5_200), spot(440, 696, "up", "harvest", 4_200), spot(480, 696, "up", "water", 5_200), spot(520, 696, "up", "harvest", 4_200), spot(360, 744, "up", "water", 5_200), spot(400, 744, "up", "harvest", 4_200)],
-  allotments: [spot(500, 700, "up"), spot(440, 704, "up")],
-  tailor: [spot(336, 368, "up"), spot(312, 384, "right"), spot(340, 370, "down", "idle", 10_000)],
-  green: [spot(138, 622, "right", "idle", 12_000), spot(162, 628, "left", "idle", 12_000), spot(82, 668, "up", "idle", 12_000)],
+  cross: [spot(514, 524, "down"), spot(542, 524, "left"), spot(528, 532, "down", "idle", 10_000), spot(506, 526, "right", "idle", 10_000), spot(651, 546, "left", "idle", 12_000)],
+  board: [spot(362, 474, "up"), spot(374, 474, "up", "idle", 8_000), spot(354, 476, "up")],
+  well: [spot(461, 505, "up"), spot(476, 505, "right")],
+  bench: [spot(392, 600, "right", "sit", 12_000, WEST_SEAT), spot(494, 510, "right", "idle", 10_000), spot(660, 634, "left", "sit", 10_000, EAST_SEAT), spot(472, 455, "left", "idle", 10_000)],
+  bakery: [spot(661, 439, "up"), spot(691, 445, "down"), spot(703, 441, "up", "idle", 12_000), spot(711, 445, "up")],
+  table: [spot(661, 437, "up", "idle", 10_000)],
+  inn: [spot(237, 569, "down"), spot(259, 573, "left"), spot(408, 600, "right", "idle", 12_000), spot(253, 583, "right", "idle", 12_000)],
+  grocery: [spot(558, 431, "down"), spot(582, 431, "left"), spot(578, 433, "up"), spot(530, 429, "down")],
+  hall: [spot(419, 879, "up"), spot(439, 879, "up"), spot(469, 879, "down")],
+  road: [spot(266, 344, "down"), spot(246, 344, "left"), spot(250, 324, "right"), spot(306, 324, "left"), spot(193, 349, "down"), spot(170, 347, "right")],
+  quay: [spot(718, 868, "right", "idle", 9_000), spot(790, 866, "right", "harvest", 4_000), spot(678, 869, "right", "idle", 12_000)],
+  bridge: [spot(1052, 396, "right", "idle", 12_000), spot(1026, 394, "left", "idle", 10_000)],
+  beds: [spot(172, 912, "up", "water", 5_200), spot(214, 912, "up", "harvest", 4_200), spot(216, 920, "up", "water", 5_200), spot(266, 912, "up", "harvest", 4_200), spot(164, 946, "up", "water", 5_200), spot(200, 936, "up", "harvest", 4_200)],
+  allotments: [spot(246, 916, "up"), spot(214, 920, "up")],
+  tailor: [spot(449, 411, "up"), spot(425, 427, "right"), spot(453, 413, "down", "idle", 10_000)],
+  green: [spot(248, 798, "right", "idle", 12_000), spot(272, 804, "left", "idle", 12_000), spot(192, 844, "up", "idle", 12_000)],
   // The churchyard in front of the door, where a congregation stands.
-  church: [spot(172, 800, "up", "idle", 10_000), spot(156, 816, "up", "idle", 10_000), spot(172, 816, "up", "idle", 10_000), spot(148, 824, "up", "idle", 10_000), spot(164, 824, "up", "idle", 10_000), spot(180, 808, "up", "idle", 10_000), spot(156, 832, "up", "idle", 10_000)],
-  yard: [spot(272, 810, "left"), spot(240, 782, "up"), spot(284, 780, "left", "idle", 12_000), spot(248, 800, "right", "idle", 12_000)],
-  mill: [spot(700, 818, "up"), spot(714, 816, "right"), spot(712, 816, "down", "idle", 12_000)],
+  church: [spot(92, 730, "up", "idle", 10_000), spot(76, 746, "up", "idle", 10_000), spot(92, 746, "up", "idle", 10_000), spot(68, 754, "up", "idle", 10_000), spot(84, 754, "up", "idle", 10_000), spot(100, 738, "up", "idle", 10_000), spot(76, 762, "up", "idle", 10_000)],
+  yard: [spot(202, 759, "left"), spot(170, 731, "up"), spot(214, 729, "left", "idle", 12_000), spot(178, 749, "right", "idle", 12_000)],
+  mill: [spot(1030, 866, "up"), spot(1044, 864, "right"), spot(1042, 864, "down", "idle", 12_000)],
+  // The Town Revival places (lib/stackacres/revival.ts): only ever in a `revived` day, so nobody goes until the
+  // place has been restored far enough.
+  gym: [spot(1160, 362, "up", "idle", 10_000), spot(1240, 360, "left", "idle", 10_000)],
+  firehall: [spot(1404, 362, "up", "idle", 10_000), spot(1500, 360, "up", "idle", 12_000), spot(1428, 360, "right", "idle", 10_000)],
+  precinct: [spot(1290, 362, "up", "idle", 10_000)],
+  shelter: [spot(72, 748, "up", "idle", 10_000), spot(132, 748, "left", "idle", 10_000), spot(40, 728, "right", "idle", 12_000)],
 };
 
 /** The doors people go in at for the night, taken from the Town Square's existing homes. */
 const HOMES: Spot[] = [
-  spot(216, 184, "up", "idle", 60_000),
-  spot(280, 184, "up", "idle", 60_000),
-  spot(392, 184, "up", "idle", 60_000),
-  spot(472, 184, "up", "idle", 60_000),
-  spot(536, 184, "up", "idle", 60_000),
-  spot(648, 184, "up", "idle", 60_000),
-  spot(408, 664, "up", "idle", 60_000),
-  spot(440, 664, "up", "idle", 60_000),
-  spot(552, 664, "up", "idle", 60_000),
-  spot(336, 370, "up", "idle", 60_000),
-  spot(632, 392, "up", "idle", 60_000),
-  spot(76, 214, "up", "idle", 60_000),
-  spot(172, 802, "up", "idle", 60_000),
-  spot(714, 818, "up", "idle", 60_000),
-  spot(212, 356, "up", "idle", 60_000),
+  spot(168, 312, "up", "idle", 60_000),
+  spot(270, 304, "up", "idle", 60_000),
+  spot(837, 363, "up", "idle", 60_000),
+  spot(1000, 357, "up", "idle", 60_000),
+  spot(69, 992, "up", "idle", 60_000),
+  spot(92, 566, "up", "idle", 60_000),
+  spot(682, 860, "up", "idle", 60_000),
+  spot(754, 866, "up", "idle", 60_000),
+  spot(938, 856, "up", "idle", 60_000),
+  spot(449, 413, "up", "idle", 60_000),
+  spot(683, 429, "up", "idle", 60_000),
+  spot(65, 301, "up", "idle", 60_000),
+  spot(92, 732, "up", "idle", 60_000),
+  spot(1044, 866, "up", "idle", 60_000),
+  spot(233, 563, "up", "idle", 60_000),
 ];
 
 /** One step of a day: the hour, the place, and other places the day might put them at it instead. */
@@ -71,12 +81,21 @@ interface Person {
   /** The last step is always "home": a day starts from where the one before it ended. */
   day: Plan[];
   temperament: Temperament;
+  /** Their day once a Town Revival institution is restored far enough; the last that applies wins. Each ends at
+   *  home like `day`. Where they go comes from Kayo's personality board (2026-12-19). */
+  revived?: readonly { institution: InstitutionId; atLeast: number; day: Plan[] }[];
 }
 
 const PEOPLE: Record<string, Person> = {
   ada: {
     speed: 40,
     day: [[6.5, "hall"], [9, "board", ["well", "cross"]], [11.5, "bench", ["well"]], [13, "stalls", ["bakery"]], [15.5, "hall", ["green"]], [18, "inn", ["bench"]], [21, "home"]],
+    revived: [
+      // The shelter is where she stays; once it is open she spends her mornings and afternoons there.
+      { institution: "shelter", atLeast: 1, day: [[6.5, "shelter"], [9, "board", ["well", "cross"]], [11.5, "bench", ["well"]], [13, "stalls", ["bakery"]], [15.5, "shelter", ["green"]], [18, "inn", ["bench"]], [21, "home"]] },
+      // And the gym, once Kito has it going.
+      { institution: "gym", atLeast: 2, day: [[6.5, "shelter"], [9, "board", ["well", "cross"]], [11.5, "gym"], [13, "stalls", ["bakery"]], [15.5, "shelter", ["green"]], [18, "inn", ["bench"]], [21, "home"]] },
+    ],
     temperament: { react: [240, 440], attention: [4000, 7000], fidget: [3000, 6500], chatty: 0.7, tempo: 1 },
   },
   bruno: {
@@ -107,6 +126,7 @@ const PEOPLE: Record<string, Person> = {
   kiko: {
     speed: 46,
     day: [[6.5, "green"], [9, "stalls", ["cross"]], [11.5, "bridge"], [14, "bakery", ["green"]], [16.5, "cross", ["bench"]], [19.5, "home"]],
+    revived: [{ institution: "gym", atLeast: 1, day: [[6.5, "gym"], [9, "stalls", ["cross"]], [11.5, "gym"], [14, "bakery", ["green"]], [16.5, "gym"], [19.5, "home"]] }],
     temperament: { react: [180, 320], attention: [2500, 4500], fidget: [1800, 4200], chatty: 0.7, tempo: 1.12 },
   },
   luis: {
@@ -132,21 +152,25 @@ const PEOPLE: Record<string, Person> = {
   rhea: {
     speed: 46,
     day: [[6.5, "bridge"], [8.5, "road", ["stalls"]], [10.5, "stalls"], [12.5, "quay", ["bench"]], [15, "green", ["cross"]], [17.5, "bakery"], [20, "home"]],
+    revived: [{ institution: "safety", atLeast: 1, day: [[6.5, "bridge"], [8.5, "precinct"], [10.5, "stalls"], [12.5, "quay", ["bench"]], [15, "precinct", ["cross"]], [17.5, "bakery"], [20, "home"]] }],
     temperament: { react: [180, 340], attention: [2500, 5000], fidget: [2200, 5000], chatty: 0.6, tempo: 1.1 },
   },
   uma: {
     speed: 38,
     day: [[7, "yard"], [9.5, "beds", ["allotments"]], [12, "church", ["bench"]], [14.5, "well", ["cross"]], [17, "yard"], [19.5, "home"]],
+    revived: [{ institution: "shelter", atLeast: 2, day: [[7, "yard"], [9.5, "beds", ["allotments"]], [11.5, "shelter"], [14.5, "well", ["cross"]], [17, "shelter"], [19.5, "home"]] }],
     temperament: { react: [320, 600], attention: [4500, 8000], fidget: [4000, 8000], chatty: 0.55, tempo: 0.9 },
   },
   vince: {
     speed: 38,
     day: [[6.5, "road", ["bench"]], [10, "inn", ["board"]], [12.5, "grocery"], [15, "bench", ["quay"]], [18, "inn"], [22.5, "home"]],
+    revived: [{ institution: "safety", atLeast: 1, day: [[6.5, "firehall"], [10, "inn", ["board"]], [12.5, "grocery"], [15, "firehall", ["quay"]], [18, "inn"], [22.5, "home"]] }],
     temperament: { react: [340, 640], attention: [3000, 5500], fidget: [4500, 9000], chatty: 0.4, tempo: 0.88 },
   },
   yusuf: {
     speed: 42,
     day: [[7, "stalls"], [10.5, "bridge", ["quay"]], [12.5, "table", ["bakery"]], [15, "stalls", ["cross"]], [17.5, "bench", ["well"]], [20, "home"]],
+    revived: [{ institution: "safety", atLeast: 2, day: [[7, "firehall"], [10.5, "bridge", ["quay"]], [12.5, "table", ["bakery"]], [15, "stalls", ["cross"]], [17.5, "firehall", ["bench"]], [20, "home"]] }],
     temperament: { react: [220, 400], attention: [4000, 7500], fidget: [2800, 6000], chatty: 0.7, tempo: 1.04 },
   },
 };
@@ -179,13 +203,20 @@ function build(): { stations: Record<string, Station>; routines: Record<string, 
       stations[key] = slice(place, (who * 3 + visit * 2) % PLACES[place].length);
       return key;
     };
-    routines[name] = {
-      speed,
-      steps: day.map(([hour, place, or]) => {
+    const stepsOf = (plans: Plan[]) =>
+      plans.map(([hour, place, or]) => {
         const station = stationAt(place);
         return or ? { hour, station, or: or.map(stationAt) } : { hour, station };
-      }),
-    };
+      });
+    routines[name] = { speed, steps: stepsOf(day) };
+    const revived = PEOPLE[name].revived;
+    if (revived) {
+      routines[name].revived = revived.map((variant) => {
+        // Station names count visits within one day, so each variant starts counting afresh.
+        visits.clear();
+        return { institution: variant.institution, atLeast: variant.atLeast, steps: stepsOf(variant.day) };
+      });
+    }
     temperaments[name] = temperament;
   });
   return { stations, routines, temperaments };
@@ -258,6 +289,9 @@ export function withTownWeek(routines: Record<string, Routine>, stations: Record
         return or ? { hour, station, or: or.map(stationAt) } : { hour, station };
       });
       outRoutines[name] = { ...outRoutines[name], weekly: { ...routine.weekly, [week.day]: [...kept, ...added].sort((a, b) => a.hour - b.hour) } };
+      // A wet market day thins out: the crowd keeps its ordinary day instead. The stall keepers are not on
+      // this list, so the stalls stay open. Church goes ahead in any weather.
+      if (week.day === MARKET_DAY && !routine.rainy) outRoutines[name] = { ...outRoutines[name], rainy: routine.steps };
     });
   }
   return { routines: outRoutines, stations: outStations };

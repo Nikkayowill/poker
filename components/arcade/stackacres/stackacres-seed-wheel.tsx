@@ -87,7 +87,7 @@ export function StackAcresSeedWheel({ items, picked, onPick, onClose }: StackAcr
               className={clsx("sa-gel-token", { "is-held": picked === item.stock, "is-spent": item.qty < 1 })}
               onClick={() => onPick(item.stock)}
             >
-              <StackAcresIcon name={item.icon} size={24} />
+              <StackAcresIcon name={item.icon} size={24} variant="seed" />
               <span className="sa-gel-name">{item.label}</span>
               <span className="sa-gel-qty">×{item.qty}</span>
             </button>

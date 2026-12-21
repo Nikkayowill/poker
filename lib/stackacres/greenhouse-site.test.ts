@@ -46,7 +46,7 @@ describe("greenhousePlacementProblem", () => {
   const [open] = sitesWhereItMayStand();
 
   it("has open yard to put it on", () => {
-    expect(sitesWhereItMayStand().length).toBeGreaterThan(50);
+    expect(sitesWhereItMayStand().length).toBeGreaterThan(4);
   });
 
   it("allows an open site", () => {

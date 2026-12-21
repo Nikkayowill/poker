@@ -22,12 +22,14 @@
  * Pure, tested without Phaser (npc-routine.test.ts).
  */
 
+import type { InstitutionId } from "@/lib/stackacres/institutions";
+import type { RevivalStages } from "@/lib/stackacres/revival";
 import { findPath, type Grid, type Point } from "./movement";
 
 export type Dir = "down" | "up" | "left" | "right";
 
 /** What a person acts out at a spot. Each is a tag on every character sheet (`water_down` and so on). */
-export type Chore = "idle" | "water" | "harvest" | "chop" | "fish";
+export type Chore = "idle" | "sit" | "water" | "harvest" | "chop" | "fish";
 
 export interface Spot extends Point {
   facing: Dir;
@@ -36,6 +38,8 @@ export interface Spot extends Point {
   ms: number;
   /** They have gone in at a door here and are not seen until they come out again. */
   indoors?: boolean;
+  /** Sitting: how far from this square (where they walk to) the seat is, so they sit up onto it. */
+  seat?: Point;
 }
 
 export interface Station {
@@ -60,12 +64,23 @@ export interface Routine {
   /** Days of the week (farm day number mod 7) that keep their own steps instead of `steps`: a rest day,
    *  a market day. A variant should end where `steps` ends, so the next day starts from the same place. */
   weekly?: Partial<Record<number, RoutineStep[]>>;
+  /** What they do on a rainy day instead, whatever the weekday. Like a weekly variant, it should end where
+   *  `steps` ends. A routine without one keeps its usual day in the rain. */
+  rainy?: RoutineStep[];
+  /** Their everyday steps once a Town Revival institution has come far enough (lib/stackacres/revival.ts). The
+   *  last one that applies wins; rain and the weekday still come first. Each should end where `steps` ends. */
+  revived?: readonly { institution: InstitutionId; atLeast: number; steps: RoutineStep[] }[];
 }
 
-/** The steps a routine follows on `day`. With no day given, the everyday steps. */
-export function stepsFor(routine: Routine, day?: number): RoutineStep[] {
+/** The steps a routine follows on `day`. With no day given, the everyday steps. Rain wins over the weekday, and
+ *  the weekday over a Town Revival day. */
+export function stepsFor(routine: Routine, day?: number, rainy = false, revival?: RevivalStages): RoutineStep[] {
   if (day === undefined) return routine.steps;
-  return routine.weekly?.[((Math.floor(day) % 7) + 7) % 7] ?? routine.steps;
+  if (rainy && routine.rainy) return routine.rainy;
+  const weekly = routine.weekly?.[((Math.floor(day) % 7) + 7) % 7];
+  if (weekly) return weekly;
+  const revived = revival ? routine.revived?.filter((variant) => revival[variant.institution] >= variant.atLeast).at(-1) : undefined;
+  return revived?.steps ?? routine.steps;
 }
 
 export interface AreaExit {
@@ -80,6 +95,8 @@ export interface AreaExit {
 
 export interface AreaMap {
   grid: Grid;
+  /** Optional prepared search over this exact grid. */
+  route?: (from: Point, to: Point) => Point[];
   exits: AreaExit[];
 }
 
@@ -93,6 +110,8 @@ export interface Pose extends Point {
   speed: number;
   /** Indoors: placed, but not shown. */
   indoors?: boolean;
+  /** Sitting: where the seat is from where they stand. */
+  seat?: Point;
 }
 
 /** One stretch of walking inside one area. `points[0]` is where it starts. */
@@ -136,7 +155,7 @@ function legLength(points: Point[]): number {
 /** A leg from `from` to `to` over the grid. When `to` can't be reached, the walk goes as near as it can
  *  and steps the rest of the way straight (a shopkeeper slipping behind a counter). */
 function walkLeg(map: AreaMap, area: string, from: Point, to: Point): Leg {
-  const path = findPath(map.grid, from, to);
+  const path = map.route ? map.route(from, to) : findPath(map.grid, from, to);
   const last = path[path.length - 1];
   const points = [from, ...path];
   if (!last || Math.hypot(last.x - to.x, last.y - to.y) > 0.5) points.push({ x: to.x, y: to.y });
@@ -307,7 +326,7 @@ function travelPose(legs: Leg[], distance: number, speed: number): Pose | null {
 }
 
 function standingAt(area: string, spot: Spot): Pose {
-  return { area, x: spot.x, y: spot.y, facing: spot.facing, doing: spot.chore, speed: 0, ...(spot.indoors ? { indoors: true } : {}) };
+  return { area, x: spot.x, y: spot.y, facing: spot.facing, doing: spot.chore, speed: 0, ...(spot.indoors ? { indoors: true } : {}), ...(spot.seat ? { seat: spot.seat } : {}) };
 }
 
 function loopPose(step: StepPlan, elapsedMs: number): Pose {
@@ -341,9 +360,9 @@ function stepPose(step: StepPlan, ms: number): Pose {
  * that day's own variation on the routine; without one it is the routine to the letter. With a `day`, a
  * routine's weekly variant for that weekday (`Routine.weekly`) stands in for its everyday steps.
  */
-export function planDay(routine: Routine, stations: Record<string, Station>, areas: Record<string, AreaMap>, msPerHour: number, seed?: number, day?: number): DayPlan {
+export function planDay(routine: Routine, stations: Record<string, Station>, areas: Record<string, AreaMap>, msPerHour: number, seed?: number, day?: number, rainy = false, revival?: RevivalStages): DayPlan {
   const random = seed === undefined ? null : seededRandom(seed);
-  const steps = [...stepsFor(routine, day)].sort((a, b) => a.hour - b.hour);
+  const steps = [...stepsFor(routine, day, rainy, revival)].sort((a, b) => a.hour - b.hour);
   if (steps.length === 0) throw new Error("a routine needs at least one step");
   for (const step of steps) {
     for (const name of [step.station, ...(step.or ?? [])]) {
@@ -441,7 +460,7 @@ export function stationNameOn(planFor: (day: number) => DayPlan, gameHours: numb
 export function routineSpots(routine: Routine, stations: Record<string, Station>): { station: string; area: string; spot: Spot }[] {
   const seen = new Set<string>();
   const out: { station: string; area: string; spot: Spot }[] = [];
-  for (const step of [...routine.steps, ...Object.values(routine.weekly ?? {}).flat()]) {
+  for (const step of [...routine.steps, ...Object.values(routine.weekly ?? {}).flat(), ...(routine.rainy ?? []), ...(routine.revived ?? []).flatMap((variant) => variant.steps)]) {
     if (!step) continue;
     for (const name of [step.station, ...(step.or ?? [])]) {
       if (seen.has(name)) continue;

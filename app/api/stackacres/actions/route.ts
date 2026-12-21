@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { INSTITUTION_IDS } from "@/lib/stackacres/institutions";
 import { z } from "zod";
 import {
   STACKACRES_CROPS,
@@ -7,12 +8,13 @@ import {
   STACKACRES_SEED_BAGS_PER_PURCHASE,
   STACKACRES_STOCK,
 } from "@/lib/stackacres/catalogue";
-import { PEN_ZONE_IDS, ZONE_IDS, type ZoneId } from "@/lib/stackacres/zones";
+import { PEN_ZONE_IDS, type ZoneId } from "@/lib/stackacres/zones";
 import { MACHINE_KINDS } from "@/lib/stackacres/machines";
 import { MAX_INSTANT_BATCHES, MAX_RUN_BATCHES, RECIPE_IDS } from "@/lib/stackacres/recipes";
 import { FOOD_ITEMS } from "@/lib/stackacres/energy";
 import { LOUNGE_SNACK_ITEMS } from "@/lib/stackacres/lounge";
 import { HIDDEN_ZONE_IDS, SECRET_ITEM_IDS } from "@/lib/stackacres/secrets";
+import { GYM_STATION_IDS } from "@/lib/stackacres/fitness";
 import { WOOD_NODE_IDS } from "@/lib/stackacres/tree-nodes";
 import { STONE_NODE_IDS } from "@/lib/stackacres/stone-nodes";
 import { FORAGE_NODE_IDS } from "@/lib/stackacres/forage";
@@ -92,6 +94,7 @@ import {
   placeStackAcresAnimal,
   pickUpStackAcresAnimal,
   buyStackAcresGuardDog,
+  buyStackAcresCat,
   moveStackAcresGuardDog,
   placeStackAcresFencePiece,
   removeStackAcresFencePiece,
@@ -101,6 +104,8 @@ import {
   removeStackAcresSprinklerPiece,
   buyEmpireBuilding,
   buyStackAcresAcre,
+  repairStackAcresInstitution,
+  workOutAtGym,
   placeOwnedEmpireBuilding,
   pickUpOwnedEmpireBuilding,
   takeOverStackAcresGrocery,
@@ -117,7 +122,6 @@ import {
   moveStackAcresSoilTileGroup,
   buyStackAcresSeed,
   giveStackAcresGift,
-  greetStackAcresNpc,
   collectStackAcresVat,
   meetStackAcresTraveler,
   reachStackAcresQuestPlace,
@@ -128,6 +132,7 @@ import { enforceRateLimit } from "@/lib/server/rate-limit";
 import { stackacresLocked } from "@/lib/server/stackacres-access";
 import { readSessionToken, withRequestSessionCookie } from "@/lib/server/session";
 import { resolveChronoNow } from "@/lib/server/chrono-delorean";
+import { parseStackAcresSaveSlot, withStackAcresSaveSlot } from "@/lib/server/stackacres-save-slot-context";
 
 export const runtime = "nodejs";
 
@@ -453,10 +458,11 @@ const bodySchema = z.discriminatedUnion("action", [
   // Cobblestone path pieces, by map square. Stone only, both ways; no Gold.
   z.object({ action: z.literal("place-path"), tx: z.number().int().min(0).max(255), ty: z.number().int().min(0).max(255) }),
   z.object({ action: z.literal("remove-path"), tx: z.number().int().min(0).max(255), ty: z.number().int().min(0).max(255) }),
-  z.object({ action: z.literal("place-animal"), unitId: z.string().uuid(), tx: z.number().int().min(0).max(255), ty: z.number().int().min(0).max(255) }),
+  z.object({ action: z.literal("place-animal"), unitId: z.string().uuid(), tx: z.number().int().min(0).max(255), ty: z.number().int().min(0).max(255), area: z.enum(["homestead", "empire"]).optional() }),
   z.object({ action: z.literal("pick-up-animal"), unitId: z.string().uuid() }),
   // The guard dog (lib/stackacres/guard-dog.ts), by Homestead map square. Buying SPENDS Gold, priced on
   // the server; moving one you own moves nothing.
+  z.object({ action: z.literal("buy-cat") }),
   z.object({ action: z.literal("buy-dog"), tx: z.number().int().min(0).max(255), ty: z.number().int().min(0).max(255) }),
   z.object({
     action: z.literal("move-dog"),
@@ -484,6 +490,8 @@ const bodySchema = z.discriminatedUnion("action", [
   // One acre of the wild land (lib/stackacres/acres.ts). SPENDS Gold, Wood and Stone,
   // priced on the server from how many acres the farm already owns.
   z.object({ action: z.literal("buy-acre"), acreId: z.string().min(1).max(8) }),
+  z.object({ action: z.literal("repair-institution"), institution: z.enum(INSTITUTION_IDS) }),
+  z.object({ action: z.literal("work-out"), station: z.enum(GYM_STATION_IDS) }),
   // The city grocery (lib/stackacres/grocery.ts). Taking it over is free and development-only; hiring and
   // buying fixtures SPEND Gold, priced on the server; emptying the till CREDITS takings less wages; firing,
   // moving and storing move nothing.
@@ -537,13 +545,6 @@ const bodySchema = z.discriminatedUnion("action", [
     action: z.literal("give-gift"),
     npc: z.enum(FRIENDSHIP_NPCS as unknown as [string, ...string[]]),
     item: z.enum(GIFTABLE_ITEMS as unknown as [string, ...string[]]),
-  }),
-  // NPC friendship: a plain "say hi", no item and its own day gate
-  // (lib/stackacres/friendship.ts's `applyGreet`) -- what a click on an NPC
-  // with nothing left to gift or nothing new to say still does.
-  z.object({
-    action: z.literal("greet-npc"),
-    npc: z.enum(FRIENDSHIP_NPCS as unknown as [string, ...string[]]),
   }),
   // The travelers' story (lib/stackacres/story/). Neither moves Gold:
   // `story-meet` accepts a traveler's first quest, `story-turn-in` hands the
@@ -741,9 +742,11 @@ function run(token: string, action: StackAcresAction, now: Date) {
     case "remove-sprinkler":
       return removeStackAcresSprinklerPiece(token, { tx: action.tx, ty: action.ty }, now);
     case "place-animal":
-      return placeStackAcresAnimal(token, { unitId: action.unitId, tx: action.tx, ty: action.ty }, now);
+      return placeStackAcresAnimal(token, { unitId: action.unitId, tx: action.tx, ty: action.ty, area: action.area }, now);
     case "pick-up-animal":
       return pickUpStackAcresAnimal(token, { unitId: action.unitId }, now);
+    case "buy-cat":
+      return buyStackAcresCat(token, now);
     case "buy-dog":
       return buyStackAcresGuardDog(token, { tx: action.tx, ty: action.ty }, now);
     case "move-dog":
@@ -754,6 +757,10 @@ function run(token: string, action: StackAcresAction, now: Date) {
       return placeOwnedEmpireBuilding(token, { id: action.id, tx: action.tx, ty: action.ty }, now);
     case "buy-acre":
       return buyStackAcresAcre(token, { acreId: action.acreId }, now);
+    case "repair-institution":
+      return repairStackAcresInstitution(token, action.institution, now);
+    case "work-out":
+      return workOutAtGym(token, action.station, now);
     case "pick-up-building":
       return pickUpOwnedEmpireBuilding(token, { id: action.id }, now);
     case "grocery-take-over":
@@ -788,8 +795,6 @@ function run(token: string, action: StackAcresAction, now: Date) {
       return buyStackAcresSeed(token, { crop: action.crop, quantity: action.quantity }, now);
     case "give-gift":
       return giveStackAcresGift(token, action.npc, action.item, now);
-    case "greet-npc":
-      return greetStackAcresNpc(token, action.npc, now);
     case "story-meet":
       return meetStackAcresTraveler(token, action.traveler, now);
     case "story-turn-in":
@@ -854,7 +859,8 @@ export async function POST(request: NextRequest) {
     // also passed to `runStackAcresAction` itself (its own default is
     // `new Date()`), so a replay/in-flight answer's view is read at the same
     // simulated moment as the action that triggered it.
-    const result = await runStackAcresAction(
+    const slot = parseStackAcresSaveSlot(request.cookies.get("stackacres-save-slot")?.value);
+    const result = await withStackAcresSaveSlot(slot, () => runStackAcresAction(
       token,
       action.key ?? null,
       action.action,
@@ -864,7 +870,7 @@ export async function POST(request: NextRequest) {
         return run(token, action, now);
       },
       now,
-    );
+    ));
     // Serialized once so the log can say how big the answer was.
     const payload = JSON.stringify(result);
     console.info("stackacres.action", {

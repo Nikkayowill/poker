@@ -7,7 +7,7 @@
  * store and its customers, then the staff.
  *
  * The layout comes off the room itself: the grocery's area.json carries a zone on every square someone
- * works or shops from (art/stackacres-td/rich/lpc_rooms.py `grocery`), and `marketLayout` reads them. Nothing
+ * works or shops from the exported grocery `area.json`, and `marketLayout` reads them. Nothing
  * here reads the wall clock or Math.random: time only moves through `step`, and the randomness is seeded,
  * so the same day plays out the same on any device, or on the server. It holds no Gold.
  *
@@ -46,6 +46,11 @@ export interface WorksiteTuning extends StoreTuning {
  */
 export function bareShelves(tuning: WorksiteTuning): WorksiteTuning {
   return { ...tuning, openStock: 0.25, delivery: 40, deliveries: [13] };
+}
+
+/** The shop while it is still Marlowe's: a few shoppers now and then. Once it is the farmer's it opens up to the full crowd. */
+export function quietShop(tuning: WorksiteTuning): WorksiteTuning {
+  return { ...tuning, maxCustomers: Math.min(tuning.maxCustomers, 8), customerEvery: [10_000, 20_000] };
 }
 
 export const WORKSITE_TUNING: WorksiteTuning = {
@@ -202,6 +207,7 @@ export function marketLayout(area: MarketArea): MarketLayout {
     tillLine: shared("till:line", tills),
     entrances,
     exits,
+    carts: (byTag.get("cart") ?? []).map((t) => spot(t, "down")),
     staffOnly: byTag.get("staff") ?? [],
     breakSpot: breakTile ? spot(breakTile, "down") : null,
   };

@@ -8,7 +8,8 @@
  * gathered.
  *
  * AN ACRE IS A RECTANGLE OF HOMESTEAD MAP TILES (16 units), the same squares
- * fences and animals use. The list below is written out by hand and checked
+ * fences and animals use. The list below is written by the map's exporter
+ * (art/stackacres-td/limezu/homestead.py) and checked
  * against the map by `acres.test.ts`: every wild tile is in exactly one acre,
  * and no two acres overlap. An acre may reach over tiles that are not wild; only
  * wild tiles are gated.
@@ -43,43 +44,20 @@ export interface Acre {
 
 const acre = (id: string, tx: number, ty: number, width: number, height: number): Acre => ({ id, tx, ty, width, height });
 
-/** The wild land's acres: five in the west, six in the east, twenty along the south. */
+/** The wild land's acres: 6 x 6 squares over it, numbered across then down. Written by art/stackacres-td/limezu/homestead.py. */
 export const ACRES: readonly Acre[] = [
-  acre("W1", 3, 2, 6, 9),
-  acre("W2", 9, 2, 6, 16),
-  acre("W3", 3, 11, 6, 7),
-  acre("W4", 3, 18, 6, 7),
-  acre("W5", 9, 18, 6, 12),
-  acre("E1", 48, 5, 7, 12),
-  acre("E2", 55, 11, 6, 6),
-  acre("E3", 49, 17, 6, 6),
-  acre("E4", 55, 17, 6, 6),
-  acre("E5", 49, 23, 6, 7),
-  acre("E6", 55, 23, 6, 5),
-  acre("S01", 3, 37, 6, 6),
-  acre("S02", 9, 37, 6, 6),
-  acre("S03", 15, 37, 6, 6),
-  acre("S04", 21, 37, 6, 6),
-  acre("S05", 27, 37, 6, 6),
-  acre("S06", 33, 37, 6, 6),
-  acre("S07", 39, 37, 6, 6),
-  acre("S08", 45, 37, 6, 6),
-  acre("S09", 51, 37, 6, 6),
-  acre("S10", 57, 37, 4, 6),
-  acre("S11", 3, 43, 6, 6),
-  acre("S12", 9, 43, 6, 6),
-  acre("S13", 15, 43, 6, 6),
-  acre("S14", 21, 43, 6, 6),
-  acre("S15", 27, 43, 6, 6),
-  acre("S16", 33, 43, 6, 6),
-  acre("S17", 39, 43, 6, 6),
-  acre("S18", 45, 43, 6, 6),
-  acre("S19", 51, 43, 6, 6),
-  acre("S20", 57, 43, 4, 6),
+  acre("S01", 25, 35, 6, 6),
+  acre("S02", 31, 35, 6, 6),
+  acre("S03", 43, 35, 6, 6),
+  acre("S04", 13, 41, 6, 6),
+  acre("S05", 25, 41, 6, 6),
+  acre("S06", 31, 41, 6, 6),
+  acre("S07", 37, 41, 6, 6),
+  acre("S08", 43, 41, 6, 6),
 ];
 
 /** Wild tiles that belong to no acre. */
-export const LOOSE_WILD_TILES: readonly { readonly tx: number; readonly ty: number }[] = [{ tx: 36, ty: 8 }];
+export const LOOSE_WILD_TILES: readonly { readonly tx: number; readonly ty: number }[] = [];
 
 export type AcreId = string;
 

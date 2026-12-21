@@ -47,6 +47,9 @@ export const STACKACRES_WORKSHOP_SHELF_ITEMS: readonly MachineItemId[] = [
   "cattle_feed",
   "meat_pie",
   "venison_stew",
+  "fish_fry",
+  "fish_chowder",
+  "catfish_stew",
   // What the pond and the Vat and Loom give: held goods that sell, so each needs a row.
   "bluegill",
   "trout",

@@ -9,60 +9,42 @@ import { browserSessionStorage } from "@/lib/profile/session-continuity";
 import { LeaveGameConfirmModal } from "@/components/leave-game-confirm-modal";
 
 /**
- * Set by ArcadeFloor right before it navigates away from its *embedded*
- * instance (the mobile shell's Ante Up swipe pane), and consumed here.
- *
- * `document.referrer` was the first attempt at telling embedded and direct
- * arrivals apart, and it doesn't work: it's stamped once when the document
- * itself loads and never changes for a client-side <Link> navigation, which
- * is how a player actually gets from the embedded floor to a game. So the
- * referrer check was almost always same as it was on first load — usually
- * empty or off-site — and fell through to the plain /games link every time,
- * which is the exact duplicate-page symptom this was meant to fix. A marker
- * stamped at the moment of the real navigation isn't guessing after the fact.
+ * Set by the home screen's game cards right before they open a game, and
+ * consumed here. A marker stamped at the real navigation is how we tell "came
+ * from home inside the app" from a deep link; document.referrer can't, because
+ * it never changes on a client-side navigation.
  */
-const EMBEDDED_NAV_KEY = "stackchips:embedded-floor-nav";
+const FROM_HOME_NAV_KEY = "stackchips:embedded-floor-nav";
 
-/** Called by ArcadeFloor's own links, only when rendered embedded. */
+/** Called by the home game cards when they open a game. */
 export function markEmbeddedFloorNav(): void {
   try {
-    browserSessionStorage()?.setItem(EMBEDDED_NAV_KEY, "1");
+    browserSessionStorage()?.setItem(FROM_HOME_NAV_KEY, "1");
   } catch {
-    // No storage, no marker; this link just falls back to /games below.
+    // No storage, no marker; back just goes to / instead.
   }
 }
 
-/**
- * The "← Ante Up" link every arcade/duel shell header uses to leave a game.
- *
- * Hardcoding href="/games" always landed on the arcade floor *route*, even
- * for a player who opened the game from the floor already embedded at "/"
- * (the mobile shell's Ante Up swipe pane, components/lobby/mobile-shell.tsx)
- * — same UI, a second URL, and a "back" that didn't return them to where
- * they'd actually been. This goes back in the browser's own history when
- * the game was reached from within the app, so "back" means back; it only
- * falls through to the plain /games link for a direct/deep link that has
- * nowhere of ours to return to.
- *
- * `confirmLeave` gates a "leave now?" prompt in front of that navigation —
- * every caller sitting on a live wager (an active hand/match/table/attempt)
- * passes `true` plus a `confirmMessage` describing what's actually at stake
- * there; every other caller omits it and gets the old, unguarded click.
- */
-/** Leaves a game the same way the back link does, for a game's own Leave button. */
+/** Leaves a game: back in history if we came from home, otherwise to `/`. */
 export function useFloorBack(): () => void {
   const router = useRouter();
   return () => {
     const store = browserSessionStorage();
-    if (!store?.getItem(EMBEDDED_NAV_KEY)) {
-      navigateWithOrb(() => router.push("/games"));
+    if (!store?.getItem(FROM_HOME_NAV_KEY)) {
+      navigateWithOrb(() => router.push("/"));
       return;
     }
-    store.removeItem(EMBEDDED_NAV_KEY);
+    store.removeItem(FROM_HOME_NAV_KEY);
     navigateWithOrb(() => router.back());
   };
 }
 
+/**
+ * The back link every arcade/duel shell header uses to leave a game.
+ *
+ * `confirmLeave` puts a "leave now?" prompt in front of the navigation; callers
+ * with Gold on the line pass it with a `confirmMessage`.
+ */
 export function FloorBackLink({
   confirmLeave = false,
   confirmMessage,
@@ -75,7 +57,7 @@ export function FloorBackLink({
     <>
       <Link
         className="floor-back"
-        href="/games"
+        href="/"
         // With a confirm, the click only opens the modal; its Leave button
         // starts the orb instead.
         data-orb={confirmLeave ? "off" : undefined}
@@ -87,8 +69,8 @@ export function FloorBackLink({
             return;
           }
           const store = browserSessionStorage();
-          if (!store?.getItem(EMBEDDED_NAV_KEY)) return;
-          store.removeItem(EMBEDDED_NAV_KEY);
+          if (!store?.getItem(FROM_HOME_NAV_KEY)) return;
+          store.removeItem(FROM_HOME_NAV_KEY);
           event.preventDefault();
           navigateWithOrb(() => router.back());
         }}

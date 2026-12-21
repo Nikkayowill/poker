@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 /**
- * The City's crossings (art/stackacres-td/areas/rig/city.py): the Homestead's west bridge and the City's road back,
+ * The City's connections (art/stackacres-td/limezu/city.py): the Homestead road and the City's road back,
  * and the grocery's front door and the shop door back out. Nothing in the scene's types says an exit's `to` names a
  * real area or that its spawn lands where the farmer can stand, so these pin both.
  */
@@ -47,23 +47,31 @@ const homestead = readArea("homestead");
 const city = readArea("city");
 const grocery = readArea("grocery");
 
-describe("the Homestead's west bridge", () => {
-  it("leads to the City, and the City's road leads back", () => {
-    expect(onlyExit(homestead, "city").x).toBe(0);
-    const back = onlyExit(city, "homestead");
+describe("the road from the Homestead to the City", () => {
+  const road = readArea("roadside");
+
+  it("runs Homestead, then the Country Road, then the City, and back", () => {
+    expect(onlyExit(homestead, "roadside").x).toBe(0);
+    expect(homestead.exits.some((e) => e.to === "city")).toBe(false);
+    const east = onlyExit(road, "homestead");
+    expect(east.x + east.w).toBe(road.width * road.tile);
+    expect(onlyExit(road, "city").x).toBe(0);
+    const back = onlyExit(city, "roadside");
     expect(back.x + back.w).toBe(city.width * city.tile);
+    expect(city.exits.some((e) => e.to === "homestead")).toBe(false);
   });
 
-  it("lands the farmer on open ground at both ends", () => {
-    const over = onlyExit(homestead, "city").spawn;
-    expect(isWalkable(city, over.x, over.y)).toBe(true);
-    const back = onlyExit(city, "homestead").spawn;
-    expect(isWalkable(homestead, back.x, back.y)).toBe(true);
+  it("lands the farmer on open ground at every end", () => {
+    const pairs: [AreaJson, AreaJson, string][] = [[homestead, road, "roadside"], [road, city, "city"], [city, road, "roadside"], [road, homestead, "homestead"]];
+    for (const [from, into, to] of pairs) {
+      const at = onlyExit(from, to).spawn;
+      expect(isWalkable(into, at.x, at.y), `into ${to} at ${at.x},${at.y}`).toBe(true);
+    }
   });
 });
 
 describe("the grocery's front door", () => {
-  it("leads in from the City's square and back out onto it", () => {
+  it("leads in from the City's plaza and back out onto it", () => {
     onlyExit(city, "grocery");
     onlyExit(grocery, "city");
   });
@@ -92,9 +100,9 @@ describe("the City's townsfolk", () => {
   });
 });
 
-describe("the City's river", () => {
-  it("is not walkable south of the bridge, where the quay meets the water", () => {
-    // Open water: the quay's edge, and the middle of the river a little further out.
-    for (const [x, y] of [[746, 568], [746, 590], [770, 600], [780, 560], [760, 520]]) expect(isWalkable(city, x, y), `${x},${y}`).toBe(false);
+describe("the City's harbour basin", () => {
+  it("is not walkable in the basin beyond the pier", () => {
+    // Open water: the basin's edge and the water farther out.
+    for (const [x, y] of [[720, 920], [760, 950], [840, 920], [900, 960], [1000, 930]]) expect(isWalkable(city, x, y), `${x},${y}`).toBe(false);
   });
 });

@@ -121,6 +121,7 @@ async function openFarm(browser: Browser): Promise<{ page: Page; errors: string[
 
   await page.goto("/games/stackacres");
   await page.getByRole("button", { name: "Play", exact: true }).click({ timeout: 15_000 });
+  await page.getByRole("button", { name: "Open farm save 1" }).click({ timeout: 15_000 });
   await page.waitForFunction(() => "__stackacres" in window, null, { timeout: 60_000 });
   await page.waitForTimeout(2_000);
   for (let attempt = 0; attempt < 6; attempt += 1) {
@@ -242,8 +243,8 @@ test("a tap on the dock casts side-on, waits for a bite, and opens the gauge", a
     // And they come back the moment he has himself again.
     await page.evaluate((key) => (window as unknown as Handle).__stackacres.game.scene.getScene(key)?.giveUp(), GAUGE_SCENE_KEY);
     await page.waitForFunction(() => (window as unknown as Handle).__stackacres.scene.cast === null, null, { timeout: 15_000 });
+    // The Use key only lights again when there is something in front of him to use, so only the stick is checked.
     await expect(page.locator(".sa-joystick")).not.toHaveClass(/is-away/);
-    await expect(page.locator(".sa-use-key")).not.toHaveClass(/is-away/);
 
     expect(errors).toEqual([]);
   } finally {

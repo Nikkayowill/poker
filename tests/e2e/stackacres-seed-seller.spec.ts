@@ -2,8 +2,8 @@ import { expect, test, type BrowserContext, type Page } from "./fixtures";
 import { tapTownPerson } from "./town-people";
 
 /**
- * The first loop is grounded in the world: Ray hands over a pouch of carrot
- * seed in his welcome, and every other seed is Cora's at the city market.
+ * The first loop is grounded in the world: a new farm gets Ray's pouch of
+ * radish seed, and every other seed is Cora's at the city market.
  */
 
 interface Handle {
@@ -40,22 +40,23 @@ async function start(page: Page) {
   });
   await page.goto("/games/stackacres");
   await page.getByRole("button", { name: "Play", exact: true }).click();
+  await page.getByRole("button", { name: "Open farm save 1" }).click();
   await page.waitForFunction(() => "__stackacres" in window, null, { timeout: 60_000 });
 }
 
-test("the opening hands over three carrot seeds for the first watering loop, once", async ({ context, page }) => {
+test("a new farm is handed Ray's pouch on its first visit, once", async ({ context, page }) => {
   await admit(context);
-  // The opening is off for every fresh farm in this suite; ask for it and skip to the end of it.
-  await page.goto("/games/stackacres?opening=1");
+  // Every fresh farm in this suite skips the first run; ask for it.
+  await page.goto("/games/stackacres?firstrun=1");
   await page.getByRole("button", { name: "Play", exact: true }).click();
-  await page.getByRole("button", { name: "Skip" }).click();
+  await page.getByRole("button", { name: "Open farm save 1" }).click();
 
-  await expect.poll(async () => (await farm(context)).seedStock.carrot, { timeout: 10_000 }).toBe(3);
+  await expect.poll(async () => (await farm(context)).seedStock.radish, { timeout: 10_000 }).toBe(3);
 
   // A second claim, from a second tab or a cleared browser, gives nothing more.
   const again = await context.request.post("/api/stackacres/actions", { data: { action: "claim-starter-seeds" } });
   expect(again.ok()).toBe(true);
-  expect((await farm(context)).seedStock.carrot).toBe(3);
+  expect((await farm(context)).seedStock.radish).toBe(3);
 });
 
 test("Cora sells seed at the city market", async ({ context, page }) => {

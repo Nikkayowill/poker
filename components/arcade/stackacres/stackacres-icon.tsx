@@ -1,9 +1,11 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import type { CSSProperties } from "react";
 import clsx from "clsx";
 import { CROP_ICON_SPRITE, ICON_SPRITE_OVERRIDE, paintIcon, type PainterName } from "./stackacres-art";
 import { isSpriteName, onSpriteReady, spriteImage } from "./stackacres-sprites";
+import { LIMEZU_PRODUCE_ASSET, LIMEZU_SEED_ASSET } from "./stock-icon";
 
 /**
  * One of the StackAcres's vector painters, drawn into a small DOM canvas.
@@ -25,14 +27,17 @@ export interface StackAcresIconProps {
   /** CSS pixels, square. */
   size?: number;
   className?: string;
+  variant?: "produce" | "seed";
 }
 
-export function StackAcresIcon({ name, size = 24, className }: StackAcresIconProps) {
+export function StackAcresIcon({ name, size = 24, className, variant = "produce" }: StackAcresIconProps) {
   const ref = useRef<HTMLCanvasElement>(null);
+  const asset = (variant === "seed" ? LIMEZU_SEED_ASSET[name] : LIMEZU_PRODUCE_ASSET[name]);
+  const assetSize = size <= 16 ? 16 : size <= 24 ? 24 : 32;
 
   useEffect(() => {
     const canvas = ref.current;
-    if (!canvas) return;
+    if (!canvas || asset) return;
     paintIcon(canvas, name, size);
     // Some of the painters draw an image once it has arrived (the seed strip
     // reaches `cow` and `hen`), so paint again when it does -- otherwise the
@@ -54,7 +59,21 @@ export function StackAcresIcon({ name, size = 24, className }: StackAcresIconPro
     }
     if (!isSpriteName(name) || spriteImage(name)) return;
     return onSpriteReady(() => paintIcon(canvas, name, size));
-  }, [name, size]);
+  }, [asset, name, size]);
+
+  if (asset) {
+    return (
+      <span
+        className={clsx("sa-asset-icon", className)}
+        style={{
+          "--sa-asset": `url("/stackacres-td/icons/${asset}-${assetSize}.png")`,
+          width: size,
+          height: size,
+        } as CSSProperties}
+        aria-hidden="true"
+      />
+    );
+  }
 
   return <canvas ref={ref} className={clsx("sa-ico", className)} aria-hidden="true" />;
 }

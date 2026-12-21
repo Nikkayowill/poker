@@ -94,6 +94,9 @@ export interface MarketLayout {
    *  separate ways in and out keeps the two streams from walking into each other at the door. */
   entrances: Spot[];
   exits: Spot[];
+  /** The cart rack: where a customer picks a cart up on the way in and puts it back on the way out. A shop
+   *  without one has everybody walking in already holding theirs. */
+  carts?: Spot[];
   /** Squares customers never step on: behind the tills and the counter, the staff corner, the market floor. */
   staffOnly: Tile[];
   /** Where staff sit on their break. */
@@ -150,6 +153,8 @@ export type StoreEvent =
   | { kind: "visit"; customer: string; satisfaction: number; bought: number };
 
 type CustomerState =
+  | "GET_CART"
+  | "RETURN_CART"
   | "BROWSE_WALK"
   | "BROWSE"
   | "ORDER_LINE"
@@ -170,6 +175,8 @@ interface Customer {
   /** What they came for: display ids, in the order they'll go round. */
   list: string[];
   wanted: number;
+  /** Whether they have a cart with them: picked up at the rack, put back before they go. */
+  cart: boolean;
   /** Where each item in the basket came from, so it can go back. */
   basket: string[];
   missed: number;
@@ -191,6 +198,7 @@ interface Customer {
 /** A customer as a view draws them: the walker, plus how they feel. */
 export interface CustomerView extends WalkerView {
   mood: Mood;
+  cart: boolean;
 }
 
 export interface DisplayView {
@@ -501,6 +509,7 @@ export class GroceryMarket {
       doing: this.doingOf(c, now),
       carrying: c.basket.length,
       mood: this.moodOf(c),
+      cart: c.cart,
     }));
   }
 
@@ -530,7 +539,18 @@ export class GroceryMarket {
     const [min, max] = this.tuning.customerEvery;
     const base = min + this.random() * (max - min);
     const standing = 1.4 - (this.reputation / 100) * 0.8;
-    return (base * standing) / this.rush(now);
+    return (base * standing) / (this.rush(now) * this.drawn());
+  }
+
+  /** Bare shelves bring fewer people in: 1 while they are at least half full, down to a trickle when empty. */
+  private drawn(): number {
+    let stock = 0;
+    let cap = 0;
+    for (const d of this.displays) {
+      stock += d.stock;
+      cap += d.cap;
+    }
+    return cap === 0 ? 1 : Math.max(0.15, Math.min(1, (stock / cap) * 2));
   }
 
   /** How many times busier than usual it is: 1 off-peak, 1 + rushLift at the height of lunch and dinner. */
@@ -569,6 +589,7 @@ export class GroceryMarket {
       state: "BROWSE_WALK",
       list,
       wanted: list.length,
+      cart: !(this.layout.carts && this.layout.carts.length > 0),
       basket: [],
       missed: 0,
       goal: door,
@@ -583,7 +604,28 @@ export class GroceryMarket {
       actUntil: 0,
     };
     this.customers.push(customer);
+    if (!customer.cart && this.headForCart(customer, "GET_CART")) return;
+    customer.cart = true;
     this.afterItem(customer, now);
+  }
+
+  /** Off to the cart rack, to the square nobody else is heading for, nearest first. */
+  private headForCart(customer: Customer, state: "GET_CART" | "RETURN_CART"): boolean {
+    const rack = this.layout.carts ?? [];
+    const claimed = new Set(this.customers.filter((c) => c !== customer && (c.state === "GET_CART" || c.state === "RETURN_CART")).map((c) => keyOf(c.goal)));
+    const here = customer.walker.tile;
+    const options = [...rack].sort((a, b) => Number(claimed.has(keyOf(a))) - Number(claimed.has(keyOf(b))) || distance(a, here) - distance(b, here));
+    const route = this.router(customer, null);
+    for (const at of options) {
+      const path = route(here, at);
+      if (!path) continue;
+      customer.walker.path = path;
+      customer.goal = at;
+      customer.walker.facing = faceToward(here, at, customer.walker.facing);
+      customer.state = state;
+      return true;
+    }
+    return false;
   }
 
   /** On to the next thing on their list, or to the tills when it's done. */
@@ -616,7 +658,7 @@ export class GroceryMarket {
   private headForShelf(customer: Customer, route: Router): boolean {
     const d = this.display(customer.list[0]);
     if (!d) return false;
-    const claimed = new Set(this.customers.filter((c) => c !== customer && c.state !== "LEAVE").map((c) => keyOf(c.goal)));
+    const claimed = new Set(this.customers.filter((c) => c !== customer && c.state !== "LEAVE" && c.state !== "RETURN_CART").map((c) => keyOf(c.goal)));
     const here = customer.walker.tile;
     const options = [...d.layout.spots].sort(
       (a, b) =>
@@ -729,6 +771,34 @@ export class GroceryMarket {
     // Held up by other people counts as waiting.
     const heldUp = () => customer.walker.blockedMs > 0 && this.wait(customer, dt, now, committed);
     switch (customer.state) {
+      case "GET_CART": {
+        if (!arrive()) {
+          heldUp();
+          return;
+        }
+        customer.walker.facing = (customer.goal as Spot).facing ?? customer.walker.facing;
+        customer.cart = true;
+        this.play(customer, "reach", now, now + this.tuning.takeMs);
+        this.afterItem(customer, now);
+        return;
+      }
+
+      case "RETURN_CART": {
+        if (!arrive()) {
+          // The rack is blocked: leave the cart where they stand rather than stall in the aisle.
+          if (customer.walker.blockedMs > 4000) {
+            customer.cart = false;
+            this.leave(customer, route);
+          }
+          return;
+        }
+        customer.walker.facing = (customer.goal as Spot).facing ?? customer.walker.facing;
+        customer.cart = false;
+        this.play(customer, "reach", now, now + this.tuning.takeMs);
+        this.leave(customer, route);
+        return;
+      }
+
       case "BROWSE_WALK": {
         if (!arrive()) {
           heldUp();
@@ -752,6 +822,11 @@ export class GroceryMarket {
           if (this.wait(customer, dt, now)) return;
           if (now - customer.since < this.tuning.browseMs + this.tuning.shelfWaitMs) return;
           customer.missed += 1;
+          // A second empty shelf is enough: they put it all back and leave.
+          if (customer.missed >= 2) {
+            this.walkOut(customer, "empty-shelf", now);
+            return;
+          }
         }
         customer.list.shift();
         this.afterItem(customer, now);
@@ -953,6 +1028,9 @@ export class GroceryMarket {
   /** They make for the nearest door. */
   private leave(customer: Customer, route: Router): void {
     this.freePlaces(customer);
+    // The cart goes back on the rack first.
+    if (customer.cart && customer.state !== "RETURN_CART" && this.headForCart(customer, "RETURN_CART")) return;
+    customer.cart = false;
     const door = nearest(this.layout.exits, customer.walker.tile);
     customer.goal = door;
     customer.walker.facing = faceToward(customer.walker.tile, door, customer.walker.facing);

@@ -1,3 +1,4 @@
+import { displayName } from "@/lib/stackacres/display-names";
 import { SEED_SELLER } from "@/lib/stackacres/seed-seller";
 
 /** What a building or landmark is called, by the tag its prop carries. Tags with no entry get no label. */
@@ -8,6 +9,7 @@ const TAG_NAMES: Readonly<Record<string, string>> = {
   well: "Well",
   dock: "Dock",
   signpost: "Town Board",
+  trail: "Deep Woods Trail. Hunting Tags are sold at the Supply Store.",
   "supply-bus": "Supply Truck",
   inn: "City Inn & Lantern Lounge",
   tailor: "Tailor",
@@ -17,6 +19,17 @@ const TAG_NAMES: Readonly<Record<string, string>> = {
   markethall: "Market Hall",
   chapel: "Chapel",
   mill: "Mill",
+  gym: "Gym",
+  postoffice: "Post Office",
+  elevator: "Grain Elevator",
+  generalstore: "General Store",
+  salebarn: "Sale Barn",
+  "postoffice-counter": "Post Counter",
+  "elevator-counter": "Grain Counter",
+  "generalstore-counter": "Store Counter",
+  "salebarn-counter": "Sale Barn Counter",
+  firestation: "Fire Station",
+  policestation: "Police Station",
 };
 
 /** What the people who do a job for the farm are called, where a bare first name would not say who they are. */
@@ -26,7 +39,7 @@ const ROLES: Readonly<Record<string, string>> = {
 };
 
 function titleCase(name: string): string {
-  return name.charAt(0).toUpperCase() + name.slice(1);
+  return displayName(name);
 }
 
 /** The name for a prop tag, or null when the thing is not a landmark. */

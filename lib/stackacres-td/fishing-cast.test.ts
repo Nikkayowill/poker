@@ -1,4 +1,5 @@
 import sharp from "sharp";
+import { CHARACTER_CELL, CHARACTER_FEET_Y } from "./character-frame";
 import { describe, expect, it } from "vitest";
 import farmerRig from "@/public/stackacres-td/characters/farmer.json";
 import {
@@ -6,6 +7,7 @@ import {
   NIBBLE_MIN_MS,
   CAST_SHOWN_ABOVE_FEET,
   CAST_MAX_REACH,
+  CAST_SIDES,
   CAST_MIN_REACH,
   CAST_SWEEP_MS,
   ROD_TIP,
@@ -55,10 +57,10 @@ describe("castAnims", () => {
     expect(tension.yoyo).toBe(true);
   });
 
-  it("registers both sides of every beat under a unique key", () => {
+  it("registers every side of every beat under a unique key", () => {
     const keys = castAnims().map((a) => a.key);
     expect(new Set(keys).size).toBe(keys.length);
-    expect(keys).toHaveLength(6);
+    expect(keys).toHaveLength(12);
   });
 });
 
@@ -66,6 +68,8 @@ describe("rodOutFrame", () => {
   it("holds the last frame of the swing, where the rod is already out", () => {
     expect(rodOutFrame("left")).toBe(String(TAGS.get("fish_left")!.to));
     expect(rodOutFrame("right")).toBe(String(TAGS.get("fish_right")!.to));
+    expect(rodOutFrame("up")).toBe(String(TAGS.get("fish_up")!.to));
+    expect(rodOutFrame("down")).toBe(String(TAGS.get("fish_down")!.to));
   });
 });
 
@@ -95,6 +99,10 @@ describe("bobberSpot", () => {
     expect(bobberSpot(stand, "left", 40).x).toBeLessThan(stand.x);
     expect(bobberSpot(stand, "right", 40).x).toBeGreaterThan(stand.x);
     expect(bobberSpot(stand, "left", 40).y).toBe(bobberSpot(stand, "right", 40).y);
+    expect(bobberSpot(stand, "up", 40).y).toBeLessThan(stand.y);
+    expect(bobberSpot(stand, "down", 40).y).toBeGreaterThan(stand.y);
+    expect(bobberSpot(stand, "up", 40).x).toBe(stand.x);
+    expect(bobberSpot(stand, "down", 40).x).toBe(stand.x);
   });
 });
 
@@ -127,15 +135,15 @@ describe("ROD_TIP", () => {
     const frames = farmerRig.frames as Record<string, { frame: { x: number; y: number } }>;
     for (const [name, tip] of Object.entries(ROD_TIP)) {
       const { frame } = frames[name];
-      // The sprite's origin is his feet, 24 across and 44 down a 48px frame.
-      const x = frame.x + 24 + tip.x;
-      const y = frame.y + 44 + tip.y;
+      // The sprite's origin is his feet, in the middle of the frame and CHARACTER_FEET_Y down it.
+      const x = frame.x + CHARACTER_CELL / 2 + tip.x;
+      const y = frame.y + CHARACTER_FEET_Y + tip.y;
       expect(data[(y * info.width + x) * 4 + 3], `rod tip on frame ${name}`).toBe(255);
     }
   });
 
   it("covers the frames the fight and the wait hold", () => {
-    for (const side of ["left", "right"] as const) {
+    for (const side of CAST_SIDES) {
       expect(ROD_TIP[rodOutFrame(side)]).toBeDefined();
       expect(ROD_TIP[aimFrame(side)]).toBeDefined();
       const tension = castAnims().find((a) => a.key === castAnimKey("tension", side))!;

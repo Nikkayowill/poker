@@ -1,4 +1,8 @@
 import { cropFieldObstaclePlacements } from "./crop-field-obstacles";
+import { landTreeThickness } from "./land-tree-thickness";
+import { WOOD_HITS_TO_FELL, WOOD_PER_HIT_BY_THICKNESS } from "./wood";
+import { HITS_TO_BREAK, STONE_PER_SWING } from "./stone-nodes";
+import { treeThickness, WOOD_NODE_IDS } from "./tree-nodes";
 import { isWildMapTile, mapToSoilTile } from "./hoeable";
 import { acreAtMapTile } from "./acres";
 import { isFenceableMapTile } from "./fences";
@@ -25,6 +29,7 @@ import {
   createsStackAcresUnit,
   isOptimisticUnitId,
   predictStackAcresAction,
+  predictedTreeSwing,
   resolveOptimisticOutcome,
   unitIdsIn,
   withResolvedUnitIds,
@@ -92,6 +97,8 @@ function ctx(overrides: Partial<FarmPredictContext> = {}): FarmPredictContext {
     soilTiles: [],
     forageNodes: [],
     landObstacles: [],
+    woodNodes: [],
+    stoneNodes: [],
     fences: [],
     inventory: {},
     wheatPlots: [],
@@ -1054,7 +1061,10 @@ describe("clearing land", () => {
       ctx({ energy: { level: 50, updatedAt: NOW.toISOString() } }),
     );
     expect(patch?.energy?.level).toBe(50 - LAND_SWING_ENERGY);
-    expect(patch?.inventory?.wood).toBe(def.perHit);
+    // A tree pays by its trunk, so the guess is the same number the server pays.
+    const thickness = landTreeThickness(tree);
+    expect(thickness).toBeDefined();
+    expect(patch?.inventory?.wood).toBe(WOOD_PER_HIT_BY_THICKNESS[thickness ?? "medium"]);
     const guessed = patch?.landObstacles?.find((obstacle) => obstacle.id === tree.id);
     expect(guessed?.hitsRemaining).toBe(def.hits - 1);
     expect(guessed?.cleared).toBe(false);
@@ -1179,5 +1189,50 @@ describe("predictStackAcresAction: hogs and steers", () => {
     const patch = predictStackAcresAction({ action: "feed", unitId: hungry.id }, ctx({ units: [hungry], inventory: { corn: 2 } }));
     expect(patch?.units?.[0].feedBonus).toBe(2);
     expect(patch?.inventory?.corn).toBe(1);
+  });
+});
+
+describe("swings at trees and boulders", () => {
+  const treeId = WOOD_NODE_IDS[0];
+  const tree = { nodeId: treeId, ready: true, hitsRemaining: WOOD_HITS_TO_FELL, respawnProgress: null };
+  const boulder = { nodeId: "stone:mine-1" as const, ready: true, hitsRemaining: HITS_TO_BREAK, respawnProgress: null };
+
+  it("takes the tree's health down and pays the Wood on the tap", () => {
+    const patch = predictStackAcresAction({ action: "chop-tree", nodeId: treeId }, ctx({ woodNodes: [tree] }));
+    expect(patch?.woodNodes?.[0]).toMatchObject({ ready: true, hitsRemaining: WOOD_HITS_TO_FELL - 1 });
+    expect(patch?.inventory?.wood).toBe(WOOD_PER_HIT_BY_THICKNESS[treeThickness(treeId)]);
+    expect(patch?.energy?.level).toBeLessThan(100);
+  });
+
+  it("counts every swing in a quick run: each guess starts from the one before", () => {
+    let farm = ctx({ woodNodes: [tree] });
+    const lefts: number[] = [];
+    for (let swing = 0; swing < WOOD_HITS_TO_FELL; swing += 1) {
+      const patch = predictStackAcresAction({ action: "chop-tree", nodeId: treeId }, farm);
+      expect(patch).not.toBeNull();
+      farm = { ...farm, ...patch } as FarmPredictContext;
+      lefts.push(farm.woodNodes[0].hitsRemaining);
+    }
+    expect(lefts).toEqual([2, 1, 0]);
+    // Down: no more health, regrowing, and a further swing guesses nothing at all.
+    expect(farm.woodNodes[0]).toMatchObject({ ready: false, hitsRemaining: 0, respawnProgress: 0 });
+    expect(predictStackAcresAction({ action: "chop-tree", nodeId: treeId }, farm)).toBeNull();
+    expect(predictedTreeSwing(treeId, farm)).toBeNull();
+  });
+
+  it("guesses nothing for a tired farmer, so the server's refusal is the answer", () => {
+    const tired = ctx({ woodNodes: [tree], energy: { level: 0, updatedAt: NOW.toISOString() } });
+    expect(predictStackAcresAction({ action: "chop-tree", nodeId: treeId }, tired)).toBeNull();
+  });
+
+  it("takes a boulder's health down and pays the Stone on the tap, until it breaks", () => {
+    let farm = ctx({ stoneNodes: [boulder] });
+    for (let swing = 1; swing <= HITS_TO_BREAK; swing += 1) {
+      const patch = predictStackAcresAction({ action: "mine-stone", nodeId: boulder.nodeId }, farm);
+      expect(patch?.inventory?.stone).toBe(STONE_PER_SWING * swing);
+      farm = { ...farm, ...patch } as FarmPredictContext;
+    }
+    expect(farm.stoneNodes[0]).toMatchObject({ ready: false, hitsRemaining: 0 });
+    expect(predictStackAcresAction({ action: "mine-stone", nodeId: boulder.nodeId }, farm)).toBeNull();
   });
 });

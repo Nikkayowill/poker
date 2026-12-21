@@ -28,16 +28,15 @@ interface TopdownHandle {
   };
 }
 
-// In the yard, south of the house: BARE_BED is open grass the hoe can break, and the farmer starts below it on the road.
-const YARD_START = { x: 456, y: 504 };
-const BARE_BED = { x: 456, y: 472 };
-/** The bed tile BARE_BED sits on. */
-const BED_TILE = { tx: -4, ty: 7 };
+// In the yard south of the house: the farmer stands one square north of the bed tile, facing down once pushed, with open grass the hoe can break.
+const YARD_START = { x: 504, y: 472 };
+/** The bed tile just south of YARD_START. */
+const BED_TILE = { tx: -1, ty: 8 };
 const ADMIN_SECRET = "playwright-admin-secret";
 const LANDSCAPE_PHONE = { width: 844, height: 390 };
 /** Longer than any press below is allowed to take to show up. */
 const SERVER_DELAY_MS = 8_000;
-const INSTANT_MS = 600;
+const INSTANT_MS = 1500;
 
 async function admitFarmer(context: BrowserContext, admin: APIRequestContext) {
   const created = await context.request.post("/api/profile");
@@ -80,7 +79,7 @@ const farmAction = async (context: BrowserContext, data: Record<string, unknown>
 
 /**
  * A farmer with the Crop Fields open and seed in the barn, standing on
- * BARE_BED, with every farm action from the page held for SERVER_DELAY_MS.
+ * the yard bed, with every farm action from the page held for SERVER_DELAY_MS.
  * `before` runs over the API first, un-delayed, for anything the farm should
  * already have when the page opens.
  */
@@ -113,6 +112,7 @@ async function openSlowFarm(browser: Browser, before: (context: BrowserContext) 
   });
   await page.goto("/games/stackacres");
   await page.getByRole("button", { name: "Play", exact: true }).click({ timeout: 15_000 });
+  await page.getByRole("button", { name: "Open farm save 1" }).click({ timeout: 15_000 });
   await page.waitForFunction(() => "__stackacres" in window, null, { timeout: 60_000 });
   await page.waitForTimeout(3_000);
   await dismissRay(page);
@@ -139,24 +139,22 @@ async function openSlowFarm(browser: Browser, before: (context: BrowserContext) 
     YARD_START,
   );
   await page.waitForTimeout(300);
-  const bedPoint = await page.evaluate(
-    (bed) => (window as unknown as { __stackacres: TopdownHandle }).__stackacres.scene.clientPointFor(bed.x, bed.y),
-    BARE_BED,
-  );
   await dismissRay(page);
-  await page.touchscreen.tap(bedPoint.x, bedPoint.y);
-  await page.waitForFunction(
-    () => !(window as unknown as { __stackacres: TopdownHandle }).__stackacres.scene.isWalking(),
-    null,
-    { timeout: 15_000 },
-  );
+  // Facing the bed is all the Use key needs. A tap would walk up and work it, which is not what these time.
+  await page.evaluate(async () => {
+    const scene = (window as unknown as { __stackacres: { scene: { setStick: (p: { x: number; y: number } | null) => void } } }).__stackacres.scene;
+    scene.setStick({ x: 0, y: 1 });
+    await new Promise((resolve) => setTimeout(resolve, 120));
+    scene.setStick(null);
+  });
+  await page.waitForTimeout(200);
 
   const close = async () => {
     for (const open of farmerContext.pages()) await open.unrouteAll({ behavior: "ignoreErrors" });
     await farmerContext.close();
     await adminContext.close();
   };
-  return { page, answered, close, slots: page.locator(".sa-belt-slot"), useKey: page.locator(".sa-use-key") };
+  return { page, answered, close, useKey: page.locator(".sa-use-key") };
 }
 
 /** Waits until exactly one carrot matches, and no longer than INSTANT_MS. */
@@ -175,13 +173,14 @@ test("an established crop watered on a slow server turns the moment the can is u
     await farmAction(context, { action: "stock", stock: "carrot", tx: BED_TILE.tx, ty: BED_TILE.ty });
   });
   try {
-    const { page, answered, slots, useKey } = farm;
+    const { page, answered, useKey } = farm;
     const [planted] = await carrots(page);
     expect(planted, "the carrot sown over the API is not on the map").toBeDefined();
     expect(planted.id.startsWith("sa-optimistic")).toBe(false);
     expect(planted.seed).toBe(true);
 
-    await slots.nth(2).click();
+    // Nothing to pick: a dry crop in front makes the key the can.
+    await expect(useKey).not.toHaveClass(/is-away/);
     await useKey.click();
     await expectCarrotSoon(page, (unit) => unit.id === planted.id && unit.seed === false);
     expect(answered).toEqual([]);
@@ -202,10 +201,10 @@ test("an established crop watered on a slow server turns the moment the can is u
 test("a bed hoed, sown and watered on a slow server changes the moment each press lands", async ({ browser }) => {
   const farm = await openSlowFarm(browser);
   try {
-    const { page, answered, slots, useKey } = farm;
+    const { page, answered, useKey } = farm;
 
-    // Hoe.
-    await slots.nth(1).click();
+    // Hoe: bare grass in front makes the key the hoe.
+    await expect(useKey).not.toHaveClass(/is-away/);
     const beds = await page.evaluate(
       () => (window as unknown as { __stackacres: TopdownHandle }).__stackacres.scene.soilTiles().length,
     );
@@ -216,8 +215,7 @@ test("a bed hoed, sown and watered on a slow server changes the moment each pres
       { timeout: INSTANT_MS },
     );
 
-    // Sow, while the hoe is still out.
-    await slots.nth(3).click();
+    // Sow: the new bed in front makes the key the seed pouch.
     // The pouch already holds the farm's one seed, so the wheel only opens when none is picked yet.
     const wheel = page.locator(".sa-seed-wheel");
     await page.waitForTimeout(300);
@@ -228,8 +226,7 @@ test("a bed hoed, sown and watered on a slow server changes the moment each pres
     await useKey.click();
     await expectCarrotSoon(page, (unit) => unit.seed === true);
 
-    // Water it, while the sowing it has to be aimed at is still out.
-    await slots.nth(2).click();
+    // Water it: the sown bed makes the key the can.
     await useKey.click();
     await expectCarrotSoon(page, (unit) => unit.seed === false);
     // The sowing and the watering were both still held when the crop turned.

@@ -1,3 +1,4 @@
+import { BrowserOnly } from "@/components/shell/browser-only";
 import Link from "next/link";
 
 const FAQ: Array<{ q: string; a: React.ReactNode }> = [
@@ -54,6 +55,9 @@ export function HelpPage() {
       </header>
 
       <article className="legal-page-document">
+        <BrowserOnly>
+          <p>Signed in with Google? <Link href="/auth/reset-password">Set app password</Link> to use the same email, Gold and farm in the mobile app.</p>
+        </BrowserOnly>
         <p><Link href="/legal/delete-account">Delete my StackChips account and data</Link></p>
         <dl className="info-faq-list">
           {FAQ.map(({ q, a }) => (

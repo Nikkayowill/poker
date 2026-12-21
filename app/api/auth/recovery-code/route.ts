@@ -8,6 +8,7 @@ import { withRequestSessionCookie } from "@/lib/server/session";
 const recovery = z.object({ email: z.email(), code: z.string().regex(/^\d{6,10}$/) });
 
 export async function POST(request: NextRequest) {
+  if (process.env.NEXT_PUBLIC_NATIVE_RECOVERY_CODES !== "1") return new NextResponse(null, { status: 404 });
   if (request.headers.get("origin") !== request.nextUrl.origin ||
       request.headers.get("content-type") !== "application/json") {
     return new NextResponse(null, { status: 403 });

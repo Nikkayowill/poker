@@ -129,6 +129,7 @@ export function AccountEntryCard({
   const [captchaLoadFailed, setCaptchaLoadFailed] = useState(false);
   const [passwordVisible, setPasswordVisible] = useState(false);
   const native = useBrowserPlatform() === "native";
+  const recoveryCodesEnabled = process.env.NEXT_PUBLIC_NATIVE_RECOVERY_CODES === "1";
   const [resetEmail, setResetEmail] = useState("");
   const [recoveryCode, setRecoveryCode] = useState("");
   const [checkingCode, setCheckingCode] = useState(false);
@@ -152,7 +153,7 @@ export function AccountEntryCard({
   const handleForgotPassword = () => {
     const trimmed = email.trim();
     if (!trimmed) {
-      setFormError('Enter your email above, then tap "Forgot password?" again.');
+      setFormError('Enter your email above, then request recovery again.');
       return;
     }
     // Same gate submitEmailForm applies below: Supabase's captcha protection
@@ -445,7 +446,14 @@ export function AccountEntryCard({
 
                     {/* Sign-in mode only: a create-account form has no
                         password to have forgotten yet. */}
-                    {emailMode === "sign-in" && (
+                    {native && emailMode === "sign-in" && (
+                      <p className="account-entry-footnote">
+                        Used Google? Sign in with Google at www.stackchips.app in your browser.
+                        Open Help, choose “Set app password”, then sign in here with that email and password.
+                        {!recoveryCodesEnabled && " Locked out? Contact support@stackchips.app for help."}
+                      </p>
+                    )}
+                    {emailMode === "sign-in" && (!native || recoveryCodesEnabled) && (
                       <div className="entry-forgot-row">
                         <button
                           type="button"
@@ -453,7 +461,7 @@ export function AccountEntryCard({
                           disabled={busy}
                           onClick={handleForgotPassword}
                         >
-                          {native ? "Google account or forgot password? Send a code" : "Forgot password?"}
+                          {native ? "Send a recovery code" : "Forgot password?"}
                         </button>
                         {resetEmail && !native && (
                           <span className="entry-forgot-sent" role="status">
@@ -463,7 +471,7 @@ export function AccountEntryCard({
                       </div>
                     )}
 
-                    {native && emailMode === "sign-in" && resetEmail && (
+                    {native && recoveryCodesEnabled && emailMode === "sign-in" && resetEmail && (
                       <div className="account-email-fields">
                         <label>
                           Enter the code sent to {resetEmail} to set a password for that account.

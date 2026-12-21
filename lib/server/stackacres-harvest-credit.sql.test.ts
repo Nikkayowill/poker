@@ -65,8 +65,8 @@ describe.skipIf(!CONTAINER)("credit_homestead_harvest against real Postgres", ()
       "20260919030825_stackacres_stone_nodes.sql",
       "20260920225058_stackacres_wood_stone_inventory.sql",
       "20261220222939_stackacres_save_slots.sql",
-      "20261221010000_stackacres_atomic_commits.sql",
-      "20261221020000_stackacres_atomic_harvest_credit.sql",
+      "20261221024222_stackacres_atomic_commits.sql",
+      "20261221024233_stackacres_atomic_harvest_credit.sql",
     ]) {
       await psql(migration(file));
     }

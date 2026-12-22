@@ -50,7 +50,7 @@ import {
 } from "@/lib/profile/session-continuity";
 import { useStoredPreference } from "@/components/use-stored-preference";
 import { useAppShell } from "@/components/shell/app-shell";
-import { browserPlatform } from "@/components/shell/browser-only";
+import { browserPlatform, useHidePurchases } from "@/components/shell/browser-only";
 import { playSound, primeTableSounds } from "@/lib/audio/sound-effects";
 import { gameOnSound } from "@/lib/audio/ui-sounds";
 import {
@@ -1688,6 +1688,7 @@ export function PokerApp() {
   // Recomputed each render rather than stored: nothing else can change it, and
   // a claim that lands flips lastDailyClaimAt on the profile this reads.
   const dailyGold = dailyGoldState(profile, new Date());
+  const hidePurchases = useHidePurchases();
 
   const lobbyMenuItems: MenuItem[] = [
     // First, and only for an account that can actually take it. A guest's
@@ -1715,7 +1716,7 @@ export function PokerApp() {
     // as an equal-weight row, which read as two competing stores in one
     // dropdown. It now lives as the small heart button in the header instead
     // (DonateButton, below), so this is the only purchase path left here.
-    { kind: "link", label: "Buy Gold", href: gameId ? `/store/gold?table=${gameId}` : "/store/gold", icon: <Coins size={15} /> },
+    ...(hidePurchases ? [] : [{ kind: "link" as const, label: "Buy Gold", href: gameId ? `/store/gold?table=${gameId}` : "/store/gold", icon: <Coins size={15} /> }]),
     { kind: "link", label: "Leaderboard", href: "/leaderboard", icon: <Trophy size={15} /> },
     { kind: "separator" },
     {

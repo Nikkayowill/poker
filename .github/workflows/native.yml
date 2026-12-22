@@ -35,8 +35,17 @@ jobs:
           CAPACITOR_SERVER_URL: https://www.stackchips.app
       - if: matrix.platform == 'android'
         working-directory: android
+        env:
+          UPLOAD_KEYSTORE_B64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_B64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           export JAVA_HOME="$JAVA_HOME_21_X64"
+          if [ -n "$UPLOAD_KEYSTORE_B64" ]; then
+            echo "$UPLOAD_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/upload.jks"
+            export ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/upload.jks"
+          fi
           ./gradlew --no-daemon :app:bundleRelease :app:assembleDebug
           mkdir ../artifacts
           cp app/build/outputs/bundle/release/*.aab app/build/outputs/apk/debug/*.apk ../artifacts/

@@ -57,6 +57,7 @@ import { TableLoadingSplash } from "./table-loading-splash";
 import { PlayingCard } from "./playing-card";
 import { isWinningCard, winningCardKeys } from "@/lib/game/winning-cards";
 import { MAX_MISSED_TURNS } from "@/lib/game/engine";
+import { useHidePurchases } from "@/components/shell/browser-only";
 
 /**
  * A seat's width, as a fraction of the table's width and of its height.
@@ -937,6 +938,7 @@ export function PokerTable({
     if (game.roomCode) void copyToClipboard(game.roomCode);
   }, [game.roomCode, copyToClipboard]);
 
+  const hidePurchases = useHidePurchases();
   const menuItems = useMemo((): MenuItem[] => {
     const items: MenuItem[] = [
       {
@@ -996,7 +998,7 @@ export function PokerTable({
       // this in-game menu only offered "Support StackChips", so a player who
       // opened it mid-session saw a donate link where they expected the
       // store. Donating now lives in the header instead (DonateButton).
-      { kind: "link", label: "Buy Gold", href: `/store/gold?table=${game.id}`, icon: <Coins size={15} /> },
+      ...(hidePurchases ? [] : [{ kind: "link" as const, label: "Buy Gold", href: `/store/gold?table=${game.id}`, icon: <Coins size={15} /> }]),
       { kind: "link", label: "Leaderboard", href: "/leaderboard", icon: <Trophy size={15} /> },
       { kind: "separator" },
     );
@@ -1023,7 +1025,7 @@ export function PokerTable({
     stackInBigBlinds, onToggleStackInBigBlinds,
     game.isPrivate, game.roomCode,
     game.id, game.isSeated, roomCodeCopied, copyRoomCode, profile, onCustomize, onSignIn,
-    onSignOut, onLeaveSeat, requestLeave,
+    onSignOut, onLeaveSeat, requestLeave, hidePurchases,
   ]);
 
   if (!landscape) {

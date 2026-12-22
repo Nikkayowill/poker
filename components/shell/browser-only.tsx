@@ -22,3 +22,8 @@ export function BrowserOnly({ children, fallback = null }: { children: ReactNode
   if (mode === "pending") return null;
   return mode === "web" ? children : fallback;
 }
+
+// True until a browser is confirmed, so store entries never flash in the native app.
+export function useHidePurchases() {
+  return useSyncExternalStore(subscribe, browserPlatform, () => "pending") !== "web";
+}

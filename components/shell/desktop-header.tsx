@@ -20,9 +20,11 @@ import { GoldBadge } from "@/components/profile/gold-badge";
 import { ProfileAvatar } from "@/components/profile/profile-avatar";
 import { Menu, type MenuItem } from "@/components/nav/menu";
 import { useAppShell } from "@/components/shell/app-shell";
+import { useHidePurchases } from "@/components/shell/browser-only";
 
 export function DesktopHeader({ profile }: { profile: PlayerProfile }) {
   const { musicEnabled, toggleMenuMusic } = useAppShell();
+  const hidePurchases = useHidePurchases();
 
   // Deliberately no sign-in/out or edit-profile row here: those live behind
   // Supabase auth flows and modal state that stay local to poker-app.tsx (see
@@ -30,7 +32,7 @@ export function DesktopHeader({ profile }: { profile: PlayerProfile }) {
   // where they still live, at `/`, rather than duplicating that logic here.
   const items: MenuItem[] = [
     { kind: "link", label: "Collection", href: "/collection", icon: <LayoutGrid size={15} /> },
-    { kind: "link", label: "Buy Gold", href: "/store/gold", icon: <Coins size={15} /> },
+    ...(hidePurchases ? [] : [{ kind: "link" as const, label: "Buy Gold", href: "/store/gold", icon: <Coins size={15} /> }]),
     { kind: "link", label: "Leaderboard", href: "/leaderboard", icon: <Trophy size={15} /> },
     { kind: "separator" },
     {

@@ -1,4 +1,5 @@
-import { test as base, type Browser, type BrowserContext } from "@playwright/test";
+import { expect as check, test as base, type APIRequestContext, type Browser, type BrowserContext } from "@playwright/test";
+import { growDayAt } from "@/lib/stackacres/clock";
 
 /**
  * Closes the first-run spotlight tour the moment it appears.
@@ -72,6 +73,37 @@ export const test = base.extend<{ context: BrowserContext }, { browser: Browser 
     }
   }, { scope: "worker" }],
 });
+
+/** Whether it rains on a farm's growing day, and on the next. */
+export interface FarmWeather {
+  readonly today: boolean;
+  readonly tomorrow: boolean;
+}
+
+/**
+ * A guest let into StackAcres whose farm has the weather a spec needs. Rain is rolled per farm and waters
+ * crops by itself, so a spec about dry ground has to ask for it. A guest with the wrong weather is dropped
+ * for a new one. `context` is left signed in as the one kept, with its first morning already begun.
+ */
+export async function admitWithWeather(
+  context: BrowserContext,
+  admin: APIRequestContext,
+  wanted: (weather: FarmWeather) => boolean = (weather) => !weather.today && !weather.tomorrow,
+): Promise<{ id: string; goldBalance: number }> {
+  for (let attempt = 0; attempt < 100; attempt += 1) {
+    await context.clearCookies();
+    const created = await context.request.post("/api/profile");
+    check(created.ok()).toBe(true);
+    const { profile } = (await created.json()) as { profile: { id: string; goldBalance: number } };
+    check((await admin.post("/api/admin/stackacres-access", { data: { profileId: profile.id, allowed: true } })).ok()).toBe(true);
+    const begun = await context.request.post("/api/stackacres/actions", { data: { action: "begin-day" } });
+    check(begun.ok()).toBe(true);
+    const farm = (await begun.json()) as { rainyDays: number[]; clock: { offsetMs: number; serverNowMs: number } };
+    const day = growDayAt(farm.clock.serverNowMs, farm.clock.offsetMs);
+    if (wanted({ today: farm.rainyDays.includes(day), tomorrow: farm.rainyDays.includes(day + 1) })) return profile;
+  }
+  throw new Error("no farm with that weather in 100 tries");
+}
 
 export {
   expect,

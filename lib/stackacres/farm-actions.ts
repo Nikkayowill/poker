@@ -229,6 +229,8 @@ export type Action =
   | { action: "sleep" }
   // A new farm's clock starts at 6 AM. Sent once by the client on a fresh farm's first load.
   | { action: "begin-day" }
+  // Today's rain, for a farm that was awake at 6 AM. Sent by the client when a crop outdoors is dry in the rain.
+  | { action: "settle-rain" }
   // NPC friendship: a gift, from the friendship dialogue's own item picker.
   // See lib/stackacres/friendship.ts's own header.
   | { action: "give-gift"; npc: NpcId; item: MachineItemId }

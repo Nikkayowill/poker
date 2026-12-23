@@ -231,6 +231,12 @@ __setTrowelCritChanceForTest(0);
 // skipped the refund entirely.
 // The service rolls with secureRandom; these tests pin outcomes by spying on Math.random.
 vi.mock("@/lib/secure-random", () => ({ secureRandom: () => Math.random() }));
+// Weather rolls per farm and these farms are random, so every day here is dry. Rain has its own tests in
+// stackacres-sleep-service.test.ts.
+vi.mock("@/lib/stackacres/weather", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/stackacres/weather")>()),
+  isRainyDay: () => false,
+}));
 
 vi.mock("./stackacres-store", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./stackacres-store")>();
@@ -2528,6 +2534,8 @@ describe("the currency wall", () => {
       "request-contract",
       "retire",
       "sell",
+      // Moves no Gold either way: today's rain on the crops outdoors.
+      "settle-rain",
       // PAYS Gold: what a bus that has left carried, once, keyed by the bus (lib/server/stackacres-supply-bus-store.ts).
       "settle-supply-bus",
       // PAYS Gold: every ready hog and steer at the sale barn, by weight, one

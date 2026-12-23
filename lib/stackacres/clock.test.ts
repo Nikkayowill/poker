@@ -5,6 +5,7 @@ import {
   WAKE_HOUR,
   canSleepAt,
   clockLabel,
+  farmClockAt,
   gameHourAt,
   offsetAfterSleep,
 } from "./clock";
@@ -105,5 +106,19 @@ describe("clockLabel", () => {
     expect(clockLabel(12 + 50 / 60)).toBe("12:50 PM");
     expect(clockLabel(13)).toBe("1:00 PM");
     expect(clockLabel(24)).toBe("12:00 AM");
+  });
+});
+
+describe("farmClockAt", () => {
+  it("turns the hour and both days over together when a sleep moves the offset", () => {
+    const night = at(22);
+    expect(farmClockAt(night, 0)).toMatchObject({ hour: 22, day: 1000, growDay: 1000 });
+    expect(farmClockAt(night, offsetAfterSleep(night, 0))).toEqual({ hour: WAKE_HOUR, day: 1001, growDay: 1001 });
+  });
+
+  it("keeps the day number of a sleep taken after midnight, and still turns the growing day", () => {
+    const late = at(3);
+    expect(farmClockAt(late, 0)).toMatchObject({ day: 1000, growDay: 999 });
+    expect(farmClockAt(late, offsetAfterSleep(late, 0))).toEqual({ hour: WAKE_HOUR, day: 1000, growDay: 1000 });
   });
 });

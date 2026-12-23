@@ -44,6 +44,7 @@ import {
   buyStackAcresLoungeRefreshment,
   collectStackAcresLoungeTill,
   stockStackAcresLounge,
+  settleStackAcresRain,
   sleepStackAcres,
   beginStackAcresDay,
   retireStackAcresStock,
@@ -368,6 +369,7 @@ const bodySchema = z.discriminatedUnion("action", [
   // reads the hour itself and refuses by day. Moves nothing else.
   z.object({ action: z.literal("sleep") }),
   z.object({ action: z.literal("begin-day") }),
+  z.object({ action: z.literal("settle-rain") }),
   // Processing: wheat, machines, Town Contracts. Move no Gold.
   z.object({
     action: z.literal("place-machine"),
@@ -667,6 +669,8 @@ function run(token: string, action: StackAcresAction, now: Date) {
       return sleepStackAcres(token, now);
     case "begin-day":
       return beginStackAcresDay(token, now);
+    case "settle-rain":
+      return settleStackAcresRain(token, now);
     case "buy-hunting-tag":
       return buyStackAcresHuntingTag(token, now);
     case "start-hunt":

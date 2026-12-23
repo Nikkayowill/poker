@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext, type BrowserContext, type Page } from "./fixtures";
+import { admitWithWeather, expect, test, type APIRequestContext, type BrowserContext, type Page } from "./fixtures";
 
 /**
  * Hoe, sow and water one bed back to back on a slow server, and the ground has
@@ -39,13 +39,7 @@ const SERVER_DELAY_MS = 8_000;
 const INSTANT_MS = 1500;
 
 async function admitFarmer(context: BrowserContext, admin: APIRequestContext) {
-  const created = await context.request.post("/api/profile");
-  expect(created.ok()).toBe(true);
-  const { profile } = (await created.json()) as { profile: { id: string; goldBalance: number } };
-  const granted = await admin.post("/api/admin/stackacres-access", {
-    data: { profileId: profile.id, allowed: true },
-  });
-  expect(granted.ok()).toBe(true);
+  const profile = await admitWithWeather(context, admin);
   const topped = await admin.post("/api/admin/gold/adjust", {
     data: { profileId: profile.id, delta: 400_000 - profile.goldBalance },
   });

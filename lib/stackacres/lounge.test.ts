@@ -35,6 +35,17 @@ describe("the Lounge kitchen", () => {
     expect(soon.stock.bread).toBe(2);
   });
 
+  it("recovers stock saved after the original empty till had expired", () => {
+    const fresh = newLoungeState(T0);
+    const state = { ...fresh, stock: { bread: 3 }, till: { ...fresh.till, since: after(25).toISOString() } };
+
+    const recovered = settleLounge(state, after(25.5));
+
+    expect(recovered.stock).toEqual({ bread: 2 });
+    expect(recovered.till.takings).toBe(loungeMealPrice("bread"));
+    expect(recovered.till.openedAt).toBe(after(25).toISOString());
+  });
+
   it("stops taking money once the till has held a day", () => {
     const state = { ...newLoungeState(T0), stock: { bread: 500 } };
     const settled = settleLounge(state, after(100));

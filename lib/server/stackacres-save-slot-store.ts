@@ -145,9 +145,11 @@ globalThis.__riverStackAcresSaveSlotTouches = lastTouched;
 export async function touchStackAcresSaveSlot(ownerProfileId: string, slot: number, generation: string, now = Date.now()): Promise<boolean> {
   if (!Number.isInteger(slot) || slot < 1 || slot > STACKACRES_SAVE_SLOT_COUNT) return false;
   const slotKey = key(ownerProfileId, slot);
-  const last = lastTouched.get(slotKey);
+  // Per generation, so a replacement farm is not held back by the one it replaced.
+  const touchKey = `${slotKey}:${generation}`;
+  const last = lastTouched.get(touchKey);
   if (last !== undefined && now - last < SAVE_SLOT_TOUCH_MS) return false;
-  lastTouched.set(slotKey, now);
+  lastTouched.set(touchKey, now);
   const at = new Date(now).toISOString();
   const supabase = adminClient();
   if (!supabase) {
@@ -166,7 +168,7 @@ export async function touchStackAcresSaveSlot(ownerProfileId: string, slot: numb
     .eq("farm_cleared", false)
     .not("farm_profile_id", "is", null);
   if (error) {
-    lastTouched.delete(slotKey);
+    lastTouched.delete(touchKey);
     throw new Error(`Could not mark the farm save played: ${error.message}`);
   }
   return true;

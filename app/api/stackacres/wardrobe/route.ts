@@ -3,6 +3,7 @@ import { z } from "zod";
 import { buyOwnedItem, listOwnedCosmetics } from "@/lib/server/cosmetics-store";
 import { ensurePlayerAndFarmSave, stackAcresActionGate } from "@/lib/server/profile-store";
 import { publicErrorMessage } from "@/lib/server/public-error";
+import { ArcadeRequestError, toArcadeErrorResponse } from "@/lib/server/arcade-request";
 import { enforceRateLimit } from "@/lib/server/rate-limit";
 import { readSessionToken, withRequestSessionCookie } from "@/lib/server/session";
 import { stackacresLocked, tokenHasStackAcresAccess } from "@/lib/server/stackacres-access";
@@ -55,7 +56,7 @@ export async function GET(request: NextRequest) {
     const { player, farmProfileId } = await ensurePlayerAndFarmSave(token, farmTarget(request));
     return NextResponse.json(await wardrobeView({ playerId: player.id, farmProfileId }));
   } catch (error) {
-    return NextResponse.json({ error: publicErrorMessage(error, "Could not load your look.") }, { status: 500 });
+    return toArcadeErrorResponse(error, "Could not load your look.");
   }
 }
 
@@ -102,7 +103,7 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: "You already have that." }, { status: 409 });
       }
       const bought = await buyOwnedItem(token, profile, wardrobeCosmeticId(item.id), item.price);
-      return withRequestSessionCookie(request, NextResponse.json({ ...(await wardrobeView(owners)), profile: bought.profile }), token);
+      return withRequestSessionCookie(request, NextResponse.json({ ...(await wardrobeView(owners)), profile: { ...bought.profile, id: farmProfileId } }), token);
     }
 
     const [{ raw }, owned] = await Promise.all([readFarmerWardrobe(profile.id), ownedWardrobe(owners)]);
@@ -134,6 +135,7 @@ export async function POST(request: NextRequest) {
     }
     return withRequestSessionCookie(request, NextResponse.json(await wardrobeView(owners)), token);
   } catch (error) {
+    if (error instanceof ArcadeRequestError) return toArcadeErrorResponse(error, "Could not save your look.");
     return NextResponse.json({ error: publicErrorMessage(error, "Could not save your look.") }, { status: 400 });
   }
 }

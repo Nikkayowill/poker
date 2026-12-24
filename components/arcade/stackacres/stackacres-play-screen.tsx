@@ -14,9 +14,12 @@ import { ProfileModal } from "@/components/profile/profile-modal";
 import type { PlayerProfile } from "@/lib/profile/types";
 import { StackAcresKeyboardSettings } from "../stackacres-td/keyboard-settings";
 import { StackAcresLake } from "./stackacres-lake";
+import { dropCachedStackAcresView } from "@/lib/stackacres/save-visit";
 import { StackAcresPixelIcon } from "./stackacres-pixel-icon";
 
 interface StackAcresPlayScreenProps {
+  /** Why the player was sent back here. Opens on the save list with it showing. */
+  notice: string | null;
   onStart: () => void;
   /** Loads the save just picked, and settles once it is on hand (or failed). Nothing of a farm is read before this. */
   onSaveChosen: (save: string) => Promise<void>;
@@ -33,14 +36,14 @@ type FarmSaveSlot = { generation: string; slot: number; exists: boolean; name: s
 /** How long the title screen takes to go to black for the opening. */
 const PLAY_TO_BLACK_MS = 520;
 
-export function StackAcresPlayScreen({ onStart, onSaveChosen, willOpen, profile, onProfileSaved }: StackAcresPlayScreenProps) {
+export function StackAcresPlayScreen({ notice, onStart, onSaveChosen, willOpen, profile, onProfileSaved }: StackAcresPlayScreenProps) {
   const [isActive, setIsActive] = useState(true);
   const [isStarting, setIsStarting] = useState(false);
   const [toBlack, setToBlack] = useState(false);
-  const [menu, setMenu] = useState<MenuView>("root");
+  const [menu, setMenu] = useState<MenuView>(notice ? "saves" : "root");
   const [saveSlots, setSaveSlots] = useState<FarmSaveSlot[]>([]);
-  const [saveSlotsLoading, setSaveSlotsLoading] = useState(false);
-  const [saveSlotsError, setSaveSlotsError] = useState<string | null>(null);
+  const [saveSlotsLoading, setSaveSlotsLoading] = useState(notice !== null);
+  const [saveSlotsError, setSaveSlotsError] = useState<string | null>(notice);
   const [selectingSlot, setSelectingSlot] = useState<number | null>(null);
   const [deletingSlot, setDeletingSlot] = useState<number | null>(null);
   const [savesNonce, setSavesNonce] = useState(0);
@@ -156,6 +159,7 @@ export function StackAcresPlayScreen({ onStart, onSaveChosen, willOpen, profile,
         }
         throw new Error(data?.error ?? "Could not delete that farm.");
       }
+      dropCachedStackAcresView(`${slot}:${save.generation}`);
       setSaveSlotsLoading(true);
       setSavesNonce((n) => n + 1);
     } catch (error) {

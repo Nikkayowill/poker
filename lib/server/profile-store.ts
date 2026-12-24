@@ -8,6 +8,7 @@ import { BACKSTOP_COOLDOWN_MS, BACKSTOP_GRANT } from "@/lib/profile/backstop";
 import { isSameUtcDay } from "@/lib/profile/daily-gold";
 import { adminClient } from "./supabase-admin";
 import { ArcadeRequestError } from "./arcade-request";
+import { SAVE_GONE_REASON } from "@/lib/stackacres/save-visit";
 import { type FarmTarget, currentStackAcresSaveSlot, farmProfileIdForRequest } from "./stackacres-save-slot-context";
 import {
   activateStackAcresSaveSlot,
@@ -330,7 +331,7 @@ export async function ensureProfile(token: string, preferredName?: string): Prom
 /** The farm profile behind one of a player's saves. Slot 1 is the player's own. */
 async function farmProfileIdOf(ownerProfileId: string, { slot, generation }: FarmTarget): Promise<string> {
   const found = await readStackAcresSaveSlotFarm(ownerProfileId, slot, generation);
-  if (!found) throw new ArcadeRequestError<never>(FARM_SAVE_GONE, 409);
+  if (!found) throw new ArcadeRequestError<never, typeof SAVE_GONE_REASON>(FARM_SAVE_GONE, 409, { reason: SAVE_GONE_REASON });
   if (found !== ownerProfileId) farmProfileOwners.set(found, ownerProfileId);
   return found;
 }

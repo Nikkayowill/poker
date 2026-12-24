@@ -55,6 +55,12 @@ export function firstDaysStart(newFarm: boolean): FirstDaysState {
   return newFarm ? { done: [], hidden: false } : { done: ["letter"], hidden: true };
 }
 
+/** Slot 1 can reuse a deleted farm's profile id. An unclaimed pouch means the list starts over. */
+export function initialFirstDays(starterClaimed: boolean, saved: FirstDaysState | null): FirstDaysState {
+  if (!starterClaimed) return firstDaysStart(true);
+  return saved ?? firstDaysStart(false);
+}
+
 export function firstDaysDone(state: FirstDaysState, task: FirstDaysTask): boolean {
   return state.done.includes(task);
 }

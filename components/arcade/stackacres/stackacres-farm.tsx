@@ -2,6 +2,11 @@
 
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { browserSupabase } from "@/lib/supabase/browser-client";
+import {
+  dropCachedStackAcresView,
+  SAVE_GONE_REASON,
+  STACKACRES_OFFLINE_CACHE_PREFIX,
+} from "@/lib/stackacres/save-visit";
 import { FARM_CHANGED, farmChannelName, farmSignalIsAhead, parseFarmChanged } from "@/lib/stackacres/farm-channel";
 import type { TalkSituation } from "@/lib/stackacres/talk/types";
 import { fenceKey, type FencePiece } from "@/lib/stackacres/fences";
@@ -47,7 +52,7 @@ import {
   startAmbience,
   stopAmbience,
 } from "@/lib/audio/stackacres-ambience";
-import { timeOfDay } from "@/lib/audio/stackacres-music";
+import { stopStackAcresMusic, timeOfDay } from "@/lib/audio/stackacres-music";
 import {
   buySound,
   collectSound,
@@ -843,9 +848,6 @@ const FIRST_RUN_OFF = process.env.NEXT_PUBLIC_STACKACRES_SKIP_FIRST_RUN === "1";
 /** `?firstrun=1` gives a fresh farm its first run even with FIRST_RUN_OFF: the spec that checks Ray's pouch uses it. */
 const firstRunAsked = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("firstrun") === "1";
 
-const STACKACRES_OFFLINE_CACHE_PREFIX = "stackacres-view:";
-
-
 /** The offline copy is presentation-only. It is never used as authority for
  * Gold, inventory, seeds, readiness, or a write. The server remains the only
  * place where those values become real. Cache by save generation, even for slot 1. */
@@ -922,13 +924,24 @@ function farmFieldsOf(data: Partial<StackAcresResponse>): Partial<FarmFields> {
  * left in state: the farm, guesses held from it, the revision, the opening.
  */
 export function StackAcresFarm() {
-  const [visit, setVisit] = useState(0);
-  const backToTitle = useCallback(() => setVisit((n) => n + 1), []);
-  return <StackAcresFarmScreen key={visit} onBackToTitle={backToTitle} />;
+  const [visit, setVisit] = useState<{ id: number; notice: string | null }>({ id: 0, notice: null });
+  // Ends one visit only: a late answer from a farm already left must not close the next one.
+  const backToTitle = useCallback(
+    (notice: string | null = null) => setVisit((now) => (now.id === visit.id ? { id: now.id + 1, notice } : now)),
+    [visit.id],
+  );
+  return <StackAcresFarmScreen key={visit.id} notice={visit.notice} onBackToTitle={backToTitle} />;
 }
 
 /** The farm shell, over the top-down world (components/arcade/stackacres-td/). */
-function StackAcresFarmScreen({ onBackToTitle }: { onBackToTitle: () => void }) {
+function StackAcresFarmScreen({
+  notice,
+  onBackToTitle,
+}: {
+  /** Why the last visit ended, when the player did not choose to leave. */
+  notice: string | null;
+  onBackToTitle: (notice?: string) => void;
+}) {
   const [units, setUnits] = useState<StackAcresUnitSnapshot[]>([]);
   const [profile, setProfile] = useState<PlayerProfile | null>(null);
   /** The empire district's own resource HUD -- see StackAcresResponse's own
@@ -1361,13 +1374,25 @@ function StackAcresFarmScreen({ onBackToTitle }: { onBackToTitle: () => void }) 
   /** The save picked on the title screen. Nothing is read from the server until there is one. */
   const slotRef = useRef<string | null>(null);
   // Each visit gets a fresh component. Even a queued retry keeps this visit's save.
-  const farmFetch = useCallback((path: string, init: RequestInit = {}) => {
+  const farmFetch = useCallback(async (path: string, init: RequestInit = {}) => {
     const save = slotRef.current;
     if (!save) throw new Error("Choose a farm first.");
     const headers = new Headers(init.headers);
     headers.set("X-StackAcres-Save", save);
-    return fetch(path, { ...init, headers });
-  }, []);
+    const response = await fetch(path, { ...init, headers });
+    // Deleted or replaced from another tab or device: nothing on this screen is real any more.
+    if (response.status === 409) {
+      const body = (await response.clone().json().catch(() => null)) as { reason?: string; error?: string } | null;
+      // A late answer from a farm already left must not silence the next one.
+      if (body?.reason === SAVE_GONE_REASON && mounted.current) {
+        dropCachedStackAcresView(save);
+        stopAmbience();
+        stopStackAcresMusic();
+        onBackToTitle(body.error);
+      }
+    }
+    return response;
+  }, [onBackToTitle]);
   /** The player's own profile for the title screen's settings. The farm's profile can name a save instead. */
   const [playerProfile, setPlayerProfile] = useState<PlayerProfile | null>(null);
   const actRef = useRef<((request: Action) => Promise<ContractActionResult>) | null>(null);
@@ -1380,8 +1405,10 @@ function StackAcresFarmScreen({ onBackToTitle }: { onBackToTitle: () => void }) 
     setStarterClaimed(true);
   }, []);
   const world = useRef<StackAcresWorldApi | null>(null);
+  const currentSave = useCallback(() => slotRef.current, []);
   const firstDays = useStackAcresFirstDays({
     profileId: profile?.id ?? null,
+    save: currentSave,
     starterClaimed,
     claimSeeds: claimStarterSeeds,
     onClaimed: markStarterClaimed,
@@ -4846,6 +4873,7 @@ function StackAcresFarmScreen({ onBackToTitle }: { onBackToTitle: () => void }) 
   if (!hasStarted) {
     return (
       <StackAcresPlayScreen
+        notice={notice}
         onStart={() => setHasStarted(true)}
         onSaveChosen={loadSave}
         // Read from the ref: this runs right after the save's first load, before a render has caught up with it.

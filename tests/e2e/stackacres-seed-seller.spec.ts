@@ -116,3 +116,26 @@ test("Cora sells seed at the city market", async ({ context, page }) => {
   await expect.poll(async () => (await farm(context)).seedStock.wheat ?? 0, { timeout: 10_000 }).toBeGreaterThan(before.seedStock.wheat ?? 0);
   expect((await farm(context)).profile.goldBalance).toBeLessThan(before.profile.goldBalance);
 });
+
+test("a tab whose farm was replaced goes back to the save list", async ({ context, page }) => {
+  await admit(context);
+  await start(page);
+  const title = page.getByRole("dialog", { name: "Choose a farm" });
+  await expect(title).toHaveCount(0);
+  const cached = () => page.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith("stackacres-view:")));
+  await expect.poll(async () => (await cached()).length).toBe(1);
+
+  // Memory mode cannot delete a save, so the tab is made to name a generation the server no longer has.
+  await page.route("**/api/stackacres", (route) =>
+    route.continue({
+      headers: { ...route.request().headers(), "x-stackacres-save": "1:00000000-0000-4000-8000-000000000000" },
+    }),
+  );
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+
+  await expect(title).toBeVisible();
+  await expect(title).toContainText("That farm save is gone.");
+  await page.unroute("**/api/stackacres");
+  await title.getByRole("button", { name: "Open farm save 1" }).click();
+  await expect(title).toHaveCount(0);
+});

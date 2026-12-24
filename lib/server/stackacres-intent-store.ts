@@ -1,4 +1,5 @@
 import "server-only";
+import { SAVE_GONE_REASON } from "@/lib/stackacres/save-visit";
 import { currentStackAcresSaveSlot } from "./stackacres-save-slot-context";
 import { ArcadeRequestError } from "./arcade-request";
 import { adminClient } from "./supabase-admin";
@@ -165,7 +166,7 @@ export async function claimStackAcresIntent(
     p_action: action,
   });
   if (error || !data) throw new Error("Could not claim farm action.");
-  if (data.kind === "stale") throw new ArcadeRequestError("This save changed. Choose your farm again.", 409);
+  if (data.kind === "stale") throw new ArcadeRequestError("This save changed. Choose your farm again.", 409, { reason: SAVE_GONE_REASON });
   return data as StackAcresIntent;
 }
 

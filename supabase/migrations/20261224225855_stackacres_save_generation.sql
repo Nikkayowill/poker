@@ -1,3 +1,5 @@
+-- Step 1 of 2. Only adds things, so it is safe to apply while the old code is live.
+-- Apply it before deploying the code. Step 2 is 20261224230000.
 -- Each slot has its own incarnation. Slot 1 keeps the account's profile UUID
 -- even after deletion, so neither that UUID nor the revision identifies a save.
 alter table public.stackacres_save_slots
@@ -26,12 +28,6 @@ begin
     where s.owner_profile_id = p_owner_profile_id order by s.slot_number;
 end;
 $$;
-
--- Keep the old profile creation and cleanup routines internal. A service
--- caller must hold the slot lock and match the generation before either runs.
-revoke execute on function public.activate_stackacres_save_slot(uuid, smallint, text),
-  public.reset_stackacres_save_slot(uuid, smallint),
-  public.reset_stackacres_save_slot_if_unchanged(uuid, smallint, bigint) from service_role;
 
 create function public.open_stackacres_save(p_owner_profile_id uuid, p_slot_number smallint,
   p_generation uuid, p_farm_name text)

@@ -504,6 +504,7 @@ export interface StackAcresWorldProps {
   /** How far each Town Revival institution has been restored: what the City shows and how townsfolk spend their day. */
   revival: RevivalStages;
   /** A City building that stands for a Town Revival institution was tapped (lib/stackacres/revival.ts). */
+  onHomeTap?: (home: import("@/lib/stackacres/housing").CityHome) => void;
   onRevivalTap: (institution: InstitutionId) => void;
   onGymTap: (station: GymStationId, at: TapPoint) => void;
   /** "Give a gift" was picked on someone's card: open the gift picker for them. */

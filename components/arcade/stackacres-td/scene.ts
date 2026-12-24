@@ -4,7 +4,8 @@ import { PEOPLE } from "@/lib/stackacres/talk/people";
 import type { TalkSituation, Topic } from "@/lib/stackacres/talk/types";
 import Phaser from "phaser";
 import { type NpcId } from "@/lib/stackacres/friendship";
-import { isGymStationId, type GymStationId } from "@/lib/stackacres/fitness";
+import { isCityHome } from "@/lib/stackacres/housing";
+import { GYM_STATIONS, isGymStationId, type GymStationId } from "@/lib/stackacres/fitness";
 import { INSTITUTION_IDS, type InstitutionId } from "@/lib/stackacres/institutions";
 import { FRESH_REVIVAL, INSTITUTION_OF_TAG, revivalGateShows, type RevivalGate, type RevivalStages } from "@/lib/stackacres/revival";
 import { CHARACTER_ORIGIN_Y } from "@/lib/stackacres-td/character-frame";
@@ -575,6 +576,7 @@ export interface TopdownCallbacks {
   onTownChoices: (open: TownTalkChoices | null) => void;
   onGiftTo: (npc: NpcId) => void;
   talkSituation: (npc: string) => TalkSituation;
+  onHomeTap?: (home: import("@/lib/stackacres/housing").CityHome) => void;
   onRevivalTap: (institution: InstitutionId) => void;
   /** A tap on one of the Community Gym's stations (lib/stackacres/fitness.ts), where the tap landed. */
   onGymTap: (station: GymStationId, at: TapPoint) => void;
@@ -1417,10 +1419,8 @@ export class TopdownScene extends Phaser.Scene {
     });
   }
 
-  /** Whichever path the farmer found to its edge, some land still cannot be
-   *  walked into. Only the Far Field is gated at all now: the Homestead,
-   *  its rooms, the City and the grocery are always open. */
   private canEnter(area: TopdownArea): boolean {
+    if (area === "gym") return this.revival.gym >= GYM_STATIONS.bag.stage;
     return area !== "empire" || EMPIRE_ENABLED;
   }
 
@@ -2664,6 +2664,14 @@ export class TopdownScene extends Phaser.Scene {
     // and what opens its menu stands inside.
     const door =
       target.kind === "tag" ? this.area.exits.find((e) => e.to === target.tag) ?? this.exitUnderTap(map, target.tag) : undefined;
+    // Closed gyms always offer repairs. Once open, keep the upper facade for upgrades.
+    if (door?.to === "gym" && (!this.canEnter("gym") || map.y < door.y - 40)) {
+      this.path = [];
+      this.pending = null;
+      this.clearMarker();
+      this.callbacks.onRevivalTap("gym");
+      return;
+    }
     if (door) {
       const inside = { x: door.x + door.w / 2, y: door.y + door.h / 2 };
       this.pending = null;
@@ -3644,6 +3652,9 @@ export class TopdownScene extends Phaser.Scene {
     if (target.kind !== "tag") return;
     const at = this.mapToCss({ x: target.anchor.x, y: target.anchor.y - 16 });
     const [kind, detail] = target.tag.split(":") as [string, string | undefined];
+    if (this.areaName === "city" && (kind === "home" || kind === "door") && isCityHome(detail)) {
+      return cb.onHomeTap?.(detail);
+    }
     // The chapel (the shelter), the grocery, the gym and the stations: their Town Revival repairs.
     if (this.areaName === "city" && INSTITUTION_OF_TAG[kind]) return cb.onRevivalTap(INSTITUTION_OF_TAG[kind]);
     // The Gym's own stations: the bag, the treadmills and the weights.

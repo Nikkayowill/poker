@@ -2424,6 +2424,7 @@ describe("the currency wall", () => {
       // Spends Gold on a better hoe, refunded if the row can't be written.
       "buy-equipment",
       "buy-feed",
+      "buy-home",
       // SPENDS Gold: a Hunting Tag, refunded if the week's count or the shelf can't be written.
       "buy-hunting-tag",
       // Spends Gold on one barkeep refreshment, then credits the shared food shelf.

@@ -13,6 +13,10 @@ import { MACHINE_KINDS } from "@/lib/stackacres/machines";
 import { MAX_INSTANT_BATCHES, MAX_RUN_BATCHES, RECIPE_IDS } from "@/lib/stackacres/recipes";
 import { FOOD_ITEMS } from "@/lib/stackacres/energy";
 import { LOUNGE_SNACK_ITEMS } from "@/lib/stackacres/lounge";
+import { MAX_PRESSES } from "@/lib/stackacres/restaurant-cooking";
+import { RESTAURANT_ITEM_KINDS } from "@/lib/stackacres/restaurant-layout";
+import { DISH_IDS, MENU_RULES, SHIFT_IDS } from "@/lib/stackacres/restaurant-menu";
+import { STAFF_ROLES } from "@/lib/stackacres/restaurant-shift";
 import { HIDDEN_ZONE_IDS, SECRET_ITEM_IDS } from "@/lib/stackacres/secrets";
 import { GYM_STATION_IDS } from "@/lib/stackacres/fitness";
 import { WOOD_NODE_IDS } from "@/lib/stackacres/tree-nodes";
@@ -43,6 +47,19 @@ import {
   buyStackAcresLounge,
   buyStackAcresLoungeRefreshment,
   collectStackAcresLoungeTill,
+  assignStackAcresRestaurantWorker,
+  attendStackAcresRestaurant,
+  buyStackAcresRestaurant,
+  buyStackAcresRestaurantItem,
+  collectStackAcresRestaurantTill,
+  dropStackAcresCooking,
+  finishStackAcresCooking,
+  fireStackAcresRestaurantWorker,
+  hireStackAcresRestaurantWorker,
+  placeStackAcresRestaurantItem,
+  setStackAcresRestaurantMenu,
+  startStackAcresCooking,
+  stockStackAcresRestaurant,
   stockStackAcresLounge,
   settleStackAcresRain,
   sleepStackAcres,
@@ -365,6 +382,39 @@ const bodySchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("lounge-buy") }),
   z.object({ action: z.literal("lounge-stock"), item: z.string().max(32), quantity: z.number().int().min(1).max(100000) }),
   z.object({ action: z.literal("lounge-collect") }),
+  // The restaurant: buying it, furniture, hiring and Market deliveries SPEND Gold, the till PAYS Gold, the rest moves none.
+  z.object({ action: z.literal("restaurant-buy") }),
+  z.object({ action: z.literal("restaurant-hire"), name: z.string().min(1).max(24), role: z.enum(STAFF_ROLES) }),
+  z.object({ action: z.literal("restaurant-assign"), name: z.string().min(1).max(24), role: z.enum(STAFF_ROLES) }),
+  z.object({ action: z.literal("restaurant-fire"), name: z.string().min(1).max(24) }),
+  z.object({ action: z.literal("restaurant-menu"), shift: z.enum(SHIFT_IDS), dishes: z.array(z.enum(DISH_IDS)).max(MENU_RULES.dishesPerMenu) }),
+  z.object({
+    action: z.literal("restaurant-stock"),
+    item: z.string().max(32),
+    quantity: z.number().int().min(1).max(MENU_RULES.fridgeHolds),
+    from: z.enum(["pack", "market"]),
+  }),
+  z.object({
+    action: z.literal("restaurant-furnish"),
+    kind: z.enum(RESTAURANT_ITEM_KINDS),
+    tx: z.number().int().min(0).max(63),
+    ty: z.number().int().min(0).max(63),
+  }),
+  z.object({
+    action: z.literal("restaurant-place"),
+    id: z.string().min(1).max(48),
+    to: z.object({ tx: z.number().int().min(0).max(63), ty: z.number().int().min(0).max(63) }).nullable(),
+  }),
+  z.object({ action: z.literal("restaurant-attend") }),
+  z.object({ action: z.literal("restaurant-cook"), ticket: z.string().min(1).max(24) }),
+  // What was pressed, never a score: the server works that out.
+  z.object({
+    action: z.literal("restaurant-dish-up"),
+    ticket: z.string().min(1).max(24),
+    presses: z.array(z.number().int().min(0).max(20_000)).max(MAX_PRESSES),
+  }),
+  z.object({ action: z.literal("restaurant-drop") }),
+  z.object({ action: z.literal("restaurant-collect") }),
   // Sleeps in the farmhouse bed: the farm clock jumps to 6 AM. The server
   // reads the hour itself and refuses by day. Moves nothing else.
   z.object({ action: z.literal("sleep") }),
@@ -665,6 +715,32 @@ function run(token: string, action: StackAcresAction, now: Date) {
       return stockStackAcresLounge(token, { item: action.item, quantity: action.quantity }, now);
     case "lounge-collect":
       return collectStackAcresLoungeTill(token, now);
+    case "restaurant-buy":
+      return buyStackAcresRestaurant(token, now);
+    case "restaurant-hire":
+      return hireStackAcresRestaurantWorker(token, { name: action.name, role: action.role }, now);
+    case "restaurant-assign":
+      return assignStackAcresRestaurantWorker(token, { name: action.name, role: action.role }, now);
+    case "restaurant-fire":
+      return fireStackAcresRestaurantWorker(token, { name: action.name }, now);
+    case "restaurant-menu":
+      return setStackAcresRestaurantMenu(token, { shift: action.shift, dishes: action.dishes }, now);
+    case "restaurant-stock":
+      return stockStackAcresRestaurant(token, { item: action.item, quantity: action.quantity, from: action.from }, now);
+    case "restaurant-furnish":
+      return buyStackAcresRestaurantItem(token, { kind: action.kind, tx: action.tx, ty: action.ty }, now);
+    case "restaurant-place":
+      return placeStackAcresRestaurantItem(token, { id: action.id, to: action.to }, now);
+    case "restaurant-attend":
+      return attendStackAcresRestaurant(token, now);
+    case "restaurant-cook":
+      return startStackAcresCooking(token, { ticket: action.ticket }, now);
+    case "restaurant-dish-up":
+      return finishStackAcresCooking(token, { ticket: action.ticket, presses: action.presses }, now);
+    case "restaurant-drop":
+      return dropStackAcresCooking(token, now);
+    case "restaurant-collect":
+      return collectStackAcresRestaurantTill(token, now);
     case "sleep":
       return sleepStackAcres(token, now);
     case "begin-day":

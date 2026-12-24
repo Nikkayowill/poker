@@ -1,0 +1,156 @@
+/* ---- the restaurant (use-restaurant.tsx and what it opens) --------------
+   The desk is the Market's, with a picker for menus and jobs and a two-key row for the fridge. The strip of
+   open orders sits under the header while the farmer is in the room. The cooking rounds are played inside the
+   same popup card, big enough for a thumb. */
+
+/* The Arrange key, here and in the Market (grocery-arrange.tsx). */
+.sa-build-open {
+  position: fixed;
+  left: 50%;
+  bottom: var(--hud-bottom);
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 48px;
+  padding: 0 8px 2px 4px;
+  border: 10px solid transparent;
+  border-image: var(--sa-9-chip) 5 fill / 10px stretch;
+  background: none;
+  color: var(--sa-ink);
+  font-family: var(--sa-font-pixel);
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+  image-rendering: pixelated;
+  transform: translateX(-50%);
+}
+.sa-build-open:active { border-image-source: var(--sa-9-chip-down); transform: translate(-50%, 1px); }
+
+.sa-restaurant-sale { width: min(420px, calc(100vw - 32px)); }
+
+.sa-restaurant-picks { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
+.sa-restaurant-pick {
+  min-height: 44px;
+  padding: 0 8px 2px;
+  border: 10px solid transparent;
+  border-image: var(--sa-9-tab) 5 fill / 10px stretch;
+  background: none;
+  color: var(--sa-ink);
+  font-family: var(--sa-font-pixel);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  image-rendering: pixelated;
+}
+.sa-restaurant-pick.is-on { border-image-source: var(--sa-9-tab-on); }
+.sa-grocery-person-keys .sa-restaurant-picks,
+.sa-grocery-applicant .sa-restaurant-picks { margin: 4px 0 0; }
+.sa-grocery-person-keys { flex-wrap: wrap; }
+
+.sa-restaurant-dishes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr));
+  gap: 8px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.sa-restaurant-dish {
+  display: grid;
+  grid-template-columns: 48px 1fr auto;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 2px solid var(--sa-trim-2);
+  background: rgba(255, 255, 255, .5);
+}
+.sa-restaurant-dish.is-on { border-color: var(--sa-barn); background: rgba(255, 255, 255, .8); }
+.sa-restaurant-dish.is-out .sa-grocery-pic { filter: grayscale(1); opacity: .55; }
+.sa-restaurant-dish h3 { margin: 0; font-family: var(--sa-font-pixel); font-size: 16px; }
+.sa-restaurant-dish > button,
+.sa-restaurant-stock-keys > button { min-height: 44px; padding: 0 8px 2px; font-size: 13px; }
+.sa-restaurant-stock-keys { display: grid; gap: 4px; }
+.sa-restaurant-dish-facts {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 2px 0 0;
+  font-size: 13px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.sa-restaurant-dish-facts.is-out { color: var(--sa-ink-soft); }
+.sa-restaurant-dish-facts .sa-px { width: 16px; height: 16px; }
+
+.sa-restaurant-strip {
+  position: fixed;
+  top: var(--hud-below-top, 64px);
+  left: var(--hud-left, 10px);
+  z-index: 5;
+  max-width: min(420px, calc(100vw - 32px));
+  padding: 6px 10px;
+  border: 2px solid var(--sa-paint-line);
+  border-radius: var(--sa-r-chip);
+  background: var(--sa-paint-fill-open);
+  box-shadow: var(--sa-paint-rim-sm), var(--sa-drop);
+  color: var(--sa-ink);
+  font-family: var(--sa-font);
+  font-size: 13px;
+  pointer-events: none;
+}
+.sa-restaurant-strip-head { display: flex; align-items: baseline; justify-content: space-between; gap: 14px; }
+.sa-restaurant-strip-head span { font-weight: 700; }
+.sa-restaurant-tickets { display: flex; gap: 8px; margin: 4px 0 0; padding: 0; list-style: none; }
+.sa-restaurant-tickets li { display: grid; justify-items: center; min-width: 52px; font-size: 11.5px; font-weight: 700; }
+.sa-restaurant-tickets li.is-waiting { color: var(--sa-ember); }
+.sa-restaurant-tickets li.is-more { align-self: center; min-width: 0; }
+
+.sa-cook { width: min(460px, calc(100vw - 32px)); }
+.sa-cook-panel { display: grid; gap: 8px; text-align: center; }
+.sa-cook-panel .sa-grocery-intro { margin: 0; }
+.sa-cook-pictures { display: flex; align-items: flex-end; justify-content: center; gap: 16px; }
+.sa-cook-round { display: grid; align-content: start; gap: 10px; min-height: 122px; touch-action: none; user-select: none; }
+.sa-cook-key { width: 100%; min-height: 64px; font-size: 20px; touch-action: none; }
+.sa-cook-key.is-held { filter: brightness(.9); }
+
+/* The marks slide left and the knife stays put. */
+.sa-cook-lane,
+.sa-cook-heat {
+  position: relative;
+  height: 44px;
+  border: 2px solid var(--sa-trim-2);
+  background: rgba(255, 255, 255, .6);
+  overflow: hidden;
+}
+.sa-cook-lane-marks { position: absolute; inset: 0 auto 0 25%; width: 0; will-change: transform; }
+.sa-cook-lane-marks > span { position: absolute; top: 8px; width: 8px; height: 24px; margin-left: -4px; background: var(--sa-barn); }
+.sa-cook-knife { position: absolute; top: 0; bottom: 0; left: 25%; width: 4px; margin-left: -2px; background: var(--sa-ink); }
+.sa-cook-knife.is-hit { animation: sa-cook-hit .22s ease-out; }
+.sa-cook-knife.is-miss { animation: sa-cook-miss .22s ease-out; }
+@keyframes sa-cook-hit { from { background: var(--sa-sprout); transform: scaleX(4); } }
+@keyframes sa-cook-miss { from { background: var(--sa-ember); transform: scaleX(2); } }
+
+.sa-cook-band { position: absolute; top: 0; bottom: 0; background: var(--sa-sprout); opacity: .55; }
+.sa-cook-needle { position: absolute; top: 0; bottom: 0; left: 30%; width: 6px; margin-left: -3px; background: var(--sa-ember); }
+.sa-cook-needle.is-in { background: var(--sa-ink); }
+
+.sa-cook-parts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.sa-cook-part {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  min-height: 84px;
+  padding: 4px;
+  border: 2px solid var(--sa-trim-2);
+  border-radius: 0;
+  background: rgba(255, 255, 255, .6);
+  color: var(--sa-ink);
+  font-family: var(--sa-font-pixel);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.sa-cook-part strong { min-height: 1.2em; font-size: 20px; }
+.sa-cook-part.is-lit { border-color: var(--sa-ink); background: var(--sa-harvest-2); }
+.sa-cook-part.is-picked { background: var(--sa-trim-2); }

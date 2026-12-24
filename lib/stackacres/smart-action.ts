@@ -242,12 +242,20 @@ export function interactWordForTag(tag: string): string | null {
     case "workshop":
     case "greenhouse":
     case "farmhouse":
+    case "restaurant-fridge":
       return "Open";
     case "inn":
       return "Enter";
     case "lounge-barkeep":
     case "desk":
+    case "restaurant-desk":
       return "Talk";
+    case "restaurant-prep":
+      return "Chop";
+    case "restaurant-cook":
+      return "Cook";
+    case "restaurant-plate":
+      return "Plate";
     case "lounge-card-table":
       return "Play";
     case "signpost":

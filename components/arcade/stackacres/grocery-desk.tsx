@@ -52,7 +52,7 @@ export interface GroceryDeskProps {
   onClose: () => void;
 }
 
-const firstName = (person: StorePerson) => person.label.split(",")[0];
+export const firstName = (person: StorePerson) => person.label.split(",")[0];
 const gold = (n: number) => Math.round(n).toLocaleString();
 
 function Stars({ count, label }: { count: number; label: string }) {
@@ -68,7 +68,7 @@ function Stars({ count, label }: { count: number; label: string }) {
   );
 }
 
-function PersonFacts({ person }: { person: StorePerson }) {
+export function PersonFacts({ person }: { person: StorePerson }) {
   return (
     <>
       <div className="sa-grocery-ratings">

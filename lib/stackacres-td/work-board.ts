@@ -385,4 +385,6 @@ export interface WalkerView {
   doing: Act;
   /** Goods in their arms (a worker) or their basket (a customer). */
   carrying: number;
+  /** Drawn this many map px in front of where they stand (someone in a chair). */
+  raise?: number;
 }

@@ -335,10 +335,12 @@ import { useAcreDeed } from "./acre-deed";
 import { acreGate, acresView, type StackAcresAcresView } from "@/lib/stackacres/acres";
 import { herdSquares, isHerdStock } from "@/lib/stackacres/herd";
 import type { GroceryView } from "@/lib/stackacres/grocery";
+import type { RestaurantView } from "@/lib/stackacres/restaurant";
 import type { LoungeView } from "@/lib/stackacres/lounge";
 import { useGroceryArrange } from "./grocery-arrange";
 import { GroceryDesk, type DeskTab } from "./grocery-desk";
 import { MarketOwnerSheet } from "./market-owner-sheet";
+import { useRestaurant } from "./use-restaurant";
 import type { GroceryScene, TownTalk, TownTalkChoices } from "./world-contract";
 import { StackAcresDialogDock, DOCK_MAX, type DockCard } from "./stackacres-dialog-dock";
 import { StackAcresSpeech } from "./stackacres-speech";
@@ -476,6 +478,10 @@ interface StackAcresResponse {
   groceryPaid?: number;
   /** Only on a settled `grocery-collect`: the part of the till that went to the Market's loan. */
   groceryToLoan?: number;
+  /** The restaurant on the City plaza (lib/stackacres/restaurant.ts), absent from an older response. */
+  restaurant?: RestaurantView;
+  /** Only on a settled `restaurant-collect`: the Gold it paid. */
+  restaurantPaid?: number;
   /** Only on a settled `settle-supply-bus`: the Gold the truck paid. */
   busSettled?: { settled: number; gold: number };
   /** Only on a settled `ship-livestock`: what each animal fetched at the sale barn. */
@@ -936,6 +942,7 @@ function StackAcresFarmScreen({ onBackToTitle }: { onBackToTitle: () => void }) 
   /** The city grocery as the server last said, and the manager's desk while it's open. */
   const [grocery, setGrocery] = useState<GroceryView | null>(null);
   const [lounge, setLounge] = useState<LoungeView | null>(null);
+  const [restaurantView, setRestaurantView] = useState<RestaurantView | null>(null);
   const [desk, setDesk] = useState<{ tab: DeskTab; focus: string | null } | null>(null);
   const [feed, setFeed] = useState(0);
   const [water, setWater] = useState(WATER_CAPACITY);
@@ -965,6 +972,8 @@ function StackAcresFarmScreen({ onBackToTitle }: { onBackToTitle: () => void }) 
   const growDayNow = useCallback(() => growDayAt(Date.now() + clockRef.current.skewMs, clockRef.current.offsetMs), []);
   /** The server's now, in ms: what the grocery's till is read against, whatever this device's clock says. */
   const serverNowMs = useCallback(() => Date.now() + clockRef.current.skewMs, []);
+  /** The farm's own time in ms, slept-through nights included: what the restaurant's shifts run on. */
+  const farmNow = useCallback(() => Date.now() + clockRef.current.skewMs + clockRef.current.offsetMs, []);
   /**
    * The clock on screen, re-read every couple of seconds and whenever the offset moves: the hour, the farm's
    * day number (the supply bus's calendar), and the growing day (turns at 6 AM), which ages the crops.
@@ -1926,6 +1935,7 @@ function StackAcresFarmScreen({ onBackToTitle }: { onBackToTitle: () => void }) 
     }
     if (data.grocery !== undefined) setGrocery(data.grocery);
     if (data.lounge) setLounge(data.lounge);
+    if (data.restaurant) setRestaurantView(data.restaurant);
     const nextRevival = data.revival;
     if (nextRevival) {
       setRevival((now) => (INSTITUTION_IDS.every((id) => now[id] === nextRevival[id]) ? now : nextRevival));
@@ -2770,7 +2780,7 @@ function StackAcresFarmScreen({ onBackToTitle }: { onBackToTitle: () => void }) 
           }
         }
         if (levelUps.length > 0) setLastCollect({ text: levelUpLine(levelUps[0]), nonce: Date.now() });
-        return { ok: true, reward: data.contractReward, groceryPaid: data.groceryPaid, groceryToLoan: data.groceryToLoan, shipped: data.shipped };
+        return { ok: true, reward: data.contractReward, groceryPaid: data.groceryPaid, groceryToLoan: data.groceryToLoan, restaurantPaid: data.restaurantPaid, shipped: data.shipped };
       } catch {
         // The outcome is unknown -- the write may well have committed. The
         // guess goes back in `finally` so nothing false is on screen, then
@@ -3230,6 +3240,7 @@ function StackAcresFarmScreen({ onBackToTitle }: { onBackToTitle: () => void }) 
   const [onEmpireMap, setOnEmpireMap] = useState(false);
   /** The same for the grocery, whose Arrange key and desk are only there. */
   const [onGroceryMap, setOnGroceryMap] = useState(false);
+  const [onRestaurantMap, setOnRestaurantMap] = useState(false);
   const [inside, setInside] = useState(false);
   const [loungeOpen, setLoungeOpen] = useState(false);
   // Coming back from a card table: the farmer starts inside the Lounge, not on the Homestead.
@@ -3243,7 +3254,8 @@ function StackAcresFarmScreen({ onBackToTitle }: { onBackToTitle: () => void }) 
     setOnEmpireMap(name === "The Far Field");
     setHuntGuide(false);
     setOnGroceryMap(name === "The Grocery");
-    setInside(name === "Barn" || name === "Workshop" || name === "Your House" || name === "The Grocery" || name === "The Lantern Lounge" || name === "The Gym" || name === "The Post Office");
+    setOnRestaurantMap(name === "The Restaurant");
+    setInside(name === "Barn" || name === "Workshop" || name === "Your House" || name === "The Grocery" || name === "The Lantern Lounge" || name === "The Gym" || name === "The Post Office" || name === "The Restaurant");
     if (name !== "The Grocery") setDesk(null);
   }, []);
   useEffect(() => {
@@ -3317,7 +3329,21 @@ function StackAcresFarmScreen({ onBackToTitle }: { onBackToTitle: () => void }) 
   );
   const onJobBoardTap = useCallback(() => setDesk({ tab: "hiring", focus: null }), []);
   const onStoreDeskTap = useCallback(() => setDesk({ tab: "till", focus: null }), []);
-  const onStaffTap = useCallback((name: string) => setDesk({ tab: "staff", focus: name }), []);
+  const restaurant = useRestaurant({
+    view: restaurantView,
+    here: onRestaurantMap,
+    gold: profile?.goldBalance ?? 0,
+    unlimitedGold: profile?.unlimitedGold ?? false,
+    inventory: processing.inventory,
+    act,
+    farmNow,
+    farmerTile,
+  });
+  const onRestaurantStaffTap = restaurant.onStaffTap;
+  const onStaffTap = useCallback(
+    (name: string) => (onRestaurantMap ? onRestaurantStaffTap(name) : setDesk({ tab: "staff", focus: name })),
+    [onRestaurantMap, onRestaurantStaffTap],
+  );
   const onLoungeDoorTap = useCallback(() => {
     panelSound();
     setLoungeCompact(false);
@@ -4946,6 +4972,7 @@ function StackAcresFarmScreen({ onBackToTitle }: { onBackToTitle: () => void }) 
       )}
       {build.controls}
       {arrange.controls}
+      {restaurant.ui}
       {herdPlace.controls}
       {greenhousePlace.controls}
       {acreDeed.controls}
@@ -5056,11 +5083,13 @@ function StackAcresFarmScreen({ onBackToTitle }: { onBackToTitle: () => void }) 
               guardDogs={guardDogs}
               ownsCat={ownsCat}
               empireBuildings={build.shown}
-              buildMode={build.buildMode || arrange.buildMode || herdPlace.buildMode || greenhousePlace.buildMode}
+              buildMode={build.buildMode || arrange.buildMode || restaurant.buildMode || herdPlace.buildMode || greenhousePlace.buildMode}
               buildGhost={build.ghost}
               onBuildTap={
                 onGroceryMap
                   ? arrange.onBuildTap
+                  : onRestaurantMap
+                  ? restaurant.onBuildTap
                   : (onEmpireMap || onHomesteadMap) && build.buildMode
                     ? build.onBuildTap
                     : greenhousePlace.buildMode
@@ -5072,6 +5101,10 @@ function StackAcresFarmScreen({ onBackToTitle }: { onBackToTitle: () => void }) 
               onJobBoardTap={onJobBoardTap}
               onStoreDeskTap={onStoreDeskTap}
               onStaffTap={onStaffTap}
+              restaurant={restaurant.scene}
+              restaurantGhost={restaurant.ghost}
+              onRestaurantTap={restaurant.onTap}
+              farmNow={farmNow}
               onLoungeDoorTap={onLoungeDoorTap}
               onLoungeCardTableTap={onLoungeCardTableTap}
               handHired={hand !== null}

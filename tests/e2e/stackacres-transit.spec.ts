@@ -19,6 +19,8 @@ interface Handle {
     scene: {
       clientPointFor: (x: number, y: number) => { x: number; y: number };
       placeFarmer: (area: string, at: { x: number; y: number }) => Promise<void>;
+      takeExit: (at: { x: number; y: number }) => boolean;
+      setRevival: (stages: { gym: number; shelter: number; grocery: number; safety: number }) => void;
       currentPlace: () => string;
       areaName: string;
       pos: { x: number; y: number };
@@ -158,10 +160,25 @@ test("the civic block: the Gym and the Post Office are walked into and out of", 
   const place = (area: string, x: number, y: number) =>
     page.evaluate(([a, px, py]) => (window as unknown as Handle).__stackacres.scene.placeFarmer(a as string, { x: px as number, y: py as number }), [area, x, y]);
   try {
+    await place("city", 166, 312);
+    await page.waitForTimeout(800);
+    await tapMap(page, 166, 250);
+    const house = page.getByRole("dialog", { name: "Mabel's House" });
+    await expect(house.getByRole("button", { name: /Buy for/ })).toBeDisabled();
+    await house.getByText("Done").click();
     await place("city", 1300, 392);
     await page.waitForTimeout(1_500);
     await shot(page, "06-civic-row");
+    // Both joystick and path walking call takeExit with the player's next position.
+    const crossed = await page.evaluate(() => (window as unknown as Handle).__stackacres.scene.takeExit({ x: 1192, y: 356 }));
+    expect(crossed).toBe(false);
     await tapMap(page, 1190, 336);                       // the Gym's door
+    const repairs = page.getByRole("dialog", { name: "Community Gym" });
+    await expect(repairs.getByText(/Closed until/)).toBeVisible();
+    expect(await where(page)).toBe("city");
+    await repairs.getByText("Done").click();
+    await page.evaluate(() => (window as unknown as Handle).__stackacres.scene.setRevival({ gym: 1, shelter: 1, grocery: 0, safety: 0 }));
+    await tapMap(page, 1190, 336);
     await expect.poll(() => where(page), { timeout: 30_000 }).toBe("gym");
     await page.waitForTimeout(1_200);
     await shot(page, "07-gym");

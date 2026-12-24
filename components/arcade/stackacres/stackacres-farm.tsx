@@ -131,6 +131,8 @@ import {
 } from "@/lib/stackacres/friendship";
 import { giftGreeting } from "@/lib/stackacres/greetings";
 import { INSTITUTION_IDS, type CommunitySupply, type InstitutionId } from "@/lib/stackacres/institutions";
+import { HousingSheet } from "./HousingSheet";
+import type { CityHome } from "@/lib/stackacres/housing";
 import { FRESH_REVIVAL, type RevivalStages } from "@/lib/stackacres/revival";
 import { GYM_STATIONS, drainedEnergy, workOutBlock, workOutBlockMessage, type GymStationId } from "@/lib/stackacres/fitness";
 import { RevivalSheet } from "./RevivalSheet";
@@ -539,6 +541,9 @@ interface StackAcresResponse {
   community?: CommunitySupply;
   /** How far each Town Revival institution has been repaired (lib/stackacres/revival.ts). */
   revival?: RevivalStages;
+  cityHomes?: CityHome[];
+  rentDueMs?: number | null;
+  rentPaid?: number;
   /** Standing earned to date, for the town board's own header. Optional on the
    *  same terms as the four above. */
   influence?: number;
@@ -945,6 +950,9 @@ function StackAcresFarmScreen({ onBackToTitle }: { onBackToTitle: () => void }) 
   }));
   const [community, setCommunity] = useState<CommunitySupply>({ shelter: 0, grocery: 0 });
   const [revival, setRevival] = useState<RevivalStages>(FRESH_REVIVAL);
+  const [rentDueMs, setRentDueMs] = useState<number | null>(null);
+  const [cityHomes, setCityHomes] = useState<CityHome[]>([]);
+  const [homeOpen, setHomeOpen] = useState<CityHome | null>(null);
   const [revivalOpen, setRevivalOpen] = useState<InstitutionId | null>(null);
   const [rainyDays, setRainyDays] = useState<readonly number[]>([]);
   /**
@@ -1926,6 +1934,8 @@ function StackAcresFarmScreen({ onBackToTitle }: { onBackToTitle: () => void }) 
     }
     if (data.grocery !== undefined) setGrocery(data.grocery);
     if (data.lounge) setLounge(data.lounge);
+    if (data.rentDueMs !== undefined) setRentDueMs(data.rentDueMs);
+    if (data.cityHomes) setCityHomes(data.cityHomes);
     const nextRevival = data.revival;
     if (nextRevival) {
       setRevival((now) => (INSTITUTION_IDS.every((id) => now[id] === nextRevival[id]) ? now : nextRevival));
@@ -2517,6 +2527,9 @@ function StackAcresFarmScreen({ onBackToTitle }: { onBackToTitle: () => void }) 
         }
         if (body.action === "grocery-collect" && data.groceryPaid) {
           daySummaryRef.current.groceryGold += data.groceryPaid;
+        }
+        if (body.action === "settle-rent" && data.rentPaid) {
+          setLastCollect({ text: `Rent deposited · +${data.rentPaid.toLocaleString()} Gold`, nonce: Date.now() });
         }
         if (body.action === "settle-supply-bus" && data.busSettled) {
           daySummaryRef.current.truckGold += data.busSettled.gold;
@@ -4483,6 +4496,14 @@ function StackAcresFarmScreen({ onBackToTitle }: { onBackToTitle: () => void }) 
    * has already moved off dry is off the "gone dry" line at the same instant
    * the bed on screen darkens. Nothing here is fetched and nothing is stored.
    */
+  // The clock only prompts a request. The server computes and credits all full unpaid hours.
+  const retryRentAfter = useRef(0);
+  useEffect(() => {
+    if (!hasStarted || rentDueMs === null || nowMs < retryRentAfter.current || serverNowMs() < rentDueMs) return;
+    retryRentAfter.current = nowMs + 30_000;
+    void act({ action: "settle-rent" });
+  }, [act, hasStarted, nowMs, rentDueMs, serverNowMs]);
+
   /**
    * A bus that has left is sent off by asking the server once. The server pays what was loaded (and the bonus on
    * a full one) the one time; the guard here only stops this browser asking again for the same bus.
@@ -5101,6 +5122,7 @@ function StackAcresFarmScreen({ onBackToTitle }: { onBackToTitle: () => void }) 
               onTownChoices={onWorldTownChoices}
               onGiftTo={onWorldGiftTo}
               talkSituation={talkSituation}
+              onHomeTap={setHomeOpen}
               onRevivalTap={onWorldRevivalTap}
               onGymTap={onWorldGymTap}
               onSupplyBusTap={onWorldSupplyBusTap}
@@ -6006,6 +6028,18 @@ function StackAcresFarmScreen({ onBackToTitle }: { onBackToTitle: () => void }) 
           onWater={onWaterGreenhouse}
           onCollect={onCollectGreenhouse}
           onClose={closeGreenhouse}
+        />
+      )}
+      {homeOpen && (
+        <HousingSheet
+          key={homeOpen}
+          home={homeOpen}
+          owned={cityHomes}
+          unlocked={revival.shelter >= 1}
+          gold={profile?.unlimitedGold ? null : gold}
+          busy={isPending(`buy-home:${homeOpen}`)}
+          onBuy={() => act({ action: "buy-home", home: homeOpen })}
+          onClose={() => setHomeOpen(null)}
         />
       )}
       {revivalOpen && (

@@ -219,6 +219,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
           onTownChoices: (open) => p().onTownChoices(open),
           onGiftTo: (npc) => p().onGiftTo(npc),
           talkSituation: (npc) => p().talkSituation(npc),
+          onHomeTap: (home) => p().onHomeTap?.(home),
           onRevivalTap: (institution) => p().onRevivalTap(institution),
           onGymTap: (station, at) => p().onGymTap(station, at),
           onSupplyBusTap: (area) => p().onSupplyBusTap(area),

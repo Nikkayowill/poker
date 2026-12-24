@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { CITY_HOMES } from "@/lib/stackacres/housing";
 import { INSTITUTION_IDS } from "@/lib/stackacres/institutions";
 import { z } from "zod";
 import {
@@ -83,6 +84,7 @@ import {
   fulfillStackAcresTownContract,
   claimStackAcresFarmBoard,
   loadStackAcresSupplyBus,
+  settleStackAcresRent,
   settleStackAcresSupplyBuses,
   storeStackAcresFarmBoardBeforeAction,
   storeStackAcresSupplyBusBeforeAction,
@@ -105,6 +107,7 @@ import {
   removeStackAcresSprinklerPiece,
   buyEmpireBuilding,
   buyStackAcresAcre,
+  buyStackAcresHome,
   repairStackAcresInstitution,
   workOutAtGym,
   placeOwnedEmpireBuilding,
@@ -396,6 +399,7 @@ const bodySchema = z.discriminatedUnion("action", [
   // a code this deploy's pool does not hold is refused, not guessed at.
   z.object({ action: z.literal("claim-farm-board"), code: z.string().min(1).max(64) }),
   z.object({ action: z.literal("load-supply-bus"), item: z.string().min(1).max(40), quantity: z.number().int().min(1).max(100_000) }),
+  z.object({ action: z.literal("settle-rent") }),
   z.object({ action: z.literal("settle-supply-bus") }),
   // One a UTC day, and it moves nothing. See passStackAcresContract.
   z.object({ action: z.literal("pass-contract") }),
@@ -492,6 +496,7 @@ const bodySchema = z.discriminatedUnion("action", [
   // One acre of the wild land (lib/stackacres/acres.ts). SPENDS Gold, Wood and Stone,
   // priced on the server from how many acres the farm already owns.
   z.object({ action: z.literal("buy-acre"), acreId: z.string().min(1).max(8) }),
+  z.object({ action: z.literal("buy-home"), home: z.enum(CITY_HOMES) }),
   z.object({ action: z.literal("repair-institution"), institution: z.enum(INSTITUTION_IDS) }),
   z.object({ action: z.literal("work-out"), station: z.enum(GYM_STATION_IDS) }),
   // The city grocery (lib/stackacres/grocery.ts). Taking it over is free and development-only; hiring and
@@ -711,6 +716,8 @@ function run(token: string, action: StackAcresAction, now: Date) {
       return claimStackAcresFarmBoard(token, action.code, now);
     case "load-supply-bus":
       return loadStackAcresSupplyBus(token, { item: action.item, quantity: action.quantity }, now);
+    case "settle-rent":
+      return settleStackAcresRent(token, now);
     case "settle-supply-bus":
       return settleStackAcresSupplyBuses(token, now);
     case "pass-contract":
@@ -761,6 +768,8 @@ function run(token: string, action: StackAcresAction, now: Date) {
       return placeOwnedEmpireBuilding(token, { id: action.id, tx: action.tx, ty: action.ty }, now);
     case "buy-acre":
       return buyStackAcresAcre(token, { acreId: action.acreId }, now);
+    case "buy-home":
+      return buyStackAcresHome(token, action.home, now);
     case "repair-institution":
       return repairStackAcresInstitution(token, action.institution, now);
     case "work-out":

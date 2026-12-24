@@ -195,6 +195,8 @@ export type Action =
   | { action: "pick-up-building"; id: string }
   // One acre of the wild land (./acres.ts): Gold, Wood and Stone, priced by the server.
   | { action: "buy-acre"; acreId: string }
+  | { action: "settle-rent" }
+  | { action: "buy-home"; home: import("./housing").CityHome }
   // The next Town Revival stage of one institution (./revival.ts): Gold and materials, priced by the server.
   | { action: "repair-institution"; institution: InstitutionId }
   // One session at one of the Community Gym's stations (./fitness.ts): energy in, Fitness XP out.
@@ -302,6 +304,7 @@ export function intentOf(body: Action): string {
   // which would otherwise collapse every crop's buy onto one shared
   // "buy-seed" intent.
   if ("crop" in body) return `${body.action}:${body.crop}`;
+  if (body.action === "buy-home") return `buy-home:${body.home}`;
   if (body.action === "repair-institution") return `${body.action}:${body.institution}`;
   // A session at one station must never dedupe against a session at another.
   if (body.action === "work-out") return `${body.action}:${body.station}`;

@@ -1288,6 +1288,7 @@ export async function spendConfirmedGoldByProfile(
   correlationId: string,
   reason: string,
 ): Promise<boolean> {
+  profileId = goldOwnerProfileId(profileId);
   const supabase = adminClient();
   if (!supabase) {
     const paid = await spendGoldByProfileLedgered(profileId, amount, correlationId, reason);

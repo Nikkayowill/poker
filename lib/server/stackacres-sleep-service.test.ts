@@ -1,5 +1,5 @@
 import { randomUUID } from "crypto";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NOT_SLEEPY, STACKACRES_DAY_MS, STACKACRES_HOUR_MS, WAKE_HOUR, gameHourAt, growDayAt } from "@/lib/stackacres/clock";
 import { sownCrop } from "@/lib/stackacres/crop-days";
 import { isRainyDay } from "@/lib/stackacres/weather";
@@ -7,8 +7,21 @@ import { ENERGY_MAX, energyAt } from "@/lib/stackacres/energy";
 import { ensureProfile } from "./profile-store";
 import { __resetStackAcresClockForTest, writeStackAcresClockOffset } from "./stackacres-clock-store";
 import { insertStackAcresHiredHand } from "./stackacres-hired-hand-store";
-import { beginStackAcresDay, readStackAcres, sleepStackAcres, stockStackAcres, waterStackAcres } from "./stackacres-service";
-import { __resetStackAcresForTest, createStackAcresUnit, writeStackAcresEnergy } from "./stackacres-store";
+import { beginStackAcresDay, readStackAcres, settleStackAcresRain, sleepStackAcres, stockStackAcres, waterStackAcres } from "./stackacres-service";
+import { __resetStackAcresSoilTilesForTest, placeStackAcresSoilTile } from "./stackacres-soil-store";
+import { __resetStackAcresSprinklersForTest, placeStackAcresSprinkler } from "./stackacres-sprinkler-store";
+import { adjustStackAcresSeedStock } from "./stackacres-seed-store";
+import {
+  __resetStackAcresForTest,
+  adjustStackAcresInventory,
+  createStackAcresUnit,
+  listStackAcresUnits,
+  waterStackAcresUnit,
+  writeStackAcresEnergy,
+} from "./stackacres-store";
+
+// Real store throughout; the spy only lets one test drop a single write.
+vi.mock("./stackacres-store", { spy: true });
 
 /** A real moment that is `hour` o'clock on a farm that has never slept. */
 const at = (hour: number) => new Date(2_000 * STACKACRES_DAY_MS + hour * STACKACRES_HOUR_MS);
@@ -199,5 +212,119 @@ describe("a new farm's first morning", () => {
     await insertStackAcresHiredHand(profile.id, "Earl", 2_000, at(10));
     expect((await readStackAcres(token, at(20))).clock.fresh).toBe(false);
     expect((await beginStackAcresDay(token, at(20))).clock.offsetMs).toBe(0);
+  });
+});
+
+/**
+ * Rain belongs to the growing day, so it has to water the same crops however the farm got to that day:
+ * slept into it, stayed up into it, or sowed in the middle of it.
+ */
+describe("rain across a day turnover", () => {
+  beforeEach(() => {
+    __resetStackAcresForTest();
+    __resetStackAcresClockForTest();
+    __resetStackAcresSoilTilesForTest();
+    __resetStackAcresSprinklersForTest();
+  });
+  /** Real moments on a farm that has never slept: the evening of growing day 2000, and the next morning. */
+  const evening = at(19);
+  const nextMorning = at(24 + WAKE_HOUR + 1);
+  const today = growDayAt(evening.getTime(), 0);
+
+  /** A farm whose weather is rainy or dry on today and tomorrow, as asked. */
+  async function farmWithWeather(rain: { today: boolean; tomorrow: boolean }) {
+    for (;;) {
+      const token = await newFarm();
+      const profile = await ensureProfile(token);
+      if (isRainyDay(profile.id, today) === rain.today && isRainyDay(profile.id, today + 1) === rain.tomorrow) {
+        return { token, profileId: profile.id };
+      }
+    }
+  }
+
+  const sow = (profileId: string, extra: Partial<Parameters<typeof createStackAcresUnit>[1]> = {}) =>
+    createStackAcresUnit(profileId, {
+      stock: "potato",
+      stake: 0,
+      yieldQuantity: 1,
+      startedAt: evening,
+      readyAt: new Date(evening.getTime() + 3 * STACKACRES_DAY_MS),
+      lastFedAt: null,
+      lastWateredAt: null,
+      permanent: false,
+      crop: sownCrop(3, today),
+      ...extra,
+    });
+  const unitOf = async (token: string, id: string, now: Date) =>
+    (await readStackAcres(token, now)).units.find((unit) => unit.id === id);
+
+  it("waters the crops of a player who stayed up past 6 AM", async () => {
+    const { token, profileId } = await farmWithWeather({ today: false, tomorrow: true });
+    const crop = await sow(profileId);
+    const view = await settleStackAcresRain(token, nextMorning);
+    expect(view.rainy).toBe(true);
+    expect(view.units.find((unit) => unit.id === crop.id)).toMatchObject({ isWatered: true, wateredDay: today + 1 });
+  });
+
+  it("counts the day's rain when the player goes to bed without the browser having asked", async () => {
+    const { token, profileId } = await farmWithWeather({ today: true, tomorrow: false });
+    const crop = await sow(profileId);
+    await sleepStackAcres(token, evening);
+    expect((await unitOf(token, crop.id, evening))?.daysGrown).toBe(1);
+  });
+
+  it("keeps the days a sprinkler has already grown", async () => {
+    const { token, profileId } = await farmWithWeather({ today: false, tomorrow: true });
+    await placeStackAcresSoilTile(profileId, 4, 10);
+    await adjustStackAcresInventory(profileId, "wood", 10);
+    expect(await placeStackAcresSprinkler(profileId, 5, 10, "wooden", false)).toBe("placed");
+    // Sown two days ago under the sprinkler, which leaves the row alone: its two days are only on the clock.
+    const crop = await sow(profileId, { soilSlot: 0, crop: { ...sownCrop(3, today - 2), wateredDay: today - 2 } });
+    expect((await unitOf(token, crop.id, evening))?.daysGrown).toBe(2);
+    await sleepStackAcres(token, evening);
+    expect(await unitOf(token, crop.id, evening)).toMatchObject({ daysGrown: 3, state: "ready" });
+  });
+
+  it("waters a seed sown while it is raining", async () => {
+    const { token, profileId } = await farmWithWeather({ today: true, tomorrow: false });
+    await placeStackAcresSoilTile(profileId, 4, 10);
+    await adjustStackAcresSeedStock(profileId, "carrot", 1);
+    const view = await stockStackAcres(token, { stock: "carrot", tile: { tx: 4, ty: 10 } }, evening);
+    expect(view.units[0]).toMatchObject({ stock: "carrot", isWatered: true, wateredDay: today });
+  });
+
+  it("leaves the Greenhouse dry, and does nothing at all on a dry day", async () => {
+    const wet = await farmWithWeather({ today: true, tomorrow: false });
+    const indoors = await sow(wet.profileId, { housedIn: "greenhouse" });
+    await settleStackAcresRain(wet.token, evening);
+    expect((await unitOf(wet.token, indoors.id, evening))?.isWatered).toBe(false);
+
+    const dry = await farmWithWeather({ today: false, tomorrow: false });
+    const outdoors = await sow(dry.profileId);
+    await settleStackAcresRain(dry.token, evening);
+    expect((await unitOf(dry.token, outdoors.id, evening))?.isWatered).toBe(false);
+  });
+
+  it("is worth one watering a day however many times it is asked for", async () => {
+    const { token, profileId } = await farmWithWeather({ today: true, tomorrow: false });
+    const crop = await sow(profileId);
+    await settleStackAcresRain(token, evening);
+    const once = (await listStackAcresUnits(profileId)).find((row) => row.id === crop.id);
+    await settleStackAcresRain(token, evening);
+    expect((await listStackAcresUnits(profileId)).find((row) => row.id === crop.id)).toEqual(once);
+  });
+
+  it("still wakes the player when the morning's rain can't be written, and the next ask waters the crops", async () => {
+    const { token, profileId } = await farmWithWeather({ today: false, tomorrow: true });
+    const crop = await sow(profileId);
+    const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    vi.mocked(waterStackAcresUnit).mockRejectedValueOnce(new Error("dropped"));
+    const view = await sleepStackAcres(token, evening);
+    expect(gameHourAt(view.clock.serverNowMs, view.clock.offsetMs)).toBe(WAKE_HOUR);
+    expect(logged).toHaveBeenCalledOnce();
+    logged.mockRestore();
+    expect((await unitOf(token, crop.id, evening))?.isWatered).toBe(false);
+    await settleStackAcresRain(token, evening);
+    expect((await unitOf(token, crop.id, evening))?.isWatered).toBe(true);
   });
 });

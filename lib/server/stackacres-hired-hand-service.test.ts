@@ -1,5 +1,5 @@
 import { randomUUID } from "crypto";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { STACKACRES_DAY_MS } from "@/lib/stackacres/clock";
 import {
@@ -31,6 +31,13 @@ import {
   readStackAcresWater,
   recordStackAcresCropFieldsUnlocked,
 } from "./stackacres-store";
+
+// Weather rolls per farm and these farms are random, so every day here is dry. Rain has its own tests in
+// stackacres-sleep-service.test.ts.
+vi.mock("@/lib/stackacres/weather", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/stackacres/weather")>()),
+  isRainyDay: () => false,
+}));
 
 // Noon on a game day boundary's far side, so a few passes never cross midnight by accident.
 const T0 = new Date(Math.floor(Date.parse("2026-10-04T12:00:00.000Z") / STACKACRES_DAY_MS) * STACKACRES_DAY_MS + 60_000);

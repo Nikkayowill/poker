@@ -232,7 +232,8 @@ import {
   type FoodItem,
   type StackAcresEnergyAnchor,
 } from "@/lib/stackacres/energy";
-import { NOT_SLEEPY, canSleepAt, clockLabel, gameDayAt, gameHourAt, growDayAt, isNightHour, offsetAfterSleep } from "@/lib/stackacres/clock";
+import { NOT_SLEEPY, canSleepAt, clockLabel, farmClockAt, gameDayAt, gameHourAt, growDayAt, isNightHour, offsetAfterSleep } from "@/lib/stackacres/clock";
+import { cropsRainMissed } from "@/lib/stackacres/weather";
 import { AXE_SWING_ENERGY, TOO_TIRED_TO_CHOP, type AxeLevel, type AxePayment } from "@/lib/stackacres/axe";
 import { shelfFeedFor } from "@/lib/stackacres/feeding";
 import { StackAcresHouse } from "./stackacres-house";
@@ -427,6 +428,8 @@ const NOTICE_MS = 3200;
  *  clear before sending anyway and letting `act` answer. Bounded so a stuck
  *  request can never hold a player's taps forever -- see `flushBatch`. */
 const BATCH_FLUSH_ATTEMPTS = 3;
+/** How long a rain request that failed waits before it is asked again. */
+const RAIN_RETRY_MS = 20_000;
 
 /** The processing track as this component holds it. The full machine
  *  snapshot (with the server's `canStart`), not the farmhand planner's
@@ -456,7 +459,6 @@ interface StackAcresResponse {
   /** The energy anchor (lib/stackacres/energy.ts). Absent from a response
    *  older than Chapter 1. */
   energy?: StackAcresEnergyAnchor;
-  rainy?: boolean;
   rainyDays?: number[];
   /** The farm clock (lib/stackacres/clock.ts): this farm's offset and the
    *  server's own now for the read. */
@@ -941,7 +943,6 @@ function StackAcresFarmScreen({ onBackToTitle }: { onBackToTitle: () => void }) 
     level: ENERGY_START,
     updatedAt: new Date().toISOString(),
   }));
-  const [rainy, setRainy] = useState(false);
   const [community, setCommunity] = useState<CommunitySupply>({ shelter: 0, grocery: 0 });
   const [revival, setRevival] = useState<RevivalStages>(FRESH_REVIVAL);
   const [revivalOpen, setRevivalOpen] = useState<InstitutionId | null>(null);
@@ -964,20 +965,23 @@ function StackAcresFarmScreen({ onBackToTitle }: { onBackToTitle: () => void }) 
   const growDayNow = useCallback(() => growDayAt(Date.now() + clockRef.current.skewMs, clockRef.current.offsetMs), []);
   /** The server's now, in ms: what the grocery's till is read against, whatever this device's clock says. */
   const serverNowMs = useCallback(() => Date.now() + clockRef.current.skewMs, []);
-  /** The hour the HUD clock shows, re-read every couple of seconds. */
-  const [clockHour, setClockHour] = useState(() => gameHourAt(Date.now(), 0));
-  /** The farm's day number, re-read with the hour: the supply bus's calendar needs both. */
-  const [clockDay, setClockDay] = useState(() => gameDayAt(Date.now(), 0));
-  /** The growing day (turns at 6 AM), which ages the crops on screen. */
-  const [growDay, setGrowDay] = useState(() => growDayAt(Date.now(), 0));
+  /**
+   * The clock on screen, re-read every couple of seconds and whenever the offset moves: the hour, the farm's
+   * day number (the supply bus's calendar), and the growing day (turns at 6 AM), which ages the crops.
+   */
+  const [{ hour: clockHour, day: clockDay, growDay }, setFarmClock] = useState(() => farmClockAt(Date.now(), 0));
+  const syncClock = useCallback(
+    () => setFarmClock(farmClockAt(Date.now() + clockRef.current.skewMs, clockRef.current.offsetMs)),
+    [],
+  );
   useEffect(() => {
-    const timer = window.setInterval(() => {
-      setClockHour(gameHourNow());
-      setClockDay(gameDayNow());
-      setGrowDay(growDayNow());
-    }, 2000);
+    const timer = window.setInterval(syncClock, 2000);
     return () => window.clearInterval(timer);
-  }, [gameHourNow, gameDayNow, growDayNow]);
+  }, [syncClock]);
+  /** Read off the day rather than kept beside it, so the rain starts and stops at 6 AM without an answer. */
+  const rainy = rainyDays.includes(growDay);
+  /** The growing day `rainyDays` was sent for. It covers one day either side. */
+  const weatherDay = useRef<number | null>(null);
   /** The bed's "Go to sleep?" card, where the bed was tapped, or null. */
   const [sleepDialog, setSleepDialog] = useState<TapPoint | null>(null);
   const [daySummary, setDaySummary] = useState<StackAcresDaySummaryData | null>(null);
@@ -1602,6 +1606,8 @@ function StackAcresFarmScreen({ onBackToTitle }: { onBackToTitle: () => void }) 
    * one intent pressed twice, feeding one hen and collecting another are not.
    */
   const inFlight = useRef(new Set<string>());
+  /** Every action not yet answered, the queued ones too: what a sleep waits for (`onSleep`). */
+  const unanswered = useRef(new Set<Promise<void>>());
 
   /**
    * Add / remove one intent from both the ref (synchronous, what the
@@ -1902,8 +1908,8 @@ function StackAcresFarmScreen({ onBackToTitle }: { onBackToTitle: () => void }) 
       // Keep a sleep's own guess over a response read before it landed.
       const stale = sleepingFrom.current !== null && offsetMs === sleepingFrom.current;
       clockRef.current = { offsetMs: stale ? clockRef.current.offsetMs : offsetMs, skewMs: serverNowMs - Date.now() };
-      setClockHour(gameHourNow());
-      setGrowDay(growDayNow());
+      if (data.rainyDays) weatherDay.current = growDayAt(serverNowMs, offsetMs);
+      syncClock();
     }
     if (data.axe) setAxe(data.axe);
     if (data.friendship) setFriendship(data.friendship);
@@ -1920,7 +1926,6 @@ function StackAcresFarmScreen({ onBackToTitle }: { onBackToTitle: () => void }) 
     }
     if (data.grocery !== undefined) setGrocery(data.grocery);
     if (data.lounge) setLounge(data.lounge);
-    if (typeof data.rainy === "boolean") setRainy(data.rainy);
     const nextRevival = data.revival;
     if (nextRevival) {
       setRevival((now) => (INSTITUTION_IDS.every((id) => now[id] === nextRevival[id]) ? now : nextRevival));
@@ -1948,7 +1953,7 @@ function StackAcresFarmScreen({ onBackToTitle }: { onBackToTitle: () => void }) 
     if (data.story) setStoryView(data.story);
     if (data.farmBoard) setFarmBoard(data.farmBoard);
     if (data.supplyBus !== undefined) setSupplyBus(data.supplyBus);
-  }, [acceptRevision, layFarm, gameHourNow, growDayNow]);
+  }, [acceptRevision, layFarm, syncClock]);
 
   /**
    * Everything an optimistic prediction reads, gathered off live state. A
@@ -2323,6 +2328,8 @@ function StackAcresFarmScreen({ onBackToTitle }: { onBackToTitle: () => void }) 
         return { ok: false, message: "There is nothing left to swing at." };
       }
       markInFlight(pressIntent);
+      const answerGate = settleable();
+      unanswered.current.add(answerGate.promise);
       const swingGate = swingTarget ? settleable() : null;
       if (swingTarget && swingGate) swingTails.current.set(swingTarget, swingGate.promise);
       // A swing at a tree or boulder shows what it pays and the health left
@@ -2787,6 +2794,8 @@ function StackAcresFarmScreen({ onBackToTitle }: { onBackToTitle: () => void }) 
           if (swingTails.current.get(swingTarget) === swingGate.promise) swingTails.current.delete(swingTarget);
         }
         if (ownsIntent) clearInFlight(intent);
+        unanswered.current.delete(answerGate.promise);
+        answerGate.settle();
         // A queued swing's key is its own: the next press is a new swing, never a retry of this one.
         if (answered || swingTarget) pendingKeys.current.delete(intent);
         // One request, one anchor. Leaving it set would float the NEXT
@@ -3071,28 +3080,32 @@ function StackAcresFarmScreen({ onBackToTitle }: { onBackToTitle: () => void }) 
    * Sleep: the clock jumps to 6 AM here while the view is dark, then the
    * server is asked. A refusal puts the old offset back, and `act` shows why.
    * The confirmed response also opens the nightly accounting screen.
+   *
+   * Everything pressed before bed is answered first. A watering or a swing that
+   * reached the server after the sleep would be counted against the new day: the
+   * crop would lose its night, and the swing would come out of the morning's energy.
    */
   const onSleep = useCallback(() => {
     setSleepDialog(null);
     const whileDark = async () => {
+      for (const kind of [...batchWindows.current.keys()]) flushBatchRef.current(kind, BATCH_FLUSH_ATTEMPTS);
+      await Promise.all(unanswered.current);
       const from = clockRef.current.offsetMs;
+      const morning = offsetAfterSleep(Date.now() + clockRef.current.skewMs, from);
       sleepingFrom.current = from;
-      clockRef.current = {
-        ...clockRef.current,
-        offsetMs: offsetAfterSleep(Date.now() + clockRef.current.skewMs, from),
-      };
-      setClockHour(gameHourNow());
-      setGrowDay(growDayNow());
+      clockRef.current = { ...clockRef.current, offsetMs: morning };
+      syncClock();
       try {
         const result = await act({ action: "sleep" });
         if (!result.ok) {
-          clockRef.current = { ...clockRef.current, offsetMs: from };
-          setClockHour(gameHourNow());
-          setGrowDay(growDayNow());
+          // Only this guess is taken back, never an offset the server has sent since.
+          if (clockRef.current.offsetMs === morning) clockRef.current = { ...clockRef.current, offsetMs: from };
+          syncClock();
           // Another device may have slept already; read the farm's real clock.
           window.setTimeout(() => void refresh(), 0);
         } else {
-          daySummaryRef.current.ready = unitsRef.current.filter((unit) => unit.state === "ready").length;
+          // The morning's farm. `unitsRef` still holds last night's until React commits this answer.
+          daySummaryRef.current.ready = (confirmedFarm.current.units ?? []).filter((unit) => unit.state === "ready").length;
           daySummaryOpen.current = true;
           setDaySummary({ ...daySummaryRef.current });
         }
@@ -3102,7 +3115,7 @@ function StackAcresFarmScreen({ onBackToTitle }: { onBackToTitle: () => void }) 
     };
     if (world.current) void world.current.sleep(whileDark);
     else void whileDark();
-  }, [act, gameHourNow, growDayNow, refresh]);
+  }, [act, syncClock, refresh]);
 
   /** The Eat tab in the player's house (./stackacres-kitchen.tsx). */
   const onEat = useCallback((item: FoodItem) => act({ action: "eat", item }), [act]);
@@ -4495,6 +4508,27 @@ function StackAcresFarmScreen({ onBackToTitle }: { onBackToTitle: () => void }) 
     }
     busWasUnsettled.current = supplyBus.unsettled;
   }, [supplyBus]);
+  /** A day that turned over with nothing asked of the server has run off the end of the forecast: read the farm again. */
+  useEffect(() => {
+    if (!hasStarted || offline || sleepingFrom.current !== null) return;
+    if (weatherDay.current !== null && weatherDay.current !== growDay) void refresh();
+  }, [growDay, hasStarted, offline, refresh]);
+  /** Rain waters the crops as you wake. A farm that was awake at 6 AM asks for it here, once for each set of dry crops. */
+  const rainAskedFor = useRef<string | null>(null);
+  useEffect(() => {
+    if (!rainy || !hasStarted || offline || sleepingFrom.current !== null) return;
+    const missed = cropsRainMissed(liveUnits, isOptimisticUnitId);
+    if (missed.length === 0) return;
+    const asking = `${growDay}:${missed.join(",")}`;
+    if (rainAskedFor.current === asking) return;
+    rainAskedFor.current = asking;
+    void act({ action: "settle-rain" }).then((result) => {
+      if (result.ok) return;
+      window.setTimeout(() => {
+        if (rainAskedFor.current === asking) rainAskedFor.current = null;
+      }, RAIN_RETRY_MS);
+    });
+  }, [rainy, growDay, liveUnits, hasStarted, offline, act]);
   const journalInput = useMemo<JournalInput>(
     () => ({
       gold,

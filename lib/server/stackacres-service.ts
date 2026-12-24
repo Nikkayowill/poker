@@ -1052,32 +1052,32 @@ async function stampIrrigatedCrops(
   );
 }
 
-/** A crop just sown onto a bed a water source already reaches is
- *  watered from the start, so a null `lastWateredAt` only ever means seed
- *  nobody has watered. */
+/** A crop just sown onto a bed a water source already reaches, or sown in the
+ *  rain, is watered from the start, so a null `lastWateredAt` only ever means
+ *  seed nobody has watered. */
 async function waterIrrigatedCrops(profileId: string, now: Date): Promise<void> {
   const rows = await listStackAcresUnits(profileId);
   const covered = await irrigatedUnitIdsFor(profileId, rows);
-  await stampIrrigatedCrops(rows, covered, covered, now, await farmGrowDay(profileId, now));
+  const day = await farmGrowDay(profileId, now);
+  await stampIrrigatedCrops(rows, covered, covered, now, day);
+  await waterRainyCrops(profileId, now, day);
 }
 
-/** Rain is free irrigation: it stamps every thirsty outdoor crop for the new morning. */
-async function waterRainyCrops(profileId: string, now: Date, day: number): Promise<number> {
+/**
+ * Rain is free irrigation: on a rainy growing day it waters every thirsty outdoor crop, and on a dry one it
+ * does nothing. Safe to ask for as often as you like, since a crop already wet today is skipped. Crops under
+ * a sprinkler are skipped too: they are never dry, and settling one as if it had no sprinkler would take
+ * back the days it has grown since its row was last written.
+ */
+async function waterRainyCrops(profileId: string, now: Date, day: number): Promise<void> {
+  if (!isRainyDay(profileId, day)) return;
   const rows = await listStackAcresUnits(profileId);
-  const thirsty = rows.filter(
-    (row) =>
-      row.status === "working" &&
-      row.housedIn !== "greenhouse" &&
-      STACKACRES_CATALOGUE[row.stock].needsWater &&
-      isStackAcresUnitDry(row, day, false),
+  const covered = await irrigatedUnitIdsFor(profileId, rows);
+  await Promise.all(
+    rows
+      .filter((row) => row.housedIn !== "greenhouse" && isStackAcresUnitDry(row, day, covered.has(row.id)))
+      .map((row) => waterStackAcresUnit(row, now, waterClockFor(row, day))),
   );
-  const watered = await Promise.all(
-    thirsty.map((row) => {
-      const crop = cropDaysOf(row, day);
-      return crop ? waterStackAcresUnit(row, now, waterCrop(crop, day, false)) : null;
-    }),
-  );
-  return watered.filter(Boolean).length;
 }
 
 /** The full slot space for one farm: every bed it has dug. Both server callers that show the
@@ -4548,6 +4548,12 @@ export async function collectStackAcresLoungeTill(token: string, now = new Date(
  * write is a compare-and-set on the old offset; a second sleep that loses the
  * race re-reads, finds it morning, and is refused. Energy is filled first, so
  * a failed fill leaves the clock where it was and the player can try again.
+ *
+ * Rain falls on both sides of the jump: today's before the clock moves, so a
+ * wet day counts overnight, and the new morning's after. Once the clock has
+ * moved the night is over, so a morning write that fails is logged rather
+ * than thrown. Those crops stay dry until the browser asks for the rain
+ * again (`settleStackAcresRain`).
  */
 export async function sleepStackAcres(token: string, now = new Date()): Promise<StackAcresView> {
   const profile = await ensureProfile(token);
@@ -4555,15 +4561,30 @@ export async function sleepStackAcres(token: string, now = new Date()): Promise<
   for (let attempt = 0; attempt < 3; attempt += 1) {
     const offset = await readStackAcresClockOffset(profile.id);
     if (!canSleepAt(gameHourAt(nowMs, offset))) throw new StackAcresRequestError(NOT_SLEEPY, 409);
+    await waterRainyCrops(profile.id, now, growDayAt(nowMs, offset));
     await restStackAcresEnergy(profile.id, now);
     const nextOffset = offsetAfterSleep(nowMs, offset);
     if (await writeStackAcresClockOffset(profile.id, offset, nextOffset, now)) {
-      const morning = growDayAt(nowMs, nextOffset);
-      if (isRainyDay(profile.id, morning)) await waterRainyCrops(profile.id, now, morning);
+      try {
+        await waterRainyCrops(profile.id, now, growDayAt(nowMs, nextOffset));
+      } catch (error) {
+        console.error("stackacres.morning_rain_failed", { profileId: profile.id, error });
+      }
       return view(profile, now);
     }
   }
   throw new StackAcresRequestError("That moved on.", 409);
+}
+
+/**
+ * Lets today's rain fall on a farm that was awake when the day turned over.
+ * The browser asks when it is raining and a crop outdoors is still dry; the
+ * server decides whether it is really raining.
+ */
+export async function settleStackAcresRain(token: string, now = new Date()): Promise<StackAcresView> {
+  const profile = await ensureProfile(token);
+  await waterRainyCrops(profile.id, now, await farmGrowDay(profile.id, now));
+  return view(profile, now);
 }
 
 /**

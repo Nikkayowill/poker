@@ -34,7 +34,8 @@ export function gameHourAt(nowMs: number, offsetMs: number): number {
 }
 
 /** Which game day it is at a real moment for a farm with this offset: counts up at every midnight,
- *  and a sleep (which always passes midnight) moves it on by one. */
+ *  and a sleep from before midnight moves it on by one. Past midnight it is already the new day, so a sleep
+ *  then only moves the hour. */
 export function gameDayAt(nowMs: number, offsetMs: number): number {
   return Math.floor((nowMs + offsetMs) / STACKACRES_DAY_MS);
 }
@@ -47,6 +48,18 @@ export function gameDayAt(nowMs: number, offsetMs: number): number {
  */
 export function growDayAt(nowMs: number, offsetMs: number): number {
   return Math.floor((nowMs + offsetMs - WAKE_HOUR * STACKACRES_HOUR_MS) / STACKACRES_DAY_MS);
+}
+
+/** Everything the farm reads off its clock, all from one moment. */
+export interface FarmClock {
+  hour: number;
+  day: number;
+  growDay: number;
+}
+
+/** The hour and both day numbers together, so no reader can pair this morning's hour with yesterday's day. */
+export function farmClockAt(nowMs: number, offsetMs: number): FarmClock {
+  return { hour: gameHourAt(nowMs, offsetMs), day: gameDayAt(nowMs, offsetMs), growDay: growDayAt(nowMs, offsetMs) };
 }
 
 /** Evening and night: 6 PM up to 6 AM. */

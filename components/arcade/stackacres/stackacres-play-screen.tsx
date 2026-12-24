@@ -19,7 +19,7 @@ import { StackAcresPixelIcon } from "./stackacres-pixel-icon";
 interface StackAcresPlayScreenProps {
   onStart: () => void;
   /** Loads the save just picked, and settles once it is on hand (or failed). Nothing of a farm is read before this. */
-  onSaveChosen: (slot: number) => Promise<void>;
+  onSaveChosen: (save: string) => Promise<void>;
   /** Asked once the save has loaded: true when the opening follows, so the screen fades to black for it instead of to the farm. */
   willOpen: () => boolean;
   /** The player's own profile, for the settings page. Null until it arrives. */
@@ -28,7 +28,7 @@ interface StackAcresPlayScreenProps {
 }
 
 type MenuView = "root" | "settings" | "profile" | "credits" | "saves";
-type FarmSaveSlot = { slot: number; exists: boolean; name: string | null; lastPlayedAt: string | null; farmRevision: number };
+type FarmSaveSlot = { generation: string; slot: number; exists: boolean; name: string | null; lastPlayedAt: string | null; farmRevision: number };
 
 /** How long the title screen takes to go to black for the opening. */
 const PLAY_TO_BLACK_MS = 520;
@@ -99,6 +99,8 @@ export function StackAcresPlayScreen({ onStart, onSaveChosen, willOpen, profile,
 
   const chooseSave = async (slot: number, name?: string) => {
     if (selectingSlot !== null || deletingSlot !== null || isStarting) return;
+    const save = saveSlots.find((candidate) => candidate.slot === slot);
+    if (!save) return;
     setSelectingSlot(slot);
     setSaveSlotsError(null);
     tapSound();
@@ -114,12 +116,13 @@ export function StackAcresPlayScreen({ onStart, onSaveChosen, willOpen, profile,
         method: "POST",
         cache: "no-store",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(name ? { slot, name } : { slot }),
+        body: JSON.stringify({ slot, name, generation: save.generation }),
       });
       const data = (await response.json().catch(() => null)) as { error?: string } | null;
+      if (response.status === 409) setSavesNonce((n) => n + 1);
       if (!response.ok) throw new Error(data?.error ?? "Could not open that farm save.");
       // The farm is read only now, for the save just picked, while the card still says it is opening.
-      await onSaveChosen(slot);
+      await onSaveChosen(`${slot}:${save.generation}`);
       await startFarm(music);
     } catch (error) {
       // Still on the title screen, so the farm's sound started by the tap stops again.
@@ -133,6 +136,8 @@ export function StackAcresPlayScreen({ onStart, onSaveChosen, willOpen, profile,
 
   const deleteSave = async (slot: number) => {
     if (deletingSlot !== null || selectingSlot !== null) return;
+    const save = saveSlots.find((candidate) => candidate.slot === slot);
+    if (!save) return;
     setDeletingSlot(slot);
     setSaveSlotsError(null);
     try {
@@ -140,7 +145,7 @@ export function StackAcresPlayScreen({ onStart, onSaveChosen, willOpen, profile,
         method: "POST",
         cache: "no-store",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ slot, expectedRevision: saveSlots.find((candidate) => candidate.slot === slot)?.farmRevision ?? 0 }),
+        body: JSON.stringify({ slot, generation: save.generation, expectedRevision: save.farmRevision }),
       });
       const data = (await response.json().catch(() => null)) as { error?: string; code?: string } | null;
       if (!response.ok) {

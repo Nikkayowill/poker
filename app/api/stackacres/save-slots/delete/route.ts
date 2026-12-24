@@ -7,7 +7,7 @@ import { readSessionToken } from "@/lib/server/session";
 
 export const runtime = "nodejs";
 
-const bodySchema = z.object({ slot: z.number().int().min(1).max(3), expectedRevision: z.number().int().min(0) });
+const bodySchema = z.object({ generation: z.uuid(), slot: z.number().int().min(1).max(3), expectedRevision: z.number().int().min(0) });
 
 export async function POST(request: NextRequest) {
   const limited = await enforceRateLimit(request, "stackacres:saves:delete", 6, 60_000);
@@ -18,7 +18,7 @@ export async function POST(request: NextRequest) {
   if (!parsed.success) return NextResponse.json({ error: "Choose one of the three farm saves." }, { status: 400 });
 
   try {
-    const result = await deleteFarmSave(token, parsed.data.slot, parsed.data.expectedRevision);
+    const result = await deleteFarmSave(token, parsed.data.slot, parsed.data.expectedRevision, parsed.data.generation);
     if (!result.ok) {
       return NextResponse.json(
         { error: "That farm was played since you opened this list. Nothing was deleted.", code: "REVISION_CONFLICT", revision: result.farmRevision },

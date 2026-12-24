@@ -136,7 +136,7 @@ import { enforceRateLimit } from "@/lib/server/rate-limit";
 import { stackacresLocked } from "@/lib/server/stackacres-access";
 import { readSessionToken, withRequestSessionCookie } from "@/lib/server/session";
 import { resolveChronoNow } from "@/lib/server/chrono-delorean";
-import { parseStackAcresSaveSlot, withStackAcresSaveSlot } from "@/lib/server/stackacres-save-slot-context";
+import { farmTarget, withStackAcresSaveSlot } from "@/lib/server/stackacres-save-slot-context";
 
 export const runtime = "nodejs";
 
@@ -872,10 +872,10 @@ export async function POST(request: NextRequest) {
     // also passed to `runStackAcresAction` itself (its own default is
     // `new Date()`), so a replay/in-flight answer's view is read at the same
     // simulated moment as the action that triggered it.
-    const slot = parseStackAcresSaveSlot(request.cookies.get("stackacres-save-slot")?.value);
+    const slot = farmTarget(request);
     const result = await withStackAcresSaveSlot(slot, () => runStackAcresAction(
       token,
-      action.key ?? null,
+      action.key ?? crypto.randomUUID(),
       action.action,
       async () => {
         await storeStackAcresFarmBoardBeforeAction(token, now);

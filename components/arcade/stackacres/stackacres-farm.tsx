@@ -844,34 +844,30 @@ const FIRST_RUN_OFF = process.env.NEXT_PUBLIC_STACKACRES_SKIP_FIRST_RUN === "1";
 const firstRunAsked = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("firstrun") === "1";
 
 const STACKACRES_OFFLINE_CACHE_PREFIX = "stackacres-view:";
-const STACKACRES_LAST_PROFILE_KEY = "stackacres-last-profile";
+
 
 /** The offline copy is presentation-only. It is never used as authority for
  * Gold, inventory, seeds, readiness, or a write. The server remains the only
- * place where those values become real. Each farm save keeps its own copy and
- * its own "last farm" pointer, so an offline open of one save never shows another. */
-function cacheStackAcresView(data: Partial<StackAcresResponse>, slot: number): void {
+ * place where those values become real. Cache by save generation, even for slot 1. */
+function cacheStackAcresView(data: Partial<StackAcresResponse>, slot: string): void {
   const profileId = data.profile?.id;
   if (!profileId || !data.units) return;
   try {
     window.localStorage.setItem(
-      `${STACKACRES_OFFLINE_CACHE_PREFIX}${profileId}`,
+      `${STACKACRES_OFFLINE_CACHE_PREFIX}${slot}`,
       JSON.stringify({ savedAt: Date.now(), data }),
     );
-    window.localStorage.setItem(`${STACKACRES_LAST_PROFILE_KEY}:${slot}`, profileId);
   } catch {
     // Private browsing and full storage are both valid browser states.
   }
 }
 
-function readCachedStackAcresView(slot: number): Partial<StackAcresResponse> | null {
+function readCachedStackAcresView(slot: string): Partial<StackAcresResponse> | null {
   try {
-    const profileId = window.localStorage.getItem(`${STACKACRES_LAST_PROFILE_KEY}:${slot}`);
-    if (!profileId) return null;
-    const raw = window.localStorage.getItem(`${STACKACRES_OFFLINE_CACHE_PREFIX}${profileId}`);
+    const raw = window.localStorage.getItem(`${STACKACRES_OFFLINE_CACHE_PREFIX}${slot}`);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as { data?: Partial<StackAcresResponse> };
-    return parsed.data?.profile?.id === profileId && Array.isArray(parsed.data.units) ? parsed.data : null;
+    return parsed.data?.profile?.id && Array.isArray(parsed.data.units) ? parsed.data : null;
   } catch {
     return null;
   }
@@ -1363,7 +1359,15 @@ function StackAcresFarmScreen({ onBackToTitle }: { onBackToTitle: () => void }) 
   /** The same answer, readable the moment the first load lands, before a render has caught up with it. */
   const starterClaimedRef = useRef<boolean | null>(null);
   /** The save picked on the title screen. Nothing is read from the server until there is one. */
-  const slotRef = useRef<number | null>(null);
+  const slotRef = useRef<string | null>(null);
+  // Each visit gets a fresh component. Even a queued retry keeps this visit's save.
+  const farmFetch = useCallback((path: string, init: RequestInit = {}) => {
+    const save = slotRef.current;
+    if (!save) throw new Error("Choose a farm first.");
+    const headers = new Headers(init.headers);
+    headers.set("X-StackAcres-Save", save);
+    return fetch(path, { ...init, headers });
+  }, []);
   /** The player's own profile for the title screen's settings. The farm's profile can name a save instead. */
   const [playerProfile, setPlayerProfile] = useState<PlayerProfile | null>(null);
   const actRef = useRef<((request: Action) => Promise<ContractActionResult>) | null>(null);
@@ -1403,7 +1407,7 @@ function StackAcresFarmScreen({ onBackToTitle }: { onBackToTitle: () => void }) 
   useEffect(() => {
     if (!hasStarted) return;
     let live = true;
-    void fetch("/api/stackacres/wardrobe", { cache: "no-store" })
+    void farmFetch("/api/stackacres/wardrobe", { cache: "no-store" })
       .then(async (response) => (response.ok ? response.json() : null))
       .then((data: { wardrobe: FarmerWardrobeState; owned: string[]; chosen: boolean; revision: number } | null) => {
         if (!live) return;
@@ -1419,7 +1423,7 @@ function StackAcresFarmScreen({ onBackToTitle }: { onBackToTitle: () => void }) 
     return () => {
       live = false;
     };
-  }, [hasStarted]);
+  }, [farmFetch, hasStarted]);
   // Draw him in his look once the map is up. Today's farmer keeps the shipped sheet.
   const wornLook: FarmerLook | null = wardrobe?.state.look ?? null;
   // Which look is on which map, so buying a hat or saving an outfit (a new state object, the same look) leaves
@@ -1479,7 +1483,7 @@ function StackAcresFarmScreen({ onBackToTitle }: { onBackToTitle: () => void }) 
   useOnboardingTour(profile, STACKACRES_TOUR_STEPS, farmFree);
 
   useStackAcresMusic(hasStarted, gameHourNow);
-  useFarmPlaytime(hasStarted);
+  useFarmPlaytime(hasStarted, farmFetch);
 
   /**
    * The ambient soundscape, started by the same gesture the music is.
@@ -1907,7 +1911,7 @@ function StackAcresFarmScreen({ onBackToTitle }: { onBackToTitle: () => void }) 
     // comes off the SAME snapshot read, so a "fresher" `units` next to a
     // stale `profile` from the same response is not a state this farm was
     // ever actually in.
-    if (!acceptRevision(data.revision)) return;
+    if (!acceptRevision(data.revision)) return false;
     const fields = farmFieldsOf(data);
     confirmedFarm.current = { ...confirmedFarm.current, ...fields };
     layFarm(fields, { base: "next", keys: heldGuesses.current.heldBesides(own) });
@@ -1963,6 +1967,7 @@ function StackAcresFarmScreen({ onBackToTitle }: { onBackToTitle: () => void }) 
     if (data.story) setStoryView(data.story);
     if (data.farmBoard) setFarmBoard(data.farmBoard);
     if (data.supplyBus !== undefined) setSupplyBus(data.supplyBus);
+    return true;
   }, [acceptRevision, layFarm, syncClock]);
 
   /**
@@ -2052,7 +2057,7 @@ function StackAcresFarmScreen({ onBackToTitle }: { onBackToTitle: () => void }) 
     if (slot === null) return;
     let ok = false;
     try {
-      const response = await fetch("/api/stackacres", { cache: "no-store" });
+      const response = await farmFetch("/api/stackacres", { cache: "no-store" });
       if (response.status === 429) return;
       // The pass was rotated or expired under us. Reload so the server
       // component answers with the gate rather than leaving a farm on screen
@@ -2084,18 +2089,17 @@ function StackAcresFarmScreen({ onBackToTitle }: { onBackToTitle: () => void }) 
       const data = (await response.json()) as Partial<StackAcresResponse>;
       if (!mounted.current) return;
       if (response.ok) {
-        applyResponse(data);
+        if (applyResponse(data)) cacheStackAcresView(data, slot);
         const seen = data.openingSeen;
         if (typeof seen === "boolean") {
           starterClaimedRef.current ??= seen;
           setStarterClaimed((prev) => prev ?? seen);
         }
-        cacheStackAcresView(data, slot);
         setOffline(false);
         ok = true;
         // A new farm's first morning is 6 AM. Asked for before the loading screen drops, so the old sky is never seen.
         if (data.clock?.fresh) {
-          const begun = await fetch("/api/stackacres/actions", {
+          const begun = await farmFetch("/api/stackacres/actions", {
             method: "POST",
             cache: "no-store",
             headers: { "Content-Type": "application/json" },
@@ -2129,7 +2133,7 @@ function StackAcresFarmScreen({ onBackToTitle }: { onBackToTitle: () => void }) 
         }
       }
     }
-  }, [applyResponse]);
+  }, [applyResponse, farmFetch]);
 
   const retryLoad = useCallback(() => {
     setLoadFailed(false);
@@ -2140,7 +2144,7 @@ function StackAcresFarmScreen({ onBackToTitle }: { onBackToTitle: () => void }) 
   // that is read, so a farm from another save is never on screen, not even for
   // a moment. It is awaited there, so the farm is ready as the title fades.
   const loadSave = useCallback(
-    async (slot: number) => {
+    async (slot: string) => {
       slotRef.current = slot;
       await refresh();
     },
@@ -2449,7 +2453,7 @@ function StackAcresFarmScreen({ onBackToTitle }: { onBackToTitle: () => void }) 
         // screen; the server replays a write that already landed.
         const { response, data } = await sendActionWithRetry<Partial<StackAcresResponse>>(
           (attempt, signal) =>
-            fetch("/api/stackacres/actions", {
+            farmFetch("/api/stackacres/actions", {
               method: "POST",
               cache: "no-store",
               signal,
@@ -2515,8 +2519,7 @@ function StackAcresFarmScreen({ onBackToTitle }: { onBackToTitle: () => void }) 
         // for, so they do not shield it.
         const levelUps = data.skills && skillXpSeen.current ? levelUpsBetween(skillXpSeen.current, data.skills) : [];
         const confirmedBefore = confirmedFarm.current.units ?? [];
-        applyResponse(data, ownClaims);
-        if (slotRef.current !== null) cacheStackAcresView(data, slotRef.current);
+        if (applyResponse(data, ownClaims) && slotRef.current !== null) cacheStackAcresView(data, slotRef.current);
         noteFirstDaysAction.current(body.action);
         if (body.action === "water") {
           const beforeById = new Map(confirmedBefore.map((unit) => [unit.id, unit]));
@@ -2818,6 +2821,7 @@ function StackAcresFarmScreen({ onBackToTitle }: { onBackToTitle: () => void }) 
     },
     [
       applyResponse,
+      farmFetch,
       offline,
       refresh,
       markInFlight,
@@ -3043,7 +3047,7 @@ function StackAcresFarmScreen({ onBackToTitle }: { onBackToTitle: () => void }) 
 
   const wardrobeAct = useCallback(async (body: Record<string, unknown>): Promise<string | null> => {
     const savesLook = body.action === "save-look" || body.action === "save-outfit";
-    const response = await fetch("/api/stackacres/wardrobe", {
+    const response = await farmFetch("/api/stackacres/wardrobe", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(savesLook ? { ...body, expectedRevision: wardrobeRevisionRef.current } : body),
@@ -3067,7 +3071,7 @@ function StackAcresFarmScreen({ onBackToTitle }: { onBackToTitle: () => void }) 
     if (!response.ok || !data?.wardrobe) return data?.error ?? "That did not go through.";
     if (data.profile) setProfile(data.profile);
     return null;
-  }, []);
+  }, [farmFetch]);
 
   /** The player's house: its own panel, nothing to do with Ray. */
   const onWorldHouseTap = useCallback(() => {

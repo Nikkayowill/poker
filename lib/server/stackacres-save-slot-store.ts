@@ -6,6 +6,7 @@ import { readStackAcresRevision } from "./stackacres-revision-store";
 
 export interface StackAcresSaveSlotSummary {
   slot: number;
+  generation: string;
   exists: boolean;
   name: string | null;
   lastPlayedAt: string | null;
@@ -14,7 +15,7 @@ export interface StackAcresSaveSlotSummary {
 }
 
 declare global {
-  var __riverStackAcresSaveSlots: Map<string, { farmProfileId: string | null; name: string | null; lastPlayedAt: string | null }> | undefined;
+  var __riverStackAcresSaveSlots: Map<string, { generation: string; farmProfileId: string | null; name: string | null; lastPlayedAt: string | null }> | undefined;
 }
 
 const memorySlots = globalThis.__riverStackAcresSaveSlots ?? new Map();
@@ -29,48 +30,48 @@ export async function listStackAcresSaveSlots(ownerProfileId: string): Promise<S
   if (!supabase) {
     return Promise.all(Array.from({ length: STACKACRES_SAVE_SLOT_COUNT }, async (_, index) => {
       const slot = index + 1;
-      const found = memorySlots.get(key(ownerProfileId, slot));
-      const farmProfileId = slot === 1 ? ownerProfileId : found?.farmProfileId ?? null;
+      const id = key(ownerProfileId, slot);
+      const found = memorySlots.get(id) ?? {
+        generation: randomUUID(), farmProfileId: slot === 1 ? ownerProfileId : null, name: null, lastPlayedAt: null,
+      };
+      memorySlots.set(id, found);
+      const { farmProfileId } = found;
       return {
         slot,
-        exists: slot === 1 || Boolean(found?.farmProfileId),
-        name: found?.name ?? null,
-        lastPlayedAt: found?.lastPlayedAt ?? null,
+        generation: found.generation,
+        exists: Boolean(farmProfileId),
+        name: found.name,
+        lastPlayedAt: found.lastPlayedAt,
         farmRevision: farmProfileId ? await readStackAcresRevision(farmProfileId) : 0,
       };
     }));
   }
 
-  const { data, error } = await supabase.rpc("list_stackacres_save_slots_v2", {
+  const { data, error } = await supabase.rpc("list_stackacres_save_slots_v3", {
     p_owner_profile_id: ownerProfileId,
   });
   if (error) throw new Error(`Could not load farm saves: ${error.message}`);
   const rows = (data ?? []) as Array<{
     slot_number: number;
+    generation: string;
     farm_profile_id: string | null;
     farm_name: string | null;
     last_played_at: string | null;
     farm_revision: number | string | null;
     farm_cleared?: boolean | null;
   }>;
-  return Array.from({ length: STACKACRES_SAVE_SLOT_COUNT }, (_, index) => {
-    const slot = index + 1;
-    const row = rows.find((candidate) => Number(candidate.slot_number) === slot);
-    // Slot 1 is the player's own profile, so it always has a farm id. A delete flags it cleared instead,
-    // until the player starts a farm there again.
-    const cleared = slot === 1 && row?.farm_cleared === true && !row.last_played_at;
-    return {
-      slot,
-      exists: Boolean(row?.farm_profile_id) && !cleared,
-      name: row?.farm_name ?? null,
-      lastPlayedAt: row?.last_played_at ?? null,
-      farmRevision: Number(row?.farm_revision ?? 0),
-    };
-  });
+  return rows.map((row) => ({
+    slot: Number(row.slot_number),
+    generation: row.generation,
+    exists: Boolean(row.farm_profile_id) && !row.farm_cleared,
+    name: row.farm_name,
+    lastPlayedAt: row.last_played_at,
+    farmRevision: Number(row.farm_revision ?? 0),
+  }));
 }
 
 /** Activating an empty slot creates its private farm profile exactly once. */
-export async function activateStackAcresSaveSlot(ownerProfileId: string, slot: number, name?: string): Promise<string> {
+export async function activateStackAcresSaveSlot(ownerProfileId: string, slot: number, generation: string, name?: string): Promise<string | null> {
   if (!Number.isInteger(slot) || slot < 1 || slot > STACKACRES_SAVE_SLOT_COUNT) {
     throw new RangeError("Invalid StackAcres save slot.");
   }
@@ -78,17 +79,20 @@ export async function activateStackAcresSaveSlot(ownerProfileId: string, slot: n
   if (!supabase) {
     const slotKey = key(ownerProfileId, slot);
     const existing = memorySlots.get(slotKey);
-    const farmProfileId = slot === 1 ? ownerProfileId : existing?.farmProfileId ?? randomUUID();
-    memorySlots.set(slotKey, { farmProfileId, name: existing?.name ?? name ?? null, lastPlayedAt: new Date().toISOString() });
+    if (existing?.generation !== generation || Boolean(existing.farmProfileId) === Boolean(name)) return null;
+    const farmProfileId = existing.farmProfileId ?? randomUUID();
+    memorySlots.set(slotKey, { generation, farmProfileId, name: existing.name ?? name ?? null, lastPlayedAt: new Date().toISOString() });
     return farmProfileId;
   }
 
-  const { data, error } = await supabase.rpc("activate_stackacres_save_slot", {
+  const { data, error } = await supabase.rpc("open_stackacres_save", {
+    p_generation: generation,
     p_owner_profile_id: ownerProfileId,
     p_slot_number: slot,
     p_farm_name: name ?? null,
   });
   if (error) throw new Error(`Could not open farm save: ${error.message}`);
+  if (data === null) return null;
   if (typeof data !== "string") throw new Error("Could not open farm save.");
   return data;
 }
@@ -97,19 +101,26 @@ export async function activateStackAcresSaveSlot(ownerProfileId: string, slot: n
  * The farm profile a slot already has, or null when the slot is empty. A plain read: playing a save never writes
  * to it. Only picking a save on the title screen (`activateStackAcresSaveSlot`) creates the farm.
  */
-export async function readStackAcresSaveSlotFarm(ownerProfileId: string, slot: number): Promise<string | null> {
+export async function readStackAcresSaveSlotFarm(ownerProfileId: string, slot: number, generation: string): Promise<string | null> {
   if (!Number.isInteger(slot) || slot < 1 || slot > STACKACRES_SAVE_SLOT_COUNT) {
     throw new RangeError("Invalid StackAcres save slot.");
   }
-  if (slot === 1) return ownerProfileId;
   const supabase = adminClient();
-  if (!supabase) return memorySlots.get(key(ownerProfileId, slot))?.farmProfileId ?? null;
+  if (!supabase) {
+    // Direct memory-mode fixtures may start on the original farm before opening the menu.
+    if (!generation && slot === 1) return ownerProfileId;
+    const row = memorySlots.get(key(ownerProfileId, slot));
+    return row?.generation === generation ? row.farmProfileId : null;
+  }
+  if (!generation) return null;
 
   const { data, error } = await supabase
     .from("stackacres_save_slots")
     .select("farm_profile_id")
     .eq("owner_profile_id", ownerProfileId)
     .eq("slot_number", slot)
+    .eq("generation", generation)
+    .eq("farm_cleared", false)
     .maybeSingle();
   if (error) throw new Error(`Could not load farm save: ${error.message}`);
   const farmProfileId = (data as { farm_profile_id: string | null } | null)?.farm_profile_id;
@@ -131,7 +142,7 @@ globalThis.__riverStackAcresSaveSlotTouches = lastTouched;
  * and written at most once per SAVE_SLOT_TOUCH_MS per server, so playing never costs a write per action.
  * Returns whether it wrote.
  */
-export async function touchStackAcresSaveSlot(ownerProfileId: string, slot: number, now = Date.now()): Promise<boolean> {
+export async function touchStackAcresSaveSlot(ownerProfileId: string, slot: number, generation: string, now = Date.now()): Promise<boolean> {
   if (!Number.isInteger(slot) || slot < 1 || slot > STACKACRES_SAVE_SLOT_COUNT) return false;
   const slotKey = key(ownerProfileId, slot);
   const last = lastTouched.get(slotKey);
@@ -141,7 +152,8 @@ export async function touchStackAcresSaveSlot(ownerProfileId: string, slot: numb
   const supabase = adminClient();
   if (!supabase) {
     const found = memorySlots.get(slotKey);
-    if (found) memorySlots.set(slotKey, { ...found, lastPlayedAt: at });
+    if (found?.generation !== generation || !found.farmProfileId) return false;
+    memorySlots.set(slotKey, { ...found, lastPlayedAt: at });
     return true;
   }
   // Only a save that has a farm. An empty slot stays empty.
@@ -150,6 +162,8 @@ export async function touchStackAcresSaveSlot(ownerProfileId: string, slot: numb
     .update({ last_played_at: at })
     .eq("owner_profile_id", ownerProfileId)
     .eq("slot_number", slot)
+    .eq("generation", generation)
+    .eq("farm_cleared", false)
     .not("farm_profile_id", "is", null);
   if (error) {
     lastTouched.delete(slotKey);
@@ -172,6 +186,7 @@ export async function deleteStackAcresSaveSlot(
   ownerProfileId: string,
   slot: number,
   expectedFarmRevision: number,
+  generation: string,
 ): Promise<StackAcresSlotDelete> {
   if (!Number.isInteger(slot) || slot < 1 || slot > STACKACRES_SAVE_SLOT_COUNT) {
     throw new RangeError("Invalid StackAcres save slot.");
@@ -181,7 +196,8 @@ export async function deleteStackAcresSaveSlot(
     throw new Error("Deleting a farm needs the database; the in-memory store cannot do it.");
   }
   const { data, error } = await supabase
-    .rpc("reset_stackacres_save_slot_if_unchanged", {
+    .rpc("delete_stackacres_save", {
+      p_generation: generation,
       p_owner_profile_id: ownerProfileId,
       p_slot_number: slot,
       p_expected_farm_revision: expectedFarmRevision,

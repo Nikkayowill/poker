@@ -59,6 +59,40 @@ test("a new farm is handed Ray's pouch on its first visit, once", async ({ conte
   expect((await farm(context)).seedStock.radish).toBe(3);
 });
 
+test("a delayed starter claim stays on its original farm across two tabs", async ({ context, page }) => {
+  await admit(context);
+  const other = await context.newPage();
+  let resume!: () => void;
+  const hold = new Promise<void>((resolve) => { resume = resolve; });
+  await page.route("**/api/stackacres/actions", async (route) => {
+    if (route.request().postDataJSON().action === "claim-starter-seeds") await hold;
+    await route.continue();
+  });
+  const claim = page.waitForRequest((req) => req.url().endsWith("/stackacres/actions") &&
+    req.postDataJSON().action === "claim-starter-seeds");
+  await page.goto("/games/stackacres?firstrun=1");
+  await page.getByRole("button", { name: "Play", exact: true }).click();
+  await page.getByRole("button", { name: "Open farm save 1" }).click();
+  const first = (await claim).headers()["x-stackacres-save"];
+  expect(first).toMatch(/^1:/);
+  await other.goto("/games/stackacres");
+  await other.getByRole("button", { name: "Play", exact: true }).click();
+  await other.getByRole("button", { name: "Start a new farm in save slot 2" }).click();
+  await other.getByPlaceholder("Maple Hollow").fill("Pine");
+  const read = other.waitForRequest((req) => req.url().endsWith("/api/stackacres"));
+  await other.getByRole("button", { name: "Start farm" }).click();
+  const second = (await read).headers()["x-stackacres-save"];
+  expect(second).toMatch(/^2:/);
+  resume();
+  const seeds = async (target: string) => {
+    const response = await context.request.get("/api/stackacres", { headers: { "X-StackAcres-Save": target } });
+    expect(response.ok()).toBe(true);
+    return (await response.json()).seedStock.radish ?? 0;
+  };
+  await expect.poll(() => seeds(first)).toBe(3);
+  expect(await seeds(second)).toBe(0);
+});
+
 test("Cora sells seed at the city market", async ({ context, page }) => {
   await admit(context);
   await page.addInitScript(() => window.localStorage.setItem("sa-ray-welcomed", "1"));

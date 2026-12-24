@@ -3637,6 +3637,19 @@ describe("recipes", () => {
   }
 
   describe("harvesting into the shared inventory", () => {
+    it("credits three straw for each wheat bed in a bulk harvest", async () => {
+      const { token } = await funded();
+      await stockStackAcres(token, { stock: "wheat" }, T0);
+      const planted = await stockStackAcres(token, { stock: "wheat" }, T0);
+      const beds = planted.units.filter((unit) => unit.stock === "wheat");
+      expect(beds).toHaveLength(2);
+      const ripe = new Date(T0.getTime() + STACKACRES_CATALOGUE.wheat.durationMs);
+
+      const result = await harvestStackAcres(token, { unitIds: beds.map((bed) => bed.id) }, ripe);
+
+      expect(result.harvest.tally).toContainEqual({ item: "straw", quantity: 6 });
+    });
+
     it("takes a cow's milk straight to the shelf and pays no Gold for it", async () => {
       const { token, id } = await funded();
       const unit = await readyAnimal(id, "cattle");
@@ -4508,6 +4521,19 @@ describe("Chapter 1: the bread basket", () => {
     expect(paid.lounge.stock.bread ?? 0).toBe(0);
     await expect(collectStackAcresLoungeTill(token, later)).rejects.toMatchObject({ status: 409 });
     expect(await balance(token)).toBe(before + 4 * 32);
+  });
+
+  it("serves and pays when a Lounge goes unstocked for more than a day after purchase", async () => {
+    const { token, id } = await funded();
+    await buyStackAcresLounge(token, T0);
+    await adjustStackAcresInventory(id, "bread", 2);
+    const delivery = new Date(T0.getTime() + 25 * 3_600_000);
+    const stocked = await stockStackAcresLounge(token, { item: "bread", quantity: 2 }, delivery);
+    expect(stocked.lounge.till).toMatchObject({ full: false, pay: 0 });
+
+    const paid = await collectStackAcresLoungeTill(token, new Date(delivery.getTime() + 3_600_000));
+    expect(paid.loungePaid).toBe(64);
+    expect(paid.lounge.stock).toEqual({});
   });
 
   it("spends 5 energy per landed cast and refuses a tired one with nothing credited", async () => {

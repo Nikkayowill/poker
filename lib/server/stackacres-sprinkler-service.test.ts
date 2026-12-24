@@ -9,6 +9,7 @@ import { __resetStackAcresFencesForTest } from "./stackacres-fence-store";
 import { __resetStackAcresSoilTilesForTest } from "./stackacres-soil-store";
 import { __resetStackAcresSprinklersForTest } from "./stackacres-sprinkler-store";
 import {
+  moveStackAcresSoilTileGroup,
   placeStackAcresFencePiece,
   placeStackAcresSoilTile,
   placeStackAcresSprinklerPiece,
@@ -145,5 +146,23 @@ describe("sprinklers the player builds", () => {
     const after = await readStackAcres(token, new Date(later.getTime() + STACKACRES_DAY_MS));
     expect(after.units.filter((unit) => unit.stock === "tomato" && unit.state === "dry")).toHaveLength(2);
     expect(Math.max(...after.units.map((unit) => unit.daysGrown ?? 0))).toBe(2);
+  });
+
+  it("preserves growth when a bed moves off irrigation and only resumes it when moved back", async () => {
+    const token = await farmWith(20, 0);
+    const profile = await ensureProfile(token);
+    await adjustStackAcresSeedStock(profile.id, "tomato", 1);
+    const covered = soilOf({ tx: GRASS.tx + 1, ty: GRASS.ty });
+    const dry = soilOf({ tx: GRASS.tx + 2, ty: GRASS.ty });
+    await placeStackAcresSoilTile(token, covered, T0);
+    await stockStackAcres(token, { stock: "tomato", tile: covered }, T0);
+    await placeStackAcresSprinklerPiece(token, { ...soilOf(GRASS), kind: "wooden" }, T0);
+
+    const afterDays = (days: number) => new Date(T0.getTime() + days * STACKACRES_DAY_MS);
+    const away = await moveStackAcresSoilTileGroup(token, { ...covered, toTx: dry.tx, toTy: dry.ty }, afterDays(2));
+    expect(away.units[0]).toMatchObject({ daysGrown: 2, selfWatering: false, isWatered: true });
+    const back = await moveStackAcresSoilTileGroup(token, { ...dry, toTx: covered.tx, toTy: covered.ty }, afterDays(5));
+    expect(back.units[0]).toMatchObject({ daysGrown: 3, selfWatering: true });
+    expect((await readStackAcres(token, afterDays(6))).units[0].daysGrown).toBe(4);
   });
 });

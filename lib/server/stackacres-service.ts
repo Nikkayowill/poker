@@ -87,6 +87,7 @@ import {
   isSprinklerKind,
   isSprinklerSoilTile,
   sprinklerNeeds,
+  sprinklerWateredSquares,
   sprinkledUnitIds,
   type Sprinkler,
 } from "@/lib/stackacres/sprinklers";
@@ -6583,10 +6584,10 @@ export async function harvestStackAcres(
   for (const { item, quantity } of baseTally) {
     const inventoryItem: MachineItemId = item;
     finalTally.set(inventoryItem, (finalTally.get(inventoryItem) ?? 0) + quantity);
-    // One wheat bed produces four grain and three straw. A harvest crit adds
-    // grain only; bedding remains the predictable base byproduct.
-    if (item === "wheat") finalTally.set("straw", (finalTally.get("straw") ?? 0) + 3);
   }
+  // Each successfully harvested wheat bed contributes three straw. A harvest crit adds only grain.
+  const straw = actual.lines.filter((line) => line.stock === "wheat").length * 3;
+  if (straw > 0) finalTally.set("straw", (finalTally.get("straw") ?? 0) + straw);
   for (const [item, bonus] of critBonusTally) finalTally.set(item, (finalTally.get(item) ?? 0) + bonus);
 
   // One transaction pays every item and bumps the revision, so a failed call paid nothing and trying
@@ -8073,8 +8074,8 @@ async function breakGround(
  * NEVER remove-then-place. A crop's position is `soilSlot`, which is a bed's
  * `tile_order` (lib/stackacres/soil.ts), not a coordinate -- as long as a
  * tile keeps that order while its tx/ty change, every crop standing on it
- * keeps resolving to the same bed with no unit-row write at all. Removing
- * and reinserting would hand out a NEW order, stranding the bed's crop, and
+ * keeps resolving to the same bed. Removing and reinserting would hand out
+ * a NEW order, stranding the bed's crop, and
  * (per `removeStackAcresSoilTile` above) delete the occupant outright.
  *
  * The group and its legality are recomputed HERE from a fresh read, never
@@ -8147,6 +8148,14 @@ export async function moveStackAcresSoilTileGroup(
     throw new StackAcresRequestError(GREENHOUSE_IN_THE_WAY, 409, { round: await snapshots(profile.id, now) });
   }
 
+  // Settle crops against their old watering coverage before applying the new coverage to growth.
+  const wateredSquares = sprinklerWateredSquares(sprinklers);
+  const changesIrrigation = plan.moves.some(({ from, to }) =>
+    wateredSquares.has(soilTileKey(from.tx, from.ty)) !== wateredSquares.has(soilTileKey(to.tx, to.ty)),
+  );
+  const wasWatering = changesIrrigation
+    ? irrigatedUnitIdsOf(await listStackAcresUnits(profile.id), sprinklers, soil)
+    : null;
   const outcome = await moveSoilTileGroupRow(profile.id, plan.moves);
   if (outcome.kind === "stale") {
     throw new StackAcresRequestError("That layout just changed -- try again.", 409, {
@@ -8159,6 +8168,7 @@ export async function moveStackAcresSoilTileGroup(
     });
   }
 
+  if (wasWatering) await recomputeIrrigation(profile.id, now, wasWatering);
   return view(profile, now);
 }
 

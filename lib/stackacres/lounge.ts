@@ -74,7 +74,7 @@ export interface LoungeTill {
   takings: number;
   /** When the takings were last worked out (ISO). */
   since: string;
-  /** When the till was last emptied, or the Lounge bought (ISO). It fills for a day from here. */
+  /** Start of the till's current serving window (ISO). While it has no takings, stock starts the window. */
   openedAt: string;
 }
 
@@ -111,7 +111,14 @@ export function settleLounge(
   const { till } = state;
   const nowMs = now.getTime();
   const sinceMs = Date.parse(till.since);
-  const fullAtMs = Date.parse(till.openedAt) + LOUNGE_ECONOMY.tillHoldsHours * HOUR_MS;
+  // An empty till starts its window when the kitchen has meals to serve.
+  // For an older save that stocked an expired empty till, `since` already
+  // records when those meals went in.
+  if (till.takings === 0 && loungeStockTotal(state.stock) === 0) {
+    return { stock: {}, till: freshLoungeTill(now) };
+  }
+  const openedAt = till.takings === 0 ? till.since : till.openedAt;
+  const fullAtMs = Date.parse(openedAt) + LOUNGE_ECONOMY.tillHoldsHours * HOUR_MS;
   const untilMs = Math.min(nowMs, fullAtMs);
   const due = untilMs > sinceMs ? Math.floor(((untilMs - sinceMs) / HOUR_MS) * LOUNGE_ECONOMY.servesPerHour) : 0;
 
@@ -131,7 +138,7 @@ export function settleLounge(
   const outOfStock = loungeStockTotal(stock) === 0;
   const keepsClock = served === due && untilMs === nowMs && !outOfStock;
   const nextSinceMs = keepsClock ? sinceMs + (served / LOUNGE_ECONOMY.servesPerHour) * HOUR_MS : nowMs;
-  return { stock, till: { takings, since: new Date(nextSinceMs).toISOString(), openedAt: till.openedAt } };
+  return { stock, till: { takings, since: new Date(nextSinceMs).toISOString(), openedAt } };
 }
 
 export interface LoungeTillReading {

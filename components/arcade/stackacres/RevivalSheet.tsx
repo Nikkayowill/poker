@@ -95,6 +95,14 @@ export function RevivalSheet({ institution, stages, community, held, gold, busy,
           Restored: stage {done} of {REVIVAL_MAX_STAGE}.
         </p>
 
+        {institution === "gym" && (
+          <p className="sa-sheet-note">
+            {done === 0 ? "Closed until the first repair." : "Tap the door to enter. Tap the roof for repairs."}
+          </p>
+        )}
+        {institution === "shelter" && (
+          <p className="sa-sheet-note">After stage 1, tap a city home to buy it as affordable housing.</p>
+        )}
         {note && (
           <p className={`sa-contracts-note is-${note.tone}`} role={note.tone === "refused" ? "alert" : "status"}>
             {note.text}

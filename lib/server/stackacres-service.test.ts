@@ -2424,6 +2424,7 @@ describe("the currency wall", () => {
       // Spends Gold on a better hoe, refunded if the row can't be written.
       "buy-equipment",
       "buy-feed",
+      "buy-home",
       // SPENDS Gold: a Hunting Tag, refunded if the week's count or the shelf can't be written.
       "buy-hunting-tag",
       // Spends Gold on one barkeep refreshment, then credits the shared food shelf.
@@ -2556,6 +2557,8 @@ describe("the currency wall", () => {
       "sell",
       // Moves no Gold either way: today's rain on the crops outdoors.
       "settle-rain",
+      // Pays each full hour of rent once per owned home.
+      "settle-rent",
       // PAYS Gold: what a bus that has left carried, once, keyed by the bus (lib/server/stackacres-supply-bus-store.ts).
       "settle-supply-bus",
       // PAYS Gold: every ready hog and steer at the sale barn, by weight, one

@@ -24,3 +24,4 @@ comment on table public.homestead_restaurant is
 
 alter table public.homestead_restaurant enable row level security;
 revoke all on public.homestead_restaurant from public, anon, authenticated;
+grant select, insert, update on public.homestead_restaurant to service_role;

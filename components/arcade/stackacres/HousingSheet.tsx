@@ -1,0 +1,56 @@
+"use client";
+
+import { useState } from "react";
+import { useModalDismiss } from "@/components/use-modal-dismiss";
+import { CITY_HOMES, HOURLY_RENT, HOME_BLOCKS, HOME_PRICE, type CityHome } from "@/lib/stackacres/housing";
+import { nameOfTag } from "@/lib/stackacres-td/landmark-names";
+import type { ContractActionResult } from "./TownContractsModal";
+
+interface HousingProps {
+  home: CityHome;
+  owned: CityHome[];
+  unlocked: boolean;
+  gold: number | null;
+  busy: boolean;
+  onBuy: () => Promise<ContractActionResult>;
+  onClose: () => void;
+}
+
+export function HousingSheet({ home, owned, unlocked, gold, busy, onBuy, onClose }: HousingProps) {
+  const [error, setError] = useState("");
+  const { closeButtonRef, onBackdropMouseDown } = useModalDismiss(onClose, !busy);
+  const block = !unlocked ? HOME_BLOCKS.locked : gold !== null && gold < HOME_PRICE ? HOME_BLOCKS.funds : null;
+  async function buy() {
+    setError("");
+    const result = await onBuy();
+    if (!result.ok) setError(result.message);
+  }
+  return (
+    <div className="sa-sheet-scrim" role="presentation" onMouseDown={onBackdropMouseDown}
+      onPointerDown={e => e.stopPropagation()} onPointerUp={e => e.stopPropagation()} onClick={e => e.stopPropagation()}>
+      <section className="sa-sheet sa-contracts" role="dialog" aria-modal="true" aria-labelledby="sa-home-title">
+        <header className="sa-sheet-head">
+          <div>
+            <p className="sa-clear-kicker">Affordable housing · {owned.length} of {CITY_HOMES.length} owned</p>
+            <h2 id="sa-home-title">{nameOfTag(`home:${home}`)}</h2>
+          </div>
+          <button type="button" ref={closeButtonRef} className="sa-sheet-close" onClick={onClose}>Done</button>
+        </header>
+        <p className="sa-sheet-note">The residents stay. Rent of {HOURLY_RENT} Gold per full hour goes straight to your wallet, including time away.</p>
+        <p className="sa-sheet-note">Your rental income is {owned.length * HOURLY_RENT} Gold per hour.</p>
+        {owned.includes(home) ? (
+          <p className="sa-contracts-note is-paid" role="status">You own this home.</p>
+        ) : (
+          <>
+            {gold !== null && <p className="sa-sheet-note">You have {gold.toLocaleString()} Gold.</p>}
+            {block && <p className="sa-sheet-note">{block}</p>}
+            {error && <p role="alert" className="sa-contracts-note is-refused">{error}</p>}
+            <button type="button" className="sa-cta sa-contracts-ask" disabled={busy || !!block} onClick={buy}>
+              {busy ? "Buying…" : `Buy for ${HOME_PRICE.toLocaleString()} Gold`}
+            </button>
+          </>
+        )}
+      </section>
+    </div>
+  );
+}

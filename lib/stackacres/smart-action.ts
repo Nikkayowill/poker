@@ -238,6 +238,9 @@ export function nextSeed<T extends string>(order: readonly T[], held: Readonly<P
 /** The word a button shows for a prop the farmer stands facing, or null when a tap on it is not something Use does. */
 export function interactWordForTag(tag: string): string | null {
   switch (tag.split(":")[0]) {
+    case "home":
+    case "door":
+    case "gym":
     case "barn":
     case "workshop":
     case "greenhouse":

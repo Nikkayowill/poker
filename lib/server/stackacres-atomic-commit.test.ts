@@ -19,6 +19,8 @@ import { readFarmerWardrobe, writeFarmerWardrobe } from "./wardrobe-store";
 const TREE = WOOD_NODE_IDS[0] as WoodNodeId;
 const look = (body: string) => ({ look: { body, picks: {} } }) as unknown as FarmerWardrobeState;
 
+const NO_XP = { swing: 0, finishing: 0 };
+
 beforeEach(() => {
   __resetStackAcresForTest();
   __resetStackAcresRevisionsForTest();
@@ -91,7 +93,7 @@ describe("rapid swings: boulder", () => {
   it("pays Stone and bumps the revision only for swings that land, and never past the node's hits", async () => {
     const landed: number[] = [];
     for (let swing = 0; swing < 6; swing += 1) {
-      const outcome = await mineStoneNodeForProfile("p1", "stone:mine-1", new Date("2026-12-21T00:00:00Z"));
+      const outcome = await mineStoneNodeForProfile("p1", "stone:mine-1", new Date("2026-12-21T00:00:00Z"), NO_XP);
       if (outcome.landed) landed.push(outcome.revision!);
       else expect(outcome.revision).toBeNull();
     }

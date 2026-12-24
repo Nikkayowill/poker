@@ -11,7 +11,42 @@ only signals that something changed so clients refetch a filtered snapshot.
 It is immediately playable with server-controlled bots and falls back to an
 in-memory store when Supabase credentials are absent.
 
-## What's on the floor
+## What's in this repo
+
+Three games share one codebase, one login and one Gold balance.
+
+- **StackChips** is the main app at `stackchips.app`. Poker, Cribbage, duels and
+  the puzzle games all live here. The rest of this README is mostly about it.
+- **StackAcres** is a farming game inside StackChips. You earn Gold by
+  playing the other games, then spend it on land, buildings and animals. The farm keeps working
+  while you're away and pays Gold back. Before you change
+  anything about its economy or progression, read
+  `docs/stackacres-direction.md`.
+- **StackDead** is a zombie survival shooter you can play solo or with friends.
+  It opens from the lobby and runs at `/stackstrike`.
+
+### Where each one lives
+
+| | Rules and server logic | UI and art |
+| --- | --- | --- |
+| StackChips | `lib/game/`, `lib/pvp/`, `lib/cribbage/`, `lib/arcade/` | `components/lobby/`, `components/table/` |
+| StackAcres | `lib/stackacres/`, `app/api/stackacres/` | `components/arcade/stackacres/`, `lib/stackacres-td/` |
+| StackDead | `lib/stackstrike/` | `components/stackstrike/` |
+
+### Names that look wrong but aren't
+
+- **StackStrike** is StackDead's old name. The folders, the route and some
+  files still say `stackstrike`.
+- **`stackacres-td`**: "td" means top-down. That folder draws the farm map
+  (camera, daylight, crops). It has nothing to do with tower defense.
+- **Homestead** is StackAcres' old name. A few database tables are still called
+  `homestead_*` on purpose, so don't rename them.
+- **`river_*`** cookies and module names are from an earlier version of the app.
+  They're still in use, so leave them alone.
+- If your checkout folder is called `PokerGame`, that's a leftover from when
+  the app was only poker. The app is StackChips.
+
+## What's on the floor (StackChips)
 
 - **Texas Hold'em** — six-max cash tables, Heads-Up 1v1 duels, and Sit & Go
   tournaments (6-max, human-only, winner-take-all, escalating blinds).
@@ -42,8 +77,8 @@ gameplay advantage.
 ## Run it
 
 ```bash
-npm install
-npm run dev
+pnpm install
+pnpm dev
 ```
 
 Open `http://localhost:3000`. With no environment values the server uses an
@@ -51,7 +86,7 @@ in-memory store, which is useful for local evaluation and still keeps all
 game logic off the client.
 
 To test from an iPhone or another device on the same Wi-Fi network, run
-`npm run dev:network`, then open `http://YOUR-COMPUTER-LAN-IP:3000` on the
+`pnpm dev:network`, then open `http://YOUR-COMPUTER-LAN-IP:3000` on the
 phone. Allow port 3000 through the computer firewall. PWA installation is not
 required for browser play; service workers are intentionally disabled during
 development.
@@ -94,12 +129,12 @@ Never expose `SUPABASE_SERVICE_ROLE_KEY` (or any other server-only secret in
 ## Verification
 
 ```bash
-npm test
-npm run lint
-npm run build
+pnpm test
+pnpm lint
+pnpm build
 ```
 
-`npm run test:e2e` (Playwright) covers flows and UI that unit tests can't —
+`pnpm test:e2e` (Playwright) covers flows and UI that unit tests can't —
 use it when changing a game's rules or layout. The engine test suite covers
 hand ranking, wheel straights, card redaction, repeated complete hands, and
 chip conservation, plus each other game's own rules and money-ordering

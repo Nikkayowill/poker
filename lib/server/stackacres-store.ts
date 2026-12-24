@@ -55,6 +55,7 @@ import { WATER_CAPACITY } from "@/lib/stackacres/water-can";
 import type { FoodItem, StackAcresEnergyAnchor } from "@/lib/stackacres/energy";
 import { adminClient } from "./supabase-admin";
 import { bumpStackAcresRevision } from "./stackacres-revision-store";
+import { addStackAcresSkillXp } from "./stackacres-skill-store";
 
 /**
  * Persistence for StackAcres: one row per owned unit (an animal or a crop,
@@ -3585,6 +3586,70 @@ export async function commitStackAcresWoodSwing(
   const row = data as { landed: boolean; hits_remaining: number; felled_at: string | null; version: number | string; revision: number | string | null };
   if (!row.landed || row.revision === null) return null;
   return {
+    node: { ...current, hitsRemaining: row.hits_remaining, felledAt: row.felled_at, version: Number(row.version) },
+    revision: Number(row.revision),
+  };
+}
+
+let memorySwingQueue: Promise<void> = Promise.resolve();
+
+export type WoodSwingSpendOutcome =
+  | { kind: "landed"; node: StoredWoodNode; revision: number }
+  /** The tree changed under this swing (felled or swung at by another request). Nothing was written, energy included. */
+  | { kind: "node-stale" }
+  /** The energy row moved since it was read. Nothing was written; read it again and retry. */
+  | { kind: "energy-stale" };
+
+/**
+ * `commitStackAcresWoodSwing`, plus the swing's energy and Forestry XP in the same transaction
+ * (`chop_stackacres_wood_node_spend`). The caller works the new energy anchor out from the regen
+ * math; the database checks the energy version, so a swing that does not land spends no energy and
+ * there is nothing to refund.
+ */
+export async function commitStackAcresWoodSwingSpendingEnergy(
+  current: StoredWoodNode,
+  next: WoodNodeState,
+  wood: number,
+  energy: { expectedVersion: number; next: StackAcresEnergyAnchor },
+  xp: number,
+): Promise<WoodSwingSpendOutcome> {
+  const supabase = adminClient();
+  if (!supabase) {
+    // Postgres serializes these on the revision row's lock. Memory mode has awaits between the energy
+    // check and its write, so it queues the commits to get the same guarantee.
+    const run = memorySwingQueue.then(async (): Promise<WoodSwingSpendOutcome> => {
+      if ((memoryEnergy.get(current.profileId)?.version ?? 0) !== energy.expectedVersion) return { kind: "energy-stale" };
+      const node = await writeStackAcresWoodNodeSwing(current, next);
+      if (!node) return { kind: "node-stale" };
+      if (wood > 0) await adjustStackAcresInventory(current.profileId, "wood", wood);
+      memoryEnergy.set(current.profileId, { ...energy.next, version: energy.expectedVersion + 1 });
+      if (xp >= 1) await addStackAcresSkillXp(current.profileId, "forestry", xp);
+      return { kind: "landed", node, revision: await bumpStackAcresRevision(current.profileId) };
+    });
+    memorySwingQueue = run.then(() => undefined, () => undefined);
+    return run;
+  }
+
+  const { data, error } = await supabase
+    .rpc("chop_stackacres_wood_node_spend", {
+      p_profile_id: current.profileId,
+      p_node_id: current.nodeId,
+      p_expected_version: current.version,
+      p_next_hits: next.hitsRemaining,
+      p_next_felled_at: next.felledAt,
+      p_wood: wood,
+      p_expected_energy_version: energy.expectedVersion,
+      p_energy_level: energy.next.level,
+      p_energy_updated_at: energy.next.updatedAt,
+      p_xp: xp,
+    })
+    .single();
+  if (error) throw new Error(`Could not chop that tree: ${error.message}`);
+  const row = data as { status: string; hits_remaining: number | null; felled_at: string | null; version: number | string | null; revision: number | string | null };
+  if (row.status === "energy_stale") return { kind: "energy-stale" };
+  if (row.status !== "landed" || row.revision === null || row.hits_remaining === null || row.version === null) return { kind: "node-stale" };
+  return {
+    kind: "landed",
     node: { ...current, hitsRemaining: row.hits_remaining, felledAt: row.felled_at, version: Number(row.version) },
     revision: Number(row.revision),
   };

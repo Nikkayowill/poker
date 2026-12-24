@@ -438,7 +438,7 @@ import {
   writeStackAcresLandObstacle,
   stackAcresLandObstacleStatesFromBatchRows,
   getOrCreateStackAcresWoodNode,
-  commitStackAcresWoodSwing,
+  commitStackAcresWoodSwingSpendingEnergy,
   creditStackAcresHarvest,
   listStackAcresWoodNodeStates,
   stackAcresWoodNodeStatesFromBatchRows,
@@ -631,6 +631,7 @@ import {
   type StoneNodeSnapshot,
 } from "@/lib/stackacres/stone-nodes";
 import { mineStoneNodeForProfile, readAllStoneNodes } from "./stone-node-store";
+import { sowStackAcresCrop } from "./stackacres-sow-store";
 import { inventoryQuantity, type StackAcresInventory } from "@/lib/stackacres/inventory";
 import {
   WHEAT_DURATION_MS,
@@ -3206,8 +3207,9 @@ export async function stockStackAcres(
       );
     }
   } else {
-    const heldSeeds = await adjustStackAcresSeedStock(profile.id, stock, -1);
-    if (heldSeeds === null) {
+    // Checked here for the clean refusal and its order; the seed itself is taken inside the sow
+    // transaction below (`sowStackAcresCrop`), so a refused sow never spends it.
+    if (((await readStackAcresSeedStock(profile.id))[stock] ?? 0) < 1) {
       throw new StackAcresRequestError(
         `You have no ${def.label} seeds. ${SEED_SELLER_NAME} sells them at ${SEED_SELLER_WHERE}.`,
         400,
@@ -3236,7 +3238,6 @@ export async function stockStackAcres(
   // `assignSoilSlot` always says null for it, so gating on that alone would
   // refuse every Greenhouse sow; livestock never has a bed to need.
   if (!inGreenhouse && isStackAcresCrop(stock) && soilAssignment.slot === null) {
-    await adjustStackAcresSeedStock(profile.id, stock, 1).catch(() => null);
     throw new StackAcresRequestError(
       `${def.label} needs a bed to go into. Hoe a bed on the grass by the house first.`,
       409,
@@ -3267,7 +3268,7 @@ export async function stockStackAcres(
       // ladders and `GREENHOUSE_GROWTH_MULTIPLIER` both state for themselves.
       // Rounded once, at the end, so the two multipliers cannot each round.
       try {
-        await createStackAcresUnit(profile.id, {
+        const entry = {
           stock,
           stake: def.seedCost,
           yieldQuantity: baseYield,
@@ -3278,9 +3279,24 @@ export async function stockStackAcres(
           // A crop goes in as dry seed and starts growing once it is watered.
           lastWateredAt: null,
           permanent: false,
-          housedIn: inGreenhouse ? "greenhouse" : null,
+          housedIn: inGreenhouse ? ("greenhouse" as const) : null,
           soilSlot: soilAssignment.slot,
-        });
+        };
+        if (isStackAcresCrop(stock)) {
+          // Seed, unit, the bed's enrichment and the revision commit together or not at all.
+          const sown = await sowStackAcresCrop(profile.id, entry, soilAssignment.enriched ? soilAssignment.slot : null);
+          if (sown.kind === "no-seed") {
+            throw new StackAcresRequestError(
+              `You have no ${def.label} seeds. ${SEED_SELLER_NAME} sells them at ${SEED_SELLER_WHERE}.`,
+              400,
+              { round: await snapshots(profile.id, now) },
+            );
+          }
+          if (sown.kind === "slot-taken") throw new SoilSlotConflictError();
+          adoptCommittedRevision(sown.revision);
+        } else {
+          await createStackAcresUnit(profile.id, entry);
+        }
         break;
       } catch (error) {
         if (!(error instanceof SoilSlotConflictError)) throw error;
@@ -3308,17 +3324,13 @@ export async function stockStackAcres(
   } catch (error) {
     // The database refused outright -- the trigger raising on a cap race or a
     // ceiling desync arrives HERE as a throw -- and nothing came into
-    // existence, so the player must not have paid for it. Refund whichever
-    // currency was actually spent above.
-    if (isLivestock(stock)) {
-      await refundGold(profile.id, def.seedCost);
-    } else {
-      await adjustStackAcresSeedStock(profile.id, stock, 1).catch(() => null);
-    }
+    // existence, so the player must not have paid for it. Livestock paid Gold
+    // above, so that comes back. A crop's seed is only taken inside the sow
+    // transaction, which rolled back whole, so there is nothing to return.
+    if (isLivestock(stock)) await refundGold(profile.id, def.seedCost);
     throw error;
   }
 
-  await spendSoilEnrichment(profile.id, soilAssignment.slot, soilAssignment.enriched);
   // A water source under the new crop waters it from the start.
   await waterIrrigatedCrops(profile.id, now);
   return view(debited, now);
@@ -3389,43 +3401,46 @@ export async function stockStackAcresGroup(
     const slot = soilSlotForTile(soil, tile.tx, tile.ty);
     if (slot === null || takenSlots.has(slot)) continue;
 
-    const heldSeeds = await adjustStackAcresSeedStock(profile.id, stock, -1);
-    if (heldSeeds === null) break;
-
     const tileRow = soilSlotTile(soil, slot);
     const enriched = tileRow ? isSoilTileEnriched(tileRow) : false;
     const growthMultiplier = enrichedGrowthMultiplier(enriched);
 
+    // Seed, unit, enrichment and revision commit together per bed, so a refusal spends nothing.
+    let sown: Awaited<ReturnType<typeof sowStackAcresCrop>>;
     try {
-      await createStackAcresUnit(profile.id, {
-        stock,
-        stake: def.seedCost,
-        yieldQuantity: produce.quantity,
-        startedAt: now,
-        ...cropStart(stock, def.durationMs, growthMultiplier, false, now, rowDay),
-        lastFedAt: null,
-        lastWateredAt: null,
-        permanent: false,
-        housedIn: null,
-        soilSlot: slot,
-      });
-      takenSlots.add(slot);
-      plantedCount += 1;
-      await spendSoilEnrichment(profile.id, slot, enriched);
+      sown = await sowStackAcresCrop(
+        profile.id,
+        {
+          stock,
+          stake: def.seedCost,
+          yieldQuantity: produce.quantity,
+          startedAt: now,
+          ...cropStart(stock, def.durationMs, growthMultiplier, false, now, rowDay),
+          lastFedAt: null,
+          lastWateredAt: null,
+          permanent: false,
+          housedIn: null,
+          soilSlot: slot,
+        },
+        enriched ? slot : null,
+      );
     } catch (error) {
-      await adjustStackAcresSeedStock(profile.id, stock, 1).catch(() => null);
-      if (!(error instanceof SoilSlotConflictError)) {
-        // An unexpected DB error, not just a lost race for this one bed --
-        // stop rather than keep hammering it, but keep whatever already
-        // landed (same posture `waterStackAcresGroup` takes on its own
-        // mid-batch throw).
-        if (plantedCount === 0) throw error;
-        break;
-      }
-      // Lost the race for this exact tile to something else -- move on
-      // rather than retry it onto a different bed (see this function's own
-      // header on why).
+      // An unexpected DB error, not just a lost race for this one bed --
+      // stop rather than keep hammering it, but keep whatever already
+      // landed (same posture `waterStackAcresGroup` takes on its own
+      // mid-batch throw).
+      if (plantedCount === 0) throw error;
+      break;
     }
+    // Out of seed: the batch stops, as the watering can does when it runs dry.
+    if (sown.kind === "no-seed") break;
+    // Lost the race for this exact tile to something else -- move on
+    // rather than retry it onto a different bed (see this function's own
+    // header on why).
+    if (sown.kind === "slot-taken") continue;
+    adoptCommittedRevision(sown.revision);
+    takenSlots.add(slot);
+    plantedCount += 1;
   }
 
   if (plantedCount === 0) {
@@ -5863,41 +5878,45 @@ export async function chopStackAcresWoodTree(
   const nodeId: WoodNodeId = nodeIdInput;
   const profile = await ensureProfile(token);
 
-  // Energy before the swing, back again if it does not land: the order
-  // workStackAcresLand keeps.
-  const swingEnergy = await fitnessDrain(profile.id, AXE_SWING_ENERGY);
-  const spent = await moveStackAcresEnergy(profile.id, -swingEnergy, now);
-  if (!spent) throw new StackAcresRequestError(TOO_TIRED_TO_CHOP, 400, { round: await snapshots(profile.id, now) });
+  // The energy, the tree, the Wood, the Forestry XP and the revision commit in one transaction
+  // (`chop_stackacres_wood_node_spend`). A swing that does not land, or throws, changes nothing, so
+  // there is no energy to hand back. The energy row can move between the read and the commit (another
+  // swing, a meal), so a stale one is re-read and tried again, as `moveStackAcresEnergy` always did.
+  for (let attempt = 0; attempt < ENERGY_WRITE_ATTEMPTS; attempt += 1) {
+    if (attempt > 0) await energyRetryPause(attempt);
+    const [stored, current, axe, skills]: [StoredStackAcresEnergy | null, StoredWoodNode, AxeLevel, SkillXp] = await Promise.all([
+      readStackAcresEnergy(profile.id),
+      getOrCreateStackAcresWoodNode(profile.id, nodeId),
+      readStackAcresAxeLevel(profile.id),
+      readStackAcresSkillXp(profile.id),
+    ]);
+    const nextEnergy = applyEnergyDelta(stored, -drainedEnergy(AXE_SWING_ENERGY, levelForXp(skills.fitness)), now);
+    if (!nextEnergy) throw new StackAcresRequestError(TOO_TIRED_TO_CHOP, 400, { round: await snapshots(profile.id, now) });
 
-  const [current, axe, skills]: [StoredWoodNode, AxeLevel, SkillXp] = await Promise.all([
-    getOrCreateStackAcresWoodNode(profile.id, nodeId),
-    readStackAcresAxeLevel(profile.id),
-    readStackAcresSkillXp(profile.id),
-  ]);
-  // The axe sets how many swings a tree takes and Forestry can save one. What it pays does not change.
-  const swing = swingAtWoodNode(current, now, skilledAxeDamage(WOOD_HITS_TO_FELL, axe, levelForXp(skills.forestry)), treeThickness(nodeId));
-  // Not choppable (felled between the tap and this request) or a lost race
-  // (another swing wrote first): a quiet no-op, and the energy goes back.
-  // The tree, the Wood and the revision commit in one transaction. If it throws nothing was written,
-  // so the energy goes back before the error is raised.
-  let committed: Awaited<ReturnType<typeof commitStackAcresWoodSwing>> = null;
-  try {
-    committed = swing ? await commitStackAcresWoodSwing(current, swing.nextState, swing.woodGained) : null;
-  } catch (error) {
-    await moveStackAcresEnergy(profile.id, swingEnergy, now).catch(() => null);
-    throw error;
-  }
-  if (!swing || !committed) {
-    await moveStackAcresEnergy(profile.id, swingEnergy, now).catch(() => null);
-    return { ...(await view(profile, now)), woodChopped: null };
-  }
-  adoptCommittedRevision(committed.revision);
+    // The axe sets how many swings a tree takes and Forestry can save one. What it pays does not change.
+    const swing = swingAtWoodNode(current, now, skilledAxeDamage(WOOD_HITS_TO_FELL, axe, levelForXp(skills.forestry)), treeThickness(nodeId));
+    // Not choppable (felled between the tap and this request): a quiet no-op, and no energy was taken.
+    if (!swing) return { ...(await view(profile, now)), woodChopped: null };
 
-  await Promise.all([recordStoryEvents(profile.id, [{ kind: "wood-chopped", count: swing.woodGained }], now), grantSkillXp(profile.id, "forestry", swingXp(swing.felled))]);
-  return {
-    ...(await view(profile, now)),
-    woodChopped: { nodeId, quantity: swing.woodGained, felled: swing.felled },
-  };
+    const committed = await commitStackAcresWoodSwingSpendingEnergy(
+      current,
+      swing.nextState,
+      swing.woodGained,
+      { expectedVersion: stored?.version ?? 0, next: nextEnergy },
+      swingXp(swing.felled),
+    );
+    if (committed.kind === "energy-stale") continue;
+    // A lost race (another swing wrote the tree first): a quiet no-op.
+    if (committed.kind === "node-stale") return { ...(await view(profile, now)), woodChopped: null };
+    adoptCommittedRevision(committed.revision);
+
+    await recordStoryEvents(profile.id, [{ kind: "wood-chopped", count: swing.woodGained }], now);
+    return {
+      ...(await view(profile, now)),
+      woodChopped: { nodeId, quantity: swing.woodGained, felled: swing.felled },
+    };
+  }
+  throw new StackAcresRequestError(ENERGY_BUSY, 409, { round: await snapshots(profile.id, now) });
 }
 
 /**
@@ -5926,7 +5945,8 @@ export async function mineStackAcresStoneNode(
   const nodeId: StoneNodeId = nodeIdInput;
   const profile = await ensureProfile(token);
 
-  const outcome = await mineStoneNodeForProfile(profile.id, nodeId, now);
+  // The Forestry XP commits with the swing, so a landed swing cannot lose it.
+  const outcome = await mineStoneNodeForProfile(profile.id, nodeId, now, { swing: SKILL_XP.swing, finishing: SKILL_XP.finishingSwing });
   if (!outcome.landed) {
     return {
       ...(await view(profile, now)),
@@ -5935,7 +5955,7 @@ export async function mineStackAcresStoneNode(
   }
   adoptCommittedRevision(outcome.revision);
 
-  await Promise.all([recordStoryEvents(profile.id, [{ kind: "stone-mined", count: outcome.yield }], now), grantSkillXp(profile.id, "forestry", swingXp(outcome.broke))]);
+  await recordStoryEvents(profile.id, [{ kind: "stone-mined", count: outcome.yield }], now);
   return {
     ...(await view(profile, now)),
     stoneMined: { landed: true, broke: outcome.broke, amount: outcome.yield },
@@ -8050,12 +8070,24 @@ async function breakGround(
   // see `nextSoilOrder` in lib/stackacres/soil.ts. Passed unevaluated: the
   // memory store is the only one that needs the read, and the RPC does the
   // same arithmetic in SQL.
-  const outcome = await placeSoilTileRow(profileId, tx, ty, SOIL_DEFAULT_TIER, async () =>
-    (await listStackAcresUnits(profileId))
-      .map((unit) => unit.soilSlot)
-      .filter((slot): slot is number => slot !== null),
+  const inMeadow = isWildSoilTile(tx, ty);
+  const outcome = await placeSoilTileRow(
+    profileId,
+    tx,
+    ty,
+    SOIL_DEFAULT_TIER,
+    async () =>
+      (await listStackAcresUnits(profileId))
+        .map((unit) => unit.soilSlot)
+        .filter((slot): slot is number => slot !== null),
+    { inMeadow, now },
   );
-  if (outcome.kind === "created") return isWildSoilTile(tx, ty);
+  if (outcome.kind === "created") {
+    // The database recorded the milestone and the revision with the bed. Only memory mode (no revision)
+    // still has the milestone left for the caller to write.
+    adoptCommittedRevision(outcome.revision);
+    return inMeadow && outcome.revision === null;
+  }
 
   // Both remaining outcomes ("occupied" and a lost race for the same bare
   // cell) read as the same thing to the player -- there is already a bed there.

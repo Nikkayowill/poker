@@ -7,6 +7,7 @@ import {
   type StoneNodeId,
   type StoneNodeRow,
 } from "@/lib/stackacres/stone-nodes";
+import { addStackAcresSkillXp } from "./stackacres-skill-store";
 import { adminClient } from "./supabase-admin";
 import { adjustStackAcresInventory } from "./stackacres-store";
 import { bumpStackAcresRevision } from "./stackacres-revision-store";
@@ -157,21 +158,27 @@ export async function mineStoneNodeForProfile(
   profileId: string,
   nodeId: StoneNodeId,
   now: Date,
+  /** Forestry XP for a landed swing, and the extra for the one that breaks the rock; paid in the same transaction. */
+  xp: { swing: number; finishing: number },
 ): Promise<MineStoneForProfileOutcome> {
   const supabase = adminClient();
   if (!supabase) {
     const outcome = await mineStoneNode(nodeId, now);
     if (!outcome.landed) return { ...outcome, revision: null };
     await adjustStackAcresInventory(profileId, "stone", outcome.yield);
+    const gained = xp.swing + (outcome.broke ? xp.finishing : 0);
+    if (gained >= 1) await addStackAcresSkillXp(profileId, "forestry", gained);
     return { ...outcome, revision: await bumpStackAcresRevision(profileId) };
   }
 
   const { data, error } = await supabase
-    .rpc("mine_stackacres_stone_node_for_profile", {
+    .rpc("mine_stackacres_stone_node_with_xp", {
       p_profile_id: profileId,
       p_node_id: nodeId,
       p_quality: "sweet",
       p_now: now.toISOString(),
+      p_xp_swing: xp.swing,
+      p_xp_break: xp.finishing,
     })
     .single();
   if (error) throw new Error(`Could not swing at that boulder: ${error.message}`);

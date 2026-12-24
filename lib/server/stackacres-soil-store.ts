@@ -110,7 +110,7 @@ export async function listStackAcresSoilTiles(profileId: string): Promise<Stored
  *  that only exists once real concurrency is involved: a second request
  *  landing on the same bare coordinate a moment before this one's insert. */
 export type PlaceSoilSlotOutcome =
-  | { kind: "created"; tile: StoredSoilTile }
+  | { kind: "created"; tile: StoredSoilTile; /** The revision the database commit produced; null in memory mode, where nothing committed it. */ revision: number | null }
   | { kind: "occupied" }
   | { kind: "raced" };
 
@@ -138,6 +138,8 @@ export async function placeStackAcresSoilTile(
   ty: number,
   tier: SoilTier = SOIL_DEFAULT_TIER,
   claimed: () => Promise<readonly number[]> = async () => [],
+  /** Wild ground and the time to stamp the Crop Fields milestone with; the database records it in the same transaction as the bed. */
+  commit: { inMeadow: boolean; now: Date } = { inMeadow: false, now: new Date() },
 ): Promise<PlaceSoilSlotOutcome> {
   const supabase = adminClient();
   if (!supabase) {
@@ -152,15 +154,19 @@ export async function placeStackAcresSoilTile(
     for (const slot of slots) maxOrder = Math.max(maxOrder, slot);
     const tile: StoredSoilTile = { tx, ty, order: maxOrder + 1, origin: "purchased", tier, enriched: false };
     layout.set(key, tile);
-    return { kind: "created", tile: { ...tile } };
+    return { kind: "created", tile: { ...tile }, revision: null };
   }
 
-  const { data, error } = await supabase.rpc("place_homestead_soil_tile", {
-    p_profile_id: profileId,
-    p_tx: tx,
-    p_ty: ty,
-    p_tier: tier,
-  });
+  const { data, error } = await supabase
+    .rpc("place_homestead_soil_tile_committed", {
+      p_profile_id: profileId,
+      p_tx: tx,
+      p_ty: ty,
+      p_tier: tier,
+      p_in_meadow: commit.inMeadow,
+      p_now: commit.now.toISOString(),
+    })
+    .single();
   if (error) {
     // ST003 is the migration's own custom SQLSTATE for a bed already
     // standing at this coordinate.
@@ -168,8 +174,9 @@ export async function placeStackAcresSoilTile(
     if (error.code === "23505") return { kind: "raced" };
     throw new Error(`Could not place that soil tile: ${error.message}`);
   }
-  if (!data) return { kind: "raced" };
-  return { kind: "created", tile: fromRow(data as SoilTileDbRow) };
+  const placed = data as { tile: SoilTileDbRow | null; revision: number | string | null } | null;
+  if (!placed?.tile) return { kind: "raced" };
+  return { kind: "created", tile: fromRow(placed.tile), revision: Number(placed.revision) };
 }
 
 /** Removes one purchased tile. Returns whether a row was actually deleted --

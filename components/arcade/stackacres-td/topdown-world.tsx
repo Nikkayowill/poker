@@ -76,7 +76,7 @@ function toSceneUnits(units: StackAcresUnitSnapshot[]): StackAcresSceneUnit[] {
 
 export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
   const {
-    visitor,
+    getSaveKey,
     units,
     celebrate,
     soilTiles,
@@ -182,6 +182,8 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
   });
 
   useEffect(() => {
+    const saveKey = getSaveKey();
+    if (!saveKey) throw new Error("The farm opened without a save.");
     let cancelled = false;
     let observer: ResizeObserver | null = null;
     let game: { destroy: (removeCanvas: boolean) => void } | null = null;
@@ -260,10 +262,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
         host,
         // Fixed at boot, not read through `p()`: the scene keeps it for its
         // lifetime. It is in this effect's deps, so the one case where it did
-        // change would rebuild the scene rather than leave a live map running
-        // under the wrong rules -- a farm never changes hands mid-scene, so
-        // that rebuild never actually happens.
-        { visitor: visitor === true, touch },
+        { saveKey, touch },
       );
       const size = () => {
         const native = canvasDpr();
@@ -357,7 +356,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
         delete (window as unknown as { __stackacres?: unknown }).__stackacres;
       }
     };
-  }, [visitor]);
+  }, [getSaveKey]);
 
   useImperativeHandle(
     api,
@@ -666,22 +665,16 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
   return (
     <>
       <div ref={hostRef} className="sa-world sa-world-topdown" aria-hidden="true" />
-      {/* Visitor Mode gets neither control. They are not disabled-looking
-          versions of themselves: a lit stick that walks nobody reads as the
-          game having frozen, which is what the cast lock's `hidden` already
-          exists to avoid. */}
-      {!visitor && <StackAcresJoystick onStick={onStick} hidden={castLocked} />}
-      {!visitor && <StackAcresDesktopControls onStick={onStick} onUseHeld={onUseHeld} hidden={castLocked} />}
-      {!visitor && (
-        <StackAcresUseKey
-          onHeld={onUseHeld}
-          label={props.useKeyLabel}
-          word={props.useKeyWord}
-          icon={props.useKeyIcon}
-          idle={props.useKeyIdle && !hunting}
-          hidden={castLocked}
-        />
-      )}
+      <StackAcresJoystick onStick={onStick} hidden={castLocked} />
+      <StackAcresDesktopControls onStick={onStick} onUseHeld={onUseHeld} hidden={castLocked} />
+      <StackAcresUseKey
+        onHeld={onUseHeld}
+        label={props.useKeyLabel}
+        word={props.useKeyWord}
+        icon={props.useKeyIcon}
+        idle={props.useKeyIdle && !hunting}
+        hidden={castLocked}
+      />
     </>
   );
 }

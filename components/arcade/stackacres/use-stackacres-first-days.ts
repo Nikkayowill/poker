@@ -32,9 +32,8 @@ function readSaved(profileId: string, save: string | null): FirstDaysState | nul
   try {
     const raw = window.localStorage.getItem(firstDaysStorageKey(profileId));
     // Slot 1 keeps its profile id after a delete. A list stamped with another save belongs to a farm that is gone.
-    // Lists written before the stamp have none, and are kept.
     const from = raw ? (JSON.parse(raw) as { save?: string } | null)?.save : undefined;
-    return from && from !== save ? null : parseFirstDays(raw);
+    return from === save ? parseFirstDays(raw) : null;
   } catch {
     return null;
   }

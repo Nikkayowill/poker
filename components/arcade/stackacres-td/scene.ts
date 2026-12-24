@@ -953,26 +953,16 @@ export class TopdownScene extends Phaser.Scene {
   /** When a refused gate last said so, so a stick held into it does not say it every frame. */
   private gateRefusedAt = 0;
 
-  /**
-   * Visitor Mode: this map belongs to somebody else, so nothing on it may be
-   * touched. Panning and pinching still work -- looking around is the whole
-   * point -- but a tap hit-tests nothing and the thumb stick is refused, so
-   * the owner's farmer stands where they left him.
-   *
-   * Fixed at boot rather than pushed as a prop: a farm cannot change hands
-   * mid-scene, and a flag that can flip is a flag that can flip to the wrong
-   * value while a visitor's finger is down.
-   */
-  private readonly visitor: boolean;
+  private readonly saveKey: string;
   private readonly touch: boolean;
   private readonly cityBudget = new CityFrameBudget();
   private readonly cityView = new Phaser.Geom.Rectangle();
 
-  constructor(callbacks: TopdownCallbacks, host: HTMLElement, options: { visitor?: boolean; touch?: boolean } = {}) {
+  constructor(callbacks: TopdownCallbacks, host: HTMLElement, options: { saveKey: string; touch?: boolean }) {
     super("stackacres-td");
     this.callbacks = callbacks;
     this.host = host;
-    this.visitor = options.visitor === true;
+    this.saveKey = options.saveKey;
     this.touch = options.touch === true;
   }
 
@@ -2618,9 +2608,6 @@ export class TopdownScene extends Phaser.Scene {
   /** A tap at a viewport point: find what it landed on, walk there, and hand it to the shell on arrival. */
   tapAt(clientX: number, clientY: number): void {
     if (!this.booted || this.travelling) return;
-    // Somebody else's farm. The pan and the pinch that got the visitor here
-    // have already happened by now; this is where every tap stops.
-    if (this.visitor) return;
     // A swing plays out; a second tap would cut it off before the blade lands.
     if (this.swing) return;
     // A cast owns the farmer until it resolves. Before the fish is on, a tap
@@ -4026,7 +4013,7 @@ export class TopdownScene extends Phaser.Scene {
 
   private probeFront(): void {
     this.frontTarget = null;
-    if (!this.booted || this.travelling || this.cast || this.visitor || this.area.indoor) {
+    if (!this.booted || this.travelling || this.cast || this.area.indoor) {
       this.placeFrontMark(null);
       this.callbacks.onFront(null);
       return;
@@ -4136,9 +4123,6 @@ export class TopdownScene extends Phaser.Scene {
 
   setStick(push: Point | null): void {
     if (!this.booted) return;
-    // Visitor Mode hides the stick outright (topdown-world.tsx), so this is
-    // the belt to that suspenders: nothing walks somebody else's farmer.
-    if (this.visitor) return;
     // The stick is refused outright for the whole cast, the fight included --
     // it is its own DOM element beside the canvas, so the gauge's capture-phase
     // grip on the canvas does nothing about it. It does not back a cast out
@@ -5581,7 +5565,7 @@ export class TopdownScene extends Phaser.Scene {
    * opens them the way a tap on them does. Null when they can't be reached from here.
    */
   walkToPerson(name: string): "here" | "inside" | null {
-    if (!this.booted || this.travelling || this.visitor) return null;
+    if (!this.booted || this.travelling) return null;
     const node = this.npcSprites.get(name);
     let goal: Point;
     if (node?.sprite.visible) {
@@ -5701,7 +5685,7 @@ export class TopdownScene extends Phaser.Scene {
       return true;
     }
     const day = this.routineDay();
-    const memory = recall(name, day);
+    const memory = recall(this.saveKey, name, day);
     const talk = new Conversation(
       persona,
       { ...this.callbacks.talkSituation(name), hour: this.routineHour(), day, talks: memory.talks, lastDay: memory.lastDay },
@@ -5711,7 +5695,7 @@ export class TopdownScene extends Phaser.Scene {
     const show = (turn: { line: string; replies: readonly Topic[]; done: boolean }) => {
       // The idle clock starts once the line has been read, so a long line doesn't eat the time to answer.
       this.choicesAt = this.time.now + turn.line.length * 55;
-      remember(name, afterTalk(memory, talk.said, day));
+      remember(this.saveKey, name, afterTalk(memory, talk.said, day));
       this.callbacks.onTownTalk({ name, text: turn.line, ms: 2200 + turn.line.length * 55 });
       if (turn.done || turn.replies.length === 0) {
         this.choices.close();

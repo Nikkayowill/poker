@@ -351,9 +351,9 @@ export async function ensurePlayerAndFarmSave(token: string, slot: FarmTarget): 
 export const FARM_SAVE_GONE = "That farm save is gone. Go back to the title screen and pick a farm.";
 
 /** The playtime ping's "this save is still being played". Throttled in the store. */
-export async function touchFarmSave(token: string, { slot, generation }: FarmTarget): Promise<void> {
+export async function touchFarmSave(token: string, { slot, generation }: FarmTarget): Promise<boolean | null> {
   const owner = await ensureBaseProfile(token);
-  await touchStackAcresSaveSlot(owner.id, slot, generation);
+  return touchStackAcresSaveSlot(owner.id, slot, generation);
 }
 
 export async function listFarmSaves(token: string) {

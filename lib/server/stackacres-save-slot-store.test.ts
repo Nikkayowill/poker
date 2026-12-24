@@ -50,10 +50,16 @@ describe("playing a save never writes to it per action", () => {
     await activateStackAcresSaveSlot("owner-touch", 2, generation, "Pine Row");
     const start = Date.parse("2026-12-20T12:00:00.000Z");
     await expect(touchStackAcresSaveSlot("owner-touch", 2, generation, start)).resolves.toBe(true);
-    await expect(touchStackAcresSaveSlot("owner-touch", 2, generation, start + 60_000)).resolves.toBe(false);
+    await expect(touchStackAcresSaveSlot("owner-touch", 2, generation, start + 60_000)).resolves.toBeNull();
     await expect(touchStackAcresSaveSlot("owner-touch", 2, generation, start + SAVE_SLOT_TOUCH_MS)).resolves.toBe(true);
     const slot = (await listStackAcresSaveSlots("owner-touch")).find((entry) => entry.slot === 2);
     expect(slot?.lastPlayedAt).toBe(new Date(start + SAVE_SLOT_TOUCH_MS).toISOString());
+  });
+
+  it("reports an empty or stale generation as gone on an actual touch", async () => {
+    const { touchStackAcresSaveSlot } = await import("./stackacres-save-slot-store");
+    const { generation } = (await listStackAcresSaveSlots("owner-touch-gone"))[1];
+    await expect(touchStackAcresSaveSlot("owner-touch-gone", 2, generation, Date.now() + 10_000_000)).resolves.toBe(false);
   });
 });
 

@@ -1,9 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { FRESH_REVIVAL } from "../revival";
 import { seededRandom } from "../../stackacres-td/npc-routine";
 import { Conversation } from "./conversation";
 import { TOWN_NEWS } from "./town";
-import { afterTalk, FRESH_MEMORY } from "./memory";
+import { afterTalk, FRESH_MEMORY, recall, remember } from "./memory";
 import { PEOPLE } from "./people";
 import type { Line, TalkContext, Topic } from "./types";
 
@@ -156,6 +156,25 @@ describe("edge cases", () => {
 });
 
 describe("what they remember", () => {
+  it("keeps memory separate by save", () => {
+    const values = new Map<string, string>();
+    vi.stubGlobal("window", {
+      localStorage: {
+        getItem: (key: string) => values.get(key) ?? null,
+        setItem: (key: string, value: string) => values.set(key, value),
+      },
+    });
+    try {
+      remember("1:first", "Ray", { talks: 3, lastDay: 4, seen: ["old line"] });
+      expect(recall("2:second", "Ray", 5)).toEqual(FRESH_MEMORY);
+      remember("2:second", "Ray", afterTalk(FRESH_MEMORY, ["new line"], 1));
+      expect(recall("1:first", "Ray", 5).seen).toEqual(["old line"]);
+      expect(recall("2:second", "Ray", 1).seen).toEqual(["new line"]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("counts a day once however many times they talk", () => {
     let memory = afterTalk(FRESH_MEMORY, ["a"], 5);
     for (let i = 0; i < 8; i++) memory = afterTalk(memory, [`b${i}`], 5);

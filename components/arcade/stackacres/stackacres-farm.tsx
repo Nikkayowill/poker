@@ -260,7 +260,6 @@ import { busHasLeft, busPhaseAt, type StackAcresSupplyBusView } from "@/lib/stac
 import { chapterFinishedBy, chapterViews, currentChapter, type Chapter } from "@/lib/stackacres/chapters";
 import { StackAcresChapterCard } from "./stackacres-chapters";
 import { StackAcresJournalChip, StackAcresJournalSheet } from "./stackacres-journal";
-import { StackAcresShowcaseChip, StackAcresShowcaseSheet } from "./stackacres-showcase-sheet";
 import {
   isClearableSector,
   landClearingProgress,
@@ -1232,7 +1231,6 @@ function StackAcresFarmScreen({
   );
   const [showMap, setShowMap] = useState(false);
   const [showGoals, setShowGoals] = useState(false);
-  const [showShowcase, setShowShowcase] = useState(false);
   /** The chapter Ray is congratulating the player on, or null. */
   const [chapterCard, setChapterCard] = useState<Chapter | null>(null);
   /** Where the farmer stood when the map was opened, for its "you are here". */
@@ -4891,7 +4889,7 @@ function StackAcresFarmScreen({
   // header's own comment for why this is one fragment referenced from either
   // the inline row (desktop/tablet landscape) or StackAcresHudOverflow's
   // drawer (compactNav), never both.
-  // A new farm shows the few pills it can use: the Journal, water, visitors and the guide. Feed waits for
+  // A new farm shows the few pills it can use: the Journal, water and the guide. Feed waits for
   // an animal, so the first hour is a screen of one job rather than a dashboard.
   const hasAnimals = liveUnits.some((unit) => isLivestock(unit.stock));
   const showFeedPill = feed > 0 || hasAnimals;
@@ -4918,10 +4916,6 @@ function StackAcresFarmScreen({
         <strong>{water}</strong>
         <span className="sa-sr">of {canCapacity} water in your can</span>
       </span>
-      {/* "Who can visit my farm", and what the visitors thought. Same
-          standing-badge posture as the pills above it: a setting worth a
-          glance, not a permanent line of text over the map. */}
-      <StackAcresShowcaseChip onOpen={() => { panelSound(); setShowShowcase(true); }} />
       {/* The barn's own standing badge, same posture as the pills beside
           it. The count is animals that want
           something -- a meal or today's tend -- which is the one number
@@ -5094,6 +5088,7 @@ function StackAcresFarmScreen({
         >
           {loaded && (
             <StackAcresTopdownWorld
+              getSaveKey={currentSave}
               units={liveUnits}
               woodNodes={woodNodes}
               stoneNodes={stoneNodes}
@@ -6005,12 +6000,6 @@ function StackAcresFarmScreen({
         />
       )}
 
-      {showShowcase && profile && (
-        <StackAcresShowcaseSheet
-          profileId={profile.id}
-          onClose={() => { panelSound(); setShowShowcase(false); }}
-        />
-      )}
       {showGoals && (
         <StackAcresJournalSheet
           view={journal}

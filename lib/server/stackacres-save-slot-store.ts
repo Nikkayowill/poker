@@ -139,16 +139,16 @@ globalThis.__riverStackAcresSaveSlotTouches = lastTouched;
 
 /**
  * Moves a save's "last played" up while it is being played. Called from the farm's once-a-minute playtime ping,
- * and written at most once per SAVE_SLOT_TOUCH_MS per server, so playing never costs a write per action.
- * Returns whether it wrote.
+ * and written at most once per SAVE_SLOT_TOUCH_MS per server. True means a live slot was touched, false
+ * means this generation has no farm, and null means the touch was throttled.
  */
-export async function touchStackAcresSaveSlot(ownerProfileId: string, slot: number, generation: string, now = Date.now()): Promise<boolean> {
+export async function touchStackAcresSaveSlot(ownerProfileId: string, slot: number, generation: string, now = Date.now()): Promise<boolean | null> {
   if (!Number.isInteger(slot) || slot < 1 || slot > STACKACRES_SAVE_SLOT_COUNT) return false;
   const slotKey = key(ownerProfileId, slot);
   // Per generation, so a replacement farm is not held back by the one it replaced.
   const touchKey = `${slotKey}:${generation}`;
   const last = lastTouched.get(touchKey);
-  if (last !== undefined && now - last < SAVE_SLOT_TOUCH_MS) return false;
+  if (last !== undefined && now - last < SAVE_SLOT_TOUCH_MS) return null;
   lastTouched.set(touchKey, now);
   const at = new Date(now).toISOString();
   const supabase = adminClient();
@@ -159,19 +159,20 @@ export async function touchStackAcresSaveSlot(ownerProfileId: string, slot: numb
     return true;
   }
   // Only a save that has a farm. An empty slot stays empty.
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from("stackacres_save_slots")
     .update({ last_played_at: at })
     .eq("owner_profile_id", ownerProfileId)
     .eq("slot_number", slot)
     .eq("generation", generation)
     .eq("farm_cleared", false)
-    .not("farm_profile_id", "is", null);
+    .not("farm_profile_id", "is", null)
+    .select("generation");
   if (error) {
     lastTouched.delete(touchKey);
     throw new Error(`Could not mark the farm save played: ${error.message}`);
   }
-  return true;
+  return Array.isArray(data) && data.length > 0;
 }
 
 export type StackAcresSlotDelete =

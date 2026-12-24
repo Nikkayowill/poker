@@ -1,3 +1,4 @@
+import { BrowserOnly } from "@/components/shell/browser-only";
 import Link from "next/link";
 
 const FAQ: Array<{ q: string; a: React.ReactNode }> = [
@@ -13,8 +14,7 @@ const FAQ: Array<{ q: string; a: React.ReactNode }> = [
         <Link href="/challenges">Challenges</Link> credit Gold automatically on
         completion, the player menu offers a daily Gold grant (bigger the more
         days in a row you claim it), and if your balance drops below the
-        cheapest table&rsquo;s buy-in the lobby offers a one-time recovery top-up. Buying Gold directly is also
-        always optional, never required to play.
+        cheapest table&rsquo;s buy-in the lobby offers a one-time recovery top-up.
       </>
     ),
   },
@@ -30,7 +30,7 @@ const FAQ: Array<{ q: string; a: React.ReactNode }> = [
     q: "Does supporting StackChips get me anything in the game?",
     a: (
       <>
-        No. A support payment on the <Link href="/store">Support page</Link> is
+        No. A support payment is
         a voluntary gift toward running costs — it never touches your Gold
         balance, odds, or matchmaking.
       </>
@@ -55,6 +55,10 @@ export function HelpPage() {
       </header>
 
       <article className="legal-page-document">
+        <BrowserOnly>
+          <p>Signed in with Google? <Link href="/auth/reset-password">Set app password</Link> to use the same email, Gold and farm in the mobile app.</p>
+        </BrowserOnly>
+        <p><Link href="/legal/delete-account">Delete my StackChips account and data</Link></p>
         <dl className="info-faq-list">
           {FAQ.map(({ q, a }) => (
             <div className="info-faq-item" key={q}>

@@ -74,6 +74,7 @@ export async function hasPaidStackAcresPurchase(profileId: string): Promise<bool
     .from("stackacres_purchases")
     .select("stripe_session_id")
     .eq("profile_id", profileId)
+    .eq("livemode", true)
     .eq("status", "paid")
     .limit(1);
   if (error) throw new Error(`Could not read StackAcres purchases: ${error.message}`);

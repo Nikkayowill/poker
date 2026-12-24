@@ -8,6 +8,7 @@ import { tokenHasStackAcresAccess } from "@/lib/server/stackacres-access";
 import { findProfileBySessionToken } from "@/lib/server/profile-store";
 import { readSessionTokenFromCookies } from "@/lib/server/session";
 import { resolveStackAcresPrice } from "@/lib/server/stripe";
+import "@/app/styles/66-stackacres-mobile-polish.css";
 
 /**
  * Mirrors ChronoDevPanel's own client-side gate exactly. Checked HERE, on the

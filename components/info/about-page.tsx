@@ -30,15 +30,10 @@ export function AboutPage() {
           Memory Match and Minesweeper. One wallet covers all of it.
         </p>
         <p>
-          Every game on StackChips is skill or social — there&rsquo;s no roulette
-          wheel, no slots, no pure chance dressed up as a game. That&rsquo;s a
-          deliberate line, not an oversight.
+          Poker uses simulated betting with virtual Gold. There are no cash prizes or withdrawals.
         </p>
         <p>
-          StackChips is operated from Nova Scotia, Canada. If you&rsquo;d like to
-          support the project, one-time and monthly options are on the{" "}
-          <Link href="/store">Support page</Link> — they&rsquo;re a gift toward
-          running costs, and grant nothing in-game. If you have a question we
+          StackChips is operated from Nova Scotia, Canada. If you have a question we
           haven&rsquo;t answered, <Link href="/help">Help</Link> is the fastest
           way to reach us.
         </p>

@@ -37,6 +37,8 @@ import { StackAcresLogo } from "@/components/brand/stackacres-logo";
 import { useMinHoldFade } from "@/components/loading/use-min-hold-fade";
 import { useLandscape } from "@/components/use-landscape";
 import { useTightLandscape } from "@/components/use-tight-landscape";
+import { useLandscapeLock } from "./use-landscape-lock";
+import { useBackgroundSaveFlush } from "./use-background-save-flush";
 import { useAppShell } from "@/components/shell/app-shell";
 import {
   setAmbienceAwake,
@@ -1349,6 +1351,7 @@ function StackAcresFarmScreen({ onBackToTitle }: { onBackToTitle: () => void }) 
   // real gesture, which also doubles as the autoplay-policy unlock every
   // browser requires before it will let audio start on its own.
   const [hasStarted, setHasStarted] = useState(false);
+  useLandscapeLock(hasStarted);
   // Whether Ray's seed pouch has been claimed, from the server's first answer. A cached copy of the farm never
   // says, so an offline visit is never treated as a new farm.
   const [starterClaimed, setStarterClaimed] = useState<boolean | null>(null);
@@ -4086,6 +4089,14 @@ function StackAcresFarmScreen({ onBackToTitle }: { onBackToTitle: () => void }) 
 
   // A run in flight when the farm unmounts still has to reach the server: the
   // beds already changed on screen under the optimistic patch.
+  const flushPendingSaves = useCallback(() => {
+    for (const kind of [...batchWindows.current.keys()]) {
+      flushBatchRef.current(kind, BATCH_FLUSH_ATTEMPTS);
+    }
+    flushSowRun();
+  }, [flushSowRun]);
+  useBackgroundSaveFlush(hasStarted, flushPendingSaves);
+
   useEffect(() => () => flushSowRun(), [flushSowRun]);
 
   /** A better hoe's row: one request for the whole row, each bed held like a single till is. */

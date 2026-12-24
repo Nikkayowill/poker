@@ -43,12 +43,14 @@ import {
   clearSessionContinuity,
   markAccountLinkAnnounced,
   markEntryOpened,
+  SESSION_ENTRY_OPENED_KEY,
   readPendingFriendInvite,
   shouldAnnounceAccountLink,
   writePendingFriendInvite,
 } from "@/lib/profile/session-continuity";
 import { useStoredPreference } from "@/components/use-stored-preference";
 import { useAppShell } from "@/components/shell/app-shell";
+import { browserPlatform, useHidePurchases } from "@/components/shell/browser-only";
 import { playSound, primeTableSounds } from "@/lib/audio/sound-effects";
 import { gameOnSound } from "@/lib/audio/ui-sounds";
 import {
@@ -1455,6 +1457,17 @@ export function PokerApp() {
   }, []);
 
   const signIn = async (): Promise<void> => {
+    // Reopen email entry without clearing guest progress. Google OAuth
+    // cannot run in an embedded WebView.
+    if (browserPlatform() !== "web") {
+      try {
+        browserSessionStorage()?.removeItem(SESSION_ENTRY_OPENED_KEY);
+        window.location.assign("/");
+      } catch {
+        setError("Could not open sign-in. Please reopen the app.");
+      }
+      return;
+    }
     const client = authClient();
     if (!client) return;
     setError(null);
@@ -1675,6 +1688,7 @@ export function PokerApp() {
   // Recomputed each render rather than stored: nothing else can change it, and
   // a claim that lands flips lastDailyClaimAt on the profile this reads.
   const dailyGold = dailyGoldState(profile, new Date());
+  const hidePurchases = useHidePurchases();
 
   const lobbyMenuItems: MenuItem[] = [
     // First, and only for an account that can actually take it. A guest's
@@ -1702,7 +1716,7 @@ export function PokerApp() {
     // as an equal-weight row, which read as two competing stores in one
     // dropdown. It now lives as the small heart button in the header instead
     // (DonateButton, below), so this is the only purchase path left here.
-    { kind: "link", label: "Buy Gold", href: gameId ? `/store/gold?table=${gameId}` : "/store/gold", icon: <Coins size={15} /> },
+    ...(hidePurchases ? [] : [{ kind: "link" as const, label: "Buy Gold", href: gameId ? `/store/gold?table=${gameId}` : "/store/gold", icon: <Coins size={15} /> }]),
     { kind: "link", label: "Leaderboard", href: "/leaderboard", icon: <Trophy size={15} /> },
     { kind: "separator" },
     {

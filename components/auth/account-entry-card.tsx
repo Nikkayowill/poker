@@ -1,6 +1,7 @@
 "use client";
 
 import { ArrowRight, Eye, EyeOff, LoaderCircle, LogOut, Mail } from "lucide-react";
+import { BrowserOnly, useBrowserPlatform } from "@/components/shell/browser-only";
 import { FormEvent, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import type { PlayerProfile } from "@/lib/profile/types";
@@ -30,7 +31,7 @@ function subscribeAge(listener: () => void) {
   return () => { ageListeners.delete(listener); };
 }
 
-const AGE_REQUIRED_MESSAGE = "Confirm you are 18 or older to make an account.";
+const AGE_REQUIRED_MESSAGE = "Confirm you are 18 or older to play.";
 
 /**
  * Google's mark, inline.
@@ -127,7 +128,11 @@ export function AccountEntryCard({
   // errors don't set this; it can still recover from those on its own.
   const [captchaLoadFailed, setCaptchaLoadFailed] = useState(false);
   const [passwordVisible, setPasswordVisible] = useState(false);
-  const [resetRequested, setResetRequested] = useState(false);
+  const native = useBrowserPlatform() === "native";
+  const recoveryCodesEnabled = process.env.NEXT_PUBLIC_NATIVE_RECOVERY_CODES === "1";
+  const [resetEmail, setResetEmail] = useState("");
+  const [recoveryCode, setRecoveryCode] = useState("");
+  const [checkingCode, setCheckingCode] = useState(false);
   // Remembered per device so a returning Google player is not asked again.
   const ageConfirmed = useSyncExternalStore(subscribeAge, readAgeConfirmed, () => false);
   const [ageError, setAgeError] = useState(false);
@@ -148,7 +153,7 @@ export function AccountEntryCard({
   const handleForgotPassword = () => {
     const trimmed = email.trim();
     if (!trimmed) {
-      setFormError('Enter your email above, then tap "Forgot password?" again.');
+      setFormError('Enter your email above, then request recovery again.');
       return;
     }
     // Same gate submitEmailForm applies below: Supabase's captcha protection
@@ -157,7 +162,7 @@ export function AccountEntryCard({
     if (TURNSTILE_SITE_KEY && !captchaToken) {
       setFormError(
         captchaLoadFailed
-          ? "Verification failed to load. Check your connection, or continue with Google instead."
+          ? "Verification failed to load. Check your connection and try again."
           : "Please complete the verification below.",
       );
       return;
@@ -168,9 +173,29 @@ export function AccountEntryCard({
     setCaptchaToken(null);
     setCaptchaResetSignal((signal) => signal + 1);
     onForgotPassword(trimmed, token);
-    setResetRequested(true);
+    setResetEmail(trimmed);
+    setRecoveryCode("");
   };
-  const busy = !ready || pending;
+  const busy = !ready || pending || checkingCode;
+  async function verifyRecoveryCode() {
+    setCheckingCode(true);
+    setFormError(null);
+    try {
+      const result = await fetch("/api/auth/recovery-code", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: resetEmail, code: recoveryCode.trim() }),
+      });
+      if (result.ok && (await result.json()).verified) {
+        window.location.replace("/auth/reset-password");
+        return;
+      }
+      setFormError(result.status === 429 ? "Please wait before trying again." : "Check the code or request a new one.");
+    } catch {
+      setFormError("Could not verify the code. Check your connection.");
+    }
+    setCheckingCode(false);
+  }
 
   const submitEmailForm = (event: FormEvent) => {
     event.preventDefault();
@@ -181,7 +206,7 @@ export function AccountEntryCard({
       setFormError(`Password must be at least ${MIN_PASSWORD_LENGTH} characters.`);
       return;
     }
-    if (emailMode === "sign-up" && !ageConfirmed) {
+    if ((native || emailMode === "sign-up") && !ageConfirmed) {
       setAgeError(true);
       setFormError(AGE_REQUIRED_MESSAGE);
       return;
@@ -189,7 +214,7 @@ export function AccountEntryCard({
     if (TURNSTILE_SITE_KEY && !captchaToken) {
       setFormError(
         captchaLoadFailed
-          ? "Verification failed to load. Check your connection, or continue with Google instead."
+          ? "Verification failed to load. Check your connection and try again."
           : "Please complete the verification below.",
       );
       return;
@@ -274,11 +299,6 @@ export function AccountEntryCard({
           </>
         ) : (
           <>
-            {accountsAvailable && (
-              <>
-                {/* Google cannot say sign-in from create-account before the
-                    redirect, so this gates both it and email create-account.
-                    Email sign-in and guest play are not gated. */}
                 <label className="account-remember">
                   <input
                     type="checkbox"
@@ -289,9 +309,9 @@ export function AccountEntryCard({
                   />
                   <span className="entry-switch" aria-hidden="true" />
                   <span className="entry-remember-copy">
-                    <strong>I am 18 or older</strong>
+                    <strong>I am 18 or older and meet my local age requirement</strong>
                     <small>
-                      Needed to make an account. See the <Link href="/legal/terms">Terms</Link>.
+                      Required to play. See the <Link href="/legal/terms">Terms</Link>.
                     </small>
                   </span>
                 </label>
@@ -301,34 +321,38 @@ export function AccountEntryCard({
                   </p>
                 )}
 
-                <button
-                  type="button"
-                  // Gold (the one saturated fill DESIGN.md's Single Fill Rule
-                  // allows per screen) while Google is the front screen's own
-                  // lead choice; steps down to the quieter oauth surface once
-                  // opening the email panel below hands that one fill to its
-                  // own submit button instead -- never both gold at once.
-                  className={emailFormOpen ? "account-oauth-action" : "account-primary-action"}
-                  disabled={busy}
-                  onClick={() => {
-                    if (!ageConfirmed) {
-                      setAgeError(true);
-                      return;
-                    }
-                    selectSound();
-                    // This button serves both "sign in" and "create account"
-                    // (Google gives no way to tell which before the redirect
-                    // completes); see the note above submitEmailForm.
-                    // Asking here too is harmless for a returning player:
-                    // once permission is granted or denied, the browser
-                    // answers instantly with no dialog on every later call.
-                    void requestPushPermissionAndSubscribe();
-                    onSignIn();
-                  }}
-                >
-                  <GoogleMark />
-                  {pending ? "Opening Google…" : "Continue with Google"}
-                </button>
+            {accountsAvailable && (
+              <>
+                <BrowserOnly>
+                  <button
+                    type="button"
+                    // Gold (the one saturated fill DESIGN.md's Single Fill Rule
+                    // allows per screen) while Google is the front screen's own
+                    // lead choice; steps down to the quieter oauth surface once
+                    // opening the email panel below hands that one fill to its
+                    // own submit button instead -- never both gold at once.
+                    className={emailFormOpen ? "account-oauth-action" : "account-primary-action"}
+                    disabled={busy}
+                    onClick={() => {
+                      if (!ageConfirmed) {
+                        setAgeError(true);
+                        return;
+                      }
+                      selectSound();
+                      // This button serves both "sign in" and "create account"
+                      // (Google gives no way to tell which before the redirect
+                      // completes); see the note above submitEmailForm.
+                      // Asking here too is harmless for a returning player:
+                      // once permission is granted or denied, the browser
+                      // answers instantly with no dialog on every later call.
+                      void requestPushPermissionAndSubscribe();
+                      onSignIn();
+                    }}
+                  >
+                    <GoogleMark />
+                    {pending ? "Opening Google…" : "Continue with Google"}
+                  </button>
+                </BrowserOnly>
 
                 {/* A real toggle, not a one-way reveal: tapping it again
                     collapses the form back, same button either direction. */}
@@ -422,7 +446,14 @@ export function AccountEntryCard({
 
                     {/* Sign-in mode only: a create-account form has no
                         password to have forgotten yet. */}
-                    {emailMode === "sign-in" && (
+                    {native && emailMode === "sign-in" && (
+                      <p className="account-entry-footnote">
+                        Used Google? Sign in with Google at www.stackchips.app in your browser.
+                        Open Help, choose “Set app password”, then sign in here with that email and password.
+                        {!recoveryCodesEnabled && " Locked out? Contact support@stackchips.app for help."}
+                      </p>
+                    )}
+                    {emailMode === "sign-in" && (!native || recoveryCodesEnabled) && (
                       <div className="entry-forgot-row">
                         <button
                           type="button"
@@ -430,13 +461,27 @@ export function AccountEntryCard({
                           disabled={busy}
                           onClick={handleForgotPassword}
                         >
-                          Forgot password?
+                          {native ? "Send a recovery code" : "Forgot password?"}
                         </button>
-                        {resetRequested && (
+                        {resetEmail && !native && (
                           <span className="entry-forgot-sent" role="status">
                             Check your email for a reset link.
                           </span>
                         )}
+                      </div>
+                    )}
+
+                    {native && recoveryCodesEnabled && emailMode === "sign-in" && resetEmail && (
+                      <div className="account-email-fields">
+                        <label>
+                          Enter the code sent to {resetEmail} to set a password for that account.
+                          <input inputMode="numeric" autoComplete="one-time-code" maxLength={10}
+                            value={recoveryCode} onChange={event => setRecoveryCode(event.target.value)} />
+                        </label>
+                        <button type="button" className="account-email-toggle"
+                          disabled={busy || !/^\d{6,10}$/.test(recoveryCode.trim())} onClick={verifyRecoveryCode}>
+                          {checkingCode ? "Checking…" : "Verify recovery code"}
+                        </button>
                       </div>
                     )}
 
@@ -465,7 +510,7 @@ export function AccountEntryCard({
                         wrong is a blank strip where the widget should be. */}
                     {captchaLoadFailed && (
                       <p className="account-entry-error" role="alert">
-                        Verification failed to load. Check your connection, or continue with Google instead.
+                        Verification failed to load. Check your connection and try again.
                       </p>
                     )}
 
@@ -486,7 +531,11 @@ export function AccountEntryCard({
               type="button"
               className="account-guest-action"
               disabled={busy}
-              onClick={() => { selectSound(); onContinueAsGuest(); }}
+              onClick={() => {
+                if (native && !ageConfirmed) return setAgeError(true);
+                selectSound();
+                onContinueAsGuest();
+              }}
             >
               Play as guest
             </button>
@@ -507,10 +556,9 @@ export function AccountEntryCard({
           below (X-style: content in the middle, "fluff" links as the
           footer). See .entry-footer's own CSS note. */}
       <div className="entry-scroll-footer">
-        <InstallLine />
+        <BrowserOnly><InstallLine /></BrowserOnly>
         <p className="account-entry-footnote">
-          Guest progress stays in this browser. StackChips Gold has no cash value
-          and cannot be redeemed or withdrawn.
+          Adults only (18+ or local age of majority if higher). Simulated poker uses virtual Gold. No cash prizes, withdrawals or redemption. Guest progress stays on this device.
         </p>
         <a className="entry-support" href="mailto:support@stackchips.app">
           support@stackchips.app

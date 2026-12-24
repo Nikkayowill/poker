@@ -1,5 +1,7 @@
 "use client";
 
+import { BrowserOnly } from "@/components/shell/browser-only";
+
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Coins } from "lucide-react";
@@ -77,7 +79,7 @@ export function RewardsHub() {
       <div className="floor-head">
         <div className="lobby-kicker">Rewards</div>
         <h1>Every way into Gold.</h1>
-        <p>Nothing here is required to play — buying Gold is one option among several.</p>
+        <p>Earn Gold by playing and completing challenges.</p>
       </div>
 
       <section className="floor-section" aria-labelledby="rewards-earn">
@@ -116,22 +118,24 @@ export function RewardsHub() {
         </div>
       </section>
 
-      <section className="floor-section" aria-labelledby="rewards-buy">
-        <h2 className="floor-section-head" id="rewards-buy">Buy it</h2>
-        <div className="floor-free-grid">
-          <article className="floor-card">
-            <strong>Buy Gold</strong>
-            <small>Optional, and never required to play a single hand.</small>
-            <Link className="floor-play" href="/store/gold" onClick={tapSound}>Open the store</Link>
-          </article>
+      <BrowserOnly>
+        <section className="floor-section" aria-labelledby="rewards-buy">
+          <h2 className="floor-section-head" id="rewards-buy">Buy it</h2>
+          <div className="floor-free-grid">
+            <article className="floor-card">
+              <strong>Buy Gold</strong>
+              <small>Optional, and never required to play a single hand.</small>
+              <Link className="floor-play" href="/store/gold" onClick={tapSound}>Open the store</Link>
+            </article>
 
-          <article className="floor-card">
-            <strong>Support StackChips</strong>
-            <small>A voluntary gift toward running costs — grants no Gold and no gameplay edge.</small>
-            <Link className="floor-play" href="/store" onClick={tapSound}>Open Support</Link>
-          </article>
-        </div>
-      </section>
+            <article className="floor-card">
+              <strong>Support StackChips</strong>
+              <small>A voluntary gift toward running costs — grants no Gold and no gameplay edge.</small>
+              <Link className="floor-play" href="/store" onClick={tapSound}>Open Support</Link>
+            </article>
+          </div>
+        </section>
+      </BrowserOnly>
     </main>
   );
 }

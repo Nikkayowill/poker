@@ -11,6 +11,9 @@ import type { SmartIcon, SmartWorldTarget } from "@/lib/stackacres/smart-action"
 import type { GreenhouseSite } from "@/lib/stackacres/greenhouse-site";
 import type { EmpireBuildingKind, PlacedEmpireBuilding, Tile } from "@/lib/stackacres/empire-buildings";
 import type { GroceryItemKind, GroceryPlacement } from "@/lib/stackacres/grocery-layout";
+import type { RestaurantState } from "@/lib/stackacres/restaurant";
+import type { CookStep } from "@/lib/stackacres/restaurant-cooking";
+import type { RestaurantItemKind } from "@/lib/stackacres/restaurant-layout";
 import type { Ref } from "react";
 import type { StackAcresUnitSnapshot } from "@/lib/stackacres/units";
 import type { StackAcresTool } from "@/lib/stackacres/tools";
@@ -361,6 +364,18 @@ export interface GroceryScene {
   staff: readonly string[];
 }
 
+/** A piece of furniture being placed in the restaurant: where it would stand, and whether it may. */
+export interface RestaurantGhost {
+  id: string;
+  kind: RestaurantItemKind;
+  tx: number;
+  ty: number;
+  ok: boolean;
+}
+
+/** What the farmer walked up to at the restaurant: the board out front while it's for sale, or something inside. */
+export type RestaurantTap = "sign" | "desk" | "fridge" | CookStep;
+
 /** A townsperson's line to the farmer: their card in the dialog dock, for `ms`. */
 export interface TownTalk {
   name: string;
@@ -421,8 +436,13 @@ export interface StackAcresWorldProps {
   onJobBoardTap: () => void;
   /** The farmer walked up to the grocery manager's desk. */
   onStoreDeskTap: () => void;
-  /** A finger landed on someone working at the grocery. */
+  /** A finger landed on someone working at the grocery or the restaurant. */
   onStaffTap: (name: string, at: TapPoint) => void;
+  /** The restaurant as the server last sent it, or null until the player owns it, which keeps its door shut. */
+  restaurant: RestaurantState | null;
+  /** The furniture being placed in the restaurant, or null. */
+  restaurantGhost: RestaurantGhost | null;
+  onRestaurantTap: (what: RestaurantTap) => void;
   /** The City's inn opens the enterable Card Hall / Lounge. */
   onLoungeDoorTap: () => void;
   onLoungeCardTableTap: () => void;
@@ -575,6 +595,8 @@ export interface StackAcresWorldProps {
   /** The farm clock's game day number (lib/stackacres/clock.ts): the people on
    *  their rounds keep a slightly different day each day. */
   clockDay: () => number;
+  /** The farm's own time in ms (the server's now plus this farm's offset), which the restaurant's shifts keep. */
+  farmNow: () => number;
   /** The looking-glass in the farmhouse: the shell opens the wardrobe. */
   onMirrorTap: () => void;
   /** A finger landed on one of the eleven story travelers (see

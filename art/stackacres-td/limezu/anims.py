@@ -20,7 +20,7 @@ MI = f"{BASE}/mint/3_Animated_objects/16x16/spritesheets/animated_"
 EA = f"{BASE}/mext/Modern_Exteriors_16x16/Animated_16x16/Animated_sheets_16x16/"
 FA = f"{BASE}/mfarm/16x16/Animated_16x16/Animated_sheets_16x16/"
 ES = f"{BASE}/mext/Modern_Exteriors_16x16/Modern_Exteriors_Complete_Singles_16x16/"
-AREAS = ["homestead", "city", "empire", "roadside", "thicket", "barn", "workshop", "farmhouse", "grocery", "lounge", "gym", "postoffice", "elevator", "generalstore", "salebarn"]
+AREAS = ["homestead", "city", "empire", "roadside", "thicket", "barn", "workshop", "farmhouse", "grocery", "lounge", "gym", "postoffice", "elevator", "generalstore", "salebarn", "restaurant"]
 
 
 def strip(path, fw, fh=None, row=0, take=None):
@@ -239,6 +239,10 @@ def generalstore(a):
 def salebarn(a):
     a.at(cat(), 15 * T + 8, 6 * T - 2, 260)                               # the barn cat in the aisle
     a.at(lantern(), 19 * T + 4, 7 * T - 1, 160, lift=11, z=3, hours=NIGHT)  # a lantern on the dealer's counter after dark
+
+
+def restaurant(a):
+    a.at(coffee(), 22.9 * T, 15 * T - 1, 180, lift=11, z=3)               # the owner's cup on the desk
 
 
 ME = f"{BASE}/mext/Modern_Exteriors_16x16/ME_Theme_Sorter_16x16"

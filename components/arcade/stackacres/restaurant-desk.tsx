@@ -1,0 +1,492 @@
+"use client";
+
+import { useState } from "react";
+import clsx from "clsx";
+import { Coins, Refrigerator, UserPlus, Users, UtensilsCrossed, X, type LucideIcon } from "lucide-react";
+import { useModalDismiss } from "@/components/use-modal-dismiss";
+import { STACKACRES_DAY_MS } from "@/lib/stackacres/clock";
+import type { Action } from "@/lib/stackacres/farm-actions";
+import { hiringFee, hourlyWage } from "@/lib/stackacres/grocery-crew";
+import { inventoryQuantity, type StackAcresInventory } from "@/lib/stackacres/inventory";
+import { machineItemIcon, machineItemLabel, machineItemPlural, type MachineItemId } from "@/lib/stackacres/machine-items";
+import { RESTAURANT_MAX_STAFF, inService, restaurantStatus, restaurantTillPay, type RestaurantState, type RestaurantView } from "@/lib/stackacres/restaurant";
+import { restaurantPlan } from "@/lib/stackacres/restaurant-layout";
+import {
+  DISH_IDS,
+  INGREDIENTS,
+  MENU_RULES,
+  SHIFT_IDS,
+  deliveryPrice,
+  dishInputs,
+  dishLabel,
+  dishPrice,
+  fridgeTotal,
+  platesLeft,
+  type DishId,
+  type ShiftId,
+} from "@/lib/stackacres/restaurant-menu";
+import { ROLE_LABELS, SERVICE, SHIFTS, STAFF_ROLES, crewPace, tipRate, type StaffRole } from "@/lib/stackacres/restaurant-shift";
+import { storePerson, type StorePerson } from "@/lib/stackacres-td/store-cast";
+import { RestaurantPicture, StaffPortrait } from "./grocery-art";
+import { PersonFacts, firstName } from "./grocery-desk";
+import type { PainterName } from "./stackacres-art";
+import { StackAcresIcon } from "./stackacres-icon";
+import { StackAcresPixelIcon } from "./stackacres-pixel-icon";
+import type { ContractActionResult } from "./TownContractsModal";
+
+/**
+ * The desk in the restaurant (lib/stackacres/restaurant.ts): the till, the two menus, the fridge, the staff and
+ * who is looking for work. The people, their wages and their fees are the Market's own; here each also has a job
+ * to do. The menu and the fridge are left alone while guests are being served.
+ */
+
+export type RestaurantTab = "till" | "menu" | "fridge" | "staff" | "hiring";
+
+const TABS: readonly { id: RestaurantTab; label: string; icon: LucideIcon }[] = [
+  { id: "till", label: "Till", icon: Coins },
+  { id: "menu", label: "Menu", icon: UtensilsCrossed },
+  { id: "fridge", label: "Fridge", icon: Refrigerator },
+  { id: "staff", label: "Staff", icon: Users },
+  { id: "hiring", label: "Hiring", icon: UserPlus },
+];
+
+type Act = (action: Action) => Promise<ContractActionResult>;
+
+export interface RestaurantDeskProps {
+  view: RestaurantView;
+  /** The restaurant as of `now`, which moves on every half second. */
+  state: RestaurantState;
+  now: number;
+  tab: RestaurantTab;
+  onTab: (tab: RestaurantTab) => void;
+  /** Someone tapped in the room, picked out on the staff tab. */
+  focus: string | null;
+  gold: number;
+  unlimitedGold: boolean;
+  inventory: StackAcresInventory;
+  act: Act;
+  onArrange: () => void;
+  onClose: () => void;
+}
+
+/** What the crew earns between them, in the same hours as the wage on each card. */
+const wagesPerHour = (staff: RestaurantState["staff"]) =>
+  staff.reduce((sum, { name }) => {
+    const person = storePerson(name);
+    return sum + (person ? hourlyWage(person) : 0);
+  }, 0);
+
+const count = (n: number) => Math.round(n).toLocaleString();
+
+/** Sends one thing at a time and keeps the refusal to say under what was pressed. */
+function usePress(act: Act) {
+  const [busy, setBusy] = useState<string | null>(null);
+  const [refused, setRefused] = useState<{ key: string; text: string } | null>(null);
+  const press = async (key: string, action: Action): Promise<ContractActionResult> => {
+    setBusy(key);
+    setRefused(null);
+    const result = await act(action);
+    setBusy(null);
+    if (!result.ok) setRefused({ key, text: result.message });
+    return result;
+  };
+  const said = (key: string) => (refused?.key === key ? <p className="sa-grocery-said is-bad" role="alert">{refused.text}</p> : null);
+  return { busy, press, said };
+}
+
+const HELD_BY: Readonly<Record<Exclude<ReturnType<typeof crewPace>["heldBy"], "closed">, string>> = {
+  cook: "Another cook would feed more guests.",
+  server: "Another server would feed more guests.",
+  host: "Another host would seat guests faster.",
+  stoves: "Another stove would feed more guests.",
+  seats: "More tables and chairs would feed more guests.",
+};
+
+function TillTab({ state, now, act, onTab, onArrange }: Pick<RestaurantDeskProps, "state" | "now" | "act" | "onTab" | "onArrange">) {
+  const { busy, press, said } = usePress(act);
+  const [paid, setPaid] = useState<number | null>(null);
+  const pay = restaurantTillPay(state.till);
+  const lasts = SERVICE.tillDays * STACKACRES_DAY_MS;
+  const filled = Math.max(0, Math.min(1, (now - state.till.openedAt) / lasts));
+  const full = filled >= 1;
+  const plan = restaurantPlan(state.layout);
+  const pace = crewPace({ plan, staff: state.staff });
+  const wages = wagesPerHour(state.staff);
+  const status = restaurantStatus(state, now);
+  const busiest = Math.max(...SHIFT_IDS.map((shift) => SHIFTS[shift].guests / (SHIFTS[shift].closes - SHIFTS[shift].opens)));
+  const slow = status.fix === null && pace.heldBy !== "closed" && pace.perHour < busiest;
+  const advice = status.fix ?? (slow && pace.heldBy !== "closed" ? HELD_BY[pace.heldBy] : null);
+
+  const empty = async () => {
+    setPaid(null);
+    const result = await press("till", { action: "restaurant-collect" });
+    if (result.ok) setPaid(result.restaurantPaid ?? pay);
+  };
+
+  return (
+    <div className="sa-grocery-till">
+      <section className={clsx("sa-grocery-card sa-grocery-advice", advice && "is-hold")} aria-label="What to do next">
+        <div className="sa-grocery-advice-text">
+          <p className="sa-grocery-kicker">{status.title}</p>
+          <p>{advice ?? "The crew can feed everyone who comes in."}</p>
+        </div>
+        <div className="sa-grocery-advice-keys">
+          <button type="button" className="sa-cta" onClick={onArrange}>
+            Arrange the room
+          </button>
+          <button type="button" className="sa-cta" onClick={() => onTab("fridge")}>
+            Fill the fridge
+          </button>
+        </div>
+      </section>
+
+      <section className="sa-grocery-card sa-grocery-till-card" aria-label="The till">
+        <p className="sa-grocery-kicker">In the till</p>
+        <p className="sa-grocery-till-amount">
+          <StackAcresPixelIcon name="coin" />
+          <strong>{count(pay)}</strong>
+        </p>
+        <p className="sa-grocery-till-split">
+          Takings {count(state.till.takings)} <span aria-hidden="true">·</span> Wages {count(state.till.wages)}
+        </p>
+        <div className="sa-grocery-bar" role="progressbar" aria-label="How full the till is" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(filled * 100)}>
+          <span style={{ width: `${filled * 100}%` }} />
+        </div>
+        <p className={clsx("sa-grocery-note", full && "is-warn")}>
+          {full ? "The till is full, so the doors are shut. Empty it to open again." : "It holds a day of takings, then the doors shut until you empty it."}
+        </p>
+        <button type="button" className="sa-cta sa-grocery-empty" disabled={(pay <= 0 && !full) || busy !== null} onClick={() => void empty()}>
+          {busy ? "Emptying…" : "Empty the till"}
+        </button>
+        {said("till")}
+        {paid !== null && (
+          <p className={clsx("sa-grocery-said", paid > 0 ? "is-good" : "is-bad")} role="status">
+            {paid > 0 ? `${count(paid)} Gold went into your wallet.` : "The wages took it all this time."}
+          </p>
+        )}
+      </section>
+
+      <section className="sa-grocery-card" aria-label="How service is going">
+        <p className="sa-grocery-kicker">Since you last emptied it</p>
+        <dl className="sa-grocery-hourly">
+          <div className="is-good">
+            <dt>Fed</dt>
+            <dd>{count(state.shift.served)}</dd>
+          </div>
+          <div className={state.shift.lost > 0 ? "is-bad" : undefined}>
+            <dt>Left hungry</dt>
+            <dd>{count(state.shift.lost)}</dd>
+          </div>
+          <div>
+            <dt>Wages an hour</dt>
+            <dd>{count(wages)}</dd>
+          </div>
+        </dl>
+        <div className="sa-grocery-meter">
+          <span>Ambiance</span>
+          <div className="sa-grocery-bar is-appeal" aria-hidden="true">
+            <span style={{ width: `${(tipRate(plan.ambiance) / SERVICE.tipMax) * 100}%` }} />
+          </div>
+          <strong>+{Math.round(tipRate(plan.ambiance) * 100)}%</strong>
+        </div>
+        <p className="sa-grocery-note">
+          Decor brings tips, up to +{Math.round(SERVICE.tipMax * 100)}% of the bill. Slow food shrinks them. Cooking a plate yourself adds up to +
+          {Math.round(SERVICE.qualityBonus * 100)}%.
+        </p>
+      </section>
+      <p className="sa-grocery-foot">Collected so far: {count(state.collected)} Gold</p>
+    </div>
+  );
+}
+
+const SERVING = "Guests are being served. This can change when the shift is over.";
+
+function MenuTab({ state, now, act }: Pick<RestaurantDeskProps, "state" | "now" | "act">) {
+  const { busy, press, said } = usePress(act);
+  const [shift, setShift] = useState<ShiftId>("lunch");
+  const locked = inService(state, now);
+  const menu = state.menu[shift];
+  const toggle = (dish: DishId) => {
+    const dishes = menu.includes(dish) ? menu.filter((other) => other !== dish) : [...menu, dish];
+    void press("menu", { action: "restaurant-menu", shift, dishes });
+  };
+  return (
+    <div>
+      <div className="sa-restaurant-picks" role="group" aria-label="Which menu">
+        {SHIFT_IDS.map((id) => (
+          <button key={id} type="button" className={clsx("sa-restaurant-pick", id === shift && "is-on")} aria-pressed={id === shift} onClick={() => setShift(id)}>
+            {SHIFTS[id].label}
+          </button>
+        ))}
+      </div>
+      <p className="sa-grocery-intro">
+        {menu.length} of {MENU_RULES.dishesPerMenu} dishes on the {SHIFTS[shift].label.toLowerCase()} menu.
+      </p>
+      {locked && <p className="sa-grocery-note is-warn">{SERVING}</p>}
+      {said("menu")}
+      <ul className="sa-restaurant-dishes">
+        {DISH_IDS.map((dish) => {
+          const on = menu.includes(dish);
+          const plates = platesLeft(state.fridge, dish);
+          return (
+            <li key={dish} className={clsx("sa-restaurant-dish", on && "is-on", plates === 0 && "is-out")}>
+              <RestaurantPicture name={`plate-${dish}`} width={48} height={40} />
+              <div>
+                <h3>{dishLabel(dish)}</h3>
+                <p className="sa-grocery-note">
+                  {dishInputs(dish)
+                    .map(({ item, quantity }) => machineItemLabel(item, quantity))
+                    .join(", ")}
+                </p>
+                <p className={clsx("sa-restaurant-dish-facts", plates === 0 && "is-out")}>
+                  <StackAcresPixelIcon name="coin" /> {dishPrice(dish).toLocaleString()} <span aria-hidden="true">·</span>{" "}
+                  {plates === 0 ? "None in the fridge" : `${plates} in the fridge`}
+                </p>
+              </div>
+              <button
+                type="button"
+                className={on ? "sa-sheet-close" : "sa-cta"}
+                disabled={locked || busy !== null || (!on && menu.length >= MENU_RULES.dishesPerMenu)}
+                onClick={() => toggle(dish)}
+              >
+                {on ? "Take off" : "Add"}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+const BATCH = 10;
+
+function FridgeTab({ state, now, inventory, gold, unlimitedGold, act }: Pick<RestaurantDeskProps, "state" | "now" | "inventory" | "gold" | "unlimitedGold" | "act">) {
+  const { busy, press, said } = usePress(act);
+  const locked = inService(state, now);
+  const total = fridgeTotal(state.fridge);
+  const room = MENU_RULES.fridgeHolds - total;
+  const wanted = new Set<MachineItemId>(SHIFT_IDS.flatMap((shift) => state.menu[shift]).flatMap((dish) => dishInputs(dish).map(({ item }) => item)));
+  // What the menus use comes first.
+  const items = [...INGREDIENTS].sort((a, b) => Number(wanted.has(b)) - Number(wanted.has(a)));
+  return (
+    <div>
+      <p className="sa-grocery-intro">
+        {total} of {MENU_RULES.fridgeHolds} in the fridge. Bring food from the farm, or have the Market deliver it for more than it sells for.
+      </p>
+      {locked && <p className="sa-grocery-note is-warn">{SERVING}</p>}
+      <ul className="sa-restaurant-dishes">
+        {items.map((item) => {
+          const have = inventoryQuantity(inventory, item);
+          const bring = Math.min(have, room);
+          const each = deliveryPrice(item);
+          const order = Math.min(BATCH, room);
+          const cost = (each ?? 0) * order;
+          return (
+            <li key={item} className={clsx("sa-restaurant-dish", wanted.has(item) && "is-on")}>
+              <StackAcresIcon name={machineItemIcon(item) as PainterName} size={32} />
+              <div>
+                <h3>{machineItemPlural(item)}</h3>
+                <p className="sa-restaurant-dish-facts">
+                  {state.fridge[item] ?? 0} here <span aria-hidden="true">·</span> {have} on the farm
+                </p>
+                {wanted.has(item) && <p className="sa-grocery-note">On your menu</p>}
+                {each === null && <p className="sa-grocery-note">The Market doesn&apos;t carry this.</p>}
+                {said(item)}
+              </div>
+              <div className="sa-restaurant-stock-keys">
+                <button
+                  type="button"
+                  className="sa-cta"
+                  disabled={locked || busy !== null || bring <= 0}
+                  onClick={() => void press(item, { action: "restaurant-stock", item, quantity: bring, from: "pack" })}
+                >
+                  {have > 0 ? `Bring ${bring}` : "None to bring"}
+                </button>
+                {each !== null && (
+                  <button
+                    type="button"
+                    className="sa-cta"
+                    disabled={locked || busy !== null || order <= 0 || (!unlimitedGold && gold < cost)}
+                    onClick={() => void press(item, { action: "restaurant-stock", item, quantity: order, from: "market" })}
+                  >
+                    Buy {order} for {cost.toLocaleString()}
+                  </button>
+                )}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+function RolePicker({ value, onPick, disabled, name }: { value: StaffRole; onPick: (role: StaffRole) => void; disabled: boolean; name: string }) {
+  return (
+    <div className="sa-restaurant-picks" role="group" aria-label={`${name}'s job`}>
+      {STAFF_ROLES.map((role) => (
+        <button key={role} type="button" className={clsx("sa-restaurant-pick", role === value && "is-on")} aria-pressed={role === value} disabled={disabled} onClick={() => onPick(role)}>
+          {ROLE_LABELS[role].one}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function StaffTab({ state, focus, act }: Pick<RestaurantDeskProps, "state" | "focus" | "act">) {
+  const { busy, press, said } = usePress(act);
+  const [asking, setAsking] = useState<string | null>(null);
+  return (
+    <div>
+      <p className="sa-grocery-intro">
+        {state.staff.length} of {RESTAURANT_MAX_STAFF} jobs filled. Wages come to <strong>{count(wagesPerHour(state.staff))} Gold an hour</strong>, paid
+        from the till.
+      </p>
+      {state.staff.length === 0 && (
+        <p className="sa-grocery-note is-warn">Nobody works here yet. Without a cook, food only gets made while you&apos;re in the kitchen.</p>
+      )}
+      <ul className="sa-grocery-people">
+        {state.staff.map(({ name, role }) => {
+          const person = storePerson(name);
+          if (!person) return null;
+          const first = firstName(person);
+          return (
+            <li key={name} className={clsx("sa-grocery-person", name === focus && "is-focus")}>
+              <StaffPortrait name={name} />
+              <div className="sa-grocery-person-about">
+                <h3>{first}</h3>
+                <p className="sa-grocery-job">{ROLE_LABELS[role].one}</p>
+                <p className="sa-grocery-does">{ROLE_LABELS[role].does}</p>
+                <PersonFacts person={person} />
+                <p className="sa-grocery-wage">Wage {hourlyWage(person)} Gold an hour</p>
+                {said(name)}
+              </div>
+              <div className="sa-grocery-person-keys">
+                {asking === name ? (
+                  <>
+                    <button
+                      type="button"
+                      className="sa-cta is-danger"
+                      disabled={busy !== null}
+                      onClick={() => void press(name, { action: "restaurant-fire", name }).then(() => setAsking(null))}
+                    >
+                      {`Let ${first} go`}
+                    </button>
+                    <button type="button" className="sa-sheet-close" onClick={() => setAsking(null)}>
+                      Keep
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <RolePicker name={first} value={role} disabled={busy !== null} onPick={(next) => next !== role && void press(name, { action: "restaurant-assign", name, role: next })} />
+                    <button type="button" className="sa-sheet-close" onClick={() => setAsking(name)}>
+                      Let go
+                    </button>
+                  </>
+                )}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+function HiringTab({ view, state, gold, unlimitedGold, act }: Pick<RestaurantDeskProps, "view" | "state" | "gold" | "unlimitedGold" | "act">) {
+  const { busy, press, said } = usePress(act);
+  // A new hire starts on the first job nobody has, cooks first.
+  const needed = (["cook", "server", "host"] as const).find((role) => !state.staff.some((hire) => hire.role === role)) ?? "cook";
+  const [picked, setPicked] = useState<Readonly<Record<string, StaffRole>>>({});
+  const applicants = view.applicants.map((name) => storePerson(name)).filter((person): person is StorePerson => !!person);
+  const full = state.staff.length >= RESTAURANT_MAX_STAFF;
+  return (
+    <div>
+      <p className="sa-grocery-intro">Townsfolk looking for work today, the same people the Market hires. New faces turn up tomorrow.</p>
+      {full && <p className="sa-grocery-note is-warn">Every job here is filled.</p>}
+      {applicants.length === 0 && <p className="sa-grocery-note">Nobody else is looking for work right now.</p>}
+      <ul className="sa-grocery-applicants">
+        {applicants.map((person) => {
+          const first = firstName(person);
+          const fee = hiringFee(person);
+          const role = picked[person.name] ?? needed;
+          const short = !unlimitedGold && gold < fee ? fee - gold : 0;
+          return (
+            <li key={person.name} className="sa-grocery-applicant">
+              <div className="sa-grocery-applicant-head">
+                <StaffPortrait name={person.name} />
+                <h3>{first}</h3>
+              </div>
+              <PersonFacts person={person} />
+              <dl className="sa-grocery-terms">
+                <div>
+                  <dt>To hire</dt>
+                  <dd>
+                    <StackAcresPixelIcon name="coin" />
+                    {count(fee)}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Wage</dt>
+                  <dd>
+                    <StackAcresPixelIcon name="coin" />
+                    {hourlyWage(person)}
+                    <small>/hour</small>
+                  </dd>
+                </div>
+              </dl>
+              <RolePicker name={first} value={role} disabled={busy !== null} onPick={(next) => setPicked((was) => ({ ...was, [person.name]: next }))} />
+              <p className="sa-grocery-does">{ROLE_LABELS[role].does}</p>
+              {said(person.name)}
+              <button
+                type="button"
+                className="sa-cta"
+                disabled={full || short > 0 || busy !== null}
+                onClick={() => void press(person.name, { action: "restaurant-hire", name: person.name, role })}
+              >
+                {busy === person.name ? "Hiring…" : short > 0 ? `Need ${count(short)} more Gold` : `Hire as ${ROLE_LABELS[role].one.toLowerCase()}`}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+export function RestaurantDesk(props: RestaurantDeskProps) {
+  const { state, tab, onTab, onClose } = props;
+  const { closeButtonRef, onBackdropMouseDown } = useModalDismiss(onClose);
+  return (
+    <div className="sa-store-scrim sa-grocery-scrim" role="presentation" onMouseDown={onBackdropMouseDown}>
+      <section className="sa-store-card sa-grocery-desk" role="dialog" aria-modal="true" aria-label="The restaurant's desk">
+        <header className="sa-store-head">
+          <UtensilsCrossed size={20} aria-hidden="true" className="sa-grocery-mark" />
+          <h2>The Restaurant</h2>
+          <span className="sa-grocery-head-staff" title="Who works here">
+            <StackAcresPixelIcon name="workers" /> {state.staff.length}
+          </span>
+          <button ref={closeButtonRef} type="button" className="sa-store-close" aria-label="Close" onClick={onClose}>
+            <X size={16} aria-hidden="true" />
+          </button>
+        </header>
+        <div className="sa-store-tabs" role="tablist" aria-label="The restaurant's desk">
+          {TABS.map(({ id, label, icon: Icon }) => (
+            <button key={id} type="button" role="tab" aria-selected={tab === id} className={clsx("sa-store-tab", tab === id && "sa-store-tab-active")} onClick={() => onTab(id)}>
+              <Icon size={16} aria-hidden="true" />
+              <span>{label}</span>
+            </button>
+          ))}
+        </div>
+        <div className="sa-store-panel" role="tabpanel">
+          {tab === "till" && <TillTab {...props} />}
+          {tab === "menu" && <MenuTab {...props} />}
+          {tab === "fridge" && <FridgeTab {...props} />}
+          {tab === "staff" && <StaffTab {...props} />}
+          {tab === "hiring" && <HiringTab {...props} />}
+        </div>
+      </section>
+    </div>
+  );
+}

@@ -97,6 +97,8 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
     buildGhost,
     grocery,
     groceryGhost,
+    restaurant,
+    restaurantGhost,
     rodHeld,
     smartLit,
     marketForSale,
@@ -159,6 +161,8 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
     buildGhost,
     grocery,
     groceryGhost,
+    restaurant,
+    restaurantGhost,
   });
   useLayoutEffect(() => {
     latest.current = {
@@ -178,6 +182,8 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
       buildGhost,
       grocery,
       groceryGhost,
+      restaurant,
+      restaurantGhost,
     };
   });
 
@@ -254,6 +260,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
           onJobBoardTap: () => p().onJobBoardTap(),
           onStoreDeskTap: () => p().onStoreDeskTap(),
           onStaffTap: (name, at) => p().onStaffTap(name, at),
+          onRestaurantTap: (what) => p().onRestaurantTap(what),
           onLoungeDoorTap: () => p().onLoungeDoorTap(),
           onLoungeCardTableTap: () => p().onLoungeCardTableTap(),
         },
@@ -312,6 +319,8 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
       scene.setBuildGhost(now.buildGhost);
       scene.setGrocery(now.grocery);
       scene.setGroceryGhost(now.groceryGhost);
+      scene.setRestaurant(now.restaurant);
+      scene.setRestaurantGhost(now.restaurantGhost);
       scene.setRodHeld(p().rodHeld);
       scene.setSmartHighlight(p().smartLit);
       scene.setMarketForSale(p().marketForSale);
@@ -325,6 +334,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
       scene.setGreenhouseGhost(p().greenhouseGhost);
       scene.setClockSource(() => p().clockHour());
       scene.setDaySource(() => p().clockDay());
+      scene.setFarmClock(() => p().farmNow());
 
       const resize = () => {
         const next = size();
@@ -658,6 +668,12 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
   useEffect(() => {
     sceneRef.current?.setGroceryGhost(groceryGhost);
   }, [groceryGhost]);
+  useLayoutEffect(() => {
+    sceneRef.current?.setRestaurant(restaurant);
+  }, [restaurant]);
+  useLayoutEffect(() => {
+    sceneRef.current?.setRestaurantGhost(restaurantGhost);
+  }, [restaurantGhost]);
 
   useLayoutEffect(() => {
     if (celebrate) sceneRef.current?.celebrate([celebrate.unitId]);

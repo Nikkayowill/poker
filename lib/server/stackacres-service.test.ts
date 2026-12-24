@@ -2355,9 +2355,9 @@ describe("the currency wall", () => {
     expect(SERVICE).toContain("await creditGoldByProfile(profileId, gold).catch(() => null);");
     expect(SERVICE).toContain("async function payOutGold(");
     // The payers are the vat and cellar collect, the contract, Sell, the
-    // sale barn, the grocery till and the Lounge till, and the four that
+    // sale barn, the grocery till, the Lounge till and the restaurant till, and the four that
     // skim Land Maintenance do so first.
-    expect(calls(SERVICE, "await payOutGold")).toBe(6);
+    expect(calls(SERVICE, "await payOutGold")).toBe(7);
     const netUpkeepCalls = SERVICE.split("await netUpkeepFromPayout(profile.id, now,").length - 1;
     expect(netUpkeepCalls).toBe(4);
 
@@ -2533,6 +2533,26 @@ describe("the currency wall", () => {
       "repair-institution",
       "replant",
       "request-contract",
+      // Move no Gold: a role, a lease on the room, a ticket.
+      "restaurant-assign",
+      "restaurant-attend",
+      // SPENDS Gold: the restaurant itself, refunded if it can't be written.
+      "restaurant-buy",
+      // PAYS Gold: the restaurant till's takings less wages, at most once for what it held.
+      "restaurant-collect",
+      // Move no Gold: cooking a shift. A better plate only changes what the till holds.
+      "restaurant-cook",
+      "restaurant-dish-up",
+      "restaurant-drop",
+      "restaurant-fire",
+      // SPEND Gold: furniture and hiring fees, refunded if the write doesn't land.
+      "restaurant-furnish",
+      "restaurant-hire",
+      // Move no Gold: menus, and furniture already owned.
+      "restaurant-menu",
+      "restaurant-place",
+      // SPENDS Gold when the Market delivers, refunded if the fridge can't take it; from the pack it moves none.
+      "restaurant-stock",
       "retire",
       "sell",
       // Moves no Gold either way: today's rain on the crops outdoors.

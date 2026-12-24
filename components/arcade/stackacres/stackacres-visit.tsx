@@ -234,6 +234,10 @@ export function StackAcresVisit({ profileId }: { profileId: string }) {
               grocery={showcase.world.grocery}
               clockHour={clock.hour}
               clockDay={clock.day}
+              farmNow={Date.now}
+              restaurant={null}
+              restaurantGhost={null}
+              onRestaurantTap={noop}
               /* Nothing below this line can do anything. The stick and the
                  Use key are not rendered at all in visitor mode, so the
                  tool, the cutter and the key's label are only here to

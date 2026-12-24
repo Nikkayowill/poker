@@ -251,6 +251,11 @@ export function machineItemLabel(item: MachineItemId, quantity: number): string 
   return `${quantity.toLocaleString()} ${quantity === 1 ? def.label : def.plural}`;
 }
 
+/** The name alone, for a heading that shows the amount some other way: "Lettuce", "Cabbages". */
+export function machineItemPlural(item: MachineItemId): string {
+  return isStackAcresItem(item) ? STACKACRES_ITEM_CATALOGUE[item].plural : MACHINE_ITEM_CATALOGUE[item].plural;
+}
+
 /** A short player-facing hint for the shelf. Exact requirements still live in
  * the recipe and contract panels. */
 export function machineItemPurpose(item: MachineItemId): string {

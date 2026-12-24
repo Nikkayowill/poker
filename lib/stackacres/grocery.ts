@@ -66,7 +66,7 @@ export function newGroceryState(now: Date): Omit<GroceryState, "version"> {
   };
 }
 
-export function groceryView(state: GroceryState | null, profileId: string, now: Date): GroceryView {
+export function groceryView(state: GroceryState | null, profileId: string, now: Date, elsewhere: readonly string[] = []): GroceryView {
   const shown = state ?? { ...newGroceryState(now), version: 0 };
   return {
     owned: state !== null,
@@ -75,7 +75,7 @@ export function groceryView(state: GroceryState | null, profileId: string, now: 
     stock: shown.stock,
     stockBins: Object.fromEntries(GROCERY_STOCK_BINS.map((bin) => [bin, groceryStockQuantity(shown.stock, bin)])) as Record<GroceryStockBin, number>,
     stockRetailValue: groceryStockRetailValue(shown.stock),
-    applicants: applicantsFor(profileId, now.toISOString().slice(0, 10), shown.staff).map((person) => person.name),
+    applicants: applicantsFor(profileId, now.toISOString().slice(0, 10), [...shown.staff, ...elsewhere]).map((person) => person.name),
     rates: groceryRates(shown.staff, layoutCapacity(shown.layout)),
     till: shown.till,
     collected: shown.collected,

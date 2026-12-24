@@ -50,6 +50,8 @@ export type TopdownArea =
   | "salebarn"
   // The Lantern Lounge / Card Hall, entered from the City's inn.
   | "lounge"
+  // The restaurant on the City plaza, once it is bought (lib/stackacres/restaurant.ts).
+  | "restaurant"
   // The City, the market town over the Homestead's west bridge (art/stackacres-td/areas/rig/city.py).
   | "city"
   // The Country Road, the short walk between the Homestead's west gate and the City's east gate

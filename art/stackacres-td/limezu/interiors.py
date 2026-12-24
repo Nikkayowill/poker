@@ -30,7 +30,7 @@ def img(p):
 THEMES = {"kitchen": "12_Kitchen_Singles", "living": "2_Living_Room_Singles", "bedroom": "4_Bedroom_Singles",
           "basement": "14_Basement_Singles", "music": "6_Music_and_Sport", "bath": "3_Bathroom_Singles",
           "grocery": "16_Grocery_Store_Singles", "fishing": "9_Fishing_Singles", "generic": "1_Generic_Singles",
-          "classroom": "5_Classroom_and_Library_Singles", "art": "7_Art_Singles", "clothing": "21_Clothing_Store_Singles"}
+          "classroom": "5_Classroom_and_Library_Singles", "art": "7_Art_Singles", "clothing": "21_Clothing_Store_Singles", "conference": "13_Conference_Hall_Singles"}
 def single(theme, n):
     """a numbered single from a theme folder of the Modern Interiors pack"""
     hits = glob.glob(f"{TS}/{THEMES[theme]}/*_{n}.png")
@@ -715,6 +715,70 @@ def grocery_decor(out):
     json.dump(pieces, open(os.path.join(out, "decor-pieces.json"), "w"), separators=(",", ":"), sort_keys=True)
 
 
+def restaurant():
+    """The restaurant on the City plaza, as bare as it is sold: warm boards in the dining room, white tiles in the kitchen at the back
+    right, a steel fridge against the kitchen wall and the owner's desk by the door. Everything else is furniture the owner places
+    (restaurant_pieces below; plans and rules in lib/stackacres/restaurant-layout.ts, which has the same squares for the kitchen,
+    the fridge, the desk and the door)."""
+    b = Building("restaurant", 26, 17)
+    def plain(gx, gy):
+        """the floor patch's own lit tile, without the wall shadow drawn on its top and left tiles"""
+        lit = FLOORS.crop((gx + T, gy + T, gx + 2 * T, gy + 2 * T)); out = Image.new("RGBA", (2 * T, 2 * T))
+        for x in (0, T):
+            for y in (0, T): out.paste(lit, (x, y))
+        return out
+    b.room((0, 0, 25, 16), plain(64, 192), wall_kit(128, 720))
+    b.door([(12, 16), (13, 16)])
+    b.build()
+    for (tx, ty) in [(x, y) for x in range(14, 25) for y in range(2, 8)]:          # the kitchen floor
+        b.canvas.alpha_composite(plain(192, 64).crop((0, 0, T, T)), (tx * T, ty * T))
+    b.put(single("grocery", 256), 23.1, 2, tag="restaurant-fridge")
+    b.put(single("living", 54), 21.4, 14, tag="restaurant-desk")
+    mat = obj("mat_red"); b.decal(mat, (13 * T - mat.width / 2) / T, 15)
+    city = json.load(open(os.path.join(REPO, "public/stackacres-td/areas/city/area.json")))
+    door = next(e for e in city["exits"] if e["to"] == "restaurant")
+    exits = [{"to": "city", "x": 12 * T, "y": 16 * T, "w": 2 * T, "h": 16, "spawn": {"x": door["x"] + door["w"] // 2, "y": door["y"] + 26}}]
+    spawn = {"x": 13 * T, "y": 15 * T + 6}
+    lights = [{"kind": "lamp", "x": x * T, "y": y * T} for x, y in [(5, 5), (5, 11), (13, 9), (20, 4), (20, 11)]]
+    return b, exits, spawn, lights
+
+def restaurant_pieces(out):
+    """Every piece of furniture the restaurant's owner can place, and the plates that land on the tables. A standing piece sits on the
+    middle of its plan's bottom edge, a rug is flat from its top-left corner, a picture hangs on the back wall's lower row."""
+    k = lambda n: single("kitchen", n)
+    board = topped(single("grocery", 330), (k(207), -5, 11), (k(209), 8, 11))
+    passer = topped(k(121), (k(382), -8, 8), (k(382), 3, 8))
+    stand = {"host-stand": (single("conference", 45), 1), "stove": (k(153), 1), "stove-on": (k(154), 1), "prep-board": (board, 2), "pass-counter": (passer, 2),
+             "table-wood": (k(311), 2), "table-check": (k(336), 2), "table-linen": (k(338), 2),
+             "chair-oak-r": (k(283), 1), "chair-oak-l": (k(287), 1), "chair-dark-r": (k(281), 1), "chair-dark-l": (k(285), 1),
+             "palm": (single("living", 14), 1), "ivy": (single("living", 18), 1), "flowers": (single("grocery", 484), 2),
+             "lamp": (single("living", 87), 1), "hearth": (single("living", 107), 2), "bottle-shelf": (obj("bottles_a"), 2)}
+    wall = {"painting": (obj("painting_d"), 1), "botanical": (k(271), 1), "wall-lights": (single("living", 12), 2)}
+    rugs = {"rug-red": (obj("rug_red"), 4, 3), "rug-gold": (obj("rug_bluegold"), 4, 3), "rug-green": (obj("rug_greenborder"), 3, 2)}
+    plates = {"salad": 386, "coleslaw": 383, "stew": 398, "bread": 382, "pot_pie": 387, "meat_pie": 390, "venison_stew": 400, "fish_fry": 384, "fish_chowder": 399, "catfish_stew": 389, "empty": 381}
+    named, pieces = [], {}
+    def add(kind, spr, piece):
+        spr = spr.crop(spr.getbbox()) if spr.getbbox() else spr
+        named.append((kind, spr.resize((spr.width * 2, spr.height * 2), Image.NEAREST)))
+        pieces[kind] = [{"frame": kind, "w": spr.width, "h": spr.height, "scale": 0.5, **piece(spr)}]
+    for kind, (spr, w) in stand.items(): add(kind, spr, lambda s: {"x": w * T // 2, "y": T - 1, "ax": s.width // 2, "ay": s.height})
+    for kind, (spr, w) in wall.items(): add(kind, spr, lambda s: {"x": w * T // 2, "y": T - 1, "ax": s.width // 2, "ay": s.height + 4})
+    for kind, (spr, w, h) in rugs.items(): add(kind, spr, lambda s: {"x": (w * T - s.width) // 2, "y": (h * T - s.height) // 2, "ax": 0, "ay": 0, "flat": True})
+    for dish, n in plates.items(): add(f"plate-{dish}", topped(k(381), (obj("bread_b"), 0, 7)) if dish == "bread" else k(n), lambda s: {"x": T // 2, "y": T - 1, "ax": s.width // 2, "ay": s.height})
+    WIDE, x, y, row, spots = 512, 0, 0, 0, {}
+    for kind, im in sorted(named, key=lambda n: -n[1].height):
+        if x + im.width + 2 > WIDE: x, y, row = 0, y + row + 2, 0
+        spots[kind] = (x, y); x += im.width + 2; row = max(row, im.height)
+    sheet = Image.new("RGBA", (WIDE, y + row)); frames = {}
+    for kind, im in named:
+        x, y = spots[kind]; sheet.alpha_composite(im, (x, y))
+        frames[kind] = {"frame": {"x": x, "y": y, "w": im.width, "h": im.height}, "rotated": False, "trimmed": False,
+                        "spriteSourceSize": {"x": 0, "y": 0, "w": im.width, "h": im.height}, "sourceSize": {"w": im.width, "h": im.height}}
+    sheet.save(os.path.join(out, "pieces.png"), optimize=True)
+    json.dump({"frames": frames, "meta": {"image": "pieces.png", "size": {"w": sheet.width, "h": sheet.height}}}, open(os.path.join(out, "pieces.json"), "w"), separators=(",", ":"))
+    json.dump(pieces, open(os.path.join(out, "piece-plans.json"), "w"), separators=(",", ":"), sort_keys=True)
+
+
 # The Gym's hanging punching bags: which of the pack's swinging sheets, and where its 32x32 frame sits on the floor plan.
 # Same list as anims.py's gym().
 GYM_BAGS = [("left", (208, 16)), ("left_2", (240, 16)), ("left_3", (272, 16)), ("right_3", (16, 144))]
@@ -922,9 +986,10 @@ def salebarn():
               {"kind": "lantern", "x": 6 * T, "y": T}, {"kind": "lantern", "x": 20 * T, "y": T}]
     return b, exits, spawn, lights, (), ()
 
-ROOMS = {"farmhouse": farmhouse, "barn": barn, "workshop": workshop, "lounge": lounge, "grocery": grocery, "gym": gym, "postoffice": postoffice, "elevator": elevator, "generalstore": generalstore, "salebarn": salebarn}
+ROOMS = {"farmhouse": farmhouse, "barn": barn, "workshop": workshop, "lounge": lounge, "grocery": grocery, "gym": gym, "postoffice": postoffice, "elevator": elevator, "generalstore": generalstore, "salebarn": salebarn, "restaurant": restaurant}
 for name, make in ROOMS.items():
     if ONLY and name not in ONLY: continue
     made = make()
     export(*made)
     if name == "grocery": grocery_decor(os.path.join(OUTROOT, "grocery"))
+    if name == "restaurant": restaurant_pieces(os.path.join(OUTROOT, "restaurant"))

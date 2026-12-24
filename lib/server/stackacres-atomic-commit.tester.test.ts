@@ -13,6 +13,8 @@ import { readFarmerWardrobe, writeFarmerWardrobe } from "./wardrobe-store";
 const TREE = WOOD_NODE_IDS[0] as WoodNodeId;
 const look = (body: string) => ({ look: { body, picks: {} } }) as unknown as FarmerWardrobeState;
 
+const NO_XP = { swing: 0, finishing: 0 };
+
 beforeEach(() => {
   __resetStackAcresForTest();
   __resetStackAcresRevisionsForTest();
@@ -46,17 +48,17 @@ describe("tester: memory mode", () => {
   it("stone: broken node does not land before 18 minutes, lands again at 18", async () => {
     const t0 = new Date("2030-01-01T00:00:00Z");
     let landed = 0;
-    for (let i = 0; i < 8; i++) if ((await mineStoneNodeForProfile("p1", "stone:mine-1", t0)).landed) landed++;
+    for (let i = 0; i < 8; i++) if ((await mineStoneNodeForProfile("p1", "stone:mine-1", t0, NO_XP)).landed) landed++;
     expect(landed).toBeGreaterThan(0);
     const before = await readStackAcresRevision("p1");
-    expect((await mineStoneNodeForProfile("p1", "stone:mine-1", new Date("2030-01-01T00:17:59Z"))).landed).toBe(false);
+    expect((await mineStoneNodeForProfile("p1", "stone:mine-1", new Date("2030-01-01T00:17:59Z"), NO_XP)).landed).toBe(false);
     expect(await readStackAcresRevision("p1")).toBe(before);
-    expect((await mineStoneNodeForProfile("p1", "stone:mine-1", new Date("2030-01-01T00:18:00Z"))).landed).toBe(true);
+    expect((await mineStoneNodeForProfile("p1", "stone:mine-1", new Date("2030-01-01T00:18:00Z"), NO_XP)).landed).toBe(true);
     expect(await readStackAcresRevision("p1")).toBe(before + 1);
   });
 
   it("20 concurrent stone swings give unique gapless revisions", async () => {
-    const outs = await Promise.all(Array.from({ length: 20 }, () => mineStoneNodeForProfile("p1", "stone:mine-2", new Date("2030-01-01T00:00:00Z"))));
+    const outs = await Promise.all(Array.from({ length: 20 }, () => mineStoneNodeForProfile("p1", "stone:mine-2", new Date("2030-01-01T00:00:00Z"), NO_XP)));
     const revs = outs.filter((o) => o.landed).map((o) => o.revision!).sort((a, b) => a - b);
     expect(revs).toEqual(revs.map((_, i) => i + 1));
   });

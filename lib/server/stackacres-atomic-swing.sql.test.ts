@@ -69,7 +69,7 @@ describe.skipIf(!CONTAINER)("swing transactions with energy and XP, real Postgre
       "20261212142455_stackacres_skills.sql",
       "20261220222939_stackacres_save_slots.sql",
       "20261221024222_stackacres_atomic_commits.sql",
-      "20261221150000_stackacres_atomic_swing_energy_xp.sql",
+      "20261224022229_stackacres_atomic_swing_energy_xp.sql",
     ]) {
       await psql(migration(file));
     }

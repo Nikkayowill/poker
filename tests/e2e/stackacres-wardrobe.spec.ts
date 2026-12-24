@@ -42,6 +42,9 @@ async function tapMap(page: Page, x: number, y: number) {
   await page.mouse.click(at.x, at.y);
 }
 
+/** The looking-glass prop in the farmhouse: its middle, from area.json (foot y 48, 32 tall). */
+const MIRROR = { x: 296, y: 32 };
+
 const wearingBaked = (page: Page) =>
   page.evaluate(() => (window as unknown as Handle).__stackacres.scene.textures.exists("farmer-look-1"));
 
@@ -52,12 +55,12 @@ test("the looking-glass changes his look, and it is still his look after a reloa
 
   await page.evaluate(() => (window as unknown as Handle).__stackacres.scene.placeFarmer("farmhouse", { x: 284, y: 150 }));
   await page.waitForTimeout(400);
-  await tapMap(page, 303, 120);
+  await tapMap(page, MIRROR.x, MIRROR.y);
   const sheet = page.getByRole("dialog", { name: "Wardrobe" });
   await expect(sheet).toBeVisible({ timeout: 10_000 });
 
   await sheet.getByRole("tab", { name: "Hair" }).click();
-  await sheet.getByRole("radio", { name: "Afro" }).click();
+  await sheet.getByRole("radio", { name: "Tuft" }).click();
   await sheet.getByRole("button", { name: "Wear this" }).click();
   await expect(sheet).toBeHidden({ timeout: 10_000 });
   await expect.poll(() => wearingBaked(page), { timeout: 15_000 }).toBe(true);
@@ -66,7 +69,7 @@ test("the looking-glass changes his look, and it is still his look after a reloa
   expect(saved.ok()).toBe(true);
   const { wardrobe, chosen } = (await saved.json()) as { wardrobe: { look: { picks: { hair: { item: string } } } }; chosen: boolean };
   expect(chosen).toBe(true);
-  expect(wardrobe.look.picks.hair.item).toBe("hair_afro");
+  expect(wardrobe.look.picks.hair.item).toBe("hair-tuft");
 
   await page.reload();
   await page.getByRole("button", { name: "Play", exact: true }).click();
@@ -75,29 +78,29 @@ test("the looking-glass changes his look, and it is still his look after a reloa
   await expect.poll(() => wearingBaked(page), { timeout: 20_000 }).toBe(true);
 });
 
-test("a colour picked on the sliders is saved and drawn", async ({ context, page }) => {
+test("a colour picked from the swatches is saved and drawn", async ({ context, page }) => {
   test.setTimeout(150_000);
   await openFarm(context, page);
   await page.evaluate(() => (window as unknown as Handle).__stackacres.scene.placeFarmer("farmhouse", { x: 284, y: 150 }));
   await page.waitForTimeout(400);
-  await tapMap(page, 303, 120);
+  await tapMap(page, MIRROR.x, MIRROR.y);
   const sheet = page.getByRole("dialog", { name: "Wardrobe" });
   await expect(sheet).toBeVisible({ timeout: 10_000 });
 
-  await sheet.getByRole("tab", { name: "Top" }).click();
-  await sheet.getByRole("slider", { name: "Hue" }).fill("300");
-  await sheet.getByRole("slider", { name: "Richness" }).fill("80");
-  await sheet.getByRole("slider", { name: "Lightness" }).fill("45");
-  await sheet.getByRole("tab", { name: "Beard" }).click();
-  await sheet.getByRole("radio", { name: "Beard", exact: true }).click();
+  await sheet.getByRole("tab", { name: "Clothes" }).click();
+  await sheet.getByRole("radio", { name: "Red", exact: true }).click();
+  await sheet.getByRole("tab", { name: "Hair" }).click();
+  await sheet.getByRole("radio", { name: "Blue-black", exact: true }).click();
   await sheet.getByRole("button", { name: "Wear this" }).click();
   await expect(sheet).toBeHidden({ timeout: 10_000 });
   await expect.poll(() => wearingBaked(page), { timeout: 15_000 }).toBe(true);
 
   const saved = await context.request.get("/api/stackacres/wardrobe");
-  const { wardrobe } = (await saved.json()) as { wardrobe: { look: { picks: { top: { colour: string }; beard: { item: string } } } } };
-  expect(wardrobe.look.picks.top.colour).toMatch(/^#[0-9a-f]{6}$/);
-  expect(wardrobe.look.picks.beard.item).toBe("beards_medium");
+  const { wardrobe } = (await saved.json()) as {
+    wardrobe: { look: { picks: { outfit: { item: string; colour: string }; hair: { colour: string } } } };
+  };
+  expect(wardrobe.look.picks.outfit).toEqual({ item: "outfit-dungarees", colour: "cloth-red" });
+  expect(wardrobe.look.picks.hair.colour).toBe("hair-blue");
 });
 
 test("a paid hat can be tried on free but not worn without buying it", async ({ context, page }) => {
@@ -105,60 +108,37 @@ test("a paid hat can be tried on free but not worn without buying it", async ({ 
   await openFarm(context, page);
   await page.evaluate(() => (window as unknown as Handle).__stackacres.scene.placeFarmer("farmhouse", { x: 284, y: 150 }));
   await page.waitForTimeout(400);
-  await tapMap(page, 303, 120);
+  await tapMap(page, MIRROR.x, MIRROR.y);
   const sheet = page.getByRole("dialog", { name: "Wardrobe" });
   await expect(sheet).toBeVisible({ timeout: 10_000 });
   await sheet.getByRole("tab", { name: "Hat" }).click();
-  await sheet.getByRole("radio", { name: /Cavalier hat/ }).click();
+  await sheet.getByRole("radio", { name: /Wide hat/ }).click();
   await expect(sheet.getByText(/Trying it on is free/)).toBeVisible();
   await expect(sheet.getByRole("button", { name: "Wear this" })).toBeDisabled();
 
   // The server refuses it too, whatever the sheet says. Everything else in this look is the free starter set,
   // so the only thing it can be turned down for is the hat not being owned.
-  const refused = await context.request.post("/api/stackacres/wardrobe", {
-    data: {
-      action: "save-look",
-      look: {
-        body: "male",
-        picks: {
-          skin: { item: "skin", colour: "skin:light" },
-          eyes: { item: "eyes", colour: "eye:blue" },
-          hair: { item: "hair_plain", colour: "hair:light_brown" },
-          hat: { item: "hat_cap_cavalier", colour: "cloth:red" },
-          top: { item: "torso_clothes_longsleeve", colour: "cloth:forest" },
-          over: { item: "torso_aprons_overalls", colour: "cloth:blue" },
-          bottom: { item: "legs_pants2", colour: "cloth:navy" },
-          shoes: { item: "feet_boots_revised", colour: "cloth:brown" },
-          beard: { item: null, colour: null },
-          glasses: { item: null, colour: null },
-          neck: { item: null, colour: null },
-        },
-      },
+  const lookWith = (hat: { item: string; colour: string }) => ({
+    body: "male",
+    picks: {
+      skin: { item: "skin", colour: "skin-light" },
+      eyes: { item: "eyes", colour: "eye-blue" },
+      hair: { item: "hair-short", colour: "hair-brown-light" },
+      outfit: { item: "outfit-dungarees", colour: "cloth-black" },
+      hat,
     },
   });
+  // A save quotes the revision it was made from. Without it the server refuses any look, owned or not.
+  const { revision: expectedRevision } = await (await context.request.get("/api/stackacres/wardrobe")).json();
+  const refused = await context.request.post("/api/stackacres/wardrobe", {
+    data: { action: "save-look", expectedRevision, look: lookWith({ item: "hat-bamboo-hat", colour: "cloth-brown" }) },
+  });
+  expect(refused.status()).toBe(400);
+  expect((await refused.json()).error).toBe("That look isn't available.");
   const same = await context.request.post("/api/stackacres/wardrobe", {
-    data: {
-      action: "save-look",
-      look: {
-        body: "male",
-        picks: {
-          skin: { item: "skin", colour: "skin:light" },
-          eyes: { item: "eyes", colour: "eye:blue" },
-          hair: { item: "hair_plain", colour: "hair:light_brown" },
-          hat: { item: "hat_cap_bonnie", colour: "cloth:tan" },
-          top: { item: "torso_clothes_longsleeve", colour: "cloth:forest" },
-          over: { item: "torso_aprons_overalls", colour: "cloth:blue" },
-          bottom: { item: "legs_pants2", colour: "cloth:navy" },
-          shoes: { item: "feet_boots_revised", colour: "cloth:brown" },
-          beard: { item: null, colour: null },
-          glasses: { item: null, colour: null },
-          neck: { item: null, colour: null },
-        },
-      },
-    },
+    data: { action: "save-look", expectedRevision, look: lookWith({ item: "hat-straw-hat", colour: "cloth-green" }) },
   });
   expect(same.ok()).toBe(true);
-  expect(refused.status()).toBe(400);
 });
 
 test("a first visit offers make your farmer once", async ({ context, page }) => {
@@ -192,15 +172,15 @@ test("saving an outfit leaves his sprite alone", async ({ context, page }) => {
   await openFarm(context, page);
   await page.evaluate(() => (window as unknown as Handle).__stackacres.scene.placeFarmer("farmhouse", { x: 284, y: 150 }));
   await page.waitForTimeout(400);
-  await tapMap(page, 303, 120);
+  await tapMap(page, MIRROR.x, MIRROR.y);
   const sheet = page.getByRole("dialog", { name: "Wardrobe" });
   await expect(sheet).toBeVisible({ timeout: 10_000 });
   await sheet.getByRole("tab", { name: "Hair" }).click();
-  await sheet.getByRole("radio", { name: "Afro" }).click();
+  await sheet.getByRole("radio", { name: "Tuft" }).click();
   await sheet.getByRole("button", { name: "Wear this" }).click();
   await expect.poll(() => wearingBaked(page), { timeout: 15_000 }).toBe(true);
 
-  await tapMap(page, 303, 120);
+  await tapMap(page, MIRROR.x, MIRROR.y);
   await expect(sheet).toBeVisible({ timeout: 10_000 });
   await sheet.getByRole("tab", { name: "Outfits" }).click();
   await sheet.getByRole("button", { name: "Save this look here" }).first().click();

@@ -87,11 +87,12 @@ describe("sleeping in the farmhouse bed", () => {
 
   it("grows a crop watered that day by exactly one day overnight, and leaves an unwatered one", async () => {
     const evening = at(19);
-    // Weather rolls per farm, and a rainy morning would water the dry radish too, so pick a farm with a dry one.
+    // Weather rolls per farm, and rain on either day would water the dry radish too, so pick a farm with two dry days.
+    const eveningDay = growDayAt(evening.getTime(), 0);
     const morningDay = growDayAt(evening.getTime(), 11 * STACKACRES_HOUR_MS);
     let token = await newFarm();
     let profile = await ensureProfile(token);
-    while (isRainyDay(profile.id, morningDay)) {
+    while (isRainyDay(profile.id, eveningDay) || isRainyDay(profile.id, morningDay)) {
       token = await newFarm();
       profile = await ensureProfile(token);
     }

@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { RENT_HOUR_MS, HOURLY_RENT, CITY_HOMES, HOME_PRICE } from "@/lib/stackacres/housing";
 import city from "@/public/stackacres-td/areas/city/area.json";
+import * as wallet from "./profile-store";
 import { adjustGold, ensureProfile } from "./profile-store";
 import { readCityHomes } from "./stackacres-housing-store";
 import { advanceStackAcresRevival } from "./stackacres-revival-store";
@@ -44,6 +45,37 @@ describe("affordable housing", () => {
     expect(next.profile.goldBalance).toBe(96 * HOURLY_RENT);
     expect(next.rentDueMs).toBe(at(49).getTime());
     expect((await collect(1)).rentPaid).toBe(0);
+  });
+
+  it("resumes a paid purchase or rent credit after the wallet response is lost", async () => {
+    const token = randomUUID();
+    const profile = await ensureProfile(token);
+    await adjustGold(profile.id, 2 * HOME_PRICE - profile.goldBalance);
+    await advanceStackAcresRevival(profile.id, "shelter", 0);
+    const start = Date.UTC(2026, 11, 23);
+    const buy = () => buyStackAcresHome(token, "gus", new Date(start));
+    const collect = (hours: number) => settleStackAcresRent(token, new Date(start + hours * RENT_HOUR_MS));
+    const { spendConfirmedGoldByProfile, creditGoldByProfileLedgered } = wallet;
+    try {
+      vi.spyOn(wallet, "spendConfirmedGoldByProfile").mockImplementationOnce(async (...args) => {
+        await spendConfirmedGoldByProfile(...args);
+        throw new Error("Lost response");
+      });
+      await expect(buy()).rejects.toThrow("Lost response");
+      expect((await readCityHomes(profile.id)).cityHomes).toEqual([]);
+      expect((await buy()).profile.goldBalance).toBe(HOME_PRICE);
+
+      vi.spyOn(wallet, "creditGoldByProfileLedgered").mockImplementationOnce(async (...args) => {
+        await creditGoldByProfileLedgered(...args);
+        throw new Error("Lost response");
+      });
+      await expect(collect(2)).rejects.toThrow("Lost response");
+      expect((await collect(5)).rentPaid).toBe(0);
+      expect((await collect(5)).rentPaid).toBe(3 * HOURLY_RENT);
+      expect((await ensureProfile(token)).goldBalance).toBe(HOME_PRICE + 5 * HOURLY_RENT);
+    } finally {
+      vi.restoreAllMocks();
+    }
   });
 
   it("charges once across competing purchases and keeps multiple homes per farmer", async () => {

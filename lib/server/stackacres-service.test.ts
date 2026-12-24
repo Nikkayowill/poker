@@ -2537,6 +2537,8 @@ describe("the currency wall", () => {
       "sell",
       // Moves no Gold either way: today's rain on the crops outdoors.
       "settle-rain",
+      // Pays each full hour of rent once per owned home.
+      "settle-rent",
       // PAYS Gold: what a bus that has left carried, once, keyed by the bus (lib/server/stackacres-supply-bus-store.ts).
       "settle-supply-bus",
       // PAYS Gold: every ready hog and steer at the sale barn, by weight, one

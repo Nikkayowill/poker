@@ -12,3 +12,7 @@ export const HOME_BLOCKS = {
   owned: "You already own this home.",
   funds: "You need more Gold to buy this home.",
 };
+
+/** Real elapsed hours only. Sleeping on the farm cannot accelerate rent. */
+export const RENT_HOUR_MS = 3_600_000;
+export const HOURLY_RENT = 25;

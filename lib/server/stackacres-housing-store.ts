@@ -1,24 +1,61 @@
 import "server-only";
-import { HOME_PRICE, isCityHome, type CityHome, type HOME_BLOCKS } from "@/lib/stackacres/housing";
-import { debitGoldByProfile } from "./profile-store";
+import { HOME_PRICE, HOURLY_RENT, RENT_HOUR_MS, isCityHome, type CityHome, type HOME_BLOCKS } from "@/lib/stackacres/housing";
+import { creditGoldByProfile, debitGoldByProfile } from "./profile-store";
 import { readStackAcresRevival } from "./stackacres-revival-store";
 import { adminClient } from "./supabase-admin";
 
 declare global {
-  var __stackAcresHomes: Map<string, Set<CityHome>> | undefined;
+  var __stackAcresRentalSchedule: Map<string, Map<CityHome, number>> | undefined;
 }
-const homes = globalThis.__stackAcresHomes ??= new Map<string, Set<CityHome>>();
+const homes = globalThis.__stackAcresRentalSchedule ??= new Map<string, Map<CityHome, number>>();
 const pending = new Set<string>();
 
-export async function readCityHomes(profileId: string): Promise<CityHome[]> {
+/** Next payment time per home, expressed in real time on the server clock. */
+export async function readCityHomes(profileId: string) {
   const db = adminClient();
-  if (!db) return [...(homes.get(profileId) ?? [])];
-  const { data, error } = await db.from("homestead_city_homes").select("home").eq("profile_id", profileId);
-  if (error) throw new Error(error.message);
-  return data.map(row => row.home).filter(isCityHome);
+  const schedule = new Map<CityHome, number>();
+  if (db) {
+    const { data, error } = await db.from("homestead_city_homes").select("home,purchased_at,paid_hours").eq("profile_id", profileId);
+    if (error) throw new Error(error.message);
+    for (const row of data) {
+      if (isCityHome(row.home)) schedule.set(row.home, Date.parse(row.purchased_at) + (row.paid_hours + 1) * RENT_HOUR_MS);
+    }
+  } else {
+    for (const [home, due] of homes.get(profileId) ?? []) schedule.set(home, due);
+  }
+  return { cityHomes: [...schedule.keys()], rentDueMs: schedule.size ? Math.min(...schedule.values()) : null };
 }
 
-export async function purchaseCityHome(profileId: string, home: CityHome): Promise<"bought" | keyof typeof HOME_BLOCKS> {
+export async function settleCityRent(profileId: string, now: Date): Promise<number> {
+  const db = adminClient();
+  if (db) {
+    const { data, error } = await db.rpc("settle_homestead_rent", { p_profile_id: profileId, p_hourly: HOURLY_RENT });
+    if (error) throw new Error(error.message);
+    return data;
+  }
+  const schedule = homes.get(profileId);
+  if (!schedule) return 0;
+  // Reserve full hours synchronously so two tabs cannot both collect them.
+  const prior = new Map<CityHome, number>();
+  let total = 0;
+  for (const [home, due] of schedule) {
+    if (now.getTime() < due) continue;
+    const hours = 1 + Math.floor((now.getTime() - due) / RENT_HOUR_MS);
+    prior.set(home, due);
+    schedule.set(home, due + hours * RENT_HOUR_MS);
+    total += hours * HOURLY_RENT;
+  }
+  if (!total) return 0;
+  try {
+    if (!await creditGoldByProfile(profileId, total)) throw new Error("Could not deposit rent");
+    return total;
+  } catch (error) {
+    for (const [home, due] of prior) schedule.set(home, due);
+    throw error;
+  }
+}
+
+export async function purchaseCityHome(profileId: string, home: CityHome, now: Date): Promise<"bought" | keyof typeof HOME_BLOCKS> {
   const db = adminClient();
   if (db) {
     const { data, error } = await db.rpc("buy_homestead_city_home", {
@@ -34,8 +71,8 @@ export async function purchaseCityHome(profileId: string, home: CityHome): Promi
   pending.add(key);
   try {
     if (!(await debitGoldByProfile(profileId, HOME_PRICE))) return "funds";
-    const owned = homes.get(profileId) ?? new Set<CityHome>();
-    homes.set(profileId, owned.add(home));
+    const owned = homes.get(profileId) ?? new Map<CityHome, number>();
+    homes.set(profileId, owned.set(home, now.getTime() + RENT_HOUR_MS));
     return "bought";
   } finally {
     pending.delete(key);

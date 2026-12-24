@@ -523,7 +523,7 @@ import { NOT_SLEEPY, STACKACRES_DAY_MS, canSleepAt, gameDayAt, gameHourAt, growD
 import { communitySupplyFrom, INSTITUTION_LABELS, isInstitutionId, type CommunitySupply, type InstitutionId } from "@/lib/stackacres/institutions";
 import { GYM_STATIONS, TOO_TIRED_TO_WORK_OUT, drainedEnergy, isGymStationId, workOutBlock, workOutBlockMessage, type GymStationId } from "@/lib/stackacres/fitness";
 import { HOME_BLOCKS, isCityHome, type CityHome } from "@/lib/stackacres/housing";
-import { purchaseCityHome, readCityHomes } from "./stackacres-housing-store";
+import { purchaseCityHome, readCityHomes, settleCityRent } from "./stackacres-housing-store";
 import { nextStage, repairBlock, repairBlockMessage, type RevivalStages } from "@/lib/stackacres/revival";
 import { advanceStackAcresRevival, readStackAcresRevival } from "./stackacres-revival-store";
 import { isRainyDay, rainyDaysAround } from "@/lib/stackacres/weather";
@@ -859,6 +859,7 @@ export interface StackAcresView {
   /** How far each institution has been repaired (lib/stackacres/revival.ts). */
   revival: RevivalStages;
   cityHomes: CityHome[];
+  rentDueMs: number | null;
   /** Town Influence earned to date, total. */
   influence: number;
   /** Hidden secrets: how many of each secret item this player currently
@@ -1273,7 +1274,7 @@ async function view(profile: PlayerProfile, now: Date, placeholderRevision = 0):
   // called a second time here, or every live-Supabase view() pays for a
   // real, wasted extra round trip whose result nothing reads.
   // Equipment, sprinklers and skills are read on their own too: their tables are newer than the batch RPC.
-  const [batch, stoneNodeRows, fallback, equipment, storedHand, sprinklers, skills, paths, storedHunt, storedLounge, filledSupply, revival, cityHomes] = await Promise.all([
+  const [batch, stoneNodeRows, fallback, equipment, storedHand, sprinklers, skills, paths, storedHunt, storedLounge, filledSupply, revival, housing] = await Promise.all([
     supabase ? readStackAcresBatch(profile.id, day) : Promise.resolve(null),
     readAllStoneNodes(now),
     supabase
@@ -1544,7 +1545,7 @@ async function view(profile: PlayerProfile, now: Date, placeholderRevision = 0):
     contract: contract ? toContractView(contract) : null,
     community: communitySupplyFrom(filledSupply),
     revival,
-    cityHomes,
+    ...housing,
     influence,
     secrets: { held, boostArmed: boostArmedQty >= 1 },
     secretDonations,
@@ -1891,6 +1892,7 @@ const VIEW_KEYS: ReadonlySet<string> = new Set(
     community: true,
     revival: true,
     cityHomes: true,
+    rentDueMs: true,
     influence: true,
     secrets: true,
     secretDonations: true,
@@ -8652,10 +8654,16 @@ export function toStackAcresErrorResponse(error: unknown): NextResponse {
   return toArcadeErrorResponse(error, "That could not be worked.");
 }
 
+export async function settleStackAcresRent(token: string, now = new Date()): Promise<StackAcresView & { rentPaid: number }> {
+  const profile = await ensureProfile(token);
+  const rentPaid = await settleCityRent(profile.id, now);
+  return { ...(await view(await ensureProfile(token), now)), rentPaid };
+}
+
 export async function buyStackAcresHome(token: string, home: string, now = new Date()): Promise<StackAcresView> {
   if (!isCityHome(home)) throw new StackAcresRequestError("Unknown city home.", 400);
   const profile = await ensureProfile(token);
-  const result = await purchaseCityHome(profile.id, home);
+  const result = await purchaseCityHome(profile.id, home, now);
   if (result !== "bought") throw new StackAcresRequestError(HOME_BLOCKS[result], 409);
   return view(await ensureProfile(token), now);
 }

@@ -195,6 +195,7 @@ export type Action =
   | { action: "pick-up-building"; id: string }
   // One acre of the wild land (./acres.ts): Gold, Wood and Stone, priced by the server.
   | { action: "buy-acre"; acreId: string }
+  | { action: "settle-rent" }
   | { action: "buy-home"; home: import("./housing").CityHome }
   // The next Town Revival stage of one institution (./revival.ts): Gold and materials, priced by the server.
   | { action: "repair-institution"; institution: InstitutionId }

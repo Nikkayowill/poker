@@ -542,6 +542,8 @@ interface StackAcresResponse {
   /** How far each Town Revival institution has been repaired (lib/stackacres/revival.ts). */
   revival?: RevivalStages;
   cityHomes?: CityHome[];
+  rentDueMs?: number | null;
+  rentPaid?: number;
   /** Standing earned to date, for the town board's own header. Optional on the
    *  same terms as the four above. */
   influence?: number;
@@ -948,6 +950,7 @@ function StackAcresFarmScreen({ onBackToTitle }: { onBackToTitle: () => void }) 
   }));
   const [community, setCommunity] = useState<CommunitySupply>({ shelter: 0, grocery: 0 });
   const [revival, setRevival] = useState<RevivalStages>(FRESH_REVIVAL);
+  const [rentDueMs, setRentDueMs] = useState<number | null>(null);
   const [cityHomes, setCityHomes] = useState<CityHome[]>([]);
   const [homeOpen, setHomeOpen] = useState<CityHome | null>(null);
   const [revivalOpen, setRevivalOpen] = useState<InstitutionId | null>(null);
@@ -1931,6 +1934,7 @@ function StackAcresFarmScreen({ onBackToTitle }: { onBackToTitle: () => void }) 
     }
     if (data.grocery !== undefined) setGrocery(data.grocery);
     if (data.lounge) setLounge(data.lounge);
+    if (data.rentDueMs !== undefined) setRentDueMs(data.rentDueMs);
     if (data.cityHomes) setCityHomes(data.cityHomes);
     const nextRevival = data.revival;
     if (nextRevival) {
@@ -2523,6 +2527,9 @@ function StackAcresFarmScreen({ onBackToTitle }: { onBackToTitle: () => void }) 
         }
         if (body.action === "grocery-collect" && data.groceryPaid) {
           daySummaryRef.current.groceryGold += data.groceryPaid;
+        }
+        if (body.action === "settle-rent" && data.rentPaid) {
+          setLastCollect({ text: `Rent deposited · +${data.rentPaid.toLocaleString()} Gold`, nonce: Date.now() });
         }
         if (body.action === "settle-supply-bus" && data.busSettled) {
           daySummaryRef.current.truckGold += data.busSettled.gold;
@@ -4489,6 +4496,14 @@ function StackAcresFarmScreen({ onBackToTitle }: { onBackToTitle: () => void }) 
    * has already moved off dry is off the "gone dry" line at the same instant
    * the bed on screen darkens. Nothing here is fetched and nothing is stored.
    */
+  // The clock only prompts a request. The server computes and credits all full unpaid hours.
+  const retryRentAfter = useRef(0);
+  useEffect(() => {
+    if (!hasStarted || rentDueMs === null || nowMs < retryRentAfter.current || serverNowMs() < rentDueMs) return;
+    retryRentAfter.current = nowMs + 30_000;
+    void act({ action: "settle-rent" });
+  }, [act, hasStarted, nowMs, rentDueMs, serverNowMs]);
+
   /**
    * A bus that has left is sent off by asking the server once. The server pays what was loaded (and the bonus on
    * a full one) the one time; the guard here only stops this browser asking again for the same bus.

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useModalDismiss } from "@/components/use-modal-dismiss";
-import { CITY_HOMES, HOME_BLOCKS, HOME_PRICE, type CityHome } from "@/lib/stackacres/housing";
+import { CITY_HOMES, HOURLY_RENT, HOME_BLOCKS, HOME_PRICE, type CityHome } from "@/lib/stackacres/housing";
 import { nameOfTag } from "@/lib/stackacres-td/landmark-names";
 import type { ContractActionResult } from "./TownContractsModal";
 
@@ -36,7 +36,8 @@ export function HousingSheet({ home, owned, unlocked, gold, busy, onBuy, onClose
           </div>
           <button type="button" ref={closeButtonRef} className="sa-sheet-close" onClick={onClose}>Done</button>
         </header>
-        <p className="sa-sheet-note">The current residents stay in their home. You collect no rent.</p>
+        <p className="sa-sheet-note">The residents stay. Rent of {HOURLY_RENT} Gold per full hour goes straight to your wallet, including time away.</p>
+        <p className="sa-sheet-note">Your rental income is {owned.length * HOURLY_RENT} Gold per hour.</p>
         {owned.includes(home) ? (
           <p className="sa-contracts-note is-paid" role="status">You own this home.</p>
         ) : (

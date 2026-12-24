@@ -84,6 +84,7 @@ import {
   fulfillStackAcresTownContract,
   claimStackAcresFarmBoard,
   loadStackAcresSupplyBus,
+  settleStackAcresRent,
   settleStackAcresSupplyBuses,
   storeStackAcresFarmBoardBeforeAction,
   storeStackAcresSupplyBusBeforeAction,
@@ -398,6 +399,7 @@ const bodySchema = z.discriminatedUnion("action", [
   // a code this deploy's pool does not hold is refused, not guessed at.
   z.object({ action: z.literal("claim-farm-board"), code: z.string().min(1).max(64) }),
   z.object({ action: z.literal("load-supply-bus"), item: z.string().min(1).max(40), quantity: z.number().int().min(1).max(100_000) }),
+  z.object({ action: z.literal("settle-rent") }),
   z.object({ action: z.literal("settle-supply-bus") }),
   // One a UTC day, and it moves nothing. See passStackAcresContract.
   z.object({ action: z.literal("pass-contract") }),
@@ -714,6 +716,8 @@ function run(token: string, action: StackAcresAction, now: Date) {
       return claimStackAcresFarmBoard(token, action.code, now);
     case "load-supply-bus":
       return loadStackAcresSupplyBus(token, { item: action.item, quantity: action.quantity }, now);
+    case "settle-rent":
+      return settleStackAcresRent(token, now);
     case "settle-supply-bus":
       return settleStackAcresSupplyBuses(token, now);
     case "pass-contract":

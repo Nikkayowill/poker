@@ -19,6 +19,7 @@ interface Handle {
     scene: {
       clientPointFor: (x: number, y: number) => { x: number; y: number };
       placeFarmer: (area: string, at: { x: number; y: number }) => Promise<void>;
+      takeExit: (at: { x: number; y: number }) => boolean;
       setRevival: (stages: { gym: number; shelter: number; grocery: number; safety: number }) => void;
       currentPlace: () => string;
       areaName: string;
@@ -168,6 +169,9 @@ test("the civic block: the Gym and the Post Office are walked into and out of", 
     await place("city", 1300, 392);
     await page.waitForTimeout(1_500);
     await shot(page, "06-civic-row");
+    // Both joystick and path walking call takeExit with the player's next position.
+    const crossed = await page.evaluate(() => (window as unknown as Handle).__stackacres.scene.takeExit({ x: 1192, y: 356 }));
+    expect(crossed).toBe(false);
     await tapMap(page, 1190, 336);                       // the Gym's door
     const repairs = page.getByRole("dialog", { name: "Community Gym" });
     await expect(repairs.getByText(/Closed until/)).toBeVisible();

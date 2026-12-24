@@ -6,7 +6,7 @@ import { adminClient } from "./supabase-admin";
 
 /**
  * Persistence for the restaurant a player owns (lib/stackacres/restaurant.ts), in `homestead_restaurant`
- * (20261224050000_stackacres_restaurant.sql).
+ * (20261224224744_stackacres_restaurant.sql).
  *
  * Every write names the version it read and lands only if the row is still at it, bumping it by one. A write
  * that finds the row moved on changes nothing and the service reads again. Paying for anything is the

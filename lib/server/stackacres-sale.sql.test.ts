@@ -44,7 +44,7 @@ describe.skipIf(!CONTAINER)("record_stackacres_sale on real Postgres", () => {
       insert into public.homestead_processing_inventory (profile_id, item, quantity) values ('${FARM}', 'eggs', 4);
     `);
     await psql(migration("20261005232340_stackacres_take_upkeep.sql"));
-    await psql(migration("20261224235000_stackacres_sale_receipts.sql"));
+    await psql(migration("20261225004557_stackacres_sale_receipts.sql"));
   });
 
   const sell = (key: string, quantity: number, generation = GENERATION) =>

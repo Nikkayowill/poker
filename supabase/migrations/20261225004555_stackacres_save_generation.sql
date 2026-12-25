@@ -1,5 +1,5 @@
 -- Step 1 of 2. Only adds things, so it is safe to apply while the old code is live.
--- Apply it before deploying the code. Step 2 is 20261224230000.
+-- Apply it before deploying the code. Step 2 is 20261225010000.
 -- Each slot has its own incarnation. Slot 1 keeps the account's profile UUID
 -- even after deletion, so neither that UUID nor the revision identifies a save.
 alter table public.stackacres_save_slots

@@ -19,3 +19,8 @@ The placeable buildings atlas and the eight LimeZu crops come from `limezu/build
 character rig remains a source for `areas/rig/export.py`; it is separate from
 the current LimeZu character generator. Do not remove a loaded asset without
 tracing its Phaser preload and area JSON.
+
+Run `python3 -I art/stackacres-td/limezu/farmyard.py .` once after a fresh
+`homestead.py` export with the town atlas in place, before `overview.py`.
+It finishes the yard, repairs the pier sprite and writes matching client
+footprints and server walkability. It leaves crop and acre masks intact.

@@ -19,6 +19,7 @@ The one list of launch work. Claude and Codex both read it before starting and u
 | Direct sales are recorded so a failed payment can be finished | PR #928 |
 | Till, upkeep and cat ledger keys after farm 1 is deleted | PR #928 |
 | Old browser tests repaired, hired hand fixes | PR #928 |
+| Homestead facelift, with tighter collisions | `feat/stackacres-homestead-facelift` |
 
 ## To do, in order
 

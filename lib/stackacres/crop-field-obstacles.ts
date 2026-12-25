@@ -25,7 +25,8 @@
 import { dealLandObstacles, type LandObstaclePlacement } from "@/lib/stackacres-td/land-obstacles";
 import { tileKey } from "@/lib/stackacres-td/movement";
 import { isHoeableMapTile, isWildMapTile, soilToMapTile } from "./hoeable";
-import { HOMESTEAD_MAP_HEIGHT, HOMESTEAD_MAP_WIDTH, HOMESTEAD_WALKABLE_ROWS } from "./homestead-ground";
+import { HOMESTEAD_MAP_HEIGHT, HOMESTEAD_MAP_WIDTH } from "./homestead-ground";
+import { CROP_FIELD_DEAL_ROWS } from "./crop-field-deal";
 import { KITCHEN_GARDEN_WEEDS, WILD_LAND_OBSTACLES } from "./land-clearing";
 import { farFieldObstacleOnMapTile } from "./far-field-obstacles";
 import { FAR_FIELD_MAP_X } from "./far-field-ground";
@@ -46,7 +47,7 @@ export function cropFieldObstaclePlacements(): readonly LandObstaclePlacement[] 
   const keepClear: { x: number; y: number; width: number; height: number }[] = [];
   for (let my = 0; my < HOMESTEAD_MAP_HEIGHT; my += 1) {
     for (let mx = 0; mx < HOMESTEAD_MAP_WIDTH; mx += 1) {
-      if (HOMESTEAD_WALKABLE_ROWS[my]?.[mx] !== "1") blocked.add(tileKey(mx, my));
+      if (CROP_FIELD_DEAL_ROWS[my]?.[mx] !== "1") blocked.add(tileKey(mx, my));
       else if (!isWildMapTile(mx, my) || !isHoeableMapTile(mx, my)) {
         keepClear.push({ x: mx * MAP_TILE, y: my * MAP_TILE, width: MAP_TILE, height: MAP_TILE });
       }

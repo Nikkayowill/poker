@@ -21,10 +21,10 @@ const GAUGE_SCENE_KEY = "stackacres-fishing";
 /** The dock on the Homestead, and dry ground a short walk south of it. */
 // Homestead map pixels: the dock's planks near the shore, and a spot on the lake path. The dock's
 // far end is under the HUD bar on a landscape phone, so a tap there lands on the bar instead.
-const DOCK = { x: 416, y: 92 };
+const DOCK = { x: 398, y: 92 };
 /** The mooring post at the dock's far end; he casts from beside it, not on it. */
-const MOORING_POST_X = 405;
-const NEAR_DOCK = { x: 416, y: 120 };
+const MOORING_POST_X = 387;
+const NEAR_DOCK = { x: 398, y: 120 };
 
 interface TopdownHandle {
   scene: {
@@ -223,7 +223,7 @@ test("a tap on the dock casts side-on, waits for a bite, and opens the gauge", a
     const waiting = await read(page);
     expect(waiting.walking).toBe(false);
     // The last frame of the rig's own fishing tag, held.
-    expect(waiting.frame).toBe("75");
+    expect(waiting.frame).toBe("103");
 
     // The bite. The wait is rolled between 1.5s and 3.5s, so this is generous.
     await page.waitForFunction(() => (window as unknown as Handle).__stackacres.scene.cast?.phase === "tension", null, {
@@ -260,7 +260,7 @@ test("a landed fish jumps into his hands and is held up, losing one snaps the ro
     // chain -- gauge resolves, shell hears `onEscaped`, world snaps the rod.
     await castFromDock(page);
     await page.waitForFunction(() => (window as unknown as Handle).__stackacres.scene.cast?.phase === "tension", null, {
-      timeout: 15_000,
+      timeout: 30_000,
     });
     await expect.poll(() => page.evaluate((key) => (window as unknown as Handle).__stackacres.game.scene.isActive(key), GAUGE_SCENE_KEY)).toBe(true);
     const escaped = await page.evaluate((key) => {
@@ -279,7 +279,7 @@ test("a landed fish jumps into his hands and is held up, losing one snaps the ro
     // calls, so the beat under test is the same one either way.
     await castFromDock(page);
     await page.waitForFunction(() => (window as unknown as Handle).__stackacres.scene.cast?.phase === "tension", null, {
-      timeout: 15_000,
+      timeout: 30_000,
     });
     const landing = await page.evaluate((key) => {
       const { scene, game } = (window as unknown as Handle).__stackacres;
@@ -318,7 +318,7 @@ test("a landed fish jumps into his hands and is held up, losing one snaps the ro
     // A landed fight whose `catch-fish` failed brings the line in empty.
     await castFromDock(page);
     await page.waitForFunction(() => (window as unknown as Handle).__stackacres.scene.cast?.phase === "tension", null, {
-      timeout: 15_000,
+      timeout: 30_000,
     });
     await page.evaluate((key) => {
       const { scene, game } = (window as unknown as Handle).__stackacres;

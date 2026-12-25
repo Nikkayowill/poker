@@ -1,4 +1,6 @@
 import { expect, test, type APIRequestContext, type BrowserContext, type Page } from "./fixtures";
+import { dismissRay, grassRun } from "./farm";
+import { mapToSoilTile } from "@/lib/stackacres/hoeable";
 
 /**
  * Harvesting and hoeing on a slow server, where the answers come back in the
@@ -29,12 +31,15 @@ interface TopdownHandle {
   };
 }
 
-// Same squares as stackacres-instant-water.spec.ts: in the yard,
-// with the farmer starting just below BARE_BED.
-const YARD_START = { x: 456, y: 504 };
-const HARVEST_WALK_START = { x: 392, y: 472 };
-const BARE_BED = { x: 456, y: 472 };
-const BED_TILE = { tx: -4, ty: 7 };
+// Four grass squares in a row by the current map: he sets off from the first and stops on the
+// second, the bed is the third and the fourth is hoed after it.
+const [FROM, STAND, BED] = grassRun(4, { tx: 40, ty: 32 }) as { tx: number; ty: number }[] as [
+  { tx: number; ty: number }, { tx: number; ty: number }, { tx: number; ty: number },
+];
+const BARE_BED = { x: BED.tx * 16 + 8, y: BED.ty * 16 + 8 };
+const HARVEST_WALK_START = { x: FROM.tx * 16 + 8, y: BARE_BED.y };
+const YARD_START = { x: BARE_BED.x, y: BARE_BED.y + 32 };
+const BED_TILE = mapToSoilTile(BED.tx, BED.ty);
 const ADMIN_SECRET = "playwright-admin-secret";
 const LANDSCAPE_PHONE = { width: 844, height: 390 };
 /** Long, because every step of this harness is slow on a busy machine and the
@@ -68,15 +73,6 @@ async function admitFarmer(context: BrowserContext, admin: APIRequestContext) {
   });
   expect(topped.ok()).toBe(true);
   return profile.id;
-}
-
-async function dismissRay(page: Page) {
-  for (let attempt = 0; attempt < 6; attempt += 1) {
-    const welcome = page.locator(".profile-overlay .sa-cta");
-    if ((await welcome.count()) === 0) return;
-    await welcome.first().click();
-    await page.waitForTimeout(300);
-  }
 }
 
 type Browser = Parameters<Parameters<typeof test>[2]>[0]["browser"];
@@ -217,7 +213,7 @@ test("a ripe crop has no global harvest button and is picked after walking up to
       .poll(async () => (await handle(page)).units.some((u) => u.id === cropId), { timeout: BEFORE_ANSWER_MS, intervals: [50] })
       .toBe(false);
     expect(await page.evaluate(() => (window as unknown as { __stackacres: TopdownHandle }).__stackacres.scene.farmerTile()))
-      .toEqual({ tx: 27, ty: 29 });
+      .toEqual(STAND);
     expect(answered).toEqual([]);
 
     await expect.poll(() => answered, { timeout: SERVER_DELAY_MS * 3 }).toEqual(["collect:200"]);

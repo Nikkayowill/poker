@@ -1,32 +1,10 @@
-import { expect, test, type BrowserContext, type Page } from "./fixtures";
-import { tapTownPerson } from "./town-people";
+import { expect, test, type BrowserContext } from "./fixtures";
+import { admitGuest, openSave, tapSeedStall } from "./farm";
 
 /**
  * The first loop is grounded in the world: a new farm gets Ray's pouch of
  * radish seed, and every other seed is Cora's at the city market.
  */
-
-interface Handle {
-  __stackacres: {
-    scene: {
-      clientPointFor: (x: number, y: number) => { x: number; y: number };
-      placeFarmer: (area: string, at: { x: number; y: number }) => Promise<void>;
-      setClock: (hour: number | null) => void;
-      areaName: string;
-      travelling: boolean;
-    };
-  };
-}
-
-async function admit(context: BrowserContext): Promise<void> {
-  const { profile } = (await (await context.request.post("/api/profile")).json()) as { profile: { id: string } };
-  expect((await context.request.post("/api/admin/session", { data: { secret: "playwright-admin-secret" } })).ok()).toBe(true);
-  expect(
-    (await context.request.post("/api/admin/stackacres-access", { data: { profileId: profile.id, allowed: true } })).ok(),
-  ).toBe(true);
-  // The first-visit tour is its own spec's business.
-  expect((await context.request.post("/api/profile/onboarding")).ok()).toBe(true);
-}
 
 const farm = async (context: BrowserContext) =>
   (await (await context.request.get("/api/stackacres")).json()) as {
@@ -34,18 +12,8 @@ const farm = async (context: BrowserContext) =>
     seedStock: Record<string, number>;
   };
 
-async function start(page: Page) {
-  await page.addInitScript(() => {
-    HTMLMediaElement.prototype.play = () => Promise.resolve();
-  });
-  await page.goto("/games/stackacres");
-  await page.getByRole("button", { name: "Play", exact: true }).click();
-  await page.getByRole("button", { name: "Open farm save 1" }).click();
-  await page.waitForFunction(() => "__stackacres" in window, null, { timeout: 60_000 });
-}
-
 test("a new farm is handed Ray's pouch on its first visit, once", async ({ context, page }) => {
-  await admit(context);
+  await admitGuest(context);
   // Every fresh farm in this suite skips the first run; ask for it.
   await page.goto("/games/stackacres?firstrun=1");
   await page.getByRole("button", { name: "Play", exact: true }).click();
@@ -60,7 +28,7 @@ test("a new farm is handed Ray's pouch on its first visit, once", async ({ conte
 });
 
 test("a delayed starter claim stays on its original farm across two tabs", async ({ context, page }) => {
-  await admit(context);
+  await admitGuest(context);
   const other = await context.newPage();
   let resume!: () => void;
   const hold = new Promise<void>((resolve) => { resume = resolve; });
@@ -94,13 +62,11 @@ test("a delayed starter claim stays on its original farm across two tabs", async
 });
 
 test("Cora sells seed at the city market", async ({ context, page }) => {
-  await admit(context);
-  await page.addInitScript(() => window.localStorage.setItem("sa-ray-welcomed", "1"));
-  await start(page);
-  await page.evaluate(() => (window as unknown as Handle).__stackacres.scene.setClock(11));
+  await admitGuest(context);
+  await openSave(page, { hour: 11 });
 
   // Over the west bridge, then to the stalls where Cora stands.
-  await tapTownPerson(page, "cora");
+  await tapSeedStall(page);
 
   const sheet = page.getByRole("dialog", { name: "Seed seller" });
   await expect(sheet).toBeVisible();
@@ -118,8 +84,8 @@ test("Cora sells seed at the city market", async ({ context, page }) => {
 });
 
 test("a tab whose farm was replaced goes back to the save list", async ({ context, page }) => {
-  await admit(context);
-  await start(page);
+  await admitGuest(context);
+  await openSave(page, { welcomed: false });
   const title = page.getByRole("dialog", { name: "Choose a farm" });
   await expect(title).toHaveCount(0);
   const cached = () => page.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith("stackacres-view:")));

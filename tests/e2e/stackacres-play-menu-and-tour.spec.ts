@@ -1,4 +1,5 @@
 import { expect, test, type APIRequestContext, type BrowserContext } from "@playwright/test";
+import { admitWithGold } from "./farm";
 
 /**
  * The StackAcres title screen (Play / Settings / Back to StackChips) and the
@@ -8,26 +9,6 @@ import { expect, test, type APIRequestContext, type BrowserContext } from "@play
 
 const ADMIN_SECRET = "playwright-admin-secret";
 
-async function admitFarmer(context: BrowserContext, admin: APIRequestContext, gold: number) {
-  const created = await context.request.post("/api/profile");
-  expect(created.ok()).toBe(true);
-  const { profile } = (await created.json()) as { profile: { id: string; goldBalance: number } };
-
-  const granted = await admin.post("/api/admin/stackacres-access", {
-    data: { profileId: profile.id, allowed: true },
-  });
-  expect(granted.ok()).toBe(true);
-
-  const delta = gold - profile.goldBalance;
-  if (delta !== 0) {
-    const topped = await admin.post("/api/admin/gold/adjust", {
-      data: { profileId: profile.id, delta },
-    });
-    expect(topped.ok()).toBe(true);
-  }
-  return profile.id;
-}
-
 test("the title screen offers Play, Settings and Back to StackChips", async ({ browser }) => {
   const adminContext = await browser.newContext();
   const farmerContext = await browser.newContext({ viewport: { width: 1280, height: 720 } });
@@ -36,7 +17,7 @@ test("the title screen offers Play, Settings and Back to StackChips", async ({ b
       data: { secret: ADMIN_SECRET },
     });
     expect(unlocked.ok()).toBe(true);
-    await admitFarmer(farmerContext, adminContext.request, 10_000);
+    await admitWithGold(farmerContext, adminContext.request, 10_000);
 
     const page = await farmerContext.newPage();
     await page.addInitScript(() => {
@@ -102,7 +83,7 @@ test("landscape title keeps the controls on the right and the lake visible throu
   try {
     const unlocked = await admin.request.post("/api/admin/session", { data: { secret: ADMIN_SECRET } });
     expect(unlocked.ok()).toBe(true);
-    await admitFarmer(farmer, admin.request, 10_000);
+    await admitWithGold(farmer, admin.request, 10_000);
 
     const page = await farmer.newPage();
     let failLoad = true;
@@ -182,7 +163,7 @@ test("Back to StackChips goes back to the arcade", async ({ browser }) => {
       data: { secret: ADMIN_SECRET },
     });
     expect(unlocked.ok()).toBe(true);
-    await admitFarmer(farmerContext, adminContext.request, 10_000);
+    await admitWithGold(farmerContext, adminContext.request, 10_000);
 
     const page = await farmerContext.newPage();
     await page.goto("/games/stackacres");
@@ -202,7 +183,7 @@ test("a first-time profile gets the spotlight tour over the tool belt, the world
       data: { secret: ADMIN_SECRET },
     });
     expect(unlocked.ok()).toBe(true);
-    await admitFarmer(farmerContext, adminContext.request, 10_000);
+    await admitWithGold(farmerContext, adminContext.request, 10_000);
 
     const page = await farmerContext.newPage();
     await page.addInitScript(() => {

@@ -1,4 +1,5 @@
 import { expect, test, type BrowserContext, type Page } from "./fixtures";
+import {  } from "./farm";
 
 /**
  * The supply bus: it parks on the street below the market square on every third game day between its arrival and departure
@@ -19,7 +20,7 @@ interface TopdownHandle {
 
 type Handle = { __stackacres: TopdownHandle };
 
-async function openFarm(context: BrowserContext, page: Page) {
+async function openFarm(context: BrowserContext, page: Page, setUp?: (profileId: string) => Promise<void>) {
   const profileResponse = await context.request.post("/api/profile");
   expect(profileResponse.ok()).toBe(true);
   const { profile } = (await profileResponse.json()) as { profile: { id: string } };
@@ -28,6 +29,7 @@ async function openFarm(context: BrowserContext, page: Page) {
   expect(access.ok()).toBe(true);
   // The first-visit tour would sit over the map; it is its own spec's business.
   expect((await context.request.post("/api/profile/onboarding")).ok()).toBe(true);
+  await setUp?.(profile.id);
   await page.addInitScript(() => {
     HTMLMediaElement.prototype.play = () => Promise.resolve();
     try {
@@ -42,12 +44,6 @@ async function openFarm(context: BrowserContext, page: Page) {
   await page.waitForFunction(() => "__stackacres" in window, null, { timeout: 60_000 });
   await page.evaluate(() => (window as unknown as Handle).__stackacres.scene.setClock(11));
 }
-
-async function place(page: Page, area: string, at: { x: number; y: number }) {
-  await page.evaluate(({ area, at }) => (window as unknown as Handle).__stackacres.scene.placeFarmer(area, at), { area, at });
-  await page.waitForTimeout(300);
-}
-
 
 async function inTownOn(page: Page, day: number, hour: number) {
   await page.evaluate(
@@ -64,11 +60,22 @@ async function inTownOn(page: Page, day: number, hour: number) {
 }
 
 test("the bus is at the market square on a bus day and tapping it opens the load sheet", async ({ context, page }) => {
-  await openFarm(context, page);
+  // The bus only runs once the Market is the farmer's.
+  await openFarm(context, page, async (profileId) => {
+    expect((await context.request.post("/api/admin/gold/adjust", { data: { profileId, delta: 1_000_000 } })).ok()).toBe(true);
+    const taken = await context.request.post("/api/stackacres/actions", { data: { action: "grocery-take-over" } });
+    expect(taken.ok(), await taken.text()).toBe(true);
+  });
   await inTownOn(page, 3, 10);
   await page.screenshot({ path: "test-results/supply-bus-here.png" });
 
-  const at = await page.evaluate(() => (window as unknown as Handle).__stackacres.scene.clientPointFor(744, 626));
+  const at = await page.evaluate(() => {
+    const scene = (window as unknown as { __stackacres: { scene: {
+      busRig: { front: { x: number; y: number } };
+      clientPointFor: (x: number, y: number) => { x: number; y: number };
+    } } }).__stackacres.scene;
+    return scene.clientPointFor(scene.busRig.front.x, scene.busRig.front.y - 24);
+  });
   await page.mouse.click(at.x, at.y);
   const sheet = page.getByRole("dialog", { name: "The supply bus" });
   await expect(sheet).toBeVisible();

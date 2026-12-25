@@ -1,4 +1,5 @@
 import { expect, test, type APIRequestContext, type BrowserContext, type Page } from "./fixtures";
+import { dismissRay } from "./farm";
 
 /**
  * The tool belt and the free camera under a thumb, on a phone held sideways.
@@ -70,15 +71,6 @@ async function openKit(page: Page) {
   if (await page.locator(".sa-toolbelt").isVisible()) return;
   await page.locator(".sa-kit-key").click({ delay: 600 });
   await expect(page.locator(".sa-toolbelt")).toBeVisible();
-}
-
-async function dismissRay(page: Page) {
-  for (let attempt = 0; attempt < 6; attempt += 1) {
-    const welcome = page.locator(".profile-overlay .sa-cta");
-    if ((await welcome.count()) === 0) return;
-    await welcome.first().click();
-    await page.waitForTimeout(300);
-  }
 }
 
 /**
@@ -351,7 +343,6 @@ test("the hoe breaks ground in front of the farmer from the Use key", async ({ b
     // Bare grass in front makes the Use key the hoe, with nothing to pick first. The bed
     // appears in front of him with no menu in between and nothing to drag.
     await expect(page.locator(".sa-use-key")).not.toHaveClass(/is-away/);
-
 
     const soilBefore = (await probe(page)).beds;
     // What the Use key is supposed to send. Watched on the wire rather than

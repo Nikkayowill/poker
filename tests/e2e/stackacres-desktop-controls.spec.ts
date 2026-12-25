@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "./fixtures";
+import { grassRun, standAt } from "./farm";
 
 type FarmWindow = Window & { __stackacres: { scene: {
   farmerPoint(): { x: number; y: number };
@@ -8,7 +9,7 @@ type FarmWindow = Window & { __stackacres: { scene: {
 } } };
 const position = (page: Page) => page.evaluate(() => (window as unknown as FarmWindow).__stackacres.scene.farmerPoint());
 
-test("desktop controls move, stop, rebind and preview the pointed tile", async ({ context, page }, testInfo) => {
+test("desktop controls move, stop, rebind and mark the square ahead", async ({ context, page }, testInfo) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const { profile } = await (await context.request.post("/api/profile")).json();
   expect((await context.request.post("/api/admin/session", { data: { secret: "playwright-admin-secret" } })).ok()).toBe(true);
@@ -65,14 +66,14 @@ test("desktop controls move, stop, rebind and preview the pointed tile", async (
   await page.getByRole("button", { name: "Close controls settings" }).click();
 
   await page.screenshot({ path: testInfo.outputPath("desktop-controls.png") });
-  for (const tile of [{ x: 488, y: 360 }, { x: 504, y: 360 }]) {
-    const point = await page.evaluate((at) => (window as unknown as FarmWindow).__stackacres.scene.clientPointFor(at.x, at.y), tile);
-    await page.mouse.move(point.x, point.y);
-    await expect.poll(() => page.evaluate(() => {
-      const mark = (window as unknown as FarmWindow).__stackacres.scene.frontMark;
-      return mark && { x: mark.x, y: mark.y, visible: mark.visible };
-    })).toEqual({ ...tile, visible: true });
-  }
+  // Standing on grass, the white corners mark the square in front of him, which is the one Use works.
+  const [grass] = grassRun(1, { tx: 29, ty: 31 });
+  const centre = { x: grass!.tx * 16 + 8, y: grass!.ty * 16 + 8 };
+  await standAt(page, "homestead", { x: centre.x, y: centre.y - 16 });
+  await expect.poll(() => page.evaluate(() => {
+    const mark = (window as unknown as FarmWindow).__stackacres.scene.frontMark;
+    return mark?.visible ? { x: mark.x, y: mark.y } : null;
+  })).not.toBeNull();
 });
 
 

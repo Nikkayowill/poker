@@ -1,4 +1,5 @@
-import { expect, test, type BrowserContext, type Page } from "./fixtures";
+import { expect, test, type Page } from "./fixtures";
+import { admitGuest, openSave, standAt } from "./farm";
 
 /**
  * The City's two ways in, walked in the real engine: over the Homestead's west bridge and back, and in through
@@ -19,35 +20,6 @@ interface TopdownHandle {
 }
 
 type Handle = { __stackacres: TopdownHandle };
-
-async function openFarm(context: BrowserContext, page: Page) {
-  const profileResponse = await context.request.post("/api/profile");
-  expect(profileResponse.ok()).toBe(true);
-  const { profile } = (await profileResponse.json()) as { profile: { id: string } };
-  expect((await context.request.post("/api/admin/session", { data: { secret: "playwright-admin-secret" } })).ok()).toBe(true);
-  const access = await context.request.post("/api/admin/stackacres-access", { data: { profileId: profile.id, allowed: true } });
-  expect(access.ok()).toBe(true);
-  // The first-visit tour would sit over the map; it is its own spec's business.
-  expect((await context.request.post("/api/profile/onboarding")).ok()).toBe(true);
-  await page.addInitScript(() => {
-    HTMLMediaElement.prototype.play = () => Promise.resolve();
-    try {
-      window.localStorage.setItem("sa-ray-welcomed", "1");
-    } catch {
-      // Blocked storage: Ray's welcome would show, and no tap here goes near it.
-    }
-  });
-  await page.goto("/games/stackacres");
-  await page.getByRole("button", { name: "Play", exact: true }).click();
-  await page.getByRole("button", { name: "Open farm save 1" }).click();
-  await page.waitForFunction(() => "__stackacres" in window, null, { timeout: 60_000 });
-  await page.evaluate(() => (window as unknown as Handle).__stackacres.scene.setClock(11));
-}
-
-async function place(page: Page, area: string, at: { x: number; y: number }) {
-  await page.evaluate(({ area, at }) => (window as unknown as Handle).__stackacres.scene.placeFarmer(area, at), { area, at });
-  await page.waitForTimeout(300);
-}
 
 async function tapMap(page: Page, x: number, y: number) {
   const at = await page.evaluate((p) => (window as unknown as Handle).__stackacres.scene.clientPointFor(p.x, p.y), { x, y });
@@ -71,48 +43,51 @@ const cityLoaded = (page: Page) =>
     return textures.exists("ground:city:0") && textures.exists("mabel");
   });
 
-test("the Homestead's west bridge leads to the City, and the road east leads back", async ({ context, page }) => {
-  await openFarm(context, page);
+test("the Country Road's west end leads to the City, and the road east leads back", async ({ context, page }) => {
+  await admitGuest(context);
+  await openSave(page, { hour: 11 });
   // City art loads on approach and stays warm until the farmer leaves the bridge behind.
   expect(await cityLoaded(page)).toBe(false);
 
-  await place(page, "homestead", { x: 56, y: 464 });
-  await tapMap(page, 4, 464);
+  await standAt(page, "roadside", { x: 60, y: 152 });
+  await tapMap(page, 4, 152);
   await arrived(page, "city");
   await expect(page.locator(".sa-place-tag")).toHaveText("Town Square");
   expect(await cityLoaded(page)).toBe(true);
 
-  await tapMap(page, 956, 456);
-  await arrived(page, "homestead");
+  await tapMap(page, 1690, 392);
+  await arrived(page, "roadside");
   expect(await cityLoaded(page)).toBe(true);
-  await place(page, "homestead", { x: 752, y: 464 });
+  await standAt(page, "homestead", { x: 752, y: 464 });
   await expect.poll(() => cityLoaded(page)).toBe(false);
 });
 
 test("the grocery's front doors lead in from the square and back out onto it", async ({ context, page }) => {
-  await openFarm(context, page);
+  await admitGuest(context);
+  await openSave(page, { hour: 11 });
 
-  await place(page, "city", { x: 494, y: 384 });
-  await tapMap(page, 494, 352);
+  await standAt(page, "city", { x: 560, y: 432 });
+  await tapMap(page, 560, 384);
   await arrived(page, "grocery");
 
   await tapMap(page, 224, 284);
   await arrived(page, "city");
   // Out on the step in front of the doors he went in by, not somewhere else on the map.
   const pos = await page.evaluate(() => ({ ...(window as unknown as Handle).__stackacres.scene.pos }));
-  expect(Math.abs(pos.x - 498)).toBeLessThan(32);
-  expect(Math.abs(pos.y - 378)).toBeLessThan(32);
+  expect(Math.abs(pos.x - 560)).toBeLessThan(32);
+  expect(Math.abs(pos.y - 420)).toBeLessThan(32);
 });
 
 test.describe("mobile city rendering", () => {
   test.use({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true });
 
   test("town culls distant walkers and scenery, then restores the canvas on exit", async ({ context, page }) => {
-    await openFarm(context, page);
+    await admitGuest(context);
+  await openSave(page, { hour: 11 });
     const canvas = page.locator(".sa-world-topdown canvas");
     const size = () => canvas.evaluate((c: HTMLCanvasElement) => [c.width, c.height]);
     const farm = await size();
-    await place(page, "city", { x: 494, y: 384 });
+    await standAt(page, "city", { x: 494, y: 384 });
     expect((await size())[0]).toBeLessThanOrEqual(farm[0] * 2 / 3);
     // Pan to a dormant resident without reloading the area. The same sprite must wake
     // with the correct depth and be submitted on the new camera frame.
@@ -143,9 +118,9 @@ test.describe("mobile city rendering", () => {
     expect(result.submitted).toBeLessThan(500);
     expect(result.awake).toBe(true);
     expect(result.sorted).toBe(true);
-    await place(page, "grocery", { x: 224, y: 240 });
+    await standAt(page, "grocery", { x: 224, y: 240 });
     expect(await size()).toEqual(farm);
-    await place(page, "homestead", { x: 512, y: 464 });
+    await standAt(page, "homestead", { x: 512, y: 464 });
     expect(await size()).toEqual(farm);
   });
 });

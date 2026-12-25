@@ -1,4 +1,5 @@
-import { expect, test, type BrowserContext, type Page } from "./fixtures";
+import { expect, test, type Page } from "./fixtures";
+import { admitGuest, openSave } from "./farm";
 
 /** What a player sees when they gather: felled trees, mined boulders and walk-through bushes. The server rules are in the wood and mining specs. */
 
@@ -29,26 +30,6 @@ const HOUSE_WALL = { x: 264, y: 280 };
 
 test.use({ viewport: { width: 932, height: 430 } });
 
-async function openStackAcres(context: BrowserContext, page: Page) {
-  const { profile } = (await (await context.request.post("/api/profile")).json()) as { profile: { id: string } };
-  expect((await context.request.post("/api/admin/session", { data: { secret: "playwright-admin-secret" } })).ok()).toBe(true);
-  expect(
-    (await context.request.post("/api/admin/stackacres-access", { data: { profileId: profile.id, allowed: true } })).ok(),
-  ).toBe(true);
-  await page.addInitScript(() => {
-    try {
-      window.localStorage.setItem("sa-ray-welcomed", "1");
-    } catch {
-      // Blocked storage: the welcome would show, and the test would say so.
-    }
-  });
-  await page.goto("/games/stackacres");
-  await page.getByRole("button", { name: "Play", exact: true }).click({ timeout: 15_000 });
-  await page.getByRole("button", { name: "Open farm save 1" }).click({ timeout: 15_000 });
-  await page.waitForFunction(() => Boolean((window as unknown as { __stackacres?: unknown }).__stackacres));
-  await page.waitForTimeout(1500);
-}
-
 type SceneMethod = keyof Handle["scene"];
 type SceneResult<M extends SceneMethod> = ReturnType<Handle["scene"][M]>;
 
@@ -72,7 +53,8 @@ async function hitsLeft(page: Page, list: "woodNodes" | "stoneNodes", nodeId: st
 }
 
 test("felling a tree in the game leaves nothing behind, and only that tree goes", async ({ context, page }) => {
-  await openStackAcres(context, page);
+  await admitGuest(context);
+  await openSave(page);
   expect(await sceneCall(page, "nodeDrawn", "tree:homestead-3")).toBe("standing");
 
   // Only the trunk tile blocks; the ground beside it is open.
@@ -104,7 +86,8 @@ test("felling a tree in the game leaves nothing behind, and only that tree goes"
 const YARD_TREE = { x: 566, y: 144, id: "homestead-tree-566-144" };
 
 test("any tree in the yard can be felled, and nothing blocks its spot", async ({ context, page }) => {
-  await openStackAcres(context, page);
+  await admitGuest(context);
+  await openSave(page);
   const tag = `tree:${YARD_TREE.id}`;
   expect(await sceneCall(page, "nodeDrawn", tag)).toBe("standing");
   expect(await hitsLeft(page, "woodNodes", YARD_TREE.id)).toBe(3);
@@ -153,7 +136,8 @@ test("a tree felled earlier is already gone when the farm opens", async ({ conte
 });
 
 test("a bush is walked through, and a house wall still stops you", async ({ context, page }) => {
-  await openStackAcres(context, page);
+  await admitGuest(context);
+  await openSave(page);
   expect(await sceneCall(page, "isBlockedAt", BUSH)).toBe(false);
   expect(await sceneCall(page, "isBlockedAt", HOUSE_WALL)).toBe(true);
 
@@ -175,7 +159,8 @@ test("a farmer who is not tired leaves the berry bush alone", async ({ context, 
   // Berries give energy up to the half-way mark and nothing past it, so a new farm, which starts full, gets
   // "Not hungry" and the bush stays standing. The picking rules are in lib/stackacres/forage.test.ts and the
   // service tests.
-  await openStackAcres(context, page);
+  await admitGuest(context);
+  await openSave(page);
   expect(await sceneCall(page, "nodeDrawn", "forage:homestead-1")).toBe("standing");
 
   await sceneCall(page, "placeFarmer", "homestead", { x: FORAGE_BUSH.x - 40, y: FORAGE_BUSH.y + 10 });

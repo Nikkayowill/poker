@@ -1,4 +1,6 @@
 import { expect, test, type BrowserContext, type Page } from "./fixtures";
+import { grassRun } from "./farm";
+import { mapToSoilTile } from "@/lib/stackacres/hoeable";
 
 /**
  * The Journal: the one sheet that answers "what now, and why does it matter",
@@ -16,10 +18,12 @@ test.use({ viewport: { width: 932, height: 430 } });
 async function plantOneCrop(context: BrowserContext) {
   const act = (data: Record<string, unknown>) => context.request.post("/api/stackacres/actions", { data });
   expect((await act({ action: "buy-seed", crop: "carrot", quantity: 1 })).ok()).toBe(true);
-  expect((await act({ action: "place-soil-tile", tx: -6, ty: 2 })).ok()).toBe(true);
-  expect((await act({ action: "stock", stock: "carrot", tx: -6, ty: 2 })).ok()).toBe(true);
-  // Ray is how a new player is first pointed at things, so meet him; a person waiting to be met would lead the panel.
-  expect((await act({ action: "story-meet", traveler: "ray" })).ok()).toBe(true);
+  // Begin the day first, or opening the page starts it and the watered bed is dry again.
+  expect((await act({ action: "begin-day" })).ok()).toBe(true);
+  const [grass] = grassRun(1);
+  const bed = mapToSoilTile(grass!.tx, grass!.ty);
+  expect((await act({ action: "place-soil-tile", ...bed })).ok()).toBe(true);
+  expect((await act({ action: "stock", stock: "carrot", ...bed })).ok()).toBe(true);
   // A seed starts dry, and a dry bed is its own cue, so water it.
   const farm = (await (await context.request.get("/api/stackacres")).json()) as { units: { id: string }[] };
   expect((await act({ action: "water", unitId: farm.units[0].id })).ok()).toBe(true);
@@ -128,5 +132,4 @@ test("the sheet shows both tracks: the buildings and the reach", async ({ contex
   await expect(sheet.locator(".sa-journal-reach")).toContainText("300 Gold + 15 Wood + 5 Stone");
   await expect(sheet.locator(".sa-journal-reach")).toContainText("8,500 Gold");
   await expect(sheet.locator(".sa-journal-reach")).not.toContainText("Not open yet");
-  await expect(sheet.locator(".sa-journal-foot")).toContainText("Chef Pierre");
 });

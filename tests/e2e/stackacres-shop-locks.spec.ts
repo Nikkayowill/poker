@@ -1,4 +1,5 @@
-import { expect, test, type APIRequestContext, type BrowserContext } from "./fixtures";
+import { expect, test, type APIRequestContext } from "./fixtures";
+import { admitWithGold, doorOf, propCentre, standAt } from "./farm";
 
 /**
  * Ray's shelf, gated on what the farm has done -- from the outside.
@@ -24,8 +25,8 @@ const ADMIN_SECRET = "playwright-admin-secret";
 
 /** The barn on the Homestead, and the shop counter inside it. Prop
  *  coordinates are centre-x, bottom-y. */
-const BARN_DOOR = { x: 640, y: 278 };
-const BARN_COUNTER = { x: 296, y: 88 };
+const BARN_DOOR = doorOf("homestead", "barn");
+const BARN_COUNTER = propCentre("barn", "barn");
 const WALK_MS = 4_000;
 
 async function tapWorld(page: import("@playwright/test").Page, at: { x: number; y: number }) {
@@ -37,26 +38,6 @@ async function tapWorld(page: import("@playwright/test").Page, at: { x: number; 
     at,
   );
   await page.mouse.click(point.x, point.y);
-}
-
-async function admitFarmer(context: BrowserContext, admin: APIRequestContext, gold: number) {
-  const created = await context.request.post("/api/profile");
-  expect(created.ok()).toBe(true);
-  const { profile } = (await created.json()) as { profile: { id: string; goldBalance: number } };
-
-  const granted = await admin.post("/api/admin/stackacres-access", {
-    data: { profileId: profile.id, allowed: true },
-  });
-  expect(granted.ok()).toBe(true);
-
-  const delta = gold - profile.goldBalance;
-  if (delta !== 0) {
-    const topped = await admin.post("/api/admin/gold/adjust", {
-      data: { profileId: profile.id, delta },
-    });
-    expect(topped.ok()).toBe(true);
-  }
-  return profile.id;
 }
 
 async function goldOf(api: APIRequestContext): Promise<number> {
@@ -78,7 +59,7 @@ test("Ray refuses a locked row over HTTP, not just in the browser", async ({ bro
     // Deliberately rich and deliberately landless: the exact account the gate
     // exists for. A StackChips purse is shared with the poker tables, so
     // price alone has never asked anything of the farm.
-    await admitFarmer(farmerContext, adminContext.request, 5_000_000);
+    await admitWithGold(farmerContext, adminContext.request, 5_000_000);
     const api = farmerContext.request;
     const before = await goldOf(api);
 
@@ -134,7 +115,7 @@ test("the supply store shows a locked row greyed, named and told what it wants",
       data: { secret: ADMIN_SECRET },
     });
     expect(unlocked.ok()).toBe(true);
-    await admitFarmer(farmerContext, adminContext.request, 5_000_000);
+    await admitWithGold(farmerContext, adminContext.request, 5_000_000);
 
     const page = await farmerContext.newPage();
     // Ray's welcome is a first-visit localStorage flag and a fresh context
@@ -152,9 +133,7 @@ test("the supply store shows a locked row greyed, named and told what it wants",
     await page.waitForFunction(() => Boolean((window as unknown as { __stackacres?: unknown }).__stackacres));
     await page.waitForTimeout(1500);
     // Stood in front of the door, so it is in the open middle of the screen and not under an HUD card.
-    await page.evaluate(() =>
-      (window as unknown as { __stackacres: { scene: { placeFarmer: (area: string, at: { x: number; y: number }) => void } } }).__stackacres.scene.placeFarmer("homestead", { x: 640, y: 330 }),
-    );
+    await standAt(page, "homestead", { x: BARN_DOOR.x, y: BARN_DOOR.y + 56 });
     await page.waitForTimeout(800);
     await tapWorld(page, BARN_DOOR);
     await page.waitForTimeout(WALK_MS);

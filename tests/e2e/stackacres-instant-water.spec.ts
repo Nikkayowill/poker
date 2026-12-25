@@ -1,4 +1,5 @@
 import { admitWithWeather, expect, test, type APIRequestContext, type BrowserContext, type Page } from "./fixtures";
+import { dismissRay } from "./farm";
 
 /**
  * Hoe, sow and water one bed back to back on a slow server, and the ground has
@@ -44,15 +45,6 @@ async function admitFarmer(context: BrowserContext, admin: APIRequestContext) {
     data: { profileId: profile.id, delta: 400_000 - profile.goldBalance },
   });
   expect(topped.ok()).toBe(true);
-}
-
-async function dismissRay(page: Page) {
-  for (let attempt = 0; attempt < 6; attempt += 1) {
-    const welcome = page.locator(".profile-overlay .sa-cta");
-    if ((await welcome.count()) === 0) return;
-    await welcome.first().click();
-    await page.waitForTimeout(300);
-  }
 }
 
 /** The crops the scene is drawing right now. `units` is private to the scene's

@@ -1,4 +1,5 @@
 import { expect, test, type APIRequestContext, type Browser, type BrowserContext, type Page } from "./fixtures";
+import { doorOf, propCentre } from "./farm";
 
 /**
  * The top-down map, in a real engine: a real tap walks the farmer, he holds
@@ -214,11 +215,11 @@ test("the thumb stick walks him, stops him when let go, and carries him between 
     await page.waitForTimeout(300);
     expect((await scene()).pos).toEqual(stopped.pos);
 
-    // Across the yard's east road and into the translated Crop Fields. They
+    // Down out of the yard and into the Crop Fields. They
     // are part of this same map, so walking out never loads anything.
-    await page.evaluate(() => (window as unknown as Handle).__stackacres.scene.placeFarmer("homestead", { x: 208, y: 488 }));
+    await page.evaluate(() => (window as unknown as Handle).__stackacres.scene.placeFarmer("homestead", { x: 472, y: 552 }));
     await page.waitForTimeout(200);
-    await push(0, -50);
+    await push(0, 50);
     await expect.poll(async () => {
       const current = await place();
       return current;
@@ -254,7 +255,7 @@ test("the barn and the workshop are walked into, and their menus open inside", a
     };
 
     // Tapping the barn walks him through its doors, and Ray's counter inside opens the store.
-    await page.evaluate(() => (window as unknown as Handle).__stackacres.scene.placeFarmer("homestead", { x: 640, y: 304 }));
+    await page.evaluate(() => (window as unknown as Handle).__stackacres.scene.placeFarmer("homestead", { x: 672, y: 392 }));
     await page.waitForTimeout(300);
     // Watch the outgoing view's opacity frame by frame: going through a door dissolves, it doesn't cut.
     await page.evaluate(() => {
@@ -267,7 +268,7 @@ test("the barn and the workshop are walked into, and their menus open inside", a
       };
       requestAnimationFrame(sample);
     });
-    await tapMap(640, 230);
+    await tapMap(doorOf("homestead", "barn").x, doorOf("homestead", "barn").y);
     await expect.poll(async () => (await scene()).area, { timeout: 15_000 }).toBe("barn");
     // A doorway holds the farmer for the dissolve, and the room's name shows on the HUD while it clears.
     await expect(page.locator(".sa-place-tag")).toHaveText("Barn");
@@ -278,29 +279,29 @@ test("the barn and the workshop are walked into, and their menus open inside", a
     expect(veil.some((a) => a > 0.05 && a < 0.95)).toBe(true);
     expect(veil[veil.length - 1]).toBeLessThan(0.3);
     await page.screenshot({ path: test.info().outputPath("inside-barn.png") });
-    await tapMap(296, 94);
+    await tapMap(propCentre("barn", "barn").x, propCentre("barn", "barn").y);
     await expect(page.getByRole("dialog", { name: "Supply store" })).toBeVisible({ timeout: 15_000 });
     await page.getByRole("dialog", { name: "Supply store" }).getByRole("button", { name: "Close" }).click();
 
     // Out through the doorway, back in front of the barn: to the mat first, since the view follows him down.
-    await tapMap(192, 150);
+    await tapMap(208, 160);
     await expect.poll(async () => (await scene()).walking, { timeout: 15_000 }).toBe(false);
     await page.waitForTimeout(300);
-    await tapMap(192, 172);
+    await tapMap(208, 204);
     await expect.poll(async () => (await scene()).area, { timeout: 15_000 }).toBe("homestead");
     expect((await scene()).pos.y).toBeGreaterThan(160);
 
     // Out of the barn he stands at its own door, the far side of the house from the workshop.
-    expect(Math.abs((await scene()).pos.x - 640)).toBeLessThan(24);
+    expect(Math.abs((await scene()).pos.x - 672)).toBeLessThan(24);
 
     // The workshop: in through its doors, and the workbench opens the recipes.
-    await page.evaluate(() => (window as unknown as Handle).__stackacres.scene.placeFarmer("homestead", { x: 351, y: 300 }));
+    await page.evaluate(() => (window as unknown as Handle).__stackacres.scene.placeFarmer("homestead", { x: 130, y: 592 }));
     await page.waitForTimeout(1500);
-    await tapMap(350, 236);
+    await tapMap(doorOf("homestead", "workshop").x, doorOf("homestead", "workshop").y);
     await expect.poll(async () => (await scene()).area, { timeout: 15_000 }).toBe("workshop");
     await page.waitForTimeout(600);
     await page.screenshot({ path: test.info().outputPath("inside-workshop.png") });
-    await tapMap(120, 84);
+    await tapMap(propCentre("workshop", "workshop").x, propCentre("workshop", "workshop").y);
     await expect(page.locator(".sa-workshop")).toBeVisible({ timeout: 15_000 });
 
     expect(errors).toEqual([]);

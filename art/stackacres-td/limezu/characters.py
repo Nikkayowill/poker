@@ -42,8 +42,12 @@ def img(p):
 
 # ---- what each tag plays: (sheet row, frames per facing, ms a frame, tool or None). A facing can borrow
 # another's frames where the pack draws fewer facings (the Interiors sit has only right and left).
+# Where the body's 16 x 32 stands in a tool's cell: (cw - 16) / 2 across, but 8 px above the middle, not in it. Measured
+# off the pack's ANIMATIONS_GUIDE_TOOLS.png, which draws the body behind every tool.
+TOOL_RISE = 8
 TOOLS = {"shovel": ("Tool_Shovel", 48, 96), "axe": ("Tool_Axe", 48, 96), "can": ("Tool_Watering_Can", 48, 96),
-         "rod": ("Tool_Fishing_Rod", 80, 96), "rod-caught": ("Tool_Fishing_Rod", 80, 336)}
+         "rod": ("Tool_Fishing_Rod", 80, 96), "rod-wait": ("Tool_Fishing_Rod", 80, 176),
+         "rod-pull": ("Tool_Fishing_Rod", 80, 256), "rod-caught": ("Tool_Fishing_Rod", 80, 336)}
 FARM = {
     "idle": (1, 6, 160, None), "walk": (2, 6, 100, None),
     # bend to the plant (grip on the 4th frame), pull it free (6th), straighten with it in his hands (8th)
@@ -57,6 +61,8 @@ FARM = {
     # the cast's four beats (lib/stackacres-td/fishing-cast.ts): wind-up, swing, release, rod out. The pack's
     # rod draws its own line and float; the game draws the line from the rod tip, so the rod is drawn bare.
     "fish": (7, 9, 110, "rod", [1, 3, 5, 8]),
+    # the pack's whole fishing set, a row each: the throw, waiting on the float, pulling with a fish on, bringing it in
+    "throw": (7, 9, 90, "rod"), "wait": (8, 6, 170, "rod-wait"), "pull": (9, 2, 110, "rod-pull"), "caught": (10, 9, 100, "rod-caught"),
     # a catch held in both hands in front of him: the harvest's last four frames (lib/stackacres-td/fish-catch.ts)
     "hold": (3, 9, [140, 90, 90, 600], None, [5, 6, 7, 8]),
     "shoot": (7, 9, 90, None),                                       # the cast's arm swing with nothing in hand
@@ -70,7 +76,8 @@ TOWN = {
     "reach": (9, 12, 80, None),        # the pick-up row: bends for it
     "scan": (9, 12, 80, None),         # a cashier lifting goods past the till
     "despair": (13, 6, 110, None),     # the hit row: a flinch
-    "carry": (2, 6, 100, None), "basket": (2, 6, 100, None),
+    "carry": (2, 6, 100, None),
+    "basket": (8, 6, 100, None),       # the push cart row: both hands out on the handle (worksite-crew.ts)
     "sit": (4, 6, 200, None),
 }
 SIT_FACING = {"right": 0, "left": 1, "down": 0, "up": 1}   # row 4 is six frames facing right, then six left
@@ -85,18 +92,28 @@ def source_frames(table, tag, facing):
     return [(row, start + i, tool) for i in offsets], durations
 
 
-LINE_AND_FLOAT = {(235, 228, 242), (216, 208, 224), (198, 189, 213), (178, 174, 203), (230, 63, 56), (255, 133, 117), (252, 92, 70)}
+LINE = {(235, 228, 242), (216, 208, 224), (198, 189, 213), (178, 174, 203)}
+# where each row of the rod sheet starts in Tool_Fishing_Rod_No_Hook.png, whose 48 px cells are the middle of the 80 px ones
+NO_HOOK = {96: 96, 176: 128, 256: 176, 336: 208}
 
 
-def bare_tool(cell_img, tool):
-    """the tool alone, with what the game draws itself taken off: the rod's line and float, the can's water. Cleared
-    by colour, then every piece but the tool (the float's outline, stray drops)"""
+def bare_rod(col, ty):
+    """the rod with no line or float, for one 80 px cell: the hookless sheet's pixels, wherever the full sheet draws anything"""
+    full = np.asarray(img(FG + "Tools/16x16/Tool_Fishing_Rod.png").crop((col * 80, ty, col * 80 + 80, ty + 80)))
+    top = NO_HOOK[ty]
+    out = np.zeros_like(full)
+    # the two frames of the pull facing away sit 2 px up and left in the hookless sheet
+    o = 18 if ty == 256 and col in (2, 3) else 16
+    out[o:o + 48, o:o + 48] = np.asarray(img(FG + "Tools/16x16/Tool_Fishing_Rod_No_Hook.png").crop((col * 48, top, col * 48 + 48, top + 48)))
+    out[full[..., 3] == 0] = 0
+    return Image.fromarray(out)
+
+
+def bare_can(cell_img):
+    """the can alone: the game pours its own water, so the pack's is cleared by colour, then every stray drop"""
     a = np.asarray(cell_img).copy()
-    if tool == "rod":
-        for c in LINE_AND_FLOAT: a[np.all(a[..., :3] == c, axis=-1)] = 0
-    else:
-        rgb = a[..., :3].astype(int)
-        a[rgb[..., 1] > rgb[..., 0] + 50] = 0
+    rgb = a[..., :3].astype(int)
+    a[rgb[..., 1] > rgb[..., 0] + 50] = 0
     op = a[..., 3] > 0
     seen = np.zeros(op.shape, bool); h, w = op.shape
     pieces = []
@@ -128,8 +145,9 @@ def cell(layers, key, with_tool=True):
         name, cw, ty = TOOLS[tool]
         sheet = img(FG + f"Tools/16x16/{name}.png")
         piece = sheet.crop((col * cw, ty, col * cw + cw, ty + cw))
-        if tool in ("rod", "can"): piece = bare_tool(piece, tool)
-        out.alpha_composite(piece, (BX - (cw - 16) // 2, BY - (cw - 32) // 2))
+        if tool == "can": piece = bare_can(piece)
+        if tool.startswith("rod"): piece = bare_rod(col, ty)
+        out.alpha_composite(piece, (BX - (cw - 16) // 2, BY - (cw - 32) // 2 + TOOL_RISE))
     return out
 
 
@@ -175,7 +193,32 @@ def old_tags(name):
     """the tag names, in frame order, the game had for this person"""
     raw = subprocess.run(["git", "-C", REPO, "show", f"f90e9be8:public/stackacres-td/characters/{name}.json"], capture_output=True, check=True).stdout
     tags = json.loads(raw)["meta"]["frameTags"]
-    return [t["name"] for t in sorted(tags, key=lambda t: t["from"])]
+    names = [t["name"] for t in sorted(tags, key=lambda t: t["from"])]
+    if "fish_left" in names:                                 # last, so no frame the game already names moves
+        names += [f"{beat}_{d}" for beat in FISHING for d in OUT_DIRS]
+    return names
+
+
+FISHING = ("throw", "wait", "pull", "caught")
+
+
+def rod_tip(key):
+    """the end of the rod the pack ties its line to, from his feet: the rod pixel touching the line, furthest from his hands"""
+    _, col, tool = key
+    name, cw, ty = TOOLS[tool]
+    raw = np.asarray(img(FG + f"Tools/16x16/{name}.png").crop((col * cw, ty, col * cw + cw, ty + cw)))
+    line = np.zeros(raw.shape[:2], bool)
+    for c in LINE:
+        line |= np.all(raw[..., :3] == c, axis=-1) & (raw[..., 3] > 0)
+    near = np.zeros_like(line)
+    for dy in (-1, 0, 1):
+        for dx in (-1, 0, 1): near |= np.roll(np.roll(line, dy, 0), dx, 1)
+    rod = np.asarray(bare_rod(col, ty))[..., 3] > 0
+    ys, xs = np.nonzero(rod & near if (rod & near).any() else rod)
+    if len(xs) == 0: return None
+    dy = BY - (cw - 32) // 2 + TOOL_RISE - FEET_Y
+    far = np.argmax((xs - cw // 2) ** 2 + (ys + dy + 10) ** 2)
+    return {"x": int(xs[far] - cw // 2), "y": int(ys[far] + dy)}
 
 
 # ---- the cast. Farm generator: (body, eyes, outfit, hair, hat). Town generator: (body, eyes, outfit, hair).
@@ -318,7 +361,6 @@ for name, (gen, parts) in sorted(cast.items()):
     keys, order, at, sheet = write_atlas(f"{OUT}/characters/{name}", layers, FARM if gen == "farm" else TOWN, tags)
     if name == "farmer":
         wardrobe(keys, order, at, sheet.width, sheet.height)
-        # where the bare rod ends on each cast frame, from his feet: lib/stackacres-td/fishing-cast.ts ROD_TIP
         tags = {n: (a, b) for n, a, b in plan(FARM, old_tags("farmer"))[2]}
         for facing in ("down", "up", "left", "right"):
             a, _ = tags[f"water_{facing}"]
@@ -329,12 +371,8 @@ for name, (gen, parts) in sorted(cast.items()):
             dx, dy = {"down": (0, 1), "up": (0, -1), "left": (-1, 0), "right": (1, 0)}[facing]
             tip = np.argmax(xs * dx + ys * dy)
             print(f"  SPOUT {facing}: x {xs[tip] - (BX + 8)}, y {ys[tip] - FEET_Y}")
-        for side in ("left", "right"):
-            a, b = tags[f"fish_{side}"]
-            print(f"fish_{side}: frames {a}-{b}")
-            for i in range(a + 1, b + 1):
-                rod = np.asarray(cell([], keys[i]))[..., 3] > 0
-                ys, xs = np.nonzero(rod)
-                far = np.argmax(np.abs(xs - (BX + 8)) * 2 + (FEET_Y - ys))
-                print(f"  ROD_TIP {i}: x {xs[far] - (BX + 8)}, y {ys[far] - FEET_Y}")
+        # the frames of each fishing beat and where the bare rod ends on each: lib/stackacres-td/fishing-cast.ts
+        rig = {beat: {d: {"from": tags[f"{beat}_{d}"][0], "tips": [rod_tip(k) for k in keys[tags[f"{beat}_{d}"][0]:tags[f"{beat}_{d}"][1] + 1]]}
+                      for d in OUT_DIRS} for beat in FISHING}
+        json.dump(rig, open(f"{REPO}/lib/stackacres-td/fishing-rig.json", "w"), separators=(",", ":"))
     print(f"{name}: {gen}, {len(keys)} frames, {len(order)} cells")

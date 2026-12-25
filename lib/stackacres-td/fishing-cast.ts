@@ -13,20 +13,19 @@
  * it. One tap now starts the whole thing and the farmer acts it out on the
  * dock, so the only skill left in a cast is the gauge's own.
  *
- * FRAMES COME OUT OF THE RIG'S ONE FISHING TAG. `fish_left`/`fish_right` on
- * the farmer's sheet (public/stackacres-td/characters/farmer.json) are four
- * beats of the LimeZu cast each: wind up, swing, release, rod out. The art has no line; the scene draws it from the
- * rod tip (`ROD_TIP`, ./fishing-line.ts). The beats below are cut from those
- * four --
- * forward for the cast, the last frame held for the wait, the last two
- * ping-ponged for the fight, reversed for the reel. The beats stay separate
- * states rather than one long animation, because the wait ends on a roll and
- * the fight ends on the gauge's answer. A landed fish is its own art and pose
- * (./fish-catch.ts).
+ * FRAMES ARE THE PACK'S OWN FISHING SET. The LimeZu farmer has a row each for
+ * the throw, waiting on the float, pulling with a fish on, and bringing it in:
+ * `throw_`, `wait_`, `pull_` and `caught_` on the farmer's sheet. Where each one
+ * starts and where the rod ends on every frame come from ./fishing-rig.json,
+ * which the exporter writes with the sheet (art/stackacres-td/limezu/characters.py).
+ * The art has no line; the scene draws it from the rod tip (./fishing-line.ts).
+ * A landed fish is its own art and pose (./fish-catch.ts).
  *
  * The RNG is a parameter, same reason `pickCaughtFish` takes one: a test
  * hands it a fixed sequence instead of patching Math.random.
  */
+
+import rig from "./fishing-rig.json";
 
 /** Which way the farmer faces to cast. Sideways reads best; north shows the rod standing up and the
  *  line running away from him. South draws the rod pointing at the camera, down his chest, so the line
@@ -40,21 +39,32 @@ export const CAST_SIDES: readonly CastSide[] = ["left", "right", "up", "down"];
  *  holding it up (./fish-catch.ts). */
 export type CastPhase = "aim" | "cast" | "nibble" | "tension" | "landing" | "show" | "reel" | "snap";
 
-/** The rig's fishing tag, per direction, as first and last frame index. */
-const FISH_TAG: Readonly<Record<CastSide, readonly [number, number]>> = {
-  down: [92, 95],
-  up: [96, 99],
-  left: [100, 103],
-  right: [104, 107],
-};
+/** The pack's four fishing animations. */
+export type RodBeat = keyof typeof rig;
 
+/** The throw's first three frames have the rod back over his shoulder; on the fourth it is up and clear of him. */
+export const ROD_UP_FRAME = 3;
+/** The throw plays from here: a short swing back, then the throw. */
+export const SWING_FROM_FRAME = 1;
+/**
+ * One round of the fight, as [row, frame]: the rod out while he winds, then two heaves back. The pack's pull alone,
+ * looped, leaves the rod standing across his face for as long as the gauge is up.
+ */
+export const FIGHT: readonly (readonly [RodBeat, number])[] = [
+  ["wait", 0], ["wait", 1], ["wait", 2], ["wait", 3], ["pull", 0], ["pull", 1], ["pull", 0], ["pull", 1],
+];
+/** The catch's first five frames bring the line in; on the rest he stands with it in. */
+export const BRING_IN_FRAMES = 5;
+
+/** Milliseconds per frame of the swing. */
+export const CAST_FRAME_MS = 65;
 /** How long the swing takes, start to rod-out. */
-export const CAST_MS = 440;
-/** Milliseconds per frame of the swing -- CAST_MS over the tag's four frames. */
-export const CAST_FRAME_MS = CAST_MS / 4;
-/** How fast the rod twitches while the fish is on. */
-export const TENSION_FRAME_MS = 90;
-/** The reel, and the recoil of a snapped line. */
+export const CAST_MS = CAST_FRAME_MS * (rig.throw.left.tips.length - SWING_FROM_FRAME);
+/** How slowly he shifts while he waits on the float. */
+export const REST_FRAME_MS = 170;
+/** Milliseconds per frame of the fight. */
+export const TENSION_FRAME_MS = 110;
+/** The line coming in, and the recoil of a snapped one. */
 export const REEL_FRAME_MS = 90;
 export const SNAP_MS = 260;
 
@@ -99,24 +109,25 @@ function range(from: number, to: number): number[] {
 export function castAnims(): CastAnim[] {
   const anims: CastAnim[] = [];
   for (const side of CAST_SIDES) {
-    const [first, last] = FISH_TAG[side];
-    anims.push({ key: castAnimKey("cast", side), frames: range(first, last), frameMs: CAST_FRAME_MS, repeat: 0, yoyo: false });
-    // The rod is already out and bent by the last two frames, so the fight is
-    // those two rocking against each other.
-    anims.push({ key: castAnimKey("tension", side), frames: [last - 1, last], frameMs: TENSION_FRAME_MS, repeat: -1, yoyo: true });
-    anims.push({ key: castAnimKey("reel", side), frames: range(first, last).reverse(), frameMs: REEL_FRAME_MS, repeat: 0, yoyo: false });
+    const frames = (beat: RodBeat, first = 0, last = rig[beat][side].tips.length - 1) => range(rig[beat][side].from + first, rig[beat][side].from + last);
+    anims.push({ key: castAnimKey("cast", side), frames: frames("throw", SWING_FROM_FRAME), frameMs: CAST_FRAME_MS, repeat: 0, yoyo: false });
+    anims.push({ key: castAnimKey("nibble", side), frames: frames("wait"), frameMs: REST_FRAME_MS, repeat: -1, yoyo: false });
+    anims.push({ key: castAnimKey("tension", side), frames: FIGHT.map(([beat, i]) => rig[beat][side].from + i), frameMs: TENSION_FRAME_MS, repeat: -1, yoyo: false });
+    anims.push({ key: castAnimKey("reel", side), frames: frames("caught", 0, BRING_IN_FRAMES - 1), frameMs: REEL_FRAME_MS, repeat: 0, yoyo: false });
   }
   return anims;
 }
 
-export function castAnimKey(beat: "cast" | "tension" | "reel", side: CastSide): string {
+/** The beats of a cast that have an animation. */
+export type CastBeat = "cast" | "nibble" | "tension" | "reel";
+
+export function castAnimKey(beat: CastBeat, side: CastSide): string {
   return `${beat}_${side}`;
 }
 
-/** The frame the rod sits out on: the last of the swing, held while nothing
- *  is biting and again the moment a line snaps. */
+/** The frame the rod sits out on, held when a line snaps and through the wait when motion is turned down. */
 export function rodOutFrame(side: CastSide): string {
-  return String(FISH_TAG[side][1]);
+  return String(rig.wait[side].from);
 }
 
 /** How long this cast waits before something takes it. */
@@ -171,36 +182,19 @@ export function castHeadroom(feetY: number, hudArtPx: number): number {
   return Math.max(0, hudArtPx + CAST_SHOWN_ABOVE_FEET - feetY);
 }
 
-/**
- * Where the rod ends on each frame that draws it, from his feet, measured off
- * the sheet (./fishing-cast.test.ts checks each is a drawn rod pixel). The
- * pack's rod comes with a line of its own, which the exporter takes off, so
- * this is where the drawn rod stops and the line picks up. The first frame of each swing has the rod behind
- * him and no tip to hang a line from.
- */
-export const ROD_TIP: Readonly<Record<string, { x: number; y: number }>> = {
-  // Facing us the rod is drawn leaning over his shoulder on the wind-up, then points at the camera
-  // down his chest: its tip is the foot of the stripe that shows there.
-  "92": { x: -9, y: -31 },
-  "93": { x: -1, y: -5 },
-  "94": { x: -1, y: -2 },
-  "95": { x: -1, y: -3 },
-  // Facing away the rod stands straight up behind his head.
-  "97": { x: 0, y: -34 },
-  "98": { x: 0, y: -35 },
-  "99": { x: 0, y: -33 },
-  "101": { x: -11, y: -29 },
-  "102": { x: -18, y: -18 },
-  "103": { x: -18, y: -20 },
-  "105": { x: 10, y: -29 },
-  "106": { x: 17, y: -18 },
-  "107": { x: 17, y: -20 },
-};
+/** Where the rod ends on one frame of a fishing animation, from his feet. The same for everyone who fishes. */
+export function rodTipOn(beat: RodBeat, side: CastSide, index: number): { x: number; y: number } {
+  return rig[beat][side].tips[index];
+}
 
-/** The frame he holds while the power bar charges: rod up, ready to throw. */
+/** Where the rod ends on each of the farmer's fishing frames, by frame name: where the drawn rod stops and the line picks up. */
+export const ROD_TIP: Readonly<Record<string, { x: number; y: number }>> = Object.fromEntries(
+  Object.values(rig).flatMap((beat) => Object.values(beat).flatMap(({ from, tips }) => tips.map((tip, i) => [String(from + i), tip]))),
+);
+
+/** The frame he holds while the power bar charges: rod up, ready to throw. Facing us that frame points it at the camera, so he holds it back instead. */
 export function aimFrame(side: CastSide): string {
-  // Facing us the rod is only up on the first frame; the rest of that swing points it at the camera.
-  return String(FISH_TAG[side][0] + (side === "down" ? 0 : 1));
+  return String(rig.throw[side].from + (side === "down" ? 0 : ROD_UP_FRAME));
 }
 
 /** One sweep of the power bar, empty to full. Stardew's is 0.001 per ms, a second each way. */
@@ -221,8 +215,8 @@ export function castReach(power: number): number {
   return CAST_MIN_REACH + (CAST_MAX_REACH - CAST_MIN_REACH) * Math.min(1, Math.max(0, power));
 }
 
-/** The frame of the swing the float leaves the rod on: the third, rod coming forward. */
-export const CAST_RELEASE_FRAME = 2;
+/** The frame of the swing the float leaves the rod on: the rod just out in front. */
+export const CAST_RELEASE_FRAME = 4;
 
 /** The float's throw: gravity (Stardew's 0.005 px/ms² over four for our tiles) and how high it arcs. */
 export const CAST_GRAVITY = 0.00125;

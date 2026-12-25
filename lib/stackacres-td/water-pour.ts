@@ -41,11 +41,11 @@ export const POUR_HOLD_MS = 160;
  * is held out behind him.
  */
 export const SPOUT: Readonly<Record<Facing, { at: Point; lift: number }>> = {
-  down: { at: { x: -1, y: -9 }, lift: 4 },
+  down: { at: { x: -1, y: -1 }, lift: 4 },
   // Facing away he holds the can in front of him, out of sight: the water leaves from just over his head.
   up: { at: { x: 0, y: -22 }, lift: 10 },
-  left: { at: { x: -16, y: -21 }, lift: 6 },
-  right: { at: { x: 15, y: -21 }, lift: 6 },
+  left: { at: { x: -16, y: -13 }, lift: 6 },
+  right: { at: { x: 15, y: -13 }, lift: 6 },
 };
 
 /**

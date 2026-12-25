@@ -1,15 +1,13 @@
 import Phaser from "phaser";
 import { fishFlight, fishFrame } from "@/lib/stackacres-td/fish-catch";
 import { advanceAngling, startAngling, type Angling } from "@/lib/stackacres-td/angling";
-import { ROD_TIP, rodOutFrame } from "@/lib/stackacres-td/fishing-cast";
+import { BRING_IN_FRAMES, FIGHT, REST_FRAME_MS, TENSION_FRAME_MS, rodTipOn, type RodBeat } from "@/lib/stackacres-td/fishing-cast";
 import type { Dir } from "@/lib/stackacres-td/npc-routine";
 
 /** Over the water and the people on it. */
 const DEPTH = 900;
 const FLOAT_RGB = 0xd8564a;
 const LINE_RGB = 0xe9e2cc;
-/** The rod twitches between its last two frames this often while a fish is on. */
-const TWITCH_MS = 90;
 /** How high a landed fish is held over their head. */
 const HELD_ABOVE = 36;
 
@@ -25,6 +23,8 @@ interface Run {
   angling: Angling;
   facing: "left" | "right";
   fish: Phaser.GameObjects.Image | null;
+  /** The fishing frame they are on, which says where the rod ends. */
+  pose: { beat: RodBeat; index: number };
   /** Where the float lands, once cast. */
   landing: { x: number; y: number };
 }
@@ -68,18 +68,12 @@ export class AnglerRig {
       if (!run || run.facing !== facing) {
         run?.fish?.destroy();
         fisher.sprite.anims.stop();
-        run = { angling: startAngling(now, this.random), facing, fish: null, landing: { x: fisher.x, y: fisher.y } };
+        run = { angling: startAngling(now, this.random), facing, fish: null, pose: { beat: "throw", index: 0 }, landing: { x: fisher.x, y: fisher.y } };
         this.runs.set(fisher.name, run);
         this.begin(fisher, run, now);
       }
       this.step(fisher, run, now, gfx, reducedMotion);
     }
-  }
-
-  /** The rod's frames for this way, in order: wind-up, swing, release, rod out. */
-  private frames(fisher: Fisher, facing: "left" | "right"): string[] {
-    const anim = fisher.sprite.anims.get(`fish_${facing}`);
-    return anim ? anim.frames.map((frame) => String(frame.textureFrame)) : [];
   }
 
   private begin(fisher: Fisher, run: Run, now: number): void {
@@ -89,8 +83,8 @@ export class AnglerRig {
   }
 
   private tip(fisher: Fisher, run: Run): { x: number; y: number } {
-    // Every angler's cast is the same exported art as the farmer's, so his rod-out tip is theirs too.
-    const rod = ROD_TIP[rodOutFrame(run.facing)];
+    // Every angler plays the same exported art as the farmer, so the rod ends where his does.
+    const rod = rodTipOn(run.pose.beat, run.facing, run.pose.index);
     return { x: fisher.x + rod.x, y: fisher.y + rod.y };
   }
 
@@ -115,8 +109,7 @@ export class AnglerRig {
       }
     }
 
-    const frames = this.frames(fisher, run.facing);
-    if (frames.length === 4) this.pose(fisher, run, frames, now);
+    this.pose(fisher, run, now, reducedMotion);
 
     const tip = this.tip(fisher, run);
     const span = a.until - a.since;
@@ -155,31 +148,35 @@ export class AnglerRig {
     }
   }
 
-  /** The sprite's frame for this beat. */
-  private pose(fisher: Fisher, run: Run, frames: string[], now: number): void {
+  /** The sprite's frame for this beat, off the pack's own fishing rows (lib/stackacres-td/fishing-cast.ts). */
+  private pose(fisher: Fisher, run: Run, now: number, reducedMotion: boolean): void {
     const a = run.angling;
-    const t = Math.min(1, Math.max(0, (now - a.since) / Math.max(1, a.until - a.since)));
-    let frame: string;
+    const age = now - a.since;
+    const t = Math.min(1, Math.max(0, age / Math.max(1, a.until - a.since)));
+    const through = (count: number): number => Math.min(count - 1, Math.floor(t * count));
+    const loop = (count: number, ms: number): number => (reducedMotion ? 0 : Math.floor(Math.max(0, age) / ms) % count);
     switch (a.phase) {
       case "cast":
-        frame = frames[Math.min(3, Math.floor(t * 4))];
+        run.pose = { beat: "throw", index: through(9) };
         break;
       case "wait":
-        frame = frames[3];
+        run.pose = { beat: "wait", index: loop(6, REST_FRAME_MS) };
         break;
-      case "bite":
-        frame = Math.floor((now - a.since) / TWITCH_MS) % 2 === 0 ? frames[3] : frames[2];
+      case "bite": {
+        const [beat, index] = FIGHT[loop(FIGHT.length, TENSION_FRAME_MS)];
+        run.pose = { beat, index };
         break;
+      }
       case "reel":
-        frame = frames[Math.max(0, 3 - Math.floor(t * 4))];
-        break;
       case "lose":
-        frame = frames[t < 0.5 ? 2 : 1];
+        run.pose = { beat: "caught", index: through(BRING_IN_FRAMES) };
         break;
       default:
-        frame = frames[0];
+        // Holding the fish up, or resting before the next cast: the line is in and the rod is at his side.
+        run.pose = { beat: "caught", index: BRING_IN_FRAMES + loop(4, REST_FRAME_MS) };
     }
-    if (fisher.sprite.frame.name !== frame) fisher.sprite.setFrame(frame);
+    const frame = fisher.sprite.anims.get(`${run.pose.beat}_${run.facing}`)?.frames[run.pose.index]?.textureFrame;
+    if (frame !== undefined && fisher.sprite.frame.name !== String(frame)) fisher.sprite.setFrame(frame);
   }
 
   private showFish(fisher: Fisher, run: Run): void {

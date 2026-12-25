@@ -33,7 +33,6 @@ The one list of launch work. Claude and Codex both read it before starting and u
 
 ## Waiting on Kayo
 
-- Apply `20261225010100`? It permanently deletes the old showcase tables.
 - The economy questions in the launch audit (carrots, bread cost, hen requirements, house rent).
 
 ## Background

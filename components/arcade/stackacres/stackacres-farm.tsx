@@ -302,7 +302,9 @@ import {
   type StackAcresEquipment,
 } from "@/lib/stackacres/hoes";
 import {
+  HIRED_HAND_BEDS_TO_HIRE,
   HIRED_HAND_CHORES_EVERY_MS,
+  HIRED_HAND_DAILY_WAGE,
   HIRED_HAND_NAME,
   HIRED_HAND_QUIT,
   type HiredHandChores,
@@ -5350,6 +5352,25 @@ function StackAcresFarmScreen({
                 friendship={friendship[giftDialogue.npc]}
                 result={giftDialogue}
                 busy={pendingByPrefix(`give-gift:${giftDialogue.npc}`)}
+                hand={
+                  giftDialogue.npc === "ray" && (hand || (soilTiles.length >= HIRED_HAND_BEDS_TO_HIRE && gold >= HIRED_HAND_DAILY_WAGE))
+                    ? {
+                        hired: hand !== null,
+                        name: HIRED_HAND_NAME,
+                        wage: HIRED_HAND_DAILY_WAGE,
+                        busy: pendingByPrefix("hire-hand") || pendingByPrefix("dismiss-hand"),
+                        onHire: () => {
+                          buySound();
+                          setGiftDialogue(null);
+                          void act({ action: "hire-hand" });
+                        },
+                        onDismiss: () => {
+                          setGiftDialogue(null);
+                          void act({ action: "dismiss-hand" });
+                        },
+                      }
+                    : undefined
+                }
                 onGift={(item) => onGiveGift(giftDialogue.npc, item)}
                 onClose={() => setGiftDialogue(null)}
               />

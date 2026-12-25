@@ -575,7 +575,7 @@ interface StackAcresResponse {
     produced: { item: MachineProcessedItem; quantity: number } | null;
     readyAt: string | null;
   };
-  sold?: { item: MachineItemId; quantity: number; gold: number };
+  sold?: { item: MachineItemId; quantity: number; gold: number; net: number };
   vatCollected?: { quantity: number; tier: 1 | 2 | 3; stars: 1 | 2 | 3; multiplier: number; gold: number };
   /** Set by a successful `catch-fish` response; every other action's answer
    *  leaves this undefined. Which fish is the server's own dice roll --

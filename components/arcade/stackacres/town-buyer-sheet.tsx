@@ -72,7 +72,11 @@ export function TownBuyerSheet({
     else if (result.sold)
       setNote({
         tone: "paid",
-        text: `Sold ${machineItemLabel(result.sold.item, result.sold.quantity)} for ${result.sold.gold.toLocaleString()} Gold.`,
+        text:
+          `Sold ${machineItemLabel(result.sold.item, result.sold.quantity)} for ${result.sold.gold.toLocaleString()} Gold.` +
+          (result.sold.net < result.sold.gold
+            ? ` ${(result.sold.gold - result.sold.net).toLocaleString()} went to land upkeep.`
+            : ""),
       });
   };
 

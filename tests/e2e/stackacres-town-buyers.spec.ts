@@ -53,7 +53,7 @@ test("nobody in town buys Stone, so the farm keeps it for building", async ({ co
   // No buyer takes it: the sale is refused and the Stone stays put.
   for (const buyer of ["grain-elevator", "general-store"]) {
     const refused = await context.request.post("/api/stackacres/actions", {
-      data: { action: "sell", buyer, item: "stone", quantity: 3 },
+      data: { action: "sell", buyer, item: "stone", quantity: 3, key: crypto.randomUUID() },
     });
     expect(refused.ok()).toBe(false);
   }
@@ -87,7 +87,7 @@ test("Hank at the sale barn sells young stock and buys it back", async ({ contex
 test("a sale that names no buyer is refused", async ({ context }) => {
   await admit(context);
   const response = await context.request.post("/api/stackacres/actions", {
-    data: { action: "sell", item: "eggs", quantity: 1 },
+    data: { action: "sell", item: "eggs", quantity: 1, key: crypto.randomUUID() },
   });
   expect(response.status()).toBe(400);
 });

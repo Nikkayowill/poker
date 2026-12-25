@@ -142,7 +142,7 @@ test("StackAcres runs on Gold alone: seeding debits it, and the sell/exchange ac
     // refusal is the hole the wood/stone migration closed: the RPC used to
     // write a zero row and return 0, which every caller read as success.
     const nothing = await api.post("/api/stackacres/actions", {
-      data: { action: "sell", buyer: "general-store", item: "eggs", quantity: 1 },
+      data: { action: "sell", buyer: "general-store", item: "eggs", quantity: 1, key: crypto.randomUUID() },
     });
     expect(nothing.status()).toBe(409);
     expect((await nothing.json()) as { error?: string }).toMatchObject({ error: "Not enough on hand." });

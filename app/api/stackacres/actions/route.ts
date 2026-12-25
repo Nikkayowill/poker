@@ -587,7 +587,7 @@ const bodySchema = z.discriminatedUnion("action", [
  */
 const requestSchema = z.intersection(bodySchema, z.object({ key: intentKeySchema }));
 
-type StackAcresAction = z.infer<typeof bodySchema>;
+type StackAcresAction = z.infer<typeof requestSchema>;
 
 /**
  * One action to one service call. A switch rather than a ternary chain so that
@@ -703,7 +703,8 @@ function run(token: string, action: StackAcresAction, now: Date) {
     case "work":
       return workStackAcres(token, now);
     case "sell":
-      return sellStackAcresItem(token, { item: action.item, quantity: action.quantity, buyer: action.buyer }, now);
+      // POST refuses a sale without a key before it gets here.
+      return sellStackAcresItem(token, { item: action.item, quantity: action.quantity, buyer: action.buyer, key: action.key! }, now);
     case "ship-livestock":
       return shipStackAcresLivestock(token, now);
     case "process":
@@ -872,10 +873,13 @@ export async function POST(request: NextRequest) {
     // also passed to `runStackAcresAction` itself (its own default is
     // `new Date()`), so a replay/in-flight answer's view is read at the same
     // simulated moment as the action that triggered it.
+    // A sale is replayed from its receipt, which outlives the short duplicate guard below.
+    const sale = action.action === "sell";
+    if (sale && !action.key) return NextResponse.json({ error: "Try that sale again." }, { status: 400 });
     const slot = farmTarget(request);
     const result = await withStackAcresSaveSlot(slot, () => runStackAcresAction(
       token,
-      action.key ?? crypto.randomUUID(),
+      sale ? null : (action.key ?? crypto.randomUUID()),
       action.action,
       async () => {
         await storeStackAcresFarmBoardBeforeAction(token, now);

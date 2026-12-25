@@ -117,7 +117,7 @@ def shadows():
 
 
 def planting():
-    # Leave the kitchen beds, greenhouses and the field free for saved crops.
+    # Leave lawns, greenhouses and the field free for saved crops.
     for cx, cy, radius in [(158,166,25), (195,331,16), (281,334,14), (334,338,10),
                            (441,307,15), (357,181,20), (494,462,16), (701,470,20),
                            (835,442,15), (990,299,18), (839,236,16), (190,573,13),
@@ -144,15 +144,10 @@ def planting():
         place(key, x, y)
 
 
-def repair_pier():
-    # The original end piece was a half-width side, leaving walkable water.
-    # Extend the deck to cover both lanes, with paired posts and mooring rope.
+def dress_pier():
     dock = next(p for p in area["props"] if p.get("tag") == "dock")
     rect = frames[dock["frame"]]["frame"]
     x, y = rect["x"], rect["y"]
-    plank = sheet.crop((x, y+48, x+32, y+64))
-    for dy in range(0, 48, 16):
-        sheet.paste(plank, (x, y+dy))
     draw = ImageDraw.Draw(sheet)
     for off in (0, 43, 86):
         for side in (0, 26):
@@ -165,66 +160,10 @@ def repair_pier():
     sheet.save(dest/"props.png", optimize=True)
 
 
-def old_plot(x, y):
-    # hoeable.ts also allows beds on every walkable square in these plots.
-    return (4 <= x <= 10 and 12 <= y <= 18) or (22 <= x <= 27 and 30 <= y <= 34)
-
-
-def collisions():
-    # Canopy overlap is scenery. Keep the edge, water, and actual tree trunks.
-    pond = {tuple(t) for t in area["ambient"]["pond"]}
-    area["blocked"] = [[x,y] for x,y in area["blocked"]
-                       if x in (0,63) or y in (0,51) or (x,y) in pond]
-    blocked = {tuple(t) for t in area["blocked"]}
-    for p in area["props"]:
-        if len(p["blocks"]) > 1:
-            # Test the opaque foot of the sprite, excluding transparent padding
-            # and tiles touched by only a corner of a crate or a roof eave.
-            r = frames[p["frame"]]["frame"]
-            left, top = p["x"]-p["ax"], p["y"]-p["ay"]
-            alpha = sheet.crop((r["x"],r["y"],r["x"]+p["w"],r["y"]+p["h"])).getchannel("A")
-            def coverage(x, y):
-                dx, dy = x*16-left, y*16-top
-                return sum(alpha.crop((dx,dy,dx+16,dy+16)).histogram()[128:])
-            tiles = [[x,y] for x,y in p["blocks"] if coverage(x,y) >= 84]
-            if p["w"] <= 48 and p["h"] <= 48:
-                foot = [p["x"]//16, (p["y"]-5)//16]
-                tiles = [[x,y] for x,y in tiles if y == foot[1]]
-                if not tiles:
-                    if foot not in p["blocks"] or not coverage(*foot):
-                        foot = max(p["blocks"], key=lambda t: coverage(*t))
-                    tiles = [foot] if coverage(*foot) else []
-            elif len(tiles) >= 6:
-                # Depth strips assume each wall starts at the back row.
-                back = min(y for x,y in tiles)
-                columns = {x for x,y in tiles if y == back}
-                tiles = [[x,y] for x,y in tiles if x in columns]
-            elif not tiles:
-                # Thin arch posts, leaving the opening clear.
-                tiles = [[x,y] for x,y in p["blocks"] if coverage(x,y) >= 48]
-            p["blocks"] = [t for t in p["blocks"] if t in tiles or old_plot(*t)]
-            assert all(coverage(*t) for t in p["blocks"])
-        blocked.update(map(tuple, p["blocks"]))
-    grid = Path("lib/stackacres/homestead-ground.ts")
-    prefix, marker, _ = (root/grid).read_text().partition("export const HOMESTEAD_WALKABLE_ROWS")
-    assert marker
-    prefix = prefix.replace("no water, no treeline, nothing standing there", "including the repaired pier")
-    rows = ["".join("0" if (x,y) in blocked else "1" for x in range(64)) for y in range(52)]
-    (out/grid).parent.mkdir(parents=True, exist_ok=True)
-    (out/grid).write_text(prefix + marker + ": readonly string[] = [\n" +
-                          "".join(f'  "{row}",\n' for row in rows) + "];\n")
-    (dest/"area.json").write_text(json.dumps(area, separators=(",",":")))
-
-
-# Centre the scarecrow's arms over both rows of its existing plot footprint.
-for prop in area["props"]:
-    if prop["frame"] == "p112_0":
-        prop["y"] += 14
-
 texture()
 masonry()
 shadows()
 planting()
-repair_pier()
-collisions()
+dress_pier()
+
 ground.resize((2048,1664), Image.NEAREST).save(dest/"ground-0.png", optimize=True)

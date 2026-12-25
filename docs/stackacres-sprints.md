@@ -20,7 +20,7 @@ The one list of launch work. Claude and Codex both read it before starting and u
 | Till, upkeep and cat ledger keys after farm 1 is deleted | PR #928 |
 | Old browser tests repaired, hired hand fixes | PR #928 |
 | Save lockdown applied to production | `20261225132439` |
-| Homestead facelift, with tighter collisions | `feat/stackacres-homestead-facelift` |
+| Homestead facelift, open lawns for player layouts, and dock alignment | `feat/stackacres-homestead-facelift` |
 
 ## To do, in order
 

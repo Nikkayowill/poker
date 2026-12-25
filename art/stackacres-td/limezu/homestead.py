@@ -14,7 +14,7 @@ from PIL import Image
 
 sys.path.insert(0, os.path.dirname(__file__))
 from autotile import Block, paint_padded
-from homestead_debris import debris_sprites, paint_dry_furrows
+from homestead_debris import debris_sprites
 
 BASE, REPO = sys.argv[1], sys.argv[2]
 W, H = 64, 52
@@ -28,7 +28,7 @@ def img(p):
     if p not in _c: _c[p] = Image.open(p).convert("RGBA")
     return _c[p]
 def prop(n):
-    for d in ("Props_and_Buildings_16x16", "Fruit_Trees_16x16", "Pickup_Items_16x16", "Fences_16x16"):
+    for d in ("Props_and_Buildings_16x16", "Fruit_Trees_16x16", "Pickup_Items_16x16"):
         for suf in ("_16x16.png", ".png"):
             f = f"{SF}/{d}/{n}{suf}"
             if os.path.exists(f): return img(f)
@@ -86,8 +86,6 @@ dirt |= ellipse(29, 24.5, 10.5, 4.6, .45)     # the big shared yard
 dirt |= ellipse(41.5, 24.5, 7.5, 3.4, .4)     # barn apron
 dirt |= ellipse(16.5, 22.5, 6.5, 3, .4)       # farmhouse front
 dirt |= ellipse(12, 34.5, 5.5, 3, .4)         # workshop apron
-dirt |= ellipse(24, 29.5, 3.2, 2, .4)         # chicken run floor
-dirt |= ellipse(56, 21, 4.2, 5.2, .35)        # paddock floor
 stroke(dirt, [(-3, 38), (4, 37.2), (10, 36), (17, 31), (23, 28), (30, 27.6), (40, 27), (47, 29), (53, 31.5), (60, 33), (67, 34)], 1.5)
 stroke(dirt, [(25.5, 21.5), (24.8, 16), (24.9, 11)], 1.0)               # to the dock
 stroke(dirt, [(53, 27), (58, 22), (60, 14), (60.8, 7), (62.5, 1)], 1.15)  # trail into the north forest
@@ -108,16 +106,6 @@ for y in range(H):
         v = N3[y, x] > .55 and rng.random() < .22 or rng.random() < .04
         canvas.alpha_composite(rng.choice(gvar) if v else grass, (x * 16, y * 16))
 
-# kitchen garden beside the farmhouse and a vegetable plot by the barn: fenced soil
-fence_cells = []
-def fenced_plot(x0, y0, x1, y1):
-    m = np.zeros((H, W), bool); m[y0 + 1:y1, x0 + 1:x1] = True
-    return m
-garden = fenced_plot(3, 11, 11, 19)
-plot2 = fenced_plot(21, 29, 28, 35)
-soil = tidy(garden | plot2, 1)
-paint_padded(soil, Block(AUTO, 12, bg_override=(73, 150, 87)), canvas)
-paint_dry_furrows(canvas)
 paint_padded(dirt, Block(AUTO, 0), canvas)
 paint_padded(water, Block(AUTO, 2), canvas)
 
@@ -132,7 +120,12 @@ def erode(m, k=1):
         p = np.pad(out, 1, mode='edge'); out = out & p[:-2, 1:-1] & p[2:, 1:-1] & p[1:-1, :-2] & p[1:-1, 2:]
     return out
 deep = erode(water, 2); dirt_in = erode(dirt, 1)
-grass_open = ~(water | dirt | soil)
+grass_open = ~(water | dirt)
+# Keep the three open lawns clear of procedural trees and wild land.
+lawn = np.zeros((H, W), bool)
+lawn[11:20, 3:12] = True
+lawn[29:36, 21:29] = True
+lawn[13:29, 51:63] = True
 for _ in range(900):
     x, y = rng.randrange(W), rng.randrange(H)
     if grass_open[y, x] and N3[y, x] > .45 and rng.random() < .35:
@@ -146,11 +139,10 @@ for _ in range(500):
     if deep[y, x] and rng.random() < .12:
         canvas.alpha_composite(rng.choice(PWATER), (x * 16, y * 16))
 
-occ = np.zeros((H, W), bool); occ |= water; occ |= dirt; occ |= np.pad(soil, 0)
+occ = water | dirt | lawn
 objs = []
-KIND = "prop"
-def emit(t, kind=None, tag=None, passable=False):
-    objs.append({"base": t[0], "im": t[1], "lx": int(t[2]), "ty": int(t[3]), "kind": kind or KIND, "tag": tag, "passable": passable})
+def emit(t, kind="prop", tag=None, passable=False):
+    objs.append({"base": t[0], "im": t[1], "lx": int(t[2]), "ty": int(t[3]), "kind": kind, "tag": tag, "passable": passable})
     return objs[-1]
 
 def put(sprite, cx, bottom, trim=True, block=True, pad=1, tag=None):
@@ -178,39 +170,24 @@ put(prop("Silos_1"), 31.6, 21.0, trim=False, pad=2)                             
 put(prop("Tractor_Left_Side"), 37.6, 27.4)
 for n, cx, by in [("Hay_Fresh_Pile", 46.8, 26.4), ("Raw_Bale_Big", 48.2, 24.8), ("Raw_Bale_Small", 49.4, 25.2),
                   ("Drinking_Trough_Horizontal_Full", 55.2, 25.4), ("Hay_Manger_Horizontal_Full", 57.8, 20.4),
-                  ("Chicken_Coop", 23.8, 29.4), ("Henhouse", 27.6, 30.2), ("Scarecrow", 24.4, 32.6),
+                  ("Chicken_Coop", 23.8, 29.4), ("Henhouse", 27.6, 30.2), ("Scarecrow", 24.4, 33.2),
                   ("Sign_1", 5.6, 38.6), ("Sign_2", 60.4, 34.4), ("Sign_1", 29.6, 22.3),
                   ("Stone_Oven_1", 6.2, 14.0)]:
     put(prop(n), cx, by, block=not n.startswith(("Sign", "Raw", "Hay_F")), tag={("Sign_1", 29.6, 22.3): "signpost", ("Hay_Manger_Horizontal_Full", 57.8, 20.4): "paddock"}.get((n, cx, by)))
 put(ext("11_Camping_Singles_16x16", "Camping_16x16_Sign_7"), 63.0, 3.0, block=False, tag="trail")
 
 # dock: one tagged picture, the planks running north out over the lake
-pier = Image.new("RGBA", (32, 7 * 16), (0, 0, 0, 0))
-for i in range(4): pier.alpha_composite(ext("11_Camping_Singles_16x16", "Camping_16x16_Pier_11"), (0, 3 * 16 + i * 16))
-pier.alpha_composite(ext("11_Camping_Singles_16x16", "Camping_16x16_Pier_1"), (0, 0))
-emit((12 * 16, pier, int(24.9 * 16 - 16), 5 * 16), "pier", "dock"); occ[5:12, 22:27] = True
+dock_x, dock_y, dock_length = 24, 5, 7
+pier = Image.new("RGBA", (32, dock_length * 16))
+plank = ext("11_Camping_Singles_16x16", "Camping_16x16_Pier_11")
+for i in range(dock_length): pier.alpha_composite(plank, (0, i * 16))
+emit(((dock_y + dock_length) * 16, pier, dock_x * 16, dock_y * 16), "pier", "dock")
+occ[5:12, 22:27] = True
 
-KIND = "fence"
-# ---- fences: axis-aligned runs, stepped corners
-FD = f"{SF}/Fences_16x16"
-def fence_img(n): return img(f"{FD}/Wooden_Fence_Type_1_Brown_{n}_16x16.png")
-def fence_run(p0, p1, closed=True, gaps=()):
-    (x0, y0), (x1, y1) = p0, p1
-    for x in range(x0, x1 + 1):
-        for y in ((y0, y1) if closed else (y1,)):
-            if (x, y) in gaps: continue
-            emit((y * 16 + 12, fence_img("Modular_1"), x * 16, y * 16)); occ[y, x] = True
-    for y in range(y0 + 1, y1):
-        for x in (x0, x1):
-            if (x, y) in gaps: continue
-            emit((y * 16 + 12, fence_img("4"), x * 16, y * 16)); occ[y, x] = True
-fence_run((3, 11), (11, 19), gaps={(10, 19), (11, 18)})      # kitchen garden
-fence_run((21, 29), (28, 35), gaps={(27, 29), (28, 30)})     # vegetable plot
-fence_run((51, 13), (62, 28), gaps={(51, 20), (51, 21), (51, 22), (55, 28), (56, 28)})     # paddock
-
-# Preserve the established map's random stream after retiring the placeholder crop props.
-for _ in range(int(soil.sum())):
-    rng.randrange(4)
+# Pin the vegetation stream independently of terrain texture. Moving a tree
+# would invalidate saved beds and change the wild tiles used to deal obstacles.
+rng = random.Random(11)
+rng.getrandbits(17327 * 32)
 
 TUFT_FLOWERS = [img(f"{SF}/Props_and_Buildings_16x16/Grass_Tufts_Flowers_{i}.png") for i in (1, 2, 3, 5, 7, 9)]
 # ---- yard life, orchard, more animals
@@ -275,9 +252,10 @@ for _ in range(14000):
     if free(x, y, r, .36): add_tree(x, y, name, r)
 # wild land: clumps with bushes, saplings and under-growth around each, leaving open glades
 centers = []
+clump_ground = grass_open & ~erode(lawn)
 for _ in range(400):
     x, y = rng.uniform(8, 56), rng.uniform(31, 47)
-    if dirt[int(y), int(x)] or water[int(y), int(x)] or soil[int(y), int(x)] or in_glade(x, y): continue
+    if not clump_ground[int(y), int(x)] or in_glade(x, y): continue
     if all((x - a) ** 2 + (y - b) ** 2 > 14 for a, b in centers): centers.append((x, y))
 BUSH = sorted(glob.glob(f"{ME}/17_Garden_Singles_16x16/ME_Singles_Garden_16x16_Bush_?.png"))
 ROCKS = sorted(glob.glob(f"{ME}/11_Camping_Singles_16x16/ME_Singles_Camping_16x16_Rock_*.png"))
@@ -294,7 +272,7 @@ for (cx, cy) in centers:
     for _ in range(rng.randint(9, 17)):
         a = rng.uniform(0, 6.28); d = rng.uniform(.4, 4.2); x, y = cx + math.cos(a) * d, cy + math.sin(a) * d * .75
         xi, yi = int(x), int(y)
-        if not (0 <= xi < W and 0 <= yi < H) or dirt[yi, xi] or water[yi, xi] or soil[yi, xi] or exclude[yi, xi]: continue
+        if not (0 <= xi < W and 0 <= yi < H) or dirt[yi, xi] or water[yi, xi] or exclude[yi, xi]: continue
         pick = rng.random()
         if pick < .10:
             st = rng.choice(STUMPS); emit((y * 16 + 8, st, int(x * 16 - st.width / 2 + 8), int(y * 16 + 12 - st.height)), "wildveg"); exclude[yi, xi] = True; continue
@@ -305,9 +283,12 @@ for (cx, cy) in centers:
         exclude[yi, xi] = True
 for (n, x, y) in [("Rock_Medium", 19.5, 40.2), ("Rock_Big", 38.5, 44.4), ("Rock_Small", 47, 36), ("Rock_Medium", 6.4, 29.5), ("Rock_Small", 49, 31.2)]:
     put(prop(n), x, y)
-# fruit trees by the farmhouse, and a hedge-like row of bushes along the garden fence
+# fruit trees by the farmhouse
 for (x, y, n) in [(5.0, 24.0, "Fruit_Tree_Apple_Ripe_Big"), (8.2, 25.6, "Fruit_Tree_Apple_Unripe_Big"), (2.6, 27.4, "Fruit_Tree_Apple_Ripe_Big")]:
     add_tree(x, y, n, 2.0)
+# Flower accents along the north edge of the east lawn and the southern treeline.
+for x, y, variant in [(55, 14, 9), (53, 14, 8), (2, 49, 7), (63, 48, 9)]:
+    emit((y * 16, TUFT[variant - 1], x * 16, y * 16), "decor")
 # tufts and flowers everywhere else, clustered by noise rather than sprinkled
 for _ in range(5200):
     x, y = rng.randrange(0, W), rng.randrange(2, H)
@@ -359,8 +340,6 @@ def footprint(rec):
     if kind in ("tree", "grove"):
         cx = lx + w // 2
         return {(cx // T, (int(rec["base"]) - 1) // T)}
-    if kind == "fence":
-        return {(lx // T, ty // T)}
     if kind in ("prop", "wildveg"):
         big = h >= 64 or w >= 64
         depth = min(int(h * .55), 80) if big else 12
@@ -428,13 +407,45 @@ json.dump({"frames": {n: {"frame": {"x": x, "y": y, "w": w, "h": h}, "rotated": 
                     for n, (x, y, w, h) in atlas.items()},
            "meta": {"image": "props.png", "size": {"w": SHEET_W, "h": SHEET_H}}}, open(f"{OUT}/props.json", "w"), separators=(",", ":"))
 
-# props, blocked tiles, and the crowns that hide ground
+def trim_footprint(p, im):
+    """Ignore transparent padding and small corners of crates and roof eaves."""
+    if len(p["blocks"]) <= 1:
+        return
+    left, top = p["x"] - p["ax"], p["y"] - p["ay"]
+    alpha = im.getchannel("A")
+
+    def coverage(x, y):
+        dx, dy = x*16-left, y*16-top
+        return sum(alpha.crop((dx,dy,dx+16,dy+16)).histogram()[128:])
+    tiles = [[x,y] for x,y in p["blocks"] if coverage(x,y) >= 84]
+    if p["w"] <= 48 and p["h"] <= 48:
+        foot = [p["x"]//16, (p["y"]-5)//16]
+        tiles = [[x,y] for x,y in tiles if y == foot[1]]
+        if not tiles:
+            if foot not in p["blocks"] or not coverage(*foot):
+                foot = max(p["blocks"], key=lambda t: coverage(*t))
+            tiles = [foot] if coverage(*foot) else []
+    elif len(tiles) >= 6:
+        # Depth strips assume each wall starts at the back row.
+        back = min(y for x,y in tiles)
+        columns = {x for x,y in tiles if y == back}
+        tiles = [[x,y] for x,y in tiles if x in columns]
+    elif not tiles:
+        # Thin arch posts, leaving the opening clear.
+        tiles = [[x,y] for x,y in p["blocks"] if coverage(x,y) >= 48]
+    p["blocks"] = tiles
+    assert all(coverage(*t) for t in p["blocks"])
+
+
+# Keep planting clear of full prop footprints outside the lawns, even where
+# the farmer can walk under eaves. On lawns only solid feet take up space.
+stand = np.zeros((H, W), bool)
 blockers, crown = set(), np.zeros((H, W), int)
 props = []
 for rec in kept:
     im = rec["im"]; w, h = im.size; bottom = rec["ty"] + h
     blocks = sorted(b for b in footprint(rec) if 0 <= b[0] < W and 0 <= b[1] < H)
-    blockers.update(blocks)
+    for x, y in blocks: stand[y, x] = True
     if rec["kind"] in ("tree", "grove"):
         for ty_ in range(max(0, (rec["ty"] + int(h * .3)) // T), min(H - 1, (bottom - 1) // T) + 1):
             for tx_ in range(max(0, rec["lx"] // T), min(W - 1, (rec["lx"] + w - 1) // T) + 1): crown[ty_, tx_] += 1
@@ -444,27 +455,24 @@ for rec in kept:
     if rec["passable"]: p["passable"] = True
     if rec["tag"]: p["tag"] = rec["tag"]
     if rec["tag"] == "dock": p["flat"] = True     # drawn under the farmer, who walks out along it
+    trim_footprint(p, im)
+    blockers.update(map(tuple, p["blocks"]))
     props.append(p)
 
-dense = (crown >= 2) & ~dirt
-blocked_mask = water | dense | (ring & ~dirt)
-deck = np.zeros((H, W), bool); deck[5:12, 24:26] = True       # the dock's planks are walked on, water under them or not
-blocked_mask &= ~deck
+blocked_mask = water | (ring & ~dirt)
+blocked_mask[dock_y:dock_y + dock_length, dock_x:dock_x + pier.width // T] = False
 blocked = [[int(x), int(y)] for y, x in zip(*np.where(blocked_mask))]
 
-# what the hoe may break: open grass with nothing standing on it and no crown over it
-stand = np.zeros((H, W), bool)
-for (tx, ty) in blockers: stand[ty, tx] = True
-pen = np.zeros((H, W), bool); pen[13:29, 51:63] = True; pen[11:20, 3:12] = True; pen[29:36, 21:29] = True
+# The same solid tiles drive movement and planting.
+walk = ~blocked_mask
+for tx, ty in blockers: walk[ty, tx] = False
 hidden = np.zeros((H, W), bool)       # ground a building's picture covers: no bed under a roof
 for rec in kept:
     if rec["kind"] == "prop" and (rec["im"].width >= 48 or rec["im"].height >= 48):
         hidden[max(0, rec["ty"] // T):min(H, (rec["ty"] + rec["im"].height - 1) // T + 1), max(0, rec["lx"] // T):min(W, (rec["lx"] + rec["im"].width - 1) // T + 1)] = True
 for (fx_, fy_) in forage_tiles: hidden[fy_, fx_] = True
-hoe = grass_open & ~stand & (crown == 0) & ~ring & ~pen & ~blocked_mask & ~hidden
-hoe &= ~np.pad(stand, 0)
-wild = hoe & wild_zone
-walk = ~(blocked_mask | stand | water)
+hoe = grass_open & walk & ~ring & (lawn | (~stand & (crown == 0) & ~hidden))
+wild = hoe & wild_zone & ~lawn
 # acres: 6 x 6 squares over the wild land, numbered across then down
 def grid_cells(oy, ox):
     out = []
@@ -511,7 +519,7 @@ export const HOMESTEAD_WILD_ROWS: readonly string[] = [
 {body(wild)},
 ];
 
-/** "1" where the farmer can walk: no water, no treeline, nothing standing there. */
+/** "1" where the farmer can walk: including the dock. */
 export const HOMESTEAD_WALKABLE_ROWS: readonly string[] = [
 {body(walk)},
 ];

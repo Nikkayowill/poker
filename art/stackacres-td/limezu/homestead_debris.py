@@ -1,4 +1,4 @@
-"""Native-size pixel art for the Homestead’s old plots and clearable debris."""
+"""Native-size pixel art for the Homestead’s clearable debris."""
 from PIL import Image, ImageDraw
 
 
@@ -51,19 +51,3 @@ def cat_frames(sprite):
         for anim, images in [("idle", [rest]), ("walk", [rest, stride])]:
             frames.extend((f"cat_{anim}_{direction}_{i}", im) for i, im in enumerate(images))
     return frames, {"w": w, "h": h + 1, "foot": h + 1, "idle": 1, "walk": 2, "eat": 0}
-
-
-def paint_dry_furrows(canvas, scale=1):
-    """Shallow, broken rows worn into the two fenced plots."""
-    overlay = Image.new("RGBA", canvas.size)
-    draw = ImageDraw.Draw(overlay)
-    for x0, y0, x1, y1 in ((4, 12, 11, 19), (22, 30, 28, 35)):
-        left, right = x0 * 16 + 6, x1 * 16 - 8
-        for row in range(y0, y1):
-            y = row * 16 + 10
-            gap = left + 25 + (row % 3) * 18
-            for a, b in ((left + row % 3, gap), (gap + 7, right - row % 4)):
-                draw.line((a * scale, y * scale, b * scale, y * scale), fill=(116, 77, 42, 100), width=scale)
-                draw.line(((a + 2) * scale, (y + 1) * scale, (b - 1) * scale, (y + 1) * scale),
-                          fill=(191, 143, 83, 90), width=scale)
-    canvas.alpha_composite(overlay)

@@ -22,7 +22,7 @@
  */
 
 import { FAR_FIELD_MAP_X, isFarFieldHoeable } from "./far-field-ground";
-import { HOMESTEAD_HOEABLE_ROWS, HOMESTEAD_MAP_HEIGHT, HOMESTEAD_MAP_WIDTH, HOMESTEAD_WALKABLE_ROWS, HOMESTEAD_WILD_ROWS } from "./homestead-ground";
+import { HOMESTEAD_HOEABLE_ROWS, HOMESTEAD_MAP_HEIGHT, HOMESTEAD_MAP_WIDTH, HOMESTEAD_WILD_ROWS } from "./homestead-ground";
 import { SOIL_TILE } from "./soil";
 import { CROP_FIELD_BEDS } from "./world";
 
@@ -94,15 +94,8 @@ export function mapToSoilTile(mx: number, my: number): { tx: number; ty: number 
   return { tx: mx - SOIL_TO_MAP.tx, ty: my - SOIL_TO_MAP.ty };
 }
 
-/** The dry plots drawn inside the garden and the old vegetable patch fences. */
-function isOldPlotTile(mx: number, my: number): boolean {
-  return (mx >= 4 && mx <= 10 && my >= 12 && my <= 18) ||
-    (mx >= 22 && mx <= 27 && my >= 30 && my <= 34);
-}
-
 /** Whether a bed may be broken at this soil tile: the server's whole check. */
 export function isHoeableSoilTile(tx: number, ty: number): boolean {
   const { mx, my } = soilToMapTile(tx, ty);
-  return isHoeableMapTile(mx, my) ||
-    (isOldPlotTile(mx, my) && HOMESTEAD_WALKABLE_ROWS[my]?.[mx] === "1");
+  return isHoeableMapTile(mx, my);
 }

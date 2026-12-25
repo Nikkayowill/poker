@@ -674,7 +674,7 @@ describe("the Crop Fields start overgrown", () => {
 });
 
 describe("Ray's Kitchen Garden", () => {
-  it("starts with no stock and lets the player clear and plant the dry garden", async () => {
+  it("starts with no stock and lets the player clear the weeds and plant on the grass", async () => {
     const token = randomUUID();
     const initial = await readStackAcres(token, T0);
     expect(initial.units).toEqual([]);

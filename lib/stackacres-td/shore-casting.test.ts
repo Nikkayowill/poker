@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { HOMESTEAD_DOCK_END } from "./field";
 import { findPath } from "./movement";
 import { CAST_MAX_REACH, CAST_MIN_REACH } from "./fishing-cast";
 import { nearestShoreSpot, shoreAt, shoreReach } from "./shore-casting";
@@ -109,9 +110,9 @@ describe("the Homestead dock", async () => {
 
   it("is reachable on foot from the farmhouse door", () => {
     const grid = { width: 64, height: 52, tile: area.tile, blocked: new Set(area.blocked.map(([tx, ty]) => `${tx},${ty}`)) };
-    const path = findPath(grid, { x: 472, y: 408 }, { x: 398, y: 96 });
+    const path = findPath(grid, { x: 472, y: 408 }, HOMESTEAD_DOCK_END);
     const last = path[path.length - 1];
-    expect(last).toEqual({ x: 398, y: 96 });
+    expect(last).toEqual(HOMESTEAD_DOCK_END);
   });
 
   it("is drawn under the farmer", () => {
@@ -119,7 +120,7 @@ describe("the Homestead dock", async () => {
   });
 
   it("has water to cast into from its far end", () => {
-    expect(shoreAt(inPond, { x: 398, y: 96 })).not.toBeNull();
+    expect(shoreAt(inPond, HOMESTEAD_DOCK_END)).not.toBeNull();
   });
 
   it("has a bank to cast from along the pond", () => {

@@ -1,3 +1,4 @@
+import { mapToSoilTile } from "../../lib/stackacres/hoeable";
 import { admitWithWeather, expect, test, type APIRequestContext, type BrowserContext, type Page } from "./fixtures";
 import { dismissRay } from "./farm";
 
@@ -29,10 +30,9 @@ interface TopdownHandle {
   };
 }
 
-// In the yard south of the house: the farmer stands one square north of the bed tile, facing down once pushed, with open grass the hoe can break.
-const YARD_START = { x: 504, y: 472 };
-/** The bed tile just south of YARD_START. */
-const BED_TILE = { tx: -1, ty: 8 };
+// Hoe the former south fence line, facing down from the grass one tile north.
+const BED_TILE = mapToSoilTile(26, 35);
+const YARD_START = { x: 26 * 16 + 8, y: 34 * 16 + 8 };
 const ADMIN_SECRET = "playwright-admin-secret";
 const LANDSCAPE_PHONE = { width: 844, height: 390 };
 /** Longer than any press below is allowed to take to show up. */

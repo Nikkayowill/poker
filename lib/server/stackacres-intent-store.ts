@@ -1,4 +1,7 @@
 import "server-only";
+import { SAVE_GONE_REASON } from "@/lib/stackacres/save-visit";
+import { currentStackAcresSaveSlot } from "./stackacres-save-slot-context";
+import { ArcadeRequestError } from "./arcade-request";
 import { adminClient } from "./supabase-admin";
 
 /**
@@ -120,32 +123,26 @@ async function sweepExpired(now: number): Promise<void> {
       .from("homestead_action_keys")
       .delete()
       .eq("profile_id", row.profile_id)
-      .eq("key", row.key);
+      .eq("key", row.key)
+      .lt("created_at", cutoff);
   }
 }
 
-/**
- * Claims one intent, or reports what the twin that beat us to it is doing.
- *
- * The insert is the whole race: exactly one caller can create the row, and
- * everyone else reads what that caller left. `ON CONFLICT DO NOTHING` plus a
- * follow-up read rather than an upsert, because an upsert would overwrite a
- * finished twin's stored result with an empty one.
- */
+/** The database claims the key under the same slot lock used by reset. */
 export async function claimStackAcresIntent(
   profileId: string,
   key: string,
   action: string,
   now = Date.now(),
 ): Promise<StackAcresIntent> {
+  const supabase = adminClient();
   if (Math.random() < SWEEP_CHANCE) {
     // Housekeeping only, and never worth failing a real request over.
-    await sweepExpired(now).catch((error) =>
+    await sweepExpired(supabase ? Date.now() : now).catch((error) =>
       console.error("stackacres.intent_sweep_failed", { error }),
     );
   }
 
-  const supabase = adminClient();
   if (!supabase) {
     const existing = memoryIntents.get(memoryKey(profileId, key));
     if (existing && now - existing.createdAt < STACKACRES_INTENT_TTL_MS) {
@@ -162,33 +159,15 @@ export async function claimStackAcresIntent(
     return { kind: "fresh" };
   }
 
-  const { data, error } = await supabase
-    .from("homestead_action_keys")
-    .insert({ profile_id: profileId, key, action })
-    .select("key")
-    .maybeSingle();
-  // 23505 is the unique violation, which is not an error here -- it is the
-  // answer. Anything else genuinely failed.
-  if (error && error.code !== "23505") {
-    throw new Error(`Could not check that request: ${error.message}`);
-  }
-  if (!error && data) return { kind: "fresh" };
-
-  const { data: twin, error: readError } = await supabase
-    .from("homestead_action_keys")
-    .select("done, result, created_at")
-    .eq("profile_id", profileId)
-    .eq("key", key)
-    .maybeSingle();
-  if (readError) throw new Error(`Could not check that request: ${readError.message}`);
-  // Gone between the failed insert and this read: a sweep, or a release from
-  // a refusal that landed in the gap. Treat it as ours rather than stalling a
-  // request that now has nothing to replay.
-  if (!twin) return { kind: "fresh" };
-
-  const row = twin as { done: boolean | null; result: Record<string, unknown> | null; created_at: string };
-  if (Date.parse(row.created_at) + STACKACRES_INTENT_TTL_MS <= now) return { kind: "fresh" };
-  return row.done === true ? { kind: "replay", result: row.result ?? null } : { kind: "in-flight" };
+  const { data, error } = await supabase.rpc("claim_stackacres_save_action", {
+    p_farm: profileId,
+    p_generation: currentStackAcresSaveSlot()?.generation,
+    p_key: key,
+    p_action: action,
+  });
+  if (error || !data) throw new Error("Could not claim farm action.");
+  if (data.kind === "stale") throw new ArcadeRequestError("This save changed. Choose your farm again.", 409, { reason: SAVE_GONE_REASON });
+  return data as StackAcresIntent;
 }
 
 /**

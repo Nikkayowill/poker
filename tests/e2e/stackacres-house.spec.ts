@@ -1,4 +1,5 @@
-import { expect, test, type BrowserContext, type Page } from "./fixtures";
+import { expect, test, type Page } from "./fixtures";
+import { admitGuest, doorOf, openSave, propCentre, standAt } from "./farm";
 
 /**
  * The player's house and Ray are two separate taps. Ray opens only his own
@@ -22,35 +23,14 @@ interface TopdownHandle {
 }
 
 /** The buildings on the Homestead, and the counter inside each one. */
-const HOUSE = { door: { x: 481, y: 280 }, counter: { x: 56, y: 60 } };
-const BARN = { door: { x: 640, y: 278 }, counter: { x: 296, y: 88 } };
+const HOUSE = { door: doorOf("homestead", "farmhouse"), counter: propCentre("farmhouse", "farmhouse") };
+const BARN = { door: doorOf("homestead", "barn"), counter: propCentre("barn", "barn") };
 /** The bed in the house, by the far wall. */
-const BED = { x: 264, y: 80 };
+const BED = propCentre("farmhouse", "bed");
 /** Long enough for the walk plus the door dissolve. */
 const WALK_MS = 4_000;
 
 test.use({ viewport: { width: 932, height: 430 } });
-
-async function openStackAcres(context: BrowserContext, page: Page) {
-  const { profile } = (await (await context.request.post("/api/profile")).json()) as { profile: { id: string } };
-  expect((await context.request.post("/api/admin/session", { data: { secret: "playwright-admin-secret" } })).ok()).toBe(true);
-  expect(
-    (await context.request.post("/api/admin/stackacres-access", { data: { profileId: profile.id, allowed: true } })).ok(),
-  ).toBe(true);
-  await page.addInitScript(() => {
-    try {
-      window.localStorage.setItem("sa-ray-welcomed", "1");
-    } catch {
-      // Blocked storage: the welcome would show, and the test would say so.
-    }
-  });
-  await page.goto("/games/stackacres");
-  await page.getByRole("button", { name: "Play", exact: true }).click({ timeout: 15_000 });
-  await page.getByRole("button", { name: "Open farm save 1" }).click({ timeout: 15_000 });
-  await page.waitForFunction(() => Boolean((window as unknown as { __stackacres?: unknown }).__stackacres));
-  // The camera eases onto the farmer after boot; a tap before it lands can miss.
-  await page.waitForTimeout(1500);
-}
 
 async function tapWorld(page: Page, at: { x: number; y: number }) {
   const point = await page.evaluate(
@@ -69,7 +49,8 @@ async function enter(page: Page, building: typeof HOUSE) {
 }
 
 test("Ray never opens the kitchen, and the counter inside the house does", async ({ context, page }) => {
-  await openStackAcres(context, page);
+  await admitGuest(context);
+  await openSave(page);
 
   // Ray, out on the Homestead, opens his own bubble and nothing else. Ray keeps a routine (lib/stackacres-td/npc-schedules.ts): at 8 he is out on the Homestead, at the well or tending the greenhouse once one stands.
   await page.evaluate(() => (window as unknown as { __stackacres: TopdownHandle }).__stackacres.scene.setClock(8));
@@ -80,7 +61,7 @@ test("Ray never opens the kitchen, and the counter inside the house does", async
   );
   if (!ray) throw new Error("Ray isn't on the Homestead");
   await tapWorld(page, ray);
-  await expect(page.getByRole("dialog", { name: /Ray/ })).toBeVisible();
+  await expect(page.locator(".sa-speech-name", { hasText: "Ray" })).toBeVisible();
   await expect(page.getByRole("dialog", { name: "Your House" })).toHaveCount(0);
   await expect(page.getByRole("tab", { name: "Kitchen" })).toHaveCount(0);
   await page.keyboard.press("Escape");
@@ -89,7 +70,7 @@ test("Ray never opens the kitchen, and the counter inside the house does", async
   // (unlike his old fixed spot), which leaves `enter`'s fixed walk budgets too short for
   // whatever ground he happens to have covered getting there. Back at the spawn, `enter`'s
   // timings hold regardless of where the day has Ray standing.
-  await page.evaluate(() => (window as unknown as { __stackacres: TopdownHandle }).__stackacres.scene.placeFarmer("homestead", { x: 496, y: 344 }));
+  await standAt(page, "homestead", { x: HOUSE.door.x, y: HOUSE.door.y + 56 });
   await enter(page, HOUSE);
   const house = page.getByRole("dialog", { name: "Your House" });
   await expect(house).toBeVisible();
@@ -104,11 +85,12 @@ test("Ray never opens the kitchen, and the counter inside the house does", async
 });
 
 test("the barn's Livestock tab sells sheep and cattle pens with no land to clear", async ({ context, page }) => {
-  await openStackAcres(context, page);
+  await admitGuest(context);
+  await openSave(page);
 
   // From the spawn the barn door sits under the Next card in the top-right corner; stood in
   // front of it, the camera has the door in the open middle of the screen.
-  await page.evaluate(() => (window as unknown as { __stackacres: TopdownHandle }).__stackacres.scene.placeFarmer("homestead", { x: 640, y: 330 }));
+  await standAt(page, "homestead", { x: BARN.door.x, y: BARN.door.y + 56 });
   await page.waitForTimeout(800);
   await enter(page, BARN);
   const store = page.getByRole("dialog", { name: "Supply store" });
@@ -122,7 +104,8 @@ test("the barn's Livestock tab sells sheep and cattle pens with no land to clear
 });
 
 test("the bed in the house is slept in by night and turns you away by day", async ({ context, page }) => {
-  await openStackAcres(context, page);
+  await admitGuest(context);
+  await openSave(page);
   await tapWorld(page, HOUSE.door);
   await page.waitForTimeout(WALK_MS);
   await tapWorld(page, BED);

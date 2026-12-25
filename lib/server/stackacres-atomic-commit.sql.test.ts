@@ -66,13 +66,19 @@ describe.skipIf(!CONTAINER)("atomic commits against real Postgres", () => {
     // The repo's own files, in order. The new migration comes last, on rows that already exist, so
     // the NOT NULL DEFAULT 1 column proves it fills them without a backfill pass.
     for (const file of [
+      "20260904140634_stackacres_action_keys.sql",
       "20260912210952_stackacres_action_revisions.sql",
       "20260919030802_stackacres_wood_nodes.sql",
       "20260919030825_stackacres_stone_nodes.sql",
       "20260920225058_stackacres_wood_stone_inventory.sql",
+      "20260926025010_stackacres_empire_buildings.sql",
+      "20260926153050_stackacres_grocery.sql",
       "20261220222939_stackacres_save_slots.sql",
       "20261221024222_stackacres_atomic_commits.sql",
       "20261221105707_stackacres_slot_one_cleared.sql",
+      "20261225004555_stackacres_save_generation.sql",
+      "20261225010000_stackacres_save_generation_lockdown.sql",
+      "20261225010100_drop_stackacres_farm_showcase.sql",
     ]) {
       await psql(migration(file));
     }
@@ -145,22 +151,51 @@ describe.skipIf(!CONTAINER)("atomic commits against real Postgres", () => {
     expect(await psql(`select hits_remaining from public.homestead_stone_nodes where node_id = '${NODE}'`)).toBe("0");
   });
 
-  it("refuses a save-slot reset when the farm moved since the list was read, and wipes when it matches", async () => {
-    await psql(`insert into public.homestead_wood_nodes (profile_id, node_id) values ('${P2}', 'tree-c')`);
-    const slots = await psql(`select slot_number, farm_revision from public.list_stackacres_save_slots_v2('${P2}') where slot_number = 1`);
-    expect(slots).toBe("1|4");
-    const stale = await psql(`select ok, farm_revision, was_reset from public.reset_stackacres_save_slot_if_unchanged('${P2}', 1::smallint, 3::bigint)`);
-    expect(stale).toBe("f|4|f");
-    expect(await psql(`select count(*) from public.homestead_wood_nodes where profile_id = '${P2}'`)).toBe("1");
-    const fresh = await psql(`select ok, farm_revision, was_reset from public.reset_stackacres_save_slot_if_unchanged('${P2}', 1::smallint, 4::bigint)`);
-    expect(fresh).toBe("t|4|t");
-    expect(await psql(`select count(*) from public.homestead_wood_nodes where profile_id = '${P2}'`)).toBe("0");
+  it("protects a changed save and clears all farm assets without deleting the player", async () => {
+    const generation = await psql(`select generation from list_stackacres_save_slots_v3('${P2}') where slot_number=1`);
+    await psql(`
+      insert into empire_buildings(profile_id,kind,w,h) values ('${P2}','barn',7,6);
+      insert into empire_grocery(profile_id) values ('${P2}');
+      update profiles set gold_balance=123 where id='${P2}';
+    `);
+    const reset = (rev: number) => psql(`select * from delete_stackacres_save('${P2}',1::smallint,'${generation}',${rev})`);
+    expect(await reset(3)).toBe("f|4|f");
+    expect(await psql(`select count(*) from empire_grocery where profile_id='${P2}'`)).toBe("1");
+    const claim = `select claim_stackacres_save_action('${P2}','${generation}','test-action','stock')->>'kind'`;
+    expect(await psql(claim)).toBe("fresh");
+    expect(await psql(claim)).toBe("in-flight");
+    expect(await reset(4)).toBe("f|4|f");
+    await psql(`update homestead_action_keys set done=true where profile_id='${P2}'`);
+    expect(await psql(claim)).toBe("replay");
+    expect(await reset(4)).toBe("t|4|t");
+    expect(await psql(claim)).toBe("stale");
+    for (const table of ["empire_buildings", "empire_grocery", "homestead_wood_nodes"]) {
+      expect(await psql(`select count(*) from ${table} where profile_id='${P2}'`)).toBe("0");
+    }
+    expect(await psql(`select gold_balance from profiles where id='${P2}'`)).toBe("123");
+    expect(await psql(`
+      update stackacres_save_slots set last_played_at=now() where owner_profile_id='${P2}'
+        and slot_number=1 and generation='${generation}' and not farm_cleared;
+      select farm_cleared,last_played_at is null from list_stackacres_save_slots_v3('${P2}') where slot_number=1;
+    `)).toBe("t|t");
   });
 
-  it("flags a deleted slot 1 as cleared until a farm is started there again", async () => {
-    const flags = `select slot_number, farm_cleared, farm_name, last_played_at is not null from public.list_stackacres_save_slots_v2('${P2}') order by slot_number`;
-    expect(await psql(flags)).toBe("1|t||f\n2|f||f\n3|f||f");
-    await psql(`select public.activate_stackacres_save_slot('${P2}', 1::smallint, 'Maple')`);
-    expect(await psql(flags)).toBe("1|t|Maple|t\n2|f||f\n3|f||f");
+  it.each([1, 2, 3])("rejects stale opens and deletes at equal revisions in slot %i", async (slot) => {
+    const args = `'${P2}',${slot}::smallint`;
+    const list = `from list_stackacres_save_slots_v3('${P2}') where slot_number=${slot}`;
+    const first = await psql(`select generation ${list}`);
+    const original = await psql(`select open_stackacres_save(${args},'${first}','Original')`);
+    expect(original).toBeTruthy();
+    expect(await psql(`select bump_homestead_action_revision('${original}')`)).toBe("1");
+    const reset = `select * from delete_stackacres_save(${args},'${first}',1)`;
+    expect(await psql(reset)).toBe("t|1|t");
+    const next = await psql(`select generation ${list}`);
+    expect(next).not.toBe(first);
+    expect(await psql(`select open_stackacres_save(${args},'${first}','Stale') is null`)).toBe("t");
+    const replacement = await psql(`select open_stackacres_save(${args},'${next}','Replacement')`);
+    expect(await psql(`select bump_homestead_action_revision('${replacement}')`)).toBe("1");
+    expect(await psql(reset)).toBe("f|0|f");
+    expect(await psql(`select farm_name,farm_cleared,farm_revision ${list}`)).toBe("Replacement|f|1");
+    expect(await psql(`select open_stackacres_save(${args},'${next}',null)`)).toBe(replacement);
   });
 });

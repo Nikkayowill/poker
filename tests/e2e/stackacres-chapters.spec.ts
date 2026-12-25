@@ -1,4 +1,5 @@
 import { expect, test, type BrowserContext, type Page } from "./fixtures";
+import { doorOf, propCentre } from "./farm";
 
 /** Chapters as a player sees them: the Journal chip and Ray's card when a chapter is done.
  *  The sheet itself is tests/e2e/stackacres-journal.spec.ts. */
@@ -12,8 +13,8 @@ interface Handle {
 
 /** The house is a walk-in interior: tap the building to go through the door,
  *  then tap the kitchen counter inside. See tests/e2e/stackacres-house.spec.ts. */
-const HOUSE_DOOR = { x: 481, y: 280 };
-const HOUSE_COUNTER = { x: 56, y: 60 };
+const HOUSE_DOOR = doorOf("homestead", "farmhouse");
+const HOUSE_COUNTER = propCentre("farmhouse", "farmhouse");
 const WALK_MS = 4_000;
 
 test.use({ viewport: { width: 932, height: 430 } });

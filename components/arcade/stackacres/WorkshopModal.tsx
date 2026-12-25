@@ -93,7 +93,7 @@ export type WorkshopActionResult =
         readonly produced: { readonly item: MachineProcessedItem; readonly quantity: number } | null;
         readonly readyAt: string | null;
       };
-      readonly sold?: { readonly item: MachineItemId; readonly quantity: number; readonly gold: number };
+      readonly sold?: { readonly item: MachineItemId; readonly quantity: number; readonly gold: number; readonly net: number };
     }
   | { readonly ok: false; readonly message: string };
 

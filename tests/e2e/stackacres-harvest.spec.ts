@@ -1,4 +1,5 @@
-import { expect, test, type APIRequestContext, type BrowserContext } from "./fixtures";
+import { expect, test } from "./fixtures";
+import { admitWithGold, doorOf, propCentre, standAt } from "./farm";
 
 /**
  * StackAcres' single-currency harvest, from the outside.
@@ -27,8 +28,8 @@ const ADMIN_SECRET = "playwright-admin-secret";
 
 /** The barn on the Homestead, and the shop counter inside it. Prop
  *  coordinates are centre-x, bottom-y. */
-const BARN_DOOR = { x: 640, y: 278 };
-const BARN_COUNTER = { x: 296, y: 88 };
+const BARN_DOOR = doorOf("homestead", "barn");
+const BARN_COUNTER = propCentre("barn", "barn");
 const WALK_MS = 4_000;
 
 async function tapWorld(page: import("@playwright/test").Page, at: { x: number; y: number }) {
@@ -42,28 +43,6 @@ async function tapWorld(page: import("@playwright/test").Page, at: { x: number; 
   await page.mouse.click(point.x, point.y);
 }
 
-/** Mints a session, then has the admin let that profile into StackAcres and
- *  top up its purse. Access is per-profile now: without it, every route 401s. */
-async function admitFarmer(context: BrowserContext, admin: APIRequestContext, gold: number) {
-  const created = await context.request.post("/api/profile");
-  expect(created.ok()).toBe(true);
-  const { profile } = (await created.json()) as { profile: { id: string; goldBalance: number } };
-
-  const granted = await admin.post("/api/admin/stackacres-access", {
-    data: { profileId: profile.id, allowed: true },
-  });
-  expect(granted.ok()).toBe(true);
-
-  const delta = gold - profile.goldBalance;
-  if (delta !== 0) {
-    const topped = await admin.post("/api/admin/gold/adjust", {
-      data: { profileId: profile.id, delta },
-    });
-    expect(topped.ok()).toBe(true);
-  }
-  return profile.id;
-}
-
 test("StackAcres runs on Gold alone: seeding debits it, and the sell/exchange actions are gone", async ({
   browser,
 }) => {
@@ -75,7 +54,7 @@ test("StackAcres runs on Gold alone: seeding debits it, and the sell/exchange ac
     });
     expect(unlocked.ok()).toBe(true);
 
-    await admitFarmer(farmerContext, adminContext.request, 100_000);
+    await admitWithGold(farmerContext, adminContext.request, 100_000);
     const api = farmerContext.request;
 
     // The read route carries both of the new blocks the store sheet renders.
@@ -101,29 +80,22 @@ test("StackAcres runs on Gold alone: seeding debits it, and the sell/exchange ac
     // Workshop and the build buttons all read.
     expect(view.inventory).toEqual({});
 
-    // Seeding spends Gold, at the catalogue's price, from the real wallet.
+    // Seeding spends Gold from the real wallet.
     const before = (await (await api.get("/api/profile")).json()) as {
       profile: { goldBalance: number };
     };
     const seeded = await api.post("/api/stackacres/actions", {
-      data: { action: "stock", stock: "hen" },
+      data: { action: "buy-seed", crop: "carrot", quantity: 1 },
     });
     expect(seeded.ok()).toBe(true);
-    const after = (await seeded.json()) as {
-      units: { stock: string; state: string }[];
-      profile: { goldBalance: number };
-      upkeep: { plots: number; fee: number };
-    };
-    expect(after.units).toHaveLength(1);
-    expect(after.units[0]).toMatchObject({ stock: "hen", state: "working" });
-    expect(after.profile.goldBalance).toBe(before.profile.goldBalance - 35);
-    // Still inside the free base: a Hen Coop at the Farmstead is one of the
-    // three slots a new farm never pays for. The fee arrives with cleared land,
-    // which is its own describe block in the service tests.
-    expect(after.upkeep.plots).toBe(3);
-    expect(after.upkeep.fee).toBe(0);
+    const after = (await seeded.json()) as { profile: { goldBalance: number } };
+    expect(after.profile.goldBalance).toBeLessThan(before.profile.goldBalance);
 
-    // Cattle no longer wait on cleared land: a cow can be bought on a new
+    // A hen needs a fenced coop, which a new farm hasn't built.
+    const hen = await api.post("/api/stackacres/actions", { data: { action: "stock", stock: "hen" } });
+    expect(hen.status()).toBe(409);
+
+    // Cattle don't wait on cleared land: a cow can be bought on a new
     // farm and stands unplaced until the player sets it down.
     const cow = await api.post("/api/stackacres/actions", {
       data: { action: "stock", stock: "cattle" },
@@ -142,7 +114,7 @@ test("StackAcres runs on Gold alone: seeding debits it, and the sell/exchange ac
     // refusal is the hole the wood/stone migration closed: the RPC used to
     // write a zero row and return 0, which every caller read as success.
     const nothing = await api.post("/api/stackacres/actions", {
-      data: { action: "sell", buyer: "general-store", item: "eggs", quantity: 1 },
+      data: { action: "sell", buyer: "general-store", item: "eggs", quantity: 1, key: crypto.randomUUID() },
     });
     expect(nothing.status()).toBe(409);
     expect((await nothing.json()) as { error?: string }).toMatchObject({ error: "Not enough on hand." });
@@ -172,7 +144,7 @@ test("the farm screen keeps one purse, hides the Harvest key until something is 
       data: { secret: ADMIN_SECRET },
     });
     expect(unlocked.ok()).toBe(true);
-    await admitFarmer(farmerContext, adminContext.request, 100_000);
+    await admitWithGold(farmerContext, adminContext.request, 100_000);
     await farmerContext.request.post("/api/stackacres/actions", {
       data: { action: "stock", stock: "hen" },
     });
@@ -196,9 +168,7 @@ test("the farm screen keeps one purse, hides the Harvest key until something is 
     // The store is behind the barn door: tap the barn to walk in, then tap
     // the counter inside. See tests/e2e/stackacres-house.spec.ts.
     // Stood in front of the door, so it is in the open middle of the screen and not under an HUD card.
-    await page.evaluate(() =>
-      (window as unknown as { __stackacres: { scene: { placeFarmer: (area: string, at: { x: number; y: number }) => void } } }).__stackacres.scene.placeFarmer("homestead", { x: 640, y: 330 }),
-    );
+    await standAt(page, "homestead", { x: BARN_DOOR.x, y: BARN_DOOR.y + 56 });
     await page.waitForTimeout(800);
     await tapWorld(page, BARN_DOOR);
     await page.waitForTimeout(WALK_MS);

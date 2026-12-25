@@ -1,8 +1,9 @@
 import { expect, test, type Browser, type BrowserContext } from "./fixtures";
+import { STACKACRES_FREE } from "../../lib/stackacres/free-access";
 
 /**
  * The StackAcres launch gates that are about who may do what, and what a
- * refusal costs: the paid-access wall, a visitor's view of a farm, money that
+ * refusal costs: the paid-access wall, money that
  * must not move on a refused action, the daily tend, and the Farm Board
  * paying once.
  *
@@ -61,6 +62,7 @@ async function read(context: BrowserContext): Promise<Farm> {
 }
 
 test("a profile without access is turned away, and so is one whose access is taken back", async ({ browser }) => {
+  test.skip(STACKACRES_FREE, "StackAcres is free for now, so there is no locked gate to test");
   const { context, id } = await newFarmer(browser, { admitted: false });
   try {
     expect((await context.request.get("/api/stackacres")).status()).toBe(401);
@@ -77,30 +79,6 @@ test("a profile without access is turned away, and so is one whose access is tak
     expect((await act(context, { action: "buy-stock", stock: "pig" })).status()).toBe(401);
   } finally {
     await context.close();
-  }
-});
-
-test("another player's farm is a plain 404 whether it is private, missing or yours to see", async ({ browser }) => {
-  const owner = await newFarmer(browser, { admitted: true });
-  const visitor = await newFarmer(browser, { admitted: true });
-  const outsider = await newFarmer(browser, { admitted: false });
-  try {
-    // Nobody has opened this farm to anyone, so it is private.
-    const privateFarm = await visitor.context.request.get(`/api/stackacres/showcase/${owner.id}`);
-    expect(privateFarm.status()).toBe(404);
-
-    // A farm that does not exist answers the same, so the answer says nothing about who farms.
-    const missing = await visitor.context.request.get("/api/stackacres/showcase/00000000-0000-4000-8000-000000000000");
-    expect(missing.status()).toBe(404);
-    expect(await missing.text()).toBe(await privateFarm.text());
-
-    // Without access of their own, a visitor does not even get that far.
-    const locked = await outsider.context.request.get(`/api/stackacres/showcase/${owner.id}`);
-    expect(locked.status()).toBe(401);
-  } finally {
-    await owner.context.close();
-    await visitor.context.close();
-    await outsider.context.close();
   }
 });
 

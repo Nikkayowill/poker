@@ -1,4 +1,7 @@
 import { expect, test, type BrowserContext, type Page } from "./fixtures";
+import { grassRun } from "./farm";
+
+type Square = { tx: number; ty: number };
 
 /**
  * Fences the player builds (lib/stackacres/fences.ts), from the outside.
@@ -13,8 +16,7 @@ test.use({ viewport: { width: 932, height: 430 } });
 
 const T = 16;
 /** Open grass in the yard, south of the farm road (lib/stackacres/homestead-ground.ts). */
-const GRASS = { tx: 28, ty: 24 };
-const BELT_GRASS = { tx: 33, ty: 23 };
+const [GRASS, , BELT_GRASS] = grassRun(3, { tx: 29, ty: 31 }) as [Square, Square, Square];
 /** The south road out of the yard: road, not grass. */
 const ROAD = { tx: 31, ty: 36 };
 

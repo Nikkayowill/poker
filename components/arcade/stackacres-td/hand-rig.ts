@@ -20,7 +20,7 @@ export type HandJobKind = "water" | "harvest";
 type Dir = "down" | "up" | "left" | "right";
 
 /** By the barn. Bottom-centre, map pixels. */
-export const HAND_HOME: Point = { x: 716, y: 344 };
+export const HAND_HOME: Point = { x: 716, y: 392 };
 const SPEED = 46;
 const WORK_MS = 1_100;
 /** Beds still to visit. Older ones are dropped past this: the farm already shows them done. */

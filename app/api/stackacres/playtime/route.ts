@@ -4,8 +4,9 @@ import { readSessionToken } from "@/lib/server/session";
 import { stackacresLocked, tokenHasStackAcresAccess } from "@/lib/server/stackacres-access";
 import { recordStackAcresPlaytime } from "@/lib/server/stackacres-playtime";
 import { publicErrorMessage } from "@/lib/server/public-error";
-import { touchFarmSave } from "@/lib/server/profile-store";
-import { parseStackAcresSaveSlot } from "@/lib/server/stackacres-save-slot-context";
+import { FARM_SAVE_GONE, touchFarmSave } from "@/lib/server/profile-store";
+import { farmTarget } from "@/lib/server/stackacres-save-slot-context";
+import { SAVE_GONE_REASON } from "@/lib/stackacres/save-visit";
 
 export const runtime = "nodejs";
 
@@ -26,10 +27,14 @@ export async function POST(request: NextRequest) {
     await recordStackAcresPlaytime(token);
     // The same ping keeps the open save's "last played" current, so playing never writes to the save per action.
     // Best-effort: a missed stamp only leaves the date a little old.
-    const slot = parseStackAcresSaveSlot(request.cookies.get("stackacres-save-slot")?.value);
-    await touchFarmSave(token, slot).catch((error: unknown) => {
-      console.error("stackacres.save_slot_touch_failed", { slot, error });
-    });
+    const slot = farmTarget(request);
+    if (slot.generation) {
+      const touched = await touchFarmSave(token, slot).catch((error: unknown) => {
+        console.error("stackacres.save_slot_touch_failed", { slot: slot.slot, error });
+        return null;
+      });
+      if (touched === false) return NextResponse.json({ error: FARM_SAVE_GONE, reason: SAVE_GONE_REASON }, { status: 409 });
+    }
     return NextResponse.json({ ok: true });
   } catch (error) {
     return NextResponse.json({ error: publicErrorMessage(error, "Could not record play time.") }, { status: 500 });

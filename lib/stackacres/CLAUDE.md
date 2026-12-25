@@ -13,3 +13,8 @@ The short version:
 - When priorities conflict: feel, then fun, then progression, then economy, then StackChips
   integration, then technical simplicity.
 - For every feature, say where Gold enters and where it leaves before writing code.
+
+## Launch sprints
+
+StackAcres launch work is tracked in `docs/stackacres-sprints.md`. Read it first and update it in the
+same PR as the work.

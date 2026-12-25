@@ -3,12 +3,13 @@ import { z } from "zod";
 import { buyOwnedItem, listOwnedCosmetics } from "@/lib/server/cosmetics-store";
 import { ensurePlayerAndFarmSave, stackAcresActionGate } from "@/lib/server/profile-store";
 import { publicErrorMessage } from "@/lib/server/public-error";
+import { ArcadeRequestError, toArcadeErrorResponse } from "@/lib/server/arcade-request";
 import { enforceRateLimit } from "@/lib/server/rate-limit";
 import { readSessionToken, withRequestSessionCookie } from "@/lib/server/session";
 import { stackacresLocked, tokenHasStackAcresAccess } from "@/lib/server/stackacres-access";
 import { readFarmerWardrobe, writeFarmerWardrobe } from "@/lib/server/wardrobe-store";
 import { readStackAcresRevival } from "@/lib/server/stackacres-revival-store";
-import { parseStackAcresSaveSlot } from "@/lib/server/stackacres-save-slot-context";
+import { farmTarget } from "@/lib/server/stackacres-save-slot-context";
 import { WARDROBE_CATALOGUE } from "@/lib/stackacres/wardrobe/catalogue";
 import { earnedCosmetics } from "@/lib/stackacres/wardrobe/earned";
 import { normalizeLook, readWardrobe, wardrobeCosmeticId, wardrobeItem } from "@/lib/stackacres/wardrobe/look";
@@ -25,10 +26,6 @@ export const runtime = "nodejs";
 interface WardrobeOwners {
   playerId: string;
   farmProfileId: string;
-}
-
-function openSaveSlot(request: NextRequest): number {
-  return parseStackAcresSaveSlot(request.cookies.get("stackacres-save-slot")?.value);
 }
 
 /** Wardrobe items this player can wear here, as player_cosmetics ids: what they bought, plus what this save's Town Revival earned. */
@@ -56,10 +53,10 @@ export async function GET(request: NextRequest) {
   const token = readSessionToken(request);
   if (!token || !(await tokenHasStackAcresAccess(token))) return stackacresLocked();
   try {
-    const { player, farmProfileId } = await ensurePlayerAndFarmSave(token, openSaveSlot(request));
+    const { player, farmProfileId } = await ensurePlayerAndFarmSave(token, farmTarget(request));
     return NextResponse.json(await wardrobeView({ playerId: player.id, farmProfileId }));
   } catch (error) {
-    return NextResponse.json({ error: publicErrorMessage(error, "Could not load your look.") }, { status: 500 });
+    return toArcadeErrorResponse(error, "Could not load your look.");
   }
 }
 
@@ -94,7 +91,7 @@ export async function POST(request: NextRequest) {
   const body = parsed.data;
 
   try {
-    const { player: profile, farmProfileId } = await ensurePlayerAndFarmSave(token, openSaveSlot(request));
+    const { player: profile, farmProfileId } = await ensurePlayerAndFarmSave(token, farmTarget(request));
     const owners: WardrobeOwners = { playerId: profile.id, farmProfileId };
     if (body.action === "buy") {
       const item = wardrobeItem(WARDROBE_CATALOGUE, body.item);
@@ -106,7 +103,7 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: "You already have that." }, { status: 409 });
       }
       const bought = await buyOwnedItem(token, profile, wardrobeCosmeticId(item.id), item.price);
-      return withRequestSessionCookie(request, NextResponse.json({ ...(await wardrobeView(owners)), profile: bought.profile }), token);
+      return withRequestSessionCookie(request, NextResponse.json({ ...(await wardrobeView(owners)), profile: { ...bought.profile, id: farmProfileId } }), token);
     }
 
     const [{ raw }, owned] = await Promise.all([readFarmerWardrobe(profile.id), ownedWardrobe(owners)]);
@@ -138,6 +135,7 @@ export async function POST(request: NextRequest) {
     }
     return withRequestSessionCookie(request, NextResponse.json(await wardrobeView(owners)), token);
   } catch (error) {
+    if (error instanceof ArcadeRequestError) return toArcadeErrorResponse(error, "Could not save your look.");
     return NextResponse.json({ error: publicErrorMessage(error, "Could not save your look.") }, { status: 400 });
   }
 }

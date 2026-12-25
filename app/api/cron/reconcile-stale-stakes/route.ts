@@ -4,6 +4,7 @@ import { isCronAuthorized } from "@/lib/server/admin-auth";
 import { enforceRateLimit } from "@/lib/server/rate-limit";
 import { reconcileOrphanedGoldDebits } from "@/lib/server/profile-store";
 import { sweepDuelEscrow } from "@/lib/server/pvp-match-service";
+import { settlePendingStackAcresSales } from "@/lib/server/stackacres-sale-store";
 
 export const runtime = "nodejs";
 
@@ -49,7 +50,8 @@ export async function GET(request: NextRequest) {
     // refund is only ever late, never wrong.
     if (!duels) return NextResponse.json({ error: "Duel sweep failed; orphan pass skipped." }, { status: 500 });
     const result = await reconcileOrphanedGoldDebits(15);
-    return NextResponse.json({ ...result, duels });
+    const sales = await settlePendingStackAcresSales();
+    return NextResponse.json({ ...result, duels, sales });
   } catch (error) {
     const message = publicErrorMessage(error, "Could not run the stake reconciliation sweep.");
     return NextResponse.json({ error: message }, { status: 500 });

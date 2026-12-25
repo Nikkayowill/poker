@@ -9,7 +9,8 @@ import { BACKSTOP_COOLDOWN_MS, BACKSTOP_GRANT } from "@/lib/profile/backstop";
 import { isSameUtcDay } from "@/lib/profile/daily-gold";
 import { adminClient } from "./supabase-admin";
 import { ArcadeRequestError } from "./arcade-request";
-import { currentStackAcresSaveSlot, farmProfileIdForRequest } from "./stackacres-save-slot-context";
+import { SAVE_GONE_REASON } from "@/lib/stackacres/save-visit";
+import { type FarmTarget, currentStackAcresSaveSlot, farmProfileIdForRequest } from "./stackacres-save-slot-context";
 import {
   activateStackAcresSaveSlot,
   deleteStackAcresSaveSlot,
@@ -324,17 +325,17 @@ async function ensureBaseProfile(token: string, preferredName?: string): Promise
 export async function ensureProfile(token: string, preferredName?: string): Promise<PlayerProfile> {
   const owner = await ensureBaseProfile(token, preferredName);
   const slot = currentStackAcresSaveSlot();
-  if (slot === null || slot === 1) return owner;
+  if (!slot) return owner;
   // A read, once per request. Picking the save on the title screen is what creates its farm and stamps it played.
   const farmProfileId = await farmProfileIdForRequest(() => farmProfileIdOf(owner.id, slot));
   return { ...owner, id: farmProfileId };
 }
 
 /** The farm profile behind one of a player's saves. Slot 1 is the player's own. */
-async function farmProfileIdOf(ownerProfileId: string, slot: number): Promise<string> {
-  const found = await readStackAcresSaveSlotFarm(ownerProfileId, slot);
-  if (!found) throw new ArcadeRequestError<never>(FARM_SAVE_GONE, 409);
-  farmProfileOwners.set(found, ownerProfileId);
+async function farmProfileIdOf(ownerProfileId: string, { slot, generation }: FarmTarget): Promise<string> {
+  const found = await readStackAcresSaveSlotFarm(ownerProfileId, slot, generation);
+  if (!found) throw new ArcadeRequestError<never, typeof SAVE_GONE_REASON>(FARM_SAVE_GONE, 409, { reason: SAVE_GONE_REASON });
+  if (found !== ownerProfileId) farmProfileOwners.set(found, ownerProfileId);
   return found;
 }
 
@@ -343,19 +344,19 @@ async function farmProfileIdOf(ownerProfileId: string, slot: number): Promise<st
  * wardrobe piece is the player's in every save, a piece Town Revival hands out
  * belongs to the save that earned it.
  */
-export async function ensurePlayerAndFarmSave(token: string, slot: number): Promise<{ player: PlayerProfile; farmProfileId: string }> {
+export async function ensurePlayerAndFarmSave(token: string, slot: FarmTarget): Promise<{ player: PlayerProfile; farmProfileId: string }> {
   const player = await ensureBaseProfile(token);
-  const farmProfileId = slot === 1 ? player.id : await farmProfileIdOf(player.id, slot);
+  const farmProfileId = await farmProfileIdOf(player.id, slot);
   return { player, farmProfileId };
 }
 
-/** The cookie names a save that has no farm: it was deleted, maybe on another device. */
+/** The request names a save that has no farm: it was deleted, maybe on another device. */
 export const FARM_SAVE_GONE = "That farm save is gone. Go back to the title screen and pick a farm.";
 
 /** The playtime ping's "this save is still being played". Throttled in the store. */
-export async function touchFarmSave(token: string, slot: number): Promise<void> {
+export async function touchFarmSave(token: string, { slot, generation }: FarmTarget): Promise<boolean | null> {
   const owner = await ensureBaseProfile(token);
-  await touchStackAcresSaveSlot(owner.id, slot);
+  return touchStackAcresSaveSlot(owner.id, slot, generation);
 }
 
 export async function listFarmSaves(token: string) {
@@ -363,14 +364,15 @@ export async function listFarmSaves(token: string) {
   return listStackAcresSaveSlots(owner.id);
 }
 
-export async function deleteFarmSave(token: string, slot: number, expectedFarmRevision: number) {
+export async function deleteFarmSave(token: string, slot: number, expectedFarmRevision: number, generation: string) {
   const owner = await ensureBaseProfile(token);
-  return deleteStackAcresSaveSlot(owner.id, slot, expectedFarmRevision);
+  return deleteStackAcresSaveSlot(owner.id, slot, expectedFarmRevision, generation);
 }
 
-export async function selectFarmSave(token: string, slot: number, name?: string): Promise<string> {
+export async function selectFarmSave(token: string, slot: number, generation: string, name?: string): Promise<string | null> {
   const owner = await ensureBaseProfile(token);
-  const farmProfileId = await activateStackAcresSaveSlot(owner.id, slot, name);
+  const farmProfileId = await activateStackAcresSaveSlot(owner.id, slot, generation, name);
+  if (!farmProfileId) return null;
   if (farmProfileId !== owner.id) farmProfileOwners.set(farmProfileId, owner.id);
   return farmProfileId;
 }

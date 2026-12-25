@@ -1,4 +1,5 @@
-import { expect, test, type BrowserContext, type Page } from "./fixtures";
+import { expect, test, type Page } from "./fixtures";
+import { admitGuest, openSave } from "./farm";
 
 /**
  * Taking land by clearing it, from the outside.
@@ -24,26 +25,6 @@ interface Handle {
 }
 
 test.use({ viewport: { width: 932, height: 430 } });
-
-async function openStackAcres(context: BrowserContext, page: Page) {
-  const { profile } = (await (await context.request.post("/api/profile")).json()) as { profile: { id: string } };
-  expect((await context.request.post("/api/admin/session", { data: { secret: "playwright-admin-secret" } })).ok()).toBe(true);
-  expect(
-    (await context.request.post("/api/admin/stackacres-access", { data: { profileId: profile.id, allowed: true } })).ok(),
-  ).toBe(true);
-  await page.addInitScript(() => {
-    try {
-      window.localStorage.setItem("sa-ray-welcomed", "1");
-    } catch {
-      // Blocked storage: the welcome would show, and the test would say so.
-    }
-  });
-  await page.goto("/games/stackacres");
-  await page.getByRole("button", { name: "Play", exact: true }).click({ timeout: 15_000 });
-  await page.getByRole("button", { name: "Open farm save 1" }).click({ timeout: 15_000 });
-  await page.waitForFunction(() => Boolean((window as unknown as { __stackacres?: unknown }).__stackacres));
-  await page.waitForTimeout(1500);
-}
 
 type SceneMethod = keyof Handle["scene"];
 type SceneResult<M extends SceneMethod> = ReturnType<Handle["scene"][M]>;
@@ -78,7 +59,8 @@ async function swingUntilDown(page: Page, id: string): Promise<void> {
 const CROP_FIELD_IDS = Array.from({ length: 80 }, (_, i) => `cropfields-${String(i + 1).padStart(2, "0")}`);
 
 test("the Crop Fields start overgrown, and a swing clears a square", async ({ context, page }) => {
-  await openStackAcres(context, page);
+  await admitGuest(context);
+  await openSave(page);
 
   let target: { id: string; at: { x: number; y: number } } | null = null;
   for (const id of CROP_FIELD_IDS) {
@@ -102,7 +84,8 @@ test("the Crop Fields start overgrown, and a swing clears a square", async ({ co
 });
 
 test("Ray's Kitchen Garden starts with weeds the player can clear", async ({ context, page }) => {
-  await openStackAcres(context, page);
+  await admitGuest(context);
+  await openSave(page);
 
   const id = "garden-weed-3";
   const at = await sceneCall(page, "landObstaclePoint", id);

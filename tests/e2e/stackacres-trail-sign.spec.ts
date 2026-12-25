@@ -27,9 +27,9 @@ test("the trail sign beside the cave says where the Hunting Tags are sold", asyn
     page.evaluate(`(${run.toString()})(window.__stackacres.scene)`) as Promise<Awaited<T>>;
 
   // Stand on the open grass west of the cave, where the camera has the sign in view, and tap the post.
-  await inScene((scene) => scene.placeFarmer("homestead", { x: 905, y: 225 }));
+  await inScene((scene) => scene.placeFarmer("homestead", { x: 970, y: 90 }));
   await page.waitForTimeout(1500);
-  const post = await inScene((scene) => scene.clientPointFor(922, 176));
+  const post = await inScene((scene) => scene.clientPointFor(1008, 26));
   await page.mouse.click(post.x, post.y);
   await expect(page.locator("[data-landmark-label]")).toContainText("Hunting Tags are sold at the Supply Store", { timeout: 3_000 });
 });

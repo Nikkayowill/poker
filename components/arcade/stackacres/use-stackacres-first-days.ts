@@ -3,9 +3,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   firstDaysMark,
-  firstDaysStart,
   firstDaysStorageKey,
   firstDaysTaskFor,
+  initialFirstDays,
   parseFirstDays,
   type FirstDaysState,
 } from "@/lib/stackacres/first-days";
@@ -16,6 +16,8 @@ const CLAIM_RETRY_MS = 1500;
 
 interface Input {
   profileId: string | null;
+  /** The open save, "slot:generation". */
+  save: () => string | null;
   /** The server's first answer to "has Ray's seed pouch been claimed", or null until it gives one (an offline copy never does). */
   starterClaimed: boolean | null;
   /** Asks for Ray's seed pouch. True when the server took it. */
@@ -26,9 +28,12 @@ interface Input {
   claimOff: boolean;
 }
 
-function readSaved(profileId: string): FirstDaysState | null {
+function readSaved(profileId: string, save: string | null): FirstDaysState | null {
   try {
-    return parseFirstDays(window.localStorage.getItem(firstDaysStorageKey(profileId)));
+    const raw = window.localStorage.getItem(firstDaysStorageKey(profileId));
+    // Slot 1 keeps its profile id after a delete. A list stamped with another save belongs to a farm that is gone.
+    const from = raw ? (JSON.parse(raw) as { save?: string } | null)?.save : undefined;
+    return from === save ? parseFirstDays(raw) : null;
   } catch {
     return null;
   }
@@ -39,27 +44,29 @@ function readSaved(profileId: string): FirstDaysState | null {
  * is known to be new, keeps the first-days list on the device, and ticks it off from actions the server
  * confirmed. Nothing here holds the player: the letter opens when they ask for it.
  */
-export function useStackAcresFirstDays({ profileId, starterClaimed, claimSeeds, onClaimed, claimOff }: Input) {
+export function useStackAcresFirstDays({ profileId, save, starterClaimed, claimSeeds, onClaimed, claimOff }: Input) {
   const [state, setState] = useState<FirstDaysState | null>(null);
   const [letterOpen, setLetterOpen] = useState(false);
   const claiming = useRef(false);
-  const latest = useRef({ claimSeeds, onClaimed });
+  const latest = useRef({ claimSeeds, onClaimed, save });
   useEffect(() => {
-    latest.current = { claimSeeds, onClaimed };
+    latest.current = { claimSeeds, onClaimed, save };
   });
 
-  // Decided once, from what this device saved or else the server's first answer about the pouch.
+  // Wait for the server's first answer before trusting the device's list.
   useEffect(() => {
     if (state !== null || !profileId || starterClaimed === null) return;
-    const newFarm = starterClaimed === false;
-    const timer = window.setTimeout(() => setState((now) => now ?? readSaved(profileId) ?? firstDaysStart(newFarm)), 0);
+    const timer = window.setTimeout(() => {
+      const initial = initialFirstDays(starterClaimed, readSaved(profileId, latest.current.save()));
+      setState((now) => now ?? initial);
+    }, 0);
     return () => window.clearTimeout(timer);
   }, [state, profileId, starterClaimed]);
 
-  // The pouch the opening used to hand over: a new farm gets it straight away, so the seed is in the belt
-  // before the player has looked round.
+  // Initialize the list first so a fast claim cannot change the server answer before the timer runs.
+  const initialized = state !== null;
   useEffect(() => {
-    if (starterClaimed !== false || claimOff || claiming.current) return;
+    if (!initialized || starterClaimed !== false || claimOff || claiming.current) return;
     claiming.current = true;
     void (async () => {
       for (let attempt = 0; attempt < CLAIM_ATTEMPTS; attempt++) {
@@ -72,12 +79,12 @@ export function useStackAcresFirstDays({ profileId, starterClaimed, claimSeeds, 
       // Not taken this visit: the next load asks again.
       claiming.current = false;
     })();
-  }, [starterClaimed, claimOff]);
+  }, [initialized, starterClaimed, claimOff]);
 
   useEffect(() => {
     if (!state || !profileId) return;
     try {
-      window.localStorage.setItem(firstDaysStorageKey(profileId), JSON.stringify(state));
+      window.localStorage.setItem(firstDaysStorageKey(profileId), JSON.stringify({ ...state, save: latest.current.save() }));
     } catch {
       // A browser that will not keep it only forgets the ticks on a reload.
     }

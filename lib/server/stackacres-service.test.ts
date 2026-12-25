@@ -1615,7 +1615,7 @@ describe("Land Maintenance", () => {
     await adjustStackAcresInventory(id, "eggs", quantity);
     const before = await balance(token);
 
-    const sold = await sellStackAcresItem(token, { buyer: "general-store", item: "eggs", quantity }, HEN_READY);
+    const sold = await sellStackAcresItem(token, { buyer: "general-store", item: "eggs", quantity, key: crypto.randomUUID() }, HEN_READY);
 
     // `sold.gold` stays the sale's full sticker price; only the wallet's
     // actual increase is docked for the day's fee.
@@ -1627,7 +1627,7 @@ describe("Land Maintenance", () => {
     // full and moves upkeep no further.
     await adjustStackAcresInventory(id, "eggs", 5);
     const beforeSecond = await balance(token);
-    const soldAgain = await sellStackAcresItem(token, { buyer: "general-store", item: "eggs", quantity: 5 }, HEN_READY);
+    const soldAgain = await sellStackAcresItem(token, { buyer: "general-store", item: "eggs", quantity: 5, key: crypto.randomUUID() }, HEN_READY);
     expect(await balance(token)).toBe(beforeSecond + soldAgain.sold.gold);
     expect(await readStackAcresUpkeep(id, DAY)).toBe(fee);
   });
@@ -1640,7 +1640,7 @@ describe("Land Maintenance", () => {
     await adjustStackAcresInventory(id, "eggs", quantity);
 
     const beforeToday = await balance(token);
-    const soldToday = await sellStackAcresItem(token, { buyer: "general-store", item: "eggs", quantity }, HEN_READY);
+    const soldToday = await sellStackAcresItem(token, { buyer: "general-store", item: "eggs", quantity, key: crypto.randomUUID() }, HEN_READY);
     expect(await readStackAcresUpkeep(id, DAY)).toBe(fee);
     expect(await balance(token)).toBe(beforeToday + soldToday.sold.gold - fee);
 
@@ -1651,7 +1651,7 @@ describe("Land Maintenance", () => {
 
     await adjustStackAcresInventory(id, "eggs", quantity);
     const beforeTomorrow = await balance(token);
-    const soldTomorrow = await sellStackAcresItem(token, { buyer: "general-store", item: "eggs", quantity }, tomorrow);
+    const soldTomorrow = await sellStackAcresItem(token, { buyer: "general-store", item: "eggs", quantity, key: crypto.randomUUID() }, tomorrow);
 
     // A fresh bill, assessed independently of what today already paid.
     expect(await readStackAcresUpkeep(id, tomorrowDay)).toBe(feeTomorrow);
@@ -1676,7 +1676,7 @@ describe("Land Maintenance", () => {
     await adjustStackAcresInventory(id, "eggs", 1);
     const savings = await balance(token);
 
-    const sold = await sellStackAcresItem(token, { buyer: "general-store", item: "eggs", quantity: 1 }, HEN_READY);
+    const sold = await sellStackAcresItem(token, { buyer: "general-store", item: "eggs", quantity: 1, key: crypto.randomUUID() }, HEN_READY);
 
     // The entire gross of that one small sale is skimmed -- nothing reaches
     // the wallet -- but the savings that were sitting there before it are
@@ -1697,7 +1697,7 @@ describe("Land Maintenance", () => {
     const eggPrice = itemSellPrice("eggs");
     await adjustStackAcresInventory(id, "eggs", 3);
 
-    const sold = await sellStackAcresItem(token, { buyer: "general-store", item: "eggs", quantity: 3 }, HEN_READY);
+    const sold = await sellStackAcresItem(token, { buyer: "general-store", item: "eggs", quantity: 3, key: crypto.randomUUID() }, HEN_READY);
 
     // Nothing is due, so the whole sale reaches the wallet.
     expect(sold.sold.gold).toBe(eggPrice * 3);
@@ -1725,7 +1725,7 @@ describe("Land Maintenance", () => {
 
     // The instant something actually pays Gold, the bill starts coming due.
     await adjustStackAcresInventory(id, "eggs", 1);
-    await sellStackAcresItem(token, { buyer: "general-store", item: "eggs", quantity: 1 }, HEN_READY);
+    await sellStackAcresItem(token, { buyer: "general-store", item: "eggs", quantity: 1, key: crypto.randomUUID() }, HEN_READY);
     expect(await readStackAcresUpkeep(id, DAY)).toBeGreaterThan(0);
   });
 
@@ -1785,7 +1785,7 @@ describe("Land Maintenance", () => {
     expect(await balance(token)).toBe(before - fee);
 
     await adjustStackAcresInventory(id, "eggs", 3);
-    const sold = await sellStackAcresItem(token, { buyer: "general-store", item: "eggs", quantity: 3 }, HEN_READY);
+    const sold = await sellStackAcresItem(token, { buyer: "general-store", item: "eggs", quantity: 3, key: crypto.randomUUID() }, HEN_READY);
     expect(await balance(token)).toBe(before - fee + sold.sold.gold);
   });
 
@@ -1830,7 +1830,7 @@ describe("Land Maintenance", () => {
     const before = await balance(token);
 
     const sales = await Promise.all(
-      [0, 1, 2].map(() => sellStackAcresItem(token, { buyer: "general-store", item: "eggs", quantity: each }, HEN_READY)),
+      [0, 1, 2].map(() => sellStackAcresItem(token, { buyer: "general-store", item: "eggs", quantity: each, key: crypto.randomUUID() }, HEN_READY)),
     );
 
     const gross = sales.reduce((sum, sale) => sum + sale.sold.gold, 0);
@@ -2354,12 +2354,12 @@ describe("the currency wall", () => {
     expect(SERVICE).toContain("async function refundGold(");
     expect(SERVICE).toContain("await creditGoldByProfile(profileId, gold).catch(() => null);");
     expect(SERVICE).toContain("async function payOutGold(");
-    // The payers are the vat and cellar collect, the contract, Sell, the
-    // sale barn, the grocery till, the Lounge till and the restaurant till, and the four that
-    // skim Land Maintenance do so first.
-    expect(calls(SERVICE, "await payOutGold")).toBe(7);
+    // The payers are the vat and cellar collect, the contract, the sale barn,
+    // the grocery till, the Lounge till and the restaurant till, and the three that skim Land
+    // Maintenance do so first. Sell pays from its receipt, checked below.
+    expect(calls(SERVICE, "await payOutGold")).toBe(6);
     const netUpkeepCalls = SERVICE.split("await netUpkeepFromPayout(profile.id, now,").length - 1;
-    expect(netUpkeepCalls).toBe(4);
+    expect(netUpkeepCalls).toBe(3);
 
     const body = (name: string) => {
       const start = SERVICE.indexOf(`export async function ${name}(`);
@@ -2369,10 +2369,12 @@ describe("the currency wall", () => {
     };
     // Sell takes the goods off the shelf before it pays any Gold.
     const sell = body("sellStackAcresItem");
-    const debit = sell.indexOf("adjustStackAcresInventory(profile.id, item, -input.quantity)");
-    const sellCredit = sell.indexOf("payOutGold(");
+    const debit = sell.indexOf("recordStackAcresSale(");
+    const sellCredit = sell.indexOf("payStackAcresSale(");
     expect(debit).toBeGreaterThan(-1);
     expect(debit).toBeLessThan(sellCredit);
+    const SALES = readFileSync(join(process.cwd(), "lib/server/stackacres-sale-store.ts"), "utf8");
+    expect(calls(SALES, "creditGoldByProfileLedgered")).toBe(1);
     // The sale barn takes the animals off the farm before it pays.
     const ship = body("shipStackAcresLivestock");
     expect(ship.indexOf("collectStackAcresUnit(row, now, null, null)")).toBeGreaterThan(-1);
@@ -2638,7 +2640,7 @@ describe("the currency wall", () => {
     // `, now` on all four: Chrono-DeLorean Mode threads a resolved `now`
     // through every action (lib/server/chrono-delorean.ts), the payers
     // included.
-    expect(ROUTE).toContain("sellStackAcresItem(token, { item: action.item, quantity: action.quantity, buyer: action.buyer }, now)");
+    expect(ROUTE).toContain("sellStackAcresItem(token, { item: action.item, quantity: action.quantity, buyer: action.buyer, key: action.key! }, now)");
     expect(ROUTE).toContain("fulfillStackAcresTownContract(token, now)");
     expect(ROUTE).toContain("collectStackAcresVat(token, now)");
     expect(ROUTE).toContain("collectStackAcresCellar(token, now)");
@@ -3180,7 +3182,7 @@ describe("idempotency keys", () => {
     };
 
     const goldBefore = await balance(token);
-    await twice("sell", () => sellStackAcresItem(token, { item: "wheat", quantity: 2, buyer: "grain-elevator" }, T0));
+    await twice("sell", () => sellStackAcresItem(token, { item: "wheat", quantity: 2, buyer: "grain-elevator", key: crypto.randomUUID() }, T0));
     expect((await readStackAcresInventory(id)).wheat).toBe(8);
     expect(await balance(token)).toBe(goldBefore + 2 * machineItemSellPrice("wheat"));
     await twice("chop-tree", () => chopStackAcresWoodTree(token, "homestead-1", T0));
@@ -4262,9 +4264,9 @@ describe("sellStackAcresItem", () => {
     await adjustStackAcresInventory(id, "eggs", 10);
     const before = await balance(token);
 
-    const result = await sellStackAcresItem(token, { buyer: "general-store", item: "eggs", quantity: 4 }, T0);
+    const result = await sellStackAcresItem(token, { buyer: "general-store", item: "eggs", quantity: 4, key: crypto.randomUUID() }, T0);
 
-    expect(result.sold).toEqual({ item: "eggs", quantity: 4, gold: EGG * 4 });
+    expect(result.sold).toEqual({ item: "eggs", quantity: 4, gold: EGG * 4, net: EGG * 4 });
     expect(result.inventory.eggs).toBe(6);
     expect(await balance(token)).toBe(before + EGG * 4);
   });
@@ -4273,9 +4275,9 @@ describe("sellStackAcresItem", () => {
     const { token, id } = await funded();
     await adjustStackAcresInventory(id, "cake", 1);
     await adjustStackAcresInventory(id, "wheat", 3);
-    const cake = await sellStackAcresItem(token, { buyer: "general-store", item: "cake", quantity: 1 }, T0);
+    const cake = await sellStackAcresItem(token, { buyer: "general-store", item: "cake", quantity: 1, key: crypto.randomUUID() }, T0);
     expect(cake.sold.gold).toBe(machineItemSellPrice("cake"));
-    const wheat = await sellStackAcresItem(token, { buyer: "grain-elevator", item: "wheat", quantity: 3 }, T0);
+    const wheat = await sellStackAcresItem(token, { buyer: "grain-elevator", item: "wheat", quantity: 3, key: crypto.randomUUID() }, T0);
     expect(wheat.sold.gold).toBe(machineItemSellPrice("wheat") * 3);
   });
 
@@ -4285,7 +4287,7 @@ describe("sellStackAcresItem", () => {
     const before = await balance(token);
 
     await expect(
-      sellStackAcresItem(token, { buyer: "general-store", item: "straw", quantity: 1 }, T0),
+      sellStackAcresItem(token, { buyer: "general-store", item: "straw", quantity: 1, key: crypto.randomUUID() }, T0),
     ).rejects.toMatchObject({ status: 400, message: expect.stringContaining("farm material") });
 
     expect(await balance(token)).toBe(before);
@@ -4297,7 +4299,7 @@ describe("sellStackAcresItem", () => {
     await adjustStackAcresInventory(id, "eggs", 2);
     const before = await balance(token);
 
-    await expect(sellStackAcresItem(token, { buyer: "general-store", item: "eggs", quantity: 3 }, T0)).rejects.toMatchObject({
+    await expect(sellStackAcresItem(token, { buyer: "general-store", item: "eggs", quantity: 3, key: crypto.randomUUID() }, T0)).rejects.toMatchObject({
       status: 409,
     });
 
@@ -4312,16 +4314,16 @@ describe("sellStackAcresItem", () => {
     const before = await balance(token);
 
     await expect(
-      sellStackAcresItem(token, { buyer: "grain-elevator", item: "eggs", quantity: 4 }, T0),
+      sellStackAcresItem(token, { buyer: "grain-elevator", item: "eggs", quantity: 4, key: crypto.randomUUID() }, T0),
     ).rejects.toMatchObject({ status: 400, message: expect.stringContaining("Iris") });
     await expect(
-      sellStackAcresItem(token, { buyer: "general-store", item: "wheat", quantity: 4 }, T0),
+      sellStackAcresItem(token, { buyer: "general-store", item: "wheat", quantity: 4, key: crypto.randomUUID() }, T0),
     ).rejects.toMatchObject({ status: 400 });
     await expect(
-      sellStackAcresItem(token, { buyer: "sale-barn", item: "eggs", quantity: 1 }, T0),
+      sellStackAcresItem(token, { buyer: "sale-barn", item: "eggs", quantity: 1, key: crypto.randomUUID() }, T0),
     ).rejects.toMatchObject({ status: 400 });
     await expect(
-      sellStackAcresItem(token, { buyer: "ray", item: "eggs", quantity: 1 }, T0),
+      sellStackAcresItem(token, { buyer: "ray", item: "eggs", quantity: 1, key: crypto.randomUUID() }, T0),
     ).rejects.toMatchObject({ status: 400 });
 
     expect(await balance(token)).toBe(before);
@@ -4337,8 +4339,8 @@ describe("sellStackAcresItem", () => {
     const price = machineItemSellPrice("wheat") * 5;
 
     const results = await Promise.allSettled([
-      sellStackAcresItem(token, { buyer: "grain-elevator", item: "wheat", quantity: 5 }, T0),
-      sellStackAcresItem(token, { buyer: "grain-elevator", item: "wheat", quantity: 5 }, T0),
+      sellStackAcresItem(token, { buyer: "grain-elevator", item: "wheat", quantity: 5, key: crypto.randomUUID() }, T0),
+      sellStackAcresItem(token, { buyer: "grain-elevator", item: "wheat", quantity: 5, key: crypto.randomUUID() }, T0),
     ]);
 
     expect(results.filter((result) => result.status === "fulfilled")).toHaveLength(1);
@@ -4346,17 +4348,30 @@ describe("sellStackAcresItem", () => {
     expect((await readStackAcres(token, T0)).inventory.wheat ?? 0).toBe(0);
   });
 
+  it("pays once and answers both when a retry overlaps the first attempt", async () => {
+    const { token, id } = await funded();
+    await adjustStackAcresInventory(id, "wheat", 10);
+    const before = await balance(token);
+    const sale = { buyer: "grain-elevator", item: "wheat", quantity: 5, key: "one-press" };
+
+    const [first, second] = await Promise.all([sellStackAcresItem(token, sale, T0), sellStackAcresItem(token, sale, T0)]);
+
+    expect(second.sold).toEqual(first.sold);
+    expect(await balance(token)).toBe(before + machineItemSellPrice("wheat") * 5);
+    expect((await readStackAcres(token, T0)).inventory.wheat).toBe(5);
+  });
+
   it("refuses an unknown item or a quantity that is not a positive whole number", async () => {
     const { token, id } = await funded();
     await adjustStackAcresInventory(id, "eggs", 5);
     const before = await balance(token);
-    await expect(sellStackAcresItem(token, { buyer: "general-store", item: "diamonds", quantity: 1 }, T0)).rejects.toMatchObject({
+    await expect(sellStackAcresItem(token, { buyer: "general-store", item: "diamonds", quantity: 1, key: crypto.randomUUID() }, T0)).rejects.toMatchObject({
       status: 400,
     });
-    await expect(sellStackAcresItem(token, { buyer: "general-store", item: "eggs", quantity: 0 }, T0)).rejects.toMatchObject({
+    await expect(sellStackAcresItem(token, { buyer: "general-store", item: "eggs", quantity: 0, key: crypto.randomUUID() }, T0)).rejects.toMatchObject({
       status: 400,
     });
-    await expect(sellStackAcresItem(token, { buyer: "general-store", item: "eggs", quantity: 1.5 }, T0)).rejects.toMatchObject({
+    await expect(sellStackAcresItem(token, { buyer: "general-store", item: "eggs", quantity: 1.5, key: crypto.randomUUID() }, T0)).rejects.toMatchObject({
       status: 400,
     });
     expect(await balance(token)).toBe(before);
@@ -4573,15 +4588,19 @@ describe("Chapter 1: the bread basket", () => {
     expect(await readStackAcresInventory(id)).toEqual(shelfBefore);
   });
 
-  it("tells the player when a payout cannot land, after three tries, instead of reporting it paid", async () => {
+  it("keeps a sale whose payment fails, and pays it when the same key comes again", async () => {
     const { token, id } = await funded();
     await adjustStackAcresInventory(id, "eggs", 5);
-    const credit = vi.spyOn(profileStore, "creditGoldByProfileLedgered").mockRejectedValue(new Error("db down"));
+    const before = await balance(token);
+    const sale = { buyer: "general-store", item: "eggs", quantity: 5, key: "lost-payment" };
+    const credit = vi.spyOn(profileStore, "creditGoldByProfileLedgered").mockRejectedValueOnce(new Error("db down"));
     try {
-      await expect(sellStackAcresItem(token, { buyer: "general-store", item: "eggs", quantity: 5 }, T0)).rejects.toMatchObject({ status: 500 });
-      expect(credit).toHaveBeenCalledTimes(3);
-      const keys = new Set(credit.mock.calls.map((call) => call[2]));
-      expect(keys.size).toBe(1);
+      await expect(sellStackAcresItem(token, sale, T0)).rejects.toMatchObject({ status: 503 });
+      expect(await balance(token)).toBe(before);
+      const { sold } = await sellStackAcresItem(token, sale, T0);
+      expect(await balance(token)).toBe(before + sold.net);
+      expect(new Set(credit.mock.calls.map((call) => call[2])).size).toBe(1);
+      expect((await readStackAcres(token, T0)).inventory.eggs ?? 0).toBe(0);
     } finally {
       credit.mockRestore();
     }

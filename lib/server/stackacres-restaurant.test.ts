@@ -8,6 +8,7 @@ import { deliveryPrice } from "@/lib/stackacres/restaurant-menu";
 import { SERVICE, YOU } from "@/lib/stackacres/restaurant-shift";
 import { storePerson } from "@/lib/stackacres-td/store-cast";
 import { creditGoldByProfile, ensureProfile } from "./profile-store";
+import { withStackAcresSaveSlot } from "./stackacres-save-slot-context";
 import { __resetStackAcresForTest } from "./stackacres-store";
 import { adjustStackAcresInventory, readStackAcresInventory } from "./stackacres-store";
 import { __resetStackAcresRestaurantForTest, readRestaurant, writeRestaurant } from "./stackacres-restaurant-store";
@@ -180,6 +181,37 @@ describe("working a shift", () => {
     expect(await balance(token)).toBe(before + paid.restaurantPaid!);
     await expect(collectStackAcresRestaurantTill(token, at(23))).rejects.toMatchObject({ status: 409 });
     expect(await balance(token)).toBe(before + paid.restaurantPaid!);
+  });
+
+  it("still pays after the farm is started over in slot 1", async () => {
+    const token = randomUUID();
+    const { id } = await ensureProfile(token);
+    await creditGoldByProfile(id, 1_000_000);
+
+    // Slot 1 keeps the profile id and the till's version restarts, so only the generation tells the two farms apart.
+    const playOneNight = async () => {
+      __resetStackAcresForTest();
+      __resetStackAcresRestaurantForTest();
+      const generation = randomUUID();
+      globalThis.__riverStackAcresSaveSlots!.set(`${id}:1`, { generation, farmProfileId: id, name: null, lastPlayedAt: null });
+      return withStackAcresSaveSlot({ slot: 1, generation }, async () => {
+        await buyStackAcresRestaurant(token, at(8));
+        const [cook] = (await readStackAcres(token, at(8))).restaurant.applicants;
+        await hireStackAcresRestaurantWorker(token, { name: cook, role: "cook" }, at(8));
+        await adjustStackAcresInventory(id, "flour", 200);
+        for (const shift of ["lunch", "dinner"] as const) await setStackAcresRestaurantMenu(token, { shift, dishes: ["bread"] }, at(8));
+        await stockStackAcresRestaurant(token, { item: "flour", quantity: 200, from: "pack" }, at(8));
+        const before = await balance(token);
+        const { restaurantPaid } = await collectStackAcresRestaurantTill(token, at(23));
+        return { paid: restaurantPaid!, received: (await balance(token)) - before };
+      });
+    };
+
+    const first = await playOneNight();
+    const second = await playOneNight();
+    expect(first.received).toBe(first.paid);
+    expect(second.paid).toBeGreaterThan(0);
+    expect(second.received).toBe(second.paid);
   });
 
   it("writes only over the version it read", async () => {

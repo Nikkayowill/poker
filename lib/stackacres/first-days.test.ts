@@ -12,6 +12,7 @@ import {
   firstDaysNext,
   firstDaysStart,
   firstDaysTaskFor,
+  initialFirstDays,
   parseFirstDays,
   rayGreeting,
 } from "./first-days";
@@ -44,6 +45,13 @@ describe("the first-days list", () => {
   it("is out for a new farm and away for one that was already going", () => {
     expect(firstDaysStart(true)).toEqual({ done: [], hidden: false });
     expect(firstDaysStart(false)).toEqual({ done: ["letter"], hidden: true });
+  });
+
+  it("ignores a deleted farm's ticks and hidden flag when the replacement has an unclaimed pouch", () => {
+    const saved = { done: ["letter", "dig"], hidden: true } as const;
+    expect(initialFirstDays(false, saved)).toEqual({ done: [], hidden: false });
+    expect(initialFirstDays(true, saved)).toEqual(saved);
+    expect(initialFirstDays(true, null)).toEqual(firstDaysStart(false));
   });
 
   it("ticks off in any order and only once", () => {

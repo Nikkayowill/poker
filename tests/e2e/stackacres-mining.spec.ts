@@ -1,4 +1,5 @@
-import { expect, test, type APIRequestContext, type BrowserContext } from "./fixtures";
+import { expect, test } from "./fixtures";
+import { admitWithGold } from "./farm";
 
 /**
  * Mining a Stone node, from the outside.
@@ -23,28 +24,6 @@ import { expect, test, type APIRequestContext, type BrowserContext } from "./fix
 
 const ADMIN_SECRET = "playwright-admin-secret";
 
-/** Mints a session, then has the admin let that profile into StackAcres and
- *  top up its purse. Same helper stackacres-harvest.spec.ts uses. */
-async function admitFarmer(context: BrowserContext, admin: APIRequestContext, gold: number) {
-  const created = await context.request.post("/api/profile");
-  expect(created.ok()).toBe(true);
-  const { profile } = (await created.json()) as { profile: { id: string; goldBalance: number } };
-
-  const granted = await admin.post("/api/admin/stackacres-access", {
-    data: { profileId: profile.id, allowed: true },
-  });
-  expect(granted.ok()).toBe(true);
-
-  const delta = gold - profile.goldBalance;
-  if (delta !== 0) {
-    const topped = await admin.post("/api/admin/gold/adjust", {
-      data: { profileId: profile.id, delta },
-    });
-    expect(topped.ok()).toBe(true);
-  }
-  return profile.id;
-}
-
 test("mining a Stone node credits inventory, breaks after its swing count, and refuses until it regrows", async ({
   browser,
 }) => {
@@ -56,7 +35,7 @@ test("mining a Stone node credits inventory, breaks after its swing count, and r
     });
     expect(unlocked.ok()).toBe(true);
 
-    await admitFarmer(farmerContext, adminContext.request, 100_000);
+    await admitWithGold(farmerContext, adminContext.request, 100_000);
     const api = farmerContext.request;
 
     // An unknown node id is refused cleanly, not accepted or crashed on.
@@ -126,7 +105,7 @@ test("mining a Stone node credits inventory, breaks after its swing count, and r
       profile: { goldBalance: number };
     };
     const sold = await api.post("/api/stackacres/actions", {
-      data: { action: "sell", buyer: "general-store", item: "stone", quantity: 1 },
+      data: { action: "sell", buyer: "general-store", item: "stone", quantity: 1, key: crypto.randomUUID() },
     });
     expect(sold.ok()).toBe(false);
     const after = (await (await api.get("/api/profile")).json()) as {

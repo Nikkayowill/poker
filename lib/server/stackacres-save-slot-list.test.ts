@@ -31,13 +31,13 @@ describe("listStackAcresSaveSlots slot 1", () => {
     expect((await listStackAcresSaveSlots(OWNER))[0].exists).toBe(false);
   });
 
-  it("shows slot 1 as a farm again once it has been played after the delete", async () => {
-    rows.value = [slotOne({ farm_cleared: true, farm_name: "Maple", last_played_at: "2026-12-21T12:00:00.000Z" })];
-    expect((await listStackAcresSaveSlots(OWNER))[0].exists).toBe(true);
+  it("keeps a cleared farm empty even after a stale timestamp", async () => {
+    rows.value = [slotOne({ farm_cleared: true, last_played_at: "2026-12-21T12:00:00.000Z" })];
+    expect((await listStackAcresSaveSlots(OWNER))[0].exists).toBe(false);
   });
 
   it("still treats a slot with no farm id as empty", async () => {
     rows.value = [{ slot_number: 2, farm_profile_id: null, farm_name: null, last_played_at: null, farm_revision: 0, farm_cleared: false }];
-    expect((await listStackAcresSaveSlots(OWNER))[1].exists).toBe(false);
+    expect((await listStackAcresSaveSlots(OWNER))[0].exists).toBe(false);
   });
 });

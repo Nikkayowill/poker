@@ -33,7 +33,7 @@
 
 import type { CommunitySupply } from "./institutions";
 import type { RevivalStages } from "./revival";
-import { CHAPTERS } from "./chapters";
+import { CHAPTERS, chapterGoalCue, isChapterDone, type ChapterGoal, type GoalCue } from "./chapters";
 import type { FarmBoardLine, FarmBoardView } from "./farm-board";
 import { buildCost, buildPlace, costLines, costSummary, type BuildCost, type BuildLine, type BuildPlace } from "./build-cost";
 import { STACKACRES_CATALOGUE, isLivestock, isMarketLivestock, type SeedStock } from "./catalogue";
@@ -98,6 +98,8 @@ export type JournalCueKind =
   | "sow"
   /** Nothing planted and no seed left: Cora sells it at the city market. */
   | "seeds"
+  /** The buildings are up and the chapter's food has not been made yet. */
+  | "make"
   /** The next building is affordable. */
   | "build"
   /** The next building is short of something, and we know where it comes from. */
@@ -125,6 +127,7 @@ const CUE_ORDER: readonly JournalCueKind[] = [
   // it may depend on. Their lines stay optional (./story/quests.ts), and the Journal sheet still lists
   // every building the farm needs.
   "caller",
+  "make",
   "build",
   "gather",
   // A bus a day off is a reminder, not an order: it never pushes the farm's own next step off the top.
@@ -168,6 +171,8 @@ export interface JournalChapter {
   readonly done: boolean;
   readonly current: boolean;
   readonly steps: readonly JournalStep[];
+  /** What to do next once the buildings are up but the food isn't made. Null otherwise. */
+  readonly goal: GoalCue | null;
 }
 
 export interface JournalReachStep {
@@ -327,6 +332,8 @@ export interface JournalInput {
   readonly market?: { readonly owned: boolean; readonly loanOwed: number; readonly day: number; readonly hour: number };
   readonly inventory: StackAcresInventory;
   readonly built: ReadonlySet<MachineKind>;
+  /** The chapter foods made at least once, off the last snapshot. */
+  readonly made: ReadonlySet<ChapterGoal>;
   readonly units: readonly StackAcresUnitSnapshot[];
   readonly contract: StackAcresContractRow | null;
   readonly vat: VatContainer | null;
@@ -374,10 +381,11 @@ function journalChapters(input: JournalInput): JournalChapter[] {
       built: input.built.has(kind),
       opens: seedsOpenedLine(kind),
     }));
-    const done = steps.every((step) => step.built);
+    const done = isChapterDone(chapter, input.built, input.made);
+    const goal = !done && chapter.makes && steps.every((step) => step.built) ? chapterGoalCue(chapter.makes, input.inventory, input.machines) : null;
     const current = !done && !currentFound;
     if (current) currentFound = true;
-    return { number: chapter.number, title: chapter.title, blurb: chapter.blurb, done, current, steps };
+    return { number: chapter.number, title: chapter.title, blurb: chapter.blurb, done, current, steps, goal };
   });
 }
 
@@ -704,6 +712,9 @@ function candidateCues(input: JournalInput, chapters: readonly JournalChapter[])
       ),
     );
   }
+
+  const goal = chapters.find((chapter) => chapter.current)?.goal;
+  if (goal) cues.push(cue("make", goal.line, goal.at ? buildCost(goal.at, input.gold, input.inventory).place : null));
 
   const step = nextBuilding(chapters);
   if (step) {

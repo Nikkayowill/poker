@@ -55,6 +55,7 @@
  * response takes -- see stackacres-farm.tsx.
  */
 
+import type { ChapterGoal } from "./chapters";
 import { AXE_SWING_ENERGY, STARTING_AXE_LEVEL, type AxeLevel } from "./axe";
 import { drainedEnergy } from "./fitness";
 import type { MachineRawItem } from "./machine-items";
@@ -256,6 +257,7 @@ export interface FarmStatePatch {
   paths?: PathPiece[];
   guardDogs?: GuardDog[];
   ownsCat?: boolean;
+  made?: ChapterGoal[];
   contract?: StackAcresContractRow | null;
   inventory?: StackAcresInventory;
   wheatPlots?: StackAcresWheatPlotSnapshot[];

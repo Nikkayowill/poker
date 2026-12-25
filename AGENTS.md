@@ -65,6 +65,11 @@ This applies to every sub-agent and every Codex CLI run, with no exceptions and 
 
 `npm run dev` · `npm test` · `npm run test:e2e` · `npm run lint` · `npm run build`
 
+## Launch sprints
+
+StackAcres launch work is tracked in `docs/stackacres-sprints.md`. Read it first and update it in the
+same PR as the work.
+
 ## Active milestone
 
 - Track: `ui-redesign-foundation`

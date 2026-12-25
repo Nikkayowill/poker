@@ -357,7 +357,7 @@ describe("Chrono-DeLorean Mode driving a multi-day StackAcres run", () => {
 
     // Land Maintenance is no longer a standalone debit -- it is netted off
     // the top of an actual Gold payout now (2026-09-12, Kayo's call; see
-    // `netUpkeepFromPayout` in stackacres-service.ts). A harvest never
+    // stackacres-sale-store.ts and stackacres-payout-store.ts). A harvest never
     // triggers it, as just shown, so the pig's own wool has to actually be
     // SOLD for the bill to come due. One pig's fleece (6 units) is nowhere
     // near this farm's 51-chargeable-plot bill, so it is topped up here to

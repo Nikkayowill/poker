@@ -13,8 +13,7 @@
  * Harvest is retired outright (see the deleted lib/stackacres/bounty.ts) -- a
  * sweep-composition bonus has no clean meaning against "sum the produce," and
  * re-deriving one was explicitly out of scope for this pass. Land Maintenance nets off
- * whatever payout DOES credit Gold (`netUpkeepFromPayout`, lib/server/
- * stackacres-service.ts) -- Sell, a Town Contract, or the Vat -- since this
+ * whatever payout DOES credit Gold -- Sell, a Town Contract or the Vat -- since this
  * function doesn't produce one of its own to net against.
  *
  * `lines`/`gross` still exist because `homestead_harvests.payout` is written

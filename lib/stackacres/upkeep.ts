@@ -6,10 +6,8 @@
  * The payout skim below still takes whatever that could not cover.
  *
  * NETTED OFF A GOLD PAYOUT (2026-09-12, Kayo's call), not a standalone wallet
- * debit -- see lib/server/stackacres-service.ts's own header and
- * `netUpkeepFromPayout` there. Skimmed off the top of whatever
- * `sellStackAcresItem`/`fulfillStackAcresTownContract`/`collectStackAcresVat`
- * is about to credit, clamped at that payout so it can never go negative and
+ * debit -- see lib/server/stackacres-service.ts's own header. Skimmed off the
+ * top of a sale, contract, vat, cellar or sale barn payout, clamped at that payout so it can never go negative and
  * never turns into debt: an unpaid remainder is not carried forward, the next
  * payout simply re-reads the same still-due amount. A farm that never sells
  * anything simply never pays it.

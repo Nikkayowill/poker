@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { selectFarmSave } from "@/lib/server/profile-store";
+import { ensurePlayerAndFarmSave, selectFarmSave } from "@/lib/server/profile-store";
 import { enforceRateLimit } from "@/lib/server/rate-limit";
+import { settlePendingStackAcresPayouts } from "@/lib/server/stackacres-payout-store";
+import { settlePendingStackAcresSales } from "@/lib/server/stackacres-sale-store";
 import { stackacresLocked, tokenHasStackAcresAccess } from "@/lib/server/stackacres-access";
 import { readSessionToken } from "@/lib/server/session";
 
@@ -24,6 +26,13 @@ export async function POST(request: NextRequest) {
     const { slot, name, generation } = parsed.data;
     if (!(await selectFarmSave(token, slot, generation, name))) {
       return NextResponse.json({ error: "That save changed. Choose your farm again." }, { status: 409 });
+    }
+    // Pays anything an earlier visit recorded but could not pay. Opening the farm never waits on it succeeding.
+    try {
+      const { farmProfileId } = await ensurePlayerAndFarmSave(token, { slot, generation });
+      for (const settle of [settlePendingStackAcresSales, settlePendingStackAcresPayouts]) await settle(farmProfileId);
+    } catch (error) {
+      console.error("stackacres.pending_payments_failed", { slot, error });
     }
     return NextResponse.json({ slot, generation });
   } catch {

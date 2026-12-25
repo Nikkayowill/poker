@@ -1908,18 +1908,26 @@ export function stackAcresSecretLedgerQtyFromBatchRows(
   return row ? Number(row.quantity) : 0;
 }
 
-/** Grants the cat once, including when a previously paid request is retried. */
-export async function recordStackAcresCat(profileId: string): Promise<void> {
+/** Sets a once-only farm flag in the secret ledger. True only for the call that set it. */
+export async function recordStackAcresFlag(profileId: string, itemId: string): Promise<boolean> {
   const supabase = adminClient();
   if (!supabase) {
-    memoryStackAcresSecretLedger.set(`${profileId}:${HOMESTEAD_CAT_FLAG}`, 1);
-    return;
+    const key = `${profileId}:${itemId}`;
+    if (memoryStackAcresSecretLedger.has(key)) return false;
+    memoryStackAcresSecretLedger.set(key, 1);
+    return true;
   }
-  const { error } = await supabase.from("homestead_secret_ledger").upsert(
-    { profile_id: profileId, item_id: HOMESTEAD_CAT_FLAG, quantity: 1 },
-    { onConflict: "profile_id,item_id", ignoreDuplicates: true },
-  );
-  if (error) throw new Error(`Could not save the cat: ${error.message}`);
+  const { data, error } = await supabase
+    .from("homestead_secret_ledger")
+    .upsert({ profile_id: profileId, item_id: itemId, quantity: 1 }, { onConflict: "profile_id,item_id", ignoreDuplicates: true })
+    .select("item_id");
+  if (error) throw new Error(`Could not save that: ${error.message}`);
+  return (data?.length ?? 0) > 0;
+}
+
+/** Grants the cat once, including when a previously paid request is retried. */
+export async function recordStackAcresCat(profileId: string): Promise<void> {
+  await recordStackAcresFlag(profileId, HOMESTEAD_CAT_FLAG);
 }
 
 /** Fetches both farm flags from the in-memory ledger. Live snapshots already carry the ledger rows. */

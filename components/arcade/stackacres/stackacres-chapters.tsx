@@ -8,7 +8,7 @@ import type { MachineKind } from "@/lib/stackacres/machines";
 import { seedsOpenedBy } from "@/lib/stackacres/seed-unlocks";
 
 /** Ray's word when a chapter is finished, and what comes next. */
-export function StackAcresChapterCard({ chapter, built, next, onClose }: { chapter: Chapter; built: ReadonlySet<MachineKind>; next: ChapterView | null; onClose: () => void }) {
+export function StackAcresChapterCard({ chapter, built, next, nextGoalLine, onClose }: { chapter: Chapter; built: ReadonlySet<MachineKind>; next: ChapterView | null; nextGoalLine: string | null; onClose: () => void }) {
   const { closeButtonRef, onBackdropMouseDown } = useModalDismiss(onClose);
   const opened = seedsOpenedBy(chapter.steps, built);
   const nextBuilding = next ? nextStep(next) : null;
@@ -31,7 +31,9 @@ export function StackAcresChapterCard({ chapter, built, next, onClose }: { chapt
           <p className="sa-chapter-next">
             {next && nextBuilding
               ? `Next up, chapter ${next.chapter.number}: ${next.chapter.title}. ${nextBuilding.name} costs ${nextBuilding.needs.map((need) => `${need.need.toLocaleString()} ${need.label}`).join(" and ")}.`
-              : "That's every chapter done. The farm is yours."}
+              : next
+                ? `Next up, chapter ${next.chapter.number}: ${next.chapter.title}. ${nextGoalLine ?? ""}`
+                : "That's every chapter done. The farm is yours."}
           </p>
           <button type="button" className="sa-cta" onClick={onClose}>
             Thanks, Ray

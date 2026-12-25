@@ -1,4 +1,5 @@
 import { expect, test, type Browser, type BrowserContext } from "./fixtures";
+import { STACKACRES_FREE } from "../../lib/stackacres/free-access";
 
 /**
  * The StackAcres launch gates that are about who may do what, and what a
@@ -61,6 +62,7 @@ async function read(context: BrowserContext): Promise<Farm> {
 }
 
 test("a profile without access is turned away, and so is one whose access is taken back", async ({ browser }) => {
+  test.skip(STACKACRES_FREE, "StackAcres is free for now, so there is no locked gate to test");
   const { context, id } = await newFarmer(browser, { admitted: false });
   try {
     expect((await context.request.get("/api/stackacres")).status()).toBe(401);

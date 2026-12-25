@@ -1,5 +1,7 @@
 import { expect, test, type BrowserContext } from "./fixtures";
+import { STACKACRES_DAY_MS } from "../../lib/stackacres/clock";
 import { isHoeableMapTile, isWildMapTile, mapToSoilTile } from "../../lib/stackacres/hoeable";
+import { HOMESTEAD_MAP_HEIGHT, HOMESTEAD_MAP_WIDTH } from "../../lib/stackacres/homestead-ground";
 
 /**
  * The StackAcres launch-checklist items that can be run without a real
@@ -13,11 +15,14 @@ import { isHoeableMapTile, isWildMapTile, mapToSoilTile } from "../../lib/stacka
 
 /** Open yard grass the hoe can break, as soil tiles, found with the game's own rules. */
 const BEDS: { tx: number; ty: number }[] = [];
-for (let my = 24; my <= 27 && BEDS.length < 12; my += 1) {
-  for (let mx = 26; mx <= 36 && BEDS.length < 12; mx += 1) {
+for (let my = 0; my < HOMESTEAD_MAP_HEIGHT && BEDS.length < 12; my += 1) {
+  for (let mx = 0; mx < HOMESTEAD_MAP_WIDTH && BEDS.length < 12; mx += 1) {
     if (isHoeableMapTile(mx, my) && !isWildMapTile(mx, my)) BEDS.push(mapToSoilTile(mx, my));
   }
 }
+
+/** Wheat's growing days, with one spare for sowing part way through a day. */
+const WHEAT_RIPENS_MS = 5 * STACKACRES_DAY_MS;
 
 interface Farm {
   profile: { goldBalance: number };
@@ -159,8 +164,8 @@ test("crops ripen and the Mill finishes while the player is away, and a contract
   const sown = await read(context);
   expect(sown.inventory.wheat ?? 0, "nothing is ripe the moment it is sown").toBe(0);
 
-  // Wheat needs no water and ripens in ten minutes. Close the tab and come back after that.
-  expect((await advance(context, 11 * 60 * 1000)).ok()).toBe(true);
+  // Wheat needs no water. Close the tab and come back once it has had its growing days.
+  expect((await advance(context, WHEAT_RIPENS_MS)).ok()).toBe(true);
   await must(context, { action: "collect" });
   const harvested = await read(context);
   expect(harvested.inventory.wheat ?? 0, "the crop ripened while away").toBeGreaterThanOrEqual(wheatNeeded);
@@ -231,7 +236,7 @@ test("double taps on sowing, harvesting and milling each land once", async ({ co
   const planted = (await read(context)).units.filter((unit) => unit.stock === "wheat");
   expect(planted).toHaveLength(1);
 
-  expect((await advance(context, 11 * 60 * 1000)).ok()).toBe(true);
+  expect((await advance(context, WHEAT_RIPENS_MS)).ok()).toBe(true);
   const picks = await Promise.all([
     act(context, { action: "collect", unitIds: [planted[0].id] }),
     act(context, { action: "collect", unitIds: [planted[0].id] }),

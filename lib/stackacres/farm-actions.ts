@@ -38,6 +38,9 @@ import type { QuestPlaceId } from "./story/places";
 import type { TravelerId } from "./story/travelers";
 import { EMPIRE_BUILDINGS, type BuildingArea, type EmpireBuildingKind } from "./empire-buildings";
 import type { GroceryItemKind } from "./grocery-layout";
+import type { RestaurantItemKind } from "./restaurant-layout";
+import type { DishId, ShiftId } from "./restaurant-menu";
+import type { StaffRole } from "./restaurant-shift";
 
 export type Action =
   | { action: "expand-capacity"; stock: StackAcresStock }
@@ -92,6 +95,19 @@ export type Action =
   | { action: "lounge-buy" }
   | { action: "lounge-stock"; item: MachineItemId; quantity: number }
   | { action: "lounge-collect" }
+  // The restaurant (./restaurant.ts): buying and furnishing it, its staff, menus and fridge, cooking a shift, and its till.
+  | { action: "restaurant-buy" }
+  | { action: "restaurant-hire" | "restaurant-assign"; name: string; role: StaffRole }
+  | { action: "restaurant-fire"; name: string }
+  | { action: "restaurant-menu"; shift: ShiftId; dishes: DishId[] }
+  | { action: "restaurant-stock"; item: MachineItemId; quantity: number; from: "pack" | "market" }
+  | { action: "restaurant-furnish"; kind: RestaurantItemKind; tx: number; ty: number }
+  | { action: "restaurant-place"; id: string; to: { tx: number; ty: number } | null }
+  | { action: "restaurant-attend" }
+  | { action: "restaurant-cook"; ticket: string }
+  | { action: "restaurant-dish-up"; ticket: string; presses: number[] }
+  | { action: "restaurant-drop" }
+  | { action: "restaurant-collect" }
   // The Deep Woods hunting actions are server-authoritative: the client only
   // names the intent and reports the shot timing.
   | { action: "buy-hunting-tag" }
@@ -319,6 +335,11 @@ export function intentOf(body: Action): string {
   if (body.action === "place-soil-tile" && body.tiles && body.tiles.length > 0) {
     return `place-soil-tile:${body.tiles.map((tile) => `${tile.tx},${tile.ty}`).join(";")}`;
   }
+  if (body.action === "restaurant-furnish") return `${body.action}:${body.kind}:${body.tx},${body.ty}`;
+  if (body.action === "restaurant-place") return `restaurant-item:${body.id}`;
+  if (body.action === "restaurant-hire" || body.action === "restaurant-assign" || body.action === "restaurant-fire") return `restaurant-staff:${body.name}`;
+  if (body.action === "restaurant-menu") return `${body.action}:${body.shift}`;
+  if (body.action === "restaurant-stock") return `${body.action}:${body.item}:${body.from}`;
   if (body.action === "grocery-buy") return `${body.action}:${body.kind}:${body.tx},${body.ty}`;
   if (body.action === "grocery-place" || body.action === "grocery-store") return `grocery-item:${body.id}`;
   if (body.action === "grocery-hire" || body.action === "grocery-fire") return `grocery-staff:${body.name}`;

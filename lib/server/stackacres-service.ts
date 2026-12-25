@@ -1,4 +1,5 @@
 import "server-only";
+import { currentStackAcresSaveSlot } from "./stackacres-save-slot-context";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash, randomInt, randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
@@ -225,6 +226,30 @@ import {
 } from "./stackacres-empire-building-store";
 import { createGrocery, readGrocery, writeGrocery, stackAcresGroceryFromBatchRow } from "./stackacres-grocery-store";
 import { createLounge, readLounge, writeLounge } from "./stackacres-lounge-store";
+import { createRestaurant, readRestaurant, writeRestaurant } from "./stackacres-restaurant-store";
+import {
+  RESTAURANT_MAX_STAFF,
+  RESTAURANT_PRICE,
+  inService,
+  newRestaurant,
+  restaurantTillPay,
+  restaurantView,
+  settleRestaurant,
+  shiftInput,
+  type RestaurantState,
+  type RestaurantView,
+} from "@/lib/stackacres/restaurant";
+import {
+  RESTAURANT_ARRANGE_MESSAGES,
+  RESTAURANT_ITEMS,
+  isRestaurantItemKind,
+  restaurantLayoutProblem,
+  withPiece,
+  type RestaurantPlacement,
+} from "@/lib/stackacres/restaurant-layout";
+import { MENU_RULES, deliveryPrice, fridgeTotal, isDish, isIngredient, type ShiftId } from "@/lib/stackacres/restaurant-menu";
+import { COOK_MIN_MS, COOK_STEPS, MAX_PRESSES, cookScore, type CookStep } from "@/lib/stackacres/restaurant-cooking";
+import { SERVICE, YOU, advanceTicket, cookSeed, isStaffRole, stationFree } from "@/lib/stackacres/restaurant-shift";
 import {
   LOUNGE_FULL_OF_ENERGY,
   LOUNGE_PRICE,
@@ -986,6 +1011,8 @@ export interface StackAcresView {
   grocery: GroceryView | null;
   /** The Lantern Lounge, owned or not (lib/stackacres/lounge.ts). */
   lounge: LoungeView;
+  /** The restaurant on the City plaza (lib/stackacres/restaurant.ts). */
+  restaurant: RestaurantView;
 }
 
 /**
@@ -1277,7 +1304,7 @@ async function view(profile: PlayerProfile, now: Date, placeholderRevision = 0):
   // called a second time here, or every live-Supabase view() pays for a
   // real, wasted extra round trip whose result nothing reads.
   // Equipment, sprinklers and skills are read on their own too: their tables are newer than the batch RPC.
-  const [batch, stoneNodeRows, fallback, equipment, storedHand, sprinklers, skills, paths, storedHunt, storedLounge, filledSupply, revival, housing] = await Promise.all([
+  const [batch, stoneNodeRows, fallback, equipment, storedHand, sprinklers, skills, paths, storedHunt, storedLounge, storedRestaurant, filledSupply, revival, housing] = await Promise.all([
     supabase ? readStackAcresBatch(profile.id, day) : Promise.resolve(null),
     readAllStoneNodes(now),
     supabase
@@ -1335,6 +1362,7 @@ async function view(profile: PlayerProfile, now: Date, placeholderRevision = 0):
     listStackAcresPaths(profile.id),
     readStackAcresHunt(profile.id),
     readLounge(profile.id),
+    readRestaurant(profile.id),
     listStackAcresFilledSupply(profile.id),
     readStackAcresRevival(profile.id),
     readCityHomes(profile.id),
@@ -1605,8 +1633,9 @@ async function view(profile: PlayerProfile, now: Date, placeholderRevision = 0):
       workers: groceryState?.staff.length ?? 0,
       buildings: empireBuildings,
     },
-    grocery: groceryOwnershipEnabled() ? groceryView(groceryState, profile.id, now) : null,
+    grocery: groceryOwnershipEnabled() ? groceryView(groceryState, profile.id, now, storedRestaurant?.staff.map((hire) => hire.name)) : null,
     lounge: loungeView(storedLounge, now),
+    restaurant: restaurantView(storedRestaurant, groceryState?.staff ?? [], profile.id, now, clockOffset),
   };
 }
 
@@ -1628,6 +1657,15 @@ async function view(profile: PlayerProfile, now: Date, placeholderRevision = 0):
 async function refundGold(profileId: string, gold: number): Promise<void> {
   if (gold <= 0) return;
   await creditGoldByProfile(profileId, gold).catch(() => null);
+}
+
+/**
+ * For a ledger key built from farm state. Deleting slot 1 keeps the profile id and restarts that state, but the
+ * ledger keeps every old key, so without the generation the new farm's payout or charge reads as already made.
+ */
+function ledgerScope(farmProfileId: string): string {
+  const generation = currentStackAcresSaveSlot()?.generation;
+  return generation ? `${farmProfileId}:${generation}` : farmProfileId;
 }
 
 /**
@@ -1777,6 +1815,10 @@ export type StackAcresActionResult = StackAcresView & {
   groceryToLoan?: number;
   /** Set by `collectStackAcresLoungeTill` to the Gold THIS emptying paid out. */
   loungePaid?: number;
+  /** Set only by emptying the restaurant till: what it paid. */
+  restaurantPaid?: number;
+  /** Set only by a finished cooking game: how it was scored, 0 to 1. */
+  cooked?: { score: number };
   /** Set by `shipStackAcresLivestock` to what THIS load sold for. */
   shipped?: StackAcresShipment;
   /** Set (to an item id or null) by `tapStackAcresSecretZone`; every other
@@ -1928,6 +1970,7 @@ const VIEW_KEYS: ReadonlySet<string> = new Set(
     empire: true,
     grocery: true,
     lounge: true,
+    restaurant: true,
     openingSeen: true,
   } satisfies Record<keyof StackAcresView, true>),
 );
@@ -2199,7 +2242,7 @@ export async function payStackAcresUpkeep(
   if (charge <= 0) return { ...(await view(profile, now)), upkeepCharged: 0 };
 
   const target = upkeepPaid + charge;
-  const correlation = `upkeep:${profile.id}:${day}:${target}`;
+  const correlation = `upkeep:${ledgerScope(profile.id)}:${day}:${target}`;
   const paid = await spendGoldByProfileLedgered(profile.id, charge, correlation, "stackacres_upkeep");
   // Not enough Gold after all (spent in another tab), or this exact charge was already made.
   if (!paid.success || paid.alreadyApplied) return { ...(await view(await ensureProfile(token), now)), upkeepCharged: 0 };
@@ -4549,7 +4592,7 @@ export async function collectStackAcresLoungeTill(token: string, now = new Date(
     from = current.version;
     return { till: freshLoungeTill(now), collected: current.collected + reading.pay };
   });
-  await payOutGold(profile.id, pay, `lounge-till:${profile.id}:${from}`, "stackacres_lounge_till");
+  await payOutGold(profile.id, pay, `lounge-till:${ledgerScope(profile.id)}:${from}`, "stackacres_lounge_till");
   return { ...(await view(await ensureProfile(token), now)), loungePaid: pay };
 }
 
@@ -5090,7 +5133,7 @@ export async function buyStackAcresGuardDog(
 /** A one-time Gold purchase. Retries use the same debit and finish recording ownership. */
 export async function buyStackAcresCat(token: string, now = new Date()): Promise<StackAcresView> {
   const profile = await ensureProfile(token);
-  const correlation = `stackacres-cat:${profile.id}`;
+  const correlation = `stackacres-cat:${ledgerScope(profile.id)}`;
   const bought = await spendConfirmedGoldByProfile(profile.id, HOMESTEAD_CAT_GOLD, correlation, "stackacres_buy_cat");
   if (!bought) {
     throw new StackAcresRequestError(`A cat costs ${HOMESTEAD_CAT_GOLD.toLocaleString()} Gold.`, 400);
@@ -5571,7 +5614,9 @@ export async function hireStackAcresGroceryWorker(token: string, input: { name: 
   const refuse = async (message: string, status = 409) =>
     new StackAcresRequestError(message, status, { round: await snapshots(profile.id, now) });
   if (state.staff.includes(person.name)) throw await refuse(`${name} already works here.`);
-  if (!applicantsFor(profile.id, now.toISOString().slice(0, 10), state.staff).some((p) => p.name === person.name)) {
+  const elsewhere = (await readRestaurant(profile.id))?.staff.map((hire) => hire.name) ?? [];
+  if (elsewhere.includes(person.name)) throw await refuse(`${name} works at your restaurant.`);
+  if (!applicantsFor(profile.id, now.toISOString().slice(0, 10), [...state.staff, ...elsewhere]).some((p) => p.name === person.name)) {
     throw await refuse(`${name} isn't looking for work today.`);
   }
   const noPost = noPostFor(person, state);
@@ -5635,7 +5680,7 @@ export async function collectStackAcresGroceryTill(token: string, now = new Date
       loanOwed: current.loanOwed - split.toLoan,
     };
   });
-  await payOutGold(profile.id, pay, `grocery-till:${profile.id}:${from}`, "stackacres_grocery_till");
+  await payOutGold(profile.id, pay, `grocery-till:${ledgerScope(profile.id)}:${from}`, "stackacres_grocery_till");
   return { ...(await view(await ensureProfile(token), now)), groceryPaid: pay, groceryToLoan: toLoan };
 }
 
@@ -5747,6 +5792,313 @@ export async function storeStackAcresGroceryItem(token: string, input: { id: str
     return { layout };
   });
   return view(profile, now);
+}
+
+/* ------------------------------------------------------------------ */
+/* The restaurant (lib/stackacres/restaurant.ts)                        */
+/* ------------------------------------------------------------------ */
+
+const SHIFT_IS_ON = "Wait till this shift is over.";
+
+async function restaurantRefusal(profileId: string, now: Date, message: string, status = 409): Promise<StackAcresRequestError> {
+  return new StackAcresRequestError(message, status, { round: await snapshots(profileId, now) });
+}
+
+async function requireRestaurant(profileId: string, now: Date): Promise<RestaurantState> {
+  const state = await readRestaurant(profileId);
+  if (!state) throw await restaurantRefusal(profileId, now, "The restaurant isn't yours yet.", 404);
+  return state;
+}
+
+/**
+ * Settles the restaurant up to now, works out the change, and writes it if nothing else wrote in between;
+ * otherwise reads it again, a few times. `change` gets the restaurant as it stands and the farm time.
+ */
+async function changeRestaurant(
+  profileId: string,
+  now: Date,
+  change: (state: RestaurantState, farmNow: number) => Partial<Omit<RestaurantState, "version">>,
+): Promise<void> {
+  try {
+    for (let attempt = 0; attempt < 4; attempt++) {
+      const [state, offset] = await Promise.all([requireRestaurant(profileId, now), readStackAcresClockOffset(profileId)]);
+      const farmNow = now.getTime() + offset;
+      const settled = settleRestaurant(state, farmNow);
+      const { version, ...next } = { ...settled, ...change(settled, farmNow) };
+      if (await writeRestaurant(profileId, version, next)) return;
+    }
+    throw new StackAcresRequestError("Something else changed in the restaurant. Try again.", 409);
+  } catch (error) {
+    if (error instanceof StackAcresRequestError && !error.round) throw await restaurantRefusal(profileId, now, error.message, error.status);
+    throw error;
+  }
+}
+
+/** Buys the restaurant. Rule 1: the Gold leaves first, then it is written as the player's; if that doesn't land the Gold goes back, once. */
+export async function buyStackAcresRestaurant(token: string, now = new Date()): Promise<StackAcresView> {
+  const profile = await ensureProfile(token);
+  if ((await readRestaurant(profile.id)) !== null) throw await restaurantRefusal(profile.id, now, "The restaurant is already yours.");
+  const offset = await readStackAcresClockOffset(profile.id);
+  const correlation = `restaurant-buy:${profile.id}:${randomUUID()}`;
+  const paid = await spendGoldByProfileLedgered(profile.id, RESTAURANT_PRICE, correlation, "stackacres_restaurant_buy");
+  if (!paid.success) throw await restaurantRefusal(profile.id, now, `The restaurant costs ${RESTAURANT_PRICE.toLocaleString()} Gold.`, 400);
+  let created = false;
+  try {
+    created = await createRestaurant(profile.id, newRestaurant(profile.id, now.getTime() + offset));
+  } catch (error) {
+    await refundGoldLedgered(profile.id, RESTAURANT_PRICE, correlation);
+    throw error;
+  }
+  if (!created) {
+    await refundGoldLedgered(profile.id, RESTAURANT_PRICE, correlation);
+    throw await restaurantRefusal(profile.id, now, "The restaurant is already yours.");
+  }
+  await confirmGoldSpent(correlation);
+  return view(await ensureProfile(token), now);
+}
+
+/** Spends `gold`, makes the change, and gives the Gold back once if the change doesn't land. */
+async function payForRestaurantChange(
+  profileId: string,
+  now: Date,
+  cost: { gold: number; correlation: string; reason: string; short: string },
+  change: Parameters<typeof changeRestaurant>[2],
+): Promise<void> {
+  const paid = await spendGoldByProfileLedgered(profileId, cost.gold, cost.correlation, cost.reason);
+  if (!paid.success) throw await restaurantRefusal(profileId, now, cost.short, 400);
+  try {
+    await changeRestaurant(profileId, now, change);
+  } catch (error) {
+    await refundGoldLedgered(profileId, cost.gold, cost.correlation);
+    throw error;
+  }
+  await confirmGoldSpent(cost.correlation);
+}
+
+/** Hires someone off today's board into a role. They are the Market's own people, and nobody works both places. */
+export async function hireStackAcresRestaurantWorker(token: string, input: { name: string; role: string }, now = new Date()): Promise<StackAcresView> {
+  const profile = await ensureProfile(token);
+  const person = storePerson(input.name);
+  const { role } = input;
+  if (!person || !isStaffRole(role)) throw await restaurantRefusal(profile.id, now, "Nobody by that name is looking for work.", 404);
+  const name = firstName(person);
+  const [state, market] = await Promise.all([requireRestaurant(profile.id, now), readGrocery(profile.id)]);
+  const atMarket = market?.staff ?? [];
+  if (atMarket.includes(person.name)) throw await restaurantRefusal(profile.id, now, `${name} works at your Market.`);
+  const block = (staff: RestaurantState["staff"]): string | null =>
+    staff.some((hire) => hire.name === person.name)
+      ? `${name} already works here.`
+      : staff.length >= RESTAURANT_MAX_STAFF
+        ? `The restaurant has room for ${RESTAURANT_MAX_STAFF} staff.`
+        : null;
+  const refused = block(state.staff);
+  if (refused) throw await restaurantRefusal(profile.id, now, refused);
+  const taken = [...atMarket, ...state.staff.map((hire) => hire.name)];
+  if (!applicantsFor(profile.id, now.toISOString().slice(0, 10), taken).some((p) => p.name === person.name)) {
+    throw await restaurantRefusal(profile.id, now, `${name} isn't looking for work today.`);
+  }
+  const gold = hiringFee(person);
+  await payForRestaurantChange(
+    profile.id,
+    now,
+    { gold, correlation: `restaurant-hire:${profile.id}:${person.name}:${randomUUID()}`, reason: "stackacres_restaurant_hire", short: `Hiring ${name} costs ${gold.toLocaleString()} Gold.` },
+    (current) => {
+      const full = block(current.staff);
+      if (full) throw new StackAcresRequestError(full, 409);
+      return { staff: [...current.staff, { name: person.name, role }] };
+    },
+  );
+  return view(await ensureProfile(token), now);
+}
+
+/** Whatever this person had in hand goes back in the queue. */
+function putDownWork(state: RestaurantState, name: string, farmNow: number): RestaurantState["shift"] {
+  return {
+    ...state.shift,
+    tickets: state.shift.tickets.map((ticket) => (ticket.by === name ? { ...ticket, by: null, from: farmNow, until: null } : ticket)),
+    waiting: state.shift.waiting.map((guest) => (guest.by === name ? { ...guest, by: null, seat: null, until: null } : guest)),
+  };
+}
+
+export async function fireStackAcresRestaurantWorker(token: string, input: { name: string }, now = new Date()): Promise<StackAcresView> {
+  const profile = await ensureProfile(token);
+  await changeRestaurant(profile.id, now, (current, farmNow) => {
+    if (!current.staff.some((hire) => hire.name === input.name)) throw new StackAcresRequestError("They don't work here.", 404);
+    return { staff: current.staff.filter((hire) => hire.name !== input.name), shift: putDownWork(current, input.name, farmNow) };
+  });
+  return view(profile, now);
+}
+
+export async function assignStackAcresRestaurantWorker(token: string, input: { name: string; role: string }, now = new Date()): Promise<StackAcresView> {
+  const profile = await ensureProfile(token);
+  const { role } = input;
+  if (!isStaffRole(role)) throw await restaurantRefusal(profile.id, now, "That isn't a job here.", 400);
+  await changeRestaurant(profile.id, now, (current, farmNow) => {
+    if (!current.staff.some((hire) => hire.name === input.name)) throw new StackAcresRequestError("They don't work here.", 404);
+    return { staff: current.staff.map((hire) => (hire.name === input.name ? { ...hire, role } : hire)), shift: putDownWork(current, input.name, farmNow) };
+  });
+  return view(profile, now);
+}
+
+/** Sets what one shift serves. Only between shifts. */
+export async function setStackAcresRestaurantMenu(token: string, input: { shift: ShiftId; dishes: readonly string[] }, now = new Date()): Promise<StackAcresView> {
+  const profile = await ensureProfile(token);
+  const dishes = [...new Set(input.dishes)].filter(isDish);
+  if (dishes.length !== input.dishes.length || dishes.length > MENU_RULES.dishesPerMenu) {
+    throw await restaurantRefusal(profile.id, now, `A menu takes up to ${MENU_RULES.dishesPerMenu} dishes.`, 400);
+  }
+  await changeRestaurant(profile.id, now, (current, farmNow) => {
+    if (inService(current, farmNow)) throw new StackAcresRequestError(SHIFT_IS_ON, 409);
+    return { menu: { ...current.menu, [input.shift]: dishes } };
+  });
+  return view(profile, now);
+}
+
+/**
+ * Puts ingredients in the fridge, from the pack for nothing or delivered by the Market for Gold. Whichever pays
+ * leaves first and goes back, once, if the fridge can't take them.
+ */
+export async function stockStackAcresRestaurant(
+  token: string,
+  input: { item: string; quantity: number; from: "pack" | "market" },
+  now = new Date(),
+): Promise<StackAcresView> {
+  const profile = await ensureProfile(token);
+  const { item, quantity } = input;
+  if (!isMachineItem(item) || !isIngredient(item) || !Number.isInteger(quantity) || quantity <= 0) {
+    throw await restaurantRefusal(profile.id, now, "Nothing on the menu uses that.", 400);
+  }
+  const putIn = (current: RestaurantState, farmNow: number) => {
+    if (inService(current, farmNow)) throw new StackAcresRequestError(SHIFT_IS_ON, 409);
+    if (fridgeTotal(current.fridge) + quantity > MENU_RULES.fridgeHolds) throw new StackAcresRequestError("The fridge can't hold that much.", 409);
+    return { fridge: { ...current.fridge, [item]: (current.fridge[item] ?? 0) + quantity } };
+  };
+  await requireRestaurant(profile.id, now);
+  if (input.from === "market") {
+    const each = deliveryPrice(item);
+    if (each === null) throw await restaurantRefusal(profile.id, now, "The Market doesn't carry that.", 400);
+    const gold = each * quantity;
+    await payForRestaurantChange(
+      profile.id,
+      now,
+      { gold, correlation: `restaurant-delivery:${profile.id}:${randomUUID()}`, reason: "stackacres_restaurant_delivery", short: `That delivery costs ${gold.toLocaleString()} Gold.` },
+      putIn,
+    );
+    return view(await ensureProfile(token), now);
+  }
+  if ((await adjustStackAcresInventory(profile.id, item, -quantity)) === null) throw await restaurantRefusal(profile.id, now, "You do not have enough of that.", 400);
+  try {
+    await changeRestaurant(profile.id, now, putIn);
+  } catch (error) {
+    await adjustStackAcresInventory(profile.id, item, quantity).catch(() => null);
+    throw error;
+  }
+  return view(profile, now);
+}
+
+function checkRestaurantFloor(layout: readonly RestaurantPlacement[]): void {
+  const problem = restaurantLayoutProblem(layout);
+  if (problem) throw new StackAcresRequestError(RESTAURANT_ARRANGE_MESSAGES[problem], 409);
+}
+
+/** Buys a piece of furniture and puts it down. */
+export async function buyStackAcresRestaurantItem(token: string, input: { kind: string; tx: number; ty: number }, now = new Date()): Promise<StackAcresView> {
+  const profile = await ensureProfile(token);
+  const { kind } = input;
+  if (!isRestaurantItemKind(kind)) throw await restaurantRefusal(profile.id, now, "That isn't sold here.", 400);
+  const { gold, label } = RESTAURANT_ITEMS[kind];
+  const piece: RestaurantPlacement = { id: `${kind}-${randomUUID().slice(0, 8)}`, kind, tx: Math.trunc(input.tx), ty: Math.trunc(input.ty) };
+  await requireRestaurant(profile.id, now);
+  await payForRestaurantChange(
+    profile.id,
+    now,
+    { gold, correlation: `restaurant-item:${profile.id}:${piece.id}`, reason: "stackacres_restaurant_item", short: `The ${label.toLowerCase()} costs ${gold.toLocaleString()} Gold.` },
+    (current, farmNow) => {
+      if (inService(current, farmNow)) throw new StackAcresRequestError(SHIFT_IS_ON, 409);
+      const layout = withPiece(current.layout, piece);
+      checkRestaurantFloor(layout);
+      return { layout };
+    },
+  );
+  return view(await ensureProfile(token), now);
+}
+
+/** Moves a piece, puts one down out of storage, or (with no square) puts it into storage. Free, between shifts. */
+export async function placeStackAcresRestaurantItem(token: string, input: { id: string; to: { tx: number; ty: number } | null }, now = new Date()): Promise<StackAcresView> {
+  const profile = await ensureProfile(token);
+  await changeRestaurant(profile.id, now, (current, farmNow) => {
+    if (inService(current, farmNow)) throw new StackAcresRequestError(SHIFT_IS_ON, 409);
+    const piece = current.layout.find((item) => item.id === input.id);
+    if (!piece) throw new StackAcresRequestError("That isn't in your restaurant.", 404);
+    const layout = withPiece(current.layout, { ...piece, tx: input.to ? Math.trunc(input.to.tx) : null, ty: input.to ? Math.trunc(input.to.ty) : null });
+    checkRestaurantFloor(layout);
+    return { layout };
+  });
+  return view(profile, now);
+}
+
+const presentUntil = (state: RestaurantState, farmNow: number) => ({ ...state.shift, presentUntil: farmNow + SERVICE.presentMs });
+
+/** The player is in the room: play the shift out ticket by ticket until this runs out. */
+export async function attendStackAcresRestaurant(token: string, now = new Date()): Promise<StackAcresView> {
+  const profile = await ensureProfile(token);
+  await changeRestaurant(profile.id, now, (current, farmNow) => ({ shift: presentUntil(current, farmNow) }));
+  return view(profile, now);
+}
+
+/** Takes a ticket's next kitchen step, from the queue or out of a cook's hands. The hold runs out by itself. */
+export async function startStackAcresCooking(token: string, input: { ticket: string }, now = new Date()): Promise<StackAcresView> {
+  const profile = await ensureProfile(token);
+  await changeRestaurant(profile.id, now, (current, farmNow) => {
+    const { tickets } = current.shift;
+    const ticket = tickets.find((other) => other.id === input.ticket);
+    if (!ticket || !(COOK_STEPS as readonly string[]).includes(ticket.step)) throw new StackAcresRequestError("That plate has moved on.", 409);
+    if (tickets.some((other) => other.by === YOU)) throw new StackAcresRequestError("You're already cooking something.", 409);
+    if (ticket.by === null && !stationFree(tickets, ticket.step as CookStep, shiftInput(current).plan)) throw new StackAcresRequestError("Somebody's using that.", 409);
+    const mine = { ...ticket, by: YOU, from: farmNow, until: farmNow + SERVICE.lockMs };
+    return { shift: { ...presentUntil(current, farmNow), tickets: tickets.map((other) => (other === ticket ? mine : other)) } };
+  });
+  return view(profile, now);
+}
+
+/** Hands a cooking game in. The browser sends what was pressed; the score is worked out here. */
+export async function finishStackAcresCooking(token: string, input: { ticket: string; presses: readonly number[] }, now = new Date()): Promise<StackAcresActionResult> {
+  const profile = await ensureProfile(token);
+  let score = 0;
+  await changeRestaurant(profile.id, now, (current, farmNow) => {
+    const ticket = current.shift.tickets.find((other) => other.id === input.ticket);
+    if (!ticket || ticket.by !== YOU) throw new StackAcresRequestError("The kitchen took that one back.", 409);
+    if (farmNow - ticket.from < COOK_MIN_MS) throw new StackAcresRequestError("That was too quick.", 409);
+    const step = ticket.step as CookStep;
+    score = cookScore(step, cookSeed(current.seed, ticket), input.presses.slice(0, MAX_PRESSES));
+    const done = { ...ticket, scores: { ...ticket.scores, [step]: score } };
+    advanceTicket(done, farmNow);
+    return { shift: { ...presentUntil(current, farmNow), tickets: current.shift.tickets.map((other) => (other === ticket ? done : other)) } };
+  });
+  return { ...(await view(profile, now)), cooked: { score } };
+}
+
+/** Walks away from a station: the ticket goes straight back in the queue. Nothing to let go of is fine. */
+export async function dropStackAcresCooking(token: string, now = new Date()): Promise<StackAcresView> {
+  const profile = await ensureProfile(token);
+  await changeRestaurant(profile.id, now, (current, farmNow) => ({ shift: putDownWork(current, YOU, farmNow) }));
+  return view(profile, now);
+}
+
+/** Empties the till. Rule 2: it is emptied first, guarded on its version, and only then is the pay credited under that version's key. */
+export async function collectStackAcresRestaurantTill(token: string, now = new Date()): Promise<StackAcresActionResult> {
+  const profile = await ensureProfile(token);
+  let pay = 0;
+  let from = 0;
+  await changeRestaurant(profile.id, now, (current, farmNow) => {
+    pay = restaurantTillPay(current.till);
+    from = current.version;
+    const full = farmNow >= current.till.openedAt + SERVICE.tillDays * STACKACRES_DAY_MS;
+    if (pay <= 0 && !full) throw new StackAcresRequestError("Nothing in the till yet.", 409);
+    return { till: { takings: 0, wages: 0, openedAt: farmNow }, collected: current.collected + pay, shift: { ...current.shift, served: 0, lost: 0 } };
+  });
+  await payOutGold(profile.id, pay, `restaurant-till:${ledgerScope(profile.id)}:${from}`, "stackacres_restaurant_till");
+  return { ...(await view(await ensureProfile(token), now)), restaurantPaid: pay };
 }
 
 /** The obstacles this farm has cleared, off its stored rows. An obstacle with

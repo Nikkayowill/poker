@@ -6156,3 +6156,143 @@
 }
 .sa-dock-choice:active { transform: translateY(1px); }
 .sa-dock-choice:focus-visible { outline: 2px solid #3a3a50; outline-offset: 2px; }
+
+/* Add to Home Screen: the title screen button, the guide and the reminder
+   (components/pwa/stackacres-home-screen.tsx). */
+.sa-play-menu .sa-a2hs-entry { grid-column: 1 / -1; gap: 8px; }
+
+.sa-a2hs {
+  position: fixed;
+  inset: 0;
+  z-index: 10001;
+  display: flex;
+  overflow-y: auto;
+  padding: max(12px, env(safe-area-inset-top, 0px)) 12px max(12px, env(safe-area-inset-bottom, 0px));
+  background: #241039e6;
+  image-rendering: auto;
+  user-select: text;
+}
+
+.sa-a2hs-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  width: min(100%, 400px);
+  margin: auto;
+  padding: 22px 18px 14px;
+  border-radius: 18px;
+  background: #fff3d0;
+  color: #472234;
+  font: 600 16px/1.4 var(--sa-font);
+  text-align: center;
+  box-shadow: 0 12px 32px #0008;
+}
+
+.sa-a2hs-upright { display: none; font-weight: 800; }
+@media (orientation: landscape) { .sa-a2hs-upright { display: block; } }
+
+.sa-a2hs-card h2 { margin: 0; font-size: 21px; line-height: 1.2; }
+.sa-a2hs-card p { margin: 0; }
+.sa-a2hs-icon { border-radius: 14px; image-rendering: pixelated; }
+
+.sa-a2hs-close {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.sa-a2hs-steps {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+}
+
+.sa-a2hs-steps li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #fffaf0;
+}
+
+.sa-a2hs-steps small { display: block; font-size: 13px; font-weight: 500; opacity: .75; }
+
+.sa-a2hs-step-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  background: #ffd23f;
+}
+
+.sa-a2hs-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 12px;
+  background: #472234;
+  color: #fff3d0;
+  font: 800 15px/1 var(--sa-font);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.sa-a2hs-button.is-primary { background: #ffc22b; color: #472234; box-shadow: inset 0 -4px #c4661a; }
+
+.sa-a2hs-link { display: grid; justify-items: center; gap: 8px; width: 100%; }
+.sa-a2hs-link code { max-width: 100%; overflow-wrap: anywhere; font-size: 14px; }
+
+.sa-a2hs-later {
+  min-height: 40px;
+  padding: 0 14px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: 700 14px/1 var(--sa-font);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.sa-a2hs-nudge {
+  position: fixed;
+  top: max(8px, env(safe-area-inset-top, 0px));
+  left: 50%;
+  z-index: 10000;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: max-content;
+  max-width: calc(100vw - 16px);
+  padding: 8px 12px;
+  border-radius: 14px;
+  background: #fff3d0;
+  color: #472234;
+  font: 700 14px/1.3 var(--sa-font);
+  transform: translateX(-50%);
+  box-shadow: 0 6px 18px #0006;
+}
+
+.sa-a2hs-nudge p { margin: 0; }

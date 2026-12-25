@@ -28,6 +28,8 @@ interface CrewNode {
   /** The shopping cart a customer pushes ahead of them. */
   cart: Phaser.GameObjects.Sprite | null;
   cartKey: string;
+  /** Drawn this far in front of where they stand: over the chair they sit on. */
+  raise: number;
 }
 
 /** The cart's sheet (art/stackacres-td/limezu/carts.py): three frames a row, a row per fullness and facing. */
@@ -53,18 +55,24 @@ function fullness(items: number): number {
  * in a queue glances about, back over their shoulder and to the side, and more often the crosser they get.
  */
 
+/** Anything that decides where its people are and what they are doing: the Market's worksite, the restaurant's floor. */
+export interface CrewSite {
+  step(ms: number): WorksiteEvent[];
+  view(): { workers: readonly WalkerView[]; customers: readonly WalkerView[] };
+}
+
 /** How often a waiting customer glances about, by mood, in ms; calm customers don't. */
 const GLANCE_EVERY: Partial<Record<Mood, number>> = { impatient: 2600, cross: 1200 };
 const GLANCE_FOR_MS = 500;
 const GLANCES: readonly Dir[] = ["down", "left", "right"];
-export class WorksiteCrew {
+export class WorksiteCrew<Site extends CrewSite = Worksite> {
   private readonly nodes = new Map<string, CrewNode>();
   private clock = 0;
   private owed = 0;
 
   constructor(
     private readonly scene: Phaser.Scene,
-    private readonly site: Worksite,
+    private readonly site: Site,
     private readonly tile: number,
     private readonly standing: Record<Dir, string>,
     /** Told what happened in the shop each frame (a sale, a delivery), for its sounds. */
@@ -101,8 +109,8 @@ export class WorksiteCrew {
   }
 
   /** The shop as it stands now: who is on, who is in, whether it is open. */
-  view(): ReturnType<Worksite["view"]> {
-    return this.site.view();
+  view(): ReturnType<Site["view"]> {
+    return this.site.view() as ReturnType<Site["view"]>;
   }
 
   /** The member of staff drawn under a map point, if any: their name and where they stand. */
@@ -137,7 +145,7 @@ export class WorksiteCrew {
     const cart = shopping && this.scene.textures.exists(CART_TEXTURE)
       ? this.scene.add.sprite(x, y, CART_TEXTURE, 0).setOrigin(0.5, CART_ORIGIN_Y)
       : null;
-    node = { sprite, shadow, tween: null, at: walker.from, anim: "", cart, cartKey: "" };
+    node = { sprite, shadow, tween: null, at: walker.from, anim: "", cart, cartKey: "", raise: 0 };
     this.nodes.set(walker.id, node);
     return node;
   }
@@ -167,6 +175,10 @@ export class WorksiteCrew {
       }
     }
 
+    if (node.raise !== (walker.raise ?? 0)) {
+      node.raise = walker.raise ?? 0;
+      this.place(node, node.sprite.x, node.sprite.y);
+    }
     this.pushCart(node, walker, reducedMotion);
     if (reducedMotion) {
       if (node.sprite.anims.isPlaying) node.sprite.anims.stop();
@@ -214,7 +226,7 @@ export class WorksiteCrew {
   }
 
   private place(node: CrewNode, x: number, y: number): void {
-    sortAt(node.sprite.setPosition(x, y), Math.round(y));
+    sortAt(node.sprite.setPosition(x, y), Math.round(y) + node.raise);
     node.shadow.setPosition(Math.round(x) + 1, Math.round(y) + 1);
     this.holdCart(node);
   }

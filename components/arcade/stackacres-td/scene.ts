@@ -187,7 +187,7 @@ import { duckStackAcresMusic, setStackAcresMusicRoomGain } from "@/lib/audio/sta
 import { StoreAnnouncer } from "@/lib/stackacres-td/store-announcements";
 import { greenhouseDoor, greenhouseFront, greenhouseSquares, type GreenhouseSite } from "@/lib/stackacres/greenhouse-site";
 import { EMPIRE_BUILDINGS, buildingTiles, doorTile, isPlaced, type PlacedEmpireBuilding, type Tile } from "@/lib/stackacres/empire-buildings";
-import type { BuildGhost, GreenhouseGhost, GroceryGhost, GroceryScene, TownTalk, TownTalkChoices } from "../stackacres/world-contract";
+import type { BuildGhost, GreenhouseGhost, GroceryGhost, GroceryScene, RestaurantGhost, RestaurantTap, TownTalk, TownTalkChoices } from "../stackacres/world-contract";
 import { WORKSITE_TUNING, bareShelves, quietShop, Worksite, marketLayout, type MarketArea, type WorksiteEvent } from "@/lib/stackacres-td/worksite";
 import { STAFF_SPRITES, STORE_SHOPPERS, STORE_STAFF, staffAtPosts } from "@/lib/stackacres-td/store-cast";
 import { SEED_SELLER } from "@/lib/stackacres/seed-seller";
@@ -203,6 +203,19 @@ import {
   itemVariants,
   layoutFingerprint as groceryFingerprint,
 } from "@/lib/stackacres/grocery-layout";
+import { settleRestaurant, type RestaurantState } from "@/lib/stackacres/restaurant";
+import {
+  STARTING_RESTAURANT_LAYOUT,
+  chairFaces,
+  composeRestaurantRoom,
+  pieceFootprint,
+  piecesNamed,
+  restaurantFingerprint,
+  restaurantPieces,
+  restaurantPlan,
+  withPiece,
+} from "@/lib/stackacres/restaurant-layout";
+import { RestaurantFloor } from "@/lib/stackacres-td/restaurant-floor";
 import { gridRouter } from "@/lib/stackacres-td/work-board";
 import type { AreaExit, AreaSpecForRoutines } from "@/lib/stackacres-td/npc-routine";
 import { CityFrameBudget, cullScenery } from "./city-view";
@@ -251,7 +264,7 @@ const AREAS: TopdownArea[] = [
   "homestead", "barn", "workshop", "farmhouse",
   "empire",
   // The City, reached along the Country Road from the Homestead's west gate, and the shops and rooms on its streets.
-  "city", "grocery", "lounge", "gym", "postoffice", "elevator", "generalstore", "salebarn",
+  "city", "grocery", "lounge", "gym", "postoffice", "elevator", "generalstore", "salebarn", "restaurant",
   // The Country Road between the Homestead's west gate and the City.
   "roadside",
   // The Deep Woods, through the cave in the Homestead's northeast hill.
@@ -267,12 +280,12 @@ const AREAS: TopdownArea[] = [
 const LOADS_WITH: Record<TopdownArea, TopdownArea> = {
   homestead: "homestead", barn: "homestead", workshop: "homestead", farmhouse: "homestead",
   empire: "empire",
-  city: "city", grocery: "city", lounge: "city", gym: "city", postoffice: "city", elevator: "city", generalstore: "city", salebarn: "city",
+  city: "city", grocery: "city", lounge: "city", gym: "city", postoffice: "city", elevator: "city", generalstore: "city", salebarn: "city", restaurant: "city",
   roadside: "roadside",
   thicket: "thicket",
 };
 /** Atlases an area draws from beyond its own props sheet. */
-const AREA_ATLASES: Partial<Record<TopdownArea, readonly string[]>> = { grocery: ["decor"] };
+const AREA_ATLASES: Partial<Record<TopdownArea, readonly string[]>> = { grocery: ["decor"], restaurant: ["pieces"] };
 
 /** An area's own pictures: a ground per water frame, the water's mask, and its atlases. `file` is without ".png". */
 function areaArt(area: TopdownArea, spec: AreaSpec): { key: string; file: string; atlas: boolean }[] {
@@ -313,6 +326,7 @@ export const AREA_NAMES: Record<TopdownArea, string> = {
   elevator: "Grain Elevator",
   generalstore: "General Store",
   salebarn: "Sale Barn",
+  restaurant: "The Restaurant",
   city: "Town Square",
   roadside: "Country Road",
   thicket: "The Deep Woods",
@@ -340,6 +354,8 @@ const PA_GAP_MS = [45_000, 100_000] as const;
 const PA_FIRST_MS = [20_000, 45_000] as const;
 /** How long the grocery is run unseen before the farmer walks in (ms of shop time, a little under three game hours). */
 const GROCERY_SETTLE_MS = 90_000;
+/** How often the restaurant's people are told what the shift has come to. */
+const RESTAURANT_SYNC_MS = 200;
 /** No more shoppers in at once than there are faces for, so nobody shops beside their own twin. */
 const MARKET_TUNING = { ...WORKSITE_TUNING, maxCustomers: Math.min(WORKSITE_TUNING.maxCustomers, STORE_SHOPPERS.length) };
 /** The chat choices close when the farmer is this far (map px) from the person, or after this long unused. */
@@ -644,6 +660,8 @@ export interface TopdownCallbacks {
   onStoreDeskTap: () => void;
   /** A finger landed on someone working at the grocery: their name, and the point over their head. */
   onStaffTap: (name: string, at: TapPoint) => void;
+  /** The farmer walked up to the restaurant's door while it is for sale, or to its desk, fridge or a station. */
+  onRestaurantTap: (what: RestaurantTap) => void;
   onLoungeDoorTap: () => void;
   onLoungeCardTableTap: () => void;
 }
@@ -940,6 +958,18 @@ export class TopdownScene extends Phaser.Scene {
   private grocery: GroceryScene | null = null;
   private groceryGhost: GroceryGhost | null = null;
   private groceryObjects: Phaser.GameObjects.GameObject[] = [];
+  /** The restaurant as the server last sent it, or null until the player owns it, and the piece being placed. */
+  private restaurant: RestaurantState | null = null;
+  private restaurantGhost: RestaurantGhost | null = null;
+  private restaurantObjects: Phaser.GameObjects.GameObject[] = [];
+  /** The shift being worked while the farmer is in the room: its people, and the plates and lit stoves by key. */
+  private restaurantFloor: RestaurantFloor | null = null;
+  private restaurantCrew: WorksiteCrew<RestaurantFloor> | null = null;
+  private readonly restaurantLaid = new Map<string, Phaser.GameObjects.Image[]>();
+  private restaurantSyncAt = 0;
+  /** He is standing at the restaurant's door before it is his, so the sign isn't read out again every frame. */
+  private atSaleDoor = false;
+  private farmNow: () => number = () => Date.now();
   private nextRegrowCheck = 0;
   private hand!: HandRig;
   private handHired = false;
@@ -1000,6 +1030,7 @@ export class TopdownScene extends Phaser.Scene {
   create(): void {
     for (const area of AREAS) this.specs.set(area, this.cache.json.get(`area:${area}`) as AreaSpec);
     this.composeGrocery();
+    this.composeRestaurant();
     drawNodeTextures(this.textures);
     this.cameras.main.setRoundPixels(false).setZoom(this.zoom);
     this.time.addEvent({
@@ -1169,6 +1200,7 @@ export class TopdownScene extends Phaser.Scene {
     );
     this.seeThrough.update(this.pos, delta, this.reducedMotion);
     this.worksite?.update(delta, this.reducedMotion);
+    this.updateRestaurant(time, delta);
     this.storeSpeaker(time);
     if (!cityView && !this.reducedMotion && this.millRunning) {
       for (const { spec, image } of this.propImages) {
@@ -1290,6 +1322,7 @@ export class TopdownScene extends Phaser.Scene {
   private takeExit(at: Point): boolean {
     if (this.travelling) return false;
     const mapW = this.area.width * this.area.tile;
+    this.checkSaleDoor(at);
     const exit = this.area.exits.find((e) => {
       // A gate along a side edge (the bridge, the Far Field's road) reaches in from the edge.
       const thin = e.w <= 12 && e.h > e.w;
@@ -1411,7 +1444,22 @@ export class TopdownScene extends Phaser.Scene {
 
   private canEnter(area: TopdownArea): boolean {
     if (area === "gym") return this.revival.gym >= GYM_STATIONS.bag.stage;
+    // The restaurant opens once it is bought.
+    if (area === "restaurant") return this.restaurant !== null;
     return area !== "empire" || EMPIRE_ENABLED;
+  }
+
+  /** Walking up to the restaurant's door before it is his reads him the sign, once each time he comes to it. */
+  private checkSaleDoor(at: Point): void {
+    if (this.areaName !== "city" || this.restaurant !== null) return;
+    const door = this.area.exits.find((e) => e.to === "restaurant");
+    const here = door !== undefined && at.x >= door.x && at.x < door.x + door.w && at.y >= door.y && at.y < door.y + door.h;
+    if (here && !this.atSaleDoor) {
+      this.path = [];
+      this.pending = null;
+      this.callbacks.onRestaurantTap("sign");
+    }
+    this.atSaleDoor = here;
   }
 
   private headingFor(dx: number, dy: number): Dir {
@@ -1573,6 +1621,7 @@ export class TopdownScene extends Phaser.Scene {
     // Having been through a gate is all the pointer to it was for.
     if (name === "city" || name === "empire") this.gates.markSeen(name);
     this.stopWorksiteDemo();
+    this.closeRestaurant();
     this.soilImages.clear();
     for (const image of this.fenceImages) image.destroy();
     this.fenceImages = [];
@@ -1590,6 +1639,8 @@ export class TopdownScene extends Phaser.Scene {
     this.greenhouseGhostObjects = [];
     for (const object of this.groceryObjects) object.destroy();
     this.groceryObjects = [];
+    for (const object of this.restaurantObjects) object.destroy();
+    this.restaurantObjects = [];
     this.wetTiles.clear();
     this.unitNodes.clear();
     this.preview = null;
@@ -1760,8 +1811,10 @@ export class TopdownScene extends Phaser.Scene {
     this.drawBuildings();
     this.drawGhost();
     this.drawGroceryGhost();
+    this.drawRestaurantGhost();
     this.drawRayLetter();
     if (name === "grocery" && !this.buildMode) this.openGrocery();
+    if (name === "restaurant" && !this.buildMode) this.openRestaurant();
     this.drawUnits();
     this.waterTiles = new Set((this.area.ambient?.pond ?? []).map(([tx, ty]) => tileKey(tx, ty)));
     if (name === "homestead") this.drawPets();
@@ -2619,7 +2672,7 @@ export class TopdownScene extends Phaser.Scene {
     }
     // Placing a building or setting an animal down: the tap picks the square, and the farmer and the camera stay put.
     if (this.buildMode) {
-      if (this.areaName !== "empire" && this.areaName !== "grocery" && this.areaName !== "homestead") return;
+      if (this.areaName !== "empire" && this.areaName !== "grocery" && this.areaName !== "restaurant" && this.areaName !== "homestead") return;
       const rect = this.host.getBoundingClientRect();
       const map = this.cssToMap(clientX - rect.left, clientY - rect.top);
       const { tile } = this.area;
@@ -2630,8 +2683,8 @@ export class TopdownScene extends Phaser.Scene {
     this.homeCamera();
     const rect = this.host.getBoundingClientRect();
     const map = this.cssToMap(clientX - rect.left, clientY - rect.top);
-    // Someone at work in the grocery: who they are, without walking him over and interrupting them.
-    const worker = this.areaName === "grocery" ? this.worksite?.workerAt(map) : null;
+    // Someone at work in the grocery or the restaurant: who they are, without walking him over and interrupting them.
+    const worker = this.areaName === "grocery" ? this.worksite?.workerAt(map) : this.areaName === "restaurant" ? this.restaurantCrew?.workerAt(map) : null;
     if (worker) {
       this.callbacks.onStaffTap(worker.name, this.mapToCss({ x: worker.x, y: worker.y - 26 }));
       return;
@@ -2649,8 +2702,10 @@ export class TopdownScene extends Phaser.Scene {
     else this.landmarks.hide();
     // A building with a door (the barn, the workshop) is walked into: its exit is named for the building's tag,
     // and what opens its menu stands inside.
+    // The restaurant's only once it is his; until then its front and its board are walked up to and read.
+    const forSale = target.kind === "tag" && target.tag === "restaurant" && this.restaurant === null;
     const door =
-      target.kind === "tag" ? this.area.exits.find((e) => e.to === target.tag) ?? this.exitUnderTap(map, target.tag) : undefined;
+      target.kind === "tag" && !forSale ? this.area.exits.find((e) => e.to === target.tag) ?? this.exitUnderTap(map, target.tag) : undefined;
     // Closed gyms always offer repairs. Once open, keep the upper facade for upgrades.
     if (door?.to === "gym" && (!this.canEnter("gym") || map.y < door.y - 40)) {
       this.path = [];
@@ -3703,6 +3758,18 @@ export class TopdownScene extends Phaser.Scene {
         return cb.onBedTap(at);
       case "jobboard":
         return cb.onJobBoardTap();
+      case "restaurant":
+        return this.restaurant === null ? cb.onRestaurantTap("sign") : undefined;
+      case "restaurant-desk":
+        return cb.onRestaurantTap("desk");
+      case "restaurant-fridge":
+        return cb.onRestaurantTap("fridge");
+      case "restaurant-prep":
+        return cb.onRestaurantTap("prep");
+      case "restaurant-cook":
+        return cb.onRestaurantTap("cook");
+      case "restaurant-plate":
+        return cb.onRestaurantTap("plate");
       case "desk":
         return cb.onStoreDeskTap();
       case "mirror":
@@ -4948,6 +5015,10 @@ export class TopdownScene extends Phaser.Scene {
       this.applyGates();
       this.drawPets();
     }
+    if (this.booted && this.areaName === "restaurant" && was !== on) {
+      if (on) this.closeRestaurant();
+      else this.openRestaurant();
+    }
     // The grocery shuts while it's being arranged, so nobody is left standing where a shelf is about to go, and
     // opens again with the new floor when it's done.
     if (!this.booted || this.areaName !== "grocery" || was === on) return;
@@ -5537,7 +5608,7 @@ export class TopdownScene extends Phaser.Scene {
   /** Which map place the farmer is standing in, for the map sheet's "you are here". The grocery counts
    *  as the City and the Homestead's rooms as the Homestead; the Crop Fields are its own wild ground. */
   currentPlace(): MapPlaceId {
-    if (this.areaName === "city" || this.areaName === "grocery" || this.areaName === "lounge" || this.areaName === "gym" || this.areaName === "postoffice" || this.areaName === "elevator" || this.areaName === "generalstore" || this.areaName === "salebarn") return "city";
+    if (this.areaName === "city" || this.areaName === "grocery" || this.areaName === "lounge" || this.areaName === "gym" || this.areaName === "postoffice" || this.areaName === "elevator" || this.areaName === "generalstore" || this.areaName === "salebarn" || this.areaName === "restaurant") return "city";
     if (this.areaName === "roadside") return "roadside";
     if (this.areaName === "thicket") return "thicket";
     if (this.areaName === "empire") return "farfield";
@@ -5954,6 +6025,134 @@ export class TopdownScene extends Phaser.Scene {
       this.groceryObjects.push(
         this.add
           .image(x - piece.ax, y - piece.ay, piece.atlas === "decor" ? "decor:grocery" : "props:grocery", piece.frame)
+          .setOrigin(0, 0)
+          .setScale(piece.scale)
+          .setAlpha(0.72)
+          .setDepth(top + 1 + y / 1000),
+      );
+    }
+  }
+
+  /** The restaurant's room with its owner's furniture in it (lib/stackacres/restaurant-layout.ts). */
+  private composeRestaurant(): void {
+    const loaded = this.cache?.json.get("area:restaurant") as AreaSpec | undefined;
+    if (loaded) this.specs.set("restaurant", composeRestaurantRoom(loaded, this.restaurant?.layout ?? STARTING_RESTAURANT_LAYOUT));
+  }
+
+  /**
+   * The restaurant as the server last sent it. New furniture rebuilds the room around the farmer, new staff
+   * bring the crew on again, and anything else is caught up with on the next sync.
+   */
+  setRestaurant(restaurant: RestaurantState | null): void {
+    const was = this.restaurant;
+    this.restaurant = restaurant;
+    const floorOf = (r: RestaurantState | null) => restaurantFingerprint(r?.layout ?? STARTING_RESTAURANT_LAYOUT);
+    const staffOf = (r: RestaurantState | null) => (r?.staff ?? []).map((hire) => `${hire.name}:${hire.role}`).join(",");
+    const newFloor = floorOf(was) !== floorOf(restaurant);
+    if (newFloor) this.composeRestaurant();
+    if (!this.booted || this.areaName !== "restaurant") return;
+    if (newFloor) this.enterArea("restaurant", { ...this.pos });
+    else if (staffOf(was) !== staffOf(restaurant) && !this.buildMode) this.openRestaurant();
+    else this.restaurantSyncAt = 0;
+  }
+
+  /** Where the farm's own time in ms is read from (lib/stackacres/clock.ts), which the restaurant's shifts keep. */
+  setFarmClock(source: () => number): void {
+    this.farmNow = source;
+  }
+
+  /** Brings the crew on and seats whoever is eating. The walking squares are worked out here, once, not as they walk. */
+  private openRestaurant(): void {
+    this.closeRestaurant();
+    if (!this.restaurant || this.areaName !== "restaurant") return;
+    const grid = this.grid;
+    const open = (t: Tile) => t.tx >= 0 && t.ty >= 0 && t.tx < grid.width && t.ty < grid.height && !grid.blocked.has(tileKey(t.tx, t.ty));
+    this.restaurantFloor = new RestaurantFloor(restaurantPlan(this.restaurant.layout), this.restaurant.staff, open, gridRouter(grid));
+    this.restaurantCrew = new WorksiteCrew(this, this.restaurantFloor, this.area.tile, STANDING);
+    this.restaurantSyncAt = 0;
+  }
+
+  private closeRestaurant(): void {
+    this.restaurantCrew?.destroy();
+    this.restaurantCrew = null;
+    this.restaurantFloor = null;
+    for (const images of this.restaurantLaid.values()) for (const image of images) image.destroy();
+    this.restaurantLaid.clear();
+  }
+
+  private updateRestaurant(time: number, delta: number): void {
+    if (!this.restaurantFloor || !this.restaurant) return;
+    if (time >= this.restaurantSyncAt) {
+      this.restaurantSyncAt = time + RESTAURANT_SYNC_MS;
+      this.restaurantFloor.sync(settleRestaurant(this.restaurant, this.farmNow()).shift);
+      this.drawRestaurantLaid();
+    }
+    this.restaurantCrew?.update(delta, this.reducedMotion);
+  }
+
+  /** The plates on the tables and the pass, and the stoves that are lit. */
+  private drawRestaurantLaid(): void {
+    const { tile } = this.area;
+    const out = new Set<string>();
+    for (const { key, piece, at } of this.restaurantFloor?.laid() ?? []) {
+      const id = `${key}:${piece}:${at.tx},${at.ty}`;
+      out.add(id);
+      if (this.restaurantLaid.has(id)) continue;
+      this.restaurantLaid.set(
+        id,
+        piecesNamed(piece).map((part) => {
+          const x = at.tx * tile + part.x;
+          const y = at.ty * tile + part.y;
+          return this.add
+            .image(x - part.ax, y - part.ay, "pieces:restaurant", part.frame)
+            .setOrigin(0, 0)
+            .setScale(part.scale)
+            .setDepth(y + 0.5);
+        }),
+      );
+    }
+    for (const [id, images] of this.restaurantLaid) {
+      if (out.has(id)) continue;
+      for (const image of images) image.destroy();
+      this.restaurantLaid.delete(id);
+    }
+  }
+
+  setRestaurantGhost(ghost: RestaurantGhost | null): void {
+    this.restaurantGhost = ghost;
+    if (this.booted) this.drawRestaurantGhost();
+  }
+
+  /** A piece being placed in the restaurant: its squares green or red, the squares it is used from paler, and the piece see-through over them. */
+  private drawRestaurantGhost(): void {
+    for (const object of this.restaurantObjects) object.destroy();
+    this.restaurantObjects = [];
+    const ghost = this.restaurantGhost;
+    if (!ghost || !this.restaurant || this.areaName !== "restaurant") return;
+    const { tile } = this.area;
+    const top = 1_000_000;
+    const colour = ghost.ok ? 0x71ad66 : 0xc84e38;
+    const placed = { id: ghost.id, kind: ghost.kind, tx: ghost.tx, ty: ghost.ty };
+    const square = (at: Tile, alpha: number) =>
+      this.restaurantObjects.push(
+        this.add
+          .rectangle(at.tx * tile + 0.5, at.ty * tile + 0.5, tile - 1, tile - 1, colour, alpha)
+          .setOrigin(0)
+          .setStrokeStyle(1, colour, 0.85)
+          .setDepth(top),
+      );
+    for (const at of pieceFootprint(ghost.kind, ghost.tx, ghost.ty)) square(at, 0.34);
+    const { host, stoves, prep, pass } = restaurantPlan([placed]);
+    for (const station of [...(host ? [host] : []), ...stoves, ...prep, ...pass]) {
+      square(station.use, 0.14);
+      if (station.pickUp) square(station.pickUp, 0.14);
+    }
+    for (const piece of restaurantPieces(ghost.kind, chairFaces(withPiece(this.restaurant.layout, placed), placed))) {
+      const x = ghost.tx * tile + piece.x;
+      const y = ghost.ty * tile + piece.y;
+      this.restaurantObjects.push(
+        this.add
+          .image(x - piece.ax, y - piece.ay, "pieces:restaurant", piece.frame)
           .setOrigin(0, 0)
           .setScale(piece.scale)
           .setAlpha(0.72)

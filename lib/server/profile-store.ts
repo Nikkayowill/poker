@@ -1,4 +1,5 @@
 import "server-only";
+import { STACKACRES_FREE } from "@/lib/stackacres/free-access";
 import { cleanDisplayName, isReservedDisplayName } from "@/lib/profile/display-name";
 import { randomUUID } from "crypto";
 import { avatarPresets, profileAccents } from "@/lib/profile/types";
@@ -56,6 +57,8 @@ export type AdminProfileSummary = PlayerProfile & {
 function adminProfileView(profile: StoredProfile): AdminProfileSummary {
   return {
     ...publicProfile(profile),
+    // The dashboard shows who was actually granted or bought it, which free access would hide.
+    stackacresAccess: profile.stackacresAccess,
     banned: profile.banned,
     lastSeenIp: profile.lastSeenIp,
     stackacresPlaySeconds: profile.stackacresPlaySeconds,
@@ -127,7 +130,7 @@ function publicProfile(profile: StoredProfile): PlayerProfile {
     lastDailyClaimAt: profile.lastDailyClaimAt,
     lastBackstopAt: profile.lastBackstopAt,
     isRegistered: profile.userId !== null,
-    stackacresAccess: profile.stackacresAccess,
+    stackacresAccess: STACKACRES_FREE || profile.stackacresAccess,
     adminBadge: profile.adminBadge,
     onboardingTourCompletedAt: profile.onboardingTourCompletedAt,
   };
@@ -899,7 +902,7 @@ export async function stackAcresActionGate(
   const supabase = adminClient();
   if (!supabase) {
     const stored = memoryProfiles.get(token);
-    return { access: stored?.stackacresAccess ?? false, banned: stored?.banned ?? false };
+    return { access: STACKACRES_FREE || (stored?.stackacresAccess ?? false), banned: stored?.banned ?? false };
   }
   const { data, error } = await supabase
     .from("profiles")
@@ -907,7 +910,7 @@ export async function stackAcresActionGate(
     .eq("session_token", token)
     .maybeSingle();
   if (error) throw new Error(`Could not check StackAcres access: ${error.message}`);
-  return { access: Boolean(data?.homestead_access), banned: Boolean(data?.banned) };
+  return { access: STACKACRES_FREE || Boolean(data?.homestead_access), banned: Boolean(data?.banned) };
 }
 
 /** Cheap ban check, called by every join-flow route and the actions route before letting a token do anything. */
@@ -971,6 +974,7 @@ export async function banProfile(profileId: string, banned: boolean): Promise<vo
  * somebody who has never played, and they are not on the list.
  */
 export async function hasStackAcresAccess(token: string): Promise<boolean> {
+  if (STACKACRES_FREE) return true;
   const supabase = adminClient();
   if (!supabase) return memoryProfiles.get(token)?.stackacresAccess ?? false;
   const { data, error } = await supabase
@@ -985,7 +989,7 @@ export async function hasStackAcresAccess(token: string): Promise<boolean> {
 /** Memory-mode twin of the add_stackacres_playtime function. Null when the token has no farm access. */
 export function addMemoryPlaytime(token: string, nowMs: number, maxGapSeconds: number): number | null {
   const profile = memoryProfiles.get(token);
-  if (!profile?.stackacresAccess) return null;
+  if (!profile || !(STACKACRES_FREE || profile.stackacresAccess)) return null;
   if (profile.stackacresLastPingAt) {
     const gap = (nowMs - Date.parse(profile.stackacresLastPingAt)) / 1000;
     if (gap >= 0 && gap <= maxGapSeconds) profile.stackacresPlaySeconds += Math.floor(gap);

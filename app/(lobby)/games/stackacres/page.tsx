@@ -7,6 +7,7 @@ import { ChronoDevPanel } from "@/components/dev/ChronoDevPanel";
 import { tokenHasStackAcresAccess } from "@/lib/server/stackacres-access";
 import { findProfileBySessionToken } from "@/lib/server/profile-store";
 import { readSessionTokenFromCookies } from "@/lib/server/session";
+import { STACKACRES_FREE } from "@/lib/stackacres/free-access";
 import { resolveStackAcresPrice } from "@/lib/server/stripe";
 
 /**
@@ -41,6 +42,10 @@ export const metadata: Metadata = {
   // components/brand/stackacres-logo.tsx for the mark itself.
   title: "StackAcres",
   robots: { index: false, follow: false },
+  // Its own manifest and icon, so "Add to Home Screen" from here opens the farm, not the StackChips menu.
+  manifest: "/stackacres.webmanifest",
+  appleWebApp: { capable: true, statusBarStyle: "default", title: "StackAcres" },
+  icons: { apple: "/icons/stackacres-180.png" },
 };
 
 /**
@@ -58,7 +63,7 @@ export const metadata: Metadata = {
 export default async function StackAcresPage() {
   const store = await cookies();
   const token = readSessionTokenFromCookies((name) => store.get(name)?.value);
-  const allowed = STACKACRES_DEV_BYPASS_ACCESS ? true : await tokenHasStackAcresAccess(token);
+  const allowed = STACKACRES_FREE || STACKACRES_DEV_BYPASS_ACCESS ? true : await tokenHasStackAcresAccess(token);
 
   const profile = allowed ? null : token ? await findProfileBySessionToken(token) : null;
   // Only offered when the price is actually set up in Stripe; otherwise the

@@ -1,8 +1,11 @@
 import { readFileSync, readdirSync, statSync } from "fs";
 import { join } from "path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { tokenHasStackAcresAccess } from "./stackacres-access";
 import { ensureProfile, setStackAcresAccess } from "./profile-store";
+
+// These cover the locked gate, which is what runs once STACKACRES_FREE is switched off.
+vi.mock("@/lib/stackacres/free-access", () => ({ STACKACRES_FREE: false }));
 
 /**
  * The StackAcres is on the arcade floor and open only to profiles an admin has

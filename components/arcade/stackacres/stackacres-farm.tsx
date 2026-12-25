@@ -184,6 +184,7 @@ import { StackAcresBarnPanel, barnCardsFor } from "./stackacres-barn-panel";
 import { stackacresExchangeDay } from "@/lib/stackacres/exchange";
 import { StackAcresMusicToggle } from "./stackacres-music-toggle";
 import { StackAcresPlayScreen } from "./stackacres-play-screen";
+import { HomeScreenButton, HomeScreenHost, HomeScreenNudge } from "@/components/pwa/stackacres-home-screen";
 import { STOCK_ICON } from "./stock-icon";
 import { StackAcresSleepDialogue } from "./stackacres-sleep-dialogue";
 import { StackAcresDaySummary, type StackAcresDaySummaryData } from "./stackacres-day-summary";
@@ -934,7 +935,12 @@ function farmFieldsOf(data: Partial<StackAcresResponse>): Partial<FarmFields> {
 export function StackAcresFarm() {
   const [visit, setVisit] = useState(0);
   const backToTitle = useCallback(() => setVisit((n) => n + 1), []);
-  return <StackAcresFarmScreen key={visit} onBackToTitle={backToTitle} />;
+  return (
+    <>
+      <HomeScreenHost />
+      <StackAcresFarmScreen key={visit} onBackToTitle={backToTitle} />
+    </>
+  );
 }
 
 /** The farm shell, over the top-down world (components/arcade/stackacres-td/). */
@@ -4853,7 +4859,8 @@ function StackAcresFarmScreen({ onBackToTitle }: { onBackToTitle: () => void }) 
             <span className="sa-rotate-farmer" />
           </div>
           <h1>Turn your phone sideways</h1>
-          <p>The farm opens in landscape.</p>
+          <p>The farm opens in landscape. Nothing happening? Turn off your phone&apos;s rotation lock.</p>
+          <HomeScreenButton className="sa-a2hs-button is-primary" />
         </div>
       </main>
     );
@@ -4950,6 +4957,7 @@ function StackAcresFarmScreen({ onBackToTitle }: { onBackToTitle: () => void }) 
 
   return (
     <main className="duel-shell ante-shell sa-shell">
+      <HomeScreenNudge />
       {placeTag && (
         <div key={placeTag.n} className="sa-place-tag" role="status">
           {placeTag.name}

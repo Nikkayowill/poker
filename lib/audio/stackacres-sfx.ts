@@ -22,6 +22,7 @@
  * before a gesture is a suspended one.
  */
 
+import type { StepSurface } from "@/lib/stackacres-td/step-surface";
 import { playFarmAnimal, playFarmSample, playFarmVoice, startFarmLoop, startFarmTone, type FarmLoop, type FarmTone } from "./stackacres-ambience";
 import type { StackAcresStock } from "@/lib/stackacres/catalogue";
 import { comboHz } from "@/lib/stackacres/combo";
@@ -156,31 +157,25 @@ export function townFavorSound() {
   window.setTimeout(() => playFarmSample("glass-ping", 0.45, 0), 300);
 }
 
-/**
- * One footstep indoors, on the floorboards of the house, barn or workshop.
- * `loudness` is 1 for the farmer's own feet and less for someone else's.
- *
- * The recordings are a low thud (nearly all of it under 200Hz) and peak about 12dB hotter than the grass
- * steps, so on a phone they knocked. The thud is filtered off and the level brought down to the grass steps'
- * (measured: both land about -47dB rms).
- */
-export function floorStepSound(step: number, loudness = 1) {
-  const names = ["step-floor-1", "step-floor-2", "step-floor-3", "step-floor-4"] as const;
-  playFarmSample(names[step % names.length], (step % 2 ? 0.1 : 0.12) * loudness, 0.06, 1800, FLOOR_THUMP_HZ);
-}
-
-/** Below this the floor recordings are a thud, not a footstep. */
-const FLOOR_THUMP_HZ = 200;
+/** How loud a step is on each surface. The recordings are all one loudness; hard floors carry, so they sit lower. */
+const STEP_LEVEL: Readonly<Record<StepSurface, number>> = { grass: 0.26, dirt: 0.26, stone: 0.2, wood: 0.22 };
 
 /**
- * One footstep outdoors, on grass and dirt: real left/right foot recordings,
- * alternating. Quiet and dull because it plays all the time. Only two
- * recordings, so the pitch spread is wide, or they turn into a loop.
+ * One footstep. `step` counts up as someone walks, so left and right feet
+ * alternate; which of a foot's three takes plays is picked at random, never
+ * the one it played last. `loudness` is 1 for the farmer's own feet and less
+ * for someone else's.
  */
-export function grassStepSound(step: number, loudness = 1) {
-  const names = ["step-grass-l", "step-grass-r"] as const;
-  playFarmSample(names[step % names.length], (step % 2 ? 0.14 : 0.18) * loudness, 0.16, 1400);
+export function footstepSound(surface: StepSurface, step: number, loudness = 1) {
+  const foot = step % 2;
+  const take = (lastTake[foot] + 1 + Math.floor(Math.random() * 2)) % 3;
+  lastTake[foot] = take;
+  const name = `step-${surface}-${(take * 2 + foot + 1) as 1 | 2 | 3 | 4 | 5 | 6}` as const;
+  playFarmSample(name, STEP_LEVEL[surface] * loudness * (0.85 + Math.random() * 0.25), 0.1);
 }
+
+/** The take each foot played last. */
+const lastTake = [0, 0];
 
 /** A till scanner reading a code, as a shopper's basket is rung up in the grocery. */
 export function scannerBeepSound() {

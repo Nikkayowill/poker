@@ -85,13 +85,13 @@ import {
 } from "@/lib/stackacres-td/fishing-line";
 import { PERFECT_CAST } from "@/lib/stackacres/fishing";
 import { SOIL_TILE, createSoilMap, hasSoilTile, soilNeighborMask, soilTileAt, soilTileKey, type SoilTile } from "@/lib/stackacres/soil";
+import { surfaceOfColour, type StepSurface } from "@/lib/stackacres-td/step-surface";
 import { isSoilTileEnriched } from "@/lib/stackacres/soil-enrich";
 import {
   axeSound,
   doorSound,
   toolSound,
-  floorStepSound,
-  grassStepSound,
+  footstepSound,
   castSwishSound,
   chargePower,
   chargeStart,
@@ -944,6 +944,8 @@ export class TopdownScene extends Phaser.Scene {
   private sprinklerImages: Phaser.GameObjects.Image[] = [];
   private paths: PathPiece[] = [];
   private pathImages: Phaser.GameObjects.Image[] = [];
+  /** The squares of this map with a cobble piece on them. */
+  private pathSquares = new Set<string>();
   /** The guard dogs on the Homestead, and what draws them. */
   private guardDogs: readonly GuardDog[] = [];
   private ownsCat = false;
@@ -1764,11 +1766,11 @@ export class TopdownScene extends Phaser.Scene {
     // Someone who keeps a routine is placed by the clock wherever their day has taken them, so they are
     // made in every area and shown only in the one they are in (npc-walkers.ts). Everyone else stands
     // where area.json puts them.
-    const stepSound = this.area.indoor ? floorStepSound : grassStepSound;
+    this.groundUnderfoot.clear();
     const spawnNpc = (name: string, x: number, y: number, driven: boolean) => {
       const sprite = this.keep(this.add.sprite(x, y, name, STANDING.down).setOrigin(0.5, CHARACTER_ORIGIN_Y).setDepth(y));
       this.anims.createFromAseprite(name, undefined, sprite);
-      this.bindFootsteps(sprite, stepSound, false);
+      this.bindFootsteps(sprite, false);
       this.people.addNpc(name, sprite, driven);
       const shadow = this.keep(this.add.ellipse(x + 1, y + 1, 13, 4, 0x140c1c, 0.28).setDepth(-1).setSmoothness(SHADOW_SMOOTHNESS));
       this.npcSprites.set(name, { sprite, shadow });
@@ -1793,7 +1795,7 @@ export class TopdownScene extends Phaser.Scene {
     this.player.on(Phaser.Animations.Events.ANIMATION_UPDATE, (anim: Phaser.Animations.Animation, frame: Phaser.Animations.AnimationFrame) => {
       if (anim.key.startsWith("water_") && frame.index === POUR_FRAME_INDEX) this.pour();
     });
-    this.bindFootsteps(this.player, stepSound, true);
+    this.bindFootsteps(this.player, true);
     this.playerShadow = this.keep(this.add.ellipse(spawn.x + 1, spawn.y + 1, 13, 4, 0x140c1c, 0.28).setDepth(-1).setSmoothness(SHADOW_SMOOTHNESS));
     this.setPlayerAt(spawn);
     this.resetCamera();
@@ -1892,7 +1894,7 @@ export class TopdownScene extends Phaser.Scene {
    * close, and softer the further off: every walker on the map at full volume
    * was too much to listen to.
    */
-  private bindFootsteps(sprite: Phaser.GameObjects.Sprite, stepSound: (step: number, loudness?: number) => void, own: boolean): void {
+  private bindFootsteps(sprite: Phaser.GameObjects.Sprite, own: boolean): void {
     let step = 0;
     sprite.on(Phaser.Animations.Events.ANIMATION_UPDATE, (anim: Phaser.Animations.Animation, frame: Phaser.Animations.AnimationFrame) => {
       if (!anim.key.startsWith("walk_")) return;
@@ -1902,13 +1904,43 @@ export class TopdownScene extends Phaser.Scene {
         : localFrame === 1 || localFrame === 3;
       if (!contactFrame) return;
       if (own) {
-        stepSound(step++);
+        footstepSound(this.surfaceAt(sprite.x, sprite.y), step++);
         return;
       }
       if (!sprite.visible) return;
       const near = 1 - Phaser.Math.Distance.Between(sprite.x, sprite.y, this.player.x, this.player.y) / NPC_STEP_HEARD_PX;
-      if (near > 0) stepSound(step++, near * NPC_STEP_LOUDNESS);
+      if (near > 0) footstepSound(this.surfaceAt(sprite.x, sprite.y), step++, near * NPC_STEP_LOUDNESS);
     });
+  }
+
+  /** What each square of this map's ground picture sounds like, worked out the first time someone steps on it. */
+  private groundUnderfoot = new Map<string, StepSurface>();
+  private groundSampler: CanvasRenderingContext2D | null = null;
+
+  /** What someone standing here has under their feet: whatever is laid on the ground, or the ground picture itself. */
+  private surfaceAt(x: number, y: number): StepSurface {
+    const { tile, indoor } = this.area;
+    const tx = Math.floor(x / tile);
+    const ty = Math.floor(y / tile);
+    if (this.areaName === "homestead") {
+      if (DOCK_PLANKS.contains(x, y)) return "wood";
+      if (hasSoilTile(this.soilMap, tx, ty)) return "dirt";
+    }
+    if (this.pathSquares.has(pathKey(tx, ty))) return "stone";
+    const key = tileKey(tx, ty);
+    let surface = this.groundUnderfoot.get(key);
+    if (!surface) {
+      this.groundSampler ??= Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d", { willReadFrequently: true });
+      const sampler = this.groundSampler;
+      if (!sampler) return indoor ? "wood" : "grass";
+      const picture = this.ground.texture.getSourceImage() as HTMLImageElement;
+      const px = picture.width / this.area.width;
+      sampler.drawImage(picture, tx * px, ty * px, px, px, 0, 0, 1, 1);
+      const [r, g, b] = sampler.getImageData(0, 0, 1, 1).data;
+      surface = surfaceOfColour(r, g, b, indoor);
+      this.groundUnderfoot.set(key, surface);
+    }
+    return surface;
   }
 
   /**
@@ -4365,7 +4397,8 @@ export class TopdownScene extends Phaser.Scene {
     run.phase = "nibble";
     run.slack = SLACK_WAITING;
     this.player.anims.stop();
-    this.player.setFrame(rodOutFrame(run.side));
+    if (this.reducedMotion) this.player.setFrame(rodOutFrame(run.side));
+    else this.player.play({ key: castAnimKey("nibble", run.side) });
     run.bobber.setVisible(true);
     if (!this.reducedMotion) {
       this.tweens.add({
@@ -4955,6 +4988,7 @@ export class TopdownScene extends Phaser.Scene {
   private drawPaths(): void {
     for (const image of this.pathImages) image.destroy();
     this.pathImages = [];
+    this.pathSquares.clear();
     const { tile } = this.area;
     const far = this.areaName === "empire";
     if (!far && this.areaName !== "homestead") return;
@@ -4962,6 +4996,7 @@ export class TopdownScene extends Phaser.Scene {
     const keys = new Set(here.map((piece) => pathKey(piece.tx, piece.ty)));
     for (const piece of here) {
       const x = piece.tx - (far ? FAR_FIELD_MAP_X : 0);
+      this.pathSquares.add(pathKey(x, piece.ty));
       const image = this.add
         .image(x * tile, piece.ty * tile, "cobble", pathFrame(keys, piece.tx, piece.ty))
         .setOrigin(0, 0)

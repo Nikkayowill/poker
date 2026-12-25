@@ -36,8 +36,10 @@ interface CrewNode {
 export const CART_TEXTURE = "shopping-cart";
 const CART_FRAMES = 3;
 const CART_FACINGS: readonly Dir[] = ["down", "up", "left", "right"];
-/** Where the cart sits from the pusher's feet, so the handle is in their hands. */
-const CART_AHEAD: Record<Dir, { x: number; y: number }> = { down: { x: 0, y: 12 }, up: { x: 0, y: -10 }, left: { x: -13, y: 0 }, right: { x: 13, y: 0 } };
+/** Where the cart sits from the pusher's feet, so the ends of its handle meet the hands of the pack's push cart pose. */
+const CART_AHEAD: Record<Dir, { x: number; y: number }> = { down: { x: 0, y: 14 }, up: { x: 0, y: 0 }, left: { x: -15, y: 3 }, right: { x: 15, y: 3 } };
+/** The frame of the push they stand on when the cart is still: feet under them, hands on the handle. */
+const CART_STILL_FRAME = 2;
 /** The cart's feet, as a share of its 32 px frame. */
 const CART_ORIGIN_Y = 30 / 32;
 /** How full the basket looks: the pack draws empty and three loads. */
@@ -180,13 +182,14 @@ export class WorksiteCrew<Site extends CrewSite = Worksite> {
       this.place(node, node.sprite.x, node.sprite.y);
     }
     this.pushCart(node, walker, reducedMotion);
+    if (node.cart?.visible && this.holdStill(node, walker, reducedMotion)) return;
     if (reducedMotion) {
       if (node.sprite.anims.isPlaying) node.sprite.anims.stop();
       if (node.sprite.frame.name !== this.standing[walker.facing]) node.sprite.setFrame(this.standing[walker.facing]);
       node.anim = "";
       return;
     }
-    const key = this.animKey(node.sprite, walker);
+    const key = this.animKey(node, walker);
     const tag = key.slice(0, key.lastIndexOf("_"));
     const stride = (node.sprite.anims.animationManager.get(key) ?? node.sprite.anims.get(key))?.frames.length === 8;
     const timeScale =
@@ -199,16 +202,26 @@ export class WorksiteCrew<Site extends CrewSite = Worksite> {
     }
   }
 
+  /** Someone standing with a cart keeps their hands on it, unless they are glancing about. False when they are doing anything else. */
+  private holdStill(node: CrewNode, walker: WalkerView & { mood?: Mood }, reducedMotion: boolean): boolean {
+    const still = walker.doing === "idle" || (reducedMotion && MOVING.has(walker.doing));
+    if (!still || (!reducedMotion && this.facingNow(walker) !== walker.facing)) return false;
+    const frame = node.sprite.anims.get(`basket_${walker.facing}`)?.frames[CART_STILL_FRAME]?.textureFrame;
+    if (frame === undefined) return false;
+    if (node.sprite.anims.isPlaying) node.sprite.anims.stop();
+    if (node.sprite.frame.name !== String(frame)) node.sprite.setFrame(frame);
+    node.anim = "";
+    return true;
+  }
+
   /**
-   * The animation for what they're doing, facing the way they face: a customer with something in their
-   * basket walks with it; a sheet without the action's tag (an older character) falls back to walking or
+   * The animation for what they're doing, facing the way they face: a customer with a cart pushes it; a sheet without the action's tag (an older character) falls back to walking or
    * standing, so nothing is ever left without a pose.
    */
-  private animKey(sprite: Phaser.GameObjects.Sprite, walker: WalkerView & { mood?: Mood }): string {
+  private animKey(node: CrewNode, walker: WalkerView & { mood?: Mood }): string {
     const facing = this.facingNow(walker);
-    const shopping = walker.mood !== undefined;
-    const doing = walker.doing === "walk" && shopping && walker.carrying > 0 ? "basket" : walker.doing;
-    const has = (tag: string) => sprite.anims.get(`${tag}_${facing}`) !== undefined || this.scene.anims.exists(`${tag}_${facing}`);
+    const doing = walker.doing === "walk" && node.cart?.visible ? "basket" : walker.doing;
+    const has = (tag: string) => node.sprite.anims.get(`${tag}_${facing}`) !== undefined || this.scene.anims.exists(`${tag}_${facing}`);
     if (has(doing)) return `${doing}_${facing}`;
     return `${MOVING.has(doing) ? "walk" : "idle"}_${facing}`;
   }
@@ -246,7 +259,8 @@ export class WorksiteCrew<Site extends CrewSite = Worksite> {
     const has = (walker as { cart?: boolean }).cart ?? true;
     node.cart.setVisible(has);
     if (!has) return;
-    const facing = this.facingNow(walker);
+    // The cart stays put while they glance about.
+    const facing = walker.facing;
     const key = `cart_${fullness(walker.carrying)}_${facing}`;
     const moving = !reducedMotion && MOVING.has(walker.doing) && walker.stepMs > 0;
     if (key !== node.cartKey) {

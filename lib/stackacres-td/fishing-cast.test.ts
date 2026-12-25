@@ -11,7 +11,6 @@ import {
   CAST_MIN_REACH,
   CAST_SWEEP_MS,
   ROD_TIP,
-  aimFrame,
   bobberSpot,
   castPowerAt,
   castReach,
@@ -22,8 +21,10 @@ import {
   isCancellable,
   rodOutFrame,
   rollNibbleMs,
+  type CastBeat,
   type CastPhase,
 } from "./fishing-cast";
+import { FISH_TURN_MS } from "./fish-catch";
 
 /** The rig's own tag table, so a re-export of the sheet moves these tests. */
 const TAGS = new Map(farmerRig.meta.frameTags.map((tag) => [tag.name, tag] as const));
@@ -41,35 +42,38 @@ describe("castAnims", () => {
     }
   });
 
-  it("cuts the cast and the reel from the rig's own fishing tag", () => {
-    const tag = TAGS.get("fish_left")!;
-    const cast = castAnims().find((a) => a.key === castAnimKey("cast", "left"))!;
-    const reel = castAnims().find((a) => a.key === castAnimKey("reel", "left"))!;
-    expect(cast.frames).toEqual([tag.from, tag.from + 1, tag.from + 2, tag.to]);
-    expect(reel.frames).toEqual([...cast.frames].reverse());
+  it("plays the pack's own row for every beat, and the rig file matches the sheet", () => {
+    for (const side of CAST_SIDES) {
+      const frames = (beat: CastBeat) => castAnims().find((a) => a.key === castAnimKey(beat, side))!.frames;
+      const from = (row: string) => TAGS.get(`${row}_${side}`)!.from;
+      const to = (row: string) => TAGS.get(`${row}_${side}`)!.to;
+      expect(frames("cast")[0]).toBeGreaterThanOrEqual(from("throw"));
+      expect(frames("cast").at(-1)).toBe(to("throw"));
+      expect([frames("nibble")[0], frames("nibble").at(-1)]).toEqual([from("wait"), to("wait")]);
+      // He heaves on it, and the rod is out in front at least as long as it is up.
+      const heaves = frames("tension").filter((f) => f >= from("pull") && f <= to("pull"));
+      expect(heaves.length).toBeGreaterThan(0);
+      expect(heaves.length * 2).toBeLessThanOrEqual(frames("tension").length);
+      expect(frames("reel")[0]).toBe(from("caught"));
+      expect(frames("reel").at(-1)).toBeLessThanOrEqual(to("caught"));
+    }
   });
 
-  it("fights on the last two frames, looping and ping-ponged", () => {
-    const tag = TAGS.get("fish_right")!;
-    const tension = castAnims().find((a) => a.key === castAnimKey("tension", "right"))!;
-    expect(tension.frames).toEqual([tag.to - 1, tag.to]);
-    expect(tension.repeat).toBe(-1);
-    expect(tension.yoyo).toBe(true);
+  it("has the line in before he turns to take the fish", () => {
+    const reel = castAnims().find((a) => a.key === castAnimKey("reel", "left"))!;
+    expect(reel.frames.length * reel.frameMs).toBeLessThanOrEqual(FISH_TURN_MS);
   });
 
   it("registers every side of every beat under a unique key", () => {
     const keys = castAnims().map((a) => a.key);
     expect(new Set(keys).size).toBe(keys.length);
-    expect(keys).toHaveLength(12);
+    expect(keys).toHaveLength(16);
   });
 });
 
 describe("rodOutFrame", () => {
-  it("holds the last frame of the swing, where the rod is already out", () => {
-    expect(rodOutFrame("left")).toBe(String(TAGS.get("fish_left")!.to));
-    expect(rodOutFrame("right")).toBe(String(TAGS.get("fish_right")!.to));
-    expect(rodOutFrame("up")).toBe(String(TAGS.get("fish_up")!.to));
-    expect(rodOutFrame("down")).toBe(String(TAGS.get("fish_down")!.to));
+  it("holds the first frame of the wait, where the rod is already out", () => {
+    for (const side of CAST_SIDES) expect(rodOutFrame(side)).toBe(String(TAGS.get(`wait_${side}`)!.from));
   });
 });
 
@@ -142,12 +146,20 @@ describe("ROD_TIP", () => {
     }
   });
 
-  it("covers the frames the fight and the wait hold", () => {
-    for (const side of CAST_SIDES) {
-      expect(ROD_TIP[rodOutFrame(side)]).toBeDefined();
-      expect(ROD_TIP[aimFrame(side)]).toBeDefined();
-      const tension = castAnims().find((a) => a.key === castAnimKey("tension", side))!;
-      for (const f of tension.frames) expect(ROD_TIP[String(f)]).toBeDefined();
+  it("covers every frame of every beat", () => {
+    for (const anim of castAnims()) for (const f of anim.frames) expect(ROD_TIP[String(f)], `${anim.key} frame ${f}`).toBeDefined();
+  });
+
+  it("starts at his hands, not his head", async () => {
+    // The rod's lowest pixel on the frames he waits on, side on: level with his hands, 8 px under his chin.
+    const { data, info } = await sharp("public/stackacres-td/wardrobe/layers/tools.png").ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    const frames = farmerRig.frames as Record<string, { frame: { x: number; y: number } }>;
+    for (const side of ["left", "right"] as const) {
+      const { frame } = frames[rodOutFrame(side)];
+      let lowest = 0;
+      for (let y = 0; y < CHARACTER_CELL; y++)
+        for (let x = 0; x < CHARACTER_CELL; x++) if (data[((frame.y + y) * info.width + frame.x + x) * 4 + 3] > 0) lowest = y;
+      expect(CHARACTER_FEET_Y - lowest).toBeLessThanOrEqual(8);
     }
   });
 });

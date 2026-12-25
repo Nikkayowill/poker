@@ -108,7 +108,7 @@ export async function payStackAcresSale(receipt: SaleReceipt, walletProfileId: s
 }
 
 /** The wallet behind a farm: the owner of the save, or the farm profile itself. */
-async function walletOf(farmProfileId: string): Promise<string> {
+export async function stackAcresWalletOf(farmProfileId: string): Promise<string> {
   const db = adminClient();
   if (!db) return farmProfileId;
   const { data, error } = await db.from("stackacres_save_slots").select("owner_profile_id")
@@ -133,7 +133,7 @@ export async function settlePendingStackAcresSales(farmProfileId?: string): Prom
   let paid = 0;
   for (const receipt of pending) {
     try {
-      await payStackAcresSale(receipt, await walletOf(receipt.profile_id));
+      await payStackAcresSale(receipt, await stackAcresWalletOf(receipt.profile_id));
       paid += 1;
     } catch (error) {
       console.error("stackacres.sale_payment_failed", { receipt: receipt.id, error });

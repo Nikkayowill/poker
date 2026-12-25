@@ -201,7 +201,7 @@ export const runtime = "nodejs";
  * LAND IS NEVER SOLD. A sector opens when the last thing standing on it has
  * been cut down (`work-land`, which spends energy and pays the barn). Keeping cleared
  * land then costs a daily fee, netted off whichever action next pays the
- * player any Gold (see `netUpkeepFromPayout`, lib/server/stackacres-service.ts).
+ * player any Gold (lib/server/stackacres-payout-store.ts).
  *
  * No `version` field in any action: each handler reads the live row itself
  * and the guarded write settles at most once, so a stale client gets a 409

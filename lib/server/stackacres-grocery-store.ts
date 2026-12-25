@@ -131,6 +131,22 @@ export async function createGrocery(profileId: string, state: Omit<GroceryState,
   return (data ?? []).length > 0;
 }
 
+/** The store as its table holds it. */
+export function groceryRow(state: Omit<GroceryState, "version">, version: number) {
+  return {
+    staff: state.staff,
+    layout: state.layout,
+    stock: state.stock,
+    till_takings: state.till.takings,
+    till_wages: state.till.wages,
+    till_since: state.till.since,
+    till_opened_at: state.till.openedAt,
+    collected: state.collected,
+    loan_owed: state.loanOwed,
+    version,
+  };
+}
+
 /**
  * Writes the store as `next` if it is still at `expected` (the version it was read at), moving it on by one.
  * True when this call wrote it.
@@ -145,19 +161,7 @@ export async function writeGrocery(profileId: string, expected: number, next: Om
   }
   const { data, error } = await supabase
     .from("empire_grocery")
-    .update({
-      staff: next.staff,
-      layout: next.layout,
-      stock: next.stock,
-      till_takings: next.till.takings,
-      till_wages: next.till.wages,
-      till_since: next.till.since,
-      till_opened_at: next.till.openedAt,
-      collected: next.collected,
-      loan_owed: next.loanOwed,
-      version: expected + 1,
-      updated_at: new Date().toISOString(),
-    })
+    .update({ ...groceryRow(next, expected + 1), updated_at: new Date().toISOString() })
     .eq("profile_id", profileId)
     .eq("version", expected)
     .select("profile_id");

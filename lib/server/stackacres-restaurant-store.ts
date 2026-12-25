@@ -55,7 +55,8 @@ function stateOf(row: RestaurantRow): RestaurantState {
   };
 }
 
-function rowOf(state: Omit<RestaurantState, "version">, version: number) {
+/** The restaurant as its table holds it. */
+export function restaurantRow(state: Omit<RestaurantState, "version">, version: number) {
   return {
     seed: state.seed,
     layout: state.layout,
@@ -92,7 +93,7 @@ export async function createRestaurant(profileId: string, state: Omit<Restaurant
   }
   const { data, error } = await supabase
     .from("homestead_restaurant")
-    .upsert({ profile_id: profileId, ...rowOf(state, 0) }, { onConflict: "profile_id", ignoreDuplicates: true })
+    .upsert({ profile_id: profileId, ...restaurantRow(state, 0) }, { onConflict: "profile_id", ignoreDuplicates: true })
     .select("profile_id");
   if (error) throw new Error(`Could not buy the restaurant: ${error.message}`);
   return (data ?? []).length > 0;
@@ -109,7 +110,7 @@ export async function writeRestaurant(profileId: string, expected: number, next:
   }
   const { data, error } = await supabase
     .from("homestead_restaurant")
-    .update({ ...rowOf(next, expected + 1), updated_at: new Date().toISOString() })
+    .update({ ...restaurantRow(next, expected + 1), updated_at: new Date().toISOString() })
     .eq("profile_id", profileId)
     .eq("version", expected)
     .select("profile_id");

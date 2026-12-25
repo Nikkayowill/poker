@@ -1,7 +1,7 @@
 import "server-only";
 import { currentStackAcresSaveSlot } from "./stackacres-save-slot-context";
 import { AsyncLocalStorage } from "node:async_hooks";
-import { createHash, randomInt, randomUUID } from "node:crypto";
+import { randomInt, randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { adminClient } from "./supabase-admin";
 import { secureRandom } from "@/lib/secure-random";
@@ -410,11 +410,9 @@ import {
   createStackAcresWheatPlot,
   collectStackAcresMachine,
   writeStackAcresSiloFeeds,
-  collectStackAcresVatManifest,
   collectStackAcresWheatPlot,
   listStackAcresAgingManifests,
   readStackAcresAgingManifest,
-  fulfillStackAcresContract as settleStackAcresContract,
   listStackAcresMachines,
   listStackAcresWheatPlots,
   readStackAcresInfluence,
@@ -423,7 +421,6 @@ import {
   listStackAcresFilledSupply,
   readStackAcresLastContractPassDay,
   passStackAcresContract as passStoredContract,
-  adjustStackAcresInfluence,
   adjustStackAcresInventory,
   startStackAcresMachine,
   processStackAcresRecipe,
@@ -550,7 +547,15 @@ import { communitySupplyFrom, INSTITUTION_LABELS, isInstitutionId, type Communit
 import { GYM_STATIONS, TOO_TIRED_TO_WORK_OUT, drainedEnergy, isGymStationId, workOutBlock, workOutBlockMessage, type GymStationId } from "@/lib/stackacres/fitness";
 import { HOME_BLOCKS, isCityHome, type CityHome } from "@/lib/stackacres/housing";
 import { purchaseCityHome, readCityHomes, settleCityRent } from "./stackacres-housing-store";
-import { payStackAcresSale, recordStackAcresSale } from "./stackacres-sale-store";
+import {
+  payStackAcresPayout,
+  recordStackAcresPayout,
+  settlePendingStackAcresPayouts,
+  type PayoutReceipt,
+  type PayoutRequest,
+  type PayoutSource,
+} from "./stackacres-payout-store";
+import { payStackAcresSale, recordStackAcresSale, settlePendingStackAcresSales } from "./stackacres-sale-store";
 import { SAVE_GONE_REASON } from "@/lib/stackacres/save-visit";
 import { nextStage, repairBlock, repairBlockMessage, type RevivalStages } from "@/lib/stackacres/revival";
 import { advanceStackAcresRevival, readStackAcresRevival } from "./stackacres-revival-store";
@@ -754,9 +759,8 @@ import { applyInfluenceDiscount } from "@/lib/stackacres/influence-tiers";
  *     fee, `upgradeStackAcresTool` buys a rung of the equipment ladder,
  *     `buyStackAcresCutter` buys the Mower,
  *     `sowStackAcresWheat` buys wheat seed, `placeStackAcresMachine` buys a
- *     machine outright. All sinks. Land Maintenance (`netUpkeepFromPayout`)
- *     is a tenth, but it never moves Gold on its own -- see its own section
- *     below.
+ *     machine outright. All sinks. Land Maintenance is a tenth,
+ *     but it never moves Gold on its own -- see its own section below.
  *   * THREE PAY, uncapped: `sellStackAcresItem`, the baseline door from
  *     inventory to Gold; `fulfillStackAcresTownContract`, which trades
  *     processed goods for a premium in Gold and Town Influence; and
@@ -770,25 +774,21 @@ import { applyInfluenceDiscount } from "@/lib/stackacres/influence-tiers";
  * line's produce -- extra Eggs, not extra Gold.
  *
  * Every refund goes through `refundGold` rather than calling
- * `creditGoldByProfile` directly, so that the credit function has exactly
- * FOUR call sites in this file: the refund helper, and the three payers
- * above. That is not a style preference -- it is what lets a test state the
- * real invariant ("Gold is credited only by a payer") instead of counting
- * call sites that grow with every new refund. A new direct
- * `creditGoldByProfile` outside those four is the change to stop over.
+ * `creditGoldByProfile` directly. A payout never credits from this file: it
+ * writes a receipt in the same step that empties its source
+ * (./stackacres-payout-store.ts, ./stackacres-sale-store.ts) and the receipt
+ * is what gets paid, so it survives a failed payment.
  *
  * LAND MAINTENANCE IS NETTED OFF A PAYOUT NOW (2026-09-12, Kayo's call),
  * not a standalone wallet debit -- it used to be assessed as a side effect of
  * every mutating action regardless of whether that action earned anything,
  * which meant a farm sitting on savings paid rent just for being watered.
- * `netUpkeepFromPayout` (see its own header) is called from inside each of
- * the three payers above, right before the SAME credit call that pays the
- * player -- it skims at most today's still-due fee off the top of THAT
- * credit rather than writing a second wallet debit, so the credit function's
- * four-call-site count above is untouched. A farm that never sells anything
- * simply never pays Land Maintenance; that is the intended trade of taxing
- * income instead of savings, not an oversight. Curve and reasoning for the
- * fee itself are unchanged in lib/stackacres/upkeep.ts.
+ * The sale, the sale barn, the vat, the cellar and contracts take at most
+ * today's still-due fee off the top, in the same step that writes the
+ * receipt. A farm that never sells anything simply never pays Land
+ * Maintenance; that is the intended trade of taxing income instead of
+ * savings, not an oversight. Curve and reasoning for the fee itself are
+ * unchanged in lib/stackacres/upkeep.ts.
  *
  * BOUNTIFUL HARVEST (mono-crop/crop-rotation sweep bonuses) IS RETIRED
  * OUTRIGHT, not relocated -- a sweep-composition bonus has no clean meaning
@@ -1668,27 +1668,54 @@ function ledgerScope(farmProfileId: string): string {
   return generation ? `${farmProfileId}:${generation}` : farmProfileId;
 }
 
-/**
- * Pays Gold out after the thing it pays for is already gone. It is keyed, so a
- * retry can never pay twice, and it tries three times before giving up. If the
- * credit still fails it throws, so the player is told instead of shown a
- * payout that never landed. A zero amount (upkeep took it all) pays nothing.
- */
-async function payOutGold(profileId: string, gold: number, correlationId: string, reason: string): Promise<void> {
-  if (gold <= 0) return;
-  let lastError: unknown = null;
-  for (let attempt = 0; attempt < 3; attempt += 1) {
-    try {
-      const credited = await creditGoldByProfileLedgered(profileId, gold, correlationId, reason);
-      if (credited.success) return;
-      lastError = new Error("credit refused");
-    } catch (error) {
-      lastError = error;
-    }
+/** Finishes any sale or payout an earlier request recorded but could not pay. Never blocks the action. */
+export async function finishPendingPayments(farmProfileId: string): Promise<void> {
+  for (const settle of [settlePendingStackAcresSales, settlePendingStackAcresPayouts]) {
+    await settle(farmProfileId).catch((error: unknown) => console.error("stackacres.pending_payments_failed", { farmProfileId, error }));
   }
-  // 500, not 503: the goods are already gone, and the client resends a 503 under the same key, selling again.
-  console.error("stackacres.payout_failed", { profileId, gold, correlationId, reason, error: lastError });
-  throw new StackAcresRequestError("We couldn't pay that out just now. Please contact support so it can be made good.", 500);
+}
+
+/** Empties a source and writes the receipt for it. Null when another request got there first. */
+async function recordPayout(
+  farmProfileId: string,
+  now: Date,
+  payout: Pick<PayoutRequest, "kind" | "source" | "gross" | "fee">,
+): Promise<PayoutReceipt | null> {
+  const record = await recordStackAcresPayout({ ...payout, farmProfileId, now, day: stackacresUpkeepDay(now) });
+  if (record.kind === "stale") {
+    throw new ArcadeRequestError<never, typeof SAVE_GONE_REASON>(FARM_SAVE_GONE, 409, { reason: SAVE_GONE_REASON });
+  }
+  if (record.kind === "short") {
+    throw new StackAcresRequestError("Not enough on hand.", 409, { round: await snapshots(farmProfileId, now) });
+  }
+  return "receipt" in record ? record.receipt : null;
+}
+
+/** A till's write: the same version-guarded save, with the receipt written alongside it. */
+function tillPayout<State>(now: Date, kind: string, type: "lounge" | "grocery" | "restaurant", pay: () => number) {
+  let written: PayoutReceipt | null = null;
+  return {
+    write: async (profileId: string, version: number, next: Omit<State, "version">): Promise<boolean> => {
+      const source = { type, version, next } as unknown as PayoutSource;
+      written = await recordPayout(profileId, now, { kind, source, gross: pay(), fee: 0 });
+      return written !== null;
+    },
+    receipt: (): PayoutReceipt => {
+      if (!written) throw new Error("The till was emptied without a receipt.");
+      return written;
+    },
+  };
+}
+
+/** Pays a receipt now. If it can't, the receipt stays owed and is paid later, so nothing is lost. */
+async function payReceipt(receipt: PayoutReceipt, walletProfileId: string): Promise<void> {
+  try {
+    await payStackAcresPayout(receipt, walletProfileId);
+  } catch (error) {
+    // 500, not 503: resending would find the source already empty.
+    console.error("stackacres.payout_unfinished", { receipt: receipt.id, error });
+    throw new StackAcresRequestError("Your payout is saved and will be paid shortly.", 500);
+  }
 }
 
 /**
@@ -2132,7 +2159,7 @@ async function capacityFor(profileId: string, stock: StackAcresStock): Promise<n
  * that was the Bushel version. StackAcres has been through two designs since:
  * a standalone daily wallet debit (nothing here to gate, since a debit that
  * can't reach the balance just doesn't collect), and now (2026-09-12,
- * `netUpkeepFromPayout` in this file) a fee netted off whichever action next
+ * the current one) a fee netted off whichever payout next
  * pays the player Gold. Neither of the last two ever needed a gate: a debit
  * or a skim that clamps at zero, rather than going into debt, has nothing for
  * a gate to protect and no arrears to chase.
@@ -2164,56 +2191,9 @@ async function landFee(profileId: string): Promise<number> {
 }
 
 /**
- * Land Maintenance: skims today's still-due fee off a Gold payout, right
- * before the SAME credit that pays the player -- called from inside each of
- * `fulfillStackAcresTownContract` and
- * `collectStackAcresVat`, never on its own. A direct sale takes its cut inside
- * `recordStackAcresSale`, never on its own.
- *
- * CHANGED 2026-09-12 (Kayo's call), from a standalone wallet debit that ran
- * as a side effect of every mutating action, whether or not that action
- * earned anything -- a farm sitting on savings paid rent just for being
- * watered. Now the bill only ever comes out of Gold the player is actively
- * being paid: a farm that never sells anything simply never pays it, which
- * is the intended trade of taxing income rather than savings.
- *
- * Clamped at `grossGold`, never more: a payout can never be taxed into a
- * negative. Whatever today's bill this payout can't cover is not chased
- * from a second wallet write -- it is simply still due, exactly as it would
- * be on a day nothing sold at all. `stackacresUpkeepDue` never carries a
- * shortfall past the UTC day it was billed (lib/stackacres/upkeep.ts's own
- * header), so there is nothing here to carry either.
- *
- * BEST-EFFORT against a race, the same posture `raiseStackAcresUpkeep`
- * always took: if a concurrent payout already raised today's paid total
- * past what this call computed, this one treats the bill as already
- * covered rather than double-charging or retrying.
- *
- * NEVER THROWS. The caller is mid-payout when this runs, and a maintenance
- * hiccup must not turn a payout that already earned its Gold into an error
- * response -- the same posture every other best-effort side-write in this
- * file takes. Falls back to paying the full gross on any failure.
- */
-async function netUpkeepFromPayout(profileId: string, now: Date, grossGold: number): Promise<number> {
-  if (grossGold <= 0) return grossGold;
-  try {
-    const day = stackacresUpkeepDay(now);
-    const [upkeepPaid, fee] = await Promise.all([readStackAcresUpkeep(profileId, day), landFee(profileId)]);
-    if (fee - upkeepPaid <= 0) return grossGold;
-
-    // Atomic, so two sales landing together cannot both take the same part of the fee.
-    const taken = await takeStackAcresUpkeep(profileId, day, fee, grossGold);
-    return grossGold - taken;
-  } catch (error) {
-    console.error("stackacres.upkeep_net_failed", { profileId, error });
-    return grossGold;
-  }
-}
-
-/**
  * Today's land upkeep, taken from Gold when the farm opens (Kayo, 2026-10-02).
  * The fee itself is unchanged: cleared plots past the free three, plus each
- * bought acre. A sale's own cut (`netUpkeepFromPayout`) still covers whatever
+ * bought acre. A payout's own cut still covers whatever
  * this could not, so a player short on Gold is never put into debt.
  *
  * Takes at most what the player holds. Keyed by day and target, so a second tab
@@ -4505,6 +4485,7 @@ async function changeLounge(
   profileId: string,
   now: Date,
   change: (state: LoungeState) => Partial<Omit<LoungeState, "version">>,
+  write: typeof writeLounge = writeLounge,
 ): Promise<LoungeState> {
   for (let attempt = 0; attempt < 4; attempt++) {
     const state = await requireLounge(profileId, now);
@@ -4524,7 +4505,7 @@ async function changeLounge(
       till: changed.till ?? effective.till,
       collected: changed.collected ?? state.collected,
     };
-    if (await writeLounge(profileId, state.version, next)) return { ...next, version: state.version + 1 };
+    if (await write(profileId, state.version, next)) return { ...next, version: state.version + 1 };
   }
   throw new StackAcresRequestError("Something else changed in the Lounge. Try again.", 409, { round: await snapshots(profileId, now) });
 }
@@ -4583,16 +4564,16 @@ export async function stockStackAcresLounge(
  */
 export async function collectStackAcresLoungeTill(token: string, now = new Date()): Promise<StackAcresActionResult> {
   const profile = await ensureProfile(token);
+  await finishPendingPayments(profile.id);
   let pay = 0;
-  let from = 0;
+  const till = tillPayout<LoungeState>(now, "stackacres_lounge_till", "lounge", () => pay);
   await changeLounge(profile.id, now, (current) => {
     const reading = readLoungeTill(current.till, now);
     if (reading.pay <= 0) throw new StackAcresRequestError("Nothing in the till yet.", 409);
     pay = reading.pay;
-    from = current.version;
     return { till: freshLoungeTill(now), collected: current.collected + reading.pay };
-  });
-  await payOutGold(profile.id, pay, `lounge-till:${ledgerScope(profile.id)}:${from}`, "stackacres_lounge_till");
+  }, till.write);
+  await payReceipt(till.receipt(), profile.id);
   return { ...(await view(await ensureProfile(token), now)), loungePaid: pay };
 }
 
@@ -5469,6 +5450,7 @@ async function changeGrocery(
   profileId: string,
   now: Date,
   change: (state: GroceryState) => Partial<Omit<GroceryState, "version">>,
+  write: typeof writeGrocery = writeGrocery,
 ): Promise<GroceryState> {
   for (let attempt = 0; attempt < 4; attempt++) {
     const state = await requireGrocery(profileId, now);
@@ -5483,7 +5465,7 @@ async function changeGrocery(
       collected: changed.collected ?? state.collected,
       loanOwed: changed.loanOwed ?? effective.loanOwed,
     };
-    if (await writeGrocery(profileId, state.version, next)) return { ...next, version: state.version + 1 };
+    if (await write(profileId, state.version, next)) return { ...next, version: state.version + 1 };
   }
   throw new StackAcresRequestError("Something else changed in the store. Try again.", 409, { round: await snapshots(profileId, now) });
 }
@@ -5498,9 +5480,10 @@ async function changeGroceryChecked(
   profileId: string,
   now: Date,
   change: (state: GroceryState) => Partial<Omit<GroceryState, "version">>,
+  write: typeof writeGrocery = writeGrocery,
 ): Promise<GroceryState> {
   try {
-    return await changeGrocery(profileId, now, change);
+    return await changeGrocery(profileId, now, change, write);
   } catch (error) {
     if (error instanceof StackAcresRequestError && !error.round) {
       throw new StackAcresRequestError(error.message, error.status, { round: await snapshots(profileId, now) });
@@ -5660,9 +5643,10 @@ export async function fireStackAcresGroceryWorker(token: string, input: { name: 
 export async function collectStackAcresGroceryTill(token: string, now = new Date()): Promise<StackAcresActionResult> {
   requireGroceryOpen();
   const profile = await ensureProfile(token);
+  await finishPendingPayments(profile.id);
   let pay = 0;
   let toLoan = 0;
-  let from = 0;
+  const till = tillPayout<GroceryState>(now, "stackacres_grocery_till", "grocery", () => pay);
   await changeGroceryChecked(profile.id, now, (current) => {
     const settled = settleTill(current.till, current.stock, groceryRatesOf(current), now);
     const reading = readTill(settled.till, groceryRatesOf(current), now);
@@ -5672,15 +5656,14 @@ export async function collectStackAcresGroceryTill(token: string, now = new Date
     const split = splitTill(reading.pay, current.loanOwed);
     pay = split.toPlayer;
     toLoan = split.toLoan;
-    from = current.version;
     return {
       till: freshTill(now),
       stock: settled.stock,
       collected: current.collected + reading.pay,
       loanOwed: current.loanOwed - split.toLoan,
     };
-  });
-  await payOutGold(profile.id, pay, `grocery-till:${ledgerScope(profile.id)}:${from}`, "stackacres_grocery_till");
+  }, till.write);
+  await payReceipt(till.receipt(), profile.id);
   return { ...(await view(await ensureProfile(token), now)), groceryPaid: pay, groceryToLoan: toLoan };
 }
 
@@ -5818,6 +5801,7 @@ async function changeRestaurant(
   profileId: string,
   now: Date,
   change: (state: RestaurantState, farmNow: number) => Partial<Omit<RestaurantState, "version">>,
+  write: typeof writeRestaurant = writeRestaurant,
 ): Promise<void> {
   try {
     for (let attempt = 0; attempt < 4; attempt++) {
@@ -5825,7 +5809,7 @@ async function changeRestaurant(
       const farmNow = now.getTime() + offset;
       const settled = settleRestaurant(state, farmNow);
       const { version, ...next } = { ...settled, ...change(settled, farmNow) };
-      if (await writeRestaurant(profileId, version, next)) return;
+      if (await write(profileId, version, next)) return;
     }
     throw new StackAcresRequestError("Something else changed in the restaurant. Try again.", 409);
   } catch (error) {
@@ -6088,16 +6072,16 @@ export async function dropStackAcresCooking(token: string, now = new Date()): Pr
 /** Empties the till. Rule 2: it is emptied first, guarded on its version, and only then is the pay credited under that version's key. */
 export async function collectStackAcresRestaurantTill(token: string, now = new Date()): Promise<StackAcresActionResult> {
   const profile = await ensureProfile(token);
+  await finishPendingPayments(profile.id);
   let pay = 0;
-  let from = 0;
+  const till = tillPayout<RestaurantState>(now, "stackacres_restaurant_till", "restaurant", () => pay);
   await changeRestaurant(profile.id, now, (current, farmNow) => {
     pay = restaurantTillPay(current.till);
-    from = current.version;
     const full = farmNow >= current.till.openedAt + SERVICE.tillDays * STACKACRES_DAY_MS;
     if (pay <= 0 && !full) throw new StackAcresRequestError("Nothing in the till yet.", 409);
     return { till: { takings: 0, wages: 0, openedAt: farmNow }, collected: current.collected + pay, shift: { ...current.shift, served: 0, lost: 0 } };
-  });
-  await payOutGold(profile.id, pay, `restaurant-till:${ledgerScope(profile.id)}:${from}`, "stackacres_restaurant_till");
+  }, till.write);
+  await payReceipt(till.receipt(), profile.id);
   return { ...(await view(await ensureProfile(token), now)), restaurantPaid: pay };
 }
 
@@ -7097,6 +7081,7 @@ export async function shipStackAcresLivestock(
   now = new Date(),
 ): Promise<StackAcresView & { shipped: StackAcresShipment }> {
   const profile = await ensureProfile(token);
+  await finishPendingPayments(profile.id);
   // The Feed Silo settles first, so an animal it would have fed on time ships on time.
   await runFeedSilo(profile.id, now);
   const rows = await listStackAcresUnits(profile.id);
@@ -7113,33 +7098,25 @@ export async function shipStackAcresLivestock(
     );
   }
 
-  // Settle first. A null is a row something else already took, and it is
-  // simply not in this load.
   const lines: ShippedAnimal[] = [];
-  const settled: StoredStackAcresUnit[] = [];
   for (const row of ready) {
-    const gone = await collectStackAcresUnit(row, now, null, null);
-    if (!gone) continue;
-    const line = shippedLine(gone);
-    if (!line) continue;
-    settled.push(gone);
-    lines.push(line);
+    const line = shippedLine(row);
+    if (line) lines.push(line);
   }
-  if (lines.length === 0) {
+
+  // The animals leave and the Gold owed for them is written down in one step.
+  const gold = shipmentGold(lines);
+  const receipt = await recordPayout(profile.id, now, {
+    kind: "stackacres_ship",
+    source: { type: "livestock", units: ready.filter((row) => lines.some((line) => line.unitId === row.id)) },
+    gross: gold,
+    fee: await landFee(profile.id),
+  });
+  if (!receipt) {
     throw new StackAcresRequestError("That moved on.", 409, { round: await snapshots(profile.id, now) });
   }
 
-  // Then pay, once, for exactly what came off. The key is the set of rows,
-  // which can only ever settle once, so a retried credit cannot pay twice.
-  const gold = shipmentGold(lines);
-  const paid = await netUpkeepFromPayout(profile.id, now, gold);
-  const loadKey = createHash("sha256")
-    .update(lines.map((line) => line.unitId).sort().join(","))
-    .digest("hex")
-    .slice(0, 32);
-  await payOutGold(profile.id, paid, `stackacres-ship:${profile.id}:${loadKey}`, "stackacres_ship");
-
-  for (const row of settled) {
+  for (const row of ready) {
     const line = lines.find((candidate) => candidate.unitId === row.id);
     if (!line) continue;
     await recordStackAcresHarvest({
@@ -7154,9 +7131,11 @@ export async function shipStackAcresLivestock(
     });
   }
 
+  await payReceipt(receipt, profile.id);
+
   return {
     ...(await view(await ensureProfile(token), now)),
-    shipped: { animals: lines, gold, paid },
+    shipped: { animals: lines, gold, paid: receipt.net },
   };
 }
 
@@ -7328,11 +7307,8 @@ async function requireAgingMachine(profileId: string, kind: "vat" | "cellar", no
 /**
  * Collects whatever tier the sealed batch has reached and pays for it.
  *
- * MONEY ORDERING, the same steps `fulfillStackAcresTownContract` runs, in the
- * same order and for the same reason (see its own header): (1) the manifest is
- * deleted under a once-only guard; (2) Gold has today's Land Maintenance
- * netted off the top (`netUpkeepFromPayout`) and is credited only once that
- * delete is confirmed durable.
+ * The manifest is deleted under a once-only guard and the receipt for its Gold,
+ * less today's Land Maintenance, is written in the same step.
  */
 export async function collectStackAcresVat(
   token: string,
@@ -7356,6 +7332,7 @@ async function collectStackAcresAging(
   now: Date,
 ): Promise<StackAcresActionResult> {
   const profile = await ensureProfile(token);
+  await finishPendingPayments(profile.id);
   const machine = await requireAgingMachine(profile.id, kind, now);
   const place = kind === "vat" ? "the vat" : "the cellar";
 
@@ -7377,21 +7354,20 @@ async function collectStackAcresAging(
   }
   const gold = agedGoldValue(manifest.baseGoldValue, tier);
 
-  // Step 1: settle the manifest itself, exactly once.
-  const settled = await collectStackAcresVatManifest(manifest, now);
-  if (!settled) {
+  // The batch leaves and the Gold owed for it is written down in one step.
+  const receipt = await recordPayout(profile.id, now, {
+    kind: `stackacres_${kind}_collect`,
+    source: { type: "aging", manifest },
+    gross: gold,
+    fee: await landFee(profile.id),
+  });
+  if (!receipt) {
     throw new StackAcresRequestError("That batch was already collected.", 409, {
       round: await snapshots(profile.id, now),
     });
   }
-
-  // Step 2: net Land Maintenance off the top, then pay -- only now that
-  // step 1 is durable. `vatCollected.gold` below stays the batch's full
-  // worth; netUpkeepFromPayout only changes what actually lands in Gold.
-  if (gold > 0) {
-    const netGold = await netUpkeepFromPayout(profile.id, now, gold);
-    await payOutGold(profile.id, netGold, `stackacres-${kind}-collect:${manifest.id}`, `stackacres_${kind}_collect`);
-  }
+  // `vatCollected.gold` below is the batch's full worth; the receipt carries what's left after the land fee.
+  await payReceipt(receipt, profile.id);
 
   return {
     ...(await view(await ensureProfile(token), now)),
@@ -7843,24 +7819,17 @@ export async function passStackAcresContract(
 
 /**
  * Trades a fulfilled contract's processed goods for Gold and Town Influence.
- * THE SECOND (and only other) GOLD PAYER IN THIS FILE -- see the module
- * header. Ordered the same way as every other spend-then-settle action here:
  *
- *   1. The goods leave inventory first (rule 1, applied to items instead of
- *      Gold, exactly as `harvestStackAcres` applies it to Gold before the
- *      write it pays for).
- *   2. The contract is marked fulfilled under a guard that can settle it at
- *      most once. Losing that race refunds the goods -- nothing here can pay
- *      out for a contract someone else already collected.
- *   3. Gold has today's Land Maintenance netted off the top
- *      (`netUpkeepFromPayout`), and Gold plus Influence are credited only
- *      once step 2 is durable.
+ * The goods leave, the contract closes, Influence lands and a receipt for the
+ * Gold (less today's Land Maintenance) is written in one step, then the receipt
+ * is paid. The contract can only be closed once.
  */
 export async function fulfillStackAcresTownContract(
   token: string,
   now = new Date(),
 ): Promise<StackAcresView & { contractReward: { gold: number; influence: number } }> {
   const profile = await ensureProfile(token);
+  await finishPendingPayments(profile.id);
 
   const contract = await readStackAcresOpenContract(profile.id);
   if (!contract) {
@@ -7878,40 +7847,20 @@ export async function fulfillStackAcresTownContract(
     );
   }
 
-  // Step 1: the goods leave first.
-  const afterDeduct = await adjustStackAcresInventory(profile.id, contract.item, -contract.quantity);
-  if (afterDeduct === null) {
-    throw new StackAcresRequestError("Not enough on hand.", 409, {
-      round: await snapshots(profile.id, now),
-    });
-  }
-
-  // Step 2: settle the contract itself, exactly once.
-  const settled = await settleStackAcresContract(contract);
-  if (!settled) {
-    await adjustStackAcresInventory(profile.id, contract.item, contract.quantity).catch(() => null);
+  // The goods leave, the contract closes, the Influence lands and the Gold owed is written down in one step.
+  const receipt = await recordPayout(profile.id, now, {
+    kind: "stackacres_contract",
+    source: { type: "contract", contract },
+    gross: contract.goldReward,
+    fee: await landFee(profile.id),
+  });
+  if (!receipt) {
     throw new StackAcresRequestError("That contract was already settled.", 409, {
       round: await snapshots(profile.id, now),
     });
   }
-
-  // Step 3: net Land Maintenance off the top, then pay -- only now that
-  // step 2 is durable. `contractReward.gold` below stays the contract's
-  // full reward; netUpkeepFromPayout only changes what actually lands.
-  if (contract.goldReward > 0) {
-    const netGold = await netUpkeepFromPayout(profile.id, now, contract.goldReward);
-    await payOutGold(profile.id, netGold, `stackacres-contract:${contract.id}`, "stackacres_contract");
-  }
-
-  if (contract.influenceReward > 0) {
-    await adjustStackAcresInfluence(profile.id, contract.influenceReward).catch((error) => {
-      console.error("stackacres.contract_influence_failed", {
-        profileId: profile.id,
-        contractId: contract.id,
-        error,
-      });
-    });
-  }
+  // `contractReward.gold` below is the full reward; the receipt carries what's left after the land fee.
+  await payReceipt(receipt, profile.id);
 
   await recordStoryEvents(profile.id, [{ kind: "contract-fulfilled" }], now);
   return {
@@ -8054,6 +8003,7 @@ export async function sellStackAcresItem(
   now = new Date(),
 ): Promise<StackAcresView & { sold: { item: MachineItemId; quantity: number; gold: number; net: number } }> {
   const profile = await ensureProfile(token);
+  await finishPendingPayments(profile.id);
 
   if (!isMachineItem(input.item)) {
     throw new StackAcresRequestError("That is not something you can sell.", 400, {

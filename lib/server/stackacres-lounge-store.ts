@@ -99,6 +99,18 @@ export async function createLounge(profileId: string, state: Omit<LoungeState, "
   return (data ?? []).length > 0;
 }
 
+/** The Lounge as its table holds it. */
+export function loungeRow(state: Omit<LoungeState, "version">, version: number) {
+  return {
+    stock: state.stock,
+    till_takings: state.till.takings,
+    till_since: state.till.since,
+    till_opened_at: state.till.openedAt,
+    collected: state.collected,
+    version,
+  };
+}
+
 /** Writes the Lounge as `next` if it is still at `expected`, moving it on by one. True when this call wrote it. */
 export async function writeLounge(profileId: string, expected: number, next: Omit<LoungeState, "version">): Promise<boolean> {
   const supabase = adminClient();
@@ -110,15 +122,7 @@ export async function writeLounge(profileId: string, expected: number, next: Omi
   }
   const { data, error } = await supabase
     .from("homestead_lounge")
-    .update({
-      stock: next.stock,
-      till_takings: next.till.takings,
-      till_since: next.till.since,
-      till_opened_at: next.till.openedAt,
-      collected: next.collected,
-      version: expected + 1,
-      updated_at: new Date().toISOString(),
-    })
+    .update({ ...loungeRow(next, expected + 1), updated_at: new Date().toISOString() })
     .eq("profile_id", profileId)
     .eq("version", expected)
     .select("profile_id");

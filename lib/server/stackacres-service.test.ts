@@ -2345,56 +2345,44 @@ describe("the currency wall", () => {
 
   const calls = (source: string, fn: string) => source.split(`${fn}(`).length - 1;
 
-  it("credits Gold in exactly two places: the refund helper and the keyed payout helper", async () => {
-    // A refund belongs inside `refundGold`. Every payout goes through
-    // `payOutGold`, which is keyed and retried, so a payout can neither pay
-    // twice nor quietly pay nothing. A new direct credit is a faucet, and a
-    // new faucet is the change to stop over.
+  const body = (name: string) => {
+    const start = SERVICE.indexOf(`export async function ${name}(`);
+    expect(start, name).toBeGreaterThan(-1);
+    const end = SERVICE.indexOf("\nexport ", start + 1);
+    return SERVICE.slice(start, end === -1 ? undefined : end);
+  };
+
+  it("credits Gold from this file only as a refund", () => {
+    // Every payout is paid from a receipt written in the same step that emptied its source, so a new direct
+    // credit here is a faucet, and a new faucet is the change to stop over.
     expect(calls(SERVICE, "creditGoldByProfile")).toBe(1);
     expect(SERVICE).toContain("async function refundGold(");
     expect(SERVICE).toContain("await creditGoldByProfile(profileId, gold).catch(() => null);");
-    expect(SERVICE).toContain("async function payOutGold(");
-    // The payers are the vat and cellar collect, the contract, the sale barn,
-    // the grocery till, the Lounge till and the restaurant till, and the three that skim Land
-    // Maintenance do so first. Sell pays from its receipt, checked below.
-    expect(calls(SERVICE, "await payOutGold")).toBe(6);
-    const netUpkeepCalls = SERVICE.split("await netUpkeepFromPayout(profile.id, now,").length - 1;
-    expect(netUpkeepCalls).toBe(3);
-
-    const body = (name: string) => {
-      const start = SERVICE.indexOf(`export async function ${name}(`);
-      expect(start, name).toBeGreaterThan(-1);
-      const end = SERVICE.indexOf("\nexport ", start + 1);
-      return SERVICE.slice(start, end === -1 ? undefined : end);
-    };
-    // Sell takes the goods off the shelf before it pays any Gold.
-    const sell = body("sellStackAcresItem");
-    const debit = sell.indexOf("recordStackAcresSale(");
-    const sellCredit = sell.indexOf("payStackAcresSale(");
-    expect(debit).toBeGreaterThan(-1);
-    expect(debit).toBeLessThan(sellCredit);
-    const SALES = readFileSync(join(process.cwd(), "lib/server/stackacres-sale-store.ts"), "utf8");
-    expect(calls(SALES, "creditGoldByProfileLedgered")).toBe(1);
-    // The sale barn takes the animals off the farm before it pays.
-    const ship = body("shipStackAcresLivestock");
-    expect(ship.indexOf("collectStackAcresUnit(row, now, null, null)")).toBeGreaterThan(-1);
-    expect(ship.indexOf("collectStackAcresUnit(row, now, null, null)")).toBeLessThan(ship.indexOf("payOutGold("));
+    expect(calls(SERVICE, "creditGoldByProfileLedgered")).toBe(1);
+    expect(SERVICE).toContain("async function refundGoldLedgered(");
+    for (const file of ["stackacres-sale-store.ts", "stackacres-payout-store.ts"]) {
+      expect(calls(readFileSync(join(process.cwd(), "lib/server", file), "utf8"), "creditGoldByProfileLedgered")).toBe(1);
+    }
     // And a harvest never pays Gold at all.
     const harvest = body("harvestStackAcres");
-    expect(harvest).not.toContain("payOutGold(");
+    expect(harvest).not.toContain("payReceipt(");
     expect(harvest).not.toContain("creditGoldByProfile(");
   });
 
-  it("credits ledgered Gold in exactly two places: the ledgered refund helper, and the payout helper", () => {
-    expect(calls(SERVICE, "creditGoldByProfileLedgered")).toBe(2);
-    expect(SERVICE).toContain("async function refundGoldLedgered(");
-    const start = SERVICE.indexOf("export async function collectStackAcresGroceryTill(");
-    const till = SERVICE.slice(start, SERVICE.indexOf("\nexport ", start + 1));
-    // The till is emptied (a version-guarded write) before anything is paid.
-    const emptied = till.indexOf("await changeGroceryChecked(");
-    const credited = till.indexOf("payOutGold(");
-    expect(emptied).toBeGreaterThan(-1);
-    expect(emptied).toBeLessThan(credited);
+  it("writes the receipt before every payment", () => {
+    const sell = body("sellStackAcresItem");
+    expect(sell.indexOf("recordStackAcresSale(")).toBeGreaterThan(-1);
+    expect(sell.indexOf("recordStackAcresSale(")).toBeLessThan(sell.indexOf("payStackAcresSale("));
+    for (const name of ["shipStackAcresLivestock", "fulfillStackAcresTownContract"]) {
+      const payer = body(name);
+      expect(payer.indexOf("await recordPayout("), name).toBeGreaterThan(-1);
+      expect(payer.indexOf("await recordPayout("), name).toBeLessThan(payer.indexOf("await payReceipt("));
+    }
+    for (const name of ["collectStackAcresLoungeTill", "collectStackAcresGroceryTill", "collectStackAcresRestaurantTill"]) {
+      const till = body(name);
+      expect(till.indexOf("till.write);"), name).toBeGreaterThan(-1);
+      expect(till.indexOf("till.write);"), name).toBeLessThan(till.indexOf("await payReceipt("));
+    }
   });
 
   it("spends Gold freely, which is the direction that is allowed", async () => {

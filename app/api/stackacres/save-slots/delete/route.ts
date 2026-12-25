@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { ArcadeRequestError } from "@/lib/server/arcade-request";
 import { deleteFarmSave, ensurePlayerAndFarmSave } from "@/lib/server/profile-store";
+import { settlePendingStackAcresPayouts } from "@/lib/server/stackacres-payout-store";
 import { settlePendingStackAcresSales } from "@/lib/server/stackacres-sale-store";
 import { enforceRateLimit } from "@/lib/server/rate-limit";
 import { stackacresLocked, tokenHasStackAcresAccess } from "@/lib/server/stackacres-access";
@@ -24,6 +25,7 @@ export async function POST(request: NextRequest) {
     const { slot, generation } = parsed.data;
     const { farmProfileId } = await ensurePlayerAndFarmSave(token, { slot, generation });
     await settlePendingStackAcresSales(farmProfileId);
+    await settlePendingStackAcresPayouts(farmProfileId);
     const result = await deleteFarmSave(token, parsed.data.slot, parsed.data.expectedRevision, parsed.data.generation);
     if (!result.ok) {
       return NextResponse.json(

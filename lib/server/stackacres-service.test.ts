@@ -4435,6 +4435,35 @@ describe("Chapter 1: the bread basket", () => {
     expect(done.inventory.bread).toBe(1);
   });
 
+  it("marks bread as made on the first loaf collected, not on building or baking", async () => {
+    const { token, id } = await funded();
+    await placeStackAcresMachine(token, "mill", T0);
+    const built = await placeStackAcresMachine(token, "oven", T0);
+    expect(built.made).toEqual([]);
+    await adjustStackAcresInventory(id, "flour", 2);
+    expect((await processStackAcresRecipeAction(token, "bread", T0)).made).toEqual([]);
+
+    const baked = new Date(T0.getTime() + RECIPE_CATALOGUE.bread.processingMs);
+    const first = await workStackAcres(token, baked);
+    expect(first.work.goal).toBe("bread");
+    expect(first.made).toEqual(["bread"]);
+
+    await processStackAcresRecipeAction(token, "bread", baked);
+    const second = await workStackAcres(token, new Date(baked.getTime() + RECIPE_CATALOGUE.bread.processingMs));
+    expect(second.work.goal).toBeUndefined();
+    expect(second.made).toEqual(["bread"]);
+  });
+
+  it("marks stew as made when the first one is cooked", async () => {
+    const { token, id } = await funded();
+    expect((await placeStackAcresMachine(token, "stew_pot", T0)).made).toEqual([]);
+    for (const input of RECIPE_CATALOGUE.stew.inputs) await adjustStackAcresInventory(id, input.item, input.quantity * 2);
+    const first = await processStackAcresRecipeAction(token, "stew", T0);
+    expect(first.processed.goal).toBe("stew");
+    expect(first.made).toEqual(["stew"]);
+    expect((await processStackAcresRecipeAction(token, "stew", T0)).processed.goal).toBeUndefined();
+  });
+
   it("refunds the Oven's Gold when the machine write fails", async () => {
     const { token } = await funded();
     await placeStackAcresMachine(token, "oven", T0);

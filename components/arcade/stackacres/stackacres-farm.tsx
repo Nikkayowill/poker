@@ -258,7 +258,7 @@ import type { StackAcresShipment } from "@/lib/stackacres/sale-barn";
 import { TownBuyerSheet } from "./town-buyer-sheet";
 import { SupplyBusSheet } from "./supply-bus-sheet";
 import { busHasLeft, busPhaseAt, type StackAcresSupplyBusView } from "@/lib/stackacres/supply-bus";
-import { chapterFinishedBy, chapterViews, currentChapter, type Chapter } from "@/lib/stackacres/chapters";
+import { chapterFinishedBy, chapterGoalCue, chapterMadeBy, chapterViews, currentChapter, type Chapter, type ChapterGoal } from "@/lib/stackacres/chapters";
 import { StackAcresChapterCard } from "./stackacres-chapters";
 import { StackAcresJournalChip, StackAcresJournalSheet } from "./stackacres-journal";
 import {
@@ -578,11 +578,13 @@ interface StackAcresResponse {
     machinesStarted: number;
     machinesCollected: number;
     siloServings: number;
+    goal?: ChapterGoal;
   };
   processed?: {
     recipe: RecipeId;
     produced: { item: MachineProcessedItem; quantity: number } | null;
     readyAt: string | null;
+    goal?: ChapterGoal;
   };
   sold?: { item: MachineItemId; quantity: number; gold: number; net: number };
   vatCollected?: { quantity: number; tier: 1 | 2 | 3; stars: 1 | 2 | 3; multiplier: number; gold: number };
@@ -656,6 +658,7 @@ interface StackAcresResponse {
   /** The guard dogs standing on the Homestead, by map square. */
   guardDogs?: GuardDog[];
   ownsCat?: boolean;
+  made?: ChapterGoal[];
   /** Set (to an item id or null) by a `tap-secret-zone` response only --
    *  absent from every other action's answer. */
   discovery?: SecretItemId | null;
@@ -912,6 +915,7 @@ function farmFieldsOf(data: Partial<StackAcresResponse>): Partial<FarmFields> {
   if (data.paths) fields.paths = data.paths;
   if (data.guardDogs) fields.guardDogs = data.guardDogs;
   if (typeof data.ownsCat === "boolean") fields.ownsCat = data.ownsCat;
+  if (data.made) fields.made = data.made;
   if (data.secrets) fields.secrets = data.secrets;
   if (data.secretDonations) fields.secretDonations = data.secretDonations;
   // All four move together or not at all: a response either carries the
@@ -1351,6 +1355,7 @@ function StackAcresFarmScreen({
   const ownedAcres = useMemo(() => new Set(acres.owned), [acres]);
   const [guardDogs, setGuardDogs] = useState<GuardDog[]>([]);
   const [ownsCat, setOwnsCat] = useState(false);
+  const [madeGoals, setMadeGoals] = useState<ChapterGoal[]>([]);
   /** Which map squares hold a piece, for the belt's "is there a fence here". */
   const fencedSquares = useMemo(() => new Set(fences.map((piece) => fenceKey(piece.tx, piece.ty))), [fences]);
   /** Same sidecar for the Workshop and the vat: what the last processing
@@ -1910,6 +1915,7 @@ function StackAcresFarmScreen({
     lay("paths", setPaths);
     lay("guardDogs", setGuardDogs);
     lay("ownsCat", setOwnsCat);
+    lay("made", setMadeGoals);
     lay("secrets", setSecrets);
     lay("secretDonations", setSecretDonations);
     // Four fields in one atom.
@@ -3197,9 +3203,10 @@ function StackAcresFarmScreen({
   useEffect(() => {
     builtKindsRef.current = builtKinds;
   });
+  const made = useMemo(() => new Set(madeGoals), [madeGoals]);
   const chapters = useMemo(
-    () => chapterViews(builtKinds, { gold, inventory: processing.inventory }),
-    [builtKinds, gold, processing.inventory],
+    () => chapterViews(builtKinds, { gold, inventory: processing.inventory }, made),
+    [builtKinds, gold, processing.inventory, made],
   );
   const chapterNow = currentChapter(chapters);
   /** Cora's stall: the seeds this farm can buy now, and the rest grouped by what unlocks them. */
@@ -3996,6 +4003,14 @@ function StackAcresFarmScreen({
       const result = await act(body);
       if (!result.ok) return { ok: false, message: result.message };
       const delta = takeProcessingDelta();
+      // The server names a chapter food only the first time it's made.
+      const goal = delta?.work?.goal ?? delta?.processed?.goal;
+      const finished = goal ? chapterMadeBy(goal) : null;
+      if (finished) {
+        setChapterCard(finished);
+        townFavorSound();
+        world.current?.emote("farmer", "sparkle");
+      }
       return { ok: true, work: delta?.work, processed: delta?.processed, sold: delta?.sold };
     },
     [act, takeProcessingDelta],
@@ -4618,6 +4633,7 @@ function StackAcresFarmScreen({
       gold,
       inventory: processing.inventory,
       built: builtKinds,
+      made,
       units: liveUnits,
       contract: processing.contract,
       vat,
@@ -4646,7 +4662,7 @@ function StackAcresFarmScreen({
       processing.inventory,
       processing.contract,
       processing.machines,
-      builtKinds,
+      builtKinds, made,
       liveUnits,
       vat,
       cellar,
@@ -6077,7 +6093,7 @@ function StackAcresFarmScreen({
       )}
 
       {chapterCard && (
-        <StackAcresChapterCard chapter={chapterCard} built={builtKinds} next={chapterNow} onClose={() => setChapterCard(null)} />
+        <StackAcresChapterCard chapter={chapterCard} built={builtKinds} next={chapterNow} nextGoalLine={chapterNow?.chapter.makes ? chapterGoalCue(chapterNow.chapter.makes, processing.inventory, processing.machines).line : null} onClose={() => setChapterCard(null)} />
       )}
 
       {showMap && (

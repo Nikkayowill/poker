@@ -364,6 +364,7 @@ import { ArcadeRequestError, toArcadeErrorResponse } from "./arcade-request";
 import {
   abandonStackAcresUnit,
   adjustStackAcresSecretLedger,
+  recordStackAcresFlag,
   readStackAcresSecretLedgerQty,
   readStackAcresMemorySecretFlags,
   recordStackAcresCat,
@@ -494,6 +495,7 @@ import {
 } from "./stackacres-intent-store";
 import { bumpStackAcresRevision, readStackAcresRevision } from "./stackacres-revision-store";
 import { HOMESTEAD_CAT_FLAG, HOMESTEAD_CAT_GOLD } from "@/lib/stackacres/pets";
+import { CHAPTER_GOALS, chapterMadeKey, isChapterGoal, type ChapterGoal } from "@/lib/stackacres/chapters";
 import {
   confirmGoldDebitLedgered,
   creditGoldByProfile,
@@ -980,6 +982,8 @@ export interface StackAcresView {
   /** The guard dogs standing on this farm (lib/stackacres/guard-dog.ts), by Homestead map square. */
   guardDogs: GuardDog[];
   ownsCat: boolean;
+  /** The chapter foods this farm has made at least once. */
+  made: ChapterGoal[];
   /** The better hoes this farm owns (lib/stackacres/hoes.ts). */
   equipment: StackAcresEquipment[];
   /** The hired hand (lib/stackacres/hired-hand.ts), or null when nobody works here. */
@@ -1383,6 +1387,7 @@ async function view(profile: PlayerProfile, now: Date, placeholderRevision = 0):
   let influence: number;
   let boostArmedQty: number;
   let catQty: number;
+  let made: ChapterGoal[];
   let heldQtys: number[];
   let greenhouse: GreenhouseSite | null;
   let cropFieldsUnlocked: boolean;
@@ -1421,6 +1426,7 @@ async function view(profile: PlayerProfile, now: Date, placeholderRevision = 0):
     const secretLedgerRows = batch.secret_ledger as { item_id: string; quantity: number | string }[];
     boostArmedQty = stackAcresSecretLedgerQtyFromBatchRows(secretLedgerRows, STACKACRES_DICE_BOOST_ARMED_KEY);
     catQty = stackAcresSecretLedgerQtyFromBatchRows(secretLedgerRows, HOMESTEAD_CAT_FLAG);
+    made = CHAPTER_GOALS.filter((goal) => stackAcresSecretLedgerQtyFromBatchRows(secretLedgerRows, chapterMadeKey(goal)) > 0);
     heldQtys = SECRET_ITEM_IDS.map((itemId) => stackAcresSecretLedgerQtyFromBatchRows(secretLedgerRows, itemId));
     greenhouse = stackAcresGreenhouseFromBatchRow(batch.greenhouse);
     cropFieldsUnlocked = stackAcresCropFieldsUnlockedFromBatchRow(batch.crop_fields);
@@ -1499,6 +1505,8 @@ async function view(profile: PlayerProfile, now: Date, placeholderRevision = 0):
       groceryState,
       ownedAcres,
     ] = fallback;
+    const madeQtys = await Promise.all(CHAPTER_GOALS.map((goal) => readStackAcresSecretLedgerQty(profile.id, chapterMadeKey(goal))));
+    made = CHAPTER_GOALS.filter((_, index) => madeQtys[index] > 0);
     // Memory mode read the can before the shed was known, and a farm with no row yet starts full whatever it holds.
     water = await readStackAcresWater(profile.id, waterCapacity(equipment));
   }
@@ -1619,6 +1627,7 @@ async function view(profile: PlayerProfile, now: Date, placeholderRevision = 0):
     acres: acresView(ownedAcres),
     guardDogs,
     ownsCat: catQty > 0,
+    made,
     equipment,
     hand: storedHand ? handView(storedHand) : null,
     skills,
@@ -1988,6 +1997,7 @@ const VIEW_KEYS: ReadonlySet<string> = new Set(
     acres: true,
     guardDogs: true,
     ownsCat: true,
+    made: true,
     equipment: true,
     hand: true,
     skills: true,
@@ -7417,6 +7427,20 @@ export interface StackAcresWorkResult {
   machinesCollected: number;
   /** Servings the Feed Silo handed out on this pass. */
   siloServings: number;
+  /** Set when this pass collected the farm's first bread. */
+  goal?: ChapterGoal;
+}
+
+/** Marks a chapter food as made. Returns it the first time only. A failed write is logged and the
+ *  next batch sets it, so it never fails the action that made the food. */
+async function recordChapterGoal(profileId: string, item: string): Promise<ChapterGoal | undefined> {
+  if (!isChapterGoal(item)) return undefined;
+  try {
+    return (await recordStackAcresFlag(profileId, chapterMadeKey(item))) ? item : undefined;
+  } catch (error) {
+    console.error("stackacres.chapter_goal_failed", { profileId, item, error });
+    return undefined;
+  }
 }
 
 export async function workStackAcres(
@@ -7452,6 +7476,7 @@ export async function workStackAcres(
 
   let machinesStarted = 0;
   let machinesCollected = 0;
+  let goal: ChapterGoal | undefined;
   // What each collected run made, for the travelers' story (see the end).
   const processedEvents: StoryEvent[] = [];
   const machines = await listStackAcresMachines(profile.id);
@@ -7528,6 +7553,7 @@ export async function workStackAcres(
         await adjustStackAcresInventory(profile.id, output, credited);
         machinesCollected += 1;
         processedEvents.push({ kind: "processed", recipe: machine.recipeId, count: credited });
+        goal = (await recordChapterGoal(profile.id, output)) ?? goal;
       } catch (error) {
         console.error("stackacres.machine_output_credit_failed", {
           profileId: profile.id,
@@ -7546,6 +7572,7 @@ export async function workStackAcres(
       machinesStarted,
       machinesCollected,
       siloServings,
+      goal,
     },
   };
 }
@@ -7592,6 +7619,8 @@ export interface ProcessRecipeResult {
   /** Set for a queued recipe: when `workStackAcres` will be able to collect
    *  it. Null for an instant one, which has nothing to collect. */
   readyAt: string | null;
+  /** Set when this made the farm's first of a chapter food. */
+  goal?: ChapterGoal;
 }
 
 export async function processRecipe(
@@ -7698,6 +7727,7 @@ export async function processStackAcresRecipeAction(
   // An instant recipe is made right here; a queued one is counted when
   // `workStackAcres` collects it, so it is never counted twice.
   if (processed.produced !== null) {
+    processed.goal = await recordChapterGoal(profile.id, processed.produced.item);
     await recordStoryEvents(
       profile.id,
       [{ kind: "processed", recipe: processed.recipe, count: processed.produced.quantity }],

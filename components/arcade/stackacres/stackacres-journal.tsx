@@ -44,6 +44,7 @@ const CUE_PORTRAIT: Record<JournalCue["kind"], RayMood> = {
   sow: "happy",
   seeds: "neutral",
   caller: "surprised",
+  make: "happy",
   build: "happy",
   gather: "neutral",
   reach: "neutral",
@@ -401,6 +402,7 @@ export function StackAcresJournalSheet({
                           <StepLines key={step.kind} step={step} />
                         ))}
                       </ul>
+                      {chapter.goal && <p>{chapter.goal.line}</p>}
                     </details>
                   </li>
                 ))}

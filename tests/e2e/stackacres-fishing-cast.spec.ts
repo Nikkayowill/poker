@@ -21,10 +21,10 @@ const GAUGE_SCENE_KEY = "stackacres-fishing";
 /** The dock on the Homestead, and dry ground a short walk south of it. */
 // Homestead map pixels: the dock's planks near the shore, and a spot on the lake path. The dock's
 // far end is under the HUD bar on a landscape phone, so a tap there lands on the bar instead.
-const DOCK = { x: 398, y: 92 };
+const DOCK = { x: 400, y: 92 };
 /** The mooring post at the dock's far end; he casts from beside it, not on it. */
 const MOORING_POST_X = 387;
-const NEAR_DOCK = { x: 398, y: 120 };
+const NEAR_DOCK = { x: 400, y: 120 };
 
 interface TopdownHandle {
   scene: {

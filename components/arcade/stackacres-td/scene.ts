@@ -21,6 +21,8 @@ import {
   type ZoomRange,
 } from "@/lib/stackacres-td/camera";
 import {
+  HOMESTEAD_DOCK,
+  HOMESTEAD_DOCK_END,
   isBedSquare,
   mapToSoilWorld,
   soilTileOnArea,
@@ -437,12 +439,12 @@ const EMPIRE_ENABLED: boolean = true;
  * be sideways: the farmer throws a rod left or right and has no pose for throwing
  * one at the camera (see lib/stackacres-td/fishing-cast.ts).
  */
-const DOCK_CAST_SPOT: Point = { x: 398, y: 96 };
+const DOCK_CAST_SPOT: Point = HOMESTEAD_DOCK_END;
 /**
  * The dock's planks, from the mooring post back to the shore. A tap anywhere on them fishes, not just
  * on the post: the post is at the top of the map, under the HUD bar on a landscape phone.
  */
-const DOCK_PLANKS = new Phaser.Geom.Rectangle(382, 80, 32, 112);
+const DOCK_PLANKS = new Phaser.Geom.Rectangle(HOMESTEAD_DOCK.x, HOMESTEAD_DOCK.y, HOMESTEAD_DOCK.width, HOMESTEAD_DOCK.height);
 /** How close to the dock he has to be for the belt to show the rod and the bait. */
 const NEAR_WATER = 64;
 /** A tap this close to a bank, or on the water out from it, fishes from it. */
@@ -1839,7 +1841,8 @@ export class TopdownScene extends Phaser.Scene {
       this.area.indoor
         ? []
         : this.propImages
-            .filter(({ stump }) => !stump)
+            // Flat things (the dock) are under his feet, so they never fade.
+            .filter(({ stump, spec }) => !stump && !spec.flat)
             .map(({ spec, image, canopy, extras, strips }) => ({
               images: [image, ...(extras ?? []), ...(canopy ? [canopy] : [])],
               baseY: spec.y,

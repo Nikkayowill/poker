@@ -19,16 +19,17 @@ The one list of launch work. Claude and Codex both read it before starting and u
 | Direct sales are recorded so a failed payment can be finished | PR #928 |
 | Till, upkeep and cat ledger keys after farm 1 is deleted | PR #928 |
 | Old browser tests repaired, hired hand fixes | PR #928 |
+| Save lockdown applied to production | `20261225132439` |
+| Homestead facelift, open lawns for player layouts, and dock alignment | `feat/stackacres-homestead-facelift` |
 
 ## To do, in order
 
 | # | Work | Branch |
 |---|---|---|
-| 1 | After #928 deploys, apply `20261225010000` (save lockdown) | |
-| 2 | Make the other payouts recoverable: tills, animal sales, vat, cellar, contracts | |
-| 3 | Bread and Stew goals complete on construction, before any food is made | |
-| 4 | Play a first session from a fresh farm with no help, on phone and desktop, then fix where it stops | |
-| 5 | Run the full browser suite. Give the contract payout test a fixed order so it stops skipping | |
+| 1 | Make the other payouts recoverable: tills, animal sales, vat, cellar, contracts | |
+| 2 | Bread and Stew goals complete on construction, before any food is made | |
+| 3 | Play a first session from a fresh farm with no help, on phone and desktop, then fix where it stops | |
+| 4 | Run the full browser suite. Give the contract payout test a fixed order so it stops skipping | |
 
 ## Waiting on Kayo
 

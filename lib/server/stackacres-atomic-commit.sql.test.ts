@@ -77,7 +77,7 @@ describe.skipIf(!CONTAINER)("atomic commits against real Postgres", () => {
       "20261221024222_stackacres_atomic_commits.sql",
       "20261221105707_stackacres_slot_one_cleared.sql",
       "20261225004555_stackacres_save_generation.sql",
-      "20261225010000_stackacres_save_generation_lockdown.sql",
+      "20261225132439_stackacres_save_generation_lockdown.sql",
       "20261225010100_drop_stackacres_farm_showcase.sql",
     ]) {
       await psql(migration(file));

@@ -7,6 +7,7 @@ import { tokenHasStackAcresAccess } from "@/lib/server/stackacres-access";
 import { findProfileBySessionToken } from "@/lib/server/profile-store";
 import { readSessionTokenFromCookies } from "@/lib/server/session";
 import { resolveStackAcresPrice } from "@/lib/server/stripe";
+import { STACKACRES_FREE } from "@/lib/stackacres/free-access";
 
 export const metadata: Metadata = {
   title: "A farm on StackAcres",
@@ -40,7 +41,7 @@ export default async function StackAcresVisitPage({
   const { profileId } = await params;
   const store = await cookies();
   const token = readSessionTokenFromCookies((name) => store.get(name)?.value);
-  const allowed = await tokenHasStackAcresAccess(token);
+  const allowed = STACKACRES_FREE || (await tokenHasStackAcresAccess(token));
 
   const profile = allowed ? null : token ? await findProfileBySessionToken(token) : null;
   const price = allowed ? null : await resolveStackAcresPrice("live").catch(() => null);

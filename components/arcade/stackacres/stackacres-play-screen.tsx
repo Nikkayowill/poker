@@ -12,6 +12,7 @@ import { useFloorBack } from "@/components/arcade/floor-back-link";
 import { StackAcresLogo } from "@/components/brand/stackacres-logo";
 import { ProfileModal } from "@/components/profile/profile-modal";
 import type { PlayerProfile } from "@/lib/profile/types";
+import { HomeScreenButton } from "@/components/pwa/stackacres-home-screen";
 import { StackAcresKeyboardSettings } from "../stackacres-td/keyboard-settings";
 import { StackAcresLake } from "./stackacres-lake";
 import { StackAcresPixelIcon } from "./stackacres-pixel-icon";
@@ -82,7 +83,12 @@ export function StackAcresPlayScreen({ onStart, onSaveChosen, willOpen, profile,
   useEffect(() => {
     if (menu !== "saves") return;
     let active = true;
-    void fetch("/api/stackacres/save-slots", { cache: "no-store" })
+    // A first visit has no player yet. Make the guest one before asking for its saves.
+    void fetch("/api/profile", { method: "POST", cache: "no-store" })
+      .then((created) => {
+        if (!created.ok) throw new Error("Could not set up your farm. Check your connection and try again.");
+        return fetch("/api/stackacres/save-slots", { cache: "no-store" });
+      })
       .then(async (response) => {
         const data = (await response.json().catch(() => null)) as { slots?: FarmSaveSlot[]; error?: string } | null;
         if (!response.ok || !data?.slots) throw new Error(data?.error ?? "Could not load farm saves.");
@@ -182,6 +188,7 @@ export function StackAcresPlayScreen({ onStart, onSaveChosen, willOpen, profile,
           >
             {isStarting ? "LOADING…" : "PLAY"}
           </button>
+          <HomeScreenButton className="sa-a2hs-entry" />
           <button
             type="button"
             className="sa-play-item"

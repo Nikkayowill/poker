@@ -36,6 +36,7 @@ import {
 import { usePathname } from "next/navigation";
 import { Capacitor } from "@capacitor/core";
 
+import "@/components/pwa/install-event";
 import { useStoredPreference } from "@/components/use-stored-preference";
 import { playSound, setSoundEnabled } from "@/lib/audio/sound-effects";
 import { setMenuMusicEnabled, startMenuMusic, stopMenuMusic } from "@/lib/audio/menu-music";

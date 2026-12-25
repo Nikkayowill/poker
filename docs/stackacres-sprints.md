@@ -21,13 +21,12 @@ The one list of launch work. Claude and Codex both read it before starting and u
 | Old browser tests repaired, hired hand fixes | PR #928 |
 | Save lockdown applied to production | `20261225132439` |
 | Homestead facelift, open lawns for player layouts, and dock alignment | `feat/stackacres-homestead-facelift` |
-| Tills, animal sales, vat, cellar and contract payouts are recorded so a failed payment can be finished | `fix/stackacres-payout-recovery` (apply `20261225150000` before deploying) |
+| Tills, animal sales, vat, cellar and contract payouts are recorded so a failed payment can be finished | PR #932, `20261225162731` applied |
 
 ## To do, in order
 
 | # | Work | Branch |
 |---|---|---|
-| 1 | Make the other payouts recoverable: tills, animal sales, vat, cellar, contracts | `fix/stackacres-payout-recovery`, not merged |
 | 2 | Bread and Stew goals complete on construction, before any food is made | |
 | 3 | Play a first session from a fresh farm with no help, on phone and desktop, then fix where it stops | |
 | 4 | Run the full browser suite. Give the contract payout test a fixed order so it stops skipping | |

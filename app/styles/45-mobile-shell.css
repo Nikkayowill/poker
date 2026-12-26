@@ -303,22 +303,45 @@
     touch-action: manipulation;
   }
 
-  /* One height for every card in the Play row. */
+  /* Keep the next cover visible as a swipe cue on narrow phones. */
   .mshell-play-card {
-    width: 132px;
-    height: 152px;
+    width: min(76vw, 288px);
+    height: 202px;
     color: inherit;
     text-decoration: none;
   }
-
-  /* Hold'em is the widest card. A faint felt glow sits behind the figure so
-     the green is a light on the violet, not a panel. */
-  .mshell-play-holdem {
-    display: flex;
-    width: 268px;
+  /* Keep reflections on the rim so the art retains its original contrast. */
+  .mshell-play-row .mshell-play-card::before {
+    background: linear-gradient(90deg, #ffffff40, white 12%, #ffffff45 32%, transparent 70%);
+    z-index: 2;
+    pointer-events: none;
+  }
+  .mshell-play-card::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    pointer-events: none;
     background:
-      radial-gradient(150px 130px at 84% 78%, rgba(22, 79, 58, .9), rgba(22, 79, 58, 0) 72%),
-      linear-gradient(180deg, var(--neon-ground-lift-2), var(--neon-ground) 82%);
+      linear-gradient(135deg, white 11px, transparent 13px),
+      linear-gradient(-45deg, #ffffffa6 11px, transparent 13px),
+      radial-gradient(ellipse 22px 3px at 14% 3px, #fffc, transparent),
+      radial-gradient(ellipse 24px 2px at 86% calc(100% - 4px), #ffffffba, transparent);
+    box-shadow:
+      inset 0 0 0 1px #ffffff59,
+      inset 0 -4px 2px #05021780;
+  }
+
+  .mshell-play-row .mshell-play-holdem {
+    display: flex;
+    width: min(82vw, 324px);
+    /* Static frame from the live racetrack renderer (paintRoom). */
+    background:
+      url("/pokertable/racetrack-cover.webp") center 32px / 100% auto no-repeat,
+      url("/pokertable/room-backdrop.webp") 0% 19% / 170% auto no-repeat #271438;
+  }
+  .mshell-play-holdem .lobby-kicker {
+    color: #ffda82;
   }
   .mshell-play-body {
     position: relative;
@@ -328,18 +351,18 @@
     align-items: flex-start;
     gap: 3px;
     width: 64%;
-    padding: 14px 0 14px 14px;
+    padding: 22px 0 16px 16px;
   }
   .mshell-play-name {
     color: #f7f2e4;
     font-family: Georgia, "Times New Roman", serif;
-    font-size: 20px;
+    font-size: clamp(21px, 6vw, 26px);
     font-weight: 600;
     letter-spacing: -.02em;
     line-height: 1.1;
   }
   .mshell-play-meta {
-    color: #93a1bb;
+    color: #dcf5ed;
     font-size: 11px;
     line-height: 1.35;
   }
@@ -347,17 +370,16 @@
     position: absolute;
     right: -4px;
     bottom: 0;
-    height: 138px;
+    height: 92%;
     width: auto;
     pointer-events: none;
-    filter: drop-shadow(0 6px 10px rgba(0, 0, 0, .55));
   }
   /* Shape and gold come from 55-ante-up-neon.css; this only sizes it for the
      card. The label can wrap while a session is starting. */
   .mshell-play-cta {
     width: auto;
     height: auto;
-    min-height: 40px;
+    min-height: 44px;
     margin-top: auto;
     padding: 8px 14px;
     font-size: 14px;
@@ -368,23 +390,35 @@
     display: flex;
     flex-direction: column;
     justify-content: flex-end;
-    gap: 2px;
-    padding: 12px;
+    gap: 6px;
+    padding: 16px;
+    color: white;
+    text-shadow: 0 1px 4px black;
   }
-  button.mshell-play-mid { font: inherit; text-align: left; cursor: pointer; touch-action: manipulation; }
-  .mshell-play-mid .mshell-premium-badge { align-self: flex-start; }
-  .mshell-play-art {
-    width: 64px;
-    height: 64px;
+  .mshell-play-row .mshell-play-acres {
+    background:
+      linear-gradient(transparent 44%, #190e30ed),
+      url("/brand/stackacres/lakeside.webp") 42% center / cover #533178;
+  }
+  .mshell-play-row .mshell-play-dead {
+    background:
+      linear-gradient(transparent 68%, #100a20),
+      url("/stackstrike/keyart.webp") 32% center / cover #180f27;
+  }
+  .mshell-play-mid .mshell-premium-badge {
+    align-self: flex-start;
     margin-bottom: auto;
-    image-rendering: pixelated;
+    background: #23132fe6;
   }
-  /* Smooth artwork, not pixel art, so it is not drawn with hard edges. */
-  .mshell-play-art-soft { image-rendering: auto; }
-  .mshell-play-wordmark { display: block; width: min(100%, 98px); height: auto; }
-  /* Coming soon: not a link, so a tap does nothing and the card does not press. */
-  .mshell-play-soon { pointer-events: none; cursor: default; }
-  .mshell-play-mid strong,
+  .mshell-play-wordmark {
+    width: min(100%, 214px);
+    height: auto;
+    filter: drop-shadow(0 3px 3px #10071ccc);
+  }
+  .mshell-play-dead .mshell-play-wordmark {
+    width: 160px;
+    margin: -8px auto auto;
+  }
   .mshell-game-card strong {
     color: #eef2f8;
     font-family: Georgia, "Times New Roman", serif;
@@ -393,8 +427,7 @@
     line-height: 1.15;
   }
   .mshell-play-mid small {
-    color: #93a1bb;
-    font-size: 11px;
+    font-size: 13px;
     line-height: 1.3;
   }
 

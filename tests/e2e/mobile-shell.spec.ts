@@ -35,6 +35,28 @@ function pane(page: Page, name: string) {
   return page.locator(`.mshell-pane[aria-label="${name}"]`);
 }
 
+async function playHeadingY(page: Page) {
+  // Start on the empty right side of the "Play" heading row: outside the
+  // sideways rails, and not a link, which the browser would drag natively.
+  const play = pane(page, "Texas Hold'em");
+  // The first-run strip arrives with the session and moves everything below
+  // it, so measure only once the session is ready.
+  await expect(play.getByRole("button", { name: "Take a seat" })).toBeEnabled();
+  const head = play.locator(".mshell-section-head").first();
+  // Settled means the same top edge on two reads a frame apart.
+  let last = -1;
+  await expect.poll(async () => {
+    const top = (await head.boundingBox())?.y ?? -1;
+    const settled = top === last;
+    last = top;
+    await page.waitForTimeout(150);
+    return settled;
+  }).toBe(true);
+  const headBox = await head.boundingBox();
+  if (!headBox) throw new Error("no section head");
+  return headBox.y + headBox.height / 2;
+}
+
 test.describe("phone lobby", () => {
   test.use({ viewport: PHONE, hasTouch: true });
 
@@ -43,6 +65,19 @@ test.describe("phone lobby", () => {
 
     await expect(tabBar(page)).toBeVisible();
     await expect(page.getByRole("button", { name: "Take a seat" })).toBeVisible();
+    const covers = page.locator(".mshell-play-card");
+    await expect(covers).toHaveCount(3);
+    await expect(page.locator(".mshell-play-holdem")).toHaveCSS(
+      "background-image", /racetrack-cover\.webp.*room-backdrop\.webp/,
+    );
+    for (const cover of await covers.all()) {
+      await cover.scrollIntoViewIfNeeded();
+      await expect(cover).toBeInViewport({ ratio: 0.99 });
+      await expect(cover).toHaveCSS("background-image", /url\(/);
+      const box = await cover.boundingBox();
+      expect(box?.width).toBeGreaterThan(240);
+      expect(box?.height).toBeGreaterThan(180);
+    }
     // The hub grid is the desktop layout and must not also be here.
     await expect(page.locator(".hub-grid")).toHaveCount(0);
   });
@@ -87,9 +122,10 @@ test.describe("phone lobby", () => {
 
     const box = await page.locator(".mshell-viewport").boundingBox();
     if (!box) throw new Error("no swipe viewport");
-    await page.mouse.move(box.x + box.width - 40, box.y + 60);
+    const y = await playHeadingY(page);
+    await page.mouse.move(box.x + box.width - 40, y);
     await page.mouse.down();
-    await page.mouse.move(box.x + box.width - 90, box.y + 60, { steps: 5 });
+    await page.mouse.move(box.x + box.width - 90, y, { steps: 5 });
     await expect(pane(page, "Ante Up")).toHaveCSS("visibility", "visible");
     await expect(page.locator(".mshell-track-moving")).toHaveCount(1);
     await page.mouse.up();
@@ -109,25 +145,7 @@ test.describe("phone lobby", () => {
 
     const box = await page.locator(".mshell-viewport").boundingBox();
     if (!box) throw new Error("no swipe viewport");
-    // Start on the empty right side of the "Play" heading row: outside the
-    // sideways rails, and not a link, which the browser would drag natively.
-    const play = pane(page, "Texas Hold'em");
-    // The first-run strip arrives with the session and moves everything below
-    // it, so measure only once the session is ready.
-    await expect(play.getByRole("button", { name: "Take a seat" })).toBeEnabled();
-    const head = play.locator(".mshell-section-head").first();
-    // Settled means the same top edge on two reads a frame apart.
-    let last = -1;
-    await expect.poll(async () => {
-      const top = (await head.boundingBox())?.y ?? -1;
-      const settled = top === last;
-      last = top;
-      await page.waitForTimeout(150);
-      return settled;
-    }).toBe(true);
-    const headBox = await head.boundingBox();
-    if (!headBox) throw new Error("no section head");
-    const y = headBox.y + headBox.height / 2;
+    const y = await playHeadingY(page);
 
     // Right to left, well past the 16% settle threshold.
     await page.mouse.move(box.x + box.width - 40, y);

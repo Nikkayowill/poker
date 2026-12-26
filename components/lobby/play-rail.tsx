@@ -13,11 +13,8 @@ import { RailGameCard } from "./rail-game-card";
 /** Bodie Ferris, the roster character the sign-in page puts in the middle. */
 const HOLDEM_FIGURE_ID = "character25";
 
-/** The StackStrike icon at card size, from public/stackstrike. */
-const STRIKE_ART = "/stackstrike/card.png";
-
 /**
- * The phone Play tab's first row: Hold'em, then StackAcres, then one duel.
+ * The phone Play tab leads with the three core games, then a featured duel.
  *
  * Hold'em leads and is the widest card, and its "Take a seat" is on the card
  * itself, the one saturated action on the screen. Format and stakes both live
@@ -76,44 +73,24 @@ export function PlayRail({
           <img className="mshell-play-figure" src={seatArtSrc(HOLDEM_FIGURE_ID, 0)} alt="" draggable={false} />
         </div>
 
-        {profile.stackacresAccess ? (
-          <Link
-            className="mshell-card mshell-play-card mshell-play-mid"
-            href="/games/stackacres"
-            onClick={tapSound}
-            prefetch={false}
-          >
-            <span className="mshell-premium-badge">Owned</span>
-            <StackAcresLogo variant="emblem" className="mshell-play-art mshell-play-art-soft" alt="" />
-            <strong><StackAcresLogo variant="title" className="mshell-play-wordmark" alt="StackAcres" /></strong>
-            <small>Raise crops and livestock</small>
-          </Link>
-        ) : (
-          // Not owned yet: the same door, which shows the price and sells it
-          // (or says to ask for access while it is not for sale). A tile that
-          // only said "coming soon" left a player with no way to buy.
-          <Link
-            className="mshell-card mshell-play-card mshell-play-mid"
-            href="/games/stackacres"
-            onClick={tapSound}
-            prefetch={false}
-          >
-            <span className="mshell-premium-badge">Paid game</span>
-            <StackAcresLogo variant="emblem" className="mshell-play-art mshell-play-art-soft" alt="" />
-            <strong><StackAcresLogo variant="title" className="mshell-play-wordmark" alt="StackAcres" /></strong>
-            <small>Raise crops and livestock</small>
-          </Link>
-        )}
+        <Link
+          className="mshell-card mshell-play-card mshell-play-mid mshell-play-acres"
+          href="/games/stackacres"
+          onClick={tapSound}
+          prefetch={false}
+        >
+          <span className="mshell-premium-badge">{profile.stackacresAccess ? "Owned" : "Paid game"}</span>
+          <StackAcresLogo variant="title" className="mshell-play-wordmark" alt="StackAcres" />
+          <small>Raise crops and livestock</small>
+        </Link>
 
         <Link
-          className="mshell-card mshell-play-card mshell-play-mid"
+          className="mshell-card mshell-play-card mshell-play-mid mshell-play-dead"
           href="/stackstrike"
           onClick={tapSound}
           prefetch={false}
         >
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img className="mshell-play-art mshell-play-art-soft" src={STRIKE_ART} alt="" width={64} height={64} draggable={false} />
-          <strong><StackDeadLogo className="mshell-play-wordmark" /></strong>
+          <StackDeadLogo className="mshell-play-wordmark" />
           <small>Zombie survival</small>
         </Link>
 

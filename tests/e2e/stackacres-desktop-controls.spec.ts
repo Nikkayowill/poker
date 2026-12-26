@@ -6,12 +6,11 @@ type FarmWindow = Window & { __stackacres: { scene: {
   placeFarmer(area: string, at: { x: number; y: number }): void;
   clientPointFor(x: number, y: number): { x: number; y: number };
   frontMark: { x: number; y: number; visible: boolean } | null;
-  hoverCan: boolean;
   targetAt(map: { x: number; y: number }): { kind: string };
 } } };
 const position = (page: Page) => page.evaluate(() => (window as unknown as FarmWindow).__stackacres.scene.farmerPoint());
 
-test("desktop controls move, stop, rebind and mark the square ahead", async ({ context, page }, testInfo) => {
+test("desktop controls move, stop, rebind and put the corners under the mouse", async ({ context, page }, testInfo) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const { profile } = await (await context.request.post("/api/profile")).json();
   expect((await context.request.post("/api/admin/session", { data: { secret: "playwright-admin-secret" } })).ok()).toBe(true);
@@ -22,13 +21,22 @@ test("desktop controls move, stop, rebind and mark the square ahead", async ({ c
   await page.getByRole("button", { name: "Move up: W", exact: true }).click();
   await page.keyboard.press("i");
   await expect(page.getByRole("button", { name: "Move up: I", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Move up: I", exact: true }).click();
+  await page.keyboard.press("Numpad0");
+  await expect(page.getByRole("button", { name: "Move up: Num 0", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Move up: Num 0", exact: true }).click();
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Reset controls", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Move up: W", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Move up: W", exact: true }).click();
+  await page.keyboard.press("i");
   await page.getByRole("button", { name: "Close settings", exact: true }).click();
   await page.reload();
   await page.getByRole("button", { name: "Play", exact: true }).click();
   await page.getByRole("button", { name: /Open farm save 1|Start a new farm in save slot 1/ }).click();
   await page.waitForFunction(() => !!(window as unknown as FarmWindow).__stackacres);
   await expect(page.locator(".sa-play-screen")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Controls settings", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Controls settings", exact: true })).toHaveCount(0);
   await page.evaluate(() => (window as unknown as FarmWindow).__stackacres.scene.placeFarmer("homestead", { x: 496, y: 344 }));
   const start = await position(page);
   await page.keyboard.down("ArrowDown");
@@ -48,41 +56,24 @@ test("desktop controls move, stop, rebind and mark the square ahead", async ({ c
   await expect(page.getByRole("button", { name: "Move down", exact: true })).toHaveCount(0);
   await expect(page.locator(".sa-use-key")).toBeHidden();
   await expect(page.locator(".sa-joystick")).toBeHidden();
-  const released = await position(page);
-
-  await page.getByRole("button", { name: "Controls settings", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Move up: I", exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Move up: I", exact: true }).click();
-  await page.keyboard.press("Numpad0");
-  await expect(page.getByRole("button", { name: "Move up: Num 0", exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Move up: Num 0", exact: true }).click();
-  await page.keyboard.press("Escape");
-  await expect(page.getByRole("dialog", { name: "Controls settings" })).toBeVisible();
-  await page.keyboard.press("ArrowDown");
-  expect(await position(page)).toEqual(released);
-  await page.getByRole("button", { name: "Reset controls", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Move up: W", exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Close controls settings" }).click();
-
-  await page.screenshot({ path: testInfo.outputPath("desktop-controls.png") });
-  // Standing on grass, the white corners mark the square in front of him, which is the one Use works.
   const [grass] = grassRun(1, { tx: 29, ty: 31 });
   const centre = { x: grass!.tx * 16 + 8, y: grass!.ty * 16 + 8 };
-  // Turn him to face down, at the grass he is about to stand above.
-  await page.keyboard.down("ArrowDown");
-  await page.waitForTimeout(100);
-  await page.keyboard.up("ArrowDown");
   await standAt(page, "homestead", { x: centre.x, y: centre.y - 16 });
-  await expect.poll(() => page.evaluate(() => {
-    const mark = (window as unknown as FarmWindow).__stackacres.scene.frontMark;
-    return mark?.visible ? { x: mark.x, y: mark.y } : null;
-  })).not.toBeNull();
 
-  // A resting mouse outlines its square: pale where a click does something, red where it would only walk.
-  // A bare square near him: nothing standing on it, so only the tool in hand matters.
+  // The white corners sit on whatever square the mouse is over, near or far.
+  const corners = () => page.evaluate(() => {
+    const mark = (window as unknown as FarmWindow).__stackacres.scene.frontMark;
+    return mark?.visible ? { x: Math.floor(mark.x / 16), y: Math.floor(mark.y / 16) } : null;
+  });
+  const hover = async (map: { x: number; y: number }) => {
+    const at = await page.evaluate((p) => (window as unknown as FarmWindow).__stackacres.scene.clientPointFor(p.x, p.y), map);
+    await page.mouse.move(at.x, at.y);
+    return at;
+  };
+  // A bare square near him: nothing standing on it.
   const bare = await page.evaluate((from) => {
     const { scene } = (window as unknown as FarmWindow).__stackacres;
-    for (let ring = 1; ring <= 6; ring += 1) {
+    for (let ring = 2; ring <= 6; ring += 1) {
       for (let dx = -ring; dx <= ring; dx += 1) {
         for (let dy = -ring; dy <= ring; dy += 1) {
           const at = { x: from.x + dx * 16, y: from.y + dy * 16 };
@@ -92,23 +83,26 @@ test("desktop controls move, stop, rebind and mark the square ahead", async ({ c
     }
     throw new Error("No bare grass near him.");
   }, centre);
-  const hover = async () => {
-    const at = await page.evaluate((p) => (window as unknown as FarmWindow).__stackacres.scene.clientPointFor(p.x, p.y), bare);
-    await page.mouse.move(at.x, at.y);
-    return at;
-  };
-  const can = () => page.evaluate(() => (window as unknown as FarmWindow).__stackacres.scene.hoverCan);
   await page.waitForTimeout(600);
-  await page.keyboard.press("2");
-  await hover();
-  await expect.poll(can).toBe(true);
-  await page.keyboard.press("3");
-  await expect.poll(can).toBe(false);
+  await hover(bare);
+  await expect.poll(corners).toEqual({ x: Math.floor(bare.x / 16), y: Math.floor(bare.y / 16) });
   await page.screenshot({ path: testInfo.outputPath("desktop-hover.png") });
+
+  // Walking with the keys neither turns the corners back to him nor stops the mouse moving them.
+  await page.keyboard.down("ArrowLeft");
+  const moved = await hover({ x: bare.x + 16, y: bare.y });
+  const under = () => page.evaluate((p) => {
+    const { scene } = (window as unknown as FarmWindow).__stackacres;
+    const mark = scene.frontMark!;
+    const on = scene.clientPointFor(mark.x, mark.y);
+    return mark.visible && Math.abs(on.x - p.x) < 48 && Math.abs(on.y - p.y) < 48;
+  }, moved);
+  await expect.poll(under).toBe(true);
+  await page.keyboard.up("ArrowLeft");
 
   // A right click walks nowhere.
   const before = await position(page);
-  const at = await hover();
+  const at = await hover(bare);
   await page.mouse.click(at.x, at.y, { button: "right" });
   await page.waitForTimeout(150);
   expect(await position(page)).toEqual(before);

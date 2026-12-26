@@ -27,7 +27,8 @@ export function useModalDismiss(onClose: () => void, canDismiss = true) {
   useEffect(() => {
     closeButtonRef.current?.focus();
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && canDismiss) onClose();
+      // A control inside that already used this Escape (a key being rebound) keeps the panel open.
+      if (event.key === "Escape" && !event.defaultPrevented && canDismiss) onClose();
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);

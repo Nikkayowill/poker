@@ -33,7 +33,7 @@ async function newFarm() {
       await psql(`select record_stackacres_payout('${farm}', '${save}', 'test', '${JSON.stringify(source)}', ${gross}, '2026-12-25', ${fee})`),
     ) as { kind: string; receipt?: { gross: number; net: number } };
   const value = (sql: string) => psql(sql.replaceAll("$farm", `'${farm}'`));
-  return { farm, record, value };
+  return { farm, generation, record, value };
 }
 
 const NOW = "2026-12-25T12:00:00Z";
@@ -153,5 +153,58 @@ describe.skipIf(!CONTAINER)("record_stackacres_payout on real Postgres", () => {
       (select generation from stackacres_save_slots where owner_profile_id = $farm),
       (select rev from homestead_action_revisions where profile_id = $farm))`)).toBe("t");
     expect(await value(`select count(*) from stackacres_payout_receipts where profile_id = $farm`)).toBe("0");
+  });
+
+  it("moves goods onto the bus and out of the barn together, or not at all", async () => {
+    const { farm, generation, value } = await newFarm();
+    await value(`
+      insert into homestead_supply_bus (profile_id, cycle, manifest) values ($farm, 3, '[]');
+      insert into homestead_processing_inventory (profile_id, item, quantity) values ($farm, 'radish', 10);
+    `);
+    const load = (quantity: number, version: number, save = generation) =>
+      psql(`select load_stackacres_supply_bus('${farm}', '${save}', 3, 'radish', ${quantity}, ${version})`);
+    const state = () =>
+      value(`select i.quantity, b.loaded ->> 'radish', b.version from homestead_processing_inventory i
+        join homestead_supply_bus b using (profile_id) where i.profile_id = $farm and i.item = 'radish'`);
+
+    expect(await load(11, 1)).toBe("short");
+    expect(await load(2, 1, randomUUID())).toBe("stale");
+    expect(await state()).toBe("10||1");
+    expect((await Promise.all([load(3, 1), load(3, 1)])).sort()).toEqual(["loaded", "moved"]);
+    expect(await state()).toBe("7|3|2");
+
+    // The bus write failing after the barn was debited puts the goods back.
+    await psql(`
+      create function fail_bus_write() returns trigger language plpgsql as $$ begin raise exception 'bus write failed'; end $$;
+      create trigger fail_bus_write before update on homestead_supply_bus for each row execute function fail_bus_write();
+    `);
+    try {
+      await expect(load(2, 2)).rejects.toThrow("bus write failed");
+    } finally {
+      await psql(`drop trigger fail_bus_write on homestead_supply_bus; drop function fail_bus_write()`);
+    }
+    expect(await state()).toBe("7|3|2");
+    expect(await load(2, 2)).toBe("loaded");
+    expect(await state()).toBe("5|5|3");
+  });
+
+  it("keeps an unpaid receipt and pays it once when two payers reach it together", async () => {
+    const { farm, record, value } = await newFarm();
+    await value(`insert into homestead_supply_bus (profile_id, cycle, manifest) values ($farm, 3, '[]')`);
+    await record({ type: "bus", cycle: 3, version: 1, status: "short", influence: 0 }, 7);
+    const id = await value(`select id from stackacres_payout_receipts where profile_id = $farm and paid_at is null`);
+    const before = Number(await value(`select gold_balance from profiles where id = $farm`));
+    const credit = `select success, already_applied from credit_gold_by_profile_ledgered('${farm}', 7, 'stackacres-payout:${id}', 'test')`;
+
+    // The second payer checks the ledger while the first has not committed, so only the unique index can stop it.
+    const first = psql(`set role service_role; begin; ${credit}; select pg_sleep(2); commit;`);
+    await new Promise((resolve) => setTimeout(resolve, 700));
+    await expect(psql(`set role service_role; ${credit}`)).rejects.toThrow("gold_ledger_correlation_kind_idx");
+    await first;
+
+    expect(await psql(`set role service_role; ${credit}`)).toBe("t|t");
+    await psql(`set role service_role; update stackacres_payout_receipts set paid_at = now() where id = '${id}'`);
+    expect(Number(await value(`select gold_balance from profiles where id = $farm`))).toBe(before + 7);
+    expect(await value(`select count(*) from gold_ledger where correlation_id = 'stackacres-payout:${id}'`)).toBe("1");
   });
 });

@@ -3,7 +3,6 @@ import { stackacresStockPrice } from "./market";
 import {
   journalCue,
   journalView,
-  journalChapterLabel,
   type JournalCueKind,
   type JournalInput,
 } from "./journal";
@@ -361,13 +360,11 @@ describe("the production track", () => {
     expect(view.chapters).toHaveLength(CHAPTERS.length);
     expect(view.chapters.filter((chapter) => chapter.current)).toHaveLength(1);
     expect(view.currentChapter?.number).toBe(1);
-    expect(journalChapterLabel(view)).toBe("Chapter 1 · Bread");
   });
 
   it("has no current chapter, and a full bar, once every building is up", () => {
     const view = journalView(farm({ built: new Set(CHAPTERS.flatMap((chapter) => chapter.steps)), made: new Set(["bread", "stew"] as const) }));
     expect(view.currentChapter).toBeNull();
-    expect(journalChapterLabel(view)).toBeNull();
     expect(view.readiness).toBe(1);
   });
 

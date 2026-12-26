@@ -794,10 +794,4 @@ export function journalView(input: JournalInput): JournalView {
   };
 }
 
-/** What the chip shows above its bar. Null once every chapter is done. */
-export function journalChapterLabel(view: JournalView): string | null {
-  const chapter = view.currentChapter;
-  return chapter ? `Chapter ${chapter.number} · ${chapter.title}` : null;
-}
-
 export type { BuildPlace };

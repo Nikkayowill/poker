@@ -261,7 +261,7 @@ import type { StackAcresShipment } from "@/lib/stackacres/sale-barn";
 import { TownBuyerSheet } from "./town-buyer-sheet";
 import { SupplyBusSheet } from "./supply-bus-sheet";
 import { busHasLeft, busPhaseAt, type StackAcresSupplyBusView } from "@/lib/stackacres/supply-bus";
-import { chapterFinishedBy, chapterGoalCue, chapterMadeBy, chapterViews, currentChapter, type Chapter, type ChapterGoal } from "@/lib/stackacres/chapters";
+import { chapterFinishedBy, chapterMadeBy, type Chapter, type ChapterGoal } from "@/lib/stackacres/chapters";
 import { StackAcresChapterCard } from "./stackacres-chapters";
 import { StackAcresJournalSheet } from "./stackacres-journal";
 import {
@@ -1263,6 +1263,11 @@ function StackAcresFarmScreen({
   );
   const [showMap, setShowMap] = useState(false);
   const [showFarmMenu, setShowFarmMenu] = useState(false);
+  // A changing dismiss handler would refocus Close on every farm update.
+  const closeFarmMenu = useCallback(() => {
+    panelSound();
+    setShowFarmMenu(false);
+  }, []);
   const soundButton = useFarmSoundButton();
   /** The chapter Ray is congratulating the player on, or null. */
   const [chapterCard, setChapterCard] = useState<Chapter | null>(null);
@@ -3236,11 +3241,6 @@ function StackAcresFarmScreen({
     builtKindsRef.current = builtKinds;
   });
   const made = useMemo(() => new Set(madeGoals), [madeGoals]);
-  const chapters = useMemo(
-    () => chapterViews(builtKinds, { gold, inventory: processing.inventory }, made),
-    [builtKinds, gold, processing.inventory, made],
-  );
-  const chapterNow = currentChapter(chapters);
   /** Cora's stall: the seeds this farm can buy now, and the rest grouped by what unlocks them. */
   const { openSeeds, lockedSeedGroups } = useMemo(() => {
     const active = STACKACRES_CROPS.filter(isActiveStock);
@@ -6106,12 +6106,12 @@ function StackAcresFarmScreen({
             onHide: firstDays.hide,
             onShow: firstDays.show,
           }}
-          onClose={() => { panelSound(); setShowFarmMenu(false); }}
+          onClose={closeFarmMenu}
         />
       )}
 
       {chapterCard && (
-        <StackAcresChapterCard chapter={chapterCard} built={builtKinds} next={chapterNow} nextGoalLine={chapterNow?.chapter.makes ? chapterGoalCue(chapterNow.chapter.makes, processing.inventory, processing.machines).line : null} onClose={() => setChapterCard(null)} />
+        <StackAcresChapterCard chapter={chapterCard} built={builtKinds} onClose={() => setChapterCard(null)} />
       )}
 
       {showMap && (

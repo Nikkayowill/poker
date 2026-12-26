@@ -1,7 +1,7 @@
 import { expect, test, type BrowserContext, type Page } from "./fixtures";
-import { doorOf, propCentre } from "./farm";
+import { doorOf, propCentre, standAt } from "./farm";
 
-/** Chapters as a player sees them: the farm menu and Ray's card when a chapter is done.
+/** The Milestones tab and Ray's celebration when a player earns one.
  *  The sheet itself is tests/e2e/stackacres-journal.spec.ts. */
 
 interface Handle {
@@ -45,6 +45,7 @@ async function tapWorld(page: Page, at: { x: number; y: number }) {
 }
 
 async function openHouse(page: Page) {
+  await standAt(page, "homestead", { x: HOUSE_DOOR.x, y: HOUSE_DOOR.y + 56 });
   await tapWorld(page, HOUSE_DOOR);
   await page.waitForTimeout(WALK_MS);
   await tapWorld(page, HOUSE_COUNTER);
@@ -58,39 +59,37 @@ async function openMore(page: Page) {
   await page.getByRole("button", { name: "More" }).click();
 }
 
-test("a new farm shows the Bread chapter and its missing wood", async ({ context, page }) => {
+test("players can inspect any milestone first", async ({ context, page }) => {
   await openStackAcres(context, page);
   await openMore(page);
-
   const sheet = page.getByRole("dialog", { name: "Farm menu" });
-  await expect(sheet).toBeVisible();
-  // The chapters are on the Chapters tab.
-  await sheet.getByRole("tab", { name: "Chapters" }).click();
-  await expect(sheet.getByRole("heading", { name: "Bread" })).toBeVisible();
-  // 20,000 Gold and no Wood, so the line names the thing actually missing.
-  await expect(sheet).toContainText("Feed Grinder");
-  await expect(sheet).toContainText("Wood");
+  await sheet.getByRole("tab", { name: "Milestones" }).click();
+  await expect(sheet.getByText(/in any order/)).toBeVisible();
+  await expect(sheet.locator("details[open]")).toHaveCount(0);
+  await sheet.getByRole("heading", { name: "Stew" }).click();
+  await expect(sheet.getByText("Stew Pot", { exact: false }).first()).toBeVisible();
+  await expect(sheet.getByText("Grow wheat, grind it into flour and bake bread.")).toBeHidden();
 });
 
-test("building the Stew Pot finishes chapter 2 with Ray's card, once", async ({ context, page }) => {
+test("Fresh Greens can be earned before Bread without assigning a next milestone", async ({ context, page }) => {
   await openStackAcres(context, page);
   const house = await openHouse(page);
+  await house.locator(".sa-kitchen-card", { hasText: "Kitchen Counter" }).getByRole("button", { name: /Build/ }).click();
 
-  await house.locator(".sa-kitchen-card", { hasText: "Stew Pot" }).getByRole("button", { name: /Build/ }).click();
-
-  const card = page.getByRole("dialog", { name: "Stew" });
+  const card = page.getByRole("dialog", { name: "Fresh Greens" });
   await expect(card).toBeVisible({ timeout: 10_000 });
-  await expect(card).toContainText("CHAPTER 2 DONE");
-  await expect(card).toContainText("Opens Potato and Onion seeds");
-  await expect(card).toContainText("Next up, chapter 1: Bread");
+  await expect(card).toContainText("Milestone earned");
+  await expect(card).toContainText("Opens Lettuce");
+  await expect(card).not.toContainText(/chapter|next up|bread/i);
   await card.getByRole("button", { name: "Thanks, Ray" }).click();
   await expect(card).toBeHidden();
   await house.getByRole("button", { name: "Close" }).click();
 
-  // Built out of order, so the goal is still the first unfinished chapter.
-  await openMore(page);
-  await expect(page.getByRole("button", { name: /Chapter 1 of 4/ })).toContainText("Bread");
-
   await enterFarm(page);
-  await expect(page.getByRole("dialog", { name: "Stew" })).toHaveCount(0);
+  await expect(card).toHaveCount(0);
+  await openMore(page);
+  await page.getByRole("button", { name: /Milestones.*1 of 4 earned/ }).click();
+  const milestones = page.getByRole("tabpanel", { name: "Milestones" });
+  await expect(milestones.locator("summary").filter({ hasText: "Fresh Greens" })).toContainText("Earned");
+  await expect(milestones.locator("summary").filter({ hasText: "Bread" })).not.toContainText("Earned");
 });

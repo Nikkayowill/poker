@@ -16,13 +16,7 @@ import type { FirstDaysState } from "@/lib/stackacres/first-days";
 import { FirstDaysCard } from "./stackacres-first-days";
 
 /**
- * The farm menu opens on Objectives.
- *
- * Replaces the goals sheet, which listed the six chapters and nothing else.
- * Three blocks, in the order a player actually asks the questions: what is
- * waiting on me, what is my farm working toward, and how far does it reach.
- * See lib/stackacres/journal.ts for why they are one sheet rather than five
- * screens.
+ * The farm menu opens on Overview.
  *
  * Every number here is derived, never fetched: the sheet re-renders off the
  * same state the optimistic layer patches, so a bed watered a moment ago is
@@ -54,7 +48,7 @@ function NowBlock({ cue }: { cue: JournalCue }) {
     <div className="sa-journal-now" data-cue={cue.kind}>
       <img src={rayPortrait(CUE_PORTRAIT[cue.kind])} alt="" />
       <div>
-        <p className="sa-journal-kicker">Next step</p>
+        <p className="sa-journal-kicker">Ray’s tip</p>
         <p className="sa-journal-now-line">&ldquo;{cue.line}&rdquo;</p>
         {cue.where && (
           <p className="sa-journal-where">
@@ -272,14 +266,17 @@ function StepLines({ step }: { step: JournalStep }) {
   );
 }
 
-const CHAPTER_ART = ["crop-wheat", "crop-carrot", "crop-lettuce", "animal-cow"];
+const MILESTONE_ART = ["crop-wheat", "crop-carrot", "crop-lettuce", "animal-cow"];
 
+const FARM_TAB = { id: "activity", label: "Farm", icon: "items/animal-hen" } as const;
+const BOARD_TAB = { id: "week", label: "Board", icon: "icons/coin" } as const;
+const MILESTONES_TAB = { id: "farm", label: "Milestones", icon: "mui/glyph-read" } as const;
 const TABS = [
-  { id: "next", label: "Objectives", icon: "icons/journal" },
-  { id: "farm", label: "Chapters", icon: "mui/glyph-read" },
+  { id: "next", label: "Overview", icon: "icons/journal" },
+  MILESTONES_TAB,
   { id: "items", label: "Items", icon: "mui/tool-bag" },
-  { id: "week", label: "Board", icon: "icons/coin" },
-  { id: "activity", label: "Farm", icon: "items/animal-hen" },
+  BOARD_TAB,
+  FARM_TAB,
   { id: "skills", label: "Skills", icon: "items/tool-golden-spade" },
   { id: "town", label: "Town", icon: "mui/glyph-shop" },
 ] as const;
@@ -305,12 +302,15 @@ export function StackAcresJournalSheet({
   const { closeButtonRef, onBackdropMouseDown } = useModalDismiss(onClose);
   const [tab, setTab] = useState<JournalTab>("next");
   const rest = view.board;
-  const chapter = view.currentChapter;
-  const nextBuild = chapter?.steps.find((step) => !step.built);
-  const ready = {
-    week: view.board.some((line) => line.claimable),
-    activity: view.waiting.some((row) => row.ready),
-  };
+  const farmReady = view.waiting.filter((row) => row.ready).length;
+  const rewards = view.board.filter((line) => line.claimable).length;
+  const earned = view.chapters.filter((chapter) => chapter.done).length;
+  const ready = { week: rewards > 0, activity: farmReady > 0 };
+  const overview = [
+    { ...FARM_TAB, status: farmReady ? `${farmReady} ready` : "All caught up" },
+    { ...BOARD_TAB, status: rewards ? `${rewards} to claim` : "View tasks" },
+    { ...MILESTONES_TAB, status: `${earned} of ${view.chapters.length} earned` },
+  ] as const;
   return (
     <div className="profile-overlay sa-menu-overlay" role="presentation" onMouseDown={onBackdropMouseDown}>
       <section className="profile-modal htp-modal sa-journal-modal" role="dialog" aria-modal="true" aria-labelledby="sa-journal-title">
@@ -356,29 +356,19 @@ export function StackAcresJournalSheet({
 
           {tab === "next" && (
             <div role="tabpanel" id="sa-journal-panel-next" aria-labelledby="sa-journal-tab-next" className="sa-journal-panel">
-              <button type="button" className="sa-current-chapter" onClick={() => {
-                setTab("farm");
-                document.getElementById("sa-journal-tab-farm")?.focus();
-              }}>
-                {chapter ? (
-                  <>
-                    <span className="sa-chapter-art" aria-hidden="true"
-                      style={{ backgroundImage: `url(/stackacres-td/ui/items/${CHAPTER_ART[chapter.number - 1]}.png)` }} />
-                    <span className="sa-chapter-overview">
-                      <small>Chapter {chapter.number} of {view.chapters.length}</small>
-                      <strong>{chapter.title}</strong>
-                      {chapter.blurb}
-                    </span>
-                  </>
-                ) : <strong>All chapters complete</strong>}
-                <span className="sa-chapter-link">Chapters →</span>
-              </button>
-              {nextBuild && (
-                <div className="sa-chapter-cost">
-                  <strong>{nextBuild.name}</strong>
-                  <StepCosts step={nextBuild} />
-                </div>
-              )}
+              <div className="sa-farm-overview">
+                {overview.map(({ id, label, icon, status }) => (
+                  <button type="button" key={id} onClick={() => {
+                    setTab(id);
+                    document.getElementById(`sa-journal-tab-${id}`)?.focus();
+                  }}>
+                    <span className="sa-section-art" aria-hidden="true"
+                      style={{ backgroundImage: `url(/stackacres-td/ui/${icon}.png)` }} />
+                    <strong>{label}</strong>
+                    <span>{status}</span>
+                  </button>
+                ))}
+              </div>
               <NowBlock cue={view.now} />
               <div className="sa-objective-links">
                 {!firstDays.state.hidden && (
@@ -446,19 +436,16 @@ export function StackAcresJournalSheet({
 
           {tab === "farm" && (
             <div role="tabpanel" id="sa-journal-panel-farm" aria-labelledby="sa-journal-tab-farm" className="sa-journal-panel">
-              <ol className="sa-goals-list">
+              <p className="sa-sheet-note">Earn these milestones in any order. Choose one to see what it takes.</p>
+              <ul className="sa-goals-list">
                 {view.chapters.map((chapter) => (
-                  <li key={chapter.number} className={clsx(chapter.done && "is-done", chapter.current && "is-current")}>
-                    <span className="sa-goals-num" aria-hidden="true">
-                      {chapter.done ? <Check size={14} /> : chapter.number}
-                    </span>
-                    {/* Only the chapter the farm is on is open: the rest are one line each. */}
-                    <details open={chapter.current}>
+                  <li key={chapter.number}>
+                    <details>
                       <summary>
-                        <h4>
-                          {chapter.title}
-                          {chapter.done && <span className="sa-sr"> (done)</span>}
-                        </h4>
+                        <span className="sa-section-art" aria-hidden="true"
+                          style={{ backgroundImage: `url(/stackacres-td/ui/items/${MILESTONE_ART[chapter.number - 1]}.png)` }} />
+                        <h4>{chapter.title}</h4>
+                        {chapter.done && <span className="sa-earned"><Check size={16} aria-hidden="true" /> Earned</span>}
                       </summary>
                       <p>{chapter.blurb}</p>
                       <ul>
@@ -470,7 +457,7 @@ export function StackAcresJournalSheet({
                     </details>
                   </li>
                 ))}
-              </ol>
+              </ul>
             </div>
           )}
 

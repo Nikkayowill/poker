@@ -4737,16 +4737,11 @@
 .sa-grocery-have { color: var(--sa-ink-soft); font-family: var(--sa-font); font-size: 12px; font-weight: 700; }
 
 .sa-goals-list { display: grid; gap: 10px; margin: 0; padding: 2px 27px 27px; list-style: none; }
-.sa-goals-list > li { display: grid; grid-template-columns: 26px 1fr; gap: 10px; opacity: 0.7; }
-.sa-goals-list > li.is-current { opacity: 1; }
-.sa-goals-num { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--sa-paint-fill-ctl); font-size: 12px; font-weight: 800; }
-.is-done .sa-goals-num { background: var(--sa-tint-corn); }
 .sa-goals-list h3 { margin: 0; font-size: 14px; }
 .sa-goals-list p { margin: 1px 0 4px; font-size: 12px; line-height: 1.4; }
 .sa-goals-list ul { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; font-size: 12px; font-variant-numeric: tabular-nums; }
 .sa-goals-list ul li.is-built { color: var(--sa-ink-soft); }
 .sa-chapter-opened { font-weight: 700; }
-.sa-chapter-next { color: var(--sa-ink-soft); }
 
 /* The Journal sheet: one line at the top, then the two tracks. */
 .sa-journal { display: grid; gap: 14px; padding: 2px 27px 27px; }
@@ -4815,7 +4810,7 @@
 /* The one tap on the board. Deliberately the only button inside the
    Journal: everything else in this sheet is a readout. */
 /* The Journal's tabs and the town order. One section on screen at a time, so the sheet stays short at phone
-   landscape; only the chapter the farm is on is open. */
+   landscape; players expand any milestone they want. */
 .sa-journal-tabs { display: flex; gap: 6px; }
 .sa-journal-tab {
   position: relative; flex: 1; padding: 6px 8px; font: inherit; font-size: 12px; font-weight: 800; letter-spacing: 0.04em;

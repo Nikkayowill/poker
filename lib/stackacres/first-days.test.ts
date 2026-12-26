@@ -15,6 +15,7 @@ import {
   initialFirstDays,
   parseFirstDays,
   rayGreeting,
+  type FirstDaysState,
 } from "./first-days";
 import { INTRO_PANELS, introOwed } from "./intro";
 import { RAY_MOODS, rayPortrait } from "./ray-portrait";
@@ -111,5 +112,23 @@ describe("the intro slot", () => {
     expect(introOwed({ newFarm: false, replay: false, off: false, panels })).toBe(false);
     expect(introOwed({ newFarm: true, replay: false, off: true, panels })).toBe(false);
     expect(introOwed({ newFarm: false, replay: true, off: true, panels })).toBe(true);
+  });
+});
+
+describe("a rainy first day", () => {
+  const atWater: FirstDaysState = { done: ["letter", "clear", "dig", "plant"], hidden: false };
+
+  it("Ray skips the watering while it rains", () => {
+    expect(rayGreeting(atWater, 9).text).toContain("Water it");
+    expect(rayGreeting(atWater, 9, true).text).toContain("Pick a crop");
+  });
+
+  it("he does not ask for watering on a wet morning", () => {
+    const finished: FirstDaysState = { done: FIRST_DAYS_ITEMS.map((item) => item.id), hidden: false };
+    expect(rayGreeting(finished, 8, true).text).not.toContain("watering");
+  });
+
+  it("a picked crop ticks the watering off too", () => {
+    expect(firstDaysMark(atWater, "pick").done).toEqual([...atWater.done, "water", "pick"]);
   });
 });

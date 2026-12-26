@@ -66,7 +66,10 @@ export function firstDaysDone(state: FirstDaysState, task: FirstDaysTask): boole
 }
 
 export function firstDaysMark(state: FirstDaysState, task: FirstDaysTask): FirstDaysState {
-  return firstDaysDone(state, task) ? state : { ...state, done: [...state.done, task] };
+  if (firstDaysDone(state, task)) return state;
+  // A picked crop was watered one way or another (rain does it too).
+  const ticked: FirstDaysTask[] = task === "pick" && !firstDaysDone(state, "water") ? ["water", "pick"] : [task];
+  return { ...state, done: [...state.done, ...ticked] };
 }
 
 export function firstDaysComplete(state: FirstDaysState): boolean {
@@ -100,12 +103,13 @@ export function firstDaysTaskFor(action: string): FirstDaysTask | null {
 }
 
 /** What Ray says when tapped: the next job if the list is still out, otherwise something for the hour. */
-export function rayGreeting(state: FirstDaysState, hour: number): { text: string; mood: RayMood } {
-  const next = state.hidden ? null : firstDaysNext(state);
+export function rayGreeting(state: FirstDaysState, hour: number, rainy = false): { text: string; mood: RayMood } {
+  // Rain waters the beds, so he does not ask for it on a wet day.
+  const next = state.hidden ? null : firstDaysNext(rainy ? firstDaysMark(state, "water") : state);
   if (next && next.id !== "letter") return { text: `${next.label}, if you haven't yet. ${next.hint}`, mood: "neutral" };
   if (next) return { text: "I left you a letter on the step by the door. Have a read when you get a minute.", mood: "happy" };
   if (hour >= 20 || hour < 5) return { text: "It's late. I'm about ready to turn in myself.", mood: "tired" };
-  if (hour < 10) return { text: "Morning. Get the watering done before the sun's up high.", mood: "happy" };
+  if (hour < 10 && !rainy) return { text: "Morning. Get the watering done before the sun's up high.", mood: "happy" };
   return { text: "Place is looking better already. Keep at it.", mood: "happy" };
 }
 

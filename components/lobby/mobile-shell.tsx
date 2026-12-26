@@ -438,13 +438,16 @@ export function MobileShell({
 
 /* -------------------------------------------------------- Ante Up pane */
 
-const ALL_ARCADE_GAMES = playRailGames(ARCADE_GAMES, Number.POSITIVE_INFINITY);
+function anteUpGames(limit?: number) {
+  const { featuredDuel, cards, total } = playRailGames(ARCADE_GAMES, limit);
+  return { cards: featuredDuel ? [featuredDuel, ...cards] : cards, total };
+}
+
+const ALL_ARCADE_GAMES = anteUpGames(Number.POSITIVE_INFINITY);
 
 function AnteUpPane({ profile }: { profile: PlayerProfile }) {
   const wallet = toArcadeWallet(profile);
-  const games = ALL_ARCADE_GAMES.featuredDuel
-    ? [ALL_ARCADE_GAMES.featuredDuel, ...ALL_ARCADE_GAMES.cards]
-    : ALL_ARCADE_GAMES.cards;
+  const games = ALL_ARCADE_GAMES.cards;
   return (
     <section className="mshell-section" aria-labelledby="mshell-anteup-pane-heading">
       <div className="mshell-section-head">
@@ -463,7 +466,7 @@ function AnteUpPane({ profile }: { profile: PlayerProfile }) {
 /* ---------------------------------------------------------------- pane 1 */
 
 /** The catalogue is static, so the rails are picked once. */
-const PLAY_RAIL = playRailGames();
+const PLAY_RAIL = anteUpGames();
 
 function PlayPane({
   profile,
@@ -544,11 +547,9 @@ function PlayPane({
 
       <PlayRail
         profile={profile}
-        wallet={wallet}
         loading={loading}
         sessionReady={sessionReady}
         onOpenBuyIn={onOpenBuyIn}
-        featuredDuel={PLAY_RAIL.featuredDuel}
       />
 
       <AnteUpRail cards={PLAY_RAIL.cards} total={PLAY_RAIL.total} wallet={wallet} onSeeAll={onSeeArcade} />

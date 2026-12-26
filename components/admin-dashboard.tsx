@@ -84,6 +84,8 @@ export function AdminDashboard() {
   const [profiles, setProfiles] = useState<AdminProfileSummary[] | null>(null);
   const [tableStats, setTableStats] = useState<TableStats | null>(null);
   const [waitingTables, setWaitingTables] = useState<WaitingPvpTable[] | null>(null);
+  const [freeLaunch, setFreeLaunch] = useState<boolean | null>(null);
+  const [savingLaunch, setSavingLaunch] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pendingId, setPendingId] = useState<string | null>(null);
@@ -127,6 +129,7 @@ export function AdminDashboard() {
       }
       const tablesData = await tablesResponse.json();
       setProfiles(profilesData.profiles);
+      setFreeLaunch(profilesData.stackacresFree ?? null);
       setSelectedIds((current) => {
         const available = new Set<string>(
           profilesData.profiles.map((profile: AdminProfileSummary) => profile.id),
@@ -248,6 +251,30 @@ export function AdminDashboard() {
       setError(caught instanceof Error ? caught.message : "Could not update that profile's admin tag.");
     } finally {
       setPendingId(null);
+    }
+  };
+
+  const toggleLaunch = async () => {
+    if (freeLaunch === null || savingLaunch) return;
+    const free = !freeLaunch;
+    if (!window.confirm(free
+      ? "Open StackAcres to everyone for free?"
+      : "End free access for everyone without a purchase or grant? This affects active players too.")) return;
+    setSavingLaunch(true);
+    setError(null);
+    try {
+      const response = await fetch("/api/admin/stackacres-launch", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ free }),
+      });
+      const data = await response.json();
+      if (!response.ok || data.free !== free) throw new Error();
+      setFreeLaunch(free);
+    } catch {
+      setError("Could not confirm the launch setting. Refresh to check the current mode.");
+    } finally {
+      setSavingLaunch(false);
     }
   };
 
@@ -520,6 +547,19 @@ export function AdminDashboard() {
         </div>
       </header>
       {error && <p className="admin-error">{error}</p>}
+      <section className="admin-section" aria-labelledby="launch-heading">
+        <div className="admin-section-heading">
+          <div>
+            <h2 id="launch-heading">StackAcres access</h2>
+            <p>{freeLaunch === null ? "Setting unavailable" : freeLaunch ? "Free for everyone" : "Purchase or individual grant required"}</p>
+            <p>Switching modes keeps all purchases, grants and saved farms.</p>
+          </div>
+          <button type="button" className="admin-refresh" disabled={loading || savingLaunch || freeLaunch === null}
+            onClick={() => void toggleLaunch()}>
+            {savingLaunch ? "Saving…" : freeLaunch ? "End free access" : "Make free for everyone"}
+          </button>
+        </div>
+      </section>
       {stats && (
         <section className="admin-section" aria-labelledby="overview-heading">
           <div className="admin-section-heading">
@@ -774,7 +814,7 @@ export function AdminDashboard() {
                       className="admin-toggle"
                       disabled={bulkPending || pendingId === profile.id}
                       onClick={() => void toggleStackAcres(profile)}
-                      title="Lets this player into StackAcres (the farm game, formerly labeled 'StackAcres' here) while it is unreleased. It is the whole guest list -- there is no code."
+                      title="Individual access persists after free launch ends."
                     >
                       {profile.stackacresAccess ? "Close StackAcres" : "Open StackAcres"}
                     </button>

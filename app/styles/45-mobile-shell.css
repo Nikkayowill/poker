@@ -400,6 +400,15 @@
       linear-gradient(transparent 44%, #190e30ed),
       url("/brand/stackacres/lakeside.webp") 42% center / cover #533178;
   }
+  .mshell-play-acres[data-locked="true"] {
+    background-image: linear-gradient(transparent 44%, #111e), url("/brand/stackacres/lakeside.webp");
+    background-blend-mode: normal, luminosity;
+    background-color: #333;
+  }
+  .mshell-play-acres[data-locked="true"] .mshell-play-wordmark {
+    filter: grayscale(1) drop-shadow(0 3px 3px #111);
+  }
+  .mshell-play-dead small b { color: #baff75; }
   .mshell-play-row .mshell-play-dead {
     background:
       linear-gradient(transparent 68%, #100a20),
@@ -408,7 +417,10 @@
   .mshell-play-mid .mshell-premium-badge {
     align-self: flex-start;
     margin-bottom: auto;
-    background: #23132fe6;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    background: #19151ef2;
   }
   .mshell-play-wordmark {
     width: min(100%, 214px);
@@ -442,8 +454,6 @@
     text-decoration: none;
     touch-action: manipulation;
   }
-  .mshell-play-row .mshell-game-card { width: 132px; height: 152px; }
-  .mshell-play-row .mshell-game-screen { flex: 1; min-height: 0; aspect-ratio: auto; }
   .mshell-game-screen {
     position: relative;
     display: grid;

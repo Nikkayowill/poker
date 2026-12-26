@@ -62,14 +62,20 @@ async function read(context: BrowserContext): Promise<Farm> {
 }
 
 test("a profile without access is turned away, and so is one whose access is taken back", async ({ browser }) => {
-  test.skip(STACKACRES_FREE, "StackAcres is free for now, so there is no locked gate to test");
+
   const { context, id } = await newFarmer(browser, { admitted: false });
+  const launch = (free: boolean) => context.request.post("/api/admin/stackacres-launch", { data: { free } });
   try {
+    expect((await launch(true)).ok()).toBe(true);
+    expect((await context.request.get("/api/stackacres")).ok()).toBe(true);
+    expect((await launch(false)).ok()).toBe(true);
     expect((await context.request.get("/api/stackacres")).status()).toBe(401);
     expect((await act(context, { action: "buy-stock", stock: "pig" })).status()).toBe(401);
 
     const granted = await context.request.post("/api/admin/stackacres-access", { data: { profileId: id, allowed: true } });
     expect(granted.ok()).toBe(true);
+    expect((await launch(true)).ok()).toBe(true);
+    expect((await launch(false)).ok()).toBe(true);
     await must(context, { action: "buy-stock", stock: "pig" });
 
     // A refund or a lost dispute takes the farm away again.
@@ -78,6 +84,7 @@ test("a profile without access is turned away, and so is one whose access is tak
     expect((await context.request.get("/api/stackacres")).status()).toBe(401);
     expect((await act(context, { action: "buy-stock", stock: "pig" })).status()).toBe(401);
   } finally {
+    await launch(STACKACRES_FREE);
     await context.close();
   }
 });
@@ -169,4 +176,32 @@ test("a Farm Board line pays only when it is done, and only once", async ({ brow
     }
   }
   test.skip(true, "no farm in twelve was drawn a chop or mine chore");
+});
+
+test("admin can switch launch access for another player's mobile lobby", async ({ page, browser }) => {
+  const url = "/api/admin/stackacres-launch";
+  expect((await page.request.post(url, { data: { free: false } })).status()).toBe(404);
+  const admin = await browser.newContext();
+  try {
+    expect((await admin.request.post("/api/admin/session", { data: { secret: ADMIN_SECRET } })).ok()).toBe(true);
+    const dashboard = await admin.newPage();
+    dashboard.on("dialog", (dialog) => dialog.accept());
+    await dashboard.goto("/admin");
+    await dashboard.getByRole("button", { name: "End free access" }).click();
+    const reopen = dashboard.getByRole("button", { name: "Make free for everyone" });
+    await expect(reopen).toBeEnabled();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/");
+    await page.getByRole("button", { name: "Play as guest" }).click();
+    const card = page.locator(".mshell-play-acres");
+    await expect(card).toContainText("Purchase required");
+    await expect(card).toHaveCSS("background-blend-mode", "normal, luminosity");
+    await expect(page.locator(".mshell-play-dead")).toContainText("Free");
+    await reopen.click();
+    await expect(dashboard.getByRole("button", { name: "End free access" })).toBeEnabled();
+    expect((await page.request.get("/api/stackacres")).ok()).toBe(true);
+  } finally {
+    await admin.request.post(url, { data: { free: STACKACRES_FREE } });
+    await admin.close();
+  }
 });

@@ -1,20 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, LockKeyhole } from "lucide-react";
 import { StackAcresLogo } from "@/components/brand/stackacres-logo";
 import { StackDeadLogo } from "@/components/brand/stackdead-logo";
 import { seatArtSrc } from "@/lib/scene/seat-art";
 import { selectSound, tapSound } from "@/lib/audio/ui-sounds";
-import type { ArcadeGame, ArcadeWallet } from "@/lib/arcade/games";
 import type { PlayerProfile } from "@/lib/profile/types";
-import { RailGameCard } from "./rail-game-card";
 
 /** Bodie Ferris, the roster character the sign-in page puts in the middle. */
 const HOLDEM_FIGURE_ID = "character25";
 
 /**
- * The phone Play tab leads with the three core games, then a featured duel.
+ * The phone Play tab leads with the three core games.
  *
  * Hold'em leads and is the widest card, and its "Take a seat" is on the card
  * itself, the one saturated action on the screen. Format and stakes both live
@@ -24,7 +22,7 @@ const HOLDEM_FIGURE_ID = "character25";
  * The figure is a current seat-art plate, the same art the racetrack table
  * draws, not a separate asset.
  *
- * StackAcres is on the row for everyone, badged "Paid game" until it is owned.
+ * StackAcres is on the row for everyone, marked with a lock until access is granted.
  * Both states link to the same door, which sells it to anyone who does not
  * have stackacresAccess yet.
  * prefetch={false} because the row is on screen on mount and a default link
@@ -35,18 +33,14 @@ const HOLDEM_FIGURE_ID = "character25";
 
 export function PlayRail({
   profile,
-  wallet,
   loading,
   sessionReady,
   onOpenBuyIn,
-  featuredDuel,
 }: {
   profile: PlayerProfile;
-  wallet: ArcadeWallet;
   loading: boolean;
   sessionReady: boolean;
   onOpenBuyIn: () => void;
-  featuredDuel: ArcadeGame | null;
 }) {
   return (
     <section className="mshell-section" aria-label="Play">
@@ -75,11 +69,19 @@ export function PlayRail({
 
         <Link
           className="mshell-card mshell-play-card mshell-play-mid mshell-play-acres"
+          data-locked={!profile.stackacresAccess}
           href="/games/stackacres"
           onClick={tapSound}
           prefetch={false}
         >
-          <span className="mshell-premium-badge">{profile.stackacresAccess ? "Owned" : "Paid game"}</span>
+          <span className="mshell-premium-badge">
+            {profile.stackacresFree ? "Free at launch" : profile.stackacresAccess ? "Owned" : (
+              <>
+                <LockKeyhole size={16} strokeWidth={2.75} color="#ff505b" aria-hidden="true" />
+                Purchase required
+              </>
+            )}
+          </span>
           <StackAcresLogo variant="title" className="mshell-play-wordmark" alt="StackAcres" />
           <small>Raise crops and livestock</small>
         </Link>
@@ -91,10 +93,8 @@ export function PlayRail({
           prefetch={false}
         >
           <StackDeadLogo className="mshell-play-wordmark" />
-          <small>Zombie survival</small>
+          <small>Zombie survival · <b>Free</b></small>
         </Link>
-
-        {featuredDuel && <RailGameCard game={featuredDuel} wallet={wallet} />}
       </div>
     </section>
   );

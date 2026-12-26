@@ -1,5 +1,8 @@
 import "server-only";
 import type { BusLine, BusStatus, StoredBus } from "@/lib/stackacres/supply-bus";
+import type { MachineItemId } from "@/lib/stackacres/machine-items";
+import { currentStackAcresSaveSlot } from "./stackacres-save-slot-context";
+import { adjustStackAcresInventory } from "./stackacres-store";
 import { adminClient } from "./supabase-admin";
 
 /**
@@ -83,26 +86,41 @@ export async function drawBus(profileId: string, cycle: number, bus: StoredBus):
   return fromDb(data as DbRow);
 }
 
-/** Writes what is loaded if the row is still at `expectedVersion` and still open. The new version, or null on a lost race. */
-export async function writeLoaded(profileId: string, cycle: number, loaded: Record<string, number>, expectedVersion: number): Promise<number | null> {
+export type BusLoad = "loaded" | "moved" | "short" | "stale";
+
+/**
+ * Takes `quantity` out of the barn and puts it on the bus, both or neither. "moved" if the bus is no longer
+ * open at `expectedVersion`, "short" if the barn no longer holds that much, "stale" if the save is gone.
+ */
+export async function loadBus(
+  profileId: string,
+  cycle: number,
+  item: MachineItemId,
+  quantity: number,
+  expectedVersion: number,
+): Promise<BusLoad> {
   const supabase = adminClient();
   if (!supabase) {
+    if ((await adjustStackAcresInventory(profileId, item, -quantity)) === null) return "short";
     const current = memory.get(key(profileId, cycle));
-    if (!current || current.version !== expectedVersion || current.bus.status !== "open") return null;
+    if (!current || current.version !== expectedVersion || current.bus.status !== "open") {
+      await adjustStackAcresInventory(profileId, item, quantity);
+      return "moved";
+    }
+    const loaded = { ...current.bus.loaded, [item]: (current.bus.loaded[item] ?? 0) + quantity };
     memory.set(key(profileId, cycle), { ...current, bus: { ...current.bus, loaded }, version: current.version + 1 });
-    return current.version + 1;
+    return "loaded";
   }
-  const { data, error } = await supabase
-    .from("homestead_supply_bus")
-    .update({ loaded, version: expectedVersion + 1, updated_at: new Date().toISOString() })
-    .eq("profile_id", profileId)
-    .eq("cycle", cycle)
-    .eq("version", expectedVersion)
-    .eq("status", "open")
-    .select("version")
-    .maybeSingle();
-  if (error) throw new Error(`Could not load your supply bus: ${error.message}`);
-  return data ? Number((data as { version: number }).version) : null;
+  const { data, error } = await supabase.rpc("load_stackacres_supply_bus", {
+    p_farm: profileId,
+    p_generation: currentStackAcresSaveSlot()?.generation || null,
+    p_cycle: cycle,
+    p_item: item,
+    p_quantity: quantity,
+    p_expected_version: expectedVersion,
+  });
+  if (error || !data) throw new Error(`Could not load your supply bus: ${error?.message ?? "no answer"}`);
+  return data as BusLoad;
 }
 
 /**

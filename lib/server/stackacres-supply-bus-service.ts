@@ -17,15 +17,15 @@ import {
   type StackAcresSupplyBusView,
 } from "@/lib/stackacres/supply-bus";
 import { payoutSaveGone, payStackAcresPayout, recordStackAcresPayout, type PayoutReceipt } from "./stackacres-payout-store";
-import { adjustStackAcresInventory, readStackAcresInventory } from "./stackacres-store";
-import { drawBus, readRecentBuses, writeLoaded } from "./stackacres-supply-bus-store";
+import { readStackAcresInventory } from "./stackacres-store";
+import { drawBus, loadBus, readRecentBuses } from "./stackacres-supply-bus-store";
 
 /**
  * The supply bus, server side (lib/stackacres/supply-bus.ts has the rules and says where Gold enters and leaves).
  *
  * A READ NEVER WRITES: `supplyBusView` shows the bus a first action will store. The action route calls
  * `storeSupplyBusBeforeAction` ahead of every action, which draws the manifest from the day before the bus comes.
- * Loading debits the barn first and refunds if the write loses a race. Sending a bus off is its own action
+ * Loading moves goods from the barn to the bus in one database transaction. Sending a bus off is its own action
  * (`settleSupplyBuses`), asked for by the browser when it sees a bus has left, and pays through a receipt
  * (stackacres-payout-store.ts).
  */
@@ -84,7 +84,7 @@ export async function storeSupplyBusBeforeAction(profileId: string, farm: BusFar
 
 export type LoadResult = { ok: true; loaded: number } | { ok: false; reason: "not-here" | "not-wanted" | "none-to-load" | "busy" };
 
-/** Puts goods from the barn on the bus, up to what it still asks for. The goods leave first; a lost race refunds them. */
+/** Puts goods from the barn on the bus, up to what it still asks for. */
 export async function loadSupplyBus(
   profileId: string,
   farm: BusFarm,
@@ -104,12 +104,10 @@ export async function loadSupplyBus(
   const amount = Math.min(room, quantity, held);
   if (amount <= 0) return { ok: false, reason: "none-to-load" };
 
-  if ((await adjustStackAcresInventory(profileId, item, -amount)) === null) return { ok: false, reason: "none-to-load" };
-  const written = await writeLoaded(profileId, phase.cycle, { ...row.bus.loaded, [item]: loadedOf(row.bus, item) + amount }, row.version);
-  if (written === null) {
-    await adjustStackAcresInventory(profileId, item, amount);
-    return { ok: false, reason: "busy" };
-  }
+  const load = await loadBus(profileId, phase.cycle, item, amount, row.version);
+  if (load === "stale") throw payoutSaveGone();
+  if (load === "short") return { ok: false, reason: "none-to-load" };
+  if (load === "moved") return { ok: false, reason: "busy" };
   return { ok: true, loaded: amount };
 }
 

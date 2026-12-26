@@ -34,7 +34,7 @@ Recipe mastery can shorten familiar work and let advanced players handle overlap
 
 ## Farming and business ownership
 
-Wheat can be milled into flour, and eggs and milk can go into the bakery. Produce can go to the restaurant, the home pantry, or the grocery shelf. Buying ingredients keeps shifts accessible before the farm can supply them. Let players decide how much of each harvest to sell, keep, or transfer. A growing farm should add seasonal crop planning, field and storage upgrades, livestock routines, and a hired hand who can cover routine work during service. Seasonal menus and weekly ingredient demand give those choices a destination.
+Wheat can be milled into flour, and eggs and milk can go into the bakery. Produce can go to the restaurant, the home pantry, or the grocery shelf. Buying ingredients keeps shifts accessible before the farm can supply them. Let players decide how much of each harvest to sell, keep, or transfer. Use the existing regional planting calendar and grocery supply orders as the starting point for seasonal planning and kitchen demand. A growing farm can add field and storage upgrades, deeper livestock routines, and more jobs for the existing hired hand to cover during service. [Regional agriculture](regional-agriculture.md) Seasonal menus and weekly ingredient demand give those choices a destination.
 
 Build toward owning multiple local businesses through a common view of stock, staffing, opening hours, and profit. Start with the restaurant, bakery, and existing grocery. Each place earns through its own customer loop. A player with several properties can supply them from one farm, use different crews and schedules, and work the venue they feel like playing that day.
 

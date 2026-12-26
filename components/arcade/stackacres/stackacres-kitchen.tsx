@@ -1,5 +1,6 @@
 "use client";
 
+import { isDish, type DishId } from "@/lib/stackacres/restaurant-menu";
 import { Fragment, useEffect, useState } from "react";
 import { CELLAR_AGING_TIERS, toVatContainer, type VatContainer } from "@/lib/stackacres/aging";
 import { ENERGY_MAX, FOOD_ENERGY, FOOD_ITEMS, type FoodItem } from "@/lib/stackacres/energy";
@@ -63,6 +64,7 @@ const DONE_NOTE: Partial<Record<RecipeId, string>> = {
 
 export interface StackAcresKitchenProps {
   tab: KitchenTab;
+  onHandCook?: (dish: DishId, practice: boolean) => void;
   energy: number;
   inventory: StackAcresInventory;
   nowMs: number;
@@ -110,6 +112,7 @@ function makeNote(recipe: RecipeId, batches: number): string {
 
 export function StackAcresKitchen({
   tab,
+  onHandCook,
   energy,
   inventory,
   nowMs,
@@ -147,6 +150,7 @@ export function StackAcresKitchen({
   const buildCard = (kind: MachineKind, pitch: string) => {
     const def = MACHINE_CATALOGUE[kind];
     const opens = seedsOpenedLine(kind);
+    const lesson = recipesForMachine(kind).find(isDish);
     // A null balance means "not loaded yet", which the Gold gate below has
     // always treated as affordable rather than blocking the button.
     const cost = buildCost(kind, goldBalance ?? Number.POSITIVE_INFINITY, inventory);
@@ -166,6 +170,11 @@ export function StackAcresKitchen({
         >
           Build · {costSummary(cost)}
         </button>
+        {lesson && isDish(lesson) && onHandCook && (
+          <button type="button" className="sa-restaurant-pick" onClick={() => onHandCook(lesson, true)}>
+            Practice {RECIPE_CATALOGUE[lesson].label} free
+          </button>
+        )}
       </div>
     );
   };
@@ -195,6 +204,7 @@ export function StackAcresKitchen({
                   <KitchenRecipe
                     key={recipe}
                     recipe={recipe}
+                    onHandCook={onHandCook}
                     inventory={inventory}
                     inUse={inUse}
                     busy={busy}
@@ -270,6 +280,7 @@ export function StackAcresKitchen({
 }
 
 interface KitchenRecipeProps {
+  onHandCook: StackAcresKitchenProps["onHandCook"];
   recipe: RecipeId;
   inventory: StackAcresInventory;
   /** The machine is busy with another run, so nothing new can go in. */
@@ -279,7 +290,7 @@ interface KitchenRecipeProps {
 }
 
 /** One recipe on a built machine, with what is held and what is still missing. */
-function KitchenRecipe({ recipe, inventory, inUse, busy, onMake }: KitchenRecipeProps) {
+function KitchenRecipe({ recipe, inventory, inUse, busy, onMake, onHandCook }: KitchenRecipeProps) {
   const ingredients = recipeIngredients(recipe, inventory);
   const ready = ingredients.every((ingredient) => ingredient.missing === 0);
   const def = RECIPE_CATALOGUE[recipe];
@@ -315,6 +326,12 @@ function KitchenRecipe({ recipe, inventory, inUse, busy, onMake }: KitchenRecipe
       <button type="button" className="sa-cta" disabled={pending || inUse || !ready} onClick={() => onMake(1)}>
         {RECIPE_VERB[recipe]} {def.label}
       </button>
+      {isDish(recipe) && onHandCook && (
+        <button type="button" className="sa-restaurant-pick" disabled={pending}
+          onClick={() => onHandCook(recipe, !ready || inUse)}>
+          {ready && !inUse ? "Cook by hand" : "Practice free"}
+        </button>
+      )}
       {batches > 1 && (
         <button type="button" className="sa-cta" disabled={pending || inUse} onClick={() => onMake(batches)}>
           {RECIPE_VERB[recipe]} all · {machineItemLabel(def.output.item, def.output.quantity * batches)}

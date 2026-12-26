@@ -1,4 +1,5 @@
 import "server-only";
+import { staffConflict } from "./stackacres-staff";
 
 import { z } from "zod";
 import { STACKACRES_CROPS } from "@/lib/stackacres/catalogue";
@@ -124,6 +125,7 @@ export async function createGrocery(profileId: string, state: Omit<GroceryState,
   const supabase = adminClient();
   if (!supabase) {
     if (memoryGrocery.has(profileId)) return false;
+    if (staffConflict(profileId, "grocery", [], state.staff)) return false;
     memoryGrocery.set(profileId, clone({ ...state, version: 0 }));
     return true;
   }
@@ -146,6 +148,7 @@ export async function createGrocery(profileId: string, state: Omit<GroceryState,
       { onConflict: "profile_id", ignoreDuplicates: true },
     )
     .select("profile_id");
+  if (error?.code === "23505") return false;
   if (error) throw new Error(`Could not take the store over: ${error.message}`);
   return (data ?? []).length > 0;
 }
@@ -175,6 +178,7 @@ export async function writeGrocery(profileId: string, expected: number, next: Om
   if (!supabase) {
     const current = memoryGrocery.get(profileId);
     if (!current || current.version !== expected) return false;
+    if (staffConflict(profileId, "grocery", current.staff, next.staff)) return false;
     memoryGrocery.set(profileId, clone({ ...next, version: expected + 1 }));
     return true;
   }
@@ -184,6 +188,7 @@ export async function writeGrocery(profileId: string, expected: number, next: Om
     .eq("profile_id", profileId)
     .eq("version", expected)
     .select("profile_id");
+  if (error?.code === "23505") return false;
   if (error) throw new Error(`Could not save your store: ${error.message}`);
   return (data ?? []).length > 0;
 }

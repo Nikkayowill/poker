@@ -1,0 +1,69 @@
+# StackAcres kitchen and business expansion
+
+Players can take a paid kitchen shift before they can afford a business. After buying one, they can work the floor, cook with a crew, or run the business through hired staff. The same cooking skills follow them home, where they can practice and turn their own harvest into meals.
+
+[View gameplay screenshots](#gameplay-screenshots)
+
+## What Chef RPG does
+
+In Chef RPG, a recipe sends the player to a particular appliance, and appliances have different interactions. The oven asks players to manage heat, while the grill has ingredients the player can target with tongs. Restaurant service connects the fridge and menu to the cooking queue, with chefs able to work alongside the player. Quality and wait times affect the results of a shift. Later updates added manual delivery, counter pickup, and table cleaning. The developers also included an automatic cooking option for repeated service. [Cooking guide](https://www.neoseeker.com/chef-rpg/guides/Cooking) · [Developer update on service and automatic cooking](https://chef-rpg.backerkit.com/hosted_preorders/project_updates?page=4) · [Manual service patch notes](https://steamdb.info/patchnotes/16806637/)
+
+## Playing a shift
+
+Go to either kitchen in the City and choose **Work a shift**. The house supplies the ingredients for a single seated guest. An unfinished order can be resumed for three minutes from the time it was accepted. Each venue offers six paid orders per farm day. Each delivery pays 35 Gold plus up to 25 Gold for quality. Collect from the shift board before buying the business.
+
+1. Tap the prep board. Chop ingredients to the beat with Space, or fold dough with the left and right arrows. Touch players use the matching buttons.
+2. Tap the stove. Hold and release Heat or Mix to follow the moving green band. Press F or tap the second button when a cue lights up to stir, flip, toss or rotate the tray. Staying in the band supplies 65% of this score and the three timed actions supply 35%.
+3. Tap the pass-through counter. Watch the four parts light up, then repeat their order.
+4. Tap the pass again to pick up the plate. The dish travels with the farmer. Tap the marker at the guest's table to walk over and serve. Only the guest on that ticket can accept the plate.
+
+A player's station claim lasts 14 seconds. Closing a round gives the station back. The 25-second carry timer lets an abandoned plate return to service. Guests at an owned business can collect their own plates if there is no server. The owner can intercept those plates at the pass.
+
+## Ownership and supplies
+
+| Business | Purchase | Service | Starting menus |
+|---|---:|---|---|
+| Bakery | 40,000 Gold | Breakfast 6–10 AM and tea noon–4 PM | Bread and biscuits, then cake, pot pie and bread |
+| Restaurant | 60,000 Gold | Lunch 11 AM–2 PM and dinner 5–10 PM | Salad, coleslaw and bread, then stew, pot pie and bread |
+
+The two kitchens use the same room plan, furniture, [shift engine](../lib/stackacres/restaurant-shift.ts) and [cooking rules](../lib/stackacres/restaurant-cooking.ts). Each has its own decor, hours, menu, fridge, staff and till. An owner can work alone, take over cooking from staff, serve a cook's plates, or leave a crew to run service. A cook is required for unattended production. Hosts seat guests and servers deliver and clear plates. Hires cover both daily services. The hiring board previews role fit, payroll and service capacity. Workers can hold one job across the kitchens and grocery.
+
+Use the fridge between services to transfer 1, 5, 10 or as many items as fit. It shows the ingredients needed for one order of each menu entry across both services. The same recipe on both menus counts twice. For example, grow wheat and mill it into flour, then reserve flour for bread before selling the rest. The Market can deliver staples. Fish and game still come from the player. A biscuit order uses and sells one recipe batch. The [regional farming calendar](regional-agriculture.md) and existing processing recipes determine what can be grown and made.
+
+Open **My businesses** on the till tab for a snapshot of the other kitchen and owned grocery and lounge. Visit each business for changes and collection.
+
+## At home
+
+Open the kitchen counter in the house. Free practice is available before building a station and when a recipe lacks ingredients or the machine is busy. Cooking by hand plays the same three rounds, then sends one ordinary recipe request. Existing ingredient, equipment, processing time and collection rules still apply. Home scores are feedback only. Quick and batch production remain available.
+
+## Deploying and testing
+
+Apply [20261226081000_stackacres_bakery.sql](../supabase/migrations/20261226081000_stackacres_bakery.sql) before deploying the application. It creates a service-only bakery table, prevents concurrent hires and extends the existing payout receipt function. The restaurant remains the default venue for old saves and clients. An employer ticket never grants ownership. Only the server scores paid orders, settles the till and credits the wallet.
+
+- [Kitchen rules](../lib/stackacres/restaurant.test.ts) cover directional folds, heat and secondary timing, shifts and staffed production.
+- [Service tests](../lib/server/stackacres-restaurant.test.ts) exercise wage collection, ownership guards, delivery races and stock isolation.
+- [PostgreSQL tests](../lib/server/stackacres-payout.sql.test.ts) run with `STACKACRES_PG_MIGRATED_CONTAINER` pointing to a disposable migrated Supabase database.
+- [Venue tests](../tests/e2e/stackacres-restaurant.spec.ts) and [home tests](../tests/e2e/stackacres-house.spec.ts) use Playwright. Start the suite with `CHRONO_DELOREAN_MODE=1` for the restaurant lunch test.
+
+The opening prices, paid-order limit and quality bonus are starting values for playtesting. Compare beginner earnings against town jobs and check that a player can keep up with a solo lunch on a phone.
+
+## Gameplay screenshots
+
+These captures use local test farms. The bakery cooking and delivery screens show the game on an 812 × 375 landscape viewport.
+
+| Work a bakery shift | Serve a seated guest |
+|---|---|
+| ![Bakery wages and purchase price](screenshots/stackacres-kitchen/bakery-door.png) | ![An order delivered and wages ready to collect](screenshots/stackacres-kitchen/bakery-served.png) |
+| ![Folding dough with directional cues](screenshots/stackacres-kitchen/bakery-fold.png) | ![Managing the oven and rotating the tray](screenshots/stackacres-kitchen/bakery-oven.png) |
+| ![Memorizing the plating sequence](screenshots/stackacres-kitchen/plating.png) | ![Carrying bread to the marked seat](screenshots/stackacres-kitchen/bakery-carry.png) |
+
+| Restaurant lunch | Home kitchen and restaurant service |
+|---|---|
+| ![Chopping cabbage and carrot for coleslaw](screenshots/stackacres-kitchen/restaurant-prep.png) | ![Building kitchen stations or practicing recipes](screenshots/stackacres-kitchen/home.png) |
+| ![Mixing and tossing coleslaw](screenshots/stackacres-kitchen/restaurant-cooking.png) | ![Lunch tickets and table service at the restaurant](screenshots/stackacres-kitchen/restaurant-service.png) |
+
+| Manage the bakery | Supply the kitchen |
+|---|---|
+| ![Hiring applicants and role fit](screenshots/stackacres-kitchen/hiring.png) | ![Choosing farm transfers and market orders](screenshots/stackacres-kitchen/farm-supplies.png) |
+
+![Breakfast and tea menu editor](screenshots/stackacres-kitchen/bakery-menu.png)

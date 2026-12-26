@@ -395,6 +395,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
       tapAt: (clientX, clientY) => sceneRef.current?.tapAt(clientX, clientY),
       mapPin: () => sceneRef.current?.mapPin() ?? null,
       currentPlace: () => sceneRef.current?.currentPlace() ?? "farmstead",
+      enterKitchen: (state) => sceneRef.current?.enterKitchen(state),
       farmerTile: () => sceneRef.current?.farmerTile() ?? null,
       enterLounge: async () => {
         const scene = sceneRef.current;

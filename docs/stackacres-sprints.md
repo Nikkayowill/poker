@@ -35,6 +35,14 @@ The one list of launch work. Claude and Codex both read it before starting and u
 | 3 | Play a first session from a fresh farm with no help, on phone and desktop, then fix where it stops | |
 | 4 | Run the full browser suite. Give the contract payout test a fixed order so it stops skipping | |
 
+## Kitchen and business expansion
+
+Requested gameplay exception to the launch freeze.
+
+| Work | Branch |
+|---|---|
+| [Kitchen and business expansion](stackacres-kitchen-expansion.md). Paid shifts, walk-in bakery, shared cooking and table service, home practice, farm supplies, crew hiring and business overview. Apply migration 20261226081000 before deploying. | `codex/acres-kitchen-service` |
+
 ## Waiting on Kayo
 
 - The economy questions in the launch audit (carrots, bread cost, hen requirements, house rent).

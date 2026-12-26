@@ -1,20 +1,18 @@
 /**
- * The three cooking games: chopping to a beat, holding the heat steady, and plating in order. Each takes three
- * to five seconds.
+ * The three cooking games: chopping to a beat, holding the heat steady, and plating in order. An oven recipe uses directional folds instead of chopping.
  *
  * The browser never sends a score. It sends what the player pressed and when, and the server works the score
  * out here from the same seed the browser drew the round from.
  */
 
+import { BAKED_DISHES, type DishId } from "./restaurant-menu";
 import { mulberry32 } from "@/lib/seeded-random";
 
 export type CookStep = "prep" | "cook" | "plate";
 export const COOK_STEPS: readonly CookStep[] = ["prep", "cook", "plate"];
 
 /** The longest list of presses a round can produce. */
-export const MAX_PRESSES = 40;
-/** A round can't be handed in sooner than this after it was started. */
-export const COOK_MIN_MS = 2_500;
+export const MAX_PRESSES = 64;
 
 const clamp01 = (n: number) => Math.max(0, Math.min(1, n));
 
@@ -47,7 +45,7 @@ export function chopScore(seed: number, presses: readonly number[]): number {
 
 /* ---- heat: hold to raise the needle, let go to drop it, keep it in the band ---- */
 
-export const HEAT = { lengthMs: 4_500, stepMs: 50, band: 0.24, rise: 0.75, fall: 0.6, warmUpMs: 700 } as const;
+export const HEAT = { lengthMs: 7_000, stepMs: 50, band: 0.24, rise: 0.75, fall: 0.6, warmUpMs: 700 } as const;
 
 /** The middle of the band at `ms`, 0 to 1. It drifts, so holding one height isn't enough. */
 export function heatTarget(seed: number, ms: number): number {
@@ -85,6 +83,8 @@ export function heatScore(seed: number, presses: readonly number[]): number {
 /* ---- plating: tap the parts in the order shown ---- */
 
 export const PLATE = { parts: 4, showMs: 1_400, lengthMs: 5_000 } as const;
+/** Timed rounds always run to the end. Plating can finish once the sequence has been shown. */
+export const COOK_MIN_MS: Record<CookStep, number> = { prep: CHOP.lengthMs, cook: HEAT.lengthMs, plate: 2_500 };
 export const PLATE_PARTS = ["Base", "Main", "Side", "Garnish"] as const;
 
 /** The order to put the parts on, as indexes into PLATE_PARTS. */
@@ -104,7 +104,43 @@ export function plateScore(seed: number, presses: readonly number[]): number {
   return clamp01(order.filter((part, i) => presses[i] === part).length / PLATE.parts);
 }
 
-export function cookScore(step: CookStep, seed: number, presses: readonly number[]): number {
-  if (step === "prep") return chopScore(seed, presses);
-  return step === "cook" ? heatScore(seed, presses) : plateScore(seed, presses);
+/** Keep ordinary press times and secondary actions distinct on the existing input wire. */
+export const SECONDARY = 10_000;
+export const TURN_WINDOW = 530;
+
+export function turnTimes(seed: number) {
+  const random = mulberry32(seed);
+  return [1800, 3900, 5800].map((at) => at + Math.round(450 * random()));
+}
+
+export function foldSides(seed: number) {
+  const random = mulberry32(seed);
+  return chopBeats(seed).map((_, i) => i === 0 ? 0 : i === 1 ? 1 : Math.round(random()));
+}
+
+export function cookingStyle(dish: DishId) {
+  if (BAKED_DISHES.includes(dish)) return "oven";
+  if (dish === "salad" || dish === "coleslaw") return "bowl";
+  return dish === "fish_fry" ? "pan" : "pot";
+}
+
+export function cookScore(step: CookStep, seed: number, presses: readonly number[], dish?: DishId): number {
+  if (step === "plate") return plateScore(seed, presses);
+  if (step === "prep") {
+    if (!dish || cookingStyle(dish) !== "oven") return chopScore(seed, presses);
+    const beats = chopBeats(seed);
+    const sides = foldSides(seed);
+    const times = presses.map((press) => {
+      const ms = press % SECONDARY;
+      const nearest = beats.reduce((a, b) => Math.abs(a - ms) < Math.abs(b - ms) ? a : b);
+      return sides[beats.indexOf(nearest)] === Math.floor(press / SECONDARY) ? ms : Infinity;
+    });
+    return chopScore(seed, times);
+  }
+  const heat = heatScore(seed, presses.filter((ms) => ms < SECONDARY));
+  const turns = presses.filter((ms) => ms >= SECONDARY).map((ms) => ms - SECONDARY);
+  const targets = turnTimes(seed);
+  const hits = targets.filter((target) => turns.some((ms) => Math.abs(ms - target) <= TURN_WINDOW)).length;
+  const precision = clamp01((hits - (turns.length - hits) * 0.5) / targets.length);
+  return heat * 0.65 + precision * 0.35;
 }

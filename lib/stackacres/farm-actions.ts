@@ -39,7 +39,7 @@ import type { TravelerId } from "./story/travelers";
 import { EMPIRE_BUILDINGS, type BuildingArea, type EmpireBuildingKind } from "./empire-buildings";
 import type { GroceryItemKind } from "./grocery-layout";
 import type { RestaurantItemKind } from "./restaurant-layout";
-import type { DishId, ShiftId } from "./restaurant-menu";
+import type { DishId, ShiftId, Venue } from "./restaurant-menu";
 import type { StaffRole } from "./restaurant-shift";
 
 export type Action =
@@ -96,18 +96,23 @@ export type Action =
   | { action: "lounge-stock"; item: MachineItemId; quantity: number }
   | { action: "lounge-collect" }
   // The restaurant (./restaurant.ts): buying and furnishing it, its staff, menus and fridge, cooking a shift, and its till.
-  | { action: "restaurant-buy" }
-  | { action: "restaurant-hire" | "restaurant-assign"; name: string; role: StaffRole }
-  | { action: "restaurant-fire"; name: string }
-  | { action: "restaurant-menu"; shift: ShiftId; dishes: DishId[] }
-  | { action: "restaurant-stock"; item: MachineItemId; quantity: number; from: "pack" | "market" }
-  | { action: "restaurant-furnish"; kind: RestaurantItemKind; tx: number; ty: number }
-  | { action: "restaurant-place"; id: string; to: { tx: number; ty: number } | null }
-  | { action: "restaurant-attend" }
-  | { action: "restaurant-cook"; ticket: string }
-  | { action: "restaurant-dish-up"; ticket: string; presses: number[] }
-  | { action: "restaurant-drop" }
-  | { action: "restaurant-collect" }
+  | ({ venue?: Venue } & (
+    | { action: "restaurant-work" }
+    | { action: "restaurant-buy" }
+    | { action: "restaurant-hire" | "restaurant-assign"; name: string; role: StaffRole }
+    | { action: "restaurant-fire"; name: string }
+    | { action: "restaurant-menu"; shift: ShiftId; dishes: DishId[] }
+    | { action: "restaurant-stock"; item: MachineItemId; quantity: number; from: "pack" | "market" }
+    | { action: "restaurant-furnish"; kind: RestaurantItemKind; tx: number; ty: number }
+    | { action: "restaurant-place"; id: string; to: { tx: number; ty: number } | null }
+    | { action: "restaurant-attend" }
+    | { action: "restaurant-cook"; ticket: string }
+    | { action: "restaurant-dish-up"; ticket: string; presses: number[] }
+    | { action: "restaurant-pick-up"; ticket: string }
+    | { action: "restaurant-serve"; ticket: string; seat: string }
+    | { action: "restaurant-drop" }
+    | { action: "restaurant-collect" }
+  ))
   // The Deep Woods hunting actions are server-authoritative: the client only
   // names the intent and reports the shot timing.
   | { action: "buy-hunting-tag" }
@@ -299,6 +304,7 @@ export function unitsBeingCollected(intents: Iterable<string>): Set<string> {
  * whose answer never arrived.
  */
 export function intentOf(body: Action): string {
+  if ("venue" in body && body.venue === "bakery") return `bakery:${intentOf({ ...body, venue: "restaurant" })}`;
   if ("unitId" in body) return `${body.action}:${body.unitId}`;
   if (body.action === "collect" && body.unitIds && body.unitIds.length > 0) {
     return `${COLLECT_INTENT_PREFIX}${[...body.unitIds].sort().join(",")}`;

@@ -12,9 +12,18 @@ import { machineItemSellPrice, type MachineItemId } from "./machine-items";
 import { RECIPE_CATALOGUE, type RecipeInput } from "./recipes";
 
 export const DISH_IDS = [
-  "salad", "coleslaw", "stew", "bread", "pot_pie", "meat_pie", "venison_stew", "fish_fry", "fish_chowder", "catfish_stew",
+  "salad", "coleslaw", "stew", "bread", "pot_pie", "meat_pie", "venison_stew", "fish_fry", "fish_chowder", "catfish_stew", "biscuits", "cake",
 ] as const;
 export type DishId = (typeof DISH_IDS)[number];
+
+export type Venue = "restaurant" | "bakery";
+export const BAKED_DISHES: readonly DishId[] = ["bread", "biscuits", "cake", "pot_pie", "meat_pie"];
+
+export function platePicture(dish: DishId) {
+  if (dish === "biscuits") return "plate-bread";
+  if (dish === "cake") return "plate-pot_pie";
+  return `plate-${dish}`;
+}
 
 export function isDish(value: string): value is DishId {
   return (DISH_IDS as readonly string[]).includes(value);
@@ -36,7 +45,7 @@ export function dishLabel(dish: DishId): string {
 }
 
 export function dishPrice(dish: DishId): number {
-  return Math.ceil(machineItemSellPrice(dish) * MENU_RULES.markup);
+  return Math.ceil(machineItemSellPrice(dish) * RECIPE_CATALOGUE[dish].output.quantity * MENU_RULES.markup);
 }
 
 export function dishInputs(dish: DishId): readonly RecipeInput[] {

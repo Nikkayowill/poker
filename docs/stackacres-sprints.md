@@ -30,13 +30,21 @@ The one list of launch work. Claude and Codex both read it before starting and u
 | Sprint 1F: unused code and stale comments removed | `chore/stackacres-sprint-1e-1g` |
 | A second cat can no longer be charged, and the barn sheet no longer scrolls sideways | `chore/stackacres-sprint-1e-1g` |
 | Sprint 1G: unit tests, database tests, build and the StackAcres browser run. 5 browser tests failed in the full run and passed when run alone | `chore/stackacres-sprint-1e-1g` |
+| Reset refuses unpaid receipts under the save lock; recovery drains backlogs over 500, including zero-net and failed second-page payments | PR #950, `codex/acres-review-dec26` |
+| Sleep and voluntary exit confirm sow/tool queues; background/resume retries uncertain requests with their original keys; duplicate cleanup removed | PR #950, `codex/acres-review-dec26` |
+| First growing and trading day verified on desktop and emulated touch with ordinary funds. Future walkthroughs are manual | PR #950, `codex/acres-review-dec26` |
+| Eligible contract and Farm Board fixtures replace random acceptance skips; fixture guards reject production and real databases | PR #950, `codex/acres-review-dec26` |
 
-## To do, in order
+## Verification for StackAcres
 
-| # | Work | Branch |
-|---|---|---|
-| 3 | Play a first session from a fresh farm with no help, on phone and desktop, then fix where it stops | |
-| 4 | Give the contract payout browser test a fixed order so it stops skipping | |
+- Keep routine local verification under five minutes. Run unit tests for the changed behavior. Use `pnpm test:acres` for saves, retries, access and payments. Cover deterministic rules in Vitest.
+- Kayo checks gameplay and layout manually. For a first-day check on desktop or phone, create a farmer, open the starter pouch, plant, water, sleep, harvest, sell, buy seeds and reopen the save. Check the crops, inventory and Gold.
+- For serious risks, use the relevant extra checks. `pnpm test:acres:integrity` exercises save interruptions, permissions and duplicate transactions with the in-memory server. It stops at the first failure or five minutes. Investigate the specific failure. For schema or payment changes, also verify the affected SQL cases on disposable Postgres.
+- Other StackAcres browser specs are opt-in diagnostics. Run a specific one only when requested, for example `STACKACRES_BROWSER=1 pnpm exec playwright test stackacres-city.spec.ts`. A full browser run is no longer a sprint or PR requirement.
+
+## Sprint 1 closeout
+
+[PR #950](https://github.com/Nikkayowill/poker/pull/950) covers the remaining save and payment fixes. See the [26 December review](stackacres-sprint-review-2026-12-26.md) for evidence and limitations. Before deployment, verify the production migration ledger and apply outstanding migrations in order, including `20261226180858_stackacres_pending_payments_block_reset.sql`.
 
 ## Kitchen and business expansion
 

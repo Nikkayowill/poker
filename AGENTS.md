@@ -70,6 +70,8 @@ This applies to every sub-agent and every Codex CLI run, with no exceptions and 
 StackAcres launch work is tracked in `docs/stackacres-sprints.md`. Read it first and update it in the
 same PR as the work.
 
+For StackAcres, use focused unit tests for changed rules and `pnpm test:acres` for saves, access and payments. Budget five minutes for routine local checks. Kayo tests gameplay and layout manually. Do not run the full browser suite or make it a PR requirement. Use focused browser or disposable database tests when changes risk data loss, privacy, payments or similarly serious failures. See the sprint tracker for commands.
+
 ## Active milestone
 
 - Track: `ui-redesign-foundation`
@@ -117,7 +119,7 @@ same PR as the work.
 
 <!-- BEGIN:nextjs-agent-rules -->
 
-# This is NOT the Next.js you know
+## This is NOT the Next.js you know
 
 This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
 

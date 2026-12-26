@@ -85,8 +85,27 @@ export async function standAt(page: Page, area: string, at: Point) {
   await page.waitForTimeout(300);
 }
 
+/** The follow camera and room fit must settle before a map point becomes a pointer event. */
+export async function worldPoint(page: Page, at: Point): Promise<Point> {
+  const read = () => page.evaluate((to) => (window as unknown as Handle).__stackacres.scene.clientPointFor(to.x, to.y), at);
+  let point = await read();
+  await expect.poll(async () => {
+    const next = await read();
+    const distance = Math.hypot(next.x - point.x, next.y - point.y);
+    point = next;
+    return distance;
+  }, { intervals: [100] }).toBeLessThan(0.5);
+  return point;
+}
+
 export async function tapWorld(page: Page, at: Point) {
   const point = await page.evaluate((to) => (window as unknown as Handle).__stackacres.scene.clientPointFor(to.x, to.y), at);
+  await page.mouse.click(point.x, point.y);
+}
+
+/** A setup click after moving between rooms; live gesture tests use the immediate tap above. */
+export async function tapSettledWorld(page: Page, at: Point) {
+  const point = await worldPoint(page, at);
   await page.mouse.click(point.x, point.y);
 }
 
@@ -163,4 +182,12 @@ export async function dismissRay(page: Page) {
     await welcome.first().click();
     await page.waitForTimeout(300);
   }
+}
+
+/** Stable order/board for payout acceptance. Only the gated in-memory dev server accepts this. */
+export async function farmFixture(context: BrowserContext, fixture: "flour-contract" | "chop-board") {
+  const adminCookies = (await context.cookies()).filter((cookie) => cookie.path === "/api/admin");
+  await context.addCookies(adminCookies.map((cookie) => ({ ...cookie, path: "/api/dev" })));
+  const response = await context.request.post("/api/dev/stackacres-fixture", { data: { fixture } });
+  expect(response.ok(), `fixture ${fixture}: ${response.status()} ${await response.text()}`).toBe(true);
 }

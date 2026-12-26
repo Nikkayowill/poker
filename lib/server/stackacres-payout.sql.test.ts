@@ -162,11 +162,38 @@ describe.skipIf(!CONTAINER)("record_stackacres_payout on real Postgres", () => {
     expect(await value(`select influence from homestead_town_influence where profile_id = $farm`)).toBe("7");
     expect(await value(`select count(*) from stackacres_payout_receipts where profile_id = $farm`)).toBe("1");
 
-    // A deleted farm leaves no receipt behind to block or pay the next one.
+    // A reset cannot erase an obligation, even if the route's recovery raced it.
+    await expect(value(`select was_reset from delete_stackacres_save($farm, 1::smallint,
+      (select generation from stackacres_save_slots where owner_profile_id = $farm),
+      (select rev from homestead_action_revisions where profile_id = $farm))`)).rejects.toThrow("Farm payments are still waiting");
+    expect(await value(`select count(*) from stackacres_payout_receipts where profile_id = $farm and paid_at is null`)).toBe("1");
+    await value(`update stackacres_payout_receipts set paid_at = now() where profile_id = $farm`);
+    // Paid receipts may be cleared with their farm.
     expect(await value(`select was_reset from delete_stackacres_save($farm, 1::smallint,
       (select generation from stackacres_save_slots where owner_profile_id = $farm),
       (select rev from homestead_action_revisions where profile_id = $farm))`)).toBe("t");
     expect(await value(`select count(*) from stackacres_payout_receipts where profile_id = $farm`)).toBe("0");
+  });
+
+  it.each([1, 2, 3])("preserves all unpaid receipts before resetting slot %i", async (slot) => {
+    const { farm: owner, value } = await newFarm();
+    const generation = await value(`select generation from list_stackacres_save_slots_v3($farm) where slot_number = ${slot}`);
+    const farm = slot === 1 ? owner : await value(`select open_stackacres_save($farm, ${slot}::smallint, '${generation}', 'Receipt farm')`);
+    await psql(`select lock_homestead_revision('${farm}')`);
+    const reset = `select was_reset from delete_stackacres_save('${owner}', ${slot}::smallint, '${generation}', 0)`;
+    // More than one recovery page, including zero-net obligations.
+    await psql(`insert into stackacres_payout_receipts (profile_id, kind, gross, net)
+      select '${farm}', 'test', 2, case when i = 501 then 0 else 2 end from generate_series(1,501) i`);
+    await expect(psql(reset)).rejects.toThrow("Farm payments are still waiting");
+    expect(await psql(`select count(*) from stackacres_payout_receipts where profile_id = '${farm}'`)).toBe("501");
+    await psql(`update stackacres_payout_receipts set paid_at = now() where profile_id = '${farm}'`);
+    await psql(`insert into stackacres_sale_receipts (profile_id, key, buyer, item, quantity, gross, net)
+      select '${farm}', 'sale-' || i, 'general-store', 'carrot', 1, 5, 5 from generate_series(1,501) i`);
+    await expect(psql(reset)).rejects.toThrow("Farm payments are still waiting");
+    expect(await psql(`select count(*) from stackacres_sale_receipts where profile_id = '${farm}'`)).toBe("501");
+    await psql(`update stackacres_sale_receipts set paid_at = now() where profile_id = '${farm}'`);
+    expect(await psql(reset)).toBe("t");
+    expect(await psql(`select count(*) from profiles where id = '${owner}'`)).toBe("1");
   });
 
   it("moves goods onto the bus and out of the barn together, or not at all", async () => {

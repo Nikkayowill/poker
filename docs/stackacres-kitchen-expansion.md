@@ -43,7 +43,7 @@ Apply [20261226081000_stackacres_bakery.sql](../supabase/migrations/202612260810
 - [Kitchen rules](../lib/stackacres/restaurant.test.ts) cover directional folds, heat and secondary timing, shifts and staffed production.
 - [Service tests](../lib/server/stackacres-restaurant.test.ts) exercise wage collection, ownership guards, delivery races and stock isolation.
 - [PostgreSQL tests](../lib/server/stackacres-payout.sql.test.ts) run with `STACKACRES_PG_MIGRATED_CONTAINER` pointing to a disposable migrated Supabase database.
-- [Venue tests](../tests/e2e/stackacres-restaurant.spec.ts) and [home tests](../tests/e2e/stackacres-house.spec.ts) use Playwright. Start the suite with `CHRONO_DELOREAN_MODE=1` for the restaurant lunch test.
+- [Venue tests](../tests/e2e/stackacres-restaurant.spec.ts) and [home tests](../tests/e2e/stackacres-house.spec.ts) use Playwright. If requested, select the lunch test with `STACKACRES_BROWSER=1 CHRONO_DELOREAN_MODE=1 pnpm exec playwright test stackacres-restaurant.spec.ts -g "lunch"`.
 
 The opening prices, paid-order limit and quality bonus are starting values for playtesting. Compare beginner earnings against town jobs and check that a player can keep up with a solo lunch on a phone.
 

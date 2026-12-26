@@ -1,5 +1,5 @@
 import { expect, test, type BrowserContext } from "./fixtures";
-import { grantAccess, setGold, unlockAdmin } from "./farm";
+import { farmFixture, grantAccess, setGold, unlockAdmin } from "./farm";
 import { STACKACRES_DAY_MS } from "../../lib/stackacres/clock";
 import { isHoeableMapTile, isWildMapTile, mapToSoilTile } from "../../lib/stackacres/hoeable";
 import { HOMESTEAD_MAP_HEIGHT, HOMESTEAD_MAP_WIDTH } from "../../lib/stackacres/homestead-ground";
@@ -142,15 +142,9 @@ test("crops ripen and the Mill finishes while the player is away, and a contract
   await grant(context, id, "wood", 15);
   await must(context, { action: "place-machine", kind: "mill" });
 
-  // The only thing this farm can make for the town is Flour, so that is what the order asks for.
-  const fits = (contract: Farm["contract"]) => contract !== null && contract.item === "flour" && contract.quantity * 3 <= BEDS.length;
-  let order = ((await (await must(context, { action: "request-contract" })).json()) as Farm).contract;
-  expect(order, "the town posts an order").not.toBeNull();
-  if (!fits(order)) {
-    // The board is random. An order that will not fit the beds can be passed once.
-    order = ((await (await must(context, { action: "pass-contract" })).json()) as Farm).contract;
-  }
-  test.skip(!fits(order), `order is ${order?.quantity} ${order?.item}`);
+  await farmFixture(context, "flour-contract");
+  const order = (await read(context)).contract;
+  expect(order).toMatchObject({ item: "flour", quantity: 2, status: "open" });
   const wheatNeeded = order!.quantity * 3;
 
   await must(context, { action: "buy-seed", crop: "wheat", quantity: wheatNeeded });

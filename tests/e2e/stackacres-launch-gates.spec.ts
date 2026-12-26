@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type BrowserContext } from "./fixtures";
-import { grantAccess, setGold, unlockAdmin } from "./farm";
+import { farmFixture, grantAccess, setGold, unlockAdmin } from "./farm";
 import { STACKACRES_FREE } from "../../lib/stackacres/free-access";
 
 /**
@@ -125,51 +125,34 @@ test("an animal is tended once a day and the tend costs nothing", async ({ brows
 });
 
 test("a Farm Board line pays only when it is done, and only once", async ({ browser }) => {
-  // The board is drawn at random, so look through a few new farms for one with a chore
-  // that can be finished over the API in a few swings.
-  const finishable = ["easy_chop_3", "easy_mine_3"];
-  for (let attempt = 0; attempt < 12; attempt += 1) {
-    const { context } = await newFarmer(browser, { admitted: true });
-    try {
-      const farm = await read(context);
-      expect(farm.farmBoard.lines.length, "the board has something on it").toBeGreaterThan(0);
-
-      const line = farm.farmBoard.lines.find((candidate) => finishable.includes(candidate.code));
-      if (!line) continue;
-
-      // Not done yet: refused, and nothing moves.
-      const early = await act(context, { action: "claim-farm-board", code: line.code });
-      expect(early.ok(), "an unfinished line cannot be claimed").toBe(false);
-      expect((await read(context)).profile.goldBalance).toBe(farm.profile.goldBalance);
-      const unknown = await act(context, { action: "claim-farm-board", code: "not_a_real_line" });
-      expect(unknown.ok()).toBe(false);
-
-      for (let swing = 0; swing < 3; swing += 1) {
-        if (line.code === "easy_chop_3") await must(context, { action: "chop-tree", nodeId: "homestead-1" });
-        else await must(context, { action: "mine-stone", nodeId: "stone:mine-1" });
-      }
-      const done = await read(context);
-      const finished = done.farmBoard.lines.find((candidate) => candidate.code === line.code)!;
-      expect(finished.claimable, "three swings finish it").toBe(true);
-
-      const taps = await Promise.all([
-        act(context, { action: "claim-farm-board", code: line.code }),
-        act(context, { action: "claim-farm-board", code: line.code }),
-      ]);
-      expect(taps.filter((tap) => tap.ok()), "two simultaneous claims pay once").toHaveLength(1);
-      const paid = await read(context);
-      expect(paid.profile.goldBalance - done.profile.goldBalance).toBe(line.goldReward);
-      expect(paid.farmBoard.lines.find((candidate) => candidate.code === line.code)!.claimed).toBe(true);
-
-      const late = await act(context, { action: "claim-farm-board", code: line.code });
-      expect(late.ok(), "a claimed line cannot be claimed again").toBe(false);
-      expect((await read(context)).profile.goldBalance).toBe(paid.profile.goldBalance);
-      return;
-    } finally {
-      await context.close();
+  const { context } = await newFarmer(browser, { admitted: true });
+  try {
+    await farmFixture(context, "chop-board");
+    const farm = await read(context);
+    const code = "easy_chop_3";
+    const line = farm.farmBoard.lines.find((candidate) => candidate.code === code)!;
+    expect(line).toBeDefined();
+    expect((await act(context, { action: "claim-farm-board", code })).ok()).toBe(false);
+    expect((await read(context)).profile.goldBalance).toBe(farm.profile.goldBalance);
+    expect((await act(context, { action: "claim-farm-board", code: "not_a_real_line" })).ok()).toBe(false);
+    for (let swing = 0; swing < 3; swing += 1) {
+      await must(context, { action: "chop-tree", nodeId: "homestead-1" });
     }
+    const done = await read(context);
+    expect(done.farmBoard.lines.find((candidate) => candidate.code === code)!.claimable).toBe(true);
+    const taps = await Promise.all([
+      act(context, { action: "claim-farm-board", code }),
+      act(context, { action: "claim-farm-board", code }),
+    ]);
+    expect(taps.filter((tap) => tap.ok())).toHaveLength(1);
+    const paid = await read(context);
+    expect(paid.profile.goldBalance - done.profile.goldBalance).toBe(line.goldReward);
+    expect(paid.farmBoard.lines.find((candidate) => candidate.code === code)!.claimed).toBe(true);
+    expect((await act(context, { action: "claim-farm-board", code })).ok()).toBe(false);
+    expect((await read(context)).profile.goldBalance).toBe(paid.profile.goldBalance);
+  } finally {
+    await context.close();
   }
-  test.skip(true, "no farm in twelve was drawn a chop or mine chore");
 });
 
 test("admin can switch launch access for another player's mobile lobby", async ({ page, browser }) => {

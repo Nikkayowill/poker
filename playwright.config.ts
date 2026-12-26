@@ -3,8 +3,12 @@ import { defineConfig, devices } from "@playwright/test";
 // E2E_PORT lets a second worktree run the suite while another one holds 3107.
 const port = Number(process.env.E2E_PORT ?? 3107);
 
+const acresBrowser = process.env.STACKACRES_BROWSER === "1";
+
 export default defineConfig({
   testDir: "./tests/e2e",
+  // StackAcres gameplay is checked manually. Opt in for focused integrity checks.
+  testIgnore: acresBrowser ? [] : ["**/stackacres-*.spec.ts"],
   // Asks the running server which store it is using and aborts unless it is
   // the in-memory one. The env below only controls the server this config
   // starts, so it cannot vouch for a server started any other way -- and this
@@ -34,8 +38,9 @@ export default defineConfig({
   use: {
     baseURL: `http://127.0.0.1:${port}`,
     screenshot: "only-on-failure",
-    trace: "retain-on-failure",
-    video: "retain-on-failure",
+    // Avoid continuous canvas capture during farm checks.
+    trace: acresBrowser ? { mode: "retain-on-failure", screenshots: false } : "retain-on-failure",
+    video: acresBrowser ? "off" : "retain-on-failure",
   },
   projects: [
     {
@@ -68,6 +73,7 @@ export default defineConfig({
       // tested (lib/server/rate-limit.test.ts) and the flag cannot take
       // effect in a production build -- see limitsLifted in rate-limit.ts.
       RIVER_DISABLE_RATE_LIMITS: "1",
+      STACKACRES_E2E: acresBrowser ? "1" : "0",
       E2E_NO_DEV_INDICATORS: "1",
       // A fresh farm would open "make your farmer" (and the intro, once it has panels) over the map.
       NEXT_PUBLIC_STACKACRES_SKIP_FIRST_RUN: "1",

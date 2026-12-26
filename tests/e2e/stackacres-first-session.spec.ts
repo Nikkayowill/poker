@@ -28,6 +28,19 @@ async function tapWorld(page: Page, at: { x: number; y: number }) {
   else await page.mouse.click(point.x, point.y);
 }
 
+async function workBed(page: Page, bed: { x: number; y: number }) {
+  if (await page.evaluate(() => navigator.maxTouchPoints > 0)) {
+    const use = page.locator(".sa-use-key");
+    await expect(use).not.toHaveClass(/is-away/);
+    await press(use);
+  } else await tapWorld(page, bed);
+}
+
+async function approachBed(page: Page, bed: { x: number; y: number }) {
+  await walk(page, { x: bed.x, y: bed.y - 32 });
+  await walk(page, { x: bed.x, y: bed.y - 16 });
+}
+
 /** Read the walkable map, then walk it with ordinary keys or the phone's thumb stick. */
 async function walk(page: Page, to: { x: number; y: number }, nextArea?: string) {
   await page.waitForFunction(() => Boolean((window as unknown as FarmPage).__stackacres), null, { timeout: 60_000 });
@@ -84,7 +97,11 @@ async function walk(page: Page, to: { x: number; y: number }, nextArea?: string)
     }
     if (nextArea) await expect.poll(async () => (await location(page)).area).toBe(nextArea);
     else expect(Math.hypot((await location(page)).x - nearest.x, (await location(page)).y - nearest.y)).toBeLessThan(20);
-  } finally { await cdp.detach(); }
+  } finally {
+    await cdp.detach();
+    // Let the follow camera settle before converting a subsequent world tap.
+    await page.waitForTimeout(350);
+  }
 }
 
 for (const device of [
@@ -123,17 +140,17 @@ for (const device of [
       await page.screenshot({ path: info.outputPath("first-morning.png") });
       const [tile] = grassRun(1, { tx: 24, ty: 25 });
       const bed = { x: tile.tx * 16 + 8, y: tile.ty * 16 + 8 };
-      await walk(page, { x: bed.x, y: bed.y - 16 });
-      await tapWorld(page, bed);
+      await approachBed(page, bed);
+      await workBed(page, bed);
       await expect.poll(async () => (await view()).soilTiles.length).toBeGreaterThan(0);
-      await tapWorld(page, bed);
+      await workBed(page, bed);
       const wheel = page.getByRole("group", { name: "Seeds", exact: true });
       if (await wheel.isVisible()) {
         await press(wheel.getByRole("radio", { name: /Radish/ }));
-        await tapWorld(page, bed);
+        await workBed(page, bed);
       }
       await expect.poll(async () => (await view()).units.filter((unit: { stock: string }) => unit.stock === "radish").length).toBe(1);
-      await tapWorld(page, bed);
+      await workBed(page, bed);
       await expect.poll(async () => (await view()).units[0].isWatered).toBe(true);
 
       // Only time is accelerated. Growing, walking, sleep and all economic actions use the UI.
@@ -161,8 +178,8 @@ for (const device of [
       await press(page.getByRole("button", { name: "Wake up", exact: true }));
       await walk(page, { x: 160, y: 174 }, "homestead");
       await expect.poll(async () => (await location(page)).area).toBe("homestead");
-      await walk(page, { x: bed.x, y: bed.y - 16 });
-      await tapWorld(page, bed);
+      await approachBed(page, bed);
+      await workBed(page, bed);
       await expect.poll(async () => (await view()).inventory.radish ?? 0).toBeGreaterThan(0);
 
       await walk(page, { x: 4, y: 604 }, "roadside");

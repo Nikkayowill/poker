@@ -2,12 +2,12 @@ import { expect, test, type BrowserContext, type Page } from "./fixtures";
 
 /**
  * The Items tab: open the farm menu, pick an item
- * the farmer is holding, read what it is for, and follow a use to the screen
- * that spends it.
+ * the farmer is holding and read what it is for. It only explains; the Workshop
+ * and kitchen are reached by walking there.
  *
  * Wood is the item because it is the one a fresh farmer can get over HTTP
- * (three swings at a tree) and it has a use that opens a real screen: the
- * Mill and the Loom are built from it at the Workshop.
+ * (three swings at a tree) and the Mill and the Loom are built
+ * from it at the Workshop.
  */
 
 const ADMIN_SECRET = "playwright-admin-secret";
@@ -47,7 +47,7 @@ async function openGuide(page: Page) {
   return page.getByRole("tabpanel", { name: "Items" });
 }
 
-test("the Items tab opens in the farm menu and leads to the screen that uses it", async ({ context, page }) => {
+test("the Items tab opens in the farm menu without opening other screens", async ({ context, page }) => {
   await openStackAcresWithWood(context, page);
 
   const guide = await openGuide(page);
@@ -67,10 +67,8 @@ test("the Items tab opens in the farm menu and leads to the screen that uses it"
   await expect(sources.getByText("Chop the trees on the Homestead")).toBeVisible();
   await expect(sources.getByText(/Not open yet/)).toHaveCount(0);
 
-  // Follow a use: the guide closes and the Workshop opens.
-  await uses.getByRole("listitem").filter({ hasText: "Build the Feed Grinder" }).getByRole("button", { name: "Open the Workshop" }).click();
-  await expect(page.getByRole("dialog", { name: "Farm menu" })).toHaveCount(0);
-  await expect(page.getByRole("dialog", { name: "The Workshop" })).toBeVisible();
+  // No remote way into the Workshop, kitchen or Town Board.
+  await expect(guide.getByRole("button", { name: /^Open the / })).toHaveCount(0);
 });
 
 test("Stone names the boulders it comes from, now that they are on the map", async ({ context, page }) => {

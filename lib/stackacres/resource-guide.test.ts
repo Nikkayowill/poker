@@ -4,7 +4,6 @@ import { LAND_OBSTACLES } from "./land-clearing";
 import { describe, expect, it } from "vitest";
 import {
   GATHER_SOURCES,
-  GUIDE_DESTINATION_LABELS,
   GUIDE_ITEM_IDS,
   isObtainable,
   resourceGuideEntry,
@@ -41,14 +40,6 @@ describe("every item has a guide entry", () => {
     expect(new Set(GUIDE_ITEM_IDS).size).toBe(GUIDE_ITEM_IDS.length);
   });
 
-  it("points every use and source at a destination the farm can open", () => {
-    for (const item of GUIDE_ITEM_IDS) {
-      const entry = resourceGuideEntry(item);
-      for (const row of [...entry.uses, ...entry.sources]) {
-        if (row.destination) expect(GUIDE_DESTINATION_LABELS, `${item}: ${row.label}`).toHaveProperty(row.destination);
-      }
-    }
-  });
 });
 
 describe("nothing is sellable but useless", () => {

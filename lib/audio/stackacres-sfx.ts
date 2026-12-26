@@ -22,6 +22,7 @@
  * before a gesture is a suspended one.
  */
 
+import type { cookingStyle } from "@/lib/stackacres/restaurant-cooking";
 import type { StepSurface } from "@/lib/stackacres-td/step-surface";
 import { playFarmAnimal, playFarmSample, playFarmVoice, startFarmLoop, startFarmTone, type FarmLoop, type FarmTone } from "./stackacres-ambience";
 import type { StackAcresStock } from "@/lib/stackacres/catalogue";
@@ -285,4 +286,36 @@ export function chargePower(power: number) {
 export function chargeStop() {
   charge?.stop();
   charge = null;
+}
+
+type KitchenStation = ReturnType<typeof cookingStyle>;
+
+export function kitchenPrepSound(baking: boolean, perfect: boolean) {
+  playFarmVoice(baking ? "kitchen-fold" : "kitchen-chop");
+  if (perfect) playFarmVoice("kitchen-spark", .8);
+}
+
+export function kitchenHeatSound(style: KitchenStation, level: number) {
+  const gain = .22 + level * .45;
+  if (style === "bowl") playFarmVoice("straw-rustle", gain);
+  else if (style === "pot") playFarmVoice("kitchen-bubble", gain);
+  else playFarmVoice("kitchen-sizzle", style === "oven" ? gain * .65 : gain);
+}
+
+export function kitchenTurnSound(style: KitchenStation, hit: boolean) {
+  if (style === "oven") playFarmVoice("kitchen-tray");
+  if (style === "pot") playFarmVoice("kitchen-bubble");
+  if (style === "bowl") playFarmSample("leaf-rustle", .8);
+  if (style === "pan") playFarmVoice("kitchen-sizzle");
+  if (style !== "oven") playFarmSample("whoosh", .32);
+  if (hit) playFarmVoice("kitchen-spark");
+}
+
+export function kitchenPlateSound(part: number, preview: boolean) {
+  // Match the memory cue on replay, independent of whether the player got it right.
+  const gain = preview ? .42 : .85;
+  if (part === 0) playFarmVoice("kitchen-clink", gain);
+  if (part === 1) playFarmVoice("kitchen-fold", gain);
+  if (part === 2) playFarmVoice("kitchen-bubble", gain);
+  if (part === 3) playFarmVoice("leaf-snip", gain);
 }

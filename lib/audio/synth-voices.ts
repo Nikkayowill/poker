@@ -232,6 +232,13 @@ export type SynthVoice =
   | "post-hammer"
   | "travel-steps"
   | "tool-tap"
+  | "kitchen-chop"
+  | "kitchen-fold"
+  | "kitchen-clink"
+  | "kitchen-sizzle"
+  | "kitchen-bubble"
+  | "kitchen-tray"
+  | "kitchen-spark"
   | "leaf-snip";
 
 const rand = (min: number, max: number) => min + Math.random() * (max - min);
@@ -284,6 +291,14 @@ const VOICE_TRIM: Record<SynthVoice, number> = {
   // by ear against the other noise-burst action cues rather than rendered and
   // read off a meter. Re-measure properly if it turns out wrong once heard.
   "leaf-snip": 3.4,
+  "kitchen-chop": .75,
+  "kitchen-fold": 1,
+  "kitchen-clink": 1,
+  "kitchen-sizzle": 1.75,
+  "kitchen-bubble": 1,
+  "kitchen-tray": 1.25,
+  "kitchen-spark": 1.32,
+
 };
 
 /**
@@ -593,6 +608,63 @@ export function playVoice(
     case "tool-tap": {
       parts.push(noiseBurst(ctx, at, { freq: 1400, q: 2.2, env: { attack: 0.001, decay: 0.028, peak: 0.16 } }));
       parts.push(tone(ctx, at + 0.002, { freq: 520, env: { attack: 0.002, decay: 0.045, peak: 0.08 } }));
+      break;
+    }
+    case "kitchen-chop": {
+      // Blade rush, vegetable snap and board resonance at the contact frame.
+      const hit = at + .078;
+      parts.push(
+        noiseBurst(ctx, at, { freq: 1600, sweepTo: 5500, q: 1, env: { attack: .055, decay: .06, peak: .08 } }),
+        noiseBurst(ctx, hit, { freq: 3700, sweepTo: 900, q: 1.2, env: { attack: .001, decay: .095, peak: .32 } }),
+        tone(ctx, hit, { freq: rand(440, 530), sweepTo: 170, env: { attack: .002, decay: .082, peak: .15 } }),
+      );
+      break;
+    }
+    case "kitchen-fold": {
+      parts.push(
+        noiseBurst(ctx, at, { freq: 1400, sweepTo: 390, q: .8, env: { attack: .075, decay: .19, peak: .25 } }),
+        tone(ctx, at + .085, { freq: rand(230, 290), sweepTo: 82, env: { attack: .01, decay: .15, peak: .16 } }),
+        tone(ctx, at + .17, { freq: 280, sweepTo: 510, env: { attack: .009, decay: .08, peak: .04 } }),
+      );
+      break;
+    }
+    case "kitchen-clink": {
+      // Inharmonic ceramic partials with a short wooden counter tap.
+      const base = rand(1100, 1160);
+      parts.push(
+        tone(ctx, at, { freq: 290, env: { attack: .002, decay: .08, peak: .09 } }),
+        tone(ctx, at, { freq: base, env: { attack: .002, decay: .23, peak: .095 } }),
+        tone(ctx, at, { freq: base * 2.61, env: { attack: .001, decay: .15, peak: .047 } }),
+      );
+      break;
+    }
+    case "kitchen-sizzle": {
+      parts.push(noiseBurst(ctx, at, { freq: 4400, q: .7, env: { attack: .06, decay: .47, peak: .095 } }));
+      for (let i = 0; i < 8; i++) {
+        parts.push(noiseBurst(ctx, at + rand(0, .28), {
+          freq: rand(1700, 6500), q: 2, env: { attack: .001, decay: rand(.012, .055), peak: .11 },
+        }));
+      }
+      break;
+    }
+    case "kitchen-bubble": {
+      for (const delay of [0, rand(.07, .14), .21]) {
+        const freq = rand(240, 520);
+        parts.push(tone(ctx, at + delay, { freq, sweepTo: freq * 2.1, env: { attack: .007, decay: .07, peak: .13 } }));
+      }
+      break;
+    }
+    case "kitchen-tray": {
+      parts.push(noiseBurst(ctx, at, { freq: 750, sweepTo: 2700, q: 1.7, env: { attack: .085, decay: .27, peak: .31 } }));
+      for (const freq of [440, 937, 1780]) {
+        parts.push(tone(ctx, at + .21, { freq, env: { attack: .002, decay: .17, peak: .062 } }));
+      }
+      break;
+    }
+    case "kitchen-spark": {
+      for (const [i, freq] of [1480, 2217].entries()) {
+        parts.push(tone(ctx, at + .1 + i * .065, { freq, env: { attack: .004, decay: .23, peak: .078 } }));
+      }
       break;
     }
     case "leaf-snip": {

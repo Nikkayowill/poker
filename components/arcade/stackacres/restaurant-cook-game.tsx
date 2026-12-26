@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import clsx from "clsx";
 import { X } from "lucide-react";
 import { useModalDismiss } from "@/components/use-modal-dismiss";
-import { axeSound, goldSound, toolSound } from "@/lib/audio/stackacres-sfx";
+import { goldSound, kitchenHeatSound, kitchenPlateSound, kitchenPrepSound, kitchenTurnSound } from "@/lib/audio/stackacres-sfx";
 import {
   CHOP,
   SECONDARY,
@@ -102,13 +102,22 @@ interface RoundProps {
 /** How far the marks slide in a second, in px. */
 const CHOP_SPEED = 150;
 
+/** A fresh keyed burst restarts even on consecutive presses of the same button. */
+function KitchenBurst({ kind }: { kind: "flour" | "slice" | "star" }) {
+  return (
+    <span className={`sa-kitchen-burst is-${kind}`} aria-hidden="true">
+      <i /><i /><i /><i /><i /><i />
+    </span>
+  );
+}
+
 function ChopRound({ dish, seed, onEnd }: RoundProps) {
   const baking = cookingStyle(dish) === "oven";
   const [sides] = useState(() => foldSides(seed));
   const [beats] = useState(() => chopBeats(seed));
   const presses = useRef<number[]>([]);
   const lane = useRef<HTMLDivElement | null>(null);
-  const [hit, setHit] = useState<{ n: number; good: boolean; side: number } | null>(null);
+  const [hit, setHit] = useState<{ n: number; good: boolean; perfect: boolean; side: number } | null>(null);
   const [cuts, setCuts] = useState<number[]>([]);
   const clock = useRound(
     CHOP.lengthMs,
@@ -121,11 +130,11 @@ function ChopRound({ dish, seed, onEnd }: RoundProps) {
     const at = clock();
     if (at < 0 || presses.current.length >= MAX_PRESSES) return;
     presses.current.push(at + side * SECONDARY);
-    if (baking) toolSound();
-    else axeSound();
     const beat = beats.findIndex((beat, i) => !cuts.includes(i) && (!baking || sides[i] === side) && Math.abs(beat - at) <= CHOP.windowMs);
+    const perfect = beat >= 0 && Math.abs(beats[beat] - at) <= CHOP.perfectMs;
+    kitchenPrepSound(baking, perfect);
     if (beat >= 0) setCuts([...cuts, beat]);
-    setHit((was) => ({ n: (was?.n ?? 0) + 1, good: beat >= 0, side }));
+    setHit((was) => ({ n: (was?.n ?? 0) + 1, good: beat >= 0, perfect, side }));
   };
   return (
     <>
@@ -149,7 +158,11 @@ function ChopRound({ dish, seed, onEnd }: RoundProps) {
             <div className="sa-prep-pile">{cuts.map((i) => <Ingredient key={i} dish={dish} index={i} />)}</div>
           </div>
         )}
-        {hit && <strong key={hit.n} className="sa-prep-hit">{hit.good ? "Nice!" : "Miss"}</strong>}
+        {hit?.good && <KitchenBurst key={`bits-${hit.n}`} kind={baking ? "flour" : "slice"} />}
+        {hit?.perfect && <KitchenBurst key={`stars-${hit.n}`} kind="star" />}
+        {hit && <strong key={hit.n} className={clsx("sa-prep-hit", hit.perfect && "is-perfect")}>
+          {hit.perfect ? "Perfect!" : hit.good ? "Nice!" : "Miss"}
+        </strong>}
       </div>
       <div className="sa-cook-lane" aria-hidden="true">
         <div ref={lane} className="sa-cook-lane-marks">
@@ -198,6 +211,7 @@ function HeatRound({ seed, dish, onEnd }: RoundProps) {
   const presses = useRef<number[]>([]);
   const held = useRef(false);
   const [down, setDown] = useState(false);
+  const lastHiss = useRef(-Infinity);
   const sim = useRef({ ms: 0, level: 0.3, next: 0, held: false });
   const band = useRef<HTMLSpanElement | null>(null);
   const needle = useRef<HTMLSpanElement | null>(null);
@@ -214,7 +228,13 @@ function HeatRound({ seed, dish, onEnd }: RoundProps) {
         s.level = heatStep(s.level, s.held);
       }
       const target = heatTarget(seed, Math.max(0, now));
-      setCue(targets.findIndex((at) => Math.abs(now - at) <= TURN_WINDOW));
+      // Schedule short grains on the round clock. Releasing or closing leaves no running loop.
+      if (s.held && now - lastHiss.current >= 360 - 140 * s.level) {
+        kitchenHeatSound(style, s.level);
+        lastHiss.current = now;
+      }
+      setCue(targets.findIndex((at) => Math.abs(now - at) <= TURN_WINDOW &&
+        !turns.current.some((ms) => Math.abs(ms - at) <= TURN_WINDOW)));
       if (surface.current) {
         surface.current.style.setProperty("--doneness", String(Math.max(0, now / HEAT.lengthMs)));
         surface.current.style.setProperty("--fire", String(s.level));
@@ -230,9 +250,11 @@ function HeatRound({ seed, dish, onEnd }: RoundProps) {
   const turn = () => {
     const at = clock();
     if (at < 0 || turns.current.length >= targets.length) return;
+    const fresh = targets.some((target) => Math.abs(at - target) <= TURN_WINDOW &&
+      !turns.current.some((ms) => Math.abs(ms - target) <= TURN_WINDOW));
+    kitchenTurnSound(style, fresh);
     turns.current.push(at);
     setTurned([...turns.current]);
-    toolSound();
   };
   const hold = (on: boolean) => {
     if (held.current === on || presses.current.length >= MAX_PRESSES - targets.length) return;
@@ -247,10 +269,18 @@ function HeatRound({ seed, dish, onEnd }: RoundProps) {
         turn();
       }
     }}>
-      <div ref={surface} className={`sa-kitchen-scene is-${style}`} aria-hidden="true">
+      <div ref={surface} className={clsx("sa-kitchen-scene", `is-${style}`, down && "is-heating")} aria-hidden="true">
         <div className={clsx("sa-kitchen-vessel", turned.length > 0 && "is-turning")} key={turned.length}>
           <DishArt dish={dish} />
+          {style === "pan" && turned.length > 0 && <span className="sa-fillet" />}
+          {style === "pot" && <span className="sa-simmer"><i /><i /><i /></span>}
+          {style === "pot" && turned.length > 0 && <span className="sa-stir-spoon" />}
+          {style === "bowl" && turned.length > 0 && <span className="sa-salad-toss">
+            {[0, 1, 2].map((index) => <span key={index}><Ingredient dish={dish} index={index} /></span>)}
+          </span>}
         </div>
+        {(style === "pan" || style === "pot") && <span className="sa-burner"><i /><i /><i /></span>}
+        {style === "oven" && <span className="sa-oven-embers"><i /><i /><i /></span>}
         {style !== "bowl" && <div className="sa-kitchen-steam"><i /><i /><i /></div>}
         <div className="sa-kitchen-cues">
           {targets.map((target, i) => {
@@ -326,9 +356,12 @@ function PlateRound({ seed, onEnd, dish }: RoundProps) {
   );
   const yours = showing === -1;
   const lit = showing !== null && showing >= 0 ? order[showing] : null;
+  useEffect(() => {
+    if (lit !== null) kitchenPlateSound(lit, true);
+  }, [lit]);
   const pick = (part: number) => {
     if (!yours || picked.includes(part)) return;
-    toolSound();
+    kitchenPlateSound(part, false);
     const next = [...picked, part];
     setPicked(next);
     if (next.length === PLATE.parts) finish(next);
@@ -339,7 +372,7 @@ function PlateRound({ seed, onEnd, dish }: RoundProps) {
         const place = picked.indexOf(part);
         return (
           <button key={label} type="button" className={clsx("sa-cook-part", lit === part && "is-lit", place >= 0 && "is-picked")} disabled={!yours || place >= 0} onClick={() => pick(part)}>
-            {parts[part]}
+            <span className="sa-plate-piece">{parts[part]}</span>
             <strong>{lit === part ? (showing ?? 0) + 1 : place >= 0 ? place + 1 : ""}</strong>
             {label}
           </button>
@@ -401,7 +434,8 @@ export function RestaurantCookGame({
         </header>
         <div className="sa-store-panel sa-cook-panel">
           {(step === "plate" || score !== null) && (
-            <div className="sa-cook-pictures">
+            <div className={clsx("sa-cook-pictures", score !== null && "is-served")}>
+              {score !== null && score >= .65 && <KitchenBurst kind="star" />}
               {dishInputs(dish).map(({ item, quantity }, index) => (
                 <span key={item} title={machineItemLabel(item, quantity)}>
                   <Ingredient dish={dish} index={index} /> ×{quantity}

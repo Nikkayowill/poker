@@ -125,6 +125,7 @@ test("buy the restaurant, furnish it, and serve a hand-cooked lunch order", asyn
   await page.waitForTimeout(1_000);
   for (let i = 0; i < 4; i++) {
     await page.keyboard.press("Space");
+    if (i === 0) await expect(page.locator(".sa-chef-knife")).toHaveCSS("animation-name", "sa-cleave");
     await page.waitForTimeout(500);
   }
   await expect.poll(async () => (await mine())?.step, { timeout: 15_000 }).toBe("cook");
@@ -178,6 +179,7 @@ test("work the bakery before buying it and keep its till separate", async ({ con
   expect(right).toBeGreaterThan(left);
   await page.waitForTimeout(1_400);
   await page.getByRole("button", { name: "Fold left" }).tap();
+  await expect(page.locator(".sa-dough")).toHaveCSS("animation-name", "sa-dough-press");
   await expect(round).toHaveCount(0);
   await tap(page, STOVE);
   const dishArt = page.locator(".sa-kitchen-vessel .sa-dish-art");
@@ -187,6 +189,10 @@ test("work the bakery before buying it and keep its till separate", async ({ con
   await expect(page.getByRole("button", { name: /Rotate tray/ })).toBeInViewport({ ratio: 0.98 });
   await page.waitForTimeout(2_700);
   await page.getByRole("button", { name: /Rotate tray/ }).tap();
+  await expect(page.locator(".sa-kitchen-vessel")).toHaveCSS("animation-name", "sa-tray-slide");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(page.locator(".sa-kitchen-vessel")).toHaveCSS("animation-name", "none");
+  await expect(page.locator(".sa-oven-embers")).toBeHidden();
   await expect(round).toHaveCount(0, { timeout: 15_000 });
   await tap(page, COUNTER);
   for (const part of ["Base", "Main", "Side", "Garnish"]) await page.locator(".sa-cook-part", { hasText: part }).click();

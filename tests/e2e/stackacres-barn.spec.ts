@@ -13,11 +13,7 @@ import { expect, test, type BrowserContext, type Page } from "./fixtures";
  */
 
 const ADMIN_SECRET = "playwright-admin-secret";
-/** A landscape phone: under the 500px height that folds the HUD into the
- *  "More" drawer (components/use-tight-landscape.ts). */
 const LANDSCAPE_PHONE = { width: 844, height: 390 };
-/** A landscape tablet: over that height, so every HUD badge stays inline and
- *  can be watched while a sheet is open. */
 const LANDSCAPE_TABLET = { width: 1024, height: 640 };
 
 async function farmAction(context: BrowserContext, data: Record<string, unknown>) {
@@ -77,23 +73,11 @@ async function openBarnFarm(context: BrowserContext, page: Page, animals = 2) {
   return profile;
 }
 
-/**
- * Opens the barn off its HUD badge.
- *
- * On a tablet the badge sits inline and this is one tap. On a landscape
- * phone the whole secondary HUD folds into the "More" drawer, and that
- * drawer closes on any tap inside it (stackacres-hud-overflow.tsx), so the
- * badge is gone by the time the sheet is up -- which is why only the
- * phone-sized test below goes through it, and the badge assertions live on
- * the tablet.
- */
-async function openBarn(page: Page) {
-  const badge = page.locator(".sa-barn-badge");
-  if ((await badge.count()) === 0) {
-    await page.getByRole("button", { name: /^more$/i }).first().click();
-  }
-  await expect(badge.first()).toBeVisible({ timeout: 15_000 });
-  await badge.first().click();
+async function openBarn(page: Page, waiting?: number) {
+  await page.getByRole("button", { name: /^more$/i }).click();
+  const animals = page.getByRole("button", { name: /^Animals/ });
+  if (waiting !== undefined) await expect(animals.locator("strong")).toHaveText(String(waiting));
+  await animals.click();
   const sheet = page.getByRole("dialog", { name: "Who lives here" });
   await expect(sheet).toBeVisible();
   return sheet;
@@ -185,12 +169,8 @@ async function firstUnitId(context: BrowserContext): Promise<string> {
 test.describe("on a landscape phone", () => {
   test.use({ viewport: LANDSCAPE_PHONE, hasTouch: true, isMobile: true });
 
-  test("the barn is reachable from the folded HUD drawer", async ({ context, page }) => {
+  test("the barn is reachable from the farm menu", async ({ context, page }) => {
     await openBarnFarm(context, page, 1);
-
-    // The secondary HUD is behind "More" at this height, so the badge is not
-    // on screen until the drawer is open.
-    await expect(page.locator(".sa-barn-badge")).toHaveCount(0);
 
     const sheet = await openBarn(page);
     const card = sheet.locator(".sa-barn-card").first();
@@ -205,21 +185,18 @@ test("the badge counts what still wants something and clears when nothing does",
 }) => {
   await openBarnFarm(context, page, 2);
 
-  const sheet = await openBarn(page);
+  const sheet = await openBarn(page, 2);
   const cards = sheet.locator(".sa-barn-card");
-  // Two untended animals: the badge is the reminder, and it is lit.
-  await expect(page.locator(".sa-barn-badge strong")).toHaveText("2");
-  await expect(page.locator(".sa-barn-badge")).toHaveClass(/is-waiting/);
-
-  await cards.nth(0).getByRole("button", { name: /^Tend/ }).click();
-  await expect(cards.nth(0).getByRole("button", { name: "Tended" })).toBeVisible({ timeout: 2_000 });
-  await expect(page.locator(".sa-barn-badge strong")).toHaveText("1");
-
-  await cards.nth(1).getByRole("button", { name: /^Tend/ }).click();
-  await expect(cards.nth(1).getByRole("button", { name: "Tended" })).toBeVisible({ timeout: 2_000 });
-
-  // Nobody wants anything: the badge stops shouting and shows the headcount.
-  await expect(page.locator(".sa-barn-badge")).not.toHaveClass(/is-waiting/);
-  await expect(page.locator(".sa-barn-badge strong")).toHaveText("2");
+  for (const index of [0, 1]) {
+    await cards.nth(index).getByRole("button", { name: /^Tend/ }).click();
+    await expect(cards.nth(index).getByRole("button", { name: "Tended" })).toBeVisible({ timeout: 2_000 });
+    if (index === 0) {
+      await sheet.getByRole("button", { name: "Done" }).click();
+      await openBarn(page, 1);
+    }
+  }
   await expect(sheet.getByText("Everyone has had your time today.")).toBeVisible();
+  await sheet.getByRole("button", { name: "Done" }).click();
+  await page.getByRole("button", { name: /^more$/i }).click();
+  await expect(page.getByRole("button", { name: "Animals", exact: true })).toBeVisible();
 });

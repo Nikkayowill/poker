@@ -1,7 +1,7 @@
 import { expect, test, type BrowserContext, type Page } from "./fixtures";
 import { doorOf, propCentre } from "./farm";
 
-/** Chapters as a player sees them: the Journal chip and Ray's card when a chapter is done.
+/** Chapters as a player sees them: the farm menu and Ray's card when a chapter is done.
  *  The sheet itself is tests/e2e/stackacres-journal.spec.ts. */
 
 interface Handle {
@@ -54,28 +54,18 @@ async function openHouse(page: Page) {
   return house;
 }
 
-/** At this viewport height the HUD is in its tight-landscape tier, so the
- *  Journal chip lives behind the "More" drawer instead of sitting inline. */
 async function openMore(page: Page) {
   await page.getByRole("button", { name: "More" }).click();
 }
 
-test("a new farm shows chapter 1 on the chip, with the Mill's own shortfall", async ({ context, page }) => {
+test("a new farm shows the Bread chapter and its missing wood", async ({ context, page }) => {
   await openStackAcres(context, page);
   await openMore(page);
 
-  const chip = page.getByTitle(/^Chapter 1/);
-  await expect(chip).toContainText("Bread");
-  await expect(chip).toHaveAttribute("title", /Chapter 1/);
-  await expect(chip).toHaveAttribute("title", /Bread/);
-
-  await chip.click();
-  const sheet = page.getByRole("dialog", { name: "Objectives" });
+  const sheet = page.getByRole("dialog", { name: "Farm menu" });
   await expect(sheet).toBeVisible();
   // The chapters are on the Chapters tab.
   await sheet.getByRole("tab", { name: "Chapters" }).click();
-  // The sheet numbers each chapter rather than spelling out "Chapter N" --
-  // the word itself only lives in the chip's title, already checked above.
   await expect(sheet.getByRole("heading", { name: "Bread" })).toBeVisible();
   // 20,000 Gold and no Wood, so the line names the thing actually missing.
   await expect(sheet).toContainText("Feed Grinder");
@@ -99,7 +89,7 @@ test("building the Stew Pot finishes chapter 2 with Ray's card, once", async ({ 
 
   // Built out of order, so the goal is still the first unfinished chapter.
   await openMore(page);
-  await expect(page.getByTitle(/^Chapter 1/)).toContainText("Bread");
+  await expect(page.getByRole("button", { name: /Chapter 1 of 4/ })).toContainText("Bread");
 
   await enterFarm(page);
   await expect(page.getByRole("dialog", { name: "Stew" })).toHaveCount(0);

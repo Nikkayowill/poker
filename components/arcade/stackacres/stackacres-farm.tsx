@@ -29,8 +29,8 @@ import {
 } from "react";
 import clsx from "clsx";
 import {
-  Backpack,
   Heart,
+  Home,
   Lock,
   Moon,
   Sparkles,
@@ -182,12 +182,11 @@ import { TownContractsModal, type ContractActionResult } from "./TownContractsMo
 import { WorkshopModal, type WorkshopActionResult } from "./WorkshopModal";
 import { CityLounge } from "./city-lounge";
 import { FermentingVatModal, type VatActionResult } from "./FermentingVatModal";
-import { ResourceGuideSheet } from "./resource-guide-sheet";
+import { FarmItems } from "./resource-guide-sheet";
 import type { GuideDestinationId } from "@/lib/stackacres/resource-guide";
-import { StackAcresHudOverflow } from "./stackacres-hud-overflow";
 import { StackAcresBarnPanel, barnCardsFor } from "./stackacres-barn-panel";
 import { stackacresExchangeDay } from "@/lib/stackacres/exchange";
-import { StackAcresMusicToggle } from "./stackacres-music-toggle";
+import { useFarmSoundButton } from "./stackacres-music-toggle";
 import { StackAcresPlayScreen } from "./stackacres-play-screen";
 import { HomeScreenButton, HomeScreenHost, HomeScreenNudge } from "@/components/pwa/stackacres-home-screen";
 import { STOCK_ICON } from "./stock-icon";
@@ -264,7 +263,7 @@ import { SupplyBusSheet } from "./supply-bus-sheet";
 import { busHasLeft, busPhaseAt, type StackAcresSupplyBusView } from "@/lib/stackacres/supply-bus";
 import { chapterFinishedBy, chapterGoalCue, chapterMadeBy, chapterViews, currentChapter, type Chapter, type ChapterGoal } from "@/lib/stackacres/chapters";
 import { StackAcresChapterCard } from "./stackacres-chapters";
-import { StackAcresJournalChip, StackAcresJournalSheet } from "./stackacres-journal";
+import { StackAcresJournalSheet } from "./stackacres-journal";
 import {
   isClearableSector,
   landClearingProgress,
@@ -1106,7 +1105,6 @@ function StackAcresFarmScreen({
     return () => window.clearTimeout(timer);
   }, []);
   const [showBarn, setShowBarn] = useState(false);
-  const [showGuide, setShowGuide] = useState(false);
   // NPC friendship. Seeded to a fresh player's own answer for every NPC that
   // has one, rather than an empty object, so a render before the first read lands never has
   // to guard a missing key.
@@ -1264,7 +1262,8 @@ function StackAcresFarmScreen({
     () => Object.fromEntries(SECRET_ITEM_IDS.map((id) => [id, false])) as Record<SecretItemId, boolean>,
   );
   const [showMap, setShowMap] = useState(false);
-  const [showGoals, setShowGoals] = useState(false);
+  const [showFarmMenu, setShowFarmMenu] = useState(false);
+  const soundButton = useFarmSoundButton();
   /** The chapter Ray is congratulating the player on, or null. */
   const [chapterCard, setChapterCard] = useState<Chapter | null>(null);
   /** Where the farmer stood when the map was opened, for its "you are here". */
@@ -3792,10 +3791,10 @@ function StackAcresFarmScreen({
     setShowContracts(true);
   }, []);
 
-  /** The Resource Guide's buttons: close the guide, open the screen. */
+  /** Item links close the farm menu before opening the destination. */
   const onGuideDestination = useCallback((destination: GuideDestinationId) => {
     panelSound();
-    setShowGuide(false);
+    setShowFarmMenu(false);
     switch (destination) {
       case "workshop":
         setShowWorkshop(true);
@@ -5012,54 +5011,25 @@ function StackAcresFarmScreen({
 
   const hasAnimals = liveUnits.some((unit) => isLivestock(unit.stock));
   const showFeedPill = feed > 0 || hasAnimals;
-  const secondaryHud = (
+  const menuTools = (
     <>
-      <StackAcresJournalChip view={journal} onOpen={() => { journalSound(); setShowGoals(true); }} />
-      {showFeedPill && (
-        <span className="sa-feed" title="Feed servings" data-label="Feed">
-          <StackAcresPixelIcon name="sack" />
-          <strong>{feed}</strong>
-          <span className="sa-sr">feed servings</span>
-        </span>
-      )}
-      <span
-        className={clsx("sa-feed sa-water", { "is-empty": water < 1 })}
-        title="Water in your can. Fill it at the well."
-        data-label="Water"
-      >
-        <StackAcresPixelIcon name="water" />
-        <strong>{water}</strong>
-        <span className="sa-sr">of {canCapacity} water in your can</span>
+      {showFeedPill && <span title="Feed servings"><StackAcresPixelIcon name="sack" />{feed} feed</span>}
+      <span className="sa-water" title="Fill your watering can at the well">
+        <StackAcresPixelIcon name="water" />{water}/{canCapacity}<span className="sa-sr"> water</span>
       </span>
-      {/* The barn's own standing badge, same posture as the pills beside
-          it. The count is animals that want
-          something -- a meal or today's tend -- which is the one number
-          about the barn worth a glance, and it is why this pill exists at
-          all: the feed and care reminder lives here rather than as a
-          floating marker over each animal. */}
       {(barnCards.length > 0 || onHomesteadMap) && (
-        <button
-          type="button"
-          className={clsx("sa-prestige-badge", { "sa-barn-badge": barnCards.length > 0, "is-waiting": barnWaiting > 0 })}
-          onClick={() => { panelSound(); setShowBarn(true); }}
-          title={barnCards.length > 0 ? "Your animals" : "Pets"}
-          data-label={barnCards.length > 0 ? "Animals" : "Pets"}
-        >
-          <Heart size={13} aria-hidden="true" />
-          {barnCards.length > 0 && <strong>{barnWaiting > 0 ? barnWaiting : barnCards.length}</strong>}
+        <button type="button" data-label={barnCards.length ? "Animals" : "Pets"}
+          onClick={() => { panelSound(); setShowFarmMenu(false); setShowBarn(true); }}>
+          <Heart size={16} aria-hidden="true" />
+          {barnCards.length ? "Animals" : "Pets"}
+          {barnWaiting > 0 && <strong>{barnWaiting}</strong>}
         </button>
       )}
-      <button
-        type="button"
-        className="sa-prestige-badge"
-        onClick={() => { panelSound(); setShowGuide(true); }}
-        title="Resource Guide"
-        aria-label="Resource Guide"
-        data-label="Resource Guide"
-      >
-        <Backpack size={13} aria-hidden="true" />
+      {soundButton}
+      <button type="button" aria-label="Return to home screen" title="Return to home screen"
+        onClick={() => { panelSound(); onBackToTitle(); }}>
+        <Home size={16} aria-hidden="true" /> Home
       </button>
-      <StackAcresMusicToggle />
     </>
   );
 
@@ -5156,9 +5126,10 @@ function StackAcresFarmScreen({
                 fully funded account. */}
             <strong>{profile?.unlimitedGold ? "∞" : profile ? profile.goldBalance.toLocaleString() : "—"}</strong>
           </span>
-          <StackAcresHudOverflow onReturnHome={() => { panelSound(); onBackToTitle(); }}>
-            {secondaryHud}
-          </StackAcresHudOverflow>
+          <button type="button" className="sa-music-toggle" aria-label="More" title="Farm menu"
+            aria-haspopup="dialog" aria-expanded={showFarmMenu} onClick={() => { journalSound(); setShowFarmMenu(true); }}>
+            <StackAcresPixelIcon name="more" />
+          </button>
         </div>
       </header>
 
@@ -6123,17 +6094,19 @@ function StackAcresFarmScreen({
         />
       )}
 
-      {showGoals && (
+      {showFarmMenu && (
         <StackAcresJournalSheet
+          tools={menuTools}
+          items={<FarmItems inventory={processing.inventory} onOpenDestination={onGuideDestination} />}
           view={journal}
           onClaimBoard={onClaimBoard}
           firstDays={{
             state: firstDays.state ?? { done: [], hidden: true },
-            onReadLetter: () => { setShowGoals(false); firstDays.openLetter(); },
+            onReadLetter: () => { setShowFarmMenu(false); firstDays.openLetter(); },
             onHide: firstDays.hide,
             onShow: firstDays.show,
           }}
-          onClose={() => { panelSound(); setShowGoals(false); }}
+          onClose={() => { panelSound(); setShowFarmMenu(false); }}
         />
       )}
 
@@ -6293,14 +6266,6 @@ function StackAcresFarmScreen({
               : null
           }
           onClose={() => { panelSound(); setShowBarn(false); }}
-        />
-      )}
-
-      {showGuide && (
-        <ResourceGuideSheet
-          inventory={processing.inventory}
-          onOpenDestination={onGuideDestination}
-          onClose={() => { panelSound(); setShowGuide(false); }}
         />
       )}
 

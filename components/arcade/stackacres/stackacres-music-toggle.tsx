@@ -27,7 +27,7 @@ import { StackAcresPixelIcon } from "./stackacres-pixel-icon";
  * and it negated the old toggle's return value twice, so a fresh press
  * painted the state it had just left.
  */
-export function StackAcresMusicToggle() {
+export function useFarmSoundButton() {
   const [muted, setMuted] = useStoredPreference<boolean>({
     key: "stackacresMusicMuted",
     fallback: false,

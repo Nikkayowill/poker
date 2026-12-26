@@ -2,8 +2,8 @@
 
 import { INSTITUTION_IDS, INSTITUTION_LABELS, type CommunitySupply } from "@/lib/stackacres/institutions";
 import { REVIVAL_MAX_STAGE, type RevivalStages } from "@/lib/stackacres/revival";
-import { Check, MapPin, X } from "lucide-react";
-import { useState } from "react";
+import { Backpack, BookOpen, Check, ClipboardList, MapPin, Sprout, Store, Target, Trophy, X } from "lucide-react";
+import { useState, type ReactNode } from "react";
 import clsx from "clsx";
 import { useModalDismiss } from "@/components/use-modal-dismiss";
 import type { FarmBoardLine } from "@/lib/stackacres/farm-board";
@@ -11,10 +11,8 @@ import type { JournalBus, JournalCue, JournalMarket, JournalStep, JournalView } 
 import { clockLabel } from "@/lib/stackacres/clock";
 import { machineItemNoun } from "@/lib/stackacres/machine-items";
 import { BUS_LEAVES_HOUR } from "@/lib/stackacres/supply-bus";
-import { journalChapterLabel } from "@/lib/stackacres/journal";
 import { rayPortrait, type RayMood } from "@/lib/stackacres/ray-portrait";
 import type { FirstDaysState } from "@/lib/stackacres/first-days";
-import { StackAcresPixelIcon } from "./stackacres-pixel-icon";
 import { FirstDaysCard } from "./stackacres-first-days";
 
 /**
@@ -269,23 +267,28 @@ function StepLines({ step }: { step: JournalStep }) {
 }
 
 const TABS = [
-  { id: "next", label: "Next up" },
-  { id: "farm", label: "Chapters" },
-  { id: "week", label: "Farm Board" },
-  { id: "activity", label: "On the farm" },
-  { id: "skills", label: "Skills" },
-  { id: "town", label: "Town" },
+  { id: "next", label: "Objectives", icon: Target },
+  { id: "farm", label: "Chapters", icon: BookOpen },
+  { id: "items", label: "Items", icon: Backpack },
+  { id: "week", label: "Board", icon: ClipboardList },
+  { id: "activity", label: "Farm", icon: Sprout },
+  { id: "skills", label: "Skills", icon: Trophy },
+  { id: "town", label: "Town", icon: Store },
 ] as const;
 
 type JournalTab = (typeof TABS)[number]["id"];
 
 export function StackAcresJournalSheet({
   view,
+  tools,
+  items,
   onClaimBoard,
   firstDays,
   onClose,
 }: {
   view: JournalView;
+  tools: ReactNode;
+  items: ReactNode;
   onClaimBoard: (code: string) => void;
   /** The first-days list (lib/stackacres/first-days.ts) and what its buttons do. */
   firstDays: { state: FirstDaysState; onReadLetter: () => void; onHide: () => void; onShow: () => void };
@@ -300,23 +303,22 @@ export function StackAcresJournalSheet({
     activity: view.waiting.some((row) => row.ready),
   };
   return (
-    <div className="profile-overlay" role="presentation" onMouseDown={onBackdropMouseDown}>
+    <div className="profile-overlay sa-menu-overlay" role="presentation" onMouseDown={onBackdropMouseDown}>
       <section className="profile-modal htp-modal sa-journal-modal" role="dialog" aria-modal="true" aria-labelledby="sa-journal-title">
         <header className="profile-modal-header">
-          <div>
-            <h2 id="sa-journal-title">Objectives</h2>
-          </div>
+          <h2 id="sa-journal-title">Farm menu</h2>
+          <div className="sa-menu-tools">{tools}</div>
           <button ref={closeButtonRef} className="modal-close" onClick={onClose} aria-label="Close">
             <X size={18} />
           </button>
         </header>
 
         <div className="sa-journal">
-          <div className="sa-journal-tabs" role="tablist" aria-label="Objectives sections" aria-orientation="vertical"
+          <div className="sa-journal-tabs" role="tablist" aria-label="Farm menu sections" aria-orientation="horizontal"
             onKeyDown={(event) => {
               const index = TABS.findIndex(({ id }) => id === tab);
-              const next = event.key === "ArrowDown" ? (index + 1) % TABS.length
-                : event.key === "ArrowUp" ? (index + TABS.length - 1) % TABS.length
+              const next = event.key === "ArrowRight" ? (index + 1) % TABS.length
+                : event.key === "ArrowLeft" ? (index + TABS.length - 1) % TABS.length
                 : event.key === "Home" ? 0 : event.key === "End" ? TABS.length - 1 : null;
               if (next === null) return;
               event.preventDefault();
@@ -324,7 +326,7 @@ export function StackAcresJournalSheet({
               setTab(TABS[next].id);
               event.currentTarget.querySelectorAll("button")[next]?.focus();
             }}>
-            {TABS.map(({ id, label }) => (
+            {TABS.map(({ id, label, icon: Icon }) => (
               <button
                 key={id}
                 type="button"
@@ -336,6 +338,7 @@ export function StackAcresJournalSheet({
                 className={clsx("sa-journal-tab", tab === id && "is-on")}
                 onClick={() => setTab(id)}
               >
+                <Icon size={18} aria-hidden="true" />
                 {label}
                 {(id === "week" || id === "activity") && ready[id] && tab !== id && <span className="sa-journal-tab-dot" aria-label="something is ready" />}
               </button>
@@ -368,6 +371,12 @@ export function StackAcresJournalSheet({
                   </button>
                 )}
               </div>
+            </div>
+          )}
+
+          {tab === "items" && (
+            <div role="tabpanel" id="sa-journal-panel-items" aria-labelledby="sa-journal-tab-items" className="sa-journal-panel">
+              {items}
             </div>
           )}
 
@@ -507,22 +516,5 @@ export function StackAcresJournalSheet({
         </div>
       </section>
     </div>
-  );
-}
-
-export function StackAcresJournalChip({ view, onOpen }: { view: JournalView; onOpen: () => void }) {
-  const label = journalChapterLabel(view);
-  return (
-    <button
-      type="button"
-      className="sa-prestige-badge"
-      onClick={onOpen}
-      aria-label={label ? `Objectives — ${label} — ${view.now.short}` : `Objectives — what to do next — ${view.now.short}`}
-      title={label ? `${label}: ${view.now.short}` : "Objectives — what to do next"}
-    >
-      <StackAcresPixelIcon name="journal" />
-      <strong>Objectives</strong>
-      <span className="sa-current-name">{view.currentChapter?.title ?? "Complete"}</span>
-    </button>
   );
 }

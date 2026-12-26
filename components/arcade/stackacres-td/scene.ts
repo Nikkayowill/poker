@@ -581,6 +581,8 @@ export interface TopdownCallbacks {
   onCityScale: (maxZoom: number | null) => number;
   onReady: () => void;
   onUseSquare: (square: UseSquare) => void;
+  canUseSquare: (square: UseSquare) => boolean;
+  onCancel: () => void;
   /** What stands in front of him, said only when his tile, his facing or an action changes. Null where nothing can be worked: indoors, mid-cast, mid-crossing. */
   onFront: (probe: FrontProbe | null) => void;
   /** The Use key has been held long enough to show what a better hoe will work; null once it is let go or he walks. */
@@ -1052,6 +1054,7 @@ export class TopdownScene extends Phaser.Scene {
     this.host.addEventListener("pointerup", this.onPointerUp);
     this.host.addEventListener("pointercancel", this.onPointerCancel);
     this.host.addEventListener("pointerleave", this.onPointerLeave);
+    this.host.addEventListener("contextmenu", this.onContextMenu);
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
     this.reducedMotion = motion.matches;
     const onMotion = (event: MediaQueryListEvent) => {
@@ -1064,6 +1067,7 @@ export class TopdownScene extends Phaser.Scene {
       this.host.removeEventListener("pointerup", this.onPointerUp);
       this.host.removeEventListener("pointercancel", this.onPointerCancel);
       this.host.removeEventListener("pointerleave", this.onPointerLeave);
+      this.host.removeEventListener("contextmenu", this.onContextMenu);
       motion.removeEventListener("change", onMotion);
     });
     this.daylight = new DaylightLayer(this, (object) => this.keep(object));
@@ -1143,6 +1147,7 @@ export class TopdownScene extends Phaser.Scene {
     if (this.useDown && this.isWalking()) this.useSquare(true);
     this.checkNearWater();
     this.checkFront();
+    this.updateHover(time);
     if (this.shake.ms > 0) this.shake.ms = Math.max(0, this.shake.ms - delta);
     if (this.areaName === "city" && this.touch && this.fitZoom > 1 && !this.travelling && !this.cast
       && !this.zoomedByPlayer && this.touches.size === 0 && this.cityBudget.shouldReduce(this.game.loop.rawDelta)) {
@@ -2404,6 +2409,13 @@ export class TopdownScene extends Phaser.Scene {
   // ------------------------------------------------------------------ input
 
   private onPointerDown = (event: PointerEvent): void => {
+    if (event.pointerType === "mouse") {
+      // Only the left button taps, holds or drags. The right one cancels.
+      if (event.button !== 0) {
+        if (event.button === 2) this.callbacks.onCancel();
+        return;
+      }
+    } else this.clearHover();
     // Captured so a drag that leaves the canvas keeps panning instead of sticking mid-gesture.
     try {
       this.host.setPointerCapture(event.pointerId);
@@ -2427,6 +2439,7 @@ export class TopdownScene extends Phaser.Scene {
 
   private onPointerMove = (event: PointerEvent): void => {
     if (!this.touches.has(event.pointerId)) {
+      if (event.pointerType === "mouse") this.hover = { x: event.clientX, y: event.clientY };
       this.hoverLabel(event);
       return;
     }
@@ -2452,7 +2465,77 @@ export class TopdownScene extends Phaser.Scene {
 
   private onPointerLeave = (): void => {
     this.landmarks.hide();
+    this.clearHover();
   };
+
+  /** A right click must not open the browser's menu over the farm. */
+  private onContextMenu = (event: Event): void => {
+    event.preventDefault();
+  };
+
+  private clearHover(): void {
+    this.hover = null;
+    this.hoverMark?.setVisible(false);
+  }
+
+  /**
+   * Outlines the square under a resting mouse: pale when a click there does something with what is in
+   * hand, red when it would only walk or do nothing. Re-read on a short timer as well as on a move,
+   * because the camera and the farm both change under a still pointer.
+   */
+  private updateHover(time: number): void {
+    const hover = this.hover;
+    if (!hover) return;
+    if (this.travelling || this.cast || this.buildMode || this.gesture !== "none") {
+      this.hoverMark?.setVisible(false);
+      return;
+    }
+    if (time - this.hoverMarkAt < HOVER_LOOK_MS) return;
+    this.hoverMarkAt = time;
+    const rect = this.host.getBoundingClientRect();
+    const map = this.cssToMap(hover.x - rect.left, hover.y - rect.top);
+    const target = this.targetAt(map);
+    const square = this.bedSquareOf(target) ?? { mx: Math.floor(map.x / SOIL_TILE), my: Math.floor(map.y / SOIL_TILE) };
+    const can = this.canClick(target, map);
+    if (!this.hoverMark || !this.hoverMark.active) this.hoverMark = this.keep(this.add.graphics().setDepth(10_000));
+    this.hoverCan = can;
+    this.hoverMark
+      .clear()
+      .lineStyle(1, can ? 0xfff4d2 : 0xe0655a, can ? 0.95 : 0.6)
+      .strokeRect(square.mx * SOIL_TILE + 0.5, square.my * SOIL_TILE + 0.5, SOIL_TILE - 1, SOIL_TILE - 1)
+      .setVisible(true);
+  }
+
+  /** Whether a click on this would do more than walk there. */
+  private canClick(target: Target, map: Point): boolean {
+    if (target.kind === "npc") return target.name !== POSTMAN;
+    if (target.kind === "tag") return !this.spentTag(target);
+    const at = this.mapToCss(map);
+    if (target.kind === "unit") {
+      return this.callbacks.canUseSquare({ tile: this.tileOfUnit.get(target.id) ?? null, unitId: target.id, at, stroke: false, picked: true });
+    }
+    if (target.kind === "field") {
+      return this.callbacks.canUseSquare({ tile: soilTileAt(target.world.x, target.world.y), unitId: null, at, stroke: false, picked: true });
+    }
+    return false;
+  }
+
+  /** Right click or Escape: drop the walk, the held row and a line not yet taken. A swing already going lands. */
+  cancel(): void {
+    if (!this.booted || this.travelling) return;
+    if (this.cast) {
+      this.cancelCast();
+      return;
+    }
+    this.cancelCharge();
+    this.useDown = false;
+    this.stroked.clear();
+    const walking = this.path.length > 0;
+    this.path = [];
+    this.pending = null;
+    this.clearMarker();
+    if (walking && !this.stick && !this.acting) this.stand();
+  }
 
   /** A mouse resting on a building or a person names it. Touch has no hover: its label comes with the tap. */
   private hoverLabel(event: PointerEvent): void {
@@ -2496,7 +2579,7 @@ export class TopdownScene extends Phaser.Scene {
     if (this.touches.size > 0) return;
     if (gesture !== "none") return;
     if (!down || Math.hypot(event.clientX - down.x, event.clientY - down.y) > TAP_SLOP) return;
-    this.tapAt(event.clientX, event.clientY);
+    this.tapAt(event.clientX, event.clientY, event.pointerType === "mouse");
   };
 
   private onPointerCancel = (event: PointerEvent): void => {
@@ -2694,8 +2777,9 @@ export class TopdownScene extends Phaser.Scene {
   }
 
   /** A tap at a viewport point: find what it landed on, walk there, and hand it to the shell on arrival. */
-  tapAt(clientX: number, clientY: number): void {
+  tapAt(clientX: number, clientY: number, byMouse = false): void {
     if (!this.booted || this.travelling) return;
+    this.mouseTap = byMouse;
     // A swing plays out; a second tap would cut it off before the blade lands.
     if (this.swing) return;
     // A cast owns the farmer until it resolves. Before the fish is on, a tap
@@ -3706,12 +3790,12 @@ export class TopdownScene extends Phaser.Scene {
     if (target.kind === "unit") {
       const node = this.unitNodes.get(target.id);
       const at = node ? this.mapToCss({ x: node.sprite.x, y: node.sprite.y - node.sprite.height / 2 }) : this.mapToCss(target.anchor);
-      cb.onUseSquare({ tile: this.tileOfUnit.get(target.id) ?? null, unitId: target.id, at, stroke: false, facing: this.facing });
+      cb.onUseSquare({ tile: this.tileOfUnit.get(target.id) ?? null, unitId: target.id, at, stroke: false, facing: this.facing, picked: this.mouseTap });
       return;
     }
     if (target.kind === "field") {
       const { tx, ty } = soilTileAt(target.world.x, target.world.y);
-      cb.onUseSquare({ tile: { tx, ty }, unitId: null, at: this.mapToCss(target.anchor), stroke: false, facing: this.facing });
+      cb.onUseSquare({ tile: { tx, ty }, unitId: null, at: this.mapToCss(target.anchor), stroke: false, facing: this.facing, picked: this.mouseTap });
       return;
     }
     if (target.kind === "npc") {
@@ -4172,6 +4256,7 @@ export class TopdownScene extends Phaser.Scene {
   useFront(): void {
     if (!this.booted || this.travelling || this.cast) return;
     this.probeFront();
+    this.mouseTap = false;
     if (this.frontTarget) this.fire(this.frontTarget);
   }
 
@@ -6306,6 +6391,13 @@ export class TopdownScene extends Phaser.Scene {
   }
 
   private marker: Phaser.GameObjects.Graphics | null = null;
+  /** Where the mouse rests over the map, in client pixels. Null for touch and off the map. */
+  private hover: Point | null = null;
+  private hoverMark: Phaser.GameObjects.Graphics | null = null;
+  private hoverMarkAt = 0;
+  private hoverCan = false;
+  /** The tap being acted on came from a mouse, so a tool picked by hand is the one it uses. */
+  private mouseTap = false;
 
   private drawMarker(at: Point): void {
     this.clearMarker();

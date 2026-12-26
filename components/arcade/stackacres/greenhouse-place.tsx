@@ -44,6 +44,7 @@ export interface GreenhousePlaceProps {
 export interface GreenhousePlace {
   /** The map takes taps as squares to place on instead of walking there. */
   buildMode: boolean;
+  cancel: () => void;
   onBuildTap: (tile: Tile) => void;
   ghost: GreenhouseGhost | null;
   controls: React.ReactNode;
@@ -160,8 +161,14 @@ export function useGreenhousePlace({ active, greenhouse, ground, gold, unlimited
     );
   }
 
+  const cancel = () => {
+    setSpot(null);
+    setNotice(null);
+  };
+
   return {
     buildMode: placing !== null,
+    cancel,
     onBuildTap,
     ghost,
     controls,

@@ -74,7 +74,7 @@ export function StackAcresBag({
         ×
       </button>
       {canBuild && (
-        <button type="button" ref={firstRef} className="sa-bag-row sa-bag-action" onClick={onOpenBuild}>
+        <button type="button" ref={firstRef} className="sa-bag-row sa-bag-action" title="Place a building or move one already on the farm." onClick={onOpenBuild}>
           <StackAcresMuiIcon name="build" />
           <span className="sa-bag-text">
             <strong>Build &amp; arrange</strong>
@@ -87,6 +87,7 @@ export function StackAcresBag({
         ref={canBuild ? undefined : firstRef}
         className={clsx("sa-bag-row", { "is-held": held === "fence" })}
         aria-pressed={held === "fence"}
+        title={`${FENCE_WOOD_COST} Wood a piece`}
         onClick={onPickFence}
       >
         <StackAcresMuiIcon name="fence" />
@@ -104,6 +105,7 @@ export function StackAcresBag({
             type="button"
             className={clsx("sa-bag-row", { "is-held": on })}
             aria-pressed={on}
+            title={`${def.blurb} ${cost(def.wood, def.stone)}.`}
             onClick={() => onPickSprinkler(kind)}
           >
             <StackAcresMuiIcon name="sprinkler" />
@@ -118,6 +120,7 @@ export function StackAcresBag({
         type="button"
         className={clsx("sa-bag-row", { "is-held": held === "path" })}
         aria-pressed={held === "path"}
+        title={`Lay a path. ${PATH_STONE_COST} Stone a piece, back when you pick it up.`}
         onClick={onPickPath}
       >
         <StackAcresMuiIcon name="cobble" />
@@ -145,6 +148,7 @@ export function StackAcresBag({
             className={clsx("sa-bag-row", { "is-held": baitOn && baitHeld > 0, "is-spent": baitHeld === 0 })}
             role="switch"
             aria-checked={baitOn && baitHeld > 0}
+            title={baitHeld > 0 ? `${baitHeld} left. Catches more trout and catfish.` : "Grow Radishes to use as bait."}
             disabled={baitHeld === 0}
             onClick={onToggleBait}
           >

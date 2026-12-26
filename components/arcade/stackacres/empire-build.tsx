@@ -111,6 +111,7 @@ export interface EmpireBuild {
   /** The buildings to draw, with anything waiting on the server already shown its new way. */
   shown: PlacedEmpireBuilding[];
   buildMode: boolean;
+  cancel: () => void;
   ghost: BuildGhost | null;
   /** Opens the contextual arrange controls without pinning a Build key to the map. */
   open: () => void;
@@ -367,5 +368,7 @@ export function useEmpireBuild({ active, area, empire, gold, unlimitedGold, act,
     );
   }
 
-  return { shown, buildMode: active && mode.at !== "off", ghost: active ? ghost : null, open, onBuildTap, controls };
+  /** One step back: out of placing to arranging, then out. */
+  const cancel = () => setMode((now) => (now.at === "tray" || now.at === "placing" ? { at: "arrange" } : { at: "off" }));
+  return { shown, buildMode: active && mode.at !== "off", ghost: active ? ghost : null, open, onBuildTap, controls, cancel };
 }

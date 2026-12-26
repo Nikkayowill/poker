@@ -43,6 +43,7 @@ export interface HerdPlaceProps {
 export interface HerdPlace {
   /** The map takes taps as squares to place on instead of walking there. */
   buildMode: boolean;
+  cancel: () => void;
   onBuildTap: (tile: Tile) => void;
   controls: React.ReactNode;
   /** Opens the bar, for the Animals sheet. Null off the Homestead or with no herd to move. */
@@ -182,8 +183,15 @@ export function useHerdPlace({ active, area, units, dogs, gold, act }: HerdPlace
     );
   }
 
+  const cancel = () => {
+    setMode("closed");
+    setCarrying(null);
+    setNotice(null);
+  };
+
   return {
     buildMode: open,
+    cancel,
     onBuildTap,
     controls,
     open: active && (herd.length > 0 || hasDog) ? () => setMode("open") : null,

@@ -97,6 +97,8 @@ export interface UseSquare {
   at: TapPoint;
   /** True while the Use key is held down and he is walking a row, false for a single press or a tap. */
   stroke: boolean;
+  /** A mouse click: a tool picked by hand is used as it is, not swapped for the Smart Action's. */
+  picked?: boolean;
   /** Which way he is facing, which is the way a hoe row runs (lib/stackacres/hoes.ts). */
   facing?: Facing;
   /** A tap on Homestead ground that can't take a bed. He just walks there; the shell only
@@ -483,6 +485,12 @@ export interface StackAcresWorldProps {
    * shell now; it replaced the drag tokens and the seed ring.
    */
   onUseSquare: (square: UseSquare) => void;
+  /** Whether using this square now would do something, for the mouse's hover outline. Changes nothing. */
+  canUseSquare: (square: UseSquare) => boolean;
+  /** A number key picked belt slot `slot`, counted from 1. */
+  onToolKey: (slot: number) => void;
+  /** Right click or Escape: put away whatever is half started. */
+  onCancel: () => void;
   /** The Use key has been held long enough to show a row (the square in front), or was let go or walked off (null). */
   onUseCharge: (square: UseSquare | null) => void;
   /** The belt holds the hoe or seeds and the farm owns a better hoe, so a held Use key charges a row. */

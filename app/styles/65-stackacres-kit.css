@@ -332,6 +332,48 @@
   opacity: 1;
 }
 
+/* ---- mouse and keyboard ------------------------------------------------
+   No Use key (the left button and E do its job), and the drawer, the bag and the seed wheel stand
+   along the bottom as belts. They wrap on a narrow window and never scroll. */
+[data-sa-input="mouse"] .sa-shell .sa-use-key { display: none; }
+[data-sa-input="touch"] .sa-shell .sa-belt-slot.is-mouse-only { display: none; }
+[data-sa-input="mouse"] .sa-shell .sa-kit-key { right: var(--hud-right); }
+[data-sa-input="mouse"] .sa-shell .sa-kit-stack {
+  left: var(--hud-left);
+  right: var(--hud-right);
+  bottom: var(--hud-bottom);
+  flex-direction: column-reverse;
+  align-items: center;
+  max-width: none;
+}
+/* A narrow window would run the belts into the controls hint in the bottom left. */
+@media (max-width: 1150px) {
+  [data-sa-input="mouse"] .sa-shell .sa-kit-stack { bottom: calc(var(--hud-bottom) + 66px); }
+}
+[data-sa-input="mouse"] .sa-shell .sa-bag {
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: stretch;
+  width: auto;
+  max-width: 100%;
+  max-height: none;
+  overflow: visible;
+}
+[data-sa-input="mouse"] .sa-shell .sa-bag-row {
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  width: 104px;
+  text-align: center;
+}
+[data-sa-input="mouse"] .sa-shell .sa-bag-text { align-items: center; }
+[data-sa-input="mouse"] .sa-shell .sa-bag-text strong { font-size: 11px; line-height: 1.15; }
+/* The long line is the slot's tooltip here. */
+[data-sa-input="mouse"] .sa-shell .sa-bag-text span { display: none; }
+[data-sa-input="mouse"] .sa-shell .sa-seed-wheel { max-width: 100%; max-height: none; overflow: visible; }
+[data-sa-input="mouse"] .sa-shell .sa-gel-scroll { flex-wrap: wrap; justify-content: center; overflow: visible; }
+
 @media (prefers-reduced-motion: reduce) {
   .sa-shell .sa-belt-slot,
   .sa-shell .sa-bag-row,

@@ -83,7 +83,8 @@ export function StackAcresToolbelt({
   const bagHeld = isBagTool(held);
   return (
     <div className="sa-toolbelt" role="radiogroup" aria-label="Tool belt">
-      {QUICK_TOOLS.filter((tool) => live.has(tool) || held === tool).map((tool) => {
+      {/* The Hand stays listed for a mouse, whose clicks use whichever tool is held: it is the way back to smart clicking. */}
+      {QUICK_TOOLS.filter((tool) => live.has(tool) || held === tool || tool === "hand").map((tool) => {
         const def = BELT_TOOL_DEFS[tool];
         const isHeld = held === tool;
         const pouch = tool === "seeds";
@@ -100,7 +101,7 @@ export function StackAcresToolbelt({
             type="button"
             role="radio"
             aria-checked={isHeld}
-            className={clsx("sa-belt-slot", { "is-held": isHeld, "is-spent": count === 0, "is-lifting": lifting })}
+            className={clsx("sa-belt-slot", { "is-held": isHeld, "is-spent": count === 0, "is-lifting": lifting, "is-mouse-only": !isHeld && !live.has(tool) })}
             data-tool={tool}
             aria-label={label}
             title={def.hint}

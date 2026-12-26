@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { Point } from "@/lib/stackacres-td/movement";
-import { actionForKey, BINDINGS_CHANGED, keyLabel, movementForKeys, readBindings } from "@/lib/stackacres-td/keyboard-controls";
+import { actionForKey, BINDINGS_CHANGED, isShortcut, keyLabel, movementForKeys, readBindings, toolSlotForKey } from "@/lib/stackacres-td/keyboard-controls";
 import { StackAcresKeyboardSettings } from "./keyboard-settings";
 import styles from "./desktop-controls.module.css";
 
@@ -10,48 +10,51 @@ const BLOCKING_UI = '[role="dialog"], [aria-modal="true"], .sa-play-screen, .sa-
 function inputBlocked() {
   return !!document.querySelector(BLOCKING_UI) || !!document.activeElement?.closest('input, textarea, select, [contenteditable="true"], [role="textbox"]');
 }
-const DIRECTIONS = [
-  { name: "up", symbol: "↑", x: 0, y: -1 },
-  { name: "left", symbol: "←", x: -1, y: 0 },
-  { name: "down", symbol: "↓", x: 0, y: 1 },
-  { name: "right", symbol: "→", x: 1, y: 0 },
-] as const;
-
-export function StackAcresDesktopControls({ onStick, onUseHeld, hidden }: {
+export function StackAcresDesktopControls({ onStick, onUseHeld, onToolKey, onCancel, hidden }: {
   onStick: (point: Point | null) => void;
   onUseHeld: (held: boolean) => void;
+  onToolKey: (slot: number) => void;
+  onCancel: () => void;
   hidden: boolean;
 }) {
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [hint, setHint] = useState("WASD / ↑←↓→ · E to use");
+  const [hint, setHint] = useState("");
   const opener = useRef<HTMLButtonElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
-  const pointer = useRef<{ id: number; point: Point } | null>(null);
   const releaseInput = useRef(() => {});
-  const syncInput = useRef(() => {});
 
   useEffect(() => {
     let bindings = readBindings();
     const held = new Set<string>();
     let using = false;
     let moving = false;
-    const updateHint = () => setHint(`${[bindings.up, bindings.left, bindings.down, bindings.right].map(keyLabel).join(" ")} / ↑←↓→ · ${keyLabel(bindings.use)} to use`);
+    const updateHint = () => setHint(`${[bindings.up, bindings.left, bindings.down, bindings.right].map(keyLabel).join(" ")} / ↑←↓→ · ${keyLabel(bindings.use)} to use · ${keyLabel(bindings.tool1)}-${keyLabel(bindings.tool8)} tools · Esc cancels`);
     updateHint();
     const sync = () => {
-      const point = pointer.current?.point ?? movementForKeys(held, bindings);
+      const point = movementForKeys(held, bindings);
       if (point || moving) onStick(point);
       moving = point !== null;
       const nextUse = [...held].some((code) => actionForKey(code, bindings) === "use");
       if (using !== nextUse) onUseHeld(nextUse);
       using = nextUse;
     };
-    syncInput.current = sync;
-    const release = () => { held.clear(); pointer.current = null; sync(); };
+    const release = () => { held.clear(); sync(); };
     releaseInput.current = release;
     const down = (event: KeyboardEvent) => {
-      if (hidden || settingsOpen || event.defaultPrevented || event.isComposing || event.ctrlKey || event.metaKey || event.altKey || inputBlocked()) { release(); return; }
+      // Escape works through a cast, which hides the rest. A sheet or dialog keeps its own Escape.
+      if (event.code === "Escape") {
+        if (!event.repeat && !event.defaultPrevented && !settingsOpen && !inputBlocked()) { release(); onCancel(); }
+        return;
+      }
+      if (hidden || settingsOpen || event.defaultPrevented || event.isComposing || isShortcut(event, bindings) || inputBlocked()) { release(); return; }
       // Preserve Space/Enter activation for focused buttons and links.
       if ((event.code === "Space" || event.code === "Enter") && (event.target as HTMLElement | null)?.closest?.('button, a, [role="button"]')) return;
+      const slot = toolSlotForKey(event.code, bindings);
+      if (slot !== null) {
+        event.preventDefault();
+        if (!event.repeat) onToolKey(slot);
+        return;
+      }
       if (!actionForKey(event.code, bindings)) return;
       event.preventDefault();
       if (event.repeat) return;
@@ -86,7 +89,7 @@ export function StackAcresDesktopControls({ onStick, onUseHeld, hidden }: {
       document.removeEventListener("visibilitychange", guard);
       document.removeEventListener("focusin", guard);
     };
-  }, [hidden, settingsOpen, onStick, onUseHeld]);
+  }, [hidden, settingsOpen, onStick, onUseHeld, onToolKey, onCancel]);
 
   useEffect(() => {
     if (settingsOpen) closeButton.current?.focus();
@@ -94,23 +97,7 @@ export function StackAcresDesktopControls({ onStick, onUseHeld, hidden }: {
   const close = () => { setSettingsOpen(false); requestAnimationFrame(() => opener.current?.focus()); };
 
   return <>
-    <div className={styles.controls} hidden={hidden || settingsOpen} aria-label="Desktop movement controls">
-      <div className={styles.pad}>
-        {DIRECTIONS.map((direction) => <button key={direction.name} type="button" className={styles[direction.name]} aria-label={`Move ${direction.name}`} title={`Hold to move ${direction.name}`}
-          onPointerDown={(event) => {
-            if (event.button !== 0 || pointer.current || inputBlocked()) return;
-            event.preventDefault();
-            event.currentTarget.setPointerCapture(event.pointerId);
-            pointer.current = { id: event.pointerId, point: { x: direction.x, y: direction.y } };
-            syncInput.current();
-          }}
-          onPointerUp={(event) => { if (pointer.current?.id === event.pointerId) { releaseInput.current(); } }}
-          onPointerCancel={() => { releaseInput.current(); }}
-          onLostPointerCapture={() => { releaseInput.current(); }}
-          onKeyDown={(event) => { if ((event.key === " " || event.key === "Enter") && !event.repeat && !inputBlocked()) { event.preventDefault(); event.stopPropagation(); pointer.current = { id: -1, point: { x: direction.x, y: direction.y } }; syncInput.current(); } }}
-          onKeyUp={(event) => { if (event.key === " " || event.key === "Enter") releaseInput.current(); }}
-          onBlur={() => releaseInput.current()}>{direction.symbol}</button>)}
-      </div>
+    <div className={styles.controls} hidden={hidden || settingsOpen} aria-label="Desktop controls">
       <button ref={opener} type="button" className={styles.settings} onClick={() => { releaseInput.current(); onStick(null); setSettingsOpen(true); }}>Controls settings</button>
       <small>{hint}</small>
     </div>

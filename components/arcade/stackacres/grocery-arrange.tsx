@@ -74,6 +74,7 @@ export interface GroceryArrange {
   /** The layout to draw, with anything waiting on the server already shown its new way. */
   layout: readonly GroceryPlacement[] | null;
   buildMode: boolean;
+  cancel: () => void;
   ghost: GroceryGhost | null;
   onBuildTap: (tile: Cell) => void;
   /** Start arranging, with the tray open. */
@@ -347,5 +348,7 @@ export function useGroceryArrange({ active, grocery, gold, unlimitedGold, act, f
     );
   }
 
-  return { layout, buildMode: active && mode.at !== "off", ghost: active ? ghost : null, onBuildTap, openTray, controls };
+  /** One step back: out of placing to arranging, then out. */
+  const cancel = () => setMode((now) => (now.at === "tray" || now.at === "placing" ? { at: "arrange" } : { at: "off" }));
+  return { layout, buildMode: active && mode.at !== "off", ghost: active ? ghost : null, onBuildTap, openTray, controls, cancel };
 }

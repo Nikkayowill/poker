@@ -580,9 +580,9 @@
 /* ---- the thumb controls -----------------------------------------------
  * Movement bottom-left, action bottom-right: where both thumbs rest with the phone on its side
  * (stackacres-td/joystick.tsx, use-key.tsx). Both are fixed on screen so a young player sees them
- * before touching them, both sit on the one bottom line, and both size off --hud-thumb. The stick is
- * touch only; the Use key shows on a mouse too, since it is the only way to work the square underfoot
- * without tapping it. Holding the key while walking strokes a whole row. Neither carries text. */
+ * before touching them, both sit on the one bottom line, and both size off --hud-thumb. Both are for
+ * touch only; a mouse has the left button and the E key. Holding Use while walking strokes a whole
+ * row. Neither carries text. */
 .sa-joystick,
 .sa-use-key {
   position: absolute;
@@ -606,9 +606,8 @@
   touch-action: none;
   opacity: .9;
 }
-@media (pointer: coarse) {
-  .sa-joystick { display: block; }
-}
+/* Touch and mouse swap these as the player does (stackacres-td/use-input-mode.ts). */
+[data-sa-input="touch"] .sa-joystick { display: block; }
 .sa-joystick.is-held { opacity: 1; }
 
 /* Written from a ref while dragging (joystick.tsx), so the knob tracks the thumb exactly and only

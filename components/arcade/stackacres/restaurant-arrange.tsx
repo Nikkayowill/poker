@@ -42,6 +42,7 @@ const NEW = "pending-new";
 export interface RestaurantArrange {
   layout: readonly RestaurantPlacement[] | null;
   buildMode: boolean;
+  cancel: () => void;
   ghost: RestaurantGhost | null;
   onBuildTap: (tile: Cell) => void;
   open: () => void;
@@ -278,5 +279,7 @@ export function useRestaurantArrange({
     );
   }
 
-  return { layout, buildMode: allowed && mode.at !== "off", ghost: allowed ? ghost : null, onBuildTap, open, controls };
+  /** One step back: out of placing to arranging, then out. */
+  const cancel = () => setMode((now) => (now.at === "tray" || now.at === "placing" ? { at: "arrange" } : { at: "off" }));
+  return { layout, buildMode: allowed && mode.at !== "off", ghost: allowed ? ghost : null, onBuildTap, open, controls, cancel };
 }

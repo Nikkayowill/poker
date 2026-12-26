@@ -45,6 +45,7 @@ Requested gameplay exception to the launch freeze.
 | Work | Branch |
 |---|---|
 | [Kitchen and business expansion](stackacres-kitchen-expansion.md). Paid shifts, walk-in bakery, shared cooking and table service, home practice, farm supplies, crew hiring and business overview. Apply migration 20261226081000 before deploying. | `codex/acres-kitchen-service` |
+| [New restaurant and bakery rooms](stackacres-kitchen-expansion.md#the-rooms). Bigger floor, each venue its own look, more furniture and decor, and more guests for more seats. No migration. | `feat/stackacres-kitchen-rooms` |
 
 ## Waiting on Kayo
 

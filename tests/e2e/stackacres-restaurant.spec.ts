@@ -29,10 +29,10 @@ interface Farm {
 }
 
 /** Where to tap in the room: the starting prep board, stove and counter, and where to stand near them. */
-const KITCHEN = { x: 330, y: 90 };
-const PREP = { x: 328, y: 42 };
-const STOVE = { x: 280, y: 40 };
-const COUNTER = { x: 288, y: 104 };
+const KITCHEN = { x: 440, y: 90 };
+const PREP = { x: 432, y: 42 };
+const STOVE = { x: 472, y: 40 };
+const COUNTER = { x: 432, y: 136 };
 
 const place = (page: Page, area: string, at: { x: number; y: number }) =>
   page.evaluate(([where, spot]) => (window as unknown as { __stackacres: { scene: Scene } }).__stackacres.scene.placeFarmer(where, spot), [area, at] as const);

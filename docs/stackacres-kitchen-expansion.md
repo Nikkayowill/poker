@@ -26,11 +26,31 @@ A player's station claim lasts 14 seconds. Closing a round gives the station bac
 | Bakery | 40,000 Gold | Breakfast 6–10 AM and tea noon–4 PM | Bread and biscuits, then cake, pot pie and bread |
 | Restaurant | 60,000 Gold | Lunch 11 AM–2 PM and dinner 5–10 PM | Salad, coleslaw and bread, then stew, pot pie and bread |
 
-The two kitchens use the same room plan, furniture, [shift engine](../lib/stackacres/restaurant-shift.ts) and [cooking rules](../lib/stackacres/restaurant-cooking.ts). Each has its own decor, hours, menu, fridge, staff and till. An owner can work alone, take over cooking from staff, serve a cook's plates, or leave a crew to run service. A cook is required for unattended production. Hosts seat guests and servers deliver and clear plates. Hires cover both daily services. The hiring board previews role fit, payroll and service capacity. Workers can hold one job across the kitchens and grocery.
+The two kitchens use the same floor plan, furniture, [shift engine](../lib/stackacres/restaurant-shift.ts) and [cooking rules](../lib/stackacres/restaurant-cooking.ts). Each has its own decor, hours, menu, fridge, staff and till. An owner can work alone, take over cooking from staff, serve a cook's plates, or leave a crew to run service. A cook is required for unattended production. Hosts seat guests and servers deliver and clear plates. Hires cover both daily services. The hiring board previews role fit, payroll and service capacity. Workers can hold one job across the kitchens and grocery.
 
 Use the fridge between services to transfer 1, 5, 10 or as many items as fit. It shows the ingredients needed for one order of each menu entry across both services. The same recipe on both menus counts twice. For example, grow wheat and mill it into flour, then reserve flour for bread before selling the rest. The Market can deliver staples. Fish and game still come from the player. A biscuit order uses and sells one recipe batch. The [regional farming calendar](regional-agriculture.md) and existing processing recipes determine what can be grown and made.
 
 Open **My businesses** on the till tab for a snapshot of the other kitchen and owned grocery and lounge. Visit each business for changes and collection.
+
+## The rooms
+
+Both rooms are 34 by 22 squares with a kitchen behind a counter in the back right corner. The restaurant has green walls, curtained windows, golden boards, a herringbone lounge and a stone corner behind flower boxes. The bakery has rose walls, bunting, a white bakehouse behind a pastry counter, a rose tiled tearoom and bread stands. [The builder](../art/stackacres-td/limezu/interiors.py) draws both and checks that their walls and fixed pieces stand on the same squares. It writes the kitchen, door and window squares into each room's JSON, and the [placing rules](../lib/stackacres/restaurant-layout.ts) read them from there.
+
+![A furnished restaurant](screenshots/stackacres-kitchen/room-restaurant.png)
+
+![Tea time at a furnished bakery](screenshots/stackacres-kitchen/room-bakery.png)
+
+The furniture list has five tables, four kinds of seat and a wider run of plants, stands, wall pieces and centrepieces. Anything two squares wide on the floor blocks the way. One-square plants and lamps can be walked past. A room takes 32 seats.
+
+Each seat past the starting four brings one more guest to every shift.
+
+| Seats | Restaurant lunch and dinner | Bakery breakfast and tea |
+|---:|---|---|
+| 4 | 10 and 18 | 12 and 14 |
+| 16 | 22 and 30 | 24 and 26 |
+| 32 | 38 and 46 | 40 and 42 |
+
+Gold leaves through furniture, bought once. Gold enters through the till. More seats mean more plates a day, and each plate still has to come out of the fridge, which holds 300 ingredients.
 
 ## At home
 

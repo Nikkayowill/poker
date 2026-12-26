@@ -8,6 +8,8 @@ import type { RestaurantState } from "@/lib/stackacres/restaurant";
 import {
   RESTAURANT_ARRANGE_MESSAGES,
   RESTAURANT_ITEMS,
+  MAX_SEATS,
+  chairsOwned,
   RESTAURANT_ITEM_KINDS,
   RESTAURANT_ROOM,
   isPlacedPiece,
@@ -20,7 +22,7 @@ import {
   type RestaurantItemKind,
   type RestaurantPlacement,
 } from "@/lib/stackacres/restaurant-layout";
-import { tipRate } from "@/lib/stackacres/restaurant-shift";
+import { guestsFor, hoursFor, tipRate } from "@/lib/stackacres/restaurant-shift";
 import { RestaurantPicture } from "./grocery-art";
 import { StackAcresPixelIcon } from "./stackacres-pixel-icon";
 import type { ContractActionResult } from "./TownContractsModal";
@@ -83,8 +85,8 @@ export function useRestaurantArrange({
   const problemAt = useCallback(
     (at: Placing): string | null => {
       if (!layout) return null;
-      // Decor stops nobody, so where the farmer stands only matters for working furniture.
-      const farmer = RESTAURANT_ITEMS[at.kind].group === "working" ? farmerTile() : null;
+      // A rug, a picture or a small plant stops nobody, so where the farmer stands only matters for the rest.
+      const farmer = RESTAURANT_ITEMS[at.kind].solid ? farmerTile() : null;
       if (farmer && pieceFootprint(at.kind, at.tx, at.ty).some((c) => c.tx === farmer.tx && c.ty === farmer.ty)) return "Step out of the way first.";
       const rule = restaurantLayoutProblem(withPiece(layout, { id: at.id ?? NEW, kind: at.kind, tx: at.tx, ty: at.ty }), farmer ? [farmer] : []);
       return rule ? RESTAURANT_ARRANGE_MESSAGES[rule] : null;
@@ -99,7 +101,7 @@ export function useRestaurantArrange({
 
   /** The nearest spot to the farmer where it fits. */
   const startSpot = (kind: RestaurantItemKind, id: string | null): Cell => {
-    const from = farmerTile() ?? { tx: 13, ty: 10 };
+    const from = farmerTile() ?? { tx: 17, ty: 11 };
     let best: { at: Cell; d: number } | null = null;
     for (let ty = 1; ty < RESTAURANT_ROOM.height; ty++) {
       for (let tx = 1; tx < RESTAURANT_ROOM.width; tx++) {
@@ -166,7 +168,9 @@ export function useRestaurantArrange({
       const id = stored.find((item) => item.kind === kind)?.id ?? null;
       setMode({ at: "placing", placing: { id, kind, ...startSpot(kind, id), stored: id !== null } });
     };
-    const { ambiance } = restaurantPlan(layout);
+    const { ambiance, seats } = restaurantPlan(layout);
+    const venue = state?.shift.venue;
+    const hours = hoursFor(venue);
     controls = (
       <>
         {mode.at === "off" && !serving && (
@@ -213,16 +217,20 @@ export function useRestaurantArrange({
               <p className="sa-grocery-tray-appeal">
                 Ambiance <strong>{ambiance}</strong>: tips up to {Math.round(tipRate(ambiance) * 100)}% of the bill.
               </p>
+              <p className="sa-grocery-tray-appeal">
+                Seats <strong>{seats.length}</strong>: {guestsFor("lunch", seats.length, venue)} guests at {hours.lunch.label.toLowerCase()},{" "}
+                {guestsFor("dinner", seats.length, venue)} at {hours.dinner.label.toLowerCase()}. More guests use more ingredients.
+              </p>
               <ul className="sa-build-list">
                 {RESTAURANT_ITEM_KINDS.filter((kind) => RESTAURANT_ITEMS[kind].group === mode.group).map((kind) => {
                   const def = RESTAURANT_ITEMS[kind];
                   const have = layout.filter((item) => item.kind === kind).length;
                   const inStorage = stored.filter((item) => item.kind === kind).length;
-                  const full = inStorage === 0 && have >= def.max;
+                  const full = inStorage === 0 && (have >= def.max || (def.role === "chair" && chairsOwned(layout) >= MAX_SEATS));
                   const short = inStorage > 0 || unlimitedGold || gold >= def.gold ? 0 : def.gold - gold;
                   return (
                     <li key={kind} className="sa-build-item sa-grocery-tray-item">
-                      <RestaurantPicture name={pictureOf(kind)} />
+                      <RestaurantPicture name={pictureOf(kind, state?.shift.venue)} />
                       <div className="sa-build-about">
                         <h3>{def.label}</h3>
                         <p>{def.blurb}</p>

@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { STACKACRES_DAY_MS as DAY, STACKACRES_HOUR_MS as HOUR } from "./clock";
 import { MAX_PRESSES, SECONDARY, foldSides, turnTimes, COOK_STEPS, chopBeats, chopScore, cookScore, heatScore, heatStep, heatTarget, HEAT, plateOrder, plateScore } from "./restaurant-cooking";
-import { RESTAURANT_ITEMS, STARTING_RESTAURANT_LAYOUT, missingToOpen, restaurantBlocked, restaurantLayoutProblem, restaurantPieces, restaurantPlan, RESTAURANT_ITEM_KINDS, withPiece } from "./restaurant-layout";
+import area from "@/public/stackacres-td/areas/restaurant/area.json";
+import bakery from "@/public/stackacres-td/areas/restaurant/bakery.json";
+import { MAX_SEATS, RESTAURANT_ITEMS, STARTING_RESTAURANT_LAYOUT, missingToOpen, restaurantBlocked, restaurantLayoutProblem, restaurantPieces, restaurantPlan, RESTAURANT_ITEM_KINDS, withPiece } from "./restaurant-layout";
 import { DISH_IDS, INGREDIENTS, deliveryPrice, dishInputs, dishPrice, fridgeTotal, platesLeft, takeIngredients, type Fridge } from "./restaurant-menu";
-import { SERVICE, YOU, plateToPickUp, arrivalsOn, crewPace, pickDish, shiftAt, ticketFor, ticketPay, ticketStatus, wagesPerOpenHour, type RestaurantHire } from "./restaurant-shift";
+import { SERVICE, STARTING_SEATS, YOU, guestsFor, plateToPickUp, arrivalsOn, crewPace, pickDish, shiftAt, ticketFor, ticketPay, ticketStatus, wagesPerOpenHour, type RestaurantHire } from "./restaurant-shift";
 import { inService, newRestaurant, restaurantStatus, settleRestaurant, type RestaurantState } from "./restaurant";
 
 const D = 1000;
@@ -22,7 +24,7 @@ describe("the menu", () => {
     for (const server of [true, false]) {
       const staff = CREW.filter((hire) => server || hire.role !== "server");
       const state = watched(open({ staff }), at(14));
-      const first = arrivalsOn(state.seed, D)[0];
+      const first = arrivalsOn(state.seed, D, 4)[0];
       let available = false;
       for (let seconds = 0; seconds < 40; seconds++) {
         const { shift } = settleRestaurant(state, first.at + seconds * 1000);
@@ -85,7 +87,7 @@ describe("the floor", () => {
   });
 
   it("only counts a chair at the end of a table as a seat", () => {
-    const moved = withPiece(STARTING_RESTAURANT_LAYOUT, { id: "chair-1", kind: "chair-oak", tx: 9, ty: 9 });
+    const moved = withPiece(STARTING_RESTAURANT_LAYOUT, { id: "chair-1", kind: "chair-oak", tx: 9, ty: 11 });
     expect(restaurantPlan(moved).seats).toHaveLength(3);
   });
 
@@ -96,26 +98,89 @@ describe("the floor", () => {
     expect(restaurantPlan(palm).ambiance).toBe(restaurantPlan(STARTING_RESTAURANT_LAYOUT).ambiance + RESTAURANT_ITEMS.palm.ambiance);
   });
 
+  it("lets two-square decor stand in the way, so nobody walks through it", () => {
+    for (const kind of RESTAURANT_ITEM_KINDS) {
+      const { group, on, w, solid } = RESTAURANT_ITEMS[kind];
+      expect(solid, kind).toBe(group === "working" || (on === "floor" && w > 1));
+    }
+    const piano = withPiece(STARTING_RESTAURANT_LAYOUT, { id: "p", kind: "piano", tx: 9, ty: 12 });
+    expect(restaurantBlocked(piano).has("9,12") && restaurantBlocked(piano).has("10,12")).toBe(true);
+  });
+
+  it("stops at the most seats it takes, whatever the chairs are", () => {
+    const spots = Array.from({ length: 33 }, (_, i) => ({ tx: 1 + (i % 11), ty: 12 + Math.floor(i / 11) * 2 }));
+    const kinds = ["chair-oak", "chair-dark", "booth-tan"] as const;
+    const chairs = spots.map((spot, i) => ({ id: `c${i}`, kind: kinds[Math.floor(i / 11)], tx: spot.tx, ty: spot.ty }));
+    const room = STARTING_RESTAURANT_LAYOUT.filter((item) => RESTAURANT_ITEMS[item.kind].role !== "chair");
+    expect(restaurantLayoutProblem([...room, ...chairs.slice(0, MAX_SEATS)])).toBeNull();
+    expect(restaurantLayoutProblem([...room, ...chairs])).toBe("max");
+  });
+
   it("refuses furniture in the wrong place", () => {
     const put = (kind: (typeof RESTAURANT_ITEM_KINDS)[number], tx: number, ty: number) => restaurantLayoutProblem(withPiece(STARTING_RESTAURANT_LAYOUT, { id: "new", kind, tx, ty }));
     expect(put("stove", 9, 9)).toBe("kitchen");
-    expect(put("table-wood", 18, 4)).toBe("dining");
-    expect(put("table-wood", 12, 14)).toBe("door");
-    expect(put("table-wood", 4, 5)).toBe("taken");
+    expect(put("table-wood", 27, 4)).toBe("dining");
+    expect(put("table-wood", 16, 19)).toBe("door");
+    expect(put("table-wood", 7, 7)).toBe("taken");
     expect(put("painting", 5, 6)).toBe("wall");
+    expect(put("painting", 3, 1)).toBe("taken");
+    // The sink and the fridge stand in front of the wall behind them.
+    expect(put("botanical", 23, 1)).toBe("taken");
+    expect(put("botanical", 31, 1)).toBe("taken");
     expect(put("palm", 0, 6)).toBe("edge");
-    expect(put("stove", 19, 3)).toBe("path");
+    expect(put("stove", 31, 3)).toBe("path");
   });
 
-  it("has a picture for every piece", () => {
-    for (const kind of RESTAURANT_ITEM_KINDS) for (const faces of ["l", "r"] as const) expect(restaurantPieces(kind, faces).length, kind).toBeGreaterThan(0);
+  it("has a picture for every piece in both venues", () => {
+    for (const venue of ["restaurant", "bakery"] as const)
+      for (const kind of RESTAURANT_ITEM_KINDS) for (const faces of ["l", "r"] as const) expect(restaurantPieces(kind, faces, venue).length, kind).toBeGreaterThan(0);
+  });
+
+  it("draws every standing piece no wider than the squares it takes, give or take a lip", () => {
+    for (const kind of RESTAURANT_ITEM_KINDS) {
+      const { w } = RESTAURANT_ITEMS[kind];
+      for (const faces of ["l", "r"] as const) for (const piece of restaurantPieces(kind, faces)) {
+        expect(piece.w, kind).toBeLessThanOrEqual(w * 16 + 8);
+      }
+    }
+  });
+
+  it("gives the bakery the restaurant's floor plan in its own pictures", () => {
+    const cells = (look: typeof area) => [look.blocked, look.props.flatMap((prop) => prop.blocks).sort()];
+    expect(cells(bakery)).toEqual(cells(area));
+    for (const key of ["kitchen", "door", "use", "wallTaken", "width", "height"] as const) expect(bakery[key]).toEqual(area[key]);
+  });
+
+  it("opens both new rooms with four seats and nothing in the way", () => {
+    for (const venue of ["restaurant", "bakery"] as const) {
+      const { layout } = newRestaurant("p1", at(10), venue);
+      expect(restaurantLayoutProblem(layout)).toBeNull();
+      expect(restaurantPlan(layout).seats).toHaveLength(STARTING_SEATS);
+    }
   });
 });
 
 describe("shifts", () => {
+  it("brings one more guest to each shift for every seat past the first four, up to the seat limit", () => {
+    expect([4, 8, 32, 40].map((seats) => [guestsFor("lunch", seats), guestsFor("dinner", seats)])).toEqual([[10, 18], [14, 22], [38, 46], [38, 46]]);
+    expect(guestsFor("lunch", 2)).toBe(10);
+    expect(guestsFor("lunch", 8, "bakery")).toBe(16);
+    expect(arrivalsOn(7, D, 8)).toHaveLength(14 + 22);
+  });
+
+  it("never moves a guest's time or order when seats are added, so a room changed mid-shift counts each once", () => {
+    for (const venue of ["restaurant", "bakery"] as const) {
+      const all = arrivalsOn(7, D, 32, venue);
+      const byId = new Map(all.map((guest) => [guest.id, guest]));
+      for (const seats of [4, 5, 12]) for (const guest of arrivalsOn(7, D, seats, venue)) expect(byId.get(guest.id), guest.id).toEqual(guest);
+      expect(all.map((guest) => guest.at)).toEqual(all.map((guest) => guest.at).toSorted((a, b) => a - b));
+      for (const guest of all) expect(shiftAt(guest.at, venue), guest.id).toBe(guest.shift);
+    }
+  });
+
   it("runs lunch 11 to 2 and dinner 5 to 10", () => {
     expect([10.9, 11, 13.9, 14, 16.9, 17, 21.9, 22].map((hour) => shiftAt(at(hour)))).toEqual([null, "lunch", "lunch", null, null, "dinner", "dinner", null]);
-    for (const guest of arrivalsOn(7, D)) expect(shiftAt(guest.at)).toBe(guest.shift);
+    for (const guest of arrivalsOn(7, D, 4)) expect(shiftAt(guest.at)).toBe(guest.shift);
   });
 
   it("walks a ticket through every status in order", () => {

@@ -29,7 +29,7 @@ import {
   type DishId,
   type ShiftId,
 } from "@/lib/stackacres/restaurant-menu";
-import { ROLE_LABELS, SERVICE, hoursFor, paceOf, STAFF_ROLES, crewPace, tipRate, type StaffRole } from "@/lib/stackacres/restaurant-shift";
+import { ROLE_LABELS, SERVICE, guestsFor, hoursFor, paceOf, STAFF_ROLES, crewPace, tipRate, type StaffRole } from "@/lib/stackacres/restaurant-shift";
 import { storePerson, type StorePerson } from "@/lib/stackacres-td/store-cast";
 import { RestaurantPicture, StaffPortrait } from "./grocery-art";
 import { PersonFacts, firstName } from "./grocery-desk";
@@ -152,7 +152,7 @@ function TillTab({ state, businesses, now, act, onTab, onArrange }: Pick<Restaur
   const wages = wagesPerHour(state.staff);
   const status = restaurantStatus(state, now);
   const SHIFTS = hoursFor(state.shift.venue);
-  const busiest = Math.max(...SHIFT_IDS.map((shift) => SHIFTS[shift].guests / (SHIFTS[shift].closes - SHIFTS[shift].opens)));
+  const busiest = Math.max(...SHIFT_IDS.map((shift) => guestsFor(shift, plan.seats.length, state.shift.venue) / (SHIFTS[shift].closes - SHIFTS[shift].opens)));
   const slow = status.fix === null && pace.heldBy !== "closed" && pace.perHour < busiest;
   const advice = status.fix ?? (slow && pace.heldBy !== "closed" ? HELD_BY[pace.heldBy] : null);
 
@@ -307,6 +307,8 @@ function FridgeTab({ state, now, inventory, gold, unlimitedGold, act }: Pick<Res
   const locked = inService(state, now);
   const total = fridgeTotal(state.fridge);
   const room = MENU_RULES.fridgeHolds - total;
+  const seats = restaurantPlan(state.layout).seats.length;
+  const due = SHIFT_IDS.reduce((sum, shift) => sum + guestsFor(shift, seats, state.shift.venue), 0);
   const [quantity, setQuantity] = useState(BATCH);
   const wanted = new Map<MachineItemId, number>();
   for (const dish of SHIFT_IDS.flatMap((shift) => state.menu[shift])) {
@@ -321,6 +323,7 @@ function FridgeTab({ state, now, inventory, gold, unlimitedGold, act }: Pick<Res
     <div>
       <p className="sa-grocery-intro">
         {total} of {MENU_RULES.fridgeHolds} in the fridge. Bring food from the farm, or have the Market deliver it for more than it sells for.
+        With {seats} seats, {due} guests come in a day and each one eats a plate.
       </p>
       <div className="sa-restaurant-picks" role="group" aria-label="Transfer quantity">
         {[1, 5, BATCH, MENU_RULES.fridgeHolds].map((amount) => (

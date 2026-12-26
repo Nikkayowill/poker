@@ -242,7 +242,7 @@ def salebarn(a):
 
 
 def restaurant(a):
-    a.at(coffee(), 22.9 * T, 15 * T - 1, 180, lift=11, z=3)               # the owner's cup on the desk
+    a.at(coffee(), 21 * T, 20 * T - 1, 180, lift=11, z=3)                 # the owner's cup on the desk
 
 
 ME = f"{BASE}/mext/Modern_Exteriors_16x16/ME_Theme_Sorter_16x16"

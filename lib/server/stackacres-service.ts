@@ -5889,6 +5889,8 @@ export async function workStackAcresKitchen(token: string, now = new Date(), ven
   if (old && !old.shift.employee) throw await restaurantRefusal(profile.id, now, "You own this kitchen. Open your menu at the desk.");
   const state = old ? settleRestaurant(old, at) : newRestaurant(profile.id, at, venue);
   if (state.shift.tickets.length) return view(profile, now);
+  // A paid shift is worked in the house's own room, which a worker never arranges.
+  state.layout = newRestaurant(profile.id, at, venue).layout;
   const day = Math.floor(at / STACKACRES_DAY_MS);
   const prior = state.shift.employee;
   const orders = prior?.day === day ? prior.orders : 0;

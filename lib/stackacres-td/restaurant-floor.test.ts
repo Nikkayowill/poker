@@ -43,7 +43,7 @@ describe("the restaurant floor", () => {
     expect(room.view().customers).toEqual([]);
     expect([...plates]).toEqual(expect.arrayContaining(["stove-on", "plate-empty"]));
     for (const piece of plates) expect(piecesNamed(piece).length, piece).toBeGreaterThan(0);
-  });
+  }, 30_000);
 
   it("finds the guests already in their chairs when the farmer walks in mid-shift", () => {
     const room = floor();

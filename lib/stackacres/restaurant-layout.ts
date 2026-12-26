@@ -4,11 +4,13 @@
  *
  * Working furniture (tables, chairs, stoves, prep boards, pass-through counters, the host stand) stands on the
  * walking grid and is what guests and staff walk to. Everything else is for looks: it adds to the room's
- * ambiance, which raises tips, and never takes a square away from anybody. Rugs lie flat, pictures hang on the
- * back wall, and a plant or lamp stands on its square without stopping anyone walking past.
+ * ambiance, which raises tips. Rugs lie flat, pictures hang on the back wall, and a one-square plant or lamp can
+ * be walked past. Anything two squares wide is real furniture and stands in the way.
  *
- * The room itself (walls, kitchen tiles, fridge, desk, door) is public/stackacres-td/areas/restaurant/area.json,
- * drawn by art/stackacres-td/limezu/interiors.py.
+ * The room itself (walls, floors, windows, the kitchen divider, fridge, desk, door) is
+ * public/stackacres-td/areas/restaurant/area.json, drawn by art/stackacres-td/limezu/interiors.py, which also
+ * says where the kitchen, door and fixed wall squares are. The bakery is the same plan in other pictures
+ * (bakery.json), so these rules serve both.
  *
  * Gold leaves once per thing bought (lib/server/stackacres-service.ts) and enters nowhere here.
  */
@@ -16,20 +18,28 @@
 import room from "@/public/stackacres-td/areas/restaurant/area.json";
 import plans from "@/public/stackacres-td/areas/restaurant/piece-plans.json";
 import type { Cell } from "./grocery-layout";
+import type { Venue } from "./restaurant-menu";
 
 export const RESTAURANT_ROOM = { width: room.width, height: room.height, tile: room.tile } as const;
 /** The kitchen's tiled floor. */
-export const KITCHEN = { x: 14, y: 2, w: 11, h: 6 } as const;
+export const KITCHEN = room.kitchen;
 /** Where guests come in and go out. */
-export const RESTAURANT_DOOR: Cell = { tx: 13, ty: 15 };
-const DOORSTEP: readonly Cell[] = [{ tx: 12, ty: 14 }, { tx: 13, ty: 14 }, { tx: 12, ty: 15 }, { tx: 13, ty: 15 }];
+export const RESTAURANT_DOOR: Cell = room.door;
+const DOORSTEP: readonly Cell[] = [-1, 0].flatMap((dy) => [-1, 0].map((dx) => ({ tx: room.door.tx + dx, ty: room.door.ty + dy })));
 /** The squares in front of the fridge and the desk: whoever uses them stands here. */
-const FIXED_USE: readonly Cell[] = [{ tx: 23, ty: 3 }, { tx: 22, ty: 15 }];
+const FIXED_USE: readonly Cell[] = room.use;
+/** Back wall squares the windows and fixed hangings already have. */
+const WALL_TAKEN: ReadonlySet<number> = new Set(room.wallTaken);
 const WALL_ROW = 1;
+/** Chairs the room takes across every kind, and so the most guests it can sit at once. */
+export const MAX_SEATS = 32;
 
 export const RESTAURANT_ITEM_KINDS = [
-  "host-stand", "table-wood", "table-check", "table-linen", "chair-oak", "chair-dark", "stove", "prep-board", "pass-counter",
-  "palm", "ivy", "flowers", "lamp", "hearth", "bottle-shelf", "painting", "botanical", "wall-lights", "rug-red", "rug-gold", "rug-green",
+  "host-stand", "table-wood", "table-check", "table-rose", "table-linen", "table-wine", "chair-oak", "chair-dark", "booth-tan", "booth-lilac",
+  "stove", "prep-board", "pass-counter",
+  "topiary", "cactus", "palm", "ivy", "lamp", "flowers", "box-red", "box-violet", "box-herbs", "topiary-trio", "bread-stand", "bread-rack",
+  "pastry-case", "bottle-shelf", "fish-tank", "hearth", "piano",
+  "painting", "botanical", "seascape", "chalk-menu", "wall-lights", "bunting", "lanterns", "rug-red", "rug-gold", "rug-green", "rug-beige",
 ] as const;
 export type RestaurantItemKind = (typeof RESTAURANT_ITEM_KINDS)[number];
 
@@ -48,6 +58,8 @@ export interface RestaurantItemDef {
   w: number;
   h: number;
   on: "floor" | "wall" | "rug";
+  /** Whether it stands in the way of people walking. */
+  solid: boolean;
   gold: number;
   /** How many the room takes. */
   max: number;
@@ -55,32 +67,52 @@ export interface RestaurantItemDef {
 }
 
 const working = (role: RestaurantRole, label: string, blurb: string, w: number, gold: number, max: number, ambiance = 0): RestaurantItemDef =>
-  ({ label, blurb, group: "working", role, w, h: 1, on: "floor", gold, max, ambiance });
+  ({ label, blurb, group: "working", role, w, h: 1, on: "floor", solid: true, gold, max, ambiance });
 const decor = (label: string, blurb: string, w: number, h: number, on: RestaurantItemDef["on"], gold: number, max: number, ambiance: number): RestaurantItemDef =>
-  ({ label, blurb, group: "decor", w, h, on, gold, max, ambiance });
+  ({ label, blurb, group: "decor", w, h, on, solid: on === "floor" && w > 1, gold, max, ambiance });
 
 export const RESTAURANT_ITEMS: Readonly<Record<RestaurantItemKind, RestaurantItemDef>> = {
   "host-stand": working("host", "Host Stand", "Guests are met here and shown to a table.", 1, 400, 1),
   "table-wood": working("table", "Oak Table", "Seats two, with a chair at each end.", 2, 300, 8),
   "table-check": working("table", "Checked Table", "A red checked cloth. Seats two.", 2, 450, 8, 1),
+  "table-rose": working("table", "Rose Table", "A pink checked cloth. Seats two.", 2, 500, 8, 1),
   "table-linen": working("table", "Linen Table", "A white cloth for dinner. Seats two.", 2, 700, 8, 2),
+  "table-wine": working("table", "Wine Table", "A deep red cloth. Seats two.", 2, 800, 8, 2),
   "chair-oak": working("chair", "Oak Chair", "Goes at either end of a table.", 1, 80, 16),
   "chair-dark": working("chair", "Walnut Chair", "Goes at either end of a table.", 1, 140, 16, 1),
+  "booth-tan": working("chair", "Tan Booth Seat", "A high-backed seat for either end of a table.", 1, 220, 12, 1),
+  "booth-lilac": working("chair", "Lilac Booth Seat", "A soft high-backed seat for either end of a table.", 1, 220, 12, 1),
   stove: working("stove", "Stove", "One pan at a time. A second cook needs a second stove.", 1, 900, 4),
   "prep-board": working("prep", "Prep Board", "Where dishes get chopped.", 2, 500, 4),
   "pass-counter": working("pass", "Pass-Through Counter", "Plates go up here for a server to take.", 2, 500, 3),
+  topiary: decor("Topiary", "A clipped bush in a clay pot.", 1, 1, "floor", 180, 6, 2),
+  cactus: decor("Cactus", "Small, green and no trouble.", 1, 1, "floor", 150, 4, 1),
   palm: decor("Potted Palm", "Tall and leafy.", 1, 1, "floor", 250, 4, 3),
   ivy: decor("Climbing Ivy", "Fills an empty corner.", 1, 1, "floor", 200, 4, 2),
   flowers: decor("Flower Vases", "Fresh cut, in three vases.", 2, 1, "floor", 350, 3, 4),
   lamp: decor("Floor Lamp", "A warm light by the wall.", 1, 1, "floor", 300, 4, 3),
+  "box-red": decor("Red Flower Box", "Red blooms on a stand. Good for dividing a room.", 2, 1, "floor", 400, 4, 3),
+  "box-violet": decor("Lavender Box", "Lavender on a stand.", 2, 1, "floor", 400, 4, 3),
+  "box-herbs": decor("Herb Box", "Kitchen herbs on a stand.", 2, 1, "floor", 300, 4, 2),
+  "topiary-trio": decor("Topiary Group", "Three clipped bushes together.", 2, 1, "floor", 450, 4, 3),
+  "bread-stand": decor("Bread Stand", "Trays of fresh bakes on show.", 2, 1, "floor", 450, 4, 3),
+  "bread-rack": decor("Cooling Rack", "Rolls cooling on a tall rack.", 2, 1, "floor", 800, 3, 3),
+  "pastry-case": decor("Pastry Case", "A counter with a glass case of donuts.", 2, 1, "floor", 1200, 3, 5),
+  "fish-tank": decor("Fish Tank", "Something to watch while the food comes.", 3, 1, "floor", 1800, 2, 6),
   hearth: decor("Hearth", "A brick fireplace.", 2, 1, "floor", 1500, 1, 8),
+  piano: decor("Upright Piano", "The centrepiece of a dinner room.", 2, 1, "floor", 2500, 1, 8),
   "bottle-shelf": decor("Bottle Shelf", "Three rows of bottles.", 2, 1, "floor", 600, 2, 4),
   painting: decor("Painting", "Bright colors for the back wall.", 1, 1, "wall", 300, 4, 3),
   botanical: decor("Leaf Print", "A small framed leaf.", 1, 1, "wall", 180, 4, 2),
+  seascape: decor("Seascape", "A wide painting of the coast.", 2, 1, "wall", 350, 3, 3),
+  "chalk-menu": decor("Chalk Menu", "A chalkboard on the wall.", 2, 1, "wall", 300, 2, 2),
   "wall-lights": decor("String Lights", "Strung along the back wall.", 2, 1, "wall", 400, 3, 4),
+  bunting: decor("Heart Bunting", "Paper hearts on a line.", 2, 1, "wall", 250, 4, 3),
+  lanterns: decor("Hanging Lanterns", "Warm bulbs on a rope.", 2, 1, "wall", 350, 3, 4),
   "rug-red": decor("Red Rug", "Red and gold.", 4, 3, "rug", 500, 2, 4),
   "rug-gold": decor("Blue Rug", "Blue and gold.", 4, 3, "rug", 500, 2, 4),
   "rug-green": decor("Woven Rug", "Tan with a green border.", 3, 2, "rug", 350, 2, 3),
+  "rug-beige": decor("Sand Rug", "Sand with a blue line.", 3, 2, "rug", 350, 2, 3),
 };
 
 /** One piece the owner has: where its top-left square is, or null twice when it is in storage. */
@@ -103,14 +135,14 @@ const start = (id: string, kind: RestaurantItemKind, tx: number, ty: number): Pl
 
 /** What stands in the restaurant the day it is bought: enough to open with, some decor, and floor left to fill. */
 export const STARTING_RESTAURANT_LAYOUT: readonly PlacedRestaurantItem[] = [
-  start("host-1", "host-stand", 11, 12),
-  start("table-1", "table-wood", 4, 5), start("chair-1", "chair-oak", 3, 5), start("chair-2", "chair-oak", 6, 5),
-  start("table-2", "table-wood", 4, 9), start("chair-3", "chair-oak", 3, 9), start("chair-4", "chair-oak", 6, 9),
-  start("stove-1", "stove", 17, 2), start("prep-1", "prep-board", 19, 2), start("pass-1", "pass-counter", 17, 6),
-  start("rug-1", "rug-red", 3, 4), start("rug-2", "rug-red", 3, 8),
-  start("lights-1", "wall-lights", 4, 1), start("painting-1", "painting", 8, 1), start("leaf-1", "botanical", 15, 1),
-  start("shelf-1", "bottle-shelf", 10, 2), start("lamp-1", "lamp", 1, 7),
-  start("palm-1", "palm", 1, 2), start("palm-2", "palm", 1, 14),
+  start("host-1", "host-stand", 14, 18),
+  start("table-1", "table-wood", 7, 7), start("chair-1", "chair-oak", 6, 7), start("chair-2", "chair-oak", 9, 7),
+  start("table-2", "table-wood", 13, 7), start("chair-3", "chair-oak", 12, 7), start("chair-4", "chair-oak", 15, 7),
+  start("stove-1", "stove", 29, 2), start("prep-1", "prep-board", 26, 2), start("pass-1", "pass-counter", 26, 8),
+  start("rug-1", "rug-red", 6, 6), start("rug-2", "rug-red", 12, 6),
+  start("lights-1", "wall-lights", 17, 1), start("painting-1", "painting", 5, 1), start("leaf-1", "botanical", 8, 1),
+  start("shelf-1", "bottle-shelf", 19, 2), start("lamp-1", "lamp", 1, 7),
+  start("palm-1", "palm", 1, 2), start("palm-2", "palm", 21, 2),
 ];
 
 export const cellKey = (c: Cell): string => `${c.tx},${c.ty}`;
@@ -120,7 +152,7 @@ export function pieceFootprint(kind: RestaurantItemKind, tx: number, ty: number)
   return Array.from({ length: w * h }, (_, i) => ({ tx: tx + (i % w), ty: ty + Math.floor(i / w) }));
 }
 
-const isSolid = (kind: RestaurantItemKind) => RESTAURANT_ITEMS[kind].group === "working";
+const isSolid = (kind: RestaurantItemKind) => RESTAURANT_ITEMS[kind].solid;
 
 /** Walls and the fixed furniture. */
 export const RESTAURANT_WALLS: ReadonlySet<string> = new Set([...room.blocked, ...room.props.flatMap((prop) => prop.blocks)].map(([tx, ty]) => `${tx},${ty}`));
@@ -219,9 +251,15 @@ export const RESTAURANT_ARRANGE_MESSAGES: Readonly<Record<RestaurantArrangeProbl
 const inKitchen = (c: Cell) => c.tx >= KITCHEN.x && c.tx < KITCHEN.x + KITCHEN.w && c.ty >= KITCHEN.y && c.ty < KITCHEN.y + KITCHEN.h;
 const KITCHEN_ROLES: ReadonlySet<RestaurantRole> = new Set(["stove", "prep", "pass"]);
 
+/** Every chair the owner has, out or in storage. */
+export function chairsOwned(layout: readonly RestaurantPlacement[]): number {
+  return layout.filter((item) => RESTAURANT_ITEMS[item.kind].role === "chair").length;
+}
+
 /** What is wrong with the floor laid out like this, or null. `alsoReach` are squares that must stay reachable (the farmer's). */
 export function restaurantLayoutProblem(layout: readonly RestaurantPlacement[], alsoReach: readonly Cell[] = []): RestaurantArrangeProblem | null {
   for (const kind of RESTAURANT_ITEM_KINDS) if (layout.filter((item) => item.kind === kind).length > RESTAURANT_ITEMS[kind].max) return "max";
+  if (chairsOwned(layout) > MAX_SEATS) return "max";
   const placed = layout.filter(isPlacedPiece);
   const used: Record<RestaurantItemDef["on"], Set<string>> = { floor: new Set(), wall: new Set(), rug: new Set() };
   const doorstep = new Set(DOORSTEP.map(cellKey));
@@ -232,6 +270,7 @@ export function restaurantLayoutProblem(layout: readonly RestaurantPlacement[], 
       if (def.on === "wall") {
         if (cell.ty !== WALL_ROW) return "wall";
         if (cell.tx < 1 || cell.tx > RESTAURANT_ROOM.width - 2) return "edge";
+        if (WALL_TAKEN.has(cell.tx)) return "taken";
       } else if (cell.tx < 1 || cell.tx > RESTAURANT_ROOM.width - 2 || cell.ty < 2 || cell.ty > RESTAURANT_ROOM.height - 2) return "edge";
       if (used[def.on].has(key) || (def.on === "floor" && RESTAURANT_WALLS.has(key))) return "taken";
       if (def.on === "floor" && doorstep.has(key)) return "door";
@@ -296,12 +335,12 @@ interface RoomSpec {
 }
 
 /** The empty room with the owner's furniture in it, ready to draw. Pieces come off the room's "pieces" sheet. */
-export function composeRestaurantRoom<T extends RoomSpec>(base: T, layout: readonly RestaurantPlacement[]): T {
+export function composeRestaurantRoom<T extends RoomSpec>(base: T, layout: readonly RestaurantPlacement[], venue?: Venue): T {
   const placed = layout.filter(isPlacedPiece);
   const props = placed.flatMap((item) => {
     const def = RESTAURANT_ITEMS[item.kind];
     const tag = def.role === "chair" ? `restaurant-seat:${item.id}` : def.role && PIECE_TAGS[def.role];
-    return restaurantPieces(item.kind, def.role === "chair" ? chairFaces(layout, item) : "r").map((piece) => ({
+    return restaurantPieces(item.kind, def.role === "chair" ? chairFaces(layout, item) : "r", venue).map((piece) => ({
       frame: piece.frame,
       frames: [piece.frame],
       x: item.tx * room.tile + piece.x,
@@ -338,9 +377,12 @@ export interface RestaurantPiece {
   flat?: boolean;
 }
 
+/** The bakery's pass counter is drawn like its own divider, so the front of the kitchen reads as one counter. */
+const nameIn = (kind: RestaurantItemKind, venue?: Venue) => (venue === "bakery" && kind === "pass-counter" ? "pass-counter-bakery" : kind);
+
 /** The pictures of a kind, in map pixels from its top-left square. `faces` only matters to a chair. */
-export function restaurantPieces(kind: RestaurantItemKind, faces: "l" | "r" = "r"): readonly RestaurantPiece[] {
-  return piecesNamed(RESTAURANT_ITEMS[kind].role === "chair" ? `${kind}-${faces}` : kind);
+export function restaurantPieces(kind: RestaurantItemKind, faces: "l" | "r" = "r", venue?: Venue): readonly RestaurantPiece[] {
+  return piecesNamed(RESTAURANT_ITEMS[kind].role === "chair" ? `${kind}-${faces}` : nameIn(kind, venue));
 }
 
 export function piecesNamed(name: string): readonly RestaurantPiece[] {
@@ -348,6 +390,6 @@ export function piecesNamed(name: string): readonly RestaurantPiece[] {
 }
 
 /** The picture that stands for a kind in a list. */
-export function pictureOf(kind: RestaurantItemKind): string {
-  return RESTAURANT_ITEMS[kind].role === "chair" ? `${kind}-r` : kind;
+export function pictureOf(kind: RestaurantItemKind, venue?: Venue): string {
+  return RESTAURANT_ITEMS[kind].role === "chair" ? `${kind}-r` : nameIn(kind, venue);
 }

@@ -2,7 +2,7 @@ import { randomUUID } from "crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { STACKACRES_DAY_MS as DAY, STACKACRES_HOUR_MS as HOUR } from "@/lib/stackacres/clock";
 import { hiringFee } from "@/lib/stackacres/grocery-crew";
-import { RESTAURANT_PRICE } from "@/lib/stackacres/restaurant";
+import { RESTAURANT_PRICE, newRestaurant } from "@/lib/stackacres/restaurant";
 import { RESTAURANT_ITEMS } from "@/lib/stackacres/restaurant-layout";
 import { deliveryPrice } from "@/lib/stackacres/restaurant-menu";
 import { SERVICE, YOU } from "@/lib/stackacres/restaurant-shift";
@@ -327,5 +327,18 @@ describe("working before purchase", () => {
     expect(stocked.bakery.state!.fridge.flour).toBe(3);
     expect(stocked.restaurant.state!.fridge.flour).toBeUndefined();
     await expect(setStackAcresRestaurantMenu(token, { shift: "lunch", dishes: ["stew"] }, now, "bakery")).rejects.toThrow();
+  });
+});
+
+describe("a paid shift", () => {
+  it("is always worked in the house's current room", async () => {
+    const token = randomUUID();
+    const { id } = await ensureProfile(token);
+    await workStackAcresKitchen(token, at(12));
+    const { version, ...saved } = (await readRestaurant(id))!;
+    const moved = saved.layout.map((piece) => (piece.kind === "stove" ? { ...piece, tx: 17 } : piece));
+    await writeRestaurant(id, version, { ...saved, layout: moved, shift: { ...saved.shift, tickets: [] } });
+    await workStackAcresKitchen(token, at(13));
+    expect((await readRestaurant(id))!.layout).toEqual(newRestaurant(id, 0).layout);
   });
 });

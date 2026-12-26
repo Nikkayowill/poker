@@ -21,7 +21,7 @@ import { STORE_SHOPPERS, storePerson } from "@/lib/stackacres-td/store-cast";
 import { STACKACRES_DAY_MS, STACKACRES_HOUR_MS } from "./clock";
 import { hourlyWage, workRate } from "./grocery-crew";
 import type { CookStep } from "./restaurant-cooking";
-import { missingToOpen, type RestaurantPlan } from "./restaurant-layout";
+import { MAX_SEATS, missingToOpen, type RestaurantPlan } from "./restaurant-layout";
 import { dishPrice, platesLeft, takeIngredients, type DishId, type Fridge, type RestaurantMenu, type ShiftId, type Venue } from "./restaurant-menu";
 
 export const STAFF_ROLES = ["host", "cook", "server"] as const;
@@ -51,6 +51,14 @@ export const BAKERY_SHIFTS: typeof SHIFTS = {
 };
 
 export const hoursFor = (venue?: Venue) => venue === "bakery" ? BAKERY_SHIFTS : SHIFTS;
+
+/** The seats a new room starts with. Each one past these brings another guest to both shifts. */
+export const STARTING_SEATS = 4;
+
+/** How many come to eat in one shift at a room with this many seats. */
+export function guestsFor(shift: ShiftId, seats: number, venue?: Venue): number {
+  return hoursFor(venue)[shift].guests + Math.max(0, Math.min(seats, MAX_SEATS) - STARTING_SEATS);
+}
 
 export const SERVICE = {
   /** How long each step takes an ordinary worker. */
@@ -198,28 +206,42 @@ export interface Arrival {
   shift: ShiftId;
 }
 
-/** Everyone who comes to eat on one game day, in order. The same day always brings the same people. */
-export function arrivalsOn(seed: number, day: number, venue?: Venue): Arrival[] {
-  const random = mulberry32(hashString(`restaurant:${seed}:${day}`));
+/** Spreads any number of extra guests evenly through a shift without moving the ones already there. */
+const GOLDEN = 0.618_033_988_749_895;
+
+/**
+ * Everyone who comes to eat on one game day, in order. The same day always brings the same people. More seats add
+ * guests between them and never move anyone's time, so a room changed mid-shift counts nobody twice or not at all.
+ */
+export function arrivalsOn(seed: number, day: number, seats: number, venue?: Venue): Arrival[] {
+  const people = mulberry32(hashString(`restaurant:${seed}:${day}`));
   const guests = [...STORE_SHOPPERS];
   for (let i = guests.length - 1; i > 0; i--) {
-    const j = Math.floor(random() * (i + 1));
+    const j = Math.floor(people() * (i + 1));
     [guests[i], guests[j]] = [guests[j], guests[i]];
   }
   const out: Arrival[] = [];
   for (const shift of ["lunch", "dinner"] as const) {
-    const { opens, closes, guests: count } = hoursFor(venue)[shift];
+    // A stream of its own, so how many seats there are never changes what a guest orders.
+    const random = mulberry32(hashString(`restaurant:${seed}:${day}:${shift}`));
+    const { opens, closes, guests: base } = hoursFor(venue)[shift];
+    const count = guestsFor(shift, seats, venue);
     // The last guests come in half an hour before closing.
-    const gap = ((closes - opens - 0.5) * STACKACRES_HOUR_MS) / count;
+    const span = (closes - opens - 0.5) * STACKACRES_HOUR_MS;
+    const first = shift === "lunch" ? 0 : guests.length / 2;
+    const coming: Arrival[] = [];
     for (let i = 0; i < count; i++) {
-      out.push({
-        id: `${day}-${out.length}`,
-        guest: guests[out.length % guests.length],
-        at: Math.round(day * STACKACRES_DAY_MS + opens * STACKACRES_HOUR_MS + (i + random() * 0.8) * gap),
+      const jitter = random();
+      const into = i < base ? ((i + jitter * 0.8) / base) * span : (((i - base + 1) * GOLDEN) % 1) * span;
+      coming.push({
+        id: `${day}-${shift}-${i}`,
+        guest: guests[(first + i) % guests.length],
+        at: Math.round(day * STACKACRES_DAY_MS + opens * STACKACRES_HOUR_MS + into),
         taste: random(),
         shift,
       });
     }
+    out.push(...coming.sort((a, b) => a.at - b.at));
   }
   return out;
 }
@@ -344,7 +366,7 @@ class Run {
   private arrivals(from: number, to: number): Arrival[] {
     const out: Arrival[] = [];
     for (let day = Math.floor(from / STACKACRES_DAY_MS); day <= Math.floor(to / STACKACRES_DAY_MS); day++) {
-      for (const arrival of arrivalsOn(this.input.seed, day, this.was.shift.venue)) if (arrival.at > from && arrival.at <= to) out.push(arrival);
+      for (const arrival of arrivalsOn(this.input.seed, day, this.input.plan.seats.length, this.was.shift.venue)) if (arrival.at > from && arrival.at <= to) out.push(arrival);
     }
     return out;
   }
@@ -435,7 +457,7 @@ class Run {
   /** Sat down: they order, and the ingredients leave the fridge there and then. */
   private order(guest: WaitingGuest, t: number): void {
     const day = Number(guest.id.slice(0, guest.id.indexOf("-")));
-    const arrival = arrivalsOn(this.input.seed, day, this.was.shift.venue).find((other) => other.id === guest.id);
+    const arrival = arrivalsOn(this.input.seed, day, this.input.plan.seats.length, this.was.shift.venue).find((other) => other.id === guest.id);
     const dish = arrival ? pickDish(this.input.menu[arrival.shift], this.fridge, arrival.taste) : null;
     const left = dish && takeIngredients(this.fridge, dish);
     if (!dish || !left || guest.seat === null) return this.leave(guest);

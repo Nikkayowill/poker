@@ -10,6 +10,7 @@ type FarmPage = Window & { __stackacres: { scene: {
   area: { exits: { x: number; y: number; w: number; h: number; to: string }[] };
   npcSprites: Map<string, { sprite: { x: number; y: number } }>;
 } } };
+const keyCodes: Record<string, number> = { ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40 };
 const location = (page: Page) => page.evaluate(() => {
   const { areaName, pos } = (window as unknown as FarmPage).__stackacres.scene;
   return { area: areaName, ...pos };
@@ -60,7 +61,7 @@ async function walk(page: Page, to: { x: number; y: number }, nextArea?: string)
         if (nextArea && from.area === nextArea) return;
         expect(from.area, "walking should not enter an unrelated building").toBe(start.area);
         const dx = point.x - from.x, dy = point.y - from.y;
-        if (Math.hypot(dx, dy) < 4) break;
+        if (Math.hypot(dx, dy) < 6) break;
         const ms = Math.max(40, Math.min(250, Math.hypot(dx, dy) / 72 * 800));
         if (data.touch) {
           const box = await page.locator(".sa-joystick").boundingBox();
@@ -75,9 +76,9 @@ async function walk(page: Page, to: { x: number; y: number }, nextArea?: string)
         } else {
           const keys = [Math.abs(dx) > 2 ? dx > 0 ? "ArrowRight" : "ArrowLeft" : null,
             Math.abs(dy) > 2 ? dy > 0 ? "ArrowDown" : "ArrowUp" : null].filter((key): key is string => Boolean(key));
-          await Promise.all(keys.map((key) => cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key, code: key, windowsVirtualKeyCode: { ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40 }[key as "ArrowLeft"] })));
+          await Promise.all(keys.map((key) => cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key, code: key, windowsVirtualKeyCode: keyCodes[key] })));
           await new Promise((resolve) => setTimeout(resolve, ms));
-          await Promise.all(keys.map((key) => cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key, code: key, windowsVirtualKeyCode: { ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40 }[key as "ArrowLeft"] })));
+          await Promise.all(keys.map((key) => cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key, code: key, windowsVirtualKeyCode: keyCodes[key] })));
         }
       }
     }
@@ -166,12 +167,13 @@ for (const device of [
 
       await walk(page, { x: 4, y: 604 }, "roadside");
       await walk(page, { x: 4, y: 152 }, "city");
-      const iris = await page.evaluate(() => {
-        const sprite = (window as unknown as FarmPage).__stackacres.scene.npcSprites.get("iris")!.sprite;
-        return { x: sprite.x, y: sprite.y };
-      });
-      await walk(page, { x: iris.x, y: iris.y + 20 });
-      await tapWorld(page, iris);
+      const shopDoor = doorOf("city", "generalstore");
+      await walk(page, { x: shopDoor.x, y: shopDoor.y + 64 });
+      await tapWorld(page, shopDoor);
+      await expect.poll(async () => (await location(page)).area).toBe("generalstore");
+      const shopCounter = propCentre("generalstore", "generalstore-counter");
+      await walk(page, { x: shopCounter.x, y: shopCounter.y + 40 });
+      await tapWorld(page, shopCounter);
       const buyer = page.getByRole("dialog", { name: "General Store" });
       await expect(buyer).toBeVisible();
       const before = await view();
@@ -179,6 +181,8 @@ for (const device of [
       await expect.poll(async () => (await view()).profile.goldBalance).toBeGreaterThan(before.profile.goldBalance);
       await page.screenshot({ path: info.outputPath("first-sale.png") });
       await press(buyer.getByRole("button", { name: "Close", exact: true }));
+      const shopExit = doorOf("generalstore", "city");
+      await walk(page, { x: shopExit.x, y: shopExit.y + 28 }, "city");
       const stall = { x: 480, y: 620 };
       await walk(page, stall);
       const cora = await page.evaluate(() => {

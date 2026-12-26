@@ -218,7 +218,6 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
             p().onReady();
           },
           onUseSquare: (square) => p().onUseSquare(square),
-          canUseSquare: (square) => p().canUseSquare(square),
           // The same three things as `cancel` below, which the keyboard's Escape calls.
           onCancel: () => {
             scopeRef.current?.giveUp();

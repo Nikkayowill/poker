@@ -582,7 +582,6 @@ export interface TopdownCallbacks {
   onCityScale: (maxZoom: number | null) => number;
   onReady: () => void;
   onUseSquare: (square: UseSquare) => void;
-  canUseSquare: (square: UseSquare) => boolean;
   onCancel: () => void;
   /** What stands in front of him, said only when his tile, his facing or an action changes. Null where nothing can be worked: indoors, mid-cast, mid-crossing. */
   onFront: (probe: FrontProbe | null) => void;
@@ -1145,7 +1144,11 @@ export class TopdownScene extends Phaser.Scene {
     if (this.areaName === "homestead") this.hand.update(time, delta, this.grid, this.reducedMotion);
     if (this.charging !== null) this.updateCharge(time);
     if (this.sprinklerKind !== null) this.updateSprinklerPreview();
-    if (this.useDown && this.isWalking()) this.useSquare(true);
+    // With the mouse over a square, holding Use works whatever it is moved across.
+    if (this.useDown && this.charging === null) {
+      if (this.hover) this.strokeAimed();
+      else if (this.isWalking()) this.useSquare(true);
+    }
     this.checkNearWater();
     this.checkFront();
     this.updateHover(time);
@@ -2439,8 +2442,11 @@ export class TopdownScene extends Phaser.Scene {
   };
 
   private onPointerMove = (event: PointerEvent): void => {
+    if (event.pointerType === "mouse") {
+      this.hover = { x: event.clientX, y: event.clientY };
+      this.hoverMarkAt = 0;
+    }
     if (!this.touches.has(event.pointerId)) {
-      if (event.pointerType === "mouse") this.hover = { x: event.clientX, y: event.clientY };
       this.hoverLabel(event);
       return;
     }
@@ -2475,50 +2481,26 @@ export class TopdownScene extends Phaser.Scene {
   };
 
   private clearHover(): void {
+    if (!this.hover) return;
     this.hover = null;
-    this.hoverMark?.setVisible(false);
+    this.frontMark?.setVisible(false);
+    // Touch takes the corners back to the square in front of him.
+    this.frontDirty = true;
   }
 
   /**
-   * Outlines the square under a resting mouse: pale when a click there does something with what is in
-   * hand, red when it would only walk or do nothing. Re-read on a short timer as well as on a move,
+   * Puts the white corners on the square under the mouse. Re-read on a short timer as well as on a move,
    * because the camera and the farm both change under a still pointer.
    */
   private updateHover(time: number): void {
-    const hover = this.hover;
-    if (!hover) return;
-    if (this.travelling || this.cast || this.buildMode || this.gesture !== "none") {
-      this.hoverMark?.setVisible(false);
+    if (!this.hover) return;
+    if (this.travelling || this.cast || this.buildMode || this.area.indoor || this.gesture !== "none") {
+      this.placeFrontMark(null);
       return;
     }
     if (time - this.hoverMarkAt < HOVER_LOOK_MS) return;
     this.hoverMarkAt = time;
-    const rect = this.host.getBoundingClientRect();
-    const map = this.cssToMap(hover.x - rect.left, hover.y - rect.top);
-    const target = this.targetAt(map);
-    const square = this.bedSquareOf(target) ?? { mx: Math.floor(map.x / SOIL_TILE), my: Math.floor(map.y / SOIL_TILE) };
-    const can = this.canClick(target, map);
-    if (!this.hoverMark || !this.hoverMark.active) this.hoverMark = this.keep(this.add.graphics().setDepth(10_000));
-    this.hoverCan = can;
-    this.hoverMark
-      .clear()
-      .lineStyle(1, can ? 0xfff4d2 : 0xe0655a, can ? 0.95 : 0.6)
-      .strokeRect(square.mx * SOIL_TILE + 0.5, square.my * SOIL_TILE + 0.5, SOIL_TILE - 1, SOIL_TILE - 1)
-      .setVisible(true);
-  }
-
-  /** Whether a click on this would do more than walk there. */
-  private canClick(target: Target, map: Point): boolean {
-    if (target.kind === "npc") return target.name !== POSTMAN;
-    if (target.kind === "tag") return !this.spentTag(target);
-    const at = this.mapToCss(map);
-    if (target.kind === "unit") {
-      return this.callbacks.canUseSquare({ tile: this.tileOfUnit.get(target.id) ?? null, unitId: target.id, at, stroke: false, picked: true });
-    }
-    if (target.kind === "field") {
-      return this.callbacks.canUseSquare({ tile: soilTileAt(target.world.x, target.world.y), unitId: null, at, stroke: false, picked: true });
-    }
-    return false;
+    this.placeFrontMark(tileCentre(this.aim()!.square, SOIL_TILE));
   }
 
   /** Right click or Escape: drop the walk, the held row and a line not yet taken. A swing already going lands. */
@@ -2820,6 +2802,10 @@ export class TopdownScene extends Phaser.Scene {
     const named = this.nameOfTarget(target);
     if (named) this.landmarks.show(named, map, this.time.now, TAP_LABEL_MS);
     else this.landmarks.hide();
+    if (this.stick) {
+      this.useWhileSteering(target, map);
+      return;
+    }
     // A building with a door (the barn, the workshop) is walked into: its exit is named for the building's tag,
     // and what opens its menu stands inside.
     // The restaurant's only once it is his; until then its front and its board are walked up to and read.
@@ -3940,6 +3926,20 @@ export class TopdownScene extends Phaser.Scene {
     if (this.useDown === down) return;
     this.useDown = down;
     if (down) this.stroked.clear();
+    const aimed = down ? this.aim() : null;
+    if (aimed) {
+      // A held row runs the way he faces, so a square right beside him is one he can charge.
+      const side = this.sideOf(aimed.square);
+      if (side && this.chargeable && !this.isWalking()) {
+        this.facing = side;
+        this.stand();
+      } else {
+        const tile = this.soilSquareAt(tileCentre(aimed.square, SOIL_TILE));
+        if (tile) this.stroked.add(soilTileKey(tile.tx, tile.ty));
+        this.tapAt(aimed.client.x, aimed.client.y, true);
+        return;
+      }
+    }
     if (!down) {
       this.stroked.clear();
       // Let go while the row was showing: work it. Let go sooner: it was a plain press.
@@ -3984,7 +3984,9 @@ export class TopdownScene extends Phaser.Scene {
    */
   private updateSprinklerPreview(): void {
     const kind = this.sprinklerKind;
-    const tile = kind && this.bedArea() && !this.travelling ? this.frontSquare(false).tile : null;
+    const aimed = this.aim();
+    const tile = !kind || !this.bedArea() || this.travelling ? null
+      : aimed ? this.soilSquareAt(tileCentre(aimed.square, SOIL_TILE)) : this.frontSquare(false).tile;
     const standing = tile ? this.sprinklers.some((sprinkler) => sprinkler.tx === tile.tx && sprinkler.ty === tile.ty) : false;
     const shown = kind && tile && !standing && isSprinklerSoilTile(tile.tx, tile.ty);
     const key = shown ? `${kind}:${sprinklerKey(tile.tx, tile.ty)}` : "";
@@ -4160,7 +4162,70 @@ export class TopdownScene extends Phaser.Scene {
     const key = square.tile ? soilTileKey(square.tile.tx, square.tile.ty) : null;
     if (!strokeWorks(stroke, key, this.stroked)) return;
     if (key !== null) this.stroked.add(key);
-    this.callbacks.onUseSquare(row ? { ...square, row: true } : square);
+    this.callbacks.onUseSquare({ ...square, row, picked: this.hover !== null });
+  }
+
+  /** The square the mouse is on, which the white corners sit on and Use works. Null for touch and off the map. */
+  private aim(): { client: Point; map: Point; square: MapTile } | null {
+    const client = this.hover;
+    if (!client) return null;
+    const rect = this.host.getBoundingClientRect();
+    const map = this.cssToMap(client.x - rect.left, client.y - rect.top);
+    return { client, map, square: this.squareOf(this.targetAt(map), map) };
+  }
+
+  /** A crop's sprite stands taller than its bed, so the bed wins over the square the pointer is in. */
+  private squareOf(target: Target, map: Point): MapTile {
+    return this.bedSquareOf(target) ?? { mx: Math.floor(map.x / SOIL_TILE), my: Math.floor(map.y / SOIL_TILE) };
+  }
+
+  /** Whether a square is one of the eight around him. */
+  private isNextTo(square: MapTile): boolean {
+    const dx = Math.abs(square.mx - Math.floor(this.pos.x / SOIL_TILE));
+    const dy = Math.abs(square.my - Math.floor(this.pos.y / SOIL_TILE));
+    return Math.max(dx, dy) === 1;
+  }
+
+  /** Which way a square directly beside him lies, or null when it is not one of those four. */
+  private sideOf(square: MapTile): Dir | null {
+    const here = { mx: Math.floor(this.pos.x / SOIL_TILE), my: Math.floor(this.pos.y / SOIL_TILE) };
+    if (!besideSquare(here, square)) return null;
+    return square.mx > here.mx ? "right" : square.mx < here.mx ? "left" : square.my > here.my ? "down" : "up";
+  }
+
+  /** Use held with the mouse: works each bed beside him once as the pointer or he moves onto it. */
+  private strokeAimed(): void {
+    const aimed = this.aim();
+    // Still walking to the square the press asked for.
+    if (!aimed || this.pending || !this.isNextTo(aimed.square)) return;
+    const centre = tileCentre(aimed.square, SOIL_TILE);
+    const tile = this.soilSquareAt(centre);
+    const key = tile ? soilTileKey(tile.tx, tile.ty) : null;
+    if (!strokeWorks(true, key, this.stroked) || key === null) return;
+    this.stroked.add(key);
+    this.facing = this.headingFor(centre.x - this.pos.x, centre.y - this.pos.y);
+    this.callbacks.onUseSquare({
+      tile, unitId: this.unitTiles.get(key) ?? null, at: this.mapToCss(centre), stroke: true, facing: this.facing, picked: true,
+    });
+  }
+
+  /**
+   * A click while the movement keys are held. He is being steered, so nothing sends him walking: what is
+   * next to him is worked as he goes and anything farther off is out of reach.
+   */
+  private useWhileSteering(target: Target, map: Point): void {
+    const square = this.squareOf(target, map);
+    const near = this.bedSquareOf(target) || target.kind === "nothing"
+      ? this.isNextTo(square)
+      : this.inReach(target, this.pos);
+    if (!near) {
+      this.floatAt(this.mapToCss(map), "Can't reach that from here", "deny");
+      return;
+    }
+    const centre = tileCentre(square, SOIL_TILE);
+    this.facing = this.headingFor(centre.x - this.pos.x, centre.y - this.pos.y);
+    if (target.kind !== "nothing") this.fire(target);
+    else if (this.bedArea()) this.callbacks.onUseSquare({ tile: null, unitId: null, at: this.mapToCss(map), stroke: false, bare: true });
   }
 
   /** The square in front of him, with the crop on it or the nearest animal. */
@@ -4209,8 +4274,10 @@ export class TopdownScene extends Phaser.Scene {
 
   private probeFront(): void {
     this.frontTarget = null;
+    // A mouse owns the corners (`updateHover`); only touch has them follow the way he faces.
+    const mouse = document.documentElement.dataset.saInput === "mouse";
     if (!this.booted || this.travelling || this.cast || this.area.indoor) {
-      this.placeFrontMark(null);
+      if (!mouse) this.placeFrontMark(null);
       this.callbacks.onFront(null);
       return;
     }
@@ -4221,7 +4288,7 @@ export class TopdownScene extends Phaser.Scene {
     }
     const square = this.frontSquare(false);
     // Nothing worth a button in front of him means the shell hides it, so there is no mark either.
-    this.placeFrontMark(this.smartLit ? ahead : null);
+    if (!mouse) this.placeFrontMark(this.smartLit ? ahead : null);
     this.callbacks.onFront({ square, world: square.world ?? null });
   }
 
@@ -6403,9 +6470,7 @@ export class TopdownScene extends Phaser.Scene {
   private marker: Phaser.GameObjects.Graphics | null = null;
   /** Where the mouse rests over the map, in client pixels. Null for touch and off the map. */
   private hover: Point | null = null;
-  private hoverMark: Phaser.GameObjects.Graphics | null = null;
   private hoverMarkAt = 0;
-  private hoverCan = false;
   /** The tap being acted on came from a mouse, so a tool picked by hand is the one it uses. */
   private mouseTap = false;
 

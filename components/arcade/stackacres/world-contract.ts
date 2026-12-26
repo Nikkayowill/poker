@@ -485,8 +485,6 @@ export interface StackAcresWorldProps {
    * shell now; it replaced the drag tokens and the seed ring.
    */
   onUseSquare: (square: UseSquare) => void;
-  /** Whether using this square now would do something, for the mouse's hover outline. Changes nothing. */
-  canUseSquare: (square: UseSquare) => boolean;
   /** A number key picked belt slot `slot`, counted from 1. */
   onToolKey: (slot: number) => void;
   /** Right click or Escape: put away whatever is half started. */

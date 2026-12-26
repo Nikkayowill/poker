@@ -227,7 +227,6 @@ import {
   BELT_TOOL_DEFS,
   BELT_TOOLS,
   WATER_TOOLS,
-  isLiveAction,
 } from "@/lib/stackacres/toolbelt";
 import type { FrontProbe, UseSquare } from "./world-contract";
 import { WATER_CAPACITY, waterCapacity } from "@/lib/stackacres/water-can";
@@ -4374,18 +4373,6 @@ function StackAcresFarmScreen({
     [rowRunFor],
   );
 
-  /** Whether a click here would do something: the same reading `onUseSquare` makes, without doing it. */
-  const canUseSquare = useCallback(
-    (square: UseSquare) => {
-      const unit = square.unitId ? liveUnits.find((candidate) => candidate.id === square.unitId) ?? null : null;
-      const { targetFor, beltContext } = beltView();
-      const soil = targetFor(square.tile, unit);
-      const tool = square.picked && locksClicks(pinned) ? pinned : resolveSmartAction({ world: null, soil, ctx: beltContext, pinned, nearWater }).tool ?? pinned;
-      return isLiveAction(resolveBeltAction(tool, soil, beltContext));
-    },
-    [beltView, liveUnits, nearWater, pinned],
-  );
-
   const onUseSquare = useCallback(
     (square: UseSquare) => {
       const unit = square.unitId ? liveUnits.find((candidate) => candidate.id === square.unitId) ?? null : null;
@@ -5227,7 +5214,6 @@ function StackAcresFarmScreen({
               greenhouse={greenhouse}
               greenhouseGhost={greenhousePlace.ghost}
               onUseSquare={onUseSquare}
-              canUseSquare={canUseSquare}
               onToolKey={onToolKey}
               onCancel={onCancelControls}
               useKeyLabel={smart.word || "Use"}

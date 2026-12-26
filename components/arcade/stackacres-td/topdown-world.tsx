@@ -13,6 +13,7 @@ import type { StackAcresWorldProps } from "../stackacres/world-contract";
 import { StackAcresJoystick } from "./joystick";
 import { StackAcresDesktopControls } from "./desktop-controls";
 import { StackAcresUseKey } from "./use-key";
+import { useInputMode } from "./use-input-mode";
 import { cityResolution } from "./city-view";
 import type { TopdownScene } from "./scene";
 
@@ -217,6 +218,13 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
             p().onReady();
           },
           onUseSquare: (square) => p().onUseSquare(square),
+          canUseSquare: (square) => p().canUseSquare(square),
+          // The same three things as `cancel` below, which the keyboard's Escape calls.
+          onCancel: () => {
+            scopeRef.current?.giveUp();
+            sceneRef.current?.cancel();
+            p().onCancel();
+          },
           onUseCharge: (square) => p().onUseCharge(square),
           onGroundTap: (zone, at, world) => p().onGroundTap(zone, at, world),
           onBarnTap: () => p().onBarnTap(),
@@ -508,6 +516,13 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
     [],
   );
 
+  useInputMode();
+  const cancel = useCallback(() => {
+    scopeRef.current?.giveUp();
+    sceneRef.current?.cancel();
+    propsRef.current.onCancel();
+  }, []);
+  const onToolKey = useCallback((slot: number) => propsRef.current.onToolKey(slot), []);
   const onStick = useCallback((push: Point | null) => sceneRef.current?.setStick(push), []);
   // Phaser's input manager is disabled. Intercept only an in-range tap
   // or an aiming hold before the map turns that press into a walk.
@@ -516,7 +531,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
     if (!host) return;
     let held: number | null = null;
     const down = (event: PointerEvent) => {
-      if (!scopeRef.current || held !== null) return;
+      if (!scopeRef.current || held !== null || event.button !== 0) return;
       const rect = host.getBoundingClientRect();
       if (!scopeRef.current.pressAt(event.clientX - rect.left, event.clientY - rect.top)) return;
       held = event.pointerId;
@@ -682,7 +697,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
     <>
       <div ref={hostRef} className="sa-world sa-world-topdown" aria-hidden="true" />
       <StackAcresJoystick onStick={onStick} hidden={castLocked} />
-      <StackAcresDesktopControls onStick={onStick} onUseHeld={onUseHeld} hidden={castLocked} />
+      <StackAcresDesktopControls onStick={onStick} onUseHeld={onUseHeld} onToolKey={onToolKey} onCancel={cancel} hidden={castLocked} />
       <StackAcresUseKey
         onHeld={onUseHeld}
         label={props.useKeyLabel}

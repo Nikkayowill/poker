@@ -116,7 +116,8 @@ test("a watering still on its way at bedtime counts for the night, and the summa
     });
     const use = page.locator(".sa-use-key");
     await expect(use).not.toHaveClass(/is-away/);
-    await use.click();
+    // A mouse has no Use key on screen: E does its job.
+    await page.keyboard.press("e");
 
     await place(page, "farmhouse", BEDSIDE);
     await page.waitForTimeout(800);

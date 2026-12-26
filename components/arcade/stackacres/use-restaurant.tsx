@@ -64,6 +64,7 @@ export interface RestaurantShell {
   ghost: RestaurantGhost | null;
   buildMode: boolean;
   onBuildTap: (tile: Cell) => void;
+  cancel: () => void;
   onTap: (what: RestaurantTap) => void;
   onStaffTap: (name: string) => void;
   ui: ReactNode;
@@ -262,7 +263,7 @@ export function useRestaurant({
     </>
   );
 
-  return { scene, ghost: arrange.ghost, buildMode: arrange.buildMode, onBuildTap: arrange.onBuildTap, onTap, onStaffTap, ui };
+  return { scene, ghost: arrange.ghost, buildMode: arrange.buildMode, onBuildTap: arrange.onBuildTap, cancel: arrange.cancel, onTap, onStaffTap, ui };
 }
 
 /** The shift, who is waiting and the orders that still need the kitchen, or what stops the doors opening. */

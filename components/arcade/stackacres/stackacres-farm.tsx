@@ -225,6 +225,10 @@ import {
   type BeltContext,
   type BeltTarget,
   type BeltTool,
+  BELT_TOOL_DEFS,
+  BELT_TOOLS,
+  WATER_TOOLS,
+  isLiveAction,
 } from "@/lib/stackacres/toolbelt";
 import type { FrontProbe, UseSquare } from "./world-contract";
 import { WATER_CAPACITY, waterCapacity } from "@/lib/stackacres/water-can";
@@ -928,6 +932,12 @@ function farmFieldsOf(data: Partial<StackAcresResponse>): Partial<FarmFields> {
     fields.wheatPlots = data.wheatPlots;
   }
   return fields;
+}
+
+/** A click with a tool picked by hand uses that tool. The Hand leaves the choice to the Smart Action, and so
+ *  does the seed pouch: picking it says what to plant, and the same clicks still dig, water and harvest. */
+function locksClicks(tool: BeltTool): boolean {
+  return tool !== "hand" && tool !== "seeds";
 }
 
 /**
@@ -3419,6 +3429,19 @@ function StackAcresFarmScreen({
     farmNow,
     farmerTile,
   });
+
+  /** Right click or Escape over the farm: put away whatever is half started. Sheets and dialogs close themselves. */
+  const onCancelControls = () => {
+    setSeedWheelOpen(false);
+    setBagOpen(false);
+    setKitOpen(false);
+    setArmedLift(null);
+    build.cancel();
+    arrange.cancel();
+    restaurant.cancel();
+    herdPlace.cancel();
+    greenhousePlace.cancel();
+  };
   const onRestaurantStaffTap = restaurant.onStaffTap;
   const onStaffTap = useCallback(
     (name: string) => (onRestaurantMap ? onRestaurantStaffTap(name) : setDesk({ tab: "staff", focus: name })),
@@ -3594,6 +3617,20 @@ function StackAcresFarmScreen({
       nonce: Date.now(),
     });
   }, [hoeLifting]);
+
+  /** A number key, counted along the belt. Pressing the held one again is the slot's second press. */
+  const onToolKey = useCallback(
+    (slot: number) => {
+      const next = [...BELT_TOOLS, ...WATER_TOOLS][slot - 1];
+      if (!next || (next === "rod" && !nearWater)) return;
+      const openWheel = next === "seeds" && (pinned === "seeds" || !seed);
+      if (next !== pinned) pickBeltTool(next);
+      else if (next === "hoe") return toggleHoeLift();
+      if (openWheel) setSeedWheelOpen(true);
+      else setLastCollect({ text: BELT_TOOL_DEFS[next].label, nonce: Date.now() });
+    },
+    [nearWater, pinned, seed, pickBeltTool, toggleHoeLift],
+  );
 
   /** Scythe or Mower, from the picker beside the Mow key or the shop. */
   const pickCutter = useCallback((next: StackAcresCutter) => {
@@ -4331,6 +4368,18 @@ function StackAcresFarmScreen({
     [rowRunFor],
   );
 
+  /** Whether a click here would do something: the same reading `onUseSquare` makes, without doing it. */
+  const canUseSquare = useCallback(
+    (square: UseSquare) => {
+      const unit = square.unitId ? liveUnits.find((candidate) => candidate.id === square.unitId) ?? null : null;
+      const { targetFor, beltContext } = beltView();
+      const soil = targetFor(square.tile, unit);
+      const tool = square.picked && locksClicks(pinned) ? pinned : resolveSmartAction({ world: null, soil, ctx: beltContext, pinned, nearWater }).tool ?? pinned;
+      return isLiveAction(resolveBeltAction(tool, soil, beltContext));
+    },
+    [beltView, liveUnits, nearWater, pinned],
+  );
+
   const onUseSquare = useCallback(
     (square: UseSquare) => {
       const unit = square.unitId ? liveUnits.find((candidate) => candidate.id === square.unitId) ?? null : null;
@@ -4343,7 +4392,7 @@ function StackAcresFarmScreen({
         if (!square.stroke) world.current?.useFront();
         return;
       }
-      const tool = plan.tool ?? pinned;
+      const tool = square.picked && locksClicks(pinned) ? pinned : plan.tool ?? pinned;
       const action = resolveBeltAction(tool, soil, beltContext);
       // Held and let go over a row a better hoe or can reaches, the whole row is worked; a plain press is one bed.
       const found = square.row ? rowRunFor(square.tile, square.facing, tool) : null;
@@ -5210,6 +5259,9 @@ function StackAcresFarmScreen({
               greenhouse={greenhouse}
               greenhouseGhost={greenhousePlace.ghost}
               onUseSquare={onUseSquare}
+              canUseSquare={canUseSquare}
+              onToolKey={onToolKey}
+              onCancel={onCancelControls}
               useKeyLabel={smart.word || "Use"}
               useKeyWord={smart.word}
               useKeyIcon={smart.kind === "none" ? null : smart.icon}

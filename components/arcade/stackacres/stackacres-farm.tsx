@@ -244,7 +244,7 @@ import {
   type StackAcresEnergyAnchor,
 } from "@/lib/stackacres/energy";
 import { NOT_SLEEPY, canSleepAt, clockLabel, farmClockAt, gameDayAt, gameHourAt, growDayAt, isNightHour, offsetAfterSleep, WAKE_HOUR } from "@/lib/stackacres/clock";
-import { cropsRainMissed } from "@/lib/stackacres/weather";
+import { cropsRainMissed, forecast, cropStress } from "@/lib/stackacres/weather";
 import { AXE_SWING_ENERGY, TOO_TIRED_TO_CHOP, type AxeLevel, type AxePayment } from "@/lib/stackacres/axe";
 import { shelfFeedFor } from "@/lib/stackacres/feeding";
 import { StackAcresHouse } from "./stackacres-house";
@@ -346,6 +346,8 @@ import { comboLabel, nextCombo, type ComboState } from "@/lib/stackacres/combo";
 import { useAcreDeed } from "./acre-deed";
 import { acreGate, acresView, type StackAcresAcresView } from "@/lib/stackacres/acres";
 import { herdSquares, isHerdStock } from "@/lib/stackacres/herd";
+import { marketQuote, npcLine } from "@/lib/stackacres/regional-supply";
+import { calendar, outdoorDays, plantingWindow, regions } from "@/lib/stackacres/regional";
 import type { GroceryView } from "@/lib/stackacres/grocery";
 import type { RestaurantView } from "@/lib/stackacres/restaurant";
 import type { LoungeView } from "@/lib/stackacres/lounge";
@@ -1390,6 +1392,11 @@ function StackAcresFarmScreen({
   const [influence, setInfluence] = useState(0);
   const [celebrate, setCelebrate] = useState<{ unitId: string; nonce: number } | null>(null);
   const [lastCollect, setLastCollect] = useState<{ text: string; nonce: number } | null>(null);
+  useEffect(() => {
+    if (!lastCollect) return;
+    const timer = window.setTimeout(() => setLastCollect(null), 2100);
+    return () => window.clearTimeout(timer);
+  }, [lastCollect]);
   /** Ray's own line, when a care streak earns one of his three gifts
    *  (lib/stackacres/barn.ts CARE_GIFT_LADDER). A sentence rather than a
    *  number, so it gets its own quiet banner and a long enough beat to read
@@ -5106,10 +5113,33 @@ function StackAcresFarmScreen({
         </div>
         <div className="sa-hud">
           {/* The farm clock, in the row with Energy and Gold rather than hanging under it. */}
-          <p className="sa-clock" title="Time on the farm. A day lasts 15 minutes. Sleep in your bed from 6 PM to fill your energy.">
+          <button type="button" className="sa-clock" popoverTarget="sa-forecast" title="Farm time and regional forecast">
             {isNightHour(clockHour) ? <Moon size={14} aria-hidden="true" /> : <Sun size={14} aria-hidden="true" />}
             <strong>{clockLabel(clockHour)}</strong>
-          </p>
+          </button>
+          <section popover="auto" id="sa-forecast" className="sa-forecast" aria-label="Regional forecast">
+            <button type="button" className="sa-store-close" aria-label="Close forecast" popoverTarget="sa-forecast" popoverTargetAction="hide">
+              <X size={16} aria-hidden="true" />
+            </button>
+            <h2>{calendar(growDay).name} · Day {calendar(growDay).date} of 14</h2>
+            <table>
+              <thead><tr><th>Region</th><th>Today</th><th>Tomorrow</th><th>Day 3</th></tr></thead>
+              <tbody>
+                {Object.entries(regions).map(([region, { name }]) => (
+                  <tr key={region}>
+                    <th scope="row">{name}</th>
+                    {[0, 1, 2].map(i => {
+                      const weather = forecast(profile?.id ?? "", growDay + i, region as keyof typeof regions);
+                      return <td key={i}>{weather.temperature}°C<br />{weather.condition}</td>;
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <p>River Valley is home. Rain waters outdoor crops. Frost and storms delay deliveries a day.</p>
+            <p>Cool soil keeps potatoes, cabbage, celery and broccoli damp for an extra day. Greenhouses protect against extremes.</p>
+            <p>One day lasts 15 minutes. Sleep from 6 PM to refill energy.</p>
+          </section>
           <span
             className="sa-energy"
             title="Energy. Fishing, chopping and clearing land use it. Eat at your house to fill it up."
@@ -5140,7 +5170,7 @@ function StackAcresFarmScreen({
         </div>
       )}
 
-      {rainy && !inside && <div className="sa-rain" aria-label="Rainy day" role="status"><span>Rainy day · outdoor crops are watered</span></div>}
+      {rainy && <RainNotice inside={inside} />}
 
       <div className="sa-main">
         {/* The world. Everything after it inside .sa-field is chrome pinned
@@ -5488,20 +5518,43 @@ function StackAcresFarmScreen({
           <StackAcresSpeech
             who={SEED_SELLER}
             name={SEED_SELLER_NAME}
-            line="Ray sent you? Wheat is a forgiving crop: give it a bed, a drink and a little time. The rest can wait."
+            line="Ray sent you? Wheat is a forgiving crop. It grows without watering. The rest can wait."
           />
+          <p className="sa-stock-terms">River Valley · {calendar(growDay).name} {calendar(growDay).date} of 14 · Greenhouses grow year-round</p>
+          <p className="sa-stock-yield">{["Today", "Tomorrow", "Day 3"].map((label, i) => {
+            const weather = forecast(profile?.id ?? "", growDay + i);
+            return label + " " + weather.condition + " " + weather.temperature + "°C";
+          }).join(" · ")}</p>
           <div className="sa-stock-cards">
             {openSeeds.map((crop) => {
               const def = STACKACRES_CATALOGUE[crop];
               const held = seedStock[crop] ?? 0;
+              const days = outdoorDays(crop, growDay);
+              const quote = marketQuote(profile?.id ?? "", crop, growDay);
+              const future = marketQuote(profile?.id ?? "", crop, growDay + days);
+              const risk = STACKACRES_YIELDS[crop].quantity > 1 && cropStress(profile?.id ?? "", crop, growDay, days) >= 4;
+              const expected = STACKACRES_YIELDS[crop].quantity - Number(risk);
+              const { stock, next } = npcLine(profile?.id ?? "", crop, growDay);
               const pending = isPending(`buy-seed:${crop}`);
               const wantedFor = wantedForLine(STACKACRES_YIELDS[crop].item);
               return (
-                <div key={crop} className="sa-stock-card">
+                <div key={crop} className="sa-stock-card sa-seed-plan">
                   <h3>{def.label}</h3>
                   <p className="sa-stock-yield">
                     <StoreCost amount={def.seedCost} /> / seed
                   </p>
+                  <p className="sa-stock-wanted">Best outdoors · {plantingWindow(crop)} · {days} {days === 1 ? "day" : "days"}</p>
+                  {risk &&
+                    <p className="sa-stock-wanted">Weather risk · one fewer outdoors. Hand-water for a bonus or plant under glass.</p>}
+                  <p className="sa-stock-yield">Town buys at {quote.price} G · {quote.need} needed daily · {quote.shortage ? quote.shortage + " short" : "supplied"}</p>
+                  <p className="sa-stock-wanted">At harvest · {expected} × {future.price} G ≈ {expected * future.price - def.seedCost} G after seed, before care and upkeep</p>
+                  {!grocery?.owned && (
+                    <details>
+                      <summary>Grocery · {stock ? stock + " in stock" : "Sold out"} · Next delivery</summary>
+                      {regions[next.region].name} sends {next.quantity} in {next.arrival - growDay}d at 6 AM · {next.wholesale} G each + {next.freight} G freight
+                      {next.condition === "Storm" || next.condition === "Frost" ? " · " + next.condition + " delay" : ""}
+                    </details>
+                  )}
                   {cropPurpose(crop) && <p className="sa-stock-wanted">{cropPurpose(crop)}</p>}
                   {wantedFor && <p className="sa-stock-wanted">{wantedFor}</p>}
                   <BuyQuantityControls
@@ -5543,6 +5596,7 @@ function StackAcresFarmScreen({
 
       {townBuyer && (
         <TownBuyerSheet
+          market={{ profile: profile?.id ?? "", day: growDay }}
           buyer={townBuyer}
           inventory={processing.inventory}
           isPending={isPending}
@@ -6279,4 +6333,14 @@ function StackAcresFarmScreen({
       )}
     </main>
   );
+}
+
+function RainNotice({ inside }: { inside: boolean }) {
+  const [expired, setExpired] = useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setExpired(true), 3200);
+    return () => window.clearTimeout(timer);
+  }, []);
+  if (expired || inside) return null;
+  return <div className="sa-rain" aria-label="Rainy day" role="status"><span>Rainy day · outdoor crops are watered</span></div>;
 }

@@ -561,10 +561,13 @@ import { payStackAcresSale, recordStackAcresSale, settlePendingStackAcresSales }
 import { SAVE_GONE_REASON } from "@/lib/stackacres/save-visit";
 import { nextStage, repairBlock, repairBlockMessage, type RevivalStages } from "@/lib/stackacres/revival";
 import { advanceStackAcresRevival, readStackAcresRevival } from "./stackacres-revival-store";
-import { isRainyDay, rainyDaysAround } from "@/lib/stackacres/weather";
+import { procure, settleGrocery, type OrderIntent } from "@/lib/stackacres/grocery-orders";
+import { marketQuote } from "@/lib/stackacres/regional-supply";
+import { cropStress, isRainyDay, rainyDaysAround } from "@/lib/stackacres/weather";
 import {
   cropDaysOf,
   effectiveGrowDays,
+  plantingDays,
   growsByDays,
   sownCrop,
   waterCrop,
@@ -1642,7 +1645,7 @@ async function view(profile: PlayerProfile, now: Date, placeholderRevision = 0):
       workers: groceryState?.staff.length ?? 0,
       buildings: empireBuildings,
     },
-    grocery: groceryOwnershipEnabled() ? groceryView(groceryState, profile.id, now, storedRestaurant?.staff.map((hire) => hire.name)) : null,
+    grocery: groceryOwnershipEnabled() ? groceryView(groceryState, profile.id, now, storedRestaurant?.staff.map((hire) => hire.name), growDayAt(now.getTime(), clockOffset), clockOffset) : null,
     lounge: loungeView(storedLounge, now),
     restaurant: restaurantView(storedRestaurant, groceryState?.staff ?? [], profile.id, now, clockOffset),
   };
@@ -2755,19 +2758,25 @@ function handView(hand: StoredHiredHand): HiredHandView {
  * only for estimates; an animal keeps its real-time `readyAt`.
  */
 function cropStart(
+  profileId: string,
   stock: StackAcresStock,
   durationMs: number,
   multiplier: number,
   inGreenhouse: boolean,
   now: Date,
   day: number,
-): { readyAt: Date; crop: CropDays | null } {
+  permanent = false,
+): { readyAt: Date; crop: CropDays | null; yieldQuantity?: number } {
   if (!growsByDays(stock)) return { readyAt: new Date(now.getTime() + Math.round(durationMs * multiplier)), crop: null };
   const crop = sownCrop(
-    effectiveGrowDays(stock, multiplier * (inGreenhouse ? GREENHOUSE_GROWTH_MULTIPLIER : 1)),
+    plantingDays(stock, day, multiplier * (inGreenhouse ? GREENHOUSE_GROWTH_MULTIPLIER : 1), inGreenhouse),
     day,
   );
-  return { readyAt: new Date(now.getTime() + crop.growDays * STACKACRES_DAY_MS), crop };
+  const exposed = !permanent && isStackAcresCrop(stock) && !inGreenhouse && cropStress(profileId, stock, day, crop.growDays) >= 4;
+  return {
+    readyAt: new Date(now.getTime() + crop.growDays * STACKACRES_DAY_MS), crop,
+    ...(exposed ? { yieldQuantity: Math.max(1, baseYieldQuantity(stock) - 1) } : {}),
+  };
 }
 
 /** The farm's growing day, which crops are aged against (lib/stackacres/clock.ts `growDayAt`). */
@@ -3092,7 +3101,7 @@ export async function buyStackAcresStock(
           // Snapshotted here for good, the same as the sow path: the bed's
           // growth multiplier is baked into the crop's `growDays` once and never
           // re-derived at collection.
-          ...cropStart(stock, def.durationMs, soilAssignment.growthMultiplier, false, now, buyDay),
+          ...cropStart(profile.id, stock, def.durationMs, soilAssignment.growthMultiplier, false, now, buyDay, true),
           lastFedAt: def.hungerMs === null ? null : now,
           // Dry seed until watered, same as the sow path.
           lastWateredAt: null,
@@ -3304,7 +3313,7 @@ export async function stockStackAcres(
           stake: def.seedCost,
           yieldQuantity: baseYield,
           startedAt: now,
-          ...cropStart(stock, def.durationMs, soilAssignment.growthMultiplier, inGreenhouse, now, sowDay),
+          ...cropStart(profile.id, stock, def.durationMs, soilAssignment.growthMultiplier, inGreenhouse, now, sowDay),
           // An animal counts as fed the moment it arrives; a crop never eats.
           lastFedAt: def.hungerMs === null ? null : now,
           // A crop goes in as dry seed and starts growing once it is watered.
@@ -3446,7 +3455,7 @@ export async function stockStackAcresGroup(
           stake: def.seedCost,
           yieldQuantity: produce.quantity,
           startedAt: now,
-          ...cropStart(stock, def.durationMs, growthMultiplier, false, now, rowDay),
+          ...cropStart(profile.id, stock, def.durationMs, growthMultiplier, false, now, rowDay),
           lastFedAt: null,
           lastWateredAt: null,
           permanent: false,
@@ -5466,13 +5475,13 @@ async function changeGrocery(
 ): Promise<GroceryState> {
   for (let attempt = 0; attempt < 4; attempt++) {
     const state = await requireGrocery(profileId, now);
-    const settled = settleTill(state.till, state.stock, groceryRatesOf(state), now);
-    const effective = { ...state, till: settled.till, stock: settled.stock };
+    const effective = settleGrocery(state, profileId, now, state.supply ? await readStackAcresClockOffset(profileId) : 0);
     const changed = change(effective);
     const next = {
       staff: changed.staff ?? effective.staff,
       layout: changed.layout ?? effective.layout,
       stock: changed.stock ?? effective.stock,
+      supply: changed.supply ?? effective.supply,
       till: changed.till ?? effective.till,
       collected: changed.collected ?? state.collected,
       loanOwed: changed.loanOwed ?? effective.loanOwed,
@@ -5677,6 +5686,28 @@ export async function collectStackAcresGroceryTill(token: string, now = new Date
   }, till.write);
   await payReceipt(till.receipt(), profile.id);
   return { ...(await view(await ensureProfile(token), now)), groceryPaid: pay, groceryToLoan: toLoan };
+}
+
+export async function orderStackAcresGrocery(token: string, input: OrderIntent, now = new Date()) {
+  requireGroceryOpen();
+  const profile = await ensureProfile(token);
+  const day = await farmGrowDay(profile.id, now);
+  await changeGroceryChecked(profile.id, now, state => {
+    if (input.version !== state.version || input.day !== day) {
+      throw new StackAcresRequestError("The offer changed. Check today’s prices.", 409);
+    }
+    if (input.mode === "stop") {
+      if (!state.supply) throw new StackAcresRequestError("No standing orders.", 409);
+      return { supply: { ...state.supply, automatic: state.supply.automatic.filter(rule => rule.crop !== input.crop) } };
+    }
+    if (groceryRatesOf(state).stockCapacityPerHour.produce <= 0) {
+      throw new StackAcresRequestError("Staff a produce island before ordering.", 409);
+    }
+    const result = procure(state, profile.id, day, input, input.mode === "auto");
+    if (typeof result === "string") throw new StackAcresRequestError(result, 409);
+    return result;
+  });
+  return view(profile, now);
 }
 
 /** Deposits farm goods into the owned store, whether carried to its stockroom or sent by the farm truck. */
@@ -7775,7 +7806,7 @@ export async function requestStackAcresContract(
   // not a bad draw -- it is a permanent block on every future one. See
   // lib/stackacres/contracts.ts's header.
   const producible = await contractableFor(profile.id);
-  const def = drawContract(producible, secureRandom);
+  const def = drawContract(producible, secureRandom, { profile: profile.id, day: await farmGrowDay(profile.id, now) });
   if (!def) {
     throw new StackAcresRequestError(
       "The town has nothing to ask for yet. Place a machine first.",
@@ -7843,7 +7874,7 @@ export async function passStackAcresContract(
   // anything simply ends up with an empty board, exactly as it would after
   // filling one.
   const producible = await contractableFor(profile.id);
-  const def = drawContract(producible, secureRandom);
+  const def = drawContract(producible, secureRandom, { profile: profile.id, day: await farmGrowDay(profile.id, now) });
   if (def) await createStackAcresContract(profile.id, def);
 
   return view(profile, now);
@@ -8084,7 +8115,7 @@ export async function sellStackAcresItem(
     buyer: input.buyer,
     item,
     quantity: input.quantity,
-    price: machineItemSellPrice(item),
+    price: isStackAcresCrop(item) ? marketQuote(profile.id, item, await farmGrowDay(profile.id, now)).price : machineItemSellPrice(item),
     day: stackacresUpkeepDay(now),
     fee: await landFee(profile.id),
   });

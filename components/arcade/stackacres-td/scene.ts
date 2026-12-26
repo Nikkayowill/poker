@@ -199,6 +199,7 @@ import {
   DEFAULT_GROCERY_LAYOUT,
   GROCERY_ITEMS,
   GROCERY_SHELL,
+  OWNER_SQUARES,
   composeGroceryRoom,
   itemFootprint,
   itemSolid,
@@ -3057,6 +3058,15 @@ export class TopdownScene extends Phaser.Scene {
    */
   private propApproach(spec: PropSpec): { anchor: Point; face: Point; reach?: Footprint } {
     const at = { x: spec.x, y: spec.y };
+    // The register behind the manager’s counter is outside walking reach.
+    // Use the customer-side squares the layout already reserves for the desk.
+    if (this.areaName === "grocery" && spec.tag === "desk") {
+      const spots = OWNER_SQUARES.desk.map(({ tx, ty }) => ({
+        x: (tx + 0.5) * this.grid.tile, y: (ty + 0.5) * this.grid.tile,
+      }));
+      const distance = (spot: Point) => Math.hypot(spot.x - this.pos.x, spot.y - this.pos.y);
+      return { anchor: spots.sort((a, b) => distance(a) - distance(b))[0], face: at };
+    }
     const swung = spec.tag !== undefined && /^(tree|stone|land):/.test(spec.tag);
     const footprint = swung ? footprintOf(this.grid.tile, spec.blocks) : null;
     if (footprint) return { ...approachFootprint(this.grid, this.pos, at, footprint), reach: footprint };

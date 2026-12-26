@@ -572,17 +572,18 @@ describe("predictStackAcresAction: buying and selling stock", () => {
     expect(patch?.units?.[1].soilSlot).toBeNull();
   });
 
-  it("predicts 75% of the growing days on an enriched bed and spends the enrichment", () => {
+  it.each([[14, 5], [100, 7]])("applies enrichment before the seasonal adjustment on day %i", (day, expected) => {
     const patch = predictStackAcresAction(
       { action: "stock", stock: "corn", tx: 0, ty: 0 },
       ctx({
+        day,
         profile: profile({ goldBalance: 10_000 }),
         seedStock: { corn: 2 },
         soilTiles: [{ ...ONE_BED[0], enriched: true }],
       }),
     );
     const sown = patch?.units?.[0];
-    expect(sown?.growDays).toBe(Math.round((STACKACRES_CATALOGUE.corn.growDays ?? 0) * 0.75));
+    expect(sown?.growDays).toBe(expected);
     expect(patch?.soilTiles?.[0].enriched).toBe(false);
   });
 

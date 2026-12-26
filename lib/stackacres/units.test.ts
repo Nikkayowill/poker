@@ -325,7 +325,7 @@ describe("sown seed", () => {
     expect(cropUnit.seed).toBe(true);
     expect(cropUnit.state).toBe("dry");
     expect(cropUnit.isWatered).toBe(false);
-    expect(cropUnit.growDays).toBe(GROW_DAYS);
+    expect(cropUnit.growDays).toBe(9); // Winter adds three days.
     const hen = optimisticallyStockedUnit({ ...base, stock: "hen" });
     expect(hen.state).toBe("working");
     expect(hen.growDays).toBeUndefined();
@@ -334,7 +334,7 @@ describe("sown seed", () => {
   it("predicts a Greenhouse crop and an enriched bed as shorter, never below a day", () => {
     const base = { id: "n", permanent: false, nowMs: NOW.getTime(), day: DAY };
     expect(optimisticallyStockedUnit({ ...base, stock: "tomato", inGreenhouse: true }).growDays).toBe(4);
-    expect(optimisticallyStockedUnit({ ...base, stock: "tomato", inGreenhouse: false, enriched: true }).growDays).toBe(5);
+    expect(optimisticallyStockedUnit({ ...base, stock: "tomato", inGreenhouse: false, enriched: true }).growDays).toBe(7);
     expect(optimisticallyStockedUnit({ ...base, stock: "radish", inGreenhouse: true, enriched: true }).growDays).toBe(1);
   });
 

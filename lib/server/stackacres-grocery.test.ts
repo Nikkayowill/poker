@@ -14,6 +14,7 @@ import {
   buyStackAcresGroceryItem,
   buyStackAcresMarket,
   collectStackAcresGroceryTill,
+  orderStackAcresGrocery,
   payStackAcresMarketLoan,
   fireStackAcresGroceryWorker,
   hireStackAcresGroceryWorker,
@@ -363,5 +364,42 @@ describe("paying the Market's loan", () => {
     const settled = settleTill(state.till, state.stock, state.rates, at(48)).till;
     expect(second.groceryToLoan).toBe(0);
     expect(second.groceryPaid).toBe(Math.floor(settled.takings - settled.wages));
+  });
+});
+
+describe("regional orders", () => {
+  const order = { crop: "corn", region: "valley", quantity: 1, mode: "auto", version: 0 } as const;
+
+  it("keeps NPC decisions private and refuses unfunded and oversized orders", async () => {
+    const token = randomUUID();
+    const day = (await readStackAcres(token, T0)).grocery!.day;
+    await expect(orderStackAcresGrocery(token, { ...order, day }, T0)).rejects.toThrow("yours");
+    const farm = await owner();
+    await expect(orderStackAcresGrocery(farm.token, { ...order, day }, T0)).rejects.toThrow("earnings");
+    await expect(orderStackAcresGrocery(farm.token, { ...order, day: day + 4, quantity: 18 }, at(1))).rejects.toThrow("quantity");
+  });
+
+  it("charges the till once, preserves terms in the database shape, delivers and reorders", async () => {
+    const { token, id } = await owner();
+    const before = (await readStackAcres(token, at(1))).grocery!;
+    const request = { ...order, day: before.day };
+    const results = await Promise.allSettled([1, 2].map(() => orderStackAcresGrocery(token, request, at(1))));
+    expect(results.filter(r => r.status === "fulfilled")).toHaveLength(1);
+    const state = (await groceryStore.readGrocery(id))!;
+    const delivery = state.supply!.pending[0];
+    expect(state.supply!.spent).toBe(delivery.cost);
+    expect(state.till.takings).toBeCloseTo(settleTill(before.till, before.stock, before.rates, at(1)).till.takings - delivery.cost);
+    const row = groceryStore.groceryRow(state, state.version);
+    expect(groceryStore.stackAcresGroceryFromBatchRow(row)).toEqual(state);
+    const paid = await collectStackAcresGroceryTill(token, at(1));
+    expect(paid.grocery?.supply?.pending).toEqual([delivery]);
+    const arrival = at(1 + (delivery.arrival - before.day - 0.75) / 4);
+    const arrived = (await readStackAcres(token, arrival)).grocery!;
+    expect(arrived.stock.corn).toBe(1);
+    expect(arrived.supply?.pending).toHaveLength(0);
+    const later = (await readStackAcres(token, at(4))).grocery!;
+    expect(later.supply!.spent).toBeGreaterThan(delivery.cost);
+    const stopped = await orderStackAcresGrocery(token, { ...request, version: later.version, day: later.day, mode: "stop" }, at(4));
+    expect(stopped.grocery?.supply?.automatic).toEqual([]);
   });
 });

@@ -215,7 +215,9 @@ export function bankTill(till: GroceryTill, rates: Pick<GroceryRates, "takingsPe
   return { ...till, takings, wages, since: now.toISOString() };
 }
 
-/** Settles the elapsed period and consumes stocked goods before wholesale stock fills the remaining sales. */
+/** Produce customers leave empty-handed when the bin runs out. Packaged
+ * staples retain the existing wholesale margin, so the shop can still earn
+ * towards a delivery when all fresh bins are empty. */
 export function settleTill(
   till: GroceryTill,
   stock: GroceryStock,
@@ -242,10 +244,11 @@ export function settleTill(
     capacityLeft[bin] -= used;
     retailPremium += used * (machineItemSellPrice(item) * GROCERY_ECONOMY.retailMultiplier - GROCERY_ECONOMY.goldPerItem);
   }
+  const unfilled = Math.min(remaining, capacityLeft.produce);
   return {
     till: {
       ...till,
-      takings: till.takings + units * GROCERY_ECONOMY.goldPerItem + retailPremium,
+      takings: till.takings + (units - unfilled) * GROCERY_ECONOMY.goldPerItem + retailPremium,
       wages: till.wages + rates.wagesPerHour * hours,
       since: new Date(now.getTime()).toISOString(),
     },

@@ -28,7 +28,7 @@ import {
   cropDaysOf,
   growsByDays,
   cropProgress,
-  effectiveGrowDays,
+  plantingDays,
   isCropDry,
   isCropRipe,
   settleCrop,
@@ -569,6 +569,7 @@ export function withLocalClockUnit(unit: StackAcresUnitSnapshot, nowMs: number, 
   if (unit.state === "mucked") return unit;
   if (unit.growDays != null) {
     const crop = {
+      bedCrop: unit.stock,
       growDays: unit.growDays,
       daysGrown: unit.daysGrown ?? 0,
       settledDay: unit.settledDay ?? day,
@@ -668,6 +669,7 @@ export function optimisticallyWateredUnit(
   if (unit.growDays == null) return { ...unit, state: "working", careBonus };
   const watered = waterCrop(
     {
+      bedCrop: unit.stock,
       growDays: unit.growDays,
       daysGrown: unit.daysGrown ?? 0,
       settledDay: unit.settledDay ?? day,
@@ -710,9 +712,9 @@ export function optimisticallyStockedUnit(input: {
   // finishing sooner than predicted reads as a pleasant correction.
   const crop = growsByDays(input.stock)
     ? sownCrop(
-        effectiveGrowDays(
-          input.stock,
-          (input.inGreenhouse ? GREENHOUSE_GROWTH_MULTIPLIER : 1) * enrichedGrowthMultiplier(input.enriched === true),
+        plantingDays(
+          input.stock, input.day,
+          (input.inGreenhouse ? GREENHOUSE_GROWTH_MULTIPLIER : 1) * enrichedGrowthMultiplier(input.enriched === true), input.inGreenhouse,
         ),
         input.day,
       )

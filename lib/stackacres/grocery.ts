@@ -8,6 +8,8 @@
  */
 
 import { MAX_STOCKERS, STARTING_CREW, storePerson, type StorePerson } from "@/lib/stackacres-td/store-cast";
+import { settleGrocery, type Procurement } from "./grocery-orders";
+import { npcStock } from "./regional-supply";
 import { applicantsFor } from "./grocery-crew";
 import { freshTill, groceryRates, groceryStockQuantity, groceryStockRetailValue, GROCERY_STOCK_BINS, type GroceryRates, type GroceryStock, type GroceryStockBin, type GroceryTill } from "./grocery-economy";
 import { DEFAULT_GROCERY_LAYOUT, layoutCapacity, type GroceryPlacement } from "./grocery-layout";
@@ -27,6 +29,7 @@ export interface GroceryState {
   staff: string[];
   layout: GroceryPlacement[];
   stock: GroceryStock;
+  supply?: Procurement;
   till: GroceryTill;
   /** Everything ever collected from the till, in Gold. */
   collected: number;
@@ -37,9 +40,12 @@ export interface GroceryState {
 
 export interface GroceryView {
   owned: boolean;
+  day: number;
+  supplierProfile: string;
   staff: string[];
   layout: GroceryPlacement[];
   stock: GroceryStock;
+  supply?: Procurement;
   stockBins: Record<GroceryStockBin, number>;
   stockRetailValue: number;
   /** Today's Help Wanted board, by name. */
@@ -66,10 +72,11 @@ export function newGroceryState(now: Date): Omit<GroceryState, "version"> {
   };
 }
 
-export function groceryView(state: GroceryState | null, profileId: string, now: Date, elsewhere: readonly string[] = []): GroceryView {
-  const shown = state ?? { ...newGroceryState(now), version: 0 };
+export function groceryView(state: GroceryState | null, profileId: string, now: Date, elsewhere: readonly string[] = [], day = 0, offset = 0): GroceryView {
+  const shown = state ? (state.supply ? settleGrocery(state, profileId, now, offset) : state) : { ...newGroceryState(now), stock: npcStock(profileId, day), version: 0 };
   return {
     owned: state !== null,
+    day, supplierProfile: profileId, supply: shown.supply,
     staff: shown.staff,
     layout: shown.layout,
     stock: shown.stock,

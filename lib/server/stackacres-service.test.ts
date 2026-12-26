@@ -1173,10 +1173,9 @@ describe("group-planting a >=2x2 block", () => {
 });
 
 describe("thirst", () => {
-  // Corn: seven growing days, thirsty. A crop gains a day at each 6 AM turnover only if it was watered
+  // Corn: seven base days, thirsty. A crop gains a day at each 6 AM turnover only if it was watered
   // during the day that ended. Growing day d starts at 6 AM, one second in.
-  const CROP = STACKACRES_CATALOGUE.corn;
-  const GROW_DAYS = CROP.growDays ?? 0;
+  const GROW_DAYS = 9; // Three autumn days and four winter days at T0.
   const day = (d: number, extraMs = 1000) =>
     new Date(T0.getTime() + WAKE_HOUR * STACKACRES_HOUR_MS + d * STACKACRES_DAY_MS + extraMs);
   const sowCorn = async (token: string) => {
@@ -1214,11 +1213,11 @@ describe("thirst", () => {
     expect(morning.state).toBe("ready");
     expect(morning.progress).toBe(1);
 
-    // And it yields. The seven manual waterings earned the capped +2 care bonus.
+    // And it yields. The nine manual waterings earned the capped +2 care bonus.
     const before = await balance(token);
     const paid = await collectOne(token, unitId, day(GROW_DAYS));
     expect(paid.harvest.tally).toEqual([
-      { item: STACKACRES_YIELDS.corn.item, quantity: STACKACRES_YIELDS.corn.quantity + 2 },
+      { item: STACKACRES_YIELDS.corn.item, quantity: morning.yieldQuantity + 2 },
     ]);
     expect(await balance(token)).toBe(before);
     expect(await getStackAcresUnit(id, unitId)).toBeNull();
@@ -1233,9 +1232,9 @@ describe("thirst", () => {
     expect(skipped.state).toBe("dry");
     expect(skipped.daysGrown).toBe(3);
 
-    await waterDays(token, unitId, 4, 7);
-    expect(unitOf(await readStackAcres(token, day(7)), "corn").state).toBe("working");
-    expect(unitOf(await readStackAcres(token, day(8)), "corn").state).toBe("ready");
+    await waterDays(token, unitId, 4, GROW_DAYS);
+    expect(unitOf(await readStackAcres(token, day(GROW_DAYS)), "corn").state).toBe("working");
+    expect(unitOf(await readStackAcres(token, day(GROW_DAYS + 1)), "corn").state).toBe("ready");
   });
 
   it("dries the soil again every morning", async () => {
@@ -1344,7 +1343,7 @@ describe("thirst", () => {
     const unitId = unitOf(view, "corn").id;
     await waterStackAcres(token, unitId, new Date(T0.getTime() + 6 * 60 * 60 * 1000));
     const after = await getStackAcresUnit(id, unitId);
-    expect(after?.yieldQuantity).toBe(STACKACRES_YIELDS.corn.quantity);
+    expect(after?.yieldQuantity).toBe(unitOf(view, "corn").yieldQuantity);
     expect(after?.careBonus).toBe(1);
   });
 
@@ -1353,7 +1352,7 @@ describe("thirst", () => {
     const seedsBefore = (await readStackAcresSeedStock(id)).corn ?? 0;
     const sown = await stockStackAcres(token, { stock: "corn" }, T0);
     const unitId = unitOf(sown, "corn").id;
-    const growDays = STACKACRES_CATALOGUE.corn.growDays ?? 0;
+    const growDays = unitOf(sown, "corn").growDays ?? 0;
     for (let d = 0; d < growDays; d += 1) {
       await waterStackAcres(token, unitId, new Date(T0.getTime() + d * STACKACRES_DAY_MS + 1000));
     }
@@ -2463,6 +2462,8 @@ describe("the currency wall", () => {
       "grocery-fire",
       // SPENDS Gold: the hiring fee, refunded if the hire can't be written.
       "grocery-hire",
+      // Wholesale and freight are paid from the till.
+      "grocery-order",
       // Moves no Gold either way: an owned fixture moved or put down.
       "grocery-place",
       // Moves no Gold either way: an owned fixture put into storage.
@@ -4259,6 +4260,20 @@ describe("sellStackAcresItem", () => {
     expect(await balance(token)).toBe(before + EGG * 4);
   });
 
+  it("settles the regional tomato quote once even if a retry crosses a growing day", async () => {
+    const { marketQuote } = await import("@/lib/stackacres/regional-supply");
+    const { token, id } = await funded();
+    await adjustStackAcresInventory(id, "tomato", 4);
+    const before = await balance(token);
+    const request = { buyer: "general-store", item: "tomato", quantity: 4, key: crypto.randomUUID() };
+    const quote = marketQuote(id, "tomato", growDayAt(T0.getTime(), 0));
+    const first = await sellStackAcresItem(token, request, T0);
+    const retry = await sellStackAcresItem(token, request, new Date(T0.getTime() + STACKACRES_DAY_MS));
+    expect(first.sold.gold).toBe(quote.price * 4);
+    expect(retry.sold).toEqual(first.sold);
+    expect(await balance(token)).toBe(before + first.sold.net);
+  });
+
   it("sells a crafted good and raw wheat at their own prices", async () => {
     const { token, id } = await funded();
     await adjustStackAcresInventory(id, "cake", 1);
@@ -5003,7 +5018,7 @@ describe("beans feed the soil", () => {
     const view = await stockStackAcres(token, { stock: "corn", tile: { tx: bed.tx, ty: bed.ty } }, T0);
     const corn = unitOf(view, "corn");
     expect(corn.soilSlot).toBe(bed.order);
-    expect(corn.growDays).toBe(Math.round((STACKACRES_CATALOGUE.corn.growDays ?? 0) * 0.75));
+    expect(corn.growDays).toBe(6);
     expect((await bedAt(id, bed.order))?.enriched).toBe(false);
   });
 

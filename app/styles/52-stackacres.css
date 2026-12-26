@@ -6197,3 +6197,72 @@
 }
 
 .sa-a2hs-nudge p { margin: 0; }
+
+.sa-store-card .sa-seed-plan .sa-stock-wanted,
+.sa-store-card .sa-seed-plan details {
+  margin: 3px 0;
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--sa-ink);
+}
+.sa-seed-plan summary { cursor: pointer; font-weight: 700; }
+
+.sa-supplier-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.sa-supplier-fields label {
+  display: grid;
+  flex: 1 1 auto;
+  gap: 4px;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 700;
+}
+.sa-supplier-fields select {
+  font: inherit;
+  color: var(--sa-ink);
+  background: var(--sa-paint-fill-open);
+  border: 2px solid var(--sa-paint-line-soft);
+  border-radius: var(--sa-r-chip);
+  min-width: 0;
+  padding: 8px;
+}
+.sa-grocery-till > .sa-order-card {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 5px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+.sa-order-card > :is(.sa-supplier-fields, p) { grid-column: 1 / -1; }
+.sa-order-card > .sa-cta { max-width: 100%; white-space: normal; }
+@media (max-width: 650px) {
+  .sa-grocery-till > .sa-order-card { grid-template-columns: minmax(0, 1fr); }
+}
+
+.sa-hud button.sa-clock { pointer-events: auto; cursor: pointer; }
+.sa-forecast {
+  box-sizing: border-box;
+  margin: auto;
+  width: min(490px, 96vw);
+  max-height: 90dvh;
+  padding: 14px;
+  overflow: auto;
+  pointer-events: auto;
+  background: var(--sa-paint-fill-open);
+  border: 2px solid var(--sa-paint-line);
+  border-radius: var(--sa-r-chip);
+  box-shadow: var(--sa-drop);
+  color: var(--sa-ink);
+  font: 14px/1.4 var(--sa-font);
+}
+.sa-forecast::backdrop { background: rgb(26 12 7 / .44); }
+.sa-forecast .sa-store-close { float: right; }
+.sa-forecast h2 { margin: 4px 0 14px; font-size: 18px; }
+.sa-forecast p { margin: 8px 0 0; }
+.sa-forecast table { width: 100%; border-collapse: collapse; font-size: clamp(11px, 2vw, 14px); }
+.sa-forecast tr { border-bottom: 1px solid var(--sa-paint-line-soft); }
+.sa-forecast th, .sa-forecast td { padding: 4px 2px; text-align: center; }
+.sa-forecast th:first-child { text-align: left; }

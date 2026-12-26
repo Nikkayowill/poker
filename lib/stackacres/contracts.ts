@@ -29,10 +29,11 @@
  * processed goods make it the common case rather than the odd one.
  */
 
-import { STACKACRES_STOCK, isLivestock, type StackAcresStock } from "./catalogue";
+import { STACKACRES_STOCK, isStackAcresCrop, isLivestock, type StackAcresStock } from "./catalogue";
 import { yieldItemOf } from "./items";
 import type { StackAcresInventory } from "./inventory";
 import { FISH_SPECIES } from "./fishing";
+import { marketQuote } from "./regional-supply";
 import { FRESH_SUPPLY_CROPS, isMachineItem, machineItemSellPrice, type MachineItemId } from "./machine-items";
 import type { MachineKind } from "./machines";
 import { RECIPE_CATALOGUE, RECIPE_IDS, recipeRawGoldValue, recipesForMachine } from "./recipes";
@@ -213,10 +214,27 @@ export type Random = () => number;
 export function drawContract(
   producible: readonly MachineItemId[],
   random: Random = Math.random,
+  market?: { profile: string; day: number },
 ): ContractDef | null {
   const eligible = CONTRACT_RUNGS.filter((rung) => producible.includes(rung.item));
   if (eligible.length === 0) return null;
-  return eligible[Math.floor(random() * eligible.length)];
+  if (!market) return eligible[Math.floor(random() * eligible.length)];
+  const weighted = eligible.flatMap(rung => {
+    if (!isStackAcresCrop(rung.item)) {
+      const dish = RECIPE_IDS.find(id => RECIPE_CATALOGUE[id].output.item === rung.item);
+      if (!dish) return [rung];
+      // Kitchens order larger runs when their regional ingredients are plentiful.
+      const plentiful = RECIPE_CATALOGUE[dish].inputs.some(({ item }) =>
+        isStackAcresCrop(item) && marketQuote(market.profile, item, market.day).stock >= rung.quantity);
+      return plentiful ? [rung, rung] : [rung];
+    }
+    const { shortage } = marketQuote(market.profile, rung.item, market.day);
+    if (shortage === 0) return [];
+    const requested = shortage <= 3 ? 3 : 6;
+    return rung.quantity === requested ? Array<ContractDef>(shortage + 1).fill(rung) : [];
+  });
+  const pool = weighted.length ? weighted : eligible;
+  return pool[Math.floor(random() * pool.length)];
 }
 
 export function canFulfillContract(

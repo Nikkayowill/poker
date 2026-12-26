@@ -3,10 +3,14 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import clsx from "clsx";
 import { Coins, Store, UserPlus, Users, X, type LucideIcon } from "lucide-react";
+import { STACKACRES_CATALOGUE, STACKACRES_CROPS, type StackAcresCrop } from "@/lib/stackacres/catalogue";
+import { regions, type Region } from "@/lib/stackacres/regional";
+import { offer } from "@/lib/stackacres/regional-supply";
+import type { OrderIntent, Reorder } from "@/lib/stackacres/grocery-orders";
 import type { Action } from "@/lib/stackacres/farm-actions";
 import { noPostFor, type GroceryView } from "@/lib/stackacres/grocery";
 import { JOB_LABELS, hiringFee, hourlyWage, ratings, traitNotes } from "@/lib/stackacres/grocery-crew";
-import { GROCERY_ECONOMY, HOLD_UP_ADVICE, readTill, type HoldUp } from "@/lib/stackacres/grocery-economy";
+import { GROCERY_ECONOMY, HOLD_UP_ADVICE, readTill, settleTill, type HoldUp } from "@/lib/stackacres/grocery-economy";
 import { groceryStockBin, GROCERY_STOCK_BINS } from "@/lib/stackacres/grocery-economy";
 import { inventoryQuantity, type StackAcresInventory } from "@/lib/stackacres/inventory";
 import { machineItemLabel, machineItemSellPrice, type MachineItemId } from "@/lib/stackacres/machine-items";
@@ -96,7 +100,9 @@ function useTill(grocery: GroceryView, serverNowMs: () => number) {
     const timer = window.setInterval(() => setNow(serverNowMs()), 1000);
     return () => window.clearInterval(timer);
   }, [serverNowMs]);
-  return { ...readTill(grocery.till, grocery.rates, new Date(now)), now };
+  const instant = new Date(now);
+  const { till } = settleTill(grocery.till, grocery.stock, grocery.rates, instant);
+  return { ...readTill(till, grocery.rates, instant), now };
 }
 
 function TillTab({
@@ -206,7 +212,7 @@ function TillTab({
       </section>
 
       <section className="sa-grocery-card" aria-label="Each hour">
-        <p className="sa-grocery-kicker">Each hour</p>
+        <p className="sa-grocery-kicker">Hourly estimate at full stock</p>
         <dl className="sa-grocery-hourly">
           <div>
             <dt>Takings</dt>
@@ -217,7 +223,7 @@ function TillTab({
             <dd>−{gold(rates.wagesPerHour)}</dd>
           </div>
           <div className={rates.netPerHour >= 0 ? "is-good" : "is-bad"}>
-            <dt>You keep</dt>
+            <dt>Before orders</dt>
             <dd>
               {rates.netPerHour >= 0 ? "+" : "−"}
               {gold(Math.abs(rates.netPerHour))}
@@ -252,7 +258,66 @@ function TillTab({
   );
 }
 
-function StockTab({ grocery, inventory, act }: { grocery: GroceryView; inventory: StackAcresInventory; act: GroceryDeskProps["act"] }) {
+function SupplierOrders({ grocery, act, serverNowMs }: Pick<GroceryDeskProps, "grocery" | "act" | "serverNowMs">) {
+  const [crop, setCrop] = useState<StackAcresCrop>("corn");
+  const [region, setRegion] = useState<Region>("valley");
+  const [count, setCount] = useState(1);
+  const [automatic, setAutomatic] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState("");
+  const { supply, day, version } = grocery;
+  const till = useTill(grocery, serverNowMs);
+  const quote = offer(grocery.supplierProfile, crop, region, day);
+  const quantity = Math.min(count, quote.quantity);
+  const total = quantity * quote.wholesale + quote.freight;
+  const retail = machineItemSellPrice(crop) * quantity * GROCERY_ECONOMY.retailMultiplier;
+  const pending = supply?.pending.some(line => line.crop === crop);
+  const staffed = grocery.rates.stockCapacityPerHour.produce > 0;
+
+  async function submit(mode: OrderIntent["mode"], line: Reorder) {
+    setBusy(true);
+    try {
+      const result = await act({ action: "grocery-order", ...line, mode, day, version });
+      setNote(result.ok ? (mode === "stop" ? "Reordering stopped. Paid deliveries will still arrive." : "Order placed.") : result.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="sa-grocery-card sa-order-card" aria-label="Regional orders">
+      <p className="sa-grocery-kicker">Regional orders · {till.pay} G available after wages</p>
+      <div className="sa-supplier-fields">
+        <label>Produce<select value={crop} onChange={e => setCrop(e.target.value as StackAcresCrop)}>
+          {STACKACRES_CROPS.map(id => <option key={id} value={id}>{STACKACRES_CATALOGUE[id].label} · {grocery.stock[id] ?? 0} held</option>)}
+        </select></label>
+        <label>Supplier<select value={region} onChange={e => setRegion(e.target.value as Region)}>
+          {(Object.keys(regions) as Region[]).map(id => <option key={id} value={id}>{regions[id].name}</option>)}
+        </select></label>
+        <label>Units<select value={quantity} onChange={e => setCount(Number(e.target.value))}>
+          {Array.from({ length: quote.quantity }, (_, i) => <option key={i} value={i + 1}>{i + 1}</option>)}
+        </select></label>
+      </div>
+      <p className="sa-grocery-note">{quote.condition} · {quote.quantity} available · Arrives at 6 AM {quote.arrival === day + 1 ? "tomorrow" : "in two days due to road delays"}</p>
+      <p className="sa-grocery-note">{quote.wholesale} G each + {quote.freight} G freight · Retail {retail} G · Margin {retail - total} G before wages</p>
+      <label className="sa-grocery-note"><input type="checkbox" checked={automatic} onChange={e => setAutomatic(e.target.checked)} /> Reorder when empty at current prices if the till can cover it</label>
+      <button type="button" className="sa-cta" disabled={busy || pending || !staffed || till.pay < total}
+        onClick={() => void submit(automatic ? "auto" : "once", { crop, region, quantity })}>
+        {pending ? "On the way" : !staffed ? "Staff a produce island" : "Order for " + total + " G"}
+      </button>
+      {supply?.pending.map(line => <p key={line.crop} className="sa-grocery-note">
+        {line.quantity} × {STACKACRES_CATALOGUE[line.crop].label} · {regions[line.region].name} · {line.cost} G paid · Due in {line.arrival - day}d
+      </p>)}
+      {supply?.automatic.map(rule => <button key={rule.crop} type="button" className="sa-cta" disabled={busy} onClick={() => void submit("stop", rule)}>
+        Stop reordering {rule.quantity} × {STACKACRES_CATALOGUE[rule.crop].label} from {regions[rule.region].name}
+      </button>)}
+      {supply && <p className="sa-grocery-note">Total purchases and freight · {supply.spent} G</p>}
+      {note && <p role="status" className="sa-grocery-note">{note}</p>}
+    </section>
+  );
+}
+
+function StockTab({ grocery, inventory, act, serverNowMs }: Pick<GroceryDeskProps, "grocery" | "inventory" | "act" | "serverNowMs">) {
   const [busy, setBusy] = useState<string | null>(null);
   const held = (Object.keys(inventory) as MachineItemId[]).filter((item) => groceryStockBin(item) && inventoryQuantity(inventory, item) > 0);
   const deposit = async (item: MachineItemId, quantity: number) => {
@@ -262,9 +327,10 @@ function StockTab({ grocery, inventory, act }: { grocery: GroceryView; inventory
   };
   return (
     <div className="sa-grocery-till">
+      <SupplierOrders grocery={grocery} act={act} serverNowMs={serverNowMs} />
       <section className="sa-grocery-card" aria-label="Backroom stock">
         <p className="sa-grocery-kicker">Backroom stock</p>
-        <p className="sa-grocery-note">Farm goods sell at {GROCERY_ECONOMY.retailMultiplier}× their normal town value before wholesale stock fills the gap.</p>
+        <p className="sa-grocery-note">Goods sell at {GROCERY_ECONOMY.retailMultiplier}× base value. Fresh sales stop when produce runs out. Packaged staples keep earning.</p>
         <div className="sa-stock-cards">
           {GROCERY_STOCK_BINS.map((bin) => {
             const warning = grocery.stockBins[bin] > 0 && grocery.rates.stockCapacityPerHour[bin] <= 0 ? {
@@ -554,7 +620,7 @@ export function GroceryDesk({ grocery, tab, onTab, focus, gold: walletGold, unli
               {tab === "till" && (
                 <TillTab grocery={grocery} act={act} serverNowMs={serverNowMs} walletGold={walletGold} unlimitedGold={unlimitedGold} onHire={() => onTab("hiring")} onArrange={onArrange} />
               )}
-              {tab === "stock" && <StockTab grocery={grocery} inventory={inventory} act={act} />}
+              {tab === "stock" && <StockTab grocery={grocery} inventory={inventory} act={act} serverNowMs={serverNowMs} />}
               {tab === "staff" && <StaffTab grocery={grocery} focus={focus} act={act} />}
               {tab === "hiring" && <HiringTab grocery={grocery} walletGold={walletGold} unlimitedGold={unlimitedGold} act={act} />}
             </div>

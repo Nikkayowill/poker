@@ -10,7 +10,7 @@ describe("grocery stock", () => {
     expect(groceryStockBin("cloth")).toBe("general-goods");
   });
 
-  it("consumes stocked goods at retail value, then falls back to wholesale", () => {
+  it("stops produce sales when fresh stock runs out", () => {
     const opened = new Date("2026-12-13T00:00:00.000Z");
     const result = settleTill(
       freshTill(opened),
@@ -19,7 +19,7 @@ describe("grocery stock", () => {
       new Date(opened.getTime() + 60 * 60 * 1000),
     );
     expect(result.stock.carrot).toBe(0);
-    expect(result.till.takings).toBe(2 * machineItemSellPrice("carrot") * GROCERY_ECONOMY.retailMultiplier + GROCERY_ECONOMY.goldPerItem);
+    expect(result.till.takings).toBe(2 * machineItemSellPrice("carrot") * GROCERY_ECONOMY.retailMultiplier);
     expect(groceryStockRetailValue({ carrot: 2 })).toBe(Math.floor(2 * machineItemSellPrice("carrot") * GROCERY_ECONOMY.retailMultiplier));
   });
 });

@@ -72,8 +72,8 @@ const place = (page: Page, area: string, at: { x: number; y: number }) =>
   );
 
 test("rain that starts at 6 AM waters the crops of a farmer who stayed up", async ({ browser }) => {
-  // 4 AM leaves over a real minute to load the page before the day turns over.
-  const farm = await farmAt(browser, 4, (w) => !w.today && w.tomorrow);
+  // 5 AM leaves 37 seconds to load the page before the day turns over.
+  const farm = await farmAt(browser, 5, (w) => !w.today && w.tomorrow);
   try {
     const rain = farm.page.getByRole("status", { name: "Rainy day" });
     await expect(farm.page.locator(".sa-clock")).toHaveText(/[45]:\d0 AM/);
@@ -81,6 +81,7 @@ test("rain that starts at 6 AM waters the crops of a farmer who stayed up", asyn
     expect((await read(farm.context)).units[0].state).toBe("dry");
 
     await expect(rain).toBeVisible({ timeout: 80_000 });
+    await expect(rain).toHaveCount(0, { timeout: 6000 });
     await expect.poll(async () => {
       const { units, clock } = await read(farm.context);
       return units[0].wateredDay === growDayAt(clock.serverNowMs, clock.offsetMs);

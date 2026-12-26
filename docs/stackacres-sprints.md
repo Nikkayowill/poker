@@ -45,3 +45,14 @@ The one list of launch work. Claude and Codex both read it before starting and u
 - [Phase 1 research](stackacres-phase-1-research.md)
 
 Both describe the code before #928.
+
+## Regional agriculture and economy · feat/acres-regional
+
+Requested gameplay exception to launch freeze. See [audit and verification](regional-agriculture.md).
+
+- [x] 0 Audit and transient weather notice
+- [x] 1 Regional planting calendar
+- [x] 2 Forecast, water and stress
+- [x] 3 NPC procurement
+- [x] 4 Demand and harvest planning
+- [x] 5 Owner procurement

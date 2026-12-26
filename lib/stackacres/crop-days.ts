@@ -3,8 +3,8 @@
  *
  * A growing day runs 6 AM to 6 AM (`growDayAt` in ./clock.ts). A crop gains one
  * day of growth at each turnover, and only if its soil was watered during the
- * day that just ended. Soil dries again every morning, so keeping a crop going
- * means watering it every day. A crop that needs no water (wheat) or sits under
+ * day that just ended. Most beds dry each morning. Cool root and brassica
+ * beds may store a second day of moisture. A crop that needs no water (wheat) or sits under
  * a sprinkler grows every day on its own. Sleeping crosses a turnover, which is
  * what moves crops along; so does simply being up at 6 AM.
  *
@@ -14,16 +14,18 @@
  * cannot change the answer. A write settles the row to today first (`settleCrop`),
  * then applies itself.
  *
- * Time away is not credited: a crop watered on its last visit gains that one
- * day and then waits dry, because nobody was there to water it again.
+ * Time away only counts as far as stored moisture or irrigation allows.
  *
  * Pure and renderer-free. `day` always arrives as a parameter.
  */
 
-import { STACKACRES_CATALOGUE, isLivestock, type StackAcresStock } from "./catalogue";
+import { retainsWater } from "./weather";
+import { outdoorDays } from "./regional";
+import { isStackAcresCrop, STACKACRES_CATALOGUE, isLivestock, type StackAcresStock } from "./catalogue";
 
 /** The stored half of a crop's growth. */
 export interface CropDays {
+  bedCrop?: StackAcresStock;
   /** Days of growth needed, snapshotted at sowing. */
   growDays: number;
   /** Days grown as of `settledDay`. */
@@ -75,6 +77,7 @@ export function cropDaysOf(row: CropDayFields, day: number): CropDays | null {
   const growDays = row.growDays ?? STACKACRES_CATALOGUE[row.stock].growDays;
   if (growDays === null) return null;
   return {
+    ...(retainsWater(row.stock, row.wateredDay ?? day) ? { bedCrop: row.stock } : {}),
     growDays,
     daysGrown: row.daysGrown ?? 0,
     settledDay: row.settledDay ?? day,
@@ -84,14 +87,14 @@ export function cropDaysOf(row: CropDayFields, day: number): CropDays | null {
 
 /**
  * Days grown as of growing day `day`. A crop that grows by itself gains every
- * day that has turned over since it was settled. A thirsty one gains at most
- * the one turnover that follows the day it was last watered, and only if that
- * watering was on the day it was settled to: any later turnover found it dry.
+ * day since settlement. A thirsty one grows until the last watering runs out.
  */
 export function daysGrownAt(crop: CropDays, day: number, selfWatering: boolean): number {
   if (day <= crop.settledDay) return Math.min(crop.growDays, crop.daysGrown);
   const turned = day - crop.settledDay;
-  const gained = selfWatering ? turned : crop.wateredDay === crop.settledDay ? 1 : 0;
+  const until = crop.wateredDay === null ? crop.settledDay
+    : crop.wateredDay + (retainsWater(crop.bedCrop, crop.wateredDay) ? 2 : 1);
+  const gained = selfWatering ? turned : Math.max(0, Math.min(day, until) - crop.settledDay);
   return Math.min(crop.growDays, crop.daysGrown + gained);
 }
 
@@ -104,7 +107,7 @@ export function isCropRipe(crop: CropDays, day: number, selfWatering: boolean): 
 export function isCropDry(crop: CropDays, day: number, selfWatering: boolean): boolean {
   if (selfWatering) return false;
   if (isCropRipe(crop, day, selfWatering)) return false;
-  return crop.wateredDay !== day;
+  return crop.wateredDay !== day && !(crop.wateredDay === day - 1 && retainsWater(crop.bedCrop, day - 1));
 }
 
 /** 0..1 of the way grown. */
@@ -122,4 +125,9 @@ export function settleCrop(crop: CropDays, day: number, selfWatering: boolean): 
 export function waterCrop(crop: CropDays, day: number, selfWatering: boolean): CropDays {
   const settled = settleCrop(crop, day, selfWatering);
   return { ...settled, wateredDay: day };
+}
+
+export function plantingDays(stock: StackAcresStock, day: number, multiplier: number, sheltered: boolean) {
+  const base = effectiveGrowDays(stock, multiplier);
+  return !sheltered && isStackAcresCrop(stock) ? outdoorDays(stock, day, base) : base;
 }

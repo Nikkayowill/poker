@@ -135,6 +135,7 @@ import {
   hireStackAcresGroceryWorker,
   fireStackAcresGroceryWorker,
   collectStackAcresGroceryTill,
+  orderStackAcresGrocery,
   depositStackAcresGroceryStock,
   buyStackAcresGroceryItem,
   placeStackAcresGroceryItem,
@@ -558,6 +559,11 @@ const bodySchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("grocery-hire"), name: z.string().min(1).max(24) }),
   z.object({ action: z.literal("grocery-fire"), name: z.string().min(1).max(24) }),
   z.object({ action: z.literal("grocery-collect") }),
+  z.object({
+    action: z.literal("grocery-order"), crop: z.enum(STACKACRES_CROPS),
+    region: z.enum(["valley", "coast", "hills"]), quantity: z.number().int().min(1).max(18),
+    mode: z.enum(["once", "auto", "stop"]), version: z.number().int().nonnegative(), day: z.number().int(),
+  }),
   z.object({ action: z.literal("grocery-deposit"), item: z.string().max(32), quantity: z.number().int().min(1).max(100000) }),
   z.object({ action: z.literal("ship-to-grocery"), item: z.string().max(32), quantity: z.number().int().min(1).max(100000) }),
   z.object({
@@ -863,6 +869,8 @@ function run(token: string, action: StackAcresAction, now: Date) {
       return hireStackAcresGroceryWorker(token, { name: action.name }, now);
     case "grocery-fire":
       return fireStackAcresGroceryWorker(token, { name: action.name }, now);
+    case "grocery-order":
+      return orderStackAcresGrocery(token, action, now);
     case "grocery-collect":
       return collectStackAcresGroceryTill(token, now);
     case "grocery-deposit":

@@ -1,5 +1,7 @@
 import "server-only";
 
+import { z } from "zod";
+import { STACKACRES_CROPS } from "@/lib/stackacres/catalogue";
 import { isGroceryItemKind, type GroceryPlacement } from "@/lib/stackacres/grocery-layout";
 import type { GroceryStock } from "@/lib/stackacres/grocery-economy";
 import type { GroceryState } from "@/lib/stackacres/grocery";
@@ -27,6 +29,7 @@ export function __resetStackAcresGroceryForTest(): void {
 
 const clone = (state: GroceryState): GroceryState => ({
   ...state,
+  supply: state.supply && structuredClone(state.supply),
   staff: [...state.staff],
   layout: state.layout.map((item) => ({ ...item })),
   stock: { ...state.stock },
@@ -44,6 +47,21 @@ function layoutOf(value: unknown): GroceryPlacement[] {
     const ty = typeof item.ty === "number" ? item.ty : null;
     return [{ id: item.id, kind, tx: tx === null || ty === null ? null : tx, ty: tx === null || ty === null ? null : ty }];
   });
+}
+
+// A reserved key inside the existing JSONB stock snapshot keeps delivery terms
+// atomic with inventory through both ordinary saves and the payout receipt RPC.
+const line = z.object({
+  crop: z.enum(STACKACRES_CROPS), region: z.enum(["valley", "coast", "hills"]),
+  quantity: z.number().int().positive(),
+});
+const supplySchema = z.object({
+  day: z.number().int(), spent: z.number().int().nonnegative(), automatic: z.array(line),
+  pending: z.array(line.extend({ arrival: z.number().int(), cost: z.number().int().positive() })),
+});
+
+function stockRow(state: Omit<GroceryState, "version">) {
+  return state.supply ? { ...state.stock, _supply: state.supply } : state.stock;
 }
 
 export function stackAcresGroceryFromBatchRow(
@@ -65,6 +83,7 @@ export function stackAcresGroceryFromBatchRow(
     staff: (data.staff ?? []).map(String),
     layout: layoutOf(data.layout),
     stock: stockOf(data.stock),
+    supply: supplySchema.optional().parse((data.stock as { _supply?: unknown } | null)?._supply),
     till: {
       takings: Number(data.till_takings),
       wages: Number(data.till_wages),
@@ -115,7 +134,7 @@ export async function createGrocery(profileId: string, state: Omit<GroceryState,
         profile_id: profileId,
         staff: state.staff,
         layout: state.layout,
-        stock: state.stock,
+        stock: stockRow(state),
         till_takings: state.till.takings,
         till_wages: state.till.wages,
         till_since: state.till.since,
@@ -136,7 +155,7 @@ export function groceryRow(state: Omit<GroceryState, "version">, version: number
   return {
     staff: state.staff,
     layout: state.layout,
-    stock: state.stock,
+    stock: stockRow(state),
     till_takings: state.till.takings,
     till_wages: state.till.wages,
     till_since: state.till.since,

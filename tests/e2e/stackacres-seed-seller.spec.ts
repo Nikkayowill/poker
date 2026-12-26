@@ -71,6 +71,14 @@ test("Cora sells seed at the city market", async ({ context, page }) => {
   const sheet = page.getByRole("dialog", { name: "Seed seller" });
   await expect(sheet).toBeVisible();
   await expect(sheet).toContainText("Cora");
+  await expect(sheet).toContainText("River Valley");
+  await expect(sheet).toContainText("Best outdoors");
+  await expect(sheet).toContainText("Tomorrow");
+  await expect(sheet).toContainText("freight");
+  await expect(sheet).toContainText("Town buys at");
+  await expect(sheet).toContainText("At harvest");
+  await sheet.locator("summary").first().click();
+  await expect(sheet.locator("details[open]")).toContainText("freight");
   await expect(sheet).toContainText("Wheat is a forgiving crop");
   await expect(sheet).not.toContainText("early");
   await expect(sheet).toContainText("The rest can wait");

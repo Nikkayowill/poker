@@ -12,7 +12,8 @@ import {
   type MachineItemId,
 } from "@/lib/stackacres/machine-items";
 import { TOWN_BUYERS, itemsBoughtBy, type TownBuyerId } from "@/lib/stackacres/town-buyers";
-import { STACKACRES_CATALOGUE, type StackAcresMarketLivestock, type StackAcresStock } from "@/lib/stackacres/catalogue";
+import { marketQuote } from "@/lib/stackacres/regional-supply";
+import { isStackAcresCrop, STACKACRES_CATALOGUE, type StackAcresMarketLivestock, type StackAcresStock } from "@/lib/stackacres/catalogue";
 import {
   feederOffers,
   saleBarnPens,
@@ -45,6 +46,7 @@ export interface SaleBarnProps {
 }
 
 export function TownBuyerSheet({
+  market,
   buyer,
   inventory,
   isPending,
@@ -52,6 +54,7 @@ export function TownBuyerSheet({
   onClose,
   saleBarn,
 }: {
+  market: { profile: string; day: number };
   buyer: TownBuyerId;
   inventory: StackAcresInventory;
   isPending: (intent: string) => boolean;
@@ -106,7 +109,7 @@ export function TownBuyerSheet({
             <div className="sa-stock-cards">
               {held.map((item) => {
                 const count = inventoryQuantity(inventory, item);
-                const price = machineItemSellPrice(item);
+                const price = isStackAcresCrop(item) ? marketQuote(market.profile, item, market.day).price : machineItemSellPrice(item);
                 return (
                   <div key={item} className="sa-stock-card">
                     <h3>

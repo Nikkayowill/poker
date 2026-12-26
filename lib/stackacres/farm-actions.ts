@@ -226,6 +226,7 @@ export type Action =
   | { action: "grocery-hire"; name: string }
   | { action: "grocery-fire"; name: string }
   | { action: "grocery-collect" }
+  | ({ action: "grocery-order" } & import("./grocery-orders").OrderIntent)
   | { action: "grocery-deposit"; item: MachineItemId; quantity: number }
   | { action: "ship-to-grocery"; item: MachineItemId; quantity: number }
   | { action: "grocery-buy"; kind: GroceryItemKind; tx: number; ty: number }

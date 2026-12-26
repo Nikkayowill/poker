@@ -2549,7 +2549,7 @@ describe("the currency wall", () => {
       "settle-rain",
       // Pays each full hour of rent once per owned home.
       "settle-rent",
-      // PAYS Gold: what a bus that has left carried, once, keyed by the bus (lib/server/stackacres-supply-bus-store.ts).
+      // PAYS Gold: what a bus that has left carried, once, from a payout receipt (lib/server/stackacres-payout-store.ts).
       "settle-supply-bus",
       // PAYS Gold: every ready hog and steer at the sale barn, by weight, one
       // keyed credit for the rows that settled (lib/stackacres/sale-barn.ts).

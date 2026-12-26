@@ -21,11 +21,11 @@ import type { StoryEvent } from "@/lib/stackacres/story/events";
 import {
   drawStackAcresFarmBoard,
   farmBoardFromBatchRow,
-  grantStackAcresFarmBoardReward,
   readStackAcresFarmBoard,
   writeStackAcresFarmBoard,
   type FarmBoardRow,
 } from "./stackacres-farm-board-store";
+import { payoutSaveGone, payStackAcresPayout, recordStackAcresPayout } from "./stackacres-payout-store";
 
 /**
  * The Daily Farm Board, server side: when it is drawn, how an action moves
@@ -299,19 +299,16 @@ async function advanceOnePeriod(
 /* ------------------------------------------------------------------ */
 
 export type FarmBoardClaimOutcome =
-  | { readonly ok: true; readonly entry: FarmBoardEntry; readonly goldBalance: number | null }
+  /** `unpaid` means the claim stands and its Gold is still owed. */
+  | { readonly ok: true; readonly entry: FarmBoardEntry; readonly unpaid: boolean }
   | { readonly ok: false; readonly reason: "unknown" | "unfinished" | "already-claimed" | "conflict" };
 
 /**
  * Takes one finished line's reward.
  *
- * MONEY-ORDERING (CLAUDE.md), read for a credit: the claim is written to the
- * board FIRST, under its version guard, and only a confirmed write goes on
- * to ask for the money -- rule 2, "credit a payout only after the
- * version-guarded settlement write is confirmed". A crash between the two
- * leaves a line marked claimed and unpaid, which is the safe direction to
- * fail, and `grant_homestead_farm_board_reward`'s key means a retried claim
- * pays nothing twice rather than twice over.
+ * The claim, its Town Influence and the receipt for its Gold are written in one
+ * step, then the receipt is paid. A failed payment leaves the receipt owed and
+ * it is paid later, once.
  *
  * Unlike everything else in this module, this one THROWS nothing and
  * swallows nothing: it is a player's own tap, so a refusal is an answer the
@@ -335,28 +332,34 @@ export async function claimFarmBoardReward(
     const claim = claimFarmBoard(current.board, code);
     if (!claim.ok) return { ok: false, reason: claim.refusal };
 
-    const version = await writeStackAcresFarmBoard(
-      profileId,
-      period.kind,
-      period.start,
-      claim.board,
-      current.version,
-    );
-    if (version === null) continue;
+    const record = await recordStackAcresPayout({
+      farmProfileId: profileId,
+      kind: "stackacres_farm_board",
+      source: {
+        type: "board",
+        periodKind: period.kind,
+        periodStart: period.start,
+        version: current.version,
+        next: claim.board,
+        code,
+        influence: claim.entry.influenceReward,
+      },
+      gross: claim.entry.goldReward,
+      day: utcDayKey(now),
+      fee: 0,
+      now,
+    });
+    if (record.kind === "stale") throw payoutSaveGone();
+    if (record.kind === "moved") continue;
+    if (record.kind !== "recorded") break;
 
-    const grant = await grantStackAcresFarmBoardReward(
-      profileId,
-      code,
-      period.start,
-      claim.entry.goldReward,
-      claim.entry.influenceReward,
-    );
-    if (!grant.granted) {
-      // The key was already spent: an earlier claim of this same line paid,
-      // and this one only just recorded it. Nothing owed.
-      return { ok: false, reason: "already-claimed" };
+    try {
+      await payStackAcresPayout(record.receipt, profileId);
+    } catch (error) {
+      console.error("stackacres.payout_unfinished", { receipt: record.receipt.id, error });
+      return { ok: true, entry: claim.entry, unpaid: true };
     }
-    return { ok: true, entry: claim.entry, goldBalance: grant.goldBalance };
+    return { ok: true, entry: claim.entry, unpaid: false };
   }
   return { ok: false, reason: "conflict" };
 }

@@ -2583,7 +2583,8 @@ function StackAcresFarmScreen({
           // Re-read, so the farm shows the server's truth rather than what this
           // browser thought it could send. The round only carries units, and a
           // refused bed or fence may well be standing on the server already.
-          if (optimisticApplied || waits) window.setTimeout(() => void refresh(), 0);
+          // A 500 can mean part of it was saved (a payout still owed), so read then too.
+          if (optimisticApplied || waits || response.status >= 500) window.setTimeout(() => void refresh(), 0);
           return { ok: false, message: data.error ?? "That did not go through." };
         }
         // This action's own claims are the one thing this answer is the truth

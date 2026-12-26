@@ -104,6 +104,31 @@ describe.skipIf(!CONTAINER)("record_stackacres_payout on real Postgres", () => {
     expect((await record({ ...source, now: NOW }, 40)).kind).toBe("moved");
   });
 
+  it("sends a bus off once, with its Influence", async () => {
+    const { record, value } = await newFarm();
+    await value(`insert into homestead_supply_bus (profile_id, cycle, manifest) values ($farm, 3, '[]')`);
+    const source = { type: "bus", cycle: 3, version: 1, status: "full", influence: 15 };
+    expect((await record({ ...source, version: 2 }, 7)).kind).toBe("moved");
+    const both = await Promise.all([record(source, 7), record(source, 7)]);
+    expect(both.map((answer) => answer.kind).sort()).toEqual(["moved", "recorded"]);
+    expect(await value(`select status, paid from homestead_supply_bus where profile_id = $farm`)).toBe("full|7");
+    expect(await value(`select influence from homestead_town_influence where profile_id = $farm`)).toBe("15");
+    expect(await value(`select count(*), sum(net) from stackacres_payout_receipts where profile_id = $farm`)).toBe("1|7");
+  });
+
+  it("claims a Farm Board line once, and never one the grants ledger already holds", async () => {
+    const { farm, record, value } = await newFarm();
+    await value(`insert into homestead_farm_board (profile_id, period_kind, period_start, board) values ($farm, 'daily', '2026-12-25', '{}')`);
+    const source = { type: "board", period_kind: "daily", period_start: "2026-12-25", version: 1, board: { paid: ["a"] }, code: "a", influence: 4 };
+    const both = await Promise.all([record(source, 20), record(source, 20)]);
+    expect(both.map((answer) => answer.kind).sort()).toEqual(["moved", "recorded"]);
+    expect(await value(`select idempotency_key, gold_amount, influence_amount from homestead_farm_board_grants where profile_id = $farm`))
+      .toBe(`farm_board:a:${farm}:2026-12-25|20|4`);
+    expect((await record({ ...source, version: 2 }, 20)).kind).toBe("moved");
+    expect(await value(`select influence from homestead_town_influence where profile_id = $farm`)).toBe("4");
+    expect(await value(`select count(*), sum(net) from stackacres_payout_receipts where profile_id = $farm`)).toBe("1|20");
+  });
+
   it("fills a contract in one step, and not at all when short or replaced", async () => {
     const { record, value } = await newFarm();
     const contract = randomUUID();

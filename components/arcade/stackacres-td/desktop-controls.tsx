@@ -8,7 +8,7 @@ const BLOCKING_UI = '[role="dialog"], [aria-modal="true"], .sa-play-screen, .sa-
 function inputBlocked() {
   return !!document.querySelector(BLOCKING_UI) || !!document.activeElement?.closest('input, textarea, select, [contenteditable="true"], [role="textbox"]');
 }
-/** The keyboard, with nothing drawn on screen. Keys are changed under Settings on the title screen. */
+/** The keyboard, with nothing drawn on screen. Keys are changed under Settings. */
 export function StackAcresDesktopControls({ onStick, onUseHeld, onToolKey, onCancel, hidden }: {
   onStick: (point: Point | null) => void;
   onUseHeld: (held: boolean) => void;

@@ -183,10 +183,11 @@ import { WorkshopModal, type WorkshopActionResult } from "./WorkshopModal";
 import { CityLounge } from "./city-lounge";
 import { FermentingVatModal, type VatActionResult } from "./FermentingVatModal";
 import { FarmItems } from "./resource-guide-sheet";
-import type { GuideDestinationId } from "@/lib/stackacres/resource-guide";
 import { StackAcresBarnPanel, barnCardsFor } from "./stackacres-barn-panel";
 import { stackacresExchangeDay } from "@/lib/stackacres/exchange";
-import { useFarmSoundButton } from "./stackacres-music-toggle";
+import { StackAcresLeaveFarm } from "./stackacres-leave-farm";
+import { StackAcresMenuSettings } from "./stackacres-menu-settings";
+import { useFarmSound } from "./stackacres-music-toggle";
 import { StackAcresPlayScreen } from "./stackacres-play-screen";
 import { HomeScreenButton, HomeScreenHost, HomeScreenNudge } from "@/components/pwa/stackacres-home-screen";
 import { STOCK_ICON } from "./stock-icon";
@@ -1269,7 +1270,8 @@ function StackAcresFarmScreen({
     panelSound();
     setShowFarmMenu(false);
   }, []);
-  const soundButton = useFarmSoundButton();
+  const farmSound = useFarmSound();
+  const [confirmLeave, setConfirmLeave] = useState(false);
   /** The chapter Ray is congratulating the player on, or null. */
   const [chapterCard, setChapterCard] = useState<Chapter | null>(null);
   /** Where the farmer stood when the map was opened, for its "you are here". */
@@ -1588,7 +1590,7 @@ function StackAcresFarmScreen({
     return () => document.removeEventListener("visibilitychange", onVisible);
   }, [hasStarted]);
 
-  const { setImmersive, soundEnabled } = useAppShell();
+  const { setImmersive, soundEnabled, toggleSound: toggleAppSound } = useAppShell();
   useEffect(() => {
     setImmersive(hasStarted);
   }, [hasStarted, setImmersive]);
@@ -3797,23 +3799,6 @@ function StackAcresFarmScreen({
     setShowContracts(true);
   }, []);
 
-  /** Item links close the farm menu before opening the destination. */
-  const onGuideDestination = useCallback((destination: GuideDestinationId) => {
-    panelSound();
-    setShowFarmMenu(false);
-    switch (destination) {
-      case "workshop":
-        setShowWorkshop(true);
-        break;
-      case "house":
-        setShowHouse(true);
-        break;
-      case "contracts":
-        setShowContracts(true);
-        break;
-    }
-  }, []);
-
   /** A finger landed on the Workshop building. Same shape
    *  as `onWorldBarnTap`. */
   const onWorldWorkshopTap = useCallback(() => {
@@ -5019,9 +5004,8 @@ function StackAcresFarmScreen({
           {barnWaiting > 0 && <strong>{barnWaiting}</strong>}
         </button>
       )}
-      {soundButton}
       <button type="button" aria-label="Return to home screen" title="Return to home screen"
-        onClick={() => { panelSound(); onBackToTitle(); }}>
+        onClick={() => { panelSound(); setShowFarmMenu(false); setConfirmLeave(true); }}>
         <Home size={16} aria-hidden="true" /> Home
       </button>
     </>
@@ -6134,10 +6118,19 @@ function StackAcresFarmScreen({
         />
       )}
 
+      {confirmLeave && (
+        <StackAcresLeaveFarm
+          onStay={() => { panelSound(); setConfirmLeave(false); }}
+          onLeave={() => { panelSound(); setConfirmLeave(false); onBackToTitle(); }}
+        />
+      )}
+
       {showFarmMenu && (
         <StackAcresJournalSheet
           tools={menuTools}
-          items={<FarmItems inventory={processing.inventory} onOpenDestination={onGuideDestination} />}
+          items={<FarmItems inventory={processing.inventory} />}
+          settings={<StackAcresMenuSettings soundEnabled={soundEnabled} onToggleSound={toggleAppSound}
+            musicOn={!farmSound.muted} onToggleMusic={farmSound.toggle} />}
           view={journal}
           onClaimBoard={onClaimBoard}
           firstDays={{

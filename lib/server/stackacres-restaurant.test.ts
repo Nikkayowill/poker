@@ -163,15 +163,20 @@ describe("working a shift", () => {
     await expect(finishStackAcresCooking(token, { ticket: ticket.id, presses: [] }, gone)).rejects.toMatchObject({ status: 409 });
   });
 
-  it("carries a plate across reads and serves only its guest once", async () => {
+  async function carryLunch() {
     const { token, now, ticket } = await lunch();
     const later = (ms: number) => new Date(now.getTime() + ms);
-    for (const start of [0, 4_000, 8_000]) {
-      await startStackAcresCooking(token, { ticket: ticket.id }, later(start));
-      await finishStackAcresCooking(token, { ticket: ticket.id, presses: [] }, later(start + 4_000));
-    }
     const order = { ticket: ticket.id };
+    for (const start of [0, 4_000, 8_000]) {
+      await startStackAcresCooking(token, order, later(start));
+      await finishStackAcresCooking(token, { ...order, presses: [] }, later(start + 4_000));
+    }
     await pickUpStackAcresRestaurantPlate(token, order, later(12_000));
+    return { token, ticket, order, later };
+  }
+
+  it("carries a plate across reads and serves only its guest once", async () => {
+    const { token, ticket, order, later } = await carryLunch();
     const carrying = await readStackAcres(token, later(15_000));
     expect(carrying.restaurant.state?.shift.tickets.find((t) => t.id === ticket.id)).toMatchObject({ step: "serve", by: YOU });
     await expect(serveStackAcresRestaurantPlate(token, { ...order, seat: "another-seat" }, later(15_000))).rejects.toMatchObject({ status: 409 });
@@ -185,6 +190,15 @@ describe("working a shift", () => {
     const closed = await readStackAcres(token, later(16_000 + SERVICE.ms.eat));
     expect(closed.restaurant.state?.shift.served).toBe(1);
     expect(closed.restaurant.state?.till.takings).toBeGreaterThan(0);
+  });
+
+  it("returns an abandoned plate to service when the carrying claim expires", async () => {
+    const { token, ticket, order, later } = await carryLunch();
+    const expired = later(12_000 + SERVICE.carryMs + 1);
+    await expect(serveStackAcresRestaurantPlate(token, { ...order, seat: ticket.seat }, expired)).rejects.toMatchObject({ status: 409 });
+    const served = later(12_000 + SERVICE.carryMs + SERVICE.ms.serve * SERVICE.selfServe + SERVICE.ms.eat + 1);
+    const view = await readStackAcres(token, served);
+    expect(view.restaurant.state?.shift.served).toBe(1);
   });
 
   it("reads never write, and the till pays once for what it held", async () => {

@@ -5139,6 +5139,10 @@ export async function buyStackAcresGuardDog(
 /** A one-time Gold purchase. Retries use the same debit and finish recording ownership. */
 export async function buyStackAcresCat(token: string, now = new Date()): Promise<StackAcresView> {
   const profile = await ensureProfile(token);
+  // A second request can carry a different payment key, so the key alone doesn't stop a second charge.
+  if ((await readStackAcresSecretLedgerQty(profile.id, HOMESTEAD_CAT_FLAG)) > 0) {
+    return view(profile, now);
+  }
   const correlation = `stackacres-cat:${ledgerScope(profile.id)}`;
   const bought = await spendConfirmedGoldByProfile(profile.id, HOMESTEAD_CAT_GOLD, correlation, "stackacres_buy_cat");
   if (!bought) {

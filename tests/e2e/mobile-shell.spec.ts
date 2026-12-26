@@ -67,13 +67,13 @@ test.describe("phone lobby", () => {
     await expect(page.getByRole("button", { name: "Take a seat" })).toBeVisible();
     const covers = page.locator(".mshell-play-card");
     await expect(covers).toHaveCount(3);
+    await expect(page.locator(".mshell-play-holdem")).toHaveCSS(
+      "background-image", /racetrack-cover\.webp.*room-backdrop\.webp/,
+    );
     for (const cover of await covers.all()) {
       await cover.scrollIntoViewIfNeeded();
       await expect(cover).toBeInViewport({ ratio: 0.99 });
       await expect(cover).toHaveCSS("background-image", /url\(/);
-      if (await cover.locator(".mshell-play-cta").count()) {
-        await expect(cover).toHaveCSS("background-image", /^url\(.*racetrack-cover\.webp.*\)$/);
-      }
       const box = await cover.boundingBox();
       expect(box?.width).toBeGreaterThan(240);
       expect(box?.height).toBeGreaterThan(180);

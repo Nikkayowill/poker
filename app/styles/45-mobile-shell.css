@@ -336,7 +336,12 @@
     display: flex;
     width: min(82vw, 324px);
     /* Static frame from the live racetrack renderer (paintRoom). */
-    background: #090912 url("/pokertable/racetrack-cover.webp") center 32px / 100% auto no-repeat;
+    background:
+      url("/pokertable/racetrack-cover.webp") center 32px / 100% auto no-repeat,
+      url("/pokertable/room-backdrop.webp") 0% 19% / 170% auto no-repeat #271438;
+  }
+  .mshell-play-holdem .lobby-kicker {
+    color: #ffda82;
   }
   .mshell-play-body {
     position: relative;

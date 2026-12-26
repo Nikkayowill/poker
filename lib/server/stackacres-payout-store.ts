@@ -151,7 +151,10 @@ function sourceParam(source: PayoutSource, now: Date) {
     case "grocery":
       return till(source.version, groceryRow(source.next, source.version + 1));
     case "restaurant":
-      return till(source.version, restaurantRow(source.next, source.version + 1));
+      return {
+        ...till(source.version, restaurantRow(source.next, source.version + 1)),
+        type: source.next.shift.venue ?? "restaurant",
+      };
     case "livestock":
       return { type: source.type, now: now.toISOString(), units: source.units.map(({ id, version }) => ({ id, version })) };
     case "aging":

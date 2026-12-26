@@ -247,6 +247,7 @@ export function interactWordForTag(tag: string): string | null {
     case "farmhouse":
     case "restaurant-fridge":
       return "Open";
+    case "bakery":
     case "inn":
       return "Enter";
     case "lounge-barkeep":

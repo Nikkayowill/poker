@@ -41,7 +41,7 @@ Requested gameplay exception to the launch freeze.
 
 | Work | Branch |
 |---|---|
-| [Kitchen and business expansion](stackacres-kitchen-expansion.md). Restaurant pass pickup and table delivery. Next stages cover deeper cooking, paid shifts, bakery, home kitchens, farm supply, and multiple ownership. | `codex/acres-kitchen-service` |
+| [Kitchen and business expansion](stackacres-kitchen-expansion.md). Paid shifts, walk-in bakery, shared cooking and table service, home practice, farm supplies, crew hiring and business overview. Apply migration 20261226081000 before deploying. | `codex/acres-kitchen-service` |
 
 ## Waiting on Kayo
 

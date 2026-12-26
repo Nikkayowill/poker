@@ -348,6 +348,7 @@ import { herdSquares, isHerdStock } from "@/lib/stackacres/herd";
 import { marketQuote, npcLine } from "@/lib/stackacres/regional-supply";
 import { calendar, outdoorDays, plantingWindow, regions } from "@/lib/stackacres/regional";
 import type { GroceryView } from "@/lib/stackacres/grocery";
+import type { Venue } from "@/lib/stackacres/restaurant-menu";
 import type { RestaurantView } from "@/lib/stackacres/restaurant";
 import type { LoungeView } from "@/lib/stackacres/lounge";
 import { useGroceryArrange } from "./grocery-arrange";
@@ -493,6 +494,7 @@ interface StackAcresResponse {
   groceryToLoan?: number;
   /** The restaurant on the City plaza (lib/stackacres/restaurant.ts), absent from an older response. */
   restaurant?: RestaurantView;
+  bakery?: RestaurantView;
   /** Only on a settled `restaurant-collect`: the Gold it paid. */
   restaurantPaid?: number;
   /** Only on a settled `settle-supply-bus`: the Gold the truck paid. */
@@ -977,6 +979,9 @@ function StackAcresFarmScreen({
   /** The city grocery as the server last said, and the manager's desk while it's open. */
   const [grocery, setGrocery] = useState<GroceryView | null>(null);
   const [lounge, setLounge] = useState<LoungeView | null>(null);
+  const [bakeryView, setBakeryView] = useState<RestaurantView | null>(null);
+  const [venue, setVenue] = useState<Venue>("restaurant");
+  const [enteringKitchen, setEnteringKitchen] = useState(false);
   const [restaurantView, setRestaurantView] = useState<RestaurantView | null>(null);
   const [desk, setDesk] = useState<{ tab: DeskTab; focus: string | null } | null>(null);
   const [feed, setFeed] = useState(0);
@@ -2017,6 +2022,7 @@ function StackAcresFarmScreen({
     if (data.grocery !== undefined) setGrocery(data.grocery);
     if (data.lounge) setLounge(data.lounge);
     if (data.restaurant) setRestaurantView(data.restaurant);
+    if (data.bakery) setBakeryView(data.bakery);
     if (data.rentDueMs !== undefined) setRentDueMs(data.rentDueMs);
     if (data.cityHomes) setCityHomes(data.cityHomes);
     const nextRevival = data.revival;
@@ -3349,8 +3355,11 @@ function StackAcresFarmScreen({
     setOnEmpireMap(name === "The Far Field");
     setHuntGuide(false);
     setOnGroceryMap(name === "The Grocery");
-    setOnRestaurantMap(name === "The Restaurant");
-    setInside(name === "Barn" || name === "Workshop" || name === "Your House" || name === "The Grocery" || name === "The Lantern Lounge" || name === "The Gym" || name === "The Post Office" || name === "The Restaurant");
+    const kitchen = name === "The Restaurant" || name === "The Bakery";
+    setOnRestaurantMap(kitchen);
+    setEnteringKitchen(false);
+    setVenue(name === "The Bakery" ? "bakery" : "restaurant");
+    setInside(name === "Barn" || name === "Workshop" || name === "Your House" || name === "The Grocery" || name === "The Lantern Lounge" || name === "The Gym" || name === "The Post Office" || kitchen);
     if (name !== "The Grocery") setDesk(null);
   }, []);
   useEffect(() => {
@@ -3424,8 +3433,26 @@ function StackAcresFarmScreen({
   );
   const onJobBoardTap = useCallback(() => setDesk({ tab: "hiring", focus: null }), []);
   const onStoreDeskTap = useCallback(() => setDesk({ tab: "till", focus: null }), []);
+  const selectedKitchen = venue === "bakery" ? bakeryView : restaurantView;
+  useEffect(() => {
+    if (!enteringKitchen || !selectedKitchen?.state) return;
+    const timer = window.setTimeout(() => {
+      // Keep the selected venue mounted through the asynchronous map transition.
+      world.current?.enterKitchen(selectedKitchen.state!);
+    }, 0);
+    const failed = window.setTimeout(() => setEnteringKitchen(false), 15_000);
+    return () => {
+      window.clearTimeout(timer);
+      window.clearTimeout(failed);
+    };
+  }, [enteringKitchen, selectedKitchen]);
+
   const restaurant = useRestaurant({
-    view: restaurantView,
+    view: selectedKitchen,
+    businesses: { restaurant: restaurantView, bakery: bakeryView, grocery, lounge },
+    venue,
+    onEnter: () => setEnteringKitchen(true),
+    onDismissSale: () => setVenue("restaurant"),
     here: onRestaurantMap,
     gold: profile?.goldBalance ?? 0,
     unlimitedGold: profile?.unlimitedGold ?? false,
@@ -5204,9 +5231,15 @@ function StackAcresFarmScreen({
               onJobBoardTap={onJobBoardTap}
               onStoreDeskTap={onStoreDeskTap}
               onStaffTap={onStaffTap}
-              restaurant={restaurant.scene}
+              restaurant={onRestaurantMap || enteringKitchen ? restaurant.scene : restaurantView?.owned ? restaurantView.state : null}
               restaurantGhost={restaurant.ghost}
-              onRestaurantTap={restaurant.onTap}
+              onRestaurantTap={(what) => {
+                if (what === "bakery") {
+                  setVenue("bakery");
+                  if (bakeryView?.owned) setEnteringKitchen(true);
+                  else restaurant.onTap("bakery");
+                } else restaurant.onTap(what);
+              }}
               farmNow={farmNow}
               onLoungeDoorTap={onLoungeDoorTap}
               onLoungeCardTableTap={onLoungeCardTableTap}

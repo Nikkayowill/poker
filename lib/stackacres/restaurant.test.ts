@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { STACKACRES_DAY_MS as DAY, STACKACRES_HOUR_MS as HOUR } from "./clock";
-import { COOK_STEPS, chopBeats, chopScore, cookScore, heatScore, heatStep, heatTarget, HEAT, plateOrder, plateScore } from "./restaurant-cooking";
+import { MAX_PRESSES, SECONDARY, foldSides, turnTimes, COOK_STEPS, chopBeats, chopScore, cookScore, heatScore, heatStep, heatTarget, HEAT, plateOrder, plateScore } from "./restaurant-cooking";
 import { RESTAURANT_ITEMS, STARTING_RESTAURANT_LAYOUT, missingToOpen, restaurantBlocked, restaurantLayoutProblem, restaurantPieces, restaurantPlan, RESTAURANT_ITEM_KINDS, withPiece } from "./restaurant-layout";
 import { DISH_IDS, INGREDIENTS, deliveryPrice, dishInputs, dishPrice, fridgeTotal, platesLeft, takeIngredients, type Fridge } from "./restaurant-menu";
-import { SERVICE, YOU, arrivalsOn, crewPace, pickDish, shiftAt, ticketFor, ticketPay, ticketStatus, wagesPerOpenHour, type RestaurantHire } from "./restaurant-shift";
+import { SERVICE, YOU, plateToPickUp, arrivalsOn, crewPace, pickDish, shiftAt, ticketFor, ticketPay, ticketStatus, wagesPerOpenHour, type RestaurantHire } from "./restaurant-shift";
 import { inService, newRestaurant, restaurantStatus, settleRestaurant, type RestaurantState } from "./restaurant";
 
 const D = 1000;
@@ -18,6 +18,33 @@ function open(over: Partial<RestaurantState> = {}, from = at(10)): RestaurantSta
 const watched = (state: RestaurantState, until: number): RestaurantState => ({ ...state, shift: { ...state.shift, presentUntil: until } });
 
 describe("the menu", () => {
+  it("lets the owner run plates for a hired cook and leaves deliveries to a hired server", () => {
+    for (const server of [true, false]) {
+      const staff = CREW.filter((hire) => server || hire.role !== "server");
+      const state = watched(open({ staff }), at(14));
+      const first = arrivalsOn(state.seed, D)[0];
+      let available = false;
+      for (let seconds = 0; seconds < 40; seconds++) {
+        const { shift } = settleRestaurant(state, first.at + seconds * 1000);
+        if (!shift.tickets.some((ticket) => ticket.step === "serve")) continue;
+        available = true;
+        expect(Boolean(plateToPickUp(shift.tickets))).toBe(!server);
+        break;
+      }
+      expect(available).toBe(true);
+    }
+  });
+
+  it("runs a staffed bakery while away during breakfast and tea", () => {
+    const state = { ...newRestaurant("p1", at(5), "bakery"), version: 0, fridge: fullFridge(), staff: CREW };
+    const morning = settleRestaurant(state, at(10));
+    expect(morning.shift.served).toBeGreaterThan(0);
+    expect(morning.till.wages).toBeGreaterThan(0);
+    expect(morning.fridge.flour).toBeLessThan(state.fridge.flour!);
+    expect(settleRestaurant(morning, at(11)).shift.served).toBe(morning.shift.served);
+    expect(settleRestaurant(morning, at(16)).shift.served).toBeGreaterThan(morning.shift.served);
+  });
+
   it("charges more than bought ingredients cost only when it isn't cooking plain", () => {
     for (const dish of DISH_IDS) {
       const costs = dishInputs(dish).map(({ item, quantity }) => ({ price: deliveryPrice(item), quantity }));
@@ -223,7 +250,14 @@ describe("the cooking games", () => {
         }
         level = heatStep(level, held);
       }
-      expect(presses.length).toBeLessThanOrEqual(40);
+      const turns = turnTimes(seed).map((ms) => ms + SECONDARY);
+      expect(presses.length + turns.length).toBeLessThanOrEqual(MAX_PRESSES);
+      expect(cookScore("cook", seed, presses, "fish_fry")).toBeLessThanOrEqual(0.65);
+      expect(cookScore("cook", seed, [...presses, ...turns], "fish_fry")).toBeGreaterThan(0.95);
+      const sides = foldSides(seed);
+      const folds = chopBeats(seed).map((ms, i) => ms + SECONDARY * sides[i]);
+      expect(cookScore("prep", seed, folds, "bread")).toBe(1);
+      expect(cookScore("prep", seed, folds.map((press, i) => press + (sides[i] ? -SECONDARY : SECONDARY)), "bread")).toBe(0);
       expect(heatScore(seed, presses)).toBeGreaterThan(0.95);
     }
   });

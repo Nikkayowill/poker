@@ -80,6 +80,11 @@ test("Ray never opens the kitchen, and the counter inside the house does", async
   // The Cellar and the Farm Kitchen are retired; a new farm has nothing in a cellar to collect.
   await expect(house.getByRole("tab", { name: "Cellar" })).toHaveCount(0);
   await expect(house.getByRole("tab", { name: "Farm Kitchen" })).toHaveCount(0);
+  await house.getByRole("button", { name: /^Practice .* free/ }).first().click();
+  await expect(page.getByRole("dialog", { name: /^(Chop|Fold): / })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: /^Cook: / })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: /^Plate: / })).toBeVisible({ timeout: 15_000 });
+  await expect(house).toContainText("Practice complete");
   await house.getByRole("button", { name: "Close" }).click();
   await expect(house).toBeHidden();
 });

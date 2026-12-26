@@ -2547,6 +2547,8 @@ describe("the currency wall", () => {
       "restaurant-serve",
       // SPENDS Gold when the Market delivers, refunded if the fridge can't take it; from the pack it moves none.
       "restaurant-stock",
+      // Opens an employer-supplied order. Wages are collected through the till.
+      "restaurant-work",
       "retire",
       "sell",
       // Moves no Gold either way: today's rain on the crops outdoors.

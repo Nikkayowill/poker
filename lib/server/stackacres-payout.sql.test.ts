@@ -56,6 +56,8 @@ describe.skipIf(!CONTAINER)("record_stackacres_payout on real Postgres", () => {
       insert into homestead_lounge (profile_id, till_takings, till_since, till_opened_at) values ($farm, 90, now(), now());
       insert into empire_grocery (profile_id, staff, layout, till_takings, till_wages, till_since, till_opened_at, loan_owed)
         values ($farm, '{ana}', '[]', 90, 0, now(), now(), 100);
+      insert into homestead_bakery (profile_id, seed, layout, menu, shift, till_takings, till_opened_at)
+        values ($farm, 2, '[]', '{}', '{"venue":"bakery"}', 90, 0);
       insert into homestead_restaurant (profile_id, seed, layout, menu, shift, till_takings, till_opened_at)
         values ($farm, 1, '[]', '{}', '{}', 90, 0);
     `);
@@ -63,6 +65,7 @@ describe.skipIf(!CONTAINER)("record_stackacres_payout on real Postgres", () => {
     const rows = {
       lounge: till,
       grocery: { ...till, staff: ["ana"], layout: [], till_wages: 0, loan_owed: 80 },
+      bakery: { seed: 2, layout: [], staff: [], menu: {}, fridge: {}, shift: { venue: "bakery" }, till_takings: 0, till_wages: 0, till_opened_at: 5, collected: 90, version: 1 },
       restaurant: { seed: 1, layout: [], staff: [], menu: {}, fridge: {}, shift: {}, till_takings: 0, till_wages: 0, till_opened_at: 5, collected: 90, version: 1 },
     };
     for (const [type, row] of Object.entries(rows)) {
@@ -73,7 +76,18 @@ describe.skipIf(!CONTAINER)("record_stackacres_payout on real Postgres", () => {
     expect(await value(`select till_takings, collected, version from homestead_lounge where profile_id = $farm`)).toBe("0|90|1");
     expect(await value(`select staff, loan_owed, version from empire_grocery where profile_id = $farm`)).toBe("{ana}|80|1");
     expect(await value(`select till_opened_at, collected, version from homestead_restaurant where profile_id = $farm`)).toBe("5|90|1");
-    expect(await value(`select count(*), sum(net) from stackacres_payout_receipts where profile_id = $farm`)).toBe("3|270");
+    expect(await value(`select till_opened_at, collected, version from homestead_bakery where profile_id = $farm`)).toBe("5|90|1");
+    expect(await value(`select count(*), sum(net) from stackacres_payout_receipts where profile_id = $farm`)).toBe("4|360");
+  });
+
+  it("allows only one venue to hire a worker at a time", async () => {
+    const { value } = await newFarm();
+    const hire = (table: string) => value(`insert into ${table} (profile_id, seed, layout, menu, shift, till_opened_at, staff)
+      values ($farm, 1, '[]', '{}', '{}', 0, '[{"name":"ana","role":"cook"}]')`);
+    const results = await Promise.allSettled([hire("homestead_bakery"), hire("homestead_restaurant")]);
+    expect(results.map((result) => result.status).sort()).toEqual(["fulfilled", "rejected"]);
+    await expect(value(`insert into empire_grocery (profile_id, staff, layout, till_since, till_opened_at)
+      values ($farm, '{ana}', '[]', now(), now())`)).rejects.toThrow(/Worker already employed/);
   });
 
   it("sends the whole load of animals or none of it", async () => {

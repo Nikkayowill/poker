@@ -207,6 +207,7 @@ export interface StackAcresWorldApi {
   farmerTile: () => Tile | null;
   /** Puts the farmer just inside the Lantern Lounge's door, for a return from a card table. */
   enterLounge: () => Promise<void>;
+  enterKitchen: (state: RestaurantState) => void;
   /** The squash-and-stretch a tapped unit answers with, before the network
    *  has said anything at all. */
   popUnit: (unitId: string) => void;
@@ -376,7 +377,7 @@ export interface RestaurantGhost {
 }
 
 /** What the farmer walked up to at the restaurant: the board out front while it's for sale, or something inside. */
-export type RestaurantTap = "sign" | "desk" | "fridge" | CookStep | { seat: string };
+export type RestaurantTap = "bakery" | "sign" | "desk" | "fridge" | CookStep | { seat: string };
 
 /** A townsperson's line to the farmer: their card in the dialog dock, for `ms`. */
 export interface TownTalk {

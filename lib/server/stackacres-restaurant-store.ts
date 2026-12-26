@@ -1,5 +1,7 @@
 import "server-only";
+import { kitchenKey, staffConflict } from "./stackacres-staff";
 
+import type { Venue } from "@/lib/stackacres/restaurant-menu";
 import type { RestaurantState } from "@/lib/stackacres/restaurant";
 import { isRestaurantItemKind } from "@/lib/stackacres/restaurant-layout";
 import { adminClient } from "./supabase-admin";
@@ -72,48 +74,56 @@ export function restaurantRow(state: Omit<RestaurantState, "version">, version: 
   };
 }
 
-export async function readRestaurant(profileId: string): Promise<RestaurantState | null> {
+const venueTable = (venue: Venue) => venue === "bakery" ? "homestead_bakery" : "homestead_restaurant";
+
+export async function readRestaurant(profileId: string, venue: Venue = "restaurant"): Promise<RestaurantState | null> {
   const supabase = adminClient();
   if (!supabase) {
-    const state = memoryRestaurant.get(profileId);
+    const state = memoryRestaurant.get(kitchenKey(profileId, venue));
     return state ? structuredClone(state) : null;
   }
-  const { data, error } = await supabase.from("homestead_restaurant").select(COLUMNS).eq("profile_id", profileId).maybeSingle();
+  const { data, error } = await supabase.from(venueTable(venue)).select(COLUMNS).eq("profile_id", profileId).maybeSingle();
   if (error) throw new Error(`Could not read your restaurant: ${error.message}`);
   return data ? stateOf(data as RestaurantRow) : null;
 }
 
 /** Makes the restaurant theirs. False when this player already owns it. */
 export async function createRestaurant(profileId: string, state: Omit<RestaurantState, "version">): Promise<boolean> {
+  const venue = state.shift.venue ?? "restaurant";
   const supabase = adminClient();
   if (!supabase) {
-    if (memoryRestaurant.has(profileId)) return false;
-    memoryRestaurant.set(profileId, structuredClone({ ...state, version: 0 }));
+    if (memoryRestaurant.has(kitchenKey(profileId, venue))) return false;
+    if (staffConflict(profileId, venue, [], state.staff.map(({ name }) => name))) return false;
+    memoryRestaurant.set(kitchenKey(profileId, venue), structuredClone({ ...state, version: 0 }));
     return true;
   }
   const { data, error } = await supabase
-    .from("homestead_restaurant")
+    .from(venueTable(venue))
     .upsert({ profile_id: profileId, ...restaurantRow(state, 0) }, { onConflict: "profile_id", ignoreDuplicates: true })
     .select("profile_id");
+  if (error?.code === "23505") return false;
   if (error) throw new Error(`Could not buy the restaurant: ${error.message}`);
   return (data ?? []).length > 0;
 }
 
 /** Writes the restaurant as `next` if it is still at `expected`, moving it on by one. True when this call wrote it. */
 export async function writeRestaurant(profileId: string, expected: number, next: Omit<RestaurantState, "version">): Promise<boolean> {
+  const venue = next.shift.venue ?? "restaurant";
   const supabase = adminClient();
   if (!supabase) {
-    const current = memoryRestaurant.get(profileId);
+    const current = memoryRestaurant.get(kitchenKey(profileId, venue));
     if (!current || current.version !== expected) return false;
-    memoryRestaurant.set(profileId, structuredClone({ ...next, version: expected + 1 }));
+    if (staffConflict(profileId, venue, current.staff.map(({ name }) => name), next.staff.map(({ name }) => name))) return false;
+    memoryRestaurant.set(kitchenKey(profileId, venue), structuredClone({ ...next, version: expected + 1 }));
     return true;
   }
   const { data, error } = await supabase
-    .from("homestead_restaurant")
+    .from(venueTable(venue))
     .update({ ...restaurantRow(next, expected + 1), updated_at: new Date().toISOString() })
     .eq("profile_id", profileId)
     .eq("version", expected)
     .select("profile_id");
+  if (error?.code === "23505") return false;
   if (error) throw new Error(`Could not save your restaurant: ${error.message}`);
   return (data ?? []).length > 0;
 }

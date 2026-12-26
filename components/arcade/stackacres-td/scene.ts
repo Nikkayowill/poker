@@ -206,6 +206,8 @@ import {
   itemVariants,
   layoutFingerprint as groceryFingerprint,
 } from "@/lib/stackacres/grocery-layout";
+import { carriedPlate } from "@/lib/stackacres/restaurant-shift";
+import { platePicture } from "@/lib/stackacres/restaurant-menu";
 import { settleRestaurant, type RestaurantState } from "@/lib/stackacres/restaurant";
 import {
   STARTING_RESTAURANT_LAYOUT,
@@ -971,6 +973,7 @@ export class TopdownScene extends Phaser.Scene {
   /** The shift being worked while the farmer is in the room: its people, and the plates and lit stoves by key. */
   private restaurantFloor: RestaurantFloor | null = null;
   private restaurantCrew: WorksiteCrew<RestaurantFloor> | null = null;
+  private heldDish: Phaser.GameObjects.Container | null = null;
   private restaurantDeliveryMarker: Phaser.GameObjects.Ellipse | null = null;
   private readonly restaurantLaid = new Map<string, Phaser.GameObjects.Image[]>();
   private restaurantSyncAt = 0;
@@ -1347,7 +1350,8 @@ export class TopdownScene extends Phaser.Scene {
     if (!exit) return false;
     this.path = [];
     this.pending = null;
-    this.travelTo(exit.to, exit.spawn);
+    const leavingBakery = this.areaName === "restaurant" && this.restaurant?.shift.venue === "bakery";
+    this.travelTo(exit.to, leavingBakery ? { x: 682, y: 440 } : exit.spawn);
     return true;
   }
 
@@ -1418,7 +1422,8 @@ export class TopdownScene extends Phaser.Scene {
       done = true;
       this.enterArea(to, spawn);
       this.callbacks.onViewMoved();
-      this.callbacks.onPlaceEntered(AREA_NAMES[to]);
+      const bakery = to === "restaurant" && this.restaurant?.shift.venue === "bakery";
+      this.callbacks.onPlaceEntered(bakery ? "The Bakery" : AREA_NAMES[to]);
       if (grab && !this.reducedMotion) this.dissolve(grab, leaving);
       else this.travelling = false;
     };
@@ -1454,6 +1459,13 @@ export class TopdownScene extends Phaser.Scene {
         this.travelling = false;
       },
     });
+  }
+
+  /** Both venues use the same walkable floor and furniture atlas. */
+  enterKitchen(state: RestaurantState): void {
+    if (this.areaName !== "city" || this.travelling) return;
+    this.setRestaurant(state);
+    this.travelTo("restaurant", this.specs.get("restaurant")!.spawn);
   }
 
   private canEnter(area: TopdownArea): boolean {
@@ -2793,9 +2805,11 @@ export class TopdownScene extends Phaser.Scene {
       return;
     }
     const target = this.targetAt(map);
-    // The City's inn is a compact enterable building: once its facade is
-    // tapped, use the authored door warp directly rather than asking the
-    // outdoor pathfinder to thread through the building footprint.
+    // Use the door directly for the two small facades whose footprints block outdoor routing.
+    if (target.kind === "tag" && target.tag === "bakery" && this.areaName === "city") {
+      this.callbacks.onRestaurantTap("bakery");
+      return;
+    }
     if (target.kind === "tag" && target.tag === "inn" && this.areaName === "city") {
       this.travelTo("lounge", this.specs.get("lounge")!.spawn);
       return;
@@ -3069,7 +3083,7 @@ export class TopdownScene extends Phaser.Scene {
   private targetAt(map: Point): Target {
     const seat = this.restaurantFloor?.deliverySeat;
     const marker = this.restaurantDeliveryMarker;
-    if (seat && marker?.visible && marker.getBounds().contains(map.x, map.y)) {
+    if (seat && marker?.visible && Phaser.Geom.Rectangle.Inflate(marker.getBounds(), 8, 8).contains(map.x, map.y)) {
       const anchor = { x: marker.x, y: marker.y };
       const tile = this.area.tile;
       return { kind: "tag", tag: `restaurant-seat:${seat.id}`, anchor, face: { x: (seat.at.tx + 0.5) * tile, y: (seat.at.ty + 0.5) * tile } };
@@ -3881,6 +3895,8 @@ export class TopdownScene extends Phaser.Scene {
         return cb.onBedTap(at);
       case "jobboard":
         return cb.onJobBoardTap();
+      case "bakery":
+        return cb.onRestaurantTap("bakery");
       case "restaurant":
         return this.restaurant === null ? cb.onRestaurantTap("sign") : undefined;
       case "restaurant-desk":
@@ -4287,7 +4303,7 @@ export class TopdownScene extends Phaser.Scene {
     this.frontTarget = null;
     // A mouse owns the corners (`updateHover`); only touch has them follow the way he faces.
     const mouse = document.documentElement.dataset.saInput === "mouse";
-    if (!this.booted || this.travelling || this.cast || this.area.indoor) {
+    if (!this.booted || this.travelling || this.cast || (this.area.indoor && this.areaName !== "restaurant")) {
       if (!mouse) this.placeFrontMark(null);
       this.callbacks.onFront(null);
       return;
@@ -5805,7 +5821,7 @@ export class TopdownScene extends Phaser.Scene {
         this.enterArea(area, at);
         this.callbacks.onViewMoved();
         // The shell keys what it shows (the Far Field's HUD, the grocery's buttons) off where he is.
-        this.callbacks.onPlaceEntered(AREA_NAMES[area]);
+        this.callbacks.onPlaceEntered(area === "restaurant" && this.restaurant?.shift.venue === "bakery" ? "The Bakery" : AREA_NAMES[area]);
         resolve();
       }),
     );
@@ -6263,6 +6279,7 @@ export class TopdownScene extends Phaser.Scene {
     if (newFloor) this.composeRestaurant();
     if (!this.booted || this.areaName !== "restaurant") return;
     if (newFloor) this.enterArea("restaurant", { ...this.pos });
+    else if (!was && restaurant) this.openRestaurant();
     else if (staffOf(was) !== staffOf(restaurant) && !this.buildMode) this.openRestaurant();
     else this.restaurantSyncAt = 0;
   }
@@ -6287,6 +6304,8 @@ export class TopdownScene extends Phaser.Scene {
     this.restaurantCrew?.destroy();
     this.restaurantCrew = null;
     this.restaurantFloor = null;
+    this.heldDish?.destroy();
+    this.heldDish = null;
     this.restaurantDeliveryMarker?.destroy();
     this.restaurantDeliveryMarker = null;
     for (const images of this.restaurantLaid.values()) for (const image of images) image.destroy();
@@ -6297,7 +6316,20 @@ export class TopdownScene extends Phaser.Scene {
     if (!this.restaurantFloor || !this.restaurant) return;
     if (time >= this.restaurantSyncAt) {
       this.restaurantSyncAt = time + RESTAURANT_SYNC_MS;
-      this.restaurantFloor.sync(settleRestaurant(this.restaurant, this.farmNow()).shift);
+      const { shift } = settleRestaurant(this.restaurant, this.farmNow());
+      const previousSeat = this.restaurantFloor.deliverySeat;
+      this.restaurantFloor.sync(shift);
+      if (previousSeat !== this.restaurantFloor.deliverySeat) this.frontDirty = true;
+      const plate = carriedPlate(shift.tickets);
+      if (this.heldDish && this.heldDish.name !== plate?.id) {
+        this.heldDish.destroy();
+        this.heldDish = null;
+      }
+      if (plate && !this.heldDish) {
+        const parts = piecesNamed(platePicture(plate.dish)).map((part) =>
+          this.add.image(part.x - part.ax, part.y - part.ay, "pieces:restaurant", part.frame).setOrigin(0, 0).setScale(part.scale));
+        this.heldDish = this.add.container(0, 0, parts).setName(plate.id);
+      }
       this.drawRestaurantLaid();
       const seat = this.restaurantFloor.deliverySeat;
       if (seat) {
@@ -6308,6 +6340,7 @@ export class TopdownScene extends Phaser.Scene {
         this.restaurantDeliveryMarker?.setVisible(false);
       }
     }
+    this.heldDish?.setPosition(this.pos.x - this.area.tile / 2, this.pos.y - 49).setDepth(this.pos.y + 2);
     this.restaurantCrew?.update(delta, this.reducedMotion);
   }
 

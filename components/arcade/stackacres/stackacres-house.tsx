@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Archive, CookingPot, House, Utensils, X, type LucideIcon } from "lucide-react";
 import clsx from "clsx";
+import { StackAcresPixelIcon } from "./stackacres-pixel-icon";
 import { ENERGY_MAX } from "@/lib/stackacres/energy";
 import { StackAcresKitchen, type KitchenTab, type StackAcresKitchenProps } from "./stackacres-kitchen";
 
@@ -53,7 +54,7 @@ export function StackAcresHouse({ onClose, ...kitchen }: StackAcresHouseProps) {
           <House size={20} aria-hidden="true" className="sa-house-mark" />
           <h2>Your House</h2>
           <span className="sa-house-energy" title="Energy. Fishing, chopping and clearing land use it. Eat to fill it up.">
-            Energy <strong>{kitchen.energy}</strong>/{ENERGY_MAX}
+            <StackAcresPixelIcon name="energy" /><span className="sa-sr">Energy</span><strong>{Math.round(100 * kitchen.energy / ENERGY_MAX)}%</strong>
           </span>
           <button type="button" className="sa-store-close" aria-label="Close" onClick={onClose}>
             <X size={16} aria-hidden="true" />
@@ -76,7 +77,7 @@ export function StackAcresHouse({ onClose, ...kitchen }: StackAcresHouseProps) {
           ))}
         </div>
 
-        <div className="sa-store-panel" role="tabpanel">
+        <div key={tab} className="sa-store-panel" role="tabpanel">
           <StackAcresKitchen tab={tab} {...kitchen} />
         </div>
       </div>

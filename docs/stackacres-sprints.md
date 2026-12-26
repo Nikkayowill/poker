@@ -16,6 +16,7 @@ The one list of launch work. Claude and Codex both read it before starting and u
 |---|---|
 | Desktop controls: mouse hover and click, number keys, any-key binding, a bag belt along the bottom, and no on-screen pad or Use button for a mouse | `feat/stackacres-desktop-controls` |
 | StackAcres starts free for everyone. Admin console → StackAcres access switches between free launch and purchase or grant. Apply 20261226045555 before deploying. Saved farms and grants persist. | `ui/mobile-core-three` |
+| Shared farm menu, energy percentage, and Objectives with a next step and separate sections on phone and desktop | `fix/acres-menu` |
 | Enlarged the three featured phone lobby cards and used the lakeside scene for StackAcres. Kept the ownership badge and purchase link. | `ui/game-gloss` |
 | Save generations, so requests and deletes hit the right farm | PR #928 |
 | One save target per tab, cache cleanup, Visitor Mode removed | PR #928 |

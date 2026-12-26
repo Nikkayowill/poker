@@ -64,19 +64,16 @@ test("a new farm shows chapter 1 on the chip, with the Mill's own shortfall", as
   await openStackAcres(context, page);
   await openMore(page);
 
-  // The chip is a compact badge now (icon + "1/4"), same standing-badge
-  // posture as the other HUD pills -- the chapter/step detail
-  // that used to sit in its own text is in its title and the sheet it opens.
   const chip = page.getByTitle(/^Chapter 1/);
-  await expect(chip).toContainText("1/4");
+  await expect(chip).toContainText("Bread");
   await expect(chip).toHaveAttribute("title", /Chapter 1/);
   await expect(chip).toHaveAttribute("title", /Bread/);
 
   await chip.click();
   const sheet = page.getByRole("dialog", { name: "Objectives" });
   await expect(sheet).toBeVisible();
-  // The chapters are on the My farm tab.
-  await sheet.getByRole("tab", { name: "My farm" }).click();
+  // The chapters are on the Chapters tab.
+  await sheet.getByRole("tab", { name: "Chapters" }).click();
   // The sheet numbers each chapter rather than spelling out "Chapter N" --
   // the word itself only lives in the chip's title, already checked above.
   await expect(sheet.getByRole("heading", { name: "Bread" })).toBeVisible();
@@ -102,7 +99,7 @@ test("building the Stew Pot finishes chapter 2 with Ray's card, once", async ({ 
 
   // Built out of order, so the goal is still the first unfinished chapter.
   await openMore(page);
-  await expect(page.getByTitle(/^Chapter 1/)).toContainText("1/4");
+  await expect(page.getByTitle(/^Chapter 1/)).toContainText("Bread");
 
   await enterFarm(page);
   await expect(page.getByRole("dialog", { name: "Stew" })).toHaveCount(0);

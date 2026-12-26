@@ -5010,20 +5010,10 @@ function StackAcresFarmScreen({
   }
 
 
-  // Everything in .sa-hud besides Gold and the upkeep-owed pill -- see the
-  // header's own comment for why this is one fragment referenced from either
-  // the inline row (desktop/tablet landscape) or StackAcresHudOverflow's
-  // drawer (compactNav), never both.
-  // A new farm shows the few pills it can use: the Journal, water and the guide. Feed waits for
-  // an animal, so the first hour is a screen of one job rather than a dashboard.
   const hasAnimals = liveUnits.some((unit) => isLivestock(unit.stock));
   const showFeedPill = feed > 0 || hasAnimals;
   const secondaryHud = (
     <>
-      {/* The Journal's own entry point -- moved off the persistent left-hand
-          nav row (it used to be a chip with its own line of text and a
-          progress bar, always on screen) and folded into this same
-          standing-badge row as the pills below it. */}
       <StackAcresJournalChip view={journal} onOpen={() => { journalSound(); setShowGoals(true); }} />
       {showFeedPill && (
         <span className="sa-feed" title="Feed servings" data-label="Feed">
@@ -5144,26 +5134,7 @@ function StackAcresFarmScreen({
             <StackAcresPixelIcon name="map" /> Map
           </button>
         </div>
-        {/* One purse now. The farm's own currency is gone, so the Gold pill
-            the rest of the app already shows is the whole story, and it keeps
-            its usual place at the end of the row.
-
-            Below the compactNav tier, everything past Gold/upkeep moves into
-            StackAcresHudOverflow's own "More" drawer instead of laying out
-            inline -- six-plus pills was the actual complaint, not any one
-            pill's size. This is gated on `compactNav` (a landscape-phone
-            *height* under 500px) rather than a width breakpoint: the farm
-            never renders outside landscape (see the orientation gate above),
-            and every phone's width in landscape is 700px+ -- comfortably past
-            any width breakpoint that would ever fire, which is why the first
-            pass of this (`usePhoneViewport`, a portrait-width check borrowed
-            from the lobby shell) never actually collapsed anything. Height is
-            what actually separates a phone on its side from a tablet or a
-            desktop window here. `secondaryHud` is declared once and
-            referenced from whichever branch is live, never both at once, so
-            nothing here mounts twice. */}
         <div className="sa-hud">
-          {!compactNav && secondaryHud}
           {/* The farm clock, in the row with Energy and Gold rather than hanging under it. */}
           <p className="sa-clock" title="Time on the farm. A day lasts 15 minutes. Sleep in your bed from 6 PM to fill your energy.">
             {isNightHour(clockHour) ? <Moon size={14} aria-hidden="true" /> : <Sun size={14} aria-hidden="true" />}
@@ -5175,11 +5146,7 @@ function StackAcresFarmScreen({
           >
             <StackAcresPixelIcon name="energy" />
             <span className="sa-sr">Energy</span>
-            <span className="sa-energy-bar" aria-hidden="true">
-              <span style={{ width: `${(energyAt(energy, new Date(nowMs)) / ENERGY_MAX) * 100}%` }} />
-            </span>
-            <strong>{energyAt(energy, new Date(nowMs))}</strong>
-            <span className="sa-sr">of {ENERGY_MAX} energy</span>
+            <strong>{Math.round(100 * energyAt(energy, new Date(nowMs)) / ENERGY_MAX)}%</strong>
           </span>
           <span className="gold-balance floor-wallet" data-tour="sa-gold-balance" title="Gold">
             <StackAcresPixelIcon name="coin" />
@@ -5190,7 +5157,7 @@ function StackAcresFarmScreen({
             <strong>{profile?.unlimitedGold ? "∞" : profile ? profile.goldBalance.toLocaleString() : "—"}</strong>
           </span>
           <StackAcresHudOverflow onReturnHome={() => { panelSound(); onBackToTitle(); }}>
-            {compactNav ? secondaryHud : <span className="sa-sr">Farm menu</span>}
+            {secondaryHud}
           </StackAcresHudOverflow>
         </div>
       </header>
@@ -5740,7 +5707,7 @@ function StackAcresFarmScreen({
               ))}
             </div>
 
-            <div className="sa-store-panel" role="tabpanel">
+            <div key={storeTab} className="sa-store-panel" role="tabpanel">
               {storeTab === "livestock" && (
                 <>
                   <p className="sa-sheet-note">

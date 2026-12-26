@@ -550,7 +550,7 @@ export function GroceryDesk({ grocery, tab, onTab, focus, gold: walletGold, unli
                 </button>
               ))}
             </div>
-            <div className="sa-store-panel" role="tabpanel">
+            <div key={tab} className="sa-store-panel" role="tabpanel">
               {tab === "till" && (
                 <TillTab grocery={grocery} act={act} serverNowMs={serverNowMs} walletGold={walletGold} unlimitedGold={unlimitedGold} onHire={() => onTab("hiring")} onArrange={onArrange} />
               )}

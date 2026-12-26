@@ -4,25 +4,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import clsx from "clsx";
 import { StackAcresPixelIcon } from "./stackacres-pixel-icon";
 
-/**
- * The HUD's overflow drawer, gated on `compactNav` (`useTightLandscape`,
- * <=500px landscape *height*) in stackacres-farm.tsx -- not a width check.
- * The farm only ever renders in landscape, where every phone's width is
- * 700px+, so a width breakpoint (what shipped first) never actually fires;
- * height is what separates a phone on its side from a tablet or a desktop
- * window here.
- *
- * Gold and land-upkeep-owed stay in `.sa-hud` itself -- what a player needs
- * every glance -- while Feed, Water, the Journal, the guide and the music
- * toggle move in here behind one "More" button. Six-plus pills in one row was the whole complaint; this is the fix,
- * not a resize of the same six pills.
- *
- * Built like `components/nav/menu.tsx`'s dropdown (pointerdown-outside,
- * Escape, close-on-rotate) rather than reusing that component directly: its
- * `MenuItem` model is a flat label+icon+onSelect list, and what needs to live
- * in here are whole existing controls -- the Journal opens its own sheet,
- * the music toggle is a real on/off, neither of which is "pick a row and go".
- */
+/** The same farm tools and resource counts on touch and desktop. */
 export function StackAcresHudOverflow({ children, onReturnHome }: { children: ReactNode; onReturnHome?: () => void }) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement | null>(null);
@@ -37,14 +19,17 @@ export function StackAcresHudOverflow({ children, onReturnHome }: { children: Re
       if (rootRef.current?.contains(event.target as Node)) return;
       close();
     };
-    document.addEventListener("pointerdown", onPointerDown);
-    return () => document.removeEventListener("pointerdown", onPointerDown);
+    document.addEventListener("pointerdown", onPointerDown, true);
+    return () => document.removeEventListener("pointerdown", onPointerDown, true);
   }, [open, close]);
 
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") close();
+      if (event.key === "Escape") {
+        close();
+        rootRef.current?.querySelector("button")?.focus();
+      }
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
@@ -68,7 +53,7 @@ export function StackAcresHudOverflow({ children, onReturnHome }: { children: Re
       <button
         type="button"
         className={clsx("sa-music-toggle", "sa-hud-more-btn", { "is-open": open })}
-        aria-haspopup="true"
+        aria-controls="sa-farm-menu"
         aria-expanded={open}
         aria-label="More"
         title="More — Objectives and farm tools"
@@ -76,26 +61,30 @@ export function StackAcresHudOverflow({ children, onReturnHome }: { children: Re
       >
         <StackAcresPixelIcon name="more" />
       </button>
-      {open && (
-        // Any tap inside -- the Feed readout, a badge that opens its own
-        // sheet, the music toggle -- closes this too, same as the nav menu
-        // closing on a row select. Nothing in here needs to stay open once
-        // the player has acted on it or looked at it.
-        <div className="sa-hud-more-popover" role="menu" onClick={close}>
-          {onReturnHome && (
-            <button
-              type="button"
-              className="sa-hud-more-home"
-              role="menuitem"
-              onClick={onReturnHome}
-            >
-              <StackAcresPixelIcon name="back" />
-              <span>Return to home screen</span>
-            </button>
-          )}
-          {children}
-        </div>
-      )}
+      {/* Keep the sound preference mounted so mute is restored on farm entry. */}
+      <div
+        id="sa-farm-menu"
+        hidden={!open}
+        className={open ? "sa-hud-more-popover" : undefined}
+        role="group"
+        aria-label="Farm menu"
+        onClick={(event) => {
+          const button = (event.target as Element).closest("button");
+          if (button && !button.hasAttribute("aria-pressed")) close();
+        }}
+      >
+        {children}
+        {onReturnHome && (
+          <button
+            type="button"
+            className="sa-hud-more-home"
+            onClick={onReturnHome}
+          >
+            <StackAcresPixelIcon name="back" />
+            <span>Return to home screen</span>
+          </button>
+        )}
+      </div>
     </div>
   );
 }

@@ -4238,23 +4238,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-.sa-energy-bar {
-  position: relative;
-  width: 56px;
-  height: 8px;
-  overflow: hidden;
-  border-radius: 999px;
-  background: var(--sa-paint-line);
-}
-
-.sa-energy-bar > span {
-  position: absolute;
-  inset: 0 auto 0 0;
-  border-radius: inherit;
-  background: var(--sa-leaf);
-  transition: width 200ms ease-out;
-}
-
 /* The farm clock: a read-only glass pill under the right end of the top bar,
    sun by day and moon by night. The bar itself has no room left on a narrow
    landscape phone. Taps go through it to the map. Under the header (z-index
@@ -5018,16 +5001,6 @@
 
 /* Tags keep their own height rather than stretching to the journal chip's. */
 .sa-theme .floor-bar-left { align-items: flex-start; }
-
-.sa-energy-bar {
-  height: 10px;
-  border: 3px solid transparent;
-  border-image: var(--sa-9-meter) 3 fill / 6px stretch;
-  border-radius: 0;
-  background: none;
-  box-sizing: content-box;
-}
-.sa-energy-bar > span { border-radius: 0; background: url("/stackacres-td/ui/mui/bar-gold.png") 0 0 / 100% 100% no-repeat; image-rendering: pixelated; }
 
 /* The More popover: a small barn board. */
 .sa-hud-more-popover {

@@ -479,7 +479,7 @@ export function RestaurantDesk(props: RestaurantDeskProps) {
             </button>
           ))}
         </div>
-        <div className="sa-store-panel" role="tabpanel">
+        <div key={tab} className="sa-store-panel" role="tabpanel">
           {tab === "till" && <TillTab {...props} />}
           {tab === "menu" && <MenuTab {...props} />}
           {tab === "fridge" && <FridgeTab {...props} />}

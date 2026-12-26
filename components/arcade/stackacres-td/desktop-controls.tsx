@@ -6,7 +6,7 @@ import { actionForKey, BINDINGS_CHANGED, isShortcut, keyLabel, movementForKeys, 
 import { StackAcresKeyboardSettings } from "./keyboard-settings";
 import styles from "./desktop-controls.module.css";
 
-const BLOCKING_UI = '[role="dialog"], [aria-modal="true"], .sa-play-screen, .sa-opening';
+const BLOCKING_UI = '[role="dialog"], [aria-modal="true"], .sa-play-screen, .sa-opening, .sa-hud-more-popover';
 function inputBlocked() {
   return !!document.querySelector(BLOCKING_UI) || !!document.activeElement?.closest('input, textarea, select, [contenteditable="true"], [role="textbox"]');
 }

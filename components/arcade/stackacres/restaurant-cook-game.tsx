@@ -56,7 +56,7 @@ function instructions(dish: DishId, step: CookStep) {
 }
 
 function DishArt({ dish }: { dish: DishId }) {
-  return <Image className="sa-dish-art" src={`/stackacres/kitchen/${dish}.webp`} alt="" width={354} height={354} unoptimized loading="eager" />;
+  return <Image className="sa-dish-art" src={`/stackacres/kitchen/${dish}.webp`} alt="" width={128} height={128} unoptimized loading="eager" />;
 }
 
 function Ingredient({ dish, index }: { dish: DishId; index: number }) {

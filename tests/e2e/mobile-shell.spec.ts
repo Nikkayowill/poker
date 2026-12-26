@@ -71,6 +71,9 @@ test.describe("phone lobby", () => {
       await cover.scrollIntoViewIfNeeded();
       await expect(cover).toBeInViewport({ ratio: 0.99 });
       await expect(cover).toHaveCSS("background-image", /url\(/);
+      if (await cover.locator(".mshell-play-cta").count()) {
+        await expect(cover).toHaveCSS("background-image", /^url\(.*racetrack-cover\.webp.*\)$/);
+      }
       const box = await cover.boundingBox();
       expect(box?.width).toBeGreaterThan(240);
       expect(box?.height).toBeGreaterThan(180);

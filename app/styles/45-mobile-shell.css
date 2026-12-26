@@ -335,10 +335,8 @@
   .mshell-play-row .mshell-play-holdem {
     display: flex;
     width: min(82vw, 324px);
-    background:
-      linear-gradient(90deg, #031c1d 0%, #053333bc 48%, transparent 85%),
-      url("/pokertable/table-desktop.webp") center bottom -45px / 128% auto no-repeat,
-      url("/pokertable/room-backdrop.webp") center / cover #10282a;
+    /* Static frame from the live racetrack renderer (paintRoom). */
+    background: #090912 url("/pokertable/racetrack-cover.webp") center 32px / 100% auto no-repeat;
   }
   .mshell-play-body {
     position: relative;
@@ -370,7 +368,6 @@
     height: 92%;
     width: auto;
     pointer-events: none;
-    filter: drop-shadow(0 6px 10px rgba(0, 0, 0, .55));
   }
   /* Shape and gold come from 55-ante-up-neon.css; this only sizes it for the
      card. The label can wrap while a session is starting. */

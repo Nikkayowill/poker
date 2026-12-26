@@ -61,7 +61,7 @@ async function walk(page: Page, to: { x: number; y: number }, nextArea?: string)
         if (nextArea && from.area === nextArea) return;
         expect(from.area, "walking should not enter an unrelated building").toBe(start.area);
         const dx = point.x - from.x, dy = point.y - from.y;
-        if (Math.hypot(dx, dy) < 6) break;
+        if (Math.hypot(dx, dy) < 6 && !(nextArea && point === points.at(-1))) break;
         const ms = Math.max(40, Math.min(250, Math.hypot(dx, dy) / 72 * 800));
         if (data.touch) {
           const box = await page.locator(".sa-joystick").boundingBox();
@@ -182,7 +182,7 @@ for (const device of [
       await page.screenshot({ path: info.outputPath("first-sale.png") });
       await press(buyer.getByRole("button", { name: "Close", exact: true }));
       const shopExit = doorOf("generalstore", "city");
-      await walk(page, { x: shopExit.x, y: shopExit.y + 28 }, "city");
+      await walk(page, { x: shopExit.x, y: shopExit.y + 30 }, "city");
       const stall = { x: 480, y: 620 };
       await walk(page, stall);
       const cora = await page.evaluate(() => {

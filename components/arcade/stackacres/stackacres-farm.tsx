@@ -1704,6 +1704,7 @@ function StackAcresFarmScreen({
   const uncertainActions = useRef(new Map<string, { body: Action; key: string }>());
   const flushSowRef = useRef<() => void>(() => undefined);
   const transitionInProgress = useRef(false);
+  const drainInProgress = useRef<Promise<boolean> | null>(null);
   const [savingFarm, setSavingFarm] = useState(false);
 
   /**
@@ -3036,42 +3037,43 @@ function StackAcresFarmScreen({
     [act],
   );
 
-  // Leaving the farm mid-burst sends what was queued rather than dropping
-  // it: the presses already happened, and the request is the only record of
-  // them. `act` handles its own unmount (it checks `mounted` before it
-  // touches state), so the POST still lands even though nothing repaints.
-  useEffect(() => {
-    const windows = batchWindows.current;
-    const flushAll = flushBatchRef;
-    return () => {
-      for (const kind of [...windows.keys()]) flushAll.current(kind, BATCH_FLUSH_ATTEMPTS);
-    };
-  }, []);
-
   const flushFarmQueues = useCallback(() => {
     flushSowRef.current();
     for (const kind of [...batchWindows.current.keys()]) flushBatchRef.current(kind, BATCH_FLUSH_ATTEMPTS);
   }, []);
 
-  const drainFarm = useCallback(async () => {
-    let failed = false;
-    do {
-      flushFarmQueues();
-      const results = await Promise.all([...unanswered.current]);
-      if (results.some((result) => !result.ok)) failed = true;
-    } while (unanswered.current.size || batchWindows.current.size);
-    // A lost reply may already be committed. Retry the same intent key before
-    // leaving, so a false rollback does not become the last thing the player sees.
-    for (const [intent, retry] of [...uncertainActions.current]) {
-      if ((await act(retry.body, { replayKey: retry.key })).ok) uncertainActions.current.delete(intent);
-      else failed = true;
-    }
-    if (uncertainActions.current.size || failed) {
-      await refresh();
-      setError("Some farm actions could not be confirmed. Check your connection and try again.");
-      return false;
-    }
-    return true;
+  // Unmount cannot await a save; it still sends both queues with the visit's target.
+  useEffect(() => () => flushFarmQueues(), [flushFarmQueues]);
+
+  const drainFarm = useCallback(() => {
+    // Resume, sleep and leave can overlap. Share the outcome so two lifecycle
+    // events cannot retry the same uncertain intent against one another.
+    if (drainInProgress.current) return drainInProgress.current;
+    const drain = async () => {
+      let failed = false;
+      do {
+        flushFarmQueues();
+        const results = await Promise.all([...unanswered.current]);
+        if (results.some((result) => !result.ok)) failed = true;
+      } while (unanswered.current.size || batchWindows.current.size);
+      // A lost reply may already be committed. Retry the same intent key before
+      // leaving, so a false rollback does not become the last thing the player sees.
+      for (const [intent, retry] of [...uncertainActions.current]) {
+        if ((await act(retry.body, { replayKey: retry.key })).ok) uncertainActions.current.delete(intent);
+        else failed = true;
+      }
+      if (uncertainActions.current.size || failed) {
+        await refresh();
+        setError("Some farm actions could not be confirmed. Check your connection and try again.");
+        return false;
+      }
+      return true;
+    };
+    const pending = drain();
+    drainInProgress.current = pending;
+    const clear = () => { drainInProgress.current = null; };
+    void pending.then(clear, clear);
+    return pending;
   }, [act, flushFarmQueues, refresh]);
 
   useEffect(() => {
@@ -4326,10 +4328,6 @@ function StackAcresFarmScreen({
     },
     [flushSowRun],
   );
-
-  // A run in flight when the farm unmounts still has to reach the server: the
-  // beds already changed on screen under the optimistic patch.
-  useEffect(() => () => flushSowRun(), [flushSowRun]);
 
   /** A better hoe's row: one request for the whole row, each bed held like a single till is. */
   const onPlaceSoilRow = useCallback(

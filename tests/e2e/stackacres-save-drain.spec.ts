@@ -97,9 +97,13 @@ test("resuming after lost replies replays the committed planting with the same k
   resumed = true;
   // Exercise the browser lifecycle handler without changing the farm's state.
   await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pagehide")));
-  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await page.evaluate(() => {
+    document.dispatchEvent(new Event("visibilitychange"));
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
   await expect.poll(() => keys.length).toBe(4);
   await expect(page.getByText("Could not reach the farm. Check your connection.", { exact: true })).toBeHidden();
+  await expect(page.getByText("Some farm actions could not be confirmed. Check your connection and try again.", { exact: true })).toBeHidden();
   expect(new Set(keys).size).toBe(1);
   expect((await view(context)).seedStock.radish).toBe(2);
   expect((await view(context)).units.filter((unit: { stock: string }) => unit.stock === "radish")).toHaveLength(1);

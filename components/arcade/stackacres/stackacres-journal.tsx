@@ -2,7 +2,7 @@
 
 import { INSTITUTION_IDS, INSTITUTION_LABELS, type CommunitySupply } from "@/lib/stackacres/institutions";
 import { REVIVAL_MAX_STAGE, type RevivalStages } from "@/lib/stackacres/revival";
-import { Backpack, BookOpen, Check, ClipboardList, MapPin, Sprout, Store, Target, Trophy, X } from "lucide-react";
+import { Check, MapPin, X } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import clsx from "clsx";
 import { useModalDismiss } from "@/components/use-modal-dismiss";
@@ -16,7 +16,7 @@ import type { FirstDaysState } from "@/lib/stackacres/first-days";
 import { FirstDaysCard } from "./stackacres-first-days";
 
 /**
- * The Objectives sheet (it was the Journal), and the chip that opens it.
+ * The farm menu opens on Objectives.
  *
  * Replaces the goals sheet, which listed the six chapters and nothing else.
  * Three blocks, in the order a player actually asks the questions: what is
@@ -54,7 +54,7 @@ function NowBlock({ cue }: { cue: JournalCue }) {
     <div className="sa-journal-now" data-cue={cue.kind}>
       <img src={rayPortrait(CUE_PORTRAIT[cue.kind])} alt="" />
       <div>
-        <p className="sa-journal-kicker">Do this next</p>
+        <p className="sa-journal-kicker">Next step</p>
         <p className="sa-journal-now-line">&ldquo;{cue.line}&rdquo;</p>
         {cue.where && (
           <p className="sa-journal-where">
@@ -228,6 +228,26 @@ function BoardLines({
   );
 }
 
+function StepCosts({ step }: { step: JournalStep }) {
+  return (
+    <span className="sa-journal-costs">
+      {/* A met line shows what it cost, not "20,000 / 200 Gold": the
+          ratio is there to show a shortfall, and there isn't one. */}
+      {step.lines.map((line) => (
+        <span key={line.label} className={line.met ? "is-met" : undefined}>
+          {line.met ? (
+            <>
+              <Check size={11} aria-hidden="true" /> {line.need.toLocaleString()} {line.label}
+            </>
+          ) : (
+            `${line.have.toLocaleString()} / ${line.need.toLocaleString()} ${line.label}`
+          )}
+        </span>
+      ))}
+    </span>
+  );
+}
+
 function StepLines({ step }: { step: JournalStep }) {
   return (
     <li className={step.built ? "is-built" : undefined}>
@@ -237,21 +257,7 @@ function StepLines({ step }: { step: JournalStep }) {
       </span>
       {!step.built && (
         <>
-          <span className="sa-journal-costs">
-            {/* A met line shows what it cost, not "20,000 / 200 Gold": the
-                ratio is there to show a shortfall, and there isn't one. */}
-            {step.lines.map((line) => (
-              <span key={line.label} className={line.met ? "is-met" : undefined}>
-                {line.met ? (
-                  <>
-                    <Check size={11} aria-hidden="true" /> {line.need.toLocaleString()} {line.label}
-                  </>
-                ) : (
-                  `${line.have.toLocaleString()} / ${line.need.toLocaleString()} ${line.label}`
-                )}
-              </span>
-            ))}
-          </span>
+          <StepCosts step={step} />
           {step.lines
             .filter((line) => !line.met && line.source !== null)
             .map((line) => (
@@ -266,14 +272,16 @@ function StepLines({ step }: { step: JournalStep }) {
   );
 }
 
+const CHAPTER_ART = ["crop-wheat", "crop-carrot", "crop-lettuce", "animal-cow"];
+
 const TABS = [
-  { id: "next", label: "Objectives", icon: Target },
-  { id: "farm", label: "Chapters", icon: BookOpen },
-  { id: "items", label: "Items", icon: Backpack },
-  { id: "week", label: "Board", icon: ClipboardList },
-  { id: "activity", label: "Farm", icon: Sprout },
-  { id: "skills", label: "Skills", icon: Trophy },
-  { id: "town", label: "Town", icon: Store },
+  { id: "next", label: "Objectives", icon: "icons/journal" },
+  { id: "farm", label: "Chapters", icon: "mui/glyph-read" },
+  { id: "items", label: "Items", icon: "mui/tool-bag" },
+  { id: "week", label: "Board", icon: "icons/coin" },
+  { id: "activity", label: "Farm", icon: "items/animal-hen" },
+  { id: "skills", label: "Skills", icon: "items/tool-golden-spade" },
+  { id: "town", label: "Town", icon: "mui/glyph-shop" },
 ] as const;
 
 type JournalTab = (typeof TABS)[number]["id"];
@@ -298,6 +306,7 @@ export function StackAcresJournalSheet({
   const [tab, setTab] = useState<JournalTab>("next");
   const rest = view.board;
   const chapter = view.currentChapter;
+  const nextBuild = chapter?.steps.find((step) => !step.built);
   const ready = {
     week: view.board.some((line) => line.claimable),
     activity: view.waiting.some((row) => row.ready),
@@ -314,11 +323,11 @@ export function StackAcresJournalSheet({
         </header>
 
         <div className="sa-journal">
-          <div className="sa-journal-tabs" role="tablist" aria-label="Farm menu sections" aria-orientation="horizontal"
+          <div className="sa-journal-tabs" role="tablist" aria-label="Farm menu sections" aria-orientation="vertical"
             onKeyDown={(event) => {
               const index = TABS.findIndex(({ id }) => id === tab);
-              const next = event.key === "ArrowRight" ? (index + 1) % TABS.length
-                : event.key === "ArrowLeft" ? (index + TABS.length - 1) % TABS.length
+              const next = event.key === "ArrowDown" ? (index + 1) % TABS.length
+                : event.key === "ArrowUp" ? (index + TABS.length - 1) % TABS.length
                 : event.key === "Home" ? 0 : event.key === "End" ? TABS.length - 1 : null;
               if (next === null) return;
               event.preventDefault();
@@ -326,7 +335,7 @@ export function StackAcresJournalSheet({
               setTab(TABS[next].id);
               event.currentTarget.querySelectorAll("button")[next]?.focus();
             }}>
-            {TABS.map(({ id, label, icon: Icon }) => (
+            {TABS.map(({ id, label, icon }) => (
               <button
                 key={id}
                 type="button"
@@ -338,7 +347,7 @@ export function StackAcresJournalSheet({
                 className={clsx("sa-journal-tab", tab === id && "is-on")}
                 onClick={() => setTab(id)}
               >
-                <Icon size={18} aria-hidden="true" />
+                <span className="sa-section-art" aria-hidden="true" style={{ backgroundImage: `url(/stackacres-td/ui/${icon}.png)` }} />
                 {label}
                 {(id === "week" || id === "activity") && ready[id] && tab !== id && <span className="sa-journal-tab-dot" aria-label="something is ready" />}
               </button>
@@ -351,25 +360,43 @@ export function StackAcresJournalSheet({
                 setTab("farm");
                 document.getElementById("sa-journal-tab-farm")?.focus();
               }}>
-                <strong>{chapter ? `Chapter ${chapter.number} of ${view.chapters.length} · ${chapter.title}` : "All chapters complete"}</strong>
-                <span>View chapters →</span>
+                {chapter ? (
+                  <>
+                    <span className="sa-chapter-art" aria-hidden="true"
+                      style={{ backgroundImage: `url(/stackacres-td/ui/items/${CHAPTER_ART[chapter.number - 1]}.png)` }} />
+                    <span className="sa-chapter-overview">
+                      <small>Chapter {chapter.number} of {view.chapters.length}</small>
+                      <strong>{chapter.title}</strong>
+                      {chapter.blurb}
+                    </span>
+                  </>
+                ) : <strong>All chapters complete</strong>}
+                <span className="sa-chapter-link">Chapters →</span>
               </button>
-              <NowBlock cue={view.now} />
-              {!firstDays.state.hidden && (
-                <details className="sa-starter-checklist">
-                  <summary>First days checklist</summary>
-                  <FirstDaysCard state={firstDays.state} onReadLetter={firstDays.onReadLetter} onHide={firstDays.onHide} />
-                </details>
+              {nextBuild && (
+                <div className="sa-chapter-cost">
+                  <strong>{nextBuild.name}</strong>
+                  <StepCosts step={nextBuild} />
+                </div>
               )}
-              <div className="sa-journal-foot-actions">
-                <button type="button" className="sa-journal-replay" onClick={firstDays.onReadLetter}>
-                  Read Ray&apos;s letter
-                </button>
-                {firstDays.state.hidden && (
-                  <button type="button" className="sa-journal-replay" onClick={firstDays.onShow}>
-                    Show the first-days list
-                  </button>
+              <NowBlock cue={view.now} />
+              <div className="sa-objective-links">
+                {!firstDays.state.hidden && (
+                  <details className="sa-starter-checklist">
+                    <summary>First days checklist</summary>
+                    <FirstDaysCard state={firstDays.state} onReadLetter={firstDays.onReadLetter} onHide={firstDays.onHide} />
+                  </details>
                 )}
+                <div className="sa-journal-foot-actions">
+                  <button type="button" className="sa-journal-replay" onClick={firstDays.onReadLetter}>
+                    Read Ray&apos;s letter
+                  </button>
+                  {firstDays.state.hidden && (
+                    <button type="button" className="sa-journal-replay" onClick={firstDays.onShow}>
+                      Show the first-days list
+                    </button>
+                  )}
+                </div>
               </div>
             </div>
           )}

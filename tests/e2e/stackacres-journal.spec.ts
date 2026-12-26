@@ -113,13 +113,17 @@ test("the sheet shows both tracks: the buildings and the reach", async ({ contex
 
 test("farm menu and objectives stay navigable on landscape phones and desktop", async ({ context, page }) => {
   await openStackAcres(context, page);
-  for (const [width, height] of [[667, 375], [1280, 800]] as const) {
+  for (const [width, height] of [[667, 375], [844, 390], [1280, 800]] as const) {
     await page.setViewportSize({ width, height });
     await expect(page.locator(".sa-energy strong")).toHaveText(/^\d+%$/);
     await openMore(page);
     const sheet = page.getByRole("dialog", { name: "Farm menu" });
     await sheet.getByRole("button", { name: /Farm sound/ }).click();
     await expect(sheet.getByRole("tab", { name: "Objectives" })).toHaveAttribute("aria-selected", "true");
+    await expect(sheet.getByRole("tablist")).toHaveAttribute("aria-orientation", "vertical");
+    await expect(sheet.getByRole("tab", { name: "Town" })).toBeInViewport({ ratio: 1 });
+    await expect(sheet.getByRole("button", { name: "Read Ray's letter" })).toBeInViewport({ ratio: 1 });
+    await expect(sheet.locator(".sa-chapter-cost")).toContainText("0 / 15 Wood");
     await expect(sheet.getByTestId("first-days")).toBeHidden();
     await sheet.getByText("First days checklist").click();
     await expect(sheet.getByTestId("first-days")).toBeVisible();

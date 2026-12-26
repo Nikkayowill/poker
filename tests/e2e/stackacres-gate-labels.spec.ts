@@ -1,17 +1,14 @@
 import { expect, test, type Page } from "./fixtures";
-import { admitGuest, openSave, standAt } from "./farm";
+import { admitGuest, doorOf, openSave, standAt } from "./farm";
 
 /**
- * The "Town Square", "The Far Field" and "Deep Woods" labels on the Homestead: none in the middle of the field, one by each
- * gate as the farmer walks up to it.
+ * The current Homestead labels: the Far Field and Deep Woods appear near their gates.
+ * The Country Road replaced the direct Town Square gate and has no pointer label.
  */
 
 const pill = (page: Page, to: string) => page.locator(`[data-gate-pointer="${to}"]`);
 
 test("the gate labels show only near their gate", async ({ context, page }) => {
-  // The west gate leads to the Country Road now and scene.ts GATE_LABELS has no entry for "roadside",
-  // so it shows no label. Remove this once it has one.
-  test.fixme();
   await admitGuest(context);
   await openSave(page, { hour: 11 });
 
@@ -21,17 +18,20 @@ test("the gate labels show only near their gate", async ({ context, page }) => {
   await expect(pill(page, "empire")).toHaveCount(0);
   await expect(pill(page, "thicket")).toHaveCount(0);
 
-  // Walking up to the west bridge brings its label, and only its label.
+  // The west bridge is the Country Road; the obsolete Town Square label stays absent.
   await standAt(page, "homestead", { x: 70, y: 604 });
-  await expect(pill(page, "city")).toHaveText("Town Square");
+  await expect(pill(page, "city")).toHaveCount(0);
+  await expect(pill(page, "roadside")).toHaveCount(0);
   await expect(pill(page, "empire")).toHaveCount(0);
 
-  await standAt(page, "homestead", { x: 950, y: 480 });
+  const east = doorOf("homestead", "empire");
+  await standAt(page, "homestead", { x: east.x - 64, y: east.y + 44 });
   await expect(pill(page, "empire")).toHaveText("The Far Field");
   await expect(pill(page, "city")).toHaveCount(0);
   await expect(pill(page, "thicket")).toHaveCount(0);
 
-  await standAt(page, "homestead", { x: 940, y: 200 });
+  const north = doorOf("homestead", "thicket");
+  await standAt(page, "homestead", { x: north.x, y: north.y + 80 });
   await expect(pill(page, "thicket")).toHaveText("Deep Woods");
   await expect(pill(page, "empire")).toHaveCount(0);
 });

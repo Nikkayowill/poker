@@ -30,16 +30,18 @@ The one list of launch work. Claude and Codex both read it before starting and u
 | Sprint 1F: unused code and stale comments removed | `chore/stackacres-sprint-1e-1g` |
 | A second cat can no longer be charged, and the barn sheet no longer scrolls sideways | `chore/stackacres-sprint-1e-1g` |
 | Sprint 1G: unit tests, database tests, build and the StackAcres browser run. 5 browser tests failed in the full run and passed when run alone | `chore/stackacres-sprint-1e-1g` |
+| Reset refuses unpaid receipts under the save lock; recovery drains backlogs over 500, including zero-net and failed second-page payments | PR #950, `codex/acres-review-dec26` |
+| Sleep and voluntary exit confirm sow/tool queues; background/resume retries uncertain requests with their original keys; duplicate cleanup removed | PR #950, `codex/acres-review-dec26` |
+| Automated first growing/trading day on desktop and a landscape touch phone with ordinary funds, no resource grants or teleports, including reinvestment and reopening | PR #950, `codex/acres-review-dec26` |
+| Eligible contract and Farm Board fixtures replace random acceptance skips; fixture guards reject production and real databases | PR #950, `codex/acres-review-dec26` |
 
 ## To do, in order
 
 | # | Work | Branch |
 |---|---|---|
-| 1 | Prevent reset while unpaid receipts remain, including recovery backlogs over 500 rows | `codex/acres-review-dec26` |
-| 2 | Drain sow and tool queues before sleep and voluntary exit, then verify interruption/resume | `codex/acres-review-dec26` |
-| 3 | Play a first session from a fresh farm with no help, on phone and desktop, then fix where it stops | `codex/acres-review-dec26` |
-| 4 | Give contract and Farm Board browser tests fixed eligible fixtures so they stop skipping | `codex/acres-review-dec26` |
-| 5 | Diagnose the five full-run browser failures and obtain an uninterrupted candidate pass | `codex/acres-review-dec26` |
+| 1 | Finish the uninterrupted browser rerun after the tree/bakery fixture repairs and restore gate assertions for the current map | `codex/acres-review-dec26` |
+
+Current evidence: 7,271 unit tests and 67 Postgres cases passed; types, lint, build and static analysis passed. The full diagnostic browser run passed both fresh sessions and reported 123 passes, two failures and four skips. Both failures and the obsolete gate skip have since passed twice each after repairs. Three world-screenshot capture cases are intentionally opt-in. The final complete rerun is pending.
 
 Review evidence and remaining gaps are in [the 26 December sprint review](stackacres-sprint-review-2026-12-26.md). Review branch `codex/acres-review-dec26`.
 

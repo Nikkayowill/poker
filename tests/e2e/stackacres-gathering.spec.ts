@@ -1,12 +1,10 @@
 import { expect, test, type Page } from "./fixtures";
-import { admitGuest, enterFarm, grantAccess, openSave, unlockAdmin } from "./farm";
+import { admitGuest, enterFarm, grantAccess, openSave, standAt, tapWorld, unlockAdmin } from "./farm";
 
 /** What a player sees when they gather: felled trees, mined boulders and walk-through bushes. The server rules are in the wood and mining specs. */
 
 interface Handle {
   scene: {
-    clientPointFor: (x: number, y: number) => { x: number; y: number };
-    placeFarmer: (area: string, at: { x: number; y: number }) => void;
     farmerPoint: () => { x: number; y: number };
     isWalking: () => boolean;
     isSwinging: () => boolean;
@@ -60,11 +58,9 @@ test("felling a tree in the game leaves nothing behind, and only that tree goes"
   // Only the trunk tile blocks; the ground beside it is open.
   expect(await sceneCall(page, "isBlockedAt", TREE_3)).toBe(true);
   expect(await sceneCall(page, "isBlockedAt", TREE_3_OUTER)).toBe(false);
-  await sceneCall(page, "placeFarmer", "homestead", { x: TREE_3.x, y: TREE_3.y + 40 });
-  await page.waitForTimeout(500);
+  await standAt(page, "homestead", { x: TREE_3.x, y: TREE_3.y + 40 });
   // The trunk BASE, not the canopy, which sits well above where the click should land.
-  const point = await sceneCall(page, "clientPointFor", TREE_3.x, TREE_3.y);
-  await page.mouse.click(point.x, point.y);
+  await tapWorld(page, TREE_3);
 
   // No popup: each tap is one swing. The next tap waits for the server to count this one.
   await expect.poll(() => hitsLeft(page, "woodNodes", "homestead-3"), { timeout: 10_000 }).toBe(2);
@@ -72,7 +68,7 @@ test("felling a tree in the game leaves nothing behind, and only that tree goes"
   for (const left of [1, 0]) {
     // A tap during a swing is ignored, so the next one waits for the blade to land.
     await expect.poll(() => sceneCall(page, "isSwinging")).toBe(false);
-    await page.mouse.click(point.x, point.y);
+    await tapWorld(page, TREE_3);
     await expect.poll(() => hitsLeft(page, "woodNodes", "homestead-3"), { timeout: 10_000 }).toBe(left);
   }
 
@@ -93,13 +89,11 @@ test("any tree in the yard can be felled, and nothing blocks its spot", async ({
   expect(await hitsLeft(page, "woodNodes", YARD_TREE.id)).toBe(3);
 
   // One row below the trunk.
-  await sceneCall(page, "placeFarmer", "homestead", { x: YARD_TREE.x, y: YARD_TREE.y + 20 });
-  await page.waitForTimeout(500);
+  await standAt(page, "homestead", { x: YARD_TREE.x, y: YARD_TREE.y + 20 });
   for (const left of [2, 1, 0]) {
     await expect.poll(() => sceneCall(page, "isSwinging")).toBe(false);
     // He walks to the trunk and the camera follows, so the point is read again for every swing.
-    const point = await sceneCall(page, "clientPointFor", YARD_TREE.x, YARD_TREE.y);
-    await page.mouse.click(point.x, point.y);
+    await tapWorld(page, YARD_TREE);
     await expect.poll(() => hitsLeft(page, "woodNodes", YARD_TREE.id), { timeout: 10_000 }).toBe(left);
   }
   await expect.poll(() => sceneCall(page, "nodeDrawn", tag)).toBe("spent");
@@ -137,11 +131,9 @@ test("a bush is walked through, and a house wall still stops you", async ({ cont
   expect(await sceneCall(page, "isBlockedAt", HOUSE_WALL)).toBe(true);
 
   // A tap on the bush itself is a pick, from whichever side he is nearest. To cross it he is sent to bare ground past it.
-  await sceneCall(page, "placeFarmer", "homestead", { x: BUSH.x - 40, y: BUSH.y + 10 });
-  await page.waitForTimeout(500);
+  await standAt(page, "homestead", { x: BUSH.x - 40, y: BUSH.y + 10 });
   const beyond = { x: BUSH.x + 40, y: BUSH.y + 10 };
-  const point = await sceneCall(page, "clientPointFor", beyond.x, beyond.y);
-  await page.mouse.click(point.x, point.y);
+  await tapWorld(page, beyond);
   await page.waitForTimeout(300);
   await expect.poll(() => sceneCall(page, "isWalking"), { timeout: 10_000 }).toBe(false);
 
@@ -158,10 +150,8 @@ test("a farmer who is not tired leaves the berry bush alone", async ({ context, 
   await openSave(page);
   expect(await sceneCall(page, "nodeDrawn", "forage:homestead-1")).toBe("standing");
 
-  await sceneCall(page, "placeFarmer", "homestead", { x: FORAGE_BUSH.x - 40, y: FORAGE_BUSH.y + 10 });
-  await page.waitForTimeout(500);
-  const point = await sceneCall(page, "clientPointFor", FORAGE_BUSH.x, FORAGE_BUSH.y - 4);
-  await page.mouse.click(point.x, point.y);
+  await standAt(page, "homestead", { x: FORAGE_BUSH.x - 40, y: FORAGE_BUSH.y + 10 });
+  await tapWorld(page, { x: FORAGE_BUSH.x, y: FORAGE_BUSH.y - 4 });
   await page.waitForTimeout(1000);
 
   expect(await sceneCall(page, "nodeDrawn", "forage:homestead-1")).toBe("standing");

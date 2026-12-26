@@ -1,11 +1,10 @@
 import { expect, test, type Page, type Locator } from "@playwright/test";
-import { doorOf, grassRun, propCentre, unlockAdmin } from "./farm";
+import { doorOf, grassRun, propCentre, worldPoint, unlockAdmin } from "./farm";
 import { findPath, tilePath, type Grid } from "@/lib/stackacres-td/movement";
 import { STACKACRES_DAY_MS, STACKACRES_HOUR_MS, gameHourAt } from "@/lib/stackacres/clock";
 
 type FarmPage = Window & { __stackacres: { scene: {
   areaName: string; pos: { x: number; y: number };
-  clientPointFor(x: number, y: number): { x: number; y: number };
   grid: Grid;
   area: { exits: { x: number; y: number; w: number; h: number; to: string }[] };
   npcSprites: Map<string, { sprite: { x: number; y: number } }>;
@@ -23,7 +22,7 @@ async function press(control: Locator) {
 }
 
 async function tapWorld(page: Page, at: { x: number; y: number }) {
-  const point = await page.evaluate((at) => (window as unknown as FarmPage).__stackacres.scene.clientPointFor(at.x, at.y), at);
+  const point = await worldPoint(page, at);
   if (await page.evaluate(() => navigator.maxTouchPoints > 0)) await page.touchscreen.tap(point.x, point.y);
   else await page.mouse.click(point.x, point.y);
 }
@@ -80,9 +79,11 @@ async function walk(page: Page, to: { x: number; y: number }, nextArea?: string)
           const box = await page.locator(".sa-joystick").boundingBox();
           if (!box) throw new Error("The phone movement stick is missing");
           const distance = Math.hypot(dx, dy);
+          if (distance < 0.5) { await page.waitForTimeout(100); continue; }
+          const push = Math.min(30, Math.max(6, distance));
           await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{
-            x: box.x + box.width / 2 + dx / distance * 30,
-            y: box.y + box.height / 2 + dy / distance * 30,
+            x: box.x + box.width / 2 + dx / distance * push,
+            y: box.y + box.height / 2 + dy / distance * push,
           }] });
           await new Promise((resolve) => setTimeout(resolve, ms));
           await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
@@ -99,8 +100,6 @@ async function walk(page: Page, to: { x: number; y: number }, nextArea?: string)
     else expect(Math.hypot((await location(page)).x - nearest.x, (await location(page)).y - nearest.y)).toBeLessThan(20);
   } finally {
     await cdp.detach();
-    // Let the follow camera settle before converting a subsequent world tap.
-    await page.waitForTimeout(350);
   }
 }
 
@@ -224,6 +223,7 @@ for (const device of [
       await page.waitForFunction(() => Boolean((window as unknown as FarmPage).__stackacres), null, { timeout: 60_000 });
       expect((await view()).profile.goldBalance).toBe(saved.profile.goldBalance);
       expect((await view()).inventory).toEqual(saved.inventory);
+      expect((await view()).seedStock).toEqual(saved.seedStock);
     } finally { await context.close(); }
   });
 }

@@ -1,7 +1,7 @@
 import { STACKACRES_DAY_MS, STACKACRES_HOUR_MS, gameHourAt } from "@/lib/stackacres/clock";
 import { RESTAURANT_ROOM, restaurantPlan, type RestaurantPlacement } from "@/lib/stackacres/restaurant-layout";
 import { expect, test, type BrowserContext, type Page } from "./fixtures";
-import { enterFarm, grantAccess, unlockAdmin } from "./farm";
+import { enterFarm, grantAccess, standAt as place, tapWorld as tap, unlockAdmin } from "./farm";
 
 /**
  * The restaurant in the City (lib/stackacres/restaurant.ts): bought at its door, furnished between shifts, and
@@ -11,7 +11,6 @@ import { enterFarm, grantAccess, unlockAdmin } from "./farm";
 test.use({ hasTouch: true, viewport: { width: 932, height: 430 } });
 
 interface Scene {
-  placeFarmer: (area: string, at: { x: number; y: number }) => Promise<void>;
   clientPointFor: (x: number, y: number) => { x: number; y: number };
   areaName: string;
 }
@@ -34,13 +33,7 @@ const PREP = { x: 328, y: 42 };
 const STOVE = { x: 280, y: 40 };
 const COUNTER = { x: 288, y: 104 };
 
-const place = (page: Page, area: string, at: { x: number; y: number }) =>
-  page.evaluate(([where, spot]) => (window as unknown as { __stackacres: { scene: Scene } }).__stackacres.scene.placeFarmer(where, spot), [area, at] as const);
 const areaName = (page: Page) => page.evaluate(() => (window as unknown as { __stackacres: { scene: Scene } }).__stackacres.scene.areaName);
-async function tap(page: Page, at: { x: number; y: number }) {
-  const point = await page.evaluate(([x, y]) => (window as unknown as { __stackacres: { scene: Scene } }).__stackacres.scene.clientPointFor(x, y), [at.x, at.y] as const);
-  await page.mouse.click(point.x, point.y);
-}
 const read = async (context: BrowserContext) => (await (await context.request.get("/api/stackacres")).json()) as Farm;
 const tickets = async (context: BrowserContext) => (await read(context)).restaurant.state?.shift.tickets ?? [];
 async function act(context: BrowserContext, data: Record<string, unknown>) {

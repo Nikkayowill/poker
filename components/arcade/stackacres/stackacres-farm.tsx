@@ -1700,7 +1700,11 @@ function StackAcresFarmScreen({
    */
   const inFlight = useRef(new Set<string>());
   /** Every action not yet answered, the queued ones too: what a sleep waits for (`onSleep`). */
-  const unanswered = useRef(new Set<Promise<void>>());
+  const unanswered = useRef(new Set<Promise<ContractActionResult>>());
+  const uncertainActions = useRef(new Map<string, { body: Action; key: string }>());
+  const flushSowRef = useRef<() => void>(() => undefined);
+  const transitionInProgress = useRef(false);
+  const [savingFarm, setSavingFarm] = useState(false);
 
   /**
    * Add / remove one intent from both the ref (synchronous, what the
@@ -2395,8 +2399,8 @@ function StackAcresFarmScreen({
    * act(...)` and let the response repaint the farm, which is still the only
    * thing that makes a change real here.
    */
-  const act = useCallback(
-    async (requested: Action, options?: { after?: Promise<unknown> }): Promise<ContractActionResult> => {
+  const performAction = useCallback(
+    async (requested: Action, options?: { after?: Promise<unknown>; replayKey?: string }): Promise<ContractActionResult> => {
       if (offline || (typeof navigator !== "undefined" && !navigator.onLine)) {
         const message = "You are offline. Reconnect to save farm actions.";
         if (mounted.current) setError(message);
@@ -2441,8 +2445,6 @@ function StackAcresFarmScreen({
         return { ok: false, message: "There is nothing left to swing at." };
       }
       markInFlight(pressIntent);
-      const answerGate = settleable();
-      unanswered.current.add(answerGate.promise);
       const swingGate = swingTarget ? settleable() : null;
       if (swingTarget && swingGate) swingTails.current.set(swingTarget, swingGate.promise);
       // A swing at a tree or boulder shows what it pays and the health left
@@ -2499,6 +2501,7 @@ function StackAcresFarmScreen({
       // that fails to parse leaves the outcome just as unknown as a dropped
       // connection does.
       let answered = false;
+      let sentKey: string | undefined;
       try {
         if (options?.after) await Promise.allSettled([options.after]);
         // The swing ahead in the queue answers first. Its gate only ever resolves.
@@ -2539,7 +2542,8 @@ function StackAcresFarmScreen({
         }
         // A key held over from an attempt that never came back makes this press
         // a retry of that one; otherwise it names a new intent.
-        const key = pendingKeys.current.get(intent) ?? newIntentKey();
+        const key = options?.replayKey ?? pendingKeys.current.get(intent) ?? newIntentKey();
+        sentKey = key;
         pendingKeys.current.set(intent, key);
         // The travelers' story ticks the instant this request is sent, not
         // when it lands -- see storyRef's own header. Every event this action
@@ -2555,6 +2559,7 @@ function StackAcresFarmScreen({
             farmFetch("/api/stackacres/actions", {
               method: "POST",
               cache: "no-store",
+              keepalive: true,
               signal,
               headers: { "Content-Type": "application/json", "X-Action-Attempt": String(attempt) },
               body: JSON.stringify({ ...body, key }),
@@ -2888,6 +2893,7 @@ function StackAcresFarmScreen({
         if (levelUps.length > 0) setLastCollect({ text: levelUpLine(levelUps[0]), nonce: Date.now() });
         return { ok: true, reward: data.contractReward, groceryPaid: data.groceryPaid, groceryToLoan: data.groceryToLoan, restaurantPaid: data.restaurantPaid, shipped: data.shipped };
       } catch {
+        if (sentKey) uncertainActions.current.set(intent, { body, key: sentKey });
         // The outcome is unknown -- the write may well have committed. The
         // guess goes back in `finally` so nothing false is on screen, then
         // the re-read shows the truth.
@@ -2910,9 +2916,8 @@ function StackAcresFarmScreen({
           if (swingTails.current.get(swingTarget) === swingGate.promise) swingTails.current.delete(swingTarget);
         }
         if (ownsIntent) clearInFlight(intent);
-        unanswered.current.delete(answerGate.promise);
-        answerGate.settle();
         // A queued swing's key is its own: the next press is a new swing, never a retry of this one.
+        if (answered) uncertainActions.current.delete(intent);
         if (answered || swingTarget) pendingKeys.current.delete(intent);
         // One request, one anchor. Leaving it set would float the NEXT
         // action's reward out of the last place a finger happened to be.
@@ -2932,6 +2937,14 @@ function StackAcresFarmScreen({
       settleGuess,
     ],
   );
+
+  // Track full outcomes, including requests that wait for a provisional bed.
+  const act = useCallback((body: Action, options?: { after?: Promise<unknown>; replayKey?: string }) => {
+    const pending = performAction(body, options);
+    unanswered.current.add(pending);
+    void pending.then(() => unanswered.current.delete(pending), () => unanswered.current.delete(pending));
+    return pending;
+  }, [performAction]);
 
   /* ---------------------------------------------------------------- */
   /* Batched tool taps                                                 */
@@ -3034,6 +3047,58 @@ function StackAcresFarmScreen({
       for (const kind of [...windows.keys()]) flushAll.current(kind, BATCH_FLUSH_ATTEMPTS);
     };
   }, []);
+
+  const flushFarmQueues = useCallback(() => {
+    flushSowRef.current();
+    for (const kind of [...batchWindows.current.keys()]) flushBatchRef.current(kind, BATCH_FLUSH_ATTEMPTS);
+  }, []);
+
+  const drainFarm = useCallback(async () => {
+    let failed = false;
+    do {
+      flushFarmQueues();
+      const results = await Promise.all([...unanswered.current]);
+      if (results.some((result) => !result.ok)) failed = true;
+    } while (unanswered.current.size || batchWindows.current.size);
+    // A lost reply may already be committed. Retry the same intent key before
+    // leaving, so a false rollback does not become the last thing the player sees.
+    for (const [intent, retry] of [...uncertainActions.current]) {
+      if ((await act(retry.body, { replayKey: retry.key })).ok) uncertainActions.current.delete(intent);
+      else failed = true;
+    }
+    if (uncertainActions.current.size || failed) {
+      await refresh();
+      setError("Some farm actions could not be confirmed. Check your connection and try again.");
+      return false;
+    }
+    return true;
+  }, [act, flushFarmQueues, refresh]);
+
+  useEffect(() => {
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") flushFarmQueues();
+      else if (!transitionInProgress.current) void drainFarm();
+    };
+    const onPageHide = () => flushFarmQueues();
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("pagehide", onPageHide);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("pagehide", onPageHide);
+    };
+  }, [drainFarm, flushFarmQueues]);
+
+  const leaveFarm = useCallback(async () => {
+    if (transitionInProgress.current) return;
+    transitionInProgress.current = true;
+    setSavingFarm(true);
+    try {
+      if (await drainFarm()) onBackToTitle();
+    } finally {
+      transitionInProgress.current = false;
+      if (mounted.current) setSavingFarm(false);
+    }
+  }, [drainFarm, onBackToTitle]);
 
   /**
    * The travelers' story. `submit` posts the one intent a committing choice
@@ -3203,10 +3268,10 @@ function StackAcresFarmScreen({
    * crop would lose its night, and the swing would come out of the morning's energy.
    */
   const onSleep = useCallback(() => {
+    if (transitionInProgress.current) return;
     setSleepDialog(null);
     const whileDark = async () => {
-      for (const kind of [...batchWindows.current.keys()]) flushBatchRef.current(kind, BATCH_FLUSH_ATTEMPTS);
-      await Promise.all(unanswered.current);
+      if (!(await drainFarm())) return;
       const from = clockRef.current.offsetMs;
       const morning = offsetAfterSleep(Date.now() + clockRef.current.skewMs, from);
       sleepingFrom.current = from;
@@ -3230,9 +3295,17 @@ function StackAcresFarmScreen({
         sleepingFrom.current = null;
       }
     };
-    if (world.current) void world.current.sleep(whileDark);
-    else void whileDark();
-  }, [act, syncClock, refresh]);
+    transitionInProgress.current = true;
+    const finish = async () => {
+      try {
+        if (world.current) await world.current.sleep(whileDark);
+        else await whileDark();
+      } finally {
+        transitionInProgress.current = false;
+      }
+    };
+    void finish();
+  }, [act, syncClock, refresh, drainFarm]);
 
   /** The Eat tab in the player's house (./stackacres-kitchen.tsx). */
   const onEat = useCallback((item: FoodItem) => act({ action: "eat", item }), [act]);
@@ -4234,6 +4307,8 @@ function StackAcresFarmScreen({
       { after: waiting.length > 0 ? Promise.allSettled(waiting) : undefined },
     );
   }, [act]);
+
+  useEffect(() => { flushSowRef.current = flushSowRun; }, [flushSowRun]);
 
   /** Adds one bed to the sowing run, flushing first if the crop changed mid-row. */
   const queueSow = useCallback(
@@ -6153,8 +6228,9 @@ function StackAcresFarmScreen({
 
       {confirmLeave && (
         <StackAcresLeaveFarm
-          onStay={() => { panelSound(); setConfirmLeave(false); }}
-          onLeave={() => { panelSound(); setConfirmLeave(false); onBackToTitle(); }}
+          saving={savingFarm}
+          onStay={() => { if (!savingFarm) { panelSound(); setConfirmLeave(false); } }}
+          onLeave={() => { panelSound(); void leaveFarm(); }}
         />
       )}
 

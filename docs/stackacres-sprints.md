@@ -35,11 +35,11 @@ The one list of launch work. Claude and Codex both read it before starting and u
 
 | # | Work | Branch |
 |---|---|---|
-| 1 | Prevent reset while unpaid receipts remain, including recovery backlogs over 500 rows | |
-| 2 | Drain sow and tool queues before sleep and voluntary exit, then verify interruption/resume | |
-| 3 | Play a first session from a fresh farm with no help, on phone and desktop, then fix where it stops | |
-| 4 | Give contract and Farm Board browser tests fixed eligible fixtures so they stop skipping | |
-| 5 | Diagnose the five full-run browser failures and obtain an uninterrupted candidate pass | |
+| 1 | Prevent reset while unpaid receipts remain, including recovery backlogs over 500 rows | `codex/acres-review-dec26` |
+| 2 | Drain sow and tool queues before sleep and voluntary exit, then verify interruption/resume | `codex/acres-review-dec26` |
+| 3 | Play a first session from a fresh farm with no help, on phone and desktop, then fix where it stops | `codex/acres-review-dec26` |
+| 4 | Give contract and Farm Board browser tests fixed eligible fixtures so they stop skipping | `codex/acres-review-dec26` |
+| 5 | Diagnose the five full-run browser failures and obtain an uninterrupted candidate pass | `codex/acres-review-dec26` |
 
 Review evidence and remaining gaps are in [the 26 December sprint review](stackacres-sprint-review-2026-12-26.md). Review branch `codex/acres-review-dec26`.
 

@@ -164,3 +164,11 @@ export async function dismissRay(page: Page) {
     await page.waitForTimeout(300);
   }
 }
+
+/** Stable order/board for payout acceptance. Only the gated in-memory dev server accepts this. */
+export async function farmFixture(context: BrowserContext, fixture: "flour-contract" | "chop-board") {
+  const adminCookies = (await context.cookies()).filter((cookie) => cookie.path === "/api/admin");
+  await context.addCookies(adminCookies.map((cookie) => ({ ...cookie, path: "/api/dev" })));
+  const response = await context.request.post("/api/dev/stackacres-fixture", { data: { fixture } });
+  expect(response.ok(), `fixture ${fixture}: ${response.status()} ${await response.text()}`).toBe(true);
+}

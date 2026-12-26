@@ -9,7 +9,7 @@ export default defineConfig([
   // isolated work -- unignored, `npm run lint` was scanning every one of them
   // too, inflating one 5-file diff's lint run into 80k+ reported problems
   // (found 2026-08-19 chasing what looked like a real regression and wasn't).
-  globalIgnores([".next/**", "coverage/**", "next-env.d.ts", ".claude/**"]),
+  globalIgnores([".next/**", "coverage/**", "test-results/**", "playwright-report/**", "next-env.d.ts", ".claude/**"]),
   // Farm server code reaches the rest of the app only through the wallet, so
   // StackAcres can move to its own database later without untangling it.
   {

@@ -219,27 +219,33 @@ export async function payStackAcresPayout(receipt: PayoutReceipt, walletProfileI
 /** Pays every recorded payout still waiting, for one farm or (the nightly job) all of them. Throws if any fails. */
 export async function settlePendingStackAcresPayouts(farmProfileId?: string): Promise<{ found: number; paid: number }> {
   const db = adminClient();
-  let pending: PayoutReceipt[];
-  if (!db) {
-    pending = [...receipts.values()].filter((r) => !r.paid_at && (!farmProfileId || r.profile_id === farmProfileId));
-  } else {
-    let query = db.from("stackacres_payout_receipts").select("*").is("paid_at", null).order("created_at").limit(500);
-    if (farmProfileId) query = query.eq("profile_id", farmProfileId);
-    const { data, error } = await query;
-    if (error) throw new Error(`Could not load waiting payouts: ${error.message}`);
-    pending = (data ?? []) as PayoutReceipt[];
-  }
+  let found = 0;
   let paid = 0;
-  for (const receipt of pending) {
-    try {
-      await payStackAcresPayout(receipt, await stackAcresWalletOf(receipt.profile_id));
-      paid += 1;
-    } catch (error) {
-      console.error("stackacres.payout_failed", { receipt: receipt.id, error });
+  for (;;) {
+    let pending: PayoutReceipt[];
+    if (!db) {
+      pending = [...receipts.values()].filter((r) => !r.paid_at && (!farmProfileId || r.profile_id === farmProfileId));
+    } else {
+      let query = db.from("stackacres_payout_receipts").select("*").is("paid_at", null).order("created_at").limit(500);
+      if (farmProfileId) query = query.eq("profile_id", farmProfileId);
+      const { data, error } = await query;
+      if (error) throw new Error(`Could not load waiting payouts: ${error.message}`);
+      pending = (data ?? []) as PayoutReceipt[];
     }
+    let pagePaid = 0;
+    for (const receipt of pending) {
+      try {
+        await payStackAcresPayout(receipt, await stackAcresWalletOf(receipt.profile_id));
+        pagePaid += 1;
+      } catch (error) {
+        console.error("stackacres.payout_failed", { receipt: receipt.id, error });
+      }
+    }
+    found += pending.length;
+    paid += pagePaid;
+    if (pagePaid < pending.length) throw new Error("Some payouts are still waiting to be paid.");
+    if (!db || pending.length < 500) return { found, paid };
   }
-  if (paid < pending.length) throw new Error("Some payouts are still waiting to be paid.");
-  return { found: pending.length, paid };
 }
 
 /** The save was replaced or cleared while the request was running. */

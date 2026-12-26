@@ -35,7 +35,9 @@ export default defineConfig({
     baseURL: `http://127.0.0.1:${port}`,
     screenshot: "only-on-failure",
     trace: "retain-on-failure",
-    video: "retain-on-failure",
+    // Traces already retain screenshots and requests on failure. Recording a
+    // second video of every 60fps farm adds GPU contention to timing checks.
+    video: "off",
   },
   projects: [
     {
@@ -68,6 +70,7 @@ export default defineConfig({
       // tested (lib/server/rate-limit.test.ts) and the flag cannot take
       // effect in a production build -- see limitsLifted in rate-limit.ts.
       RIVER_DISABLE_RATE_LIMITS: "1",
+      STACKACRES_E2E: "1",
       E2E_NO_DEV_INDICATORS: "1",
       // A fresh farm would open "make your farmer" (and the intro, once it has panels) over the map.
       NEXT_PUBLIC_STACKACRES_SKIP_FIRST_RUN: "1",

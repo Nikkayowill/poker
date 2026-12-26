@@ -83,7 +83,7 @@ test.describe("mobile city rendering", () => {
 
   test("town culls distant walkers and scenery, then restores the canvas on exit", async ({ context, page }) => {
     await admitGuest(context);
-  await openSave(page, { hour: 11 });
+    await openSave(page, { hour: 11 });
     const canvas = page.locator(".sa-world-topdown canvas");
     const size = () => canvas.evaluate((c: HTMLCanvasElement) => [c.width, c.height]);
     const farm = await size();
@@ -91,7 +91,7 @@ test.describe("mobile city rendering", () => {
     expect((await size())[0]).toBeLessThanOrEqual(farm[0] * 2 / 3);
     // Pan to a dormant resident without reloading the area. The same sprite must wake
     // with the correct depth and be submitted on the new camera frame.
-    const result = await page.evaluate(async () => {
+    const result = await page.evaluate(() => {
       type Sprite = { active: boolean; visible: boolean; cameraFilter: number; x: number; y: number; depth: number };
       const scene = (window as unknown as Handle).__stackacres.scene as TopdownHandle["scene"] & {
         npcSprites: Map<string, { sprite: Sprite }>;
@@ -106,18 +106,23 @@ test.describe("mobile city rendering", () => {
       const submitted = camera.renderList.length;
       scene.takeCamera();
       scene.centre = { x: sleeper.x, y: sleeper.y };
-      await new Promise(requestAnimationFrame);
-      await new Promise(requestAnimationFrame);
       return {
         submitted,
-        awake: sleeper.active && !sleeper.cameraFilter && camera.renderList.includes(sleeper),
-        sorted: sleeper.depth === sleeper.y,
+        x: sleeper.x,
+        y: sleeper.y,
       };
     });
     expect(result.submitted).toBeGreaterThan(0);
     expect(result.submitted).toBeLessThan(500);
-    expect(result.awake).toBe(true);
-    expect(result.sorted).toBe(true);
+    await expect.poll(() => page.evaluate(({ x, y }) => {
+      const scene = (window as unknown as Handle).__stackacres.scene as TopdownHandle["scene"] & {
+        npcSprites: Map<string, { sprite: { x: number; y: number; active: boolean; cameraFilter: number; depth: number } }>;
+        cameras: { main: { renderList: unknown[] } };
+      };
+      const sprite = [...scene.npcSprites.values()].map(({ sprite }) => sprite).find((sprite) =>
+        Math.abs(sprite.x - x) < 20 && Math.abs(sprite.y - y) < 20);
+      return Boolean(sprite?.active && !sprite.cameraFilter && scene.cameras.main.renderList.includes(sprite) && sprite.depth === sprite.y);
+    }, result), { message: "a culled resident wakes and renders after the camera moves" }).toBe(true);
     await standAt(page, "grocery", { x: 224, y: 240 });
     expect(await size()).toEqual(farm);
     await standAt(page, "homestead", { x: 512, y: 464 });

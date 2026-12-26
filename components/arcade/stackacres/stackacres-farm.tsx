@@ -240,7 +240,7 @@ import {
   type FoodItem,
   type StackAcresEnergyAnchor,
 } from "@/lib/stackacres/energy";
-import { NOT_SLEEPY, canSleepAt, clockLabel, farmClockAt, gameDayAt, gameHourAt, growDayAt, isNightHour, offsetAfterSleep } from "@/lib/stackacres/clock";
+import { NOT_SLEEPY, canSleepAt, clockLabel, farmClockAt, gameDayAt, gameHourAt, growDayAt, isNightHour, offsetAfterSleep, WAKE_HOUR } from "@/lib/stackacres/clock";
 import { cropsRainMissed } from "@/lib/stackacres/weather";
 import { AXE_SWING_ENERGY, TOO_TIRED_TO_CHOP, type AxeLevel, type AxePayment } from "@/lib/stackacres/axe";
 import { shelfFeedFor } from "@/lib/stackacres/feeding";
@@ -987,12 +987,14 @@ function StackAcresFarmScreen({
    * the server's clock is ahead of this device's. A ref, because the map reads
    * it every frame through `gameHourNow`.
    */
-  const clockRef = useRef({ offsetMs: 0, skewMs: 0 });
+  const clockRef = useRef({ offsetMs: 0, skewMs: 0, fresh: false });
+  /** A new farm still waiting on its first morning. The clock holds at 6 AM until the opening screens close. */
+  const [clockFresh, setClockFresh] = useState(false);
   /** While a sleep is on its way, the offset it replaced. A response that
    *  still carries that one was read before the sleep landed. */
   const sleepingFrom = useRef<number | null>(null);
   const gameHourNow = useCallback(
-    () => gameHourAt(Date.now() + clockRef.current.skewMs, clockRef.current.offsetMs),
+    () => (clockRef.current.fresh ? WAKE_HOUR : gameHourAt(Date.now() + clockRef.current.skewMs, clockRef.current.offsetMs)),
     [],
   );
   const gameDayNow = useCallback(() => gameDayAt(Date.now() + clockRef.current.skewMs, clockRef.current.offsetMs), []);
@@ -1007,10 +1009,11 @@ function StackAcresFarmScreen({
    * day number (the supply bus's calendar), and the growing day (turns at 6 AM), which ages the crops.
    */
   const [{ hour: clockHour, day: clockDay, growDay }, setFarmClock] = useState(() => farmClockAt(Date.now(), 0));
-  const syncClock = useCallback(
-    () => setFarmClock(farmClockAt(Date.now() + clockRef.current.skewMs, clockRef.current.offsetMs)),
-    [],
-  );
+  const syncClock = useCallback(() => {
+    const { offsetMs, skewMs, fresh } = clockRef.current;
+    const clock = farmClockAt(Date.now() + skewMs, offsetMs);
+    setFarmClock(fresh ? { ...clock, hour: WAKE_HOUR } : clock);
+  }, []);
   useEffect(() => {
     const timer = window.setInterval(syncClock, 2000);
     return () => window.clearInterval(timer);
@@ -1389,6 +1392,8 @@ function StackAcresFarmScreen({
   // Whether Ray's seed pouch has been claimed, from the server's first answer. A cached copy of the farm never
   // says, so an offline visit is never treated as a new farm.
   const [starterClaimed, setStarterClaimed] = useState<boolean | null>(null);
+  /** This visit opened on a brand new farm. Stays true after the seed pouch is claimed. */
+  const [newFarmVisit, setNewFarmVisit] = useState(false);
   /** The same answer, readable the moment the first load lands, before a render has caught up with it. */
   const starterClaimedRef = useRef<boolean | null>(null);
   /** The save picked on the title screen. Nothing is read from the server until there is one. */
@@ -1507,7 +1512,9 @@ function StackAcresFarmScreen({
   // and Ray's hello either dismissed or never owed, so it never races either
   // splash for the player's attention.
   // "Make your farmer" comes first on a new farm, before the tour. The specs skip it; `?farmer=1` asks for it again.
-  const owesFirstLook = !FIRST_RUN_OFF && wardrobe !== null && !wardrobe.chosen;
+  // Skipping the creator saves nothing, so it is remembered here. Otherwise the farm never counts as free.
+  const [firstLookClosed, setFirstLookClosed] = useState(false);
+  const owesFirstLook = !FIRST_RUN_OFF && wardrobe !== null && !wardrobe.chosen && !firstLookClosed;
   const askedForFirstLook = useRef(false);
   useEffect(() => {
     if (!hasStarted || !rayCheckDone || openingOn || wardrobe === null || wardrobeOpen !== null) return;
@@ -1964,11 +1971,14 @@ function StackAcresFarmScreen({
     confirmedFarm.current = { ...confirmedFarm.current, ...fields };
     layFarm(fields, { base: "next", keys: heldGuesses.current.heldBesides(own) });
     if (data.clock) {
-      const { offsetMs, serverNowMs } = data.clock;
+      const { offsetMs, serverNowMs, fresh } = data.clock;
       // Keep a sleep's own guess over a response read before it landed.
       const stale = sleepingFrom.current !== null && offsetMs === sleepingFrom.current;
-      clockRef.current = { offsetMs: stale ? clockRef.current.offsetMs : offsetMs, skewMs: serverNowMs - Date.now() };
-      if (data.rainyDays) weatherDay.current = growDayAt(serverNowMs, offsetMs);
+      // A fresh farm reads the morning it is about to be given, so the sky and the day are already right.
+      const held = stale ? clockRef.current.offsetMs : fresh ? offsetAfterSleep(serverNowMs, offsetMs) : offsetMs;
+      clockRef.current = { offsetMs: held, skewMs: serverNowMs - Date.now(), fresh: fresh === true };
+      setClockFresh(fresh === true);
+      if (data.rainyDays) weatherDay.current = growDayAt(serverNowMs, held);
       syncClock();
     }
     if (data.axe) setAxe(data.axe);
@@ -2018,6 +2028,29 @@ function StackAcresFarmScreen({
     if (data.supplyBus !== undefined) setSupplyBus(data.supplyBus);
     return true;
   }, [acceptRevision, layFarm, syncClock]);
+
+  // A new farm's first morning starts once the intro and the farmer creator are out of the way.
+  useEffect(() => {
+    if (!farmFree || !clockFresh) return;
+    let asking = false;
+    const begin = async () => {
+      if (asking) return;
+      asking = true;
+      const begun = await farmFetch("/api/stackacres/actions", {
+        method: "POST",
+        cache: "no-store",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "begin-day" }),
+      })
+        .then((answer) => (answer.ok ? (answer.json() as Promise<Partial<StackAcresResponse>>) : null))
+        .catch(() => null);
+      asking = false;
+      if (begun && mounted.current) applyResponse(begun);
+    };
+    void begin();
+    const retry = window.setInterval(() => void begin(), 5000);
+    return () => window.clearInterval(retry);
+  }, [farmFree, clockFresh, farmFetch, applyResponse]);
 
   /**
    * Everything an optimistic prediction reads, gathered off live state. A
@@ -2141,23 +2174,12 @@ function StackAcresFarmScreen({
         if (applyResponse(data)) cacheStackAcresView(data, slot);
         const seen = data.openingSeen;
         if (typeof seen === "boolean") {
+          if (starterClaimedRef.current === null && !seen) setNewFarmVisit(true);
           starterClaimedRef.current ??= seen;
           setStarterClaimed((prev) => prev ?? seen);
         }
         setOffline(false);
         ok = true;
-        // A new farm's first morning is 6 AM. Asked for before the loading screen drops, so the old sky is never seen.
-        if (data.clock?.fresh) {
-          const begun = await farmFetch("/api/stackacres/actions", {
-            method: "POST",
-            cache: "no-store",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ action: "begin-day" }),
-          })
-            .then((answer) => (answer.ok ? (answer.json() as Promise<Partial<StackAcresResponse>>) : null))
-            .catch(() => null);
-          if (begun && mounted.current) applyResponse(begun);
-        }
       }
     } catch {
       const cached = !hasLoadedOnce.current ? readCachedStackAcresView(slot) : null;
@@ -3061,8 +3083,8 @@ function StackAcresFarmScreen({
     const state = firstDays.state ?? { done: ["letter"], hidden: true };
     // While the first-days list is still out, Ray points at the next job. After that he just talks.
     if ((state.hidden || !firstDaysNext(state)) && world.current?.startTalk("ray")) return;
-    setRayLine({ ...rayGreeting(state, gameHourNow()), nonce: Date.now() });
-  }, [firstDays.state, gameHourNow]);
+    setRayLine({ ...rayGreeting(state, gameHourNow(), rainy), nonce: Date.now() });
+  }, [firstDays.state, gameHourNow, rainy]);
 
   /**
    * A finger landed on one of the story travelers. `at` is already
@@ -4649,6 +4671,7 @@ function StackAcresFarmScreen({
       water,
       nowMs,
       acrePrice: acres.price,
+      newFarm: newFarmVisit,
       skills,
       bus: supplyBus ? { view: supplyBus, phase: busPhaseAt(clockDay, clockHour), hour: clockHour } : null,
       market: grocery ? { owned: grocery.owned, loanOwed: grocery.loanOwed, day: clockDay, hour: clockHour } : undefined,
@@ -4681,6 +4704,7 @@ function StackAcresFarmScreen({
       grocery,
       clockDay,
       clockHour,
+      newFarmVisit,
     ],
   );
 
@@ -6056,6 +6080,7 @@ function StackAcresFarmScreen({
           }}
           onClose={() => {
             panelSound();
+            if (wardrobeOpen === "first") setFirstLookClosed(true);
             setWardrobeOpen(null);
           }}
         />

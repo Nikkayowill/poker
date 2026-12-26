@@ -67,6 +67,9 @@ test.describe("phone lobby", () => {
     await expect(page.getByRole("button", { name: "Take a seat" })).toBeVisible();
     const covers = page.locator(".mshell-play-card");
     await expect(covers).toHaveCount(3);
+    await expect(page.locator(".mshell-play-row > *")).toHaveCount(3);
+    const anteUp = pane(page, "Texas Hold'em").locator('[aria-labelledby="mshell-anteup-heading"]');
+    await expect(anteUp.locator(".mshell-rail").getByText("Chess", { exact: true })).toHaveCount(1);
     await expect(page.locator(".mshell-play-holdem")).toHaveCSS(
       "background-image", /racetrack-cover\.webp.*room-backdrop\.webp/,
     );

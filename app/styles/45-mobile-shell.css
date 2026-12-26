@@ -442,8 +442,6 @@
     text-decoration: none;
     touch-action: manipulation;
   }
-  .mshell-play-row .mshell-game-card { width: 132px; height: 152px; }
-  .mshell-play-row .mshell-game-screen { flex: 1; min-height: 0; aspect-ratio: auto; }
   .mshell-game-screen {
     position: relative;
     display: grid;

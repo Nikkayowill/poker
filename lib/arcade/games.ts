@@ -550,8 +550,7 @@ export function arcadeFloorSummary(games: readonly ArcadeGame[] = ARCADE_GAMES):
 const PLAY_RAIL_COUNT = 10;
 
 /**
- * What the Play tab's two rails show from the catalogue: one duel to sit next
- * to Hold'em, then a short mix of solo wagers and duels for the Ante Up rail.
+ * The Ante Up rail leads with one duel, followed by a mix of solo games and duels.
  *
  * The mix is two wagers to every duel. Wagers come first in the catalogue and
  * there are more of them, so a plain slice would fill the rail with solo

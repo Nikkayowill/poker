@@ -132,6 +132,7 @@ test("buy the restaurant, furnish it, and serve a hand-cooked lunch order", asyn
 
   await tap(page, COUNTER);
   for (const part of ["Base", "Main", "Side", "Garnish"]) await page.locator(".sa-cook-part", { hasText: part }).click();
+  await expect(round).toHaveCount(0);
   await expect(page.getByText("Pick up the order at the pass-through counter.")).toBeVisible();
   await tap(page, COUNTER);
   await expect(page.getByText(/Carrying .* marked seat/)).toBeVisible();

@@ -1,4 +1,5 @@
 import { expect, test, type BrowserContext, type Page } from "./fixtures";
+import { enterFarm, grantAccess, unlockAdmin } from "./farm";
 
 /**
  * The Market's owner (lib/stackacres/market-deal.ts): in the store with his two men on his days and hours, gone
@@ -21,17 +22,14 @@ const scene = <T,>(page: Page, run: (scene: Scene) => T) =>
 
 async function openFarm(context: BrowserContext, page: Page) {
   const { profile } = (await (await context.request.post("/api/profile")).json()) as { profile: { id: string } };
-  expect((await context.request.post("/api/admin/session", { data: { secret: "playwright-admin-secret" } })).ok()).toBe(true);
-  expect((await context.request.post("/api/admin/stackacres-access", { data: { profileId: profile.id, allowed: true } })).ok()).toBe(true);
+  await unlockAdmin(context.request);
+  await grantAccess(context.request, profile.id);
   expect((await context.request.post("/api/profile/onboarding")).ok()).toBe(true);
   await page.addInitScript(() => {
     HTMLMediaElement.prototype.play = () => Promise.resolve();
     window.localStorage.setItem("sa-ray-welcomed", "1");
   });
-  await page.goto("/games/stackacres");
-  await page.getByRole("button", { name: "Play", exact: true }).click({ timeout: 30_000 });
-  await page.getByRole("button", { name: "Open farm save 1" }).click({ timeout: 30_000 });
-  await page.waitForFunction(() => "__stackacres" in window, null, { timeout: 60_000 });
+  await enterFarm(page);
 }
 
 const owner = (page: Page) => scene(page, (s) => s.npcPoint("marlowe"));

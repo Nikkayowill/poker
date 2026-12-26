@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type BrowserContext, type Page } from "./fixtures";
-import { dismissRay, grassRun } from "./farm";
+import { dismissRay, enterFarm, grantAccess, grassRun, setGold, unlockAdmin } from "./farm";
 import { mapToSoilTile } from "@/lib/stackacres/hoeable";
 
 /**
@@ -40,7 +40,6 @@ const BARE_BED = { x: BED.tx * 16 + 8, y: BED.ty * 16 + 8 };
 const HARVEST_WALK_START = { x: FROM.tx * 16 + 8, y: BARE_BED.y };
 const YARD_START = { x: BARE_BED.x, y: BARE_BED.y + 32 };
 const BED_TILE = mapToSoilTile(BED.tx, BED.ty);
-const ADMIN_SECRET = "playwright-admin-secret";
 const LANDSCAPE_PHONE = { width: 844, height: 390 };
 /** Long, because every step of this harness is slow on a busy machine and the
  *  checks below need the answers still out while they run. Under the 12s a
@@ -67,11 +66,8 @@ async function admitFarmer(context: BrowserContext, admin: APIRequestContext) {
   const created = await context.request.post("/api/profile");
   expect(created.ok()).toBe(true);
   const { profile } = (await created.json()) as { profile: { id: string; goldBalance: number } };
-  expect((await admin.post("/api/admin/stackacres-access", { data: { profileId: profile.id, allowed: true } })).ok()).toBe(true);
-  const topped = await admin.post("/api/admin/gold/adjust", {
-    data: { profileId: profile.id, delta: 400_000 - profile.goldBalance },
-  });
-  expect(topped.ok()).toBe(true);
+  await grantAccess(admin, profile.id);
+  await setGold(admin, profile, 400_000);
   return profile.id;
 }
 
@@ -87,7 +83,7 @@ async function openSlowFarmWithWheat(browser: Browser) {
     isMobile: true,
     deviceScaleFactor: 3,
   });
-  expect((await adminContext.request.post("/api/admin/session", { data: { secret: ADMIN_SECRET } })).ok()).toBe(true);
+  await unlockAdmin(adminContext.request);
   const profileId = await admitFarmer(farmerContext, adminContext.request);
   // Wheat needs no water, so the crop's whole wait is the clock. The Mill is what opens its seed.
   expect(
@@ -102,7 +98,7 @@ async function openSlowFarmWithWheat(browser: Browser) {
   expect(wheat, "setup wheat missing").toBeDefined();
 
   // The server's clock is shifted per session, through the dev route, which wants the admin cookie on its own path.
-  expect((await farmerContext.request.post("/api/admin/session", { data: { secret: ADMIN_SECRET } })).ok()).toBe(true);
+  await unlockAdmin(farmerContext.request);
   const adminCookies = (await farmerContext.cookies()).filter((cookie) => cookie.path === "/api/admin");
   await farmerContext.addCookies(adminCookies.map((cookie) => ({ ...cookie, path: "/api/dev" })));
   const chrono = await farmerContext.request.get("/api/dev/chrono-delorean");
@@ -115,10 +111,7 @@ async function openSlowFarmWithWheat(browser: Browser) {
     HTMLMediaElement.prototype.play = () => Promise.resolve();
     HTMLMediaElement.prototype.pause = () => {};
   });
-  await page.goto("/games/stackacres");
-  await page.getByRole("button", { name: "Play", exact: true }).click({ timeout: 15_000 });
-  await page.getByRole("button", { name: "Open farm save 1" }).click({ timeout: 15_000 });
-  await page.waitForFunction(() => "__stackacres" in window, null, { timeout: 60_000 });
+  await enterFarm(page);
   await page.waitForTimeout(3_000);
   await dismissRay(page);
 

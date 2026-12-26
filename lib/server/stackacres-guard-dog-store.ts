@@ -21,10 +21,6 @@ declare global {
 const memoryDogs = globalThis.__riverRoomStackAcresGuardDogs ?? new Map<string, GuardDog[]>();
 globalThis.__riverRoomStackAcresGuardDogs = memoryDogs;
 
-export function __resetStackAcresGuardDogsForTest(): void {
-  memoryDogs.clear();
-}
-
 export type DogAddition = { added: string } | "taken" | "full";
 export type DogMove = "ok" | "taken" | "missing";
 

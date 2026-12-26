@@ -54,12 +54,6 @@ function sameJson(a: unknown, b: unknown): boolean {
   return a === b || JSON.stringify(a) === JSON.stringify(b);
 }
 
-/** `prev` when `next` holds the same data, so an unchanged answer keeps the
- *  old identity and nothing downstream redraws. */
-export function sameOrNext<T>(prev: T, next: T): T {
-  return sameJson(prev, next) ? prev : next;
-}
-
 /** The farm a guess was made against, for telling what it changed. */
 export type GuessBase = Pick<FarmPredictContext, EntityField | CountField | "profile">;
 

@@ -1,5 +1,5 @@
 import { expect, test, type BrowserContext, type Page } from "./fixtures";
-import { grassRun } from "./farm";
+import { enterFarm, grantAccess, grassRun, setGold, unlockAdmin } from "./farm";
 import { mapToSoilTile } from "@/lib/stackacres/hoeable";
 
 test.use({ viewport: { width: 932, height: 430 } });
@@ -24,19 +24,12 @@ async function openStackAcres(context: BrowserContext, page: Page) {
   const { profile } = (await (await context.request.post("/api/profile")).json()) as {
     profile: { id: string; goldBalance: number };
   };
-  expect((await context.request.post("/api/admin/session", { data: { secret: "playwright-admin-secret" } })).ok()).toBe(true);
-  expect(
-    (await context.request.post("/api/admin/stackacres-access", { data: { profileId: profile.id, allowed: true } })).ok(),
-  ).toBe(true);
-  expect(
-    (await context.request.post("/api/admin/gold/adjust", { data: { profileId: profile.id, delta: 20_000 - profile.goldBalance } })).ok(),
-  ).toBe(true);
+  await unlockAdmin(context.request);
+  await grantAccess(context.request, profile.id);
+  await setGold(context.request, profile, 20_000);
   await plantOneCrop(context);
   await page.addInitScript(() => window.localStorage.setItem("sa-ray-welcomed", "1"));
-  await page.goto("/games/stackacres");
-  await page.getByRole("button", { name: "Play", exact: true }).click({ timeout: 15_000 });
-  await page.getByRole("button", { name: "Open farm save 1" }).click({ timeout: 15_000 });
-  await page.waitForFunction(() => Boolean((window as unknown as { __stackacres?: unknown }).__stackacres));
+  await enterFarm(page);
   await page.waitForTimeout(1500);
 }
 

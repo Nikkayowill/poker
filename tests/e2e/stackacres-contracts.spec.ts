@@ -1,4 +1,5 @@
 import { expect, test, type APIRequestContext, type BrowserContext } from "./fixtures";
+import { grantAccess, setGold, unlockAdmin } from "./farm";
 
 /**
  * The Town Board over HTTP: one open order at a time, and one pass a day.
@@ -10,8 +11,6 @@ import { expect, test, type APIRequestContext, type BrowserContext } from "./fix
  * The town only asks for goods the farm can really make, so each test builds
  * a Mill (15 Wood, granted by the admin) and gets asked for Flour.
  */
-
-const ADMIN_SECRET = "playwright-admin-secret";
 
 /** Wood for a Mill, and the Mill itself: the one machine that is cheap to stand up over HTTP. */
 async function buildMill(admin: APIRequestContext, farmer: BrowserContext, profileId: string) {
@@ -25,12 +24,8 @@ async function admitFarmer(context: BrowserContext, admin: APIRequestContext, go
   const created = await context.request.post("/api/profile");
   expect(created.ok()).toBe(true);
   const { profile } = (await created.json()) as { profile: { id: string; goldBalance: number } };
-  expect(
-    (await admin.post("/api/admin/stackacres-access", { data: { profileId: profile.id, allowed: true } })).ok(),
-  ).toBe(true);
-  expect(
-    (await admin.post("/api/admin/gold/adjust", { data: { profileId: profile.id, delta: gold - profile.goldBalance } })).ok(),
-  ).toBe(true);
+  await grantAccess(admin, profile.id);
+  await setGold(admin, profile, gold);
   return profile.id;
 }
 
@@ -42,7 +37,7 @@ test("an order can be passed on once a day, and the town posts another", async (
   const adminContext = await browser.newContext();
   const farmerContext = await browser.newContext();
   try {
-    expect((await adminContext.request.post("/api/admin/session", { data: { secret: ADMIN_SECRET } })).ok()).toBe(true);
+    await unlockAdmin(adminContext.request);
     const farmerId = await admitFarmer(farmerContext, adminContext.request, 100_000);
     const api = farmerContext.request;
     await buildMill(adminContext.request, farmerContext, farmerId);
@@ -85,7 +80,7 @@ test("passing with an empty board is refused and spends nothing", async ({ brows
   const adminContext = await browser.newContext();
   const farmerContext = await browser.newContext();
   try {
-    expect((await adminContext.request.post("/api/admin/session", { data: { secret: ADMIN_SECRET } })).ok()).toBe(true);
+    await unlockAdmin(adminContext.request);
     const farmerId = await admitFarmer(farmerContext, adminContext.request, 100_000);
     const api = farmerContext.request;
     await buildMill(adminContext.request, farmerContext, farmerId);

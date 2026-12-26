@@ -2,6 +2,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 import { expect, test, type APIRequestContext, type Browser, type BrowserContext, type Page } from "./fixtures";
+import { enterFarm, grantAccess, unlockAdmin } from "./farm";
 
 /**
  * Gameplay screenshots of every StackAcres area, for judging the world art.
@@ -13,7 +14,6 @@ import { expect, test, type APIRequestContext, type Browser, type BrowserContext
  */
 
 const RUN = process.env.STACKACRES_SHOTS ?? "";
-const ADMIN_SECRET = "playwright-admin-secret";
 const OUT = path.join(process.cwd(), "artifacts", "screenshots", "world", RUN || "unset");
 
 const VIEWPORTS = [
@@ -79,8 +79,7 @@ async function admitFarmer(context: BrowserContext, admin: APIRequestContext) {
   const created = await context.request.post("/api/profile");
   expect(created.ok()).toBe(true);
   const { profile } = (await created.json()) as { profile: { id: string } };
-  const granted = await admin.post("/api/admin/stackacres-access", { data: { profileId: profile.id, allowed: true } });
-  expect(granted.ok()).toBe(true);
+  await grantAccess(admin, profile.id);
 }
 
 async function openFarm(browser: Browser, view: (typeof VIEWPORTS)[number]): Promise<{ page: Page; close: () => Promise<void> }> {
@@ -95,8 +94,7 @@ async function openFarm(browser: Browser, view: (typeof VIEWPORTS)[number]): Pro
     await farmerContext.close();
     await adminContext.close();
   };
-  const unlocked = await adminContext.request.post("/api/admin/session", { data: { secret: ADMIN_SECRET } });
-  expect(unlocked.ok()).toBe(true);
+  await unlockAdmin(adminContext.request);
   await admitFarmer(farmerContext, adminContext.request);
 
   const page = await farmerContext.newPage();
@@ -109,10 +107,7 @@ async function openFarm(browser: Browser, view: (typeof VIEWPORTS)[number]): Pro
       // Blocked storage: Ray's welcome shows and the dismiss loop below handles it.
     }
   });
-  await page.goto("/games/stackacres");
-  await page.getByRole("button", { name: "Play", exact: true }).click({ timeout: 15_000 });
-  await page.getByRole("button", { name: "Open farm save 1" }).click({ timeout: 15_000 });
-  await page.waitForFunction(() => "__stackacres" in window, null, { timeout: 60_000 });
+  await enterFarm(page);
   await page.waitForTimeout(2_000);
   for (let attempt = 0; attempt < 6; attempt += 1) {
     const welcome = page.locator(".profile-overlay .sa-cta");

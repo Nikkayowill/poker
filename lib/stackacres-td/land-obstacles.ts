@@ -200,8 +200,6 @@ const LAND_ART: Readonly<Record<"boulder" | "scrub", readonly string[]>> = {
 };
 const GARDEN_WEED_ART = ["land-grass", "land-wildflowers"];
 const WILD_LAND_SCRUB_ART = [...GARDEN_WEED_ART, "land-branch", ...LAND_ART.scrub];
-export const LAND_TEXTURES: readonly string[] = [...LAND_ART.boulder, ...LAND_ART.scrub];
-
 export interface LandArt {
   readonly texture: string;
   /** Drawn mirrored. */

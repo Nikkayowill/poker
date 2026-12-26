@@ -1,5 +1,5 @@
 import { expect, test, type BrowserContext, type Page } from "./fixtures";
-import {  } from "./farm";
+import { enterFarm, grantAccess, unlockAdmin } from "./farm";
 
 /**
  * The supply bus: it parks on the street below the market square on every third game day between its arrival and departure
@@ -24,9 +24,8 @@ async function openFarm(context: BrowserContext, page: Page, setUp?: (profileId:
   const profileResponse = await context.request.post("/api/profile");
   expect(profileResponse.ok()).toBe(true);
   const { profile } = (await profileResponse.json()) as { profile: { id: string } };
-  expect((await context.request.post("/api/admin/session", { data: { secret: "playwright-admin-secret" } })).ok()).toBe(true);
-  const access = await context.request.post("/api/admin/stackacres-access", { data: { profileId: profile.id, allowed: true } });
-  expect(access.ok()).toBe(true);
+  await unlockAdmin(context.request);
+  await grantAccess(context.request, profile.id);
   // The first-visit tour would sit over the map; it is its own spec's business.
   expect((await context.request.post("/api/profile/onboarding")).ok()).toBe(true);
   await setUp?.(profile.id);
@@ -38,10 +37,7 @@ async function openFarm(context: BrowserContext, page: Page, setUp?: (profileId:
       // Blocked storage: Ray's welcome would show, and no tap here goes near it.
     }
   });
-  await page.goto("/games/stackacres");
-  await page.getByRole("button", { name: "Play", exact: true }).click();
-  await page.getByRole("button", { name: "Open farm save 1" }).click();
-  await page.waitForFunction(() => "__stackacres" in window, null, { timeout: 60_000 });
+  await enterFarm(page);
   await page.evaluate(() => (window as unknown as Handle).__stackacres.scene.setClock(11));
 }
 

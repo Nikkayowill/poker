@@ -44,19 +44,12 @@ export type SpriteName = keyof typeof SPRITE_ART;
 /** Every name but the can, which only ever draws into a DOM icon canvas and has no painter of its own. */
 export type PainterSpriteName = Exclude<SpriteName, "wateringCan">;
 
-export const SPRITE_NAMES = Object.keys(SPRITE_ART) as readonly SpriteName[];
-
 export function isSpriteName(name: string): name is SpriteName {
   return name in SPRITE_ART;
 }
 
 export function spriteUrl(name: SpriteName): string {
   return SPRITE_ART[name];
-}
-
-/** The Phaser texture key a raw file is loaded under, kept apart from the painter's own baked texture. */
-export function spriteLoadKey(name: SpriteName): string {
-  return `sprite:${name}`;
 }
 
 const loaded = new Map<SpriteName, HTMLImageElement>();
@@ -95,4 +88,3 @@ export function onSpriteReady(cb: () => void): () => void {
   waiting.add(cb);
   return () => waiting.delete(cb);
 }
-

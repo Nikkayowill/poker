@@ -202,8 +202,6 @@ const PLACEMENT_MAPS = (() => {
 
 /** The Far Field map, retained as the public legacy export used by existing callers. */
 export const EMPIRE_MAP = PLACEMENT_MAPS.empire;
-export const HOMESTEAD_MAP = PLACEMENT_MAPS.homestead;
-
 export const HOMESTEAD_FARMHOUSE = { tx: 31, ty: 18 } as const;
 
 export function mapForArea(area: BuildingArea) {

@@ -1,11 +1,6 @@
 
 import { type MachineProcessedItem } from "./machine-items";
 
-/** What one seal takes in, and how many. Cheese only, for now -- the same
- *  "start with one good, grow the ladder later" posture the Mill took when it
- *  was the only machine. */
-export const VAT_INPUT_ITEM: MachineProcessedItem = "cheese";
-
 /**
  * One rung of the aging ladder. `durationMs` is measured from the moment the
  * vat was sealed, not from the tier before it -- so `AGING_TIERS[2].
@@ -195,4 +190,3 @@ export function toVatContainer(
     maxGoldValue: agedGoldValue(manifest.baseGoldValue, finalTier),
   };
 }
-

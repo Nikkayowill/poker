@@ -1,4 +1,5 @@
 import { expect, test, type BrowserContext, type Page } from "./fixtures";
+import { grantAccess, pickSaveOne, unlockAdmin } from "./farm";
 
 /**
  * The farmer's wardrobe, walked in the real engine: the looking-glass in the farmhouse opens it, a new look is
@@ -23,16 +24,14 @@ async function openFarm(context: BrowserContext, page: Page, query = "") {
   const profileResponse = await context.request.post("/api/profile");
   expect(profileResponse.ok()).toBe(true);
   const { profile } = (await profileResponse.json()) as { profile: { id: string } };
-  expect((await context.request.post("/api/admin/session", { data: { secret: "playwright-admin-secret" } })).ok()).toBe(true);
-  const access = await context.request.post("/api/admin/stackacres-access", { data: { profileId: profile.id, allowed: true } });
-  expect(access.ok()).toBe(true);
+  await unlockAdmin(context.request);
+  await grantAccess(context.request, profile.id);
   expect((await context.request.post("/api/profile/onboarding")).ok()).toBe(true);
   await page.addInitScript(() => {
     HTMLMediaElement.prototype.play = () => Promise.resolve();
   });
   await page.goto(`/games/stackacres${query}`);
-  await page.getByRole("button", { name: "Play", exact: true }).click();
-  await page.getByRole("button", { name: "Open farm save 1" }).click();
+  await pickSaveOne(page);
   await page.waitForFunction(() => "__stackacres" in window, null, { timeout: 60_000 });
   await page.evaluate(() => (window as unknown as Handle).__stackacres.scene.setClock(11));
 }
@@ -72,8 +71,7 @@ test("the looking-glass changes his look, and it is still his look after a reloa
   expect(wardrobe.look.picks.hair.item).toBe("hair-tuft");
 
   await page.reload();
-  await page.getByRole("button", { name: "Play", exact: true }).click();
-  await page.getByRole("button", { name: "Open farm save 1" }).click();
+  await pickSaveOne(page);
   await page.waitForFunction(() => "__stackacres" in window, null, { timeout: 60_000 });
   await expect.poll(() => wearingBaked(page), { timeout: 20_000 }).toBe(true);
 });

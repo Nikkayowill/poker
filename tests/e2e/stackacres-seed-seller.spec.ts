@@ -1,5 +1,5 @@
 import { expect, test, type BrowserContext } from "./fixtures";
-import { admitGuest, openSave, tapSeedStall } from "./farm";
+import { admitGuest, openSave, pickSaveOne, tapSeedStall } from "./farm";
 
 /**
  * The first loop is grounded in the world: a new farm gets Ray's pouch of
@@ -16,8 +16,7 @@ test("a new farm is handed Ray's pouch on its first visit, once", async ({ conte
   await admitGuest(context);
   // Every fresh farm in this suite skips the first run; ask for it.
   await page.goto("/games/stackacres?firstrun=1");
-  await page.getByRole("button", { name: "Play", exact: true }).click();
-  await page.getByRole("button", { name: "Open farm save 1" }).click();
+  await pickSaveOne(page);
 
   await expect.poll(async () => (await farm(context)).seedStock.radish, { timeout: 10_000 }).toBe(3);
 
@@ -39,8 +38,7 @@ test("a delayed starter claim stays on its original farm across two tabs", async
   const claim = page.waitForRequest((req) => req.url().endsWith("/stackacres/actions") &&
     req.postDataJSON().action === "claim-starter-seeds");
   await page.goto("/games/stackacres?firstrun=1");
-  await page.getByRole("button", { name: "Play", exact: true }).click();
-  await page.getByRole("button", { name: "Open farm save 1" }).click();
+  await pickSaveOne(page);
   const first = (await claim).headers()["x-stackacres-save"];
   expect(first).toMatch(/^1:/);
   await other.goto("/games/stackacres");

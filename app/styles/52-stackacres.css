@@ -5392,6 +5392,9 @@
 
 /* "Move animals" beside Done in the sheet's head. */
 .sa-sheet-head-keys { display: flex; flex: none; gap: 6px; }
+/* The barn carries up to four keys, more than fit beside its title. */
+.sa-barn .sa-sheet-head { flex-wrap: wrap; }
+.sa-barn .sa-sheet-head-keys { flex: 0 1 auto; flex-wrap: wrap; justify-content: flex-end; margin-left: auto; }
 
 /* ---- the HUD grid ------------------------------------------------------
    One spacing rule for everything pinned over the map. Every box sits the same

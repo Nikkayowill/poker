@@ -1,5 +1,5 @@
 import { expect, test } from "./fixtures";
-import { admitWithGold } from "./farm";
+import { admitWithGold, unlockAdmin } from "./farm";
 
 /**
  * Mining a Stone node, from the outside.
@@ -22,18 +22,13 @@ import { admitWithGold } from "./farm";
  * -- this only proves the wiring between the route and that service is real.
  */
 
-const ADMIN_SECRET = "playwright-admin-secret";
-
 test("mining a Stone node credits inventory, breaks after its swing count, and refuses until it regrows", async ({
   browser,
 }) => {
   const adminContext = await browser.newContext();
   const farmerContext = await browser.newContext({ viewport: { width: 1280, height: 720 } });
   try {
-    const unlocked = await adminContext.request.post("/api/admin/session", {
-      data: { secret: ADMIN_SECRET },
-    });
-    expect(unlocked.ok()).toBe(true);
+    await unlockAdmin(adminContext.request);
 
     await admitWithGold(farmerContext, adminContext.request, 100_000);
     const api = farmerContext.request;

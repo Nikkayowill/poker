@@ -1,5 +1,5 @@
 import { expect, test, type BrowserContext, type Page } from "./fixtures";
-import { doorOf, propCentre, standAt } from "./farm";
+import { doorOf, enterFarm, grantAccess, propCentre, setGold, standAt, unlockAdmin } from "./farm";
 
 /** The Milestones tab and Ray's celebration when a player earns one.
  *  The sheet itself is tests/e2e/stackacres-journal.spec.ts. */
@@ -21,18 +21,16 @@ test.use({ viewport: { width: 932, height: 430 } });
 
 async function openStackAcres(context: BrowserContext, page: Page) {
   const { profile } = (await (await context.request.post("/api/profile")).json()) as { profile: { id: string; goldBalance: number } };
-  expect((await context.request.post("/api/admin/session", { data: { secret: "playwright-admin-secret" } })).ok()).toBe(true);
-  expect((await context.request.post("/api/admin/stackacres-access", { data: { profileId: profile.id, allowed: true } })).ok()).toBe(true);
-  expect((await context.request.post("/api/admin/gold/adjust", { data: { profileId: profile.id, delta: 20_000 - profile.goldBalance } })).ok()).toBe(true);
+  await unlockAdmin(context.request);
+  await grantAccess(context.request, profile.id);
+  await setGold(context.request, profile, 20_000);
   await page.addInitScript(() => window.localStorage.setItem("sa-ray-welcomed", "1"));
-  await enterFarm(page);
+  await enterAndSettle(page);
 }
 
-async function enterFarm(page: Page) {
-  await page.goto("/games/stackacres");
-  await page.getByRole("button", { name: "Play", exact: true }).click({ timeout: 15_000 });
-  await page.getByRole("button", { name: "Open farm save 1" }).click({ timeout: 15_000 });
-  await page.waitForFunction(() => Boolean((window as unknown as { __stackacres?: unknown }).__stackacres));
+/** Into the farm, with a moment for the menus to catch up. */
+async function enterAndSettle(page: Page) {
+  await enterFarm(page);
   await page.waitForTimeout(1500);
 }
 
@@ -85,7 +83,7 @@ test("Fresh Greens can be earned before Bread without assigning a next milestone
   await expect(card).toBeHidden();
   await house.getByRole("button", { name: "Close" }).click();
 
-  await enterFarm(page);
+  await enterAndSettle(page);
   await expect(card).toHaveCount(0);
   await openMore(page);
   await page.getByRole("button", { name: /Milestones.*1 of 4 earned/ }).click();

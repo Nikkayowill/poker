@@ -26,14 +26,17 @@ The one list of launch work. Claude and Codex both read it before starting and u
 | Save lockdown applied to production | `20261225132439` |
 | Homestead facelift, open lawns for player layouts, and dock alignment | `feat/stackacres-homestead-facelift` |
 | Tills, animal sales, vat, cellar and contract payouts are recorded so a failed payment can be finished | PR #932, `20261225162731` applied |
+| Sprint 1E: the specs share their setup steps from `tests/e2e/farm.ts`, and the 8 browser failures are fixed | `chore/stackacres-sprint-1e-1g` |
+| Sprint 1F: unused code and stale comments removed | `chore/stackacres-sprint-1e-1g` |
+| A second cat can no longer be charged, and the barn sheet no longer scrolls sideways | `chore/stackacres-sprint-1e-1g` |
+| Sprint 1G: unit tests, database tests, build and the StackAcres browser run. 5 browser tests failed in the full run and passed when run alone | `chore/stackacres-sprint-1e-1g` |
 
 ## To do, in order
 
 | # | Work | Branch |
 |---|---|---|
-| 2 | Bread and Stew goals complete on construction, before any food is made | |
 | 3 | Play a first session from a fresh farm with no help, on phone and desktop, then fix where it stops | |
-| 4 | Run the full browser suite. Give the contract payout test a fixed order so it stops skipping | |
+| 4 | Give the contract payout browser test a fixed order so it stops skipping | |
 
 ## Waiting on Kayo
 

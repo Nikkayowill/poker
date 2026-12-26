@@ -165,11 +165,6 @@ export function busTier(plots: number): number {
   return Math.min(MAX_TIER, Math.max(1, Math.ceil(plots / 8)));
 }
 
-/** The resource track a line belongs to. Used by the truck sheet and tests. */
-export function supplyResourceKind(item: MachineItemId): SupplyResourceKind {
-  return CANDIDATES.find((candidate) => candidate.item === item)?.kind ?? "crop";
-}
-
 /**
  * The manifest for one bus: one crop, one animal good when the farm has one,
  * then a third slot rotating between a material and a processed good when

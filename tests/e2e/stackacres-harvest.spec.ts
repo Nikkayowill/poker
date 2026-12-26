@@ -1,5 +1,5 @@
 import { expect, test } from "./fixtures";
-import { admitWithGold, doorOf, propCentre, standAt } from "./farm";
+import { admitWithGold, doorOf, enterFarm, propCentre, standAt, unlockAdmin } from "./farm";
 
 /**
  * StackAcres' single-currency harvest, from the outside.
@@ -24,8 +24,6 @@ import { admitWithGold, doorOf, propCentre, standAt } from "./farm";
  * sleep.
  */
 
-const ADMIN_SECRET = "playwright-admin-secret";
-
 /** The barn on the Homestead, and the shop counter inside it. Prop
  *  coordinates are centre-x, bottom-y. */
 const BARN_DOOR = doorOf("homestead", "barn");
@@ -49,10 +47,7 @@ test("StackAcres runs on Gold alone: seeding debits it, and the sell/exchange ac
   const adminContext = await browser.newContext();
   const farmerContext = await browser.newContext({ viewport: { width: 1280, height: 720 } });
   try {
-    const unlocked = await adminContext.request.post("/api/admin/session", {
-      data: { secret: ADMIN_SECRET },
-    });
-    expect(unlocked.ok()).toBe(true);
+    await unlockAdmin(adminContext.request);
 
     await admitWithGold(farmerContext, adminContext.request, 100_000);
     const api = farmerContext.request;
@@ -140,10 +135,7 @@ test("the farm screen keeps one purse, hides the Harvest key until something is 
   // what this test is looking at.
   const farmerContext = await browser.newContext({ viewport: { width: 1280, height: 720 } });
   try {
-    const unlocked = await adminContext.request.post("/api/admin/session", {
-      data: { secret: ADMIN_SECRET },
-    });
-    expect(unlocked.ok()).toBe(true);
+    await unlockAdmin(adminContext.request);
     await admitWithGold(farmerContext, adminContext.request, 100_000);
     await farmerContext.request.post("/api/stackacres/actions", {
       data: { action: "stock", stock: "hen" },
@@ -154,10 +146,7 @@ test("the farm screen keeps one purse, hides the Harvest key until something is 
     // always gets it; skipping it from the start is steadier than racing the
     // card that sits over the very world this test has to tap.
     await page.addInitScript(() => window.localStorage.setItem("sa-ray-welcomed", "1"));
-    await page.goto("/games/stackacres");
-    await page.getByRole("button", { name: "Play", exact: true }).click({ timeout: 15_000 });
-    await page.getByRole("button", { name: "Open farm save 1" }).click({ timeout: 15_000 });
-    await page.waitForFunction(() => Boolean((window as unknown as { __stackacres?: unknown }).__stackacres));
+    await enterFarm(page);
     await page.waitForTimeout(1500);
 
     // The purse the farm used to carry is gone; the app's own Gold wallet is

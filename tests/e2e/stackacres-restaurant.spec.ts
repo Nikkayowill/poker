@@ -1,5 +1,6 @@
 import { STACKACRES_DAY_MS, STACKACRES_HOUR_MS, gameHourAt } from "@/lib/stackacres/clock";
 import { expect, test, type BrowserContext, type Page } from "./fixtures";
+import { enterFarm, grantAccess, unlockAdmin } from "./farm";
 
 /**
  * The restaurant in the City (lib/stackacres/restaurant.ts): bought at its door, furnished between shifts, and
@@ -45,17 +46,14 @@ async function act(context: BrowserContext, data: Record<string, unknown>) {
 }
 
 async function openFarm(page: Page) {
-  await page.goto("/games/stackacres");
-  await page.getByRole("button", { name: "Play", exact: true }).click({ timeout: 30_000 });
-  await page.getByRole("button", { name: "Open farm save 1" }).click({ timeout: 30_000 });
-  await page.waitForFunction(() => "__stackacres" in window, null, { timeout: 60_000 });
+  await enterFarm(page);
 }
 
 test("buy the restaurant, furnish it, and cook a lunch order by hand", async ({ context, page }) => {
   test.setTimeout(180_000);
   const { profile } = (await (await context.request.post("/api/profile")).json()) as { profile: { id: string } };
-  expect((await context.request.post("/api/admin/session", { data: { secret: "playwright-admin-secret" } })).ok()).toBe(true);
-  expect((await context.request.post("/api/admin/stackacres-access", { data: { profileId: profile.id, allowed: true } })).ok()).toBe(true);
+  await unlockAdmin(context.request);
+  await grantAccess(context.request, profile.id);
   expect((await context.request.post("/api/profile/onboarding")).ok()).toBe(true);
   expect((await context.request.post("/api/admin/gold/adjust", { data: { profileId: profile.id, delta: 100_000 } })).ok()).toBe(true);
   const admin = (await context.cookies()).concat(await context.cookies(`${new URL(test.info().project.use.baseURL!).origin}/api/admin`));

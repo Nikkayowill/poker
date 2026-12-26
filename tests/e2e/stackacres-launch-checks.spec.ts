@@ -1,4 +1,5 @@
 import { expect, test, type BrowserContext } from "./fixtures";
+import { grantAccess, setGold, unlockAdmin } from "./farm";
 import { STACKACRES_DAY_MS } from "../../lib/stackacres/clock";
 import { isHoeableMapTile, isWildMapTile, mapToSoilTile } from "../../lib/stackacres/hoeable";
 import { HOMESTEAD_MAP_HEIGHT, HOMESTEAD_MAP_WIDTH } from "../../lib/stackacres/homestead-ground";
@@ -36,13 +37,9 @@ async function admit(context: BrowserContext): Promise<string> {
   const { profile } = (await (await context.request.post("/api/profile")).json()) as {
     profile: { id: string; goldBalance: number };
   };
-  expect((await context.request.post("/api/admin/session", { data: { secret: "playwright-admin-secret" } })).ok()).toBe(true);
-  expect(
-    (await context.request.post("/api/admin/stackacres-access", { data: { profileId: profile.id, allowed: true } })).ok(),
-  ).toBe(true);
-  expect(
-    (await context.request.post("/api/admin/gold/adjust", { data: { profileId: profile.id, delta: 400_000 - profile.goldBalance } })).ok(),
-  ).toBe(true);
+  await unlockAdmin(context.request);
+  await grantAccess(context.request, profile.id);
+  await setGold(context.request, profile, 400_000);
   return profile.id;
 }
 

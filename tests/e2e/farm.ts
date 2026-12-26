@@ -82,22 +82,29 @@ export async function openSave(page: Page, { welcomed = true, hour }: { welcomed
 export async function standAt(page: Page, area: string, at: Point) {
   await page.evaluate(({ area, at }) => (window as unknown as Handle).__stackacres.scene.placeFarmer(area, at), { area, at });
   await expect.poll(() => page.evaluate(() => (window as unknown as Handle).__stackacres.scene.travelling), { timeout: 10_000 }).toBe(false);
-  await worldPoint(page, at);
+  await page.waitForTimeout(300);
 }
 
 /** The follow camera and room fit must settle before a map point becomes a pointer event. */
 export async function worldPoint(page: Page, at: Point): Promise<Point> {
-  let point: Point | undefined;
+  const read = () => page.evaluate((to) => (window as unknown as Handle).__stackacres.scene.clientPointFor(to.x, to.y), at);
+  let point = await read();
   await expect.poll(async () => {
-    const next = await page.evaluate((to) => (window as unknown as Handle).__stackacres.scene.clientPointFor(to.x, to.y), at);
-    const distance = point ? Math.hypot(next.x - point.x, next.y - point.y) : Infinity;
+    const next = await read();
+    const distance = Math.hypot(next.x - point.x, next.y - point.y);
     point = next;
     return distance;
-  }, { timeout: 5_000, intervals: [100] }).toBeLessThan(0.5);
-  return point!;
+  }, { intervals: [100] }).toBeLessThan(0.5);
+  return point;
 }
 
 export async function tapWorld(page: Page, at: Point) {
+  const point = await page.evaluate((to) => (window as unknown as Handle).__stackacres.scene.clientPointFor(to.x, to.y), at);
+  await page.mouse.click(point.x, point.y);
+}
+
+/** A setup click after moving between rooms; live gesture tests use the immediate tap above. */
+export async function tapSettledWorld(page: Page, at: Point) {
   const point = await worldPoint(page, at);
   await page.mouse.click(point.x, point.y);
 }

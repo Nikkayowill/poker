@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "./fixtures";
-import { admitGuest, enterFarm, grantAccess, openSave, standAt, tapWorld, unlockAdmin } from "./farm";
+import { admitGuest, enterFarm, grantAccess, openSave, standAt, tapSettledWorld as tapWorld, unlockAdmin } from "./farm";
 
 /** What a player sees when they gather: felled trees, mined boulders and walk-through bushes. The server rules are in the wood and mining specs. */
 

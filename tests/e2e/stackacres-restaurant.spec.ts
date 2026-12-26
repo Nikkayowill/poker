@@ -1,7 +1,7 @@
 import { STACKACRES_DAY_MS, STACKACRES_HOUR_MS, gameHourAt } from "@/lib/stackacres/clock";
 import { RESTAURANT_ROOM, restaurantPlan, type RestaurantPlacement } from "@/lib/stackacres/restaurant-layout";
 import { expect, test, type BrowserContext, type Page } from "./fixtures";
-import { enterFarm, grantAccess, standAt as place, tapWorld as tap, unlockAdmin } from "./farm";
+import { enterFarm, grantAccess, standAt as place, tapSettledWorld as tap, unlockAdmin } from "./farm";
 
 /**
  * The restaurant in the City (lib/stackacres/restaurant.ts): bought at its door, furnished between shifts, and

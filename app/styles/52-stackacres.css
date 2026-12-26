@@ -450,61 +450,6 @@
     box-shadow var(--duration-fast) var(--sa-ease-out);
 }
 
-/* StackAcresHudOverflow's "More" drawer -- phoneHud widths only (see
-   stackacres-farm.tsx's own comment). The trigger reuses .sa-music-toggle's
-   plain 38px icon square rather than inventing a second one; .is-open only
-   holds the pressed rim, so the button visibly stays down while its own
-   popover is up. */
-.sa-hud-more {
-  position: relative;
-}
-
-.sa-hud-more-btn.is-open {
-  box-shadow: var(--sa-paint-rim-press);
-}
-
-.sa-hud-more-popover {
-  position: absolute;
-  top: calc(100% + 8px);
-  right: 0;
-  z-index: 5;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 200px;
-  /* Ten pills are taller than a phone on its side. The drawer scrolls rather
-     than running off the bottom of the screen with half its pills unreachable. */
-  max-height: calc(100dvh - 72px);
-  overflow-y: auto;
-  padding: 8px;
-  border: 2px solid var(--sa-paint-line);
-  border-radius: var(--sa-r-block);
-  background: var(--sa-paint-fill-open);
-  box-shadow: var(--sa-paint-rim), var(--sa-drop-lg);
-}
-
-/* In the drawer the pills stand in a column with room to spare, so each one
-   says what it is. Inline on a wide screen they stay icon-and-count, where a
-   hover title does the naming; on a phone there is no hover, and a column of
-   bare numbers told a new player nothing. */
-.sa-hud-more-popover [data-label]::after {
-  content: attr(data-label);
-  margin-left: auto;
-  padding-left: 10px;
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--sa-ink-soft);
-}
-.sa-hud-more-popover .sa-music-toggle {
-  width: auto;
-  padding: 0 11px;
-  justify-content: flex-start;
-}
-/* The header bar is a stacking context under the joystick (z-index 2 against
-   3), which is right while the drawer is closed and wrong the moment it opens:
-   the bottom of the list went under the stick. An open drawer lifts the bar. */
-.sa-theme .floor-bar:has(.sa-hud-more-popover) { z-index: 6; }
-
 /* Screen-reader-only. There is no shared utility for this in the codebase --
    every component inlines the pattern -- so it is inlined here too. */
 .sa-sr {
@@ -4238,23 +4183,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-.sa-energy-bar {
-  position: relative;
-  width: 56px;
-  height: 8px;
-  overflow: hidden;
-  border-radius: 999px;
-  background: var(--sa-paint-line);
-}
-
-.sa-energy-bar > span {
-  position: absolute;
-  inset: 0 auto 0 0;
-  border-radius: inherit;
-  background: var(--sa-leaf);
-  transition: width 200ms ease-out;
-}
-
 /* The farm clock: a read-only glass pill under the right end of the top bar,
    sun by day and moon by night. The bar itself has no room left on a narrow
    landscape phone. Taps go through it to the map. Under the header (z-index
@@ -4809,16 +4737,11 @@
 .sa-grocery-have { color: var(--sa-ink-soft); font-family: var(--sa-font); font-size: 12px; font-weight: 700; }
 
 .sa-goals-list { display: grid; gap: 10px; margin: 0; padding: 2px 27px 27px; list-style: none; }
-.sa-goals-list > li { display: grid; grid-template-columns: 26px 1fr; gap: 10px; opacity: 0.7; }
-.sa-goals-list > li.is-current { opacity: 1; }
-.sa-goals-num { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--sa-paint-fill-ctl); font-size: 12px; font-weight: 800; }
-.is-done .sa-goals-num { background: var(--sa-tint-corn); }
 .sa-goals-list h3 { margin: 0; font-size: 14px; }
 .sa-goals-list p { margin: 1px 0 4px; font-size: 12px; line-height: 1.4; }
 .sa-goals-list ul { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; font-size: 12px; font-variant-numeric: tabular-nums; }
 .sa-goals-list ul li.is-built { color: var(--sa-ink-soft); }
 .sa-chapter-opened { font-weight: 700; }
-.sa-chapter-next { color: var(--sa-ink-soft); }
 
 /* The Journal sheet: one line at the top, then the two tracks. */
 .sa-journal { display: grid; gap: 14px; padding: 2px 27px 27px; }
@@ -4887,7 +4810,7 @@
 /* The one tap on the board. Deliberately the only button inside the
    Journal: everything else in this sheet is a readout. */
 /* The Journal's tabs and the town order. One section on screen at a time, so the sheet stays short at phone
-   landscape; only the chapter the farm is on is open. */
+   landscape; players expand any milestone they want. */
 .sa-journal-tabs { display: flex; gap: 6px; }
 .sa-journal-tab {
   position: relative; flex: 1; padding: 6px 8px; font: inherit; font-size: 12px; font-weight: 800; letter-spacing: 0.04em;
@@ -5000,8 +4923,7 @@
 .sa-theme .floor-back:active,
 .sa-theme .htp-trigger:active,
 .sa-prestige-badge:active,
-.sa-music-toggle:active,
-.sa-hud-more-btn.is-open {
+.sa-music-toggle:active {
   border-image-source: var(--sa-9-chip-down);
   box-shadow: none;
   transform: translateY(1px);
@@ -5018,26 +4940,6 @@
 
 /* Tags keep their own height rather than stretching to the journal chip's. */
 .sa-theme .floor-bar-left { align-items: flex-start; }
-
-.sa-energy-bar {
-  height: 10px;
-  border: 3px solid transparent;
-  border-image: var(--sa-9-meter) 3 fill / 6px stretch;
-  border-radius: 0;
-  background: none;
-  box-sizing: content-box;
-}
-.sa-energy-bar > span { border-radius: 0; background: url("/stackacres-td/ui/mui/bar-gold.png") 0 0 / 100% 100% no-repeat; image-rendering: pixelated; }
-
-/* The More popover: a small barn board. */
-.sa-hud-more-popover {
-  border: 10px solid transparent;
-  border-image: var(--sa-9-panel) 5 fill / 10px stretch;
-  border-radius: 0;
-  background: none;
-  box-shadow: none;
-  padding: 2px;
-}
 
 /* ---- pixel icons ----------------------------------------------------- */
 .sa-px {

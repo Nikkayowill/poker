@@ -3,7 +3,7 @@
 import { INSTITUTION_IDS, INSTITUTION_LABELS, type CommunitySupply } from "@/lib/stackacres/institutions";
 import { REVIVAL_MAX_STAGE, type RevivalStages } from "@/lib/stackacres/revival";
 import { Check, MapPin, X } from "lucide-react";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import clsx from "clsx";
 import { useModalDismiss } from "@/components/use-modal-dismiss";
 import type { FarmBoardLine } from "@/lib/stackacres/farm-board";
@@ -11,20 +11,12 @@ import type { JournalBus, JournalCue, JournalMarket, JournalStep, JournalView } 
 import { clockLabel } from "@/lib/stackacres/clock";
 import { machineItemNoun } from "@/lib/stackacres/machine-items";
 import { BUS_LEAVES_HOUR } from "@/lib/stackacres/supply-bus";
-import { journalChapterLabel } from "@/lib/stackacres/journal";
 import { rayPortrait, type RayMood } from "@/lib/stackacres/ray-portrait";
 import type { FirstDaysState } from "@/lib/stackacres/first-days";
-import { StackAcresPixelIcon } from "./stackacres-pixel-icon";
 import { FirstDaysCard } from "./stackacres-first-days";
 
 /**
- * The Objectives sheet (it was the Journal), and the chip that opens it.
- *
- * Replaces the goals sheet, which listed the six chapters and nothing else.
- * Three blocks, in the order a player actually asks the questions: what is
- * waiting on me, what is my farm working toward, and how far does it reach.
- * See lib/stackacres/journal.ts for why they are one sheet rather than five
- * screens.
+ * The farm menu opens on Overview.
  *
  * Every number here is derived, never fetched: the sheet re-renders off the
  * same state the optimistic layer patches, so a bed watered a moment ago is
@@ -56,7 +48,7 @@ function NowBlock({ cue }: { cue: JournalCue }) {
     <div className="sa-journal-now" data-cue={cue.kind}>
       <img src={rayPortrait(CUE_PORTRAIT[cue.kind])} alt="" />
       <div>
-        <p className="sa-journal-kicker">Do this next</p>
+        <p className="sa-journal-kicker">Ray’s tip</p>
         <p className="sa-journal-now-line">&ldquo;{cue.line}&rdquo;</p>
         {cue.where && (
           <p className="sa-journal-where">
@@ -230,6 +222,26 @@ function BoardLines({
   );
 }
 
+function StepCosts({ step }: { step: JournalStep }) {
+  return (
+    <span className="sa-journal-costs">
+      {/* A met line shows what it cost, not "20,000 / 200 Gold": the
+          ratio is there to show a shortfall, and there isn't one. */}
+      {step.lines.map((line) => (
+        <span key={line.label} className={line.met ? "is-met" : undefined}>
+          {line.met ? (
+            <>
+              <Check size={11} aria-hidden="true" /> {line.need.toLocaleString()} {line.label}
+            </>
+          ) : (
+            `${line.have.toLocaleString()} / ${line.need.toLocaleString()} ${line.label}`
+          )}
+        </span>
+      ))}
+    </span>
+  );
+}
+
 function StepLines({ step }: { step: JournalStep }) {
   return (
     <li className={step.built ? "is-built" : undefined}>
@@ -239,21 +251,7 @@ function StepLines({ step }: { step: JournalStep }) {
       </span>
       {!step.built && (
         <>
-          <span className="sa-journal-costs">
-            {/* A met line shows what it cost, not "20,000 / 200 Gold": the
-                ratio is there to show a shortfall, and there isn't one. */}
-            {step.lines.map((line) => (
-              <span key={line.label} className={line.met ? "is-met" : undefined}>
-                {line.met ? (
-                  <>
-                    <Check size={11} aria-hidden="true" /> {line.need.toLocaleString()} {line.label}
-                  </>
-                ) : (
-                  `${line.have.toLocaleString()} / ${line.need.toLocaleString()} ${line.label}`
-                )}
-              </span>
-            ))}
-          </span>
+          <StepCosts step={step} />
           {step.lines
             .filter((line) => !line.met && line.source !== null)
             .map((line) => (
@@ -268,70 +266,139 @@ function StepLines({ step }: { step: JournalStep }) {
   );
 }
 
-type JournalTab = "week" | "farm" | "town";
+const MILESTONE_ART = ["crop-wheat", "crop-carrot", "crop-lettuce", "animal-cow"];
 
-const TABS: readonly { id: JournalTab; label: string }[] = [
-  { id: "week", label: "This week" },
-  { id: "farm", label: "My farm" },
-  { id: "town", label: "Town" },
-];
+const FARM_TAB = { id: "activity", label: "Farm", icon: "items/animal-hen" } as const;
+const BOARD_TAB = { id: "week", label: "Board", icon: "icons/coin" } as const;
+const MILESTONES_TAB = { id: "farm", label: "Milestones", icon: "mui/glyph-read" } as const;
+const TABS = [
+  { id: "next", label: "Overview", icon: "icons/journal" },
+  MILESTONES_TAB,
+  { id: "items", label: "Items", icon: "mui/tool-bag" },
+  BOARD_TAB,
+  FARM_TAB,
+  { id: "skills", label: "Skills", icon: "items/tool-golden-spade" },
+  { id: "town", label: "Town", icon: "mui/glyph-shop" },
+] as const;
+
+type JournalTab = (typeof TABS)[number]["id"];
 
 export function StackAcresJournalSheet({
   view,
+  tools,
+  items,
   onClaimBoard,
   firstDays,
   onClose,
 }: {
   view: JournalView;
+  tools: ReactNode;
+  items: ReactNode;
   onClaimBoard: (code: string) => void;
   /** The first-days list (lib/stackacres/first-days.ts) and what its buttons do. */
   firstDays: { state: FirstDaysState; onReadLetter: () => void; onHide: () => void; onShow: () => void };
   onClose: () => void;
 }) {
   const { closeButtonRef, onBackdropMouseDown } = useModalDismiss(onClose);
-  const [tab, setTab] = useState<JournalTab>("week");
+  const [tab, setTab] = useState<JournalTab>("next");
   const rest = view.board;
-  const ready = view.board.some((line) => line.claimable) || view.waiting.some((row) => row.ready);
+  const farmReady = view.waiting.filter((row) => row.ready).length;
+  const rewards = view.board.filter((line) => line.claimable).length;
+  const earned = view.chapters.filter((chapter) => chapter.done).length;
+  const ready = { week: rewards > 0, activity: farmReady > 0 };
+  const overview = [
+    { ...FARM_TAB, status: farmReady ? `${farmReady} ready` : "All caught up" },
+    { ...BOARD_TAB, status: rewards ? `${rewards} to claim` : "View tasks" },
+    { ...MILESTONES_TAB, status: `${earned} of ${view.chapters.length} earned` },
+  ] as const;
   return (
-    <div className="profile-overlay" role="presentation" onMouseDown={onBackdropMouseDown}>
+    <div className="profile-overlay sa-menu-overlay" role="presentation" onMouseDown={onBackdropMouseDown}>
       <section className="profile-modal htp-modal sa-journal-modal" role="dialog" aria-modal="true" aria-labelledby="sa-journal-title">
         <header className="profile-modal-header">
-          <div>
-            <span>STACKACRES</span>
-            <h2 id="sa-journal-title">Objectives</h2>
-          </div>
+          <h2 id="sa-journal-title">Farm menu</h2>
+          <div className="sa-menu-tools">{tools}</div>
           <button ref={closeButtonRef} className="modal-close" onClick={onClose} aria-label="Close">
             <X size={18} />
           </button>
         </header>
 
         <div className="sa-journal">
-          <NowBlock cue={view.now} />
-          {!firstDays.state.hidden && <FirstDaysCard state={firstDays.state} onReadLetter={firstDays.onReadLetter} onHide={firstDays.onHide} />}
-
-          <div className="sa-journal-tabs" role="tablist" aria-label="Objectives sections">
-            {TABS.map(({ id, label }) => (
+          <div className="sa-journal-tabs" role="tablist" aria-label="Farm menu sections" aria-orientation="vertical"
+            onKeyDown={(event) => {
+              const index = TABS.findIndex(({ id }) => id === tab);
+              const next = event.key === "ArrowDown" ? (index + 1) % TABS.length
+                : event.key === "ArrowUp" ? (index + TABS.length - 1) % TABS.length
+                : event.key === "Home" ? 0 : event.key === "End" ? TABS.length - 1 : null;
+              if (next === null) return;
+              event.preventDefault();
+              event.stopPropagation();
+              setTab(TABS[next].id);
+              event.currentTarget.querySelectorAll("button")[next]?.focus();
+            }}>
+            {TABS.map(({ id, label, icon }) => (
               <button
                 key={id}
                 type="button"
                 role="tab"
                 id={`sa-journal-tab-${id}`}
                 aria-selected={tab === id}
+                tabIndex={tab === id ? 0 : -1}
                 aria-controls={`sa-journal-panel-${id}`}
                 className={clsx("sa-journal-tab", tab === id && "is-on")}
                 onClick={() => setTab(id)}
               >
+                <span className="sa-section-art" aria-hidden="true" style={{ backgroundImage: `url(/stackacres-td/ui/${icon}.png)` }} />
                 {label}
-                {id === "week" && ready && tab !== "week" && <span className="sa-journal-tab-dot" aria-label="something is ready" />}
+                {(id === "week" || id === "activity") && ready[id] && tab !== id && <span className="sa-journal-tab-dot" aria-label="something is ready" />}
               </button>
             ))}
           </div>
 
+          {tab === "next" && (
+            <div role="tabpanel" id="sa-journal-panel-next" aria-labelledby="sa-journal-tab-next" className="sa-journal-panel">
+              <div className="sa-farm-overview">
+                {overview.map(({ id, label, icon, status }) => (
+                  <button type="button" key={id} onClick={() => {
+                    setTab(id);
+                    document.getElementById(`sa-journal-tab-${id}`)?.focus();
+                  }}>
+                    <span className="sa-section-art" aria-hidden="true"
+                      style={{ backgroundImage: `url(/stackacres-td/ui/${icon}.png)` }} />
+                    <strong>{label}</strong>
+                    <span>{status}</span>
+                  </button>
+                ))}
+              </div>
+              <NowBlock cue={view.now} />
+              <div className="sa-objective-links">
+                {!firstDays.state.hidden && (
+                  <details className="sa-starter-checklist">
+                    <summary>First days checklist</summary>
+                    <FirstDaysCard state={firstDays.state} onReadLetter={firstDays.onReadLetter} onHide={firstDays.onHide} />
+                  </details>
+                )}
+                <div className="sa-journal-foot-actions">
+                  <button type="button" className="sa-journal-replay" onClick={firstDays.onReadLetter}>
+                    Read Ray&apos;s letter
+                  </button>
+                  {firstDays.state.hidden && (
+                    <button type="button" className="sa-journal-replay" onClick={firstDays.onShow}>
+                      Show the first-days list
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {tab === "items" && (
+            <div role="tabpanel" id="sa-journal-panel-items" aria-labelledby="sa-journal-tab-items" className="sa-journal-panel">
+              {items}
+            </div>
+          )}
+
           {tab === "week" && (
             <div role="tabpanel" id="sa-journal-panel-week" aria-labelledby="sa-journal-tab-week" className="sa-journal-panel">
-              {view.market && <MarketRoad market={view.market} />}
-              {view.community && <CommunityCard community={view.community} />}
-              {view.revival && <RevivalCard revival={view.revival} />}
               {view.bus && <SupplyBusCard bus={view.bus} />}
               {rest.length > 0 && (
                 <section className="sa-journal-block" aria-labelledby="sa-journal-board">
@@ -339,6 +406,13 @@ export function StackAcresJournalSheet({
                   <BoardLines lines={rest} onClaim={onClaimBoard} />
                 </section>
               )}
+              {!view.bus && rest.length === 0 && <p className="sa-journal-foot">Nothing on the board yet. Check back after a bit of work.</p>}
+            </div>
+          )}
+
+          {tab === "activity" && (
+            <div role="tabpanel" id="sa-journal-panel-activity" aria-labelledby="sa-journal-tab-activity" className="sa-journal-panel">
+              {view.waiting.length === 0 && <p className="sa-journal-foot">Nothing waiting on your farm.</p>}
               {view.waiting.length > 0 && (
                 <section className="sa-journal-block" aria-labelledby="sa-journal-waiting">
                   <h3 id="sa-journal-waiting">{view.newFarm ? "On the farm" : "While you were out"}</h3>
@@ -357,12 +431,38 @@ export function StackAcresJournalSheet({
                   </ul>
                 </section>
               )}
-              {!view.bus && rest.length === 0 && view.waiting.length === 0 && <p className="sa-journal-foot">Nothing on the board yet. Check back after a bit of work.</p>}
             </div>
           )}
 
           {tab === "farm" && (
             <div role="tabpanel" id="sa-journal-panel-farm" aria-labelledby="sa-journal-tab-farm" className="sa-journal-panel">
+              <p className="sa-sheet-note">Earn these milestones in any order. Choose one to see what it takes.</p>
+              <ul className="sa-goals-list">
+                {view.chapters.map((chapter) => (
+                  <li key={chapter.number}>
+                    <details>
+                      <summary>
+                        <span className="sa-section-art" aria-hidden="true"
+                          style={{ backgroundImage: `url(/stackacres-td/ui/items/${MILESTONE_ART[chapter.number - 1]}.png)` }} />
+                        <h4>{chapter.title}</h4>
+                        {chapter.done && <span className="sa-earned"><Check size={16} aria-hidden="true" /> Earned</span>}
+                      </summary>
+                      <p>{chapter.blurb}</p>
+                      <ul>
+                        {chapter.steps.map((step) => (
+                          <StepLines key={step.kind} step={step} />
+                        ))}
+                      </ul>
+                      {chapter.goal && <p>{chapter.goal.line}</p>}
+                    </details>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {tab === "skills" && (
+            <div role="tabpanel" id="sa-journal-panel-skills" aria-labelledby="sa-journal-tab-skills" className="sa-journal-panel">
               <section className="sa-journal-block" aria-labelledby="sa-journal-skills">
                 <h3 id="sa-journal-skills">Skills</h3>
                 <ul className="sa-journal-waiting">
@@ -382,36 +482,14 @@ export function StackAcresJournalSheet({
                   ))}
                 </ul>
               </section>
-              <ol className="sa-goals-list">
-                {view.chapters.map((chapter) => (
-                  <li key={chapter.number} className={clsx(chapter.done && "is-done", chapter.current && "is-current")}>
-                    <span className="sa-goals-num" aria-hidden="true">
-                      {chapter.done ? <Check size={14} /> : chapter.number}
-                    </span>
-                    {/* Only the chapter the farm is on is open: the rest are one line each. */}
-                    <details open={chapter.current}>
-                      <summary>
-                        <h4>
-                          {chapter.title}
-                          {chapter.done && <span className="sa-sr"> (done)</span>}
-                        </h4>
-                      </summary>
-                      <p>{chapter.blurb}</p>
-                      <ul>
-                        {chapter.steps.map((step) => (
-                          <StepLines key={step.kind} step={step} />
-                        ))}
-                      </ul>
-                      {chapter.goal && <p>{chapter.goal.line}</p>}
-                    </details>
-                  </li>
-                ))}
-              </ol>
             </div>
           )}
 
           {tab === "town" && (
             <div role="tabpanel" id="sa-journal-panel-town" aria-labelledby="sa-journal-tab-town" className="sa-journal-panel">
+              {view.market && <MarketRoad market={view.market} />}
+              {view.community && <CommunityCard community={view.community} />}
+              {view.revival && <RevivalCard revival={view.revival} />}
               <section className="sa-journal-block" aria-labelledby="sa-journal-reach">
                 <h3 id="sa-journal-reach">
                   Your reach <span className="sa-journal-standing">Standing {view.standing} of {view.standingMax}</span>
@@ -449,45 +527,8 @@ export function StackAcresJournalSheet({
             </div>
           )}
 
-          <div className="sa-journal-foot-actions">
-            <button type="button" className="sa-journal-replay" onClick={firstDays.onReadLetter}>
-              Read Ray&apos;s letter
-            </button>
-            {firstDays.state.hidden && (
-              <button type="button" className="sa-journal-replay" onClick={firstDays.onShow}>
-                Show the first-days list
-              </button>
-            )}
-          </div>
         </div>
       </section>
     </div>
-  );
-}
-
-/**
- * The Objectives entry point. It used to read "Mill · Gold 0 / 200"
- * forever, then "Chapter 1 · Bread / Water the wheat" forever -- either way, a
- * permanent sentence of text sitting over the map. Same standing-badge
- * posture as the other entries next to it in the HUD
- * (`.sa-prestige-badge`) now: worth a glance, not a paragraph. The current
- * cue, the chapter and the readiness bar are all still one tap away, in the
- * same Journal sheet this button already opened.
- */
-export function StackAcresJournalChip({ view, onOpen }: { view: JournalView; onOpen: () => void }) {
-  const label = journalChapterLabel(view);
-  const chapter = view.currentChapter;
-  return (
-    <button
-      type="button"
-      className="sa-prestige-badge"
-      onClick={onOpen}
-      aria-label={label ? `Objectives — ${label} — ${view.now.short}` : `Objectives — what to do next — ${view.now.short}`}
-      title={label ? `${label}: ${view.now.short}` : "Objectives — what to do next"}
-      data-label="Objectives"
-    >
-      <StackAcresPixelIcon name="journal" />
-      <strong>{chapter ? `${chapter.number}/${view.chapters.length}` : "done"}</strong>
-    </button>
   );
 }

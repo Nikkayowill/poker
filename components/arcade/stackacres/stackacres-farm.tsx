@@ -29,8 +29,8 @@ import {
 } from "react";
 import clsx from "clsx";
 import {
-  Backpack,
   Heart,
+  Home,
   Lock,
   Moon,
   Sparkles,
@@ -182,12 +182,11 @@ import { TownContractsModal, type ContractActionResult } from "./TownContractsMo
 import { WorkshopModal, type WorkshopActionResult } from "./WorkshopModal";
 import { CityLounge } from "./city-lounge";
 import { FermentingVatModal, type VatActionResult } from "./FermentingVatModal";
-import { ResourceGuideSheet } from "./resource-guide-sheet";
+import { FarmItems } from "./resource-guide-sheet";
 import type { GuideDestinationId } from "@/lib/stackacres/resource-guide";
-import { StackAcresHudOverflow } from "./stackacres-hud-overflow";
 import { StackAcresBarnPanel, barnCardsFor } from "./stackacres-barn-panel";
 import { stackacresExchangeDay } from "@/lib/stackacres/exchange";
-import { StackAcresMusicToggle } from "./stackacres-music-toggle";
+import { useFarmSoundButton } from "./stackacres-music-toggle";
 import { StackAcresPlayScreen } from "./stackacres-play-screen";
 import { HomeScreenButton, HomeScreenHost, HomeScreenNudge } from "@/components/pwa/stackacres-home-screen";
 import { STOCK_ICON } from "./stock-icon";
@@ -262,9 +261,9 @@ import type { StackAcresShipment } from "@/lib/stackacres/sale-barn";
 import { TownBuyerSheet } from "./town-buyer-sheet";
 import { SupplyBusSheet } from "./supply-bus-sheet";
 import { busHasLeft, busPhaseAt, type StackAcresSupplyBusView } from "@/lib/stackacres/supply-bus";
-import { chapterFinishedBy, chapterGoalCue, chapterMadeBy, chapterViews, currentChapter, type Chapter, type ChapterGoal } from "@/lib/stackacres/chapters";
+import { chapterFinishedBy, chapterMadeBy, type Chapter, type ChapterGoal } from "@/lib/stackacres/chapters";
 import { StackAcresChapterCard } from "./stackacres-chapters";
-import { StackAcresJournalChip, StackAcresJournalSheet } from "./stackacres-journal";
+import { StackAcresJournalSheet } from "./stackacres-journal";
 import {
   isClearableSector,
   landClearingProgress,
@@ -1106,7 +1105,6 @@ function StackAcresFarmScreen({
     return () => window.clearTimeout(timer);
   }, []);
   const [showBarn, setShowBarn] = useState(false);
-  const [showGuide, setShowGuide] = useState(false);
   // NPC friendship. Seeded to a fresh player's own answer for every NPC that
   // has one, rather than an empty object, so a render before the first read lands never has
   // to guard a missing key.
@@ -1264,7 +1262,13 @@ function StackAcresFarmScreen({
     () => Object.fromEntries(SECRET_ITEM_IDS.map((id) => [id, false])) as Record<SecretItemId, boolean>,
   );
   const [showMap, setShowMap] = useState(false);
-  const [showGoals, setShowGoals] = useState(false);
+  const [showFarmMenu, setShowFarmMenu] = useState(false);
+  // A changing dismiss handler would refocus Close on every farm update.
+  const closeFarmMenu = useCallback(() => {
+    panelSound();
+    setShowFarmMenu(false);
+  }, []);
+  const soundButton = useFarmSoundButton();
   /** The chapter Ray is congratulating the player on, or null. */
   const [chapterCard, setChapterCard] = useState<Chapter | null>(null);
   /** Where the farmer stood when the map was opened, for its "you are here". */
@@ -3237,11 +3241,6 @@ function StackAcresFarmScreen({
     builtKindsRef.current = builtKinds;
   });
   const made = useMemo(() => new Set(madeGoals), [madeGoals]);
-  const chapters = useMemo(
-    () => chapterViews(builtKinds, { gold, inventory: processing.inventory }, made),
-    [builtKinds, gold, processing.inventory, made],
-  );
-  const chapterNow = currentChapter(chapters);
   /** Cora's stall: the seeds this farm can buy now, and the rest grouped by what unlocks them. */
   const { openSeeds, lockedSeedGroups } = useMemo(() => {
     const active = STACKACRES_CROPS.filter(isActiveStock);
@@ -3792,10 +3791,10 @@ function StackAcresFarmScreen({
     setShowContracts(true);
   }, []);
 
-  /** The Resource Guide's buttons: close the guide, open the screen. */
+  /** Item links close the farm menu before opening the destination. */
   const onGuideDestination = useCallback((destination: GuideDestinationId) => {
     panelSound();
-    setShowGuide(false);
+    setShowFarmMenu(false);
     switch (destination) {
       case "workshop":
         setShowWorkshop(true);
@@ -5010,66 +5009,27 @@ function StackAcresFarmScreen({
   }
 
 
-  // Everything in .sa-hud besides Gold and the upkeep-owed pill -- see the
-  // header's own comment for why this is one fragment referenced from either
-  // the inline row (desktop/tablet landscape) or StackAcresHudOverflow's
-  // drawer (compactNav), never both.
-  // A new farm shows the few pills it can use: the Journal, water and the guide. Feed waits for
-  // an animal, so the first hour is a screen of one job rather than a dashboard.
   const hasAnimals = liveUnits.some((unit) => isLivestock(unit.stock));
   const showFeedPill = feed > 0 || hasAnimals;
-  const secondaryHud = (
+  const menuTools = (
     <>
-      {/* The Journal's own entry point -- moved off the persistent left-hand
-          nav row (it used to be a chip with its own line of text and a
-          progress bar, always on screen) and folded into this same
-          standing-badge row as the pills below it. */}
-      <StackAcresJournalChip view={journal} onOpen={() => { journalSound(); setShowGoals(true); }} />
-      {showFeedPill && (
-        <span className="sa-feed" title="Feed servings" data-label="Feed">
-          <StackAcresPixelIcon name="sack" />
-          <strong>{feed}</strong>
-          <span className="sa-sr">feed servings</span>
-        </span>
-      )}
-      <span
-        className={clsx("sa-feed sa-water", { "is-empty": water < 1 })}
-        title="Water in your can. Fill it at the well."
-        data-label="Water"
-      >
-        <StackAcresPixelIcon name="water" />
-        <strong>{water}</strong>
-        <span className="sa-sr">of {canCapacity} water in your can</span>
+      {showFeedPill && <span title="Feed servings"><StackAcresPixelIcon name="sack" />{feed} feed</span>}
+      <span className="sa-water" title="Fill your watering can at the well">
+        <StackAcresPixelIcon name="water" />{water}/{canCapacity}<span className="sa-sr"> water</span>
       </span>
-      {/* The barn's own standing badge, same posture as the pills beside
-          it. The count is animals that want
-          something -- a meal or today's tend -- which is the one number
-          about the barn worth a glance, and it is why this pill exists at
-          all: the feed and care reminder lives here rather than as a
-          floating marker over each animal. */}
       {(barnCards.length > 0 || onHomesteadMap) && (
-        <button
-          type="button"
-          className={clsx("sa-prestige-badge", { "sa-barn-badge": barnCards.length > 0, "is-waiting": barnWaiting > 0 })}
-          onClick={() => { panelSound(); setShowBarn(true); }}
-          title={barnCards.length > 0 ? "Your animals" : "Pets"}
-          data-label={barnCards.length > 0 ? "Animals" : "Pets"}
-        >
-          <Heart size={13} aria-hidden="true" />
-          {barnCards.length > 0 && <strong>{barnWaiting > 0 ? barnWaiting : barnCards.length}</strong>}
+        <button type="button" data-label={barnCards.length ? "Animals" : "Pets"}
+          onClick={() => { panelSound(); setShowFarmMenu(false); setShowBarn(true); }}>
+          <Heart size={16} aria-hidden="true" />
+          {barnCards.length ? "Animals" : "Pets"}
+          {barnWaiting > 0 && <strong>{barnWaiting}</strong>}
         </button>
       )}
-      <button
-        type="button"
-        className="sa-prestige-badge"
-        onClick={() => { panelSound(); setShowGuide(true); }}
-        title="Resource Guide"
-        aria-label="Resource Guide"
-        data-label="Resource Guide"
-      >
-        <Backpack size={13} aria-hidden="true" />
+      {soundButton}
+      <button type="button" aria-label="Return to home screen" title="Return to home screen"
+        onClick={() => { panelSound(); onBackToTitle(); }}>
+        <Home size={16} aria-hidden="true" /> Home
       </button>
-      <StackAcresMusicToggle />
     </>
   );
 
@@ -5144,26 +5104,7 @@ function StackAcresFarmScreen({
             <StackAcresPixelIcon name="map" /> Map
           </button>
         </div>
-        {/* One purse now. The farm's own currency is gone, so the Gold pill
-            the rest of the app already shows is the whole story, and it keeps
-            its usual place at the end of the row.
-
-            Below the compactNav tier, everything past Gold/upkeep moves into
-            StackAcresHudOverflow's own "More" drawer instead of laying out
-            inline -- six-plus pills was the actual complaint, not any one
-            pill's size. This is gated on `compactNav` (a landscape-phone
-            *height* under 500px) rather than a width breakpoint: the farm
-            never renders outside landscape (see the orientation gate above),
-            and every phone's width in landscape is 700px+ -- comfortably past
-            any width breakpoint that would ever fire, which is why the first
-            pass of this (`usePhoneViewport`, a portrait-width check borrowed
-            from the lobby shell) never actually collapsed anything. Height is
-            what actually separates a phone on its side from a tablet or a
-            desktop window here. `secondaryHud` is declared once and
-            referenced from whichever branch is live, never both at once, so
-            nothing here mounts twice. */}
         <div className="sa-hud">
-          {!compactNav && secondaryHud}
           {/* The farm clock, in the row with Energy and Gold rather than hanging under it. */}
           <p className="sa-clock" title="Time on the farm. A day lasts 15 minutes. Sleep in your bed from 6 PM to fill your energy.">
             {isNightHour(clockHour) ? <Moon size={14} aria-hidden="true" /> : <Sun size={14} aria-hidden="true" />}
@@ -5175,11 +5116,7 @@ function StackAcresFarmScreen({
           >
             <StackAcresPixelIcon name="energy" />
             <span className="sa-sr">Energy</span>
-            <span className="sa-energy-bar" aria-hidden="true">
-              <span style={{ width: `${(energyAt(energy, new Date(nowMs)) / ENERGY_MAX) * 100}%` }} />
-            </span>
-            <strong>{energyAt(energy, new Date(nowMs))}</strong>
-            <span className="sa-sr">of {ENERGY_MAX} energy</span>
+            <strong>{Math.round(100 * energyAt(energy, new Date(nowMs)) / ENERGY_MAX)}%</strong>
           </span>
           <span className="gold-balance floor-wallet" data-tour="sa-gold-balance" title="Gold">
             <StackAcresPixelIcon name="coin" />
@@ -5189,9 +5126,10 @@ function StackAcresFarmScreen({
                 fully funded account. */}
             <strong>{profile?.unlimitedGold ? "∞" : profile ? profile.goldBalance.toLocaleString() : "—"}</strong>
           </span>
-          <StackAcresHudOverflow onReturnHome={() => { panelSound(); onBackToTitle(); }}>
-            {compactNav ? secondaryHud : <span className="sa-sr">Farm menu</span>}
-          </StackAcresHudOverflow>
+          <button type="button" className="sa-music-toggle" aria-label="More" title="Farm menu"
+            aria-haspopup="dialog" aria-expanded={showFarmMenu} onClick={() => { journalSound(); setShowFarmMenu(true); }}>
+            <StackAcresPixelIcon name="more" />
+          </button>
         </div>
       </header>
 
@@ -5740,7 +5678,7 @@ function StackAcresFarmScreen({
               ))}
             </div>
 
-            <div className="sa-store-panel" role="tabpanel">
+            <div key={storeTab} className="sa-store-panel" role="tabpanel">
               {storeTab === "livestock" && (
                 <>
                   <p className="sa-sheet-note">
@@ -6156,22 +6094,24 @@ function StackAcresFarmScreen({
         />
       )}
 
-      {showGoals && (
+      {showFarmMenu && (
         <StackAcresJournalSheet
+          tools={menuTools}
+          items={<FarmItems inventory={processing.inventory} onOpenDestination={onGuideDestination} />}
           view={journal}
           onClaimBoard={onClaimBoard}
           firstDays={{
             state: firstDays.state ?? { done: [], hidden: true },
-            onReadLetter: () => { setShowGoals(false); firstDays.openLetter(); },
+            onReadLetter: () => { setShowFarmMenu(false); firstDays.openLetter(); },
             onHide: firstDays.hide,
             onShow: firstDays.show,
           }}
-          onClose={() => { panelSound(); setShowGoals(false); }}
+          onClose={closeFarmMenu}
         />
       )}
 
       {chapterCard && (
-        <StackAcresChapterCard chapter={chapterCard} built={builtKinds} next={chapterNow} nextGoalLine={chapterNow?.chapter.makes ? chapterGoalCue(chapterNow.chapter.makes, processing.inventory, processing.machines).line : null} onClose={() => setChapterCard(null)} />
+        <StackAcresChapterCard chapter={chapterCard} built={builtKinds} onClose={() => setChapterCard(null)} />
       )}
 
       {showMap && (
@@ -6326,14 +6266,6 @@ function StackAcresFarmScreen({
               : null
           }
           onClose={() => { panelSound(); setShowBarn(false); }}
-        />
-      )}
-
-      {showGuide && (
-        <ResourceGuideSheet
-          inventory={processing.inventory}
-          onOpenDestination={onGuideDestination}
-          onClose={() => { panelSound(); setShowGuide(false); }}
         />
       )}
 

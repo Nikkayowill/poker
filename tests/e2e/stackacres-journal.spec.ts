@@ -2,15 +2,6 @@ import { expect, test, type BrowserContext, type Page } from "./fixtures";
 import { grassRun } from "./farm";
 import { mapToSoilTile } from "@/lib/stackacres/hoeable";
 
-/**
- * The Journal: the one sheet that answers "what now, and why does it matter",
- *
- * Three blocks. The top line is the reactive one, so it is checked against a
- * farm state the test sets up rather than against a fixed string: a brand new
- * farm with Gold and no Wood has to be told about the Wood, and the same line
- * has to be on the chip without opening anything.
- */
-
 test.use({ viewport: { width: 932, height: 430 } });
 
 /** Gets one crop into the ground so the farm is past the seed cues and on to its first building. A truly
@@ -49,41 +40,31 @@ async function openStackAcres(context: BrowserContext, page: Page) {
   await page.waitForTimeout(1500);
 }
 
-/** At this viewport height the HUD is in its tight-landscape tier, so the
- *  Journal chip lives behind the "More" drawer instead of sitting inline. */
 async function openMore(page: Page) {
   await page.getByRole("button", { name: "More" }).click();
 }
 
-test("the chip's title and the sheet's line are the same line", async ({ context, page }) => {
+test("the farm menu opens on Overview with a tip and no assigned milestone", async ({ context, page }) => {
   await openStackAcres(context, page);
   await openMore(page);
 
-  // The chip is a compact badge now (icon + "1/4"); the line it used to show
-  // in its own text lives in the title and in the sheet, not duplicated on
-  // screen. The title is "<chapter>: <now line>".
-  const chip = page.getByTitle(/^Chapter 1/);
-  await expect(chip).toHaveAccessibleName(/Objectives.*Feed Grinder.*Wood/);
-  const title = (await chip.getAttribute("title")) ?? "";
-  const line = title.split(": ").slice(1).join(": ");
-  expect(line).toContain("Feed Grinder");
-  expect(line).toContain("Wood");
-
-  await chip.click();
-  const sheet = page.getByRole("dialog", { name: "Objectives" });
+  const sheet = page.getByRole("dialog", { name: "Farm menu" });
   await expect(sheet).toBeVisible();
-  await expect(sheet.locator(".sa-journal-now-line")).toContainText(line);
+  await expect(sheet.getByRole("tabpanel", { name: "Overview" })).toBeVisible();
+  await expect(sheet.getByText("Ray’s tip")).toBeVisible();
+  await expect(sheet).not.toContainText(/chapter|next step/i);
+  await expect(sheet.locator(".sa-journal-now-line")).toContainText(/Feed Grinder.*Wood/);
 });
 
 test("the sheet says what filled up while the player was away", async ({ context, page }) => {
   await openStackAcres(context, page);
   await openMore(page);
-  await page.getByTitle(/^Chapter 1/).click();
-  const sheet = page.getByRole("dialog", { name: "Objectives" });
+  const sheet = page.getByRole("dialog", { name: "Farm menu" });
   await expect(sheet).toBeVisible();
 
   // A farm with nothing built still has things regrowing, which is the whole
   // point: the return loop starts on day one, not at the Farm Kitchen.
+  await sheet.getByRole("tabpanel", { name: "Overview" }).getByRole("button", { name: /^Farm / }).click();
   const waiting = sheet.locator(".sa-journal-waiting > li");
   await expect(waiting.filter({ hasText: "The trees" })).toContainText(/(\d+) of \1 ready/);
   await expect(waiting.filter({ hasText: "The bushes" })).toContainText(/(\d+) of \1 ready/);
@@ -94,17 +75,16 @@ test("the sheet says what filled up while the player was away", async ({ context
 test("the sheet shows both tracks: the buildings and the reach", async ({ context, page }) => {
   await openStackAcres(context, page);
   await openMore(page);
-  await page.getByTitle(/^Chapter 1/).click();
-  const sheet = page.getByRole("dialog", { name: "Objectives" });
+  const sheet = page.getByRole("dialog", { name: "Farm menu" });
   await expect(sheet).toBeVisible();
 
-  // The production track: every chapter, and the Mill's real cost, where
+  // The production track: every milestone, and the Mill's real cost, where
   // it goes up, where the Wood comes from and what it opens.
-  await sheet.getByRole("tab", { name: "My farm" }).click();
+  await sheet.getByRole("tab", { name: "Milestones" }).click();
   for (const title of ["Bread", "Stew", "Fresh Greens", "Feed the Herd"]) {
     await expect(sheet.getByRole("heading", { name: title })).toBeVisible();
   }
-  // Chapter 1's first step. Locate it by position, not by the word "Mill".
+  await sheet.getByRole("heading", { name: "Bread" }).click();
   const mill = sheet.locator(".sa-goals-list > li").first().locator("ul > li").first();
   await expect(mill).toContainText("in the Workshop");
   await expect(mill).toContainText("0 / 15 Wood");
@@ -132,4 +112,35 @@ test("the sheet shows both tracks: the buildings and the reach", async ({ contex
   await expect(sheet.locator(".sa-journal-reach")).toContainText("300 Gold + 15 Wood + 5 Stone");
   await expect(sheet.locator(".sa-journal-reach")).toContainText("8,500 Gold");
   await expect(sheet.locator(".sa-journal-reach")).not.toContainText("Not open yet");
+});
+
+test("farm menu and milestones stay navigable on landscape phones and desktop", async ({ context, page }) => {
+  await openStackAcres(context, page);
+  for (const [width, height] of [[667, 375], [844, 390], [1280, 800]] as const) {
+    await page.setViewportSize({ width, height });
+    await expect(page.locator(".sa-energy strong")).toHaveText(/^\d+%$/);
+    await openMore(page);
+    const sheet = page.getByRole("dialog", { name: "Farm menu" });
+    await sheet.getByRole("button", { name: /Farm sound/ }).click();
+    await expect(sheet.getByRole("tab", { name: "Overview" })).toHaveAttribute("aria-selected", "true");
+    await expect(sheet.getByRole("tablist")).toHaveAttribute("aria-orientation", "vertical");
+    await expect(sheet.getByRole("tab", { name: "Town" })).toBeInViewport({ ratio: 1 });
+    await expect(sheet.getByRole("button", { name: "Read Ray's letter" })).toBeInViewport({ ratio: 1 });
+    await expect(sheet.getByRole("button", { name: /Milestones.*0 of 4 earned/ })).toBeVisible();
+    await expect(sheet.getByTestId("first-days")).toBeHidden();
+    await sheet.getByText("First days checklist").click();
+    await expect(sheet.getByTestId("first-days")).toBeVisible();
+    await sheet.getByRole("button", { name: /^Milestones/ }).click();
+    await expect(sheet.getByRole("tab", { name: "Milestones" })).toBeFocused();
+    for (const name of ["Milestones", "Items", "Board", "Farm", "Skills", "Town", "Overview"]) {
+      await sheet.getByRole("tab", { name }).click();
+      const panel = sheet.getByRole("tabpanel");
+      await expect(panel).toHaveAccessibleName(new RegExp(name));
+      expect(await panel.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+      await panel.evaluate(el => { el.scrollTop = el.scrollHeight; });
+      await expect(sheet.getByRole("button", { name: "Close" })).toBeInViewport();
+    }
+    await sheet.getByRole("button", { name: "Close" }).click();
+    await expect(sheet).toBeHidden();
+  }
 });

@@ -33,7 +33,7 @@
  * the server's own header for why that ordering matters.
  *
  * Pure and closed-form, same posture as every other rules module here:
- * `applyGift` takes `today` as a parameter rather than reading a clock, so
+ * `today` comes in as a parameter rather than from a clock, so
  * the server's one real call site controls where time enters and a lost
  * race can safely re-derive the same answer from the same stored row.
  */
@@ -218,9 +218,8 @@ export interface FriendshipRung {
   title: string;
 }
 
-/** One ladder per NPC -- same point thresholds for all three (so one shared
- *  `FRIENDSHIP_RUNG_THRESHOLDS` still works for every RPC call regardless of
- *  npc), but each NPC's own keepsakes and titles, since a keepsake earned
+/** One ladder per NPC -- same point thresholds for all three (so the RPC takes one
+ *  list whoever the npc is), but each NPC's own keepsakes and titles, since a keepsake earned
  *  from Pierre reading "Ray gives you his Carved Whistle" would be a bug,
  *  not a reuse. At one loved gift (3 points) per UTC day, the ladder takes
  *  3/8/15/25 days. */
@@ -258,11 +257,6 @@ export function rungThresholdsFor(npc: NpcId): readonly number[] {
   return FRIENDSHIP_LADDER[npc].map((rung) => rung.points);
 }
 
-/** Just the thresholds, in ladder order -- identical across every NPC (see
- *  FRIENDSHIP_LADDER's own header), so this is what the server hands its
- *  RPC regardless of which npc the call is for. */
-export const FRIENDSHIP_RUNG_THRESHOLDS: readonly number[] = FRIENDSHIP_LADDER.ivy.map((rung) => rung.points);
-
 /** One player's standing with one NPC, as stored. `claimedRungs` holds
  *  indices into that NPC's own FRIENDSHIP_LADDER entry, never titles
  *  directly, so a rung's title/reward can change later without disturbing what was
@@ -280,50 +274,7 @@ export function freshFriendship(): StoredFriendship {
   return { points: 0, lastGiftedDay: null, lastGreetedDay: null, claimedRungs: [] };
 }
 
-/** The first ladder rung whose threshold `points` has now reached that is
- *  not already in `claimedRungs` -- at most one, since a single gift
- *  only ever adds a few points and the ladder's own gaps are wider
- *  than the richest gift is worth. */
-function nextUnclaimedRung(npc: NpcId, points: number, claimedRungs: readonly number[]): number | null {
-  const ladder = FRIENDSHIP_LADDER[npc];
-  for (let i = 0; i < ladder.length; i++) {
-    if (points >= ladder[i].points && !claimedRungs.includes(i)) return i;
-  }
-  return null;
-}
-
 export type GiftOutcome = "gifted" | "already-gifted-today";
-
-export interface GiftResult {
-  next: StoredFriendship;
-  outcome: GiftOutcome;
-  pointsAwarded: number;
-  grantedRung: number | null;
-}
-
-/**
- * What giving `item` to `npc` right now does to a stored friendship record.
- * Pure: the caller (the server's RPC, mirrored by its own memory-mode
- * branch) is the only place that actually persists `next` or debits the
- * item. Refuses (outcome "already-gifted-today") without awarding points
- * when a counted gift already landed today -- the server reads this BEFORE
- * touching inventory, so a refused gift never costs the player the item.
- */
-export function applyGift(stored: StoredFriendship, npc: NpcId, item: MachineItemId, today: string): GiftResult {
-  if (stored.lastGiftedDay === today) {
-    return { next: stored, outcome: "already-gifted-today", pointsAwarded: 0, grantedRung: null };
-  }
-  const pointsAwarded = giftPoints(npc, item);
-  const points = stored.points + pointsAwarded;
-  const grantedRung = nextUnclaimedRung(npc, points, stored.claimedRungs);
-  const claimedRungs = grantedRung === null ? stored.claimedRungs : [...stored.claimedRungs, grantedRung];
-  return {
-    next: { ...stored, points, lastGiftedDay: today, claimedRungs },
-    outcome: "gifted",
-    pointsAwarded,
-    grantedRung,
-  };
-}
 
 /** The read-only projection the client renders. Points never lapse or
  *  decay -- a missed day costs nothing at all,

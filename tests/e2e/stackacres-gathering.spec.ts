@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "./fixtures";
-import { admitGuest, openSave } from "./farm";
+import { admitGuest, enterFarm, grantAccess, openSave, unlockAdmin } from "./farm";
 
 /** What a player sees when they gather: felled trees, mined boulders and walk-through bushes. The server rules are in the wood and mining specs. */
 
@@ -114,10 +114,8 @@ test("any tree in the yard can be felled, and nothing blocks its spot", async ({
 
 test("a tree felled earlier is already gone when the farm opens", async ({ context, page }) => {
   const { profile } = (await (await context.request.post("/api/profile")).json()) as { profile: { id: string } };
-  expect((await context.request.post("/api/admin/session", { data: { secret: "playwright-admin-secret" } })).ok()).toBe(true);
-  expect(
-    (await context.request.post("/api/admin/stackacres-access", { data: { profileId: profile.id, allowed: true } })).ok(),
-  ).toBe(true);
+  await unlockAdmin(context.request);
+  await grantAccess(context.request, profile.id);
   for (let swing = 0; swing < 3; swing++) {
     const response = await context.request.post("/api/stackacres/actions", {
       data: { action: "chop-tree", nodeId: "homestead-4" },
@@ -125,10 +123,7 @@ test("a tree felled earlier is already gone when the farm opens", async ({ conte
     expect(response.ok()).toBe(true);
   }
   await page.addInitScript(() => window.localStorage.setItem("sa-ray-welcomed", "1"));
-  await page.goto("/games/stackacres");
-  await page.getByRole("button", { name: "Play", exact: true }).click({ timeout: 15_000 });
-  await page.getByRole("button", { name: "Open farm save 1" }).click({ timeout: 15_000 });
-  await page.waitForFunction(() => Boolean((window as unknown as { __stackacres?: unknown }).__stackacres));
+  await enterFarm(page);
 
   await expect.poll(() => sceneCall(page, "nodeDrawn", "tree:homestead-4")).toBe("spent");
   expect(await sceneCall(page, "nodeDrawn", "tree:homestead-3")).toBe("standing");

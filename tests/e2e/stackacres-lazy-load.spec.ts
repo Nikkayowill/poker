@@ -1,4 +1,5 @@
 import { expect, test, type APIRequestContext, type BrowserContext } from "./fixtures";
+import { grantAccess, pickSaveOne, unlockAdmin } from "./farm";
 
 /**
  * The farm must cost a poker player nothing until they open it. StackAcres is
@@ -24,9 +25,7 @@ import { expect, test, type APIRequestContext, type BrowserContext } from "./fix
  * in-page mutation 403s. It is why the specs that sign up through the UI
  * currently fail. Dev-only: in production the Host is the real domain.
  */
-test.use({ baseURL: process.env.LAZY_LOAD_BASE_URL ?? "http://localhost:3107" });
-
-const ADMIN_SECRET = "playwright-admin-secret";
+test.use({ baseURL: process.env.LAZY_LOAD_BASE_URL ?? `http://localhost:${process.env.E2E_PORT ?? 3107}` });
 
 /** Has the admin let a profile into StackAcres -- the lobby only renders the
  *  tile as a link for a player who has access. */
@@ -35,10 +34,7 @@ async function admitFarmer(context: BrowserContext, admin: APIRequestContext) {
   expect(current.ok()).toBe(true);
   const { profile } = (await current.json()) as { profile: { id: string } };
 
-  const granted = await admin.post("/api/admin/stackacres-access", {
-    data: { profileId: profile.id, allowed: true },
-  });
-  expect(granted.ok()).toBe(true);
+  await grantAccess(admin, profile.id);
   return profile.id;
 }
 
@@ -60,10 +56,7 @@ test("the lobby does not fetch the farm until the tile is clicked", async ({ bro
   const adminContext = await browser.newContext();
   const playerContext = await browser.newContext({ viewport: { width: 1280, height: 720 } });
   try {
-    const unlocked = await adminContext.request.post("/api/admin/session", {
-      data: { secret: ADMIN_SECRET },
-    });
-    expect(unlocked.ok()).toBe(true);
+    await unlockAdmin(adminContext.request);
 
     // Become a player the ordinary way first. The hub only mounts once the
     // client has a profile, so a session minted purely over the API leaves
@@ -111,8 +104,7 @@ test("the lobby does not fetch the farm until the tile is clicked", async ({ bro
     await tile.click();
     await page.waitForURL("**/games/stackacres");
     // The farm opens on its own Play screen and only draws once that is pressed.
-    await page.getByRole("button", { name: "Play", exact: true }).click({ timeout: 15_000 });
-    await page.getByRole("button", { name: "Open farm save 1" }).click({ timeout: 15_000 });
+    await pickSaveOne(page);
     await page.waitForFunction(() => "__stackacres" in window, null, { timeout: 60_000 });
 
     const art = requested.filter((entry) => entry.includes("/stackacres-td/"));

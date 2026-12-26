@@ -29,15 +29,44 @@ type Point = { x: number; y: number };
 
 export const ADMIN_SECRET = "playwright-admin-secret";
 
+/** Signs a request context in as the admin. */
+export async function unlockAdmin(admin: APIRequestContext) {
+  expect((await admin.post("/api/admin/session", { data: { secret: ADMIN_SECRET } })).ok()).toBe(true);
+}
+
+/** Lets a profile into StackAcres. `admin` must already be signed in. */
+export async function grantAccess(admin: APIRequestContext, profileId: string) {
+  expect((await admin.post("/api/admin/stackacres-access", { data: { profileId, allowed: true } })).ok()).toBe(true);
+}
+
+/** Moves a profile's wallet from what it holds to exactly `gold`. */
+export async function setGold(admin: APIRequestContext, profile: { id: string; goldBalance: number }, gold: number) {
+  const delta = gold - profile.goldBalance;
+  if (delta !== 0) expect((await admin.post("/api/admin/gold/adjust", { data: { profileId: profile.id, delta } })).ok()).toBe(true);
+}
+
 /** A new guest with StackAcres access and the first-visit tour already done. */
 export async function admitGuest(context: BrowserContext): Promise<string> {
   const created = await context.request.post("/api/profile");
   expect(created.ok()).toBe(true);
   const { profile } = (await created.json()) as { profile: { id: string } };
-  expect((await context.request.post("/api/admin/session", { data: { secret: ADMIN_SECRET } })).ok()).toBe(true);
-  expect((await context.request.post("/api/admin/stackacres-access", { data: { profileId: profile.id, allowed: true } })).ok()).toBe(true);
+  await unlockAdmin(context.request);
+  await grantAccess(context.request, profile.id);
   expect((await context.request.post("/api/profile/onboarding")).ok()).toBe(true);
   return profile.id;
+}
+
+/** Past the title screen and into save 1, from a farm page that is already loading. */
+export async function pickSaveOne(page: Page) {
+  await page.getByRole("button", { name: "Play", exact: true }).click({ timeout: 30_000 });
+  await page.getByRole("button", { name: "Open farm save 1" }).click({ timeout: 30_000 });
+}
+
+/** Goes to the farm, opens save 1 and waits for the world. */
+export async function enterFarm(page: Page, query = "") {
+  await page.goto(`/games/stackacres${query}`);
+  await pickSaveOne(page);
+  await page.waitForFunction(() => "__stackacres" in window, null, { timeout: 60_000 });
 }
 
 /** Opens save 1 and waits for the world. Ray's welcome is skipped unless the spec is about it. */
@@ -46,10 +75,7 @@ export async function openSave(page: Page, { welcomed = true, hour }: { welcomed
     HTMLMediaElement.prototype.play = () => Promise.resolve();
     if (skipWelcome) window.localStorage.setItem("sa-ray-welcomed", "1");
   }, welcomed);
-  await page.goto("/games/stackacres");
-  await page.getByRole("button", { name: "Play", exact: true }).click();
-  await page.getByRole("button", { name: "Open farm save 1" }).click();
-  await page.waitForFunction(() => "__stackacres" in window, null, { timeout: 60_000 });
+  await enterFarm(page);
   if (hour !== undefined) await page.evaluate((h) => (window as unknown as Handle).__stackacres.scene.setClock(h), hour);
 }
 
@@ -124,9 +150,8 @@ export async function admitWithGold(context: BrowserContext, admin: APIRequestCo
   const created = await context.request.post("/api/profile");
   expect(created.ok()).toBe(true);
   const { profile } = (await created.json()) as { profile: { id: string; goldBalance: number } };
-  expect((await admin.post("/api/admin/stackacres-access", { data: { profileId: profile.id, allowed: true } })).ok()).toBe(true);
-  const delta = gold - profile.goldBalance;
-  if (delta !== 0) expect((await admin.post("/api/admin/gold/adjust", { data: { profileId: profile.id, delta } })).ok()).toBe(true);
+  await grantAccess(admin, profile.id);
+  await setGold(admin, profile, gold);
   return profile.id;
 }
 

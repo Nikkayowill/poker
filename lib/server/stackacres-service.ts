@@ -526,7 +526,6 @@ import {
   machineItemLabel,
   machineItemNoun,
   type MachineRawItem,
-  type MaterialCost,
 } from "@/lib/stackacres/machine-items";
 import { FISHING_BAIT_ITEM, castTier, pickCaughtFish, type FishSpecies } from "@/lib/stackacres/fishing";
 import {
@@ -4020,8 +4019,7 @@ async function claimedCareGiftRungs(profileId: string): Promise<number[]> {
  * tending costs no Gold, no feed and no energy, and it is the only action on
  * the farm that spends nothing at all. What it pays is extra PRODUCE on the
  * batch the animal is already growing, capped at CARE_BONUS_CAP for the
- * cycle, which reaches Gold only through a sale that is already under the
- * daily ceiling.
+ * cycle, which reaches Gold only through a sale.
  *
  * IT MOVES NO CLOCK. Not `ready_at`, not `last_fed_at`. A tend cannot make
  * an animal ready sooner, cannot un-starve it and cannot be used in place of

@@ -1,4 +1,5 @@
 import { expect, test, type APIRequestContext, type BrowserContext } from "./fixtures";
+import { grantAccess, unlockAdmin } from "./farm";
 
 /**
  * Chopping a tree, from the outside.
@@ -12,17 +13,12 @@ import { expect, test, type APIRequestContext, type BrowserContext } from "./fix
  * with a real eight-minute wait).
  */
 
-const ADMIN_SECRET = "playwright-admin-secret";
-
 async function admitFarmer(context: BrowserContext, admin: APIRequestContext) {
   const created = await context.request.post("/api/profile");
   expect(created.ok()).toBe(true);
   const { profile } = (await created.json()) as { profile: { id: string } };
 
-  const granted = await admin.post("/api/admin/stackacres-access", {
-    data: { profileId: profile.id, allowed: true },
-  });
-  expect(granted.ok()).toBe(true);
+  await grantAccess(admin, profile.id);
   return profile.id;
 }
 
@@ -30,10 +26,7 @@ test("chopping a tree fills the barn with Wood and felling it takes a few swings
   const adminContext = await browser.newContext();
   const farmerContext = await browser.newContext();
   try {
-    const unlocked = await adminContext.request.post("/api/admin/session", {
-      data: { secret: ADMIN_SECRET },
-    });
-    expect(unlocked.ok()).toBe(true);
+    await unlockAdmin(adminContext.request);
     await admitFarmer(farmerContext, adminContext.request);
     const api = farmerContext.request;
 

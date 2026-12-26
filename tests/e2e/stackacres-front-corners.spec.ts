@@ -1,4 +1,5 @@
 import { expect, test, type BrowserContext, type Page } from "./fixtures";
+import { enterFarm, grantAccess, unlockAdmin } from "./farm";
 
 test.use({ hasTouch: true });
 
@@ -23,9 +24,8 @@ async function openFarm(context: BrowserContext, page: Page) {
   const profileResponse = await context.request.post("/api/profile");
   expect(profileResponse.ok()).toBe(true);
   const { profile } = (await profileResponse.json()) as { profile: { id: string } };
-  expect((await context.request.post("/api/admin/session", { data: { secret: "playwright-admin-secret" } })).ok()).toBe(true);
-  const access = await context.request.post("/api/admin/stackacres-access", { data: { profileId: profile.id, allowed: true } });
-  expect(access.ok()).toBe(true);
+  await unlockAdmin(context.request);
+  await grantAccess(context.request, profile.id);
   expect((await context.request.post("/api/profile/onboarding")).ok()).toBe(true);
   await page.addInitScript(() => {
     HTMLMediaElement.prototype.play = () => Promise.resolve();
@@ -35,10 +35,7 @@ async function openFarm(context: BrowserContext, page: Page) {
       // Blocked storage: Ray's welcome would show, and nothing here goes near it.
     }
   });
-  await page.goto("/games/stackacres");
-  await page.getByRole("button", { name: "Play", exact: true }).click();
-  await page.getByRole("button", { name: "Open farm save 1" }).click();
-  await page.waitForFunction(() => "__stackacres" in window, null, { timeout: 60_000 });
+  await enterFarm(page);
 }
 
 const markVisible = (page: Page) =>

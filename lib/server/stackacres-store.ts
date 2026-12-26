@@ -2612,7 +2612,7 @@ export function vatManifestFromRow(row: VatManifestDbRow): StoredVatManifest {
     id: String(row.id),
     profileId: String(row.profile_id),
     machineId: String(row.machine_id),
-    // Only "cheese" exists today (VAT_INPUT_ITEM); a row can never carry
+    // Only "cheese" exists today; a row can never carry
     // anything else, since seal_homestead_vat's own CHECK constraint and
     // this store's write path both fix it. isMachineProcessedItem narrows
     // the type without inventing a fallback item nothing actually produced.
@@ -2927,8 +2927,6 @@ export async function createStackAcresContract(
  * (rule 1) and refunds both if this returns null.
  */
 export async function fulfillStackAcresContract(current: StoredContract): Promise<StoredContract | null> {
-  const supabase = adminClient();
-
   return resolveStackAcresContract(current, "fulfilled", new Date(), "settle");
 }
 
@@ -3057,10 +3055,9 @@ export async function adjustStackAcresInfluence(profileId: string, delta: number
  * table: a per-(player, NPC) points record has no existing table to reuse.
  *
  * The rollover math (same-day refusal before any spend, points accumulate
- * with no lapse, at most one ladder rung claimed per gift) lives once in
- * lib/stackacres/friendship.ts's pure `applyGift` -- the RPC below is a SQL
- * restatement of that exact function so the two branches agree. Keep
- * them in step if the ladder or gift scoring ever changes.
+ * with no lapse, at most one ladder rung claimed per gift) is written twice,
+ * in the RPC below and in the memory branch. Keep them in step if the ladder
+ * or gift scoring ever changes.
  */
 
 export interface StoredFriendshipRow {

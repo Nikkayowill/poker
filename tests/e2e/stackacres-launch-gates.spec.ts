@@ -1,4 +1,5 @@
 import { expect, test, type Browser, type BrowserContext } from "./fixtures";
+import { grantAccess, setGold, unlockAdmin } from "./farm";
 import { STACKACRES_FREE } from "../../lib/stackacres/free-access";
 
 /**
@@ -9,8 +10,6 @@ import { STACKACRES_FREE } from "../../lib/stackacres/free-access";
  *
  * Memory mode only, like stackacres-launch-checks.spec.ts.
  */
-
-const ADMIN_SECRET = "playwright-admin-secret";
 
 interface Farm {
   profile: { goldBalance: number };
@@ -32,17 +31,13 @@ async function newFarmer(browser: Browser, options: { admitted: boolean; gold?: 
   const { profile } = (await (await context.request.post("/api/profile")).json()) as {
     profile: { id: string; goldBalance: number };
   };
-  expect((await context.request.post("/api/admin/session", { data: { secret: ADMIN_SECRET } })).ok()).toBe(true);
+  await unlockAdmin(context.request);
   if (options.admitted) {
-    expect(
-      (await context.request.post("/api/admin/stackacres-access", { data: { profileId: profile.id, allowed: true } })).ok(),
-    ).toBe(true);
+    await grantAccess(context.request, profile.id);
   }
   const gold = options.gold ?? 400_000;
   if (gold !== profile.goldBalance) {
-    expect(
-      (await context.request.post("/api/admin/gold/adjust", { data: { profileId: profile.id, delta: gold - profile.goldBalance } })).ok(),
-    ).toBe(true);
+    await setGold(context.request, profile, gold);
   }
   return { context, id: profile.id };
 }
@@ -72,8 +67,7 @@ test("a profile without access is turned away, and so is one whose access is tak
     expect((await context.request.get("/api/stackacres")).status()).toBe(401);
     expect((await act(context, { action: "buy-stock", stock: "pig" })).status()).toBe(401);
 
-    const granted = await context.request.post("/api/admin/stackacres-access", { data: { profileId: id, allowed: true } });
-    expect(granted.ok()).toBe(true);
+    await grantAccess(context.request, id);
     expect((await launch(true)).ok()).toBe(true);
     expect((await launch(false)).ok()).toBe(true);
     await must(context, { action: "buy-stock", stock: "pig" });
@@ -183,7 +177,7 @@ test("admin can switch launch access for another player's mobile lobby", async (
   expect((await page.request.post(url, { data: { free: false } })).status()).toBe(404);
   const admin = await browser.newContext();
   try {
-    expect((await admin.request.post("/api/admin/session", { data: { secret: ADMIN_SECRET } })).ok()).toBe(true);
+    await unlockAdmin(admin.request);
     const dashboard = await admin.newPage();
     dashboard.on("dialog", (dialog) => dialog.accept());
     await dashboard.goto("/admin");

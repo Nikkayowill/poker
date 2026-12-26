@@ -2,7 +2,6 @@
 // by stackacres-icon.tsx to paint a plain DOM canvas, and the lobby must not
 // download the engine for a toolbelt icon; Phaser enters only through
 // stackacres-world.tsx's dynamic import of the scene.
-import type * as Phaser from "phaser";
 import {
   FENCE_BAY,
   FENCE_BAY_DROP,
@@ -13,14 +12,11 @@ import {
   FENCE_RAIL_AT,
   FENCE_RAIL_T,
 } from "@/lib/stackacres/fence";
-import { STACKACRES_CELL, powerOfTwoCeil } from "@/lib/stackacres/world";
+import { STACKACRES_CELL } from "@/lib/stackacres/world";
 import { ISO_K } from "@/lib/stackacres/iso";
 import { SOIL_TILE } from "@/lib/stackacres/soil";
-import { cropDrawnScale, type CropArt, type CropStage } from "@/lib/stackacres/crop-visuals";
-import { isStackAcresCrop } from "@/lib/stackacres/catalogue";
+import { type CropArt, type CropStage } from "@/lib/stackacres/crop-visuals";
 import {
-  ART_FRAME,
-  ART_SCALE,
   blades,
   blob,
   bloom,
@@ -44,9 +40,7 @@ import { PROP_PAINTERS, type PropPainterName } from "./art-props";
 import { WATER_PAINTERS, type WaterPainterName } from "./art-water";
 import { ZONE_PAINTERS, type ZonePainterName } from "./art-zones";
 import {
-  isSpriteName,
   spriteImage,
-  spriteLoadKey,
   type PainterSpriteName,
   type SpriteName,
 } from "./stackacres-sprites";
@@ -2591,88 +2585,6 @@ export const PAINTERS: Record<PainterName, Painter> = {
  *
  * Falls back to painting the drawn version if the file never arrived.
  */
-/**
- * Every crop now draws at its own native resolution -- `cropDrawnScale`
- * always returns 1 (see crop-visuals.ts's own header on why the old
- * carrot/corn/corn2 bake-enlarged special case is gone). `cropBakeScale`
- * stays a real function rather than a hard-coded 1: it is what lets a crop
- * name take the fast, non-enlarged path through `bakeSpriteTexture` below,
- * and a future crop whose own art genuinely needs enlarging can still ask
- * for it here without touching that call site.
- */
-function cropBakeScale(name: PainterSpriteName): number {
-  const art = name.slice(0, -1);
-  const stage = Number(name.slice(-1));
-  if (!isStackAcresCrop(art) || !(stage === 0 || stage === 1 || stage === 2)) return 1;
-  return cropDrawnScale(art, stage);
-}
-
-export function bakeSpriteTexture(scene: Phaser.Scene, name: PainterSpriteName): string {
-  if (scene.textures.exists(name)) return name;
-  const bakeScale = cropBakeScale(name);
-  const source = scene.textures.exists(spriteLoadKey(name))
-    ? (scene.textures.get(spriteLoadKey(name)).getSourceImage() as CanvasImageSource)
-    : null;
-  // A name with no crop bake scale keeps the original short-circuit: the
-  // vector fallback and the real sprite bake to the identical size for
-  // every other spriteBacked painter, so which one lands first has never
-  // mattered. A crop name cannot take that shortcut: `bakeTexture` only
-  // ever bakes the drawn painter's OWN box, and this cache is keyed by
-  // `name` alone, so if the fallback baked first under this same key the
-  // real photo would never get a second chance to bake at the right size --
-  // it would be stuck showing the tiny vector sprout forever. So a crop
-  // name always draws into its own enlarged canvas here, photo or not.
-  if (!source && bakeScale === 1) return bakeTexture(scene, name);
-  const p = PAINTERS[name];
-  const width = Math.ceil(p.w * ART_SCALE * bakeScale);
-  const height = Math.ceil(p.h * ART_SCALE * bakeScale);
-  const texture = scene.textures.createCanvas(name, powerOfTwoCeil(width), powerOfTwoCeil(height));
-  if (!texture) return name;
-  const ctx = texture.context;
-  if (source) {
-    // See cropBakeScale's header: this is the enlargement that used to
-    // happen at Phaser's own render-time GPU sampler (plain bilinear).
-    // Doing it here instead runs it through Canvas2D's own resampler at
-    // its highest quality setting, once, cached like any other texture.
-    ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = "high";
-    ctx.drawImage(source, 0, 0, width, height);
-  } else {
-    // No sprite file loaded yet -- draw the vector fallback straight into
-    // the same enlarged canvas the real photo will eventually fill, at the
-    // matching scale, so the placeholder frame is never the wrong size.
-    ctx.save();
-    ctx.scale(ART_SCALE * bakeScale, ART_SCALE * bakeScale);
-    DRAWN[name](ctx);
-    ctx.restore();
-  }
-  texture.add(ART_FRAME, 0, 0, 0, width, height);
-  texture.refresh();
-  return name;
-}
-
-/** Bakes whichever of the two the name is. */
-export function bakeArt(scene: Phaser.Scene, name: PainterName): string {
-  return isSpriteName(name) ? bakeSpriteTexture(scene, name) : bakeTexture(scene, name);
-}
-
-export function bakeTexture(scene: Phaser.Scene, name: PainterName): string {
-  if (scene.textures.exists(name)) return name;
-  const p = PAINTERS[name];
-  const width = Math.ceil(p.w * ART_SCALE);
-  const height = Math.ceil(p.h * ART_SCALE);
-  const texture = scene.textures.createCanvas(name, powerOfTwoCeil(width), powerOfTwoCeil(height));
-  if (!texture) return name;
-  const ctx = texture.context;
-  ctx.save();
-  ctx.scale(ART_SCALE, ART_SCALE);
-  p(ctx);
-  ctx.restore();
-  texture.add(ART_FRAME, 0, 0, 0, width, height);
-  texture.refresh();
-  return name;
-}
-
 /** Draws a painter, centred and fitted, into a DOM canvas sized `size` CSS
  *  pixels square, at up to 3x device pixel density. */
 export function paintIcon(canvas: HTMLCanvasElement, name: PainterName, size: number): void {

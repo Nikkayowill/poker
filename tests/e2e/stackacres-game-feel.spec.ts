@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type Browser, type BrowserContext, type Page } from "./fixtures";
-import { doorOf, propCentre } from "./farm";
+import { doorOf, enterFarm, grantAccess, propCentre, unlockAdmin } from "./farm";
 
 /**
  * The top-down map, in a real engine: a real tap walks the farmer, he holds
@@ -12,7 +12,6 @@ import { doorOf, propCentre } from "./farm";
  * the screen as he walked (see `placeCamera` in components/arcade/stackacres-td/scene.ts).
  */
 
-const ADMIN_SECRET = "playwright-admin-secret";
 const LANDSCAPE_PHONE = { width: 844, height: 390 };
 
 interface TopdownHandle {
@@ -36,10 +35,7 @@ async function admitFarmer(context: BrowserContext, admin: APIRequestContext) {
   const created = await context.request.post("/api/profile");
   expect(created.ok()).toBe(true);
   const { profile } = (await created.json()) as { profile: { id: string } };
-  const granted = await admin.post("/api/admin/stackacres-access", {
-    data: { profileId: profile.id, allowed: true },
-  });
-  expect(granted.ok()).toBe(true);
+  await grantAccess(admin, profile.id);
 }
 
 /** A landscape phone on the farm with the map up, Ray's welcome out of the way, and page errors collected. */
@@ -55,8 +51,7 @@ async function openFarm(browser: Browser): Promise<{ page: Page; errors: string[
     await farmerContext.close();
     await adminContext.close();
   };
-  const unlocked = await adminContext.request.post("/api/admin/session", { data: { secret: ADMIN_SECRET } });
-  expect(unlocked.ok()).toBe(true);
+  await unlockAdmin(adminContext.request);
   await admitFarmer(farmerContext, adminContext.request);
 
   const page = await farmerContext.newPage();
@@ -76,10 +71,7 @@ async function openFarm(browser: Browser): Promise<{ page: Page; errors: string[
     }
   });
 
-  await page.goto("/games/stackacres");
-  await page.getByRole("button", { name: "Play", exact: true }).click({ timeout: 15_000 });
-  await page.getByRole("button", { name: "Open farm save 1" }).click({ timeout: 15_000 });
-  await page.waitForFunction(() => "__stackacres" in window, null, { timeout: 60_000 });
+  await enterFarm(page);
   await page.waitForTimeout(2_000);
   for (let attempt = 0; attempt < 6; attempt += 1) {
     const welcome = page.locator(".profile-overlay .sa-cta");

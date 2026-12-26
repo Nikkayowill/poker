@@ -100,17 +100,6 @@ export function skillProgress(skill: SkillId, xpInput: number): SkillProgress {
   };
 }
 
-export function skillLevels(xp: SkillXp): Record<SkillId, number> {
-  return {
-    farming: levelForXp(xp.farming),
-    forestry: levelForXp(xp.forestry),
-    fishing: levelForXp(xp.fishing),
-    husbandry: levelForXp(xp.husbandry),
-    hunting: levelForXp(xp.hunting),
-    fitness: levelForXp(xp.fitness),
-  };
-}
-
 /** Reads stored XP, ignoring anything that is not a whole, non-negative number. */
 export function parseSkillXp(rows: readonly { skill: unknown; xp: unknown }[]): SkillXp {
   const out: Record<SkillId, number> = { ...NO_SKILL_XP };

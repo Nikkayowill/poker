@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type BrowserContext, type Page } from "./fixtures";
-import { dismissRay } from "./farm";
+import { dismissRay, enterFarm, grantAccess, unlockAdmin } from "./farm";
 
 /**
  * The tool belt and the free camera under a thumb, on a phone held sideways.
@@ -32,7 +32,6 @@ const YARD_START = { x: 504, y: 472 };
 /** The soil tile of the grass square in front of him there. */
 const FRONT_TILE = { tx: -1, ty: 8 };
 
-const ADMIN_SECRET = "playwright-admin-secret";
 /** A phone held sideways: short, wide, and the shape the farm is played in. */
 const LANDSCAPE_PHONE = { width: 844, height: 390 };
 
@@ -40,10 +39,7 @@ async function admitFarmer(context: BrowserContext, admin: APIRequestContext, go
   const created = await context.request.post("/api/profile");
   expect(created.ok()).toBe(true);
   const { profile } = (await created.json()) as { profile: { id: string; goldBalance: number } };
-  const granted = await admin.post("/api/admin/stackacres-access", {
-    data: { profileId: profile.id, allowed: true },
-  });
-  expect(granted.ok()).toBe(true);
+  await grantAccess(admin, profile.id);
   const delta = gold - profile.goldBalance;
   if (delta !== 0) {
     const topped = await admin.post("/api/admin/gold/adjust", { data: { profileId: profile.id, delta } });
@@ -100,10 +96,7 @@ async function openFarm(context: BrowserContext) {
     HTMLMediaElement.prototype.play = () => Promise.resolve();
     HTMLMediaElement.prototype.pause = () => {};
   });
-  await page.goto("/games/stackacres");
-  await page.getByRole("button", { name: "Play", exact: true }).click({ timeout: 15_000 });
-  await page.getByRole("button", { name: "Open farm save 1" }).click({ timeout: 15_000 });
-  await page.waitForFunction(() => "__stackacres" in window, null, { timeout: 60_000 });
+  await enterFarm(page);
   await page.waitForTimeout(3_000);
   await dismissRay(page);
   await installProbe(page);
@@ -162,8 +155,7 @@ test("a one-finger drag pans the map instead of walking the farmer, and a pinch 
     deviceScaleFactor: 3,
   });
   try {
-    const unlocked = await adminContext.request.post("/api/admin/session", { data: { secret: ADMIN_SECRET } });
-    expect(unlocked.ok()).toBe(true);
+    await unlockAdmin(adminContext.request);
     await admitFarmer(farmerContext, adminContext.request, 400_000);
 
     const { page, errors } = await openFarm(farmerContext);
@@ -251,8 +243,7 @@ test("the seed pouch holds the seed you have, opens the wheel on a second press,
     deviceScaleFactor: 3,
   });
   try {
-    const unlocked = await adminContext.request.post("/api/admin/session", { data: { secret: ADMIN_SECRET } });
-    expect(unlocked.ok()).toBe(true);
+    await unlockAdmin(adminContext.request);
     await admitFarmer(farmerContext, adminContext.request, 400_000);
 
     // The wheel only has anything on it once the barn holds seed. Bought over
@@ -321,8 +312,7 @@ test("the hoe breaks ground in front of the farmer from the Use key", async ({ b
     deviceScaleFactor: 3,
   });
   try {
-    const unlocked = await adminContext.request.post("/api/admin/session", { data: { secret: ADMIN_SECRET } });
-    expect(unlocked.ok()).toBe(true);
+    await unlockAdmin(adminContext.request);
     await admitFarmer(farmerContext, adminContext.request, 400_000);
 
     // The Crop Fields are open ground now -- nothing is paid to get in, and

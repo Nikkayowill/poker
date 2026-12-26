@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext } from "./fixtures";
-import { admitWithGold, doorOf, propCentre, standAt } from "./farm";
+import { admitWithGold, doorOf, enterFarm, propCentre, standAt, unlockAdmin } from "./farm";
 
 /**
  * Ray's shelf, gated on what the farm has done -- from the outside.
@@ -20,8 +20,6 @@ import { admitWithGold, doorOf, propCentre, standAt } from "./farm";
  * needs one farm, the brand-new one, because that is the only shape where the
  * locks are visible at all.
  */
-
-const ADMIN_SECRET = "playwright-admin-secret";
 
 /** The barn on the Homestead, and the shop counter inside it. Prop
  *  coordinates are centre-x, bottom-y. */
@@ -51,10 +49,7 @@ test("Ray refuses a locked row over HTTP, not just in the browser", async ({ bro
   const adminContext = await browser.newContext();
   const farmerContext = await browser.newContext();
   try {
-    const unlocked = await adminContext.request.post("/api/admin/session", {
-      data: { secret: ADMIN_SECRET },
-    });
-    expect(unlocked.ok()).toBe(true);
+    await unlockAdmin(adminContext.request);
 
     // Deliberately rich and deliberately landless: the exact account the gate
     // exists for. A StackChips purse is shared with the poker tables, so
@@ -111,10 +106,7 @@ test("the supply store shows a locked row greyed, named and told what it wants",
   // what this test is looking at.
   const farmerContext = await browser.newContext({ viewport: { width: 1280, height: 720 } });
   try {
-    const unlocked = await adminContext.request.post("/api/admin/session", {
-      data: { secret: ADMIN_SECRET },
-    });
-    expect(unlocked.ok()).toBe(true);
+    await unlockAdmin(adminContext.request);
     await admitWithGold(farmerContext, adminContext.request, 5_000_000);
 
     const page = await farmerContext.newPage();
@@ -122,10 +114,7 @@ test("the supply store shows a locked row greyed, named and told what it wants",
     // always gets it; skipping it from the start is steadier than racing the
     // card that sits over the very world this test has to tap.
     await page.addInitScript(() => window.localStorage.setItem("sa-ray-welcomed", "1"));
-    await page.goto("/games/stackacres");
-    await page.getByRole("button", { name: "Play", exact: true }).click({ timeout: 15_000 });
-    await page.getByRole("button", { name: "Open farm save 1" }).click({ timeout: 15_000 });
-    await page.waitForFunction(() => Boolean((window as unknown as { __stackacres?: unknown }).__stackacres));
+    await enterFarm(page);
     await page.waitForTimeout(1500);
 
     // The store is behind the barn door: tap the barn to walk in, then tap

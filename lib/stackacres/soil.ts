@@ -609,11 +609,6 @@ export function soilSlotPoint(tile: SoilTileCoord): WorldPoint {
  * (`nextSoilOrder`), so a bed keeps its slot for life and losing one bed
  * disturbs nothing else.
  *
- * `wheatPlotSpot` in ./world.ts already had this exact lesson written on it
- * -- it hashes a plot's own id rather than its position "NOT off its position
- * in the list", because plots get collected out from under each other. Beds
- * get removed out from under each other the same way.
- *
  * Null rather than a wrap when the bed is gone. The wrap that used to be here
  * was covering for the shuffle above: with a stable slot the only way to miss
  * is a bed that genuinely no longer exists, and `removeStackAcresSoilTile`

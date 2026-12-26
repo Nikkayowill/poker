@@ -62,13 +62,6 @@ export const STACKACRES_TILE = 16;
 export const STACKACRES_CELL_TILES = 5;
 export const STACKACRES_CELL = STACKACRES_TILE * STACKACRES_CELL_TILES;
 
-/** Offset of a district's own yard elements from the world origin, so
- *  nothing sits flush at (0, 0). Barn, silo, paths and props are all
- *  hand-placed relative to this -- it is a fixed reference point for the
- *  Farmstead's yard. */
-export const STACKACRES_MARGIN_TILES = 4;
-export const STACKACRES_MARGIN = STACKACRES_TILE * STACKACRES_MARGIN_TILES;
-
 export interface WorldRect {
   x: number;
   y: number;
@@ -358,28 +351,6 @@ export function rayHouseHitAt(x: number, y: number): boolean {
  * comment for the exact clearance arithmetic.
  */
 export const FACTORY_FOOTPRINT: WorldRect = yardRect(94, 277, 250, 150);
-
-/**
- * Where the windmill used to stand: the box `PROP_SIZE.windmill` gives (30
- * wide, 70 tall) at the same `yardPoint(330, 28)` props.ts once placed it
- * at. NOT PAINTED ANY MORE (props.ts's own header) -- kept only so
- * `windmillHitAt` still has a real box to answer, in case whatever building
- * eventually carries the Workshop's entryway wants this exact spot back.
- */
-const WINDMILL_FOOTPRINT: WorldRect = yardRect(330 - 30 / 2, 28 - 70, 30, 70);
-
-/** Whether a tapped ground point lands where the windmill used to stand.
- *  UNUSED BY THE SCENE RIGHT NOW: nothing calls this since the windmill
- *  (and the Workshop's only entryway) was pulled from the yard -- see
- *  `onWorkshopTap`'s own header in stackacres-scene.ts. */
-export function windmillHitAt(x: number, y: number): boolean {
-  return (
-    x >= WINDMILL_FOOTPRINT.x &&
-    x <= WINDMILL_FOOTPRINT.x + WINDMILL_FOOTPRINT.width &&
-    y >= WINDMILL_FOOTPRINT.y &&
-    y <= WINDMILL_FOOTPRINT.y + WINDMILL_FOOTPRINT.height
-  );
-}
 
 /** Where a pen's feed goes: the middle of its walkable ground. The scene
  *  draws the trough here and the feed drag drops onto it. */
@@ -723,17 +694,6 @@ export function cropSpot(zone: ZoneId, unitId: string, placement?: CropPlacement
  * the windmill at (330, 28). world.test.ts holds all four.
  */
 export const WHEAT_FIELD: WorldRect = yardRect(348, 140, 84, 180);
-
-/**
- * Where one wheat plot stands. Hashed off the plot's own row id, exactly the
- * way `cropSpot` hashes off a unit's -- NOT off its position in the list.
- * Plots are collected out from under each other (`workStackAcres` settles
- * every ripe one in a single pass), so an ordinal spot would slide every
- * surviving plot sideways the moment an earlier one was cashed.
- */
-export function wheatPlotSpot(plotId: string): WorldPoint {
-  return pointWithin(WHEAT_FIELD, seededRandom(seedFromId(plotId)));
-}
 
 /**
  * How much further out the camera frames a district's arrival window once

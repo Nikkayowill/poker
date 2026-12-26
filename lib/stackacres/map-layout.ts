@@ -128,5 +128,3 @@ export function pinPoint(layout: MapLayout, pin: MapPin, px: number = overview.p
   if (!area) return { left: 0, top: 0 };
   return { left: area.left + Math.min(area.width, Math.max(0, pin.x * px)), top: area.top + Math.min(area.height, Math.max(0, pin.y * px)) };
 }
-
-export const MAP_PX = overview.px;

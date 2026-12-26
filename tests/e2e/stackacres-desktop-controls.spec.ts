@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "./fixtures";
-import { grassRun, standAt } from "./farm";
+import { grantAccess, grassRun, standAt, unlockAdmin } from "./farm";
 
 type FarmWindow = Window & { __stackacres: { scene: {
   farmerPoint(): { x: number; y: number };
@@ -13,8 +13,8 @@ const position = (page: Page) => page.evaluate(() => (window as unknown as FarmW
 test("desktop controls move, stop, rebind and put the corners under the mouse", async ({ context, page }, testInfo) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const { profile } = await (await context.request.post("/api/profile")).json();
-  expect((await context.request.post("/api/admin/session", { data: { secret: "playwright-admin-secret" } })).ok()).toBe(true);
-  expect((await context.request.post("/api/admin/stackacres-access", { data: { profileId: profile.id, allowed: true } })).ok()).toBe(true);
+  await unlockAdmin(context.request);
+  await grantAccess(context.request, profile.id);
   await page.addInitScript(() => localStorage.setItem("sa-ray-welcomed", "1"));
   await page.goto("/games/stackacres");
   await page.getByRole("button", { name: "Settings", exact: true }).click();
@@ -125,8 +125,8 @@ test.describe("mobile landscape controls", () => {
   test.use({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
   test("keeps the touch joystick without the desktop pad", async ({ context, page }) => {
     const { profile } = await (await context.request.post("/api/profile")).json();
-    expect((await context.request.post("/api/admin/session", { data: { secret: "playwright-admin-secret" } })).ok()).toBe(true);
-    expect((await context.request.post("/api/admin/stackacres-access", { data: { profileId: profile.id, allowed: true } })).ok()).toBe(true);
+    await unlockAdmin(context.request);
+    await grantAccess(context.request, profile.id);
     await page.addInitScript(() => localStorage.setItem("sa-ray-welcomed", "1"));
     await page.goto("/games/stackacres");
     await page.getByRole("button", { name: "Play", exact: true }).tap();

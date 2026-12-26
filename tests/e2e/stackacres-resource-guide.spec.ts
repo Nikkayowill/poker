@@ -1,4 +1,5 @@
 import { expect, test, type BrowserContext, type Page } from "./fixtures";
+import { enterFarm, grantAccess, unlockAdmin } from "./farm";
 
 /**
  * The Items tab: open the farm menu, pick an item
@@ -10,16 +11,12 @@ import { expect, test, type BrowserContext, type Page } from "./fixtures";
  * from it at the Workshop.
  */
 
-const ADMIN_SECRET = "playwright-admin-secret";
-
 test.use({ viewport: { width: 1280, height: 800 } });
 
 async function openStackAcresWithWood(context: BrowserContext, page: Page) {
   const { profile } = (await (await context.request.post("/api/profile")).json()) as { profile: { id: string } };
-  expect((await context.request.post("/api/admin/session", { data: { secret: ADMIN_SECRET } })).ok()).toBe(true);
-  expect(
-    (await context.request.post("/api/admin/stackacres-access", { data: { profileId: profile.id, allowed: true } })).ok(),
-  ).toBe(true);
+  await unlockAdmin(context.request);
+  await grantAccess(context.request, profile.id);
 
   for (let swing = 0; swing < 3; swing += 1) {
     const chopped = await context.request.post("/api/stackacres/actions", {
@@ -35,10 +32,7 @@ async function openStackAcresWithWood(context: BrowserContext, page: Page) {
       // Blocked storage: the welcome would show, and the test would say so.
     }
   });
-  await page.goto("/games/stackacres");
-  await page.getByRole("button", { name: "Play", exact: true }).click({ timeout: 15_000 });
-  await page.getByRole("button", { name: "Open farm save 1" }).click({ timeout: 15_000 });
-  await page.waitForFunction(() => Boolean((window as unknown as { __stackacres?: unknown }).__stackacres));
+  await enterFarm(page);
 }
 
 async function openGuide(page: Page) {

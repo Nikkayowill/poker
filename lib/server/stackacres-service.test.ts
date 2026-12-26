@@ -17,6 +17,7 @@ import {
   buyStackAcresFeed,
   buyStackAcresStock,
   placeStackAcresAnimal,
+  buyStackAcresCat,
   buyStackAcresGuardDog,
   moveStackAcresGuardDog,
   placeStackAcresFencePiece,
@@ -120,6 +121,8 @@ import {
   writeStackAcresSiloFeeds,
 } from "./stackacres-store";
 import { HUNTING_TAG_PRICE } from "@/lib/stackacres/hunting-tags";
+import { HOMESTEAD_CAT_GOLD } from "@/lib/stackacres/pets";
+import { withStackAcresSaveSlot } from "./stackacres-save-slot-context";
 import { sweetSpotMs } from "@/lib/stackacres/hunt-aim";
 import { STACKACRES_DAY_MS, STACKACRES_HOUR_MS, WAKE_HOUR, growDayAt } from "@/lib/stackacres/clock";
 import { sownCrop } from "@/lib/stackacres/crop-days";
@@ -132,7 +135,7 @@ import {
 } from "@/lib/stackacres/land-clearing";
 import { isFishSpecies } from "@/lib/stackacres/fishing";
 import * as profileStore from "./profile-store";
-import { adjustGold, ensureProfile } from "./profile-store";
+import { adjustGold, ensureProfile, listFarmSaves, selectFarmSave } from "./profile-store";
 import {
   __resetStackAcresSoilTilesForTest,
   listStackAcresSoilTiles,
@@ -5622,6 +5625,19 @@ describe("the guard dog", () => {
       status: 400,
     });
     expect(await balance(poor.token)).toBe(GUARD_DOG_GOLD - 1);
+  });
+
+  it("never charges for a second cat, even when the two requests name the save differently", async () => {
+    const { token } = await funded(500_000, { land: [] });
+    await buyStackAcresCat(token, T0);
+    const before = await balance(token);
+    await selectFarmSave(token, 1, "");
+    const generation = (await listFarmSaves(token)).find((save) => save.slot === 1)!.generation;
+    expect(generation).not.toBe("");
+    const again = await withStackAcresSaveSlot({ slot: 1, generation }, () => buyStackAcresCat(token, T0));
+    expect(again.ownsCat).toBe(true);
+    expect(await balance(token)).toBe(before);
+    expect(before).toBe(500_000 - HOMESTEAD_CAT_GOLD);
   });
 
   it("keeps a dog and an animal off each other's square, and only moves the caller's own dog", async () => {

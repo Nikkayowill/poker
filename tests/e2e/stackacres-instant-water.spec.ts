@@ -1,6 +1,6 @@
 import { mapToSoilTile } from "../../lib/stackacres/hoeable";
 import { admitWithWeather, expect, test, type APIRequestContext, type BrowserContext, type Page } from "./fixtures";
-import { dismissRay } from "./farm";
+import { dismissRay, enterFarm, setGold, unlockAdmin } from "./farm";
 
 /**
  * Hoe, sow and water one bed back to back on a slow server, and the ground has
@@ -33,7 +33,6 @@ interface TopdownHandle {
 // Hoe the former south fence line, facing down from the grass one tile north.
 const BED_TILE = mapToSoilTile(26, 35);
 const YARD_START = { x: 26 * 16 + 8, y: 34 * 16 + 8 };
-const ADMIN_SECRET = "playwright-admin-secret";
 const LANDSCAPE_PHONE = { width: 844, height: 390 };
 /** Longer than any press below is allowed to take to show up. */
 const SERVER_DELAY_MS = 8_000;
@@ -41,10 +40,7 @@ const INSTANT_MS = 1500;
 
 async function admitFarmer(context: BrowserContext, admin: APIRequestContext) {
   const profile = await admitWithWeather(context, admin);
-  const topped = await admin.post("/api/admin/gold/adjust", {
-    data: { profileId: profile.id, delta: 400_000 - profile.goldBalance },
-  });
-  expect(topped.ok()).toBe(true);
+  await setGold(admin, profile, 400_000);
 }
 
 /** The crops the scene is drawing right now. `units` is private to the scene's
@@ -77,8 +73,7 @@ async function openSlowFarm(browser: Browser, before: (context: BrowserContext) 
     isMobile: true,
     deviceScaleFactor: 3,
   });
-  const unlocked = await adminContext.request.post("/api/admin/session", { data: { secret: ADMIN_SECRET } });
-  expect(unlocked.ok()).toBe(true);
+  await unlockAdmin(adminContext.request);
   await admitFarmer(farmerContext, adminContext.request);
   // No Crop Fields unlock to buy any more -- the land is walked onto and
   // broken with the hoe, which is what records the flag. All this farm needs
@@ -96,10 +91,7 @@ async function openSlowFarm(browser: Browser, before: (context: BrowserContext) 
     HTMLMediaElement.prototype.play = () => Promise.resolve();
     HTMLMediaElement.prototype.pause = () => {};
   });
-  await page.goto("/games/stackacres");
-  await page.getByRole("button", { name: "Play", exact: true }).click({ timeout: 15_000 });
-  await page.getByRole("button", { name: "Open farm save 1" }).click({ timeout: 15_000 });
-  await page.waitForFunction(() => "__stackacres" in window, null, { timeout: 60_000 });
+  await enterFarm(page);
   await page.waitForTimeout(3_000);
   await dismissRay(page);
 

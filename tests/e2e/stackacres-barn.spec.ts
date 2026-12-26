@@ -1,4 +1,5 @@
 import { expect, test, type BrowserContext, type Page } from "./fixtures";
+import { enterFarm, grantAccess, pickSaveOne, setGold, unlockAdmin } from "./farm";
 
 /**
  * The barn routine, end to end: buy an animal, open the barn off the HUD,
@@ -12,7 +13,6 @@ import { expect, test, type BrowserContext, type Page } from "./fixtures";
  * agree from the outside.
  */
 
-const ADMIN_SECRET = "playwright-admin-secret";
 const LANDSCAPE_PHONE = { width: 844, height: 390 };
 const LANDSCAPE_TABLET = { width: 1024, height: 640 };
 
@@ -34,20 +34,11 @@ async function openBarnFarm(context: BrowserContext, page: Page, animals = 2) {
     profile: { id: string; goldBalance: number };
   };
 
-  const sessionResponse = await context.request.post("/api/admin/session", {
-    data: { secret: ADMIN_SECRET },
-  });
-  expect(sessionResponse.ok()).toBe(true);
+  await unlockAdmin(context.request);
 
-  const accessResponse = await context.request.post("/api/admin/stackacres-access", {
-    data: { profileId: profile.id, allowed: true },
-  });
-  expect(accessResponse.ok()).toBe(true);
+  await grantAccess(context.request, profile.id);
 
-  const topUp = await context.request.post("/api/admin/gold/adjust", {
-    data: { profileId: profile.id, delta: 400_000 - profile.goldBalance },
-  });
-  expect(topUp.ok()).toBe(true);
+  await setGold(context.request, profile, 400_000);
 
   for (let bought = 0; bought < animals; bought += 1) {
     await farmAction(context, { action: "stock", stock: "cattle" });
@@ -66,10 +57,7 @@ async function openBarnFarm(context: BrowserContext, page: Page, animals = 2) {
     HTMLMediaElement.prototype.pause = () => {};
   });
 
-  await page.goto("/games/stackacres");
-  await page.getByRole("button", { name: "Play", exact: true }).click({ timeout: 15_000 });
-  await page.getByRole("button", { name: "Open farm save 1" }).click({ timeout: 15_000 });
-  await page.waitForFunction(() => "__stackacres" in window, null, { timeout: 60_000 });
+  await enterFarm(page);
   return profile;
 }
 
@@ -91,6 +79,8 @@ test("the barn lists every animal by name, with a status and a mood", async ({ c
   const sheet = await openBarn(page);
   const cards = sheet.locator(".sa-barn-card");
   await expect(cards).toHaveCount(2);
+  // The header's keys wrap; they must not push the sheet sideways and cut the names off.
+  expect(await sheet.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
 
   // A name, not "Cattle Pen #2": the whole point of the feature.
   const first = cards.first();
@@ -139,8 +129,7 @@ test("a tend survives a reload, and the same day cannot be tended twice", async 
 
   // The server kept it: a fresh page still shows the animal as tended.
   await page.reload();
-  await page.getByRole("button", { name: "Play", exact: true }).click({ timeout: 15_000 });
-  await page.getByRole("button", { name: "Open farm save 1" }).click({ timeout: 15_000 });
+  await pickSaveOne(page);
   await page.waitForFunction(() => "__stackacres" in window, null, { timeout: 60_000 });
 
   const reopened = await openBarn(page);
@@ -186,11 +175,12 @@ test("the badge counts what still wants something and clears when nothing does",
   await openBarnFarm(context, page, 2);
 
   const sheet = await openBarn(page, 2);
-  const cards = sheet.locator(".sa-barn-card");
-  for (const index of [0, 1]) {
-    await cards.nth(index).getByRole("button", { name: /^Tend/ }).click();
-    await expect(cards.nth(index).getByRole("button", { name: "Tended" })).toBeVisible({ timeout: 2_000 });
-    if (index === 0) {
+  // Whoever still wants tending, wherever the reopened sheet sorts them.
+  const waiting = sheet.getByRole("button", { name: /^Tend(?!ed)/ });
+  for (const done of [1, 2]) {
+    await waiting.first().click();
+    await expect(sheet.getByRole("button", { name: "Tended" })).toHaveCount(done, { timeout: 2_000 });
+    if (done === 1) {
       await sheet.getByRole("button", { name: "Done" }).click();
       await openBarn(page, 1);
     }

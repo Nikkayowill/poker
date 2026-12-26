@@ -1,4 +1,5 @@
 import { expect, test, type APIRequestContext, type Browser, type BrowserContext, type Page } from "./fixtures";
+import { enterFarm, grantAccess, unlockAdmin } from "./farm";
 
 /**
  * A cast, end to end in a real engine: tapping the dock walks the farmer out
@@ -14,7 +15,6 @@ import { expect, test, type APIRequestContext, type Browser, type BrowserContext
  * DOM. There is no DOM left to assert on: the whole cast is on the canvas now.
  */
 
-const ADMIN_SECRET = "playwright-admin-secret";
 const LANDSCAPE_PHONE = { width: 844, height: 390 };
 const GAUGE_SCENE_KEY = "stackacres-fishing";
 
@@ -79,10 +79,7 @@ async function admitFarmer(context: BrowserContext, admin: APIRequestContext) {
   const created = await context.request.post("/api/profile");
   expect(created.ok()).toBe(true);
   const { profile } = (await created.json()) as { profile: { id: string } };
-  const granted = await admin.post("/api/admin/stackacres-access", {
-    data: { profileId: profile.id, allowed: true },
-  });
-  expect(granted.ok()).toBe(true);
+  await grantAccess(admin, profile.id);
 }
 
 /** A landscape phone on the farm with the map up, Ray's welcome out of the way, and page errors collected. */
@@ -98,8 +95,7 @@ async function openFarm(browser: Browser): Promise<{ page: Page; errors: string[
     await farmerContext.close();
     await adminContext.close();
   };
-  const unlocked = await adminContext.request.post("/api/admin/session", { data: { secret: ADMIN_SECRET } });
-  expect(unlocked.ok()).toBe(true);
+  await unlockAdmin(adminContext.request);
   await admitFarmer(farmerContext, adminContext.request);
 
   const page = await farmerContext.newPage();
@@ -119,10 +115,7 @@ async function openFarm(browser: Browser): Promise<{ page: Page; errors: string[
     }
   });
 
-  await page.goto("/games/stackacres");
-  await page.getByRole("button", { name: "Play", exact: true }).click({ timeout: 15_000 });
-  await page.getByRole("button", { name: "Open farm save 1" }).click({ timeout: 15_000 });
-  await page.waitForFunction(() => "__stackacres" in window, null, { timeout: 60_000 });
+  await enterFarm(page);
   await page.waitForTimeout(2_000);
   for (let attempt = 0; attempt < 6; attempt += 1) {
     const welcome = page.locator(".profile-overlay .sa-cta");
@@ -222,8 +215,8 @@ test("a tap on the dock casts side-on, waits for a bite, and opens the gauge", a
     });
     const waiting = await read(page);
     expect(waiting.walking).toBe(false);
-    // The last frame of the rig's own fishing tag, held.
-    expect(waiting.frame).toBe("103");
+    // The rig's wait loop, rod held out over the water.
+    expect(waiting.anim).toBe("nibble_left");
 
     // The bite. The wait is rolled between 1.5s and 3.5s, so this is generous.
     await page.waitForFunction(() => (window as unknown as Handle).__stackacres.scene.cast?.phase === "tension", null, {

@@ -1,4 +1,5 @@
 import { expect, test, type BrowserContext, type Page } from "./fixtures";
+import { enterFarm, grantAccess, pickSaveOne, unlockAdmin } from "./farm";
 import { mapForArea, placementProblemForArea } from "../../lib/stackacres/empire-buildings";
 
 type SceneHandle = {
@@ -15,8 +16,8 @@ type SceneHandle = {
 
 async function admit(context: BrowserContext) {
   const profile = (await (await context.request.post("/api/profile")).json()) as { profile: { id: string } };
-  expect((await context.request.post("/api/admin/session", { data: { secret: "playwright-admin-secret" } })).ok()).toBe(true);
-  expect((await context.request.post("/api/admin/stackacres-access", { data: { profileId: profile.profile.id, allowed: true } })).ok()).toBe(true);
+  await unlockAdmin(context.request);
+  await grantAccess(context.request, profile.profile.id);
   expect((await context.request.post("/api/admin/gold/adjust", { data: { profileId: profile.profile.id, delta: 400_000 } })).ok()).toBe(true);
   return profile.profile.id;
 }
@@ -25,10 +26,7 @@ async function openFarm(context: BrowserContext, page: Page) {
   await admit(context);
   await context.request.post("/api/profile/onboarding");
   await page.addInitScript(() => localStorage.setItem("sa-ray-welcomed", "1"));
-  await page.goto("/games/stackacres");
-  await page.getByRole("button", { name: "Play", exact: true }).click();
-  await page.getByRole("button", { name: "Open farm save 1" }).click();
-  await page.waitForFunction(() => "__stackacres" in window, null, { timeout: 60_000 });
+  await enterFarm(page);
 }
 
 async function tapMap(page: Page, x: number, y: number) {
@@ -97,8 +95,7 @@ test("returns to the inside of the Lounge from ?lounge=1 and offers the card tab
   await context.request.post("/api/profile/onboarding");
   await page.addInitScript(() => localStorage.setItem("sa-ray-welcomed", "1"));
   await page.goto("/games/stackacres?lounge=1");
-  await page.getByRole("button", { name: "Play", exact: true }).click();
-  await page.getByRole("button", { name: "Open farm save 1" }).click();
+  await pickSaveOne(page);
   await expect(page.locator(".sa-place-tag")).toHaveText("The Lantern Lounge", { timeout: 60_000 });
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await tapMap(page, 208, 160);

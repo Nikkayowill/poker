@@ -6,15 +6,6 @@ import { admitGuest, openSave, standAt } from "./farm";
  * gate as the farmer walks up to it.
  */
 
-interface TopdownHandle {
-  scene: {
-    placeFarmer: (area: string, at: { x: number; y: number }) => Promise<void>;
-    setClock: (hour: number | null) => void;
-  };
-}
-
-type Handle = { __stackacres: TopdownHandle };
-
 const pill = (page: Page, to: string) => page.locator(`[data-gate-pointer="${to}"]`);
 
 test("the gate labels show only near their gate", async ({ context, page }) => {

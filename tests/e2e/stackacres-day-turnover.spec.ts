@@ -1,5 +1,6 @@
 import { STACKACRES_DAY_MS, STACKACRES_HOUR_MS, gameHourAt, growDayAt } from "@/lib/stackacres/clock";
 import { admitWithWeather, expect, test, type Browser, type BrowserContext, type FarmWeather, type Page } from "./fixtures";
+import { enterFarm, unlockAdmin } from "./farm";
 
 /**
  * The two ways a farm gets from one day to the next: staying up past 6 AM, and going to bed. Either way
@@ -8,7 +9,6 @@ import { admitWithWeather, expect, test, type Browser, type BrowserContext, type
  * Needs CHRONO_DELOREAN_MODE=1 on the server, to bring the evening round without waiting for it.
  */
 
-const ADMIN_SECRET = "playwright-admin-secret";
 /** One yard bed, and where to stand to have it in front (stackacres-instant-water.spec.ts). */
 const YARD_START = { x: 504, y: 472 };
 const BED_TILE = { tx: -1, ty: 8 };
@@ -40,7 +40,7 @@ const act = async (context: BrowserContext, data: Record<string, unknown>) => {
 async function farmAt(browser: Browser, hour: number, weather: (w: FarmWeather) => boolean) {
   const admin = await browser.newContext();
   const context = await browser.newContext({ viewport: { width: 932, height: 430 } });
-  expect((await admin.request.post("/api/admin/session", { data: { secret: ADMIN_SECRET } })).ok()).toBe(true);
+  await unlockAdmin(admin.request);
   await admitWithWeather(context, admin.request, weather);
   await act(context, { action: "claim-starter-seeds" });
   await act(context, { action: "place-soil-tile", ...BED_TILE });
@@ -57,10 +57,7 @@ async function farmAt(browser: Browser, hour: number, weather: (w: FarmWeather) 
 
   const page = await context.newPage();
   await page.addInitScript(() => window.localStorage.setItem("sa-ray-welcomed", "1"));
-  await page.goto("/games/stackacres");
-  await page.getByRole("button", { name: "Play", exact: true }).click({ timeout: 15_000 });
-  await page.getByRole("button", { name: "Open farm save 1" }).click({ timeout: 15_000 });
-  await page.waitForFunction(() => "__stackacres" in window, null, { timeout: 60_000 });
+  await enterFarm(page);
   await page.waitForTimeout(1500);
   return { context, page, close: async () => { await context.close(); await admin.close(); } };
 }

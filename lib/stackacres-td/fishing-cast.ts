@@ -58,8 +58,6 @@ export const BRING_IN_FRAMES = 5;
 
 /** Milliseconds per frame of the swing. */
 export const CAST_FRAME_MS = 65;
-/** How long the swing takes, start to rod-out. */
-export const CAST_MS = CAST_FRAME_MS * (rig.throw.left.tips.length - SWING_FROM_FRAME);
 /** How slowly he shifts while he waits on the float. */
 export const REST_FRAME_MS = 170;
 /** Milliseconds per frame of the fight. */

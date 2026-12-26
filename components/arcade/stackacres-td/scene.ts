@@ -90,7 +90,6 @@ import { isSoilTileEnriched } from "@/lib/stackacres/soil-enrich";
 import {
   axeSound,
   doorSound,
-  toolSound,
   footstepSound,
   castSwishSound,
   chargePower,

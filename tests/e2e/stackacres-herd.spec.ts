@@ -1,5 +1,6 @@
 import { HOMESTEAD_CAT_GOLD } from "@/lib/stackacres/pets";
 import { expect, test, type BrowserContext, type Page } from "./fixtures";
+import { enterFarm, grantAccess, pickSaveOne, setGold, unlockAdmin } from "./farm";
 
 /**
  * The herd (lib/stackacres/herd.ts), from the outside: buy a sheep and a cow,
@@ -44,13 +45,9 @@ async function admit(context: BrowserContext) {
   const { profile } = (await (await context.request.post("/api/profile")).json()) as {
     profile: { id: string; goldBalance: number };
   };
-  expect((await context.request.post("/api/admin/session", { data: { secret: "playwright-admin-secret" } })).ok()).toBe(true);
-  expect(
-    (await context.request.post("/api/admin/stackacres-access", { data: { profileId: profile.id, allowed: true } })).ok(),
-  ).toBe(true);
-  expect(
-    (await context.request.post("/api/admin/gold/adjust", { data: { profileId: profile.id, delta: 400_000 - profile.goldBalance } })).ok(),
-  ).toBe(true);
+  await unlockAdmin(context.request);
+  await grantAccess(context.request, profile.id);
+  await setGold(context.request, profile, 400_000);
   return profile.id;
 }
 
@@ -90,10 +87,7 @@ async function openFarm(page: Page) {
     HTMLMediaElement.prototype.play = () => Promise.resolve();
     HTMLMediaElement.prototype.pause = () => {};
   });
-  await page.goto("/games/stackacres");
-  await page.getByRole("button", { name: "Play", exact: true }).click({ timeout: 15_000 });
-  await page.getByRole("button", { name: "Open farm save 1" }).click({ timeout: 15_000 });
-  await page.waitForFunction(() => Boolean((window as unknown as { __stackacres?: unknown }).__stackacres), null, { timeout: 60_000 });
+  await enterFarm(page);
   await page.waitForTimeout(1500);
 }
 
@@ -209,8 +203,7 @@ test("the herd bar opens on its own and a tap on grass sets the sheep down", asy
   await expect(bar).toBeVisible();
   // A reload keeps the sheep where it stands.
   await page.reload();
-  await page.getByRole("button", { name: "Play", exact: true }).click({ timeout: 15_000 });
-  await page.getByRole("button", { name: "Open farm save 1" }).click({ timeout: 15_000 });
+  await pickSaveOne(page);
   await page.waitForFunction(() => Boolean((window as unknown as { __stackacres?: unknown }).__stackacres), null, { timeout: 60_000 });
   expect((await read(context)).units.find((unit) => unit.id === sheep.id)).toMatchObject({ mapTx: GRASS_C.tx, mapTy: GRASS_C.ty });
 });

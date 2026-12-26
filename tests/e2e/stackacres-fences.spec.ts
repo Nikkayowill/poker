@@ -1,5 +1,5 @@
 import { expect, test, type BrowserContext, type Page } from "./fixtures";
-import { grassRun } from "./farm";
+import { enterFarm, grantAccess, grassRun, unlockAdmin } from "./farm";
 
 type Square = { tx: number; ty: number };
 
@@ -30,10 +30,8 @@ type FarmView = { fences: { tx: number; ty: number }[]; inventory: Record<string
 
 async function admit(context: BrowserContext) {
   const { profile } = (await (await context.request.post("/api/profile")).json()) as { profile: { id: string } };
-  expect((await context.request.post("/api/admin/session", { data: { secret: "playwright-admin-secret" } })).ok()).toBe(true);
-  expect(
-    (await context.request.post("/api/admin/stackacres-access", { data: { profileId: profile.id, allowed: true } })).ok(),
-  ).toBe(true);
+  await unlockAdmin(context.request);
+  await grantAccess(context.request, profile.id);
 }
 
 /** Wood off the Homestead's choppable trees, the way a player gets it. */
@@ -95,10 +93,7 @@ test("a piece is drawn and stops the farmer, and the Fence on the belt puts one 
       // Blocked storage: the welcome shows, and the test says so.
     }
   });
-  await page.goto("/games/stackacres");
-  await page.getByRole("button", { name: "Play", exact: true }).click({ timeout: 15_000 });
-  await page.getByRole("button", { name: "Open farm save 1" }).click({ timeout: 15_000 });
-  await page.waitForFunction(() => Boolean((window as unknown as { __stackacres?: unknown }).__stackacres));
+  await enterFarm(page);
   await page.waitForTimeout(1500);
 
   expect(await sceneCall(page, "isBlockedAt", centre(GRASS))).toBe(true);

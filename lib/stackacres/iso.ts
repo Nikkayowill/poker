@@ -88,24 +88,6 @@ export function projectedBounds(rect: WorldRect): WorldRect {
 }
 
 /**
- * The scene-space depth key for a world point: the projected y, which is
- * monotonic in (worldX + worldY) by construction, so it is the correct
- * isometric near/far ordering and not just a stand-in for one. `nudge` is a
- * small scene-space tie-breaker for two things anchored at the same point --
- * it is added AFTER projection, never before, because a tie-break has no
- * direction in world space to be projected from.
- *
- * Shared by stackacres-scene.ts's own `depthAt` (a thin private wrapper kept
- * there for its call sites' brevity) and game-juice-manager.ts, which has no
- * scene instance of its own to delegate to -- a juice effect and the crop
- * layer it plays over must use the exact same formula or the effect can draw
- * on the wrong side of something it should pass behind.
- */
-export function isoDepthAt(x: number, y: number, nudge = 0): number {
-  return isoProject(x, y).y + nudge;
-}
-
-/**
  * A sub-grid's own local point, projected as an offset from its world-space
  * origin -- what a fenced-off interior (a Greenhouse, a building's own floor
  * plan) uses to place a tile matrix authored in small, zero-based LOCAL

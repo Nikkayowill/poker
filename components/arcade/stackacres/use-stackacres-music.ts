@@ -18,7 +18,7 @@ const CHECK_MS = 5_000;
  * - Checks every 5 seconds whether the farm clock has moved into another part
  *   of the day, and switches tracks if it has
  * - Stops music cleanly on unmount
- * - Respects the global app mute (via setGlobalMute from the app shell)
+ * - Reads the app-wide mute when the music starts
  *
  * @param shouldPlay If false, music won't start (e.g., before tap-to-play)
  * @param gameHour The farm clock's hour right now (the shell's `gameHourNow`)

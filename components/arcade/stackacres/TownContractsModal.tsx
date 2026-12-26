@@ -72,11 +72,10 @@ import type { PainterName } from "./stackacres-art";
  *
  * `onSettle` posts `fulfill-contract` to /api/stackacres/actions instead, and
  * the server runs the money ordering on the far side of that -- see
- * `fulfillStackAcresTownContract`, which does exactly the four steps in
+ * `fulfillStackAcresTownContract`, which does exactly the three steps in
  * order: goods leave inventory FIRST (through that RPC, with a negative
- * delta), Gold is reserved against the flat daily ceiling SECOND, the
- * contract is settled under a once-only guard THIRD, and Gold and Influence
- * are credited only FOURTH -- with a refund of the goods on every one of
+ * delta), the contract is settled under a once-only guard SECOND, and Gold and
+ * Influence are credited only THIRD -- with a refund of the goods on every one of
  * those failures. What lives in this file is the CLIENT half of that same
  * ordering: the optimistic debit below is applied before the request goes
  * out and rolled back line by line the moment the server refuses, so the
@@ -109,9 +108,8 @@ export interface ContractRequirement {
   readonly held: number;
 }
 
-/** One line of what fulfilling it pays. Gold is currency and passes through
- *  the farm's flat daily ceiling; Influence is progression, spends nowhere,
- *  and is uncapped (lib/stackacres/contracts.ts's header). Kept as separate
+/** One line of what fulfilling it pays. Gold is currency; Influence is
+ *  progression and spends nowhere. Neither is capped (lib/stackacres/contracts.ts's header). Kept as separate
  *  entries rather than two number fields so a reward the ladder does not have
  *  yet is a new `kind`, not a new column on every contract. */
 export interface ContractReward {

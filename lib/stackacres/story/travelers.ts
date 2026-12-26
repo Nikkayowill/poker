@@ -62,8 +62,3 @@ export type PortraitExpression = "neutral" | "happy" | "sad" | "surprised" | "th
 export function travelerPortrait(id: string, expression: PortraitExpression): string {
   return `/stackacres-td/portraits/${id}-${expression}.png`;
 }
-
-/** Each traveler's neutral portrait. */
-export const TRAVELER_PORTRAIT: Readonly<Record<TravelerId, string>> = Object.fromEntries(
-  TRAVELER_IDS.map((id) => [id, travelerPortrait(id, "neutral")]),
-) as Record<TravelerId, string>;

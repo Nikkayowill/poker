@@ -1,5 +1,5 @@
 import { admitWithWeather, expect, test, type APIRequestContext, type BrowserContext, type Page } from "./fixtures";
-import { grassRun, standAt } from "./farm";
+import { grassRun, pickSaveOne, standAt, unlockAdmin } from "./farm";
 import { mapToSoilTile } from "@/lib/stackacres/hoeable";
 
 /**
@@ -11,7 +11,6 @@ import { mapToSoilTile } from "@/lib/stackacres/hoeable";
  * server, the map draws him, and the page keeps asking for his chores on its own.
  */
 
-const ADMIN_SECRET = "playwright-admin-secret";
 /** Six grass squares in a row near the yard, by the current map, so he can walk to them. */
 const BEDS = grassRun(6).map(({ tx, ty }) => mapToSoilTile(tx, ty));
 /** The page asks every 20 seconds, and his first pass waits that long after the hire. */
@@ -53,7 +52,7 @@ test("hire Earl at Ray's, see him on the farm, and watch him water the seed", as
     deviceScaleFactor: 3,
   });
   try {
-    expect((await adminContext.request.post("/api/admin/session", { data: { secret: ADMIN_SECRET } })).ok()).toBe(true);
+    await unlockAdmin(adminContext.request);
     await admitFarmer(farmerContext, adminContext.request);
 
     const page = await farmerContext.newPage();
@@ -65,8 +64,7 @@ test("hire Earl at Ray's, see him on the farm, and watch him water the seed", as
     // Hiring sits on Ray's gift card. A farmer with an empty bag only gets to it while the first-days
     // list is out, so ask for the first run.
     await page.goto("/games/stackacres?firstrun=1");
-    await page.getByRole("button", { name: "Play", exact: true }).click({ timeout: 15_000 });
-    await page.getByRole("button", { name: "Open farm save 1" }).click({ timeout: 15_000 });
+    await pickSaveOne(page);
     await page.waitForFunction(() => Boolean((window as unknown as { __stackacres?: unknown }).__stackacres), null, {
       timeout: 60_000,
     });

@@ -18,8 +18,7 @@
  * Nothing here ever calls creditGoldByProfile, directly or indirectly. A
  * discovery, a donation, a crit-boost arm/disarm and an upkeep trade all move
  * an item count or reshape a probability/target that an EXISTING payer
- * (harvestStackAcres, raiseStackAcresUpkeep) already reserves against the
- * flat daily ceiling -- see lib/server/stackacres-service.ts's header for why
+ * (harvestStackAcres, raiseStackAcresUpkeep) already pays -- see lib/server/stackacres-service.ts's header for why
  * a fourth Gold-crediting call site in that file would be the bug to stop
  * over.
  */

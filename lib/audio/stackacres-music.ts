@@ -162,19 +162,6 @@ export function setStackAcresMusicMuted(muted: boolean): void {
   }
 }
 
-/**
- * Update global mute state (called from the app-wide sound preference).
- * This is read-only from StackAcres's perspective — the app-shell owns it.
- */
-export function setGlobalMute(muted: boolean): void {
-  globalMuteEnabled = muted;
-  if (!muted && musicEnabled) {
-    void playStackAcresMusic();
-  } else if (muted) {
-    stopStackAcresMusic();
-  }
-}
-
 /** Walking into a building turns the score down; walking out turns it back up. `gain` is 0 to 1. */
 export function setStackAcresMusicRoomGain(gain: number, rampMs = 1200): void {
   roomGain = Math.min(1, Math.max(0, gain));

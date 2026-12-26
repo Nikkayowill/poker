@@ -1,6 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 
-const port = 3107;
+// E2E_PORT lets a second worktree run the suite while another one holds 3107.
+const port = Number(process.env.E2E_PORT ?? 3107);
 
 export default defineConfig({
   testDir: "./tests/e2e",

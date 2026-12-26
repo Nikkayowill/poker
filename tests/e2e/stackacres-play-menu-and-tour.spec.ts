@@ -1,5 +1,5 @@
-import { expect, test, type APIRequestContext, type BrowserContext } from "@playwright/test";
-import { admitWithGold } from "./farm";
+import { expect, test } from "@playwright/test";
+import { admitWithGold, enterFarm, pickSaveOne, unlockAdmin } from "./farm";
 
 /**
  * The StackAcres title screen (Play / Settings / Back to StackChips) and the
@@ -7,16 +7,11 @@ import { admitWithGold } from "./farm";
  * farm world.
  */
 
-const ADMIN_SECRET = "playwright-admin-secret";
-
 test("the title screen offers Play, Settings and Back to StackChips", async ({ browser }) => {
   const adminContext = await browser.newContext();
   const farmerContext = await browser.newContext({ viewport: { width: 1280, height: 720 } });
   try {
-    const unlocked = await adminContext.request.post("/api/admin/session", {
-      data: { secret: ADMIN_SECRET },
-    });
-    expect(unlocked.ok()).toBe(true);
+    await unlockAdmin(adminContext.request);
     await admitWithGold(farmerContext, adminContext.request, 10_000);
 
     const page = await farmerContext.newPage();
@@ -68,8 +63,7 @@ test("the title screen offers Play, Settings and Back to StackChips", async ({ b
     await expect(page.getByRole("dialog", { name: "Settings" })).toBeHidden();
 
     // Play enters the farm.
-    await page.getByRole("button", { name: "Play", exact: true }).click();
-    await page.getByRole("button", { name: "Open farm save 1" }).click();
+    await pickSaveOne(page);
     await page.waitForFunction(() => "__stackacres" in window, null, { timeout: 60_000 });
   } finally {
     await farmerContext.close();
@@ -81,8 +75,7 @@ test("landscape title keeps the controls on the right and the lake visible throu
   const admin = await browser.newContext();
   const farmer = await browser.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true });
   try {
-    const unlocked = await admin.request.post("/api/admin/session", { data: { secret: ADMIN_SECRET } });
-    expect(unlocked.ok()).toBe(true);
+    await unlockAdmin(admin.request);
     await admitWithGold(farmer, admin.request, 10_000);
 
     const page = await farmer.newPage();
@@ -159,10 +152,7 @@ test("Back to StackChips goes back to the arcade", async ({ browser }) => {
   const adminContext = await browser.newContext();
   const farmerContext = await browser.newContext({ viewport: { width: 1280, height: 720 } });
   try {
-    const unlocked = await adminContext.request.post("/api/admin/session", {
-      data: { secret: ADMIN_SECRET },
-    });
-    expect(unlocked.ok()).toBe(true);
+    await unlockAdmin(adminContext.request);
     await admitWithGold(farmerContext, adminContext.request, 10_000);
 
     const page = await farmerContext.newPage();
@@ -179,10 +169,7 @@ test("a first-time profile gets the spotlight tour over the tool belt, the world
   const adminContext = await browser.newContext();
   const farmerContext = await browser.newContext({ viewport: { width: 1280, height: 720 } });
   try {
-    const unlocked = await adminContext.request.post("/api/admin/session", {
-      data: { secret: ADMIN_SECRET },
-    });
-    expect(unlocked.ok()).toBe(true);
+    await unlockAdmin(adminContext.request);
     await admitWithGold(farmerContext, adminContext.request, 10_000);
 
     const page = await farmerContext.newPage();
@@ -195,10 +182,7 @@ test("a first-time profile gets the spotlight tour over the tool belt, the world
         // Not what this test is checking; the tour is server-side.
       }
     });
-    await page.goto("/games/stackacres");
-    await page.getByRole("button", { name: "Play", exact: true }).click();
-    await page.getByRole("button", { name: "Open farm save 1" }).click();
-    await page.waitForFunction(() => "__stackacres" in window, null, { timeout: 60_000 });
+    await enterFarm(page);
 
     // driver.js's popover carries this class regardless of which step is live.
     const popover = page.locator(".driver-popover");

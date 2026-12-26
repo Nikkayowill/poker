@@ -43,6 +43,16 @@ test.describe("phone lobby", () => {
 
     await expect(tabBar(page)).toBeVisible();
     await expect(page.getByRole("button", { name: "Take a seat" })).toBeVisible();
+    const covers = page.locator(".mshell-play-card");
+    await expect(covers).toHaveCount(3);
+    for (const cover of await covers.all()) {
+      await cover.scrollIntoViewIfNeeded();
+      await expect(cover).toBeInViewport({ ratio: 0.99 });
+      await expect(cover).toHaveCSS("background-image", /url\(/);
+      const box = await cover.boundingBox();
+      expect(box?.width).toBeGreaterThan(240);
+      expect(box?.height).toBeGreaterThan(180);
+    }
     // The hub grid is the desktop layout and must not also be here.
     await expect(page.locator(".hub-grid")).toHaveCount(0);
   });

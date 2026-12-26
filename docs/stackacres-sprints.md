@@ -14,6 +14,7 @@ The one list of launch work. Claude and Codex both read it before starting and u
 
 | Work | Where |
 |---|---|
+| Enlarged the three featured phone lobby cards and used the lakeside scene for StackAcres. Kept the ownership badge and purchase link. | `ui/game-gloss` |
 | Save generations, so requests and deletes hit the right farm | PR #928 |
 | One save target per tab, cache cleanup, Visitor Mode removed | PR #928 |
 | Direct sales are recorded so a failed payment can be finished | PR #928 |

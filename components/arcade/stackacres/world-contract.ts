@@ -376,7 +376,7 @@ export interface RestaurantGhost {
 }
 
 /** What the farmer walked up to at the restaurant: the board out front while it's for sale, or something inside. */
-export type RestaurantTap = "sign" | "desk" | "fridge" | CookStep;
+export type RestaurantTap = "sign" | "desk" | "fridge" | CookStep | { seat: string };
 
 /** A townsperson's line to the farmer: their card in the dialog dock, for `ms`. */
 export interface TownTalk {

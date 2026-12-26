@@ -40,6 +40,8 @@ Build toward owning multiple local businesses through a common view of stock, st
 
 ## Build order and playtest gates
 
+The restaurant now supports manual pickup and service for owned restaurants. Use the pass-through counter when a plate is ready, then deliver to the marked seat. The carrying claim expires if the player stops partway, and the existing staff and self-service routines can take over. Paid shifts and the deeper cooking rounds belong to the remainder of the first pass.
+
 | Pass | Playable outcome | Verify before expanding |
 |---|---|---|
 | 1. Restaurant | One original recipe from order to hand delivery, available as a paid shift before purchase and as working service after purchase. Reuse the restaurant room and tickets. | On desktop and phone, complete a solo shift and a mixed shift where a hired cook prepares a plate the player delivers. Reload while carrying a plate and finish the order once. |

@@ -971,6 +971,7 @@ export class TopdownScene extends Phaser.Scene {
   /** The shift being worked while the farmer is in the room: its people, and the plates and lit stoves by key. */
   private restaurantFloor: RestaurantFloor | null = null;
   private restaurantCrew: WorksiteCrew<RestaurantFloor> | null = null;
+  private restaurantDeliveryMarker: Phaser.GameObjects.Ellipse | null = null;
   private readonly restaurantLaid = new Map<string, Phaser.GameObjects.Image[]>();
   private restaurantSyncAt = 0;
   /** He is standing at the restaurant's door before it is his, so the sign isn't read out again every frame. */
@@ -3066,6 +3067,13 @@ export class TopdownScene extends Phaser.Scene {
   }
 
   private targetAt(map: Point): Target {
+    const seat = this.restaurantFloor?.deliverySeat;
+    const marker = this.restaurantDeliveryMarker;
+    if (seat && marker?.visible && marker.getBounds().contains(map.x, map.y)) {
+      const anchor = { x: marker.x, y: marker.y };
+      const tile = this.area.tile;
+      return { kind: "tag", tag: `restaurant-seat:${seat.id}`, anchor, face: { x: (seat.at.tx + 0.5) * tile, y: (seat.at.ty + 0.5) * tile } };
+    }
     // Crops are small, so a finger gets a few pixels of grace around each one.
     const hitImage = (image: Phaser.GameObjects.Image, pad: number) =>
       image.visible && Phaser.Geom.Rectangle.Inflate(image.getBounds(), pad, pad).contains(map.x, map.y);
@@ -3885,6 +3893,9 @@ export class TopdownScene extends Phaser.Scene {
         return cb.onRestaurantTap("cook");
       case "restaurant-plate":
         return cb.onRestaurantTap("plate");
+      case "restaurant-seat":
+        if (detail) return cb.onRestaurantTap({ seat: detail });
+        return;
       case "desk":
         return cb.onStoreDeskTap();
       case "mirror":
@@ -6276,6 +6287,8 @@ export class TopdownScene extends Phaser.Scene {
     this.restaurantCrew?.destroy();
     this.restaurantCrew = null;
     this.restaurantFloor = null;
+    this.restaurantDeliveryMarker?.destroy();
+    this.restaurantDeliveryMarker = null;
     for (const images of this.restaurantLaid.values()) for (const image of images) image.destroy();
     this.restaurantLaid.clear();
   }
@@ -6286,6 +6299,14 @@ export class TopdownScene extends Phaser.Scene {
       this.restaurantSyncAt = time + RESTAURANT_SYNC_MS;
       this.restaurantFloor.sync(settleRestaurant(this.restaurant, this.farmNow()).shift);
       this.drawRestaurantLaid();
+      const seat = this.restaurantFloor.deliverySeat;
+      if (seat) {
+        const { tile } = this.area;
+        const marker = (this.restaurantDeliveryMarker ??= this.add.ellipse(0, 0, tile - 4, tile / 2, 0xffe1a4, 0.4).setStrokeStyle(2, 0xffe1a4));
+        marker.setPosition((seat.serveFrom.tx + 0.5) * tile, (seat.serveFrom.ty + 0.5) * tile).setDepth(seat.serveFrom.ty * tile).setVisible(true);
+      } else {
+        this.restaurantDeliveryMarker?.setVisible(false);
+      }
     }
     this.restaurantCrew?.update(delta, this.reducedMotion);
   }

@@ -23,8 +23,10 @@ import {
   fireStackAcresRestaurantWorker,
   hireStackAcresRestaurantWorker,
   placeStackAcresRestaurantItem,
+  pickUpStackAcresRestaurantPlate,
   readStackAcres,
   setStackAcresRestaurantMenu,
+  serveStackAcresRestaurantPlate,
   startStackAcresCooking,
   stockStackAcresRestaurant,
 } from "./stackacres-service";
@@ -159,6 +161,30 @@ describe("working a shift", () => {
     const later = (await readStackAcres(token, gone)).restaurant.state!.shift.tickets.find((t) => t.id === ticket.id);
     expect(later?.by ?? null).toBeNull();
     await expect(finishStackAcresCooking(token, { ticket: ticket.id, presses: [] }, gone)).rejects.toMatchObject({ status: 409 });
+  });
+
+  it("carries a plate across reads and serves only its guest once", async () => {
+    const { token, now, ticket } = await lunch();
+    const later = (ms: number) => new Date(now.getTime() + ms);
+    for (const start of [0, 4_000, 8_000]) {
+      await startStackAcresCooking(token, { ticket: ticket.id }, later(start));
+      await finishStackAcresCooking(token, { ticket: ticket.id, presses: [] }, later(start + 4_000));
+    }
+    const order = { ticket: ticket.id };
+    await pickUpStackAcresRestaurantPlate(token, order, later(12_000));
+    const carrying = await readStackAcres(token, later(15_000));
+    expect(carrying.restaurant.state?.shift.tickets.find((t) => t.id === ticket.id)).toMatchObject({ step: "serve", by: YOU });
+    await expect(serveStackAcresRestaurantPlate(token, { ...order, seat: "another-seat" }, later(15_000))).rejects.toMatchObject({ status: 409 });
+    await expect(finishStackAcresCooking(token, { ...order, presses: [] }, later(15_000))).rejects.toMatchObject({ status: 409 });
+    const delivery = { ...order, seat: ticket.seat };
+    const attempts = await Promise.allSettled([
+      serveStackAcresRestaurantPlate(token, delivery, later(16_000)),
+      serveStackAcresRestaurantPlate(token, delivery, later(16_000)),
+    ]);
+    expect(attempts.map((attempt) => attempt.status).sort()).toEqual(["fulfilled", "rejected"]);
+    const closed = await readStackAcres(token, later(16_000 + SERVICE.ms.eat));
+    expect(closed.restaurant.state?.shift.served).toBe(1);
+    expect(closed.restaurant.state?.till.takings).toBeGreaterThan(0);
   });
 
   it("reads never write, and the till pays once for what it held", async () => {

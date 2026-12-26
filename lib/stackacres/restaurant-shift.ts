@@ -55,6 +55,7 @@ export const SERVICE = {
   foodPatience: 80_000,
   /** The player's hold on a station, and how long being in the room lasts without word from the browser. */
   lockMs: 14_000,
+  carryMs: 25_000,
   presentMs: 45_000,
   /** Perfect cooking on all three steps adds this much to the bill. */
   qualityBonus: 0.3,
@@ -91,6 +92,15 @@ export interface Ticket {
   orderedAt: number;
   /** How the player did on the steps they took, 0 to 1. */
   scores: Partial<Record<CookStep, number>>;
+}
+
+/** A ready plate can be collected by the player, including during self-service. */
+export function plateToPickUp(tickets: readonly Ticket[]): Ticket | undefined {
+  return tickets.find((ticket) => ticket.step === "serve" && (ticket.by === null || ticket.by === SELF));
+}
+
+export function carriedPlate(tickets: readonly Ticket[]): Ticket | undefined {
+  return tickets.find((ticket) => ticket.step === "serve" && ticket.by === YOU);
 }
 
 export interface WaitingGuest {

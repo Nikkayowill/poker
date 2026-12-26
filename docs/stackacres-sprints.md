@@ -35,11 +35,13 @@ The one list of launch work. Claude and Codex both read it before starting and u
 | 3 | Play a first session from a fresh farm with no help, on phone and desktop, then fix where it stops | |
 | 4 | Run the full browser suite. Give the contract payout test a fixed order so it stops skipping | |
 
-## After launch
+## Kitchen and business expansion
+
+Requested gameplay exception to the launch freeze.
 
 | Work | Branch |
 |---|---|
-| [Kitchen and business expansion](stackacres-kitchen-expansion.md). Start with a playable restaurant shift, then extend it to the bakery, home kitchens, farm supply, and multiple business ownership. | `codex/acres-kitchen` (design) |
+| [Kitchen and business expansion](stackacres-kitchen-expansion.md). Restaurant pass pickup and table delivery. Next stages cover deeper cooking, paid shifts, bakery, home kitchens, farm supply, and multiple ownership. | `codex/acres-kitchen` |
 
 ## Waiting on Kayo
 

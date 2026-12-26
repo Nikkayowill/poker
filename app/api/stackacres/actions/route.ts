@@ -60,6 +60,8 @@ import {
   placeStackAcresRestaurantItem,
   setStackAcresRestaurantMenu,
   startStackAcresCooking,
+  pickUpStackAcresRestaurantPlate,
+  serveStackAcresRestaurantPlate,
   stockStackAcresRestaurant,
   stockStackAcresLounge,
   settleStackAcresRain,
@@ -417,6 +419,8 @@ const bodySchema = z.discriminatedUnion("action", [
     ticket: z.string().min(1).max(24),
     presses: z.array(z.number().int().min(0).max(20_000)).max(MAX_PRESSES),
   }),
+  z.object({ action: z.literal("restaurant-pick-up"), ticket: z.string().min(1).max(24) }),
+  z.object({ action: z.literal("restaurant-serve"), ticket: z.string().min(1).max(24), seat: z.string().min(1).max(48) }),
   z.object({ action: z.literal("restaurant-drop") }),
   z.object({ action: z.literal("restaurant-collect") }),
   // Sleeps in the farmhouse bed: the farm clock jumps to 6 AM. The server
@@ -748,6 +752,10 @@ function run(token: string, action: StackAcresAction, now: Date) {
       return startStackAcresCooking(token, { ticket: action.ticket }, now);
     case "restaurant-dish-up":
       return finishStackAcresCooking(token, { ticket: action.ticket, presses: action.presses }, now);
+    case "restaurant-pick-up":
+      return pickUpStackAcresRestaurantPlate(token, { ticket: action.ticket }, now);
+    case "restaurant-serve":
+      return serveStackAcresRestaurantPlate(token, { ticket: action.ticket, seat: action.seat }, now);
     case "restaurant-drop":
       return dropStackAcresCooking(token, now);
     case "restaurant-collect":

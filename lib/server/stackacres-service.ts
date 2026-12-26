@@ -248,8 +248,8 @@ import {
   type RestaurantPlacement,
 } from "@/lib/stackacres/restaurant-layout";
 import { MENU_RULES, deliveryPrice, fridgeTotal, isDish, isIngredient, type ShiftId } from "@/lib/stackacres/restaurant-menu";
-import { COOK_MIN_MS, COOK_STEPS, MAX_PRESSES, cookScore, type CookStep } from "@/lib/stackacres/restaurant-cooking";
-import { SERVICE, YOU, advanceTicket, cookSeed, isStaffRole, stationFree } from "@/lib/stackacres/restaurant-shift";
+import { COOK_MIN_MS, MAX_PRESSES, cookScore } from "@/lib/stackacres/restaurant-cooking";
+import { SERVICE, YOU, advanceTicket, carriedPlate, cookSeed, isStaffRole, plateToPickUp, stationFree } from "@/lib/stackacres/restaurant-shift";
 import {
   LOUNGE_FULL_OF_ENERGY,
   LOUNGE_PRICE,
@@ -5942,7 +5942,7 @@ export async function hireStackAcresRestaurantWorker(token: string, input: { nam
 function putDownWork(state: RestaurantState, name: string, farmNow: number): RestaurantState["shift"] {
   return {
     ...state.shift,
-    tickets: state.shift.tickets.map((ticket) => (ticket.by === name ? { ...ticket, by: null, from: farmNow, until: null } : ticket)),
+    tickets: state.shift.tickets.map((ticket) => (ticket.by === name && (name !== YOU || ticket.step !== "serve") ? { ...ticket, by: null, from: farmNow, until: null } : ticket)),
     waiting: state.shift.waiting.map((guest) => (guest.by === name ? { ...guest, by: null, seat: null, until: null } : guest)),
   };
 }
@@ -6079,9 +6079,9 @@ export async function startStackAcresCooking(token: string, input: { ticket: str
   await changeRestaurant(profile.id, now, (current, farmNow) => {
     const { tickets } = current.shift;
     const ticket = tickets.find((other) => other.id === input.ticket);
-    if (!ticket || !(COOK_STEPS as readonly string[]).includes(ticket.step)) throw new StackAcresRequestError("That plate has moved on.", 409);
-    if (tickets.some((other) => other.by === YOU)) throw new StackAcresRequestError("You're already cooking something.", 409);
-    if (ticket.by === null && !stationFree(tickets, ticket.step as CookStep, shiftInput(current).plan)) throw new StackAcresRequestError("Somebody's using that.", 409);
+    if (!ticket || (ticket.step !== "prep" && ticket.step !== "cook" && ticket.step !== "plate")) throw new StackAcresRequestError("That plate has moved on.", 409);
+    if (tickets.some((other) => other.by === YOU)) throw new StackAcresRequestError("Finish the order you have in hand first.", 409);
+    if (ticket.by === null && !stationFree(tickets, ticket.step, shiftInput(current).plan)) throw new StackAcresRequestError("Somebody's using that.", 409);
     const mine = { ...ticket, by: YOU, from: farmNow, until: farmNow + SERVICE.lockMs };
     return { shift: { ...presentUntil(current, farmNow), tickets: tickets.map((other) => (other === ticket ? mine : other)) } };
   });
@@ -6094,15 +6094,44 @@ export async function finishStackAcresCooking(token: string, input: { ticket: st
   let score = 0;
   await changeRestaurant(profile.id, now, (current, farmNow) => {
     const ticket = current.shift.tickets.find((other) => other.id === input.ticket);
-    if (!ticket || ticket.by !== YOU) throw new StackAcresRequestError("The kitchen took that one back.", 409);
+    if (!ticket || ticket.by !== YOU || (ticket.step !== "prep" && ticket.step !== "cook" && ticket.step !== "plate")) {
+      throw new StackAcresRequestError("The kitchen took that one back.", 409);
+    }
     if (farmNow - ticket.from < COOK_MIN_MS) throw new StackAcresRequestError("That was too quick.", 409);
-    const step = ticket.step as CookStep;
+    const { step } = ticket;
     score = cookScore(step, cookSeed(current.seed, ticket), input.presses.slice(0, MAX_PRESSES));
     const done = { ...ticket, scores: { ...ticket.scores, [step]: score } };
     advanceTicket(done, farmNow);
     return { shift: { ...presentUntil(current, farmNow), tickets: current.shift.tickets.map((other) => (other === ticket ? done : other)) } };
   });
   return { ...(await view(profile, now)), cooked: { score } };
+}
+
+export async function pickUpStackAcresRestaurantPlate(token: string, input: { ticket: string }, now = new Date()): Promise<StackAcresView> {
+  const profile = await ensureProfile(token);
+  await changeRestaurant(profile.id, now, (current, farmNow) => {
+    const { tickets } = current.shift;
+    if (tickets.some((ticket) => ticket.by === YOU)) throw new StackAcresRequestError("Finish the order you have in hand first.", 409);
+    const ticket = plateToPickUp(tickets);
+    if (ticket?.id !== input.ticket) throw new StackAcresRequestError("That plate has moved on.", 409);
+    const plate = { ...ticket, by: YOU, from: farmNow, until: Math.min(farmNow + SERVICE.carryMs, ticket.orderedAt + SERVICE.foodPatience) };
+    return { shift: { ...presentUntil(current, farmNow), tickets: tickets.map((other) => (other === ticket ? plate : other)) } };
+  });
+  return view(profile, now);
+}
+
+export async function serveStackAcresRestaurantPlate(token: string, input: { ticket: string; seat: string }, now = new Date()): Promise<StackAcresView> {
+  const profile = await ensureProfile(token);
+  await changeRestaurant(profile.id, now, (current, farmNow) => {
+    const { tickets } = current.shift;
+    const ticket = carriedPlate(tickets);
+    if (ticket?.id !== input.ticket) throw new StackAcresRequestError("You aren't carrying that plate.", 409);
+    if (ticket.seat !== input.seat) throw new StackAcresRequestError("Take this plate to the marked guest.", 409);
+    const served = { ...ticket };
+    advanceTicket(served, farmNow);
+    return { shift: { ...presentUntil(current, farmNow), tickets: tickets.map((other) => (other === ticket ? served : other)) } };
+  });
+  return view(profile, now);
 }
 
 /** Walks away from a station: the ticket goes straight back in the queue. Nothing to let go of is fine. */

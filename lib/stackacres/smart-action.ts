@@ -258,7 +258,9 @@ export function interactWordForTag(tag: string): string | null {
     case "restaurant-cook":
       return "Cook";
     case "restaurant-plate":
-      return "Plate";
+      return "Use counter";
+    case "restaurant-seat":
+      return "Serve";
     case "lounge-card-table":
       return "Play";
     case "signpost":

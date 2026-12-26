@@ -300,7 +300,7 @@ export function composeRestaurantRoom<T extends RoomSpec>(base: T, layout: reado
   const placed = layout.filter(isPlacedPiece);
   const props = placed.flatMap((item) => {
     const def = RESTAURANT_ITEMS[item.kind];
-    const tag = def.role && PIECE_TAGS[def.role];
+    const tag = def.role === "chair" ? `restaurant-seat:${item.id}` : def.role && PIECE_TAGS[def.role];
     return restaurantPieces(item.kind, def.role === "chair" ? chairFaces(layout, item) : "r").map((piece) => ({
       frame: piece.frame,
       frames: [piece.frame],
@@ -323,7 +323,7 @@ export function composeRestaurantRoom<T extends RoomSpec>(base: T, layout: reado
 
 /** The same string for the same floor, whatever order it is stored in. */
 export function restaurantFingerprint(layout: readonly RestaurantPlacement[]): string {
-  return layout.filter(isPlacedPiece).map((item) => `${item.kind}@${item.tx},${item.ty}`).sort().join("|");
+  return layout.filter(isPlacedPiece).map((item) => `${item.id}:${item.kind}@${item.tx},${item.ty}`).sort().join("|");
 }
 
 export interface RestaurantPiece {

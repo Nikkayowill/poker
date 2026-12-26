@@ -2541,7 +2541,10 @@ describe("the currency wall", () => {
       "restaurant-hire",
       // Move no Gold: menus, and furniture already owned.
       "restaurant-menu",
+      "restaurant-pick-up",
       "restaurant-place",
+      // Moves no Gold: hands a plate to the guest. The till has its own settlement.
+      "restaurant-serve",
       // SPENDS Gold when the Market delivers, refunded if the fridge can't take it; from the pack it moves none.
       "restaurant-stock",
       "retire",

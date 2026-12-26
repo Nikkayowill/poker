@@ -106,6 +106,8 @@ export type Action =
   | { action: "restaurant-attend" }
   | { action: "restaurant-cook"; ticket: string }
   | { action: "restaurant-dish-up"; ticket: string; presses: number[] }
+  | { action: "restaurant-pick-up"; ticket: string }
+  | { action: "restaurant-serve"; ticket: string; seat: string }
   | { action: "restaurant-drop" }
   | { action: "restaurant-collect" }
   // The Deep Woods hunting actions are server-authoritative: the client only

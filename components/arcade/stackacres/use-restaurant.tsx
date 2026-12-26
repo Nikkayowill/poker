@@ -10,7 +10,7 @@ import { inService, restaurantStatus, settleRestaurant, type RestaurantState, ty
 import { COOK_MIN_MS, type CookStep } from "@/lib/stackacres/restaurant-cooking";
 import { restaurantPlan } from "@/lib/stackacres/restaurant-layout";
 import { dishLabel, type DishId } from "@/lib/stackacres/restaurant-menu";
-import { YOU, cookSeed, shiftAt, ticketFor, ticketStatus, type TicketStatus } from "@/lib/stackacres/restaurant-shift";
+import { YOU, carriedPlate, cookSeed, plateToPickUp, shiftAt, ticketFor, ticketStatus, type TicketStatus } from "@/lib/stackacres/restaurant-shift";
 import { RestaurantPicture } from "./grocery-art";
 import { useRestaurantArrange } from "./restaurant-arrange";
 import { RestaurantCookGame } from "./restaurant-cook-game";
@@ -198,7 +198,33 @@ export function useRestaurant({
   const forSale = view !== null && !view.owned;
   const onTap = useCallback(
     (what: RestaurantTap) => {
-      if (what === "prep" || what === "cook" || what === "plate") {
+      if (typeof what === "object" || what === "plate") {
+        const saved = stateRef.current;
+        if (!saved || cookingRef.current) return;
+        void handingIn.current.then(async () => {
+          const current = stateRef.current;
+          if (!current) return;
+          const { tickets } = settleRestaurant(current, farmNow()).shift;
+          const carried = carriedPlate(tickets);
+          if (typeof what === "object") {
+            if (!carried) return;
+            const result = await act({ action: "restaurant-serve", ticket: carried.id, seat: what.seat });
+            setNotice(result.ok ? "Order served." : result.message);
+          } else if (carried) {
+            setNotice("Take this plate to the marked guest.");
+          } else {
+            const ready = plateToPickUp(tickets);
+            if (!ready) {
+              startCooking("plate");
+              return;
+            }
+            const result = await act({ action: "restaurant-pick-up", ticket: ready.id });
+            setNotice(result.ok ? null : result.message);
+          }
+        });
+        return;
+      }
+      if (what === "prep" || what === "cook") {
         startCooking(what);
         return;
       }
@@ -206,7 +232,7 @@ export function useRestaurant({
       if (what === "sign") setSelling(forSale);
       else setDesk({ tab: what === "fridge" ? "fridge" : "till", focus: null });
     },
-    [forSale, startCooking],
+    [act, farmNow, forSale, startCooking],
   );
   const onStaffTap = useCallback((name: string) => setDesk({ tab: "staff", focus: name }), []);
 
@@ -271,7 +297,9 @@ function RoomStrip({ state, now, notice }: { state: RestaurantState; now: number
   const { title, fix } = restaurantStatus(state, now);
   const { tickets, waiting } = state.shift;
   const open = tickets.filter((ticket) => ticket.step !== "eat" && ticket.step !== "clear");
-  const say = notice ?? (open.length === 0 ? fix : null);
+  const carried = carriedPlate(tickets);
+  const ready = plateToPickUp(tickets);
+  const say = notice ?? (carried ? `Carrying ${dishLabel(carried.dish)}. Serve the guest at the marked seat.` : ready ? "Pick up the order at the pass-through counter." : open.length === 0 ? fix : null);
   return (
     <section className="sa-restaurant-strip" aria-label="The restaurant">
       <div className="sa-restaurant-strip-head">
@@ -283,7 +311,7 @@ function RoomStrip({ state, now, notice }: { state: RestaurantState; now: number
           {open.slice(0, SHOWN_TICKETS).map((ticket) => (
             <li key={ticket.id} className={clsx(ticket.by === null && "is-waiting")} title={dishLabel(ticket.dish)}>
               <RestaurantPicture name={`plate-${ticket.dish}`} width={32} height={28} />
-              <span>{ticket.by === null && ticket.step === "cook" ? "To cook" : ticket.by === null && ticket.step === "plate" ? "To plate" : STATUS_WORDS[ticketStatus(ticket)]}</span>
+              <span>{ticket === carried ? "Carrying" : ticket.by === null && ticket.step === "cook" ? "To cook" : ticket.by === null && ticket.step === "plate" ? "To plate" : STATUS_WORDS[ticketStatus(ticket)]}</span>
             </li>
           ))}
           {open.length > SHOWN_TICKETS && <li className="is-more">+{open.length - SHOWN_TICKETS}</li>}

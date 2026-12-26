@@ -1,4 +1,5 @@
 import { STACKACRES_DAY_MS, STACKACRES_HOUR_MS, gameHourAt } from "@/lib/stackacres/clock";
+import { RESTAURANT_ROOM, restaurantPlan, type RestaurantPlacement } from "@/lib/stackacres/restaurant-layout";
 import { expect, test, type BrowserContext, type Page } from "./fixtures";
 
 /**
@@ -16,12 +17,13 @@ interface Scene {
 interface Ticket {
   id: string;
   step: string;
+  seat: string;
   by: string | null;
   scores: Record<string, number>;
 }
 interface Farm {
   clock: { serverNowMs: number; offsetMs: number };
-  restaurant: { owned: boolean; state: { layout: { kind: string }[]; shift: { tickets: Ticket[] } } | null };
+  restaurant: { owned: boolean; state: { layout: RestaurantPlacement[]; shift: { tickets: Ticket[] } } | null };
 }
 
 /** Where to tap in the room: the starting prep board, stove and counter, and where to stand near them. */
@@ -51,7 +53,7 @@ async function openFarm(page: Page) {
   await page.waitForFunction(() => "__stackacres" in window, null, { timeout: 60_000 });
 }
 
-test("buy the restaurant, furnish it, and cook a lunch order by hand", async ({ context, page }) => {
+test("buy the restaurant, furnish it, and serve a hand-cooked lunch order", async ({ context, page }) => {
   test.setTimeout(180_000);
   const { profile } = (await (await context.request.post("/api/profile")).json()) as { profile: { id: string } };
   expect((await context.request.post("/api/admin/session", { data: { secret: "playwright-admin-secret" } })).ok()).toBe(true);
@@ -130,5 +132,15 @@ test("buy the restaurant, furnish it, and cook a lunch order by hand", async ({ 
 
   await tap(page, COUNTER);
   for (const part of ["Base", "Main", "Side", "Garnish"]) await page.locator(".sa-cook-part", { hasText: part }).click();
-  await expect.poll(async () => (await mine())?.step ?? "gone", { timeout: 15_000 }).toMatch(/serve|eat|clear|gone/);
+  await expect(page.getByText("Pick up the order at the pass-through counter.")).toBeVisible();
+  await tap(page, COUNTER);
+  await expect(page.getByText(/Carrying .* marked seat/)).toBeVisible();
+  const state = (await read(context)).restaurant.state!;
+  const ticket = state.shift.tickets.find((order) => order.id === id)!;
+  expect(ticket.by).toBe("you");
+  const { serveFrom } = restaurantPlan(state.layout).seats.find((seat) => seat.id === ticket.seat)!;
+  const tile = RESTAURANT_ROOM.tile;
+  await tap(page, { x: (serveFrom.tx + 0.5) * tile, y: (serveFrom.ty + 0.5) * tile });
+  await expect(page.getByText("Order served.", { exact: true })).toBeVisible();
+  await expect.poll(async () => (await mine())?.step).toBe("eat");
 });

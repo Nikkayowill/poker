@@ -1,4 +1,5 @@
 import { STACKACRES_DAY_MS, STACKACRES_HOUR_MS, gameHourAt } from "@/lib/stackacres/clock";
+import { RESTAURANT_ROOM, restaurantPlan, type RestaurantPlacement } from "@/lib/stackacres/restaurant-layout";
 import { expect, test, type BrowserContext, type Page } from "./fixtures";
 import { enterFarm, grantAccess, unlockAdmin } from "./farm";
 
@@ -7,7 +8,7 @@ import { enterFarm, grantAccess, unlockAdmin } from "./farm";
  * an order cooked by hand through all three rounds. Needs CHRONO_DELOREAN_MODE=1 on the server to bring lunch round.
  */
 
-test.use({ viewport: { width: 932, height: 430 } });
+test.use({ hasTouch: true, viewport: { width: 932, height: 430 } });
 
 interface Scene {
   placeFarmer: (area: string, at: { x: number; y: number }) => Promise<void>;
@@ -17,12 +18,14 @@ interface Scene {
 interface Ticket {
   id: string;
   step: string;
+  seat: string;
   by: string | null;
   scores: Record<string, number>;
 }
 interface Farm {
   clock: { serverNowMs: number; offsetMs: number };
-  restaurant: { owned: boolean; state: { layout: { kind: string }[]; shift: { tickets: Ticket[] } } | null };
+  bakery: Farm["restaurant"];
+  restaurant: { owned: boolean; state: { layout: RestaurantPlacement[]; shift: { tickets: Ticket[] } } | null };
 }
 
 /** Where to tap in the room: the starting prep board, stove and counter, and where to stand near them. */
@@ -49,22 +52,25 @@ async function openFarm(page: Page) {
   await enterFarm(page);
 }
 
-test("buy the restaurant, furnish it, and cook a lunch order by hand", async ({ context, page }) => {
-  test.setTimeout(180_000);
+async function prepareFarm(context: BrowserContext, page: Page) {
   const { profile } = (await (await context.request.post("/api/profile")).json()) as { profile: { id: string } };
   await unlockAdmin(context.request);
   await grantAccess(context.request, profile.id);
   expect((await context.request.post("/api/profile/onboarding")).ok()).toBe(true);
   expect((await context.request.post("/api/admin/gold/adjust", { data: { profileId: profile.id, delta: 100_000 } })).ok()).toBe(true);
-  const admin = (await context.cookies()).concat(await context.cookies(`${new URL(test.info().project.use.baseURL!).origin}/api/admin`));
-  await context.addCookies(admin.filter((cookie) => cookie.path === "/api/admin").map((cookie) => ({ ...cookie, path: "/api/dev" })));
-  test.skip(!(await context.request.get("/api/dev/chrono-delorean")).ok(), "Start the server with CHRONO_DELOREAN_MODE=1 to move its clock");
   await page.addInitScript(() => {
     HTMLMediaElement.prototype.play = () => Promise.resolve();
     window.localStorage.setItem("sa-ray-welcomed", "1");
   });
   await act(context, { action: "begin-day" });
+}
 
+test("buy the restaurant, furnish it, and serve a hand-cooked lunch order", async ({ context, page }) => {
+  test.setTimeout(180_000);
+  await prepareFarm(context, page);
+  const admin = (await context.cookies()).concat(await context.cookies(`${new URL(test.info().project.use.baseURL!).origin}/api/admin`));
+  await context.addCookies(admin.filter((cookie) => cookie.path === "/api/admin").map((cookie) => ({ ...cookie, path: "/api/dev" })));
+  test.skip(!(await context.request.get("/api/dev/chrono-delorean")).ok(), "Start the server with CHRONO_DELOREAN_MODE=1 to move its clock");
   // The door is shut until it's bought.
   await openFarm(page);
   await place(page, "city", { x: 786, y: 640 });
@@ -122,11 +128,69 @@ test("buy the restaurant, furnish it, and cook a lunch order by hand", async ({ 
   await expect(round).toHaveCount(0);
 
   await tap(page, STOVE);
-  await expect(page.getByRole("button", { name: "Heat", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^(Heat|Mix)$/ })).toBeVisible();
   await expect.poll(async () => (await mine())?.step, { timeout: 15_000 }).toBe("plate");
   await expect(round).toHaveCount(0);
 
   await tap(page, COUNTER);
   for (const part of ["Base", "Main", "Side", "Garnish"]) await page.locator(".sa-cook-part", { hasText: part }).click();
-  await expect.poll(async () => (await mine())?.step ?? "gone", { timeout: 15_000 }).toMatch(/serve|eat|clear|gone/);
+  await expect(round).toHaveCount(0);
+  await expect(page.getByText("Pick up the order at the pass-through counter.")).toBeVisible();
+  await tap(page, COUNTER);
+  await expect(page.getByText(/Carrying .* marked seat/)).toBeVisible();
+  const state = (await read(context)).restaurant.state!;
+  const ticket = state.shift.tickets.find((order) => order.id === id)!;
+  expect(ticket.by).toBe("you");
+  const { serveFrom } = restaurantPlan(state.layout).seats.find((seat) => seat.id === ticket.seat)!;
+  const tile = RESTAURANT_ROOM.tile;
+  await tap(page, { x: (serveFrom.tx + 0.5) * tile, y: (serveFrom.ty + 0.5) * tile });
+  await expect(page.getByText("Order served.", { exact: true })).toBeVisible();
+  await expect.poll(async () => (await mine())?.step).toBe("eat");
+});
+
+
+test("work the bakery before buying it and keep its till separate", async ({ context, page }) => {
+  await page.setViewportSize({ width: 812, height: 375 });
+  await prepareFarm(context, page);
+  await openFarm(page);
+  await place(page, "city", { x: 682, y: 440 });
+  await tap(page, { x: 682, y: 372 });
+  const board = page.getByRole("dialog", { name: "The bakery is for sale" });
+  await board.getByRole("button", { name: "Work a shift" }).click();
+  await expect(page.getByText("Paid shift", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Arrange", exact: true })).toHaveCount(0);
+  await place(page, "restaurant", KITCHEN);
+  const round = page.getByRole("dialog", { name: /^(Fold|Cook|Plate): / });
+  await tap(page, PREP);
+  await expect(page.getByRole("button", { name: "Fold left" })).toBeInViewport({ ratio: 0.98 });
+  await page.waitForTimeout(1_400);
+  await page.getByRole("button", { name: "Fold left" }).tap();
+  await expect(round).toHaveCount(0);
+  await tap(page, STOVE);
+  await expect(page.getByRole("button", { name: /Rotate tray/ })).toBeInViewport({ ratio: 0.98 });
+  await page.waitForTimeout(2_700);
+  await page.getByRole("button", { name: /Rotate tray/ }).tap();
+  await expect(round).toHaveCount(0, { timeout: 15_000 });
+  await tap(page, COUNTER);
+  for (const part of ["Base", "Main", "Side", "Garnish"]) await page.locator(".sa-cook-part", { hasText: part }).click();
+  await expect(round).toHaveCount(0);
+  await expect(page.getByText(/Pick up the order/)).toBeVisible();
+  await tap(page, COUNTER);
+  await expect(page.getByText(/Carrying .* marked seat/)).toBeVisible();
+  const { bakery, restaurant } = await read(context);
+  expect(restaurant.state).toBeNull();
+  expect(bakery.owned).toBe(false);
+  const state = bakery.state!;
+  const { serveFrom } = restaurantPlan(state.layout).seats.find((seat) => seat.id === state.shift.tickets[0].seat)!;
+  const destination = { x: (serveFrom.tx + 0.5) * RESTAURANT_ROOM.tile, y: (serveFrom.ty + 0.5) * RESTAURANT_ROOM.tile };
+  const marker = await page.evaluate(({ x, y }) => (window as unknown as { __stackacres: { scene: Scene } }).__stackacres.scene.clientPointFor(x, y), destination);
+  const orders = await page.locator(".sa-restaurant-strip").boundingBox();
+  expect(orders!.x + orders!.width).toBeLessThan(marker.x);
+  await tap(page, destination);
+  await page.getByRole("button", { name: /Collect .*Gold/ }).click();
+  await board.getByRole("button", { name: /Collect .*Gold/ }).click();
+  await board.getByRole("button", { name: "Buy it" }).click();
+  await expect(board).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Arrange", exact: true })).toBeVisible();
+  expect((await read(context)).bakery.owned).toBe(true);
 });

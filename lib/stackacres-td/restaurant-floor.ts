@@ -8,7 +8,8 @@
  */
 
 import { RESTAURANT_DOOR, cellKey, seatApproach, type RestaurantPlan, type Seat, type Station } from "@/lib/stackacres/restaurant-layout";
-import { YOU, stationsFor, type RestaurantHire, type Shift, type Ticket } from "@/lib/stackacres/restaurant-shift";
+import { YOU, carriedPlate, stationsFor, type RestaurantHire, type Shift, type Ticket } from "@/lib/stackacres/restaurant-shift";
+import { platePicture } from "@/lib/stackacres/restaurant-menu";
 import type { CookStep } from "@/lib/stackacres/restaurant-cooking";
 import type { Dir } from "./npc-routine";
 import { sameTile, standingAt, stepWalk, type Act, type Router, type Tile, type Walker, type WalkerView } from "./work-board";
@@ -62,6 +63,7 @@ export class RestaurantFloor {
   private readonly queue: Tile[];
   private readonly home = new Map<string, Stop>();
   private pieces: FloorPiece[] = [];
+  deliverySeat: Seat | undefined;
   private started = false;
 
   constructor(
@@ -123,6 +125,7 @@ export class RestaurantFloor {
 
   sync(shift: Shift): void {
     const seats = new Map(this.plan.seats.map((seat) => [seat.id, seat]));
+    this.deliverySeat = seats.get(carriedPlate(shift.tickets)?.seat ?? "");
     const live = new Set(shift.tickets.map((ticket) => `${ticket.id}:${ticket.step}`));
     for (const key of this.stationOf.keys()) if (!live.has(key)) this.stationOf.delete(key);
     const held = new Set([...this.stationOf.values()].map((s) => s.id));
@@ -143,11 +146,11 @@ export class RestaurantFloor {
       }
       if (!seat) continue;
       const pass = this.plan.pass[Math.floor(up / 2) % Math.max(1, this.plan.pass.length)];
-      if (ticket.step === "serve" && pass) {
-        pieces.push({ key: `up:${ticket.id}`, piece: `plate-${ticket.dish}`, at: { tx: pass.at.tx + (up % 2), ty: pass.at.ty } });
+      if (ticket.step === "serve" && ticket.by !== YOU && pass) {
+        pieces.push({ key: `up:${ticket.id}`, piece: platePicture(ticket.dish), at: { tx: pass.at.tx + (up % 2), ty: pass.at.ty } });
         up += 1;
       }
-      if (ticket.step === "eat") pieces.push({ key: `on:${ticket.id}`, piece: `plate-${ticket.dish}`, at: seat.plate });
+      if (ticket.step === "eat") pieces.push({ key: `on:${ticket.id}`, piece: platePicture(ticket.dish), at: seat.plate });
       if (ticket.step === "clear") pieces.push({ key: `on:${ticket.id}`, piece: "plate-empty", at: seat.plate });
       if (ticket.by !== null && (ticket.step === "serve" || ticket.step === "clear")) {
         const table: Stop = { at: seat.serveFrom, face: "up", act: "give", ms: 500 };

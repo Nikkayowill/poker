@@ -22,7 +22,7 @@ import { STACKACRES_DAY_MS, STACKACRES_HOUR_MS } from "./clock";
 import { hourlyWage, workRate } from "./grocery-crew";
 import type { CookStep } from "./restaurant-cooking";
 import { missingToOpen, type RestaurantPlan } from "./restaurant-layout";
-import { dishPrice, platesLeft, takeIngredients, type DishId, type Fridge, type RestaurantMenu, type ShiftId } from "./restaurant-menu";
+import { dishPrice, platesLeft, takeIngredients, type DishId, type Fridge, type RestaurantMenu, type ShiftId, type Venue } from "./restaurant-menu";
 
 export const STAFF_ROLES = ["host", "cook", "server"] as const;
 export type StaffRole = (typeof STAFF_ROLES)[number];
@@ -45,6 +45,13 @@ export const SHIFTS: Readonly<Record<ShiftId, { label: string; opens: number; cl
   dinner: { label: "Dinner", opens: 17, closes: 22, guests: 18 },
 };
 
+export const BAKERY_SHIFTS: typeof SHIFTS = {
+  lunch: { label: "Breakfast", opens: 6, closes: 10, guests: 12 },
+  dinner: { label: "Tea", opens: 12, closes: 16, guests: 14 },
+};
+
+export const hoursFor = (venue?: Venue) => venue === "bakery" ? BAKERY_SHIFTS : SHIFTS;
+
 export const SERVICE = {
   /** How long each step takes an ordinary worker. */
   ms: { seat: 3_000, prep: 4_500, cook: 6_500, plate: 2_500, serve: 5_000, eat: 9_000, clear: 2_500 },
@@ -55,6 +62,7 @@ export const SERVICE = {
   foodPatience: 80_000,
   /** The player's hold on a station, and how long being in the room lasts without word from the browser. */
   lockMs: 14_000,
+  carryMs: 25_000,
   presentMs: 45_000,
   /** Perfect cooking on all three steps adds this much to the bill. */
   qualityBonus: 0.3,
@@ -66,6 +74,19 @@ export const SERVICE = {
   /** An unwatched crew runs a little under its best. */
   awayPace: 0.85,
 } as const;
+
+export const EMPLOYEE_PATIENCE = 180_000;
+export const MAX_PAID_ORDERS = 6;
+export const ORDER_WAGE = 35;
+export const QUALITY_TIP = 25;
+
+function orderQuality({ prep = 0, cook = 0, plate = 0 }: Ticket["scores"]) {
+  return (prep + cook + plate) / 3;
+}
+
+export function orderWage(ticket: Ticket) {
+  return ORDER_WAGE + Math.round(QUALITY_TIP * orderQuality(ticket.scores));
+}
 
 export const YOU = "you";
 /** Marks a step guests do for themselves because nobody is hired for it. */
@@ -93,6 +114,15 @@ export interface Ticket {
   scores: Partial<Record<CookStep, number>>;
 }
 
+/** A ready plate can be collected by the player, including during self-service. */
+export function plateToPickUp(tickets: readonly Ticket[]): Ticket | undefined {
+  return tickets.find((ticket) => ticket.step === "serve" && (ticket.by === null || ticket.by === SELF));
+}
+
+export function carriedPlate(tickets: readonly Ticket[]): Ticket | undefined {
+  return tickets.find((ticket) => ticket.step === "serve" && ticket.by === YOU);
+}
+
 export interface WaitingGuest {
   id: string;
   guest: string;
@@ -103,6 +133,9 @@ export interface WaitingGuest {
 }
 
 export interface Shift {
+  venue?: Venue;
+  /** Employer-provided orders have no access to the owner's stock or staff. */
+  employee?: { day: number; orders: number };
   /** Settled up to here, in farm ms. */
   at: number;
   presentUntil: number;
@@ -150,9 +183,10 @@ export function ticketStatus(ticket: Pick<Ticket, "step" | "by">): TicketStatus 
 }
 
 /** The shift running at this farm time, or null between them. */
-export function shiftAt(farmMs: number): ShiftId | null {
+export function shiftAt(farmMs: number, venue?: Venue): ShiftId | null {
   const hour = (((farmMs % STACKACRES_DAY_MS) + STACKACRES_DAY_MS) % STACKACRES_DAY_MS) / STACKACRES_HOUR_MS;
-  return hour >= SHIFTS.lunch.opens && hour < SHIFTS.lunch.closes ? "lunch" : hour >= SHIFTS.dinner.opens && hour < SHIFTS.dinner.closes ? "dinner" : null;
+  const { lunch, dinner } = hoursFor(venue);
+  return hour >= lunch.opens && hour < lunch.closes ? "lunch" : hour >= dinner.opens && hour < dinner.closes ? "dinner" : null;
 }
 
 export interface Arrival {
@@ -165,7 +199,7 @@ export interface Arrival {
 }
 
 /** Everyone who comes to eat on one game day, in order. The same day always brings the same people. */
-export function arrivalsOn(seed: number, day: number): Arrival[] {
+export function arrivalsOn(seed: number, day: number, venue?: Venue): Arrival[] {
   const random = mulberry32(hashString(`restaurant:${seed}:${day}`));
   const guests = [...STORE_SHOPPERS];
   for (let i = guests.length - 1; i > 0; i--) {
@@ -174,7 +208,7 @@ export function arrivalsOn(seed: number, day: number): Arrival[] {
   }
   const out: Arrival[] = [];
   for (const shift of ["lunch", "dinner"] as const) {
-    const { opens, closes, guests: count } = SHIFTS[shift];
+    const { opens, closes, guests: count } = hoursFor(venue)[shift];
     // The last guests come in half an hour before closing.
     const gap = ((closes - opens - 0.5) * STACKACRES_HOUR_MS) / count;
     for (let i = 0; i < count; i++) {
@@ -193,9 +227,12 @@ export function arrivalsOn(seed: number, day: number): Arrival[] {
 const COOK_MS = SERVICE.ms.prep + SERVICE.ms.cook + SERVICE.ms.plate;
 
 const crewFor = (staff: readonly RestaurantHire[], role: StaffRole) => staff.filter((hire) => hire.role === role);
-function paceOf(name: string): number {
+export function paceOf(name: string, role: StaffRole): number {
   const person = storePerson(name);
-  return person ? workRate(person) : 1;
+  if (!person) return 1;
+  // Use kitchen hands for a cook and walking speed for floor service.
+  const job = role === "cook" ? "cashier" : role === "server" ? "stocker" : "produce";
+  return workRate({ ...person, job });
 }
 
 /** Guests an unwatched crew can feed in one game hour, and what holds it to that. */
@@ -203,7 +240,7 @@ export function crewPace({ plan, staff }: Pick<ShiftInput, "plan" | "staff">): {
   const cooks = crewFor(staff, "cook");
   if (missingToOpen(plan).length > 0) return { perHour: 0, heldBy: "closed" };
   if (cooks.length === 0) return { perHour: 0, heldBy: "cook" };
-  const total = (role: StaffRole) => crewFor(staff, role).reduce((sum, hire) => sum + paceOf(hire.name), 0) || 1 / SERVICE.selfServe;
+  const total = (role: StaffRole) => crewFor(staff, role).reduce((sum, hire) => sum + paceOf(hire.name, role), 0) || 1 / SERVICE.selfServe;
   const limits = [
     { heldBy: "cook" as const, perHour: (STACKACRES_HOUR_MS / COOK_MS) * total("cook") },
     { heldBy: "stoves" as const, perHour: (STACKACRES_HOUR_MS / SERVICE.ms.cook) * plan.stoves.length },
@@ -231,7 +268,7 @@ export function tipRate(ambiance: number): number {
 
 /** What a finished ticket pays: the plate, more for good cooking, and a tip that shrinks with a slow kitchen. */
 export function ticketPay(ticket: Pick<Ticket, "dish" | "scores">, ambiance: number, waitedMs: number): number {
-  const quality = ((ticket.scores.prep ?? 0) + (ticket.scores.cook ?? 0) + (ticket.scores.plate ?? 0)) / 3;
+  const quality = orderQuality(ticket.scores);
   const bill = Math.round(dishPrice(ticket.dish) * (1 + SERVICE.qualityBonus * quality));
   const patience = 1 - Math.max(0, Math.min(1, (waitedMs - 25_000) / 45_000));
   return bill + Math.round(bill * tipRate(ambiance) * patience);
@@ -247,6 +284,16 @@ export function pickDish(menu: readonly DishId[], fridge: Fridge, taste: number)
 export function settleShift(state: ShiftState, input: ShiftInput, now: number): ShiftState {
   const { shift } = state;
   if (now <= shift.at) return state;
+  // A paid order is a single guest. Only delivering it in person earns wages.
+  if (shift.employee) {
+    const tickets = shift.tickets.flatMap((ticket): Ticket[] => {
+      if (ticket.step === "eat") return (ticket.until ?? 0) > now ? [ticket] : [];
+      if (now >= ticket.orderedAt + EMPLOYEE_PATIENCE) return [];
+      if (ticket.until !== null && ticket.until <= now) return [{ ...ticket, by: null, from: ticket.until, until: null }];
+      return [ticket];
+    });
+    return { ...state, shift: { ...shift, tickets, at: now } };
+  }
   const run = new Run(state, input);
   if (missingToOpen(input.plan).length > 0) {
     run.closeOut();
@@ -288,7 +335,7 @@ class Run {
 
   done(at: number): ShiftState {
     return {
-      shift: { at, presentUntil: this.was.shift.presentUntil, waiting: this.waiting, tickets: this.tickets, busyUntil: this.busyUntil, served: this.served, lost: this.lost },
+      shift: { ...this.was.shift, at, waiting: this.waiting, tickets: this.tickets, busyUntil: this.busyUntil, served: this.served, lost: this.lost },
       fridge: this.fridge,
       till: this.till,
     };
@@ -297,7 +344,7 @@ class Run {
   private arrivals(from: number, to: number): Arrival[] {
     const out: Arrival[] = [];
     for (let day = Math.floor(from / STACKACRES_DAY_MS); day <= Math.floor(to / STACKACRES_DAY_MS); day++) {
-      for (const arrival of arrivalsOn(this.input.seed, day)) if (arrival.at > from && arrival.at <= to) out.push(arrival);
+      for (const arrival of arrivalsOn(this.input.seed, day, this.was.shift.venue)) if (arrival.at > from && arrival.at <= to) out.push(arrival);
     }
     return out;
   }
@@ -305,7 +352,7 @@ class Run {
   payWages(from: number, to: number): void {
     let open = 0;
     for (let day = Math.floor(from / STACKACRES_DAY_MS); day <= Math.floor(to / STACKACRES_DAY_MS); day++) {
-      for (const { opens, closes } of Object.values(SHIFTS)) {
+      for (const { opens, closes } of Object.values(hoursFor(this.was.shift.venue))) {
         const start = day * STACKACRES_DAY_MS + opens * STACKACRES_HOUR_MS;
         open += Math.max(0, Math.min(to, start + (closes - opens) * STACKACRES_HOUR_MS) - Math.max(from, start));
       }
@@ -388,7 +435,7 @@ class Run {
   /** Sat down: they order, and the ingredients leave the fridge there and then. */
   private order(guest: WaitingGuest, t: number): void {
     const day = Number(guest.id.slice(0, guest.id.indexOf("-")));
-    const arrival = arrivalsOn(this.input.seed, day).find((other) => other.id === guest.id);
+    const arrival = arrivalsOn(this.input.seed, day, this.was.shift.venue).find((other) => other.id === guest.id);
     const dish = arrival ? pickDish(this.input.menu[arrival.shift], this.fridge, arrival.taste) : null;
     const left = dish && takeIngredients(this.fridge, dish);
     if (!dish || !left || guest.seat === null) return this.leave(guest);
@@ -417,7 +464,7 @@ class Run {
     const free = (role: StaffRole) => crewFor(staff, role).filter((hire) => !busy.has(hire.name));
     const claim = (task: { by: string | null; until: number | null }, name: string, ms: number) => {
       task.by = name;
-      task.until = t + Math.round(name === SELF ? ms * SERVICE.selfServe : ms / paceOf(name));
+      task.until = t + Math.round(name === SELF ? ms * SERVICE.selfServe : ms / paceOf(name, staff.find((hire) => hire.name === name)!.role));
       if (name !== SELF) busy.add(name);
     };
 

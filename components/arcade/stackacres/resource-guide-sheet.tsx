@@ -5,11 +5,9 @@ import clsx from "clsx";
 import { ArrowLeft } from "lucide-react";
 import { inventoryQuantity, type StackAcresInventory } from "@/lib/stackacres/inventory";
 import {
-  GUIDE_DESTINATION_LABELS,
   GUIDE_ITEM_IDS,
   isObtainable,
   resourceGuideEntry,
-  type GuideDestinationId,
   type GuideItemId,
   type ResourceGuideEntry,
 } from "@/lib/stackacres/resource-guide";
@@ -24,10 +22,7 @@ function ItemIcon({ entry, size }: { entry: ResourceGuideEntry; size: number }) 
   return <StackAcresIcon name={entry.icon as PainterName} size={size} />;
 }
 
-export function FarmItems({ inventory, onOpenDestination }: {
-  inventory: StackAcresInventory;
-  onOpenDestination: (destination: GuideDestinationId) => void;
-}) {
+export function FarmItems({ inventory }: { inventory: StackAcresInventory }) {
   const [selected, setSelected] = useState<GuideItemId | null>(null);
   const [showAll, setShowAll] = useState(false);
   const content = useRef<HTMLDivElement>(null);
@@ -67,15 +62,6 @@ export function FarmItems({ inventory, onOpenDestination }: {
                   <strong>{use.label}</strong>
                   {use.detail && <small>{use.detail}</small>}
                 </span>
-                {use.destination && (
-                  <button
-                    type="button"
-                    className="sa-cta sa-guide-go"
-                    onClick={() => onOpenDestination(use.destination!)}
-                  >
-                    {GUIDE_DESTINATION_LABELS[use.destination]}
-                  </button>
-                )}
               </li>
             ))}
           </ul>
@@ -88,15 +74,6 @@ export function FarmItems({ inventory, onOpenDestination }: {
                   <strong>{source.label}</strong>
                   {!source.open && <small>Not open yet. {source.note}</small>}
                 </span>
-                {source.open && source.destination && (
-                  <button
-                    type="button"
-                    className="sa-cta sa-guide-go"
-                    onClick={() => onOpenDestination(source.destination!)}
-                  >
-                    {GUIDE_DESTINATION_LABELS[source.destination]}
-                  </button>
-                )}
               </li>
             ))}
           </ul>

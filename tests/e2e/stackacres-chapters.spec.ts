@@ -1,7 +1,7 @@
 import { expect, test, type BrowserContext, type Page } from "./fixtures";
 import { doorOf, enterFarm, grantAccess, propCentre, setGold, standAt, unlockAdmin } from "./farm";
 
-/** The Milestones tab and Ray's celebration when a player earns one.
+/** The milestones on the Progress tab and Ray's celebration when a player earns one.
  *  The sheet itself is tests/e2e/stackacres-journal.spec.ts. */
 
 interface Handle {
@@ -61,7 +61,7 @@ test("players can inspect any milestone first", async ({ context, page }) => {
   await openStackAcres(context, page);
   await openMore(page);
   const sheet = page.getByRole("dialog", { name: "Farm menu" });
-  await sheet.getByRole("tab", { name: "Milestones" }).click();
+  await sheet.getByRole("tab", { name: "Progress" }).click();
   await expect(sheet.getByText(/in any order/)).toBeVisible();
   await expect(sheet.locator("details[open]")).toHaveCount(0);
   await sheet.getByRole("heading", { name: "Stew" }).click();
@@ -86,8 +86,8 @@ test("Fresh Greens can be earned before Bread without assigning a next milestone
   await enterAndSettle(page);
   await expect(card).toHaveCount(0);
   await openMore(page);
-  await page.getByRole("button", { name: /Milestones.*1 of 4 earned/ }).click();
-  const milestones = page.getByRole("tabpanel", { name: "Milestones" });
+  await page.getByRole("tab", { name: "Progress" }).click();
+  const milestones = page.getByRole("tabpanel", { name: "Progress" });
   await expect(milestones.locator("summary").filter({ hasText: "Fresh Greens" })).toContainText("Earned");
   await expect(milestones.locator("summary").filter({ hasText: "Bread" })).not.toContainText("Earned");
 });

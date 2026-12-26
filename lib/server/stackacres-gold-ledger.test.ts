@@ -124,6 +124,17 @@ describe("farm Gold spends and the nightly orphan sweep", () => {
     expect(sweepRefund()).toBe(0);
   });
 
+  it("never charges again for a cat the farm already owns", async () => {
+    const token = await farm(HOMESTEAD_CAT_GOLD * 2);
+    await buyStackAcresCat(token, T0);
+    // Stands in for a request that carries a different payment key.
+    ledger.debits.clear();
+
+    expect((await buyStackAcresCat(token, T0)).ownsCat).toBe(true);
+    expect(await gold(token)).toBe(HOMESTEAD_CAT_GOLD);
+    expect(ledger.debits.size).toBe(0);
+  });
+
   it("can grant an already-paid cat after a temporary farm write failure", async () => {
     const token = await farm(HOMESTEAD_CAT_GOLD);
     vi.mocked(recordStackAcresCat).mockRejectedValueOnce(new Error("store unavailable"));

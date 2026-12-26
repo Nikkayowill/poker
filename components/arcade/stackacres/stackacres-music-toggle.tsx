@@ -5,16 +5,15 @@ import { toggleSound } from "@/lib/audio/ui-sounds";
 import { setStackAcresMusicMuted } from "@/lib/audio/stackacres-music";
 import { setAmbienceMuted } from "@/lib/audio/stackacres-ambience";
 import { useStoredPreference } from "@/components/use-stored-preference";
-import { StackAcresPixelIcon } from "./stackacres-pixel-icon";
 
 /**
- * Mutes StackAcres' background sound: the music and the ambient farm bed
+ * StackAcres' background sound: the music and the ambient farm bed
  * together, as one switch.
  *
  * They are deliberately one control and not two. Both are "the noise the
  * place makes while you are standing in it", and a player who wants quiet
  * wants quiet -- offering them a music slider and a separate ambience slider
- * is a settings screen, and this is one small button in a HUD. The farm's
+ * is more than the menu needs. The farm's
  * ACTION sounds are not covered by it: those answer presses, and they follow
  * the app-wide SFX mute instead (see stackacres-farm.tsx).
  *
@@ -27,7 +26,7 @@ import { StackAcresPixelIcon } from "./stackacres-pixel-icon";
  * and it negated the old toggle's return value twice, so a fresh press
  * painted the state it had just left.
  */
-export function useFarmSoundButton() {
+export function useFarmSound() {
   const [muted, setMuted] = useStoredPreference<boolean>({
     key: "stackacresMusicMuted",
     fallback: false,
@@ -40,23 +39,10 @@ export function useFarmSoundButton() {
     },
   });
 
-  const handleClick = useCallback(() => {
+  const toggle = useCallback(() => {
     toggleSound();
     setMuted((current) => !current);
   }, [setMuted]);
 
-  return (
-    <button
-      type="button"
-      className="sa-music-toggle"
-      title={muted ? "Unmute the farm" : "Mute the farm"}
-      aria-label={muted ? "Farm sound muted" : "Farm sound playing"}
-      aria-pressed={muted}
-      data-label={muted ? "Sound off" : "Sound on"}
-      onClick={handleClick}
-    >
-      <StackAcresPixelIcon name={muted ? "mute" : "sound"} />
-      <span className="sa-sr">{muted ? "Unmute" : "Mute"} the farm</span>
-    </button>
-  );
+  return { muted, toggle };
 }

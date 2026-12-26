@@ -183,10 +183,11 @@ import { WorkshopModal, type WorkshopActionResult } from "./WorkshopModal";
 import { CityLounge } from "./city-lounge";
 import { FermentingVatModal, type VatActionResult } from "./FermentingVatModal";
 import { FarmItems } from "./resource-guide-sheet";
-import type { GuideDestinationId } from "@/lib/stackacres/resource-guide";
 import { StackAcresBarnPanel, barnCardsFor } from "./stackacres-barn-panel";
 import { stackacresExchangeDay } from "@/lib/stackacres/exchange";
-import { useFarmSoundButton } from "./stackacres-music-toggle";
+import { StackAcresLeaveFarm } from "./stackacres-leave-farm";
+import { StackAcresMenuSettings } from "./stackacres-menu-settings";
+import { useFarmSound } from "./stackacres-music-toggle";
 import { StackAcresPlayScreen } from "./stackacres-play-screen";
 import { HomeScreenButton, HomeScreenHost, HomeScreenNudge } from "@/components/pwa/stackacres-home-screen";
 import { STOCK_ICON } from "./stock-icon";
@@ -348,6 +349,7 @@ import { herdSquares, isHerdStock } from "@/lib/stackacres/herd";
 import { marketQuote, npcLine } from "@/lib/stackacres/regional-supply";
 import { calendar, outdoorDays, plantingWindow, regions } from "@/lib/stackacres/regional";
 import type { GroceryView } from "@/lib/stackacres/grocery";
+import type { Venue } from "@/lib/stackacres/restaurant-menu";
 import type { RestaurantView } from "@/lib/stackacres/restaurant";
 import type { LoungeView } from "@/lib/stackacres/lounge";
 import { useGroceryArrange } from "./grocery-arrange";
@@ -493,6 +495,7 @@ interface StackAcresResponse {
   groceryToLoan?: number;
   /** The restaurant on the City plaza (lib/stackacres/restaurant.ts), absent from an older response. */
   restaurant?: RestaurantView;
+  bakery?: RestaurantView;
   /** Only on a settled `restaurant-collect`: the Gold it paid. */
   restaurantPaid?: number;
   /** Only on a settled `settle-supply-bus`: the Gold the truck paid. */
@@ -977,6 +980,9 @@ function StackAcresFarmScreen({
   /** The city grocery as the server last said, and the manager's desk while it's open. */
   const [grocery, setGrocery] = useState<GroceryView | null>(null);
   const [lounge, setLounge] = useState<LoungeView | null>(null);
+  const [bakeryView, setBakeryView] = useState<RestaurantView | null>(null);
+  const [venue, setVenue] = useState<Venue>("restaurant");
+  const [enteringKitchen, setEnteringKitchen] = useState(false);
   const [restaurantView, setRestaurantView] = useState<RestaurantView | null>(null);
   const [desk, setDesk] = useState<{ tab: DeskTab; focus: string | null } | null>(null);
   const [feed, setFeed] = useState(0);
@@ -1269,7 +1275,8 @@ function StackAcresFarmScreen({
     panelSound();
     setShowFarmMenu(false);
   }, []);
-  const soundButton = useFarmSoundButton();
+  const farmSound = useFarmSound();
+  const [confirmLeave, setConfirmLeave] = useState(false);
   /** The chapter Ray is congratulating the player on, or null. */
   const [chapterCard, setChapterCard] = useState<Chapter | null>(null);
   /** Where the farmer stood when the map was opened, for its "you are here". */
@@ -1588,7 +1595,7 @@ function StackAcresFarmScreen({
     return () => document.removeEventListener("visibilitychange", onVisible);
   }, [hasStarted]);
 
-  const { setImmersive, soundEnabled } = useAppShell();
+  const { setImmersive, soundEnabled, toggleSound: toggleAppSound } = useAppShell();
   useEffect(() => {
     setImmersive(hasStarted);
   }, [hasStarted, setImmersive]);
@@ -2017,6 +2024,7 @@ function StackAcresFarmScreen({
     if (data.grocery !== undefined) setGrocery(data.grocery);
     if (data.lounge) setLounge(data.lounge);
     if (data.restaurant) setRestaurantView(data.restaurant);
+    if (data.bakery) setBakeryView(data.bakery);
     if (data.rentDueMs !== undefined) setRentDueMs(data.rentDueMs);
     if (data.cityHomes) setCityHomes(data.cityHomes);
     const nextRevival = data.revival;
@@ -3349,8 +3357,11 @@ function StackAcresFarmScreen({
     setOnEmpireMap(name === "The Far Field");
     setHuntGuide(false);
     setOnGroceryMap(name === "The Grocery");
-    setOnRestaurantMap(name === "The Restaurant");
-    setInside(name === "Barn" || name === "Workshop" || name === "Your House" || name === "The Grocery" || name === "The Lantern Lounge" || name === "The Gym" || name === "The Post Office" || name === "The Restaurant");
+    const kitchen = name === "The Restaurant" || name === "The Bakery";
+    setOnRestaurantMap(kitchen);
+    setEnteringKitchen(false);
+    setVenue(name === "The Bakery" ? "bakery" : "restaurant");
+    setInside(name === "Barn" || name === "Workshop" || name === "Your House" || name === "The Grocery" || name === "The Lantern Lounge" || name === "The Gym" || name === "The Post Office" || kitchen);
     if (name !== "The Grocery") setDesk(null);
   }, []);
   useEffect(() => {
@@ -3424,8 +3435,26 @@ function StackAcresFarmScreen({
   );
   const onJobBoardTap = useCallback(() => setDesk({ tab: "hiring", focus: null }), []);
   const onStoreDeskTap = useCallback(() => setDesk({ tab: "till", focus: null }), []);
+  const selectedKitchen = venue === "bakery" ? bakeryView : restaurantView;
+  useEffect(() => {
+    if (!enteringKitchen || !selectedKitchen?.state) return;
+    const timer = window.setTimeout(() => {
+      // Keep the selected venue mounted through the asynchronous map transition.
+      world.current?.enterKitchen(selectedKitchen.state!);
+    }, 0);
+    const failed = window.setTimeout(() => setEnteringKitchen(false), 15_000);
+    return () => {
+      window.clearTimeout(timer);
+      window.clearTimeout(failed);
+    };
+  }, [enteringKitchen, selectedKitchen]);
+
   const restaurant = useRestaurant({
-    view: restaurantView,
+    view: selectedKitchen,
+    businesses: { restaurant: restaurantView, bakery: bakeryView, grocery, lounge },
+    venue,
+    onEnter: () => setEnteringKitchen(true),
+    onDismissSale: () => setVenue("restaurant"),
     here: onRestaurantMap,
     gold: profile?.goldBalance ?? 0,
     unlimitedGold: profile?.unlimitedGold ?? false,
@@ -3795,23 +3824,6 @@ function StackAcresFarmScreen({
   const onWorldSignpostTap = useCallback(() => {
     panelSound();
     setShowContracts(true);
-  }, []);
-
-  /** Item links close the farm menu before opening the destination. */
-  const onGuideDestination = useCallback((destination: GuideDestinationId) => {
-    panelSound();
-    setShowFarmMenu(false);
-    switch (destination) {
-      case "workshop":
-        setShowWorkshop(true);
-        break;
-      case "house":
-        setShowHouse(true);
-        break;
-      case "contracts":
-        setShowContracts(true);
-        break;
-    }
   }, []);
 
   /** A finger landed on the Workshop building. Same shape
@@ -5019,9 +5031,8 @@ function StackAcresFarmScreen({
           {barnWaiting > 0 && <strong>{barnWaiting}</strong>}
         </button>
       )}
-      {soundButton}
       <button type="button" aria-label="Return to home screen" title="Return to home screen"
-        onClick={() => { panelSound(); onBackToTitle(); }}>
+        onClick={() => { panelSound(); setShowFarmMenu(false); setConfirmLeave(true); }}>
         <Home size={16} aria-hidden="true" /> Home
       </button>
     </>
@@ -5204,9 +5215,15 @@ function StackAcresFarmScreen({
               onJobBoardTap={onJobBoardTap}
               onStoreDeskTap={onStoreDeskTap}
               onStaffTap={onStaffTap}
-              restaurant={restaurant.scene}
+              restaurant={onRestaurantMap || enteringKitchen ? restaurant.scene : restaurantView?.owned ? restaurantView.state : null}
               restaurantGhost={restaurant.ghost}
-              onRestaurantTap={restaurant.onTap}
+              onRestaurantTap={(what) => {
+                if (what === "bakery") {
+                  setVenue("bakery");
+                  if (bakeryView?.owned) setEnteringKitchen(true);
+                  else restaurant.onTap("bakery");
+                } else restaurant.onTap(what);
+              }}
               farmNow={farmNow}
               onLoungeDoorTap={onLoungeDoorTap}
               onLoungeCardTableTap={onLoungeCardTableTap}
@@ -6134,10 +6151,19 @@ function StackAcresFarmScreen({
         />
       )}
 
+      {confirmLeave && (
+        <StackAcresLeaveFarm
+          onStay={() => { panelSound(); setConfirmLeave(false); }}
+          onLeave={() => { panelSound(); setConfirmLeave(false); onBackToTitle(); }}
+        />
+      )}
+
       {showFarmMenu && (
         <StackAcresJournalSheet
           tools={menuTools}
-          items={<FarmItems inventory={processing.inventory} onOpenDestination={onGuideDestination} />}
+          items={<FarmItems inventory={processing.inventory} />}
+          settings={<StackAcresMenuSettings soundEnabled={soundEnabled} onToggleSound={toggleAppSound}
+            musicOn={!farmSound.muted} onToggleMusic={farmSound.toggle} />}
           view={journal}
           onClaimBoard={onClaimBoard}
           firstDays={{

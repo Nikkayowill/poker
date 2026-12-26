@@ -5,6 +5,9 @@ import { Archive, CookingPot, House, Utensils, X, type LucideIcon } from "lucide
 import clsx from "clsx";
 import { StackAcresPixelIcon } from "./stackacres-pixel-icon";
 import { ENERGY_MAX } from "@/lib/stackacres/energy";
+import { COOK_STEPS, cookScore } from "@/lib/stackacres/restaurant-cooking";
+import type { DishId } from "@/lib/stackacres/restaurant-menu";
+import { RestaurantCookGame } from "./restaurant-cook-game";
 import { StackAcresKitchen, type KitchenTab, type StackAcresKitchenProps } from "./stackacres-kitchen";
 
 /**
@@ -31,13 +34,51 @@ export interface StackAcresHouseProps extends Omit<StackAcresKitchenProps, "tab"
 export function StackAcresHouse({ onClose, ...kitchen }: StackAcresHouseProps) {
   const [tab, setTab] = useState<KitchenTab>("cook");
 
+  const [lesson, setLesson] = useState<{ dish: DishId; seed: number; stage: number; practice: boolean } | null>(null);
+  const [result, setResult] = useState("");
+  const [scores, setScores] = useState<number[]>([]);
+
   useEffect(() => {
+    if (lesson) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") onClose();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  }, [onClose, lesson]);
+
+  if (lesson) {
+    const { dish, seed, stage, practice } = lesson;
+    const step = COOK_STEPS[stage];
+    return (
+      <RestaurantCookGame
+        key={stage}
+        dish={dish}
+        step={step}
+        seed={seed + stage}
+        onDone={(presses) => setScores([...scores, cookScore(step, seed + stage, presses, dish)])}
+        onClose={() => {
+          if (scores.length <= stage) {
+            setLesson(null);
+            return;
+          }
+          if (stage + 1 < COOK_STEPS.length) {
+            setLesson({ ...lesson, stage: stage + 1 });
+            return;
+          }
+          const quality = Math.round(100 * scores.reduce((sum, value) => sum + value, 0) / scores.length);
+          setLesson(null);
+          if (practice) setResult(`Practice complete · ${quality}% quality`);
+          else {
+            setResult("Finishing your recipe…");
+            void kitchen.onMake(dish, 1).then((answer) => {
+              setResult(answer.ok ? `Recipe prepared · ${quality}% quality` : answer.message ?? "Check your ingredients.");
+            });
+          }
+        }}
+      />
+    );
+  }
 
   return (
     <div
@@ -78,7 +119,12 @@ export function StackAcresHouse({ onClose, ...kitchen }: StackAcresHouseProps) {
         </div>
 
         <div key={tab} className="sa-store-panel" role="tabpanel">
-          <StackAcresKitchen tab={tab} {...kitchen} />
+          {result && tab === "cook" && <p role="status" className="sa-kitchen-note">{result}</p>}
+          <StackAcresKitchen tab={tab} {...kitchen} onHandCook={(dish, practice) => {
+            setScores([]);
+            setResult("");
+            setLesson({ dish, stage: 0, seed: Date.now(), practice });
+          }} />
         </div>
       </div>
     </div>

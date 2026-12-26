@@ -16,7 +16,7 @@ import type { FirstDaysState } from "@/lib/stackacres/first-days";
 import { FirstDaysCard } from "./stackacres-first-days";
 
 /**
- * The farm menu opens on Overview.
+ * The farm menu opens on the Farm tab, with Settings pinned at the bottom of the rail.
  *
  * Every number here is derived, never fetched: the sheet re-renders off the
  * same state the optimistic layer patches, so a bed watered a moment ago is
@@ -268,17 +268,12 @@ function StepLines({ step }: { step: JournalStep }) {
 
 const MILESTONE_ART = ["crop-wheat", "crop-carrot", "crop-lettuce", "animal-cow"];
 
-const FARM_TAB = { id: "activity", label: "Farm", icon: "items/animal-hen" } as const;
-const BOARD_TAB = { id: "week", label: "Board", icon: "icons/coin" } as const;
-const MILESTONES_TAB = { id: "farm", label: "Milestones", icon: "mui/glyph-read" } as const;
 const TABS = [
-  { id: "next", label: "Overview", icon: "icons/journal" },
-  MILESTONES_TAB,
+  { id: "today", label: "Farm", icon: "items/animal-hen" },
+  { id: "board", label: "Board", icon: "icons/coin" },
   { id: "items", label: "Items", icon: "mui/tool-bag" },
-  BOARD_TAB,
-  FARM_TAB,
-  { id: "skills", label: "Skills", icon: "items/tool-golden-spade" },
-  { id: "town", label: "Town", icon: "mui/glyph-shop" },
+  { id: "progress", label: "Progress", icon: "mui/glyph-read" },
+  { id: "settings", label: "Settings", icon: null },
 ] as const;
 
 type JournalTab = (typeof TABS)[number]["id"];
@@ -287,6 +282,7 @@ export function StackAcresJournalSheet({
   view,
   tools,
   items,
+  settings,
   onClaimBoard,
   firstDays,
   onClose,
@@ -294,23 +290,18 @@ export function StackAcresJournalSheet({
   view: JournalView;
   tools: ReactNode;
   items: ReactNode;
+  settings: ReactNode;
   onClaimBoard: (code: string) => void;
   /** The first-days list (lib/stackacres/first-days.ts) and what its buttons do. */
   firstDays: { state: FirstDaysState; onReadLetter: () => void; onHide: () => void; onShow: () => void };
   onClose: () => void;
 }) {
   const { closeButtonRef, onBackdropMouseDown } = useModalDismiss(onClose);
-  const [tab, setTab] = useState<JournalTab>("next");
-  const rest = view.board;
-  const farmReady = view.waiting.filter((row) => row.ready).length;
-  const rewards = view.board.filter((line) => line.claimable).length;
-  const earned = view.chapters.filter((chapter) => chapter.done).length;
-  const ready = { week: rewards > 0, activity: farmReady > 0 };
-  const overview = [
-    { ...FARM_TAB, status: farmReady ? `${farmReady} ready` : "All caught up" },
-    { ...BOARD_TAB, status: rewards ? `${rewards} to claim` : "View tasks" },
-    { ...MILESTONES_TAB, status: `${earned} of ${view.chapters.length} earned` },
-  ] as const;
+  const [tab, setTab] = useState<JournalTab>("today");
+  const ready: Partial<Record<JournalTab, boolean>> = {
+    today: view.waiting.some((row) => row.ready),
+    board: view.board.some((line) => line.claimable),
+  };
   return (
     <div className="profile-overlay sa-menu-overlay" role="presentation" onMouseDown={onBackdropMouseDown}>
       <section className="profile-modal htp-modal sa-journal-modal" role="dialog" aria-modal="true" aria-labelledby="sa-journal-title">
@@ -347,29 +338,41 @@ export function StackAcresJournalSheet({
                 className={clsx("sa-journal-tab", tab === id && "is-on")}
                 onClick={() => setTab(id)}
               >
-                <span className="sa-section-art" aria-hidden="true" style={{ backgroundImage: `url(/stackacres-td/ui/${icon}.png)` }} />
+                {icon ? (
+                  <span className="sa-section-art" aria-hidden="true" style={{ backgroundImage: `url(/stackacres-td/ui/${icon}.png)` }} />
+                ) : (
+                  <svg className="sa-section-art" aria-hidden="true" viewBox="0 0 14 14" fill="currentColor">
+                    <path fillRule="evenodd" d="M5 0h4v2h1V1h2v1h1v2h-1v1h2v4h-2v1h1v2h-1v1h-2v-1H9v2H5v-2H4v1H2v-1H1v-2h1V9H0V5h2V4H1V2h1V1h2v1h1zM5 4v1H4v4h1v1h4V9h1V5H9V4z" />
+                  </svg>
+                )}
                 {label}
-                {(id === "week" || id === "activity") && ready[id] && tab !== id && <span className="sa-journal-tab-dot" aria-label="something is ready" />}
+                {ready[id] && tab !== id && <span className="sa-journal-tab-dot" aria-label="something is ready" />}
               </button>
             ))}
           </div>
 
-          {tab === "next" && (
-            <div role="tabpanel" id="sa-journal-panel-next" aria-labelledby="sa-journal-tab-next" className="sa-journal-panel">
-              <div className="sa-farm-overview">
-                {overview.map(({ id, label, icon, status }) => (
-                  <button type="button" key={id} onClick={() => {
-                    setTab(id);
-                    document.getElementById(`sa-journal-tab-${id}`)?.focus();
-                  }}>
-                    <span className="sa-section-art" aria-hidden="true"
-                      style={{ backgroundImage: `url(/stackacres-td/ui/${icon}.png)` }} />
-                    <strong>{label}</strong>
-                    <span>{status}</span>
-                  </button>
-                ))}
-              </div>
+          {tab === "today" && (
+            <div role="tabpanel" id="sa-journal-panel-today" aria-labelledby="sa-journal-tab-today" className="sa-journal-panel">
               <NowBlock cue={view.now} />
+              {view.waiting.length === 0 && <p className="sa-journal-foot">Nothing waiting on your farm.</p>}
+              {view.waiting.length > 0 && (
+                <section className="sa-journal-block" aria-labelledby="sa-journal-waiting">
+                  <h3 id="sa-journal-waiting">{view.newFarm ? "On the farm" : "While you were out"}</h3>
+                  <ul className="sa-journal-waiting">
+                    {view.waiting.map((row) => (
+                      <li key={row.key} className={row.ready ? "is-ready" : undefined}>
+                        <span className="sa-journal-waiting-label">{row.label}</span>
+                        <span className="sa-journal-waiting-detail">{row.detail}</span>
+                        {row.fill !== null && (
+                          <span className="sa-journal-meter" aria-hidden="true">
+                            <span style={{ width: `${Math.min(1, Math.max(0, row.fill)) * 100}%` }} />
+                          </span>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
               <div className="sa-objective-links">
                 {!firstDays.state.hidden && (
                   <details className="sa-starter-checklist">
@@ -391,51 +394,28 @@ export function StackAcresJournalSheet({
             </div>
           )}
 
+          {tab === "board" && (
+            <div role="tabpanel" id="sa-journal-panel-board" aria-labelledby="sa-journal-tab-board" className="sa-journal-panel">
+              {view.bus && <SupplyBusCard bus={view.bus} />}
+              {view.board.length > 0 && (
+                <section className="sa-journal-block" aria-labelledby="sa-journal-board">
+                  <h3 id="sa-journal-board">Today</h3>
+                  <BoardLines lines={view.board} onClaim={onClaimBoard} />
+                </section>
+              )}
+              {!view.bus && view.board.length === 0 && <p className="sa-journal-foot">Nothing on the board yet. Check back after a bit of work.</p>}
+            </div>
+          )}
+
           {tab === "items" && (
             <div role="tabpanel" id="sa-journal-panel-items" aria-labelledby="sa-journal-tab-items" className="sa-journal-panel">
               {items}
             </div>
           )}
 
-          {tab === "week" && (
-            <div role="tabpanel" id="sa-journal-panel-week" aria-labelledby="sa-journal-tab-week" className="sa-journal-panel">
-              {view.bus && <SupplyBusCard bus={view.bus} />}
-              {rest.length > 0 && (
-                <section className="sa-journal-block" aria-labelledby="sa-journal-board">
-                  <h3 id="sa-journal-board">Today</h3>
-                  <BoardLines lines={rest} onClaim={onClaimBoard} />
-                </section>
-              )}
-              {!view.bus && rest.length === 0 && <p className="sa-journal-foot">Nothing on the board yet. Check back after a bit of work.</p>}
-            </div>
-          )}
-
-          {tab === "activity" && (
-            <div role="tabpanel" id="sa-journal-panel-activity" aria-labelledby="sa-journal-tab-activity" className="sa-journal-panel">
-              {view.waiting.length === 0 && <p className="sa-journal-foot">Nothing waiting on your farm.</p>}
-              {view.waiting.length > 0 && (
-                <section className="sa-journal-block" aria-labelledby="sa-journal-waiting">
-                  <h3 id="sa-journal-waiting">{view.newFarm ? "On the farm" : "While you were out"}</h3>
-                  <ul className="sa-journal-waiting">
-                    {view.waiting.map((row) => (
-                      <li key={row.key} className={row.ready ? "is-ready" : undefined}>
-                        <span className="sa-journal-waiting-label">{row.label}</span>
-                        <span className="sa-journal-waiting-detail">{row.detail}</span>
-                        {row.fill !== null && (
-                          <span className="sa-journal-meter" aria-hidden="true">
-                            <span style={{ width: `${Math.min(1, Math.max(0, row.fill)) * 100}%` }} />
-                          </span>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-              )}
-            </div>
-          )}
-
-          {tab === "farm" && (
-            <div role="tabpanel" id="sa-journal-panel-farm" aria-labelledby="sa-journal-tab-farm" className="sa-journal-panel">
+          {tab === "progress" && (
+            <div role="tabpanel" id="sa-journal-panel-progress" aria-labelledby="sa-journal-tab-progress" className="sa-journal-panel">
+              <h3>Milestones</h3>
               <p className="sa-sheet-note">Earn these milestones in any order. Choose one to see what it takes.</p>
               <ul className="sa-goals-list">
                 {view.chapters.map((chapter) => (
@@ -458,11 +438,6 @@ export function StackAcresJournalSheet({
                   </li>
                 ))}
               </ul>
-            </div>
-          )}
-
-          {tab === "skills" && (
-            <div role="tabpanel" id="sa-journal-panel-skills" aria-labelledby="sa-journal-tab-skills" className="sa-journal-panel">
               <section className="sa-journal-block" aria-labelledby="sa-journal-skills">
                 <h3 id="sa-journal-skills">Skills</h3>
                 <ul className="sa-journal-waiting">
@@ -482,11 +457,6 @@ export function StackAcresJournalSheet({
                   ))}
                 </ul>
               </section>
-            </div>
-          )}
-
-          {tab === "town" && (
-            <div role="tabpanel" id="sa-journal-panel-town" aria-labelledby="sa-journal-tab-town" className="sa-journal-panel">
               {view.market && <MarketRoad market={view.market} />}
               {view.community && <CommunityCard community={view.community} />}
               {view.revival && <RevivalCard revival={view.revival} />}
@@ -524,6 +494,12 @@ export function StackAcresJournalSheet({
                   </ul>
                 )}
               </section>
+            </div>
+          )}
+
+          {tab === "settings" && (
+            <div role="tabpanel" id="sa-journal-panel-settings" aria-labelledby="sa-journal-tab-settings" className="sa-journal-panel">
+              {settings}
             </div>
           )}
 

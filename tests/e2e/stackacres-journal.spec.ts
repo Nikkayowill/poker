@@ -37,13 +37,13 @@ async function openMore(page: Page) {
   await page.getByRole("button", { name: "More" }).click();
 }
 
-test("the farm menu opens on Overview with a tip and no assigned milestone", async ({ context, page }) => {
+test("the farm menu opens on Farm with a tip and no assigned milestone", async ({ context, page }) => {
   await openStackAcres(context, page);
   await openMore(page);
 
   const sheet = page.getByRole("dialog", { name: "Farm menu" });
   await expect(sheet).toBeVisible();
-  await expect(sheet.getByRole("tabpanel", { name: "Overview" })).toBeVisible();
+  await expect(sheet.getByRole("tabpanel", { name: "Farm" })).toBeVisible();
   await expect(sheet.getByText("Ray’s tip")).toBeVisible();
   await expect(sheet).not.toContainText(/chapter|next step/i);
   await expect(sheet.locator(".sa-journal-now-line")).toContainText(/Feed Grinder.*Wood/);
@@ -57,7 +57,6 @@ test("the sheet says what filled up while the player was away", async ({ context
 
   // A farm with nothing built still has things regrowing, which is the whole
   // point: the return loop starts on day one, not at the Farm Kitchen.
-  await sheet.getByRole("tabpanel", { name: "Overview" }).getByRole("button", { name: /^Farm / }).click();
   const waiting = sheet.locator(".sa-journal-waiting > li");
   await expect(waiting.filter({ hasText: "The trees" })).toContainText(/(\d+) of \1 ready/);
   await expect(waiting.filter({ hasText: "The bushes" })).toContainText(/(\d+) of \1 ready/);
@@ -73,7 +72,7 @@ test("the sheet shows both tracks: the buildings and the reach", async ({ contex
 
   // The production track: every milestone, and the Mill's real cost, where
   // it goes up, where the Wood comes from and what it opens.
-  await sheet.getByRole("tab", { name: "Milestones" }).click();
+  await sheet.getByRole("tab", { name: "Progress" }).click();
   for (const title of ["Bread", "Stew", "Fresh Greens", "Feed the Herd"]) {
     await expect(sheet.getByRole("heading", { name: title })).toBeVisible();
   }
@@ -85,7 +84,6 @@ test("the sheet shows both tracks: the buildings and the reach", async ({ contex
   await expect(mill).toContainText("Opens Corn and Green Bean seeds");
 
   // The expansion track, which had no surface at all before this sheet.
-  await sheet.getByRole("tab", { name: "Town" }).click();
   await expect(sheet).toContainText("Standing 1 of 6");
   for (const flag of [
     "Break ground in the Crop Fields",
@@ -114,18 +112,13 @@ test("farm menu and milestones stay navigable on landscape phones and desktop", 
     await expect(page.locator(".sa-energy strong")).toHaveText(/^\d+%$/);
     await openMore(page);
     const sheet = page.getByRole("dialog", { name: "Farm menu" });
-    await sheet.getByRole("button", { name: /Farm sound/ }).click();
-    await expect(sheet.getByRole("tab", { name: "Overview" })).toHaveAttribute("aria-selected", "true");
+    await expect(sheet.getByRole("tab", { name: "Farm" })).toHaveAttribute("aria-selected", "true");
     await expect(sheet.getByRole("tablist")).toHaveAttribute("aria-orientation", "vertical");
-    await expect(sheet.getByRole("tab", { name: "Town" })).toBeInViewport({ ratio: 1 });
-    await expect(sheet.getByRole("button", { name: "Read Ray's letter" })).toBeInViewport({ ratio: 1 });
-    await expect(sheet.getByRole("button", { name: /Milestones.*0 of 4 earned/ })).toBeVisible();
+    await expect(sheet.getByRole("tab", { name: "Settings" })).toBeInViewport({ ratio: 1 });
     await expect(sheet.getByTestId("first-days")).toBeHidden();
     await sheet.getByText("First days checklist").click();
     await expect(sheet.getByTestId("first-days")).toBeVisible();
-    await sheet.getByRole("button", { name: /^Milestones/ }).click();
-    await expect(sheet.getByRole("tab", { name: "Milestones" })).toBeFocused();
-    for (const name of ["Milestones", "Items", "Board", "Farm", "Skills", "Town", "Overview"]) {
+    for (const name of ["Board", "Items", "Progress", "Settings", "Farm"]) {
       await sheet.getByRole("tab", { name }).click();
       const panel = sheet.getByRole("tabpanel");
       await expect(panel).toHaveAccessibleName(new RegExp(name));
@@ -133,7 +126,26 @@ test("farm menu and milestones stay navigable on landscape phones and desktop", 
       await panel.evaluate(el => { el.scrollTop = el.scrollHeight; });
       await expect(sheet.getByRole("button", { name: "Close" })).toBeInViewport();
     }
+    await sheet.getByRole("tab", { name: "Settings" }).click();
+    const music = sheet.getByRole("button", { name: /^Farm music/ });
+    const before = await music.textContent();
+    await music.click();
+    await expect(music).not.toHaveText(before ?? "");
     await sheet.getByRole("button", { name: "Close" }).click();
     await expect(sheet).toBeHidden();
   }
+});
+
+test("Home asks before leaving the farm", async ({ context, page }) => {
+  await openStackAcres(context, page);
+  await openMore(page);
+  await page.getByRole("button", { name: "Return to home screen" }).click();
+  const confirm = page.getByRole("alertdialog", { name: "Leave the farm?" });
+  await confirm.getByRole("button", { name: "Stay on the farm" }).click();
+  await expect(confirm).toBeHidden();
+  await expect(page.getByRole("button", { name: "Play", exact: true })).toHaveCount(0);
+  await openMore(page);
+  await page.getByRole("button", { name: "Return to home screen" }).click();
+  await confirm.getByRole("button", { name: "Go to the home screen" }).click();
+  await expect(page.getByRole("button", { name: "Play", exact: true })).toBeVisible();
 });

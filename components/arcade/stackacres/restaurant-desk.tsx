@@ -6,12 +6,16 @@ import { Coins, Refrigerator, UserPlus, Users, UtensilsCrossed, X, type LucideIc
 import { useModalDismiss } from "@/components/use-modal-dismiss";
 import { STACKACRES_DAY_MS } from "@/lib/stackacres/clock";
 import type { Action } from "@/lib/stackacres/farm-actions";
+import type { GroceryView } from "@/lib/stackacres/grocery";
+import type { LoungeView } from "@/lib/stackacres/lounge";
 import { hiringFee, hourlyWage } from "@/lib/stackacres/grocery-crew";
 import { inventoryQuantity, type StackAcresInventory } from "@/lib/stackacres/inventory";
 import { machineItemIcon, machineItemLabel, machineItemPlural, type MachineItemId } from "@/lib/stackacres/machine-items";
 import { RESTAURANT_MAX_STAFF, inService, restaurantStatus, restaurantTillPay, type RestaurantState, type RestaurantView } from "@/lib/stackacres/restaurant";
 import { restaurantPlan } from "@/lib/stackacres/restaurant-layout";
 import {
+  BAKED_DISHES,
+  platePicture,
   DISH_IDS,
   INGREDIENTS,
   MENU_RULES,
@@ -25,7 +29,7 @@ import {
   type DishId,
   type ShiftId,
 } from "@/lib/stackacres/restaurant-menu";
-import { ROLE_LABELS, SERVICE, SHIFTS, STAFF_ROLES, crewPace, tipRate, type StaffRole } from "@/lib/stackacres/restaurant-shift";
+import { ROLE_LABELS, SERVICE, hoursFor, paceOf, STAFF_ROLES, crewPace, tipRate, type StaffRole } from "@/lib/stackacres/restaurant-shift";
 import { storePerson, type StorePerson } from "@/lib/stackacres-td/store-cast";
 import { RestaurantPicture, StaffPortrait } from "./grocery-art";
 import { PersonFacts, firstName } from "./grocery-desk";
@@ -53,6 +57,12 @@ const TABS: readonly { id: RestaurantTab; label: string; icon: LucideIcon }[] = 
 type Act = (action: Action) => Promise<ContractActionResult>;
 
 export interface RestaurantDeskProps {
+  businesses: {
+    restaurant: RestaurantView | null;
+    bakery: RestaurantView | null;
+    grocery: GroceryView | null;
+    lounge: LoungeView | null;
+  };
   view: RestaurantView;
   /** The restaurant as of `now`, which moves on every half second. */
   state: RestaurantState;
@@ -102,7 +112,35 @@ const HELD_BY: Readonly<Record<Exclude<ReturnType<typeof crewPace>["heldBy"], "c
   seats: "More tables and chairs would feed more guests.",
 };
 
-function TillTab({ state, now, act, onTab, onArrange }: Pick<RestaurantDeskProps, "state" | "now" | "act" | "onTab" | "onArrange">) {
+/** A snapshot of each property on the last farm refresh, including the other kitchen. */
+function BusinessSummary({ businesses }: Pick<RestaurantDeskProps, "businesses">) {
+  const { grocery, lounge } = businesses;
+  return (
+    <details className="sa-grocery-card">
+      <summary>My businesses · last farm update</summary>
+      {(["restaurant", "bakery"] as const).map((venue) => {
+        const view = businesses[venue];
+        const state = view?.state;
+        return (
+          <p key={venue} className="sa-grocery-note">
+            <strong>{venue === "bakery" ? "Bakery" : "Restaurant"}</strong>{" · "}
+            {view?.owned && state ? (
+              <>{restaurantStatus(state, state.shift.at).title} · {state.staff.length} staff · {fridgeTotal(state.fridge)} in stock · {count(restaurantTillPay(state.till))} Gold after wages</>
+            ) : view && `For sale · ${count(view.price)} Gold`}
+          </p>
+        );
+      })}
+      {grocery?.owned && (
+        <p className="sa-grocery-note"><strong>Grocery</strong> · {grocery.staff.length} staff · stock worth {count(grocery.stockRetailValue)} Gold · {count(grocery.loanOwed)} Gold owed</p>
+      )}
+      {lounge?.owned && (
+        <p className="sa-grocery-note"><strong>Lantern Lounge</strong> · {lounge.servesPerHour} servings/hour · {count(lounge.till.pay)} Gold in till</p>
+      )}
+    </details>
+  );
+}
+
+function TillTab({ state, businesses, now, act, onTab, onArrange }: Pick<RestaurantDeskProps, "businesses" | "state" | "now" | "act" | "onTab" | "onArrange">) {
   const { busy, press, said } = usePress(act);
   const [paid, setPaid] = useState<number | null>(null);
   const pay = restaurantTillPay(state.till);
@@ -113,6 +151,7 @@ function TillTab({ state, now, act, onTab, onArrange }: Pick<RestaurantDeskProps
   const pace = crewPace({ plan, staff: state.staff });
   const wages = wagesPerHour(state.staff);
   const status = restaurantStatus(state, now);
+  const SHIFTS = hoursFor(state.shift.venue);
   const busiest = Math.max(...SHIFT_IDS.map((shift) => SHIFTS[shift].guests / (SHIFTS[shift].closes - SHIFTS[shift].opens)));
   const slow = status.fix === null && pace.heldBy !== "closed" && pace.perHour < busiest;
   const advice = status.fix ?? (slow && pace.heldBy !== "closed" ? HELD_BY[pace.heldBy] : null);
@@ -194,6 +233,7 @@ function TillTab({ state, now, act, onTab, onArrange }: Pick<RestaurantDeskProps
           {Math.round(SERVICE.qualityBonus * 100)}%.
         </p>
       </section>
+      <BusinessSummary businesses={businesses} />
       <p className="sa-grocery-foot">Collected so far: {count(state.collected)} Gold</p>
     </div>
   );
@@ -205,6 +245,7 @@ function MenuTab({ state, now, act }: Pick<RestaurantDeskProps, "state" | "now" 
   const { busy, press, said } = usePress(act);
   const [shift, setShift] = useState<ShiftId>("lunch");
   const locked = inService(state, now);
+  const SHIFTS = hoursFor(state.shift.venue);
   const menu = state.menu[shift];
   const toggle = (dish: DishId) => {
     const dishes = menu.includes(dish) ? menu.filter((other) => other !== dish) : [...menu, dish];
@@ -225,12 +266,12 @@ function MenuTab({ state, now, act }: Pick<RestaurantDeskProps, "state" | "now" 
       {locked && <p className="sa-grocery-note is-warn">{SERVING}</p>}
       {said("menu")}
       <ul className="sa-restaurant-dishes">
-        {DISH_IDS.map((dish) => {
+        {(state.shift.venue === "bakery" ? BAKED_DISHES : DISH_IDS).map((dish) => {
           const on = menu.includes(dish);
           const plates = platesLeft(state.fridge, dish);
           return (
             <li key={dish} className={clsx("sa-restaurant-dish", on && "is-on", plates === 0 && "is-out")}>
-              <RestaurantPicture name={`plate-${dish}`} width={48} height={40} />
+              <RestaurantPicture name={platePicture(dish)} width={48} height={40} />
               <div>
                 <h3>{dishLabel(dish)}</h3>
                 <p className="sa-grocery-note">
@@ -266,21 +307,36 @@ function FridgeTab({ state, now, inventory, gold, unlimitedGold, act }: Pick<Res
   const locked = inService(state, now);
   const total = fridgeTotal(state.fridge);
   const room = MENU_RULES.fridgeHolds - total;
-  const wanted = new Set<MachineItemId>(SHIFT_IDS.flatMap((shift) => state.menu[shift]).flatMap((dish) => dishInputs(dish).map(({ item }) => item)));
+  const [quantity, setQuantity] = useState(BATCH);
+  const wanted = new Map<MachineItemId, number>();
+  for (const dish of SHIFT_IDS.flatMap((shift) => state.menu[shift])) {
+    for (const { item, quantity } of dishInputs(dish)) wanted.set(item, (wanted.get(item) ?? 0) + quantity);
+  }
   // What the menus use comes first.
-  const items = [...INGREDIENTS].sort((a, b) => Number(wanted.has(b)) - Number(wanted.has(a)));
+  const allowed = state.shift.venue === "bakery"
+    ? new Set(BAKED_DISHES.flatMap((dish) => dishInputs(dish).map(({ item }) => item)))
+    : INGREDIENTS;
+  const items = [...allowed].sort((a, b) => Number(wanted.has(b)) - Number(wanted.has(a)));
   return (
     <div>
       <p className="sa-grocery-intro">
         {total} of {MENU_RULES.fridgeHolds} in the fridge. Bring food from the farm, or have the Market deliver it for more than it sells for.
       </p>
+      <div className="sa-restaurant-picks" role="group" aria-label="Transfer quantity">
+        {[1, 5, BATCH, MENU_RULES.fridgeHolds].map((amount) => (
+          <button key={amount} type="button" className={clsx("sa-restaurant-pick", quantity === amount && "is-on")}
+            aria-pressed={quantity === amount} onClick={() => setQuantity(amount)}>
+            {amount === MENU_RULES.fridgeHolds ? "Max" : amount}
+          </button>
+        ))}
+      </div>
       {locked && <p className="sa-grocery-note is-warn">{SERVING}</p>}
       <ul className="sa-restaurant-dishes">
         {items.map((item) => {
           const have = inventoryQuantity(inventory, item);
-          const bring = Math.min(have, room);
+          const bring = Math.min(quantity, have, room);
           const each = deliveryPrice(item);
-          const order = Math.min(BATCH, room);
+          const order = Math.min(quantity, room);
           const cost = (each ?? 0) * order;
           return (
             <li key={item} className={clsx("sa-restaurant-dish", wanted.has(item) && "is-on")}>
@@ -290,7 +346,7 @@ function FridgeTab({ state, now, inventory, gold, unlimitedGold, act }: Pick<Res
                 <p className="sa-restaurant-dish-facts">
                   {state.fridge[item] ?? 0} here <span aria-hidden="true">·</span> {have} on the farm
                 </p>
-                {wanted.has(item) && <p className="sa-grocery-note">On your menu</p>}
+                {wanted.has(item) && <p className="sa-grocery-note">{wanted.get(item)} for one of each menu order</p>}
                 {each === null && <p className="sa-grocery-note">The Market doesn&apos;t carry this.</p>}
                 {said(item)}
               </div>
@@ -403,7 +459,7 @@ function HiringTab({ view, state, gold, unlimitedGold, act }: Pick<RestaurantDes
   const full = state.staff.length >= RESTAURANT_MAX_STAFF;
   return (
     <div>
-      <p className="sa-grocery-intro">Townsfolk looking for work today, the same people the Market hires. New faces turn up tomorrow.</p>
+      <p className="sa-grocery-intro">Townsfolk looking for work today, shared by both kitchens and the Market. New faces turn up tomorrow.</p>
       {full && <p className="sa-grocery-note is-warn">Every job here is filled.</p>}
       {applicants.length === 0 && <p className="sa-grocery-note">Nobody else is looking for work right now.</p>}
       <ul className="sa-grocery-applicants">
@@ -411,6 +467,9 @@ function HiringTab({ view, state, gold, unlimitedGold, act }: Pick<RestaurantDes
           const first = firstName(person);
           const fee = hiringFee(person);
           const role = picked[person.name] ?? needed;
+          const best = STAFF_ROLES.reduce((a, b) => paceOf(person.name, a) >= paceOf(person.name, b) ? a : b);
+          const crew = [...state.staff, { name: person.name, role }];
+          const capacity = crewPace({ plan: restaurantPlan(state.layout), staff: crew });
           const short = !unlimitedGold && gold < fee ? fee - gold : 0;
           return (
             <li key={person.name} className="sa-grocery-applicant">
@@ -438,6 +497,12 @@ function HiringTab({ view, state, gold, unlimitedGold, act }: Pick<RestaurantDes
               </dl>
               <RolePicker name={first} value={role} disabled={busy !== null} onPick={(next) => setPicked((was) => ({ ...was, [person.name]: next }))} />
               <p className="sa-grocery-does">{ROLE_LABELS[role].does}</p>
+              <p className="sa-grocery-note">
+                Best fit · {ROLE_LABELS[best].one} · {Math.round(paceOf(person.name, role) * 100)}% pace as {ROLE_LABELS[role].one}
+              </p>
+              <p className="sa-grocery-note">
+                With this hire · {wagesPerHour(crew)} Gold/hour · {capacity.perHour.toFixed(1)} guests per game hour away
+              </p>
               {said(person.name)}
               <button
                 type="button"
@@ -457,13 +522,15 @@ function HiringTab({ view, state, gold, unlimitedGold, act }: Pick<RestaurantDes
 
 export function RestaurantDesk(props: RestaurantDeskProps) {
   const { state, tab, onTab, onClose } = props;
+  const bakery = state.shift.venue === "bakery";
+  const title = bakery ? "The Bakery" : "The Restaurant";
   const { closeButtonRef, onBackdropMouseDown } = useModalDismiss(onClose);
   return (
     <div className="sa-store-scrim sa-grocery-scrim" role="presentation" onMouseDown={onBackdropMouseDown}>
-      <section className="sa-store-card sa-grocery-desk" role="dialog" aria-modal="true" aria-label="The restaurant's desk">
+      <section className="sa-store-card sa-grocery-desk" role="dialog" aria-modal="true" aria-label={`The ${state.shift.venue ?? "restaurant"}'s desk`}>
         <header className="sa-store-head">
           <UtensilsCrossed size={20} aria-hidden="true" className="sa-grocery-mark" />
-          <h2>The Restaurant</h2>
+          <h2>{title}</h2>
           <span className="sa-grocery-head-staff" title="Who works here">
             <StackAcresPixelIcon name="workers" /> {state.staff.length}
           </span>
@@ -471,7 +538,7 @@ export function RestaurantDesk(props: RestaurantDeskProps) {
             <X size={16} aria-hidden="true" />
           </button>
         </header>
-        <div className="sa-store-tabs" role="tablist" aria-label="The restaurant's desk">
+        <div className="sa-store-tabs" role="tablist" aria-label={`The ${state.shift.venue ?? "restaurant"}'s desk`}>
           {TABS.map(({ id, label, icon: Icon }) => (
             <button key={id} type="button" role="tab" aria-selected={tab === id} className={clsx("sa-store-tab", tab === id && "sa-store-tab-active")} onClick={() => onTab(id)}>
               <Icon size={16} aria-hidden="true" />

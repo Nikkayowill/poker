@@ -41,15 +41,6 @@ export type GuideItemId = MachineItemId;
 // ALL_MACHINE_ITEM_IDS lists wheat twice (it is both a crop and a machine input).
 export const GUIDE_ITEM_IDS: readonly GuideItemId[] = [...new Set<GuideItemId>(ALL_MACHINE_ITEM_IDS)];
 
-/** A screen the guide can send the player to. The farm maps each to its own opener. */
-export type GuideDestinationId = "workshop" | "house" | "contracts";
-
-export const GUIDE_DESTINATION_LABELS: Readonly<Record<GuideDestinationId, string>> = {
-  workshop: "Open the Workshop",
-  house: "Open the kitchen",
-  contracts: "Open the Town Board",
-};
-
 export type ResourceUseKind =
   | "recipe"
   | "build"
@@ -71,7 +62,6 @@ export interface ResourceUse {
   label: string;
   /** Short second line, e.g. how many it takes. */
   detail?: string;
-  destination?: GuideDestinationId;
   /** The machine behind a recipe or build, for the unlock check. */
   machine?: MachineKind;
   /** The recipe behind a recipe use, for the unlock check. */
@@ -84,7 +74,6 @@ export interface ResourceSource {
   open: boolean;
   /** Why it is not open, in a sentence the guide can show. */
   note?: string;
-  destination?: GuideDestinationId;
   /** The recipe behind a crafted source. */
   recipe?: RecipeId;
 }
@@ -183,21 +172,6 @@ function stockIsOpen(stock: StackAcresStock): boolean {
 
 const STOCK_LABELS: Readonly<Record<string, string>> = { hen: "hens", pig: "sheep", cattle: "cattle" };
 
-const MACHINE_DESTINATION: Readonly<Record<MachineKind, GuideDestinationId>> = {
-  mill: "workshop",
-  dairy: "workshop",
-  loom: "workshop",
-  vat: "workshop",
-  smelter: "workshop",
-  feed_silo: "workshop",
-  barn: "workshop",
-  oven: "house",
-  stew_pot: "house",
-  counter: "house",
-  cellar: "house",
-  farm_kitchen: "house",
-};
-
 /** Whether the player has any way to get `item` right now, following recipes back to their raw inputs. */
 export function isObtainable(item: GuideItemId, seen: ReadonlySet<string> = new Set()): boolean {
   if (seen.has(item)) return false;
@@ -230,7 +204,6 @@ export function resourceSources(item: GuideItemId): ResourceSource[] {
     sources.push({
       label: `${recipe.label} at the ${MACHINE_CATALOGUE[recipe.machine].label}`,
       open: true,
-      destination: MACHINE_DESTINATION[recipe.machine],
       recipe: id,
     });
   }
@@ -267,7 +240,6 @@ export function resourceUses(item: GuideItemId): ResourceUse[] {
       kind: "recipe",
       label: `${recipe.label} at the ${MACHINE_CATALOGUE[recipe.machine].label}`,
       detail: `Takes ${input.quantity}`,
-      destination: MACHINE_DESTINATION[recipe.machine],
       machine: recipe.machine,
       recipe: id,
     });
@@ -281,7 +253,6 @@ export function resourceUses(item: GuideItemId): ResourceUse[] {
       kind: "build",
       label: `Build the ${MACHINE_CATALOGUE[kind].label}`,
       detail: `Takes ${cost.quantity}`,
-      destination: MACHINE_DESTINATION[kind],
       machine: kind,
     });
   }
@@ -289,7 +260,7 @@ export function resourceUses(item: GuideItemId): ResourceUse[] {
   for (const level of AXE_LEVELS) {
     const cost = AXE_LEVEL_DEFS[level].materials?.find((entry) => entry.item === item);
     if (!cost) continue;
-    uses.push({ kind: "axe", label: `Make the ${AXE_LEVEL_DEFS[level].label}`, detail: `Takes ${cost.quantity}`, destination: "workshop" });
+    uses.push({ kind: "axe", label: `Make the ${AXE_LEVEL_DEFS[level].label}`, detail: `Takes ${cost.quantity}` });
   }
 
   for (const kind of EMPIRE_BUILDING_KINDS) {
@@ -300,11 +271,11 @@ export function resourceUses(item: GuideItemId): ResourceUse[] {
 
   const rungs = CONTRACT_RUNGS.filter((rung) => rung.item === item);
   if (rungs.length > 0) {
-    uses.push({ kind: "contract", label: "Town orders", detail: "The town posts orders for it", destination: "contracts" });
+    uses.push({ kind: "contract", label: "Town orders", detail: "The town posts orders for it" });
   }
 
   if (isFoodItem(item)) {
-    uses.push({ kind: "eat", label: `Eat it for ${FOOD_ENERGY[item]} energy`, destination: "house" });
+    uses.push({ kind: "eat", label: `Eat it for ${FOOD_ENERGY[item]} energy` });
   }
 
   for (const id of TRAVELER_IDS) {

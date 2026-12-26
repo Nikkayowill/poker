@@ -53,15 +53,10 @@ export interface PlayerProfile {
    * which rewards are unlocked, never who the account is.
    */
   isRegistered: boolean;
-  /**
-   * Admin-granted access to the StackAcres while it is unreleased -- see
-   * lib/server/stackacres-access.ts. Safe to expose here even though it's
-   * assigned in the admin dashboard: it says nothing about anyone but the
-   * profile it belongs to, which is exactly who's asking. This is what lets
-   * the StackAcres tile grey itself out client-side instead of every visitor
-   * round-tripping to find out.
-   */
+  /** Effective farm access, including the temporary free launch period. */
   stackacresAccess: boolean;
+  /** Temporary access without a purchase or individual grant. */
+  stackacresFree?: boolean;
   /**
    * Whether this player's seat carries an "Admin" tag at the poker table,
    * styled like the dealer's own label. Granted from the admin dashboard,

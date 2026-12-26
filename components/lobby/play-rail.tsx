@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, LockKeyhole } from "lucide-react";
 import { StackAcresLogo } from "@/components/brand/stackacres-logo";
 import { StackDeadLogo } from "@/components/brand/stackdead-logo";
 import { seatArtSrc } from "@/lib/scene/seat-art";
@@ -22,7 +22,7 @@ const HOLDEM_FIGURE_ID = "character25";
  * The figure is a current seat-art plate, the same art the racetrack table
  * draws, not a separate asset.
  *
- * StackAcres is on the row for everyone, badged "Paid game" until it is owned.
+ * StackAcres is on the row for everyone, marked with a lock until access is granted.
  * Both states link to the same door, which sells it to anyone who does not
  * have stackacresAccess yet.
  * prefetch={false} because the row is on screen on mount and a default link
@@ -69,11 +69,19 @@ export function PlayRail({
 
         <Link
           className="mshell-card mshell-play-card mshell-play-mid mshell-play-acres"
+          data-locked={!profile.stackacresAccess}
           href="/games/stackacres"
           onClick={tapSound}
           prefetch={false}
         >
-          <span className="mshell-premium-badge">{profile.stackacresAccess ? "Owned" : "Paid game"}</span>
+          <span className="mshell-premium-badge">
+            {profile.stackacresFree ? "Free at launch" : profile.stackacresAccess ? "Owned" : (
+              <>
+                <LockKeyhole size={16} strokeWidth={2.75} color="#ff505b" aria-hidden="true" />
+                Purchase required
+              </>
+            )}
+          </span>
           <StackAcresLogo variant="title" className="mshell-play-wordmark" alt="StackAcres" />
           <small>Raise crops and livestock</small>
         </Link>
@@ -85,7 +93,7 @@ export function PlayRail({
           prefetch={false}
         >
           <StackDeadLogo className="mshell-play-wordmark" />
-          <small>Zombie survival</small>
+          <small>Zombie survival · <b>Free</b></small>
         </Link>
       </div>
     </section>

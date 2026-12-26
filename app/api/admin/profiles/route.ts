@@ -1,3 +1,4 @@
+import { stackAcresFree } from "@/lib/server/stackacres-launch";
 import { NextRequest, NextResponse } from "next/server";
 import { listProfiles } from "@/lib/server/profile-store";
 import { enforceRateLimit } from "@/lib/server/rate-limit";
@@ -13,8 +14,8 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "Not found." }, { status: 404 });
   }
   try {
-    const profiles = await listProfiles();
-    return NextResponse.json({ profiles });
+    const [profiles, free] = await Promise.all([listProfiles(), stackAcresFree().catch(() => null)]);
+    return NextResponse.json({ profiles, stackacresFree: free });
   } catch (error) {
     const message = publicErrorMessage(error, "Could not list profiles.");
     return NextResponse.json({ error: message }, { status: 400 });

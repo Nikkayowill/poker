@@ -80,10 +80,9 @@ async function walk(page: Page, to: { x: number; y: number }, nextArea?: string)
           if (!box) throw new Error("The phone movement stick is missing");
           const distance = Math.hypot(dx, dy);
           if (distance < 0.5) { await page.waitForTimeout(100); continue; }
-          const push = Math.min(30, Math.max(6, distance));
           await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{
-            x: box.x + box.width / 2 + dx / distance * push,
-            y: box.y + box.height / 2 + dy / distance * push,
+            x: box.x + box.width / 2 + dx / distance * 30,
+            y: box.y + box.height / 2 + dy / distance * 30,
           }] });
           await new Promise((resolve) => setTimeout(resolve, ms));
           await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });

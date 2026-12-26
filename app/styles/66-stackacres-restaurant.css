@@ -88,7 +88,8 @@
   top: var(--hud-below-top, 64px);
   left: var(--hud-left, 10px);
   z-index: 5;
-  max-width: min(420px, calc(100vw - 32px));
+  /* Leave the centered 416px dining room clear on landscape phones. */
+  max-width: clamp(140px, 50vw - 226px, 420px);
   padding: 6px 10px;
   border: 2px solid var(--sa-paint-line);
   border-radius: var(--sa-r-chip);
@@ -99,9 +100,9 @@
   font-size: 13px;
   pointer-events: none;
 }
-.sa-restaurant-strip-head { display: flex; align-items: baseline; justify-content: space-between; gap: 14px; }
+.sa-restaurant-strip-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 14px; }
 .sa-restaurant-strip-head span { font-weight: 700; }
-.sa-restaurant-tickets { display: flex; gap: 8px; margin: 4px 0 0; padding: 0; list-style: none; }
+.sa-restaurant-tickets { display: flex; flex-wrap: wrap; gap: 4px 8px; margin: 4px 0 0; padding: 0; list-style: none; }
 .sa-restaurant-tickets li { display: grid; justify-items: center; min-width: 52px; font-size: 11.5px; font-weight: 700; }
 .sa-restaurant-tickets li.is-waiting { color: var(--sa-ember); }
 .sa-restaurant-tickets li.is-more { align-self: center; min-width: 0; }

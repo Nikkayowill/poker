@@ -184,7 +184,11 @@ test("work the bakery before buying it and keep its till separate", async ({ con
   expect(bakery.owned).toBe(false);
   const state = bakery.state!;
   const { serveFrom } = restaurantPlan(state.layout).seats.find((seat) => seat.id === state.shift.tickets[0].seat)!;
-  await tap(page, { x: (serveFrom.tx + 0.5) * RESTAURANT_ROOM.tile, y: (serveFrom.ty + 0.5) * RESTAURANT_ROOM.tile });
+  const destination = { x: (serveFrom.tx + 0.5) * RESTAURANT_ROOM.tile, y: (serveFrom.ty + 0.5) * RESTAURANT_ROOM.tile };
+  const marker = await page.evaluate(({ x, y }) => (window as unknown as { __stackacres: { scene: Scene } }).__stackacres.scene.clientPointFor(x, y), destination);
+  const orders = await page.locator(".sa-restaurant-strip").boundingBox();
+  expect(orders!.x + orders!.width).toBeLessThan(marker.x);
+  await tap(page, destination);
   await page.getByRole("button", { name: /Collect .*Gold/ }).click();
   await board.getByRole("button", { name: /Collect .*Gold/ }).click();
   await board.getByRole("button", { name: "Buy it" }).click();

@@ -2,6 +2,8 @@
 
 Players can take a paid kitchen shift before they can afford a business. After buying one, they can work the floor, cook with a crew, or run the business through hired staff. The same cooking skills follow them home, where they can practice and turn their own harvest into meals.
 
+[View gameplay screenshots](#gameplay-screenshots)
+
 ## What Chef RPG does
 
 In Chef RPG, a recipe sends the player to a particular appliance, and appliances have different interactions. The oven asks players to manage heat, while the grill has ingredients the player can target with tongs. Restaurant service connects the fridge and menu to the cooking queue, with chefs able to work alongside the player. Quality and wait times affect the results of a shift. Later updates added manual delivery, counter pickup, and table cleaning. The developers also included an automatic cooking option for repeated service. [Cooking guide](https://www.neoseeker.com/chef-rpg/guides/Cooking) · [Developer update on service and automatic cooking](https://chef-rpg.backerkit.com/hosted_preorders/project_updates?page=4) · [Manual service patch notes](https://steamdb.info/patchnotes/16806637/)
@@ -44,3 +46,24 @@ Apply [20261226081000_stackacres_bakery.sql](../supabase/migrations/202612260810
 - [Venue tests](../tests/e2e/stackacres-restaurant.spec.ts) and [home tests](../tests/e2e/stackacres-house.spec.ts) use Playwright. Start the suite with `CHRONO_DELOREAN_MODE=1` for the restaurant lunch test.
 
 The opening prices, paid-order limit and quality bonus are starting values for playtesting. Compare beginner earnings against town jobs and check that a player can keep up with a solo lunch on a phone.
+
+## Gameplay screenshots
+
+These captures use local test farms. The bakery cooking and delivery screens show the game on an 812 × 375 landscape viewport.
+
+| Work a bakery shift | Serve a seated guest |
+|---|---|
+| ![Bakery wages and purchase price](screenshots/stackacres-kitchen/bakery-door.png) | ![An order delivered and wages ready to collect](screenshots/stackacres-kitchen/bakery-served.png) |
+| ![Folding dough with directional cues](screenshots/stackacres-kitchen/bakery-fold.png) | ![Managing the oven and rotating the tray](screenshots/stackacres-kitchen/bakery-oven.png) |
+| ![Memorizing the plating sequence](screenshots/stackacres-kitchen/plating.png) | ![Carrying bread to the marked seat](screenshots/stackacres-kitchen/bakery-carry.png) |
+
+| Restaurant lunch | Home kitchen and restaurant service |
+|---|---|
+| ![Chopping cabbage and carrot for coleslaw](screenshots/stackacres-kitchen/restaurant-prep.png) | ![Building kitchen stations or practicing recipes](screenshots/stackacres-kitchen/home.png) |
+| ![Mixing and tossing coleslaw](screenshots/stackacres-kitchen/restaurant-cooking.png) | ![Lunch tickets and table service at the restaurant](screenshots/stackacres-kitchen/restaurant-service.png) |
+
+| Manage the bakery | Supply the kitchen |
+|---|---|
+| ![Hiring applicants and role fit](screenshots/stackacres-kitchen/hiring.png) | ![Choosing farm transfers and market orders](screenshots/stackacres-kitchen/farm-supplies.png) |
+
+![Breakfast and tea menu editor](screenshots/stackacres-kitchen/bakery-menu.png)

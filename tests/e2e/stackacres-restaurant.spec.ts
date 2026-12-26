@@ -113,6 +113,7 @@ test("buy the restaurant, furnish it, and serve a hand-cooked lunch order", asyn
   const round = page.getByRole("dialog", { name: /^(Chop|Cook|Plate): / });
   await tap(page, PREP);
   await expect(page.getByRole("button", { name: "Chop", exact: true })).toBeVisible();
+  await expect(page.locator(".sa-chef-knife").first()).toBeInViewport();
   await page.keyboard.press("Escape");
   await expect(round).toHaveCount(0);
   await expect.poll(async () => (await mine())?.by).toBeNull();
@@ -130,6 +131,9 @@ test("buy the restaurant, furnish it, and serve a hand-cooked lunch order", asyn
   await expect(round).toHaveCount(0);
 
   await tap(page, STOVE);
+  const dishArt = page.locator(".sa-kitchen-vessel .sa-dish-art");
+  await expect(dishArt).toBeInViewport({ ratio: 0.98 });
+  await expect.poll(() => dishArt.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(300);
   await expect(page.getByRole("button", { name: /^(Heat|Mix)$/ })).toBeVisible();
   await expect.poll(async () => (await mine())?.step, { timeout: 15_000 }).toBe("plate");
   await expect(round).toHaveCount(0);
@@ -160,15 +164,22 @@ test("work the bakery before buying it and keep its till separate", async ({ con
   const board = page.getByRole("dialog", { name: "The bakery is for sale" });
   await board.getByRole("button", { name: "Work a shift" }).click();
   await expect(page.getByText("Paid shift", { exact: true })).toBeVisible();
+  await expect(page.getByText(/Use the prep board/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Arrange", exact: true })).toHaveCount(0);
   await place(page, "restaurant", KITCHEN);
   const round = page.getByRole("dialog", { name: /^(Fold|Cook|Plate): / });
   await tap(page, PREP);
   await expect(page.getByRole("button", { name: "Fold left" })).toBeInViewport({ ratio: 0.98 });
+  await expect(page.locator(".sa-chef-hand").first()).toBeInViewport();
+  const [left, right] = await page.locator(".sa-chef-hand").evaluateAll((hands) => hands.map((hand) => hand.getBoundingClientRect().x));
+  expect(right).toBeGreaterThan(left);
   await page.waitForTimeout(1_400);
   await page.getByRole("button", { name: "Fold left" }).tap();
   await expect(round).toHaveCount(0);
   await tap(page, STOVE);
+  const dishArt = page.locator(".sa-kitchen-vessel .sa-dish-art");
+  await expect(dishArt).toBeInViewport({ ratio: 0.98 });
+  await expect.poll(() => dishArt.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(300);
   await expect(page.getByRole("button", { name: /Rotate tray/ })).toBeInViewport({ ratio: 0.98 });
   await page.waitForTimeout(2_700);
   await page.getByRole("button", { name: /Rotate tray/ }).tap();

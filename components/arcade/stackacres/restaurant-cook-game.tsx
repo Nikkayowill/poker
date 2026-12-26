@@ -23,11 +23,11 @@ import {
   plateOrder,
   type CookStep,
 } from "@/lib/stackacres/restaurant-cooking";
-import { dishInputs, dishLabel, platePicture, type DishId } from "@/lib/stackacres/restaurant-menu";
+import { dishInputs, dishLabel, type DishId } from "@/lib/stackacres/restaurant-menu";
 import { machineItemIcon, machineItemLabel } from "@/lib/stackacres/machine-items";
 import { StackAcresIcon } from "./stackacres-icon";
 import type { PainterName } from "./stackacres-art";
-import { RestaurantPicture } from "./grocery-art";
+import Image from "next/image";
 
 /**
  * Cooking a guest's order by hand, one station at a time: chop to the beat, hold the heat in the band, plate in
@@ -53,6 +53,10 @@ function instructions(dish: DishId, step: CookStep) {
   if (step === "plate") return "Watch each part light up, then repeat the order.";
   const move = MOVES[style];
   return `Hold ${move.power} in the green. ${move.name} when lit (F).`;
+}
+
+function DishArt({ dish }: { dish: DishId }) {
+  return <Image className="sa-dish-art" src={`/stackacres/kitchen/${dish}.webp`} alt="" width={354} height={354} unoptimized loading="eager" />;
 }
 
 function Ingredient({ dish, index }: { dish: DishId; index: number }) {
@@ -130,34 +134,18 @@ function ChopRound({ dish, seed, onEnd }: RoundProps) {
           {beats.map((beat, i) => <i key={beat} className={cuts.includes(i) ? "is-cut" : ""} />)}
         </div>
         {baking ? (
-          <svg viewBox="0 0 260 90" className="sa-prep-art" stroke="#683c2b" strokeWidth="3" strokeLinejoin="round">
-            <ellipse cx="130" cy="71" rx="76" ry="11" fill="#974f34" opacity=".45" stroke="none" />
-            <g key={hit?.n} className={hit ? "sa-dough-press" : ""}>
-              <path fill="#dc903e" d="M59 58Q65 14 126 13T201 56Q201 79 130 77T59 58Z" />
-              <path fill="#ffe4a0" d="M61 53Q70 9 132 13Q184 11 197 51Q174 68 124 62Q78 65 61 53Z" />
-              <path fill="#fff2c7" d="M76 34Q93 11 137 16Q172 18 181 31Q148 25 128 48Q111 26 76 34Z" stroke="none" />
-              <path fill="none" stroke="#c88742" d="M73 43Q98 51 126 48T183 40M124 47Q133 36 150 33" />
-            </g>
-            {[0,1].map((side) => (
-              <g key={side} transform={side ? "translate(260 0) scale(-1 1)" : undefined}>
-                <g key={hit?.n} className={hit?.side === side ? "sa-knead" : ""}>
-                  <path fill="#ffbf8a" d="M18 73L42 42L54 18Q61 11 64 20L62 28L72 12Q81 9 80 19L75 30L86 20Q96 20 90 31L80 42Q96 34 97 43L76 64L50 79Z" />
-                  <path fill="#de7d58" stroke="none" d="M31 65L50 72L70 63L87 48L70 55L56 52L44 63Z"/>
-                  <path fill="#ecfaf7" d="M0 78L25 56L57 79L49 94H0Z" />
-                </g>
-              </g>
+          <div className="sa-prep-art" key={`fold-${hit?.n}`}>
+            <div className={clsx("sa-dough", hit && "sa-dough-press")} />
+            {[0, 1].map((side) => (
+              <div key={side} className="sa-chef-arm">
+                <div className={clsx("sa-chef-hand", hit?.side === side && "sa-knead")} />
+              </div>
             ))}
-          </svg>
+          </div>
         ) : (
           <div className="sa-prep-chop">
             <Ingredient dish={dish} index={cuts.length} />
-            <svg key={hit?.n} viewBox="0 0 180 80" className={hit ? "sa-cleave" : ""} stroke="#472b23" strokeWidth="3" strokeLinejoin="round">
-              <path fill="#803e2a" d="M96 24L165 8Q177 12 172 23L102 41Z" />
-              <path fill="#bcd3dc" d="M6 43L102 22L109 54Q42 75 19 67Z" />
-              <path fill="#fff" stroke="none" d="M14 47L33 42L22 60ZM47 40L74 34L55 62L30 65Z" />
-              <path fill="none" stroke="#fff" d="M23 63Q54 64 103 49" />
-              <circle cx="121" cy="26" r="3" fill="#ffe5a8" /><circle cx="155" cy="18" r="3" fill="#ffe5a8" />
-            </svg>
+            <div key={hit?.n} className={clsx("sa-chef-knife", hit && "sa-cleave")} />
             <div className="sa-prep-pile">{cuts.map((i) => <Ingredient key={i} dish={dish} index={i} />)}</div>
           </div>
         )}
@@ -261,9 +249,7 @@ function HeatRound({ seed, dish, onEnd }: RoundProps) {
     }}>
       <div ref={surface} className={`sa-kitchen-scene is-${style}`} aria-hidden="true">
         <div className={clsx("sa-kitchen-vessel", turned.length > 0 && "is-turning")} key={turned.length}>
-          {[0, 1, 2, 3].map((i) => (
-            <span key={i}>{style === "oven" ? null : <Ingredient dish={dish} index={i} />}</span>
-          ))}
+          <DishArt dish={dish} />
         </div>
         {style !== "bowl" && <div className="sa-kitchen-steam"><i /><i /><i /></div>}
         <div className="sa-kitchen-cues">
@@ -312,6 +298,14 @@ function HeatRound({ seed, dish, onEnd }: RoundProps) {
 }
 
 function PlateRound({ seed, onEnd, dish }: RoundProps) {
+  const parts = [
+    <span key="base" className="sa-empty-plate" />,
+    <DishArt key="main" dish={dish} />,
+    <Ingredient key="side" dish={dish} index={0} />,
+    dishInputs(dish).length === 1
+      ? <StackAcresIcon key="garnish" name="flower2" size={32} />
+      : <Ingredient key="garnish" dish={dish} index={1} />,
+  ];
   const [order] = useState(() => plateOrder(seed));
   /** Which part of the order is lit while it is shown, then -1 once it is the player's turn. */
   const [showing, setShowing] = useState<number | null>(null);
@@ -345,7 +339,7 @@ function PlateRound({ seed, onEnd, dish }: RoundProps) {
         const place = picked.indexOf(part);
         return (
           <button key={label} type="button" className={clsx("sa-cook-part", lit === part && "is-lit", place >= 0 && "is-picked")} disabled={!yours || place >= 0} onClick={() => pick(part)}>
-            <Ingredient dish={dish} index={part} />
+            {parts[part]}
             <strong>{lit === part ? (showing ?? 0) + 1 : place >= 0 ? place + 1 : ""}</strong>
             {label}
           </button>
@@ -413,7 +407,7 @@ export function RestaurantCookGame({
                   <Ingredient dish={dish} index={index} /> ×{quantity}
                 </span>
               ))}
-              <RestaurantPicture name={platePicture(dish)} width={64} height={48} />
+              <DishArt dish={dish} />
             </div>
           )}
           <p className="sa-grocery-intro" role="status">

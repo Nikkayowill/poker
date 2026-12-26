@@ -1,15 +1,21 @@
 import "server-only";
 
+import { SAVE_GONE_REASON } from "@/lib/stackacres/save-visit";
+import { ArcadeRequestError } from "./arcade-request";
+import { FARM_SAVE_GONE } from "./profile-store";
 import { randomUUID } from "node:crypto";
+import type { FarmBoardPeriodKind, StoredFarmBoard } from "@/lib/stackacres/farm-board";
 import type { GroceryState } from "@/lib/stackacres/grocery";
 import type { LoungeState } from "@/lib/stackacres/lounge";
 import type { RestaurantState } from "@/lib/stackacres/restaurant";
 import { creditGoldByProfileLedgered } from "./profile-store";
+import { writeStackAcresFarmBoard } from "./stackacres-farm-board-store";
 import { groceryRow, writeGrocery } from "./stackacres-grocery-store";
 import { loungeRow, writeLounge } from "./stackacres-lounge-store";
 import { restaurantRow, writeRestaurant } from "./stackacres-restaurant-store";
 import { stackAcresWalletOf } from "./stackacres-sale-store";
 import { currentStackAcresSaveSlot } from "./stackacres-save-slot-context";
+import { departBus } from "./stackacres-supply-bus-store";
 import {
   adjustStackAcresInfluence,
   adjustStackAcresInventory,
@@ -45,7 +51,17 @@ export type PayoutSource =
   | { type: "restaurant"; version: number; next: Omit<RestaurantState, "version"> }
   | { type: "livestock"; units: StoredStackAcresUnit[] }
   | { type: "aging"; manifest: StoredVatManifest }
-  | { type: "contract"; contract: StoredContract };
+  | { type: "contract"; contract: StoredContract }
+  | { type: "bus"; cycle: number; version: number; status: "full" | "short"; influence: number }
+  | {
+      type: "board";
+      periodKind: FarmBoardPeriodKind;
+      periodStart: string;
+      version: number;
+      next: StoredFarmBoard;
+      code: string;
+      influence: number;
+    };
 
 export interface PayoutRequest {
   farmProfileId: string;
@@ -72,7 +88,9 @@ globalThis.__riverStackAcresPayouts = receipts;
 const queues = globalThis.__riverStackAcresPayoutQueues ?? new Map<string, Promise<unknown>>();
 globalThis.__riverStackAcresPayoutQueues = queues;
 
-async function settleInMemory(farm: string, source: PayoutSource, now: Date): Promise<"ok" | "moved" | "short"> {
+async function settleInMemory(
+  { farmProfileId: farm, source, gross, now }: PayoutRequest,
+): Promise<"ok" | "moved" | "short"> {
   const done = (ok: boolean) => (ok ? "ok" : "moved");
   switch (source.type) {
     case "lounge":
@@ -98,11 +116,22 @@ async function settleInMemory(farm: string, source: PayoutSource, now: Date): Pr
       await adjustStackAcresInfluence(farm, influenceReward);
       return "ok";
     }
+    case "bus": {
+      if (!(await departBus(farm, source.cycle, source.version, source.status, gross))) return "moved";
+      await adjustStackAcresInfluence(farm, source.influence);
+      return "ok";
+    }
+    case "board": {
+      const { periodKind, periodStart, next, version } = source;
+      if ((await writeStackAcresFarmBoard(farm, periodKind, periodStart, next, version)) === null) return "moved";
+      await adjustStackAcresInfluence(farm, source.influence);
+      return "ok";
+    }
   }
 }
 
 async function recordInMemory(payout: PayoutRequest): Promise<PayoutRecord> {
-  const settled = await settleInMemory(payout.farmProfileId, payout.source, payout.now);
+  const settled = await settleInMemory(payout);
   if (settled !== "ok") return { kind: settled };
   const upkeep = await takeStackAcresUpkeep(payout.farmProfileId, payout.day, payout.fee, payout.gross);
   const receipt: PayoutReceipt = {
@@ -129,6 +158,12 @@ function sourceParam(source: PayoutSource, now: Date) {
       return { type: source.type, now: now.toISOString(), id: source.manifest.id, version: source.manifest.version };
     case "contract":
       return { type: source.type, id: source.contract.id };
+    case "bus":
+      return { ...source };
+    case "board": {
+      const { type, periodKind, periodStart, version, next, code, influence } = source;
+      return { type, period_kind: periodKind, period_start: periodStart, version, board: next, code, influence };
+    }
   }
 }
 
@@ -202,4 +237,9 @@ export async function settlePendingStackAcresPayouts(farmProfileId?: string): Pr
   }
   if (paid < pending.length) throw new Error("Some payouts are still waiting to be paid.");
   return { found: pending.length, paid };
+}
+
+/** The save was replaced or cleared while the request was running. */
+export function payoutSaveGone() {
+  return new ArcadeRequestError<never, typeof SAVE_GONE_REASON>(FARM_SAVE_GONE, 409, { reason: SAVE_GONE_REASON });
 }

@@ -1,4 +1,5 @@
 import "server-only";
+import { utcDayKey } from "@/lib/missions/period";
 import { gameDayAt, gameHourAt } from "@/lib/stackacres/clock";
 import type { StackAcresInventory } from "@/lib/stackacres/inventory";
 import type { MachineItemId } from "@/lib/stackacres/machine-items";
@@ -14,10 +15,10 @@ import {
   shelvesBare,
   type BusFacts,
   type StackAcresSupplyBusView,
-  type StoredBus,
 } from "@/lib/stackacres/supply-bus";
+import { payoutSaveGone, payStackAcresPayout, recordStackAcresPayout, type PayoutReceipt } from "./stackacres-payout-store";
 import { adjustStackAcresInventory, readStackAcresInventory } from "./stackacres-store";
-import { drawBus, readRecentBuses, settleBus, writeLoaded, type BusRow } from "./stackacres-supply-bus-store";
+import { drawBus, readRecentBuses, writeLoaded } from "./stackacres-supply-bus-store";
 
 /**
  * The supply bus, server side (lib/stackacres/supply-bus.ts has the rules and says where Gold enters and leaves).
@@ -25,8 +26,8 @@ import { drawBus, readRecentBuses, settleBus, writeLoaded, type BusRow } from ".
  * A READ NEVER WRITES: `supplyBusView` shows the bus a first action will store. The action route calls
  * `storeSupplyBusBeforeAction` ahead of every action, which draws the manifest from the day before the bus comes.
  * Loading debits the barn first and refunds if the write loses a race. Sending a bus off is its own action
- * (`settleSupplyBuses`), asked for by the browser when it sees a bus has left, and pays through the store's
- * ledgered credit.
+ * (`settleSupplyBuses`), asked for by the browser when it sees a bus has left, and pays through a receipt
+ * (stackacres-payout-store.ts).
  */
 
 export interface BusFarm {
@@ -112,18 +113,46 @@ export async function loadSupplyBus(
   return { ok: true, loaded: amount };
 }
 
-/** Sends off every bus that has left and not been closed: pays what was loaded, and the bonus on a full one. */
-export async function settleSupplyBuses(profileId: string, offset: number, now: Date): Promise<{ settled: number; gold: number }> {
+/**
+ * Sends off every bus that has left and not been closed: pays what was loaded, and the bonus on a full one.
+ * Closing a bus, its Town Influence and the receipt are one write. `unpaid` means a receipt is still owed.
+ */
+export async function settleSupplyBuses(
+  profileId: string,
+  offset: number,
+  now: Date,
+): Promise<{ settled: number; gold: number; unpaid?: true }> {
   const { day, hour } = gameNow(now, offset);
-  const rows = await readRecentBuses(profileId, 6);
-  let settled = 0;
-  let gold = 0;
-  for (const row of rows.filter((entry: BusRow) => entry.bus.status === "open" && busHasLeft(entry.cycle, day, hour))) {
-    const result = departure(row.bus as StoredBus);
-    if (await settleBus(profileId, row.cycle, result)) {
-      settled += 1;
-      gold += result.gold;
+  const receipts: PayoutReceipt[] = [];
+  // A load landing at the same moment moves the bus's version, so read it again.
+  for (let attempt = 0, moved = true; attempt < 3 && moved; attempt += 1) {
+    moved = false;
+    const rows = await readRecentBuses(profileId, 6);
+    for (const row of rows.filter((entry) => entry.bus.status === "open" && busHasLeft(entry.cycle, day, hour))) {
+      const { status, gold, influence } = departure(row.bus);
+      const record = await recordStackAcresPayout({
+        farmProfileId: profileId,
+        kind: "stackacres_supply_bus",
+        source: { type: "bus", cycle: row.cycle, version: row.version, status, influence },
+        gross: gold,
+        day: utcDayKey(now),
+        fee: 0,
+        now,
+      });
+      if (record.kind === "stale") throw payoutSaveGone();
+      if (record.kind === "recorded") receipts.push(record.receipt);
+      else moved = true;
     }
   }
-  return { settled, gold };
+
+  let unpaid: true | undefined;
+  for (const receipt of receipts) {
+    try {
+      await payStackAcresPayout(receipt, profileId);
+    } catch (error) {
+      console.error("stackacres.payout_unfinished", { receipt: receipt.id, error });
+      unpaid = true;
+    }
+  }
+  return { settled: receipts.length, gold: receipts.reduce((sum, receipt) => sum + receipt.gross, 0), ...(unpaid && { unpaid }) };
 }

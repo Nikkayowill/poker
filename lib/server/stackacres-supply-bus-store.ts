@@ -1,15 +1,12 @@
 import "server-only";
 import type { BusLine, BusStatus, StoredBus } from "@/lib/stackacres/supply-bus";
-import { creditGoldByProfileLedgered } from "./profile-store";
-import { adjustStackAcresInfluence } from "./stackacres-store";
 import { adminClient } from "./supabase-admin";
 
 /**
  * Persistence for the supply bus (lib/stackacres/supply-bus.ts): one row per player and bus.
  *
- * Its own module, outside stackacres-service.ts, like the Farm Board's store: the bus's Gold goes through the
- * ledgered credit below, keyed on the bus, so it cannot pay twice. Twin branches like every store here: a live
- * Supabase, or an in-memory mirror when the env vars are absent.
+ * Twin branches like every store here: a live Supabase, or an in-memory mirror when the env vars are absent.
+ * Sending a bus off and writing down what it is owed happen together, in stackacres-payout-store.ts.
  */
 
 export interface BusRow {
@@ -109,35 +106,18 @@ export async function writeLoaded(profileId: string, cycle: number, loaded: Reco
 }
 
 /**
- * Closes a bus that has left: open to full or short, once. The write is guarded on `status = 'open'` and answers
- * the row at most once, and only that call pays. The Gold goes through the ledgered credit on a key made from the
- * bus, so a crash between the two steps costs nothing a retry could double.
+ * Memory mode only: closes a bus that is still open and at `expectedVersion`. With Supabase,
+ * `record_stackacres_payout` does this in the same transaction as the receipt.
  */
-export async function settleBus(
+export async function departBus(
   profileId: string,
   cycle: number,
-  result: { status: "full" | "short"; gold: number; influence: number },
+  expectedVersion: number,
+  status: "full" | "short",
+  paid: number,
 ): Promise<boolean> {
-  const supabase = adminClient();
-  let won: boolean;
-  if (!supabase) {
-    const current = memory.get(key(profileId, cycle));
-    won = Boolean(current && current.bus.status === "open");
-    if (won && current) memory.set(key(profileId, cycle), { ...current, bus: { ...current.bus, status: result.status, paid: result.gold }, version: current.version + 1 });
-  } else {
-    const { data, error } = await supabase
-      .from("homestead_supply_bus")
-      .update({ status: result.status, paid: result.gold, updated_at: new Date().toISOString() })
-      .eq("profile_id", profileId)
-      .eq("cycle", cycle)
-      .eq("status", "open")
-      .select("cycle")
-      .maybeSingle();
-    if (error) throw new Error(`Could not send off your supply bus: ${error.message}`);
-    won = data !== null;
-  }
-  if (!won) return false;
-  if (result.influence > 0) await adjustStackAcresInfluence(profileId, result.influence);
-  if (result.gold > 0) await creditGoldByProfileLedgered(profileId, result.gold, `stackacres-supply-bus:${cycle}:${profileId}`, "stackacres_supply_bus");
+  const current = memory.get(key(profileId, cycle));
+  if (!current || current.version !== expectedVersion || current.bus.status !== "open") return false;
+  memory.set(key(profileId, cycle), { ...current, bus: { ...current.bus, status, paid }, version: current.version + 1 });
   return true;
 }

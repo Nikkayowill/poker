@@ -1716,6 +1716,8 @@ function tillPayout<State>(now: Date, kind: string, type: "lounge" | "grocery" |
   };
 }
 
+const PAYOUT_OWED = "Your payout is saved and will be paid shortly.";
+
 /** Pays a receipt now. If it can't, the receipt stays owed and is paid later, so nothing is lost. */
 async function payReceipt(receipt: PayoutReceipt, walletProfileId: string): Promise<void> {
   try {
@@ -1723,7 +1725,7 @@ async function payReceipt(receipt: PayoutReceipt, walletProfileId: string): Prom
   } catch (error) {
     // 500, not 503: resending would find the source already empty.
     console.error("stackacres.payout_unfinished", { receipt: receipt.id, error });
-    throw new StackAcresRequestError("Your payout is saved and will be paid shortly.", 500);
+    throw new StackAcresRequestError(PAYOUT_OWED, 500);
   }
 }
 
@@ -7950,7 +7952,10 @@ export async function loadStackAcresSupplyBus(
 /** Sends off every supply bus that has left, paying what was loaded (and the bonus on a full one). Once each. */
 export async function settleStackAcresSupplyBuses(token: string, now = new Date()): Promise<StackAcresView & { busSettled: { settled: number; gold: number } }> {
   const profile = await ensureProfile(token);
-  const busSettled = await settleSupplyBuses(profile.id, await readStackAcresClockOffset(profile.id), now);
+  await finishPendingPayments(profile.id);
+  const { unpaid, ...busSettled } = await settleSupplyBuses(profile.id, await readStackAcresClockOffset(profile.id), now);
+  // 500, not 503: resending would find the bus already gone.
+  if (unpaid) throw new StackAcresRequestError(PAYOUT_OWED, 500);
   return { ...(await view(await ensureProfile(token), now)), busSettled };
 }
 
@@ -7961,10 +7966,9 @@ export async function settleStackAcresSupplyBuses(token: string, now = new Date(
  * `advanceFarmBoard` has the reasoning: a reward that fired inside whatever
  * action happened to finish a line would put a Gold credit in every farm
  * action, which is the one thing the currency wall below exists to stop.
- * The money itself is not moved here -- `claimFarmBoardReward` writes the
- * claim under the board's version guard and then pays through its own keyed
- * ledger, so this function holds no faucet of its own and a retried tap
- * pays nothing twice.
+ * The money itself is not moved here -- `claimFarmBoardReward` records the
+ * claim with a payout receipt and pays that, so this function holds no faucet
+ * of its own and a retried tap pays nothing twice.
  *
  * Refusals are plain 400s with a line the Journal can show. An unfinished
  * line is the common one (two taps racing the same last swing); a code this
@@ -7976,12 +7980,14 @@ export async function claimStackAcresFarmBoard(
   now = new Date(),
 ): Promise<StackAcresView & { farmBoardClaim: { gold: number; influence: number } }> {
   const profile = await ensureProfile(token);
+  await finishPendingPayments(profile.id);
   const claim = await claimFarmBoardReward(profile.id, code, now);
   if (!claim.ok) {
     throw new StackAcresRequestError(FARM_BOARD_REFUSALS[claim.reason], 400, {
       round: await snapshots(profile.id, now),
     });
   }
+  if (claim.unpaid) throw new StackAcresRequestError(PAYOUT_OWED, 500);
   return {
     ...(await view(await ensureProfile(token), now)),
     farmBoardClaim: { gold: claim.entry.goldReward, influence: claim.entry.influenceReward },

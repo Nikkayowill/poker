@@ -341,7 +341,7 @@ export function StackAcresJournalSheet({
               )}
               {view.waiting.length > 0 && (
                 <section className="sa-journal-block" aria-labelledby="sa-journal-waiting">
-                  <h3 id="sa-journal-waiting">While you were out</h3>
+                  <h3 id="sa-journal-waiting">{view.newFarm ? "On the farm" : "While you were out"}</h3>
                   <ul className="sa-journal-waiting">
                     {view.waiting.map((row) => (
                       <li key={row.key} className={row.ready ? "is-ready" : undefined}>

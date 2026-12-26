@@ -223,6 +223,7 @@ export interface JournalView {
   /** Capacities that fill while the player is away. Empty on a farm with
    *  nothing to come back to. */
   readonly waiting: readonly JournalWaiting[];
+  readonly newFarm: boolean;
   /** The production track. */
   readonly chapters: readonly JournalChapter[];
   /** The chapter the chip names, or null once all six are done. */
@@ -351,6 +352,8 @@ export interface JournalInput {
   readonly woodNodes: readonly { readonly ready: boolean }[];
   readonly stoneNodes: readonly { readonly ready: boolean }[];
   readonly forageNodes: readonly { readonly ready: boolean }[];
+  /** A farm on its first visit. Nobody has been away from it yet. */
+  readonly newFarm?: boolean;
   /** Seed held and not yet planted, by crop. */
   readonly seedStock: SeedStock;
   /** Water left in the can. Left out, the can counts as full. */
@@ -769,6 +772,7 @@ export function journalView(input: JournalInput): JournalView {
   const milestone = stackacresMilestone(input.progress);
   return {
     now: journalCue(input, chapters),
+    newFarm: input.newFarm === true,
     waiting: journalWaiting(input),
     chapters,
     currentChapter: chapters.find((chapter) => chapter.current) ?? null,

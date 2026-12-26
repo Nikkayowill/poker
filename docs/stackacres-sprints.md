@@ -55,4 +55,4 @@ Requested gameplay exception to launch freeze. See [audit and verification](regi
 - [x] 2 Forecast, water and stress
 - [x] 3 NPC procurement
 - [x] 4 Demand and harvest planning
-- [ ] 5 Owner procurement
+- [x] 5 Owner procurement

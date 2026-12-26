@@ -304,19 +304,43 @@
   }
 
   /* Keep the next cover visible as a swipe cue on narrow phones. */
-  .mshell-play-card {
+  .mshell-play-row .mshell-play-card {
+    clip-path: none;
+    overflow: hidden;
+    border-radius: 24px;
+    box-shadow: 0 4px 0 #080614, 0 5px 6px #0006;
     width: min(76vw, 288px);
     height: 202px;
     color: inherit;
     text-decoration: none;
   }
+  /* A curved reflection, bevel and two small glints over the cover art. */
+  .mshell-play-row .mshell-play-card::before {
+    inset: 7px auto auto 10px;
+    width: 17px;
+    height: 7px;
+    border-radius: 50%;
+    transform: rotate(-32deg);
+    background: white;
+    box-shadow: 0 0 4px #fffc;
+    z-index: 2;
+    pointer-events: none;
+  }
   .mshell-play-card::after {
     content: "";
     position: absolute;
     inset: 0;
+    z-index: 2;
+    border-radius: inherit;
     pointer-events: none;
-    background: linear-gradient(158deg, #fff3, #ffffff08 38%, transparent 38.5%);
-    box-shadow: inset 0 1px 0 #ffffff80, inset 0 0 0 1px #ffffff30;
+    background:
+      radial-gradient(ellipse 11px 4px at calc(100% - 21px) calc(100% - 13px), #fffc, transparent),
+      radial-gradient(ellipse 95% 69% at 35% -27%, #fff8, #ffffff19 99%, transparent 100%);
+    box-shadow:
+      inset 0 2px 1px #ffffffbf,
+      inset 0 -6px 3px #05021780,
+      inset 0 0 0 3px #ffffff52,
+      inset 0 7px 9px #ffffff35;
   }
 
   .mshell-play-row .mshell-play-holdem {
@@ -391,6 +415,7 @@
       url("/stackstrike/keyart.webp") 32% center / cover #180f27;
   }
   .mshell-play-mid .mshell-premium-badge {
+    margin-top: 4px;
     align-self: flex-start;
     margin-bottom: auto;
     background: #23132fe6;

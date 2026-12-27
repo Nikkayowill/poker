@@ -285,7 +285,6 @@ import { enrichedGrowthMultiplier, enrichesSoil, isSoilTileEnriched } from "@/li
 import {
   listStackAcresSoilTiles,
   stackAcresSoilTileFromBatchRow,
-  type SoilTileDbRow,
   type StoredSoilTile,
   placeStackAcresSoilTile as placeSoilTileRow,
   removeStackAcresSoilTile as removeSoilTileRow,
@@ -357,7 +356,6 @@ import {
   meetTraveler,
   storyView,
   type StackAcresStoryView,
-  type StoredStory,
 } from "@/lib/stackacres/story/state";
 import { TRAVELER_CATALOGUE, isTravelerId, type TravelerId } from "@/lib/stackacres/story/travelers";
 import type { PlayerProfile } from "@/lib/profile/types";
@@ -409,7 +407,6 @@ import {
   waterStackAcresUnit,
   createStackAcresContract,
   createStackAcresMachine,
-  createStackAcresWheatPlot,
   collectStackAcresMachine,
   writeStackAcresSiloFeeds,
   collectStackAcresWheatPlot,
@@ -476,14 +473,6 @@ import {
   type StoredStackAcresUnit,
   type StoredContract,
   type StoredWheatPlot,
-  type ContractDbRow,
-  type UnitDbRow,
-  type WheatPlotDbRow,
-  type MachineDbRow,
-  type VatManifestDbRow,
-  type WoodNodeDbRow,
-  type LandObstacleDbRow,
-  type ForageNodeDbRow,
   type StoredMachine,
   type StoredFriendshipRow,
   type StoredVatManifest,
@@ -674,10 +663,8 @@ import { mineStoneNodeForProfile, readAllStoneNodes } from "./stone-node-store";
 import { sowStackAcresCrop } from "./stackacres-sow-store";
 import { inventoryQuantity, type StackAcresInventory } from "@/lib/stackacres/inventory";
 import {
-  WHEAT_DURATION_MS,
-  WHEAT_PLOT_CAP,
-  WHEAT_SEED_COST,
   WHEAT_YIELD_QUANTITY,
+  isWheatPlotReady,
   toWheatPlotSnapshot,
   type StackAcresWheatPlotSnapshot,
 } from "@/lib/stackacres/wheat-plot";
@@ -889,12 +876,8 @@ async function waterRainyCrops(profileId: string, now: Date, day: number): Promi
   );
 }
 
-function mergedSoilTiles(purchased: readonly SoilTile[]): SoilTile[] {
-  return [...purchased];
-}
-
 function soilMapFor(purchased: readonly SoilTile[]): SoilMap {
-  return createSoilMap(mergedSoilTiles(purchased));
+  return createSoilMap([...purchased]);
 }
 
 function parseUnitId(value: unknown): string {
@@ -947,6 +930,18 @@ async function snapshots(profileId: string, now: Date): Promise<StackAcresRoundS
   return { units: toStackAcresUnitSnapshots(rows, now, day, irrigatedUnitIds, comfort, away), revision };
 }
 
+/** A refusal carrying the farm as it stands, so the client can repaint. */
+async function refusal(profileId: string, now: Date, message: string, status = 409): Promise<StackAcresRequestError> {
+  return new StackAcresRequestError(message, status, { round: await snapshots(profileId, now) });
+}
+
+/** Adds the farm to a refusal thrown without one. Any other error passes through. */
+async function withRound(profileId: string, now: Date, error: unknown): Promise<unknown> {
+  return error instanceof StackAcresRequestError && !error.round
+    ? refusal(profileId, now, error.message, error.status)
+    : error;
+}
+
 function secretItemDonations(donated: readonly string[]): Record<SecretItemId, boolean> {
   return Object.fromEntries(
     SECRET_ITEM_IDS.map((itemId) => [itemId, donated.includes(itemId)]),
@@ -997,10 +992,10 @@ function adoptCommittedRevision(revision: number | null): void {
  * The whole farm. With Supabase the per-profile reads come from one batch RPC; memory mode reads each store. Both
  * fill the same locals. Keep new reads few: stackacres-read-budget.test.ts counts them.
  */
-async function view(profile: PlayerProfile, now: Date, placeholderRevision = 0): Promise<StackAcresView> {
+async function view(profile: PlayerProfile, now: Date): Promise<StackAcresView> {
   const scope = revisionScope.getStore();
   const revision =
-    (scope && scope.profileId === profile.id ? await bumpRevisionOnce(scope) : null) ?? placeholderRevision;
+    (scope && scope.profileId === profile.id ? await bumpRevisionOnce(scope) : null) ?? 0;
   const day = stackacresExchangeDay(now);
   const supabase = adminClient();
 
@@ -1099,63 +1094,43 @@ async function view(profile: PlayerProfile, now: Date, placeholderRevision = 0):
   let ownedAcres: OwnedAcre[];
 
   if (batch) {
-    rows = (batch.units as unknown as UnitDbRow[]).map(stackAcresUnitFromBatchRow);
-    feed = stackAcresFeedFromBatchRow(batch.feed as { servings: number | string } | null);
-    water = stackAcresWaterFromBatchRow(batch.water as { level: number | string } | null, waterCapacity(equipment));
-    capacity = stackAcresCapacityFromBatchRows(batch.capacity as { stock: string; extra_slots: number | string }[]);
-    cleared = stackAcresSectorsFromBatchRows(batch.sectors as { sector: string }[]);
-    upkeepPaid = stackAcresUpkeepFromBatchRow(batch.upkeep as { bushels: number | string } | null);
-    donated = stackAcresMuseumFromBatchRows(batch.museum as { item_id: string }[]);
-    tool = stackAcresToolTierFromBatchRow(batch.tool as { tier?: unknown } | null);
-    wheatRows = (batch.wheat_plots as unknown as WheatPlotDbRow[]).map(wheatPlotFromRow);
-    machineRows = (batch.machines as unknown as MachineDbRow[]).map(machineFromRow);
-    inventory = stackAcresInventoryFromBatchRows(batch.inventory as { item: string; quantity: number | string }[]);
-    contract = stackAcresOpenContractFromBatchRow(batch.contract as ContractDbRow | null);
-    influence = stackAcresInfluenceFromBatchRow(batch.influence as { influence: number | string } | null);
-    const secretLedgerRows = batch.secret_ledger as { item_id: string; quantity: number | string }[];
-    boostArmedQty = stackAcresSecretLedgerQtyFromBatchRows(secretLedgerRows, STACKACRES_DICE_BOOST_ARMED_KEY);
-    catQty = stackAcresSecretLedgerQtyFromBatchRows(secretLedgerRows, HOMESTEAD_CAT_FLAG);
-    made = CHAPTER_GOALS.filter((goal) => stackAcresSecretLedgerQtyFromBatchRows(secretLedgerRows, chapterMadeKey(goal)) > 0);
-    heldQtys = SECRET_ITEM_IDS.map((itemId) => stackAcresSecretLedgerQtyFromBatchRows(secretLedgerRows, itemId));
+    rows = batch.units.map(stackAcresUnitFromBatchRow);
+    feed = stackAcresFeedFromBatchRow(batch.feed);
+    water = stackAcresWaterFromBatchRow(batch.water, waterCapacity(equipment));
+    capacity = stackAcresCapacityFromBatchRows(batch.capacity);
+    cleared = stackAcresSectorsFromBatchRows(batch.sectors);
+    upkeepPaid = stackAcresUpkeepFromBatchRow(batch.upkeep);
+    donated = stackAcresMuseumFromBatchRows(batch.museum);
+    tool = stackAcresToolTierFromBatchRow(batch.tool);
+    wheatRows = batch.wheat_plots.map(wheatPlotFromRow);
+    machineRows = batch.machines.map(machineFromRow);
+    inventory = stackAcresInventoryFromBatchRows(batch.inventory);
+    contract = stackAcresOpenContractFromBatchRow(batch.contract);
+    influence = stackAcresInfluenceFromBatchRow(batch.influence);
+    const ledgerQty = (key: string) => stackAcresSecretLedgerQtyFromBatchRows(batch.secret_ledger, key);
+    boostArmedQty = ledgerQty(STACKACRES_DICE_BOOST_ARMED_KEY);
+    catQty = ledgerQty(HOMESTEAD_CAT_FLAG);
+    made = CHAPTER_GOALS.filter((goal) => ledgerQty(chapterMadeKey(goal)) > 0);
+    heldQtys = SECRET_ITEM_IDS.map(ledgerQty);
     greenhouse = stackAcresGreenhouseFromBatchRow(batch.greenhouse);
     cropFieldsUnlocked = stackAcresCropFieldsUnlockedFromBatchRow(batch.crop_fields);
-    soilTiles = (batch.soil_tiles as unknown as SoilTileDbRow[]).map(stackAcresSoilTileFromBatchRow);
-    seedStock = stackAcresSeedStockFromBatchRows(batch.seed_stock as { crop: string; quantity: number | string }[]);
-    const friendshipRows = batch.friendship as {
-      npc: string;
-      points: number | string;
-      last_gifted_day: string | null;
-      last_greeted_day: string | null;
-      claimed_rungs: number[] | null;
-    }[];
-    storedFriendships = FRIENDSHIP_NPCS.map((npc) => stackAcresFriendshipFromBatchRows(friendshipRows, npc));
-    agingManifests = (batch.aging_manifests as unknown as VatManifestDbRow[]).map(vatManifestFromRow);
-    cutters = stackAcresCuttersFromBatchRows(batch.cutters as { cutter: unknown }[]);
-    storedStory = stackAcresStoryFromBatchRow(batch.story as { story: StoredStory; version: number | string } | null);
-    storedEnergy = stackAcresEnergyFromBatchRow(
-      (batch.energy ?? null) as { level: number | string; updated_at: string; version: number | string } | null,
-    );
-    clockOffset = stackAcresClockFromBatchRow((batch.clock ?? null) as { offset_ms: number | string } | null);
-    woodNodeStates = stackAcresWoodNodeStatesFromBatchRows((batch.wood_nodes ?? []) as unknown as WoodNodeDbRow[]);
-    forageNodeStates = stackAcresForageNodeStatesFromBatchRows((batch.forage_nodes ?? []) as unknown as ForageNodeDbRow[]);
-    landObstacleStates = stackAcresLandObstacleStatesFromBatchRows(
-      (batch.land_obstacles ?? []) as unknown as LandObstacleDbRow[],
-    );
-    fences = ((batch.fences ?? []) as { tx: number | string; ty: number | string }[]).map(stackAcresFenceFromBatchRow);
-    guardDogs = ((batch.guard_dogs ?? []) as { id: unknown; tx: number | string; ty: number | string }[]).map(
-      stackAcresGuardDogFromBatchRow,
-    );
-    axe = stackAcresAxeLevelFromBatchRow((batch.axe ?? null) as { level?: unknown } | null);
-    empireBuildings = (
-      (batch.empire_buildings ?? []) as { id: unknown; kind: unknown; area?: unknown; tx: number | string | null; ty: number | string | null }[]
-    ).flatMap((row) => {
-      const building = stackAcresEmpireBuildingFromBatchRow(row);
-      return building ? [building] : [];
-    });
-    groceryState = groceryOwnershipEnabled()
-      ? stackAcresGroceryFromBatchRow(batch.grocery as Parameters<typeof stackAcresGroceryFromBatchRow>[0])
-      : null;
-    ownedAcres = stackAcresAcresFromBatchRows((batch.acres ?? []) as { acre_id: string; source: string }[]);
+    soilTiles = batch.soil_tiles.map(stackAcresSoilTileFromBatchRow);
+    seedStock = stackAcresSeedStockFromBatchRows(batch.seed_stock);
+    storedFriendships = FRIENDSHIP_NPCS.map((npc) => stackAcresFriendshipFromBatchRows(batch.friendship, npc));
+    agingManifests = batch.aging_manifests.map(vatManifestFromRow);
+    cutters = stackAcresCuttersFromBatchRows(batch.cutters);
+    storedStory = stackAcresStoryFromBatchRow(batch.story);
+    storedEnergy = stackAcresEnergyFromBatchRow(batch.energy ?? null);
+    clockOffset = stackAcresClockFromBatchRow(batch.clock ?? null);
+    woodNodeStates = stackAcresWoodNodeStatesFromBatchRows(batch.wood_nodes ?? []);
+    forageNodeStates = stackAcresForageNodeStatesFromBatchRows(batch.forage_nodes ?? []);
+    landObstacleStates = stackAcresLandObstacleStatesFromBatchRows(batch.land_obstacles ?? []);
+    fences = (batch.fences ?? []).map(stackAcresFenceFromBatchRow);
+    guardDogs = (batch.guard_dogs ?? []).map(stackAcresGuardDogFromBatchRow);
+    axe = stackAcresAxeLevelFromBatchRow(batch.axe ?? null);
+    empireBuildings = (batch.empire_buildings ?? []).flatMap((row) => stackAcresEmpireBuildingFromBatchRow(row) ?? []);
+    groceryState = groceryOwnershipEnabled() ? stackAcresGroceryFromBatchRow(batch.grocery ?? null) : null;
+    ownedAcres = stackAcresAcresFromBatchRows(batch.acres ?? []);
   } else {
     if (!fallback) throw new Error("Could not read the farm.");
     [
@@ -1277,7 +1252,7 @@ async function view(profile: PlayerProfile, now: Date, placeholderRevision = 0):
     cropFieldsUnlocked,
     sprinklers,
     paths,
-    soilTiles: mergedSoilTiles(soilTiles),
+    soilTiles,
     seedStock,
     friendship,
     vat,
@@ -1363,7 +1338,7 @@ async function recordPayout(
     throw new ArcadeRequestError<never, typeof SAVE_GONE_REASON>(FARM_SAVE_GONE, 409, { reason: SAVE_GONE_REASON });
   }
   if (record.kind === "short") {
-    throw new StackAcresRequestError("Not enough on hand.", 409, { round: await snapshots(farmProfileId, now) });
+    throw await refusal(farmProfileId, now, "Not enough on hand.");
   }
   return "receipt" in record ? record.receipt : null;
 }
@@ -1677,7 +1652,7 @@ async function capacityFor(profileId: string, stock: StackAcresStock): Promise<n
   return capFor(capacity[stock] ?? 0) + barnSlots;
 }
 
-/** Land */
+// --- Land ---
 
 async function readLand(
   profileId: string,
@@ -1764,9 +1739,7 @@ async function requireUnlockedShopEntry(
   if (!entry.requiredQuestFlag && !entry.minimumMilestone) return;
   const state = evaluateStackAcresShopLock(entry, await readShopProgress(profileId));
   if (state.isUnlocked) return;
-  throw new StackAcresRequestError(stackacresShopLockRefusal(entry.label, state), 409, {
-    round: await snapshots(profileId, now),
-  });
+  throw await refusal(profileId, now, stackacresShopLockRefusal(entry.label, state));
 }
 
 function requireOpenSector(sectors: readonly SectorId[], zone: ZoneId, what: string): void {
@@ -1810,9 +1783,7 @@ export async function buildStackAcresGreenhouse(
     existing !== null,
   );
   if (check.alreadyBuilt) {
-    throw new StackAcresRequestError("The Greenhouse already stands.", 409, {
-      round: await snapshots(profile.id, now),
-    });
+    throw await refusal(profile.id, now, "The Greenhouse already stands.");
   }
   const problem = greenhousePlacementProblem(site, {
     beds: new Set(
@@ -1826,28 +1797,25 @@ export async function buildStackAcresGreenhouse(
     buildings: builtSquares(buildings),
   });
   if (problem) {
-    throw new StackAcresRequestError(GREENHOUSE_PROBLEM_MESSAGES[problem], problem === "ground" ? 400 : 409, {
-      round: await snapshots(profile.id, now),
-    });
+    throw await refusal(profile.id, now, GREENHOUSE_PROBLEM_MESSAGES[problem], problem === "ground" ? 400 : 409);
   }
   if (!check.ok) {
     const short = check.lines.find((line) => !line.met);
-    throw new StackAcresRequestError(
+    throw await refusal(
+      profile.id,
+      now,
       !check.gold.met
         ? `The Greenhouse costs ${GREENHOUSE_BUILD_GOLD.toLocaleString()} Gold.`
         : short
           ? `Building the Greenhouse needs ${short.needed.toLocaleString()} ${short.item} (you have ${short.held.toLocaleString()}).`
           : "Not yet.",
       400,
-      { round: await snapshots(profile.id, now) },
     );
   }
 
   const paid = await debitGoldByProfile(profile.id, GREENHOUSE_BUILD_GOLD);
   if (!paid) {
-    throw new StackAcresRequestError(`The Greenhouse costs ${GREENHOUSE_BUILD_GOLD.toLocaleString()} Gold.`, 400, {
-      round: await snapshots(profile.id, now),
-    });
+    throw await refusal(profile.id, now, `The Greenhouse costs ${GREENHOUSE_BUILD_GOLD.toLocaleString()} Gold.`, 400);
   }
   const giveBack = async () => {
     if (!profile.unlimitedGold) await refundGold(profile.id, GREENHOUSE_BUILD_GOLD);
@@ -1870,11 +1838,7 @@ export async function buildStackAcresGreenhouse(
   if (!wrote) {
     // Another tab built it or spent the materials first. The RPC spent nothing for this call.
     await giveBack();
-    throw new StackAcresRequestError(
-      "That didn't go through -- check your materials and try again.",
-      409,
-      { round: await snapshots(profile.id, now) },
-    );
+    throw await refusal(profile.id, now, "That didn't go through -- check your materials and try again.");
   }
 
   return view(await ensureProfile(token), now);
@@ -1899,9 +1863,7 @@ export async function expandStackAcresCapacity(
   const capacity = await readStackAcresCapacity(profile.id);
   const extraSlots = capacity[stock] ?? 0;
   if (extraSlots >= STACKACRES_MAX_EXTRA_CAP) {
-    throw new StackAcresRequestError(`Every ${def.label} slot is already expanded.`, 409, {
-      round: await snapshots(profile.id, now),
-    });
+    throw await refusal(profile.id, now, `Every ${def.label} slot is already expanded.`);
   }
 
   const price = stackacresCapacityPrice(stock);
@@ -1924,9 +1886,7 @@ export async function expandStackAcresCapacity(
     // Another tab reached the cap first.
     await refundGold(profile.id, price);
     await refundMaterials();
-    throw new StackAcresRequestError(`Every ${def.label} slot is already expanded.`, 409, {
-      round: await snapshots(profile.id, now),
-    });
+    throw await refusal(profile.id, now, `Every ${def.label} slot is already expanded.`);
   }
 
   return view(debited, now);
@@ -1946,9 +1906,7 @@ export async function upgradeStackAcresTool(
   const next = nextToolTier(current);
   const listPrice = toolUpgradePrice(current);
   if (!next || listPrice === null) {
-    throw new StackAcresRequestError("You already hold the finest tool on the farm.", 409, {
-      round: await snapshots(profile.id, now),
-    });
+    throw await refusal(profile.id, now, "You already hold the finest tool on the farm.");
   }
 
   await requireUnlockedShopEntry(stackacresToolTierDef(next), profile.id, now);
@@ -1972,9 +1930,7 @@ export async function upgradeStackAcresTool(
   }
   if (!settled) {
     await refundGold(profile.id, price);
-    throw new StackAcresRequestError("That was already bought.", 409, {
-      round: await snapshots(profile.id, now),
-    });
+    throw await refusal(profile.id, now, "That was already bought.");
   }
 
   return { ...(await view(debited, now)), upgraded: { from: current, to: settled } };
@@ -1991,9 +1947,7 @@ export async function upgradeStackAcresAxe(
   const next = nextAxeLevel(current);
   const def = next ? AXE_LEVEL_DEFS[next] : null;
   if (!next || !def || def.materials === null || def.gold === null) {
-    throw new StackAcresRequestError("Your axe is already the best there is.", 409, {
-      round: await snapshots(profile.id, now),
-    });
+    throw await refusal(profile.id, now, "Your axe is already the best there is.");
   }
 
   let refund: () => Promise<void>;
@@ -2008,9 +1962,7 @@ export async function upgradeStackAcresAxe(
     const price = def.gold;
     const debited = await spendGoldByProfile(profile.id, price);
     if (!debited) {
-      throw new StackAcresRequestError(`The ${def.label} costs ${price.toLocaleString()} Gold.`, 400, {
-        round: await snapshots(profile.id, now),
-      });
+      throw await refusal(profile.id, now, `The ${def.label} costs ${price.toLocaleString()} Gold.`, 400);
     }
     refund = () => refundGold(profile.id, price);
   }
@@ -2024,7 +1976,7 @@ export async function upgradeStackAcresAxe(
   }
   if (!settled) {
     await refund();
-    throw new StackAcresRequestError("That axe was already made.", 409, { round: await snapshots(profile.id, now) });
+    throw await refusal(profile.id, now, "That axe was already made.");
   }
   return { ...(await view(profile, now)), axeUpgraded: { from: current, to: settled, pay } };
 }
@@ -2044,9 +1996,7 @@ export async function buyStackAcresCutter(
   const profile = await ensureProfile(token);
 
   if ((await readStackAcresCutters(profile.id)).includes(cutter)) {
-    throw new StackAcresRequestError(`You already own the ${def.label}.`, 409, {
-      round: await snapshots(profile.id, now),
-    });
+    throw await refusal(profile.id, now, `You already own the ${def.label}.`);
   }
   await requireUnlockedShopEntry(def, profile.id, now);
 
@@ -2066,9 +2016,7 @@ export async function buyStackAcresCutter(
   }
   if (!recorded) {
     await refundGold(profile.id, price);
-    throw new StackAcresRequestError("That was already bought.", 409, {
-      round: await snapshots(profile.id, now),
-    });
+    throw await refusal(profile.id, now, "That was already bought.");
   }
 
   return { ...(await view(debited, now)), boughtCutter: cutter };
@@ -2086,19 +2034,15 @@ export async function buyStackAcresEquipment(
   const profile = await ensureProfile(token);
   const owned = await readStackAcresEquipment(profile.id);
   if (owned.includes(kind)) {
-    throw new StackAcresRequestError(`You already own the ${def.label}.`, 409, { round: await snapshots(profile.id, now) });
+    throw await refusal(profile.id, now, `You already own the ${def.label}.`);
   }
   if (def.needs && !owned.includes(def.needs)) {
-    throw new StackAcresRequestError(`Get the ${STACKACRES_EQUIPMENT_DEFS[def.needs].label} first.`, 400, {
-      round: await snapshots(profile.id, now),
-    });
+    throw await refusal(profile.id, now, `Get the ${STACKACRES_EQUIPMENT_DEFS[def.needs].label} first.`, 400);
   }
 
   const paid = await debitGoldByProfile(profile.id, def.gold);
   if (!paid) {
-    throw new StackAcresRequestError(`The ${def.label} costs ${def.gold.toLocaleString()} Gold.`, 400, {
-      round: await snapshots(profile.id, now),
-    });
+    throw await refusal(profile.id, now, `The ${def.label} costs ${def.gold.toLocaleString()} Gold.`, 400);
   }
   const giveBack = async () => {
     if (!profile.unlimitedGold) await refundGold(profile.id, def.gold);
@@ -2119,7 +2063,7 @@ export async function buyStackAcresEquipment(
   }
   if (!recorded) {
     await giveBack();
-    throw new StackAcresRequestError("That was already bought.", 409, { round: await snapshots(profile.id, now) });
+    throw await refusal(profile.id, now, "That was already bought.");
   }
   return { ...(await view(await ensureProfile(token), now)), boughtEquipment: kind };
 }
@@ -2169,16 +2113,16 @@ export async function hireStackAcresHand(
 ): Promise<StackAcresView & { hiredHand: true }> {
   const profile = await ensureProfile(token);
   if (await readStackAcresHiredHand(profile.id)) {
-    throw new StackAcresRequestError(HIRED_HAND_ALREADY, 409, { round: await snapshots(profile.id, now) });
+    throw await refusal(profile.id, now, HIRED_HAND_ALREADY);
   }
   if ((await listStackAcresSoilTiles(profile.id)).length < HIRED_HAND_BEDS_TO_HIRE) {
-    throw new StackAcresRequestError(HIRED_HAND_NOT_ENOUGH_BEDS, 409, { round: await snapshots(profile.id, now) });
+    throw await refusal(profile.id, now, HIRED_HAND_NOT_ENOUGH_BEDS);
   }
   const today = await farmGameDay(profile.id, now);
   const correlation = `hired-hand:${profile.id}:hire:${randomUUID()}`;
   const paid = await spendGoldByProfileLedgered(profile.id, HIRED_HAND_DAILY_WAGE, correlation, "stackacres_hired_hand");
   if (!paid.success) {
-    throw new StackAcresRequestError(HIRED_HAND_CANT_PAY, 400, { round: await snapshots(profile.id, now) });
+    throw await refusal(profile.id, now, HIRED_HAND_CANT_PAY, 400);
   }
 
   let hired: StoredHiredHand | null;
@@ -2193,7 +2137,7 @@ export async function hireStackAcresHand(
   }
   if (!hired) {
     await refundGoldLedgered(profile.id, HIRED_HAND_DAILY_WAGE, correlation);
-    throw new StackAcresRequestError(HIRED_HAND_ALREADY, 409, { round: await snapshots(profile.id, now) });
+    throw await refusal(profile.id, now, HIRED_HAND_ALREADY);
   }
   await confirmGoldSpent(correlation);
   return { ...(await view(await ensureProfile(token), now)), hiredHand: true };
@@ -2363,10 +2307,10 @@ export async function buyStackAcresStock(
     capacityFor(profile.id, stock),
   ]);
   if (occupied >= cap) {
-    throw new StackAcresRequestError(
+    throw await refusal(
+      profile.id,
+      now,
       `You already have ${cap} ${def.label}${cap === 1 ? "" : "s"} going. Retire or clear one first, or expand capacity.`,
-      409,
-      { round: await snapshots(profile.id, now) },
     );
   }
 
@@ -2374,18 +2318,12 @@ export async function buyStackAcresStock(
   // nothing.
   let soilAssignment = await assignSoilSlot(profile.id, stock, false, null);
   if (isStackAcresCrop(stock) && soilAssignment.slot === null) {
-    throw new StackAcresRequestError(
-      `${def.label} needs a bed to go into. Hoe a bed on the grass by the house first.`,
-      409,
-      { round: await snapshots(profile.id, now) },
-    );
+    throw await refusal(profile.id, now, `${def.label} needs a bed to go into. Hoe a bed on the grass by the house first.`);
   }
 
   const debited = await spendGoldByProfile(profile.id, price);
   if (!debited) {
-    throw new StackAcresRequestError(`A ${def.label} costs ${price.toLocaleString()} Gold.`, 400, {
-      round: await snapshots(profile.id, now),
-    });
+    throw await refusal(profile.id, now, `A ${def.label} costs ${price.toLocaleString()} Gold.`, 400);
   }
 
   const baseYield = baseYieldQuantity(stock);
@@ -2410,18 +2348,12 @@ export async function buyStackAcresStock(
       } catch (error) {
         if (!(error instanceof SoilSlotConflictError)) throw error;
         if (attempt >= 2) {
-          throw new StackAcresRequestError(
-            `${def.label}'s bed was just taken by another purchase. Try again.`,
-            409,
-            { round: await snapshots(profile.id, now) },
-          );
+          throw await refusal(profile.id, now, `${def.label}'s bed was just taken by another purchase. Try again.`);
         }
         soilAssignment = await assignSoilSlot(profile.id, stock, false, null);
         // The race took the last free bed: refuse (the catch below refunds) rather than plant in the grass.
         if (isStackAcresCrop(stock) && soilAssignment.slot === null) {
-          throw new StackAcresRequestError(`${def.label}'s bed was just taken by another purchase. Try again.`, 409, {
-            round: await snapshots(profile.id, now),
-          });
+          throw await refusal(profile.id, now, `${def.label}'s bed was just taken by another purchase. Try again.`);
         }
       }
     }
@@ -2461,9 +2393,7 @@ export async function stockStackAcres(
   requireOpenStockSector(land.sectors, stock, `${def.label}s`);
 
   if (inGreenhouse && !isGreenhouseStock(stock)) {
-    throw new StackAcresRequestError("The Greenhouse only houses crops.", 400, {
-      round: await snapshots(profile.id, now),
-    });
+    throw await refusal(profile.id, now, "The Greenhouse only houses crops.", 400);
   }
 
   // A clean refusal; the migration's advisory-locked trigger is the real cap.
@@ -2474,24 +2404,22 @@ export async function stockStackAcres(
     inGreenhouse ? countGreenhouseStackAcresUnits(profile.id) : Promise.resolve(0),
   ]);
   if (occupied >= cap) {
-    throw new StackAcresRequestError(
+    throw await refusal(
+      profile.id,
+      now,
       isMarketLivestock(stock)
         ? `You already have ${cap} ${def.label.toLowerCase()}s. Sell one at the sale barn first.`
         : `You already have ${cap} ${def.label}${cap === 1 ? "" : "s"} going. Collect from or clear one first, or expand capacity.`,
-      409,
-      { round: await snapshots(profile.id, now) },
     );
   }
   if (inGreenhouse && greenhouseStands === null) {
-    throw new StackAcresRequestError("Build the Greenhouse first.", 409, {
-      round: await snapshots(profile.id, now),
-    });
+    throw await refusal(profile.id, now, "Build the Greenhouse first.");
   }
   if (inGreenhouse && greenhouseOccupied >= GREENHOUSE_SLOT_CAP) {
-    throw new StackAcresRequestError(
+    throw await refusal(
+      profile.id,
+      now,
       `The Greenhouse is full: ${greenhouseOccupied} of ${GREENHOUSE_SLOT_CAP} slots already growing.`,
-      409,
-      { round: await snapshots(profile.id, now) },
     );
   }
 
@@ -2502,22 +2430,24 @@ export async function stockStackAcres(
   if (isLivestock(stock)) {
     debited = await spendGoldByProfile(profile.id, def.seedCost);
     if (!debited) {
-      throw new StackAcresRequestError(
+      throw await refusal(
+        profile.id,
+        now,
         isMarketLivestock(stock)
           ? `A ${STACKACRES_MARKET_ANIMALS[stock].feederLabel.toLowerCase()} costs ${def.seedCost.toLocaleString()} Gold.`
           : `${def.label} seed costs ${def.seedCost.toLocaleString()} Gold.`,
         400,
-        { round: await snapshots(profile.id, now) },
       );
     }
   } else {
     // Checked here for the clean refusal and its order; the seed itself is taken inside the sow
     // transaction below (`sowStackAcresCrop`), so a refused sow never spends it.
     if (((await readStackAcresSeedStock(profile.id))[stock] ?? 0) < 1) {
-      throw new StackAcresRequestError(
+      throw await refusal(
+        profile.id,
+        now,
         `You have no ${def.label} seeds. ${SEED_SELLER_NAME} sells them at ${SEED_SELLER_WHERE}.`,
         400,
-        { round: await snapshots(profile.id, now) },
       );
     }
     debited = profile;
@@ -2527,11 +2457,7 @@ export async function stockStackAcres(
 
   // Open-air crops need a bed. Greenhouse crops and livestock always get a null slot.
   if (!inGreenhouse && isStackAcresCrop(stock) && soilAssignment.slot === null) {
-    throw new StackAcresRequestError(
-      `${def.label} needs a bed to go into. Hoe a bed on the grass by the house first.`,
-      409,
-      { round: await snapshots(profile.id, now) },
-    );
+    throw await refusal(profile.id, now, `${def.label} needs a bed to go into. Hoe a bed on the grass by the house first.`);
   }
 
   try {
@@ -2555,10 +2481,11 @@ export async function stockStackAcres(
           // Seed, unit, the bed's enrichment and the revision commit together or not at all.
           const sown = await sowStackAcresCrop(profile.id, entry, soilAssignment.enriched ? soilAssignment.slot : null);
           if (sown.kind === "no-seed") {
-            throw new StackAcresRequestError(
+            throw await refusal(
+              profile.id,
+              now,
               `You have no ${def.label} seeds. ${SEED_SELLER_NAME} sells them at ${SEED_SELLER_WHERE}.`,
               400,
-              { round: await snapshots(profile.id, now) },
             );
           }
           if (sown.kind === "slot-taken") throw new SoilSlotConflictError();
@@ -2570,18 +2497,12 @@ export async function stockStackAcres(
       } catch (error) {
         if (!(error instanceof SoilSlotConflictError)) throw error;
         if (exactTile || attempt >= 2) {
-          throw new StackAcresRequestError(
-            `${def.label}'s bed was just taken by another sow. Try again.`,
-            409,
-            { round: await snapshots(profile.id, now) },
-          );
+          throw await refusal(profile.id, now, `${def.label}'s bed was just taken by another sow. Try again.`);
         }
         soilAssignment = await assignSoilSlot(profile.id, stock, inGreenhouse, tile, exactTile);
         // The race took the last free bed: refuse (the catch below refunds the seed) rather than plant in the grass.
         if (!inGreenhouse && isStackAcresCrop(stock) && soilAssignment.slot === null) {
-          throw new StackAcresRequestError(`${def.label}'s bed was just taken by another sow. Try again.`, 409, {
-            round: await snapshots(profile.id, now),
-          });
+          throw await refusal(profile.id, now, `${def.label}'s bed was just taken by another sow. Try again.`);
         }
       }
     }
@@ -2673,11 +2594,7 @@ export async function stockStackAcresGroup(
   }
 
   if (plantedCount === 0) {
-    throw new StackAcresRequestError(
-      `${def.label}'s bed just filled. Try tapping bare ground again.`,
-      409,
-      { round: await snapshots(profile.id, now) },
-    );
+    throw await refusal(profile.id, now, `${def.label}'s bed just filled. Try tapping bare ground again.`);
   }
 
   await waterIrrigatedCrops(profile.id, now);
@@ -2695,16 +2612,12 @@ export async function retireStackAcresStock(
 
   const unit = await getStackAcresUnit(profile.id, unitId);
   if (!unit || !unit.permanent) {
-    throw new StackAcresRequestError("There is nothing here to retire.", 409, {
-      round: await snapshots(profile.id, now),
-    });
+    throw await refusal(profile.id, now, "There is nothing here to retire.");
   }
 
   const retired = await retireStackAcresUnit(unit);
   if (!retired) {
-    throw new StackAcresRequestError("That moved on.", 409, {
-      round: await snapshots(profile.id, now),
-    });
+    throw await refusal(profile.id, now, "That moved on.");
   }
 
   return view(profile, now);
@@ -2759,7 +2672,7 @@ export async function buyStackAcresFeed(
 function feedPushFor(
   unit: StoredStackAcresUnit,
   now: Date,
-  comfort = 1,
+  comfort: number,
 ): { pushed: Date; newStartedAt: Date | null } {
   const effective = effectiveStackAcresCycle(unit, now, comfort);
   const hungryAt = hungryAtFor({ stock: unit.stock, lastFedAt: effective.lastFedAt }, comfort);
@@ -2885,6 +2798,27 @@ function fedResult(sources: readonly ServingSource[]): Pick<StackAcresActionResu
   return toast ? { fed: { toast } } : {};
 }
 
+/**
+ * Feeds `unit` a serving already spent. A miss is usually a stale read (another write touched this unit), so
+ * it is re-read and tried once more, or the client's optimistic "fed" flickers back to hungry.
+ */
+async function feedWithServing(
+  profileId: string,
+  unit: StoredStackAcresUnit,
+  source: ServingSource,
+  now: Date,
+  comfort: number,
+): Promise<StoredStackAcresUnit | null> {
+  const feed = (row: StoredStackAcresUnit) => {
+    const { pushed, newStartedAt } = feedPushFor(row, now, comfort);
+    return feedStackAcresUnit(row, now, pushed, newStartedAt, servingBonus(row.stock, source, row.feedBonus));
+  };
+  const fed = await feed(unit);
+  if (fed) return fed;
+  const fresh = await getStackAcresUnit(profileId, unit.id);
+  return fresh && isStackAcresUnitHungry(fresh, now, comfort) ? feed(fresh) : null;
+}
+
 export async function feedStackAcres(
   token: string,
   unitIdInput: string,
@@ -2895,9 +2829,7 @@ export async function feedStackAcres(
 
   const unit = await getStackAcresUnit(profile.id, unitId);
   if (!unit || unit.status !== "working") {
-    throw new StackAcresRequestError("Nothing here eats.", 404, {
-      round: await snapshots(profile.id, now),
-    });
+    throw await refusal(profile.id, now, "Nothing here eats.", 404);
   }
 
   const comfort = await barnComfortFor(profile.id);
@@ -2906,50 +2838,25 @@ export async function feedStackAcres(
   // a long-unfed hen can still be fed to restart it.
   const hungryAt = hungryAtFor(unit, comfort);
   if (hungryAt === null) {
-    throw new StackAcresRequestError("Nothing here eats.", 404, {
-      round: await snapshots(profile.id, now),
-    });
+    throw await refusal(profile.id, now, "Nothing here eats.", 404);
   }
   if (Date.parse(hungryAt) > now.getTime()) {
-    throw new StackAcresRequestError("Not hungry yet.", 409, {
-      round: await snapshots(profile.id, now),
-    });
+    throw await refusal(profile.id, now, "Not hungry yet.");
   }
-
-  const { pushed, newStartedAt } = feedPushFor(unit, now, comfort);
 
   const beddingSpent = await spendBedding(profile.id, unit.stock);
   if (!beddingSpent) {
-    throw new StackAcresRequestError(NEEDS_BEDDING, 400, {
-      round: await snapshots(profile.id, now),
-    });
+    throw await refusal(profile.id, now, NEEDS_BEDDING, 400);
   }
   const source = await spendServing(profile.id, unit.stock);
   if (source === null) {
     await refundBedding(profile.id, unit.stock);
-    throw new StackAcresRequestError(OUT_OF_FEED, 400, {
-      round: await snapshots(profile.id, now),
-    });
+    throw await refusal(profile.id, now, OUT_OF_FEED, 400);
   }
 
   let fed: StoredStackAcresUnit | null;
   try {
-    fed = await feedStackAcresUnit(unit, now, pushed, newStartedAt, servingBonus(unit.stock, source, unit.feedBonus));
-    // A miss is usually a stale read (another write touched this unit), so re-read and try once more. Without it
-    // the client's optimistic "fed" flickers back to hungry.
-    if (!fed) {
-      const freshUnit = await getStackAcresUnit(profile.id, unit.id);
-      if (freshUnit && freshUnit.status === "working" && isStackAcresUnitHungry(freshUnit, now, comfort)) {
-        const retryPush = feedPushFor(freshUnit, now, comfort);
-        fed = await feedStackAcresUnit(
-          freshUnit,
-          now,
-          retryPush.pushed,
-          retryPush.newStartedAt,
-          servingBonus(freshUnit.stock, source, freshUnit.feedBonus),
-        );
-      }
-    }
+    fed = await feedWithServing(profile.id, unit, source, now, comfort);
   } catch (error) {
     await refundServing(profile.id, source);
     await refundBedding(profile.id, unit.stock);
@@ -2958,9 +2865,7 @@ export async function feedStackAcres(
   if (!fed) {
     await refundServing(profile.id, source);
     await refundBedding(profile.id, unit.stock);
-    throw new StackAcresRequestError("That moved on.", 409, {
-      round: await snapshots(profile.id, now),
-    });
+    throw await refusal(profile.id, now, "That moved on.");
   }
 
   await Promise.all([recordStoryEvents(profile.id, [{ kind: "fed", count: 1 }], now), grantSkillXp(profile.id, "husbandry", SKILL_XP.feed)]);
@@ -2975,9 +2880,7 @@ export async function feedStackAcresPen(
 ): Promise<StackAcresActionResult> {
   const profile = await ensureProfile(token);
   if (!PEN_ZONE_IDS.includes(zone)) {
-    throw new StackAcresRequestError("That is not a pen.", 400, {
-      round: await snapshots(profile.id, now),
-    });
+    throw await refusal(profile.id, now, "That is not a pen.", 400);
   }
 
   const comfort = await barnComfortFor(profile.id);
@@ -2991,9 +2894,7 @@ export async function feedStackAcresPen(
       return hungryA.localeCompare(hungryB);
     });
   if (hungry.length === 0) {
-    throw new StackAcresRequestError("Nobody in this pen is hungry.", 409, {
-      round: await snapshots(profile.id, now),
-    });
+    throw await refusal(profile.id, now, "Nobody in this pen is hungry.");
   }
 
   let fedCount = 0;
@@ -3011,25 +2912,9 @@ export async function feedStackAcresPen(
       break;
     }
 
-    const { pushed, newStartedAt } = feedPushFor(unit, now, comfort);
-
     let fed: StoredStackAcresUnit | null;
     try {
-      fed = await feedStackAcresUnit(unit, now, pushed, newStartedAt, servingBonus(unit.stock, source, unit.feedBonus));
-      // Same stale-read retry as `feedStackAcres`.
-      if (!fed) {
-        const freshUnit = await getStackAcresUnit(profile.id, unit.id);
-        if (freshUnit && isStackAcresUnitHungry(freshUnit, now, comfort)) {
-          const retryPush = feedPushFor(freshUnit, now, comfort);
-          fed = await feedStackAcresUnit(
-            freshUnit,
-            now,
-            retryPush.pushed,
-            retryPush.newStartedAt,
-            servingBonus(freshUnit.stock, source, freshUnit.feedBonus),
-          );
-        }
-      }
+      fed = await feedWithServing(profile.id, unit, source, now, comfort);
     } catch (error) {
       await refundServing(profile.id, source);
       await refundBedding(profile.id, unit.stock);
@@ -3047,9 +2932,7 @@ export async function feedStackAcresPen(
   }
 
   if (fedCount === 0) {
-    throw new StackAcresRequestError(outOfBedding ? NEEDS_BEDDING : OUT_OF_FEED, 400, {
-      round: await snapshots(profile.id, now),
-    });
+    throw await refusal(profile.id, now, outOfBedding ? NEEDS_BEDDING : OUT_OF_FEED, 400);
   }
   await Promise.all([recordStoryEvents(profile.id, [{ kind: "fed", count: fedCount }], now), grantSkillXp(profile.id, "husbandry", SKILL_XP.feed * fedCount)]);
   return { ...(await view(profile, now)), ...fedResult(sources) };
@@ -3111,9 +2994,7 @@ export async function careForStackAcresAnimal(
 
   const unit = await getStackAcresUnit(profile.id, unitId);
   if (!unit || !isTendable(unit)) {
-    throw new StackAcresRequestError("There is nobody here to look after.", 404, {
-      round: await snapshots(profile.id, now),
-    });
+    throw await refusal(profile.id, now, "There is nobody here to look after.", 404);
   }
 
   const stored: AnimalCare = {
@@ -3122,21 +3003,13 @@ export async function careForStackAcresAnimal(
     careBonus: unit.careBonus ?? 0,
   };
   if (hasCaredToday(stored, today)) {
-    throw new StackAcresRequestError(
-      `${animalNameFor(unit.id, unit.stock)} has already had your time today.`,
-      409,
-      { round: await snapshots(profile.id, now) },
-    );
+    throw await refusal(profile.id, now, `${animalNameFor(unit.id, unit.stock)} has already had your time today.`);
   }
 
   const next = applyCare(stored, today);
   const tended = await careStackAcresUnit(unit, next);
   if (!tended) {
-    throw new StackAcresRequestError(
-      `${animalNameFor(unit.id, unit.stock)} has already had your time today.`,
-      409,
-      { round: await snapshots(profile.id, now) },
-    );
+    throw await refusal(profile.id, now, `${animalNameFor(unit.id, unit.stock)} has already had your time today.`);
   }
 
   // Ray's gift comes AFTER the tend is written, never before: a gift handed
@@ -3183,6 +3056,23 @@ function manualWaterCareBonus(row: StoredStackAcresUnit): number {
     : row.careBonus ?? 0;
 }
 
+/** Writes a hand-watering, with the same stale-read retry as `feedWithServing`. */
+async function waterByHand(
+  profileId: string,
+  unit: StoredStackAcresUnit,
+  now: Date,
+  day: number,
+  irrigated: ReadonlySet<string>,
+): Promise<StoredStackAcresUnit | null> {
+  const water = (row: StoredStackAcresUnit) => waterStackAcresUnit(row, now, waterClockFor(row, day), manualWaterCareBonus(row));
+  const watered = await water(unit);
+  if (watered) return watered;
+  const fresh = await getStackAcresUnit(profileId, unit.id);
+  return fresh && fresh.status === "working" && STACKACRES_CATALOGUE[fresh.stock].needsWater && isStackAcresUnitDry(fresh, day, irrigated.has(fresh.id))
+    ? water(fresh)
+    : null;
+}
+
 export async function waterStackAcres(
   token: string,
   unitIdInput: string,
@@ -3194,15 +3084,11 @@ export async function waterStackAcres(
 
   const unit = await getStackAcresUnit(profile.id, unitId);
   if (!unit || unit.status !== "working") {
-    throw new StackAcresRequestError("Nothing here to water.", 404, {
-      round: await snapshots(profile.id, now),
-    });
+    throw await refusal(profile.id, now, "Nothing here to water.", 404);
   }
 
   if (!STACKACRES_CATALOGUE[unit.stock].needsWater) {
-    throw new StackAcresRequestError("That does not grow in soil.", 400, {
-      round: await snapshots(profile.id, now),
-    });
+    throw await refusal(profile.id, now, "That does not grow in soil.", 400);
   }
   // Wet ground is a no-op, not a refusal: a phone whose clock runs fast draws a Water button the server disagrees
   // with.
@@ -3213,35 +3099,19 @@ export async function waterStackAcres(
 
   const remaining = await adjustStackAcresWater(profile.id, -1, capacity);
   if (remaining === null) {
-    throw new StackAcresRequestError("Your watering can is empty. Fill it at the well.", 400, {
-      round: await snapshots(profile.id, now),
-    });
+    throw await refusal(profile.id, now, "Your watering can is empty. Fill it at the well.", 400);
   }
 
   let watered: StoredStackAcresUnit | null;
   try {
-    watered = await waterStackAcresUnit(unit, now, waterClockFor(unit, day), manualWaterCareBonus(unit));
-    // Same stale-read retry as `feedStackAcres`.
-    if (!watered) {
-      const fresh = await getStackAcresUnit(profile.id, unit.id);
-      if (
-        fresh &&
-        fresh.status === "working" &&
-        STACKACRES_CATALOGUE[fresh.stock].needsWater &&
-        isStackAcresUnitDry(fresh, day, irrigated.has(fresh.id))
-      ) {
-        watered = await waterStackAcresUnit(fresh, now, waterClockFor(fresh, day), manualWaterCareBonus(fresh));
-      }
-    }
+    watered = await waterByHand(profile.id, unit, now, day, irrigated);
   } catch (error) {
     await adjustStackAcresWater(profile.id, 1, capacity).catch(() => null);
     throw error;
   }
   if (!watered) {
     await adjustStackAcresWater(profile.id, 1, capacity).catch(() => null);
-    throw new StackAcresRequestError("That moved on.", 409, {
-      round: await snapshots(profile.id, now),
-    });
+    throw await refusal(profile.id, now, "That moved on.");
   }
 
   await Promise.all([recordStoryEvents(profile.id, [{ kind: "watered", count: 1 }], now), grantSkillXp(profile.id, "farming", SKILL_XP.water)]);
@@ -3269,9 +3139,7 @@ export async function waterStackAcresGroup(
       isStackAcresUnitDry(row, day, irrigated.has(row.id)),
   );
   if (dry.length === 0) {
-    throw new StackAcresRequestError("Nothing here to water.", 404, {
-      round: await snapshots(profile.id, now),
-    });
+    throw await refusal(profile.id, now, "Nothing here to water.", 404);
   }
 
   let wateredCount = 0;
@@ -3281,19 +3149,7 @@ export async function waterStackAcresGroup(
 
     let watered: StoredStackAcresUnit | null;
     try {
-      watered = await waterStackAcresUnit(unit, now, waterClockFor(unit, day), manualWaterCareBonus(unit));
-      // Same stale-read retry as `feedStackAcres`.
-      if (!watered) {
-        const fresh = await getStackAcresUnit(profile.id, unit.id);
-        if (
-          fresh &&
-          fresh.status === "working" &&
-          STACKACRES_CATALOGUE[fresh.stock].needsWater &&
-          isStackAcresUnitDry(fresh, day, irrigated.has(fresh.id))
-        ) {
-          watered = await waterStackAcresUnit(fresh, now, waterClockFor(fresh, day), manualWaterCareBonus(fresh));
-        }
-      }
+      watered = await waterByHand(profile.id, unit, now, day, irrigated);
     } catch (error) {
       await adjustStackAcresWater(profile.id, 1, capacity).catch(() => null);
       // Whatever already went through stays watered. Only throw if nothing did.
@@ -3308,9 +3164,7 @@ export async function waterStackAcresGroup(
   }
 
   if (wateredCount === 0) {
-    throw new StackAcresRequestError("Your watering can is empty. Fill it at the well.", 400, {
-      round: await snapshots(profile.id, now),
-    });
+    throw await refusal(profile.id, now, "Your watering can is empty. Fill it at the well.", 400);
   }
   await Promise.all([recordStoryEvents(profile.id, [{ kind: "watered", count: wateredCount }], now), grantSkillXp(profile.id, "farming", SKILL_XP.water * wateredCount)]);
   return view(profile, now);
@@ -3344,7 +3198,7 @@ async function moveStackAcresEnergy(
     if (!next) return null;
     if (await writeStackAcresEnergy(profileId, stored?.version ?? 0, next)) return next;
   }
-  throw new StackAcresRequestError(ENERGY_BUSY, 409, { round: await snapshots(profileId, now) });
+  throw await refusal(profileId, now, ENERGY_BUSY);
 }
 
 /** Writes a level, not a delta, so a swing landing in between is simply overwritten. */
@@ -3355,7 +3209,7 @@ async function restStackAcresEnergy(profileId: string, now: Date): Promise<Stack
     const next = restedEnergy(now);
     if (await writeStackAcresEnergy(profileId, stored?.version ?? 0, next)) return next;
   }
-  throw new StackAcresRequestError(ENERGY_BUSY, 409, { round: await snapshots(profileId, now) });
+  throw await refusal(profileId, now, ENERGY_BUSY);
 }
 
 /**
@@ -3372,9 +3226,7 @@ export async function catchStackAcresFish(
   const castEnergy = await fitnessDrain(profile.id, FISHING_CAST_ENERGY);
   const spent = await moveStackAcresEnergy(profile.id, -castEnergy, now);
   if (!spent) {
-    throw new StackAcresRequestError(TOO_TIRED_TO_FISH, 409, {
-      round: await snapshots(profile.id, now),
-    });
+    throw await refusal(profile.id, now, TOO_TIRED_TO_FISH);
   }
   const refundEnergy = () => moveStackAcresEnergy(profile.id, castEnergy, now).catch(() => null);
   if (bait) {
@@ -3387,9 +3239,7 @@ export async function catchStackAcresFish(
     }
     if (baitLeft === null) {
       await refundEnergy();
-      throw new StackAcresRequestError("You have no radishes for bait.", 409, {
-        round: await snapshots(profile.id, now),
-      });
+      throw await refusal(profile.id, now, "You have no radishes for bait.");
     }
   }
   const species: FishSpecies = pickCaughtFish(secureRandom, bait, castTier(cast));
@@ -3417,21 +3267,17 @@ export async function eatStackAcresFoodAction(
   for (let attempt = 0; attempt < 3; attempt += 1) {
     const stored = await readStackAcresEnergy(profile.id);
     if (energyAt(stored, now) >= ENERGY_MAX) {
-      throw new StackAcresRequestError("You're full of energy already.", 409, {
-        round: await snapshots(profile.id, now),
-      });
+      throw await refusal(profile.id, now, "You're full of energy already.");
     }
     const next = applyEnergyDelta(stored, FOOD_ENERGY[item], now);
     if (!next) break;
     const eaten = await eatStackAcresFoodRow(profile.id, item, stored?.version ?? 0, next);
     if (eaten === "eaten") return view(profile, now);
     if (eaten === "no-food") {
-      throw new StackAcresRequestError(`You don't have any ${MACHINE_ITEM_CATALOGUE[item].label} to eat.`, 409, {
-        round: await snapshots(profile.id, now),
-      });
+      throw await refusal(profile.id, now, `You don't have any ${MACHINE_ITEM_CATALOGUE[item].label} to eat.`);
     }
   }
-  throw new StackAcresRequestError("That moved on.", 409, { round: await snapshots(profile.id, now) });
+  throw await refusal(profile.id, now, "That moved on.");
 }
 
 /** The energy lands on the spot and nothing goes in the pack, so a snack can never be sold back. */
@@ -3445,11 +3291,11 @@ export async function buyStackAcresLoungeRefreshment(
   const { price } = LOUNGE_SNACKS[item];
   const profile = await ensureProfile(token);
   if (energyAt(await readStackAcresEnergy(profile.id), now) >= ENERGY_MAX) {
-    throw new StackAcresRequestError(LOUNGE_FULL_OF_ENERGY, 409, { round: await snapshots(profile.id, now) });
+    throw await refusal(profile.id, now, LOUNGE_FULL_OF_ENERGY);
   }
   const correlation = `lounge-snack:${profile.id}:${randomUUID()}`;
   const paid = await spendGoldByProfileLedgered(profile.id, price, correlation, "stackacres_lounge_refreshment");
-  if (!paid.success) throw new StackAcresRequestError(`You need ${price.toLocaleString()} Gold.`, 400, { round: await snapshots(profile.id, now) });
+  if (!paid.success) throw await refusal(profile.id, now, `You need ${price.toLocaleString()} Gold.`, 400);
   try {
     await moveStackAcresEnergy(profile.id, loungeSnackEnergy(item), now);
   } catch (error) {
@@ -3460,11 +3306,11 @@ export async function buyStackAcresLoungeRefreshment(
   return view(await ensureProfile(token), now);
 }
 
-/** The Lantern Lounge */
+// --- The Lantern Lounge ---
 
 async function requireLounge(profileId: string, now: Date): Promise<LoungeState> {
   const state = await readLounge(profileId);
-  if (!state) throw new StackAcresRequestError("The Lounge isn't yours yet.", 404, { round: await snapshots(profileId, now) });
+  if (!state) throw await refusal(profileId, now, "The Lounge isn't yours yet.", 404);
   return state;
 }
 
@@ -3483,10 +3329,7 @@ async function changeLounge(
     try {
       changed = change(effective);
     } catch (error) {
-      if (error instanceof StackAcresRequestError && !error.round) {
-        throw new StackAcresRequestError(error.message, error.status, { round: await snapshots(profileId, now) });
-      }
-      throw error;
+      throw await withRound(profileId, now, error);
     }
     const next = {
       stock: changed.stock ?? effective.stock,
@@ -3495,26 +3338,23 @@ async function changeLounge(
     };
     if (await write(profileId, state.version, next)) return { ...next, version: state.version + 1 };
   }
-  throw new StackAcresRequestError("Something else changed in the Lounge. Try again.", 409, { round: await snapshots(profileId, now) });
+  throw await refusal(profileId, now, "Something else changed in the Lounge. Try again.");
 }
 
 export async function buyStackAcresLounge(token: string, now = new Date()): Promise<StackAcresView> {
   const profile = await ensureProfile(token);
-  const refuse = async (message: string, status = 409) =>
-    new StackAcresRequestError(message, status, { round: await snapshots(profile.id, now) });
-  if ((await readLounge(profile.id)) !== null) throw await refuse("The Lounge is already yours.");
+  if ((await readLounge(profile.id)) !== null) throw await refusal(profile.id, now, "The Lounge is already yours.");
 
   const correlation = `lounge-buy:${profile.id}:${randomUUID()}`;
   const paid = await spendGoldByProfileLedgered(profile.id, LOUNGE_PRICE, correlation, "stackacres_lounge_buy");
-  if (!paid.success) throw await refuse(`The Lounge costs ${LOUNGE_PRICE.toLocaleString()} Gold.`, 400);
+  if (!paid.success) throw await refusal(profile.id, now, `The Lounge costs ${LOUNGE_PRICE.toLocaleString()} Gold.`, 400);
   try {
     if (!(await createLounge(profile.id, newLoungeState(now)))) {
       throw new StackAcresRequestError("The Lounge is already yours.", 409);
     }
   } catch (error) {
     await refundGoldLedgered(profile.id, LOUNGE_PRICE, correlation);
-    if (error instanceof StackAcresRequestError && !error.round) throw await refuse(error.message, error.status);
-    throw error;
+    throw await withRound(profile.id, now, error);
   }
   await confirmGoldSpent(correlation);
   return view(await ensureProfile(token), now);
@@ -3527,12 +3367,12 @@ export async function stockStackAcresLounge(
 ): Promise<StackAcresView> {
   const profile = await ensureProfile(token);
   if (!isLoungeMeal(input.item) || !Number.isInteger(input.quantity) || input.quantity <= 0) {
-    throw new StackAcresRequestError("Choose a meal the kitchen serves and a positive amount.", 400, { round: await snapshots(profile.id, now) });
+    throw await refusal(profile.id, now, "Choose a meal the kitchen serves and a positive amount.", 400);
   }
   const item = input.item;
   await requireLounge(profile.id, now);
   if ((await adjustStackAcresInventory(profile.id, item, -input.quantity)) === null) {
-    throw new StackAcresRequestError("You do not have enough of that.", 400, { round: await snapshots(profile.id, now) });
+    throw await refusal(profile.id, now, "You do not have enough of that.", 400);
   }
   try {
     await changeLounge(profile.id, now, (state) => ({ stock: { ...state.stock, [item]: (state.stock[item] ?? 0) + input.quantity } }));
@@ -3604,7 +3444,7 @@ export async function beginStackAcresDay(token: string, now = new Date()): Promi
   return view(profile, now);
 }
 
-/** The Deep Woods */
+// --- The Deep Woods ---
 
 function huntView(hunt: StoredHunt, gameDay: number, now: Date): HuntView {
   return {
@@ -3634,14 +3474,12 @@ export async function buyStackAcresHuntingTag(
   const hunt = await readStackAcresHunt(profile.id);
   const nextTags = afterBuyingTag(hunt.tags, week);
   if (!nextTags) {
-    throw new StackAcresRequestError(tagLimitMessage(day), 409, { round: await snapshots(profile.id, now) });
+    throw await refusal(profile.id, now, tagLimitMessage(day));
   }
 
   const paid = await debitGoldByProfile(profile.id, HUNTING_TAG_PRICE);
   if (!paid) {
-    throw new StackAcresRequestError(`A Hunting Tag costs ${HUNTING_TAG_PRICE} Gold.`, 400, {
-      round: await snapshots(profile.id, now),
-    });
+    throw await refusal(profile.id, now, `A Hunting Tag costs ${HUNTING_TAG_PRICE} Gold.`, 400);
   }
   const giveBack = async () => {
     if (!profile.unlimitedGold) await refundGold(profile.id, HUNTING_TAG_PRICE);
@@ -3656,9 +3494,7 @@ export async function buyStackAcresHuntingTag(
   }
   if (!landed) {
     await giveBack();
-    throw new StackAcresRequestError("The store was busy. Try that again.", 409, {
-      round: await snapshots(profile.id, now),
-    });
+    throw await refusal(profile.id, now, "The store was busy. Try that again.");
   }
 
   try {
@@ -3683,7 +3519,7 @@ export async function startStackAcresHunt(
   const profile = await ensureProfile(token);
   const hunt = await readStackAcresHunt(profile.id);
   if (hunt.quietUntilMs > now.getTime()) {
-    throw new StackAcresRequestError(WOODS_ARE_STILL, 409, { round: await snapshots(profile.id, now) });
+    throw await refusal(profile.id, now, WOODS_ARE_STILL);
   }
 
   const [skills, inventory] = await Promise.all([readStackAcresSkillXp(profile.id), readStackAcresInventory(profile.id)]);
@@ -3706,7 +3542,7 @@ export async function startStackAcresHunt(
   const stalkEnergy = drainedEnergy(HUNTING_STALK_ENERGY, levelForXp(skills.fitness));
   const spent = await moveStackAcresEnergy(profile.id, -stalkEnergy, now);
   if (!spent) {
-    throw new StackAcresRequestError(TOO_TIRED_TO_HUNT, 409, { round: await snapshots(profile.id, now) });
+    throw await refusal(profile.id, now, TOO_TIRED_TO_HUNT);
   }
   const attempt = {
     id: randomUUID(),
@@ -3722,9 +3558,7 @@ export async function startStackAcresHunt(
     if (!landed) await moveStackAcresEnergy(profile.id, stalkEnergy, now).catch(() => null);
   }
   if (!landed) {
-    throw new StackAcresRequestError("The woods were busy. Try that again.", 409, {
-      round: await snapshots(profile.id, now),
-    });
+    throw await refusal(profile.id, now, "The woods were busy. Try that again.");
   }
   return {
     ...(await view(profile, now)),
@@ -3745,12 +3579,12 @@ export async function takeStackAcresShot(
   const hunt = await readStackAcresHunt(profile.id);
   const attempt = hunt.attempt;
   if (!attempt || attempt.id !== input.attemptId) {
-    throw new StackAcresRequestError("That hunt is over.", 409, { round: await snapshots(profile.id, now) });
+    throw await refusal(profile.id, now, "That hunt is over.");
   }
   const elapsed = now.getTime() - attempt.startedAtMs;
   if (elapsed > HUNT_ATTEMPT_LIFETIME_MS) {
     await writeStackAcresHunt(profile.id, hunt.version, { ...hunt, attempt: null }, now).catch(() => false);
-    throw new StackAcresRequestError("The animal wandered off.", 409, { round: await snapshots(profile.id, now) });
+    throw await refusal(profile.id, now, "The animal wandered off.");
   }
 
   const skills = await readStackAcresSkillXp(profile.id);
@@ -3760,10 +3594,10 @@ export async function takeStackAcresShot(
     { releaseMs: input.releaseMs, holdStartMs: input.holdStartMs },
   );
   if (!aimed.ok) {
-    throw new StackAcresRequestError(aimed.reason, 400, { round: await snapshots(profile.id, now) });
+    throw await refusal(profile.id, now, aimed.reason, 400);
   }
   if (elapsed < input.releaseMs + HUNT_MIN_STALK_MS) {
-    throw new StackAcresRequestError("That shot came too fast.", 400, { round: await snapshots(profile.id, now) });
+    throw await refusal(profile.id, now, "That shot came too fast.", 400);
   }
 
   const species = attempt.species;
@@ -3774,9 +3608,7 @@ export async function takeStackAcresShot(
       { ...hunt, attempt: null, quietUntilMs: quietMs > 0 ? now.getTime() + quietMs : hunt.quietUntilMs },
       now,
     );
-  const lost = async () => new StackAcresRequestError("That shot was already settled.", 409, {
-    round: await snapshots(profile.id, now),
-  });
+  const lost = async () => await refusal(profile.id, now, "That shot was already settled.");
 
   if (!isCleanShot(aimed.zone) || !aimed.quality) {
     if (!(await settle(HUNT_SPOOKED_QUIET_MS))) throw await lost();
@@ -3841,24 +3673,24 @@ export async function placeStackAcresFencePiece(
   ]);
   if (ownership) throw ownership;
   if (builtSquares(buildings).has(`${tx},${ty}`)) {
-    throw new StackAcresRequestError(BUILDING_IN_THE_WAY, 409, { round: await snapshots(profile.id, now) });
+    throw await refusal(profile.id, now, BUILDING_IN_THE_WAY);
   }
   if (greenhouseCovers(greenhouse, tx, ty)) {
-    throw new StackAcresRequestError(GREENHOUSE_IN_THE_WAY, 409, { round: await snapshots(profile.id, now) });
+    throw await refusal(profile.id, now, GREENHOUSE_IN_THE_WAY);
   }
   const { tx: sx, ty: sy } = mapToSoilTile(tx, ty);
   if (beds.some((bed) => bed.tx === sx && bed.ty === sy)) {
-    throw new StackAcresRequestError("There's a bed there.", 409, { round: await snapshots(profile.id, now) });
+    throw await refusal(profile.id, now, "There's a bed there.");
   }
   if (sprinklers.some((sprinkler) => sprinkler.tx === sx && sprinkler.ty === sy)) {
-    throw new StackAcresRequestError("There's a sprinkler there.", 409, { round: await snapshots(profile.id, now) });
+    throw await refusal(profile.id, now, "There's a sprinkler there.");
   }
   if (paths.some((piece) => piece.tx === tx && piece.ty === ty)) {
-    throw new StackAcresRequestError(PATH_IN_THE_WAY, 409, { round: await snapshots(profile.id, now) });
+    throw await refusal(profile.id, now, PATH_IN_THE_WAY);
   }
   const outcome = await placeFenceRow(profile.id, tx, ty);
-  if (outcome === "short") throw new StackAcresRequestError(FENCE_NEEDS_WOOD, 400, { round: await snapshots(profile.id, now) });
-  if (outcome === "full") throw new StackAcresRequestError(FENCE_FULL, 409, { round: await snapshots(profile.id, now) });
+  if (outcome === "short") throw await refusal(profile.id, now, FENCE_NEEDS_WOOD, 400);
+  if (outcome === "full") throw await refusal(profile.id, now, FENCE_FULL);
   // "taken" is a second tap on a piece that already went up: nothing to say.
   return view(profile, now);
 }
@@ -3896,12 +3728,12 @@ export async function placeStackAcresAnimal(
   if (area === "empire") {
     const obstacle = farFieldObstacleOnMapTile(input.tx, input.ty);
     if (obstacle && !obstacleStates[obstacle.id]?.clearedAt) {
-      throw new StackAcresRequestError(OVERGROWN_SQUARE, 409, { round: await snapshots(profile.id, now) });
+      throw await refusal(profile.id, now, OVERGROWN_SQUARE);
     }
   }
 
   if (builtSquares(buildings).has(`${mapTx},${input.ty}`)) {
-    throw new StackAcresRequestError(BUILDING_IN_THE_WAY, 409, { round: await snapshots(profile.id, now) });
+    throw await refusal(profile.id, now, BUILDING_IN_THE_WAY);
   }
 
   // A dog's square counts as an animal's: nothing stands on the dog.
@@ -3916,19 +3748,17 @@ export async function placeStackAcresAnimal(
     animals: new Set([...herdSquares(units, unit.id), ...dogSquares(dogs)]),
   }, area);
   if (problem) {
-    throw new StackAcresRequestError(HERD_PLACEMENT_MESSAGES[problem], problem === "off_yard" ? 400 : 409, {
-      round: await snapshots(profile.id, now),
-    });
+    throw await refusal(profile.id, now, HERD_PLACEMENT_MESSAGES[problem], problem === "off_yard" ? 400 : 409);
   }
 
   if (area === "homestead" && greenhouseCovers(greenhouse, mapTx, input.ty)) {
-    throw new StackAcresRequestError(GREENHOUSE_IN_THE_WAY, 409, { round: await snapshots(profile.id, now) });
+    throw await refusal(profile.id, now, GREENHOUSE_IN_THE_WAY);
   }
 
   const outcome = await setStackAcresUnitPosition(profile.id, unit.id, { tx: mapTx, ty: input.ty });
   if (outcome === "missing") throw new StackAcresRequestError("That isn't one of your animals.", 404);
   if (outcome === "taken") {
-    throw new StackAcresRequestError(HERD_PLACEMENT_MESSAGES.occupied, 409, { round: await snapshots(profile.id, now) });
+    throw await refusal(profile.id, now, HERD_PLACEMENT_MESSAGES.occupied);
   }
   return view(profile, now);
 }
@@ -3992,15 +3822,15 @@ export async function buyStackAcresGuardDog(
   const ty = Math.trunc(input.ty);
   const { problem, dogs: before } = await dogSquareProblem(profile.id, tx, ty, null);
   if (before.length >= GUARD_DOG_CAP) {
-    throw new StackAcresRequestError(DOG_PLACEMENT_MESSAGES.full, 409, { round: await snapshots(profile.id, now) });
+    throw await refusal(profile.id, now, DOG_PLACEMENT_MESSAGES.full);
   }
   if (problem) {
-    const refusal = dogRefusal(problem);
-    throw new StackAcresRequestError(refusal.message, refusal.status, { round: await snapshots(profile.id, now) });
+    const { message, status } = dogRefusal(problem);
+    throw await refusal(profile.id, now, message, status);
   }
 
   const paid = await debitGoldByProfile(profile.id, GUARD_DOG_GOLD);
-  if (!paid) throw new StackAcresRequestError(GUARD_DOG_COSTS, 400, { round: await snapshots(profile.id, now) });
+  if (!paid) throw await refusal(profile.id, now, GUARD_DOG_COSTS, 400);
   const giveBack = async () => {
     if (!profile.unlimitedGold) await refundGold(profile.id, GUARD_DOG_GOLD);
   };
@@ -4021,9 +3851,7 @@ export async function buyStackAcresGuardDog(
   }
   if (outcome === "full" || outcome === "taken") {
     await giveBack();
-    throw new StackAcresRequestError(DOG_PLACEMENT_MESSAGES[outcome === "full" ? "full" : "occupied"], 409, {
-      round: await snapshots(profile.id, now),
-    });
+    throw await refusal(profile.id, now, DOG_PLACEMENT_MESSAGES[outcome === "full" ? "full" : "occupied"]);
   }
   return view(await ensureProfile(token), now);
 }
@@ -4058,13 +3886,13 @@ export async function moveStackAcresGuardDog(
   const { problem, dogs } = await dogSquareProblem(profile.id, tx, ty, input.id);
   if (!dogs.some((dog) => dog.id === input.id)) throw new StackAcresRequestError("That isn't your dog.", 404);
   if (problem) {
-    const refusal = dogRefusal(problem);
-    throw new StackAcresRequestError(refusal.message, refusal.status, { round: await snapshots(profile.id, now) });
+    const { message, status } = dogRefusal(problem);
+    throw await refusal(profile.id, now, message, status);
   }
   const outcome = await moveGuardDogRow(profile.id, input.id, tx, ty);
   if (outcome === "missing") throw new StackAcresRequestError("That isn't your dog.", 404);
   if (outcome === "taken") {
-    throw new StackAcresRequestError(DOG_PLACEMENT_MESSAGES.occupied, 409, { round: await snapshots(profile.id, now) });
+    throw await refusal(profile.id, now, DOG_PLACEMENT_MESSAGES.occupied);
   }
   return view(profile, now);
 }
@@ -4085,16 +3913,8 @@ async function occupiedBuildingKeys(profileId: string, area: BuildingArea): Prom
 const HEN_COOP_REQUIRED = `Build and place a Chicken Coop first. ${COOP_FENCE_HINT}`;
 
 async function requireLivestockBuilding(profileId: string, stock: StackAcresStock): Promise<void> {
-  const needsCoop = stock === "hen";
-  const needsBarn = stock === "cattle" || stock === "pig" || isMarketLivestock(stock);
-  if (!needsCoop && !needsBarn) return;
-
+  if (stock !== "hen") return;
   const buildings = (await listEmpireBuildings(profileId)).filter(isPlaced);
-  if (needsBarn) {
-    return;
-  }
-  if (!needsCoop) return;
-
   if (!buildings.some((building) => building.kind === "coop")) throw new StackAcresRequestError(HEN_COOP_REQUIRED, 409);
   if (!hasFencedCoop(buildings, await listStackAcresFences(profileId))) {
     throw new StackAcresRequestError(`${COOP_FENCE_HINT} ${COOP_BELT_FENCE_HINT}`, 409);
@@ -4148,7 +3968,7 @@ export async function buyEmpireBuilding(
     ? farFieldObstacleKeys(clearedObstacleIds(await listStackAcresLandObstacleStates(profile.id)))
     : new Set<string>();
   const problem = placementProblemForArea(area, kind, tx, ty, before.filter(isPlaced), null, [], beds, standing);
-  if (problem) throw new StackAcresRequestError(PLACEMENT_MESSAGES[problem], 409, { round: await snapshots(profile.id, now) });
+  if (problem) throw await refusal(profile.id, now, PLACEMENT_MESSAGES[problem]);
 
   const { refund: refundMaterials } = await spendStackAcresMaterials(
     profile.id,
@@ -4166,9 +3986,7 @@ export async function buyEmpireBuilding(
   }
   if (!paid) {
     await refundMaterials();
-    throw new StackAcresRequestError(`A ${def.label} costs ${def.gold.toLocaleString()} Gold.`, 400, {
-      round: await snapshots(profile.id, now),
-    });
+    throw await refusal(profile.id, now, `A ${def.label} costs ${def.gold.toLocaleString()} Gold.`, 400);
   }
   const giveBack = async () => {
     if (!profile.unlimitedGold) await refundGold(profile.id, def.gold);
@@ -4190,7 +4008,7 @@ export async function buyEmpireBuilding(
   }
   if (outcome !== undefined && !("placed" in outcome)) {
     await giveBack();
-    throw new StackAcresRequestError(outcome.message, outcome.status, { round: await snapshots(profile.id, now) });
+    throw await refusal(profile.id, now, outcome.message, outcome.status);
   }
   return view(await ensureProfile(token), now);
 }
@@ -4204,9 +4022,7 @@ async function requireOwnedGround(
   for (const { mx, my } of tiles) {
     const gate = acreGate(mx, my, owned);
     if (gate.ok) continue;
-    throw new StackAcresRequestError(acreGateMessage(gate), gate.reason === "treeline" ? 400 : 409, {
-      round: await snapshots(profileId, now),
-    });
+    throw await refusal(profileId, now, acreGateMessage(gate), gate.reason === "treeline" ? 400 : 409);
   }
 }
 
@@ -4224,7 +4040,7 @@ export async function buyStackAcresAcre(
   const profile = await ensureProfile(token);
   const owned = await listStackAcresAcres(profile.id);
   if (owned.some((entry) => entry.id === acreId)) {
-    throw new StackAcresRequestError(ACRE_ALREADY_OWNED, 409, { round: await snapshots(profile.id, now) });
+    throw await refusal(profile.id, now, ACRE_ALREADY_OWNED);
   }
   const price = acrePrice(owned.length);
 
@@ -4246,9 +4062,7 @@ export async function buyStackAcresAcre(
   }
   if (!paid) {
     await refundMaterials();
-    throw new StackAcresRequestError(`This acre costs ${price.gold.toLocaleString()} Gold.`, 400, {
-      round: await snapshots(profile.id, now),
-    });
+    throw await refusal(profile.id, now, `This acre costs ${price.gold.toLocaleString()} Gold.`, 400);
   }
   const giveBack = async () => {
     if (!profile.unlimitedGold) await refundGold(profile.id, price.gold);
@@ -4271,9 +4085,7 @@ export async function buyStackAcresAcre(
   }
   if (wrote !== "added") {
     await giveBack();
-    throw new StackAcresRequestError(wrote === "owned" ? ACRE_ALREADY_OWNED : ACRE_PRICE_MOVED, 409, {
-      round: await snapshots(profile.id, now),
-    });
+    throw await refusal(profile.id, now, wrote === "owned" ? ACRE_ALREADY_OWNED : ACRE_PRICE_MOVED);
   }
   return view(await ensureProfile(token), now);
 }
@@ -4285,10 +4097,10 @@ export async function placeOwnedEmpireBuilding(
 ): Promise<StackAcresView> {
   const profile = await ensureProfile(token);
   const building = (await listEmpireBuildings(profile.id)).find((b) => b.id === input.id);
-  if (!building) throw new StackAcresRequestError("That building isn't yours.", 404, { round: await snapshots(profile.id, now) });
+  if (!building) throw await refusal(profile.id, now, "That building isn't yours.", 404);
   const outcome = await placeEmpireBuildingChecked(profile.id, building.id, building.kind, building.area ?? "empire", Math.trunc(input.tx), Math.trunc(input.ty));
   if (!("placed" in outcome)) {
-    throw new StackAcresRequestError(outcome.message, outcome.status, { round: await snapshots(profile.id, now) });
+    throw await refusal(profile.id, now, outcome.message, outcome.status);
   }
   return view(profile, now);
 }
@@ -4299,7 +4111,7 @@ export async function pickUpOwnedEmpireBuilding(token: string, input: { id: stri
   return view(profile, now);
 }
 
-/** The city grocery */
+// --- The city grocery ---
 
 function requireGroceryOpen(): void {
   if (!groceryOwnershipEnabled()) throw new StackAcresRequestError("The city isn't open yet.", 404);
@@ -4307,7 +4119,7 @@ function requireGroceryOpen(): void {
 
 async function requireGrocery(profileId: string, now: Date): Promise<GroceryState> {
   const state = await readGrocery(profileId);
-  if (!state) throw new StackAcresRequestError("The store isn't yours yet.", 404, { round: await snapshots(profileId, now) });
+  if (!state) throw await refusal(profileId, now, "The store isn't yours yet.", 404);
   return state;
 }
 
@@ -4338,7 +4150,7 @@ async function changeGrocery(
     };
     if (await write(profileId, state.version, next)) return { ...next, version: state.version + 1 };
   }
-  throw new StackAcresRequestError("Something else changed in the store. Try again.", 409, { round: await snapshots(profileId, now) });
+  throw await refusal(profileId, now, "Something else changed in the store. Try again.");
 }
 
 /** `changeGrocery`, with a round snapshot on any refusal `change` throws. */
@@ -4351,10 +4163,7 @@ async function changeGroceryChecked(
   try {
     return await changeGrocery(profileId, now, change, write);
   } catch (error) {
-    if (error instanceof StackAcresRequestError && !error.round) {
-      throw new StackAcresRequestError(error.message, error.status, { round: await snapshots(profileId, now) });
-    }
-    throw error;
+    throw await withRound(profileId, now, error);
   }
 }
 
@@ -4377,14 +4186,12 @@ export async function buyStackAcresMarket(
 ): Promise<StackAcresView> {
   requireGroceryOpen();
   const profile = await ensureProfile(token);
-  const refuse = async (message: string, status = 409) =>
-    new StackAcresRequestError(message, status, { round: await snapshots(profile.id, now) });
-  if ((await readGrocery(profile.id)) !== null) throw await refuse("The Market is already yours.");
+  if ((await readGrocery(profile.id)) !== null) throw await refusal(profile.id, now, "The Market is already yours.");
 
   let owed = 0;
   let due = MARKET_PRICE;
   if (input.payment === "loan") {
-    if (!isLoanDown(input.down)) throw await refuse("That isn't a down payment the owner will lend on.", 400);
+    if (!isLoanDown(input.down)) throw await refusal(profile.id, now, "That isn't a down payment the owner will lend on.", 400);
     const terms = loanTerms(input.down);
     owed = terms.owed;
     due = terms.down;
@@ -4393,15 +4200,14 @@ export async function buyStackAcresMarket(
   const correlation = `market-buy:${profile.id}:${randomUUID()}`;
   if (due > 0) {
     const paid = await spendGoldByProfileLedgered(profile.id, due, correlation, "stackacres_market_buy");
-    if (!paid.success) throw await refuse(`That takes ${due.toLocaleString()} Gold now.`, 400);
+    if (!paid.success) throw await refusal(profile.id, now, `That takes ${due.toLocaleString()} Gold now.`, 400);
   }
   try {
     const created = await createGrocery(profile.id, { ...await groceryWithAvailableCrew(profile.id, now), loanOwed: owed });
     if (!created) throw new StackAcresRequestError("The Market is already yours.", 409);
   } catch (error) {
     if (due > 0) await refundGoldLedgered(profile.id, due, correlation);
-    if (error instanceof StackAcresRequestError && !error.round) throw await refuse(error.message, error.status);
-    throw error;
+    throw await withRound(profile.id, now, error);
   }
   if (due > 0) await confirmGoldSpent(correlation);
   return view(await ensureProfile(token), now);
@@ -4413,14 +4219,12 @@ export async function payStackAcresMarketLoan(token: string, input: { amount: nu
   const state = await requireGrocery(profile.id, now);
   const asked = payoff(state.loanOwed, input.amount);
   if (asked <= 0) {
-    throw new StackAcresRequestError(state.loanOwed <= 0 ? "Nothing is owed on the Market." : "Say how much to pay.", 409, {
-      round: await snapshots(profile.id, now),
-    });
+    throw await refusal(profile.id, now, state.loanOwed <= 0 ? "Nothing is owed on the Market." : "Say how much to pay.");
   }
   const correlation = `market-loan:${profile.id}:${randomUUID()}`;
   const paid = await spendGoldByProfileLedgered(profile.id, asked, correlation, "stackacres_market_loan");
   if (!paid.success) {
-    throw new StackAcresRequestError(`That takes ${asked.toLocaleString()} Gold.`, 400, { round: await snapshots(profile.id, now) });
+    throw await refusal(profile.id, now, `That takes ${asked.toLocaleString()} Gold.`, 400);
   }
   let applied = 0;
   try {
@@ -4445,22 +4249,20 @@ export async function hireStackAcresGroceryWorker(token: string, input: { name: 
   if (!person) throw new StackAcresRequestError("Nobody by that name is looking for work.", 404);
   const name = firstName(person);
   const state = await requireGrocery(profile.id, now);
-  const refuse = async (message: string, status = 409) =>
-    new StackAcresRequestError(message, status, { round: await snapshots(profile.id, now) });
-  if (state.staff.includes(person.name)) throw await refuse(`${name} already works here.`);
+  if (state.staff.includes(person.name)) throw await refusal(profile.id, now, `${name} already works here.`);
   const kitchens = await Promise.all([readRestaurant(profile.id), readRestaurant(profile.id, "bakery")]);
   const elsewhere = kitchens.flatMap(workersAt);
-  if (elsewhere.includes(person.name)) throw await refuse(`${name} works in another kitchen.`);
+  if (elsewhere.includes(person.name)) throw await refusal(profile.id, now, `${name} works in another kitchen.`);
   if (!applicantsFor(profile.id, now.toISOString().slice(0, 10), [...state.staff, ...elsewhere]).some((p) => p.name === person.name)) {
-    throw await refuse(`${name} isn't looking for work today.`);
+    throw await refusal(profile.id, now, `${name} isn't looking for work today.`);
   }
   const noPost = noPostFor(person, state);
-  if (noPost) throw await refuse(noPost);
+  if (noPost) throw await refusal(profile.id, now, noPost);
 
   const fee = hiringFee(person);
   const correlation = `grocery-hire:${profile.id}:${person.name}:${randomUUID()}`;
   const paid = await spendGoldByProfileLedgered(profile.id, fee, correlation, "stackacres_grocery_hire");
-  if (!paid.success) throw await refuse(`Hiring ${name} costs ${fee.toLocaleString()} Gold.`, 400);
+  if (!paid.success) throw await refusal(profile.id, now, `Hiring ${name} costs ${fee.toLocaleString()} Gold.`, 400);
   try {
     await changeGroceryChecked(profile.id, now, (current) => {
       if (current.staff.includes(person.name)) throw new StackAcresRequestError(`${name} already works here.`, 409);
@@ -4546,14 +4348,14 @@ export async function depositStackAcresGroceryStock(
   requireGroceryOpen();
   const profile = await ensureProfile(token);
   if (!isMachineItem(input.item) || !Number.isInteger(input.quantity) || input.quantity <= 0) {
-    throw new StackAcresRequestError("Choose a real farm good and a positive quantity.", 400, { round: await snapshots(profile.id, now) });
+    throw await refusal(profile.id, now, "Choose a real farm good and a positive quantity.", 400);
   }
   if (!groceryStockBin(input.item)) {
-    throw new StackAcresRequestError("That good does not belong in a grocery stock bin.", 400, { round: await snapshots(profile.id, now) });
+    throw await refusal(profile.id, now, "That good does not belong in a grocery stock bin.", 400);
   }
   const item = input.item;
   if ((await adjustStackAcresInventory(profile.id, input.item, -input.quantity)) === null) {
-    throw new StackAcresRequestError("You do not have enough of that good.", 400, { round: await snapshots(profile.id, now) });
+    throw await refusal(profile.id, now, "You do not have enough of that good.", 400);
   }
   try {
     await changeGroceryChecked(profile.id, now, (state) => ({
@@ -4583,15 +4385,13 @@ export async function buyStackAcresGroceryItem(
   const profile = await ensureProfile(token);
   const item: GroceryPlacement = { id: `${kind}-${randomUUID().slice(0, 8)}`, kind, tx: Math.trunc(input.tx), ty: Math.trunc(input.ty) };
   const state = await requireGrocery(profile.id, now);
-  const refusal = arrangeRefusal(withItem(state.layout, item));
-  if (refusal) throw new StackAcresRequestError(refusal.message, refusal.status, { round: await snapshots(profile.id, now) });
+  const refused = arrangeRefusal(withItem(state.layout, item));
+  if (refused) throw await refusal(profile.id, now, refused.message, refused.status);
 
   const correlation = `grocery-buy:${profile.id}:${item.id}`;
   const paid = await spendGoldByProfileLedgered(profile.id, def.gold, correlation, "stackacres_grocery_item");
   if (!paid.success) {
-    throw new StackAcresRequestError(`A ${def.label.toLowerCase()} costs ${def.gold.toLocaleString()} Gold.`, 400, {
-      round: await snapshots(profile.id, now),
-    });
+    throw await refusal(profile.id, now, `A ${def.label.toLowerCase()} costs ${def.gold.toLocaleString()} Gold.`, 400);
   }
   try {
     await changeGroceryChecked(profile.id, now, (current) => {
@@ -4640,13 +4440,9 @@ export async function storeStackAcresGroceryItem(token: string, input: { id: str
   return view(profile, now);
 }
 
-/** The restaurant */
+// --- The restaurant ---
 
 const SHIFT_IS_ON = "Wait till this shift is over.";
-
-async function restaurantRefusal(profileId: string, now: Date, message: string, status = 409): Promise<StackAcresRequestError> {
-  return new StackAcresRequestError(message, status, { round: await snapshots(profileId, now) });
-}
 
 async function groceryWithAvailableCrew(profileId: string, now: Date) {
   const kitchens = await Promise.all([readRestaurant(profileId), readRestaurant(profileId, "bakery")]);
@@ -4661,7 +4457,7 @@ function workersAt(state: RestaurantState | null): string[] {
 
 async function requireRestaurant(profileId: string, now: Date, venue: Venue, allowWorker = false): Promise<RestaurantState> {
   const state = await readRestaurant(profileId, venue);
-  if (!state || (!allowWorker && state.shift.employee)) throw await restaurantRefusal(profileId, now, `The ${venue} isn't yours yet.`, 404);
+  if (!state || (!allowWorker && state.shift.employee)) throw await refusal(profileId, now, `The ${venue} isn't yours yet.`, 404);
   return state;
 }
 
@@ -4683,8 +4479,7 @@ async function changeRestaurant(
     }
     throw new StackAcresRequestError("Something else changed in the restaurant. Try again.", 409);
   } catch (error) {
-    if (error instanceof StackAcresRequestError && !error.round) throw await restaurantRefusal(profileId, now, error.message, error.status);
-    throw error;
+    throw await withRound(profileId, now, error);
   }
 }
 
@@ -4693,7 +4488,7 @@ export async function workStackAcresKitchen(token: string, now = new Date(), ven
   const profile = await ensureProfile(token);
   const at = now.getTime() + await readStackAcresClockOffset(profile.id);
   const old = await readRestaurant(profile.id, venue);
-  if (old && !old.shift.employee) throw await restaurantRefusal(profile.id, now, "You own this kitchen. Open your menu at the desk.");
+  if (old && !old.shift.employee) throw await refusal(profile.id, now, "You own this kitchen. Open your menu at the desk.");
   const state = old ? settleRestaurant(old, at) : newRestaurant(profile.id, at, venue);
   if (state.shift.tickets.length) return view(profile, now);
   // A paid shift is worked in the house's own room, which a worker never arranges.
@@ -4701,7 +4496,7 @@ export async function workStackAcresKitchen(token: string, now = new Date(), ven
   const day = Math.floor(at / STACKACRES_DAY_MS);
   const prior = state.shift.employee;
   const orders = prior?.day === day ? prior.orders : 0;
-  if (orders >= MAX_PAID_ORDERS) throw await restaurantRefusal(profile.id, now, "All paid orders are done. Come back tomorrow.");
+  if (orders >= MAX_PAID_ORDERS) throw await refusal(profile.id, now, "All paid orders are done. Come back tomorrow.");
   const dishes = venue === "bakery" ? BAKED_DISHES : [...state.menu.lunch, ...state.menu.dinner];
   const seats = shiftInput(state).plan.seats;
   const seat = seats[orders % seats.length];
@@ -4711,20 +4506,20 @@ export async function workStackAcresKitchen(token: string, now = new Date(), ven
     dish: dishes[orders % dishes.length], step: "prep", by: null, from: at, orderedAt: at, until: null, scores: {},
   }];
   const saved = old ? await writeRestaurant(profile.id, old.version, state) : await createRestaurant(profile.id, state);
-  if (!saved) throw await restaurantRefusal(profile.id, now, "Another shift just started. Try again.");
+  if (!saved) throw await refusal(profile.id, now, "Another shift just started. Try again.");
   return view(profile, now);
 }
 
 export async function buyStackAcresRestaurant(token: string, now = new Date(), venue: Venue = "restaurant"): Promise<StackAcresView> {
   const profile = await ensureProfile(token);
   const old = await readRestaurant(profile.id, venue);
-  if (old && !old.shift.employee) throw await restaurantRefusal(profile.id, now, `The ${venue} is already yours.`);
-  if (old?.till.takings) throw await restaurantRefusal(profile.id, now, "Collect your wages before buying.");
+  if (old && !old.shift.employee) throw await refusal(profile.id, now, `The ${venue} is already yours.`);
+  if (old?.till.takings) throw await refusal(profile.id, now, "Collect your wages before buying.");
   const price = priceFor(venue);
   const offset = await readStackAcresClockOffset(profile.id);
   const correlation = `restaurant-buy:${profile.id}:${randomUUID()}`;
   const paid = await spendGoldByProfileLedgered(profile.id, price, correlation, "stackacres_restaurant_buy");
-  if (!paid.success) throw await restaurantRefusal(profile.id, now, `The ${venue} costs ${price.toLocaleString()} Gold.`, 400);
+  if (!paid.success) throw await refusal(profile.id, now, `The ${venue} costs ${price.toLocaleString()} Gold.`, 400);
   let created = false;
   try {
     const next = newRestaurant(profile.id, now.getTime() + offset, venue);
@@ -4735,7 +4530,7 @@ export async function buyStackAcresRestaurant(token: string, now = new Date(), v
   }
   if (!created) {
     await refundGoldLedgered(profile.id, price, correlation);
-    throw await restaurantRefusal(profile.id, now, "The business changed. Try again.");
+    throw await refusal(profile.id, now, "The business changed. Try again.");
   }
   await confirmGoldSpent(correlation);
   return view(await ensureProfile(token), now);
@@ -4750,7 +4545,7 @@ async function payForRestaurantChange(
   venue: Venue,
 ): Promise<void> {
   const paid = await spendGoldByProfileLedgered(profileId, cost.gold, cost.correlation, cost.reason);
-  if (!paid.success) throw await restaurantRefusal(profileId, now, cost.short, 400);
+  if (!paid.success) throw await refusal(profileId, now, cost.short, 400);
   try {
     await changeRestaurant(profileId, now, change, venue);
   } catch (error) {
@@ -4764,13 +4559,13 @@ export async function hireStackAcresRestaurantWorker(token: string, input: { nam
   const profile = await ensureProfile(token);
   const person = storePerson(input.name);
   const { role } = input;
-  if (!person || !isStaffRole(role)) throw await restaurantRefusal(profile.id, now, "Nobody by that name is looking for work.", 404);
+  if (!person || !isStaffRole(role)) throw await refusal(profile.id, now, "Nobody by that name is looking for work.", 404);
   const name = firstName(person);
   const [state, market, other] = await Promise.all([
     requireRestaurant(profile.id, now, venue), readGrocery(profile.id), readRestaurant(profile.id, venue === "bakery" ? "restaurant" : "bakery"),
   ]);
   const atMarket = [...(market?.staff ?? []), ...workersAt(other)];
-  if (atMarket.includes(person.name)) throw await restaurantRefusal(profile.id, now, `${name} works at another business.`);
+  if (atMarket.includes(person.name)) throw await refusal(profile.id, now, `${name} works at another business.`);
   const block = (staff: RestaurantState["staff"]): string | null =>
     staff.some((hire) => hire.name === person.name)
       ? `${name} already works here.`
@@ -4778,10 +4573,10 @@ export async function hireStackAcresRestaurantWorker(token: string, input: { nam
         ? `The ${venue} has room for ${RESTAURANT_MAX_STAFF} staff.`
         : null;
   const refused = block(state.staff);
-  if (refused) throw await restaurantRefusal(profile.id, now, refused);
+  if (refused) throw await refusal(profile.id, now, refused);
   const taken = [...atMarket, ...state.staff.map((hire) => hire.name)];
   if (!applicantsFor(profile.id, now.toISOString().slice(0, 10), taken).some((p) => p.name === person.name)) {
-    throw await restaurantRefusal(profile.id, now, `${name} isn't looking for work today.`);
+    throw await refusal(profile.id, now, `${name} isn't looking for work today.`);
   }
   const gold = hiringFee(person);
   await payForRestaurantChange(
@@ -4819,7 +4614,7 @@ export async function fireStackAcresRestaurantWorker(token: string, input: { nam
 export async function assignStackAcresRestaurantWorker(token: string, input: { name: string; role: string }, now = new Date(), venue: Venue = "restaurant"): Promise<StackAcresView> {
   const profile = await ensureProfile(token);
   const { role } = input;
-  if (!isStaffRole(role)) throw await restaurantRefusal(profile.id, now, "That isn't a job here.", 400);
+  if (!isStaffRole(role)) throw await refusal(profile.id, now, "That isn't a job here.", 400);
   await changeRestaurant(profile.id, now, (current, farmNow) => {
     if (!current.staff.some((hire) => hire.name === input.name)) throw new StackAcresRequestError("They don't work here.", 404);
     return { staff: current.staff.map((hire) => (hire.name === input.name ? { ...hire, role } : hire)), shift: putDownWork(current, input.name, farmNow) };
@@ -4830,9 +4625,9 @@ export async function assignStackAcresRestaurantWorker(token: string, input: { n
 export async function setStackAcresRestaurantMenu(token: string, input: { shift: ShiftId; dishes: readonly string[] }, now = new Date(), venue: Venue = "restaurant"): Promise<StackAcresView> {
   const profile = await ensureProfile(token);
   const dishes = [...new Set(input.dishes)].filter(isDish);
-  if (venue === "bakery" && dishes.some((dish) => !BAKED_DISHES.includes(dish))) throw await restaurantRefusal(profile.id, now, "Choose a baked recipe.", 400);
+  if (venue === "bakery" && dishes.some((dish) => !BAKED_DISHES.includes(dish))) throw await refusal(profile.id, now, "Choose a baked recipe.", 400);
   if (dishes.length !== input.dishes.length || dishes.length > MENU_RULES.dishesPerMenu) {
-    throw await restaurantRefusal(profile.id, now, `A menu takes up to ${MENU_RULES.dishesPerMenu} dishes.`, 400);
+    throw await refusal(profile.id, now, `A menu takes up to ${MENU_RULES.dishesPerMenu} dishes.`, 400);
   }
   await changeRestaurant(profile.id, now, (current, farmNow) => {
     if (inService(current, farmNow)) throw new StackAcresRequestError(SHIFT_IS_ON, 409);
@@ -4850,10 +4645,10 @@ export async function stockStackAcresRestaurant(
   const profile = await ensureProfile(token);
   const { item, quantity } = input;
   if (!isMachineItem(item) || !isIngredient(item) || !Number.isInteger(quantity) || quantity <= 0) {
-    throw await restaurantRefusal(profile.id, now, "Nothing on the menu uses that.", 400);
+    throw await refusal(profile.id, now, "Nothing on the menu uses that.", 400);
   }
   if (venue === "bakery" && !BAKED_DISHES.some((dish) => dishInputs(dish).some((input) => input.item === item))) {
-    throw await restaurantRefusal(profile.id, now, "The bakery doesn't use that.", 400);
+    throw await refusal(profile.id, now, "The bakery doesn't use that.", 400);
   }
   const putIn = (current: RestaurantState, farmNow: number) => {
     if (inService(current, farmNow)) throw new StackAcresRequestError(SHIFT_IS_ON, 409);
@@ -4863,7 +4658,7 @@ export async function stockStackAcresRestaurant(
   await requireRestaurant(profile.id, now, venue);
   if (input.from === "market") {
     const each = deliveryPrice(item);
-    if (each === null) throw await restaurantRefusal(profile.id, now, "The Market doesn't carry that.", 400);
+    if (each === null) throw await refusal(profile.id, now, "The Market doesn't carry that.", 400);
     const gold = each * quantity;
     await payForRestaurantChange(
       profile.id,
@@ -4874,7 +4669,7 @@ export async function stockStackAcresRestaurant(
     );
     return view(await ensureProfile(token), now);
   }
-  if ((await adjustStackAcresInventory(profile.id, item, -quantity)) === null) throw await restaurantRefusal(profile.id, now, "You do not have enough of that.", 400);
+  if ((await adjustStackAcresInventory(profile.id, item, -quantity)) === null) throw await refusal(profile.id, now, "You do not have enough of that.", 400);
   try {
     await changeRestaurant(profile.id, now, putIn, venue);
   } catch (error) {
@@ -4892,7 +4687,7 @@ function checkRestaurantFloor(layout: readonly RestaurantPlacement[]): void {
 export async function buyStackAcresRestaurantItem(token: string, input: { kind: string; tx: number; ty: number }, now = new Date(), venue: Venue = "restaurant"): Promise<StackAcresView> {
   const profile = await ensureProfile(token);
   const { kind } = input;
-  if (!isRestaurantItemKind(kind)) throw await restaurantRefusal(profile.id, now, "That isn't sold here.", 400);
+  if (!isRestaurantItemKind(kind)) throw await refusal(profile.id, now, "That isn't sold here.", 400);
   const { gold, label } = RESTAURANT_ITEMS[kind];
   const piece: RestaurantPlacement = { id: `${kind}-${randomUUID().slice(0, 8)}`, kind, tx: Math.trunc(input.tx), ty: Math.trunc(input.ty) };
   await requireRestaurant(profile.id, now, venue);
@@ -5038,7 +4833,7 @@ export async function workStackAcresLand(
 
   const landEnergy = await fitnessDrain(profile.id, LAND_SWING_ENERGY);
   const spent = await moveStackAcresEnergy(profile.id, -landEnergy, now);
-  if (!spent) throw new StackAcresRequestError(TOO_TIRED_TO_CLEAR, 400, { round: await snapshots(profile.id, now) });
+  if (!spent) throw await refusal(profile.id, now, TOO_TIRED_TO_CLEAR, 400);
 
   const [current, axe] = await Promise.all([
     getOrCreateStackAcresLandObstacle(profile.id, obstacle.id),
@@ -5081,9 +4876,7 @@ async function assertLandReachable(profileId: string, ground: ClearingGround, no
   if (!requires) return;
   const { sectors } = await readLand(profileId);
   if (isSectorUnlocked(requires, sectors)) return;
-  throw new StackAcresRequestError(`${sectorLabel(requires)} comes first.`, 409, {
-    round: await snapshots(profileId, now),
-  });
+  throw await refusal(profileId, now, `${sectorLabel(requires)} comes first.`);
 }
 
 async function openIfCleared(profileId: string, ground: ClearingGround, now: Date): Promise<boolean> {
@@ -5123,7 +4916,7 @@ export async function chopStackAcresWoodTree(
       readStackAcresSkillXp(profile.id),
     ]);
     const nextEnergy = applyEnergyDelta(stored, -drainedEnergy(AXE_SWING_ENERGY, levelForXp(skills.fitness)), now);
-    if (!nextEnergy) throw new StackAcresRequestError(TOO_TIRED_TO_CHOP, 400, { round: await snapshots(profile.id, now) });
+    if (!nextEnergy) throw await refusal(profile.id, now, TOO_TIRED_TO_CHOP, 400);
 
     const swing = swingAtWoodNode(current, now, skilledAxeDamage(WOOD_HITS_TO_FELL, axe, levelForXp(skills.forestry)), treeThickness(nodeId));
     if (!swing) return { ...(await view(profile, now)), woodChopped: null };
@@ -5145,7 +4938,7 @@ export async function chopStackAcresWoodTree(
       woodChopped: { nodeId, quantity: swing.woodGained, felled: swing.felled },
     };
   }
-  throw new StackAcresRequestError(ENERGY_BUSY, 409, { round: await snapshots(profile.id, now) });
+  throw await refusal(profile.id, now, ENERGY_BUSY);
 }
 
 /** Stone nodes are global, shared by every player. A lost race reads back as a swing that did not land. */
@@ -5231,19 +5024,13 @@ export async function clearStackAcresUnit(
 
   const unit = await getStackAcresUnit(profile.id, unitId);
   if (!unit || unit.status !== "mucked" || unit.muckFee === null) {
-    throw new StackAcresRequestError("Nothing to clear here.", 404, {
-      round: await snapshots(profile.id, now),
-    });
+    throw await refusal(profile.id, now, "Nothing to clear here.", 404);
   }
 
   const fee = unit.muckFee;
   const debited = await spendGoldByProfile(profile.id, fee);
   if (!debited) {
-    throw new StackAcresRequestError(
-      `Clearing this costs ${fee.toLocaleString()} Gold.`,
-      400,
-      { round: await snapshots(profile.id, now) },
-    );
+    throw await refusal(profile.id, now, `Clearing this costs ${fee.toLocaleString()} Gold.`, 400);
   }
 
   let cleared: StoredStackAcresUnit | null;
@@ -5255,15 +5042,13 @@ export async function clearStackAcresUnit(
   }
   if (!cleared) {
     await refundGold(profile.id, fee);
-    throw new StackAcresRequestError("That moved on.", 409, {
-      round: await snapshots(profile.id, now),
-    });
+    throw await refusal(profile.id, now, "That moved on.");
   }
 
   return view(debited, now);
 }
 
-/** Hidden secrets */
+// --- Hidden secrets ---
 
 /** The attempt is marked before the roll, so a crash can waste a tap but never give a second roll today. */
 export async function tapStackAcresSecretZone(
@@ -5338,18 +5123,12 @@ export async function donateStackAcresSecretItem(
 
   const held = await readStackAcresSecretLedgerQty(profile.id, itemId);
   if (held < 1) {
-    throw new StackAcresRequestError(
-      `You have no ${SECRET_ITEM_CATALOGUE[itemId].label} to donate.`,
-      409,
-      { round: await snapshots(profile.id, now) },
-    );
+    throw await refusal(profile.id, now, `You have no ${SECRET_ITEM_CATALOGUE[itemId].label} to donate.`);
   }
 
   const remaining = await adjustStackAcresSecretLedger(profile.id, itemId, -1);
   if (remaining === null) {
-    throw new StackAcresRequestError("That moved on.", 409, {
-      round: await snapshots(profile.id, now),
-    });
+    throw await refusal(profile.id, now, "That moved on.");
   }
 
   try {
@@ -5375,25 +5154,17 @@ export async function consumeStackAcresSecretItem(
 
   const alreadyArmed = await readStackAcresSecretLedgerQty(profile.id, STACKACRES_DICE_BOOST_ARMED_KEY);
   if (alreadyArmed >= 1) {
-    throw new StackAcresRequestError(
-      "You already have a lucky boost armed for your next harvest.",
-      409,
-      { round: await snapshots(profile.id, now) },
-    );
+    throw await refusal(profile.id, now, "You already have a lucky boost armed for your next harvest.");
   }
 
   const held = await readStackAcresSecretLedgerQty(profile.id, itemId);
   if (held < 1) {
-    throw new StackAcresRequestError(`You have no ${SECRET_ITEM_CATALOGUE[itemId].label} to use.`, 409, {
-      round: await snapshots(profile.id, now),
-    });
+    throw await refusal(profile.id, now, `You have no ${SECRET_ITEM_CATALOGUE[itemId].label} to use.`);
   }
 
   const remaining = await adjustStackAcresSecretLedger(profile.id, itemId, -1);
   if (remaining === null) {
-    throw new StackAcresRequestError("That moved on.", 409, {
-      round: await snapshots(profile.id, now),
-    });
+    throw await refusal(profile.id, now, "That moved on.");
   }
 
   let armed: number | null;
@@ -5405,9 +5176,7 @@ export async function consumeStackAcresSecretItem(
   }
   if (armed === null) {
     await adjustStackAcresSecretLedger(profile.id, itemId, 1).catch(() => null);
-    throw new StackAcresRequestError("Could not arm that boost.", 409, {
-      round: await snapshots(profile.id, now),
-    });
+    throw await refusal(profile.id, now, "Could not arm that boost.");
   }
 
   return view(profile, now);
@@ -5424,9 +5193,7 @@ export async function tradeStackAcresSecretItemToRay(
 
   const held = await readStackAcresSecretLedgerQty(profile.id, itemId);
   if (held < 1) {
-    throw new StackAcresRequestError(`You have no ${SECRET_ITEM_CATALOGUE[itemId].label} to trade.`, 409, {
-      round: await snapshots(profile.id, now),
-    });
+    throw await refusal(profile.id, now, `You have no ${SECRET_ITEM_CATALOGUE[itemId].label} to trade.`);
   }
 
   const day = stackacresExchangeDay(now);
@@ -5444,16 +5211,12 @@ export async function tradeStackAcresSecretItemToRay(
   ).fee;
   const target = nextUpkeepPaidAfterDiceTrade(upkeepPaid, fee);
   if (target <= upkeepPaid) {
-    throw new StackAcresRequestError("There is no Land Maintenance owed today to wipe.", 409, {
-      round: await snapshots(profile.id, now),
-    });
+    throw await refusal(profile.id, now, "There is no Land Maintenance owed today to wipe.");
   }
 
   const remaining = await adjustStackAcresSecretLedger(profile.id, itemId, -1);
   if (remaining === null) {
-    throw new StackAcresRequestError("That moved on.", 409, {
-      round: await snapshots(profile.id, now),
-    });
+    throw await refusal(profile.id, now, "That moved on.");
   }
 
   let raised: boolean;
@@ -5465,9 +5228,7 @@ export async function tradeStackAcresSecretItemToRay(
   }
   if (!raised) {
     await adjustStackAcresSecretLedger(profile.id, itemId, 1).catch(() => null);
-    throw new StackAcresRequestError("That moved on.", 409, {
-      round: await snapshots(profile.id, now),
-    });
+    throw await refusal(profile.id, now, "That moved on.");
   }
 
   return view(profile, now);
@@ -5597,9 +5358,7 @@ export async function harvestStackAcres(
   }
 
   if (settled.length === 0) {
-    throw new StackAcresRequestError("That moved on.", 409, {
-      round: await snapshots(profile.id, now),
-    });
+    throw await refusal(profile.id, now, "That moved on.");
   }
 
   // Disarmed atomically before the roll, so two harvests cannot both use one boost. A failed disarm rolls without
@@ -5705,22 +5464,16 @@ export async function replantStackAcres(
   const unitId = parseUnitId(unitIdInput);
   const row = await getStackAcresUnit(profile.id, unitId);
   if (!row || row.status !== "working" || !isStackAcresCrop(row.stock)) {
-    throw new StackAcresRequestError("Only a ready crop can be replanted.", 409, {
-      round: await snapshots(profile.id, now),
-    });
+    throw await refusal(profile.id, now, "Only a ready crop can be replanted.");
   }
   if (row.soilSlot === null) {
-    throw new StackAcresRequestError("That crop has no bed to replant.", 409, {
-      round: await snapshots(profile.id, now),
-    });
+    throw await refusal(profile.id, now, "That crop has no bed to replant.");
   }
 
   const soil = soilMapFor(await listStackAcresSoilTiles(profile.id));
   const bed = soilSlotTile(soil, row.soilSlot);
   if (!bed) {
-    throw new StackAcresRequestError("That crop's bed is no longer available.", 409, {
-      round: await snapshots(profile.id, now),
-    });
+    throw await refusal(profile.id, now, "That crop's bed is no longer available.");
   }
 
   const harvested = await harvestStackAcres(token, { unitIds: [unitId] }, now);
@@ -5755,10 +5508,10 @@ export async function shipStackAcresLivestock(
   const market = rows.filter((row) => isMarketLivestock(row.stock));
   const ready = market.filter((row) => !away.has(row.id) && isStackAcresUnitReady(row, now, 0, false, comfort));
   if (ready.length === 0) {
-    throw new StackAcresRequestError(
+    throw await refusal(
+      profile.id,
+      now,
       market.length === 0 ? "You have no hogs or steers to sell." : "Nothing is ready to sell yet.",
-      409,
-      { round: await snapshots(profile.id, now) },
     );
   }
 
@@ -5776,7 +5529,7 @@ export async function shipStackAcresLivestock(
     fee: await landFee(profile.id),
   });
   if (!receipt) {
-    throw new StackAcresRequestError("That moved on.", 409, { round: await snapshots(profile.id, now) });
+    throw await refusal(profile.id, now, "That moved on.");
   }
 
   for (const row of ready) {
@@ -5802,41 +5555,7 @@ export async function shipStackAcresLivestock(
   };
 }
 
-/** Processing: wheat, machines, Town Contracts */
-
-export async function sowStackAcresWheat(token: string, now = new Date()): Promise<StackAcresView> {
-  const profile = await ensureProfile(token);
-
-  const plots = await listStackAcresWheatPlots(profile.id);
-  if (plots.length >= WHEAT_PLOT_CAP) {
-    throw new StackAcresRequestError(
-      `You already have ${WHEAT_PLOT_CAP} Wheat plots growing. Wait for one to ripen.`,
-      409,
-      { round: await snapshots(profile.id, now) },
-    );
-  }
-
-  const debited = await spendGoldByProfile(profile.id, WHEAT_SEED_COST);
-  if (!debited) {
-    throw new StackAcresRequestError(
-      `Wheat seed costs ${WHEAT_SEED_COST.toLocaleString()} Gold.`,
-      400,
-      { round: await snapshots(profile.id, now) },
-    );
-  }
-
-  try {
-    await createStackAcresWheatPlot(profile.id, {
-      startedAt: now,
-      readyAt: new Date(now.getTime() + WHEAT_DURATION_MS),
-    });
-  } catch (error) {
-    await refundGold(profile.id, WHEAT_SEED_COST);
-    throw error;
-  }
-
-  return view(debited, now);
-}
+// --- Processing: wheat, machines, Town Contracts ---
 
 /** Takes gathered materials and returns the undo. A short line puts back whatever already left. */
 async function spendStackAcresMaterials(
@@ -5855,7 +5574,7 @@ async function spendStackAcresMaterials(
     const remaining = await adjustStackAcresInventory(profileId, material.item, -material.quantity);
     if (remaining === null) {
       await refund();
-      throw new StackAcresRequestError(short(material), 400, { round: await snapshots(profileId, now) });
+      throw await refusal(profileId, now, short(material), 400);
     }
     taken.push(material);
   }
@@ -5875,23 +5594,19 @@ export async function placeStackAcresMachine(
   // The Vat, the Cellar and the Farm Kitchen are no longer built (see
   // RETIRED_MACHINE_KINDS). Refused before anything is spent.
   if (isRetiredMachine(kind)) {
-    throw new StackAcresRequestError(`The ${def.label} isn't built any more.`, 409, {
-      round: await snapshots(profile.id, now),
-    });
+    throw await refusal(profile.id, now, `The ${def.label} isn't built any more.`);
   }
 
   const machines = await listStackAcresMachines(profile.id);
   // The `homestead_machines_one_per_kind` index is the real guard.
   if (machines.some((machine) => machine.kind === kind)) {
-    throw new StackAcresRequestError(`You already have a ${def.label}.`, 409, {
-      round: await snapshots(profile.id, now),
-    });
+    throw await refusal(profile.id, now, `You already have a ${def.label}.`);
   }
   if (machines.length >= MACHINE_CAP) {
-    throw new StackAcresRequestError(
+    throw await refusal(
+      profile.id,
+      now,
       `You already have ${MACHINE_CAP} machines placed. That is all the room there is for now.`,
-      409,
-      { round: await snapshots(profile.id, now) },
     );
   }
 
@@ -5906,9 +5621,7 @@ export async function placeStackAcresMachine(
   const debited = await spendGoldByProfile(profile.id, def.placeCost);
   if (!debited) {
     await refundMaterials();
-    throw new StackAcresRequestError(`A ${def.label} costs ${def.placeCost.toLocaleString()} Gold.`, 400, {
-      round: await snapshots(profile.id, now),
-    });
+    throw await refusal(profile.id, now, `A ${def.label} costs ${def.placeCost.toLocaleString()} Gold.`, 400);
   }
 
   try {
@@ -5927,10 +5640,11 @@ async function requireAgingMachine(profileId: string, kind: "vat" | "cellar", no
   const machines = await listStackAcresMachines(profileId);
   const machine = machines.find((candidate) => candidate.kind === kind);
   if (!machine) {
-    throw new StackAcresRequestError(
+    throw await refusal(
+      profileId,
+      now,
       kind === "vat" ? "Place a Fermenting Vat first." : "Build the Preserves Cellar first.",
       404,
-      { round: await snapshots(profileId, now) },
     );
   }
   return machine;
@@ -5963,19 +5677,13 @@ async function collectStackAcresAging(
 
   const manifest = await readStackAcresAgingManifest(profile.id, machine.id);
   if (!manifest) {
-    throw new StackAcresRequestError(`Nothing is sealed in ${place}.`, 404, {
-      round: await snapshots(profile.id, now),
-    });
+    throw await refusal(profile.id, now, `Nothing is sealed in ${place}.`, 404);
   }
 
   const elapsedMs = now.getTime() - Date.parse(manifest.sealedAt);
   const tier = vatTierForElapsed(elapsedMs, tiers);
   if (!tier) {
-    throw new StackAcresRequestError(
-      `Still aging. Come back once it reaches ${tiers[0].label} quality.`,
-      409,
-      { round: await snapshots(profile.id, now) },
-    );
+    throw await refusal(profile.id, now, `Still aging. Come back once it reaches ${tiers[0].label} quality.`);
   }
   const gold = agedGoldValue(manifest.baseGoldValue, tier);
 
@@ -5986,9 +5694,7 @@ async function collectStackAcresAging(
     fee: await landFee(profile.id),
   });
   if (!receipt) {
-    throw new StackAcresRequestError("That batch was already collected.", 409, {
-      round: await snapshots(profile.id, now),
-    });
+    throw await refusal(profile.id, now, "That batch was already collected.");
   }
   // `vatCollected.gold` below is the batch's full worth; the receipt carries what's left after the land fee.
   await payReceipt(receipt, profile.id);
@@ -6029,6 +5735,38 @@ async function recordChapterGoal(profileId: string, item: string): Promise<Chapt
   }
 }
 
+/**
+ * Takes a queued recipe's inputs and starts the machine under its version guard. "short" (not enough on hand)
+ * and "lost" (another call started it) both hand back whatever left.
+ */
+async function startRecipeRun(
+  profileId: string,
+  machine: StoredMachine,
+  recipeId: RecipeId,
+  batches: number,
+  now: Date,
+): Promise<Date | "short" | "lost"> {
+  const def = RECIPE_CATALOGUE[recipeId];
+  const taken: { item: MachineItemId; quantity: number }[] = [];
+  const giveBack = async () => {
+    for (const input of taken) {
+      await adjustStackAcresInventory(profileId, input.item, input.quantity * batches).catch(() => null);
+    }
+  };
+  for (const input of def.inputs) {
+    if ((await adjustStackAcresInventory(profileId, input.item, -input.quantity * batches)) === null) {
+      await giveBack();
+      return "short";
+    }
+    taken.push(input);
+  }
+  // N batches take N times as long, the same wait as N single taps.
+  const readyAt = new Date(now.getTime() + def.processingMs * batches);
+  if (await startStackAcresMachine(machine, now, readyAt, recipeId, def.output.quantity * batches)) return readyAt;
+  await giveBack();
+  return "lost";
+}
+
 export async function workStackAcres(
   token: string,
   now = new Date(),
@@ -6039,7 +5777,7 @@ export async function workStackAcres(
   let wheatCollected = 0;
   const wheatPlots = await listStackAcresWheatPlots(profile.id);
   for (const plot of wheatPlots) {
-    if (!isWheatPlotReadyRow(plot, now)) continue;
+    if (!isWheatPlotReady(plot, now)) continue;
     const settled = await collectStackAcresWheatPlot(plot, now);
     if (!settled) continue;
     try {
@@ -6068,36 +5806,8 @@ export async function workStackAcres(
       if (!(AUTO_START_MACHINES as readonly string[]).includes(machine.kind)) continue;
       const recipe = recipesForMachine(machine.kind).find((id) => !isInstantRecipe(id));
       if (!recipe) continue;
-      const def = RECIPE_CATALOGUE[recipe];
-      const debited: { item: MachineItemId; quantity: number }[] = [];
-      let short = false;
-      for (const input of def.inputs) {
-        const afterDebit = await adjustStackAcresInventory(profile.id, input.item, -input.quantity);
-        if (afterDebit === null) {
-          short = true;
-          break;
-        }
-        debited.push(input);
-      }
-      if (short) {
-        for (const input of debited) {
-          await adjustStackAcresInventory(profile.id, input.item, input.quantity).catch(() => null);
-        }
-        continue;
-      }
-      const started = await startStackAcresMachine(
-        machine,
-        now,
-        new Date(now.getTime() + def.processingMs),
-        recipe,
-        def.output.quantity,
-      );
-      if (!started) {
-        for (const input of def.inputs) {
-          await adjustStackAcresInventory(profile.id, input.item, input.quantity).catch(() => null);
-        }
-        continue;
-      }
+      const run = await startRecipeRun(profile.id, machine, recipe, 1, now);
+      if (run === "short" || run === "lost") continue;
       machinesStarted += 1;
     } else if (isMachineDone(machine, now)) {
       // Pays what the row snapshotted at the start, so a retune mid-run changes nothing.
@@ -6138,10 +5848,6 @@ export async function workStackAcres(
       goal,
     },
   };
-}
-
-function isWheatPlotReadyRow(row: Pick<StoredWheatPlot, "readyAt">, now: Date): boolean {
-  return Date.parse(row.readyAt) <= now.getTime();
 }
 
 /**
@@ -6201,40 +5907,10 @@ export async function processRecipe(
     return { recipe: recipeId, produced: output, readyAt: null };
   }
 
-  const debited: { item: MachineItemId; quantity: number }[] = [];
-  let short = false;
-  for (const input of def.inputs) {
-    const afterDebit = await adjustStackAcresInventory(profileId, input.item, -input.quantity * batches);
-    if (afterDebit === null) {
-      short = true;
-      break;
-    }
-    debited.push(input);
-  }
-  if (short) {
-    for (const input of debited) {
-      await adjustStackAcresInventory(profileId, input.item, input.quantity * batches).catch(() => null);
-    }
-    throw shortfall();
-  }
-
-  // N batches take N times as long, the same wait as N single taps.
-  const readyAt = new Date(now.getTime() + def.processingMs * batches);
-  const started = await startStackAcresMachine(
-    machine,
-    now,
-    readyAt,
-    recipeId,
-    def.output.quantity * batches,
-  );
-  if (!started) {
-    for (const input of def.inputs) {
-      await adjustStackAcresInventory(profileId, input.item, input.quantity * batches).catch(() => null);
-    }
-    throw new StackAcresRequestError("That machine just started something else.", 409);
-  }
-
-  return { recipe: recipeId, produced: null, readyAt: readyAt.toISOString() };
+  const run = await startRecipeRun(profileId, machine, recipeId, batches, now);
+  if (run === "short") throw shortfall();
+  if (run === "lost") throw new StackAcresRequestError("That machine just started something else.", 409);
+  return { recipe: recipeId, produced: null, readyAt: run.toISOString() };
 }
 
 export async function processStackAcresRecipeAction(
@@ -6280,20 +5956,14 @@ export async function requestStackAcresContract(
 
   const existing = await readStackAcresOpenContract(profile.id);
   if (existing) {
-    throw new StackAcresRequestError("The town already has a contract open for you.", 409, {
-      round: await snapshots(profile.id, now),
-    });
+    throw await refusal(profile.id, now, "The town already has a contract open for you.");
   }
 
   // Only goods this farm can make: with one contract at a time, an unfulfillable one blocks every future one.
   const producible = await contractableFor(profile.id);
   const def = drawContract(producible, secureRandom, { profile: profile.id, day: await farmGrowDay(profile.id, now) });
   if (!def) {
-    throw new StackAcresRequestError(
-      "The town has nothing to ask for yet. Place a machine first.",
-      409,
-      { round: await snapshots(profile.id, now) },
-    );
+    throw await refusal(profile.id, now, "The town has nothing to ask for yet. Place a machine first.");
   }
   // Null means a concurrent tab posted one first; the view shows it.
   await createStackAcresContract(profile.id, def);
@@ -6313,25 +5983,21 @@ export async function passStackAcresContract(
 
   const existing = await readStackAcresOpenContract(profile.id);
   if (!existing) {
-    throw new StackAcresRequestError("There is no contract to pass on.", 409, {
-      round: await snapshots(profile.id, now),
-    });
+    throw await refusal(profile.id, now, "There is no contract to pass on.");
   }
 
   const today = stackacresExchangeDay(now);
   if (contractPassSpent(await readStackAcresLastContractPassDay(profile.id), today)) {
-    throw new StackAcresRequestError(
+    throw await refusal(
+      profile.id,
+      now,
       "You have already passed on an order today. The town will hold this one until tomorrow.",
-      409,
-      { round: await snapshots(profile.id, now) },
     );
   }
 
   const passed = await passStoredContract(existing, now);
   if (!passed) {
-    throw new StackAcresRequestError("That contract is already settled.", 409, {
-      round: await snapshots(profile.id, now),
-    });
+    throw await refusal(profile.id, now, "That contract is already settled.");
   }
 
   const producible = await contractableFor(profile.id);
@@ -6350,18 +6016,12 @@ export async function fulfillStackAcresTownContract(
 
   const contract = await readStackAcresOpenContract(profile.id);
   if (!contract) {
-    throw new StackAcresRequestError("There is no contract open right now.", 404, {
-      round: await snapshots(profile.id, now),
-    });
+    throw await refusal(profile.id, now, "There is no contract open right now.", 404);
   }
 
   const inventory = await readStackAcresInventory(profile.id);
   if (!canFulfillContract(inventoryQuantity(inventory, contract.item), contract)) {
-    throw new StackAcresRequestError(
-      `This contract needs ${machineItemLabel(contract.item, contract.quantity)}.`,
-      409,
-      { round: await snapshots(profile.id, now) },
-    );
+    throw await refusal(profile.id, now, `This contract needs ${machineItemLabel(contract.item, contract.quantity)}.`);
   }
 
   const receipt = await recordPayout(profile.id, now, {
@@ -6371,9 +6031,7 @@ export async function fulfillStackAcresTownContract(
     fee: await landFee(profile.id),
   });
   if (!receipt) {
-    throw new StackAcresRequestError("That contract was already settled.", 409, {
-      round: await snapshots(profile.id, now),
-    });
+    throw await refusal(profile.id, now, "That contract was already settled.");
   }
   // `contractReward.gold` below is the full reward; the receipt carries what's left after the land fee.
   await payReceipt(receipt, profile.id);
@@ -6419,15 +6077,15 @@ export async function loadStackAcresSupplyBus(
 ): Promise<StackAcresView> {
   const profile = await ensureProfile(token);
   if (!isMachineItem(input.item) || !Number.isInteger(input.quantity) || input.quantity <= 0) {
-    throw new StackAcresRequestError("Load a real amount of something the bus wants.", 400, { round: await snapshots(profile.id, now) });
+    throw await refusal(profile.id, now, "Load a real amount of something the bus wants.", 400);
   }
   // The bus is the Market's mass supply run. Until the Market is theirs, the town's orders are the local ones.
   if ((await readGrocery(profile.id)) === null) {
-    throw new StackAcresRequestError("The supply bus is for the Market. Take it over from Mr. Marlowe first.", 400, { round: await snapshots(profile.id, now) });
+    throw await refusal(profile.id, now, "The supply bus is for the Market. Take it over from Mr. Marlowe first.", 400);
   }
   const result = await loadSupplyBus(profile.id, await busFarmFor(profile.id), input.item, input.quantity, await readStackAcresClockOffset(profile.id), now);
   if (!result.ok) {
-    throw new StackAcresRequestError(BUS_REFUSALS[result.reason], result.reason === "busy" ? 409 : 400, { round: await snapshots(profile.id, now) });
+    throw await refusal(profile.id, now, BUS_REFUSALS[result.reason], result.reason === "busy" ? 409 : 400);
   }
   return view(await ensureProfile(token), now);
 }
@@ -6450,9 +6108,7 @@ export async function claimStackAcresFarmBoard(
   await finishPendingPayments(profile.id);
   const claim = await claimFarmBoardReward(profile.id, code, now);
   if (!claim.ok) {
-    throw new StackAcresRequestError(FARM_BOARD_REFUSALS[claim.reason], 400, {
-      round: await snapshots(profile.id, now),
-    });
+    throw await refusal(profile.id, now, FARM_BOARD_REFUSALS[claim.reason], 400);
   }
   if (claim.unpaid) throw new StackAcresRequestError(PAYOUT_OWED, 500);
   return {
@@ -6498,37 +6154,28 @@ export async function sellStackAcresItem(
   await finishPendingPayments(profile.id);
 
   if (!isMachineItem(input.item)) {
-    throw new StackAcresRequestError("That is not something you can sell.", 400, {
-      round: await snapshots(profile.id, now),
-    });
+    throw await refusal(profile.id, now, "That is not something you can sell.", 400);
   }
   const item: MachineItemId = input.item;
   if (machineItemSellPrice(item) <= 0) {
-    throw new StackAcresRequestError(`${machineItemNoun(item, 1)} is a farm material, not a sale good.`, 400, {
-      round: await snapshots(profile.id, now),
-    });
+    throw await refusal(profile.id, now, `${machineItemNoun(item, 1)} is a farm material, not a sale good.`, 400);
   }
   if (!Number.isInteger(input.quantity) || input.quantity <= 0) {
-    throw new StackAcresRequestError("Sell a positive amount.", 400, {
-      round: await snapshots(profile.id, now),
-    });
+    throw await refusal(profile.id, now, "Sell a positive amount.", 400);
   }
 
   if (!isTownBuyer(input.buyer) || !buyerTakes(input.buyer, item)) {
     const rightBuyer = townBuyerFor(item);
     if (rightBuyer === null) {
-      throw new StackAcresRequestError(
-        `Nobody in town buys ${machineItemNoun(item, 2)}. Keep it for building.`,
-        400,
-        { round: await snapshots(profile.id, now) },
-      );
+      throw await refusal(profile.id, now, `Nobody in town buys ${machineItemNoun(item, 2)}. Keep it for building.`, 400);
     }
     const right = TOWN_BUYERS[rightBuyer];
     const asked = isTownBuyer(input.buyer) ? TOWN_BUYERS[input.buyer].name : "They";
-    throw new StackAcresRequestError(
+    throw await refusal(
+      profile.id,
+      now,
       `${asked} doesn't buy ${machineItemNoun(item, 2)}. ${right.name} does, at ${right.place}.`,
       400,
-      { round: await snapshots(profile.id, now) },
     );
   }
 
@@ -6547,7 +6194,7 @@ export async function sellStackAcresItem(
   }
   if (sale.kind === "conflict") throw new StackAcresRequestError("That sale was already made with a different amount.", 409);
   if (sale.kind === "short" || !("receipt" in sale)) {
-    throw new StackAcresRequestError("Not enough on hand.", 409, { round: await snapshots(profile.id, now) });
+    throw await refusal(profile.id, now, "Not enough on hand.");
   }
   const { receipt } = sale;
 
@@ -6564,7 +6211,7 @@ export async function sellStackAcresItem(
   }
 }
 
-/** Sprinklers */
+// --- Sprinklers ---
 
 /** Stamps the crops a changed sprinkler layout waters, or used to (`before`). */
 async function recomputeIrrigation(
@@ -6601,19 +6248,19 @@ export async function placeStackAcresSprinklerPiece(
     listEmpireBuildings(profile.id),
   ]);
   if (builtSquares(buildings).has(`${mx},${my}`)) {
-    throw new StackAcresRequestError(BUILDING_IN_THE_WAY, 409, { round: await snapshots(profile.id, now) });
+    throw await refusal(profile.id, now, BUILDING_IN_THE_WAY);
   }
   if (paths.some((piece) => piece.tx === mx && piece.ty === my)) {
-    throw new StackAcresRequestError(PATH_IN_THE_WAY, 409, { round: await snapshots(profile.id, now) });
+    throw await refusal(profile.id, now, PATH_IN_THE_WAY);
   }
   const memoryTaken =
     beds.some((bed) => bed.tx === tx && bed.ty === ty) || fences.some((piece) => piece.tx === mx && piece.ty === my);
   // What is being sprinkled before this one goes up, so crops are settled the way they were watered.
   const wasWatering = await irrigatedUnitIdsFor(profile.id, await listStackAcresUnits(profile.id));
   const outcome = await placeSprinklerRow(profile.id, tx, ty, kind, memoryTaken);
-  if (outcome === "short") throw new StackAcresRequestError(sprinklerNeeds(kind), 400, { round: await snapshots(profile.id, now) });
-  if (outcome === "full") throw new StackAcresRequestError(SPRINKLER_FULL, 409, { round: await snapshots(profile.id, now) });
-  if (outcome === "taken") throw new StackAcresRequestError("Something is already there.", 409, { round: await snapshots(profile.id, now) });
+  if (outcome === "short") throw await refusal(profile.id, now, sprinklerNeeds(kind), 400);
+  if (outcome === "full") throw await refusal(profile.id, now, SPRINKLER_FULL);
+  if (outcome === "taken") throw await refusal(profile.id, now, "Something is already there.");
   await recomputeIrrigation(profile.id, now, wasWatering);
   return view(profile, now);
 }
@@ -6655,20 +6302,20 @@ export async function placeStackAcresPathPiece(
     listEmpireBuildings(profile.id),
   ]);
   if (greenhouseCovers(greenhouse, tx, ty)) {
-    throw new StackAcresRequestError(GREENHOUSE_IN_THE_WAY, 409, { round: await snapshots(profile.id, now) });
+    throw await refusal(profile.id, now, GREENHOUSE_IN_THE_WAY);
   }
   const { tx: sx, ty: sy } = mapToSoilTile(tx, ty);
   if (builtSquares(buildings).has(`${tx},${ty}`)) {
-    throw new StackAcresRequestError(BUILDING_IN_THE_WAY, 409, { round: await snapshots(profile.id, now) });
+    throw await refusal(profile.id, now, BUILDING_IN_THE_WAY);
   }
   const memoryTaken =
     beds.some((bed) => bed.tx === sx && bed.ty === sy) ||
     sprinklers.some((sprinkler) => sprinkler.tx === sx && sprinkler.ty === sy) ||
     fences.some((piece) => piece.tx === tx && piece.ty === ty);
   const outcome = await placePathRow(profile.id, tx, ty, memoryTaken);
-  if (outcome === "short") throw new StackAcresRequestError(PATH_NEEDS_STONE, 400, { round: await snapshots(profile.id, now) });
-  if (outcome === "full") throw new StackAcresRequestError(PATH_FULL, 409, { round: await snapshots(profile.id, now) });
-  if (outcome === "taken") throw new StackAcresRequestError("Something is already there.", 409, { round: await snapshots(profile.id, now) });
+  if (outcome === "short") throw await refusal(profile.id, now, PATH_NEEDS_STONE, 400);
+  if (outcome === "full") throw await refusal(profile.id, now, PATH_FULL);
+  if (outcome === "taken") throw await refusal(profile.id, now, "Something is already there.");
   return view(profile, now);
 }
 
@@ -6791,7 +6438,7 @@ async function breakGround(
   }
   const problem = groundProblem(known ?? (await readGroundFacts(profileId)), tx, ty);
   if (problem) {
-    throw new StackAcresRequestError(problem.message, problem.status, { round: await snapshots(profileId, now) });
+    throw await refusal(profileId, now, problem.message, problem.status);
   }
 
   // Unevaluated: only the memory store needs the read, the RPC does the same in SQL.
@@ -6814,9 +6461,7 @@ async function breakGround(
     return inMeadow && outcome.revision === null;
   }
 
-  throw new StackAcresRequestError("There is already a bed there.", 409, {
-    round: await snapshots(profileId, now),
-  });
+  throw await refusal(profileId, now, "There is already a bed there.");
 }
 
 /**
@@ -6859,14 +6504,12 @@ export async function moveStackAcresSoilTileGroup(
     throw new StackAcresRequestError("A bed can only be moved within the Crop Fields.", 400);
   }
   if (plan.kind === "blocked") {
-    throw new StackAcresRequestError("There is already a bed there.", 409, {
-      round: await snapshots(profile.id, now),
-    });
+    throw await refusal(profile.id, now, "There is already a bed there.");
   }
   const cleared = clearedObstacleIds(obstacleStates);
   const holding = new Set(plan.moves.map((move) => soilTileKey(move.from.tx, move.from.ty)));
   if (plan.moves.some(({ to }) => !holding.has(soilTileKey(to.tx, to.ty)) && overgrownSoilTile(to.tx, to.ty, cleared))) {
-    throw new StackAcresRequestError(OVERGROWN_SQUARE, 409, { round: await snapshots(profile.id, now) });
+    throw await refusal(profile.id, now, OVERGROWN_SQUARE);
   }
 
   await requireOwnedGround(
@@ -6877,16 +6520,16 @@ export async function moveStackAcresSoilTileGroup(
 
   const fenced = new Set(fencePieces.map((piece) => fenceKey(piece.tx, piece.ty)));
   if (plan.moves.some(({ to }) => { const { mx, my } = soilToMapTile(to.tx, to.ty); return fenced.has(fenceKey(mx, my)); })) {
-    throw new StackAcresRequestError(FENCE_IN_THE_WAY, 409, { round: await snapshots(profile.id, now) });
+    throw await refusal(profile.id, now, FENCE_IN_THE_WAY);
   }
 
   if (plan.moves.some(({ to }) => { const { mx, my } = soilToMapTile(to.tx, to.ty); return greenhouseCovers(greenhouse, mx, my); })) {
-    throw new StackAcresRequestError(GREENHOUSE_IN_THE_WAY, 409, { round: await snapshots(profile.id, now) });
+    throw await refusal(profile.id, now, GREENHOUSE_IN_THE_WAY);
   }
 
   const built = builtSquares(buildings);
   if (plan.moves.some(({ to }) => { const { mx, my } = soilToMapTile(to.tx, to.ty); return built.has(`${mx},${my}`); })) {
-    throw new StackAcresRequestError(BUILDING_IN_THE_WAY, 409, { round: await snapshots(profile.id, now) });
+    throw await refusal(profile.id, now, BUILDING_IN_THE_WAY);
   }
 
   // Settle crops against their old watering coverage before applying the new coverage to growth.
@@ -6899,14 +6542,10 @@ export async function moveStackAcresSoilTileGroup(
     : null;
   const outcome = await moveSoilTileGroupRow(profile.id, plan.moves);
   if (outcome.kind === "stale") {
-    throw new StackAcresRequestError("That layout just changed -- try again.", 409, {
-      round: await snapshots(profile.id, now),
-    });
+    throw await refusal(profile.id, now, "That layout just changed -- try again.");
   }
   if (outcome.kind === "blocked") {
-    throw new StackAcresRequestError("There is already a bed there.", 409, {
-      round: await snapshots(profile.id, now),
-    });
+    throw await refusal(profile.id, now, "There is already a bed there.");
   }
 
   if (wasWatering) await recomputeIrrigation(profile.id, now, wasWatering);
@@ -6943,11 +6582,7 @@ export async function buyStackAcresSeed(
 
   const debited = await spendGoldByProfile(profile.id, cost);
   if (!debited) {
-    throw new StackAcresRequestError(
-      `${quantity} x ${def.label} seed costs ${cost.toLocaleString()} Gold.`,
-      400,
-      { round: await snapshots(profile.id, now) },
-    );
+    throw await refusal(profile.id, now, `${quantity} x ${def.label} seed costs ${cost.toLocaleString()} Gold.`, 400);
   }
 
   try {
@@ -7018,7 +6653,7 @@ export async function giveStackAcresGift(
   };
 }
 
-/** The travelers' story */
+// --- The travelers' story ---
 
 const STORY_WRITE_ATTEMPTS = 3;
 
@@ -7038,10 +6673,10 @@ export async function workOutAtGym(token: string, stationInput: string, now = ne
   const [stages, skills] = await Promise.all([readStackAcresRevival(profile.id), readStackAcresSkillXp(profile.id)]);
   const before = levelForXp(skills.fitness);
   const block = workOutBlock({ station, gymStage: stages.gym, level: before, energy: Number.POSITIVE_INFINITY });
-  if (block) throw new StackAcresRequestError(workOutBlockMessage(station, block), 409, { round: await snapshots(profile.id, now) });
+  if (block) throw await refusal(profile.id, now, workOutBlockMessage(station, block));
 
   const spent = await moveStackAcresEnergy(profile.id, -def.energy, now);
-  if (!spent) throw new StackAcresRequestError(TOO_TIRED_TO_WORK_OUT, 409, { round: await snapshots(profile.id, now) });
+  if (!spent) throw await refusal(profile.id, now, TOO_TIRED_TO_WORK_OUT);
 
   // Not `grantSkillXp`, which swallows a failed write: here the XP is the whole payout, so a failure gives the
   // energy back.
@@ -7051,7 +6686,7 @@ export async function workOutAtGym(token: string, stationInput: string, now = ne
   } catch (error) {
     await moveStackAcresEnergy(profile.id, def.energy, now).catch(() => null);
     console.error("stackacres.fitness_xp_failed", { profileId: profile.id, error });
-    throw new StackAcresRequestError("The workout didn't count. Try again.", 503, { round: await snapshots(profile.id, now) });
+    throw await refusal(profile.id, now, "The workout didn't count. Try again.", 503);
   }
   const after = levelForXp(total);
   return {
@@ -7118,9 +6753,7 @@ export async function meetStackAcresTraveler(
     const [current, progress] = await Promise.all([readStackAcresStory(profile.id), readShopProgress(profile.id)]);
     const result = meetTraveler(current.story, traveler, progress);
     if (result.outcome === "locked") {
-      throw new StackAcresRequestError(`${name} is not ready to talk yet.`, 409, {
-        round: await snapshots(profile.id, now),
-      });
+      throw await refusal(profile.id, now, `${name} is not ready to talk yet.`);
     }
     if (result.outcome === "already-met") {
       return { ...(await view(profile, now)), storyResult: { traveler, outcome: "already-met", granted: [] } };
@@ -7129,9 +6762,7 @@ export async function meetStackAcresTraveler(
       return { ...(await view(profile, now)), storyResult: { traveler, outcome: "met", granted: [] } };
     }
   }
-  throw new StackAcresRequestError(`${name} was mid-sentence. Try again.`, 409, {
-    round: await snapshots(profile.id, now),
-  });
+  throw await refusal(profile.id, now, `${name} was mid-sentence. Try again.`);
 }
 
 /** Debits the deliver items and advances the quest in one transaction (`turn_in_homestead_story_quest`). */
@@ -7173,33 +6804,23 @@ export async function turnInStackAcresTravelerQuest(
       friendshipPoints,
     );
     if (result.outcome === "not-met") {
-      throw new StackAcresRequestError(`Say hello to ${name} first.`, 409, {
-        round: await snapshots(profile.id, now),
-      });
+      throw await refusal(profile.id, now, `Say hello to ${name} first.`);
     }
     if (result.outcome === "already-done") {
-      throw new StackAcresRequestError(`${name} has already gone home.`, 409, {
-        round: await snapshots(profile.id, now),
-      });
+      throw await refusal(profile.id, now, `${name} has already gone home.`);
     }
     if (result.outcome === "quest-locked") {
       const quest = activeQuest(current.story.travelers[traveler], traveler);
       if (quest === null) throw new Error(`${traveler}: quest-locked with no active quest`);
-      throw new StackAcresRequestError(`${quest.title} isn't open to hand in yet.`, 409, {
-        round: await snapshots(profile.id, now),
-      });
+      throw await refusal(profile.id, now, `${quest.title} isn't open to hand in yet.`);
     }
     if (result.outcome === "not-ready") {
       const quest = activeQuest(current.story.travelers[traveler], traveler);
       if (quest === null) throw new Error(`${traveler}: not-ready with no active quest`);
-      throw new StackAcresRequestError(`${quest.title} is not finished yet.`, 409, {
-        round: await snapshots(profile.id, now),
-      });
+      throw await refusal(profile.id, now, `${quest.title} is not finished yet.`);
     }
     if (result.outcome === "reward-required") {
-      throw new StackAcresRequestError("Choose one to take.", 409, {
-        round: await snapshots(profile.id, now),
-      });
+      throw await refusal(profile.id, now, "Choose one to take.");
     }
     const quest = result.quest;
     if (quest === null) throw new Error(`${traveler}: turn-in ${result.outcome} without a quest`);
@@ -7209,9 +6830,7 @@ export async function turnInStackAcresTravelerQuest(
     );
     const written = await turnInStackAcresStory(profile.id, result.story, current.version, debits);
     if (written === "insufficient") {
-      throw new StackAcresRequestError(`You do not have everything ${name} asked for.`, 409, {
-        round: await snapshots(profile.id, now),
-      });
+      throw await refusal(profile.id, now, `You do not have everything ${name} asked for.`);
     }
     if (written === "ok") {
       // After the version-guarded write, so it lands once per turn-in. Seed is not
@@ -7230,9 +6849,7 @@ export async function turnInStackAcresTravelerQuest(
       };
     }
   }
-  throw new StackAcresRequestError(`${name} was mid-sentence. Try again.`, 409, {
-    round: await snapshots(profile.id, now),
-  });
+  throw await refusal(profile.id, now, `${name} was mid-sentence. Try again.`);
 }
 
 export function toStackAcresErrorResponse(error: unknown): NextResponse {
@@ -7273,8 +6890,8 @@ export async function repairStackAcresInstitution(token: string, institutionInpu
     // Gold is the debit's own answer below, so it can't race a spend elsewhere.
     gold: null,
   });
-  if (block) throw new StackAcresRequestError(repairBlockMessage(block, institution), 409, { round: await snapshots(profile.id, now) });
-  if (!next) throw new StackAcresRequestError(`The ${label} is fully restored.`, 409, { round: await snapshots(profile.id, now) });
+  if (block) throw await refusal(profile.id, now, repairBlockMessage(block, institution));
+  if (!next) throw await refusal(profile.id, now, `The ${label} is fully restored.`);
 
   const { gold, materials } = next.stage.cost;
   const { refund: refundMaterials } = await spendStackAcresMaterials(
@@ -7292,7 +6909,7 @@ export async function repairStackAcresInstitution(token: string, institutionInpu
   }
   if (!paid) {
     await refundMaterials();
-    throw new StackAcresRequestError(`This repair costs ${gold.toLocaleString()} Gold.`, 400, { round: await snapshots(profile.id, now) });
+    throw await refusal(profile.id, now, `This repair costs ${gold.toLocaleString()} Gold.`, 400);
   }
   const giveBack = async () => {
     if (!profile.unlimitedGold) await refundGold(profile.id, gold);
@@ -7317,7 +6934,7 @@ export async function repairStackAcresInstitution(token: string, institutionInpu
   }
   if (advanced === null) {
     await giveBack();
-    throw new StackAcresRequestError(`The ${label} was already repaired.`, 409, { round: await snapshots(profile.id, now) });
+    throw await refusal(profile.id, now, `The ${label} was already repaired.`);
   }
   return view(await ensureProfile(token), now);
 }

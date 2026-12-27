@@ -1817,7 +1817,7 @@ describe("the currency wall", () => {
     // credit here is a faucet, and a new faucet is the change to stop over.
     expect(calls(SERVICE, "creditGoldByProfile")).toBe(1);
     expect(SERVICE).toContain("async function refundGold(");
-    expect(SERVICE).toContain("await creditGoldByProfile(profileId, gold).catch(() => null);");
+    expect(SERVICE).toContain("await creditGoldByProfile(profileId, gold).catch(");
     expect(calls(SERVICE, "creditGoldByProfileLedgered")).toBe(1);
     expect(SERVICE).toContain("async function refundGoldLedgered(");
     for (const file of ["stackacres-sale-store.ts", "stackacres-payout-store.ts"]) {

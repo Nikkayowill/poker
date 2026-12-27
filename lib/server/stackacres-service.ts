@@ -1308,7 +1308,21 @@ async function view(profile: PlayerProfile, now: Date): Promise<StackAcresView> 
 /** Never throws: a second failure would hide the one that caused the refund. */
 async function refundGold(profileId: string, gold: number): Promise<void> {
   if (gold <= 0) return;
-  await creditGoldByProfile(profileId, gold).catch(() => null);
+  await creditGoldByProfile(profileId, gold).catch((error) =>
+    console.error("stackacres.refund_failed", { profileId, gold, error }),
+  );
+}
+
+/** Puts goods back after an action failed. Never throws, and one failure does not stop the rest. */
+async function returnItems(
+  profileId: string,
+  items: readonly { readonly item: MachineItemId; readonly quantity: number }[],
+): Promise<void> {
+  for (const { item, quantity } of items) {
+    await adjustStackAcresInventory(profileId, item, quantity).catch((error) =>
+      console.error("stackacres.item_refund_failed", { profileId, item, quantity, error }),
+    );
+  }
 }
 
 /**
@@ -1875,13 +1889,20 @@ export async function expandStackAcresCapacity(
       `Another ${def.label} slot needs ${material.quantity.toLocaleString()} ${machineItemNoun(material.item, material.quantity)}.`,
   );
 
-  const debited = await spendGoldByProfile(profile.id, price);
+  const debited = await spendGoldByProfile(profile.id, price).catch(async (error) => {
+    await refundMaterials();
+    throw error;
+  });
   if (!debited) {
     await refundMaterials();
     throw new StackAcresRequestError(`Expanding ${def.label} capacity costs ${price.toLocaleString()} Gold.`, 400);
   }
 
-  const next = await adjustStackAcresCapacity(profile.id, stock, 1);
+  const next = await adjustStackAcresCapacity(profile.id, stock, 1).catch(async (error) => {
+    await refundGold(profile.id, price);
+    await refundMaterials();
+    throw error;
+  });
   if (next === null) {
     // Another tab reached the cap first.
     await refundGold(profile.id, price);
@@ -5565,13 +5586,12 @@ async function spendStackAcresMaterials(
   short: (material: { readonly item: MachineItemId; readonly quantity: number }) => string,
 ): Promise<{ refund: () => Promise<void> }> {
   const taken: { readonly item: MachineItemId; readonly quantity: number }[] = [];
-  const refund = async (): Promise<void> => {
-    for (const material of taken) {
-      await adjustStackAcresInventory(profileId, material.item, material.quantity);
-    }
-  };
+  const refund = () => returnItems(profileId, taken);
   for (const material of materials) {
-    const remaining = await adjustStackAcresInventory(profileId, material.item, -material.quantity);
+    const remaining = await adjustStackAcresInventory(profileId, material.item, -material.quantity).catch(async (error) => {
+      await refund();
+      throw error;
+    });
     if (remaining === null) {
       await refund();
       throw await refusal(profileId, now, short(material), 400);
@@ -5618,7 +5638,10 @@ export async function placeStackAcresMachine(
       `A ${def.label} needs ${material.quantity.toLocaleString()} ${machineItemNoun(material.item, material.quantity)}.`,
   );
 
-  const debited = await spendGoldByProfile(profile.id, def.placeCost);
+  const debited = await spendGoldByProfile(profile.id, def.placeCost).catch(async (error) => {
+    await refundMaterials();
+    throw error;
+  });
   if (!debited) {
     await refundMaterials();
     throw await refusal(profile.id, now, `A ${def.label} costs ${def.placeCost.toLocaleString()} Gold.`, 400);
@@ -5748,22 +5771,23 @@ async function startRecipeRun(
 ): Promise<Date | "short" | "lost"> {
   const def = RECIPE_CATALOGUE[recipeId];
   const taken: { item: MachineItemId; quantity: number }[] = [];
-  const giveBack = async () => {
-    for (const input of taken) {
-      await adjustStackAcresInventory(profileId, input.item, input.quantity * batches).catch(() => null);
+  try {
+    for (const input of def.inputs) {
+      const quantity = input.quantity * batches;
+      if ((await adjustStackAcresInventory(profileId, input.item, -quantity)) === null) {
+        await returnItems(profileId, taken);
+        return "short";
+      }
+      taken.push({ item: input.item, quantity });
     }
-  };
-  for (const input of def.inputs) {
-    if ((await adjustStackAcresInventory(profileId, input.item, -input.quantity * batches)) === null) {
-      await giveBack();
-      return "short";
-    }
-    taken.push(input);
+    // N batches take N times as long, the same wait as N single taps.
+    const readyAt = new Date(now.getTime() + def.processingMs * batches);
+    if (await startStackAcresMachine(machine, now, readyAt, recipeId, def.output.quantity * batches)) return readyAt;
+  } catch (error) {
+    await returnItems(profileId, taken);
+    throw error;
   }
-  // N batches take N times as long, the same wait as N single taps.
-  const readyAt = new Date(now.getTime() + def.processingMs * batches);
-  if (await startStackAcresMachine(machine, now, readyAt, recipeId, def.output.quantity * batches)) return readyAt;
-  await giveBack();
+  await returnItems(profileId, taken);
   return "lost";
 }
 

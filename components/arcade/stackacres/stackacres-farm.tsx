@@ -2,6 +2,7 @@
 
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { browserSupabase } from "@/lib/supabase/browser-client";
+import { serverNow, syncServerClock } from "@/lib/stackacres/server-clock";
 import {
   dropCachedStackAcresView,
   SAVE_GONE_REASON,
@@ -748,23 +749,22 @@ function StackAcresFarmScreen({
   const [revivalOpen, setRevivalOpen] = useState<InstitutionId | null>(null);
   const [rainyDays, setRainyDays] = useState<readonly number[]>([]);
   /** This farm's clock offset, and how far the server's clock is ahead. A ref, because the map reads it every frame. */
-  const clockRef = useRef({ offsetMs: 0, skewMs: 0, fresh: false });
+  const clockRef = useRef({ offsetMs: 0, fresh: false });
   const [clockFresh, setClockFresh] = useState(false);
   /** While a sleep is on its way, the offset it replaced. A response that
    *  still carries that one was read before the sleep landed. */
   const sleepingFrom = useRef<number | null>(null);
   const gameHourNow = useCallback(
-    () => (clockRef.current.fresh ? WAKE_HOUR : gameHourAt(Date.now() + clockRef.current.skewMs, clockRef.current.offsetMs)),
+    () => (clockRef.current.fresh ? WAKE_HOUR : gameHourAt(serverNow(), clockRef.current.offsetMs)),
     [],
   );
-  const gameDayNow = useCallback(() => gameDayAt(Date.now() + clockRef.current.skewMs, clockRef.current.offsetMs), []);
-  const growDayNow = useCallback(() => growDayAt(Date.now() + clockRef.current.skewMs, clockRef.current.offsetMs), []);
-  const serverNowMs = useCallback(() => Date.now() + clockRef.current.skewMs, []);
-  const farmNow = useCallback(() => Date.now() + clockRef.current.skewMs + clockRef.current.offsetMs, []);
+  const gameDayNow = useCallback(() => gameDayAt(serverNow(), clockRef.current.offsetMs), []);
+  const growDayNow = useCallback(() => growDayAt(serverNow(), clockRef.current.offsetMs), []);
+  const farmNow = useCallback(() => serverNow() + clockRef.current.offsetMs, []);
   const [{ hour: clockHour, day: clockDay, growDay }, setFarmClock] = useState(() => farmClockAt(Date.now(), 0));
   const syncClock = useCallback(() => {
-    const { offsetMs, skewMs, fresh } = clockRef.current;
-    const clock = farmClockAt(Date.now() + skewMs, offsetMs);
+    const { offsetMs, fresh } = clockRef.current;
+    const clock = farmClockAt(serverNow(), offsetMs);
     setFarmClock(fresh ? { ...clock, hour: WAKE_HOUR } : clock);
   }, []);
   useEffect(() => {
@@ -903,7 +903,8 @@ function StackAcresFarmScreen({
   const [armedLift, setArmedLift] = useState<{ tx: number; ty: number } | null>(null);
   const [hoeLifting, setHoeLifting] = useState(false);
   const hoeLifts = pinned === "hoe" && hoeLifting;
-  const [nowMs, setNowMs] = useState(() => Date.now());
+  /** The server's time, never the phone's: every timer it is held against came from the server. */
+  const [nowMs, setNowMs] = useState(serverNow);
   const [secrets, setSecrets] = useState<{
     held: Partial<Record<SecretItemId, number>>;
     boostArmed: boolean;
@@ -1361,7 +1362,9 @@ function StackAcresFarmScreen({
       // Keep a sleep's own guess over a response read before it landed.
       const stale = sleepingFrom.current !== null && offsetMs === sleepingFrom.current;
       const held = stale ? clockRef.current.offsetMs : fresh ? offsetAfterSleep(serverNowMs, offsetMs) : offsetMs;
-      clockRef.current = { offsetMs: held, skewMs: serverNowMs - Date.now(), fresh: fresh === true };
+      clockRef.current = { offsetMs: held, fresh: fresh === true };
+      syncServerClock(serverNowMs);
+      setNowMs(serverNow());
       setClockFresh(fresh === true);
       if (data.rainyDays) weatherDay.current = growDayAt(serverNowMs, held);
       syncClock();
@@ -1469,7 +1472,7 @@ function StackAcresFarmScreen({
       inventory: processing.inventory,
       wheatPlots: processing.wheatPlots,
       machines: processing.machines,
-      nowMs: Date.now(),
+      nowMs: serverNow(),
       skills,
       day: growDayNow(),
     }),
@@ -1684,7 +1687,7 @@ function StackAcresFarmScreen({
     processing.machines.some((machine) => machine.standingRecipe !== null);
   useEffect(() => {
     if (!anyWorking) return;
-    const timer = window.setInterval(() => setNowMs(Date.now()), 1000);
+    const timer = window.setInterval(() => setNowMs(serverNow()), 1000);
     return () => window.clearInterval(timer);
   }, [anyWorking]);
 
@@ -2336,7 +2339,7 @@ function StackAcresFarmScreen({
     const whileDark = async () => {
       if (!(await drainFarm())) return;
       const from = clockRef.current.offsetMs;
-      const morning = offsetAfterSleep(Date.now() + clockRef.current.skewMs, from);
+      const morning = offsetAfterSleep(serverNow(), from);
       sleepingFrom.current = from;
       clockRef.current = { ...clockRef.current, offsetMs: morning };
       syncClock();
@@ -3474,10 +3477,10 @@ function StackAcresFarmScreen({
 
   const retryRentAfter = useRef(0);
   useEffect(() => {
-    if (!hasStarted || rentDueMs === null || nowMs < retryRentAfter.current || serverNowMs() < rentDueMs) return;
+    if (!hasStarted || rentDueMs === null || nowMs < retryRentAfter.current || serverNow() < rentDueMs) return;
     retryRentAfter.current = nowMs + 30_000;
     void act({ action: "settle-rent" });
-  }, [act, hasStarted, nowMs, rentDueMs, serverNowMs]);
+  }, [act, hasStarted, nowMs, rentDueMs]);
 
   /** The server pays a bus once; this guard only stops asking again. */
   const busSentFor = useRef<number | null>(null);
@@ -3864,7 +3867,7 @@ function StackAcresFarmScreen({
           unlimitedGold={profile?.unlimitedGold ?? false}
           inventory={processing.inventory}
           act={act}
-          serverNowMs={serverNowMs}
+          serverNowMs={serverNow}
           onArrange={onDeskArrange}
           onClose={() => setDesk(null)}
         />
@@ -4295,7 +4298,7 @@ function StackAcresFarmScreen({
                   <p className="sa-seed-facts">
                     Ready in {days} {days === 1 ? "day" : "days"} · {inSeason(crop, growDay) ? "In season" : "Out of season"}
                   </p>
-                  <p className="sa-seed-facts">Sells for about {(expected * future.price).toLocaleString()} Gold</p>
+                  <p className="sa-seed-facts">Sells for about {(expected * future.price).toLocaleString()} Gold{expected > 1 ? ` (${expected} at ${future.price.toLocaleString()} each)` : ""}</p>
                   <BuyQuantityControls
                     unitPrice={def.seedCost}
                     maxQuantity={STACKACRES_SEED_BAGS_PER_PURCHASE}

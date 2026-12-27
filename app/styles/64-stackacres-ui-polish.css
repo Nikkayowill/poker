@@ -491,3 +491,18 @@
 .sa-theme .sa-workshop .sa-stock-wanted { margin: 4px 0; font-size: 13px; line-height: 1.35; }
 /* Room for the speaker's name tab, which sits above the box. */
 .sa-theme .sa-store-panel > .sa-speech:first-child { margin-top: 14px; }
+.sa-theme .sa-store-panel > .sa-stock-cards + .sa-stock-cards { margin-top: 10px; }
+/* The tab scales with the speech box, but its text does not, so a small box cut the name off. */
+.sa-theme .sa-store-panel .sa-speech:not(.is-bare) .sa-speech-name { top: auto; bottom: calc(100% + 2px); line-height: 13px; }
+
+/* Who lives here: two animals to a row on a sideways phone, and the whole sheet scrolls rather than a box inside it. */
+.sa-theme .sa-barn { width: min(760px, 100%); max-width: 760px; }
+.sa-theme .sa-barn-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 8px; max-height: none; overflow: visible; }
+.sa-theme .sa-barn-card { grid-template-columns: minmax(0, 1fr) auto; align-content: space-between; gap: 6px 10px; }
+.sa-theme .sa-barn-state { grid-column: 1 / -1; grid-row: 2; }
+.sa-theme .sa-barn-weight { grid-row: 3; }
+.sa-theme :is(.sa-barn-kind, .sa-barn-state, .sa-barn-weight, .sa-barn-streak, .sa-barn-bonus) { font-size: 12.5px; line-height: 1.25; }
+.sa-theme .sa-barn-care { flex-direction: column; align-items: flex-end; gap: 2px; }
+.sa-theme .sa-barn-tend { min-height: 44px; padding: 0 14px; font-size: 13.5px; }
+.sa-barn-pets { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.sa-theme .sa-animal-blood { gap: 10px 28px; }

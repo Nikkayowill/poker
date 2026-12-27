@@ -40,6 +40,7 @@ The one list of launch work. Claude and Codex both read it before starting and u
 | 10 | One path for every farm purchase that costs Gold (`payForChange` in `stackacres-service.ts`), always on the Gold ledger. A failed purchase refunds once, and one cut off part way is refunded by the nightly sweep | `claude/practical-heisenberg-gonjyg` | Built and unit tested. No migration |
 | 11 | A tap on the world could also press whatever opened under the finger, such as a Buy button or a link out of the farm. `world-tap-guard.ts` stops it. The Lounge can be closed from the top | `claude/kind-einstein-6zwdcj` | Built and unit tested. Try on a real phone: tap shop counters and doors |
 | 12 | Admin sign-in can ask for a code texted to the admin's phone, through Twilio Verify. Off until all four settings are in Vercel. Steps are in `SECURITY-ACTIONS.md` | `claude/kind-einstein-6zwdcj` | Built and unit tested. No real text sent yet |
+| 13 | The farm keeps the server's time (`lib/stackacres/server-clock.ts`), so a phone with the wrong clock no longer shows crops as ready early or tended animals as untended. Animals sheet, Sale Barn, General Store and map tidied for a sideways phone | `claude/kind-einstein-6zwdcj` | Built and unit tested. Not on a real phone |
 
 Keep invitations and public release separate from the playtest.
 
@@ -79,7 +80,7 @@ Not needed for the web launch. Check landscape, background and resume on a physi
 
 | PR | What | Next step |
 |---|---|---|
-| `claude/kind-einstein-6zwdcj` | Tap guard and the Lounge, item 11 | Review |
+| `claude/kind-einstein-6zwdcj` | Tap guard, admin code, server time and shop tidying, items 11 to 13 | Review |
 
 ## Proposed art edits, not scheduled
 

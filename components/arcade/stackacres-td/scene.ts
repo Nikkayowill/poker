@@ -1,3 +1,4 @@
+import { serverNow } from "@/lib/stackacres/server-clock";
 import { Conversation } from "@/lib/stackacres/talk/conversation";
 import { afterTalk, recall, remember } from "@/lib/stackacres/talk/memory";
 import { PEOPLE } from "@/lib/stackacres/talk/people";
@@ -4508,17 +4509,17 @@ export class TopdownScene extends Phaser.Scene {
 
   setWoodNodes(nodes: readonly WoodNodeSnapshot[]): void {
     this.frontDirty = true;
-    this.setSpent("tree:", spentTrees(nodes, Date.now()));
+    this.setSpent("tree:", spentTrees(nodes, serverNow()));
   }
 
   setStoneNodes(nodes: readonly StoneNodeSnapshot[]): void {
     this.frontDirty = true;
-    this.setSpent("stone:", spentStones(nodes, Date.now()));
+    this.setSpent("stone:", spentStones(nodes, serverNow()));
   }
 
   setForageNodes(nodes: readonly ForageNodeSnapshot[]): void {
     this.frontDirty = true;
-    this.setSpent("forage:", spentForage(nodes, Date.now()));
+    this.setSpent("forage:", spentForage(nodes, serverNow()));
   }
 
   private setSpent(prefix: string, nodes: readonly SpentNode[]): void {
@@ -4587,7 +4588,7 @@ export class TopdownScene extends Phaser.Scene {
   private regrowNodes(time: number): void {
     if (this.spent.size === 0 || time < this.nextRegrowCheck) return;
     this.nextRegrowCheck = time + 1000;
-    const now = Date.now();
+    const now = serverNow();
     const grown: string[] = [];
     for (const [tag, regrowAt] of this.spent) {
       if (regrowAt > now) continue;

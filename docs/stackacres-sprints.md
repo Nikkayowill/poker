@@ -46,7 +46,7 @@ Kayo asked for big upgrades to both, so they are an exception to the no new game
 |---|---|---|
 | Animals that behave like animals, and rounding them up on foot. [Design](stackacres-livestock-design.md) | `feat/stackacres-living-herd` | Built, waiting for Kayo to play it |
 | The hunt as a full mini game: trail, stalk, shot and score. [Design](stackacres-hunting-design.md) | `feat/stackacres-big-hunt` | Built, waiting for Kayo to play it |
-| Names, life spans, breeding seasons and bloodlines. [Design](stackacres-bloodlines-design.md) | `feat/stackacres-bloodlines` | Built on top of the other two. **Has a migration that is not applied**, `20261227080000`. Kayo chose that old animals rest and pairing costs 40% of buying |
+| Names, life spans, breeding seasons and bloodlines. [Design](stackacres-bloodlines-design.md) | `feat/stackacres-bloodlines` | Built on top of the other two. Its migration, `20261227173828`, is live. Kayo chose that old animals rest and pairing costs 40% of buying |
 
 ## Homecoming · art/acres-homecoming-sound
 

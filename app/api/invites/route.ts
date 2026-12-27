@@ -1,7 +1,8 @@
-import { NextRequest, NextResponse } from "next/server";
+import { after, NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { requireRegisteredProfile } from "@/lib/server/api-auth";
 import { getStoredGame } from "@/lib/server/game-store";
+import { sendPushToProfile } from "@/lib/server/push-service";
 import { enforceRateLimit } from "@/lib/server/rate-limit";
 import { readSessionToken } from "@/lib/server/session";
 import { createTableInvite } from "@/lib/server/table-invite-store";
@@ -44,6 +45,14 @@ export async function POST(request: NextRequest) {
 
     if (result.status === "unknown_profile") {
       return NextResponse.json({ error: "That player no longer exists." }, { status: 404 });
+    }
+    if (result.status === "sent") {
+      // After the answer: a slow push service must not hold up the invite.
+      after(() => sendPushToProfile(parsed.data.profileId, {
+        title: `${auth.profile.displayName} invited you to a table`,
+        body: `Blinds ${game.smallBlind.toLocaleString()}/${game.bigBlind.toLocaleString()}. The invite lasts 5 minutes.`,
+        url: "/",
+      }).catch((error) => console.error("invites.push_failed", { inviteId: result.inviteId, error })));
     }
     return NextResponse.json(result);
   } catch (error) {

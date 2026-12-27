@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clampBuyIn, isStakesTier, STAKES_TIERS, TIER_CONFIG } from "./tiers";
+import { clampBuyIn, isStakesTier, STAKES_TIERS, tierForBlinds, TIER_CONFIG } from "./tiers";
 
 describe("the stakes ladder", () => {
   it("keeps TIER_CONFIG and STAKES_TIERS in step", () => {
@@ -28,5 +28,12 @@ describe("the stakes ladder", () => {
       expect(clampBuyIn(tier, Number.NaN)).toBe(minBuyIn);
       expect(clampBuyIn(tier, -1)).toBe(minBuyIn);
     }
+  });
+
+  it("names each tier from its blinds", () => {
+    for (const tier of STAKES_TIERS) {
+      expect(tierForBlinds(TIER_CONFIG[tier].smallBlind, TIER_CONFIG[tier].bigBlind)).toBe(tier);
+    }
+    expect(tierForBlinds(1, 2)).toBeNull();
   });
 });

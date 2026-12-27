@@ -27,6 +27,11 @@ export function isStakesTier(value: unknown): value is StakesTier {
   return typeof value === "string" && value in TIER_CONFIG;
 }
 
+/** Every tier has its own blinds, so they name it. */
+export function tierForBlinds(smallBlind: number, bigBlind: number): StakesTier | null {
+  return STAKES_TIERS.find((tier) => TIER_CONFIG[tier].smallBlind === smallBlind && TIER_CONFIG[tier].bigBlind === bigBlind) ?? null;
+}
+
 export function clampBuyIn(tier: StakesTier, amount: number): number {
   const config = TIER_CONFIG[tier];
   if (!Number.isFinite(amount)) return config.minBuyIn;

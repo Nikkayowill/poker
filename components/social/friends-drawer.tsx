@@ -9,27 +9,25 @@ import { useClipboardCopy } from "@/components/use-clipboard-copy";
 import { useModalDismiss } from "@/components/use-modal-dismiss";
 import { selectSound, tapSound } from "@/lib/audio/ui-sounds";
 import { subscribeHub } from "@/lib/hub/hub-poller";
-import type { GameSnapshot, PublicSeat } from "@/lib/game/types";
+import type { PublicSeat } from "@/lib/game/types";
 import { TIER_CONFIG } from "@/lib/game/tiers";
 import type { HeadsUpTableView } from "@/lib/server/heads-up-service";
 import { formatRecord } from "@/lib/leaderboard/contract";
 import { CHALLENGEABLE_DUELS } from "@/lib/pvp/duel-list";
 import { MIN_DUEL_STAKE } from "@/lib/pvp/match-contract";
-import type { AvatarPreset, PlayerProfile } from "@/lib/profile/types";
+import type { AvatarPreset } from "@/lib/profile/types";
 import type {
   FriendSummary,
   FriendsOverview,
   PendingRequest,
-  PendingTableInvite,
   RecentOpponent,
 } from "@/lib/social/types";
+import { useTableInvites, type JoinedTable } from "./use-table-invites";
 
 const EMPTY: FriendsOverview = { friends: [], incoming: [], outgoing: [], recentOpponents: [] };
 
 const SIGNED_OUT_STATUS = 401;
 const GUEST_STATUS = 403;
-
-const INVITE_POLL_MS = 15_000;
 
 type Gate = "none" | "signed-out" | "guest";
 
@@ -98,17 +96,16 @@ function RecentOpponentRow(
 interface FriendsDrawerProps {
   onClose: () => void;
   inviteGameId?: string | null;
-  onJoinedTable?: (payload: { game: GameSnapshot; profile: PlayerProfile }) => void;
+  onJoinedTable?: (table: JoinedTable) => void;
   tableSeats?: PublicSeat[];
 }
 
 export function FriendsDrawer({ onClose, inviteGameId, onJoinedTable, tableSeats }: FriendsDrawerProps) {
   const router = useRouter();
   const [overview, setOverview] = useState<FriendsOverview>(EMPTY);
-  const [invites, setInvites] = useState<PendingTableInvite[]>([]);
+  const { invites: liveInvites, now, answering, error: inviteError, answer: answerInvite } = useTableInvites(onJoinedTable);
   const [headsUpInvites, setHeadsUpInvites] = useState<HeadsUpTableView[]>([]);
   const [invited, setInvited] = useState<ReadonlySet<string>>(new Set());
-  const [now, setNow] = useState(() => Date.now());
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -167,18 +164,14 @@ export function FriendsDrawer({ onClose, inviteGameId, onJoinedTable, tableSeats
       void loadInviteCode();
     }, 0);
 
-    const stopHub = subscribeHub(["invites", "headsUp"], (payload) => {
+    const stopHub = subscribeHub(["headsUp"], (payload) => {
       if (!mounted.current) return;
-      if (payload.invites) setInvites(payload.invites.invites);
       if (payload.headsUp) setHeadsUpInvites(payload.headsUp.invites);
     });
-
-    const countdown = window.setInterval(() => setNow(Date.now()), INVITE_POLL_MS);
 
     return () => {
       mounted.current = false;
       window.clearTimeout(timer);
-      window.clearInterval(countdown);
       stopHub();
     };
   }, [load, loadInviteCode]);
@@ -402,42 +395,6 @@ export function FriendsDrawer({ onClose, inviteGameId, onJoinedTable, tableSeats
     }
   }, [redeemValue, redeeming, load]);
 
-  const answerInvite = useCallback(async (inviteId: string, action: "accept" | "decline") => {
-    setBusy((current) => new Set(current).add(inviteId));
-    try {
-      const response = await fetch(`/api/invites/${encodeURIComponent(inviteId)}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action }),
-      });
-      const data = (await response.json().catch(() => null)) as
-        | { status?: string; error?: string; game?: GameSnapshot; profile?: PlayerProfile }
-        | null;
-      if (!mounted.current) return;
-      if (!response.ok) {
-        setError(data?.error ?? "Could not answer that invite.");
-        setInvites((current) => current.filter((row) => row.id !== inviteId));
-        return;
-      }
-      setError(null);
-      setInvites((current) => current.filter((row) => row.id !== inviteId));
-      if (action === "accept" && data?.game && data.profile) {
-        onJoinedTable?.({ game: data.game, profile: data.profile });
-      }
-    } catch {
-      if (mounted.current) setError("Could not answer that invite.");
-    } finally {
-      if (!mounted.current) return;
-      setBusy((current) => {
-        const next = new Set(current);
-        next.delete(inviteId);
-        return next;
-      });
-    }
-  }, [onJoinedTable]);
-
-  /** Only the invites still worth offering; the poll is 15s and a row can lapse inside one. */
-  const liveInvites = invites.filter((row) => new Date(row.expiresAt).getTime() > now);
   const total = overview.friends.length + overview.incoming.length + overview.outgoing.length;
 
   const known = new Set([
@@ -480,7 +437,7 @@ export function FriendsDrawer({ onClose, inviteGameId, onJoinedTable, tableSeats
         </div>
 
         <div className="friends-list">
-          {error && <p className="friends-error" role="alert">{error}</p>}
+          {(error ?? inviteError) && <p className="friends-error" role="alert">{error ?? inviteError}</p>}
           {notice && <p className="friends-notice" role="status">{notice}</p>}
 
           {gate === "none" && (
@@ -618,7 +575,7 @@ export function FriendsDrawer({ onClose, inviteGameId, onJoinedTable, tableSeats
                       <button
                         type="button"
                         className="friend-accept invite-join"
-                        disabled={busy.has(row.id)}
+                        disabled={answering !== null}
                         onClick={() => { selectSound(); void answerInvite(row.id, "accept"); }}
                       >
                         <Spade size={13} aria-hidden="true" />
@@ -628,7 +585,7 @@ export function FriendsDrawer({ onClose, inviteGameId, onJoinedTable, tableSeats
                     <button
                       type="button"
                       className="friend-decline"
-                      disabled={busy.has(row.id)}
+                      disabled={answering !== null}
                       onClick={() => { selectSound(); void answerInvite(row.id, "decline"); }}
                       aria-label={`Decline ${row.displayName}'s invite`}
                     >

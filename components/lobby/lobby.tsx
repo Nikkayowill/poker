@@ -22,6 +22,8 @@ import { startOrb } from "@/lib/loading/orb-transition";
 import { EntryHero } from "@/components/auth/entry-hero";
 import { SiteFooter } from "@/components/nav/site-footer";
 import { FriendsDrawer } from "@/components/social/friends-drawer";
+import { InviteBanner } from "@/components/social/invite-banner";
+import type { JoinedTable } from "@/components/social/use-table-invites";
 import { MissionsPanel } from "@/components/missions/missions-panel";
 import { RankStrip } from "@/components/profile/rank-strip";
 import { InstallPrompt } from "@/components/install-prompt";
@@ -42,6 +44,7 @@ export function Lobby({
   onQuickPlay,
   onHostPrivate,
   onJoinCode,
+  onJoinedTable,
   loading,
   sessionReady,
   error,
@@ -82,6 +85,7 @@ export function Lobby({
   onQuickPlay: (name: string, tier: StakesTier, buyIn: number) => void;
   onHostPrivate: (name: string, tier: StakesTier, buyIn: number) => void;
   onJoinCode: (name: string, code: string) => void;
+  onJoinedTable: (table: JoinedTable) => void;
   loading: boolean;
   sessionReady: boolean;
   error: string | null;
@@ -219,7 +223,8 @@ export function Lobby({
           />
         </section>
 
-        {friendsOpen && <FriendsDrawer onClose={() => setFriendsOpen(false)} />}
+        {friendsOpen && <FriendsDrawer onClose={() => setFriendsOpen(false)} onJoinedTable={onJoinedTable} />}
+        {profile.isRegistered && <InviteBanner onJoined={onJoinedTable} hidden={friendsOpen || buyInMode !== null} />}
         {buyInMode && (
           <BuyInModal
             title={buyInMode === "host" ? "Host a private table" : "Join a table"}
@@ -414,7 +419,8 @@ export function Lobby({
 
       <SiteFooter />
 
-      {friendsOpen && <FriendsDrawer onClose={() => setFriendsOpen(false)} />}
+      {friendsOpen && <FriendsDrawer onClose={() => setFriendsOpen(false)} onJoinedTable={onJoinedTable} />}
+      {profile.isRegistered && <InviteBanner onJoined={onJoinedTable} hidden={friendsOpen || buyInMode !== null} />}
       {buyInMode && (
         <BuyInModal
           title={buyInMode === "host" ? "Host a private table" : "Join a table"}

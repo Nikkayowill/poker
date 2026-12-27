@@ -214,7 +214,6 @@ import {
   insertStackAcresAcre,
   listStackAcresAcres,
   stackAcresAcresFromBatchRows,
-  type AcreAddition,
 } from "./stackacres-acre-store";
 import {
   listStackAcresFences,
@@ -506,12 +505,9 @@ import { HOMESTEAD_CAT_FLAG, HOMESTEAD_CAT_GOLD } from "@/lib/stackacres/pets";
 import { CHAPTER_GOALS, chapterMadeKey, isChapterGoal, type ChapterGoal } from "@/lib/stackacres/chapters";
 import {
   confirmGoldDebitLedgered,
-  creditGoldByProfile,
   creditGoldByProfileLedgered,
-  debitGoldByProfile,
   ensureProfile,
   spendConfirmedGoldByProfile,
-  spendGoldByProfile,
   spendGoldByProfileLedgered,
   FARM_SAVE_GONE,
 } from "./profile-store";
@@ -1363,14 +1359,6 @@ async function view(profile: PlayerProfile, now: Date): Promise<StackAcresView> 
   };
 }
 
-/** Never throws: a second failure would hide the one that caused the refund. */
-async function refundGold(profileId: string, gold: number): Promise<void> {
-  if (gold <= 0) return;
-  await creditGoldByProfile(profileId, gold).catch((error) =>
-    console.error("stackacres.refund_failed", { profileId, gold, error }),
-  );
-}
-
 /** Puts goods back after an action failed. Never throws, and one failure does not stop the rest. */
 async function returnItems(
   profileId: string,
@@ -1457,9 +1445,57 @@ async function refundGoldLedgered(profileId: string, gold: number, spent: string
 
 /** Without this the nightly orphan sweep treats the debit as stranded and hands the Gold back. */
 async function confirmGoldSpent(spent: string): Promise<void> {
-  await confirmGoldDebitLedgered(spent).catch((error) =>
-    console.error("stackacres.confirm_failed", { spent, error }),
-  );
+  await confirmGoldDebitLedgered(spent)
+    .catch(() => confirmGoldDebitLedgered(spent))
+    .catch((error) => console.error("stackacres.confirm_failed", { spent, error }));
+}
+
+interface FarmPurchase {
+  gold: number;
+  /** The ledger's name for it. */
+  reason: string;
+  /** What a player who can't afford it is told. */
+  short: string;
+  /** Throws if the change didn't happen. */
+  change: () => Promise<unknown>;
+  /**
+   * Asked when `change` failed without an answer: was it made anyway? Null means nobody can tell, and then the Gold
+   * stays spent, because refunding could hand the thing out free. Left out, the change counts as not made.
+   */
+  landed?: () => Promise<boolean | null>;
+  /** Hands back whatever else was already taken for it. */
+  giveBack?: () => Promise<void>;
+}
+
+/**
+ * Every farm purchase: takes the Gold, makes the change it pays for, and returns the Gold once if the change isn't
+ * made. A purchase cut off part way is refunded by the nightly sweep.
+ */
+async function payForChange(profileId: string, now: Date, purchase: FarmPurchase): Promise<void> {
+  const { gold, reason, short, change, landed, giveBack } = purchase;
+  const spent = `${reason}:${profileId}:${randomUUID()}`;
+  try {
+    const paid = await spendGoldByProfileLedgered(profileId, gold, spent, reason);
+    if (!paid.success) throw await refusal(profileId, now, short, 400);
+  } catch (error) {
+    await giveBack?.();
+    throw error;
+  }
+  try {
+    await change();
+  } catch (error) {
+    const made = error instanceof StackAcresRequestError || !landed ? false : await landed().catch(() => false);
+    if (made === false) {
+      await refundGoldLedgered(profileId, gold, spent);
+      await giveBack?.();
+      throw await withRound(profileId, now, error);
+    }
+    if (made === null) {
+      await confirmGoldSpent(spent);
+      throw new StackAcresRequestError("Couldn't confirm that went through. Reload to see where it stands.", 503);
+    }
+  }
+  await confirmGoldSpent(spent);
 }
 
 /**
@@ -1897,33 +1933,18 @@ export async function buildStackAcresGreenhouse(
     );
   }
 
-  const paid = await debitGoldByProfile(profile.id, GREENHOUSE_BUILD_GOLD);
-  if (!paid) {
-    throw await refusal(profile.id, now, `The Greenhouse costs ${GREENHOUSE_BUILD_GOLD.toLocaleString()} Gold.`, 400);
-  }
-  const giveBack = async () => {
-    if (!profile.unlimitedGold) await refundGold(profile.id, GREENHOUSE_BUILD_GOLD);
-  };
-
-  let wrote: boolean;
-  try {
-    wrote = await buildStackAcresGreenhouseRow(profile.id, site);
-  } catch (error) {
-    // The write may have landed with only its answer lost; then it is theirs and stays paid for.
-    const landed = await readStackAcresGreenhouse(profile.id)
-      .then((row) => row !== null)
-      .catch(() => false);
-    if (!landed) {
-      await giveBack();
-      throw error;
-    }
-    wrote = true;
-  }
-  if (!wrote) {
-    // Another tab built it or spent the materials first. The RPC spent nothing for this call.
-    await giveBack();
-    throw await refusal(profile.id, now, "That didn't go through -- check your materials and try again.");
-  }
+  await payForChange(profile.id, now, {
+    gold: GREENHOUSE_BUILD_GOLD,
+    reason: "stackacres_greenhouse",
+    short: `The Greenhouse costs ${GREENHOUSE_BUILD_GOLD.toLocaleString()} Gold.`,
+    change: async () => {
+      // Another tab built it or spent the materials first. The RPC spent nothing for this call.
+      if (!(await buildStackAcresGreenhouseRow(profile.id, site))) {
+        throw new StackAcresRequestError("That didn't go through -- check your materials and try again.", 409);
+      }
+    },
+    landed: async () => (await readStackAcresGreenhouse(profile.id)) !== null,
+  });
 
   return view(await ensureProfile(token), now);
 }
@@ -1959,28 +1980,20 @@ export async function expandStackAcresCapacity(
       `Another ${def.label} slot needs ${material.quantity.toLocaleString()} ${machineItemNoun(material.item, material.quantity)}.`,
   );
 
-  const debited = await spendGoldByProfile(profile.id, price).catch(async (error) => {
-    await refundMaterials();
-    throw error;
+  await payForChange(profile.id, now, {
+    gold: price,
+    reason: "stackacres_capacity",
+    short: `Expanding ${def.label} capacity costs ${price.toLocaleString()} Gold.`,
+    change: async () => {
+      // Another tab reached the cap first.
+      if ((await adjustStackAcresCapacity(profile.id, stock, 1)) === null) {
+        throw new StackAcresRequestError(`Every ${def.label} slot is already expanded.`, 409);
+      }
+    },
+    giveBack: refundMaterials,
   });
-  if (!debited) {
-    await refundMaterials();
-    throw new StackAcresRequestError(`Expanding ${def.label} capacity costs ${price.toLocaleString()} Gold.`, 400);
-  }
 
-  const next = await adjustStackAcresCapacity(profile.id, stock, 1).catch(async (error) => {
-    await refundGold(profile.id, price);
-    await refundMaterials();
-    throw error;
-  });
-  if (next === null) {
-    // Another tab reached the cap first.
-    await refundGold(profile.id, price);
-    await refundMaterials();
-    throw await refusal(profile.id, now, `Every ${def.label} slot is already expanded.`);
-  }
-
-  return view(debited, now);
+  return view(await ensureProfile(token), now);
 }
 
 /**
@@ -2004,27 +2017,19 @@ export async function upgradeStackAcresTool(
 
   const price = applyInfluenceDiscount(listPrice, await readStackAcresInfluence(profile.id));
 
-  const debited = await spendGoldByProfile(profile.id, price);
-  if (!debited) {
-    throw new StackAcresRequestError(
-      `A ${stackacresToolTierDef(next).label} costs ${price.toLocaleString()} Gold.`,
-      400,
-    );
-  }
+  await payForChange(profile.id, now, {
+    gold: price,
+    reason: "stackacres_tool",
+    short: `A ${stackacresToolTierDef(next).label} costs ${price.toLocaleString()} Gold.`,
+    change: async () => {
+      if (!(await upgradeStackAcresToolTier(profile.id, current, next))) {
+        throw new StackAcresRequestError("That was already bought.", 409);
+      }
+    },
+    landed: async () => (await readStackAcresToolTier(profile.id)) === next,
+  });
 
-  let settled: StackAcresToolTier | null;
-  try {
-    settled = await upgradeStackAcresToolTier(profile.id, current, next);
-  } catch (error) {
-    await refundGold(profile.id, price);
-    throw error;
-  }
-  if (!settled) {
-    await refundGold(profile.id, price);
-    throw await refusal(profile.id, now, "That was already bought.");
-  }
-
-  return { ...(await view(debited, now)), upgraded: { from: current, to: settled } };
+  return { ...(await view(await ensureProfile(token), now)), upgraded: { from: current, to: next } };
 }
 
 /** Walked one level at a time from what the server says is held; the write is guarded on that level. */
@@ -2041,35 +2046,37 @@ export async function upgradeStackAcresAxe(
     throw await refusal(profile.id, now, "Your axe is already the best there is.");
   }
 
-  let refund: () => Promise<void>;
+  const change = async () => {
+    if (!(await upgradeStackAcresAxeLevel(profile.id, current, next))) {
+      throw new StackAcresRequestError("That axe was already made.", 409);
+    }
+  };
+  const landed = async () => (await readStackAcresAxeLevel(profile.id)) === next;
   if (pay === "materials") {
-    ({ refund } = await spendStackAcresMaterials(
+    const { refund } = await spendStackAcresMaterials(
       profile.id,
       def.materials,
       now,
       () => `The ${def.label} takes ${def.materials!.map((m) => `${m.quantity} ${m.item === "wood" ? "Wood" : "Stone"}`).join(" and ")}.`,
-    ));
-  } else {
-    const price = def.gold;
-    const debited = await spendGoldByProfile(profile.id, price);
-    if (!debited) {
-      throw await refusal(profile.id, now, `The ${def.label} costs ${price.toLocaleString()} Gold.`, 400);
+    );
+    try {
+      await change();
+    } catch (error) {
+      if (error instanceof StackAcresRequestError || !(await landed().catch(() => false))) {
+        await refund();
+        throw await withRound(profile.id, now, error);
+      }
     }
-    refund = () => refundGold(profile.id, price);
+  } else {
+    await payForChange(profile.id, now, {
+      gold: def.gold,
+      reason: "stackacres_axe",
+      short: `The ${def.label} costs ${def.gold.toLocaleString()} Gold.`,
+      change,
+      landed,
+    });
   }
-
-  let settled: AxeLevel | null;
-  try {
-    settled = await upgradeStackAcresAxeLevel(profile.id, current, next);
-  } catch (error) {
-    await refund();
-    throw error;
-  }
-  if (!settled) {
-    await refund();
-    throw await refusal(profile.id, now, "That axe was already made.");
-  }
-  return { ...(await view(profile, now)), axeUpgraded: { from: current, to: settled, pay } };
+  return { ...(await view(await ensureProfile(token), now)), axeUpgraded: { from: current, to: next, pay } };
 }
 
 export async function buyStackAcresCutter(
@@ -2093,24 +2100,19 @@ export async function buyStackAcresCutter(
 
   const price = applyInfluenceDiscount(listPrice, await readStackAcresInfluence(profile.id));
 
-  const debited = await spendGoldByProfile(profile.id, price);
-  if (!debited) {
-    throw new StackAcresRequestError(`The ${def.label} costs ${price.toLocaleString()} Gold.`, 400);
-  }
+  await payForChange(profile.id, now, {
+    gold: price,
+    reason: "stackacres_cutter",
+    short: `The ${def.label} costs ${price.toLocaleString()} Gold.`,
+    change: async () => {
+      if (!(await recordStackAcresCutter(profile.id, cutter))) {
+        throw new StackAcresRequestError("That was already bought.", 409);
+      }
+    },
+    landed: async () => (await readStackAcresCutters(profile.id)).includes(cutter),
+  });
 
-  let recorded: boolean;
-  try {
-    recorded = await recordStackAcresCutter(profile.id, cutter);
-  } catch (error) {
-    await refundGold(profile.id, price);
-    throw error;
-  }
-  if (!recorded) {
-    await refundGold(profile.id, price);
-    throw await refusal(profile.id, now, "That was already bought.");
-  }
-
-  return { ...(await view(debited, now)), boughtCutter: cutter };
+  return { ...(await view(await ensureProfile(token), now)), boughtCutter: cutter };
 }
 
 /** A write whose answer was lost but which did land is kept and stays paid for. */
@@ -2131,31 +2133,17 @@ export async function buyStackAcresEquipment(
     throw await refusal(profile.id, now, `Get the ${STACKACRES_EQUIPMENT_DEFS[def.needs].label} first.`, 400);
   }
 
-  const paid = await debitGoldByProfile(profile.id, def.gold);
-  if (!paid) {
-    throw await refusal(profile.id, now, `The ${def.label} costs ${def.gold.toLocaleString()} Gold.`, 400);
-  }
-  const giveBack = async () => {
-    if (!profile.unlimitedGold) await refundGold(profile.id, def.gold);
-  };
-
-  let recorded: boolean;
-  try {
-    recorded = await recordStackAcresEquipment(profile.id, kind);
-  } catch (error) {
-    const landed = await readStackAcresEquipment(profile.id)
-      .then((owned) => owned.includes(kind))
-      .catch(() => false);
-    if (!landed) {
-      await giveBack();
-      throw error;
-    }
-    recorded = true;
-  }
-  if (!recorded) {
-    await giveBack();
-    throw await refusal(profile.id, now, "That was already bought.");
-  }
+  await payForChange(profile.id, now, {
+    gold: def.gold,
+    reason: "stackacres_equipment",
+    short: `The ${def.label} costs ${def.gold.toLocaleString()} Gold.`,
+    change: async () => {
+      if (!(await recordStackAcresEquipment(profile.id, kind))) {
+        throw new StackAcresRequestError("That was already bought.", 409);
+      }
+    },
+    landed: async () => (await readStackAcresEquipment(profile.id)).includes(kind),
+  });
   return { ...(await view(await ensureProfile(token), now)), boughtEquipment: kind };
 }
 
@@ -2210,27 +2198,17 @@ export async function hireStackAcresHand(
     throw await refusal(profile.id, now, HIRED_HAND_NOT_ENOUGH_BEDS);
   }
   const today = await farmGameDay(profile.id, now);
-  const correlation = `hired-hand:${profile.id}:hire:${randomUUID()}`;
-  const paid = await spendGoldByProfileLedgered(profile.id, HIRED_HAND_DAILY_WAGE, correlation, "stackacres_hired_hand");
-  if (!paid.success) {
-    throw await refusal(profile.id, now, HIRED_HAND_CANT_PAY, 400);
-  }
-
-  let hired: StoredHiredHand | null;
-  try {
-    hired = await insertStackAcresHiredHand(profile.id, HIRED_HAND_NAME, today, now);
-  } catch (error) {
-    hired = await readStackAcresHiredHand(profile.id).catch(() => null);
-    if (!hired) {
-      await refundGoldLedgered(profile.id, HIRED_HAND_DAILY_WAGE, correlation);
-      throw error;
-    }
-  }
-  if (!hired) {
-    await refundGoldLedgered(profile.id, HIRED_HAND_DAILY_WAGE, correlation);
-    throw await refusal(profile.id, now, HIRED_HAND_ALREADY);
-  }
-  await confirmGoldSpent(correlation);
+  await payForChange(profile.id, now, {
+    gold: HIRED_HAND_DAILY_WAGE,
+    reason: "stackacres_hired_hand",
+    short: HIRED_HAND_CANT_PAY,
+    change: async () => {
+      if (!(await insertStackAcresHiredHand(profile.id, HIRED_HAND_NAME, today, now))) {
+        throw new StackAcresRequestError(HIRED_HAND_ALREADY, 409);
+      }
+    },
+    landed: async () => (await readStackAcresHiredHand(profile.id)) !== null,
+  });
   return { ...(await view(await ensureProfile(token), now)), hiredHand: true };
 }
 
@@ -2412,13 +2390,8 @@ export async function buyStackAcresStock(
     throw await refusal(profile.id, now, `${def.label} needs a bed to go into. Hoe a bed on the grass by the house first.`);
   }
 
-  const debited = await spendGoldByProfile(profile.id, price);
-  if (!debited) {
-    throw await refusal(profile.id, now, `A ${def.label} costs ${price.toLocaleString()} Gold.`, 400);
-  }
-
   const baseYield = baseYieldQuantity(stock);
-  try {
+  const plant = async () => {
     // The slot was only read, so a racing sow can take it before this insert. Re-pick twice, then refuse.
     for (let attempt = 0; ; attempt += 1) {
       try {
@@ -2448,14 +2421,17 @@ export async function buyStackAcresStock(
         }
       }
     }
-  } catch (error) {
-    await refundGold(profile.id, price);
-    throw error;
-  }
+  };
+  await payForChange(profile.id, now, {
+    gold: price,
+    reason: "stackacres_stock",
+    short: `A ${def.label} costs ${price.toLocaleString()} Gold.`,
+    change: plant,
+  });
 
   await spendSoilEnrichment(profile.id, soilAssignment.slot, soilAssignment.enriched);
   await waterIrrigatedCrops(profile.id, now);
-  return view(debited, now);
+  return view(await ensureProfile(token), now);
 }
 
 /** Sows one cycle of a crop or an animal. The yield and readiness are snapshots, never re-read for this unit. */
@@ -2514,34 +2490,16 @@ export async function stockStackAcres(
     );
   }
 
-  // Livestock spends Gold here. A crop spends a seed that was already paid for, so charging Gold too would be a
-  // second debit.
   const baseYield = baseYieldQuantity(stock);
-  let debited: PlayerProfile | null;
-  if (isLivestock(stock)) {
-    debited = await spendGoldByProfile(profile.id, def.seedCost);
-    if (!debited) {
-      throw await refusal(
-        profile.id,
-        now,
-        isMarketLivestock(stock)
-          ? `A ${STACKACRES_MARKET_ANIMALS[stock].feederLabel.toLowerCase()} costs ${def.seedCost.toLocaleString()} Gold.`
-          : `${def.label} seed costs ${def.seedCost.toLocaleString()} Gold.`,
-        400,
-      );
-    }
-  } else {
-    // Checked here for the clean refusal and its order; the seed itself is taken inside the sow
-    // transaction below (`sowStackAcresCrop`), so a refused sow never spends it.
-    if (((await readStackAcresSeedStock(profile.id))[stock] ?? 0) < 1) {
-      throw await refusal(
-        profile.id,
-        now,
-        `You have no ${def.label} seeds. ${SEED_SELLER_NAME} sells them at ${SEED_SELLER_WHERE}.`,
-        400,
-      );
-    }
-    debited = profile;
+  // Checked here for the clean refusal and its order; the seed itself is taken inside the sow
+  // transaction below (`sowStackAcresCrop`), so a refused sow never spends it.
+  if (!isLivestock(stock) && ((await readStackAcresSeedStock(profile.id))[stock] ?? 0) < 1) {
+    throw await refusal(
+      profile.id,
+      now,
+      `You have no ${def.label} seeds. ${SEED_SELLER_NAME} sells them at ${SEED_SELLER_WHERE}.`,
+      400,
+    );
   }
 
   let soilAssignment = await assignSoilSlot(profile.id, stock, inGreenhouse, tile, exactTile);
@@ -2551,7 +2509,7 @@ export async function stockStackAcres(
     throw await refusal(profile.id, now, `${def.label} needs a bed to go into. Hoe a bed on the grass by the house first.`);
   }
 
-  try {
+  const plant = async () => {
     // The slot was only read; the unique index on (profile_id, soil_slot) catches a race. Re-pick twice, then
     // refuse.
     for (let attempt = 0; ; attempt += 1) {
@@ -2597,14 +2555,24 @@ export async function stockStackAcres(
         }
       }
     }
-  } catch (error) {
-    // Nothing was written. A crop's seed is only taken inside the sow transaction, which rolled back whole.
-    if (isLivestock(stock)) await refundGold(profile.id, def.seedCost);
-    throw error;
+  };
+  // Livestock spends Gold. A crop spends a seed that was already paid for, so charging Gold too would be a second
+  // debit.
+  if (isLivestock(stock)) {
+    await payForChange(profile.id, now, {
+      gold: def.seedCost,
+      reason: "stackacres_livestock",
+      short: isMarketLivestock(stock)
+        ? `A ${STACKACRES_MARKET_ANIMALS[stock].feederLabel.toLowerCase()} costs ${def.seedCost.toLocaleString()} Gold.`
+        : `${def.label} seed costs ${def.seedCost.toLocaleString()} Gold.`,
+      change: plant,
+    });
+  } else {
+    await plant();
   }
 
   await waterIrrigatedCrops(profile.id, now);
-  return view(debited, now);
+  return view(await ensureProfile(token), now);
 }
 
 /**
@@ -2737,23 +2705,15 @@ export async function buyStackAcresFeed(
   const unitPrice = applyInfluenceDiscount(item.cost, await readStackAcresInfluence(profile.id));
   const price = unitPrice * quantity;
 
-  const debited = await spendGoldByProfile(profile.id, price);
-  if (!debited) {
-    throw new StackAcresRequestError(
-      `${quantity} x ${item.label} costs ${price.toLocaleString()} Gold.`,
-      400,
-    );
-  }
-
-  try {
-    await adjustStackAcresFeed(profile.id, item.servings * quantity);
-  } catch (error) {
-    await refundGold(profile.id, price);
-    throw error;
-  }
+  await payForChange(profile.id, now, {
+    gold: price,
+    reason: "stackacres_feed",
+    short: `${quantity} x ${item.label} costs ${price.toLocaleString()} Gold.`,
+    change: () => adjustStackAcresFeed(profile.id, item.servings * quantity),
+  });
 
   await recordStoryEvents(profile.id, [{ kind: "feed-bought", servings: item.servings * quantity }], now);
-  return view(debited, now);
+  return view(await ensureProfile(token), now);
 }
 
 /**
@@ -3203,26 +3163,20 @@ export async function pairStackAcresAnimalsFor(
   if (problem) throw new StackAcresRequestError(problem, 409, { round: await snapshots(profile.id, now) });
 
   const price = pairingPrice(a.stock);
-  const debited = await spendGoldByProfile(profile.id, price);
-  if (!debited) {
-    throw new StackAcresRequestError(`Pairing them costs ${price.toLocaleString()} Gold.`, 400, { round: await snapshots(profile.id, now) });
-  }
-  let paired = false;
-  try {
-    paired = await pairStackAcresAnimals(profile.id, unitId, withId, LIVES[a.stock].carryDays, yearOf(growDay));
-  } catch (error) {
-    // A lost answer may have landed. The book says which, and only a pairing that is not there is refunded.
-    paired = (await readHerd(profile.id))?.animals.find((animal) => animal.unitId === unitId)?.expecting?.withId === withId;
-    if (!paired) {
-      await refundGold(profile.id, price);
-      throw error;
-    }
-  }
-  if (!paired) {
-    await refundGold(profile.id, price);
-    throw new StackAcresRequestError("That moved on.", 409, { round: await snapshots(profile.id, now) });
-  }
-  return { ...(await view(debited, now)), paired: { unitId, withId, names: [nameOf(a), nameOf(b)], days: LIVES[a.stock].carryDays } };
+  const { carryDays } = LIVES[a.stock];
+  await payForChange(profile.id, now, {
+    gold: price,
+    reason: "stackacres_pairing",
+    short: `Pairing them costs ${price.toLocaleString()} Gold.`,
+    change: async () => {
+      if (!(await pairStackAcresAnimals(profile.id, unitId, withId, carryDays, yearOf(growDay)))) {
+        throw new StackAcresRequestError("That moved on.", 409);
+      }
+    },
+    landed: async () =>
+      (await readHerd(profile.id))?.animals.find((animal) => animal.unitId === unitId)?.expecting?.withId === withId,
+  });
+  return { ...(await view(await ensureProfile(token), now)), paired: { unitId, withId, names: [nameOf(a), nameOf(b)], days: carryDays } };
 }
 
 /**
@@ -3585,16 +3539,12 @@ export async function buyStackAcresLoungeRefreshment(
   if (energyAt(await readStackAcresEnergy(profile.id), now) >= ENERGY_MAX) {
     throw await refusal(profile.id, now, LOUNGE_FULL_OF_ENERGY);
   }
-  const correlation = `lounge-snack:${profile.id}:${randomUUID()}`;
-  const paid = await spendGoldByProfileLedgered(profile.id, price, correlation, "stackacres_lounge_refreshment");
-  if (!paid.success) throw await refusal(profile.id, now, `You need ${price.toLocaleString()} Gold.`, 400);
-  try {
-    await moveStackAcresEnergy(profile.id, loungeSnackEnergy(item), now);
-  } catch (error) {
-    await refundGoldLedgered(profile.id, price, correlation);
-    throw error;
-  }
-  await confirmGoldSpent(correlation);
+  await payForChange(profile.id, now, {
+    gold: price,
+    reason: "stackacres_lounge_refreshment",
+    short: `You need ${price.toLocaleString()} Gold.`,
+    change: () => moveStackAcresEnergy(profile.id, loungeSnackEnergy(item), now),
+  });
   return view(await ensureProfile(token), now);
 }
 
@@ -3637,18 +3587,16 @@ export async function buyStackAcresLounge(token: string, now = new Date()): Prom
   const profile = await ensureProfile(token);
   if ((await readLounge(profile.id)) !== null) throw await refusal(profile.id, now, "The Lounge is already yours.");
 
-  const correlation = `lounge-buy:${profile.id}:${randomUUID()}`;
-  const paid = await spendGoldByProfileLedgered(profile.id, LOUNGE_PRICE, correlation, "stackacres_lounge_buy");
-  if (!paid.success) throw await refusal(profile.id, now, `The Lounge costs ${LOUNGE_PRICE.toLocaleString()} Gold.`, 400);
-  try {
-    if (!(await createLounge(profile.id, newLoungeState(now)))) {
-      throw new StackAcresRequestError("The Lounge is already yours.", 409);
-    }
-  } catch (error) {
-    await refundGoldLedgered(profile.id, LOUNGE_PRICE, correlation);
-    throw await withRound(profile.id, now, error);
-  }
-  await confirmGoldSpent(correlation);
+  await payForChange(profile.id, now, {
+    gold: LOUNGE_PRICE,
+    reason: "stackacres_lounge_buy",
+    short: `The Lounge costs ${LOUNGE_PRICE.toLocaleString()} Gold.`,
+    change: async () => {
+      if (!(await createLounge(profile.id, newLoungeState(now)))) {
+        throw new StackAcresRequestError("The Lounge is already yours.", 409);
+      }
+    },
+  });
   return view(await ensureProfile(token), now);
 }
 
@@ -3769,36 +3717,25 @@ export async function buyStackAcresHuntingTag(
     throw await refusal(profile.id, now, tagLimitMessage(day));
   }
 
-  const paid = await debitGoldByProfile(profile.id, HUNTING_TAG_PRICE);
-  if (!paid) {
-    throw await refusal(profile.id, now, `A Hunting Tag costs ${HUNTING_TAG_PRICE} Gold.`, 400);
-  }
-  const giveBack = async () => {
-    if (!profile.unlimitedGold) await refundGold(profile.id, HUNTING_TAG_PRICE);
-  };
-
-  let landed: boolean;
-  try {
-    landed = await writeStackAcresHunt(profile.id, hunt.version, { ...hunt, tags: nextTags }, now);
-  } catch (error) {
-    await giveBack();
-    throw error;
-  }
-  if (!landed) {
-    await giveBack();
-    throw await refusal(profile.id, now, "The store was busy. Try that again.");
-  }
-
-  try {
-    await adjustStackAcresInventory(profile.id, "hunting_tag", 1);
-  } catch (error) {
-    await giveBack();
-    const current = await readStackAcresHunt(profile.id).catch(() => null);
-    if (current) {
-      await writeStackAcresHunt(profile.id, current.version, { ...current, tags: hunt.tags }, now).catch(() => false);
-    }
-    throw error;
-  }
+  await payForChange(profile.id, now, {
+    gold: HUNTING_TAG_PRICE,
+    reason: "stackacres_hunting_tag",
+    short: `A Hunting Tag costs ${HUNTING_TAG_PRICE} Gold.`,
+    change: async () => {
+      if (!(await writeStackAcresHunt(profile.id, hunt.version, { ...hunt, tags: nextTags }, now))) {
+        throw new StackAcresRequestError("The store was busy. Try that again.", 409);
+      }
+      try {
+        await adjustStackAcresInventory(profile.id, "hunting_tag", 1);
+      } catch (error) {
+        const current = await readStackAcresHunt(profile.id).catch(() => null);
+        if (current) {
+          await writeStackAcresHunt(profile.id, current.version, { ...current, tags: hunt.tags }, now).catch(() => false);
+        }
+        throw error;
+      }
+    },
+  });
   return { ...(await view(await ensureProfile(token), now)), boughtTag: true };
 }
 
@@ -4273,30 +4210,20 @@ export async function buyStackAcresGuardDog(
     throw await refusal(profile.id, now, message, status);
   }
 
-  const paid = await debitGoldByProfile(profile.id, GUARD_DOG_GOLD);
-  if (!paid) throw await refusal(profile.id, now, GUARD_DOG_COSTS, 400);
-  const giveBack = async () => {
-    if (!profile.unlimitedGold) await refundGold(profile.id, GUARD_DOG_GOLD);
-  };
-
-  let outcome: Awaited<ReturnType<typeof addGuardDogRow>>;
-  try {
-    outcome = await addGuardDogRow(profile.id, tx, ty);
-  } catch (error) {
-    // The write may have landed with only its answer lost; then the dog is theirs and stays paid for.
-    const landed = await listStackAcresGuardDogs(profile.id)
-      .then((dogs) => dogs.some((dog) => dog.tx === tx && dog.ty === ty && !before.some((old) => old.id === dog.id)))
-      .catch(() => false);
-    if (!landed) {
-      await giveBack();
-      throw error;
-    }
-    return view(await ensureProfile(token), now);
-  }
-  if (outcome === "full" || outcome === "taken") {
-    await giveBack();
-    throw await refusal(profile.id, now, DOG_PLACEMENT_MESSAGES[outcome === "full" ? "full" : "occupied"]);
-  }
+  await payForChange(profile.id, now, {
+    gold: GUARD_DOG_GOLD,
+    reason: "stackacres_guard_dog",
+    short: GUARD_DOG_COSTS,
+    change: async () => {
+      const outcome = await addGuardDogRow(profile.id, tx, ty);
+      if (outcome === "full" || outcome === "taken") {
+        throw new StackAcresRequestError(DOG_PLACEMENT_MESSAGES[outcome === "full" ? "full" : "occupied"], 409);
+      }
+    },
+    landed: async () =>
+      (await listStackAcresGuardDogs(profile.id))
+        .some((dog) => dog.tx === tx && dog.ty === ty && !before.some((old) => old.id === dog.id)),
+  });
   return view(await ensureProfile(token), now);
 }
 
@@ -4421,39 +4348,19 @@ export async function buyEmpireBuilding(
     (material) =>
       `A ${def.label} needs ${material.quantity.toLocaleString()} ${machineItemNoun(material.item, material.quantity)}.`,
   );
-  let paid: boolean;
-  try {
-    paid = await debitGoldByProfile(profile.id, def.gold);
-  } catch (error) {
-    await refundMaterials();
-    throw error;
-  }
-  if (!paid) {
-    await refundMaterials();
-    throw await refusal(profile.id, now, `A ${def.label} costs ${def.gold.toLocaleString()} Gold.`, 400);
-  }
-  const giveBack = async () => {
-    if (!profile.unlimitedGold) await refundGold(profile.id, def.gold);
-    await refundMaterials();
-  };
-
-  let outcome: Awaited<ReturnType<typeof placeEmpireBuildingChecked>> | undefined;
-  try {
-    outcome = await placeEmpireBuildingChecked(profile.id, null, kind, area, tx, ty);
-  } catch (error) {
-    // The write may have landed with only its answer lost; then the building is theirs and stays paid for.
-    const landed = await listEmpireBuildings(profile.id)
-      .then((owned) => owned.some((b) => b.kind === kind && b.area === area && b.tx === tx && b.ty === ty && !before.some((old) => old.id === b.id)))
-      .catch(() => false);
-    if (!landed) {
-      await giveBack();
-      throw error;
-    }
-  }
-  if (outcome !== undefined && !("placed" in outcome)) {
-    await giveBack();
-    throw await refusal(profile.id, now, outcome.message, outcome.status);
-  }
+  await payForChange(profile.id, now, {
+    gold: def.gold,
+    reason: "stackacres_building",
+    short: `A ${def.label} costs ${def.gold.toLocaleString()} Gold.`,
+    change: async () => {
+      const outcome = await placeEmpireBuildingChecked(profile.id, null, kind, area, tx, ty);
+      if (!("placed" in outcome)) throw new StackAcresRequestError(outcome.message, outcome.status);
+    },
+    landed: async () =>
+      (await listEmpireBuildings(profile.id))
+        .some((b) => b.kind === kind && b.area === area && b.tx === tx && b.ty === ty && !before.some((old) => old.id === b.id)),
+    giveBack: refundMaterials,
+  });
   return view(await ensureProfile(token), now);
 }
 
@@ -4497,40 +4404,19 @@ export async function buyStackAcresAcre(
     now,
     (material) => `This acre needs ${material.quantity.toLocaleString()} ${machineItemNoun(material.item, material.quantity)}.`,
   );
-  let paid: boolean;
-  try {
-    paid = await debitGoldByProfile(profile.id, price.gold);
-  } catch (error) {
-    await refundMaterials();
-    throw error;
-  }
-  if (!paid) {
-    await refundMaterials();
-    throw await refusal(profile.id, now, `This acre costs ${price.gold.toLocaleString()} Gold.`, 400);
-  }
-  const giveBack = async () => {
-    if (!profile.unlimitedGold) await refundGold(profile.id, price.gold);
-    await refundMaterials();
-  };
-
-  let wrote: AcreAddition;
-  try {
-    wrote = await insertStackAcresAcre(profile.id, acreId, owned.length);
-  } catch (error) {
-    // The write may have landed with only its answer lost; then the acre is theirs and stays paid for.
-    const landed = await listStackAcresAcres(profile.id)
-      .then((held) => held.some((entry) => entry.id === acreId))
-      .catch(() => false);
-    if (!landed) {
-      await giveBack();
-      throw error;
-    }
-    wrote = "added";
-  }
-  if (wrote !== "added") {
-    await giveBack();
-    throw await refusal(profile.id, now, wrote === "owned" ? ACRE_ALREADY_OWNED : ACRE_PRICE_MOVED);
-  }
+  await payForChange(profile.id, now, {
+    gold: price.gold,
+    reason: "stackacres_acre",
+    short: `This acre costs ${price.gold.toLocaleString()} Gold.`,
+    change: async () => {
+      const wrote = await insertStackAcresAcre(profile.id, acreId, owned.length);
+      if (wrote !== "added") {
+        throw new StackAcresRequestError(wrote === "owned" ? ACRE_ALREADY_OWNED : ACRE_PRICE_MOVED, 409);
+      }
+    },
+    landed: async () => (await listStackAcresAcres(profile.id)).some((entry) => entry.id === acreId),
+    giveBack: refundMaterials,
+  });
   return view(await ensureProfile(token), now);
 }
 
@@ -4641,19 +4527,20 @@ export async function buyStackAcresMarket(
     due = terms.down;
   }
 
-  const correlation = `market-buy:${profile.id}:${randomUUID()}`;
-  if (due > 0) {
-    const paid = await spendGoldByProfileLedgered(profile.id, due, correlation, "stackacres_market_buy");
-    if (!paid.success) throw await refusal(profile.id, now, `That takes ${due.toLocaleString()} Gold now.`, 400);
-  }
-  try {
+  const open = async () => {
     const created = await createGrocery(profile.id, { ...await groceryWithAvailableCrew(profile.id, now), loanOwed: owed });
     if (!created) throw new StackAcresRequestError("The Market is already yours.", 409);
-  } catch (error) {
-    if (due > 0) await refundGoldLedgered(profile.id, due, correlation);
-    throw await withRound(profile.id, now, error);
+  };
+  if (due > 0) {
+    await payForChange(profile.id, now, {
+      gold: due,
+      reason: "stackacres_market_buy",
+      short: `That takes ${due.toLocaleString()} Gold now.`,
+      change: open,
+    });
+  } else {
+    await open().catch(async (error: unknown) => { throw await withRound(profile.id, now, error); });
   }
-  if (due > 0) await confirmGoldSpent(correlation);
   return view(await ensureProfile(token), now);
 }
 
@@ -4704,21 +4591,17 @@ export async function hireStackAcresGroceryWorker(token: string, input: { name: 
   if (noPost) throw await refusal(profile.id, now, noPost);
 
   const fee = hiringFee(person);
-  const correlation = `grocery-hire:${profile.id}:${person.name}:${randomUUID()}`;
-  const paid = await spendGoldByProfileLedgered(profile.id, fee, correlation, "stackacres_grocery_hire");
-  if (!paid.success) throw await refusal(profile.id, now, `Hiring ${name} costs ${fee.toLocaleString()} Gold.`, 400);
-  try {
-    await changeGroceryChecked(profile.id, now, (current) => {
+  await payForChange(profile.id, now, {
+    gold: fee,
+    reason: "stackacres_grocery_hire",
+    short: `Hiring ${name} costs ${fee.toLocaleString()} Gold.`,
+    change: () => changeGroceryChecked(profile.id, now, (current) => {
       if (current.staff.includes(person.name)) throw new StackAcresRequestError(`${name} already works here.`, 409);
       const full = noPostFor(person, current);
       if (full) throw new StackAcresRequestError(full, 409);
       return { staff: [...current.staff, person.name] };
-    });
-  } catch (error) {
-    await refundGoldLedgered(profile.id, fee, correlation);
-    throw error;
-  }
-  await confirmGoldSpent(correlation);
+    }),
+  });
   return view(await ensureProfile(token), now);
 }
 
@@ -4832,23 +4715,17 @@ export async function buyStackAcresGroceryItem(
   const refused = arrangeRefusal(withItem(state.layout, item));
   if (refused) throw await refusal(profile.id, now, refused.message, refused.status);
 
-  const correlation = `grocery-buy:${profile.id}:${item.id}`;
-  const paid = await spendGoldByProfileLedgered(profile.id, def.gold, correlation, "stackacres_grocery_item");
-  if (!paid.success) {
-    throw await refusal(profile.id, now, `A ${def.label.toLowerCase()} costs ${def.gold.toLocaleString()} Gold.`, 400);
-  }
-  try {
-    await changeGroceryChecked(profile.id, now, (current) => {
+  await payForChange(profile.id, now, {
+    gold: def.gold,
+    reason: "stackacres_grocery_item",
+    short: `A ${def.label.toLowerCase()} costs ${def.gold.toLocaleString()} Gold.`,
+    change: () => changeGroceryChecked(profile.id, now, (current) => {
       const layout = withItem(current.layout, item);
       const refused = arrangeRefusal(layout);
       if (refused) throw refused;
       return { layout };
-    });
-  } catch (error) {
-    await refundGoldLedgered(profile.id, def.gold, correlation);
-    throw error;
-  }
-  await confirmGoldSpent(correlation);
+    }),
+  });
   return view(await ensureProfile(token), now);
 }
 
@@ -4961,42 +4838,17 @@ export async function buyStackAcresRestaurant(token: string, now = new Date(), v
   if (old?.till.takings) throw await refusal(profile.id, now, "Collect your wages before buying.");
   const price = priceFor(venue);
   const offset = await readStackAcresClockOffset(profile.id);
-  const correlation = `restaurant-buy:${profile.id}:${randomUUID()}`;
-  const paid = await spendGoldByProfileLedgered(profile.id, price, correlation, "stackacres_restaurant_buy");
-  if (!paid.success) throw await refusal(profile.id, now, `The ${venue} costs ${price.toLocaleString()} Gold.`, 400);
-  let created = false;
-  try {
-    const next = newRestaurant(profile.id, now.getTime() + offset, venue);
-    created = old ? await writeRestaurant(profile.id, old.version, next) : await createRestaurant(profile.id, next);
-  } catch (error) {
-    await refundGoldLedgered(profile.id, price, correlation);
-    throw error;
-  }
-  if (!created) {
-    await refundGoldLedgered(profile.id, price, correlation);
-    throw await refusal(profile.id, now, "The business changed. Try again.");
-  }
-  await confirmGoldSpent(correlation);
+  await payForChange(profile.id, now, {
+    gold: price,
+    reason: "stackacres_restaurant_buy",
+    short: `The ${venue} costs ${price.toLocaleString()} Gold.`,
+    change: async () => {
+      const next = newRestaurant(profile.id, now.getTime() + offset, venue);
+      const created = old ? await writeRestaurant(profile.id, old.version, next) : await createRestaurant(profile.id, next);
+      if (!created) throw new StackAcresRequestError("The business changed. Try again.", 409);
+    },
+  });
   return view(await ensureProfile(token), now);
-}
-
-/** Spends `gold`, makes the change, and gives the Gold back once if the change doesn't land. */
-async function payForRestaurantChange(
-  profileId: string,
-  now: Date,
-  cost: { gold: number; correlation: string; reason: string; short: string },
-  change: Parameters<typeof changeRestaurant>[2],
-  venue: Venue,
-): Promise<void> {
-  const paid = await spendGoldByProfileLedgered(profileId, cost.gold, cost.correlation, cost.reason);
-  if (!paid.success) throw await refusal(profileId, now, cost.short, 400);
-  try {
-    await changeRestaurant(profileId, now, change, venue);
-  } catch (error) {
-    await refundGoldLedgered(profileId, cost.gold, cost.correlation);
-    throw error;
-  }
-  await confirmGoldSpent(cost.correlation);
 }
 
 export async function hireStackAcresRestaurantWorker(token: string, input: { name: string; role: string }, now = new Date(), venue: Venue = "restaurant"): Promise<StackAcresView> {
@@ -5023,17 +4875,16 @@ export async function hireStackAcresRestaurantWorker(token: string, input: { nam
     throw await refusal(profile.id, now, `${name} isn't looking for work today.`);
   }
   const gold = hiringFee(person);
-  await payForRestaurantChange(
-    profile.id,
-    now,
-    { gold, correlation: `restaurant-hire:${profile.id}:${person.name}:${randomUUID()}`, reason: "stackacres_restaurant_hire", short: `Hiring ${name} costs ${gold.toLocaleString()} Gold.` },
-    (current) => {
+  await payForChange(profile.id, now, {
+    gold,
+    reason: "stackacres_restaurant_hire",
+    short: `Hiring ${name} costs ${gold.toLocaleString()} Gold.`,
+    change: () => changeRestaurant(profile.id, now, (current) => {
       const full = block(current.staff);
       if (full) throw new StackAcresRequestError(full, 409);
       return { staff: [...current.staff, { name: person.name, role }] };
-    },
-    venue,
-  );
+    }, venue),
+  });
   return view(await ensureProfile(token), now);
 }
 
@@ -5104,13 +4955,12 @@ export async function stockStackAcresRestaurant(
     const each = deliveryPrice(item);
     if (each === null) throw await refusal(profile.id, now, "The Market doesn't carry that.", 400);
     const gold = each * quantity;
-    await payForRestaurantChange(
-      profile.id,
-      now,
-      { gold, correlation: `restaurant-delivery:${profile.id}:${randomUUID()}`, reason: "stackacres_restaurant_delivery", short: `That delivery costs ${gold.toLocaleString()} Gold.` },
-      putIn,
-      venue,
-    );
+    await payForChange(profile.id, now, {
+      gold,
+      reason: "stackacres_restaurant_delivery",
+      short: `That delivery costs ${gold.toLocaleString()} Gold.`,
+      change: () => changeRestaurant(profile.id, now, putIn, venue),
+    });
     return view(await ensureProfile(token), now);
   }
   if ((await adjustStackAcresInventory(profile.id, item, -quantity)) === null) throw await refusal(profile.id, now, "You do not have enough of that.", 400);
@@ -5135,18 +4985,17 @@ export async function buyStackAcresRestaurantItem(token: string, input: { kind: 
   const { gold, label } = RESTAURANT_ITEMS[kind];
   const piece: RestaurantPlacement = { id: `${kind}-${randomUUID().slice(0, 8)}`, kind, tx: Math.trunc(input.tx), ty: Math.trunc(input.ty) };
   await requireRestaurant(profile.id, now, venue);
-  await payForRestaurantChange(
-    profile.id,
-    now,
-    { gold, correlation: `restaurant-item:${profile.id}:${piece.id}`, reason: "stackacres_restaurant_item", short: `The ${label.toLowerCase()} costs ${gold.toLocaleString()} Gold.` },
-    (current, farmNow) => {
+  await payForChange(profile.id, now, {
+    gold,
+    reason: "stackacres_restaurant_item",
+    short: `The ${label.toLowerCase()} costs ${gold.toLocaleString()} Gold.`,
+    change: () => changeRestaurant(profile.id, now, (current, farmNow) => {
       if (inService(current, farmNow)) throw new StackAcresRequestError(SHIFT_IS_ON, 409);
       const layout = withPiece(current.layout, piece);
       checkRestaurantFloor(layout);
       return { layout };
-    },
-    venue,
-  );
+    }, venue),
+  });
   return view(await ensureProfile(token), now);
 }
 
@@ -5472,24 +5321,16 @@ export async function clearStackAcresUnit(
   }
 
   const fee = unit.muckFee;
-  const debited = await spendGoldByProfile(profile.id, fee);
-  if (!debited) {
-    throw await refusal(profile.id, now, `Clearing this costs ${fee.toLocaleString()} Gold.`, 400);
-  }
+  await payForChange(profile.id, now, {
+    gold: fee,
+    reason: "stackacres_clear_muck",
+    short: `Clearing this costs ${fee.toLocaleString()} Gold.`,
+    change: async () => {
+      if (!(await clearStackAcresMuck(unit))) throw new StackAcresRequestError("That moved on.", 409);
+    },
+  });
 
-  let cleared: StoredStackAcresUnit | null;
-  try {
-    cleared = await clearStackAcresMuck(unit);
-  } catch (error) {
-    await refundGold(profile.id, fee);
-    throw error;
-  }
-  if (!cleared) {
-    await refundGold(profile.id, fee);
-    throw await refusal(profile.id, now, "That moved on.");
-  }
-
-  return view(debited, now);
+  return view(await ensureProfile(token), now);
 }
 
 // --- Hidden secrets ---
@@ -6072,24 +5913,15 @@ export async function placeStackAcresMachine(
       `A ${def.label} needs ${material.quantity.toLocaleString()} ${machineItemNoun(material.item, material.quantity)}.`,
   );
 
-  const debited = await spendGoldByProfile(profile.id, def.placeCost).catch(async (error) => {
-    await refundMaterials();
-    throw error;
+  await payForChange(profile.id, now, {
+    gold: def.placeCost,
+    reason: "stackacres_machine",
+    short: `A ${def.label} costs ${def.placeCost.toLocaleString()} Gold.`,
+    change: () => createStackAcresMachine(profile.id, kind, now),
+    giveBack: refundMaterials,
   });
-  if (!debited) {
-    await refundMaterials();
-    throw await refusal(profile.id, now, `A ${def.label} costs ${def.placeCost.toLocaleString()} Gold.`, 400);
-  }
 
-  try {
-    await createStackAcresMachine(profile.id, kind, now);
-  } catch (error) {
-    await refundGold(profile.id, def.placeCost);
-    await refundMaterials();
-    throw error;
-  }
-
-  return view(debited, now);
+  return view(await ensureProfile(token), now);
 }
 
 /** Neither the Vat nor the Cellar takes a new batch any more; one sealed before that can still be collected. */
@@ -7038,21 +6870,17 @@ export async function buyStackAcresSeed(
   const def = STACKACRES_CATALOGUE[crop];
   const cost = def.seedCost * quantity;
 
-  const debited = await spendGoldByProfile(profile.id, cost);
-  if (!debited) {
-    throw await refusal(profile.id, now, `${quantity} x ${def.label} seed costs ${cost.toLocaleString()} Gold.`, 400);
-  }
+  await payForChange(profile.id, now, {
+    gold: cost,
+    reason: "stackacres_seeds",
+    short: `${quantity} x ${def.label} seed costs ${cost.toLocaleString()} Gold.`,
+    change: async () => {
+      // Null means no seeds landed, so the Gold goes back.
+      if ((await adjustStackAcresSeedStock(profile.id, crop, quantity)) === null) throw new Error("Could not shelve that seed.");
+    },
+  });
 
-  try {
-    const held = await adjustStackAcresSeedStock(profile.id, crop, quantity);
-    // Null means no seeds landed, so the Gold goes back.
-    if (held === null) throw new Error("Could not shelve that seed.");
-  } catch (error) {
-    await refundGold(profile.id, cost);
-    throw error;
-  }
-
-  return view(debited, now);
+  return view(await ensureProfile(token), now);
 }
 
 /**
@@ -7358,42 +7186,18 @@ export async function repairStackAcresInstitution(token: string, institutionInpu
     now,
     (material) => `This repair needs ${machineItemLabel(material.item, material.quantity)}.`,
   );
-  let paid: boolean;
-  try {
-    paid = await debitGoldByProfile(profile.id, gold);
-  } catch (error) {
-    await refundMaterials();
-    throw error;
-  }
-  if (!paid) {
-    await refundMaterials();
-    throw await refusal(profile.id, now, `This repair costs ${gold.toLocaleString()} Gold.`, 400);
-  }
-  const giveBack = async () => {
-    if (!profile.unlimitedGold) await refundGold(profile.id, gold);
-    await refundMaterials();
-  };
-
-  let advanced: number | null;
-  try {
-    advanced = await advanceStackAcresRevival(profile.id, institution, next.number - 1);
-  } catch (error) {
-    // The write may have landed with only its answer lost; then the repair stands and stays paid for. If even the
-    // re-read fails we can't tell, and refunding then could hand out a free stage, so nothing goes back.
-    const landed = await confirmRevivalStage(profile.id, institution, next.number);
-    if (landed === null) {
-      throw new StackAcresRequestError("Couldn't confirm the repair. Reload to see where it stands.", 503);
-    }
-    if (!landed) {
-      await giveBack();
-      throw error;
-    }
-    advanced = next.number;
-  }
-  if (advanced === null) {
-    await giveBack();
-    throw await refusal(profile.id, now, `The ${label} was already repaired.`);
-  }
+  await payForChange(profile.id, now, {
+    gold,
+    reason: "stackacres_repair",
+    short: `This repair costs ${gold.toLocaleString()} Gold.`,
+    change: async () => {
+      if ((await advanceStackAcresRevival(profile.id, institution, next.number - 1)) === null) {
+        throw new StackAcresRequestError(`The ${label} was already repaired.`, 409);
+      }
+    },
+    landed: () => confirmRevivalStage(profile.id, institution, next.number),
+    giveBack: refundMaterials,
+  });
   return view(await ensureProfile(token), now);
 }
 

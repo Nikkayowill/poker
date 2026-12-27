@@ -8,7 +8,7 @@ import * as store from "./stackacres-store";
 
 vi.mock("./profile-store", async (importOriginal) => {
   const real = await importOriginal<typeof import("./profile-store")>();
-  return { ...real, spendGoldByProfile: vi.fn(real.spendGoldByProfile) };
+  return { ...real, spendGoldByProfileLedgered: vi.fn(real.spendGoldByProfileLedgered) };
 });
 vi.mock("./stackacres-store", async (importOriginal) => {
   const real = await importOriginal<typeof import("./stackacres-store")>();
@@ -38,7 +38,7 @@ beforeEach(() => store.__resetStackAcresForTest());
 
 it("gives the materials back when the Gold charge for a machine throws", async () => {
   const { token, holdings, before } = await farm();
-  vi.mocked(profiles.spendGoldByProfile).mockRejectedValueOnce(down);
+  vi.mocked(profiles.spendGoldByProfileLedgered).mockRejectedValueOnce(down);
   await expect(placeStackAcresMachine(token, "mill", T0)).rejects.toThrow("db down");
   expect(await holdings()).toEqual(before);
 });

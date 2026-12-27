@@ -18,7 +18,8 @@ OUTDOOR = ["city", "roadside", "homestead", "empire", "thicket"]
 NAMES = {
     "farmhouse": "Your House", "barn": "Barn", "workshop": "Workshop", "dock": "Dock", "well": "Well",
     "grocery": "Grocery", "bakery": "Bakery", "tailor": "Tailor", "inn": "Lantern Lounge", "markethall": "Market Hall",
-    "chapel": "Chapel", "mill": "Mill", "postoffice": "Post Office", "gym": "Gym", "firestation": "Fire Station",
+    "chapel": "Chapel", "mill": "Mill", "generalstore": "General Store", "elevator": "Grain Elevator",
+    "salebarn": "Sale Barn", "restaurant": "Restaurant", "postoffice": "Post Office", "gym": "Gym", "firestation": "Fire Station",
     "policestation": "Police",
 }
 os.makedirs(OUT, exist_ok=True)

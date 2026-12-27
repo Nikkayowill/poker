@@ -12,7 +12,7 @@ import { clockLabel } from "@/lib/stackacres/clock";
 import { machineItemNoun } from "@/lib/stackacres/machine-items";
 import { BUS_LEAVES_HOUR } from "@/lib/stackacres/supply-bus";
 import { rayPortrait, type RayMood } from "@/lib/stackacres/ray-portrait";
-import type { FirstDaysState } from "@/lib/stackacres/first-days";
+import { firstDaysNext, type FirstDaysState } from "@/lib/stackacres/first-days";
 import type { Angler } from "@/lib/stackacres/fishing-trips";
 import { StackAcresFishLog } from "./stackacres-fish-log";
 import { FirstDaysCard } from "./stackacres-first-days";
@@ -358,7 +358,7 @@ export function StackAcresJournalSheet({
               )}
               <div className="sa-objective-links">
                 {!firstDays.state.hidden && (
-                  <details className="sa-starter-checklist">
+                  <details className="sa-starter-checklist" open={firstDaysNext(firstDays.state) !== null}>
                     <summary>First days checklist</summary>
                     <FirstDaysCard state={firstDays.state} nextStep={view.milestoneStep} onReadLetter={firstDays.onReadLetter} onHide={firstDays.onHide} />
                   </details>

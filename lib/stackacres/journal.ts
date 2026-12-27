@@ -525,7 +525,7 @@ function candidateCues(input: JournalInput, chapters: readonly JournalChapter[])
     const seedCount = Object.values(input.seedStock).reduce((sum, held) => sum + (held ?? 0), 0);
     const wheatToMill = inventoryQuantity(input.inventory, "wheat") >= RECIPE_CATALOGUE.flour.inputs[0].quantity;
     if (seedCount > 0) {
-      cues.push(cue("sow", "The empty bed is waiting. Your seed pouch, the hoe and the well should make a good first experiment."));
+      cues.push(cue("sow", "Nothing's growing yet. Dig a bed, sow what's in your seed pouch, then water it."));
     } else if (!wheatToMill) {
       cues.push(cue("seeds", `You're out of seed. Cora sells it at ${SEED_SELLER_WHERE}.`, "Town Square"));
     }

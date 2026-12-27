@@ -5,17 +5,16 @@ import { useEffect, useRef } from "react";
 export interface StackAcresDaySummaryData {
   watered: number;
   ready: number;
-  truckGold: number;
-  groceryGold: number;
-  wages: number;
+  earned: number;
+  spent: number;
 }
 
 export function StackAcresDaySummary({ data, onClose }: { data: StackAcresDaySummaryData; onClose: () => void }) {
   const closeRef = useRef<HTMLButtonElement | null>(null);
-  const net = data.truckGold + data.groceryGold - data.wages;
+  const net = data.earned - data.spent;
 
   useEffect(() => {
-    closeRef.current?.focus();
+    closeRef.current?.focus({ preventScroll: true });
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") onClose();
     };
@@ -32,14 +31,15 @@ export function StackAcresDaySummary({ data, onClose }: { data: StackAcresDaySum
         <div className="sa-day-summary-lines">
           <SummaryLine label="Crops watered" value={String(data.watered)} />
           <SummaryLine label="Crops ready to harvest" value={String(data.ready)} />
-          <SummaryLine label="Supply Truck Gold" value={`+${data.truckGold.toLocaleString()}`} positive={data.truckGold > 0} />
-          <SummaryLine label="Grocery Store sales" value={`+${data.groceryGold.toLocaleString()}`} positive={data.groceryGold > 0} />
-          <SummaryLine label="Earl / staff wages" value={`-${data.wages.toLocaleString()}`} negative={data.wages > 0} />
+          {data.earned > 0 && <SummaryLine label="Gold earned" value={`+${data.earned.toLocaleString()}`} positive />}
+          {data.spent > 0 && <SummaryLine label="Gold spent" value={`-${data.spent.toLocaleString()}`} negative />}
         </div>
-        <div className={`sa-day-summary-net ${net >= 0 ? "is-positive" : "is-negative"}`}>
-          <span>Net daily Gold</span>
-          <strong>{net >= 0 ? "+" : ""}{net.toLocaleString()}</strong>
-        </div>
+        {data.earned > 0 && data.spent > 0 && (
+          <div className={`sa-day-summary-net ${net >= 0 ? "is-positive" : "is-negative"}`}>
+            <span>Over the day</span>
+            <strong>{net >= 0 ? "+" : ""}{net.toLocaleString()}</strong>
+          </div>
+        )}
         <button ref={closeRef} type="button" className="sa-cta" onClick={onClose}>Wake up</button>
       </section>
     </div>

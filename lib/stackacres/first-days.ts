@@ -32,7 +32,7 @@ export const FIRST_DAYS_ITEMS: readonly FirstDaysItem[] = [
   { id: "plant", label: "Plant some seed", hint: "Tap the bed. The seed goes in on its own." },
   { id: "water", label: "Water it", hint: "Tap the bed. The can comes out on its own. The well fills it." },
   { id: "pick", label: "Pick a crop", hint: "Crops grow overnight. Sleep from 6 PM, then tap what's ripe." },
-  { id: "sell", label: "Sell something in town", hint: "Iris in Town Square buys vegetables. Take the west road." },
+  { id: "sell", label: "Sell something in town", hint: "The General Store in town buys vegetables. Take the west road. It's marked on the Map." },
 ];
 
 export interface FirstDaysState {

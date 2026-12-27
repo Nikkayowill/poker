@@ -86,7 +86,7 @@ describe("the one line", () => {
   it("tells a farm with seed and nothing planted to sow first, before any building", () => {
     const cue = journalView(farm({ units: [], seedStock: { wheat: 12 } })).now;
     expect(cue.kind).toBe("sow");
-    expect(cue.line).toContain("empty bed");
+    expect(cue.line).toContain("Dig a bed");
     expect(cue.line).toContain("first experiment");
   });
 

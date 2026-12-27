@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { TOWN_BUYERS } from "./town-buyers";
 import { layoutMap, pinNoteFits, pinPoint, type MapAreaId } from "./map-layout";
 
 const area = (id: string) => JSON.parse(readFileSync(`public/stackacres-td/areas/${id}/area.json`, "utf8")) as { width: number; height: number; exits: { to: string }[] };
@@ -35,6 +36,11 @@ describe("the world map layout", () => {
         expect(left > nameEnds || label.top >= 28, `${a.name}: ${label.text}`).toBe(true);
       }
     }
+  });
+
+  it("names every shop that buys from the farm", () => {
+    const names = at("city").labels.map((l) => l.text);
+    expect(names).toEqual(expect.arrayContaining(Object.values(TOWN_BUYERS).map((buyer) => buyer.title)));
   });
 
   it("leaves out the pin's note where it would cover a place's name", () => {

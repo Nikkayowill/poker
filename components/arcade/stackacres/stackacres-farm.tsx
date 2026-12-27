@@ -792,7 +792,7 @@ function StackAcresFarmScreen({
   const weatherDay = useRef<number | null>(null);
   const [sleepDialog, setSleepDialog] = useState<TapPoint | null>(null);
   const [daySummary, setDaySummary] = useState<StackAcresDaySummaryData | null>(null);
-  const daySummaryRef = useRef<StackAcresDaySummaryData>({ watered: 0, ready: 0, truckGold: 0, groceryGold: 0, wages: 0 });
+  const daySummaryRef = useRef<StackAcresDaySummaryData>({ watered: 0, ready: 0, earned: 0, spent: 0 });
   const daySummaryOpen = useRef(false);
   const fieldRef = useRef<HTMLDivElement>(null);
   const [capacity, setCapacity] = useState<Partial<Record<StackAcresStock, number>>>({});
@@ -1913,7 +1913,13 @@ function StackAcresFarmScreen({
         }
         const levelUps = data.skills && skillXpSeen.current ? levelUpsBetween(skillXpSeen.current, data.skills) : [];
         const confirmedBefore = confirmedFarm.current.units ?? [];
-        if (applyResponse(data, ownClaims) && slotRef.current !== null) cacheStackAcresView(data, slotRef.current);
+        const goldBefore = confirmedFarm.current.profile?.goldBalance;
+        if (applyResponse(data, ownClaims)) {
+          if (slotRef.current !== null) cacheStackAcresView(data, slotRef.current);
+          const moved = data.profile && goldBefore !== undefined ? data.profile.goldBalance - goldBefore : 0;
+          if (moved > 0) daySummaryRef.current.earned += moved;
+          else daySummaryRef.current.spent -= moved;
+        }
         noteFirstDaysAction.current(body.action);
         if (body.action === "water") {
           const beforeById = new Map(confirmedBefore.map((unit) => [unit.id, unit]));
@@ -1922,14 +1928,8 @@ function StackAcresFarmScreen({
           );
           daySummaryRef.current.watered += new Set(actuallyWatered.map((unit) => unit.id)).size;
         }
-        if (body.action === "grocery-collect" && data.groceryPaid) {
-          daySummaryRef.current.groceryGold += data.groceryPaid;
-        }
         if (body.action === "settle-rent" && data.rentPaid) {
           setLastCollect({ text: `Rent deposited · +${data.rentPaid.toLocaleString()} Gold`, nonce: Date.now() });
-        }
-        if (body.action === "settle-supply-bus" && data.busSettled) {
-          daySummaryRef.current.truckGold += data.busSettled.gold;
         }
         if (daySummaryOpen.current) setDaySummary({ ...daySummaryRef.current });
         // What a tap on the just-made crop will match its provisional id
@@ -1986,7 +1986,6 @@ function StackAcresFarmScreen({
         if (body.action === "hand-chores" && data.handChores) {
           const chores = data.handChores;
           daySummaryRef.current.watered += chores.watered.length;
-          daySummaryRef.current.wages += chores.wagePaid;
           if (chores.quit) setLastCollect({ text: HIRED_HAND_QUIT, nonce: Date.now() });
           else if (chores.wagePaid > 0) {
             setLastCollect({ text: `Paid ${HIRED_HAND_NAME} ${chores.wagePaid} Gold for the day`, nonce: Date.now() });
@@ -4340,7 +4339,7 @@ function StackAcresFarmScreen({
               onClose={() => {
                 daySummaryOpen.current = false;
                 setDaySummary(null);
-                daySummaryRef.current = { watered: 0, ready: 0, truckGold: 0, groceryGold: 0, wages: 0 };
+                daySummaryRef.current = { watered: 0, ready: 0, earned: 0, spent: 0 };
               }}
             />
           )}

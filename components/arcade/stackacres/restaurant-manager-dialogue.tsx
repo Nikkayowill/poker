@@ -17,7 +17,7 @@ export function RestaurantManagerDialogue({ line, approved, onShift, onNeeds, on
   const first = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
-    const timer = window.setTimeout(() => first.current?.focus(), 0);
+    const timer = window.setTimeout(() => first.current?.focus({ preventScroll: true }), 0);
     return () => window.clearTimeout(timer);
   }, [line, approved]);
 

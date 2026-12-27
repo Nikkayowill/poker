@@ -51,6 +51,7 @@ export function FirstDaysCard({
   onHide: () => void;
 }) {
   const complete = firstDaysComplete(state);
+  const leftFirst = [...FIRST_DAYS_ITEMS].sort((a, b) => Number(firstDaysDone(state, a.id)) - Number(firstDaysDone(state, b.id)));
   return (
     <section className="sa-journal-card sa-first-days" aria-labelledby="sa-first-days-title" data-testid="first-days">
       <div className="sa-first-days-head">
@@ -62,7 +63,7 @@ export function FirstDaysCard({
         </div>
       </div>
       <ul className="sa-first-days-list">
-        {FIRST_DAYS_ITEMS.map((item) => {
+        {leftFirst.map((item) => {
           const done = firstDaysDone(state, item.id);
           return (
             <li key={item.id} className={clsx(done && "is-done")}>

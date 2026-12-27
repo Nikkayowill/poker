@@ -7,6 +7,7 @@ import { applicantsFor, hiringFee } from "@/lib/stackacres/grocery-crew";
 import { energyAt } from "@/lib/stackacres/energy";
 import { servingOrder } from "@/lib/stackacres/feeding";
 import { LAND_OBSTACLES } from "@/lib/stackacres/land-clearing";
+import { MENU_RULES } from "@/lib/stackacres/restaurant-menu";
 import { SECTOR_LADDER } from "@/lib/stackacres/sectors";
 import { stockZone } from "@/lib/stackacres/world";
 import { storePerson } from "@/lib/stackacres-td/store-cast";
@@ -16,8 +17,9 @@ import { __resetStackAcresHuntForTest } from "./stackacres-hunt-store";
 import { __resetStackAcresIntentsForTest } from "./stackacres-intent-store";
 import { __resetStackAcresLoungeForTest, readLounge } from "./stackacres-lounge-store";
 import { __resetStackAcresRestaurantForTest, readRestaurant } from "./stackacres-restaurant-store";
-import { __resetStackAcresSeedStockForTest, readStackAcresSeedStock } from "./stackacres-seed-store";
+import { __resetStackAcresSeedStockForTest, adjustStackAcresSeedStock, readStackAcresSeedStock } from "./stackacres-seed-store";
 import * as farm from "./stackacres-service";
+import { __resetStackAcresSoilTilesForTest, placeStackAcresSoilTile } from "./stackacres-soil-store";
 import {
   __resetStackAcresForTest,
   adjustStackAcresFeed,
@@ -34,6 +36,7 @@ import {
   readStackAcresMuseum,
   readStackAcresSecretLedgerQty,
   readStackAcresUpkeep,
+  readStackAcresWater,
   recordStackAcresCropFieldsUnlocked,
   recordStackAcresSectorCleared,
   writeStackAcresEnergy,
@@ -66,6 +69,7 @@ async function breakable<T extends object>(importOriginal: () => Promise<T>): Pr
   ])) as T;
 }
 vi.mock("./stackacres-store", (original) => breakable(original));
+vi.mock("./profile-store", (original) => breakable(original));
 vi.mock("./stackacres-seed-store", (original) => breakable(original));
 vi.mock("./stackacres-lounge-store", (original) => breakable(original));
 vi.mock("./stackacres-grocery-store", (original) => breakable(original));
@@ -217,6 +221,7 @@ beforeEach(() => {
   __resetStackAcresForTest();
   __resetStackAcresIntentsForTest();
   __resetStackAcresSeedStockForTest();
+  __resetStackAcresSoilTilesForTest();
   __resetStackAcresHuntForTest();
   __resetStackAcresLoungeForTest();
   __resetStackAcresGroceryForTest();
@@ -345,10 +350,10 @@ describe("goods whose bed or machine is already used up", () => {
   const nothing: Purchase = { write: "", buy: async () => undefined, held: async () => 0 };
   const wool = async (id: string) => (await readStackAcresInventory(id)).wool ?? 0;
 
-  /** A farm with three sheep ready to shear. */
-  async function flock() {
+  /** A farm with sheep ready to shear. */
+  async function flock(size = 3) {
     const { token, id } = await ready(nothing);
-    for (let sheep = 0; sheep < 3; sheep += 1) {
+    for (let sheep = 0; sheep < size; sheep += 1) {
       await createStackAcresUnit(id, {
         stock: "pig", stake: 170, yieldQuantity: 4, startedAt: NOON, readyAt: NOON, lastFedAt: NOON, lastWateredAt: null, permanent: true,
       });
@@ -367,8 +372,15 @@ describe("goods whose bed or machine is already used up", () => {
     expect(await wool(id)).toBeGreaterThan(first);
   });
 
+  it("picks the rest of a big flock when one of them fails", async () => {
+    const { token } = await flock(20);
+    Object.assign(broken, { write: "collectStackAcresUnit", lands: false, after: 2 });
+    expect((await farm.harvestStackAcres(token, {}, NOON)).harvest.units).toBe(19);
+    expect((await farm.harvestStackAcres(token, {}, NOON)).harvest.units).toBe(1);
+  });
+
   it("refuses a harvest that picked nothing", async () => {
-    const { token, id } = await flock();
+    const { token, id } = await flock(1);
     Object.assign(broken, { write: "collectStackAcresUnit", lands: false });
     await expect(farm.harvestStackAcres(token, {}, NOON)).rejects.toThrow("no answer");
     expect(await wool(id)).toBe(0);
@@ -487,4 +499,27 @@ describe("goods whose bed or machine is already used up", () => {
     expect(refused.reason).toBeInstanceOf(farm.StackAcresRequestError);
     expect((await listStackAcresMachines(id)).length).toBe(1);
   });
+});
+
+it("waters the rest of a row when one bed fails, and puts that water back", async () => {
+  const { token, id } = await ready({ write: "", buy: async () => undefined, held: async () => 0 });
+  await adjustStackAcresSeedStock(id, "carrot", 3);
+  for (let bed = 0; bed < 3; bed += 1) await placeStackAcresSoilTile(id, bed, 0);
+  for (let seed = 0; seed < 3; seed += 1) await farm.stockStackAcres(token, { stock: "carrot" }, NOON);
+  const beds = (await listStackAcresUnits(id)).map((unit) => unit.id);
+  const full = await readStackAcresWater(id);
+  Object.assign(broken, { write: "waterStackAcresUnit", lands: false });
+  await farm.waterStackAcresGroup(token, beds, NOON);
+  expect((await listStackAcresUnits(id)).filter((unit) => unit.lastWateredAt !== null)).toHaveLength(2);
+  expect(await readStackAcresWater(id)).toBe(full - 2);
+});
+
+it("tries a Gold refund again when the first try fails", async () => {
+  const { token } = await ready({ write: "", setUp: (owner) => farm.buyStackAcresRestaurant(owner, NOON), buy: async () => undefined, held: async () => 0 });
+  const purse = await gold(token);
+  Object.assign(broken, { write: "creditGoldByProfileLedgered", lands: false });
+  const tooMuch = MENU_RULES.fridgeHolds + 1;
+  await expect(farm.stockStackAcresRestaurant(token, { item: "potato", quantity: tooMuch, from: "market" }, NOON)).rejects.toThrow("can't hold");
+  expect(broken.write).toBeNull();
+  expect(await gold(token)).toBe(purse);
 });

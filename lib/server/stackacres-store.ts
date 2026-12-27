@@ -1375,7 +1375,7 @@ export async function fillStackAcresWater(profileId: string, capacity = WATER_CA
 
 // --- Harvest ledger ---
 
-interface StackAcresHarvestEntry {
+export interface StackAcresHarvestEntry {
   profileId: string;
   unitId: string;
   stock: StackAcresStock;
@@ -1425,24 +1425,27 @@ export async function markStackAcresDonated(profileId: string, itemId: string): 
 }
 
 /** Best-effort: a ledger failure must never fail a settled collection. */
-export async function recordStackAcresHarvest(entry: StackAcresHarvestEntry): Promise<void> {
+export async function recordStackAcresHarvests(entries: readonly StackAcresHarvestEntry[]): Promise<void> {
+  if (entries.length === 0) return;
   const supabase = adminClient();
   if (!supabase) {
-    memoryHarvests.push({ ...entry });
+    memoryHarvests.push(...entries.map((entry) => ({ ...entry })));
     return;
   }
 
-  const { error } = await supabase.from("homestead_harvests").insert({
-    profile_id: entry.profileId,
-    unit_id: entry.unitId,
-    stock: entry.stock,
-    stake: entry.stake,
-    payout: entry.payout,
-    started_at: entry.startedAt,
-    collected_at: entry.collectedAt,
-    permanent: entry.permanent,
-  });
-  if (error) console.error("stackacres.harvest_ledger_failed", { entry, error });
+  const { error } = await supabase.from("homestead_harvests").insert(
+    entries.map((entry) => ({
+      profile_id: entry.profileId,
+      unit_id: entry.unitId,
+      stock: entry.stock,
+      stake: entry.stake,
+      payout: entry.payout,
+      started_at: entry.startedAt,
+      collected_at: entry.collectedAt,
+      permanent: entry.permanent,
+    })),
+  );
+  if (error) console.error("stackacres.harvest_ledger_failed", { entries, error });
 }
 
 // --- Secret ledger: item ids and farm flags, with quantities ---

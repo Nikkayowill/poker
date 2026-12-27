@@ -418,7 +418,8 @@ import {
   takeStackAcresUpkeep,
   readStackAcresSectors,
   readStackAcresUpkeep,
-  recordStackAcresHarvest,
+  recordStackAcresHarvests,
+  type StackAcresHarvestEntry,
   recordStackAcresSectorCleared,
   retireStackAcresUnit,
   waterStackAcresUnit,
@@ -1389,6 +1390,35 @@ async function threeTries<T>(run: () => Promise<T>, failed: (attempt: number, er
   return null;
 }
 
+const SIDE_BY_SIDE = 8;
+
+/**
+ * Runs a guarded write for each entry, a few at a time: one after another, a full field was a database wait per crop.
+ * One failure doesn't stop the rest. It throws only when something failed and nothing `took`.
+ */
+async function sideBySide<T, R>(
+  entries: readonly T[],
+  write: (entry: T) => Promise<R>,
+  took: (result: R) => boolean,
+  failed: (entry: T, error: unknown) => void,
+): Promise<{ entry: T; result: R | null }[]> {
+  const done: { entry: T; result: R | null }[] = [];
+  const errors: unknown[] = [];
+  for (let from = 0; from < entries.length; from += SIDE_BY_SIDE) {
+    const batch = entries.slice(from, from + SIDE_BY_SIDE);
+    const answers = await Promise.allSettled(batch.map((entry) => write(entry)));
+    answers.forEach((answer, i) => {
+      if (answer.status === "rejected") {
+        errors.push(answer.reason);
+        failed(batch[i], answer.reason);
+      }
+      done.push({ entry: batch[i], result: answer.status === "fulfilled" ? answer.value : null });
+    });
+  }
+  if (errors.length > 0 && !done.some(({ result }) => result !== null && took(result))) throw errors[0];
+  return done;
+}
+
 /** Puts goods back after an action failed. Never throws, and one failure does not stop the rest. */
 async function returnItems(
   profileId: string,
@@ -1512,8 +1542,10 @@ async function payReceipt(receipt: PayoutReceipt, walletProfileId: string): Prom
  */
 async function refundGoldLedgered(profileId: string, gold: number, spent: string): Promise<void> {
   if (gold <= 0) return;
-  await creditGoldByProfileLedgered(profileId, gold, spent, "stackacres_refund").catch((error) =>
-    console.error("stackacres.refund_failed", { profileId, gold, spent, error }),
+  // Safe to repeat: the ledger pays one refund per purchase. If all three fail, the nightly sweep pays it.
+  await threeTries(
+    () => creditGoldByProfileLedgered(profileId, gold, spent, "stackacres_refund"),
+    (attempt, error) => console.error("stackacres.refund_failed", { profileId, gold, spent, attempt, error }),
   );
 }
 
@@ -2403,12 +2435,14 @@ export async function runStackAcresHiredHand(
   const day = await farmGrowDay(profile.id, now);
   const picked = pickHiredHandChores(rows, day, irrigated);
 
-  const watered: string[] = [];
-  for (const id of picked.water) {
-    const unit = rows.find((row) => row.id === id);
-    if (!unit) continue;
-    if (await waterStackAcresUnit(unit, now, waterClockFor(unit, day))) watered.push(id);
-  }
+  const thirsty = new Set(picked.water);
+  const waterings = await sideBySide(
+    rows.filter((row) => thirsty.has(row.id)),
+    (unit) => waterStackAcresUnit(unit, now, waterClockFor(unit, day)),
+    (row) => row !== null,
+    (unit, error) => console.error("stackacres.hand_water_failed", { profileId: profile.id, unitId: unit.id, error }),
+  );
+  const watered = waterings.filter(({ result }) => result !== null).map(({ entry }) => entry.id);
   if (watered.length > 0) await recordStoryEvents(profile.id, [{ kind: "watered", count: watered.length }], now);
 
   if (picked.harvest.length > 0) {
@@ -3390,9 +3424,14 @@ export async function waterStackAcres(
 ): Promise<StackAcresView> {
   const unitId = parseUnitId(unitIdInput);
   const profile = await ensureProfile(token);
-  const capacity = waterCapacity(await readStackAcresEquipment(profile.id));
+  const [equipment, rows, day] = await Promise.all([
+    readStackAcresEquipment(profile.id),
+    listStackAcresUnits(profile.id),
+    farmGrowDay(profile.id, now),
+  ]);
+  const capacity = waterCapacity(equipment);
 
-  const unit = await getStackAcresUnit(profile.id, unitId);
+  const unit = rows.find((row) => row.id === unitId);
   if (!unit || unit.status !== "working") {
     throw await refusal(profile.id, now, "Nothing here to water.", 404);
   }
@@ -3402,9 +3441,7 @@ export async function waterStackAcres(
   }
   // Wet ground is a no-op, not a refusal: a phone whose clock runs fast draws a Water button the server disagrees
   // with.
-  const rows = await listStackAcresUnits(profile.id);
   const irrigated = await irrigatedUnitIdsFor(profile.id, rows);
-  const day = await farmGrowDay(profile.id, now);
   if (!isStackAcresUnitDry(unit, day, irrigated.has(unit.id))) return view(profile, now);
 
   const remaining = await adjustStackAcresWater(profile.id, -1, capacity);
@@ -3435,12 +3472,15 @@ export async function waterStackAcresGroup(
   now = new Date(),
 ): Promise<StackAcresView> {
   const profile = await ensureProfile(token);
-  const capacity = waterCapacity(await readStackAcresEquipment(profile.id));
   const named = new Set(unitIdsInput.map((id) => parseUnitId(id)));
 
-  const rows = await listStackAcresUnits(profile.id);
+  const [equipment, rows, day] = await Promise.all([
+    readStackAcresEquipment(profile.id),
+    listStackAcresUnits(profile.id),
+    farmGrowDay(profile.id, now),
+  ]);
+  const capacity = waterCapacity(equipment);
   const irrigated = await irrigatedUnitIdsFor(profile.id, rows);
-  const day = await farmGrowDay(profile.id, now);
   const dry = rows.filter(
     (row) =>
       named.has(row.id) &&
@@ -3452,32 +3492,40 @@ export async function waterStackAcresGroup(
     throw await refusal(profile.id, now, "Nothing here to water.", 404);
   }
 
-  let wateredCount = 0;
-  for (const unit of dry) {
-    const remaining = await adjustStackAcresWater(profile.id, -1, capacity);
-    if (remaining === null) break;
-
-    let watered: StoredStackAcresUnit | null;
-    try {
-      watered = await waterByHand(profile.id, unit, now, day, irrigated);
-    } catch (error) {
-      await adjustStackAcresWater(profile.id, 1, capacity).catch(() => null);
-      // Whatever already went through stays watered. Only throw if nothing did.
-      if (wateredCount === 0) throw error;
-      break;
-    }
-    if (!watered) {
-      await adjustStackAcresWater(profile.id, 1, capacity).catch(() => null);
-      continue;
-    }
-    wateredCount += 1;
-  }
-
-  if (wateredCount === 0) {
+  const poured = await pourWater(profile.id, dry.length, capacity);
+  if (poured === 0) {
     throw await refusal(profile.id, now, "Your watering can is empty. Fill it at the well.", 400);
   }
+  let wateredCount = 0;
+  try {
+    await sideBySide(
+      dry.slice(0, poured),
+      async (unit) => {
+        const watered = await waterByHand(profile.id, unit, now, day, irrigated);
+        if (watered) wateredCount += 1;
+        return watered;
+      },
+      (row) => row !== null,
+      (unit, error) => console.error("stackacres.water_failed", { profileId: profile.id, unitId: unit.id, error }),
+    );
+  } finally {
+    // Whatever wasn't used goes back in the can.
+    if (wateredCount < poured) await adjustStackAcresWater(profile.id, poured - wateredCount, capacity).catch(() => null);
+  }
+  if (wateredCount === 0) throw await refusal(profile.id, now, "That moved on.");
+
   await Promise.all([recordStoryEvents(profile.id, [{ kind: "watered", count: wateredCount }], now), grantSkillXp(profile.id, "farming", SKILL_XP.water * wateredCount)]);
   return view(profile, now);
+}
+
+/** Takes up to `wanted` from the can in one go, and says how much it got. */
+async function pourWater(profileId: string, wanted: number, capacity: number): Promise<number> {
+  let amount = Math.min(wanted, capacity);
+  while (amount > 0) {
+    if ((await adjustStackAcresWater(profileId, -amount, capacity)) !== null) return amount;
+    amount = Math.min(amount - 1, await readStackAcresWater(profileId, capacity));
+  }
+  return 0;
 }
 
 export async function drawStackAcresWater(token: string, now = new Date()): Promise<StackAcresView> {
@@ -5685,13 +5733,18 @@ export async function harvestStackAcres(
   // The Feed Silo settles first, so an animal it would have fed on time is
   // collected on time rather than refused as hungry.
   await runFeedSilo(profile.id, now);
-  const rows = await rowsWithLives(profile.id);
+  const [rows, comfort, day, tool] = await Promise.all([
+    rowsWithLives(profile.id),
+    barnComfortFor(profile.id),
+    farmGrowDay(profile.id, now),
+    readStackAcresToolTier(profile.id),
+  ]);
   // A piped crop is never dry, so it ripens on its own clock; without this it
   // read as dry and could not be brought in.
-  const irrigated = await irrigatedUnitIdsFor(profile.id, rows);
-  const comfort = await barnComfortFor(profile.id);
-  const away = await herdAwayFor(profile.id, rows, now);
-  const day = await farmGrowDay(profile.id, now);
+  const [irrigated, away] = await Promise.all([
+    irrigatedUnitIdsFor(profile.id, rows),
+    herdAwayFor(profile.id, rows, now),
+  ]);
   const roundNow = async (): Promise<StackAcresRoundSnapshot> => ({
     units: toStackAcresUnitSnapshots(rows, now, day, irrigated, comfort, away),
     revision: await readStackAcresRevision(profile.id),
@@ -5748,9 +5801,7 @@ export async function harvestStackAcres(
 
   const planned = settleHarvest(ready.map(candidateOf));
 
-  const tool = await readStackAcresToolTier(profile.id);
-
-  const settled: StoredStackAcresUnit[] = [];
+  const picked: StoredStackAcresUnit[] = [];
   let mucked = 0;
   const settle = async (row: StoredStackAcresUnit): Promise<boolean> => {
     const muckFee = row.permanent ? null : rollMuck(row.stock);
@@ -5769,31 +5820,32 @@ export async function harvestStackAcres(
     const done = await collectStackAcresUnit(row, now, muckFee, restart);
     // Rule 2: a lost race did not happen here; whoever won it was credited instead.
     if (!done) return false;
-    settled.push(row);
+    picked.push(row);
     if (muckFee !== null) mucked += 1;
     if (row.soilSlot !== null && enrichesSoil(row.stock)) {
       await markSoilEnriched(profile.id, row.soilSlot);
     }
     return true;
   };
-  const lost: StoredStackAcresUnit[] = [];
+  const settleAll = (batch: readonly StoredStackAcresUnit[]) =>
+    sideBySide(batch, settle, (done) => done, (row, error) =>
+      console.error("stackacres.harvest_cut_short", { profileId: profile.id, unitId: row.id, ready: ready.length, error }),
+    );
   try {
-    for (const row of ready) {
-      if (!(await settle(row))) lost.push(row);
-    }
+    const lost = new Set((await settleAll(ready)).filter(({ result }) => result === false).map(({ entry }) => entry.id));
     // A guard lost to the Feed Silo or a watering can still be ready: read those again and try once more.
-    if (lost.length > 0) {
+    if (lost.size > 0) {
       const fresh = await rowsWithLives(profile.id);
-      for (const was of lost) {
-        const row = fresh.find((candidate) => candidate.id === was.id);
-        if (row && isStackAcresUnitReady(row, now, day, irrigated.has(row.id), comfort)) await settle(row);
-      }
+      await settleAll(fresh.filter((row) => lost.has(row.id) && isStackAcresUnitReady(row, now, day, irrigated.has(row.id), comfort)));
     }
   } catch (error) {
     // What was already picked is off the beds, so it still has to reach the shelf. The rest stays ready.
-    if (settled.length === 0) throw error;
-    console.error("stackacres.harvest_cut_short", { profileId: profile.id, settled: settled.length, ready: ready.length, error });
+    if (picked.length === 0) throw error;
+    console.error("stackacres.harvest_retry_failed", { profileId: profile.id, picked: picked.length, error });
   }
+  // They finish in any order; the answer lists them in the farm's own.
+  const place = new Map(ready.map((row, i) => [row.id, i]));
+  const settled = picked.sort((a, b) => place.get(a.id)! - place.get(b.id)!);
 
   if (settled.length === 0) {
     throw await refusal(profile.id, now, "That moved on.");
@@ -5839,26 +5891,11 @@ export async function harvestStackAcres(
   adoptCommittedRevision(revision);
   const credited = revision === null ? [] : credits;
 
-  for (const line of actual.lines) {
-    const row = settled.find((candidate) => candidate.id === line.unitId);
-    if (!row) continue;
-    await recordStackAcresHarvest({
-      profileId: profile.id,
-      unitId: line.unitId,
-      stock: line.stock,
-      stake: row.stake,
-      payout: line.gold,
-      startedAt: row.startedAt,
-      collectedAt: now.toISOString(),
-      // For owned stock `stake` is notional; this flag tells them apart.
-      permanent: row.permanent,
-    });
-  }
-
   const settledByStock = new Map<StackAcresStock, number>();
   for (const row of settled) settledByStock.set(row.stock, (settledByStock.get(row.stock) ?? 0) + 1);
   const animalsCollected = settled.filter((row) => isHerdStock(row.stock)).length;
   await Promise.all([
+    recordStackAcresHarvests(harvestEntries(profile.id, settled, actual.lines, now)),
     recordStoryEvents(
       profile.id,
       [...settledByStock].map(([stock, count]) => ({ kind: "harvested", stock, count })),
@@ -5880,6 +5917,30 @@ export async function harvestStackAcres(
       careBonus: settled.reduce((total, row) => total + (row.careBonus ?? 0), 0),
     },
   };
+}
+
+function harvestEntries(
+  profileId: string,
+  rows: readonly StoredStackAcresUnit[],
+  lines: readonly { readonly unitId: string; readonly gold: number }[],
+  now: Date,
+): StackAcresHarvestEntry[] {
+  const gold = new Map(lines.map((line) => [line.unitId, line.gold]));
+  return rows.flatMap((row) => {
+    const payout = gold.get(row.id);
+    if (payout === undefined) return [];
+    return [{
+      profileId,
+      unitId: row.id,
+      stock: row.stock,
+      stake: row.stake,
+      payout,
+      startedAt: row.startedAt,
+      collectedAt: now.toISOString(),
+      // For owned stock `stake` is notional; this flag tells them apart.
+      permanent: row.permanent,
+    }];
+  });
 }
 
 /** If the replant fails the harvest still stands and no seed is spent. */
@@ -5960,20 +6021,7 @@ export async function shipStackAcresLivestock(
     throw await refusal(profile.id, now, "That moved on.");
   }
 
-  for (const row of ready) {
-    const line = lines.find((candidate) => candidate.unitId === row.id);
-    if (!line) continue;
-    await recordStackAcresHarvest({
-      profileId: profile.id,
-      unitId: row.id,
-      stock: row.stock,
-      stake: row.stake,
-      payout: line.gold,
-      startedAt: row.startedAt,
-      collectedAt: now.toISOString(),
-      permanent: row.permanent,
-    });
-  }
+  await recordStackAcresHarvests(harvestEntries(profile.id, ready, lines, now));
 
   await payReceipt(receipt, profile.id);
 

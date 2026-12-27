@@ -28,6 +28,6 @@ footprints and server walkability. It leaves crop and acre masks intact.
 After regenerating the City, Homestead or workshop, run
 `node art/stackacres-td/limezu/waterfront.mjs` from the repository root.
 It finishes the City collision grid, places both waterfronts and builds the
-workshop interior. Run it after the area, animation and farmyard exports.
+workshop interior. Run it after the area, animation and farmyard exports, before overview.py.
 The two outdoor decor atlases use one pixel per world unit. Their flat
 layers sit above the water film and below the farmer.

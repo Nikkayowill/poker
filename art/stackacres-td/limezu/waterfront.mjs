@@ -134,12 +134,10 @@ function workshop(room) {
   // Set the toolbox on the cutting bench instead of behind it.
   const toolbox = room.props.find(p => p.frame === "i21_0");
   Object.assign(toolbox, { x: 242, y: 145, ay: 51, blocks: [] });
-  const project = ["i16_0", "i17_0", "i18_0", "i19_0"];
+  const project = { i16_0: 85, i17_0: 53, i18_0: 92, i19_0: 61 };
   for (const p of room.props) {
-    if (project.includes(p.frame) && p.x > 100) {
-      p.x -= 48;
-      p.blocks = p.blocks.map(([x, y]) => [x - 3, y]);
-    }
+    if (project[p.frame]) p.x = project[p.frame];
+    if (p.frame === "i18_0") p.blocks = [[5, 7], [6, 7]];
     if (p.blocks.length) {
       for (let i = 0; i < 4; i++) box(p.x - p.ax + i, p.y - 2 + i, p.w, 1, i < 3 ? "68403b" : "905343");
     }
@@ -266,27 +264,98 @@ function ripples(x, y, w, h, count) {
   }
 }
 
-// Remove the old railing and overlapping canopy masks on the park lawns.
-// Movement already bounds the map. The extended canal's north bank is dry too.
-function openPark(area) {
-  const water = new Set(area.ambient.pond.map(String));
-  area.blocked = area.blocked.filter(([x, y]) => {
-    const park = x < 37 && y >= 36;
-    const bank = x >= 67 && x < area.width - 1 && y === 56;
-    return !(park || bank) || water.has(String([x, y]));
-  });
+// The canal reaches the east edge, isolating its dry south bank. Align a
+// two-tile footbridge with the clearing between the moored boats.
+const bridge = { x: 86, y: 57, width: 2, height: 5 };
+function footbridge(tile) {
+  const left = bridge.x * tile, top = bridge.y * tile;
+  const w = bridge.width * tile, h = bridge.height * tile;
+  frame(left, top - 4, w, h + 8, ink, "693e40");
+  for (let j = -4; j < h + 4; j += 4) {
+    box(left + 1, top + j, w - 2, 3, j % 8 ? "c67d4f" : "b76b43");
+    box(left + 1, top + j, w - 2, 1, "eeb36c");
+    box(left + 4 + rand(9), top + j + 1, 3 + rand(8), 1, "9b5a43");
+  }
+  for (const dx of [0, w - 1]) {
+    frame(left + dx - 2, top - 4, 5, h + 8, ink, "8a4b39");
+    box(left + dx - 1, top - 4, 1, h + 8, "ffd28a");
+    for (const j of [0, h / 2, h]) post(left + dx, top + j);
+  }
+}
 
-  // Leave the opening under the pergola clear. The shelf's west end is
-  // hidden under Lena's roof. Her porch step is walkable.
-  // Keep a single back wall across each building for the depth sorter.
-  // Roof peaks over otherwise transparent rows draw above passers-by.
+// World tile bounds of the street-level walls, inclusive. Floors above these
+// rows are scenery. Keep the exported door openings and fire engine apron.
+const walls = {
+  postoffice: [28, 10, 35, 12],
+  "home:manager": [1, 15, 6, 17],
+  "home:mabel": [6, 15, 13, 17],
+  "home:gus": [14, 15, 21, 17],
+  "home:priya": [47, 18, 56, 20],
+  "home:hank": [58, 18, 64, 20],
+  "home:tomas": [1, 31, 7, 33],
+  "home:lena": [1, 57, 8, 59],
+  tailor: [25, 22, 30, 24],
+  grocery: [32, 22, 37, 24],
+  bakery: [39, 23, 45, 25],
+  inn: [11, 30, 18, 34],
+  salebarn: [59, 35, 66, 38],
+  chapel: [2, 42, 6, 44],
+  elevator: [54, 50, 60, 52],
+  generalstore: [38, 50, 44, 52],
+  millrow: [45, 50, 51, 52],
+  mill: [64, 51, 65, 53],
+  markethall: [18, 50, 35, 53],
+  gym: [69, 19, 75, 21],
+  policestation: [77, 19, 83, 21],
+  firestation: [85, 16, 100, 20],
+  restaurant: [45, 33, 51, 36],
+};
+
+async function cityFootprints(area, dir) {
+  // The movement grid already bounds the map. Only open water needs a
+  // terrain mask. The old perimeter, canopy and park rail masks hid paths.
+  area.ambient.pond = area.ambient.pond.filter(([x, y]) =>
+    x < bridge.x || x >= bridge.x + bridge.width || y < bridge.y || y >= bridge.y + bridge.height);
+  area.blocked = area.ambient.pond.map(([x, y]) => [x, y]);
+  const buildings = area.props.filter(p => walls[p.tag] && p.blocks.length);
+  for (const p of buildings) {
+    const [west, back, east, front] = walls[p.tag];
+    p.blocks = p.blocks.filter(([x, y]) => west <= x && x <= east && back <= y && y <= front);
+  }
+
+  // Some yards were dressed before the tall houses went in. Don't leave a
+  // second, invisible wall of fence, sheds or tree trunks under the roofs.
   for (const p of area.props) {
-    if (p.frame === "c162_0") p.blocks = [[14, 56], [17, 56]];
-    if (p.frame === "c138_0") p.blocks = [[9, 49], [10, 49]];
+    if (buildings.includes(p) || !p.blocks.length) continue;
+    if (p.frame === "c162_0") p.blocks = [[14, 56], [17, 56]]; // pergola feet
+    if (p.frame === "c138_0") p.blocks = [[9, 49], [10, 49]]; // flower shelf
     if (p.frame === "c123_0") p.blocks = p.blocks.filter(([, y]) => y === 39);
-    if (p.tag === "home:lena") p.blocks = p.blocks.filter(([x, y]) => x < 9 && y >= 50 && y < 60);
-    if (p.tag === "chapel") p.blocks = p.blocks.filter(([, y]) => y >= 38);
-    if (p.tag === "markethall") p.blocks = p.blocks.filter(([, y]) => y >= 41);
+    if (p.frame === "c134_0" || p.frame === "c135_0") p.blocks = []; // open lean-to
+    p.blocks = p.blocks.filter(([x, y]) => !buildings.some(b =>
+      b.y > p.y && (y + 0.5) * area.tile >= b.y - b.ay &&
+      (x + 0.5) * area.tile >= b.x - b.ax && (x + 0.5) * area.tile < b.x - b.ax + b.w));
+  }
+
+  // A sliver of trim, a wheel or a couple of transparent pixels across a
+  // tile boundary don't warrant blocking a whole adjacent square.
+  const { frames } = JSON.parse(readFileSync(dir + "/props.json"));
+  const { data, info } = await sharp(dir + "/props.png").extractChannel("alpha").raw().toBuffer({ resolveWithObject: true });
+  const tile = area.tile;
+  for (const p of area.props) {
+    if (!p.blocks.length || p.sway) continue;
+    if (p.tag === "crane") p.blocks = []; // small fish sign beside the shop
+    if (p.tag === "cross") p.blocks = p.blocks.filter(([, y]) => y >= 30); // statue plinth
+    const frame = frames[p.frame].frame;
+    p.blocks = p.blocks.filter(([x, y]) => {
+      const left = x * tile - (p.x - p.ax), top = y * tile - (p.y - p.ay);
+      let solid = 0;
+      for (let v = Math.max(0, top); v < Math.min(top + tile, frame.h); v++) {
+        for (let u = Math.max(0, left); u < Math.min(left + tile, frame.w); u++) {
+          if (data[(frame.y + v) * info.width + frame.x + u] >= 96) solid++;
+        }
+      }
+      return solid >= tile * tile / 8;
+    });
   }
 }
 
@@ -312,7 +381,7 @@ async function exportArea(name, paint) {
   function lamp(x, y) {
     if (!area.lights.some(l => l.x === x && l.y === y)) area.lights.push({ kind: "lamp", x, y });
   }
-  if (name === "city") openPark(area);
+  if (name === "city") await cityFootprints(area, dir);
   paint(area, place, lamp);
   if (images.length) {
     await sharp({ create: { width, height, channels: 4, background: "#00000000" } })
@@ -393,6 +462,7 @@ await exportArea("city", (area, place, lamp) => {
   flags(982, 898, 60);
   lamp(784, 870);
   lamp(814, 974);
+  footbridge(area.tile);
   place("quay", true);
 
   // Leave the head of the pier clear for the lantern.

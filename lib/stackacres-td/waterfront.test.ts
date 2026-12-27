@@ -34,7 +34,7 @@ it.each([
 });
 
 it("keeps the pergola posts, buildings, trunks and water solid and connects the park to every cast", () => {
-  for (const [x, y] of [[14, 56], [17, 56], [4, 55], [4, 42], [26, 48], [15, 63], ...city.ambient.pond]) {
+  for (const [x, y] of [[14, 56], [17, 56], [4, 58], [4, 42], [26, 52], [15, 63], ...city.ambient.pond]) {
     expect(grid.blocked.has(tileKey(x, y)), tileKey(x, y)).toBe(true);
   }
   for (const { anchor } of CITY_BANKS) {

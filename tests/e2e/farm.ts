@@ -49,7 +49,7 @@ export async function admitGuest(context: BrowserContext): Promise<string> {
 
 export async function pickSaveOne(page: Page) {
   await page.getByRole("button", { name: "Play", exact: true }).click({ timeout: 30_000 });
-  await page.getByRole("button", { name: "Open farm save 1" }).click({ timeout: 30_000 });
+  await page.getByRole("button", { name: /Open farm save 1|Start a new farm in save slot 1/ }).click({ timeout: 30_000 });
 }
 
 export async function enterFarm(page: Page, query = "") {

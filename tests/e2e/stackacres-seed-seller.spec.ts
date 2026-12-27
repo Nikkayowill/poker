@@ -100,6 +100,6 @@ test("a tab whose farm was replaced goes back to the save list", async ({ contex
   await expect(title).toBeVisible();
   await expect(title).toContainText("That farm save is gone.");
   await page.unroute("**/api/stackacres");
-  await title.getByRole("button", { name: "Open farm save 1" }).click();
+  await title.getByRole("button", { name: /Open farm save 1|Start a new farm in save slot 1/ }).click();
   await expect(title).toHaveCount(0);
 });

@@ -15,7 +15,7 @@ import type { PlayerProfile } from "@/lib/profile/types";
 import { HomeScreenButton } from "@/components/pwa/stackacres-home-screen";
 import { StackAcresKeyboardSettings } from "../stackacres-td/keyboard-settings";
 import { StackAcresLake } from "./stackacres-lake";
-import { dropCachedStackAcresView } from "@/lib/stackacres/save-visit";
+import { dropCachedStackAcresView, neverPlayed } from "@/lib/stackacres/save-visit";
 import { StackAcresPixelIcon } from "./stackacres-pixel-icon";
 
 interface StackAcresPlayScreenProps {
@@ -121,7 +121,7 @@ export function StackAcresPlayScreen({ notice, onStart, onSaveChosen, willOpen, 
       if (response.status === 409) setSavesNonce((n) => n + 1);
       if (!response.ok) throw new Error(data?.error ?? "Could not open that farm save.");
       await onSaveChosen(`${slot}:${save.generation}`);
-      await startFarm(music, !save.exists);
+      await startFarm(music, neverPlayed(save));
     } catch (error) {
       stopAmbience();
       stopStackAcresMusic();
@@ -301,6 +301,7 @@ function StackAcresSaveSlotsPanel({
           {loading && <p className="sa-save-status" role="status">Loading farm saves…</p>}
           {!loading && slots.map((slot) => {
             const busy = selectingSlot === slot.slot;
+            const fresh = neverPlayed(slot);
             const lastPlayed = slot.lastPlayedAt ? new Date(slot.lastPlayedAt).toLocaleDateString() : null;
             if (naming === slot.slot) {
               const name = farmName.trim();
@@ -362,16 +363,16 @@ function StackAcresSaveSlotsPanel({
                     if (slot.exists) onSelect(slot.slot);
                     else { tapSound(); setFarmName(""); setNaming(slot.slot); }
                   }}
-                  aria-label={slot.exists ? `Open farm save ${slot.slot}` : `Start a new farm in save slot ${slot.slot}`}
+                  aria-label={!fresh ? `Open farm save ${slot.slot}` : `Start a new farm in save slot ${slot.slot}`}
                 >
-                  <span className="sa-save-card-icon"><StackAcresPixelIcon name={slot.exists ? "journal" : "plus"} /></span>
+                  <span className="sa-save-card-icon"><StackAcresPixelIcon name={fresh ? "plus" : "journal"} /></span>
                   <span className="sa-save-card-copy">
                     <strong>{slot.exists ? (slot.name ?? `Farm ${slot.slot}`) : `Empty slot ${slot.slot}`}</strong>
-                    <span>{busy ? "Opening farm…" : slot.exists ? (lastPlayed ? `Last played ${lastPlayed}` : "Ready to play") : "Start a new farm"}</span>
+                    <span>{busy ? "Opening farm…" : fresh ? "Start a new farm" : lastPlayed ? `Last played ${lastPlayed}` : "Ready to play"}</span>
                   </span>
                   <span className="sa-save-card-action" aria-hidden="true">{busy ? "…" : "›"}</span>
                 </button>
-                {slot.exists && (
+                {!fresh && (
                   <button
                     type="button"
                     className="sa-save-delete-open"

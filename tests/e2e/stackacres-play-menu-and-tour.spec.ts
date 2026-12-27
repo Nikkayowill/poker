@@ -113,7 +113,7 @@ test("landscape title keeps the controls on the right and the lake visible throu
     expect(await frame()).toBe(still);
 
     await play.tap();
-    const save = page.getByRole("button", { name: "Open farm save 1" });
+    const save = page.getByRole("button", { name: /Open farm save 1|Start a new farm in save slot 1/ });
     await save.tap();
     await expect(save).toContainText("Opening farm");
     resume();

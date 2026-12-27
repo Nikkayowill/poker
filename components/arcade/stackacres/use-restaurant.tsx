@@ -10,7 +10,7 @@ import { gameHourAt } from "@/lib/stackacres/clock";
 import { inService, restaurantStatus, settleRestaurant, type RestaurantState, type RestaurantView } from "@/lib/stackacres/restaurant";
 import { COOK_MIN_MS, type CookStep } from "@/lib/stackacres/restaurant-cooking";
 import { restaurantPlan } from "@/lib/stackacres/restaurant-layout";
-import { managerGreeting, managerNeedsLine, managerShiftOffer } from "@/lib/stackacres/restaurant-manager";
+import { managerCanWork, managerGreeting, managerNeedsLine, managerShiftOffer } from "@/lib/stackacres/restaurant-manager";
 import { dishLabel, platePicture, type Venue, type DishId } from "@/lib/stackacres/restaurant-menu";
 import { EMPLOYEE_PATIENCE, SERVICE, YOU, carriedPlate, cookSeed, plateToPickUp, shiftAt, ticketFor, ticketStatus, type TicketStatus } from "@/lib/stackacres/restaurant-shift";
 import { RestaurantPicture } from "./grocery-art";
@@ -129,12 +129,13 @@ export function useRestaurant({
     status: state ? restaurantStatus(state, now) : { title: "Closed", fix: "The manager is still setting up." },
     staffCount: state?.staff.length ?? 0,
     hasOpenOrders: Boolean(state?.shift.tickets.length || state?.shift.waiting.length),
+    employeeShift: Boolean(state?.shift.employee),
   }), [now, state]);
   const openManager = useCallback(() => setManagerLine(managerGreeting(managerContext)), [managerContext]);
   const askManagerForShift = useCallback(() => {
-    if (!managerContext.status.fix) setManagerApproved(true);
+    if (managerCanWork(managerContext) || !managerContext.status.fix) setManagerApproved(true);
     setManagerLine(managerShiftOffer(managerContext));
-    setNotice(managerContext.status.fix ? "Marlowe needs the room ready first." : "Marlowe put you on the floor.");
+    setNotice(managerContext.status.fix && !managerCanWork(managerContext) ? "Marlowe needs the room ready first." : "Marlowe put you on the floor.");
   }, [managerContext]);
   const askManagerNeeds = useCallback(() => setManagerLine(managerNeedsLine(managerContext)), [managerContext]);
   const openManagerDesk = useCallback(() => {

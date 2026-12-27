@@ -45,21 +45,21 @@ Restaurant service also passed: order, walk away, prep, cook, plate, pick up, se
 
 ## Defects found and fixed
 
-| Branch | Problem | Fix |
+| PR | Problem | Fix |
 |---|---|---|
-| `fix/stackacres-hen-feed` | Hens ate the farm's Wheat with a full Feed Sack, while the screen showed the sack going down | The server uses the sack first |
-| `fix/stackacres-hen-feed` | Feeding a pen blamed feed when Straw was missing | It names Straw |
-| `fix/stackacres-hen-feed` | Buying a crop outright could take Gold and give nothing if the bed failed to load | The bed is read before Gold is taken |
-| `fix/stackacres-coop-fences` | Fence sections behind a coop, or against another section, were refused | A fence section no longer needs a clear square in front |
-| `fix/stackacres-coop-fences` | A Far Field coop counted Homestead fences, and only the first coop was checked | Each coop is checked on its own map |
-| `fix/stackacres-homestead-building-ground` | Beds, fences, animals and sprinklers could go inside Homestead buildings, and buildings on top of them | Each is refused with a reason |
-| `fix/stackacres-homestead-building-ground` | A Homestead building blocked the square with the same number in the Far Field | Each map is checked on its own |
+| #958 | Hens ate the farm's Wheat with a full Feed Sack, while the screen showed the sack going down | The server uses the sack first |
+| #958 | Feeding a pen blamed feed when Straw was missing | It names Straw |
+| #958 | Buying a crop outright could take Gold and give nothing if the bed failed to load | The bed is read before Gold is taken |
+| #959 | Fence sections behind a coop, or against another section, were refused | A fence section no longer needs a clear square in front |
+| #959 | A Far Field coop counted Homestead fences, and only the first coop was checked | Each coop is checked on its own map |
+| #960 | Beds, fences, animals and sprinklers could go inside Homestead buildings, and buildings on top of them | Each is refused with a reason |
+| #960 | A Homestead building blocked the square with the same number in the Far Field | Each map is checked on its own |
 
 Checks on all four branches together: 7,308 unit tests pass and 71 are skipped, types are clean, lint has no errors, and the production build passes. The browser, integrity and SQL suites were not run.
 
 ## Pixel art
 
-`art/stackacres-launch-polish` recolours existing art without changing any outline: an orange rope and stitches on the carrot seed pouch, pale trim and eave shadows on four small sheds, and warm light on Ray's portrait. The amber leaf from `ui/title.png` was not done: that picture has no amber leaf in it, and the game does not use the file.
+#961 recolours existing art without changing any outline: an orange rope and stitches on the carrot seed pouch, pale trim and eave shadows on four small sheds, and warm light on Ray's portrait. The amber leaf from `ui/title.png` was not done: that picture has no amber leaf in it, and the game does not use the file.
 
 ## For Kayo to decide
 

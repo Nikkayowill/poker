@@ -29,11 +29,14 @@ The one list of launch work. Claude and Codex both read it before starting and u
 | # | Work | Branch | State |
 |---|---|---|---|
 | 1 | On a fresh farm, follow the first-day check above. Find the Feed Grinder, make Flour and bake Bread. Record the first step that needs help and the Gold spent on equipment. Watch carrot income, bread sales and house rent, which changed in #953 | | Rules pass on a local server: 700 Gold on equipment, bread on farm day 6. See the [playtest](stackacres-playtest-2026-12-27.md). Still to do: one run by hand to see whether a player finds the Feed Grinder |
-| 2 | Build a coop, add four fence sections against it and buy a hen outright. Feed it, reopen the farm the next day and check progress, Straw and Gold | `fix/stackacres-hen-feed`, `fix/stackacres-coop-fences`, `fix/stackacres-homestead-building-ground` | Done on a local server. It turned up fence, feed and placement bugs, fixed on these branches and waiting for review |
+| 2 | Build a coop, add four fence sections against it and buy a hen outright. Feed it, reopen the farm the next day and check progress, Straw and Gold | #958, #959, #960 | Done on a local server. It turned up fence, feed and placement bugs, fixed in these pull requests and waiting for review |
 | 3 | Check bush movement and restaurant service by hand. Their browser checks timed out in the [26 December review](stackacres-sprint-review-2026-12-26.md) | | Restaurant rules pass on a local server. Walking through bushes and a shift by hand are not done |
-| 4 | Check the farm on a real iPhone and Android, portrait and landscape, including Add to Home Screen. Do this before ads | | Not done. Needs real phones |
+| 4 | Check the farm on a real iPhone and Android, portrait and landscape, including Add to Home Screen. Do this before ads | | Not done. Needs real phones. Include the opening: Skip, the farm mute, and Play intro where the browser blocks sound. `?intro=1` replays it |
 | 5 | Check that the live rate limit actually stops repeated requests. Both Upstash variables are reported set in Vercel | | Not done. Send 45 quick requests to `/api/stackacres/save-slots` on the live site. After 30 in a minute they should return 429 |
 | 6 | Run the StackAcres checks in [the launch checklist](launch-checklist.md#stackacres) on the live site before opening invitations | | The rules pass on a local server, except two entries that no longer match the game. Not done on the live site |
+| 7 | Show an amber leaf as a small cue before the opening | | Not done. `ui/title.png` has no amber leaf in it, so this needs a new drawing or a different source |
+
+Item 7 comes from the pixel art list that #954 added. Its other three parts are in #961.
 
 Keep invitations and public release separate from the playtest.
 
@@ -45,13 +48,16 @@ Not needed for the web launch. Check landscape, background and resume on a physi
 
 | PR | What | Next step |
 |---|---|---|
-| #955 | This to-do list. No game changes | Review. The playtest update is built on it |
+| #955 | The first version of this list | Replaced by this file, which includes it |
+| #958 | Hen feed, the Straw message and outright crop purchases | Review |
+| #959 | Coop fence sections | Review. Merge before #960 |
+| #960 | Nothing goes inside a Homestead building | Review after #959 |
+| #961 | Seed pouch, shed trim and Ray's portrait | Look at the art, then merge |
 | #956 | A longer opening with sound | Check playback on a real phone. It also edits this file |
 | #957 | Restaurant manager | Check it against the no new gameplay rule. It also edits this file |
 
 ## Not in a pull request
 
-- `fix/stackacres-hen-feed`, `fix/stackacres-coop-fences`, `fix/stackacres-homestead-building-ground` and `art/stackacres-launch-polish`: finished and tested on 27 December. Merge the coop fences before the building ground, which is built on it. The other two can go in any order.
 - `feat/farm-journal`: uncommitted. Milestones shipped in #940 instead, so this looks replaced.
 - `marketing/acres-beta-copy`: uncommitted Homestead yard changes and Facebook copy from 24 December. Not compared with the #929 facelift.
 

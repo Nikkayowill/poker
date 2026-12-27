@@ -1,49 +1,89 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import type { IntroPanel } from "@/lib/stackacres/intro";
+import { INTRO_ASSETS } from "@/lib/stackacres/intro";
+import type { FarmerLook } from "@/lib/stackacres/wardrobe/types";
+import { bakeLookImage } from "./wardrobe-bake";
+import { drawArrival } from "./arrival-film";
 
-/**
- * The intro's panels (lib/stackacres/intro.ts), one at a time over black. A tap, Enter or Space moves on,
- * Skip or Escape ends it, and the last panel's tap ends it too.
- */
-export function StackAcresIntro({ panels, onDone }: { panels: readonly IntroPanel[]; onDone: () => void }) {
-  const [index, setIndex] = useState(0);
-  const root = useRef<HTMLDivElement | null>(null);
+async function picture(src: string) {
+  const image = new Image();
+  image.src = src;
+  await image.decode();
+  return image;
+}
+
+interface IntroProps {
+  look: FarmerLook | null;
+  muted: boolean;
+  onDone: () => void;
+}
+
+export function StackAcresIntro({ look, muted, onDone }: IntroProps) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const audio = useRef<HTMLAudioElement>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [needsTap, setNeedsTap] = useState(false);
+  const [failed, setFailed] = useState(false);
+
   useEffect(() => {
-    root.current?.focus({ preventScroll: true });
-  }, []);
-  const panel = panels[index];
-  if (!panel) return null;
-  const next = () => (index + 1 < panels.length ? setIndex(index + 1) : onDone());
+    const modal = dialog.current!;
+    const track = audio.current!;
+    const context = canvas.current!.getContext("2d");
+    modal.showModal();
+    let active = true;
+    let frame = 0;
+    async function start() {
+      if (!context) throw new Error("Canvas unavailable");
+      const [valley, coach, farmer, ray] = await Promise.all([
+        picture(INTRO_ASSETS.valley),
+        picture(INTRO_ASSETS.coach),
+        look ? bakeLookImage(look) : picture(INTRO_ASSETS.farmer),
+        picture(INTRO_ASSETS.ray),
+      ]);
+      if (!active) return;
+      const cast = { valley, coach, farmer, ray };
+      let last = -1;
+      const paint = () => {
+        const tick = Math.floor(track.currentTime * 24);
+        if (last !== tick) drawArrival(context, cast, tick / 24);
+        last = tick;
+        if (active) frame = requestAnimationFrame(paint);
+      };
+      paint();
+      // Mobile browsers may require a fresh gesture after the wardrobe save.
+      await track.play().catch(() => {
+        if (active) setNeedsTap(true);
+      });
+    }
+    void start().catch(() => {
+      if (active) setFailed(true);
+    });
+    return () => {
+      active = false;
+      cancelAnimationFrame(frame);
+      track.pause();
+      modal.close();
+    };
+  }, [look]);
+
+  useEffect(() => {
+    if (failed) onDone();
+  }, [failed, onDone]);
+
   return (
-    <div
-      ref={root}
-      className="sa-intro"
-      tabIndex={0}
-      onClick={next}
-      onKeyDown={(event) => {
-        if (event.key === "Enter" || event.key === " ") {
-          event.preventDefault();
-          next();
-        } else if (event.key === "Escape") onDone();
-      }}
-    >
-      {/* eslint-disable-next-line @next/next/no-img-element -- a full-screen still */}
-      <img key={panel.image} src={panel.image} alt="" className="sa-intro-image" />
-      <p className="sa-intro-text" aria-live="polite">
-        {panel.text}
-      </p>
-      <button
-        type="button"
-        className="sa-intro-skip"
-        onClick={(event) => {
-          event.stopPropagation();
-          onDone();
-        }}
-      >
-        Skip
-      </button>
-    </div>
+    <dialog ref={dialog} className="sa-intro" aria-label="Homecoming" onCancel={onDone}
+      onKeyDown={(event) => event.stopPropagation()}>
+      <canvas ref={canvas} width={1280} height={720} className="sa-intro-image" role="img"
+        aria-label="Your farmer steps off the bus. Granddaddy Ray says, ‘Welcome home, kiddo.’ Together you look up the hill at the farm." />
+      <audio ref={audio} muted={muted} src={INTRO_ASSETS.sound} onEnded={onDone} onError={onDone} />
+      {needsTap && (
+        <button type="button" className="sa-intro-play" onClick={() => {
+          setNeedsTap(false);
+          void audio.current?.play().catch(onDone);
+        }}>Play intro</button>
+      )}
+      <button type="button" className="sa-intro-skip" onClick={onDone}>Skip</button>
+    </dialog>
   );
 }

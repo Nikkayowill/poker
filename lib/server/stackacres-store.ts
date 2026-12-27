@@ -367,6 +367,8 @@ export async function countOccupiedStackAcresUnits(
 export async function createStackAcresUnit(
   profileId: string,
   entry: {
+    /** Chosen by the caller when it has to ask afterwards whether this very one was saved. */
+    id?: string;
     stock: StackAcresStock;
     stake: number;
     yieldQuantity: number;
@@ -395,7 +397,7 @@ export async function createStackAcresUnit(
       if (taken) throw new SoilSlotConflictError();
     }
     const unit: StoredStackAcresUnit = {
-      id: randomUUID(),
+      id: entry.id ?? randomUUID(),
       profileId,
       stock: entry.stock,
       status: "working",
@@ -427,6 +429,7 @@ export async function createStackAcresUnit(
   const { data, error } = await supabase
     .from("homestead_units")
     .insert({
+      ...(entry.id ? { id: entry.id } : {}),
       profile_id: profileId,
       stock: entry.stock,
       status: "working",
@@ -1372,7 +1375,7 @@ export async function fillStackAcresWater(profileId: string, capacity = WATER_CA
 
 // --- Harvest ledger ---
 
-interface StackAcresHarvestEntry {
+export interface StackAcresHarvestEntry {
   profileId: string;
   unitId: string;
   stock: StackAcresStock;
@@ -1422,24 +1425,27 @@ export async function markStackAcresDonated(profileId: string, itemId: string): 
 }
 
 /** Best-effort: a ledger failure must never fail a settled collection. */
-export async function recordStackAcresHarvest(entry: StackAcresHarvestEntry): Promise<void> {
+export async function recordStackAcresHarvests(entries: readonly StackAcresHarvestEntry[]): Promise<void> {
+  if (entries.length === 0) return;
   const supabase = adminClient();
   if (!supabase) {
-    memoryHarvests.push({ ...entry });
+    memoryHarvests.push(...entries.map((entry) => ({ ...entry })));
     return;
   }
 
-  const { error } = await supabase.from("homestead_harvests").insert({
-    profile_id: entry.profileId,
-    unit_id: entry.unitId,
-    stock: entry.stock,
-    stake: entry.stake,
-    payout: entry.payout,
-    started_at: entry.startedAt,
-    collected_at: entry.collectedAt,
-    permanent: entry.permanent,
-  });
-  if (error) console.error("stackacres.harvest_ledger_failed", { entry, error });
+  const { error } = await supabase.from("homestead_harvests").insert(
+    entries.map((entry) => ({
+      profile_id: entry.profileId,
+      unit_id: entry.unitId,
+      stock: entry.stock,
+      stake: entry.stake,
+      payout: entry.payout,
+      started_at: entry.startedAt,
+      collected_at: entry.collectedAt,
+      permanent: entry.permanent,
+    })),
+  );
+  if (error) console.error("stackacres.harvest_ledger_failed", { entries, error });
 }
 
 // --- Secret ledger: item ids and farm flags, with quantities ---
@@ -1819,13 +1825,15 @@ export async function listStackAcresMachines(profileId: string): Promise<StoredM
   return (data as MachineDbRow[]).map(machineFromRow);
 }
 
+/** Null when the farm already has one of that kind. */
 export async function createStackAcresMachine(
   profileId: string,
   kind: MachineKind,
   /** The game clock's "now", so a machine's build time agrees with every
    *  other clock (the Feed Silo never feeds a hunger from before it). */
   placedAt: Date = new Date(),
-): Promise<StoredMachine> {
+  id: string = randomUUID(),
+): Promise<StoredMachine | null> {
   const supabase = adminClient();
   const now = placedAt.toISOString();
 
@@ -1833,10 +1841,10 @@ export async function createStackAcresMachine(
     if ([...memoryMachines.values()].some((m) => m.profileId === profileId && m.kind === kind)) {
       // Mirrors homestead_machines_one_per_kind. Memory mode has no unique
       // index, so the check lives here or the two modes disagree.
-      throw new Error("You already have one of those.");
+      return null;
     }
     const machine: StoredMachine = {
-      id: randomUUID(),
+      id,
       profileId,
       kind,
       status: "idle",
@@ -1857,9 +1865,10 @@ export async function createStackAcresMachine(
 
   const { data, error } = await supabase
     .from("homestead_machines")
-    .insert({ profile_id: profileId, kind, status: "idle", version: 1, created_at: now })
+    .insert({ id, profile_id: profileId, kind, status: "idle", version: 1, created_at: now })
     .select(MACHINE_COLUMNS)
     .single();
+  if (error?.code === "23505") return null;
   if (error) throw new Error(`Could not place that: ${error.message}`);
   return machineFromRow(data as MachineDbRow);
 }

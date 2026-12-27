@@ -1,4 +1,7 @@
+import { createHash } from "crypto";
 import { describe, expect, it } from "vitest";
+import { cropFieldObstaclePlacements } from "@/lib/stackacres/crop-field-obstacles";
+import { farFieldObstaclePlacements } from "@/lib/stackacres/far-field-obstacles";
 import { LAND_OBSTACLES } from "@/lib/stackacres/land-clearing";
 import { tileKey } from "./movement";
 import { dealLandObstacles, type LandField } from "./land-obstacles";
@@ -33,5 +36,14 @@ describe("dealLandObstacles", () => {
     const placed = dealLandObstacles(LAND_OBSTACLES.wallow, field({ blocked, from: { tx: 1, ty: 5 } }), 9);
     expect(placed.some((p) => p.tx === 10 && p.ty === 5)).toBe(false);
     expect(placed.some((p) => p.tx > 10)).toBe(true);
+  });
+
+  // A save only records which ids are cleared, so a deal that moves one would put a tree back on a player's bed.
+  it.each([
+    ["Crop Fields", cropFieldObstaclePlacements, "cbd91ece2fc4b11d"],
+    ["Far Field", farFieldObstaclePlacements, "56a13f2ff295db69"],
+  ])("leaves every obstacle in the %s where saved farms have it", (_, placements, fingerprint) => {
+    const spots = placements().map(({ id, kind, tx, ty }) => `${id} ${kind} ${tx},${ty}`).join("\n");
+    expect(createHash("sha256").update(spots).digest("hex").slice(0, 16)).toBe(fingerprint);
   });
 });

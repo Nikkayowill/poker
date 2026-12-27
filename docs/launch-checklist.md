@@ -177,14 +177,13 @@ Check the items below before you invite players to the farm.
   Verify the machine output is on the shelf.
 - Verify animals produce while the player is away.
   Feed an animal, close the tab, wait past its production time, and reopen the farm.
-  Verify the product is on the shelf.
-  On 2026-12-27 a local run found a different rule: progress continues, but a hungry animal holds its product until it is fed.
-  Kayo decides whether the rule or this check changes.
-- Verify storage limits.
-  Fill a store to its cap.
-  Verify the farm refuses the next item with a message.
-  Verify the farm does not drop the item silently.
-  As of 2026-12-27 the restaurant fridge (300) is the only StackAcres store with a cap.
+  Verify its progress is full.
+  A hungry animal holds its product until it is fed.
+  Feed it, collect, and verify the product is on the shelf.
+- Verify the restaurant fridge limit.
+  The fridge (300) is the only StackAcres store with a cap.
+  Fill it, then try to add one more item.
+  Verify the farm refuses the item with a message and the item stays in your pack.
 - Verify a contract pays once.
   Fulfil the same contract from two tabs at the same time.
   Verify the reward pays once.

@@ -418,7 +418,8 @@ import {
   takeStackAcresUpkeep,
   readStackAcresSectors,
   readStackAcresUpkeep,
-  recordStackAcresHarvest,
+  recordStackAcresHarvests,
+  type StackAcresHarvestEntry,
   recordStackAcresSectorCleared,
   retireStackAcresUnit,
   waterStackAcresUnit,
@@ -581,6 +582,7 @@ import {
 } from "@/lib/stackacres/crop-days";
 import type { StackAcresSupplyBusView } from "@/lib/stackacres/supply-bus";
 import { loadSupplyBus, settleSupplyBuses, storeSupplyBusBeforeAction, supplyBusView, type BusFarm } from "./stackacres-supply-bus-service";
+import { readRecentBuses } from "./stackacres-supply-bus-store";
 import {
   HIRED_HAND_ALREADY,
   HIRED_HAND_BEDS_TO_HIRE,
@@ -1003,8 +1005,15 @@ interface RevisionScope {
   profileId: string;
   /** null once a bump has failed. */
   revision: Promise<number | null> | null;
+  /** The action did its work and only has the farm left to read back, so it must not be run again. */
+  finished: boolean;
 }
 const revisionScope = new AsyncLocalStorage<RevisionScope>();
+
+function markActionFinished(): void {
+  const scope = revisionScope.getStore();
+  if (scope) scope.finished = true;
+}
 
 /** Never throws: the action's write has already landed by now, and a throw
  *  would release its intent key and let a retry run it a second time. */
@@ -1022,11 +1031,18 @@ function adoptCommittedRevision(revision: number | null): void {
   if (scope && revision !== null) scope.revision = Promise.resolve(revision);
 }
 
+/** The farm for an action that moved Gold: the profile is read again for the new balance. */
+async function viewAfresh(token: string, now: Date): Promise<StackAcresView> {
+  markActionFinished();
+  return view(await ensureProfile(token), now);
+}
+
 /**
  * The whole farm. With Supabase the per-profile reads come from one batch RPC; memory mode reads each store. Both
  * fill the same locals. Keep new reads few: stackacres-read-budget.test.ts counts them.
  */
 async function view(profile: PlayerProfile, now: Date): Promise<StackAcresView> {
+  markActionFinished();
   const scope = revisionScope.getStore();
   const revision =
     (scope && scope.profileId === profile.id ? await bumpRevisionOnce(scope) : null) ?? 0;
@@ -1047,7 +1063,7 @@ async function view(profile: PlayerProfile, now: Date): Promise<StackAcresView> 
   // called a second time here, or every live-Supabase view() pays for a
   // real, wasted extra round trip whose result nothing reads.
   // Equipment, sprinklers and skills are read on their own too: their tables are newer than the batch RPC.
-  const [batch, stoneNodeRows, fallback, equipment, storedHand, sprinklers, skills, paths, storedHunt, storedLounge, storedRestaurant, storedBakery, filledSupply, revival, housing, storedHerd, fishLog] = await Promise.all([
+  const [batch, stoneNodeRows, fallback, equipment, storedHand, sprinklers, skills, paths, storedHunt, storedLounge, storedRestaurant, storedBakery, filledSupply, revival, housing, storedHerd, fishLog, recentBuses] = await Promise.all([
     supabase ? readStackAcresBatch(profile.id, day) : Promise.resolve(null),
     readAllStoneNodes(now),
     supabase
@@ -1103,6 +1119,10 @@ async function view(profile: PlayerProfile, now: Date): Promise<StackAcresView> 
     readCityHomes(profile.id),
     readHerd(profile.id),
     fishLogOrEmpty(profile.id),
+    readRecentBuses(profile.id).catch((error: unknown) => {
+      console.error("stackacres.supply_bus_view_failed", { profileId: profile.id, error });
+      return null;
+    }),
   ]);
 
   let rows: StoredStackAcresUnit[];
@@ -1268,10 +1288,8 @@ async function view(profile: PlayerProfile, now: Date): Promise<StackAcresView> 
     now,
     batch ? farmBoardsFromBatch(batch.farm_board_daily, batch.farm_board_weekly) : undefined,
   );
-  const supplyBus = await supplyBusView(profile.id, busFarmOf(units.map((unit) => unit.stock), machineRows.map((row) => row.kind), skills.hunting > 0), inventory, clockOffset, now, groceryState !== null).catch((error) => {
-    console.error("stackacres.supply_bus_view_failed", { profileId: profile.id, error });
-    return null;
-  });
+  const busFarm = busFarmOf(units.map((unit) => unit.stock), machineRows.map((row) => row.kind), skills.hunting > 0);
+  const supplyBus = recentBuses && supplyBusView(profile.id, recentBuses, busFarm, inventory, clockOffset, now, groceryState !== null);
   return {
     units,
     herd: herdBookView(herd, rows),
@@ -1359,16 +1377,102 @@ async function view(profile: PlayerProfile, now: Date): Promise<StackAcresView> 
   };
 }
 
+/** Nothing else would put these goods right, so it tries three times. */
+async function threeTries<T>(run: () => Promise<T>, failed: (attempt: number, error: unknown) => void): Promise<T | null> {
+  for (let attempt = 1; attempt <= 3; attempt += 1) {
+    try {
+      return await run();
+    } catch (error) {
+      failed(attempt, error);
+      if (attempt < 3) await new Promise((resolve) => setTimeout(resolve, attempt * 150));
+    }
+  }
+  return null;
+}
+
+const SIDE_BY_SIDE = 8;
+
+/**
+ * Runs a guarded write for each entry, a few at a time: one after another, a full field was a database wait per crop.
+ * One failure doesn't stop the rest. It throws only when something failed and nothing `took`.
+ */
+async function sideBySide<T, R>(
+  entries: readonly T[],
+  write: (entry: T) => Promise<R>,
+  took: (result: R) => boolean,
+  failed: (entry: T, error: unknown) => void,
+): Promise<{ entry: T; result: R | null }[]> {
+  const done: { entry: T; result: R | null }[] = [];
+  const errors: unknown[] = [];
+  for (let from = 0; from < entries.length; from += SIDE_BY_SIDE) {
+    const batch = entries.slice(from, from + SIDE_BY_SIDE);
+    const answers = await Promise.allSettled(batch.map((entry) => write(entry)));
+    answers.forEach((answer, i) => {
+      if (answer.status === "rejected") {
+        errors.push(answer.reason);
+        failed(batch[i], answer.reason);
+      }
+      done.push({ entry: batch[i], result: answer.status === "fulfilled" ? answer.value : null });
+    });
+  }
+  if (errors.length > 0 && !done.some(({ result }) => result !== null && took(result))) throw errors[0];
+  return done;
+}
+
 /** Puts goods back after an action failed. Never throws, and one failure does not stop the rest. */
 async function returnItems(
   profileId: string,
   items: readonly { readonly item: MachineItemId; readonly quantity: number }[],
 ): Promise<void> {
   for (const { item, quantity } of items) {
-    await adjustStackAcresInventory(profileId, item, quantity).catch((error) =>
-      console.error("stackacres.item_refund_failed", { profileId, item, quantity, error }),
+    await threeTries(
+      () => adjustStackAcresInventory(profileId, item, quantity),
+      (attempt, error) => console.error("stackacres.item_refund_failed", { profileId, item, quantity, attempt, error }),
     );
   }
+}
+
+/**
+ * After a step that was already paid for in goods failed. A save can land and only its answer be lost, and giving
+ * the goods back then would double them: if it was saved anyway this returns, otherwise it undoes and throws.
+ */
+async function undoUnlessSaved(error: unknown, saved: () => Promise<boolean>, undo: () => Promise<unknown>): Promise<void> {
+  if (!(error instanceof StackAcresRequestError) && (await saved().catch(() => false))) return;
+  await undo().catch((failed: unknown) => console.error("stackacres.undo_failed", { failed }));
+  throw error;
+}
+
+/**
+ * Shelves goods whose source is already used up: a cleared bed, a finished machine. All of them land or none do, so
+ * it tries three times. Null when it never worked, with the goods logged for a manual credit.
+ */
+async function creditGoods(
+  profileId: string,
+  credits: readonly { readonly item: MachineItemId; readonly quantity: number }[],
+): Promise<number | null> {
+  return threeTries(
+    () => creditStackAcresHarvest(profileId, credits),
+    (attempt, error) => console.error("stackacres.harvest_credit_failed", { profileId, credits, attempt, error }),
+  );
+}
+
+type Shelf = Partial<Record<MachineItemId, number>>;
+
+/** Fills a shelf, and can tell afterwards whether that was saved. The version rules out goods that were there before. */
+function shelfFill(item: MachineItemId, quantity: number, read: () => Promise<{ version: number; shelf: Shelf } | null>) {
+  let from = Number.POSITIVE_INFINITY;
+  let to = 0;
+  return {
+    fill: (version: number, shelf: Shelf): Shelf => {
+      from = version;
+      to = (shelf[item] ?? 0) + quantity;
+      return { ...shelf, [item]: to };
+    },
+    saved: async (): Promise<boolean> => {
+      const now = await read();
+      return now !== null && now.version > from && (now.shelf[item] ?? 0) >= to;
+    },
+  };
 }
 
 /**
@@ -1438,8 +1542,10 @@ async function payReceipt(receipt: PayoutReceipt, walletProfileId: string): Prom
  */
 async function refundGoldLedgered(profileId: string, gold: number, spent: string): Promise<void> {
   if (gold <= 0) return;
-  await creditGoldByProfileLedgered(profileId, gold, spent, "stackacres_refund").catch((error) =>
-    console.error("stackacres.refund_failed", { profileId, gold, spent, error }),
+  // Safe to repeat: the ledger pays one refund per purchase. If all three fail, the nightly sweep pays it.
+  await threeTries(
+    () => creditGoldByProfileLedgered(profileId, gold, spent, "stackacres_refund"),
+    (attempt, error) => console.error("stackacres.refund_failed", { profileId, gold, spent, attempt, error }),
   );
 }
 
@@ -1460,9 +1566,9 @@ interface FarmPurchase {
   change: () => Promise<unknown>;
   /**
    * Asked when `change` failed without an answer: was it made anyway? Null means nobody can tell, and then the Gold
-   * stays spent, because refunding could hand the thing out free. Left out, the change counts as not made.
+   * stays spent, because refunding could hand the thing out free.
    */
-  landed?: () => Promise<boolean | null>;
+  landed: () => Promise<boolean | null>;
   /** Hands back whatever else was already taken for it. */
   giveBack?: () => Promise<void>;
 }
@@ -1484,17 +1590,19 @@ async function payForChange(profileId: string, now: Date, purchase: FarmPurchase
   try {
     await change();
   } catch (error) {
-    const made = error instanceof StackAcresRequestError || !landed ? false : await landed().catch(() => false);
+    const made = error instanceof StackAcresRequestError ? false : await landed().catch(() => false);
     if (made === false) {
       await refundGoldLedgered(profileId, gold, spent);
       await giveBack?.();
       throw await withRound(profileId, now, error);
     }
     if (made === null) {
+      markActionFinished();
       await confirmGoldSpent(spent);
       throw new StackAcresRequestError("Couldn't confirm that went through. Reload to see where it stands.", 503);
     }
   }
+  markActionFinished();
   await confirmGoldSpent(spent);
 }
 
@@ -1703,21 +1811,26 @@ function replayDelta(result: StackAcresActionResult): Record<string, unknown> | 
 /**
  * Runs one action at most once per intent key. A duplicate is never refused: it gets a fresh view plus the first
  * run's recorded answer, or just the view while the first is still running. A throw releases the claim so the next
- * press is a real attempt. Requests without a key (older clients) run unguarded.
+ * press is a real attempt, unless the work was already done. Requests without a key (older clients) run unguarded.
  */
 export async function runStackAcresAction(
   token: string,
   key: string | null,
   action: string,
-  run: () => Promise<StackAcresActionResult>,
+  run: (profileId: string) => Promise<StackAcresActionResult>,
   now = new Date(),
 ): Promise<StackAcresActionResult> {
   const profile = await ensureProfile(token);
 
+  const scope: RevisionScope = { profileId: profile.id, revision: null, finished: false };
   // Covers an action that never read the farm back; `view()` bumps otherwise.
   const bumped = async (): Promise<StackAcresActionResult> => {
-    const scope: RevisionScope = { profileId: profile.id, revision: null };
-    const result = await revisionScope.run(scope, run);
+    const result = await revisionScope.run(scope, () => run(profile.id)).catch((error: unknown) => {
+      if (!scope.finished || error instanceof StackAcresRequestError) throw error;
+      console.error("stackacres.read_back_failed", { profileId: profile.id, action, error });
+      // 503 because the client resends it with the same key, and the replay reads the farm instead of acting again.
+      throw new StackAcresRequestError("That worked, but the farm is slow to answer. Give it a moment.", 503);
+    });
     const revision = await bumpRevisionOnce(scope);
     return revision === null ? result : { ...result, revision };
   };
@@ -1744,7 +1857,8 @@ export async function runStackAcresAction(
     await completeStackAcresIntent(profile.id, key, replayDelta(result));
     return result;
   } catch (error) {
-    await releaseStackAcresIntent(profile.id, key);
+    if (scope.finished) await completeStackAcresIntent(profile.id, key, null);
+    else await releaseStackAcresIntent(profile.id, key);
     throw error;
   }
 }
@@ -1824,7 +1938,7 @@ export async function payStackAcresUpkeep(
   const correlation = `upkeep:${ledgerScope(profile.id)}:${day}:${target}`;
   const paid = await spendGoldByProfileLedgered(profile.id, charge, correlation, "stackacres_upkeep");
   // Not enough Gold after all (spent in another tab), or this exact charge was already made.
-  if (!paid.success || paid.alreadyApplied) return { ...(await view(await ensureProfile(token), now)), upkeepCharged: 0 };
+  if (!paid.success || paid.alreadyApplied) return { ...(await viewAfresh(token, now)), upkeepCharged: 0 };
 
   const fee = upkeepPaid + due;
   let taken: number;
@@ -1837,7 +1951,7 @@ export async function payStackAcresUpkeep(
   // A sale or another tab paid part of the day meanwhile: hand back what the fee no longer needed.
   if (taken < charge) await refundGoldLedgered(profile.id, charge - taken, correlation);
   if (taken > 0) await confirmGoldSpent(correlation);
-  return { ...(await view(await ensureProfile(token), now)), upkeepCharged: taken };
+  return { ...(await viewAfresh(token, now)), upkeepCharged: taken };
 }
 
 async function readShopProgress(profileId: string): Promise<StackAcresShopProgress> {
@@ -1946,7 +2060,7 @@ export async function buildStackAcresGreenhouse(
     landed: async () => (await readStackAcresGreenhouse(profile.id)) !== null,
   });
 
-  return view(await ensureProfile(token), now);
+  return viewAfresh(token, now);
 }
 
 export async function expandStackAcresCapacity(
@@ -1990,10 +2104,11 @@ export async function expandStackAcresCapacity(
         throw new StackAcresRequestError(`Every ${def.label} slot is already expanded.`, 409);
       }
     },
+    landed: async () => ((await readStackAcresCapacity(profile.id))[stock] ?? 0) > extraSlots,
     giveBack: refundMaterials,
   });
 
-  return view(await ensureProfile(token), now);
+  return viewAfresh(token, now);
 }
 
 /**
@@ -2029,7 +2144,7 @@ export async function upgradeStackAcresTool(
     landed: async () => (await readStackAcresToolTier(profile.id)) === next,
   });
 
-  return { ...(await view(await ensureProfile(token), now)), upgraded: { from: current, to: next } };
+  return { ...(await viewAfresh(token, now)), upgraded: { from: current, to: next } };
 }
 
 /** Walked one level at a time from what the server says is held; the write is guarded on that level. */
@@ -2076,7 +2191,7 @@ export async function upgradeStackAcresAxe(
       landed,
     });
   }
-  return { ...(await view(await ensureProfile(token), now)), axeUpgraded: { from: current, to: next, pay } };
+  return { ...(await viewAfresh(token, now)), axeUpgraded: { from: current, to: next, pay } };
 }
 
 export async function buyStackAcresCutter(
@@ -2112,7 +2227,7 @@ export async function buyStackAcresCutter(
     landed: async () => (await readStackAcresCutters(profile.id)).includes(cutter),
   });
 
-  return { ...(await view(await ensureProfile(token), now)), boughtCutter: cutter };
+  return { ...(await viewAfresh(token, now)), boughtCutter: cutter };
 }
 
 /** A write whose answer was lost but which did land is kept and stays paid for. */
@@ -2144,7 +2259,7 @@ export async function buyStackAcresEquipment(
     },
     landed: async () => (await readStackAcresEquipment(profile.id)).includes(kind),
   });
-  return { ...(await view(await ensureProfile(token), now)), boughtEquipment: kind };
+  return { ...(await viewAfresh(token, now)), boughtEquipment: kind };
 }
 
 function handView(hand: StoredHiredHand): HiredHandView {
@@ -2209,7 +2324,7 @@ export async function hireStackAcresHand(
     },
     landed: async () => (await readStackAcresHiredHand(profile.id)) !== null,
   });
-  return { ...(await view(await ensureProfile(token), now)), hiredHand: true };
+  return { ...(await viewAfresh(token, now)), hiredHand: true };
 }
 
 /**
@@ -2278,7 +2393,7 @@ export async function runStackAcresHiredHand(
     const paid = await spendGoldByProfileLedgered(profile.id, HIRED_HAND_DAILY_WAGE, correlation, "stackacres_hired_hand");
     if (!paid.success) {
       const left = await deleteStackAcresHiredHand(profile.id, hand.version);
-      return { ...(await view(await ensureProfile(token), now)), handChores: { ...NO_HAND_CHORES, quit: left } };
+      return { ...(await viewAfresh(token, now)), handChores: { ...NO_HAND_CHORES, quit: left } };
     }
     const giveBack = async () => {
       if (!paid.alreadyApplied) await refundGoldLedgered(profile.id, HIRED_HAND_DAILY_WAGE, correlation);
@@ -2293,12 +2408,15 @@ export async function runStackAcresHiredHand(
         }
       }
     } catch (error) {
-      await giveBack();
-      throw error;
+      moved = await readStackAcresHiredHand(profile.id).catch(() => null);
+      if (moved?.hiredAt !== hand.hiredAt || moved.paidThroughDay < today) {
+        await giveBack();
+        throw error;
+      }
     }
     if (!moved) {
       await giveBack();
-      return { ...(await view(await ensureProfile(token), now)), handChores: NO_HAND_CHORES };
+      return { ...(await viewAfresh(token, now)), handChores: NO_HAND_CHORES };
     }
     hand = moved;
     await confirmGoldSpent(correlation);
@@ -2306,7 +2424,7 @@ export async function runStackAcresHiredHand(
   }
 
   const idle = async () => ({
-    ...(await view(await ensureProfile(token), now)),
+    ...(await viewAfresh(token, now)),
     handChores: { ...NO_HAND_CHORES, wagePaid },
   });
   if (!hiredHandChoresDue(Date.parse(hand.choresAt), now.getTime())) return idle();
@@ -2317,12 +2435,14 @@ export async function runStackAcresHiredHand(
   const day = await farmGrowDay(profile.id, now);
   const picked = pickHiredHandChores(rows, day, irrigated);
 
-  const watered: string[] = [];
-  for (const id of picked.water) {
-    const unit = rows.find((row) => row.id === id);
-    if (!unit) continue;
-    if (await waterStackAcresUnit(unit, now, waterClockFor(unit, day))) watered.push(id);
-  }
+  const thirsty = new Set(picked.water);
+  const waterings = await sideBySide(
+    rows.filter((row) => thirsty.has(row.id)),
+    (unit) => waterStackAcresUnit(unit, now, waterClockFor(unit, day)),
+    (row) => row !== null,
+    (unit, error) => console.error("stackacres.hand_water_failed", { profileId: profile.id, unitId: unit.id, error }),
+  );
+  const watered = waterings.filter(({ result }) => result !== null).map(({ entry }) => entry.id);
   if (watered.length > 0) await recordStoryEvents(profile.id, [{ kind: "watered", count: watered.length }], now);
 
   if (picked.harvest.length > 0) {
@@ -2335,12 +2455,12 @@ export async function runStackAcresHiredHand(
     }
     if (done) {
       const sown = await resowHarvestedBeds(token, profile.id, rows, picked.harvest, now);
-      const final = sown > 0 ? { ...done, ...(await view(await ensureProfile(token), now)) } : done;
+      const final = sown > 0 ? { ...done, ...(await viewAfresh(token, now)) } : done;
       return { ...final, handChores: { watered, harvested: picked.harvest, wagePaid, quit: false } };
     }
   }
   return {
-    ...(await view(await ensureProfile(token), now)),
+    ...(await viewAfresh(token, now)),
     handChores: { watered, harvested: [], wagePaid, quit: false },
   };
 }
@@ -2391,11 +2511,13 @@ export async function buyStackAcresStock(
   }
 
   const baseYield = baseYieldQuantity(stock);
+  const id = randomUUID();
   const plant = async () => {
     // The slot was only read, so a racing sow can take it before this insert. Re-pick twice, then refuse.
     for (let attempt = 0; ; attempt += 1) {
       try {
         await createStackAcresUnit(profile.id, {
+          id,
           stock,
           // Notional: nothing was paid at this price, but the column carries `check (stake > 0)`. `permanent`
           // marks it.
@@ -2427,11 +2549,12 @@ export async function buyStackAcresStock(
     reason: "stackacres_stock",
     short: `A ${def.label} costs ${price.toLocaleString()} Gold.`,
     change: plant,
+    landed: async () => (await getStackAcresUnit(profile.id, id)) !== null,
   });
 
   await spendSoilEnrichment(profile.id, soilAssignment.slot, soilAssignment.enriched);
   await waterIrrigatedCrops(profile.id, now);
-  return view(await ensureProfile(token), now);
+  return viewAfresh(token, now);
 }
 
 /** Sows one cycle of a crop or an animal. The yield and readiness are snapshots, never re-read for this unit. */
@@ -2509,6 +2632,7 @@ export async function stockStackAcres(
     throw await refusal(profile.id, now, `${def.label} needs a bed to go into. Hoe a bed on the grass by the house first.`);
   }
 
+  const id = randomUUID();
   const plant = async () => {
     // The slot was only read; the unique index on (profile_id, soil_slot) catches a race. Re-pick twice, then
     // refuse.
@@ -2540,7 +2664,7 @@ export async function stockStackAcres(
           if (sown.kind === "slot-taken") throw new SoilSlotConflictError();
           adoptCommittedRevision(sown.revision);
         } else {
-          await createStackAcresUnit(profile.id, entry);
+          await createStackAcresUnit(profile.id, { ...entry, id });
         }
         break;
       } catch (error) {
@@ -2566,13 +2690,14 @@ export async function stockStackAcres(
         ? `A ${STACKACRES_MARKET_ANIMALS[stock].feederLabel.toLowerCase()} costs ${def.seedCost.toLocaleString()} Gold.`
         : `${def.label} seed costs ${def.seedCost.toLocaleString()} Gold.`,
       change: plant,
+      landed: async () => (await getStackAcresUnit(profile.id, id)) !== null,
     });
   } else {
     await plant();
   }
 
   await waterIrrigatedCrops(profile.id, now);
-  return view(await ensureProfile(token), now);
+  return viewAfresh(token, now);
 }
 
 /**
@@ -2704,16 +2829,18 @@ export async function buyStackAcresFeed(
 
   const unitPrice = applyInfluenceDiscount(item.cost, await readStackAcresInfluence(profile.id));
   const price = unitPrice * quantity;
+  const held = await readStackAcresFeed(profile.id);
 
   await payForChange(profile.id, now, {
     gold: price,
     reason: "stackacres_feed",
     short: `${quantity} x ${item.label} costs ${price.toLocaleString()} Gold.`,
     change: () => adjustStackAcresFeed(profile.id, item.servings * quantity),
+    landed: async () => (await readStackAcresFeed(profile.id)) > held,
   });
 
   await recordStoryEvents(profile.id, [{ kind: "feed-bought", servings: item.servings * quantity }], now);
-  return view(await ensureProfile(token), now);
+  return viewAfresh(token, now);
 }
 
 /**
@@ -2735,25 +2862,30 @@ function feedPushFor(
   return { pushed, newStartedAt };
 }
 
+/** Null when there is none left. */
+function takeServing(profileId: string, source: ServingSource): Promise<number | null> {
+  return source === "feed" ? adjustStackAcresFeed(profileId, -1) : adjustStackAcresInventory(profileId, source, -1);
+}
+
 /**
  * Spends one serving from the first place in `servingOrder` that has one. `planServings` in
  * lib/stackacres/feeding.ts predicts the same rule on the client.
  */
 async function spendServing(profileId: string, stock: StackAcresStock): Promise<ServingSource | null> {
   for (const source of servingOrder(stock)) {
-    const left = source === "feed"
-      ? await adjustStackAcresFeed(profileId, -1)
-      : await adjustStackAcresInventory(profileId, source, -1);
-    if (left !== null) return source;
+    if ((await takeServing(profileId, source)) !== null) return source;
   }
   return null;
 }
 
 async function refundServing(profileId: string, source: ServingSource): Promise<void> {
   if (source === "feed") {
-    await adjustStackAcresFeed(profileId, 1).catch(() => null);
+    await threeTries(
+      () => adjustStackAcresFeed(profileId, 1),
+      (attempt, error) => console.error("stackacres.feed_refund_failed", { profileId, attempt, error }),
+    );
   } else {
-    await adjustStackAcresInventory(profileId, source, 1).catch(() => null);
+    await returnItems(profileId, [{ item: source, quantity: 1 }]);
   }
 }
 
@@ -2762,7 +2894,7 @@ async function spendBedding(profileId: string, stock: StackAcresStock): Promise<
 }
 
 async function refundBedding(profileId: string, stock: StackAcresStock): Promise<void> {
-  if (requiresBedding(stock)) await adjustStackAcresInventory(profileId, "straw", 1).catch(() => null);
+  if (requiresBedding(stock)) await returnItems(profileId, [{ item: "straw", quantity: 1 }]);
 }
 
 /**
@@ -2803,19 +2935,17 @@ async function runFeedSilo(profileId: string, now: Date): Promise<number> {
     const unit = units.find((candidate) => candidate.id === feeding.unitId);
     if (!unit) continue;
     const spent: ServingSource[] = [];
-    let beddingSpent = 0;
     for (const source of feeding.sources) {
       if (!(await spendBedding(profileId, unit.stock))) break;
-      const left =
-        source === "feed"
-          ? await adjustStackAcresFeed(profileId, -1)
-          : await adjustStackAcresInventory(profileId, source, -1);
+      const left = await takeServing(profileId, source).catch((error: unknown) => {
+        console.error("stackacres.silo_feed_failed", { profileId, unitId: unit.id, error });
+        return null;
+      });
       if (left === null) {
         await refundBedding(profileId, unit.stock);
         break;
       }
       spent.push(source);
-      beddingSpent += 1;
     }
     if (spent.length === 0) continue;
 
@@ -2828,8 +2958,10 @@ async function runFeedSilo(profileId: string, now: Date): Promise<number> {
       console.error("stackacres.silo_feed_failed", { profileId, unitId: unit.id, error });
     }
     if (!written) {
-      for (const source of spent) await refundServing(profileId, source);
-      for (let i = 0; i < beddingSpent; i += 1) await refundBedding(profileId, unit.stock);
+      for (const source of spent) {
+        await refundServing(profileId, source);
+        await refundBedding(profileId, unit.stock);
+      }
       continue;
     }
     served += spent.length;
@@ -2871,6 +3003,31 @@ async function feedWithServing(
   return fresh && isStackAcresUnitHungry(fresh, now, comfort) ? feed(fresh) : null;
 }
 
+/** One meal from the stores: bedding, a serving, then the animal. Whatever left goes back unless it was fed. */
+async function serveMeal(
+  profileId: string,
+  unit: StoredStackAcresUnit,
+  now: Date,
+  comfort: number,
+): Promise<ServingSource | "no-bedding" | "no-feed" | "moved-on"> {
+  if (!(await spendBedding(profileId, unit.stock))) return "no-bedding";
+  let source: ServingSource | null = null;
+  try {
+    source = await spendServing(profileId, unit.stock);
+    if (source !== null && (await feedWithServing(profileId, unit, source, now, comfort))) return source;
+  } catch (error) {
+    // The meal can be saved and only its answer lost.
+    const after = source === null ? null : await getStackAcresUnit(profileId, unit.id).catch(() => null);
+    if (source !== null && after?.lastFedAt && Date.parse(after.lastFedAt) === now.getTime()) return source;
+    if (source !== null) await refundServing(profileId, source);
+    await refundBedding(profileId, unit.stock);
+    throw error;
+  }
+  if (source !== null) await refundServing(profileId, source);
+  await refundBedding(profileId, unit.stock);
+  return source === null ? "no-feed" : "moved-on";
+}
+
 export async function feedStackAcres(
   token: string,
   unitIdInput: string,
@@ -2906,32 +3063,13 @@ export async function feedStackAcres(
     throw await refusal(profile.id, now, "Not hungry yet.");
   }
 
-  const beddingSpent = await spendBedding(profile.id, unit.stock);
-  if (!beddingSpent) {
-    throw await refusal(profile.id, now, NEEDS_BEDDING, 400);
-  }
-  const source = await spendServing(profile.id, unit.stock);
-  if (source === null) {
-    await refundBedding(profile.id, unit.stock);
-    throw await refusal(profile.id, now, OUT_OF_FEED, 400);
-  }
-
-  let fed: StoredStackAcresUnit | null;
-  try {
-    fed = await feedWithServing(profile.id, unit, source, now, comfort);
-  } catch (error) {
-    await refundServing(profile.id, source);
-    await refundBedding(profile.id, unit.stock);
-    throw error;
-  }
-  if (!fed) {
-    await refundServing(profile.id, source);
-    await refundBedding(profile.id, unit.stock);
-    throw await refusal(profile.id, now, "That moved on.");
-  }
+  const served = await serveMeal(profile.id, unit, now, comfort);
+  if (served === "no-bedding") throw await refusal(profile.id, now, NEEDS_BEDDING, 400);
+  if (served === "no-feed") throw await refusal(profile.id, now, OUT_OF_FEED, 400);
+  if (served === "moved-on") throw await refusal(profile.id, now, "That moved on.");
 
   await Promise.all([recordStoryEvents(profile.id, [{ kind: "fed", count: 1 }], now), grantSkillXp(profile.id, "husbandry", SKILL_XP.feed)]);
-  return { ...(await view(profile, now)), ...fedResult([source]) };
+  return { ...(await view(profile, now)), ...fedResult([served]) };
 }
 
 /** Feeds a pen, soonest-hungry first, until the feed runs out. Only feeding nobody is refused. */
@@ -2959,40 +3097,26 @@ export async function feedStackAcresPen(
     throw await refusal(profile.id, now, "Nobody in this pen is hungry.");
   }
 
-  let fedCount = 0;
   let outOfBedding = false;
   const sources: ServingSource[] = [];
   for (const unit of hungry) {
-    const beddingSpent = await spendBedding(profile.id, unit.stock);
-    if (!beddingSpent) {
-      outOfBedding = true;
-      break;
-    }
-    const source = await spendServing(profile.id, unit.stock);
-    if (source === null) {
-      await refundBedding(profile.id, unit.stock);
-      break;
-    }
-
-    let fed: StoredStackAcresUnit | null;
+    let served: Awaited<ReturnType<typeof serveMeal>>;
     try {
-      fed = await feedWithServing(profile.id, unit, source, now, comfort);
+      served = await serveMeal(profile.id, unit, now, comfort);
     } catch (error) {
-      await refundServing(profile.id, source);
-      await refundBedding(profile.id, unit.stock);
       // The animals already fed stay fed. Only throw if nothing went through.
-      if (fedCount === 0) throw error;
+      if (sources.length === 0) throw error;
       break;
     }
-    if (!fed) {
-      await refundServing(profile.id, source);
-      await refundBedding(profile.id, unit.stock);
-      continue;
+    if (served === "moved-on") continue;
+    if (served === "no-bedding" || served === "no-feed") {
+      outOfBedding = served === "no-bedding";
+      break;
     }
-    fedCount += 1;
-    sources.push(source);
+    sources.push(served);
   }
 
+  const fedCount = sources.length;
   if (fedCount === 0) {
     throw await refusal(profile.id, now, outOfBedding ? NEEDS_BEDDING : OUT_OF_FEED, 400);
   }
@@ -3176,7 +3300,7 @@ export async function pairStackAcresAnimalsFor(
     landed: async () =>
       (await readHerd(profile.id))?.animals.find((animal) => animal.unitId === unitId)?.expecting?.withId === withId,
   });
-  return { ...(await view(await ensureProfile(token), now)), paired: { unitId, withId, names: [nameOf(a), nameOf(b)], days: carryDays } };
+  return { ...(await viewAfresh(token, now)), paired: { unitId, withId, names: [nameOf(a), nameOf(b)], days: carryDays } };
 }
 
 /**
@@ -3300,9 +3424,14 @@ export async function waterStackAcres(
 ): Promise<StackAcresView> {
   const unitId = parseUnitId(unitIdInput);
   const profile = await ensureProfile(token);
-  const capacity = waterCapacity(await readStackAcresEquipment(profile.id));
+  const [equipment, rows, day] = await Promise.all([
+    readStackAcresEquipment(profile.id),
+    listStackAcresUnits(profile.id),
+    farmGrowDay(profile.id, now),
+  ]);
+  const capacity = waterCapacity(equipment);
 
-  const unit = await getStackAcresUnit(profile.id, unitId);
+  const unit = rows.find((row) => row.id === unitId);
   if (!unit || unit.status !== "working") {
     throw await refusal(profile.id, now, "Nothing here to water.", 404);
   }
@@ -3312,9 +3441,7 @@ export async function waterStackAcres(
   }
   // Wet ground is a no-op, not a refusal: a phone whose clock runs fast draws a Water button the server disagrees
   // with.
-  const rows = await listStackAcresUnits(profile.id);
   const irrigated = await irrigatedUnitIdsFor(profile.id, rows);
-  const day = await farmGrowDay(profile.id, now);
   if (!isStackAcresUnitDry(unit, day, irrigated.has(unit.id))) return view(profile, now);
 
   const remaining = await adjustStackAcresWater(profile.id, -1, capacity);
@@ -3345,12 +3472,15 @@ export async function waterStackAcresGroup(
   now = new Date(),
 ): Promise<StackAcresView> {
   const profile = await ensureProfile(token);
-  const capacity = waterCapacity(await readStackAcresEquipment(profile.id));
   const named = new Set(unitIdsInput.map((id) => parseUnitId(id)));
 
-  const rows = await listStackAcresUnits(profile.id);
+  const [equipment, rows, day] = await Promise.all([
+    readStackAcresEquipment(profile.id),
+    listStackAcresUnits(profile.id),
+    farmGrowDay(profile.id, now),
+  ]);
+  const capacity = waterCapacity(equipment);
   const irrigated = await irrigatedUnitIdsFor(profile.id, rows);
-  const day = await farmGrowDay(profile.id, now);
   const dry = rows.filter(
     (row) =>
       named.has(row.id) &&
@@ -3362,32 +3492,40 @@ export async function waterStackAcresGroup(
     throw await refusal(profile.id, now, "Nothing here to water.", 404);
   }
 
-  let wateredCount = 0;
-  for (const unit of dry) {
-    const remaining = await adjustStackAcresWater(profile.id, -1, capacity);
-    if (remaining === null) break;
-
-    let watered: StoredStackAcresUnit | null;
-    try {
-      watered = await waterByHand(profile.id, unit, now, day, irrigated);
-    } catch (error) {
-      await adjustStackAcresWater(profile.id, 1, capacity).catch(() => null);
-      // Whatever already went through stays watered. Only throw if nothing did.
-      if (wateredCount === 0) throw error;
-      break;
-    }
-    if (!watered) {
-      await adjustStackAcresWater(profile.id, 1, capacity).catch(() => null);
-      continue;
-    }
-    wateredCount += 1;
-  }
-
-  if (wateredCount === 0) {
+  const poured = await pourWater(profile.id, dry.length, capacity);
+  if (poured === 0) {
     throw await refusal(profile.id, now, "Your watering can is empty. Fill it at the well.", 400);
   }
+  let wateredCount = 0;
+  try {
+    await sideBySide(
+      dry.slice(0, poured),
+      async (unit) => {
+        const watered = await waterByHand(profile.id, unit, now, day, irrigated);
+        if (watered) wateredCount += 1;
+        return watered;
+      },
+      (row) => row !== null,
+      (unit, error) => console.error("stackacres.water_failed", { profileId: profile.id, unitId: unit.id, error }),
+    );
+  } finally {
+    // Whatever wasn't used goes back in the can.
+    if (wateredCount < poured) await adjustStackAcresWater(profile.id, poured - wateredCount, capacity).catch(() => null);
+  }
+  if (wateredCount === 0) throw await refusal(profile.id, now, "That moved on.");
+
   await Promise.all([recordStoryEvents(profile.id, [{ kind: "watered", count: wateredCount }], now), grantSkillXp(profile.id, "farming", SKILL_XP.water * wateredCount)]);
   return view(profile, now);
+}
+
+/** Takes up to `wanted` from the can in one go, and says how much it got. */
+async function pourWater(profileId: string, wanted: number, capacity: number): Promise<number> {
+  let amount = Math.min(wanted, capacity);
+  while (amount > 0) {
+    if ((await adjustStackAcresWater(profileId, -amount, capacity)) !== null) return amount;
+    amount = Math.min(amount - 1, await readStackAcresWater(profileId, capacity));
+  }
+  return 0;
 }
 
 export async function drawStackAcresWater(token: string, now = new Date()): Promise<StackAcresView> {
@@ -3536,7 +3674,8 @@ export async function buyStackAcresLoungeRefreshment(
   const item = itemInput;
   const { price } = LOUNGE_SNACKS[item];
   const profile = await ensureProfile(token);
-  if (energyAt(await readStackAcresEnergy(profile.id), now) >= ENERGY_MAX) {
+  const before = energyAt(await readStackAcresEnergy(profile.id), now);
+  if (before >= ENERGY_MAX) {
     throw await refusal(profile.id, now, LOUNGE_FULL_OF_ENERGY);
   }
   await payForChange(profile.id, now, {
@@ -3544,8 +3683,9 @@ export async function buyStackAcresLoungeRefreshment(
     reason: "stackacres_lounge_refreshment",
     short: `You need ${price.toLocaleString()} Gold.`,
     change: () => moveStackAcresEnergy(profile.id, loungeSnackEnergy(item), now),
+    landed: async () => energyAt(await readStackAcresEnergy(profile.id), now) > before,
   });
-  return view(await ensureProfile(token), now);
+  return viewAfresh(token, now);
 }
 
 // --- The Lantern Lounge ---
@@ -3596,8 +3736,9 @@ export async function buyStackAcresLounge(token: string, now = new Date()): Prom
         throw new StackAcresRequestError("The Lounge is already yours.", 409);
       }
     },
+    landed: async () => (await readLounge(profile.id)) !== null,
   });
-  return view(await ensureProfile(token), now);
+  return viewAfresh(token, now);
 }
 
 export async function stockStackAcresLounge(
@@ -3614,13 +3755,16 @@ export async function stockStackAcresLounge(
   if ((await adjustStackAcresInventory(profile.id, item, -input.quantity)) === null) {
     throw await refusal(profile.id, now, "You do not have enough of that.", 400);
   }
+  const { fill, saved } = shelfFill(item, input.quantity, async () => {
+    const lounge = await readLounge(profile.id);
+    return lounge && { version: lounge.version, shelf: lounge.stock };
+  });
   try {
-    await changeLounge(profile.id, now, (state) => ({ stock: { ...state.stock, [item]: (state.stock[item] ?? 0) + input.quantity } }));
+    await changeLounge(profile.id, now, (state) => ({ stock: fill(state.version, state.stock) }));
   } catch (error) {
-    await adjustStackAcresInventory(profile.id, item, input.quantity).catch(() => null);
-    throw error;
+    await undoUnlessSaved(error, saved, () => returnItems(profile.id, [{ item, quantity: input.quantity }]));
   }
-  return view(await ensureProfile(token), now);
+  return viewAfresh(token, now);
 }
 
 /** The till is emptied under its version guard with the receipt written alongside, so it is paid at most once. */
@@ -3636,7 +3780,7 @@ export async function collectStackAcresLoungeTill(token: string, now = new Date(
     return { till: freshLoungeTill(now), collected: current.collected + reading.pay };
   }, till.write);
   await payReceipt(till.receipt(), profile.id);
-  return { ...(await view(await ensureProfile(token), now)), loungePaid: pay };
+  return { ...(await viewAfresh(token, now)), loungePaid: pay };
 }
 
 /**
@@ -3716,6 +3860,9 @@ export async function buyStackAcresHuntingTag(
   if (!nextTags) {
     throw await refusal(profile.id, now, tagLimitMessage(day));
   }
+  const tagsHeld = async () => (await readStackAcresInventory(profile.id)).hunting_tag ?? 0;
+  const held = await tagsHeld();
+  const landed = async () => (await tagsHeld()) > held;
 
   await payForChange(profile.id, now, {
     gold: HUNTING_TAG_PRICE,
@@ -3728,6 +3875,7 @@ export async function buyStackAcresHuntingTag(
       try {
         await adjustStackAcresInventory(profile.id, "hunting_tag", 1);
       } catch (error) {
+        if (await landed().catch(() => false)) return;
         const current = await readStackAcresHunt(profile.id).catch(() => null);
         if (current) {
           await writeStackAcresHunt(profile.id, current.version, { ...current, tags: hunt.tags }, now).catch(() => false);
@@ -3735,8 +3883,9 @@ export async function buyStackAcresHuntingTag(
         throw error;
       }
     },
+    landed,
   });
-  return { ...(await view(await ensureProfile(token), now)), boughtTag: true };
+  return { ...(await viewAfresh(token, now)), boughtTag: true };
 }
 
 /** The animal is rolled here. A refused sighting quiets the woods for a moment so it cannot be rerolled for free. */
@@ -3808,7 +3957,7 @@ export async function takeStackAcresShot(
     throw await refusal(profile.id, now, "The animal wandered off.");
   }
 
-  const skills = await readStackAcresSkillXp(profile.id);
+  const [skills, held] = await Promise.all([readStackAcresSkillXp(profile.id), readStackAcresInventory(profile.id)]);
   const params: ShotParams = {
     species: attempt.species,
     weapon: bestWeapon(skills),
@@ -3855,13 +4004,23 @@ export async function takeStackAcresShot(
     }
   }
 
-  const harvest = harvestYield(species, landed.zone);
+  let harvest = harvestYield(species, landed.zone);
+  const bagged = async (item: MachineItemId) => ((await readStackAcresInventory(profile.id))[item] ?? 0) > (held[item] ?? 0);
   try {
     await adjustStackAcresInventory(profile.id, harvest.item, harvest.quantity);
-    if (harvest.pelts > 0) await adjustStackAcresInventory(profile.id, "pelt", harvest.pelts);
   } catch (error) {
-    if (isBigGame(species)) await adjustStackAcresInventory(profile.id, "hunting_tag", 1).catch(() => null);
-    throw error;
+    await undoUnlessSaved(error, () => bagged(harvest.item), async () => {
+      if (isBigGame(species)) await adjustStackAcresInventory(profile.id, "hunting_tag", 1);
+    });
+  }
+  if (harvest.pelts > 0) {
+    try {
+      await adjustStackAcresInventory(profile.id, "pelt", harvest.pelts);
+    } catch (error) {
+      // The meat is in the bag, so the kill stands and its tag stays spent.
+      console.error("stackacres.pelts_failed", { profileId: profile.id, species, error });
+      if (!(await bagged("pelt").catch(() => false))) harvest = { ...harvest, pelts: 0 };
+    }
   }
   const xp = huntingXp(species, landed.zone);
   await grantSkillXp(profile.id, "hunting", xp);
@@ -4224,7 +4383,7 @@ export async function buyStackAcresGuardDog(
       (await listStackAcresGuardDogs(profile.id))
         .some((dog) => dog.tx === tx && dog.ty === ty && !before.some((old) => old.id === dog.id)),
   });
-  return view(await ensureProfile(token), now);
+  return viewAfresh(token, now);
 }
 
 export async function buyStackAcresCat(token: string, now = new Date()): Promise<StackAcresView> {
@@ -4243,7 +4402,7 @@ export async function buyStackAcresCat(token: string, now = new Date()): Promise
   } catch {
     throw new StackAcresRequestError("Your cat is paid for. Try again to bring it home.", 503);
   }
-  return view(await ensureProfile(token), now);
+  return viewAfresh(token, now);
 }
 
 export async function moveStackAcresGuardDog(
@@ -4361,7 +4520,7 @@ export async function buyEmpireBuilding(
         .some((b) => b.kind === kind && b.area === area && b.tx === tx && b.ty === ty && !before.some((old) => old.id === b.id)),
     giveBack: refundMaterials,
   });
-  return view(await ensureProfile(token), now);
+  return viewAfresh(token, now);
 }
 
 async function requireOwnedGround(
@@ -4417,7 +4576,7 @@ export async function buyStackAcresAcre(
     landed: async () => (await listStackAcresAcres(profile.id)).some((entry) => entry.id === acreId),
     giveBack: refundMaterials,
   });
-  return view(await ensureProfile(token), now);
+  return viewAfresh(token, now);
 }
 
 export async function placeOwnedEmpireBuilding(
@@ -4537,11 +4696,12 @@ export async function buyStackAcresMarket(
       reason: "stackacres_market_buy",
       short: `That takes ${due.toLocaleString()} Gold now.`,
       change: open,
+      landed: async () => (await readGrocery(profile.id)) !== null,
     });
   } else {
     await open().catch(async (error: unknown) => { throw await withRound(profile.id, now, error); });
   }
-  return view(await ensureProfile(token), now);
+  return viewAfresh(token, now);
 }
 
 export async function payStackAcresMarketLoan(token: string, input: { amount: number }, now = new Date()): Promise<StackAcresView> {
@@ -4552,25 +4712,25 @@ export async function payStackAcresMarketLoan(token: string, input: { amount: nu
   if (asked <= 0) {
     throw await refusal(profile.id, now, state.loanOwed <= 0 ? "Nothing is owed on the Market." : "Say how much to pay.");
   }
-  const correlation = `market-loan:${profile.id}:${randomUUID()}`;
-  const paid = await spendGoldByProfileLedgered(profile.id, asked, correlation, "stackacres_market_loan");
-  if (!paid.success) {
-    throw await refusal(profile.id, now, `That takes ${asked.toLocaleString()} Gold.`, 400);
-  }
   let applied = 0;
-  try {
-    await changeGroceryChecked(profile.id, now, (current) => {
+  let left = 0;
+  await payForChange(profile.id, now, {
+    gold: asked,
+    reason: "stackacres_market_loan",
+    short: `That takes ${asked.toLocaleString()} Gold.`,
+    change: () => changeGroceryChecked(profile.id, now, (current) => {
       applied = payoff(current.loanOwed, asked);
-      return { loanOwed: current.loanOwed - applied };
-    });
-  } catch (error) {
-    await refundGoldLedgered(profile.id, asked, correlation);
-    throw error;
-  }
+      left = current.loanOwed - applied;
+      return { loanOwed: left };
+    }),
+    landed: async () => {
+      const market = await readGrocery(profile.id);
+      return applied > 0 && market !== null && market.loanOwed <= left;
+    },
+  });
   // The till may have paid some of it off while this was in flight: only what was needed is kept.
-  if (applied < asked) await refundGoldLedgered(profile.id, asked - applied, `${correlation}:spare`);
-  await confirmGoldSpent(correlation);
-  return view(await ensureProfile(token), now);
+  if (applied < asked) await refundGoldLedgered(profile.id, asked - applied, `stackacres_market_loan_spare:${profile.id}:${randomUUID()}`);
+  return viewAfresh(token, now);
 }
 
 export async function hireStackAcresGroceryWorker(token: string, input: { name: string }, now = new Date()): Promise<StackAcresView> {
@@ -4601,8 +4761,9 @@ export async function hireStackAcresGroceryWorker(token: string, input: { name: 
       if (full) throw new StackAcresRequestError(full, 409);
       return { staff: [...current.staff, person.name] };
     }),
+    landed: async () => (await readGrocery(profile.id))?.staff.includes(person.name) ?? false,
   });
-  return view(await ensureProfile(token), now);
+  return viewAfresh(token, now);
 }
 
 export async function fireStackAcresGroceryWorker(token: string, input: { name: string }, now = new Date()): Promise<StackAcresView> {
@@ -4642,7 +4803,7 @@ export async function collectStackAcresGroceryTill(token: string, now = new Date
     };
   }, till.write);
   await payReceipt(till.receipt(), profile.id);
-  return { ...(await view(await ensureProfile(token), now)), groceryPaid: pay, groceryToLoan: toLoan };
+  return { ...(await viewAfresh(token, now)), groceryPaid: pay, groceryToLoan: toLoan };
 }
 
 export async function orderStackAcresGrocery(token: string, input: OrderIntent, now = new Date()) {
@@ -4681,18 +4842,20 @@ export async function depositStackAcresGroceryStock(
     throw await refusal(profile.id, now, "That good does not belong in a grocery stock bin.", 400);
   }
   const item = input.item;
-  if ((await adjustStackAcresInventory(profile.id, input.item, -input.quantity)) === null) {
+  await requireGrocery(profile.id, now);
+  if ((await adjustStackAcresInventory(profile.id, item, -input.quantity)) === null) {
     throw await refusal(profile.id, now, "You do not have enough of that good.", 400);
   }
+  const { fill, saved } = shelfFill(item, input.quantity, async () => {
+    const market = await readGrocery(profile.id);
+    return market && { version: market.version, shelf: market.stock };
+  });
   try {
-    await changeGroceryChecked(profile.id, now, (state) => ({
-      stock: { ...state.stock, [item]: (state.stock[item] ?? 0) + input.quantity },
-    }));
+    await changeGroceryChecked(profile.id, now, (state) => ({ stock: fill(state.version, state.stock) }));
   } catch (error) {
-    await adjustStackAcresInventory(profile.id, input.item, input.quantity).catch(() => null);
-    throw error;
+    await undoUnlessSaved(error, saved, () => returnItems(profile.id, [{ item, quantity: input.quantity }]));
   }
-  return view(await ensureProfile(token), now);
+  return viewAfresh(token, now);
 }
 
 function arrangeRefusal(layout: readonly GroceryPlacement[]): StackAcresRequestError | null {
@@ -4725,8 +4888,9 @@ export async function buyStackAcresGroceryItem(
       if (refused) throw refused;
       return { layout };
     }),
+    landed: async () => (await readGrocery(profile.id))?.layout.some(({ id }) => id === item.id) ?? false,
   });
-  return view(await ensureProfile(token), now);
+  return viewAfresh(token, now);
 }
 
 export async function placeStackAcresGroceryItem(
@@ -4847,8 +5011,12 @@ export async function buyStackAcresRestaurant(token: string, now = new Date(), v
       const created = old ? await writeRestaurant(profile.id, old.version, next) : await createRestaurant(profile.id, next);
       if (!created) throw new StackAcresRequestError("The business changed. Try again.", 409);
     },
+    landed: async () => {
+      const mine = await readRestaurant(profile.id, venue);
+      return mine !== null && !mine.shift.employee;
+    },
   });
-  return view(await ensureProfile(token), now);
+  return viewAfresh(token, now);
 }
 
 export async function hireStackAcresRestaurantWorker(token: string, input: { name: string; role: string }, now = new Date(), venue: Venue = "restaurant"): Promise<StackAcresView> {
@@ -4884,8 +5052,9 @@ export async function hireStackAcresRestaurantWorker(token: string, input: { nam
       if (full) throw new StackAcresRequestError(full, 409);
       return { staff: [...current.staff, { name: person.name, role }] };
     }, venue),
+    landed: async () => workersAt(await readRestaurant(profile.id, venue)).includes(person.name),
   });
-  return view(await ensureProfile(token), now);
+  return viewAfresh(token, now);
 }
 
 /** Whatever this person had in hand goes back in the queue. */
@@ -4945,10 +5114,14 @@ export async function stockStackAcresRestaurant(
   if (venue === "bakery" && !BAKED_DISHES.some((dish) => dishInputs(dish).some((input) => input.item === item))) {
     throw await refusal(profile.id, now, "The bakery doesn't use that.", 400);
   }
+  const { fill, saved } = shelfFill(item, quantity, async () => {
+    const mine = await readRestaurant(profile.id, venue);
+    return mine && { version: mine.version, shelf: mine.fridge };
+  });
   const putIn = (current: RestaurantState, farmNow: number) => {
     if (inService(current, farmNow)) throw new StackAcresRequestError(SHIFT_IS_ON, 409);
     if (fridgeTotal(current.fridge) + quantity > MENU_RULES.fridgeHolds) throw new StackAcresRequestError("The fridge can't hold that much.", 409);
-    return { fridge: { ...current.fridge, [item]: (current.fridge[item] ?? 0) + quantity } };
+    return { fridge: fill(current.version, current.fridge) };
   };
   await requireRestaurant(profile.id, now, venue);
   if (input.from === "market") {
@@ -4960,15 +5133,15 @@ export async function stockStackAcresRestaurant(
       reason: "stackacres_restaurant_delivery",
       short: `That delivery costs ${gold.toLocaleString()} Gold.`,
       change: () => changeRestaurant(profile.id, now, putIn, venue),
+      landed: saved,
     });
-    return view(await ensureProfile(token), now);
+    return viewAfresh(token, now);
   }
   if ((await adjustStackAcresInventory(profile.id, item, -quantity)) === null) throw await refusal(profile.id, now, "You do not have enough of that.", 400);
   try {
     await changeRestaurant(profile.id, now, putIn, venue);
   } catch (error) {
-    await adjustStackAcresInventory(profile.id, item, quantity).catch(() => null);
-    throw error;
+    await undoUnlessSaved(error, saved, () => returnItems(profile.id, [{ item, quantity }]));
   }
   return view(profile, now);
 }
@@ -4995,8 +5168,9 @@ export async function buyStackAcresRestaurantItem(token: string, input: { kind: 
       checkRestaurantFloor(layout);
       return { layout };
     }, venue),
+    landed: async () => (await readRestaurant(profile.id, venue))?.layout.some(({ id }) => id === piece.id) ?? false,
   });
-  return view(await ensureProfile(token), now);
+  return viewAfresh(token, now);
 }
 
 /** With no square, the piece goes into storage. */
@@ -5105,7 +5279,7 @@ export async function collectStackAcresRestaurantTill(token: string, now = new D
     return { till: { takings: 0, wages: 0, openedAt: farmNow }, collected: current.collected + pay, shift: { ...current.shift, served: 0, lost: 0 } };
   }, venue, true, till.write);
   await payReceipt(till.receipt(), profile.id);
-  return { ...(await view(await ensureProfile(token), now)), restaurantPaid: pay };
+  return { ...(await viewAfresh(token, now)), restaurantPaid: pay };
 }
 
 /** An obstacle with no row has never been touched, so it is standing. */
@@ -5124,24 +5298,33 @@ export async function workStackAcresLand(
   const profile = await ensureProfile(token);
   await assertLandReachable(profile.id, obstacle.ground, now);
 
-  const landEnergy = await fitnessDrain(profile.id, LAND_SWING_ENERGY);
-  const spent = await moveStackAcresEnergy(profile.id, -landEnergy, now);
-  if (!spent) throw await refusal(profile.id, now, TOO_TIRED_TO_CLEAR, 400);
-
-  const [current, axe] = await Promise.all([
+  const [landEnergy, current, axe] = await Promise.all([
+    fitnessDrain(profile.id, LAND_SWING_ENERGY),
     getOrCreateStackAcresLandObstacle(profile.id, obstacle.id),
     readStackAcresAxeLevel(profile.id),
   ]);
   const swing = swingAtLandObstacle(obstacle.kind, current, now, landSwingDamage(obstacle.kind, axe), landTreeThickness(obstacle));
-  const written = swing ? await writeStackAcresLandObstacle(current, swing.nextState) : null;
-  if (!swing || !written) {
-    // Another tap got there first, so the energy goes back.
-    await moveStackAcresEnergy(profile.id, landEnergy, now).catch(() => null);
-    return { ...(await view(profile, now)), landCleared: null };
+  if (!swing) return { ...(await view(profile, now)), landCleared: null };
+  if (!(await moveStackAcresEnergy(profile.id, -landEnergy, now))) throw await refusal(profile.id, now, TOO_TIRED_TO_CLEAR, 400);
+
+  const rest = () => moveStackAcresEnergy(profile.id, landEnergy, now).catch(() => null);
+  try {
+    if (!(await writeStackAcresLandObstacle(current, swing.nextState))) {
+      // Another tap got there first, so the energy goes back.
+      await rest();
+      return { ...(await view(profile, now)), landCleared: null };
+    }
+  } catch (error) {
+    const swung = async () => {
+      const after = await getOrCreateStackAcresLandObstacle(profile.id, obstacle.id);
+      return after.version === current.version + 1 && after.hitsRemaining === swing.nextState.hitsRemaining;
+    };
+    await undoUnlessSaved(error, swung, rest);
   }
 
-  if (swing.item && swing.quantity > 0) {
-    await adjustStackAcresInventory(profile.id, swing.item, swing.quantity);
+  const given =
+    swing.item && swing.quantity > 0 && (await creditGoods(profile.id, [{ item: swing.item, quantity: swing.quantity }])) !== null;
+  if (given) {
     // Clearing land counts as chopping and mining for the farm board and the travellers.
     if (swing.item === "wood") await recordStoryEvents(profile.id, [{ kind: "wood-chopped", count: swing.quantity }], now);
     if (swing.item === "stone") await recordStoryEvents(profile.id, [{ kind: "stone-mined", count: swing.quantity }], now);
@@ -5155,8 +5338,8 @@ export async function workStackAcresLand(
     landCleared: {
       obstacleId: obstacle.id,
       ground: obstacle.ground,
-      item: swing.item,
-      quantity: swing.quantity,
+      item: given ? swing.item : null,
+      quantity: given ? swing.quantity : 0,
       cleared: swing.cleared,
       sectorOpened: opened,
     },
@@ -5328,9 +5511,10 @@ export async function clearStackAcresUnit(
     change: async () => {
       if (!(await clearStackAcresMuck(unit))) throw new StackAcresRequestError("That moved on.", 409);
     },
+    landed: async () => (await getStackAcresUnit(profile.id, unit.id)) === null,
   });
 
-  return view(await ensureProfile(token), now);
+  return viewAfresh(token, now);
 }
 
 // --- Hidden secrets ---
@@ -5420,8 +5604,8 @@ export async function donateStackAcresSecretItem(
     // False means it was donated before; the item is spent either way. Only a throw is refunded.
     await markStackAcresDonated(profile.id, itemId);
   } catch (error) {
-    await adjustStackAcresSecretLedger(profile.id, itemId, 1).catch(() => null);
-    throw error;
+    const onShow = async () => (await readStackAcresMuseum(profile.id)).includes(itemId);
+    await undoUnlessSaved(error, onShow, () => adjustStackAcresSecretLedger(profile.id, itemId, 1));
   }
 
   return view(profile, now);
@@ -5452,12 +5636,12 @@ export async function consumeStackAcresSecretItem(
     throw await refusal(profile.id, now, "That moved on.");
   }
 
-  let armed: number | null;
+  let armed: number | null = 1;
   try {
     armed = await adjustStackAcresSecretLedger(profile.id, STACKACRES_DICE_BOOST_ARMED_KEY, 1);
   } catch (error) {
-    await adjustStackAcresSecretLedger(profile.id, itemId, 1).catch(() => null);
-    throw error;
+    const isArmed = async () => (await readStackAcresSecretLedgerQty(profile.id, STACKACRES_DICE_BOOST_ARMED_KEY)) >= 1;
+    await undoUnlessSaved(error, isArmed, () => adjustStackAcresSecretLedger(profile.id, itemId, 1));
   }
   if (armed === null) {
     await adjustStackAcresSecretLedger(profile.id, itemId, 1).catch(() => null);
@@ -5504,12 +5688,12 @@ export async function tradeStackAcresSecretItemToRay(
     throw await refusal(profile.id, now, "That moved on.");
   }
 
-  let raised: boolean;
+  let raised = true;
   try {
     raised = await raiseStackAcresUpkeep(profile.id, day, target);
   } catch (error) {
-    await adjustStackAcresSecretLedger(profile.id, itemId, 1).catch(() => null);
-    throw error;
+    const isPaid = async () => (await readStackAcresUpkeep(profile.id, day)) >= target;
+    await undoUnlessSaved(error, isPaid, () => adjustStackAcresSecretLedger(profile.id, itemId, 1));
   }
   if (!raised) {
     await adjustStackAcresSecretLedger(profile.id, itemId, 1).catch(() => null);
@@ -5549,13 +5733,18 @@ export async function harvestStackAcres(
   // The Feed Silo settles first, so an animal it would have fed on time is
   // collected on time rather than refused as hungry.
   await runFeedSilo(profile.id, now);
-  const rows = await rowsWithLives(profile.id);
+  const [rows, comfort, day, tool] = await Promise.all([
+    rowsWithLives(profile.id),
+    barnComfortFor(profile.id),
+    farmGrowDay(profile.id, now),
+    readStackAcresToolTier(profile.id),
+  ]);
   // A piped crop is never dry, so it ripens on its own clock; without this it
   // read as dry and could not be brought in.
-  const irrigated = await irrigatedUnitIdsFor(profile.id, rows);
-  const comfort = await barnComfortFor(profile.id);
-  const away = await herdAwayFor(profile.id, rows, now);
-  const day = await farmGrowDay(profile.id, now);
+  const [irrigated, away] = await Promise.all([
+    irrigatedUnitIdsFor(profile.id, rows),
+    herdAwayFor(profile.id, rows, now),
+  ]);
   const roundNow = async (): Promise<StackAcresRoundSnapshot> => ({
     units: toStackAcresUnitSnapshots(rows, now, day, irrigated, comfort, away),
     revision: await readStackAcresRevision(profile.id),
@@ -5612,9 +5801,7 @@ export async function harvestStackAcres(
 
   const planned = settleHarvest(ready.map(candidateOf));
 
-  const tool = await readStackAcresToolTier(profile.id);
-
-  const settled: StoredStackAcresUnit[] = [];
+  const picked: StoredStackAcresUnit[] = [];
   let mucked = 0;
   const settle = async (row: StoredStackAcresUnit): Promise<boolean> => {
     const muckFee = row.permanent ? null : rollMuck(row.stock);
@@ -5633,25 +5820,32 @@ export async function harvestStackAcres(
     const done = await collectStackAcresUnit(row, now, muckFee, restart);
     // Rule 2: a lost race did not happen here; whoever won it was credited instead.
     if (!done) return false;
-    settled.push(row);
+    picked.push(row);
     if (muckFee !== null) mucked += 1;
     if (row.soilSlot !== null && enrichesSoil(row.stock)) {
       await markSoilEnriched(profile.id, row.soilSlot);
     }
     return true;
   };
-  const lost: StoredStackAcresUnit[] = [];
-  for (const row of ready) {
-    if (!(await settle(row))) lost.push(row);
-  }
-  // A guard lost to the Feed Silo or a watering can still be ready: read those again and try once more.
-  if (lost.length > 0) {
-    const fresh = await rowsWithLives(profile.id);
-    for (const was of lost) {
-      const row = fresh.find((candidate) => candidate.id === was.id);
-      if (row && isStackAcresUnitReady(row, now, day, irrigated.has(row.id), comfort)) await settle(row);
+  const settleAll = (batch: readonly StoredStackAcresUnit[]) =>
+    sideBySide(batch, settle, (done) => done, (row, error) =>
+      console.error("stackacres.harvest_cut_short", { profileId: profile.id, unitId: row.id, ready: ready.length, error }),
+    );
+  try {
+    const lost = new Set((await settleAll(ready)).filter(({ result }) => result === false).map(({ entry }) => entry.id));
+    // A guard lost to the Feed Silo or a watering can still be ready: read those again and try once more.
+    if (lost.size > 0) {
+      const fresh = await rowsWithLives(profile.id);
+      await settleAll(fresh.filter((row) => lost.has(row.id) && isStackAcresUnitReady(row, now, day, irrigated.has(row.id), comfort)));
     }
+  } catch (error) {
+    // What was already picked is off the beds, so it still has to reach the shelf. The rest stays ready.
+    if (picked.length === 0) throw error;
+    console.error("stackacres.harvest_retry_failed", { profileId: profile.id, picked: picked.length, error });
   }
+  // They finish in any order; the answer lists them in the farm's own.
+  const place = new Map(ready.map((row, i) => [row.id, i]));
+  const settled = picked.sort((a, b) => place.get(a.id)! - place.get(b.id)!);
 
   if (settled.length === 0) {
     throw await refusal(profile.id, now, "That moved on.");
@@ -5660,7 +5854,7 @@ export async function harvestStackAcres(
   // Disarmed atomically before the roll, so two harvests cannot both use one boost. A failed disarm rolls without
   // it.
   const diceBoostArmed =
-    (await readStackAcresSecretLedgerQty(profile.id, STACKACRES_DICE_BOOST_ARMED_KEY)) >= 1;
+    (await readStackAcresSecretLedgerQty(profile.id, STACKACRES_DICE_BOOST_ARMED_KEY).catch(() => 0)) >= 1;
   const diceBoost =
     diceBoostArmed &&
     (await adjustStackAcresSecretLedger(profile.id, STACKACRES_DICE_BOOST_ARMED_KEY, -1).catch(() => null)) !==
@@ -5691,42 +5885,17 @@ export async function harvestStackAcres(
   if (straw > 0) finalTally.set("straw", (finalTally.get("straw") ?? 0) + straw);
   for (const [item, bonus] of critBonusTally) finalTally.set(item, (finalTally.get(item) ?? 0) + bonus);
 
-  // One transaction pays every item and bumps the revision, so a failed call paid nothing and trying
-  // again cannot pay twice. Three tries; if all fail the units stay settled, the full tally is logged
-  // for a manual credit, and the answer reports nothing landed.
+  // If it can't be shelved the units stay settled, and the answer reports nothing landed.
   const credits = [...finalTally].map(([item, quantity]) => ({ item, quantity }));
-  let credited: { item: MachineItemId; quantity: number }[] = [];
-  for (let attempt = 1; attempt <= 3; attempt += 1) {
-    try {
-      adoptCommittedRevision(await creditStackAcresHarvest(profile.id, credits));
-      credited = credits;
-      break;
-    } catch (error) {
-      console.error("stackacres.harvest_credit_failed", { profileId: profile.id, credits, attempt, error });
-      if (attempt < 3) await new Promise((resolve) => setTimeout(resolve, attempt * 150));
-    }
-  }
-
-  for (const line of actual.lines) {
-    const row = settled.find((candidate) => candidate.id === line.unitId);
-    if (!row) continue;
-    await recordStackAcresHarvest({
-      profileId: profile.id,
-      unitId: line.unitId,
-      stock: line.stock,
-      stake: row.stake,
-      payout: line.gold,
-      startedAt: row.startedAt,
-      collectedAt: now.toISOString(),
-      // For owned stock `stake` is notional; this flag tells them apart.
-      permanent: row.permanent,
-    });
-  }
+  const revision = await creditGoods(profile.id, credits);
+  adoptCommittedRevision(revision);
+  const credited = revision === null ? [] : credits;
 
   const settledByStock = new Map<StackAcresStock, number>();
   for (const row of settled) settledByStock.set(row.stock, (settledByStock.get(row.stock) ?? 0) + 1);
   const animalsCollected = settled.filter((row) => isHerdStock(row.stock)).length;
   await Promise.all([
+    recordStackAcresHarvests(harvestEntries(profile.id, settled, actual.lines, now)),
     recordStoryEvents(
       profile.id,
       [...settledByStock].map(([stock, count]) => ({ kind: "harvested", stock, count })),
@@ -5748,6 +5917,30 @@ export async function harvestStackAcres(
       careBonus: settled.reduce((total, row) => total + (row.careBonus ?? 0), 0),
     },
   };
+}
+
+function harvestEntries(
+  profileId: string,
+  rows: readonly StoredStackAcresUnit[],
+  lines: readonly { readonly unitId: string; readonly gold: number }[],
+  now: Date,
+): StackAcresHarvestEntry[] {
+  const gold = new Map(lines.map((line) => [line.unitId, line.gold]));
+  return rows.flatMap((row) => {
+    const payout = gold.get(row.id);
+    if (payout === undefined) return [];
+    return [{
+      profileId,
+      unitId: row.id,
+      stock: row.stock,
+      stake: row.stake,
+      payout,
+      startedAt: row.startedAt,
+      collectedAt: now.toISOString(),
+      // For owned stock `stake` is notional; this flag tells them apart.
+      permanent: row.permanent,
+    }];
+  });
 }
 
 /** If the replant fails the harvest still stands and no seed is spent. */
@@ -5828,25 +6021,12 @@ export async function shipStackAcresLivestock(
     throw await refusal(profile.id, now, "That moved on.");
   }
 
-  for (const row of ready) {
-    const line = lines.find((candidate) => candidate.unitId === row.id);
-    if (!line) continue;
-    await recordStackAcresHarvest({
-      profileId: profile.id,
-      unitId: row.id,
-      stock: row.stock,
-      stake: row.stake,
-      payout: line.gold,
-      startedAt: row.startedAt,
-      collectedAt: now.toISOString(),
-      permanent: row.permanent,
-    });
-  }
+  await recordStackAcresHarvests(harvestEntries(profile.id, ready, lines, now));
 
   await payReceipt(receipt, profile.id);
 
   return {
-    ...(await view(await ensureProfile(token), now)),
+    ...(await viewAfresh(token, now)),
     shipped: { animals: lines, gold, paid: receipt.net },
   };
 }
@@ -5913,15 +6093,21 @@ export async function placeStackAcresMachine(
       `A ${def.label} needs ${material.quantity.toLocaleString()} ${machineItemNoun(material.item, material.quantity)}.`,
   );
 
+  const id = randomUUID();
   await payForChange(profile.id, now, {
     gold: def.placeCost,
     reason: "stackacres_machine",
     short: `A ${def.label} costs ${def.placeCost.toLocaleString()} Gold.`,
-    change: () => createStackAcresMachine(profile.id, kind, now),
+    change: async () => {
+      if (!(await createStackAcresMachine(profile.id, kind, now, id))) {
+        throw new StackAcresRequestError(`You already have a ${def.label}.`, 409);
+      }
+    },
+    landed: async () => (await listStackAcresMachines(profile.id)).some((machine) => machine.id === id),
     giveBack: refundMaterials,
   });
 
-  return view(await ensureProfile(token), now);
+  return viewAfresh(token, now);
 }
 
 /** Neither the Vat nor the Cellar takes a new batch any more; one sealed before that can still be collected. */
@@ -5989,7 +6175,7 @@ async function collectStackAcresAging(
   await payReceipt(receipt, profile.id);
 
   return {
-    ...(await view(await ensureProfile(token), now)),
+    ...(await viewAfresh(token, now)),
     vatCollected: {
       quantity: manifest.quantity,
       tier: tier.tier,
@@ -6050,8 +6236,13 @@ async function startRecipeRun(
     const readyAt = new Date(now.getTime() + def.processingMs * batches);
     if (await startStackAcresMachine(machine, now, readyAt, recipeId, def.output.quantity * batches)) return readyAt;
   } catch (error) {
-    await returnItems(profileId, taken);
-    throw error;
+    const running = async () =>
+      (await listStackAcresMachines(profileId)).some(
+        ({ id, status, version, startedAt }) =>
+          id === machine.id && status === "working" && version === machine.version + 1 && Date.parse(startedAt ?? "") === now.getTime(),
+      );
+    await undoUnlessSaved(error, running, () => returnItems(profileId, taken));
+    return new Date(now.getTime() + def.processingMs * batches);
   }
   await returnItems(profileId, taken);
   return "lost";
@@ -6070,19 +6261,11 @@ export async function workStackAcres(
     if (!isWheatPlotReady(plot, now)) continue;
     const settled = await collectStackAcresWheatPlot(plot, now);
     if (!settled) continue;
-    try {
-      await adjustStackAcresInventory(profile.id, "wheat", WHEAT_YIELD_QUANTITY);
-      wheatCollected += 1;
-    } catch (error) {
-      console.error("stackacres.wheat_credit_failed", { profileId: profile.id, plotId: plot.id, error });
-      continue;
-    }
-    try {
-      // Credited separately, so a failure here cannot make a settled plot look uncollected.
-      await adjustStackAcresInventory(profile.id, "straw", 3);
-    } catch (error) {
-      console.error("stackacres.straw_credit_failed", { profileId: profile.id, plotId: plot.id, error });
-    }
+    const shelved = await creditGoods(profile.id, [
+      { item: "wheat", quantity: WHEAT_YIELD_QUANTITY },
+      { item: "straw", quantity: 3 },
+    ]);
+    if (shelved !== null) wheatCollected += 1;
   }
 
   let machinesStarted = 0;
@@ -6112,18 +6295,10 @@ export async function workStackAcres(
       }
       const output = RECIPE_CATALOGUE[machine.recipeId].output.item;
       const credited = machine.unitsProcessing;
-      try {
-        await adjustStackAcresInventory(profile.id, output, credited);
-        machinesCollected += 1;
-        processedEvents.push({ kind: "processed", recipe: machine.recipeId, count: credited });
-        goal = (await recordChapterGoal(profile.id, output)) ?? goal;
-      } catch (error) {
-        console.error("stackacres.machine_output_credit_failed", {
-          profileId: profile.id,
-          machineId: machine.id,
-          error,
-        });
-      }
+      if ((await creditGoods(profile.id, [{ item: output, quantity: credited }])) === null) continue;
+      machinesCollected += 1;
+      processedEvents.push({ kind: "processed", recipe: machine.recipeId, count: credited });
+      goal = (await recordChapterGoal(profile.id, output)) ?? goal;
     }
   }
 
@@ -6328,7 +6503,7 @@ export async function fulfillStackAcresTownContract(
 
   await recordStoryEvents(profile.id, [{ kind: "contract-fulfilled" }], now);
   return {
-    ...(await view(await ensureProfile(token), now)),
+    ...(await viewAfresh(token, now)),
     contractReward: { gold: contract.goldReward, influence: contract.influenceReward },
   };
 }
@@ -6344,12 +6519,6 @@ async function busFarmFor(profileId: string): Promise<BusFarm> {
     readStackAcresSkillXp(profileId),
   ]);
   return busFarmOf(rows.map((row) => row.stock), machines.map((machine) => machine.kind), skills.hunting > 0);
-}
-
-/** Stores the supply bus's manifest before an action runs, once the bus is a day away. Never throws; moves nothing. */
-export async function storeStackAcresSupplyBusBeforeAction(token: string, now = new Date()): Promise<void> {
-  const profile = await ensureProfile(token);
-  await storeSupplyBusBeforeAction(profile.id, await busFarmFor(profile.id), await readStackAcresClockOffset(profile.id), now, async () => (await readGrocery(profile.id)) !== null);
 }
 
 const BUS_REFUSALS = {
@@ -6377,7 +6546,7 @@ export async function loadStackAcresSupplyBus(
   if (!result.ok) {
     throw await refusal(profile.id, now, BUS_REFUSALS[result.reason], result.reason === "busy" ? 409 : 400);
   }
-  return view(await ensureProfile(token), now);
+  return viewAfresh(token, now);
 }
 
 export async function settleStackAcresSupplyBuses(token: string, now = new Date()): Promise<StackAcresView & { busSettled: { settled: number; gold: number } }> {
@@ -6386,7 +6555,7 @@ export async function settleStackAcresSupplyBuses(token: string, now = new Date(
   const { unpaid, ...busSettled } = await settleSupplyBuses(profile.id, await readStackAcresClockOffset(profile.id), now);
   // 500, not 503: resending would find the bus already gone.
   if (unpaid) throw new StackAcresRequestError(PAYOUT_OWED, 500);
-  return { ...(await view(await ensureProfile(token), now)), busSettled };
+  return { ...(await viewAfresh(token, now)), busSettled };
 }
 
 export async function claimStackAcresFarmBoard(
@@ -6402,26 +6571,32 @@ export async function claimStackAcresFarmBoard(
   }
   if (claim.unpaid) throw new StackAcresRequestError(PAYOUT_OWED, 500);
   return {
-    ...(await view(await ensureProfile(token), now)),
+    ...(await viewAfresh(token, now)),
     farmBoardClaim: { gold: claim.entry.goldReward, influence: claim.entry.influenceReward },
   };
 }
 
-/** Called ahead of every action so a read stays write-free. Never throws. */
-export async function storeStackAcresFarmBoardBeforeAction(token: string, now = new Date()): Promise<void> {
-  const profile = await ensureProfile(token);
-  await storeFarmBoardBeforeAction(profile.id, now, async () => {
-    const [rows, seedStock, machines] = await Promise.all([
-      listStackAcresUnits(profile.id),
-      readStackAcresSeedStock(profile.id),
-      listStackAcresMachines(profile.id),
-    ]);
-    return farmBoardFacts(
-      rows.map((row) => row.stock),
-      seedStock,
-      machines.map((machine) => machine.kind),
-    );
-  });
+/** Stores the job board and the bus's manifest ahead of every action, so a read stays write-free. Never throws. */
+export async function prepareStackAcresAction(profileId: string, now = new Date()): Promise<void> {
+  await Promise.all([
+    storeFarmBoardBeforeAction(profileId, now, async () => {
+      const [rows, seedStock, machines] = await Promise.all([
+        listStackAcresUnits(profileId),
+        readStackAcresSeedStock(profileId),
+        listStackAcresMachines(profileId),
+      ]);
+      return farmBoardFacts(
+        rows.map((row) => row.stock),
+        seedStock,
+        machines.map((machine) => machine.kind),
+      );
+    }),
+    storeSupplyBusBeforeAction(profileId, now, {
+      clockOffset: () => readStackAcresClockOffset(profileId),
+      ownsMarket: async () => (await readGrocery(profileId)) !== null,
+      farm: () => busFarmFor(profileId),
+    }),
+  ]);
 }
 
 const FARM_BOARD_REFUSALS: Record<"unknown" | "unfinished" | "already-claimed" | "conflict", string> = {
@@ -6491,7 +6666,7 @@ export async function sellStackAcresItem(
   try {
     await payStackAcresSale(receipt, profile.id);
     return {
-      ...(await view(await ensureProfile(token), now)),
+      ...(await viewAfresh(token, now)),
       sold: { item, quantity: receipt.quantity, gold: receipt.gross, net: receipt.net },
     };
   } catch (error) {
@@ -6869,6 +7044,7 @@ export async function buyStackAcresSeed(
   }
   const def = STACKACRES_CATALOGUE[crop];
   const cost = def.seedCost * quantity;
+  const held = (await readStackAcresSeedStock(profile.id))[crop] ?? 0;
 
   await payForChange(profile.id, now, {
     gold: cost,
@@ -6878,9 +7054,10 @@ export async function buyStackAcresSeed(
       // Null means no seeds landed, so the Gold goes back.
       if ((await adjustStackAcresSeedStock(profile.id, crop, quantity)) === null) throw new Error("Could not shelve that seed.");
     },
+    landed: async () => ((await readStackAcresSeedStock(profile.id))[crop] ?? 0) > held,
   });
 
-  return view(await ensureProfile(token), now);
+  return viewAfresh(token, now);
 }
 
 /**
@@ -7145,7 +7322,7 @@ export function toStackAcresErrorResponse(error: unknown): NextResponse {
 export async function settleStackAcresRent(token: string, now = new Date()): Promise<StackAcresView & { rentPaid: number }> {
   const profile = await ensureProfile(token);
   const rentPaid = await settleCityRent(profile.id, now);
-  return { ...(await view(await ensureProfile(token), now)), rentPaid };
+  return { ...(await viewAfresh(token, now)), rentPaid };
 }
 
 export async function buyStackAcresHome(token: string, home: string, now = new Date()): Promise<StackAcresView> {
@@ -7153,7 +7330,7 @@ export async function buyStackAcresHome(token: string, home: string, now = new D
   const profile = await ensureProfile(token);
   const result = await purchaseCityHome(profile.id, home, now);
   if (result !== "bought") throw new StackAcresRequestError(HOME_BLOCKS[result], 409);
-  return view(await ensureProfile(token), now);
+  return viewAfresh(token, now);
 }
 
 /** Materials leave first, then Gold, then the stage moves, guarded on the stage it was at. */
@@ -7198,7 +7375,7 @@ export async function repairStackAcresInstitution(token: string, institutionInpu
     landed: () => confirmRevivalStage(profile.id, institution, next.number),
     giveBack: refundMaterials,
   });
-  return view(await ensureProfile(token), now);
+  return viewAfresh(token, now);
 }
 
 /** Whether `institution` has reached `stage`, read up to twice, or null when neither read answered. */

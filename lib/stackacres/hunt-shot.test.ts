@@ -1,20 +1,21 @@
 import { describe, expect, it } from "vitest";
 import {
-  AIM_WINDOW_MS, DRAW_MS, STARTLE_MS, arrowsProblem, breathAt, breathMsFor, drawAt, driftFor, flightMsFor, huntScore, markFor, quarryAt, quarryBeats,
+  AIM_WINDOW_MS, BOLT_MS, SETTLE_MS, STARTLE_MS, arrowsProblem, breathAt, breathMsFor, dropAt, driftFor, flightMsFor, heartFor, markFor, quarryAt, quarryBeats, rangeFor,
   resolveArrow, resolveArrows, shakeAt, swayAt, windFor, type Arrow, type ShotParams,
 } from "./hunt-shot";
+import { huntScore } from "./hunt-words";
 import { QUARRY_SPECIES } from "./hunting";
 
 const params = (over: Partial<ShotParams> = {}): ShotParams => ({ species: "deer", weapon: "bow", level: 0, assist: false, seed: 42, stalk: 70, ...over });
 const SEEDS = Array.from({ length: 60 }, (_, i) => i * 977 + 3);
 
-/** The arrow a perfect hand would loose at `releaseMs`: on the heart where it will be, wind and shake allowed for. */
+/** The shot a perfect hand would fire at `releaseMs`: on the heart where it will be, drop, wind and sway allowed for. */
 function perfect(p: ShotParams, releaseMs: number, startled: number | null = null): Arrow {
-  const pressMs = releaseMs - DRAW_MS - 200;
+  const pressMs = releaseMs - SETTLE_MS - 200;
   const at = quarryAt(p, quarryBeats(p), releaseMs + flightMsFor(p), startled);
-  const mark = markFor(p);
+  const mark = heartFor(p);
   const sway = swayAt(p, releaseMs, releaseMs - pressMs);
-  return { pressMs, releaseMs, x: at.x + mark.x * at.facing - driftFor(p) - sway.x, y: mark.y - sway.y };
+  return { pressMs, releaseMs, x: at.x + mark.x * at.facing - driftFor(p) - sway.x, y: mark.y + dropAt(p.weapon, rangeFor(p)) - sway.y };
 }
 
 describe("the animal in the shot", () => {
@@ -26,7 +27,7 @@ describe("the animal in the shot", () => {
       let was = quarryAt(p, beats, 0, null).x;
       for (let ms = 0; ms <= AIM_WINDOW_MS; ms += 50) {
         const { x } = quarryAt(p, beats, ms, null);
-        expect(Math.abs(x)).toBeLessThanOrEqual(125);
+        expect(Math.abs(x)).toBeLessThanOrEqual(200);
         expect(Math.abs(x - was)).toBeLessThan(6);
         was = x;
       }
@@ -38,24 +39,28 @@ describe("the animal in the shot", () => {
     const beats = quarryBeats(p);
     expect(quarryAt(p, beats, 4_100, 4_000).act).toBe("startle");
     expect(quarryAt(p, beats, 4_000 + STARTLE_MS + 500, 4_000).act).toBe("listen");
-    expect(quarryAt(p, beats, 4_000 + 12_000, 4_000).act).toBe("gone");
+    expect(quarryAt(p, beats, 4_000 + 14_000, 4_000).act).toBe("gone");
   });
 });
 
-describe("the bow", () => {
-  it("steadies as it is drawn and shakes when the breath is spent", () => {
-    expect(drawAt(DRAW_MS)).toBe(1);
-    expect(shakeAt(DRAW_MS, 0)).toBeLessThan(shakeAt(0, 0));
-    expect(shakeAt(DRAW_MS + breathMsFor(0) + 1_500, 0)).toBeGreaterThan(1);
-    expect(breathAt(DRAW_MS, 0)).toBe(1);
+describe("the rifle", () => {
+  it("steadies on a held breath and shakes worse once it is spent", () => {
+    expect(shakeAt(0, 0)).toBe(1);
+    expect(shakeAt(SETTLE_MS, 0)).toBeLessThan(0.2);
+    expect(shakeAt(SETTLE_MS + breathMsFor(0) + 1_500, 0)).toBeGreaterThan(1);
+    expect(breathAt(SETTLE_MS, 0)).toBe(1);
     expect(breathMsFor(8)).toBeGreaterThan(breathMsFor(0));
   });
 
-  it("drops an arrow let go at half draw", () => {
-    const p = params();
-    const full = perfect(p, 3_000);
-    const hurried = { ...full, pressMs: full.releaseMs - 300 };
-    expect(resolveArrow(p, quarryBeats(p), hurried, null)).toMatchObject({ zone: "miss", miss: "low" });
+  it("drops past the range it is sighted in at, so a long shot held on the heart goes under", () => {
+    expect(dropAt("bow", 90)).toBe(0);
+    expect(dropAt("bow", 200)).toBeGreaterThan(dropAt("longbow", 200));
+    const p = params({ stalk: 0 });
+    expect(rangeFor(p)).toBeGreaterThan(rangeFor(params({ stalk: 100 })));
+    const held = perfect(p, 3_000);
+    const low = resolveArrow(p, quarryBeats(p), { ...held, y: held.y - dropAt("bow", rangeFor(p)) }, null);
+    expect(low.zone === "miss" || low.part === "leg").toBe(true);
+    expect(low.y).toBeLessThan(resolveArrow(p, quarryBeats(p), held, null).y - 5);
   });
 
   it("always has some wind, and blows both ways", () => {
@@ -75,18 +80,46 @@ describe("where it lands", () => {
     }
   });
 
-  it("goes wide rather than wound", () => {
+  /** The first shot, sweeping back from the heart, that lands in `part`. */
+  function into(p: ShotParams, part: string): Arrow {
+    const good = perfect(p, 3_000);
+    const facing = quarryAt(p, quarryBeats(p), 3_000 + flightMsFor(p), null).facing;
+    for (let up = -20; up <= 20; up += 1)
+      for (let back = 0; back <= 60; back += 1) {
+        const arrow = { ...good, x: good.x - facing * back, y: good.y + up };
+        if (resolveArrow(p, quarryBeats(p), arrow, null).part === part) return arrow;
+      }
+    throw new Error(`no ${part}`);
+  }
+
+  it("calls a hit in the gut a bad one, with no second shot", () => {
+    const p = params();
+    expect(resolveArrows(p, [into(p, "gut")])).toMatchObject({ zone: "bad", part: "gut", score: 0, miss: null, foul: "wounded" });
+  });
+
+  it("scores the heart above the lungs, and the lungs still clean", () => {
+    const p = params();
+    const heart = resolveArrows(p, [perfect(p, 3_000)]);
+    const lungs = resolveArrows(p, [into(p, "lungs")]);
+    expect(lungs).toMatchObject({ zone: "clean", foul: null });
+    expect(lungs.score).toBeLessThan(heart.score);
+  });
+
+  it("misses cleanly off the animal", () => {
     const p = params();
     const good = perfect(p, 3_000);
-    const mark = markFor(p);
-    expect(resolveArrows(p, [{ ...good, y: good.y + mark.ry * 1.05 }])).toMatchObject({ zone: "miss", score: 0, miss: "high" });
-    const facing = quarryAt(p, quarryBeats(p), 3_000 + flightMsFor(p), null).facing;
-    expect(resolveArrows(p, [{ ...good, x: good.x - facing * mark.rx * 1.05 }])).toMatchObject({ zone: "miss", miss: "behind" });
+    expect(resolveArrows(p, [{ ...good, y: good.y + 40 }])).toMatchObject({ zone: "miss", score: 0, miss: "high", foul: null, part: null });
+    expect(resolveArrows(p, [{ ...good, y: good.y - 60 }])).toMatchObject({ zone: "miss", miss: "low" });
+  });
+
+  it.each(QUARRY_SPECIES)("never counts a young %s as a good shot, however well it is placed", (species) => {
+    const p = params({ species, young: true });
+    expect(resolveArrows(p, [perfect(p, 3_000)])).toMatchObject({ score: 0, foul: "young" });
   });
 
   it("gives a second arrow at an animal that is listening, for less", () => {
     const p = params();
-    const wild = { ...perfect(p, 3_000), y: 150 };
+    const wild = { ...perfect(p, 3_000), y: 200 };
     const startled = 3_000 + flightMsFor(p);
     const second = perfect(p, startled + STARTLE_MS + 1_600, startled);
     const both = resolveArrows(p, [wild, second]);
@@ -111,22 +144,25 @@ describe("what the server will take", () => {
   const p = params();
   const good = perfect(p, 3_000);
 
-  it("takes a hand's arrows", () => {
+  it("takes a hand's shots, with a held breath or without", () => {
     expect(arrowsProblem(p, [good])).toBeNull();
+    expect(arrowsProblem(p, [{ ...good, pressMs: good.releaseMs }])).toBeNull();
+    expect(arrowsProblem(p, [good, { ...good, pressMs: good.releaseMs + BOLT_MS, releaseMs: good.releaseMs + BOLT_MS }])).toBeNull();
   });
 
   it("refuses none, too many, overlapping, instant, late and impossible ones", () => {
     expect(arrowsProblem(p, [])).not.toBeNull();
     expect(arrowsProblem(p, [good, good])).not.toBeNull();
     expect(arrowsProblem(p, [good, good, good])).not.toBeNull();
-    expect(arrowsProblem(p, [{ ...good, pressMs: good.releaseMs - 20 }])).not.toBeNull();
+    expect(arrowsProblem(p, [{ ...good, pressMs: good.releaseMs + 1 }])).not.toBeNull();
+    expect(arrowsProblem(p, [{ ...good, pressMs: 0, releaseMs: 100 }])).not.toBeNull();
     expect(arrowsProblem(p, [{ ...good, pressMs: 59_000, releaseMs: 60_000 }])).not.toBeNull();
     expect(arrowsProblem(p, [{ ...good, x: Number.NaN }])).not.toBeNull();
     expect(arrowsProblem(p, [{ ...good, y: 5_000 }])).not.toBeNull();
   });
 });
 
-it("counts the arrow for more than the walk", () => {
+it("counts the shot for more than the walk", () => {
   expect(huntScore(100, 100)).toBe(100);
   expect(huntScore(0, 100)).toBeGreaterThan(huntScore(100, 0));
 });

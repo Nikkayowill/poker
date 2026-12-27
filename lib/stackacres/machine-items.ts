@@ -185,7 +185,7 @@ export function machineItemPurpose(item: MachineItemId): string {
   if ((FRESH_SUPPLY_CROPS as readonly string[]).includes(item)) return "Fresh produce for grocery and shelter supply orders, or a gift.";
   if (item === "meat" || item === "prime_venison") return "From a clean harvest in the Deep Woods. Cook it, ship it or sell it.";
   if (item === "pelt") return "A clean pelt. Cure it at the kitchen counter, or sell it.";
-  if (item === "hunting_tag") return "Lets you take one deer or boar. Spent on a clean harvest.";
+  if (item === "hunting_tag") return "Lets you take one head of big game: deer, boar, elk or bear.";
   if (isMachineProcessedItem(item)) return "Use in recipes or town orders, or sell it in town.";
   return "Use in recipes, animal care, gifts, or town orders.";
 }

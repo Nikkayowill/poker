@@ -1,6 +1,6 @@
 import "server-only";
 
-import type { QuarrySpecies } from "@/lib/stackacres/hunting";
+import { QUARRY_SPECIES, type QuarrySpecies } from "@/lib/stackacres/hunting";
 import { NO_TAGS_BOUGHT, type TagWeek } from "@/lib/stackacres/hunting-tags";
 import { adminClient } from "./supabase-admin";
 
@@ -44,14 +44,14 @@ function parseAttempt(value: unknown): HuntAttempt | null {
   const species = row.species;
   if (
     typeof row.id !== "string" ||
-    (species !== "rabbit" && species !== "deer" && species !== "boar") ||
+    !QUARRY_SPECIES.includes(species as QuarrySpecies) ||
     typeof row.seed !== "number" ||
     typeof row.assist !== "boolean" ||
     typeof row.startedAtMs !== "number"
   ) {
     return null;
   }
-  return { id: row.id, species, seed: row.seed, assist: row.assist, startedAtMs: row.startedAtMs };
+  return { id: row.id, species: species as QuarrySpecies, seed: row.seed, assist: row.assist, startedAtMs: row.startedAtMs };
 }
 
 export async function readStackAcresHunt(profileId: string): Promise<StoredHunt> {

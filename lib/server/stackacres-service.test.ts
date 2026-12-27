@@ -1,3 +1,4 @@
+import { isBigGame } from "@/lib/stackacres/hunting";
 import { biteFor } from "./stackacres-fishing";
 import { randomUUID } from "crypto";
 import { WOOD_NODE_IDS, treeThickness } from "@/lib/stackacres/tree-nodes";
@@ -123,7 +124,7 @@ import {
 import { HUNTING_TAG_PRICE } from "@/lib/stackacres/hunting-tags";
 import { HOMESTEAD_CAT_GOLD } from "@/lib/stackacres/pets";
 import { withStackAcresSaveSlot } from "./stackacres-save-slot-context";
-import { DRAW_MS, driftFor, flightMsFor, markFor, quarryAt, quarryBeats, swayAt } from "@/lib/stackacres/hunt-shot";
+import { SETTLE_MS, driftFor, dropAt, flightMsFor, heartFor, resolveArrow, quarryAt, quarryBeats, rangeFor, swayAt } from "@/lib/stackacres/hunt-shot";
 import { STACKACRES_DAY_MS, STACKACRES_HOUR_MS, WAKE_HOUR, growDayAt } from "@/lib/stackacres/clock";
 import { sownCrop } from "@/lib/stackacres/crop-days";
 import { ENERGY_MAX, ENERGY_REGEN_CAP, FISHING_CAST_ENERGY, HUNTING_STALK_ENERGY, TOO_TIRED_TO_FISH, TOO_TIRED_TO_HUNT, energyAt } from "@/lib/stackacres/energy";
@@ -4615,29 +4616,34 @@ describe("the guard dog", () => {
 });
 
 describe("hunting", () => {
-  /** Forces whose trail he picks up. */
+  /** Forces whose trail he picks up: rabbit heads the pool, and with the first rifle deer is last in it. */
   function woodsRoll(species: "rabbit" | "deer") {
-    randomSpy = vi.spyOn(Math, "random").mockReturnValueOnce(species === "rabbit" ? 0.1 : 0.9);
+    randomSpy = vi.spyOn(Math, "random").mockReturnValueOnce(species === "rabbit" ? 0.001 : 0.999);
     return randomSpy;
   }
   let randomSpy: ReturnType<typeof vi.spyOn> | null = null;
   const hasTags = async (id: string) => (await readStackAcresInventory(id)).hunting_tag ?? 0;
 
   /** A started hunt on a deer, the arrow a steady hand would loose, and when it would be reported. */
-  async function deerInSight(token: string) {
+  /** A deer's trail, and a shot that would go into `part` of it: its heart unless told otherwise. */
+  async function deerInSight(token: string, young = false, part = "heart") {
     woodsRoll("deer");
     const started = await startStackAcresHunt(token, { assist: false }, T0);
     randomSpy?.mockRestore();
     const info = started.huntStarted!;
     const stalk = 80;
-    const params = { ...info, stalk };
+    const params = { ...info, stalk, young };
     const releaseMs = 3_000;
-    const pressMs = releaseMs - DRAW_MS - 200;
+    const pressMs = releaseMs - SETTLE_MS - 200;
     const at = quarryAt(params, quarryBeats(params), releaseMs + flightMsFor(params), null);
-    const mark = markFor(params);
+    const mark = heartFor(params);
     const sway = swayAt(params, releaseMs, releaseMs - pressMs);
-    const arrow = { pressMs, releaseMs, x: at.x + mark.x * at.facing - driftFor(params) - sway.x, y: mark.y - sway.y };
-    return { shot: { attemptId: info.attemptId, stalk, arrows: [arrow] }, arrow, later: new Date(T0.getTime() + releaseMs + 5_000) };
+    const heart = { pressMs, releaseMs, x: at.x + mark.x * at.facing - driftFor(params) - sway.x, y: mark.y + dropAt(params.weapon, rangeFor(params)) - sway.y };
+    // Swept back from the heart until it goes where it was asked to.
+    const arrow = [...Array(41).keys()]
+      .flatMap((up) => [...Array(61).keys()].map((back) => ({ ...heart, x: heart.x - at.facing * back, y: heart.y + up - 20 })))
+      .find((shot) => part === "heart" || resolveArrow(params, quarryBeats(params), shot, null).part === part)!;
+    return { shot: { attemptId: info.attemptId, stalk, young, arrows: [part === "heart" ? heart : arrow] }, arrow: part === "heart" ? heart : arrow, later: new Date(T0.getTime() + releaseMs + 5_000) };
   }
 
   afterEach(() => {
@@ -4694,11 +4700,11 @@ describe("hunting", () => {
     await expect(startStackAcresHunt(token, { assist: false }, T0)).rejects.toThrow(TOO_TIRED_TO_HUNT);
   });
 
-  it("trails only rabbits with no tag in the pack", async () => {
+  it("trails only small game with no tag in the pack", async () => {
     const { token } = await funded();
     woodsRoll("deer");
     const started = await startStackAcresHunt(token, { assist: false }, T0);
-    expect(started.huntStarted?.species).toBe("rabbit");
+    expect(isBigGame(started.huntStarted!.species)).toBe(false);
   });
 
   it("lands a clean deer shot: game meat, a pelt, Hunting XP, and the tag used once", async () => {
@@ -4744,12 +4750,30 @@ describe("hunting", () => {
     await expect(startStackAcresHunt(token, { assist: false }, later)).rejects.toMatchObject({ status: 409 });
   });
 
+  it.each([
+    ["a young one", "young"],
+    ["a wounding hit", "wounded"],
+  ] as const)("pays nothing for %s: the tag is spent and the woods go quiet", async (_, foul) => {
+    const { token, id } = await funded();
+    await buyStackAcresHuntingTag(token, T0);
+    const { shot: bad, later } = await deerInSight(token, foul === "young", foul === "young" ? "heart" : "gut");
+    const result = await takeStackAcresShot(token, bad, later);
+    expect(result.shot).toMatchObject({ foul, xp: 0 });
+    expect(result.shot?.harvest).toBeUndefined();
+    const shelf = await readStackAcresInventory(id);
+    expect(shelf.meat ?? 0).toBe(0);
+    expect(shelf.prime_venison ?? 0).toBe(0);
+    expect(shelf.hunting_tag ?? 0).toBe(0);
+    expect((await readStackAcresSkillXp(id)).hunting).toBe(0);
+    await expect(startStackAcresHunt(token, { assist: false }, new Date(later.getTime() + 4 * 60_000))).rejects.toMatchObject({ status: 409 });
+  });
+
   it("will not take a shot faster than hands, or than the stalk could have gone", async () => {
     const { token, id } = await funded();
     await buyStackAcresHuntingTag(token, T0);
     const { shot, arrow, later } = await deerInSight(token);
     await expect(takeStackAcresShot(token, shot, T0)).rejects.toMatchObject({ status: 400 });
-    await expect(takeStackAcresShot(token, { ...shot, arrows: [{ ...arrow, pressMs: arrow.releaseMs - 10 }] }, later)).rejects.toMatchObject({ status: 400 });
+    await expect(takeStackAcresShot(token, { ...shot, arrows: [{ ...arrow, pressMs: arrow.releaseMs + 10 }] }, later)).rejects.toMatchObject({ status: 400 });
     expect(await hasTags(id)).toBe(1);
   });
 

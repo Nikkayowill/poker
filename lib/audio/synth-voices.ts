@@ -164,8 +164,8 @@ export type SynthVoice =
   | "kitchen-tray"
   | "kitchen-spark"
   | "leaf-snip"
-  | "bow-draw"
-  | "bow-loose";
+  | "breath-in"
+  | "snort";
 
 const rand = (min: number, max: number) => min + Math.random() * (max - min);
 
@@ -193,9 +193,9 @@ const VOICE_TRIM: Record<SynthVoice, number> = {
   "travel-steps": 2.26,
   "tool-tap": 2.63,
   "leaf-snip": 3.4,
-  // Estimated beside the other wooden cues, not measured.
-  "bow-draw": 2.6,
-  "bow-loose": 1.2,
+  // Meant to be barely there.
+  "breath-in": 1.6,
+  "snort": 2,
   "kitchen-chop": .75,
   "kitchen-fold": 1,
   "kitchen-clink": 1,
@@ -359,18 +359,16 @@ export function playVoice(
       });
       break;
     }
-    case "bow-draw": {
-      // Wood taking the strain: small dry creaks, closer together and higher as it comes back.
-      for (let i = 0; i < 7; i++) {
-        parts.push(noiseBurst(ctx, at + 0.62 * (1 - (1 - i / 7) ** 1.6), { freq: 520 + i * 85, q: 9, env: { attack: 0.004, decay: 0.07, peak: 0.12 + i * 0.012 } }));
-      }
+    case "breath-in": {
+      // Air through the nose: soft, rising, and then held.
+      parts.push(noiseBurst(ctx, at, { freq: 700, q: 0.8, sweepTo: 1500, env: { attack: 0.22, decay: 0.3, peak: 0.1 } }));
       break;
     }
-    case "bow-loose": {
-      // The string snapping forward and humming, and the arrow going away.
-      parts.push(tone(ctx, at, { freq: 196, env: { attack: 0.002, decay: 0.26, peak: 0.24 }, type: "triangle" }));
-      parts.push(tone(ctx, at, { freq: 393, env: { attack: 0.002, decay: 0.12, peak: 0.1 } }));
-      parts.push(noiseBurst(ctx, at, { freq: 2600, q: 1.1, sweepTo: 700, env: { attack: 0.004, decay: 0.24, peak: 0.16 } }));
+    case "snort": {
+      // An animal blowing through its nose: a hard huff and a shorter one.
+      for (const [delay, peak] of [[0, 0.22], [0.19, 0.13]] as const) {
+        parts.push(noiseBurst(ctx, at + delay, { freq: 1100, q: 1.3, sweepTo: 420, env: { attack: 0.008, decay: 0.13, peak } }));
+      }
       break;
     }
     case "store-chime": {

@@ -19,8 +19,8 @@ import { gustAt } from "@/lib/stackacres-td/wind";
 import { fishFrame as catchFrame } from "@/lib/stackacres-td/fish-catch";
 import { DAYLIGHT_DEPTH } from "./daylight-layer";
 import { SHADOW_SMOOTHNESS, sortAt } from "./depth";
-import { ensureQuarrySheet, quarryFrame } from "./quarry-frames";
-import { rigOriginX } from "./quarry-rig";
+import { QUARRY_MAP, quarryFrame, quarryKind } from "./quarry-frames";
+import { SPRITES } from "@/lib/stackacres/hunt-sprites";
 import type { QuarrySpecies } from "@/lib/stackacres/hunting";
 
 export interface AmbientSpec {
@@ -178,10 +178,13 @@ export class AmbientLife {
 
   private updateWildlife(time: number, delta: number, still: boolean, grid: Grid): void {
     if (!this.wildlife.length) {
-      const sites = [["deer", 232, 168], ["rabbit", 216, 368], ["deer", 568, 392], ["rabbit", 904, 264]] as const;
+      const sites = [
+        ["deer", 232, 168], ["rabbit", 216, 368], ["deer", 568, 392], ["rabbit", 904, 264],
+        ["squirrel", 264, 232], ["turkey", 600, 248], ["pheasant", 872, 392], ["fox", 344, 456], ["squirrel", 792, 152],
+      ] as const;
       for (const [species, x, y] of sites) {
-        const image = this.keep(this.scene.add.image(x, y, ensureQuarrySheet(this.scene, species, "plain"), "graze_0").setOrigin(rigOriginX(species), 1));
-        const shadow = this.keep(this.scene.add.ellipse(x, y + 1, species === "deer" ? 20 : 12, 5, 0x140c1c, 0.25).setSmoothness(SHADOW_SMOOTHNESS));
+        const image = this.keep(this.scene.add.image(x, y, QUARRY_MAP, `${quarryKind(species, "plain")}/graze0`).setOrigin(0.5, 1));
+        const shadow = this.keep(this.scene.add.ellipse(x, y + 1, SPRITES[quarryKind(species, "plain")].w * 0.14, 4, 0x140c1c, 0.25).setSmoothness(SHADOW_SMOOTHNESS));
         this.wildlife.push({ image, shadow, species, x, y, target: null, restUntil: time + Math.random() * 2000, distance: 0 });
       }
     }
@@ -210,8 +213,8 @@ export class AmbientLife {
           a.target = null;
         }
       }
-      a.image.setFrame(still ? "look_0" : a.target ? quarryFrame("walk", time, a.distance) : quarryFrame("graze", time + a.x, 0));
-      a.image.setOrigin(a.image.flipX ? 1 - rigOriginX(a.species) : rigOriginX(a.species), 1);
+      const kind = quarryKind(a.species, "plain");
+      a.image.setFrame(quarryFrame(kind, still ? "look" : a.target ? "walk" : "graze", time + a.x, a.distance));
       sortAt(a.image.setPosition(Math.round(a.x), Math.round(a.y)), a.y);
       sortAt(a.shadow.setPosition(a.x, a.y + 1), a.y - 1);
     }

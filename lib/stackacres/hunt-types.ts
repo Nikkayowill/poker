@@ -1,5 +1,6 @@
 /** What the hunting actions answer with, shared by the server and the browser. */
 
+import type { ShotFoul } from "./hunt-words";
 import type { HarvestYield, HuntingWeapon, QuarrySpecies, ShotQuality } from "./hunting";
 
 export interface HuntView {
@@ -20,7 +21,9 @@ export interface HuntStarted {
 }
 
 export interface ShotOutcome {
-  zone: ShotQuality | "miss";
+  zone: ShotQuality | "bad" | "miss";
+  /** A young one, or a wounding hit: nothing comes home. */
+  foul?: ShotFoul;
   species: QuarrySpecies;
   /** The stalk and the arrow, 0 to 100 each, as the server scored them. */
   stalk: number;

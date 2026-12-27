@@ -15,6 +15,7 @@ import type { StackAcresWorldProps } from "../stackacres/world-contract";
 import { StackAcresJoystick } from "./joystick";
 import { StackAcresDesktopControls } from "./desktop-controls";
 import { StackAcresUseKey } from "./use-key";
+import { StackAcresIcon } from "../stackacres/stackacres-icon";
 import { useInputMode } from "./use-input-mode";
 import { cityResolution } from "./city-view";
 import type { TopdownScene } from "./scene";
@@ -144,7 +145,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
   }, []);
 
   /** He settles to aim: the map sleeps and the shot takes the canvas (hunt-aim-scene.ts). */
-  const openShot = useCallback(async ({ antlers, stalk }: { antlers: boolean; stalk: number }) => {
+  const openShot = useCallback(async ({ antlers, young, stalk }: { antlers: boolean; young: boolean; stalk: number }) => {
     const request = huntRef.current;
     if (!request || aimRef.current) return;
     sceneRef.current?.setStick(null);
@@ -166,6 +167,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
         seed: request.seed,
         stalk,
         antlers,
+        young,
         hour: scene.huntHour(),
         raining: scene.isRaining,
         dpr: canvasDpr(),
@@ -180,9 +182,21 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
         onResult: (arrows, result) => {
           if (arrows.length === 0) return;
           shot = true;
-          request.onShot?.({ stalk, arrows, result });
+          request.onShot?.({ stalk, young, antlers, arrows, result });
         },
         onDone: () => endHunt(shot ? null : "gone"),
+        onBack: () => {
+          // Not from inside the scene's own input handling.
+          window.setTimeout(() => {
+            if (huntRef.current !== request) return;
+            aimRef.current = null;
+            setAiming(false);
+            game.scene.remove(HUNT_AIM_KEY);
+            scene.sys.setVisible(true);
+            scene.sys.resume();
+            request.onBack?.();
+          }, 0);
+        },
       },
     );
     // The map stops being drawn and stepped while the shot has the canvas.
@@ -483,14 +497,14 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
         huntRef.current = request;
         setHunting(true);
         if (request.practice) {
-          void openShot({ antlers: true, stalk: 60 });
+          void openShot({ antlers: true, young: false, stalk: 60 });
           return;
         }
         const started = scene.startHunt({
           species: request.species,
           weapon: request.weapon,
           raining: scene.isRaining,
-          onCue: (cue) => request.onCue?.(cue, null),
+          onSound: (sound) => request.onSound?.(sound),
           onLost: (charged) => endHunt(charged ? "charged" : "gone"),
         });
         if (!started) endHunt("nowhere");
@@ -511,27 +525,26 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
     else sceneRef.current?.setStick(push);
   }, []);
   // Phaser's input manager is disabled. The shot takes every press while it is up; during the stalk only a
-  // tap on an animal in reach is taken, and everything else walks him as usual.
+  // tap on an animal he can see is taken, and everything else walks him as usual.
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return;
-    let held: number | null = null;
     const at = (event: PointerEvent) => {
       const rect = host.getBoundingClientRect();
       return { x: event.clientX - rect.left, y: event.clientY - rect.top };
     };
     const down = (event: PointerEvent) => {
-      if (!huntRef.current || event.button !== 0) return;
+      if (!huntRef.current) return;
       const aim = aimRef.current;
       if (aim) {
+        // Every finger counts up close: one aims, one holds his breath, one fires. The right button lowers the scope.
         event.stopImmediatePropagation();
-        if (held !== null) return;
-        held = event.pointerId;
-        host.setPointerCapture(held);
+        host.setPointerCapture(event.pointerId);
         const { x, y } = at(event);
-        aim.press(x, y, event.pointerType === "mouse");
+        aim.press(x, y, event.pointerType === "mouse", event.pointerId, event.button);
         return;
       }
+      if (event.button !== 0) return;
       const picked = sceneRef.current?.huntPick({ x: event.clientX, y: event.clientY });
       if (!picked) return;
       event.stopImmediatePropagation();
@@ -541,18 +554,20 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
       const aim = aimRef.current;
       if (!aim) return;
       event.stopImmediatePropagation();
-      const mouse = event.pointerType === "mouse";
-      if (!mouse && held !== event.pointerId) return;
       const { x, y } = at(event);
-      aim.move(x, y, mouse);
+      aim.move(x, y, event.pointerType === "mouse", event.pointerId);
     };
     const up = (event: PointerEvent) => {
-      if (held !== event.pointerId) return;
-      held = null;
+      const aim = aimRef.current;
+      if (!aim) return;
       event.stopImmediatePropagation();
-      if (event.type === "pointercancel") aimRef.current?.letDown();
-      else aimRef.current?.release();
+      if (event.type === "pointercancel") aim.letDown(event.pointerId);
+      else aim.release(event.pointerId);
     };
+    const menu = (event: Event) => {
+      if (aimRef.current) event.preventDefault();
+    };
+    host.addEventListener("contextmenu", menu);
     host.addEventListener("pointerdown", down, true);
     host.addEventListener("pointermove", move, true);
     host.addEventListener("pointerup", up, true);
@@ -562,10 +577,11 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
       host.removeEventListener("pointermove", move, true);
       host.removeEventListener("pointerup", up, true);
       host.removeEventListener("pointercancel", up, true);
+      host.removeEventListener("contextmenu", menu);
     };
   }, [openShot]);
   const onUseHeld = useCallback((down: boolean) => {
-    // Up close the Use key draws and looses. On the stalk it settles him to aim once he is near enough.
+    // Up close the Use key raises and fires. On the stalk it puts the rifle on whatever is in front of him.
     if (aimRef.current) {
       if (down) aimRef.current.hold();
       else aimRef.current.release();
@@ -631,9 +647,10 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
       <StackAcresDesktopControls onStick={onStick} onUseHeld={onUseHeld} onToolKey={onToolKey} onCancel={cancel} hidden={castLocked} />
       <StackAcresUseKey
         onHeld={onUseHeld}
-        label={props.useKeyLabel}
-        word={props.useKeyWord}
-        icon={props.useKeyIcon}
+        label={hunting ? "Raise the rifle" : props.useKeyLabel}
+        word={hunting ? "Rifle" : props.useKeyWord}
+        icon={hunting ? null : props.useKeyIcon}
+        glyph={hunting ? <StackAcresIcon name="ico-rifle" size={30} /> : undefined}
         idle={props.useKeyIdle && !hunting}
         hidden={castLocked || aiming}
       />

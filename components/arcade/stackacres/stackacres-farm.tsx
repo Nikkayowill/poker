@@ -555,7 +555,7 @@ const STORE_TABS: { id: StoreTab; label: string; icon: PainterName }[] = [
   { id: "livestock", label: "Livestock", icon: "ico-egg" },
   { id: "feed", label: "Feed", icon: "ico-feed" },
   { id: "equipment", label: "Tools", icon: "ico-scythe" },
-  { id: "hunting", label: "Hunting", icon: "ico-bow" },
+  { id: "hunting", label: "Hunting", icon: "ico-rifle" },
 ];
 
 function StoreCost({ amount }: { amount: number }) {
@@ -3822,13 +3822,13 @@ function StackAcresFarmScreen({
             <strong>{(processing.inventory.wood ?? 0).toLocaleString()} wood</strong>
           </span>
           <button type="button" className="sa-field-hunt" aria-expanded={huntGuide} onClick={() => setHuntGuide(!huntGuide)}>
-            <StackAcresIcon name="ico-bow" size={20} /> Hunt
+            <StackAcresIcon name="ico-rifle" size={20} /> Hunt
           </button>
           {huntGuide && (
             <section className="sa-field-guide" aria-label="Hunting guide">
               <strong>On the trail</strong>
               <span>Follow the tracks. Creep while their heads are down and freeze when one looks up. Get close, then take aim.</span>
-              <span>Deer and boar need a tag. You have {processing.inventory.hunting_tag ?? 0}, so {(processing.inventory.hunting_tag ?? 0) > 0 ? "you could find any of them" : "you'll be after rabbits"}.</span>
+              <span>Big game needs a tag. You have {processing.inventory.hunting_tag ?? 0}, so {(processing.inventory.hunting_tag ?? 0) > 0 ? "you could find anything" : "you'll be after small game"}.</span>
               <label>
                 <input type="checkbox" checked={huntAssist} onChange={(event) => chooseHuntAssist(event.target.checked)} />
                 Easy aim · bigger mark, no prime cut
@@ -4578,8 +4578,8 @@ function StackAcresFarmScreen({
                       <StackAcresIcon name="ico-huntingtag" size={40} />
                       <h3>Hunting Tag</h3>
                       <p className="sa-stock-terms">
-                        Lets you trail deer and boar in the Deep Woods or Far Field. Rabbits need no tag. Only grown animals,
-                        and only a clean shot uses the tag.
+                        Lets you trail big game (deer, boar, elk, bear) in the Deep Woods or Far Field. Small game needs no tag. A miss keeps the tag.
+                        A clean shot uses it, and so does a bad one.
                       </p>
                       <p className="sa-stock-yield">
                         <StoreCost amount={hunt?.tagPrice ?? HUNTING_TAG_PRICE} />
@@ -4611,7 +4611,7 @@ function StackAcresFarmScreen({
                       </button>
                     </div>
                   </div>
-                  <StoreShelf icon="ico-bow">Aim</StoreShelf>
+                  <StoreShelf icon="ico-rifle">Aim</StoreShelf>
                   <label className="sa-sheet-note" data-testid="sa-hunt-assist">
                     <input
                       type="checkbox"

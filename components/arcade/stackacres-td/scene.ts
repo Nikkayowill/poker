@@ -149,6 +149,7 @@ import { farFieldObstaclePlacements } from "@/lib/stackacres/far-field-obstacles
 import { FAR_FIELD_TIMBER } from "@/lib/stackacres/far-field-timber";
 import { huntingPace } from "@/lib/stackacres/hunt-band";
 import { HuntGround, type HuntGroundOptions } from "./hunt-ground";
+import { preloadQuarry } from "./quarry-frames";
 import { farFieldBedKeys } from "@/lib/stackacres/hoeable";
 import { farFieldPathKeys } from "@/lib/stackacres/cobblestone";
 import type { SoilTier } from "@/lib/stackacres/soil-tiers";
@@ -803,6 +804,7 @@ export class TopdownScene extends Phaser.Scene {
     this.load.json("look:bakery", `${ASSETS}/areas/restaurant/bakery.json`);
     this.load.atlas("common", `${ASSETS}/common/sprites.png`, `${ASSETS}/common/sprites.json`);
     this.load.atlas("critters", `${ASSETS}/common/critters.png`, `${ASSETS}/common/critters.json`);
+    preloadQuarry(this.load);
     this.load.atlas(LIVESTOCK_TEXTURE, `${ASSETS}/common/livestock.png`, `${ASSETS}/common/livestock.json`);
     this.load.atlas("buildings", `${ASSETS}/common/buildings.png`, `${ASSETS}/common/buildings.json`);
     this.load.image("forest", `${ASSETS}/common/forest.png`);
@@ -5194,12 +5196,12 @@ export class TopdownScene extends Phaser.Scene {
     this.frontDirty = true;
   }
 
-  /** The animal he would draw on now and how the stalk scores, if a tap at `client` (or no tap, for the Use key) picks it. */
-  huntPick(client: { x: number; y: number } | null): { antlers: boolean; stalk: number } | null {
+  /** The animal a tap at `client` picks, or with no tap (the Use key) the one in front of him, and how the stalk scores. */
+  huntPick(client: { x: number; y: number } | null): { antlers: boolean; young: boolean; stalk: number } | null {
     const { hunt } = this;
     if (!hunt) return null;
-    const animal = client ? hunt.hit(this.clientToMap(client)) : hunt.near;
-    return animal ? { antlers: animal.antlers, stalk: hunt.score(animal, this.pos) } : null;
+    const animal = client ? hunt.hit(this.clientToMap(client), this.pos) : hunt.inSight(this.pos);
+    return animal ? { antlers: animal.antlers, young: animal.young, stalk: hunt.score(animal, this.pos) } : null;
   }
 
   /** His share of a full walk: a creep near game, 1 with no hunt on. */

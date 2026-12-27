@@ -30,7 +30,7 @@ export function StackAcresIntro({ look, muted, onDone }: IntroProps) {
   useEffect(() => {
     const modal = dialog.current!;
     const track = audio.current!;
-    const context = canvas.current!.getContext("2d");
+    const context = canvas.current!.getContext("2d", { willReadFrequently: true });
     modal.showModal();
     let active = true;
     let frame = 0;
@@ -77,7 +77,7 @@ export function StackAcresIntro({ look, muted, onDone }: IntroProps) {
   return (
     <dialog ref={dialog} className="sa-intro" aria-label="Homecoming" onCancel={onDone}
       onKeyDown={(event) => event.stopPropagation()}>
-      <canvas ref={canvas} width={1280} height={720} className="sa-intro-image" role="img"
+      <canvas ref={canvas} width={320} height={180} className="sa-intro-image" role="img"
         aria-label="Your farmer steps off the bus. Granddaddy Ray offers a brass key and says, ‘Welcome home, kiddo.’ Together you look up the hill at the farm." />
       <audio ref={audio} muted={muted} src={INTRO_ASSETS.sound} onEnded={onDone} onError={onDone} />
       {needsTap && (

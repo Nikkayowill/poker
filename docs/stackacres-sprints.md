@@ -32,6 +32,10 @@ The one list of launch work. Claude and Codex both read it before starting and u
 - [x] Add the 45-second opening with an original score, coach sounds and footsteps. The saved farmer rides into the valley, steps off the coach, meets Granddaddy Ray and sees the farmhouse key. The stop bell returns in the porch chimes. The soundtrack drives the camera and sprite animation. Each empty slot opens the farmer creator before the movie, even if the account already has a look. Appearance remains shared across slots.
 - Check playback on a fresh farm or append `?intro=1` to replay. Try Restart, Skip, Escape and the farm mute. Browsers that block sound offer Play intro. Returning to an existing save skips the movie even if the pouch is unclaimed.
 
+### Picture and title passes
+
+The scene renders at 320 × 180 with one palette and ordered dithering across all nine shots. The approach and key insert share a 4% logarithmic zoom per second at the cut. `drawArrivalPlate` produces text-free frames for start-image references. `drawArrival` adds the matte, bitmap dialogue, title and fades. Scale the finished frame by four with nearest-neighbor sampling for a 720p master.
+
 ### Sound and picture checks
 
 The audio clock selects one of 1,080 frames at 24 fps. The contact frames in `lib/stackacres/arrival-timing.ts` correspond to the impacts in `arrival.mp3`. At 48 kHz the sample offset is the frame number multiplied by 2,000. If the walk cycles or the edit change, check the contact frames against the boot poses and retime the sound with them.

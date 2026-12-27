@@ -100,7 +100,7 @@ export function StackAcresMapSheet({ readPin, onClose }: StackAcresMapSheetProps
             )}
           </div>
         </div>
-        <p className="sa-map-hint">Walk out through the edge of an area to reach the next. Scroll to look around.</p>
+        <p className="sa-map-hint">Walk out through the edge of an area to reach the next. Drag to look around.</p>
       </div>
     </div>
   );

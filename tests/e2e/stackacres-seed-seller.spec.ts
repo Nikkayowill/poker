@@ -62,6 +62,7 @@ test("Cora sells seed at the city market", async ({ context, page }) => {
   await expect(sheet).toBeVisible();
   await expect(sheet).toContainText("Cora");
   await expect(sheet).toContainText("River Valley");
+  await expect(sheet).toContainText("Ready in");
   await expect(sheet).toContainText("Best outdoors");
   await expect(sheet).toContainText("Tomorrow");
   await expect(sheet).toContainText("freight");

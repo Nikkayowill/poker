@@ -353,6 +353,7 @@ import { acreGate, acresView, type StackAcresAcresView } from "@/lib/stackacres/
 import { herdSquares, isHerdStock } from "@/lib/stackacres/herd";
 import { marketQuote, npcLine } from "@/lib/stackacres/regional-supply";
 import { calendar, outdoorDays, plantingWindow, regions } from "@/lib/stackacres/regional";
+import { inSeason, seedSellerLine } from "@/lib/stackacres/seed-seller";
 import type { GroceryView } from "@/lib/stackacres/grocery";
 import type { Venue } from "@/lib/stackacres/restaurant-menu";
 import type { RestaurantView } from "@/lib/stackacres/restaurant";
@@ -4261,13 +4262,15 @@ function StackAcresFarmScreen({
           <StackAcresSpeech
             who={SEED_SELLER}
             name={SEED_SELLER_NAME}
-            line="Ray sent you? Wheat is a forgiving crop. It grows without watering. The rest can wait."
+            line={seedSellerLine(openSeeds, growDay, !firstDays.state || firstDays.state.hidden || firstDaysComplete(firstDays.state), forecast(profile?.id ?? "", growDay + 1).rain)}
           />
+          <div className="sa-seed-weather">
           <p className="sa-stock-terms">River Valley · {calendar(growDay).name} {calendar(growDay).date} of 14 · Greenhouses grow year-round</p>
           <p className="sa-stock-yield">{["Today", "Tomorrow", "Day 3"].map((label, i) => {
             const weather = forecast(profile?.id ?? "", growDay + i);
             return label + " " + weather.condition + " " + weather.temperature + "°C";
           }).join(" · ")}</p>
+          </div>
           <div className="sa-stock-cards">
             {openSeeds.map((crop) => {
               const def = STACKACRES_CATALOGUE[crop];
@@ -4282,24 +4285,17 @@ function StackAcresFarmScreen({
               const wantedFor = wantedForLine(STACKACRES_YIELDS[crop].item);
               return (
                 <div key={crop} className="sa-stock-card sa-seed-plan">
-                  <h3>{def.label}</h3>
-                  <p className="sa-stock-yield">
-                    <StoreCost amount={def.seedCost} /> / seed
+                  <div className="sa-seed-head">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={`/stackacres-td/ui/items/crop-${crop}.png`} alt="" width={22} height={30} />
+                    <h3>{def.label}</h3>
+                    {held > 0 && <span className="sa-seed-held">You have {held}</span>}
+                    <StoreCost amount={def.seedCost} />
+                  </div>
+                  <p className="sa-seed-facts">
+                    Ready in {days} {days === 1 ? "day" : "days"} · {inSeason(crop, growDay) ? "In season" : "Out of season"}
                   </p>
-                  <p className="sa-stock-wanted">Best outdoors · {plantingWindow(crop)} · {days} {days === 1 ? "day" : "days"}</p>
-                  {risk &&
-                    <p className="sa-stock-wanted">Weather risk · one fewer outdoors. Hand-water for a bonus or plant under glass.</p>}
-                  <p className="sa-stock-yield">Town buys at {quote.price} G · {quote.need} needed daily · {quote.shortage ? quote.shortage + " short" : "supplied"}</p>
-                  <p className="sa-stock-wanted">At harvest · {expected} × {future.price} G ≈ {expected * future.price - def.seedCost} G after seed, before care and upkeep</p>
-                  {!grocery?.owned && (
-                    <details>
-                      <summary>Grocery · {stock ? stock + " in stock" : "Sold out"} · Next delivery</summary>
-                      {regions[next.region].name} sends {next.quantity} in {next.arrival - growDay}d at 6 AM · {next.wholesale} G each + {next.freight} G freight
-                      {next.condition === "Storm" || next.condition === "Frost" ? " · " + next.condition + " delay" : ""}
-                    </details>
-                  )}
-                  {cropPurpose(crop) && <p className="sa-stock-wanted">{cropPurpose(crop)}</p>}
-                  {wantedFor && <p className="sa-stock-wanted">{wantedFor}</p>}
+                  <p className="sa-seed-facts">Sells for about {(expected * future.price).toLocaleString()} Gold</p>
                   <BuyQuantityControls
                     unitPrice={def.seedCost}
                     maxQuantity={STACKACRES_SEED_BAGS_PER_PURCHASE}
@@ -4310,7 +4306,21 @@ function StackAcresFarmScreen({
                       void act({ action: "buy-seed", crop, quantity });
                     }}
                   />
-                  <p className="sa-sheet-note">{held} in your pouch</p>
+                  {risk && <p className="sa-stock-wanted">Weather risk. Hand-water it or plant under glass, or lose one.</p>}
+                  {cropPurpose(crop) && <p className="sa-stock-wanted">{cropPurpose(crop)}</p>}
+                  {wantedFor && <p className="sa-stock-wanted">{wantedFor}</p>}
+                  <details>
+                    <summary>Market details</summary>
+                    <p>Best outdoors · {plantingWindow(crop)}</p>
+                    <p>Town buys at {quote.price} G · {quote.need} needed daily · {quote.shortage ? quote.shortage + " short" : "supplied"}</p>
+                    <p>At harvest · {expected} × {future.price} G ≈ {expected * future.price - def.seedCost} G after seed, before care and upkeep</p>
+                    {!grocery?.owned && (
+                      <p>
+                        Grocery · {stock ? stock + " in stock" : "Sold out"}. {regions[next.region].name} sends {next.quantity} in {next.arrival - growDay}d at 6 AM · {next.wholesale} G each + {next.freight} G freight
+                        {next.condition === "Storm" || next.condition === "Frost" ? " · " + next.condition + " delay" : ""}
+                      </p>
+                    )}
+                  </details>
                 </div>
               );
             })}

@@ -8,16 +8,14 @@ import { SoilSlotConflictError, createStackAcresUnit } from "./stackacres-store"
 
 export type SowEntry = Parameters<typeof createStackAcresUnit>[1];
 
-export type SowOutcome =
+type SowOutcome =
   | { kind: "sown"; unitId: string; revision: number }
   | { kind: "no-seed" }
   | { kind: "slot-taken" };
 
 /**
- * Sows one crop: takes a seed, creates the unit, spends the bed's enrichment if it had any, and
- * bumps the revision, all in one transaction (`sow_homestead_crop`). A refusal changes nothing, so
- * there is no refund to get wrong. `enrichedSlot` is the bed whose enrichment this crop uses up, or
- * null when it used none.
+ * Takes the seed, creates the unit, spends the bed's enrichment and bumps the revision in one transaction
+ * (`sow_homestead_crop`), so a refusal changes nothing. `enrichedSlot` is null when no enrichment was used.
  */
 export async function sowStackAcresCrop(
   profileId: string,
@@ -29,7 +27,7 @@ export async function sowStackAcresCrop(
   const supabase = adminClient();
 
   if (!supabase) {
-    // Same refusals, in the order the database function reaches them, before anything is written.
+    // The same refusals in the same order as the database function.
     if (((await readStackAcresSeedStock(profileId))[crop] ?? 0) < 1) return { kind: "no-seed" };
     let unitId: string;
     try {

@@ -30,15 +30,13 @@ import {
 import { adminClient } from "./supabase-admin";
 
 /**
- * Payouts that survive a failed payment. Recording one empties its source and writes a receipt in one step.
- * Paying it is separate and keyed on the receipt, so it can be tried as often as needed. Direct sales do the
- * same in stackacres-sale-store.ts.
+ * Payouts that survive a failed payment. Recording one empties its source and writes a receipt in one step. Paying
+ * it is separate and keyed on the receipt, so it can be retried safely.
  */
 
 export interface PayoutReceipt {
   id: string;
   profile_id: string;
-  /** The Gold ledger's reason. */
   kind: string;
   gross: number;
   net: number;
@@ -69,12 +67,11 @@ export interface PayoutRequest {
   source: PayoutSource;
   gross: number;
   day: string;
-  /** Today's land fee, or 0 for a payout that doesn't pay it. */
   fee: number;
   now: Date;
 }
 
-export type PayoutRecord =
+type PayoutRecord =
   | { kind: "recorded"; receipt: PayoutReceipt }
   | { kind: "moved" | "short" | "stale" };
 
@@ -142,7 +139,6 @@ async function recordInMemory(payout: PayoutRequest): Promise<PayoutRecord> {
   return { kind: "recorded", receipt };
 }
 
-/** The source as the database function reads it. */
 function sourceParam(source: PayoutSource, now: Date) {
   const till = (version: number, row: object) => ({ type: source.type, version, row });
   switch (source.type) {
@@ -248,7 +244,6 @@ export async function settlePendingStackAcresPayouts(farmProfileId?: string): Pr
   }
 }
 
-/** The save was replaced or cleared while the request was running. */
 export function payoutSaveGone() {
   return new ArcadeRequestError<never, typeof SAVE_GONE_REASON>(FARM_SAVE_GONE, 409, { reason: SAVE_GONE_REASON });
 }

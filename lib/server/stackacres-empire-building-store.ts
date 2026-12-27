@@ -12,16 +12,6 @@ import {
 } from "@/lib/stackacres/empire-buildings";
 import { adminClient } from "./supabase-admin";
 
-/**
- * Persistence for the buildings a player owns on the Far Field (lib/stackacres/empire-buildings.ts), in
- * `empire_buildings`.
- *
- * Paying is the service's job and happens before a new building is written here. `place_empire_building`
- * (20260926025010_stackacres_empire_buildings.sql) is the only writer of a spot and refuses one that
- * overlaps another of the player's buildings, under a lock, so two taps can't stack them. The memory
- * branch makes the same check in one process.
- */
-
 interface StoredBuilding extends EmpireBuilding {
   w: number;
   h: number;
@@ -38,7 +28,7 @@ export function __resetStackAcresEmpireBuildingsForTest(): void {
   memoryBuildings.clear();
 }
 
-export type EmpirePlacement = { placed: string } | "stale" | "overlap" | "missing";
+type EmpirePlacement = { placed: string } | "stale" | "overlap" | "missing";
 
 function overlaps(a: { tx: number; ty: number; w: number; h: number }, b: { tx: number; ty: number; w: number; h: number }): boolean {
   return a.tx < b.tx + b.w && b.tx < a.tx + a.w && a.ty < b.ty + b.h && b.ty < a.ty + a.h;
@@ -73,9 +63,8 @@ export async function listEmpireBuildings(profileId: string): Promise<EmpireBuil
 }
 
 /**
- * Puts down a new building (`id` null, already paid for) or one the player owns, moved or out of storage.
- * `expected` is the layout the caller checked the placement rules against (`layoutFingerprint`); if it has
- * changed since, nothing is written and the answer is "stale".
+ * `id` is null for a new building, which is already paid for. `expected` is the layout the placement rules were
+ * checked against (`layoutFingerprint`); "stale" when it has changed since.
  */
 export async function placeEmpireBuilding(
   profileId: string,
@@ -143,7 +132,6 @@ export async function placeEmpireBuilding(
   return { placed: outcome };
 }
 
-/** Picks a placed building up into storage. True when this call moved it. */
 export async function pickUpEmpireBuilding(profileId: string, id: string): Promise<boolean> {
   const supabase = adminClient();
   if (!supabase) {

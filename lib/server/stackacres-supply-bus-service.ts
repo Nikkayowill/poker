@@ -21,18 +21,12 @@ import { readStackAcresInventory } from "./stackacres-store";
 import { drawBus, loadBus, readRecentBuses } from "./stackacres-supply-bus-store";
 
 /**
- * The supply bus, server side (lib/stackacres/supply-bus.ts has the rules and says where Gold enters and leaves).
- *
- * A READ NEVER WRITES: `supplyBusView` shows the bus a first action will store. The action route calls
- * `storeSupplyBusBeforeAction` ahead of every action, which draws the manifest from the day before the bus comes.
- * Loading moves goods from the barn to the bus in one database transaction. Sending a bus off is its own action
- * (`settleSupplyBuses`), asked for by the browser when it sees a bus has left, and pays through a receipt
- * (stackacres-payout-store.ts).
+ * A read never writes: `supplyBusView` shows the bus, and `storeSupplyBusBeforeAction` stores it ahead of an
+ * action.
  */
 
 export interface BusFarm {
   readonly facts: BusFacts;
-  /** Everything growing or living on the farm, for how big an order to ask. */
   readonly plots: number;
 }
 
@@ -46,7 +40,6 @@ export async function supplyBusView(
   inventory: StackAcresInventory,
   offset: number,
   now: Date,
-  /** Whether the farmer has taken the Market over. Until then the town's orders are local ones and there is no bus. */
   ownsMarket: boolean,
 ): Promise<StackAcresSupplyBusView | null> {
   const { day, hour } = gameNow(now, offset);
@@ -62,12 +55,10 @@ export async function supplyBusView(
     full: busFull(current),
     unsettled: rows.some((row) => row.cycle < phase.cycle && row.bus.status === "open"),
     last: last ? { status: last.bus.status === "full" ? "full" : "short", paid: last.bus.paid } : null,
-    // Shelves are only bare for a Market that is theirs to stock.
     bareShelves: ownsMarket && shelvesBare(last?.bus ?? null),
   };
 }
 
-/** Stores the bus's manifest once it is a day away or less. Never throws; moves nothing. */
 export async function storeSupplyBusBeforeAction(profileId: string, farm: BusFarm, offset: number, now: Date, ownsMarket: () => Promise<boolean>): Promise<void> {
   try {
     const { day, hour } = gameNow(now, offset);
@@ -82,9 +73,8 @@ export async function storeSupplyBusBeforeAction(profileId: string, farm: BusFar
   }
 }
 
-export type LoadResult = { ok: true; loaded: number } | { ok: false; reason: "not-here" | "not-wanted" | "none-to-load" | "busy" };
+type LoadResult = { ok: true; loaded: number } | { ok: false; reason: "not-here" | "not-wanted" | "none-to-load" | "busy" };
 
-/** Puts goods from the barn on the bus, up to what it still asks for. */
 export async function loadSupplyBus(
   profileId: string,
   farm: BusFarm,
@@ -111,10 +101,7 @@ export async function loadSupplyBus(
   return { ok: true, loaded: amount };
 }
 
-/**
- * Sends off every bus that has left and not been closed: pays what was loaded, and the bonus on a full one.
- * Closing a bus, its Town Influence and the receipt are one write. `unpaid` means a receipt is still owed.
- */
+/** Closing a bus, its Town Influence and the receipt are one write. `unpaid` means a receipt is still owed. */
 export async function settleSupplyBuses(
   profileId: string,
   offset: number,

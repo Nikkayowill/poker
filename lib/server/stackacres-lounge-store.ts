@@ -3,14 +3,7 @@ import "server-only";
 import { isLoungeMeal, type LoungeState, type LoungeStock } from "@/lib/stackacres/lounge";
 import { adminClient } from "./supabase-admin";
 
-/**
- * Persistence for the Lantern Lounge a player owns (lib/stackacres/lounge.ts), in `homestead_lounge`
- * (20261215020000_stackacres_lounge.sql).
- *
- * Every write names the version it read and lands only if the row is still at it, bumping it by one. A write
- * that finds the row moved on changes nothing and the service reads again. Paying for anything is the
- * service's job.
- */
+/** Every write lands only if the row is still at the version it was read at. Paying is the service's job. */
 
 declare global {
   var __riverRoomStackAcresLounge: Map<string, LoungeState> | undefined;
@@ -72,7 +65,6 @@ export async function readLounge(profileId: string): Promise<LoungeState | null>
   return data ? stateOf(data as LoungeRow) : null;
 }
 
-/** Makes the Lounge theirs. False when this player already owns it. */
 export async function createLounge(profileId: string, state: Omit<LoungeState, "version">): Promise<boolean> {
   const supabase = adminClient();
   if (!supabase) {
@@ -99,7 +91,6 @@ export async function createLounge(profileId: string, state: Omit<LoungeState, "
   return (data ?? []).length > 0;
 }
 
-/** The Lounge as its table holds it. */
 export function loungeRow(state: Omit<LoungeState, "version">, version: number) {
   return {
     stock: state.stock,
@@ -111,7 +102,6 @@ export function loungeRow(state: Omit<LoungeState, "version">, version: number) 
   };
 }
 
-/** Writes the Lounge as `next` if it is still at `expected`, moving it on by one. True when this call wrote it. */
 export async function writeLounge(profileId: string, expected: number, next: Omit<LoungeState, "version">): Promise<boolean> {
   const supabase = adminClient();
   if (!supabase) {

@@ -2,14 +2,6 @@ import "server-only";
 
 import { adminClient } from "./supabase-admin";
 
-/**
- * Persistence for the farm clock's offset (lib/stackacres/clock.ts), in
- * `homestead_clock` (20260924045748_stackacres_clock.sql). No row is offset 0.
- *
- * Writes are a compare-and-set on the old offset. Sleeping only ever moves it
- * forward, so the old value works as the row's version.
- */
-
 declare global {
   var __riverRoomStackAcresClock: Map<string, number> | undefined;
 }
@@ -21,7 +13,6 @@ export function __resetStackAcresClockForTest(): void {
   memoryClock.clear();
 }
 
-/** The batch row (or a plain select) as an offset. No row is 0. */
 export function stackAcresClockFromBatchRow(row: { offset_ms: number | string } | null): number {
   if (!row) return 0;
   const offset = Number(row.offset_ms);
@@ -42,8 +33,8 @@ export async function readStackAcresClockOffset(profileId: string): Promise<numb
 }
 
 /**
- * Moves the offset from `expected` to `next` if it is still `expected`.
- * Returns false when another write got there first; the caller re-reads.
+ * A compare-and-set on the old offset, which works as the version because sleeping only moves it forward. False
+ * when another write got there first.
  */
 export async function writeStackAcresClockOffset(
   profileId: string,
@@ -60,7 +51,6 @@ export async function writeStackAcresClockOffset(
 
   const row = { offset_ms: next, slept_at: sleptAt.toISOString(), updated_at: new Date().toISOString() };
   if (expected === 0) {
-    // No row yet reads as 0, so try the insert first.
     const { data, error } = await supabase
       .from("homestead_clock")
       .upsert({ profile_id: profileId, ...row }, { onConflict: "profile_id", ignoreDuplicates: true })

@@ -8,11 +8,11 @@ import { adminClient } from "./supabase-admin";
 import type { MachineItemId } from "@/lib/stackacres/machine-items";
 
 /**
- * Sales that survive a lost answer or a failed payment. Recording a sale moves the goods and writes a receipt
- * in one step. Paying it is separate and keyed on the receipt, so it can be tried as often as needed.
+ * Recording a sale moves the goods and writes a receipt in one step. Paying it is separate and keyed on the
+ * receipt, so it can be retried safely.
  */
 
-export interface SaleReceipt {
+interface SaleReceipt {
   id: string;
   profile_id: string;
   key: string;
@@ -35,7 +35,7 @@ export interface SaleRequest {
   fee: number;
 }
 
-export type SaleRecord =
+type SaleRecord =
   | { kind: "sold" | "replay"; receipt: SaleReceipt }
   | { kind: "conflict" | "short" | "stale" };
 
@@ -107,7 +107,6 @@ export async function payStackAcresSale(receipt: SaleReceipt, walletProfileId: s
   if (error) throw new Error(`Could not close that sale: ${error.message}`);
 }
 
-/** The wallet behind a farm: the owner of the save, or the farm profile itself. */
 export async function stackAcresWalletOf(farmProfileId: string): Promise<string> {
   const db = adminClient();
   if (!db) return farmProfileId;

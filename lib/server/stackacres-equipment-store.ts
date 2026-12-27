@@ -7,13 +7,6 @@ import {
 } from "@/lib/stackacres/hoes";
 import { adminClient } from "./supabase-admin";
 
-/**
- * The better hoes a player owns (lib/stackacres/hoes.ts), in
- * `homestead_equipment`. Same shape as `homestead_cutter`: the primary key is
- * the settlement guard, so paying is the service's job and happens first, and
- * a write that lands nothing tells it to refund.
- */
-
 declare global {
   var __riverRoomStackAcresEquipment: Map<string, Set<StackAcresEquipment>> | undefined;
 }
@@ -34,7 +27,7 @@ export async function readStackAcresEquipment(profileId: string): Promise<StackA
   return ownedStackAcresEquipment(((data ?? []) as { kind: unknown }[]).map((row) => row.kind));
 }
 
-/** Records a machine the caller has already paid for. True when this call wrote it, false when it was already owned. */
+/** The caller has already paid, and refunds on false (already owned). */
 export async function recordStackAcresEquipment(
   profileId: string,
   kind: StackAcresBuyableEquipment,

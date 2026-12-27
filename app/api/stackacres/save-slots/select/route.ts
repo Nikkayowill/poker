@@ -9,7 +9,6 @@ import { readSessionToken } from "@/lib/server/session";
 
 export const runtime = "nodejs";
 
-// A farm name is what the player calls the save: plain words, 24 characters at most.
 const farmNameSchema = z.string().trim().min(1).max(24).regex(/^[\p{L}\p{N} '.-]+$/u);
 
 const bodySchema = z.object({ generation: z.uuid(), slot: z.number().int().min(1).max(3), name: farmNameSchema.optional() });

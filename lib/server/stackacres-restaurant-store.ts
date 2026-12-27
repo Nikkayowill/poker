@@ -6,14 +6,7 @@ import type { RestaurantState } from "@/lib/stackacres/restaurant";
 import { isRestaurantItemKind } from "@/lib/stackacres/restaurant-layout";
 import { adminClient } from "./supabase-admin";
 
-/**
- * Persistence for the restaurant a player owns (lib/stackacres/restaurant.ts), in `homestead_restaurant`
- * (20261224224744_stackacres_restaurant.sql).
- *
- * Every write names the version it read and lands only if the row is still at it, bumping it by one. A write
- * that finds the row moved on changes nothing and the service reads again. Paying for anything is the
- * service's job.
- */
+/** Every write lands only if the row is still at the version it was read at. Paying is the service's job. */
 
 declare global {
   var __riverRoomStackAcresRestaurant: Map<string, RestaurantState> | undefined;
@@ -57,7 +50,6 @@ function stateOf(row: RestaurantRow): RestaurantState {
   };
 }
 
-/** The restaurant as its table holds it. */
 export function restaurantRow(state: Omit<RestaurantState, "version">, version: number) {
   return {
     seed: state.seed,
@@ -87,7 +79,6 @@ export async function readRestaurant(profileId: string, venue: Venue = "restaura
   return data ? stateOf(data as RestaurantRow) : null;
 }
 
-/** Makes the restaurant theirs. False when this player already owns it. */
 export async function createRestaurant(profileId: string, state: Omit<RestaurantState, "version">): Promise<boolean> {
   const venue = state.shift.venue ?? "restaurant";
   const supabase = adminClient();
@@ -106,7 +97,6 @@ export async function createRestaurant(profileId: string, state: Omit<Restaurant
   return (data ?? []).length > 0;
 }
 
-/** Writes the restaurant as `next` if it is still at `expected`, moving it on by one. True when this call wrote it. */
 export async function writeRestaurant(profileId: string, expected: number, next: Omit<RestaurantState, "version">): Promise<boolean> {
   const venue = next.shift.venue ?? "restaurant";
   const supabase = adminClient();

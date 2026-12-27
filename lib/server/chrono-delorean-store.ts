@@ -1,24 +1,8 @@
 import "server-only";
 import { adminClient } from "./supabase-admin";
 
-/**
- * Persistence for Chrono-DeLorean Mode's per-profile time offset. Same
- * dual-path shape as every other piece of StackAcres state in
- * ./stackacres-store.ts: a Supabase RPC when configured, an in-memory Map
- * when it is not (local dev with no Supabase env, and every vitest run).
- *
- * This file has no opinion on whether Chrono-DeLorean Mode is ENABLED --
- * that gate lives in ./chrono-delorean.ts, checked before any of these
- * functions are ever called. A build with the flag off simply never reaches
- * here, so this module carries no runtime cost of its own to strip.
- */
-
 const memoryOffsets = new Map<string, number>();
 
-/** The stored offset for a profile, or 0 when none has ever been set. Never
- *  throws on a missing row -- "no row" and "offset zero" are the same fact,
- *  the same convention `adjustStackAcresFeed`/`adjustStackAcresCapacity`
- *  already use for a profile with no row yet. */
 export async function readChronoDeloreanOffsetMs(profileId: string): Promise<number> {
   const supabase = adminClient();
   if (!supabase) return memoryOffsets.get(profileId) ?? 0;
@@ -32,7 +16,6 @@ export async function readChronoDeloreanOffsetMs(profileId: string): Promise<num
   return data ? Number(data.offset_ms) : 0;
 }
 
-/** Sets the offset to an absolute value, returning what was stored. */
 export async function writeChronoDeloreanOffsetMs(
   profileId: string,
   offsetMs: number,
@@ -51,17 +34,7 @@ export async function writeChronoDeloreanOffsetMs(
   return Number(data);
 }
 
-/**
- * Adds a signed delta to whatever offset is already stored (0 if none) and
- * returns the new total. Routed through its own RPC in Supabase mode --
- * see advance_chrono_delorean_offset's own comment in the migration -- rather
- * than a read-then-write from here, so two concurrent advances (an
- * auto-advance loop tick racing a second open tab) cannot both read the same
- * starting value and step forward by only one delta between them. The
- * memory branch has no such race to guard (a single Node event loop, one
- * step at a time), so a plain read-then-write is exactly as safe there as
- * the RPC is in Supabase mode.
- */
+/** One atomic RPC, so two advances at once both count. */
 export async function advanceChronoDeloreanOffsetMs(
   profileId: string,
   deltaMs: number,

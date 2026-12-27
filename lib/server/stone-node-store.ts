@@ -12,22 +12,7 @@ import { adminClient } from "./supabase-admin";
 import { adjustStackAcresInventory } from "./stackacres-store";
 import { bumpStackAcresRevision } from "./stackacres-revision-store";
 
-/**
- * Persistence for the Mine's three Stone nodes -- GLOBAL rows, not one per
- * profile, the one respect in which this store differs from every other
- * StackAcres store in this file's own convention: a boulder is a fixture of
- * the world, so two players racing the same node's last swing must not both
- * be able to break it.
- *
- * Same two-branch shape as every other StackAcres store:
- * a real Supabase project reaches `mine_stackacres_stone_node`, the
- * version-guarded compare-and-swap in the `stackacres_stone_nodes` migration;
- * an absent one falls back to an in-process Map, guarded the same way memory
- * mode guards every other "no real concurrency inside one process" store
- * here -- there is nothing to race within a single Node event loop turn, so
- * checking the effective state and writing the result back is equivalent to
- * the database's row lock.
- */
+/** The Mine's Stone nodes are global rows, not one per profile: two players can race for a node's last swing. */
 
 declare global {
   var __riverRoomStackAcresStoneNodes: Map<StoneNodeId, StoneNodeRow> | undefined;
@@ -42,7 +27,6 @@ function seedMemoryNodes(): Map<StoneNodeId, StoneNodeRow> {
 const memoryNodes = globalThis.__riverRoomStackAcresStoneNodes ?? seedMemoryNodes();
 globalThis.__riverRoomStackAcresStoneNodes = memoryNodes;
 
-/** Test-only reset: every node back to fresh. */
 export function resetStoneNodeStoreForTests(): void {
   memoryNodes.clear();
   for (const id of STONE_NODE_IDS) memoryNodes.set(id, freshStoneNode(id));
@@ -62,11 +46,7 @@ function stoneNodeFromRow(row: {
   };
 }
 
-/** Every Stone node's current state, in one round trip rather than one per
- *  `STONE_NODE_IDS` entry -- this is global, not per-profile, so it can't
- *  join `read_homestead_batch` (see that function's own header), but there
- *  is still only one table here, so there is no reason `view()` pays three
- *  round trips for it instead of one. */
+/** Global, so it cannot join the per-profile `stackacres_read_batch`. */
 export async function readAllStoneNodes(now: Date): Promise<StoneNodeRow[]> {
   const supabase = adminClient();
   if (!supabase) {
@@ -87,83 +67,38 @@ export async function readAllStoneNodes(now: Date): Promise<StoneNodeRow[]> {
   });
 }
 
-export interface MineStoneNodeOutcome {
-  /** False when the node was already broken and had not yet regrown -- the
-   *  swing simply did not land, and nothing was spent or paid. */
+interface MineStoneNodeOutcome {
+  /** False when the node was already broken: nothing was spent or paid. */
   readonly landed: boolean;
   readonly broke: boolean;
   readonly yield: number;
   readonly node: StoneNodeRow;
-}
-
-/**
- * The one write that matters: one accepted swing against `nodeId`, applied
- * under the row's own version guard. See ./stackacres/stone-nodes.ts's
- * `applyMiningSwing` for the rule this store just persists.
- */
-export async function mineStoneNode(
-  nodeId: StoneNodeId,
-  now: Date,
-): Promise<MineStoneNodeOutcome> {
-  const supabase = adminClient();
-  if (!supabase) {
-    const current = memoryNodes.get(nodeId) ?? freshStoneNode(nodeId);
-    const effective = effectiveNodeState(current, now);
-    const result = applyMiningSwing(effective, now);
-    if (result.yield === 0 && !result.broke) {
-      // Persist the (possibly just-regrown-then-immediately-checked) state
-      // even on a no-op swing, so a subsequent read sees the same effective
-      // state rather than re-deriving it from a stale `brokenAt`.
-      memoryNodes.set(nodeId, effective);
-      return { landed: false, broke: false, yield: 0, node: effective };
-    }
-    memoryNodes.set(nodeId, result.node);
-    return { landed: true, broke: result.broke, yield: result.yield, node: result.node };
-  }
-
-  // The RPC still takes the old swing grade. "sweet" is the one that pays
-  // STONE_PER_SWING, and every swing pays that now.
-  const { data, error } = await supabase
-    .rpc("mine_stackacres_stone_node", { p_node_id: nodeId, p_quality: "sweet", p_now: now.toISOString() })
-    .single();
-  if (error) throw new Error(`Could not swing at that boulder: ${error.message}`);
-  const result = data as {
-    landed: boolean;
-    broke: boolean;
-    yield_amount: number;
-    node_id: string;
-    hits_remaining: number;
-    broken_at: string | null;
-    version: number;
-  };
-  return {
-    landed: result.landed,
-    broke: result.broke,
-    yield: result.yield_amount,
-    node: stoneNodeFromRow(result),
-  };
-}
-
-export interface MineStoneForProfileOutcome extends MineStoneNodeOutcome {
-  /** The revision the commit produced; null when the swing did not land and nothing changed. */
+  /** The revision the commit produced; null when the swing did not land. */
   readonly revision: number | null;
 }
 
-/**
- * `mineStoneNode`, plus the Stone credit and this profile's revision bump in the same transaction
- * (`mine_stackacres_stone_node_for_profile`). A landed swing that fails to pay now rolls back whole
- * instead of spending the boulder's hit for nothing.
- */
+function swingInMemory(nodeId: StoneNodeId, now: Date): Omit<MineStoneNodeOutcome, "revision"> {
+  const effective = effectiveNodeState(memoryNodes.get(nodeId) ?? freshStoneNode(nodeId), now);
+  const { node, broke, yield: gained } = applyMiningSwing(effective, now);
+  if (gained === 0 && !broke) {
+    // Kept even when the swing missed, so a regrow is recorded once.
+    memoryNodes.set(nodeId, effective);
+    return { landed: false, broke: false, yield: 0, node: effective };
+  }
+  memoryNodes.set(nodeId, node);
+  return { landed: true, broke, yield: gained, node };
+}
+
+/** The swing, the Stone credit, the XP and the revision bump in one transaction: a swing that fails to pay rolls back. */
 export async function mineStoneNodeForProfile(
   profileId: string,
   nodeId: StoneNodeId,
   now: Date,
-  /** Forestry XP for a landed swing, and the extra for the one that breaks the rock; paid in the same transaction. */
   xp: { swing: number; finishing: number },
-): Promise<MineStoneForProfileOutcome> {
+): Promise<MineStoneNodeOutcome> {
   const supabase = adminClient();
   if (!supabase) {
-    const outcome = await mineStoneNode(nodeId, now);
+    const outcome = swingInMemory(nodeId, now);
     if (!outcome.landed) return { ...outcome, revision: null };
     await adjustStackAcresInventory(profileId, "stone", outcome.yield);
     const gained = xp.swing + (outcome.broke ? xp.finishing : 0);
@@ -175,6 +110,7 @@ export async function mineStoneNodeForProfile(
     .rpc("mine_stackacres_stone_node_with_xp", {
       p_profile_id: profileId,
       p_node_id: nodeId,
+      // The RPC still takes the old swing grade; "sweet" is the one that pays STONE_PER_SWING.
       p_quality: "sweet",
       p_now: now.toISOString(),
       p_xp_swing: xp.swing,

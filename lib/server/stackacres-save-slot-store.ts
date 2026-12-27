@@ -4,7 +4,7 @@ import { adminClient } from "./supabase-admin";
 import { STACKACRES_SAVE_SLOT_COUNT } from "./stackacres-save-slot-context";
 import { readStackAcresRevision } from "./stackacres-revision-store";
 
-export interface StackAcresSaveSlotSummary {
+interface StackAcresSaveSlotSummary {
   slot: number;
   generation: string;
   exists: boolean;
@@ -97,10 +97,7 @@ export async function activateStackAcresSaveSlot(ownerProfileId: string, slot: n
   return data;
 }
 
-/**
- * The farm profile a slot already has, or null when the slot is empty. A plain read: playing a save never writes
- * to it. Only picking a save on the title screen (`activateStackAcresSaveSlot`) creates the farm.
- */
+/** A plain read: only picking a save on the title screen creates the farm. */
 export async function readStackAcresSaveSlotFarm(ownerProfileId: string, slot: number, generation: string): Promise<string | null> {
   if (!Number.isInteger(slot) || slot < 1 || slot > STACKACRES_SAVE_SLOT_COUNT) {
     throw new RangeError("Invalid StackAcres save slot.");
@@ -127,7 +124,6 @@ export async function readStackAcresSaveSlotFarm(ownerProfileId: string, slot: n
   return typeof farmProfileId === "string" ? farmProfileId : null;
 }
 
-/** How long one server keeps a save's "last played" before writing it again. */
 export const SAVE_SLOT_TOUCH_MS = 5 * 60_000;
 
 declare global {
@@ -138,9 +134,8 @@ const lastTouched = globalThis.__riverStackAcresSaveSlotTouches ?? new Map<strin
 globalThis.__riverStackAcresSaveSlotTouches = lastTouched;
 
 /**
- * Moves a save's "last played" up while it is being played. Called from the farm's once-a-minute playtime ping,
- * and written at most once per SAVE_SLOT_TOUCH_MS per server. True means a live slot was touched, false
- * means this generation has no farm, and null means the touch was throttled.
+ * Written at most once per SAVE_SLOT_TOUCH_MS per server. True means a live slot was touched, false that this
+ * generation has no farm, null that the touch was throttled.
  */
 export async function touchStackAcresSaveSlot(ownerProfileId: string, slot: number, generation: string, now = Date.now()): Promise<boolean | null> {
   if (!Number.isInteger(slot) || slot < 1 || slot > STACKACRES_SAVE_SLOT_COUNT) return false;
@@ -158,7 +153,6 @@ export async function touchStackAcresSaveSlot(ownerProfileId: string, slot: numb
     memorySlots.set(slotKey, { ...found, lastPlayedAt: at });
     return true;
   }
-  // Only a save that has a farm. An empty slot stays empty.
   const { data, error } = await supabase
     .from("stackacres_save_slots")
     .update({ last_played_at: at })
@@ -175,15 +169,13 @@ export async function touchStackAcresSaveSlot(ownerProfileId: string, slot: numb
   return Array.isArray(data) && data.length > 0;
 }
 
-export type StackAcresSlotDelete =
+type StackAcresSlotDelete =
   | { ok: true; deleted: boolean }
   | { ok: false; farmRevision: number };
 
 /**
- * Wipes one farm so the slot starts over. Slot 1 keeps the player's profile and Gold.
- * `expectedFarmRevision` is what the player's list showed. If the farm has moved since (another tab
- * or device played it), nothing is deleted and the current revision comes back, so a stale screen
- * can never wipe progress the player has not seen.
+ * Slot 1 keeps the player's profile and Gold. If the farm has moved past `expectedFarmRevision`, nothing is
+ * deleted, so a stale screen cannot wipe progress the player has not seen.
  */
 export async function deleteStackAcresSaveSlot(
   ownerProfileId: string,

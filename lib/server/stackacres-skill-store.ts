@@ -3,11 +3,7 @@ import "server-only";
 import { NO_SKILL_XP, SKILL_IDS, parseSkillXp, type SkillId, type SkillXp } from "@/lib/stackacres/skills";
 import { adminClient } from "./supabase-admin";
 
-/**
- * XP a farmer has earned in each skill (lib/stackacres/skills.ts), in
- * `homestead_skills`. It only goes up, and the add is one atomic statement in
- * the database, so two actions landing together never lose each other's XP.
- */
+/** The add is one atomic statement, so two actions landing together never lose XP. */
 
 declare global {
   var __riverRoomStackAcresSkills: Map<string, Record<SkillId, number>> | undefined;
@@ -28,7 +24,6 @@ export async function readStackAcresSkillXp(profileId: string): Promise<SkillXp>
   return parseSkillXp((data ?? []) as { skill: unknown; xp: unknown }[]);
 }
 
-/** Adds whole XP to one skill and returns its new total. */
 export async function addStackAcresSkillXp(profileId: string, skill: SkillId, amount: number): Promise<number> {
   const whole = Math.trunc(amount);
   if (!SKILL_IDS.includes(skill) || !(whole >= 1)) throw new Error("Skill XP only goes up.");

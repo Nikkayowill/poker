@@ -58,7 +58,7 @@ function spot(kind: "barn" | "coop", placed: PlacedEmpireBuilding[] = []): { tx:
 
 vi.mock("./profile-store", async (importOriginal) => {
   const real = await importOriginal<typeof import("./profile-store")>();
-  return { ...real, debitGoldByProfile: vi.fn(real.debitGoldByProfile), creditGoldByProfile: vi.fn(real.creditGoldByProfile) };
+  return { ...real, spendGoldByProfileLedgered: vi.fn(real.spendGoldByProfileLedgered) };
 });
 vi.mock("./stackacres-empire-building-store", async (importOriginal) => {
   const real = await importOriginal<typeof import("./stackacres-empire-building-store")>();
@@ -68,8 +68,7 @@ const REAL_PROFILES = await vi.importActual<typeof import("./profile-store")>(".
 const REAL_BUILDINGS = await vi.importActual<typeof import("./stackacres-empire-building-store")>("./stackacres-empire-building-store");
 
 beforeEach(() => {
-  vi.mocked(profileStore.debitGoldByProfile).mockImplementation(REAL_PROFILES.debitGoldByProfile);
-  vi.mocked(profileStore.creditGoldByProfile).mockClear().mockImplementation(REAL_PROFILES.creditGoldByProfile);
+  vi.mocked(profileStore.spendGoldByProfileLedgered).mockImplementation(REAL_PROFILES.spendGoldByProfileLedgered);
   vi.mocked(buildingStore.placeEmpireBuilding).mockImplementation(REAL_BUILDINGS.placeEmpireBuilding);
   __resetStackAcresForTest();
   __resetStackAcresEmpireBuildingsForTest();
@@ -157,7 +156,7 @@ describe("Far Field buildings", () => {
   it("gives the Wood and Metal back when the Gold charge itself fails", async () => {
     const { token, id } = await player();
     const before = await purse(token, id);
-    vi.mocked(profileStore.debitGoldByProfile).mockRejectedValueOnce(new Error("network down"));
+    vi.mocked(profileStore.spendGoldByProfileLedgered).mockRejectedValueOnce(new Error("network down"));
     await expect(buyEmpireBuilding(token, { kind: "barn", ...spot("barn") }, T0)).rejects.toThrow("network down");
     expect(await purse(token, id)).toEqual(before);
   });
@@ -182,7 +181,6 @@ describe("Far Field buildings", () => {
     const before = await purse(token, id);
     vi.mocked(buildingStore.placeEmpireBuilding).mockResolvedValueOnce("overlap");
     await expect(buyEmpireBuilding(token, { kind: "barn", ...spot("barn") }, T0)).rejects.toThrow();
-    expect(profileStore.creditGoldByProfile).not.toHaveBeenCalled();
     expect(await purse(token, id)).toEqual(before);
   });
 

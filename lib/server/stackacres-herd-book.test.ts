@@ -5,6 +5,7 @@ vi.mock("server-only", () => ({}));
 
 import { FARM_YEAR, LIVES, lifeSpan, pairingPrice } from "@/lib/stackacres/bloodlines";
 import { STACKACRES_DAY_MS, growDayAt } from "@/lib/stackacres/clock";
+import { __setTrowelCritChanceForTest } from "@/lib/stackacres/equipment";
 import { calendar } from "@/lib/stackacres/regional";
 import { adjustGold, ensureProfile } from "./profile-store";
 import { __ageStackAcresHerdForTest, __resetStackAcresHerdsForTest, readStackAcresHerd } from "./stackacres-herd-book-store";
@@ -14,6 +15,9 @@ import {
 } from "./stackacres-service";
 import { adjustStackAcresInventory, createStackAcresUnit, listStackAcresUnits, recordStackAcresSectorCleared, setStackAcresUnitPosition } from "./stackacres-store";
 import { SECTOR_LADDER } from "@/lib/stackacres/sectors";
+
+// A harvest is now and then lucky and gives extra, which would change the counts below.
+__setTrowelCritChanceForTest(0);
 
 /** The first morning of an autumn, when sheep pair up. */
 const AUTUMN = (() => {

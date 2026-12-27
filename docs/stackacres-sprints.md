@@ -37,6 +37,7 @@ The one list of launch work. Claude and Codex both read it before starting and u
 | 7 | Run the StackAcres checks in [the launch checklist](launch-checklist.md#stackacres) on the live site before opening invitations | | The rules pass on a local server, except two entries that no longer match the game. Not done on the live site |
 | 8 | Play the fishing overhaul by hand on a real phone: feel of the fight, sound, frame rate | #969 | Live, with its migration applied. Not on a real phone. See [fishing](stackacres-fishing.md) |
 | 9 | First days polish: a three step tour, Ray and the checklist say why each step matters, Cora's stall puts price, days and Buy first, a readable farmer creator with two darker skin tones | `claude/kind-einstein-6zwdcj` | Built. Seen in a browser at phone size, not on a real phone |
+| 10 | One path for every farm purchase that costs Gold (`payForChange` in `stackacres-service.ts`), always on the Gold ledger. A failed purchase refunds once, and one cut off part way is refunded by the nightly sweep | `claude/practical-heisenberg-gonjyg` | Built and unit tested. No migration |
 
 Keep invitations and public release separate from the playtest.
 

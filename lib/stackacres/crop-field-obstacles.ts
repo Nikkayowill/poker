@@ -18,13 +18,11 @@ let dealt: readonly LandObstaclePlacement[] | null = null;
 export function cropFieldObstaclePlacements(): readonly LandObstaclePlacement[] {
   if (dealt) return dealt;
   const blocked = new Set<string>();
-  const keepClear: { x: number; y: number; width: number; height: number }[] = [];
+  const eligible = new Set<string>();
   for (let my = 0; my < HOMESTEAD_MAP_HEIGHT; my += 1) {
     for (let mx = 0; mx < HOMESTEAD_MAP_WIDTH; mx += 1) {
       if (CROP_FIELD_DEAL_ROWS[my]?.[mx] !== "1") blocked.add(tileKey(mx, my));
-      else if (!isWildMapTile(mx, my) || !isHoeableMapTile(mx, my)) {
-        keepClear.push({ x: mx * MAP_TILE, y: my * MAP_TILE, width: MAP_TILE, height: MAP_TILE });
-      }
+      else if (isWildMapTile(mx, my) && isHoeableMapTile(mx, my)) eligible.add(tileKey(mx, my));
     }
   }
   dealt = dealLandObstacles(
@@ -34,8 +32,9 @@ export function cropFieldObstaclePlacements(): readonly LandObstaclePlacement[] 
       height: HOMESTEAD_MAP_HEIGHT,
       tile: MAP_TILE,
       blocked,
-      keepClear,
+      keepClear: [],
       from: START,
+      eligible,
     },
     SEED,
   );

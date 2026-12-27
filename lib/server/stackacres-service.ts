@@ -581,6 +581,7 @@ import {
 } from "@/lib/stackacres/crop-days";
 import type { StackAcresSupplyBusView } from "@/lib/stackacres/supply-bus";
 import { loadSupplyBus, settleSupplyBuses, storeSupplyBusBeforeAction, supplyBusView, type BusFarm } from "./stackacres-supply-bus-service";
+import { readRecentBuses } from "./stackacres-supply-bus-store";
 import {
   HIRED_HAND_ALREADY,
   HIRED_HAND_BEDS_TO_HIRE,
@@ -1061,7 +1062,7 @@ async function view(profile: PlayerProfile, now: Date): Promise<StackAcresView> 
   // called a second time here, or every live-Supabase view() pays for a
   // real, wasted extra round trip whose result nothing reads.
   // Equipment, sprinklers and skills are read on their own too: their tables are newer than the batch RPC.
-  const [batch, stoneNodeRows, fallback, equipment, storedHand, sprinklers, skills, paths, storedHunt, storedLounge, storedRestaurant, storedBakery, filledSupply, revival, housing, storedHerd, fishLog] = await Promise.all([
+  const [batch, stoneNodeRows, fallback, equipment, storedHand, sprinklers, skills, paths, storedHunt, storedLounge, storedRestaurant, storedBakery, filledSupply, revival, housing, storedHerd, fishLog, recentBuses] = await Promise.all([
     supabase ? readStackAcresBatch(profile.id, day) : Promise.resolve(null),
     readAllStoneNodes(now),
     supabase
@@ -1117,6 +1118,10 @@ async function view(profile: PlayerProfile, now: Date): Promise<StackAcresView> 
     readCityHomes(profile.id),
     readHerd(profile.id),
     fishLogOrEmpty(profile.id),
+    readRecentBuses(profile.id).catch((error: unknown) => {
+      console.error("stackacres.supply_bus_view_failed", { profileId: profile.id, error });
+      return null;
+    }),
   ]);
 
   let rows: StoredStackAcresUnit[];
@@ -1282,10 +1287,8 @@ async function view(profile: PlayerProfile, now: Date): Promise<StackAcresView> 
     now,
     batch ? farmBoardsFromBatch(batch.farm_board_daily, batch.farm_board_weekly) : undefined,
   );
-  const supplyBus = await supplyBusView(profile.id, busFarmOf(units.map((unit) => unit.stock), machineRows.map((row) => row.kind), skills.hunting > 0), inventory, clockOffset, now, groceryState !== null).catch((error) => {
-    console.error("stackacres.supply_bus_view_failed", { profileId: profile.id, error });
-    return null;
-  });
+  const busFarm = busFarmOf(units.map((unit) => unit.stock), machineRows.map((row) => row.kind), skills.hunting > 0);
+  const supplyBus = recentBuses && supplyBusView(profile.id, recentBuses, busFarm, inventory, clockOffset, now, groceryState !== null);
   return {
     units,
     herd: herdBookView(herd, rows),
@@ -1782,7 +1785,7 @@ export async function runStackAcresAction(
   token: string,
   key: string | null,
   action: string,
-  run: () => Promise<StackAcresActionResult>,
+  run: (profileId: string) => Promise<StackAcresActionResult>,
   now = new Date(),
 ): Promise<StackAcresActionResult> {
   const profile = await ensureProfile(token);
@@ -1790,7 +1793,7 @@ export async function runStackAcresAction(
   const scope: RevisionScope = { profileId: profile.id, revision: null, finished: false };
   // Covers an action that never read the farm back; `view()` bumps otherwise.
   const bumped = async (): Promise<StackAcresActionResult> => {
-    const result = await revisionScope.run(scope, run).catch((error: unknown) => {
+    const result = await revisionScope.run(scope, () => run(profile.id)).catch((error: unknown) => {
       if (!scope.finished || error instanceof StackAcresRequestError) throw error;
       console.error("stackacres.read_back_failed", { profileId: profile.id, action, error });
       // 503 because the client resends it with the same key, and the replay reads the farm instead of acting again.
@@ -6470,12 +6473,6 @@ async function busFarmFor(profileId: string): Promise<BusFarm> {
   return busFarmOf(rows.map((row) => row.stock), machines.map((machine) => machine.kind), skills.hunting > 0);
 }
 
-/** Stores the supply bus's manifest before an action runs, once the bus is a day away. Never throws; moves nothing. */
-export async function storeStackAcresSupplyBusBeforeAction(token: string, now = new Date()): Promise<void> {
-  const profile = await ensureProfile(token);
-  await storeSupplyBusBeforeAction(profile.id, await busFarmFor(profile.id), await readStackAcresClockOffset(profile.id), now, async () => (await readGrocery(profile.id)) !== null);
-}
-
 const BUS_REFUSALS = {
   "not-here": "The bus isn't at the market square right now.",
   "not-wanted": "The bus has all it needs of that.",
@@ -6531,21 +6528,27 @@ export async function claimStackAcresFarmBoard(
   };
 }
 
-/** Called ahead of every action so a read stays write-free. Never throws. */
-export async function storeStackAcresFarmBoardBeforeAction(token: string, now = new Date()): Promise<void> {
-  const profile = await ensureProfile(token);
-  await storeFarmBoardBeforeAction(profile.id, now, async () => {
-    const [rows, seedStock, machines] = await Promise.all([
-      listStackAcresUnits(profile.id),
-      readStackAcresSeedStock(profile.id),
-      listStackAcresMachines(profile.id),
-    ]);
-    return farmBoardFacts(
-      rows.map((row) => row.stock),
-      seedStock,
-      machines.map((machine) => machine.kind),
-    );
-  });
+/** Stores the job board and the bus's manifest ahead of every action, so a read stays write-free. Never throws. */
+export async function prepareStackAcresAction(profileId: string, now = new Date()): Promise<void> {
+  await Promise.all([
+    storeFarmBoardBeforeAction(profileId, now, async () => {
+      const [rows, seedStock, machines] = await Promise.all([
+        listStackAcresUnits(profileId),
+        readStackAcresSeedStock(profileId),
+        listStackAcresMachines(profileId),
+      ]);
+      return farmBoardFacts(
+        rows.map((row) => row.stock),
+        seedStock,
+        machines.map((machine) => machine.kind),
+      );
+    }),
+    storeSupplyBusBeforeAction(profileId, now, {
+      clockOffset: () => readStackAcresClockOffset(profileId),
+      ownsMarket: async () => (await readGrocery(profileId)) !== null,
+      farm: () => busFarmFor(profileId),
+    }),
+  ]);
 }
 
 const FARM_BOARD_REFUSALS: Record<"unknown" | "unfinished" | "already-claimed" | "conflict", string> = {

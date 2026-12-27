@@ -5,7 +5,7 @@ import { currentStackAcresSaveSlot } from "./stackacres-save-slot-context";
 import { adjustStackAcresInventory } from "./stackacres-store";
 import { adminClient } from "./supabase-admin";
 
-interface BusRow {
+export interface BusRow {
   readonly cycle: number;
   readonly bus: StoredBus;
   readonly version: number;

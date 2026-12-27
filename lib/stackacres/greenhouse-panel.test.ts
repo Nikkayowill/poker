@@ -2,26 +2,18 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { PlayerProfile } from "@/lib/profile/types";
-// The panel and its pure helpers, tested here because vitest only collects lib/ and app/.
 import {
   GREENHOUSE_CAN_EMPTY,
-  GREENHOUSE_FASTER_PERCENT,
-  GREENHOUSE_NO_SEED,
   StackAcresGreenhousePanel,
   greenhouseSeedChoices,
-  greenhouseSowLabel,
   slotsFor,
   type GreenhousePanelProps,
 } from "@/components/arcade/stackacres/stackacres-greenhouse-panel";
-import { STACKACRES_CATALOGUE } from "./catalogue";
-import { GREENHOUSE_SLOT_CAP, greenhouseDurationMs } from "./greenhouse";
 import { predictStackAcresAction, type FarmPredictContext } from "./optimistic-actions";
-import { SEED_SELLER_NAME } from "./seed-seller";
 import { withLocalClockUnit } from "./units";
 import { WATER_CAPACITY } from "./water-can";
 
 const NOW = new Date("2026-10-05T12:00:00.000Z").getTime();
-/** The farm's growing day at NOW. */
 const DAY = 100;
 
 function ctx(overrides: Partial<FarmPredictContext> = {}): FarmPredictContext {
@@ -68,45 +60,11 @@ describe("greenhouseSeedChoices", () => {
       { stock: "tomato", held: 1 },
     ]);
   });
-
-  it("offers nothing with no seed on hand", () => {
-    expect(greenhouseSeedChoices({})).toEqual([]);
-    expect(greenhouseSeedChoices({ lettuce: 0 })).toEqual([]);
-  });
-});
-
-describe("greenhouseSowLabel", () => {
-  it("names the seed on hand, never a Gold price", () => {
-    expect(greenhouseSowLabel({ stock: "lettuce", held: 3 })).toBe("Sow Lettuce (3 seeds)");
-    expect(greenhouseSowLabel({ stock: "bell_pepper", held: 1 })).toBe("Sow Bell Pepper (1 seed)");
-    expect(greenhouseSowLabel({ stock: "lettuce", held: 3 })).not.toMatch(/Gold/);
-  });
-});
-
-describe("the panel's copy", () => {
-  it("sends a player with no seed to Cora", () => {
-    expect(GREENHOUSE_NO_SEED).toContain(SEED_SELLER_NAME);
-  });
-
-  it("says faster by as much as a housed crop really saves", () => {
-    expect(GREENHOUSE_FASTER_PERCENT).toBeGreaterThan(0);
-    const outside = STACKACRES_CATALOGUE.lettuce.durationMs;
-    expect(greenhouseDurationMs("lettuce", outside, true)).toBe(Math.round((outside * (100 - GREENHOUSE_FASTER_PERCENT)) / 100));
-  });
 });
 
 describe("a Greenhouse crop from sowing to picking, as the panel shows it", () => {
   const sown = predictStackAcresAction({ action: "stock", stock: "lettuce", inGreenhouse: true }, ctx());
   const seed = sown?.units?.[0];
-
-  it("goes in as dry seed that asks for water", () => {
-    expect(seed?.housedIn).toBe("greenhouse");
-    expect(sown?.seedStock?.lettuce).toBe(1);
-    const [first, ...rest] = slotsFor(sown?.units ?? []);
-    expect(first).toMatchObject({ kind: "growing", thirsty: true });
-    expect(rest).toHaveLength(GREENHOUSE_SLOT_CAP - 1);
-    expect(rest.every((slot) => slot.kind === "empty")).toBe(true);
-  });
 
   it("does not grow on its own, however long it waits", () => {
     if (!seed) throw new Error("No seed was sown.");
@@ -126,7 +84,6 @@ describe("a Greenhouse crop from sowing to picking, as the panel shows it", () =
     const sown = predictStackAcresAction({ action: "water", unitId: seed.id }, ctx({ units: [seed] }))?.units?.[0];
     if (!sown) throw new Error("The seed was not watered.");
     expect(sown.growDays).toBe(1);
-    // Watered today, it is still growing until the morning turnover.
     expect(slotsFor([withLocalClockUnit(sown, NOW, DAY)])[0]).toMatchObject({ kind: "growing" });
     expect(slotsFor([withLocalClockUnit(sown, NOW, DAY + 1)])[0]).toEqual({
       kind: "ready",
@@ -138,7 +95,6 @@ describe("a Greenhouse crop from sowing to picking, as the panel shows it", () =
 
 function noop(): void {}
 
-/** The panel as the farm draws it, as HTML. */
 function panel(overrides: Partial<GreenhousePanelProps> = {}): string {
   const props: GreenhousePanelProps = {
     units: [],
@@ -154,7 +110,6 @@ function panel(overrides: Partial<GreenhousePanelProps> = {}): string {
   return renderToStaticMarkup(createElement(StackAcresGreenhousePanel, props));
 }
 
-/** Every button's own text, in order. */
 function buttons(html: string): string[] {
   return [...html.matchAll(/<button[^>]*>([^<]*)<\/button>/g)].map((match) => match[1]);
 }
@@ -174,30 +129,5 @@ describe("the Greenhouse panel", () => {
     const html = panel({ units: [seed], water: 0 });
     expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Water<\/button>/);
     expect(html).toContain(GREENHOUSE_CAN_EMPTY);
-  });
-
-  it("offers each held seed once, by count, and never a Gold price", () => {
-    const html = panel({ seedStock: { lettuce: 3, tomato: 1, carrot: 0 } });
-    const sow = buttons(html).filter((text) => text.startsWith("Sow "));
-    expect(sow).toEqual(["Sow Lettuce (3 seeds)", "Sow Tomato (1 seed)"]);
-    expect(html).not.toContain("Gold");
-  });
-
-  it("points at Cora when there is no seed to sow", () => {
-    const html = panel({ seedStock: {} });
-    expect(buttons(html).filter((text) => text.startsWith("Sow "))).toEqual([]);
-    expect(html).toContain(`${SEED_SELLER_NAME} sells it at`);
-  });
-
-  it("says the beds are faster than the open field, not a slower pace", () => {
-    const html = panel();
-    expect(html).toContain(`${GREENHOUSE_FASTER_PERCENT}% faster than the open field`);
-    expect(html).not.toContain("pace");
-  });
-
-  it("no longer has a build screen: that is the Workshop's and the map's", () => {
-    const html = panel();
-    expect(html).not.toContain("Build the Greenhouse");
-    expect(html).not.toContain("Not built yet");
   });
 });

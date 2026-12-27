@@ -3,7 +3,6 @@ import { utcWeekKey } from "./period";
 
 describe("utcWeekKey", () => {
   it("lands a mid-week date on that week's Monday", () => {
-    // 2026-08-13 is a Thursday.
     expect(utcWeekKey(new Date("2026-08-13T15:00:00.000Z"))).toBe("2026-08-10");
   });
 
@@ -21,7 +20,6 @@ describe("utcWeekKey", () => {
   });
 
   it("crosses a month boundary correctly", () => {
-    // 2026-08-31 is a Monday.
     expect(utcWeekKey(new Date("2026-08-31T12:00:00.000Z"))).toBe("2026-08-31");
     expect(utcWeekKey(new Date("2026-09-02T12:00:00.000Z"))).toBe("2026-08-31");
   });

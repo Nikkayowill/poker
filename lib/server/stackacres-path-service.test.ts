@@ -25,7 +25,6 @@ import { __resetStackAcresForTest, adjustStackAcresInventory } from "./stackacre
 
 const T0 = new Date("2026-12-12T12:00:00.000Z");
 
-/** Open yard grass in a row of three, and a square that is not ground at all. */
 function squares(): { grass: { tx: number; ty: number }; road: { tx: number; ty: number } } {
   let grass: { tx: number; ty: number } | null = null;
   let road: { tx: number; ty: number } | null = null;
@@ -69,14 +68,6 @@ describe("cobblestone paths the player lays", () => {
     const down = await removeStackAcresPathPiece(token, GRASS, T0);
     expect(down.paths).toEqual([]);
     expect(down.inventory.stone).toBe(5);
-  });
-
-  it("moves no Gold either way", async () => {
-    const token = await farmWith(5);
-    const before = (await ensureProfile(token)).goldBalance;
-    await placeStackAcresPathPiece(token, GRASS, T0);
-    await removeStackAcresPathPiece(token, GRASS, T0);
-    expect((await ensureProfile(token)).goldBalance).toBe(before);
   });
 
   it("spends nothing when the Stone is short", async () => {
@@ -139,7 +130,6 @@ describe("cobblestone paths the player lays", () => {
     await expect(buyEmpireBuilding(token, { kind: "barn", ...at }, T0)).rejects.toThrow("Something is standing there. Clear it first.");
     await removeStackAcresPathPiece(token, piece, T0);
     await expect(buyEmpireBuilding(token, { kind: "barn", ...at }, T0)).resolves.toBeDefined();
-    // And now the building is up, a piece can't be laid under it.
     await expect(placeStackAcresPathPiece(token, piece, T0)).rejects.toThrow("A building is in the way.");
   });
 

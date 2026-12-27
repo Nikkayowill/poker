@@ -22,7 +22,6 @@ const GENERATION = "00000000-0000-0000-0000-0000000000aa";
 
 describe.skipIf(!CONTAINER)("record_stackacres_sale on real Postgres", () => {
   beforeAll(async () => {
-    // Only the tables the function touches, then the real upkeep and sale migrations.
     await psql(`
       drop schema public cascade; create schema public;
       do $$ begin

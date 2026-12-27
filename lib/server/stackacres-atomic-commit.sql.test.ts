@@ -5,14 +5,8 @@ import { promisify } from "node:util";
 import { beforeAll, describe, expect, it } from "vitest";
 
 /**
- * Runs the real migration SQL against a real Postgres and races real sessions. Opt-in, because it
- * needs a container:
- *
- *   docker run -d --rm --name sa-atomic-test -e POSTGRES_PASSWORD=test postgres:16
- *   STACKACRES_PG_CONTAINER=sa-atomic-test pnpm vitest run lib/server/stackacres-atomic-commit.sql.test.ts
- *
- * The schema is the repo's own migration files laid over a stub `profiles` table, so the functions
- * under test are the shipped ones, not copies.
+ * Runs the real migration SQL and races real sessions. Opt-in: docker run -d --rm --name sa-atomic-test -e
+ * POSTGRES_PASSWORD=test postgres:16, then set STACKACRES_PG_CONTAINER=sa-atomic-test.
  */
 const CONTAINER = process.env.STACKACRES_PG_CONTAINER;
 const run = promisify(execFile);
@@ -27,7 +21,6 @@ async function psql(sql: string): Promise<string> {
   return (await child).stdout.trim();
 }
 
-/** psql output of the last statement, or the error text when the statement fails. */
 async function tryPsql(sql: string): Promise<string> {
   try {
     return await psql(sql);
@@ -63,8 +56,6 @@ describe.skipIf(!CONTAINER)("atomic commits against real Postgres", () => {
         primary key (profile_id, item));
       insert into public.profiles (id, display_name) values ('${P1}', 'one'), ('${P2}', 'two');
     `);
-    // The repo's own files, in order. The new migration comes last, on rows that already exist, so
-    // the NOT NULL DEFAULT 1 column proves it fills them without a backfill pass.
     for (const file of [
       "20260904140634_stackacres_action_keys.sql",
       "20260912210952_stackacres_action_revisions.sql",
@@ -101,7 +92,6 @@ describe.skipIf(!CONTAINER)("atomic commits against real Postgres", () => {
 
   it("(a) makes a second save wait on the first's lock, then conflict instead of overwriting", async () => {
     await psql(`update public.profiles set farmer_look_rev = 1, avatar_config = null where id = '${P2}'`);
-    // Session A holds the row open for a second; session B starts while it is held.
     const a = psql(`begin;
       select ok, revision from public.save_farmer_wardrobe('${P2}', 1, '{"look":"a"}');
       select pg_sleep(1.2);
@@ -127,7 +117,6 @@ describe.skipIf(!CONTAINER)("atomic commits against real Postgres", () => {
 
   it("(b) rolls the whole swing back when the shelf credit fails", async () => {
     await psql(`insert into public.homestead_wood_nodes (profile_id, node_id, hits_remaining, version) values ('${P1}', 'tree-b', 3, 1)`);
-    // The shelf credit fails after the tree has already been written inside the function.
     await psql(`create function public.fail_shelf() returns trigger language plpgsql as $$ begin raise exception 'shelf is down'; end $$;
                 create trigger fail_shelf before insert or update on public.homestead_processing_inventory
                   for each row execute function public.fail_shelf()`);
@@ -139,7 +128,6 @@ describe.skipIf(!CONTAINER)("atomic commits against real Postgres", () => {
   });
 
   it("(b) never lets concurrent boulder swings land past the node's hits, and counts each landed one once", async () => {
-    // The node breaks after 4 landed swings; fire 7 sessions at once.
     const swing = `select landed, yield_amount, revision from public.mine_stackacres_stone_node_for_profile('${P2}', '${NODE}', 'sweet', now())`;
     const results = await Promise.all(Array.from({ length: 7 }, () => psql(swing)));
     const landed = results.filter((row) => row.startsWith("t|"));

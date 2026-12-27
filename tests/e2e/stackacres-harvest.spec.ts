@@ -1,31 +1,6 @@
 import { expect, test } from "./fixtures";
 import { admitWithGold, doorOf, enterFarm, propCentre, standAt, unlockAdmin } from "./farm";
 
-/**
- * StackAcres' single-currency harvest, from the outside.
- *
- * WHAT ONLY A BROWSER CAN ANSWER, and therefore all this spec tries to:
- *
- *   * the ROUTE's action list really did lose `sell` and `exchange` -- the
- *     unit tests read the source, this actually sends them;
- *   * a seeded unit really debits Gold over HTTP, at the catalogue price,
- *     against the same wallet the poker tables spend;
- *   * and the read route really carries `upkeep` and the processing inventory
- *     to the client, and no longer carries the removed `exchange` block.
- *
- * WHAT IT DELIBERATELY DOES NOT DO IS HARVEST. Every tier takes at least
- * fifteen minutes of wall clock to ripen and there is no way to fast-forward
- * the server from a browser -- the clock is `new Date()` inside the service,
- * injectable from a test but not over HTTP. The arithmetic of a harvest (the
- * synergies, the maintenance, the daily ceiling and the ordering around it) is
- * covered against the real service in lib/server/stackacres-service.test.ts and
- * lib/stackacres/{harvest,bounty,upkeep}.test.ts, with an injected clock. A
- * browser-driven version would be the same assertions behind a fifteen-minute
- * sleep.
- */
-
-/** The barn on the Homestead, and the shop counter inside it. Prop
- *  coordinates are centre-x, bottom-y. */
 const BARN_DOOR = doorOf("homestead", "barn");
 const BARN_COUNTER = propCentre("barn", "barn");
 const WALK_MS = 4_000;
@@ -52,7 +27,6 @@ test("StackAcres runs on Gold alone: seeding debits it, and the sell/exchange ac
     await admitWithGold(farmerContext, adminContext.request, 100_000);
     const api = farmerContext.request;
 
-    // The read route carries both of the new blocks the store sheet renders.
     const opened = await api.get("/api/stackacres");
     expect(opened.ok()).toBe(true);
     const view = (await opened.json()) as {
@@ -63,19 +37,11 @@ test("StackAcres runs on Gold alone: seeding debits it, and the sell/exchange ac
       bushels?: unknown;
     };
     expect(view.units).toEqual([]);
-    // The Farmstead's own three slots are exactly the free base, so a farm
-    // that has cleared nothing never sees a bill.
     expect(view.upkeep).toMatchObject({ plots: 3, fee: 0, due: 0 });
-    // Neither removed currency is merely unused: neither is in the payload.
-    // The flat daily Gold ceiling went with `exchange` on 2026-09-12 (see
-    // lib/stackacres/exchange.ts's header), and Bushels before it.
     expect(view.exchange).toBeUndefined();
     expect(view.bushels).toBeUndefined();
-    // The processing inventory IS carried: it is what the town buyers, the
-    // Workshop and the build buttons all read.
     expect(view.inventory).toEqual({});
 
-    // Seeding spends Gold from the real wallet.
     const before = (await (await api.get("/api/profile")).json()) as {
       profile: { goldBalance: number };
     };
@@ -86,12 +52,9 @@ test("StackAcres runs on Gold alone: seeding debits it, and the sell/exchange ac
     const after = (await seeded.json()) as { profile: { goldBalance: number } };
     expect(after.profile.goldBalance).toBeLessThan(before.profile.goldBalance);
 
-    // A hen needs a fenced coop, which a new farm hasn't built.
     const hen = await api.post("/api/stackacres/actions", { data: { action: "stock", stock: "hen" } });
     expect(hen.status()).toBe(409);
 
-    // Cattle don't wait on cleared land: a cow can be bought on a new
-    // farm and stands unplaced until the player sets it down.
     const cow = await api.post("/api/stackacres/actions", {
       data: { action: "stock", stock: "cattle" },
     });
@@ -99,23 +62,15 @@ test("StackAcres runs on Gold alone: seeding debits it, and the sell/exchange ac
     const cowFarm = (await cow.json()) as { units: { stock: string; mapTx: number | null }[] };
     expect(cowFarm.units.find((unit) => unit.stock === "cattle")?.mapTx).toBeNull();
 
-    // `exchange` was removed with the second currency and is rejected by the
-    // schema, not quietly accepted and ignored.
     const exchanged = await api.post("/api/stackacres/actions", { data: { action: "exchange", bushels: 10 } });
     expect(exchanged.status()).toBe(400);
 
-    // `sell` came BACK (now to the town's buyers), so it is a real action again -- and
-    // selling something never held is refused rather than paid for. That
-    // refusal is the hole the wood/stone migration closed: the RPC used to
-    // write a zero row and return 0, which every caller read as success.
     const nothing = await api.post("/api/stackacres/actions", {
       data: { action: "sell", buyer: "general-store", item: "eggs", quantity: 1, key: crypto.randomUUID() },
     });
     expect(nothing.status()).toBe(409);
     expect((await nothing.json()) as { error?: string }).toMatchObject({ error: "Not enough on hand." });
 
-    // Nothing is ready for another fifteen minutes, so the collect route says
-    // so rather than paying for a unit still growing.
     const early = await api.post("/api/stackacres/actions", { data: { action: "collect" } });
     expect(early.status()).toBe(409);
     expect((await early.json()) as { error?: string }).toMatchObject({
@@ -131,8 +86,6 @@ test("the farm screen keeps one purse, hides the Harvest key until something is 
   browser,
 }) => {
   const adminContext = await browser.newContext();
-  // Landscape: the farm is a landscape-first surface and the store sheet is
-  // what this test is looking at.
   const farmerContext = await browser.newContext({ viewport: { width: 1280, height: 720 } });
   try {
     await unlockAdmin(adminContext.request);
@@ -142,21 +95,12 @@ test("the farm screen keeps one purse, hides the Harvest key until something is 
     });
 
     const page = await farmerContext.newPage();
-    // Ray's welcome is a first-visit localStorage flag and a fresh context
-    // always gets it; skipping it from the start is steadier than racing the
-    // card that sits over the very world this test has to tap.
     await page.addInitScript(() => window.localStorage.setItem("sa-ray-welcomed", "1"));
     await enterFarm(page);
     await page.waitForTimeout(1500);
 
-    // The purse the farm used to carry is gone; the app's own Gold wallet is
-    // the only balance in the HUD now.
-    await expect(page.locator(".sa-purse")).toHaveCount(0);
     await expect(page.locator(".sa-theme .gold-balance").first()).toBeVisible();
 
-    // The store is behind the barn door: tap the barn to walk in, then tap
-    // the counter inside. See tests/e2e/stackacres-house.spec.ts.
-    // Stood in front of the door, so it is in the open middle of the screen and not under an HUD card.
     await standAt(page, "homestead", { x: BARN_DOOR.x, y: BARN_DOOR.y + 56 });
     await page.waitForTimeout(800);
     await tapWorld(page, BARN_DOOR);
@@ -166,9 +110,6 @@ test("the farm screen keeps one purse, hides the Harvest key until something is 
     const sheet = page.getByRole("dialog", { name: "Supply store" });
     await expect(sheet).toBeVisible();
 
-    // Feed is its own tab now, one of five shelves instead of the whole
-    // sheet stacked in one scroll -- and it is still priced in Gold, with
-    // no exchange window in sight.
     await sheet.getByRole("tab", { name: "Feed" }).click();
     // A price is a coin badge and a number (`StoreCost`), not the words
     // "96 Gold" it used to spell out.

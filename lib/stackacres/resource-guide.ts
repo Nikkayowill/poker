@@ -1,12 +1,4 @@
-/**
- * The Resource Guide: for any item the player can hold, what it is, what
- * uses it and where to get more.
- *
- * Every use and every source is read off the catalogues that already run the
- * farm (recipes, machines, axe, contracts, gifts, quests), so the guide
- * cannot disagree with the game. Only the
- * one-line descriptions and the "is this source open" facts are written here.
- */
+/** The Resource Guide: for any item the player can hold, what it is, what uses it and where to get more. */
 
 import { STACKACRES_LIVESTOCK, isLivestock, type StackAcresStock } from "./catalogue";
 import { AXE_LEVELS, AXE_LEVEL_DEFS } from "./axe";
@@ -35,13 +27,11 @@ import { isHerdStock } from "./herd";
 import { HOME_SECTORS } from "./sectors";
 import { stockZone } from "./world";
 
-/** Anything the guide can describe: the shared inventory. */
 export type GuideItemId = MachineItemId;
 
-// ALL_MACHINE_ITEM_IDS lists wheat twice (it is both a crop and a machine input).
 export const GUIDE_ITEM_IDS: readonly GuideItemId[] = [...new Set<GuideItemId>(ALL_MACHINE_ITEM_IDS)];
 
-export type ResourceUseKind =
+type ResourceUseKind =
   | "recipe"
   | "build"
   | "axe"
@@ -57,24 +47,18 @@ export type ResourceUseKind =
   | "soil"
   | "sell";
 
-export interface ResourceUse {
+interface ResourceUse {
   kind: ResourceUseKind;
   label: string;
-  /** Short second line, e.g. how many it takes. */
   detail?: string;
-  /** The machine behind a recipe or build, for the unlock check. */
   machine?: MachineKind;
-  /** The recipe behind a recipe use, for the unlock check. */
   recipe?: RecipeId;
 }
 
-export interface ResourceSource {
+interface ResourceSource {
   label: string;
-  /** False while the player has no way to do it on the live farm. */
   open: boolean;
-  /** Why it is not open, in a sentence the guide can show. */
   note?: string;
-  /** The recipe behind a crafted source. */
   recipe?: RecipeId;
 }
 
@@ -84,15 +68,10 @@ export interface ResourceGuideEntry {
   plural: string;
   icon: string;
   description: string;
-  /** Gold one sells for. */
   sellPrice: number;
   uses: ResourceUse[];
   sources: ResourceSource[];
 }
-
-/* ------------------------------------------------------------------ */
-/* Descriptions                                                        */
-/* ------------------------------------------------------------------ */
 
 const DESCRIPTIONS: Readonly<Record<GuideItemId, string>> = {
   eggs: "Laid by your hens.",
@@ -144,16 +123,6 @@ const DESCRIPTIONS: Readonly<Record<GuideItemId, string>> = {
   catfish_stew: "Catfish stewed with garden crops.",
 };
 
-/* ------------------------------------------------------------------ */
-/* Sources                                                             */
-/* ------------------------------------------------------------------ */
-
-/**
- * Raw gathering that has no catalogue to read from. `open` is checked
- * against the map files by resource-guide.test.ts, so it cannot go stale:
- * the day a boulder or a thicket lands on a map the test fails until the
- * flag is flipped.
- */
 export const GATHER_SOURCES: Readonly<Record<"fishing" | "hunting" | "wood" | "stone", ResourceSource>> = {
   fishing: { label: "Fish off the dock at the Homestead lake", open: true },
   hunting: { label: "Hunt in the Deep Woods or choose Hunt in the Far Field", open: true },
@@ -172,7 +141,6 @@ function stockIsOpen(stock: StackAcresStock): boolean {
 
 const STOCK_LABELS: Readonly<Record<string, string>> = { hen: "hens", pig: "sheep", cattle: "cattle" };
 
-/** Whether the player has any way to get `item` right now, following recipes back to their raw inputs. */
 export function isObtainable(item: GuideItemId, seen: ReadonlySet<string> = new Set()): boolean {
   if (seen.has(item)) return false;
   const next = new Set(seen).add(item);
@@ -217,10 +185,6 @@ export function resourceSources(item: GuideItemId): ResourceSource[] {
 
   return sources;
 }
-
-/* ------------------------------------------------------------------ */
-/* Uses                                                                */
-/* ------------------------------------------------------------------ */
 
 export function resourceUses(item: GuideItemId): ResourceUse[] {
   const uses: ResourceUse[] = [];
@@ -304,7 +268,6 @@ export function resourceUses(item: GuideItemId): ResourceUse[] {
   if (isSoilEnrichingItem(item)) uses.push({ kind: "soil", label: SOIL_ENRICH_USE_LABEL });
 
   const sellable = (STACKACRES_ITEMS as readonly string[]).includes(item) || item in MACHINE_ITEM_CATALOGUE;
-  // Nobody in town buys what the farm builds with (./town-buyers.ts), so that has no sell row.
   const buyerId = sellable ? townBuyerFor(item as MachineItemId) : null;
   if (buyerId !== null) {
     const price = machineItemSellPrice(item as MachineItemId);
@@ -319,10 +282,6 @@ export function resourceUses(item: GuideItemId): ResourceUse[] {
 
   return uses;
 }
-
-/* ------------------------------------------------------------------ */
-/* Entry                                                               */
-/* ------------------------------------------------------------------ */
 
 export function resourceGuideEntry(item: GuideItemId): ResourceGuideEntry {
   return {

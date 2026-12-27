@@ -1,7 +1,6 @@
 import type { Point } from "@/lib/stackacres-td/movement";
 
 const FADE_MS = 220;
-/** Feet to the top of a head, in map px: the bubble's tail points at it. */
 const ABOVE_HEAD = 34;
 
 interface Bubble {
@@ -11,11 +10,6 @@ interface Bubble {
   ms: number;
 }
 
-/**
- * Speech bubbles over people who are talking to each other. DOM in the host, like the scene's floating text,
- * so the words stay crisp at any zoom. One per speaker: a new line from the other person takes theirs away
- * so the two never stack over each other, and a bubble follows its speaker until it fades.
- */
 export class SpeechBubbles {
   private bubbles = new Map<string, Bubble>();
 

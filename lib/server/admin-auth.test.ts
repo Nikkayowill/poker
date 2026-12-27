@@ -45,9 +45,6 @@ describe("admin authentication", () => {
       headers: { cookie: `${ADMIN_SESSION_COOKIE}=${token}` },
     });
 
-    // Verify at the token layer with a fixed clock, then show the request gate
-    // rejects a tampered cookie. isAdminAuthorized uses the real clock, so a
-    // separate current token is used for the positive request assertion.
     expect(verifyAdminSessionToken(token, now)).toBe(true);
     const currentToken = createAdminSessionToken();
     const currentRequest = new NextRequest("https://river.example/api/admin/profiles", {

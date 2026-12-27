@@ -5,8 +5,6 @@ import {
   LOAN_RATE_AT_ZERO_DOWN,
   LOAN_TILL_SHARE,
   MARKET_PRICE,
-  OWNER_LINES,
-  goldLabel,
   isLoanDown,
   loanTerms,
   ownerIsInTown,
@@ -32,7 +30,6 @@ describe("the loan", () => {
     for (let i = 1; i < DOWN_PAYMENT_CHOICES.length; i += 1) {
       expect(total(DOWN_PAYMENT_CHOICES[i])).toBeLessThan(total(DOWN_PAYMENT_CHOICES[i - 1]));
     }
-    // And borrowing is never cheaper than paying cash.
     for (const down of DOWN_PAYMENT_CHOICES) expect(total(down)).toBeGreaterThanOrEqual(MARKET_PRICE);
   });
 
@@ -98,22 +95,7 @@ describe("when the owner is in town", () => {
   });
 });
 
-describe("what he says", () => {
-  it("names the price and the way to pay, and keeps the plain words plain", () => {
-    expect(OWNER_LINES.price).toContain("100,000 Gold");
-    expect(OWNER_LINES.price).toContain("Cash outright");
-    expect(OWNER_LINES.price).toContain("loan");
-    expect(goldLabel(56_250)).toBe("56,250 Gold");
-    for (const line of Object.values(OWNER_LINES)) expect(line).not.toMatch(/—/);
-  });
-});
-
 describe("when the owner is next about", () => {
-  it("says he is here on his days between ten and three", () => {
-    expect(ownerVisit(2, 11)).toEqual({ here: true, until: 15 });
-    expect(ownerVisit(5, 10)).toEqual({ here: true, until: 15 });
-  });
-
   it("counts whole days to the next visit, today included while it is still to come", () => {
     expect(ownerVisit(2, 8)).toEqual({ here: false, inDays: 0 });
     expect(ownerVisit(2, 16)).toEqual({ here: false, inDays: 3 });

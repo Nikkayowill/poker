@@ -28,57 +28,16 @@ import {
 import { payoutSaveGone, payStackAcresPayout, recordStackAcresPayout } from "./stackacres-payout-store";
 
 /**
- * The Daily Farm Board, server side: when it is drawn, how an action moves
- * it, and what a claim does.
- *
- * FOUR ENTRY POINTS, and the split is what keeps the cost down.
- *
- *   `farmBoardView`      runs inside view(), where every fact the draw
- *                        needs is already loaded. A period with no stored
- *                        board shows the one its first action will store,
- *                        drawn the same way, and stores nothing: a read
- *                        never writes, a visitor's read of someone else's
- *                        farm included.
- *   `storeFarmBoardBeforeAction` runs before every farm action. It is the
- *                        ONLY place a board is stored, and the farm's facts
- *                        are read for it only when a period has no board yet,
- *                        so once a period's board exists it costs one read.
- *   `recordFarmBoardEvents` runs inside the action that produced the
- *                        events. It needs no facts at all -- eligibility is
- *                        a question about the draw, and the draw already
- *                        happened -- so it is one read and one write, the
- *                        same cost `recordStoryEvents` beside it pays. It
- *                        moves no money.
- *   `claimFarmBoardReward` is the player's own tap, and the only thing here
- *                        that pays. See lib/stackacres/farm-board.ts's
- *                        `advanceFarmBoard` for why the reward is claimed
- *                        rather than credited the moment a line finishes.
- *
- * STORED BEFORE THE ACTION, NOT AFTER. The draw depends on what the farm can
- * do, and an action can change that (the first seed, the first machine). The
- * period's first action stores the board from the farm as it stood before it
- * acted, which is the farm the player's last read showed the board for, so
- * the board on screen is the board that gets stored and it stays put for the
- * rest of the period. Storing it first also means that action's own work
- * already counts toward it.
- *
- * BEST-EFFORT, EXCEPT THE CLAIM. A draw or an advance is wrapped: a board
- * hiccup must never turn a farm action into an error response, the same
- * posture `recordStoryEvents` takes. A claim is the opposite -- it is the
- * whole point of the request, so its refusals are answers the route turns
- * into a line the player reads.
+ * The Daily Farm Board. A read shows the board but never stores it; the period's first action stores it before
+ * acting, so the stored board is the one on screen. Storing and advancing are best-effort and move no Gold. Only a
+ * claim pays, and only a claim may fail the request.
  */
 
-/** How many times a board write is re-read and retried after losing a
- *  version race. Two farm actions landing in the same instant is the
- *  common case; more is a client hammering the route, which the rate
- *  limiter answers. Matches STORY_WRITE_ATTEMPTS. */
 const BOARD_WRITE_ATTEMPTS = 3;
 
-export interface FarmBoardPeriod {
+interface FarmBoardPeriod {
   readonly kind: FarmBoardPeriodKind;
   readonly start: string;
-  /** ISO instant the period ends: the next UTC midnight, or next Monday's. */
   readonly end: string;
 }
 
@@ -94,8 +53,6 @@ function endOfWeek(monday: string): string {
   return next.toISOString();
 }
 
-/** Both periods in progress at `now`, from the server's clock only. The
- *  client's clock never reaches this. */
 export function farmBoardPeriods(now: Date): readonly FarmBoardPeriod[] {
   const day = utcDayKey(now);
   const week = utcWeekKey(now);
@@ -105,15 +62,6 @@ export function farmBoardPeriods(now: Date): readonly FarmBoardPeriod[] {
   ];
 }
 
-/* ------------------------------------------------------------------ */
-/* Reading, and storing before the first action                        */
-/* ------------------------------------------------------------------ */
-
-/**
- * What a farm can be asked to do, from its units' stock, its seed shelf and
- * its machines. One function for both the read and the store, so the board
- * a read shows and the board an action stores come from the same answer.
- */
 export function farmBoardFacts(
   stocks: readonly StackAcresStock[],
   seedStock: SeedStock,
@@ -121,26 +69,17 @@ export function farmBoardFacts(
 ): FarmBoardFacts {
   return {
     machines,
-    // Seed on the shelf counts as "has crops" as much as a bed already
-    // sown does: a board that asked a player with seed to harvest is
-    // asking for work they can do, and one drawn the other way would
-    // have nothing to water on the morning they spend it.
     hasCrops: stocks.some(isStackAcresCrop) || Object.values(seedStock).some((held) => (held ?? 0) > 0),
     hasLivestock: stocks.some(isLivestock),
   };
 }
 
-/** The board `period` gets for these facts, or null when no slot has a
- *  candidate at all. Not stored: see `storeFarmBoardBeforeAction`. */
 function periodBoard(profileId: string, period: FarmBoardPeriod, facts: FarmBoardFacts): StoredFarmBoard | null {
   const codes = drawFarmBoardCodes(period.kind, profileId, period.start, facts);
   return codes.length > 0 ? freshFarmBoard(codes) : null;
 }
 
-/** Rows already fetched by `stackacres_read_batch`, so `farmBoardView` can
- *  skip its own reads on the live-Supabase path. Undefined means "not
- *  batched, read it yourself". */
-export interface BatchedFarmBoards {
+interface BatchedFarmBoards {
   readonly daily: FarmBoardRow | null;
   readonly weekly: FarmBoardRow | null;
 }
@@ -155,14 +94,7 @@ export function farmBoardsFromBatch(
   };
 }
 
-/**
- * The board this player sees. A period with no stored board yet shows the
- * one its first action will store, without storing it.
- *
- * Never throws: a board is a side panel, and a farm that cannot read one
- * still has to load. An unreadable board comes back empty, which the UI
- * renders as no board rather than an error.
- */
+/** A period with no stored board shows the one its first action will store. Never throws: the farm must still load. */
 export async function farmBoardView(
   profileId: string,
   facts: FarmBoardFacts,
@@ -193,19 +125,7 @@ export async function farmBoardView(
   }
 }
 
-/**
- * Stores each period's board that is not stored yet, before an action runs.
- *
- * `readFacts` is only called when a period has no board, so most actions pay
- * one read here and nothing more. The facts are read before the action
- * changes anything, so the stored board is the one the player's last read
- * showed. Two first actions at once store one board: the draw keeps whichever
- * row landed first.
- *
- * Never throws, like `recordFarmBoardEvents`: a board that could not be
- * stored must not stop the action. That action's events then count toward
- * nothing, and the next action tries again.
- */
+/** `readFacts` is only called when a period has no board. Two first actions at once store one board. */
 export async function storeFarmBoardBeforeAction(
   profileId: string,
   now: Date,
@@ -231,28 +151,13 @@ export async function storeFarmBoardBeforeAction(
   }
 }
 
-/* ------------------------------------------------------------------ */
-/* Advancing, and paying                                               */
-/* ------------------------------------------------------------------ */
-
-/**
- * Advances both periods' boards by what an action just did.
- *
- * MOVES NO MONEY. A finished line waits to be claimed, which is what keeps
- * every "this farm action moves no Gold" invariant in
- * stackacres-service.test.ts true regardless of which objective a player
- * drew -- see `advanceFarmBoard`'s own header.
- */
 export async function recordFarmBoardEvents(
   profileId: string,
   events: readonly StoryEvent[],
   now: Date,
 ): Promise<void> {
   if (events.length === 0) return;
-  // The whole body is wrapped, not just each period: this runs inside a
-  // settled, already-credited farm action, and nothing it can do -- not even
-  // working out which periods are in progress -- may turn that action into
-  // an error response.
+  // Everything is wrapped: this runs inside an action that has already settled.
   try {
     await Promise.all(
       farmBoardPeriods(now).map((period) =>
@@ -273,9 +178,6 @@ async function advanceOnePeriod(
 ): Promise<void> {
   for (let attempt = 0; attempt < BOARD_WRITE_ATTEMPTS; attempt += 1) {
     const current = await readStackAcresFarmBoard(profileId, period.kind, period.start);
-    // Not drawn yet: this action lands before the player's first read of
-    // the period. Nothing to advance, and nothing to draw here -- drawing
-    // needs the farm's facts, which only view() has.
     if (!current) return;
 
     const advanced = advanceFarmBoard(current.board, events);
@@ -294,25 +196,14 @@ async function advanceOnePeriod(
   console.error("stackacres.farm_board_event_lost_race", { profileId, period: period.kind, events });
 }
 
-/* ------------------------------------------------------------------ */
-/* Claiming                                                           */
-/* ------------------------------------------------------------------ */
-
-export type FarmBoardClaimOutcome =
+type FarmBoardClaimOutcome =
   /** `unpaid` means the claim stands and its Gold is still owed. */
   | { readonly ok: true; readonly entry: FarmBoardEntry; readonly unpaid: boolean }
   | { readonly ok: false; readonly reason: "unknown" | "unfinished" | "already-claimed" | "conflict" };
 
 /**
- * Takes one finished line's reward.
- *
- * The claim, its Town Influence and the receipt for its Gold are written in one
- * step, then the receipt is paid. A failed payment leaves the receipt owed and
- * it is paid later, once.
- *
- * Unlike everything else in this module, this one THROWS nothing and
- * swallows nothing: it is a player's own tap, so a refusal is an answer the
- * route turns into a message.
+ * The claim, its Town Influence and the Gold receipt are one write, then the receipt is paid. A failed payment
+ * stays owed and is paid later, once.
  */
 export async function claimFarmBoardReward(
   profileId: string,
@@ -320,9 +211,7 @@ export async function claimFarmBoardReward(
   now: Date,
 ): Promise<FarmBoardClaimOutcome> {
   for (let attempt = 0; attempt < BOARD_WRITE_ATTEMPTS; attempt += 1) {
-    // A code names its own slot, so it names its own period: no need to ask
-    // the client which board it meant, and no way for it to claim a daily
-    // line against the weekly row.
+    // The code names its own period, so a daily line cannot be claimed against the weekly row.
     const period = periodForCode(code, now);
     if (!period) return { ok: false, reason: "unknown" };
 
@@ -364,8 +253,6 @@ export async function claimFarmBoardReward(
   return { ok: false, reason: "conflict" };
 }
 
-/** Which period a code belongs to, from its own slot. Null for a code this
- *  deploy's pool does not have. */
 function periodForCode(code: string, now: Date): FarmBoardPeriod | null {
   const entry = farmBoardEntry(code);
   if (!entry) return null;

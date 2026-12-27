@@ -77,10 +77,6 @@ describe("push subscriptions (memory mode)", () => {
     expect(updated.lastNotifiedAt).toBe(when.toISOString());
   });
 
-  // Memory mode has no profiles table to join on daily-claim status against
-  // (see the function's own doc comment), so it returns every subscription
-  // unfiltered -- this pins that fallback rather than a real filter, since
-  // the real filter only exists on the Supabase branch.
   it("memory mode returns every subscription, unfiltered by daily-claim status", async () => {
     await savePushSubscription(randomUUID(), keys("https://push.example/a"), null);
     await savePushSubscription(randomUUID(), keys("https://push.example/b"), null);

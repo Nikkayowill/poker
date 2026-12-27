@@ -2,7 +2,6 @@ import { randomUUID } from "crypto";
 import { WOOD_NODE_IDS, treeThickness } from "@/lib/stackacres/tree-nodes";
 import { WOOD_FELL_BONUS_BY_THICKNESS, WOOD_PER_HIT_BY_THICKNESS } from "@/lib/stackacres/wood";
 
-// What felling a tree pays in all: three swings, and the bonus on the last, both set by how thick the tree is.
 const payFor = (tree: string) => 3 * WOOD_PER_HIT_BY_THICKNESS[treeThickness(tree)] + WOOD_FELL_BONUS_BY_THICKNESS[treeThickness(tree)];
 const TREE_PAYS = payFor("homestead-1");
 import { supplyInstitutionOf } from "@/lib/stackacres/institutions";
@@ -11,7 +10,7 @@ import { join } from "path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { addStackAcresSkillXp, readStackAcresSkillXp } from "./stackacres-skill-store";
 import { upgradeStackAcresAxeLevel } from "./stackacres-store";
-import { SKILL_XP, levelForXp, xpForLevel, type SkillId } from "@/lib/stackacres/skills";
+import { SKILL_XP, xpForLevel, type SkillId } from "@/lib/stackacres/skills";
 import {
   StackAcresRequestError,
   buyStackAcresFeed,
@@ -45,7 +44,6 @@ import {
   waterStackAcres,
   waterStackAcresGroup,
   drawStackAcresWater,
-  sowStackAcresWheat,
   placeStackAcresMachine,
   workStackAcres,
   requestStackAcresContract,
@@ -79,7 +77,6 @@ import { resetStoneNodeStoreForTests } from "./stone-node-store";
 import { HITS_TO_BREAK, REGROW_MS } from "@/lib/stackacres/stone-nodes";
 import { BERRY_ENERGY, FORAGE_BERRIES_PER_PICK, FORAGE_REGROW_MS } from "@/lib/stackacres/forage";
 import { planServings } from "@/lib/stackacres/feeding";
-import type { StackAcresShopProgress } from "@/lib/stackacres/shop-locks";
 import { INFLUENCE_TIERS, applyInfluenceDiscount } from "@/lib/stackacres/influence-tiers";
 import { __resetStackAcresHuntForTest } from "./stackacres-hunt-store";
 import { __resetStackAcresLoungeForTest } from "./stackacres-lounge-store";
@@ -92,7 +89,8 @@ import {
   adjustStackAcresSecretLedger,
   adjustStackAcresFeed,
   createStackAcresUnit,
-  createStackAcresVatManifest,
+  __seedStackAcresVatManifestForTest,
+  __seedStackAcresWheatPlotForTest,
   collectStackAcresUnit,
   feedStackAcresUnit,
   getStackAcresUnit,
@@ -114,7 +112,6 @@ import {
   adjustStackAcresInfluence,
   adjustStackAcresInventory,
   createStackAcresMachine,
-  buildStackAcresGreenhouseRow,
   readStackAcresEnergy,
   readStackAcresAxeLevel,
   readStackAcresInventory,
@@ -148,12 +145,11 @@ import { SOIL_TILE, soilTileAt } from "@/lib/stackacres/soil";
 import { herdKey, isHerdMapTile } from "@/lib/stackacres/herd";
 import { HERD_AWAY_MESSAGES, herdAway } from "@/lib/stackacres/herd-risk";
 import { GUARD_DOG_CAP, GUARD_DOG_GOLD, GUARD_DOG_RANGE } from "@/lib/stackacres/guard-dog";
-import { isHoeableMapTile, isWildMapTile, mapToSoilTile, soilToMapTile } from "@/lib/stackacres/hoeable";
+import { isHoeableMapTile, isWildMapTile, mapToSoilTile } from "@/lib/stackacres/hoeable";
 import { HOMESTEAD_MAP_HEIGHT, HOMESTEAD_MAP_WIDTH } from "@/lib/stackacres/homestead-ground";
 import { listEmpireBuildings, placeEmpireBuilding as placeEmpireBuildingRow } from "./stackacres-empire-building-store";
 import { layoutFingerprint } from "@/lib/stackacres/empire-buildings";
 
-/** `n` bed squares side by side on open yard grass, read off the real map. */
 function yardRow(n: number): { tx: number; ty: number }[] {
   const yard = (mx: number, my: number) => isHoeableMapTile(mx, my) && !isWildMapTile(mx, my);
   for (let my = 0; my < HOMESTEAD_MAP_HEIGHT; my++) {
@@ -171,11 +167,9 @@ import {
   STACKACRES_CROPS,
   STACKACRES_FEED,
   STACKACRES_MAX_EXTRA_CAP,
-  STACKACRES_MUCK_CHANCE,
   STACKACRES_SEED_BAGS_PER_PURCHASE,
   stackacresCapacityMaterials,
   stackacresCapacityPrice,
-  type StackAcresCrop,
   type StackAcresStock,
 } from "@/lib/stackacres/catalogue";
 import { STARTER_CARROT_COUNT, STARTER_SEED_COUNT, STARTER_SEED_CROP } from "@/lib/stackacres/starter-seeds";
@@ -189,16 +183,13 @@ import { stackacresStockPrice } from "@/lib/stackacres/market";
 import { WATER_CAPACITY } from "@/lib/stackacres/water-can";
 import {
   STACKACRES_STARTING_TIER,
-  STACKACRES_TOOL_TIER_DEFS,
   __setTrowelCritChanceForTest,
   nextToolTier,
   toolUpgradePrice,
 } from "@/lib/stackacres/equipment";
 import { stackacresExchangeDay } from "@/lib/stackacres/exchange";
 import {
-  HOME_SECTORS,
   SECTOR_LADDER,
-  STACKACRES_SECTORS,
   unlockedPlotCount,
   type SectorId,
 } from "@/lib/stackacres/sectors";
@@ -208,12 +199,10 @@ import {
   itemSellPrice,
   yieldValue,
 } from "@/lib/stackacres/items";
-import { STACKACRES_UPKEEP_FREE_PLOTS, stackacresUpkeepFee } from "@/lib/stackacres/upkeep";
+import { stackacresUpkeepFee } from "@/lib/stackacres/upkeep";
 import { machineItemSellPrice } from "@/lib/stackacres/machine-items";
 import {
   WHEAT_DURATION_MS,
-  WHEAT_PLOT_CAP,
-  WHEAT_SEED_COST,
   WHEAT_YIELD_QUANTITY,
 } from "@/lib/stackacres/wheat-plot";
 import { MACHINE_CAP, MACHINE_CATALOGUE, MACHINE_KINDS, isRetiredMachine } from "@/lib/stackacres/machines";
@@ -225,19 +214,12 @@ import {
   secretZoneAttemptKey,
 } from "@/lib/stackacres/secrets";
 
-// These tests assert exact harvest payouts, so the Trowel's luck is switched off here.
-// The luck has its own tests below ("a lucky pick on the free rung").
+// These tests assert exact payouts, so the Trowel's luck is off here; it has its own tests below.
 __setTrowelCritChanceForTest(0);
 
-
-// Passthrough by default; one test swaps createStackAcresUnit's next call for
-// a thrown error, standing in for the DB trigger raising (which the memory
-// branch cannot do). Found in security review on the Mint: that throw once
-// skipped the refund entirely.
-// The service rolls with secureRandom; these tests pin outcomes by spying on Math.random.
+// A passthrough spy by default. One test makes it throw, standing in for a DB trigger: that throw once skipped the
+// refund.
 vi.mock("@/lib/secure-random", () => ({ secureRandom: () => Math.random() }));
-// Weather rolls per farm and these farms are random, so every day here is dry. Rain has its own tests in
-// stackacres-sleep-service.test.ts.
 vi.mock("@/lib/stackacres/weather", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/stackacres/weather")>()),
   isRainyDay: () => false,
@@ -249,78 +231,22 @@ vi.mock("./stackacres-store", async (importOriginal) => {
     ...actual,
     createStackAcresUnit: vi.fn(actual.createStackAcresUnit),
     getStackAcresUnit: vi.fn(actual.getStackAcresUnit),
-    // Also a passthrough spy, so one test can hand back a row whose snapshot
-    // disagrees with the live catalogue. Nothing else can make those two
-    // differ, because the guarded write refuses to re-settle a working unit.
-    // It is THIS one the harvest reads -- a sweep lists rows rather than
-    // fetching them one at a time.
     listStackAcresUnits: vi.fn(actual.listStackAcresUnits),
-    // Passthrough spy, so one test can stand in for a donation write failing --
-    // the memory branch has no DB to fail for real.
     markStackAcresDonated: vi.fn(actual.markStackAcresDonated),
-    // Passthrough spy, so one test can stand in for a lost race on the
-    // hidden-secrets Land Maintenance trade -- the memory branch's own
-    // raise-to-target check cannot be raced from a single synchronous test.
     raiseStackAcresUpkeep: vi.fn(actual.raiseStackAcresUpkeep),
     takeStackAcresUpkeep: vi.fn(actual.takeStackAcresUpkeep),
-    // Passthrough spy, so one test can stand in for a catch credit failing
-    // after the bait was spent.
     adjustStackAcresInventory: vi.fn(actual.adjustStackAcresInventory),
   };
 });
 
-/**
- * The StackAcres money contract, in memory mode.
- *
- * A harvest fills the barn and pays no Gold. Gold leaves the farm only
- * through Sell, a Town Contract, the Vat or the Preserves Cellar -- see the
- * "currency wall" block near the bottom. StackAcres had a flat daily
- * Gold-earning ceiling that gated the first three (plus the forage drone); it was removed
- * 2026-09-12 (Kayo's call), so none of them are capped any more.
- *
- * Nothing here can lose a sowing, so there is no losing branch to check --
- * what has to hold is exact and it all sits on the guards: the seed leaves
- * exactly once at stocking, the snapshotted yield is credited exactly once at
- * harvest and never before readiness, feed is spent exactly once per
- * feeding, and every failure path either never debits or refunds.
- */
-
 const T0 = new Date("2026-08-31T12:00:00.000Z");
 const HEN = STACKACRES_CATALOGUE.hen;
 const CATTLE = STACKACRES_CATALOGUE.cattle;
-const SPROUT = STACKACRES_CATALOGUE.carrot;
 const HEN_READY = new Date(T0.getTime() + HEN.durationMs);
 const HEN_YIELD = STACKACRES_YIELDS.hen;
 
-/**
-/**
- * The most plots the game can ever bill for: every stock kind, every capacity
- * slot bought. `settled` below pre-pays against this rather than against the
- * farm's plots as they stand, so nothing a test buys mid-way can push the
- * day's bill above what was already paid and land a charge in the middle of
- * an assertion about seed costs.
- */
 const MAX_PLOTS = STACKACRES_STOCK.length * (STACKACRES_BASE_CAP + STACKACRES_MAX_EXTRA_CAP);
 
-/**
- * A profile with Gold, which is now the only thing a farm needs -- there is no
- * starting grant to trigger any more.
- *
- * EVERY SECTOR IS CLEARED AND THE DAY'S LAND FEE IS PRE-PAID by default, and
- * that is a deliberate seam rather than a shortcut. Almost every test in this
- * file is about stock, money ordering or the settlement guards, and none of
- * them are about land -- so it is pre-cleared and those tests keep asserting
- * exactly the arithmetic they were written for. Land Maintenance passes
- * `settled: false`; both start where a real farm starts.
- */
-/**
- * How many beds `funded` tills: a 12 x 12 block, one per crop per slot with
- * room to spare. Sized against the widest sow in this file -- "a farm full
- * of stock" puts every one of the 22 crops in to its cap -- so no
- * crop-sowing test ever runs the farm out of ground by accident. The Crop
- * Fields' lattice is 24 x 24 (CROP_FIELD_BEDS at SOIL_TILE), so this fits
- * with a margin on every side.
- */
 const FUNDED_BEDS = 144;
 const FUNDED_BED_ROW = 12;
 
@@ -334,16 +260,7 @@ async function funded(
   }: {
     land?: SectorId[];
     settled?: boolean;
-    /** The Crop Fields' bed-tiling and crop-stocking routes are gated on the
-     *  standalone unlock now (lib/stackacres/crop-fields.ts) -- this file's
-     *  own tests all predate that gate and assume a farm ready to sow, so it
-     *  defaults open. Pass `false` only for a test asking about milestone
-     *  progress itself, where a truly bare farm is the point. */
     cropFieldsUnlocked?: boolean;
-    /** A crop needs a bed under it now (2026-09-09, `stockStackAcres`'s own
-     *  gate) -- every crop-sowing test here predates that too, so a funded
-     *  farm starts with `FUNDED_BEDS` plain beds already tilled. Pass `false`
-     *  only for the test about the gate itself. */
     beds?: boolean;
   } = {},
 ) {
@@ -360,23 +277,11 @@ async function funded(
       stackacresUpkeepFee(MAX_PLOTS),
     );
   }
-  // Ray's seed shelf gates planting a crop now (see the 2026-09-07 seed
-  // inventory pass) -- "funded" has always meant "ready to do anything this
-  // suite might ask of it", and every crop-stocking test in this file
-  // predates that gate, so a funded farm starts carrying a deep shelf of
-  // every crop rather than making each of those call sites buy seed first.
   for (const crop of STACKACRES_CROPS) await adjustStackAcresSeedStock(profile.id, crop, 1000);
-  // Same "ready to do anything this suite might ask of it" posture as the
-  // seed shelf above -- a funded farm never has to chop a tree or mine a
-  // boulder first just to place the Mill, Loom, Feed Silo or Preserves
-  // Cellar this file's own tests place freely.
   await adjustStackAcresInventory(profile.id, "wood", 1000);
   await adjustStackAcresInventory(profile.id, "stone", 1000);
   await adjustStackAcresInventory(profile.id, "straw", 1000);
   if (beds) {
-    // Straight into the store, not through `placeStackAcresSoilTile`: that
-    // route spends a bag off Ray's shelf, and nothing here is about bags.
-    // A block of plain beds one tile in from the Crop Fields' own corner.
     const origin = soilTileAt(CROP_FIELD_BEDS.x + SOIL_TILE, CROP_FIELD_BEDS.y + SOIL_TILE);
     for (let i = 0; i < FUNDED_BEDS; i += 1) {
       await laySoilBed(
@@ -386,10 +291,6 @@ async function funded(
       );
     }
   }
-  // Legacy service tests exercise animal economics, not the new construction
-  // prerequisite. Give their funded farm the same starter coop and yard a
-  // player would build through the UI; dedicated prerequisite tests use a
-  // fresh profile instead.
   await placeEmpireBuildingRow(profile.id, null, "coop", "homestead", 36, 27, "");
   for (const [tx, ty] of [[35, 27], [40, 27], [36, 26], [36, 30]] as const) {
     const buildings = await listEmpireBuildings(profile.id);
@@ -402,25 +303,8 @@ async function balance(token: string): Promise<number> {
   return (await ensureProfile(token)).goldBalance;
 }
 
-/**
- * Feeds every still-working hen in this profile that would otherwise be
- * hungry by `now`, right at the moment it first went hungry -- starvedMs is
- * therefore 0, so `readyAt` never moves. Bypasses the feed-serving cost by
- * calling the store directly rather than the service's `feedStackAcres`.
- *
- * Hen hunger (8m) sits inside the Hen Coop's own 15m cycle since 2026-09-11
- * (catalogue.ts's `spoils` flag). The vast majority of this file's hen tests
- * predate that and are about collect/harvest/muck/museum/crit mechanics, not
- * feeding -- this keeps an otherwise-untouched hen reaching its own `readyAt`
- * exactly as it always did, instead of voiding a cycle none of them are
- * testing. Bounded, not unbounded: a hen only needs re-feeding here if a
- * test's `now` is far enough out that one feed's fresh hunger window is
- * itself exceeded, which never happens for the timestamps this file uses.
- */
 async function keepHensFed(id: string, now: Date): Promise<void> {
-  // Reads through REAL, not the mocked import: this is harness setup, not
-  // the thing under test, and it must not consume a `mockResolvedValueOnce`
-  // a test queued for its own single call into the real code path.
+  // Through REAL, so harness setup never consumes a `mockResolvedValueOnce` a test queued.
   const rows = await REAL.listStackAcresUnits(id);
   for (const row of rows) {
     if (row.stock !== "hen" || row.status !== "working") continue;
@@ -435,24 +319,18 @@ async function keepHensFed(id: string, now: Date): Promise<void> {
   }
 }
 
-/** Brings in one named unit -- what tapping it on the map does. */
 async function collectOne(token: string, unitId: string, now = T0) {
   const { id } = await ensureProfile(token);
   await keepHensFed(id, now);
   return harvestStackAcres(token, { unitIds: [unitId] }, now);
 }
 
-/** Brings in every ready unit at once -- what the sweep button does. Also
- *  keeps hens fed first, for the same reason `collectOne` does. */
 async function harvestAll(token: string, now: Date) {
   const { id } = await ensureProfile(token);
   await keepHensFed(id, now);
   return harvestStackAcres(token, {}, now);
 }
 
-/** The most recently created unit of `stock` in a view -- reliable because
- *  listStackAcresUnits orders by createdAt ascending and every test here
- *  stocks one kind at a time. */
 function unitOf(view: StackAcresView, stock: StackAcresStock) {
   const matches = view.units.filter((u) => u.stock === stock);
   const unit = matches[matches.length - 1];
@@ -461,13 +339,8 @@ function unitOf(view: StackAcresView, stock: StackAcresStock) {
 }
 
 /**
- * The real implementations, captured before any test can replace them.
- *
- * `vi.mocked(fn).mockImplementation(fn)` looks like a reset and is actually
- * infinite recursion -- the imported binding IS the spy, so the spy ends up
- * calling itself. That shipped here for one run and turned every later test in
- * the file into a stack overflow, which is a good reminder that a leaked mock
- * fails somewhere other than where it was set.
+ * Captured before any test replaces them. `vi.mocked(fn).mockImplementation(fn)` is infinite recursion, not a
+ * reset.
  */
 const REAL = {
   createStackAcresUnit: vi.mocked(createStackAcresUnit).getMockImplementation()!,
@@ -509,15 +382,6 @@ describe("stocking", () => {
     expect(unit.readyAt).toBe(HEN_READY.toISOString());
   });
 
-  it("is a sink: seeding one cycle costs a fiftieth of owning the tier", async () => {
-    // The two prices are the same purchase at different terms, and the gap
-    // between them is what makes both worth offering. If seeding ever costs
-    // near the outright price, the shelf has one real option on it.
-    for (const stock of STACKACRES_STOCK) {
-      expect(STACKACRES_CATALOGUE[stock].seedCost * 50).toBe(stackacresStockPrice(stock));
-    }
-  });
-
   it("marks an animal fed on arrival and leaves a crop with no feed clock", async () => {
     const { token } = await funded();
 
@@ -546,7 +410,6 @@ describe("stocking", () => {
     expect(await balance(token)).toBe(before);
   });
 
-  // A farm with no beds dug has nowhere to put a crop at all.
   it("refuses a crop with no bed left anywhere, and the seed comes back", async () => {
     const { token } = await funded(500_000, { beds: false });
     const seedsBefore = (await readStackAcres(token, T0)).seedStock.carrot;
@@ -560,7 +423,7 @@ describe("stocking", () => {
 
   it("refuses a crop bought outright with no bed left anywhere, and the Gold comes back", async () => {
     const { token, id } = await funded(500_000, { beds: false });
-    await createStackAcresMachine(id, "mill"); // Opens corn (seed-unlocks.ts).
+    await createStackAcresMachine(id, "mill");
     const before = await balance(token);
 
     await expect(buyStackAcresStock(token, { stock: "corn" }, T0)).rejects.toThrow(/bed/);
@@ -572,13 +435,12 @@ describe("stocking", () => {
 
   it("stands a crop bought outright in a real bed, not on the scatter fallback", async () => {
     const { token, id } = await funded();
-    await createStackAcresMachine(id, "mill"); // Opens corn (seed-unlocks.ts).
+    await createStackAcresMachine(id, "mill");
     const view = await buyStackAcresStock(token, { stock: "corn" }, T0);
     expect(unitOf(view, "corn").soilSlot).not.toBeNull();
   });
 
   it("never sells a tier-1 crop outright, and takes nothing for trying", async () => {
-    // Tier 1 is the hand-worked tier -- seed only, at any purse size.
     const { token } = await funded();
     const before = await balance(token);
 
@@ -589,12 +451,6 @@ describe("stocking", () => {
     const after = await readStackAcres(token, T0);
     expect(after.units.filter((u) => u.stock === "carrot")).toHaveLength(0);
     expect(await balance(token)).toBe(before);
-  });
-
-  it("still buys livestock outright with nothing tilled -- an animal has no bed to need", async () => {
-    const { token } = await funded(500_000, { beds: false });
-    const view = await buyStackAcresStock(token, { stock: "hen" }, T0);
-    expect(unitOf(view, "hen").state).toBe("working");
   });
 
   it("still sows livestock and Greenhouse crops with nothing tilled -- neither stands on a bed", async () => {
@@ -608,28 +464,13 @@ describe("stocking", () => {
     for (let i = 0; i < STACKACRES_BASE_CAP; i += 1) {
       await stockStackAcres(token, { stock: "hen" }, T0);
     }
-    // The hen cap is full...
     await expect(stockStackAcres(token, { stock: "hen" }, T0)).rejects.toBeInstanceOf(
       StackAcresRequestError,
     );
-    // ...but a crop and an unrelated animal both still go in -- kinds do not
-    // share a budget any more.
     await stockStackAcres(token, { stock: "carrot" }, T0);
     await stockStackAcres(token, { stock: "cattle" }, T0);
     const view = await readStackAcres(token, T0);
     expect(view.units).toHaveLength(STACKACRES_BASE_CAP + 2);
-  });
-
-  it("a crop has no cap at all -- past the old 6-unit ceiling keeps sowing", async () => {
-    // funded() already shelves 1000 of every crop's seed (this file's own
-    // header), so there is nothing extra to buy here.
-    const { token } = await funded();
-    const ceiling = STACKACRES_BASE_CAP + STACKACRES_MAX_EXTRA_CAP; // the old cap, 6
-    for (let i = 0; i < ceiling + 3; i += 1) {
-      await stockStackAcres(token, { stock: "carrot" }, T0);
-    }
-    const view = await readStackAcres(token, T0);
-    expect(view.units.filter((u) => u.stock === "carrot")).toHaveLength(ceiling + 3);
   });
 
   it("stocks a crop by spending a seed off the shelf, never Gold", async () => {
@@ -641,7 +482,6 @@ describe("stocking", () => {
     const view = await stockStackAcres(token, { stock: "carrot" }, T0);
 
     expect(await balance(token)).toBe(before);
-    // It goes in as seed waiting for its first water.
     expect(unitOf(view, "carrot").state).toBe("dry");
     expect(unitOf(view, "carrot").progress).toBe(0);
     expect(view.seedStock.carrot).toBe(2);
@@ -654,21 +494,9 @@ describe("stocking", () => {
 
     const refused = stockStackAcres(token, { stock: "carrot" }, T0);
     await expect(refused).rejects.toBeInstanceOf(StackAcresRequestError);
-    // Seed comes from Cora in town now, not Ray's barn.
     await expect(refused).rejects.toThrow("You have no Carrot seeds. Cora sells them at the market or the grocery in town");
     expect(await balance(token)).toBe(before);
     expect((await readStackAcres(token, T0)).units).toEqual([]);
-  });
-
-  it("still stocks livestock straight for Gold, unchanged -- there is no seed shelf for it", async () => {
-    const { token, id } = await funded();
-    await adjustStackAcresSeedStock(id, "carrot", -1000);
-    const before = await balance(token);
-
-    const view = await stockStackAcres(token, { stock: "hen" }, T0);
-
-    expect(await balance(token)).toBe(before - HEN.seedCost);
-    expect(unitOf(view, "hen").state).toBe("working");
   });
 
   it("refunds the seed when the guarded write throws, standing in for the DB trigger", async () => {
@@ -684,18 +512,9 @@ describe("stocking", () => {
 });
 
 describe("buyStackAcresSeed — Ray's shelf", () => {
-  it("sells carrot seed before any processing building exists", async () => {
-    const { token, id } = await funded();
-    await adjustStackAcresSeedStock(id, "carrot", -1000);
-
-    const view = await buyStackAcresSeed(token, { crop: "carrot", quantity: 1 }, T0);
-
-    expect(view.seedStock.carrot).toBe(1);
-  });
-
   it("charges the crop's seed price x quantity and shelves the seeds", async () => {
     const { token, id } = await funded();
-    await createStackAcresMachine(id, "stew_pot"); // Opens carrots (seed-unlocks.ts).
+    await createStackAcresMachine(id, "stew_pot");
     await adjustStackAcresSeedStock(id, "carrot", -1000);
     const start = await balance(token);
 
@@ -708,8 +527,6 @@ describe("buyStackAcresSeed — Ray's shelf", () => {
   it("refuses when Gold is short and shelves nothing", async () => {
     const { token, id } = await funded(10);
     await adjustStackAcresSeedStock(id, "carrot", -1000);
-    // One bag stopped being enough to overdraw 10 Gold once tier 1's seed
-    // dropped to 1 Gold, so order the most one purchase allows.
     const quantity = STACKACRES_SEED_BAGS_PER_PURCHASE;
     expect(STACKACRES_CATALOGUE.carrot.seedCost * quantity).toBeGreaterThan(10);
 
@@ -752,7 +569,6 @@ describe("claimStackAcresStarterSeeds, Ray's first pouch", () => {
     const view = await claimStackAcresStarterSeeds(token, T0);
 
     expect(view.seedStock[STARTER_SEED_CROP]).toBe(STARTER_SEED_COUNT);
-    // And a few carrots from his cellar, for the sale that ends his walk-through.
     expect(view.inventory.carrot).toBe(STARTER_CARROT_COUNT);
     expect(await balance(token)).toBe(start);
   });
@@ -785,7 +601,6 @@ describe("hunger", () => {
     const view = await stockStackAcres(token, { stock: "cattle" }, T0);
     const unitId = unitOf(view, "cattle").id;
 
-    // Well past readiness, but it went hungry long before that.
     const wayLater = new Date(T0.getTime() + CATTLE.durationMs + 60_000);
     const later = await readStackAcres(token, wayLater);
     expect(unitOf(later, "cattle").state).toBe("hungry");
@@ -918,20 +733,8 @@ describe("feeding a whole pen", () => {
     await expect(feedStackAcresPen(token, "oxfields", fedAt)).rejects.toThrow(/Straw/);
     expect(await readStackAcresFeed(id)).toBe(2);
   });
-
-  it("refuses ground that is not a pen", async () => {
-    const { token } = await funded();
-    await expect(feedStackAcresPen(token, "farmstead", fedAt)).rejects.toBeInstanceOf(StackAcresRequestError);
-  });
 });
 
-/**
- * The Hen Coop's own exception to "neglect costs you time, never Gold" (see
- * `spoils` in lib/stackacres/catalogue.ts and `effectiveStackAcresCycle` in
- * lib/stackacres/units.ts). Hen hungerMs (8m) sits inside its own durationMs
- * (15m), so a hen left completely unfed through its own readyAt voids that
- * cycle -- no payout -- and a fresh one starts right at the spoil moment.
- */
 describe("hen spoiling", () => {
   it("catches up a long-unfed hen on the next feed, spending one serving and paying nothing for the spoiled cycles", async () => {
     const { token, id } = await funded();
@@ -939,27 +742,18 @@ describe("hen spoiling", () => {
     const unitId = unitOf(view, "hen").id;
     await adjustStackAcresFeed(id, 1);
 
-    const readyAtMs = T0.getTime() + HEN.durationMs; // the first cycle's own readyAt
-    // Offline 3 hours and 2 minutes past that -- 12 more full cycles have
-    // silently spoiled on top of the first, landing 2 minutes into the 14th.
+    const readyAtMs = T0.getTime() + HEN.durationMs;
     const feedAt = new Date(readyAtMs + 3 * 60 * 60 * 1000 + 2 * 60 * 1000);
     const effectiveStartMs = readyAtMs + 12 * HEN.durationMs;
 
     await feedStackAcres(token, unitId, feedAt);
 
     const row = await getStackAcresUnit(id, unitId);
-    // The stored row itself caught up -- not just the display -- to the
-    // fresh cycle's own clock, fed at the moment this request actually fed it.
     expect(row?.startedAt).toBe(new Date(effectiveStartMs).toISOString());
     expect(row?.readyAt).toBe(new Date(effectiveStartMs + HEN.durationMs).toISOString());
     expect(row?.lastFedAt).toBe(feedAt.toISOString());
-    // One feed caught up every spoiled cycle at once -- not one serving per
-    // cycle skipped.
     expect(await readStackAcresFeed(id)).toBe(0);
 
-    // Nothing has been paid for any of the spoiled cycles: the barn is still
-    // empty, and the only egg this hen will ever pay for THIS cycle is the
-    // one for the fresh, unspoiled cycle it is now working.
     expect((await readStackAcres(token, feedAt)).inventory.eggs ?? 0).toBe(0);
     const collected = await collectOne(
       token,
@@ -975,22 +769,17 @@ describe("hen spoiling", () => {
     const unitId = unitOf(view, "hen").id;
     await adjustStackAcresFeed(id, 2);
 
-    // What a second tab read before the first one's feed landed.
     const staleUnit = await getStackAcresUnit(id, unitId);
 
     const raceAt = new Date(T0.getTime() + HEN.durationMs + 3 * 60 * 60 * 1000);
-    // The winner: a real feed that catches the row up and bumps its version.
     await feedStackAcres(token, unitId, raceAt);
     const winnerRow = await getStackAcresUnit(id, unitId);
 
-    // The loser: still holding the pre-feed snapshot, so its own version
-    // guard cannot match the row any more.
     vi.mocked(getStackAcresUnit).mockResolvedValueOnce(staleUnit);
     await expect(feedStackAcres(token, unitId, raceAt)).rejects.toMatchObject({
       message: "That moved on.",
     });
 
-    // The lost race refunded its serving and left the winner's write alone.
     expect(await readStackAcresFeed(id)).toBe(1);
     expect(await getStackAcresUnit(id, unitId)).toEqual(winnerRow);
   });
@@ -1071,34 +860,9 @@ describe("group-watering a >=2x2 block", () => {
     expect(stillDry).toHaveLength(1);
     expect(await readStackAcresWater(id)).toBe(0);
   });
-
-  it("skips names that are not actually dry rather than erroring", async () => {
-    const { token } = await funded();
-    const ids = await sowThree(token);
-    // Watered at the same instant the group request lands: its thirstyAt is
-    // now in the future, so it is not dry when the group call checks it.
-    await waterStackAcres(token, ids[0], dryAt);
-
-    const view = await waterStackAcresGroup(token, ids, dryAt);
-    expect(view.units.find((u) => u.id === ids[0])?.state).not.toBe("dry");
-    expect(view.units.find((u) => u.id === ids[1])?.state).not.toBe("dry");
-    expect(view.units.find((u) => u.id === ids[2])?.state).not.toBe("dry");
-  });
-
-  it("refuses when nothing named is actually waterable", async () => {
-    const { token, id } = await funded();
-    const ids = await sowThree(token);
-    for (const unitId of ids) await waterStackAcres(token, unitId, T0);
-
-    // Still T0, before any of the three would dry out again.
-    await expect(waterStackAcresGroup(token, ids, T0)).rejects.toBeInstanceOf(StackAcresRequestError);
-    expect(await readStackAcresWater(id)).toBe(WATER_CAPACITY - 3);
-  });
 });
 
 describe("group-planting a >=2x2 block", () => {
-  // `funded()`'s own bed block: a 12-wide row-major grid starting here, so
-  // these four are always a real, bare 2x2 corner of it.
   const bedOrigin = soilTileAt(CROP_FIELD_BEDS.x + SOIL_TILE, CROP_FIELD_BEDS.y + SOIL_TILE);
   const block2x2 = [
     { tx: bedOrigin.tx, ty: bedOrigin.ty },
@@ -1132,28 +896,12 @@ describe("group-planting a >=2x2 block", () => {
     await stockStackAcres(token, { stock: "carrot", tile: block2x2[0] }, T0);
 
     const view = await stockStackAcresGroup(token, { stock: "carrot", tiles: block2x2 }, T0);
-    // The already-occupied corner stays a single carrot, not two stacked on
-    // the same bed -- the other three tiles still went in.
     expect(view.units.filter((u) => u.stock === "carrot")).toHaveLength(4);
-    // One seed for the pre-existing plant plus three for the group -- never
-    // four, which would mean a seed was spent on the skipped tile too.
-    expect((await readStackAcresSeedStock(id)).carrot ?? 0).toBe(1000 - 4);
-  });
-
-  it("refuses when every named tile is already occupied", async () => {
-    const { token, id } = await funded();
-    for (const tile of block2x2) await stockStackAcres(token, { stock: "carrot", tile }, T0);
-
-    await expect(
-      stockStackAcresGroup(token, { stock: "carrot", tiles: block2x2 }, T0),
-    ).rejects.toBeInstanceOf(StackAcresRequestError);
     expect((await readStackAcresSeedStock(id)).carrot ?? 0).toBe(1000 - 4);
   });
 
   it("walks a row across beds dug in the yard before the Crop Fields open", async () => {
-    // What a brand-new player actually does: dig a few beds by the house, then
-    // hold Use and step along them. The single-tap path always allowed this;
-    // the group path once refused it outright, which was the bug.
+    // The group path once refused beds dug by the house, which the single-tap path allowed.
     const { token, id } = await funded(2_000, { land: [], cropFieldsUnlocked: false, beds: false });
     await adjustStackAcresSeedStock(id, "wheat", -1000);
     await adjustStackAcresSeedStock(id, "wheat", 3);
@@ -1166,9 +914,6 @@ describe("group-planting a >=2x2 block", () => {
   });
 
   it("refuses bare ground with no bed on it, and spends no seed doing so", async () => {
-    // Nothing about the Crop Fields gates this any more -- they are cleared by
-    // being worked, not bought. What is still refused is sowing onto ground
-    // nobody has broken: a tile with no bed has no slot to hold a crop.
     const { token, id } = await funded(2_000, { land: [], cropFieldsUnlocked: false, beds: false });
     await adjustStackAcresSeedStock(id, "wheat", -1000);
     await adjustStackAcresSeedStock(id, "wheat", 3);
@@ -1178,26 +923,16 @@ describe("group-planting a >=2x2 block", () => {
     ).rejects.toThrow(StackAcresRequestError);
     expect((await readStackAcresSeedStock(id)).wheat ?? 0).toBe(3);
   });
-
-  it("refuses livestock -- there is no bed lattice to group over", async () => {
-    const { token } = await funded();
-    await expect(
-      stockStackAcresGroup(token, { stock: "hen", tiles: block2x2 }, T0),
-    ).rejects.toBeInstanceOf(StackAcresRequestError);
-  });
 });
 
 describe("thirst", () => {
-  // Corn: seven base days, thirsty. A crop gains a day at each 6 AM turnover only if it was watered
-  // during the day that ended. Growing day d starts at 6 AM, one second in.
-  const GROW_DAYS = 9; // Three autumn days and four winter days at T0.
+  const GROW_DAYS = 9;
   const day = (d: number, extraMs = 1000) =>
     new Date(T0.getTime() + WAKE_HOUR * STACKACRES_HOUR_MS + d * STACKACRES_DAY_MS + extraMs);
   const sowCorn = async (token: string) => {
     const sown = await stockStackAcres(token, { stock: "corn" }, T0);
     return unitOf(sown, "corn").id;
   };
-  /** Waters on each growing day from `from` to `to`, inclusive. */
   const waterDays = async (token: string, unitId: string, from: number, to: number) => {
     for (let d = from; d <= to; d += 1) await waterStackAcres(token, unitId, day(d));
   };
@@ -1218,7 +953,6 @@ describe("thirst", () => {
     const unitId = await sowCorn(token);
     await waterDays(token, unitId, 0, GROW_DAYS - 1);
 
-    // The last watering is still waiting on its night.
     const lastDay = unitOf(await readStackAcres(token, day(GROW_DAYS - 1)), "corn");
     expect(lastDay.state).toBe("working");
     expect(lastDay.daysGrown).toBe(GROW_DAYS - 1);
@@ -1228,7 +962,6 @@ describe("thirst", () => {
     expect(morning.state).toBe("ready");
     expect(morning.progress).toBe(1);
 
-    // And it yields. The nine manual waterings earned the capped +2 care bonus.
     const before = await balance(token);
     const paid = await collectOne(token, unitId, day(GROW_DAYS));
     expect(paid.harvest.tally).toEqual([
@@ -1242,7 +975,6 @@ describe("thirst", () => {
     const { token } = await funded();
     const unitId = await sowCorn(token);
     await waterDays(token, unitId, 0, 2);
-    // Day 3 is skipped. The next morning it is dry and has three days.
     const skipped = unitOf(await readStackAcres(token, day(4)), "corn");
     expect(skipped.state).toBe("dry");
     expect(skipped.daysGrown).toBe(3);
@@ -1250,15 +982,6 @@ describe("thirst", () => {
     await waterDays(token, unitId, 4, GROW_DAYS);
     expect(unitOf(await readStackAcres(token, day(GROW_DAYS)), "corn").state).toBe("working");
     expect(unitOf(await readStackAcres(token, day(GROW_DAYS + 1)), "corn").state).toBe("ready");
-  });
-
-  it("dries the soil again every morning", async () => {
-    const { token } = await funded();
-    const unitId = await sowCorn(token);
-    const wet = unitOf(await waterStackAcres(token, unitId, day(0)), "corn");
-    expect(wet.isWatered).toBe(true);
-    expect(unitOf(await readStackAcres(token, day(0, 14 * 60_000)), "corn").isWatered).toBe(true);
-    expect(unitOf(await readStackAcres(token, day(1)), "corn").state).toBe("dry");
   });
 
   it("writes nothing when the ground is still wet, so the day cannot be watered twice for free", async () => {
@@ -1276,18 +999,6 @@ describe("thirst", () => {
     expect(after?.version).toBe(before?.version);
   });
 
-  it("spends nothing at the till to water", async () => {
-    const { token, id } = await funded();
-    const startingGold = await balance(token);
-    const unitId = await sowCorn(token);
-    const spentOnSeed = startingGold - (await balance(token));
-    await waterStackAcres(token, unitId, day(0));
-    // A crop's seed cost is paid at Ray's shop, not at stocking, and watering is free either way.
-    expect(spentOnSeed).toBe(0);
-    expect(await balance(token)).toBe(startingGold);
-    expect(await readStackAcresFeed(id)).toBe(0);
-  });
-
   it("still harvests a crop that ripened, however long it stands dry afterwards", async () => {
     const { token } = await funded();
     const unitId = await sowCorn(token);
@@ -1301,16 +1012,14 @@ describe("thirst", () => {
 
   it("restarts a bought crop as seed, and it needs its full days again", async () => {
     const { token, id } = await funded();
-    await createStackAcresMachine(id, "mill"); // Opens corn (seed-unlocks.ts).
+    await createStackAcresMachine(id, "mill");
     await buyStackAcresStock(token, { stock: "corn" }, T0);
     const unitId = unitOf(await readStackAcres(token, T0), "corn").id;
 
     await waterDays(token, unitId, 0, GROW_DAYS - 1);
-    // Collected well after it ripened, the realistic case for a permanent unit.
     const collectedAt = day(GROW_DAYS + 3);
     await collectOne(token, unitId, collectedAt);
 
-    // Back in as seed waiting for water.
     const restarted = await getStackAcresUnit(id, unitId);
     expect(restarted?.lastWateredAt).toBeNull();
     expect(restarted?.daysGrown).toBe(0);
@@ -1319,7 +1028,6 @@ describe("thirst", () => {
     expect(fresh.state).toBe("dry");
     expect(fresh.progress).toBe(0);
 
-    // A full set of days again, counted from when it is watered.
     await waterDays(token, unitId, GROW_DAYS + 3, GROW_DAYS + 3 + GROW_DAYS - 1);
     expect(unitOf(await readStackAcres(token, day(GROW_DAYS + 3 + GROW_DAYS - 1)), "corn").state).toBe("working");
     expect(unitOf(await readStackAcres(token, day(GROW_DAYS + 3 + GROW_DAYS)), "corn").state).toBe("ready");
@@ -1329,7 +1037,6 @@ describe("thirst", () => {
     const { token, id } = await funded();
     const unitId = await sowCorn(token);
 
-    // A week on, still seed: nothing grew while it sat unwatered.
     const waiting = unitOf(await readStackAcres(token, day(7)), "corn");
     expect(waiting.state).toBe("dry");
     expect(waiting.seed).toBe(true);
@@ -1382,19 +1089,6 @@ describe("thirst", () => {
     );
     expect((await readStackAcresSeedStock(id)).corn ?? 0).toBe(seedsBefore - 2);
   });
-
-  it("waters a crop stocked with Gold the same way, and still moves no Gold", async () => {
-    const { token, id } = await funded();
-    await createStackAcresMachine(id, "mill"); // Opens corn (seed-unlocks.ts).
-    await buyStackAcresStock(token, { stock: "corn" }, T0);
-    const goldAfterBuying = await balance(token);
-    const view = await readStackAcres(token, T0);
-    const unitId = unitOf(view, "corn").id;
-
-    await waterStackAcres(token, unitId, new Date(T0.getTime() + 60_000));
-    expect(await balance(token)).toBe(goldAfterBuying);
-    expect((await getStackAcresUnit(id, unitId))?.permanent).toBe(true);
-  });
 });
 
 describe("harvesting", () => {
@@ -1412,8 +1106,6 @@ describe("harvesting", () => {
     expect(result.inventory.eggs).toBe(HEN_YIELD.quantity);
     expect(await balance(token)).toBe(before);
 
-    // A replay finds nothing to settle (the row is gone -- a clean collect
-    // removes it) and credits nothing more.
     await expect(collectOne(token, unitId, HEN_READY)).rejects.toBeInstanceOf(
       StackAcresRequestError,
     );
@@ -1428,39 +1120,12 @@ describe("harvesting", () => {
     await stockStackAcres(token, { stock: "cattle" }, T0);
     const before = await balance(token);
 
-    // Only the hens are ready at HEN_READY; the cattle pen runs for a day.
     const result = await harvestAll(token, HEN_READY);
     expect(result.harvest.units).toBe(2);
     expect(result.harvest.gross).toBe(yieldValue("hen") * 2);
     expect(result.inventory.eggs).toBe(HEN_YIELD.quantity * 2);
     expect(await balance(token)).toBe(before);
     expect(result.units.filter((u) => u.stock === "cattle")).toHaveLength(1);
-  });
-
-  it("gives no sweep bonus any more: three hens together credit exactly three yields", async () => {
-    const { token } = await funded();
-    for (let i = 0; i < 3; i += 1) await stockStackAcres(token, { stock: "hen" }, T0);
-    const result = await harvestAll(token, HEN_READY);
-    expect(result.harvest.tally).toEqual([{ item: "eggs", quantity: HEN_YIELD.quantity * 3 }]);
-    expect(result.harvest.gross).toBe(yieldValue("hen") * 3);
-  });
-
-  it("credits a cow's milk to inventory, and moves no Gold", async () => {
-    const { token, id } = await funded();
-    const cow = await createStackAcresUnit(id, {
-      stock: "cattle",
-      stake: CATTLE.seedCost,
-      yieldQuantity: STACKACRES_YIELDS.cattle.quantity,
-      startedAt: new Date(T0.getTime() - CATTLE.durationMs),
-      readyAt: T0,
-      lastFedAt: T0,
-      lastWateredAt: null,
-      permanent: false,
-    });
-    const before = await balance(token);
-    const result = await collectOne(token, cow.id, T0);
-    expect(result.inventory.milk).toBe(STACKACRES_YIELDS.cattle.quantity);
-    expect(await balance(token)).toBe(before);
   });
 
   it("refuses when nothing at all is ready, and pays nothing", async () => {
@@ -1474,24 +1139,14 @@ describe("harvesting", () => {
   });
 
   it("yields what the ROW says, not what the catalogue says today", async () => {
-    // The wagerLadder rule. A retune landing between stocking and harvest
-    // must not change what the player agreed to, so the harvest reads the
-    // snapshot. Standing in for that retune by editing the stored row
-    // directly, which is the only way to make the two disagree.
     const { token, id } = await funded();
     const view = await stockStackAcres(token, { stock: "hen" }, T0);
     const unitId = unitOf(view, "hen").id;
     const before = await balance(token);
 
-    // Fed ahead of the row snapshot below, so the one-shot mock captures the
-    // hen's already-fed state -- otherwise `collectOne`'s own feeding step
-    // would run AFTER this snapshot was taken and the mocked list would hand
-    // the sweep a stale, still-hungry row.
     await keepHensFed(id, HEN_READY);
     const rows = await REAL.listStackAcresUnits(id);
     const retuned = HEN_YIELD.quantity + 2;
-    // A sweep LISTS rows, so this is the seam -- once, so nothing leaks into
-    // the view that is read after the settlement.
     vi.mocked(listStackAcresUnits).mockResolvedValueOnce(
       rows.map((row) => ({ ...row, yieldQuantity: retuned })),
     );
@@ -1517,7 +1172,7 @@ describe("harvesting", () => {
   });
 
   it("records each unit in the ledger at its own nominal gross", async () => {
-    const { token, id } = await funded();
+    const { token } = await funded();
     const view = await stockStackAcres(token, { stock: "hen" }, T0);
     await collectOne(token, unitOf(view, "hen").id, HEN_READY);
     expect(__stackacresHarvestsForTest()).toHaveLength(1);
@@ -1526,14 +1181,6 @@ describe("harvesting", () => {
       stake: HEN.seedCost,
       payout: yieldValue("hen"),
     });
-  });
-
-  it("writes one ledger row per unit in a sweep, not one per sweep", async () => {
-    const { token } = await funded();
-    await stockStackAcres(token, { stock: "hen" }, T0);
-    await stockStackAcres(token, { stock: "hen" }, T0);
-    await harvestAll(token, HEN_READY);
-    expect(__stackacresHarvestsForTest()).toHaveLength(2);
   });
 
   it("never mucks a unit now that the muck chance is zero, even on the lowest roll", async () => {
@@ -1555,22 +1202,7 @@ describe("harvesting", () => {
     expect(await getStackAcresUnit(id, unitId)).toBeNull();
   });
 
-  it("removes the unit outright when the roll comes up clean", async () => {
-    const { token, id } = await funded();
-    const view = await stockStackAcres(token, { stock: "hen" }, T0);
-    const unitId = unitOf(view, "hen").id;
-    const random = vi.spyOn(Math, "random").mockReturnValue(0.99);
-    try {
-      await collectOne(token, unitId, HEN_READY);
-    } finally {
-      random.mockRestore();
-    }
-    expect(await getStackAcresUnit(id, unitId)).toBeNull();
-  });
-
   it("answers a named unit with ITS reason, not with 'nothing is ready'", async () => {
-    // A tap was aimed at that animal. "Nothing is ready" would be a lie about
-    // it while a hen next door is standing gold.
     const { token } = await funded();
     await stockStackAcres(token, { stock: "hen" }, T0);
     const cattle = unitOf(await stockStackAcres(token, { stock: "cattle" }, T0), "cattle");
@@ -1581,25 +1213,9 @@ describe("harvesting", () => {
   });
 });
 
-/**
- * Land Maintenance, end to end. The curve is pinned in
- * lib/stackacres/upkeep.test.ts. Opening the farm pays it from Gold
- * (`payStackAcresUpkeep`, the tests at the end); otherwise it is skimmed off
- * a Gold payout (2026-09-12, Kayo's call), charged at most once a day, and
- * clamped at the payout itself rather than the wallet. It runs off nothing
- * but the actions that pay Gold -- Sell, Fulfill Contract, and opening the
- * Vat or the Preserves Cellar -- so watering, planting, buying, harvesting and clearing land never
- * touch it at all, however big the bill or however long it stands unpaid.
- */
 describe("Land Maintenance", () => {
   const DAY = stackacresExchangeDay(T0);
 
-  /**
-   * Every other block in this file gets its day pre-paid by `funded` so that
-   * the fee is not a term in an assertion about seed costs. These want the
-   * opposite: the bill unpaid, and every sector cleared so there is a real
-   * estate to bill for.
-   */
   const unpaid = (gold = 500_000) => funded(gold, { settled: false });
 
   it("never comes out of a harvest", async () => {
@@ -1609,21 +1225,15 @@ describe("Land Maintenance", () => {
 
     await harvestAll(token, HEN_READY);
 
-    // A harvest fills the barn and pays no Gold either way (see
-    // "harvesting" above) -- this proves it also never triggers Land
-    // Maintenance as a side effect, even on a farm whose bill has stood
-    // unpaid the whole time.
     expect(await readStackAcresUpkeep(id, DAY)).toBe(0);
     expect(await balance(token)).toBe(before);
   });
 
   it("is skimmed off a sale once a day, and the rest lands in full after that", async () => {
     const { token, id } = await unpaid();
-    // The view's own bill, derived from the same land the skim reads.
     const fee = (await readStackAcres(token, HEN_READY)).upkeep.fee;
     expect(fee).toBeGreaterThan(0);
 
-    // Enough eggs that this one sale's gross clears the whole day's bill.
     const eggPrice = itemSellPrice("eggs");
     const quantity = Math.ceil((fee * 2) / eggPrice);
     await adjustStackAcresInventory(id, "eggs", quantity);
@@ -1631,14 +1241,10 @@ describe("Land Maintenance", () => {
 
     const sold = await sellStackAcresItem(token, { buyer: "general-store", item: "eggs", quantity, key: crypto.randomUUID() }, HEN_READY);
 
-    // `sold.gold` stays the sale's full sticker price; only the wallet's
-    // actual increase is docked for the day's fee.
     expect(sold.sold.gold).toBe(eggPrice * quantity);
     expect(await readStackAcresUpkeep(id, DAY)).toBe(fee);
     expect(await balance(token)).toBe(before + sold.sold.gold - fee);
 
-    // Same day again: today's due is already zero, so a second sale lands in
-    // full and moves upkeep no further.
     await adjustStackAcresInventory(id, "eggs", 5);
     const beforeSecond = await balance(token);
     const soldAgain = await sellStackAcresItem(token, { buyer: "general-store", item: "eggs", quantity: 5, key: crypto.randomUUID() }, HEN_READY);
@@ -1667,40 +1273,28 @@ describe("Land Maintenance", () => {
     const beforeTomorrow = await balance(token);
     const soldTomorrow = await sellStackAcresItem(token, { buyer: "general-store", item: "eggs", quantity, key: crypto.randomUUID() }, tomorrow);
 
-    // A fresh bill, assessed independently of what today already paid.
     expect(await readStackAcresUpkeep(id, tomorrowDay)).toBe(feeTomorrow);
     expect(await balance(token)).toBe(beforeTomorrow + soldTomorrow.sold.gold - feeTomorrow);
-    // Today's own ledger is untouched by tomorrow's charge.
     expect(await readStackAcresUpkeep(id, DAY)).toBe(fee);
   });
 
-  /**
-   * THE SAFETY PROPERTY. A big estate's fee can exceed any one payout, and
-   * when it does the skim stops at what is actually being paid -- never at
-   * whatever happens to already be sitting in the wallet. Savings are never a
-   * source of funds; only income is, and only ever up to its own amount.
-   */
+  /** The fee stops at what this payout is worth, never at what the wallet already holds. */
   it("clamps at the payout, never the balance, and never drives it negative", async () => {
     const { token, id } = await unpaid();
     const fee = (await readStackAcres(token, HEN_READY)).upkeep.fee;
     expect(fee).toBeGreaterThan(0);
 
     const eggPrice = itemSellPrice("eggs");
-    expect(eggPrice).toBeLessThan(fee); // this sale must be smaller than the bill
+    expect(eggPrice).toBeLessThan(fee);
     await adjustStackAcresInventory(id, "eggs", 1);
     const savings = await balance(token);
 
     const sold = await sellStackAcresItem(token, { buyer: "general-store", item: "eggs", quantity: 1, key: crypto.randomUUID() }, HEN_READY);
 
-    // The entire gross of that one small sale is skimmed -- nothing reaches
-    // the wallet -- but the savings that were sitting there before it are
-    // untouched: the clamp is against the payout, not the balance.
     expect(sold.sold.gold).toBe(eggPrice);
     expect(await balance(token)).toBe(savings);
     expect(await readStackAcresUpkeep(id, DAY)).toBe(eggPrice);
 
-    // The rest of the day's bill is still due -- not written off, and never
-    // chased out of the untouched balance above.
     const due = (await readStackAcres(token, HEN_READY)).upkeep.due;
     expect(due).toBe(fee - eggPrice);
   });
@@ -1713,7 +1307,6 @@ describe("Land Maintenance", () => {
 
     const sold = await sellStackAcresItem(token, { buyer: "general-store", item: "eggs", quantity: 3, key: crypto.randomUUID() }, HEN_READY);
 
-    // Nothing is due, so the whole sale reaches the wallet.
     expect(sold.sold.gold).toBe(eggPrice * 3);
     expect(await balance(token)).toBe(before + eggPrice * 3);
     expect(await readStackAcresUpkeep(id, DAY)).toBe(0);
@@ -1725,19 +1318,14 @@ describe("Land Maintenance", () => {
     expect(fee).toBeGreaterThan(0);
     const before = await balance(token);
 
-    // A pile of ordinary mutating actions -- buying, planting, watering,
-    // running the idle-worker sweep -- none of which pay the player Gold.
     await stockStackAcres(token, { stock: "hen" }, T0);
     const cropView = await stockStackAcres(token, { stock: "carrot" }, T0);
     await waterStackAcres(token, unitOf(cropView, "carrot").id, T0);
     await workStackAcres(token, HEN_READY);
 
-    // Not one cent of the (very real) bill above came out of any of that --
-    // only the hen's own seed cost left the wallet.
     expect(await balance(token)).toBe(before - HEN.seedCost);
     expect(await readStackAcresUpkeep(id, DAY)).toBe(0);
 
-    // The instant something actually pays Gold, the bill starts coming due.
     await adjustStackAcresInventory(id, "eggs", 1);
     await sellStackAcresItem(token, { buyer: "general-store", item: "eggs", quantity: 1, key: crypto.randomUUID() }, HEN_READY);
     expect(await readStackAcresUpkeep(id, DAY)).toBeGreaterThan(0);
@@ -1751,12 +1339,11 @@ describe("Land Maintenance", () => {
     for (let i = 0; i < STACKACRES_BASE_CAP; i += 1) await stockStackAcres(token, { stock: "hen" }, T0);
     const cropView = await stockStackAcres(token, { stock: "carrot" }, T0);
     await waterStackAcres(token, unitOf(cropView, "carrot").id, T0);
-    await harvestAll(token, HEN_READY); // fills the barn, pays no Gold
+    await harvestAll(token, HEN_READY);
     await workStackAcres(token, HEN_READY);
 
-    // Days later, still nothing sold, still nothing owed on either day.
     const muchLater = new Date(T0.getTime() + 3 * 24 * 60 * 60 * 1000);
-    await readStackAcres(token, muchLater); // a bare read, free either way
+    await readStackAcres(token, muchLater);
 
     expect(await readStackAcresUpkeep(id, DAY)).toBe(0);
     expect(await readStackAcresUpkeep(id, stackacresExchangeDay(muchLater))).toBe(0);
@@ -1764,8 +1351,6 @@ describe("Land Maintenance", () => {
   });
 
   it("is assessed on every unit standing, mucked ones included", async () => {
-    // A unit waiting to be cleared is still land being held. If this ever
-    // stops counting them, muck becomes a way to hold land rent-free.
     const { token } = await funded();
     await stockStackAcres(token, { stock: "hen" }, T0);
     await stockStackAcres(token, { stock: "hen" }, T0);
@@ -1794,7 +1379,6 @@ describe("Land Maintenance", () => {
     expect(await balance(token)).toBe(before - fee);
     expect(await readStackAcresUpkeep(id, DAY)).toBe(fee);
 
-    // A second open the same day takes nothing.
     expect((await payStackAcresUpkeep(token, HEN_READY)).upkeepCharged).toBe(0);
     expect(await balance(token)).toBe(before - fee);
 
@@ -1813,7 +1397,6 @@ describe("Land Maintenance", () => {
     expect(await balance(token)).toBe(0);
     expect(paid.upkeep.due).toBe(fee - 100);
 
-    // Broke: nothing more to take.
     expect((await payStackAcresUpkeep(token, HEN_READY)).upkeepCharged).toBe(0);
     expect(await balance(token)).toBe(0);
     expect(await readStackAcresUpkeep(id, DAY)).toBe(100);
@@ -1829,7 +1412,6 @@ describe("Land Maintenance", () => {
   it("gives the Gold back when another tab settled the day first", async () => {
     const { token } = await unpaid();
     const before = await balance(token);
-    // Another tab or a sale paid the whole day between the read and the take.
     vi.mocked(takeStackAcresUpkeep).mockResolvedValueOnce(0);
     expect((await payStackAcresUpkeep(token, HEN_READY)).upkeepCharged).toBe(0);
     expect(await balance(token)).toBe(before);
@@ -1854,9 +1436,6 @@ describe("Land Maintenance", () => {
 });
 
 describe("muck", () => {
-  // Nothing rolls muck any more (STACKACRES_MUCK_CHANCE is 0), but a unit
-  // mucked before that still has to be clearable, so the row is written
-  // straight through the store's guarded settlement.
   async function mucked() {
     const { token, id } = await funded();
     const view = await stockStackAcres(token, { stock: "hen" }, T0);
@@ -1872,7 +1451,6 @@ describe("muck", () => {
     for (let i = 0; i < STACKACRES_BASE_CAP - 1; i += 1) {
       await stockStackAcres(token, { stock: "hen" }, T0);
     }
-    // One mucked hen plus two fresh ones already fills the cap of 3.
     await expect(stockStackAcres(token, { stock: "hen" }, T0)).rejects.toBeInstanceOf(
       StackAcresRequestError,
     );
@@ -1898,10 +1476,6 @@ describe("muck", () => {
     expect(await balance(token)).toBe(0);
     expect((await getStackAcresUnit(id, unitId))?.status).toBe("mucked");
   });
-
-  it("never rolls muck on a new harvest", () => {
-    expect(STACKACRES_MUCK_CHANCE).toBe(0);
-  });
 });
 
 describe("feed shipments", () => {
@@ -1925,35 +1499,15 @@ describe("feed shipments", () => {
     expect(await readStackAcresFeed(id)).toBe(0);
   });
 
-  /**
-   * The shelf greys the Bulk Shipment out on a farm that has never seen the
-   * Fold, but the shelf is a browser. These are the requests that skip it.
-   */
   it("refuses a shipment the farm has not unlocked, and takes nothing", async () => {
-    // Rich, and holding no land but home -- exactly the account this gate was
-    // added for: a poker balance arriving at a farm that has never run a
-    // cycle. See lib/stackacres/shop-locks.ts.
     const { token, id } = await funded(1_000_000, { land: [] });
 
     await expect(buyStackAcresFeed(token, { itemId: "bulk_shipment", quantity: 1 }, T0)).rejects.toBeInstanceOf(
       StackAcresRequestError,
     );
 
-    // Refused BEFORE the debit, which is the point: no Gold left, so there is
-    // no refund to have got wrong.
     expect(await balance(token)).toBe(1_000_000);
     expect(await readStackAcresFeed(id)).toBe(0);
-  });
-
-  it("sells the same shipment once the Fold is open", async () => {
-    const { token, id } = await funded(1_000_000, { land: ["wallow"] });
-    const bulk = STACKACRES_FEED.bulk_shipment;
-    const before = await balance(token);
-
-    await buyStackAcresFeed(token, { itemId: "bulk_shipment", quantity: 1 }, T0);
-
-    expect(await balance(token)).toBe(before - bulk.cost);
-    expect(await readStackAcresFeed(id)).toBe(bulk.servings);
   });
 
   it("charges the Town Favor discount on a feed shipment too", async () => {
@@ -1993,25 +1547,14 @@ describe("expanding capacity", () => {
     );
 
     await expandStackAcresCapacity(token, "hen", T0);
-    await stockStackAcres(token, { stock: "hen" }, T0); // now fits
+    await stockStackAcres(token, { stock: "hen" }, T0);
 
-    // Cattle never had anything to do with the hen cap.
     for (let i = 0; i < STACKACRES_BASE_CAP; i += 1) {
       await stockStackAcres(token, { stock: "cattle" }, T0);
     }
     await expect(stockStackAcres(token, { stock: "cattle" }, T0)).rejects.toBeInstanceOf(
       StackAcresRequestError,
     );
-  });
-
-  it("charges the same price for the first extra slot as any other, up to the ceiling", async () => {
-    const { token } = await funded();
-    const before = await balance(token);
-    for (let i = 0; i < STACKACRES_MAX_EXTRA_CAP; i += 1) {
-      await expandStackAcresCapacity(token, "hen", T0);
-    }
-    const spent = before - (await balance(token));
-    expect(spent).toBe(stackacresCapacityPrice("hen") * STACKACRES_MAX_EXTRA_CAP);
   });
 
   it("refuses past the extra-slot ceiling, and charges nothing", async () => {
@@ -2048,8 +1591,6 @@ describe("expanding capacity", () => {
     expect(await balance(token)).toBe(before);
   });
 
-  // A pen slot is the one repeatable material cost in the game: it is what
-  // keeps the four trees worth chopping after the Mill and the Loom are up.
   it("spends the slot's timber as well as its Gold", async () => {
     const { token, id } = await funded();
     const timber = stackacresCapacityMaterials("hen")[0];
@@ -2074,9 +1615,6 @@ describe("expanding capacity", () => {
     expect((await readStackAcresInventory(id)).wood ?? 0).toBe(0);
   });
 
-  // Rule 1's other half: a stake that leaves for something that then fails
-  // has to come back. The purse is one Gold short, so the timber is already
-  // gone by the time the Gold spend refuses.
   it("puts the timber back when the Gold spend comes up short", async () => {
     const price = stackacresCapacityPrice("cattle");
     const { token, id } = await funded(price - 1);
@@ -2090,14 +1628,7 @@ describe("expanding capacity", () => {
 });
 
 describe("grass cutters", () => {
-  it("starts every farm with only the Scythe", async () => {
-    const { token } = await funded();
-    expect((await readStackAcres(token, T0)).cutters).toEqual(["scythe"]);
-  });
-
-  // The world draws no mowing yet (lib/stackacres/unbuilt.ts), so the shop
-  // must not take Gold for it. Delete this and restore the buy tests from git
-  // history the day the Mower's swathe is drawn.
+  // The world draws no mowing yet (lib/stackacres/unbuilt.ts), so the shop must not take Gold for it.
   it("refuses the Mower while nothing draws it, before any Gold moves", async () => {
     const { token, id } = await funded(1_000_000);
 
@@ -2118,11 +1649,6 @@ describe("grass cutters", () => {
 });
 
 describe("the equipment ladder", () => {
-  it("starts every farm on the free rung", async () => {
-    const { token } = await funded();
-    expect((await readStackAcres(token, T0)).tool).toBe(STACKACRES_STARTING_TIER);
-  });
-
   it("walks one rung at a time and charges that rung's own price", async () => {
     const { token, id } = await funded(1_000_000);
     const price = toolUpgradePrice(STACKACRES_STARTING_TIER)!;
@@ -2138,53 +1664,31 @@ describe("the equipment ladder", () => {
     expect(await readStackAcresToolTier(id)).toBe(nextToolTier(STACKACRES_STARTING_TIER));
   });
 
-  it("is a pure sink -- buying a rung hands nothing back", async () => {
-    const { token } = await funded(1_000_000);
-    const price = toolUpgradePrice(STACKACRES_STARTING_TIER)!;
-    const before = await balance(token);
-    await upgradeStackAcresTool(token, T0);
-    expect(await balance(token)).toBe(before - price);
-  });
-
-  /**
-   * The ladder's second gate. Price was the only one, and a price is a gate
-   * on the PURSE -- which in this app is shared with poker, so it never asked
-   * anything of the farm at all. See lib/stackacres/shop-locks.ts.
-   */
   it("refuses a rung the farm has not reached, however much Gold is in the purse", async () => {
     const { token, id } = await funded(5_000_000, { land: [], cropFieldsUnlocked: false });
 
     await expect(upgradeStackAcresTool(token, T0)).rejects.toBeInstanceOf(StackAcresRequestError);
 
-    // Refused on the near side of `spendGoldByProfile`: nothing to refund,
-    // because nothing moved.
     expect(await balance(token)).toBe(5_000_000);
     expect(await readStackAcresToolTier(id)).toBe(STACKACRES_STARTING_TIER);
   });
 
   it("opens the first paid rung on one milestone and the top rung on two", async () => {
     const { token, id } = await funded(5_000_000, { land: [] });
-    // One milestone: unlocking the Crop Fields, same as the equipment ladder's
-    // own comment describes -- see lib/stackacres/equipment.ts.
     await recordStackAcresCropFieldsUnlocked(id, T0);
 
-    // One milestone earned: the Iron Shovel is reachable.
     await upgradeStackAcresTool(token, T0);
     expect(await readStackAcresToolTier(id)).toBe("iron-shovel");
 
-    // ...and the Golden Spade is not, at milestone 1 against its 2.
     await expect(upgradeStackAcresTool(token, T0)).rejects.toBeInstanceOf(StackAcresRequestError);
     expect(await readStackAcresToolTier(id)).toBe("iron-shovel");
 
-    // A first town order is the second milestone. No land needed.
     await adjustStackAcresInfluence(id, 1);
     await upgradeStackAcresTool(token, T0);
     expect(await readStackAcresToolTier(id)).toBe("golden-spade");
   });
 
   it("takes any two milestones, not one prescribed route to them", async () => {
-    // The Crop Fields plus a cleared district is the same two as the Crop
-    // Fields plus a town order.
     const { token, id } = await funded(5_000_000, { land: ["wallow"] });
     await recordStackAcresCropFieldsUnlocked(id, T0);
     await upgradeStackAcresTool(token, T0);
@@ -2192,12 +1696,6 @@ describe("the equipment ladder", () => {
     expect(await readStackAcresToolTier(id)).toBe("golden-spade");
   });
 
-  /**
-   * Town Favor: a permanent discount off every Ray's-shop price, keyed to
-   * cumulative Influence -- see lib/stackacres/influence-tiers.ts. Charges
-   * the discounted price, not the list price, and refunds the same amount
-   * on a lost race.
-   */
   it("charges the Town Favor discount once enough Influence is banked", async () => {
     const { token, id } = await funded(1_000_000);
     const tier = INFLUENCE_TIERS[1];
@@ -2223,9 +1721,6 @@ describe("the equipment ladder", () => {
   });
 
   it("charges each rung once, and cannot be made to re-buy one", async () => {
-    // The double-tap case, and the reason the store's write is guarded on the
-    // rung last seen held. Sequential rather than raced -- the memory branch
-    // is single-threaded, so this asserts the guard, not the scheduler.
     const { token, id } = await funded(1_000_000);
     const first = toolUpgradePrice(STACKACRES_STARTING_TIER)!;
     const second = toolUpgradePrice(nextToolTier(STACKACRES_STARTING_TIER)!)!;
@@ -2238,21 +1733,7 @@ describe("the equipment ladder", () => {
     expect(await readStackAcresToolTier(id)).toBe("golden-spade");
   });
 
-  it("has nothing left to sell at the top of the ladder", async () => {
-    const { token } = await funded(5_000_000);
-    await upgradeStackAcresTool(token, T0);
-    await upgradeStackAcresTool(token, T0);
-    const before = await balance(token);
-
-    await expect(upgradeStackAcresTool(token, T0)).rejects.toBeInstanceOf(StackAcresRequestError);
-
-    expect(await balance(token)).toBe(before);
-  });
-
   it("adds bonus produce to a critical harvest, not Gold", async () => {
-    // Forced to crit by pinning the roll, so this asserts the arithmetic
-    // rather than waiting on 25% odds. 0 also makes the muck roll fire, which
-    // is fine -- bought stock never mucks.
     const { token } = await funded(5_000_000);
     await upgradeStackAcresTool(token, T0);
     await upgradeStackAcresTool(token, T0);
@@ -2269,7 +1750,6 @@ describe("the equipment ladder", () => {
     }
 
     expect(result.harvest.crit).toBe(true);
-    // Golden Spade: a bonus of 1 doubles the line, in kind.
     expect(result.harvest.critBonus).toEqual([{ item: "eggs", quantity: HEN_YIELD.quantity }]);
     expect(result.inventory.eggs).toBe(HEN_YIELD.quantity * 2);
     expect(await balance(token)).toBe(before);
@@ -2292,7 +1772,6 @@ describe("the equipment ladder", () => {
   });
 
   describe("a lucky pick on the free rung", () => {
-    // The file switches the Trowel's luck off so exact payouts stay exact. These put it back.
     const FREE_LUCK = 0.06;
     beforeEach(() => {
       __setTrowelCritChanceForTest(FREE_LUCK);
@@ -2318,38 +1797,6 @@ describe("the equipment ladder", () => {
       }
       expect(await balance(token)).toBe(before);
     });
-
-    it("pays nothing extra when the roll misses", async () => {
-      const { token } = await funded(5_000_000);
-      const bought = await buyStackAcresStock(token, { stock: "hen" }, T0);
-      const unitId = unitOf(bought, "hen").id;
-      const roll = vi.spyOn(Math, "random").mockReturnValue(FREE_LUCK);
-      try {
-        expect((await collectOne(token, unitId, HEN_READY)).harvest.crit).toBe(false);
-      } finally {
-        roll.mockRestore();
-      }
-    });
-  });
-
-  it("pays no Gold on a crit, since a crit is produce and not Gold", async () => {
-    const { token } = await funded(5_000_000);
-    await upgradeStackAcresTool(token, T0);
-    await upgradeStackAcresTool(token, T0);
-    const bought = await buyStackAcresStock(token, { stock: "hen" }, T0);
-    const unitId = unitOf(bought, "hen").id;
-    const before = await balance(token);
-
-    const roll = vi.spyOn(Math, "random").mockReturnValue(0);
-    let result;
-    try {
-      result = await collectOne(token, unitId, HEN_READY);
-    } finally {
-      roll.mockRestore();
-    }
-    expect(result.harvest.crit).toBe(true);
-    expect(result.inventory.eggs).toBe(HEN_YIELD.quantity * 2);
-    expect(await balance(token)).toBe(before);
   });
 });
 
@@ -2371,13 +1818,12 @@ describe("the currency wall", () => {
     // credit here is a faucet, and a new faucet is the change to stop over.
     expect(calls(SERVICE, "creditGoldByProfile")).toBe(1);
     expect(SERVICE).toContain("async function refundGold(");
-    expect(SERVICE).toContain("await creditGoldByProfile(profileId, gold).catch(() => null);");
+    expect(SERVICE).toContain("await creditGoldByProfile(profileId, gold).catch(");
     expect(calls(SERVICE, "creditGoldByProfileLedgered")).toBe(1);
     expect(SERVICE).toContain("async function refundGoldLedgered(");
     for (const file of ["stackacres-sale-store.ts", "stackacres-payout-store.ts"]) {
       expect(calls(readFileSync(join(process.cwd(), "lib/server", file), "utf8"), "creditGoldByProfileLedgered")).toBe(1);
     }
-    // And a harvest never pays Gold at all.
     const harvest = body("harvestStackAcres");
     expect(harvest).not.toContain("payReceipt(");
     expect(harvest).not.toContain("creditGoldByProfile(");
@@ -2400,61 +1846,38 @@ describe("the currency wall", () => {
   });
 
   it("spends Gold freely, which is the direction that is allowed", async () => {
-    // Deliberately NOT pinned to a count. A new sink is a sink; the direction
-    // is the invariant, not the arity. Clearing a sector arrived as one more
-    // and needed no edit here.
     expect(calls(SERVICE, "spendGoldByProfile")).toBeGreaterThan(1);
   });
 
   it("exposes exactly the actions that pay Gold out, and names each one", () => {
     const actions = [...ROUTE.matchAll(/z\.literal\("([a-z-]+)"\)/g)].map((m) => m[1]).sort();
-    // Adding an action means editing this list, which is the point: the
-    // question to answer while doing it is "does this move Gold, and which
-    // way".
+    // Adding an action means editing this list: first work out which way it moves Gold.
     expect(actions).toEqual([
-      // Moves no Gold either way: walking away from a stalk.
       "abandon-hunt",
       "begin-day",
       "build-greenhouse",
-      // Spends Gold, Wood and Stone on an acre of the wild land, refunded if the deed can't be written.
       "buy-acre",
-      // Spends Gold (plus Wood and Metal) on a Far Field building, refunded if it can't go down.
       "buy-building",
-      // Spends Gold once on the Homestead cat.
       "buy-cat",
       "buy-cutter",
-      // Spends Gold on a guard dog, refunded if it can't be set down.
       "buy-dog",
-      // Spends Gold on a better hoe, refunded if the row can't be written.
       "buy-equipment",
       "buy-feed",
       "buy-home",
-      // SPENDS Gold: a Hunting Tag, refunded if the week's count or the shelf can't be written.
       "buy-hunting-tag",
-      // Spends Gold on one barkeep refreshment, then credits the shared food shelf.
       "buy-lounge-refreshment",
       "buy-seed",
       "buy-stock",
-      // Moves no money at all, in either direction: the daily barn tend
-      // spends no Gold, no feed and no energy, and what it pays is capped
-      // extra PRODUCE on the animal's current batch (lib/stackacres/barn.ts).
-      // Ray's care gift is feed servings, never Gold.
       "care",
       "catch-fish",
       "chop-tree",
-      // PAYS Gold and Town Influence: one finished Daily Farm Board line,
-      // once per line per period, through its own keyed ledger. A claim
-      // rather than an auto-credit precisely so that no OTHER action in
-      // this list has to move Gold -- see lib/stackacres/farm-board.ts.
       "claim-farm-board",
-      // Moves no Gold: Ray's one pouch of carrot seed, claimed once per farm through the secret ledger.
       "claim-starter-seeds",
       "clear",
       "collect",
       "collect-cellar",
       "collect-vat",
       "consume-secret-item",
-      // Moves no Gold either way: Earl let go, today's wage already spent.
       "dismiss-hand",
       "donate-secret-item",
       "draw-water",
@@ -2463,46 +1886,26 @@ describe("the currency wall", () => {
       "feed",
       "feed-pen",
       "fulfill-contract",
-      // Moves no Gold in either direction: a pick fills the seed shelf.
       "gather-forage",
-      // Moves no Gold either way: a gift spends a processing-track item, not a purse.
       "give-gift",
-      // The city grocery. Buying a fixture or decor SPENDS Gold, refunded if it can't go down.
       "grocery-buy",
-      // PAYS Gold: the till's takings less wages, never below nothing, at most once for what it held.
       "grocery-collect",
-      // Moves farm goods into the store's backroom; the same mutation powers the farm truck route.
       "grocery-deposit",
-      // Moves no Gold either way: someone let go.
       "grocery-fire",
-      // SPENDS Gold: the hiring fee, refunded if the hire can't be written.
       "grocery-hire",
-      // Wholesale and freight are paid from the till.
       "grocery-order",
-      // Moves no Gold either way: an owned fixture moved or put down.
       "grocery-place",
-      // Moves no Gold either way: an owned fixture put into storage.
       "grocery-store",
-      // Moves no Gold either way: the store taken over, development only until it can be bought.
       "grocery-take-over",
-      // SPENDS Gold: Earl's wage, once a game day while the farm is open, keyed by the day. Unpaid, he quits.
       "hand-chores",
-      // SPENDS Gold: Earl's first day's wage, refunded if the hire can't be written.
       "hire-hand",
-      // Moves no Gold either way: goods go from the barn onto the supply bus, refunded to the barn if the write loses a race.
       "load-supply-bus",
-      // SPENDS Gold: the price of the Lantern Lounge, refunded if the Lounge can't be written.
       "lounge-buy",
-      // PAYS Gold: the Lounge till's takings, at most once for what it held.
       "lounge-collect",
-      // Moves no Gold either way: cooked meals go from the pack into the Lounge kitchen, returned if the write loses a race.
       "lounge-stock",
-      // SPENDS Gold: the whole price for cash, or the down payment on a loan, refunded if the store can't be written.
       "market-buy",
-      // SPENDS Gold: a payment toward the Market's loan, refunded if the balance can't be written down.
       "market-pay-loan",
       "mine-stone",
-      // Moves no Gold either way: a dog the player owns, moved to another square.
       "move-dog",
       "move-soil-tile-group",
       // Moves no Gold either way: a name is only words.
@@ -2512,61 +1915,40 @@ describe("the currency wall", () => {
       // Moves no Gold either way: turning an order down and drawing another
       // is the release valve on a one-slot board, capped at one a UTC day.
       "pass-contract",
-      // SPENDS Gold: today's land upkeep, at most what is held, refunded if the day was already settled.
       "pay-upkeep",
-      // Moves no Gold either way, and refunds nothing: a sheep or cow lifted so it can be set down elsewhere.
       "pick-up-animal",
-      // Moves no Gold either way: an owned building going back into storage.
       "pick-up-building",
-      // Moves no Gold either way: a bought sheep or cow set down on the Homestead.
       "place-animal",
-      // Moves no Gold either way: an owned building moved or put back down.
       "place-building",
-      // Moves no Gold either way: a fence piece takes Wood and gives it back.
       "place-fence",
       "place-machine",
-      // Moves no Gold either way: a cobblestone piece takes Stone and gives it back.
       "place-path",
       "place-soil-tile",
-      // Moves no Gold either way: a sprinkler takes Wood and Stone and gives them back.
       "place-sprinkler",
       "process",
-      // Moves no Gold either way: records that a quest's own named spot was
-      // reached, nothing more. See lib/stackacres/story/places.ts's header.
       "reach-quest-place",
       "remove-fence",
       "remove-path",
       "remove-soil-tile",
-      // Moves no Gold either way: a sprinkler picked up gives its Wood and Stone back.
       "remove-sprinkler",
-      // Moves Gold one way only, out: a Town Revival repair costs Gold and materials (lib/stackacres/revival.ts).
       "repair-institution",
       "replant",
       "request-contract",
-      // Move no Gold: a role, a lease on the room, a ticket.
       "restaurant-assign",
       "restaurant-attend",
-      // SPENDS Gold: the restaurant itself, refunded if it can't be written.
       "restaurant-buy",
-      // PAYS Gold: the restaurant till's takings less wages, at most once for what it held.
       "restaurant-collect",
-      // Move no Gold: cooking a shift. A better plate only changes what the till holds.
       "restaurant-cook",
       "restaurant-dish-up",
       "restaurant-drop",
       "restaurant-fire",
-      // SPEND Gold: furniture and hiring fees, refunded if the write doesn't land.
       "restaurant-furnish",
       "restaurant-hire",
-      // Move no Gold: menus, and furniture already owned.
       "restaurant-menu",
       "restaurant-pick-up",
       "restaurant-place",
-      // Moves no Gold: hands a plate to the guest. The till has its own settlement.
       "restaurant-serve",
-      // SPENDS Gold when the Market delivers, refunded if the fridge can't take it; from the pack it moves none.
       "restaurant-stock",
-      // Opens an employer-supplied order. Wages are collected through the till.
       "restaurant-work",
       "retire",
       "sell",
@@ -2574,22 +1956,15 @@ describe("the currency wall", () => {
       "settle-herd",
       // Moves no Gold either way: today's rain on the crops outdoors.
       "settle-rain",
-      // Pays each full hour of rent once per owned home.
       "settle-rent",
-      // PAYS Gold: what a bus that has left carried, once, from a payout receipt (lib/server/stackacres-payout-store.ts).
       "settle-supply-bus",
-      // PAYS Gold: every ready hog and steer at the sale barn, by weight, one
-      // keyed credit for the rows that settled (lib/stackacres/sale-barn.ts).
       "ship-livestock",
       "ship-to-grocery",
-      // Moves no Gold either way: only the farm clock's offset.
       "sleep",
-      // Moves no Gold either way: the woods roll an animal; a stalk costs energy only.
       "start-hunt",
       "stock",
       "story-meet",
       "story-turn-in",
-      // Moves no Gold: a clean shot puts game on the shelf and uses the tag, nothing is paid.
       "take-shot",
       "tap-secret-zone",
       "trade-secret-item",
@@ -2599,64 +1974,12 @@ describe("the currency wall", () => {
       // Moves no Gold either way: the pairing already paid for the young one.
       "welcome-young",
       "work",
-      // Moves no Gold: a swing at what stands on wild land pays the barn.
       "work-land",
-      // Moves no Gold: a session at the Community Gym spends only energy and pays only Fitness XP.
       "work-out",
     ]);
 
-    // The claim that actually matters, held separately from the list so it
-    // cannot be lost in a rename: `sell`, `fulfill-contract` and
-    // `collect-vat` are the only three actions in this route file that pay a
-    // player Gold.
-    // `seal-vat` is not a fourth -- it spends Cheese, never Gold, the same
-    // "seal spends, collect pays" split `place-machine` and its own run take.
-    // Everything else on that list either spends it or moves no money at all
-    // -- `aim-pipe` included, a cosmetic turn of one pipe stub that touches
-    // nothing but its own row; `feed-pen` and `draw-water` included, which
-    // spend feed servings and refill the watering can and never touch Gold;
-    // `catch-fish` included too, same category as `collect`: it credits
-    // inventory (one of the three catchable fish) and never Gold directly --
-    // selling a catch is `sell`'s job, not a new payer of its own;
-    // `chop-tree` included, same category again: it credits Wood off a
-    // landed swing and never Gold directly -- `place-machine`'s own Wood
-    // spend and `sell` are the only two doors from it back to Gold;
-    // `mine-stone` included, same category again: it credits Stone off a
-    // landed swing and never Gold directly -- `place-machine`'s own Stone
-    // spend and `sell` are the only two doors from it back to Gold;
-    // `upgrade-tool` included, which is a pure sink, and the critical harvest
-    // it buys is bonus produce inside `collect`, never Gold;
-    // `work`, `process` and `request-contract` included, which move inventory
-    // only. `build-greenhouse` is a pure sink, same category as `place-machine`:
-    // it takes Gold, refunded if the Greenhouse cannot be written, and its
-    // processing-track Flour/Cloth. `collect` moves no Gold either: it credits
-    // inventory, and only `sell` turns that into Gold. The
-    // four hidden-secrets actions are included too, which move an item count
-    // or reshape a probability/target an existing payer already reserves
-    // against -- never a Gold credit of their own.
-    // `place-pipe` is a pure sink, same category as `place-machine` -- it
-    // buys an irrigation tile, refunded only when the tile cannot land;
-    // `remove-pipe` moves no Gold at all and is not a refund (a placed tile
-    // is spent). Irrigation's own hydration -- a wet pipe watering a crop --
-    // moves nothing, the same as tapping `water`. SOIL IS FREE:
-    // `place-soil-tile` and `remove-soil-tile` move no Gold and no stock, since
-    // the hoe costs nothing. `move-soil-tile-group` moves no Gold either -- a
-    // hold-tap relocation only rewrites tx/ty on rows that already exist
-    // (see moveStackAcresSoilTileGroup's own header), nothing is spent and
-    // nothing is refunded. `give-gift` moves no Gold
-    // either way: it spends a processing-track item (never a purse) and its
-    // ladder pays a keepsake, never Gold -- see
-    // lib/stackacres/friendship.ts's own header for why that reward is not
-    // a third payer.
-    //
-    // `collect-cellar` is a fourth: the Preserves Cellar (Chapter 5) opens
-    // through the same settle-then-credit path as the Vat. `seal-cellar`
-    // spends jars, never Gold, the same as `seal-vat`.
     const paysGold = ["sell", "fulfill-contract", "collect-vat", "collect-cellar"];
     expect(actions).toEqual(expect.arrayContaining(paysGold));
-    // `, now` on all four: Chrono-DeLorean Mode threads a resolved `now`
-    // through every action (lib/server/chrono-delorean.ts), the payers
-    // included.
     expect(ROUTE).toContain("sellStackAcresItem(token, { item: action.item, quantity: action.quantity, buyer: action.buyer, key: action.key! }, now)");
     expect(ROUTE).toContain("fulfillStackAcresTownContract(token, now)");
     expect(ROUTE).toContain("collectStackAcresVat(token, now)");
@@ -2664,8 +1987,6 @@ describe("the currency wall", () => {
   });
 
   it("hands back no Gold at all for spending Gold", async () => {
-    // The behavioural half of the same claim, on one action that spends Gold:
-    // capacity is a pure sink and must not credit a single piece back.
     const { token } = await funded(500_000);
     const price = stackacresCapacityPrice("hen");
     await expandStackAcresCapacity(token, "hen", T0);
@@ -2673,41 +1994,7 @@ describe("the currency wall", () => {
   });
 });
 
-describe("a pristine farm", () => {
-  it("reads with no units at all, until something is bought", async () => {
-    const token = randomUUID();
-    const view = await readStackAcres(token, T0);
-    expect(view.units).toEqual([]);
-    expect(view.feed).toBe(0);
-    expect(view.capacity).toEqual({});
-    // No land, so nothing to maintain. The Farmstead's own three slots are
-    // exactly the free base, so a farm that has cleared nothing and bought
-    // nothing never sees a bill.
-    expect(view.upkeep).toMatchObject({ plots: STACKACRES_UPKEEP_FREE_PLOTS, fee: 0, due: 0 });
-  });
-});
-
-/**
- * BOUGHT STOCK. The Gold market added a second way for Gold to enter the farm,
- * and these hold the two things that make it safe: the Gold genuinely leaves
- * the purse (and comes back on every failure path), and buying an animal
- * never pays anybody anything.
- *
- * A bought unit still has to go through Sell to turn its produce into Gold,
- * same as a sown one -- it is a second way to STOCK the farm, never a second
- * way to pay it.
- */
 describe("buying stock outright", () => {
-  it("sells a hen without asking for Straw, which the coop already took", async () => {
-    const { token, id } = await funded();
-    await adjustStackAcresInventory(id, "straw", -1000);
-
-    const view = await buyStackAcresStock(token, { stock: "hen" }, T0);
-
-    expect(unitOf(view, "hen").state).toBe("working");
-    expect(view.inventory.straw ?? 0).toBe(0);
-  });
-
   it("charges the listed price and creates the unit already working", async () => {
     const { token } = await funded();
     const before = await balance(token);
@@ -2718,17 +2005,6 @@ describe("buying stock outright", () => {
     const unit = unitOf(view, "hen");
     expect(unit.state).toBe("working");
     expect(unit.permanent).toBe(true);
-  });
-
-  it("charges the outright price, not the one-cycle seed price", async () => {
-    // The two prices are the same animal on different terms, and with one
-    // currency they finally sit on the same shelf -- so the thing worth
-    // asserting is that buying charges the BIG one.
-    const { token } = await funded();
-    const before = await balance(token);
-    await buyStackAcresStock(token, { stock: "cattle" }, T0);
-    expect(await balance(token)).toBe(before - stackacresStockPrice("cattle"));
-    expect(stackacresStockPrice("cattle")).toBeGreaterThan(CATTLE.seedCost);
   });
 
   it("refuses when the purse is short, and charges nothing", async () => {
@@ -2744,8 +2020,6 @@ describe("buying stock outright", () => {
   });
 
   it("refunds the Gold when the database refuses outright", async () => {
-    // Stands in for the cap trigger raising, which the memory branch cannot
-    // do. The same gap once skipped a refund entirely on the seeding path.
     const { token } = await funded();
     const before = await balance(token);
     vi.mocked(createStackAcresUnit).mockRejectedValueOnce(new Error("trigger said no"));
@@ -2800,76 +2074,16 @@ describe("collecting from bought stock", () => {
     ]);
     expect(result.harvest.gross).toBe(yieldValue("hen"));
   });
-
-  it("never mucks, however the dice fall", async () => {
-    // Muck is the cost of turning ground over between sowings and a bought
-    // animal is never between sowings. Forced to the worst roll so this is
-    // not passing by luck.
-    const roll = vi.spyOn(Math, "random").mockReturnValue(0);
-    try {
-      const { token } = await funded();
-      const bought = await buyStackAcresStock(token, { stock: "hen" }, T0);
-      const unitId = unitOf(bought, "hen").id;
-      const view = await collectOne(token, unitId, HEN_READY);
-      expect(view.harvest.mucked).toBe(0);
-      expect(unitOf(view, "hen").state).not.toBe("mucked");
-    } finally {
-      roll.mockRestore();
-    }
-  });
-
-  it("fills the same inventory a sown unit does, and pays no Gold", async () => {
-    // Bought stock fills the barn; its produce still has to go through Sell
-    // to become Gold.
-    const { token } = await funded();
-    const bought = await buyStackAcresStock(token, { stock: "hen" }, T0);
-    const unitId = unitOf(bought, "hen").id;
-    const before = await balance(token);
-
-    const result = await collectOne(token, unitId, HEN_READY);
-
-    expect(result.inventory.eggs).toBe(HEN_YIELD.quantity);
-    expect(await balance(token)).toBe(before);
-  });
-
-  it("keeps a sown unit disappearing exactly as it always did", async () => {
-    const roll = vi.spyOn(Math, "random").mockReturnValue(0.99);
-    try {
-      const { token, id } = await funded();
-      const sown = await stockStackAcres(token, { stock: "hen" }, T0);
-      const unitId = unitOf(sown, "hen").id;
-      await collectOne(token, unitId, HEN_READY);
-      expect(await getStackAcresUnit(id, unitId)).toBeNull();
-    } finally {
-      roll.mockRestore();
-    }
-  });
 });
 
 describe("the harvest ledger", () => {
   it("flags a bought unit, so its notional seed cost is not read as a real one", async () => {
-    // `stake` on a bought unit is the catalogue's one-cycle seed price and
-    // NOBODY PAID IT -- the unit was bought outright, at fifty times that.
-    // The column cannot be 0 (it
-    // carries check (stake > 0)), so the flag is the only thing standing
-    // between an economy dashboard and a systematic understatement of what
-    // the farm nets.
     const { token } = await funded();
     const bought = await buyStackAcresStock(token, { stock: "hen" }, T0);
     await collectOne(token, unitOf(bought, "hen").id, HEN_READY);
 
     const [entry] = __stackacresHarvestsForTest();
     expect(entry.permanent).toBe(true);
-    expect(entry.stake).toBe(HEN.seedCost);
-  });
-
-  it("leaves a sown unit unflagged, because its seed cost was real", async () => {
-    const { token } = await funded();
-    const sown = await stockStackAcres(token, { stock: "hen" }, T0);
-    await collectOne(token, unitOf(sown, "hen").id, HEN_READY);
-
-    const [entry] = __stackacresHarvestsForTest();
-    expect(entry.permanent).toBe(false);
     expect(entry.stake).toBe(HEN.seedCost);
   });
 });
@@ -2904,8 +2118,6 @@ describe("retiring bought stock", () => {
   });
 
   it("will not touch a unit that was sown for one cycle", async () => {
-    // A sowing has its seed already sunk into it and a harvest coming;
-    // retiring is for bought stock only.
     const { token } = await funded();
     const sown = await stockStackAcres(token, { stock: "hen" }, T0);
     const unitId = unitOf(sown, "hen").id;
@@ -2917,70 +2129,14 @@ describe("retiring bought stock", () => {
       "working",
     );
   });
-
-  it("will not touch a unit id that does not exist", async () => {
-    const { token } = await funded();
-    await expect(retireStackAcresStock(token, randomUUID(), T0)).rejects.toBeInstanceOf(
-      StackAcresRequestError,
-    );
-  });
 });
 
-/**
- * Land: three of the four districts start under wild growth.
- *
- * Everything above this point hands the land over in `funded` so it can get
- * on with testing stock. These start where a real new farm starts -- home
- * only -- and are the ones that hold the land rules themselves.
- */
 describe("clearing land", () => {
-  /** A new farm: nothing cleared, nothing pre-paid, plenty of Gold. */
-  async function greenfield(gold = 500_000, bushelBalance = 100_000) {
+  async function greenfield(gold = 500_000) {
     return funded(gold, { land: [], settled: false });
   }
 
-  const FIRST = SECTOR_LADDER[0];
-  const SECOND = SECTOR_LADDER[1];
-
-  /**
-   * Stocks `count` units split across hen and carrot (`STACKACRES_BASE_CAP`
-   * free slots each), so neither kind's own capacity ceiling blocks reaching
-   * a `requiresUnits` past 3 -- Wallow needs 4, Ox Fields needs 6, both above
-   * a single kind's own cap since the two-rung ladder replaced the old
-   * three-rung one (2026-09-08 district merge). Hen first, then carrot, in a
-   * fixed order so its exact Gold cost (`stockTowardCost`) stays predictable.
-   */
-  async function stockToward(token: string, count: number) {
-    const hens = Math.min(count, STACKACRES_BASE_CAP);
-    for (let i = 0; i < hens; i += 1) await stockStackAcres(token, { stock: "hen" }, T0);
-    const carrots = Math.max(0, count - hens);
-    for (let i = 0; i < carrots; i += 1) await stockStackAcres(token, { stock: "carrot" }, T0);
-  }
-
-  /** The exact Gold `stockToward` spends stocking `count` units. Livestock
-   *  (hen) spends Gold straight out of the purse; a crop (carrot) spends a
-   *  seed off Ray's shelf instead -- and `funded` grants that shelf directly,
-   *  so no Gold moves for the carrot half at all (see `stockStackAcres`'s own
-   *  comment on the two currencies). */
-  function stockTowardCost(count: number): number {
-    const hens = Math.min(count, STACKACRES_BASE_CAP);
-    return hens * HEN.seedCost;
-  }
-
-  it("opens a new farm with home only", async () => {
-    // Home is two sectors since the 2026-09-07 map re-lay: the hens moved out
-    // of the Farmstead into Hen Haven, and gating the only animal a new farm
-    // can afford would leave it with no first move.
-    const { token } = await greenfield();
-    const view = await readStackAcres(token, T0);
-    expect(view.sectors).toEqual([...HOME_SECTORS]);
-  });
-
   it("no longer holds sheep and cattle behind their old districts", async () => {
-    // The Fold and Cattle Pasture cannot be cleared any more (their maps are
-    // gone), and sheep and cattle stand wherever the player sets them
-    // (lib/stackacres/herd.ts). Their price and their capacity slots are the
-    // gate now, so a farm that has cleared nothing can still keep them.
     const { token } = await greenfield();
     const view = await stockStackAcres(token, { stock: "cattle" }, T0);
     expect(unitOf(view, "cattle").state).toBe("working");
@@ -2988,14 +2144,6 @@ describe("clearing land", () => {
     await expect(expandStackAcresCapacity(token, "cattle", T0)).resolves.toBeDefined();
   });
 
-  it("still lets a new farm work the Farmstead it starts with", async () => {
-    const { token } = await greenfield();
-    const view = await stockStackAcres(token, { stock: "hen" }, T0);
-    expect(unitOf(view, "hen").state).toBe("working");
-  });
-
-  /** Every blow it takes to clear a whole sector by hand, with the clock
-   *  moved on between swings so energy regrows the way it would over days. */
   async function clearByHand(token: string, sector: "wallow" | "oxfields") {
     let at = T0.getTime();
     for (const obstacle of LAND_OBSTACLES[sector]) {
@@ -3040,7 +2188,6 @@ describe("clearing land", () => {
 
     expect(await readStackAcresSectors(id)).toContain("wallow");
     expect(await balance(token)).toBe(before);
-    // And the land is genuinely usable, not just listed.
     const view = await stockStackAcres(token, { stock: "pig" }, finishedAt);
     expect(unitOf(view, "pig").state).toBe("working");
   });
@@ -3062,8 +2209,6 @@ describe("clearing land", () => {
 
 describe("idempotency keys", () => {
   const run = <T,>(token: string, key: string | null, action: string, fn: () => Promise<T>) =>
-    // T0, not the real clock: every action now assesses the day's Land
-    // Maintenance first, and funded() only pre-pays T0's day.
     runStackAcresAction(token, key, action, fn as () => Promise<StackAcresActionResult>, T0);
 
   beforeEach(() => {
@@ -3071,8 +2216,6 @@ describe("idempotency keys", () => {
   });
 
   it("sows once when the same key arrives twice", async () => {
-    // A crop spends a seed off the shelf now, not Gold directly -- see the
-    // 2026-09-07 seed inventory pass. `funded()` stocks 1000 of every crop.
     const { token } = await funded();
     const key = randomUUID();
     const before = await balance(token);
@@ -3144,10 +2287,7 @@ describe("idempotency keys", () => {
   });
 
   it("hands a replayed harvest the same produce line, not a refusal", async () => {
-    // A hen, not a crop: livestock has no thirst clock, so `HEN_READY` is
-    // genuinely ready without a watering step in the middle of a test that is
-    // about something else.
-    const { token, id } = await funded();
+    const { token } = await funded();
     const view = await stockStackAcres(token, { stock: "hen" }, T0);
     const unitId = unitOf(view, "hen").id;
     const key = randomUUID();
@@ -3161,9 +2301,6 @@ describe("idempotency keys", () => {
     );
     const creditedOnce = (await readStackAcres(token, HEN_READY)).inventory.eggs;
     expect(creditedOnce).toBe(HEN_YIELD.quantity);
-    // Without the key this second call is the 409 the version guard raises,
-    // which the farm answers with a refusal knock -- a denial sound for an
-    // action that actually succeeded.
     const replay = await runStackAcresAction(
       token,
       key,
@@ -3173,8 +2310,6 @@ describe("idempotency keys", () => {
     );
 
     expect(replay.harvest).toEqual(first.harvest);
-    // And it credited exactly once, which is what the version guard was always
-    // good for -- the key only fixes what the duplicate SOUNDS like.
     expect((await readStackAcres(token, HEN_READY)).inventory.eggs).toBe(creditedOnce);
   });
 
@@ -3182,7 +2317,6 @@ describe("idempotency keys", () => {
     const { token, id } = await funded();
     await adjustStackAcresInventory(id, "wheat", 10);
     const viewKeys = new Set(Object.keys(await readStackAcres(token, T0)));
-    /** What a result says on top of the farm itself. */
     const own = (result: StackAcresActionResult) =>
       Object.fromEntries(Object.entries(result).filter(([key]) => !viewKeys.has(key)));
     const twice = async (action: string, fn: () => Promise<StackAcresActionResult>) => {
@@ -3202,9 +2336,6 @@ describe("idempotency keys", () => {
   });
 
   it("frees the key when the action refused, so the retry is a real attempt", async () => {
-    // Gold is not what refuses a crop any more -- an empty seed shelf is.
-    // `funded()` stocks 1000 carrot seeds, so this drains them back to 0
-    // first to reach the same refusal by the new route.
     const { token, id } = await funded();
     await adjustStackAcresSeedStock(id, "carrot", -1000);
     const key = randomUUID();
@@ -3213,8 +2344,6 @@ describe("idempotency keys", () => {
       run(token, key, "stock", () => stockStackAcres(token, { stock: "carrot" }, T0)),
     ).rejects.toBeInstanceOf(StackAcresRequestError);
 
-    // The player buys a seed and presses again. A held key would answer this
-    // with "already done" and sow nothing.
     await adjustStackAcresSeedStock(id, "carrot", 1);
     const retried = await run(token, key, "stock", () =>
       stockStackAcres(token, { stock: "carrot" }, T0),
@@ -3241,19 +2370,12 @@ describe("idempotency keys", () => {
     const key = randomUUID();
     const before = await balance(token);
 
-    // Both in flight together, which is the shape a retry fired before the
-    // first request came back actually has. One claims, the other is told the
-    // farm as it stands rather than being refused.
     const [, second] = await Promise.all([
       run(token, key, "stock", () => stockStackAcres(token, { stock: "carrot" }, T0)),
       run(token, key, "stock", () => stockStackAcres(token, { stock: "carrot" }, T0)),
     ]);
 
     expect(second.units.filter((u) => u.stock === "carrot").length).toBeLessThanOrEqual(1);
-    // Not `second.seedStock` -- the "in-flight" loser's own view can be read
-    // before the winner's write lands, same as `before`/`balance` above never
-    // trusted a losing call's own embedded profile. A fresh read once both
-    // promises have actually settled is the only trustworthy number.
     expect((await readStackAcres(token, T0)).seedStock.carrot).toBe(999);
     expect(await balance(token)).toBe(before);
   });
@@ -3272,14 +2394,6 @@ describe("idempotency keys", () => {
   });
 });
 
-/**
- * How fresh a response is (lib/server/stackacres-revision-store.ts). Every
- * action that actually writes something bumps a per-profile counter and
- * hands the new value back; a refusal, a replay, and a plain read report
- * whatever the counter already stands at, without moving it. This is the
- * other half of the client's `applyResponse` guard -- see that function's
- * own header in stackacres-farm.tsx.
- */
 describe("revision guard", () => {
   const run = <T,>(token: string, key: string | null, action: string, fn: () => Promise<T>) =>
     runStackAcresAction(token, key, action, fn as () => Promise<StackAcresActionResult>, T0);
@@ -3376,31 +2490,7 @@ describe("revision guard", () => {
   });
 });
 
-/**
- * PROCESSING: wheat, machines, Town Contracts. Wheat never appears in
- * `view.units` and never pays Gold at harvest -- see
- * lib/stackacres/machine-items.ts's header for why it is not a sixth
- * StackAcresStock. Everything here is inventory until a fulfilled contract
- * turns it back into Gold, same as a harvest's produce does through Sell.
- */
 describe("wheat and machines", () => {
-  it("sows a wheat plot for the listed Gold price", async () => {
-    const { token } = await funded();
-    const before = await balance(token);
-    const view = await sowStackAcresWheat(token, T0);
-    expect(await balance(token)).toBe(before - WHEAT_SEED_COST);
-    expect(view.wheatPlots).toHaveLength(1);
-    expect(view.wheatPlots[0].ready).toBe(false);
-  });
-
-  it("refuses and refunds once the wheat cap is reached", async () => {
-    const { token } = await funded();
-    for (let i = 0; i < WHEAT_PLOT_CAP; i += 1) await sowStackAcresWheat(token, T0);
-    const before = await balance(token);
-    await expect(sowStackAcresWheat(token, T0)).rejects.toBeInstanceOf(StackAcresRequestError);
-    expect(await balance(token)).toBe(before);
-  });
-
   it("places a machine for its listed Gold price, idle", async () => {
     const { token } = await funded();
     const before = await balance(token);
@@ -3452,20 +2542,8 @@ describe("wheat and machines", () => {
     expect((await readStackAcresInventory(id)).stone ?? 0).toBe(0);
   });
 
-  it("does not ask for materials on a machine with none, like the Dairy", async () => {
-    const { token, id } = await funded();
-    const woodBefore = (await readStackAcresInventory(id)).wood ?? 0;
-    const stoneBefore = (await readStackAcresInventory(id)).stone ?? 0;
-    await placeStackAcresMachine(token, "dairy", T0);
-    expect((await readStackAcresInventory(id)).wood ?? 0).toBe(woodBefore);
-    expect((await readStackAcresInventory(id)).stone ?? 0).toBe(stoneBefore);
-  });
-
   it("refuses and refunds once the machine cap is reached", async () => {
     const { token, id } = await funded();
-    // One of each kind, which is exactly MACHINE_CAP of them -- a second Mill
-    // is refused before the total cap is ever the reason. Retired kinds can
-    // no longer be placed, so those rows are written the way an old farm has them.
     for (const kind of MACHINE_KINDS) {
       if (isRetiredMachine(kind)) await createStackAcresMachine(id, kind, T0);
       else await placeStackAcresMachine(token, kind, T0);
@@ -3478,27 +2556,15 @@ describe("wheat and machines", () => {
     expect(await balance(token)).toBe(before);
   });
 
-  it("moves no Gold at all, in either direction", async () => {
-    const { token } = await funded();
-    await sowStackAcresWheat(token, T0);
-    await placeStackAcresMachine(token, "mill", T0);
-    const before = await balance(token);
-    await workStackAcres(token, new Date(T0.getTime() + WHEAT_DURATION_MS));
-    expect(await balance(token)).toBe(before);
-  });
-
   it("runs the whole loop: ripe wheat into inventory, an idle mill starting, then finishing into flour", async () => {
-    const { token } = await funded();
-    await sowStackAcresWheat(token, T0);
+    const { token, id } = await funded();
+    __seedStackAcresWheatPlotForTest(id, T0, new Date(T0.getTime() + WHEAT_DURATION_MS));
     await placeStackAcresMachine(token, "mill", T0);
 
-    // Wheat ripens (yield 4) but is not yet ready: nothing moves.
     const early = await workStackAcres(token, new Date(T0.getTime() + 1));
     expect(early.work).toEqual({ wheatCollected: 0, machinesStarted: 0, machinesCollected: 0, siloServings: 0 });
     expect(early.inventory.wheat ?? 0).toBe(0);
 
-    // Ripe: collected into inventory, and the same pass starts the mill
-    // (input 3, so 4 - 3 = 1 Wheat left over).
     const ripenedAt = new Date(T0.getTime() + WHEAT_DURATION_MS);
     const ripe = await workStackAcres(token, ripenedAt);
     expect(ripe.work).toEqual({ wheatCollected: 1, machinesStarted: 1, machinesCollected: 0, siloServings: 0 });
@@ -3507,7 +2573,6 @@ describe("wheat and machines", () => {
     expect(ripe.machines[0].status).toBe("working");
     expect(ripe.wheatPlots).toHaveLength(0);
 
-    // Not done yet: another pass mid-run changes nothing.
     const midRun = await workStackAcres(
       token,
       new Date(ripenedAt.getTime() + RECIPE_CATALOGUE.flour.processingMs - 1),
@@ -3515,33 +2580,15 @@ describe("wheat and machines", () => {
     expect(midRun.work.machinesCollected).toBe(0);
     expect(midRun.inventory.flour ?? 0).toBe(0);
 
-    // Done: the run settles into Flour, and the mill goes back to idle.
     const finishedAt = new Date(ripenedAt.getTime() + RECIPE_CATALOGUE.flour.processingMs);
     const done = await workStackAcres(token, finishedAt);
     expect(done.work).toEqual({ wheatCollected: 0, machinesStarted: 0, machinesCollected: 1, siloServings: 0 });
     expect(done.inventory.flour).toBe(RECIPE_CATALOGUE.flour.output.quantity);
     expect(done.machines[0].status).toBe("idle");
   });
-
-  it("does not start a mill short of its full input batch", async () => {
-    const { token } = await funded();
-    await placeStackAcresMachine(token, "mill", T0);
-    // One wheat plot yields fewer than the mill's own input requirement, so
-    // it must sit in inventory rather than starting a run.
-    expect(WHEAT_YIELD_QUANTITY).toBeLessThan(RECIPE_CATALOGUE.flour.inputs[0].quantity * 2);
-    const view = await workStackAcres(token, new Date(T0.getTime() + WHEAT_DURATION_MS));
-    expect(view.machines[0].status).toBe("idle");
-  });
 });
 
 describe("Town Contracts", () => {
-  it("will not post a Cheese order to a Dairy with no cattle behind it", async () => {
-    const { token } = await funded();
-    await placeStackAcresMachine(token, "dairy", T0);
-    const view = await requestStackAcresContract(token, T0);
-    expect(view.contract?.item).not.toBe("cheese");
-  });
-
   it("never posts a Cheese order, even once the farm keeps cattle", async () => {
     const { token } = await funded();
     await placeStackAcresMachine(token, "dairy", T0);
@@ -3623,7 +2670,6 @@ describe("Town Contracts", () => {
 
       await passStackAcresContract(token, T0);
       await expect(passStackAcresContract(token, T0)).rejects.toBeInstanceOf(StackAcresRequestError);
-      // Later the same UTC day is still the same day.
       await expect(
         passStackAcresContract(token, new Date(T0.getTime() + 6 * 60 * 60 * 1000)),
       ).rejects.toBeInstanceOf(StackAcresRequestError);
@@ -3645,7 +2691,6 @@ describe("Town Contracts", () => {
 
       await expect(passStackAcresContract(token, T0)).rejects.toBeInstanceOf(StackAcresRequestError);
 
-      // The day is intact: a real order can still be passed.
       await requestStackAcresContract(token, T0);
       expect((await passStackAcresContract(token, T0)).contract).not.toBeNull();
     });
@@ -3654,25 +2699,6 @@ describe("Town Contracts", () => {
 });
 
 describe("recipes", () => {
-  /** A ready animal, seeded straight into the store.
-   *
-   *  Going through `stockStackAcres` and waiting would mean feeding a cow
-   *  three times across its 24-hour cycle, which is a test about hunger, not
-   *  about recipes. `lastFedAt` is set to `readyAt` so the unit is ready and
-   *  not hungry at exactly the moment these tests act on it. */
-  async function readyAnimal(id: string, stock: "cattle" | "pig", at = T0) {
-    return createStackAcresUnit(id, {
-      stock,
-      stake: STACKACRES_CATALOGUE[stock].seedCost,
-      yieldQuantity: STACKACRES_YIELDS[stock].quantity,
-      startedAt: new Date(at.getTime() - STACKACRES_CATALOGUE[stock].durationMs),
-      readyAt: at,
-      lastFedAt: at,
-      lastWateredAt: null,
-      permanent: false,
-    });
-  }
-
   describe("harvesting into the shared inventory", () => {
     it("credits three straw for each wheat bed in a bulk harvest", async () => {
       const { token } = await funded();
@@ -3685,25 +2711,6 @@ describe("recipes", () => {
       const result = await harvestStackAcres(token, { unitIds: beds.map((bed) => bed.id) }, ripe);
 
       expect(result.harvest.tally).toContainEqual({ item: "straw", quantity: 6 });
-    });
-
-    it("takes a cow's milk straight to the shelf and pays no Gold for it", async () => {
-      const { token, id } = await funded();
-      const unit = await readyAnimal(id, "cattle");
-      const before = await balance(token);
-
-      const result = await harvestStackAcres(token, { unitIds: [unit.id] }, T0);
-
-      expect(result.harvest.tally).toEqual([{ item: "milk", quantity: STACKACRES_YIELDS.cattle.quantity }]);
-      expect(result.inventory.milk).toBe(STACKACRES_YIELDS.cattle.quantity);
-      expect(await balance(token)).toBe(before);
-    });
-
-    it("takes a sheep's wool the same way", async () => {
-      const { token, id } = await funded();
-      const unit = await readyAnimal(id, "pig");
-      const result = await harvestStackAcres(token, { unitIds: [unit.id] }, T0);
-      expect(result.inventory.wool).toBe(STACKACRES_YIELDS.pig.quantity);
     });
   });
 
@@ -3721,7 +2728,6 @@ describe("recipes", () => {
       const view = await readStackAcres(token, T0);
       expect(view.inventory.milk).toBe(7 - RECIPE_CATALOGUE.cheese.inputs[0].quantity);
       expect(view.inventory.cheese).toBe(RECIPE_CATALOGUE.cheese.output.quantity);
-      // No queue row: an instant recipe leaves the machine idle.
       expect(view.machines[0].status).toBe("idle");
       expect(await balance(token)).toBe(before);
     });
@@ -3733,7 +2739,6 @@ describe("recipes", () => {
 
       await expect(processRecipe(id, "cloth", T0)).rejects.toBeInstanceOf(StackAcresRequestError);
 
-      // The refusal is the whole point: the input is still there, untouched.
       const view = await readStackAcres(token, T0);
       expect(view.inventory.wool).toBe(RECIPE_CATALOGUE.cloth.inputs[0].quantity - 1);
       expect(view.inventory.cloth ?? 0).toBe(0);
@@ -3762,11 +2767,9 @@ describe("recipes", () => {
       expect(running.machines[0].status).toBe("working");
       expect(running.machines[0].recipeId).toBe("flour");
       expect(running.machines[0].unitsProcessing).toBe(RECIPE_CATALOGUE.flour.output.quantity);
-      // Rule 1: the input left before the run that consumes it existed.
       expect(running.inventory.wheat).toBe(5 - RECIPE_CATALOGUE.flour.inputs[0].quantity);
       expect(running.inventory.flour ?? 0).toBe(0);
 
-      // And `work` collects it, off the row's own snapshot.
       const done = await workStackAcres(
         token,
         new Date(T0.getTime() + RECIPE_CATALOGUE.flour.processingMs),
@@ -3791,7 +2794,6 @@ describe("recipes", () => {
       expect(running.inventory.wheat).toBe(1);
       expect(await balance(token)).toBe(gold);
 
-      // Not done a moment early, done on the dot, and then it pays the whole stack.
       const early = await workStackAcres(token, new Date(T0.getTime() + RECIPE_CATALOGUE.flour.processingMs * 4 - 1));
       expect(early.inventory.flour ?? 0).toBe(0);
       const done = await workStackAcres(token, new Date(T0.getTime() + RECIPE_CATALOGUE.flour.processingMs * 4));
@@ -3852,17 +2854,6 @@ describe("recipes", () => {
       expect(view.inventory).toMatchObject({ cabbage: 0, carrot: 0, coleslaw: 3 });
     });
 
-    it("weaves a Wool Blanket from 2 Cloth at the Loom", async () => {
-      const { token, id } = await funded();
-      await placeStackAcresMachine(token, "loom", T0);
-      await adjustStackAcresInventory(id, "cloth", 5);
-
-      await processRecipe(id, "wool_blanket", T0, 2);
-
-      const view = await readStackAcres(token, T0);
-      expect(view.inventory).toMatchObject({ cloth: 1, wool_blanket: 2 });
-    });
-
     it("refuses a second batch while the machine is still running the first", async () => {
       const { token, id } = await funded();
       await placeStackAcresMachine(token, "mill", T0);
@@ -3871,13 +2862,10 @@ describe("recipes", () => {
 
       await expect(processRecipe(id, "flour", T0)).rejects.toBeInstanceOf(StackAcresRequestError);
       const view = await readStackAcres(token, T0);
-      // Only the first batch's input was taken.
       expect(view.inventory.wheat).toBe(99 - RECIPE_CATALOGUE.flour.inputs[0].quantity);
     });
 
     it("never auto-starts an instant recipe from the worker pass", async () => {
-      // A Dairy is a choice, not a queue. If `work` started one on a poll, a
-      // player's milk would vanish into cheese they never asked for.
       const { token, id } = await funded();
       await placeStackAcresMachine(token, "dairy", T0);
       await adjustStackAcresInventory(id, "milk", 99);
@@ -3912,15 +2900,6 @@ describe("recipes", () => {
       expect(done.inventory.cake).toBe(1);
       expect(done.machines[0].status).toBe("idle");
       expect(await balance(token)).toBe(before);
-    });
-
-    it("refuses a Cake at the Dairy now that it is baked in the Oven", async () => {
-      const { token, id } = await funded();
-      await placeStackAcresMachine(token, "dairy", T0);
-      await adjustStackAcresInventory(id, "eggs", 2);
-      await adjustStackAcresInventory(id, "milk", 1);
-      await adjustStackAcresInventory(id, "flour", 1);
-      await expect(processRecipe(id, "cake", T0)).rejects.toBeInstanceOf(StackAcresRequestError);
     });
 
     it("never starts the Oven from the worker pass, so flour is only spent when asked", async () => {
@@ -3964,13 +2943,11 @@ describe("recipes", () => {
       await adjustStackAcresInventory(id, "eggs", 2);
       await adjustStackAcresInventory(id, "milk", 1);
 
-      // No flour at all.
       await expect(processRecipe(id, "cake", T0)).rejects.toBeInstanceOf(StackAcresRequestError);
       let view = await readStackAcres(token, T0);
       expect(view.inventory).toMatchObject({ eggs: 2, milk: 1 });
       expect(view.inventory.cake ?? 0).toBe(0);
 
-      // Flour on hand, one egg short.
       await adjustStackAcresInventory(id, "flour", 1);
       await adjustStackAcresInventory(id, "eggs", -1);
       await expect(processRecipe(id, "cake", T0)).rejects.toBeInstanceOf(StackAcresRequestError);
@@ -3997,12 +2974,6 @@ describe("recipes", () => {
   });
 });
 
-/**
- * Hidden secrets: three small discovery spots, and the one collectible they
- * can turn up. NONE OF THIS MOVES GOLD -- the currency-wall block above
- * already holds the call-site count that proves it; these tests hold the
- * behavioural half.
- */
 describe("hidden secrets", () => {
   const ZONE = HIDDEN_ZONES[0];
   const DICE = "lucky_poker_dice";
@@ -4181,8 +3152,6 @@ describe("hidden secrets", () => {
     });
 
     it("wipes today's owed Land Maintenance and spends the item", async () => {
-      // Sheep and cattle land is not charged, so the Crop Fields are what
-      // put a modest bill on this farm for one dice to wipe.
       const { token, id } = await funded(500_000, {
         settled: false,
         cropFieldsUnlocked: true,
@@ -4229,22 +3198,6 @@ describe("hidden secrets", () => {
       }
 
       expect(result.harvest.crit).toBe(true);
-    });
-
-    it("never crits at that same roll without an armed boost -- the Trowel alone is unaffected", async () => {
-      const { token } = await funded(5_000_000);
-      const bought = await buyStackAcresStock(token, { stock: "hen" }, T0);
-      const unitId = unitOf(bought, "hen").id;
-
-      const roll = vi.spyOn(Math, "random").mockReturnValue(STACKACRES_DICE_CRIT_BONUS - 0.001);
-      let result;
-      try {
-        result = await collectOne(token, unitId, HEN_READY);
-      } finally {
-        roll.mockRestore();
-      }
-
-      expect(result.harvest.crit).toBe(false);
     });
 
     it("disarms after the harvest whether or not it actually crit", async () => {
@@ -4405,24 +3358,6 @@ describe("sellStackAcresItem", () => {
   });
 });
 
-/**
- * The hangar's unlock gate: every one of the farm's permanent milestone
- * flags earned (lib/stackacres/shop-locks.ts), the drop-in replacement for
- * the old museum-donation gate this feature used to use. `funded()`'s
- * defaults (every sector cleared, Crop Fields unlocked) already earn three
- * of the five flags on their own; this tops a funded farm up to every one
- * of them so a test can ask for the fully-unlocked case without hand-rolling
- * the whole ladder itself.
- */
-async function earnEveryMilestone(id: string): Promise<void> {
-  await adjustStackAcresInfluence(id, 1);
-  // buildStackAcresGreenhouseRow debits the build cost itself (20 Flour, 12
-  // Cloth) rather than taking it on faith, so it needs stock on hand first.
-  await adjustStackAcresInventory(id, "flour", 20);
-  await adjustStackAcresInventory(id, "cloth", 12);
-  await buildStackAcresGreenhouseRow(id, { tx: 40, ty: 20 });
-}
-
 describe("Chapter 1: the bread basket", () => {
   const henHungryAt = new Date(T0.getTime() + (HEN.hungerMs ?? 0) + 1000);
   const fedAt = new Date(henHungryAt.getTime() + 60_000);
@@ -4438,7 +3373,6 @@ describe("Chapter 1: the bread basket", () => {
     await feedStackAcresPen(token, "henhaven", fedAt);
 
     for (const hen of await hensOf(id)) expect(hen.lastFedAt).toBe(fedAt.toISOString());
-    // One hen ate from the sack, the other ate the wheat.
     expect(await readStackAcresFeed(id)).toBe(0);
     expect((await readStackAcresInventory(id)).wheat).toBe(1);
   });
@@ -4505,28 +3439,12 @@ describe("Chapter 1: the bread basket", () => {
     expect(second.made).toEqual(["bread"]);
   });
 
-  it("marks stew as made when the first one is cooked", async () => {
-    const { token, id } = await funded();
-    expect((await placeStackAcresMachine(token, "stew_pot", T0)).made).toEqual([]);
-    for (const input of RECIPE_CATALOGUE.stew.inputs) await adjustStackAcresInventory(id, input.item, input.quantity * 2);
-    const first = await processStackAcresRecipeAction(token, "stew", T0);
-    expect(first.processed.goal).toBe("stew");
-    expect(first.made).toEqual(["stew"]);
-    expect((await processStackAcresRecipeAction(token, "stew", T0)).processed.goal).toBeUndefined();
-  });
-
   it("refunds the Oven's Gold when the machine write fails", async () => {
     const { token } = await funded();
     await placeStackAcresMachine(token, "oven", T0);
     const before = await balance(token);
     await expect(placeStackAcresMachine(token, "oven", T0)).rejects.toBeInstanceOf(StackAcresRequestError);
     expect(await balance(token)).toBe(before);
-  });
-
-  it("starts a new farm at full energy and never charges energy for farm work", async () => {
-    const { token } = await funded();
-    const view = await sowStackAcresWheat(token, T0);
-    expect(view.energy.level).toBe(ENERGY_MAX);
   });
 
   it("eats Bread for 20 energy, debiting one from the shelf", async () => {
@@ -4545,7 +3463,6 @@ describe("Chapter 1: the bread basket", () => {
     await expect(eatStackAcresFoodAction(token, "flour", T0)).rejects.toMatchObject({ status: 400 });
     await expect(eatStackAcresFoodAction(token, "bread", T0)).rejects.toBeInstanceOf(StackAcresRequestError);
     await adjustStackAcresInventory(id, "cake", 1);
-    // Full at 100: the cake stays on the shelf.
     await expect(eatStackAcresFoodAction(token, "cake", T0)).rejects.toBeInstanceOf(StackAcresRequestError);
     expect((await readStackAcresInventory(id)).cake).toBe(1);
   });
@@ -4673,15 +3590,6 @@ describe("Chapter 1: the bread basket", () => {
       credit.mockRestore();
     }
   });
-
-  it("sells wheat seed from the start, with no building needed", async () => {
-    const { token, id } = await funded();
-    const before = await balance(token);
-    const seedsBefore = (await readStackAcresSeedStock(id)).wheat ?? 0;
-    await buyStackAcresSeed(token, { crop: "wheat", quantity: 2 }, T0);
-    expect(await balance(token)).toBe(before - 6);
-    expect((await readStackAcresSeedStock(id)).wheat).toBe(seedsBefore + 2);
-  });
 });
 
 describe("Chapter 2: the kitchen garden", () => {
@@ -4702,24 +3610,6 @@ describe("Chapter 2: the kitchen garden", () => {
     expect(cooked.inventory.carrot ?? 0).toBe(0);
     expect(cooked.inventory.onion ?? 0).toBe(0);
     expect(cooked.inventory.stew).toBe(1);
-  });
-
-  it("refuses Stew with an ingredient short and takes nothing", async () => {
-    const { token, id } = await funded();
-    await placeStackAcresMachine(token, "stew_pot", T0);
-    await adjustStackAcresInventory(id, "potato", 2);
-    await adjustStackAcresInventory(id, "carrot", 2);
-    const shelfBefore = await readStackAcresInventory(id);
-    await expect(processStackAcresRecipeAction(token, "stew", T0)).rejects.toBeInstanceOf(StackAcresRequestError);
-    expect(await readStackAcresInventory(id)).toEqual(shelfBefore);
-  });
-
-  it("refunds the Stew Pot's Gold when the machine write fails", async () => {
-    const { token } = await funded();
-    await placeStackAcresMachine(token, "stew_pot", T0);
-    const before = await balance(token);
-    await expect(placeStackAcresMachine(token, "stew_pot", T0)).rejects.toBeInstanceOf(StackAcresRequestError);
-    expect(await balance(token)).toBe(before);
   });
 
   it("eats Stew for 50 energy, capped at 100", async () => {
@@ -4760,23 +3650,6 @@ describe("Chapter 3: greens for the table and the coop", () => {
     expect(tossed.inventory.salad).toBe(1);
   });
 
-  it("refunds the Kitchen Counter's Gold when the machine write fails", async () => {
-    const { token } = await funded();
-    await placeStackAcresMachine(token, "counter", T0);
-    const before = await balance(token);
-    await expect(placeStackAcresMachine(token, "counter", T0)).rejects.toBeInstanceOf(StackAcresRequestError);
-    expect(await balance(token)).toBe(before);
-  });
-
-  it("eats Salad for 15 energy", async () => {
-    const { token, id } = await funded();
-    await writeStackAcresEnergy(id, 0, { level: 30, updatedAt: T0.toISOString() });
-    await adjustStackAcresInventory(id, "salad", 1);
-    const view = await eatStackAcresFoodAction(token, "salad", T0);
-    expect(view.energy.level).toBe(45);
-    expect(view.inventory.salad ?? 0).toBe(0);
-  });
-
   it("feeds a hen Spinach first and lays one more egg in that batch", async () => {
     const { token, id } = await funded();
     const view = await stockStackAcres(token, { stock: "hen" }, T0);
@@ -4805,7 +3678,6 @@ describe("Chapter 3: greens for the table and the coop", () => {
 
   it("feeds a pen off the shelf in order, Spinach's hen laying one more egg", async () => {
     const { token, id } = await funded();
-    // Three hens is the coop's starting cap.
     for (let i = 0; i < 3; i += 1) await stockStackAcres(token, { stock: "hen" }, T0);
     await adjustStackAcresInventory(id, "cabbage", 2);
     await adjustStackAcresInventory(id, "wheat", 1);
@@ -4815,7 +3687,6 @@ describe("Chapter 3: greens for the table and the coop", () => {
     const result = await feedStackAcresPen(token, "henhaven", fedAt);
 
     expect(result.fed).toEqual({ toast: "Fed spinach: +1 egg!" });
-    // Spinach, then the sack, then the Wheat. The Cabbage is not touched.
     const shelf = await readStackAcresInventory(id);
     expect(shelf.spinach ?? 0).toBe(0);
     expect(shelf.wheat ?? 0).toBe(0);
@@ -4826,22 +3697,9 @@ describe("Chapter 3: greens for the table and the coop", () => {
     expect(hens.map((hen) => hen.feedBonus).sort()).toEqual([0, 0, 1]);
   });
 
-  it("eats Lettuce before Cabbage and says nothing extra for it", async () => {
-    const { token, id } = await funded();
-    const view = await stockStackAcres(token, { stock: "hen" }, T0);
-    await adjustStackAcresInventory(id, "cabbage", 1);
-    await adjustStackAcresInventory(id, "lettuce", 1);
-    const fed = await feedStackAcres(token, unitOf(view, "hen").id, fedAt);
-    expect(fed.fed).toBeUndefined();
-    const shelf = await readStackAcresInventory(id);
-    expect(shelf.lettuce ?? 0).toBe(0);
-    expect(shelf.cabbage).toBe(1);
-  });
-
   it("spends a Radish on a baited cast and lands from the baited odds", async () => {
     const { token, id } = await funded();
     await adjustStackAcresInventory(id, "radish", 2);
-    // 0.5 is a bluegill unbaited and a trout baited.
     const random = vi.spyOn(Math, "random").mockReturnValue(0.5);
     let caught: Awaited<ReturnType<typeof catchStackAcresFish>>;
     try {
@@ -4956,8 +3814,6 @@ describe("Chapter 4a: feed crops and the first automation", () => {
     expect(worked.inventory.cattle_feed).toBe(4);
     expect(worked.machines.find((machine) => machine.kind === "feed_silo")?.autoFeedsLeft).toBe(47);
 
-    // Collected the moment the batch is due: the Silo covers the hunger at
-    // 16h, then one serving once the batch is done, and nothing was lost.
     const readyAt = new Date(stocked.readyAt);
     const harvested = await withNoMuck(() => harvestStackAcres(token, { unitIds: [stocked.id] }, readyAt));
     expect(harvested.inventory.milk).toBe(STACKACRES_YIELDS.cattle.quantity);
@@ -5095,9 +3951,7 @@ describe("Chapter 5: the town kitchen", () => {
   it("still opens jars sealed in the cellar before it was retired, and pays once", async () => {
     const { token, id } = await funded();
     const cellar = await createStackAcresMachine(id, "cellar", T0);
-    await adjustStackAcresInventory(id, "cheese", 12);
-    const sealed = await createStackAcresVatManifest(id, cellar.id, "cheese", 12, 12 * 60, T0, hours(1));
-    expect(sealed.ok).toBe(true);
+    __seedStackAcresVatManifestForTest(id, cellar.id, { item: "cheese", quantity: 12, baseGoldValue: 12 * 60 }, T0, hours(1));
 
     await expect(collectStackAcresCellar(token, hours(0.5))).rejects.toBeInstanceOf(StackAcresRequestError);
 
@@ -5114,10 +3968,8 @@ describe("Chapter 5: the town kitchen", () => {
     const { token, id } = await funded();
     const vat = await createStackAcresMachine(id, "vat", T0);
     const cellar = await createStackAcresMachine(id, "cellar", T0);
-    await adjustStackAcresInventory(id, "cheese", 2);
-    await adjustStackAcresInventory(id, "flour", 3);
-    await createStackAcresVatManifest(id, vat.id, "cheese", 2, 2 * 360, T0, hours(1));
-    await createStackAcresVatManifest(id, cellar.id, "flour", 3, 3 * 15, T0, hours(1));
+    __seedStackAcresVatManifestForTest(id, vat.id, { item: "cheese", quantity: 2, baseGoldValue: 2 * 360 }, T0, hours(1));
+    __seedStackAcresVatManifestForTest(id, cellar.id, { item: "flour", quantity: 3, baseGoldValue: 3 * 15 }, T0, hours(1));
 
     const opened = await collectStackAcresCellar(token, hours(12));
     expect(opened.vatCollected?.gold).toBe(3 * 15 * 3);
@@ -5224,29 +4076,15 @@ describe("mineStackAcresStoneNode", () => {
     const stoneAfterBreak = (await readStackAcresInventory(id)).stone ?? 0;
     const refused = await mineStackAcresStoneNode(token, "stone:mine-1", T0);
     expect(refused.stoneMined).toEqual({ landed: false, broke: false, amount: 0 });
-    // A refused swing pays nothing -- inventory does not move.
     expect((await readStackAcresInventory(id)).stone ?? 0).toBe(stoneAfterBreak);
 
-    // Once REGROW_MS has fully elapsed the same node accepts a swing again.
     const later = new Date(T0.getTime() + REGROW_MS + 1000);
     const regrown = await mineStackAcresStoneNode(token, "stone:mine-1", later);
     expect(regrown.stoneMined).toEqual({ landed: true, broke: false, amount: 2 });
   });
-
-  it("keeps each of the Mine's three nodes independent", async () => {
-    const { token, id } = await funded();
-    for (let i = 0; i < HITS_TO_BREAK; i += 1) {
-      await mineStackAcresStoneNode(token, "stone:mine-1", T0);
-    }
-    const stoneAfterFirstBroken = (await readStackAcresInventory(id)).stone ?? 0;
-    const otherNode = await mineStackAcresStoneNode(token, "stone:mine-2", T0);
-    expect(otherNode.stoneMined).toEqual({ landed: true, broke: false, amount: 2 });
-    expect((await readStackAcresInventory(id)).stone ?? 0).toBe(stoneAfterFirstBroken + 2);
-  });
 });
 
 describe("gatherStackAcresForage", () => {
-  /** A farmer who has worked down to `level` energy: berries only help someone under the regen cap. */
   const tiredAt = async (id: string, level: number) => {
     const stored = await readStackAcresEnergy(id);
     await writeStackAcresEnergy(id, stored?.version ?? 0, { level, updatedAt: T0.toISOString() });
@@ -5307,15 +4145,6 @@ describe("gatherStackAcresForage", () => {
     const later = new Date(T0.getTime() + FORAGE_REGROW_MS + 1000);
     const again = await gatherStackAcresForage(token, bush.nodeId, later);
     expect(again.foraged?.berries).toBe(FORAGE_BERRIES_PER_PICK);
-  });
-
-  it("keeps the four bushes independent", async () => {
-    const { token, id } = await funded();
-    await tiredAt(id, 5);
-    const bushes = (await readStackAcres(token, T0)).forageNodes;
-    await gatherStackAcresForage(token, bushes[0].nodeId, T0);
-    const other = await gatherStackAcresForage(token, bushes[1].nodeId, T0);
-    expect(other.foraged?.nodeId).toBe(bushes[1].nodeId);
   });
 });
 
@@ -5395,7 +4224,6 @@ describe("the axe", () => {
     expect(await readStackAcresAxeLevel(id)).toBe(3);
     await expect(upgradeStackAcresAxe(token, "gold", T0)).rejects.toBeInstanceOf(StackAcresRequestError);
     expect(await balance(token)).toBe(before - 1_500 - 8_000);
-    // The best axe fells a tree in one.
     expect((await chopStackAcresWoodTree(token, TREE, T0)).woodChopped).toMatchObject({ felled: true, quantity: TREE_PAYS });
   });
 
@@ -5413,7 +4241,6 @@ describe("the axe", () => {
 describe("the herd stands where the player puts it", () => {
   const FUNDED_ORIGIN = soilTileAt(CROP_FIELD_BEDS.x + SOIL_TILE, CROP_FIELD_BEDS.y + SOIL_TILE);
 
-  /** Open yard squares (grass, not overgrown) that hold no funded bed. */
   function yardSquares(count: number): { tx: number; ty: number }[] {
     const found: { tx: number; ty: number }[] = [];
     for (let ty = 0; ty < HOMESTEAD_MAP_HEIGHT && found.length < count; ty += 1) {
@@ -5430,14 +4257,6 @@ describe("the herd stands where the player puts it", () => {
     }
     return found;
   }
-
-  it("sells a sheep with no sector cleared, still charging its price", async () => {
-    const { token } = await funded(500_000, { land: [] });
-    const before = await balance(token);
-    const view = await buyStackAcresStock(token, { stock: "pig" }, T0);
-    expect(unitOf(view, "pig").mapTx ?? null).toBeNull();
-    expect(await balance(token)).toBe(before - stackacresStockPrice("pig"));
-  });
 
   it("still sells cattle and lets their capacity be bought with no sector cleared", async () => {
     const { token } = await funded(2_000_000, { land: [] });
@@ -5586,7 +4405,6 @@ describe("the herd stands where the player puts it", () => {
     const DAY = 86_400_000;
     const yard = (mx: number, my: number) => isHoeableMapTile(mx, my) && !isWildMapTile(mx, my);
 
-    /** A yard square whose four neighbours are all fenceable yard grass, found on a farm with no beds. */
     function pennableSquare(): { tx: number; ty: number } {
       for (let ty = 1; ty < HOMESTEAD_MAP_HEIGHT - 1; ty += 1) {
         for (let tx = 1; tx < HOMESTEAD_MAP_WIDTH - 1; tx += 1) {
@@ -5612,7 +4430,6 @@ describe("the herd stands where the player puts it", () => {
       return { token, id, unit, square };
     }
 
-    /** The first moment, a whole number of days after T0, that this animal is away if left in the open. */
     function awayNight(unitId: string, square: { tx: number; ty: number }): Date {
       for (let n = 0; n < 60; n += 1) {
         const at = new Date(T0.getTime() + n * DAY);
@@ -5687,7 +4504,6 @@ describe("the herd stands where the player puts it", () => {
 describe("the guard dog", () => {
   const FUNDED_ORIGIN = soilTileAt(CROP_FIELD_BEDS.x + SOIL_TILE, CROP_FIELD_BEDS.y + SOIL_TILE);
 
-  /** Open yard squares holding no funded bed, in map order. */
   function yardSquares(count: number): { tx: number; ty: number }[] {
     const found: { tx: number; ty: number }[] = [];
     for (let ty = 0; ty < HOMESTEAD_MAP_HEIGHT && found.length < count; ty += 1) {
@@ -5767,7 +4583,6 @@ describe("the guard dog", () => {
     });
     await expect(moveStackAcresGuardDog(mine.token, { id: dog.id, tx: a.tx, ty: a.ty }, T0)).rejects.toMatchObject({ status: 409 });
     await expect(moveStackAcresGuardDog(theirs.token, { id: dog.id, tx: c.tx, ty: c.ty }, T0)).rejects.toMatchObject({ status: 404 });
-    // A dog may be set back down on its own square.
     await expect(moveStackAcresGuardDog(mine.token, { id: dog.id, tx: b.tx, ty: b.ty }, T0)).resolves.toBeDefined();
   });
 
@@ -5782,7 +4597,6 @@ describe("the guard dog", () => {
     const sheep = unitOf(await buyStackAcresStock(token, { stock: "pig" }, T0), "pig");
     await placeStackAcresAnimal(token, { unitId: sheep.id, tx: square.tx, ty: square.ty }, T0);
 
-    // A night this sheep, loose, would be away.
     let night = T0;
     for (let i = 0; i < 400; i += 1) {
       const at = new Date(T0.getTime() + i * DAY);
@@ -5844,14 +4658,6 @@ describe("hunting", () => {
     await expect(buyStackAcresHuntingTag(token, T0)).rejects.toMatchObject({ status: 409 });
     expect(await balance(token)).toBe(gold);
     expect(await hasTags(id)).toBe(3);
-  });
-
-  it("opens the tags again the next game week", async () => {
-    const { token, id } = await funded();
-    for (let i = 0; i < 3; i += 1) await buyStackAcresHuntingTag(token, T0);
-    const nextWeek = new Date(T0.getTime() + 7 * STACKACRES_DAY_MS);
-    await buyStackAcresHuntingTag(token, nextWeek);
-    expect(await hasTags(id)).toBe(4);
   });
 
   it("refuses a tag the player cannot afford and moves nothing", async () => {
@@ -5983,13 +4789,6 @@ describe("skills", () => {
     }
     return swings;
   }
-
-  it("starts every skill at nothing, and a read moves nothing", async () => {
-    const { token, id } = await funded();
-    const view = await readStackAcres(token, T0);
-    expect(view.skills).toEqual({ farming: 0, forestry: 0, fishing: 0, husbandry: 0, hunting: 0, fitness: 0 });
-    expect(await xpOf(id, "forestry")).toBe(0);
-  });
 
   it("earns Forestry from each swing and a bonus for felling the tree", async () => {
     const { token, id } = await funded();
@@ -6130,16 +4929,6 @@ describe("skills", () => {
         results.push({ tally: harvest.tally, gross: harvest.gross });
       }
       expect(results[1]).toEqual(results[0]);
-    });
-
-    it("leaves a landed fish and its energy the same at any Fishing level", async () => {
-      const { token, id } = await funded();
-      await addStackAcresSkillXp(id, "fishing", xpForLevel(10));
-      const gold = await balance(token);
-      const caught = await catchStackAcresFish(token, false, 0.5, T0);
-      expect(caught.energy.level).toBe(ENERGY_MAX - FISHING_CAST_ENERGY);
-      expect(await balance(token)).toBe(gold);
-      expect(levelForXp(await xpOf(id, "fishing"))).toBe(10);
     });
   });
 

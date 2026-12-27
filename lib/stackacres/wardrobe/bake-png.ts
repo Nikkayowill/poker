@@ -1,14 +1,4 @@
-/**
- * A small PNG decoder for the wardrobe's layer atlases, so the baker never goes through a canvas.
- *
- * A canvas stores pixels premultiplied, which changes the colour of every half-transparent pixel on
- * the way back out (source hair has many colours), and some browsers add noise to canvas reads to stop
- * fingerprinting. Either would make the baked farmer differ from build.py's. Decoding the PNG
- * here gives the exact bytes. Inflate is the platform's DecompressionStream (browsers and Node 18+).
- *
- * Handles what the art pipeline writes: non-interlaced 8-bit greyscale, RGB, grey+alpha and RGBA,
- * and palette images (with tRNS) at 1, 2, 4 or 8 bits, which Pillow picks for small palettes.
- */
+/** A small PNG decoder for the wardrobe's layer atlases, so the baker never goes through a canvas. */
 
 import type { RgbaImage } from "./bake-pixels";
 
@@ -96,7 +86,6 @@ export async function decodePng(bytes: Uint8Array): Promise<RgbaImage> {
   }
   const data = new Uint8ClampedArray(width * height * 4);
   if (depth < 8) {
-    // Unpack sub-byte palette indices to one byte each, so the loop below reads them like 8-bit.
     const perByte = 8 / depth;
     const mask = (1 << depth) - 1;
     const unpacked = new Uint8Array(width * height);

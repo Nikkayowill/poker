@@ -2,14 +2,8 @@ import { useEffect } from "react";
 
 const PING_MS = 60_000;
 
-/**
- * Tells the server once a minute that the farm is open and on screen. The
- * server works out the seconds (lib/server/stackacres-playtime.ts); this sends
- * no time at all. A hidden tab sends nothing, so it does not count.
- */
 export function useFarmPlaytime(playing: boolean, farmFetch: (path: string, init: RequestInit) => Promise<Response>): void {
   useEffect(() => {
-    // The title screen is not play time, and no save is open yet for the ping to mark played.
     if (!playing) return;
     const ping = () => {
       if (document.visibilityState !== "visible") return;

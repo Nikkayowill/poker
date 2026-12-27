@@ -1,41 +1,6 @@
 import "server-only";
 import type { ConnectionsPuzzle } from "./connections";
 
-/**
- * The Connections puzzle set.
- *
- * `server-only`, for the same reason word-stack-answers.ts is: the groups ARE the
- * solution, and a browser holding this file has solved every board this app
- * will ever serve.
- *
- * ## What makes one of these a puzzle
- *
- * Sixteen words in four honest categories is a sorting exercise, not a game.
- * The game is the *overlap*: every set below plants words that plainly belong
- * to a category they are not in, so the easy read is wrong and the player has
- * to find the assignment that makes all four groups work at once. P1 puts
- * JAGUAR with the cars and TIGER with the cats while a tiger shark waits in a
- * third group; P5 hides FOLD among poker actions with WASH/DRY/PRESS sitting
- * right there. A set without at least one of those is a set worth rewriting.
- *
- * Levels run 0 (yellow, the category you see immediately) to 3 (purple,
- * usually wordplay or a shared hidden second meaning). That ramp is what makes
- * the shared emoji grid readable as a story rather than a scorecard, so it is
- * worth honouring when adding a set: a puzzle whose purple is easier than
- * its yellow produces share text that reads as luck.
- *
- * ## House style
- *
- * Tiles are single words where possible and never longer than about ten
- * characters: the board is four across on a phone, and a long tile either
- * shrinks the type until it is unreadable or wraps and breaks the grid.
- * Labels are short for the same reason: they sit on one solved row.
- *
- * Adding a set is this array and nothing else. dailyIndex (daily.ts) walks the
- * pool, so the cycle length is exactly the number of entries here, and a new
- * one changes the schedule from the day it lands rather than reshuffling
- * anything already played.
- */
 export const CONNECTIONS_PUZZLES: readonly ConnectionsPuzzle[] = [
   {
     groups: [

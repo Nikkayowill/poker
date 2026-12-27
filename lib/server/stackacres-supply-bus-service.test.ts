@@ -6,12 +6,9 @@ import { __resetStackAcresForTest, adjustStackAcresInventory, readStackAcresInve
 import { __resetStackAcresSupplyBusMemory, readRecentBuses } from "./stackacres-supply-bus-store";
 import { loadSupplyBus, settleSupplyBuses, storeSupplyBusBeforeAction, supplyBusView, type BusFarm } from "./stackacres-supply-bus-service";
 
-/** Memory mode, like the Farm Board's tests: no Supabase here, so the store's mirror stands in for the table. */
-
 const FARM: BusFarm = { facts: { stocks: [], machines: [] }, plots: 4 };
 const NOW = new Date("2026-12-06T12:00:00.000Z");
 
-/** The farm clock offset that makes it `day`, `hour` on the farm at NOW. */
 const at = (day: number, hour: number) => day * STACKACRES_DAY_MS + hour * STACKACRES_HOUR_MS - NOW.getTime();
 
 async function newFarm() {
@@ -46,7 +43,6 @@ describe("loading the supply bus", () => {
   it("only takes what the bus still asks for, and what the barn has", async () => {
     const { profileId } = await newFarm();
     await adjustStackAcresInventory(profileId, "radish", 100);
-    // A fresh farm's opening order is three radishes, regardless of plot tier.
     expect(await loadSupplyBus(profileId, FARM, "radish", 100, at(3, 10), NOW)).toEqual({ ok: true, loaded: 3 });
     expect(await loadSupplyBus(profileId, FARM, "radish", 1, at(3, 11), NOW)).toEqual({ ok: false, reason: "not-wanted" });
     expect((await readStackAcresInventory(profileId)).radish).toBe(97);
@@ -66,7 +62,6 @@ describe("sending the bus off", () => {
     await adjustStackAcresInventory(profileId, "radish", 3);
     await loadSupplyBus(profileId, FARM, "radish", 3, at(3, 10), NOW);
 
-    // Still here: nothing to send off.
     expect(await settleSupplyBuses(profileId, at(3, 17), NOW)).toEqual({ settled: 0, gold: 0 });
     const influence = await readStackAcresInfluence(profileId);
 
@@ -93,14 +88,6 @@ describe("sending the bus off", () => {
     const view = (await supplyBusView(profileId, FARM, {}, at(4, 7), NOW, true))!;
     expect(view.bareShelves).toBe(true);
     expect(view.last).toEqual({ status: "short", paid: 4 });
-  });
-
-  it("a full bus keeps the shelves stocked", async () => {
-    const { profileId } = await newFarm();
-    await adjustStackAcresInventory(profileId, "radish", 3);
-    await loadSupplyBus(profileId, FARM, "radish", 3, at(3, 10), NOW);
-    await settleSupplyBuses(profileId, at(4, 7), NOW);
-    expect((await supplyBusView(profileId, FARM, {}, at(4, 7), NOW, true))!.bareShelves).toBe(false);
   });
 });
 

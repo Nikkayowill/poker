@@ -18,7 +18,6 @@ it("carries a planting through autumn without resetting or killing it", () => {
   for (const crop of STACKACRES_CROPS) expect(plantingWindow(crop)).toBeTruthy();
 });
 
-
 it("replays fronts, stress and recovery across refreshes", () => {
   const days = Array.from({ length: 560 }, (_, day) => day);
   expect(new Set(days.map(d => forecast("a", d).condition)).size).toBe(5);
@@ -46,7 +45,6 @@ it("reconstructs finite NPC lots across reloads, including storm delays", () => 
   expect(shortages).toBeGreaterThan(0);
   expect(groceryView(null, "farm", new Date(), [], 11).stock).toEqual(npcStock("farm", 11));
 });
-
 
 it("bounds spot prices, leaves seed costs recoverable and weights shortages", () => {
   const prices = new Set<number>();

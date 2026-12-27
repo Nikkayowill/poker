@@ -10,13 +10,6 @@ import { publicErrorMessage } from "@/lib/server/public-error";
 
 export const runtime = "nodejs";
 
-/**
- * The support panel's own read: every configured support tier (one-time and
- * monthly prices resolved from Stripe, not hardcoded), this player's current
- * membership state if any, and whether they still have a legal-acceptance
- * prompt to clear. No tier here ever grants Gold or anything gameplay-
- * relevant -- see lib/legal/documents.ts's support_disclosure.
- */
 export async function GET(request: NextRequest) {
   const limited = await enforceRateLimit(request, "stripe:tiers", 60, 60 * 1000);
   if (limited) return limited;

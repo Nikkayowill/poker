@@ -1,4 +1,3 @@
-/** Every picture the map is dressed with: a file in public/stackstrike/art/world, named here without the .png. */
 export const WORLD_ART = [
   "barn",
   "farmhouse",

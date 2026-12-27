@@ -5,20 +5,15 @@ type Keep = <T extends Phaser.GameObjects.GameObject>(object: T) => T;
 
 const DROP = "rain-drop";
 const SPLASH = ["rain-splash-0", "rain-splash-1", "rain-splash-2"];
-/** Drops fall under the daylight tint, so evening darkens the rain with everything else. */
 const DROP_DEPTH = DAYLIGHT_DEPTH - 2;
 const OVERCAST_DEPTH = DAYLIGHT_DEPTH - 3;
-/** Map px a second. A light slant to the left, as if a breeze carries it. */
 const FALL = 230;
 const DRIFT = -38;
-/** One drop for this many square map px of view, up to a cap. */
 const VIEW_PER_DROP = 360;
 const MAX_DROPS = 320;
 const SPLASH_FRAME_MS = 70;
 
-/** A falling streak, pale at its tail and brightest at its head. */
 const DROP_ROWS = [0.2, 0.36, 0.52, 0.66, 0.8, 0.9];
-/** A splash: a dot, then a small ring opening, then its last flecks. */
 const SPLASH_ROWS: readonly (readonly string[])[] = [
   ["..#..", ".#.#."],
   [".#.#.", "#...#"],
@@ -29,7 +24,6 @@ interface Drop {
   image: Phaser.GameObjects.Image;
   x: number;
   y: number;
-  /** Where on the ground this one lands. */
   land: number;
   speed: number;
 }
@@ -39,12 +33,6 @@ interface Splash {
   born: number;
 }
 
-/**
- * A rainy day outdoors: streaks falling at a slant across the view, each landing in a small splash on the
- * ground, under a grey overcast. Drops live in map space inside the camera's view and are recycled from
- * above it, so the count stays fixed however far he walks. Under prefers-reduced-motion only the overcast
- * shows.
- */
 export class RainLayer {
   private drops: Drop[] = [];
   private splashes: Splash[] = [];
@@ -56,7 +44,6 @@ export class RainLayer {
     private readonly keep: Keep,
   ) {}
 
-  /** Called on entering an area (whose objects were just cleared) and when the weather changes. */
   build(rainy: boolean, indoor: boolean, mapWidth: number, mapHeight: number): void {
     this.clear();
     this.on = rainy && !indoor;
@@ -115,7 +102,6 @@ export class RainLayer {
   private respawn(drop: Drop, view: Phaser.Geom.Rectangle, anywhere = false): void {
     drop.speed = FALL * (0.85 + Math.random() * 0.3);
     drop.land = view.y + Math.random() * (view.height + 24);
-    // A new drop starts somewhere above its landing spot, within the view's width (allowing for the drift).
     drop.y = anywhere ? view.y + Math.random() * view.height - 20 : view.y - 10 - Math.random() * 40;
     drop.x = view.x + Math.random() * (view.width + 40);
     if (drop.y > drop.land) drop.y = drop.land - 20;
@@ -142,7 +128,6 @@ export class RainLayer {
     this.on = false;
   }
 
-  /** The drop and splash pictures, a few pixels each, painted once. */
   private ensureTextures(): void {
     const textures = this.scene.textures;
     if (!textures.exists(DROP)) {

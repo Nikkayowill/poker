@@ -1,21 +1,13 @@
 "use client";
 
-/**
- * Baking a look in the browser (lib/stackacres/wardrobe/bake.ts) for the map and the mirror's
- * preview. The pixel work runs in a worker (./wardrobe-bake.worker.ts) so the game never stalls on
- * it; this file hands it looks and turns what comes back into images.
- */
-
 import type { RgbaImage } from "@/lib/stackacres/wardrobe/bake";
 import { lookKey } from "@/lib/stackacres/wardrobe/look";
 import type { FarmerLook } from "@/lib/stackacres/wardrobe/types";
 import type { BakeReply, BakeRequest } from "./wardrobe-bake.worker";
 
-/** farmer.json's standing frames, in the preview's turn order: front, left, back, right. */
 const PREVIEW_FRAMES = [1, 9, 5, 13] as const;
 
 const sheets = new Map<string, Promise<HTMLImageElement>>();
-/** Any colour can be picked, so only the latest few sheets are kept. */
 const MAX_SHEETS = 6;
 
 let worker: Worker | null = null;
@@ -58,12 +50,10 @@ function toCanvas(image: RgbaImage): HTMLCanvasElement {
   const canvas = document.createElement("canvas");
   canvas.width = image.width;
   canvas.height = image.height;
-  // Every pixel of a baked frame is fully opaque or fully clear, so this is lossless.
   canvas.getContext("2d")?.putImageData(new ImageData(new Uint8ClampedArray(image.data), image.width, image.height), 0, 0);
   return canvas;
 }
 
-/** The whole sheet for a look, as an image Phaser can take as an atlas. Cached per look. */
 export function bakeLookImage(look: FarmerLook): Promise<HTMLImageElement> {
   const key = lookKey(look);
   let sheet = sheets.get(key);
@@ -79,7 +69,6 @@ export function bakeLookImage(look: FarmerLook): Promise<HTMLImageElement> {
       const url = URL.createObjectURL(blob);
       image.src = url;
       await image.decode();
-      // Decoded, so the image no longer needs its URL.
       URL.revokeObjectURL(url);
       return image;
     })();
@@ -90,7 +79,6 @@ export function bakeLookImage(look: FarmerLook): Promise<HTMLImageElement> {
   return sheet;
 }
 
-/** The four standing frames of a look for the mirror, front/left/back/right. */
 export async function lookPreviewFrames(look: FarmerLook): Promise<readonly HTMLCanvasElement[]> {
   const reply = await ask({ kind: "preview", look, frames: PREVIEW_FRAMES });
   const frames = new Map(reply.frames ?? []);

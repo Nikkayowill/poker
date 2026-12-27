@@ -8,13 +8,6 @@ import { publicErrorMessage } from "@/lib/server/public-error";
 
 export const runtime = "nodejs";
 
-/**
- * The badges a profile has earned -- season top-10 finishes and achievement
- * unlocks alike. A sibling of /api/achievements rather than a field folded
- * into /api/profile: GET /api/profile is on the hot path (poker-app.tsx
- * fetches it on load, gold-store, rewards-hub), and badges are
- * only ever needed by the profile editor's own "Badges" section.
- */
 export async function GET(request: NextRequest) {
   const limited = await enforceRateLimit(request, "profile:badges:read", 60, 60 * 1000);
   if (limited) return limited;

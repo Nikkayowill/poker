@@ -38,12 +38,6 @@ import { StackAcresIcon } from "./stackacres-icon";
 import { StackAcresPixelIcon } from "./stackacres-pixel-icon";
 import type { ContractActionResult } from "./TownContractsModal";
 
-/**
- * The desk in the restaurant (lib/stackacres/restaurant.ts): the till, the two menus, the fridge, the staff and
- * who is looking for work. The people, their wages and their fees are the Market's own; here each also has a job
- * to do. The menu and the fridge are left alone while guests are being served.
- */
-
 export type RestaurantTab = "till" | "menu" | "fridge" | "staff" | "hiring";
 
 const TABS: readonly { id: RestaurantTab; label: string; icon: LucideIcon }[] = [
@@ -64,12 +58,10 @@ export interface RestaurantDeskProps {
     lounge: LoungeView | null;
   };
   view: RestaurantView;
-  /** The restaurant as of `now`, which moves on every half second. */
   state: RestaurantState;
   now: number;
   tab: RestaurantTab;
   onTab: (tab: RestaurantTab) => void;
-  /** Someone tapped in the room, picked out on the staff tab. */
   focus: string | null;
   gold: number;
   unlimitedGold: boolean;
@@ -79,7 +71,6 @@ export interface RestaurantDeskProps {
   onClose: () => void;
 }
 
-/** What the crew earns between them, in the same hours as the wage on each card. */
 const wagesPerHour = (staff: RestaurantState["staff"]) =>
   staff.reduce((sum, { name }) => {
     const person = storePerson(name);
@@ -88,7 +79,6 @@ const wagesPerHour = (staff: RestaurantState["staff"]) =>
 
 const count = (n: number) => Math.round(n).toLocaleString();
 
-/** Sends one thing at a time and keeps the refusal to say under what was pressed. */
 function usePress(act: Act) {
   const [busy, setBusy] = useState<string | null>(null);
   const [refused, setRefused] = useState<{ key: string; text: string } | null>(null);
@@ -112,7 +102,6 @@ const HELD_BY: Readonly<Record<Exclude<ReturnType<typeof crewPace>["heldBy"], "c
   seats: "More tables and chairs would feed more guests.",
 };
 
-/** A snapshot of each property on the last farm refresh, including the other kitchen. */
 function BusinessSummary({ businesses }: Pick<RestaurantDeskProps, "businesses">) {
   const { grocery, lounge } = businesses;
   return (
@@ -314,7 +303,6 @@ function FridgeTab({ state, now, inventory, gold, unlimitedGold, act }: Pick<Res
   for (const dish of SHIFT_IDS.flatMap((shift) => state.menu[shift])) {
     for (const { item, quantity } of dishInputs(dish)) wanted.set(item, (wanted.get(item) ?? 0) + quantity);
   }
-  // What the menus use comes first.
   const allowed = state.shift.venue === "bakery"
     ? new Set(BAKED_DISHES.flatMap((dish) => dishInputs(dish).map(({ item }) => item)))
     : INGREDIENTS;
@@ -455,7 +443,6 @@ function StaffTab({ state, focus, act }: Pick<RestaurantDeskProps, "state" | "fo
 
 function HiringTab({ view, state, gold, unlimitedGold, act }: Pick<RestaurantDeskProps, "view" | "state" | "gold" | "unlimitedGold" | "act">) {
   const { busy, press, said } = usePress(act);
-  // A new hire starts on the first job nobody has, cooks first.
   const needed = (["cook", "server", "host"] as const).find((role) => !state.staff.some((hire) => hire.role === role)) ?? "cook";
   const [picked, setPicked] = useState<Readonly<Record<string, StaffRole>>>({});
   const applicants = view.applicants.map((name) => storePerson(name)).filter((person): person is StorePerson => !!person);

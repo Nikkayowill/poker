@@ -12,22 +12,11 @@ import {
   type CoinRing,
 } from "@/lib/celebration/win-coins";
 
-/** Where the ring forms, as a share of viewport height -- well above the
- * vertical middle, where every caller's own "You win"/"You won the match!"
- * copy sits. An earlier version spawned dead centre, right on top of that
- * text; this keeps the two from ever sharing the same spot. */
 const RING_CENTRE_Y_SHARE = 0.28;
 const BASE_RING_RADIUS = 28;
-/** A bigger payout reads as a slightly bigger ring -- capped well short of
- * anything that would crowd the result panel around it. */
 const MAX_RING_RADIUS = 44;
 const MAX_DPR = 1.5;
 
-/** Built once per session and reused by every celebration -- these canvas
- * sprites are a real cost to construct, and a win can happen dozens of
- * times in a sitting across every arcade game, duel and Sit & Go this
- * component covers. Shared with the page-change orb (lib/loading/
- * coin-sprites.ts), so it's the same art either way. */
 let cachedArt: CoinSprites | null = null;
 
 function art(): CoinSprites {
@@ -35,34 +24,6 @@ function art(): CoinSprites {
   return cachedArt;
 }
 
-/**
- * A one-shot win celebration: the same spinning gold coin ring the
- * page-change orb shows between pages (lib/loading/orb-transition.ts,
- * lib/loading/coin-sprites.ts) forms over the result panel, holds and
- * turns, then its coins peel off one at a time and fly to wherever the
- * header's Gold badge actually sits on screen right now (found live via
- * `[data-win-target="gold-badge"]`; falls back to a fixed top-right point
- * on a screen with no visible badge, e.g. a phone route whose tab bar
- * carries no balance). The badge gets a short pulse as each coin lands.
- *
- * Draws no text of its own. Every caller already states the win in its own
- * copy right where the result panel sits -- action-bar.tsx's "You won the
- * match!", cribbage-shell.tsx's "You win", each arcade game's own result
- * label -- so an earlier version also centred its own "You win! +N" over
- * the same spot, which read as one payout overlapping another. This is
- * purely the visual effect; the amount only shapes the ring's size, a
- * bigger payout reading as a slightly bigger ring.
- *
- * This used to be a custom particle "orb" with its own look. Reusing the
- * page-change ring instead means a payout reads as the same Gold players
- * already watch spin between pages, not a second, different effect.
- *
- * Mount once per result screen, gated on `active` (pass `won && amount >
- * 0`) -- the caller's result panel mounts fresh exactly when the outcome is
- * decided, so `active` is read once, lazily, at that mount rather than
- * watched afterward: a later re-render with `active` still true must not
- * replay it. Renders nothing under prefers-reduced-motion.
- */
 export function WinCelebration({ active, amount }: { active: boolean; amount: number }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [playing, setPlaying] = useState(() => {
@@ -100,11 +61,6 @@ export function WinCelebration({ active, amount }: { active: boolean; amount: nu
     window.addEventListener("resize", resize);
 
     const centre = { x: width / 2, y: height * RING_CENTRE_Y_SHARE };
-    // The header's own Gold balance, read live every frame so the coins
-    // still land correctly through a resize or orientation change. Some
-    // routes carry no visible balance at all (a phone's non-/ tab bar has no
-    // Gold badge) -- a fixed point near the top-right stands in there, the
-    // same corner an earlier, DOM-free version always aimed at.
     const targetEl = document.querySelector<HTMLElement>('[data-win-target="gold-badge"]');
     const liveTarget = () => {
       const rect = targetEl?.getBoundingClientRect();
@@ -128,8 +84,6 @@ export function WinCelebration({ active, amount }: { active: boolean; amount: nu
       const target = liveTarget();
       ctx.clearRect(0, 0, width, height);
 
-      // A soft warm glow behind the ring while it's still forming/holding --
-      // gone once every coin has left, since there's nothing left to glow.
       if (ms < RING_ENTER_MS + RING_HOLD_MS) {
         const k = Math.min(1, ms / RING_ENTER_MS);
         const glowSize = ringRadius * 4.2;

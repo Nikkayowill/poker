@@ -4,7 +4,7 @@
 export const MAP_WIDTH = 4400;
 export const MAP_HEIGHT = 2500;
 
-/** Convex solid pieces (the forest wall, the creek, the pond, the rock): each is a list of [x, y] corners. */
+/** [x, y] corners. */
 export const MAP_POLYS: number[][][] = [
   [[287,402],[454,245],[406,194],[239,351]],
   [[454,245],[586,218],[572,149],[440,176]],
@@ -92,7 +92,7 @@ export const MAP_POLYS: number[][][] = [
   [[2540,1380],[2720,1380],[2740,2400],[2740,2450],[2540,2450]],
 ];
 
-/** The plant's wall: x, y, width, height. */
+/** x, y, width, height */
 export const MAP_BLOCKS: number[][] = [
   [3381,351,538,28],
   [3381,351,28,538],
@@ -101,7 +101,7 @@ export const MAP_BLOCKS: number[][] = [
   [3640,861,279,28],
 ];
 
-/** Each room is one or more rectangles: id, x, y, width, height. */
+/** id, x, y, width, height */
 export const MAP_ROOMS: [string, number, number, number, number][] = [
   ["farm",500,200,100,50],
   ["farm",1050,200,200,50],
@@ -184,7 +184,7 @@ export const MAP_DOORS: { id: string; rect: number[]; cost: number; opens: strin
   {"id":"d3","rect":[3500,861,140,28],"cost":0,"opens":"lair","label":"Open the plant gate"},
 ];
 
-/** Buildings and vehicles: art, x, y, scale, then the width and depth of the footprint that blocks. */
+/** art, x, y, scale, footprint width and depth */
 export const MAP_STRUCTURES: [string, number, number, number, number, number][] = [
   ["farmhouse",600,1540,1.7,291,110],
   ["workshop",440,1950,1.5,231,90],
@@ -230,7 +230,7 @@ export const MAP_STRUCTURES: [string, number, number, number, number, number][] 
   ["machine-bench",2850,870,1.7,110,18],
 ];
 
-/** Trees: art, x, y, scale, then the radius that blocks. */
+/** art, x, y, scale, blocking radius */
 export const MAP_PLANTS: [string, number, number, number, number][] = [
   ["well",480,1262,2,22],
   ["tree",360,550,1.2,20],
@@ -246,7 +246,7 @@ export const MAP_PLANTS: [string, number, number, number, number][] = [
   ["tree",1100,870,1.2,20],
 ];
 
-/** Dressing that blocks nothing: art, x, y, scale. */
+/** art, x, y, scale */
 export const MAP_DECOR: [string, number, number, number][] = [
   ["scarecrow",2345,1770,1.6],
   ["pine",2159,218,1.5412222849774366],
@@ -409,25 +409,25 @@ export const MAP_DECOR: [string, number, number, number][] = [
   ["cattails",3400,1540,1.3],
 ];
 
-/** Dressing that goes when its gate opens: art, x, y, scale, gate. */
+/** art, x, y, scale, gate that removes it */
 export const MAP_DRESSING: [string, number, number, number, string][] = [
   ["rockfall",2632,1392,1.0,"d2"],
   ["plant-gate",3570,905,1.7,"d3"],
 ];
 
-/** Water that moves, drawn under the ground: x, y, width, height, then how far it slides each second. */
+/** x, y, width, height, slide per second (x, y) */
 export const MAP_WATER: [number, number, number, number, number, number][] = [
   [1183,0,254,2500,0,26],
   [2890,1420,580,400,7,2],
 ];
 
-/** Things lying on the ground that are walked over: art, x, y, scale, the gate that takes them away, the gate that brings them. */
+/** art, x, y, scale, gate that removes it, gate that brings it */
 export const MAP_FLAT: [string, number, number, number, string, string][] = [
   ["bridge-broken",1300,1245,1.6,"d1",""],
   ["bridge",1300,1245,1.6,"","d1"],
 ];
 
-/** Fence pieces: x, y, and the angle of the run there in degrees (0 is level, 90 is straight up and down). */
+/** x, y, angle in degrees (0 is level) */
 export const MAP_FENCES: [number, number, number][] = [
   [358,327,-40],
   [414,280,-36],

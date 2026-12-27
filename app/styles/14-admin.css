@@ -196,10 +196,6 @@
   cursor: pointer;
   font-size: 12px;
 }
-
-/* Which filter is on used to be a slightly lighter cell in a bordered strip.
-   With the strip gone that read as nothing at all, so the active tab is
-   filled -- same treatment as the leaderboard's scope tabs. */
 .admin-account-filter button.admin-filter-active {
   background: linear-gradient(140deg, var(--brand-purple), var(--brand-purple-deep));
   color: #fff;

@@ -1,22 +1,4 @@
-/**
- * The small-size StackChips mark: the Bungee "S" from the wordmark, alone,
- * with its yellow baseline rule.
- *
- * The full wordmark (StackChipsLogo / components/brand/stackchips-logo.tsx)
- * spells out both words. Rendered at the ~50px a header row allows, that
- * collapses into a smudge (verified against a real 1440x900 render), so the
- * header gets this instead: one glyph, unmistakable at any size, standing in
- * for the name the wordmark would have been trying to spell.
- *
- * Same art as app/icon.svg, minus its badge plate: this mark sits directly
- * on the app's own chrome rather than needing a background of its own, so
- * keep the two in step. Inline SVG rather than a shipped asset, same call as
- * components/card-back-art.tsx: it's a handful of paths and inherits nothing
- * from the cascade that could surprise it. Outlined from the real
- * Bungee-Regular glyph (see public/brand/concepts/neon-marquee/README.md for
- * how), not <text> with a font-family, so there is no fallback-font risk if
- * Bungee is slow or fails to load.
- */
+/** The "S" alone, for sizes where the full wordmark collapses into a smudge. */
 export function StackChipsMark({ size = 40 }: { size?: number }) {
   return (
     <svg

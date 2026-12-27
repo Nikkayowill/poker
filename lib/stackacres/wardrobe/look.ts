@@ -1,7 +1,6 @@
 /**
- * Checking and comparing looks. Pure: the server runs `normalizeLook` on every
- * save so a request can only ever name things the catalogue has, in colours
- * they come in, on a body they are drawn for, and paid items the player owns.
+ * Checking and comparing looks. The server runs `normalizeLook` on every save, so a request can only name pieces
+ * the catalogue has and the player owns.
  */
 
 import {
@@ -17,7 +16,6 @@ import {
   type WardrobeSlot,
 } from "./types";
 
-/** How an owned paid item is recorded in player_cosmetics. */
 export function wardrobeCosmeticId(itemId: string): string {
   return `farmer:${itemId}`;
 }
@@ -26,19 +24,15 @@ export function wardrobeItem(catalogue: WardrobeCatalogue, id: string): Wardrobe
   return catalogue.items.find((item) => item.id === id) ?? null;
 }
 
-/** Items that go in a slot on a body, in catalogue order. */
 export function itemsFor(catalogue: WardrobeCatalogue, slot: WardrobeSlot, body: WardrobeBody): WardrobeItem[] {
   return catalogue.items.filter((item) => item.slot === slot && item.bodies.includes(body));
 }
 
-/** Whether the player may wear it: free, bought, or earned through Town Revival (./earned.ts). An earned-only
- *  piece has no price and is wearable only once earned. */
 export function isWearable(item: WardrobeItem, owned: ReadonlySet<string>): boolean {
   if (item.earned) return owned.has(wardrobeCosmeticId(item.id));
   return item.price === null || owned.has(wardrobeCosmeticId(item.id));
 }
 
-/** Whether an item can be worn in a colour: one of the colours it ships in. */
 export function colourAllowed(item: WardrobeItem, colour: unknown): colour is string {
   return typeof colour === "string" && item.colours.includes(colour);
 }
@@ -53,11 +47,7 @@ function pickOf(raw: unknown): { item: unknown; colour: unknown } | null {
   return { item: record.item, colour: record.colour };
 }
 
-/**
- * A look the catalogue can draw and this player may wear, or null. `owned`
- * holds player_cosmetics ids; pass `null` to skip the ownership check (a try-on
- * preview, never a save).
- */
+/** `owned` holds player_cosmetics ids; pass `null` to skip the ownership check (a try-on preview, never a save). */
 export function normalizeLook(
   raw: unknown,
   catalogue: WardrobeCatalogue,
@@ -95,7 +85,6 @@ export function normalizeLook(
   return { body, picks };
 }
 
-/** A stable key for a look: equal looks, equal keys. Used to cache baked sheets. */
 export function lookKey(look: FarmerLook): string {
   return [look.body, ...WARDROBE_SLOTS.map((slot) => `${slot}=${look.picks[slot].item ?? "-"}/${look.picks[slot].colour ?? "-"}`)].join(".");
 }
@@ -104,22 +93,6 @@ export function sameLook(a: FarmerLook, b: FarmerLook): boolean {
   return lookKey(a) === lookKey(b);
 }
 
-/**
- * Switching body keeps every pick the new body can wear and swaps the rest
- * for that slot's first item (or none, where none is allowed).
- */
-export function withBody(look: FarmerLook, body: WardrobeBody, catalogue: WardrobeCatalogue): FarmerLook {
-  const picks = { ...look.picks };
-  for (const slot of WARDROBE_SLOTS) {
-    const current = picks[slot].item ? wardrobeItem(catalogue, picks[slot].item!) : null;
-    if (!current || current.bodies.includes(body)) continue;
-    const first = itemsFor(catalogue, slot, body).find((item) => item.price === null);
-    picks[slot] = OPTIONAL_SLOTS.includes(slot) || !first ? { item: null, colour: null } : { item: first.id, colour: first.colours[0] ?? null };
-  }
-  return { body, picks };
-}
-
-/** Wearing another item in a slot: keeps the colour if the new item comes in it. */
 export function withItem(look: FarmerLook, slot: WardrobeSlot, item: WardrobeItem | null): FarmerLook {
   const colour = look.picks[slot].colour;
   const pick: WardrobePick = item
@@ -132,18 +105,11 @@ export function withColour(look: FarmerLook, slot: WardrobeSlot, colour: string)
   return { ...look, picks: { ...look.picks, [slot]: { ...look.picks[slot], colour } } };
 }
 
-/** A fresh wardrobe: today's farmer and empty outfit slots. */
-export function startingWardrobe(catalogue: WardrobeCatalogue): FarmerWardrobeState {
+function startingWardrobe(catalogue: WardrobeCatalogue): FarmerWardrobeState {
   return { look: catalogue.defaultLook, outfits: Array.from({ length: OUTFIT_SLOTS }, () => null) };
 }
 
-/**
- * The look with each piece that can't be worn here swapped for what that slot
- * starts with, keeping everything else. A piece Town Revival earned on one farm
- * save is not worn on another until it is earned there too, but the farmer
- * keeps their body, hair and the rest of the outfit.
- */
-export function wearableLook(look: FarmerLook, catalogue: WardrobeCatalogue, owned: ReadonlySet<string>): FarmerLook {
+function wearableLook(look: FarmerLook, catalogue: WardrobeCatalogue, owned: ReadonlySet<string>): FarmerLook {
   const picks = { ...look.picks };
   for (const slot of WARDROBE_SLOTS) {
     const id = picks[slot].item;
@@ -162,14 +128,8 @@ export function wearableLook(look: FarmerLook, catalogue: WardrobeCatalogue, own
 }
 
 /**
- * A stored wardrobe read back, with anything the catalogue no longer has
- * dropped: a bad look becomes the default, a bad outfit an empty slot. A farm
- * always loads.
- *
- * With `owned`, what is returned is what can be worn here: a piece not owned in
- * this save is swapped out of the look and the outfits (`wearableLook`). Pass
- * `null` to read the wardrobe as stored, for writing back: a piece earned on
- * another save stays in it.
+ * Drops anything the catalogue no longer has. With `owned`, pieces not owned on this save are swapped out; pass
+ * `null` to read it as stored for writing back, or a piece earned on another save is lost.
  */
 export function readWardrobe(raw: unknown, catalogue: WardrobeCatalogue, owned: ReadonlySet<string> | null): FarmerWardrobeState {
   const start = startingWardrobe(catalogue);

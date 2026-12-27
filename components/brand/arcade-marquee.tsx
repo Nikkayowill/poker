@@ -1,19 +1,8 @@
 import type { CSSProperties } from "react";
 import { StackChipsLogo } from "@/components/brand/stackchips-logo";
 
-/**
- * The sign-in wordmark as a lit arcade marquee: the wordmark inside a sign
- * box with gold bulbs chasing round its edge and "Online arcade" under it.
- *
- * The bulbs are laid out by CSS alone (a flex row or column per side), so
- * there's nothing to measure and it renders the same on the server. They are
- * numbered clockwise from the top-left corner and each gets its number as
- * `--bulb`, which the CSS turns into a staggered start so the light runs
- * round the frame. The CSS lap length assumes 36 bulbs; change both together.
- */
 const TOP = 15;
 const SIDE = 3;
-// 15 + 3 + 15 + 3 = 36 bulbs.
 
 type Side = "top" | "right" | "bottom" | "left";
 const SIDES: { side: Side; count: number }[] = [

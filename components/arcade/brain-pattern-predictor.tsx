@@ -32,7 +32,7 @@ function Controls() {
       key={verdict?.key}
     >
       {options.map((option, i) => (
-        <SoundButton key={i} sound="tap" className="brain-option" disabled={disabled} onClick={() => answer(option)}>
+        <SoundButton key={i} className="brain-option" disabled={disabled} onClick={() => answer(option)}>
           {option} <kbd>{i + 1}</kbd>
         </SoundButton>
       ))}
@@ -50,11 +50,9 @@ export function BrainPatternPredictor() {
   return (
     <BrainStreak
       gameId="pattern-predictor"
-      apiPath="/api/brain-pattern-predictor"
       title="Pattern Predictor"
       lobbyBlurb="A number sequence hides a rule. Pick what comes next. Keep going as long as you keep guessing right."
-      helpTitle="Pattern Predictor"
-      helpBody={
+      help={
         <>
           <p>
             A row of numbers follows a hidden rule. Early on it&apos;s adding or multiplying by the
@@ -66,8 +64,8 @@ export function BrainPatternPredictor() {
         </>
       }
       scoreNoun="in a row"
-      promptSlot={<Prompt />}
-      controlsSlot={<Controls />}
+      prompt={<Prompt />}
+      controls={<Controls />}
       pressureRules={PRESSURE_RULES}
     />
   );

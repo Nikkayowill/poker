@@ -19,11 +19,6 @@ import type { ContractActionResult } from "./TownContractsModal";
 
 type Step = "hello" | "price" | "loan" | "sold";
 
-/**
- * The Market's owner, at the store, selling it (lib/stackacres/market-deal.ts). He greets you, you tell him you
- * farm nearby, he names the price, and you pay in cash or put something down and owe him the rest. The server
- * takes the Gold and hands over the store; nothing here is trusted but what the buttons ask for.
- */
 export function MarketOwnerSheet({
   gold,
   unlimitedGold,
@@ -55,7 +50,6 @@ export function MarketOwnerSheet({
     setRefused(null);
     const result = await act(action);
     setBusy(false);
-    // He nods on the sale and shakes his head when it falls through.
     setGesture({ kind: result.ok ? "nod" : "shake", nonce: Date.now() });
     if (result.ok) go("sold", OWNER_LINES.sold);
     else setRefused(result.message);

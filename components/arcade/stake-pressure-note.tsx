@@ -8,10 +8,6 @@ import {
   type StakePressure,
 } from "@/lib/arcade/stake-pressure";
 
-/**
- * The lobby line that tells a player what their stake changes. Each game
- * passes the rules its own bands add; nothing shows under 10k.
- */
 export function StakePressureNote({
   wager,
   rules,

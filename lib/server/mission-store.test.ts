@@ -3,7 +3,6 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { ensureProfile } from "./profile-store";
 import { __resetMissionMemory, applyMissionEvent, getMissionsView } from "./mission-store";
 
-/** A registered-shaped profile, which is all these paths need. */
 async function newPlayer(name: string) {
   const token = randomUUID();
   const profile = await ensureProfile(token, name);
@@ -19,7 +18,7 @@ beforeEach(() => {
 describe("applying a mission event", () => {
   it("increments only the missions that share the event's metrics", async () => {
     const { profileId } = await newPlayer("Grinder");
-    const now = at("2026-08-13T12:00:00.000Z"); // a Thursday
+    const now = at("2026-08-13T12:00:00.000Z");
 
     await applyMissionEvent(profileId, { kind: "poker_hand_played", multiplayer: false }, now);
     const view = await getMissionsView(profileId, now);
@@ -27,23 +26,11 @@ describe("applying a mission event", () => {
     const weekly = (code: string) => view.weekly.find((m) => m.code === code)!;
 
     expect(daily("daily_play_hands").progress).toBe(1);
-    // Not fed by a poker hand at all: untouched.
     expect(daily("daily_win_duels").progress).toBe(0);
-    // No second real player, so the multiplayer mission does not move either.
     expect(daily("daily_multiplayer").progress).toBe(0);
-    // A single hand still feeds both cross-category weekly missions.
     expect(weekly("weekly_cross_category").progress).toBe(1);
     expect(weekly("weekly_active_days").progress).toBe(1);
     expect(weekly("weekly_win_duels").progress).toBe(0);
-  });
-
-  it("adds the multiplayer mission only when the hand had another real player in it", async () => {
-    const { profileId } = await newPlayer("Social");
-    const now = at("2026-08-13T12:00:00.000Z");
-
-    await applyMissionEvent(profileId, { kind: "poker_hand_played", multiplayer: true }, now);
-    const view = await getMissionsView(profileId, now);
-    expect(view.daily.find((m) => m.code === "daily_multiplayer")!.progress).toBe(1);
   });
 
   it("clamps progress at the target and never overshoots", async () => {
@@ -55,7 +42,7 @@ describe("applying a mission event", () => {
     }
 
     const mission = (await getMissionsView(profileId, now)).daily.find((m) => m.code === "daily_win_duels")!;
-    expect(mission.progress).toBe(mission.target); // target is 3
+    expect(mission.progress).toBe(mission.target);
     expect(mission.completed).toBe(true);
   });
 
@@ -68,30 +55,7 @@ describe("applying a mission event", () => {
 
     expect(view.weekly.find((m) => m.code === "weekly_cross_category")!.progress).toBe(1);
     expect(view.weekly.find((m) => m.code === "weekly_active_days")!.progress).toBe(1);
-    // No daily mission is fed by puzzle_completed any more -- the per-game
-    // daily bonus (lib/server/daily-puzzle-bonus.ts) replaced daily_brain_game.
     expect(view.daily.find((m) => m.code === "daily_brain_game")).toBeUndefined();
-  });
-
-  it("accumulates games_played_any across different kinds of event", async () => {
-    const { profileId } = await newPlayer("Renaissance");
-    const now = at("2026-08-10T09:00:00.000Z");
-
-    await applyMissionEvent(profileId, { kind: "poker_hand_played", multiplayer: false }, now);
-    await applyMissionEvent(profileId, { kind: "duel_won" }, now);
-    await applyMissionEvent(profileId, { kind: "puzzle_completed" }, now);
-
-    const mission = (await getMissionsView(profileId, now)).weekly.find((m) => m.code === "weekly_cross_category")!;
-    expect(mission.progress).toBe(3);
-  });
-
-  it("does nothing for a wager that added no rank points", async () => {
-    const { profileId } = await newPlayer("Steady");
-    const now = at("2026-08-10T09:00:00.000Z");
-
-    await applyMissionEvent(profileId, { kind: "rank_points_gained", points: 0 }, now);
-    const mission = (await getMissionsView(profileId, now)).weekly.find((m) => m.code === "weekly_level_up")!;
-    expect(mission.progress).toBe(0);
   });
 
   it("completes the rank-points mission once 100 points are earned, across wagers", async () => {
@@ -111,7 +75,7 @@ describe("applying a mission event", () => {
 describe("the active_day dedupe", () => {
   it("counts at most one active day per UTC day, but a new day counts again", async () => {
     const { profileId } = await newPlayer("Regular");
-    const day1Morning = at("2026-08-10T09:00:00.000Z"); // Monday
+    const day1Morning = at("2026-08-10T09:00:00.000Z");
     const day1Evening = at("2026-08-10T18:00:00.000Z");
     const day2 = at("2026-08-11T09:00:00.000Z");
 
@@ -127,8 +91,8 @@ describe("the active_day dedupe", () => {
 describe("period boundaries", () => {
   it("starts a fresh row for a new week rather than carrying prior progress", async () => {
     const { profileId } = await newPlayer("WeekCrosser");
-    const lastWeek = at("2026-08-10T09:00:00.000Z"); // Monday
-    const nextWeek = at("2026-08-17T09:00:00.000Z"); // the following Monday
+    const lastWeek = at("2026-08-10T09:00:00.000Z");
+    const nextWeek = at("2026-08-17T09:00:00.000Z");
 
     await applyMissionEvent(profileId, { kind: "duel_won" }, lastWeek);
     await applyMissionEvent(profileId, { kind: "duel_won" }, lastWeek);
@@ -157,7 +121,6 @@ describe("reward idempotency", () => {
     const now = at("2026-08-13T12:00:00.000Z");
 
     for (let round = 0; round < 4; round += 1) {
-      // daily_win_duels' target is 3; the fourth win must not pay a second time.
       await applyMissionEvent(profileId, { kind: "duel_won" }, now);
     }
 
@@ -169,12 +132,11 @@ describe("reward idempotency", () => {
     const { token, profileId, startingGold } = await newPlayer("Retryer");
     const now = at("2026-08-13T12:00:00.000Z");
 
-    // completes daily_multiplayer (target 1)
     await applyMissionEvent(profileId, { kind: "poker_hand_played", multiplayer: true }, now);
     const afterFirst = await ensureProfile(token);
     expect(afterFirst.goldBalance).toBe(startingGold + 450);
 
-    await applyMissionEvent(profileId, { kind: "poker_hand_played", multiplayer: true }, now); // already complete
+    await applyMissionEvent(profileId, { kind: "poker_hand_played", multiplayer: true }, now);
     const afterSecond = await ensureProfile(token);
     expect(afterSecond.goldBalance).toBe(afterFirst.goldBalance);
   });

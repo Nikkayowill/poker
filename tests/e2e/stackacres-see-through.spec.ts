@@ -1,15 +1,6 @@
 import { expect, test, type Page } from "./fixtures";
 import { admitGuest, openSave } from "./farm";
 
-/**
- * Seeing the farmer behind the house and the trees.
- *
- * Which pixels count and how fast the fade runs are covered by
- * lib/stackacres-td/see-through.test.ts. What only the real map can say is
- * that the house and a tree really do go see-through when he stands behind
- * them, and come back when he steps out in front.
- */
-
 interface Sight {
   base: { x: number; y: number };
   alpha: number;
@@ -35,8 +26,6 @@ function standAt(page: Page, at: { x: number; y: number }): Promise<void> {
   );
 }
 
-// Where he stands to be behind each, from its base point: the farmhouse's roof is open ground he walks in behind,
-// 90px up; a tree's crown covers him a step north of its foot.
 const BEHIND: Record<string, { dx: number; dy: number }> = { farmhouse: { dx: 0, dy: -90 }, "tree:homestead-1": { dx: 0, dy: -14 } };
 
 for (const tag of ["farmhouse", "tree:homestead-1"]) {
@@ -47,11 +36,9 @@ for (const tag of ["farmhouse", "tree:homestead-1"]) {
     expect(start).not.toBeNull();
     const { base } = start!;
 
-    // Up under its picture, behind it.
     await standAt(page, { x: base.x + BEHIND[tag].dx, y: base.y + BEHIND[tag].dy });
     await expect.poll(async () => (await sight(page, tag))!.alpha).toBeLessThan(0.6);
 
-    // Out in front of it he is drawn over it, and it is solid again.
     await standAt(page, { x: base.x, y: base.y + 24 });
     await expect.poll(async () => (await sight(page, tag))!.alpha, { timeout: 15_000 }).toBe(1);
   });
@@ -62,7 +49,6 @@ test("the farmhouse stays solid while the farmer stands in its doorway or beside
   await openSave(page);
   const { base } = (await sight(page, "farmhouse"))!;
 
-  // On the steps the porch is behind him, not over him.
   await standAt(page, { x: base.x, y: base.y + 20 });
   await page.waitForTimeout(600);
   expect((await sight(page, "farmhouse"))!.alpha).toBe(1);

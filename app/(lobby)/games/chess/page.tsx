@@ -6,7 +6,6 @@ export const metadata: Metadata = {
   title: "Chess · StackChips",
 };
 
-/** `(lobby)` is a route group, so the URL is /games/chess -- the parens are not a path segment. */
 export default function ChessDuelPage() {
   return (
     <DuelShell

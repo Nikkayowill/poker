@@ -20,7 +20,6 @@ interface RankedAvatarIdentity {
   avatarCosmetic: string;
 }
 
-/** One row of either board: a player's rank points, with the tier and difficulty they read as. */
 interface RankEntry extends RankedAvatarIdentity {
   profileId: string;
   rank: number;
@@ -56,12 +55,6 @@ function Avatar({ displayName, accent }: { displayName: string; accent: string }
   );
 }
 
-/**
- * Top 3 get the player's real equipped character portrait, the same art the
- * table draws at their seat -- everyone else keeps the plain initials disc.
- * Structure only: this is still the same row shape/slot as `Avatar`, just a
- * different element filling it.
- */
 function RankAvatar({ entry }: { entry: RankedAvatarIdentity & { rank: number; displayName: string; accent: string } }) {
   if (entry.rank > 3) return <Avatar displayName={entry.displayName} accent={entry.accent} />;
   return <ProfileAvatar profile={entry} className="leaderboard-avatar-photo" />;
@@ -85,11 +78,6 @@ function RankRow({ entry, mine }: { entry: RankEntry; mine: boolean }) {
   );
 }
 
-/**
- * Rows shown while a tab's own entries are still loading. Without them nothing
- * rendered at all (neither the table, the empty state, nor an error, since
- * `empty` is defined as `!loading && !error && count === 0`).
- */
 function LeaderboardRowsSkeleton({ fading }: { fading: boolean }) {
   return (
     <div className={clsx("leaderboard-table", fading && "leaderboard-table-fading")} aria-hidden="true">
@@ -105,18 +93,6 @@ function LeaderboardRowsSkeleton({ fading }: { fading: boolean }) {
   );
 }
 
-/**
- * Public rankings, ordered by rank points from solo wagers. Entertainment
- * only, same as the Gold it's built from.
- *
- * `embedded` is for the phone lobby's leaderboard pane
- * (components/lobby/mobile-shell.tsx), which renders this component rather than
- * a second copy of it. It swaps the page `<main>` for a div (PokerApp already
- * owns the page's), demotes the h1 to an h2 (the pane is not the document's
- * top-level heading), and drops the "← Back to the table" link, which would
- * navigate out of the shell the player is standing in. Defaults to the route's
- * behaviour, so `app/leaderboard/page.tsx` is unchanged.
- */
 export function Leaderboard({ embedded = false }: { embedded?: boolean } = {}) {
   const [board, setBoard] = useState<Board>("global");
   const [entries, setEntries] = useState<RankEntry[]>([]);
@@ -125,8 +101,6 @@ export function Leaderboard({ embedded = false }: { embedded?: boolean } = {}) {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
-  // Aborted when the tab changes, so an older tab's answer can't land last
-  // and fill this one, and can't clear `loading` while this one is still out.
   const load = useCallback(async (next: Board, signal: AbortSignal) => {
     setLoading(true);
     setError(null);
@@ -168,8 +142,6 @@ export function Leaderboard({ embedded = false }: { embedded?: boolean } = {}) {
   const mineIsRanked = mine !== null && entries.some((entry) => entry.profileId === mine.profileId);
   const empty = !loading && !error && entries.length === 0;
 
-  // The hold keeps a same-tab reload (already cached, resolves almost
-  // instantly) from flashing the skeleton for a single frame.
   const rowsPhase = useMinHoldFade(loading && entries.length === 0, { minMs: 300, fadeMs: 200 });
 
   const Shell = embedded ? "div" : "main";
@@ -181,9 +153,6 @@ export function Leaderboard({ embedded = false }: { embedded?: boolean } = {}) {
         <div>
           <div className="lobby-kicker">Standings</div>
           <Heading>The leaderboard.</Heading>
-          {/* Em dash here, not the double-hyphen comment idiom: this is
-              rendered prose, and a literal double hyphen would print as
-              a double hyphen. */}
           <p>
             {board === "global"
               ? "Ranked by solo wins. A win at harder stakes counts for far more."

@@ -1,34 +1,6 @@
 /**
- * The Journal: the one place that answers "what now, and why does it matter".
- *
- * StackAcres had five surfaces that each claimed to say what to do next --
- * the chapter chip (./chapters.ts), a locked shop row (./shop-locks.ts), a
- * locked seed (./seed-unlocks.ts), a traveler's bubble (./story/) and the
- * Town Board (./contracts.ts) -- and no way to tell which of them mattered.
- * Worse, only the first of those was ever on screen without walking
- * somewhere, and it names buildings alone, so the whole expansion half of
- * the progression model (Standing, the five milestone flags, who arrives
- * when) was computed on the server, shipped in `StackAcresView.story.level`,
- * and rendered nowhere at all.
- *
- * Three blocks, which is the whole design:
- *
- *   now     one reactive line. Ray notices what the farm is doing rather
- *           than issuing an errand -- the difference Kayo asked for on
- *           2026-09-21. Everything that finished while the player was away
- *           (jars, a vat batch, hungry animals, a fillable order) sorts
- *           above everything that is merely a good idea, so the top line
- *           doubles as the return-loop signal the farm never had.
- *   farm    the production track: the chapters, what each building costs,
- *           where it goes up and what it opens.
- *   reach   the expansion track: Standing, the five flags, and who the next
- *           one brings.
- *
- * PURE, AND DERIVED FROM THE SNAPSHOT THE SERVER ALREADY SENDS. Nothing here
- * is stored, nothing here is authoritative, and nothing here moves Gold. It
- * reads exactly the atoms the optimistic layer already patches
- * (./optimistic-actions.ts), so a journal line reflects a tap at the same
- * instant the world does and there is no second source of truth to drift.
+ * The Journal: answers "what now, and why does it matter". Derived from the farm; it stores nothing and moves no
+ * Gold. Anything that finished while the player was away sorts first.
  */
 
 import type { CommunitySupply } from "./institutions";
@@ -54,7 +26,7 @@ import { stackacresStockPrice } from "./market";
 import {
   STACKACRES_QUEST_FLAGS,
   STACKACRES_QUEST_LABELS,
-  nextReachableStackAcresMilestone,
+  nextStackAcresMilestone,
   stackacresMilestone,
   stackacresQuestFlags,
   type StackAcresQuestFlag,
@@ -68,47 +40,22 @@ import { TRAVELER_CATALOGUE, TRAVELER_IDS, type TravelerId } from "./story/trave
 import { SKILL_IDS, skillProgress, type SkillProgress, type SkillXp } from "./skills";
 import { MARKET_PRICE, goldLabel, ownerVisit, tillShareLabel } from "./market-deal";
 
-/* ------------------------------------------------------------------ */
-/* The one line                                                        */
-/* ------------------------------------------------------------------ */
-
-/**
- * Why the top line is saying what it is saying, in priority order. The enum
- * IS the ladder: `CUE_ORDER` below is read off it, so adding a cue means
- * deciding where it sits rather than remembering to update a second list.
- */
 export type JournalCueKind =
-  /** An animal is going hungry. A loss if ignored, so it outranks everything. */
   | "hungry"
-  /** Something finished while the player was away and is waiting to be taken. */
   | "collect"
-  /** The open town order can be filled right now. */
   | "contract"
-  /** The supply bus is at the market square and still wants something. */
   | "bus"
-  /** A hog or steer is ready to sell at Hank's sale barn. */
   | "ship"
-  /** The supply bus comes soon and the barn is short of what it will want. */
   | "bus-soon"
-  /** Crops are standing ready in the beds. */
   | "harvest"
-  /** Beds have gone dry, so nothing in them is growing. */
   | "water"
-  /** Seed in the barn and nothing planted: Ray's pouch, ready to go in the ground. */
   | "sow"
-  /** Nothing planted and no seed left: Cora sells it at the city market. */
   | "seeds"
-  /** The buildings are up and the chapter's food has not been made yet. */
   | "make"
-  /** The next building is affordable. */
   | "build"
-  /** The next building is short of something, and we know where it comes from. */
   | "gather"
-  /** A traveler is waiting to be met, or has a quest ready to turn in. */
   | "caller"
-  /** Nothing is pressing, so point at the next milestone. */
   | "reach"
-  /** Nothing at all. A brand new farm, or a finished one. */
   | "idle";
 
 const CUE_ORDER: readonly JournalCueKind[] = [
@@ -121,16 +68,10 @@ const CUE_ORDER: readonly JournalCueKind[] = [
   "water",
   "sow",
   "seeds",
-  // Above the farm's own next building. Ray, Pierre and Ivy are how the game teaches itself: a person
-  // waiting to be met, or holding a finished quest, is worth more than another line about Wood. Only a
-  // traveler who is waiting or ready lands here; a quest still in progress never outranks the building
-  // it may depend on. Their lines stay optional (./story/quests.ts), and the Journal sheet still lists
-  // every building the farm needs.
   "caller",
   "make",
   "build",
   "gather",
-  // A bus a day off is a reminder, not an order: it never pushes the farm's own next step off the top.
   "bus-soon",
   "reach",
   "idle",
@@ -138,144 +79,88 @@ const CUE_ORDER: readonly JournalCueKind[] = [
 
 export interface JournalCue {
   readonly kind: JournalCueKind;
-  /** Ray's voice, one or two sentences. Never an instruction the farm cannot take. */
   readonly line: string;
-  /** The first sentence alone, for the chip. The chip is one line of nowrap
-   *  text at phone width, and a line that ellipsises mid-word loses exactly
-   *  the half that says what to do. The sheet shows `line` in full. */
   readonly short: string;
-  /** A short place chip, or null when the line needs no direction. */
   readonly where: string | null;
 }
 
-/** A cue, with its chip form worked out. Every push below goes through this. */
 function cue(kind: JournalCueKind, line: string, where: string | null = null): JournalCue {
   const stop = line.indexOf(". ");
   return { kind, line, short: stop === -1 ? line : line.slice(0, stop + 1), where };
 }
 
-/* ------------------------------------------------------------------ */
-/* The two tracks                                                      */
-/* ------------------------------------------------------------------ */
-
 export interface JournalStep extends BuildCost {
   readonly built: boolean;
-  /** "Opens Potato, Carrot and Onion seeds", or null. */
   readonly opens: string | null;
 }
 
-export interface JournalChapter {
+interface JournalChapter {
   readonly number: number;
   readonly title: string;
   readonly blurb: string;
   readonly done: boolean;
   readonly current: boolean;
   readonly steps: readonly JournalStep[];
-  /** What to do next once the buildings are up but the food isn't made. Null otherwise. */
   readonly goal: GoalCue | null;
 }
 
-export interface JournalReachStep {
+interface JournalReachStep {
   readonly flag: StackAcresQuestFlag;
-  /** The imperative label the shop and the traveler bubbles already use. */
   readonly label: string;
   readonly done: boolean;
-  /** "300 Gold + 15 Wood + 5 Stone" for a flag that is bought, else null.
-   *  A rung a player is told to reach without the price is not a goal. */
   readonly cost: string | null;
-  /** What that price asks for, line by line, against what the farm holds.
-   *  Empty when the flag is not bought. */
   readonly lines: readonly BuildLine[];
-  /** Travelers who arrive on this flag by name, rather than on a count. */
   readonly brings: readonly string[];
 }
 
-export interface JournalCaller {
+interface JournalCaller {
   readonly traveler: TravelerId;
   readonly name: string;
-  /** Waiting to be met, holding a quest, or holding a finished one. */
   readonly state: "waiting" | "working" | "ready";
-  /** The quest title while one is open. Null before they have been met. */
   readonly detail: string | null;
 }
 
-/**
- * One capacity that fills while the player is away, and how full it is.
- *
- * THE RETURN LOOP, MADE READABLE. The farm already banks kitchen batches,
- * ages jars, regrows trees and lets animals get hungry between sittings, and
- * every one of those was legible only by opening its own panel. A player who
- * cannot see a meter filling has no reason to come back to it.
- */
-export interface JournalWaiting {
+interface JournalWaiting {
   readonly key: string;
   readonly label: string;
-  /** One short phrase: "9 of 12 jars", "3 of 4 ready to chop". */
   readonly detail: string;
-  /** 0..1, for a meter. Null for a row that is a count rather than a fill. */
   readonly fill: number | null;
-  /** True when there is something to collect or tend right now. */
   readonly ready: boolean;
 }
 
 export interface JournalView {
   readonly now: JournalCue;
-  /** Capacities that fill while the player is away. Empty on a farm with
-   *  nothing to come back to. */
   readonly waiting: readonly JournalWaiting[];
   readonly newFarm: boolean;
-  /** The production track. */
   readonly chapters: readonly JournalChapter[];
-  /** The chapter the chip names, or null once all six are done. */
-  readonly currentChapter: JournalChapter | null;
-  /** 0..1 on the next building, for the chip's bar. 1 when there is none. */
-  readonly readiness: number;
-  /** Standing, as the travelers count it: 1 on a fresh farm, 6 at the top. */
   readonly standing: number;
   readonly standingMax: number;
   readonly reach: readonly JournalReachStep[];
-  /** What earning any one more flag opens, whichever flag it turns out to be. */
   readonly nextMilestoneOpens: readonly string[];
   readonly callers: readonly JournalCaller[];
-  /** Today's and this week's Farm Board lines, in board order, exactly as
-   *  the server counted them. Empty when there is no board to show -- a
-   *  farm read that could not reach one, or a snapshot that has not landed.
-   *  The board belongs here rather than on its own panel: the Journal is
-   *  already the one place that answers "what now", and a sixth competing
-   *  surface is the problem this file's own header exists about. */
   readonly board: readonly FarmBoardLine[];
-  /** The supply bus: where it is in its calendar and what it wants. Null before the first snapshot. */
   readonly bus: JournalBus | null;
-  /** The road to owning the Market, or what is left owed on it. Null before a snapshot, and once it is paid for. */
   readonly market: JournalMarket | null;
-  /** Each skill, its level and how far it is to the next. */
   readonly skills: readonly SkillProgress[];
-  /** What the farm has sent the shelter and the grocery. Null until something has been delivered. */
   readonly community: CommunitySupply | null;
-  /** The four institutions and their stages, shown once the farm has delivered anything or repaired a stage. */
   readonly revival: RevivalStages | null;
 }
 
-/** One line of the road to the Market. */
-export interface JournalMarketStep {
+interface JournalMarketStep {
   readonly text: string;
   readonly done: boolean;
 }
 
 export interface JournalMarket {
-  /** Still saving up and buying, or paying a loan off. */
   readonly kind: "road" | "loan";
   readonly title: string;
   readonly gold: number;
-  /** What it costs, or what is owed. */
   readonly target: number;
-  /** 0..1 for the bar. */
   readonly fill: number;
   readonly steps: readonly JournalMarketStep[];
 }
 
-/** The road to the Market as the Objectives sheet shows it (lib/stackacres/market-deal.ts). */
-export function journalMarket(input: JournalInput): JournalMarket | null {
+function journalMarket(input: JournalInput): JournalMarket | null {
   const market = input.market;
   if (!market) return null;
   if (market.owned) {
@@ -315,7 +200,6 @@ export function journalMarket(input: JournalInput): JournalMarket | null {
   };
 }
 
-/** The supply bus as the Journal reads it: the server's view, where it is in its calendar and the game hour. */
 export interface JournalBus {
   readonly view: StackAcresSupplyBusView;
   readonly phase: BusPhase;
@@ -324,57 +208,31 @@ export interface JournalBus {
 
 export interface JournalInput {
   readonly gold: number;
-  /** Units delivered to the shelter and the grocery, off the last snapshot. Left out before one lands. */
   readonly community?: CommunitySupply;
-  /** How far each Town Revival institution has been repaired, off the last snapshot. */
   readonly revival?: RevivalStages;
-  /** The Market: whether it is the player's, what is still owed on it, and the game day and hour. Left out
-   *  before the first snapshot lands. */
   readonly market?: { readonly owned: boolean; readonly loanOwed: number; readonly day: number; readonly hour: number };
   readonly inventory: StackAcresInventory;
   readonly built: ReadonlySet<MachineKind>;
-  /** The chapter foods made at least once, off the last snapshot. */
   readonly made: ReadonlySet<ChapterGoal>;
   readonly units: readonly StackAcresUnitSnapshot[];
   readonly contract: StackAcresContractRow | null;
   readonly vat: VatContainer | null;
   readonly cellar: VatContainer | null;
-  /** Null until the first snapshot lands. The journal still renders. */
   readonly story: StackAcresStoryView | null;
   readonly progress: StackAcresShopProgress;
-  /** Everything that refills on its own, for the "waiting" block. Required
-   *  rather than defaulted: a silently-empty list would read as "nothing is
-   *  waiting" on a farm that has plenty. */
   readonly machines: readonly StackAcresMachineSnapshot[];
-  /** The clock the kitchen's bank is measured against. Passed rather than
-   *  read here so the whole module stays a pure function of its input. */
   readonly nowMs: number;
   readonly woodNodes: readonly { readonly ready: boolean }[];
   readonly stoneNodes: readonly { readonly ready: boolean }[];
   readonly forageNodes: readonly { readonly ready: boolean }[];
-  /** A farm on its first visit. Nobody has been away from it yet. */
   readonly newFarm?: boolean;
-  /** Seed held and not yet planted, by crop. */
   readonly seedStock: SeedStock;
-  /** Water left in the can. Left out, the can counts as full. */
   readonly water?: number;
-  /** The board off the last snapshot, or null before one has landed. Server
-   *  truth, passed in rather than derived, the same posture `story` above
-   *  takes -- nothing here can work out what today's draw was. */
   readonly farmBoard: FarmBoardView | null;
-  /** The next acre's price off the last snapshot. Breaking ground in the
-   *  Crop Fields needs a bought acre, so this is that milestone's price.
-   *  Null or left out when the farm owns every acre. */
   readonly acrePrice?: AcrePrice | null;
-  /** The supply bus, when a snapshot has landed. Left out, the Journal says nothing about it. */
   readonly bus?: JournalBus | null;
-  /** XP in each skill off the last snapshot. Left out, every skill reads level 0. */
   readonly skills?: SkillXp;
 }
-
-/* ------------------------------------------------------------------ */
-/* The production track                                                */
-/* ------------------------------------------------------------------ */
 
 function journalChapters(input: JournalInput): JournalChapter[] {
   let currentFound = false;
@@ -392,31 +250,11 @@ function journalChapters(input: JournalInput): JournalChapter[] {
   });
 }
 
-/** The first building still to build in the current chapter, or null. */
 function nextBuilding(chapters: readonly JournalChapter[]): JournalStep | null {
   const current = chapters.find((chapter) => chapter.current);
   return current?.steps.find((step) => !step.built) ?? null;
 }
 
-/**
- * How close the next building is, as the worst of its lines. A building with
- * Gold and Wood is only as ready as whichever is furthest behind, which is
- * what the chip's bar has to show or it reads as nearly-done on a farm with
- * the Gold and none of the Wood.
- */
-function buildReadiness(step: JournalStep | null): number {
-  if (!step) return 1;
-  return step.lines.reduce(
-    (worst, line) => Math.min(worst, line.need === 0 ? 1 : Math.min(1, line.have / line.need)),
-    1,
-  );
-}
-
-/* ------------------------------------------------------------------ */
-/* The expansion track                                                 */
-/* ------------------------------------------------------------------ */
-
-/** Travelers whose arrival is pinned to one named flag rather than a count. */
 function travelersOnFlag(flag: StackAcresQuestFlag): string[] {
   return TRAVELER_IDS.filter((id) => {
     const unlock = TRAVELER_CATALOGUE[id].unlock;
@@ -424,14 +262,6 @@ function travelersOnFlag(flag: StackAcresQuestFlag): string[] {
   }).map((id) => TRAVELER_CATALOGUE[id].name);
 }
 
-/**
- * What one more flag opens, whatever that flag turns out to be.
- *
- * Milestone unlocks count flags in any order (see `stackacresMilestone`'s own
- * header on why the count is not a leading run), so "who arrives next" cannot
- * be pinned to a particular flag -- only to the count going up by one. The
- * flag-specific arrivals live on their own rung instead, in `reach`.
- */
 function opensAtMilestone(count: number): string[] {
   const opens: string[] = [];
   for (const id of TRAVELER_IDS) {
@@ -445,9 +275,6 @@ function opensAtMilestone(count: number): string[] {
   return opens;
 }
 
-/** What a flag costs to earn, or no lines when it is an act rather than a
- *  purchase. The Crop Fields need a bought acre, and the Fold and the Cattle
- *  Pasture open with the first sheep or cow. */
 function reachLines(flag: StackAcresQuestFlag, input: JournalInput): BuildLine[] {
   switch (flag) {
     case "crop_fields_unlocked": {
@@ -505,18 +332,12 @@ function journalCallers(story: StackAcresStoryView | null): JournalCaller[] {
   return callers;
 }
 
-/* ------------------------------------------------------------------ */
-/* What filled up while you were away                                  */
-/* ------------------------------------------------------------------ */
-
 const readyCount = (nodes: readonly { readonly ready: boolean }[]) =>
   nodes.filter((node) => node.ready).length;
 
 function journalWaiting(input: JournalInput): JournalWaiting[] {
   const rows: JournalWaiting[] = [];
 
-  // The Cellar and the Vat take no new batches, so each shows only while an
-  // old one is still inside to collect.
   if (input.cellar?.manifest) {
     const jars = input.cellar.manifest.quantity;
     rows.push({
@@ -548,9 +369,6 @@ function journalWaiting(input: JournalInput): JournalWaiting[] {
     });
   }
 
-  // The machines in each room, as one row per room rather than one per
-  // machine: what the player wants back for is "is there anything in there",
-  // and the room's own sheet lists the rest.
   for (const [place, label] of [["Workshop", "The Workshop"], ["House", "The kitchen"]] as const) {
     if (!roomHasMachines(input.machines, place)) continue;
     const finished = finishedRunCount(input.machines, place, input.nowMs);
@@ -622,16 +440,10 @@ function journalWaiting(input: JournalInput): JournalWaiting[] {
   return rows;
 }
 
-/* ------------------------------------------------------------------ */
-/* The one line, worked out                                            */
-/* ------------------------------------------------------------------ */
-
-/** "a", "a and b", "a, b and c". */
 function listOf(parts: readonly string[]): string {
   return parts.length <= 1 ? (parts[0] ?? "") : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
 }
 
-/** Every cue the farm could truthfully show right now, unsorted. */
 function candidateCues(input: JournalInput, chapters: readonly JournalChapter[]): JournalCue[] {
   const cues: JournalCue[] = [];
 
@@ -641,8 +453,6 @@ function candidateCues(input: JournalInput, chapters: readonly JournalChapter[])
     cues.push(cue("hungry", `${kinds.join(" and ")} need feeding before they go off their cycle.`, "The pens"));
   }
 
-  // Everything that finished behind a door, in the same words as the badge
-  // hanging over that door (./building-cues.ts).
   for (const waiting of buildingCues(input)) cues.push(cue("collect", waiting.line, waiting.where));
 
   const bus = input.bus;
@@ -665,7 +475,6 @@ function candidateCues(input: JournalInput, chapters: readonly JournalChapter[])
     );
   }
 
-  // Hogs and steers are not brought in. They go to the sale barn in town.
   const toSell = input.units.filter((unit) => unit.state === "ready" && isMarketLivestock(unit.stock));
   if (toSell.length > 0) {
     const kinds = [...new Set(toSell.map((unit) => STACKACRES_CATALOGUE[unit.stock].label.toLowerCase()))];
@@ -689,12 +498,9 @@ function candidateCues(input: JournalInput, chapters: readonly JournalChapter[])
     );
   }
 
-  // Nothing planted at all: the first thing to do is get a crop in the ground, and Ray's pouch (or Cora's
-  // stall once it is used up) is where the seed comes from.
   const planted = input.units.some((unit) => !isLivestock(unit.stock));
   if (!planted) {
     const seedCount = Object.values(input.seedStock).reduce((sum, held) => sum + (held ?? 0), 0);
-    // Wheat in the barn is work in hand (the Mill), so it is not "out of seed" until that is used up too.
     const wheatToMill = inventoryQuantity(input.inventory, "wheat") >= RECIPE_CATALOGUE.flour.inputs[0].quantity;
     if (seedCount > 0) {
       cues.push(cue("sow", "The empty bed is waiting. Your seed pouch, the hoe and the well should make a good first experiment."));
@@ -724,7 +530,6 @@ function candidateCues(input: JournalInput, chapters: readonly JournalChapter[])
     if (step.affordable) {
       cues.push(cue("build", `You can put up the ${step.name} now.`, step.place));
     } else {
-      // A short material leads, since it is gathered by hand. Gold is the first line.
       const short = step.lines.find((line, index) => index > 0 && !line.met && line.source !== null);
       const gold = step.lines[0];
       cues.push(
@@ -739,7 +544,7 @@ function candidateCues(input: JournalInput, chapters: readonly JournalChapter[])
     }
   }
 
-  const next = nextReachableStackAcresMilestone(input.progress);
+  const next = nextStackAcresMilestone(input.progress);
   if (next) {
     cues.push(cue("reach", `${STACKACRES_QUEST_LABELS[next]}, and the farm reaches further.`));
   }
@@ -748,35 +553,23 @@ function candidateCues(input: JournalInput, chapters: readonly JournalChapter[])
   return cues;
 }
 
-/** The highest-priority cue the farm can truthfully show. */
-export function journalCue(input: JournalInput, chapters: readonly JournalChapter[]): JournalCue {
+function journalCue(input: JournalInput, chapters: readonly JournalChapter[]): JournalCue {
   const cues = candidateCues(input, chapters);
   for (const kind of CUE_ORDER) {
     const cue = cues.find((candidate) => candidate.kind === kind);
     if (cue) return cue;
   }
-  // CUE_ORDER covers the union and `candidateCues` always pushes "idle", so
-  // this is unreachable; it is a throw rather than a default line so a cue
-  // kind added without a rung fails loudly in a test instead of silently
-  // sorting last.
   throw new Error("no journal cue matched the priority ladder");
 }
 
-/* ------------------------------------------------------------------ */
-/* The whole sheet                                                     */
-/* ------------------------------------------------------------------ */
-
 export function journalView(input: JournalInput): JournalView {
   const chapters = journalChapters(input);
-  const step = nextBuilding(chapters);
   const milestone = stackacresMilestone(input.progress);
   return {
     now: journalCue(input, chapters),
     newFarm: input.newFarm === true,
     waiting: journalWaiting(input),
     chapters,
-    currentChapter: chapters.find((chapter) => chapter.current) ?? null,
-    readiness: buildReadiness(step),
     standing: storyLevel(input.progress),
     standingMax: STORY_MAX_LEVEL,
     reach: journalReach(input),

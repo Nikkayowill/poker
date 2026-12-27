@@ -13,11 +13,11 @@ describe("cosmetic ownership (memory mode)", () => {
   it("buys an item, debits the price, and records ownership once", async () => {
     const token = randomUUID();
     const profile = await ensureProfile(token);
-    await adjustGold(profile.id, 28000); // 30,000 total -- enough for the 25,000 item
+    await adjustGold(profile.id, 28000);
     const funded = await ensureProfile(token);
     const result = await purchaseCosmetic(token, funded, "back-oxblood");
 
-    expect(result.profile.goldBalance).toBe(5000); // 30,000 - 25,000
+    expect(result.profile.goldBalance).toBe(5000);
     expect(result.owned).toContain("back-oxblood");
     expect(result.owned.filter((id) => id === "back-oxblood")).toHaveLength(1);
   });
@@ -44,7 +44,6 @@ describe("cosmetic ownership (memory mode)", () => {
     const profile = await ensureProfile(token);
     await adjustGold(profile.id, 500_000);
     const rich = await ensureProfile(token);
-    // The rule that keeps the best-looking things at the table unbuyable.
     await expect(purchaseCosmetic(token, rich, "back-riverwood"))
       .rejects.toThrow("earned, not bought");
   });
@@ -70,7 +69,7 @@ describe("cosmetic ownership (memory mode)", () => {
   it("equips an owned item and refuses one the player does not own", async () => {
     const token = randomUUID();
     const profile = await ensureProfile(token);
-    await adjustGold(profile.id, 28000); // enough for the 25,000 item
+    await adjustGold(profile.id, 28000);
     const funded = await ensureProfile(token);
     await purchaseCosmetic(token, funded, "back-slate");
 
@@ -78,7 +77,6 @@ describe("cosmetic ownership (memory mode)", () => {
     expect((await equipCosmetic(token, owner, "back-slate")).cardBack).toBe("back-slate");
     expect((await ensureProfile(token)).equipped.cardBack).toBe("back-slate");
 
-    // The store only offers what you own, but the endpoint cannot assume that.
     await expect(equipCosmetic(token, owner, "back-ivory")).rejects.toThrow("don't own");
   });
 
@@ -105,7 +103,7 @@ describe("cosmetic ownership (memory mode)", () => {
   it("assigns an owned chip design to a denomination, and clears it back to the house default", async () => {
     const token = randomUUID();
     const profile = await ensureProfile(token);
-    await adjustGold(profile.id, 20_000); // enough for chip-crimson (20,000)
+    await adjustGold(profile.id, 20_000);
     const funded = await ensureProfile(token);
     await purchaseCosmetic(token, funded, "chip-crimson");
 
@@ -114,8 +112,6 @@ describe("cosmetic ownership (memory mode)", () => {
     expect(assigned.chipDesigns[5]).toBe("chip-crimson");
     expect((await ensureProfile(token)).equipped.chipDesigns[5]).toBe("chip-crimson");
 
-    // Assigning a second denomination doesn't disturb the first -- this is a
-    // pool assignment across four independent slots, not a single equip.
     const second = await assignChipDesign(token, await ensureProfile(token), 25, "chip-crimson");
     expect(second.chipDesigns).toEqual({ 5: "chip-crimson", 25: "chip-crimson" });
 
@@ -138,8 +134,6 @@ describe("cosmetic ownership (memory mode)", () => {
   it("refuses to equip a chip design directly -- it's a per-denomination assignment, not a single equip", async () => {
     const token = randomUUID();
     const profile = await ensureProfile(token);
-    // Free, so already owned -- this must fail on the slot check, not on
-    // ownership.
     await expect(equipCosmetic(token, profile, "chip-cobalt"))
       .rejects.toThrow("assigned per denomination");
   });

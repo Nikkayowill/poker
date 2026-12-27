@@ -4,16 +4,7 @@ import { FENCE_CAP, FENCE_WOOD_COST, fenceKey, type FencePiece } from "@/lib/sta
 import { adjustStackAcresInventory } from "./stackacres-store";
 import { adminClient } from "./supabase-admin";
 
-/**
- * Persistence for the fences a player builds (lib/stackacres/fences.ts), in
- * `homestead_fences`.
- *
- * Wood moves in the same transaction as the piece: `place_homestead_fence`
- * takes it as the piece goes up, `remove_homestead_fence` gives it back as the
- * piece comes down (20260923050117_stackacres_fences.sql). The memory branch
- * does the same with a debit, then the insert, then a refund if the insert is
- * refused, which is safe in one process.
- */
+/** Wood moves in the same transaction as the piece, in `place_homestead_fence` and `remove_homestead_fence`. */
 
 declare global {
   var __riverRoomStackAcresFences: Map<string, Set<string>> | undefined;
@@ -26,7 +17,7 @@ export function __resetStackAcresFencesForTest(): void {
   memoryFences.clear();
 }
 
-export type FencePlacement = "placed" | "taken" | "full" | "short";
+type FencePlacement = "placed" | "taken" | "full" | "short";
 
 function parseKey(key: string): FencePiece {
   const [tx, ty] = key.split(",").map(Number);
@@ -69,7 +60,6 @@ export async function placeStackAcresFence(profileId: string, tx: number, ty: nu
   throw new Error(`place_homestead_fence answered ${outcome}`);
 }
 
-/** True when this call took the piece down (and gave its Wood back). */
 export async function removeStackAcresFence(profileId: string, tx: number, ty: number): Promise<boolean> {
   const supabase = adminClient();
   if (!supabase) {

@@ -1,19 +1,11 @@
-/**
- * What the grocery's speaker says. Each announcement answers something that is true in the shop right now
- * (it has just opened, a delivery landed, the queues are long, it is nearly closing time) and otherwise
- * falls back to a general notice. Pure and seedable, tested without Phaser (store-announcements.test.ts).
- */
+/** What the grocery's speaker says. */
 
 export interface StoreState {
-  /** Hour of the day, 0 to 24. */
   hour: number;
-  /** The farm's day number, for market day. */
   day: number;
   open: boolean;
-  /** Shoppers in the shop, and how many of them have been kept waiting long enough to grow impatient. */
   shoppers: number;
   impatient: number;
-  /** A delivery landed since the last announcement. */
   delivered: boolean;
 }
 
@@ -44,7 +36,6 @@ const CLOSING_SOON = ["The shop will be closing in half an hour.", "Half an hour
 
 const LAST_CALL = ["The shop is now closing. Please take your shopping to the registers.", "Last call. Please head to the registers."];
 
-/** How the shop's hours were reached, so the opening and closing notices go out once a day. */
 export class StoreAnnouncer {
   private recent: string[] = [];
   private said = new Set<string>();
@@ -63,7 +54,6 @@ export class StoreAnnouncer {
     return line;
   }
 
-  /** The notice tied to the clock that is due, if any: opening, closing soon, last call, each once a day. */
   private notice(state: StoreState): { key: string; lines: readonly string[] } | null {
     if (!state.open && state.shoppers === 0) return null;
     const { opens, closes } = this.hours;
@@ -76,8 +66,8 @@ export class StoreAnnouncer {
   }
 
   /**
-   * The clock-driven notice that is due, if any. It is only marked as said when `confirm` is called, so one
-   * that never reached the listener (they left before it was spoken) goes out again.
+   * It is only marked as said when `confirm` is called, so one that never reached the listener (they left before
+   * it was spoken) goes out again.
    */
   due(state: StoreState): { text: string; confirm: () => void } | null {
     const notice = this.notice(state);
@@ -85,7 +75,6 @@ export class StoreAnnouncer {
     return { text: this.pick(notice.lines), confirm: () => this.said.add(notice.key) };
   }
 
-  /** What to say now, or null when the shop is shut and nobody is in it. The most specific thing that applies wins. */
   next(state: StoreState): string | null {
     const timed = this.due(state);
     if (timed) {

@@ -13,28 +13,16 @@ import { roomCodeFromSearch } from "@/lib/stackstrike/net/room";
 import type { Insets, NetPlay, StackStrikeScene } from "./stackstrike-scene";
 
 /**
- * Mounts StackStrike full screen. It is a phone game played sideways, so:
- *
- * - A title screen comes first. On a touch device its Play button is the
- *   user gesture browsers require before they
- *   will go fullscreen and lock the screen to landscape. Where locking is not
- *   possible (iPhone Safari), the game pauses behind a "rotate your phone"
- *   screen while held upright.
- * - The canvas is drawn at the device's pixel ratio (capped) so shapes are
- *   sharp on a phone, and the scene is told the safe-area insets so the HUD
- *   keeps clear of a notch.
- *
- * Phaser and the scene are imported at runtime so none of it lands in any
- * other page's bundle.
+ * Mounts StackDead full screen. The title screen's Play tap is the user gesture browsers require before
+ * fullscreen and a landscape lock. iPhone Safari allows neither, so an upright phone pauses behind a rotate screen.
  */
 
-/** A phone draws at 1.5x: about 40% fewer pixels than 2x, which is most of the battery a frame costs. A desktop keeps 2x. */
+/** 1.5x is about 40% fewer pixels than 2x, which is most of the battery a frame costs on a phone. */
 const MAX_PIXEL_RATIO = 2;
 const PHONE_PIXEL_RATIO = 1.5;
 
 const MUTE_KEY = "stackstrike:muted";
 
-/** Whether sound was turned off last time, if the browser lets us remember. */
 function rememberedMuted(): boolean {
   try {
     return window.localStorage.getItem(MUTE_KEY) === "1";
@@ -48,7 +36,6 @@ function pixelRatio(): number {
   return Math.min(phone ? PHONE_PIXEL_RATIO : MAX_PIXEL_RATIO, window.devicePixelRatio || 1);
 }
 
-/** A media query as live state. null on the server, where there is no screen to ask. */
 function useMedia(query: string): boolean | null {
   return useSyncExternalStore<boolean | null>(
     (notify) => {
@@ -84,7 +71,6 @@ const PAGE: React.CSSProperties = {
   fontFamily: "system-ui, sans-serif",
 };
 
-/** The small Exit and Sound buttons over the game: a plum pill with a slime edge, like the HUD cards. */
 const PILL: React.CSSProperties = {
   background: "rgba(10,6,24,.45)",
   border: 0,
@@ -109,6 +95,11 @@ const COVER: React.CSSProperties = {
   background: "#050506",
 };
 
+function leaveRoom(play: NetPlay | null): void {
+  if (play?.role.kind === "host") play.role.host.close();
+  else play?.role.guest.leave();
+}
+
 export function StackStrikeGame() {
   const pageRef = useRef<HTMLDivElement>(null);
   const hostRef = useRef<HTMLDivElement>(null);
@@ -120,17 +111,12 @@ export function StackStrikeGame() {
   const touch = useMedia("(pointer: coarse)");
   const portrait = useMedia("(orientation: portrait)") === true;
   const [begun, setBegun] = useState(false);
-  const started = begun;
-  // Playing together: the lobby, the run's session once it has started, and why it ended early if it did.
   const [lobby, setLobby] = useState(false);
   const [net, setNet] = useState<NetPlay | null>(null);
   const netRef = useRef<NetPlay | null>(null);
   const [lost, setLost] = useState("");
-  // The shared run is over and the host can start another.
   const [ended, setEnded] = useState(false);
-  // A link to a friend's room carries its code.
   const [inviteCode] = useState<string | null>(() => (typeof window === "undefined" ? null : roomCodeFromSearch(window.location.search)));
-  // The loading screen stays until the scene says it is ready and the tip has had a moment to be read.
   const [sceneReady, setSceneReady] = useState(false);
   const [minShown, setMinShown] = useState(false);
   useEffect(() => {
@@ -138,10 +124,8 @@ export function StackStrikeGame() {
     const timer = window.setTimeout(() => setMinShown(true), 1800);
     return () => window.clearTimeout(timer);
   }, [begun]);
-  // Only shown once play has started, which is on the client, so reading storage here is safe.
   const [muted, setMuted] = useState<boolean>(() => (typeof window === "undefined" ? false : rememberedMuted()));
   const mutedRef = useRef(muted);
-  // Read on the client only; the title screen does not render until the screen has been asked.
   const [progress] = useState<Progress>(() => (typeof window === "undefined" ? NEW_PROGRESS : loadProgress()));
 
   useEffect(() => {
@@ -171,27 +155,16 @@ export function StackStrikeGame() {
 
   const uprightPhone = touch === true && portrait;
 
-  // Leaving the page ends the host's run and tells the host a guest went.
-  useEffect(
-    () => () => {
-      const play = netRef.current;
-      if (!play) return;
-      if (play.role.kind === "host") play.role.host.close();
-      else play.role.guest.leave();
-    },
-    [],
-  );
+  useEffect(() => () => leaveRoom(netRef.current), []);
 
-  // Back from the run to the lobby, keeping the room and the people.
-  const toLobby = () => {
+  const stopRun = (toLobby: boolean) => {
     setEnded(false);
     setBegun(false);
     setSceneReady(false);
     setMinShown(false);
-    setLobby(true);
+    setLobby(toLobby);
   };
 
-  // A guest whose host is gone has nothing left to play, and one whose host starts over goes back to the lobby.
   useEffect(() => {
     if (!net || net.role.kind !== "guest") return;
     const guest = net.role.guest;
@@ -200,7 +173,7 @@ export function StackStrikeGame() {
       if (message) setLost(message);
     });
     const offRoster = guest.onRoster((_roster, phase) => {
-      if (phase === "lobby") toLobby();
+      if (phase === "lobby") stopRun(true);
     });
     return () => {
       offClose();
@@ -215,7 +188,7 @@ export function StackStrikeGame() {
 
   useEffect(() => {
     const host = hostRef.current;
-    if (touch === null || !started || !host) return;
+    if (touch === null || !begun || !host) return;
     let cancelled = false;
     let observer: ResizeObserver | null = null;
     let game: { destroy: (removeCanvas: boolean) => void } | null = null;
@@ -258,9 +231,8 @@ export function StackStrikeGame() {
         type: Phaser.AUTO,
         parent: host,
         backgroundColor: "#000000",
-        // Drawn at device resolution; the canvas is then stretched back to the host in CSS.
         scale: { mode: Phaser.Scale.NONE, width: first.width, height: first.height },
-        // A 144 Hz screen would draw the scene more than twice as often as a phone does, so draw about 60 to 72 a second.
+        // Draw 50 to 90 frames a second, not every refresh of a 144 Hz screen.
         fps: { limit: refresh === null ? 0 : frameLimitFor(refresh) },
         scene,
       });
@@ -291,10 +263,9 @@ export function StackStrikeGame() {
       game = null;
       sceneRef.current = null;
     };
-  }, [touch, started]);
+  }, [touch, begun]);
 
   const goFullscreen = () => {
-    // A desktop has nothing to unlock. A phone goes fullscreen and locks to landscape.
     if (touch) {
       const page = pageRef.current;
       try {
@@ -322,21 +293,16 @@ export function StackStrikeGame() {
   const playAgain = () => {
     if (net?.role.kind !== "host") return;
     net.role.host.rematch();
-    toLobby();
+    stopRun(true);
   };
 
   const backToMenu = () => {
     const play = netRef.current;
     netRef.current = null;
-    if (play?.role.kind === "host") play.role.host.close();
-    else play?.role.guest.leave();
+    leaveRoom(play);
     setNet(null);
     setLost("");
-    setEnded(false);
-    setLobby(false);
-    setBegun(false);
-    setSceneReady(false);
-    setMinShown(false);
+    stopRun(false);
   };
 
   return (
@@ -358,7 +324,7 @@ export function StackStrikeGame() {
         }}
       />
 
-      {started && (
+      {begun && (
         <Link
           href="/"
           style={{
@@ -375,7 +341,7 @@ export function StackStrikeGame() {
         </Link>
       )}
 
-      {started && (
+      {begun && (
         <button
           type="button"
           data-testid="stackstrike-sound"
@@ -395,9 +361,9 @@ export function StackStrikeGame() {
         </button>
       )}
 
-      {started && !(sceneReady && minShown) && <LoadingScreen />}
+      {begun && !(sceneReady && minShown) && <LoadingScreen />}
 
-      {touch !== null && !started && !lobby && (
+      {touch !== null && !begun && !lobby && (
         <TitleScreen
           touch={touch}
           progress={progress}
@@ -407,11 +373,11 @@ export function StackStrikeGame() {
         />
       )}
 
-      {touch !== null && !started && lobby && (
+      {touch !== null && !begun && lobby && (
         <PartyScreen key={net?.room ?? "new"} initialCode={inviteCode} onGesture={goFullscreen} onBack={() => setLobby(false)} onStart={startTogether} resume={net} />
       )}
 
-      {started && ended && net && !lost && (
+      {begun && ended && net && !lost && (
         <div data-testid="stackstrike-rematch" style={{ position: "absolute", left: 0, right: 0, bottom: "calc(14px + env(safe-area-inset-bottom))", zIndex: 4, display: "flex", justifyContent: "center", pointerEvents: "none" }}>
           {net.role.kind === "host" ? (
             <button type="button" data-testid="stackstrike-again" onClick={playAgain} style={{ ...PILL, pointerEvents: "auto", fontSize: 15, padding: "8px 28px", cursor: "pointer", background: "#7be820", color: "#06210f" }}>
@@ -443,20 +409,17 @@ export function StackStrikeGame() {
   );
 }
 
-const HOW_TO_TOUCH = [
-  "Left thumb moves. Touch the middle or right of the screen to shoot there. Hold to keep firing and slide to turn. A touch on a zombie locks on to it. The grenade button under the reload button lobs a frag: it goes off after a moment, so throw and run.",
-  "Zombies come into the yard and tear the boards off the windows. Stand at a window and hold USE to put the boards back: 10 points each.",
-  "Points buy things. Walk up to a gun on the wall and tap USE to buy it (or its ammo). The boarded door opens the east room. You carry two guns.",
-  "Zombies drop power-ups that only sit for a while. Walk over them: Insta-Kill, Double Points, Max Ammo, Carpenter (fixes every window) and Kaboom (kills them all).",
-  "Hold out as many rounds as you can. Your health comes back if you stay out of reach.",
-];
-const HOW_TO_DESKTOP = [
-  "WASD moves, the mouse aims, click fires (hold for automatic guns), R reloads, V knifes, G throws a frag, 1-2 or the wheel swaps guns.",
-  "Zombies come into the yard and tear the boards off the windows. Stand at a window and hold E to put the boards back: 10 points each.",
-  "Points buy things. Walk up to a gun on the wall and press E to buy it (or its ammo). The boarded door opens the east room. You carry two guns.",
-  "Zombies drop power-ups that only sit for a while. Walk over them: Insta-Kill, Double Points, Max Ammo, Carpenter (fixes every window) and Kaboom (kills them all).",
-  "Hold out as many rounds as you can. Your health comes back if you stay out of reach.",
-];
+function howToPlay(touch: boolean): string[] {
+  return [
+    touch
+      ? "Left thumb moves. Touch the middle or right of the screen to shoot there. Hold to keep firing and slide to turn. A touch on a zombie locks on to it. The grenade button under the reload button lobs a frag: it goes off after a moment, so throw and run."
+      : "WASD moves, the mouse aims, click fires (hold for automatic guns), R reloads, V knifes, G throws a frag, 1-2 or the wheel swaps guns.",
+    `Zombies come into the yard and tear the boards off the windows. Stand at a window and hold ${touch ? "USE" : "E"} to put the boards back: 10 points each.`,
+    `Points buy things. Walk up to a gun on the wall and ${touch ? "tap USE" : "press E"} to buy it (or its ammo). The boarded door opens the east room. You carry two guns.`,
+    "Zombies drop power-ups that only sit for a while. Walk over them: Insta-Kill, Double Points, Max Ammo, Carpenter (fixes every window) and Kaboom (kills them all).",
+    "Hold out as many rounds as you can. Your health comes back if you stay out of reach.",
+  ];
+}
 
 const TITLE_CSS = `
 @keyframes ss-drift { from { transform: scale(1.03) translate3d(0,0,0); } to { transform: scale(1.1) translate3d(-1.6%, -1%, 0); } }
@@ -473,7 +436,6 @@ const TITLE_CSS = `
 
 function TitleScreen({ touch, progress, onPlay, onTogether, inviteCode }: { touch: boolean; progress: Progress; onPlay: () => void; onTogether: () => void; inviteCode: string | null }) {
   const [help, setHelp] = useState(false);
-  const lines = touch ? HOW_TO_TOUCH : HOW_TO_DESKTOP;
   return (
     <div data-testid="stackstrike-gate" style={{ ...COVER, justifyContent: "flex-end", gap: 0, padding: 0, overflow: "hidden", background: "#0a0820" }}>
       <style>{TITLE_CSS}</style>
@@ -530,7 +492,7 @@ function TitleScreen({ touch, progress, onPlay, onTogether, inviteCode }: { touc
               overflowY: "auto",
             }}
           >
-            {lines.map((line) => (
+            {howToPlay(touch).map((line) => (
               <li key={line} style={{ marginBottom: 4 }}>
                 {line}
               </li>

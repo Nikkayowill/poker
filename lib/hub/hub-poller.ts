@@ -2,30 +2,8 @@
 
 import { HUB_SECTIONS, type HubPayload, type HubSection } from "./types";
 
-/**
- * One poll, one request, for every lobby readout.
- *
- * What this replaces: six independent intervals (notifications, missions,
- * achievements, pending table invites, heads-up invites, and the friends
- * drawer's own refetch), each with its own cadence and its own serverless
- * invocation. A lobby with the drawer open was up to six requests every 15
- * seconds, all of them answering for the same player.
- *
- * Two rules keep this from being a plain "same thing, one endpoint":
- *
- *  - a section is only asked for while something is subscribed to it, so an
- *    idle lobby does not pay for a missions roll-up nobody has open;
- *  - each section keeps its own cadence. Notifications and the two catalogs
- *    are backstops behind a realtime channel and can afford a minute. Table
- *    invites expire, so they stay on the fast cadence the drawer needs.
- *
- * The tick below runs at the fastest cadence any section uses; a tick where
- * nothing is due sends no request at all.
- */
-
 const TICK_MS = 15_000;
 
-/** How often each section is worth re-reading. See the note above. */
 const CADENCE_MS: Record<HubSection, number> = {
   notifications: 60_000,
   missions: 60_000,
@@ -42,15 +20,6 @@ interface Subscription {
 }
 
 const subscriptions = new Set<Subscription>();
-/**
- * Last time each section was *attempted*, so cadences survive a resubscribe.
- *
- * Attempted rather than succeeded on purpose. A section that keeps failing --
- * a signed-out tab left open, most often -- would otherwise be due on every
- * tick forever and poll four times faster than a working one, which is the
- * opposite of what this module is for. The cost is that a transient miss
- * waits out its own cadence, which every readout here already tolerates.
- */
 const lastAttemptedAt = new Map<HubSection, number>();
 let timer: number | null = null;
 let inFlight: { sections: HubSection[]; done: Promise<void> } | null = null;
@@ -68,17 +37,6 @@ function dueSections(now: number): HubSection[] {
   });
 }
 
-/**
- * Fetches the given sections and fans the answer out.
- *
- * A call whose sections are already covered by the request in flight joins it
- * (unless `join` is false) rather than opening a second one -- a
- * visibilitychange landing on the same beat as a tick must not double the
- * traffic this module exists to halve. A
- * call asking for anything extra waits its turn instead, so the promise a
- * caller gets back always covers what it asked for; refreshHub()'s callers
- * await it precisely to read the result.
- */
 function fetchSections(sections: HubSection[], { join = true }: { join?: boolean } = {}): Promise<void> {
   if (sections.length === 0) return Promise.resolve();
   const pending = inFlight;
@@ -103,9 +61,6 @@ function fetchSections(sections: HubSection[], { join = true }: { join?: boolean
       if (!response.ok) return;
       const payload = (await response.json()) as HubPayload;
 
-      // A copy of the set: a listener is allowed to unsubscribe from inside
-      // its own callback, which is what a component unmounting on this very
-      // update does.
       for (const sub of [...subscriptions]) {
         if (!subscriptions.has(sub)) continue;
         // Handed only what it asked for, so a consumer cannot accidentally
@@ -120,9 +75,6 @@ function fetchSections(sections: HubSection[], { join = true }: { join?: boolean
         if (touched) sub.listener(slice);
       }
     } catch {
-      // Silent, matching the contract every readout behind this already had:
-      // a background poll that misses should leave the last-known answer
-      // standing rather than blank a panel or raise a banner.
     } finally {
       if (inFlight === entry) inFlight = null;
     }
@@ -159,22 +111,11 @@ function stop() {
   lastAttemptedAt.clear();
 }
 
-/**
- * Subscribes to a set of sections. The returned function unsubscribes.
- *
- * The first load is immediate rather than a tick away -- a panel opening
- * wants its data now -- but it only fetches sections that are actually stale,
- * so a second consumer mounting a moment after the first reuses what the
- * first already fetched instead of firing again.
- */
 export function subscribeHub(sections: HubSection[], listener: Listener): () => void {
   const sub: Subscription = { sections, listener };
   subscriptions.add(sub);
   start();
 
-  // Deferred, not called straight from the caller's effect body: every hook
-  // behind this sets state from the response, and a fetch kicked off
-  // synchronously resolves into the same commit that mounted it.
   const first = window.setTimeout(() => void fetchSections(dueSections(Date.now())), 0);
 
   return () => {
@@ -184,17 +125,7 @@ export function subscribeHub(sections: HubSection[], listener: Listener): () => 
   };
 }
 
-/**
- * Forces a re-read of the given sections, ignoring their cadence.
- *
- * For the two things a cadence cannot serve: a realtime broadcast saying a
- * notification just landed, and a mutation whose own effect the caller needs
- * reflected immediately (marking the bell read, accepting an invite).
- */
 export function refreshHub(sections: HubSection[]): Promise<void> {
   for (const section of sections) lastAttemptedAt.delete(section);
-  // Never joins a poll already in flight. That poll may have been read before
-  // the mutation it is refreshing for, which is how the unread badge stayed
-  // up after opening the inbox. It waits for that poll, then reads again.
   return fetchSections(sections, { join: false });
 }

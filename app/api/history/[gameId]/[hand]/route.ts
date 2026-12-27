@@ -13,12 +13,8 @@ const paramsSchema = z.object({
 });
 
 /**
- * One archived hand, redacted for the caller.
- *
- * The store decides both whether the caller was in this hand and which hole
- * cards they may see; this route only resolves who is asking. A hand the
- * caller did not play returns 404 rather than 403 -- the existence of
- * somebody else's hand is not the caller's to learn.
+ * A hand the caller did not play is a 404, not a 403: that it exists is not theirs to learn. The store redacts
+ * hole cards.
  */
 export async function GET(
   request: NextRequest,

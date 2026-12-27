@@ -64,7 +64,6 @@ async function purse(token: string, id: string) {
   return { gold: (await ensureProfile(token)).goldBalance, wood: inventory.wood ?? 0, stone: inventory.stone ?? 0 };
 }
 
-/** A wild tile in `acre` that nothing stands on, so a bed there is refused only for the deed. */
 function clearTile(acre: Acre): { tx: number; ty: number } {
   const standing = new Set(cropFieldObstaclePlacements().map((p) => `${p.tx},${p.ty}`));
   for (let ty = acre.ty; ty < acre.ty + acre.height; ty += 1) {
@@ -75,7 +74,6 @@ function clearTile(acre: Acre): { tx: number; ty: number } {
   throw new Error(`no clear wild tile in ${acre.id}`);
 }
 
-/** Open yard grass, nowhere near an acre. */
 const YARD = (() => {
   for (let ty = 0; ty < HOMESTEAD_MAP_HEIGHT; ty += 1) {
     for (let tx = 0; tx < HOMESTEAD_MAP_WIDTH; tx += 1) {
@@ -221,7 +219,6 @@ describe("buying an acre", () => {
       buyStackAcresAcre(token, { acreId: SECOND.id }, T0),
     ]);
 
-    // One lands at the first price; the other read the same count and is turned away with everything back.
     expect(results.filter((result) => result.status === "fulfilled")).toHaveLength(1);
     const refused = results.find((result) => result.status === "rejected");
     expect((refused as PromiseRejectedResult).reason).toBeInstanceOf(StackAcresRequestError);

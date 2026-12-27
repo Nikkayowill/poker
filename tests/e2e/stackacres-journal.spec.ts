@@ -4,18 +4,14 @@ import { mapToSoilTile } from "@/lib/stackacres/hoeable";
 
 test.use({ viewport: { width: 932, height: 430 } });
 
-/** Gets one crop into the ground so the farm is past the seed cues and on to its first building. A truly
- *  empty farm is told to sow or to see Cora instead (stackacres-seed-seller.spec.ts). */
 async function plantOneCrop(context: BrowserContext) {
   const act = (data: Record<string, unknown>) => context.request.post("/api/stackacres/actions", { data });
   expect((await act({ action: "buy-seed", crop: "carrot", quantity: 1 })).ok()).toBe(true);
-  // Begin the day first, or opening the page starts it and the watered bed is dry again.
   expect((await act({ action: "begin-day" })).ok()).toBe(true);
   const [grass] = grassRun(1);
   const bed = mapToSoilTile(grass!.tx, grass!.ty);
   expect((await act({ action: "place-soil-tile", ...bed })).ok()).toBe(true);
   expect((await act({ action: "stock", stock: "carrot", ...bed })).ok()).toBe(true);
-  // A seed starts dry, and a dry bed is its own cue, so water it.
   const farm = (await (await context.request.get("/api/stackacres")).json()) as { units: { id: string }[] };
   expect((await act({ action: "water", unitId: farm.units[0].id })).ok()).toBe(true);
 }
@@ -55,12 +51,9 @@ test("the sheet says what filled up while the player was away", async ({ context
   const sheet = page.getByRole("dialog", { name: "Farm menu" });
   await expect(sheet).toBeVisible();
 
-  // A farm with nothing built still has things regrowing, which is the whole
-  // point: the return loop starts on day one, not at the Farm Kitchen.
   const waiting = sheet.locator(".sa-journal-waiting > li");
   await expect(waiting.filter({ hasText: "The trees" })).toContainText(/(\d+) of \1 ready/);
   await expect(waiting.filter({ hasText: "The bushes" })).toContainText(/(\d+) of \1 ready/);
-  // The Mine is gone from the world, so the journal must not wait on it.
   await expect(waiting.filter({ hasText: "The Mine" })).toHaveCount(0);
 });
 
@@ -70,8 +63,6 @@ test("the sheet shows both tracks: the buildings and the reach", async ({ contex
   const sheet = page.getByRole("dialog", { name: "Farm menu" });
   await expect(sheet).toBeVisible();
 
-  // The production track: every milestone, and the Mill's real cost, where
-  // it goes up, where the Wood comes from and what it opens.
   await sheet.getByRole("tab", { name: "Progress" }).click();
   for (const title of ["Bread", "Stew", "Fresh Greens", "Feed the Herd"]) {
     await expect(sheet.getByRole("heading", { name: title })).toBeVisible();
@@ -83,7 +74,6 @@ test("the sheet shows both tracks: the buildings and the reach", async ({ contex
   await expect(mill).toContainText("Chop the trees by the workshop and the house");
   await expect(mill).toContainText("Opens Corn and Green Bean seeds");
 
-  // The expansion track, which had no surface at all before this sheet.
   await expect(sheet).toContainText("Standing 1 of 6");
   for (const flag of [
     "Break ground in the Crop Fields",
@@ -94,12 +84,7 @@ test("the sheet shows both tracks: the buildings and the reach", async ({ contex
   ]) {
     await expect(sheet.locator(".sa-journal-reach")).toContainText(flag);
   }
-  // No remaining traveler is pinned to a flag any more (all three are
-  // milestone-gated) -- Knight Arthur left with the six removed districts
-  // (lib/stackacres/story/travelers.ts's own header), so no reach step
-  // shows a "Brings" line now.
   await expect(sheet.locator(".sa-journal-reach")).not.toContainText("Brings");
-  // The first acre prices the Crop Fields, and a sheep prices the Fold.
   await expect(sheet.locator(".sa-journal-reach")).toContainText("300 Gold + 15 Wood + 5 Stone");
   await expect(sheet.locator(".sa-journal-reach")).toContainText("8,500 Gold");
   await expect(sheet.locator(".sa-journal-reach")).not.toContainText("Not open yet");

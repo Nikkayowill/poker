@@ -14,9 +14,9 @@
   overflow: hidden;
 }
 
-/* A dedicated, never-pushed layer for the local player's decision: it sits
-   at a fixed flex slot below the table (flex: 0 0 auto), so nothing above it
-   growing or shrinking can ever move it vertically. */
+/* A dedicated, never-pushed layer for the local player's decision: it sits at a fixed flex slot
+   below the table (flex: 0 0 auto), so nothing above it growing or shrinking can ever move it
+   vertically. */
 .action-layer {
   flex: 0 0 auto;
   position: relative;
@@ -24,28 +24,6 @@
   padding-left: max(clamp(10px, 3vw, 28px), var(--safe-left));
   padding-right: max(clamp(10px, 3vw, 28px), var(--safe-right));
 }
-
-/* Desktop: the console leaves the felt's own flex row and floats over the
-   bottom-right corner instead -- the same trick 12-responsive.css already
-   plays for a landscape phone (see its "FLOATING HUD CONTROLS" comment),
-   applied here for desktop width. Taking .action-layer out of the flex
-   column is what actually frees the height: .table-area is flex:1, so it
-   grows into the row the bar vacated, which is what lets the near seat's own
-   back come down toward the room's true bottom edge instead of stopping at
-   the top of a reserved strip. Corner, not centre: the near seat is centred
-   and its own back is the one thing a further table-scale pass must be free
-   to bring toward the bottom edge without a centred bar sitting in the way.
-
-   This used to be two separate rules -- one scoped to the deleted WebGL 3D
-   room's `.scene-room-3d` class, one to its `:not()` -- because the two
-   renderers wanted different bar widths and the 3D one needed a positioning
-   shell the racetrack never did. With the 3D room gone there is only ever
-   one case, so the qualifier is gone with it; the racetrack's own numbers
-   (520px/40vw, refined below to 580px/43vw) are what survive. Table sizing
-   (--action-bar-height / --foreground-allowance, 05-game-header.css) is
-   deliberately left alone: the felt does not need to grow to make room,
-   since the cards it used to have to clear no longer live inside its
-   coordinate space at all. */
 @media (min-width: 901px) {
   .game-content .action-layer {
     position: absolute;
@@ -53,29 +31,20 @@
     right: max(24px, var(--safe-right));
     bottom: 24px;
     padding: 0;
-    /* A positioning shell only now, so it must not swallow a tap aimed at
-       the felt in the corner it happens to cover. The bar itself takes
-       taps back below, same as the mobile floating variant. */
+    /* A positioning shell only now, so it must not swallow a tap aimed at the felt in the corner it
+       happens to cover. */
     pointer-events: none;
   }
   .game-content .action-layer .action-bar {
     width: auto;
-    max-width: min(520px, 40vw);
     margin: 0;
     height: auto;
     align-items: center;
     pointer-events: auto;
   }
 
-  /* Docked alone in a corner it now has entirely to itself, the bar used to
-     read as a mobile strip that had simply been relocated -- same 76px-tall
-     band, same tight padding, just moved. Every other fixture that claimed a
-     desktop corner (.player-hud) got its own larger, more-deliberate
-     treatment when it did; this one never had. Bigger controls and more air
-     between them, plus a hairline of the room's own gold rather than the
-     flat green every narrower breakpoint still uses -- the skin stays the
-     same enamel buttons (09-action-bar.css), only their size and the frame
-     around them change here. */
+  /* Every other fixture that claimed a desktop corner (.player-hud) got its own larger,
+     more-deliberate treatment when it did; this one never had. */
   .game-content .action-layer .action-bar {
     max-width: min(580px, 43vw);
     padding: 14px 18px;
@@ -103,45 +72,11 @@
 }
 
 .poker-table-wrap {
-  /* Capped by both max table width AND an estimate of the vertical room the
-     header and action layer leave behind, so the table shrinks to fit a
-     short-but-wide viewport instead of overflowing it (aspect-ratio alone
-     only reacts to width, never to how little height is actually left). */
-  /* One aspect ratio, used twice. These were separate numbers, and a
-     breakpoint that overrode the aspect-ratio without the width cap left the
-     table capped as though it were still 1.72 wide -- 261px across and 87
-     tall on a landscape phone, with every seat piled on the board. */
   --table-aspect: 1.84;
-  /* The reserve is now derived rather than guessed, which it could not be
-     until the action bar had a fixed height. Chrome above, controls below,
-     plus the padding between them -- each breakpoint restates the two
-     heights that actually apply there and the arithmetic follows. */
-  /* The insets are part of the reserve, and leaving them out is what clipped
-     the HUD on an installed phone. 100dvh in a standalone iOS app is the
-     *whole* screen, status bar and home indicator included, so the header
-     grows by --safe-top. The shell now ends above the bottom inset, so the
-     table is sized against that shorter usable viewport and the inset is not
-     counted a second time. On anything reporting no insets the arithmetic is
-     unchanged. */
   --table-reserve: calc(
     var(--chrome-height) + var(--action-bar-height) + var(--foreground-allowance) + 16px
   );
-  /* Defect D1: every override below used to replace the whole min() and drop
-     this term, so the table was sized from width alone and could be any
-     height at all -- which is how a nameplate ended up underneath the
-     controls at 390x844. Naming the cap means an override can narrow the
-     table without silently discarding its height limit. */
-  /* This is a WIDTH cap (fed into `width:` below, never a height), so
-     --browser-chrome-px belongs in its 100dvh term: a mobile browser's
-     toolbar shrinking 100dvh should not also pillarbox the table on a
-     screen whose actual width hasn't changed. See that property's own
-     comment in 01-tokens.css and components/shell/browser-chrome-width.tsx. */
   --table-height-cap: calc((100dvh + var(--browser-chrome-px) - var(--safe-bottom) - var(--table-reserve)) * var(--table-aspect));
-  /* Seats are sized from the table's measured width (SEAT_WIDTH_RATIO in
-     poker-table.tsx), which arrives as an inline --seat-width on this element.
-     Declared here rather than on .player-seat: a custom property set on the
-     seat itself beats the value inherited from here, so the fallback would
-     silently win and every seat would stay desktop-sized on a phone. */
   --seat-width: 122px;
   width: min(1180px, 100%, var(--table-height-cap));
   aspect-ratio: var(--table-aspect);
@@ -150,13 +85,7 @@
   isolation: isolate;
 }
 
-/* Layer 1 of the isolated table scene. The racetrack paints its own table
-   and suppresses this element outright (see .scene-lit / .scene-room-racetrack
-   in 99-scene.css), so nothing here is ever actually painted -- but the box
-   stays. Its inset is still the seat ring's living space:
-   `lib/game/table-geometry.ts`'s CSS ellipse (the racetrack's pre-layout
-   first frame -- see poker-table.tsx's `ringGeometry`) is solved against
-   this element's box, not a fresh one. */
+/* Layer 1 of the isolated table scene. */
 .poker-rail {
   z-index: 1;
   position: absolute;
@@ -164,48 +93,14 @@
   padding: 16px;
 }
 
-/* Transparent: the felt is painted by the artwork behind it. This element
-   survives purely as the positioning context the pot, the board and the
-   street label are already laid out against in percentages. */
+/* Transparent: the felt is painted by the artwork behind it. */
 .poker-felt {
   height: 100%;
   position: relative;
-  /* The deck: one point on the cloth that everything in flight agrees on.
-     Chips fly here from a seat, the pot funnels out from here to the winners,
-     folded cards drift here, and hole cards are dealt from here.
-
-     It is a variable because it used to be two numbers. .pot-anchor sat at
-     26% and the pot funnel's own chips started at 19%, while their travel
-     vectors were measured from the anchor -- so every chip paid out landed
-     that difference short of the seat it was going to. Measured at 1440x900:
-     the winner's chip stack at y=777, chips vanishing at y=727. Fifty pixels
-     high, in the one animation whose whole job is to connect a pot to a
-     player. Two declarations cannot drift apart if there is only one.
-
-     33%, not 26%: table-desktop.webp used to have ~145px of dead transparent
-     margin below its own oval (the source photo was never cropped tight to
-     its rail), so every percentage on this element was measured against a
-     box a quarter-again taller than the felt actually painted in it. Cropped
-     the asset to its true outer edge instead of re-deriving a second set of
-     percentages against the old, wrong box -- the felt's real bounds inside
-     .poker-felt now measure ~12%-83%, and 33% sits inside that range, above
-     the community-card row's own centre so the deck reads as behind the
-     board rather than under it. */
   --deck-y: 33%;
 }
 
-/* The chip-flight target, left behind on the felt when the pot readout moved
-   out to .table-hud. No content and aria-hidden: its only job is to be
-   measured -- three effects take its centre (chips in from a seat, the pot
-   out to the winners, folded cards to the muck) and M8's deal vectors take a
-   fourth.
-
-   Centred on --deck-y rather than hung below it. It used to keep the exact
-   45x35 box .pot-display occupied here, with only an X translate, so its
-   centre sat 17px below the coordinate it declared. Harmless on its own and
-   deliberate at the time; the cost was that nothing else could reuse the
-   coordinate without repeating the offset, which is how the funnel came to
-   start somewhere else entirely. */
+/* The chip-flight target, left behind on the felt when the pot readout moved out to .table-hud. */
 .pot-anchor {
   position: absolute;
   top: var(--deck-y);
@@ -216,17 +111,7 @@
   pointer-events: none;
 }
 
-/* The pot and the board, as one column instead of two independent absolute
-   guesses. It used to be .center-pot-amount pinned to --deck-y and
-   .community-cards pinned to 48%, each with its own left/top/transform --
-   correct on paper (--deck-y is where the chip pile itself renders, see
-   potPosition()'s "behind the board" comment in lib/scene/seat-ring.ts) but
-   the amount was then shoved 30px sideways off that point so it wouldn't
-   sit on top of the pile, which read as parked *beside* the felt rather than
-   labelling it. One centred column fixes both: the label sits directly above
-   the cards it names, and the whole stack still centres on the same
-   --deck-y-ish point the pile occupies, so the number stays next to the
-   chips it counts instead of drifting toward either seat. */
+/* The pot and the board, as one column instead of two independent absolute guesses. */
 .board-stack {
   position: absolute;
   left: 50%;
@@ -235,18 +120,9 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  /* 10px, not 6px: each card now casts its own felt-contact shadow below it
-     (.community-card-shell.community-card-revealed::before), and 6px let
-     that shadow crowd the pot readout stacked underneath. */
   gap: 10px;
   transform: translate(-50%, -50%);
 }
-
-/* The centre pile's own readout, now stacked directly above the cards it
-   sits over rather than beside the chips. "Pot" + amount -- a label-then-
-   value shape, so the one word answers "which number is this" on its own,
-   with nothing else on the table left to confirm it against now that the
-   header no longer prints a second pot figure above the felt. */
 .center-pot-amount {
   display: flex;
   align-items: baseline;
@@ -273,31 +149,7 @@
   font: 700 clamp(11px, 1.1vw, 14px) Georgia, serif;
 }
 
-/* The pot is no longer drawn here.
-
-   It used to be a stack of absolutely-positioned discs inside .pot-anchor,
-   each one an element carrying four background-image layers that together
-   faked a rim, a groove, an eight-wedge inlay and a bright core. All of that
-   is a mesh now -- see components/table/scene/chips.ts, which kept every
-   decision that was about poker (denominations in big blinds, the column
-   cap, the seeded settle jitter) and dropped the ones that were only ever
-   about persuading a flat div to look like a cylinder.
-
-   .pot-anchor itself stays, empty, immediately below. It is still the point
-   the muck drift and every dealt hole card are measured from, and its fixed
-   45x35 box is still asserted by tests/e2e/chip-flights.spec.ts. */
-
-/* The black space around the table, put to work.
-   Pinned to the top of .table-area rather than centred in it.
-
-   The margins of this band, never the middle. The seat ring overhangs the
-   felt at the top by more than the band is tall -- measured at 1440x900 the
-   top seat starts at y=101 while .poker-table-wrap starts at y=117 -- so the
-   centre of this strip is occupied by a player's head, and the band is only
-   really free at the left and right edges where the table narrows away. The
-   pot was drawn here across the top seat until it moved to the header; what
-   is left is a log on one side and the stakes on the other, both of which sit
-   outside the ring at every breakpoint. */
+/* The black space around the table, put to work. The margins of this band, never the middle. */
 .table-hud {
   position: absolute;
   top: 0;
@@ -309,27 +161,12 @@
   justify-content: space-between;
   gap: clamp(10px, 1.6vw, 20px);
   padding: clamp(2px, .7vh, 7px) 12px 0;
-  /* Decoration over the workspace: never intercepts a drag aimed at the
-     table, and the title attribute below is the only reason it needs any
-     pointer behaviour at all. */
+  /* Decoration over the workspace: never intercepts a drag aimed at the table, and the title
+     attribute below is the only reason it needs any pointer behaviour at all. */
   pointer-events: none;
 }
 
-/* The left margin of the band, and now the table's primary running account of
-   itself. Reads bottom-up like a chat log so the newest line sits nearest the
-   table, and fades with age so the eye can ignore it entirely while a
-   decision is on. pointer-events stay off -- it is something to glance at,
-   never something to hit.
-
-   This carries what the per-seat status pills used to say. Those printed a
-   variable-length string into a fixed slot under an absolutely-positioned
-   seat and ran out from under the table; this has a column of its own and can
-   afford the type. Sized in clamp() off the viewport rather than at a fixed
-   px so the same rule serves a phone and a desktop. At the tight
-   mobile-landscape tier this element renders in the header instead (see
-   .game-header-feed, 05-game-header.css) rather than here at all -- these
-   base rules are what it inherits before that override strips the plate
-   styling back down to plain text. */
+/* The left margin of the band, and now the table's primary running account of itself. */
 .table-feed {
   display: flex;
   flex-direction: column-reverse;
@@ -357,59 +194,19 @@
   text-overflow: ellipsis;
 }
 
-/* Oldest first in the DOM order the column-reverse produces, so the fade runs
-   away from the newest line rather than toward it. Shallower than it was:
-   with the seat pills gone this is the only place a folded or a raise is
-   written down, so the older lines have to stay readable rather than merely
-   suggest that something happened. */
+/* Oldest first in the DOM order the column-reverse produces, so the fade runs away from the newest
+   line rather than toward it. */
 .table-feed li:nth-child(2) { opacity: .74; }
 .table-feed li:nth-child(3) { opacity: .5; }
 
 .table-feed .table-feed-win { color: rgba(246,226,157,.95); font-weight: 600; }
 .table-feed .table-feed-deal { color: rgba(226,235,228,.6); }
 
+/* The stakes, on the right margin of the band. */
 
-/* The stakes, on the right margin of the band. On the felt this line sat
-   at 26% + 46px, which at 1440x900 put it at y=407 -- eleven pixels into the
-   community card row it was supposed to sit above. Out here it has its own
-   room and can be read without competing with the board. */
-.blind-structure {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  padding: 4px 9px;
-  border: 1px solid rgba(255,255,255,.07);
-  border-radius: 999px;
-  background: rgba(6,16,12,.55);
-  color: rgba(226, 235, 228, .72);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: .06em;
-  white-space: nowrap;
-  pointer-events: auto;
-}
-.blind-structure b { font-weight: 700; }
-.blind-structure b:first-of-type { color: #8fc7ff; }
-.blind-structure b:last-of-type { color: #ffc06f; }
-.blind-structure i { color: #53625a; font-style: normal; }
-
-/* The two chip sprays are no longer drawn here either.
-
-   .pot-chip-flight (pot to winner) and .seat-chip-flight (seat to pot) were
-   CSS keyframe animations over a measured translate vector. Both are meshes
-   on a friction slide now -- lib/scene/chip-physics.ts -- which is why the
-   celebration budget for them moved out of app/styles/stylesheets.test.ts
-   and into lib/scene/chip-physics.test.ts: a slide has no declared duration
-   to read out of a stylesheet, so the budget has to be solved for instead.
-
-   The muck drift below is still CSS, and still the original technique:
-   inline left/top from the seat's measured position. It is one element
-   moving once, which is exactly the case a keyframe is good at. */
-
-/* Bridges a folded seat's cards from "at the seat" to "gone" -- positioned
-   via inline left/top (the seat's measured position, same technique as
-   .seat-chip-flight) so it works for any of the six placements without a
-   fixed anchor. */
+/* Bridges a folded seat's cards from "at the seat" to "gone" -- positioned via inline left/top
+   (the seat's measured position, same technique as .seat-chip-flight) so it works for any of the
+   six placements without a fixed anchor. */
 .muck-drift {
   position: absolute;
   z-index: 7;
@@ -436,43 +233,21 @@
   box-shadow: 0 -3px 0 #276da3, 0 3px 0 #31805b;
 }
 
-/* No position/left/top/transform of its own any more -- .board-stack owns the
-   one coordinate this and .center-pot-amount both sit on. This used to carry
-   `top: 48%`, measured against table-desktop.webp's old, uncropped box (see
-   --deck-y's comment on .poker-felt): the card row's bottom edge landed past
-   the felt's real bottom edge and crowded the rail, and 48% centred the row
-   on the felt's actual vertical middle in the cropped asset. .board-stack
-   restates that same 48% for the pair.
-
-   No border/background/box-shadow of its own any more either. That plate
-   used to sit directly under the pot pill with only .board-stack's gap
-   between them, so two stacked translucent boxes read as one shape clipping
-   into the other -- and it capped how far the winning-card glow
-   (.community-card-winning below) could bloom before it hit the plate's own
-   edge. The row now sits straight on the felt; each card carries its own
-   grounding (07-cards.css, plus the contact shadow on
-   .community-card-revealed below). */
+/* No position/left/top/transform of its own any more -- .board-stack owns the one coordinate this
+   and .center-pot-amount both sit on. */
 .community-cards {
   display: flex;
   gap: clamp(6px, .9vw, 12px);
 }
 
-
 .community-card-shell {
   position: relative;
   display: grid;
-  /* The 3D depth for .community-card-flipper's rotateY turn below --
-     eyeballed for a natural-looking flip at this row's own ~56-76px card
-     size (the clamp above), not derived from it. */
   perspective: 850px;
 }
 
-/* The felt-contact shadow: a blurred ellipse under the card, closer to how
-   a card actually shadows cloth than the card's own rectangular box-shadow
-   (07-cards.css) reads on its own. Only once a card is actually dealt --
-   nothing here casts a shadow before it exists. No z-index: ::before is
-   generated first, so .community-card-flipper, coming after it in document
-   order, paints on top for free. */
+/* The felt-contact shadow: a blurred ellipse under the card, closer to how a card actually shadows
+   cloth than the card's own rectangular box-shadow (07-cards.css) reads on its own. */
 .community-card-shell.community-card-revealed::before {
   content: "";
   position: absolute;
@@ -498,10 +273,7 @@
 }
 .community-card-backface { transform: rotateY(180deg); }
 
-/* The five cards that won, and the ones that did not.
-   Both halves matter. Lighting the winners alone reads as decoration; muting
-   everything else is what turns the board into an explanation -- you can see
-   which cards were used and, just as usefully, which were not. */
+/* The five cards that won, and the ones that did not. */
 .community-card-winning {
   animation: winning-card-lift .5s cubic-bezier(.2,.9,.25,1.1) .35s both;
 }
@@ -530,10 +302,8 @@
   to { opacity: .38; filter: saturate(.45) brightness(.82); }
 }
 
-/* The result, in the black space above the table rather than at the far end
-   of the action bar from the cards it is about. The right margin of the band
-   -- the same place the stakes pill sits, which is why the pill steps aside
-   for it while a hand is being paid out. */
+/* The result, in the black space above the table rather than at the far end of the action bar from
+   the cards it is about. */
 .hand-result {
   display: flex;
   flex-direction: column;
@@ -558,9 +328,9 @@
   letter-spacing: .04em;
 }
 
-/* "You had" reads as the losing half of the same sentence, not a second
-   headline -- dimmer throughout, including its own `b`, which the winning
-   line's `b` rule would otherwise light up to the same white as "Theo". */
+/* "You had" reads as the losing half of the same sentence, not a second headline -- dimmer
+   throughout, including its own `b`, which the winning line's `b` rule would otherwise light up to
+   the same white as "Theo". */
 .hand-result-mine b { color: rgba(226,235,228,.72); font-weight: 700; }
 
 @keyframes hand-result-in {
@@ -569,27 +339,6 @@
 
 /* Two things cannot share column 3. The result is the news; the stakes are
    always true and can wait four seconds. */
-.table-hud:has(.hand-result) .blind-structure { display: none; }
-
-/* The local player's corner HUD -- originally a straight port of the now-
-   deleted WebGL 3D room's own <PlayerHudCorner>, same layout and the same
-   reasoning for being desktop-only: a phone's near-field band has no spare
-   corner for a second HUD without crowding the action bar under it. See
-   local-player-hud.tsx's own header for why this exists at all.
-
-   Colour is this table's own tokens (--gold/--gold-light, the same pair the
-   seat-figure ring already wears) rather than the deleted 3D HUD's purple
-   glass, so the two "this is you" markers -- the ring around every seat's
-   avatar and this corner card -- read as one visual language rather than two
-   different apps bolted together.
-
-   Flush to the corner rather than floating a measured distance off it, and
-   rounded only on its open (top-right) end: the previous build sat 24px in
-   on every side, an island the same size at every stack depth, which read
-   as a badge rather than a fixture. Welding it to the actual screen edge --
-   `left: 0; bottom: 0`, no border on the two edges it meets -- and giving
-   the pill more length to run before it rounds off is what makes it read as
-   mounted to the frame instead of dropped onto the felt near it. */
 .player-hud { display: none; }
 
 @media (min-width: 901px) {
@@ -628,9 +377,8 @@
   height: 64px;
 }
 
-/* Overrides 03-profile.css's 34px default via a descendant selector rather
-   than a wider class list, so it wins on specificity regardless of load
-   order. */
+/* Overrides 03-profile.css's 34px default via a descendant selector rather than a wider class
+   list, so it wins on specificity regardless of load order. */
 .player-hud-portrait .profile-avatar {
   width: 64px;
   height: 64px;
@@ -650,9 +398,8 @@
   font: 700 24px Georgia, "Times New Roman", serif;
 }
 
-/* Overlapping the portrait's own bottom-right corner, not another line in
-   the text column -- the tier is a property of the player pictured. The jewel
-   carries its own outline, so the badge has no plate behind it. */
+/* Overlapping the portrait's own bottom-right corner, not another line in the text column -- the
+   tier is a property of the player pictured. */
 .player-hud-level {
   position: absolute;
   right: -6px;
@@ -708,9 +455,8 @@
 
 .player-hud-cash svg { color: var(--gold-light); flex: 0 0 auto; }
 
-/* The racetrack's local hand signal belongs to the same lower-left identity
-   HUD as the player's name and avatar. Keeping it in this row means the
-   useful information cannot disappear underneath the POV hole cards. */
+/* The racetrack's local hand signal belongs to the same lower-left identity HUD as the player's
+   name and avatar. */
 .player-hud-hand-strength {
   display: block;
   flex: 0 0 auto;
@@ -742,15 +488,4 @@
     opacity: 1;
     transform: translate(0, 0) scale(1) rotateZ(0) rotateY(0);
   }
-}
-
-.street-label {
-  position: absolute;
-  left: 50%;
-  bottom: 17%;
-  transform: translateX(-50%);
-  color: rgba(222,232,225,.27);
-  font: italic 14px Georgia, serif;
-  text-transform: capitalize;
-  letter-spacing: .08em;
 }

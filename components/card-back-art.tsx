@@ -1,51 +1,11 @@
 import { useId } from "react";
 import { cardBackArt, type CardBackArtwork } from "@/lib/cosmetics/catalog";
 
-/**
- * Card-back artwork, drawn rather than shipped as files: an SVG stays crisp
- * at every size a card renders at (26px on a crowded opponent seat up to
- * 116px on your own hole cards), and the whole set is still only a few KB.
- *
- * This is the ornate register real card backs actually use, a dot-stipple
- * engraved field, a scrollwork border, corner rosettes, and a tall medallion
- * split by true 180-degree rotational symmetry (a real deck's back has to
- * read the same either way up, so the bottom half IS the top half rotated,
- * not a separately-drawn mirror). It replaces an earlier pass that used
- * simpler geometric patterns (crossed lines, chevrons, rings); those are
- * gone, not kept as a fallback; every catalog entry now goes through this
- * one system, told apart only by its own `base`/`ink` colour pair, the same
- * way a real deck's blue and red backs are the same engraving in two inks.
- *
- * The medallion's emblem, a spade rising off a stippled ground, wings
- * swept from its shoulders, is original. It is NOT a redraw of the
- * Bicycle Rider Back's cherub-and-Pegasus medallion, which is USPCC's own
- * trademarked illustration; this only borrows the register (engraving
- * density, scrollwork, a split symmetric medallion), not the artwork.
- *
- * All the shape math (the wavy vine, the rosette, the wing feathers) is
- * colour-independent, so every `d` string here is built ONCE at module
- * load and reused by every instance; only the `stroke`/`fill`/`color`
- * attributes vary per card. `useId()` still backs the one thing that IS
- * per-instance state, the stipple `<pattern>`'s id: five or six opponents
- * can hold this same back on screen at once, and a hardcoded id would have
- * every one of those SVGs resolve to whichever instance's `<defs>` landed
- * first in the DOM.
- *
- * Lives here, above both callers, rather than under components/store where it
- * started. The store's preview and the card on the felt have to be the same
- * drawing, since two implementations of "the Brass back" are two things to
- * keep in step, and the one that drifts is the one nobody is looking at, so a
- * player could buy a swatch that isn't what lands on the table.
- */
-
 const W = 300;
 const H = 420;
 const CX = 150;
 const CY = 210;
 
-// ---- scrollwork vine: a single chained-cubic wave, so it's a real curve
-// (each hump's tangent is reflected into the next via SVG's `S` command)
-// rather than a sine sampled into straight segments. ----------------------
 function vineD(length: number, amp: number, unit: number): { d: string; halves: number; half: number } {
   const half = unit / 2;
   const halves = Math.round(length / half);
@@ -87,7 +47,6 @@ const VERT_VINE = vineD(VERT_LEN, VINE_AMP, VINE_UNIT);
 const HORIZ_CURLS = vineCurls(HORIZ_VINE.halves, HORIZ_VINE.half, VINE_AMP);
 const VERT_CURLS = vineCurls(VERT_VINE.halves, VERT_VINE.half, VINE_AMP);
 
-// ---- corner rosette: a compass-like flower, six petals -------------------
 const ROSETTE_R = 26;
 const ROSETTE_PETALS = 6;
 const ROSETTE_TICKS = (() => {
@@ -106,8 +65,6 @@ const ROSETTE_TICKS = (() => {
   return ticks;
 })();
 
-// ---- the medallion: a spade rising off a stippled ground, with wings
-// swept from its shoulders. Built once as static path data. ----------------
 function spadePath(scale: number): { body: string; stem: string } {
   const p = (x: number, y: number) => `${(x * scale).toFixed(2)} ${(y * scale).toFixed(2)}`;
   const body =
@@ -212,8 +169,6 @@ export function CardBackArt({ art, className }: { art: CardBackArtwork; classNam
   return (
     <svg viewBox={`0 0 ${W} ${H}`} className={className} role="img" aria-hidden="true">
       <defs>
-        {/* the engraved-field texture: a tiled pair of dots, cheap to
-            repeat at any size since the browser tiles it, not React */}
         <pattern id={stippleId} width="6" height="6" patternUnits="userSpaceOnUse">
           <circle cx="1.5" cy="1.5" r="0.55" fill={ink} />
           <circle cx="4.5" cy="4.5" r="0.55" fill={ink} />
@@ -248,10 +203,6 @@ export function CardBackArt({ art, className }: { art: CardBackArtwork; classNam
           <g transform={`translate(${W - 40},${H - 40}) scale(-1,-1)`}><Rosette /></g>
         </g>
 
-        {/* the medallion: one emblem built, the other is its own
-            180-degree twin -- a real deck's back has to read the same
-            either way up, so the bottom half IS the top half, rotated,
-            not a second drawing that merely mirrors it */}
         <g strokeWidth="1" opacity="0.95">
           <g transform={`translate(${CX},${TOP_EMBLEM_Y})`}>
             <ellipse cx="0" cy="0" rx={OVAL_RX} ry={OVAL_RY} fill="none" strokeWidth="1" strokeDasharray="0 6.6" strokeLinecap="round" opacity="0.85" />
@@ -269,10 +220,6 @@ export function CardBackArt({ art, className }: { art: CardBackArtwork; classNam
   );
 }
 
-/**
- * The same drawing, addressed by cosmetic id instead of by artwork, since
- * that's what every caller on the table actually has: a seat carries an id.
- */
 export function CardBackFor({ id, className }: { id: string | null | undefined; className?: string }) {
   return <CardBackArt art={cardBackArt(id)} className={className} />;
 }

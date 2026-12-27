@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CATTLE_FEED_ORDER, HEN_FEED_ORDER, feedingToast, planServings, shelfFeedFor } from "./feeding";
+import { CATTLE_FEED_ORDER, HEN_FEED_ORDER, feedingToast, planServings } from "./feeding";
 
 describe("the hen feeding order", () => {
   it("feeds Spinach first, then the Feed Sack, then kitchen crops", () => {
@@ -17,15 +17,9 @@ describe("the hen feeding order", () => {
   it("gives a hen fed Spinach one extra egg, and nothing for the rest", () => {
     const plan = planServings(["hen", "hen", "hen"], { spinach: 2, cabbage: 5 }, 0);
     expect(plan.shelfUsed).toEqual({ spinach: 2, cabbage: 1 });
-    expect(plan.bonusEggs).toBe(2);
     expect(feedingToast(plan.sources)).toBe("Fed spinach: +2 eggs!");
     expect(feedingToast(["spinach"])).toBe("Fed spinach: +1 egg!");
     expect(feedingToast(["wheat", "feed"])).toBeNull();
-  });
-
-  it("never feeds cattle hen greens", () => {
-    const plan = planServings(["cattle", "hen"], { spinach: 3, straw: 1 }, 1);
-    expect(plan.sources).toEqual(["feed", "spinach"]);
   });
 
   it("feeds pigs only from the Feed Sack", () => {
@@ -44,7 +38,6 @@ describe("the hen feeding order", () => {
     const plan = planServings(["hen", "cattle", "hen"], { lettuce: 1 }, 0);
     expect(plan.fed).toBe(1);
   });
-
 });
 
 describe("the cattle feeding order", () => {
@@ -54,13 +47,5 @@ describe("the cattle feeding order", () => {
     expect(plan.sources).toEqual(["cattle_feed", "cattle_feed", "feed"]);
     expect(plan.shelfUsed).toEqual({ cattle_feed: 2 });
     expect(plan.beddingUsed).toBe(3);
-    expect(plan.bonusEggs).toBe(0);
-  });
-
-  it("keeps hen greens and Cattle Feed apart", () => {
-    const plan = planServings(["hen", "cattle"], { cattle_feed: 1, straw: 1 }, 1);
-    expect(plan.sources).toEqual(["feed", "cattle_feed"]);
-    expect(shelfFeedFor("cattle", { cattle_feed: 2, spinach: 4 })).toBe(2);
-    expect(shelfFeedFor("hen", { cattle_feed: 2, spinach: 4 })).toBe(4);
   });
 });

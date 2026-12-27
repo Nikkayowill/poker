@@ -5,13 +5,8 @@ import { promisify } from "node:util";
 import { beforeAll, describe, expect, it } from "vitest";
 
 /**
- * Real Postgres, opt-in like the other *.sql.test.ts files:
- *   STACKACRES_PG_CONTAINER=<running postgres:16 container> pnpm vitest run lib/server/stackacres-atomic-sow.sql.test.ts
- * Run one SQL suite at a time; each resets the public schema.
- *
- * The repo's own migrations lay down the revision counter and its helpers. The unit, seed and bed
- * tables are small stand-ins with the same constraints that matter here (a unique bed per profile, a
- * trigger that refuses with check_violation, the real seed-spend function body).
+ * Opt-in: set STACKACRES_PG_CONTAINER to a running postgres:16. Run one SQL suite at a time; each resets the
+ * public schema.
  */
 const CONTAINER = process.env.STACKACRES_PG_CONTAINER;
 const run = promisify(execFile);
@@ -89,11 +84,9 @@ describe.skipIf(!CONTAINER)("atomic sow against real Postgres", () => {
     ]) {
       await psql(byName(suffix));
     }
-    // The shipped bed-placement function, lifted from its own migration.
     const order = byName("_stackacres_soil_order_lock.sql");
     const placeAt = order.indexOf("create or replace function public.place_homestead_soil_tile(");
     await psql(order.slice(placeAt, order.indexOf("$$;", placeAt) + 3));
-    // The shipped seed-spend function, lifted from its own migration.
     const guarded = byName("_stackacres_guarded_seed_feed_spends.sql");
     const start = guarded.indexOf("create or replace function public.adjust_homestead_seed_stock(");
     await psql(guarded.slice(start, guarded.indexOf("$$;", start) + 3));

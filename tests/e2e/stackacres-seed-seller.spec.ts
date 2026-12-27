@@ -1,11 +1,6 @@
 import { expect, test, type BrowserContext } from "./fixtures";
 import { admitGuest, openSave, pickSaveOne, tapSeedStall } from "./farm";
 
-/**
- * The first loop is grounded in the world: a new farm gets Ray's pouch of
- * radish seed, and every other seed is Cora's at the city market.
- */
-
 const farm = async (context: BrowserContext) =>
   (await (await context.request.get("/api/stackacres")).json()) as {
     profile: { goldBalance: number };
@@ -14,13 +9,11 @@ const farm = async (context: BrowserContext) =>
 
 test("a new farm is handed Ray's pouch on its first visit, once", async ({ context, page }) => {
   await admitGuest(context);
-  // Every fresh farm in this suite skips the first run; ask for it.
   await page.goto("/games/stackacres?firstrun=1");
   await pickSaveOne(page);
 
   await expect.poll(async () => (await farm(context)).seedStock.radish, { timeout: 10_000 }).toBe(3);
 
-  // A second claim, from a second tab or a cleared browser, gives nothing more.
   const again = await context.request.post("/api/stackacres/actions", { data: { action: "claim-starter-seeds" } });
   expect(again.ok()).toBe(true);
   expect((await farm(context)).seedStock.radish).toBe(3);
@@ -63,7 +56,6 @@ test("Cora sells seed at the city market", async ({ context, page }) => {
   await admitGuest(context);
   await openSave(page, { hour: 11 });
 
-  // Over the west bridge, then to the stalls where Cora stands.
   await tapSeedStall(page);
 
   const sheet = page.getByRole("dialog", { name: "Seed seller" });
@@ -97,7 +89,6 @@ test("a tab whose farm was replaced goes back to the save list", async ({ contex
   const cached = () => page.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith("stackacres-view:")));
   await expect.poll(async () => (await cached()).length).toBe(1);
 
-  // Memory mode cannot delete a save, so the tab is made to name a generation the server no longer has.
   await page.route("**/api/stackacres", (route) =>
     route.continue({
       headers: { ...route.request().headers(), "x-stackacres-save": "1:00000000-0000-4000-8000-000000000000" },

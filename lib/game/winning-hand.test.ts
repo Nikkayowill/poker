@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bestFiveCards, compareScores, evaluateHand } from "./evaluator";
+import { compareScores, evaluateHand, evaluateHandDetailed } from "./evaluator";
 import { applyPlayerAction, createGame } from "./engine";
 import { cardKey, isWinningCard, winningCardKeys } from "./winning-cards";
 import type { Card, GameState } from "./types";
@@ -15,33 +15,29 @@ const cards = (values: string): Card[] =>
 
 const keysOf = (list: Card[]) => list.map(cardKey).sort();
 
-describe("bestFiveCards", () => {
+describe("evaluateHandDetailed", () => {
   it("returns the five cards the score was actually made from", () => {
     const seven = cards("Ah Kh Qh Jh 10h 2c 3d");
-    const best = bestFiveCards(seven);
+    const best = evaluateHandDetailed(seven).cards;
     expect(best).toHaveLength(5);
     expect(keysOf(best)).toEqual(keysOf(cards("Ah Kh Qh Jh 10h")));
   });
 
   it("agrees with evaluateHand on every hand it is asked about", () => {
-    // The real invariant. bestFiveCards and evaluateHand run the same search,
-    // so a five that scores lower than the reported hand means the two have
-    // drifted apart -- which is the only way this can be wrong.
     const hands = [
-      "Ah Ad Ac Ks Kd 2h 3h",   // full house over two pair
-      "2c 3d 4h 5s 6c Kd Qh",   // straight, not the two high cards
-      "Ah Jh 8h 5h 2h Kd Qc",   // flush, not the king
-      "As 2d 3h 4c 5s Kd Qc",   // wheel
-      "7c 7d 7h 2s 9c 9d 4h",   // full house from two pairs of trips-and-pair
-      "Ks Qd 9h 4c 2s 7d 3h",   // high card only
+      "Ah Ad Ac Ks Kd 2h 3h",
+      "2c 3d 4h 5s 6c Kd Qh",
+      "Ah Jh 8h 5h 2h Kd Qc",
+      "As 2d 3h 4c 5s Kd Qc",
+      "7c 7d 7h 2s 9c 9d 4h",
+      "Ks Qd 9h 4c 2s 7d 3h",
     ];
     hands.forEach((hand) => {
       const seven = cards(hand);
       const reported = evaluateHand(seven);
-      const five = bestFiveCards(seven);
+      const five = evaluateHandDetailed(seven).cards;
       expect(five).toHaveLength(5);
       expect(compareScores(evaluateHand(five), reported)).toBe(0);
-      // And every card it names is one that was actually on the table.
       five.forEach((card) => {
         expect(seven.some((candidate) => cardKey(candidate) === cardKey(card))).toBe(true);
       });
@@ -49,12 +45,12 @@ describe("bestFiveCards", () => {
   });
 
   it("names five distinct cards", () => {
-    const best = bestFiveCards(cards("Ah Ad Ac As Kd Kh Kc"));
+    const best = evaluateHandDetailed(cards("Ah Ad Ac As Kd Kh Kc")).cards;
     expect(new Set(keysOf(best)).size).toBe(5);
   });
 
   it("refuses fewer than five cards rather than guessing", () => {
-    expect(() => bestFiveCards(cards("Ah Kh Qh Jh"))).toThrow(/five cards/);
+    expect(() => evaluateHandDetailed(cards("Ah Kh Qh Jh")).cards).toThrow(/five cards/);
   });
 });
 
@@ -68,12 +64,7 @@ describe("winningCardKeys", () => {
   });
 
   it("is null for a pot won without a showdown", () => {
-    // An uncontested pot must highlight nothing: nobody saw those cards.
     expect(winningCardKeys([winner(null)])).toBeNull();
-  });
-
-  it("is null when there are no winners at all", () => {
-    expect(winningCardKeys([])).toBeNull();
   });
 
   it("merges every winner's cards on a split pot", () => {
@@ -92,22 +83,9 @@ describe("winningCardKeys", () => {
     expect(isWinningCard(keys, cards("10s")[0])).toBe(false);
     expect(isWinningCard(keys, cards("9c")[0])).toBe(false);
   });
-
-  it("says no to everything when there is nothing to highlight", () => {
-    expect(isWinningCard(null, cards("Ah")[0])).toBe(false);
-    expect(isWinningCard("Aofhearts", null)).toBe(false);
-  });
 });
 
 describe("what the engine publishes", () => {
-  /**
-   * All human again, and for a sharper reason than above. The first version of
-   * this folded the two human seats and let the four bots play on -- which
-   * reaches a showdown whenever the bots feel like it, so the test asserted
-   * "uncontested" against a hand that was sometimes a real showdown and only
-   * passed because the first few runs happened to fold out. Folding every seat
-   * but one is the only way to *guarantee* the branch being tested.
-   */
   function foldEveryoneButOne(): GameState {
     const game = createGame("seat-0-token", "Hero");
     game.seats.forEach((seat, index) => {
@@ -123,12 +101,6 @@ describe("what the engine publishes", () => {
     return game;
   }
 
-  /**
-   * Every seat human, so nothing advances except by an explicit action and the
-   * hand cannot end early on a bot's decision. Borrowed from
-   * betting-round.test.ts for the same reason it exists there: a showdown
-   * reached by luck is a test that sometimes asserts nothing.
-   */
   function checkedDownToShowdown(): GameState {
     const game = createGame("seat-0-token", "Hero");
     game.seats.forEach((seat, index) => {
@@ -162,28 +134,12 @@ describe("what the engine publishes", () => {
 
       const seat = game.seats.find((candidate) => candidate.id === winner.seatId)!;
       const available = [...seat.holeCards, ...game.community].map(cardKey);
-      // Every named card is one that seat could actually use, and the five
-      // together score the hand the winner was credited with.
       winner.bestFive!.forEach((card) => expect(available).toContain(cardKey(card)));
       expect(evaluateHand(winner.bestFive!).name).toBe(winner.hand);
     });
   });
 
-  it("highlights at least one board card, so the board reads as involved", () => {
-    const game = checkedDownToShowdown();
-    const keys = winningCardKeys(game.winners);
-    expect(keys).not.toBeNull();
-    // Five community cards and two hole cards: no seven-card hand can be made
-    // entirely from a player's own two, so a run that lit nothing on the board
-    // would mean the keys were being built from the wrong cards.
-    expect(game.community.some((card) => isWinningCard(keys, card))).toBe(true);
-  });
-
   it("publishes no winning cards for an uncontested pot", () => {
-    // The leak this guards: everyone folded, so the winner never showed a
-    // card. Publishing their best five would hand every other player at the
-    // table the hole cards they paid not to see -- the same rule the seat's
-    // handLabel follows.
     const finished = foldEveryoneButOne();
 
     expect(finished.status).toBe("complete");

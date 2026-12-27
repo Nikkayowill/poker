@@ -4,15 +4,6 @@ import path from "node:path";
 import { expect, test, type APIRequestContext, type Browser, type BrowserContext, type Page } from "./fixtures";
 import { enterFarm, grantAccess, unlockAdmin } from "./farm";
 
-/**
- * Gameplay screenshots of every StackAcres area, for judging the world art.
- *
- * It is skipped unless STACKACRES_SHOTS names the run (for example
- * STACKACRES_SHOTS=phase0-baseline), so the normal suite never pays for it.
- * Pictures and measurements land in artifacts/screenshots/world/<run>/, which git ignores.
- * Each picture is the real page: the map, the HUD and the touch controls together.
- */
-
 const RUN = process.env.STACKACRES_SHOTS ?? "";
 const OUT = path.join(process.cwd(), "artifacts", "screenshots", "world", RUN || "unset");
 
@@ -57,7 +48,6 @@ function readArea(area: string): AreaFile {
   return JSON.parse(readFileSync(file, "utf8")) as AreaFile;
 }
 
-/** Where to stand for a look at each landmark: just below its baseline, so it sits mid-screen above him. */
 function stops(area: string): { name: string; at: Point }[] {
   const spec = readArea(area);
   const list = [{ name: "spawn", at: spec.spawn }];
@@ -69,7 +59,6 @@ function stops(area: string): { name: string; at: Point }[] {
     seen.add(tag);
     list.push({ name: tag, at: { x: prop.x, y: prop.y + 36 } });
   }
-  // Extra spots to look from, as JSON: {"empire": [["bridge", 624, 320]]}.
   const extra = JSON.parse(process.env.STACKACRES_SHOT_SPOTS ?? "{}") as Record<string, [string, number, number][]>;
   for (const [name, x, y] of extra[area] ?? []) list.push({ name, at: { x, y } });
   return list;
@@ -104,7 +93,6 @@ async function openFarm(browser: Browser, view: (typeof VIEWPORTS)[number]): Pro
     try {
       window.localStorage.setItem("sa-ray-welcomed", "1");
     } catch {
-      // Blocked storage: Ray's welcome shows and the dismiss loop below handles it.
     }
   });
   await enterFarm(page);
@@ -127,7 +115,6 @@ async function goTo(page: Page, area: string, at: Point, hour: number) {
     },
     { area, at, hour },
   );
-  // The camera eases onto him; give it time to rest so the picture is steady.
   await page.waitForTimeout(1_200);
 }
 
@@ -139,7 +126,6 @@ test.describe("world screenshots", () => {
       test.setTimeout(900_000);
       mkdirSync(OUT, { recursive: true });
       const { page, close } = await openFarm(browser, view);
-      // Anything the page throws goes next to the shots, so a blank or stuck picture comes with its reason.
       const errors: string[] = [];
       page.on("pageerror", (error) => errors.push(`pageerror: ${error.message}\n${error.stack ?? ""}`));
       page.on("console", (message) => {
@@ -147,7 +133,6 @@ test.describe("world screenshots", () => {
       });
       const measured: Record<string, unknown> = {};
       try {
-        // STACKACRES_SHOT_AREAS="city,empire" limits the run to those areas.
         const only = (process.env.STACKACRES_SHOT_AREAS ?? "").split(",").filter(Boolean);
         for (const area of AREAS.filter((each) => only.length === 0 || only.includes(each))) {
           const spec = readArea(area);
@@ -171,7 +156,6 @@ test.describe("world screenshots", () => {
             if (errors.length > 0) writeFileSync(path.join(OUT, `${view.name}-errors.txt`), errors.join("\n\n"));
           }
         }
-        // Time of day, at the spawn of the first area asked for (the home yard by default).
         const timeArea = only[0] ?? "homestead";
         for (const hour of HOURS) {
           await goTo(page, timeArea, readArea(timeArea).spawn, hour);

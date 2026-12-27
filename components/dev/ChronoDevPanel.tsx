@@ -11,10 +11,6 @@ import {
 
 const CONTROL_URL = "/api/dev/chrono-delorean";
 
-/** Named jumps the panel offers alongside a free-typed absolute date. Each
- *  key doubles as the submit button's own `op` value, read back out of the
- *  submitted FormData in `performChronoAction` below -- there is no second
- *  table anywhere else this has to stay in sync with. */
 const ADVANCE_PRESETS: Readonly<Record<string, number>> = {
   "advance-1h": 60 * 60 * 1000,
   "advance-6h": 6 * 60 * 60 * 1000,
@@ -23,15 +19,8 @@ const ADVANCE_PRESETS: Readonly<Record<string, number>> = {
   "rewind-1d": -24 * 60 * 60 * 1000,
 };
 
-/** The multiplier applied to Phaser's own clock (see
- *  lib/dev/chrono-simulation-engine.ts) while the auto-advance loop below is
- *  running, so whatever tween is mid-flight visibly races rather than
- *  freezing for the loop's own real-time step interval. */
 const LOOP_VISUAL_TIME_SCALE = 40;
 
-/** How much simulated time one auto-advance tick moves, and how often (real
- *  milliseconds) a tick fires. A day per tick at this cadence walks a week
- *  of simulated growth in under five real seconds. */
 const LOOP_STEP_MS = 24 * 60 * 60 * 1000;
 const LOOP_TICK_INTERVAL_MS = 700;
 
@@ -99,27 +88,8 @@ function formatOffset(offsetMs: number): string {
 }
 
 /**
- * Chrono-DeLorean Mode's developer debug panel: the one on-screen surface for
- * moving a StackAcres farm's simulated clock and watching its own scene react.
- *
- * STRIPPED FROM PRODUCTION, TWICE OVER. This component checks
- * `NODE_ENV`/`NEXT_PUBLIC_CHRONO_DELOREAN_ENABLED` itself and renders `null`
- * before doing anything else, so mounting it unconditionally from a server
- * component (see app/(lobby)/games/stackacres/page.tsx) is safe -- but the
- * mount site ALSO gates on the same two variables server-side, so a
- * production RSC payload never contains this component's output, and Next's
- * client bundler dead-code-eliminates the branch that would have imported it.
- * Belt and suspenders on purpose: either gate alone is already sufficient,
- * matching the "no default-open door" posture the rest of this feature takes
- * (lib/server/chrono-delorean.ts's own header explains the pairing).
- *
- * The mutating buttons below can still 404 even when this panel renders --
- * that is correct, not a bug to route around: `/api/dev/chrono-delorean`
- * additionally requires a signed admin session
- * (lib/server/admin-auth.ts's `isAdminAuthorized`), which this component has
- * no way to check client-side (it is an HttpOnly cookie an HMAC verifies
- * server-side). A developer without that cookie sees the panel and an error
- * telling them the request failed, never a silent no-op.
+ * Dev-only panel for moving a farm's simulated clock. Renders null unless NODE_ENV and
+ * NEXT_PUBLIC_CHRONO_DELOREAN_ENABLED allow it.
  */
 export function ChronoDevPanel() {
   const enabled =
@@ -133,13 +103,6 @@ export function ChronoDevPanel() {
   const [daysToRun, setDaysToRun] = useState(7);
   const loopRemainingRef = useRef(0);
 
-  // Wraps runChronoAction so a successful mutation applies its own answer to
-  // `status` the moment it lands, rather than the panel waiting on the next
-  // poll tick or (react-hooks/set-state-in-effect's objection) mirroring
-  // `useActionState`'s own returned state into `status` via a second effect.
-  // This runs from a form submission, a discrete event -- not an effect body
-  // -- so setState here is exactly the "subscribe and update on a callback"
-  // shape the lint rule's own guidance endorses.
   const performChronoAction = useCallback(
     async (_previous: ChronoActionState, formData: FormData): Promise<ChronoActionState> => {
       const result = await runChronoAction(formData);
@@ -170,15 +133,6 @@ export function ChronoDevPanel() {
     }
   }, []);
 
-  // Every mutation (the action below, or a loop tick) updates local state
-  // straight from its own response, but a second open tab or a stray manual
-  // curl call would not -- this poll is what catches that, at a cadence cheap
-  // enough to leave running the whole time the panel is mounted.
-  //
-  // The initial call is deferred a tick (matching e.g. components/poker-
-  // app.tsx's refreshPushState effect): react-hooks/set-state-in-effect
-  // still flags an awaited async call as reachable from the effect body, and
-  // a setTimeout callback is where the linter stops tracing.
   useEffect(() => {
     if (!enabled) return;
     const kick = window.setTimeout(() => void refreshStatus(), 0);
@@ -189,12 +143,6 @@ export function ChronoDevPanel() {
     };
   }, [enabled, refreshStatus]);
 
-  // The auto-advance loop: steps LOOP_STEP_MS of simulated time forward every
-  // LOOP_TICK_INTERVAL_MS of real time, for as many ticks as `daysToRun`
-  // asked for. Speeds up Phaser's own clock for the duration (see
-  // lib/dev/chrono-simulation-engine.ts) so a growth tween that finished
-  // server-side several simulated days ago visibly catches up on screen
-  // instead of sitting mid-animation until the next real interaction.
   useEffect(() => {
     if (!looping) return;
 

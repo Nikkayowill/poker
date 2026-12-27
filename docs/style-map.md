@@ -100,8 +100,7 @@ here. Search for the selector you just edited — there's likely a
 
 ## The table renderer
 
-There is one table renderer, the 2.5D racetrack (`lib/scene/table-renderer.ts`
-names it, though the type only has one member left) — a tilted-camera room
+There is one table renderer, the 2.5D racetrack — a tilted-camera room
 painted on `<canvas>` (`lib/scene/scene-config.ts`, `lib/scene/seat-ring.ts`)
 behind the same DOM seats/cards/HUD every other file on this page describes.
 If you're chasing a number for the room itself rather than for a seat/card/HUD

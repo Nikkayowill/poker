@@ -1,25 +1,6 @@
 import { expect, test, type Page } from "./fixtures";
 
-/**
- * The phone lobby: three panes on a track, a tab bar, and a swipe.
- *
- * Why this file exists rather than a unit test. `lib/ui/swipe-pager.ts` already
- * pins the gesture maths, and it passes whether or not a finger can reach it --
- * the parts that can silently stop working are all outside that module:
- *
- *   - `usePhoneViewport` is a live `matchMedia` subscription. A subscription
- *     that never fires is indistinguishable from one that does until the
- *     viewport actually changes size, which is the same trap
- *     `racetrack-landscape.spec.ts` was written for.
- *   - The Leaderboard pane is the real `/leaderboard` component with
- *     `embedded` set. If it grows a hard dependency on being a route, it
- *     breaks here and nowhere else.
- *   - The tab bar has to stay on screen while a pane scrolls under it. That is
- *     a flex/overflow arrangement, so nothing but a rendered page can check it.
- */
-
 const PHONE = { width: 390, height: 844 };
-/** Wider than the shell's own 600px breakpoint, so the hub grid should win. */
 const DESKTOP = { width: 1280, height: 900 };
 
 async function enterAsGuest(page: Page) {
@@ -36,14 +17,9 @@ function pane(page: Page, name: string) {
 }
 
 async function playHeadingY(page: Page) {
-  // Start on the empty right side of the "Play" heading row: outside the
-  // sideways rails, and not a link, which the browser would drag natively.
   const play = pane(page, "Texas Hold'em");
-  // The first-run strip arrives with the session and moves everything below
-  // it, so measure only once the session is ready.
   await expect(play.getByRole("button", { name: "Take a seat" })).toBeEnabled();
   const head = play.locator(".mshell-section-head").first();
-  // Settled means the same top edge on two reads a frame apart.
   let last = -1;
   await expect.poll(async () => {
     const top = (await head.boundingBox())?.y ?? -1;
@@ -85,7 +61,6 @@ test.describe("phone lobby", () => {
       expect(box?.width).toBeGreaterThan(240);
       expect(box?.height).toBeGreaterThan(180);
     }
-    // The hub grid is the desktop layout and must not also be here.
     await expect(page.locator(".hub-grid")).toHaveCount(0);
   });
 
@@ -97,7 +72,6 @@ test.describe("phone lobby", () => {
     await expect(nav.getByRole("button", { name: "Ante Up", exact: true }))
       .toHaveAttribute("aria-current", "page");
 
-    // The pane lists the games as cards that link to each game's page.
     await expect(pane(page, "Ante Up").locator(".mshell-game-card").first()).toBeVisible();
 
     await nav.getByRole("button", { name: "Leaderboard", exact: true }).click();
@@ -105,9 +79,6 @@ test.describe("phone lobby", () => {
       .toBeVisible();
   });
 
-  /* Panes that are off-screen are still in the document. Without `inert` they
-     stay in the tab order and are still announced, so the screen reads as
-     three lobbies at once. */
   test("only the current pane is reachable", async ({ page }) => {
     await enterAsGuest(page);
 
@@ -120,9 +91,6 @@ test.describe("phone lobby", () => {
     await expect(pane(page, "Texas Hold'em")).toHaveAttribute("inert", /.*/);
   });
 
-  /* Off-screen panes stay unpainted between slides, which is what keeps iOS
-     from showing a pane blank or frozen mid-slide. They must still be painted
-     during the slide itself. A held drag is a slide that has not landed. */
   test("off-screen panes are parked once a slide lands", async ({ page }) => {
     await enterAsGuest(page);
     await expect(pane(page, "Ante Up")).toHaveCSS("visibility", "hidden");
@@ -154,7 +122,6 @@ test.describe("phone lobby", () => {
     if (!box) throw new Error("no swipe viewport");
     const y = await playHeadingY(page);
 
-    // Right to left, well past the 16% settle threshold.
     await page.mouse.move(box.x + box.width - 40, y);
     await page.mouse.down();
     for (let step = 1; step <= 8; step += 1) {
@@ -179,8 +146,6 @@ test.describe("phone lobby", () => {
     await expect(pane(page, "Ante Up").locator(".mshell-game-card").first()).toBeVisible();
   });
 
-  /* The rails scroll sideways, so a drag that starts on one must not also turn
-     the page. HORIZONTAL_SCROLLER in mobile-shell.tsx is what keeps them apart. */
   test("a horizontal drag on a rail does not turn the page", async ({ page }) => {
     await enterAsGuest(page);
     const rail = pane(page, "Texas Hold'em").locator(".mshell-rail").last();
@@ -221,12 +186,6 @@ test.describe("phone lobby", () => {
       .toHaveAttribute("aria-current", "page");
   });
 
-  /* A press inside a pane must still be a press.
-     The pager used to take pointer capture on pointerdown, and a captured
-     pointer redirects the click that follows it to the capture target -- so
-     the link never saw it and nothing navigated. Touch happened to survive
-     that (the browser retargets it back), which is exactly why a mouse is the
-     input this test uses: it is the one that regressed silently. */
   test("a link inside a pane still follows on a plain click", async ({ page }) => {
     await enterAsGuest(page);
     await tabBar(page).getByRole("button", { name: "Profile", exact: true }).click();
@@ -246,11 +205,6 @@ test.describe("phone lobby", () => {
 
     const nav = await tabBar(page).boundingBox();
     if (!nav) throw new Error("no tab bar");
-    // The bar is a floating pill now, not flush against the edge -- it sits
-    // `max(--safe-bottom, 10px) + 10px` above the bottom (20px here, since
-    // this test has no safe-area inset to report). Checking it's still
-    // *fixed* there (not scrolled away with the pane) is the point of this
-    // test, not the exact flush position a floating bar no longer has.
     expect(Math.round(nav.y + nav.height)).toBe(PHONE.height - 20);
   });
 });
@@ -265,9 +219,6 @@ test.describe("wider than a phone", () => {
     await expect(tabBar(page)).toHaveCount(0);
   });
 
-  /* The breakpoint is a subscription, not a measurement taken once at mount.
-     Resizing has to swap the layout with no reload -- this is the assertion
-     that a `useSyncExternalStore` snapshot which never re-subscribes fails. */
   test("swaps to the shell when the window narrows, and back", async ({ page }) => {
     await enterAsGuest(page);
     await expect(page.locator(".hub-grid")).toBeVisible();

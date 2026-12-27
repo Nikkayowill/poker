@@ -1,19 +1,10 @@
-/**
- * The missions wire contract, shared rather than server-only.
- *
- * lib/server/mission-store.ts carries `import "server-only"`, so the lobby
- * panel cannot import its shapes from there without risking the service-role
- * client in the browser bundle. Same reasoning, same split, as
- * lib/progression/types.ts.
- */
+/** Wire types live here because the store behind them is server-only. */
 
 export type MissionCadence = "daily" | "weekly";
 
-/** A row out of the mission_definitions catalog. */
 export interface MissionDefinition {
   code: string;
   cadence: MissionCadence;
-  /** What lib/missions/events.ts's signals key on. See mission-store.ts. */
   metric: string;
   target: number;
   rewardGold: number;
@@ -24,7 +15,6 @@ export interface MissionDefinition {
   sortOrder: number;
 }
 
-/** One mission, from one player's point of view, for the period in progress. */
 export interface MissionView {
   code: string;
   cadence: MissionCadence;
@@ -34,7 +24,6 @@ export interface MissionView {
   target: number;
   rewardGold: number;
   completed: boolean;
-  /** ISO instant the current period ends, so the UI can show "resets in 6h". */
   periodEnd: string;
 }
 

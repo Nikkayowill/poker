@@ -15,7 +15,6 @@ import {
 import { bubbleArt, bubbleFor } from "./animal-cues";
 import { SHADOW_SMOOTHNESS, sortAt } from "./depth";
 
-/** A box of map px an animal keeps inside. */
 export interface Roam {
   x: number;
   y: number;
@@ -23,20 +22,16 @@ export interface Roam {
   h: number;
 }
 
-/** A roaming animal outside the livestock inventory, such as a purchased Homestead pet. */
 export interface AreaAnimal {
   breed: string;
   roam: Roam;
   start?: { x: number; y: number };
-  /** Swims: keeps to water squares instead of dry ones. */
   water?: boolean;
 }
 
-/** One breed's frames in the livestock atlas (art/stackacres-td/limezu/livestock.py). */
 interface BreedMeta {
   w: number;
   h: number;
-  /** Pixels from the top of a cell to just under the feet. */
   foot: number;
   idle: number;
   walk: number;
@@ -49,7 +44,6 @@ const DIRS: readonly Dir[] = ["right", "up", "left", "down"];
 
 export const LIVESTOCK_TEXTURE = "livestock";
 
-/** Walking speed in map px a second, and how close the farmer gets before the animal reacts. */
 const PACE: Record<string, { speed: number; shy: number }> = {
   cow: { speed: 11, shy: 0 },
   cow_caramel: { speed: 11, shy: 0 },
@@ -70,7 +64,6 @@ const PACE: Record<string, { speed: number; shy: number }> = {
   cat: { speed: 23, shy: 0 },
 };
 const DEFAULT_PACE = { speed: 14, shy: 0 };
-/** Two animals don't pick spots closer than this, or than a share of their widths for big ones. */
 const SPACING = 14;
 const SPACING_PER_WIDTH = 0.45;
 
@@ -150,16 +143,8 @@ interface Animal {
   speed: number;
 }
 
-export type OpenAt = (x: number, y: number, water: boolean) => boolean;
+type OpenAt = (x: number, y: number, water: boolean) => boolean;
 
-/**
- * Farm animals that live on their own: they stand and chew, put their heads down to graze, and amble to
- * another spot inside their pen. Skittish ones step away when the farmer walks into them.
- *
- * The player's own animals have minds of their own (lib/stackacres/herd-mind.ts): this class only draws what
- * they are doing, with their shadows and bubbles, and hands their dogs over when there is a round-up on.
- * Under prefers-reduced-motion everyone stands still.
- */
 export class Livestock {
   private animals = new Map<string, Animal>();
   private residents = new Map<string, Resident>();
@@ -179,7 +164,6 @@ export class Livestock {
     private readonly keep: <T extends Phaser.GameObjects.GameObject>(object: T) => T,
   ) {}
 
-  /** Makes the walk, idle and eat animations once the atlas is in. */
   private ensureAnims(): Record<string, BreedMeta> {
     if (this.breeds) return this.breeds;
     const texture = this.scene.textures.get(LIVESTOCK_TEXTURE);
@@ -199,7 +183,6 @@ export class Livestock {
     return breeds;
   }
 
-  /** Called on entering an area, after the area's objects were cleared. */
   clear(): void {
     this.animals.clear();
     this.residents.clear();
@@ -208,7 +191,6 @@ export class Livestock {
     this.marks = null;
   }
 
-  /** The area's own animals, set down on open squares inside their boxes. */
   spawnArea(list: readonly AreaAnimal[], open: OpenAt): void {
     for (const [key, animal] of this.animals) {
       if (!key.startsWith("area:")) continue;
@@ -231,7 +213,6 @@ export class Livestock {
     });
   }
 
-  /** A sprite for one of the player's animals, standing at `at`. The caller owns and destroys it. */
   makeSprite(breed: string, at: { x: number; y: number }): Phaser.GameObjects.Sprite | null {
     const meta = this.ensureAnims()[breed];
     if (!meta) return null;
@@ -299,7 +280,6 @@ export class Livestock {
     this.scene.tweens.add({ targets: [resident.sprite, resident.shadow], alpha: { from: 0, to: 1 }, duration: 420 });
   }
 
-  /** Forgets units that are gone. */
   keepOwned(ids: ReadonlySet<string>): void {
     for (const id of [...this.residents.keys()]) if (!ids.has(id)) this.drop(id);
   }
@@ -479,7 +459,6 @@ export class Livestock {
         continue;
       }
       if (time < a.until) continue;
-      // Done with whatever it was doing: graze a while, wander off, or just stand.
       const roll = Math.random();
       if (roll < 0.4 && a.meta.eat > 0) {
         this.setState(a, "eat", time + 2500 + Math.random() * 4500, a.dir);
@@ -628,7 +607,6 @@ export class Livestock {
       x: sprite.x, y: sprite.y, state: "idle", until: 0, target: null, speed: 0,
     };
     this.animals.set(key, animal);
-    // Everyone starts at a different point of their idle, so a pen never moves in step.
     this.setState(animal, "idle", this.scene.time.now + Math.random() * 4000, dir);
     sprite.anims.setProgress(Math.random());
   }
@@ -642,7 +620,6 @@ export class Livestock {
     a.sprite.anims.timeScale = 1;
   }
 
-  /** A spot inside the box, on open ground with a clear straight walk to it, not on top of another animal. */
   private pickSpot(roam: Roam, water: boolean, open: OpenAt, from: Animal | null, reach: number, width: number): { x: number; y: number } | null {
     for (let tries = 0; tries < 10; tries++) {
       let x: number;
@@ -678,7 +655,6 @@ export class Livestock {
       const ox = other.target?.x ?? other.x;
       const oy = other.target?.y ?? other.y;
       const room = Math.max(SPACING, (width + other.meta.w) * SPACING_PER_WIDTH);
-      // Side by side needs the full room; one behind the other needs less, as bodies are wider than deep.
       if (Math.abs(ox - x) < room && Math.abs(oy - y) < room * 0.5) return true;
     }
     return false;

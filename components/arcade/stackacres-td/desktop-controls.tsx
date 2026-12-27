@@ -8,7 +8,6 @@ const BLOCKING_UI = '[role="dialog"], [aria-modal="true"], .sa-play-screen, .sa-
 function inputBlocked() {
   return !!document.querySelector(BLOCKING_UI) || !!document.activeElement?.closest('input, textarea, select, [contenteditable="true"], [role="textbox"]');
 }
-/** The keyboard, with nothing drawn on screen. Keys are changed under Settings. */
 export function StackAcresDesktopControls({ onStick, onUseHeld, onToolKey, onCancel, hidden }: {
   onStick: (point: Point | null) => void;
   onUseHeld: (held: boolean) => void;
@@ -31,13 +30,11 @@ export function StackAcresDesktopControls({ onStick, onUseHeld, onToolKey, onCan
     };
     const release = () => { held.clear(); sync(); };
     const down = (event: KeyboardEvent) => {
-      // Escape works through a cast, which hides the rest. A sheet or dialog keeps its own Escape.
       if (event.code === "Escape") {
         if (!event.repeat && !event.defaultPrevented && !inputBlocked()) { release(); onCancel(); }
         return;
       }
       if (hidden || event.defaultPrevented || event.isComposing || isShortcut(event, bindings) || inputBlocked()) { release(); return; }
-      // Preserve Space/Enter activation for focused buttons and links.
       if ((event.code === "Space" || event.code === "Enter") && (event.target as HTMLElement | null)?.closest?.('button, a, [role="button"]')) return;
       const slot = toolSlotForKey(event.code, bindings);
       if (slot !== null) {
@@ -58,7 +55,6 @@ export function StackAcresDesktopControls({ onStick, onUseHeld, onToolKey, onCan
     };
     const refresh = () => { release(); bindings = readBindings(); };
     const guard = () => { if (document.hidden || inputBlocked()) release(); };
-    // Dialogs can open without moving focus. Stop a held walk immediately.
     const observer = new MutationObserver(guard);
     observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["role", "aria-modal"] });
     window.addEventListener("keydown", down);

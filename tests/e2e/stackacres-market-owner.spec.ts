@@ -1,11 +1,6 @@
 import { expect, test, type BrowserContext, type Page } from "./fixtures";
 import { enterFarm, grantAccess, unlockAdmin } from "./farm";
 
-/**
- * The Market's owner (lib/stackacres/market-deal.ts): in the store with his two men on his days and hours, gone
- * the rest of the week, sells it on a loan with nothing down, and is gone for good once it is bought.
- */
-
 test.use({ viewport: { width: 932, height: 430 } });
 
 interface Scene {
@@ -38,7 +33,6 @@ test("he is in the store on his days, gone on the others, and sells it on a loan
   test.setTimeout(120_000);
   await openFarm(context, page);
 
-  // A day he is not about: nobody in the doorway.
   await scene(page, (s) => {
     s.setClock(11);
     s.setDaySource(() => 0);
@@ -47,19 +41,16 @@ test("he is in the store on his days, gone on the others, and sells it on a loan
   await page.waitForTimeout(1800);
   expect(await owner(page)).toBeNull();
 
-  // His day, mid-morning: he and both men are there.
   await scene(page, (s) => s.setDaySource(() => 2));
   await expect.poll(() => owner(page), { timeout: 10_000 }).not.toBeNull();
   expect(await scene(page, (s) => s.npcPoint("rocco"))).not.toBeNull();
   expect(await scene(page, (s) => s.npcPoint("dutch"))).not.toBeNull();
 
-  // Evening of the same day: gone again.
   await scene(page, (s) => s.setClock(19));
   await expect.poll(() => owner(page), { timeout: 10_000 }).toBeNull();
   await scene(page, (s) => s.setClock(11));
   await expect.poll(() => owner(page), { timeout: 10_000 }).not.toBeNull();
 
-  // Tap him and take the loan with nothing down.
   const at = (await owner(page))!;
   const client = await page.evaluate(([x, y]) => (window as unknown as { __stackacres: { scene: Scene } }).__stackacres.scene.clientPointFor(x, y), [at.x, at.y + 4]);
   await page.mouse.click(client.x, client.y);
@@ -73,7 +64,6 @@ test("he is in the store on his days, gone on the others, and sells it on a loan
   await expect(sheet).toContainText("You won't be seeing me again");
   await sheet.getByRole("button", { name: "Go see your Market" }).click();
 
-  // He and his men are gone for good, even on his day.
   await expect.poll(() => owner(page), { timeout: 10_000 }).toBeNull();
   expect(await scene(page, (s) => s.npcPoint("rocco"))).toBeNull();
   expect(await scene(page, (s) => s.npcPoint("dutch"))).toBeNull();

@@ -1,24 +1,14 @@
 /**
- * The game draws every frame the browser offers. A 144 Hz screen offers more than twice as many as a
- * phone, so the same scene costs a gaming laptop more than a phone. This picks a frame limit that keeps
- * the work near 60 a second.
- *
- * Phaser's own `fps.limit` throws away the time left over after each frame, so a limit of 60 on a 144 Hz
- * screen draws at 48, and on a 60 Hz screen a frame that arrives a hair early is skipped and it drops to 30.
- * So the limit is set halfway between two refreshes: the game then draws on every nth refresh and jitter
- * cannot tip it either way.
+ * Phaser's `fps.limit` throws away the time left over after each frame, so a limit of 60 draws 48 on a 144 Hz
+ * screen and can drop a 60 Hz one to 30. The limit is set halfway between two refreshes instead, so the game
+ * draws on every nth refresh and jitter cannot tip it either way.
  */
 
-/** A screen at or under this refresh rate is left alone. */
 const LEAVE_ALONE_HZ = 75;
 
-/** Most refreshes the game will wait between two frames. */
 const MAX_SKIP = 6;
 
-/**
- * The `fps.limit` for a screen whose refreshes are `intervalMs` apart, or 0 for no limit. Always lands on
- * a rate between 50 and 90 frames a second for screens from 90 to 360 Hz.
- */
+/** 0 for no limit. */
 export function frameLimitFor(intervalMs: number): number {
   if (!Number.isFinite(intervalMs) || intervalMs <= 0) return 0;
   const hz = 1000 / intervalMs;
@@ -29,7 +19,6 @@ export function frameLimitFor(intervalMs: number): number {
   return 1000 / ((skip - 0.5) * intervalMs);
 }
 
-/** The middle of a list of gaps between frames. */
 export function medianGap(stamps: readonly number[]): number | null {
   if (stamps.length < 3) return null;
   const gaps: number[] = [];
@@ -38,10 +27,7 @@ export function medianGap(stamps: readonly number[]): number | null {
   return gaps[Math.floor(gaps.length / 2)];
 }
 
-/**
- * How long one refresh of this screen takes, or null when it could not be told (a hidden tab draws no
- * frames, and then there is no limit). Looks at about a dozen frames, so it takes a fifth of a second.
- */
+/** Null when it could not be told: a hidden tab draws no frames. */
 export function measureRefreshInterval(timeoutMs = 700): Promise<number | null> {
   return new Promise((resolve) => {
     const stamps: number[] = [];

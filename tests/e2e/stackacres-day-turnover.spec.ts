@@ -2,20 +2,10 @@ import { STACKACRES_DAY_MS, STACKACRES_HOUR_MS, gameHourAt, growDayAt } from "@/
 import { admitWithWeather, expect, test, type Browser, type BrowserContext, type FarmWeather, type Page } from "./fixtures";
 import { enterFarm, unlockAdmin } from "./farm";
 
-/**
- * The two ways a farm gets from one day to the next: staying up past 6 AM, and going to bed. Either way
- * the crops, the weather and the day's summary have to agree about which day it is.
- *
- * Needs CHRONO_DELOREAN_MODE=1 on the server, to bring the evening round without waiting for it.
- */
-
-/** One yard bed, and where to stand to have it in front (stackacres-instant-water.spec.ts). */
 const YARD_START = { x: 504, y: 472 };
 const BED_TILE = { tx: -1, ty: 8 };
-/** In the farmhouse: beside the bed, and the bed. */
 const BEDSIDE = { x: 264, y: 84 };
 const BED = { x: 256, y: 54 };
-/** How long the watering is held, well past the walk to bed. */
 const WATER_HELD_MS = 9_000;
 
 interface Handle {
@@ -36,7 +26,6 @@ const act = async (context: BrowserContext, data: Record<string, unknown>) => {
   expect(response.ok(), `${String(data.action)}: ${response.status()} ${await response.text()}`).toBe(true);
 };
 
-/** A farm with one dry radish (ripe after a single night), its clock brought to `hour`. */
 async function farmAt(browser: Browser, hour: number, weather: (w: FarmWeather) => boolean) {
   const admin = await browser.newContext();
   const context = await browser.newContext({ viewport: { width: 932, height: 430 } });
@@ -69,7 +58,6 @@ const place = (page: Page, area: string, at: { x: number; y: number }) =>
   );
 
 test("rain that starts at 6 AM waters the crops of a farmer who stayed up", async ({ browser }) => {
-  // 5 AM leaves 37 seconds to load the page before the day turns over.
   const farm = await farmAt(browser, 5, (w) => !w.today && w.tomorrow);
   try {
     const rain = farm.page.getByRole("status", { name: "Rainy day" });
@@ -114,7 +102,6 @@ test("a watering still on its way at bedtime counts for the night, and the summa
     });
     const use = page.locator(".sa-use-key");
     await expect(use).not.toHaveClass(/is-away/);
-    // A mouse has no Use key on screen: E does its job.
     await page.keyboard.press("e");
 
     await place(page, "farmhouse", BEDSIDE);

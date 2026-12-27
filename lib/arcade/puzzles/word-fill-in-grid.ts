@@ -1,10 +1,3 @@
-/**
- * The letter-grid rules Word Fill-In's server moves and its client share: what
- * a grid looks like after a word is placed or a slot is cleared. Kept apart
- * from word-fill-in.ts, which carries the word bank, so the board can paint a
- * queued move without shipping the dictionary to the browser.
- */
-
 export function slotWord(guesses: string, cells: readonly number[]): string {
   return cells.map((cell) => guesses[cell]).join("");
 }
@@ -13,7 +6,6 @@ export function slotFilled(guesses: string, cells: readonly number[]): boolean {
   return cells.every((cell) => /^[A-Z]$/.test(guesses[cell]));
 }
 
-/** Blanks a slot, except letters a different fully filled slot still uses. */
 export function clearedSlotGuesses(guesses: string, slots: readonly (readonly number[])[], slotIndex: number): string {
   const keep = new Set<number>();
   slots.forEach((cells, index) => {
@@ -26,10 +18,6 @@ export function clearedSlotGuesses(guesses: string, slots: readonly (readonly nu
   return next.join("");
 }
 
-/**
- * Writes an upper-case word over a slot, crossings included. A word already
- * spelled out in another slot moves rather than appearing twice.
- */
 export function placedSlotGuesses(
   guesses: string,
   slots: readonly (readonly number[])[],

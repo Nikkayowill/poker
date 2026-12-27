@@ -5,8 +5,6 @@ import { SmilePlus } from "lucide-react";
 import { REACTIONS, type ReactionId } from "@/lib/game/reaction-channel";
 import { selectSound, tapSound } from "@/lib/audio/ui-sounds";
 
-/** Branded vector reaction artwork. It stays deliberately simple so it reads
- * at table scale and remains identical across operating systems. */
 export function ReactionEmote({ reactionId }: { reactionId: ReactionId }) {
   if (reactionId === "nice_hand") {
     return <span className="reaction-art reaction-art-nice-hand" aria-hidden="true">👏</span>;
@@ -18,20 +16,6 @@ export function ReactionEmote({ reactionId }: { reactionId: ReactionId }) {
   return <span className={`reaction-art reaction-art-${reactionId}`} aria-hidden="true">{face}</span>;
 }
 
-/**
- * The trigger and picker for sending a table reaction.
- *
- * One component, not three, even though the spec wants a floating panel on
- * desktop, a bottom sheet on mobile portrait, and a compact popover on
- * mobile landscape. All three are the same eight buttons, just laid out
- * differently, so 41-table-reactions.css reflows one `.reaction-panel` per
- * breakpoint instead.
- *
- * The open/close behaviour (click-away, Escape, close on rotate) mirrors
- * components/nav/menu.tsx, the app's other dropdown, but isn't built on top
- * of it directly: Menu's items are a vertical list of labelled rows, and
- * this is a fixed emoji grid with its own bottom-sheet layout.
- */
 export function ReactionButton({
   onSend,
   disabled,
@@ -39,11 +23,8 @@ export function ReactionButton({
   activeReaction,
 }: {
   onSend: (reactionId: ReactionId) => void;
-  /** True while on cooldown; see lib/game/use-table-reactions.ts. */
   disabled: boolean;
-  /** Optional custom trigger, used by the 2.5D HUD's profile avatar. */
   trigger?: ReactNode;
-  /** The most recent reaction, used to make the avatar emote in place. */
   activeReaction?: ReactionId | null;
 }) {
   const [open, setOpen] = useState(false);
@@ -63,8 +44,6 @@ export function ReactionButton({
     };
     document.addEventListener("pointerdown", onPointerDown);
     document.addEventListener("keydown", onKeyDown);
-    // Rotating between the popover and sheet layouts leaves an open panel
-    // positioned for a layout it's no longer in, so just close it.
     window.addEventListener("orientationchange", close);
     window.addEventListener("resize", close);
     return () => {
@@ -106,10 +85,6 @@ export function ReactionButton({
       </button>
       {open && (
         <>
-          {/* Mobile portrait only (see the CSS): tapping outside a bottom
-              sheet dismisses it via the same scrim every sheet in the app
-              uses. Desktop/landscape have no scrim; the pointerdown listener
-              above already covers those. */}
           <div className="reaction-scrim" onClick={close} aria-hidden="true" />
           <div id={panelId} role="menu" aria-label="Reactions" className="reaction-panel">
             {REACTIONS.map((reaction) => (

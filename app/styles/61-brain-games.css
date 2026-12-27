@@ -1,15 +1,9 @@
-/* Brain Games: Sequence Recall, Quick Math Sprint, Pattern Predictor, Trivia
- * Blitz, Lights Out, Word Guess.
- *
- * After 36-duels.css and 43-ante-up.css: the shell, wager step, scoreline and
- * result block all come from those two. What's here is only what's unique to
- * these six -- the flash pads, the math keypad, the multiple-choice/true-false
- * buttons, the Lights Out grid and the Word Guess keyboard.
- */
+/* Brain Games: Sequence Recall, Quick Math Sprint, Pattern Predictor, Trivia Blitz, Lights Out,
+   Word Guess. * After 36-duels.css and 43-ante-up.css: the shell, wager step, scoreline and result
+   block all come from those two. */
 
-/* Every SoundButton (components/arcade/sound-button.tsx) gets this for free:
-   a real press, not just a color change, so a tap reads as physical before
-   its sound even reaches the speaker. */
+/* Every SoundButton (components/arcade/sound-button.tsx) gets this for free: a real press, not
+   just a color change, so a tap reads as physical before its sound even reaches the speaker. */
 .arcade-sound-btn {
   transition: transform .08s ease;
 }

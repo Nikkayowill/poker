@@ -3,18 +3,6 @@ import type { RankProgress } from "@/lib/progression/rank";
 import type { SoloEarningsSummary } from "@/lib/progression/solo-earnings";
 import { RankJewel } from "./rank-jewel";
 
-/**
- * The solo rank readout: rank points, tier jewel, the running net Gold, and a
- * difficulty gauge showing which stake bands that Gold came from. No win-loss
- * record on purpose; those stay in private friend matches.
- *
- * Sits directly under the rank strip because it is the reason for the rank:
- * rank counts the wins among exactly these wagers, and a win on a harder band
- * counts for more. Losses and stake size do not move it. Numbers
- * come from the same ProgressionSnapshot as the strip, so the two cannot
- * disagree.
- */
-
 const compact = new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 });
 
 function signed(value: number): string {
@@ -66,9 +54,6 @@ export function SoloEarningsPanel({
           <strong>{difficulty.label ?? (played ? "Nothing won yet" : "Not played yet")}</strong>
         </div>
 
-        {/* The bars carry the share of earned Gold per band; the needle marks
-            the average. Both are spelled out in the label below for a screen
-            reader, so the graphic itself is hidden from it. */}
         <div className="earnings-bands" aria-hidden="true">
           {summary.bands.map((band) => (
             <div key={band.band} className="earnings-band" title={`${band.label}: ${Math.round(band.share * 100)}% of earned Gold`}>

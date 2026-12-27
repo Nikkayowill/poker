@@ -1,15 +1,8 @@
 /* Custom properties, reset and base typography. */
 
-/*
- * The scales below are declared but not yet consumed -- adopting them is done
- * per file, by the milestone that is already editing that file, so a token
- * change is never the only thing in a diff. Nothing here changes a rendered
- * pixel on its own.
- *
- * They were derived by counting what the 19 stylesheets actually use, not
- * from a generic design-system template, so most adoption is a pure rename.
- * Where that is not true it is called out on the scale itself.
- */
+/* * The scales below are declared but not yet consumed -- adopting them is done per file, by the
+   milestone that is already editing that file, so a token change is never the only thing in a
+   diff. */
 :root {
   --ink: #edf3ee;
   --muted: #8e9f97;
@@ -19,20 +12,9 @@
   --surface-2: #17221e;
   --line: rgba(255, 255, 255, 0.09);
   --felt: #164f3a;
-  --felt-dark: #0e392a;
-
-  /* ------------------------------------------------------------------------
-     Neon Marquee -- the current mark's own palette (public/brand/stackchips-
-     logo.png, components/brand/stackchips-mark.tsx), pulled from the design
-     canvas it was built in. --neon-chalk and --neon-yellow already matched
-     what was baked directly into the two mark SVGs (#f6f1ff / #ffd23f)
-     before this pass; the rest of the block is what the chrome below now
-     points at instead of the old High Roller Arcade histogram colours.
-     ---------------------------------------------------------------------- */
   --neon-ground: #150a2b;
   --neon-ground-lift: #211141;
   --neon-ground-lift-2: #2c1854;
-  --neon-panel-line: rgba(255, 227, 137, .14);
   --neon-purple: #9b3ff0;
   --neon-purple-bright: #c07bff;
   --neon-purple-deep: #4a1c88;
@@ -42,153 +24,37 @@
   --neon-muted: #b6a6db;
   --neon-muted-2: #8a7ab3;
 
-  /* A second, older muted-text family that predates the Neon Marquee reskin
-   * and was never migrated to --neon-muted/-2 above -- a cool blue-slate,
-   * not this mark's violet. Named here (2026-08-29) because a design-system
-   * audit found it hand-written in 8 stylesheets/48 places (sign-in,
-   * arcade, duels, collection, panels, the mobile shell...) as bare hex,
-   * several of them near-duplicates of each other by a few RGB units. That
-   * makes it the app's single most-used muted-text convention in practice,
-   * well ahead of --neon-muted/-2 -- not a mistake to migrate away from, a
-   * real, load-bearing family DESIGN.md had simply never captured. Adopting
-   * it into new/touched CSS is a straight rename, same as every other scale
-   * in this file; reconciling it with --neon-muted/-2 into one family is a
-   * separate, deliberate call this only surfaces, not one this pass makes. */
+  /* A second, older muted-text family that predates the Neon Marquee reskin and was never migrated
+     to --neon-muted/-2 above -- a cool blue-slate, not this mark's violet. */
   --muted-slate: #93a1bb;
   --muted-slate-2: #6f7b92;
-
-  /* ------------------------------------------------------------------------
-     Brand -- purple, red and gold.
-
-     --brand-purple/-gold now resolve to the Neon Marquee mark's own palette
-     above, replacing the old "High Roller Arcade" histogram colours they
-     used to hold (frozen from 2026-08-09 to 2026-08-27 while the mark had
-     moved on and nothing tokenised its palette). --brand-red has no Neon
-     Marquee equivalent -- the mark is purple/yellow only -- so it keeps its
-     original value; it was already used sparingly, as a trace in
-     --brand-room below, never a wash.
-
-     Scope matters. These dress the *chrome* -- the landing page, the sign-in
-     surface, the lobby, the menus. The felt stays green and the table's chips
-     stay on CHIP_PALETTE: the game itself is not part of this reskin, and
-     --felt / --gold above are what it reads. Reaching for a --brand-* token
-     inside 05-09, 16, 17 or 99 is therefore a mistake, not a shortcut.
-     ---------------------------------------------------------------------- */
   --brand-purple: var(--neon-purple);
   --brand-purple-deep: var(--neon-purple-deep);
   --brand-red: #dc1413;
   --brand-red-deep: #7f0d16;
   --brand-gold: var(--neon-yellow);
   --brand-gold-light: var(--neon-yellow-bright);
-
-  /* Page and surface bases for the reskinned chrome.
-   *
-   * VIOLET-BLACK now, not the blue-grey this used to be -- the Neon Marquee
-   * mark's own ground. The surfaces below are still lifts of that same hue
-   * rather than white washes, so a tile reads as a lighter piece of the room
-   * instead of a translucent sheet laid over it; that rule outlives the hue
-   * change it's stated under.
-   *
-   * The rule the earlier blue-grey era established still holds and matters
-   * more now: the violet and gold come from the ambient glows layered over
-   * this base, never from re-tinting the base per surface. A tinted ground
-   * plus per-surface violet fills is mud regardless of which hue the ground
-   * itself is. */
   --brand-ink: var(--neon-ground);
   --brand-ink-lift: var(--neon-ground-lift);
   --brand-ink-lift-2: var(--neon-ground-lift-2);
   --brand-surface: rgba(182, 166, 219, .055);
   --brand-surface-2: rgba(182, 166, 219, .085);
 
-  /* ------------------------------------------------------------------------
-     Accent: a line and a glow, never a fill.
-
-     The chrome's previous pass expressed "this one is selected / primary /
-     live" by flooding the element with purple. At one such element per screen
-     that reads as emphasis; at six it reads as a theme, and the eye stops
-     being able to find the *one* thing that is actually actionable. So the
-     accent is now a 1px edge plus the light that edge throws, and a saturated
-     fill is spent at most once per surface -- on the single primary action.
-
-     --accent-line is a border-colour and --accent-edge a box-shadow ring, so a
-     surface can take the accent without a border (the chrome is still
-     borderless by default) and without shifting layout by a pixel.
-     ---------------------------------------------------------------------- */
+  /* Accent: a line and a glow, never a fill. */
   --accent-line: rgba(155, 63, 240, .55);
   --accent-edge: inset 0 0 0 1px rgba(155, 63, 240, .45);
   --accent-glow: 0 0 24px -4px rgba(155, 63, 240, .55);
   --accent-glow-gold: 0 0 24px -4px rgba(255, 210, 63, .5);
-
-  /* A hairline that fades out at both ends.
-   *
-   * Every rule left in the chrome is a divider *between* things, never the
-   * outline of one -- that distinction is what the borderless pass turned on,
-   * and a rule that runs edge to edge quietly re-reads as the top of a box.
-   * Fading both ends makes it unmistakably a separator. Stated once because
-   * it was being hand-written per file: .entry-divider had it, and four other
-   * sheets each drew a flat 1px line that wanted to be this.
-   *
-   * Used as a background on a 1px element, or as border-image. */
   --rule: linear-gradient(90deg, transparent, rgba(182, 166, 219, .17) 18%, rgba(182, 166, 219, .17) 82%, transparent);
-  --rule-vertical: linear-gradient(180deg, transparent, rgba(182, 166, 219, .17) 18%, rgba(182, 166, 219, .17) 82%, transparent);
 
-  /* A tiling monochrome noise field, baked into a data URI so it costs no
-     request. Layered at the top of a background stack it breaks the flat
-     "plastic" read of a solid fill; its opacity lives inside the SVG (the
-     rect's 0.05) so it can sit in a background-image list, which has no
-     opacity of its own. Chrome only -- the felt has its own hand-tuned
-     lighting and must not inherit this. */
+  /* A tiling monochrome noise field, baked into a data URI so it costs no request. Chrome only --
+     the felt has its own hand-tuned lighting and must not inherit this. */
   --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.05'/%3E%3C/svg%3E");
-
-  /* The two ambient room lights, stated once so every chrome screen agrees
-     on what the room looks like. Huge radii, low alpha, soft falloff: these
-     are out-of-focus light bleeding into the dark, not gradient shapes.
-
-     Both were pulled back when the ground first went from matte obsidian to a
-     tinted base. Over a flat black a glow had to carry the whole hue of the
-     room; over a ground that already has a temperature it only has to tint
-     it, and a stronger alpha here would turn the whole top-left corner
-     frankly violet. That still holds now that the ground itself is the Neon
-     Marquee violet-black rather than blue-grey. */
   --glow-purple: radial-gradient(1600px 900px at 8% -12%, rgba(155, 63, 240, .13), transparent 68%);
   --glow-gold: radial-gradient(1700px 1000px at 88% 112%, rgba(255, 210, 63, .07), transparent 70%);
 
-  /* The room's own bottom landing, and the fix for the flat violet band along
-     the bottom edge of an installed iOS PWA.
-
-     Read this before adding a thirteenth attempt at that band. Every previous
-     one tried to REACH the strip -- correct the fixed washes' bottom, repaint
-     the document canvas, translate the tab bar, change a manifest colour --
-     and every one failed, because they each assumed a different thing was
-     painting it and only one of them could be right.
-
-     They did not have to be right. Look at what the candidates actually are:
-
-       html, body                    background: #150a2b   (01-tokens.css)
-       --brand-room / --entry-room   last layer var(--brand-ink) = #150a2b
-       manifest theme_color                     #150a2b
-
-     Every one of them is the SAME COLOUR, and it is the colour the band
-     measures (#150a2b, sampled off a screen recording). The room is not a
-     colour, it is a stack of semi-transparent glows sitting ON that ink, and
-     the glows still carry real light this far down (--brand-room-floor below
-     records the room reading #241530 at its own bottom edge). So the band was
-     never a foreign colour arriving from somewhere -- it is this same room
-     with the lights off, showing wherever the glow layer stops and the flat
-     base carries on.
-
-     Which means the seam closes from the other side. Ramp the room to
-     --brand-ink before its own bottom edge and both sides of the boundary are
-     #150a2b, wherever that boundary actually falls -- and it no longer
-     matters which of the three is painting it, because they are the same
-     colour. That is the whole reason this works where twelve position fixes
-     did not.
-
-     The ramp is complete 56px early rather than at 100%, so it still lands
-     if the visible edge is a little above the box's own bottom (the tab pill
-     comes out clipped roughly 47px up on Kayo's phone, which is the size of
-     the shortfall this has to cover). It is first in both stacks below except
-     for the grain, so it paints over the glows and keeps the noise on top. */
+  /* The room's own bottom landing, and the fix for the flat violet band along the bottom edge of an
+     installed iOS PWA. */
   --room-floor-fade:
     linear-gradient(
       to bottom,
@@ -196,13 +62,6 @@
       var(--brand-ink) calc(100% - 56px),
       var(--brand-ink) 100%
     );
-
-  /* The whole room in one value, because four screens now have to agree on
-     it -- the landing page, the signed-in hub, the collection and the
-     leaderboard. A custom property can hold a full multi-layer background, so
-     "the room" is a thing a new page opts into rather than five lines it
-     copies and then slowly disagrees with. The red is a trace, not a third
-     light: three competing hues is how a dark page goes muddy. */
   --brand-room:
     var(--grain),
     var(--room-floor-fade),
@@ -216,124 +75,26 @@
        it. */
     radial-gradient(1400px 1100px at 50% 40%, rgba(74, 28, 136, .14), transparent 72%),
     var(--brand-ink);
-
-  /* What --brand-room resolves to along its own bottom edge, measured rather
-     than guessed: the stack above rendered at 393x852 and sampled at y=851
-     reads #251631 centre, #231531 left, #251730 right. --brand-ink is NOT
-     that colour -- the glows carry the #150a2b ground 16 units of red
-     lighter by the time it reaches the bottom of a phone, so wherever the
-     room's paint stops short of the real screen edge the bare ground shows
-     as a flat violet band. Used to paint the canvas in 02-app-shell.css. */
   --brand-room-floor: #241530;
-
-  /* The four safe-area insets, once, as tokens.
-   *
-   * Every rule that used to call env(safe-area-inset-*) directly now reads
-   * these, and the reason is testing, not tidiness. env() is supplied by the
-   * browser and cannot be set: on a desktop or in a headless run it is
-   * always 0, so *nothing* about the notched layout could be checked before a
-   * build reached a real iPhone. A custom property can be overridden, so
-   * tests/e2e/safe-area.spec.ts sets these to an iPhone 14's real numbers
-   * (59px top, 34px bottom) and asserts the chrome against them.
-   *
-   * The env() fallbacks keep the production values exactly as they were --
-   * this indirection changes no rendered pixel on any device.
-   *
-   * Set them and the whole app relayouts, which is also the point: an inset
-   * that only one stylesheet knows about is how the game screen ended up
-   * drawing its header underneath the status bar while the lobby did not. */
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-right: env(safe-area-inset-right, 0px);
   --safe-left: env(safe-area-inset-left, 0px);
 
-  /* The bottom inset is capped, and this is the fix for the long-running
-     "everything sits too high above the bottom edge" bug -- the one the open
-     block at the top of 45-mobile-shell.css spent five passes on, plus the
-     sign-in footer's Terms row floating a long way up the dead bar below it.
-
-     What is actually happening: on an installed iOS PWA this device reports
-     env(safe-area-inset-bottom) at roughly 86px, not the 34px the home
-     indicator occupies. Reproduced rather than guessed -- rendering this app
-     at 393x852 with the inset forced to 86px puts the tab pill and the
-     .entry-footer links exactly where a real device screenshot has them, and
-     forcing it to 34px does not. So the layout viewport is NOT short (that
-     was the earlier diagnosis, and it is wrong) and nothing is mispositioned;
-     the number coming out of the browser is simply far larger than the strip
-     the hardware actually owns.
-
-     Capping is safe because the space below is demonstrably usable screen: on
-     that same device the lobby's pane content paints through the whole strip,
-     down to the physical edge, with nothing covering it. It is also the right
-     call for the browser case -- iOS Safari already holds a
-     `position: fixed; bottom: 0` element above its own bottom toolbar, so
-     spending the toolbar's height again as padding was double-counting it.
-
-     34px is the iPhone home indicator in portrait, and the largest real
-     bottom inset on hardware this app ships to (iPad is 20-24px, landscape
-     iPhone 21px; the Capacitor Android build runs above the nav bar and
-     reports 0). REVISIT THIS NUMBER if Android edge-to-edge is ever turned
-     on -- a 3-button nav bar is 48dp and would need the room.
-
-     safe-area.spec.ts overrides the property wholesale, so its own 34px case
-     is unaffected. */
+  /* What is actually happening: on an installed iOS PWA this device reports
+     env(safe-area-inset-bottom) at roughly 86px, not the 34px the home indicator occupies. */
   --safe-bottom: min(env(safe-area-inset-bottom, 0px), 34px);
-
-  /* How much of 100dvh a mobile
-     BROWSER's own toolbar is holding out, written by
-     components/shell/browser-chrome-width.tsx and 0 everywhere except a
-     landscape browser tab that has measured a real shortfall (0 on an
-     installed PWA, which has no toolbar to measure). Only ever add this
-     into a 100dvh term that is being used to size a WIDTH
-     (--table-height-cap in 06-table.css, the short-landscape shell's width
-     formula in 12-responsive.css) -- never into one sizing an actual height,
-     where the toolbar really is covering that strip of screen. */
   --browser-chrome-px: 0px;
-
-  /* The lobby chrome's height, stated once because three other rules have to
-     agree with it: .lobby-header is this tall, and .lobby and
-     .account-entry-page are each `100svh` minus it. They used to be three
-     literals, so the phone breakpoint had to remember to restate all three
-     (12-responsive.css said so in a comment) and the safe-area fix below
-     would have had to be applied three times.
-
-     Not used by .game-header: the table screen's chrome has its own height
-     ladder and its own inset handling in 05-game-header.css, and was out of
-     scope for this. */
   --lobby-header-h: 82px;
-
-  /* The table screen's header, same idea, declared in 05-game-header.css.
-     Kept separate from the lobby's because the two step down at different
-     breakpoints and to different numbers -- 82/68 for the lobby, 68/56/42/34
-     here. */
   --game-header-h: 68px;
-
-  /* Focus. Borders are gone from the chrome (see 04-lobby.css's header), so
-     a visible focus state has to come from somewhere that is not a border --
-     every chrome control uses this ring. */
   --brand-focus: 0 0 0 2px var(--brand-ink), 0 0 0 4px var(--brand-gold-light);
-
-  /* Spacing.
-     The one scale that is a proposal rather than a description. Gaps and
-     padding currently use nearly every integer from 3 to 14 -- 8px (19 uses),
-     7px (15), 10px (12), 6px (10), 5px (9) -- which is ad hoc, not a system.
-     Every even value maps exactly; 3/5/7/9/13 round by one pixel, so adopting
-     these in a file is a visual change, however small, and has to be checked
-     against the screenshot baselines rather than assumed safe. */
   --space-1: 2px;
   --space-2: 4px;
   --space-3: 6px;
   --space-4: 8px;
   --space-5: 10px;
   --space-6: 12px;
-  --space-7: 14px;
   --space-8: 16px;
-  --space-10: 20px;
   --space-12: 24px;
-  --space-14: 28px;
-
-  /* Radii. Every rung is a value already in use, so adoption is exact.
-     --radius-pill and --radius-round are the two shapes that are not sizes:
-     999px for a stadium, 50% for a disc or a chip. */
   --radius-xs: 3px;
   --radius-sm: 5px;
   --radius-md: 7px;
@@ -342,79 +103,25 @@
   --radius-2xl: 14px;
   --radius-pill: 999px;
   --radius-round: 50%;
-
-  /* The chrome's two working radii, and they are deliberately the same number.
-   *
-   * The reskin tightened everything outside the table to 8px. The rungs above
-   * still describe what the *table* sheets use and are not going anywhere, but
-   * a lobby that mixes 28px on the sign-in card, 18px on a tile, 15px on a
-   * button and 10px on a pill has four opinions about how soft it is, and the
-   * softest of them is what makes a dark UI read as a template. One value for
-   * a surface and one for a control means the only thing separating a card
-   * from a button is its size.
-   *
-   * Kept as two names rather than one because they *are* two decisions -- if a
-   * later pass wants pill-shaped controls on square cards, it changes one line
-   * here instead of grepping. Anything genuinely round (an avatar, a chip, a
-   * level badge) still takes --radius-round; a stadium still takes
-   * --radius-pill. Neither is a size. */
   --radius-card: 8px;
   --radius-control: 8px;
-
-  /* Motion. Durations are the ones already in the sheets, so adoption is a
-     rename. Note that these describe *interface* motion -- a hover, a press,
-     a panel opening. Table choreography (a card dealt, chips flying, the pot
-     funnelling to a winner) is deliberately not tokenised: those durations
-     are tuned against each other and against the server's own pacing, and
-     flattening them onto a generic scale would break the timing rather than
-     tidy it. */
-  --duration-instant: .08s;
   --duration-fast: .12s;
   --duration-base: .15s;
   --duration-slow: .22s;
   --duration-slower: .25s;
-
-  /* Easings. Eight distinct cubic-beziers are in use, all one-offs; these are
-     the two shapes they cluster into. Decelerate is the default for anything
-     that arrives and stops. Overshoot is for something that should feel
-     physical -- a chip landing, a puck sliding into place. */
   --ease-decelerate: cubic-bezier(.2, .8, .3, 1);
-  --ease-overshoot: cubic-bezier(.2, .9, .25, 1.2);
 
   /* Elevation. Each is a shadow already in the sheets, ordered by how far the
      surface reads as lifted off what is behind it. */
   --elevation-1: 0 2px 4px rgba(0, 0, 0, .4);
-  --elevation-2: 0 6px 14px rgba(0, 0, 0, .3);
-  --elevation-3: 0 8px 18px rgba(0, 0, 0, .35);
   --elevation-4: 0 15px 35px rgba(0, 0, 0, .22);
   --elevation-5: 0 40px 120px rgba(0, 0, 0, .5);
 
-  /*
-   * Stacking, in three tiers. This one is a description of the existing
-   * layering, exact to the value, and it is the most load-bearing scale here:
-   * the table's order was arrived at by fixing real bugs (see the comments in
-   * 08-seat.css and lib/game/table-geometry.ts, which explain why a seat must
-   * not pass behind the rail and why depth lives on the figure rather than
-   * the seat). Treat a change to these as a change to that layering.
-   *
-   * Scene -- inside .poker-table-wrap, which is its own stacking context, so
-   * these never compete with chrome. Seats occupy 4 upward: table-geometry's
-   * seatZ() returns 4 + depth, and a seat's cards and plate derive +1 and +2
-   * from it so a nameplate is never hidden behind a neighbour's shoulder.
-   */
-  --z-scene-backdrop: -1;
-  --z-rail: 1;
-  --z-seat-base: 4;
-  --z-local-avatar: 5;
-  --z-local-hand: 6;
-  --z-muck: 7;
-  --z-chip-flight: 8;
-  --z-pot-flight: 9;
+  /* * Stacking, in three tiers. Treat a change to these as a change to that layering. * Scene --
+     inside .poker-table-wrap, which is its own stacking context, so these never compete with chrome. */
 
   /* Chrome -- above the scene, below anything modal. */
   --z-toast: 15;
-  --z-toast-timeout: 16;
-  --z-header: 20;
 
   /* Overlays -- status first, then anything that takes focus. */
   --z-status-overlay: 50;
@@ -423,38 +130,14 @@
 
 * { box-sizing: border-box; }
 
-/* No painted scrollbars anywhere.
- *
- * Three drawers and lists already did this one at a time (.friends-list,
- * .arcade-list, .history-drawer), each with the same comment: a platform
- * scrollbar cuts a bright seam down dark chrome, and on Windows/Firefox --
- * or anywhere "always show scrollbars" is on -- it is a permanent light
- * gutter beside a matte-obsidian room. Stating it once here is what makes
- * the app feel native rather than a document in a browser.
- *
- * Scrolling itself is untouched: display:none removes the scrollbar's
- * *rendering*, not the overflow behaviour, so wheel, trackpad, touch drag,
- * keyboard paging and programmatic scrollTo all work exactly as before.
- * That is also why this cannot be `overflow: hidden` anywhere.
- *
- * Both rules are needed and neither is redundant: Firefox takes the standard
- * `scrollbar-width`, and every WebKit and Chromium browser takes the
- * pseudo-element. `*` rather than a list of
- * containers, because a new scrollable panel must not have to remember. */
+/* `*` rather than a list of containers, because a new scrollable panel must not have to remember. */
 * { scrollbar-width: none; }
 *::-webkit-scrollbar { display: none; }
 
-/* The literal is the Neon Marquee violet-black ground, matching --brand-ink.
-   Deliberately not `var(--brand-ink)`: this is the paint behind every screen
-   including the table, and a custom property that failed to resolve would
-   leave the document transparent -- which on a PWA is the OS's own
-   background showing through. */
+/* The literal is the Neon Marquee violet-black ground, matching --brand-ink. */
 html, body { margin: 0; min-height: 100%; background: #150a2b; color: var(--ink); }
 
 html {
-  /* A rapid Fold/Call/Raise tap sequence shouldn't be read as a double-tap
-     zoom gesture, and a swipe near the top of the table shouldn't trigger
-     the browser's native pull-to-refresh mid-hand. */
   overscroll-behavior-y: none;
 }
 
@@ -470,11 +153,6 @@ body {
 button, input { font: inherit; }
 button { color: inherit; touch-action: manipulation; }
 input[type="range"] { touch-action: pan-x; }
-
-/* Visually hidden, still in the a11y tree: for a real heading whose visible
-   surface is a decorative mark rather than typed text (see StackAcres' own
-   logo header in 52-stackacres.css) -- the standard clip-rect recipe, not
-   `display: none`, which would remove it from the tree entirely. */
 .sr-only {
   position: absolute;
   width: 1px;

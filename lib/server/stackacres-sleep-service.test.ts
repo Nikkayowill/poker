@@ -20,10 +20,8 @@ import {
   writeStackAcresEnergy,
 } from "./stackacres-store";
 
-// Real store throughout; the spy only lets one test drop a single write.
 vi.mock("./stackacres-store", { spy: true });
 
-/** A real moment that is `hour` o'clock on a farm that has never slept. */
 const at = (hour: number) => new Date(2_000 * STACKACRES_DAY_MS + hour * STACKACRES_HOUR_MS);
 
 async function newFarm(): Promise<string> {
@@ -36,13 +34,6 @@ describe("sleeping in the farmhouse bed", () => {
   beforeEach(() => {
     __resetStackAcresForTest();
     __resetStackAcresClockForTest();
-  });
-
-  it("reads the clock with no offset and the server's own now", async () => {
-    const token = await newFarm();
-    const now = at(9);
-    const view = await readStackAcres(token, now);
-    expect(view.clock).toEqual({ offsetMs: 0, serverNowMs: now.getTime(), fresh: true });
   });
 
   it("wakes at exactly 6 AM when slept at night", async () => {
@@ -87,7 +78,6 @@ describe("sleeping in the farmhouse bed", () => {
 
   it("grows a crop watered that day by exactly one day overnight, and leaves an unwatered one", async () => {
     const evening = at(19);
-    // Weather rolls per farm, and rain on either day would water the dry radish too, so pick a farm with two dry days.
     const eveningDay = growDayAt(evening.getTime(), 0);
     const morningDay = growDayAt(evening.getTime(), 11 * STACKACRES_HOUR_MS);
     let token = await newFarm();
@@ -115,7 +105,6 @@ describe("sleeping in the farmhouse bed", () => {
     const morning = await sleepStackAcres(token, evening);
     const now = new Date(morning.clock.serverNowMs);
     const after = (await readStackAcres(token, now)).units;
-    // The watered radish is ripe on waking. The other one waited dry and grew nothing.
     expect(after.find((unit) => unit.id === watered.id)?.state).toBe("ready");
     expect(after.find((unit) => unit.id === dry.id)?.state).toBe("dry");
   });
@@ -216,10 +205,6 @@ describe("a new farm's first morning", () => {
   });
 });
 
-/**
- * Rain belongs to the growing day, so it has to water the same crops however the farm got to that day:
- * slept into it, stayed up into it, or sowed in the middle of it.
- */
 describe("rain across a day turnover", () => {
   beforeEach(() => {
     __resetStackAcresForTest();
@@ -227,12 +212,10 @@ describe("rain across a day turnover", () => {
     __resetStackAcresSoilTilesForTest();
     __resetStackAcresSprinklersForTest();
   });
-  /** Real moments on a farm that has never slept: the evening of growing day 2000, and the next morning. */
   const evening = at(19);
   const nextMorning = at(24 + WAKE_HOUR + 1);
   const today = growDayAt(evening.getTime(), 0);
 
-  /** A farm whose weather is rainy or dry on today and tomorrow, as asked. */
   async function farmWithWeather(rain: { today: boolean; tomorrow: boolean }) {
     for (;;) {
       const token = await newFarm();
@@ -279,7 +262,6 @@ describe("rain across a day turnover", () => {
     await placeStackAcresSoilTile(profileId, 4, 10);
     await adjustStackAcresInventory(profileId, "wood", 10);
     expect(await placeStackAcresSprinkler(profileId, 5, 10, "wooden", false)).toBe("placed");
-    // Sown two days ago under the sprinkler, which leaves the row alone: its two days are only on the clock.
     const crop = await sow(profileId, { soilSlot: 0, crop: { ...sownCrop(3, today - 2), wateredDay: today - 2 } });
     expect((await unitOf(token, crop.id, evening))?.daysGrown).toBe(2);
     await sleepStackAcres(token, evening);

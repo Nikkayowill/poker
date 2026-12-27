@@ -14,23 +14,11 @@ import {
 
 export interface SeatReaction {
   reactionId: ReactionId;
-  /**
-   * Bumped on every send, even a repeat of the same emoji, so player-seat's
-   * bubble remounts and restarts its animation instead of sitting there as
-   * an unchanged prop.
-   */
   key: number;
 }
 
 let nextReactionKey = 1;
 
-/**
- * Owns everything about table reactions on the client: the incoming
- * broadcast subscription, per-seat bubble state (each one clears itself
- * after its animation ends), and sending, including the cooldown, applied
- * locally first so a tap feels instant instead of waiting on a round trip.
- * See app/api/games/[id]/reactions/route.ts for the send side.
- */
 export function useTableReactions(gameId: string | null, mySeatId: string | null) {
   const [reactions, setReactions] = useState<Record<string, SeatReaction>>({});
   const expiryTimers = useRef<Record<string, number>>({});
@@ -55,7 +43,6 @@ export function useTableReactions(gameId: string | null, mySeatId: string | null
     }, REACTION_BUBBLE_MS);
   }, []);
 
-  // Everyone else's reactions.
   useEffect(() => {
     const supabase = browserSupabase();
     if (!gameId || !supabase) return;
@@ -65,7 +52,6 @@ export function useTableReactions(gameId: string | null, mySeatId: string | null
       .on("broadcast", { event: PLAYER_REACTION }, (message) => {
         const event = parsePlayerReaction(message.payload);
         if (!event || disposed) return;
-        // Our own send is already shown optimistically below.
         if (event.seatId === mySeatId) return;
         showReaction(event.seatId, event.reactionId);
       })
@@ -97,7 +83,6 @@ export function useTableReactions(gameId: string | null, mySeatId: string | null
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ reactionId }),
     }).catch(() => {
-      // A failed send just means nobody else sees the bubble.
     });
   }, [gameId, mySeatId, onCooldown, showReaction]);
 

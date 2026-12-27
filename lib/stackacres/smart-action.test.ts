@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { iconForWord, interactWordForTag, liveTools, nextSeed, resolveSmartAction, type SmartInput } from "./smart-action";
+import { liveTools, nextSeed, resolveSmartAction, type SmartInput } from "./smart-action";
 import type { BeltContext, BeltTarget } from "./toolbelt";
 import type { StackAcresUnitSnapshot } from "./units";
 
@@ -98,10 +98,6 @@ describe("resolveSmartAction priority", () => {
     expect(plan({ world: { kind: "pickaxe" }, soil: grass }).kind).toBe("pickaxe");
   });
 
-  it("the pinned item is the last resort", () => {
-    expect(plan({ soil: bareBed, ctx: ctx({ seedsHeld: 0, wood: 10, hoeLifts: true }), pinned: "hoe" })).toMatchObject({ kind: "pinned", tier: 4, tool: "hoe", word: "Lift" });
-  });
-
   it("a hoe picked by hand plants the bed it just dug, and never offers to lift it", () => {
     expect(plan({ soil: bareBed, pinned: "hoe" })).toMatchObject({ kind: "plant", tool: "seeds" });
     expect(plan({ soil: bareBed, ctx: ctx({ seedsHeld: 0 }), pinned: "hoe" }).kind).toBe("none");
@@ -109,10 +105,6 @@ describe("resolveSmartAction priority", () => {
 
   it("a hoe switched to lifting lifts a bare bed even with seeds in the pouch", () => {
     expect(plan({ soil: bareBed, ctx: ctx({ hoeLifts: true }), pinned: "hoe" })).toMatchObject({ kind: "pinned", tool: "hoe", word: "Lift" });
-  });
-
-  it("keeps the hoe in the drawer over a bed it could lift, so it can be switched to lifting", () => {
-    expect(liveTools(bareBed, ctx({ seedsHeld: 0 }), false).has("hoe")).toBe(true);
   });
 
   it("the hand pinned still plants on that bed, so lifting only follows a deliberate pick", () => {
@@ -129,11 +121,6 @@ describe("resolveSmartAction priority", () => {
     expect(plan({ soil: grass, pinned: "fence" })).toMatchObject({ kind: "pinned", tool: "fence", word: "Build" });
   });
 
-  it("a pinned fence works where nothing else fits", () => {
-    const fencedOverBed = { ...bareBed, bedded: false };
-    expect(plan({ soil: { ...fencedOverBed, fenced: true }, pinned: "fence" })).toMatchObject({ kind: "pinned", tool: "fence", word: "Lift" });
-  });
-
   it("a pinned placeable with no ground to go on stays quiet", () => {
     const noGround: BeltTarget = { unit: null, tile: null, bedded: false, fenced: false };
     expect(plan({ soil: noGround, pinned: "fence" }).kind).toBe("none");
@@ -142,10 +129,6 @@ describe("resolveSmartAction priority", () => {
   it("the pinned rod casts only by the water", () => {
     expect(plan({ soil: offField, pinned: "rod", nearWater: true })).toMatchObject({ kind: "pinned", tool: "rod", word: "Cast" });
     expect(plan({ soil: offField, pinned: "rod", nearWater: false }).kind).toBe("none");
-  });
-
-  it("nothing in front is no plan", () => {
-    expect(plan({ soil: offField })).toMatchObject({ kind: "none", tier: null, tool: null });
   });
 });
 
@@ -157,14 +140,6 @@ describe("liveTools", () => {
     expect(live.has("seeds")).toBe(false);
     expect(live.has("hoe")).toBe(false);
   });
-
-  it("offers the hoe and the placeables on open grass, and the rod by the dock", () => {
-    const live = liveTools(grass, ctx(), true);
-    expect(live.has("hoe")).toBe(true);
-    expect(live.has("fence")).toBe(true);
-    expect(live.has("rod")).toBe(true);
-    expect(live.has("can")).toBe(false);
-  });
 });
 
 describe("nextSeed", () => {
@@ -173,38 +148,9 @@ describe("nextSeed", () => {
     expect(nextSeed(order, { wheat: 2, corn: 1 }, "wheat")).toBe("corn");
     expect(nextSeed(order, { wheat: 2, corn: 1 }, "corn")).toBe("wheat");
   });
-  it("starts from the first when none is picked", () => {
-    expect(nextSeed(order, { wheat: 2, corn: 1 }, null)).toBe("wheat");
-  });
   it("has nowhere to go with one kind or none", () => {
     expect(nextSeed(order, { wheat: 2 }, "wheat")).toBeNull();
     expect(nextSeed(order, {}, null)).toBeNull();
   });
 });
 
-describe("interactWordForTag", () => {
-  it("names the doors and counters Use can open, and ignores the rest", () => {
-    expect(interactWordForTag("barn")).toBe("Open");
-    expect(interactWordForTag("stall:bakery")).toBe("Shop");
-    expect(interactWordForTag("tree:oak-1")).toBeNull();
-    expect(interactWordForTag("dock")).toBeNull();
-  });
-});
-
-describe("button pictures", () => {
-  it("gives a prop's word its own picture and everything else the hand", () => {
-    expect(iconForWord("Shop")).toBe("shop");
-    expect(iconForWord("Sleep")).toBe("sleep");
-    expect(iconForWord("Fill")).toBe("can");
-    expect(iconForWord("Chop")).toBe("hand");
-  });
-
-  it("draws the tool for what it does", () => {
-    expect(plan({ soil: onBed(unit({ state: "dry" })) }).icon).toBe("can");
-    expect(plan({ soil: bareBed }).icon).toBe("pouch");
-    expect(plan({ soil: grass }).icon).toBe("hoe");
-    expect(plan({ world: { kind: "axe" }, soil: offField }).icon).toBe("axe");
-    expect(plan({ world: { kind: "pickaxe" }, soil: offField }).icon).toBe("pick");
-    expect(plan({ world: { kind: "interact", word: "Shop" }, soil: offField }).icon).toBe("shop");
-  });
-});

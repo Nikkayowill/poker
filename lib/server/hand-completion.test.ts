@@ -6,14 +6,8 @@ import { createGame } from "@/lib/game/engine";
 import { listOwnedCosmetics } from "./cosmetics-store";
 import { onHandCompleted } from "./hand-completion";
 import { ensureProfile } from "./profile-store";
-import { getPlayerStanding } from "./stats-store";
+import { getLifetimeStats } from "./stats-store";
 
-/**
- * Same shortcut as avatar-unlocks.test.ts: a real createGame() table, with
- * the handful of fields hand bookkeeping actually reads set directly rather
- * than played out through the engine. These are bookkeeping tests, not
- * engine tests.
- */
 function wonHand(token: string, amountWon: number) {
   const state = createGame(token);
   const seat = state.seats[0];
@@ -32,12 +26,6 @@ describe("onHandCompleted", () => {
     const profile = await ensureProfile(token);
     expect(await listOwnedCosmetics(profile.id)).not.toContain("character1");
 
-    // The whole point of the hook: one call does both halves. Nothing here
-    // calls checkAvatarUnlocks itself, which is exactly the mistake the
-    // human-action path used to make. character1's threshold (250 hands won)
-    // is the catalog's lowest avatar unlock, so this crosses it on the last
-    // of 250 calls rather than the first -- no catalog entry unlocks off a
-    // single hand's own numbers the way a chips-won avatar used to.
     const gameId = randomUUID();
     for (let handNumber = 1; handNumber < 250; handNumber++) {
       const state = wonHand(token, 1000);
@@ -53,8 +41,8 @@ describe("onHandCompleted", () => {
     await onHandCompleted(twoFiftieth);
 
     expect(await listOwnedCosmetics(profile.id)).toContain("character1");
-    const standing = await getPlayerStanding(profile.id, "lifetime");
-    expect(standing?.stats.handsWon).toBe(250);
+    const stats = await getLifetimeStats(profile.id);
+    expect(stats?.handsWon).toBe(250);
   }, 20_000);
 
   it("is safe to run twice for the same hand", async () => {
@@ -73,12 +61,10 @@ describe("onHandCompleted", () => {
     state.id = gameId;
     state.handNumber = 250;
     await onHandCompleted(state);
-    // A retry, or both completion paths racing on the same hand. Neither the
-    // stats nor the award may be applied a second time.
     await onHandCompleted(state);
 
-    const standing = await getPlayerStanding(profile.id, "lifetime");
-    expect(standing?.stats.handsPlayed).toBe(250);
+    const stats = await getLifetimeStats(profile.id);
+    expect(stats?.handsPlayed).toBe(250);
     const owned = await listOwnedCosmetics(profile.id);
     expect(owned.filter((id) => id === "character1")).toHaveLength(1);
   }, 20_000);
@@ -99,10 +85,8 @@ describe("onHandCompleted", () => {
       vi.resetModules();
     }
 
-    // The stats half ran before the unlock half failed, and a best-effort
-    // sibling failing must not roll it back -- the hand really was played.
-    const standing = await getPlayerStanding(profile.id, "lifetime");
-    expect(standing?.stats.handsPlayed).toBe(1);
+    const stats = await getLifetimeStats(profile.id);
+    expect(stats?.handsPlayed).toBe(1);
   });
 
   it("keeps the stats it already wrote when the achievement check fails, and still reports the failure", async () => {
@@ -121,26 +105,14 @@ describe("onHandCompleted", () => {
       vi.resetModules();
     }
 
-    // Same isolation guarantee as the avatar-unlock sibling above: a
-    // best-effort achievement check failing must not roll back the stats
-    // write, and must not skip the avatar-unlock sibling either.
-    const standing = await getPlayerStanding(profile.id, "lifetime");
-    expect(standing?.stats.handsPlayed).toBe(1);
+    const stats = await getLifetimeStats(profile.id);
+    expect(stats?.handsPlayed).toBe(1);
   });
 });
 
-/**
- * The defect this hook exists to prevent was invisible to every behavioural
- * test: both hand-completion paths worked, they simply did different amounts
- * of work, and only the rarer one checked unlocks. Nothing but reading the
- * two call sites catches that drift reappearing, so this reads them.
- */
 describe("both hand-completion paths route through the hook", () => {
   const callSites = [
-    // A human's own action closes the hand -- the common ending, and the one
-    // that was missing its unlock check before this hook existed.
     join("app", "api", "games", "[id]", "actions", "route.ts"),
-    // A bot's action or an expired turn clock closes the hand.
     join("lib", "server", "game-store.ts"),
   ];
 

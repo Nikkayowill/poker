@@ -54,9 +54,6 @@ test("places a zoned Homestead building through the authoritative action", async
 
 test("enters the Deep Woods and buys a hunting tag", async ({ context, page }) => {
   await openFarm(context, page);
-  // Land at the cave's authored spawn, the same route handoff used after the
-  // player walks through the Homestead exit. The scene helper avoids making
-  // this smoke spec depend on camera easing or pathfinding timing.
   await page.evaluate(() => (window as unknown as SceneHandle).__stackacres.scene.placeFarmer("thicket", { x: 320, y: 430 }));
   await expect.poll(() => page.evaluate(() => (window as unknown as SceneHandle).__stackacres.scene.travelling ? "" : (window as unknown as SceneHandle).__stackacres.scene.areaName)).toBe("thicket");
   await expect(page.locator(".sa-place-tag")).toHaveText("The Deep Woods");
@@ -80,7 +77,6 @@ test("walks through the City's inn door into the real Lantern Lounge room", asyn
   await tapMap(page, 208, 160);
   await expect(page.getByRole("heading", { name: "Choose your table" })).toBeVisible();
   await page.getByRole("button", { name: "Back to the lounge" }).click();
-  // Out through the doorway, back in front of the inn.
   await tapMap(page, 208, 230);
   await expect.poll(() => page.evaluate(() => (window as unknown as SceneHandle).__stackacres.scene.isWalking())).toBe(false);
   await tapMap(page, 208, 248);

@@ -1,6 +1,5 @@
 import { has, type Persona } from "../types";
 
-/** Ned: tailor's mender. Dry, precise, proud of a good hem, talks about his needle like a stubborn friend. */
 export const NED: Persona = {
   asks: { general: "How's the mending?", needs: "Need thread?" },
   hello: {

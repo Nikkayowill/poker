@@ -5,13 +5,7 @@ import { mapToSoilTile } from "@/lib/stackacres/hoeable";
 import { adjustStackAcresInventory } from "./stackacres-store";
 import { adminClient } from "./supabase-admin";
 
-/**
- * Persistence for the cobblestone paths a player lays (lib/stackacres/cobblestone.ts), in `homestead_paths`.
- *
- * The Stone moves in the same transaction as the piece: `place_homestead_path` takes it as the piece goes down
- * and `remove_homestead_path` gives it back as it comes up (20261212214109_stackacres_paths.sql). The memory
- * branch debits first and puts it back if the placement is refused, which is safe in one process.
- */
+/** The Stone moves in the same transaction as the piece, in `place_homestead_path` and `remove_homestead_path`. */
 
 declare global {
   var __riverRoomStackAcresPaths: Map<string, Map<string, PathPiece>> | undefined;
@@ -24,7 +18,7 @@ export function __resetStackAcresPathsForTest(): void {
   memoryPaths.clear();
 }
 
-export type PathPlacement = "placed" | "taken" | "full" | "short";
+type PathPlacement = "placed" | "taken" | "full" | "short";
 
 export async function listStackAcresPaths(profileId: string): Promise<PathPiece[]> {
   const supabase = adminClient();
@@ -34,7 +28,7 @@ export async function listStackAcresPaths(profileId: string): Promise<PathPiece[
   return (data ?? []).map((row) => ({ tx: Number(row.tx), ty: Number(row.ty) }));
 }
 
-/** `tx`/`ty` are the map square. `memoryTaken` (a bed, fence or sprinkler there) is only read in memory mode; the database checks it itself. */
+/** `memoryTaken` is only read in memory mode; the database checks it itself. */
 export async function placeStackAcresPath(
   profileId: string,
   tx: number,
@@ -67,7 +61,6 @@ export async function placeStackAcresPath(
   throw new Error(`place_homestead_path answered ${outcome}`);
 }
 
-/** True when this call picked the piece up (and gave its Stone back). */
 export async function removeStackAcresPath(profileId: string, tx: number, ty: number): Promise<boolean> {
   const supabase = adminClient();
   if (!supabase) {

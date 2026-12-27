@@ -49,13 +49,6 @@ describe("notifications (memory mode)", () => {
 });
 
 describe("push copy", () => {
-  /**
-   * Three files have to agree on this one string or a tapped push goes
-   * nowhere useful: the url written here, the `notifications=1` check in
-   * public/sw.js's notificationclick, and the param NotificationBell reads
-   * on mount. Nothing else links them, so this is the test that notices if
-   * one of the three moves.
-   */
   it("sends a friend request straight to the inbox, where it can be accepted", async () => {
     const profileId = randomUUID();
     await createNotification(profileId, "friend_request_received", { fromProfileId: randomUUID(), fromDisplayName: "Hero" });

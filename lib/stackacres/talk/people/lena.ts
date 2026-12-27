@@ -1,6 +1,5 @@
 import { has, morning, type Persona } from "../types";
 
-/** Lena: can never walk past the bakery. Warm, greedy for bread, taste-tests everything. */
 export const LENA: Persona = {
   asks: { general: "Been to the bakery?", needs: "Need anything?" },
   hello: {

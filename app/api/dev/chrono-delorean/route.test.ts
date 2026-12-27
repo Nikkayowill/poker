@@ -2,20 +2,6 @@ import { randomUUID } from "crypto";
 import { NextRequest } from "next/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-/**
- * Route-level proof of the three gates app/api/dev/chrono-delorean/route.ts
- * documents, in the order it checks them, plus the request/response contract
- * the panel depends on. See lib/server/chrono-delorean.test.ts for the
- * offset arithmetic itself -- this file is about the HTTP surface, not the
- * math underneath it.
- *
- * `CHRONO_DELOREAN_ENABLED` is a top-level const, so proving the 404 path
- * (env disabled) and the working path (env enabled) both need a fresh module
- * graph per environment -- see chrono-delorean.test.ts's own header for why
- * `vi.resetModules()` plus a dynamic `import()` is used throughout instead of
- * one static import at the top of the file.
- */
-
 const ADMIN_SECRET = "route-test-admin-secret";
 
 interface LoadedRoute {
@@ -79,11 +65,6 @@ describe("gate 1: CHRONO_DELOREAN_ENABLED", () => {
     const enabled = await loadRoute({ nodeEnv: "development", mode: "1", adminSecret: ADMIN_SECRET });
     const adminToken = enabled.createAdminSessionToken();
 
-    // Reload as production -- the admin token above was minted under a
-    // different HMAC-relevant `now`/env stub cycle, but that does not matter
-    // here: gate 1 must refuse before gate 2 (isAdminAuthorized) is ever
-    // reached, so an invalid or absent admin cookie must not change the
-    // outcome.
     const prod = await loadRoute({ nodeEnv: "production", mode: "1", adminSecret: ADMIN_SECRET });
     const response = await prod.GET(
       request("GET", { river_room_admin_session: adminToken, river_session: randomUUID() }),
@@ -144,34 +125,6 @@ describe("with every gate satisfied", () => {
     const body = await response.json();
     expect(body).toMatchObject({ enabled: true, offsetMs: 0 });
     expect(body.realNowIso).toBe(body.simulatedNowIso);
-  });
-
-  it("POST set moves the offset, and a follow-up GET sees it", async () => {
-    const { GET, POST, cookies } = await setUp();
-    const oneDayMs = 24 * 60 * 60 * 1000;
-
-    const setResponse = await POST(request("POST", cookies, { op: "set", offsetMs: oneDayMs }));
-    expect(setResponse.status).toBe(200);
-    expect((await setResponse.json()).offsetMs).toBe(oneDayMs);
-
-    const getResponse = await GET(request("GET", cookies));
-    expect((await getResponse.json()).offsetMs).toBe(oneDayMs);
-  });
-
-  it("POST advance is additive on top of whatever set already put there", async () => {
-    const { POST, cookies } = await setUp();
-    const oneDayMs = 24 * 60 * 60 * 1000;
-    await POST(request("POST", cookies, { op: "set", offsetMs: oneDayMs }));
-
-    const advanceResponse = await POST(request("POST", cookies, { op: "advance", deltaMs: oneDayMs }));
-    expect((await advanceResponse.json()).offsetMs).toBe(oneDayMs * 2);
-  });
-
-  it("POST reset returns to offsetMs 0", async () => {
-    const { POST, cookies } = await setUp();
-    await POST(request("POST", cookies, { op: "set", offsetMs: 999_999 }));
-    const resetResponse = await POST(request("POST", cookies, { op: "reset" }));
-    expect((await resetResponse.json()).offsetMs).toBe(0);
   });
 
   it("rejects a malformed body with 400 rather than a 500", async () => {

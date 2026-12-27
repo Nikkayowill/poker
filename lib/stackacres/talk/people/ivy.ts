@@ -1,6 +1,6 @@
 import { below, delivered, has, stage, type Persona } from "../types";
 
-/** Beara (stored as `ivy`): civil engineering student, farmhand and friend. Upbeat, articulate, lights up about how things are built. */
+/** Beara (stored as `ivy`): civil engineering student, farmhand and friend. */
 export const IVY: Persona = {
   asks: { general: "What are you working on?", needs: "Can I help?" },
   hello: {

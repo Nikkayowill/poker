@@ -5,20 +5,6 @@ import { createServerSupabase } from "@/lib/supabase/server";
 
 export const runtime = "nodejs";
 
-/**
- * The password-recovery counterpart to app/auth/callback/route.ts, kept as
- * its own route rather than reusing that one because the two must redirect
- * to different places on success: an OAuth/magic-link code means "you're
- * signed in, go to the app," a recovery code means "you're now authenticated
- * *so that* you can set a new password" -- landing this exchange on `/`
- * instead of the reset-password page would silently skip the one step the
- * player asked for, leaving them still not knowing a password that works.
- *
- * linkAuthenticatedUser is still correct to call here: a player resetting a
- * password already has a linked profile, so it takes the "restore existing"
- * branch (see that function's own doc comment) rather than merging anything
- * from this browser's local guest profile, exactly like a normal sign-in.
- */
 export async function GET(request: NextRequest) {
   const { searchParams, origin } = new URL(request.url);
   const code = searchParams.get("code");

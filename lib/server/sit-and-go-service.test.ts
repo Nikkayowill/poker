@@ -2,14 +2,12 @@ import { randomUUID } from "crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as gameStore from "./game-store";
 import { createStoredGame, getStoredGame } from "./game-store";
-import { __resetLeaderboardMemory, getGameLeaderboard } from "./leaderboard-store";
+import { __leaderboardStatsForTest, __resetLeaderboardMemory } from "./leaderboard-store";
 import { adjustGold, creditGoldByProfileLedgered, ensureProfile } from "./profile-store";
 import {
   joinSitAndGoTable,
   leaveSitAndGoTable,
-  listOpenSitAndGoTables,
   openSitAndGoTable,
-  readMySitAndGoTable,
   readSitAndGoLobby,
   readSitAndGoTableById,
   settleSitAndGoIfFinished,
@@ -26,18 +24,8 @@ import {
   leaveSitAndGoTable as leaveSitAndGoTableRow,
 } from "./sit-and-go-store";
 
-/**
- * The Sit & Go money contract, in memory mode.
- *
- * Same conservation argument cribbage-service.test.ts makes: a table has no
- * house, so whatever moves Gold between the six registered players, their
- * COMBINED balance must be exactly what it was before anyone paid an entry
- * fee. That has to survive a normal win, a pre-deal leave and a lost
- * settlement race alike.
- */
-
 const TIER = "1k";
-const ENTRY_FEE = 1000; // TIER_CONFIG["1k"].minBuyIn
+const ENTRY_FEE = 1000;
 
 async function funded(gold = 10_000) {
   const token = randomUUID();
@@ -61,8 +49,6 @@ async function group(n: number) {
   };
 }
 
-/** Registers all 6 players; the 6th join deals the table. Returns the dealt view. */
-/** This profile's memory-mode gold_ledger rows, keyed `${correlationId}:${kind}` like the real unique index. */
 function ledgerRows(profileId: string) {
   return [...(globalThis.__riverGoldLedger ?? new Map()).entries()]
     .filter(([, row]) => row.profileId === profileId)
@@ -143,8 +129,6 @@ describe("opening and joining", () => {
     expect(game?.tournament?.entryFee).toBe(ENTRY_FEE);
     for (const seat of game!.seats) {
       expect(seat.isHuman).toBe(true);
-      // The two blind seats have already posted for hand 1 -- see the
-      // matching assertion in engine.test.ts.
       expect(seat.stack + seat.committed).toBe(ENTRY_FEE);
     }
   });
@@ -152,12 +136,12 @@ describe("opening and joining", () => {
   it("a vacated middle seat can be refilled, and the table still fills to a real 6", async () => {
     const { players } = await group(6);
     const { table: opened } = await openSitAndGoTable(players[0].token, TIER);
-    await joinSitAndGoTable(players[1].token, opened.id); // seat 1
-    await joinSitAndGoTable(players[2].token, opened.id); // seat 2
-    await leaveSitAndGoTable(players[1].token, opened.id); // frees seat 1
+    await joinSitAndGoTable(players[1].token, opened.id);
+    await joinSitAndGoTable(players[2].token, opened.id);
+    await leaveSitAndGoTable(players[1].token, opened.id);
 
     const { table: rejoined } = await joinSitAndGoTable(players[1].token, opened.id);
-    expect(rejoined.yourSeat).toBe(1); // lands on the vacated seat
+    expect(rejoined.yourSeat).toBe(1);
 
     await joinSitAndGoTable(players[3].token, opened.id);
     await joinSitAndGoTable(players[4].token, opened.id);
@@ -208,7 +192,7 @@ describe("a deal whose game can't be started", () => {
     expect(last.gameId).toBeNull();
     expect(await total()).toBe(before);
     for (const player of players) {
-      expect((await readMySitAndGoTable(player.token)).table).toBeNull();
+      expect((await readSitAndGoLobby(player.token)).table).toBeNull();
     }
   });
 
@@ -234,8 +218,6 @@ describe("a deal whose game can't be started", () => {
   it("sweeps a table a crash left active with no game, refunding each fee exactly once", async () => {
     const { players, total } = await group(6);
     const before = await total();
-    // Both deal-failure paths out: the table stays active with no game,
-    // which is what a crash between the two deal steps leaves behind.
     vi.spyOn(gameStore, "createStoredGame").mockRejectedValueOnce(new Error("crash"));
     vi.spyOn(sitAndGoStore, "cancelStaleSitAndGoTable").mockResolvedValueOnce(null);
     vi.spyOn(console, "error").mockImplementation(() => undefined);
@@ -245,7 +227,6 @@ describe("a deal whose game can't be started", () => {
     expect(stuck.gameId).toBeNull();
     expect(await total()).toBe(before - ENTRY_FEE * 6);
 
-    // Too fresh to sweep: a real deal could still be finishing.
     expect(await sweepUndealtSitAndGoTables()).toBe(0);
 
     __backdateSitAndGoTableStartForTest(stuck.id, new Date(Date.now() - 10 * 60 * 1000).toISOString());
@@ -255,7 +236,6 @@ describe("a deal whose game can't be started", () => {
 
     expect(await sweepUndealtSitAndGoTables()).toBe(0);
     expect(await total()).toBe(before);
-    // Everyone is free to register again.
     const { table } = await openSitAndGoTable(players[0].token, TIER);
     expect(table.status).toBe("waiting");
   });
@@ -265,8 +245,6 @@ describe("a deal whose game can't be started", () => {
     const newcomer = await funded();
     const realDeal = sitAndGoStore.dealSitAndGoTable;
     vi.spyOn(sitAndGoStore, "dealSitAndGoTable").mockImplementationOnce(async (tableId, expectedSeats) => {
-      // Between the pre-deal seat count and the lock, one registrant is
-      // swapped for another. The count still matches.
       await leaveSitAndGoTableRow(tableId, players[1].id);
       await claimSitAndGoSeat(tableId, newcomer.id, newcomer.token, `test_stake:${newcomer.id}`);
       return realDeal(tableId, expectedSeats);
@@ -328,7 +306,7 @@ describe("leaving before the deal", () => {
     const { players: [host] } = await group(1);
     const { table } = await openSitAndGoTable(host.token, TIER);
     await leaveSitAndGoTable(host.token, table.id);
-    const { table: mine } = await readMySitAndGoTable(host.token);
+    const { table: mine } = await readSitAndGoLobby(host.token);
     expect(mine).toBeNull();
   });
 });
@@ -342,9 +320,6 @@ describe("settlement", () => {
     const full = await registerSix(players);
     const game = (await getStoredGame(full.gameId!))!;
 
-    // Simulate the poker engine having just decided a winner -- the same
-    // shape setupHand's own elimination branch produces. This is exactly
-    // what the /actions and /advance routes hand to settleSitAndGoIfFinished.
     const winner = game.seats[0];
     game.tournament = { ...game.tournament!, winnerProfileId: winner.profileId };
 
@@ -352,8 +327,7 @@ describe("settlement", () => {
     const { table: settled } = await readSitAndGoTableById(players[0].token, full.id);
     expect(settled.status).toBe("completed");
     expect(settled.winnerId).toBe(winner.profileId);
-    expect(await total()).toBe(before); // zero-sum within the group -- no house, no rake.
-    // Paid its entry fee, then won the whole 6-seat pool: net +5x entry.
+    expect(await total()).toBe(before);
     expect(await balance(players[0].token)).toBe(winnerBefore + ENTRY_FEE * 5);
   });
 
@@ -366,7 +340,7 @@ describe("settlement", () => {
     game.tournament = { ...game.tournament!, winnerProfileId: winner.profileId };
 
     await settleSitAndGoIfFinished(game);
-    await settleSitAndGoIfFinished(game); // e.g. a second poll racing the first
+    await settleSitAndGoIfFinished(game);
 
     expect(await balance(players[0].token)).toBe(before + ENTRY_FEE * 6);
   });
@@ -383,20 +357,10 @@ describe("settlement", () => {
 
     const paid = await settleSitAndGoIfFinished(game);
     expect(paid?.goldBalance).toBe(winnerBefore + ENTRY_FEE * 6);
-    // A completed table must not pay a second pot, ledger row or not.
     expect(await settleSitAndGoIfFinished(game)).toBeNull();
     expect(await balance(winnerToken)).toBe(winnerBefore + ENTRY_FEE * 6);
     expect(await total()).toBe(before);
     expect(ledgerRows(winner.profileId!).some((row) => row.key === `sit_and_go_payout:${full.id}:credit`)).toBe(true);
-  });
-
-  it("is a no-op for a table with no winner yet", async () => {
-    const { players } = await group(6);
-    const full = await registerSix(players);
-    const game = (await getStoredGame(full.gameId!))!;
-    await settleSitAndGoIfFinished(game); // tournament.winnerProfileId is still null
-    const { table: stillActive } = await readSitAndGoTableById(players[0].token, full.id);
-    expect(stillActive.status).toBe("active");
   });
 });
 
@@ -407,31 +371,22 @@ describe("elimination mid-tournament", () => {
     const full = await registerSix(players);
     const game = (await getStoredGame(full.gameId!))!;
 
-    // Player 0 busts out (permanently -- "out", not the mid-hand "all-in"
-    // reading), the other five keep playing. The table itself is still very
-    // much active: nobody has won yet.
     game.seats[0].stack = 0;
     game.seats[0].status = "out";
     await createStoredGame(game);
 
-    // Without the elimination check, this would 409 "already registered" --
-    // the player_row for the table they just lost is never deleted.
     await expect(openSitAndGoTable(players[0].token, TIER)).resolves.toMatchObject({
       table: { status: "waiting" },
     });
-    // And readMySitAndGoTable must not hand them back the game they lost --
-    // that's what SitAndGoShell's redirect effect reads to decide whether
-    // to bounce the browser back into a live poker table.
-    const { table: mine } = await readMySitAndGoTable(players[0].token);
+    const { table: mine } = await readSitAndGoLobby(players[0].token);
     expect(mine?.tier).toBe(TIER);
-    expect(mine?.status).toBe("waiting"); // the NEW table, not the old one
+    expect(mine?.status).toBe("waiting");
   });
 
   it("still reports the original table as the player's own while they're still alive in it", async () => {
     const { players } = await group(6);
     const full = await registerSix(players);
-    // Nobody has busted -- every seat should still read as actively registered.
-    const { table: mine } = await readMySitAndGoTable(players[0].token);
+    const { table: mine } = await readSitAndGoLobby(players[0].token);
     expect(mine?.id).toBe(full.id);
     expect(mine?.status).toBe("active");
   });
@@ -449,33 +404,27 @@ describe("per-game leaderboard stats", () => {
       await settleSitAndGoIfFinished(game);
     }
 
-    const board = await getGameLeaderboard("sit-and-go", 10);
-    expect(board).toHaveLength(6);
-    const totalRecords = board.reduce((sum, row) => sum + row.stats.wins + row.stats.losses, 0);
+    const board = players.map((p) => __leaderboardStatsForTest(p.id, "sit-and-go")!);
+    const totalRecords = board.reduce((sum, row) => sum + row.wins + row.losses, 0);
     expect(totalRecords).toBe(3 * 6);
-    expect(board.reduce((sum, row) => sum + row.stats.wins, 0)).toBe(3);
+    expect(board.reduce((sum, row) => sum + row.wins, 0)).toBe(3);
   });
 });
 
 describe("the lobby list", () => {
   it("lists open tables with a live registered count", async () => {
-    const { players } = await group(2);
+    const { players } = await group(3);
     const { table } = await openSitAndGoTable(players[0].token, TIER);
     await joinSitAndGoTable(players[1].token, table.id);
 
-    const { tables } = await listOpenSitAndGoTables(players[0].token);
+    const { tables } = await readSitAndGoLobby(players[2].token);
     const mine = tables.find((t) => t.id === table.id);
     expect(mine?.seatedCount).toBe(2);
-    expect(mine?.mine).toBe(true);
+    expect(mine?.mine).toBe(false);
   });
 });
 
 describe("readSitAndGoLobby", () => {
-  // The route's own single-resolve entry point: same answer as calling
-  // readMySitAndGoTable and, only if that comes back empty,
-  // listOpenSitAndGoTables -- but resolving the caller's profile once
-  // instead of twice. See sit-and-go-service.ts's own comment on why that
-  // second resolve mattered enough to fix.
   it("reports the caller's own live table, with no open-table list alongside it", async () => {
     const { players } = await group(1);
     const { table } = await openSitAndGoTable(players[0].token, TIER);

@@ -23,7 +23,6 @@ type LoungeProps = {
   lounge: LoungeView | null;
   act: (action: Action) => Promise<ContractActionResult>;
   onClose: () => void;
-  /** Opened from the card table: only the table choice shows. */
   compact?: boolean;
 };
 
@@ -34,7 +33,6 @@ export function CityLounge({ gold: wallet, energy, inventory, lounge, act, onClo
   const [notice, setNotice] = useState("The room hums with low conversation.");
   const [busy, setBusy] = useState(false);
 
-  // One place that sends an action, so a refusal is shown as a refusal and never as the success line.
   async function run(action: Action, done: string) {
     setBusy(true);
     const result = await act(action);

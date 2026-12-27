@@ -4,7 +4,6 @@ import { useEffect } from "react";
 import { App } from "@capacitor/app";
 import { Capacitor } from "@capacitor/core";
 
-/** The farm already handles document visibility and pagehide on the web. */
 export function useBackgroundSaveFlush(enabled: boolean, flush: () => void): void {
   useEffect(() => {
     if (!enabled || !Capacitor.isNativePlatform()) return;

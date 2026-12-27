@@ -3,11 +3,6 @@ import { RESTAURANT_ROOM, restaurantPlan, type RestaurantPlacement } from "@/lib
 import { expect, test, type BrowserContext, type Page } from "./fixtures";
 import { enterFarm, grantAccess, standAt as place, tapSettledWorld as tap, unlockAdmin } from "./farm";
 
-/**
- * The restaurant in the City (lib/stackacres/restaurant.ts): bought at its door, furnished between shifts, and
- * an order cooked by hand through all three rounds. Needs CHRONO_DELOREAN_MODE=1 on the server to bring lunch round.
- */
-
 test.use({ hasTouch: true, viewport: { width: 932, height: 430 } });
 
 interface Scene {
@@ -27,7 +22,6 @@ interface Farm {
   restaurant: { owned: boolean; state: { layout: RestaurantPlacement[]; shift: { tickets: Ticket[] } } | null };
 }
 
-/** Where to tap in the room: the starting prep board, stove and counter, and where to stand near them. */
 const KITCHEN = { x: 440, y: 90 };
 const PREP = { x: 432, y: 42 };
 const STOVE = { x: 472, y: 40 };
@@ -64,7 +58,6 @@ test("buy the restaurant, furnish it, and serve a hand-cooked lunch order", asyn
   const admin = (await context.cookies()).concat(await context.cookies(`${new URL(test.info().project.use.baseURL!).origin}/api/admin`));
   await context.addCookies(admin.filter((cookie) => cookie.path === "/api/admin").map((cookie) => ({ ...cookie, path: "/api/dev" })));
   test.skip(!(await context.request.get("/api/dev/chrono-delorean")).ok(), "Start the server with CHRONO_DELOREAN_MODE=1 to move its clock");
-  // The door is shut until it's bought.
   await openFarm(page);
   await place(page, "city", { x: 786, y: 640 });
   await page.waitForTimeout(800);
@@ -77,7 +70,6 @@ test("buy the restaurant, furnish it, and serve a hand-cooked lunch order", asyn
   await tap(page, { x: 786, y: 560 });
   await expect.poll(() => areaName(page), { timeout: 15_000 }).toBe("restaurant");
 
-  // Decor goes down between shifts.
   await place(page, "restaurant", KITCHEN);
   await page.getByRole("button", { name: "Arrange", exact: true }).click();
   await page.getByRole("button", { name: "Add", exact: true }).click();
@@ -87,7 +79,6 @@ test("buy the restaurant, furnish it, and serve a hand-cooked lunch order", asyn
   await expect.poll(async () => (await read(context)).restaurant.state?.layout.some((item) => item.kind === "flowers")).toBe(true);
   await page.getByRole("button", { name: "Done" }).click();
 
-  // Lunch, with food in the fridge and nobody hired: the owner cooks.
   for (const item of ["lettuce", "spinach", "radish", "cabbage", "carrot"]) await act(context, { action: "restaurant-stock", item, quantity: 20, from: "market" });
   const { clock } = await read(context);
   const ahead = (10.9 - gameHourAt(clock.serverNowMs, clock.offsetMs)) * STACKACRES_HOUR_MS;
@@ -104,7 +95,6 @@ test("buy the restaurant, furnish it, and serve a hand-cooked lunch order", asyn
   const mine = async () => (await tickets(context)).find((ticket) => ticket.id === id);
   await expect(page.getByRole("list", { name: "Orders" })).toBeVisible();
 
-  // Walking away from a round puts the ticket straight back in the queue.
   const round = page.getByRole("dialog", { name: /^(Chop|Cook|Plate): / });
   await tap(page, PREP);
   await expect(page.getByRole("button", { name: "Chop", exact: true })).toBeVisible();
@@ -150,7 +140,6 @@ test("buy the restaurant, furnish it, and serve a hand-cooked lunch order", asyn
   await expect(page.getByText("Order served.", { exact: true })).toBeVisible();
   await expect.poll(async () => (await mine())?.step).toBe("eat");
 });
-
 
 test("work the bakery before buying it and keep its till separate", async ({ context, page }) => {
   await page.setViewportSize({ width: 812, height: 375 });

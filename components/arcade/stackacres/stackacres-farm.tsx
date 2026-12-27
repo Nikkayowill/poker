@@ -40,8 +40,7 @@ import {
 import { StackAcresLoading } from "./stackacres-loading";
 import { StackAcresLogo } from "@/components/brand/stackacres-logo";
 import { useMinHoldFade } from "@/components/loading/use-min-hold-fade";
-import { useLandscape } from "@/components/use-landscape";
-import { useTightLandscape } from "@/components/use-tight-landscape";
+import { useLandscape } from "@/components/use-media-query";
 import { useLandscapeLock } from "./use-landscape-lock";
 import { useBackgroundSaveFlush } from "./use-background-save-flush";
 import { useAppShell } from "@/components/shell/app-shell";
@@ -94,7 +93,7 @@ import {
   type StackAcresStock,
 } from "@/lib/stackacres/catalogue";
 import { buyOptionsForZone, lockedLivestock, type BuyOption } from "@/lib/stackacres/district-panel";
-import { STACKACRES_YIELDS, type StackAcresItem } from "@/lib/stackacres/items";
+import { STACKACRES_YIELDS } from "@/lib/stackacres/items";
 import {
   SECRET_ITEM_CATALOGUE,
   SECRET_ITEM_IDS,
@@ -104,10 +103,8 @@ import {
 import { HOME_SECTOR, isSectorUnlocked, sectorLabel, type SectorId } from "@/lib/stackacres/sectors";
 import { stackacresUpkeepDay, upkeepState, type StackAcresUpkeepState } from "@/lib/stackacres/upkeep";
 import { withLocalClockUnit, type StackAcresUnitSnapshot } from "@/lib/stackacres/units";
-import type { StackAcresTool } from "@/lib/stackacres/tools";
 import { findCascadeTargets } from "@/lib/stackacres/harvest-cascade";
 import {
-  HUD_VIEW_EXPANSION,
   stockZone,
   stocksInZone,
 } from "@/lib/stackacres/world";
@@ -144,7 +141,7 @@ import type { CityHome } from "@/lib/stackacres/housing";
 import { FRESH_REVIVAL, type RevivalStages } from "@/lib/stackacres/revival";
 import { GYM_STATIONS, drainedEnergy, workOutBlock, workOutBlockMessage, type GymStationId } from "@/lib/stackacres/fitness";
 import { RevivalSheet } from "./RevivalSheet";
-import { machineItemLabel, machineItemNoun, type MachineItemId, type MachineProcessedItem } from "@/lib/stackacres/machine-items";
+import { machineItemLabel, machineItemNoun, type MachineItemId } from "@/lib/stackacres/machine-items";
 import { FISHING_BAIT_ITEM, castTier, type FishSpecies } from "@/lib/stackacres/fishing";
 import { rollGaugeDifficulty } from "@/lib/stackacres/fishing-gauge";
 import {
@@ -183,7 +180,7 @@ import { StackAcresIcon } from "./stackacres-icon";
 import { StackAcresPixelIcon } from "./stackacres-pixel-icon";
 import { StackAcresGreenhousePanel } from "./stackacres-greenhouse-panel";
 import { TownContractsModal, type ContractActionResult } from "./TownContractsModal";
-import { WorkshopModal, type WorkshopActionResult } from "./WorkshopModal";
+import { WorkshopModal, type ProcessedBatch, type WorkshopActionResult, type WorkSummary } from "./WorkshopModal";
 import { CityLounge } from "./city-lounge";
 import { FermentingVatModal, type VatActionResult } from "./FermentingVatModal";
 import { FarmItems } from "./resource-guide-sheet";
@@ -379,8 +376,6 @@ import {
   type LayMode,
 } from "@/lib/stackacres/pending-guesses";
 
-/** A promise and the handle that settles it, for a gate another call has to
- *  be able to wait on -- see `pendingUnitCreates`. */
 function settleable(): { promise: Promise<void>; settle: () => void } {
   let settle = () => {};
   const promise = new Promise<void>((resolve) => {
@@ -389,17 +384,12 @@ function settleable(): { promise: Promise<void>; settle: () => void } {
   return { promise, settle };
 }
 
-/** How many rounds of waiting a provisional target gets before the tap is
- *  refused. One is the real case (the create that made it); the extra
- *  passes only cover a create that started while we were already waiting,
- *  and the bound is what stops a busy farm holding a tap open forever. */
-/** The fence key of the map square under a soil square: the belt works soil squares, fences stand on map squares. */
+/** How many creates a tap on a made-up unit may wait for. Bounded, so a busy farm never holds a tap forever. */
 function soilSquareFenceKey(tile: { tx: number; ty: number }): string {
   const { mx, my } = soilToMapTile(tile.tx, tile.ty);
   return fenceKey(mx, my);
 }
 
-/** Whether the farm owns the wild acre under a soil square (lib/stackacres/acres.ts). */
 function acreGateAtSoilTile(tile: { tx: number; ty: number }, owned: ReadonlySet<string>) {
   const { mx, my } = soilToMapTile(tile.tx, tile.ty);
   return acreGate(mx, my, owned);
@@ -407,57 +397,15 @@ function acreGateAtSoilTile(tile: { tx: number; ty: number }, owned: ReadonlySet
 
 const PROVISIONAL_WAIT_PASSES = 3;
 
-/**
- * StackAcres: a farm of staked crops and livestock, drawn as a place you look
- * around in.
- *
- * THERE IS NO PLOT GRID (see 2026-09-03's CLAUDE.md entry -- "districts hold
- * stock, not plots"), but THE FARM ITSELF IS THE CONTROLS. A tap that lands
- * on a unit's own picture collects, feeds or clears it where it stands; a
- * tap on a district's empty fenced ground drops ./stackacres-radial-menu.tsx
- * beside the finger to seed something there. Nothing opens, nothing has to be
- * travelled to first, and `place` follows the finger rather than the other
- * way round. lib/stackacres/tap-action.ts is what decides which of those a
- * given tap is, off `unitRowAction`, which is the one place that decides
- * what a unit affords.
- *
- * The sidebar that used to hold the deep end is gone. Buying outright and
- * expanding capacity moved to the Supply Store's Livestock shelf. Travelling
- * flies the
- * camera and nothing else -- so the old tap-district / wait / find-the-row /
- * press-Collect loop is gone. Its unit rows STAY, and are not redundant:
- * they remain the only keyboard and screen-reader path to everything a tap
- * on the canvas does, and the canvas is `aria-hidden` by design.
- *
- * The DATABASE is the one thing that did not move: `homestead_plots` (left
- * in place, inert), `homestead_units`, `homestead_capacity`,
- * `homestead_inventory`, `homestead_harvests`, `homestead_feed`,
- * `homestead_exchanges`, `profiles.homestead_access` keep their names --
- * live objects in a production schema, renaming them is a data migration to
- * fix a caption.
- *
- * No poll. Progress is a pure function of the timestamps the server already
- * sent, so a one-second local clock re-derives it and the only refetches are
- * mount and tab-return. The one thing that is NOT derivable is muck, which
- * the server rolls once at settlement -- so a collection response is
- * authoritative about it and the client never guesses.
- */
-
 const DEFAULT_RETRY_AFTER_SECONDS = 5;
 
-/** How long a refusal stays on screen before it fades out. */
 const NOTICE_MS = 3200;
 
-/** How many extra windows a batched flush may wait for its own intent to
- *  clear before sending anyway and letting `act` answer. Bounded so a stuck
- *  request can never hold a player's taps forever -- see `flushBatch`. */
+/** How many extra windows a batch waits for its intent to clear before sending anyway, so a stuck request never holds
+ *  taps forever. */
 const BATCH_FLUSH_ATTEMPTS = 3;
-/** How long a rain request that failed waits before it is asked again. */
 const RAIN_RETRY_MS = 20_000;
 
-/** The processing track as this component holds it. The full machine
- *  snapshot (with the server's `canStart`), not the farmhand planner's
- *  narrower Pick: the Workshop sheet draws timers and ids off these rows. */
 interface FarmProcessing {
   contract: StackAcresContractRow | null;
   inventory: StackAcresInventory;
@@ -465,160 +413,74 @@ interface FarmProcessing {
   wheatPlots: StackAcresWheatPlotSnapshot[];
 }
 
-
 interface StackAcresResponse {
   units: StackAcresUnitSnapshot[];
-  /** How fresh this response is (lib/server/stackacres-revision-store.ts):
-   *  strictly higher than any response for an action that finished earlier,
-   *  regardless of which one this browser's fetch happens to see first.
-   *  Absent only from a response old enough to predate the guard, which
-   *  `applyResponse` reads as "apply it, same as always" rather than drop it
-   *  -- see that function's own header. */
+  /** Strictly higher than any response for an action that finished earlier (lib/server/stackacres-revision-store.ts).
+   *  Absent on old responses, which are applied as they come. */
   revision?: number;
-  /** Null for a cookie-less first visit: the read route never mints a session. */
   profile: PlayerProfile | null;
   feed: number;
-  /** Water in the can. Absent from a response older than the can. */
   water?: number;
-  /** The energy anchor (lib/stackacres/energy.ts). Absent from a response
-   *  older than Chapter 1. */
   energy?: StackAcresEnergyAnchor;
   rainyDays?: number[];
-  /** The farm clock (lib/stackacres/clock.ts): this farm's offset and the
-   *  server's own now for the read. */
   clock?: { offsetMs: number; serverNowMs: number; fresh?: boolean };
-  /** The second map's own resource HUD -- see StackAcresView's own doc
-   *  comment. Absent from a response older than it, which the HUD reads as
-   *  all-zero, same posture as every other stub-until-built field here. */
   empire?: EmpireSnapshot;
-  /** The city grocery (lib/stackacres/grocery.ts): null where owning it isn't open yet, absent from an older response. */
   grocery?: GroceryView | null;
-  /** The Lantern Lounge (lib/stackacres/lounge.ts). Absent from an older response. */
   lounge?: LoungeView;
-  /** Only on a settled `grocery-collect`: the Gold that emptying actually paid, which may be a moment fresher
-   *  than the till's own client-side estimate at the instant it was pressed. */
   groceryPaid?: number;
-  /** Only on a settled `grocery-collect`: the part of the till that went to the Market's loan. */
   groceryToLoan?: number;
-  /** The restaurant on the City plaza (lib/stackacres/restaurant.ts), absent from an older response. */
   restaurant?: RestaurantView;
   bakery?: RestaurantView;
-  /** Only on a settled `restaurant-collect`: the Gold it paid. */
   restaurantPaid?: number;
-  /** Only on a settled `settle-supply-bus`: the Gold the truck paid. */
-  busSettled?: { settled: number; gold: number };
-  /** Only on a settled `ship-livestock`: what each animal fetched at the sale barn. */
+  busSettled?: { gold: number };
   shipped?: StackAcresShipment;
   capacity: Partial<Record<StackAcresStock, number>>;
-  /** Land the player may work. Everything else is drawn as wild growth. */
   sectors: SectorId[];
   upkeep: StackAcresUpkeepState;
-  /** The equipment rung held. Absent only from a response old enough to
-   *  predate the ladder, which `toStackAcresToolTier` reads as the Trowel. */
   tool?: StackAcresToolTier;
-  /** The axe held (lib/stackacres/axe.ts). Absent from a response older than it. */
   axe?: AxeLevel;
-  /** Grass cutters owned, Scythe first. Absent from a response older than
-   *  cutters, which leaves the Scythe alone in hand. */
   cutters?: StackAcresCutter[];
   boughtCutter?: StackAcresBuyableCutter;
-  /** The better hoes owned. Absent from a response older than them. */
   equipment?: StackAcresEquipment[];
   boughtEquipment?: StackAcresBuyableEquipment;
-  /** Earl, or null when nobody works here. Absent from a response older than him. */
   hand?: HiredHandView | null;
-  /** XP in each skill (lib/stackacres/skills.ts). Absent from a response older than skills. */
   skills?: SkillXp;
   hiredHand?: true;
-  /** Only on `hand-chores`: what his pass did. */
   handChores?: HiredHandChores;
-  collected?: { stock: StackAcresStock; item: StackAcresItem; quantity: number; mucked: boolean };
   harvest?: {
-    units: number;
-    /** Produce actually credited to inventory -- base yield plus any crit
-     *  bonus. Pays no Gold at all; see lib/server/stackacres-service.ts's own
-     *  header. */
-    tally: { item: StackAcresItem; quantity: number }[];
-    /** Every settled unit's yield at today's sell price, before any bonus --
-     *  a production figure, not Gold paid (a harvest pays none). */
-    gross: number;
-    mucked: number;
-    /** Whether this sweep rolled a critical harvest. */
+    /** Produce credited to inventory. A harvest pays no Gold. */
+    tally: { quantity: number }[];
     crit: boolean;
-    /** Bonus units a crit added, summed per item. Empty when the roll missed. */
-    critBonus: { item: StackAcresItem; quantity: number }[];
-    /** Extra produce earned by manual crop care in this sweep. */
+    critBonus: { quantity: number }[];
     careBonus: number;
   };
   replanted?: boolean;
   replantError?: string;
-  upgraded?: { from: StackAcresToolTier; to: StackAcresToolTier };
-  /** Gold `pay-upkeep` just took for today's land upkeep. */
+  upgraded?: { to: StackAcresToolTier };
   upkeepCharged?: number;
-  /* The processing track -- wheat, mills, stores, and the one open Town
-   * Contract. Deliberately NOT folded into `units`: none of it is a
-   * `homestead_units` row, and the harvest sweep that pays Gold must never be
-   * able to reach it (lib/stackacres/machine-items.ts). All four are optional
-   * so a phone holding a bundle older than this feature keeps working. */
+  // Not folded into `units`: the harvest sweep that pays Gold must never reach it. Optional so an older bundle still
+  // reads the response.
   wheatPlots?: StackAcresWheatPlotSnapshot[];
   machines?: (StackAcresMachineSnapshot & { canStart: boolean })[];
   inventory?: StackAcresInventory;
   contract?: StackAcresContractRow | null;
-  /** Units delivered to the shelter and the grocery (lib/stackacres/institutions.ts). */
   community?: CommunitySupply;
-  /** How far each Town Revival institution has been repaired (lib/stackacres/revival.ts). */
   revival?: RevivalStages;
   cityHomes?: CityHome[];
   rentDueMs?: number | null;
   rentPaid?: number;
-  /** Standing earned to date, for the town board's own header. Optional on the
-   *  same terms as the four above. */
   influence?: number;
-  /** Only on a settled `fulfill-contract`, and only the amounts -- the purse
-   *  itself comes back on `profile` like every other payer's does. */
   contractReward?: { gold: number; influence: number };
-  /** The Fermenting Vat's standing: null until one is placed. On every full
-   *  view, so `undefined` means an old bundle or an optimistic patch, never
-   *  "no vat". */
+  /** Null until one is placed; `undefined` means an old response or an optimistic patch, never "no vat". */
   vat?: VatContainer | null;
   cellar?: VatContainer | null;
-  /** What one Workshop call just did, each set only by its own action's
-   *  answer: `work` by the idle-worker pass, `processed` by `process`,
-   *  `sold` by `sell`, `vatCollected` by `collect-vat`. The view itself
-   *  already carries the resulting state; these are the sheet's own
-   *  "here is what that press did" line. */
-  work?: {
-    wheatCollected: number;
-    machinesStarted: number;
-    machinesCollected: number;
-    siloServings: number;
-    goal?: ChapterGoal;
-  };
-  processed?: {
-    recipe: RecipeId;
-    produced: { item: MachineProcessedItem; quantity: number } | null;
-    readyAt: string | null;
-    goal?: ChapterGoal;
-  };
+  work?: WorkSummary & { goal?: ChapterGoal };
+  processed?: ProcessedBatch & { goal?: ChapterGoal };
   sold?: { item: MachineItemId; quantity: number; gold: number; net: number };
-  vatCollected?: { quantity: number; tier: 1 | 2 | 3; stars: 1 | 2 | 3; multiplier: number; gold: number };
-  /** Set by a successful `catch-fish` response; every other action's answer
-   *  leaves this undefined. Which fish is the server's own dice roll --
-   *  `inventory` above already carries the resulting count, this is only
-   *  the cast's own "here is what you landed" line. */
+  vatCollected?: { tier: 1 | 2 | 3; gold: number };
   fishCaught?: { species: FishSpecies };
-  /** Set by a `feed`/`feed-pen` whose serving earned extra eggs (Spinach). */
   fed?: { toast: string };
-  /** Set by a `care` response to what THIS tend did (lib/stackacres/barn.ts).
-   *  `gift` is non-null only on the one tend in a farm's life that earns
-   *  each of Ray's three rungs. */
-  cared?: {
-    unitId: string;
-    name: string;
-    streak: number;
-    bonus: number;
-    gift: { servings: number; line: string } | null;
-  };
+  cared?: { gift: { line: string } | null };
   /** Names, ages and bloodlines (lib/stackacres/bloodlines.ts). Null with no book to read; absent on a predicted patch. */
   herd?: HerdBook | null;
   /** Only on `pair-animals` and `welcome-young`: who was paired, and who arrived. */
@@ -626,141 +488,51 @@ interface StackAcresResponse {
   born?: { unitId: string; parentId: string };
   /** Set by a `settle-herd` response: who was settled, and how many of them that was today's visit for. */
   herdSettled?: { unitIds: string[]; tended: number; gift: { servings: number; line: string } | null };
-  /** The Hunting Tag counter. Absent from a response older than the Deep Woods. */
   hunt?: HuntView;
-  /** Only on `start-hunt`: what the woods turned up. */
   huntStarted?: HuntStarted;
-  /** Only on `take-shot`: how the shot went. */
   shot?: ShotOutcome;
   boughtTag?: true;
-  /** Set by a `chop-tree` response to what THIS swing did; null when the
-   *  swing missed (the tree was already felled by a faster request). Every
-   *  other action's answer leaves this undefined. */
-  woodChopped?: { nodeId: string; quantity: number; felled: boolean } | null;
-  /** Every choppable tree's current chop state, always present -- see
-   *  lib/stackacres/wood.ts's `WoodNodeSnapshot`. */
   woodNodes?: WoodNodeSnapshot[];
-  /** Set by a `mine-stone` response to what THIS swing did. `landed: false`
-   *  means the node was already broken and had not yet regrown. Every other
-   *  action's answer leaves this undefined. */
-  stoneMined?: { landed: boolean; broke: boolean; amount: number };
-  /** Set by a `work-out` response to what THIS session did. Every other action leaves this undefined. */
   workedOut?: { station: GymStationId; xp: number; level: number; leveledUp: boolean };
-  /** What one swing at (or one blast on) something standing on unclaimed
-   *  land did -- see lib/server/stackacres-service.ts's `workStackAcresLand`.
-   *  Null when nothing landed, the same "a lost race says nothing" posture
-   *  `woodChopped` takes. */
-  landCleared?: {
-    obstacleId: string;
-    ground: ClearingGround;
-    item: MachineItemId | null;
-    quantity: number;
-    cleared: boolean;
-    sectorOpened: boolean;
-  } | null;
-  /** Every Stone boulder's current mine state, always present -- see
-   *  lib/stackacres/stone-nodes.ts's `StoneNodeSnapshot`. */
+  landCleared?: { ground: ClearingGround; sectorOpened: boolean } | null;
   stoneNodes?: StoneNodeSnapshot[];
-  /** Set by a `gather-forage` response to what THIS pick took. Null means
-   *  the bush was already bare. Every other action's answer leaves this
-   *  undefined. */
-  foraged?: { nodeId: string; berries: number; energy: number } | null;
-  /** Every forage bush's current state, always present -- see
-   *  lib/stackacres/forage.ts's `ForageNodeSnapshot`. */
   forageNodes?: ForageNodeSnapshot[];
   landObstacles?: LandObstacleSnapshot[];
-  /** Every fence piece this farm has put up, by Homestead map square. */
   fences?: FencePiece[];
-  /** Every sprinkler this farm has put up, by soil square. */
   sprinklers?: Sprinkler[];
   paths?: PathPiece[];
-  /** The wild acres this farm owns and what the next one costs. */
   acres?: StackAcresAcresView;
-  /** The guard dogs standing on the Homestead, by map square. */
   guardDogs?: GuardDog[];
   ownsCat?: boolean;
   made?: ChapterGoal[];
-  /** Set (to an item id or null) by a `tap-secret-zone` response only --
-   *  absent from every other action's answer. */
   discovery?: SecretItemId | null;
-  /** Hidden secrets: what is held, and whether a crit boost is armed. Absent
-   *  only from a response old enough to predate the feature. */
   secrets?: { held: Partial<Record<SecretItemId, number>>; boostArmed: boolean };
   secretDonations?: Record<SecretItemId, boolean>;
-  /** Where the Greenhouse (lib/stackacres/greenhouse.ts) stands, or null while
-   *  the farm has none. Absent only from a response old enough to predate the
-   *  feature, which `applyResponse` reads as "not yet". */
   greenhouse?: GreenhouseSite | null;
-  /** Whether the Crop Fields (lib/stackacres/crop-fields.ts) have been
-   *  unlocked. Same "absent means not yet" posture as `greenhouse`. */
   cropFieldsUnlocked?: boolean;
-  /** Whether Ray's seed pouch has been handed over (lib/stackacres/starter-seeds.ts), which is how a new farm
-   *  is told apart. The name is from when the opening handed it over. Only a live answer is trusted for it:
-   *  the offline copy of the farm leaves it out. */
   openingSeen?: boolean;
-  /** Purchased soil beds (lib/stackacres/soil.ts). Absent only from a
-   *  response old enough to predate the feature, which `applyResponse` reads
-   *  as "no purchased tiles yet" -- starter tiles are never carried here, see
-   *  `StackAcresView.soilTiles`'s own doc comment. */
   soilTiles?: SoilTile[];
-  /** Unplanted crop seeds per crop id. Absent on a response predating Ray's
-   *  seed shelf, which reads as an empty shelf. */
   seedStock?: SeedStock;
   error?: string;
-  /** A refusal's own view of the units, plus how fresh it is. Absent only
-   *  from a response old enough to predate the revision guard (`applyResponse`
-   *  then applies it unconditionally, same as before). */
+  /** A refusal's own view of the units, and how fresh it is. */
   round?: { units: StackAcresUnitSnapshot[]; revision?: number };
-  /** NPC friendship: this player's current gift points and keepsake ladder
-   *  progress with every NPC that has one. Absent only from a response old
-   *  enough to predate the feature. See lib/stackacres/friendship.ts. */
   friendship?: Record<NpcId, StackAcresFriendshipView>;
-  /** Set only by a `give-gift` response; every other action's answer leaves
-   *  this undefined. `friendship` above already carries the resulting
-   *  state -- this is only the dialogue's own confirmation. */
   gift?: {
     npc: NpcId;
-    points: number;
     outcome: GiftOutcome | "insufficient-item";
     grantedKeepsake: KeepsakeId | null;
   };
-  /** The travelers' story, straight off `StackAcresView.story`. Always
-   *  present on a current server --
-   *  optional only so a bundle old enough to predate the feature keeps
-   *  working, which leaves every traveler's bubble unreachable rather than
-   *  wrong. See lib/stackacres/story/. */
   story?: StackAcresStoryView;
-  /** The Daily Farm Board, straight off `StackAcresView.farmBoard`. Optional
-   *  for the same reason `story` above is: a bundle that predates the
-   *  feature shows no board rather than an empty one. */
   farmBoard?: FarmBoardView;
-  /** The supply bus, straight off `StackAcresView.supplyBus`. Null when the server could not read it. */
   supplyBus?: StackAcresSupplyBusView | null;
-  /** Set only by a `story-meet`/`story-turn-in` response; every other
-   *  action's answer leaves this undefined. `story` above already carries
-   *  the resulting standing -- this is only what THIS call just did, so the
-   *  dialogue's own "hello" -> "progress" or "done" -> "home" switch can
-   *  fire off the same response that produced it rather than waiting for
-   *  the next node derivation. */
   storyResult?: {
     traveler: TravelerId;
     outcome: "met" | "already-met" | "advanced" | "completed" | "reward-required";
     granted: readonly string[];
-    /** Seed the quest handed over, straight into the pouch. */
     seeds?: { crop: StackAcresCrop; quantity: number };
   };
 }
 
-/**
- * A shelf in Ray's store, named and given the painted badge of what is on it.
- *
- * The three shelves shipped as three uppercase kickers with nothing to tell
- * them apart, so the whole sheet read as one wall of body copy and a player
- * scrolling for the exchange window had to read their way to it. The badge is
- * the same vector painter the icon beside a barn row uses, at a size a thumb
- * can find while moving -- the shelves are now told apart by picture first and
- * by wording second.
- */
 function StoreShelf({ icon, children }: { icon: PainterName; children: ReactNode }) {
   return (
     <p className="sa-group-label sa-shelf">
@@ -772,23 +544,6 @@ function StoreShelf({ icon, children }: { icon: PainterName; children: ReactNode
   );
 }
 
-/**
- * The Supply Store's own seven shelves. Each is a full screen of the store
- * rather than a stop on one long scroll -- a player who wants soil taps
- * "Soil" and sees only soil, the same "one thing at a time" shape the
- * seed/soil/feed radial menus already use out on the map. Seeds is the one
- * shelf that still scrolls (it is Ray's whole catalogue), and that is fine:
- * a player who opened it already knows it is nothing but seeds.
- *
- * Livestock reuses the `buyOptionsForZone`/`StackAcresBuySection` pair the
- * deleted signpost drawer used, fed every livestock zone that's currently
- * unlocked rather than only whichever one you're standing in -- hens/pigs/
- * cattle used to be buyable only by travelling to their own district (Hen
- * Haven, the Fold, Ox Fields).
- *
- * Nothing here pays Gold. Selling happens in town, to the buyer who takes
- * that good (lib/stackacres/town-buyers.ts, ./town-buyer-sheet.tsx).
- */
 type StoreTab = "livestock" | "feed" | "equipment" | "hunting";
 
 const STORE_TABS: { id: StoreTab; label: string; icon: PainterName }[] = [
@@ -798,11 +553,6 @@ const STORE_TABS: { id: StoreTab; label: string; icon: PainterName }[] = [
   { id: "hunting", label: "Hunting", icon: "ico-bow" },
 ];
 
-/** A bag/serving/seed price, spelled out unambiguously as Gold rather than
- *  a bare "1,234g" -- a number with a lowercase-letter unit reads as
- *  anything (grams, generic currency) until you already know the game's
- *  shorthand. The coin badge is the same one the header's own balance
- *  uses, so it never needs a second look. */
 function StoreCost({ amount }: { amount: number }) {
   return (
     <span className="sa-store-cost">
@@ -812,7 +562,6 @@ function StoreCost({ amount }: { amount: number }) {
   );
 }
 
-// One request for the whole count: repeated single buys get dropped by the in-flight guard in `act`.
 function BuyQuantityControls({
   unitPrice,
   maxQuantity,
@@ -821,7 +570,6 @@ function BuyQuantityControls({
   onBuy,
 }: {
   unitPrice: number;
-  /** The server's per-request ceiling for this shelf. */
   maxQuantity: number;
   gold: number;
   pending: boolean;
@@ -867,22 +615,17 @@ function BuyQuantityControls({
   );
 }
 
-/** Re-derives readiness, hunger and dry soil locally so a unit flips without a
- *  network trip. See `withLocalClockUnit`. */
 function withLocalClock(units: StackAcresUnitSnapshot[], nowMs: number, day: number): StackAcresUnitSnapshot[] {
   return units.map((unit) => withLocalClockUnit(unit, nowMs, day));
 }
 
 const NO_CLAIMS: ReadonlySet<ClaimKey> = new Set();
 
-/** The specs turn the first-run prompts (the intro and "make your farmer") off for every fresh farm. */
 const FIRST_RUN_OFF = process.env.NEXT_PUBLIC_STACKACRES_SKIP_FIRST_RUN === "1";
-/** `?firstrun=1` gives a fresh farm its first run even with FIRST_RUN_OFF: the spec that checks Ray's pouch uses it. */
 const firstRunAsked = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("firstrun") === "1";
 
-/** The offline copy is presentation-only. It is never used as authority for
- * Gold, inventory, seeds, readiness, or a write. The server remains the only
- * place where those values become real. Cache by save generation, even for slot 1. */
+/** The offline copy is for show only: never authority for Gold, inventory, seeds, readiness or a write. Keyed by save
+ *  generation. */
 function cacheStackAcresView(data: Partial<StackAcresResponse>, slot: string): void {
   const profileId = data.profile?.id;
   if (!profileId || !data.units) return;
@@ -907,7 +650,6 @@ function readCachedStackAcresView(slot: string): Partial<StackAcresResponse> | n
   }
 }
 
-/** The part of an answer a guess can touch, in the shape the farm holds it. */
 function farmFieldsOf(data: Partial<StackAcresResponse>): Partial<FarmFields> {
   const fields: Partial<FarmFields> = {};
   if (data.units) fields.units = data.units;
@@ -919,8 +661,7 @@ function farmFieldsOf(data: Partial<StackAcresResponse>): Partial<FarmFields> {
   if (data.seedStock) fields.seedStock = data.seedStock;
   if (data.sectors) fields.sectors = data.sectors;
   if (data.upkeep) fields.upkeep = data.upkeep;
-  // Through toStackAcresToolTier rather than a cast, for the same reason the
-  // store reads it that way: an unknown rung must degrade to a playable one.
+  // An unknown rung must degrade to a playable one, so this is not a cast.
   if (data.tool) fields.tool = toStackAcresToolTier(data.tool);
   if (data.cutters) fields.cutters = ownedStackAcresCutters(data.cutters);
   if (typeof data.influence === "number") fields.influence = data.influence;
@@ -939,9 +680,7 @@ function farmFieldsOf(data: Partial<StackAcresResponse>): Partial<FarmFields> {
   if (data.made) fields.made = data.made;
   if (data.secrets) fields.secrets = data.secrets;
   if (data.secretDonations) fields.secretDonations = data.secretDonations;
-  // All four move together or not at all: a response either carries the
-  // processing track or predates it, and a half-applied one would show a
-  // contract next to inventory numbers from a different moment.
+  // All four move together or not at all, so a contract never shows beside inventory from another moment.
   if (data.inventory && data.wheatPlots && data.machines) {
     fields.contract = data.contract ?? null;
     fields.inventory = data.inventory;
@@ -951,17 +690,12 @@ function farmFieldsOf(data: Partial<StackAcresResponse>): Partial<FarmFields> {
   return fields;
 }
 
-/** A click with a tool picked by hand uses that tool. The Hand leaves the choice to the Smart Action, and so
- *  does the seed pouch: picking it says what to plant, and the same clicks still dig, water and harvest. */
 function locksClicks(tool: BeltTool): boolean {
   return tool !== "hand" && tool !== "seeds";
 }
 
-/**
- * The farm, from the title screen on. Going back to the title starts a new one
- * from scratch (`key`), so the next save picked never opens on what the last one
- * left in state: the farm, guesses held from it, the revision, the opening.
- */
+/** Keyed on the visit: going back to the title starts from scratch, so the next save never opens on what the last one
+ *  left in state. */
 export function StackAcresFarm() {
   const [visit, setVisit] = useState<{ id: number; notice: string | null }>({ id: 0, notice: null });
   // Ends one visit only: a late answer from a farm already left must not close the next one.
@@ -977,22 +711,17 @@ export function StackAcresFarm() {
   );
 }
 
-/** The farm shell, over the top-down world (components/arcade/stackacres-td/). */
 function StackAcresFarmScreen({
   notice,
   onBackToTitle,
 }: {
-  /** Why the last visit ended, when the player did not choose to leave. */
   notice: string | null;
   onBackToTitle: (notice?: string) => void;
 }) {
   const [units, setUnits] = useState<StackAcresUnitSnapshot[]>([]);
   const [profile, setProfile] = useState<PlayerProfile | null>(null);
-  /** The empire district's own resource HUD -- see StackAcresResponse's own
-   *  doc comment. Honest zeros until that map's economy exists. */
   const [empire, setEmpire] = useState<EmpireSnapshot>(EMPTY_EMPIRE);
   const built = useMemo(() => builtSquares(empire.buildings), [empire.buildings]);
-  /** The city grocery as the server last said, and the manager's desk while it's open. */
   const [grocery, setGrocery] = useState<GroceryView | null>(null);
   const [lounge, setLounge] = useState<LoungeView | null>(null);
   const [bakeryView, setBakeryView] = useState<RestaurantView | null>(null);
@@ -1013,13 +742,8 @@ function StackAcresFarmScreen({
   const [homeOpen, setHomeOpen] = useState<CityHome | null>(null);
   const [revivalOpen, setRevivalOpen] = useState<InstitutionId | null>(null);
   const [rainyDays, setRainyDays] = useState<readonly number[]>([]);
-  /**
-   * The farm clock (lib/stackacres/clock.ts): this farm's offset, and how far
-   * the server's clock is ahead of this device's. A ref, because the map reads
-   * it every frame through `gameHourNow`.
-   */
+  /** This farm's clock offset, and how far the server's clock is ahead. A ref, because the map reads it every frame. */
   const clockRef = useRef({ offsetMs: 0, skewMs: 0, fresh: false });
-  /** A new farm still waiting on its first morning. The clock holds at 6 AM until the opening screens close. */
   const [clockFresh, setClockFresh] = useState(false);
   /** While a sleep is on its way, the offset it replaced. A response that
    *  still carries that one was read before the sleep landed. */
@@ -1029,16 +753,9 @@ function StackAcresFarmScreen({
     [],
   );
   const gameDayNow = useCallback(() => gameDayAt(Date.now() + clockRef.current.skewMs, clockRef.current.offsetMs), []);
-  /** The growing day crops are aged against: turns over at 6 AM. */
   const growDayNow = useCallback(() => growDayAt(Date.now() + clockRef.current.skewMs, clockRef.current.offsetMs), []);
-  /** The server's now, in ms: what the grocery's till is read against, whatever this device's clock says. */
   const serverNowMs = useCallback(() => Date.now() + clockRef.current.skewMs, []);
-  /** The farm's own time in ms, slept-through nights included: what the restaurant's shifts run on. */
   const farmNow = useCallback(() => Date.now() + clockRef.current.skewMs + clockRef.current.offsetMs, []);
-  /**
-   * The clock on screen, re-read every couple of seconds and whenever the offset moves: the hour, the farm's
-   * day number (the supply bus's calendar), and the growing day (turns at 6 AM), which ages the crops.
-   */
   const [{ hour: clockHour, day: clockDay, growDay }, setFarmClock] = useState(() => farmClockAt(Date.now(), 0));
   const syncClock = useCallback(() => {
     const { offsetMs, skewMs, fresh } = clockRef.current;
@@ -1049,32 +766,21 @@ function StackAcresFarmScreen({
     const timer = window.setInterval(syncClock, 2000);
     return () => window.clearInterval(timer);
   }, [syncClock]);
-  /** Read off the day rather than kept beside it, so the rain starts and stops at 6 AM without an answer. */
   const rainy = rainyDays.includes(growDay);
-  /** The growing day `rainyDays` was sent for. It covers one day either side. */
   const weatherDay = useRef<number | null>(null);
-  /** The bed's "Go to sleep?" card, where the bed was tapped, or null. */
   const [sleepDialog, setSleepDialog] = useState<TapPoint | null>(null);
   const [daySummary, setDaySummary] = useState<StackAcresDaySummaryData | null>(null);
   const daySummaryRef = useRef<StackAcresDaySummaryData>({ watered: 0, ready: 0, truckGold: 0, groceryGold: 0, wages: 0 });
   const daySummaryOpen = useRef(false);
-  /** The map's own box, so a drag tool can be kept inside it. */
   const fieldRef = useRef<HTMLDivElement>(null);
   const [capacity, setCapacity] = useState<Partial<Record<StackAcresStock, number>>>({});
   const [toolTier, setToolTier] = useState<StackAcresToolTier>(STACKACRES_STARTING_TIER);
   const [axe, setAxe] = useState<AxeLevel>(1);
-  // Grass cutters owned, and the one last picked on this device. `cutter` is
-  // what is actually in hand: the pick while it is still owned, else the best.
   const [cutters, setCutters] = useState<StackAcresCutter[]>([STACKACRES_STARTING_CUTTER]);
   const [pickedCutter, setPickedCutter] = useState<StackAcresCutter | null>(null);
-  // The better hoes bought so far (lib/stackacres/hoes.ts).
   const [equipment, setEquipment] = useState<StackAcresEquipment[]>([]);
-  /** What the best can in the shed holds. */
   const canCapacity = useMemo(() => waterCapacity(equipment), [equipment]);
   const [hand, setHand] = useState<HiredHandView | null>(null);
-  // The Hunting Tag counter, and the easier aim a player may switch on. The
-  // choice is theirs alone and lives in this browser; the server is told with
-  // each `start-hunt` and keeps it for that attempt.
   const [hunt, setHunt] = useState<HuntView | null>(null);
   const [huntAssist, setHuntAssist] = useState(false);
   const [huntGuide, setHuntGuide] = useState(false);
@@ -1104,7 +810,6 @@ function StackAcresFarmScreen({
     }
   }, []);
   const [skills, setSkills] = useState<SkillXp>(NO_SKILL_XP);
-  /** The most skill XP any answer has shown, so a level-up is named once and a first load names none. */
   const skillXpSeen = useRef<SkillXp | null>(null);
   const cutter = heldStackAcresCutter(pickedCutter, cutters);
   const visibleCutters = useMemo(
@@ -1116,8 +821,6 @@ function StackAcresFarmScreen({
     [cutters],
   );
   useEffect(() => {
-    // Deferred a tick, same as Ray's hello below: react-hooks/set-state-in-effect
-    // rejects a synchronous setState in the effect body.
     const timer = window.setTimeout(() => {
       try {
         const stored = window.localStorage.getItem("sa-cutter");
@@ -1129,9 +832,6 @@ function StackAcresFarmScreen({
     return () => window.clearTimeout(timer);
   }, []);
   const [showBarn, setShowBarn] = useState(false);
-  // NPC friendship. Seeded to a fresh player's own answer for every NPC that
-  // has one, rather than an empty object, so a render before the first read lands never has
-  // to guard a missing key.
   const [friendship, setFriendship] = useState<Record<NpcId, StackAcresFriendshipView>>(() => {
     const initial = {} as Record<NpcId, StackAcresFriendshipView>;
     FRIENDSHIP_NPCS.forEach((npc) => {
@@ -1139,97 +839,38 @@ function StackAcresFarmScreen({
     });
     return initial;
   });
-  /**
-   * A gift dialogue, one NPC at a time, shown in the dialog dock -- opened by
-   * tapping Ivy (the "greeting" phase, a line plus her item picker), closed when
-   * the view moves (`onViewMoved`) or by its own close button, or replaced by the
-   * "result" phase once a gift answers. A gift result also says WHICH NPC
-   * it was for.
-   */
   type GiftDialogueState =
     | { phase: "greeting"; npc: NpcId; line: string }
     | {
         phase: "result";
         npc: NpcId;
         outcome: GiftOutcome | "insufficient-item";
-        points: number;
         grantedKeepsake: KeepsakeId | null;
       };
   const [giftDialogue, setGiftDialogue] = useState<GiftDialogueState | null>(null);
-  /**
-   * The travelers' story: the server's own view (Ray plus the ten travelers,
-   * lib/stackacres/story/). Fed by every response's `story` field, same
-   * "full state, not a diff" posture every other server-owned slice here
-   * takes -- `useStackAcresStory` (below) is what turns this into the open
-   * bubble and its optimistic tick.
-   */
   const [storyView, setStoryView] = useState<StackAcresStoryView | null>(null);
-  /**
-   * The Daily Farm Board, as the server counted it. Same "full state, not a
-   * diff" posture as `storyView` above: every response carries the whole
-   * board, so a line that just completed arrives already complete and there
-   * is no local reducer to keep in step.
-   */
   const [farmBoard, setFarmBoard] = useState<FarmBoardView | null>(null);
-  /** The supply bus the town is waiting on (lib/stackacres/supply-bus.ts), and whether its sheet is open. */
   const [supplyBus, setSupplyBus] = useState<StackAcresSupplyBusView | null>(null);
   const [busOpen, setBusOpen] = useState<"homestead" | "city" | false>(false);
-  /**
-   * Land the player may work, and what keeping it costs today.
-   *
-   * Seeded to home-only rather than to everything, the same posture the scene
-   * takes with its own `locked` default: until the first read lands, drawing
-   * a farm on land that might not be cleared is the wrong way to be wrong.
-   */
   const [sectors, setSectors] = useState<SectorId[]>([HOME_SECTOR]);
-  /** This profile's placed soil beds -- every one of it, since the free
-   *  starter grant was removed (see lib/stackacres/soil.ts's own "starter
-   *  kit" section). */
   const [soilTiles, setSoilTiles] = useState<SoilTile[]>([]);
-  /** Crop seeds bought from Ray but not planted yet -- the ownership filter
-   *  that keeps the gel dock from ever offering a crop the player isn't
-   *  carrying, see `cropFieldGelItems`. */
   const [seedStock, setSeedStock] = useState<SeedStock>({});
   const [upkeep, setUpkeep] = useState<StackAcresUpkeepState>(() => upkeepState(0, 0));
-  /**
-   * The processing track (wheat, mills, the one open Town Contract), held as
-   * one object rather than four pieces of state: it arrives as a whole in
-   * every response, and the panels that read it (contractPosted, the
-   * Greenhouse/Mill inventory rows) want it consistent within one render
-   * rather than four separately-updated fields that could briefly disagree.
-   * Used to also feed the scene's own automated farmhand -- that wiring is
-   * gone along with his walk; this state stays for the UI's own sake.
-   */
   const [processing, setProcessing] = useState<FarmProcessing>(() => ({
     contract: null,
     inventory: emptyInventory(),
     machines: [],
     wheatPlots: [],
   }));
-  /** The Fermenting Vat, or null until one is placed. Its own atom rather
-   *  than a fifth field on `processing`: no predictor moves it (the vat's
-   *  sheet awaits the server), so it never needs to ride the snapshot. */
   const [vat, setVat] = useState<VatContainer | null>(null);
   const [cellar, setCellar] = useState<VatContainer | null>(null);
-  /** The wild district a finger just landed on, if the clearing modal is up. */
   const [clearing, setClearing] = useState<SectorId | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [offline, setOffline] = useState(() => typeof navigator !== "undefined" && !navigator.onLine);
-  /** The first read of the farm failed, so the loading screen offers a retry instead of an empty farm. */
   const [loadFailed, setLoadFailed] = useState(false);
   const hasLoadedOnce = useRef(false);
   const [worldReady, setWorldReady] = useState(false);
-  // How many maps have come up: the opening has to know if the one it was playing on was replaced.
   const [worldEpoch, setWorldEpoch] = useState(0);
-  /**
-   * The intents with a request in the air right now, mirrored into render so
-   * a button can grey out ITS OWN action while it settles -- and only its
-   * own. This replaced a single global `busy` flag that disabled every
-   * control on the screen for the whole round trip: with the optimistic
-   * layer applying each guess synchronously (see `act`), an unrelated button
-   * has no reason to wait. The authoritative copy is the `inFlight` ref
-   * below; this is the render-visible shadow of it.
-   */
   const [pendingIntents, setPendingIntents] = useState<ReadonlySet<string>>(() => new Set());
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
@@ -1237,47 +878,26 @@ function StackAcresFarmScreen({
     const timer = window.setTimeout(() => setError(null), NOTICE_MS);
     return () => window.clearTimeout(timer);
   }, [error]);
-  // Nothing on the map reads a held StackAcresTool any more; the belt replaced it
-  // (lib/stackacres/toolbelt.ts). Kept only to satisfy the world contract's own prop.
-  const tool: StackAcresTool = "inspect";
-  /**
-   * The tool belt (lib/stackacres/toolbelt.ts). What is held decides what the
-   * Use key and a tap on a square do, which is what replaced tapping a thing
-   * and then dragging a token onto it.
-   */
-  /** He is standing by the dock, so the belt shows the rod and the bait (scene.ts `onNearWater`). */
   const [nearWater, setNearWater] = useState(false);
-  /** What he picked by hand in the kit drawer. The Smart Action key falls back to it when nothing fits better. */
   const [pinned, setBelt] = useState<BeltTool>("hand");
-  // Walking away from the dock puts the rod down: its slot is gone, so the hand is what is held.
   const [wasNearWater, setWasNearWater] = useState(nearWater);
   if (nearWater !== wasNearWater) {
     setWasNearWater(nearWater);
     if (!nearWater && pinned === "rod") setBelt("hand");
   }
-  /** What stands in front of him, said by the map only when his tile, facing or an action changes. Null indoors. */
   const [front, setFront] = useState<FrontProbe | null>(null);
-  /** The kit drawer (the belt and the bag) is open. */
   const [kitOpen, setKitOpen] = useState(false);
-  /** The crop the seed pouch sows, and whether its wheel is open. Until one is
-   *  picked, or once the picked one runs out, the pouch takes the first seed
-   *  held, so a new farm with only Ray's wheat can sow without opening the wheel. */
   const [pickedSeed, setSeed] = useState<StackAcresCrop | null>(null);
   const seed =
     pickedSeed && (seedStock[pickedSeed] ?? 0) > 0
       ? pickedSeed
       : STACKACRES_CROPS.find((crop) => (seedStock[crop] ?? 0) > 0) ?? pickedSeed;
   const [seedWheelOpen, setSeedWheelOpen] = useState(false);
-  /** The bag page beside the belt: fence, sprinklers, and by the dock the rod and bait. */
   const [bagOpen, setBagOpen] = useState(false);
-  /** The one bed the hoe has asked about lifting. Cleared by anything else the player does. */
   const [armedLift, setArmedLift] = useState<{ tx: number; ty: number } | null>(null);
-  /** The hoe switched to lifting beds, by a second press on its slot. Off unless chosen: the hoe digs. */
   const [hoeLifting, setHoeLifting] = useState(false);
   const hoeLifts = pinned === "hoe" && hoeLifting;
   const [nowMs, setNowMs] = useState(() => Date.now());
-  /** Hidden secrets: what is held, and whether a crit boost is armed. Empty
-   *  and unarmed until the first read lands. */
   const [secrets, setSecrets] = useState<{
     held: Partial<Record<SecretItemId, number>>;
     boostArmed: boolean;
@@ -1294,15 +914,11 @@ function StackAcresFarmScreen({
   }, []);
   const farmSound = useFarmSound();
   const [confirmLeave, setConfirmLeave] = useState(false);
-  /** The chapter Ray is congratulating the player on, or null. */
   const [chapterCard, setChapterCard] = useState<Chapter | null>(null);
-  /** Where the farmer stood when the map was opened, for its "you are here". */
   const [showStore, setShowStore] = useState(false);
   const [showSeedSeller, setShowSeedSeller] = useState(false);
-  /** Which of the City's buyers is open, or null. */
   const [townBuyer, setTownBuyer] = useState<TownBuyerId | null>(null);
   const [showMill, setShowMill] = useState(false);
-  /** The Market owner's sale dialog is open. */
   const [ownerOpen, setOwnerOpen] = useState(false);
   useEffect(() => {
     if (!showSeedSeller) return;
@@ -1312,9 +928,6 @@ function StackAcresFarmScreen({
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [showSeedSeller]);
-  // Escape closes the store, same as every sheet that uses useModalDismiss.
-  // The store lives inline in this component rather than in its own file, so
-  // it carries its own listener instead of that hook.
   useEffect(() => {
     if (!showStore) return;
     const onKeyDown = (event: KeyboardEvent) => {
@@ -1323,22 +936,7 @@ function StackAcresFarmScreen({
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [showStore]);
-  /** Which shelf of the Supply Store is showing. One category on screen at
-   *  a time instead of every shelf stacked in one long scroll -- see the
-   *  store's own render block below for why. */
   const [storeTab, setStoreTab] = useState<StoreTab>("livestock");
-  /**
-   * The store's own splash-ring taps (the close key, each shelf tab) -- see
-   * `.sa-store-card`'s own CSS comment for why this is a real, if brief,
-   * piece of state instead of a CSS `:active` rule: a ring keyed to `:active`
-   * reverts the instant a finger lifts, which cuts the animation off rather
-   * than letting it fade, and reads as a pop rather than a splash.
-   *
-   * One shared array rather than one `useState` per splashable button --
-   * `STORE_TABS` renders in a `.map()`, and a hook cannot live inside one.
-   * Each entry is tagged with which button it belongs to (`key`) so a
-   * button only ever renders its own splashes, never another one's.
-   */
   const [storeSplashes, setStoreSplashes] = useState<
     { id: number; key: string; x: number; y: number }[]
   >([]);
@@ -1351,9 +949,6 @@ function StackAcresFarmScreen({
         ...prev,
         { id, key, x: event.clientX - rect.left, y: event.clientY - rect.top },
       ]);
-      // Matches sa-splash-ring's 520ms duration -- the DOM node's whole job
-      // is done once that animation finishes, so it is removed rather than
-      // left to accumulate.
       window.setTimeout(() => {
         setStoreSplashes((prev) => prev.filter((splash) => splash.id !== id));
       }, 520);
@@ -1362,96 +957,63 @@ function StackAcresFarmScreen({
   );
   const [showContracts, setShowContracts] = useState(false);
   const [showWorkshop, setShowWorkshop] = useState(false);
-  /** The vat's own sheet, opened from inside the Workshop. */
   const [showVat, setShowVat] = useState(false);
   const [showGreenhouse, setShowGreenhouse] = useState(false);
-  /** The player's house panel (./stackacres-house.tsx): the kitchen. */
   const [showHouse, setShowHouse] = useState(false);
   const [greenhouse, setGreenhouse] = useState<GreenhouseSite | null>(null);
   const [cropFieldsUnlocked, setCropFieldsUnlocked] = useState(false);
-  /** Every choppable tree's current chop state -- see lib/stackacres/wood.ts.
-   *  Empty until the first response lands, same "fresh player" posture
-   *  every other server-derived list on this screen starts from. */
   const [woodNodes, setWoodNodes] = useState<WoodNodeSnapshot[]>([]);
-  /** Every Stone boulder's current mine state -- see lib/stackacres/
-   *  stone-nodes.ts. Same "fresh player" empty-until-first-response posture
-   *  as `woodNodes` above. */
   const [stoneNodes, setStoneNodes] = useState<StoneNodeSnapshot[]>([]);
-  /** The forage bushes' ready/respawn state, same "state lives in the
-   *  snapshot, never in the component" posture as `woodNodes` above. */
   const [forageNodes, setForageNodes] = useState<ForageNodeSnapshot[]>([]);
-  /** What is still standing on land being cleared, same posture again
-   *  (lib/stackacres/land-clearing.ts). */
   const [landObstacles, setLandObstacles] = useState<LandObstacleSnapshot[]>([]);
   const [fences, setFences] = useState<FencePiece[]>([]);
   const [sprinklers, setSprinklers] = useState<Sprinkler[]>([]);
   const [paths, setPaths] = useState<PathPiece[]>([]);
   const pathAt = useMemo(() => new Set(paths.map((piece) => pathKey(piece.tx, piece.ty))), [paths]);
-  /** Which kind the Sprinkler slot puts up. A second press on the slot changes it. */
   const [sprinklerKind, setSprinklerKind] = useState<SprinklerKind>("wooden");
   const sprinklerAt = useMemo(() => new Map(sprinklers.map((sprinkler) => [sprinklerKey(sprinkler.tx, sprinkler.ty), sprinkler])), [sprinklers]);
-  /** The run of quick picks, for the floating x2, x3. Feel only. */
   const pickCombo = useRef<ComboState | null>(null);
-  /** The wild acres owned. Server answers only: an acre is never guessed. */
+  /** Server answers only: an acre is never guessed. */
   const [acres, setAcres] = useState<StackAcresAcresView>(() => acresView([]));
   const ownedAcres = useMemo(() => new Set(acres.owned), [acres]);
   const [guardDogs, setGuardDogs] = useState<GuardDog[]>([]);
   const [herdBook, setHerdBook] = useState<HerdBook | null>(null);
   const [ownsCat, setOwnsCat] = useState(false);
   const [madeGoals, setMadeGoals] = useState<ChapterGoal[]>([]);
-  /** Which map squares hold a piece, for the belt's "is there a fence here". */
   const fencedSquares = useMemo(() => new Set(fences.map((piece) => fenceKey(piece.tx, piece.ty))), [fences]);
-  /** Same sidecar for the Workshop and the vat: what the last processing
-   *  call's answer said it did. `takeProcessingDelta` reads and clears it. */
   const lastProcessing = useRef<Pick<StackAcresResponse, "work" | "processed" | "sold" | "vatCollected"> | null>(null);
   const takeProcessingDelta = useCallback(() => {
     const delta = lastProcessing.current;
     lastProcessing.current = null;
     return delta;
   }, []);
-  /** Standing earned to date. Its own state rather than a fifth field on
-   *  `processing`: nothing plans against it, it is a number the town board
-   *  displays, and adding it there would widen an object whose whole point is
-   *  that its four parts move together. */
   const [influence, setInfluence] = useState(0);
-  const [celebrate, setCelebrate] = useState<{ unitId: string; nonce: number } | null>(null);
+  const [celebrate, setCelebrate] = useState<{ unitId: string } | null>(null);
   const [lastCollect, setLastCollect] = useState<{ text: string; nonce: number } | null>(null);
   useEffect(() => {
     if (!lastCollect) return;
     const timer = window.setTimeout(() => setLastCollect(null), 2100);
     return () => window.clearTimeout(timer);
   }, [lastCollect]);
-  /** Ray's own line, when a care streak earns one of his three gifts
-   *  (lib/stackacres/barn.ts CARE_GIFT_LADDER). A sentence rather than a
-   *  number, so it gets its own quiet banner and a long enough beat to read
-   *  it -- the 1.9s toast above is the wrong shape for a quotation. */
   const [rayLine, setRayLine] = useState<{ text: string; mood: RayMood; nonce: number } | null>(null);
-  /** What townsfolk have said to the farmer lately, newest last, each up until `until`. */
   const [townTalk, setTownTalk] = useState<{ name: string; text: string; at: number; until: number }[]>([]);
-  /** Someone the farmer has stopped, and what he can say to them. */
   const [townChoices, setTownChoices] = useState<TownTalkChoices | null>(null);
-  // Gates a tap-to-play splash: nothing plays until the player has made a
-  // real gesture, which also doubles as the autoplay-policy unlock every
-  // browser requires before it will let audio start on its own.
+  // Nothing plays until a real gesture, which browsers require before audio may start.
   const [hasStarted, setHasStarted] = useState(false);
   useLandscapeLock(hasStarted);
-  // Whether Ray's seed pouch has been claimed, from the server's first answer. A cached copy of the farm never
-  // says, so an offline visit is never treated as a new farm.
+  // Whether Ray's seed pouch has been claimed. A cached copy never says, so an offline visit is never taken for a new
+  // farm.
   const [starterClaimed, setStarterClaimed] = useState<boolean | null>(null);
-  /** This visit opened on a brand new farm. Stays true after the seed pouch is claimed. */
   const [newFarmVisit, setNewFarmVisit] = useState(false);
   /** The same answer, readable the moment the first load lands, before a render has caught up with it. */
   const starterClaimedRef = useRef<boolean | null>(null);
-  /** The save picked on the title screen. Nothing is read from the server until there is one. */
   const slotRef = useRef<string | null>(null);
-  // Each visit gets a fresh component. Even a queued retry keeps this visit's save.
   const farmFetch = useCallback(async (path: string, init: RequestInit = {}) => {
     const save = slotRef.current;
     if (!save) throw new Error("Choose a farm first.");
     const headers = new Headers(init.headers);
     headers.set("X-StackAcres-Save", save);
     const response = await fetch(path, { ...init, headers });
-    // Deleted or replaced from another tab or device: nothing on this screen is real any more.
     if (response.status === 409) {
       const body = (await response.clone().json().catch(() => null)) as { reason?: string; error?: string } | null;
       // A late answer from a farm already left must not silence the next one.
@@ -1464,7 +1026,6 @@ function StackAcresFarmScreen({
     }
     return response;
   }, [onBackToTitle]);
-  /** The player's own profile for the title screen's settings. The farm's profile can name a save instead. */
   const [playerProfile, setPlayerProfile] = useState<PlayerProfile | null>(null);
   const actRef = useRef<((request: Action) => Promise<ContractActionResult>) | null>(null);
   const claimStarterSeeds = useCallback(async () => {
@@ -1490,10 +1051,7 @@ function StackAcresFarmScreen({
   const willOpen = (newFarm: boolean) =>
     introOwed({ newFarm, replay: new URLSearchParams(window.location.search).get("intro") === "1", off: FIRST_RUN_OFF });
 
-  // The farmer's look (the wardrobe, ./wardrobe-sheet.tsx): read once the farm starts. `chosen` false means this
-  // player has never saved one, which offers "make your farmer" once, as the farm first comes up.
   const [wardrobe, setWardrobe] = useState<{ state: FarmerWardrobeState; owned: string[]; chosen: boolean; revision: number } | null>(null);
-  // The revision a look save quotes back. A ref, so the save callback always reads the newest one.
   const wardrobeRevisionRef = useRef(1);
   const [wardrobeSettled, setWardrobeSettled] = useState(false);
   const [mirrorOpen, setMirrorOpen] = useState(false);
@@ -1517,10 +1075,7 @@ function StackAcresFarmScreen({
       live = false;
     };
   }, [farmFetch, hasStarted]);
-  // Draw him in his look once the map is up. Today's farmer keeps the shipped sheet.
   const wornLook: FarmerLook | null = wardrobe?.state.look ?? null;
-  // Which look is on which map, so buying a hat or saving an outfit (a new state object, the same look) leaves
-  // his sprite alone.
   const drawnLook = useRef<string | null>(null);
   useEffect(() => {
     if (!worldReady || !wornLook) return;
@@ -1546,12 +1101,6 @@ function StackAcresFarmScreen({
     };
   }, [worldReady, wornLook, worldEpoch]);
 
-
-  // The spotlight tour, same mechanism as the lobby and table halves
-  // (lib/onboarding/use-onboarding-tour.ts): fires once per profile, server
-  // side, across all three screens. Gated on the world actually being loaded
-  // and Ray's hello either dismissed or never owed, so it never races either
-  // splash for the player's attention.
   const [firstLookClosed, setFirstLookClosed] = useState(false);
   const step = openingStep({
     settled: hasStarted && loaded && wardrobeSettled,
@@ -1564,7 +1113,6 @@ function StackAcresFarmScreen({
   });
   const openingOn = moviePending;
   const farmFree = step === "farm" && !mirrorOpen;
-  // `act`, which sees what the farm confirmed, is defined further down and reads this.
   const noteFirstDaysAction = useRef(firstDays.noteAction);
   useEffect(() => {
     noteFirstDaysAction.current = firstDays.noteAction;
@@ -1574,28 +1122,13 @@ function StackAcresFarmScreen({
   useStackAcresMusic(hasStarted && !openingOn, gameHourNow);
   useFarmPlaytime(hasStarted, farmFetch);
 
-  /**
-   * The ambient soundscape, started by the same gesture the music is.
-   *
-   * It cannot start any earlier: an AudioContext built before a user gesture
-   * comes back suspended, and every cue scheduled against it would queue up
-   * and then fire at once the moment it resumed. The tap-to-play splash is
-   * that gesture -- it exists for the music for exactly this reason, and the
-   * ambience rides on the same one rather than inventing a second prompt.
-   * The splash's own Play handler builds the context inside its tap
-   * (stackacres-play-screen.tsx); the start here is a no-op after that and a
-   * real start only when the farm mounts some other way. Stopping is this
-   * effect's job either way.
-   */
+  /** An AudioContext built before a user gesture stays suspended, and every queued cue would then fire at once. */
   useEffect(() => {
     if (!hasStarted) return;
     startAmbience();
     return () => stopAmbience();
   }, [hasStarted]);
 
-  // A farm making noise in a background tab is a battery bug, not atmosphere.
-  // Suspends the whole graph rather than muting it, so the scheduler stops
-  // doing work too.
   useEffect(() => {
     if (!hasStarted) return;
     const onVisible = () => setAmbienceAwake(!openingOn && document.visibilityState === "visible");
@@ -1609,106 +1142,28 @@ function StackAcresFarmScreen({
     setImmersive(hasStarted);
   }, [hasStarted, setImmersive]);
 
-  /**
-   * The farm's action sounds follow the APP-wide mute, not the farm's own
-   * background-sound toggle. Two different promises: the HUD speaker means
-   * "stop the noise this place makes", the app mute means "stop telling me my
-   * taps landed", and silencing button feedback because someone wanted the
-   * birds off would be the wrong reading of either.
-   */
+  /** Action sounds follow the app-wide mute, not the background-sound toggle. */
   useEffect(() => {
     setFarmSfxMuted(!soundEnabled);
   }, [soundEnabled]);
 
-  // Landscape-only, same posture and same hook as the poker table (see
-  // poker-table.tsx) rather than a second orientation check invented here.
   const landscape = useLandscape();
-  // A short landscape phone collapses the signpost rail into the compass
-  // quick-nav (stackacres-destinations.tsx) and hands the map the screen it
-  // used to cover (`viewExpansion`). Also doubles as the HUD's own overflow
-  // trigger below -- see that comment for why a width breakpoint doesn't
-  // work here.
-  const compactNav = useTightLandscape();
-  /**
-   * No `useArcadeSound` here any more.
-   *
-   * It was called with `gameSounds: true`, which eagerly fetches the POKER
-   * table's cue set (deal, chips, win) -- around 450KB -- on a route that
-   * never plays any of them. It was there because two actions used to answer
-   * with `play("ui")`. Nothing on this screen answers with a chrome cue any
-   * more: every press here is either an action on the farm (its own voice in
-   * lib/audio/stackacres-sfx.ts) or a panel moving (`panelSound`), so there
-   * is no `tapSound` left to import. The app-wide mute is applied by the
-   * shell, which is always mounted, so nothing is left for the hook to do.
-   */
   const mounted = useRef(true);
-  /**
-   * The district the camera was last SENT to, which is not the same as the
-   * one it is currently over: the map is unbounded and the player can pan
-   * anywhere, so tracking the camera's true position would have this
-   * flickering as they crossed the woods. It marks where they chose to go,
-   * and it is also the sidebar's whole selection state now -- there is no
-   * second "which plot is selected" any more.
-   */
   const [place, setPlace] = useState<ZoneId>("farmstead");
-  /**
-   * Where the finger that started the request in flight landed, so the reward
-   * floats out of the thing that was tapped rather than out of the middle of
-   * the screen. A ref, not state: nothing renders from it, and it must not be
-   * a frame behind the response that reads it.
-   */
+  /** Where the finger that started the request landed. A ref: it must not be a frame behind the response that reads
+   *  it. */
   const tapAnchor = useRef<TapPoint | null>(null);
-  /** The player's "Use radish bait" toggle. Only offered while they hold a
-   *  Radish, and only sent as bait while they still do. */
   const [useBait, setUseBait] = useState(false);
   const baitOnHook = useRef(false);
 
-  /** The fish `catch-fish` just landed, kept until the gauge is off the
-   *  screen and the map can show it jumping out (see `onWorldFishHooked`). */
   const landedFish = useRef<FishSpecies | null>(null);
-  /**
-   * Critical Harvest Cascade: what each SOLO collect's response said, keyed
-   * by the crop it picked, for `triggerCascade` to read once `act`'s own
-   * promise has resolved.
-   *
-   * A ref, not a return value threaded through `act`: `act`'s declared return
-   * type is `ContractActionResult`, owned by TownContractsModal.tsx and about
-   * contract settlement, not harvests -- widening it to carry this feature's
-   * own payload would be a layering violation for every other caller that
-   * already ignores what `act` returns. Keyed by crop because two solo
-   * harvests can be in the air at once, and one answer must never be read as
-   * the other's. Set only for a one-unit sweep (a tap, never the Harvest-All
-   * button) and taken exactly once by `triggerCascade`.
-   */
+  /** What each solo collect's response said, by crop, for `triggerCascade` to read once `act` has resolved. */
   const lastHarvests = useRef(new Map<string, { crit: boolean; units: StackAcresUnitSnapshot[] }>());
-  /**
-   * The idempotency key for each action whose fate this browser does not know.
-   *
-   * Keyed by what the player asked for (`collect:<unitId>`, `stock:hen`), and
-   * held ONLY while an attempt at it ended without an answer -- a dropped
-   * connection, a request that never came back. That is the one case where
-   * pressing again is a retry rather than a second request, and reusing the
-   * key is what stops the retry buying a second animal when the first one
-   * actually landed.
-   *
-   * Cleared the moment the server answers at all, success or refusal, because
-   * from then on the player pressing again means it: two taps on Seed really
-   * are two Sprout Rows, and a key held across them would silently swallow
-   * the second.
-   */
+  /** The idempotency key of each action whose fate is unknown (a dropped connection). Pressing again reuses it, so it
+   *  is a retry and not a second purchase. */
   const pendingKeys = useRef(new Map<string, string>());
-  /**
-   * Intents with a request already out for them.
-   *
-   * The one place every entry point funnels through, so a duplicate press is
-   * dropped whether it came from the map, the sidebar or the seed menu -- all
-   * three used to lean on the `busy` STATE, which only turns true a render
-   * after the request starts and so lets two presses in the same frame both
-   * through. Per intent rather than global: two presses at the same hen are
-   * one intent pressed twice, feeding one hen and collecting another are not.
-   */
+  /** Intents already out. A ref, not state: two presses in one frame would both read the old state. */
   const inFlight = useRef(new Set<string>());
-  /** Every action not yet answered, the queued ones too: what a sleep waits for (`onSleep`). */
   const unanswered = useRef(new Set<Promise<ContractActionResult>>());
   const uncertainActions = useRef(new Map<string, { body: Action; key: string }>());
   const flushSowRef = useRef<() => void>(() => undefined);
@@ -1716,11 +1171,6 @@ function StackAcresFarmScreen({
   const drainInProgress = useRef<Promise<boolean> | null>(null);
   const [savingFarm, setSavingFarm] = useState(false);
 
-  /**
-   * Add / remove one intent from both the ref (synchronous, what the
-   * duplicate guard reads) and the render mirror (what a button reads).
-   * Called from `act` and from `send`.
-   */
   const markInFlight = useCallback((intent: string) => {
     inFlight.current.add(intent);
     setPendingIntents((prev) => {
@@ -1739,77 +1189,28 @@ function StackAcresFarmScreen({
       return next;
     });
   }, []);
-  /**
-   * One tile's outstanding `place-soil-tile` request, keyed by `tx,ty`.
-   *
-   * `onRadialSeed` awaits this before naming the same tile in a `stock`
-   * request -- a fast till-then-plant on one bed used to fire both at once,
-   * and when the plant's read of the soil table landed before the till's
-   * insert did, the server could not find the bed it was told to plant in.
-   * It never refuses over that (a stale tap falls through to the lowest
-   * free slot, deliberately -- see `assignSoilSlot`'s own header), so the
-   * crop grew on a different or absent bed while the till's own, slower
-   * response then overwrote the screen with the truth: the tapped tile's
-   * bed with nothing planted on it, and an orphaned crop with nowhere
-   * pinned. Waiting here makes the plant request always see the till's
-   * outcome, win or lose, before it asks.
-   */
+  /** Outstanding `place-soil-tile` requests by `tx,ty`. Sowing awaits its bed, or the server may not find it yet. */
   const pendingSoilPlacements = useRef(new Map<string, Promise<ContractActionResult>>());
-  /** The last swing queued at each tree, boulder or obstacle (lib/stackacres/swing-queue.ts): settles once its answer is in. */
   const swingTails = useRef(new Map<string, Promise<void>>());
   /** Numbers each queued swing, so swings at one target never share an in-flight mark or a retry key. */
   const swingSeq = useRef(0);
-  /**
-   * Every unit-creating request still in the air (`stock`, `buy-stock`).
-   *
-   * While one is out, the crop or animal it made is on screen under an id
-   * this browser invented (`sa-optimistic-N`), and a finger is perfectly
-   * capable of watering that sprout before the response naming its real row
-   * has landed. Sent as-is, that id reached Postgres as a uuid and came back
-   * as "invalid input syntax for type uuid", which the player saw as "Could
-   * not load that unit" on a crop standing right in front of them.
-   * `settleProvisionalTargets` below waits these out and re-points the
-   * action at the row the server actually made.
-   */
+  /** Unit-creating requests still out. Until one lands, its crop has a made-up id the server would reject. */
   const pendingUnitCreates = useRef(new Set<Promise<unknown>>());
-  /**
-   * What every guess still in the air is holding: one crop, one bed, one
-   * seed count, the can. An answer paints everything except these, so an
-   * answer read before a sibling's write never takes that sibling's guess
-   * off the screen. See lib/stackacres/pending-guesses.ts.
-   */
+  /** What every guess in the air is holding: an answer paints everything except these
+   *  (lib/stackacres/pending-guesses.ts). */
   const heldGuesses = useRef(new GuessClaims());
-  /**
-   * The farm as the last accepted answer had it. A guess that lets go puts
-   * what it held back to this, which is right whether its own answer landed,
-   * was refused, or lost the race to a newer one.
-   */
+  /** The farm as the last accepted answer had it: what a guess that lets go is put back to. */
   const confirmedFarm = useRef<Partial<FarmFields>>({});
   useEffect(() => () => { mounted.current = false; }, []);
 
-  /**
-   * The purse every price on this screen is read against. One currency now, so
-   * this is simply the player's Gold -- the same balance the poker tables and
-   * the Collection spend.
-   *
-   * An admin account with unlimited Gold can afford anything: the server is
-   * the authority on the spend either way, and a button greyed out against a
-   * balance that is not real would be a lie.
-   */
   const gold = profile?.unlimitedGold
     ? Number.MAX_SAFE_INTEGER
     : (profile?.goldBalance ?? 0);
 
-  /** Whether a given action is mid-flight -- what a button greys itself out
-   *  on now, in place of the old screen-wide `busy`. */
   const isPending = useCallback(
     (intent: string) => pendingIntents.has(intent),
     [pendingIntents],
   );
-  /** Whether any in-flight intent is `prefix` or `prefix:...` -- for a modal
-   *  or menu that fires a family of intents (every gift to one NPC, say)
-   *  and greys the whole surface while one is settling, while the rest of
-   *  the screen stays live. */
   const pendingByPrefix = useCallback(
     (prefix: string) => {
       for (const intent of pendingIntents) {
@@ -1819,44 +1220,16 @@ function StackAcresFarmScreen({
     },
     [pendingIntents],
   );
-  /**
-   * The unit list as of right now, for `act` to read when a response lands.
-   *
-   * A ref rather than a dependency: `act` is depended on by every handler on
-   * the page, so putting `units` in its dependency array would rebuild all of
-   * them on every clock tick of every growing unit. The one thing `act` needs
-   * from the list is which stock a collected unit was, and that unit is
-   * usually DELETED by the time the response arrives (a clean collect removes
-   * the row), so the response itself cannot answer it.
-   */
+  /** For `act` to read when a response lands. A ref: as a dependency it would rebuild every handler on each tick. */
   const unitsRef = useRef(units);
   useEffect(() => {
     unitsRef.current = units;
   }, [units]);
 
-  /**
-   * The unit list off the last unit-creating response to land, which is what
-   * a provisional id has to be matched against. Deliberately not `unitsRef`:
-   * that one is synced by an effect, so it still holds the pre-response list
-   * for as long as it takes React to commit the setState the response just
-   * made, and the wait below finishes well inside that window.
-   */
   const unitsFromLastCreate = useRef<StackAcresUnitSnapshot[] | null>(null);
 
-  /**
-   * `body` with any provisional unit id replaced by the real one, or null
-   * when a target this browser only guessed at cannot be matched to a row
-   * the server made.
-   *
-   * The optimistic units themselves are gone by the time the create lands
-   * (the response replaces the whole list), so what they were has to be read
-   * off BEFORE the wait and matched afterwards: same stock kind, and the same
-   * bed where the guess named one. A livestock pen, which stands on no bed,
-   * matches on kind alone -- and only ever against units that were not
-   * already on the farm before the wait started. A create that was refused
-   * leaves nothing to match and the tap is refused with it, which is right:
-   * the crop it was aimed at never existed.
-   */
+  /** `body` with made-up unit ids replaced by the real ones, or null when one cannot be matched. What they were is
+   *  read before the wait, because the response replaces the list. */
   const settleProvisionalTargets = useCallback(async (body: Action): Promise<Action | null> => {
     const provisional = unitIdsIn(body).filter(isOptimisticUnitId);
     if (provisional.length === 0) return body;
@@ -1893,19 +1266,8 @@ function StackAcresFarmScreen({
     return withResolvedUnitIds(body, (id) => (isOptimisticUnitId(id) ? real.get(id) ?? null : id));
   }, []);
 
-  /**
-   * How fresh the farm on screen is right now, per each response's own
-   * `revision` (lib/server/stackacres-revision-store.ts). Two actions can be
-   * in flight at once (water a crop, feed a hen), and their full-farm
-   * responses can land in an order that does not match which one actually
-   * finished last -- without this, whichever response arrived most recently
-   * won, so a slower response for an action that finished FIRST could
-   * overwrite a faster response for one that finished SECOND, flashing the
-   * farm back to the older state until the truly latest response caught up
-   * a moment later. `acceptRevision` is what every place that applies a
-   * server snapshot calls first: a response with no revision at all predates
-   * this guard and is trusted unconditionally, same as before it existed.
-   */
+  /** How fresh the farm on screen is. Two actions can answer out of order, and an older answer must not undo a newer
+   *  one. */
   const revisionRef = useRef(-1);
   const acceptRevision = useCallback((revision: number | undefined): boolean => {
     if (revision === undefined) return true;
@@ -1913,26 +1275,6 @@ function StackAcresFarmScreen({
     revisionRef.current = revision;
     return true;
   }, []);
-  /**
-   * The held equipment rung, read the same way `unitsRef` is and for the same
-   * reason: `act` needs it to name the multiple a crit just paid ("CRIT! x2"),
-   * and it is the only plain VALUE that callback wants. Held in a ref rather
-   * than added to its dependency list so buying an upgrade does not give the
-   * dispatch a new identity -- every other entry in that list is a stable
-   * callback, and this is the file's own convention for a value `act` reads
-   * without depending on.
-   */
-  const toolTierRef = useRef(toolTier);
-  useEffect(() => {
-    toolTierRef.current = toolTier;
-  }, [toolTier]);
-
-  /**
-   * Lays `fields` over what is on screen, one setter per field, each through
-   * `layFarmField` (see its header for the two modes). Every write to the part
-   * of the farm a guess can touch goes through here: an answer, a guess, and a
-   * guess letting go.
-   */
   const layFarm = useCallback((fields: Partial<FarmFields>, mode: LayMode) => {
     const lay = <F extends GuessField>(field: F, set: Dispatch<SetStateAction<FarmFields[F]>>) => {
       const next = fields[field];
@@ -1966,7 +1308,6 @@ function StackAcresFarmScreen({
     lay("made", setMadeGoals);
     lay("secrets", setSecrets);
     lay("secretDonations", setSecretDonations);
-    // Four fields in one atom.
     const { contract, inventory, machines, wheatPlots } = fields;
     if (contract !== undefined || inventory || machines || wheatPlots) {
       setProcessing((prev) => {
@@ -1986,8 +1327,6 @@ function StackAcresFarmScreen({
     }
   }, []);
 
-  /** A guess letting go: whatever it held that nobody else still holds goes
-   *  back to the last accepted answer. */
   const settleGuess = useCallback(
     (keys: Iterable<ClaimKey>) => {
       const freed = heldGuesses.current.release(keys);
@@ -1996,17 +1335,8 @@ function StackAcresFarmScreen({
     [layFarm],
   );
 
-  /**
-   * Paints a server answer. `own` is what the answering action's own guess
-   * holds, which this answer is the truth for; anything held by a guess
-   * still in the air keeps that guess.
-   */
   const applyResponse = useCallback((data: Partial<StackAcresResponse>, own: ReadonlySet<ClaimKey> = NO_CLAIMS) => {
-    // A response that lost the race to a fresher one already on screen is
-    // dropped whole rather than merged field by field -- every field here
-    // comes off the SAME snapshot read, so a "fresher" `units` next to a
-    // stale `profile` from the same response is not a state this farm was
-    // ever actually in.
+    // A stale response is dropped whole, never merged field by field: that mix was never a real state of the farm.
     if (!acceptRevision(data.revision)) return false;
     const fields = farmFieldsOf(data);
     confirmedFarm.current = { ...confirmedFarm.current, ...fields };
@@ -2015,7 +1345,6 @@ function StackAcresFarmScreen({
       const { offsetMs, serverNowMs, fresh } = data.clock;
       // Keep a sleep's own guess over a response read before it landed.
       const stale = sleepingFrom.current !== null && offsetMs === sleepingFrom.current;
-      // A fresh farm reads the morning it is about to be given, so the sky and the day are already right.
       const held = stale ? clockRef.current.offsetMs : fresh ? offsetAfterSleep(serverNowMs, offsetMs) : offsetMs;
       clockRef.current = { offsetMs: held, skewMs: serverNowMs - Date.now(), fresh: fresh === true };
       setClockFresh(fresh === true);
@@ -2052,10 +1381,6 @@ function StackAcresFarmScreen({
     }
     const nextRainyDays = data.rainyDays;
     if (Array.isArray(nextRainyDays)) setRainyDays((days) => (days.join(",") === nextRainyDays.join(",") ? days : nextRainyDays));
-    // Trees and boulders go through `layFarm` with the rest of what a guess
-    // can hold, so a swing still in the air keeps its health on screen.
-    // `!== undefined` rather than a truthiness check: null is the real
-    // "no vat placed" answer.
     if (data.vat !== undefined) setVat(data.vat);
     if (data.cellar !== undefined) setCellar(data.cellar);
     if (data.work || data.processed || data.sold || data.vatCollected) {
@@ -2072,7 +1397,6 @@ function StackAcresFarmScreen({
     return true;
   }, [acceptRevision, layFarm, syncClock]);
 
-  // A new farm's first morning starts once the intro and the farmer creator are out of the way.
   useEffect(() => {
     if (!farmFree || !clockFresh) return;
     let asking = false;
@@ -2095,11 +1419,6 @@ function StackAcresFarmScreen({
     return () => window.clearInterval(retry);
   }, [farmFree, clockFresh, farmFetch, applyResponse]);
 
-  /**
-   * Everything an optimistic prediction reads, gathered off live state. A
-   * plain object rebuilt on demand rather than a memo -- it is only ever
-   * read once, synchronously, inside `act` before a fetch.
-   */
   const buildPredictContext = useCallback(
     (): FarmPredictContext => ({
       profile,
@@ -2124,13 +1443,8 @@ function StackAcresFarmScreen({
       greenhouse,
       built,
       cropFieldsUnlocked,
-      // This profile's placed soil.
       soilTiles,
-      // The bushes, so a pick can turn the bush picked-over without waiting on
-      // the round trip.
       forageNodes,
-      // What is still standing on land being cleared, so a swing counts down
-      // under the finger.
       landObstacles,
       woodNodes,
       stoneNodes,
@@ -2179,27 +1493,18 @@ function StackAcresFarmScreen({
   // Safe with taps in the air: an answer never paints over what a guess still
   // holds (see heldGuesses), so there is nothing to hold a refresh off for.
   const refresh = useCallback(async () => {
-    // Before a save is picked there is no farm to read: the title screen is up.
     const slot = slotRef.current;
     if (slot === null) return;
     let ok = false;
     try {
       const response = await farmFetch("/api/stackacres", { cache: "no-store" });
       if (response.status === 429) return;
-      // The pass was rotated or expired under us. Reload so the server
-      // component answers with the gate rather than leaving a farm on screen
-      // whose every button will now fail.
       if (response.status === 401) {
         window.location.reload();
         return;
       }
-      // A captive portal, proxy or briefly unhealthy app server can answer
-      // with a valid HTTP error instead of making fetch throw. Treat a 5xx
-      // read exactly like a dropped read on the first load: the cached farm
-      // is safe to inspect, while actions remain blocked until a real server
-      // snapshot arrives. Do not do this for 4xx responses; those can mean
-      // the session or account is no longer valid and must not reveal an old
-      // farm from this browser.
+      // Treat a 5xx on the first load like a dropped read and show the cached farm. Not a 4xx, which says something
+      // about this player.
       if (response.status >= 500) {
         const cached = !hasLoadedOnce.current ? readCachedStackAcresView(slot) : null;
         if (cached && mounted.current) {
@@ -2236,7 +1541,6 @@ function StackAcresFarmScreen({
         setLoaded(true);
         ok = true;
       }
-      // A dropped read after the farm is up leaves the last known farm in place.
     } finally {
       if (mounted.current) {
         if (ok) {
@@ -2244,7 +1548,6 @@ function StackAcresFarmScreen({
           setLoadFailed(false);
           setLoaded(true);
         } else if (!hasLoadedOnce.current) {
-          // Nothing has ever come back, so there is no farm to leave as it was.
           setLoadFailed(true);
         }
       }
@@ -2256,9 +1559,7 @@ function StackAcresFarmScreen({
     void refresh();
   }, [refresh]);
 
-  // The first read waits for the title screen: the save picked there is the farm
-  // that is read, so a farm from another save is never on screen, not even for
-  // a moment. It is awaited there, so the farm is ready as the title fades.
+  // The first read waits for the title screen, so a farm from another save is never on screen.
   const loadSave = useCallback(
     async (slot: string) => {
       slotRef.current = slot;
@@ -2267,8 +1568,6 @@ function StackAcresFarmScreen({
     [refresh],
   );
 
-  // The title screen's settings edit the player, so they get the player's own
-  // profile rather than waiting on a save.
   useEffect(() => {
     let live = true;
     void fetch("/api/profile", { cache: "no-store" })
@@ -2298,8 +1597,6 @@ function StackAcresFarmScreen({
     };
   }, [refresh]);
 
-  // Tab-return is the one moment the server may know something this client
-  // does not (another device stocked, a pen the phone slept through).
   useEffect(() => {
     const onVisible = () => {
       if (document.visibilityState === "visible") void refresh();
@@ -2308,10 +1605,6 @@ function StackAcresFarmScreen({
     return () => document.removeEventListener("visibilitychange", onVisible);
   }, [refresh]);
 
-  // The server says when this farm moved (lib/stackacres/farm-channel.ts): another device, a hired hand,
-  // a timer. A signal only counts if it is ahead of the revision this screen already holds. This tab's own
-  // actions signal too, so the fetch waits a beat and re-checks; by then the action's own answer has
-  // usually moved the revision forward and nothing is fetched.
   const farmProfileId = profile?.id ?? null;
   useEffect(() => {
     const supabase = browserSupabase();
@@ -2333,7 +1626,6 @@ function StackAcresFarmScreen({
       .subscribe((status) => {
         if (disposed) return;
         if (status === "SUBSCRIBED") {
-          // Back after a drop: signals sent while it was down are lost, so read the farm again.
           if (dropped) void refresh();
           dropped = false;
         } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
@@ -2352,8 +1644,6 @@ function StackAcresFarmScreen({
     [units, nowMs, growDay],
   );
 
-  /** The barn as the HUD pill and the panel both read it. One derivation,
-   *  so the badge count and the list can never disagree. */
   const barnToday = useMemo(() => stackacresExchangeDay(new Date(nowMs)), [nowMs]);
   const barnCards = useMemo(
     () => barnCardsFor(liveUnits, new Date(nowMs), barnToday),
@@ -2362,10 +1652,6 @@ function StackAcresFarmScreen({
   const barnWaiting = barnCards.filter((card) => card.canTend || card.status === "hungry").length;
   const hasBarn = processing.machines.some((machine) => machine.kind === "barn");
 
-  /** Kept as its own name -- readers below (`radialSoilTile`, the scene push)
-   *  don't need to change -- even though there is no longer a starter grant
-   *  to merge in. USED TO be `[...starterSoilTiles(CROP_FIELD_BEDS),
-   *  ...soilTiles]`; a farm's placed soil is now simply `soilTiles` itself. */
   const mergedSoilTiles = soilTiles;
 
   const soilMapForTiles = useMemo(() => createSoilMap(mergedSoilTiles), [mergedSoilTiles]);
@@ -2377,41 +1663,19 @@ function StackAcresFarmScreen({
       unit.state === "dry" ||
       unit.state === "ready",
   ) ||
-    energy.level < ENERGY_REGEN_CAP || // energy is still refilling
-    (cellar !== null && cellar.status !== "empty") || // jars aging in the cellar
-    processing.machines.some((machine) => machine.standingRecipe !== null); // the Farm Kitchen banking
+    energy.level < ENERGY_REGEN_CAP ||
+    (cellar !== null && cellar.status !== "empty") ||
+    processing.machines.some((machine) => machine.standingRecipe !== null);
   useEffect(() => {
     if (!anyWorking) return;
     const timer = window.setInterval(() => setNowMs(Date.now()), 1000);
     return () => window.clearInterval(timer);
   }, [anyWorking]);
 
-  // The bed actually standing at the tap, if any -- the one thing that
-  // decides both what the ring/strip offers (a crop needs an empty bed to
-  // land on; bare ground only ever offers to till one) and, via
-  // `onRadialSeed`, which tile a planting names. Null on bare ground, same
-  // as it is outside the Crop Fields entirely.
-  /**
-   * The travelers' story controller, reached from inside `act` before the
-   * hook that owns it exists -- `useStackAcresStory`'s own `submit` prop is
-   * a function that calls `act`, and `act`'s own body calls the
-   * controller's `noteEvent`, so one of the two has to go through a ref
-   * rather than a closure. Kept current by a plain assignment right after
-   * the hook call below (no effect needed: this only ever matters inside a
-   * later event handler, never during the render that sets it).
-   */
+  /** Through a ref: the story hook's `submit` calls `act`, and `act` calls the hook's `noteEvent`. */
   const storyRef = useRef<StackAcresStoryController | null>(null);
 
-  /**
-   * Answers what became of one action, for the callers that have to undo
-   * something of their own when it did not land -- today that is the town
-   * board, whose optimistic debit has to go back on the shelf on any refusal
-   * (see TownContractsModal's `handleSettleContract`).
-   *
-   * Every existing caller ignores it and is unaffected: they call `void
-   * act(...)` and let the response repaint the farm, which is still the only
-   * thing that makes a change real here.
-   */
+  /** Answers what became of the action, for callers with something of their own to undo. */
   const performAction = useCallback(
     async (requested: Action, options?: { after?: Promise<unknown>; replayKey?: string }): Promise<ContractActionResult> => {
       if (offline || (typeof navigator !== "undefined" && !navigator.onLine)) {
@@ -2419,40 +1683,24 @@ function StackAcresFarmScreen({
         if (mounted.current) setError(message);
         return { ok: false, message };
       }
-      // Everything the press changes on screen happens before the first await
-      // below. Two things can hold the REQUEST back: a crop tapped the instant
-      // it was sown still has an id this browser made up, so the request waits
-      // for the sowing to name the real row (`settleProvisionalTargets`), and a
-      // seed dropped on a bed hoed a moment ago waits for that bed to exist
-      // (`options.after`). Neither is a reason for the crop to wait, so the
-      // guess is painted now and only the request is held.
+      // Everything the press changes on screen happens before the first await; only the request waits for a sowing or
+      // a bed still in the air.
       const provisional = unitIdsIn(requested).some(isOptimisticUnitId);
-      // Swings at one tree, boulder or obstacle queue rather than drop: each
-      // one counts on screen now and is sent once the swing before it has
-      // answered (lib/stackacres/swing-queue.ts).
+      // Swings at one target queue rather than drop (lib/stackacres/swing-queue.ts).
       const swingTarget = queuedSwingTarget(requested);
       const swingAhead = swingTarget ? swingTails.current.get(swingTarget) : undefined;
       const waits = provisional || options?.after !== undefined || swingAhead !== undefined;
-      // Any other second press at something already being asked about is a
-      // duplicate, not a second request. Dropped here rather than sent and
-      // deduplicated server-side: the cheapest duplicate is the one that never leaves.
+      // Any other second press at something already being asked about is a duplicate.
       const pressIntent = swingTarget ? queuedSwingIntent(swingTarget, ++swingSeq.current) : intentOf(requested);
       if (inFlight.current.has(pressIntent)) {
         return { ok: false, message: "That is already on its way." };
       }
       setError(null);
-      // Assume the server says yes. `predictStackAcresAction` returns the
-      // patch a success would produce (or null when the outcome is a dice
-      // roll we won't fake). It paints only what it changed, and holds that
-      // until this action lets go in `finally`, so no other answer can paint
-      // over it meanwhile (see heldGuesses). Letting go also undoes it when
-      // the server said no or never answered.
+      // Assume the server says yes. The guess is held until this action lets go in `finally`, which also undoes it on
+      // a refusal.
       const guessedFrom = buildPredictContext();
       const patch = predictStackAcresAction(requested, guessedFrom);
       const optimisticApplied = patch !== null;
-      // A swing queued behind another that has nothing left to hit (the guess
-      // says the tree is already down) is not sent: the server would only
-      // answer it with a no-op.
       if (swingAhead && !patch) {
         tapAnchor.current = null;
         return { ok: false, message: "There is nothing left to swing at." };
@@ -2460,8 +1708,6 @@ function StackAcresFarmScreen({
       markInFlight(pressIntent);
       const swingGate = swingTarget ? settleable() : null;
       if (swingTarget && swingGate) swingTails.current.set(swingTarget, swingGate.promise);
-      // A swing at a tree or boulder shows what it pays and the health left
-      // right now, off the same guess, like a swing at land being cleared below.
       if (patch && (requested.action === "chop-tree" || requested.action === "mine-stone")) {
         const tree = requested.action === "chop-tree";
         const swing = tree ? predictedTreeSwing(requested.nodeId, guessedFrom) : predictedStoneSwing(requested.nodeId, guessedFrom);
@@ -2470,8 +1716,6 @@ function StackAcresFarmScreen({
           world.current?.swingHit(tree ? `tree:${requested.nodeId}` : requested.nodeId, swing.left, swing.total, swing.item);
         }
       }
-      // A swing at land being cleared floats what it pays and how many swings are left right now, off the same guess,
-      // instead of after the server's answer.
       const landSwing = patch ? predictLandSwing(requested, guessedFrom) : null;
       if (landSwing && requested.action === "work-land" && landSwing.item) {
         const item = landSwing.item === "stone" ? "stone" : "wood";
@@ -2482,42 +1726,27 @@ function StackAcresFarmScreen({
         world.current?.swingHit(`land:${requested.obstacleId}`, landSwing.left, landSwing.total, item);
       }
       const guessed = patch ? guessClaims(guessedFrom, patch) : [];
-      // A made-up crop is already held by its own sowing until that lands, so
-      // a guess on one does not hold it too; it is carried onto the real row
-      // further down. Holding it here would leave the made-up crop standing
-      // beside the real one once the sowing answered.
+      // A made-up crop is already held by its own sowing; holding it here too would leave it standing beside the real
+      // one.
       const ownClaims = new Set(
         createsStackAcresUnit(requested) ? guessed : guessed.filter((key) => !isClaimOnUnit(key, isOptimisticUnitId)),
       );
       heldGuesses.current.claim(ownClaims);
       if (patch) layFarm(patch, { base: "prev", keys: new Set(guessed) });
-      // Every shop purchase without its own call-site toast gets one here --
-      // see `purchaseCueText`'s own header for why this is the one place to
-      // do it and which actions it deliberately skips.
       const purchaseCue = purchaseCueText(requested);
       if (purchaseCue) setLastCollect({ text: purchaseCue, nonce: Date.now() });
-      // A create has to be waitable: a tap on the crop it is making needs to
-      // know when its real id exists. Registered as the crop appears, not when
-      // the request leaves, so a seed still waiting on its bed can already be
-      // watered, and settled in `finally`, whatever the outcome.
       const createGate = createsStackAcresUnit(requested) ? settleable() : null;
       if (createGate) pendingUnitCreates.current.add(createGate.promise);
       let body: Action = requested;
       let intent = pressIntent;
-      // False only when the real target turned out to be another request's,
-      // whose in-flight mark this one must not clear.
+      // False when the real target is another request's, whose in-flight mark this must not clear.
       let ownsIntent = true;
-      // Set the moment this browser knows what became of the request. While it
-      // is false the key survives, so the next press at the same thing is a
-      // retry; once it is true the key is dropped and the next press is a new
-      // intent. Deliberately NOT set merely because `fetch` resolved: a body
-      // that fails to parse leaves the outcome just as unknown as a dropped
-      // connection does.
+      // Set only once the outcome is known. Until then the key survives, so the next press is a retry. A resolved
+      // `fetch` is not enough: the body may not parse.
       let answered = false;
       let sentKey: string | undefined;
       try {
         if (options?.after) await Promise.allSettled([options.after]);
-        // The swing ahead in the queue answers first. Its gate only ever resolves.
         if (swingAhead) await swingAhead;
         if (provisional) {
           const resolved = await settleProvisionalTargets(requested);
@@ -2537,12 +1766,8 @@ function StackAcresFarmScreen({
             return { ok: false, message: "That is already on its way." };
           }
           markInFlight(intent);
-          // The sowing's answer just swapped the made-up crop for the real one,
-          // dry, which would undo the guess above. This render's unit list only
-          // knows the made-up crop, so re-guess against the list that answer
-          // brought and put just the touched units back, leaving everything
-          // else on screen as it now stands. The can and purse were already
-          // spent by the first guess.
+          // The sowing's answer swapped in the real crop, undoing the guess above, so guess again for just the
+          // touched units.
           const landed = unitsFromLastCreate.current;
           const carriedFrom = landed ? { ...guessedFrom, units: landed } : null;
           const carried = optimisticApplied && carriedFrom ? predictStackAcresAction(body, carriedFrom) : null;
@@ -2553,20 +1778,13 @@ function StackAcresFarmScreen({
             layFarm({ units: carried.units }, { base: "prev", keys: new Set(moved) });
           }
         }
-        // A key held over from an attempt that never came back makes this press
-        // a retry of that one; otherwise it names a new intent.
+        // A key held from an attempt that never came back makes this a retry; otherwise this is a new intent.
         const key = options?.replayKey ?? pendingKeys.current.get(intent) ?? newIntentKey();
         sentKey = key;
         pendingKeys.current.set(intent, key);
-        // The travelers' story ticks the instant this request is sent, not
-        // when it lands -- see storyRef's own header. Every event this action
-        // WOULD produce on success, replayed against whichever bubble happens
-        // to be open right now; `noteEvent` is a no-op if none is.
         for (const event of storyEventsForAction(body, { units: unitsRef.current })) {
           storyRef.current?.noteEvent(event);
         }
-        // A lost answer is retried under the same key with the guess still on
-        // screen; the server replays a write that already landed.
         const { response, data } = await sendActionWithRetry<Partial<StackAcresResponse>>(
           (attempt, signal) =>
             farmFetch("/api/stackacres/actions", {
@@ -2598,15 +1816,8 @@ function StackAcresFarmScreen({
         answered = true;
         if (!mounted.current) return { ok: false, message: "Left the farm." };
         if (!response.ok) {
-          // A dull knock on wood, never a buzzer: most refusals here are "you
-          // cannot afford that yet", which is ordinary and frequent, and a
-          // harsh error tone on an ordinary event teaches a player to dread
-          // their own farm.
           refusedSound();
-          // Nothing was written, so the guess goes back when this action lets
-          // go in `finally`. The refusal carries the true round; paint it (a
-          // stale one is dropped like any answer), and only raise a banner
-          // when there is no round to speak for itself.
+          // Nothing was written. The refusal carries the true round, so paint it.
           applyResponse(
             {
               ...(data.round ? { units: data.round.units, revision: data.round.revision } : {}),
@@ -2614,27 +1825,16 @@ function StackAcresFarmScreen({
             },
             ownClaims,
           );
-          // A refused purchase takes its own instant toast back too -- left
-          // standing, "Bought a Hen!" would sit on screen next to the refusal
-          // banner claiming the opposite.
           if (purchaseCue) setLastCollect(null);
           if (!data.round) {
             setError(data.error ?? "That did not go through.");
           } else if (body.action === "collect") {
-            // Take back the "on its way" promise from above -- the round
-            // repainted silently because there was nothing to collect after
-            // all, and nothing is actually inbound.
             setLastCollect(null);
           }
-          // Re-read, so the farm shows the server's truth rather than what this
-          // browser thought it could send. The round only carries units, and a
-          // refused bed or fence may well be standing on the server already.
-          // A 500 can mean part of it was saved (a payout still owed), so read then too.
+          // Re-read: a refused bed or fence may already stand on the server, and a 500 can mean part of it was saved.
           if (optimisticApplied || waits || response.status >= 500) window.setTimeout(() => void refresh(), 0);
           return { ok: false, message: data.error ?? "That did not go through." };
         }
-        // This action's own claims are the one thing this answer is the truth
-        // for, so they do not shield it.
         const levelUps = data.skills && skillXpSeen.current ? levelUpsBetween(skillXpSeen.current, data.skills) : [];
         const confirmedBefore = confirmedFarm.current.units ?? [];
         if (applyResponse(data, ownClaims) && slotRef.current !== null) cacheStackAcresView(data, slotRef.current);
@@ -2659,30 +1859,18 @@ function StackAcresFarmScreen({
         // What a tap on the just-made crop will match its provisional id
         // against, recorded before React has committed the list above.
         if (createGate && data.units) unitsFromLastCreate.current = data.units;
-        // Where the finger that asked for this landed, if it was a tap on the
-        // map rather than a sidebar row -- the reward floats out of the thing
-        // that was tapped. A sidebar press leaves this null and the toast
-        // below is the whole answer, same as it always was.
         const anchor = tapAnchor.current;
         if ((body.action === "collect" || body.action === "replant") && data.harvest) {
           const { harvest } = data;
           const single = body.action === "collect" && body.unitIds?.length === 1 ? body.unitIds[0] : null;
-          // Critical Harvest Cascade: stash it for `triggerCascade` to pick
-          // up once this call has fully returned -- see lastHarvests' own
-          // header.
           if (body.action === "collect" && single) {
             lastHarvests.current.set(single, { crit: harvest.crit, units: data.units ?? [] });
           }
-          // A tapped crop already sounded on the press; a sweep sounds here
-          // with the loudest thing it brought in.
           const sounded = single ? undefined : unitsRef.current.find((candidate) => candidate.state === "ready");
           if (sounded) collectSound(sounded.stock);
-          if (body.action === "collect" && single) setCelebrate({ unitId: single, nonce: Date.now() });
-          // A critical harvest shows on the crop itself: the crit flash names
-          // the multiple the ladder just paid. `1 + critBonus` because the
-          // label reads as a total ("CRIT! x2" for a bonus of 1).
+          if (body.action === "collect" && single) setCelebrate({ unitId: single });
+          // `1 + critBonus`: the label reads as a total.
           if (body.action === "collect" && single && harvest.crit && harvest.critBonus.length > 0) {
-            // The multiple the pick really paid: everything it brought in over what it would have.
             const total = harvest.tally.reduce((sum, line) => sum + line.quantity, 0);
             const bonus = harvest.critBonus.reduce((sum, line) => sum + line.quantity, 0);
             world.current?.celebrateCrit(single, total > bonus ? total / (total - bonus) : 1 + bonus);
@@ -2707,8 +1895,6 @@ function StackAcresFarmScreen({
             nonce: Date.now(),
           });
         }
-        // A new cutter goes straight into your hand. The Scythe is one tap
-        // away in the picker beside the Mow key.
         if (body.action === "buy-cutter" && data.boughtCutter) {
           goldSound();
           setPickedCutter(data.boughtCutter);
@@ -2743,9 +1929,6 @@ function StackAcresFarmScreen({
             nonce: Date.now(),
           });
         }
-        // A delivered contract sounds and toasts like the other Gold payer
-        // does, so the two ways money arrives on this farm feel like the same
-        // event rather than two features.
         if (body.action === "fulfill-contract" && data.contractReward) {
           goldSound();
           setLastCollect({
@@ -2753,7 +1936,6 @@ function StackAcresFarmScreen({
             nonce: Date.now(),
           });
         }
-        // The vat is the third Gold payer, and it answers like the other two.
         if (body.action === "collect-vat" && data.vatCollected) {
           goldSound();
           setLastCollect({
@@ -2788,9 +1970,6 @@ function StackAcresFarmScreen({
           const { unitIds, tended } = data.herdSettled;
           setLastCollect({ text: `${unitIds.length} settled${tended > 0 ? ` · ${tended} looked after today` : ""}`, nonce: Date.now() });
         }
-        // A cast pays no Gold -- it fills the shelf, same as a harvest. This
-        // is the server's dice roll, the first point anything knows which fish
-        // it was. The map shows it once the gauge is gone (`onWorldFishHooked`).
         if (body.action === "catch-fish" && data.fishCaught) {
           landedFish.current = data.fishCaught.species;
         }
@@ -2802,36 +1981,22 @@ function StackAcresFarmScreen({
           goldSound();
           setLastCollect({ text: "Hunting Tag bought.", nonce: Date.now() });
         }
-        // Chopping, mining and clearing are answered in the scene: the swing,
-        // the strike and the pieces bursting into his hands. Only a sector
-        // opening gets a line of its own.
         if (data.landCleared) {
           const { sectorOpened, ground } = data.landCleared;
           if (sectorOpened && isClearableSector(ground)) setLastCollect({ text: `${sectorLabel(ground)} is yours!`, nonce: Date.now() });
         }
-        // The zone's own optimistic puff already fired on the press (see
-        // stackacres-scene.ts's `secretDiscoveryPuff`, called from the
-        // dispatch itself). This is the SECOND, more celebratory beat --
-        // fired only once the real answer is in -- for an actual find; a
-        // miss stays exactly as quiet as the puff already made it, matching
-        // the "a growing crop stays silent" refusal posture elsewhere on
-        // this map.
         if (body.action === "tap-secret-zone" && data.discovery) {
           const found = SECRET_ITEM_CATALOGUE[data.discovery];
           goldSound();
           setLastCollect({ text: `${found.icon} Found the ${found.label}!`, nonce: Date.now() });
           if (anchor) world.current?.floatAt(anchor, `${found.icon} ${found.label}!`, "gain");
         }
-        // A session at the Gym floats what it earned and where that leaves Fitness.
         if (body.action === "work-out" && data.workedOut && anchor) {
           const def = GYM_STATIONS[data.workedOut.station];
           world.current?.gymSession(data.workedOut.station);
           world.current?.floatAt(anchor, `+${data.workedOut.xp} Fitness · ${def.energy} energy`, "gain");
           if (data.workedOut.leveledUp) setLastCollect({ text: `Fitness is now level ${data.workedOut.level}. Hard work wears you out less.`, nonce: Date.now() });
         }
-        // The dialogue moves from "greeting" to "result" here, on the one
-        // response a gift ever gives -- a decline never reaches this
-        // function at all.
         if (body.action === "give-gift" && data.gift) {
           setGiftDialogue((prev) => (prev ? { phase: "result", ...data.gift! } : null));
           if (data.gift.outcome === "gifted") {
@@ -2848,12 +2013,6 @@ function StackAcresFarmScreen({
             });
           }
         }
-        // The travelers' story. Unlike the gift dialogue above,
-        // there is no separate "phase" state to flip here -- the bubble's
-        // node is derived straight off `storyView` (see `dialogueNodeFor`),
-        // and `data.story`, already applied a few lines up, is what moves
-        // it from "hello" to "progress" or from "done" to "home" on its
-        // own. This block is only the toast for a traveler's line finishing.
         if (body.action === "story-turn-in" && data.storyResult) {
           if (data.storyResult.outcome === "advanced") {
             questStepSound();
@@ -2863,10 +2022,6 @@ function StackAcresFarmScreen({
             goldSound();
             world.current?.emote(data.storyResult.traveler, "sparkle");
           }
-          // A quest's own reward can land on any turn-in, not only the
-          // line's last one; the line's keepsake only ever lands alongside a
-          // "completed" outcome. Both can be present at once on a line's
-          // final quest that also declares its own `rewards`.
           const granted = data.storyResult.granted.filter(isStoryItemId).map((id) => STORY_ITEM_CATALOGUE[id]);
           const seeds = data.storyResult.seeds;
           const gifts = [
@@ -2881,9 +2036,6 @@ function StackAcresFarmScreen({
         return { ok: true, reward: data.contractReward, groceryPaid: data.groceryPaid, groceryToLoan: data.groceryToLoan, restaurantPaid: data.restaurantPaid, shipped: data.shipped };
       } catch {
         if (sentKey) uncertainActions.current.set(intent, { body, key: sentKey });
-        // The outcome is unknown -- the write may well have committed. The
-        // guess goes back in `finally` so nothing false is on screen, then
-        // the re-read shows the truth.
         window.setTimeout(() => void refresh(), 0);
         const unreachable = "Could not reach the farm. Check your connection.";
         if (mounted.current) setError(unreachable);
@@ -2897,7 +2049,6 @@ function StackAcresFarmScreen({
           pendingUnitCreates.current.delete(createGate.promise);
           createGate.settle();
         }
-        // The next swing in the queue goes now. The last one out clears the queue.
         if (swingTarget && swingGate) {
           swingGate.settle();
           if (swingTails.current.get(swingTarget) === swingGate.promise) swingTails.current.delete(swingTarget);
@@ -2906,8 +2057,6 @@ function StackAcresFarmScreen({
         // A queued swing's key is its own: the next press is a new swing, never a retry of this one.
         if (answered) uncertainActions.current.delete(intent);
         if (answered || swingTarget) pendingKeys.current.delete(intent);
-        // One request, one anchor. Leaving it set would float the NEXT
-        // action's reward out of the last place a finger happened to be.
         tapAnchor.current = null;
       }
     },
@@ -2925,7 +2074,6 @@ function StackAcresFarmScreen({
     ],
   );
 
-  // Track full outcomes, including requests that wait for a provisional bed.
   const act = useCallback((body: Action, options?: { after?: Promise<unknown>; replayKey?: string }) => {
     const pending = performAction(body, options);
     unanswered.current.add(pending);
@@ -2933,20 +2081,8 @@ function StackAcresFarmScreen({
     return pending;
   }, [performAction]);
 
-  /* ---------------------------------------------------------------- */
-  /* Batched tool taps                                                 */
-  /* ---------------------------------------------------------------- */
-
-  /**
-   * One open window per batchable action, with the timer that will close it.
-   * See lib/stackacres/action-batch.ts for the rule; this is the clock and
-   * the `act` call that module deliberately does not own.
-   */
   const batchWindows = useRef(new Map<BatchableAction, { window: ActionBatchWindow; timer: number | null }>());
 
-  /** Sends a window's trailing batch, or waits out one more window when the
-   *  leading request is somehow still in the air. Held in a ref because the
-   *  timer it arms calls it again. */
   const flushBatchRef = useRef<(kind: BatchableAction, attempt: number) => void>(() => undefined);
 
   const flushBatch = useCallback(
@@ -2955,16 +2091,13 @@ function StackAcresFarmScreen({
       if (!entry) return;
       if (entry.timer !== null) window.clearTimeout(entry.timer);
       batchWindows.current.delete(kind);
-      // A crop some harvest already in the air names is on its way.
       const collecting = kind === "collect" ? unitsBeingCollected(inFlight.current) : null;
       const body = actionForUnits(
         kind,
         collecting ? entry.window.queued.filter((id) => !collecting.has(id)) : entry.window.queued,
       );
       if (!body) return;
-      // The same request can still be in the air (the same crops, or the same
-      // water anchor). Waiting a window is the difference between these taps
-      // landing late and being refused as duplicates.
+      // The same request can still be out. Waiting a window beats these taps being refused as duplicates.
       if (inFlight.current.has(intentOf(body)) && attempt < BATCH_FLUSH_ATTEMPTS) {
         const reopened = reopenActionBatch(kind, entry.window.queued, Date.now());
         batchWindows.current.set(kind, {
@@ -2982,22 +2115,9 @@ function StackAcresFarmScreen({
     flushBatchRef.current = flushBatch;
   }, [flushBatch]);
 
-
-  /**
-   * A water or harvest press, coalesced.
-   *
-   * The first press goes out immediately, so a single tap is exactly as
-   * responsive as it was before this existed. Presses that land inside the
-   * next 200ms ride one plural request instead of one each -- the same
-   * `unitIds` body the water can's group drop and the Harvest Cascade
-   * already send, so the server, the route's own validation and the
-   * optimistic prediction all see a shape they already handle.
-   */
+  /** The first press goes out at once; presses within the window after it ride one plural request. */
   const tapBatched = useCallback(
     (kind: BatchableAction, unitId: string): void => {
-      // A second press at a crop already being harvested is the same press.
-      // (A second press at a crop already being watered is left to `act`'s
-      // own duplicate guard, which keys water per crop.)
       if (kind === "collect" && unitsBeingCollected(inFlight.current).has(unitId)) return;
       const open = batchWindows.current.get(kind);
       if (open?.timer != null) window.clearTimeout(open.timer);
@@ -3009,8 +2129,6 @@ function StackAcresFarmScreen({
         flushBatchRef.current(kind, 0);
         return;
       }
-      // Nothing queued behind the leading press: no timer to arm, and the
-      // next press inside the window arms its own.
       const timer =
         tap.window.queued.length > 0
           ? window.setTimeout(
@@ -3028,12 +2146,10 @@ function StackAcresFarmScreen({
     for (const kind of [...batchWindows.current.keys()]) flushBatchRef.current(kind, BATCH_FLUSH_ATTEMPTS);
   }, []);
 
-  // Unmount cannot await a save; it still sends both queues with the visit's target.
   useEffect(() => () => flushFarmQueues(), [flushFarmQueues]);
 
   const drainFarm = useCallback(() => {
-    // Resume, sleep and leave can overlap. Share the outcome so two lifecycle
-    // events cannot retry the same uncertain intent against one another.
+    // Resume, sleep and leave can overlap: share the outcome, so two events never retry the same uncertain intent.
     if (drainInProgress.current) return drainInProgress.current;
     const drain = async () => {
       let failed = false;
@@ -3090,15 +2206,6 @@ function StackAcresFarmScreen({
     }
   }, [drainFarm, onBackToTitle]);
 
-  /**
-   * The travelers' story. `submit` posts the one intent a committing choice
-   * in the bubble sends, through the exact same `act` (and so the exact
-   * same optimistic/rollback/retry machinery) every other action here uses;
-   * a refusal there rejects, and the hook leaves the bubble on its current
-   * node either way (see the hook's own header). Rejecting on `!ok` rather
-   * than swallowing it is what lets a "You do not have everything he
-   * asked for" refusal reach `act`'s own error banner instead of vanishing.
-   */
   const storySubmit = useCallback(
     async (intent: StoryIntent) => {
       const result = await act(
@@ -3115,10 +2222,6 @@ function StackAcresFarmScreen({
     storyRef.current = story;
   });
 
-  // Shows/hides each traveler as their own unlock is met (nobody stands on
-  // the farm before that -- see `setTravelerUnlocks` in the scene). "Push,
-  // never rebuild": an unchanged unlock set is a no-op on the scene's side.
-  // useLayoutEffect because `story.view` is server-confirmed.
   useLayoutEffect(() => {
     if (!story.view) return;
     const unlocked: Record<string, boolean> = {};
@@ -3126,7 +2229,6 @@ function StackAcresFarmScreen({
     world.current?.setTravelerUnlocks(unlocked as TravelerUnlocks);
   }, [story.view]);
 
-  /** How far this sector's clearing has got, for its sheet. */
   const clearingProgress = useMemo(
     () =>
       clearing && isClearableSector(clearing)
@@ -3135,58 +2237,17 @@ function StackAcresFarmScreen({
     [clearing, landObstacles],
   );
 
-  // No wild sector is waiting on a traveler any more (2026-09-28: the four that
-  // were are gone, ../../../lib/stackacres/zones.ts's own header) -- the sheet's
-  // `opener` prop, for "this gate opens when X arrives", is always null now.
-
-  // No effect needed to disarm the retire confirmation on district change:
-  // StackAcresUnitRows only ever renders the current district's own units
-  // (districtUnits, below), so a unit armed elsewhere simply has no row left
-  // to show the confirmation on until the player travels back to it.
-  /**
-   * Every handler below answers its own press with its own sound rather than
-   * the app's generic chrome click. Sowing, harvesting and paying to expand a
-   * pen used to be audibly the same event, which made the one surface in
-   * StackChips where the press IS the game feel like a form. See
-   * lib/audio/stackacres-sfx.ts.
-   *
-   * The sound fires on the PRESS, not on the response: the server round trip
-   * is real, and a farm that stays silent for 200ms after every tap feels
-   * broken however fast it eventually answers. A press that turns out to be
-   * refused gets the wooden knock on top of it, from `act`.
-   */
-  /* ---------------------------------------------------------------- */
-  /* NPC friendship                                                     */
-  /* ---------------------------------------------------------------- */
-
-  /**
-   * Ray is the farm's mentor. Tapped, he points at the next first-days job while that list is out,
-   * and otherwise passes the time of day (lib/stackacres/first-days.ts).
-   */
   const onWorldRayTap = useCallback(() => {
     const state = firstDays.state ?? { done: ["letter"], hidden: true };
-    // While the first-days list is still out, Ray points at the next job. After that he just talks.
     if ((state.hidden || !firstDaysNext(state)) && world.current?.startTalk("ray")) return;
     setRayLine({ ...rayGreeting(state, gameHourNow(), rainy), nonce: Date.now() });
   }, [firstDays.state, gameHourNow, rainy]);
 
-  /**
-   * A finger landed on one of the story travelers. `at` is already
-   * the point over their head (the scene computed it), not the finger --
-   * see stackacres-scene.ts's `travelerHeadPoint`. `story.open` only decides
-   * which node to show; nothing here calls the server unless the fallback
-   * below fires, and only a committing button inside the bubble ever
-   * reaches `storySubmit`.
-   *
-   * Ivy retains the active traveler/friendship flow. Pierre's tap points back
-   * to his town buying and kitchen role instead of opening a quest bubble.
-   */
   const onWorldTravelerTap = useCallback(
     (traveler: TravelerId, at: TapPoint) => {
       if (traveler === "ivy" || traveler === "pierre") {
         const view = story.view?.travelers[traveler];
         const hasSomethingToSay = view && view.unlocked && !view.done && (!view.met || view.ready);
-        // A quest to give or hand in comes first. Otherwise they talk (lib/stackacres/talk/).
         if (!hasSomethingToSay && view?.unlocked && world.current?.startTalk(traveler)) return;
       }
       story.open(traveler, at);
@@ -3194,7 +2255,6 @@ function StackAcresFarmScreen({
     [story],
   );
 
-  /** The looking-glass by the bed opens the wardrobe. */
   const onWorldMirrorTap = useCallback(() => {
     panelSound();
     setMirrorOpen(true);
@@ -3217,8 +2277,7 @@ function StackAcresFarmScreen({
           error?: string;
         }
       | null;
-    // The server's look is the truth. On a conflict (409) take it as is and say so; saving again is the
-    // player's call, so a stale copy never loops back over a newer one.
+    // On a conflict (409) take the server's look and say so; saving again is the player's call.
     if (data?.wardrobe && typeof data.revision === "number") {
       wardrobeRevisionRef.current = data.revision;
       setWardrobe({ state: data.wardrobe, owned: data.owned ?? [], chosen: data.chosen ?? true, revision: data.revision });
@@ -3228,13 +2287,11 @@ function StackAcresFarmScreen({
     return null;
   }, [farmFetch]);
 
-  /** The player's house: its own panel, nothing to do with Ray. */
   const onWorldHouseTap = useCallback(() => {
     panelSound();
     setShowHouse(true);
   }, []);
 
-  /** The bed: by night it offers sleep, by day it says when you can. */
   const onWorldBedTap = useCallback(
     (at: TapPoint) => {
       if (!canSleepAt(gameHourNow())) {
@@ -3248,15 +2305,7 @@ function StackAcresFarmScreen({
     [gameHourNow],
   );
 
-  /**
-   * Sleep: the clock jumps to 6 AM here while the view is dark, then the
-   * server is asked. A refusal puts the old offset back, and `act` shows why.
-   * The confirmed response also opens the nightly accounting screen.
-   *
-   * Everything pressed before bed is answered first. A watering or a swing that
-   * reached the server after the sleep would be counted against the new day: the
-   * crop would lose its night, and the swing would come out of the morning's energy.
-   */
+  /** Everything pressed before bed is answered first: arriving after the sleep it would count for the wrong day. */
   const onSleep = useCallback(() => {
     if (transitionInProgress.current) return;
     setSleepDialog(null);
@@ -3273,10 +2322,8 @@ function StackAcresFarmScreen({
           // Only this guess is taken back, never an offset the server has sent since.
           if (clockRef.current.offsetMs === morning) clockRef.current = { ...clockRef.current, offsetMs: from };
           syncClock();
-          // Another device may have slept already; read the farm's real clock.
           window.setTimeout(() => void refresh(), 0);
         } else {
-          // The morning's farm. `unitsRef` still holds last night's until React commits this answer.
           daySummaryRef.current.ready = (confirmedFarm.current.units ?? []).filter((unit) => unit.state === "ready").length;
           daySummaryOpen.current = true;
           setDaySummary({ ...daySummaryRef.current });
@@ -3297,18 +2344,9 @@ function StackAcresFarmScreen({
     void finish();
   }, [act, syncClock, refresh, drainFarm]);
 
-  /** The Eat tab in the player's house (./stackacres-kitchen.tsx). */
   const onEat = useCallback((item: FoodItem) => act({ action: "eat", item }), [act]);
-  /**
-   * Taking a finished Farm Board line's reward, from the Journal.
-   *
-   * No optimistic patch: this is the one board interaction that moves Gold,
-   * and the server's own answer carries both the new balance and the line
-   * marked claimed. Guessing at it would mean showing a payout that a
-   * refusal then has to take back.
-   */
+  /** No optimistic patch: this moves Gold. */
   const onClaimBoard = useCallback((code: string) => act({ action: "claim-farm-board", code }), [act]);
-  /** Built machine kinds, for the seed locks (lib/stackacres/seed-unlocks.ts). */
   const builtKinds = useMemo(
     () => new Set(processing.machines.map((machine) => machine.kind)),
     [processing.machines],
@@ -3318,7 +2356,6 @@ function StackAcresFarmScreen({
     builtKindsRef.current = builtKinds;
   });
   const made = useMemo(() => new Set(madeGoals), [madeGoals]);
-  /** Cora's stall: the seeds this farm can buy now, and the rest grouped by what unlocks them. */
   const { openSeeds, lockedSeedGroups } = useMemo(() => {
     const active = STACKACRES_CROPS.filter(isActiveStock);
     const groups = new Map<string, string[]>();
@@ -3343,19 +2380,12 @@ function StackAcresFarmScreen({
     baitOnHook.current = useBait && radishesHeld > 0;
   }, [useBait, radishesHeld]);
 
-  /** The only path that ever sends `give-gift`. There is no
-   *  optimistic animation to fire on the press -- a gift's own reward (a
-   *  keepsake) only ever shows once the server confirms it, the same
-   *  "nothing to guess" posture a secret-item donation already takes. */
   const onGiveGift = useCallback(
     (npc: NpcId, item: MachineItemId) => {
       void act({ action: "give-gift", npc, item });
     },
     [act],
   );
-
-
-
 
   const onSeed = useCallback(
     (stock: StackAcresStock) => {
@@ -3379,40 +2409,20 @@ function StackAcresFarmScreen({
     [act],
   );
 
-
-  /** The map button. The map only shows where the farmer is; the gates between places are walked through. */
   const openMap = useCallback(() => {
     mapSound();
     setShowMap(true);
   }, []);
-  /** Where the farmer is standing, read off the scene each time the map asks, since React cannot watch him walk. */
   const readMapPin = useCallback(() => world.current?.mapPin() ?? null, []);
 
-  // The view moving under whatever is pinned to it closes both screen-
-  // anchored panels the same way -- neither is anchored to the world, so
-  // both go away rather than drift off what they were opened on.
-  // Where the farmer just arrived, for a moment. The counter keys the tag, so going through two doors quickly
-  // replays it rather than leaving the first one fading.
   const [placeTag, setPlaceTag] = useState<{ name: string; n: number } | null>(null);
-  /**
-   * Whether the farmer is standing on the empire district, so its own
-   * resource HUD (Gold/Wood/Wheat/Workers, top-left) can stay up rather than
-   * fading like `placeTag` -- unlike that banner, this has to persist for as
-   * long as the player is there. Keyed off the same display name the scene
-   * hands `onPlaceEntered` (scene.ts's AREA_NAMES.empire, "The Far Field")
-   * rather than a shared import, since scene.ts pulls in Phaser and this file
-   * must not force that into the shell's own bundle.
-   */
   const [onEmpireMap, setOnEmpireMap] = useState(false);
-  /** The same for the grocery, whose Arrange key and desk are only there. */
   const [onGroceryMap, setOnGroceryMap] = useState(false);
   const [onRestaurantMap, setOnRestaurantMap] = useState(false);
   const [inside, setInside] = useState(false);
   const [loungeOpen, setLoungeOpen] = useState(false);
-  // Coming back from a card table: the farmer starts inside the Lounge, not on the Homestead.
   const arriveInLounge = useRef(new URLSearchParams(window.location.search).get("lounge") === "1");
   const [loungeCompact, setLoungeCompact] = useState(false);
-  /** The farmer is out on the Homestead itself (not a room, the City or the Far Field): where the herd is set down. */
   const [onHomesteadMap, setOnHomesteadMap] = useState(true);
   const onPlaceEntered = useCallback((name: string) => {
     setPlaceTag((was) => ({ name, n: (was?.n ?? 0) + 1 }));
@@ -3451,7 +2461,6 @@ function StackAcresFarmScreen({
   });
   const herdPlace = useHerdPlace({ active: onHomesteadMap || onEmpireMap, area: onEmpireMap ? "empire" : "homestead", units: liveUnits, dogs: guardDogs, gold, act });
   const openHerd = herdPlace.open;
-  /** What already stands on the yard, for the Greenhouse's green and red squares. */
   const greenhouseGround = useMemo<GreenhouseGround>(
     () => ({
       beds: new Set(
@@ -3493,7 +2502,6 @@ function StackAcresFarmScreen({
     act,
     farmerTile,
   });
-  // What the grocery room draws and who works in it: the owner's, or the store as it was built.
   const groceryLayout = arrange.layout;
   const groceryStaff = grocery?.owned ? grocery.staff : null;
   const groceryScene = useMemo<GroceryScene | null>(
@@ -3506,7 +2514,6 @@ function StackAcresFarmScreen({
   useEffect(() => {
     if (!enteringKitchen || !selectedKitchen?.state) return;
     const timer = window.setTimeout(() => {
-      // Keep the selected venue mounted through the asynchronous map transition.
       world.current?.enterKitchen(selectedKitchen.state!);
     }, 0);
     const failed = window.setTimeout(() => setEnteringKitchen(false), 15_000);
@@ -3572,22 +2579,6 @@ function StackAcresFarmScreen({
     story.close();
   }, [story]);
 
-  /**
-   * Critical Harvest Cascade: a solo tap that just crit chains into other
-   * ready units standing in the same district, each collected through the
-   * exact same `collect` action a second tap would have sent -- see
-   * lib/stackacres/harvest-cascade.ts's own header for why that is the
-   * entire write path (no new RPC, no separate Gold or inventory call at
-   * all) and why this goes exactly one generation deep.
-   *
-   * Called ONLY from onWorldUnitTap's own collect branch, and only after
-   * that branch's own `act(...)` call has fully settled. `originUnitId`/
-   * `originStock` are the just-tapped unit as it stood BEFORE the harvest,
-   * handed in by the caller's own closure rather than re-read here: a
-   * consumed, non-permanent crop is gone from `units` the instant it
-   * settles, so there would be nothing left in state to look its stock up
-   * from afterward.
-   */
   const triggerCascade = useCallback(
     async (originUnitId: string, originStock: StackAcresStock) => {
       const result = lastHarvests.current.get(originUnitId);
@@ -3599,10 +2590,6 @@ function StackAcresFarmScreen({
         new Set([originUnitId]),
       );
       if (targets.length === 0) return;
-      // Local-optimistic: pop every chained unit immediately, before the
-      // follow-up request is even sent -- the same "answer the touch, let
-      // the network answer later" contract onWorldUnitTap's own popUnit
-      // already keeps for the tap that started this chain.
       for (const id of targets) world.current?.popUnit(id);
       const chained = await act({ action: "collect", unitIds: targets });
       if (chained.ok) world.current?.celebrateCascade(targets);
@@ -3610,25 +2597,6 @@ function StackAcresFarmScreen({
     [act],
   );
 
-  /**
-   * A finger landed on a unit's own picture. It pops immediately -- before
-   * anything has been sent, which is the whole point: the farm answers the
-   * touch, and the network answers a moment later. What happens next is
-   * `tapActionFor`'s call, off `unitRowAction`.
-   *
-   * A refusal never leaves the browser. There is no room on a canvas for a
-   * disabled button with a title attribute explaining itself, so the reason
-   * floats where the finger was instead.
-   */
-  /**
-   * A tap in a pen, or on one of its animals. Floats the feed scoop with an
-   * arrow to the pen's trough when anything there is hungry, and says why
-   * not otherwise. Feeding is per pen now, never per animal.
-   */
-  /** Feeds everyone hungry in a pen. The one place `feed-pen` is sent. */
-  /** Tends one animal. Spends nothing, so there is no affordability check
-   *  here -- the only thing that can refuse it is having already tended it
-   *  today, which `predictStackAcresAction` and the server both catch. */
   const onTendAnimal = useCallback(
     (unitId: string) => {
       world.current?.animalReact(unitId, "love");
@@ -3648,19 +2616,8 @@ function StackAcresFarmScreen({
     [act, liveUnits],
   );
 
-  /**
-   * Sows one bed with the seed on the wheel. The single-tile half of what
-   * `onRadialSeed` used to do; the whole-block drop it also did is gone, replaced
-   * by holding Use and walking the row, so a bed is only ever sown by a farmer
-   * standing on it.
-   *
-   * If this exact bed was just tilled and that request has not answered yet, the
-   * request waits for it (see `pendingSoilPlacements`) but the seed shows at once. Ignored either way: a refusal
-   * there leaves the tile bedless, which `assignSoilSlot` already handles.
-   */
   const onSowTile = useCallback(
     (tx: number, ty: number, stock: StackAcresCrop) => {
-      // The seed shows at once; only the request waits for a bed hoed a moment ago.
       void act({ action: "stock", stock, tx, ty }, { after: pendingSoilPlacements.current.get(`${tx},${ty}`) });
     },
     [act],
@@ -3674,7 +2631,6 @@ function StackAcresFarmScreen({
         world.current?.floatAt(at, "Nobody here is hungry.", "deny");
         return;
       }
-      // Hens and cattle eat off the shelf before the Feed Sack (lib/stackacres/feeding.ts).
       const canEatShelf = residents.some(
         (unit) => unit.state === "hungry" && shelfFeedFor(unit.stock, processing.inventory) > 0,
       );
@@ -3683,36 +2639,22 @@ function StackAcresFarmScreen({
         world.current?.floatAt(at, "No feed left in the barn.", "deny");
         return;
       }
-      // Sent on the press. It used to float a scoop to be dragged into the
-      // trough; the farmer is standing at the trough by the time this fires now,
-      // so the walk IS the gesture and a second one on top of it is just delay.
       feedPen(zone);
     },
     [feed, feedPen, liveUnits, processing.inventory],
   );
 
-  /**
-   * A belt slot was pressed (`StackAcresToolbelt`). One slot is always held, so
-   * pressing the held one again is a no-op rather than putting it down -- there
-   * is no "nothing in hand" state to drop back to, and `hand` already is that
-   * state. The seed pouch's own second press opens its wheel instead, which the
-   * belt handles before it ever calls this.
-   */
   const pickBeltTool = useCallback((next: BeltTool) => {
     toolSound();
     setError(null);
     setSeedWheelOpen(false);
     setBagOpen(false);
     setKitOpen(false);
-    // Putting the hoe down forgets whichever bed it had asked about lifting, so
-    // the question never outlives the tool that asked it. Picking any tool sets
-    // the hoe back to digging: lifting is only ever on while it is chosen.
     setArmedLift(null);
     setHoeLifting(false);
     setBelt(next);
   }, []);
 
-  /** A second press on the held Hoe: switch it between digging and lifting beds. */
   const toggleHoeLift = useCallback(() => {
     toolSound();
     setError(null);
@@ -3724,7 +2666,6 @@ function StackAcresFarmScreen({
     });
   }, [hoeLifting]);
 
-  /** A number key, counted along the belt. Pressing the held one again is the slot's second press. */
   const onToolKey = useCallback(
     (slot: number) => {
       const next = [...BELT_TOOLS, ...WATER_TOOLS][slot - 1];
@@ -3738,14 +2679,11 @@ function StackAcresFarmScreen({
     [nearWater, pinned, seed, pickBeltTool, toggleHoeLift],
   );
 
-  /** Scythe or Mower, from the picker beside the Mow key or the shop. */
   const pickCutter = useCallback((next: StackAcresCutter) => {
     toolSound();
     setPickedCutter(next);
   }, []);
 
-  // Remembered on this device only. Which blade swings is client-side
-  // scenery, so there is nothing for the server to keep.
   useEffect(() => {
     if (!pickedCutter) return;
     try {
@@ -3755,52 +2693,37 @@ function StackAcresFarmScreen({
     }
   }, [pickedCutter]);
 
-  /** A finger landed on a district's fenced ground and hit nothing. That is
-   *  "I want something HERE", answered where the finger is. */
   const onWorldGroundTap = useCallback(
     (zone: ZoneId, at: TapPoint) => {
       setPlace(zone);
-      // A pen's ground is for feeding what lives there, not for building.
-      // Stocking a pen is in the side panel.
       if (PEN_ZONE_IDS.includes(zone)) {
         openPenFeed(zone, at);
         return;
       }
-      // Anywhere else, a tap on bare ground is just somewhere to stand. It used
-      // to open the seed ring here; the belt replaced that, and the map only
-      // routes a pen's ground to this callback now (scene.ts's `fire`), so the
-      // branch above is the whole of it.
     },
     [openPenFeed],
   );
 
-  /** A finger landed on the barn -- Ray's Supply Store's entryway. Nothing
-   *  goes to the server. (Ray's own gift dialogue no longer shortcuts here;
-   *  the barn is the only door to the store for now.) */
   const onWorldBarnTap = useCallback(() => {
     panelSound();
     setShowStore(true);
   }, []);
 
-  /** A finger landed on Cora at the city market. Nothing goes to the server. */
   const onWorldSeedSellerTap = useCallback(() => {
     panelSound();
     setShowSeedSeller(true);
   }, []);
 
-  /** A finger landed on one of the City's buyers. Nothing goes to the server. */
   const onWorldTownBuyerTap = useCallback((buyer: TownBuyerId) => {
     panelSound();
     setTownBuyer(buyer);
   }, []);
 
-  /** A finger landed on the Market's owner or one of his men. Nothing goes to the server until a payment is picked. */
   const onWorldMarketOwnerTap = useCallback(() => {
     panelSound();
     setOwnerOpen(true);
   }, []);
 
-  /** What townsfolk can react to when the farmer stops them (lib/stackacres/talk/). Read fresh on every tap. */
   const talkSituation = useCallback(
     (npc: string): TalkSituation => {
       const known = isNpcId(npc) ? npc : null;
@@ -3820,7 +2743,6 @@ function StackAcresFarmScreen({
     [friendship, processing.inventory, rainy, revival, community, skills.fitness],
   );
 
-  /** A townsperson spoke to the farmer: their card joins the dock, replacing their last one. */
   const onWorldTownTalk = useCallback((talk: TownTalk) => {
     const now = Date.now();
     setTownTalk((prev) =>
@@ -3831,14 +2753,11 @@ function StackAcresFarmScreen({
     );
   }, []);
   const onWorldTownChoices = useCallback((open: TownTalkChoices | null) => setTownChoices(open), []);
-  /** "Give a gift" on someone's card: the same picker Beara's tap opens, with no opening line of its own. */
   const onWorldGiftTo = useCallback((npc: NpcId) => {
     setTownChoices(null);
     setGiftDialogue({ npc, phase: "greeting", line: giftGreeting(npc, Math.random()) });
   }, []);
 
-  // Cards that close themselves go once they have been read: Ray's word, and the townsfolk's, though not the line
-  // of someone the farmer is still talking with.
   useEffect(() => {
     const ends = [...townTalk.map((t) => t.until), ...(rayLine ? [rayLine.nonce + readMs(rayLine.text)] : [])];
     if (ends.length === 0) return;
@@ -3878,38 +2797,28 @@ function StackAcresFarmScreen({
       },
     });
     for (const t of townTalk) cards.push({ at: t.at, card: card(t.name, t.text) });
-    // Stopped someone who has not said anything yet: their card, with what he can say.
     if (townChoices && !townTalk.some((t) => t.name === townChoices.name)) {
       cards.push({ at: Number.MAX_SAFE_INTEGER, card: card(townChoices.name, "") });
     }
     return cards.sort((a, b) => a.at - b.at).map((c) => c.card);
   }, [rayLine, townTalk, townChoices, onWorldGiftTo]);
 
-  /** A finger landed on the truck: load at the Homestead, or inspect its unloading in Town Square. */
   const onWorldSupplyBusTap = useCallback((area: "homestead" | "city") => {
     panelSound();
     setBusOpen(area);
   }, []);
 
-  /** A finger landed on the signpost, the Town Board's entryway now that
-   *  the places list is gone. Same shape as `onWorldBarnTap`. */
   const onWorldSignpostTap = useCallback(() => {
     panelSound();
     setShowContracts(true);
   }, []);
 
-  /** A finger landed on the Workshop building. Same shape
-   *  as `onWorldBarnTap`. */
   const onWorldWorkshopTap = useCallback(() => {
     panelSound();
-    // Once there is a Mill, the windmill opens the Mill on its own: the everyday wheat-to-flour job without
-    // the whole Workshop sheet. The Workshop is a button away on that card.
     if (millMachine) setShowMill(true);
     else setShowWorkshop(true);
   }, [millMachine]);
 
-  /** Fills the watering can. Tapping the yard's well does this, and so does
-   *  the ring on a well the player dug. */
   const onWorldWellTap = useCallback(
     (at: TapPoint) => {
       if (water >= canCapacity) {
@@ -3917,36 +2826,16 @@ function StackAcresFarmScreen({
         return;
       }
       waterSound();
-      world.current?.floatAt(at, `+${canCapacity - water} water`, "gain", "ico-water");
+      world.current?.floatAt(at, `+${canCapacity - water} water`, "gain");
       void act({ action: "draw-water" });
     },
     [act, water, canCapacity],
   );
 
-  /**
-   * A fish has taken the line. The map has already played the cast out and has
-   * the farmer locked on the dock with a bent rod (scene.ts's `beginCast`);
-   * this opens the gauge over it, which is the part that can be missed.
-   *
-   * Only landing one sends `catch-fish`. Either way the outcome goes back to
-   * the map through `endFishingCast` so the farmer acts it out -- the gauge is
-   * its own Phaser scene and cannot reach him itself.
-   *
-   * The species here is DIFFICULTY ONLY, rolled locally from the odds the
-   * cast's own distance gives, to pick how hard the fight is; the fish this
-   * cast actually lands is the server's roll inside `catch-fish`, so the
-   * gauge's copy stays species-free.
-   *
-   * A landed fish is shown once both the answer is in and the gauge has
-   * closed, the way Stardew waits for its fishing bar to go before the fish
-   * comes out of the water: it jumps into the farmer's hands and he holds it
-   * up with "+1 Trout" over it (`revealCatch`).
-   */
   const onWorldFishHooked = useCallback(
     (at: TapPoint, castPower: number) => {
       tapAnchor.current = at;
-      // Checked before the fight, so a tired player is never made to land a
-      // fish the server would refuse. The server checks again on `catch-fish`.
+      // Checked before the fight, so a tired player never lands a fish the server would refuse.
       if (energyAt(energy, new Date()) < drainedEnergy(FISHING_CAST_ENERGY, levelForXp(skills.fitness))) {
         world.current?.endFishingCast("escaped");
         refusedSound();
@@ -3963,27 +2852,19 @@ function StackAcresFarmScreen({
         onLanded: () => {
           world.current?.endFishingCast("landed");
           landedFish.current = null;
-          // Read at the moment of landing so a toggle flipped mid-fight counts.
           landing = act({ action: "catch-fish", bait: baitOnHook.current, cast: castPower });
         },
         onEscaped: () => {
           world.current?.endFishingCast("escaped");
-          // No catch, no cost: the line just went slack. Said out at the
-          // bobber, where the player was already looking.
           world.current?.floatAt(at, "It got away.", "deny");
         },
-        // After a landed fight, the reveal. Otherwise a no-op after the
-        // escape above, and the thing that saves the player from a farmer
-        // stuck mid-fight when there was no gauge to fight on:
-        // `startFishingGauge` answers a missing map with `onClosed` alone,
-        // and the cast is still holding input at that point.
+        // `startFishingGauge` answers a missing map with `onClosed` alone, and the cast is still holding input then.
         onClosed: () => {
           if (!landing) {
             world.current?.endFishingCast("escaped");
             return;
           }
-          // `act` never rejects. A refusal or a lost connection leaves no
-          // fish, and the line comes in empty.
+          // `act` never rejects. A refusal leaves no fish, and the line comes in empty.
           void landing.then(() => {
             const species = landedFish.current;
             landedFish.current = null;
@@ -4001,17 +2882,11 @@ function StackAcresFarmScreen({
     [act, energy, skills.fishing, skills.fitness],
   );
 
-  /**
-   * A finger landed on the built Greenhouse (lib/stackacres/greenhouse.ts).
-   * Opens its panel: the beds inside.
-   */
   const onWorldGreenhouseTap = useCallback(() => {
     panelSound();
     setShowGreenhouse(true);
   }, []);
 
-  /** Closes the Greenhouse panel, sound first, the same shape
-   *  `onWorldBarnTap`'s own modal takes on the way out. */
   const closeGreenhouse = useCallback(() => {
     panelSound();
     setShowGreenhouse(false);
@@ -4027,8 +2902,6 @@ function StackAcresFarmScreen({
 
   const onCollectGreenhouse = useCallback(
     (unitId: string) => {
-      // Six slots side by side in one panel: the same press-down-the-list
-      // burst `onCollect` batches for, for the same reason.
       const unit = unitsRef.current.find((candidate) => candidate.id === unitId);
       if (unit) collectSound(unit.stock);
       tapBatched("collect", unitId);
@@ -4036,9 +2909,6 @@ function StackAcresFarmScreen({
     [tapBatched],
   );
 
-  /** Waters one housed crop from the can. The map does not draw what grows
-   *  under glass, so the panel's Water button is the only way to it. Batched
-   *  like the can on the map, so a run down the slots is one request. */
   const onWaterGreenhouse = useCallback(
     (unitId: string) => {
       waterSound();
@@ -4047,14 +2917,6 @@ function StackAcresFarmScreen({
     [tapBatched],
   );
 
-  /**
-   * A finger landed on one of the three hidden discovery spots. The scene has
-   * already fired its own local, optimistic `secretDiscoveryPuff` by the time
-   * this callback runs (see stackacres-scene.ts's own dispatch) -- all this
-   * does is call the server and, on the response, layer the second,
-   * celebratory beat if it actually found something (see the `discovery`
-   * handling in `act`'s own response branch above).
-   */
   const onWorldSecretZoneTap = useCallback(
     (zoneId: HiddenZoneId, at: TapPoint) => {
       tapAnchor.current = at;
@@ -4064,12 +2926,6 @@ function StackAcresFarmScreen({
     [act],
   );
 
-  /**
-   * A finger landed on one of a quest's own named spots. Unlike a hidden
-   * zone there is nothing to discover here, so there is no local puff or
-   * `discovery` response to layer on -- the server's own `story` slice in
-   * the response is all that moves.
-   */
   const onWorldQuestPlaceTap = useCallback(
     (placeId: QuestPlaceId, at: TapPoint) => {
       tapAnchor.current = at;
@@ -4079,22 +2935,6 @@ function StackAcresFarmScreen({
     [act],
   );
 
-  /**
-   * A finger landed on land nobody has cleared. There is nothing standing
-   * there to act on, so this is a question rather than an action: what is
-   * under the growth, what it costs, and what is still in the way.
-   *
-   * A full modal rather than the radial menu the fenced ground gets, and
-   * deliberately: the seed menu is a fast, repeatable choice between things
-   * you already understand, and this is a permanent purchase with conditions
-   * on it. It is worth stopping for.
-   */
-  /**
-   * The town board's two actions, handed down as promises rather than as
-   * fire-and-forget calls: the sheet debits its own shelf before either goes
-   * out and has to know whether to put it back. See `act`'s own doc for why
-   * it answers at all.
-   */
   const onSettleContract = useCallback(
     () => act({ action: "fulfill-contract" }),
     [act],
@@ -4110,10 +2950,6 @@ function StackAcresFarmScreen({
     [act],
   );
 
-  /**
-   * A tap on one of the Gym's stations. Refused here, in words, while the Gym is still a fixer-upper or the station
-   * has nothing left to teach; the server checks all of it again. A session itself is the server's answer.
-   */
   const onWorldGymTap = useCallback(
     (station: GymStationId, at: TapPoint) => {
       const block = workOutBlock({
@@ -4133,26 +2969,19 @@ function StackAcresFarmScreen({
     [act, energy, revival.gym, skills.fitness],
   );
 
-  /** A City building that stands for a Town Revival institution was tapped: its repair sheet. */
   const onWorldRevivalTap = useCallback((institution: InstitutionId) => {
     panelSound();
     setRevivalOpen(institution);
   }, []);
 
-  /**
-   * The Workshop's actions, adapted from `act`'s fixed `ContractActionResult`
-   * shape: `lastProcessing` is where the
-   * answer's own "what this call just did" lands, taken once, right after
-   * the call that set it. Cleared first so a stale delta from an earlier
-   * call can never be read as this one's.
-   */
+  /** `lastProcessing` holds what the call just did. Cleared first, so an earlier call's answer is never read as this
+   *  one's. */
   const workshopAct = useCallback(
     async (body: Action): Promise<WorkshopActionResult> => {
       takeProcessingDelta();
       const result = await act(body);
       if (!result.ok) return { ok: false, message: result.message };
       const delta = takeProcessingDelta();
-      // The server names a chapter food only the first time it's made.
       const goal = delta?.work?.goal ?? delta?.processed?.goal;
       const finished = goal ? chapterMadeBy(goal) : null;
       if (finished) {
@@ -4167,7 +2996,6 @@ function StackAcresFarmScreen({
   const onPlaceMachine = useCallback(
     async (kind: MachineKind) => {
       const result = await workshopAct({ action: "place-machine", kind });
-      // Only once the server has said yes, so a refused build never celebrates.
       const finished = result.ok ? chapterFinishedBy(kind, new Set([...builtKindsRef.current, kind])) : null;
       if (finished) {
         setChapterCard(finished);
@@ -4198,7 +3026,6 @@ function StackAcresFarmScreen({
     },
     [workshopAct],
   );
-  /** Hank's sale barn: a feeder pig or calf is a one-cycle lease, and shipping sells every ready one. */
   const onBuyFeeder = useCallback(
     (stock: StackAcresMarketLivestock) => {
       buySound();
@@ -4211,7 +3038,6 @@ function StackAcresFarmScreen({
     return act({ action: "ship-livestock" });
   }, [act]);
 
-  /** The vat's two actions, same adapter, its own result shape. */
   const vatAct = useCallback(
     async (body: Action): Promise<VatActionResult> => {
       takeProcessingDelta();
@@ -4223,21 +3049,11 @@ function StackAcresFarmScreen({
   );
   const onCollectVat = useCallback(() => vatAct({ action: "collect-vat" }), [vatAct]);
 
-  /**
-   * Tilling a bed straight out of the radial ring, or dragged across N tiles
-   * by the soil brush -- see optimistic-actions.ts's `place-soil-tile` case.
-   * The bed appears the instant this fires (deterministic: bare ground or
-   * occupied is all there is to guess now that a bed is one tile), the same
-   * posture `onPlacePipe` below already takes; the toast is flavour on top
-   * of that, not a stand-in for a picture that has not arrived yet.
-   */
   const onPlaceSoilTile = useCallback(
     (tx: number, ty: number) => {
       const key = `${tx},${ty}`;
       const request = act({ action: "place-soil-tile", tx, ty });
-      // Held only until this exact request settles -- see
-      // `pendingSoilPlacements`'s own header -- so `onRadialSeed` can wait
-      // out a till it just fired before planting the same bed.
+      // Held only until this request settles, so sowing can wait for the bed.
       pendingSoilPlacements.current.set(key, request);
       void request.finally(() => {
         if (pendingSoilPlacements.current.get(key) === request) {
@@ -4248,8 +3064,6 @@ function StackAcresFarmScreen({
     [act],
   );
 
-  /** Removing a purchased bed. Same optimistic posture as `onPlaceSoilTile`
-   *  above -- the bed vanishes on the tap, not on the round trip. */
   const onRemoveSoilTile = useCallback(
     (tx: number, ty: number) => {
       buySound();
@@ -4258,32 +3072,7 @@ function StackAcresFarmScreen({
     [act],
   );
 
-  /**
-   * Hold-tap lift, tap-to-drop: relocates the contiguous group of beds
-   * touching the lifted tile so it lands on the tapped destination, whatever
-   * crop stands on it carried along. Same optimistic posture as
-   * `onPlaceSoilTile` above -- the group appears to have moved the instant
-   * this fires (deterministic, see optimistic-actions.ts's
-   * `move-soil-tile-group` case); a refusal (already a bed there, outside
-   * the Crop Fields) rolls back through `act`'s own snapshot restore, the
-   * same as every other tile action.
-   */
-  /**
-   * A stroke's sowing, waiting to go out as one request.
-   *
-   * Holding Use and walking a row works a bed every time the farmer steps onto
-   * one, four or five a second. Water and harvest presses already coalesce
-   * through `tapBatched` (lib/stackacres/action-batch.ts), which batches by unit
-   * id; sowing is by TILE and `stock` takes `tiles`, which that cannot express,
-   * so it gets this one.
-   *
-   * `place-soil-tile` is deliberately not batched at all: it spends a bag of soil
-   * per bed and the server has no grouped form, so hoeing a row is still one
-   * request per bed.
-   */
   const sowRun = useRef<{ stock: StackAcresCrop; tiles: { tx: number; ty: number }[] } | null>(null);
-  /** The one timer that closes the run's window. Its own ref, not a field on the
-   *  run, so nothing mutates an object the run's own closure already captured. */
   const sowTimer = useRef<number | null>(null);
 
   const flushSowRun = useCallback(() => {
@@ -4294,8 +3083,6 @@ function StackAcresFarmScreen({
       sowTimer.current = null;
     }
     if (!run || run.tiles.length === 0) return;
-    // Wait out any bed in this run that was hoed a moment ago and has not come
-    // back yet, the same as a single sowing does (see `onSowTile`).
     const waiting = run.tiles
       .map((tile) => pendingSoilPlacements.current.get(`${tile.tx},${tile.ty}`))
       .filter((pending) => pending !== undefined);
@@ -4309,7 +3096,6 @@ function StackAcresFarmScreen({
 
   useEffect(() => { flushSowRef.current = flushSowRun; }, [flushSowRun]);
 
-  /** Adds one bed to the sowing run, flushing first if the crop changed mid-row. */
   const queueSow = useCallback(
     (stock: StackAcresCrop, tx: number, ty: number) => {
       if (sowRun.current && sowRun.current.stock !== stock) flushSowRun();
@@ -4326,7 +3112,6 @@ function StackAcresFarmScreen({
     [flushSowRun],
   );
 
-  /** A better hoe's row: one request for the whole row, each bed held like a single till is. */
   const onPlaceSoilRow = useCallback(
     (tiles: { tx: number; ty: number }[]) => {
       const request = act({ action: "place-soil-tile", tx: tiles[0].tx, ty: tiles[0].ty, tiles });
@@ -4341,7 +3126,6 @@ function StackAcresFarmScreen({
     [act],
   );
 
-  /** A better hoe's row, sown: the row sown in one request, after any of its beds still being hoed. */
   const onSowRow = useCallback(
     (stock: StackAcresCrop, tiles: { tx: number; ty: number }[]) => {
       flushSowRun();
@@ -4353,22 +3137,6 @@ function StackAcresFarmScreen({
     [act, flushSowRun],
   );
 
-
-  /**
-   * The farmer is standing on a square with a belt tool in hand: he walked to a
-   * tapped one and arrived, or the Use key fired on the one under his feet.
-   *
-   * This is the whole of watering, sowing, hoeing and picking now. It replaced
-   * two flows: the tap-then-drag-a-token gesture (a second on its own before
-   * anything was even sent) and the seed ring on bare ground. The action is
-   * resolved off the held tool by `resolveBeltAction`, which is pure and tested,
-   * so this only has to send it and give it a voice.
-   *
-   * A stroke (Use held while walking a row) stays silent on a refusal: one
-   * floated line per bed walked over would bury the map in text. A single press
-   * says why, the same as a tap always has.
-   */
-  /** What the belt needs to read a square: the target at a tile, and what the farmer holds. */
   const beltView = useCallback(() => {
     const targetFor = (tile: { tx: number; ty: number } | null, on: StackAcresUnitSnapshot | null): BeltTarget => ({
       unit: on,
@@ -4397,11 +3165,6 @@ function StackAcresFarmScreen({
     return { targetFor, beltContext };
   }, [armedLift, fencedSquares, sprinklerAt, pathAt, ownedAcres, soilMapForTiles, water, feed, processing.inventory, gold, nowMs, seed, seedStock, sprinklerKind, hoeLifts, barnToday]);
 
-  /**
-   * What the Smart Action key will do, from what the map says is in front of him. The map only
-   * reports when his tile, his facing or an action changes; this re-reads the farm (water, seeds,
-   * crops) against that, and costs a handful of comparisons.
-   */
   const { smart, live } = useMemo(() => {
     if (!front) return { smart: NO_PLAN, live: new Set<BeltTool>() as ReadonlySet<BeltTool> };
     const { targetFor, beltContext } = beltView();
@@ -4412,17 +3175,8 @@ function StackAcresFarmScreen({
       live: liveTools(soil, beltContext, nearWater),
     };
   }, [front, beltView, liveUnits, pinned, nearWater]);
-  /** The belt tool at work this moment: the one the plan names, else the one he pinned. */
   const belt: BeltTool = smart.tool ?? pinned;
 
-  /**
-   * The row a better hoe, a better can (or the seed pouch) would work from the square in front of him: each
-   * bed the belt would till, plant or water, in a line, up to what the best one reaches. Null when there is no
-   * better tool, no square, or the belt is holding something else. A single bed is a run of one.
-   *
-   * A hoe or the pouch stops at the first bed it can't work. A can waters the thirsty ones and walks past a
-   * bed that's already wet, so a row with a gap in it still gets poured.
-   */
   const rowRunFor = useCallback(
     (tile: { tx: number; ty: number } | null, facing: Facing | undefined, tool: BeltTool = belt) => {
       if ((tool !== "hoe" && tool !== "seeds" && tool !== "can") || !tile || !facing) return null;
@@ -4447,7 +3201,6 @@ function StackAcresFarmScreen({
   );
 
   const [workPreview, setWorkPreview] = useState<readonly { tx: number; ty: number }[]>([]);
-  /** The Use key has been held still: show the squares a release will work, or clear them. */
   const onUseCharge = useCallback(
     (square: UseSquare | null) => {
       const found = square ? rowRunFor(square.tile, square.facing) : null;
@@ -4461,16 +3214,13 @@ function StackAcresFarmScreen({
       const unit = square.unitId ? liveUnits.find((candidate) => candidate.id === square.unitId) ?? null : null;
       const { targetFor, beltContext } = beltView();
       const soil = targetFor(square.tile, unit);
-      // Decided from this very square rather than last render's, so a stroke across a row picks the right job at every step.
       const plan = resolveSmartAction({ world: square.world ?? null, soil, ctx: beltContext, pinned, nearWater });
       if (plan.world) {
-        // A person, counter, tree, rock or bush: the map's own tap path, with its own energy check and swing. A stroke never reaches for one.
         if (!square.stroke) world.current?.useFront();
         return;
       }
       const tool = square.picked && locksClicks(pinned) ? pinned : plan.tool ?? pinned;
       const action = resolveBeltAction(tool, soil, beltContext);
-      // Held and let go over a row a better hoe or can reaches, the whole row is worked; a plain press is one bed.
       const found = square.row ? rowRunFor(square.tile, square.facing, tool) : null;
       if (found && found.run.length > (found.want === "water" ? 0 : 1)) {
         const { want, run } = found;
@@ -4500,8 +3250,6 @@ function StackAcresFarmScreen({
         }
         return;
       }
-      // Anything that is not the second half of a lift disarms it, so an armed
-      // bed never sits waiting through a walk across the farm.
       if (action.kind !== "arm-lift" && action.kind !== "lift" && action.kind !== "arm-unfence" && action.kind !== "unfence" && action.kind !== "arm-unsprinkler" && action.kind !== "unsprinkler" && action.kind !== "arm-unpath" && action.kind !== "unpath" && armedLift) {
         setArmedLift(null);
       }
@@ -4513,33 +3261,20 @@ function StackAcresFarmScreen({
         return;
       }
       if (action.kind === "deed") {
-        // A stroke walking a row into unowned ground asks once, on a press, not on every square.
         if (square.stroke) return;
         acreDeed.open(action.acreId);
         return;
       }
-      // Nothing to do here: the key is already away, so a press that still lands says nothing.
       if (action.kind === "nothing") return;
-      // Act it out where he stands, before the request goes anywhere: the
-      // optimistic patch inside `act` lands in the same tick, so the swing and
-      // the change on the ground are one beat rather than two.
       const animation = beltAnimation(action);
       if (animation) world.current?.farmerAction(animation, square.at);
       tapAnchor.current = square.at;
-      // A stroke crosses four or five beds a second, so the tool's sound plays
-      // once at the top of a run rather than once per bed; the continuous swing
-      // animation carries the rest. No run gathering means this is the first bed.
       const voice = !square.stroke || sowRun.current === null;
       switch (action.kind) {
         case "water":
-          // The splash is the scene's, on the frame the can tips (farmerAction above).
-          // `tapBatched` sends the first press straight away and folds anything
-          // within the window behind it into one plural request, so a lone crop
-          // never pays for a batch it is not part of.
           tapBatched("water", action.unitId);
           return;
         case "collect": {
-          // Already on its way: a second pull would play for nothing.
           if (unitsBeingCollected(inFlight.current).has(action.unitId)) return;
           const picked = liveUnits.find((candidate) => candidate.id === action.unitId);
           if (picked) collectSound(picked.stock);
@@ -4551,10 +3286,7 @@ function StackAcresFarmScreen({
             world.current?.floatAt(square.at, comboText, "gain");
           }
           world.current?.pullCrop(action.unitId);
-          // NOT batched, even mid-stroke: the Critical Harvest Cascade chains off
-          // THIS request's own settled result, and a batched send has no promise
-          // to hand back to the press that joined it. Its own intent names this
-          // crop, so a harvest already in the air never blocks it.
+          // Not batched: the cascade chains off this request's own result.
           void act({ action: "collect", unitIds: [action.unitId] }).then((result) => {
             if (result.ok && picked) void triggerCascade(action.unitId, picked.stock);
             else lastHarvests.current.delete(action.unitId);
@@ -4590,7 +3322,6 @@ function StackAcresFarmScreen({
           void act({ action: "clear", unitId: action.unitId });
           return;
         case "till":
-          // On the blade's strike, the same beat the scene drops the clod on.
           if (voice) window.setTimeout(hoeSound, HOE_STRIKE_MS);
           onPlaceSoilTile(action.tx, action.ty);
           return;
@@ -4643,62 +3374,27 @@ function StackAcresFarmScreen({
     [act, acreDeed, armedLift, beltView, feedPen, liveUnits, nearWater, onTendAnimal, onPlaceSoilRow, onPlaceSoilTile, onRemoveSoilTile, onSowRow, onSowTile, pinned, queueSow, rowRunFor, seed, soilMapForTiles, tapBatched, triggerCascade],
   );
 
-  const onMoveSoilTileGroup = useCallback(
-    (tx: number, ty: number, toTx: number, toTy: number) => {
-      buySound();
-      void act({ action: "move-soil-tile-group", tx, ty, toTx, toTy });
-    },
-    [act],
-  );
-
-
   const districtUnits = useMemo(
     () => liveUnits.filter((unit) => stockZone(unit.stock) === place),
     [liveUnits, place],
   );
 
-  /**
-   * The soundscape follows the player: which district they travelled to, and
-   * what hour the farm clock says. `timeOfDay` is the music's own, so the two
-   * layers can never disagree about whether it is night.
-   *
-   * Re-read on its own interval rather than derived from `nowMs`: that clock
-   * only ticks while something is growing, so a farm sitting idle across 6pm
-   * would keep its daylight birds until the player did something.
-   */
-  // The first read is before any snapshot, so it is the shared clock; the
-  // interval below picks up this farm's own offset.
   const [tod, setTod] = useState(() => timeOfDay(gameHourAt(Date.now(), 0)));
   useEffect(() => {
-    // A game day is 15 minutes, so the soundscape looks every 5 seconds.
     const timer = window.setInterval(() => setTod(timeOfDay(gameHourNow())), 5_000);
     return () => window.clearInterval(timer);
   }, [gameHourNow]);
   useEffect(() => {
     setAmbiencePlace(tod);
   }, [tod]);
-  /**
-   * The river bed: a permanent, farm-wide fact (has the Sheep Pens' mud
-   * hollow been cleared), not a positional one -- see
-   * lib/stackacres/ambience-plan.ts's `riverBedGain` for why it rides the
-   * same `sectors` state the map and the shop lock already read, rather than
-   * which district the camera happens to be over.
-   */
   useEffect(() => {
     if (!hasStarted) return;
     setAmbienceRiverUnlocked(isSectorUnlocked("wallow", sectors));
   }, [hasStarted, sectors]);
 
-  /**
-   * Standing in Ox Fields with no cattle should sound like empty ground;
-   * standing there with three should sound like you keep cattle. Only the
-   * animals in the district being listened to count -- a cow four districts
-   * away is not audible from here.
-   */
   useEffect(() => {
     const herd = { hen: 0, pig: 0, cattle: 0 };
     for (const unit of districtUnits) {
-      // A mucked unit has nothing standing on it to make a noise.
       if (unit.state === "mucked") continue;
       if (unit.stock === "hen" || unit.stock === "pig" || unit.stock === "cattle") {
         herd[unit.stock] += 1;
@@ -4706,28 +3402,11 @@ function StackAcresFarmScreen({
     }
     setAmbienceHerd(herd);
   }, [districtUnits]);
-  /**
-   * What Ray's shelf is allowed to look at when it decides which rows are
-   * open -- the same four facts the SERVER reads before it takes any Gold
-   * (`readShopProgress` in lib/server/stackacres-service.ts), fed through the
-   * same pure evaluator. That is the whole reason this is a struct and not
-   * four loose props: a greyed-out card and the refusal behind it have to be
-   * two renderings of one answer, never two answers.
-   */
   const shopProgress = useMemo<StackAcresShopProgress>(
     () => ({ sectors, influence, greenhouseBuilt: greenhouse !== null, cropFieldsUnlocked }),
     [sectors, influence, greenhouse, cropFieldsUnlocked],
   );
 
-  /**
-   * What the Journal (lib/stackacres/journal.ts) reads: the chip's line and
-   * the sheet behind it come off this one derivation.
-   *
-   * It reads `liveUnits` rather than `units`, so a crop the optimistic layer
-   * has already moved off dry is off the "gone dry" line at the same instant
-   * the bed on screen darkens. Nothing here is fetched and nothing is stored.
-   */
-  // The clock only prompts a request. The server computes and credits all full unpaid hours.
   const retryRentAfter = useRef(0);
   useEffect(() => {
     if (!hasStarted || rentDueMs === null || nowMs < retryRentAfter.current || serverNowMs() < rentDueMs) return;
@@ -4735,10 +3414,7 @@ function StackAcresFarmScreen({
     void act({ action: "settle-rent" });
   }, [act, hasStarted, nowMs, rentDueMs, serverNowMs]);
 
-  /**
-   * A bus that has left is sent off by asking the server once. The server pays what was loaded (and the bonus on
-   * a full one) the one time; the guard here only stops this browser asking again for the same bus.
-   */
+  /** The server pays a bus once; this guard only stops asking again. */
   const busSentFor = useRef<number | null>(null);
   useEffect(() => {
     if (!supplyBus || !hasStarted) return;
@@ -4747,7 +3423,6 @@ function StackAcresFarmScreen({
     busSentFor.current = supplyBus.cycle;
     void act({ action: "settle-supply-bus" });
   }, [supplyBus, hasStarted, clockHour, clockDay, act]);
-  /** And says how it went, once, when a bus that was waiting has been sent off. */
   const busWasUnsettled = useRef(false);
   useEffect(() => {
     if (!supplyBus) return;
@@ -4760,12 +3435,10 @@ function StackAcresFarmScreen({
     }
     busWasUnsettled.current = supplyBus.unsettled;
   }, [supplyBus]);
-  /** A day that turned over with nothing asked of the server has run off the end of the forecast: read the farm again. */
   useEffect(() => {
     if (!hasStarted || offline || sleepingFrom.current !== null) return;
     if (weatherDay.current !== null && weatherDay.current !== growDay) void refresh();
   }, [growDay, hasStarted, offline, refresh]);
-  /** Rain waters the crops as you wake. A farm that was awake at 6 AM asks for it here, once for each set of dry crops. */
   const rainAskedFor = useRef<string | null>(null);
   useEffect(() => {
     if (!rainy || !hasStarted || offline || sleepingFrom.current !== null) return;
@@ -4841,18 +3514,8 @@ function StackAcresFarmScreen({
 
   const journal = useMemo(() => journalView(journalInput), [journalInput]);
 
-  /** The Supply Store's Livestock shelf: every livestock kind whose own
-   *  district is unlocked, not just whichever one `place` happens to be --
-   *  the store is opened from the barn, not from standing in a district, so
-   *  it has no single zone of its own the way the signpost drawer's
-   *  `buyOptions` above does. A kind whose district is still locked (the
-   *  Fold, Ox Fields, until the sector ladder opens them) shows below as a
-   *  greyed card instead (`lockedPens`), whose button opens that land's
-   *  clearing sheet. */
   const livestockBuyOptions: BuyOption[] = useMemo(
     () =>
-      // Sheep and cattle are set down wherever the player likes (lib/stackacres/herd.ts),
-      // so their old districts no longer gate them.
       Array.from(new Set(STACKACRES_LIVESTOCK.map(stockZone)))
         .filter((zone) => isSectorUnlocked(zone, sectors) || stocksInZone(zone).some(isHerdStock))
         .flatMap((zone) =>
@@ -4862,11 +3525,6 @@ function StackAcresFarmScreen({
   );
   const lockedPens = useMemo(() => lockedLivestock(sectors), [sectors]);
 
-  /**
-   * The crops the seed wheel offers: everything the barn holds seed for, best
-   * first, plus whatever is already on the wheel so a pouch that just ran dry
-   * still shows what it was sowing rather than emptying itself.
-   */
   const seedWheelItems = useMemo<SeedWheelItem[]>(() => {
     const crops = STACKACRES_CROPS.filter((crop) => (seedStock[crop] ?? 0) > 0 || crop === seed);
     return crops.map((crop) => ({
@@ -4877,19 +3535,9 @@ function StackAcresFarmScreen({
     }));
   }, [seed, seedStock]);
 
-
-  /** Produce in the barn, in catalogue order so the list never reshuffles. */
-
-  /**
-   * A finger landed on the Deep Woods' brush. The server decides whose trail he
-   * finds (`start-hunt`); the map then plays the hunt against exactly that. With
-   * no Hunting Tag in the pack it is always a rabbit's.
-   */
   const onWorldThicketTap = useCallback(
     (at: TapPoint) => {
       tapAnchor.current = at;
-      // Checked before the request, so a tired player is not sent to the
-      // server for a refusal. The server checks again.
       if (energyAt(energy, new Date()) < drainedEnergy(HUNTING_STALK_ENERGY, levelForXp(skills.fitness))) {
         refusedSound();
         world.current?.floatAt(at, TOO_TIRED_TO_HUNT, "deny");
@@ -4900,8 +3548,6 @@ function StackAcresFarmScreen({
     [act, energy, skills.fitness],
   );
 
-  /** Checked before he swings the axe or clears land, so a tired farmer is
-   *  told so instead of swinging at nothing. The server checks again. */
   const onWorldMaySwing = useCallback(
     (at: TapPoint) => {
       if (energyAt(energy, new Date()) >= drainedEnergy(AXE_SWING_ENERGY, levelForXp(skills.fitness))) return true;
@@ -4912,35 +3558,17 @@ function StackAcresFarmScreen({
     [energy, skills.fitness],
   );
 
-  /**
-   * The farmer has walked up to one of the Homestead's own trees and is
-   * already swinging (the scene plays the swing, and refuses the tap itself
-   * when the tree is still growing back). One tap is one swing.
-   */
   const onWorldTreeTap = useCallback(
     (nodeId: string, at: TapPoint) => {
-      // `act` guesses the swing: the bar, the falling Wood and the float come
-      // with the blow, and a quick run of swings queues instead of being dropped.
       tapAnchor.current = at;
       void act({ action: "chop-tree", nodeId });
     },
     [act],
   );
 
-  /**
-   * A finger landed on one of the Homestead's forage bushes.
-   *
-   * Fires the pick straight off, like a swing at a tree, and the optimistic
-   * layer adds the energy before the server answers
-   * (lib/stackacres/optimistic-actions.ts). A farmer who is already half full
-   * isn't hungry, so the bush is left alone.
-   */
   const onWorldForageTap = useCallback(
     (nodeId: string, at: TapPoint) => {
       const bush = forageNodes.find((node) => node.nodeId === nodeId);
-      // A bare bush says so rather than sending a request the server will
-      // only refuse: the picked-over art is already on screen, so a silent
-      // no-op would read as a dropped tap.
       if (bush && !bush.ready) {
         world.current?.floatAt(at, "Picked over", "deny");
         return;
@@ -4955,7 +3583,6 @@ function StackAcresFarmScreen({
     [act, forageNodes, energy],
   );
 
-  /** A swing at one of the Mine's own boulders. Same split as `onWorldTreeTap`. */
   const onWorldStoneTap = useCallback(
     (nodeId: string, at: TapPoint) => {
       tapAnchor.current = at;
@@ -4964,7 +3591,6 @@ function StackAcresFarmScreen({
     [act],
   );
 
-  /** A swing at something standing on land being cleared. Same split as `onWorldTreeTap`. */
   const onWorldLandTap = useCallback(
     (obstacleId: string, at: TapPoint) => {
       tapAnchor.current = at;
@@ -4973,10 +3599,7 @@ function StackAcresFarmScreen({
     [act],
   );
 
-  // stackacres-scene.ts fires onReady synchronously once the scene is built
-  // and the camera framed -- before Phaser's own render loop has actually
-  // painted that frame to the canvas. Waiting two rAF ticks closes that gap
-  // so the loading overlay doesn't drop a beat before the world.
+  // onReady fires before Phaser has painted the frame, so wait two rAF ticks before lifting the loading board.
   const onWorldReady = useCallback(() => {
     requestAnimationFrame(() =>
       requestAnimationFrame(() => {
@@ -4988,7 +3611,6 @@ function StackAcresFarmScreen({
 
   const bootPhase = useMinHoldFade(!loaded || !worldReady, { minMs: 500, fadeMs: 320 });
 
-  // A return from a card table (?lounge=1) puts the farmer inside the Lounge once the world is up.
   useEffect(() => {
     const handle = world.current;
     if (!worldReady || !arriveInLounge.current || !handle) return;
@@ -4999,7 +3621,6 @@ function StackAcresFarmScreen({
     });
   }, [worldReady]);
 
-  // Callbacks set up once (the pouch claim, a hunt's shot) reach the server through whatever `act` is now.
   useEffect(() => {
     actRef.current = act;
   }, [act]);
@@ -5048,17 +3669,9 @@ function StackAcresFarmScreen({
     void act({ action: "pay-upkeep" });
   }, [canPayUpkeep, nowMs, act]);
 
-  // After every hook above, same position poker-table.tsx gates its own
-  // render at. A full replacement, not an overlay -- the farm itself never
-  // mounts in portrait, so there is nothing underneath to half-render or to
-  // trap a tap on. `useLandscape`'s server snapshot defaults to landscape, so
-  // this never flashes on desktop and only ever shows up on a real portrait
-  // phone once the client has actually checked.
   if (!landscape) {
     return (
       <main className="game-shell sa-rotate">
-        {/* The Homestead itself behind the ask, and a phone tipping onto its side with the
-            farmer walking across it once it lands: the picture says it before the words do. */}
         <div className="sa-rotate-ground" aria-hidden="true" />
         <div className="sa-rotate-card" role="status" aria-live="polite">
           <StackAcresLogo variant="stacked" className="sa-rotate-logo" alt="" aria-hidden="true" />
@@ -5076,12 +3689,6 @@ function StackAcresFarmScreen({
     );
   }
 
-  // Same full-replacement posture as the orientation gate above, and it runs
-  // after that check on purpose: a portrait phone sees "turn sideways" first,
-  // and the splash's own gesture only needs to happen once the farm can
-  // actually render. Data keeps loading underneath it (the fetch effect
-  // already ran on mount), so the farm is ready the instant a player taps
-  // through rather than waiting on the splash's own fade.
   if (!hasStarted) {
     return (
       <StackAcresPlayScreen
@@ -5098,7 +3705,6 @@ function StackAcresFarmScreen({
       />
     );
   }
-
 
   const hasAnimals = liveUnits.some((unit) => isLivestock(unit.stock));
   const showFeedPill = feed > 0 || hasAnimals;
@@ -5193,7 +3799,6 @@ function StackAcresFarmScreen({
           </button>
         </div>
         <div className="sa-hud">
-          {/* The farm clock, in the row with Energy and Gold rather than hanging under it. */}
           <button type="button" className="sa-clock" popoverTarget="sa-forecast" title="Farm time and regional forecast">
             {isNightHour(clockHour) ? <Moon size={14} aria-hidden="true" /> : <Sun size={14} aria-hidden="true" />}
             <strong>{clockLabel(clockHour)}</strong>
@@ -5231,10 +3836,7 @@ function StackAcresFarmScreen({
           </span>
           <span className="gold-balance floor-wallet" data-tour="sa-gold-balance" title="Gold">
             <StackAcresPixelIcon name="coin" />
-            {/* A profile that never arrived (the paired land/unit fetch threw,
-                so the whole /api/stackacres response was discarded) is "we
-                don't know yet," not "zero" -- this once read as broke for a
-                fully funded account. */}
+            {/* A profile that never arrived is "not known yet", not zero. */}
             <strong>{profile?.unlimitedGold ? "∞" : profile ? profile.goldBalance.toLocaleString() : "—"}</strong>
           </span>
           <button type="button" className="sa-music-toggle" aria-label="More" title="Farm menu"
@@ -5254,9 +3856,6 @@ function StackAcresFarmScreen({
       {rainy && <RainNotice inside={inside} />}
 
       <div className="sa-main">
-        {/* The world. Everything after it inside .sa-field is chrome pinned
-            over the canvas; the canvas itself is the only thing that moves
-            when the player drags. */}
         <div
           ref={fieldRef}
           className="sa-field"
@@ -5324,13 +3923,9 @@ function StackAcresFarmScreen({
               smartLit={smart.kind !== "none"}
               rodHeld={belt === "rod"}
               onNearWater={setNearWater}
-              tool={tool}
-              cutter={cutter}
-              viewExpansion={compactNav ? HUD_VIEW_EXPANSION : 1}
               celebrate={celebrate}
               onReady={onWorldReady}
               onGroundTap={onWorldGroundTap}
-              onSoilMoveCommitted={onMoveSoilTileGroup}
               onBarnTap={onWorldBarnTap}
               onSeedSellerTap={onWorldSeedSellerTap}
               onTownBuyerTap={onWorldTownBuyerTap}
@@ -5404,12 +3999,6 @@ function StackAcresFarmScreen({
             </StackAcresLoading>
           )}
 
-
-          {/* The masthead pill (logo, and before that the pen/field counts) that
-              used to sit here is gone -- the signpost below is what a player
-              actually reads on this screen, and it now takes the band this
-              freed up. The page still needs its own heading for the a11y
-              tree, just with no visual footprint to reclaim the space for. */}
           <h1 className="sr-only">StackAcres</h1>
 
           {lastCollect && (
@@ -5418,10 +4007,6 @@ function StackAcresFarmScreen({
             </p>
           )}
 
-          {/* The tool belt, top left. The places list is gone and so is the old
-              tool dock: Shop, Town Board and Workshop are walked up
-              to (Ray, the signpost, the windmill), and the ground is worked with
-              whichever slot is held plus the Use key across from the thumb stick. */}
           <StackAcresKitButton
             seedIcon={seed ? STOCK_ICON[seed] : null}
             canCycle={nextSeed(STACKACRES_CROPS, seedStock, seed) !== null}
@@ -5441,7 +4026,6 @@ function StackAcresFarmScreen({
             }}
           />
 
-          {/* The drawer, the bag and the seed wheel open in one row above the keys (65-stackacres-kit.css). */}
           <div className="sa-kit-stack">
             {kitOpen && front && (
             <StackAcresToolbelt
@@ -5513,7 +4097,6 @@ function StackAcresFarmScreen({
             )}
           </div>
 
-          {/* The bed's "Go to sleep?" card, pinned where the bed was tapped. */}
           {sleepDialog && (
             <StackAcresSleepDialogue at={sleepDialog} onSleep={onSleep} onClose={() => setSleepDialog(null)} />
           )}
@@ -5529,8 +4112,6 @@ function StackAcresFarmScreen({
             />
           )}
 
-          {/* Every conversation the farmer is in, as cards along the bottom: Ivy's dialogs wait for an answer, Ray's
-              word and the townsfolk's lines close themselves. A second speaker's card joins the first. */}
           <StackAcresDialogDock cards={dockCards}>
             {giftDialogue && (
               <StackAcresFriendshipDialogue
@@ -5573,7 +4154,6 @@ function StackAcresFarmScreen({
               />
             )}
           </StackAcresDialogDock>
-
 
         </div>
       </div>
@@ -5726,19 +4306,10 @@ function StackAcresFarmScreen({
           aria-modal="true"
           aria-label="Supply store"
           onMouseDown={(event) => {
-            // The backdrop itself, never a press that bubbled out of the card.
             if (event.currentTarget === event.target) { panelSound(); setShowStore(false); }
           }}
         >
           <div className="sa-store-card">
-            {/* One line: a small Ray portrait, the store's own brand (not his
-                name -- see stackacres-ray-welcome.tsx for where his own voice
-                still lives), and a close key. Used to be a two-line header
-                plus a whole status card (the daily Gold ceiling and Land
-                Maintenance) sitting above the tabs -- StackAcres dropped that
-                ceiling entirely (lib/stackacres/exchange.ts), and Land
-                Maintenance is paid out of Gold when the farm opens, so
-                neither needed a home here. */}
             <header className="sa-store-head">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={rayPortrait("happy")} alt="" className="sa-store-mark" />
@@ -5764,12 +4335,6 @@ function StackAcresFarmScreen({
               </button>
             </header>
 
-            {/* Why some prices in here are struck through. The same rung is
-                named in the Town Contracts sheet, where it is EARNED -- this
-                is where it gets SPENT, and a discount the player cannot see
-                the reason for reads as a pricing glitch rather than as
-                something they were paid. Progress to the next rung rides
-                along because the shop is where wanting it happens. */}
             {(() => {
               const tier = influenceTier(influence);
               const next = nextInfluenceTier(influence);
@@ -5778,9 +4343,6 @@ function StackAcresFarmScreen({
                   <Sparkles size={14} aria-hidden="true" />
                   <strong>{tier.label}</strong>
                   <span>
-                    {/* Named shelves, not "everything" -- the discount reaches
-                        tools, cutters and feed only. See the rung-up banner in
-                        TownContractsModal.tsx for the same wording and why. */}
                     {tier.discountBps > 0
                       ? `${tier.discountBps / 100}% off tools, cutters and feed`
                       : "no discount yet"}
@@ -5865,19 +4427,8 @@ function StackAcresFarmScreen({
                     A hungry pen stops working until you feed it. Keep a shipment in the barn.
                   </p>
                   <div className="sa-stock-cards">
-                    {/* Locked rows are shown greyed rather than dropped. A shelf
-                        that silently shortens teaches nothing: the Bulk
-                        Shipment going missing looks like a bug, whereas the
-                        Bulk Shipment sitting there saying what it wants is the
-                        progression being legible. (The wild-ground rule in
-                        sectors.ts is the opposite and stays so -- that is
-                        about the WORLD, where a padlock floating over a field
-                        would be nonsense; this is a shop.) */}
                     {Object.entries(STACKACRES_FEED).map(([id, item]) => {
                       const lock = evaluateStackAcresShopLock(item, shopProgress);
-                      // Town Favor discount -- same read as the tool tier card
-                      // below, and the same price upgradeStackAcresTool's
-                      // sibling buyStackAcresFeed will actually charge.
                       const price = applyInfluenceDiscount(item.cost, influence);
                       const pending = isPending(`buy-feed:${id}`);
                       return (
@@ -6006,10 +4557,6 @@ function StackAcresFarmScreen({
                     </div>
                   </div>
                   {(() => {
-                    // The ladder is walked one rung at a time and the SERVER
-                    // decides from what -- this only renders the next rung's
-                    // price, so there is no list of rungs here to get out of
-                    // step with the server's own idea of which one is next.
                     const next = nextToolTier(toolTier);
                     const listPrice = toolUpgradePrice(toolTier);
                     if (!next || listPrice === null) {
@@ -6019,22 +4566,11 @@ function StackAcresFarmScreen({
                         </p>
                       );
                     }
-                    // Town Favor discount, read off the same Influence total
-                    // the server will charge against -- see
-                    // influence-tiers.ts and upgradeStackAcresTool's identical
-                    // read server-side.
                     const price = applyInfluenceDiscount(listPrice, influence);
                     const def = stackacresToolTierDef(next);
-                    // `unlimitedGold` makes spendGold a no-op server-side, so
-                    // a profile carrying it can always afford this --
-                    // disabling the button on their balance would be the
-                    // client refusing a purchase the server would have
-                    // allowed.
+                    // Unlimited Gold makes the spend a no-op on the server, so never disable on the balance.
                     const affordable =
                       (profile?.unlimitedGold ?? false) || (profile?.goldBalance ?? 0) >= price;
-                    // Unlimited Gold is a purse exemption, not a progression
-                    // one: the milestone gate is about what the farm has
-                    // done, so it applies to every account the same way.
                     const lock = evaluateStackAcresShopLock(def, shopProgress);
                     return (
                       <div className="sa-stock-cards">
@@ -6043,12 +4579,6 @@ function StackAcresFarmScreen({
                           <img src={def.sprite} alt="" className="sa-tool-art" width={72} height={72} />
                           <h3>{def.label}</h3>
                           <p className="sa-stock-terms">{def.blurb}</p>
-                          {/* The price stays visible while locked,
-                              deliberately -- the sector modal shows its
-                              clearing cost to somebody who does not qualify
-                              yet for the same reason: you cannot decide to
-                              save up for a number you have never been
-                              shown. */}
                           <p className="sa-stock-yield">
                             {price < listPrice && (
                               <span className="sa-stock-was">{listPrice.toLocaleString()}</span>
@@ -6079,9 +4609,6 @@ function StackAcresFarmScreen({
                     brings in extra produce on top.
                   </p>
 
-                  {/* Grass cutters, kept apart from the spades so a spade
-                      never mows the meadow. An owned one gets a Use button,
-                      the same swap the picker beside the Mow key offers. */}
                   {visibleCutters.length > 0 && (
                   <>
                   <StoreShelf icon="ico-scythe">Cut the Grass</StoreShelf>
@@ -6148,7 +4675,6 @@ function StackAcresFarmScreen({
                   </>
                   )}
 
-                  {/* Better hoes and cans. Bought once each; the second of each needs the first. */}
                   {(["hoe", "can"] as const).map((tool) => (
                   <Fragment key={tool}>
                   <StoreShelf icon={tool === "hoe" ? "ico-hoe" : "ico-watering-can"}>{tool === "hoe" ? "Hoes" : "Watering cans"}</StoreShelf>
@@ -6338,9 +4864,6 @@ function StackAcresFarmScreen({
           onClose={() => { panelSound(); setShowContracts(false); }}
         />
       )}
-      {/* The vat's sheet replaces the Workshop while it is up rather than
-          stacking a second scrim over it, so one Escape closes one sheet;
-          closing the vat lands back in the Workshop. */}
       {showMill && millMachine && (
         <StackAcresMillCard
           mill={millMachine}
@@ -6439,9 +4962,6 @@ function StackAcresFarmScreen({
         />
       )}
 
-      {/* Refusals pop up mid-screen, over any open sheet, and fade on their own.
-          The server only ever sends text written for the player
-          (lib/server/public-error.ts). */}
       {error && (
         <p className="sa-notice" role="alert">
           {error}

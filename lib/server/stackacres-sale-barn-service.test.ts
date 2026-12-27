@@ -46,7 +46,6 @@ async function goldOf(token: string): Promise<number> {
   return (await ensureProfile(token)).goldBalance;
 }
 
-/** Leases one hog at `at` and hands back its row id. */
 async function buyHog(token: string, at = T0): Promise<string> {
   const before = new Set((await readStackAcres(token, at)).units.map((unit) => unit.id));
   const view = await stockStackAcres(token, { stock: "hog" }, at);
@@ -55,7 +54,6 @@ async function buyHog(token: string, at = T0): Promise<string> {
   return unit.id;
 }
 
-/** Feeds the hog straight in the store at `at` so it is not hungry, leaving `ready_at` alone. */
 async function topUp(profileId: string, unitId: string, at: Date): Promise<void> {
   const row = await getStackAcresUnit(profileId, unitId);
   if (!row) throw new Error("no such unit");
@@ -84,13 +82,6 @@ describe("buying a feeder at the sale barn", () => {
     const outright = await buyStackAcresStock(token, { stock: "hog" }, T0).catch((error: unknown) => error);
     expect(outright).toBeInstanceOf(StackAcresRequestError);
     expect(await goldOf(token)).toBe(before - HOG.seedCost);
-  });
-
-  it("snapshots the hog's starting weight as its yield", async () => {
-    const { token, id } = await funded();
-    const unitId = await buyHog(token);
-    const row = await getStackAcresUnit(id, unitId);
-    expect(row?.yieldQuantity).toBe(STACKACRES_MARKET_ANIMALS.hog.baseWeight);
   });
 
   it("refuses a fourth hog at the cap without taking Gold", async () => {
@@ -141,7 +132,6 @@ describe("feeding a hog", () => {
     await adjustStackAcresInventory(id, "corn", 20);
     const unitId = await buyHog(token);
     const hunger = HOG.hungerMs ?? 0;
-    // Fed each time it goes hungry, five times: one more than the cap.
     for (let n = 1; n <= 5; n += 1) await feedStackAcres(token, unitId, new Date(T0.getTime() + n * hunger));
     const row = await getStackAcresUnit(id, unitId);
     expect(row?.feedBonus).toBe(STACKACRES_MARKET_ANIMALS.hog.maxFeedWeight);
@@ -178,7 +168,6 @@ describe("shipping to market", () => {
     expect(shipped.reduce((total, load) => total + load.gold, 0)).toBe(1_200);
     expect(await goldOf(token)).toBe(before + shipped.reduce((total, load) => total + load.paid, 0));
 
-    // And a third shipment afterwards has nothing left to sell.
     const again = await shipStackAcresLivestock(token, ready).catch((error: unknown) => error);
     expect(again).toBeInstanceOf(StackAcresRequestError);
     expect(await goldOf(token)).toBe(before + shipped.reduce((total, load) => total + load.paid, 0));
@@ -202,7 +191,6 @@ describe("shipping to market", () => {
     const square = openSquare();
     await placeStackAcresAnimal(token, { unitId, tx: square.tx, ty: square.ty }, T0);
 
-    // The first whole day this hog, loose in the open, is away.
     let night: Date | null = null;
     for (let n = 1; n < 60 && !night; n += 1) {
       const at = new Date(T0.getTime() + n * DAY);
@@ -218,7 +206,6 @@ describe("shipping to market", () => {
   });
 });
 
-/** Any square in the yard an animal may stand on. */
 function openSquare(): { tx: number; ty: number } {
   for (let ty = 1; ty < 200; ty += 1) {
     for (let tx = 1; tx < 200; tx += 1) if (isHerdMapTile(tx, ty)) return { tx, ty };

@@ -35,7 +35,6 @@ async function farmer() {
   return { token, id: profile.id };
 }
 
-/** Lets the first `allowed` energy writes land and loses every one after. */
 function energyWritesLostAfter(allowed: number) {
   let landed = 0;
   vi.mocked(writeStackAcresEnergy).mockImplementation(async (...args) => {

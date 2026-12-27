@@ -3,8 +3,6 @@ import { enterFarm, grantAccess, unlockAdmin } from "./farm";
 
 test.use({ hasTouch: true });
 
-/** The white corners sit on the square he faces only while the adaptive toolkit has something to do there. */
-
 interface TopdownHandle {
   scene: {
     placeFarmer: (area: string, at: { x: number; y: number }) => Promise<void>;
@@ -17,7 +15,6 @@ interface TopdownHandle {
 
 type Handle = { __stackacres: TopdownHandle };
 
-// In the yard, south of the house.
 const YARD_START = { x: 456, y: 496 };
 
 async function openFarm(context: BrowserContext, page: Page) {
@@ -32,7 +29,6 @@ async function openFarm(context: BrowserContext, page: Page) {
     try {
       window.localStorage.setItem("sa-ray-welcomed", "1");
     } catch {
-      // Blocked storage: Ray's welcome would show, and nothing here goes near it.
     }
   });
   await enterFarm(page);
@@ -46,7 +42,6 @@ test("the action button updates the facing tile corners on a touch screen", asyn
   await openFarm(context, page);
   await page.evaluate(() => { (window as unknown as Handle).__stackacres.scene.facing = "up"; });
   await page.evaluate((at) => (window as unknown as Handle).__stackacres.scene.placeFarmer("homestead", at), { x: 888, y: 568 });
-  // Do not call setSmartHighlight: the real React prop must reach the scene.
   await expect(page.locator(".sa-use-key")).toHaveAttribute("data-smart", "Pick");
   await expect(page.locator(".sa-use-key")).not.toHaveClass(/is-away/);
   await expect.poll(() => markVisible(page)).toBe(true);
@@ -78,7 +73,6 @@ test("the corner markers show only while the toolkit has an action, and follow t
     return mark ? { x: mark.x, y: mark.y } : null;
   });
 
-  // Walk one square over; the marker moves with the facing square.
   await page.evaluate(() => (window as unknown as Handle).__stackacres.scene.placeFarmer("homestead", { x: 488, y: 496 }));
   await expect.poll(async () => {
     const at = await page.evaluate(() => {

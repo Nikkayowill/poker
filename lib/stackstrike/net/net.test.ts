@@ -125,7 +125,7 @@ describe("messages from the network", () => {
 
 describe("snapshots", () => {
   function busyState(players: number): SimState {
-    const state = createState(11, "vanguard", ARENA, undefined, players);
+    const state = createState(11, ARENA, undefined, players);
     state.wave.number = 18;
     state.wave.breakLeft = 0.1;
     for (let i = 0; i < 60 * 40; i += 1) {
@@ -165,7 +165,7 @@ describe("snapshots", () => {
   }, 30_000);
 
   it("rebuilds the walls when a door opens", () => {
-    const state = createState(3, "vanguard", ARENA, undefined, 2);
+    const state = createState(3, ARENA, undefined, 2);
     const decode = snapshotDecoder(ARENA);
     const before = decode(JSON.parse(JSON.stringify(encodeSnapshot(state))), []).walls.length;
     const door = ARENA.doors?.[0];
@@ -176,7 +176,7 @@ describe("snapshots", () => {
   });
 
   it("follows the host to the Town Square when the bus goes, and back to the farm for a new run", () => {
-    const state = createState(3, "vanguard", ARENA, undefined, 2);
+    const state = createState(3, ARENA, undefined, 2);
     const decode = snapshotDecoder(ARENA);
     const send = () => decode(JSON.parse(JSON.stringify(encodeSnapshot(state))), []);
     expect(send().arena).toBe(ARENA);
@@ -191,7 +191,7 @@ describe("snapshots", () => {
   });
 
   it("treats a snapshot with no map named as the farm", () => {
-    const state = createState(3, "vanguard", ARENA, undefined, 2);
+    const state = createState(3, ARENA, undefined, 2);
     const body = JSON.parse(JSON.stringify(encodeSnapshot(state))) as { chapter?: number };
     delete body.chapter;
     expect(snapshotDecoder(ARENA)(body, []).arena).toBe(ARENA);
@@ -412,8 +412,8 @@ describe("a run", () => {
 
 describe("the sim stays untouched by the net layer", () => {
   it("steps a state the same whether or not it is sent anywhere", () => {
-    const a = createState(5, "vanguard", ARENA, undefined, 2);
-    const b = createState(5, "vanguard", ARENA, undefined, 2);
+    const a = createState(5, ARENA, undefined, 2);
+    const b = createState(5, ARENA, undefined, 2);
     for (let i = 0; i < 300; i += 1) {
       step(a, [walkRight, NO_INPUT], STEP_SECONDS);
       step(b, [walkRight, NO_INPUT], STEP_SECONDS);
@@ -427,8 +427,8 @@ describe("the sim stays untouched by the net layer", () => {
 describe("drawing between two pictures", () => {
   it("puts things part of the way along, and snaps what the game moved", async () => {
     const { blendStates } = await import("./interpolate");
-    const a = createState(1, "vanguard", ARENA, undefined, 2);
-    const b = createState(1, "vanguard", ARENA, undefined, 2);
+    const a = createState(1, ARENA, undefined, 2);
+    const b = createState(1, ARENA, undefined, 2);
     b.players[0].pos = { x: a.players[0].pos.x + 40, y: a.players[0].pos.y };
     b.players[1].pos = { x: a.players[1].pos.x + 900, y: a.players[1].pos.y };
     b.events.push({ type: "wave", number: 2 });

@@ -3,29 +3,14 @@ import { SHADOW_SMOOTHNESS, sortAt } from "./depth";
 import { CHARACTER_ORIGIN_Y } from "@/lib/stackacres-td/character-frame";
 import { advance, findPath, type Grid, type Point } from "@/lib/stackacres-td/movement";
 
-/**
- * Earl, the hired hand (lib/stackacres/hired-hand.ts), on the Homestead.
- *
- * The server has already done the work by the time he moves: each chores pass
- * answers with the beds he watered and picked, and this walks him to each one
- * in turn and acts it out. Nothing here waits on him or changes what the farm
- * holds. Between jobs he waits by the barn.
- *
- * The art is `characters/earl`, the same rig as the farmer and Ray, so its tags
- * are `walk_{dir}`, `water_{dir}`, `harvest_{dir}` and `idle_{dir}`.
- */
-
 export type HandJobKind = "water" | "harvest";
 
 type Dir = "down" | "up" | "left" | "right";
 
-/** By the barn. Bottom-centre, map pixels. */
 export const HAND_HOME: Point = { x: 716, y: 392 };
 const SPEED = 46;
 const WORK_MS = 1_100;
-/** Beds still to visit. Older ones are dropped past this: the farm already shows them done. */
 const MAX_QUEUE = 8;
-/** He stands this far below the bed he works, so he is not drawn on top of the crop. */
 const STAND_BELOW = 10;
 
 export class HandRig {
@@ -37,7 +22,6 @@ export class HandRig {
   private dir: Dir = "down";
   private jobs: { at: Point; kind: HandJobKind }[] = [];
   private working: { kind: HandJobKind; until: number } | null = null;
-  /** What he does once the path he is on runs out. */
   private pending: HandJobKind | null = null;
   private goingHome = false;
 
@@ -53,7 +37,6 @@ export class HandRig {
     this.build(area);
   }
 
-  /** Draws him for the area just entered. Only the Homestead has him. */
   build(area: string): void {
     if (this.sprite?.active) this.sprite.destroy();
     if (this.shadow?.active) this.shadow.destroy();
@@ -67,14 +50,12 @@ export class HandRig {
     this.play(this.working ? `${this.working.kind}_${this.dir}` : this.path.length > 0 ? `walk_${this.dir}` : `idle_${this.dir}`);
   }
 
-  /** The beds a pass just worked, in the order he should walk them. */
   queue(jobs: { at: Point; kind: HandJobKind }[]): void {
     if (!this.hired) return;
     this.jobs = [...this.jobs, ...jobs.map((job) => ({ at: { x: job.at.x, y: job.at.y + STAND_BELOW }, kind: job.kind }))].slice(-MAX_QUEUE);
     this.goingHome = false;
   }
 
-  /** Each frame on the Homestead. */
   update(time: number, delta: number, grid: Grid, reducedMotion: boolean): void {
     if (!this.sprite || !this.hired) return;
     if (this.working) {
@@ -126,7 +107,6 @@ export class HandRig {
     }
   }
 
-  /** Whether he is on the map being looked at. */
   get drawn(): boolean {
     return this.sprite !== null;
   }
@@ -135,7 +115,6 @@ export class HandRig {
     return { ...this.at };
   }
 
-  /** Walking to a bed, working one, or with beds still to visit. */
   get busy(): boolean {
     return this.working !== null || this.pending !== null || this.jobs.length > 0;
   }

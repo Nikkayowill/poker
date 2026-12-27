@@ -31,8 +31,6 @@ describe("touchedUnitIds", () => {
     const a = unit({ id: "a" });
     const b = unit({ id: "b" });
     const before = [a, b];
-    // Same shape as predictStackAcresAction's own convention: an unchanged
-    // unit is the SAME object, a changed one is a new one.
     const bWatered = unit({ id: "b", isWatered: true, thirstyAt: null });
     const after = [a, bWatered];
 

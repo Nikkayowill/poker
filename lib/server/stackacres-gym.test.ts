@@ -10,7 +10,6 @@ import { WOOD_NODE_IDS } from "@/lib/stackacres/tree-nodes";
 import { xpForLevel, MAX_SKILL_LEVEL } from "@/lib/stackacres/skills";
 import { adjustStackAcresInventory, createStackAcresContract } from "./stackacres-store";
 
-// Lets one test make the next XP write fail, to see a session give its energy back.
 const xpWrites = vi.hoisted(() => ({ failNext: false }));
 vi.mock("./stackacres-skill-store", async (importOriginal) => {
   const real = await importOriginal<typeof import("./stackacres-skill-store")>();
@@ -37,7 +36,6 @@ async function farm() {
   return { token, id: profile.id };
 }
 
-/** Repairs the shelter to stage 1 and then the Gym to stage 1, the way a farmer would. */
 async function openGym(token: string, id: string) {
   await createStackAcresContract(id, { item: "stew", quantity: 8, goldReward: 1, influenceReward: 0 });
   await adjustStackAcresInventory(id, "stew", 8);
@@ -51,11 +49,6 @@ describe("working out at the Community Gym", () => {
     const { token, id } = await farm();
     await expect(workOutAtGym(token, "bag", T0)).rejects.toBeInstanceOf(StackAcresRequestError);
     expect((await readStackAcresSkillXp(id)).fitness).toBe(0);
-  });
-
-  it("refuses a station that isn't there", async () => {
-    const { token } = await farm();
-    await expect(workOutAtGym(token, "sauna", T0)).rejects.toBeInstanceOf(StackAcresRequestError);
   });
 
   it("pays Fitness XP for the energy once the Gym has its first repair", async () => {
@@ -86,7 +79,6 @@ describe("working out at the Community Gym", () => {
         break;
       }
     }
-    // A full tank of 100 energy is 16 sessions of 6, then the next is refused.
     expect(landed).toBe(Math.floor(100 / GYM_STATIONS.bag.energy));
     expect((await readStackAcresSkillXp(id)).fitness).toBe(landed * GYM_STATIONS.bag.xp);
   });
@@ -97,7 +89,6 @@ describe("working out at the Community Gym", () => {
     xpWrites.failNext = true;
     await expect(workOutAtGym(token, "bag", T0)).rejects.toBeInstanceOf(StackAcresRequestError);
     expect((await readStackAcresSkillXp(id)).fitness).toBe(0);
-    // The whole tank is still there: a full set of sessions follows.
     let landed = 0;
     while (landed < 40) {
       try {

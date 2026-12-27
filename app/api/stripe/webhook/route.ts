@@ -26,9 +26,8 @@ import { enforceRateLimit } from "@/lib/server/rate-limit";
 export const runtime = "nodejs";
 
 /**
- * A refunded or disputed Gold purchase takes its Gold back. Live payments only:
- * a test payment credits a separate test balance and is never reversed here.
- * A payment that was not a Gold purchase, or was already reversed, does nothing.
+ * Takes back the Gold of a refunded or disputed live purchase. Does nothing for test payments, other purchases, or
+ * one already reversed.
  */
 async function takeBackGold(
   stripe: Stripe,
@@ -52,29 +51,8 @@ async function giveBackGold(stripe: Stripe, mode: StripeMode, paymentIntentId: s
   if (returned !== null) console.info("stripe.gold_restored", { sessionId, returned });
 }
 
-/**
- * One endpoint for every payment shape (Gold purchases, one-time support,
- * and the full monthly-subscription lifecycle), distinguished by event
- * type, and for checkout.session.completed, by `metadata.kind`/
- * `session.mode` set at Checkout creation time (see
- * app/api/stripe/checkout-session/route.ts).
- *
- * It is also one endpoint for both live and test mode: Stripe supports
- * registering the same URL twice, once per mode, each with its own signing
- * secret. Raw-body signature verification happens first, unconditionally;
- * every other line only runs once one of the two secrets has verified the
- * body, and which secret verified it is the only thing that decides live
- * vs test for the rest of the request. A live-signed body cannot verify
- * against the test secret or vice versa (different HMAC keys), so trying
- * both in turn is safe and never ambiguous. event.livemode is then checked
- * against that same conclusion as a sanity cross-check, not a second source
- * of truth: nothing here ever lets the request itself pick a mode.
- */
 export async function POST(request: NextRequest) {
-  // Signature verification below is the real gate; this is only defense in
-  // depth against a flood of junk requests forcing a raw-body read + HMAC
-  // check per hit. Generous, since a real sale can fire a burst of genuine
-  // events from Stripe's own IPs in a short window.
+  // The signature check below is the real gate; this only caps the cost of a flood of junk.
   const limited = await enforceRateLimit(request, "stripe:webhook", 120, 60 * 1000);
   if (limited) return limited;
 
@@ -95,7 +73,6 @@ export async function POST(request: NextRequest) {
       event = liveStripe.webhooks.constructEvent(rawBody, signature, liveSecret);
       mode = "live";
     } catch {
-      // Not signed with the live secret; fall through to try test.
     }
   }
   const testStripe = stripeTestClient();
@@ -104,7 +81,6 @@ export async function POST(request: NextRequest) {
       event = testStripe.webhooks.constructEvent(rawBody, signature, testSecret);
       mode = "test";
     } catch {
-      // Matched neither secret.
     }
   }
   if (!event || !mode) {
@@ -116,9 +92,8 @@ export async function POST(request: NextRequest) {
 
   const ack = () => NextResponse.json({ received: true });
   const stripe = mode === "live" ? liveStripe! : testStripe!;
-  // Stripe's own event ordering, not our arrival order: retries and
-  // redeliveries can arrive out of order, and syncSubscriptionState's
-  // recency guard compares against this, never Date.now().
+  // Stripe's event time, not arrival time: redeliveries come out of order and syncSubscriptionState compares
+  // against this.
   const eventCreatedAt = new Date(event.created * 1000);
   const eventType = event.type;
 
@@ -126,11 +101,6 @@ export async function POST(request: NextRequest) {
     switch (event.type) {
       case "checkout.session.completed":
       case "checkout.session.async_payment_succeeded": {
-        // async_payment_succeeded only fires for delayed methods (bank
-        // debits, vouchers) if such a payment_method_type were ever enabled.
-        // This app only offers "card", which never takes that path, but
-        // the handler costs nothing to keep in place against a future
-        // payment method change.
         const session = event.data.object as Stripe.Checkout.Session;
         if (session.mode === "subscription") {
           if (typeof session.subscription !== "string") return ack();
@@ -145,8 +115,8 @@ export async function POST(request: NextRequest) {
           const { session: verified, tier, profileId } = await verifiedGoldSession(session.id, undefined, mode);
           if (verified.payment_status !== "paid") return ack();
           if (mode === "test" && !isTestPurchaseAllowed(profileId)) return ack();
-          // Refunded (never fulfilled) if the collected billing address is
-          // in a restricted state; see enforceGoldBillingRestriction.
+          // Refunded instead of fulfilled when the billing address is in a restricted state; see
+          // enforceGoldBillingRestriction.
           if (await enforceGoldBillingRestriction(verified, mode)) return ack();
           await fulfillStripePayment(verified.id, profileId, tier.goldAmount, {
             kind: "gold_purchase",
@@ -164,10 +134,8 @@ export async function POST(request: NextRequest) {
         if (session.metadata?.kind !== "support_one_time") return ack();
         const { session: verified, tier, profileId } = await verifiedSupportSession(session.id, undefined, mode);
         if (verified.payment_status !== "paid") return ack();
-        // A test-mode event for a profile not on the allowlist is
-        // acknowledged (so Stripe stops retrying) but never fulfilled.
-        // Ordinary players are never on this list, so this only ever blocks
-        // a stray test event.
+        // A test event for a profile off the allowlist is acknowledged, so Stripe stops retrying, but never
+        // fulfilled.
         if (mode === "test" && !isTestPurchaseAllowed(profileId)) return ack();
         await fulfillStripePayment(verified.id, profileId, null, {
           kind: "support_one_time",
@@ -187,14 +155,11 @@ export async function POST(request: NextRequest) {
       case "invoice.payment_failed": {
         const invoice = event.data.object as Stripe.Invoice;
         const subscriptionId = invoice.parent?.subscription_details?.subscription;
-        // A one-off invoice (not tied to a subscription) isn't ours.
         if (!subscriptionId || typeof subscriptionId !== "string") return ack();
         await syncSubscriptionState(stripe, subscriptionId, mode === "live", eventCreatedAt);
         return ack();
       }
-      // A refunded or disputed StackAcres purchase takes its access back. Only a
-      // full refund does; a partial one leaves the farm open. Other payments'
-      // charges also arrive here and match nothing, which is a no-op.
+      // Only a full refund removes StackAcres access. Other payments' charges also arrive here and match nothing.
       case "charge.refunded": {
         const charge = event.data.object as Stripe.Charge;
         if (charge.refunded && typeof charge.payment_intent === "string") {

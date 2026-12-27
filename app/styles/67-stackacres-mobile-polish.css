@@ -9,9 +9,8 @@
   overscroll-behavior: none;
 }
 
-/* The Phaser surface owns tile gestures (including drags and rapid tool taps),
-   while DOM controls use manipulation to retain their normal press behavior
-   without a legacy tap delay. */
+/* The Phaser surface owns tile gestures (including drags and rapid tool taps), while DOM controls
+   use manipulation to retain their normal press behavior without a legacy tap delay. */
 .sa-shell .sa-world { touch-action: none; }
 .sa-shell :is(
   .sa-belt-slot,
@@ -19,7 +18,6 @@
   .sa-kit-key,
   .sa-use-key,
   .sa-field-hunt,
-  .sa-hud-more-btn,
   .floor-back,
   .htp-trigger
 ) {

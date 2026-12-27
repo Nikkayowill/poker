@@ -1,8 +1,6 @@
 import { expect, test, type Page } from "./fixtures";
 import { admitGuest, openSave, standAt } from "./farm";
 
-/** Tapping a townsperson who doesn't trade puts their card in the dialog dock with Chat as the only choice. Walking up to them shows a greeting over their head and opens nothing. */
-
 interface TopdownHandle {
   scene: {
     placeFarmer: (area: string, at: { x: number; y: number }) => Promise<void>;
@@ -23,7 +21,6 @@ async function inTown(page: Page, hour: number) {
 }
 
 test("walking up to a townsperson does not open their dialogue", async ({ context, page }) => {
-  // With reduced motion the greeting fires as soon as he is within reach, so this does not depend on how the townsperson wanders.
   await page.emulateMedia({ reducedMotion: "reduce" });
   await admitGuest(context);
   await openSave(page, { hour: 11 });
@@ -69,7 +66,6 @@ test("tapping a townsperson starts a conversation, and the farmer picks what to 
   const said = card.locator(".sa-speech-line .sr-only");
   await expect(said).not.toHaveText("");
   const first = await said.textContent();
-  // Topics to bring up, never more than two, and a way to leave.
   await expect(choices.filter({ hasText: "See you" })).toHaveCount(1);
   expect(await choices.count()).toBeLessThanOrEqual(4);
 

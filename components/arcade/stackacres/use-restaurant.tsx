@@ -22,17 +22,9 @@ import { RestaurantSaleSheet } from "./restaurant-sale-sheet";
 import type { ContractActionResult } from "./TownContractsModal";
 import type { RestaurantGhost, RestaurantTap } from "./world-contract";
 
-/**
- * Everything the restaurant puts on the farm screen: the sale sheet, the desk, arranging, cooking, and the strip
- * of open orders along the top while the farmer is in the room. While he is there it also tells the server so,
- * which is what has the shift played out ticket by ticket instead of being worked out in one go.
- */
-
 const TICK_MS = 500;
-/** How often the server is told he is still in the room, and how long before the doors open that starts. */
 const ATTEND_EVERY_MS = 15_000;
 const ATTEND_AHEAD_MS = 20_000;
-/** Left between the server starting its clock on a round and the round being handed in. */
 const HAND_IN_MARGIN_MS = 150;
 const NOTICE_MS = 3_500;
 const SHOWN_TICKETS = 4;
@@ -57,12 +49,11 @@ interface Cooking {
   dish: DishId;
   /** Set once the round is handed in or walked away from, so neither happens twice. */
   over: boolean;
-  /** The kitchen's answer to taking the ticket. */
   taken: Promise<ContractActionResult>;
   takenAt: number;
 }
 
-export interface RestaurantShell {
+interface RestaurantShell {
   scene: RestaurantState | null;
   ghost: RestaurantGhost | null;
   buildMode: boolean;
@@ -92,7 +83,6 @@ export function useRestaurant({
   venue: Venue;
   onEnter: () => void;
   onDismissSale: () => void;
-  /** The farmer is in the room. */
   here: boolean;
   gold: number;
   unlimitedGold: boolean;
@@ -188,7 +178,6 @@ export function useRestaurant({
   const serving = live !== null && inService(live, now);
   const arrange = useRestaurantArrange({ active: active && !!view?.owned, serving, state, gold, unlimitedGold, act, farmerTile });
 
-  /** Puts the ticket back, once the kitchen has answered about taking it. */
   const walkAway = useCallback(
     (from: Cooking) => {
       if (from.over) return;
@@ -201,7 +190,6 @@ export function useRestaurant({
     if (cookingRef.current) walkAway(cookingRef.current);
     setCooking(null);
   }, [walkAway]);
-  // Out of the room by whatever way: the pan is let go.
   useEffect(() => {
     if (here) return;
     const left = cookingRef.current;
@@ -211,7 +199,6 @@ export function useRestaurant({
     return () => window.clearTimeout(timer);
   }, [here, walkAway]);
 
-  /** The last round on its way to the server: the next ticket is asked for after it lands. */
   const handingIn = useRef<Promise<unknown>>(Promise.resolve());
   const startCooking = useCallback(
     (step: CookStep) => {
@@ -300,7 +287,6 @@ export function useRestaurant({
   );
   const onStaffTap = useCallback((name: string) => setDesk({ tab: "staff", focus: name }), []);
 
-  // The room draws anything just put down in its new place without waiting for the server.
   const { layout } = arrange;
   const scene = useMemo(() => (state && layout && layout !== state.layout ? { ...state, layout: [...layout] } : state), [state, layout]);
 
@@ -378,7 +364,6 @@ export function useRestaurant({
   return { scene, ghost: arrange.ghost, buildMode: arrange.buildMode, onBuildTap: arrange.onBuildTap, cancel: arrange.cancel, onTap, onStaffTap, ui };
 }
 
-/** The shift, who is waiting and the orders that still need the kitchen, or what stops the doors opening. */
 function RoomStrip({ state, now, notice }: { state: RestaurantState; now: number; notice: string | null }) {
   const { employee } = state.shift;
   const { title, fix } = employee

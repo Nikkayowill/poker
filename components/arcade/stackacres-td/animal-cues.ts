@@ -1,8 +1,7 @@
 /**
  * The bubbles over the farm's animals: the emote bubble's own shape (the common
  * atlas's `emote_*` frames) with what the animal wants or has inside it. Small
- * pixel grids drawn to a canvas texture once and reused, the way
- * quarry-sprites.ts draws the woods' animals.
+ * pixel grids drawn to a canvas texture once and reused.
  */
 
 import type * as Phaser from "phaser";

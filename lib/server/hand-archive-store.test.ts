@@ -15,12 +15,6 @@ const KING: Card = { rank: "K", suit: "spades" };
 const SEVEN: Card = { rank: "7", suit: "hearts" };
 const DEUCE: Card = { rank: "2", suit: "clubs" };
 
-/**
- * A completed hand between two seated humans, built the same way the other
- * bookkeeping tests build one: a real createGame() table with the fields the
- * archiver reads set directly. `street` and seat `status` are what decide
- * whether cards were shown, so they are the point of every case below.
- */
 async function twoHandedHand(options: {
   heroToken: string;
   villainToken: string;
@@ -53,7 +47,6 @@ async function twoHandedHand(options: {
   villain.committed = 500;
   villain.status = options.villainStatus;
 
-  // Everyone else sat this hand out.
   for (const seat of state.seats.slice(2)) {
     seat.holeCards = [];
     seat.status = "out";
@@ -98,7 +91,6 @@ describe("archiveCompletedHand", () => {
     expect(hand).not.toBeNull();
     expect(hand?.pot).toBe(1000);
     expect(hand?.reachedShowdown).toBe(true);
-    // The four seats that were not dealt in are not players in this hand.
     expect(hand?.players).toHaveLength(2);
     expect(hand?.players.map((player) => player.displayName).sort()).toEqual(["Hero", "Villain"]);
   });
@@ -118,8 +110,6 @@ describe("archiveCompletedHand", () => {
   });
 
   it("never replays cards that were mucked, not even to the hand's winner", async () => {
-    // The villain folded, so the hand ended without a genuine showdown. Those
-    // cards were never public and no amount of elapsed time makes them so.
     const state = await twoHandedHand({
       heroToken,
       villainToken,
@@ -133,7 +123,6 @@ describe("archiveCompletedHand", () => {
     expect(villain?.cardsWereShown).toBe(false);
     expect(villain?.holeCards).toBeNull();
 
-    // The hero still gets their own cards back -- that is the whole feature.
     const hero = hand?.players.find((player) => player.isMine);
     expect(hero?.displayName).toBe("Hero");
     expect(hero?.holeCards).toEqual([ACE, KING]);
@@ -150,7 +139,6 @@ describe("archiveCompletedHand", () => {
     const heroView = await getArchivedHand(heroId, state.id, 1);
     const villainView = await getArchivedHand(villainId, state.id, 1);
 
-    // One stored row, two different redactions of it.
     expect(heroView?.players.find((p) => p.displayName === "Hero")?.holeCards).toEqual([ACE, KING]);
     expect(heroView?.players.find((p) => p.displayName === "Villain")?.holeCards).toBeNull();
     expect(villainView?.players.find((p) => p.displayName === "Villain")?.holeCards).toEqual([SEVEN, DEUCE]);
@@ -166,8 +154,6 @@ describe("archiveCompletedHand", () => {
     });
 
     const stranger = (await ensureProfile(randomUUID())).id;
-    // Same answer as a hand number that was never played: a stranger learns
-    // nothing about a table they never sat at.
     expect(await getArchivedHand(stranger, state.id, 1)).toBeNull();
     expect(await getArchivedHand(stranger, state.id, 999)).toBeNull();
   });
@@ -180,7 +166,6 @@ describe("archiveCompletedHand", () => {
       villainStatus: "active",
     });
 
-    // Re-archiving the same completed state, as a retried sibling would.
     await archiveCompletedHand(state);
     await archiveCompletedHand(state);
 
@@ -196,7 +181,6 @@ describe("archiveCompletedHand", () => {
       villainStatus: "active",
     });
 
-    // The live aggregate rolls straight into the next hand.
     state.handNumber = 2;
     state.community = [];
     state.winners = [];
@@ -234,9 +218,6 @@ describe("listHandHistory", () => {
     const villainToken = randomUUID();
     const heroId = (await ensureProfile(heroToken)).id;
 
-    // Archived back-to-back, so these share an endedAt. A cursor that were
-    // only a timestamp would page straight past the whole tied group and
-    // drop hands out of the player's history silently.
     const played: string[] = [];
     for (let i = 0; i < 5; i += 1) {
       const state = await twoHandedHand({ heroToken, villainToken, street: "showdown", villainStatus: "active" });
@@ -252,11 +233,10 @@ describe("listHandHistory", () => {
       seen.push(...page.entries.map((entry) => entry.gameId));
       cursor = page.nextCursor;
       pages += 1;
-      expect(pages).toBeLessThan(10); // a cursor that never advances would loop forever
+      expect(pages).toBeLessThan(10);
     } while (cursor);
 
     expect(seen.sort()).toEqual([...played].sort());
-    // Every hand exactly once: no duplicates from a cursor that stalls.
     expect(new Set(seen).size).toBe(seen.length);
   });
 
@@ -266,8 +246,6 @@ describe("listHandHistory", () => {
     const heroId = (await ensureProfile(heroToken)).id;
     await twoHandedHand({ heroToken, villainToken, street: "showdown", villainStatus: "active" });
 
-    // The middle field reaches a PostgREST or(...) filter, whose grammar is
-    // commas and parentheses. None of these may be taken as a cursor.
     for (const cursor of [
       "not-a-cursor",
       "2026-08-03T12:00:00.000Z|not-a-uuid|1",

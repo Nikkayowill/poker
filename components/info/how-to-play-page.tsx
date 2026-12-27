@@ -86,17 +86,6 @@ const HAND_RANKINGS: Array<{ name: string; description: string; cards: RankingCa
   },
 ];
 
-/**
- * Rules reference, not a tutorial overlay -- a player looking this up already
- * has a table open in another tab. Reuses the /legal shell like About and
- * Help; the only addition is `.info-page-section h2`/`ol`/`ul` styling in
- * 47-site-info.css, since 35-legal.css only ever styled a flat run of <p>s.
- *
- * The blinds list renders straight from TIER_CONFIG rather than being typed
- * out, on purpose -- a static copy of the ladder is exactly the kind of
- * number that goes stale the next time a tier's blinds get retuned and
- * nobody remembers this page also has a copy of them.
- */
 export function HowToPlayPage() {
   return (
     <main className="legal-page">

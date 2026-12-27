@@ -1,28 +1,6 @@
 import { expect, test, type APIRequestContext } from "./fixtures";
 import { admitWithGold, doorOf, enterFarm, propCentre, standAt, unlockAdmin } from "./farm";
 
-/**
- * Ray's shelf, gated on what the farm has done -- from the outside.
- *
- * WHAT ONLY A BROWSER CAN ANSWER, and therefore all this spec tries to:
- *
- *   * a locked row really renders as a row -- greyed, named, priced and
- *     carrying the one line that says what to go and do -- rather than
- *     vanishing off the shelf;
- *   * and the gate really is a SERVER gate. Every unit test around it calls
- *     the service directly; this sends the request the greyed-out button
- *     cannot send, over real HTTP, and checks that the purse did not move.
- *     That second half is the whole security claim, and a disabled attribute
- *     is not evidence for it.
- *
- * The arithmetic of which rows open when is covered in
- * lib/stackacres/shop-locks.test.ts against every farm shape; this file only
- * needs one farm, the brand-new one, because that is the only shape where the
- * locks are visible at all.
- */
-
-/** The barn on the Homestead, and the shop counter inside it. Prop
- *  coordinates are centre-x, bottom-y. */
 const BARN_DOOR = doorOf("homestead", "barn");
 const BARN_COUNTER = propCentre("barn", "barn");
 const WALK_MS = 4_000;
@@ -51,15 +29,10 @@ test("Ray refuses a locked row over HTTP, not just in the browser", async ({ bro
   try {
     await unlockAdmin(adminContext.request);
 
-    // Deliberately rich and deliberately landless: the exact account the gate
-    // exists for. A StackChips purse is shared with the poker tables, so
-    // price alone has never asked anything of the farm.
     await admitWithGold(farmerContext, adminContext.request, 5_000_000);
     const api = farmerContext.request;
     const before = await goldOf(api);
 
-    // The volume feed. Well-formed, real item id, plenty of Gold -- and the
-    // farm has never kept a sheep.
     const bulk = await api.post("/api/stackacres/actions", {
       data: { action: "buy-feed", itemId: "bulk_shipment", quantity: 1 },
     });
@@ -68,9 +41,6 @@ test("Ray refuses a locked row over HTTP, not just in the browser", async ({ bro
       error: "Ray won't sell you a Bulk Shipment yet. Requires: Buy a Sheep Pen.",
     });
 
-    // The equipment ladder names no rung in its request -- the server walks
-    // it -- so this is the same attack with nothing at all to tamper with,
-    // and it still stops.
     const rung = await api.post("/api/stackacres/actions", { data: { action: "upgrade-tool" } });
     expect(rung.status()).toBe(409);
     expect(((await rung.json()) as { error?: string }).error).toContain("Iron Shovel");
@@ -85,8 +55,6 @@ test("Ray refuses a locked row over HTTP, not just in the browser", async ({ bro
     expect(view.feed).toBe(0);
     expect(view.tool).toBe("trowel");
 
-    // And the row that is NOT gated still sells, so this is a gate rather
-    // than a shelf that has stopped working.
     const sack = await api.post("/api/stackacres/actions", {
       data: { action: "buy-feed", itemId: "feed_sack", quantity: 1 },
     });
@@ -102,26 +70,18 @@ test("the supply store shows a locked row greyed, named and told what it wants",
   browser,
 }) => {
   const adminContext = await browser.newContext();
-  // Landscape: the farm is a landscape-first surface and the store sheet is
-  // what this test is looking at.
   const farmerContext = await browser.newContext({ viewport: { width: 1280, height: 720 } });
   try {
     await unlockAdmin(adminContext.request);
     await admitWithGold(farmerContext, adminContext.request, 5_000_000);
 
     const page = await farmerContext.newPage();
-    // Ray's welcome is a first-visit localStorage flag and a fresh context
-    // always gets it; skipping it from the start is steadier than racing the
-    // card that sits over the very world this test has to tap.
     await page.addInitScript(() => window.localStorage.setItem("sa-ray-welcomed", "1"));
     await enterFarm(page);
     await page.waitForTimeout(1500);
 
-    // The store is behind the barn door: tap the barn to walk in, then tap
-    // the counter inside. See tests/e2e/stackacres-house.spec.ts.
     await page.waitForFunction(() => Boolean((window as unknown as { __stackacres?: unknown }).__stackacres));
     await page.waitForTimeout(1500);
-    // Stood in front of the door, so it is in the open middle of the screen and not under an HUD card.
     await standAt(page, "homestead", { x: BARN_DOOR.x, y: BARN_DOOR.y + 56 });
     await page.waitForTimeout(800);
     await tapWorld(page, BARN_DOOR);
@@ -131,8 +91,6 @@ test("the supply store shows a locked row greyed, named and told what it wants",
     const sheet = page.getByRole("dialog", { name: "Supply store" });
     await expect(sheet).toBeVisible();
 
-    // Feed is its own tab now -- one of five shelves instead of the whole
-    // sheet stacked in one scroll.
     await sheet.getByRole("tab", { name: "Feed" }).click();
 
     // The Bulk Shipment is still ON the shelf. Hiding it would make the
@@ -142,24 +100,17 @@ test("the supply store shows a locked row greyed, named and told what it wants",
     await expect(bulk).toBeVisible();
     await expect(bulk).toHaveClass(/is-locked/);
     await expect(bulk.getByText("Requires: Buy a Sheep Pen")).toBeVisible();
-    // Priced while locked, on purpose -- you cannot decide to save up for a
-    // number you have never been shown.
     await expect(bulk.locator(".sa-store-cost").first()).toHaveText("280");
     await expect(bulk.getByRole("button", { name: "Locked" })).toBeDisabled();
 
-    // The cheapest shipment is the shelf's floor and carries no gate at all.
     const sack = sheet.locator(".sa-stock-card", { hasText: "Feed Sack" });
     await expect(sack).not.toHaveClass(/is-locked/);
     await expect(sack.getByRole("button", { name: /^Buy 1,/ })).toBeEnabled();
 
-    // The equipment rung counts milestones instead of naming one quest, so
-    // its hint says how far along the farm is as well as what is next.
     await sheet.getByRole("tab", { name: "Tools" }).click();
     const rung = sheet.locator(".sa-stock-card", { hasText: "Iron Shovel" });
     await expect(rung).toHaveClass(/is-locked/);
     await expect(rung.getByText(/Requires 1 farm milestone \(0 done\)/)).toBeVisible();
-    // The Crop Fields stopped being a 15,000 Gold purchase: they are overgrown
-    // ground the player breaks with the hoe, so the label names the act.
     await expect(rung.getByText(/next: Break ground in the Crop Fields/)).toBeVisible();
     await expect(rung.getByRole("button", { name: "Locked" })).toBeDisabled();
   } finally {

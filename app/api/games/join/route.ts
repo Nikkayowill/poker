@@ -41,10 +41,6 @@ export async function POST(request: NextRequest) {
     let profile = resolved.profile;
 
     const alreadySeated = loaded.seats.some((seat) => seat.ownerToken === token);
-    // As in quick-play, every seat claim is a real buy-in: chips are
-    // redeemable for Gold on cash-out, so a free seat would be a faucet.
-    // An already-seated player isn't buying a new one, so they skip the
-    // eligibility check but still get a clamped buy-in.
     const tierEntry = resolveTierEntry(
       request,
       token,

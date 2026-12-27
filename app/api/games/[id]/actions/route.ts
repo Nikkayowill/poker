@@ -14,12 +14,6 @@ import { publicErrorMessage } from "@/lib/server/public-error";
 
 export const runtime = "nodejs";
 
-/**
- * The action itself, plus the version of the state the player was looking at
- * when they chose it. `expectedVersion` is optional so an older client keeps
- * working, but when it is sent a stale duplicate is rejected before it can be
- * applied a second time.
- */
 const actionSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("fold") }),
   z.object({ type: z.literal("check") }),
@@ -38,13 +32,6 @@ const bodySchema = z.object({
 
 const paramsSchema = z.object({ id: z.string().uuid() });
 
-/**
- * Pays a leaving player's stack back. By the time this runs the seat is
- * already empty, so a failed credit would lose the chips. Retry a few times
- * under one correlation id, which makes a retry that lands after a slow first
- * attempt a no-op instead of a second payout. Returns null only if every
- * attempt failed; the log line then holds what is needed to pay it by hand.
- */
 async function creditCashOut(ownerToken: string, amount: number, correlationId: string): Promise<PlayerProfile | null> {
   for (let attempt = 0; attempt < 3; attempt += 1) {
     try {
@@ -74,8 +61,6 @@ export async function POST(
       return NextResponse.json({ error: "Your account has been suspended." }, { status: 403 });
     }
     const raw = await request.json();
-    // Accepts either shape: {type: "call"} from an older client, or
-    // {action: {...}, expectedVersion: n} from this one.
     const parsed = bodySchema.safeParse(
       raw && typeof raw === "object" && "action" in raw ? raw : { action: raw },
     );
@@ -86,18 +71,17 @@ export async function POST(
     const game = await loadGameWithTimeouts(id);
     if (!game) return NextResponse.json({ error: "Table not found." }, { status: 404 });
 
-    // The timed advance inside that load can be what named a tournament's
-    // winner, and the action below may then be refused (the hand is over),
-    // so settle before anything can return. Awaited, not fired and
-    // forgotten: this credits real Gold, and a serverless invocation is not
-    // guaranteed to finish an un-awaited promise after the response. Never
-    // throws, and repeat calls on a settled table pay nothing.
     let profile: PlayerProfile | undefined = (await settleTournamentIfDecided(game, ownerToken)) ?? undefined;
 
-    // Optimistic concurrency. A retried or double-submitted action arrives
-    // carrying the version its player was looking at; if the table has moved
-    // on, applying it again would be a second bet nobody asked for. Answering
-    // 409 with the current state is a no-op the client can simply adopt.
+    const actorSeat = game.seats.find((seat) => seat.ownerToken === ownerToken);
+    if (game.isPrivate && !actorSeat) {
+      return NextResponse.json({ error: "You are not seated at this table." }, { status: 403 });
+    }
+    // Kept from before the action, because leaving clears the seat's owner.
+    const actorSeatId = actorSeat?.id;
+
+    // A retried or double-tapped action carries the version its player saw. Applying it to a newer table would be
+    // a second bet, so answer 409 with the current state.
     const { expectedVersion } = parsed.data;
     if (typeof expectedVersion === "number" && expectedVersion !== game.version) {
       return NextResponse.json(
@@ -115,15 +99,8 @@ export async function POST(
     let action = parsed.data.action;
     let goldSpent = 0;
 
-    // Chips a departing player still has in front of them convert back to
-    // Gold. Read before applying, because vacateSeat clears the seat as part
-    // of handing it to a bot. Never for a tournament seat (Sit & Go or
-    // heads-up): leaving there is a forfeit, not a cash-out -- the whole
-    // escrowed pot goes to whoever's left through settleSitAndGoIfFinished/
-    // settleHeadsUpIfFinished below, and crediting the leaver's live stack
-    // here on top of that would pay out more Gold than was ever staked.
-    // forfeitTournamentSeat (engine.ts) is what applyPlayerAction actually
-    // calls for a tournament leave-seat, and it credits nothing itself.
+    // Read before applying, because vacateSeat clears the seat. Never for a tournament seat: leaving there is a
+    // forfeit, and crediting its stack would mint Gold on top of the escrowed pot.
     const cashOutAmount = action.type === "leave-seat" && !game.tournament
       ? game.seats.find((seat) => seat.ownerToken === ownerToken)?.stack ?? 0
       : 0;
@@ -144,12 +121,6 @@ export async function POST(
       if (seat.stack > 0) {
         return NextResponse.json({ error: "Your seat still has chips." }, { status: 409 });
       }
-      // Same predicate applyPlayerAction enforces (lib/game/rebuy.ts) --
-      // rebuy is allowed any time this seat itself isn't currently live in
-      // a hand in progress, not just between hands (see the bust-grace-
-      // period removal in engine.ts). action-bar.tsx checks this too before
-      // it even shows the button, so reaching this rejection from the real
-      // UI should no longer happen -- see that file's comment.
       if (!isSeatRebuyEligible(game.status, seat.status)) {
         return NextResponse.json({ error: "Wait for this hand to finish deciding your seat." }, { status: 409 });
       }
@@ -170,18 +141,13 @@ export async function POST(
       if (cashOutAmount > 0) {
         // The seat is already released, so a failure here loses the player
         // their chips. Retried under one id so a late retry cannot pay twice.
-        const correlationId = `cashout:${updated.id}:${updated.version}:${ownerToken}`;
+        const correlationId = `cashout:${updated.id}:${updated.version}:${actorSeatId}`;
         profile = (await creditCashOut(ownerToken, cashOutAmount, correlationId)) ?? profile;
       }
-      // This action decided the tournament. A game that was already decided
-      // at load time was settled above.
       if (updated.tournament?.winnerProfileId && !wasAlreadyDecided) {
         const settledProfile = await settleTournamentIfDecided(updated, ownerToken);
         if (settledProfile) profile = settledProfile;
       }
-      // A human action just closed the hand (e.g. the last call that ends
-      // the river). Recording is idempotent and best-effort -- a stats write
-      // failing here must never turn a completed poker action into an error.
       if (!wasComplete && updated.status === "complete") {
         void onHandCompleted(updated).catch((error) => {
           console.error("Could not record hand stats", error);
@@ -194,9 +160,6 @@ export async function POST(
         ...(profile ? { profile } : {}),
       });
     } catch (applyError) {
-      // The rebuy's Gold was already spent; a failure applying or persisting
-      // the state transition means the player got nothing for it, so make
-      // them whole rather than leaving a silent, unrecoverable loss.
       if (goldSpent > 0) {
         profile = await creditGold(ownerToken, goldSpent).catch((error) => {
           console.error("games.rebuy_refund_failed", { gameId: game.id, amount: goldSpent, error });

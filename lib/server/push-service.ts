@@ -7,18 +7,11 @@ import {
   type StoredPushSubscription,
 } from "./push-subscription-store";
 
-/**
- * Sends a Web Push notification through a player's subscribed devices.
- *
- * Configured entirely by env vars, same pattern as Turnstile/Stripe: unset
- * VAPID keys mean push is silently off (subscribing is a no-op client-side
- * too, see lib/push/client.ts), not a thrown error at import time.
- */
+/** Web Push. Silently off when the VAPID keys are unset. */
 
-export interface PushPayload {
+interface PushPayload {
   title: string;
   body: string;
-  /** Where notificationclick in public/sw.js should send the tap. Relative to the app's origin. */
   url: string;
 }
 
@@ -38,10 +31,9 @@ function ensureConfigured(): boolean {
   return configured;
 }
 
-export type PushSendResult = "sent" | "not-configured" | "blocked-endpoint" | "gone" | "failed";
+type PushSendResult = "sent" | "not-configured" | "blocked-endpoint" | "gone" | "failed";
 
 async function sendToSubscription(subscription: StoredPushSubscription, payload: PushPayload): Promise<PushSendResult> {
-  // Rows saved before the endpoint check existed could point anywhere.
   if (!isAllowedPushEndpoint(subscription.endpoint)) return "blocked-endpoint";
   try {
     await webpush.sendNotification(
@@ -53,12 +45,6 @@ async function sendToSubscription(subscription: StoredPushSubscription, payload:
     );
     return "sent";
   } catch (error) {
-    // 404/410 mean the push service has permanently discarded this
-    // endpoint (uninstalled PWA, cleared site data, expired subscription) --
-    // the one case worth cleaning up proactively rather than leaving a dead
-    // row the next send will just fail on again. Any other error (network
-    // blip, a misconfigured VAPID key) is left alone; deleting on those
-    // would silently unsubscribe a player over a transient failure.
     const statusCode = (error as { statusCode?: number } | null)?.statusCode;
     if (statusCode === 404 || statusCode === 410) {
       await removePushSubscription(subscription.endpoint).catch(() => {});
@@ -76,10 +62,6 @@ export async function sendPushToProfile(profileId: string, payload: PushPayload)
   await Promise.all(subscriptions.map((subscription) => sendToSubscription(subscription, payload)));
 }
 
-/**
- * Sends directly to an already-fetched subscription (the cron sender's path -- it already has the candidate list and shouldn't re-fetch it per profile).
- * Returns what happened so the caller only counts a real delivery.
- */
 export async function sendPushToSubscription(subscription: StoredPushSubscription, payload: PushPayload): Promise<PushSendResult> {
   if (!ensureConfigured()) return "not-configured";
   return sendToSubscription(subscription, payload);

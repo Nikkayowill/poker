@@ -1,11 +1,5 @@
 "use client";
 
-/**
- * Getting a StackAcres player onto their home screen: the screen that moves them out of a social app's
- * built-in browser, the step-by-step guide, and the small reminder after a few minutes of play. The
- * wording lives in lib/pwa/install-guide.ts.
- */
-
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { Capacitor } from "@capacitor/core";
 import { Check, Copy, Ellipsis, EllipsisVertical, ExternalLink, Menu, PlusSquare, Share, X } from "lucide-react";
@@ -45,11 +39,9 @@ function remember(key: string): void {
   try {
     window.localStorage.setItem(key, "1");
   } catch {
-    // Blocked storage: it is asked again next visit.
   }
 }
 
-/** "Not now" inside an app's browser holds for this visit. Some of those browsers block storage outright. */
 function stayedInApp(): boolean {
   try {
     return window.sessionStorage.getItem(STAYED_KEY) !== null;
@@ -62,7 +54,6 @@ function rememberStayed(): void {
   try {
     window.sessionStorage.setItem(STAYED_KEY, "1");
   } catch {
-    // Blocked storage: the screen comes back on the next visit to the title.
   }
 }
 
@@ -111,7 +102,6 @@ function CopyLink({ browser }: { browser: string }) {
         type="button"
         className="sa-a2hs-button"
         onClick={() => {
-          // Some in-app browsers refuse the clipboard. The link above stays selectable.
           void navigator.clipboard?.writeText(url).then(() => setCopied(true), () => setCopied(false));
         }}
       >
@@ -122,7 +112,7 @@ function CopyLink({ browser }: { browser: string }) {
 }
 
 /** The guide for this phone. Full screen, because the player is reading it while using the browser's menus. */
-export function HomeScreenGuide({ phone, onClose }: { phone: PhoneEnvironment; onClose: () => void }) {
+function HomeScreenGuide({ phone, onClose }: { phone: PhoneEnvironment; onClose: () => void }) {
   const [prompt, setPrompt] = useState(keptInstallPrompt);
   const [added, setAdded] = useState(false);
   useEffect(() => onInstallPrompt(() => setPrompt(keptInstallPrompt())), []);
@@ -192,8 +182,6 @@ export function HomeScreenGuide({ phone, onClose }: { phone: PhoneEnvironment; o
   );
 }
 
-// The guide is opened from the rotate screen, the title and the farm, which replace one another as the phone
-// turns. So whether it is open lives out here, and one host above all three draws it.
 let guideAsked = false;
 const guideListeners = new Set<() => void>();
 
@@ -213,10 +201,6 @@ function useGuideAsked(): boolean {
   );
 }
 
-/**
- * Draws the guide. Inside a social app's browser it comes up by itself, before a farm is started there and
- * left behind.
- */
 export function HomeScreenHost() {
   const phone = usePhone();
   const asked = useGuideAsked();
@@ -238,7 +222,6 @@ export function HomeScreenHost() {
   );
 }
 
-/** Opens the guide. Draws nothing where there is nothing to add to. */
 export function HomeScreenButton({ className }: { className: string }) {
   const phone = usePhone();
   if (!phone) return null;
@@ -249,10 +232,8 @@ export function HomeScreenButton({ className }: { className: string }) {
   );
 }
 
-// Counted across rotations, which unmount the card.
 let playedMs = 0;
 
-/** A small card after a few minutes on the farm. Shown until it is answered once. */
 export function HomeScreenNudge() {
   const phone = usePhone();
   const [show, setShow] = useState(false);

@@ -8,14 +8,7 @@ import type { GroceryStock } from "@/lib/stackacres/grocery-economy";
 import type { GroceryState } from "@/lib/stackacres/grocery";
 import { adminClient } from "./supabase-admin";
 
-/**
- * Persistence for the city grocery a player owns (lib/stackacres/grocery.ts), in `empire_grocery`
- * (20260926153050_stackacres_grocery.sql).
- *
- * Every write names the version it read and lands only if the row is still at it, bumping it by one. The
- * service reads, works out the change, and writes; a write that finds the row moved on changes nothing and
- * the service reads again. Paying for anything is the service's job.
- */
+/** Every write lands only if the row is still at the version it was read at. Paying is the service's job. */
 
 declare global {
   var __riverRoomStackAcresGrocery: Map<string, GroceryState> | undefined;
@@ -120,7 +113,6 @@ export async function readGrocery(profileId: string): Promise<GroceryState | nul
   return stackAcresGroceryFromBatchRow(data);
 }
 
-/** Takes the store over. False when this player already has it. */
 export async function createGrocery(profileId: string, state: Omit<GroceryState, "version">): Promise<boolean> {
   const supabase = adminClient();
   if (!supabase) {
@@ -153,7 +145,6 @@ export async function createGrocery(profileId: string, state: Omit<GroceryState,
   return (data ?? []).length > 0;
 }
 
-/** The store as its table holds it. */
 export function groceryRow(state: Omit<GroceryState, "version">, version: number) {
   return {
     staff: state.staff,
@@ -169,10 +160,6 @@ export function groceryRow(state: Omit<GroceryState, "version">, version: number
   };
 }
 
-/**
- * Writes the store as `next` if it is still at `expected` (the version it was read at), moving it on by one.
- * True when this call wrote it.
- */
 export async function writeGrocery(profileId: string, expected: number, next: Omit<GroceryState, "version">): Promise<boolean> {
   const supabase = adminClient();
   if (!supabase) {

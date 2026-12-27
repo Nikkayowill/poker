@@ -39,47 +39,17 @@ import {
 import { awardWager } from "./progression-store";
 
 /**
- * Everything between a cribbage table request and the wallet.
- *
- * A table is winner-take-all with no house, generalized from
- * pvp-match-service.ts's own rules to N (3-4) payers instead of 2: every
- * seated player antes the same stake and the sole winner takes the whole
- * pot. Gold is conserved across a table (the sum of every stake in equals
- * the single payout out), and every rule below exists to keep that true
- * under retries, double-clicks, and several players acting at once.
- *
- *   1. **A stake leaves a wallet before the seat it pays for exists**, and
- *      anything that fails afterwards refunds it. Opening a table debits
- *      the host before the table row exists; joining debits the joiner
- *      before their seat row exists.
- *   2. **The pot is credited only after the version-guarded write that
- *      settles the table is confirmed.** advanceCribbageTable returns null
- *      when it loses that race, and null must never pay.
- *   3. **Settlement is a single credit per seat, never a second debit.**
- *      Every stake already left in rule 1. A win credits `stake *
- *      seatedCount` to exactly one profile. A forfeit (a resign or a turn
- *      timeout) credits nothing to the forfeiting seats and each other seat
- *      its own stake plus an equal share of theirs, per cribbagePayouts.
- *   4. **A pre-start leave refunds exactly once**, via a status-guarded
- *      write (leave_cribbage_table) that returns the removed seat at most
- *      once.
- *
- * One code path deals a table: whether it starts because the 4th seat just
- * filled or because the host started it early at 3, both routes go through
- * `dealTableIfReady`, the only place `dealCribbageTable` is called. See
- * that store function's own header for why two such paths would be a real
- * hazard.
+ * Money rules, all of which conserve Gold. 1: a stake leaves the wallet before the seat it pays for exists, and
+ * any later failure refunds it. 2: pay only after the version-guarded settle returns a row. 3: one credit per seat
+ * of what cribbagePayouts says, never a second debit. 4: a pre-deal leave refunds once, through a guarded write.
  */
 
 export class CribbageRequestError extends ArcadeRequestError<never> {
   readonly name = "CribbageRequestError";
 }
 
-/** Fewer than this and even the host cannot start early. The auto-start ceiling is always CRIBBAGE_MAX_SEATS. */
 const MIN_SEATS_TO_START = 3;
 const MAX_SEATS = CRIBBAGE_MAX_SEATS;
-
-// ---- wire shapes -----------------------------------------------------------
 
 export interface CribbagePlayerView {
   profileId: string;
@@ -95,19 +65,16 @@ export interface CribbageTableView {
   status: "waiting" | "active" | "completed" | "cancelled";
   version: number;
   stake: number;
-  /** stake * seated count. Stated rather than left for the client to multiply. */
   pot: number;
   hostId: string;
   minSeatsToStart: number;
   maxSeats: number;
   yourSeat: CribbageSeat | null;
   isHost: boolean;
-  /** Whether the READER may start this table early right now. */
   canStart: boolean;
   players: CribbagePlayerView[];
   /** Null while playing, and on a table that ended on a forfeit. */
   winnerId: string | null;
-  /** Who resigned or timed out, on a table that ended on a forfeit. */
   forfeitedIds: string[];
   /** What settling credited the READER, once completed. Null before then. */
   yourPayout: number | null;
@@ -124,8 +91,6 @@ export interface CribbageOpenTableView {
   createdAt: string;
   mine: boolean;
 }
-
-// ---- helpers ----------------------------------------------------------------
 
 async function playerViews(seats: CribbageSeatRow[]): Promise<CribbagePlayerView[]> {
   if (seats.length === 0) return [];
@@ -147,16 +112,11 @@ function payoutsFor(state: CribbageState, stake: number): number[] | null {
   return outcome ? cribbagePayouts(outcome, state.playerCount, stake) : null;
 }
 
-/**
- * The settle argument for the guarded write, or null while the table is
- * still going. A forfeit settles with no winner.
- */
 function settlementOf(state: CribbageState, seats: CribbageSeatRow[]): { winnerId: string | null } | null {
   const outcome = CRIBBAGE_GAME.result(state);
   if (!outcome) return null;
   if (outcome.winner === null) return { winnerId: null };
   const winnerId = playerAt(seats, outcome.winner);
-  // Unreachable: every seat in the game's state maps to a real seat row.
   return winnerId ? { winnerId } : null;
 }
 
@@ -190,15 +150,7 @@ async function tableView(
   };
 }
 
-/**
- * Pays a completed table out. Never throws, since the table is already
- * durably settled by the time this runs and a credit failure here must
- * not turn a finished game into an error response. Logged loudly instead,
- * matching pvp-match-service.ts's payOutMatch.
- *
- * Rule 3: one credit per seat of exactly what cribbagePayouts says, so a
- * win pays the pot to the winner and a forfeit refunds and splits.
- */
+/** Rule 3. Never throws: the table is already settled, so a failed credit is logged. */
 async function payOutTable(table: StoredCribbageTable, seats: CribbageSeatRow[]): Promise<void> {
   const payouts = table.state ? payoutsFor(table.state, table.stake) : null;
   if (!payouts) return;
@@ -214,22 +166,13 @@ async function payOutTable(table: StoredCribbageTable, seats: CribbageSeatRow[])
     }
   }));
 
-  // A forfeit has no winner to record: nobody reached 121.
   if (!table.winnerId) return;
 
-  // Awaited rather than fired-and-forgotten: a serverless invocation can
-  // be frozen right after this function's caller responds, and an
-  // un-awaited call could simply never run. Neither call throws, so this
-  // adds no new failure mode.
   await applyMissionEvent(table.winnerId, { kind: "cribbage_won" });
   await applyAchievementEvent(table.winnerId, { kind: "cribbage_won" });
-  // Every seated player, not just the winner: a leaderboard record needs a
-  // loss row for the other 2-3 seats, which mission/achievement events never
-  // did (cribbage_won only fires for the winner).
   await recordMultiWayResult("cribbage", seats.map((seat) => seat.playerId), table.winnerId);
 }
 
-/** Settles a table if the game says it is over, and pays it. Reads/writes off the already-durable state. */
 async function settleIfFinished(
   table: StoredCribbageTable,
   seats: CribbageSeatRow[],
@@ -247,12 +190,6 @@ async function settleIfFinished(
   return settled;
 }
 
-/**
- * Runs the turn clock, then settles the table if it is over, for a read.
- * This is what makes a stalled seat forfeit without anyone having to move:
- * every seated player's poll ticks it. A tick that ends the table settles
- * and pays in the same guarded write.
- */
 async function tickAndSettle(
   table: StoredCribbageTable,
   seats: CribbageSeatRow[],
@@ -273,15 +210,6 @@ async function tickAndSettle(
   return settleIfFinished(advanced, seats);
 }
 
-/**
- * Deals the table only if the guard actually allows it right now: the
- * caller is joining and just filled the 4th seat, or the caller is the
- * host starting early with at least 3 seated. Every other join simply
- * returns the table as-is, still waiting.
- *
- * This is the one place `dealCribbageTable` is called. See the store's own
- * header for why that matters.
- */
 async function dealTableIfReady(
   tableId: string,
   actorId: string,
@@ -292,34 +220,15 @@ async function dealTableIfReady(
   if (seats.length < minSeats) return null;
 
   const state = CRIBBAGE_GAME.createState(randomInt(0, 2 ** 31 - 1), Date.now(), seats.length);
-  // `expectedSeats` is exactly what `state` was built for, not "at least
-  // minSeats": the guarded write requires an exact match, so a seat that
-  // joins or leaves in the gap between the read above and this call fails
-  // the deal cleanly instead of persisting a state that doesn't account for
-  // every seated (and already-debited) player. See dealCribbageTable's own
-  // header.
   const dealt = await dealCribbageTable({ tableId, actorId, requireHost, expectedSeats: seats.length, state });
   if (!dealt) return null;
 
-  // Every seated player wagered, so every seated player earns XP at the
-  // ordinary rate, the same parity argument pvp-match-service.ts's
-  // acceptDuelChallenge makes. `null` throughout: only the caller who
-  // triggered the deal has a live session token here, and the
-  // Gold-crediting path awardWager takes `token` for is keyed just as well
-  // by profile id.
   await Promise.all(seats.map((seat) => awardWager(seat.playerId, null, dealt.stake)));
 
   return dealt;
 }
 
-// ---- tables ------------------------------------------------------------
-
-/**
- * Opens a table and seats the host at seat 0.
- *
- * Rule 1: the stake leaves before the table row exists, and a row that fails
- * to persist (or a seat claim that fails right after) refunds.
- */
+/** Rule 1: the stake leaves before the table row exists, and a failure after that refunds. */
 export async function openCribbageTable(
   token: string,
   stake: number,
@@ -332,10 +241,8 @@ export async function openCribbageTable(
     throw new CribbageRequestError("You are already at a cribbage table.", 409);
   }
 
-  // Ledgered rather than plain spendGoldByProfile: an open table can sit
-  // waiting for seats for a while, the same crash-window risk
-  // openDuelChallenge in pvp-match-service.ts documents. See
-  // app/api/cron/reconcile-stale-stakes.
+  // Ledgered: a table can wait for seats a while, and the reconcile cron can only refund a crash it has a ledger
+  // row for.
   const stakeCorrelationId = `cribbage_open_stake:${randomUUID()}`;
   const debited = await spendGoldByProfileLedgered(profile.id, stake, stakeCorrelationId, "cribbage_open");
   if (!debited.success) {
@@ -352,19 +259,12 @@ export async function openCribbageTable(
         console.error("cribbage.open_refund_failed", { profileId: profile.id, stake, error: refundError });
       },
     );
-    // The table row itself may have persisted even though seating the host
-    // in it failed right after. A host-less, permanently-empty 'waiting'
-    // row would otherwise sit in the open-table list forever, since nobody
-    // (including its own "host") is ever actually seated in it to start or
-    // leave it. Best-effort: the stake is already refunded either way, so a
-    // failure here costs nobody anything but a harmless stray row.
+    // The table row may have persisted without its host. Nobody could ever start or leave it, so clear it.
     if (table) await cancelEmptyCribbageTable(table.id, profile.id).catch(() => null);
     if (error instanceof CribbageTableNotJoinable) throw new CribbageRequestError(error.message, 409);
     throw error;
   }
 
-  // The table (and the host's own seat) now exist: this debit can
-  // legitimately stay uncredited for as long as the table sits waiting.
   await confirmGoldDebitLedgered(stakeCorrelationId).catch((confirmError) => {
     console.error("cribbage.open_confirm_failed", { profileId: profile.id, stakeCorrelationId, error: confirmError });
   });
@@ -376,7 +276,6 @@ export async function openCribbageTable(
   };
 }
 
-/** Open (waiting) tables, across every stake: the lobby list. */
 export async function listOpenCribbageTables(
   token: string,
 ): Promise<{ tables: CribbageOpenTableView[]; profile: PlayerProfile }> {
@@ -411,10 +310,6 @@ export async function readMyCribbageTable(
   const profile = await ensureProfile(token);
   const table = await getActiveCribbageTableFor(profile.id);
   if (!table) {
-    // No live table, but it may have just completed without this player's
-    // own request being the one that settled it (someone else's move
-    // crossed 121, or someone else resigned). Same fallback readDuelMatch's
-    // own comment explains, generalized to N seats.
     const recent = await getRecentlyCompletedCribbageTableFor(profile.id);
     if (!recent) return { table: null, profile };
     const recentSeats = await getCribbageSeats(recent.id);
@@ -443,10 +338,6 @@ export async function readCribbageTableById(
   return { table: await tableView(live, seats, profile.id, Date.now()), profile };
 }
 
-/**
- * Joins an open table, debiting the joiner's stake. If this join fills the
- * 4th seat, the table deals in the same call.
- */
 export async function joinCribbageTable(
   token: string,
   tableId: string,
@@ -458,8 +349,6 @@ export async function joinCribbageTable(
     throw new CribbageRequestError("You are already at a cribbage table.", 409);
   }
 
-  // Rule 1: the joiner's stake leaves before their seat exists. Ledgered for
-  // the same reason openCribbageTable's stake is.
   const stakeCorrelationId = `cribbage_join_stake:${randomUUID()}`;
   const debited = await spendGoldByProfileLedgered(profile.id, table.stake, stakeCorrelationId, "cribbage_join");
   if (!debited.success) {
@@ -478,8 +367,6 @@ export async function joinCribbageTable(
     throw error;
   }
 
-  // The seat now exists: this debit can legitimately stay uncredited for as
-  // long as the table takes to fill and deal.
   await confirmGoldDebitLedgered(stakeCorrelationId).catch((confirmError) => {
     console.error("cribbage.join_confirm_failed", { profileId: profile.id, stakeCorrelationId, error: confirmError });
   });
@@ -493,7 +380,6 @@ export async function joinCribbageTable(
   };
 }
 
-/** The host starting the table early, once at least 3 are seated. No new debit: the host already paid at creation. */
 export async function startCribbageTableAsHost(
   token: string,
   tableId: string,
@@ -504,11 +390,6 @@ export async function startCribbageTableAsHost(
   if (table.hostId !== profile.id) throw new CribbageRequestError("Only the host can start this table.", 403);
   if (table.status !== "waiting") throw new CribbageRequestError("That table has already started.", 409);
 
-  // Covers two distinct causes with one honest message: genuinely fewer
-  // than 3 seated, or the exact-match deal guard losing a race against a
-  // seat that joined or left in the gap between the read above and the
-  // guarded write (see dealCribbageTable's header). Both are "try again",
-  // not "you did something wrong".
   const dealt = await dealTableIfReady(tableId, profile.id, true, MIN_SEATS_TO_START);
   if (!dealt) throw new CribbageRequestError("Not enough players are seated yet — try again.", 409);
 
@@ -516,11 +397,6 @@ export async function startCribbageTableAsHost(
   return { table: await tableView(dealt, seats, profile.id, Date.now()), profile };
 }
 
-/**
- * Leaving before the table has dealt. Refunds exactly the caller's own stake.
- * Answers `table: null` so the client drops the waiting room straight away
- * rather than showing it until a poll, where a second Leave would 409.
- */
 export async function leaveCribbageTable(
   token: string,
   tableId: string,
@@ -529,7 +405,6 @@ export async function leaveCribbageTable(
   const table = await getCribbageTableById(tableId);
   if (!table) throw new CribbageRequestError("No such table.", 404);
 
-  // Rule 4: only a seat leaveCribbageTableRow actually removed is refunded.
   const left = await leaveCribbageTableRow(tableId, profile.id);
   if (!left) throw new CribbageRequestError("You are not seated at that table, or it has already started.", 409);
 
@@ -537,13 +412,7 @@ export async function leaveCribbageTable(
   return { table: null, profile: refunded ?? profile };
 }
 
-/**
- * Applies one player's move, and settles the table if it ended.
- *
- * `version` pins the move to the exact state the player was looking at, the
- * same optimistic-concurrency contract every other staked game in this app
- * keeps.
- */
+/** `version` pins the move to the state the player was looking at. */
 export async function playCribbageMove(
   token: string,
   input: { tableId: string; version: number; move: unknown },
@@ -568,8 +437,6 @@ export async function playCribbageMove(
     });
   }
 
-  // The engine checks the turn clock itself: a move sent after it ran out
-  // comes back as the forfeited table, which settles below like any ending.
   const applied = CRIBBAGE_GAME.applyMove(current.state, seat, input.move, now);
   if ("reject" in applied) {
     throw new CribbageRequestError(applied.reject, 409, {
@@ -592,10 +459,8 @@ export async function playCribbageMove(
 }
 
 /**
- * Resigning ends the whole table, not just the resigning seat. See
- * lib/cribbage/engine.ts's resignCribbage for why cribbage has no partial
- * "the rest keep playing" continuation. The resigner forfeits their stake
- * and nobody wins: every other seat is refunded and splits it.
+ * Resigning ends the whole table: the resigner forfeits the stake and every other seat is refunded plus a share of
+ * it.
  */
 export async function resignCribbageTable(
   token: string,

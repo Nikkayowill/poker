@@ -1,19 +1,6 @@
 /**
- * Story progress: what is stored, how an event or a turn-in moves it, and
- * the read-only view the client renders.
- *
- * SERVER IS AUTHORITATIVE (see CLAUDE.md). Nothing here reads a clock,
- * touches Gold, or talks to a store. The server's action handlers call
- * `applyStoryEvent` inside the action that produced the event, and its
- * `story-meet` / `story-turn-in` handlers call `meetTraveler` /
- * `applyTurnIn` and persist `story` from the result. The client calls the
- * same functions on its own copy so a counter can tick before the round
- * trip lands, and the server's answer overwrites it on arrival. Same split
- * ../friendship.ts already takes.
- *
- * Rewards are story items only (./items.ts). A turn-in never credits Gold
- * and never grants a machine item; the currency wall in
- * stackacres-service.ts's tests is why.
+ * Story progress: what is stored, how an event or a turn-in moves it, and the view the client renders. A turn-in
+ * never credits Gold or grants a machine item.
  */
 
 import type { StackAcresToolTier } from "../equipment";
@@ -38,18 +25,9 @@ import {
 import { TRAVELER_CATALOGUE, TRAVELER_IDS, type TravelerId } from "./travelers";
 import { storyLevel, storyUnlockHint, storyUnlockMet } from "./unlocks";
 
-/* ------------------------------------------------------------------ */
-/* Stored                                                              */
-/* ------------------------------------------------------------------ */
-
-export interface StoredTravelerStory {
-  /** True once the player accepted the first quest. Counters only tick after. */
+interface StoredTravelerStory {
   readonly met: boolean;
-  /** Index into TRAVELER_QUESTS[id]. Equals the line's length once done. */
   readonly questIndex: number;
-  /** One per objective of the active quest. Deliver and hold-tool stay 0. Before
-   *  meeting a traveler open from the first tap (Ray), these count toward their
-   *  first quest, so work done before saying hello is not lost. */
   readonly counts: readonly number[];
 }
 
@@ -66,11 +44,10 @@ export function freshStory(): StoredStory {
   return { travelers, items: [] };
 }
 
-export function isTravelerDone(entry: StoredTravelerStory, id: TravelerId): boolean {
+function isTravelerDone(entry: StoredTravelerStory, id: TravelerId): boolean {
   return entry.met && entry.questIndex >= TRAVELER_QUESTS[id].length;
 }
 
-/** The quest a traveler is on, or null before meeting and after finishing. */
 export function activeQuest(entry: StoredTravelerStory, id: TravelerId): StoryQuest | null {
   if (!entry.met || isTravelerDone(entry, id)) return null;
   return TRAVELER_QUESTS[id][entry.questIndex];
@@ -84,19 +61,13 @@ function withTraveler(story: StoredStory, id: TravelerId, entry: StoredTravelerS
   return { ...story, travelers: { ...story.travelers, [id]: entry } };
 }
 
-/* ------------------------------------------------------------------ */
-/* Meeting                                                             */
-/* ------------------------------------------------------------------ */
+type MeetOutcome = "met" | "already-met" | "locked";
 
-export type MeetOutcome = "met" | "already-met" | "locked";
-
-export interface MeetResult {
+interface MeetResult {
   story: StoredStory;
   outcome: MeetOutcome;
 }
 
-/** Accepting a traveler's first quest. Refused while their unlock is unmet;
- *  a second accept is a no-op rather than a reset. */
 export function meetTraveler(story: StoredStory, id: TravelerId, progress: StackAcresShopProgress): MeetResult {
   const entry = story.travelers[id];
   if (entry.met) return { story, outcome: "already-met" };
@@ -113,27 +84,14 @@ export function meetTraveler(story: StoredStory, id: TravelerId, progress: Stack
   };
 }
 
-/**
- * The quest a farm event counts toward. Normally the active one. A traveler open
- * from the first tap counts toward their first quest before being met too: Ray's
- * welcome tells a new player to water before they ever talk to him, and that
- * watering used to count for nothing.
- */
 function countingQuest(entry: StoredTravelerStory, id: TravelerId): StoryQuest | null {
   if (!entry.met && TRAVELER_CATALOGUE[id].unlock.kind === "always") return TRAVELER_QUESTS[id][0];
   return activeQuest(entry, id);
 }
 
-/* ------------------------------------------------------------------ */
-/* Events                                                              */
-/* ------------------------------------------------------------------ */
-
 function advanceCounts(quest: StoryQuest, counts: readonly number[], event: StoryEvent): readonly number[] {
   let changed = false;
   const next = questFlatObjectives(quest).map((objective, i) => {
-    // Live objectives are read off the farm at turn-in, so a count here would
-    // be a second, weaker answer to the same question. Same skip
-    // `applyEventToView` makes on the client's copy.
     if (!isCounterObjective(objective)) return counts[i];
     const step = objectiveAdvance(objective, event);
     if (step === 0) return counts[i];
@@ -144,10 +102,6 @@ function advanceCounts(quest: StoryQuest, counts: readonly number[], event: Stor
   return changed ? next : counts;
 }
 
-/**
- * One farm event against every open quest. Returns the same object when
- * nothing moved, so a caller can skip a write or a render on identity.
- */
 export function applyStoryEvent(story: StoredStory, event: StoryEvent): StoredStory {
   let travelers: Record<TravelerId, StoredTravelerStory> | null = null;
   for (const id of TRAVELER_IDS) {
@@ -163,31 +117,13 @@ export function applyStoryEvent(story: StoredStory, event: StoryEvent): StoredSt
   return travelers === null ? story : { ...story, travelers };
 }
 
-/* ------------------------------------------------------------------ */
-/* Turning in                                                          */
-/* ------------------------------------------------------------------ */
-
-/**
- * What a turn-in reads beyond the inventory. Permanent facts only.
- *
- * Counters only tick while a quest is open, so anything a player can finish
- * ONCE is a trap if it is counted: clear both districts before Ray asks and
- * there is nothing left to do and no way to finish. Those objectives read the farm itself instead,
- * the same way `deliver` and `hold-tool` always have, so work already done
- * counts and no order of play can strand a quest.
- */
-export interface StoryFacts {
+interface StoryFacts {
   readonly tool: StackAcresToolTier;
-  /** Districts cleared of wild growth. */
   readonly sectorsCleared: number;
-  /** Soil beds bought and laid. */
   readonly soilBeds: number;
 }
 
-/** How much of one objective the player has right now. Counters are the
- *  stored count; the other two are read live. A missing inventory key is
- *  0 by ../inventory.ts's own contract. */
-export function objectiveHave(
+function objectiveHave(
   objective: StoryObjective,
   count: number,
   inventory: StackAcresInventory,
@@ -198,7 +134,6 @@ export function objectiveHave(
       return inventory[objective.item] ?? 0;
     case "hold-tool":
       return toolMeets(facts.tool, objective.tool) ? 1 : 0;
-    // Once-only work, read off the farm rather than counted -- see StoryFacts.
     case "clear-sector":
       return facts.sectorsCleared;
     case "soil":
@@ -208,7 +143,7 @@ export function objectiveHave(
   }
 }
 
-export function questReady(
+function questReady(
   quest: StoryQuest,
   counts: readonly number[],
   inventory: StackAcresInventory,
@@ -219,13 +154,7 @@ export function questReady(
   );
 }
 
-/**
- * Index of the first segment not yet fully satisfied, or `quest.segments`'s
- * own length once every segment is -- meaning the quest is ready to turn in.
- * Only meaningful for a segmented quest; a flat quest has nothing that reads
- * this (its dialogue and view never carry a segment index at all).
- */
-export function currentSegmentIndex(
+function currentSegmentIndex(
   quest: StoryQuest,
   counts: readonly number[],
   inventory: StackAcresInventory,
@@ -244,8 +173,6 @@ export function currentSegmentIndex(
   return segments.length;
 }
 
-/** Where segment `segmentIndex`'s slice starts in the flat `counts` array
- *  `questFlatObjectives` lines up with. Index 0 for a flat quest. */
 function segmentOffset(quest: StoryQuest, segmentIndex: number): number {
   const segments = quest.segments;
   if (segments === undefined) return 0;
@@ -254,13 +181,7 @@ function segmentOffset(quest: StoryQuest, segmentIndex: number): number {
   return offset;
 }
 
-/**
- * Whether `quest`'s own `requires` (if any) is satisfied right now. Derived,
- * never stored, same posture ./unlocks.ts's `storyUnlockMet` already takes
- * for a traveler's line-level unlock -- there is no "activation" moment to
- * miss, since this is re-checked on every view and every turn-in attempt.
- */
-export function questRequirementMet(
+function questRequirementMet(
   quest: StoryQuest,
   friendshipPoints: Readonly<Partial<Record<NpcId, number>>>,
   travelersHome: ReadonlySet<TravelerId>,
@@ -271,7 +192,7 @@ export function questRequirementMet(
   return quest.requires.every(met);
 }
 
-export type TurnInOutcome =
+type TurnInOutcome =
   | "advanced"
   | "completed"
   | "not-ready"
@@ -280,37 +201,19 @@ export type TurnInOutcome =
   | "reward-required"
   | "quest-locked";
 
-export interface TurnInResult {
+interface TurnInResult {
   story: StoredStory;
-  /** The inventory after any deliver objectives are debited. Unchanged on
-   *  every refusal. */
   inventory: StackAcresInventory;
   outcome: TurnInOutcome;
-  /** What this turn-in granted: the quest's own `rewards` (0 or 1 item,
-   *  already resolved from a choice) plus the traveler's line-final keepsake
-   *  when this was the last quest and it wasn't already held. Empty on every
-   *  refusal. Both can land together only on a line's last quest that also
-   *  declares its own `rewards`. */
   granted: readonly StoryItemId[];
-  /** The quest that just turned in, or null on a refusal. */
   quest: StoryQuest | null;
 }
 
-/** Folds `item` into `items` unless it's already held. */
 function addItem(items: readonly StoryItemId[], item: StoryItemId): readonly StoryItemId[] {
   return items.includes(item) ? items : [...items, item];
 }
 
-/**
- * Handing in the active quest. Refuses before touching anything, so a
- * refused turn-in never costs an item. Debits deliver objectives, moves to
- * the next quest, grants the quest's own reward (if any) on every turn-in,
- * and on the last quest of the line also grants the traveler's keepsake.
- *
- * `chosenReward` is the player's pick when `quest.rewards` has 2+ entries;
- * ignored otherwise. A turn-in with 2+ rewards and no valid choice refuses
- * before touching anything, same as an unmet objective.
- */
+/** Refuses before touching anything, so a refused turn-in never costs an item. */
 export function applyTurnIn(
   story: StoredStory,
   id: TravelerId,
@@ -370,42 +273,28 @@ export function applyTurnIn(
   };
 }
 
-/* ------------------------------------------------------------------ */
-/* The view                                                            */
-/* ------------------------------------------------------------------ */
-
-export interface StoryObjectiveView {
+interface StoryObjectiveView {
   readonly label: string;
   readonly have: number;
   readonly need: number;
 }
 
-export interface StoryQuestView {
-  /** 0-based position in the line, and the line's length. */
+interface StoryQuestView {
   readonly index: number;
   readonly total: number;
   readonly title: string;
-  /** The active checkpoint's objectives for a segmented quest, or the whole
-   *  list for a flat one -- the same shape either way. */
   readonly objectives: readonly StoryObjectiveView[];
-  /** Present only for a segmented quest: which checkpoint is active (clamped
-   *  to the last once every checkpoint is satisfied) and how many there are. */
   readonly segmentIndex?: number;
   readonly segmentCount?: number;
 }
 
 export interface TravelerStoryView {
   readonly unlocked: boolean;
-  /** What is missing while locked. Null once unlocked. */
   readonly hint: string | null;
   readonly met: boolean;
   readonly done: boolean;
   readonly quest: StoryQuestView | null;
-  /** Every objective of the active quest is satisfied. */
   readonly ready: boolean;
-  /** The active quest's own `requires` is unmet -- the dialogue shows a
-   *  "not ready yet" line instead of its normal progress beat. Always false
-   *  when the quest has no `requires`, or there is no active quest. */
   readonly questBlocked: boolean;
 }
 
@@ -415,8 +304,6 @@ export interface StackAcresStoryView {
   readonly items: readonly StoryItemId[];
 }
 
-/** One traveler's active-quest view: the current checkpoint's objectives for
- *  a segmented quest, or the whole list for a flat one. */
 function questView(
   quest: StoryQuest,
   entry: StoredTravelerStory,
@@ -471,12 +358,6 @@ export function storyView(
   };
 }
 
-/**
- * The client's own optimistic tick: one event against a rendered view,
- * counters only. Deliver and hold-tool objectives are left alone, since
- * their `have` came from the inventory and the tool, not from events.
- * Returns the same object when nothing moved.
- */
 export function applyEventToView(view: StackAcresStoryView, event: StoryEvent): StackAcresStoryView {
   let travelers: Record<TravelerId, TravelerStoryView> | null = null;
   for (const id of TRAVELER_IDS) {
@@ -501,10 +382,6 @@ export function applyEventToView(view: StackAcresStoryView, event: StoryEvent): 
     const segmentDone = objectives.every((objective) => objective.have >= objective.need);
     if (travelers === null) travelers = { ...view.travelers };
     if (segmentDone && segments !== null && segmentIndex + 1 < segments.length) {
-      // A checkpoint cleared with more left: jump the bubble straight to the
-      // next one, starting from zero. The server's own view -- which already
-      // ticked every checkpoint's counters, see `advanceCounts` -- corrects
-      // this the moment it lands, same as every other optimistic guess here.
       const nextIndex = segmentIndex + 1;
       travelers[id] = {
         ...traveler,

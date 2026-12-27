@@ -1,23 +1,12 @@
 /**
- * A player's held stock of processing-track items -- what a wheat plot's
- * harvest and a Mill's output actually sit as, between one action and the
- * next.
- *
- * Pure derivation and pure arithmetic only, same posture as ./units.ts:
- * nothing here reads a clock or moves a row. The server (see
- * lib/server/stackacres-store.ts's `adjustStackAcresInventory`) is the only
- * place a quantity is actually written, through a row-locking RPC, never a
- * plain read-then-write -- the same rule `creditGold`/`spendGold` already
- * follow for the purse.
+ * A player's stock of processing-track items. Only the server's row-locking RPC (`adjustStackAcresInventory`)
+ * writes a quantity.
  */
 
 import type { MachineItemId } from "./machine-items";
 
 export type StackAcresInventory = Partial<Record<MachineItemId, number>>;
 
-/** An empty inventory. A missing key and an explicit 0 mean the same thing
- *  everywhere this is read, so a fresh player and a spent-down one look
- *  identical. */
 export function emptyInventory(): StackAcresInventory {
   return {};
 }
@@ -34,9 +23,6 @@ export function hasEnough(
   return inventoryQuantity(inventory, item) >= quantity;
 }
 
-/** A new inventory with `quantity` more of `item`. `quantity` must be
- *  positive -- this is a credit, not a general setter, so a caller reaching
- *  for a negative delta almost certainly wants `removeFromInventory` instead. */
 export function addToInventory(
   inventory: StackAcresInventory,
   item: MachineItemId,
@@ -46,12 +32,7 @@ export function addToInventory(
   return { ...inventory, [item]: inventoryQuantity(inventory, item) + quantity };
 }
 
-/**
- * A new inventory with `quantity` less of `item`, or null when there is not
- * enough -- the same "null means refuse, never go negative" contract
- * `adjustStackAcresFeed` already carries. A caller treats null exactly like a
- * lost race: nothing changed, spend nothing else.
- */
+/** Null means refuse: there is not enough, so change nothing. */
 export function removeFromInventory(
   inventory: StackAcresInventory,
   item: MachineItemId,

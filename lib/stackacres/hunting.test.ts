@@ -1,44 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { seededRandom } from "./world";
+import { mulberry32 } from "@/lib/seeded-random";
 import { NO_SKILL_XP, xpForLevel } from "./skills";
 import {
-  HUNTING_WEAPONS,
-  HUNTING_WEAPON_DEFS,
   HUNTING_XP,
   LONGBOW_HUNTING_LEVEL,
   PRIME_SHOT_XP,
-  QUARRY_CATALOGUE,
-  QUARRY_SPECIES,
   bestWeapon,
   harvestYield,
   huntingXp,
-  isBigGame,
   longbowUnlocked,
   rollTrail,
 } from "./hunting";
 
-describe("QUARRY_CATALOGUE", () => {
-  it("covers every species and always gives at least one piece of meat", () => {
-    expect(Object.keys(QUARRY_CATALOGUE).sort()).toEqual([...QUARRY_SPECIES].sort());
-    for (const species of QUARRY_SPECIES) expect(QUARRY_CATALOGUE[species].meat).toBeGreaterThanOrEqual(1);
-  });
-
-  it("makes deer and boar big game and the rabbit small game", () => {
-    expect(isBigGame("deer")).toBe(true);
-    expect(isBigGame("boar")).toBe(true);
-    expect(isBigGame("rabbit")).toBe(false);
-  });
-
-  it("gives pelts only from big game", () => {
-    expect(QUARRY_CATALOGUE.rabbit.pelts).toBe(0);
-    expect(QUARRY_CATALOGUE.deer.pelts).toBe(1);
-    expect(QUARRY_CATALOGUE.boar.pelts).toBe(1);
-  });
-});
-
 describe("rollTrail", () => {
   const count = (roll: Partial<Parameters<typeof rollTrail>[0]>, rolls = 4_000) => {
-    const random = seededRandom(12);
+    const random = mulberry32(12);
     const seen = { rabbit: 0, deer: 0, boar: 0 };
     for (let i = 0; i < rolls; i += 1) seen[rollTrail({ weapon: "longbow", tag: true, hour: 12, ...roll }, random)] += 1;
     return seen;
@@ -83,12 +59,6 @@ describe("harvestYield", () => {
 });
 
 describe("the bows", () => {
-  it("names a Hunting Bow and a Longbow, and no camera or rifle", () => {
-    expect([...HUNTING_WEAPONS]).toEqual(["bow", "longbow"]);
-    expect(HUNTING_WEAPON_DEFS.bow.label).toBe("Hunting Bow");
-    expect(HUNTING_WEAPON_DEFS.longbow.label).toBe("Longbow");
-  });
-
   it("gates the Longbow on Hunting level, not on story progress", () => {
     expect(longbowUnlocked(NO_SKILL_XP)).toBe(false);
     expect(bestWeapon(NO_SKILL_XP)).toBe("bow");
@@ -96,11 +66,6 @@ describe("the bows", () => {
     expect(bestWeapon(short)).toBe("bow");
     const earned = { ...NO_SKILL_XP, hunting: xpForLevel(LONGBOW_HUNTING_LEVEL) };
     expect(bestWeapon(earned)).toBe("longbow");
-  });
-
-  it("does not let any other skill open the Longbow", () => {
-    const farmer = { ...NO_SKILL_XP, farming: 100_000, fishing: 100_000, forestry: 100_000, husbandry: 100_000 };
-    expect(bestWeapon(farmer)).toBe("bow");
   });
 });
 

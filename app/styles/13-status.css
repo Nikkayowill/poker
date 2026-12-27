@@ -72,10 +72,6 @@
   color: #f0e2ff;
   border: 0;
   border-radius: var(--radius-control);
-  /* Was a three-hue purple-gold-red sweep gradient (--brand-sweep, since
-     removed) -- that was the logo's own gradient being spent on a notice,
-     which is how a brand colour stops reading as identity. A flat brand purple
-     wash and the accent's edge say "important" without borrowing the mark. */
   background: rgba(155, 63, 240,.18);
   box-shadow: var(--accent-edge);
 }
@@ -148,10 +144,7 @@
   .save-progress-actions button { min-height: 32px; }
 }
 
-/* The install banner at the top of the main menu. In the page flow so it
-   scrolls with the menu, and the loudest thing on the screen on purpose: a
-   gold line and glow rather than a fill, matching the first-run strip's
-   accent-over-fill rule. components/install-prompt.tsx. */
+/* The install banner at the top of the main menu. */
 .install-banner {
   position: relative;
   display: flex;
@@ -262,10 +255,6 @@
 .admin-shell {
   min-height: 100svh;
   padding: 32px clamp(16px, 4vw, 48px) 64px;
-  /* Same idiom as .bj-shell/.collection-shell -- a moderator opening this on
-     a phone shouldn't lose the header under the status bar either. The
-     mobile override below (14-admin.css) replaces padding-top outright, so
-     it gets the same treatment there. */
   padding-top: calc(32px + var(--safe-top));
   padding-bottom: calc(64px + var(--safe-bottom));
   color: var(--ink);

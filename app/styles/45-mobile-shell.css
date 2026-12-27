@@ -1,65 +1,11 @@
-/* 45-mobile-shell.css -- the phone lobby: three swipeable panes under the
-   existing header, with a tab bar at the bottom.
+/* 45-mobile-shell.css -- the phone lobby: three swipeable panes under the existing header, with a
+   tab bar at the bottom. Six passes read it as a gap opening UNDER a `bottom: 0` bar and went
+   looking for a short layout viewport -- a stale web view frame, a hijacked containing block, a
+   reflow that never fired. */
 
-   The tab bar is plain, static CSS for its own layout: `position: fixed`, a
-   z-index, and `--safe-bottom` padding. An earlier version of this file chased a supposed WKWebView
-   "safe-area-inset-bottom hasn't settled yet" cold-launch bug through five
-   rounds of `useEffect` reflow-forcing and `visualViewport` listeners (see
-   this file's and mobile-shell.tsx's own git history, 2026-08-28), then
-   concluded that diagnosis didn't hold up -- reasoning that `--safe-top`/
-   `--safe-bottom` are read live elsewhere with no reported gap, and that a
-   missing z-index (8cc6ae5) was the one confirmed real cause -- and dropped
-   the reflow entirely.
-
-   THE BAR-SITS-TOO-HIGH BUG IS FIXED (2026-09-04). It was never this file.
-
-   Six passes read it as a gap opening UNDER a `bottom: 0` bar and went
-   looking for a short layout viewport -- a stale web view frame, a hijacked
-   containing block, a reflow that never fired. All of that was chasing the
-   wrong shape. The bar was not gapped: `env(safe-area-inset-bottom)` on an
-   installed iOS PWA reports about 86px where the home indicator is 34px, so
-   every bottom offset keyed to it -- this bar, `.entry-footer`'s Terms row,
-   the panes' bottom padding -- was simply built ~50px too tall.
-
-   What settled it, and how to re-run it if the number ever moves: render
-   this app headless at the device's real CSS size with `--safe-bottom`
-   forced to 86px (the `withInsets` init-script recipe in
-   tests/e2e/safe-area.spec.ts) and the pill and the sign-in footer land
-   exactly where a real device screenshot has them; forced to 34px they do
-   not. Measuring the render against the device beats reasoning about WebKit,
-   which is what the previous passes were doing.
-
-   The cap lives in 01-tokens.css on --safe-bottom itself, with the full
-   reasoning and the one condition that should make someone revisit it. This
-   file only stopped ADDING its own float on top of the inset (see
-   .mshell-nav's `bottom` below) -- that was the other half.
-
-   THE BAND UNDER THE PILL (fixed 2026-09-22). The flat violet strip across
-   the bottom of the installed iOS app was WebKit bug 301108: with a
-   black-translucent status bar and viewportFit "cover", iOS 26 sizes the app
-   47px short of the screen until a rotation. No CSS reaches that strip, so
-   app/layout.tsx asks for the "default" status bar style instead.
-   =========================================================================
-   Turns on at max-width 600px, the same width every other mobile rule in this
-   app already uses (`--lobby-header-h` drops to 68px there, `.hub-grid` goes
-   two-up there). `usePhoneViewport` matches the same query in JS -- if one
-   moves, both move.
-
-   Chrome rules from app/styles/CLAUDE.md hold here: no 1px outlines, lift
-   fills plus real shadow for separation, `--rule` only ever between rows. The
-   poker hero carries the real table plate as artwork rather than a green
-   panel, so no surface in this file is felt-coloured. */
-
-/* The server always renders the hub -- it has no viewport to measure -- so on a
-   phone the grid would paint for the moment between first paint and
-   `usePhoneViewport` reporting, then be replaced by the shell. Hide the two
-   big pieces for that window only.
-
-   Scoped `:not(.lobby-shell)` so the rule is live exactly while the shell has
-   not taken over yet: the class arrives with the shell, which lifts the rule,
-   and by then these elements are not rendered anyway. `.hub-head` is
-   deliberately left visible -- it also carries the "Preparing your seat…"
-   branch, which is the honest thing to show in that gap. */
+/* The server always renders the hub -- it has no viewport to measure -- so on a phone the grid
+   would paint for the moment between first paint and `usePhoneViewport` reporting, then be
+   replaced by the shell. */
 @media (max-width: 600px) {
   .lobby-hub:not(.lobby-shell) .hub-grid,
   .lobby-hub:not(.lobby-shell) > .site-footer {
@@ -70,12 +16,8 @@
 @media (max-width: 600px) {
   /* ---- the header, stripped back ---------------------------------------- */
 
-  /* On a phone the third pane IS the profile: it holds the avatar, the name,
-     the daily claim, Edit profile and Sign out. Repeating an avatar in the
-     header meant two ways to the same place, one of them a 34px circle, so
-     the header keeps the mark and the balance and nothing else. The heart
-     goes with it; Support StackChips is reachable from the footer in that
-     same pane. */
+  /* On a phone the third pane IS the profile: it holds the avatar, the name, the daily claim, Edit
+     profile and Sign out. */
   .app-root:has(.lobby-shell) .lobby-header .app-menu,
   .app-root:has(.lobby-shell) .lobby-header .donate-button {
     display: none;
@@ -94,21 +36,11 @@
     color: var(--brand-gold-light);
   }
 
-  /* .lobby is normally the scroll viewport. Here each pane scrolls on its own,
-     so the shell takes the full height and nothing scrolls at this level --
-     otherwise the tab bar scrolls away with the content. */
+  /* .lobby is normally the scroll viewport. */
   .lobby.lobby-shell {
     width: 100%;
     overflow: hidden;
     padding: 0;
-    /* .lobby is sized from `100svh`, the SMALLEST viewport -- the height with
-       every browser toolbar showing. A browser that retracts its toolbars then
-       leaves the shell short of the real bottom edge, and the tab bar floats
-       above a strip of bare room. `dvh` is the live one, so the bar stays on
-       the bottom edge through the whole animation. The usual argument against
-       it (a bar that jumps while the page scrolls) needs a scrolling root, and
-       nothing scrolls at this level -- each pane scrolls on its own. Browsers
-       without `dvh` drop this line and keep the `svh` height above. */
     height: calc(100dvh - var(--lobby-header-h) - var(--safe-top));
   }
 
@@ -126,9 +58,9 @@
     flex-direction: column;
     flex-grow: 1;
     min-height: 0;
-    /* The tab bar's total footprint -- its 58px pill plus the gap it floats
-       above the safe area -- named once so the bar itself and the panes that
-       must not scroll content under it agree on the same number. */
+    /* The tab bar's total footprint -- its 58px pill plus the gap it floats above the safe area --
+       named once so the bar itself and the panes that must not scroll content under it agree on the
+       same number. */
     --mshell-nav-h: calc(58px + max(var(--safe-bottom), 20px));
   }
 
@@ -168,37 +100,25 @@
     display: flex;
     flex-direction: column;
     gap: 14px;
-    /* The tab bar is pinned (fixed) rather than a flex sibling that carves
-       space out of this pane's own box -- see the tab bar's comment -- so
-       without this a pane's last card would render underneath it. */
     padding: 8px 16px calc(20px + var(--mshell-nav-h));
   }
 
-  /* Every child keeps its own height. A flex item's automatic minimum size is
-     what normally stops this, but `overflow: hidden` -- which the hero and the
-     stakes ladder both need -- resolves that minimum to zero, so without this
-     the hero is crushed to a sliver by the content below it. */
+  /* Every child keeps its own height. */
   .mshell-pane > * {
     flex-shrink: 0;
   }
 
-  /* A pane that is not the current one must not be reachable by a screen
-     reader or the tab key -- it is off-screen, not hidden, so neither notices
-     without help. `inert` on the element does the rest. */
+  /* A pane that is not the current one must not be reachable by a screen reader or the tab key -- it
+     is off-screen, not hidden, so neither notices without help. */
   .mshell-pane[inert] { pointer-events: none; }
 
-  /* Off-screen and not mid-slide, so there is nothing to see. Not painting it
-     keeps iOS from holding stale layers for scrollers it cannot show. It keeps
-     its scroll position, and comes back the moment a slide starts. */
+  /* Off-screen and not mid-slide, so there is nothing to see. Not painting it keeps iOS from holding
+     stale layers for scrollers it cannot show. */
   .mshell-pane-parked { visibility: hidden; }
 
   /* ---- the two borrowed page shells ------------------------------------ */
 
-  /* Ante Up and the leaderboard are the route components, rendered inside a
-     pane. Both are written as full pages: a `100svh` floor, their own safe-area
-     padding and a centred max-width column. Inside a pane the pane owns all
-     three, so strip them rather than fork the components. */
-  .mshell-pane .floor-shell-embedded,
+  /* Ante Up and the leaderboard are the route components, rendered inside a pane. */
   .mshell-pane .leaderboard-shell-embedded {
     width: 100%;
     max-width: none;
@@ -206,12 +126,7 @@
     margin: 0;
     padding: 0;
   }
-
-  /* Both shells set their heading at page scale. In a pane it is a section
-     heading, so it takes the pane's own title size -- and the leaderboard's
-     header stops reserving a row for the back link it no longer has. */
-  .mshell-pane .leaderboard-shell-embedded h2,
-  .mshell-pane .floor-shell-embedded h1 {
+  .mshell-pane .leaderboard-shell-embedded h2 {
     font-size: 27px;
     line-height: 1.04;
     letter-spacing: -.03em;
@@ -226,10 +141,8 @@
     margin-bottom: 0;
   }
 
-  /* Each shell paints the room itself through a `position: fixed` ::before,
-     for the routes where nothing else does. The lobby already has one, and two
-     of the same gradient stacked reads as a brighter, wronger room. */
-  .mshell-pane .floor-shell-embedded::before,
+  /* Each shell paints the room itself through a `position: fixed` ::before, for the routes where
+     nothing else does. */
   .mshell-pane .leaderboard-shell-embedded::before {
     display: none;
   }
@@ -249,14 +162,6 @@
     gap: 9px;
   }
 
-  /* Shape/background/shadow come from 55-ante-up-neon.css's shared card
-     recipe (.ante-lobby-card/.duel-panel/.mshell-card) now, not the desktop
-     hub's own diagonal-scrim tile art: this used to match .hub-tile so the
-     shell and the desktop grid were "visibly the same material," but that
-     just meant the Play tab's own cards (Private table, Friends, the
-     StackAcres row, the whole Profile tab) were the one thing on these four
-     tabs still on the old lobby-tile look instead of Ante Up's. */
-
   .mshell-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -265,9 +170,7 @@
 
   /* ---- the rails ------------------------------------------------------- */
 
-  /* Sideways rows that bleed to the pane edge, so the next card peeks in and
-     reads as scrollable. The shell's pager ignores drags that start in one
-     (HORIZONTAL_SCROLLER in mobile-shell.tsx). */
+  /* Sideways rows that bleed to the pane edge, so the next card peeks in and reads as scrollable. */
   .mshell-rail {
     display: flex;
     gap: 10px;
@@ -477,16 +380,6 @@
   .mshell-game-kind-duel { color: var(--neon-yellow); }
 
   /* ---- the one saturated action --------------------------------------- */
-
-  /* Layout only -- shape (the chamfer), the gold gradient, the glass sheen
-     and the 3D lip all come from 55-ante-up-neon.css, which lists
-     .mshell-primary alongside .puzzle-share-button/.floor-card .floor-play/
-     .duel-open in its shared "gold: the commit CTA" recipe. This used to
-     carry its own flat --neon-yellow fill with plain rounded corners --
-     recoloured to match Ante Up's gold when the app-wide button pass landed,
-     but never actually given Ante Up's chamfered shape, so the app's one
-     full-width hero CTA read as a different, flatter button next to the
-     "Ante up"/"Play" buttons it was supposed to match. */
   .mshell-primary {
     display: flex;
     align-items: center;
@@ -541,9 +434,9 @@
     line-height: 1.35;
   }
 
-  /* Locked-by-default: stackacresAccess is granted per player from the admin
-     dashboard, so a row nobody can open renders as an inert <div>, not a
-     disabled control: dimmed, no chevron, no press feedback. */
+  /* Locked-by-default: stackacresAccess is granted per player from the admin dashboard, so a row
+     nobody can open renders as an inert <div>, not a disabled control: dimmed, no chevron, no press
+     feedback. */
   .mshell-row-locked { opacity: .55; cursor: default; }
 
   .mshell-rule {
@@ -707,43 +600,18 @@
 
   /* ---- the tab bar ----------------------------------------------------- */
 
-  /* A floating glass pill, not the TikTok-style bar this replaces (that
-     shape lived here as a ~44px row flush against the safe-area strip --
-     see git history if it needs resurrecting). It no longer touches any
-     edge: it floats `--safe-bottom` (or a 20px floor) above the bottom,
-     inset from the sides, fully rounded via `--radius-pill`. Nothing paints
-     under it, so unlike the old bar there is no safe-area padding baked into
-     the shape itself -- the floating gap already clears the home indicator,
-     which is exactly why it must not also be spent as a separate float.
-
-     `position: fixed` rather than a flex sibling sized by `.lobby.lobby-shell`'s
-     own `100dvh` calc, for the same reason the flush bar was: a bar whose
-     position is derived from a viewport-unit height moves whenever that unit
-     is re-resolved, and pinning to the viewport sidesteps the question.
-     `.mshell-pane`'s bottom padding keys off `--mshell-nav-h` (declared on
-     `.mshell`) to clear the pill's footprint.
-
-     No JS anywhere in this rule or the ones below it -- `--safe-bottom` is
-     read live, same as every other fixed bottom layer in this app. See the
-     top of this file for why that's enough. */
+  /* A floating glass pill, not the TikTok-style bar this replaces (that shape lived here as a ~44px
+     row flush against the safe-area strip -- see git history if it needs resurrecting). */
   .mshell-nav {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     position: fixed;
     left: 14px;
     right: 14px;
-    /* Absorbs the safe-area strip instead of floating a further 10px above
-       it: the inset IS the float on a home-indicator phone, and spending
-       both put the pill 44px off the edge. 20px is the floor for anything
-       reporting no inset, which is what keeps it reading as floating on
-       Android and on a narrow desktop window. */
     bottom: max(var(--safe-bottom), 20px);
     z-index: var(--z-status-overlay);
     padding: 0 4px;
     border-radius: var(--radius-pill);
-    /* Neon Marquee's own chrome tint (--neon-ground/-lift), not a flat black
-       glass -- low enough opacity that the pane scrolling underneath still
-       ghosts through the blur. */
     background: linear-gradient(165deg, rgba(44, 24, 84, .58), rgba(21, 10, 43, .68));
     box-shadow:
       inset 0 1px 0 rgba(255, 255, 255, .16),
@@ -766,8 +634,6 @@
     align-items: center;
     justify-content: center;
     gap: 2px;
-    /* Taller than the old 44px floor -- a floating pill reads cramped at the
-       bare hit-target minimum the flush bar could get away with. */
     height: 58px;
     border: 0;
     background: transparent;
@@ -781,9 +647,9 @@
     transition: color var(--duration-base) linear;
   }
 
-  /* A soft highlight behind the icon on press, independent of the icon's own
-     scale/rotate -- rendered first so every later child (the icon wrapper,
-     the label) paints over it without needing z-index. */
+  /* A soft highlight behind the icon on press, independent of the icon's own scale/rotate --
+     rendered first so every later child (the icon wrapper, the label) paints over it without needing
+     z-index. */
   .mshell-nav-item::before {
     content: "";
     position: absolute;
@@ -797,10 +663,9 @@
     background: rgba(255, 255, 255, .07);
   }
 
-  /* The tap feedback: a micro scale-down plus a slight rotation on press,
-     then a spring back on release -- the overshoot easing (past 1, then
-     settling) is what reads as "spring" rather than a plain linear return.
-     Scoped to the icon alone, not the whole button, so the label underneath
+  /* The tap feedback: a micro scale-down plus a slight rotation on press, then a spring back on
+     release -- the overshoot easing (past 1, then settling) is what reads as "spring" rather than a
+     plain linear return. Scoped to the icon alone, not the whole button, so the label underneath
      never moves. */
   .mshell-nav-icon {
     display: flex;
@@ -810,13 +675,6 @@
   .mshell-nav-item:active .mshell-nav-icon {
     transform: scale(.82) rotate(-8deg);
   }
-
-  /* Defensive, not descriptive of anything currently in PAGES: the four tab
-     labels ("Play"/"Ante Up"/"Leaderboard"/"Profile") never come close to
-     needing this, but a bar mixing more/longer labels later shouldn't grow
-     taller than its shortest tabs while it finds that out. Scoped to the
-     label specifically, not `span` in general -- the icon wrapper
-     (.mshell-nav-icon) is a span too, and has no text to ellipsize. */
   .mshell-nav-label {
     max-width: 100%;
     overflow: hidden;
@@ -830,12 +688,8 @@
      legible at a glance rather than only by comparing three label colours. */
   .mshell-nav-on svg { filter: drop-shadow(0 2px 8px rgba(255, 210, 63, .45)); }
 
-  /* Profile's tab is the player's own avatar (see mobile-shell.tsx), sized to
-     sit level with the other two tabs' 22px icons. Unlike an outline/filled
-     icon swap, a photo has no "filled" state to toggle, so the active cue is
-     a gold ring instead -- still color plus a second, non-color cue (a ring
-     appearing is a shape change, not just a hue shift), matching the glow the
-     other two icons get. */
+  /* Profile's tab is the player's own avatar (see mobile-shell.tsx), sized to sit level with the
+     other two tabs' 22px icons. */
   .mshell-nav-avatar {
     width: 22px !important;
     height: 22px !important;

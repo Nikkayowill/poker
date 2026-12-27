@@ -1,6 +1,5 @@
 import { has, morning, type Persona } from "../types";
 
-/** Olive: up before the birds, bakes loaves. Warm, early-rising, loves the craft of flour and yeast. */
 export const OLIVE: Persona = {
   asks: { general: "Been up long?", needs: "How's the baking?" },
   hello: {

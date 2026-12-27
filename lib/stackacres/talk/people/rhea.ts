@@ -1,6 +1,5 @@
 import { below, evening, has, stage, type Persona } from "../types";
 
-/** Rhea: community beat officer. Calm, direct, steady. Listens first. */
 export const RHEA: Persona = {
   asks: { general: "How's your beat?", story: "Why this job?" },
   hello: {

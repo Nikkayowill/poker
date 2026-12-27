@@ -1,11 +1,4 @@
-/**
- * The people in the restaurant, walked round the room to match the shift being worked (lib/stackacres/
- * restaurant-shift.ts). The shift decides everything that matters: who is seated, who has which ticket, what is
- * paid. This only turns it into walking, sitting and reaching, so it can lag a step behind and nothing is lost.
- *
- * Each person has a short list of stops. `sync` changes the lists when the shift changes; `step` walks them.
- * Pure, tested without Phaser (restaurant-floor.test.ts).
- */
+/** The people in the restaurant, walked round the room to match the shift being worked. */
 
 import { RESTAURANT_DOOR, cellKey, seatApproach, type RestaurantPlan, type Seat, type Station } from "@/lib/stackacres/restaurant-layout";
 import { YOU, carriedPlate, stationsFor, type RestaurantHire, type Shift, type Ticket } from "@/lib/stackacres/restaurant-shift";
@@ -14,22 +7,16 @@ import type { CookStep } from "@/lib/stackacres/restaurant-cooking";
 import type { Dir } from "./npc-routine";
 import { sameTile, standingAt, stepWalk, type Act, type Router, type Tile, type Walker, type WalkerView } from "./work-board";
 
-/** A brisk indoor walk, ms a square. Quick enough to cross the room inside a serving step. */
 const MS_PER_TILE = 130;
-/** A seated guest is drawn over the chair they sit on, whose picture stands in front of their feet. */
 const SEATED_RAISE = 10;
-/** A server this far behind skips the oldest errand rather than trailing the room all night. */
 const MOST_STOPS = 5;
 
 interface Stop {
   at: Tile;
   face: Dir;
   act: Act;
-  /** How long to stay before the next stop, if there is one. The last stop is stood at until something changes. */
   ms: number;
-  /** One step onto a chair or off it, which the walking grid doesn't allow. */
   hop?: boolean;
-  /** Where they wait when there is nothing to do. */
   home?: boolean;
 }
 
@@ -38,27 +25,21 @@ interface Actor {
   sprite: string;
   walker: Walker;
   stops: Stop[];
-  /** Whether the first stop's route has been worked out, and how long they've been at it. */
   routed: boolean;
   stayed: number;
-  /** What they were last told to do. */
   key: string;
   seat: Seat | null;
   fed: boolean;
   leaving: boolean;
 }
 
-/** A plate on a table or the pass, or a stove that is lit. */
-export interface FloorPiece {
+interface FloorPiece {
   key: string;
-  /** Which picture (piece-plans.json), from `at`'s corner. */
   piece: string;
   at: Tile;
-  /** Map pixels to draw it above its square, so a plate sits on the top and not the front. */
   lift?: number;
 }
 
-/** How high a ready plate sits on the pass counter, and a served one on its table. */
 const PASS_TOP = 13;
 const TABLE_TOP = 7;
 
@@ -88,7 +69,6 @@ export class RestaurantFloor {
     this.queue = plan.host ? this.near({ tx: plan.host.at.tx + 1, ty: plan.host.at.ty }, 8, new Set([...taken, cellKey(plan.host.use), cellKey(RESTAURANT_DOOR)])) : [];
   }
 
-  /** The nearest `count` open squares to a spot. */
   private near(at: Tile, count: number, taken: ReadonlySet<string>): Tile[] {
     const found: { tile: Tile; d: number }[] = [];
     for (let dy = -5; dy <= 5; dy++) {
@@ -117,7 +97,6 @@ export class RestaurantFloor {
     actor.stayed = 0;
   }
 
-  /** The station a ticket is worked at. It keeps the one it was given. */
   private station(ticket: Ticket, step: CookStep, held: Set<string>): Station | null {
     const key = `${ticket.id}:${step}`;
     const had = this.stationOf.get(key);
@@ -176,7 +155,6 @@ export class RestaurantFloor {
       if (key === actor.key) continue;
       actor.key = key;
       const home = this.home.get(actor.id)!;
-      // Whoever carries things finishes the errand in hand first; a cook goes straight to the next pan.
       const errand = actor.stops.filter((stop) => !stop.home && stop.act === "give");
       if (!job && errand.length > 0) actor.stops = [...actor.stops, home];
       else if (job && errand.length > 0) actor.stops = [...actor.stops.filter((stop) => !stop.home), ...job.stops].slice(-MOST_STOPS);
@@ -244,7 +222,6 @@ export class RestaurantFloor {
     actor.key = `seat:${seat.id}`;
     actor.seat = seat;
     const sit: Stop = { at: seat.at, face: seat.facing, act: "sit", ms: 0, hop: true };
-    // Whoever was already eating when the farmer walked in is in their chair, not coming through the door.
     if (!this.started) {
       actor.walker = standingAt(seat.at, seat.facing);
       actor.stops = [sit];
@@ -255,7 +232,6 @@ export class RestaurantFloor {
     this.send(actor, approach ? [{ at: approach, face: seat.facing, act: "idle", ms: 0 }, sit] : [sit]);
   }
 
-  /** Walks everyone `ms` further along. */
   step(ms: number): never[] {
     for (const actor of this.staff) this.walk(actor, ms);
     for (const [id, actor] of this.guests) {
@@ -286,7 +262,6 @@ export class RestaurantFloor {
     return { workers: this.staff.map(viewOf), customers: [...this.guests.values()].map(viewOf) };
   }
 
-  /** The plates out and the stoves lit. */
   laid(): readonly FloorPiece[] {
     return this.pieces;
   }

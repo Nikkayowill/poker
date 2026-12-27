@@ -100,9 +100,8 @@
 
 .profile-modal form { padding: 22px 27px 25px; }
 
-/* LeaveGameConfirmModal: a small alert, not a decision screen -- no eyebrow,
-   no serif headline, no separate close button. Narrower than the base
-   .profile-modal and padded directly, rather than a header/form split. */
+/* LeaveGameConfirmModal: a small alert, not a decision screen -- no eyebrow, no serif headline, no
+   separate close button. */
 .leave-confirm-modal {
   width: min(340px, 100%);
   padding: 22px;
@@ -361,10 +360,7 @@
 .buyin-body { padding: 22px 27px 27px; }
 .buyin-description { margin: 0 0 18px; color: #9ca9a2; font-size: 12px; line-height: 1.5; }
 
-/* The player-name field, moved off the hub head (see the note in
-   components/lobby/lobby.tsx). Same 11px/.1em micro-label and 46px filled
-   input it wore there -- this is a relocation, not a redesign, so a player who
-   knows where it used to be recognises it here. */
+/* The player-name field, moved off the hub head (see the note in components/lobby/lobby.tsx). */
 .buyin-name { display: block; margin-bottom: 18px; }
 .buyin-name > span {
   display: block;
@@ -413,12 +409,6 @@
 .tier-card strong { font: 600 13px Georgia, serif; color: #e2e8f2; }
 .tier-card span { font-size: 10px; color: #8593aa; }
 .tier-card small { margin-top: 2px; font-size: 9px; color: #6f7b92; }
-/* Selection used to be a gold border; the borderless pass replaced it with a
-   filled purple-and-gold wash, which was loud enough and then some -- three
-   selected-looking cards' worth of colour on a sheet whose only job is
-   "which one". It is the chrome's accent now: a line, the light off it, and a
-   lift of the same fill everything else here uses. The gold *type* is what
-   confirms the choice, which is where a player is already looking. */
 .tier-card.selected {
   background: var(--brand-surface-2);
   box-shadow: var(--accent-edge), var(--accent-glow);
@@ -461,13 +451,6 @@
   text-transform: uppercase;
 }
 .buyin-format small { display: block; margin-top: 6px; color: #8f9d95; font-size: 11px; }
-
-/* Three real choices (Texas Hold'em / Heads-Up / Tournament), unlike the
-   old table-view picker this replaced -- that one had a single button left
-   once the classic and WebGL-3D tables were deleted (recoverable from the
-   `archive/webgl-3d-table` git tag, not from this codebase) and forced
-   itself to one column so a lone button didn't imply a missing second
-   option. This picker has no such problem. */
 .buyin-format .entry-segment {
   grid-template-columns: repeat(3, 1fr);
 }
@@ -484,13 +467,7 @@
   .history-drawer { width: min(320px, 100%); }
 }
 
-/* Shared "you're short, here's how to fix it" hint --
-   components/shared/gold-shortfall-hint.tsx. Dropped under whatever control
-   a low balance just blocked (an Ante Up stake, a table buy-in, a duel/
-   Cribbage/Blackjack entry), so it stays deliberately plain -- a line of
-   text and a gold link, no card of its own -- rather than fighting that
-   control's own chrome. Same #ff9c8a as .profile-modal-footer's error text
-   above, for the same "something's wrong" read. */
+/* Shared "you're short, here's how to fix it" hint -- components/shared/gold-shortfall-hint.tsx. */
 .gold-shortfall-hint { margin: 8px 0 0; font-size: 11px; line-height: 1.5; }
 .gold-shortfall-hint span { color: #ff9c8a; }
 .gold-shortfall-hint a { color: var(--brand-gold-light); font-weight: 650; text-decoration: none; }

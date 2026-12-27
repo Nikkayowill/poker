@@ -1,36 +1,21 @@
-/* Friends drawer.
- *
- * The shell -- .history-overlay and .history-drawer -- is reused from the hand
- * history drawer in 10-notices.css rather than re-declared. That is where the
- * slide-in, the z-index, and the phone bottom-sheet treatment in
- * 12-responsive.css already live, and a second drawer with its own copy of all
- * three is a second drawer that stops matching the first.
- *
- * This file holds only what is specific to a list of people. It loads last, so
- * .friends-drawer can safely narrow .history-drawer.
- */
+/* Friends drawer. * The shell -- .history-overlay and .history-drawer -- is reused from the hand
+   history drawer in 10-notices.css rather than re-declared. */
 
 .friends-drawer { width: min(380px, 100%); }
 
 .friends-list {
   flex: 1;
   overflow: auto;
-  /* 12px/19px matches .activity-list in 11-panels.css -- the sibling list
-     that reuses this exact .history-drawer shell. Diverging here reads as a
-     wobble between two panels wearing identical chrome. */
   padding: 12px 19px;
-  /* Scrollable, not scrollbar-drawn: this is a felt-dark overlay, and a
-     platform scrollbar (light track on Windows/Firefox, or a persistent one
-     under `always show scrollbars`) cuts a bright seam down it. Firefox
-     takes the standard property; everything else takes the pseudo-element. */
+  /* Scrollable, not scrollbar-drawn: this is a felt-dark overlay, and a platform scrollbar (light
+     track on Windows/Firefox, or a persistent one under `always show scrollbars`) cuts a bright seam
+     down it. */
   scrollbar-width: none;
 }
 .friends-list::-webkit-scrollbar { display: none; }
 
 .friends-section { margin-bottom: 22px; }
-/* 10px/.25em is the chrome's one micro-label size (.lobby-kicker,
-   .hub-tile-kicker). At 8px this was below the floor the rest
-   of the app was raised to and read as a smudge rather than a label. */
+/* 10px/.25em is the chrome's one micro-label size (.lobby-kicker, .hub-tile-kicker). */
 .friends-section h3 {
   margin: 14px 0 8px;
   color: #8d84a3;
@@ -50,14 +35,11 @@
 }
 .friend-row-muted { opacity: .68; }
 
-/* No avatar rules here on purpose: .profile-avatar in 03-profile.css is
-   already a 34px accent-coloured circle that handles both an uploaded photo
-   and the monogram fallback. Restating any of that would be a second copy to
-   drift. */
+/* No avatar rules here on purpose: .profile-avatar in 03-profile.css is already a 34px
+   accent-coloured circle that handles both an uploaded photo and the monogram fallback. */
 
-/* min-width:0 so a long display name ellipsizes instead of shoving the
-   buttons off the edge of the drawer -- a flex item's default min-width is
-   auto, which refuses to shrink below its content. */
+/* min-width:0 so a long display name ellipsizes instead of shoving the buttons off the edge of the
+   drawer -- a flex item's default min-width is auto, which refuses to shrink below its content. */
 .friend-identity { flex: 1; min-width: 0; }
 .friend-identity strong {
   display: block;
@@ -69,9 +51,7 @@
 }
 .friend-identity small { color: #8d84a3; font-size: 10.5px; }
 
-/* Head-to-head duel record. A raised pill riding beside the name rather than
-   a border or a second line -- the drawer already has one, and a record is a
-   fact about this friend, not a separate row of its own. */
+/* Head-to-head duel record. */
 .friend-duel-record {
   display: inline-block;
   margin-left: 6px;
@@ -99,18 +79,12 @@
   transition: color .15s ease, background .15s ease;
 }
 .friend-actions button:disabled { opacity: .45; cursor: default; }
-/* Accept/decline used to be told apart by a tinted border on hover. The tint
-   moved to the fill, so the two still read as opposite actions. */
 .friend-accept:not(:disabled):hover { color: #6fd3a2; background: rgba(111,211,162,.18); }
 .friend-decline:not(:disabled):hover,
 .friend-remove:not(:disabled):hover { color: #e08d8d; background: rgba(224,141,141,.18); }
 
-/* Table invites.
- *
- * Same .friend-row skeleton as everything else in this drawer -- an invite is
- * a person plus one decision, which is what that row already is. What it adds
- * is a label-bearing button, so the two below opt out of the 30px circle above
- * rather than a second row type being invented for them. */
+/* Table invites. * Same .friend-row skeleton as everything else in this drawer -- an invite is a
+   person plus one decision, which is what that row already is. */
 .friend-invite,
 .invite-join {
   width: auto;
@@ -127,12 +101,7 @@
 
 .friend-invite:not(:disabled):hover { color: #c9a2f0; background: rgba(155, 63, 240,.2); }
 
-/* Challenging a friend to a duel. Same pill metrics as .friend-invite --
-   this is also a label-bearing choice rather than a single icon action --
-   but a native <select>, not a button: it is the drawer's only four-way
-   choice, and picking the game is the whole interaction. The native arrow
-   is left in place rather than suppressed with a custom one; it is the one
-   place in this row that is honestly a dropdown. */
+/* Challenging a friend to a duel. */
 .friend-challenge {
   height: 30px;
   padding: 0 8px 0 11px;
@@ -146,39 +115,25 @@
 }
 .friend-challenge:disabled { opacity: .45; cursor: default; }
 .friend-challenge:not(:disabled):hover { color: #c9a2f0; background: rgba(155, 63, 240,.2); }
-/* Join is the drawer's one affirmative, table-bound action, so it carries the
-   brand's gold rather than the neutral fill every other control here uses.
-   Filled, not outlined: the chrome is borderless, and a state carried by a
-   border is exactly what that pass had to replace everywhere else. */
+/* Join is the drawer's one affirmative, table-bound action, so it carries the brand's gold rather
+   than the neutral fill every other control here uses. */
 .invite-join {
   color: #1a1208;
   background: linear-gradient(168deg, #f0bc3a, var(--brand-gold) 46%, #b57d06);
 }
 .invite-join:not(:disabled):hover { color: #1a1208; background: linear-gradient(168deg, #f7cb5c, #e8a913 46%, #c98a0a); }
 
-/* An invite is live for five minutes, so the countdown is the row's most
-   perishable fact and the only part of the sub-line worth lifting out of the
-   muted grey. */
+/* An invite is live for five minutes, so the countdown is the row's most perishable fact and the
+   only part of the sub-line worth lifting out of the muted grey. */
 .invite-countdown { color: var(--brand-gold); font-variant-numeric: tabular-nums; }
 
 .friends-loading,
 .friends-error { margin: 18px 0; color: #5c6b63; font-size: 11px; text-align: center; }
 .friends-error { color: #e08d8d; }
-/* A confirmation, not a failure -- brand gold rather than the error red, and
-   its own line rather than sharing .friends-error's centred/spaced-out
-   treatment (which reads as "the drawer is broken", wrong for "it worked"). */
+/* A confirmation, not a failure -- brand gold rather than the error red, and its own line rather
+   than sharing .friends-error's centred/spaced-out treatment (which reads as "the drawer is
+   broken", wrong for "it worked"). */
 .friends-notice { margin: 0 0 10px; color: var(--brand-gold); font-size: 11px; }
-
-/* Add a friend by code.
- *
- * Sits above every other section, gated only on being signed in -- unlike
- * "At this table" or "Recently played" this is never empty, so it is the
- * one reliable way into this drawer regardless of what else is going on. */
-/* A plain rgba hairline, not --rule -- that token is a gradient
-   (01-tokens.css), meant for a `background`, and is invalid as a
-   border-color; other files in this app use it as one anyway, but it just
-   silently drops the border rather than throwing, so this uses a real
-   border-color instead of repeating the same quiet no-op here. */
 .friends-invite-code { padding-bottom: 16px; border-bottom: 1px solid rgba(255,255,255,.08); }
 .invite-code-row { display: flex; align-items: center; gap: 8px; }
 .invite-code-value {

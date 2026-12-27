@@ -28,7 +28,6 @@ vi.mock("./stackacres-seed-store", async (importOriginal) => {
     readStackAcresSeedStock: async (profileId: string) => {
       const run = between.run;
       between.run = null;
-      // Waits for the moment Earl has picked the beds and not yet sown them.
       if (run && !(await run())) between.run = run;
       return actual.readStackAcresSeedStock(profileId);
     },
@@ -37,7 +36,6 @@ vi.mock("./stackacres-seed-store", async (importOriginal) => {
 
 const T0 = new Date(Math.floor(Date.parse("2026-10-04T12:00:00.000Z") / STACKACRES_DAY_MS) * STACKACRES_DAY_MS + 60_000);
 const at = (ms: number) => new Date(T0.getTime() + ms);
-/** Four growing days of wheat, which needs no water, have gone by. */
 const RIPE = 4 * STACKACRES_DAY_MS;
 
 beforeEach(() => {
@@ -76,10 +74,8 @@ describe("Earl sowing a bed again", () => {
     const pass = await runStackAcresHiredHand(token, later);
     expect(pass.handChores.harvested).toHaveLength(2);
 
-    // The player's crop on the first bed and Earl's on the second: nothing on a third.
     const wheat = (await readStackAcres(token, later)).units.filter((unit) => unit.stock === "wheat");
     expect(wheat).toHaveLength(2);
-    // One seed for the player's sow (read before the hook ran), one for Earl's.
     expect((await readStackAcresSeedStock(profile.id)).wheat ?? 0).toBe(seedsBefore - 2);
   });
 });

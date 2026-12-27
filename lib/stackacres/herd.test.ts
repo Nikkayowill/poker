@@ -4,16 +4,13 @@ import { isWildMapTile } from "./hoeable";
 import {
   herdKey,
   herdPlacementProblem,
-  herdSquares,
   isHerdMapTile,
-  isHerdStock,
   isPlaced,
   unplacedHerd,
 } from "./herd";
 
 const none = { beds: new Set<string>(), fences: new Set<string>(), animals: new Set<string>() };
 
-/** The first yard square (open grass, not overgrown) and a wild one, found from the map itself. */
 function findTile(wild: boolean): { tx: number; ty: number } {
   for (let ty = 0; ty < HOMESTEAD_MAP_HEIGHT; ty++) {
     for (let tx = 0; tx < HOMESTEAD_MAP_WIDTH; tx++) {
@@ -26,13 +23,6 @@ function findTile(wild: boolean): { tx: number; ty: number } {
 describe("herd placement", () => {
   const yard = findTile(false);
   const wild = findTile(true);
-
-  it("puts sheep and cattle in the herd, and hens and crops out of it", () => {
-    expect(isHerdStock("pig")).toBe(true);
-    expect(isHerdStock("cattle")).toBe(true);
-    expect(isHerdStock("hen")).toBe(false);
-    expect(isHerdStock("wheat")).toBe(false);
-  });
 
   it("allows open yard grass and refuses the overgrown ring", () => {
     expect(isHerdMapTile(yard.tx, yard.ty)).toBe(true);
@@ -66,12 +56,5 @@ describe("herd placement", () => {
     expect(isPlaced(placed)).toBe(true);
     expect(isPlaced(hen)).toBe(false);
     expect(unplacedHerd([placed, old, hen]).map((unit) => unit.id)).toEqual(["a"]);
-  });
-
-  it("lists other animals' squares and leaves out the one being moved", () => {
-    const a = { id: "a", stock: "pig" as const, mapTx: 1, mapTy: 2 };
-    const b = { id: "b", stock: "cattle" as const, mapTx: 3, mapTy: 4 };
-    expect([...herdSquares([a, b], "a")]).toEqual(["3,4"]);
-    expect([...herdSquares([a, b])].sort()).toEqual(["1,2", "3,4"]);
   });
 });

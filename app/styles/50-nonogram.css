@@ -1,54 +1,11 @@
-/* Ante Up: Nonogram.
- *
- * After 36-duels.css and 43-ante-up.css: the shell, the wager step, the result
- * block and the difficulty tiles all come from those two, so what is here is
- * the board, its two clue gutters, and the controls only this game has -- the
- * Fill/Cross/Pan segment, the zoom pair, undo and hint. .ms-hint comes from
- * 46-minesweeper.css and is reused as-is. Every colour below is a design
- * token, including the ones 46 still spells out as literals -- see
- * app/styles/CLAUDE.md.
- *
- * The hard problem here is the opposite of Minesweeper's. That board is sized
- * to fit whatever the viewport can spare; this one is NOT. A nonogram is read
- * by counting along a line, and a 25x25 grid shrunk to fit a phone gives you
- * 12px squares nobody can count, let alone hit. So the squares keep a fixed,
- * legible size per rung (--ng-cell, set inline from the board's own width) and
- * .ng-frame scrolls in both axes instead. A board you have to pan is playable;
- * a board you cannot see is not.
- *
- * The board is played by dragging, which is what the touch-action rules below
- * are really about. A square is touch-action: none so a finger on it paints
- * rather than scrolls; the frame still has to scroll, since a 25x25 board is
- * wider than any phone, so the Pan tool is what hands the drag back to the
- * scroller. That is one control instead of a gesture nobody would discover,
- * and it is why .ng-frame-panning exists.
- *
- * Rows are flex strips rather than one CSS grid, because the clue gutters are
- * not cells: a grid would have to give every row's clue block a span, and the
- * two gutters different ones again. Fixed-width strips line up by
- * construction. Both gutter depths come from the longest clue in that
- * direction, measured per board and passed in as --ng-row-clues /
- * --ng-col-clues -- a fixed gutter either clips a busy line or spends half a
- * phone screen on a quiet one.
- */
-
 .ng-match {
   --ng-line: var(--line);
   --ng-line-major: color-mix(in srgb, var(--neon-muted) 40%, transparent);
-  /* .duel-shell is a column flex with no justify-content, so a small board
-     (Easy's 5x5 is a fraction of .ng-frame's own max-height) leaves the whole
-     rest of the viewport blank below "Give up" instead of the board sitting
-     in the middle of the screen. Auto margins on both sides split whatever
-     room is left evenly; a board tall enough to fill the shell on its own
-     leaves nothing for them to absorb, so this is a no-op at 20x20/25x25. */
   margin-top: auto;
   margin-bottom: auto;
 }
 
-/* Scrolls in both axes rather than shrinking the board; see the header. The
-   max-height keeps a 25x25 from pushing "Give up" off the page -- the frame
-   scrolls, the page does not. Borderless per the chrome's rule: a recessed
-   fill and space, no hairline frame. */
+/* Scrolls in both axes rather than shrinking the board; see the header. */
 .ng-frame {
   max-width: 100%;
   max-height: max(280px, calc(100dvh - 320px));
@@ -72,25 +29,10 @@
 .ng-frame-panning:active { cursor: grabbing; }
 
 .ng-grid {
-  /* One number the whole board is drawn from. Everything below is a multiple
-     of it, so a rung's size (and the zoom on top of it) is set in one place --
-     the component's CELL_PX, passed in inline as --ng-cell on this element.
-     *
-     * --ng-clue-step is declared HERE and not on .ng-match, which is the trap
-     * this hit: a custom property whose value is a calc() over another custom
-     * property resolves that calc against the element it is declared on, and
-     * descendants inherit the resolved value. Declared upstream of the inline
-     * --ng-cell it would silently keep using the 24px fallback at every rung,
-     * which is exactly what clipped the top number off a two-deep column clue
-     * on a 46px board.
-     */
   --ng-cell: 24px;
   --ng-clue-step: calc(var(--ng-cell) * .66);
   display: flex;
   flex-direction: column;
-  /* Not 100%: the board is exactly as wide as its own squares, and the frame
-     scrolls to whatever is left over. A stretched grid would put the clue
-     numbers out of line with the columns they describe. */
   width: max-content;
   margin: 0 auto;
   user-select: none;
@@ -106,11 +48,8 @@
   align-items: stretch;
 }
 
-/* ---- Clue gutters ----
- * The corner is the intersection of the two, so it has to be exactly the row
- * gutter wide and the column gutter deep or every clue after it is off by the
- * difference.
- */
+/* Clue gutters  The corner is the intersection of the two, so it has to be exactly the row gutter
+   wide and the column gutter deep or every clue after it is off by the difference. */
 .ng-corner {
   flex: 0 0 auto;
   width: calc(var(--ng-row-clues, 4) * var(--ng-clue-step));
@@ -127,19 +66,11 @@
   line-height: 1;
   transition: color .15s ease, opacity .15s ease;
 }
-
-/* Both gutters push their numbers toward the board, so the last run in a clue
-   always sits against the first square it could occupy. That adjacency is what
-   makes a clue readable at a glance; centred numbers would float. */
 .ng-clue-col {
   flex-direction: column;
   align-items: center;
   justify-content: flex-end;
   width: var(--ng-cell);
-  /* A floor rather than a fixed height. The step is sized to hold one number
-     comfortably, but font metrics are not something CSS can promise, and a
-     gutter one pixel short clips a clue -- which makes the board unsolvable,
-     not untidy. The head row stretches to whichever column needs most. */
   min-height: calc(var(--ng-col-clues, 4) * var(--ng-clue-step));
   padding-bottom: 3px;
   gap: calc(var(--ng-clue-step) * .18);
@@ -155,11 +86,8 @@
   gap: calc(var(--ng-clue-step) * .3);
 }
 
-/* A single clue number the player's marks have pinned down, struck off the way
-   it would be on paper. Derived from the marks, never the answer -- see the
-   component's own note. Dimmed rather than hidden: it is still needed for
-   counting the lines that cross it, and a number that vanished would shift
-   every other number in its gutter. */
+/* A single clue number the player's marks have pinned down, struck off the way it would be on
+   paper. Derived from the marks, never the answer -- see the component's own note. */
 .ng-run-done {
   color: var(--text-muted);
   opacity: .4;
@@ -169,9 +97,7 @@
    its individual numbers, so a finished line drops out of the scan entirely. */
 .ng-clue-done { opacity: .5; }
 
-/* The row and column the cursor is in. The clue gutter is lit too, because the
-   point of a crosshair on a 25-wide board is to connect a square to the numbers
-   that describe it -- lighting the squares alone would light the wrong half. */
+/* The row and column the cursor is in. */
 .ng-clue-lit {
   color: var(--neon-chalk);
   background: color-mix(in srgb, var(--neon-muted) 9%, transparent);
@@ -187,19 +113,12 @@
   align-items: center;
   justify-content: center;
   padding: 0;
-  /* Every square carries its own right/bottom hairline, so the grid lines are
-     the squares rather than a background showing through gaps. That is what
-     lets the every-fifth line be heavier without shifting anything -- it is a
-     colour change on a box that is already there, not an added border. */
   border: 0;
   border-right: 1px solid var(--ng-line);
   border-bottom: 1px solid var(--ng-line);
   background: var(--brand-surface);
   color: var(--text-muted);
   cursor: pointer;
-  /* The drag is ours, not the scroller's; the Pan tool gives it back. Also
-     kills the long-press callout and the double-tap zoom, both of which fire
-     constantly while painting a board. */
   touch-action: none;
   transition: background .1s ease, transform .08s ease;
 }
@@ -210,29 +129,20 @@
 }
 .ng-cell:disabled { cursor: default; }
 
-/* The heavier every-fifth rule, the convention every paper nonogram uses so a
-   long line can be counted in blocks of five. Applied to clue cells too, so
-   the rule runs the full width and height of the board including its gutters. */
+/* The heavier every-fifth rule, the convention every paper nonogram uses so a long line can be
+   counted in blocks of five. */
 .ng-major-col { border-right-color: var(--ng-line-major); }
 .ng-major-row { border-bottom-color: var(--ng-line-major); }
 .ng-clue-col.ng-major-col { border-right: 1px solid var(--ng-line-major); }
 .ng-clue-row.ng-major-row { border-bottom: 1px solid var(--ng-line-major); }
-
-/* Filled vs blank is the only distinction the whole game is read from, so
-   these sit on opposite sides of the board colour rather than a few percent
-   apart -- the same lesson 46-minesweeper.css records about covered vs opened
-   squares. A crossed square is a third thing and reads as neither: sunk and
-   quiet, since it is the player's own note rather than part of the picture. */
 .ng-cell-blank:hover:not(:disabled) { background: var(--brand-surface-2); }
 
-/* No press-scale on a square: the board is painted by dragging across it, and
-   twenty squares shrinking in sequence under a finger reads as a stutter
-   rather than as feedback. The mark landing instantly is the feedback. */
+/* No press-scale on a square: the board is painted by dragging across it, and twenty squares
+   shrinking in sequence under a finger reads as a stutter rather than as feedback. */
 
-/* The crosshair: the row and column the cursor sits in, lit faintly. Under the
-   mark colours, never over them -- a lit blank square and a filled one must
-   still be unmistakable, which is the one distinction the whole game is read
-   from. */
+/* The crosshair: the row and column the cursor sits in, lit faintly. Under the mark colours, never
+   over them -- a lit blank square and a filled one must still be unmistakable, which is the one
+   distinction the whole game is read from. */
 .ng-cell-lit.ng-cell-blank { background: color-mix(in srgb, var(--neon-muted) 11%, transparent); }
 .ng-cell-lit.ng-cell-crossed { background: color-mix(in srgb, var(--brand-ink) 38%, transparent); }
 
@@ -241,11 +151,7 @@
   cursor: default;
 }
 
-/* A row or column the player's marks just satisfied. Glow only, no scale --
-   see the note above on why a per-square transform across a whole line
-   would stutter -- staggered by `--ng-complete-i` (set inline: the cell's
-   position in the completed line's ascending-order list) so it sweeps along
-   the line instead of flashing in lockstep. */
+/* A row or column the player's marks just satisfied. */
 .ng-cell-complete {
   animation: ng-complete 460ms ease-out both;
   animation-delay: calc(var(--ng-complete-i, 0) * 10ms);
@@ -271,19 +177,13 @@
 .ng-cell-crossed:hover:not(:disabled) {
   background: color-mix(in srgb, var(--brand-ink) 28%, transparent);
 }
-
-/* Only ever painted once the round is over: a square of the picture that was
-   never filled in. On a win there are none, so this is the shape of what went
-   wrong on a loss. */
 .ng-cell-missed {
   background: color-mix(in srgb, var(--brand-red) 42%, transparent);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--brand-red) 55%, var(--neon-chalk));
 }
 
-/* ---- Scoreline ----
- * Three things instead of the duel scoreline's two, matching .ms-scoreline:
- * the clock keeps the middle and the counters sit either side of it.
- */
+/* Scoreline  Three things instead of the duel scoreline's two, matching .ms-scoreline: the clock
+   keeps the middle and the counters sit either side of it. */
 .ng-scoreline { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .ng-scoreline .ante-clock { flex: 1; text-align: center; }
 
@@ -300,16 +200,10 @@
 /* Once one is spent the counter is a warning, not a readout. */
 .ng-mistakes-spent { color: color-mix(in srgb, var(--brand-red) 55%, var(--neon-chalk)); }
 
-/* Under a minute left. A colour change rather than anything that moves: the
-   board is the thing being looked at and a flashing clock in the corner pulls
-   the eye off it at exactly the wrong moment. */
+/* Under a minute left. */
 .ng-clock-low { color: color-mix(in srgb, var(--brand-red) 60%, var(--neon-chalk)); }
 
-/* ---- Progress ----
- * How much of the picture is down, as a bar rather than a count. A nonogram is
- * finished when the last square lands and the count "312/347" says nothing a
- * player can feel; a bar closing on full does.
- */
+/* Progress  How much of the picture is down, as a bar rather than a count. */
 .ng-progress-bar {
   width: min(100%, 520px);
   height: 4px;
@@ -337,9 +231,8 @@
   width: min(100%, 520px);
 }
 
-/* Fill / Cross / Pan as one segmented control rather than three buttons: they
-   are three states of one setting, and a segmented control is the only shape
-   that says so without a label. */
+/* Fill / Cross / Pan as one segmented control rather than three buttons: they are three states of
+   one setting, and a segmented control is the only shape that says so without a label. */
 .ng-tools {
   display: inline-flex;
   border-radius: var(--radius-md);
@@ -365,9 +258,8 @@
   transition: background .12s ease, color .12s ease;
 }
 .ng-tool:hover { color: var(--neon-chalk); }
-/* The accent is an edge and the light it throws, never a purple fill -- see
-   01-tokens.css's own note on why. The lift is what says "this one", the ring
-   is what says "and it is the active choice". */
+/* The accent is an edge and the light it throws, never a purple fill -- see 01-tokens.css's own
+   note on why. */
 .ng-tool-active {
   background: var(--brand-surface-2);
   box-shadow: var(--accent-edge);
@@ -404,13 +296,7 @@
 
 .ng-hint-line { text-align: center; margin: 6px auto 0; }
 
-/* ---- Reveal ----
- * The finished picture, with no gridlines, no crosses and no mistakes on it.
- * This is what the whole board was for and it cannot be read inside the
- * playing grid, where every square carries a hairline and three possible
- * states. Sized off the board's own width so a 5x5 and a 25x25 both land at
- * roughly the same overall size.
- */
+/* Reveal  The finished picture, with no gridlines, no crosses and no mistakes on it. */
 .ng-reveal {
   display: grid;
   grid-template-columns: repeat(var(--ng-reveal-size, 10), 1fr);
@@ -424,9 +310,7 @@
 .ng-reveal span { display: block; }
 .ng-reveal-on { background: var(--brand-gold-light); }
 
-/* What it was of. Shown on a loss as well as a win: the picture itself is on
-   screen either way by then, so withholding the word for it would only be
-   coy. */
+/* What it was of. */
 .ng-reveal-name {
   margin: 0 0 2px;
   color: var(--neon-chalk);
@@ -452,9 +336,9 @@
 }
 .ng-best strong { color: var(--neon-chalk); font-variant-numeric: tabular-nums; }
 
-/* The one setting that has to be chosen before the deal rather than during it,
-   because it is stored on the round: a retune of the rules mid-board is the
-   thing lib/arcade/ante-up-ladder.ts's header exists to forbid. */
+/* The one setting that has to be chosen before the deal rather than during it, because it is
+   stored on the round: a retune of the rules mid-board is the thing lib/arcade/ante-up-ladder.ts's
+   header exists to forbid. */
 .ng-option {
   display: flex;
   align-items: flex-start;

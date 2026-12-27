@@ -1,10 +1,6 @@
 /* A seat: the figure, its nameplate, cards and pills. */
 
-/* A seat is a person, not a panel.
-   There is no card, border or fill behind a player: the cut-out stands at the
-   rail and a single flat plate carries the name and the stack. A box around
-   each player is what makes a table look like a form with faces in it, and it
-   is the first thing every room-style client does without. */
+/* A seat is a person, not a panel. */
 .player-seat {
   --seat-accent: #d9b85d;
   --seat-depth: 1;
@@ -15,15 +11,7 @@
   align-items: center;
 }
 
-/* Depth lives on the figure, not on the seat.
-   Scale and filter each create a stacking context, so while they sat on the
-   seat every child was trapped inside its depth order -- and a near player's
-   shoulder painted over a far player's nameplate with no way for the plate to
-   climb out. Measured on a landscape phone, where a 236px-tall table cannot
-   fit six figures without them overlapping, that hid a stack outright.
-   With the seat left as a plain box, its children order themselves against the
-   whole table: figures interleave by depth, and every plate sits above every
-   figure. A name and a stack are information; a shoulder is atmosphere. */
+/* Depth lives on the figure, not on the seat. */
 .seat-figure {
   z-index: var(--seat-z);
   scale: 1;
@@ -34,9 +22,7 @@
 
 .seat-plate { z-index: calc(var(--seat-z) + 2); }
 
-/* A contained face marker. The racetrack draws the full character art
-   separately (.racetrack-seat-art). Capping it keeps the avatar out of the
-   vertical lane the cards and nameplate use on a phone. */
+/* A contained face marker. */
 .seat-figure {
   position: relative;
   width: clamp(40px, 72%, 78px);
@@ -45,16 +31,6 @@
   place-items: center;
   margin-inline: auto;
 }
-
-/* The gold medallion ring, sampled off the Canva reskin's own avatar frame
-   (avatar-medallion.png, ~#d79830) and landing on --gold/--gold-light --
-   already the table sheets' reserved gold, and already what --seat-accent
-   itself defaulted to. Deliberately uniform rather than per-seat like the
-   accent it replaces: a medallion is the frame a player sits behind, not a
-   personalised colour, so every seat wears the same ring regardless of whose
-   accent colour is set. --seat-accent stays exactly where it was for
-   everything else a seat still tints with it (the current-turn name, the
-   active-seat glow, the winner badge). */
 .seat-figure-art {
   object-fit: cover;
   object-position: center;
@@ -64,10 +40,7 @@
   filter: drop-shadow(0 5px 9px rgba(0,0,0,.5));
 }
 
-/* The pool of shadow a player casts on the felt. Cut-outs with nothing beneath
-   them hover, and a hovering figure has no distance -- this is the cue that
-   says the near players are standing closer to you rather than merely drawn
-   bigger. It tightens and darkens as it comes forward. */
+/* The pool of shadow a player casts on the felt. */
 .seat-figure::after {
   content: "";
   position: absolute;
@@ -95,9 +68,8 @@
   background: center/cover no-repeat;
 }
 
-/* Whose turn it is, said with light on the player rather than a box drawn
-   round them: a warm pool at their feet and the figure lifted out of the haze
-   the distance falloff put on them. */
+/* Whose turn it is, said with light on the player rather than a box drawn round them: a warm pool
+   at their feet and the figure lifted out of the haze the distance falloff put on them. */
 .seat-figure-active::before {
   content: "";
   position: absolute;
@@ -119,41 +91,21 @@
 
 .seat-figure-active .seat-figure-art { filter: drop-shadow(0 12px 20px rgba(0,0,0,.6)) brightness(1.12); }
 
-/* Far-side avatars sit behind the lip of the rail. The lower fade gives the
-   same occlusion cue on browsers where the rail cannot clip a sibling layer;
-   their nameplate remains crisp above the edge for quick table scanning. */
+/* Far-side avatars sit behind the lip of the rail. */
 .seat-far .seat-figure {
   mask-image: linear-gradient(to bottom, #000 0 68%, transparent 98%);
 }
 .seat-far .seat-plate { margin-top: -4%; }
-
-/* The far-left seat's plate sits right under the table feed (.table-feed,
-   06-table.css) in the corner -- the blanket -4% above brings every far
-   seat's plate close to its own figure, but on this one seat that same pull
-   was enough to clip into the feed above it. Nudge it back down a little,
-   scoped to this seat alone so the rest of the far row is untouched. */
 .seat-far-left .seat-plate { margin-top: 2%; }
 
 /* The nameplate: flat, solid, one weight of type. It overlaps the base of the
    figure so the two read as one object rather than a label parked underneath. */
-/* A name and a stack, not a card with a name in it.
-   The box round every plate -- border, panel, drop shadow -- was doing the
-   work that a text shadow does at a fraction of the visual weight, and six of
-   them turned a table of people into a table of labels. What legibility
-   actually needs over a bright felt is contrast against whatever is behind
-   the glyphs, which is what the shadow below provides. */
+/* A name and a stack, not a card with a name in it. */
 .seat-plate {
   position: relative;
-  /* At least the seat's width and at least legible. Bounded, because a plate
-     that grows freely to fit a long name reaches into the neighbouring seat on
-     a cramped table and buries their stack -- but pinned to the seat exactly,
-     it shrank with the ring until "Player" rendered as "Pla...". */
   width: max(100%, 86px);
   max-width: 150%;
   scale: 1;
-  /* Was -13%, which tucked the plate up under the figure's base. That worked
-     when it was a solid panel sitting on top of the cards; now that it is
-     just type, it has to start where the cards finish. */
   margin-top: 0;
   padding: 2px 6px 3px;
   border: 0;
@@ -168,9 +120,8 @@
   text-shadow: 0 1px 3px rgba(0,0,0,.92), 0 0 10px rgba(0,0,0,.65);
 }
 
-/* A quiet highlight on the top edge makes the plate read like finished
-   metal and glass instead of a generic dark rectangle. It is deliberately
-   part of the plate's paint, so it cannot alter seat geometry. */
+/* A quiet highlight on the top edge makes the plate read like finished metal and glass instead of
+   a generic dark rectangle. */
 .seat-plate::before {
   content: "";
   position: absolute;
@@ -181,9 +132,6 @@
   opacity: .7;
   pointer-events: none;
 }
-
-/* The states that used to be carried by a border colour now colour the name
-   itself. Same information, no box. */
 .seat-current .seat-plate .seat-name-row strong {
   color: color-mix(in srgb, var(--seat-accent), #eef4ef 35%);
 }
@@ -192,32 +140,12 @@
   color: #f2dc90;
 }
 
-.seat-big-blind .seat-plate { /* marked by the BB chip in the name row, not by a box */ }
-
-/* Seats are positioned from lib/game/table-geometry.ts rather than tuned by
-   hand: left/top land on the projected ellipse and z-index provides the
-   painter's-algorithm order. Avatar size stays consistent around the ring;
-   the tilted table plane now carries the perspective. */
-/* Centred on the ellipse by margin, not by transform. A transform -- like a
-   filter, or an opacity below 1 -- makes the seat a stacking context, and then
-   nothing inside it can be ordered against the rest of the table: a nameplate
-   could not climb above the neighbour standing in front of it however high its
-   z-index went. Negative margins do the same centring and create nothing.
-   Half the seat's width on both axes, so the ellipse passes through the
-   figure rather than through the seat box, which grows with its plate. */
-.seat-ring {
-  /* An approximation of the nameplate's height. Centring on the figure alone
-     drops the whole seat by half a plate, which pushed the far player's
-     nameplate down onto the board and the pot. */
-  --plate-h: 38px;
-  --seat-outset: clamp(8px, calc(var(--seat-width) * .14), 14px);
-  margin-left: calc(var(--seat-width) / -2 + var(--seat-out-x) * var(--seat-outset));
-  margin-top: calc((var(--seat-width) + var(--plate-h)) / -2 + var(--seat-out-y) * var(--seat-outset));
-}
+/* Seats are positioned from lib/game/table-geometry.ts rather than tuned by hand: left/top land on
+   the projected ellipse and z-index provides the painter's-algorithm order. */
+/* Centred on the ellipse by margin, not by transform. */
 
 /* Deal animations still need a direction to fly in from, derived from which
    side of the table the seat landed on. */
-.seat-ring { --deal-x: 0px; --deal-y: 120px; }
 
 .seat-current .seat-figure {
   translate: 0 0;
@@ -239,24 +167,11 @@
   filter: grayscale(.65) brightness(.8);
 }
 .seat-muted .seat-plate { opacity: .62; }
-
-/* A bot that stood up on its own between hands (isBotAway in player-seat.tsx),
-   not merely folded this hand -- same figure, same name, so a table's
-   traffic reads as people leaving and arriving rather than seats blinking
-   in and out of existence. .seat-muted alone doesn't say "gone for a while"
-   versus "sat out this hand", so this pushes further: fully desaturated and
-   dimmer than an ordinary fold, on top of (source order, after) .seat-muted
-   so these values win over its lighter ones. Name stays at .seat-muted's
-   opacity -- readable is the point, "who's away" shouldn't require a squint. */
 .seat-away .seat-figure {
   opacity: .4;
   filter: grayscale(1) brightness(.65);
 }
 .seat-away .seat-plate { opacity: .55; }
-
-/* The label that replaces the (meaningless, zero) chip stack in .seat-
-   stack-row while away -- see the comment on that swap in player-seat.tsx
-   for why this is safe against the clipping bug the old status pills had. */
 .seat-away-badge {
   color: #8a978f;
   font-size: 10px;
@@ -267,12 +182,7 @@
 
 .seat-winner .seat-figure { z-index: calc(var(--seat-z) + 1); }
 
-/* One pulse, not two. It used to beat twice because this glow was the only
-   thing marking a winning hand; M9 gives the five cards that actually won a
-   gold ring and a lift of their own, so a second pulse over the whole pair is
-   repeating a point already made -- and it was the single longest thing on a
-   finished table, at 2.9s, which is dead air now that nobody has a button to
-   press during it. */
+/* One pulse, not two. */
 .winning-cards { animation: winning-cards-glow 1.1s ease-in-out .7s 1; }
 @keyframes winning-cards-glow {
   50% { filter: drop-shadow(0 0 10px rgba(240,220,150,.85)); }
@@ -304,10 +214,9 @@
   100% { opacity: 0; transform: translate(-50%, -30px) scale(1); }
 }
 
-
-/* The turn clock, burning around the seat. components/table/seat-timer.tsx.
-   Replaces .turn-ring, which was defined here and on ProfileAvatar but never
-   once rendered -- nothing ever passed showTurn. */
+/* The turn clock, burning around the seat. components/table/seat-timer.tsx. Replaces .turn-ring,
+   which was defined here and on ProfileAvatar but never once rendered -- nothing ever passed
+   showTurn. */
 .seat-timer {
   position: relative;
   flex-shrink: 0;
@@ -328,17 +237,6 @@
 
 .seat-timer circle { fill: none; stroke-width: 2.5; stroke-linecap: round; }
 .seat-timer-track { stroke: rgba(255, 255, 255, .1); }
-
-/* The arc, burned down by the browser rather than by React.
-   --fuse-duration and --fuse-delay are written once per turn by useFuse
-   (components/table/use-fuse.ts): the duration is the whole turn, and the
-   delay is negative elapsed, which is what lets a clock that mounts mid-turn
-   -- a reload, a reconnect, a seat that appears late -- start part-way round
-   instead of snapping back to full.
-
-   Without those properties the shorthand has no duration, so nothing animates
-   and the ring simply sits full. That is the correct resting state for a seat
-   whose turn it is not, and it is why there is no separate "no clock" rule. */
 .seat-timer-fuse {
   stroke: var(--fuse-colour);
   animation: seat-fuse-burn var(--fuse-duration) linear var(--fuse-delay) forwards;
@@ -348,16 +246,6 @@
   from { stroke-dashoffset: 0; }
   to { stroke-dashoffset: var(--fuse-circumference); }
 }
-
-/* Colour runs as its own animation on the container so the arc and the digit
-   below it change together off one timeline.
-
-   --fuse-colour is an unregistered custom property, which animates discretely
-   -- it flips at each stop rather than interpolating. That is exactly what is
-   wanted here: the clock is meant to change gear at thresholds, not fade
-   continuously from green to red. The stops are elapsed percentages of the
-   turn, so they are the old remaining-fraction thresholds inverted:
-   .6 remaining is 40% elapsed, .35 is 65%, .15 is 85%. */
 .seat-timer {
   --fuse-colour: #5cc98a;
   animation: seat-fuse-tone var(--fuse-duration) linear var(--fuse-delay) forwards;
@@ -377,84 +265,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Opponent status HUD: a quiet name/action readout above the avatar. The
-   parent plate stays in the seat flow so the ring geometry does not move;
-   only the paint is lifted into the space above the figure. */
-.seat-ring .seat-opponent-hud {
-  width: max(100%, 86px);
-  max-width: 150%;
-  margin-top: 0;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: none;
-  box-shadow: none;
-  transform: translateY(calc(-100% - 5px));
-  text-shadow: 0 2px 5px rgba(0,0,0,.9);
-}
-
-.seat-ring .seat-status-idle,
-.seat-ring .seat-status-label {
-  display: block;
-  max-width: 100%;
-  overflow: hidden;
-  color: #f0ead5;
-  font: italic 10px/1 Georgia, serif;
-  letter-spacing: .08em;
-  text-overflow: ellipsis;
-  text-transform: none;
-  white-space: nowrap;
-}
-
-.seat-ring .seat-status-idle {
-  min-height: 24px;
-  padding: 0 9px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 14px;
-  background: rgba(9, 16, 13, .72);
-  box-shadow: 0 4px 12px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.08);
-}
-
-.seat-ring .seat-status-stack {
-  display: block;
-  margin-top: 3px;
-  color: rgba(239, 217, 141, .9);
-  font: 700 10px/1 ui-sans-serif, system-ui, sans-serif;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: .03em;
-  text-shadow: 0 2px 5px rgba(0,0,0,.9);
-}
-
-.seat-ring .seat-timer-pill {
-  width: max(100%, 86px);
-  height: 24px;
-  min-width: 0;
-  padding: 0 8px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 14px;
-  background: rgba(9, 16, 13, .72);
-  box-shadow: 0 4px 12px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.08);
-}
-
-.seat-ring .seat-timer-pill svg { inset: 0; width: 100%; height: 100%; transform: none; }
-.seat-ring .seat-timer-pill rect { fill: none; stroke-width: 1.5; }
-.seat-ring .seat-timer-pill .seat-timer-track { stroke: rgba(255,255,255,.14); }
-.seat-ring .seat-timer-pill .seat-timer-fuse { stroke-width: 2; stroke: var(--fuse-colour); }
-.seat-ring .seat-timer-pill b { position: absolute; right: 7px; font-size: 9px; }
-.seat-ring .seat-timer-pill .seat-status-label { padding-right: 12px; }
-
-/* The last-seconds pulse. Used to be a `.seat-timer-critical` class that React
-   toggled once the remaining fraction crossed .15, which meant a render.
-
-   It is now a delayed animation instead: the delay is the time from now until
-   the 85% mark, which is `85% of the turn` minus `however much has already
-   elapsed` -- and --fuse-delay is already negative elapsed, so it is a sum.
-   A clock that mounts past the threshold gets a negative delay and starts
-   part-way through a pulse, which is the same rule the arc follows. */
+/* The last-seconds pulse. */
 .seat-timer b {
   animation: fuse-urgent .7s ease-in-out infinite
     calc(var(--fuse-duration) * .85 + var(--fuse-delay));
@@ -466,16 +277,9 @@
 .seat-timer-large { width: 34px; height: 34px; }
 .seat-timer-large b { font-size: 13px; }
 
-/* An opponent's clock laps their own portrait instead of sitting as a second
-   circle in the nameplate's stack row -- see the render site in
-   player-seat.tsx, which mounts it inside .seat-figure rather than beside
-   the stack count now. `inset` rather than a fixed width/height: it beats
-   the sizing rules above on specificity (two ancestors + a class beats one
-   class) and scales with .seat-figure's own clamp(40px, 72%, 78px)
-   (08-seat.css, above), so the ring is always sized to the face it is
-   circling rather than tuned once for a single breakpoint. Negative, so the
-   ring sits just outside the avatar's own gold border rather than crossing
-   it. */
+/* An opponent's clock laps their own portrait instead of sitting as a second circle in the
+   nameplate's stack row -- see the render site in player-seat.tsx, which mounts it inside
+   .seat-figure rather than beside the stack count now. */
 .seat-figure > .seat-timer {
   position: absolute;
   inset: -9%;
@@ -508,30 +312,14 @@
 }
 
 .blind-label, .you-chip {
-  width: 16px;
   height: 16px;
   display: inline-grid;
   place-items: center;
-  border-radius: 50%;
-  color: #262116;
-  background: #ded8c4;
   font-size: 8px;
   font-weight: 850;
 }
 
-/* A single persistent puck (not one per seat) so it can glide between
-   seats instead of popping. Anchored at the table wrap's own (0, 0) rather
-   than a guessed `left: 50%; top: 19%` -- that guess was a flat percentage
-   of .poker-table-wrap, while the point poker-table.tsx measured the delta
-   from (.pot-anchor) sits inset and re-tilted inside .poker-rail's own
-   perspective transform, a different coordinate space the percentage never
-   actually matched. The puck used to settle somewhere in the felt's middle
-   instead of by any seat for exactly that reason. With the base pinned to
-   (0, 0), --puck-dx/-dy (poker-table.tsx's measureDealer) is the *only*
-   number this position depends on -- an absolute pixel delta off the wrap's
-   real corner to a point pulled in from the dealer seat's own centre, so
-   nothing here can drift out of step with a second, unrelated percentage
-   again. */
+/* A single persistent puck (not one per seat) so it can glide between seats instead of popping. */
 .dealer-puck {
   position: absolute;
   left: 0;
@@ -554,15 +342,7 @@
 .dealer-puck-visible { opacity: 1; }
 .dealer-puck-animated { transition: transform .55s cubic-bezier(.32,.72,.28,1); }
 
-/* Desktop only. Below 901px the seats sit close enough together, and the
-   figure/cards/plate stack tall enough, that the puck has nowhere clear to
-   land beside a seat without covering something that already carries
-   information -- it either rides up onto a neighbour's plate or sits over
-   the felt art with no seat anchor nearby to read it against. `visibility`
-   rather than `display: none`: poker-table.tsx's own measureDealer runs
-   unconditionally every hand regardless of viewport, and it measures the
-   seat and the table wrap, not this element, so nothing here needs it kept
-   in layout. */
+/* Desktop only. */
 @media (max-width: 900px) {
   .dealer-puck { visibility: hidden; }
 }
@@ -607,11 +387,8 @@
   background: var(--gold);
 }
 
-/* "Admin", said inside the plate: the local seat's own version (it draws
-   no portrait to hang a label over) and the mobile racetrack's, where the
-   plate itself is what sits above the head. Same voice as `.dealer-label`
-   (42-racetrack-table.css) -- plain bold white on the shadow, no pill --
-   so it reads as the dealer's kind of label rather than a status chip. */
+/* "Admin", said inside the plate: the local seat's own version (it draws no portrait to hang a
+   label over) and the mobile racetrack's, where the plate itself is what sits above the head. */
 .seat-admin-tag {
   display: block;
   color: #ffffff;
@@ -654,20 +431,8 @@
   white-space: nowrap;
 }
 
-/* A small fanned pair held up above the avatar, centred dead-on rather than
-   tucked to one side of it.
-   Used to sit at 66% down the seat box, nudged outward along --seat-out-x/-y
-   toward the rail -- which put the pair beside the nameplate rather than in
-   the player's hands, and off-axis from the face holding them on top of
-   that. `top: 14%` -- a little way into the figure box, not its very top
-   edge (0%) -- so the pair overlaps the crown of the avatar rather than
-   floating a full card's height above it: two seats on the same side of the
-   ring sit close enough vertically (see Sofia/Aisha on the left rail) that
-   the full-height version reached up into the seat above and read as that
-   seat's own hand. translateY(-100%) then lifts the pair's own box clear of
-   that anchor point entirely, so it still reads as held above the face, just
-   with less empty felt between the two. No outward nudge any more -- centred
-   is centred. */
+/* A small fanned pair held up above the avatar, centred dead-on rather than tucked to one side of
+   it. */
 .seat-cards {
   position: absolute;
   left: 50%;
@@ -677,10 +442,8 @@
   transform: translate(-50%, calc(-100% - var(--card-lift-gap)));
 }
 
-/* An opponent's cards are sized from their seat, so they stay in proportion to
-   the player holding them at every table size without a breakpoint of their
-   own. Shrunk from .26 to .20: a small fanned pair beside the avatar, not a
-   pair the size of the face itself. */
+/* An opponent's cards are sized from their seat, so they stay in proportion to the player holding
+   them at every table size without a breakpoint of their own. */
 .seat-cards:not(.own-cards) .playing-card {
   width: calc(var(--seat-width) * .20 * var(--seat-depth));
   border-radius: 3px;
@@ -692,9 +455,8 @@
     0 0 0 1px rgba(0,0,0,.24);
 }
 
-/* The pair gets a small dealer-grade cradle: a warm edge behind the cards
-   gives them a deliberate object-level silhouette without changing their
-   size, overlap, or anchor point. */
+/* The pair gets a small dealer-grade cradle: a warm edge behind the cards gives them a deliberate
+   object-level silhouette without changing their size, overlap, or anchor point. */
 .seat-cards:not(.own-cards)::before {
   content: "";
   position: absolute;
@@ -714,33 +476,14 @@
   border-color: rgba(247, 239, 211, .92);
   background: #173d30;
 }
-
-/* An opponent's cards ARE this small right up until a showdown reveals them
-   -- :not(.card-back) is exactly that moment, since PlayingCard only drops
-   that class when it is handed a real Card rather than null
-   (components/table/playing-card.tsx). At .20 those revealed hands are
-   legible only as "some cards flipped face up," which is the opposite of
-   what a showdown is for: the whole point is comparing what beat what.
-   .23 rather than a bigger jump toward the local player's own .30 -- verified
-   live that .28 grew the pair enough to overlap the winner's own stack
-   number (both are positioned from the same seat centre, so a wider card
-   reaches further into the plate below it without moving). This is smaller
-   but still a real, visible bump over the hidden-state .20. No breakpoint
-   needed, same reason as the rule above -- both this and .own-cards are
-   already a fraction of --seat-width, which is already tuned per
-   breakpoint. */
 .seat-cards:not(.own-cards) .playing-card:not(.card-back) {
   width: calc(var(--seat-width) * .23 * var(--seat-depth));
   border-radius: 4px;
   border-color: rgba(255, 246, 213, .82);
 }
 
-/* Desktop only: the pair now sits in its own clear band above the portrait
-   instead of tucked beside it, so there is room to let it read as a hand of
-   cards rather than a hint of one. Bumped a little past the base tiers above
-   and given the drop shadow every other card on the felt already carries
-   (.playing-card's own box-shadow, 07-cards.css) -- at the old .20/.23 sizes
-   that shadow was too small to register at all. */
+/* Desktop only: the pair now sits in its own clear band above the portrait instead of tucked
+   beside it, so there is room to let it read as a hand of cards rather than a hint of one. */
 @media (min-width: 901px) {
   .seat-cards:not(.own-cards) {
     filter: drop-shadow(0 6px 10px rgba(0,0,0,.4));
@@ -765,14 +508,7 @@
 .dealt-card-shell:first-child .playing-card { transform: rotate(-5deg); }
 .dealt-card-shell:last-child .playing-card { transform: rotate(5deg); }
 
-/* The fallbacks are not decoration. A bare var(--deal-x) that resolves to
-   nothing makes the whole transform invalid at computed-value time, so the
-   property falls back to `none` and the card animates from its own resting
-   place -- no movement at all. That is exactly what the local player got:
-   .seat-ring declared these variables and .seat-first-person never did, so
-   your own cards only ever faded in. poker-table.tsx now measures a real
-   vector per seat and sets them inline; these values are what a hand dealt
-   before that first measurement uses. */
+/* The fallbacks are not decoration. */
 @keyframes deal-to-seat {
   0% {
     opacity: 0;
@@ -783,82 +519,17 @@
   100% { opacity: 1; transform: translate(0, 0) scale(1) rotate(0); filter: blur(0); }
 }
 
-/* The seat status pill (.status-pill/.action-pill/.status-away) was removed
-   with the element that used it -- see components/table/player-seat.tsx. It
-   hung at bottom:-26px outside an absolutely-positioned seat and printed a
-   variable-length string into it, so a long action ran under the table
-   container. The table feed carries those events instead. */
-
-/* PRE-SCENE-READY FALLBACK ONLY. The racetrack room -- the only live table,
-   see lib/scene/CLAUDE.md -- overrides `.table-bet`'s left/top/transform
-   outright once its scene reports layout (42-racetrack-table.css's two
-   `.scene-room-racetrack ... .table-bet` rules), reading positions the scene
-   computed from lib/scene/table-anchors.ts's CHIP_INSET_PER_SEAT /
-   CHIP_OFFSET_PER_SEAT -- THAT is the file to edit to move a bet label a
-   player actually sees. Everything below (here and the breakpoint overrides
-   in 12/16/17-*.css) only ever paints for the one frame before the scene is
-   ready, or if it never becomes ready. See app/styles/CLAUDE.md's
-   "Where table positioning actually lives" map.
-
-   A posted bet belongs between its player and the pot, so it rides the inward
-   vector the seat geometry hands down (--bet-x/--bet-y). This used to be four
-   rules keyed off which quadrant a seat sat in, which only ever covered the
-   six-seat ring those classes described. */
-/* A posted bet sits on the felt between its player and the pot, so it leaves
-   from the player's hands and travels along the inward vector the seat
-   geometry hands down. Measured from the figure rather than the seat box: the
-   box now grows by whatever the nameplate needs, and anchoring to its edge
-   walked the chip further out every time the plate got taller. */
-/* 76px used to leave this number stranded almost 80px from the chip pile the
-   canvas actually paints (lib/scene/seat-ring.ts's BET_INSET, 0.74 of the
-   felt's own radius) -- two independently-tuned systems, a DOM percentage
-   ellipse and a world-unit one, that only happen to agree in direction. 155px
-   was measured against window.__stackchipsScene.betSpot() rather than
-   guessed: it lands this label within a pixel of the pile on the x axis for
-   every side seat, which is the axis a misalignment reads on first.
-
-   ONE REACH USED TO DRIVE BOTH AXES, AND THAT WAS THE BUG. The DOM ellipse's
-   radii (RADIUS_X 46 / RADIUS_Y 32, table-geometry.ts) and the canvas
-   ellipse's are not the same shape -- the DOM one is far more elongated --
-   so a single `--bet-reach` scaling both `--seat-dx` and `--seat-dy` could
-   only ever be right on one axis. It was tuned against the old RADIUS_Y (38)
-   and drifted further once that shrank to 32 for the far seat's headroom
-   (see table-geometry.ts): a flat trailing `translate(0, -18px)` was papering
-   over a residual that grew to 25-90px once RADIUS_Y moved, in opposite
-   directions for the near and far seats -- no single flat nudge can correct
-   two seats that need to move opposite ways.
-
-   Split into `--bet-reach-x` / `--bet-reach-y` instead, each measured
-   independently against `window.__stackchipsScene.betSpot()`. The x reach
-   (155.6px) barely moved -- it never depended on RADIUS_Y -- but the y reach
-   for an ordinary side seat is 95px, nowhere near 155px: `--seat-dy` is a
-   *unit* vector component (.402 for a side seat), and the actual vertical
-   gap to the pile is a fraction of that unit's worth, not the same fraction
-   the x axis needs. The far seats (.seat-far below) need their own y reach
-   again, smaller still (48px) -- their `--seat-dy` swings all the way to 1
-   for the seat directly opposite, and the canvas pile does not move
-   proportionally that far. The near seat (yours) needs a reach larger again,
-   because NEAR_SEAT_BET_INSET pulls that one pile in toward the centre
-   rather than out toward the rail; see its own override in
-   16-first-person.css rather than inflating this one for everybody. */
-/* A pill now, not bare text -- at 10px with nothing behind it, "$5" sat
-   directly on top of the chip glyph it was labelling and lost to it, gold
-   on the same green either one of them could be read against. The trailing
-   `translate(26px, 0)` is a flat screen-space nudge on top of the now
-   pile-accurate reach above -- clearance so the label reads beside the chip
-   stack, to its right, rather than sitting on top of it or floating above
-   it (both read as unrelated to the pile they label). Was `translate(0,
-   -14px)`, straight up -- moved onto the x axis instead, at the same
-   distance from the pile, so it composes with the reach translate before it
-   without disturbing that math. Composed translates are pure addition
-   regardless of order, so appending it here does not disturb the reach math
-   above. */
+/* PRE-SCENE-READY FALLBACK ONLY. Everything below (here and the breakpoint overrides in
+   12/16/17-*.css) only ever paints for the one frame before the scene is ready, or if it never
+   becomes ready. */
+/* A posted bet sits on the felt between its player and the pot, so it leaves from the player's
+   hands and travels along the inward vector the seat geometry hands down. */
+/* A pill now, not bare text -- at 10px with nothing behind it, "$5" sat directly on top of the
+   chip glyph it was labelling and lost to it, gold on the same green either one of them could be
+   read against. */
 .table-bet {
   --bet-reach-x: 155.6px;
   --bet-reach-y: 95px;
-  /* The "beside, not on top of, the pile" nudge below -- shared with the
-     racetrack room's own .table-bet overrides (42-racetrack-table.css),
-     which read it back rather than carrying their own copy of the number. */
   --bet-label-offset-x: 26px;
   position: absolute;
   left: 50%;
@@ -877,37 +548,13 @@
   font: 700 clamp(11px, 1vw, 13px) Georgia, serif;
   white-space: nowrap;
 }
-
-/* The far seats -- the three whose `--seat-dy` swings toward +1 rather than
-   the ordinary side seat's .402 -- need their own, smaller y reach: measured
-   the same way against `betSpot()`, 48px splits the two far shapes (the
-   straight-back seat at dy=1 wants 49.8px, the two far diagonals at dy=.402
-   want 46.3px) within about 2px of both, which is what "the two ellipses are
-   not the same shape" (above) leaves on the table once each seat's own reach
-   is otherwise exact. */
 .seat-far .table-bet {
   --bet-reach-y: 48px;
 }
 
-/* .action-bar lives entirely in 09-action-bar.css. A second copy used to sit
-   here and, because this file loads first, the newer rule overrode its
-   display and height but not its overflow -- which clipped the raise drawer
-   away completely while getBoundingClientRect still reported a box, so it
-   looked present to a test and was invisible to a player. */
+/* .action-bar lives entirely in 09-action-bar.css. */
 
-/* Challenge this seat.
-   -------------------------------------------------------------------------
-   A direct duel challenge on an opponent's own seat, skipping the Friends
-   drawer detour (Friends -> Add friend -> Friends -> Challenge). Only ever
-   rendered for a registered human opponent -- see
-   lib/game/seat-presence.ts's isChallengeableSeat and
-   components/table/challenge-seat-control.tsx.
-
-   The trigger is anchored to .seat-plate, the one wrapper both nameplate
-   shapes share -- the full plate and the compact opponent HUD
-   (player-seat.tsx's SeatNameplate) -- so it needs no separate placement
-   for either, and no override in 42-racetrack-table.css: that room reuses
-   the same full plate for every opponent. */
+/* Challenge this seat. */
 .seat-challenge-trigger {
   position: absolute;
   top: -7px;
@@ -933,12 +580,8 @@
   outline: none;
 }
 
-/* The picker, portaled to <body> and fixed to the viewport rather than
-   anchored off the trigger above -- see the control's own doc comment for
-   why. Same dropdown look as .app-menu-panel (20-menu.css) and .reaction-
-   panel (41-table-reactions.css), just centred as a bottom sheet instead of
-   anchored off a corner, since a fixed-position seat has no fixed corner to
-   anchor from. */
+/* The picker, portaled to <body> and fixed to the viewport rather than anchored off the trigger
+   above -- see the control's own doc comment for why. */
 .seat-challenge-overlay {
   position: fixed;
   inset: 0;
@@ -983,10 +626,6 @@
 /* Each option reuses .app-menu-item (20-menu.css) for the row itself --
    same dropdown, same look. */
 .seat-challenge-options { display: flex; flex-direction: column; padding: 6px; }
-
-/* Same pill look as .friend-invite (21-friends.css), just full-width and
-   sitting above the duel list rather than inline in a friends-drawer row --
-   this panel has no row of its own for it to sit beside. */
 .seat-challenge-add-friend {
   width: calc(100% - 12px);
   height: 30px;

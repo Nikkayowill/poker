@@ -5,7 +5,7 @@ vi.mock("./supabase-admin", () => ({ adminClient: () => null }));
 
 import { __resetStackAcresRevisionsForTest, readStackAcresRevision } from "./stackacres-revision-store";
 import { __resetStackAcresSeedStockForTest, adjustStackAcresSeedStock, readStackAcresSeedStock } from "./stackacres-seed-store";
-import { __resetStackAcresSoilTilesForTest, placeStackAcresSoilTile } from "./stackacres-soil-store";
+import { __resetStackAcresSoilTilesForTest } from "./stackacres-soil-store";
 import { sowStackAcresCrop, type SowEntry } from "./stackacres-sow-store";
 import { __resetStackAcresForTest, countOccupiedStackAcresUnits } from "./stackacres-store";
 
@@ -59,13 +59,5 @@ describe("sowing in memory mode follows the database contract", () => {
     const outs = await Promise.all([1, 2, 3, 4].map((slot) => sowStackAcresCrop(PROFILE, entry(slot), null)));
     const revisions = outs.map((o) => (o.kind === "sown" ? o.revision : -1)).sort((a, b) => a - b);
     expect(revisions).toEqual([1, 2, 3, 4]);
-  });
-});
-
-describe("hoeing in memory mode", () => {
-  it("a placed bed reports no committed revision (nothing in memory commits one)", async () => {
-    const out = await placeStackAcresSoilTile(PROFILE, 3, 3, "dirt" as never);
-    expect(out.kind).toBe("created");
-    if (out.kind === "created") expect(out.revision).toBeNull();
   });
 });

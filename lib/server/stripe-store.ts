@@ -2,26 +2,11 @@ import "server-only";
 import type Stripe from "stripe";
 import { adminClient } from "./supabase-admin";
 
-export type StripePaymentKind = "rebuy_gold" | "gold_purchase" | "support_one_time";
+type StripePaymentKind = "rebuy_gold" | "gold_purchase" | "support_one_time";
 
 /**
- * Applies a paid Checkout Session exactly once. The database unique key is
- * the source of truth, so both a webhook retry and a browser verification
- * request are safe to run for the same Stripe session.
- *
- * `goldAmount` is nullable: a support payment (kind "support_one_time")
- * credits nothing to the player's account; see lib/legal/documents.ts's
- * support_disclosure. Crediting is conditional on kind inside the RPC, not
- * unconditional on every payment; a support row still gets inserted for
- * audit/idempotency, it just never reaches the profiles UPDATE.
- *
- * `kind` defaults to the original single-product rebuy so every existing
- * caller keeps working unchanged.
- *
- * `livemode` defaults to true (the real economy). A false value credits the
- * profile's isolated test_gold_balance instead of gold_balance; see the
- * fulfill_stripe_payment migration. Callers must have already confirmed the
- * profile is on the test allowlist; this function does not check that.
+ * Applies a paid session once: the database's unique key makes webhook retries and browser checks safe. A support
+ * payment has a null `goldAmount` and credits nothing.
  */
 export async function fulfillStripePayment(
   stripeSessionId: string,
@@ -43,11 +28,6 @@ export async function fulfillStripePayment(
   return data === true;
 }
 
-/**
- * Records a paid StackAcres session and turns the profile's access on, once.
- * False when this session was already applied. Callers must have checked the
- * session with verifiedStackAcresSession first.
- */
 export async function fulfillStackAcresPurchase(
   stripeSessionId: string,
   profileId: string,
@@ -107,12 +87,7 @@ export async function restoreStackAcresPurchase(paymentIntentId: string): Promis
   return typeof data === "string" ? data : null;
 }
 
-/**
- * Takes back the Gold a refunded or disputed live purchase paid out, once.
- * Returns the Gold removed, or null when there was nothing to reverse (not a
- * Gold purchase, a test payment, or already reversed). Never goes below a zero
- * balance, so a player who already spent it keeps the loss on the seller's side.
- */
+/** Null when there was nothing to reverse. Never goes below zero: Gold already spent is the seller's loss. */
 export async function reverseStripeGoldPayment(
   stripeSessionId: string,
   status: "refunded" | "disputed",
@@ -138,7 +113,7 @@ export async function restoreStripeGoldPayment(stripeSessionId: string): Promise
   return typeof data === "number" ? data : null;
 }
 
-export type StripeSubscriptionStatus =
+type StripeSubscriptionStatus =
   | "active" | "trialing" | "past_due" | "canceled" | "unpaid"
   | "incomplete" | "incomplete_expired" | "paused";
 
@@ -173,18 +148,8 @@ function fromSubscriptionRow(row: Record<string, unknown>): StoredStripeSubscrip
 }
 
 /**
- * Mirrors one Stripe Subscription's current state into stripe_subscriptions.
- * Always re-fetches the subscription live from Stripe rather than trusting
- * the webhook event's embedded object, the same "never trust cached data"
- * discipline lib/server/stripe.ts applies to Prices. Grants nothing; this is
- * a state mirror for the support panel to read, never a path to Gold.
- *
- * `eventCreatedAt` should be the originating Stripe event's own `created`
- * timestamp (webhook callers), not `Date.now()`: the upsert RPC uses it as
- * a recency guard so a late-delivered or redelivered webhook can never
- * regress a newer status. The verify-route recovery path (no stored event,
- * just a live read) passes `new Date()`, which is correct there since it is
- * always the freshest possible read.
+ * Re-fetches the subscription from Stripe instead of trusting the event. `eventCreatedAt` is Stripe's event time,
+ * so a late redelivery cannot overwrite newer state. Never grants Gold.
  */
 export async function syncSubscriptionState(
   stripe: Stripe,
@@ -195,11 +160,9 @@ export async function syncSubscriptionState(
   const subscription = await stripe.subscriptions.retrieve(subscriptionId);
   const profileId = subscription.metadata.profile_id;
   const tierKey = subscription.metadata.tier_key;
-  if (!profileId || !tierKey) return null; // not a StackChips support subscription
+  if (!profileId || !tierKey) return null;
 
-  // current_period_start/end live on the subscription item in this API
-  // version, not on the Subscription root; see lib/server/stripe.ts's
-  // header comment for the SDK landmine this guards against.
+  // In this API version the period dates are on the subscription item, not the Subscription.
   const item = subscription.items.data[0];
   const customerId = typeof subscription.customer === "string" ? subscription.customer : subscription.customer.id;
 

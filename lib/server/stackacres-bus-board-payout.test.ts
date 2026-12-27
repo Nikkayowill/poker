@@ -25,8 +25,6 @@ import { __resetStackAcresForTest, adjustStackAcresInventory, readStackAcresInfl
 import { loadSupplyBus, type BusFarm } from "./stackacres-supply-bus-service";
 import { __resetStackAcresSupplyBusMemory, readRecentBuses } from "./stackacres-supply-bus-store";
 
-/** The supply bus and the Farm Board when the Gold credit fails: what is owed is still paid, once. */
-
 const NOW = new Date("2026-09-28T09:00:00.000Z");
 const FARM: BusFarm = { facts: { stocks: [], machines: [] }, plots: 4 };
 const OWED = "Your payout is saved and will be paid shortly.";
@@ -47,7 +45,6 @@ async function newFarm() {
   return { token, id, gold };
 }
 
-/** A full bus that has left and is waiting to be sent off. */
 async function waitingBus() {
   const farm = await newFarm();
   await adjustStackAcresInventory(farm.id, "radish", 3);
@@ -56,13 +53,11 @@ async function waitingBus() {
   return { ...farm, pays: 7, influence: 15 };
 }
 
-/** A finished easy line waiting to be claimed. */
 async function finishedLine() {
   const farm = await newFarm();
   const facts = { machines: [], hasCrops: false, hasLivestock: false };
   await storeFarmBoardBeforeAction(farm.id, NOW, async () => facts);
   const line = (await farmBoardView(farm.id, facts, NOW)).lines.find((entry) => entry.slot === "easy")!;
-  // Fill the line's count, as the work itself would.
   const { board, version } = (await readStackAcresFarmBoard(farm.id, "daily", "2026-09-28"))!;
   const counts = board.counts.map((count, i) => (board.codes[i] === line.code ? line.target : count));
   await writeStackAcresFarmBoard(farm.id, "daily", "2026-09-28", { ...board, counts }, version);
@@ -100,7 +95,6 @@ for (const failure of ["down", "refuse"] as const) {
       expect((await readStackAcresInfluence(farm.id)) - standing).toBe(farm.influence);
 
       ledger[failure] = false;
-      // Tapping again pays what is owed first, then says the line is already claimed.
       await expect(claimStackAcresFarmBoard(farm.token, farm.code, NOW)).rejects.toThrow(/already/i);
       await settlePendingStackAcresPayouts(farm.id);
       expect(await farm.gold()).toBe(before + farm.pays);

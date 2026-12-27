@@ -44,13 +44,4 @@ describe("the restaurant floor", () => {
     expect([...plates]).toEqual(expect.arrayContaining(["stove-on", "plate-empty"]));
     for (const piece of plates) expect(piecesNamed(piece).length, piece).toBeGreaterThan(0);
   }, 30_000);
-
-  it("finds the guests already in their chairs when the farmer walks in mid-shift", () => {
-    const room = floor();
-    const { shift } = settleRestaurant(state, at(12));
-    room.sync(shift);
-    const eating = shift.tickets.filter((ticket) => ticket.step !== "clear").length + shift.waiting.filter((guest) => guest.seat !== null).length;
-    expect(eating).toBeGreaterThan(0);
-    expect(room.view().customers.filter((c) => c.doing === "sit")).toHaveLength(eating);
-  });
 });

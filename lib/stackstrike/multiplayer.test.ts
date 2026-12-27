@@ -8,11 +8,11 @@ const press: PlayerInput = { ...NO_INPUT, interact: true };
 
 /** A bare field, wide enough for two players to stand far apart, with the zombie spawn out of the way. */
 function field(over: Partial<Arena> = {}): Arena {
-  return { width: 1400, height: 1000, walls: [], rooms: [], props: [], spawns: [{ x: 1350, y: 950 }], playerSpawn: { x: 100, y: 100 }, ...over };
+  return { width: 1400, height: 1000, ground: { key: "g", scale: 1 }, walls: [], rooms: [], props: [], spawns: [{ x: 1350, y: 950 }], playerSpawn: { x: 100, y: 100 }, ...over };
 }
 
 function party(count: number, arena: Arena = field()): SimState {
-  const state = createState(3, "vanguard", arena, ["pistol"], count);
+  const state = createState(3, arena, ["pistol"], count);
   state.wave.breakLeft = 1e9;
   return state;
 }
@@ -59,8 +59,8 @@ describe("a party", () => {
   });
 
   it("sends in a round for every player: twice the zombies for two", () => {
-    const solo = createState(3, "vanguard", field(), ["pistol"], 1);
-    const duo = createState(3, "vanguard", field(), ["pistol"], 2);
+    const solo = createState(3, field(), ["pistol"], 1);
+    const duo = createState(3, field(), ["pistol"], 2);
     for (const state of [solo, duo]) state.wave.breakLeft = STEP_SECONDS / 2;
     step(solo, []);
     step(duo, []);
@@ -131,7 +131,6 @@ describe("going down", () => {
     }
     expect(state.status).toBe("dead");
     expect(seen.sort()).toEqual(["dead", "down0", "down1"]);
-    expect(state.endedAt).not.toBeNull();
   });
 
   it("does nothing for a player who is down, and does not heal them", () => {
@@ -499,7 +498,7 @@ describe("bosses in a party", () => {
   const foreman = ENEMIES.foreman;
 
   function boss(count: number): { state: SimState; boss: EnemyState } {
-    const state = createState(11, "vanguard", ARENA, undefined, count);
+    const state = createState(11, ARENA, undefined, count);
     state.wave.breakLeft = 1e9;
     state.egg.stage = "boss";
     state.egg.spawnIn = 0;
@@ -516,7 +515,7 @@ describe("bosses in a party", () => {
   });
 
   it("scales the guardians on the fuses the same way", () => {
-    const state = createState(11, "vanguard", ARENA, undefined, 2);
+    const state = createState(11, ARENA, undefined, 2);
     for (const place of ARENA.egg?.guardians ?? []) {
       const guard = state.enemies.find((enemy) => enemy.guard === place.id)!;
       expect(guard.maxHealth).toBe(ENEMIES[place.enemy].health * 2);

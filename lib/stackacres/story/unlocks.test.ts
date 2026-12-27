@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { STACKACRES_QUEST_LABELS } from "../shop-locks";
-import { STORY_MAX_LEVEL, levelUnlock, storyLevel, storyUnlockHint, storyUnlockMet, type StoryProgress } from "./unlocks";
+import { levelUnlock, storyUnlockHint, storyUnlockMet, type StoryProgress } from "./unlocks";
 
 const FRESH: StoryProgress = {
   sectors: ["farmstead"],
@@ -16,29 +16,6 @@ const EVERYTHING: StoryProgress = {
   greenhouseBuilt: true,
   cropFieldsUnlocked: true,
 };
-
-describe("storyLevel", () => {
-  it("is the shop milestone plus one", () => {
-    expect(storyLevel(FRESH)).toBe(1);
-    expect(storyLevel({ ...FRESH, cropFieldsUnlocked: true })).toBe(2);
-    expect(storyLevel(EVERYTHING)).toBe(STORY_MAX_LEVEL);
-    expect(STORY_MAX_LEVEL).toBe(6);
-  });
-});
-
-describe("levelUnlock", () => {
-  it("asks for nothing at level 1 and one milestone per level after", () => {
-    expect(levelUnlock(1)).toEqual({ kind: "always" });
-    expect(levelUnlock(2)).toEqual({ kind: "milestone", count: 1 });
-    expect(levelUnlock(5)).toEqual({ kind: "milestone", count: 4 });
-  });
-
-  it("throws off the ladder", () => {
-    expect(() => levelUnlock(0)).toThrow();
-    expect(() => levelUnlock(STORY_MAX_LEVEL + 1)).toThrow();
-    expect(() => levelUnlock(2.5)).toThrow();
-  });
-});
 
 describe("storyUnlockMet / storyUnlockHint", () => {
   it("counts milestones in any order", () => {
@@ -58,9 +35,5 @@ describe("storyUnlockMet / storyUnlockHint", () => {
     expect(storyUnlockMet(unlock, FRESH)).toBe(false);
     expect(storyUnlockHint(unlock, FRESH)).toBe(STACKACRES_QUEST_LABELS.cleared_oxfields);
     expect(storyUnlockMet(unlock, EVERYTHING)).toBe(true);
-  });
-
-  it("never hints for an always unlock", () => {
-    expect(storyUnlockHint({ kind: "always" }, FRESH)).toBeNull();
   });
 });

@@ -3,37 +3,8 @@
 import { BrowserOnly } from "@/components/shell/browser-only";
 
 /**
- * The phone lobby: four panes on one horizontal track, a tab bar underneath.
- *
- * It is not separate routes because the leaderboard (`/leaderboard`) is a
- * real route, and navigating to it unmounts PokerApp on
- * the way in, which is what makes the desktop hub flash the sign-in screen on
- * a back-navigation and refetch the profile each time. A tab bar built on those
- * routes would inherit all of it and could not be swiped between at all. So the
- * panes render inline, inside the component that already holds the session, and
- * the routes stay exactly where they are for deep links and desktop.
- *
- * Consequences worth knowing before editing:
- *   - `Leaderboard` is the same component the route mounts, given `embedded`
- *     so it drops its own `<main>` and back-link. It is not reimplemented here,
- *     and must not be.
- *   - The Ante Up pane lists every game as direct links to their own pages.
- *     There is no separate catalogue route.
- *   - Everything here is under PokerApp, so `tapSound`/`selectSound` may be
- *     called directly; see the note at the top of lobby.tsx.
- *
- * The gesture maths lives in lib/ui/swipe-pager.ts, pure and tested. This file
- * only owns the pointer plumbing and what the panes contain.
- *
- * The tab bar (2026-08-29 rebuild, replacing a deleted one) is plain CSS, no
- * JS: `position: fixed` plus a live `--safe-bottom` read. Do not add a
- * `useEffect` that forces a reflow here to chase the installed-PWA
- * cold-launch gap -- this file's history has done that three times now
- * (b694082, 1372ea2, and one on 2026-08-29 reverted before it shipped) and
- * it cannot work. See the open item at the top of 45-mobile-shell.css: the
- * gap is the *room* colour, not the bar's, under a bar that is already at
- * `bottom: 0`, which means the layout viewport itself is short and no
- * amount of DOM reflow changes what WebKit reports for it.
+ * The phone lobby: panes on one horizontal track with a tab bar. Panes, not routes, because navigating away
+ * unmounts PokerApp and refetches everything.
  */
 
 import {
@@ -91,31 +62,10 @@ import { PlayRail } from "./play-rail";
 import { AnteUpRail } from "./ante-up-rail";
 import { RailGameCard } from "./rail-game-card";
 
-/**
- * The settle transition's duration at a full pane width of travel — matches
- * `--duration-slower` in 45-mobile-shell.css, which is the floor it can't
- * exceed. A release already close to the target scales this down (see
- * `endGesture`) rather than always paying the full amount.
- */
 const BASE_SETTLE_MS = 250;
 /** Never so short it reads as a cut rather than a landing. */
 const MIN_SETTLE_MS = 90;
 
-/**
- * Which pane the player was last on, so leaving the shell and coming back
- * lands where they left rather than back on Play.
- *
- * Half of this shell's doors (Collection, Achievements, Rewards, Buy Gold,
- * Challenges, every game card on Play) are real routes; components/shell/
- * persistent-chrome.tsx writes this same key before navigating here for a
- * tab with no standalone route of its own, so a tap from outside `/` lands on
- * the right pane too, not always back on Play.
- *
- * sessionStorage, never localStorage: this is where you are in this visit, not
- * a preference. A fresh open should still start on Play. Same reasoning as
- * lib/profile/session-continuity.ts, which is where the storage accessor comes
- * from.
- */
 function readStoredPage(): number {
   const store = browserSessionStorage();
   if (!store) return 0;
@@ -126,14 +76,6 @@ function readStoredPage(): number {
   }
 }
 
-/**
- * Anything that scrolls sideways inside a pane -- the leaderboard's own
- * game-tab strip once it's wider than the screen (poker + global + friends +
- * every registered game is nine-plus segments), and the Play tab's rails.
- * A drag that starts in one
- * belongs to it, not to the pager, or trying to reach the last game tab
- * would throw the player onto the next shell tab instead.
- */
 const HORIZONTAL_SCROLLER = ".leaderboard-game-tabs, .mshell-rail";
 
 export function MobileShell({
@@ -209,20 +151,9 @@ export function MobileShell({
   const gestureRef = useRef<SwipeGesture | null>(null);
   /** Signed px/ms at the most recent pointer move, read once on release. */
   const velocityRef = useRef(0);
-  /**
-   * How long the current settle transition should take. Scaled to the track's
-   * remaining travel rather than fixed, so a release close to the target
-   * pane arrives quickly and a release far from it takes the full duration —
-   * the same page turn no longer takes as long to finish as it does to start.
-   */
   const [settleMs, setSettleMs] = useState(BASE_SETTLE_MS);
-  /*
-   * True from the start of a slide (tab tap or horizontal drag) until it lands.
-   * Off-screen panes are only painted while this is true, and the track is
-   * only promoted to its own layer while this is true. With all four
-   * scrolling panes painted on a permanently promoted track, the installed iOS
-   * app showed panes blank or frozen mid-slide until touched.
-   */
+  /* True only while the track slides. Painting every pane on a permanently promoted layer left panes blank
+     or frozen in the installed iOS app. */
   const [moving, setMoving] = useState(false);
 
   useEffect(() => {
@@ -236,22 +167,11 @@ export function MobileShell({
     try {
       browserSessionStorage()?.setItem(LOBBY_PANE_STORAGE_KEY, String(page));
     } catch {
-      // A full or disabled store just means the next return starts on Play.
     }
   }, [page]);
 
-  /*
-   * Which panes have been looked at, or are one gesture away from being looked
-   * at. All three are mounted from the start, which is what makes the slide a
-   * slide, but a mounted pane runs its effects, and the leaderboard's effect
-   * is a fetch. Without this a pane nobody had swiped to would spend a
-   * request racing the profile fetch the visible pane was waiting on.
-   *
-   * Reached rather than current, and never unset: a pane keeps its content
-   * once it has had any, so going back to it is instant. Neighbours count as
-   * reached the moment a drag begins, which is why a pane is never caught
-   * empty halfway through the slide that reveals it.
-   */
+  /* Mounted panes run their effects, so a pane loads only once it has been reached, or it would race the
+     visible pane for the connection. */
   const [reached, setReached] = useState<readonly boolean[]>(
     () => TAB_LABELS.map((_, index) => index === page),
   );
@@ -267,9 +187,8 @@ export function MobileShell({
   const goTo = useCallback((next: number) => {
     const target = clampPage(next, TAB_COUNT);
     reach(target);
-    setSettleMs(BASE_SETTLE_MS); // a tab tap always travels the full pane width
+    setSettleMs(BASE_SETTLE_MS);
     if (target !== page) {
-      // `select`, not `tap`: a tab is a choice, and it changes what is on screen.
       selectSound();
       setMoving(true);
       setPage(target);
@@ -295,23 +214,6 @@ export function MobileShell({
     if (!gesture) return;
     const move = trackSwipe(gesture, event.clientX, event.clientY, page, TAB_COUNT, event.timeStamp);
     velocityRef.current = move.velocity;
-    /*
-     * Capture on the axis lock, not on press.
-     *
-     * Capture is still needed: without it the drag dies the moment the
-     * pointer crosses out of the element, which on a full-width pane happens
-     * constantly at the edges. But a captured pointer also redirects the
-     * `click` that follows it to the capture target, so capturing every press
-     * meant the click never reached whatever was actually pressed. Touch
-     * happens to survive that (the browser retargets it back), which is why
-     * this was invisible on a phone; with a mouse, every link and button
-     * inside the panes was simply dead: Collection, Achievements, Rewards,
-     * Buy Gold, Challenges, every game card on Ante Up, the whole footer.
-     *
-     * `trackSwipe` only reports "horizontal" once the finger has travelled
-     * AXIS_LOCK_PX, and a tap never travels that far, so taking capture here
-     * gives the drag everything it needs and leaves a press alone.
-     */
     if (gesture.axis !== "horizontal" && move.gesture.axis === "horizontal") {
       event.currentTarget.setPointerCapture(event.pointerId);
       setMoving(true);
@@ -326,15 +228,6 @@ export function MobileShell({
     if (!gesture) return;
     const offsetAtRelease = drag ?? 0;
     const settled = settleSwipe(gesture, offsetAtRelease, page, TAB_COUNT, velocityRef.current);
-    /*
-     * Duration scaled to what's actually left to travel, not fixed. The track
-     * is already sitting at `offsetAtRelease` px into the turn; the distance
-     * still to cover to reach the settled page is `(settled - page)` panes
-     * plus that offset, so a release close to the target keeps moving at
-     * roughly its current speed instead of visibly slowing to stretch out to
-     * the full BASE_SETTLE_MS. A tab tap never reaches here, so it always
-     * gets goTo's fixed duration above.
-     */
     const remainingPx = Math.abs((settled - page) * gesture.width + offsetAtRelease);
     setSettleMs(Math.max(
       MIN_SETTLE_MS,
@@ -348,7 +241,6 @@ export function MobileShell({
   }, [drag, page]);
 
   const offset = drag ?? 0;
-  /** Off-screen panes go unpainted between slides; see `moving`. */
   const paneClass = (index: number) =>
     `mshell-pane${index !== page && !moving ? " mshell-pane-parked" : ""}`;
 
@@ -365,15 +257,9 @@ export function MobileShell({
           className={`mshell-track${drag === null ? " mshell-track-settling" : ""}${moving ? " mshell-track-moving" : ""}`}
           style={{
             transform: `translateX(calc(${-page * 100}% + ${Math.round(offset)}px))`,
-            // Longhand wins over the class's `transition` shorthand for just
-            // this property, so the CSS still owns the property/easing/delay.
             transitionDuration: drag === null ? `${settleMs}ms` : undefined,
           }}
         >
-          {/* Panes off-screen stay in the document, so they'd still be in
-              the tab order and still read out. `inert` is what actually takes
-              them out of both. They are only hidden between slides
-              (`paneClass`), never during one, or the slide would break. */}
           <section className={paneClass(0)} aria-label="Texas Hold'em" inert={page !== 0}>
             <PlayPane
               profile={profile}
@@ -403,11 +289,6 @@ export function MobileShell({
           </section>
 
           <section className={paneClass(2)} aria-label="Leaderboard" inert={page !== 2}>
-            {/* The route's own leaderboard, embedded. Its game tabs, season
-                toggle, kicker and fetch all come with it, so this pane adds
-                no header above it, and the fetch is why it waits until this
-                pane has actually been reached rather than mounting with the
-                shell -- see `reached` above. */}
             {(reached[2] ?? true) && <Leaderboard embedded />}
           </section>
 
@@ -438,8 +319,6 @@ export function MobileShell({
   );
 }
 
-/* -------------------------------------------------------- Ante Up pane */
-
 function anteUpGames(limit?: number) {
   const { featuredDuel, cards, total } = playRailGames(ARCADE_GAMES, limit);
   return { cards: featuredDuel ? [featuredDuel, ...cards] : cards, total };
@@ -465,9 +344,6 @@ function AnteUpPane({ profile }: { profile: PlayerProfile }) {
   );
 }
 
-/* ---------------------------------------------------------------- pane 1 */
-
-/** The catalogue is static, so the rails are picked once. */
 const PLAY_RAIL = anteUpGames();
 
 function PlayPane({
@@ -539,12 +415,6 @@ function PlayPane({
 
       {error && <p className="form-error"><X size={14} /> {error}</p>}
 
-      {/* Same strip and the same retirement rule as the desktop hub -- see
-          first-run-strip.tsx. This pane is the phone's whole "Play" screen,
-          so it is the equivalent spot to the desktop hub-head: above the
-          hero, never inside it. Missing here meant a new guest on a phone,
-          which is most of this app's real traffic, never saw the app's only
-          onboarding at all. */}
       <FirstRunStrip profile={profile} onTakeSeat={onOpenBuyIn} />
 
       <PlayRail
@@ -604,8 +474,6 @@ function PlayPane({
   );
 }
 
-/* ---------------------------------------------------------------- pane 3 */
-
 function YouPane({
   profile,
   onSignOut,
@@ -644,8 +512,6 @@ function YouPane({
 
   return (
     <>
-      {/* This pane is why the phone header carries no avatar; your name, your
-          level and everything you can do to your account are here. */}
       <div className="mshell-card mshell-me">
         <ProfileAvatar profile={{ ...profile, avatarCosmetic: profile.equipped.avatar2d }} />
         <span className="mshell-me-body">
@@ -689,9 +555,6 @@ function YouPane({
       <div className="mshell-section">
         <span className="lobby-kicker">Settings</span>
         <div className="mshell-card">
-          {/* Cycle-on-tap rows labelled with their current value, matching the
-              table menu's own convention: these are the same preferences, and
-              the table menu keeps its copies for use mid-hand. */}
           <button type="button" className="mshell-row" onClick={() => { selectSound(); onToggleSound(); }}>
             {soundEnabled ? <Volume2 size={19} strokeWidth={1.8} aria-hidden="true" /> : <VolumeX size={19} strokeWidth={1.8} aria-hidden="true" />}
             <span className="mshell-row-body"><strong>Sound</strong></span>
@@ -709,13 +572,6 @@ function YouPane({
             <span className="mshell-row-body"><strong>Chip style</strong></span>
             <span className="mshell-setting-value">{betStyleLabel(betStyle).replace(/^Chip style: /, "")}</span>
           </button>
-          {/* Registered only, and hidden (not disabled) when the browser has
-              no Notification API at all -- same condition and reasoning as
-              poker-app.tsx's desktop player menu row, which this is the
-              phone shell's only equivalent of: the phone shell has no
-              dropdown of its own, so without this row a phone player who
-              signed up before push existed (or just never got the
-              account-creation prompt) has no way to ever turn it on. */}
           {profile.isRegistered && pushPermission !== "unsupported" && (
             <>
               <div className="mshell-rule" />
@@ -784,9 +640,6 @@ function YouPane({
               <small>Never required to play</small>
             </Link>
           </BrowserOnly>
-          {/* SiteFooter below already links here, but as small footer text --
-              this tile is the same "always reachable" affordance the desktop
-              lobby's footer gives, sized for a thumb instead of a mouse. */}
           <Link className="mshell-card mshell-tile" href="/how-to-play" onClick={tapSound}>
             <HelpCircle size={19} strokeWidth={1.8} aria-hidden="true" />
             <strong>How to Play</strong>

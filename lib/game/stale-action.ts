@@ -2,16 +2,8 @@ import { isSeatRebuyEligible } from "./rebuy";
 import type { GameSnapshot, PlayerAction } from "./types";
 
 /**
- * Whether an action the server turned away as stale is still exactly the
- * decision the player made, so the client can send it once more against the
- * new version.
- *
- * The version check exists so a retried request can't bet twice. But the
- * version also moves when someone else joins, leaves or rebuys mid-turn, and
- * then a fold or call that never landed was silently dropped. Acting or
- * timing out always starts a new turn, so the same hand, street and turn
- * start means this player's move has not been applied yet. The server still
- * validates the resubmitted action like any other.
+ * Whether an action refused as stale is still the decision the player made, so it can be sent once more. The
+ * version also moves when someone joins, leaves or rebuys mid-turn.
  */
 export function canResubmitStaleAction(
   base: GameSnapshot,

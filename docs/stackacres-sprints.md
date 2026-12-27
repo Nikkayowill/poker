@@ -111,6 +111,7 @@ The other three edits on this list (seed pouch, shed trim and Ray's portrait) ar
 - Controls and menu: mouse and keyboard, one farm menu, optional milestones, Settings (#940, #941, #943, #946).
 - Native app preparation (#916, #920).
 - Cleanup: shared browser test setup, unused code removed, no double charge for the cat (#947, #948).
+- Repository cleanup: dead code, duplicate tests and comments removed, and materials or Gold returned when a save fails. Merge #956, #963, #964 and #965 first, because they edit the same files.
 - Allowed exceptions to the no new gameplay rule: [regional agriculture](regional-agriculture.md) (#942) and [kitchens](stackacres-kitchen-expansion.md) (#945, #949, #951).
 
 ## Background

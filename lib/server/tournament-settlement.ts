@@ -5,17 +5,8 @@ import { settleHeadsUpIfFinished } from "./heads-up-service";
 import { settleSitAndGoIfFinished } from "./sit-and-go-service";
 
 /**
- * Settles a decided tournament game (Sit & Go or heads-up), for any route
- * that loads a game through loadGameWithTimeouts. The timed advance inside
- * that load can itself be the step that names the winner, so a route must
- * not decide "already settled" from the state it got back. This asks the
- * escrow table instead: both settle functions check its status and version,
- * so calling this on every request for a finished game is safe and only
- * ever pays once.
- *
- * Returns the winner's just-credited profile only when `requesterToken`
- * belongs to the winner, so a route never swaps its caller's balance for
- * someone else's. Never throws.
+ * Asks the escrow table, not the loaded state: the timed advance inside loadGameWithTimeouts can itself name the
+ * winner. Safe to call repeatedly.
  */
 export async function settleTournamentIfDecided(
   state: GameState,

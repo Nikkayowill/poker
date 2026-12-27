@@ -17,16 +17,11 @@ import { __resetHeadToHeadMemory, recordHeadToHeadDuel } from "./head-to-head-st
 import { __resetNotificationsMemory, listNotifications } from "./notifications-store";
 import { ensureProfile } from "./profile-store";
 
-/**
- * A real profile, because the store looks its target up before it will create
- * a request -- an invented uuid is `unknown_profile`, not a friend.
- */
 async function newPlayer(name: string) {
   const profile = await ensureProfile(randomUUID(), name);
   return profile.id;
 }
 
-/** Sends and immediately accepts, for the tests that need an existing friendship. */
 async function befriend(a: string, b: string) {
   const sent = await sendFriendRequest(a, b);
   if (sent.status !== "sent") throw new Error(`expected sent, got ${sent.status}`);
@@ -84,8 +79,6 @@ describe("friend requests (memory mode)", () => {
 
     const [row] = (await getFriendsOverview(villain)).incoming;
     expect(row.displayName).toBe("Hero");
-    // The projection in the store is the guard; this is what would have caught
-    // it being widened back to PlayerProfile.
     expect(row).not.toHaveProperty("goldBalance");
     expect(row).not.toHaveProperty("isRegistered");
   });
@@ -117,8 +110,6 @@ describe("friend requests (memory mode)", () => {
 
     expect((await respondToFriendRequest(villain, first.requestId, "decline")).status)
       .toBe("declined");
-    // The unique indexes are partial on status for exactly this: people
-    // decline and ask again, and a full constraint would bar it forever.
     expect((await sendFriendRequest(hero, villain)).status).toBe("sent");
   });
 });
@@ -132,16 +123,12 @@ describe("responding to requests", () => {
     expect(heroView.friends.map((row) => row.profileId)).toEqual([villain]);
     expect(heroView.outgoing).toEqual([]);
 
-    // Symmetric: the friendship is stored once, in canonical order, and has
-    // to read the same from the side that did not match profile_a.
     const villainView = await getFriendsOverview(villain);
     expect(villainView.friends.map((row) => row.profileId)).toEqual([hero]);
     expect(villainView.incoming).toEqual([]);
   });
 
   it("reads the same from both sides regardless of which id sorts first", async () => {
-    // The canonical-order constraint means one of these players is profile_a
-    // and the other profile_b; neither test run gets to choose which.
     for (let attempt = 0; attempt < 4; attempt += 1) {
       __resetFriendsMemory();
       const [hero, villain] = [await newPlayer("Hero"), await newPlayer("Villain")];
@@ -156,7 +143,6 @@ describe("responding to requests", () => {
     const sent = await sendFriendRequest(hero, villain);
     if (sent.status !== "sent") throw new Error("expected sent");
 
-    // Direction is authorization, not a filter.
     expect((await respondToFriendRequest(hero, sent.requestId, "accept")).status).toBe("not_found");
     expect((await getFriendsOverview(hero)).friends).toEqual([]);
   });
@@ -183,7 +169,6 @@ describe("responding to requests", () => {
     const requestId = await befriend(hero, villain);
 
     expect((await respondToFriendRequest(villain, requestId, "accept")).status).toBe("not_found");
-    // And does not duplicate the friendship.
     expect((await getFriendsOverview(hero)).friends).toHaveLength(1);
   });
 
@@ -219,8 +204,6 @@ describe("blocking", () => {
     await blockProfile(hero, villain);
 
     expect((await sendFriendRequest(hero, villain)).status).toBe("blocked");
-    // The blocked player is stopped too, and is told the same thing the
-    // blocker is -- the route never reveals which direction the block runs.
     expect((await sendFriendRequest(villain, hero)).status).toBe("blocked");
     expect(await isBlockedEitherWay(villain, hero)).toBe(true);
   });
@@ -239,7 +222,6 @@ describe("blocking", () => {
 
     expect((await getFriendsOverview(hero)).friends).toEqual([]);
     expect((await getFriendsOverview(villain)).friends).toEqual([]);
-    // Unrelated relationships survive: the teardown is scoped to the pair.
     expect((await getFriendsOverview(hero)).incoming.map((row) => row.id)).toEqual([pending.requestId]);
   });
 
@@ -249,8 +231,6 @@ describe("blocking", () => {
 
     await blockProfile(hero, villain);
 
-    // Otherwise the blocked player keeps appearing in the blocker's drawer,
-    // which is the one thing blocking is supposed to prevent.
     expect((await getFriendsOverview(hero)).incoming).toEqual([]);
     expect((await getFriendsOverview(villain)).outgoing).toEqual([]);
   });
@@ -262,12 +242,6 @@ describe("blocking", () => {
 
     await blockProfile(villain, hero);
 
-    // Note what this does and does not prove: blockProfile already cancelled
-    // the row, so the accept fails on "not pending", not on the block check
-    // inside the accept path. That check is a backstop for the race where a
-    // block lands between an accept's read and its write, which cannot be
-    // staged from outside the store -- it is covered by the FOR UPDATE and
-    // the block predicate in accept_friend_request, not by this test.
     expect((await respondToFriendRequest(villain, sent.requestId, "accept")).status)
       .toBe("not_found");
     expect((await getFriendsOverview(hero)).friends).toEqual([]);
@@ -281,7 +255,6 @@ describe("blocking", () => {
     expect(await unblockProfile(hero, villain)).toBe(true);
     expect(await isBlockedEitherWay(hero, villain)).toBe(false);
     expect((await getFriendsOverview(hero)).friends).toEqual([]);
-    // They can ask again, which is the whole point of not auto-restoring.
     expect((await sendFriendRequest(hero, villain)).status).toBe("sent");
   });
 
@@ -290,8 +263,6 @@ describe("blocking", () => {
     await blockProfile(hero, villain);
     await blockProfile(villain, hero);
 
-    // "A blocked B" and "B blocked A" are different facts; lifting one must
-    // not lift the other.
     await unblockProfile(hero, villain);
     expect(await isBlockedEitherWay(hero, villain)).toBe(true);
   });
@@ -363,7 +334,6 @@ describe("invite codes", () => {
     const before = await getOrCreateFriendInviteCode(hero);
     const after = await regenerateFriendInviteCode(hero);
     expect(after.code).not.toBe(before.code);
-    // The old code is dead -- nobody can redeem it once a fresh one exists.
     const villain = await newPlayer("Villain");
     expect(await redeemFriendInviteCode(villain, before.code)).toEqual({ status: "invalid_code" });
   });

@@ -6,9 +6,7 @@ import { tapSound } from "@/lib/audio/ui-sounds";
 import { SEQUENCE_RECALL_BANDS, SEQUENCE_RECALL_LEGACY_BAND } from "@/lib/arcade/brain-streak";
 import { BrainStreak, useAnswerKeys, useBrainStreakRound } from "./brain-streak";
 
-/** One flash pad's color per index -- purely a CSS hook, not game state. */
 const PAD_TONES = ["pad-red", "pad-blue", "pad-green", "pad-yellow", "pad-purple", "pad-orange"] as const;
-/** How long a pad stays lit after the player taps it. */
 const TAP_FLASH_MS = 180;
 
 function Prompt() {
@@ -17,13 +15,6 @@ function Prompt() {
   return <p className="brain-hint">{length} flashes</p>;
 }
 
-/**
- * Runs the watch-then-answer cycle for one sequence. Keyed by the sequence
- * itself in the parent (see Controls below), so a new round remounts this
- * fresh -- phase and the tapped-so-far buffer start correct on their own,
- * rather than an effect resetting them, which the ref-safety lint rule
- * refuses for a synchronous setState.
- */
 function Pads({
   colors,
   sequence,
@@ -51,32 +42,14 @@ function Pads({
   }, []);
 
   useEffect(() => {
-    let cancelled = false;
-    const timers: number[] = [];
-    sequence.forEach((pad, i) => {
-      timers.push(
-        window.setTimeout(() => {
-          if (cancelled) return;
-          setFlashing(pad);
-        }, i * (flashMs + gapMs)),
-      );
-      timers.push(
-        window.setTimeout(() => {
-          if (cancelled) return;
-          setFlashing(null);
-        }, i * (flashMs + gapMs) + flashMs),
-      );
-    });
-    timers.push(
-      window.setTimeout(() => {
-        if (cancelled) return;
-        setPhase("answering");
-      }, sequence.length * (flashMs + gapMs)),
-    );
-    return () => {
-      cancelled = true;
-      timers.forEach((t) => window.clearTimeout(t));
-    };
+    const step = flashMs + gapMs;
+    const timers = sequence.flatMap((pad, i) => [
+      window.setTimeout(() => setFlashing(pad), i * step),
+      window.setTimeout(() => setFlashing(null), i * step + flashMs),
+    ]);
+    timers.push(window.setTimeout(() => setPhase("answering"), sequence.length * step));
+    return () => timers.forEach((timer) => window.clearTimeout(timer));
+    // Plays once per mount: `key` remounts for a new sequence, and a re-sent copy of this one must not replay it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -90,8 +63,6 @@ function Pads({
     setTapped(givenRef.current.length);
     if (givenRef.current.length === sequence.length) {
       submit(givenRef.current.join(","));
-      // Only a failed request leaves this round on screen, and then the
-      // player starts the sequence over rather than being stuck.
       givenRef.current = [];
     }
   };
@@ -134,7 +105,6 @@ function Pads({
 function Controls() {
   const { prompt, submit, busy, disabled } = useBrainStreakRound();
   const sequence = prompt.sequence as number[];
-  // Rounds dealt before timing was per run carry none, and keep the old pace.
   const band = SEQUENCE_RECALL_LEGACY_BAND;
   return (
     <Pads
@@ -161,11 +131,10 @@ export function BrainSequenceRecall() {
   return (
     <BrainStreak
       gameId="sequence-recall"
-      apiPath="/api/brain-sequence-recall"
-      title="Sequence Recall, against yourself"
+      title="Sequence Recall"
+      heading="Sequence Recall, against yourself"
       lobbyBlurb="Watch a growing flash pattern, then repeat it back exactly. One slip ends the run — the longer your streak, the more it pays."
-      helpTitle="Sequence Recall"
-      helpBody={
+      help={
         <>
           <p>
             Watch the pads flash in order, then tap them back in the same order. Every round the
@@ -179,8 +148,8 @@ export function BrainSequenceRecall() {
         </>
       }
       scoreNoun="in a row"
-      promptSlot={<Prompt />}
-      controlsSlot={<Controls />}
+      prompt={<Prompt />}
+      controls={<Controls />}
       pressureRules={PRESSURE_RULES}
     />
   );

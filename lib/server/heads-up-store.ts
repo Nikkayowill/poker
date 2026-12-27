@@ -4,19 +4,8 @@ import type { StakesTier } from "@/lib/game/tiers";
 import { adminClient } from "./supabase-admin";
 
 /**
- * Persistence for heads-up match tables: the thin escrow/matchmaking wrapper
- * around a real poker game, not the poker state itself (see the migration's
- * own header, supabase/migrations/20260826174136_heads_up_tables.sql). Twin
- * branch, same as every other store here: Supabase when configured, an
- * in-process Map otherwise, mirroring lib/server/cribbage-table-store.ts's
- * shape at 2 seats instead of 3-4 and a `game_id` link instead of its own
- * `state` column.
- *
- * Dealing a table into existence is one code path (dealHeadsUpTableIfReady
- * in heads-up-service.ts) regardless of what triggered it: an open quick-play
- * table's 2nd seat filling, or a specific friend accepting an invite. Both
- * call claimHeadsUpSeat then dealHeadsUpTable, same "one path can deal" shape
- * cribbage's own store documents.
+ * Heads-up tables: the lobby and escrow around a poker game. The memory branch must enforce the same guards as the
+ * migration's constraints and RPCs.
  */
 
 export type HeadsUpTableStatus = "waiting" | "active" | "completed" | "cancelled";
@@ -39,24 +28,15 @@ export interface StoredHeadsUpTable {
 export interface HeadsUpSeatRow {
   seat: 0 | 1;
   playerId: string;
-  /**
-   * The session token this seat joined with -- what createHeadsUpGame's own
-   * entrant.token needs to build a real, actionable poker Seat.ownerToken.
-   * See the migration's own comment on this column for why it's captured
-   * here rather than derived at deal time.
-   */
   token: string;
   joinedAt: string;
   /**
-   * The gold_ledger correlation id of the stake that paid for this seat.
-   * Refunds credit against it so the reconcile cron can never refund the
-   * same stake a second time. Null only for seats claimed before the
-   * column existed.
+   * Ledger id of the stake that paid for this seat, so a refund cannot happen twice. Null only for seats from
+   * before the column existed.
    */
   stakeCorrelationId: string | null;
 }
 
-/** A guard genuinely failed (table full, already started, reserved for someone else): an ordinary outcome, not a fault. */
 export class HeadsUpTableNotJoinable extends Error {
   constructor(message: string) {
     super(message);
@@ -80,12 +60,6 @@ export function __resetHeadsUpTablesForTest(): void {
   memorySeats.clear();
 }
 
-/**
- * Test seam only: backdates a table's `started_at` so getStaleActiveHeadsUpTables
- * treats it as old enough to sweep, the same way game-store.test.ts's own
- * `backdatedGame` helper stamps a game's `updatedAt` directly rather than
- * waiting out a real clock.
- */
 export function __backdateHeadsUpTableStartForTest(tableId: string, startedAt: string): void {
   const table = memoryTables.get(tableId);
   if (!table) return;
@@ -149,8 +123,6 @@ function fromRow(row: TableRow): StoredHeadsUpTable {
   };
 }
 
-// ---- reads ------------------------------------------------------------
-
 export async function getHeadsUpTableById(id: string): Promise<StoredHeadsUpTable | null> {
   const supabase = adminClient();
   if (!supabase) {
@@ -185,20 +157,8 @@ export async function getHeadsUpTableByGameId(gameId: string): Promise<StoredHea
 }
 
 /**
- * Active tables whose match was decided (or double-forfeited into a dead
- * end) without ever being settled -- the escrow-holding counterpart to
- * archiveStaleGames's `games.status = "playing"` sweep, which only ever
- * sees a heads-up game still mid-play. A tournament that reaches
- * `state.status: "complete"` with `tournament.winnerProfileId` still null
- * (both seats forfeited to zero with nobody left to name a winner) never
- * flips this row's own status away from "active", and nothing else ever
- * looks at it again -- see game-store.ts's stale-sweep comment for the full
- * story. Keyed on `started_at`, not `updated_at` (this table has no such
- * column): a genuinely still-being-played match's own liveness is judged
- * from the linked game, not from here, so this cutoff only needs to be
- * "old enough that a match begun this long ago is not still in its first
- * hand" -- the same staleTableMs() threshold the "playing" sweep already
- * uses for exactly that judgment call.
+ * Active tables decided or double-forfeited without being settled. The ordinary stale sweep only sees games still
+ * "playing".
  */
 export async function getStaleActiveHeadsUpTables(
   cutoffIso: string,
@@ -238,7 +198,6 @@ export async function getHeadsUpSeats(tableId: string): Promise<HeadsUpSeatRow[]
   return (data ?? []).map((row) => seatFromRow(row as SeatRow));
 }
 
-/** Waiting tables reserved for this specific player -- their own pending-invite poll. */
 export async function getHeadsUpTablesInvitingPlayer(playerId: string): Promise<StoredHeadsUpTable[]> {
   const supabase = adminClient();
   if (!supabase) {
@@ -257,12 +216,6 @@ export async function getHeadsUpTablesInvitingPlayer(playerId: string): Promise<
   return (data ?? []).map((row) => fromRow(row as TableRow));
 }
 
-/**
- * The caller's own live (waiting or active) table, if any. Picks the most
- * recent rather than erroring on more than one row, same reasoning as
- * cribbage-table-store.ts's getActiveCribbageTableFor: "one live table per
- * player" is an application-level guard, not a hard constraint.
- */
 export async function getActiveHeadsUpTableFor(playerId: string): Promise<StoredHeadsUpTable | null> {
   const supabase = adminClient();
   if (!supabase) {
@@ -295,16 +248,6 @@ export async function getActiveHeadsUpTableFor(playerId: string): Promise<Stored
   return data ? fromRow(data as TableRow) : null;
 }
 
-/**
- * The oldest open (non-invite) waiting table at this tier that isn't the
- * caller's own -- the quick-play matchmaking primitive. Deliberately simpler
- * than the cash lobby's findOpenPublicGame (lib/server/game-store.ts): no
- * session-liveness ranking, since a stale opponent here costs nothing worse
- * than an idle seat the existing turn-clock/AFK-forfeit machinery
- * (releaseInactiveSeats -> forfeitTournamentSeat in lib/game/engine.ts)
- * already resolves in the joiner's favor, and a pre-deal waiting row is
- * refundable any time via leaveHeadsUpTable regardless.
- */
 export async function findOpenHeadsUpTable(tier: StakesTier, callerId: string): Promise<StoredHeadsUpTable | null> {
   const supabase = adminClient();
   if (!supabase) {
@@ -328,13 +271,6 @@ export async function findOpenHeadsUpTable(tier: StakesTier, callerId: string): 
   return data ? fromRow(data as TableRow) : null;
 }
 
-/**
- * Every waiting table across every tier, oldest first (the one most worth an
- * admin's attention) -- admin visibility only. findOpenHeadsUpTable above
- * answers a different question (the one candidate matchmaking should join at
- * one tier, excluding the caller); this one's for the admin console's own
- * listing, which needs to see all of them regardless of who opened them.
- */
 export async function getOpenHeadsUpTables(): Promise<StoredHeadsUpTable[]> {
   const supabase = adminClient();
   if (!supabase) {
@@ -353,9 +289,6 @@ export async function getOpenHeadsUpTables(): Promise<StoredHeadsUpTable[]> {
   return (data ?? []).map((row) => fromRow(row as TableRow));
 }
 
-// ---- writes -------------------------------------------------------------
-
-/** Opens a bare table, host not yet seated; the caller seats them with claimHeadsUpSeat right after. */
 export async function createHeadsUpTableRow(
   hostId: string,
   tier: StakesTier,
@@ -394,12 +327,6 @@ export async function createHeadsUpTableRow(
   return fromRow(data as TableRow);
 }
 
-/**
- * Assigns the next open seat (0 or 1) to `playerId`. Throws
- * HeadsUpTableNotJoinable for every ordinary reason this can fail (full,
- * already started, reserved for someone else, gone); the caller (the
- * service) turns that into a player-facing message.
- */
 export async function claimHeadsUpSeat(
   tableId: string,
   playerId: string,
@@ -444,14 +371,8 @@ export async function claimHeadsUpSeat(
 }
 
 /**
- * The one transition out of 'waiting', once both seats are filled. Returns
- * null when the guard failed (table already dealt, or the seated players are
- * no longer exactly the `seats` the game was built from) rather than
- * throwing -- an ordinary race outcome, same as dealCribbageTable.
- *
- * `seats` must be in seat order. Checking the exact players and tokens, not
- * just the count, is what stops a leave plus a rejoin between the caller's
- * seat read and this lock from dealing a refunded player into the game.
+ * The one transition out of 'waiting'. Null when the guard failed. Checks the exact players and tokens in seat
+ * order, not just the count, in case a seat changed hands since the game was built.
  */
 export async function dealHeadsUpTable(input: {
   tableId: string;
@@ -496,7 +417,6 @@ export async function dealHeadsUpTable(input: {
   return data ? fromRow(data as TableRow) : null;
 }
 
-/** Unwinds a table whose host could not be seated right after creation. */
 export async function cancelEmptyHeadsUpTable(tableId: string, hostId: string): Promise<boolean> {
   const supabase = adminClient();
 
@@ -516,7 +436,6 @@ export async function cancelEmptyHeadsUpTable(tableId: string, hostId: string): 
   return Boolean(data);
 }
 
-/** Pre-deal only. Returns the removed seat, or null if there was nothing to leave. */
 export async function leaveHeadsUpTable(
   tableId: string,
   playerId: string,
@@ -549,12 +468,7 @@ export async function leaveHeadsUpTable(
   return seatFromRow(data as SeatRow);
 }
 
-/**
- * Pays a match out: version-guarded 'active' -> 'completed'. Returns null on
- * a lost race (someone else already settled this table, or it was cancelled
- * out from under it), and a null return must never be paid -- same contract
- * as advanceCribbageTable/advancePvpMatch.
- */
+/** Null on a lost race, and null must never be paid. */
 export async function settleHeadsUpTable(
   current: StoredHeadsUpTable,
   winnerId: string,
@@ -592,12 +506,7 @@ export async function settleHeadsUpTable(
   return data ? fromRow(data as TableRow) : null;
 }
 
-/**
- * Closes an active table both players have abandoned, refunding nobody by
- * itself -- the caller (refundAbandonedHeadsUp in game-store.ts) does the
- * refund, using each seat's ORIGINAL entry fee, only once this returns a
- * row. See the migration's own header on why that distinction matters.
- */
+/** Refunds nobody by itself: the caller refunds each seat's original fee, and only when this returns a row. */
 export async function cancelStaleHeadsUpTable(current: StoredHeadsUpTable): Promise<StoredHeadsUpTable | null> {
   const supabase = adminClient();
 

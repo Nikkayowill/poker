@@ -10,10 +10,6 @@ import { BUS_BONUS_SHARE, BUS_LEAVES_HOUR, SUPPLY_TRUCK_ECONOMY, type StackAcres
 import type { PainterName } from "./stackacres-art";
 import { StackAcresIcon } from "./stackacres-icon";
 
-/**
- * The supply bus opens at the Homestead loading road or Town Square. Loading
- * belongs to the Homestead; Town Square is the unloading side of the trip.
- */
 export function SupplyBusSheet({
   bus,
   location,
@@ -27,7 +23,6 @@ export function SupplyBusSheet({
 }: {
   bus: StackAcresSupplyBusView;
   location: "homestead" | "city";
-  /** The farm clock's hour, for how long is left. */
   hour: number;
   isPending: (intent: string) => boolean;
   onLoad: (item: MachineItemId, quantity: number) => void;

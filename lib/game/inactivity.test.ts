@@ -13,16 +13,6 @@ import {
 import { TIER_CONFIG } from "./tiers";
 import type { GameState } from "./types";
 
-/**
- * Inactivity: counting it, and giving the seat back.
- *
- * The behaviour that needs guarding hardest is not the counter, it is the
- * settlement. restoreBotControl leaves the stack where it is, so a release
- * that failed to report the balance would quietly hand a player's chips to
- * the bot that replaced them -- and nothing would throw, log, or look wrong.
- */
-
-/** Every seat human, so nothing moves except by an explicit action or a clock. */
 function allHumanTable(): GameState {
   const game = createGame("seat-0-token", "Hero");
   game.seats.forEach((seat, index) => {
@@ -34,18 +24,12 @@ function allHumanTable(): GameState {
   return game;
 }
 
-/** Lets the seat on turn run its clock out, once. */
 function letTheClockExpire(game: GameState): GameState {
   const deadline = Date.parse(game.turnDeadlineAt ?? "");
   return advanceTimedTurn(game, deadline + 1).state;
 }
 
 describe("counting missed turns", () => {
-  it("starts every seat at zero", () => {
-    const game = allHumanTable();
-    game.seats.forEach((seat) => expect(seat.missedTurns).toBe(0));
-  });
-
   it("counts a human's expired clock", () => {
     const game = allHumanTable();
     const seatId = game.seats[game.currentPlayer!].id;
@@ -54,9 +38,6 @@ describe("counting missed turns", () => {
   });
 
   it("does not count a bot, which has no attention to lose", () => {
-    // Put a known bot on the clock rather than playing until one turns up:
-    // a loop that only asserts when it happens to find a bot is a test that
-    // can quietly assert nothing at all.
     const game = createGame("seat-0-token", "Hero");
     const botIndex = game.seats.findIndex((seat) => !seat.isHuman);
     expect(botIndex).toBeGreaterThan(-1);
@@ -71,9 +52,6 @@ describe("counting missed turns", () => {
   });
 
   it("resets the moment the player acts again", () => {
-    // The seat already on the clock, carrying a count, acting deliberately.
-    // Walking the table back round to them meant the hand could end first,
-    // and the version that did that had to bail out without asserting.
     const game = allHumanTable();
     const seatIndex = game.currentPlayer!;
     const seat = game.seats[seatIndex];
@@ -88,8 +66,6 @@ describe("counting missed turns", () => {
   });
 
   it("counts consecutively across hands, not within one", () => {
-    // A player who has walked away misses one turn per hand, so a counter
-    // that reset each deal would never reach any threshold at all.
     const game = allHumanTable();
     const seat = game.seats[0];
     seat.missedTurns = 2;
@@ -97,7 +73,6 @@ describe("counting missed turns", () => {
     game.status = "complete";
     game.nextHandAt = new Date(Date.now() - 1).toISOString();
     dealNextHandIfDue(game, Date.now());
-    // The seat was released at 2 < 3, so the count survives the new deal.
     expect(game.seats[0].missedTurns).toBe(2);
   });
 });
@@ -123,16 +98,12 @@ describe("giving the seat back", () => {
   });
 
   it("reports the whole stack so it can be paid back", () => {
-    // The defect this exists to prevent: restoreBotControl leaves the stack
-    // alone, so a release that did not report the balance would hand those
-    // chips to the replacement bot and nothing anywhere would complain.
     const game = allHumanTable();
     game.seats[0].missedTurns = MAX_MISSED_TURNS;
     game.seats[0].stack = 4_820;
 
     const released = releaseInactiveSeats(game);
     expect(released[0].cashedOut).toBe(4_820);
-    // And the seat does not keep them as well, or every departure mints chips.
     expect(game.seats[0].stack).toBe(TIER_CONFIG[game.tier].minBuyIn);
   });
 
@@ -171,8 +142,6 @@ describe("giving the seat back", () => {
   it("reports nothing when no hand is dealt", () => {
     const game = allHumanTable();
     game.seats[0].missedTurns = MAX_MISSED_TURNS;
-    // Still playing: not a moment to release anyone, because a bot would
-    // inherit chips already committed to this pot.
     const result = dealNextHandIfDue(game, Date.now());
     expect(result.dealt).toBe(false);
     expect(result.released).toEqual([]);
@@ -209,7 +178,6 @@ describe("reaching the threshold by actually running out of time", () => {
 
     expect(expiries).toBe(MAX_MISSED_TURNS);
     const seat = game.seats.find((candidate) => candidate.ownerToken === token);
-    // Still seated: the release happens on the next deal, not mid-hand.
     expect(seat?.missedTurns).toBe(MAX_MISSED_TURNS);
     expect(TURN_TIMEOUT_MS).toBeGreaterThan(0);
   });

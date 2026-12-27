@@ -1,13 +1,5 @@
-/* The notification bell + inbox popover (lobby header) and the global
-   "something just happened" toast (mounted app-wide in poker-app.tsx, not
-   gated on being in the lobby). Same dropdown look as .app-menu-panel
-   (20-menu.css) and .seat-challenge-panel (08-seat.css); the popover is
-   portaled to <body> with a fixed overlay rather than anchored off the
-   trigger for the same reason ChallengeSeatControl's picker is -- the
-   header's own .header-actions scrolls horizontally on mobile
-   (12-responsive.css), and an absolutely-positioned dropdown inside a
-   scroller clips exactly the way 20-menu.css's own comment documents having
-   to work around for .app-menu-panel. */
+/* The notification bell + inbox popover (lobby header) and the global "something just happened"
+   toast (mounted app-wide in poker-app.tsx, not gated on being in the lobby). */
 
 .notification-bell-trigger {
   position: relative;
@@ -131,10 +123,7 @@
   font-size: 11px;
 }
 
-/* Accept/Decline on a friend-request row. Text buttons rather than the
-   Friends drawer's bare check/cross icons (21-friends.css): the drawer's own
-   section heading already says "Requests", where a row here sits in a mixed
-   list of achievements and missions and has to say what it does on its own. */
+/* Accept/Decline on a friend-request row. */
 .notification-row-actions {
   display: flex;
   gap: 6px;
@@ -167,11 +156,7 @@
   font-weight: 600;
 }
 
-/* The global toast. Same visual treatment as .mission-toast (04-lobby.css)
-   -- deliberately not shared with it, see notification-toast.tsx's own
-   comment -- but fixed to the viewport rather than absolute-in-header, since
-   this one has to render whether or not the lobby header is even mounted
-   (it fires at the table too). */
+/* The global toast. */
 .notification-toast-stack {
   position: fixed;
   top: max(10px, calc(var(--safe-top) + 6px));

@@ -17,12 +17,6 @@ import {
 } from "@/lib/stackacres/revival";
 import type { ContractActionResult } from "./TownContractsModal";
 
-/**
- * A Town Revival institution's repair sheet, opened by tapping its building in the City (the chapel for the
- * shelter, the grocery, the gym, the fire or police station). Says how far it has come, what the next stage
- * needs, and repairs it. The rules are lib/stackacres/revival.ts, the same ones the server checks.
- */
-
 function contain<E extends SyntheticEvent>(handler?: (event: E) => void) {
   return (event: E) => {
     event.stopPropagation();
@@ -37,7 +31,7 @@ function gateLine(gate: StageGate, have: number): string {
   return `${INSTITUTION_LABELS[gate.of]} at stage ${gate.atLeast} (now ${have})`;
 }
 
-export interface RevivalSheetProps {
+interface RevivalSheetProps {
   institution: InstitutionId;
   stages: RevivalStages;
   community: CommunitySupply;

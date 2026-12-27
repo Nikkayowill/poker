@@ -15,13 +15,6 @@ import {
   type WardrobeSlot,
 } from "@/lib/stackacres/wardrobe/types";
 
-/**
- * The wardrobe: the farmer's look, changed at the looking-glass in the
- * farmhouse, and once on a first visit as "make your farmer". Everything in
- * the starter set is free; an extra with a price can be tried on free and is
- * bought once to keep. Four saved outfits, Habbo style.
- */
-
 type Tab = WardrobeSlot | "body" | "outfits";
 
 const TABS: { id: Tab; label: string }[] = [
@@ -32,20 +25,15 @@ const TABS: { id: Tab; label: string }[] = [
   { id: "outfits", label: "Outfits" },
 ];
 
-/** Which way the preview faces, in turn order. Frames follow farmer.json's standing frames. */
 const FACINGS = ["down", "left", "up", "right"] as const;
 
-export interface WardrobeSheetProps {
+interface WardrobeSheetProps {
   catalogue: WardrobeCatalogue;
   state: FarmerWardrobeState;
-  /** Owned paid items, as player_cosmetics ids. */
   owned: ReadonlySet<string>;
   gold: number;
-  /** First visit: "make your farmer", and skipping keeps today's farmer. */
   first: boolean;
-  /** The standing frames of a look, down/left/up/right. */
   renderPreview: (look: FarmerLook) => Promise<readonly HTMLCanvasElement[]>;
-  /** Each resolves to an error to show, or null when it went through. */
   onSave: (look: FarmerLook) => Promise<string | null>;
   onSaveOutfit: (slot: number, look: FarmerLook | null) => Promise<string | null>;
   onBuy: (itemId: string) => Promise<string | null>;
@@ -58,7 +46,6 @@ function Preview({ look, facing, render }: { look: FarmerLook; facing: number; r
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     let live = true;
-    // A burst of taps through the swatches only bakes the last one.
     const timer = window.setTimeout(() => {
       render(look).then(
         (next) => {
@@ -84,7 +71,6 @@ function Preview({ look, facing, render }: { look: FarmerLook; facing: number; r
     if (!ctx) return;
     ctx.imageSmoothingEnabled = false;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
-    // The frame is an 80 x 80 cell with the figure standing in the middle; show just the figure and its hat.
     ctx.drawImage(frame, -24, -16);
   }, [frames, facing]);
   return (
@@ -95,7 +81,6 @@ function Preview({ look, facing, render }: { look: FarmerLook; facing: number; r
   );
 }
 
-/** "Restore the Fire & Police to stage 2 to earn it." for a Town Revival piece (lib/stackacres/wardrobe/earned.ts). */
 function earnedHint(itemId: string): string | null {
   const piece = EARNED_PIECES[itemId];
   return piece ? `Restore the ${INSTITUTION_LABELS[piece.institution]} to stage ${piece.stage} to earn it.` : null;
@@ -118,7 +103,6 @@ export function WardrobeSheet({
   const [facing, setFacing] = useState(0);
   const [note, setNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  /** A price asks twice: the first tap arms it, the second pays. */
   const [armed, setArmed] = useState<string | null>(null);
 
   useEffect(() => {

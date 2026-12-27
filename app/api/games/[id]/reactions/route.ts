@@ -18,20 +18,10 @@ export const runtime = "nodejs";
 const bodySchema = z.object({ reactionId: z.string() });
 const paramsSchema = z.object({ id: z.string().uuid() });
 
-/**
- * Sends a cosmetic table reaction. No engine call, no expectedVersion, no
- * game_signals row -- this only checks that the sender is actually seated,
- * then relays the emoji to everyone else over its own broadcast channel
- * (see lib/game/reaction-channel.ts for why it's a separate topic from the
- * game-state one). A dropped send never desyncs a hand; worst case, nobody
- * sees the bubble.
- */
 export async function POST(
   request: NextRequest,
   context: { params: Promise<{ id: string }> },
 ) {
-  // Usual per-IP abuse backstop. The cooldown the feature actually needs is
-  // enforced per seat below.
   const limited = await enforceRateLimit(request, "games:reaction", 40, 10 * 1000);
   if (limited) return limited;
 
@@ -59,23 +49,13 @@ export async function POST(
 
   const game = await loadGameWithTimeouts(id);
   if (!game) return NextResponse.json({ error: "Table not found." }, { status: 404 });
-  // The timed advance in that load can be the step that names a
-  // tournament's winner, and nothing else would settle it then. Never
-  // throws, and pays nothing on a table that is already settled.
   await settleTournamentIfDecided(game, ownerToken);
   const seat = game.seats.find((candidate) => candidate.ownerToken === ownerToken);
   if (!seat) return NextResponse.json({ error: "You are not seated at this table." }, { status: 403 });
 
-  // The real "one reaction, briefly" cooldown, keyed on the seat rather than
-  // the caller so it survives a device swap and can't be dodged with a
-  // second tab.
   const seatLimit = await checkRateLimit(`reaction:${id}:${seat.id}`, 1, REACTION_COOLDOWN_MS);
   if (!seatLimit.ok) return rateLimited(seatLimit.retryAfterSeconds);
 
-  // Best-effort: nobody's hand depends on this landing. A missing admin
-  // client (memory-mode dev, no Supabase env) or a Realtime hiccup just
-  // means only the sender's own bubble shows up -- not worth surfacing as
-  // an error for something purely cosmetic.
   const client = adminClient();
   if (client) {
     try {

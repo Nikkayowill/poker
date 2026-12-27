@@ -4,17 +4,12 @@ import { useEffect } from "react";
 import { Capacitor } from "@capacitor/core";
 import { ScreenOrientation } from "@capacitor/screen-orientation";
 
-/** Lock only the native farm gameplay view; the rest of StackChips stays free to rotate. */
 export function useLandscapeLock(enabled: boolean): void {
   useEffect(() => {
     if (!enabled) return;
     let mounted = true;
     try {
       if (!Capacitor.isNativePlatform()) return;
-      // iPad locking may require UIRequiresFullScreen in Info.plist. Keep
-      // multitasking enabled unless product requirements change. Android 16+
-      // can ignore fixed orientation on large screens when targetSdk is 36;
-      // regular phones are unaffected and should lock normally.
       void ScreenOrientation.lock({ orientation: "landscape" }).then(() => {
         if (!mounted) {
           try {

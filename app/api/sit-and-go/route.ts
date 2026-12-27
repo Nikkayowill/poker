@@ -12,23 +12,6 @@ import { readOrCreateSessionToken, withRequestSessionCookie } from "@/lib/server
 
 export const runtime = "nodejs";
 
-/**
- * The Sit & Go lobby.
- *
- * GET answers "where do I stand" in one call, same shape as
- * app/api/cribbage/route.ts: the caller's own live registration if there is
- * one, otherwise every open table across every tier -- via readSitAndGoLobby,
- * which resolves the caller's profile exactly once for both branches (a
- * plain readMySitAndGoTable-then-listOpenSitAndGoTables sequence, cribbage's
- * own route shape, would resolve it twice for anyone just browsing).
- *
- * POST opens a table at the chosen tier, which DEBITS the caller and
- * registers them at seat 0. The table deals the instant its 6th seat fills
- * -- there is no host-early-start here, unlike cribbage, since a Sit & Go
- * has no bot fill to cover a short-handed table. See
- * lib/server/sit-and-go-service.ts.
- */
-
 const openSchema = z.object({
   tier: z.enum(STAKES_TIERS),
 });

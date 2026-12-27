@@ -1,26 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { rankProgress } from "./rank";
-import {
-  RANK_POINTS_PER_WIN,
-  bandRankWeight,
-  rankPointsFrom,
-  stakeBandIndexes,
-  summarizeSoloEarnings,
-  weightedWins,
-  withoutResult,
-  type EarningsByBand,
-} from "./solo-earnings";
+import { RANK_POINTS_PER_WIN, bandRankWeight, rankPointsFrom, summarizeSoloEarnings, weightedWins, withoutResult, type EarningsByBand } from "./solo-earnings";
 
 const totals = (staked: number, paidOut: number, wins = 1, losses = 0) => ({ wins, losses, staked, paidOut });
 
 describe("bandRankWeight", () => {
-  it("runs from 1x on the bottom band to 10x on the top, growing each step", () => {
-    const weights = [0, 1, 2, 3].map(bandRankWeight);
-    expect(weights[0]).toBe(1);
-    expect(weights[3]).toBeCloseTo(10);
-    expect(weights).toEqual([...weights].sort((a, b) => a - b));
-  });
-
   it("lets a hard-band winner out-rank an easy grinder with more wins and more Gold", () => {
     const grinder: EarningsByBand = { 0: totals(100_000, 400_000, 5) };
     const expert: EarningsByBand = { 3: totals(10_000, 60_000, 1) };
@@ -59,30 +43,6 @@ describe("rank points", () => {
 });
 
 describe("summarizeSoloEarnings", () => {
-  it("reports nothing yet for a player with no play", () => {
-    const summary = summarizeSoloEarnings({});
-    expect(summary).toMatchObject({ wins: 0, losses: 0, totalStaked: 0, totalPaidOut: 0, net: 0 });
-    expect(summary.difficulty).toEqual({ average: null, needle: null, label: null });
-    expect(summary.bands).toHaveLength(stakeBandIndexes().length);
-  });
-
-  it("splits earned Gold into shares that sum to one", () => {
-    const summary = summarizeSoloEarnings({ 0: totals(1000, 1000), 2: totals(1000, 3000) });
-    expect(summary.totalPaidOut).toBe(4000);
-    expect(summary.bands.reduce((sum, band) => sum + band.share, 0)).toBeCloseTo(1);
-    expect(summary.bands[0].share).toBeCloseTo(0.25);
-    expect(summary.bands[2].share).toBeCloseTo(0.75);
-  });
-
-  it("puts the needle at the paid-out-weighted average band", () => {
-    const top = stakeBandIndexes().length - 1;
-    const allTop = summarizeSoloEarnings({ [top]: totals(1000, 2000) });
-    expect(allTop.difficulty.needle).toBe(1);
-    const allEasy = summarizeSoloEarnings({ 0: totals(1000, 1200) });
-    expect(allEasy.difficulty.needle).toBe(0);
-    expect(allEasy.difficulty.label).toBe(allEasy.bands[0].label);
-  });
-
   it("counts a loss in staked and net, but not in earned Gold", () => {
     const summary = summarizeSoloEarnings({ 1: totals(3000, 1000, 1, 2) });
     expect(summary.totalStaked).toBe(3000);

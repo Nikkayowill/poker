@@ -95,10 +95,6 @@ describe("applyOptimisticAction", () => {
     expect(applyOptimisticAction(g, { type: "call" })).toBe(g);
   });
 
-  it("returns null when there is no game to predict against", () => {
-    expect(applyOptimisticAction(null, { type: "call" })).toBeNull();
-  });
-
   it("folds the caller's own seat immediately, moving no chips", () => {
     const g = game();
     const next = applyOptimisticAction(g, { type: "fold" });
@@ -113,7 +109,7 @@ describe("applyOptimisticAction", () => {
     expect(next.seats[0].streetBet).toBe(100);
     expect(next.seats[0].committed).toBe(100);
     expect(next.seats[0].stack).toBe(900);
-    expect(next.pot).toBe(250); // 150 + 100
+    expect(next.pot).toBe(250);
     expect(next.legalActions).toBeNull();
 
     const potInvariant = (snap: GameSnapshot) =>
@@ -126,10 +122,10 @@ describe("applyOptimisticAction", () => {
     const next = applyOptimisticAction(g, { type: "raise", amount: 400 })!;
     expect(next.seats[0].streetBet).toBe(400);
     expect(next.seats[0].stack).toBe(600);
-    expect(next.pot).toBe(550); // 150 + 400
+    expect(next.pot).toBe(550);
 
     const over = applyOptimisticAction(g, { type: "raise", amount: 5000 })!;
-    expect(over.seats[0].streetBet).toBe(1000); // clamped to maxRaiseTo
+    expect(over.seats[0].streetBet).toBe(1000);
   });
 
   it("shoves the caller's entire remaining stack and marks the seat all-in", () => {

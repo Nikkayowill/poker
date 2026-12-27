@@ -1,6 +1,5 @@
 import { has, rainy, type Persona } from "../types";
 
-/** Mabel: has shopped these stalls for forty years. Gentle, chatty, a little slow on her knees, knows everyone's business kindly. */
 export const MABEL: Persona = {
   asks: { general: "How are your knees?", story: "Tell me about the old days" },
   hello: {

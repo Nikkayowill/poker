@@ -22,7 +22,6 @@ import { ensureQuarrySheet, quarryFrame } from "./quarry-frames";
 import { rigOriginX } from "./quarry-rig";
 import type { QuarrySpecies } from "@/lib/stackacres/hunting";
 
-/** The tiles critters may use and the broadleaf canopies that drop leaves, exported per area. */
 export interface AmbientSpec {
   meadow: [number, number][];
   pond: [number, number][];
@@ -30,14 +29,10 @@ export interface AmbientSpec {
 }
 
 const TILE = 16;
-/** Critters fly above props and people but under the daylight tint, so evening darkens them too. */
 const FLYER_DEPTH = 8_400;
 const BIRD_DEPTH = 8_600;
-const CLOUD_DEPTH = 8_900;
-/** On the water or the ground: over the ground image (-10), under beds (-5) and everything standing. */
 const WATER_DEPTH = -9;
 const GROUND_SHADOW_DEPTH = -8;
-/** The LimeZu critters (common/critters.png, written by art/stackacres-td/limezu/anims.py). */
 const CRITTERS = "critters";
 const BUTTERFLY_KINDS = ["1", "2", "3", "4", "5", "6"] as const;
 const BUTTERFLY_FRAMES = 4;
@@ -67,20 +62,12 @@ interface Wildlife {
   distance: number;
 }
 
-/**
- * Ambient critters on the farm (lib/stackacres-td/ambient.ts decides who is out and how they move): butterflies over
- * the meadow, a dragonfly darting over the pond, now and then a bird crossing the view with its shadow on the ground,
- * leaves falling from broadleaf trees when the wind gusts, a fish jumping, fireflies at night. They stay on the
- * area's `ambient` tiles, which keep clear of everything a player taps, move in whole art pixels, and all vanish under
- * prefers-reduced-motion. Cloud shadows are here too, off until switched on (Kayo signs those off first).
- */
 export class AmbientLife {
   private meadow = new Set<string>();
   private meadowTiles: Tile[] = [];
   private pond = new Set<string>();
   private pondTiles: Tile[] = [];
   private canopies: { x: number; y: number }[] = [];
-  private mapWidth = 0;
   private butterflies: Wanderer[] = [];
   private fireflies: (Wanderer & { on: number; off: number })[] = [];
   private dragonfly: (Wanderer & { darting: boolean }) | null = null;
@@ -92,8 +79,6 @@ export class AmbientLife {
   private nextLeaf = 0;
   private wildlife: Wildlife[] = [];
   private wildlifeShown = true;
-  private clouds: { image: Phaser.GameObjects.Image; x: number; y: number }[] = [];
-  private cloudsOn = false;
   private lastTime = 0;
 
   constructor(
@@ -101,14 +86,12 @@ export class AmbientLife {
     private readonly keep: Keep,
   ) {}
 
-  /** Called on entering an area, after the area's objects were cleared. */
-  build(spec: AmbientSpec, mapWidth: number, mapHeight: number): void {
+  build(spec: AmbientSpec): void {
     this.meadowTiles = spec.meadow;
     this.meadow = new Set(spec.meadow.map(tileId));
     this.pondTiles = spec.pond;
     this.pond = new Set(spec.pond.map(tileId));
     this.canopies = spec.canopies;
-    this.mapWidth = mapWidth;
     this.butterflies = [];
     this.fireflies = [];
     this.dragonfly = null;
@@ -116,19 +99,11 @@ export class AmbientLife {
     this.fish = null;
     this.leaves = [];
     this.wildlife = [];
-    this.clouds = [0, 1].map((i) => {
-      const image = this.keep(this.scene.add.image(0, 0, "common", `cloud_${i}`).setOrigin(0, 0).setDepth(CLOUD_DEPTH).setVisible(false));
-      return { image, x: Math.random() * mapWidth, y: (mapHeight / 3) * (i + 0.5) };
-    });
   }
 
   /** The passing animals keep out of the way of a hunt, so the band is the only one about. */
   setWildlifeShown(on: boolean): void {
     this.wildlifeShown = on;
-  }
-
-  setClouds(on: boolean): void {
-    this.cloudsOn = on;
   }
 
   update(time: number, hour: number, reducedMotion: boolean, view: Phaser.Geom.Rectangle, field?: Grid): void {
@@ -143,14 +118,6 @@ export class AmbientLife {
     this.updateFish(time, active.has("fish"));
     this.updateLeaves(time, active.has("leaves"), view);
     if (field) this.updateWildlife(time, delta, reducedMotion, field);
-    for (const cloud of this.clouds) {
-      const on = this.cloudsOn && !reducedMotion;
-      cloud.image.setVisible(on);
-      if (!on) continue;
-      cloud.x += (5 * delta) / 1000;
-      if (cloud.x > this.mapWidth + 16) cloud.x = -cloud.image.width;
-      cloud.image.setPosition(Math.floor(cloud.x), Math.floor(cloud.y));
-    }
   }
 
   private wanderer(tiles: Tile[], frame: string, seed: number, view: Phaser.Geom.Rectangle, atlas = "common"): Wanderer {
@@ -159,10 +126,6 @@ export class AmbientLife {
     return { image, x, y, target: null, restUntil: 0, seed };
   }
 
-  /**
-   * A tile centre where the player will see a critter: inside the view, or (`offscreen`) in a band just outside it,
-   * so it flies in rather than popping up. Any allowed tile when neither has one.
-   */
   private tileNear(tiles: Tile[], view: Phaser.Geom.Rectangle, offscreen: boolean): [number, number] {
     const centre = (t: Tile): [number, number] => [t[0] * TILE + 8, t[1] * TILE + 8];
     const inside = (x: number, y: number, pad: number) =>
@@ -172,7 +135,6 @@ export class AmbientLife {
     return from[Math.floor(Math.random() * from.length)];
   }
 
-  /** A critter that has wandered well out of view comes back from just off-screen, so the view is never empty. */
   private recall(w: Wanderer, tiles: Tile[], view: Phaser.Geom.Rectangle): void {
     const far = w.x < view.x - 96 || w.x > view.right + 96 || w.y < view.y - 96 || w.y > view.bottom + 96;
     if (!far) return;
@@ -180,7 +142,6 @@ export class AmbientLife {
     w.target = null;
   }
 
-  /** Steps a wanderer toward its target tile; returns true once it has arrived. */
   private stepToward(w: Wanderer, allowed: ReadonlySet<string>, reach: number, speed: number, delta: number): boolean {
     if (!w.target) w.target = nearbyTile(allowed, [Math.floor(w.x / TILE), Math.floor(w.y / TILE)], reach, Math.random);
     if (!w.target) return true;
@@ -264,7 +225,6 @@ export class AmbientLife {
       if (!resting && this.stepToward(b, this.meadow, 3, 11, delta) && Math.random() < 0.35) {
         b.restUntil = time + 700 + Math.random() * 1500;
       }
-      // Resting, it opens and shuts its wings slowly; flying, it runs the pack's four-frame flap.
       const frame = resting ? (Math.floor(time / 600) % 2) * 2 : Math.floor(time / 110 + i) % BUTTERFLY_FRAMES;
       b.image.setFrame(`butterfly_${kind}_${frame}`);
       const flutter = resting ? 0 : Math.round(Math.sin(time / 160 + b.seed) * 1.5);

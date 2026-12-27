@@ -1,6 +1,5 @@
 import { has, type Persona } from "../types";
 
-/** Tilly: lives by the mill and the river. Bright, cheerful, covered in flour dust, loves the sound of the wheel. */
 export const TILLY: Persona = {
   asks: { general: "How's the mill?", needs: "Need grain?" },
   hello: {

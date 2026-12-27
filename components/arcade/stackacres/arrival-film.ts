@@ -3,7 +3,7 @@ import { ARRIVAL_FPS, ARRIVAL_SECONDS, GROUND, LANDINGS, TALK_SECONDS, arrivalCa
 import { gradePlate } from "./arrival-pixels";
 
 type Context = CanvasRenderingContext2D;
-export interface ArrivalCast {
+interface ArrivalCast {
   valley: HTMLImageElement;
   coach: HTMLImageElement;
   farmer: HTMLImageElement;

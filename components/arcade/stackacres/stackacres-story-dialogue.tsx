@@ -5,19 +5,7 @@ import type { TravelerId } from "@/lib/stackacres/story/travelers";
 import type { StoryChoice, StoryDialogueNode } from "@/lib/stackacres/story/dialogue";
 import { StackAcresSpeech } from "./stackacres-speech";
 
-/**
- * One traveler's card in the dialog dock (stackacres-dialog-dock.tsx): their
- * speech box and whatever buttons the current node carries, closed by its own
- * close button or Escape, or when the view moves away.
- *
- * Unlike the gift dialogue's two phases, there is only one node shape here
- * (`StoryDialogueNode`, lib/stackacres/story/dialogue.ts): a line, a
- * vibrate pattern already played by the hook, and a row of choices where at
- * most one commits. This component never decides what the line says or
- * what a button does -- it renders whatever node `useStackAcresStory`
- * handed it and calls back on a press.
- */
-export interface StackAcresStoryDialogueProps {
+interface StackAcresStoryDialogueProps {
   traveler: TravelerId;
   node: StoryDialogueNode;
   busy: boolean;

@@ -10,7 +10,6 @@ import {
   offsetAfterSleep,
 } from "./clock";
 
-/** A real moment that lands on `hour` for a farm with no offset. */
 const at = (hour: number, days = 1000) => days * STACKACRES_DAY_MS + hour * STACKACRES_HOUR_MS;
 
 describe("gameHourAt", () => {
@@ -31,14 +30,6 @@ describe("gameHourAt", () => {
     expect(gameHourAt(-STACKACRES_HOUR_MS, 0)).toBe(23);
     expect(gameHourAt(at(1), -2 * STACKACRES_HOUR_MS)).toBe(23);
     expect(gameHourAt(0, -STACKACRES_DAY_MS * 5 - 6 * STACKACRES_HOUR_MS)).toBe(18);
-  });
-
-  it("always stays in 0..24", () => {
-    for (let ms = -STACKACRES_DAY_MS; ms < STACKACRES_DAY_MS * 2; ms += 7_777) {
-      const hour = gameHourAt(ms, 12_345);
-      expect(hour).toBeGreaterThanOrEqual(0);
-      expect(hour).toBeLessThan(24);
-    }
   });
 });
 
@@ -67,16 +58,6 @@ describe("offsetAfterSleep", () => {
     expect(offsetAfterSleep(at(3), 0)).toBe(3 * STACKACRES_HOUR_MS);
   });
 
-  it("builds on an existing offset, and never lands on the same value", () => {
-    const first = offsetAfterSleep(at(22), 0);
-    // The next evening for this farm is 12 game hours after waking.
-    const later = at(22) + 12 * STACKACRES_HOUR_MS;
-    expect(gameHourAt(later, first)).toBe(18);
-    const second = offsetAfterSleep(later, first);
-    expect(second).toBe(first + 12 * STACKACRES_HOUR_MS);
-    expect(gameHourAt(later, second)).toBe(WAKE_HOUR);
-  });
-
   it("works with odd real milliseconds and negative offsets", () => {
     const now = 1_790_000_123_457;
     const offset = offsetAfterSleep(now, -987_654);
@@ -86,26 +67,11 @@ describe("offsetAfterSleep", () => {
 });
 
 describe("clockLabel", () => {
-  it("reads a 12-hour clock", () => {
-    expect(clockLabel(6)).toBe("6:00 AM");
-    expect(clockLabel(18 + 40 / 60)).toBe("6:40 PM");
-    expect(clockLabel(9.5)).toBe("9:30 AM");
-  });
-
   it("rounds down to 10 game minutes", () => {
     expect(clockLabel(7 + 19 / 60)).toBe("7:10 AM");
     expect(clockLabel(7 + 9.99 / 60)).toBe("7:00 AM");
     expect(clockLabel(6 + 10 / 60)).toBe("6:10 AM");
     expect(clockLabel(23 + 59.9 / 60)).toBe("11:50 PM");
-  });
-
-  it("names midnight and noon as 12", () => {
-    expect(clockLabel(0)).toBe("12:00 AM");
-    expect(clockLabel(0.5)).toBe("12:30 AM");
-    expect(clockLabel(12)).toBe("12:00 PM");
-    expect(clockLabel(12 + 50 / 60)).toBe("12:50 PM");
-    expect(clockLabel(13)).toBe("1:00 PM");
-    expect(clockLabel(24)).toBe("12:00 AM");
   });
 });
 

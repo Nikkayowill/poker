@@ -60,7 +60,6 @@ test("desktop controls move, stop, rebind and put the corners under the mouse", 
   const centre = { x: grass!.tx * 16 + 8, y: grass!.ty * 16 + 8 };
   await standAt(page, "homestead", { x: centre.x, y: centre.y - 16 });
 
-  // The white corners sit on whatever square the mouse is over, near or far.
   const corners = () => page.evaluate(() => {
     const mark = (window as unknown as FarmWindow).__stackacres.scene.frontMark;
     return mark?.visible ? { x: Math.floor(mark.x / 16), y: Math.floor(mark.y / 16) } : null;
@@ -70,7 +69,6 @@ test("desktop controls move, stop, rebind and put the corners under the mouse", 
     await page.mouse.move(at.x, at.y);
     return at;
   };
-  // A bare square near him: nothing standing on it.
   const bare = await page.evaluate((from) => {
     const { scene } = (window as unknown as FarmWindow).__stackacres;
     for (let ring = 2; ring <= 6; ring += 1) {
@@ -88,7 +86,6 @@ test("desktop controls move, stop, rebind and put the corners under the mouse", 
   await expect.poll(corners).toEqual({ x: Math.floor(bare.x / 16), y: Math.floor(bare.y / 16) });
   await page.screenshot({ path: testInfo.outputPath("desktop-hover.png") });
 
-  // Walking with the keys neither turns the corners back to him nor stops the mouse moving them.
   await page.keyboard.down("ArrowLeft");
   const moved = await hover({ x: bare.x + 16, y: bare.y });
   const under = () => page.evaluate((p) => {
@@ -100,7 +97,6 @@ test("desktop controls move, stop, rebind and put the corners under the mouse", 
   await expect.poll(under).toBe(true);
   await page.keyboard.up("ArrowLeft");
 
-  // A right click walks nowhere.
   const before = await position(page);
   const at = await hover(bare);
   await page.mouse.click(at.x, at.y, { button: "right" });
@@ -108,7 +104,6 @@ test("desktop controls move, stop, rebind and put the corners under the mouse", 
   expect(await position(page)).toEqual(before);
 
   await page.locator(".sa-kit-key").click();
-  // The can is held, and the Hand is still there to go back to smart clicking.
   await expect(page.getByRole("radio", { name: "Hand", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Bag", exact: true }).click();
   const bag = page.getByRole("group", { name: "Bag" });
@@ -119,7 +114,6 @@ test("desktop controls move, stop, rebind and put the corners under the mouse", 
   await page.keyboard.press("Escape");
   await expect(bag).toHaveCount(0);
 });
-
 
 test.describe("mobile landscape controls", () => {
   test.use({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });

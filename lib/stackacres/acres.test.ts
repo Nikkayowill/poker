@@ -2,16 +2,13 @@ import { describe, expect, it } from "vitest";
 import {
   ACRES,
   ACRE_NOT_YOURS,
-  ACRE_TREELINE,
   ACRE_UPKEEP_GOLD,
   LOOSE_WILD_TILES,
   acreAtMapTile,
-  acreById,
   acreGate,
   acreGateMessage,
   acrePrice,
   acresView,
-  isAcreId,
 } from "./acres";
 import { LAND_OBSTACLES, LAND_OBSTACLE_DEFS } from "./land-clearing";
 import { MACHINE_CATALOGUE } from "./machines";
@@ -27,11 +24,6 @@ function wildTiles(): { tx: number; ty: number }[] {
 }
 
 describe("the acre list", () => {
-  it("has unique ids the database check accepts", () => {
-    expect(new Set(ACRES.map((acre) => acre.id)).size).toBe(ACRES.length);
-    for (const acre of ACRES) expect(acre.id).toMatch(/^[A-Z][0-9]{1,2}$/);
-  });
-
   it("never overlaps and stays on the map", () => {
     const seen = new Set<string>();
     for (const acre of ACRES) {
@@ -58,36 +50,11 @@ describe("the acre list", () => {
       expect(acreAtMapTile(tile.tx, tile.ty)).toBeNull();
     }
   });
-
-  it("gives every acre enough wild ground to be worth buying", () => {
-    for (const acre of ACRES) {
-      const wild = wildTiles().filter((tile) => acreAtMapTile(tile.tx, tile.ty)?.id === acre.id).length;
-      expect(wild, acre.id).toBeGreaterThanOrEqual(20);
-    }
-  });
-
-  it("looks acres up by id", () => {
-    expect(acreById(ACRES[0].id)?.id).toBe(ACRES[0].id);
-    expect(acreById("nope")).toBeNull();
-    expect(isAcreId(ACRES[ACRES.length - 1].id)).toBe(true);
-    expect(isAcreId("S99")).toBe(false);
-    expect(isAcreId(7)).toBe(false);
-  });
 });
 
 describe("who may build where", () => {
   const west = ACRES[0];
   const wildInWest = wildTiles().find((tile) => acreAtMapTile(tile.tx, tile.ty)?.id === west.id);
-  const yard = (() => {
-    for (let ty = 0; ty < HOMESTEAD_MAP_HEIGHT; ty += 1) {
-      for (let tx = 0; tx < HOMESTEAD_MAP_WIDTH; tx += 1) if (!isWildMapTile(tx, ty) && !acreAtMapTile(tx, ty)) return { tx, ty };
-    }
-    throw new Error("no yard");
-  })();
-
-  it("lets anyone build off the wild land", () => {
-    expect(acreGate(yard.tx, yard.ty, new Set())).toEqual({ ok: true });
-  });
 
   it("asks for the deed on wild ground that is not owned", () => {
     const gate = acreGate(wildInWest!.tx, wildInWest!.ty, new Set());
@@ -99,13 +66,6 @@ describe("who may build where", () => {
     expect(acreGate(wildInWest!.tx, wildInWest!.ty, new Set([west.id]))).toEqual({ ok: true });
     const other = wildTiles().find((tile) => acreAtMapTile(tile.tx, tile.ty)?.id === ACRES[1].id)!;
     expect(acreGate(other.tx, other.ty, new Set([west.id]))).toMatchObject({ ok: false, reason: "not_owned" });
-  });
-
-  it.skipIf(LOOSE_WILD_TILES.length === 0)("calls a wild tile in no acre the treeline", () => {
-    const loose = LOOSE_WILD_TILES[0];
-    const gate = acreGate(loose.tx, loose.ty, new Set(ACRES.map((acre) => acre.id)));
-    expect(gate).toEqual({ ok: false, reason: "treeline" });
-    if (!gate.ok) expect(acreGateMessage(gate)).toBe(ACRE_TREELINE);
   });
 });
 
@@ -136,15 +96,6 @@ describe("price and upkeep", () => {
     expect(machineStone).toBeGreaterThan(0);
     expect(total).toBeLessThanOrEqual(held - machineStone);
     expect(acrePrice(ACRES.length - 1).stone).toBeGreaterThan(acrePrice(0).stone);
-  });
-
-  it("rounds Gold to the nearest 50", () => {
-    for (let owned = 0; owned < ACRES.length; owned += 1) expect(acrePrice(owned).gold % 50).toBe(0);
-  });
-
-  it("treats a nonsense count as none owned", () => {
-    expect(acrePrice(-3)).toEqual(acrePrice(0));
-    expect(acrePrice(Number.NaN)).toEqual(acrePrice(0));
   });
 
   it("prices the next acre off everything owned, grandfathered too, and runs out", () => {

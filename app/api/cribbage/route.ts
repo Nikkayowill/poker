@@ -13,19 +13,6 @@ import { readOrCreateSessionToken, withRequestSessionCookie } from "@/lib/server
 
 export const runtime = "nodejs";
 
-/**
- * The cribbage lobby.
- *
- * GET answers "where do I stand" in one call, same shape as
- * app/api/pvp/[game]/route.ts: the caller's own live table if there is one
- * (so the lobby cannot show an open-table list to somebody already seated),
- * otherwise every open table across every stake.
- *
- * POST opens a table, which DEBITS the caller and seats them at seat 0. The
- * table waits for 2 more (auto-starts at 4) or lets the host start early
- * once a 3rd is seated -- see lib/server/cribbage-service.ts.
- */
-
 const openSchema = z.object({
   stake: z.number().int().min(MIN_DUEL_STAKE),
 });

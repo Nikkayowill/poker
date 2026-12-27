@@ -1,15 +1,6 @@
 /**
- * The story events one client action WOULD produce if the server says yes:
- * what stackacres-farm.tsx hands `useStackAcresStory().noteEvent` the
- * instant a request is sent, so an open bubble's counter ticks before the
- * round trip lands. A guess, never authority: the server runs the same
- * reducer inside the action itself, and its view overwrites this on
- * arrival (see the hook's own header).
- *
- * Only the actions whose outcome is knowable from the request are
- * predicted. A fish's species, a secret zone's roll and a Mill's collection
- * are the server's dice, so those return nothing and the counter moves on
- * the response instead.
+ * The story events one client action would produce if the server says yes, so an open bubble's counter ticks at
+ * once. The server runs the same reducer and its view wins.
  */
 
 import { STACKACRES_FEED, isMarketLivestock } from "../catalogue";
@@ -19,7 +10,7 @@ import type { StackAcresUnitSnapshot } from "../units";
 import { stockZone } from "../world";
 import type { StoryEvent } from "./events";
 
-export interface StoryPredictContext {
+interface StoryPredictContext {
   readonly units: readonly StackAcresUnitSnapshot[];
 }
 
@@ -30,7 +21,6 @@ export function storyEventsForAction(body: Action, ctx: StoryPredictContext): St
       const counts = new Map<StackAcresUnitSnapshot["stock"], number>();
       for (const unit of ctx.units) {
         if (named ? !named.has(unit.id) : unit.state !== "ready") continue;
-        // Hogs and steers are sold at the sale barn, never collected.
         if (isMarketLivestock(unit.stock)) continue;
         counts.set(unit.stock, (counts.get(unit.stock) ?? 0) + 1);
       }

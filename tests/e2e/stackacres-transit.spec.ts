@@ -4,12 +4,6 @@ import path from "node:path";
 import { expect, test, type APIRequestContext, type Browser, type BrowserContext, type Page } from "./fixtures";
 import { enterFarm, grantAccess, unlockAdmin } from "./farm";
 
-/**
- * Getting around StackAcres on foot: the Homestead's west gate opens onto the Country Road, the road ends at
- * Town Square, and the map only shows where you are. Set STACKACRES_TRANSIT_SHOTS=<run> to keep pictures in
- * artifacts/screenshots/transit/<run>/.
- */
-
 const PHONE = { width: 844, height: 390 };
 const SHOTS = process.env.STACKACRES_TRANSIT_SHOTS ?? "";
 const OUT = path.join(process.cwd(), "artifacts", "screenshots", "transit", SHOTS || "unset");
@@ -59,7 +53,6 @@ async function openFarm(browser: Browser): Promise<{ page: Page; errors: string[
     try {
       window.localStorage.setItem("sa-ray-welcomed", "1");
     } catch {
-      // Blocked storage: Ray's welcome shows and the dismiss loop below handles it.
     }
   });
   await enterFarm(page);
@@ -81,7 +74,6 @@ const shot = async (page: Page, name: string) => {
 
 const where = (page: Page) => page.evaluate(() => (window as unknown as Handle).__stackacres.scene.areaName);
 
-/** Taps a map point the way a finger would. */
 async function tapMap(page: Page, x: number, y: number) {
   const at = await page.evaluate(([px, py]) => (window as unknown as Handle).__stackacres.scene.clientPointFor(px, py), [x, y]);
   await page.mouse.click(at.x, at.y);
@@ -100,12 +92,9 @@ test("walking out of the Homestead's west edge crosses the Country Road into Tow
     await shot(page, "02-country-road-arrival");
     expect(await page.evaluate(() => (window as unknown as Handle).__stackacres.scene.currentPlace())).toBe("roadside");
 
-    // The road is long enough to feel like a walk: nobody is through it in a couple of seconds.
     await page.waitForTimeout(1_500);
     expect(await where(page)).toBe("roadside");
 
-    // A tap off the edge of the screen can't land, so walk west in two hops: to the far side of what is on
-    // screen, then out through the gate.
     await tapMap(page, 300, 152);
     await page.waitForTimeout(2_500);
     await shot(page, "03-country-road-middle");
@@ -116,7 +105,6 @@ test("walking out of the Homestead's west edge crosses the Country Road into Tow
     await page.waitForTimeout(1_500);
     await shot(page, "04-town-square-arrival");
 
-    // And back the same way.
     const pos = await page.evaluate(() => (window as unknown as Handle).__stackacres.scene.pos);
     await tapMap(page, 1678, pos.y);
     await expect.poll(() => where(page), { timeout: 40_000 }).toBe("roadside");
@@ -137,7 +125,6 @@ test("the map shows where you are and has nothing to tap", async ({ browser }) =
     await expect(map).toBeVisible();
     await expect(map.getByRole("heading", { name: "You are at Country Road" })).toBeVisible();
     await expect(map.locator(".sa-map-pin")).toHaveCount(1);
-    // Only the close button is a button: nothing on the map travels anywhere.
     await expect(map.getByRole("button")).toHaveCount(1);
     await page.waitForTimeout(600);
     await shot(page, "05-map-on-the-road");
@@ -164,10 +151,9 @@ test("the civic block: the Gym and the Post Office are walked into and out of", 
     await place("city", 1300, 392);
     await page.waitForTimeout(1_500);
     await shot(page, "06-civic-row");
-    // Both joystick and path walking call takeExit with the player's next position.
     const crossed = await page.evaluate(() => (window as unknown as Handle).__stackacres.scene.takeExit({ x: 1192, y: 356 }));
     expect(crossed).toBe(false);
-    await tapMap(page, 1190, 336);                       // the Gym's door
+    await tapMap(page, 1190, 336);
     const repairs = page.getByRole("dialog", { name: "Community Gym" });
     await expect(repairs.getByText(/Closed until/)).toBeVisible();
     expect(await where(page)).toBe("city");
@@ -177,12 +163,12 @@ test("the civic block: the Gym and the Post Office are walked into and out of", 
     await expect.poll(() => where(page), { timeout: 30_000 }).toBe("gym");
     await page.waitForTimeout(1_200);
     await shot(page, "07-gym");
-    await tapMap(page, 200, 232);                        // out through the door at the bottom
+    await tapMap(page, 200, 232);
     await expect.poll(() => where(page), { timeout: 30_000 }).toBe("city");
     await page.waitForTimeout(800);
     await place("city", 512, 228);
     await page.waitForTimeout(800);
-    await tapMap(page, 512, 180);                        // the Post Office's doors
+    await tapMap(page, 512, 180);
     await expect.poll(() => where(page), { timeout: 30_000 }).toBe("postoffice");
     await page.waitForTimeout(1_200);
     await shot(page, "08-post-office");

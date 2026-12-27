@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useMemo, useState } from "react";
-import clsx from "clsx";
 import type { Action } from "@/lib/stackacres/farm-actions";
 import type { GroceryView } from "@/lib/stackacres/grocery";
 import { GROCERY_ECONOMY } from "@/lib/stackacres/grocery-economy";
@@ -21,25 +20,10 @@ import {
   type GroceryItemKind,
   type GroceryPlacement,
 } from "@/lib/stackacres/grocery-layout";
+import { ArrangeKey, BuildBar, FurnitureTray, PlacingBar } from "./build-bar";
 import { GroceryItemPicture } from "./grocery-art";
-import { StackAcresPixelIcon } from "./stackacres-pixel-icon";
 import type { ContractActionResult } from "./TownContractsModal";
 import type { GroceryGhost } from "./world-contract";
-
-/**
- * Arranging the city grocery (lib/stackacres/grocery-layout.ts): the Arrange key, the bar you place with, and the
- * tray of fixtures and decor. The same shape as building on the Far Field (empire-build.tsx).
- *
- * Arranging shuts the shop (the scene sends everyone home) so nobody is standing where a shelf is about to go;
- * Done opens it again on the new floor. A tap on anything picks it up to move. From the tray a fixture or piece
- * of decor is bought or taken out of storage, and appears near the farmer as a see-through picture over green
- * or red squares, the squares people use it from paler, and the floor it needs kept open (a lane's way out)
- * marked. Each tap moves it; the tick puts it down, Store puts it away, the cross gives up. Buying costs Gold;
- * moving, storing and putting back are free.
- *
- * A piece put down, moved or stored shows that way at once and stays so while the server answers; a refusal
- * puts it back and is said on the bar.
- */
 
 type Placing =
   | { from: "buy"; kind: GroceryItemKind; tx: number; ty: number }
@@ -48,8 +32,11 @@ type Placing =
 type Mode = { at: "off" } | { at: "arrange" } | { at: "tray"; group: "fixture" | "decor" } | { at: "placing"; placing: Placing };
 
 const PENDING_NEW = "pending-new";
+const TRAY_GROUPS = [
+  { id: "fixture", label: "Fixtures" },
+  { id: "decor", label: "Decor" },
+] as const;
 
-/** What a fixture gives the shop, for the tray. */
 function offers(kind: GroceryItemKind): string | null {
   const def = GROCERY_ITEMS[kind];
   if (def.group === "decor") return `Appeal +${def.appeal}`;
@@ -60,8 +47,7 @@ function offers(kind: GroceryItemKind): string | null {
   return null;
 }
 
-export interface GroceryArrangeProps {
-  /** The farmer is in the grocery and owns it. Everything here is off otherwise. */
+interface GroceryArrangeProps {
   active: boolean;
   grocery: GroceryView | null;
   gold: number;
@@ -70,14 +56,12 @@ export interface GroceryArrangeProps {
   farmerTile: () => Cell | null;
 }
 
-export interface GroceryArrange {
-  /** The layout to draw, with anything waiting on the server already shown its new way. */
+interface GroceryArrange {
   layout: readonly GroceryPlacement[] | null;
   buildMode: boolean;
   cancel: () => void;
   ghost: GroceryGhost | null;
   onBuildTap: (tile: Cell) => void;
-  /** Start arranging, with the tray open. */
   openTray: () => void;
   controls: React.ReactNode;
 }
@@ -87,7 +71,6 @@ export function useGroceryArrange({ active, grocery, gold, unlimitedGold, act, f
   const [pending, setPending] = useState<GroceryPlacement | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  // Leaving the shop puts everything down.
   const [wasActive, setWasActive] = useState(active);
   if (active !== wasActive) {
     setWasActive(active);
@@ -100,7 +83,6 @@ export function useGroceryArrange({ active, grocery, gold, unlimitedGold, act, f
 
   const placing = mode.at === "placing" ? mode.placing : null;
 
-  /** The layout as it would be with `at` put down, and what's wrong with it, the farmer read now. */
   const spotProblem = useCallback(
     (at: Placing): string | null => {
       if (!layout) return null;
@@ -128,7 +110,6 @@ export function useGroceryArrange({ active, grocery, gold, unlimitedGold, act, f
     [ghostKind, ghostTx, ghostTy, problem],
   );
 
-  /** Somewhere to start: the nearest spot to the farmer where it fits, searching outward. */
   const startSpot = useCallback(
     (kind: GroceryItemKind, id: string): Cell => {
       const { w, h } = GROCERY_ITEMS[kind];
@@ -232,123 +213,59 @@ export function useGroceryArrange({ active, grocery, gold, unlimitedGold, act, f
     const appealBonus = Math.min(GROCERY_ECONOMY.appealMax, appeal / GROCERY_ECONOMY.appealPerPercent / 100);
     controls = (
       <>
-        {mode.at === "off" && (
-          <button type="button" className="sa-build-open" onClick={() => setMode({ at: "arrange" })}>
-            <StackAcresPixelIcon name="build" />
-            <span>Arrange</span>
-          </button>
-        )}
+        {mode.at === "off" && <ArrangeKey onClick={() => setMode({ at: "arrange" })} />}
         {mode.at === "arrange" && (
-          <div className="sa-build-bar" role="toolbar" aria-label="Arranging the shop">
-            <p className={clsx("sa-build-say", notice && "is-problem")}>
-              {notice ?? "The shop's shut while you arrange. Tap anything to move it."}
-            </p>
-            <div className="sa-build-keys">
-              <button type="button" className="sa-cta" onClick={openTray}>
-                Add
-              </button>
-              <button type="button" className="sa-sheet-close" onClick={() => setMode({ at: "off" })}>
-                Done
-              </button>
-            </div>
-          </div>
+          <BuildBar label="Arranging the shop" problem={notice} say="The shop's shut while you arrange. Tap anything to move it.">
+            <button type="button" className="sa-cta" onClick={openTray}>
+              Add
+            </button>
+            <button type="button" className="sa-sheet-close" onClick={() => setMode({ at: "off" })}>
+              Done
+            </button>
+          </BuildBar>
         )}
         {mode.at === "tray" && (
-          <div className="sa-build-tray-wrap">
-            <section className="sa-sheet sa-build-tray sa-grocery-tray" aria-label="Fixtures and decor">
-              <header className="sa-sheet-head sa-build-tray-head">
-                <div className="sa-grocery-tray-tabs" role="tablist" aria-label="What to add">
-                  {(["fixture", "decor"] as const).map((group) => (
-                    <button
-                      key={group}
-                      type="button"
-                      role="tab"
-                      aria-selected={mode.group === group}
-                      className={clsx("sa-grocery-tray-tab", mode.group === group && "is-on")}
-                      onClick={() => setMode({ at: "tray", group })}
-                    >
-                      {group === "fixture" ? "Fixtures" : "Decor"}
-                    </button>
-                  ))}
-                </div>
-                <button type="button" className="sa-sheet-close" onClick={() => setMode({ at: "arrange" })}>
-                  Close
-                </button>
-              </header>
-              {mode.group === "decor" && (
+          <FurnitureTray
+            label="Fixtures and decor"
+            groups={TRAY_GROUPS}
+            group={mode.group}
+            onGroup={(group) => setMode({ at: "tray", group })}
+            onChoose={choose}
+            onClose={() => setMode({ at: "arrange" })}
+            gold={gold}
+            unlimitedGold={unlimitedGold}
+            notes={
+              mode.group === "decor" && (
                 <p className="sa-grocery-tray-appeal">
                   Appeal <strong>{appeal}</strong>: {Math.round(appealBonus * 100)}% more shoppers
                   {appealBonus < GROCERY_ECONOMY.appealMax ? ` (up to ${Math.round(GROCERY_ECONOMY.appealMax * 100)}%)` : ", as many as decor can bring"}.
                 </p>
-              )}
-              <ul className="sa-build-list">
-                {GROCERY_ITEM_KINDS.filter((kind) => GROCERY_ITEMS[kind].group === mode.group).map((kind) => {
-                  const def = GROCERY_ITEMS[kind];
-                  const have = layout.filter((item) => item.kind === kind).length;
-                  const inStorage = stored.filter((item) => item.kind === kind).length;
-                  const full = inStorage === 0 && have >= def.max;
-                  const short = inStorage > 0 || unlimitedGold || gold >= def.gold ? 0 : def.gold - gold;
-                  const gives = offers(kind);
-                  return (
-                    <li key={kind} className="sa-build-item sa-grocery-tray-item">
-                      <GroceryItemPicture kind={kind} />
-                      <div className="sa-build-about">
-                        <h3>{def.label}</h3>
-                        <p>{def.blurb}</p>
-                        {gives && <p className="sa-grocery-gives">{gives}</p>}
-                        {inStorage > 0 ? (
-                          <p className="sa-build-stored">{inStorage === 1 ? "One in storage" : `${inStorage} in storage`}: free to put down.</p>
-                        ) : (
-                          <p className="sa-build-cost">
-                            <span className={clsx(short > 0 && "is-short")}>
-                              <StackAcresPixelIcon name="coin" />
-                              {def.gold.toLocaleString()}
-                            </span>
-                            <span className="sa-grocery-have">
-                              {have} of {def.max}
-                            </span>
-                          </p>
-                        )}
-                      </div>
-                      <button type="button" className="sa-cta" disabled={full || short > 0} onClick={() => choose(kind)}>
-                        {inStorage > 0 ? "Place" : full ? "No room" : short > 0 ? `Need ${short.toLocaleString()}` : "Buy"}
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            </section>
-          </div>
+              )
+            }
+            items={GROCERY_ITEM_KINDS.filter((kind) => GROCERY_ITEMS[kind].group === mode.group).map((kind) => {
+              const def = GROCERY_ITEMS[kind];
+              const have = layout.filter((item) => item.kind === kind).length;
+              const inStorage = stored.filter((item) => item.kind === kind).length;
+              return { kind, def, have, inStorage, picture: <GroceryItemPicture kind={kind} />, gives: offers(kind), full: inStorage === 0 && have >= def.max };
+            })}
+          />
         )}
         {mode.at === "placing" && (
-          <div className="sa-build-bar" role="toolbar" aria-label={`Placing the ${GROCERY_ITEMS[mode.placing.kind].label}`}>
-            <p className={clsx("sa-build-say", (notice ?? problem) && "is-problem")}>
-              {notice ??
-                problem ??
-                (mode.placing.from === "buy"
-                  ? `Tap to move it. ✓ buys it for ${GROCERY_ITEMS[mode.placing.kind].gold.toLocaleString()} Gold.`
-                  : "Tap to move it. ✓ puts it here.")}
-            </p>
-            <div className="sa-build-keys">
-              <button type="button" className="sa-cta" disabled={problem !== null} onClick={confirm} aria-label="Put it here">
-                ✓
-              </button>
-              {mode.placing.from === "owned" && !mode.placing.stored && (
-                <button type="button" className="sa-sheet-close" onClick={putAway}>
-                  Store
-                </button>
-              )}
-              <button type="button" className="sa-sheet-close" onClick={() => setMode({ at: "arrange" })} aria-label="Cancel">
-                ✕
-              </button>
-            </div>
-          </div>
+          <PlacingBar
+            label={GROCERY_ITEMS[mode.placing.kind].label}
+            notice={notice}
+            problem={problem}
+            say={mode.placing.from === "buy" ? `Tap to move it. ✓ buys it for ${GROCERY_ITEMS[mode.placing.kind].gold.toLocaleString()} Gold.` : "Tap to move it. ✓ puts it here."}
+            storeLabel="Store"
+            onConfirm={confirm}
+            onStore={mode.placing.from === "owned" && !mode.placing.stored ? putAway : null}
+            onCancel={() => setMode({ at: "arrange" })}
+          />
         )}
       </>
     );
   }
 
-  /** One step back: out of placing to arranging, then out. */
   const cancel = () => setMode((now) => (now.at === "tray" || now.at === "placing" ? { at: "arrange" } : { at: "off" }));
   return { layout, buildMode: active && mode.at !== "off", ghost: active ? ghost : null, onBuildTap, openTray, controls, cancel };
 }

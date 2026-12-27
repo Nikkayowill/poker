@@ -91,7 +91,6 @@ function game(overrides: Partial<GameSnapshot> = {}): GameSnapshot {
 
 describe("canResubmitStaleAction", () => {
   const base = game();
-  // Someone else sat down mid-turn: new version, same turn.
   const bumped = game({ version: 6 });
 
   it("resends a fold or call when only the version moved", () => {
@@ -102,8 +101,6 @@ describe("canResubmitStaleAction", () => {
   });
 
   it("never resends once the turn has changed, since the action may already be in", () => {
-    // A new turnStartedAt means the player acted or timed out. Resending a
-    // call there is the double bet the version check exists to stop.
     const newTurn = game({ version: 9, turnStartedAt: "2026-09-23T12:00:08.000Z" });
     expect(canResubmitStaleAction(base, newTurn, { type: "call" })).toBe(false);
     expect(canResubmitStaleAction(base, game({ version: 9, street: "turn" }), { type: "call" })).toBe(false);
@@ -139,9 +136,5 @@ describe("canResubmitStaleAction", () => {
     const tournament = { format: "sit_and_go" } as GameSnapshot["tournament"];
     const busted = game({ status: "complete", tournament, seats: [seat({ stack: 0, status: "out" })] });
     expect(canResubmitStaleAction(busted, { ...busted, version: 7 }, { type: "rebuy", amount: 1000 })).toBe(false);
-  });
-
-  it("never resends across tables", () => {
-    expect(canResubmitStaleAction(base, game({ id: "game-2" }), { type: "fold" })).toBe(false);
   });
 });

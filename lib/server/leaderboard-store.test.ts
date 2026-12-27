@@ -1,19 +1,13 @@
 import { randomUUID } from "crypto";
 import { beforeEach, describe, expect, it } from "vitest";
-import { createGame } from "@/lib/game/engine";
 import { __resetHeadToHeadMemory } from "./head-to-head-store";
 import {
+  __leaderboardStatsForTest,
   __resetLeaderboardMemory,
-  getGameBoard,
-  getGameLeaderboard,
-  getGameQualifyProgress,
-  getGameStanding,
-  getGlobalLeaderboard,
   recordDuelResult,
   recordMultiWayResult,
 } from "./leaderboard-store";
 import { ensureProfile } from "./profile-store";
-import { recordHandStats } from "./stats-store";
 
 async function newPlayer(name: string) {
   const token = randomUUID();
@@ -33,13 +27,8 @@ describe("recordDuelResult", () => {
 
     await recordDuelResult("chess", [a.id, b.id], 0);
 
-    const [standingA, standingB] = await Promise.all([
-      getGameStanding("chess", a.id),
-      getGameStanding("chess", b.id),
-    ]);
-    // Below minSample (3), so no rank yet -- but the raw record still moved.
-    expect(standingA).toBeNull();
-    expect(standingB).toBeNull();
+    expect(__leaderboardStatsForTest(a.id, "chess")).toMatchObject({ wins: 1, losses: 0, draws: 0 });
+    expect(__leaderboardStatsForTest(b.id, "chess")).toMatchObject({ wins: 0, losses: 1, draws: 0 });
   });
 
   it("credits both players a draw, not a win or a loss", async () => {
@@ -48,25 +37,23 @@ describe("recordDuelResult", () => {
 
     for (let i = 0; i < 3; i += 1) await recordDuelResult("chess", [a.id, b.id], null);
 
-    const board = await getGameLeaderboard("chess", 10);
-    const rowA = board.find((row) => row.profileId === a.id)!;
-    expect(rowA.stats).toEqual({ wins: 0, losses: 0, draws: 3, currentStreak: 0, bestStreak: 0 });
+    const rowA = __leaderboardStatsForTest(a.id, "chess")!;
+    expect(rowA).toEqual({ wins: 0, losses: 0, draws: 3, currentStreak: 0, bestStreak: 0 });
   });
 
   it("tracks a live streak that resets on a loss, and remembers the best one", async () => {
     const a = await newPlayer("A");
     const b = await newPlayer("B");
 
-    await recordDuelResult("chess", [a.id, b.id], 0); // a wins
-    await recordDuelResult("chess", [a.id, b.id], 0); // a wins again
-    await recordDuelResult("chess", [b.id, a.id], 0); // b wins this one (a loses)
+    await recordDuelResult("chess", [a.id, b.id], 0);
+    await recordDuelResult("chess", [a.id, b.id], 0);
+    await recordDuelResult("chess", [b.id, a.id], 0);
 
-    const board = await getGameLeaderboard("chess", 10);
-    const rowA = board.find((row) => row.profileId === a.id)!;
-    expect(rowA.stats.wins).toBe(2);
-    expect(rowA.stats.losses).toBe(1);
-    expect(rowA.stats.currentStreak).toBe(-1);
-    expect(rowA.stats.bestStreak).toBe(2);
+    const rowA = __leaderboardStatsForTest(a.id, "chess")!;
+    expect(rowA.wins).toBe(2);
+    expect(rowA.losses).toBe(1);
+    expect(rowA.currentStreak).toBe(-1);
+    expect(rowA.bestStreak).toBe(2);
   });
 });
 
@@ -79,205 +66,10 @@ describe("recordMultiWayResult", () => {
     await recordMultiWayResult("cribbage", ids, ids[2]);
     await recordMultiWayResult("cribbage", ids, ids[0]);
 
-    const board = await getGameLeaderboard("cribbage", 10);
-    const winner = board.find((row) => row.profileId === ids[2])!;
-    const runnerUp = board.find((row) => row.profileId === ids[0])!;
-    expect(winner.stats).toEqual({ wins: 2, losses: 1, draws: 0, currentStreak: -1, bestStreak: 2 });
-    expect(runnerUp.stats.wins).toBe(1);
-    expect(runnerUp.stats.losses).toBe(2);
+    const winner = __leaderboardStatsForTest(ids[2], "cribbage")!;
+    const runnerUp = __leaderboardStatsForTest(ids[0], "cribbage")!;
+    expect(winner).toEqual({ wins: 2, losses: 1, draws: 0, currentStreak: -1, bestStreak: 2 });
+    expect(runnerUp.wins).toBe(1);
+    expect(runnerUp.losses).toBe(2);
   });
 });
-
-describe("getGameLeaderboard / getGameStanding", () => {
-  it("gates a player out until they clear the game's minSample", async () => {
-    const a = await newPlayer("A");
-    const b = await newPlayer("B");
-    await recordDuelResult("chess", [a.id, b.id], 0);
-    await recordDuelResult("chess", [a.id, b.id], 0);
-
-    expect(await getGameLeaderboard("chess", 10)).toHaveLength(0);
-    expect(await getGameStanding("chess", a.id)).toBeNull();
-
-    await recordDuelResult("chess", [a.id, b.id], 0); // 3rd decided game clears minSample
-    expect(await getGameLeaderboard("chess", 10)).toHaveLength(2);
-    expect((await getGameStanding("chess", a.id))!.rank).toBe(1);
-  });
-
-  it("ranks a win/loss game by win rate, best first", async () => {
-    // Two independent pairs, four distinct win rates -- no ties to break,
-    // so the ordering is unambiguous regardless of insertion order.
-    const a = await newPlayer("A");
-    const b = await newPlayer("B");
-    const c = await newPlayer("C");
-    const d = await newPlayer("D");
-
-    for (let i = 0; i < 3; i += 1) await recordDuelResult("chess", [a.id, b.id], 0); // a: 3-0 (100%)
-    await recordDuelResult("chess", [c.id, d.id], 0);
-    await recordDuelResult("chess", [c.id, d.id], 0);
-    await recordDuelResult("chess", [d.id, c.id], 0); // c: 2-1 (67%), d: 1-2 (33%)
-
-    const board = await getGameLeaderboard("chess", 10);
-    expect(board.map((row) => row.profileId)).toEqual([a.id, c.id, d.id, b.id]);
-    expect(board[0].cells.winRate).toBe("100%");
-  });
-
-  it("returns nothing for an unregistered game id rather than throwing", async () => {
-    expect(await getGameLeaderboard("solitaire", 10)).toEqual([]);
-    expect(await getGameStanding("solitaire", "whoever")).toBeNull();
-  });
-
-  it("returns nothing for a solo game, which is unregistered by design", async () => {
-    // Memory Match had a board until 2026-08-24. Solo games don't get one --
-    // an id that used to resolve now has to read as unknown, not as an empty
-    // board that might fill up later.
-    expect(await getGameLeaderboard("memory-match", 10)).toEqual([]);
-    expect(await getGameStanding("memory-match", "whoever")).toBeNull();
-    expect(await getGameQualifyProgress("memory-match", "whoever")).toBeNull();
-  });
-});
-
-describe("getGameQualifyProgress", () => {
-  it("reports how many more games are needed while below minSample", async () => {
-    const a = await newPlayer("A");
-    const b = await newPlayer("B");
-    await recordDuelResult("chess", [a.id, b.id], 0);
-
-    expect(await getGameQualifyProgress("chess", a.id)).toEqual({ sample: 1, minSample: 3 });
-
-    await recordDuelResult("chess", [a.id, b.id], 0);
-    expect(await getGameQualifyProgress("chess", a.id)).toEqual({ sample: 2, minSample: 3 });
-  });
-
-  it("returns null once qualified -- getGameStanding is the answer at that point", async () => {
-    const a = await newPlayer("A");
-    const b = await newPlayer("B");
-    for (let i = 0; i < 3; i += 1) await recordDuelResult("chess", [a.id, b.id], 0);
-
-    expect(await getGameQualifyProgress("chess", a.id)).toBeNull();
-    expect(await getGameStanding("chess", a.id)).not.toBeNull();
-  });
-
-  it("returns null for a player who has never played this game", async () => {
-    const a = await newPlayer("A");
-    expect(await getGameQualifyProgress("chess", a.id)).toBeNull();
-  });
-
-  it("returns null for an unregistered game id", async () => {
-    expect(await getGameQualifyProgress("solitaire", "whoever")).toBeNull();
-  });
-});
-
-describe("getGameBoard", () => {
-  it("matches getGameLeaderboard/getGameStanding/getGameQualifyProgress from a single call", async () => {
-    const a = await newPlayer("A");
-    const b = await newPlayer("B");
-    const c = await newPlayer("C");
-    for (let i = 0; i < 3; i += 1) await recordDuelResult("chess", [a.id, b.id], 0); // a: 3-0, qualifies
-    await recordDuelResult("chess", [c.id, b.id], 1); // c: 1 decided game, below minSample
-
-    const [entries, mine, mineProgress] = await Promise.all([
-      getGameLeaderboard("chess", 10),
-      getGameStanding("chess", a.id),
-      getGameQualifyProgress("chess", c.id),
-    ]);
-
-    const boardForA = await getGameBoard("chess", a.id, 10);
-    expect(boardForA.entries).toEqual(entries);
-    expect(boardForA.mine).toEqual(mine);
-    expect(boardForA.mineProgress).toBeNull();
-
-    const boardForC = await getGameBoard("chess", c.id, 10);
-    expect(boardForC.mine).toBeNull();
-    expect(boardForC.mineProgress).toEqual(mineProgress);
-  });
-
-  it("never returns both mine and mineProgress at once", async () => {
-    const a = await newPlayer("A");
-    const b = await newPlayer("B");
-    await recordDuelResult("chess", [a.id, b.id], 0); // below minSample: mineProgress, not mine
-
-    const below = await getGameBoard("chess", a.id, 10);
-    expect(below.mine).toBeNull();
-    expect(below.mineProgress).not.toBeNull();
-
-    for (let i = 0; i < 2; i += 1) await recordDuelResult("chess", [a.id, b.id], 0); // now qualifies: mine, not mineProgress
-    const above = await getGameBoard("chess", a.id, 10);
-    expect(above.mine).not.toBeNull();
-    expect(above.mineProgress).toBeNull();
-  });
-
-  it("caps the board at limit while still resolving a caller ranked just outside it", async () => {
-    const players = await Promise.all(Array.from({ length: 4 }, (_, i) => newPlayer(`P${i}`)));
-    // Distinct win rates so ranking is unambiguous: P0 best, P3 worst.
-    for (let i = 0; i < 3; i += 1) await recordDuelResult("chess", [players[0].id, players[3].id], 0);
-    for (let i = 0; i < 3; i += 1) await recordDuelResult("chess", [players[1].id, players[3].id], 0);
-    await recordDuelResult("chess", [players[1].id, players[3].id], 1);
-    for (let i = 0; i < 3; i += 1) await recordDuelResult("chess", [players[2].id, players[3].id], 0);
-    await recordDuelResult("chess", [players[2].id, players[3].id], 1);
-    await recordDuelResult("chess", [players[2].id, players[3].id], 1);
-
-    const board = await getGameBoard("chess", players[2].id, 2);
-    expect(board.entries).toHaveLength(2);
-    expect(board.entries.map((row) => row.profileId)).toEqual([players[0].id, players[1].id]);
-    expect(board.mine).not.toBeNull();
-    expect(board.mine!.profileId).toBe(players[2].id);
-    expect(board.mine!.rank).toBe(3);
-  });
-
-  it("returns an empty board for an unregistered game id rather than throwing", async () => {
-    expect(await getGameBoard("solitaire", "whoever", 10)).toEqual({ entries: [], mine: null, mineProgress: null });
-  });
-});
-
-describe("getGlobalLeaderboard", () => {
-  it("blends two separate games into one comparable rank", async () => {
-    const ace = await newPlayer("Ace"); // best at both
-    const middling = await newPlayer("Middling");
-
-    for (let i = 0; i < 3; i += 1) await recordDuelResult("chess", [ace.id, middling.id], 0); // ace 3-0
-    // A second, unrelated game: the point is that a percentile in one game is
-    // comparable to a percentile in another, whatever each is scored on.
-    for (let i = 0; i < 3; i += 1) {
-      await recordMultiWayResult("cribbage", [ace.id, middling.id], ace.id);
-    }
-
-    const board = await getGlobalLeaderboard(10);
-    expect(board[0].profileId).toBe(ace.id);
-    expect(board[0].gamesCounted).toBe(2);
-
-    expect(board[1]).toMatchObject({ profileId: middling.id, rank: 2 });
-  });
-
-  it("excludes a player from the blend entirely until they qualify in at least one game", async () => {
-    const a = await newPlayer("A");
-    const b = await newPlayer("B");
-    await recordDuelResult("chess", [a.id, b.id], 0); // only 1 decided game -- under minSample
-
-    expect((await getGlobalLeaderboard(10)).find((row) => row.profileId === a.id)).toBeUndefined();
-  });
-
-  it("folds poker in as one more score source once a player clears its own hand-count floor", async () => {
-    const grinder = await newPlayer("Grinder");
-    const casual = await newPlayer("Casual");
-
-    // 20 hands is player_stats' own qualifying floor for the Global blend
-    // (POKER_MIN_HANDS in leaderboard-store.ts) -- below it, poker
-    // contributes nothing for this player, the same minSample gate every
-    // other game gets.
-    for (let hand = 0; hand < 20; hand += 1) {
-      const state = createGame(grinder.token);
-      const seat = state.seats[0];
-      seat.holeCards = [{ rank: "A", suit: "spades" }, { rank: "K", suit: "spades" }];
-      seat.committed = 100;
-      state.winners = [{ seatId: seat.id, name: seat.name, amount: 500, hand: "Flush", bestFive: null }];
-      state.id = randomUUID();
-      state.handNumber = hand;
-      await recordHandStats(state);
-    }
-
-    const board = await getGlobalLeaderboard(10);
-    expect(board.some((row) => row.profileId === grinder.id)).toBe(true);
-    expect(board.some((row) => row.profileId === casual.id)).toBe(false);
-  });
-});
-

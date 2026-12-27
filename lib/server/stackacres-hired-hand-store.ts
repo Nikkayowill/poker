@@ -3,11 +3,8 @@ import "server-only";
 import { adminClient } from "./supabase-admin";
 
 /**
- * The farm's hired hand (lib/stackacres/hired-hand.ts), in `homestead_hired_hand`
- * (20261002194253_stackacres_market_stock_equipment_hand.sql). One row per farm.
- * Hiring is an insert guarded by the primary key; every later write is guarded
- * by `version`, so two tabs running the chores pass at once can't both pay a
- * day or both take a pass.
+ * Every write after hiring is guarded by `version`, so two tabs running the chores pass cannot both pay a day or
+ * both take a pass.
  */
 
 export interface StoredHiredHand {
@@ -67,7 +64,6 @@ export async function readStackAcresHiredHand(profileId: string): Promise<Stored
   return data ? fromRow(data as HiredHandDbRow) : null;
 }
 
-/** Hires a hand the caller has already paid for. Null when the farm already has one. */
 export async function insertStackAcresHiredHand(
   profileId: string,
   name: string,
@@ -106,7 +102,6 @@ export async function insertStackAcresHiredHand(
   return rows.length > 0 ? fromRow(rows[0]) : null;
 }
 
-/** Moves the row on under its version guard. Null when another write got there first. */
 export async function updateStackAcresHiredHand(
   current: StoredHiredHand,
   patch: { paidThroughDay?: number; choresAt?: Date },

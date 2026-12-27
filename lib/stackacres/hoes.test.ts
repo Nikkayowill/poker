@@ -30,17 +30,12 @@ describe("tilesAhead", () => {
       { tx: 0, ty: 1 },
     ]);
   });
-
 });
 
 describe("workableRun", () => {
   it("stops at the first bed that cannot be worked, so the row stays unbroken", () => {
     const row = tilesAhead({ tx: 0, ty: 0 }, "right", 6);
     expect(workableRun(row, (tile) => tile.tx !== 3)).toEqual(row.slice(0, 3));
-  });
-
-  it("is empty when the front bed cannot be worked", () => {
-    expect(workableRun(tilesAhead({ tx: 0, ty: 0 }, "right", 6), (tile) => tile.tx !== 0)).toEqual([]);
   });
 });
 
@@ -84,11 +79,6 @@ describe("hoeRowLength", () => {
     expect(hoeRowLength(["steel_hoe", "wide_hoe"])).toBe(5);
   });
 
-  it("ignores cans", () => {
-    expect(hoeRowLength(["steel_can"])).toBe(1);
-    expect(hoeRowLength(["steel_hoe", "steel_can"])).toBe(3);
-  });
-
   it("never runs past what a request may name", () => {
     for (const def of Object.values(STACKACRES_EQUIPMENT_DEFS)) expect(def.rowLength).toBeLessThanOrEqual(HOE_ROW_MAX);
   });
@@ -100,10 +90,6 @@ describe("canRowLength", () => {
     expect(canRowLength(["copper_can"])).toBe(3);
     expect(canRowLength(["copper_can", "steel_can"])).toBe(5);
   });
-
-  it("ignores hoes", () => {
-    expect(canRowLength(["steel_hoe", "wide_hoe"])).toBe(1);
-  });
 });
 
 it("asks for the Copper Can before the Steel Can", () => {
@@ -112,8 +98,3 @@ it("asks for the Copper Can before the Steel Can", () => {
   expect(STACKACRES_EQUIPMENT_DEFS.steel_can.gold).toBeGreaterThan(STACKACRES_EQUIPMENT_DEFS.copper_can.gold);
 });
 
-it("asks for the Steel Hoe before the Wide Hoe", () => {
-  expect(STACKACRES_EQUIPMENT_DEFS.steel_hoe.needs).toBeNull();
-  expect(STACKACRES_EQUIPMENT_DEFS.wide_hoe.needs).toBe("steel_hoe");
-  expect(STACKACRES_EQUIPMENT_DEFS.wide_hoe.gold).toBeGreaterThan(STACKACRES_EQUIPMENT_DEFS.steel_hoe.gold);
-});

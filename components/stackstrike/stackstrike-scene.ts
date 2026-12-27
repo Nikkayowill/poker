@@ -1,12 +1,12 @@
 import * as Phaser from "phaser";
 import { TOWN_ARENA } from "@/lib/stackstrike/town";
 import { TOWN_PROPS } from "@/lib/stackstrike/town-map";
-import { ARENA, BARRELS, BARRICADE, GRENADES, PACK, PERKS, PICKUPS, REVIVE } from "@/lib/stackstrike/content";
+import { BARRELS, BARRICADE, GRENADES, PACK, PERKS, PICKUPS, REVIVE } from "@/lib/stackstrike/content";
 import { WORLD_ART } from "@/lib/stackstrike/world-art";
 import { BossFx } from "./boss-fx";
 import { GunFx } from "./gun-fx";
 import { PlayerArms } from "./player-arms";
-import { PersonFx } from "./person-fx";
+import { PersonFx, type FxOptions } from "./person-fx";
 import { StackStrikeAudio } from "./stackstrike-audio";
 import type { GuestSession } from "@/lib/stackstrike/net/client";
 import type { HostSession } from "@/lib/stackstrike/net/host";
@@ -62,7 +62,7 @@ export interface Insets {
   left: number;
 }
 
-export interface SceneOptions {
+interface SceneOptions {
   touch: boolean;
   /** Device pixels per CSS pixel the canvas is drawn at. */
   pixelRatio: () => number;
@@ -95,13 +95,15 @@ const COLORS = {
   wood: 0x8a5a2b,
   woodEdge: 0x2e1c0c,
   lock: 0xff3b3b,
-  door: 0x4a3a22,
-  doorEdge: 0xd9a441,
   hud: "#f4f1e8",
 };
 
 const ART = "/stackstrike/art";
-const KILL_COLOR: Record<string, number> = { walker: 0x8f1d22, runner: 0x8f1d22, armored: 0x8f1d22, bloater: 0x9fb23a, spitter: 0x6fa83a };
+const BLOOD = 0x8f1d22;
+const KILL_COLOR: Record<string, number> = { bloater: 0x9fb23a, spitter: 0x6fa83a };
+/** By rage phase. */
+const BOSS_TINTS: Record<string, number[]> = { butcher: [0xe0b070, 0xffa070], drover: [0x9fc8ff, 0xff9a8a], mayor: [0xb98cff, 0xd88aff, 0xff7ae0], foreman: [0xff7a66, 0xff6050, 0xff4a3a] };
+const KIND_TINTS: Record<string, number> = { leaper: 0xffb870, brute: 0xc9a6a0, shielder: 0x9fb4d8, screamer: 0xe9a8ff, rotter: 0x8cd45a, bloater: 0xe2ffb4, spitter: 0x9dffb8 };
 const PICKUP_COLORS: Record<PickupKind, number> = { instakill: 0xff4d4d, nuke: 0xff9f43, double: 0xffe066, maxammo: 0x7ee787, carpenter: 0x63b3ff };
 const PICKUP_NAMES: Record<PickupKind, string> = { instakill: "INSTA-KILL", nuke: "KABOOM", double: "DOUBLE POINTS", maxammo: "MAX AMMO", carpenter: "CARPENTER" };
 const POINTER = 0xff6b5a;
@@ -109,7 +111,6 @@ const POINTER = 0xff6b5a;
 const DEPTH = { ground: -1000, decals: -900, flat: -500, effects: 100000 };
 const FLAME_SCALE = { from: 0.6, to: 2.5 };
 const FLAME_FLICKER = 14;
-const GROUND_SCALE = 2;
 const WATER_SCALE = 2;
 const SECRET_VOID = 924;
 const FENCE_SCALE = 2;
@@ -137,7 +138,7 @@ interface EnemySprite {
 
 interface Roof {
   sprite: Phaser.GameObjects.Image;
-  box: { x: number; y: number; w: number; h: number };
+  box: Rect;
   base: number;
 }
 
@@ -170,6 +171,7 @@ const GUESS_LIFE_MS = 700;
 const TEAM_COLORS = ["#7dff3c", "#ffd34d", "#6ec8ff", "#ff8fd0"];
 const PHONE_VIEW_HEIGHT = 520;
 const CAMERA_FOLLOW_RATE = 12;
+
 interface Particle {
   x: number;
   y: number;
@@ -206,12 +208,14 @@ interface Splat {
   alpha: number;
 }
 
+type Place = <T extends Phaser.GameObjects.GameObject>(object: T) => T;
+
 interface Point {
   x: number;
   y: number;
 }
 
-export type ButtonName = "reload" | "swap" | "use" | "melee" | "grenade";
+type ButtonName = "reload" | "swap" | "use" | "melee" | "grenade";
 const BUTTON_NAMES: readonly ButtonName[] = ["reload", "swap", "use", "melee", "grenade"];
 
 interface Layout {
@@ -222,6 +226,24 @@ interface Layout {
   moveHome: Point;
   pauseHome: Point;
   buttons: Record<ButtonName, Point>;
+}
+
+function reducedMotion(): boolean {
+  return window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+}
+
+function drawDangerLane(fx: Phaser.GameObjects.Graphics, from: Point, heading: number, length: number, half: number, ready: number, fill: number, edge: number): void {
+  const dx = Math.cos(heading);
+  const dy = Math.sin(heading);
+  const corner = (along: number, side: number) => new Phaser.Geom.Point(from.x + dx * along - dy * side, from.y + dy * along + dx * side);
+  const lane = [corner(0, half), corner(0, -half), corner(length, -half), corner(length, half)];
+  fx.fillStyle(0xff2a1f, fill + 0.3 * ready).fillPoints(lane, true);
+  fx.lineStyle(2, 0xff6a5a, edge + 0.4 * ready).strokePoints(lane, true);
+}
+
+function drawDangerRing(fx: Phaser.GameObjects.Graphics, x: number, y: number, radius: number, ready: number, fill: number, fillGain: number, edge: number): void {
+  fx.fillStyle(0xff2a1f, fill + fillGain * ready).fillCircle(x, y, radius);
+  fx.lineStyle(3, 0xff6a5a, edge + 0.4 * ready).strokeCircle(x, y, radius);
 }
 
 export class StackStrikeScene extends Phaser.Scene {
@@ -273,7 +295,6 @@ export class StackStrikeScene extends Phaser.Scene {
   private worldObjects: Phaser.GameObjects.GameObject[] = [];
   private builtArena: Arena | null = null;
   private boardGfx = new Map<string, Phaser.GameObjects.Graphics>();
-  private gateGfx = new Map<string, Phaser.GameObjects.Graphics>();
   private doorProps = new Map<string, Phaser.GameObjects.Image[]>();
   private openedProps = new Map<string, Phaser.GameObjects.Image[]>();
   private waters: { base: Phaser.GameObjects.TileSprite; ripples: Phaser.GameObjects.TileSprite; flow: Vec }[] = [];
@@ -320,7 +341,7 @@ export class StackStrikeScene extends Phaser.Scene {
   private pauseLabels: Phaser.GameObjects.Text[] = [];
   private compassLabels: Phaser.GameObjects.Text[] = [];
   private generatorBoard: Phaser.GameObjects.Graphics | null = null;
-  private priceTags: { text: Phaser.GameObjects.Text; id: string }[] = [];
+  private priceTags = new Map<string, Phaser.GameObjects.Text>();
   private portalIn?: Phaser.GameObjects.Image;
   private portalBack?: Phaser.GameObjects.Image;
   private portalGlow: Phaser.GameObjects.Image[] = [];
@@ -348,7 +369,7 @@ export class StackStrikeScene extends Phaser.Scene {
   private showFps = typeof window !== "undefined" && new URLSearchParams(window.location.search).has("fps");
 
   private particles: Particle[] = [];
-  private hitMarks: { x: number; y: number; life: number; max: number; color: number; size: number }[] = [];
+  private hitMarks: Omit<Particle, "vx" | "vy">[] = [];
   private splats: Splat[] = [];
   private drops: Splat[] = [];
   private popups: { text: Phaser.GameObjects.Text; x: number; y: number; life: number }[] = [];
@@ -386,8 +407,7 @@ export class StackStrikeScene extends Phaser.Scene {
   private townRetryAt = 0;
 
   private newRun(): SimState {
-    const seed = (Math.random() * 2 ** 31) >>> 0;
-    return createState(seed, "vanguard", ARENA);
+    return createState((Math.random() * 2 ** 31) >>> 0);
   }
 
   private get townLoaded(): boolean {
@@ -429,11 +449,10 @@ export class StackStrikeScene extends Phaser.Scene {
   private rebuildWorld(): void {
     for (const object of this.worldObjects) object.destroy();
     this.worldObjects = [];
-    for (const tag of this.priceTags) tag.text.destroy();
-    this.priceTags = [];
+    for (const tag of this.priceTags.values()) tag.destroy();
     this.roofs = [];
     this.waters = [];
-    for (const map of [this.boardGfx, this.gateGfx, this.doorProps, this.openedProps, this.buyBoards, this.buyGuns] as Map<string, unknown>[]) map.clear();
+    for (const map of [this.boardGfx, this.doorProps, this.openedProps, this.buyBoards, this.buyGuns, this.priceTags] as Map<string, unknown>[]) map.clear();
     this.generatorBoard = null;
     this.portalIn = undefined;
     this.portalBack = undefined;
@@ -442,6 +461,15 @@ export class StackStrikeScene extends Phaser.Scene {
     this.buildWorld();
     // Back on the farm the town's pictures are only taking up memory.
     if (this.sim.arena !== TOWN_ARENA) for (const key of ["town-ground", "town-props"]) this.textures.remove(key);
+    this.clearActors();
+    this.onResize();
+    if (this.sim.arena === TOWN_ARENA) {
+      this.cameras.main.fadeIn(900, 0, 0, 0);
+      this.banner = { text: "THE TOWN SQUARE", left: 3, size: 30 };
+    }
+  }
+
+  private clearActors(): void {
     for (const sprite of this.enemySprites.values()) sprite.body.destroy();
     this.enemySprites.clear();
     for (const corpse of this.corpses) corpse.image.destroy();
@@ -456,12 +484,7 @@ export class StackStrikeScene extends Phaser.Scene {
     this.personFx.clear();
     for (const rig of this.rigs.values()) rig.strideAt = null;
     this.lastPlayerPos = null;
-    this.onResize();
-    this.cam = { x: this.me.pos.x, y: this.me.pos.y };
-    if (this.sim.arena === TOWN_ARENA) {
-      this.cameras.main.fadeIn(900, 0, 0, 0);
-      this.banner = { text: "THE TOWN SQUARE", left: 3, size: 30 };
-    }
+    this.cam = { ...this.me.pos };
   }
 
   preload(): void {
@@ -472,22 +495,21 @@ export class StackStrikeScene extends Phaser.Scene {
     for (const size of ["small", "mid", "big"]) for (const frame of [0, 1]) this.load.image(`flash-${size}-${frame}`, `${ART}/flash-${size}-${frame}.png`);
     for (let frame = 0; frame < 4; frame += 1) this.load.image(`flame-${frame}`, `${ART}/flame-${frame}.png`);
     for (const art of WORLD_ART) this.load.image(`world-${art}`, `${ART}/world/${art}.png`);
-    for (const name of ["grass", "fence", "post", "fence-rail", "mud-0", "mud-1", "mud-2", "water", "water-glint"]) this.load.image(`world-${name}`, `${ART}/world/${name}.png`);
+    for (const name of ["fence-rail", "water", "water-glint"]) this.load.image(`world-${name}`, `${ART}/world/${name}.png`);
     this.load.image("world-ground", `${ART}/world/ground.webp`);
     StackStrikeAudio.preload(this);
   }
 
   create(): void {
-    const arena = this.sim.arena;
     this.cameras.main.setBackgroundColor(0x233814);
-    this.cam = { x: arena.playerSpawn.x, y: arena.playerSpawn.y };
+    this.cam = { ...this.sim.arena.playerSpawn };
 
     this.worldLayer = this.add.layer();
     this.hudLayer = this.add.layer();
     this.hudLayer.setDepth(100);
 
     for (const key of this.textures.getTextureKeys()) {
-      if (key.startsWith("sheet-") || key.startsWith("gun-") || key.startsWith("arm-") || key.startsWith("flash-") || key.startsWith("flame-") || key.startsWith("world-")) this.textures.get(key).setFilter(Phaser.Textures.FilterMode.NEAREST);
+      if (/^(sheet|gun|arm|flash|flame|world)-/.test(key)) this.textures.get(key).setFilter(Phaser.Textures.FilterMode.NEAREST);
     }
 
     this.world = this.add.graphics().setDepth(DEPTH.flat);
@@ -497,33 +519,30 @@ export class StackStrikeScene extends Phaser.Scene {
     this.buildWorld();
     const flash = this.add.image(0, 0, "flash-small-0");
     this.worldLayer.add(flash);
+    const quality = { lowQuality: () => this.lowQuality, reducedMotion };
     this.gunFx = new GunFx(this, flash, (speed, kind) => {
       if (this.sim.status === "playing") this.playCues(landingCues(Math.random, speed, kind));
     }, {
-      lowQuality: () => this.lowQuality,
-      reducedMotion: () => typeof window !== "undefined" && Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches),
+      ...quality,
       holder: () => ({ pos: this.me.pos, aim: this.me.aim, weaponId: currentWeapon(this.me).id, reloading: this.me.reloadLeft > 0, reloadDuration: currentWeapon(this.me).reloadDuration }),
     });
-    const fxOptions = {
-      lowQuality: () => this.lowQuality,
-      reducedMotion: () => typeof window !== "undefined" && Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches),
-      emit: (x: number, y: number, vx: number, vy: number, life: number, color: number, size: number) => this.addParticle({ x, y, vx, vy, life, max: life, color, size }),
+    const fxOptions: FxOptions = {
+      ...quality,
+      emit: (x, y, vx, vy, life, color, size) => this.addParticle({ x, y, vx, vy, life, max: life, color, size }),
     };
     this.bossFx = new BossFx(fxOptions);
     this.personFx = new PersonFx(fxOptions);
 
     this.night = this.textures.createCanvas("night", 64, 64) as Phaser.Textures.CanvasTexture;
     this.dark = this.add.image(0, 0, "night").setOrigin(0, 0);
-    const vignette = this.textures.createCanvas("vignette", 256, 256);
-    if (vignette) {
-      const context = vignette.getContext();
-      const gradient = context.createRadialGradient(128, 128, 84, 128, 128, 182);
-      gradient.addColorStop(0, "rgba(8, 4, 16, 0)");
-      gradient.addColorStop(1, "rgba(8, 4, 16, 0.5)");
-      context.fillStyle = gradient;
-      context.fillRect(0, 0, 256, 256);
-      vignette.refresh();
-    }
+    const vignette = this.textures.createCanvas("vignette", 256, 256) as Phaser.Textures.CanvasTexture;
+    const context = vignette.getContext();
+    const gradient = context.createRadialGradient(128, 128, 84, 128, 128, 182);
+    gradient.addColorStop(0, "rgba(8, 4, 16, 0)");
+    gradient.addColorStop(1, "rgba(8, 4, 16, 0.5)");
+    context.fillStyle = gradient;
+    context.fillRect(0, 0, 256, 256);
+    vignette.refresh();
     this.vignette = this.add.image(0, 0, "vignette").setOrigin(0, 0);
     this.hud = this.add.graphics();
     const text = (): Phaser.GameObjects.Text =>
@@ -548,11 +567,11 @@ export class StackStrikeScene extends Phaser.Scene {
     for (let n = 0; n < 8; n += 1) this.pauseLabels.push(text().setOrigin(0.5).setVisible(false));
     for (let n = 0; n < 10; n += 1) this.popups.push({ text: text().setOrigin(0.5).setVisible(false), x: 0, y: 0, life: 0 });
     this.buttonLabels = {
-      reload: text().setOrigin(0.5).setText(""),
+      reload: text().setOrigin(0.5),
       swap: text().setOrigin(0.5),
       use: text().setOrigin(0.5).setText("USE"),
       melee: text().setOrigin(0.5).setText("KNIFE"),
-      grenade: text().setOrigin(0.5).setText(""),
+      grenade: text().setOrigin(0.5),
     };
     this.hudLayer.add([
       this.dark,
@@ -965,7 +984,7 @@ export class StackStrikeScene extends Phaser.Scene {
     this.nextGuessAt = now + 1000 / weapon.fireRate;
     this.guessedShots.push(now);
     shotFired(this.trigger);
-    const event: SimEvent = { type: "shot", from: "player", player: this.localPlayer, pos: muzzleAt(me.pos, me.aim, weapon.id) };
+    const event: SimEvent = { type: "shot", player: this.localPlayer, pos: muzzleAt(me.pos, me.aim, weapon.id) };
     this.react(event);
     this.hear(this.cueContext(me), event);
   }
@@ -978,7 +997,7 @@ export class StackStrikeScene extends Phaser.Scene {
       return;
     }
     // After a portal, a respawn or a long stall the host's word wins outright.
-    if (!this.predicted || Math.hypot(said.pos.x - this.predicted.x, said.pos.y - this.predicted.y) > PREDICTION_SNAP) this.predicted = { x: said.pos.x, y: said.pos.y };
+    if (!this.predicted || Math.hypot(said.pos.x - this.predicted.x, said.pos.y - this.predicted.y) > PREDICTION_SNAP) this.predicted = { ...said.pos };
     let mx = input.move.x;
     let my = input.move.y;
     const length = Math.hypot(mx, my);
@@ -992,7 +1011,7 @@ export class StackStrikeScene extends Phaser.Scene {
     const pull = Math.min(1, PREDICTION_PULL * frame);
     this.predicted.x += (said.pos.x - this.predicted.x) * pull;
     this.predicted.y += (said.pos.y - this.predicted.y) * pull;
-    me.pos = { x: this.predicted.x, y: this.predicted.y };
+    me.pos = { ...this.predicted };
     me.aim = input.aim;
     me.moving = length > 0.1;
   }
@@ -1029,7 +1048,7 @@ export class StackStrikeScene extends Phaser.Scene {
     const ctx = this.cueContext();
 
     const moved = this.lastPlayerPos ? Math.hypot(player.pos.x - this.lastPlayerPos.x, player.pos.y - this.lastPlayerPos.y) : 0;
-    this.lastPlayerPos = { x: player.pos.x, y: player.pos.y };
+    this.lastPlayerPos = { ...player.pos };
     if (playing && player.moving && this.playerSteps.advance(moved) > 0) this.playCues([playerStep(ctx.roll)]);
 
     if (playing) this.playCues(this.groaner.update(frame, enemies.filter((enemy) => !isSleepingGuardian(enemy)), ctx));
@@ -1040,9 +1059,9 @@ export class StackStrikeScene extends Phaser.Scene {
     }
 
     this.audio.update(frame, {
-      hunted: enemies.some((enemy) => enemy.act?.mode !== "dormant") && status !== "won",
+      hunted: enemies.some((enemy) => enemy.act?.mode !== "dormant"),
       strain: readStrain(player.health, player.maxHealth),
-      ending: status === "dead" ? "dead" : status === "won" ? "won" : "none",
+      ending: playing ? "none" : "dead",
     });
   }
 
@@ -1157,23 +1176,13 @@ export class StackStrikeScene extends Phaser.Scene {
   }
 
   private pressButton(name: ButtonName, pointerId: number): void {
-    switch (name) {
-      case "reload":
-        this.reloadQueued = true;
-        return;
-      case "swap":
-        this.cycleWeapon(1);
-        return;
-      case "melee":
-        this.meleeQueued = true;
-        return;
-      case "grenade":
-        this.grenadeQueued = true;
-        return;
-      case "use":
-        this.usePointer = pointerId;
-        this.useQueued = true;
-        return;
+    if (name === "reload") this.reloadQueued = true;
+    else if (name === "swap") this.cycleWeapon(1);
+    else if (name === "melee") this.meleeQueued = true;
+    else if (name === "grenade") this.grenadeQueued = true;
+    else {
+      this.usePointer = pointerId;
+      this.useQueued = true;
     }
   }
 
@@ -1223,7 +1232,7 @@ export class StackStrikeScene extends Phaser.Scene {
     const { walls } = this.sim;
     const player = this.me;
     const { u } = this.layoutNow;
-    const thumb = { x: touch.x, y: touch.y };
+    const thumb = { ...touch };
     const targets = this.targets();
     const over = targetUnder(this.screenToWorld(touch.x, touch.y), targets, (LOCK_SLACK * u) / this.zoom, player.pos, walls);
     touch.lock = updateLock(touch.lock, thumb, over, targets, (target) => lineOfSight(player.pos, target.pos, walls), LOCK_BREAK * u);
@@ -1244,7 +1253,7 @@ export class StackStrikeScene extends Phaser.Scene {
     });
   }
 
-  private trackMotion(dt: number = STEP_SECONDS): void {
+  private trackMotion(dt: number): void {
     const live = new Set<number>();
     for (const enemy of this.sim.enemies) {
       live.add(enemy.id);
@@ -1290,13 +1299,7 @@ export class StackStrikeScene extends Phaser.Scene {
     this.sim = this.newRun();
     this.lastStatus = "playing";
     if (this.sim.arena !== this.builtArena) this.rebuildWorld();
-    for (const sprite of this.enemySprites.values()) sprite.body.destroy();
-    this.enemySprites.clear();
-    for (const corpse of this.corpses) corpse.image.destroy();
-    this.corpses = [];
-    for (const g of this.barrelGfx.values()) g.destroy();
-    this.barrelGfx.clear();
-    for (const rig of this.rigs.values()) rig.strideAt = null;
+    this.clearActors();
     this.result = null;
     this.medalsSeen = new Set(this.progress.medals);
     this.runMedals = [];
@@ -1305,7 +1308,6 @@ export class StackStrikeScene extends Phaser.Scene {
     this.audio.reset();
     this.groaner.reset();
     this.playerSteps.reset();
-    this.lastPlayerPos = null;
     this.lastWeapon = this.me.weaponIndex;
     this.aimAngle = 0;
     this.fireTouch = null;
@@ -1317,12 +1319,6 @@ export class StackStrikeScene extends Phaser.Scene {
     this.meleeQueued = false;
     this.grenadeQueued = false;
     this.hint.left = 0;
-    this.particles = [];
-    this.splats = [];
-    this.drops = [];
-    this.gunFx.clear();
-    this.bossFx.clear();
-    this.personFx.clear();
     for (const entry of this.popups) {
       entry.life = 0;
       entry.text.setVisible(false);
@@ -1330,7 +1326,6 @@ export class StackStrikeScene extends Phaser.Scene {
     this.accumulator = 0;
     this.banner.left = 0;
     this.reading.left = 0;
-    this.cam = { x: this.me.pos.x, y: this.me.pos.y };
   }
 
   private get zoom(): number {
@@ -1379,23 +1374,24 @@ export class StackStrikeScene extends Phaser.Scene {
         this.buzz(currentWeapon(this.me).id === "shotgun" ? 30 : currentWeapon(this.me).id === "pistol" ? 14 : 0);
         break;
       case "hit":
-        if (event.target === "enemy") this.markHit(event.pos, event.precision ? 0xffd34d : 0xffffff, event.precision ? 7 : 5, 0.14);
-        if (event.target === "enemy" && event.angle !== undefined) {
-          const blood = event.precision ? 0x9c1f26 : 0x8f1d22;
+        if (event.target === "player") {
+          const at = (this.sim.players[event.player ?? this.localPlayer] ?? this.me).pos;
+          this.sprayAt(at, Math.atan2(at.y - event.pos.y, at.x - event.pos.x), 9, 0xc01820, 200, 0.35);
+          if (event.player !== this.localPlayer) break;
+          this.personFx.hurt(at, event.pos);
+          this.cameras.main.shake(90, 0.004);
+          this.buzz(28);
+          break;
+        }
+        this.markHit(event.pos, event.precision ? 0xffd34d : 0xffffff, event.precision ? 7 : 5, 0.14);
+        if (event.angle !== undefined) {
+          const blood = event.precision ? 0x9c1f26 : BLOOD;
           this.sprayAt(event.pos, event.angle, event.precision ? 18 : 12, blood, event.precision ? 280 : 230, 0.55, 1.7);
           this.burst(event.pos.x, event.pos.y, event.precision ? 7 : 4, blood, 90, 0.3);
           for (const spot of bloodSpots(event.angle, this.lowQuality ? 1 : event.precision ? 3 : 2, event.precision ? 70 : 50, Math.random)) this.addDrop(event.pos.x + spot.dx, event.pos.y + spot.dy, spot.r, blood);
           if (event.precision) this.burst(event.pos.x, event.pos.y, 3, 0xffd34d, 120, 0.18);
-        } else if (event.target === "player") {
-          const at = (this.sim.players[event.player ?? this.localPlayer] ?? this.me).pos;
-          if (event.player === undefined || event.player === this.localPlayer) this.personFx.hurt(at, event.pos);
-          this.sprayAt({ x: at.x, y: at.y }, Math.atan2(at.y - event.pos.y, at.x - event.pos.x), 9, 0xc01820, 200, 0.35);
         } else {
           this.burst(event.pos.x, event.pos.y, event.precision ? 8 : 5, event.precision ? 0xffd34d : 0xc8ffb8, event.precision ? 170 : 120, 0.25);
-        }
-        if (event.target === "player" && (event.player === undefined || event.player === this.localPlayer)) {
-          this.cameras.main.shake(90, 0.004);
-          this.buzz(28);
         }
         break;
       case "wall":
@@ -1413,16 +1409,12 @@ export class StackStrikeScene extends Phaser.Scene {
         break;
       case "kill": {
         this.markHit(event.pos, 0xff4a3a, 10, 0.3);
-        const color = KILL_COLOR[event.defId] ?? 0x8f1d22;
+        const color = KILL_COLOR[event.defId] ?? BLOOD;
         const def = enemyDef(event.defId);
-        if (event.angle !== undefined) {
-          this.sprayAt(event.pos, event.angle, 14, color, 260, 0.55);
-          const ahead = def.radius * 0.8;
-          this.addSplat(event.pos.x + Math.cos(event.angle) * ahead, event.pos.y + Math.sin(event.angle) * ahead, def.radius * 1.2, color, 0.3, 7);
-        } else {
-          this.burst(event.pos.x, event.pos.y, 12, color, 200, 0.5);
-          this.addSplat(event.pos.x, event.pos.y, def.radius * 1.2, color, 0.3, 7);
-        }
+        if (event.angle !== undefined) this.sprayAt(event.pos, event.angle, 14, color, 260, 0.55);
+        else this.burst(event.pos.x, event.pos.y, 12, color, 200, 0.5);
+        const ahead = event.angle === undefined ? 0 : def.radius * 0.8;
+        this.addSplat(event.pos.x + Math.cos(event.angle ?? 0) * ahead, event.pos.y + Math.sin(event.angle ?? 0) * ahead, def.radius * 1.2, color, 0.3, 7);
         this.dropCorpse(event.id, event.defId, event.pos, event.angle);
         if (event.points > 0 && (event.by === null || event.by === this.localPlayer)) this.popup(event.pos, `+${event.points}`, event.points > def.score ? "#ffe9a8" : "#d9ffcf", 14);
         break;
@@ -1507,7 +1499,7 @@ export class StackStrikeScene extends Phaser.Scene {
         if (event.player !== this.localPlayer) break;
         this.burst(event.pos.x, event.pos.y, 40, 0xb583ff, 380, 0.7);
         this.cameras.main.flash(160, 190, 150, 255);
-        this.hint = { text: `${event.name.toUpperCase()}`, left: 2.2 };
+        this.hint = { text: event.name.toUpperCase(), left: 2.2 };
         this.buzz(60);
         break;
       case "power":
@@ -1600,11 +1592,8 @@ export class StackStrikeScene extends Phaser.Scene {
         this.buzz(260);
         break;
       case "perk":
-        if (event.player !== this.localPlayer) {
-          this.burst(event.pos.x, event.pos.y, 14, PERKS[event.perk].color, 160, 0.4);
-          break;
-        }
-        this.burst(event.pos.x, event.pos.y, 28, PERKS[event.perk].color, 300, 0.6);
+        this.burst(event.pos.x, event.pos.y, event.player === this.localPlayer ? 28 : 14, PERKS[event.perk].color, event.player === this.localPlayer ? 300 : 160, event.player === this.localPlayer ? 0.6 : 0.4);
+        if (event.player !== this.localPlayer) break;
         this.hint = { text: event.name.toUpperCase(), left: 2.2 };
         this.buzz(50);
         break;
@@ -1650,10 +1639,7 @@ export class StackStrikeScene extends Phaser.Scene {
   }
 
   private buzz(ms: number): void {
-    if (ms <= 0) return;
-    if (!this.touch || typeof navigator === "undefined" || typeof navigator.vibrate !== "function") return;
-    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
-    navigator.vibrate(ms);
+    if (ms > 0 && this.touch && !reducedMotion()) navigator.vibrate?.(ms);
   }
 
   private addDrop(x: number, y: number, r: number, color: number): void {
@@ -1697,7 +1683,7 @@ export class StackStrikeScene extends Phaser.Scene {
     for (const fleck of flecks) this.addParticle({ x: at.x, y: at.y, vx: fleck.vx, vy: fleck.vy, life, max: life, color, size: fleck.size });
   }
 
-  private addParticle(particle: (typeof this.particles)[number]): void {
+  private addParticle(particle: Particle): void {
     this.particles.push(particle);
     const cap = this.lowQuality ? 120 : 400;
     if (this.particles.length > cap) this.particles.splice(0, this.particles.length - cap);
@@ -1728,32 +1714,17 @@ export class StackStrikeScene extends Phaser.Scene {
       const pose = corpsePose(corpse.age, corpse.side);
       corpse.image.setRotation(pose.tilt).setAlpha(pose.alpha);
     }
-    this.corpses = this.corpses.filter((corpse) => {
-      if (corpsePose(corpse.age, corpse.side).gone) {
-        corpse.image.destroy();
-        return false;
-      }
-      return true;
-    });
+    const gone = (corpse: Corpse): boolean => corpsePose(corpse.age, corpse.side).gone;
+    for (const corpse of this.corpses.filter(gone)) corpse.image.destroy();
+    this.corpses = this.corpses.filter((corpse) => !gone(corpse));
   }
 
   private burst(x: number, y: number, count: number, color: number, speed: number, life: number): void {
     for (let n = 0; n < count; n += 1) {
       const angle = Math.random() * Math.PI * 2;
       const velocity = speed * (0.4 + Math.random() * 0.6);
-      this.particles.push({
-        x,
-        y,
-        vx: Math.cos(angle) * velocity,
-        vy: Math.sin(angle) * velocity,
-        life,
-        max: life,
-        color,
-        size: 2 + Math.random() * 2,
-      });
+      this.addParticle({ x, y, vx: Math.cos(angle) * velocity, vy: Math.sin(angle) * velocity, life, max: life, color, size: 2 + Math.random() * 2 });
     }
-    const cap = this.lowQuality ? 120 : 400;
-    if (this.particles.length > cap) this.particles.splice(0, this.particles.length - cap);
   }
 
   private markHit(at: Point, color: number, size: number, life: number): void {
@@ -1828,7 +1799,7 @@ export class StackStrikeScene extends Phaser.Scene {
     }
   }
 
-  private buildTownProps(place: <T extends Phaser.GameObjects.GameObject>(object: T) => T, shadows: Phaser.GameObjects.Graphics): void {
+  private buildTownProps(place: Place, shadows: Phaser.GameObjects.Graphics): void {
     // These came in after the first load, so they are not covered by the pixel filter set in create.
     for (const key of ["town-ground", "town-props"]) this.textures.get(key).setFilter(Phaser.Textures.FilterMode.NEAREST);
     for (const [frame, x, y, scale, originX, originY] of TOWN_PROPS) {
@@ -1845,8 +1816,7 @@ export class StackStrikeScene extends Phaser.Scene {
   private buildWorld(): void {
     const arena = this.sim.arena;
     this.builtArena = arena;
-    const fences = arena.fences ?? [];
-    const place = <T extends Phaser.GameObjects.GameObject>(object: T): T => {
+    const place: Place = (object) => {
       this.worldLayer.add(object);
       this.worldObjects.push(object);
       return object;
@@ -1860,29 +1830,7 @@ export class StackStrikeScene extends Phaser.Scene {
       const ripples = make("world-water-glint", 0.9).setDepth(DEPTH.ground - 9);
       this.waters.push({ base, ripples, flow: area.flow });
     }
-    if (arena.ground) {
-      place(this.add.image(0, 0, arena.ground.key).setOrigin(0, 0).setScale(arena.ground.scale).setDepth(DEPTH.ground));
-    } else {
-      place(this.add.tileSprite(0, 0, arena.width, arena.height, "world-grass").setOrigin(0, 0).setTileScale(GROUND_SCALE).setTint(0xa8ad8c).setDepth(DEPTH.ground));
-    }
-
-    if (fences.length > 0) {
-      const left = Math.min(...fences.map((rect) => rect.x));
-      const top = Math.min(...fences.map((rect) => rect.y));
-      const right = Math.max(...fences.map((rect) => rect.x + rect.w));
-      const bottom = Math.max(...fences.map((rect) => rect.y + rect.h));
-      const outside = place(this.add.graphics().setDepth(DEPTH.ground + 1));
-      outside.fillStyle(0x1d2a0e, 0.28);
-      outside.fillRect(0, 0, arena.width, top);
-      outside.fillRect(0, bottom, arena.width, arena.height - bottom);
-      outside.fillRect(0, top, left, bottom - top);
-      outside.fillRect(right, top, arena.width - right, bottom - top);
-    }
-
-    (arena.ground ? [] : arena.barricades ?? []).forEach((barricade, index) => {
-      const centre = rectCentre(barricade.rect);
-      place(this.add.image(centre.x + barricade.normal.x * 70, centre.y + barricade.normal.y * 70, `world-mud-${index % 3}`).setScale(1.5).setDepth(DEPTH.decals));
-    });
+    place(this.add.image(0, 0, arena.ground.key).setOrigin(0, 0).setScale(arena.ground.scale).setDepth(DEPTH.ground));
 
     const shadows = place(this.add.graphics().setDepth(DEPTH.decals + 1));
     shadows.fillStyle(0x000000, 0.24);
@@ -1908,7 +1856,6 @@ export class StackStrikeScene extends Phaser.Scene {
 
     if (arena === TOWN_ARENA) this.buildTownProps(place, shadows);
     if (arena.secret) this.buildSecret(arena.secret, place);
-    for (const rect of fences) this.buildFence(rect, place);
     for (const piece of arena.fencePieces ?? []) {
       const rail = this.add.image(piece.x, piece.y, "world-fence-rail").setScale(FENCE_SCALE).setOrigin(0.5, 0.5).setAngle(piece.angle).setDepth(piece.y);
       rail.setY(piece.y + 12 - (rail.height * FENCE_SCALE * Math.cos((piece.angle * Math.PI) / 180)) / 2);
@@ -1921,48 +1868,38 @@ export class StackStrikeScene extends Phaser.Scene {
       this.boardGfx.set(barricade.id, place(this.add.graphics().setDepth(depth)));
     }
     for (const door of arena.doors ?? []) {
-      this.gateGfx.set(door.id, place(this.add.graphics().setDepth(door.rect.y + door.rect.h / 2)));
       const centre = rectCentre(door.rect);
       this.addPriceTag(door.id, centre.x, centre.y - 52, door.cost > 0 ? String(door.cost) : door.needsPower ? "NEEDS POWER" : "FREE");
     }
-    for (const buy of arena.buys ?? []) {
-      const depth = buy.face.y + 40;
-      const board = place(this.add.graphics().setDepth(depth));
-      board.fillStyle(0x1b2820, 0.94);
-      board.fillRoundedRect(buy.face.x - 40, buy.face.y - 20, 80, 40, 5);
-      board.lineStyle(2, 0xd9a441, 1);
-      board.strokeRoundedRect(buy.face.x - 40, buy.face.y - 20, 80, 40, 5);
-      this.buyBoards.set(buy.id, board);
-      const art = GUN_ART[buy.weaponId];
-      const gun = place(this.add.image(buy.face.x, buy.face.y - 5, `gun-${buy.weaponId}`).setScale(Math.min(2, 60 / (art?.w ?? 30))).setDepth(depth + 0.1));
-      this.buyGuns.set(buy.id, gun);
-      this.addPriceTag(buy.id, buy.face.x, buy.face.y + 12, String(buy.cost));
+    const board = (id: string, face: Vec, half: Point, fill: number, alpha: number, edge: number): Phaser.GameObjects.Graphics => {
+      const g = place(this.add.graphics().setDepth(face.y + 40));
+      g.fillStyle(fill, alpha).fillRoundedRect(face.x - half.x, face.y - half.y, half.x * 2, half.y * 2, 5);
+      g.lineStyle(2, edge, 1).strokeRoundedRect(face.x - half.x, face.y - half.y, half.x * 2, half.y * 2, 5);
+      this.buyBoards.set(id, g);
+      return g;
+    };
+    const shopBoard = (id: string, face: Vec, price: number) => {
+      this.addPriceTag(id, face.x, face.y + 12, String(price));
+      return board(id, face, { x: 40, y: 20 }, 0x1b2820, 0.94, 0xd9a441);
+    };
+    const machineBoard = (id: string, face: Vec, fill: number, edge: number, name: string, price: number) => {
+      board(id, face, { x: 44, y: 24 }, fill, 0.96, edge);
+      this.addPriceTag(id, face.x, face.y - 7, name.toUpperCase());
+      this.addPriceTag(`${id}-price`, face.x, face.y + 10, String(price));
+    };
+    for (const { id, face, weaponId, cost } of arena.buys ?? []) {
+      shopBoard(id, face, cost);
+      const gun = place(this.add.image(face.x, face.y - 5, `gun-${weaponId}`).setScale(Math.min(2, 60 / (GUN_ART[weaponId]?.w ?? 30))).setDepth(face.y + 40.1));
+      this.buyGuns.set(id, gun);
     }
-    for (const crate of arena.grenadeBuys ?? []) {
-      const depth = crate.face.y + 40;
-      const board = place(this.add.graphics().setDepth(depth));
-      board.fillStyle(0x1b2820, 0.94);
-      board.fillRoundedRect(crate.face.x - 40, crate.face.y - 20, 80, 40, 5);
-      board.lineStyle(2, 0xd9a441, 1);
-      board.strokeRoundedRect(crate.face.x - 40, crate.face.y - 20, 80, 40, 5);
-      board.fillStyle(0xcfe3a8, 1);
-      board.fillCircle(crate.face.x, crate.face.y - 4, 8);
-      board.fillStyle(0x6f8a4a, 1);
-      board.fillRect(crate.face.x - 3, crate.face.y - 15, 6, 4);
-      this.buyBoards.set(crate.id, board);
-      this.addPriceTag(crate.id, crate.face.x, crate.face.y + 12, String(GRENADES.cost));
+    for (const { id, face } of arena.grenadeBuys ?? []) {
+      const g = shopBoard(id, face, GRENADES.cost);
+      g.fillStyle(0xcfe3a8, 1).fillCircle(face.x, face.y - 4, 8);
+      g.fillStyle(0x6f8a4a, 1).fillRect(face.x - 3, face.y - 15, 6, 4);
     }
     for (const machine of arena.perks ?? []) {
       const perk = PERKS[machine.perk];
-      const depth = machine.face.y + 40;
-      const board = place(this.add.graphics().setDepth(depth));
-      board.fillStyle(0x151a22, 0.96);
-      board.fillRoundedRect(machine.face.x - 44, machine.face.y - 24, 88, 48, 5);
-      board.lineStyle(2, perk.color, 1);
-      board.strokeRoundedRect(machine.face.x - 44, machine.face.y - 24, 88, 48, 5);
-      this.buyBoards.set(machine.id, board);
-      this.addPriceTag(machine.id, machine.face.x, machine.face.y - 7, perk.name.toUpperCase());
-      this.addPriceTag(`${machine.id}-price`, machine.face.x, machine.face.y + 10, String(perk.cost));
+      machineBoard(machine.id, machine.face, 0x151a22, perk.color, perk.name, perk.cost);
     }
     if (arena.egg?.exit) this.addPriceTag("exit", arena.egg.exit.face.x, arena.egg.exit.face.y, "THE BUS");
     if (arena.egg) {
@@ -1970,42 +1907,10 @@ export class StackStrikeScene extends Phaser.Scene {
       this.generatorBoard = place(this.add.graphics().setDepth(face.y + 40));
       this.addPriceTag("generator", face.x, face.y - 2, "GENERATOR");
     }
-    for (const machine of arena.packs ?? []) {
-      const depth = machine.face.y + 40;
-      const board = place(this.add.graphics().setDepth(depth));
-      board.fillStyle(0x24153a, 0.96);
-      board.fillRoundedRect(machine.face.x - 44, machine.face.y - 24, 88, 48, 5);
-      board.lineStyle(2, 0xb583ff, 1);
-      board.strokeRoundedRect(machine.face.x - 44, machine.face.y - 24, 88, 48, 5);
-      this.buyBoards.set(machine.id, board);
-      this.addPriceTag(machine.id, machine.face.x, machine.face.y - 7, PACK.label.toUpperCase());
-      this.addPriceTag(`${machine.id}-price`, machine.face.x, machine.face.y + 10, String(machine.cost));
-    }
+    for (const machine of arena.packs ?? []) machineBoard(machine.id, machine.face, 0x24153a, 0xb583ff, PACK.label, machine.cost);
   }
 
-  private buildFence(rect: Rect, place: <T extends Phaser.GameObjects.GameObject>(object: T) => T): void {
-    if (rect.w >= rect.h) {
-      const count = Math.max(1, Math.round(rect.w / (32 * FENCE_SCALE)));
-      const width = rect.w / count;
-      for (let n = 0; n < count; n += 1) {
-        place(this.add.image(rect.x + n * width, rect.y + rect.h + 3, "world-fence").setOrigin(0, 1).setDisplaySize(width, 16 * FENCE_SCALE).setDepth(rect.y + rect.h + 3));
-      }
-      return;
-    }
-    const count = Math.max(1, Math.round(rect.h / 52));
-    const step = rect.h / count;
-    const x = rect.x + rect.w / 2;
-    for (let n = 0; n <= count; n += 1) {
-      const y = rect.y + n * step;
-      place(this.add.image(x, y, "world-post").setOrigin(0.5, 1).setScale(FENCE_SCALE).setDepth(y + 0.1));
-      if (n === 0) continue;
-      for (const lift of [9, 21]) {
-        place(this.add.rectangle(x, y - step / 2 - lift, 9, step, 0x8a5a2b).setStrokeStyle(1, 0x2e1c0c).setDepth(y));
-      }
-    }
-  }
-
-  private buildSecret(secret: SecretRoom, place: <T extends Phaser.GameObjects.GameObject>(object: T) => T): void {
+  private buildSecret(secret: SecretRoom, place: Place): void {
     place(this.add.rectangle(0, this.sim.arena.height - SECRET_VOID, this.sim.arena.width, SECRET_VOID, 0x07060c).setOrigin(0, 0).setDepth(DEPTH.ground + 1));
     place(this.add.image(secret.rect.x, secret.rect.y, "world-secret-room").setOrigin(0, 0).setScale(2).setDepth(DEPTH.ground + 2));
     place(this.add.image(secret.box.pos.x, secret.box.pos.y, "world-mystery-box").setOrigin(0.5, 1).setScale(1.9).setDepth(secret.box.pos.y));
@@ -2031,10 +1936,9 @@ export class StackStrikeScene extends Phaser.Scene {
     this.portalGlow[0]?.setVisible(open).setAngle(-now / 20).setAlpha(0.2 + 0.1 * Math.sin(now / 240));
     this.portalGlow[1]?.setVisible(inside).setAngle(-now / 20).setAlpha(0.2 + 0.1 * Math.sin(now / 240));
     const box = this.sim.box;
-    const tag = (id: string): Phaser.GameObjects.Text | undefined => this.priceTags.find((entry) => entry.id === id)?.text;
-    tag("box")?.setVisible(inside && !box);
-    tag("box-price")?.setVisible(inside && !box);
-    tag("back")?.setVisible(inside);
+    this.priceTags.get("box")?.setVisible(inside && !box);
+    this.priceTags.get("box-price")?.setVisible(inside && !box);
+    this.priceTags.get("back")?.setVisible(inside);
     if (!this.boxGun) return;
     if (!inside || !box) {
       this.boxGun.setVisible(false);
@@ -2056,7 +1960,7 @@ export class StackStrikeScene extends Phaser.Scene {
       .text(x, y, label, { fontFamily: HUD_FONT, fontStyle: HUD_WEIGHT, fontSize: "12px", color: INK.gold, stroke: INK.stroke, strokeThickness: 4 })
       .setOrigin(0.5)
       .setDepth(DEPTH.effects - 1);
-    this.priceTags.push({ text, id });
+    this.priceTags.set(id, text);
     this.worldLayer.add(text);
   }
 
@@ -2098,46 +2002,22 @@ export class StackStrikeScene extends Phaser.Scene {
     }
     for (const door of arena.doors ?? []) {
       const open = this.sim.doorsOpen.includes(door.id);
-      this.priceTags.find((entry) => entry.id === door.id)?.text.setVisible(!open);
-      const g = this.gateGfx.get(door.id);
-      if (!g) continue;
-      g.clear();
+      this.priceTags.get(door.id)?.setVisible(!open);
       for (const sprite of this.doorProps.get(door.id) ?? []) sprite.setVisible(!open);
       for (const sprite of this.openedProps.get(door.id) ?? []) sprite.setVisible(open);
-      if (open || this.doorProps.has(door.id)) continue;
-      const { rect } = door;
-      const x = rect.x + rect.w / 2;
-      if (rect.w > rect.h) {
-        const y = rect.y + rect.h / 2;
-        g.fillStyle(COLORS.door, 1);
-        g.fillRect(rect.x, y - 5, rect.w, 10);
-        g.lineStyle(2, COLORS.doorEdge, 0.9);
-        g.strokeRect(rect.x, y - 5, rect.w, 10);
-        g.lineStyle(4, COLORS.wood, 1);
-        g.lineBetween(rect.x + 12, y - 8, rect.x + rect.w - 12, y + 8);
-        g.lineBetween(rect.x + rect.w - 12, y - 8, rect.x + 12, y + 8);
-        continue;
-      }
-      g.fillStyle(COLORS.door, 1);
-      g.fillRect(x - 5, rect.y - 6, 10, rect.h);
-      g.lineStyle(2, COLORS.doorEdge, 0.9);
-      g.strokeRect(x - 5, rect.y - 6, 10, rect.h);
-      g.lineStyle(4, COLORS.wood, 1);
-      g.lineBetween(x - 8, rect.y + 2, x + 8, rect.y + rect.h - 12);
-      g.lineBetween(x + 8, rect.y + 2, x - 8, rect.y + rect.h - 12);
     }
     const live = this.sim.power;
     for (const machine of arena.perks ?? []) {
       const here = roomOpen(this.sim, machine.room);
       const owned = this.me.perks.includes(machine.perk);
-      this.priceTags.find((entry) => entry.id === machine.id)?.text.setVisible(here);
       const perk = PERKS[machine.perk];
-      const tag = this.priceTags.find((entry) => entry.id === `${machine.id}-price`)?.text;
+      this.priceTags.get(machine.id)?.setVisible(here);
+      const tag = this.priceTags.get(`${machine.id}-price`);
       tag?.setVisible(here && !owned);
-      tag?.setText(String(this.sim.power ? perk.cost : perk.earlyCost ?? perk.cost));
-      this.buyBoards.get(machine.id)?.setAlpha(here ? (live || PERKS[machine.perk].earlyCost !== undefined ? 1 : 0.5) : 0.4);
+      tag?.setText(String(live ? perk.cost : perk.earlyCost ?? perk.cost));
+      this.buyBoards.get(machine.id)?.setAlpha(here ? (live || perk.earlyCost !== undefined ? 1 : 0.5) : 0.4);
     }
-    if (arena.egg?.exit) this.priceTags.find((entry) => entry.id === "exit")?.text.setVisible(this.sim.egg.stage === "done" && roomOpen(this.sim, arena.egg.exit.room)).setColor("#9fe870");
+    if (arena.egg?.exit) this.priceTags.get("exit")?.setVisible(this.sim.egg.stage === "done" && roomOpen(this.sim, arena.egg.exit.room)).setColor("#9fe870");
     if (arena.egg && this.generatorBoard) {
       const { face, room } = arena.egg.generator;
       const here = roomOpen(this.sim, room);
@@ -2150,23 +2030,23 @@ export class StackStrikeScene extends Phaser.Scene {
       g.lineStyle(2, stage === "lockdown" ? 0xff4d4d : stage === "done" ? 0xffe066 : 0x777777, stage === "lockdown" ? 0.5 + 0.5 * pulse : 1);
       g.strokeRoundedRect(face.x - 40, face.y - 18, 80, 36, 5);
       g.setAlpha(here ? 1 : 0.4);
-      this.priceTags.find((entry) => entry.id === "generator")?.text.setVisible(here).setColor(stage === "lockdown" ? "#ff7d7d" : stage === "done" ? "#ffe066" : "#9aa3af");
+      this.priceTags.get("generator")?.setVisible(here).setColor(stage === "lockdown" ? "#ff7d7d" : stage === "done" ? "#ffe066" : "#9aa3af");
     }
     for (const machine of arena.packs ?? []) {
       const here = roomOpen(this.sim, machine.room);
-      this.priceTags.find((entry) => entry.id === machine.id)?.text.setVisible(here);
-      this.priceTags.find((entry) => entry.id === `${machine.id}-price`)?.text.setVisible(here);
+      this.priceTags.get(machine.id)?.setVisible(here);
+      this.priceTags.get(`${machine.id}-price`)?.setVisible(here);
       this.buyBoards.get(machine.id)?.setAlpha(here ? (live ? 1 : 0.5) : 0.45);
     }
     for (const buy of arena.buys ?? []) {
       const here = roomOpen(this.sim, buy.room);
-      this.priceTags.find((entry) => entry.id === buy.id)?.text.setVisible(here);
+      this.priceTags.get(buy.id)?.setVisible(here);
       this.buyBoards.get(buy.id)?.setAlpha(here ? 1 : 0.45);
       this.buyGuns.get(buy.id)?.setAlpha(here ? 1 : 0.4);
     }
     for (const crate of arena.grenadeBuys ?? []) {
       const here = roomOpen(this.sim, crate.room);
-      this.priceTags.find((entry) => entry.id === crate.id)?.text.setVisible(here);
+      this.priceTags.get(crate.id)?.setVisible(here);
       this.buyBoards.get(crate.id)?.setAlpha(here ? 1 : 0.45);
     }
   }
@@ -2287,9 +2167,8 @@ export class StackStrikeScene extends Phaser.Scene {
   private drawFlames(projectiles: readonly ProjectileState[]): void {
     const now = this.time.now / 1000;
     let used = 0;
-    const flames: ProjectileState[] = [];
-    for (const shot of projectiles) {
-      if (shot.shape !== "flame") continue;
+    const flames = projectiles.filter((shot) => shot.shape === "flame");
+    for (const shot of flames) {
       let image = this.flameImages[used];
       if (!image) {
         image = this.add.image(0, 0, "flame-0").setOrigin(0.1, 0.5).setBlendMode(Phaser.BlendModes.ADD).setDepth(DEPTH.effects - 1);
@@ -2309,11 +2188,10 @@ export class StackStrikeScene extends Phaser.Scene {
         .setTint(tint)
         .setAlpha(Math.min(1, age / 0.08 + 0.35) * (1 - age) ** 0.7)
         .setVisible(true);
-      flames.push(shot);
     }
     for (let n = used; n < this.flameImages.length; n += 1) this.flameImages[n].setVisible(false);
     this.sparkWait -= this.game.loop.delta / 1000;
-    if (this.sparkWait <= 0 && flames.length > 0 && !this.lowQuality && !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+    if (this.sparkWait <= 0 && flames.length > 0 && !this.lowQuality && !reducedMotion()) {
       const shot = flames[Math.floor(Math.random() * flames.length)];
       this.burst(shot.pos.x, shot.pos.y, 1, shot.travelled / shot.maxRange < 0.6 ? 0xffb040 : 0x6a5a52, 70, 0.4);
       this.sparkWait = 0.04;
@@ -2381,32 +2259,11 @@ export class StackStrikeScene extends Phaser.Scene {
         fx.strokeCircle(x, y, def.burst.radius);
       }
       if (def.boss && enemy.act?.mode === "windup") {
-        const length = def.boss.chargeSpeed * (enemy.act.pounce ? (enemy.act.landIn ?? def.boss.chargeSeconds) : def.boss.chargeSeconds);
-        const half = def.radius + 4;
-        const dx = Math.cos(enemy.act.heading);
-        const dy = Math.sin(enemy.act.heading);
+        const { heading, phase, pounce } = enemy.act;
+        const length = def.boss.chargeSpeed * ((pounce ? enemy.act.landIn : undefined) ?? def.boss.chargeSeconds);
         const ready = 1 - enemy.act.left / def.boss.windup;
-        const lane = [
-          new Phaser.Geom.Point(x - dy * half, y + dx * half),
-          new Phaser.Geom.Point(x + dy * half, y - dx * half),
-          new Phaser.Geom.Point(x + dy * half + dx * length, y - dx * half + dy * length),
-          new Phaser.Geom.Point(x - dy * half + dx * length, y + dx * half + dy * length),
-        ];
-        fx.fillStyle(0xff2a1f, 0.28 + 0.3 * ready);
-        fx.fillPoints(lane, true);
-        fx.lineStyle(2, 0xff6a5a, 0.55 + 0.4 * ready);
-        fx.strokePoints(lane, true);
-      }
-      if (def.boss?.pounce && enemy.act?.mode === "windup" && enemy.act.pounce) {
-        const landIn = enemy.act.landIn ?? def.boss.chargeSeconds;
-        const landX = x + Math.cos(enemy.act.heading) * def.boss.chargeSpeed * landIn;
-        const landY = y + Math.sin(enemy.act.heading) * def.boss.chargeSpeed * landIn;
-        const ready = 1 - enemy.act.left / def.boss.windup;
-        const reach = def.boss.pounce.radius * (1 + 0.2 * enemy.act.phase);
-        fx.fillStyle(0xff2a1f, 0.12 + 0.2 * ready);
-        fx.fillCircle(landX, landY, reach);
-        fx.lineStyle(3, 0xff6a5a, 0.5 + 0.4 * ready);
-        fx.strokeCircle(landX, landY, reach);
+        drawDangerLane(fx, enemy.pos, heading, length, def.radius + 4, ready, 0.28, 0.55);
+        if (def.boss.pounce && pounce) drawDangerRing(fx, x + Math.cos(heading) * length, y + Math.sin(heading) * length, def.boss.pounce.radius * (1 + 0.2 * phase), ready, 0.12, 0.2, 0.5);
       }
       if (def.boss?.quake && enemy.act?.mode === "slam") {
         const outer = enemy.act.echoOuter ?? def.boss.quake.outer * (1 + 0.2 * enemy.act.phase);
@@ -2418,35 +2275,15 @@ export class StackStrikeScene extends Phaser.Scene {
         const radius = enemy.act.slamRadius ?? def.boss.slam.radius;
         // Past 1 once the first ring has landed and a quake is waiting on its echo: the ring stays full, it does not grow.
         const ready = Math.max(0, Math.min(1, 1 - enemy.act.left / def.boss.slam.windup));
-        fx.fillStyle(0xff2a1f, 0.2 + 0.28 * ready);
-        fx.fillCircle(x, y, radius);
-        fx.lineStyle(3, 0xff6a5a, 0.55 + 0.4 * ready);
-        fx.strokeCircle(x, y, radius);
+        drawDangerRing(fx, x, y, radius, ready, 0.2, 0.28, 0.55);
         fx.strokeCircle(x, y, radius * ready);
       }
       if (enemy.move?.mode === "wind") {
         if (def.leap) {
-          const length = def.leap.speed * def.leap.seconds;
-          const half = def.radius + 3;
-          const dx = Math.cos(enemy.move.heading);
-          const dy = Math.sin(enemy.move.heading);
-          const ready = 1 - enemy.move.left / def.leap.windup;
-          const lane = [
-            new Phaser.Geom.Point(x - dy * half, y + dx * half),
-            new Phaser.Geom.Point(x + dy * half, y - dx * half),
-            new Phaser.Geom.Point(x + dy * half + dx * length, y - dx * half + dy * length),
-            new Phaser.Geom.Point(x - dy * half + dx * length, y + dx * half + dy * length),
-          ];
-          fx.fillStyle(0xff2a1f, 0.2 + 0.3 * ready);
-          fx.fillPoints(lane, true);
-          fx.lineStyle(2, 0xff6a5a, 0.5 + 0.4 * ready);
-          fx.strokePoints(lane, true);
+          drawDangerLane(fx, enemy.pos, enemy.move.heading, def.leap.speed * def.leap.seconds, def.radius + 3, 1 - enemy.move.left / def.leap.windup, 0.2, 0.5);
         } else if (def.stomp) {
           const ready = 1 - enemy.move.left / def.stomp.windup;
-          fx.fillStyle(0xff2a1f, 0.18 + 0.28 * ready);
-          fx.fillCircle(x, y, def.stomp.radius);
-          fx.lineStyle(3, 0xff6a5a, 0.5 + 0.4 * ready);
-          fx.strokeCircle(x, y, def.stomp.radius);
+          drawDangerRing(fx, x, y, def.stomp.radius, ready, 0.18, 0.28, 0.5);
           fx.strokeCircle(x, y, def.stomp.radius * ready);
         } else if (def.scream) {
           const ready = 1 - enemy.move.left / def.scream.windup;
@@ -2508,28 +2345,26 @@ export class StackStrikeScene extends Phaser.Scene {
       r: lamp.r * (lamp.flicker && Math.sin(now / 37 + lamp.x) + Math.sin(now / 91 + lamp.y) > 1.7 ? 0.55 : 1),
     }));
     const glows: { x: number; y: number; r: number }[] = [];
-    for (const barricade of arena.barricades ?? []) {
-      if (!open(barricade.room)) continue;
-      const centre = rectCentre(barricade.rect);
-      glows.push({ x: centre.x, y: centre.y, r: GLOW.window });
-    }
-    for (const buy of arena.buys ?? []) if (open(buy.room)) glows.push({ x: buy.face.x, y: buy.face.y + 20, r: GLOW.machine });
-    for (const machine of [...(arena.perks ?? []), ...(arena.packs ?? [])]) if (open(machine.room)) glows.push({ x: machine.face.x, y: machine.face.y + 20, r: GLOW.machine });
-    if (arena.egg && open(arena.egg.generator.room)) glows.push({ x: arena.egg.generator.face.x, y: arena.egg.generator.face.y + 20, r: this.sim.egg.stage === "lockdown" ? GLOW.machine * 2 : GLOW.machine });
-    if (arena.egg?.exit && this.sim.egg.stage === "done" && open(arena.egg.exit.room)) glows.push({ x: arena.egg.exit.pos.x, y: arena.egg.exit.pos.y - 30, r: GLOW.machine * 1.8 });
-    for (const log of arena.logs ?? []) if (open(log.room) && !this.sim.logs.includes(log.id)) glows.push({ x: log.pos.x, y: log.pos.y, r: GLOW.note });
-    for (const fuse of arena.egg?.fuses ?? []) if (open(fuse.room) && !this.sim.egg.fuses.includes(fuse.id) && !fuseGuarded(this.sim, fuse.id)) glows.push({ x: fuse.pos.x, y: fuse.pos.y, r: GLOW.fuse });
-    for (const pickup of this.sim.pickups) glows.push({ x: pickup.pos.x, y: pickup.pos.y, r: GLOW.pickup + PICKUPS.radius });
-    for (const enemy of this.sim.enemies) if ((enemy.spitWind ?? 0) > 0) glows.push({ x: enemy.pos.x, y: enemy.pos.y, r: 90 });
-    for (const glob of this.sim.spits) glows.push({ x: glob.pos.x, y: glob.pos.y, r: 46 });
-    for (const grenade of this.sim.grenades) glows.push({ x: grenade.pos.x, y: grenade.pos.y, r: 60 });
+    const glow = (at: Vec, r: number, dy = 0) => glows.push({ x: at.x, y: at.y + dy, r });
+    const { egg } = arena;
+    const { stage } = this.sim.egg;
+    for (const barricade of arena.barricades ?? []) if (open(barricade.room)) glow(rectCentre(barricade.rect), GLOW.window);
+    for (const stand of [...(arena.buys ?? []), ...(arena.perks ?? []), ...(arena.packs ?? [])]) if (open(stand.room)) glow(stand.face, GLOW.machine, 20);
+    if (egg && open(egg.generator.room)) glow(egg.generator.face, stage === "lockdown" ? GLOW.machine * 2 : GLOW.machine, 20);
+    if (egg?.exit && stage === "done" && open(egg.exit.room)) glow(egg.exit.pos, GLOW.machine * 1.8, -30);
+    for (const log of arena.logs ?? []) if (open(log.room) && !this.sim.logs.includes(log.id)) glow(log.pos, GLOW.note);
+    for (const fuse of egg?.fuses ?? []) if (open(fuse.room) && !this.sim.egg.fuses.includes(fuse.id) && !fuseGuarded(this.sim, fuse.id)) glow(fuse.pos, GLOW.fuse);
+    for (const pickup of this.sim.pickups) glow(pickup.pos, GLOW.pickup + PICKUPS.radius);
+    for (const enemy of this.sim.enemies) if (enemy.spitWind) glow(enemy.pos, 90);
+    for (const glob of this.sim.spits) glow(glob.pos, 46);
+    for (const grenade of this.sim.grenades) glow(grenade.pos, 60);
 
     ctx.globalCompositeOperation = "destination-out";
     pool(player.pos.x, player.pos.y, NIGHT.playerLight * (1 + 0.015 * Math.sin(now / 410)), "0, 0, 0", 1);
     const flash = this.gunFx.flashAt();
     if (flash && this.sim.status === "playing") pool(flash.x, flash.y, NIGHT.muzzleLight, "0, 0, 0", 1);
     for (const lamp of lamps) pool(lamp.x, lamp.y, lamp.r, "0, 0, 0", 1);
-    for (const glow of glows) pool(glow.x, glow.y, glow.r, "0, 0, 0", 1);
+    for (const { x, y, r } of glows) pool(x, y, r, "0, 0, 0", 1);
     for (const enemy of this.sim.enemies) {
       if (enemy.health > 0 && !isSleepingGuardian(enemy)) pool(enemy.pos.x, enemy.pos.y, NIGHT.zombieLight, "0, 0, 0", NIGHT.zombiePeak);
     }
@@ -2684,27 +2519,10 @@ export class StackStrikeScene extends Phaser.Scene {
         .setAlpha(look.alpha)
         .setDepth(enemy.pos.y + FEET * (scale / PEOPLE_SCALE));
       const strikeTint = this.personFx.strikeTint(enemy, def);
+      const tint = this.enemyTint(enemy, strikeTint);
       if (enemy.hurt > 0) sprite.body.setTintFill(0xffffff);
-      else if ((enemy.frozen ?? 0) > 0) sprite.body.setTint(0x9fe0ff);
-      else if ((enemy.burning ?? 0) > 0) sprite.body.setTint(Math.sin(this.time.now / 60 + enemy.id) > 0 ? 0xff8a3a : 0xffc060);
-      else if (strikeTint !== null) sprite.body.setTint(strikeTint);
-      else if (enemy.act?.mode === "windup") sprite.body.setTint(Math.sin(this.time.now / 45) > 0 ? 0xff3b30 : 0xffd0c8);
-      else if (enemy.act?.mode === "roar") sprite.body.setTint(0xffa07a);
-      else if (enemy.act?.mode === "dormant") sprite.body.setTint(0x6a4a48);
-      else if (enemy.defId === "butcher") sprite.body.setTint(enemy.act && enemy.act.phase >= 1 ? 0xffa070 : 0xe0b070);
-      else if (enemy.defId === "drover") sprite.body.setTint(enemy.act && enemy.act.phase >= 1 ? 0xff9a8a : 0x9fc8ff);
-      else if (enemy.defId === "mayor") sprite.body.setTint(enemy.act && enemy.act.phase >= 2 ? 0xff7ae0 : enemy.act && enemy.act.phase === 1 ? 0xd88aff : 0xb98cff);
-      else if (enemy.defId === "foreman") sprite.body.setTint(enemy.act && enemy.act.phase >= 2 ? 0xff4a3a : enemy.act && enemy.act.phase === 1 ? 0xff6050 : 0xff7a66);
-      else if (enemy.move?.mode === "wind") sprite.body.setTint(Math.sin(this.time.now / 45) > 0 ? 0xff3b30 : 0xffd0c8);
-      else if ((enemy.haste ?? 0) > 0) sprite.body.setTint(0xffe27a);
-      else if (enemy.defId === "leaper") sprite.body.setTint(0xffb870);
-      else if (enemy.defId === "brute") sprite.body.setTint(0xc9a6a0);
-      else if (enemy.defId === "shielder") sprite.body.setTint(0x9fb4d8);
-      else if (enemy.defId === "screamer") sprite.body.setTint(0xe9a8ff);
-      else if (enemy.defId === "rotter") sprite.body.setTint(0x8cd45a);
-      else if (enemy.defId === "bloater") sprite.body.setTint(0xe2ffb4);
-      else if (enemy.defId === "spitter") sprite.body.setTint((enemy.spitWind ?? 0) > 0 && Math.sin(this.time.now / 50) > 0 ? 0xf6ff8c : 0x9dffb8);
-      else sprite.body.clearTint();
+      else if (tint === undefined) sprite.body.clearTint();
+      else sprite.body.setTint(tint);
       shadows.fillEllipse(enemy.pos.x, enemy.pos.y + FEET * (scale / PEOPLE_SCALE) - 2, 30 * (scale / PEOPLE_SCALE), 11 * (scale / PEOPLE_SCALE));
     }
 
@@ -2714,6 +2532,22 @@ export class StackStrikeScene extends Phaser.Scene {
       sprite.body.destroy();
       this.enemySprites.delete(id);
     }
+  }
+
+  private enemyTint(enemy: EnemyState, strikeTint: number | null): number | undefined {
+    const blink = (period: number, on: number, off: number, shift = 0): number => (Math.sin(this.time.now / period + shift) > 0 ? on : off);
+    if (enemy.frozen) return 0x9fe0ff;
+    if (enemy.burning) return blink(60, 0xff8a3a, 0xffc060, enemy.id);
+    if (strikeTint !== null) return strikeTint;
+    if (enemy.act?.mode === "windup") return blink(45, 0xff3b30, 0xffd0c8);
+    if (enemy.act?.mode === "roar") return 0xffa07a;
+    if (enemy.act?.mode === "dormant") return 0x6a4a48;
+    const phases = BOSS_TINTS[enemy.defId];
+    if (phases) return phases[Math.min(phases.length - 1, enemy.act?.phase ?? 0)];
+    if (enemy.move?.mode === "wind") return blink(45, 0xff3b30, 0xffd0c8);
+    if (enemy.haste) return 0xffe27a;
+    if (enemy.defId === "spitter" && enemy.spitWind) return blink(50, 0xf6ff8c, 0x9dffb8);
+    return KIND_TINTS[enemy.defId];
   }
 
   private rigFor(id: number): Rig {
@@ -2747,7 +2581,7 @@ export class StackStrikeScene extends Phaser.Scene {
     const stepX = rig.strideAt ? player.pos.x - rig.strideAt.x : 0;
     const stepY = rig.strideAt ? player.pos.y - rig.strideAt.y : 0;
     const moved = Math.hypot(stepX, stepY);
-    rig.strideAt = { x: player.pos.x, y: player.pos.y };
+    rig.strideAt = { ...player.pos };
     const walkedBefore = rig.walked;
     rig.walked += moved;
     if (!down && moved > 0.2 && stridesCrossed(walkedBefore, rig.walked, STRIDE_PER_FRAME) > 0) this.personFx.footDust({ x: player.pos.x, y: player.pos.y + FEET - 2 }, Math.atan2(stepY, stepX));
@@ -2845,16 +2679,7 @@ export class StackStrikeScene extends Phaser.Scene {
     }
   }
 
-  private currentGunId(): string {
-    return currentWeapon(this.me).id;
-  }
-
-  private hudBoxes(): {
-    bar: { x: number; y: number; w: number; h: number };
-    gun: { x: number; y: number };
-    round: { x: number; y: number; w: number; h: number };
-    badge: { x: number; y: number; r: number };
-  } {
+  private hudBoxes(): { bar: Rect; gun: Point; round: Rect; badge: Point & { r: number } } {
     const { u, width, insets } = this.layoutNow;
     const bar = { x: insets.left + 12 * u, y: insets.top + 8 * u, w: 150 * u, h: 13 * u };
     const right = width - insets.right - 46 * u;
@@ -2877,7 +2702,7 @@ export class StackStrikeScene extends Phaser.Scene {
 
     const ammo = player.ammo[player.weaponIndex];
     const reserve = player.reserve[player.weaponIndex];
-    const gunId = this.currentGunId();
+    const gunId = weapon.id;
     const art = GUN_ART[gunId];
     this.hudGun.setTexture(`gun-${gunId}`).setScale(Math.min((30 * u) / (art?.w ?? 30), (16 * u) / (art?.h ?? 12)));
     const charged = weapon.trait?.cooldown !== undefined;
@@ -2917,7 +2742,7 @@ export class StackStrikeScene extends Phaser.Scene {
     if (this.hint.left > 0) parts.push(this.hint.text);
     if (this.showFps) parts.push(`${Math.round(this.game.loop.actualFps)} fps${this.lowQuality ? " low" : ""}`);
     this.statusText.setText(parts.join("  ·  "));
-    const alarm = this.hint.left > 0 && this.hint.text === "NOT ENOUGH POINTS" ? true : this.sim.egg.stage === "lockdown" || this.sim.instaLeft > 0;
+    const alarm = (this.hint.left > 0 && this.hint.text === "NOT ENOUGH POINTS") || this.sim.egg.stage === "lockdown" || this.sim.instaLeft > 0;
     this.statusText.setColor(alarm ? INK.hot : this.sim.doubleLeft > 0 ? "#ffe066" : INK.slime);
 
     drawBadge(g, box.badge.x, box.badge.y, box.badge.r, u);
@@ -2944,10 +2769,12 @@ export class StackStrikeScene extends Phaser.Scene {
       const fade = Math.min(1, this.reading.left);
       this.logText.setText(`${this.reading.title.toUpperCase()}\n\n${this.reading.text}`).setVisible(true).setAlpha(fade);
       const b = this.logText.getBounds();
+      const note = new Phaser.Geom.Rectangle(b.x - 14 * u, b.y - 10 * u, b.width + 28 * u, b.height + 20 * u);
+      this.noteBox = note;
       g.fillStyle(PLUM.panel, 0.9 * fade);
-      g.fillRoundedRect(b.x - 14 * u, b.y - 10 * u, b.width + 28 * u, b.height + 20 * u, 12 * u);
+      g.fillRoundedRect(note.x, note.y, note.width, note.height, 12 * u);
       g.lineStyle(1.5 * u, SLIME.glow, 0.7 * fade);
-      g.strokeRoundedRect(b.x - 14 * u, b.y - 10 * u, b.width + 28 * u, b.height + 20 * u, 12 * u);
+      g.strokeRoundedRect(note.x, note.y, note.width, note.height, 12 * u);
       const cx = b.x + b.width;
       const cy = b.y - 10 * u + 14 * u;
       g.fillStyle(HOT.mid, 0.95 * fade);
@@ -2955,7 +2782,6 @@ export class StackStrikeScene extends Phaser.Scene {
       g.lineStyle(2.5 * u, 0xffffff, fade);
       g.lineBetween(cx - 5 * u, cy - 5 * u, cx + 5 * u, cy + 5 * u);
       g.lineBetween(cx + 5 * u, cy - 5 * u, cx - 5 * u, cy + 5 * u);
-      this.noteBox = new Phaser.Geom.Rectangle(b.x - 14 * u, b.y - 10 * u, b.width + 28 * u, b.height + 20 * u);
     } else {
       this.logText.setVisible(false);
       this.noteBox = null;
@@ -2980,19 +2806,12 @@ export class StackStrikeScene extends Phaser.Scene {
         body = `${this.touch ? "Tap" : "Press P or click"} to resume`;
       }
     } else if (ended) {
-      const record = `${this.result?.newBest ? "NEW BEST ROUND!\n" : this.result?.newBestScore ? "NEW BEST SCORE!\n" : ""}`;
-      const again = this.net ? "" : this.touch ? "Tap" : "Press R or click";
-      const retry = this.net ? "Exit to leave the party" : `${again} to try again`;
-      const repeat = this.net ? "Exit to leave the party" : `${again} to go again`;
+      const record = this.result?.newBest ? "NEW BEST ROUND!\n" : this.result?.newBestScore ? "NEW BEST SCORE!\n" : "";
+      const again = this.net ? "Exit to leave the party" : `${this.touch ? "Tap" : "Press R or click"} to try again`;
       const shown = this.runMedals.slice(0, 3).join(", ");
       const medals = this.runMedals.length > 0 ? `Medals: ${shown}${this.runMedals.length > 3 ? ` +${this.runMedals.length - 3} more` : ""}\n` : "";
-      if (status === "won") {
-        title = "YOU GOT OUT";
-        body = `${record}The bus pulls away and the valley goes quiet.\nRound ${wave.number}  ·  ${this.sim.score} pts  ·  ${this.sim.kills} down\n${Math.round(accuracy(this.sim) * 100)}% accuracy\n${medals}Escapes: ${this.progress.escapes}  ·  Best: round ${this.progress.bestWave}  ·  ${this.progress.bestScore} pts\n${repeat}`;
-      } else {
-        title = `YOU SURVIVED ${Math.max(0, wave.number - 1)} ROUND${wave.number === 2 ? "" : "S"}`;
-        body = `${record}Round ${wave.number}  ·  ${this.sim.score} pts  ·  ${this.sim.kills} down\n${Math.round(accuracy(this.sim) * 100)}% accuracy\n${medals}Best: round ${this.progress.bestWave}  ·  ${this.progress.bestScore} pts\n${retry}`;
-      }
+      title = `YOU SURVIVED ${Math.max(0, wave.number - 1)} ROUND${wave.number === 2 ? "" : "S"}`;
+      body = `${record}Round ${wave.number}  ·  ${this.sim.score} pts  ·  ${this.sim.kills} down\n${Math.round(accuracy(this.sim) * 100)}% accuracy\n${medals}Best: round ${this.progress.bestWave}  ·  ${this.progress.bestScore} pts\n${again}`;
     } else if (this.banner.left > 0) {
       title = this.banner.text;
     }
@@ -3055,9 +2874,8 @@ export class StackStrikeScene extends Phaser.Scene {
     if (canSwap) {
       const at = buttons.swap;
       disc(at, BUTTON_DRAW_RADIUS * u, false);
-      const art = GUN_ART[this.currentGunId()];
       this.swapIcon
-        .setTexture(`gun-${this.currentGunId()}`)
+        .setTexture(`gun-${gunId}`)
         .setScale(Math.min((22 * u) / (art?.w ?? 30), (12 * u) / (art?.h ?? 12)))
         .setPosition(at.x, at.y)
         .setAlpha(0.95)
@@ -3134,10 +2952,8 @@ export class StackStrikeScene extends Phaser.Scene {
     }
     const { u } = this.layoutNow;
     const what =
-      near.kind === "repair"
-        ? `HOLD ${this.touch ? "USE" : "E"} TO REBUILD`
-        : near.kind === "revive"
-          ? `HOLD ${this.touch ? "USE" : "E"} TO REVIVE`
+      near.kind === "repair" || near.kind === "revive"
+        ? `HOLD ${this.touch ? "USE" : "E"} TO ${near.kind === "repair" ? "REBUILD" : "REVIVE"}`
         : `${this.touch ? "TAP USE" : "PRESS E"} · ${near.label.toUpperCase()}${near.cost > 0 ? `  ${near.cost}` : ""}`;
     this.promptText.setText(what).setVisible(true).setColor(near.affordable ? INK.gold : INK.hot).setStroke(INK.stroke, Math.round(3 * u));
     const b = this.promptText.getBounds();

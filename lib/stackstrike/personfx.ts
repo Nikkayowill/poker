@@ -1,3 +1,4 @@
+import { clamp01 } from "./geometry";
 import { STRIDE_PER_FRAME, WALK_FRAMES } from "./people";
 import type { Vec } from "./types";
 
@@ -25,7 +26,6 @@ export function blend(...looks: Look[]): Look {
   return out;
 }
 
-const clamp01 = (value: number): number => Math.max(0, Math.min(1, value));
 const easeOut = (t: number): number => 1 - (1 - clamp01(t)) ** 2;
 const side = (angle: number): 1 | -1 => (Math.cos(angle) >= 0 ? 1 : -1);
 
@@ -64,7 +64,7 @@ export function snapLook(age: number, angle: number, hit: boolean): Look {
   };
 }
 
-export const REEL_SECONDS = 0.4;
+const REEL_SECONDS = 0.4;
 
 export function reelLook(stagger: number, clock: number, seed: number): Look {
   if (stagger <= 0) return NEUTRAL;
@@ -95,7 +95,7 @@ export function shambleLook(kind: string, walked: number, moving: boolean): Look
   return { x: 1, y: 1, dx: 0, dy: -Math.abs(Math.sin(cycle * 2)) * bob || 0, tilt: Math.sin(cycle) * sway, alpha: 1 };
 }
 
-export const RISE_SECONDS = 0.4;
+const RISE_SECONDS = 0.4;
 
 export function riseLook(age: number): Look {
   if (age >= RISE_SECONDS) return NEUTRAL;

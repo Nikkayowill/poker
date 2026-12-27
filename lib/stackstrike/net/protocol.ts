@@ -46,7 +46,7 @@ export type HostMessage =
   | { t: "snap"; n: number; body: unknown; events: unknown[] }
   | { t: "bye"; reason: ByeReason };
 
-export type GuestMessage =
+type GuestMessage =
   | { t: "hello"; v: number; clientId: string; name: string }
   | { t: "leave"; clientId: string };
 

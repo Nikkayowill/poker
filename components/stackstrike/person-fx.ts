@@ -32,7 +32,7 @@ interface Snap {
   hit: boolean;
 }
 
-export interface PersonFxOptions {
+export interface FxOptions {
   lowQuality: () => boolean;
   reducedMotion: () => boolean;
   emit: (x: number, y: number, vx: number, vy: number, life: number, color: number, size: number) => void;
@@ -45,7 +45,7 @@ export class PersonFx {
   private recoil: { age: number; angle: number } | null = null;
   private knifeDir: 1 | -1 = 1;
 
-  constructor(private readonly options: PersonFxOptions) {}
+  constructor(private readonly options: FxOptions) {}
 
   clear(): void {
     this.snaps.clear();

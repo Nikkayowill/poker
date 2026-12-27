@@ -1,7 +1,7 @@
 import { WEAPONS } from "./content";
 import { reloadTimeline } from "./reload";
 
-export interface HoldInput {
+interface HoldInput {
   weaponId: string;
   sinceShot: number;
   reloadLeft: number;
@@ -15,17 +15,17 @@ export interface HoldPose {
   raise: number;
 }
 
-export const RECOIL: Record<string, { back: number; raise: number; decay: number }> = {
+const RECOIL: Record<string, { back: number; raise: number; decay: number }> = {
   pistol: { back: 5, raise: 0.16, decay: 0.09 },
   smg: { back: 3, raise: 0.07, decay: 0.06 },
   shotgun: { back: 9, raise: 0.34, decay: 0.2 },
 };
 
-export const RECOIL_ATTACK = 0.025;
+const RECOIL_ATTACK = 0.025;
 
 export const PUMP = { from: 0.42, to: 0.8, travel: 5 };
 
-export const SWAP_RAISE = 0.28;
+const SWAP_RAISE = 0.28;
 
 const pulse = (now: number, start: number, width: number) => {
   const along = (now - start) / width;

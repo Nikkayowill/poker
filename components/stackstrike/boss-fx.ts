@@ -22,6 +22,7 @@ import {
 } from "@/lib/stackstrike/bossfx";
 import { FEET, LOOKS, PEOPLE_SCALE } from "@/lib/stackstrike/people";
 import type { EnemyDefinition, EnemyState, Vec } from "@/lib/stackstrike/types";
+import type { FxOptions } from "./person-fx";
 
 const CRACK_LIFE = 7;
 const CRACK_CAP = { normal: 4, low: 2 } as const;
@@ -37,12 +38,6 @@ interface Crack {
   age: number;
 }
 
-export interface BossFxOptions {
-  lowQuality: () => boolean;
-  reducedMotion: () => boolean;
-  emit: (x: number, y: number, vx: number, vy: number, life: number, color: number, size: number) => void;
-}
-
 export class BossFx {
   private rings: Ring[] = [];
   private cracks: Crack[] = [];
@@ -51,7 +46,7 @@ export class BossFx {
   private embers = new Map<number, number>();
   private puffs = new Map<number, number>();
 
-  constructor(private readonly options: BossFxOptions) {}
+  constructor(private readonly options: FxOptions) {}
 
   clear(): void {
     this.rings = [];

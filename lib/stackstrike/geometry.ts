@@ -41,12 +41,17 @@ export function segmentCircleHit(a: Vec, b: Vec, center: Vec, radius: number): n
   return t >= 0 && t <= 1 ? t : null;
 }
 
-export function isDisc(wall: Wall): wall is Disc {
+function isDisc(wall: Wall): wall is Disc {
   return "r" in wall;
 }
 
-export function isPoly(wall: Wall): wall is Poly {
+function isPoly(wall: Wall): wall is Poly {
   return "points" in wall;
+}
+
+/** The shortest turn from one heading to another, in -PI..PI. */
+export function angleDiff(from: number, to: number): number {
+  return Math.atan2(Math.sin(to - from), Math.cos(to - from));
 }
 
 /** Positive when the points run the way `poly()` winds them. */
@@ -60,13 +65,9 @@ function area(points: readonly Vec[]): number {
   return sum / 2;
 }
 
-export function poly(points: readonly Vec[], style?: Poly["style"]): Poly {
+export function poly(points: readonly Vec[]): Poly {
   const wound = area(points) < 0 ? [...points].reverse() : [...points];
-  const shape: Poly = { points: wound.map((p) => ({ x: p.x, y: p.y })), style };
-  const xs = shape.points.map((p) => p.x);
-  const ys = shape.points.map((p) => p.y);
-  boundsCache.set(shape, { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) });
-  return shape;
+  return { points: wound.map((p) => ({ ...p })) };
 }
 
 interface Bounds {
@@ -299,4 +300,8 @@ function pushOutOfRect(pos: Vec, radius: number, rect: Rect): void {
 
 export function distance(a: Vec, b: Vec): number {
   return Math.hypot(a.x - b.x, a.y - b.y);
+}
+
+export function clamp01(value: number): number {
+  return Math.max(0, Math.min(1, value));
 }

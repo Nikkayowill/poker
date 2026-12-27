@@ -1,7 +1,7 @@
 /** Nothing that reads as another letter: no 0/O, no 1/I. */
 
 const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-export const ROOM_CODE_LENGTH = 5;
+const ROOM_CODE_LENGTH = 5;
 
 export function makeRoomCode(random: () => number = Math.random): string {
   let code = "";

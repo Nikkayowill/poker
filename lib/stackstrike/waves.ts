@@ -1,17 +1,9 @@
 import { DAMAGE_RAMP, HORDE, PACE } from "./content";
 
-export interface WaveMix {
-  walker: number;
-  runner: number;
-  bloater: number;
-  armored: number;
-  spitter: number;
-  leaper: number;
-  screamer: number;
-  brute: number;
-  shielder: number;
-  rotter: number;
-}
+/** The order `waveQueue` lists them in before its shuffle, so changing it changes every seeded run. */
+const KINDS = ["walker", "runner", "bloater", "armored", "spitter", "leaper", "screamer", "brute", "shielder", "rotter"] as const;
+
+type WaveMix = Record<(typeof KINDS)[number], number>;
 
 const NEWCOMERS = {
   leaper: { from: 12, share: 0.08 },
@@ -20,8 +12,6 @@ const NEWCOMERS = {
   shielder: { from: 21, share: 0.07 },
   rotter: { from: 24, share: 0.06 },
 } as const;
-
-const NO_NEWCOMERS = { leaper: 0, screamer: 0, brute: 0, shielder: 0, rotter: 0 };
 
 const OPENING_ROUNDS = [6, 8, 13, 18, 24, 27, 28, 28, 29];
 
@@ -74,15 +64,17 @@ export function paceJitter(id: number): number {
 export function waveMix(wave: number, players = 1): WaveMix {
   const n = Math.max(1, Math.floor(wave));
   const total = Math.max(1, roundSize(n, players));
-  if (isHoundRound(n)) return { walker: 0, runner: Math.round(total * 0.6), bloater: 0, armored: 0, spitter: 0, ...NO_NEWCOMERS };
-  const runner = n >= 3 ? Math.floor(total * Math.min(HORDE.runnerShare, 0.08 * (n - 2))) : 0;
-  const bloater = n >= 4 ? Math.floor(total * 0.07) : 0;
-  const armored = n >= 8 ? Math.floor(total * 0.06) : 0;
-  const spitter = n >= 6 ? Math.floor(total * 0.07) : 0;
-  const newcomer = (kind: keyof typeof NEWCOMERS): number => (n >= NEWCOMERS[kind].from ? Math.max(1, Math.floor(total * NEWCOMERS[kind].share)) : 0);
-  const fresh = { leaper: newcomer("leaper"), screamer: newcomer("screamer"), brute: newcomer("brute"), shielder: newcomer("shielder"), rotter: newcomer("rotter") };
-  const others = runner + bloater + armored + spitter + fresh.leaper + fresh.screamer + fresh.brute + fresh.shielder + fresh.rotter;
-  return { walker: Math.max(1, total - others), runner, bloater, armored, spitter, ...fresh };
+  const mix = Object.fromEntries(KINDS.map((kind) => [kind, 0])) as WaveMix;
+  if (isHoundRound(n)) return { ...mix, runner: Math.round(total * 0.6) };
+  if (n >= 3) mix.runner = Math.floor(total * Math.min(HORDE.runnerShare, 0.08 * (n - 2)));
+  if (n >= 4) mix.bloater = Math.floor(total * 0.07);
+  if (n >= 8) mix.armored = Math.floor(total * 0.06);
+  if (n >= 6) mix.spitter = Math.floor(total * 0.07);
+  for (const kind of Object.keys(NEWCOMERS) as (keyof typeof NEWCOMERS)[]) {
+    if (n >= NEWCOMERS[kind].from) mix[kind] = Math.max(1, Math.floor(total * NEWCOMERS[kind].share));
+  }
+  mix.walker = Math.max(1, total - KINDS.reduce((sum, kind) => sum + mix[kind], 0));
+  return mix;
 }
 
 export function spawnInterval(wave: number, players = 1): number {
@@ -92,18 +84,7 @@ export function spawnInterval(wave: number, players = 1): number {
 
 export function waveQueue(wave: number, roll: () => number, players = 1): string[] {
   const mix = waveMix(wave, players);
-  const queue: string[] = [
-    ...Array<string>(mix.walker).fill("walker"),
-    ...Array<string>(mix.runner).fill("runner"),
-    ...Array<string>(mix.bloater).fill("bloater"),
-    ...Array<string>(mix.armored).fill("armored"),
-    ...Array<string>(mix.spitter).fill("spitter"),
-    ...Array<string>(mix.leaper).fill("leaper"),
-    ...Array<string>(mix.screamer).fill("screamer"),
-    ...Array<string>(mix.brute).fill("brute"),
-    ...Array<string>(mix.shielder).fill("shielder"),
-    ...Array<string>(mix.rotter).fill("rotter"),
-  ];
+  const queue: string[] = KINDS.flatMap((kind) => Array<string>(mix[kind]).fill(kind));
   for (let i = queue.length - 1; i > 0; i -= 1) {
     const j = Math.floor(roll() * (i + 1));
     [queue[i], queue[j]] = [queue[j], queue[i]];

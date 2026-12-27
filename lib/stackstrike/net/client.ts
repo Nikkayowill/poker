@@ -8,10 +8,10 @@ import type { NetTransport } from "./transport";
 const HELLO_EVERY_MS = 1000;
 const JOIN_GIVE_UP_MS = 6000;
 
-export type GuestStatus = "joining" | "lobby" | "playing" | "ended" | "closed";
+type GuestStatus = "joining" | "lobby" | "playing" | "ended" | "closed";
 export type CloseReason = ByeReason | RejectReason | "no-room" | "host-silent" | "left";
 
-export interface GuestOptions {
+interface GuestOptions {
   transport: NetTransport;
   name?: string;
   arena?: Arena;
@@ -142,8 +142,7 @@ export function createGuest(options: GuestOptions): GuestSession {
         }
         seed = message.seed;
         playerId = mine.playerId;
-        if (status === "lobby" || status === "playing") status = "playing";
-        else if (status === "ended" && state === null) status = "playing";
+        if (status === "lobby") status = "playing";
         return;
       }
       case "snap": {
@@ -175,7 +174,6 @@ export function createGuest(options: GuestOptions): GuestSession {
     seq += 1;
     const message: InputMessage = { t: "input", clientId, seq, input: wanted };
     transport.send(inputTopic(seat), message);
-    lastSent = wanted;
     lastSentAt = time;
     // The one-press buttons went out with this message; they must not go out again.
     firedSince = false;

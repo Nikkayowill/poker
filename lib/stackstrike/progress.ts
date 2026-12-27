@@ -30,7 +30,7 @@ export function applyRun(progress: Progress, state: SimState): RunResult {
     runs: progress.runs + 1,
     bestWave: Math.max(progress.bestWave, state.wave.number),
     bestScore: Math.max(progress.bestScore, state.score),
-    escapes: progress.escapes + (state.status === "won" ? 1 : 0),
+    escapes: progress.escapes,
     medals: mergeMedals(progress.medals, earnedMedals(state)),
   };
   return {
@@ -50,14 +50,14 @@ function count(value: unknown): number {
 export function loadProgress(storage: Pick<Storage, "getItem"> | null = safeStorage()): Progress {
   try {
     const raw = storage?.getItem(STORAGE_KEY);
-    if (!raw) return { ...NEW_PROGRESS, medals: [] };
+    if (!raw) return NEW_PROGRESS;
     const data: unknown = JSON.parse(raw);
-    if (typeof data !== "object" || data === null) return { ...NEW_PROGRESS, medals: [] };
+    if (typeof data !== "object" || data === null) return NEW_PROGRESS;
     const record = data as Record<string, unknown>;
     const medals = Array.isArray(record.medals) ? record.medals.filter((id): id is string => typeof id === "string") : [];
     return { runs: count(record.runs), bestWave: count(record.bestWave), bestScore: count(record.bestScore), escapes: count(record.escapes), medals: mergeMedals([], medals) };
   } catch {
-    return { ...NEW_PROGRESS, medals: [] };
+    return NEW_PROGRESS;
   }
 }
 

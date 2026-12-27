@@ -2,13 +2,6 @@ import { SENSE } from "./content";
 import { distance } from "./geometry";
 import type { EnemyState, Vec } from "./types";
 
-export function angleDiff(from: number, to: number): number {
-  let diff = (to - from) % (Math.PI * 2);
-  if (diff > Math.PI) diff -= Math.PI * 2;
-  if (diff < -Math.PI) diff += Math.PI * 2;
-  return diff;
-}
-
 export function sensedEnemies(player: Vec, enemies: readonly EnemyState[]): { enemy: EnemyState; strength: number }[] {
   const out: { enemy: EnemyState; strength: number }[] = [];
   for (const enemy of enemies) {

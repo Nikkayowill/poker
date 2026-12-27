@@ -3,7 +3,6 @@ import type {
   Barricade,
   Door,
   EnemyDefinition,
-  OperatorDefinition,
   PickupKind,
   Prop,
   PropArt,
@@ -29,7 +28,7 @@ import { MAP_BLOCKS, MAP_DECOR, MAP_DOORS, MAP_DRESSING, MAP_FENCES, MAP_FLAT, M
 
 /** All tuning lives here. The sim reads these tables and never names a weapon or zombie, so a new one is a new row. */
 
-export const PLAIN_LOOK: WeaponLook = { projectile: 0xffe066, flash: 0xfff1a8, shotRate: 1, shotVolume: 1, tint: null };
+export const PLAIN_LOOK: WeaponLook = { projectile: 0xffe066, shotRate: 1, shotVolume: 1, tint: null };
 
 export const PACK = {
   cost: 5000,
@@ -46,10 +45,10 @@ export const BOX = {
 export const BURN = { perSecond: 30 };
 
 export const PERKS: Record<PerkId, PerkDefinition> = {
-  health: { id: "health", name: "Health Boost", cost: 2500, blurb: "Twice the health", color: 0xe84a5f, maxHealthMult: 2, earlyCost: 15000 },
-  reload: { id: "reload", name: "Speed Reload", cost: 3000, blurb: "Reloads in half the time", color: 0x4ad6a7, reloadMult: 0.5 },
-  tap: { id: "tap", name: "Double Tap", cost: 2000, blurb: "Fires a third faster", color: 0xf2b134, fireRateMult: 4 / 3 },
-  mule: { id: "mule", name: "Mule Kick", cost: 4000, blurb: "Carry a third gun", color: 0xb583ff, extraGuns: 1 },
+  health: { name: "Health Boost", cost: 2500, color: 0xe84a5f, maxHealthMult: 2, earlyCost: 15000 },
+  reload: { name: "Speed Reload", cost: 3000, color: 0x4ad6a7, reloadMult: 0.5 },
+  tap: { name: "Double Tap", cost: 2000, color: 0xf2b134, fireRateMult: 4 / 3 },
+  mule: { name: "Mule Kick", cost: 4000, color: 0xb583ff, extraGuns: 1 },
 };
 
 const TOP_GRADE: WeaponUpgrade = { name: "Top Grade", damageMult: 1, magazineMult: 1, reserveMult: 1, ammoCostMult: 1, look: PLAIN_LOOK };
@@ -80,7 +79,7 @@ export const WEAPONS: Record<string, WeaponDefinition> = {
       magazineMult: 1.6,
       reserveMult: 1.6,
       ammoCostMult: 2,
-      look: { projectile: 0x7be8ff, flash: 0x9ff0ff, shotRate: 0.8, shotVolume: 1.2, tint: 0x9fe8ff },
+      look: { projectile: 0x7be8ff, shotRate: 0.8, shotVolume: 1.2, tint: 0x9fe8ff },
     },
   },
   smg: {
@@ -105,7 +104,7 @@ export const WEAPONS: Record<string, WeaponDefinition> = {
       magazineMult: 1.5,
       reserveMult: 1.5,
       ammoCostMult: 2,
-      look: { projectile: 0xff7bd5, flash: 0xffa6e6, shotRate: 0.85, shotVolume: 1.2, tint: 0xffb3ec },
+      look: { projectile: 0xff7bd5, shotRate: 0.85, shotVolume: 1.2, tint: 0xffb3ec },
     },
   },
   shotgun: {
@@ -133,7 +132,7 @@ export const WEAPONS: Record<string, WeaponDefinition> = {
       knockbackMult: 1.5,
       staggerMult: 1.4,
       ammoCostMult: 2,
-      look: { projectile: 0xb583ff, flash: 0xcdaaff, shotRate: 0.75, shotVolume: 1.15, tint: 0xd2b8ff },
+      look: { projectile: 0xb583ff, shotRate: 0.75, shotVolume: 1.15, tint: 0xd2b8ff },
     },
   },
   boomstick: {
@@ -154,8 +153,8 @@ export const WEAPONS: Record<string, WeaponDefinition> = {
     stagger: 1.4,
     precision: 1.2,
     trait: { pierce: 99, fan: 0.62, shape: "wave" },
-    look: { projectile: 0xfff0a0, flash: 0xffe9a0, shotRate: 0.55, shotVolume: 1.5, tint: null },
-    upgrade: { ...TOP_GRADE, look: { projectile: 0xfff0a0, flash: 0xffe9a0, shotRate: 0.55, shotVolume: 1.5, tint: null } },
+    look: { projectile: 0xfff0a0, shotRate: 0.55, shotVolume: 1.5, tint: null },
+    upgrade: TOP_GRADE,
   },
   laserbeamer: {
     id: "laserbeamer",
@@ -175,8 +174,8 @@ export const WEAPONS: Record<string, WeaponDefinition> = {
     stagger: 0.1,
     precision: 1.5,
     trait: { pierce: 99, shape: "beam", cooldown: { lock: LASER_COOL, regen: 30 }, stream: { gap: 0.1 } },
-    look: { projectile: 0xff8a1e, flash: 0xffd9a0, shotRate: 1.6, shotVolume: 0.7, tint: null },
-    upgrade: { ...TOP_GRADE, look: { projectile: 0xff8a1e, flash: 0xffd9a0, shotRate: 1.6, shotVolume: 0.7, tint: null } },
+    look: { projectile: 0xff8a1e, shotRate: 1.6, shotVolume: 0.7, tint: null },
+    upgrade: TOP_GRADE,
   },
   mrfreeze: {
     id: "mrfreeze",
@@ -196,8 +195,8 @@ export const WEAPONS: Record<string, WeaponDefinition> = {
     stagger: 0,
     precision: 1.5,
     trait: { freeze: 2.5, shape: "ice", stream: { gap: 0.1 }, tank: true },
-    look: { projectile: 0x9fe8ff, flash: 0xd6f6ff, shotRate: 1.1, shotVolume: 0.9, tint: null },
-    upgrade: { ...TOP_GRADE, look: { projectile: 0x9fe8ff, flash: 0xd6f6ff, shotRate: 1.1, shotVolume: 0.9, tint: null } },
+    look: { projectile: 0x9fe8ff, shotRate: 1.1, shotVolume: 0.9, tint: null },
+    upgrade: TOP_GRADE,
   },
   flamethrower: {
     id: "flamethrower",
@@ -217,8 +216,8 @@ export const WEAPONS: Record<string, WeaponDefinition> = {
     stagger: 0,
     precision: 1,
     trait: { pierce: 99, burn: 4, shape: "flame", stream: { gap: 0.12 }, tank: true },
-    look: { projectile: 0xff9a2a, flash: 0xffc060, shotRate: 1.4, shotVolume: 0.6, tint: null },
-    upgrade: { ...TOP_GRADE, look: { projectile: 0xff9a2a, flash: 0xffc060, shotRate: 1.4, shotVolume: 0.6, tint: null } },
+    look: { projectile: 0xff9a2a, shotRate: 1.4, shotVolume: 0.6, tint: null },
+    upgrade: TOP_GRADE,
   },
   m4: {
     id: "m4",
@@ -238,23 +237,12 @@ export const WEAPONS: Record<string, WeaponDefinition> = {
     stagger: 0.1,
     precision: 3,
     trait: { pierce: 1, lockOn: 0.2, shape: "bolt" },
-    look: { projectile: 0xc9f4ff, flash: 0xe6fbff, shotRate: 1, shotVolume: 1, tint: null },
-    upgrade: { ...TOP_GRADE, look: { projectile: 0xc9f4ff, flash: 0xe6fbff, shotRate: 1, shotVolume: 1, tint: null } },
+    look: { projectile: 0xc9f4ff, shotRate: 1, shotVolume: 1, tint: null },
+    upgrade: TOP_GRADE,
   },
 };
 
-export const STORE_WEAPONS: WeaponDefinition[] = Object.values(WEAPONS).filter((gun) => !gun.special);
-
-export const OPERATORS: Record<string, OperatorDefinition> = {
-  vanguard: {
-    id: "vanguard",
-    name: "Vanguard",
-    maxHealth: 100,
-    moveSpeed: 165,
-    radius: 14,
-    startingWeapons: ["pistol"],
-  },
-};
+export const PLAYER = { maxHealth: 100, moveSpeed: 165, radius: 14, startingWeapons: ["pistol"] };
 
 /** `health` is for round 1; every later round multiplies it by `roundHealth`. */
 export const ENEMIES: Record<string, EnemyDefinition> = {
@@ -782,7 +770,6 @@ export const BOSS = {
   addsRing: 90,
   chargeMinRange: 140,
   chargeReach: 6,
-  dropsMaxAmmo: true,
 };
 
 const LAMPS: Lamp[] = [

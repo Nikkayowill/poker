@@ -31,7 +31,7 @@ const STEEL = 0x444a58;
 const STEEL_LIT = 0x686e7c;
 const INK = 0x16161c;
 
-export interface Holder {
+interface Holder {
   pos: Vec;
   aim: number;
   weaponId: string;

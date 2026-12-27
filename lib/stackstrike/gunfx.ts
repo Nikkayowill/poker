@@ -1,11 +1,11 @@
 import { WEAPONS } from "./content";
 import type { Vec } from "./types";
 
-export const GRAVITY = 950;
+const GRAVITY = 950;
 
 export type DebrisKind = "brass" | "shell" | "mag";
 
-export const BEAM_TRAIL = 220;
+const BEAM_TRAIL = 220;
 
 export function beamReach(travelled: number): number {
   return Math.min(BEAM_TRAIL, Math.max(0, travelled));
@@ -35,7 +35,7 @@ const DEBRIS = {
   mag: { restitution: 0.18, bounces: 1, lies: 8 },
 } as const;
 
-export const HELD_HEIGHT = 26;
+const HELD_HEIGHT = 26;
 
 const HARD_LANDING = 320;
 const SOFT_LANDING = 40;
@@ -163,8 +163,8 @@ export function stepPuff(puff: Puff, dt: number): void {
   puff.life -= dt;
 }
 
-export const KICK: Record<string, number> = { pistol: 2.2, smg: 1.1, shotgun: 5.5 };
-export const KICK_LIMIT = 7;
+const KICK: Record<string, number> = { pistol: 2.2, smg: 1.1, shotgun: 5.5 };
+const KICK_LIMIT = 7;
 const KICK_SETTLE = 16;
 
 export function addKick(kick: Vec, aim: number, weaponId: string): void {

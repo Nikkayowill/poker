@@ -4,7 +4,7 @@ import type { NetTransport } from "./transport";
 const EVENT = "m";
 const JOIN_TIMEOUT_MS = 8000;
 
-export function roomChannelName(code: string, topic: string): string {
+function roomChannelName(code: string, topic: string): string {
   return `stackdead:${code}:${topic}`;
 }
 

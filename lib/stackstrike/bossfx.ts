@@ -1,4 +1,5 @@
 import { mulberry32 } from "../seeded-random";
+import { clamp01 } from "./geometry";
 import type { Vec } from "./types";
 
 export interface Ring {
@@ -13,7 +14,7 @@ export interface Ring {
   width: number;
 }
 
-export interface RingLook {
+interface RingLook {
   radius: number;
   alpha: number;
   width: number;
@@ -63,7 +64,7 @@ export function sleepPose(clock: number, seed: number): Pose {
   return { x: 1, y: 1 + 0.025 * Math.sin(clock * 1.9 + seed), dx: 0, dy: 0 };
 }
 
-export interface Segment {
+interface Segment {
   x1: number;
   y1: number;
   x2: number;
@@ -151,8 +152,4 @@ export function dustRing(count: number, radius: number, roll: () => number): Spe
     out.push({ vx: Math.cos(angle) * pace, vy: Math.sin(angle) * pace, size: 6 + roll() * 7 });
   }
   return out;
-}
-
-function clamp01(value: number): number {
-  return Math.max(0, Math.min(1, value));
 }

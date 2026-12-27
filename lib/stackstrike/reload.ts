@@ -3,10 +3,10 @@
  * click lands when the animation seats the magazine.
  */
 
-export const SEAT_AT = 0.8;
+const SEAT_AT = 0.8;
 
 /** Seconds from the recording's start: `out` is the first click, `seat` the last. */
-export const RELOAD_WAV: Record<string, { out: number; seat: number }> = {
+const RELOAD_WAV: Record<string, { out: number; seat: number }> = {
   pistol: { out: 0.505, seat: 1.01 },
   smg: { out: 0.205, seat: 1.165 },
   shotgun: { out: 0.19, seat: 0.675 },
@@ -14,7 +14,7 @@ export const RELOAD_WAV: Record<string, { out: number; seat: number }> = {
   mrfreeze: { out: 0.25, seat: 1.0 },
 };
 
-export interface ReloadTimeline {
+interface ReloadTimeline {
   delay: number;
   out: number;
   seat: number;

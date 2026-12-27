@@ -1,8 +1,8 @@
 import { TOWN_BLOCKS, TOWN_HEIGHT, TOWN_LAMPS, TOWN_SPAWNS, TOWN_START, TOWN_WIDTH } from "./town-map";
 import { PACK } from "./content";
-import type { Arena, Block, GrenadeBuy, Lamp, PackMachine, PerkMachine, WallBuy } from "./types";
+import type { Arena, GrenadeBuy, Lamp, PackMachine, PerkMachine, Rect, WallBuy } from "./types";
 
-const walls: Block[] = TOWN_BLOCKS.map(([x, y, w, h]) => ({ x, y, w, h }));
+const walls: Rect[] = TOWN_BLOCKS.map(([x, y, w, h]) => ({ x, y, w, h }));
 
 const lamps: Lamp[] = TOWN_LAMPS.map(([x, y]) => ({ x, y, r: 150 }));
 

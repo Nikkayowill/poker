@@ -48,16 +48,6 @@ describe("a finished run", () => {
   });
 });
 
-describe("a run that ended on the bus", () => {
-  it("counts as an escape, and a death does not", () => {
-    const won = finished({ wave: 9, score: 7000 });
-    won.status = "won";
-    const out = applyRun(NEW_PROGRESS, won);
-    expect(out.progress.escapes).toBe(1);
-    expect(applyRun(out.progress, finished()).progress.escapes).toBe(1);
-  });
-});
-
 describe("reaching the town", () => {
   it("counts an escape when the bus arrives, and the run that ends there does not count it twice", () => {
     const arrived = recordEscape(NEW_PROGRESS);

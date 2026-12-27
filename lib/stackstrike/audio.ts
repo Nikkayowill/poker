@@ -7,7 +7,7 @@ import type { SimEvent, Vec } from "./types";
  * object only plays what this says. The files in public/stackstrike/audio are made by scripts/stackstrike-audio.py.
  */
 
-export const SOUND_GROUPS = {
+const SOUND_GROUPS = {
   "shot-pistol": ["shot-pistol-1", "shot-pistol-2", "shot-pistol-3"],
   "shot-smg": ["shot-smg-1", "shot-smg-2", "shot-smg-3"],
   "shot-shotgun": ["shot-shotgun-1", "shot-shotgun-2"],
@@ -32,9 +32,9 @@ export const SOUND_GROUPS = {
   "plank-crack": ["plank-crack-1", "plank-crack-2", "plank-crack-3"],
 } as const;
 
-export type SoundGroup = keyof typeof SOUND_GROUPS;
+type SoundGroup = keyof typeof SOUND_GROUPS;
 
-export const SINGLE_SOUNDS = [
+const SINGLE_SOUNDS = [
   "reload-pistol",
   "reload-smg",
   "reload-shotgun",
@@ -65,7 +65,7 @@ export const SINGLE_SOUNDS = [
 
 export const MUSIC_TRACKS = ["music-calm", "music-fight"] as const;
 
-export type SoundName = (typeof SINGLE_SOUNDS)[number] | (typeof SOUND_GROUPS)[SoundGroup][number];
+type SoundName = (typeof SINGLE_SOUNDS)[number] | (typeof SOUND_GROUPS)[SoundGroup][number];
 
 export const ALL_SOUNDS: readonly SoundName[] = [...SINGLE_SOUNDS, ...Object.values(SOUND_GROUPS).flat()];
 
@@ -107,17 +107,17 @@ export interface CueContext {
   roll: () => number;
 }
 
-export const PAIN_CHANCE = 0.3;
-export const PAIN_CHANCE_PRECISE = 0.6;
+const PAIN_CHANCE = 0.3;
+const PAIN_CHANCE_PRECISE = 0.6;
 
 const VOICE_RATE: Record<string, number> = { walker: 1, runner: 1.22, bloater: 0.72, spitter: 1.1, armored: 0.85, foreman: 0.55, butcher: 0.6, drover: 0.9 };
 
-export function voiceRate(defId: string): number {
+function voiceRate(defId: string): number {
   return VOICE_RATE[defId] ?? 1;
 }
 
 /** Each zombie keeps one pitch and a lean toward certain takes, by its id. */
-export function voiceOf(id: number | undefined): { pitch: number; lean: number } {
+function voiceOf(id: number | undefined): { pitch: number; lean: number } {
   if (id === undefined) return { pitch: 1, lean: 0 };
   const h = Math.imul(id + 1, 2654435761) >>> 0;
   const unit = (h % 1000) / 1000;
@@ -129,7 +129,7 @@ function ownRoll(lean: number, roll: () => number): number {
 }
 
 const PLAYER_GUN_VOLUME: Record<string, number> = { pistol: 0.6, smg: 0.65, shotgun: 0.9, boomstick: 0.9, laserbeamer: 0.5, mrfreeze: 0.6, flamethrower: 0.55, m4: 0.65 };
-const SHOT_GROUP: Record<string, SoundGroup> = { boomstick: "shot-shotgun", laserbeamer: "beam-fire", mrfreeze: "ice-fire", flamethrower: "flame-fire", m4: "shot-smg" };
+const SHOT_GROUP: Record<string, SoundGroup> = { smg: "shot-smg", shotgun: "shot-shotgun", boomstick: "shot-shotgun", laserbeamer: "beam-fire", mrfreeze: "ice-fire", flamethrower: "flame-fire", m4: "shot-smg" };
 
 const streamGap = (weaponId: string): number | undefined => WEAPONS[weaponId]?.trait?.stream?.gap;
 
@@ -164,10 +164,10 @@ export function drawCues(weaponId: string): Cue[] {
 }
 
 export function cuesFor(event: SimEvent, ctx: CueContext): Cue[] {
-  const near = (at: Vec) => hearing(ctx.listener, at, ctx.blocked(at));
+  const h = "pos" in event ? hearing(ctx.listener, event.pos, ctx.blocked(event.pos)) : { gain: 1, pan: 0 };
   switch (event.type) {
     case "shot": {
-      const group: SoundGroup = SHOT_GROUP[ctx.weaponId] ?? (ctx.weaponId === "smg" ? "shot-smg" : ctx.weaponId === "shotgun" ? "shot-shotgun" : "shot-pistol");
+      const group = SHOT_GROUP[ctx.weaponId] ?? "shot-pistol";
       const rate = ctx.shot?.rate ?? 1;
       const out = [cue(pick(group, ctx.roll()), (PLAYER_GUN_VOLUME[ctx.weaponId] ?? 0.6) * (ctx.shot?.volume ?? 1), { rate: rate * jitter(ctx.roll) })];
       if (streamGap(ctx.weaponId) !== undefined) return out;
@@ -181,7 +181,6 @@ export function cuesFor(event: SimEvent, ctx: CueContext): Cue[] {
     }
     case "hit": {
       if (event.target === "player") return [cue(pick("hit-player", ctx.roll()), 1), cue(pick("zombie-snarl", ctx.roll()), 0.8, { rate: jitter(ctx.roll, 0.12), delay: 0.03 })];
-      const h = near(event.pos);
       if (h.gain < AUDIBLE) return [];
       const voice = voiceOf(event.id);
       const out = [
@@ -200,35 +199,26 @@ export function cuesFor(event: SimEvent, ctx: CueContext): Cue[] {
       return [swing, cue(pick("knife-hit", ctx.roll()), 1, { rate: jitter(ctx.roll, 0.12), delay: 0.07 })];
     }
     case "bitewind": {
-      const h = near(event.pos);
       if (h.gain < AUDIBLE) return [];
       const voice = voiceOf(event.id);
       const group: SoundGroup = voice.lean < 0.5 ? "zombie-snarl" : "zombie-groan";
       return [cue(pick(group, ownRoll(voice.lean, ctx.roll)), 0.9 * h.gain, { rate: voiceRate(event.defId) * voice.pitch * 0.9 * jitter(ctx.roll, 0.08), pan: h.pan })];
     }
     case "spitwind": {
-      const h = near(event.pos);
       if (h.gain < AUDIBLE) return [];
       const voice = voiceOf(event.id);
       return [cue(pick("zombie-groan", ownRoll(voice.lean, ctx.roll)), 0.8 * h.gain, { rate: voiceRate("spitter") * voice.pitch * 1.15, pan: h.pan })];
     }
-    case "spit": {
-      const h = near(event.pos);
+    case "spit":
       return h.gain < AUDIBLE ? [] : [cue(pick("gore", ctx.roll()), 0.6 * h.gain, { rate: 1.5 + ctx.roll() * 0.2, pan: h.pan })];
-    }
-    case "spitburst": {
-      const h = near(event.pos);
+    case "spitburst":
       return h.gain < AUDIBLE ? [] : [cue(pick("gore", ctx.roll()), (event.hit ? 0.5 : 0.35) * h.gain, { rate: event.hit ? 1.1 : 1.35, pan: h.pan })];
-    }
     case "bite":
       // The hurt is the "hit" event that comes with it. A miss is silent.
       return [];
-    case "wall": {
-      const h = near(event.pos);
+    case "wall":
       return h.gain < AUDIBLE ? [] : [cue(pick("ricochet", ctx.roll()), 0.5 * h.gain, { rate: 0.9 + ctx.roll() * 0.25, pan: h.pan })];
-    }
     case "kill": {
-      const h = near(event.pos);
       if (h.gain < AUDIBLE) return [];
       const voice = voiceOf(event.id);
       return [
@@ -239,14 +229,10 @@ export function cuesFor(event: SimEvent, ctx: CueContext): Cue[] {
     case "overheat":
       return [cue("beam-overheat", 0.7)];
     case "reload": {
-      if (WEAPONS[ctx.weaponId]?.trait?.tank) {
-        const tank = reloadTimeline(ctx.weaponId, WEAPONS[ctx.weaponId]?.reloadDuration ?? 2.2);
-        return [cue("tank-refill", 0.7, { delay: tank.delay })];
-      }
-      const name = ctx.weaponId === "smg" ? "reload-smg" : ctx.weaponId === "shotgun" ? "reload-shotgun" : "reload-pistol";
+      const gun = WEAPONS[ctx.weaponId];
+      const name = gun?.trait?.tank ? "tank-refill" : ctx.weaponId === "smg" ? "reload-smg" : ctx.weaponId === "shotgun" ? "reload-shotgun" : "reload-pistol";
       // Started late enough that its last click is the magazine going in, where the animation puts it.
-      const line = reloadTimeline(ctx.weaponId, WEAPONS[ctx.weaponId]?.reloadDuration ?? 1.4);
-      return [cue(name, 0.7, { delay: line.delay })];
+      return [cue(name, 0.7, { delay: reloadTimeline(ctx.weaponId, gun?.reloadDuration ?? 1.4).delay })];
     }
     case "dry":
       return [cue("empty-click", 0.8)];
@@ -261,7 +247,6 @@ export function cuesFor(event: SimEvent, ctx: CueContext): Cue[] {
     case "carpenter":
       return [cue("pickup-small", 0.7), cue("swap", 0.7, { delay: 0.12 }), cue("swap", 0.7, { delay: 0.3 })];
     case "board": {
-      const h = near(event.pos);
       if (event.kind === "fix") return [cue(pick("plank-knock", ctx.roll()), 0.85, { rate: jitter(ctx.roll, 0.12) })];
       if (h.gain < AUDIBLE) return [];
       if (event.kind === "gone") {
@@ -291,37 +276,22 @@ export function cuesFor(event: SimEvent, ctx: CueContext): Cue[] {
       return [cue("alarm", 0.9, { rate: 0.7 }), cue(pick("zombie-snarl", ctx.roll()), 1, { rate: 0.5, delay: 0.25 }), cue(pick("shot-shotgun", ctx.roll()), 0.8, { rate: 0.5, delay: 0.1 })];
     case "rage":
       return [cue(pick("zombie-snarl", ctx.roll()), 1, { rate: 0.4 }), cue("alarm", 0.7, { rate: 0.55, delay: 0.15 }), cue(pick("shot-shotgun", ctx.roll()), 0.7, { rate: 0.45, delay: 0.3 })];
-    case "roar": {
-      const h = near(event.pos);
+    case "roar":
       return [cue(pick("zombie-snarl", ctx.roll()), Math.max(0.5, h.gain), { rate: 0.45, pan: h.pan }), cue(pick("zombie-snarl", ctx.roll()), Math.max(0.4, 0.8 * h.gain), { rate: 0.6, pan: h.pan, delay: 0.18 })];
-    }
-    case "slamwind": {
-      const h = near(event.pos);
+    case "slamwind":
       return [cue(pick("zombie-snarl", ctx.roll()), Math.max(0.5, h.gain), { rate: 0.4, pan: h.pan }), cue("alarm", 0.4 * Math.max(0.5, h.gain), { rate: 0.6, delay: 0.15 })];
-    }
-    case "slam": {
-      const h = near(event.pos);
+    case "slam":
       return [cue(pick("shot-shotgun", ctx.roll()), Math.max(0.6, h.gain), { rate: 0.35, pan: h.pan }), cue(pick("hit-player", ctx.roll()), Math.max(0.5, h.gain), { rate: 0.5, pan: h.pan, delay: 0.05 })];
-    }
-    case "leapwind": {
-      const h = near(event.pos);
+    case "leapwind":
       return [cue(pick("zombie-snarl", ctx.roll()), Math.max(0.4, h.gain), { rate: 0.9, pan: h.pan }), cue("alarm", 0.3 * Math.max(0.5, h.gain), { rate: 1.9, delay: 0.1 })];
-    }
-    case "scream": {
-      const h = near(event.pos);
+    case "scream":
       return [cue(pick("zombie-snarl", ctx.roll()), Math.max(0.6, h.gain), { rate: 1.3, pan: h.pan }), cue("alarm", 0.6 * Math.max(0.5, h.gain), { rate: 1.2, delay: 0.1 })];
-    }
-    case "puddle": {
-      const h = near(event.pos);
+    case "puddle":
       return [cue(pick("hit-player", ctx.roll()), 0.5 * Math.max(0.5, h.gain), { rate: 0.6, pan: h.pan })];
-    }
-    case "charge": {
-      const h = near(event.pos);
+    case "charge":
       return [cue(pick("zombie-snarl", ctx.roll()), Math.max(0.4, h.gain), { rate: 0.7, pan: h.pan }), cue("alarm", 0.35 * Math.max(0.5, h.gain), { rate: 1.6, delay: 0.1 })];
-    }
     case "bossdown":
       return [cue(pick("shot-shotgun", ctx.roll()), 1, { rate: 0.5 }), cue("round-end", 0.9, { delay: 0.3 }), cue("ui-confirm", 0.9, { delay: 0.7 }), cue("pickup-main", 0.8, { rate: 1.2, delay: 1 })];
-    case "won":
     case "town":
       return [cue("round-end", 0.9), cue("ui-confirm", 0.9, { delay: 0.4 })];
     case "pack":
@@ -338,20 +308,14 @@ export function cuesFor(event: SimEvent, ctx: CueContext): Cue[] {
       return [cue(pick("ricochet", ctx.roll()), 0.5, { rate: 1.8 })];
     case "denied":
       return [cue("empty-click", 0.7)];
-    case "barrel": {
-      const h = near(event.pos);
+    case "barrel":
       return [cue(pick("shot-shotgun", ctx.roll()), Math.max(0.35, 0.95 * h.gain), { rate: 0.62, pan: h.pan })];
-    }
     case "throw":
       return [cue("swap", 0.7, { rate: 1.5 }), cue(pick("knife-swing", ctx.roll()), 0.55, { rate: 0.7, delay: 0.08 })];
-    case "blast": {
-      const h = near(event.pos);
+    case "blast":
       return [cue(pick("shot-shotgun", ctx.roll()), Math.max(0.4, h.gain), { rate: 0.5, pan: h.pan }), cue("tail-shotgun", Math.max(0.3, 0.8 * h.gain), { delay: 0.05, pan: h.pan })];
-    }
-    case "burst": {
-      const h = near(event.pos);
+    case "burst":
       return h.gain < AUDIBLE ? [] : [cue(pick("shot-shotgun", ctx.roll()), 0.55 * h.gain, { rate: 0.85, pan: h.pan })];
-    }
     case "waveclear":
       return [cue("round-end", 0.7)];
     case "dead":
@@ -364,8 +328,8 @@ export function cuesFor(event: SimEvent, ctx: CueContext): Cue[] {
   }
 }
 
-export const GROAN_GAP = 3.2;
-export const GROAN_FLOOR = 0.7;
+const GROAN_GAP = 3.2;
+const GROAN_FLOOR = 0.7;
 
 export class Groaner {
   private wait = 1.5;
@@ -451,7 +415,7 @@ export interface MusicMix {
 export interface MusicInput {
   hunted: boolean;
   strain: number;
-  ending: "none" | "dead" | "won";
+  ending: "none" | "dead";
 }
 
 export const FADE_IN = 1.2;
@@ -472,8 +436,10 @@ function slew(from: number, to: number, seconds: number, dt: number): number {
   return from < to ? Math.min(to, from + step) : Math.max(to, from - step);
 }
 
+const SILENT: MusicMix = { calm: 0, fight: 0, ambient: 0, heartSlow: 0, heartFast: 0 };
+
 export class MusicDirector {
-  private mix: MusicMix = { calm: 0, fight: 0, ambient: 0, heartSlow: 0, heartFast: 0 };
+  private mix = SILENT;
   private hunting = false;
   private calm = 0;
 
@@ -485,14 +451,14 @@ export class MusicDirector {
       this.calm += dt;
       if (this.calm >= HUNT_HOLD) this.hunting = false;
     }
-    const over = input.ending !== "none";
-    const duck = input.ending === "dead" ? 0.12 : input.ending === "won" ? 0.7 : 1;
+    const over = input.ending === "dead";
+    const duck = over ? 0.12 : 1;
     const tension = Math.max(0, Math.min(1, (input.strain - 0.08) / 0.92));
 
     const target: MusicMix = {
       calm: this.hunting ? 0 : duck,
       fight: this.hunting ? duck : 0,
-      ambient: input.ending === "dead" ? 0.3 : 1,
+      ambient: over ? 0.3 : 1,
       heartSlow: over || this.hunting ? 0 : smoothstep(0.1, 0.55, tension) * (1 - smoothstep(0.5, 0.9, tension)),
       heartFast: over ? 0 : this.hunting ? 0.25 : smoothstep(0.45, 0.95, tension) * 0.85,
     };
@@ -505,7 +471,7 @@ export class MusicDirector {
   }
 
   reset(): void {
-    this.mix = { calm: 0, fight: 0, ambient: 0, heartSlow: 0, heartFast: 0 };
+    this.mix = SILENT;
     this.hunting = false;
     this.calm = 0;
   }

@@ -3,7 +3,7 @@ import type { HeldWeapon, PerkId, WeaponDefinition } from "./types";
 
 const cache = new Map<string, HeldWeapon>();
 
-export function resolveWeapon(base: WeaponDefinition, tier: number, perks: readonly PerkId[] = []): HeldWeapon {
+function resolveWeapon(base: WeaponDefinition, tier: number, perks: readonly PerkId[] = []): HeldWeapon {
   const key = `${base.id}:${tier}:${[...perks].sort().join(",")}`;
   const known = cache.get(key);
   if (known) return known;
@@ -19,10 +19,6 @@ function withPerks(weapon: HeldWeapon, perks: readonly PerkId[]): HeldWeapon {
     reloadDuration *= PERKS[id].reloadMult ?? 1;
   }
   return { ...weapon, fireRate, reloadDuration };
-}
-
-export function isSpecial(weapon: WeaponDefinition): boolean {
-  return weapon.special === true;
 }
 
 function upgraded(base: WeaponDefinition): HeldWeapon {

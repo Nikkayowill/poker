@@ -1,4 +1,4 @@
-export const CORPSE = { fall: 0.32, lie: 3, fade: 1.2 } as const;
+const CORPSE = { fall: 0.32, lie: 3, fade: 1.2 } as const;
 
 export const CORPSE_CAP = { normal: 24, low: 8 } as const;
 
@@ -8,7 +8,7 @@ export function hitSquash(left: number, total: number): { x: number; y: number }
   return { x: 1 + 0.16 * strength, y: 1 - 0.12 * strength };
 }
 
-export interface CorpsePose {
+interface CorpsePose {
   tilt: number;
   alpha: number;
   gone: boolean;
@@ -34,7 +34,7 @@ export function corpsePose(age: number, side: 1 | -1): CorpsePose {
   return { tilt, alpha: 1 - fading / CORPSE.fade, gone: false };
 }
 
-export interface Fleck {
+interface Fleck {
   vx: number;
   vy: number;
   size: number;

@@ -119,35 +119,42 @@ export function PartyScreen({ initialCode, onGesture, onBack, onStart, resume = 
     setBusy(false);
   };
 
-  const listenForStart = (session: GuestSession, roomCode: string) =>
-    session.onState(() => {
-      if (handedOver.current || session.playerId === null) return;
-      handedOver.current = true;
-      onStart({ room: roomCode, role: { kind: "guest", guest: session }, localPlayer: session.playerId, names: session.roster.map((entry) => entry.name) });
-    });
+  const followGuest = (session: GuestSession, roomCode: string) => {
+    offs.current.push(
+      session.onRoster((list) => setRoster(list)),
+      session.onClose((reason) => {
+        if (!handedOver.current) reset(closeMessage(reason));
+      }),
+      session.onState(() => {
+        if (handedOver.current || session.playerId === null) return;
+        handedOver.current = true;
+        onStart({ room: roomCode, role: { kind: "guest", guest: session }, localPlayer: session.playerId, names: session.roster.map((entry) => entry.name) });
+      }),
+    );
+  };
 
   useEffect(() => {
     if (!resume) return;
-    if (resume.role.kind === "host") {
-      offs.current.push(resume.role.host.onRoster((list) => setRoster(list)));
-      return;
-    }
-    const guest = resume.role.guest;
-    offs.current.push(guest.onRoster((list) => setRoster(list)));
-    offs.current.push(guest.onClose((reason) => { if (!handedOver.current) reset(closeMessage(reason)); }));
-    offs.current.push(listenForStart(guest, resume.room));
+    if (resume.role.kind === "host") offs.current.push(resume.role.host.onRoster((list) => setRoster(list)));
+    else followGuest(resume.role.guest, resume.room);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const host = async () => {
+  const connect = () => {
     const supabase = browserSupabase();
     if (!supabase) {
       setError("Playing together needs the online connection, which is not set up here.");
-      return;
+      return null;
     }
     onGesture();
     setBusy(true);
     setError("");
+    return supabase;
+  };
+
+  const host = async () => {
+    const supabase = connect();
+    if (!supabase) return;
     const roomCode = makeRoomCode();
     const session = createHost({ transport: realtimeTransport(supabase, roomCode), hostName: name || "Host" });
     hostRef.current = session;
@@ -169,23 +176,11 @@ export function PartyScreen({ initialCode, onGesture, onBack, onStart, resume = 
       setError("Room codes are five letters and numbers.");
       return;
     }
-    const supabase = browserSupabase();
-    if (!supabase) {
-      setError("Playing together needs the online connection, which is not set up here.");
-      return;
-    }
-    onGesture();
-    setBusy(true);
-    setError("");
+    const supabase = connect();
+    if (!supabase) return;
     const session = createGuest({ transport: realtimeTransport(supabase, roomCode), name: name || "Player" });
     guestRef.current = session;
-    offs.current.push(session.onRoster((list) => setRoster(list)));
-    offs.current.push(
-      session.onClose((reason) => {
-        if (!handedOver.current) reset(closeMessage(reason));
-      }),
-    );
-    offs.current.push(listenForStart(session, roomCode));
+    followGuest(session, roomCode);
     try {
       await session.join();
       setRoom(roomCode);

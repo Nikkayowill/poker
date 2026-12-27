@@ -95,6 +95,11 @@ const COVER: React.CSSProperties = {
   background: "#050506",
 };
 
+function leaveRoom(play: NetPlay | null): void {
+  if (play?.role.kind === "host") play.role.host.close();
+  else play?.role.guest.leave();
+}
+
 export function StackStrikeGame() {
   const pageRef = useRef<HTMLDivElement>(null);
   const hostRef = useRef<HTMLDivElement>(null);
@@ -106,7 +111,6 @@ export function StackStrikeGame() {
   const touch = useMedia("(pointer: coarse)");
   const portrait = useMedia("(orientation: portrait)") === true;
   const [begun, setBegun] = useState(false);
-  const started = begun;
   const [lobby, setLobby] = useState(false);
   const [net, setNet] = useState<NetPlay | null>(null);
   const netRef = useRef<NetPlay | null>(null);
@@ -151,22 +155,14 @@ export function StackStrikeGame() {
 
   const uprightPhone = touch === true && portrait;
 
-  useEffect(
-    () => () => {
-      const play = netRef.current;
-      if (!play) return;
-      if (play.role.kind === "host") play.role.host.close();
-      else play.role.guest.leave();
-    },
-    [],
-  );
+  useEffect(() => () => leaveRoom(netRef.current), []);
 
-  const toLobby = () => {
+  const stopRun = (toLobby: boolean) => {
     setEnded(false);
     setBegun(false);
     setSceneReady(false);
     setMinShown(false);
-    setLobby(true);
+    setLobby(toLobby);
   };
 
   useEffect(() => {
@@ -177,7 +173,7 @@ export function StackStrikeGame() {
       if (message) setLost(message);
     });
     const offRoster = guest.onRoster((_roster, phase) => {
-      if (phase === "lobby") toLobby();
+      if (phase === "lobby") stopRun(true);
     });
     return () => {
       offClose();
@@ -192,7 +188,7 @@ export function StackStrikeGame() {
 
   useEffect(() => {
     const host = hostRef.current;
-    if (touch === null || !started || !host) return;
+    if (touch === null || !begun || !host) return;
     let cancelled = false;
     let observer: ResizeObserver | null = null;
     let game: { destroy: (removeCanvas: boolean) => void } | null = null;
@@ -267,7 +263,7 @@ export function StackStrikeGame() {
       game = null;
       sceneRef.current = null;
     };
-  }, [touch, started]);
+  }, [touch, begun]);
 
   const goFullscreen = () => {
     if (touch) {
@@ -297,21 +293,16 @@ export function StackStrikeGame() {
   const playAgain = () => {
     if (net?.role.kind !== "host") return;
     net.role.host.rematch();
-    toLobby();
+    stopRun(true);
   };
 
   const backToMenu = () => {
     const play = netRef.current;
     netRef.current = null;
-    if (play?.role.kind === "host") play.role.host.close();
-    else play?.role.guest.leave();
+    leaveRoom(play);
     setNet(null);
     setLost("");
-    setEnded(false);
-    setLobby(false);
-    setBegun(false);
-    setSceneReady(false);
-    setMinShown(false);
+    stopRun(false);
   };
 
   return (
@@ -333,7 +324,7 @@ export function StackStrikeGame() {
         }}
       />
 
-      {started && (
+      {begun && (
         <Link
           href="/"
           style={{
@@ -350,7 +341,7 @@ export function StackStrikeGame() {
         </Link>
       )}
 
-      {started && (
+      {begun && (
         <button
           type="button"
           data-testid="stackstrike-sound"
@@ -370,9 +361,9 @@ export function StackStrikeGame() {
         </button>
       )}
 
-      {started && !(sceneReady && minShown) && <LoadingScreen />}
+      {begun && !(sceneReady && minShown) && <LoadingScreen />}
 
-      {touch !== null && !started && !lobby && (
+      {touch !== null && !begun && !lobby && (
         <TitleScreen
           touch={touch}
           progress={progress}
@@ -382,11 +373,11 @@ export function StackStrikeGame() {
         />
       )}
 
-      {touch !== null && !started && lobby && (
+      {touch !== null && !begun && lobby && (
         <PartyScreen key={net?.room ?? "new"} initialCode={inviteCode} onGesture={goFullscreen} onBack={() => setLobby(false)} onStart={startTogether} resume={net} />
       )}
 
-      {started && ended && net && !lost && (
+      {begun && ended && net && !lost && (
         <div data-testid="stackstrike-rematch" style={{ position: "absolute", left: 0, right: 0, bottom: "calc(14px + env(safe-area-inset-bottom))", zIndex: 4, display: "flex", justifyContent: "center", pointerEvents: "none" }}>
           {net.role.kind === "host" ? (
             <button type="button" data-testid="stackstrike-again" onClick={playAgain} style={{ ...PILL, pointerEvents: "auto", fontSize: 15, padding: "8px 28px", cursor: "pointer", background: "#7be820", color: "#06210f" }}>
@@ -418,20 +409,17 @@ export function StackStrikeGame() {
   );
 }
 
-const HOW_TO_TOUCH = [
-  "Left thumb moves. Touch the middle or right of the screen to shoot there. Hold to keep firing and slide to turn. A touch on a zombie locks on to it. The grenade button under the reload button lobs a frag: it goes off after a moment, so throw and run.",
-  "Zombies come into the yard and tear the boards off the windows. Stand at a window and hold USE to put the boards back: 10 points each.",
-  "Points buy things. Walk up to a gun on the wall and tap USE to buy it (or its ammo). The boarded door opens the east room. You carry two guns.",
-  "Zombies drop power-ups that only sit for a while. Walk over them: Insta-Kill, Double Points, Max Ammo, Carpenter (fixes every window) and Kaboom (kills them all).",
-  "Hold out as many rounds as you can. Your health comes back if you stay out of reach.",
-];
-const HOW_TO_DESKTOP = [
-  "WASD moves, the mouse aims, click fires (hold for automatic guns), R reloads, V knifes, G throws a frag, 1-2 or the wheel swaps guns.",
-  "Zombies come into the yard and tear the boards off the windows. Stand at a window and hold E to put the boards back: 10 points each.",
-  "Points buy things. Walk up to a gun on the wall and press E to buy it (or its ammo). The boarded door opens the east room. You carry two guns.",
-  "Zombies drop power-ups that only sit for a while. Walk over them: Insta-Kill, Double Points, Max Ammo, Carpenter (fixes every window) and Kaboom (kills them all).",
-  "Hold out as many rounds as you can. Your health comes back if you stay out of reach.",
-];
+function howToPlay(touch: boolean): string[] {
+  return [
+    touch
+      ? "Left thumb moves. Touch the middle or right of the screen to shoot there. Hold to keep firing and slide to turn. A touch on a zombie locks on to it. The grenade button under the reload button lobs a frag: it goes off after a moment, so throw and run."
+      : "WASD moves, the mouse aims, click fires (hold for automatic guns), R reloads, V knifes, G throws a frag, 1-2 or the wheel swaps guns.",
+    `Zombies come into the yard and tear the boards off the windows. Stand at a window and hold ${touch ? "USE" : "E"} to put the boards back: 10 points each.`,
+    `Points buy things. Walk up to a gun on the wall and ${touch ? "tap USE" : "press E"} to buy it (or its ammo). The boarded door opens the east room. You carry two guns.`,
+    "Zombies drop power-ups that only sit for a while. Walk over them: Insta-Kill, Double Points, Max Ammo, Carpenter (fixes every window) and Kaboom (kills them all).",
+    "Hold out as many rounds as you can. Your health comes back if you stay out of reach.",
+  ];
+}
 
 const TITLE_CSS = `
 @keyframes ss-drift { from { transform: scale(1.03) translate3d(0,0,0); } to { transform: scale(1.1) translate3d(-1.6%, -1%, 0); } }
@@ -448,7 +436,6 @@ const TITLE_CSS = `
 
 function TitleScreen({ touch, progress, onPlay, onTogether, inviteCode }: { touch: boolean; progress: Progress; onPlay: () => void; onTogether: () => void; inviteCode: string | null }) {
   const [help, setHelp] = useState(false);
-  const lines = touch ? HOW_TO_TOUCH : HOW_TO_DESKTOP;
   return (
     <div data-testid="stackstrike-gate" style={{ ...COVER, justifyContent: "flex-end", gap: 0, padding: 0, overflow: "hidden", background: "#0a0820" }}>
       <style>{TITLE_CSS}</style>
@@ -505,7 +492,7 @@ function TitleScreen({ touch, progress, onPlay, onTogether, inviteCode }: { touc
               overflowY: "auto",
             }}
           >
-            {lines.map((line) => (
+            {howToPlay(touch).map((line) => (
               <li key={line} style={{ marginBottom: 4 }}>
                 {line}
               </li>

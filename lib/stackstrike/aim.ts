@@ -60,16 +60,9 @@ export function leadPoint(from: Vec, target: { pos: Vec; vel: Vec }, speed: numb
   const a = vx * vx + vy * vy - speed * speed;
   const b = 2 * (dx * vx + dy * vy);
   const c = dx * dx + dy * dy;
-  let time: number;
-  if (vx === 0 && vy === 0) {
-    time = 0;
-  } else if (a >= -1e-9) {
-    // It outruns the bullet: no meeting point exists, so aim where it will be after a straight flight.
-    time = Math.sqrt(c) / speed;
-  } else {
-    time = (-b - Math.sqrt(Math.max(0, b * b - 4 * a * c))) / (2 * a);
-  }
-  time = Math.max(0, Math.min(MAX_LEAD_SECONDS, time));
+  // When it outruns the bullet no meeting point exists, so aim where it will be after a straight flight.
+  const meet = a >= -1e-9 ? Math.sqrt(c) / speed : (-b - Math.sqrt(Math.max(0, b * b - 4 * a * c))) / (2 * a);
+  const time = Math.max(0, Math.min(MAX_LEAD_SECONDS, meet));
   return { x: target.pos.x + vx * time, y: target.pos.y + vy * time };
 }
 
@@ -79,7 +72,7 @@ export function leadPoint(from: Vec, target: { pos: Vec; vel: Vec }, speed: numb
  */
 export const TAP_BUFFER = 0.12;
 
-export interface Trigger {
+interface Trigger {
   down: boolean;
   buffer: number;
 }

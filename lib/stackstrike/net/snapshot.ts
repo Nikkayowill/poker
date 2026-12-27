@@ -15,7 +15,7 @@ type Dropped = "arena" | "walls" | "enemies" | "projectiles" | "grenades" | "spi
 
 const NOT_SENT: readonly Dropped[] = ["arena", "walls", "enemies", "projectiles", "grenades", "spits", "wave", "events", "rng", "nextId"];
 
-export interface SnapshotBody {
+interface SnapshotBody {
   /** 2 is the Town Square. A host from before the town leaves it out. */
   chapter?: number;
   rest: Omit<SimState, Dropped>;

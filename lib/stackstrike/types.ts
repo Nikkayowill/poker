@@ -35,7 +35,7 @@ export interface WeaponDefinition {
   trait?: WeaponTrait;
 }
 
-export interface WeaponTrait {
+interface WeaponTrait {
   pierce?: number;
   fan?: number;
   freeze?: number;
@@ -48,11 +48,10 @@ export interface WeaponTrait {
   tank?: boolean;
 }
 
-export type ShotShape = "bolt" | "wave" | "beam" | "flame" | "ice";
+type ShotShape = "bolt" | "wave" | "beam" | "flame" | "ice";
 
 export interface WeaponLook {
   projectile: number;
-  flash: number;
   shotRate: number;
   shotVolume: number;
   tint: number | null;
@@ -77,15 +76,6 @@ export interface WeaponUpgrade {
 export interface HeldWeapon extends WeaponDefinition {
   tier: number;
   look: WeaponLook;
-}
-
-export interface OperatorDefinition {
-  id: string;
-  name: string;
-  maxHealth: number;
-  moveSpeed: number;
-  radius: number;
-  startingWeapons: string[];
 }
 
 export interface EnemyDefinition {
@@ -195,32 +185,24 @@ export interface BossTraits {
   keepsGoing?: boolean;
 }
 
-export type BossMove = "pounce" | "quake" | "call";
+type BossMove = "pounce" | "quake" | "call";
 
 export interface Room {
   id: string;
   rect: Rect;
 }
 
-export type WallStyle = "wall" | "crate" | "desk" | "shelf" | "case" | "console" | "machine" | "plant" | "pillar" | "plinth";
-
-export interface Block extends Rect {
-  style?: WallStyle;
-}
-
 export interface Disc {
   x: number;
   y: number;
   r: number;
-  style?: WallStyle;
 }
 
 export interface Poly {
   points: Vec[];
-  style?: WallStyle;
 }
 
-export type Wall = Block | Disc | Poly;
+export type Wall = Rect | Disc | Poly;
 
 export type PropArt = (typeof WORLD_ART)[number];
 
@@ -259,10 +241,8 @@ export interface Door {
 export type PerkId = "health" | "reload" | "tap" | "mule";
 
 export interface PerkDefinition {
-  id: PerkId;
   name: string;
   cost: number;
-  blurb: string;
   color: number;
   /** Sold without power for this much; the rest wait for the generator. */
   earlyCost?: number;
@@ -304,7 +284,7 @@ export interface GuardianPlace {
   fuse: string;
 }
 
-export interface FusePlace {
+interface FusePlace {
   id: string;
   pos: Vec;
   room: string;
@@ -350,7 +330,6 @@ export interface Arena {
   height: number;
   walls: Wall[];
   rooms: Room[];
-  fences?: Rect[];
   props: Prop[];
   spawns: Vec[];
   barrels?: Vec[];
@@ -365,7 +344,7 @@ export interface Arena {
   secret?: SecretRoom;
   lamps?: Lamp[];
   startRoom?: string;
-  ground?: { key: string; scale: number };
+  ground: { key: string; scale: number };
   water?: { x: number; y: number; w: number; h: number; flow: Vec }[];
   /** Only draws: the forest wall is what blocks. */
   fencePieces?: { x: number; y: number; angle: number }[];
@@ -386,7 +365,7 @@ export interface SecretRoom {
   guns: string[];
 }
 
-export interface BoxState {
+interface BoxState {
   owner: number;
   gun: string;
   rolling: number;
@@ -496,7 +475,7 @@ export interface BossAct {
   echoOuter?: number;
 }
 
-export interface PuddleState {
+interface PuddleState {
   id: number;
   pos: Vec;
   radius: number;
@@ -514,7 +493,7 @@ export interface BarrelState {
   health: number;
 }
 
-export interface PickupState {
+interface PickupState {
   id: number;
   kind: PickupKind;
   pos: Vec;
@@ -524,77 +503,61 @@ export interface PickupState {
 export type KillHow = "body" | "precision" | "melee";
 
 export type SimEvent =
-  | { type: "shot"; from: "player"; player: number; pos: Vec }
-  | { type: "hit"; pos: Vec; target: "player" | "enemy";  player?: number;  id?: number; precision?: boolean;  angle?: number }
+  | { type: "shot"; player: number; pos: Vec }
+  | { type: "hit"; pos: Vec; target: "player" | "enemy"; player?: number; id?: number; precision?: boolean; angle?: number }
   | { type: "melee"; player: number; pos: Vec; aim: number; hit: boolean }
-  /** A zombie has started rearing back to bite. `angle` is toward its target and `seconds` how long until it lands. */
-  | { type: "bitewind"; id: number; defId: string; pos: Vec; angle: number; seconds: number }
-  /** The bite has come down: it hurt the player, or missed because they had stepped clear. */
+  | { type: "bitewind"; id: number; defId: string; pos: Vec }
   | { type: "bite"; id: number; pos: Vec; angle: number; hit: boolean }
   | { type: "wall"; pos: Vec }
-  | { type: "kill"; id: number;  by: number | null; pos: Vec; defId: string; points: number; how: KillHow;  angle?: number }
+  | { type: "kill"; id: number; by: number | null; pos: Vec; defId: string; points: number; how: KillHow; angle?: number }
   | { type: "board"; pos: Vec; kind: "tear" | "fix" | "gone" }
-  | { type: "buy"; player: number; pos: Vec; what: "gun" | "ammo" | "door" | "grenade" }
+  | { type: "buy"; player: number; what: "gun" | "ammo" | "door" | "grenade" }
   | { type: "pack"; player: number; pos: Vec; name: string }
-  /** The player stepped into a portal and arrived at `to`. */
   | { type: "portal"; player: number; from: Vec; to: Vec; inside: boolean }
-  /** The box has been paid: it spins through guns. */
   | { type: "boxspin"; pos: Vec; seconds: number }
-  /** The box stopped on a gun, and it is on offer. */
-  | { type: "boxland"; pos: Vec; gun: string; name: string }
-  /** The player took the gun, or let it go. */
-  | { type: "boxtake"; player: number; pos: Vec; gun: string; name: string; taken: boolean }
-  /** A frozen zombie broke when the player swapped guns. */
-  | { type: "shatter"; pos: Vec; id: number }
+  | { type: "boxland"; pos: Vec; name: string }
+  | { type: "boxtake"; player: number; pos: Vec; name: string; taken: boolean }
+  | { type: "shatter"; pos: Vec }
   | { type: "perk"; player: number; pos: Vec; perk: PerkId; name: string }
   | { type: "power"; pos: Vec }
-  | { type: "log"; id: string; title: string; text: string; first: boolean }
+  | { type: "log"; title: string; text: string; first: boolean }
   | { type: "fuse"; pos: Vec; have: number; of: number }
-  | { type: "lockdown"; seconds: number }
+  | { type: "lockdown" }
   | { type: "eggdone"; pos: Vec }
   | { type: "bossrise"; pos: Vec; title: string }
   | { type: "bosswake"; pos: Vec; title: string }
   | { type: "rage"; pos: Vec; phase: number }
   | { type: "roar"; pos: Vec }
-  | { type: "charge"; pos: Vec; heading: number }
-  | { type: "leapwind"; id: number; pos: Vec; heading: number }
+  | { type: "charge"; pos: Vec }
+  | { type: "leapwind"; pos: Vec }
   | { type: "scream"; pos: Vec; radius: number }
   | { type: "puddle"; pos: Vec; radius: number }
-  | { type: "slamwind"; pos: Vec; radius: number }
+  | { type: "slamwind"; pos: Vec }
   | { type: "slam"; pos: Vec; radius: number }
-  | { type: "bossdown"; pos: Vec; title: string; last: boolean;  goesOn?: boolean }
-  | { type: "won" }
-  /** The bus has taken the players to the Town Square. */
+  | { type: "bossdown"; pos: Vec; title: string; last: boolean; goesOn?: boolean }
   | { type: "town" }
-  | { type: "denied"; player: number; pos: Vec; reason?: "points" | "power" | "fuses" | "owner" }
+  | { type: "denied"; player: number; reason?: "points" | "power" | "fuses" | "owner" }
   | { type: "maxammo" }
   | { type: "carpenter" }
   | { type: "reload"; player: number }
-  /** A gun with no reload ran its charge out and is cooling down. */
   | { type: "overheat" }
   | { type: "dry"; player: number }
   | { type: "pickup"; pos: Vec; kind: PickupKind }
-  | { type: "wave"; number: number;  finale?: boolean }
+  | { type: "wave"; number: number; finale?: boolean }
   | { type: "nuke"; pos: Vec }
   | { type: "barrel"; pos: Vec }
-  | { type: "throw"; player: number; pos: Vec; aim: number }
-  /** A spitter has started rearing back; the glob leaves in `seconds`. */
-  | { type: "spitwind"; id: number; pos: Vec; angle: number; seconds: number }
+  | { type: "throw"; player: number }
+  | { type: "spitwind"; id: number; pos: Vec; angle: number }
   | { type: "spit"; id: number; pos: Vec; angle: number }
-  /** A glob landed: on the player, or on a wall or the ground. */
   | { type: "spitburst"; pos: Vec; hit: boolean }
-  /** A grenade went off. */
   | { type: "blast"; pos: Vec; radius: number }
   | { type: "burst"; pos: Vec; radius: number }
   /** `flawless` is the bonus paid when nobody was hurt all round. */
   | { type: "waveclear"; number: number; flawless?: number }
-  /** A player is down. `dead` follows when the last one goes. */
   | { type: "down"; player: number }
-  /** `player` got `target` back on their feet. */
   | { type: "revive"; player: number; target: number; pos: Vec }
   /** Nobody got to `player` in time: they sit out until the next round. */
-  | { type: "bleedout"; player: number; pos: Vec }
-  /** `player` is back for a new round, beside the party. */
+  | { type: "bleedout"; player: number }
   | { type: "respawn"; player: number; pos: Vec }
   | { type: "dead" };
 
@@ -619,20 +582,20 @@ export interface ProjectileState {
   shape?: ShotShape;
 }
 
-export interface WaveState {
+interface WaveState {
   number: number;
   queue: string[];
   spawnIn: number;
   breakLeft: number;
 }
 
-export interface BarricadeState {
+interface BarricadeState {
   id: string;
   boards: number;
   fix: number;
 }
 
-export interface EggState {
+interface EggState {
   fuses: string[];
   stage: "hunting" | "lockdown" | "boss" | "done";
   left: number;
@@ -649,7 +612,7 @@ export interface GrenadeState {
   spin: number;
 }
 
-export interface RunStats {
+interface RunStats {
   meleeKills: number;
   precisionKills: number;
   blastKills: number;
@@ -664,7 +627,7 @@ export interface SimState {
   arena: Arena;
   walls: Wall[];
   time: number;
-  status: "playing" | "dead" | "won";
+  status: "playing" | "dead";
   wave: WaveState;
   barricades: BarricadeState[];
   doorsOpen: string[];
@@ -692,7 +655,6 @@ export interface SimState {
   shotsFired: number;
   shotsHit: number;
   damageTaken: number;
-  endedAt: number | null;
   rng: number;
   nextId: number;
 }

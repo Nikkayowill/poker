@@ -24,7 +24,7 @@ export function frameFor(facing: Facing, walked: number, moving: boolean): numbe
   return ROWS[facing] * COLUMNS + column;
 }
 
-export interface LookDefinition {
+interface LookDefinition {
   sheets: string[];
   scale: number;
 }
@@ -62,7 +62,7 @@ export const FEET = 20;
 export const BODY_ORIGIN = { x: 0.5, y: 0.62 };
 
 /** Pixels in the gun's own drawing: grip hand, other hand, where the shot leaves, where the case comes out. */
-export interface GunArt {
+interface GunArt {
   w: number;
   h: number;
   grip: Vec;
@@ -94,11 +94,11 @@ const RIG: Record<Facing, { shoulders: Vec[]; hand: Vec; foreshorten: number }> 
 
 const bodyPoint = (point: Vec): Vec => ({ x: (point.x - FRAME * BODY_ORIGIN.x) * PEOPLE_SCALE, y: (point.y - FRAME * BODY_ORIGIN.y) * PEOPLE_SCALE });
 
-export function handAt(aim: number): Vec {
+function handAt(aim: number): Vec {
   return bodyPoint(RIG[facingFor(aim)].hand);
 }
 
-export const ARM_ART = { upper: 8.5, fore: 7 };
+const ARM_ART = { upper: 8.5, fore: 7 };
 
 export interface ArmPose {
   upperAngle: number;
@@ -111,7 +111,7 @@ export interface ArmPose {
   stretch: number;
 }
 
-export function solveArm(shoulder: Vec, hand: Vec, bend: 1 | -1, scale = 1): ArmPose {
+function solveArm(shoulder: Vec, hand: Vec, bend: 1 | -1, scale = 1): ArmPose {
   const upper = ARM_ART.upper * PEOPLE_SCALE * scale;
   const fore = ARM_ART.fore * PEOPLE_SCALE * scale;
   const dx = hand.x - shoulder.x;
@@ -149,7 +149,7 @@ const HIDDEN_HANDS: Vec[] = [{ x: 29, y: 25 }, { x: 35, y: 25 }];
 
 export const gunHidden = (aim: number): boolean => facingFor(aim) === "up";
 
-export function armsAt(aim: number, rear: Vec, front: Vec): HeldArms {
+function armsAt(aim: number, rear: Vec, front: Vec): HeldArms {
   const facing = facingFor(aim);
   const { foreshorten } = RIG[facing];
   const shoulders = RIG[facing].shoulders.map(bodyPoint);
@@ -168,7 +168,7 @@ export function armsAt(aim: number, rear: Vec, front: Vec): HeldArms {
   return { rear: solveArm(rearShoulder, rear, bendOf(rearShoulder), foreshorten), front: solveArm(frontShoulder, front, bendOf(frontShoulder), foreshorten), frontBehind: false, allBehind: false };
 }
 
-export const GUN_FORESHORTEN = 0.45;
+const GUN_FORESHORTEN = 0.45;
 
 export function gunProjection(rotation: number): { angle: number; length: number } {
   const across = Math.cos(rotation);
@@ -187,7 +187,7 @@ export function gunPointAt(hand: Vec, rotation: number, flipped: boolean, id: st
   };
 }
 
-export function gunPoint(body: Vec, aim: number, id: string, pixel: Vec): Vec {
+function gunPoint(body: Vec, aim: number, id: string, pixel: Vec): Vec {
   const hand = handAt(aim);
   return gunPointAt({ x: body.x + hand.x, y: body.y + hand.y }, aim, Math.cos(aim) < 0, id, pixel);
 }
@@ -200,7 +200,7 @@ export function portAt(body: Vec, aim: number, id: string): Vec {
   return gunPoint(body, aim, id, (GUN_ART[id] ?? GUN_ART.pistol).port);
 }
 
-export const MAX_STRETCH = 1.08;
+const MAX_STRETCH = 1.08;
 
 export interface Hold {
   hand: Vec;

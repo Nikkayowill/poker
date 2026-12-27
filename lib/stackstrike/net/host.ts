@@ -13,11 +13,10 @@ const STEPS_PER_SNAPSHOT = Math.max(1, Math.round(1 / (STEP_SECONDS * SNAPSHOT_H
 const MAX_PENDING_EVENTS = 240;
 const START_REMINDER_EVERY = SNAPSHOT_HZ * 2;
 
-export interface HostOptions {
+interface HostOptions {
   transport: NetTransport;
   hostName?: string;
   arena?: Arena;
-  operatorId?: string;
   now?: () => number;
   random?: () => number;
 }
@@ -55,7 +54,7 @@ function pulses(held: PlayerInput): PlayerInput {
 }
 
 export function createHost(options: HostOptions): HostSession {
-  const { transport, arena = ARENA, operatorId = "vanguard" } = options;
+  const { transport, arena = ARENA } = options;
   const now = options.now ?? Date.now;
   const random = options.random ?? Math.random;
   const hostName = cleanName(options.hostName, "Host");
@@ -81,9 +80,11 @@ export function createHost(options: HostOptions): HostSession {
   const newPid = () => `p${Math.floor(random() * 36 ** 6).toString(36).padStart(6, "0")}`;
   const send = (message: HostMessage) => transport.send(MAIN_TOPIC, message);
 
+  const bySeat = () => [...guests.values()].sort((a, b) => a.seat - b.seat);
+
   function roster(): RosterEntry[] {
     const list: RosterEntry[] = [{ pid: "host", seat: 0, name: hostName }];
-    for (const guest of [...guests.values()].sort((a, b) => a.seat - b.seat)) list.push({ pid: guest.pid, seat: guest.seat, name: guest.name });
+    for (const guest of bySeat()) list.push({ pid: guest.pid, seat: guest.seat, name: guest.name });
     return list;
   }
 
@@ -229,12 +230,12 @@ export function createHost(options: HostOptions): HostSession {
     },
     start() {
       if (phase !== "lobby" || !opened) throw new Error("The run can only start from an open lobby");
-      const seated = [...guests.values()].sort((a, b) => a.seat - b.seat);
+      const seated = bySeat();
       const seed = (random() * 2 ** 31) >>> 0;
       seated.forEach((guest, index) => {
         guest.playerId = index + 1;
       });
-      const created = createState(seed, operatorId, arena, undefined, seated.length + 1);
+      const created = createState(seed, arena, undefined, seated.length + 1);
       state = created;
       phase = "playing";
       startMessage = { t: "start", seed, seating: [{ pid: "host", playerId: 0 }, ...seated.map((guest) => ({ pid: guest.pid, playerId: guest.playerId }))] };

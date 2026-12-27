@@ -28,10 +28,9 @@ The server chooses rarity from cast quality and bait. Depth weights species with
 two-minute window, so asking again does not give another roll. If the first answer never arrives, the fight still
 runs, and the fish on the card can differ from the one in the fight.
 
-## Before it goes live
+## Deployment
 
-Apply `supabase/migrations/20261227164815_stackacres_fish_and_fish_log.sql` first. Without it the new fish are refused
-by the item check, and the energy and bait are handed back. It only adds, so the current code runs against it unchanged.
+The fish and Fish Log migration `20261227164815` is already live, as recorded in the sprint tracker. The gear and depth update needs no new migration.
 
 ## Art and sound
 

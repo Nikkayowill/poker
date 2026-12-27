@@ -17,15 +17,16 @@ export const JONAH: Persona = {
     "Bruno swings by the quay. We don't say much. Best kind of company.",
   ],
   needs: [
-    { say: "Is that corn? Sweet corn's the best bait there is. Don't tell the fish.", when: has("corn") },
+    { say: "Is that corn? Save me an ear. Save your radishes for bait.", when: has("corn") },
     { say: "Now THAT is a fine lookin' fish fry!", when: has("fish_fry") },
     "Fish fry and chowder go to the shelter off the Supply Board!",
     "Catch 'em, cook 'em, send 'em to the shelter. Easy as pie.",
     "Catfish stew counts too. Folks at the shelter love it.",
-    "Bluegill, trout, catfish. I know where every one of 'em hides.",
+    "Bluegill up top, trout in the middle, catfish on the bottom. I wrote it down in your Fish Log.",
   ],
   story: [
     "Grew up on my daddy's farm. I can still drive a tractor in my sleep.",
+    "Dad used to leave a row of radishes just for the dock. Now I do it too.",
     "Trout's like a mule. Gotta be patient or it won't budge.",
     { say: "Wasn't easy after we lost the farm. But the river took me in.", minTalks: 3 },
     { say: "You take time to show me stuff. Most don't. That means a lot.", minTalks: 5 },

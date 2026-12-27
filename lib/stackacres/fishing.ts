@@ -42,6 +42,24 @@ export function isFishSpecies(value: string): value is FishSpecies {
   return (FISH_SPECIES as readonly string[]).includes(value);
 }
 
+export const FISHING_DEPTHS = ["surface", "midwater", "bottom"] as const;
+export type FishingDepth = (typeof FISHING_DEPTHS)[number];
+export const DEPTH_LABEL = { surface: "Surface", midwater: "Midwater", bottom: "Bottom" } as const;
+
+/** Best depth in the game. Every species can still visit the other layers. */
+export const FISH_DEPTH: Readonly<Record<FishSpecies, FishingDepth>> = {
+  bluegill: "surface", perch: "midwater", trout: "midwater", bass: "surface", carp: "bottom",
+  walleye: "midwater", catfish: "bottom", pike: "midwater", eel: "bottom", koi: "surface", sturgeon: "bottom",
+  herring: "surface", mackerel: "midwater", flounder: "bottom", striped_bass: "midwater", snapper: "bottom",
+  pufferfish: "surface", squid: "bottom", tuna: "midwater", marlin: "surface",
+};
+
+export function biteWeight(species: FishSpecies, depth?: FishingDepth): number {
+  // Higher rarities have a wider spread in sell prices. Keep each depth within the cast value budget.
+  const boost = FISH[species].rarity === "common" ? 3 : 1.5;
+  return FISH[species].weight * (depth === FISH_DEPTH[species] ? boost : 1);
+}
+
 export const FISHING_WATERS = ["lake", "harbour"] as const;
 export type FishingWater = (typeof FISHING_WATERS)[number];
 
@@ -156,6 +174,7 @@ export interface CastConditions {
   readonly night: boolean;
   readonly bait: boolean;
   readonly cast: CastTier;
+  readonly depth?: FishingDepth;
 }
 
 /** The fish of one rarity that are about right now. Never empty (fishing.test.ts). */
@@ -167,7 +186,7 @@ export function fishAbout(rarity: FishRarity, water: FishingWater, night: boolea
 }
 
 /** Which fish a cast gets. Takes the RNG as a parameter so a test can hand it a fixed sequence. */
-export function pickCaughtFish(random: () => number, { water, night, bait, cast }: CastConditions): FishSpecies {
+export function pickCaughtFish(random: () => number, { water, night, bait, cast, depth }: CastConditions): FishSpecies {
   const odds = CAST_RARITY[cast][bait ? "bait" : "plain"];
   const roll = random() * 100;
   let acc = 0;
@@ -179,9 +198,9 @@ export function pickCaughtFish(random: () => number, { water, night, bait, cast 
     if (roll < acc) break;
   }
   const about = fishAbout(rarity, water, night);
-  let left = random() * about.reduce((sum, species) => sum + FISH[species].weight, 0);
+  let left = random() * about.reduce((sum, species) => sum + biteWeight(species, depth), 0);
   for (const species of about) {
-    left -= FISH[species].weight;
+    left -= biteWeight(species, depth);
     if (left < 0) return species;
   }
   return about[about.length - 1];

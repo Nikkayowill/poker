@@ -1,10 +1,11 @@
+import { LEGENDS } from "@/lib/stackacres/fishing-trips";
 /**
  * The fight: the Phaser side of lib/stackacres/fishing-gauge.ts.
  *
  * That pure module holds every rule (how the fish swims, how the net falls, what a
  * miss costs). This file only draws it: the water rises over the farm, and the whole
- * screen is the lake or the harbour with the fish on the line, the net under the
- * player's thumb and a brass tube filling up beside it.
+ * screen is the lake or harbour with a depth band for the rod or a net to lift.
+ * A brass tube fills as the player lands the fish.
  *
  * A SECOND SCENE rather than more methods on TopdownScene (../stackacres-td/scene.ts):
  * it wants its own camera and its own clock, and the farm must not redraw per frame of
@@ -31,10 +32,13 @@ import {
   gaugeAccuracy,
   gaugeOverlap,
   gaugeTension,
+  netReady,
+  pullNet,
   stepFishingGauge,
   type FishingGaugeState,
 } from "@/lib/stackacres/fishing-gauge";
 import { FISH, FISH_RARITIES, rarityStars, type FishSpecies, type FishingWater } from "@/lib/stackacres/fishing";
+import type { FishingGear } from "@/lib/stackacres/toolbelt";
 import fishArt from "@/lib/stackacres-td/fish-art.json";
 import { castSwishSound, floatPlopSound, perfectCastSound, reelSpeed, reelStop, underwaterStart, underwaterStop, waterSound } from "@/lib/audio/stackacres-sfx";
 import { paintDepths, paintShaft, paintSky, paintVignette, waterLight, waterPalette, type WaterLight, type WaterPalette } from "./fishing-water";
@@ -61,6 +65,10 @@ const PAPER_EDGE = 0xb9854e;
 const WOOD_INK = 0x3a2230;
 
 interface FishingGaugeSceneOptions {
+  readonly legend?: boolean;
+  readonly precision?: boolean;
+  readonly heirloom?: boolean;
+  readonly gear: FishingGear;
   /** The fish on the line: what is drawn, how it swims and how hard it is to land. */
   readonly species: FishSpecies;
   readonly water: FishingWater;
@@ -83,7 +91,7 @@ interface FishingGaugeSceneOptions {
 
 export interface FishingGaugeSceneCallbacks {
   /** The fish is in the net. The shell's cue to POST `catch-fish`. */
-  onLanded?: (species: FishSpecies) => void;
+  onLanded?: (species: FishSpecies, accuracy: number) => void;
   onEscaped?: (species: FishSpecies) => void;
   /** True once the water hides the farm, false when it starts to go back down. */
   onCovered?: (covered: boolean) => void;
@@ -188,6 +196,7 @@ export class FishingGaugeScene extends Phaser.Scene {
   private drift = 0;
   private driftV = 0;
 
+  private rodZone!: Phaser.GameObjects.Graphics;
   private netMesh!: Phaser.GameObjects.TileSprite;
   private netGlow!: Phaser.GameObjects.Rectangle;
   private netFloats!: Phaser.GameObjects.TileSprite;
@@ -204,9 +213,10 @@ export class FishingGaugeScene extends Phaser.Scene {
   private tubeX = 0;
   private tubeTop = 0;
   private tubeH = 0;
-  private hint!: Phaser.GameObjects.Container;
-  private heldMs = 0;
-  private idleMs = 0;
+  private guide!: Phaser.GameObjects.Container;
+  private cue!: Phaser.GameObjects.Text;
+  private counter!: Phaser.GameObjects.Text;
+  private cueWidth = 0;
   private alertMark!: Phaser.GameObjects.Text;
   private banner!: Phaser.GameObjects.Text;
   private sparks: Phaser.GameObjects.Image[] = [];
@@ -221,7 +231,7 @@ export class FishingGaugeScene extends Phaser.Scene {
     this.random = options.random ?? Math.random;
     this.light = waterLight(options.hour);
     this.palette = waterPalette(options.water, this.light);
-    this.state = createFishingGaugeState(options.species, this.random, options.fishingLevel ?? 0);
+    this.state = createFishingGaugeState(options.species, this.random, options.fishingLevel ?? 0, options.gear, options);
   }
 
   /** Lets the shell swap handlers without rebuilding the scene. */
@@ -299,7 +309,7 @@ export class FishingGaugeScene extends Phaser.Scene {
     const { h } = this;
     this.surface = Math.round(Math.max(26, h * 0.12) + this.safe.top);
     this.ceilY = this.surface + 12;
-    this.floorY = Math.round(h - Math.max(34, this.safe.bottom + 28));
+    this.floorY = Math.round(h - this.safe.bottom - Math.max(34, 54 * this.options.dpr / this.zoomBy));
     // Upright, the tube stands to the left of the net, so the net sits a little right of the middle.
     this.centreX = Math.round(this.w * (this.w < 260 ? 0.56 : 0.5));
     const art = fishArt[this.options.species];
@@ -309,7 +319,7 @@ export class FishingGaugeScene extends Phaser.Scene {
     this.buildWater();
     this.buildScenery();
     this.buildLife();
-    this.buildNet();
+    if (this.state.net) this.buildNet();
     this.buildHud();
   }
 
@@ -501,6 +511,8 @@ export class FishingGaugeScene extends Phaser.Scene {
     for (const ghost of this.ghosts) ghost.setVisible(false).setTint(palette.under);
     this.fish = swimmer(7);
     if (this.light !== "day") this.fish.setTint(this.light === "night" ? 0xc4d2f2 : 0xfff0dc);
+    if (this.state.net) return;
+    this.rodZone = this.keep(this.add.graphics().setDepth(6));
     this.line = this.keep(this.add.graphics().setDepth(7.1));
     this.hook = this.keep(this.add.image(0, 0, "sa-water", "hook").setOrigin(0.5, 0).setDepth(7.2).setVisible(false));
   }
@@ -552,7 +564,7 @@ export class FishingGaugeScene extends Phaser.Scene {
 
     // The fish's name and how rare it is.
     const def = FISH[options.species];
-    const name = this.words(0, 0, options.known ? def.label : "???", 24, "#3a2230");
+    const name = this.words(0, 0, options.legend ? LEGENDS[options.water].name : options.known ? def.label : "???", 24, "#3a2230");
     const g = this.keep(this.add.graphics());
     const x = Math.round(5 + safe.left);
     const y = Math.round(5 + safe.top);
@@ -584,14 +596,23 @@ export class FishingGaugeScene extends Phaser.Scene {
     this.tubeCap = this.keep(this.add.image(this.tubeX, 0, "sa-water", "bubble1").setOrigin(0.5, 0.5));
     this.hud.add([middle, upper, lower, this.tubeFill, this.tubeShade, this.tubeLid, this.tubeShine, this.tubeCap]);
 
-    // What to do, until they are doing it.
-    const say = this.words(0, 0, "HOLD to raise the net", 18, "#3a2230").setOrigin(0.5, 0.5);
-    const pad = this.keep(this.add.graphics());
-    const padW = Math.round(say.displayWidth + 16);
-    const padH = Math.round(say.displayHeight + 8);
-    this.plate(pad, -Math.round(padW / 2), -Math.round(padH / 2), padW, padH);
-    this.hint = this.keep(this.add.container(this.centreX, Math.round((this.surface + safe.top) / 2), [pad, say]));
-    this.hud.add(this.hint);
+    // A fixed readout below the playable water. Keeping the instruction
+    // and progress together prevents the net timer hiding a low fish.
+    const unit = options.dpr / this.zoomBy;
+    const w = Math.min(this.w - safe.left - safe.right - 12, 390 * unit);
+    const h = 38 * unit;
+    const countW = (this.state.net ? 98 : 68) * unit;
+    const base = this.keep(this.add.graphics());
+    base.fillStyle(0x141e2e, 0.97).fillRoundedRect(0, 0, w, h, 5);
+    base.lineStyle(1, 0xe7b973).strokeRoundedRect(0, 0, w, h, 5);
+    base.lineStyle(1, 0x658793).lineBetween(w - countW, 6 * unit, w - countW, h - 6 * unit);
+    this.cueWidth = w - countW - 12 * unit;
+    this.cue = this.words((w - countW) / 2, h / 2, "", 17, "#fff4dc").setOrigin(.5);
+    this.counter = this.words(w - countW / 2, h / 2, "", 16, "#ffdf90").setOrigin(.5);
+    this.guide = this.keep(this.add.container((this.w + safe.left - safe.right - w) / 2,
+      this.h - safe.bottom - h - 6 * unit, [base, this.cue, this.counter]));
+    this.hud.add(this.guide);
+    this.updateGuide();
 
     this.alertMark = this.words(0, 0, "!", 34, "#ffd84a", 6).setOrigin(0.5, 1).setDepth(19).setVisible(false);
     this.banner = this.words(this.centreX, Math.round(this.surface + (this.floorY - this.surface) * 0.42), "", 44, "#ffe07a", 8)
@@ -630,9 +651,7 @@ export class FishingGaugeScene extends Phaser.Scene {
     const before = this.state;
     if (this.started && !this.outcome) {
       this.state = stepFishingGauge(before, delta, this.holding, this.random);
-      // The reel the world started on the bite: cranked hard while the player
-      // holds to lift the net, back to a slow click when they let go.
-      reelSpeed(this.holding ? 1 : 0.2);
+      if (!this.state.net) reelSpeed(this.holding ? 1 : 0.2);
       if (this.state.tellMs > 0 && before.tellMs === 0) this.warn();
       if (this.state.bolting && !before.bolting) this.bolt();
       if (this.state.phase !== "playing") this.resolve(this.state.phase);
@@ -640,11 +659,11 @@ export class FishingGaugeScene extends Phaser.Scene {
     this.moveWater(time, dt);
     this.drawRain(time);
     if (!this.outcome) this.moveFish(time, dt);
-    this.moveNet(time, dt);
-    this.drawLine(time);
+    this.moveTarget(time, dt);
+    if (!this.state.net) this.drawLine(time);
     this.drawTube(time);
     this.moveBubbles(time, dt);
-    this.moveHint(time, delta);
+    this.updateGuide();
     if (this.started && !this.closing && !this.options.reducedMotion) {
       this.jolt = Math.max(0, this.jolt - dt * 5);
       const kick = Math.round(this.jolt * BLEED);
@@ -749,7 +768,7 @@ export class FishingGaugeScene extends Phaser.Scene {
   private moveFish(time: number, dt: number): void {
     const { state } = this;
     const still = this.options.reducedMotion;
-    const covering = gaugeOverlap(state) > 0;
+    const covering = state.net ? netReady(state) : gaugeOverlap(state) > 0;
     this.missMs = covering ? 0 : this.missMs + dt * 1000;
     // Comes toward the rod while the net is on it, pulls away when it is not.
     const wants: 1 | -1 = state.bolting || (this.missMs > 450 && this.started) ? -1 : 1;
@@ -813,14 +832,28 @@ export class FishingGaugeScene extends Phaser.Scene {
     return [this.fish.x + dx * cos - dy * sin, this.fish.y + dx * sin + dy * cos];
   }
 
-  private moveNet(time: number, dt: number): void {
+  private moveTarget(time: number, dt: number): void {
     const { state, netW, centreX } = this;
-    const covering = gaugeOverlap(state) > 0 && !this.outcome;
+    const covering = state.net ? netReady(state) : gaugeOverlap(state) > 0 && !this.outcome;
     this.glow += ((covering ? 1 : 0) - this.glow) * Math.min(1, dt * 12);
     const high = Math.round(state.barSpan * (this.floorY - this.ceilY));
     // A dropped net sinks below the fish and lies on the bed, in front of it, so there is always something to raise.
     const top = Math.min(this.floorY - 5, Math.round(this.yFor(state.barPos + state.barSpan) + this.netLift));
     const left = Math.round(centreX - netW / 2);
+    if (!state.net) {
+      const zone = this.rodZone.clear();
+      if (this.outcome) return;
+      const colour = covering ? 0xffdd70 : 0xa3f7ff;
+      zone.fillStyle(colour, 0.14 + this.glow * 0.15).fillRect(left, top, netW, high);
+      for (const y of [top, top + high - 2]) {
+        zone.fillStyle(0x143449, 0.8).fillRect(left, y - 1, netW, 4);
+        zone.fillStyle(colour).fillRect(left, y, netW, 2);
+        const tick = y === top ? y : y - 4;
+        zone.fillRect(left, tick, 3, 6).fillRect(left + netW - 3, tick, 3, 6);
+      }
+      return;
+    }
+    this.netFloats.setTint(covering ? 0xffdf40 : 0xffffff);
     const warm = Phaser.Display.Color.Interpolate.ColorWithColor(
       Phaser.Display.Color.ValueToColor(0xd8e6e2),
       Phaser.Display.Color.ValueToColor(0xfff3a8),
@@ -833,7 +866,7 @@ export class FishingGaugeScene extends Phaser.Scene {
       .setTint(Phaser.Display.Color.GetColor(warm.r, warm.g, warm.b))
       .setAlpha(0.34 + this.glow * 0.3);
     this.netMesh.tilePositionX = Math.round(Math.sin(time / 900) * 1.5);
-    this.netGlow.setPosition(left, top).setSize(netW, high).setFillStyle(0xfff0a0, this.glow * (0.13 + 0.03 * Math.sin(time / 90)));
+    this.netGlow.setPosition(left, top).setSize(netW, high).setFillStyle(0xfff0a0, covering ? 0.42 : 0);
     this.netFloats.setPosition(left, top);
     this.netLeads.setPosition(left, top + high);
     this.netPoles.forEach((part, i) => {
@@ -852,8 +885,11 @@ export class FishingGaugeScene extends Phaser.Scene {
 
   private drawLine(time: number): void {
     const g = this.line.clear();
-    if (this.lineGone || !this.fish.visible) return;
+    if (this.lineGone) return;
+    this.hook.setVisible(this.fish.visible);
+    if (!this.fish.visible) return;
     const [mx, my] = this.mouth();
+    this.hook.setPosition(Math.round(mx), Math.round(my)).setFlipX(this.fish.scaleX < 0);
     const fromX = this.centreX + Math.min(this.w * 0.42, 150);
     const covering = gaugeOverlap(this.state) > 0;
     const taut = this.state.bolting || this.state.tellMs > 0 || covering;
@@ -893,16 +929,30 @@ export class FishingGaugeScene extends Phaser.Scene {
     this.tubeCap.setPosition(this.tubeX + Math.round(Math.sin(time / 260)), foot - high).setVisible(high > 3);
   }
 
-  private moveHint(time: number, delta: number): void {
-    if (this.holding) {
-      this.heldMs += delta;
-      this.idleMs = 0;
-    } else this.idleMs += delta;
-    const wanted = !this.outcome && (this.heldMs < 900 || this.idleMs > 2_200);
-    this.hint.setAlpha(Phaser.Math.Clamp(this.hint.alpha + (wanted ? delta : -delta) / 220, 0, 1));
-    const nudge = !this.holding && !this.options.reducedMotion ? Math.round(Math.abs(Math.sin(time / 320)) * 2) : 0;
-    // Up in the sky, clear of the fish and the net it is talking about.
-    this.hint.setY(Math.round((this.surface + this.safe.top) / 2) - nudge);
+  private updateGuide(): void {
+    this.guide.setVisible(!this.outcome);
+    if (this.outcome) return;
+    const state = this.state;
+    const net = state.net;
+    const above = state.fishPos + FISH_MARKER_SPAN / 2 > state.barPos + state.barSpan / 2;
+    const ready = net ? netReady(state) : gaugeOverlap(state) >= .5;
+    let cue: string;
+    if (net) {
+      cue = net.resetMs ? (net.missed ? "Missed! −1 sec" : "Good pull!")
+        : ready ? "Release now!" : this.holding ? (above ? "Lift to the fish" : "Let the net fall") : "Hold to lift the net";
+    } else {
+      cue = state.elapsedMs < 1400 ? "Hold to lift · Let go to drop" : ready ? "Keep fish in gold" : above ? "Hold to reel up" : "Let go to drop";
+    }
+    if (cue !== this.cue.text) {
+      this.cue.setText(cue).setScale(1 / this.zoomBy);
+      if (this.cue.displayWidth > this.cueWidth) this.cue.setScale(this.cueWidth / this.cue.width);
+    }
+    const ink = ready ? "#ffdf70" : "#fff4dc";
+    if (this.cue.style.color !== ink) this.cue.setColor(ink);
+    const score = net ? `${net.pulls}/${net.needed} · ${Math.ceil(net.remainingMs / 1000)}s` : `${Math.round(state.progress * 100)}%`;
+    if (this.counter.text !== score) this.counter.setText(score);
+    const tint = net && net.remainingMs < 3000 ? "#ff9987" : "#96f3cf";
+    if (this.counter.style.color !== tint) this.counter.setColor(tint);
   }
 
   // ------------------------------------------------------------------- effects
@@ -970,16 +1020,21 @@ export class FishingGaugeScene extends Phaser.Scene {
 
     const landed = phase === "landed";
     const perfect = landed && gaugeAccuracy(this.state) >= PERFECT_FIGHT;
-    this.banner.setText(landed ? (perfect ? "Perfect catch!" : "Got it!") : "It got away");
+    this.banner.setText(landed && this.options.legend ? "Tagged & released!" : landed ? (perfect ? "Perfect catch!" : "Got it!") : "It got away");
     this.banner.setColor(landed ? (perfect ? "#fff2a0" : "#ffe07a") : "#e8eef6");
     // A narrow phone gets the same words a little smaller.
     const fit = Math.min(1, (this.w - 16) / this.banner.displayWidth);
     const size = this.banner.scale * fit;
 
-    if (landed) this.callbacks.onLanded?.(this.options.species);
+    if (landed) this.callbacks.onLanded?.(this.options.species, gaugeAccuracy(this.state));
     else this.callbacks.onEscaped?.(this.options.species);
 
     const hold = landed ? LANDED_HOLD_MS : ESCAPED_HOLD_MS;
+    if (landed && this.options.legend && !this.state.net) {
+      reelStop();
+      this.lineGone = true;
+      this.hook.setVisible(false);
+    }
     if (this.options.reducedMotion) {
       this.banner.setAlpha(1).setScale(size);
       if (!landed) this.fish.setVisible(false);
@@ -988,7 +1043,18 @@ export class FishingGaugeScene extends Phaser.Scene {
     }
     this.banner.setScale(size * 0.4);
     this.tweens.add({ targets: this.banner, alpha: 1, scale: size, duration: 240, ease: "Back.easeOut" });
-    if (landed) this.haulUp(perfect);
+    if (landed && this.options.legend) {
+      perfectCastSound();
+      this.puff(this.fish.x, this.fish.y, 16, 48);
+      this.fish.setScale(1, 1).setAngle(0);
+      this.tweens.add({
+        targets: this.fish, x: this.w + 200, duration: hold, ease: "Quad.easeIn",
+        onUpdate: () => {
+          this.swim = (this.swim + 0.45) % SWIM_FRAMES;
+          this.fish.setFrame(`${this.options.species}_${Math.floor(this.swim)}`);
+        },
+      });
+    } else if (landed) this.haulUp(perfect);
     else this.breakFree();
     this.time.delayedCall(hold, () => this.close());
   }
@@ -1028,10 +1094,12 @@ export class FishingGaugeScene extends Phaser.Scene {
   /** The line snaps back up and it is gone into the dark. */
   private breakFree(): void {
     reelStop();
-    this.lineGone = true;
-    const [mx, my] = this.mouth();
-    this.hook.setPosition(mx, my).setVisible(true);
-    this.tweens.add({ targets: this.hook, y: this.surface - 20, x: mx + 30, angle: 200, duration: 620, ease: "Quad.easeIn" });
+    if (!this.state.net) {
+      this.lineGone = true;
+      const [mx, my] = this.mouth();
+      this.hook.setPosition(mx, my).setVisible(true);
+      this.tweens.add({ targets: this.hook, y: this.surface - 20, x: mx + 30, angle: 200, duration: 620, ease: "Quad.easeIn" });
+    }
     this.puff(this.fish.x, this.fish.y, 12, 30);
     castSwishSound();
     this.facing = -1;
@@ -1094,7 +1162,17 @@ export class FishingGaugeScene extends Phaser.Scene {
   }
 
   release(): void {
+    if (!this.holding) return;
     this.holding = false;
+    if (!this.started || this.outcome || !this.state.net) return;
+    const before = this.state;
+    this.state = pullNet(before);
+    if (this.state.phase !== "playing") this.resolve(this.state.phase);
+    else if (this.state.progress > before.progress) {
+      floatPlopSound();
+      this.puff(this.fish.x, this.fish.y, 8, 20);
+      this.twinkle(this.fish.x, this.fish.y);
+    }
   }
 
   /** Where the fight stands, for a test to play it. */
@@ -1117,7 +1195,8 @@ export class FishingGaugeScene extends Phaser.Scene {
     };
     const up = (event: PointerEvent): void => {
       event.stopPropagation();
-      this.holding = false;
+      if (event.type === "pointercancel") this.holding = false;
+      else this.release();
     };
     const presses = (event: KeyboardEvent): boolean => event.key === " " || event.key === "Enter" || event.key === "ArrowUp";
     const keyDown = (event: KeyboardEvent): void => {
@@ -1130,7 +1209,7 @@ export class FishingGaugeScene extends Phaser.Scene {
       this.hold();
     };
     const keyUp = (event: KeyboardEvent): void => {
-      if (presses(event)) this.holding = false;
+      if (presses(event)) this.release();
     };
     const blur = (): void => {
       this.holding = false;
@@ -1139,7 +1218,7 @@ export class FishingGaugeScene extends Phaser.Scene {
     host.addEventListener("pointerdown", down, { capture: true, passive: false });
     host.addEventListener("pointerup", up, { capture: true });
     host.addEventListener("pointercancel", up, { capture: true });
-    window.addEventListener("pointerup", blur);
+    window.addEventListener("pointerup", up);
     window.addEventListener("keydown", keyDown, { passive: false });
     window.addEventListener("keyup", keyUp);
     window.addEventListener("blur", blur);
@@ -1148,7 +1227,7 @@ export class FishingGaugeScene extends Phaser.Scene {
       host.removeEventListener("pointerdown", down, { capture: true });
       host.removeEventListener("pointerup", up, { capture: true });
       host.removeEventListener("pointercancel", up, { capture: true });
-      window.removeEventListener("pointerup", blur);
+      window.removeEventListener("pointerup", up);
       window.removeEventListener("keydown", keyDown);
       window.removeEventListener("keyup", keyUp);
       window.removeEventListener("blur", blur);

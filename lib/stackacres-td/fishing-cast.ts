@@ -1,6 +1,7 @@
 /** The cast: everything between tapping the dock and the gauge coming up. */
 
 import rig from "./fishing-rig.json";
+import { NORTH_ROD_FRAMES } from "./north-rod";
 
 export type CastSide = "left" | "right" | "up" | "down";
 
@@ -30,6 +31,7 @@ export const FLOAT_DY = -2;
 export const BOBBER_BOB_PX = 1.5;
 export const BOBBER_BOB_MS = 900;
 
+export const BITE_DIP_PX = 4;
 export const BITE_SHAKE_PX = 2;
 export const BITE_SHAKE_MS = 220;
 
@@ -51,10 +53,16 @@ export function castAnims(): CastAnim[] {
   const anims: CastAnim[] = [];
   for (const side of CAST_SIDES) {
     const frames = (beat: RodBeat, first = 0, last = rig[beat][side].tips.length - 1) => range(rig[beat][side].from + first, rig[beat][side].from + last);
-    anims.push({ key: castAnimKey("cast", side), frames: frames("throw", SWING_FROM_FRAME), frameMs: CAST_FRAME_MS, repeat: 0, yoyo: false });
-    anims.push({ key: castAnimKey("nibble", side), frames: frames("wait"), frameMs: REST_FRAME_MS, repeat: -1, yoyo: false });
-    anims.push({ key: castAnimKey("tension", side), frames: FIGHT.map(([beat, i]) => rig[beat][side].from + i), frameMs: TENSION_FRAME_MS, repeat: -1, yoyo: false });
-    anims.push({ key: castAnimKey("reel", side), frames: frames("caught", 0, BRING_IN_FRAMES - 1), frameMs: REEL_FRAME_MS, repeat: 0, yoyo: false });
+    const sequence = side === "up" ? NORTH_ROD_FRAMES : {
+      cast: frames("throw", SWING_FROM_FRAME),
+      nibble: frames("wait"),
+      tension: FIGHT.map(([beat, i]) => rig[beat][side].from + i),
+      reel: frames("caught", 0, BRING_IN_FRAMES - 1),
+    };
+    anims.push({ key: castAnimKey("cast", side), frames: sequence.cast, frameMs: CAST_FRAME_MS, repeat: 0, yoyo: false });
+    anims.push({ key: castAnimKey("nibble", side), frames: sequence.nibble, frameMs: REST_FRAME_MS, repeat: -1, yoyo: false });
+    anims.push({ key: castAnimKey("tension", side), frames: sequence.tension, frameMs: TENSION_FRAME_MS, repeat: -1, yoyo: false });
+    anims.push({ key: castAnimKey("reel", side), frames: sequence.reel, frameMs: REEL_FRAME_MS, repeat: 0, yoyo: false });
   }
   return anims;
 }
@@ -66,7 +74,7 @@ export function castAnimKey(beat: CastBeat, side: CastSide): string {
 }
 
 export function rodOutFrame(side: CastSide): string {
-  return String(rig.wait[side].from);
+  return String(side === "up" ? NORTH_ROD_FRAMES.nibble[0] : rig.wait[side].from);
 }
 
 export function rollNibbleMs(random: () => number = Math.random): number {
@@ -86,10 +94,10 @@ const MOORED: Readonly<Record<string, readonly { left: number; right: number; to
   ],
 };
 
-/** The same spot, or the water just below the boat it would have landed in. */
-export function besideBoats(area: string, spot: { x: number; y: number }): { x: number; y: number } {
-  const boat = MOORED[area]?.find((b) => spot.x > b.left && spot.x < b.right && spot.y > b.top && spot.y < b.bottom);
-  return boat ? { x: spot.x, y: boat.bottom } : spot;
+export function clearOfBoats(area: string, spot: { x: number; y: number }, halfWidth: number, above: number, below: number): boolean {
+  return !MOORED[area]?.some((boat) =>
+    spot.x + halfWidth >= boat.left && spot.x - halfWidth <= boat.right &&
+    spot.y + below >= boat.top && spot.y - above <= boat.bottom);
 }
 
 /** Where the float lands, `reach` map pixels out on the side he cast to (`castReach`). */
@@ -119,6 +127,7 @@ export const ROD_TIP: Readonly<Record<string, { x: number; y: number }>> = Objec
 );
 
 export function aimFrame(side: CastSide): string {
+  if (side === "up") return String(NORTH_ROD_FRAMES.aim);
   return String(rig.throw[side].from + (side === "down" ? 0 : ROD_UP_FRAME));
 }
 
@@ -133,8 +142,8 @@ export function castPowerAt(heldMs: number): number {
 export const CAST_MIN_REACH = 24;
 export const CAST_MAX_REACH = 88;
 
-export function castReach(power: number): number {
-  return CAST_MIN_REACH + (CAST_MAX_REACH - CAST_MIN_REACH) * Math.min(1, Math.max(0, power));
+export function castReach(power: number, near = CAST_MIN_REACH, far = CAST_MAX_REACH): number {
+  return near + (far - near) * Math.min(1, Math.max(0, power));
 }
 
 export const CAST_RELEASE_FRAME = 4;
@@ -145,3 +154,27 @@ export function castApex(reach: number): number {
 }
 
 export const REEL_IN_MS = 360;
+
+/** The net leaves the farmer's hands bundled and spreads flat as the weights fly out. */
+export function netSpread(progress: number): { x: number; y: number } {
+  const open = Math.min(1, Math.max(0, progress));
+  return { x: 0.3 + 0.7 * open, y: 0.6 + 0.4 * open };
+}
+
+export function netHand(stand: { x: number; y: number }, side: CastSide): { x: number; y: number } {
+  if (side === "up") return { x: stand.x + 6, y: stand.y - 7 };
+  return {
+    x: stand.x + (side === "left" ? -8 : side === "right" ? 8 : 0),
+    y: stand.y - (side === "down" ? 7 : 10),
+  };
+}
+
+/** The leading edge of the folded net meets the hand, where the rope stays tied. */
+export function netBundle(stand: { x: number; y: number }, side: CastSide) {
+  const grip = netHand(stand, side);
+  return side === "up" ? { x: grip.x + 5, y: grip.y } : grip;
+}
+
+export function tackleDepth(feet: number, side: CastSide, offset: number): number {
+  return feet + (side === "up" ? -offset : offset);
+}

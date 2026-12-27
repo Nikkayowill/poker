@@ -15,6 +15,7 @@ const ART: Readonly<Record<SmartIcon, readonly [file: string, w: number, h: numb
   axe: ["tool-axe", 32, 32],
   pick: ["tool-pick", 32, 32],
   rod: ["tool-rod", 32, 32],
+  net: ["tool-net", 32, 32],
   bag: ["tool-bag", 32, 32],
   shop: ["glyph-shop", 22, 18],
   open: ["glyph-open", 20, 18],
@@ -33,7 +34,7 @@ export function StackAcresMuiIcon({ name, className }: { name: SmartIcon; classN
     <span
       aria-hidden="true"
       className={clsx("sa-mui", className)}
-      style={{ "--mui": `url("${BASE}/${file}.png")`, width: w, height: h } as CSSProperties}
+      style={{ "--mui": `url("${BASE}/${file}.${name === "net" ? "svg" : "png"}")`, width: w, height: h } as CSSProperties}
     />
   );
 }

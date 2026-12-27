@@ -5,7 +5,7 @@ import { useEffect, useRef } from "react";
 import { PATH_STONE_COST } from "@/lib/stackacres/cobblestone";
 import { FENCE_WOOD_COST } from "@/lib/stackacres/fences";
 import { SPRINKLER_DEFS, SPRINKLER_KINDS, type SprinklerKind } from "@/lib/stackacres/sprinklers";
-import type { BeltTool } from "@/lib/stackacres/toolbelt";
+import { BELT_TOOL_DEFS, WATER_TOOLS, type BeltTool, type FishingGear } from "@/lib/stackacres/toolbelt";
 import { StackAcresIcon } from "./stackacres-icon";
 import { StackAcresMuiIcon } from "./stackacres-mui-icon";
 
@@ -20,7 +20,7 @@ interface StackAcresBagProps {
   onPickFence: () => void;
   onPickSprinkler: (kind: SprinklerKind) => void;
   onPickPath: () => void;
-  onPickRod: () => void;
+  onPickGear: (gear: FishingGear) => void;
   onToggleBait: () => void;
   onClose: () => void;
 }
@@ -40,7 +40,7 @@ export function StackAcresBag({
   onPickFence,
   onPickSprinkler,
   onPickPath,
-  onPickRod,
+  onPickGear,
   onToggleBait,
   onClose,
 }: StackAcresBagProps) {
@@ -60,8 +60,43 @@ export function StackAcresBag({
       <button type="button" className="sa-bag-close" aria-label="Close" onClick={onClose}>
         ×
       </button>
+      {nearWater && (
+        <>
+          {WATER_TOOLS.map((gear) => (
+            <button
+              key={gear}
+              ref={gear === "rod" ? firstRef : undefined}
+              type="button"
+              className={clsx("sa-bag-row", { "is-held": held === gear })}
+              aria-pressed={held === gear}
+              onClick={() => onPickGear(gear)}
+            >
+              <StackAcresMuiIcon name={gear} />
+              <span className="sa-bag-text">
+                <strong>{BELT_TOOL_DEFS[gear].label}</strong>
+                <span>{BELT_TOOL_DEFS[gear].hint}</span>
+              </span>
+            </button>
+          ))}
+          <button
+            type="button"
+            className={clsx("sa-bag-row", { "is-held": baitOn && baitHeld > 0, "is-spent": baitHeld === 0 })}
+            role="switch"
+            aria-checked={baitOn && baitHeld > 0}
+            title={baitHeld > 0 ? `${baitHeld} left. Brings up rarer fish.` : "Grow Radishes to use as bait."}
+            disabled={baitHeld === 0}
+            onClick={onToggleBait}
+          >
+            <StackAcresIcon name="ico-radish" size={24} />
+            <span className="sa-bag-text">
+              <strong>Radish bait: {baitOn && baitHeld > 0 ? "on" : "off"}</strong>
+              <span>{baitHeld > 0 ? `${baitHeld} left. Brings up rarer fish.` : "Grow Radishes to use as bait."}</span>
+            </span>
+          </button>
+        </>
+      )}
       {canBuild && (
-        <button type="button" ref={firstRef} className="sa-bag-row sa-bag-action" title="Place a building or move one already on the farm." onClick={onOpenBuild}>
+        <button type="button" ref={nearWater ? undefined : firstRef} className="sa-bag-row sa-bag-action" title="Place a building or move one already on the farm." onClick={onOpenBuild}>
           <StackAcresMuiIcon name="build" />
           <span className="sa-bag-text">
             <strong>Build &amp; arrange</strong>
@@ -71,7 +106,7 @@ export function StackAcresBag({
       )}
       <button
         type="button"
-        ref={canBuild ? undefined : firstRef}
+        ref={canBuild || nearWater ? undefined : firstRef}
         className={clsx("sa-bag-row", { "is-held": held === "fence" })}
         aria-pressed={held === "fence"}
         title={`${FENCE_WOOD_COST} Wood a piece`}
@@ -116,37 +151,6 @@ export function StackAcresBag({
           <span>Lay a path. {PATH_STONE_COST} Stone a piece, back when you pick it up.</span>
         </span>
       </button>
-      {nearWater && (
-        <>
-          <button
-            type="button"
-            className={clsx("sa-bag-row", { "is-held": held === "rod" })}
-            aria-pressed={held === "rod"}
-            onClick={onPickRod}
-          >
-            <StackAcresMuiIcon name="rod" />
-            <span className="sa-bag-text">
-              <strong>Rod</strong>
-              <span>Cast into any open water.</span>
-            </span>
-          </button>
-          <button
-            type="button"
-            className={clsx("sa-bag-row", { "is-held": baitOn && baitHeld > 0, "is-spent": baitHeld === 0 })}
-            role="switch"
-            aria-checked={baitOn && baitHeld > 0}
-            title={baitHeld > 0 ? `${baitHeld} left. Brings up rarer fish.` : "Grow Radishes to use as bait."}
-            disabled={baitHeld === 0}
-            onClick={onToggleBait}
-          >
-            <StackAcresIcon name="ico-radish" size={24} />
-            <span className="sa-bag-text">
-              <strong>Radish bait: {baitOn && baitHeld > 0 ? "on" : "off"}</strong>
-              <span>{baitHeld > 0 ? `${baitHeld} left. Brings up rarer fish.` : "Grow Radishes to use as bait."}</span>
-            </span>
-          </button>
-        </>
-      )}
     </div>
   );
 }

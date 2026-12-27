@@ -7,6 +7,13 @@ describe("desktop farm controls", () => {
     expect(movementForKeys(new Set(["ArrowUp"]), DEFAULT_BINDINGS)).toEqual({ x: 0, y: -1 });
     expect(movementForKeys(new Set(["KeyA", "ArrowRight"]), DEFAULT_BINDINGS)).toBeNull();
   });
+  it("adds a net shortcut beside the rod and respects a previous binding on 9", () => {
+    expect(actionForKey("Digit8", DEFAULT_BINDINGS)).toBe("tool8");
+    expect(actionForKey("Digit9", DEFAULT_BINDINGS)).toBe("tool9");
+    expect(actionForKey("Numpad9", DEFAULT_BINDINGS)).toBe("tool9");
+    const old = { ...DEFAULT_BINDINGS, use: "Digit9", tool9: undefined };
+    expect(parseBindings(JSON.stringify(old))).toMatchObject({ use: "Digit9", tool9: "" });
+  });
   it("remaps movement and use without losing arrows", () => {
     const bindings = { ...DEFAULT_BINDINGS, up: "KeyI", use: "Space" };
     expect(actionForKey("KeyW", bindings)).toBeUndefined();

@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
   CAST_SWEEP_MS,
-  besideBoats,
+  clearOfBoats,
   castPowerAt,
   castSideFor,
   isCancellable,
+  netHand,
+  netSpread,
   type CastPhase,
 } from "./fishing-cast";
 
@@ -35,11 +37,20 @@ describe("the power bar", () => {
   });
 });
 
-describe("besideBoats", () => {
-  it("drops the float in the water below a moored boat, and leaves any other spot alone", () => {
-    expect(besideBoats("homestead", { x: 340, y: 90 })).toEqual({ x: 340, y: 106 });
-    expect(besideBoats("homestead", { x: 300, y: 90 })).toEqual({ x: 300, y: 90 });
-    expect(besideBoats("city", { x: 880, y: 950 })).toEqual({ x: 880, y: 968 });
-    expect(besideBoats("nowhere", { x: 340, y: 90 })).toEqual({ x: 340, y: 90 });
+describe("boat clearance", () => {
+  it("checks the edges of each tool as well as the centre", () => {
+    expect(clearOfBoats("homestead", { x: 340, y: 90 }, 3, 8, 3)).toBe(false);
+    expect(clearOfBoats("homestead", { x: 300, y: 90 }, 3, 8, 3)).toBe(true);
+    expect(clearOfBoats("city", { x: 880, y: 950 }, 3, 8, 3)).toBe(false);
+    expect(clearOfBoats("nowhere", { x: 340, y: 90 }, 3, 8, 3)).toBe(true);
+  });
+});
+
+describe("throwing a net", () => {
+  it("leaves the hand folded and opens before it splashes clear of boats", () => {
+    expect(netHand({ x: 100, y: 20 }, "right")).toEqual({ x: 108, y: 10 });
+    expect(netSpread(0).x).toBeLessThan(netSpread(0.5).x);
+    expect(netSpread(1)).toEqual({ x: 1, y: 1 });
+    expect(clearOfBoats("city", { x: 844, y: 945 }, 19, 14, 12)).toBe(false);
   });
 });

@@ -13,7 +13,7 @@ import { machineItemNoun } from "@/lib/stackacres/machine-items";
 import { BUS_LEAVES_HOUR } from "@/lib/stackacres/supply-bus";
 import { rayPortrait, type RayMood } from "@/lib/stackacres/ray-portrait";
 import type { FirstDaysState } from "@/lib/stackacres/first-days";
-import type { FishLog } from "@/lib/stackacres/fish-log";
+import type { Angler } from "@/lib/stackacres/fishing-trips";
 import { StackAcresFishLog } from "./stackacres-fish-log";
 import { FirstDaysCard } from "./stackacres-first-days";
 
@@ -262,7 +262,7 @@ type JournalTab = (typeof TABS)[number]["id"];
 
 export function StackAcresJournalSheet({
   view,
-  fishLog,
+  angler,
   tools,
   items,
   settings,
@@ -271,7 +271,7 @@ export function StackAcresJournalSheet({
   onClose,
 }: {
   view: JournalView;
-  fishLog: FishLog;
+  angler: Angler;
   tools: ReactNode;
   items: ReactNode;
   settings: ReactNode;
@@ -398,7 +398,7 @@ export function StackAcresJournalSheet({
 
           {tab === "fish" && (
             <div role="tabpanel" id="sa-journal-panel-fish" aria-labelledby="sa-journal-tab-fish" className="sa-journal-panel">
-              <StackAcresFishLog log={fishLog} />
+              <StackAcresFishLog angler={angler} />
             </div>
           )}
 

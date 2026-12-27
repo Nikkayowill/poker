@@ -18,9 +18,9 @@ const SLOT_ICON: Readonly<Record<(typeof QUICK_TOOLS)[number], SmartIcon>> = {
 };
 
 const SLOT_WORD: Readonly<Record<(typeof QUICK_TOOLS)[number], string>> = { hand: "Hand", hoe: "Hoe", can: "Can", seeds: "Seeds" };
-const BAG_WORD: Readonly<Record<string, string>> = { fence: "Fence", sprinkler: "Sprinkler", path: "Path", rod: "Rod" };
+const BAG_WORD: Readonly<Record<string, string>> = { fence: "Fence", sprinkler: "Sprinkler", path: "Path", rod: "Rod", net: "Net" };
 
-const BAG_ICON: Readonly<Record<string, SmartIcon>> = { fence: "fence", sprinkler: "sprinkler", path: "cobble", rod: "rod" };
+const BAG_ICON: Readonly<Record<string, SmartIcon>> = { fence: "fence", sprinkler: "sprinkler", path: "cobble", rod: "rod", net: "net" };
 
 interface StackAcresToolbeltProps {
   held: BeltTool;

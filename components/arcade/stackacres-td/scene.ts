@@ -173,6 +173,7 @@ import { ChimneySmoke, type Emitter } from "./chimney-smoke";
 import { AnglerRig } from "./angler-rig";
 import { DaylightLayer, type LightPoint } from "./daylight-layer";
 import { SunlightLayer } from "./sunlight-layer";
+import { guardWorldTaps } from "@/lib/stackacres-td/world-tap-guard";
 import { WaterFilm } from "./water-film";
 import { PeopleLife, greeting } from "./people-life";
 import { RainLayer } from "./rain-layer";
@@ -845,6 +846,7 @@ export class TopdownScene extends Phaser.Scene {
     this.host.addEventListener("pointercancel", this.onPointerCancel);
     this.host.addEventListener("pointerleave", this.onPointerLeave);
     this.host.addEventListener("contextmenu", this.onContextMenu);
+    const stopTapGuard = guardWorldTaps(window, this.host);
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
     this.reducedMotion = motion.matches;
     const onMotion = (event: MediaQueryListEvent) => {
@@ -858,6 +860,7 @@ export class TopdownScene extends Phaser.Scene {
       this.host.removeEventListener("pointercancel", this.onPointerCancel);
       this.host.removeEventListener("pointerleave", this.onPointerLeave);
       this.host.removeEventListener("contextmenu", this.onContextMenu);
+      stopTapGuard();
       motion.removeEventListener("change", onMotion);
     });
     this.daylight = new DaylightLayer(this, (object) => this.keep(object));

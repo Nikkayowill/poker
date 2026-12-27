@@ -38,34 +38,60 @@ export function lineClear(grid: Grid, a: Point, b: Point): boolean {
   return true;
 }
 
-function searchTiles(grid: Grid, sx: number, sy: number, gx: number, gy: number): { tiles: [number, number][]; reachedGoal: boolean } {
-  const cameFrom = new Map<string, string | null>([[tileKey(sx, sy), null]]);
-  const queue: [number, number][] = [[sx, sy]];
-  let best: [number, number] = [sx, sy];
+interface TileWalk {
+  tiles: [number, number][];
+  reachedGoal: boolean;
+}
+
+/**
+ * Walks to the goal, or to the nearest tile that can be reached. Flat arrays with one closed tile all round: `blocked`
+ * is asked about each tile once, because building its text key is most of the cost of a search.
+ */
+function searchTiles(grid: Grid, sx: number, sy: number, gx: number, gy: number): TileWalk {
+  const width = grid.width + 2;
+  const height = grid.height + 2;
+  if (sx < -1 || sy < -1 || sx > grid.width || sy > grid.height) return { tiles: [[sx, sy]], reachedGoal: sx === gx && sy === gy };
+
+  const standing = new Uint8Array(width * height);
+  const canStand = (at: number): boolean => {
+    if (standing[at] === 0) standing[at] = open(grid, (at % width) - 1, Math.floor(at / width) - 1) ? 1 : 2;
+    return standing[at] === 1;
+  };
+  const start = (sy + 1) * width + sx + 1;
+  // The tile walked in from, plus one: zero is a tile not reached yet.
+  const cameFrom = new Int32Array(width * height);
+  cameFrom[start] = start + 1;
+  const queue = [start];
+  let best = start;
   let bestDist = Math.hypot(gx - sx, gy - sy);
   for (let head = 0; head < queue.length; head++) {
-    const [x, y] = queue[head];
+    const at = queue[head];
+    const x = (at % width) - 1;
+    const y = Math.floor(at / width) - 1;
     const dist = Math.hypot(gx - x, gy - y);
     if (dist < bestDist) {
-      best = [x, y];
+      best = at;
       bestDist = dist;
     }
     if (x === gx && y === gy) break;
     for (const [dx, dy] of STEPS) {
       const nx = x + dx;
       const ny = y + dy;
-      if (!open(grid, nx, ny) || cameFrom.has(tileKey(nx, ny))) continue;
-      if (dx && dy && (!open(grid, x + dx, y) || !open(grid, x, y + dy))) continue;
-      cameFrom.set(tileKey(nx, ny), tileKey(x, y));
-      queue.push([nx, ny]);
+      if (nx < 0 || ny < 0 || nx >= grid.width || ny >= grid.height) continue;
+      const next = at + dy * width + dx;
+      if (cameFrom[next] !== 0 || !canStand(next)) continue;
+      if (dx && dy && (!canStand(at + dx) || !canStand(at + dy * width))) continue;
+      cameFrom[next] = at + 1;
+      queue.push(next);
     }
   }
   const tiles: [number, number][] = [];
-  for (let key: string | null = tileKey(best[0], best[1]); key; key = cameFrom.get(key) ?? null) {
-    const [tx, ty] = key.split(",").map(Number);
-    tiles.unshift([tx, ty]);
+  for (let at = best; ; at = cameFrom[at] - 1) {
+    tiles.push([(at % width) - 1, Math.floor(at / width) - 1]);
+    if (at === start) break;
   }
-  return { tiles, reachedGoal: best[0] === gx && best[1] === gy };
+  const [endX, endY] = tiles[0];
+  return { tiles: tiles.reverse(), reachedGoal: endX === gx && endY === gy };
 }
 
 export function tilePath(grid: Grid, from: [number, number], to: [number, number]): [number, number][] | null {
@@ -129,7 +155,7 @@ export function preparePaths(grid: Grid): (from: Point, to: Point) => Point[] {
   };
 }
 
-function waypoints(grid: Grid, from: Point, to: Point, { tiles: walked, reachedGoal }: ReturnType<typeof searchTiles>): Point[] {
+function waypoints(grid: Grid, from: Point, to: Point, { tiles: walked, reachedGoal }: TileWalk): Point[] {
   const { tile } = grid;
   const centre = (tx: number, ty: number): Point => ({ x: tx * tile + tile / 2, y: ty * tile + tile / 2 });
   const tiles: Point[] = walked.map(([tx, ty]) => centre(tx, ty));

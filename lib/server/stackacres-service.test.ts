@@ -3952,7 +3952,7 @@ describe("Chapter 5: the town kitchen", () => {
 
   it("still opens jars sealed in the cellar before it was retired, and pays once", async () => {
     const { token, id } = await funded();
-    const cellar = await createStackAcresMachine(id, "cellar", T0);
+    const cellar = (await createStackAcresMachine(id, "cellar", T0))!;
     __seedStackAcresVatManifestForTest(id, cellar.id, { item: "cheese", quantity: 12, baseGoldValue: 12 * 60 }, T0, hours(1));
 
     await expect(collectStackAcresCellar(token, hours(0.5))).rejects.toBeInstanceOf(StackAcresRequestError);
@@ -3968,8 +3968,8 @@ describe("Chapter 5: the town kitchen", () => {
 
   it("keeps an old Vat batch and old Cellar jars apart", async () => {
     const { token, id } = await funded();
-    const vat = await createStackAcresMachine(id, "vat", T0);
-    const cellar = await createStackAcresMachine(id, "cellar", T0);
+    const vat = (await createStackAcresMachine(id, "vat", T0))!;
+    const cellar = (await createStackAcresMachine(id, "cellar", T0))!;
     __seedStackAcresVatManifestForTest(id, vat.id, { item: "cheese", quantity: 2, baseGoldValue: 2 * 360 }, T0, hours(1));
     __seedStackAcresVatManifestForTest(id, cellar.id, { item: "flour", quantity: 3, baseGoldValue: 3 * 15 }, T0, hours(1));
 
@@ -4722,6 +4722,35 @@ describe("hunting", () => {
     expect(result.shot!.xp).toBeGreaterThan(0);
     expect((await readStackAcresSkillXp(id)).hunting).toBe(result.shot!.xp);
     expect(await balance(token)).toBe(gold);
+  });
+
+  it("gives the tag back only when the meat never reached the bag", async () => {
+    const inventory = vi.mocked(adjustStackAcresInventory);
+    const failOn = (item: string, lands: boolean) => {
+      const real = inventory.getMockImplementation()!;
+      inventory.mockImplementation(async (id, what, delta) => {
+        if (what !== item || delta < 0) return real(id, what, delta);
+        inventory.mockImplementation(real);
+        if (lands) await real(id, what, delta);
+        throw new Error("no answer");
+      });
+    };
+    for (const [item, lands, meat, pelts, tags] of [
+      ["prime_venison", true, 3, 1, 0],
+      ["prime_venison", false, 0, 0, 1],
+      ["pelt", false, 3, 0, 0],
+      ["pelt", true, 3, 1, 0],
+    ] as const) {
+      const { token, id } = await funded();
+      await buyStackAcresHuntingTag(token, T0);
+      const { shot, later } = await deerInSight(token);
+      failOn(item, lands);
+      const taken = takeStackAcresShot(token, shot, later);
+      if (meat === 0) await expect(taken).rejects.toThrow("no answer");
+      else expect((await taken).shot?.harvest).toMatchObject({ quantity: meat, pelts });
+      const shelf = await readStackAcresInventory(id);
+      expect([shelf.prime_venison ?? 0, shelf.pelt ?? 0, shelf.hunting_tag ?? 0]).toEqual([meat, pelts, tags]);
+    }
   });
 
   it("settles a shot once: a replay of the same attempt finds the hunt over", async () => {

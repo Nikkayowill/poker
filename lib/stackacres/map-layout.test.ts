@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { layoutMap, pinPoint, type MapAreaId } from "./map-layout";
+import { layoutMap, pinNoteFits, pinPoint, type MapAreaId } from "./map-layout";
 
 const area = (id: string) => JSON.parse(readFileSync(`public/stackacres-td/areas/${id}/area.json`, "utf8")) as { width: number; height: number; exits: { to: string }[] };
 const OUTDOOR: MapAreaId[] = ["city", "roadside", "homestead", "empire", "thicket"];
@@ -24,5 +24,23 @@ describe("the world map layout", () => {
     expect(p.left).toBeLessThan(road.left + road.width);
     expect(p.top).toBeGreaterThan(road.top);
     expect(p.top).toBeLessThan(road.top + road.height);
+  });
+
+  it.each([3, 4])("keeps every label inside its area and off its name, at %i px a tile", (px) => {
+    for (const a of layoutMap(px).areas) {
+      const nameEnds = 4 + a.name.length * 7 + 12;
+      for (const label of a.labels) {
+        expect(label.top, `${a.name}: ${label.text}`).toBeLessThan(a.height);
+        const left = label.left - (label.text.length * 5.5 + 10) / 2;
+        expect(left > nameEnds || label.top >= 28, `${a.name}: ${label.text}`).toBe(true);
+      }
+    }
+  });
+
+  it("leaves out the pin's note where it would cover a place's name", () => {
+    const home = at("homestead");
+    const well = home.labels.find((l) => l.text === "Well")!;
+    expect(pinNoteFits(layout, { left: home.left + well.left, top: home.top + well.top })).toBe(false);
+    expect(pinNoteFits(layout, { left: home.left + home.width - 40, top: home.top + home.height - 30 })).toBe(true);
   });
 });

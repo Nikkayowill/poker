@@ -33,7 +33,7 @@ interface PlacedArea {
   top: number;
   width: number;
   height: number;
-  labels: { text: string; left: number; top: number }[];
+  labels: Label[];
 }
 
 interface MapLayout {
@@ -50,17 +50,36 @@ function gateOf(from: MapAreaId, to: MapAreaId): { x: number; y: number } {
   return gate;
 }
 
-const labelWidth = (text: string) => text.length * 5 + 8;
-const LABEL_HEIGHT = 12;
+interface Label {
+  text: string;
+  left: number;
+  top: number;
+}
 
-function spread(labels: { text: string; left: number; top: number }[]): { text: string; left: number; top: number }[] {
-  const placed: { text: string; left: number; top: number }[] = [];
-  for (const label of [...labels].sort((a, b) => a.left - b.left)) {
-    let top = label.top;
-    while (placed.some((p) => Math.abs(p.left - label.left) < (labelWidth(p.text) + labelWidth(label.text)) / 2 && Math.abs(p.top - top) < LABEL_HEIGHT)) top += LABEL_HEIGHT;
-    placed.push({ ...label, top });
-  }
-  return placed;
+const labelWidth = (text: string) => text.length * 5.5 + 10;
+const LABEL_HEIGHT = 13;
+/** The area's own name sits in its top left corner, in bigger type. */
+const TITLE = { left: 4, top: 4, letter: 7, padding: 12, height: 18 };
+
+/** Moves labels down until none covers another, or the area's name. */
+function spread(labels: Label[], title: string): Label[] {
+  const nameWidth = title.length * TITLE.letter + TITLE.padding;
+  const taken = [{ left: TITLE.left + nameWidth / 2, top: TITLE.top + TITLE.height / 2, width: nameWidth, height: TITLE.height }];
+  return [...labels].sort((a, b) => a.left - b.left).map((label) => {
+    const box = { left: label.left, top: label.top, width: labelWidth(label.text), height: LABEL_HEIGHT };
+    while (taken.some((t) => Math.abs(t.left - box.left) < (t.width + box.width) / 2 && Math.abs(t.top - box.top) < (t.height + box.height) / 2)) box.top += 1;
+    taken.push(box);
+    return { ...label, top: box.top };
+  });
+}
+
+const NOTE = { width: 28, below: 16, height: 14 };
+
+/** Whether "You" fits under the farmer's pin without covering a place's name. */
+export function pinNoteFits(layout: MapLayout, at: { left: number; top: number }): boolean {
+  return !layout.areas.some((area) => area.labels.some((label) =>
+    Math.abs(area.left + label.left - at.left) < (labelWidth(label.text) + NOTE.width) / 2
+    && Math.abs(area.top + label.top - (at.top + NOTE.below)) < (LABEL_HEIGHT + NOTE.height) / 2));
 }
 
 export function mapExtent(): { w: number; h: number } {
@@ -98,7 +117,7 @@ export function layoutMap(px: number = overview.px): MapLayout {
     top: spot.top - minTop,
     width: size(id).w,
     height: size(id).h,
-    labels: spread(DATA[id].labels.map((l) => ({ text: l.text, left: l.x * px, top: l.y * px }))),
+    labels: spread(DATA[id].labels.map((l) => ({ text: l.text, left: l.x * px, top: l.y * px })), MAP_AREA_NAMES[id]),
   }));
   return {
     width: Math.max(...areas.map((a) => a.left + a.width)),

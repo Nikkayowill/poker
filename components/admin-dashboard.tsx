@@ -86,6 +86,8 @@ export function AdminDashboard() {
   const [waitingTables, setWaitingTables] = useState<WaitingPvpTable[] | null>(null);
   const [freeLaunch, setFreeLaunch] = useState<boolean | null>(null);
   const [savingLaunch, setSavingLaunch] = useState(false);
+  /** The last digits of the phone a code went to, while we wait for it. */
+  const [codeSentTo, setCodeSentTo] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pendingId, setPendingId] = useState<string | null>(null);
@@ -166,19 +168,26 @@ export function AdminDashboard() {
   const unlock = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = event.currentTarget;
-    const key = String(new FormData(form).get("secret") ?? "");
-    if (!key) return;
+    const fields = new FormData(form);
+    const typed = String(fields.get(codeSentTo === null ? "secret" : "code") ?? "").trim();
+    if (!typed) return;
     setLoading(true);
     setError(null);
     try {
       const response = await fetch("/api/admin/session", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ secret: key }),
+        body: JSON.stringify(codeSentTo === null ? { secret: typed } : { code: typed.replace(/\s/g, "") }),
       });
       const data = await response.json();
       form.reset();
+      if (data.restart) setCodeSentTo(null);
       if (!response.ok) throw new Error(data.error ?? "Could not unlock admin.");
+      if (data.codeSent) {
+        setCodeSentTo(String(data.phoneEnding ?? ""));
+        return;
+      }
+      setCodeSentTo(null);
       setUnlocked(true);
       await load();
     } catch (caught) {
@@ -480,20 +489,48 @@ export function AdminDashboard() {
           <p className="admin-eyebrow">StackChips / Operations</p>
           <h1>Admin console</h1>
           <p className="admin-subtitle">Private tools for player support, moderation, and the Gold economy.</p>
-          <label htmlFor="admin-secret">Admin key</label>
-          <input
-            id="admin-secret"
-            name="secret"
-            type="password"
-            autoComplete="current-password"
-            placeholder="Paste ADMIN_SECRET"
-          />
-          <small className="admin-security-note">
-            Exchanged once for a four-hour HttpOnly session, then cleared from this page.
-          </small>
+          {codeSentTo === null ? (
+            <>
+              <label htmlFor="admin-secret">Admin key</label>
+              <input
+                key="secret"
+                id="admin-secret"
+                name="secret"
+                type="password"
+                autoComplete="current-password"
+                placeholder="Paste ADMIN_SECRET"
+              />
+              <small className="admin-security-note">
+                Exchanged once for a four-hour HttpOnly session, then cleared from this page.
+              </small>
+            </>
+          ) : (
+            <>
+              <label htmlFor="admin-code">Code from your phone</label>
+              <input
+                key="code"
+                id="admin-code"
+                name="code"
+                type="text"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                pattern="[0-9 ]*"
+                maxLength={10}
+                autoFocus
+              />
+              <small className="admin-security-note">
+                We texted a code to the number ending in {codeSentTo}. It lasts 10 minutes.
+              </small>
+            </>
+          )}
           <button type="submit" disabled={loading}>
             {loading ? "Checking…" : "Unlock"}
           </button>
+          {codeSentTo !== null && (
+            <button type="button" className="admin-lock" disabled={loading} onClick={() => { setCodeSentTo(null); setError(null); }}>
+              Start again
+            </button>
+          )}
           {error && <p className="admin-error">{error}</p>}
         </form>
       </main>

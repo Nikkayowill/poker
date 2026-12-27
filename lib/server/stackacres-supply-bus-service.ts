@@ -18,7 +18,7 @@ import {
 } from "@/lib/stackacres/supply-bus";
 import { payoutSaveGone, payStackAcresPayout, recordStackAcresPayout, type PayoutReceipt } from "./stackacres-payout-store";
 import { readStackAcresInventory } from "./stackacres-store";
-import { drawBus, loadBus, readRecentBuses } from "./stackacres-supply-bus-store";
+import { drawBus, loadBus, readRecentBuses, type BusRow } from "./stackacres-supply-bus-store";
 
 /**
  * A read never writes: `supplyBusView` shows the bus, and `storeSupplyBusBeforeAction` stores it ahead of an
@@ -34,17 +34,18 @@ function gameNow(now: Date, offset: number): { day: number; hour: number } {
   return { day: gameDayAt(now.getTime(), offset), hour: gameHourAt(now.getTime(), offset) };
 }
 
-export async function supplyBusView(
+/** `rows` are the farm's recent buses, newest first. */
+export function supplyBusView(
   profileId: string,
+  rows: readonly BusRow[],
   farm: BusFarm,
   inventory: StackAcresInventory,
   offset: number,
   now: Date,
   ownsMarket: boolean,
-): Promise<StackAcresSupplyBusView | null> {
+): StackAcresSupplyBusView | null {
   const { day, hour } = gameNow(now, offset);
   const phase = busPhaseAt(day, hour);
-  const rows = await readRecentBuses(profileId);
   // A bus loaded before the Market was theirs still gets sent off and paid; nothing new is drawn.
   if (!ownsMarket && !rows.some((row) => row.bus.status === "open")) return null;
   const current = rows.find((row) => row.cycle === phase.cycle)?.bus ?? freshBus(drawManifest(profileId, phase.cycle, farm.facts, farm.plots));
@@ -59,14 +60,20 @@ export async function supplyBusView(
   };
 }
 
-export async function storeSupplyBusBeforeAction(profileId: string, farm: BusFarm, offset: number, now: Date, ownsMarket: () => Promise<boolean>): Promise<void> {
+/** Runs ahead of every action, so each thing is read only once the one before it says it is needed. */
+export async function storeSupplyBusBeforeAction(
+  profileId: string,
+  now: Date,
+  read: { clockOffset: () => Promise<number>; ownsMarket: () => Promise<boolean>; farm: () => Promise<BusFarm> },
+): Promise<void> {
   try {
-    const { day, hour } = gameNow(now, offset);
+    const { day, hour } = gameNow(now, await read.clockOffset());
     const phase = busPhaseAt(day, hour);
     if (phase.kind === "coming" && phase.daysAway > 1) return;
     const rows = await readRecentBuses(profileId, 1);
     if (rows[0]?.cycle === phase.cycle) return;
-    if (!(await ownsMarket())) return;
+    if (!(await read.ownsMarket())) return;
+    const farm = await read.farm();
     await drawBus(profileId, phase.cycle, freshBus(drawManifest(profileId, phase.cycle, farm.facts, farm.plots)));
   } catch (error) {
     console.error("stackacres.supply_bus_store_failed", { profileId, error });

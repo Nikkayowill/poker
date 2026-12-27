@@ -1,3 +1,4 @@
+import { serverNow } from "@/lib/stackacres/server-clock";
 import { Conversation } from "@/lib/stackacres/talk/conversation";
 import { afterTalk, recall, remember } from "@/lib/stackacres/talk/memory";
 import { PEOPLE } from "@/lib/stackacres/talk/people";
@@ -174,6 +175,7 @@ import { ChimneySmoke, type Emitter } from "./chimney-smoke";
 import { AnglerRig } from "./angler-rig";
 import { DaylightLayer, type LightPoint } from "./daylight-layer";
 import { SunlightLayer } from "./sunlight-layer";
+import { guardWorldTaps } from "@/lib/stackacres-td/world-tap-guard";
 import { WaterFilm } from "./water-film";
 import { PeopleLife, greeting } from "./people-life";
 import { RainLayer } from "./rain-layer";
@@ -847,6 +849,7 @@ export class TopdownScene extends Phaser.Scene {
     this.host.addEventListener("pointercancel", this.onPointerCancel);
     this.host.addEventListener("pointerleave", this.onPointerLeave);
     this.host.addEventListener("contextmenu", this.onContextMenu);
+    const stopTapGuard = guardWorldTaps(window, this.host);
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
     this.reducedMotion = motion.matches;
     const onMotion = (event: MediaQueryListEvent) => {
@@ -860,6 +863,7 @@ export class TopdownScene extends Phaser.Scene {
       this.host.removeEventListener("pointercancel", this.onPointerCancel);
       this.host.removeEventListener("pointerleave", this.onPointerLeave);
       this.host.removeEventListener("contextmenu", this.onContextMenu);
+      stopTapGuard();
       motion.removeEventListener("change", onMotion);
     });
     this.daylight = new DaylightLayer(this, (object) => this.keep(object));
@@ -4507,17 +4511,17 @@ export class TopdownScene extends Phaser.Scene {
 
   setWoodNodes(nodes: readonly WoodNodeSnapshot[]): void {
     this.frontDirty = true;
-    this.setSpent("tree:", spentTrees(nodes, Date.now()));
+    this.setSpent("tree:", spentTrees(nodes, serverNow()));
   }
 
   setStoneNodes(nodes: readonly StoneNodeSnapshot[]): void {
     this.frontDirty = true;
-    this.setSpent("stone:", spentStones(nodes, Date.now()));
+    this.setSpent("stone:", spentStones(nodes, serverNow()));
   }
 
   setForageNodes(nodes: readonly ForageNodeSnapshot[]): void {
     this.frontDirty = true;
-    this.setSpent("forage:", spentForage(nodes, Date.now()));
+    this.setSpent("forage:", spentForage(nodes, serverNow()));
   }
 
   private setSpent(prefix: string, nodes: readonly SpentNode[]): void {
@@ -4586,7 +4590,7 @@ export class TopdownScene extends Phaser.Scene {
   private regrowNodes(time: number): void {
     if (this.spent.size === 0 || time < this.nextRegrowCheck) return;
     this.nextRegrowCheck = time + 1000;
-    const now = Date.now();
+    const now = serverNow();
     const grown: string[] = [];
     for (const [tag, regrowAt] of this.spent) {
       if (regrowAt > now) continue;

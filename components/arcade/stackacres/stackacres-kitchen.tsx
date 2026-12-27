@@ -1,5 +1,6 @@
 "use client";
 
+import { serverNow } from "@/lib/stackacres/server-clock";
 import { isDish, type DishId } from "@/lib/stackacres/restaurant-menu";
 import { Fragment, useEffect, useState } from "react";
 import { CELLAR_AGING_TIERS, toVatContainer, type VatContainer } from "@/lib/stackacres/aging";
@@ -104,10 +105,10 @@ export function StackAcresKitchen({
   onOpenCellar,
 }: StackAcresKitchenProps) {
   const [note, setNote] = useState<string | null>(null);
-  const [clock, setClock] = useState(() => Date.now());
+  const [clock, setClock] = useState(serverNow);
   const full = energy >= ENERGY_MAX;
   useEffect(() => {
-    const id = window.setInterval(() => setClock(Date.now()), 1000);
+    const id = window.setInterval(() => setClock(serverNow()), 1000);
     return () => window.clearInterval(id);
   }, []);
 

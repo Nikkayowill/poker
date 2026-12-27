@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { serverNow } from "@/lib/stackacres/server-clock";
 import { liveCareStreak } from "@/lib/stackacres/barn";
 import { isLivestock } from "@/lib/stackacres/catalogue";
 import { stackacresExchangeDay } from "@/lib/stackacres/exchange";
@@ -37,7 +38,7 @@ function pickZoom(hostWidth: number, hostHeight: number, dpr: number): number {
 }
 
 function toSceneUnits(units: StackAcresUnitSnapshot[]): StackAcresSceneUnit[] {
-  const today = stackacresExchangeDay(new Date());
+  const today = stackacresExchangeDay(new Date(serverNow()));
   return units.map((unit) => ({
     id: unit.id,
     stock: unit.stock,

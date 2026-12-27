@@ -1,7 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useCallback, useState } from "react";
+import { X } from "lucide-react";
+import { useModalDismiss } from "@/components/use-modal-dismiss";
 import type { Action } from "@/lib/stackacres/farm-actions";
 import { inventoryQuantity, type StackAcresInventory } from "@/lib/stackacres/inventory";
 import { machineItemLabel, machineItemNoun } from "@/lib/stackacres/machine-items";
@@ -32,6 +34,8 @@ export function CityLounge({ gold: wallet, energy, inventory, lounge, act, onClo
   const [cardOpen, setCardOpen] = useState(compact);
   const [notice, setNotice] = useState("The room hums with low conversation.");
   const [busy, setBusy] = useState(false);
+  const back = useCallback(() => (cardOpen && !compact ? setCardOpen(false) : onClose()), [cardOpen, compact, onClose]);
+  const { closeButtonRef } = useModalDismiss(back);
 
   async function run(action: Action, done: string) {
     setBusy(true);
@@ -54,7 +58,10 @@ export function CityLounge({ gold: wallet, energy, inventory, lounge, act, onClo
       <div className="sa-lounge-room">
         <header className="sa-lounge-header">
           <div><p className="sa-lounge-kicker">City · Card Hall</p><h2 id="sa-lounge-title">The Lantern Lounge</h2></div>
-          <div className="sa-lounge-wallet">Shared Gold <strong>{wallet === null ? "—" : fmt(wallet)}</strong></div>
+          <div className="sa-lounge-wallet">Your Gold <strong>{wallet === null ? "—" : fmt(wallet)}</strong></div>
+          <button ref={closeButtonRef} type="button" className="sa-lounge-close" aria-label="Close" onClick={onClose}>
+            <X size={18} aria-hidden="true" />
+          </button>
         </header>
         <p className="sa-lounge-notice" role="status">{notice}</p>
 
@@ -62,7 +69,7 @@ export function CityLounge({ gold: wallet, energy, inventory, lounge, act, onClo
           <div>
             <p className="sa-lounge-kicker">Barkeep Marlowe</p>
             <h3>The bar</h3>
-            <p className="sa-lounge-muted">Energy: {energy}/100 · A snack lifts it as soon as you pay.</p>
+            <p className="sa-lounge-muted">{energy >= 100 ? "You're full of energy. Come back for a bite when it runs low." : `Energy: ${energy}/100. A snack lifts it as soon as you pay.`}</p>
           </div>
           <div className="sa-lounge-actions">
             {LOUNGE_SNACK_ITEMS.map((item) => (

@@ -128,3 +128,18 @@ describe("steer", () => {
     expect(to.x - FOOT.halfWidth).toBeGreaterThanOrEqual(0);
   });
 });
+
+describe("walking somewhere that can't be reached", () => {
+  const wall = new Set([0, 1, 2, 3, 4].map((ty) => tileKey(3, ty)));
+  const grid: Grid = { width: 7, height: 5, tile: 16, blocked: wall };
+  const middleOf = (tx: number, ty: number) => ({ x: tx * 16 + 8, y: ty * 16 + 8 });
+
+  it("goes to the nearest tile this side of the wall", () => {
+    expect(findPath(grid, middleOf(0, 2), middleOf(6, 2)).at(-1)).toEqual(middleOf(2, 2));
+  });
+
+  it("walks back on from just off the edge, and stays put from far outside", () => {
+    expect(findPath(grid, middleOf(-1, 2), middleOf(1, 2)).at(-1)).toEqual(middleOf(1, 2));
+    expect(findPath(grid, middleOf(-4, 2), middleOf(1, 2))).toEqual([]);
+  });
+});

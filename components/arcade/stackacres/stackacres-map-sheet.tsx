@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { MapPin, X } from "lucide-react";
 import clsx from "clsx";
 import { useModalDismiss } from "@/components/use-modal-dismiss";
-import { MAP_AREA_NAMES, layoutMap, mapExtent, pinPoint, type MapPin as FarmerPin } from "@/lib/stackacres/map-layout";
+import { MAP_AREA_NAMES, layoutMap, mapExtent, pinNoteFits, pinPoint, type MapPin as FarmerPin } from "@/lib/stackacres/map-layout";
 
 interface StackAcresMapSheetProps {
   readPin: () => FarmerPin | null;
@@ -95,7 +95,7 @@ export function StackAcresMapSheet({ readPin, onClose }: StackAcresMapSheetProps
             {here && (
               <span key={pin?.area} className="sa-map-pin" style={{ left: here.left, top: here.top }} aria-hidden="true">
                 <span className="sa-map-pin-dot" />
-                <span className="sa-map-pin-note">You</span>
+                {pinNoteFits(layout, here) && <span className="sa-map-pin-note">You</span>}
               </span>
             )}
           </div>

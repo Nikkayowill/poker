@@ -112,8 +112,7 @@ import {
   loadStackAcresSupplyBus,
   settleStackAcresRent,
   settleStackAcresSupplyBuses,
-  storeStackAcresFarmBoardBeforeAction,
-  storeStackAcresSupplyBusBeforeAction,
+  prepareStackAcresAction,
   sellStackAcresItem,
   shipStackAcresLivestock,
   processStackAcresRecipeAction,
@@ -708,9 +707,8 @@ export async function POST(request: NextRequest) {
       token,
       sale ? null : (action.key ?? crypto.randomUUID()),
       action.action,
-      async () => {
-        await storeStackAcresFarmBoardBeforeAction(token, now);
-        await storeStackAcresSupplyBusBeforeAction(token, now);
+      async (profileId) => {
+        await prepareStackAcresAction(profileId, now);
         return run(token, action, now);
       },
       now,

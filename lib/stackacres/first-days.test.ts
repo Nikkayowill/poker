@@ -17,7 +17,7 @@ import {
   rayGreeting,
   type FirstDaysState,
 } from "./first-days";
-import { INTRO_PANELS, introOwed } from "./intro";
+import { INTRO_MOVIE, introOwed } from "./intro";
 import { RAY_MOODS, rayPortrait } from "./ray-portrait";
 
 const spec = JSON.parse(readFileSync("public/stackacres-td/areas/homestead/area.json", "utf8")) as AreaSpecForRoutines;
@@ -100,18 +100,16 @@ describe("Ray's portraits", () => {
   });
 });
 
-describe("the intro slot", () => {
-  it("is owed to no one while it has no panels", () => {
-    expect(INTRO_PANELS).toHaveLength(0);
-    expect(introOwed({ newFarm: true, replay: true, off: false })).toBe(false);
+describe("the opening movie", () => {
+  it("ships the movie with the game", () => {
+    expect(existsSync(`public${INTRO_MOVIE}`)).toBe(true);
   });
 
-  it("plays for a new farm, or on request, once it has panels", () => {
-    const panels = [{ image: "/x.png", text: "One" }];
-    expect(introOwed({ newFarm: true, replay: false, off: false, panels })).toBe(true);
-    expect(introOwed({ newFarm: false, replay: false, off: false, panels })).toBe(false);
-    expect(introOwed({ newFarm: true, replay: false, off: true, panels })).toBe(false);
-    expect(introOwed({ newFarm: false, replay: true, off: true, panels })).toBe(true);
+  it("plays for fresh farms or an explicit replay", () => {
+    expect(introOwed({ newFarm: true, replay: false, off: false })).toBe(true);
+    expect(introOwed({ newFarm: false, replay: false, off: false })).toBe(false);
+    expect(introOwed({ newFarm: true, replay: false, off: true })).toBe(false);
+    expect(introOwed({ newFarm: false, replay: true, off: true })).toBe(true);
   });
 });
 

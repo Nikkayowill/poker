@@ -5683,13 +5683,13 @@
   .sa-wardrobe-picker-colour input[type="range"] { height: 18px; }
 }
 
-/* ---- the intro slot (stackacres-intro.tsx, lib/stackacres/intro.ts): still panels over black ---- */
-.sa-intro { position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; background: #000; color: #f4ead2; cursor: pointer; }
-.sa-intro:focus { outline: none; }
+/* ---- the intro slot (stackacres-intro.tsx, lib/stackacres/intro.ts): opening movie ---- */
+.sa-intro[open] { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; display: grid; place-items: center; background: #000; color: #f4ead2; }
+.sa-intro::backdrop { background: #000; }
 .sa-intro-image { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; }
-.sa-intro-text {
-  position: absolute; left: 50%; bottom: calc(32px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%);
-  width: min(620px, calc(100% - 32px)); margin: 0; font: 700 17px/1.45 var(--sa-font); text-align: center; text-shadow: 0 2px 0 #000;
+.sa-intro-play {
+  position: relative; padding: 12px 20px; border: 2px solid currentColor; border-radius: 8px;
+  background: #231b18; color: #f4ead2; font: 700 17px var(--sa-font); cursor: pointer;
 }
 .sa-intro-skip {
   position: absolute; top: calc(12px + env(safe-area-inset-top, 0px)); right: 12px; min-height: 36px; padding: 0 14px;

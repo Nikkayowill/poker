@@ -201,7 +201,7 @@ import { useFarmPlaytime } from "./use-farm-playtime";
 import { StackAcresRayLetter } from "./stackacres-first-days";
 import { useStackAcresFirstDays } from "./use-stackacres-first-days";
 import { StackAcresIntro } from "./stackacres-intro";
-import { INTRO_PANELS, introOwed } from "@/lib/stackacres/intro";
+import { introOwed } from "@/lib/stackacres/intro";
 import { firstDaysNext, rayGreeting } from "@/lib/stackacres/first-days";
 import { rayMoodGesture, rayPortrait, type RayMood } from "@/lib/stackacres/ray-portrait";
 import { StackAcresMillCard } from "./stackacres-mill-card";
@@ -1470,7 +1470,7 @@ function StackAcresFarmScreen({
     claimOff: FIRST_RUN_OFF && !firstRunAsked,
   });
   // The intro slot (lib/stackacres/intro.ts): settled in the render the farm first shows, so a new farm owed it
-  // goes straight from the title screen's black into the first panel. With no panels it is never owed.
+  // goes straight from the title screen's black into the movie.
   const [intro, setIntro] = useState<"unchecked" | "on" | "off">("unchecked");
   const introReplay = () => new URLSearchParams(window.location.search).get("intro") === "1";
   if (intro === "unchecked" && hasStarted && loaded) {
@@ -1566,7 +1566,7 @@ function StackAcresFarmScreen({
   }, [firstDays.noteAction]);
   useOnboardingTour(profile, STACKACRES_TOUR_STEPS, farmFree);
 
-  useStackAcresMusic(hasStarted, gameHourNow);
+  useStackAcresMusic(hasStarted && !openingOn, gameHourNow);
   useFarmPlaytime(hasStarted, farmFetch);
 
   /**
@@ -1593,10 +1593,11 @@ function StackAcresFarmScreen({
   // doing work too.
   useEffect(() => {
     if (!hasStarted) return;
-    const onVisible = () => setAmbienceAwake(document.visibilityState === "visible");
+    const onVisible = () => setAmbienceAwake(!openingOn && document.visibilityState === "visible");
+    onVisible();
     document.addEventListener("visibilitychange", onVisible);
     return () => document.removeEventListener("visibilitychange", onVisible);
-  }, [hasStarted]);
+  }, [hasStarted, openingOn]);
 
   const { setImmersive, soundEnabled, toggleSound: toggleAppSound } = useAppShell();
   useEffect(() => {
@@ -6278,7 +6279,7 @@ function StackAcresFarmScreen({
         />
       )}
 
-      {intro === "on" && <StackAcresIntro panels={INTRO_PANELS} onDone={() => setIntro("off")} />}
+      {intro === "on" && <StackAcresIntro muted={farmSound.muted} onDone={() => setIntro("off")} />}
       {firstDays.letterOpen && <StackAcresRayLetter onClose={() => { panelSound(); firstDays.closeLetter(); }} />}
       {showGreenhouse && greenhouse && (
         <StackAcresGreenhousePanel

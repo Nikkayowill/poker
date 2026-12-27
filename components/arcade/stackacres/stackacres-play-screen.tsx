@@ -64,8 +64,9 @@ export function StackAcresPlayScreen({ notice, onStart, onSaveChosen, willOpen, 
     setIsStarting(true);
     await music;
     // The opening starts on black, so this screen goes to black too: fading to clear would show the app
-    // behind it for a moment before the cards.
+    // behind it for a moment before the movie.
     const opening = willOpen();
+    if (opening) stopStackAcresMusic();
     setToBlack(opening);
     setIsActive(false);
     // Let the fade finish before the farm takes over.

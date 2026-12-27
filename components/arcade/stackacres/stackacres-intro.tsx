@@ -1,49 +1,41 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import type { IntroPanel } from "@/lib/stackacres/intro";
+import { INTRO_MOVIE } from "@/lib/stackacres/intro";
 
-/**
- * The intro's panels (lib/stackacres/intro.ts), one at a time over black. A tap, Enter or Space moves on,
- * Skip or Escape ends it, and the last panel's tap ends it too.
- */
-export function StackAcresIntro({ panels, onDone }: { panels: readonly IntroPanel[]; onDone: () => void }) {
-  const [index, setIndex] = useState(0);
-  const root = useRef<HTMLDivElement | null>(null);
+export function StackAcresIntro({ muted, onDone }: { muted: boolean; onDone: () => void }) {
+  const video = useRef<HTMLVideoElement>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [needsTap, setNeedsTap] = useState(false);
+
   useEffect(() => {
-    root.current?.focus({ preventScroll: true });
+    const modal = dialog.current!;
+    modal.showModal();
+    // The save request and title fade can outlast the browser's user gesture.
+    const film = video.current!;
+    let active = true;
+    void film.play().catch(() => {
+      if (active) setNeedsTap(true);
+    });
+    return () => {
+      active = false;
+      modal.close();
+    };
   }, []);
-  const panel = panels[index];
-  if (!panel) return null;
-  const next = () => (index + 1 < panels.length ? setIndex(index + 1) : onDone());
+
   return (
-    <div
-      ref={root}
-      className="sa-intro"
-      tabIndex={0}
-      onClick={next}
-      onKeyDown={(event) => {
-        if (event.key === "Enter" || event.key === " ") {
-          event.preventDefault();
-          next();
-        } else if (event.key === "Escape") onDone();
-      }}
-    >
-      {/* eslint-disable-next-line @next/next/no-img-element -- a full-screen still */}
-      <img key={panel.image} src={panel.image} alt="" className="sa-intro-image" />
-      <p className="sa-intro-text" aria-live="polite">
-        {panel.text}
-      </p>
-      <button
-        type="button"
-        className="sa-intro-skip"
-        onClick={(event) => {
-          event.stopPropagation();
-          onDone();
-        }}
-      >
-        Skip
-      </button>
-    </div>
+    <dialog ref={dialog} className="sa-intro" aria-label="First Light" onCancel={onDone}
+      onKeyDown={(event) => event.stopPropagation()}>
+      <video ref={video} className="sa-intro-image" playsInline muted={muted}
+        src={INTRO_MOVIE} onEnded={onDone} onError={onDone}
+        aria-label="A leaf drifts past the farm and lands beside a pouch of carrot seeds. Instrumental music and morning birds." />
+      {needsTap && (
+        <button type="button" className="sa-intro-play" onClick={() => {
+          setNeedsTap(false);
+          void video.current?.play().catch(onDone);
+        }}>Play intro</button>
+      )}
+      <button type="button" className="sa-intro-skip" onClick={onDone}>Skip</button>
+    </dialog>
   );
 }

@@ -18,6 +18,7 @@ import {
   liveCareStreak,
   type BarnStatus,
 } from "@/lib/stackacres/barn";
+import { TEMPER_LINES, temperOf } from "@/lib/stackacres/herd-mind";
 import type { StackAcresUnitSnapshot } from "@/lib/stackacres/units";
 import { StackAcresIcon } from "./stackacres-icon";
 
@@ -57,6 +58,8 @@ export interface BarnAnimalCard {
   unitId: string;
   name: string;
   kindLabel: string;
+  /** What sort of animal it is to be around (lib/stackacres/herd-mind.ts). */
+  temperLine: string;
   status: BarnStatus;
   moodLabel: string;
   streak: number;
@@ -96,6 +99,7 @@ export function barnCardsFor(
         unitId: unit.id,
         name: animalNameFor(unit.id, unit.stock),
         kindLabel: STACKACRES_CATALOGUE[unit.stock].label,
+        temperLine: TEMPER_LINES[temperOf(unit.id)],
         status: barnStatusFor(animal, now, today),
         moodLabel: MOOD_LABELS[animalMoodFor(animal, today)],
         streak,
@@ -145,6 +149,8 @@ export interface StackAcresBarnPanelProps {
   onBuyCat: (() => void) | null;
   onBuyDog: (() => void) | null;
   catPurchaseDisabled: boolean;
+  /** Closes the sheet and starts moving the herd on foot (herd-round-up.tsx). Null with nobody out on this map. */
+  onRoundUp: (() => void) | null;
   /** Closes the sheet and opens the herd bar to move animals around. Null when there is no herd out on the Homestead. */
   onMoveAnimals: (() => void) | null;
   onClose: () => void;
@@ -160,6 +166,7 @@ export function StackAcresBarnPanel({
   onBuyCat,
   onBuyDog,
   catPurchaseDisabled,
+  onRoundUp,
   onMoveAnimals,
   onClose,
 }: StackAcresBarnPanelProps) {
@@ -236,6 +243,11 @@ export function StackAcresBarnPanel({
                 Buy dog ({GUARD_DOG_GOLD.toLocaleString()} Gold)
               </button>
             )}
+            {onRoundUp && (
+              <button type="button" className="sa-sheet-close" onClick={contain(onRoundUp)}>
+                Round up
+              </button>
+            )}
             {onMoveAnimals && (
               <button type="button" className="sa-sheet-close" onClick={contain(onMoveAnimals)}>
                 Move animals
@@ -267,6 +279,7 @@ export function StackAcresBarnPanel({
                 <div className="sa-barn-who">
                   <strong>{card.name}</strong>
                   <span className="sa-barn-kind">{card.kindLabel}</span>
+                  <span className="sa-barn-kind">{card.temperLine}</span>
                 </div>
                 <div className="sa-barn-state">
                   <span className={`sa-barn-status is-${card.status}`}>

@@ -6,6 +6,7 @@ import { treeThickness, WOOD_NODE_IDS } from "./tree-nodes";
 import { isWildMapTile, mapToSoilTile } from "./hoeable";
 import { acreAtMapTile } from "./acres";
 import { isFenceableMapTile } from "./fences";
+import { isHerdMapTile } from "./herd";
 import { HOMESTEAD_MAP_HEIGHT, HOMESTEAD_MAP_WIDTH } from "./homestead-ground";
 import { describe, expect, it } from "vitest";
 import type { PlayerProfile } from "@/lib/profile/types";
@@ -1240,5 +1241,40 @@ describe("swings at trees and boulders", () => {
     }
     expect(farm.stoneNodes[0]).toMatchObject({ ready: false, hitsRemaining: 0 });
     expect(predictStackAcresAction({ action: "mine-stone", nodeId: boulder.nodeId }, farm)).toBeNull();
+  });
+});
+
+describe("settling a round-up", () => {
+  const TODAY = "2026-09-05";
+  const square = (() => {
+    const found: { tx: number; ty: number }[] = [];
+    for (let ty = 0; ty < HOMESTEAD_MAP_HEIGHT; ty += 1) {
+      for (let tx = 0; tx < HOMESTEAD_MAP_WIDTH; tx += 1) if (isHerdMapTile(tx, ty)) found.push({ tx, ty });
+    }
+    return (n: number) => found[n];
+  })();
+  const sheep = (id: string, n: number, over: Partial<StackAcresUnitSnapshot> = {}) =>
+    unit({ id, stock: "pig", state: "working", mapTx: square(n).tx, mapTy: square(n).ty, ...over });
+  const settle = (units: StackAcresUnitSnapshot[], moves: { unitId: string; tx: number; ty: number }[]) =>
+    predictStackAcresAction({ action: "settle-herd", moves }, ctx({ units }))?.units;
+
+  it("moves and tends everyone at once, trading squares included", () => {
+    const after = settle([sheep("a", 0), sheep("b", 1, { caredOn: TODAY, careStreak: 4 })], [
+      { unitId: "a", ...square(1) },
+      { unitId: "b", ...square(0) },
+    ]);
+    expect(after?.[0]).toMatchObject({ mapTx: square(1).tx, mapTy: square(1).ty, caredOn: TODAY });
+    expect(after?.[1]).toMatchObject({ mapTx: square(0).tx, mapTy: square(0).ty, careStreak: 4 });
+  });
+
+  it("shows nothing when nobody could settle", () => {
+    expect(settle([sheep("a", 0), sheep("b", 1)], [{ unitId: "a", ...square(1) }]) ?? null).toBeNull();
+  });
+
+  it("names every animal it moves, and drops one that never arrived", () => {
+    const body = { action: "settle-herd" as const, moves: [{ unitId: "a", ...square(0) }, { unitId: "b", ...square(1) }] };
+    expect(unitIdsIn(body)).toEqual(["a", "b"]);
+    expect(withResolvedUnitIds(body, (id) => (id === "a" ? "A" : null))).toEqual({ action: "settle-herd", moves: [{ unitId: "A", ...square(0) }] });
+    expect(withResolvedUnitIds(body, () => null)).toBeNull();
   });
 });

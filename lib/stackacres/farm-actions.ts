@@ -11,6 +11,7 @@
  * app/api/stackacres/actions/route.ts is the wire authority.
  */
 
+import type { HerdMove } from "./herd-settle";
 import type { GymStationId } from "./fitness";
 import type { InstitutionId } from "./institutions";
 import type { AxePayment } from "./axe";
@@ -201,6 +202,8 @@ export type Action =
   | { action: "remove-path"; tx: number; ty: number }
   // Sheep and cattle stand where the player sets them (./herd.ts), by Homestead
   // map square. Neither spends or refunds anything.
+  // The end of a round-up: the square each animal was driven to, all in one request.
+  | { action: "settle-herd"; moves: HerdMove[]; area?: "homestead" | "empire" }
   | { action: "place-animal"; unitId: string; tx: number; ty: number; area?: "homestead" | "empire" }
   | { action: "pick-up-animal"; unitId: string }
   // The guard dog (./guard-dog.ts), by Homestead map square. Buying spends

@@ -37,6 +37,14 @@ The one list of launch work. Claude and Codex both read it before starting and u
 
 Keep invitations and public release separate from the playtest.
 
+## Livestock and hunting, asked for on 27 December
+
+Kayo asked for big upgrades to both, so they are an exception to the no new gameplay rule. Each is its own pull request with no database change, so either can go out before or after the playtest. Which one is Kayo's choice.
+
+| Work | Branch | State |
+|---|---|---|
+| Animals that behave like animals, and rounding them up on foot. [Design](stackacres-livestock-design.md) | `feat/stackacres-living-herd` | Built, waiting for Kayo to play it |
+
 ## Before an app store release
 
 Not needed for the web launch. Check landscape, background and resume on a physical device. Native purchases stay hidden. See [native release checks](native-app-launch-readiness.md).

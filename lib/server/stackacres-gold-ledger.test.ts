@@ -14,19 +14,26 @@ import { __resetStackAcresRevisionsForTest } from "./stackacres-revision-store";
 import { __resetStackAcresSeedStockForTest, adjustStackAcresSeedStock } from "./stackacres-seed-store";
 import {
   buyStackAcresCat,
+  buyStackAcresFeed,
+  buyStackAcresSeed,
   dismissStackAcresHand,
   hireStackAcresHand,
   payStackAcresUpkeep,
   readStackAcres,
   runStackAcresHiredHand,
+  upgradeStackAcresTool,
 } from "./stackacres-service";
 import { __resetStackAcresSoilTilesForTest, placeStackAcresSoilTile } from "./stackacres-soil-store";
 import {
   __resetStackAcresForTest,
+  adjustStackAcresFeed,
+  readStackAcresFeed,
+  readStackAcresToolTier,
   recordStackAcresCat,
   recordStackAcresCropFieldsUnlocked,
   takeStackAcresUpkeep,
   recordStackAcresSectorCleared,
+  upgradeStackAcresToolTier,
 } from "./stackacres-store";
 
 /**
@@ -71,7 +78,13 @@ vi.mock("./profile-store", async (importOriginal) => {
 
 vi.mock("./stackacres-store", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./stackacres-store")>();
-  return { ...actual, recordStackAcresCat: vi.fn(actual.recordStackAcresCat), takeStackAcresUpkeep: vi.fn(actual.takeStackAcresUpkeep) };
+  return {
+    ...actual,
+    adjustStackAcresFeed: vi.fn(actual.adjustStackAcresFeed),
+    recordStackAcresCat: vi.fn(actual.recordStackAcresCat),
+    takeStackAcresUpkeep: vi.fn(actual.takeStackAcresUpkeep),
+    upgradeStackAcresToolTier: vi.fn(actual.upgradeStackAcresToolTier),
+  };
 });
 
 function sweepRefund(): number {
@@ -79,6 +92,9 @@ function sweepRefund(): number {
   for (const [correlation, amount] of ledger.debits) if (!ledger.settled.has(correlation)) total += amount;
   return total;
 }
+
+const TOOL = "stackacres_tool";
+const LOST = new Error("the answer was lost");
 
 const T0 = new Date(Math.floor(Date.parse("2026-10-04T12:00:00.000Z") / STACKACRES_DAY_MS) * STACKACRES_DAY_MS + 60_000);
 
@@ -192,5 +208,56 @@ describe("farm Gold spends and the nightly orphan sweep", () => {
     expect(await gold(token)).toBe(before);
     expect(ledger.debits.size).toBe(1);
     expect(sweepRefund()).toBe(0);
+  });
+
+  it("marks every ordinary purchase as paid for", async () => {
+    const token = await farm(500_000);
+    const before = await gold(token);
+    await buyStackAcresFeed(token, { itemId: "feed_sack", quantity: 2 }, T0);
+    await buyStackAcresSeed(token, { crop: "wheat", quantity: 3 }, T0);
+    await upgradeStackAcresTool(token, T0);
+    const spent = [...ledger.debits.values()].reduce((sum, amount) => sum + amount, 0);
+    expect(ledger.debits.size).toBe(3);
+    expect(await gold(token)).toBe(before - spent);
+    expect(sweepRefund()).toBe(0);
+  });
+
+  it("refunds a purchase whose write failed once, not again overnight", async () => {
+    const token = await farm(500_000);
+    const { id } = await ensureProfile(token);
+    const [before, feed] = [await gold(token), await readStackAcresFeed(id)];
+    vi.mocked(adjustStackAcresFeed).mockRejectedValueOnce(LOST);
+    await expect(buyStackAcresFeed(token, { itemId: "feed_sack" }, T0)).rejects.toThrow(LOST);
+    expect(await readStackAcresFeed(id)).toBe(feed);
+    expect(await gold(token)).toBe(before);
+    expect(ledger.debits.size).toBe(1);
+    expect(sweepRefund()).toBe(0);
+  });
+
+  it("keeps the tool and its price when the write landed but its answer was lost", async () => {
+    const token = await farm(500_000);
+    const { id } = await ensureProfile(token);
+    const before = await gold(token);
+    const real = vi.mocked(upgradeStackAcresToolTier).getMockImplementation()!;
+    vi.mocked(upgradeStackAcresToolTier).mockImplementationOnce(async (...args) => {
+      await real(...args);
+      throw LOST;
+    });
+    const { upgraded } = await upgradeStackAcresTool(token, T0);
+    expect(await readStackAcresToolTier(id)).toBe(upgraded.to);
+    const price = [...ledger.debits].find(([spent]) => spent.startsWith(TOOL))![1];
+    expect(await gold(token)).toBe(before - price);
+    expect(sweepRefund()).toBe(0);
+  });
+
+  it("leaves a purchase cut off part way for the sweep to refund", async () => {
+    const token = await farm(500_000);
+    const before = await gold(token);
+    // The server stops mid-write: the request never gets as far as a refund or a confirm.
+    vi.mocked(adjustStackAcresFeed).mockReturnValueOnce(new Promise(() => undefined));
+    void buyStackAcresFeed(token, { itemId: "feed_sack" }, T0);
+    await vi.waitFor(() => expect(ledger.debits.size).toBe(1));
+    expect(sweepRefund()).toBe(before - (await gold(token)));
+    expect(sweepRefund()).toBeGreaterThan(0);
   });
 });

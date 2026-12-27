@@ -41,7 +41,7 @@ const T0 = new Date("2026-10-01T12:00:00.000Z");
 
 vi.mock("./profile-store", async (importOriginal) => {
   const real = await importOriginal<typeof import("./profile-store")>();
-  return { ...real, debitGoldByProfile: vi.fn(real.debitGoldByProfile) };
+  return { ...real, spendGoldByProfileLedgered: vi.fn(real.spendGoldByProfileLedgered) };
 });
 vi.mock("./stackacres-acre-store", async (importOriginal) => {
   const real = await importOriginal<typeof import("./stackacres-acre-store")>();
@@ -86,7 +86,7 @@ const YARD = (() => {
 const [FIRST, SECOND] = ACRES;
 
 beforeEach(() => {
-  vi.mocked(profileStore.debitGoldByProfile).mockImplementation(REAL_PROFILES.debitGoldByProfile);
+  vi.mocked(profileStore.spendGoldByProfileLedgered).mockImplementation(REAL_PROFILES.spendGoldByProfileLedgered);
   vi.mocked(acreStore.insertStackAcresAcre).mockImplementation(REAL_ACRES.insertStackAcresAcre);
   __resetStackAcresForTest();
   __resetStackAcresAcresForTest();

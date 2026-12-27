@@ -1819,9 +1819,7 @@ describe("the currency wall", () => {
   it("credits Gold from this file only as a refund", () => {
     // Every payout is paid from a receipt written in the same step that emptied its source, so a new direct
     // credit here is a faucet, and a new faucet is the change to stop over.
-    expect(calls(SERVICE, "creditGoldByProfile")).toBe(1);
-    expect(SERVICE).toContain("async function refundGold(");
-    expect(SERVICE).toContain("await creditGoldByProfile(profileId, gold).catch(");
+    expect(calls(SERVICE, "creditGoldByProfile")).toBe(0);
     expect(calls(SERVICE, "creditGoldByProfileLedgered")).toBe(1);
     expect(SERVICE).toContain("async function refundGoldLedgered(");
     for (const file of ["stackacres-sale-store.ts", "stackacres-payout-store.ts"]) {
@@ -1848,8 +1846,9 @@ describe("the currency wall", () => {
     }
   });
 
-  it("spends Gold freely, which is the direction that is allowed", async () => {
-    expect(calls(SERVICE, "spendGoldByProfile")).toBeGreaterThan(1);
+  it("never takes Gold off the ledger, where a purchase cut off part way is lost for good", () => {
+    expect(calls(SERVICE, "spendGoldByProfile")).toBe(0);
+    expect(calls(SERVICE, "debitGoldByProfile")).toBe(0);
   });
 
   it("exposes exactly the actions that pay Gold out, and names each one", () => {

@@ -308,6 +308,8 @@ export interface StackAcresWorldProps {
   greenhouseGhost: GreenhouseGhost | null;
   celebrate: { unitId: string } | null;
   onReady: () => void;
+  /** The map or its code never arrived, so there is nothing to show. */
+  onLoadFailed: () => void;
   useKeyLabel: string;
   useKeyWord: string;
   useKeyIcon: SmartIcon | null;

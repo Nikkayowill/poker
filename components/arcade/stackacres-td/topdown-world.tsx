@@ -239,6 +239,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
             }
             p().onReady();
           },
+          onLoadFailed: () => p().onLoadFailed(),
           onUseSquare: (square) => p().onUseSquare(square),
           onCancel: () => {
             endHunt("left");
@@ -381,14 +382,16 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
       instance.events.once("ready", fit);
       observer = new ResizeObserver(fit);
       observer.observe(host);
-    })();
+    })().catch((error: unknown) => {
+      console.error("stackacres.world_failed", error);
+      if (!cancelled) propsRef.current.onLoadFailed();
+    });
 
     return () => {
       cancelled = true;
       observer?.disconnect();
+      endHunt("left");
       sceneRef.current = null;
-      huntRef.current = null;
-      aimRef.current = null;
       gameRef.current = null;
       game?.destroy(true);
       if (process.env.NODE_ENV !== "production") {

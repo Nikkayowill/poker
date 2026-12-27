@@ -350,6 +350,8 @@ const SLEEP_FADE_MS = 900;
 const SLEEP_FADE_REDUCED_MS = 150;
 const SLEEP_DARK_MS = 700;
 const CHARACTERS = ["farmer", "ray", "pierre", "ivy", "earl"];
+/** The map can't stand without these. Anything else missing leaves a gap in the picture, not a dead farm. */
+const CORE_ART = ["common", "buildings", "farmer"];
 const POSTMAN = "postman";
 const PLACE_CHARACTERS: Partial<Record<TopdownArea, readonly string[]>> = {
   city: [...STAFF_SPRITES, ...STORE_SHOPPERS, MARKET_OWNER.id, ...MARKET_OWNER.guards, POSTMAN],
@@ -470,6 +472,7 @@ interface AreaSpec {
 interface TopdownCallbacks {
   onCityScale: (maxZoom: number | null) => number;
   onReady: () => void;
+  onLoadFailed: () => void;
   onUseSquare: (square: UseSquare) => void;
   onCancel: () => void;
   onFront: (probe: FrontProbe | null) => void;
@@ -854,6 +857,13 @@ export class TopdownScene extends Phaser.Scene {
   }
 
   create(): void {
+    this.events.once(Phaser.Scenes.Events.DESTROY, () => {
+      this.gone = true;
+    });
+    if (AREAS.some((area) => !this.cache.json.has(`area:${area}`)) || CORE_ART.concat(this.placeTextures("homestead")).some((key) => !this.textures.exists(key))) {
+      this.callbacks.onLoadFailed();
+      return;
+    }
     for (const area of AREAS) this.specs.set(area, this.cache.json.get(`area:${area}`) as AreaSpec);
     this.composeGrocery();
     this.composeRestaurant();
@@ -950,6 +960,8 @@ export class TopdownScene extends Phaser.Scene {
   }
 
   update(time: number, delta: number): void {
+    // Still false when the map's files never came: the page is offering to try again.
+    if (!this.booted) return;
     this.marketOwnerClock += delta;
     if (this.marketOwnerClock > 1000) {
       this.marketOwnerClock = 0;
@@ -3571,7 +3583,12 @@ export class TopdownScene extends Phaser.Scene {
   }
 
   setUseHeld(down: boolean): void {
-    if (!this.booted || this.travelling) return;
+    if (!this.booted) return;
+    if (this.travelling) {
+      // A press waits for the next place, but letting go always counts.
+      if (!down) this.useDown = false;
+      return;
+    }
     if (this.cast) {
       if (this.cast.phase === "aim") {
         if (down) this.startCharge();
@@ -6092,29 +6109,45 @@ export class TopdownScene extends Phaser.Scene {
       try {
         await whileDark();
       } finally {
+        // Turning the phone takes this map away mid-sleep. The night still counts; there is nothing left to draw.
         await this.wait(Math.max(0, SLEEP_DARK_MS - (performance.now() - darkAt)));
-        this.daylight.resample();
-        this.facing = "down";
-        this.stand();
-        await this.fadeVeil(veil, 0, fadeMs);
+        if (!this.gone) {
+          this.daylight.resample();
+          this.facing = "down";
+          this.stand();
+          await this.fadeVeil(veil, 0, fadeMs);
+        }
       }
     } finally {
-      veil.destroy();
+      if (!this.gone) veil.destroy();
       this.travelling = false;
       this.callbacks.onInputLocked(false);
     }
   }
 
-  private wait(ms: number): Promise<void> {
+  /** Set once this map is thrown away: its timers and tweens never finish, so nothing may wait on them. */
+  private gone = false;
+
+  private orGone(start: (done: () => void) => void): Promise<void> {
     return new Promise((resolve) => {
-      if (ms <= 0) resolve();
-      else this.time.delayedCall(ms, resolve);
+      if (this.gone) return resolve();
+      const { events } = this;
+      const done = () => {
+        events.off(Phaser.Scenes.Events.DESTROY, done);
+        resolve();
+      };
+      events.once(Phaser.Scenes.Events.DESTROY, done);
+      start(done);
     });
   }
 
+  private wait(ms: number): Promise<void> {
+    return ms <= 0 ? Promise.resolve() : this.orGone((done) => this.time.delayedCall(ms, done));
+  }
+
   private fadeVeil(veil: Phaser.GameObjects.Rectangle, to: number, ms: number): Promise<void> {
-    return new Promise((resolve) => {
-      this.tweens.add({ targets: veil, alpha: to, duration: ms, ease: "Sine.easeInOut", onComplete: () => resolve() });
+    return this.orGone((done) => {
+      this.tweens.add({ targets: veil, alpha: to, duration: ms, ease: "Sine.easeInOut", onComplete: done });
     });
   }
 

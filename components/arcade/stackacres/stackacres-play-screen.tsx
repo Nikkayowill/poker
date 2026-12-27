@@ -367,7 +367,7 @@ function StackAcresSaveSlotsPanel({
                   <span className="sa-save-card-icon"><StackAcresPixelIcon name={slot.exists ? "journal" : "plus"} /></span>
                   <span className="sa-save-card-copy">
                     <strong>{slot.exists ? (slot.name ?? `Farm ${slot.slot}`) : `Empty slot ${slot.slot}`}</strong>
-                    <span>{busy ? "Opening farm…" : slot.exists ? (lastPlayed ? `Last played ${lastPlayed}` : "Your current farm") : "Start a new farm"}</span>
+                    <span>{busy ? "Opening farm…" : slot.exists ? (lastPlayed ? `Last played ${lastPlayed}` : "Ready to play") : "Start a new farm"}</span>
                   </span>
                   <span className="sa-save-card-action" aria-hidden="true">{busy ? "…" : "›"}</span>
                 </button>

@@ -9,6 +9,7 @@ export function useOnboardingTour(
   profile: PlayerProfile | null,
   steps: DriveStep[],
   enabled: boolean,
+  look?: { popoverClass: string; overlayColor: string },
 ): void {
   const firedRef = useRef(false);
 
@@ -30,7 +31,9 @@ export function useOnboardingTour(
       driver({
         showProgress: true,
         allowClose: true,
-        overlayColor: "#0a0512",
+        overlayColor: look?.overlayColor ?? "#0a0512",
+        popoverClass: look?.popoverClass,
+        doneBtnText: "Done",
         onDestroyed: complete,
         steps,
       }).drive();
@@ -39,5 +42,5 @@ export function useOnboardingTour(
     return () => {
       cancelled = true;
     };
-  }, [enabled, profile, steps]);
+  }, [enabled, profile, steps, look]);
 }

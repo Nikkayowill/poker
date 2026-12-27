@@ -360,7 +360,7 @@ export function StackAcresJournalSheet({
                 {!firstDays.state.hidden && (
                   <details className="sa-starter-checklist">
                     <summary>First days checklist</summary>
-                    <FirstDaysCard state={firstDays.state} onReadLetter={firstDays.onReadLetter} onHide={firstDays.onHide} />
+                    <FirstDaysCard state={firstDays.state} nextStep={view.milestoneStep} onReadLetter={firstDays.onReadLetter} onHide={firstDays.onHide} />
                   </details>
                 )}
                 <div className="sa-journal-foot-actions">

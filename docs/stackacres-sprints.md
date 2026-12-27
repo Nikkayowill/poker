@@ -12,8 +12,9 @@ The one list of launch work. Claude and Codex both read it before starting and u
 
 ## Where it stands, 27 December
 
-- Checked against `origin/main` at `d63e79bc` (through #954). That commit is live on stackchips.app, `/api/health` is ok and CI passed.
-- Every migration on main is applied to production, through `20261226180858`. That includes the two December 20 account migrations from #916. Do not reapply them.
+- Checked against `origin/main` at `fd12c385` (through #969).
+- Every migration on main is applied to production, through `20261227173840`. Both sides hold 272. Do not reapply them.
+- Every pull request in this file has merged. Kayo has not yet played the herds, the hunt, breeding or fishing on a real phone.
 - CI runs types, lint, unit tests and a build. It skips the browser and database tests.
 
 ## Verification for StackAcres
@@ -29,24 +30,25 @@ The one list of launch work. Claude and Codex both read it before starting and u
 |---|---|---|---|
 | 1 | Check the opening movie on a fresh farm, or add `?intro=1` to replay it. Try Restart, Skip, Escape, the farm mute and Play intro when the browser blocks sound. An existing save should skip the movie, even if the pouch is unclaimed. Then carry on into the farm | | Full run into gameplay and real phones not tested |
 | 2 | On a fresh farm, follow the first-day check above. Find the Feed Grinder, make Flour and bake Bread. Record the first step that needs help and the Gold spent on equipment. Watch carrot income, bread sales and house rent, which changed in #953 | | Rules pass on a local server: 700 Gold on equipment, bread on farm day 6. See the [playtest](stackacres-playtest-2026-12-27.md). Still to do: one run by hand to see whether a player finds the Feed Grinder |
-| 3 | Build a coop, add four fence sections against it and buy a hen outright. Feed it, reopen the farm the next day and check progress, Straw and Gold | #958, #959, #960 | Done on a local server. It turned up fence, feed and placement bugs, fixed in these pull requests and waiting for review |
+| 3 | Build a coop, add four fence sections against it and buy a hen outright. Feed it, reopen the farm the next day and check progress, Straw and Gold | #958, #959, #960 | Done on a local server. It turned up fence, feed and placement bugs, fixed in these pull requests, all merged |
 | 4 | Check bush movement and restaurant service by hand. Their browser checks timed out in the [26 December review](stackacres-sprint-review-2026-12-26.md) | | Restaurant rules pass on a local server. Walking through bushes and a shift by hand are not done |
 | 5 | Check the farm on a real iPhone and Android, portrait and landscape, including Add to Home Screen. Do this before ads | | Not done. Needs real phones. Include item 1 |
-| 6 | Check that the live rate limit actually stops repeated requests. Both Upstash variables are reported set in Vercel | | Not done. Send 45 quick requests to `/api/stackacres/save-slots` on the live site. After 30 in a minute they should return 429 |
+| 6 | Check that the live rate limit actually stops repeated requests | | Done 27 December. 45 requests on one connection to `/api/stackacres/save-slots` on the live site gave 30 answers, then 429s |
 | 7 | Run the StackAcres checks in [the launch checklist](launch-checklist.md#stackacres) on the live site before opening invitations | | The rules pass on a local server, except two entries that no longer match the game. Not done on the live site |
-| 8 | Fishing overhaul: apply `20261227164815_stackacres_fish_and_fish_log.sql` **before** its code goes live. Then play it by hand on a real phone: feel of the fight, sound, frame rate | `claude/kind-einstein-6zwdcj` | Built and unit tested. The migration ran on a throwaway Postgres only. Not on a real phone. See [fishing](stackacres-fishing.md) |
+| 8 | Play the fishing overhaul by hand on a real phone: feel of the fight, sound, frame rate | #969 | Live, with its migration applied. Not on a real phone. See [fishing](stackacres-fishing.md) |
+| 9 | First days polish: a three step tour, Ray and the checklist say why each step matters, Cora's stall puts price, days and Buy first, a readable farmer creator with two darker skin tones | `claude/kind-einstein-6zwdcj` | Built. Seen in a browser at phone size, not on a real phone |
 
 Keep invitations and public release separate from the playtest.
 
 ## Livestock and hunting, asked for on 27 December
 
-Kayo asked for big upgrades to both, so they are an exception to the no new gameplay rule. The first two change no database, price or yield, so either can go out before or after the playtest. Which one is Kayo's choice. #965 includes #964, so one preview plays both. Merge #964 first. What comes after them is in the [roadmap](stackacres-living-world-roadmap.md).
+Kayo asked for big upgrades to both, so they are an exception to the no new gameplay rule. The first two change no database, price or yield, so either can go out before or after the playtest. All three have merged. What comes after them is in the [roadmap](stackacres-living-world-roadmap.md).
 
 | Work | Branch | State |
 |---|---|---|
-| Animals that behave like animals, and rounding them up on foot. [Design](stackacres-livestock-design.md) | `feat/stackacres-living-herd` | Built, waiting for Kayo to play it |
-| The hunt as a full mini game: trail, stalk, shot and score. [Design](stackacres-hunting-design.md) | `feat/stackacres-big-hunt` | Built, waiting for Kayo to play it |
-| Names, life spans, breeding seasons and bloodlines. [Design](stackacres-bloodlines-design.md) | `feat/stackacres-bloodlines` | Built on top of the other two. **Has a migration that is not applied**, `20261227080000`. Kayo chose that old animals rest and pairing costs 40% of buying |
+| Animals that behave like animals, and rounding them up on foot. [Design](stackacres-livestock-design.md) | #964 | Merged, waiting for Kayo to play it |
+| The hunt as a full mini game: trail, stalk, shot and score. [Design](stackacres-hunting-design.md) | #965 | Merged, waiting for Kayo to play it |
+| Names, life spans, breeding seasons and bloodlines. [Design](stackacres-bloodlines-design.md) | #966 | Merged. Its migration, `20261227173828`, is applied. Kayo chose that old animals rest and pairing costs 40% of buying |
 
 ## Homecoming · art/acres-homecoming-sound
 
@@ -74,20 +76,13 @@ Not needed for the web launch. Check landscape, background and resume on a physi
 
 | PR | What | Next step |
 |---|---|---|
-| #955 | The first version of this list | Close once this file merges. Everything in it is here |
-| #958 | Hen feed, the Straw message and outright crop purchases | Review |
-| #959 | Coop fence sections | Review. Merge before #960 |
-| #960 | Nothing goes inside a Homestead building | Review after #959 |
-| #961 | Seed pouch, shed trim and Ray's portrait | Look at the art, then merge |
-| #956 | A longer opening with sound | Check playback on a real phone. It also edits this file |
-| #957 | Restaurant manager | Check it against the no new gameplay rule. It also edits this file |
-| `fix/city-waterfront` | Citywide movement, workshop and both docks | Check the rear lanes behind all 23 tall buildings and cross the east canal |
+| `claude/kind-einstein-6zwdcj` | First days polish and security guards, item 9 | Review |
 
 ## Proposed art edits, not scheduled
 
 - Reuse the amber leaf on `public/stackacres-td/ui/title.png` as a small visual cue before the opening, and check the contrast at phone size. Not started: that picture has no amber leaf in it, so this needs a new drawing or a different source.
 
-The other three edits on this list (seed pouch, shed trim and Ray's portrait) are in #961.
+The other three edits on this list (seed pouch, shed trim and Ray's portrait) shipped in #961.
 
 ## Social kitchen gate · feat/stackacres-restaurant-manager
 
@@ -112,7 +107,7 @@ The other three edits on this list (seed pouch, shed trim and Ray's portrait) ar
 - Controls and menu: mouse and keyboard, one farm menu, optional milestones, Settings (#940, #941, #943, #946).
 - Native app preparation (#916, #920).
 - Cleanup: shared browser test setup, unused code removed, no double charge for the cat (#947, #948).
-- Repository cleanup: dead code, duplicate tests and comments removed, and materials or Gold returned when a save fails. Merge #956, #963, #964 and #965 first, because they edit the same files.
+- Repository cleanup: dead code, duplicate tests and comments removed, and materials or Gold returned when a save fails. (#967)
 - Allowed exceptions to the no new gameplay rule: the [fishing overhaul](stackacres-fishing.md) (asked for by Kayo on 27 December), [regional agriculture](regional-agriculture.md) (#942) and [kitchens](stackacres-kitchen-expansion.md) (#945, #949, #951).
 
 ## Background

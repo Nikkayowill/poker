@@ -18,8 +18,8 @@ describe("chapterFinishedBy", () => {
 
 describe("chapterGoalCue", () => {
   it("walks bread from wheat to the Oven", () => {
-    expect(chapterGoalCue("bread", { wheat: 1 }, []).line).toBe("The Mill still needs 2 Wheat for flour. Grow it in your beds.");
-    expect(chapterGoalCue("bread", { wheat: 3 }, []).line).toBe("Grind your wheat into flour at the Mill.");
+    expect(chapterGoalCue("bread", { wheat: 1 }, []).line).toBe("The Feed Grinder still needs 2 Wheat for flour. Grow it in your beds.");
+    expect(chapterGoalCue("bread", { wheat: 3 }, []).line).toBe("Grind your wheat into flour at the Feed Grinder.");
     expect(chapterGoalCue("bread", { flour: 1 }, []).line).toBe("Bake bread at the Oven.");
   });
 

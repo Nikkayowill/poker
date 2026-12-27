@@ -3,7 +3,7 @@
 import type { StackAcresInventory } from "./inventory";
 import { inventoryQuantity } from "./inventory";
 import { machineItemLabel } from "./machine-items";
-import { type MachineKind, type StackAcresMachineSnapshot } from "./machines";
+import { MACHINE_CATALOGUE, type MachineKind, type StackAcresMachineSnapshot } from "./machines";
 import { RECIPE_CATALOGUE } from "./recipes";
 
 export const CHAPTER_GOALS = ["bread", "stew"] as const;
@@ -60,6 +60,15 @@ export const CHAPTERS: readonly Chapter[] = [
   },
 ];
 
+/** Why a chapter wants each building, said beside its price. */
+export const STEP_WHY: Partial<Record<MachineKind, string>> = {
+  mill: "It grinds your wheat into flour, and flour makes bread.",
+  oven: "It bakes your flour into bread.",
+  stew_pot: "It cooks your garden crops into stew.",
+  counter: "It turns your greens into salad.",
+  feed_silo: "It feeds the hens while you're away.",
+};
+
 export function isChapterDone(chapter: Chapter, built: ReadonlySet<MachineKind>, made: ReadonlySet<ChapterGoal>): boolean {
   return chapter.makes ? made.has(chapter.makes) : chapter.steps.every((step) => built.has(step));
 }
@@ -101,12 +110,14 @@ export function chapterGoalCue(goal: ChapterGoal, inventory: StackAcresInventory
   if (short("bread").length === 0) {
     return { line: oven ? "Collect what's in the Oven, then bake bread." : "Bake bread at the Oven.", at: "oven" };
   }
+  // Never "the Mill": that is Tilly's building in the city.
+  const grinder = MACHINE_CATALOGUE.mill.label;
   const mill = running("mill");
   if (mill?.recipeId === "flour") {
-    return { line: mill.done ? "Collect your flour from the Mill." : "The Mill is grinding your flour. Collect it when it's done.", at: "mill" };
+    return { line: mill.done ? `Collect your flour from the ${grinder}.` : `The ${grinder} is grinding your flour. Collect it when it's done.`, at: "mill" };
   }
   const wheat = short("flour");
   return wheat.length === 0
-    ? { line: "Grind your wheat into flour at the Mill.", at: "mill" }
-    : { line: `The Mill still needs ${amounts(wheat)} for flour. Grow it in your beds.`, at: null };
+    ? { line: `Grind your wheat into flour at the ${grinder}.`, at: "mill" }
+    : { line: `The ${grinder} still needs ${amounts(wheat)} for flour. Grow it in your beds.`, at: null };
 }

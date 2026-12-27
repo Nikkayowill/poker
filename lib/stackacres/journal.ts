@@ -5,7 +5,7 @@
 
 import type { CommunitySupply } from "./institutions";
 import type { RevivalStages } from "./revival";
-import { CHAPTERS, chapterGoalCue, isChapterDone, type ChapterGoal, type GoalCue } from "./chapters";
+import { CHAPTERS, STEP_WHY, chapterGoalCue, isChapterDone, type ChapterGoal, type GoalCue } from "./chapters";
 import type { FarmBoardLine, FarmBoardView } from "./farm-board";
 import { buildCost, buildPlace, costLines, costSummary, type BuildCost, type BuildLine } from "./build-cost";
 import { STACKACRES_CATALOGUE, isLivestock, isMarketLivestock, type SeedStock } from "./catalogue";
@@ -130,6 +130,8 @@ interface JournalWaiting {
 
 export interface JournalView {
   readonly now: JournalCue;
+  /** The current milestone's own next step, whatever else is more urgent. */
+  readonly milestoneStep: string | null;
   readonly waiting: readonly JournalWaiting[];
   readonly newFarm: boolean;
   readonly chapters: readonly JournalChapter[];
@@ -400,19 +402,25 @@ function journalWaiting(input: JournalInput): JournalWaiting[] {
     });
   }
 
-  const gatherables: [string, string, readonly { readonly ready: boolean }[]][] = [
-    ["trees", "The trees", input.woodNodes],
-    ["bushes", "The bushes", input.forageNodes],
-  ];
-  for (const [key, label, nodes] of gatherables) {
-    if (nodes.length === 0) continue;
-    const ready = readyCount(nodes);
+  // Something is always standing in the woods, so neither row may light the "something is ready" dot.
+  const standing = readyCount(input.woodNodes);
+  if (standing < input.woodNodes.length) {
     rows.push({
-      key,
-      label,
-      detail: `${ready} of ${nodes.length} ready`,
-      fill: ready / nodes.length,
-      ready: ready > 0,
+      key: "trees",
+      label: "The trees",
+      detail: `${input.woodNodes.length - standing} growing back`,
+      fill: standing / input.woodNodes.length,
+      ready: false,
+    });
+  }
+  if (input.forageNodes.length > 0) {
+    const ripe = readyCount(input.forageNodes);
+    rows.push({
+      key: "bushes",
+      label: "The bushes",
+      detail: `${ripe} of ${input.forageNodes.length} ripe`,
+      fill: ripe / input.forageNodes.length,
+      ready: false,
     });
   }
 
@@ -442,6 +450,20 @@ function journalWaiting(input: JournalInput): JournalWaiting[] {
 
 function listOf(parts: readonly string[]): string {
   return parts.length <= 1 ? (parts[0] ?? "") : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
+}
+
+function milestoneCue(input: JournalInput, chapters: readonly JournalChapter[]): JournalCue | null {
+  const goal = chapters.find((chapter) => chapter.current)?.goal;
+  if (goal) return cue("make", goal.line, goal.at ? buildCost(goal.at, input.gold, input.inventory).place : null);
+
+  const step = nextBuilding(chapters);
+  if (!step) return null;
+  const why = STEP_WHY[step.kind] ? ` ${STEP_WHY[step.kind]}` : "";
+  if (step.affordable) return cue("build", `You can put up the ${step.name} now.${why}`, step.place);
+  const short = step.lines.find((line, index) => index > 0 && !line.met && line.source !== null);
+  if (short) return cue("gather", `The ${step.name} still wants ${short.need - short.have} more ${short.label}. ${short.source}.${why}`);
+  const gold = step.lines[0];
+  return cue("gather", `The ${step.name} is ${(gold.need - gold.have).toLocaleString()} Gold away. ${gold.source}.${why}`, step.place);
 }
 
 function candidateCues(input: JournalInput, chapters: readonly JournalChapter[]): JournalCue[] {
@@ -522,27 +544,8 @@ function candidateCues(input: JournalInput, chapters: readonly JournalChapter[])
     );
   }
 
-  const goal = chapters.find((chapter) => chapter.current)?.goal;
-  if (goal) cues.push(cue("make", goal.line, goal.at ? buildCost(goal.at, input.gold, input.inventory).place : null));
-
-  const step = nextBuilding(chapters);
-  if (step) {
-    if (step.affordable) {
-      cues.push(cue("build", `You can put up the ${step.name} now.`, step.place));
-    } else {
-      const short = step.lines.find((line, index) => index > 0 && !line.met && line.source !== null);
-      const gold = step.lines[0];
-      cues.push(
-        short
-          ? cue("gather", `The ${step.name} still wants ${short.need - short.have} more ${short.label}. ${short.source}.`)
-          : cue(
-              "gather",
-              `The ${step.name} is ${(gold.need - gold.have).toLocaleString()} Gold away. ${gold.source}.`,
-              step.place,
-            ),
-      );
-    }
-  }
+  const milestone = milestoneCue(input, chapters);
+  if (milestone) cues.push(milestone);
 
   const next = nextStackAcresMilestone(input.progress);
   if (next) {
@@ -567,6 +570,7 @@ export function journalView(input: JournalInput): JournalView {
   const milestone = stackacresMilestone(input.progress);
   return {
     now: journalCue(input, chapters),
+    milestoneStep: milestoneCue(input, chapters)?.line ?? null,
     newFarm: input.newFarm === true,
     waiting: journalWaiting(input),
     chapters,

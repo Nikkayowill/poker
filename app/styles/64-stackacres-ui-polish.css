@@ -426,3 +426,45 @@
 }
 .sa-leave-actions { display: flex; flex-wrap: wrap; gap: 10px; padding: 0 20px 20px; }
 .sa-leave-actions .sa-cta { flex: 1; min-height: 44px; }
+
+/* Today's jobs pay Gold, so they read at the same size as the rest of the menu. */
+.sa-journal-modal .sa-journal-board { gap: 12px; }
+.sa-journal-modal .sa-journal-board > li { grid-template-columns: 20px 1fr; gap: 8px; opacity: 1; }
+.sa-journal-modal .sa-journal-board-head { font-size: clamp(15px, 2vw, 18px); }
+.sa-journal-modal .sa-journal-board-when { font-size: 12px; }
+.sa-journal-modal .sa-journal-board-pay { margin: 2px 0 5px; font-size: 14px; }
+.sa-journal-modal .sa-journal-board-claim { min-height: 44px; padding: 0 18px; font-size: 15px; }
+.sa-journal-modal .sa-journal-order-kicker { font-size: 12px; }
+.sa-journal-modal .sa-journal-order-lines { font-size: 14px; }
+.sa-journal-modal .sa-journal-waiting > li { opacity: 1; }
+.sa-journal-modal .sa-first-days-head p { font-size: 15px; opacity: 1; }
+.sa-journal-panel > h3 { margin: 0; }
+.sa-journal-panel > .sa-sheet-note { margin: 0; }
+/* A phone has no keys to rebind. A tablet with a trackpad or mouse still gets the list. */
+@media (any-pointer: coarse) and (not (any-pointer: fine)) {
+  .sa-keyboard-settings { display: none; }
+}
+
+/* Cora's stall: the crop, what it does for you, then the buy keys. The market's numbers sit behind a tap. */
+.sa-seed-head { display: flex; align-items: center; gap: 8px; }
+.sa-seed-head img { width: 22px; height: 30px; image-rendering: pixelated; }
+.sa-seed-head h3 { flex: 1; min-width: 0; }
+.sa-theme .sa-seed-facts { margin: 0; font-size: 14px; line-height: 1.35; color: var(--sa-ink); }
+.sa-seed-held { font-size: 12.5px; font-weight: 700; color: var(--sa-ink-soft); }
+.sa-seed-weather { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; }
+.sa-theme .sa-seed-weather .sa-stock-yield { margin: 4px 0; }
+.sa-theme .sa-seed-plan .sa-buy-qty-row { margin: 6px 0; }
+.sa-seed-plan details p { margin: 4px 0 0; }
+.sa-seed-plan summary { min-height: 32px; display: flex; align-items: center; text-decoration: underline; }
+@media (max-height: 520px) {
+  .sa-store-panel > .sa-speech { --sa-px: .75px; padding-block: 0; }
+}
+
+/* The map's gaps are woodland, not empty card, and its heading sits on the parchment like the other sheets. */
+.sa-theme .sa-map-sheet > .sa-sheet-head { background: none; }
+.sa-theme .sa-map-world { background: #2f6b4f; padding: 0; }
+.sa-map-canvas { margin: 8px; }
+.sa-theme .sa-map-area { box-shadow: 0 0 0 2px #24523d; }
+.sa-theme .sa-map-label { padding: 0 5px; font-size: 9.5px; background: #fff5dd; }
+.sa-theme .sa-map-area-name { font-size: 12px; }
+.sa-theme .sa-map-hint { font-size: 13px; }

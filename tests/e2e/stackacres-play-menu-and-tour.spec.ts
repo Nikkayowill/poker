@@ -171,7 +171,7 @@ test("a first-time profile gets the spotlight tour over the tool belt, the world
 
     const popover = page.locator(".driver-popover");
     await expect(popover).toBeVisible({ timeout: 15_000 });
-    await expect(popover).toContainText("Use button and kit key");
+    await expect(popover).toContainText("Getting around");
 
     await popover.getByRole("button", { name: /next/i }).click();
     await expect(popover).toContainText("Tap to work the land");

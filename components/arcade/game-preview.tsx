@@ -1,18 +1,6 @@
 import type { CSSProperties } from "react";
 import type { ArcadeGameId } from "@/lib/arcade/games";
 
-/**
- * A tiny, hand-drawn preview of the actual board or mechanic, shown at the
- * top of every arcade card. Not a screenshot -- a small CSS grid/glyph
- * rendering that says "this is a nonogram" or "this is chess" at a glance,
- * so a card reads as more than a name and a one-line blurb. Cheap to keep
- * in sync: there is no image to regenerate when a board's real look
- * changes, and it themes with the rest of the chrome for free.
- *
- * One function per game rather than a data table -- the shapes are too
- * different (a grid, a row of tiles, a peg track) to fit one schema without
- * it becoming harder to read than 12 small functions.
- */
 export function GamePreview({ id }: { id: ArcadeGameId }) {
   return <div className="game-preview" aria-hidden="true">{renderPreview(id)}</div>;
 }
@@ -40,8 +28,6 @@ function Board({ cols, cells }: { cols: number; cells: { tone?: Tone; glyph?: st
 function renderPreview(id: ArcadeGameId) {
   switch (id) {
     case "daily-word-stack":
-      // A guess row: two correct, one present, two absent, the same three
-      // states the real board colors.
       return (
         <div className="pv-tiles">
           <Cell tone="gold" glyph="W" />
@@ -53,7 +39,6 @@ function renderPreview(id: ArcadeGameId) {
       );
 
     case "connections":
-      // Four solved rows, one solid tone each -- the four found groups.
       return (
         <Board
           cols={4}
@@ -67,7 +52,6 @@ function renderPreview(id: ArcadeGameId) {
       );
 
     case "daily-sudoku":
-      // A 4x4 corner of a grid, mostly blank -- a puzzle, not a solution.
       return (
         <Board
           cols={4}
@@ -81,7 +65,6 @@ function renderPreview(id: ArcadeGameId) {
       );
 
     case "memory-match":
-      // Six face-down cards, one matched pair turned up gold.
       return (
         <Board
           cols={3}
@@ -93,7 +76,6 @@ function renderPreview(id: ArcadeGameId) {
       );
 
     case "minesweeper":
-      // A cleared corner: numbers, one still-hidden cell, one flagged.
       return (
         <Board
           cols={4}
@@ -106,8 +88,6 @@ function renderPreview(id: ArcadeGameId) {
       );
 
     case "word-fill-in":
-      // A filled crossword corner with black squares and no clue numbers,
-      // beside the word list with the placed words struck off.
       return (
         <div className="pv-wordfill">
           <Board
@@ -127,7 +107,6 @@ function renderPreview(id: ArcadeGameId) {
       );
 
     case "blockudoku":
-      // A corner of the board: placed blocks, with one full row lit gold as it clears.
       return (
         <Board
           cols={4}
@@ -140,8 +119,6 @@ function renderPreview(id: ArcadeGameId) {
       );
 
     case "nonogram":
-      // A run of clue numbers beside a partly-filled grid -- the one detail
-      // that tells this apart from a plain checkerboard.
       return (
         <div className="pv-nonogram">
           <div className="pv-clues">
@@ -161,8 +138,6 @@ function renderPreview(id: ArcadeGameId) {
       );
 
     case "chess-duel":
-      // A checkered corner with a rook, a knight and two pawns -- enough
-      // to read as chess without drawing sixty-four squares.
       return (
         <Board
           cols={4}
@@ -174,7 +149,6 @@ function renderPreview(id: ArcadeGameId) {
       );
 
     case "checkers-duel":
-      // Two red discs facing two chalk discs across a checkered board.
       return (
         <Board
           cols={4}
@@ -186,8 +160,6 @@ function renderPreview(id: ArcadeGameId) {
       );
 
     case "othello-duel":
-      // A flat board, not checkered -- Othello has no board pattern, only
-      // discs -- with the real four-disc opening position at its centre.
       return (
         <Board
           cols={4}
@@ -201,8 +173,6 @@ function renderPreview(id: ArcadeGameId) {
       );
 
     case "liars-dice-duel":
-      // Your two dice face up, two of theirs face down: the bid rides on
-      // what you can't see.
       return (
         <div className="pv-tiles">
           <Cell tone="chalk" glyph="4" />
@@ -213,7 +183,6 @@ function renderPreview(id: ArcadeGameId) {
       );
 
     case "mancala-duel": {
-      // Two rows of six pits between the two stores, a few pits holding seeds.
       const seeded = new Set([1, 3, 4, 8, 10]);
       return (
         <div className="pv-mancala">
@@ -227,7 +196,6 @@ function renderPreview(id: ArcadeGameId) {
     }
 
     case "trivia-showdown":
-      // A question card over two answer bars -- first right answer wins.
       return (
         <div className="pv-trivia">
           <span className="pv-trivia-mark">?</span>
@@ -237,8 +205,6 @@ function renderPreview(id: ArcadeGameId) {
       );
 
     case "word-race": {
-      // The same tile row as Word Stack, jumbled -- unscramble it before
-      // they do.
       const letters: { glyph: string; tilt: number }[] = [
         { glyph: "R", tilt: -8 },
         { glyph: "A", tilt: 6 },
@@ -261,7 +227,6 @@ function renderPreview(id: ArcadeGameId) {
     }
 
     case "cribbage-table":
-      // A peg track: two pegs at different points along the race to 121.
       return (
         <div className="pv-pegtrack">
           {Array.from({ length: 9 }, (_, i) => (
@@ -276,7 +241,6 @@ function renderPreview(id: ArcadeGameId) {
       );
 
     case "sequence-recall":
-      // Four flash pads, one lit -- the Simon-style watch-and-repeat cue.
       return (
         <Board
           cols={2}
@@ -317,7 +281,6 @@ function renderPreview(id: ArcadeGameId) {
       );
 
     case "lights-out":
-      // A 4x4 corner, half lit -- the board mid-solve, not the win state.
       return (
         <Board
           cols={4}

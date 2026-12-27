@@ -17,7 +17,7 @@ OUTDOOR = ["city", "roadside", "homestead", "empire", "thicket"]
 # prop tag -> the name written on the map. Houses and stalls are left off: there are too many to read.
 NAMES = {
     "farmhouse": "Your House", "barn": "Barn", "workshop": "Workshop", "dock": "Dock", "well": "Well",
-    "grocery": "Grocery", "bakery": "Bakery", "tailor": "Tailor", "inn": "Lantern Lounge", "markethall": "Market Hall",
+    "grocery": "Market", "bakery": "Bakery", "tailor": "Tailor", "inn": "Lantern Lounge", "markethall": "Market Hall",
     "chapel": "Chapel", "mill": "Mill", "generalstore": "General Store", "elevator": "Grain Elevator",
     "salebarn": "Sale Barn", "restaurant": "Restaurant", "postoffice": "Post Office", "gym": "Gym", "firestation": "Fire Station",
     "policestation": "Police",

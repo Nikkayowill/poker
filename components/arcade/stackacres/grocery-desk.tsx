@@ -558,7 +558,7 @@ export function GroceryDesk({ grocery, tab, onTab, focus, gold: walletGold, unli
       <div className="sa-store-card sa-grocery-desk">
         <header className="sa-store-head">
           <Store size={20} aria-hidden="true" className="sa-grocery-mark" />
-          <h2>The Grocery</h2>
+          <h2>The Market</h2>
           {grocery.owned && (
             <span className="sa-grocery-head-staff" title="Who works here">
               <StackAcresPixelIcon name="workers" /> {grocery.staff.length}

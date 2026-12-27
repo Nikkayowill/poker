@@ -23,7 +23,7 @@ export const IVY: Persona = {
     { say: "The shelter's repairs are my favourite project. I've drawn the roof three times.", when: below("shelter", 1) },
     { say: "Deliveries are in. The shelter just needs Gold, wood and stone, and I can start on the roof.", when: delivered("shelter", 8) },
     { say: "The shelter roof is done and it's perfect. The load calculations are chef's kiss.", when: stage("shelter", 1) },
-    "The grocery's next. The shelving layout is a fun puzzle. Keep those deliveries coming.",
+    "The Market's next. The shelving layout is a fun puzzle. Keep those deliveries coming.",
   ],
   story: [
     "I'm a civil engineering student. I like structures, water, and weird drawings.",

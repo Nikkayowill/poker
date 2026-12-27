@@ -20,7 +20,7 @@ export const RHEA: Persona = {
     { say: "Is that stew? Hot stew after a cold round. Nothing better.", when: has("stew") },
     { say: "Biscuits? Mateo's rolls are usually how I end my day. Those'd do too.", when: has("biscuits", "bread", "cake") },
     { say: "Shelter first. Safe beds make a safe town.", when: below("shelter", 2) },
-    { say: "The station can open once the grocery's repaired. I'm ready when it is.", when: below("safety", 1) },
+    { say: "The station can open once the Market's repaired. I'm ready when it is.", when: below("safety", 1) },
     { say: "The station's open. We can actually help people now. Thank you.", when: stage("safety", 1) },
     "Hot meals on the board feed the shelter. That keeps people off the benches.",
     "If you see someone struggling, come find me.",

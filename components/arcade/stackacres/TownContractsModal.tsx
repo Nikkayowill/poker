@@ -310,7 +310,7 @@ export function TownContractsModal({
             <p className="sa-clear-kicker">
               <ScrollText size={13} aria-hidden="true" /> Supply board
             </p>
-            <h2 id="sa-contracts-title">Community &amp; Grocery Supply</h2>
+            <h2 id="sa-contracts-title">Community &amp; Market Supply</h2>
           </div>
           <button
             ref={closeButtonRef}

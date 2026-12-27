@@ -120,7 +120,7 @@ function BusinessSummary({ businesses }: Pick<RestaurantDeskProps, "businesses">
         );
       })}
       {grocery?.owned && (
-        <p className="sa-grocery-note"><strong>Grocery</strong> · {grocery.staff.length} staff · stock worth {count(grocery.stockRetailValue)} Gold · {count(grocery.loanOwed)} Gold owed</p>
+        <p className="sa-grocery-note"><strong>Market</strong> · {grocery.staff.length} staff · stock worth {count(grocery.stockRetailValue)} Gold · {count(grocery.loanOwed)} Gold owed</p>
       )}
       {lounge?.owned && (
         <p className="sa-grocery-note"><strong>Lantern Lounge</strong> · {lounge.servesPerHour} servings/hour · {count(lounge.till.pay)} Gold in till</p>

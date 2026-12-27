@@ -144,7 +144,7 @@ const PERSONAS: Record<string, Persona> = {
   },
   luis: {
     voice: "gentle",
-    work: ["Tomatoes are almost there. Patience.", "Ten minutes and I'll teach you to plant.", "Garden boxes go to the grocery today.", "Always got seeds in my pocket."],
+    work: ["Tomatoes are almost there. Patience.", "Ten minutes and I'll teach you to plant.", "Garden boxes go to the Market today.", "Always got seeds in my pocket."],
     offer: ["Fresh greens go far. The board takes them.", "Spare vegetables? Families need them."],
     fond: "the garden beds in spring",
   },
@@ -234,8 +234,8 @@ const PLACES: Record<string, PlaceTalk> = {
     reply: ["They never last, do they?", "I'll take two.", "Never tell the baker anything."],
   },
   grocery: {
-    name: "the grocery",
-    open: ["The grocery's busy again.", "They stock everything these days.", "I only went in for one thing."],
+    name: "the Market",
+    open: ["The Market's busy again.", "They stock everything these days.", "I only went in for one thing."],
     reply: ["That's how it starts.", "It's the queues I mind.", "You always come out with ten."],
   },
   store: {

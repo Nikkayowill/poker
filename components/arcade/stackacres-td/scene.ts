@@ -298,7 +298,7 @@ const AREA_NAMES: Record<TopdownArea, string> = {
   workshop: "Workshop",
   farmhouse: "Your House",
   empire: "The Far Field",
-  grocery: "The Grocery",
+  grocery: "The Market",
   lounge: "The Lantern Lounge",
   gym: "The Gym",
   postoffice: "The Post Office",

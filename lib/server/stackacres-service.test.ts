@@ -497,7 +497,7 @@ describe("stocking", () => {
 
     const refused = stockStackAcres(token, { stock: "carrot" }, T0);
     await expect(refused).rejects.toBeInstanceOf(StackAcresRequestError);
-    await expect(refused).rejects.toThrow("You have no Carrot seeds. Cora sells them at the market or the grocery in town");
+    await expect(refused).rejects.toThrow("You have no Carrot seeds. Cora sells them at her stall or the Market in town");
     expect(await balance(token)).toBe(before);
     expect((await readStackAcres(token, T0)).units).toEqual([]);
   });

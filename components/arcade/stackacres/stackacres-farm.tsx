@@ -2515,13 +2515,13 @@ function StackAcresFarmScreen({
     setOnHomesteadMap(name === "The Homestead");
     setOnEmpireMap(name === "The Far Field");
     setHuntGuide(false);
-    setOnGroceryMap(name === "The Grocery");
+    setOnGroceryMap(name === "The Market");
     const kitchen = name === "The Restaurant" || name === "The Bakery";
     setOnRestaurantMap(kitchen);
     setEnteringKitchen(false);
     setVenue(name === "The Bakery" ? "bakery" : "restaurant");
-    setInside(name === "Barn" || name === "Workshop" || name === "Your House" || name === "The Grocery" || name === "The Lantern Lounge" || name === "The Gym" || name === "The Post Office" || kitchen);
-    if (name !== "The Grocery") setDesk(null);
+    setInside(name === "Barn" || name === "Workshop" || name === "Your House" || name === "The Market" || name === "The Lantern Lounge" || name === "The Gym" || name === "The Post Office" || kitchen);
+    if (name !== "The Market") setDesk(null);
   }, []);
   const onPlaceEntered = useCallback((name: string) => {
     setPlaceTag((was) => ({ name, n: (was?.n ?? 0) + 1 }));
@@ -4477,7 +4477,7 @@ function StackAcresFarmScreen({
                     <p>At harvest · {expected} × {future.price} G ≈ {expected * future.price - def.seedCost} G after seed, before care and upkeep</p>
                     {!grocery?.owned && (
                       <p>
-                        Grocery · {stock ? stock + " in stock" : "Sold out"}. {regions[next.region].name} sends {next.quantity} in {next.arrival - growDay}d at 6 AM · {next.wholesale} G each + {next.freight} G freight
+                        Market · {stock ? stock + " in stock" : "Sold out"}. {regions[next.region].name} sends {next.quantity} in {next.arrival - growDay}d at 6 AM · {next.wholesale} G each + {next.freight} G freight
                         {next.condition === "Storm" || next.condition === "Frost" ? " · " + next.condition + " delay" : ""}
                       </p>
                     )}

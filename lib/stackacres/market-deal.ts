@@ -73,9 +73,8 @@ export const MARKET_OWNER = { id: "marlowe", name: "Mr. Marlowe", guards: ["rocc
 
 export const OWNER_LINES = {
   hello: "So you're the one working Ray's old acres. Marlowe. I own the Market.",
-  introduce: "I farm just up the road. I'd like to buy the Market from you.",
   price: `It's ${goldLabel(MARKET_PRICE)}. How will you pay? Cash outright, or pay me over time from a loan?`,
   loan: "Put something down and I'll take less interest. Nothing down is fine too. It's 25% on what you borrow, and every Gold you put down brings it lower.",
   short: "Come back when you've got it. I'm in town twice a week.",
-  sold: "Pleasure doing business. It's yours. You won't be seeing me again.",
+  sold: "Pleasure doing business. It's yours. You'll find me running the restaurant.",
 } as const;

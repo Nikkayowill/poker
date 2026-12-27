@@ -12,7 +12,7 @@ const TAG_NAMES: Readonly<Record<string, string>> = {
   "supply-bus": "Supply Truck",
   inn: "City Inn & Lantern Lounge",
   tailor: "Tailor",
-  grocery: "Grocery",
+  grocery: "Market",
   bakery: "Bakery",
   restaurant: "Restaurant",
   "restaurant-desk": "Manager's Desk",

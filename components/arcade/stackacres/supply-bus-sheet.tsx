@@ -95,12 +95,12 @@ export function SupplyBusSheet({
             </div>
           )}
           {location === "homestead" && groceryOwned && (
-            <section className="sa-panel-section" aria-label="Ship to Grocery Store">
-              <p className="sa-sheet-note">Ship eligible farm goods directly to your Grocery Store.</p>
+            <section className="sa-panel-section" aria-label="Ship to your Market">
+              <p className="sa-sheet-note">Ship eligible farm goods straight to your Market.</p>
               <div className="sa-stock-cards">
                 {(Object.keys(inventory) as MachineItemId[]).filter((item) => groceryStockBin(item) && inventoryQuantity(inventory, item) > 0).map((item) => {
                   const quantity = inventoryQuantity(inventory, item);
-                  return <div className="sa-stock-card" key={item}><h3>{machineItemNoun(item, quantity)}</h3><button type="button" className="sa-cta" onClick={() => onShipToGrocery(item, quantity)}>Ship {quantity} to Grocery</button></div>;
+                  return <div className="sa-stock-card" key={item}><h3>{machineItemNoun(item, quantity)}</h3><button type="button" className="sa-cta" onClick={() => onShipToGrocery(item, quantity)}>Ship {quantity} to the Market</button></div>;
                 })}
               </div>
             </section>

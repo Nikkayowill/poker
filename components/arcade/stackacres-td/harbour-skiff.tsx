@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { serverNow } from "@/lib/stackacres/server-clock";
 import { castPowerAt } from "@/lib/stackacres-td/fishing-cast";
 import { POT_SITES, haulTarget, soakRemaining, tendPot, type Angler, type PotSite } from "@/lib/stackacres/fishing-trips";
 
@@ -42,11 +43,11 @@ function Haul({ site, onTag }: { site: PotSite; onTag: () => void }) {
 export function HarbourSkiff({ angler: { book, update }, onBack }: { angler: Angler; onBack: () => void }) {
   const [site, setSite] = useState<PotSite | null>(null);
   const [sailing, setSailing] = useState(false);
-  const [now, setNow] = useState(Date.now);
+  const [now, setNow] = useState(serverNow);
   const [news, setNews] = useState("");
   const boat = site ? POT_SITES[site] : { x: 32, y: 106 };
   useEffect(() => {
-    const clock = window.setInterval(() => setNow(Date.now()), 500);
+    const clock = window.setInterval(() => setNow(serverNow()), 500);
     return () => clearInterval(clock);
   }, []);
   useEffect(() => {
@@ -60,7 +61,7 @@ export function HarbourSkiff({ angler: { book, update }, onBack }: { angler: Ang
     setNews("");
   }
   function tend(where: PotSite, action: "set" | "tag") {
-    const time = Date.now();
+    const time = serverNow();
     update((b) => tendPot(b, where, time, action));
     setNews(action === "tag" ? `${POT_SITES[where].catch} tagged and released!` : "Pot set. You can fish ashore while it soaks.");
   }

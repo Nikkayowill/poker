@@ -1,5 +1,6 @@
 "use client";
 
+import { serverNow } from "@/lib/stackacres/server-clock";
 import {
   AXE_LEVEL_DEFS,
   AXE_SWING_ENERGY,
@@ -301,7 +302,7 @@ export function WorkshopModal({
   onRaiseGreenhouse,
   onClose,
 }: WorkshopModalProps) {
-  const [now, setNow] = useState(() => Date.now());
+  const [now, setNow] = useState(serverNow);
   const [note, setNote] = useState<Note | null>(null);
   const [showMoreMachines, setShowMoreMachines] = useState(false);
   const workshopKinds = MACHINE_KINDS.filter(
@@ -322,7 +323,7 @@ export function WorkshopModal({
   const anythingTimed = machines.some((machine) => machine.status === "working") || vat?.status === "aging";
   useEffect(() => {
     if (!anythingTimed) return;
-    const id = window.setInterval(() => setNow(Date.now()), 1000);
+    const id = window.setInterval(() => setNow(serverNow()), 1000);
     return () => window.clearInterval(id);
   }, [anythingTimed]);
 

@@ -130,7 +130,11 @@ export function TownBuyerSheet({
                           disabled={isPending(`sell:${item}:${count}`)}
                           onClick={() => void sell(item, count)}
                         >
-                          Sell all {count}
+                          <span>Sell all {count}</span>
+                          <span className="sa-store-cost">
+                            <StackAcresPixelIcon name="coin" />
+                            {(price * count).toLocaleString()}
+                          </span>
                         </button>
                       )}
                     </div>
@@ -188,7 +192,7 @@ function SaleBarnPanel({
 
   return (
     <>
-      <div className="sa-stock-cards">
+      {(ready.length > 0 || growing > 0) && <div className="sa-stock-cards">
         <div className="sa-stock-card">
           <h3>Ship to market</h3>
           {ready.length > 0 ? (
@@ -198,22 +202,15 @@ function SaleBarnPanel({
               ))}
             </ul>
           ) : (
-            <p className="sa-stock-terms">
-              {growing > 0
-                ? "Nothing is ready yet. Keep them fed and bring them in when they're grown."
-                : "You have no hogs or steers yet. Buy one below."}
-            </p>
+            <p className="sa-stock-terms">Nothing is ready yet. Keep them fed and bring them in when they&apos;re grown.</p>
           )}
-          <button
-            type="button"
-            className="sa-cta"
-            disabled={ready.length === 0 || isPending("ship-livestock")}
-            onClick={() => void ship()}
-          >
-            {ready.length > 0 ? `Ship to market (${shipmentGold(ready).toLocaleString()} Gold)` : "Ship to market"}
-          </button>
+          {ready.length > 0 && (
+            <button type="button" className="sa-cta" disabled={isPending("ship-livestock")} onClick={() => void ship()}>
+              Ship to market ({shipmentGold(ready).toLocaleString()} Gold)
+            </button>
+          )}
         </div>
-      </div>
+      </div>}
       <div className="sa-stock-cards">
         {feederOffers().map((offer) => {
           const pen = pens.find((candidate) => candidate.stock === offer.stock);

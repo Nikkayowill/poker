@@ -12,8 +12,8 @@ The one list of launch work. Claude and Codex both read it before starting and u
 
 ## Where it stands, 27 December
 
-- Rows 1 to 9 are merged, through #974. Rows 10 to 16 are in #975, waiting for Kayo.
-- Every migration on main is applied to production, through `20261227173840`. Both sides hold 272. Do not reapply them.
+- Rows 8 to 19 are merged, through #977.
+- Every migration on main is applied to production, through `20261227182618`. Both sides hold 273. Do not reapply them.
 - Kayo has not yet played the herds, the hunt, breeding or fishing on a real phone.
 - CI runs types, lint, unit tests and a build. It skips the browser and database tests.
 
@@ -36,14 +36,17 @@ The one list of launch work. Claude and Codex both read it before starting and u
 | 6 | Check that the live rate limit actually stops repeated requests | | Done 27 December. 45 requests on one connection to `/api/stackacres/save-slots` on the live site gave 30 answers, then 429s |
 | 7 | Run the StackAcres checks in [the launch checklist](launch-checklist.md#stackacres) on the live site before opening invitations | | The rules pass on a local server. The entries on hungry animals and storage limits now match the game. Not done on the live site |
 | 8 | Play the fishing overhaul by hand on a real phone: feel of the fight, sound, frame rate | #969 | Live, with its migration applied. Not on a real phone. See [fishing](stackacres-fishing.md) |
-| 9 | First days polish: a three step tour, Ray and the checklist say why each step matters, Cora's stall puts price, days and Buy first, a readable farmer creator with two darker skin tones | #971, #974 | Merged. Seen in a browser at phone size, not on a real phone |
-| 10 | One path for every farm purchase that costs Gold (`payForChange` in `stackacres-service.ts`), always on the Gold ledger. A failed purchase refunds once, and one cut off part way is refunded by the nightly sweep | `claude/practical-heisenberg-gonjyg` | Built and unit tested. No migration |
-| 11 | A farm purchase that was saved is never refunded when only its answer was lost: the Lounge, Market, restaurant and 11 more, and the Market loan. Goods stocked in those three, a hunting tag and lucky dice aren't doubled that way either | `claude/practical-heisenberg-gonjyg` | Built and unit tested. No migration |
-| 12 | Farm API routes run in Oregon (`pdx1` in `vercel.json`), next to the database. From Virginia each query took about 100 ms and a fishing cast took 2.7 seconds | `claude/practical-heisenberg-gonjyg` | Built. Time a cast on the live site after it ships |
-| 13 | An action that worked is never run again because the farm couldn't be read back after it. Before, the player was told it failed and pressing again bought it twice | `claude/practical-heisenberg-gonjyg` | Built and unit tested. No migration |
-| 14 | Crops and goods survive a database hiccup: a harvest where one crop fails still picks and shelves the rest, and machine output, wheat plots and cleared land try three times | `claude/practical-heisenberg-gonjyg` | Built and unit tested. No migration |
-| 15 | A database failure part way through no longer costs a player: straw and feed go back when a meal fails, a swing at land costs no energy unless it lands, and goods or Gold being returned are tried three times. Found by running about 100,000 random farm actions on the in-memory server, many with a database call failing | `claude/practical-heisenberg-gonjyg` | Built and unit tested. No migration |
-| 16 | Less waiting. Working out where trees and rocks stand took about 1.3 seconds on a server when the farm loaded, and phones run the same code. It now takes about 50 ms and puts every one in the same place. Planning where people walk, and every tap to walk, searches the map several times faster along the same routes. Each farm action also waits on the database five fewer times, down from 20 to 30. Picking or watering a full field no longer waits once per crop: 20 beds went from about 60 waits to 25 | `claude/practical-heisenberg-gonjyg` | Built and unit tested. No migration. Not timed on a phone |
+| 9 | First days polish: a three step tour, Ray and the checklist say why each step matters, Cora's stall puts price, days and Buy first, a readable farmer creator with two darker skin tones | #971, #974 | Live. Seen in a browser at phone size, not on a real phone |
+| 10 | One path for every farm purchase that costs Gold (`payForChange` in `stackacres-service.ts`), always on the Gold ledger. A failed purchase refunds once, and one cut off part way is refunded by the nightly sweep | #975 | Built and unit tested. No migration |
+| 11 | A farm purchase that was saved is never refunded when only its answer was lost: the Lounge, Market, restaurant and 11 more, and the Market loan. Goods stocked in those three, a hunting tag and lucky dice aren't doubled that way either | #975 | Built and unit tested. No migration |
+| 12 | Farm API routes run in Oregon (`pdx1` in `vercel.json`), next to the database. From Virginia each query took about 100 ms and a fishing cast took 2.7 seconds | #975 | Built. Time a cast on the live site after it ships |
+| 13 | An action that worked is never run again because the farm couldn't be read back after it. Before, the player was told it failed and pressing again bought it twice | #975 | Built and unit tested. No migration |
+| 14 | Crops and goods survive a database hiccup: a harvest where one crop fails still picks and shelves the rest, and machine output, wheat plots and cleared land try three times | #975 | Built and unit tested. No migration |
+| 15 | A database failure part way through no longer costs a player: straw and feed go back when a meal fails, a swing at land costs no energy unless it lands, and goods or Gold being returned are tried three times. Found by running about 100,000 random farm actions on the in-memory server, many with a database call failing | #975 | Built and unit tested. No migration |
+| 16 | Less waiting. Working out where trees and rocks stand took about 1.3 seconds on a server when the farm loaded, and phones run the same code. It now takes about 50 ms and puts every one in the same place. Planning where people walk, and every tap to walk, searches the map several times faster along the same routes. Each farm action also waits on the database five fewer times, down from 20 to 30. Picking or watering a full field no longer waits once per crop: 20 beds went from about 60 waits to 25 | #975 | Built and unit tested. No migration. Not timed on a phone |
+| 17 | A tap on the world could also press whatever opened under the finger, such as a Buy button or a link out of the farm. `world-tap-guard.ts` stops it. The Lounge can be closed from the top | #977 | Built and unit tested. Try on a real phone: tap shop counters and doors |
+| 18 | Admin sign-in can ask for a code texted to the admin's phone, through Twilio Verify. Off until all four settings are in Vercel. Steps are in `SECURITY-ACTIONS.md` | #977 | Built and unit tested. No real text sent yet |
+| 19 | The farm keeps the server's time (`lib/stackacres/server-clock.ts`), so a phone with the wrong clock no longer shows crops as ready early or tended animals as untended. Animals sheet, Sale Barn, General Store and map tidied for a sideways phone | #977 | Built and unit tested. Not on a real phone |
 
 Keep invitations and public release separate from the playtest.
 
@@ -83,7 +86,7 @@ Not needed for the web launch. Check landscape, background and resume on a physi
 
 | PR | What | Next step |
 |---|---|---|
-| #975 | Faster actions, and nothing lost or bought twice, items 10 to 16 | Kayo to hand off |
+| #976 | Fishing with cast nets, living waters, derbies and farmhouse trophies | In progress, not merged |
 
 ## Proposed art edits, not scheduled
 

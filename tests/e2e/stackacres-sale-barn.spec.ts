@@ -22,7 +22,7 @@ test("Hank sells a feeder pig, and has nothing to ship until it's grown", async 
   await tapCounter(page, "salebarn", "salebarn-counter");
   const saleBarn = page.getByRole("dialog", { name: "Sale Barn" });
   await expect(saleBarn).toBeVisible();
-  await expect(saleBarn.getByRole("button", { name: "Ship to market" })).toBeDisabled();
+  await expect(saleBarn.getByRole("button", { name: /Ship to market/ })).toHaveCount(0);
 
   await saleBarn.getByRole("button", { name: "Buy a feeder pig" }).click();
   await expect(saleBarn.getByRole("status")).toContainText("Your feeder pig is on its way home.");

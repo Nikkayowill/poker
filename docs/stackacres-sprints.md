@@ -12,8 +12,7 @@ The one list of launch work. Claude and Codex both read it before starting and u
 
 ## Where it stands, 27 December
 
-- Checked against `origin/main` at `2d90ef26` (through #953). That commit is live on stackchips.app, `/api/health` is ok and CI passed.
-- #954 (the opening movie) has merged since. Its playback on a real phone is not recorded.
+- Checked against `origin/main` at `d63e79bc` (through #954). That commit is live on stackchips.app, `/api/health` is ok and CI passed.
 - Every migration on main is applied to production, through `20261226180858`. That includes the two December 20 account migrations from #916. Do not reapply them.
 - CI runs types, lint, unit tests and a build. It skips the browser and database tests.
 
@@ -28,15 +27,13 @@ The one list of launch work. Claude and Codex both read it before starting and u
 
 | # | Work | Branch | State |
 |---|---|---|---|
-| 1 | On a fresh farm, follow the first-day check above. Find the Feed Grinder, make Flour and bake Bread. Record the first step that needs help and the Gold spent on equipment. Watch carrot income, bread sales and house rent, which changed in #953 | | Rules pass on a local server: 700 Gold on equipment, bread on farm day 6. See the [playtest](stackacres-playtest-2026-12-27.md). Still to do: one run by hand to see whether a player finds the Feed Grinder |
-| 2 | Build a coop, add four fence sections against it and buy a hen outright. Feed it, reopen the farm the next day and check progress, Straw and Gold | #958, #959, #960 | Done on a local server. It turned up fence, feed and placement bugs, fixed in these pull requests and waiting for review |
-| 3 | Check bush movement and restaurant service by hand. Their browser checks timed out in the [26 December review](stackacres-sprint-review-2026-12-26.md) | | Restaurant rules pass on a local server. Walking through bushes and a shift by hand are not done |
-| 4 | Check the farm on a real iPhone and Android, portrait and landscape, including Add to Home Screen. Do this before ads | | Not done. Needs real phones. Include the opening: Skip, the farm mute, and Play intro where the browser blocks sound. `?intro=1` replays it |
-| 5 | Check that the live rate limit actually stops repeated requests. Both Upstash variables are reported set in Vercel | | Not done. Send 45 quick requests to `/api/stackacres/save-slots` on the live site. After 30 in a minute they should return 429 |
-| 6 | Run the StackAcres checks in [the launch checklist](launch-checklist.md#stackacres) on the live site before opening invitations | | The rules pass on a local server, except two entries that no longer match the game. Not done on the live site |
-| 7 | Show an amber leaf as a small cue before the opening | | Not done. `ui/title.png` has no amber leaf in it, so this needs a new drawing or a different source |
-
-Item 7 comes from the pixel art list that #954 added. Its other three parts are in #961.
+| 1 | Check the opening movie on a fresh farm, or add `?intro=1` to replay it. Try Skip, Escape, the farm mute and Play intro when the browser blocks sound. An existing save should skip the movie. Then carry on into the farm | | Full run into gameplay and real phones not tested |
+| 2 | On a fresh farm, follow the first-day check above. Find the Feed Grinder, make Flour and bake Bread. Record the first step that needs help and the Gold spent on equipment. Watch carrot income, bread sales and house rent, which changed in #953 | | Rules pass on a local server: 700 Gold on equipment, bread on farm day 6. See the [playtest](stackacres-playtest-2026-12-27.md). Still to do: one run by hand to see whether a player finds the Feed Grinder |
+| 3 | Build a coop, add four fence sections against it and buy a hen outright. Feed it, reopen the farm the next day and check progress, Straw and Gold | #958, #959, #960 | Done on a local server. It turned up fence, feed and placement bugs, fixed in these pull requests and waiting for review |
+| 4 | Check bush movement and restaurant service by hand. Their browser checks timed out in the [26 December review](stackacres-sprint-review-2026-12-26.md) | | Restaurant rules pass on a local server. Walking through bushes and a shift by hand are not done |
+| 5 | Check the farm on a real iPhone and Android, portrait and landscape, including Add to Home Screen. Do this before ads | | Not done. Needs real phones. Include item 1 |
+| 6 | Check that the live rate limit actually stops repeated requests. Both Upstash variables are reported set in Vercel | | Not done. Send 45 quick requests to `/api/stackacres/save-slots` on the live site. After 30 in a minute they should return 429 |
+| 7 | Run the StackAcres checks in [the launch checklist](launch-checklist.md#stackacres) on the live site before opening invitations | | The rules pass on a local server, except two entries that no longer match the game. Not done on the live site |
 
 Keep invitations and public release separate from the playtest.
 
@@ -48,13 +45,19 @@ Not needed for the web launch. Check landscape, background and resume on a physi
 
 | PR | What | Next step |
 |---|---|---|
-| #955 | The first version of this list | Replaced by this file, which includes it |
+| #955 | The first version of this list | Close once this file merges. Everything in it is here |
 | #958 | Hen feed, the Straw message and outright crop purchases | Review |
 | #959 | Coop fence sections | Review. Merge before #960 |
 | #960 | Nothing goes inside a Homestead building | Review after #959 |
 | #961 | Seed pouch, shed trim and Ray's portrait | Look at the art, then merge |
 | #956 | A longer opening with sound | Check playback on a real phone. It also edits this file |
 | #957 | Restaurant manager | Check it against the no new gameplay rule. It also edits this file |
+
+## Proposed art edits, not scheduled
+
+- Reuse the amber leaf on `public/stackacres-td/ui/title.png` as a small visual cue before the opening, and check the contrast at phone size. Not started: that picture has no amber leaf in it, so this needs a new drawing or a different source.
+
+The other three edits on this list (seed pouch, shed trim and Ray's portrait) are in #961.
 
 ## Not in a pull request
 
@@ -66,6 +69,7 @@ Not needed for the web launch. Check landscape, background and resume on a physi
 - Saves and payments: each request hits the right farm, and failed sales and payouts can be finished (#928, #932, #937, #939).
 - A reset waits for unpaid receipts, and queued farm actions finish before sleeping or leaving (#950).
 - First growing and trading day checked on desktop and emulated touch (#950).
+- Opening: each new farm starts with the farmer creator, then the bus arrival with Granddaddy Ray (#954).
 - First morning: free access, home screen onboarding, Bread and Stew finish when the food is made (#927, #933, #936, #938).
 - Guidance: the first loaf in the Wheat guide and fence placement at the coop (#952).
 - Economy: carrot yield, bread per Flour, coop Straw and house rent. See [balance notes](stackacres-balance-2026-12-26.md) (#953).

@@ -1,0 +1,194 @@
+import { describe, expect, it } from "vitest";
+import {
+  HERD_KINDS,
+  HERD_TEMPERS,
+  bellPull,
+  largestBunch,
+  newHerdAnimal,
+  pressureAt,
+  stepHerd,
+  temperOf,
+  type HerdAnimal,
+  type HerdSurroundings,
+  type HerdTemper,
+  type RoundUp,
+} from "./herd-mind";
+import type { StackAcresLivestock } from "./catalogue";
+
+function seeded(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** An id with the temper wanted, so a test never depends on a hash. */
+function idWith(temper: HerdTemper, n = 0): string {
+  for (let i = 0, seen = 0; ; i++) if (temperOf(`t${i}`) === temper && seen++ === n) return `t${i}`;
+}
+
+function animal(over: Partial<HerdAnimal> = {}, kind: StackAcresLivestock = "pig", temper: HerdTemper = "bold", n = 0): HerdAnimal {
+  const at = { x: over.x ?? 200, y: over.y ?? 200 };
+  return { ...newHerdAnimal({ id: idWith(temper, n), kind, at, roam: { x: at.x - 60, y: at.y - 44, w: 120, h: 88 } }), ...over };
+}
+
+function around(over: Partial<HerdSurroundings> = {}): HerdSurroundings {
+  return { now: 0, hour: 12, raining: false, farmer: { x: 9000, y: 9000 }, farmerSpeed: 0, heldId: null, open: () => true, roundUp: null, ...over };
+}
+
+function run(herd: HerdAnimal[], scene: HerdSurroundings, ms: number, random = seeded(7), each?: (scene: HerdSurroundings) => void): void {
+  for (let t = 0; t < ms; t += 33) {
+    scene.now += 33;
+    each?.(scene);
+    stepHerd(herd, scene, 33, random);
+  }
+}
+
+function roundUp(herd: HerdAnimal[], over: Partial<RoundUp> = {}): RoundUp {
+  return { bell: null, bellUntil: 0, ids: new Set(herd.map((a) => a.id)), dogs: [], ...over };
+}
+
+describe("living", () => {
+  it("gives every temper to somebody, and the same one to an id every time", () => {
+    const seen = new Set(Array.from({ length: 200 }, (_, i) => temperOf(`unit-${i}`)));
+    expect(seen.size).toBe(HERD_TEMPERS.length);
+    expect(temperOf("unit-1")).toBe(temperOf("unit-1"));
+  });
+
+  it("stays in its own ground and never crosses a fence", () => {
+    const herd = [animal({}, "pig", "curious"), animal({ x: 220, y: 210 }, "pig", "bold")];
+    const fence = (x: number) => x < 230;
+    const scene = around({ open: (x) => fence(x) });
+    run(herd, scene, 240_000, seeded(3), () => {
+      for (const a of herd) {
+        expect(fence(a.x)).toBe(true);
+        expect(a.x).toBeGreaterThanOrEqual(a.roam.x);
+        expect(a.y).toBeLessThanOrEqual(a.roam.y + a.roam.h);
+      }
+    });
+  });
+
+  it("does more than stand about over a day, and sleeps at night", () => {
+    const a = animal({}, "cattle", "lazy");
+    const acts = new Set<string>();
+    const scene = around();
+    run([a], scene, 240_000, seeded(5), () => acts.add(a.act));
+    for (const act of ["graze", "amble", "rest"]) expect(acts).toContain(act);
+    scene.hour = 23;
+    run([a], scene, 60_000, seeded(5));
+    expect(a.act).toBe("sleep");
+  });
+
+  it("comes to the near side to ask when it is hungry", () => {
+    const a = animal({ hungry: true });
+    const scene = around({ farmer: { x: 290, y: 200 } });
+    const cues: string[] = [];
+    for (let t = 0; t < 4000; t += 33) {
+      scene.now += 33;
+      for (const { cue } of stepHerd([a], scene, 33, seeded(1))) cues.push(cue);
+    }
+    expect(a.x).toBeGreaterThan(230);
+    expect(cues).toContain("hungry");
+  });
+
+  it("greets somebody it trusts, and not a stranger", () => {
+    const friend = animal({ tended: false, trust: 5 });
+    const stranger = animal({ tended: false, trust: 0 });
+    const scene = () => around({ farmer: { x: 280, y: 200 } });
+    const one = scene();
+    one.now = 1;
+    stepHerd([friend], one, 33, seeded(1));
+    expect(friend.act).toBe("greet");
+    const two = scene();
+    stepHerd([stranger], two, 33, seeded(1));
+    expect(stranger.act).not.toBe("greet");
+  });
+
+  it("meets him when he is on his way to it", () => {
+    const a = animal();
+    const scene = around({ farmer: { x: 250, y: 200 }, heldId: a.id });
+    run([a], scene, 2500);
+    expect(Math.hypot(a.x - 250, a.y - 200)).toBeLessThan(34);
+  });
+});
+
+describe("rounding up", () => {
+  it("presses hardest up close and not at all past the flight zone", () => {
+    expect(pressureAt(60, 54)).toBe(0);
+    expect(pressureAt(10, 54)).toBeGreaterThan(pressureAt(30, 54));
+  });
+
+  it("moves away from him, and settles when he backs off", () => {
+    const a = animal();
+    const scene = around({ farmer: { x: 170, y: 200 }, farmerSpeed: 72, roundUp: roundUp([a]) });
+    run([a], scene, 1500);
+    expect(a.x).toBeGreaterThan(210);
+    scene.farmer = { x: 0, y: 0 };
+    scene.farmerSpeed = 0;
+    run([a], scene, 2000);
+    expect(Math.hypot(a.vx, a.vy)).toBe(0);
+  });
+
+  it("can be walked across the yard as a herd", () => {
+    const herd = [0, 1, 2, 3, 4, 5].map((i) => animal({ x: 200 + (i % 3) * 34, y: 190 + Math.floor(i / 3) * 34 }, "pig", i % 2 ? "bold" : "curious", i));
+    const scene = around({ farmer: { x: 120, y: 205 }, farmerSpeed: 60, roundUp: roundUp(herd) });
+    // He walks behind the middle of them, going the way he wants them to go.
+    run(herd, scene, 14_000, seeded(2), (s) => {
+      const mx = herd.reduce((sum, a) => sum + a.x, 0) / herd.length;
+      const my = herd.reduce((sum, a) => sum + a.y, 0) / herd.length;
+      const dx = mx - 44 - s.farmer.x;
+      const dy = my - s.farmer.y;
+      const d = Math.hypot(dx, dy) || 1;
+      const step = Math.min(d, 72 * 0.033);
+      s.farmer = { x: s.farmer.x + (dx / d) * step, y: s.farmer.y + (dy / d) * step };
+    });
+    for (const a of herd) expect(a.x).toBeGreaterThan(400);
+    expect(largestBunch(herd, scene.roundUp!.ids)).toEqual({ together: 6, total: 6 });
+  });
+
+  it("answers the bell sooner the better it has been looked after", () => {
+    const pet = animal({ x: 100, trust: 7 });
+    const stray = animal({ x: 100, y: 400, trust: 0 });
+    expect(bellPull(pet)).toBeGreaterThan(bellPull(stray));
+    for (const a of [pet, stray]) {
+      const bell = { x: 300, y: a.y };
+      run([a], around({ farmer: bell, roundUp: roundUp([a], { bell, bellUntil: 4000 }) }), 3500);
+    }
+    expect(pet.x).toBeGreaterThan(stray.x);
+    expect(stray.x).toBeGreaterThan(110);
+  });
+
+  it("never pushes an animal through a fence", () => {
+    const herd = [0, 1, 2, 3].map((i) => animal({ x: 200 + i * 12, y: 200 }, "pig", "shy", i));
+    const open = (x: number, y: number) => x < 260 && y > 150 && y < 250;
+    run(herd, around({ farmer: { x: 180, y: 200 }, farmerSpeed: 72, open, roundUp: roundUp(herd) }), 6000, seeded(4), () => {
+      for (const a of herd) expect(open(a.x, a.y)).toBe(true);
+    });
+  });
+
+  it("has the dog bring a stray back to the bunch", () => {
+    const herd = [animal({ x: 200, y: 200 }), animal({ x: 220, y: 206 }, "pig", "bold", 1), animal({ x: 206, y: 220 }, "pig", "bold", 2), animal({ x: 330, y: 210 }, "pig", "bold", 3)];
+    const up = roundUp(herd, { dogs: [{ id: "d", x: 160, y: 200, vx: 0, vy: 0 }] });
+    const before = 330 - 210;
+    run(herd, around({ farmer: { x: 100, y: 205 }, roundUp: up }), 6000, seeded(9));
+    const near = Math.min(...herd.slice(0, 3).map((a) => Math.hypot(a.x - herd[3].x, a.y - herd[3].y)));
+    expect(near).toBeLessThan(before * 0.6);
+  });
+
+  it("keeps up with a full farm inside a phone's frame", () => {
+    const herd = Array.from({ length: 40 }, (_, i) => animal({ x: 200 + (i % 8) * 22, y: 200 + Math.floor(i / 8) * 22 }, i % 2 ? "pig" : "cattle", "bold", i));
+    const scene = around({ farmer: { x: 180, y: 220 }, farmerSpeed: 72, roundUp: roundUp(herd, { dogs: [{ id: "d", x: 160, y: 200, vx: 0, vy: 0 }] }) });
+    const start = performance.now();
+    run(herd, scene, 33 * 600);
+    // 600 frames. A phone is several times slower than this machine and has 16 ms a frame.
+    expect((performance.now() - start) / 600).toBeLessThan(2);
+  });
+});
+
+it("gives every kind a flight zone wider than the room it keeps", () => {
+  for (const kind of Object.values(HERD_KINDS)) expect(kind.flightZone).toBeGreaterThan(kind.room);
+});

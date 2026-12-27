@@ -181,6 +181,7 @@ import {
   isHerdStock,
   isPlaced as isHerdPlaced,
 } from "@/lib/stackacres/herd";
+import { SETTLE_MAX, type HerdMove } from "@/lib/stackacres/herd-settle";
 import {
   acreById,
   acreGate,
@@ -1917,6 +1918,8 @@ export type StackAcresActionResult = StackAcresView & {
     bonus: number;
     gift: { servings: number; line: string } | null;
   };
+  /** Set by `settleStackAcresHerd`: who was settled, how many of them that was today's visit for, and Ray's gift if it earned one. */
+  herdSettled?: { unitIds: string[]; tended: number; gift: { servings: number; line: string } | null };
   /** Set by `startStackAcresHunt` to the animal the woods turned up. The
    *  browser plays the stalk against exactly this and nothing else. */
   huntStarted?: HuntStarted;
@@ -4035,6 +4038,7 @@ export async function careForStackAcresAnimal(
   const today = stackacresExchangeDay(now);
 
   const unit = await getStackAcresUnit(profile.id, unitId);
+  // Kept in step with `settleStackAcresHerd`, which tends every animal it settles by the same rules.
   if (!unit || !isTendable(unit)) {
     throw new StackAcresRequestError("There is nobody here to look after.", 404, {
       round: await snapshots(profile.id, now),
@@ -4067,21 +4071,7 @@ export async function careForStackAcresAnimal(
     );
   }
 
-  // Ray's gift comes AFTER the tend is written, never before: a gift handed
-  // out for a tend that then lost its race would be feed from nowhere.
-  let gift: { servings: number; line: string } | null = null;
-  const earned = careGiftFor(next.careStreak, await claimedCareGiftRungs(profile.id));
-  if (earned && (await claimCareGiftRung(profile.id, earned.index))) {
-    try {
-      await adjustStackAcresFeed(profile.id, earned.rung.servings);
-      gift = { servings: earned.rung.servings, line: earned.rung.line };
-    } catch (error) {
-      // The rung stays claimed. Ray is not going to hand the same sack over
-      // twice because the barn's own write hiccuped, and a tend that quietly
-      // succeeded is a better outcome than one that throws over a gift.
-      console.error("stackacres.care_gift_failed", { profileId: profile.id, error });
-    }
-  }
+  const gift = await handOverCareGift(profile.id, next.careStreak);
 
   await recordStoryEvents(profile.id, [{ kind: "cared", count: 1 }], now);
   return {
@@ -4094,6 +4084,25 @@ export async function careForStackAcresAnimal(
       gift,
     },
   };
+}
+
+/**
+ * Ray's gift for a care streak, if this one earns a rung nobody has claimed. It comes AFTER the tend is
+ * written, never before: a gift handed out for a tend that then lost its race would be feed from nowhere.
+ */
+async function handOverCareGift(profileId: string, streak: number): Promise<{ servings: number; line: string } | null> {
+  const earned = careGiftFor(streak, await claimedCareGiftRungs(profileId));
+  if (!earned || !(await claimCareGiftRung(profileId, earned.index))) return null;
+  try {
+    await adjustStackAcresFeed(profileId, earned.rung.servings);
+    return { servings: earned.rung.servings, line: earned.rung.line };
+  } catch (error) {
+    // The rung stays claimed. Ray is not going to hand the same sack over
+    // twice because the barn's own write hiccuped, and a tend that quietly
+    // succeeded is a better outcome than one that throws over a gift.
+    console.error("stackacres.care_gift_failed", { profileId, error });
+    return null;
+  }
 }
 
 /**
@@ -5026,6 +5035,128 @@ export async function placeStackAcresAnimal(
     throw new StackAcresRequestError(HERD_PLACEMENT_MESSAGES.occupied, 409, { round: await snapshots(profile.id, now) });
   }
   return view(profile, now);
+}
+
+/**
+ * The end of a round-up (lib/stackacres/herd-mind.ts): each animal is set down on the square the player drove
+ * it to, and counts as looked after today.
+ *
+ * NO GOLD MOVES, the same as `placeStackAcresAnimal` and `careForStackAcresAnimal`, whose rules these are. The
+ * browser names squares and nothing else: every one is checked here against the map, the beds, the fences, the
+ * buildings and everyone else's square, and one that will not do is skipped while the rest settle. Tending is
+ * still once per animal per UTC day, guarded in the write itself, so a second round-up the same day moves
+ * animals and earns nothing.
+ *
+ * An animal whose square another one is taking is lifted first, because no two may hold one square even for a
+ * moment (the database's unique index). If the answer is lost half way, it waits to be set down again. It is
+ * never lost.
+ */
+export async function settleStackAcresHerd(
+  token: string,
+  input: { moves: readonly HerdMove[]; area?: "homestead" | "empire" },
+  now = new Date(),
+): Promise<StackAcresActionResult> {
+  const profile = await ensureProfile(token);
+  const area = input.area ?? "homestead";
+  const offset = area === "empire" ? FAR_FIELD_MAP_X : 0;
+  const [units, beds, fences, dogs, greenhouse, buildings, obstacleStates] = await Promise.all([
+    listStackAcresUnits(profile.id),
+    listStackAcresSoilTiles(profile.id),
+    listStackAcresFences(profile.id),
+    listStackAcresGuardDogs(profile.id),
+    readStackAcresGreenhouse(profile.id),
+    listEmpireBuildings(profile.id),
+    area === "empire" ? listStackAcresLandObstacleStates(profile.id) : Promise.resolve({} as Record<string, LandObstacleState>),
+  ]);
+  const built = builtSquares(buildings);
+  const bedKeys = new Set(
+    beds.map((bed) => {
+      const { mx, my } = soilToMapTile(bed.tx, bed.ty);
+      return herdKey(mx, my);
+    }),
+  );
+  const fenceKeys = new Set(fences.map((piece) => herdKey(piece.tx, piece.ty)));
+
+  const byId = new Map(units.map((unit) => [unit.id, unit]));
+  const moving = new Map<string, { unit: StoredStackAcresUnit; tx: number; ty: number }>();
+  for (const move of input.moves.slice(0, SETTLE_MAX)) {
+    const unit = byId.get(move.unitId);
+    if (unit && isHerdStock(unit.stock) && !moving.has(unit.id)) moving.set(unit.id, { unit, tx: offset + move.tx, ty: move.ty });
+  }
+  for (const stock of new Set([...moving.values()].map(({ unit }) => unit.stock))) await requireLivestockBuilding(profile.id, stock);
+
+  // Everyone who is staying put holds their square; everyone being settled has let go of theirs.
+  const held = new Set([
+    ...herdSquares(units.filter((unit) => !moving.has(unit.id))),
+    ...dogSquares(dogs),
+  ]);
+  const landing: { unit: StoredStackAcresUnit; tx: number; ty: number }[] = [];
+  const leaveBe = (move: { unit: StoredStackAcresUnit }) => {
+    if (move.unit.mapTx != null && move.unit.mapTy != null) held.add(herdKey(move.unit.mapTx, move.unit.mapTy));
+  };
+  const fits = ({ tx, ty }: { tx: number; ty: number }) => {
+    if (built.has(`${tx},${ty}`)) return false;
+    if (area === "homestead" && greenhouseCovers(greenhouse, tx, ty)) return false;
+    if (area === "empire") {
+      const obstacle = farFieldObstacleOnMapTile(tx - offset, ty);
+      if (obstacle && !obstacleStates[obstacle.id]?.clearedAt) return false;
+    }
+    return herdPlacementProblem(tx, ty, { beds: bedKeys, fences: fenceKeys, animals: held }, area) === null;
+  };
+  // Whoever cannot land keeps the square they had, so nobody else may take it. That can turn down one more, so go round until it stops.
+  let waiting = [...moving.values()];
+  for (let turned = true; turned; ) {
+    turned = false;
+    waiting = waiting.filter((move) => {
+      if (fits(move)) return true;
+      leaveBe(move);
+      turned = true;
+      return false;
+    });
+  }
+  for (const move of waiting) {
+    const key = herdKey(move.tx, move.ty);
+    if (held.has(key)) continue;
+    held.add(key);
+    landing.push(move);
+  }
+  if (landing.length === 0) {
+    throw new StackAcresRequestError("There's no open grass here for them.", 409, { round: await snapshots(profile.id, now) });
+  }
+
+  const wanted = new Set(landing.map((move) => herdKey(move.tx, move.ty)));
+  const inTheWay = landing.filter(({ unit, tx, ty }) => {
+    if (unit.mapTx == null || unit.mapTy == null || (unit.mapTx === tx && unit.mapTy === ty)) return false;
+    return wanted.has(herdKey(unit.mapTx, unit.mapTy));
+  });
+  await Promise.all(inTheWay.map(({ unit }) => setStackAcresUnitPosition(profile.id, unit.id, null)));
+  const outcomes = await Promise.all(
+    landing.map(async (move) => ({
+      move,
+      outcome:
+        move.unit.mapTx === move.tx && move.unit.mapTy === move.ty
+          ? ("ok" as const)
+          : await setStackAcresUnitPosition(profile.id, move.unit.id, { tx: move.tx, ty: move.ty }),
+    })),
+  );
+  const settled = outcomes.filter(({ outcome }) => outcome === "ok").map(({ move }) => move.unit);
+
+  const today = stackacresExchangeDay(now);
+  const cares = await Promise.all(
+    settled.map(async (unit) => {
+      const stored: AnimalCare = { caredOn: unit.caredOn ?? null, careStreak: unit.careStreak ?? 0, careBonus: unit.careBonus ?? 0 };
+      if (!isTendable(unit) || hasCaredToday(stored, today)) return 0;
+      const next = applyCare(stored, today);
+      return (await careStackAcresUnit(unit, next)) ? next.careStreak : 0;
+    }),
+  );
+  const tended = cares.filter((streak) => streak > 0).length;
+  let gift: { servings: number; line: string } | null = null;
+  if (tended > 0) {
+    gift = await handOverCareGift(profile.id, Math.max(...cares));
+    await recordStoryEvents(profile.id, [{ kind: "cared", count: tended }], now);
+  }
+  return { ...(await view(profile, now)), herdSettled: { unitIds: settled.map((unit) => unit.id), tended, gift } };
 }
 
 /** Lifts a placed sheep or cow so it can be set down somewhere else. It gives nothing back: it was never sold. */

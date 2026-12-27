@@ -12,7 +12,7 @@ The one list of launch work. Claude and Codex both read it before starting and u
 
 ## Where it stands, 27 December
 
-- Rows 8 to 19 are merged, through #977.
+- Rows 8 to 19 are merged, through #977. Rows 20 to 22 are waiting for Kayo.
 - Every migration on main is applied to production, through `20261227182618`. Both sides hold 273. Do not reapply them.
 - Kayo has not yet played the herds, the hunt, breeding or fishing on a real phone.
 - CI runs types, lint, unit tests and a build. It skips the browser and database tests.
@@ -44,7 +44,7 @@ The one list of launch work. Claude and Codex both read it before starting and u
 | 9 | First days polish: a three step tour, Ray and the checklist say why each step matters, Cora's stall puts price, days and Buy first, a readable farmer creator with two darker skin tones | #971, #974 | Live. Seen in a browser at phone size, not on a real phone |
 | 10 | One path for every farm purchase that costs Gold (`payForChange` in `stackacres-service.ts`), always on the Gold ledger. A failed purchase refunds once, and one cut off part way is refunded by the nightly sweep | #975 | Built and unit tested. No migration |
 | 11 | A farm purchase that was saved is never refunded when only its answer was lost: the Lounge, Market, restaurant and 11 more, and the Market loan. Goods stocked in those three, a hunting tag and lucky dice aren't doubled that way either | #975 | Built and unit tested. No migration |
-| 12 | Farm API routes run in Oregon (`pdx1` in `vercel.json`), next to the database. From Virginia each query took about 100 ms and a fishing cast took 2.7 seconds | #975 | Built. Time a cast on the live site after it ships |
+| 12 | Farm API routes run in Oregon (`pdx1` in `vercel.json`), next to the database. From Virginia each query took about 100 ms and a fishing cast took 2.7 seconds | #975 | Live. The site answers from `pdx1`. Still to do: time a cast |
 | 13 | An action that worked is never run again because the farm couldn't be read back after it. Before, the player was told it failed and pressing again bought it twice | #975 | Built and unit tested. No migration |
 | 14 | Crops and goods survive a database hiccup: a harvest where one crop fails still picks and shelves the rest, and machine output, wheat plots and cleared land try three times | #975 | Built and unit tested. No migration |
 | 15 | A database failure part way through no longer costs a player: straw and feed go back when a meal fails, a swing at land costs no energy unless it lands, and goods or Gold being returned are tried three times. Found by running about 100,000 random farm actions on the in-memory server, many with a database call failing | #975 | Built and unit tested. No migration |
@@ -52,6 +52,9 @@ The one list of launch work. Claude and Codex both read it before starting and u
 | 17 | A tap on the world could also press whatever opened under the finger, such as a Buy button or a link out of the farm. `world-tap-guard.ts` stops it. The Lounge can be closed from the top | #977 | Built and unit tested. Try on a real phone: tap shop counters and doors |
 | 18 | Admin sign-in can ask for a code texted to the admin's phone, through Twilio Verify. Off until all four settings are in Vercel. Steps are in `SECURITY-ACTIONS.md` | #977 | Built and unit tested. No real text sent yet |
 | 19 | The farm keeps the server's time (`lib/stackacres/server-clock.ts`), so a phone with the wrong clock no longer shows crops as ready early or tended animals as untended. Animals sheet, Sale Barn, General Store and map tidied for a sideways phone | #977 | Built and unit tested. Not on a real phone |
+| 20 | A new player sees the farmer creator and the opening movie on Farm 1. Before, only Farms 2 and 3 played them, and 24 of 26 live accounts had never opened Farm 1. The first tour card no longer covers the farmer | `claude/practical-heisenberg-gonjyg` | Played through in a browser at phone size. Not on a real phone |
+| 21 | Twelve ways the farm screen got stuck, went stale or bought twice. A lost axe swing blocked leaving and sleeping, one failed load left the farm offline, turning the phone while asleep locked the bed, naming a farm or animal lost the keyboard, missing map files left the loading screen up for good, and a purchase resent after ten minutes was charged again | `claude/practical-heisenberg-gonjyg` | Each reproduced in a browser before the fix and gone after it |
+| 22 | Three Gold leaks. Deleting a farm and starting again paid the Farm Board again, so each job now pays at most three times a period, once per save slot. The Lounge sold endless energy, so it now serves six snacks a day. Delivered ingredients cost 1.9 times their value, up from 1.5, because tips made a kitchen profitable with nobody cooking | `claude/practical-heisenberg-gonjyg` | Built and unit tested. No migration |
 
 Keep invitations and public release separate from the playtest.
 

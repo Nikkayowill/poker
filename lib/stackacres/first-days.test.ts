@@ -17,7 +17,7 @@ import {
   rayGreeting,
   type FirstDaysState,
 } from "./first-days";
-import { INTRO_MOVIE, introOwed } from "./intro";
+import { INTRO_ASSETS, introOwed, openingStep } from "./intro";
 import { RAY_MOODS, rayPortrait } from "./ray-portrait";
 
 const spec = JSON.parse(readFileSync("public/stackacres-td/areas/homestead/area.json", "utf8")) as AreaSpecForRoutines;
@@ -101,8 +101,18 @@ describe("Ray's portraits", () => {
 });
 
 describe("the opening movie", () => {
+  it("creates a farmer before the film even when another slot already has a look", () => {
+    const fresh = { newSlot: true, chosen: true, settled: true, creatorClosed: false, requestCreator: false, off: false, moviePending: true };
+    expect(openingStep({ ...fresh, settled: false })).toBe("loading");
+    expect(openingStep(fresh)).toBe("creator");
+    expect(openingStep({ ...fresh, creatorClosed: true })).toBe("movie");
+    expect(openingStep({ ...fresh, creatorClosed: true, moviePending: false })).toBe("farm");
+    expect(openingStep({ ...fresh, newSlot: false, moviePending: false })).toBe("farm");
+    expect(openingStep({ ...fresh, newSlot: false })).toBe("movie");
+  });
+
   it("ships the movie with the game", () => {
-    expect(existsSync(`public${INTRO_MOVIE}`)).toBe(true);
+    for (const asset of Object.values(INTRO_ASSETS)) expect(existsSync(`public${asset}`), asset).toBe(true);
   });
 
   it("plays for fresh farms or an explicit replay", () => {

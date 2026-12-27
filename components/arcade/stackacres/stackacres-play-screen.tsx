@@ -21,11 +21,11 @@ import { StackAcresPixelIcon } from "./stackacres-pixel-icon";
 interface StackAcresPlayScreenProps {
   /** Why the player was sent back here. Opens on the save list with it showing. */
   notice: string | null;
-  onStart: () => void;
+  onStart: (newSlot: boolean) => void;
   /** Loads the save just picked, and settles once it is on hand (or failed). Nothing of a farm is read before this. */
   onSaveChosen: (save: string) => Promise<void>;
   /** Asked once the save has loaded: true when the opening follows, so the screen fades to black for it instead of to the farm. */
-  willOpen: () => boolean;
+  willOpen: (newSlot: boolean) => boolean;
   /** The player's own profile, for the settings page. Null until it arrives. */
   profile: PlayerProfile | null;
   onProfileSaved: (profile: PlayerProfile) => void;
@@ -59,20 +59,20 @@ export function StackAcresPlayScreen({ notice, onStart, onSaveChosen, willOpen, 
   }, []);
 
   /** Fades the title away once the save is loaded. The sound was already started by the tap that picked it. */
-  const startFarm = async (music: Promise<void>) => {
+  const startFarm = async (music: Promise<void>, newSlot: boolean) => {
     if (isStarting) return;
     setIsStarting(true);
     await music;
     // The opening starts on black, so this screen goes to black too: fading to clear would show the app
     // behind it for a moment before the movie.
-    const opening = willOpen();
+    const opening = willOpen(newSlot);
     if (opening) stopStackAcresMusic();
     setToBlack(opening);
     setIsActive(false);
     // Let the fade finish before the farm takes over.
     transitionTimerRef.current = setTimeout(() => {
       transitionTimerRef.current = null;
-      onStart();
+      onStart(newSlot);
     }, opening ? PLAY_TO_BLACK_MS : 300);
   };
 
@@ -133,7 +133,7 @@ export function StackAcresPlayScreen({ notice, onStart, onSaveChosen, willOpen, 
       if (!response.ok) throw new Error(data?.error ?? "Could not open that farm save.");
       // The farm is read only now, for the save just picked, while the card still says it is opening.
       await onSaveChosen(`${slot}:${save.generation}`);
-      await startFarm(music);
+      await startFarm(music, !save.exists);
     } catch (error) {
       // Still on the title screen, so the farm's sound started by the tap stops again.
       stopAmbience();

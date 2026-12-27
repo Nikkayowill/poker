@@ -201,7 +201,7 @@ import { useFarmPlaytime } from "./use-farm-playtime";
 import { StackAcresRayLetter } from "./stackacres-first-days";
 import { useStackAcresFirstDays } from "./use-stackacres-first-days";
 import { StackAcresIntro } from "./stackacres-intro";
-import { introOwed } from "@/lib/stackacres/intro";
+import { introOwed, openingStep } from "@/lib/stackacres/intro";
 import { firstDaysNext, rayGreeting } from "@/lib/stackacres/first-days";
 import { rayMoodGesture, rayPortrait, type RayMood } from "@/lib/stackacres/ray-portrait";
 import { StackAcresMillCard } from "./stackacres-mill-card";
@@ -1469,15 +1469,10 @@ function StackAcresFarmScreen({
     onClaimed: markStarterClaimed,
     claimOff: FIRST_RUN_OFF && !firstRunAsked,
   });
-  // The intro slot (lib/stackacres/intro.ts): settled in the render the farm first shows, so a new farm owed it
-  // goes straight from the title screen's black into the movie.
-  const [intro, setIntro] = useState<"unchecked" | "on" | "off">("unchecked");
-  const introReplay = () => new URLSearchParams(window.location.search).get("intro") === "1";
-  if (intro === "unchecked" && hasStarted && loaded) {
-    setIntro(introOwed({ newFarm: starterClaimed === false, replay: introReplay(), off: FIRST_RUN_OFF }) ? "on" : "off");
-  }
-  const openingOn = intro === "on";
-  const rayCheckDone = intro !== "unchecked";
+  const [newSlot, setNewSlot] = useState(false);
+  const [moviePending, setMoviePending] = useState(false);
+  const willOpen = (newFarm: boolean) =>
+    introOwed({ newFarm, replay: new URLSearchParams(window.location.search).get("intro") === "1", off: FIRST_RUN_OFF });
 
   // The farmer's look (the wardrobe, ./wardrobe-sheet.tsx): read once the farm starts. `chosen` false means this
   // player has never saved one, which offers "make your farmer" once, as the farm first comes up.
@@ -1485,7 +1480,7 @@ function StackAcresFarmScreen({
   // The revision a look save quotes back. A ref, so the save callback always reads the newest one.
   const wardrobeRevisionRef = useRef(1);
   const [wardrobeSettled, setWardrobeSettled] = useState(false);
-  const [wardrobeOpen, setWardrobeOpen] = useState<"first" | "mirror" | null>(null);
+  const [mirrorOpen, setMirrorOpen] = useState(false);
   useEffect(() => {
     if (!hasStarted) return;
     let live = true;
@@ -1541,24 +1536,18 @@ function StackAcresFarmScreen({
   // side, across all three screens. Gated on the world actually being loaded
   // and Ray's hello either dismissed or never owed, so it never races either
   // splash for the player's attention.
-  // "Make your farmer" comes first on a new farm, before the tour. The specs skip it; `?farmer=1` asks for it again.
-  // Skipping the creator saves nothing, so it is remembered here. Otherwise the farm never counts as free.
   const [firstLookClosed, setFirstLookClosed] = useState(false);
-  const owesFirstLook = !FIRST_RUN_OFF && wardrobe !== null && !wardrobe.chosen && !firstLookClosed;
-  const askedForFirstLook = useRef(false);
-  useEffect(() => {
-    if (!hasStarted || !rayCheckDone || openingOn || wardrobe === null || wardrobeOpen !== null) return;
-    // Offered once a visit: a player who skipped it (a save that would not go through) is not asked again.
-    if (askedForFirstLook.current) return;
-    const asked = new URLSearchParams(window.location.search).get("farmer") === "1";
-    if (!owesFirstLook && !asked) return;
-    const timer = window.setTimeout(() => {
-      askedForFirstLook.current = true;
-      setWardrobeOpen("first");
-    }, 0);
-    return () => window.clearTimeout(timer);
-  }, [hasStarted, rayCheckDone, openingOn, wardrobe, owesFirstLook, wardrobeOpen]);
-  const farmFree = hasStarted && loaded && rayCheckDone && !openingOn && wardrobeSettled && !owesFirstLook && wardrobeOpen === null;
+  const step = openingStep({
+    settled: hasStarted && loaded && wardrobeSettled,
+    chosen: wardrobe?.chosen,
+    newSlot,
+    creatorClosed: firstLookClosed,
+    requestCreator: hasStarted && new URLSearchParams(window.location.search).get("farmer") === "1",
+    off: FIRST_RUN_OFF,
+    moviePending,
+  });
+  const openingOn = moviePending;
+  const farmFree = step === "farm" && !mirrorOpen;
   // `act`, which sees what the farm confirmed, is defined further down and reads this.
   const noteFirstDaysAction = useRef(firstDays.noteAction);
   useEffect(() => {
@@ -3215,7 +3204,7 @@ function StackAcresFarmScreen({
   /** The looking-glass by the bed opens the wardrobe. */
   const onWorldMirrorTap = useCallback(() => {
     panelSound();
-    setWardrobeOpen("mirror");
+    setMirrorOpen(true);
   }, []);
 
   const wardrobeAct = useCallback(async (body: Record<string, unknown>): Promise<string | null> => {
@@ -5081,12 +5070,13 @@ function StackAcresFarmScreen({
     return (
       <StackAcresPlayScreen
         notice={notice}
-        onStart={() => setHasStarted(true)}
+        onStart={(fresh) => {
+          setNewSlot(fresh);
+          setMoviePending(willOpen(fresh));
+          setHasStarted(true);
+        }}
         onSaveChosen={loadSave}
-        // Read from the ref: this runs right after the save's first load, before a render has caught up with it.
-        willOpen={() =>
-          introOwed({ newFarm: (starterClaimed ?? starterClaimedRef.current) === false, replay: introReplay(), off: FIRST_RUN_OFF })
-        }
+        willOpen={willOpen}
         profile={playerProfile}
         onProfileSaved={setPlayerProfile}
       />
@@ -6191,13 +6181,14 @@ function StackAcresFarmScreen({
         </div>
       )}
 
-      {wardrobeOpen && wardrobe && (
+      {moviePending && loaded && step === "loading" && <div className="sa-opening-wait" />}
+      {(step === "creator" || mirrorOpen) && wardrobe && (
         <WardrobeSheet
           catalogue={WARDROBE_CATALOGUE}
           state={wardrobe.state}
           owned={new Set(wardrobe.owned)}
           gold={profile?.unlimitedGold ? Number.POSITIVE_INFINITY : (profile?.goldBalance ?? 0)}
-          first={wardrobeOpen === "first"}
+          first={step === "creator"}
           renderPreview={lookPreviewFrames}
           onSave={(look) => wardrobeAct({ action: "save-look", look })}
           onSaveOutfit={(slot, look) => wardrobeAct({ action: "save-outfit", slot, look })}
@@ -6207,8 +6198,8 @@ function StackAcresFarmScreen({
           }}
           onClose={() => {
             panelSound();
-            if (wardrobeOpen === "first") setFirstLookClosed(true);
-            setWardrobeOpen(null);
+            if (step === "creator") setFirstLookClosed(true);
+            setMirrorOpen(false);
           }}
         />
       )}
@@ -6279,7 +6270,7 @@ function StackAcresFarmScreen({
         />
       )}
 
-      {intro === "on" && <StackAcresIntro muted={farmSound.muted} onDone={() => setIntro("off")} />}
+      {step === "movie" && <StackAcresIntro look={wornLook} muted={farmSound.muted} onDone={() => setMoviePending(false)} />}
       {firstDays.letterOpen && <StackAcresRayLetter onClose={() => { panelSound(); firstDays.closeLetter(); }} />}
       {showGreenhouse && greenhouse && (
         <StackAcresGreenhousePanel

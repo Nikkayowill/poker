@@ -2866,7 +2866,7 @@ function StackAcresFarmScreen({
       const asked = biteAsked.current;
       biteAsked.current = null;
       // Checked before the fight, so a tired player never lands a fish the server would refuse.
-      if (energyAt(energy, new Date()) < drainedEnergy(FISHING_CAST_ENERGY, levelForXp(skills.fitness))) {
+      if (energyAt(energy, new Date(serverNow())) < drainedEnergy(FISHING_CAST_ENERGY, levelForXp(skills.fitness))) {
         world.current?.endFishingCast("escaped");
         refusedSound();
         world.current?.floatAt(at, TOO_TIRED_TO_FISH, "deny");
@@ -3024,7 +3024,7 @@ function StackAcresFarmScreen({
         station,
         gymStage: revival.gym,
         level: levelForXp(skills.fitness),
-        energy: energyAt(energy, new Date()),
+        energy: energyAt(energy, new Date(serverNow())),
       });
       if (block) {
         refusedSound();
@@ -3617,7 +3617,7 @@ function StackAcresFarmScreen({
   const onWorldThicketTap = useCallback(
     (at: TapPoint) => {
       tapAnchor.current = at;
-      if (energyAt(energy, new Date()) < drainedEnergy(HUNTING_STALK_ENERGY, levelForXp(skills.fitness))) {
+      if (energyAt(energy, new Date(serverNow())) < drainedEnergy(HUNTING_STALK_ENERGY, levelForXp(skills.fitness))) {
         refusedSound();
         world.current?.floatAt(at, TOO_TIRED_TO_HUNT, "deny");
         return;
@@ -3629,7 +3629,7 @@ function StackAcresFarmScreen({
 
   const onWorldMaySwing = useCallback(
     (at: TapPoint) => {
-      if (energyAt(energy, new Date()) >= drainedEnergy(AXE_SWING_ENERGY, levelForXp(skills.fitness))) return true;
+      if (energyAt(energy, new Date(serverNow())) >= drainedEnergy(AXE_SWING_ENERGY, levelForXp(skills.fitness))) return true;
       refusedSound();
       world.current?.floatAt(at, TOO_TIRED_TO_CHOP, "deny");
       return false;
@@ -3652,7 +3652,7 @@ function StackAcresFarmScreen({
         world.current?.floatAt(at, "Picked over", "deny");
         return;
       }
-      if (forageEnergyGain(energyAt(energy, new Date())) <= 0) {
+      if (forageEnergyGain(energyAt(energy, new Date(serverNow()))) <= 0) {
         world.current?.floatAt(at, "Not hungry", "deny");
         return;
       }
@@ -4146,6 +4146,7 @@ function StackAcresFarmScreen({
                 onOpenBuild={() => {
                   panelSound();
                   setBagOpen(false);
+                  setKitOpen(false);
                   build.open();
                 }}
                 onPickFence={() => pickBeltTool("fence")}

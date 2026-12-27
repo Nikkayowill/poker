@@ -1,3 +1,4 @@
+import { readFileSync, readdirSync } from "node:fs";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { stackacresExchangeDay } from "./exchange";
 import { serverNow, syncServerClock } from "./server-clock";
@@ -23,4 +24,12 @@ it("ignores a time it cannot read", () => {
   syncServerClock(1_000_000);
   syncServerClock(Number.NaN);
   expect(serverNow()).toBe(1_000_000);
+});
+
+it("is the only clock the farm's screens hold server times against", () => {
+  const phoneClock = /(energyAt|stackacresExchangeDay|stackacresUpkeepDay|spentTrees|spentStones|spentForage|setNow|setNowMs|setClock)\([^;\n]*(new Date\(\)|Date\.now\(\))/;
+  const files = ["components/arcade/stackacres", "components/arcade/stackacres-td"].flatMap((folder) =>
+    readdirSync(folder).filter((name) => /\.tsx?$/.test(name) && !name.includes(".test.")).map((name) => `${folder}/${name}`));
+  expect(files.length).toBeGreaterThan(50);
+  expect(files.filter((file) => phoneClock.test(readFileSync(file, "utf8")))).toEqual([]);
 });

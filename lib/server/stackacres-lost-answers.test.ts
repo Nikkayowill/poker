@@ -1,5 +1,7 @@
 import { randomUUID } from "crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { STACKACRES_DICE_BOOST_ARMED_KEY } from "@/lib/stackacres/secrets";
+import { stackacresExchangeDay } from "@/lib/stackacres/exchange";
 import { STACKACRES_DAY_MS as DAY, STACKACRES_HOUR_MS as HOUR } from "@/lib/stackacres/clock";
 import { applicantsFor, hiringFee } from "@/lib/stackacres/grocery-crew";
 import { SECTOR_LADDER } from "@/lib/stackacres/sectors";
@@ -14,6 +16,7 @@ import * as farm from "./stackacres-service";
 import {
   __resetStackAcresForTest,
   adjustStackAcresInventory,
+  adjustStackAcresSecretLedger,
   collectStackAcresUnit,
   createStackAcresUnit,
   listStackAcresMachines,
@@ -22,6 +25,10 @@ import {
   readStackAcresEnergy,
   readStackAcresFeed,
   readStackAcresInventory,
+  readStackAcresMuseum,
+  readStackAcresSecretLedgerQty,
+  readStackAcresUpkeep,
+  recordStackAcresCropFieldsUnlocked,
   recordStackAcresSectorCleared,
   writeStackAcresEnergy,
 } from "./stackacres-store";
@@ -30,7 +37,7 @@ import {
  * A database write can land and its answer still be lost on the way back. Refunding then hands the thing out free,
  * so every farm purchase is run both ways: the save fails, and the save lands without saying so.
  */
-const broken = vi.hoisted(() => ({ write: null as string | null, lands: false }));
+const broken = vi.hoisted(() => ({ write: null as string | null, lands: false, after: 0 }));
 
 async function breakable<T extends object>(importOriginal: () => Promise<T>): Promise<T> {
   const actual = await importOriginal();
@@ -38,6 +45,10 @@ async function breakable<T extends object>(importOriginal: () => Promise<T>): Pr
     name,
     typeof value !== "function" || /^[A-Z]/.test(name) ? value : (...args: unknown[]) => {
       if (broken.write !== name) return value(...args);
+      if (broken.after > 0) {
+        broken.after -= 1;
+        return value(...args);
+      }
       broken.write = null;
       const { lands } = broken;
       return (async () => {
@@ -195,7 +206,7 @@ async function normally(purchase: Purchase) {
 }
 
 beforeEach(() => {
-  broken.write = null;
+  Object.assign(broken, { write: null, after: 0 });
   __resetStackAcresForTest();
   __resetStackAcresSeedStockForTest();
   __resetStackAcresHuntForTest();
@@ -226,4 +237,83 @@ describe.each(Object.entries(PURCHASES))("buying %s", (_name, purchase) => {
     expect(await purchase.held(id)).toBe(held);
     expect(await gold(token)).toBe(purse);
   });
+});
+
+const DICE = "lucky_poker_dice";
+const pack = async (id: string, item: "bread" | "flour") => (await readStackAcresInventory(id))[item] ?? 0;
+const dice = (id: string) => readStackAcresSecretLedgerQty(id, DICE);
+const TODAY = stackacresExchangeDay(NOON);
+
+/** Things handed over: what left the player's hands, and whether what it was for was saved. */
+const HANDED_OVER: Record<string, Omit<Purchase, "held"> & { after?: number; left: (id: string) => Promise<number>; done: (id: string) => Promise<boolean> }> = {
+  "bread to the Lounge": {
+    write: "writeLounge",
+    setUp: (token) => farm.buyStackAcresLounge(token, NOON),
+    buy: (token) => farm.stockStackAcresLounge(token, { item: "bread", quantity: 4 }, NOON),
+    left: (id) => pack(id, "bread"),
+    done: async (id) => (await readLounge(id))!.stock.bread === 4,
+  },
+  "flour to the Market": {
+    write: "writeGrocery",
+    setUp: market,
+    buy: (token) => farm.depositStackAcresGroceryStock(token, { item: "flour", quantity: 4 }, NOON),
+    left: (id) => pack(id, "flour"),
+    done: async (id) => (await readGrocery(id))!.stock.flour === 4,
+  },
+  "flour to the restaurant": {
+    write: "writeRestaurant",
+    setUp: (token) => farm.buyStackAcresRestaurant(token, NOON),
+    buy: (token) => farm.stockStackAcresRestaurant(token, { item: "flour", quantity: 4, from: "pack" }, NOON),
+    left: (id) => pack(id, "flour"),
+    done: async (id) => (await readRestaurant(id))!.fridge.flour === 4,
+  },
+  "dice for a lucky harvest": {
+    write: "adjustStackAcresSecretLedger",
+    after: 1,
+    buy: (token) => farm.consumeStackAcresSecretItem(token, DICE, NOON),
+    left: dice,
+    done: async (id) => (await readStackAcresSecretLedgerQty(id, STACKACRES_DICE_BOOST_ARMED_KEY)) === 1,
+  },
+  "dice to Ray": {
+    write: "raiseStackAcresUpkeep",
+    setUp: (_token, id) => recordStackAcresCropFieldsUnlocked(id, NOON),
+    buy: (token) => farm.tradeStackAcresSecretItemToRay(token, DICE, NOON),
+    left: dice,
+    done: async (id) => (await readStackAcresUpkeep(id, TODAY)) > 0,
+  },
+};
+
+describe.each(Object.entries(HANDED_OVER))("handing over %s", (_name, { write, after = 0, setUp, buy, left, done }) => {
+  const handing = async () => {
+    const { token, id } = await ready({ write, setUp, buy, held: left });
+    for (const item of ["bread", "flour"] as const) await adjustStackAcresInventory(id, item, 10);
+    await adjustStackAcresSecretLedger(id, DICE, 1);
+    return { token, id, had: await left(id) };
+  };
+
+  it("does not hand it back when the save lands but its answer is lost", async () => {
+    const { token, id, had } = await handing();
+    Object.assign(broken, { write, after, lands: true });
+    await buy(token, id);
+    expect(broken.write).toBeNull();
+    expect(await done(id)).toBe(true);
+    expect(await left(id)).toBeLessThan(had);
+  });
+
+  it("hands it back when the save fails", async () => {
+    const { token, id, had } = await handing();
+    Object.assign(broken, { write, after, lands: false });
+    await expect(buy(token, id)).rejects.toThrow("no answer");
+    expect(await done(id)).toBe(false);
+    expect(await left(id)).toBe(had);
+  });
+});
+
+it("keeps donated dice at the museum when the answer is lost", async () => {
+  const { token, id } = await ready({ write: "", buy: async () => undefined, held: dice });
+  await adjustStackAcresSecretLedger(id, DICE, 1);
+  Object.assign(broken, { write: "markStackAcresDonated", lands: true });
+  await farm.donateStackAcresSecretItem(token, DICE, NOON);
+  expect(await dice(id)).toBe(0);
+  expect(await readStackAcresMuseum(id)).toContain(DICE);
 });

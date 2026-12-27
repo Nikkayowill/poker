@@ -1372,6 +1372,35 @@ async function returnItems(
 }
 
 /**
+ * After a step that was already paid for in goods failed. A save can land and only its answer be lost, and giving
+ * the goods back then would double them: if it was saved anyway this returns, otherwise it undoes and throws.
+ */
+async function undoUnlessSaved(error: unknown, saved: () => Promise<boolean>, undo: () => Promise<unknown>): Promise<void> {
+  if (!(error instanceof StackAcresRequestError) && (await saved().catch(() => false))) return;
+  await undo().catch((failed: unknown) => console.error("stackacres.undo_failed", { failed }));
+  throw error;
+}
+
+type Shelf = Partial<Record<MachineItemId, number>>;
+
+/** Fills a shelf, and can tell afterwards whether that was saved. The version rules out goods that were there before. */
+function shelfFill(item: MachineItemId, quantity: number, read: () => Promise<{ version: number; shelf: Shelf } | null>) {
+  let from = Number.POSITIVE_INFINITY;
+  let to = 0;
+  return {
+    fill: (version: number, shelf: Shelf): Shelf => {
+      from = version;
+      to = (shelf[item] ?? 0) + quantity;
+      return { ...shelf, [item]: to };
+    },
+    saved: async (): Promise<boolean> => {
+      const now = await read();
+      return now !== null && now.version > from && (now.shelf[item] ?? 0) >= to;
+    },
+  };
+}
+
+/**
  * For a ledger key built from farm state. Deleting slot 1 keeps the profile id and restarts that state, but the
  * ledger keeps every old key, so without the generation the new farm's payout or charge reads as already made.
  */
@@ -3625,11 +3654,14 @@ export async function stockStackAcresLounge(
   if ((await adjustStackAcresInventory(profile.id, item, -input.quantity)) === null) {
     throw await refusal(profile.id, now, "You do not have enough of that.", 400);
   }
+  const { fill, saved } = shelfFill(item, input.quantity, async () => {
+    const lounge = await readLounge(profile.id);
+    return lounge && { version: lounge.version, shelf: lounge.stock };
+  });
   try {
-    await changeLounge(profile.id, now, (state) => ({ stock: { ...state.stock, [item]: (state.stock[item] ?? 0) + input.quantity } }));
+    await changeLounge(profile.id, now, (state) => ({ stock: fill(state.version, state.stock) }));
   } catch (error) {
-    await adjustStackAcresInventory(profile.id, item, input.quantity).catch(() => null);
-    throw error;
+    await undoUnlessSaved(error, saved, () => adjustStackAcresInventory(profile.id, item, input.quantity));
   }
   return view(await ensureProfile(token), now);
 }
@@ -3824,7 +3856,7 @@ export async function takeStackAcresShot(
     throw await refusal(profile.id, now, "The animal wandered off.");
   }
 
-  const skills = await readStackAcresSkillXp(profile.id);
+  const [skills, held] = await Promise.all([readStackAcresSkillXp(profile.id), readStackAcresInventory(profile.id)]);
   const params: ShotParams = {
     species: attempt.species,
     weapon: bestWeapon(skills),
@@ -3871,13 +3903,23 @@ export async function takeStackAcresShot(
     }
   }
 
-  const harvest = harvestYield(species, landed.zone);
+  let harvest = harvestYield(species, landed.zone);
+  const bagged = async (item: MachineItemId) => ((await readStackAcresInventory(profile.id))[item] ?? 0) > (held[item] ?? 0);
   try {
     await adjustStackAcresInventory(profile.id, harvest.item, harvest.quantity);
-    if (harvest.pelts > 0) await adjustStackAcresInventory(profile.id, "pelt", harvest.pelts);
   } catch (error) {
-    if (isBigGame(species)) await adjustStackAcresInventory(profile.id, "hunting_tag", 1).catch(() => null);
-    throw error;
+    await undoUnlessSaved(error, () => bagged(harvest.item), async () => {
+      if (isBigGame(species)) await adjustStackAcresInventory(profile.id, "hunting_tag", 1);
+    });
+  }
+  if (harvest.pelts > 0) {
+    try {
+      await adjustStackAcresInventory(profile.id, "pelt", harvest.pelts);
+    } catch (error) {
+      // The meat is in the bag, so the kill stands and its tag stays spent.
+      console.error("stackacres.pelts_failed", { profileId: profile.id, species, error });
+      if (!(await bagged("pelt").catch(() => false))) harvest = { ...harvest, pelts: 0 };
+    }
   }
   const xp = huntingXp(species, landed.zone);
   await grantSkillXp(profile.id, "hunting", xp);
@@ -4702,13 +4744,14 @@ export async function depositStackAcresGroceryStock(
   if ((await adjustStackAcresInventory(profile.id, input.item, -input.quantity)) === null) {
     throw await refusal(profile.id, now, "You do not have enough of that good.", 400);
   }
+  const { fill, saved } = shelfFill(item, input.quantity, async () => {
+    const market = await readGrocery(profile.id);
+    return market && { version: market.version, shelf: market.stock };
+  });
   try {
-    await changeGroceryChecked(profile.id, now, (state) => ({
-      stock: { ...state.stock, [item]: (state.stock[item] ?? 0) + input.quantity },
-    }));
+    await changeGroceryChecked(profile.id, now, (state) => ({ stock: fill(state.version, state.stock) }));
   } catch (error) {
-    await adjustStackAcresInventory(profile.id, input.item, input.quantity).catch(() => null);
-    throw error;
+    await undoUnlessSaved(error, saved, () => adjustStackAcresInventory(profile.id, item, input.quantity));
   }
   return view(await ensureProfile(token), now);
 }
@@ -4969,12 +5012,14 @@ export async function stockStackAcresRestaurant(
   if (venue === "bakery" && !BAKED_DISHES.some((dish) => dishInputs(dish).some((input) => input.item === item))) {
     throw await refusal(profile.id, now, "The bakery doesn't use that.", 400);
   }
-  let filledTo = 0;
+  const { fill, saved } = shelfFill(item, quantity, async () => {
+    const mine = await readRestaurant(profile.id, venue);
+    return mine && { version: mine.version, shelf: mine.fridge };
+  });
   const putIn = (current: RestaurantState, farmNow: number) => {
     if (inService(current, farmNow)) throw new StackAcresRequestError(SHIFT_IS_ON, 409);
     if (fridgeTotal(current.fridge) + quantity > MENU_RULES.fridgeHolds) throw new StackAcresRequestError("The fridge can't hold that much.", 409);
-    filledTo = (current.fridge[item] ?? 0) + quantity;
-    return { fridge: { ...current.fridge, [item]: filledTo } };
+    return { fridge: fill(current.version, current.fridge) };
   };
   await requireRestaurant(profile.id, now, venue);
   if (input.from === "market") {
@@ -4986,7 +5031,7 @@ export async function stockStackAcresRestaurant(
       reason: "stackacres_restaurant_delivery",
       short: `That delivery costs ${gold.toLocaleString()} Gold.`,
       change: () => changeRestaurant(profile.id, now, putIn, venue),
-      landed: async () => filledTo > 0 && ((await readRestaurant(profile.id, venue))?.fridge[item] ?? 0) >= filledTo,
+      landed: saved,
     });
     return view(await ensureProfile(token), now);
   }
@@ -4994,8 +5039,7 @@ export async function stockStackAcresRestaurant(
   try {
     await changeRestaurant(profile.id, now, putIn, venue);
   } catch (error) {
-    await adjustStackAcresInventory(profile.id, item, quantity).catch(() => null);
-    throw error;
+    await undoUnlessSaved(error, saved, () => adjustStackAcresInventory(profile.id, item, quantity));
   }
   return view(profile, now);
 }
@@ -5449,8 +5493,8 @@ export async function donateStackAcresSecretItem(
     // False means it was donated before; the item is spent either way. Only a throw is refunded.
     await markStackAcresDonated(profile.id, itemId);
   } catch (error) {
-    await adjustStackAcresSecretLedger(profile.id, itemId, 1).catch(() => null);
-    throw error;
+    const onShow = async () => (await readStackAcresMuseum(profile.id)).includes(itemId);
+    await undoUnlessSaved(error, onShow, () => adjustStackAcresSecretLedger(profile.id, itemId, 1));
   }
 
   return view(profile, now);
@@ -5481,12 +5525,12 @@ export async function consumeStackAcresSecretItem(
     throw await refusal(profile.id, now, "That moved on.");
   }
 
-  let armed: number | null;
+  let armed: number | null = 1;
   try {
     armed = await adjustStackAcresSecretLedger(profile.id, STACKACRES_DICE_BOOST_ARMED_KEY, 1);
   } catch (error) {
-    await adjustStackAcresSecretLedger(profile.id, itemId, 1).catch(() => null);
-    throw error;
+    const isArmed = async () => (await readStackAcresSecretLedgerQty(profile.id, STACKACRES_DICE_BOOST_ARMED_KEY)) >= 1;
+    await undoUnlessSaved(error, isArmed, () => adjustStackAcresSecretLedger(profile.id, itemId, 1));
   }
   if (armed === null) {
     await adjustStackAcresSecretLedger(profile.id, itemId, 1).catch(() => null);
@@ -5533,12 +5577,12 @@ export async function tradeStackAcresSecretItemToRay(
     throw await refusal(profile.id, now, "That moved on.");
   }
 
-  let raised: boolean;
+  let raised = true;
   try {
     raised = await raiseStackAcresUpkeep(profile.id, day, target);
   } catch (error) {
-    await adjustStackAcresSecretLedger(profile.id, itemId, 1).catch(() => null);
-    throw error;
+    const isPaid = async () => (await readStackAcresUpkeep(profile.id, day)) >= target;
+    await undoUnlessSaved(error, isPaid, () => adjustStackAcresSecretLedger(profile.id, itemId, 1));
   }
   if (!raised) {
     await adjustStackAcresSecretLedger(profile.id, itemId, 1).catch(() => null);

@@ -188,6 +188,16 @@ export function storeChimeSound() {
   playFarmVoice("store-chime", 1);
 }
 
+/** The bow coming back. */
+export function bowDrawSound() {
+  playFarmVoice("bow-draw", 0.8);
+}
+
+/** An arrow let go. */
+export function bowLooseSound() {
+  playFarmVoice("bow-loose", 1);
+}
+
 /** Walking into or out of a building. */
 export function doorSound() {
   playFarmSample("door-open", 0.6);

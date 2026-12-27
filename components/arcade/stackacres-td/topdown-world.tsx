@@ -7,7 +7,8 @@ import type { Point } from "@/lib/stackacres-td/movement";
 // bundle: both are loaded at runtime by the effect below.
 import type * as PhaserNS from "phaser";
 import type { FishingGaugeScene } from "../stackacres/fishing-gauge-scene";
-import type { HuntScopeScene } from "./hunt-scope-scene";
+import type { HuntAimScene } from "./hunt-aim-scene";
+import type { HuntRequest } from "../stackacres/world-contract";
 import type { StackAcresSceneUnit } from "../stackacres/world-contract";
 import type { StackAcresWorldProps } from "../stackacres/world-contract";
 import { StackAcresJoystick } from "./joystick";
@@ -16,6 +17,9 @@ import { StackAcresUseKey } from "./use-key";
 import { useInputMode } from "./use-input-mode";
 import { cityResolution } from "./city-view";
 import type { TopdownScene } from "./scene";
+
+/** hunt-aim-scene.ts's own key, spelled out so this file never imports Phaser to know it. */
+const HUNT_AIM_KEY = "stackacres-hunt-aim";
 
 /**
  * The StackAcres map: the farm shell (stackacres-farm.tsx) renders it and talks
@@ -122,18 +126,87 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
   /** The gauge scene while a fishing fight is up, else null. */
   const gaugeRef = useRef<FishingGaugeScene | null>(null);
   /** The scope scene while a stalk is up, else null. */
-  const scopeRef = useRef<HuntScopeScene | null>(null);
+  /** The hunt going on, and the close-up of its shot once he has settled to aim. */
+  const huntRef = useRef<HuntRequest | null>(null);
+  const aimRef = useRef<HuntAimScene | null>(null);
+  const [aiming, setAiming] = useState(false);
   /** The world has the farmer (a cast), so the stick and the Use key stand
    *  down -- the scene refuses both anyway, and two lit controls that do
    *  nothing read as the game having frozen. React state rather than a ref
    *  because this one has to repaint.
    *
-   *  A STALK does not set this: the scope is driven with the Use key (it is
-   *  what takes the shot, see `startHuntScope`), so hiding the controls there
-   *  would take away the button the player needs. */
+   *  A STALK does not set this: it is walked with the stick, and the Use key
+   *  settles him to aim. `aiming` puts them away for the shot itself. */
   const [castLocked, setCastLocked] = useState(false);
   /** A stalk is up: the Use key takes the shot, so it stays lit however little there is to do on the square. */
   const [hunting, setHunting] = useState(false);
+
+  /** Puts the hunt away, wherever it had got to, and wakes the map. `why` is how he lost them, or null after a shot. */
+  const endHunt = useCallback((why: "gone" | "charged" | "left" | "nowhere" | null) => {
+    const request = huntRef.current;
+    if (!request) return;
+    huntRef.current = null;
+    aimRef.current = null;
+    setAiming(false);
+    setHunting(false);
+    const game = gameRef.current;
+    const scene = sceneRef.current;
+    scene?.endHunt();
+    if (game && scene) {
+      if (game.scene.getScene(HUNT_AIM_KEY)) game.scene.remove(HUNT_AIM_KEY);
+      scene.sys.setVisible(true);
+      if (scene.sys.isPaused()) scene.sys.resume();
+    }
+    if (why) request.onLost?.(why);
+    request.onClosed?.();
+  }, []);
+
+  /** He settles to aim: the map sleeps and the shot takes the canvas (hunt-aim-scene.ts). */
+  const openShot = useCallback(async ({ antlers, stalk }: { antlers: boolean; stalk: number }) => {
+    const request = huntRef.current;
+    if (!request || aimRef.current) return;
+    sceneRef.current?.setStick(null);
+    setAiming(true);
+    request.onAim?.();
+    // Imported here, not at the top: the scene imports Phaser, and this file keeps Phaser out of the page bundle.
+    const { launchHuntAim } = await import("./hunt-aim-scene");
+    const game = gameRef.current;
+    const scene = sceneRef.current;
+    if (huntRef.current !== request || aimRef.current || !game || !scene) return;
+    let shot = false;
+    aimRef.current = launchHuntAim(
+      game,
+      {
+        species: request.species,
+        weapon: request.weapon,
+        level: request.level,
+        assist: request.assist,
+        seed: request.seed,
+        stalk,
+        antlers,
+        hour: scene.huntHour(),
+        raining: scene.isRaining,
+        dpr: canvasDpr(),
+        reducedMotion: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+        practice: request.practice ?? false,
+      },
+      {
+        onCue: (cue, miss) => request.onCue?.(cue, miss),
+        onDraw: () => request.onSound?.("draw"),
+        onLoose: () => request.onSound?.("loose"),
+        onLanded: (hit) => request.onSound?.(hit ? "hit" : "miss"),
+        onResult: (arrows, result) => {
+          if (arrows.length === 0) return;
+          shot = true;
+          request.onShot?.({ stalk, arrows, result });
+        },
+        onDone: () => endHunt(shot ? null : "gone"),
+      },
+    );
+    // The map stops being drawn and stepped while the shot has the canvas.
+    scene.sys.setVisible(false);
+    scene.sys.pause();
+  }, [endHunt]);
 
   // The scene calls back into whatever the shell currently is, not whatever it was at boot.
   // A layout effect, like the pushes below: a Phaser frame can land between a
@@ -220,7 +293,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
           onUseSquare: (square) => p().onUseSquare(square),
           // The same three things as `cancel` below, which the keyboard's Escape calls.
           onCancel: () => {
-            scopeRef.current?.giveUp();
+            endHunt("left");
             sceneRef.current?.cancel();
             p().onCancel();
           },
@@ -259,10 +332,10 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
           onQuestPlaceTap: (placeId, at) => p().onQuestPlaceTap(placeId, at),
           onViewMoved: () => p().onViewMoved(),
           onPlaceEntered: (name) => {
-            scopeRef.current?.giveUp();
             p().onPlaceEntered(name);
           },
           onInputLocked: setCastLocked,
+          onHuntLeft: () => endHunt("left"),
           onNearWater: (near) => p().onNearWater(near),
           onFront: (probe) => p().onFront(probe),
           onBuildTap: (tile) => p().onBuildTap(tile),
@@ -366,7 +439,8 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
       // handler unbinds the host listeners), so there is nothing to close
       // here -- only the handle to drop, before the game it points into goes.
       gaugeRef.current = null;
-      scopeRef.current = null;
+      huntRef.current = null;
+      aimRef.current = null;
       gameRef.current = null;
       game?.destroy(true);
       if (process.env.NODE_ENV !== "production") {
@@ -462,55 +536,31 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
           );
         })();
       },
-      endHunt: () => scopeRef.current?.giveUp(),
-      startHuntScope: (request) => {
+      endHunt: () => endHunt("left"),
+      startHunt: (request) => {
         const game = gameRef.current;
-        const host = hostRef.current;
-        // No map booted (the player left, or Phaser is still loading): the
-        // stalk cannot happen, so hand the shell its close straight back
-        // rather than leaving one it thinks is still running.
-        if (!game || !host) {
+        const scene = sceneRef.current;
+        // No map booted (the player left, or Phaser is still loading): there is nowhere to hunt.
+        if (!game || !scene) {
+          request.onLost?.("nowhere");
           request.onClosed?.();
           return;
         }
-        // Imported here, not at the top, for the same reason the gauge is:
-        // the scope scene imports Phaser, and this file keeps Phaser out of
-        // the page bundle by loading it only when the map boots.
-        void (async () => {
-          const { launchHuntScope } = await import("./hunt-scope-scene");
-          // Booted away while the chunk was in the air.
-          if (gameRef.current !== game) {
-            request.onClosed?.();
-            return;
-          }
-          setHunting(true);
-          scopeRef.current = launchHuntScope(
-            game,
-            {
-              species: request.species,
-              weapon: request.weapon,
-              level: request.level,
-              assist: request.assist,
-              seed: request.seed,
-              dpr: canvasDpr(),
-              // The stalk plays on the open map now, so the scene reads the
-              // farmer's live position and a screen projection straight off
-              // TopdownScene every frame rather than owning either itself.
-              getPlayerWorld: () => sceneRef.current?.farmerPoint() ?? { x: 0, y: 0 },
-              walk: (from, random, player) => sceneRef.current?.quarryWalk(from, random, player) ?? from,
-              worldToScreen: (point) => sceneRef.current?.screenPoint(point) ?? { x: 0, y: 0 },
-            },
-            {
-              onShot: (report) => request.onShot?.(report),
-              onLost: () => request.onLost?.(),
-              onClosed: () => {
-                scopeRef.current = null;
-                setHunting(false);
-                request.onClosed?.();
-              },
-            },
-          );
-        })();
+        endHunt("left");
+        huntRef.current = request;
+        setHunting(true);
+        if (request.practice) {
+          void openShot({ antlers: true, stalk: 60 });
+          return;
+        }
+        const started = scene.startHunt({
+          species: request.species,
+          weapon: request.weapon,
+          raining: scene.isRaining,
+          onCue: (cue) => request.onCue?.(cue, null),
+          onLost: (charged) => endHunt(charged ? "charged" : "gone"),
+        });
+        if (!started) endHunt("nowhere");
       },
     }),
     [],
@@ -518,55 +568,83 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
 
   useInputMode();
   const cancel = useCallback(() => {
-    scopeRef.current?.giveUp();
+    endHunt("left");
     sceneRef.current?.cancel();
     propsRef.current.onCancel();
-  }, []);
+  }, [endHunt]);
   const onToolKey = useCallback((slot: number) => propsRef.current.onToolKey(slot), []);
-  const onStick = useCallback((push: Point | null) => sceneRef.current?.setStick(push), []);
-  // Phaser's input manager is disabled. Intercept only an in-range tap
-  // or an aiming hold before the map turns that press into a walk.
+  const onStick = useCallback((push: Point | null) => {
+    if (aimRef.current) aimRef.current.setPush(push);
+    else sceneRef.current?.setStick(push);
+  }, []);
+  // Phaser's input manager is disabled. The shot takes every press while it is up; during the stalk only a
+  // tap on an animal in reach is taken, and everything else walks him as usual.
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return;
     let held: number | null = null;
-    const down = (event: PointerEvent) => {
-      if (!scopeRef.current || held !== null || event.button !== 0) return;
+    const at = (event: PointerEvent) => {
       const rect = host.getBoundingClientRect();
-      if (!scopeRef.current.pressAt(event.clientX - rect.left, event.clientY - rect.top)) return;
-      held = event.pointerId;
-      host.setPointerCapture(held);
+      return { x: event.clientX - rect.left, y: event.clientY - rect.top };
+    };
+    const down = (event: PointerEvent) => {
+      if (!huntRef.current || event.button !== 0) return;
+      const aim = aimRef.current;
+      if (aim) {
+        event.stopImmediatePropagation();
+        if (held !== null) return;
+        held = event.pointerId;
+        host.setPointerCapture(held);
+        const { x, y } = at(event);
+        aim.press(x, y, event.pointerType === "mouse");
+        return;
+      }
+      const picked = sceneRef.current?.huntPick({ x: event.clientX, y: event.clientY });
+      if (!picked) return;
       event.stopImmediatePropagation();
+      void openShot(picked);
+    };
+    const move = (event: PointerEvent) => {
+      const aim = aimRef.current;
+      if (!aim) return;
+      event.stopImmediatePropagation();
+      const mouse = event.pointerType === "mouse";
+      if (!mouse && held !== event.pointerId) return;
+      const { x, y } = at(event);
+      aim.move(x, y, mouse);
     };
     const up = (event: PointerEvent) => {
       if (held !== event.pointerId) return;
       held = null;
       event.stopImmediatePropagation();
-      if (event.type === "pointercancel") scopeRef.current?.giveUp();
-      else scopeRef.current?.useUp();
+      if (event.type === "pointercancel") aimRef.current?.letDown();
+      else aimRef.current?.release();
     };
     host.addEventListener("pointerdown", down, true);
+    host.addEventListener("pointermove", move, true);
     host.addEventListener("pointerup", up, true);
     host.addEventListener("pointercancel", up, true);
     return () => {
       host.removeEventListener("pointerdown", down, true);
+      host.removeEventListener("pointermove", move, true);
       host.removeEventListener("pointerup", up, true);
       host.removeEventListener("pointercancel", up, true);
     };
-  }, []);
+  }, [openShot]);
   const onUseHeld = useCallback((down: boolean) => {
-    // While a hunt is up the Use key works the shot instead of the square
-    // underneath -- the farmer is still walking the open map (the joystick
-    // keeps driving him), but a press opens the ring or catches the breath
-    // and the release lets the shot go.
-    const scope = scopeRef.current;
-    if (scope) {
-      if (down) scope.useDown();
-      else scope.useUp();
+    // Up close the Use key draws and looses. On the stalk it settles him to aim once he is near enough.
+    if (aimRef.current) {
+      if (down) aimRef.current.hold();
+      else aimRef.current.release();
+      return;
+    }
+    if (huntRef.current) {
+      const picked = down ? sceneRef.current?.huntPick(null) : null;
+      if (picked) void openShot(picked);
       return;
     }
     sceneRef.current?.setUseHeld(down);
-  }, []);
+  }, [openShot]);
 
   useLayoutEffect(() => {
     sceneRef.current?.setUnits(sceneUnits);
@@ -696,7 +774,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
   return (
     <>
       <div ref={hostRef} className="sa-world sa-world-topdown" aria-hidden="true" />
-      <StackAcresJoystick onStick={onStick} hidden={castLocked} />
+      <StackAcresJoystick onStick={onStick} hidden={castLocked || aiming} />
       <StackAcresDesktopControls onStick={onStick} onUseHeld={onUseHeld} onToolKey={onToolKey} onCancel={cancel} hidden={castLocked} />
       <StackAcresUseKey
         onHeld={onUseHeld}
@@ -704,7 +782,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
         word={props.useKeyWord}
         icon={props.useKeyIcon}
         idle={props.useKeyIdle && !hunting}
-        hidden={castLocked}
+        hidden={castLocked || aiming}
       />
     </>
   );

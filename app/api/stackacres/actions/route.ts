@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { MAX_ARROWS } from "@/lib/stackacres/hunt-shot";
 import { CITY_HOMES } from "@/lib/stackacres/housing";
 import { INSTITUTION_IDS } from "@/lib/stackacres/institutions";
 import { z } from "zod";
@@ -319,14 +320,24 @@ const bodySchema = z.discriminatedUnion("action", [
   // `bait` spends one Radish for better odds.
   z.object({ action: z.literal("catch-fish"), bait: z.boolean(), cast: z.number().min(0).max(1) }),
   // The Deep Woods. A tag spends Gold; a harvest moves none. The server rolls
-  // the animal and replays the shot, so none of this names a prize.
+  // the animal and replays the arrows, so none of this names a prize.
   z.object({ action: z.literal("buy-hunting-tag") }),
   z.object({ action: z.literal("start-hunt"), assist: z.boolean() }),
   z.object({
     action: z.literal("take-shot"),
     attemptId: z.string().uuid(),
-    releaseMs: z.number().int().min(0).max(60_000),
-    holdStartMs: z.number().int().min(0).max(60_000).nullable(),
+    stalk: z.number().int().min(0).max(100),
+    arrows: z
+      .array(
+        z.object({
+          pressMs: z.number().int().min(0).max(60_000),
+          releaseMs: z.number().int().min(0).max(60_000),
+          x: z.number().min(-1_000).max(1_000),
+          y: z.number().min(-1_000).max(1_000),
+        }),
+      )
+      .min(1)
+      .max(MAX_ARROWS),
   }),
   z.object({ action: z.literal("abandon-hunt") }),
   // One swing at a tree (lib/stackacres/wood.ts). Fills the shelf with Wood,
@@ -776,11 +787,7 @@ function run(token: string, action: StackAcresAction, now: Date) {
     case "start-hunt":
       return startStackAcresHunt(token, { assist: action.assist }, now);
     case "take-shot":
-      return takeStackAcresShot(
-        token,
-        { attemptId: action.attemptId, releaseMs: action.releaseMs, holdStartMs: action.holdStartMs },
-        now,
-      );
+      return takeStackAcresShot(token, { attemptId: action.attemptId, stalk: action.stalk, arrows: action.arrows }, now);
     case "abandon-hunt":
       return abandonStackAcresHunt(token, now);
     case "chop-tree":

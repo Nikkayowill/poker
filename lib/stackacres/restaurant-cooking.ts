@@ -144,3 +144,8 @@ export function cookScore(step: CookStep, seed: number, presses: readonly number
   const precision = clamp01((hits - (turns.length - hits) * 0.5) / targets.length);
   return heat * 0.65 + precision * 0.35;
 }
+
+/** A round's score, 0 to 1, in a word. The kitchen's and the hunt's. */
+export function verdictWord(score: number): string {
+  return score >= 0.9 ? "Perfect" : score >= 0.65 ? "Well done" : score >= 0.35 ? "Not bad" : "It'll do";
+}

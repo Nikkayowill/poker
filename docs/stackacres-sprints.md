@@ -41,6 +41,14 @@ Keep invitations and public release separate from the playtest.
 
 Not needed for the web launch. Check landscape, background and resume on a physical device. Native purchases stay hidden. See [native release checks](native-app-launch-readiness.md).
 
+## Hunting, asked for on 27 December
+
+Another exception Kayo asked for. No database change and no Gold or yield changed, so it can go out before or after the playtest, at Kayo's choice. What comes after it is in the [roadmap](stackacres-living-world-roadmap.md).
+
+| Work | Branch | State |
+|---|---|---|
+| The hunt as a full mini game: trail, stalk, shot and score. [Design](stackacres-hunting-design.md) | `feat/stackacres-big-hunt` | Built, waiting for Kayo to play it |
+
 ## Open pull requests
 
 | PR | What | Next step |

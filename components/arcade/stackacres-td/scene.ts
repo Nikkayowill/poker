@@ -147,7 +147,8 @@ import { isWildMapTile, mapToSoilTile, soilToMapTile } from "@/lib/stackacres/ho
 import { cropFieldObstaclePlacements, kitchenGardenWeedPlacements } from "@/lib/stackacres/crop-field-obstacles";
 import { farFieldObstaclePlacements } from "@/lib/stackacres/far-field-obstacles";
 import { FAR_FIELD_TIMBER } from "@/lib/stackacres/far-field-timber";
-import { wildlifeStep } from "@/lib/stackacres-td/movement";
+import { huntingPace } from "@/lib/stackacres/hunt-band";
+import { HuntGround, type HuntGroundOptions } from "./hunt-ground";
 import { farFieldBedKeys } from "@/lib/stackacres/hoeable";
 import { farFieldPathKeys } from "@/lib/stackacres/cobblestone";
 import type { SoilTier } from "@/lib/stackacres/soil-tiers";
@@ -616,6 +617,8 @@ export interface TopdownCallbacks {
   /** Something bit. `castPower` is the power bar the cast was thrown on, 0 to 1. */
   onDockTap: (at: TapPoint, castPower: number) => void;
   onThicketTap: (at: TapPoint) => void;
+  /** He walked off the map with a hunt still going. */
+  onHuntLeft: () => void;
   /** A finger landed on one of the Homestead's own choppable trees (see
    *  lib/stackacres/tree-nodes.ts's `WOOD_NODE_IDS` and area.json's own
    *  `tag: "tree:<id>"` props). `nodeId` is that id, unvalidated here --
@@ -880,6 +883,9 @@ export class TopdownScene extends Phaser.Scene {
   private people!: PeopleLife;
   private livestock!: Livestock;
   private rain!: RainLayer;
+  /** A stalk going on across this map, or null. */
+  private hunt: HuntGround | null = null;
+  private farmerWas: Point = { x: 0, y: 0 };
   /** Today is a rainy one: rain falls outdoors. */
   private rainy = false;
   /** The area's water squares, for the ducks. */
@@ -1184,6 +1190,9 @@ export class TopdownScene extends Phaser.Scene {
     if (!this.area.indoor) this.life.update(time, this.daylight.hour(), this.reducedMotion, this.cameras.main.worldView, this.areaName === "empire" ? this.grid : undefined);
     this.water.update(time, this.reducedMotion, cityView);
     this.livestock.update(time, delta, this.pos, this.animalOpenAt, this.reducedMotion);
+    const covered = Math.hypot(this.pos.x - this.farmerWas.x, this.pos.y - this.farmerWas.y);
+    this.farmerWas = { x: this.pos.x, y: this.pos.y };
+    this.hunt?.update(time, delta, this.pos, delta > 0 && covered < 40 ? (covered * 1000) / delta : 0, this.daylight.hour(), this.reducedMotion);
     this.rain.update(time, delta, this.cameras.main.worldView, this.reducedMotion);
     this.walkers.update(
       time,
@@ -1284,8 +1293,9 @@ export class TopdownScene extends Phaser.Scene {
     // Face along the segment he is on, not the last frame's step, so the walk only turns at a waypoint.
     const next = this.path[0];
     if (Math.hypot(next.x - from.x, next.y - from.y) > 0.01) this.facing = this.headingFor(next.x - from.x, next.y - from.y);
-    this.playWalk(WALK_SPEED);
-    const { at, path } = advance(from, this.path, (WALK_SPEED * delta) / 1000);
+    const pace = WALK_SPEED * this.huntPace();
+    this.playWalk(pace);
+    const { at, path } = advance(from, this.path, (pace * delta) / 1000);
     this.path = path;
     this.setPlayerAt(at);
     if (this.takeExit(at)) return;
@@ -1300,7 +1310,7 @@ export class TopdownScene extends Phaser.Scene {
       this.pending = null;
       this.clearMarker();
     }
-    const speed = WALK_SPEED * Math.hypot(stick.x, stick.y);
+    const speed = WALK_SPEED * this.huntPace() * Math.hypot(stick.x, stick.y);
     // A slow phone still walks at full speed, but a long stall (a tab coming back) isn't one big lurch.
     const at = steer(this.grid, this.pos, stick, (speed * Math.min(delta, 100)) / 1000);
     this.facing = this.headingFor(stick.x, stick.y);
@@ -1645,6 +1655,12 @@ export class TopdownScene extends Phaser.Scene {
     this.wind.clear();
     this.people.clear();
     this.livestock.clear();
+    // Walking out of the woods is the end of the hunt. Its drawings went with the area's.
+    if (this.hunt) {
+      this.hunt = null;
+      this.life.setWildlifeShown(true);
+      this.callbacks.onHuntLeft();
+    }
     this.waterTiles = new Set();
     this.npcSprites.clear();
     this.walkers.clear();
@@ -3091,6 +3107,8 @@ export class TopdownScene extends Phaser.Scene {
   }
 
   private targetAt(map: Point): Target {
+    // On a hunt a tap is somewhere to creep to. The trees and the gate can wait.
+    if (this.hunt) return { kind: "nothing" };
     const seat = this.restaurantFloor?.deliverySeat;
     const marker = this.restaurantDeliveryMarker;
     if (seat && marker?.visible && Phaser.Geom.Rectangle.Inflate(marker.getBounds(), 8, 8).contains(map.x, map.y)) {
@@ -4277,7 +4295,7 @@ export class TopdownScene extends Phaser.Scene {
   /** What the last probe found in front of him, for the shell's priority rules. */
   private frontWorld(): SmartWorldTarget | null {
     const target = this.frontTarget;
-    if (!target) return null;
+    if (!target || this.hunt) return null;
     if (target.kind === "npc") return { kind: "interact", word: "Talk" };
     if (target.kind !== "tag") return null;
     const kind = target.tag.split(":")[0];
@@ -5797,25 +5815,57 @@ export class TopdownScene extends Phaser.Scene {
     return node?.sprite.visible ? { x: node.sprite.x, y: node.sprite.y - 14 } : null;
   }
 
-  /** Where the farmer really is, in world units -- the same space
-   *  lib/stackacres/hunt-proximity.ts plays its stalk in. Read fresh every
-   *  frame rather than cached, since the joystick keeps moving him while a
-   *  stalk is up. */
-  quarryWalk(from: Point, random: () => number, player: Point): Point {
-    return wildlifeStep(this.grid, from, random, player);
+  // ---------------------------------------------------------------- hunting
+
+  /** Starts a stalk on this map (./hunt-ground.ts). False when there is no room for one here. */
+  startHunt(options: HuntGroundOptions): boolean {
+    this.endHunt();
+    if (!this.booted || this.travelling || this.area.indoor) return false;
+    this.hunt = HuntGround.begin(this, this.grid, (object) => this.keep(object), this.pos, options);
+    if (!this.hunt) return false;
+    this.path = [];
+    this.pending = null;
+    this.life.setWildlifeShown(false);
+    this.frontDirty = true;
+    return true;
+  }
+
+  endHunt(): void {
+    if (!this.hunt) return;
+    this.hunt.end();
+    this.hunt = null;
+    this.life.setWildlifeShown(true);
+    this.frontDirty = true;
+  }
+
+  /** The animal he would draw on now and how the stalk scores, if a tap at `client` (or no tap, for the Use key) picks it. */
+  huntPick(client: { x: number; y: number } | null): { antlers: boolean; stalk: number } | null {
+    const { hunt } = this;
+    if (!hunt) return null;
+    const animal = client ? hunt.hit(this.clientToMap(client)) : hunt.near;
+    return animal ? { antlers: animal.antlers, stalk: hunt.score(animal, this.pos) } : null;
+  }
+
+  /** His share of a full walk: a creep near game, 1 with no hunt on. */
+  private huntPace(): number {
+    return this.hunt ? huntingPace(this.hunt.nearest(this.pos)) : 1;
+  }
+
+  private clientToMap(client: { x: number; y: number }): Point {
+    const rect = this.host.getBoundingClientRect();
+    return this.cssToMap(client.x - rect.left, client.y - rect.top);
+  }
+
+  huntHour(): number {
+    return this.daylight.hour();
+  }
+
+  get isRaining(): boolean {
+    return this.rainy;
   }
 
   farmerPoint(): Point {
     return { ...this.pos };
-  }
-
-  /** A world point (farmer position, a wandering animal) projected to CSS
-   *  pixels relative to the canvas host -- the same box every DOM overlay on
-   *  this screen is positioned in. Public alias of `mapToCss` for
-   *  HuntScopeScene's floating alert gauge, which follows the animal instead
-   *  of owning a screen-space layer of its own. */
-  screenPoint(p: Point): TapPoint {
-    return this.mapToCss(p);
   }
 
   /** Puts the farmer straight down somewhere, so a spec needn't walk across the map first. Settles once he's there. */

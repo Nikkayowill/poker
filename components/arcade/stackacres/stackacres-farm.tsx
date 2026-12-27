@@ -154,9 +154,10 @@ import {
   mergeSkillXp,
   type SkillXp,
 } from "@/lib/stackacres/skills";
-import { QUARRY_CATALOGUE } from "@/lib/stackacres/hunting";
 import { HUNTING_TAG_PRICE } from "@/lib/stackacres/hunting-tags";
 import type { HuntStarted, HuntView, ShotOutcome } from "@/lib/stackacres/hunt-types";
+import { bestWeapon } from "@/lib/stackacres/hunting";
+import { useHuntGame } from "./hunt-game";
 import type { WoodNodeSnapshot } from "@/lib/stackacres/wood";
 import type { StoneNodeSnapshot } from "@/lib/stackacres/stone-nodes";
 import { swingFloatText } from "@/lib/stackacres/swing-preview";
@@ -1067,7 +1068,9 @@ function StackAcresFarmScreen({
   const [hunt, setHunt] = useState<HuntView | null>(null);
   const [huntAssist, setHuntAssist] = useState(false);
   const [huntGuide, setHuntGuide] = useState(false);
-  const [stalking, setStalking] = useState(false);
+  /** Hands an answer to the hunt (hunt-game.tsx), which is set up after `act` is. */
+  const beginHunt = useRef<((started: HuntStarted) => void) | null>(null);
+  const settleHunt = useRef<((shot: ShotOutcome) => void) | null>(null);
   const huntAssistRef = useRef(false);
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -2762,53 +2765,10 @@ function StackAcresFarmScreen({
         if (body.action === "catch-fish" && data.fishCaught) {
           landedFish.current = data.fishCaught.species;
         }
-        // A hunt moves no Gold either. `start-hunt` says what the woods turned up and the map plays the stalk against exactly
-        // that; `take-shot` says how the report was settled.
-        if (body.action === "start-hunt" && data.huntStarted) {
-          const started = data.huntStarted;
-          if (started.blocked || !started.attemptId || started.seed === undefined) {
-            refusedSound();
-            if (started.blocked) {
-              setLastCollect({ text: started.blocked, nonce: Date.now() });
-              if (anchor) world.current?.floatAt(anchor, started.blocked, "deny");
-            }
-          } else {
-            const attemptId = started.attemptId;
-            setStalking(!!world.current);
-            world.current?.startHuntScope({
-              onClosed: () => setStalking(false),
-              species: started.species,
-              weapon: started.weapon,
-              level: started.level,
-              assist: started.assist,
-              seed: started.seed,
-              onShot: (report) => {
-                void actRef.current?.({
-                  action: "take-shot",
-                  attemptId,
-                  releaseMs: report.releaseMs,
-                  holdStartMs: report.holdStartMs,
-                });
-              },
-              onLost: () => {
-                void actRef.current?.({ action: "abandon-hunt" });
-                if (anchor) world.current?.floatAt(anchor, "It got startled off.", "deny");
-              },
-            });
-          }
-        }
-        if (body.action === "take-shot" && data.shot) {
-          const { shot } = data;
-          if (shot.harvest) {
-            const { harvest } = shot;
-            const parts = [machineItemLabel(harvest.item, harvest.quantity)];
-            if (harvest.pelts > 0) parts.push(machineItemLabel("pelt", harvest.pelts));
-            setLastCollect({ text: `${QUARRY_CATALOGUE[shot.species].label}! ${parts.join(" and ")}.`, nonce: Date.now() });
-            if (anchor) world.current?.floatAt(anchor, `+${parts.join(" +")}`, "gain");
-          } else if (shot.spooked) {
-            setLastCollect({ text: shot.spooked, nonce: Date.now() });
-          }
-        }
+        // A hunt moves no Gold either. `start-hunt` says whose trail it is and the map plays the hunt against exactly
+        // that; `take-shot` says how the arrows were settled.
+        if (body.action === "start-hunt" && data.huntStarted) beginHunt.current?.(data.huntStarted);
+        if (body.action === "take-shot" && data.shot) settleHunt.current?.(data.shot);
         if (body.action === "buy-hunting-tag" && data.boughtTag) {
           goldSound();
           setLastCollect({ text: "Hunting Tag bought.", nonce: Date.now() });
@@ -4881,10 +4841,9 @@ function StackAcresFarmScreen({
   /** Produce in the barn, in catalogue order so the list never reshuffles. */
 
   /**
-   * A finger landed on the Deep Woods' brush. The server decides what the
-   * woods turn up (`start-hunt`); the map then plays the stalk against exactly
-   * that. A young animal, or big game with no Hunting Tag, comes back as a
-   * sighting with nothing to stalk and costs no energy.
+   * A finger landed on the Deep Woods' brush. The server decides whose trail he
+   * finds (`start-hunt`); the map then plays the hunt against exactly that. With
+   * no Hunting Tag in the pack it is always a rabbit's.
    */
   const onWorldThicketTap = useCallback(
     (at: TapPoint) => {
@@ -5005,6 +4964,15 @@ function StackAcresFarmScreen({
     actRef.current = act;
   }, [act]);
 
+  const huntGame = useHuntGame({
+    world, act, assist: huntAssist, weapon: bestWeapon(skills), level: levelForXp(skills.hunting),
+    toast: (text) => setLastCollect({ text, nonce: Date.now() }),
+  });
+  useEffect(() => {
+    beginHunt.current = huntGame.begin;
+    settleHunt.current = huntGame.settle;
+  });
+
   // Today's land upkeep comes out of Gold once the farm is on screen (past Play
   // and the loading board, so the line saying so is seen), instead of standing
   // in the HUD as a bill. Asked once per day per visit; the server takes at
@@ -5123,12 +5091,8 @@ function StackAcresFarmScreen({
           {placeTag.name}
         </div>
       )}
-      {stalking && (
-        <div className="sa-empire-hud">
-          <button type="button" className="sa-field-hunt" onClick={() => world.current?.endHunt()}>Leave hunt</button>
-        </div>
-      )}
-      {onEmpireMap && !build.buildMode && !stalking && (
+      {huntGame.ui}
+      {onEmpireMap && !build.buildMode && !huntGame.active && (
         <div className="sa-empire-hud" role="group" aria-label="Far Field">
           <span className="sa-empire-stat" title="Wood">
             <StackAcresPixelIcon name="wood" />
@@ -5140,11 +5104,11 @@ function StackAcresFarmScreen({
           {huntGuide && (
             <section className="sa-field-guide" aria-label="Hunting guide">
               <strong>On the trail</strong>
-              <span>Move while the animal walks. Stop when it watches. Tap it up close to aim, then hold and release in the green.</span>
-              <span>Big game needs a tag. You have {processing.inventory.hunting_tag ?? 0}.</span>
+              <span>Follow the tracks. Creep while their heads are down and freeze when one looks up. Get close, then take aim.</span>
+              <span>Deer and boar need a tag. You have {processing.inventory.hunting_tag ?? 0}, so {(processing.inventory.hunting_tag ?? 0) > 0 ? "you could find any of them" : "you'll be after rabbits"}.</span>
               <label>
                 <input type="checkbox" checked={huntAssist} onChange={(event) => chooseHuntAssist(event.target.checked)} />
-                Easy aim · wider target, no prime cut
+                Easy aim · bigger mark, no prime cut
               </label>
               <button type="button" className="sa-cta" disabled={isPending("start-hunt")}
                 onClick={() => {
@@ -5154,6 +5118,7 @@ function StackAcresFarmScreen({
                 }}>
                 Track game · {HUNTING_STALK_ENERGY} energy
               </button>
+              <button type="button" className="sa-field-hunt" onClick={() => { setHuntGuide(false); huntGame.practice(); }}>Practice the shot, free</button>
               <button type="button" className="sa-field-hunt" onClick={() => setHuntGuide(false)}>Keep exploring</button>
             </section>
           )}
@@ -5934,7 +5899,7 @@ function StackAcresFarmScreen({
                       <StackAcresIcon name="ico-huntingtag" size={40} />
                       <h3>Hunting Tag</h3>
                       <p className="sa-stock-terms">
-                        Lets you take one deer or boar in the Deep Woods or Far Field. Rabbits need no tag. Only grown animals,
+                        Lets you trail deer and boar in the Deep Woods or Far Field. Rabbits need no tag. Only grown animals,
                         and only a clean shot uses the tag.
                       </p>
                       <p className="sa-stock-yield">
@@ -5974,8 +5939,11 @@ function StackAcresFarmScreen({
                       checked={huntAssist}
                       onChange={(event) => chooseHuntAssist(event.target.checked)}
                     />{" "}
-                    Easy aim: a wider green zone, but no prime cut.
+                    Easy aim: a bigger mark, but no prime cut.
                   </label>
+                  <button type="button" className="sa-cta" onClick={() => { panelSound(); setShowStore(false); huntGame.practice(); }}>
+                    Practice the shot, free
+                  </button>
                 </>
               )}
 

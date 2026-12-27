@@ -12,7 +12,6 @@ import {
 } from "@/lib/stackacres/first-days";
 import { rayPortrait } from "@/lib/stackacres/ray-portrait";
 
-/** Ray's letter (lib/stackacres/first-days.ts), opened from the doorstep or the Objectives sheet. */
 export function StackAcresRayLetter({ onClose }: { onClose: () => void }) {
   const { closeButtonRef, onBackdropMouseDown } = useModalDismiss(onClose);
   return (
@@ -40,7 +39,6 @@ export function StackAcresRayLetter({ onClose }: { onClose: () => void }) {
   );
 }
 
-/** The first-days list at the top of the Objectives sheet. Ticks itself off; nothing on it has to be done. */
 export function FirstDaysCard({
   state,
   onReadLetter,

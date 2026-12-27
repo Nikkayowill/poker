@@ -1,9 +1,3 @@
-/**
- * Where the farmer's sheet is baked (lib/stackacres/wardrobe/bake.ts), off the page's thread: a bake
- * is a few hundred milliseconds of pixel work, which on a phone would freeze the game on every save
- * and every slider tick. It loads and caches the bake data and the layer files itself.
- */
-
 import { bakeFarmerSheet, bakePreview, decodePng, type BakeData, type RgbaImage } from "@/lib/stackacres/wardrobe/bake";
 import { WARDROBE_CATALOGUE } from "@/lib/stackacres/wardrobe/catalogue";
 import type { FarmerLook } from "@/lib/stackacres/wardrobe/types";

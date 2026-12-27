@@ -11,37 +11,29 @@ import {
 } from "@/lib/stackacres-td/see-through";
 import type { DepthStrip } from "@/lib/stackacres-td/building-depth";
 
-/** A tree (trunk and crown) or a building. */
-export interface SeeThroughProp {
+interface SeeThroughProp {
   readonly images: readonly Phaser.GameObjects.Image[];
   readonly baseY: number;
-  /** A building drawn in strips that sort apart (lib/stackacres-td/building-depth.ts): each is judged on its own
-   *  depth, and the building still fades as one. */
   readonly strips?: readonly DepthStrip[];
 }
 
-/** One run of the picture and the depth it is drawn at. */
 interface Zone {
   readonly box: Box;
   readonly baseY: number;
 }
 
 interface Tracked extends SeeThroughProp {
-  /** Taken once; tall things only lean in the wind or shiver when chopped. */
   readonly box: Box;
   readonly zones: readonly Zone[];
   alpha: number;
   hiding: boolean;
 }
 
-/** Soft edges and shadows don't count as hiding him. */
 const SOLID = 96;
-/** World px of slack for the wind's lean and a chop's shiver. */
 const BOX_SLACK = 3;
 const CELL = 96;
 const cellKey = (x: number, y: number) => Math.floor(y / CELL) * 65536 + Math.floor(x / CELL);
 
-/** Fades whatever is hiding the farmer (lib/stackacres-td/see-through.ts). */
 export class SeeThrough {
   private readonly nearby = new Map<number, Tracked[]>();
   private readonly fading = new Set<Tracked>();
@@ -52,7 +44,6 @@ export class SeeThrough {
 
   constructor(private readonly scene: Phaser.Scene) {}
 
-  /** The area's props, replacing the last area's. */
   track(props: readonly SeeThroughProp[]): void {
     this.nearby.clear();
     this.fading.clear();
@@ -68,11 +59,10 @@ export class SeeThrough {
       const bottom = Math.max(...bounds.map((b) => b.bottom)) + BOX_SLACK;
       const box = { x, y, width: right - x, height: bottom - y };
       const zones: Zone[] = prop.strips
-        ? // Exact edges, no slack: a building does not sway, and a neighbour that sorts differently must not claim his body.
+        ?
           prop.strips.map((strip) => ({ box: { ...box, x: strip.x0, width: strip.x1 - strip.x0 }, baseY: strip.depth }))
         : [{ box, baseY: prop.baseY }];
       const tracked: Tracked = { ...prop, box, zones, alpha: 1, hiding: false };
-      // Index by possible foot position, including the full body above it.
       for (let cy = Math.floor(y / CELL); cy <= Math.floor((bottom + 32) / CELL); cy++) {
         for (let cx = Math.floor((x - 8) / CELL); cx <= Math.floor((right + 8) / CELL); cx++) {
           const key = cellKey(cx * CELL, cy * CELL);
@@ -114,20 +104,17 @@ export class SeeThrough {
     }
   }
 
-  /** Whether a tap at this map point should go through `image` to what is behind it. */
   passesTap(image: Phaser.GameObjects.Image, map: Point): boolean {
     const prop = this.byImage.get(image);
     return prop !== undefined && tapPassesThrough(prop.hiding, prop.baseY, map.y);
   }
 
-  /** Wind leans are a degree or two, so the picture is read as if upright. */
   private solidAt(image: Phaser.GameObjects.Image, x: number, y: number): boolean {
     const u = (x - image.x) / image.scaleX + image.displayOriginX;
     const v = (y - image.y) / image.scaleY + image.displayOriginY;
     if (u < 0 || v < 0 || u >= image.width || v >= image.height) return false;
     const column = Math.floor(image.flipX ? image.width - 1 - u : u);
-    // Phaser reads back a canvas on every getPixelAlpha call. Cache one
-    // byte per texel for each encountered city frame, shared by all copies.
+    // Phaser reads back a canvas on every getPixelAlpha call, so cache one byte per texel.
     const frame = image.frame;
     if ((image.texture.key === "props:city" || image.texture.key === "anims:city" ||
          image.texture.key === "props:roadside") && !frame.trimmed && !frame.rotated) {

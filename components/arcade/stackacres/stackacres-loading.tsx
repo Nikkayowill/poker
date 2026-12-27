@@ -3,7 +3,6 @@ import clsx from "clsx";
 import { StackAcresLogo } from "@/components/brand/stackacres-logo";
 import { StackAcresLake } from "./stackacres-lake";
 
-/** Shared by the route fallback and the world boot. Neither exposes a byte count. */
 export function StackAcresLoading({
   fullscreen = false,
   hiding = false,

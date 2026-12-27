@@ -14,7 +14,6 @@ function SoundRow({ label, on, onToggle }: { label: string; on: boolean; onToggl
   );
 }
 
-/** The farm menu's Settings tab, so sound and keys can be changed without leaving the farm. */
 export function StackAcresMenuSettings({ soundEnabled, onToggleSound, musicOn, onToggleMusic }: {
   soundEnabled: boolean;
   onToggleSound: () => void;

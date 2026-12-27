@@ -2,7 +2,6 @@
 
 import { useModalDismiss } from "@/components/use-modal-dismiss";
 
-/** Asked before Home drops the player back on the title screen. */
 export function StackAcresLeaveFarm({ onStay, onLeave, saving = false }: { saving?: boolean; onStay: () => void; onLeave: () => void }) {
   const { closeButtonRef, onBackdropMouseDown } = useModalDismiss(onStay);
   return (

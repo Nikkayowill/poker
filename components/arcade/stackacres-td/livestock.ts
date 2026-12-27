@@ -1,7 +1,6 @@
 import type Phaser from "phaser";
 import { sortAt } from "./depth";
 
-/** A box of map px an animal keeps inside. */
 export interface Roam {
   x: number;
   y: number;
@@ -9,20 +8,16 @@ export interface Roam {
   h: number;
 }
 
-/** A roaming animal outside the livestock inventory, such as a purchased Homestead pet. */
 export interface AreaAnimal {
   breed: string;
   roam: Roam;
   start?: { x: number; y: number };
-  /** Swims: keeps to water squares instead of dry ones. */
   water?: boolean;
 }
 
-/** One breed's frames in the livestock atlas (art/stackacres-td/limezu/livestock.py). */
 interface BreedMeta {
   w: number;
   h: number;
-  /** Pixels from the top of a cell to just under the feet. */
   foot: number;
   idle: number;
   walk: number;
@@ -35,7 +30,6 @@ const DIRS: readonly Dir[] = ["right", "up", "left", "down"];
 
 export const LIVESTOCK_TEXTURE = "livestock";
 
-/** Walking speed in map px a second, and how close the farmer gets before the animal reacts. */
 const PACE: Record<string, { speed: number; shy: number }> = {
   cow: { speed: 11, shy: 0 },
   cow_caramel: { speed: 11, shy: 0 },
@@ -56,10 +50,8 @@ const PACE: Record<string, { speed: number; shy: number }> = {
   cat: { speed: 23, shy: 0 },
 };
 const DEFAULT_PACE = { speed: 14, shy: 0 };
-/** Two animals don't pick spots closer than this, or than a share of their widths for big ones. */
 const SPACING = 14;
 const SPACING_PER_WIDTH = 0.45;
-/** The player's own animals stop and look at him this close, so a tap lands on one that is standing still. */
 const STAND_FOR_FARMER = 30;
 
 interface Animal {
@@ -75,18 +67,11 @@ interface Animal {
   until: number;
   target: { x: number; y: number } | null;
   speed: number;
-  /** One of the player's units: holds still for him rather than shying off. */
   owned: boolean;
 }
 
-export type OpenAt = (x: number, y: number, water: boolean) => boolean;
+type OpenAt = (x: number, y: number, water: boolean) => boolean;
 
-/**
- * Farm animals that live on their own: they stand and chew, put their heads down to graze, and amble to
- * another spot inside their pen. Skittish ones step away when the farmer walks into them. The player's own
- * animals use the same walker on a short lead round the square they were set on, and stand still when
- * he comes up to them. Under prefers-reduced-motion everyone stands still.
- */
 export class Livestock {
   private animals = new Map<string, Animal>();
   private breeds: Record<string, BreedMeta> | null = null;
@@ -96,7 +81,6 @@ export class Livestock {
     private readonly keep: <T extends Phaser.GameObjects.GameObject>(object: T) => T,
   ) {}
 
-  /** Makes the walk, idle and eat animations once the atlas is in. */
   private ensureAnims(): Record<string, BreedMeta> {
     if (this.breeds) return this.breeds;
     const texture = this.scene.textures.get(LIVESTOCK_TEXTURE);
@@ -116,12 +100,10 @@ export class Livestock {
     return breeds;
   }
 
-  /** Called on entering an area, after the area's objects were cleared. */
   clear(): void {
     this.animals.clear();
   }
 
-  /** The area's own animals, set down on open squares inside their boxes. */
   spawnArea(list: readonly AreaAnimal[], open: OpenAt): void {
     for (const [key, animal] of this.animals) {
       if (!key.startsWith("area:")) continue;
@@ -144,7 +126,6 @@ export class Livestock {
     });
   }
 
-  /** A sprite for one of the player's animals, standing at `at`. The caller owns and destroys it. */
   makeSprite(breed: string, at: { x: number; y: number }): Phaser.GameObjects.Sprite | null {
     const meta = this.ensureAnims()[breed];
     if (!meta) return null;
@@ -153,14 +134,12 @@ export class Livestock {
     return sprite;
   }
 
-  /** Walks one of the player's animals inside `roam`. Replaces whatever was walking under that id. */
   own(id: string, breed: string, sprite: Phaser.GameObjects.Sprite, roam: Roam): void {
     const meta = this.ensureAnims()[breed];
     if (!meta) return;
     this.add(`unit:${id}`, breed, meta, sprite, roam, false, true);
   }
 
-  /** Forgets units that are gone. */
   keepOwned(ids: ReadonlySet<string>): void {
     for (const key of [...this.animals.keys()]) {
       if (key.startsWith("unit:") && !ids.has(key.slice(5))) this.animals.delete(key);
@@ -221,7 +200,6 @@ export class Livestock {
         continue;
       }
       if (time < a.until) continue;
-      // Done with whatever it was doing: graze a while, wander off, or just stand.
       const roll = Math.random();
       if (roll < 0.4 && a.meta.eat > 0) {
         this.setState(a, "eat", time + 2500 + Math.random() * 4500, a.dir);
@@ -248,7 +226,6 @@ export class Livestock {
       x: sprite.x, y: sprite.y, state: "idle", until: 0, target: null, speed: 0,
     };
     this.animals.set(key, animal);
-    // Everyone starts at a different point of their idle, so a pen never moves in step.
     this.setState(animal, "idle", this.scene.time.now + Math.random() * 4000, dir);
     sprite.anims.setProgress(Math.random());
   }
@@ -261,7 +238,6 @@ export class Livestock {
     a.sprite.play({ key: animKey(a.breed, state, dir), repeat: -1 }, true);
   }
 
-  /** A spot inside the box, on open ground with a clear straight walk to it, not on top of another animal. */
   private pickSpot(roam: Roam, water: boolean, open: OpenAt, from: Animal | null, reach: number, width: number): { x: number; y: number } | null {
     for (let tries = 0; tries < 10; tries++) {
       let x: number;
@@ -297,7 +273,6 @@ export class Livestock {
       const ox = other.target?.x ?? other.x;
       const oy = other.target?.y ?? other.y;
       const room = Math.max(SPACING, (width + other.meta.w) * SPACING_PER_WIDTH);
-      // Side by side needs the full room; one behind the other needs less, as bodies are wider than deep.
       if (Math.abs(ox - x) < room && Math.abs(oy - y) < room * 0.5) return true;
     }
     return false;
@@ -321,7 +296,6 @@ function clearLine(from: { x: number; y: number }, to: { x: number; y: number },
   return true;
 }
 
-/** Which livestock breed draws one of the player's animals. Hens and cattle vary by id so a flock isn't all one colour. */
 export function breedForStock(stock: string, id: string): string | null {
   const odd = id.charCodeAt(id.length - 1) % 2 === 1;
   switch (stock) {

@@ -15,15 +15,6 @@ import { rayPortrait, type RayMood } from "@/lib/stackacres/ray-portrait";
 import type { FirstDaysState } from "@/lib/stackacres/first-days";
 import { FirstDaysCard } from "./stackacres-first-days";
 
-/**
- * The farm menu opens on the Farm tab, with Settings pinned at the bottom of the rail.
- *
- * Every number here is derived, never fetched: the sheet re-renders off the
- * same state the optimistic layer patches, so a bed watered a moment ago is
- * already off the "gone dry" line before the server has answered.
- */
-
-/** Ray's face matches the register of the line, not the player's mood. */
 const CUE_PORTRAIT: Record<JournalCue["kind"], RayMood> = {
   hungry: "sad",
   collect: "happy",
@@ -60,7 +51,6 @@ function NowBlock({ cue }: { cue: JournalCue }) {
   );
 }
 
-/** What the farm has sent the town's shelter and grocery through the Supply Board. */
 function CommunityCard({ community }: { community: CommunitySupply }) {
   return (
     <section className="sa-journal-card sa-journal-market" aria-label="Community supply">
@@ -72,7 +62,6 @@ function CommunityCard({ community }: { community: CommunitySupply }) {
   );
 }
 
-/** How far the town's four institutions have been restored. Each is repaired at its own building in the City. */
 function RevivalCard({ revival }: { revival: RevivalStages }) {
   return (
     <section className="sa-journal-card sa-journal-market" aria-label="Town Revival">
@@ -86,7 +75,6 @@ function RevivalCard({ revival }: { revival: RevivalStages }) {
   );
 }
 
-/** The road to owning the Market, or what is left owed on it. */
 function MarketRoad({ market }: { market: JournalMarket }) {
   return (
     <section className="sa-journal-card sa-journal-market" aria-label={market.title} data-market={market.kind}>
@@ -120,8 +108,6 @@ function MarketRoad({ market }: { market: JournalMarket }) {
   );
 }
 
-/** What a board line's period is called, in the player's words rather than
- *  "daily"/"weekly". The long line is the only one that survives midnight. */
 const SLOT_WHEN: Record<FarmBoardLine["slot"], string> = {
   easy: "Today",
   steady: "Today",
@@ -132,11 +118,6 @@ function rewardText(line: FarmBoardLine): string {
   return `${line.goldReward.toLocaleString()} Gold, ${line.influenceReward} Influence`;
 }
 
-/**
- * The supply bus, given pride of place: it is what the farm is for. When it is not here the card says when it
- * comes and what the barn already has for it; when it is, how much is still to load; and always how the last
- * one left.
- */
 function SupplyBusCard({ bus }: { bus: JournalBus }) {
   const { view, phase } = bus;
   const here = phase.kind === "here";
@@ -225,8 +206,6 @@ function BoardLines({
 function StepCosts({ step }: { step: JournalStep }) {
   return (
     <span className="sa-journal-costs">
-      {/* A met line shows what it cost, not "20,000 / 200 Gold": the
-          ratio is there to show a shortfall, and there isn't one. */}
       {step.lines.map((line) => (
         <span key={line.label} className={line.met ? "is-met" : undefined}>
           {line.met ? (
@@ -292,7 +271,6 @@ export function StackAcresJournalSheet({
   items: ReactNode;
   settings: ReactNode;
   onClaimBoard: (code: string) => void;
-  /** The first-days list (lib/stackacres/first-days.ts) and what its buttons do. */
   firstDays: { state: FirstDaysState; onReadLetter: () => void; onHide: () => void; onShow: () => void };
   onClose: () => void;
 }) {

@@ -3,12 +3,9 @@ import type { EmoteKind } from "../stackacres/world-contract";
 
 export type Dir = "down" | "up" | "left" | "right";
 
-/** How close the farmer comes before someone turns to face him and greets him, in map px. */
 const GREET_REACH = 40;
 const GREET_COOLDOWN_MS = 90_000;
-/** How long the farmer stands still before he starts breathing and blinking. */
 const FARMER_IDLE_AFTER_MS = 1600;
-/** Emotes are UI: above the daylight tint. */
 const EMOTE_DEPTH = 10_001;
 const EMOTE_HOLD_MS = 1500;
 const EMOTE_FADE = [0.66, 0.33];
@@ -22,26 +19,15 @@ interface Npc {
   near: boolean;
   greetedAt: number;
   timeScale: number;
-  /** Keeps a routine (npc-walkers.ts), which moves and animates them; here they only greet. */
   driven: boolean;
 }
 
-/** What each person says with a bubble when the farmer walks up. At night everyone is sleepy. */
 export function greeting(name: string, hour: number): EmoteKind {
   if (hour >= 22 || hour < 5) return "sleep";
   if (name === "ray") return "heart";
   return "note";
 }
 
-/**
- * The people on the map, alive while nobody is tapping them (animals walk in livestock.ts):
- * - everyone standing where area.json puts them breathes and blinks on their own rhythm (the rig's `idle` tag),
- *   turns to face the farmer when he comes close and greets him with an emote bubble (not more than once a
- *   minute and a half per person). People keeping a routine have a mind of their own (npc-walkers.ts);
- * - the farmer idles too once he has stood still a moment;
- * - emote bubbles pop up over a head, hold, and fade in steps.
- * Under prefers-reduced-motion people stand still; emotes still show (they say something).
- */
 export class PeopleLife {
   private npcs = new Map<string, Npc>();
   private emotes = new Map<string, { image: Phaser.GameObjects.Image; sprite: Phaser.GameObjects.Sprite; born: number }>();
@@ -53,7 +39,6 @@ export class PeopleLife {
     private readonly standing: Record<Dir, string>,
   ) {}
 
-  /** Called on entering an area, after the area's objects were cleared. */
   clear(): void {
     this.npcs.clear();
     this.emotes.clear();
@@ -63,7 +48,6 @@ export class PeopleLife {
     this.npcs.set(name, { sprite, facing: "down", near: false, greetedAt: Number.NEGATIVE_INFINITY, timeScale: 0.85 + Math.random() * 0.3, driven });
   }
 
-  /** The farmer has just come to a stop (arrived, or finished acting something out). */
   stood(time: number): void {
     this.stoodAt = time;
   }
@@ -84,7 +68,6 @@ export class PeopleLife {
     reducedMotion: boolean,
   ): void {
     for (const [name, npc] of this.npcs) {
-      // Someone keeping a routine is moved, turned, animated and greeted by their own mind (npc-walkers.ts).
       if (!npc.sprite.visible || npc.driven) continue;
       const dx = farmer.x - npc.sprite.x;
       const dy = farmer.y - npc.sprite.y;
@@ -123,7 +106,6 @@ export class PeopleLife {
     }
   }
 
-  /** Over the head, popping up 2px on arrival, fading in steps. */
   private placeEmote(
     emote: { image: Phaser.GameObjects.Image; sprite: Phaser.GameObjects.Sprite; born: number },
     time: number,

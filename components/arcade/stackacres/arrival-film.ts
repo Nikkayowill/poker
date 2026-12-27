@@ -1,5 +1,4 @@
-/** Camera and blocking in a 640 × 360 world. The soundtrack is the master clock. */
-export interface ArrivalCast {
+interface ArrivalCast {
   valley: HTMLImageElement;
   coach: HTMLImageElement;
   farmer: HTMLImageElement;
@@ -22,7 +21,6 @@ export function drawArrival(c: CanvasRenderingContext2D, cast: ArrivalCast, t: n
   c.fillStyle = "#100e1a";
   c.fillRect(0, 0, 640, 360);
   c.save();
-  // Cut to the steps, hold on the new arrival, then reverse to Ray and pull wide.
   const camera = (x: number, y: number, z: number) => {
     c.translate(320, 180);
     c.scale(z, z);
@@ -53,7 +51,6 @@ export function drawArrival(c: CanvasRenderingContext2D, cast: ArrivalCast, t: n
     c.drawImage(cast.coach, coach, axle - 160, 480, 160);
   }
   c.imageSmoothingEnabled = false;
-  // Physical cells in the two 18-column sheets. Their tagged frame indices differ.
   const actor = (image: HTMLImageElement, cell: number, x: number, y: number, size: number) => {
     c.drawImage(image, cell % 18 * 80 + 24, Math.floor(cell / 18) * 80 + 24, 32, 32,
       x - 16 * size, y - 32 * size, size * 32, size * 32);
@@ -63,7 +60,6 @@ export function drawArrival(c: CanvasRenderingContext2D, cast: ArrivalCast, t: n
   const x = 234 + 106 * beat(10.9, 14.1);
   const ray = 446 - 56 * beat(11.1, 13.3);
   const y = 262 + 11 * ease(4.1, 4.45) + 10 * ease(4.6, 4.92) + 17 * ease(5, 5.38) + 15 * ease(5.4, 6.35);
-  // Folding door leaves retract to expose the farmer on the top step.
   const closed = 1 - ease(3.28, 3.95) + ease(6.35, 6.88);
   const drawDoors = () => {
     for (const side of [-1, 1]) {
@@ -97,7 +93,6 @@ export function drawArrival(c: CanvasRenderingContext2D, cast: ArrivalCast, t: n
   shadow(ray + 6, 314, 21, 4);
   const rayPose = t >= 15.15 ? 4 + idle : t >= 9.7 && t < 11.1 ? idle : t >= 11.1 && t < 13.3 ? 28 + walk : 8 + idle;
   actor(cast.ray, rayPose, ray, 314, 2.48);
-  // Autumn leaves at different depths and sunlit road dust.
   for (let i = 0; i < 62; i++) {
     const px = (i * 117 + t * (6 + i % 14)) % 650;
     const py = (i * 53 + t * (i < 9 ? 14 : 2) + 6 * Math.sin(i + t)) % 340;

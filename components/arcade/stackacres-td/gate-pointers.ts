@@ -1,26 +1,19 @@
 import type { Point } from "@/lib/stackacres-td/movement";
 
 const SEEN_KEY = "stackacres.gates-seen";
-/** How far in from the edge of the view a pointer sits. The left clears the tool rail, the top the HUD, the bottom the stick. */
 const INSET = { left: 62, right: 10, top: 72, bottom: 112 } as const;
-/** How far past the edge of the view a gate can be and still get a pointer, as a share of the view's longer side. */
 const NEAR_VIEW = 0.15;
-/** When the gate is in view the pointer sits this far above it, off the doorway. */
 const LIFT = 30;
 
 export interface GateTarget {
-  /** The area it leads to: the exit's `to`. */
   to: string;
   label: string;
-  /** The middle of the gate, in map units. */
   at: Point;
-  /** The way through it, as a unit step: (-1, 0) for a gate on the west edge. */
   out: Point;
 }
 
 interface Pointer {
   el: HTMLButtonElement;
-  /** Turns to face the gate. */
   arrow: HTMLSpanElement;
 }
 
@@ -34,15 +27,6 @@ function readSeen(): Set<string> {
   }
 }
 
-/**
- * A label for each way out of the Homestead the farmer has not been through yet, saying what it leads to and
- * which way. It shows up as he nears the gate: over the gate once it is in view, and held on the edge of the view,
- * turned toward it, just before that. Far from every gate there is nothing, so nothing hangs in the middle of
- * the field. Tapping one walks him to its gate.
- *
- * Each goes away for good once he has been through that gate. What he has seen is the player's own convenience, so
- * it lives in this browser rather than on the farm. DOM in the host, like the speech bubbles, so it stays crisp.
- */
 export class GatePointers {
   private pointers = new Map<string, Pointer>();
   private seen = readSeen();
@@ -54,7 +38,6 @@ export class GatePointers {
     private readonly reducedMotion: () => boolean,
   ) {}
 
-  /** He has been through this one, so it is never pointed at again. */
   markSeen(to: string): void {
     if (this.seen.has(to)) return;
     this.seen.add(to);
@@ -66,13 +49,11 @@ export class GatePointers {
     this.drop(to);
   }
 
-  /** Lays the pointers out for this frame. `targets` is empty (or `show` false) wherever none belong. */
   update(targets: readonly GateTarget[], show: boolean): void {
     const wanted = show ? targets.filter((t) => !this.seen.has(t.to)) : [];
     for (const to of [...this.pointers.keys()]) {
       if (!wanted.some((t) => t.to === to)) this.drop(to);
     }
-    // Nothing to lay out, and no reason to ask the page for its size every frame to find that out.
     if (wanted.length === 0) return;
     const width = this.host.clientWidth;
     const height = this.host.clientHeight;
@@ -88,7 +69,6 @@ export class GatePointers {
       const pointer = this.pointers.get(target.to) ?? this.make(target);
       const halfW = pointer.el.offsetWidth / 2;
       const halfH = pointer.el.offsetHeight / 2;
-      // Along the line from the middle of the view to the gate, as far as the inset box lets it go.
       const cx = width / 2;
       const cy = height / 2 + (INSET.top - INSET.bottom) / 2;
       const dx = at.x - cx;
@@ -96,7 +76,6 @@ export class GatePointers {
       const roomX = Math.max(1, (dx < 0 ? cx - INSET.left : width - INSET.right - cx) - halfW);
       const roomY = Math.max(1, (dy < 0 ? cy - INSET.top : height - INSET.bottom - cy) - halfH);
       const t = Math.min(roomX / Math.max(1, Math.abs(dx)), roomY / Math.max(1, Math.abs(dy)), 1);
-      // Whole, so the gate is inside the box: the label stands over it, pointing the way through.
       const over = t === 1;
       pointer.el.style.left = `${Math.round(cx + dx * t)}px`;
       const lifted = cy + dy * t - (over ? LIFT : 0);
@@ -159,7 +138,6 @@ export class GatePointers {
       event.stopPropagation();
       this.onTap(target.to);
     });
-    // The nudge runs along the arrow, which is turned to face the gate.
     if (!this.reducedMotion()) {
       nudge.animate([{ transform: "translateX(0)" }, { transform: "translateX(3px)" }, { transform: "translateX(0)" }], {
         duration: 1100,

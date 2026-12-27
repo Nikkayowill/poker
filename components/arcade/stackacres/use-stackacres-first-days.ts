@@ -10,28 +10,21 @@ import {
   type FirstDaysState,
 } from "@/lib/stackacres/first-days";
 
-/** Tries to hand over Ray's seed pouch this many times before leaving it to the next visit. */
 const CLAIM_ATTEMPTS = 3;
 const CLAIM_RETRY_MS = 1500;
 
 interface Input {
   profileId: string | null;
-  /** The open save, "slot:generation". */
   save: () => string | null;
-  /** The server's first answer to "has Ray's seed pouch been claimed", or null until it gives one (an offline copy never does). */
   starterClaimed: boolean | null;
-  /** Asks for Ray's seed pouch. True when the server took it. */
   claimSeeds: () => Promise<boolean>;
-  /** The pouch is handed over. */
   onClaimed: () => void;
-  /** The specs keep a fresh farm empty-handed unless they ask for the first run. */
   claimOff: boolean;
 }
 
 function readSaved(profileId: string, save: string | null): FirstDaysState | null {
   try {
     const raw = window.localStorage.getItem(firstDaysStorageKey(profileId));
-    // Slot 1 keeps its profile id after a delete. A list stamped with another save belongs to a farm that is gone.
     const from = raw ? (JSON.parse(raw) as { save?: string } | null)?.save : undefined;
     return from === save ? parseFirstDays(raw) : null;
   } catch {
@@ -39,11 +32,6 @@ function readSaved(profileId: string, save: string | null): FirstDaysState | nul
   }
 }
 
-/**
- * A new farm's first days (lib/stackacres/first-days.ts): hands over Ray's seed pouch the moment the farm
- * is known to be new, keeps the first-days list on the device, and ticks it off from actions the server
- * confirmed. Nothing here holds the player: the letter opens when they ask for it.
- */
 export function useStackAcresFirstDays({ profileId, save, starterClaimed, claimSeeds, onClaimed, claimOff }: Input) {
   const [state, setState] = useState<FirstDaysState | null>(null);
   const [letterOpen, setLetterOpen] = useState(false);
@@ -76,7 +64,6 @@ export function useStackAcresFirstDays({ profileId, save, starterClaimed, claimS
         }
         await new Promise((resolve) => window.setTimeout(resolve, CLAIM_RETRY_MS * (attempt + 1)));
       }
-      // Not taken this visit: the next load asks again.
       claiming.current = false;
     })();
   }, [initialized, starterClaimed, claimOff]);
@@ -90,7 +77,6 @@ export function useStackAcresFirstDays({ profileId, save, starterClaimed, claimS
     }
   }, [state, profileId]);
 
-  /** A farm action the server confirmed. */
   const noteAction = useCallback((action: string) => {
     const task = firstDaysTaskFor(action);
     if (task) setState((now) => (now ? firstDaysMark(now, task) : now));
@@ -107,7 +93,6 @@ export function useStackAcresFirstDays({ profileId, save, starterClaimed, claimS
   return {
     state,
     letterOpen,
-    /** The letter lies on the doorstep until it has been read. */
     letterOnStep: state !== null && !state.done.includes("letter"),
     openLetter,
     closeLetter,

@@ -7,7 +7,6 @@ import type { Chapter } from "@/lib/stackacres/chapters";
 import type { MachineKind } from "@/lib/stackacres/machines";
 import { seedsOpenedBy } from "@/lib/stackacres/seed-unlocks";
 
-/** Celebrate the achievement without assigning the player another one. */
 export function StackAcresChapterCard({ chapter, built, onClose }: {
   chapter: Chapter;
   built: ReadonlySet<MachineKind>;

@@ -28,20 +28,12 @@ import { StackAcresIcon } from "./stackacres-icon";
 import { StackAcresPixelIcon } from "./stackacres-pixel-icon";
 import type { WorkshopActionResult } from "./WorkshopModal";
 
-/**
- * One of the City's buyers, opened by tapping them: the grain elevator, the general store or the sale
- * barn (lib/stackacres/town-buyers.ts). Lists what the player holds that this buyer takes, with a sell
- * button for one or for all. Styled like Cora's seed sheet.
- */
-/** What Hank's half of the sheet needs: the herd, the pen caps and the two things he does. */
-export interface SaleBarnProps {
+interface SaleBarnProps {
   units: readonly (MarketAnimalRow & { state: string; away?: unknown })[];
   capacity: Readonly<Partial<Record<StackAcresStock, number>>>;
   hasBarn: boolean;
   gold: number;
-  /** Buys a feeder pig or a calf: the ordinary lease of one cycle. */
   onBuyFeeder: (stock: StackAcresMarketLivestock) => Promise<{ ok: true } | { ok: false; message: string }>;
-  /** Sends every ready animal to market. */
   onShip: () => Promise<{ ok: true; shipped?: StackAcresShipment } | { ok: false; message: string }>;
 }
 
@@ -60,7 +52,6 @@ export function TownBuyerSheet({
   isPending: (intent: string) => boolean;
   onSell: (buyer: TownBuyerId, item: MachineItemId, quantity: number) => Promise<WorkshopActionResult>;
   onClose: () => void;
-  /** Only for the sale barn. */
   saleBarn?: SaleBarnProps;
 }) {
   const { closeButtonRef, onBackdropMouseDown } = useModalDismiss(onClose);
@@ -154,11 +145,6 @@ export function TownBuyerSheet({
   );
 }
 
-/**
- * Hank's own half of the sheet: send what is ready to market, and buy young
- * stock to raise. Each animal bought here walks home to the farm, where the
- * player sets it down in the yard like a sheep or a cow.
- */
 function SaleBarnPanel({
   units,
   capacity,

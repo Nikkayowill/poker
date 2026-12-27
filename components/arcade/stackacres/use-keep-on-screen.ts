@@ -2,20 +2,8 @@
 
 import { useLayoutEffect, useRef } from "react";
 
-/** Gap kept between a nudged card and the edge of the screen, in CSS px. */
 const EDGE = 8;
 
-/**
- * Keeps a speech-bubble card (hung beside a character's head) fully on
- * screen. On a phone held sideways the screen is only ~390px tall, so a
- * bubble opened by someone near the right or bottom edge used to run off it.
- *
- * Runs after every render, since the card's size changes with what it shows.
- * A card that would spill off the right side moves to the left of the
- * character instead of on top of them; anything still over an edge is slid
- * back in. Uses the `translate` property so it never fights the card's own
- * `transform` entrance animation.
- */
 export function useKeepOnScreen<T extends HTMLElement>() {
   const ref = useRef<T | null>(null);
   useLayoutEffect(() => {
@@ -28,8 +16,6 @@ export function useKeepOnScreen<T extends HTMLElement>() {
     let dx = 0;
     let dy = 0;
     if (box.right > width - EDGE) {
-      // The card hangs 16px right of the pin, so the mirror spot is its own
-      // width plus both 16px gaps back to the left.
       const flipped = -(box.width + 32);
       dx = box.left + flipped >= EDGE ? flipped : width - EDGE - box.right;
     }

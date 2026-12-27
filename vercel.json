@@ -1,4 +1,9 @@
 {
+  "functions": {
+    "app/api/stackacres/**/*.ts": {
+      "regions": ["pdx1"]
+    }
+  },
   "crons": [
     {
       "path": "/api/cron/rollover-season",

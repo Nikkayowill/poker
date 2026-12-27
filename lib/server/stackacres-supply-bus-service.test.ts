@@ -1,5 +1,5 @@
 import { randomUUID } from "crypto";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { STACKACRES_DAY_MS, STACKACRES_HOUR_MS } from "@/lib/stackacres/clock";
 import { ensureProfile } from "./profile-store";
 import { __resetStackAcresForTest, adjustStackAcresInventory, readStackAcresInventory, readStackAcresInfluence } from "./stackacres-store";
@@ -16,6 +16,12 @@ async function newFarm() {
   const profile = await ensureProfile(token);
   return { token, profileId: profile.id };
 }
+
+const reads = (offset: number, ownsMarket: boolean) => ({
+  clockOffset: async () => offset,
+  ownsMarket: vi.fn(async () => ownsMarket),
+  farm: vi.fn(async () => FARM),
+});
 
 beforeEach(() => {
   __resetStackAcresForTest();
@@ -85,50 +91,52 @@ describe("sending the bus off", () => {
     expect((await ensureProfile(token)).goldBalance).toBe(gold + 4);
     expect((await readRecentBuses(profileId))[0].bus.status).toBe("short");
 
-    const view = (await supplyBusView(profileId, FARM, {}, at(4, 7), NOW, true))!;
+    const view = (supplyBusView(profileId, await readRecentBuses(profileId), FARM, {}, at(4, 7), NOW, true))!;
     expect(view.bareShelves).toBe(true);
     expect(view.last).toEqual({ status: "short", paid: 4 });
   });
 });
 
 describe("the view and the draw", () => {
-  const owns = async () => true;
   it("shows the next bus's order a day ahead without writing, and stores it on the first action", async () => {
     const { profileId } = await newFarm();
-    const view = (await supplyBusView(profileId, FARM, { radish: 5 }, at(2, 10), NOW, true))!;
+    const view = (supplyBusView(profileId, await readRecentBuses(profileId), FARM, { radish: 5 }, at(2, 10), NOW, true))!;
     expect(view.lines).toEqual([{ item: "radish", need: 3, loaded: 0, held: 5 }]);
     expect(await readRecentBuses(profileId)).toHaveLength(0);
 
-    await storeSupplyBusBeforeAction(profileId, FARM, at(2, 10), NOW, owns);
+    await storeSupplyBusBeforeAction(profileId, NOW, reads(at(2, 10), true));
     expect(await readRecentBuses(profileId)).toHaveLength(1);
   });
 
   it("does not store anything while the bus is still two or more days off", async () => {
     const { profileId } = await newFarm();
-    await storeSupplyBusBeforeAction(profileId, FARM, at(1, 10), NOW, owns);
+    const read = reads(at(1, 10), true);
+    await storeSupplyBusBeforeAction(profileId, NOW, read);
     expect(await readRecentBuses(profileId)).toHaveLength(0);
+    expect(read.ownsMarket).not.toHaveBeenCalled();
+    expect(read.farm).not.toHaveBeenCalled();
   });
 
   it("flags a bus that has left and is waiting to be sent off", async () => {
     const { profileId } = await newFarm();
     await loadSupplyBus(profileId, FARM, "radish", 1, at(3, 10), NOW);
-    expect((await supplyBusView(profileId, FARM, {}, at(3, 10), NOW, true))!.unsettled).toBe(false);
-    expect((await supplyBusView(profileId, FARM, {}, at(3, 19), NOW, true))!.unsettled).toBe(true);
+    expect((supplyBusView(profileId, await readRecentBuses(profileId), FARM, {}, at(3, 10), NOW, true))!.unsettled).toBe(false);
+    expect((supplyBusView(profileId, await readRecentBuses(profileId), FARM, {}, at(3, 19), NOW, true))!.unsettled).toBe(true);
   });
 });
 
 describe("before the Market is theirs", () => {
   it("shows no bus and stores no order, so the town's orders stay local ones", async () => {
     const { profileId } = await newFarm();
-    expect(await supplyBusView(profileId, FARM, { radish: 5 }, at(2, 10), NOW, false)).toBeNull();
-    await storeSupplyBusBeforeAction(profileId, FARM, at(2, 10), NOW, async () => false);
+    expect(supplyBusView(profileId, await readRecentBuses(profileId), FARM, { radish: 5 }, at(2, 10), NOW, false)).toBeNull();
+    await storeSupplyBusBeforeAction(profileId, NOW, reads(at(2, 10), false));
     expect(await readRecentBuses(profileId)).toHaveLength(0);
   });
 
   it("still shows a bus loaded earlier so it gets sent off and paid, but never leaves shelves bare", async () => {
     const { profileId } = await newFarm();
     await loadSupplyBus(profileId, FARM, "radish", 1, at(3, 10), NOW);
-    const view = await supplyBusView(profileId, FARM, {}, at(3, 19), NOW, false);
+    const view = supplyBusView(profileId, await readRecentBuses(profileId), FARM, {}, at(3, 19), NOW, false);
     expect(view?.unsettled).toBe(true);
     expect(view?.bareShelves).toBe(false);
   });

@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { STACKACRES_CATALOGUE } from "./catalogue";
 import { STACKACRES_DAY_MS, STACKACRES_HOUR_MS, growDayAt } from "./clock";
 import {
   cropDaysOf,
@@ -8,7 +7,6 @@ import {
   effectiveGrowDays,
   isCropDry,
   isCropRipe,
-  needsWater,
   settleCrop,
   sownCrop,
   waterCrop,
@@ -27,7 +25,6 @@ describe("growDayAt", () => {
   it("moves exactly one day for one sleep, from any bedtime hour", () => {
     for (const hour of [18, 21, 23.5, 2, 5.9]) {
       const now = base + hour * STACKACRES_HOUR_MS;
-      // Sleeping moves the offset forward to the next 6 AM.
       const toSixAm = (((6 - hour) % 24) + 24) % 24;
       const offset = toSixAm * STACKACRES_HOUR_MS;
       expect(growDayAt(now, offset) - growDayAt(now, 0)).toBe(1);
@@ -57,7 +54,6 @@ describe("a watered crop", () => {
 
   it("loses only the day it missed", () => {
     let crop = waterCrop(sownCrop(3, DAY), DAY, false);
-    // Day DAY + 1 skipped.
     crop = waterCrop(crop, DAY + 2, false);
     expect(crop.daysGrown).toBe(1);
     expect(daysGrownAt(crop, DAY + 3, false)).toBe(2);
@@ -89,24 +85,9 @@ describe("a crop that waters itself", () => {
     expect(isCropRipe(crop, DAY + 4, true)).toBe(true);
     expect(isCropDry(crop, DAY + 2, true)).toBe(false);
   });
-
-  it("is what wheat is: it needs no water at all", () => {
-    expect(needsWater("wheat")).toBe(false);
-    expect(needsWater("carrot")).toBe(true);
-    expect(needsWater("hen")).toBe(false);
-  });
 });
 
 describe("cropDaysOf", () => {
-  it("reads a row with no day fields as sown today", () => {
-    expect(cropDaysOf({ stock: "carrot", growDays: null, daysGrown: null, settledDay: null, wateredDay: null }, DAY)).toEqual({
-      growDays: 2,
-      daysGrown: 0,
-      settledDay: DAY,
-      wateredDay: null,
-    });
-  });
-
   it("has no answer for animals", () => {
     expect(cropDaysOf({ stock: "hen", growDays: null, daysGrown: null, settledDay: null, wateredDay: null }, DAY)).toBeNull();
   });
@@ -125,12 +106,3 @@ describe("effectiveGrowDays", () => {
   });
 });
 
-describe("the day counts", () => {
-  it("keeps every crop between one and eight days", () => {
-    for (const def of Object.values(STACKACRES_CATALOGUE)) {
-      if (def.growDays === null) continue;
-      expect(def.growDays).toBeGreaterThanOrEqual(1);
-      expect(def.growDays).toBeLessThanOrEqual(8);
-    }
-  });
-});

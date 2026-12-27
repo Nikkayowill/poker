@@ -10,14 +10,12 @@ import {
   recordDailyClaim,
 } from "./progression-store";
 
-/** A registered-shaped profile, which is all these paths need. */
 async function newPlayer(name: string) {
   const token = randomUUID();
   const profile = await ensureProfile(token, name);
   return { token, profileId: profile.id, startingGold: profile.goldBalance };
 }
 
-/** The Gold it takes to wager a given amount of XP into existence. */
 const goldFor = (xp: number) => xp * GOLD_PER_XP;
 
 beforeEach(() => {
@@ -44,7 +42,6 @@ describe("awarding XP for a wager", () => {
     await awardWager(profileId, token, 500);
 
     const progress = await getProgression(profileId);
-    // Volume, not profit: two losing rounds still counted.
     expect(progress.lifetimeWagered).toBe(1_500);
   });
 
@@ -59,7 +56,6 @@ describe("awarding XP for a wager", () => {
   it("does not move rank or pay tier Gold: staking alone is not progress", async () => {
     const { token, profileId, startingGold } = await newPlayer("Volume");
 
-    // Enough volume that a wager-volume rank would have been well past Silver.
     const award = await awardWager(profileId, token, goldFor(5_000));
 
     expect(award).not.toBeNull();
@@ -94,8 +90,6 @@ describe("the daily streak", () => {
     const { profileId } = await newPlayer("Retry");
 
     expect(await recordDailyClaim(profileId, day("2026-08-01"))).toBe(1);
-    // The claim route records the streak before attempting the credit, so a
-    // rejected or retried claim must not inflate it.
     expect(await recordDailyClaim(profileId, day("2026-08-01"))).toBe(1);
     expect(await recordDailyClaim(profileId, day("2026-08-01"))).toBe(1);
   });
@@ -112,10 +106,7 @@ describe("the daily streak", () => {
     const { profileId } = await newPlayer("Ghost");
     await recordDailyClaim(profileId, day("2026-08-01"));
 
-    // Still alive the next day -- the streak is not broken until today is
-    // missed too, which is what lets the menu say "claim to reach 2".
     expect((await getProgression(profileId, day("2026-08-02"))).streak).toBe(1);
-    // Two days on, it is over, whatever the stored number still says.
     expect((await getProgression(profileId, day("2026-08-05"))).streak).toBe(0);
   });
 

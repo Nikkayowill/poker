@@ -1,6 +1,5 @@
 import { below, delivered, has, rainy, stage, type Persona } from "../types";
 
-/** Ada: blunt, guarded, hates pity. Softens slowly for people who show up and treat her as an equal. */
 export const ADA: Persona = {
   asks: { general: "You alright?", story: "What's your deal?" },
   hello: {

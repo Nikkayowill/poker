@@ -1,17 +1,4 @@
-/* Mancala: only what the board adds.
- *
- * The lobby, match frame and result card are 36-duels.css. This board wears
- * the Ante Up neon material (55-ante-up-neon.css): a violet-black tray with a
- * purple glow ring, pits sunk into it with inset shadows, gold for what you
- * can tap. Borderless like the rest of the chrome: every ring is a box-shadow.
- *
- * Two layouts, picked by the board's own width rather than the viewport:
- *   wide: the classic tray, stores down the left and right ends.
- *   narrow: under 480px the ends squeeze the pits below 48px, and their
- *   square min-height then pushes them into your store, so the stores move
- *   to a bar above (theirs, on the left) and below (yours, on the right),
- *   which keeps your store on your right either way.
- */
+/* Mancala: only what the board adds. * The lobby, match frame and result card are 36-duels.css. */
 
 .mc {
   container-type: inline-size;
@@ -287,10 +274,8 @@
   }
 }
 
-/* A rotated phone has width to spare and no height, so the pits stop being
-   square and the tray gets shorter. The side labels go too: the gold rings
-   and the status line already say whose turn it is, and without the cut
-   Resign sat below the fold. */
+/* A rotated phone has width to spare and no height, so the pits stop being square and the tray
+   gets shorter. */
 @media (orientation: landscape) and (max-height: 500px) {
   .mc {
     gap: 6px;

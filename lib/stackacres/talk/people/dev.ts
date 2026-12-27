@@ -1,6 +1,5 @@
 import { has, morning, rainy, type Persona } from "../types";
 
-/** Dev: ex-army, former farmer. Crisp, dry, bluntly honest, full of old-school farm sense. */
 export const DEV: Persona = {
   asks: { general: "How goes it, Dev?", needs: "Any farm tips?" },
   hello: {

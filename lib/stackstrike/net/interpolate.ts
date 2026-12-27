@@ -1,10 +1,5 @@
 import type { SimState, Vec } from "../types";
 
-/**
- * A guest gets fifteen pictures of the run a second but draws sixty frames. It keeps the last two and draws
- * between them, one picture behind, so movement is smooth instead of jumping four steps at a time.
- */
-
 /** Something that moved further than this between pictures was moved by the game (a portal, a respawn), not walked. */
 const JUMP = 160;
 
@@ -13,7 +8,6 @@ function between(from: Vec | undefined, to: Vec, t: number): Vec {
   return { x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t };
 }
 
-/** `t` is 0 at `a` and 1 at `b`. Everything that is not a position is taken from `b`, and no events are carried. */
 export function blendStates(a: SimState, b: SimState, t: number): SimState {
   const k = Math.max(0, Math.min(1, t));
   const before = {

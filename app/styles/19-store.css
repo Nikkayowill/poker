@@ -1,9 +1,4 @@
-/* The support panel: browse-any-time one-time/monthly options. Mirrors the
-   leaderboard/collection page shell pattern rather than inventing a new one.
-   GoldStore (components/store/gold-store.tsx) reuses every .support-panel-*
-   class below -- the two panels share a layout. These two are the only
-   classes unique to GoldStore, for the header balance badge SupportPanel
-   doesn't have. */
+/* The support panel: browse-any-time one-time/monthly options. */
 
 .gold-store-header-actions {
   display: flex;
@@ -27,9 +22,6 @@
   max-width: 780px;
   margin: 0 auto;
   padding: 32px clamp(16px, 4vw, 48px) 72px;
-  /* Same idiom as .bj-shell/.collection-shell: grow past the notch/status
-     bar and the home indicator rather than absorb them. Shared by GoldStore
-     too, which reuses this class wholesale. */
   padding-top: calc(32px + var(--safe-top));
   padding-bottom: calc(72px + var(--safe-bottom));
   color: var(--ink);
@@ -82,10 +74,8 @@
 .support-panel-legal-doc h3 { margin: 0 0 4px; font-size: 13px; color: var(--gold-light); }
 .support-panel-legal-summary { margin: 0 0 6px; color: var(--muted); font-size: 12.5px; line-height: 1.5; }
 
-/* The rest of each document, collapsed by default -- see support-panel.tsx
-   and gold-store.tsx's own comment on why. Four full documents used to print
-   unconditionally here; now only the first line of each does, and the whole
-   text is one tap away for anyone who wants it. */
+/* The rest of each document, collapsed by default -- see support-panel.tsx and gold-store.tsx's
+   own comment on why. */
 .support-panel-legal-details { margin: 0 0 8px; }
 .support-panel-legal-details summary {
   cursor: pointer;
@@ -112,9 +102,8 @@
 .support-panel-legal .primary-action { margin-top: 4px; }
 .support-panel-legal .primary-action:disabled { opacity: .5; cursor: default; }
 
-/* The current-membership card, shown above the tier grid when a monthly
-   subscription is active or past_due. Distinct treatment from the tier
-   cards below it -- this is status, not something to buy. */
+/* The current-membership card, shown above the tier grid when a monthly subscription is active or
+   past_due. */
 .support-panel-membership {
   display: flex;
   flex-wrap: wrap;

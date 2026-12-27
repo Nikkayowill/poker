@@ -14,7 +14,6 @@ describe("cleanDisplayName", () => {
 
   it("caps stacked combining marks", () => {
     const zalgo = "a" + "\u0300".repeat(12);
-    // NFKC folds the first mark into the letter (a with grave); three more are kept.
     expect(cleanDisplayName(zalgo)).toBe("\u00e0" + "\u0300".repeat(3));
   });
 

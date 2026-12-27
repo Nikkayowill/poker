@@ -1,7 +1,6 @@
 import { expect, test } from "./fixtures";
 import type { Page } from "@playwright/test";
 
-/** Works out the problem on screen, e.g. "7 × 8 = ?". */
 function solve(problem: string): string {
   const match = problem.match(/(\d+)\s*([+\-×])\s*(\d+)/);
   if (!match) throw new Error(`Could not read the problem "${problem}"`);
@@ -31,7 +30,6 @@ test("quick math takes answers typed straight from the keyboard, no clicking", a
     await expect(score).toHaveText(String(right));
   }
 
-  // A miss moves on without a banner and without costing the run.
   const before = await problem.textContent();
   await page.keyboard.type("99999");
   await page.keyboard.press("Enter");
@@ -57,8 +55,6 @@ test("trivia blitz answers from the T and F keys", async ({ page }) => {
 
   await expect(page.locator(".brain-trivia-statement")).toBeVisible();
   await page.keyboard.press("t");
-  // Right or wrong, the answer is taken and the next statement served. The
-  // pool can repeat a statement, so this watches the run's version instead.
   await expect
     .poll(async () => (await (await page.request.get("/api/brain-trivia-blitz")).json()).attempt.version)
     .toBe(2);

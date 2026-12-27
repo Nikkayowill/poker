@@ -1,57 +1,32 @@
-/**
- * The buildings a player buys and places on the Far Field (the "empire" area), and where one may go.
- *
- * A building is bought once, with Gold, Wood and Metal. After that it is the player's: moving it,
- * picking it up and putting it back down are free. A picked-up building waits in storage (tx/ty null)
- * until it is placed again.
- *
- * The same check runs in the browser (to paint the green or red squares while placing) and on the
- * server (which has the final say). A building stands on a rectangle of tiles and may not cover the
- * map's own walls, trees and rocks, another building, or the way in over the bridge. Every building's
- * door has to stay reachable on foot from the bridge, so nobody can wall themselves or a door in.
- *
- * Gold enters nowhere here. It leaves once per building, on purchase (lib/server/stackacres-service.ts).
- */
+/** The buildings a player buys and places on the Far Field (the "empire" area), and where one may go. */
 
 import homesteadArea from "@/public/stackacres-td/areas/homestead/area.json";
 import empireArea from "@/public/stackacres-td/areas/empire/area.json";
 import { FAR_FIELD_TIMBER } from "./far-field-timber";
 import type { MaterialCost } from "./machine-items";
 
-// The grocery is not here on purpose: it stands in the city, already running, and is bought through its
-// manager (docs/stackacres-second-map-direction.md). The Far Field is for farm and industry buildings.
+// The grocery is not here on purpose: it stands in the city, already running, and is bought through its manager
+// (docs/stackacres-second-map-direction.md).
 export const EMPIRE_BUILDING_KINDS = ["coop", "barn", "pen", "greenhouse", "fence", "doghouse"] as const;
 export type EmpireBuildingKind = (typeof EMPIRE_BUILDING_KINDS)[number];
 export const BUILDING_AREAS = ["homestead", "empire"] as const;
 export type BuildingArea = (typeof BUILDING_AREAS)[number];
 
-export interface EmpireBuildingDef {
+interface EmpireBuildingDef {
   label: string;
-  /** One line for the build tray. */
   blurb: string;
   gold: number;
   materials: readonly MaterialCost[];
-  /** Ground plan in tiles: `w` across, `h` deep. A placed building's (tx, ty) is the plan's top-left tile. */
   w: number;
   h: number;
-  /** The door's column within the plan. The square in front of it, just below the plan, must stay open.
-   *  Null for a fence section, which has no door and may stand against anything. */
   doorDx: number | null;
-  /** Areas where this kind may be placed. */
   areas: readonly BuildingArea[];
-  /** Livestock structures must be kept away from the Farmhouse. */
   livestock?: boolean;
 }
 
-// Prices are a first pass for the economy tuning to revisit (docs/stackacres-second-map-direction.md).
-export const COOP_FENCE_COUNT = 4;
+const COOP_FENCE_COUNT = 4;
 export const COOP_FENCE_HINT = `Place at least ${COOP_FENCE_COUNT} fence sections directly against the sides of the Chicken Coop.`;
 
-/**
- * Whether one of this farm's placed coops has its fence: at least `COOP_FENCE_COUNT` pieces on squares that
- * share a side with it, on the coop's own map. `beltFences` are the tool belt's pieces, which only the
- * Homestead takes.
- */
 export function hasFencedCoop(placed: readonly PlacedEmpireBuilding[], beltFences: readonly Tile[]): boolean {
   return placed.some((coop) => {
     if (coop.kind !== "coop") return false;
@@ -73,7 +48,6 @@ export const EMPIRE_BUILDINGS: Readonly<Record<EmpireBuildingKind, EmpireBuildin
     label: "Chicken Coop",
     blurb: COOP_FENCE_HINT,
     gold: 2500,
-    // The Straw is the bedding laid on the floor, once per coop.
     materials: [{ item: "wood", quantity: 25 }, { item: "straw", quantity: 12 }],
     w: 4,
     h: 3,
@@ -144,18 +118,15 @@ export interface EmpireBuilding {
   kind: EmpireBuildingKind;
   /** Omitted by legacy Far Field snapshots; those rows are treated as `empire`. */
   area?: BuildingArea;
-  /** Top-left tile of the plan, or null while it sits in storage. */
   tx: number | null;
   ty: number | null;
 }
 
-/** The Far Field's own HUD numbers and buildings, as the server sends them. */
 export interface EmpireSnapshot {
   wood: number;
   straw: number;
   wheat: number;
   workers: number;
-  /** Every building the player owns there, placed or in storage. */
   buildings: EmpireBuilding[];
 }
 
@@ -184,13 +155,11 @@ export function buildingTiles(kind: EmpireBuildingKind, tx: number, ty: number):
   return tiles;
 }
 
-/** The square in front of the door, or null for a fence section. */
 export function doorTile(kind: EmpireBuildingKind, tx: number, ty: number): Tile | null {
   const def = EMPIRE_BUILDINGS[kind];
   return def.doorDx === null ? null : { tx: tx + def.doorDx, ty: ty + def.h };
 }
 
-/** The Far Field's own walk grid: its size, and what its walls, trees and rocks already take up. */
 type PlacementMap = {
   width: number;
   height: number;
@@ -205,7 +174,6 @@ const PLACEMENT_MAPS = (() => {
     const blocked = new Set<string>();
     for (const [tx, ty] of area.blocked) blocked.add(key(tx, ty));
     for (const prop of area.props) for (const [tx, ty] of prop.blocks) blocked.add(key(tx, ty));
-    // The way in over the bridge, and a square round where you land: never built on.
     const keepClear = new Set<string>();
     if (area === empireArea) {
       for (const tree of FAR_FIELD_TIMBER) blocked.add(key(tree.tx, tree.ty));
@@ -227,18 +195,16 @@ const PLACEMENT_MAPS = (() => {
   return { homestead: map(homesteadArea), empire: map(empireArea) };
 })();
 
-/** The Far Field map, retained as the public legacy export used by existing callers. */
 export const EMPIRE_MAP = PLACEMENT_MAPS.empire;
-export const HOMESTEAD_FARMHOUSE = { tx: 31, ty: 18 } as const;
+const HOMESTEAD_FARMHOUSE = { tx: 31, ty: 18 } as const;
 
 export function mapForArea(area: BuildingArea) {
   return PLACEMENT_MAPS[area];
 }
 
 /**
- * Which buildings stand where, as one string: placed buildings by id, `id:tx:ty` joined by commas. The server
- * checks the placement rules against the layout it read, then hands this to the database, which refuses the
- * write if the layout has changed since (place_empire_building's 'stale'). The database builds the same string.
+ * The server checks the placement rules against the layout it read, then hands this to the database, which refuses
+ * the write if the layout has changed since (place_empire_building's 'stale').
  */
 export function layoutFingerprint(buildings: readonly EmpireBuilding[]): string {
   return buildings
@@ -249,7 +215,7 @@ export function layoutFingerprint(buildings: readonly EmpireBuilding[]): string 
     .join(",");
 }
 
-export type PlacementProblem = "edge" | "blocked" | "bridge" | "bed" | "overlap" | "door" | "path" | "farmhouse";
+type PlacementProblem = "edge" | "blocked" | "bridge" | "bed" | "overlap" | "door" | "path" | "farmhouse";
 
 export const PLACEMENT_MESSAGES: Readonly<Record<PlacementProblem, string>> = {
   edge: "It doesn't fit there.",
@@ -263,11 +229,8 @@ export const PLACEMENT_MESSAGES: Readonly<Record<PlacementProblem, string>> = {
 };
 
 /**
- * Why `kind` can't go with its top-left at (tx, ty), or null when it can. `placed` is everything already
- * standing; `movingId` is the building being moved, which doesn't get in its own way. `alsoReach` are more
- * squares that must stay reachable from the bridge, as every door must (the browser passes the farmer's, so
- * nobody builds themselves into a corner; the server doesn't know where he stands). `beds` are the map's tiles
- * (as "x,y" keys) with a bed, fence, path, animal or anything else on them (`takenGround`, ./building-ground.ts).
+ * `placed` is everything already standing; `movingId` is the building being moved, which doesn't get in its own
+ * way.
  */
 export function placementProblemForArea(
   area: BuildingArea,
@@ -301,7 +264,6 @@ export function placementProblemForArea(
     if (tooClose) return "farmhouse";
   }
 
-  // Every door, this one's and everyone else's, still reachable from the bridge.
   for (const t of tiles) taken.add(key(t.tx, t.ty));
   const reached = new Set<string>([key(spawn.tx, spawn.ty)]);
   const queue: Tile[] = [spawn];
@@ -321,7 +283,6 @@ export function placementProblemForArea(
   return null;
 }
 
-/** Backwards-compatible Far Field shorthand used by older callers and tests. */
 export function placementProblem(
   kind: EmpireBuildingKind,
   tx: number,

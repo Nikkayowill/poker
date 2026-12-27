@@ -83,14 +83,12 @@ For StackAcres, use focused unit tests for changed rules and `pnpm test:acres` f
   `components/table/poker-table.tsx` and `components/table/challenge-seat-control.tsx`.
 - State: M12–M15 landed. M15's server half (hand archives, `archive_hand` RPC,
   `/api/history` routes) is unchanged and still has no UI reading it.
-- Many milestones have shipped past M16 since this section was last updated —
-  see `CLAUDE.md`'s "Active milestone" history for current ground truth.
-- Bot lifecycle: busted seats are released and reseated at the head of
-  `setupHand` via `releaseBustedSeats` — busted *bots* used to stay busted, so
-  a table walked 6 → 5 → 4 and stopped. Refill stops at `TABLE_FUNDED_FLOOR`
-  (4), not at six: topping every seat up pins the table full forever, which
-  deletes short-handed play and makes unbacked bot chips a renewable source of
-  Gold on cash-out. Override with `RIVER_TABLE_FUNDED_FLOOR` (tests only).
+- Many milestones have shipped past M16 since this section was last updated;
+  see `MILESTONE_HISTORY.md`.
+- Bot lifecycle: `setupHand` releases busted seats and refills the table to
+  `TABLE_FUNDED_FLOOR` (6). A healthy bot that leaves by choice is replaced
+  after a delay, so the table is not always full. Override with
+  `RIVER_TABLE_FUNDED_FLOOR` (tests only).
 - Bot identity rotates on every release path and is persisted as
   `Seat.botIdentity`, an index into a 30-strong pool. It must stay persisted:
   `normalizeGameState` used to re-derive a bot's face from `position` on every
@@ -115,7 +113,7 @@ For StackAcres, use focused unit tests for changed rules and `pnpm test:acres` f
   2026-08-06 as dead code).
 - M16 migration `20260804120000_friends_and_table_invites.sql` is written but
   has NOT been applied or verified against a live Postgres.
-- Update this section when scope changes; keep `CLAUDE.md` synchronized.
+- Update this section when scope changes.
 
 <!-- BEGIN:nextjs-agent-rules -->
 

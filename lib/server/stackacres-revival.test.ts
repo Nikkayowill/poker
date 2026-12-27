@@ -15,7 +15,6 @@ async function farm(gold: number, materials: Record<string, number> = { wood: 20
   return { token, id: profile.id };
 }
 
-/** Fills one supply order of `quantity` of `item`, the way the board would. */
 async function deliver(token: string, id: string, item: "stew" | "flour", quantity: number) {
   await createStackAcresContract(id, { item, quantity, goldReward: 1, influenceReward: 0 });
   await adjustStackAcresInventory(id, item, quantity);

@@ -1,36 +1,22 @@
-/**
- * What is finished and waiting INSIDE a building.
- *
- * The Workshop and the kitchen are walked into, so a finished Mill run, a
- * ready vat batch, aged jars and banked kitchen batches were all invisible
- * from the farm until the player happened to walk in. journal.ts reads this
- * for its "collect" line. The map draws no badge over the door.
- * Pure and clock-free, same as ./machines.ts.
- */
+/** What is finished and waiting INSIDE a building. */
 
 import type { VatContainer } from "./aging";
 import { buildPlace, type BuildPlace } from "./build-cost";
 import { isMachineDone, type MachineKind, type StackAcresMachineSnapshot } from "./machines";
 
-/** A building with a door on the Homestead map. The prop tags the scene
- *  already draws these under, so a cue needs no second name for them. */
-export type BuildingDoor = "workshop" | "farmhouse";
+type BuildingDoor = "workshop" | "farmhouse";
 
-/** Which door each build place is behind. `BuildPlace` is the words the
- *  build costs already use ("Workshop", "House"), kept as the cue's own
- *  place chip so the Journal says it the same way everywhere. */
 const DOOR: Readonly<Record<BuildPlace, BuildingDoor>> = { Workshop: "workshop", House: "farmhouse" };
 
-/** The vat and the cellar hold their readiness on their own container, not
- *  on the machine row, so they get their own lines below and are left out of
- *  the finished-run count to avoid saying it twice. */
+/**
+ * The vat and the cellar hold their readiness on their own container, not on the machine row, so they get their
+ * own lines below and are left out of the finished-run count to avoid saying it twice.
+ */
 const OWN_LINE: ReadonlySet<MachineKind> = new Set<MachineKind>(["vat", "cellar"]);
 
-export interface BuildingCue {
+interface BuildingCue {
   readonly door: BuildingDoor;
-  /** Ray's voice, one sentence. */
   readonly line: string;
-  /** The place chip: "Workshop" or "House". */
   readonly where: BuildPlace;
 }
 
@@ -41,8 +27,6 @@ export interface BuildingCueInput {
   readonly nowMs: number;
 }
 
-/** How many runs have finished in one room. The vat and the cellar are left
- *  out: their readiness lives on their container, so they get their own line. */
 export function finishedRunCount(
   machines: readonly StackAcresMachineSnapshot[],
   place: BuildPlace,
@@ -54,15 +38,10 @@ export function finishedRunCount(
   ).length;
 }
 
-/** Whether any machine at all stands in a room, so a row about it is honest. */
 export function roomHasMachines(machines: readonly StackAcresMachineSnapshot[], place: BuildPlace): boolean {
   return machines.some((machine) => !OWN_LINE.has(machine.kind) && buildPlace(machine.kind) === place);
 }
 
-/**
- * Everything waiting behind a door right now, worst first: a loss-free but
- * finished thing before a merely banked one.
- */
 export function buildingCues(input: BuildingCueInput): readonly BuildingCue[] {
   const cues: BuildingCue[] = [];
 

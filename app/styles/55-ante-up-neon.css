@@ -1,49 +1,6 @@
-/* The app's button skin: chamfered, lit panels with a 3D lip and a glass
- * sheen, standing in for the plain pill/ghost buttons everywhere else in
- * the chrome used to be. Started as an Ante Up-only redesign, then promoted
- * app-wide (Kayo's call) -- the three classes below are StackChips' most
- * reused button primitives, so widening THEM covers the arcade floor, every
- * PvP duel lobby, and every puzzle CTA without a file-by-file crawl:
- *   .floor-play          -- every arcade game's Play/blocked CTA (22-arcade.css)
- *   .duel-tier(-active/-custom) -- every wager/stake picker, StakePicker's own
- *                          markup (36-duels.css), shared by duels and Ante Up
- *   .puzzle-share-button  -- every puzzle's commit CTA (25-puzzles.css)
- *   .duel-open            -- a duel lobby's own commit CTA -- Cribbage/chess/
- *                          checkers/othello/trivia/word-race's "Open/Challenge
- *                          a N Gold table", heads-up and Sit & Go's buy-in
- *                          (36-duels.css). Always paired with .floor-play on
- *                          the same element, but the gold recipe below used
- *                          to key off `.floor-card .floor-play`, which only
- *                          the arcade floor's own grid tiles satisfy -- so
- *                          every duel lobby's actual commit button rendered
- *                          in the neutral recipe instead, looking like an
- *                          inert resting button next to Ante Up's gold "Ante
- *                          up"/"Play".
- * Loads after 22/25/36/43 and narrows those classes; it adds no shape of its
- * own except the two Ante Up-only anchors kept at the bottom of this file.
- *
- * StackAcres is untouched by construction, not by a carve-out: it already
- * has its own separate chrome (52-stackacres.css's .sa-* classes, its own
- * claymorphic button language) and none of the three classes above appear
- * anywhere under components/arcade/stackacres/. The poker table's own felt
- * controls (09-action-bar.css) are also untouched -- the styling contract
- * reserves the felt for its own green/gold, out of scope for chrome work.
- *
- * The look, in three recipes reused everywhere below:
- *   neutral  -- resting/unpicked (a Play row, an unpicked wager chip)
- *   selected -- picked but not committed (a chosen tier, an active wager)
- *   gold     -- the commit CTA (Ante up, a puzzle's Play, a filled floor card's Play)
- * Each is a chamfered panel (clip-path, not a rounded rect), a 3D "lip" --
- * a flat offset shadow standing in for the button's own side face, the same
- * idiom StackAcres' claymorphic buttons use with a real rim colour, done
- * here with a shadow instead since this material is lit, not painted -- and
- * a glass sheen (a white gradient layer) across the top so it reads as a
- * physical key, not a flat swatch. Pressing it travels the lip's own
- * height, same "the block travels" grammar. The chamfer and the glow ring
- * both already satisfy the styling contract's "chrome is borderless" rule
- * (a shape and a box-shadow, never a stroke); the lip is a second box-shadow
- * layer, not a border either.
- */
+/* The chamfer and the glow ring both already satisfy the styling contract's "chrome is borderless"
+   rule (a shape and a box-shadow, never a stroke); the lip is a second box-shadow layer, not a
+   border either. */
 
 :root {
   --ante-cut: 14px;
@@ -52,13 +9,6 @@
   --btn-cut-lg: 16px;
   --btn-lip: 3px;
 }
-
-/* ==========================================================================
-   Shared button recipes -- .floor-play, .duel-tier(-active), .puzzle-share-button,
-   .mshell-primary (the phone Play tab's own hero CTA, "Take a seat"),
-   .account-primary-action/.account-oauth-action/.account-email-toggle (the
-   sign-in screen's Google and Email buttons)
-   ========================================================================== */
 
 .floor-play,
 .duel-tier,
@@ -90,10 +40,8 @@
   );
 }
 
-/* The sheen: one glass highlight layer, shared by every recipe below --
-   clip-path already crops it to the chamfer, so no overflow:hidden needed.
-   All the white/black alphas in this file are one graduated lighting
-   system (rest/hover/active x neutral/selected/gold), not one-off picks. */
+/* The sheen: one glass highlight layer, shared by every recipe below -- clip-path already crops it
+   to the chamfer, so no overflow:hidden needed. */
 .floor-play::after,
 .duel-tier::after,
 .puzzle-share-button::after,
@@ -247,18 +195,6 @@
   }
 }
 
-/* ==========================================================================
-   The card skin: the same chamfered corner + gradient + gold readout line
-   every button above wears, now the app-wide card too -- .ante-lobby-card
-   (the Ante Up pre-play panel), .duel-panel (every duel lobby's own panel --
-   Cribbage's "Open a table", chess/checkers/othello/trivia/word race's
-   "Your stake", heads-up and Sit & Go), and .mshell-card (every tile/row on
-   the phone's Play and Profile tabs). This used to say "cards stay scoped --
-   only the button language went app-wide," which is exactly the gap Kayo
-   flagged: every one of those was still a plain rounded rect while Beat the
-   board's own pre-play card wore the real finish.
-   ========================================================================== */
-
 .ante-lobby-card,
 .duel-panel,
 .mshell-card {
@@ -277,9 +213,9 @@
     0 0 34px -16px rgba(155, 63, 240, .7),
     inset 0 1px 0 rgba(255, 255, 255, .04);
 }
-/* The chamfer cuts the corner off the box-shadow ring too (clip-path crops
-   the whole element), so the gold "readout" line has to be its own layer
-   drawn to the same corners rather than a border side. */
+/* The chamfer cuts the corner off the box-shadow ring too (clip-path crops the whole element), so
+   the gold "readout" line has to be its own layer drawn to the same corners rather than a border
+   side. */
 .ante-lobby-card::before,
 .duel-panel::before,
 .mshell-card::before {
@@ -304,11 +240,6 @@
   color: var(--neon-yellow);
 }
 .ante-lobby-heading p { color: var(--neon-muted); }
-
-/* Difficulty / board-size tiles: the same neutral/selected recipe as
-   .duel-tier above, restated rather than shared with it -- .ante-difficulty
-   is a two-line tile (name + stats), not a one-line chip, so it needs its
-   own layout even though the material reads the same. */
 .ante-difficulty {
   position: relative;
   border-radius: 0;

@@ -66,10 +66,7 @@ exactly the error to avoid repeating.
 
 ### Reproducing
 
-Not reachable through `tests/e2e/visual-layering.spec.ts` any more — that spec
-was made hermetic in the same change that found this, and a freshly created
-table rarely has the local player on turn at measurement time. To reproduce,
-open a 390×844 table, wait until it is your turn with the raise control
+No browser test covers this. To reproduce, open a 390×844 table, wait until it is your turn with the raise control
 visible, and compare `.seat-plate` against `.action-bar`:
 
     plate.getBoundingClientRect().bottom <= bar.getBoundingClientRect().top

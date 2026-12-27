@@ -6,31 +6,13 @@ import { useInstallOffer } from "@/components/pwa/use-install-offer";
 import { selectSound, tapSound } from "@/lib/audio/ui-sounds";
 
 const DISMISS_STORAGE_KEY = "river.installPromptDismissedAt";
-// Short on purpose: this is the app's main ask, so a reflex tap on the X
-// should not hide it for weeks.
 const DISMISS_COOLDOWN_MS = 2 * 24 * 60 * 60 * 1000;
 
-/**
- * The "add to home screen" banner at the top of the main menu.
- *
- * Platform detection and the captured `beforeinstallprompt` come from
- * useInstallOffer, shared with the sign-in page's one-line footnote.
- *
- * It shows for anyone playing in a browser tab. iPhone and Android get the
- * real steps even when the browser has no install button to offer, because
- * the menu is the one place a player will read them. Desktop only sees it
- * when Chromium offers a one-click install.
- */
 export function InstallPrompt() {
   const { platform, installed, canPrompt, promptInstall } = useInstallOffer();
-  // Starts hidden and only reveals once the dismissal cooldown has actually
-  // been checked, so a returning visitor never sees a one-frame flash of a
-  // banner they already dismissed.
   const [withinCooldown, setWithinCooldown] = useState(true);
 
   useEffect(() => {
-    // Deferred a tick for the same reason useInstallOffer defers its own
-    // reads, see the note there.
     const timer = window.setTimeout(() => {
       const dismissedAt = Number(window.localStorage.getItem(DISMISS_STORAGE_KEY) ?? 0);
       setWithinCooldown(Boolean(dismissedAt) && Date.now() - dismissedAt < DISMISS_COOLDOWN_MS);

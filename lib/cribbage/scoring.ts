@@ -1,24 +1,5 @@
-/**
- * Cribbage scoring, isolated from turn order and pegging state on purpose:
- * this is the one place a wrong number costs a player real Gold, so it is
- * tested exhaustively in complete isolation (scoring.test.ts) before anything
- * that moves money can reach it.
- *
- * Every function here is pure: cards in, points out, nothing read from a
- * clock or a store.
- */
-
 import { type Card, pointValue, type ScoreEntry } from "./types";
 
-/* ------------------------------------------------------------- 15s -------- */
-
-/**
- * Every subset of two or more cards whose point values sum to 15, 2 points
- * each. A brute-force walk over every subset is fine here: hand scoring only
- * ever sees 5 cards (2^5 - 1 = 31 subsets), and pegging never scores a
- * "fifteen" against more than the cards currently on the table, which is
- * bounded by the same 31-count ceiling that ends a pegging round.
- */
 export function countFifteens(cards: Card[]): number {
   let combinations = 0;
   const values = cards.map((card) => pointValue(card.rank));
@@ -33,14 +14,6 @@ export function countFifteens(cards: Card[]): number {
   return combinations * 2;
 }
 
-/* ------------------------------------------------------------ pairs ------- */
-
-/**
- * Pairs, scored as combinations: among k cards of the same rank there are
- * k*(k-1)/2 distinct pairs, each worth 2, so a rank appearing k times is
- * worth k*(k-1) points outright (2 for a pair, 6 for three of a kind, 12 for
- * all four).
- */
 export function countPairs(cards: Card[]): number {
   const counts = new Map<number, number>();
   for (const card of cards) counts.set(card.rank, (counts.get(card.rank) ?? 0) + 1);
@@ -49,20 +22,6 @@ export function countPairs(cards: Card[]): number {
   return points;
 }
 
-/* -------------------------------------------------------------- runs ------ */
-
-/**
- * The longest run(s) of three or more consecutive ranks, scored over the
- * whole set (hand + starter, or crib + starter).
- *
- * A "double run" (a duplicated rank inside an otherwise-consecutive block,
- * e.g. 3-3-4-5-6) is worth the run's length once for every combination the
- * duplicate produces, which is exactly the product of how many times each
- * rank in the block appears. Five cards cannot hold two separate qualifying
- * runs (that needs six distinct ranks at minimum), so finding the single
- * longest consecutive block of distinct ranks and multiplying by that
- * product is the whole algorithm; there is no second block to find.
- */
 export function scoreRuns(cards: Card[]): number {
   const counts = new Map<number, number>();
   for (const card of cards) counts.set(card.rank, (counts.get(card.rank) ?? 0) + 1);
@@ -85,13 +44,7 @@ export function scoreRuns(cards: Card[]): number {
   return bestLength >= 3 ? bestLength * bestMultiplier : 0;
 }
 
-/* ------------------------------------------------------------- flush ------ */
-
-/**
- * 4 if the four dealt cards share a suit and the starter does not also match,
- * 5 if it does. A crib's flush is 5-or-nothing: it never scores for 4, the
- * one real rule difference between a hand's flush and a crib's.
- */
+/** A hand's flush needs only its four cards; a crib's needs the starter too. */
 export function scoreFlush(hand: Card[], starter: Card, isCrib: boolean): number {
   if (hand.length === 0) return 0;
   const suit = hand[0].suit;
@@ -101,24 +54,14 @@ export function scoreFlush(hand: Card[], starter: Card, isCrib: boolean): number
   return starterMatches ? 5 : 4;
 }
 
-/* -------------------------------------------------------------- nobs ------ */
-
-/** "His nobs": a Jack in the hand (or crib) matching the starter's suit, 1 point. */
 export function scoreNobs(hand: Card[], starter: Card): number {
   return hand.some((card) => card.rank === 11 && card.suit === starter.suit) ? 1 : 0;
 }
 
-/** "His heels": the dealer scores 2 immediately if the cut starter is a Jack. */
 export function heelsBonus(starter: Card): number {
   return starter.rank === 11 ? 2 : 0;
 }
 
-/* --------------------------------------------------------- full hand ------ */
-
-/**
- * A hand (or crib) plus the shared starter, scored in the fixed presentation
- * order players expect to see it counted in: 15s, pairs, runs, flush, nobs.
- */
 export function scoreHand(
   hand: Card[],
   starter: Card,
@@ -146,21 +89,6 @@ export function scoreHand(
   return { total, breakdown };
 }
 
-/* ------------------------------------------------------------ pegging ----- */
-
-/**
- * What playing `card` onto `pile` (the cards played since the count last
- * reset, oldest first, not including `card`) is worth, given the running
- * count after this play.
- *
- * Pairs during pegging are the trailing run of identical ranks in play
- * order: 5-5-6 scores nothing for the 6, but 5-5-5 scores 6 (a triple) on
- * the third five. Runs are the longest trailing window whose ranks, sorted,
- * are consecutive and distinct; a duplicate rank inside the window breaks
- * it, which is the one real difference from a hand's runs: pegging has no
- * double runs, because a repeated value can never sort into a gap-free
- * sequence.
- */
 export function scorePeggingPlay(pile: Card[], card: Card, count: number): { total: number; breakdown: ScoreEntry[] } {
   const played = [...pile, card];
   const breakdown: ScoreEntry[] = [];
@@ -172,11 +100,6 @@ export function scorePeggingPlay(pile: Card[], card: Card, count: number): { tot
   for (let i = played.length - 2; i >= 0 && played[i].rank === card.rank; i -= 1) pairRun += 1;
   if (pairRun >= 2) breakdown.push({ label: pairRun === 2 ? "Pair" : "Pairs", points: pairRun * (pairRun - 1) });
 
-  // A trailing pair (pairRun >= 2) and a trailing run can never both fire on
-  // the same play: any window long enough to check for a run would have to
-  // include those two equal ranks, which fails the distinctness check below
-  // on its own. No special-casing needed; the two loops are naturally
-  // exclusive, so both can run unconditionally.
   let runLength = 0;
   for (let length = played.length; length >= 3; length -= 1) {
     const window = played.slice(played.length - length);

@@ -5,9 +5,8 @@ import { describe, expect, it } from "vitest";
 import { FOOD_ITEMS } from "@/lib/stackacres/energy";
 
 /**
- * `eat_homestead_food` keeps its own list of what counts as food, and refuses
- * anything else. Sauerkraut was added to FOOD_ITEMS on 2026-10-02 without the
- * SQL, so eating it failed in production while memory mode allowed it.
+ * `eat_homestead_food` keeps its own list. Sauerkraut was once added to FOOD_ITEMS without the SQL, so eating it
+ * failed in production only.
  */
 describe("the database's food list", () => {
   it("matches FOOD_ITEMS in the newest migration that defines eat_homestead_food", () => {

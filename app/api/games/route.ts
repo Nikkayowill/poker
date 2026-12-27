@@ -20,7 +20,6 @@ const bodySchema = z.object({
   buyIn: z.number().int().positive().optional(),
 });
 
-/** Hosts a brand-new table: "Host Private Game" (isPrivate: true), or a fresh public table. */
 export async function POST(request: NextRequest) {
   const limited = await enforceRateLimit(request, "games:create", 10, 5 * 60 * 1000);
   if (limited) return limited;

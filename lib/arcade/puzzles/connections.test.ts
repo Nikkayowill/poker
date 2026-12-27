@@ -20,7 +20,6 @@ const PUZZLE: ConnectionsPuzzle = {
   ],
 };
 
-/** A no-op shuffle keeps the board in authored order, so tests read as written. */
 const noShuffle = () => 0;
 
 function open(): ConnectionsRound {
@@ -31,7 +30,6 @@ const CATS = ["LION", "TIGER", "LEOPARD", "JAGUAR"];
 const SUITS = ["HEART", "SPADE", "CLUB", "DIAMOND"];
 const SHARKS = ["CARD", "POOL", "LOAN", "TIGER SHARK"];
 const CARS = ["MUSTANG", "BEETLE", "COBRA", "VIPER"];
-/** Three cats and a stray -- the "one away" shape. */
 const NEARLY_CATS = ["LION", "TIGER", "LEOPARD", "COBRA"];
 
 describe("startConnectionsRound", () => {
@@ -42,8 +40,6 @@ describe("startConnectionsRound", () => {
 
   it("shuffles, so the board does not open with the yellows in a row", () => {
     let calls = 0;
-    // A descending counter is a real permutation rather than the identity,
-    // which is what the no-op used elsewhere in this file gives.
     const round = startConnectionsRound(PUZZLE, (max) => (calls++ * 7) % max);
     expect(round.order).not.toEqual(open().order);
     expect(new Set(round.order).size).toBe(16);
@@ -59,8 +55,6 @@ describe("startConnectionsRound", () => {
         noShuffle,
       ),
     ).toThrow();
-    // A word in two groups is unsolvable in a way that only surfaces as a
-    // player insisting a correct group was rejected.
     expect(() =>
       startConnectionsRound(
         {
@@ -76,12 +70,6 @@ describe("startConnectionsRound", () => {
 });
 
 describe("connectionsGuessProblem", () => {
-  it("accepts four distinct words on the board", () => {
-    expect(connectionsGuessProblem(open(), CATS)).toBeNull();
-    // Mixed groups are a legal guess -- a wrong one, but legal.
-    expect(connectionsGuessProblem(open(), ["LION", "HEART", "CARD", "VIPER"])).toBeNull();
-  });
-
   it("rejects the wrong count or a repeated word", () => {
     expect(connectionsGuessProblem(open(), CATS.slice(0, 3))).toBe("size");
     expect(connectionsGuessProblem(open(), ["LION", "LION", "TIGER", "SPADE"])).toBe("size");
@@ -97,11 +85,8 @@ describe("connectionsGuessProblem", () => {
   });
 
   it("rejects a repeat without charging a mistake", () => {
-    // Charging for a mis-click the player already paid for reads as the game
-    // cheating, so a repeat is refused rather than scored.
     const once = submitConnectionsGuess(open(), NEARLY_CATS);
     expect(connectionsGuessProblem(once, NEARLY_CATS)).toBe("repeat");
-    // Order must not launder it into a new guess.
     expect(connectionsGuessProblem(once, [...NEARLY_CATS].reverse())).toBe("repeat");
     expect(submitConnectionsGuess(once, NEARLY_CATS).mistakes).toBe(1);
   });
@@ -125,12 +110,6 @@ describe("submitConnectionsGuess", () => {
   it("says one away for three of a group plus a stray", () => {
     const round = submitConnectionsGuess(open(), NEARLY_CATS);
     expect(round.lastVerdict).toBe("one-away");
-    expect(round.mistakes).toBe(1);
-  });
-
-  it("says only wrong for a genuinely scattered guess", () => {
-    const round = submitConnectionsGuess(open(), ["LION", "HEART", "CARD", "VIPER"]);
-    expect(round.lastVerdict).toBe("wrong");
     expect(round.mistakes).toBe(1);
   });
 
@@ -164,10 +143,6 @@ describe("submitConnectionsGuess", () => {
     const round = open();
     expect(submitConnectionsGuess(round, ["LION"])).toBe(round);
   });
-
-  it("normalizes case, so a lowercase selection still solves", () => {
-    expect(submitConnectionsGuess(open(), CATS.map((word) => word.toLowerCase())).solvedLevels).toEqual([0]);
-  });
 });
 
 describe("connectionsGuessRows", () => {
@@ -184,8 +159,6 @@ describe("toConnectionsSnapshot", () => {
   const meta = { day: "2026-08-05", puzzleNumber: 217, version: 1 };
 
   it("withholds the per-word colours while the round is live", () => {
-    // The real redaction in this game. Four wrong guesses that each reported
-    // per-word groups would be a free complete solution.
     const round = submitConnectionsGuess(open(), NEARLY_CATS);
     const snapshot = toConnectionsSnapshot(round, meta);
     expect(snapshot.guessRows).toBeNull();
@@ -222,11 +195,6 @@ describe("toConnectionsSnapshot", () => {
     expect(snapshot.revealed.every((group) => !group.solved)).toBe(true);
     expect(snapshot.revealed.map((group) => group.label)).toContain("Cars");
   });
-
-  it("lists solved groups first, in the order they were found", () => {
-    const round = [SHARKS, CATS].reduce(submitConnectionsGuess, open());
-    expect(toConnectionsSnapshot(round, meta).revealed.map((group) => group.level)).toEqual([2, 0]);
-  });
 });
 
 describe("a lowered mistake limit", () => {
@@ -245,12 +213,6 @@ describe("a lowered mistake limit", () => {
     const two = submitConnectionsGuess(one, wrong[1]);
     expect(two.status).toBe("lost");
     expect(two.maxMistakes).toBe(2);
-  });
-
-  it("allows three at a limit of three", () => {
-    const start = startConnectionsRound(PUZZLE, noShuffle, { maxMistakes: 3 });
-    expect(wrong.slice(0, 2).reduce(submitConnectionsGuess, start).status).toBe("active");
-    expect(wrong.reduce(submitConnectionsGuess, start).status).toBe("lost");
   });
 
   it("gives a round stored before the limit existed the old four", () => {

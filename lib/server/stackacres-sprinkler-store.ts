@@ -14,14 +14,8 @@ import { adjustStackAcresInventory } from "./stackacres-store";
 import { adminClient } from "./supabase-admin";
 
 /**
- * Persistence for the sprinklers a player builds (lib/stackacres/sprinklers.ts),
- * in `homestead_sprinklers`.
- *
- * The materials move in the same transaction as the sprinkler:
- * `place_homestead_sprinkler` takes them as it goes up and
- * `remove_homestead_sprinkler` gives them back as it comes up
- * (20261212140935_stackacres_sprinklers.sql). The memory branch debits first
- * and refunds if the placement is refused, which is safe in one process.
+ * The materials move in the same transaction as the sprinkler, in `place_homestead_sprinkler` and
+ * `remove_homestead_sprinkler`.
  */
 
 declare global {
@@ -35,9 +29,9 @@ export function __resetStackAcresSprinklersForTest(): void {
   memorySprinklers.clear();
 }
 
-export type SprinklerPlacement = "placed" | "taken" | "full" | "short";
+type SprinklerPlacement = "placed" | "taken" | "full" | "short";
 
-export function stackAcresSprinklerFromRow(row: { tx: number | string; ty: number | string; kind: unknown }): Sprinkler | null {
+function stackAcresSprinklerFromRow(row: { tx: number | string; ty: number | string; kind: unknown }): Sprinkler | null {
   if (!isSprinklerKind(row.kind)) return null;
   return { tx: Number(row.tx), ty: Number(row.ty), kind: row.kind };
 }
@@ -50,7 +44,7 @@ export async function listStackAcresSprinklers(profileId: string): Promise<Sprin
   return (data ?? []).flatMap((row) => stackAcresSprinklerFromRow(row) ?? []);
 }
 
-/** `tx`/`ty` are the soil square. `memoryTaken` (a bed or fence there) is only read in memory mode; the database checks it itself. */
+/** `memoryTaken` is only read in memory mode; the database checks it itself. */
 export async function placeStackAcresSprinkler(
   profileId: string,
   tx: number,
@@ -91,7 +85,6 @@ export async function placeStackAcresSprinkler(
   throw new Error(`place_homestead_sprinkler answered ${outcome}`);
 }
 
-/** True when this call picked the sprinkler up (and gave its materials back). */
 export async function removeStackAcresSprinkler(profileId: string, tx: number, ty: number): Promise<boolean> {
   const supabase = adminClient();
   if (!supabase) {

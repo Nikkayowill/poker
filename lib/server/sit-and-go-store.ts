@@ -5,21 +5,8 @@ import type { StakesTier } from "@/lib/game/tiers";
 import { adminClient } from "./supabase-admin";
 
 /**
- * Persistence for Sit & Go registration/lobby tables. Twin-branch, same as
- * every other store here: Supabase when configured, an in-process Map
- * otherwise, replicating the same guards the migration's constraints and
- * RPCs enforce, because `npm test` and a no-env dev server both run on it.
- *
- * This is NOT the poker game itself -- once a table deals, the actual hands
- * live in the existing games/game_state_private tables via
- * lib/server/game-store.ts, addressed by `gameId` below. This store only
- * ever answers "is a table open, who's registered, has it dealt yet."
- *
- * Dealing is two guarded steps, not one, unlike cribbage's single
- * deal_cribbage_table RPC -- see the migration's own header for why: this
- * table's "state" is a second row in a different table, which can't be
- * written speculatively before the deal guard succeeds without risking an
- * orphaned games row on a lost race.
+ * Sit & Go lobby tables; the hands live in the ordinary games tables. The memory branch must enforce the same
+ * guards as the migration's constraints and RPCs.
  */
 
 type SitAndGoTableStatus = "waiting" | "active" | "completed" | "cancelled";
@@ -45,15 +32,12 @@ export interface SitAndGoSeatRow {
   token: string;
   joinedAt: string;
   /**
-   * The gold_ledger correlation id of the entry fee that paid for this seat.
-   * Refunds credit against it so the reconcile cron can never refund the
-   * same fee a second time. Null only for seats claimed before the column
-   * existed.
+   * Ledger id of the fee that paid for this seat, so a refund cannot happen twice. Null only for seats from before
+   * the column existed.
    */
   stakeCorrelationId: string | null;
 }
 
-/** A guard genuinely failed (table full, already started, gone): an ordinary outcome, not a fault. */
 export class SitAndGoTableNotJoinable extends Error {
   constructor(message: string) {
     super(message);
@@ -61,10 +45,6 @@ export class SitAndGoTableNotJoinable extends Error {
   }
 }
 
-// SEAT_COUNT (lib/game/engine.ts) is the one TS-side source of truth; only
-// the migration's own `seat < 6`/`>= 6` literals can't share it (SQL can't
-// import a TS constant) -- same unavoidable duplication cribbage's own
-// `MAX_SEATS = 4` has against its migration's `seat < 4`.
 export const SIT_AND_GO_SEATS = SEAT_COUNT;
 
 declare global {
@@ -147,8 +127,6 @@ function fromRow(row: TableRow): StoredSitAndGoTable {
   };
 }
 
-// ---- reads ------------------------------------------------------------
-
 export async function getSitAndGoTableById(id: string): Promise<StoredSitAndGoTable | null> {
   const supabase = adminClient();
   if (!supabase) {
@@ -164,7 +142,6 @@ export async function getSitAndGoTableById(id: string): Promise<StoredSitAndGoTa
   return data ? fromRow(data as TableRow) : null;
 }
 
-/** Every seat at a table, ordered by seat number; this is the seat position the dealt game uses. */
 export async function getSitAndGoSeats(tableId: string): Promise<SitAndGoSeatRow[]> {
   const supabase = adminClient();
   if (!supabase) {
@@ -180,16 +157,8 @@ export async function getSitAndGoSeats(tableId: string): Promise<SitAndGoSeatRow
 }
 
 /**
- * Active tables whose tournament was decided (or double-forfeited into a
- * dead end) without ever being settled -- the same escrow-holding gap
- * getStaleActiveHeadsUpTables closes for heads-up matches, at 3-6 seats
- * instead of 2: a Sit & Go that reaches `state.status: "complete"` with
- * `tournament.winnerProfileId` still null (every remaining seat forfeited
- * to zero with nobody left to name a winner) never flips this row's own
- * status away from "active", and archiveStaleGames's `games.status =
- * "playing"` sweep never sees it either. See that function's own comment
- * for why `started_at`, not `updated_at` (this table has none), is the
- * right cutoff column.
+ * Active tables decided or fully forfeited without being settled. The ordinary stale sweep only sees games still
+ * "playing".
  */
 export async function getStaleActiveSitAndGoTables(
   cutoffIso: string,
@@ -215,12 +184,6 @@ export async function getStaleActiveSitAndGoTables(
   return (data ?? []).map((row) => fromRow(row as TableRow));
 }
 
-/**
- * Tables that flipped 'active' but never got a game linked, started before
- * `cutoffIso`. Only a crash between the deal and the game link leaves one
- * behind; its players are stuck (they read as registered) until the sweep in
- * sit-and-go-service.ts cancels it and refunds every entry fee.
- */
 export async function getUndealtActiveSitAndGoTables(
   cutoffIso: string,
   limit: number,
@@ -245,11 +208,6 @@ export async function getUndealtActiveSitAndGoTables(
   return (data ?? []).map((row) => fromRow(row as TableRow));
 }
 
-/**
- * How many are registered at each of these tables, in one round trip. Feeds
- * the lobby list, which every connected browser polls every 2s -- same
- * reasoning as cribbage's getSeatCountsForTables.
- */
 export async function getSeatCountsForSitAndGoTables(tableIds: string[]): Promise<Map<string, number>> {
   const counts = new Map<string, number>();
   if (tableIds.length === 0) return counts;
@@ -272,28 +230,24 @@ export async function getSeatCountsForSitAndGoTables(tableIds: string[]): Promis
   return counts;
 }
 
-/** Open (waiting) tables at this tier, newest first: the lobby list. */
-export async function getOpenSitAndGoTables(tier?: StakesTier): Promise<StoredSitAndGoTable[]> {
+export async function getOpenSitAndGoTables(): Promise<StoredSitAndGoTable[]> {
   const supabase = adminClient();
   if (!supabase) {
     return [...memoryTables.values()]
-      .filter((table) => table.status === "waiting" && (tier === undefined || table.tier === tier))
+      .filter((table) => table.status === "waiting")
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
       .map(cloneTable);
   }
-  let query = supabase.from("sit_and_go_tables").select(TABLE_COLUMNS).eq("status", "waiting");
-  if (tier !== undefined) query = query.eq("tier", tier);
-  const { data, error } = await query.order("created_at", { ascending: false }).limit(100);
+  const { data, error } = await supabase
+    .from("sit_and_go_tables")
+    .select(TABLE_COLUMNS)
+    .eq("status", "waiting")
+    .order("created_at", { ascending: false })
+    .limit(100);
   if (error) throw new Error(`Could not load open Sit & Go tables: ${error.message}`);
   return (data ?? []).map((row) => fromRow(row as TableRow));
 }
 
-/**
- * The caller's live (waiting or active) tables.
- *
- * Returns all candidates, newest first, so the service can skip eliminated
- * registrations and find another live one even when timestamps tie.
- */
 export async function getActiveSitAndGoTablesFor(playerId: string): Promise<StoredSitAndGoTable[]> {
   const supabase = adminClient();
   if (!supabase) {
@@ -324,12 +278,6 @@ export async function getActiveSitAndGoTablesFor(playerId: string): Promise<Stor
   return (data ?? []).map((row) => fromRow(row as TableRow));
 }
 
-export async function getActiveSitAndGoTableFor(playerId: string): Promise<StoredSitAndGoTable | null> {
-  const tables = await getActiveSitAndGoTablesFor(playerId);
-  return tables[0] ?? null;
-}
-
-/** The registration row behind a dealt game, if any -- the settlement path's way back from a GameState to its table. */
 export async function getSitAndGoTableByGameId(gameId: string): Promise<StoredSitAndGoTable | null> {
   const supabase = adminClient();
   if (!supabase) {
@@ -345,14 +293,7 @@ export async function getSitAndGoTableByGameId(gameId: string): Promise<StoredSi
   return data ? fromRow(data as TableRow) : null;
 }
 
-/**
- * Batched getSitAndGoTableByGameId, keyed by game id. Feeds
- * archiveStaleGames's stale-tournament check: that sweep looks at up to
- * STALE_SWEEP_LIMIT games per call, most of them ordinary cash tables, and
- * checking each one individually would be one query per candidate on the
- * Supabase branch -- the same N+1 shape getSeatCountsForSitAndGoTables
- * already exists to avoid for the seat-count case.
- */
+/** Batched: the stale sweep would otherwise run one query per candidate game. */
 export async function getSitAndGoTablesByGameIds(gameIds: string[]): Promise<Map<string, StoredSitAndGoTable>> {
   const result = new Map<string, StoredSitAndGoTable>();
   if (gameIds.length === 0) return result;
@@ -375,9 +316,6 @@ export async function getSitAndGoTablesByGameIds(gameIds: string[]): Promise<Map
   return result;
 }
 
-// ---- writes -------------------------------------------------------------
-
-/** Opens a bare table, host not yet seated; the caller seats them with claimSitAndGoSeat right after. */
 export async function createSitAndGoTableRow(
   hostId: string,
   tier: StakesTier,
@@ -415,13 +353,6 @@ export async function createSitAndGoTableRow(
   return fromRow(data as TableRow);
 }
 
-/**
- * Assigns the next open seat (0-5) to `playerId`, and persists the session
- * token they registered with alongside it -- the poker engine authorizes
- * actions by token, not profile id, so the dealt game needs it. Throws
- * SitAndGoTableNotJoinable for every ordinary reason this can fail; the
- * caller (the service) turns that into a player-facing message.
- */
 export async function claimSitAndGoSeat(
   tableId: string,
   playerId: string,
@@ -465,12 +396,8 @@ export async function claimSitAndGoSeat(
 }
 
 /**
- * Step 1 of dealing: flips the table to 'active' under an exact-seat-count
- * guard (see the migration's own header on why exact, not >=), with no
- * state payload -- the caller only builds and persists the real GameState
- * once this returns non-null, then calls setSitAndGoGameId. Returns null on
- * a lost race, the same "nothing happened, in particular nothing was paid"
- * contract as cribbage's dealCribbageTable.
+ * Exact seat count, not >=. Null on a lost race. The caller creates the game only after this returns a row, then
+ * calls setSitAndGoGameId.
  */
 export async function dealSitAndGoTable(
   tableId: string,
@@ -505,12 +432,6 @@ export async function dealSitAndGoTable(
   return data ? fromRow(data as TableRow) : null;
 }
 
-/**
- * Step 2 of dealing: records the GameState id the service just built and
- * persisted via the existing createStoredGame path. Guarded on `gameId`
- * still being null, so a retry after a crash between steps can never
- * overwrite an already-recorded game.
- */
 export async function setSitAndGoGameId(
   tableId: string,
   gameId: string,
@@ -520,8 +441,7 @@ export async function setSitAndGoGameId(
   if (!supabase) {
     const table = memoryTables.get(tableId);
     if (!table || table.status !== "active" || table.gameId !== null) return null;
-    // Bumps the version, same as the RPC, so a stale-table cancel read
-    // before the link can't land on a table that is now being played.
+    // Bumps the version, so a cancel read before the link cannot land on a table now being played.
     const updated: StoredSitAndGoTable = { ...table, gameId, version: table.version + 1 };
     memoryTables.set(tableId, cloneTable(updated));
     return cloneTable(updated);
@@ -534,11 +454,6 @@ export async function setSitAndGoGameId(
   return data ? fromRow(data as TableRow) : null;
 }
 
-/**
- * Unwinds a table whose host could not be seated right after creation.
- * Guarded (still 'waiting', genuinely zero seats) so it can never touch a
- * table anyone has actually joined.
- */
 export async function cancelEmptySitAndGoTable(tableId: string, hostId: string): Promise<boolean> {
   const supabase = adminClient();
 
@@ -558,7 +473,6 @@ export async function cancelEmptySitAndGoTable(tableId: string, hostId: string):
   return Boolean(data);
 }
 
-/** Pre-deal only. Returns the removed seat, or null if there was nothing to leave (already started, not registered). */
 export async function leaveSitAndGoTable(
   tableId: string,
   playerId: string,
@@ -591,13 +505,7 @@ export async function leaveSitAndGoTable(
   return seatFromRow(data as SeatRow);
 }
 
-/**
- * Settles a decided table exactly once: version+status guarded transition
- * from 'active' to 'completed', same contract as cribbage's
- * advanceCribbageTable / pvp-match-store's advancePvpMatch. Returns null on
- * a lost race, and the caller must not pay out on a null return -- this
- * guard is the entire reason a prize pool is credited exactly once.
- */
+/** Null on a lost race, and null must never be paid: this guard is why a pool is credited once. */
 export async function settleSitAndGoTable(
   current: StoredSitAndGoTable,
   winnerId: string,
@@ -632,15 +540,7 @@ export async function settleSitAndGoTable(
   return data ? fromRow(data as TableRow) : null;
 }
 
-/**
- * Cancels an abandoned mid-tournament table exactly once: version-guarded
- * transition from 'active' straight to 'cancelled', no winner. Called from
- * lib/server/game-store.ts's archiveStaleGames tournament branch, and from
- * sit-and-go-service.ts when a dealt table's game could not be created -- see
- * the migration's own comment on cancel_stale_sit_and_go_table for why an
- * abandoned Sit & Go must never fall through to that function's ordinary
- * per-seat "credit the current stack" refund.
- */
+/** Version-guarded, so it cancels at most once. The caller refunds the fees only when this returns a row. */
 export async function cancelStaleSitAndGoTable(
   tableId: string,
   expectedVersion: number,

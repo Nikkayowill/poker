@@ -1,14 +1,5 @@
-/* Ante Up: Word Fill-In.
- *
- * Loads after 36-duels.css and 43-ante-up.css, which already give the shell,
- * the wager step, the scoreline and the result block. This file is the grid,
- * the word list and the two-column landscape layout.
- *
- * Portrait: grid on top, then the hint, the word list and Give up. The grid
- * gives up some size on a short phone so the list still fits under it, since
- * every move is a grid tap and then a word tap. Landscape or a wide screen:
- * grid on the left sized from the viewport height, list on the right.
- */
+/* Ante Up: Word Fill-In. * Loads after 36-duels.css and 43-ante-up.css, which already give the
+   shell, the wager step, the scoreline and the result block. */
 
 /* The shared bar keeps a big gap under it for the lobby card. On the board
    that gap is grid space, so it shrinks here. */
@@ -73,9 +64,8 @@
   -webkit-tap-highlight-color: transparent;
   transition: background .1s ease;
 }
-/* Marathon's 11x11 grid takes the whole width on a phone and a taller floor,
-   so a square stays about 28px wide on a 375px screen. The word list below
-   scrolls with the page. */
+/* Marathon's 11x11 grid takes the whole width on a phone and a taller floor, so a square stays
+   about 28px wide on a 375px screen. */
 .wf-grid-large {
   width: min(100%, 480px, max(300px, calc(100dvh - 330px)));
 }
@@ -126,9 +116,7 @@
 .wf-cell-clash { color: #b3261e; }
 .wf-cell-clash.wf-cell-selected { color: #8c1d16; }
 
-/* A slot a placement just completed with a real list word. `--wf-complete-i`
-   (set inline: the cell's position in the completed slot(s)' ascending-order
-   list) staggers the pop across a word's letters. */
+/* A slot a placement just completed with a real list word. */
 .wf-cell-complete {
   animation: wf-complete 420ms ease-out both;
   animation-delay: calc(var(--wf-complete-i, 0) * 14ms);

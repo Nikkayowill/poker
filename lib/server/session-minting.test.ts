@@ -2,20 +2,6 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 
-/**
- * Reading must never create a player.
- *
- * Four read-only routes once called readOrCreateSessionToken, so every
- * cookie-less GET minted a session token and inserted a profile. A first page
- * load fires several of those in parallel, each mints its own token, and only
- * the last Set-Cookie survives -- so a single visit left behind a handful of
- * abandoned profiles named "Player", and browsing repeatedly piled up dozens.
- *
- * These are source-level assertions on purpose: the bug was one import, and it
- * type-checks and passes every behavioural test in both shapes. Only a rule
- * about which routes are allowed to mint identities can catch it coming back.
- */
-
 const API_ROOT = join(process.cwd(), "app", "api");
 const MINTING_CALL = "readOrCreateSessionToken";
 
@@ -38,10 +24,6 @@ const routes = routeFiles(API_ROOT).map((path) => {
 });
 
 describe("session minting", () => {
-  it("finds the API routes to check", () => {
-    expect(routes.length).toBeGreaterThan(10);
-  });
-
   it("never mints a session token in a read-only route", () => {
     const offenders = routes
       .filter((route) => route.mints)

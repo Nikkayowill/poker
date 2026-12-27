@@ -1,7 +1,6 @@
-/* The public leaderboard: standalone route, own shell, mirrors the
-   collection page's structure (header + back link + status copy) rather
-   than inventing a second visual language for "a full page besides the
-   table." */
+/* The public leaderboard: standalone route, own shell, mirrors the collection page's structure
+   (header + back link + status copy) rather than inventing a second visual language for "a full
+   page besides the table." */
 
 .leaderboard-shell {
   min-height: 100svh;
@@ -16,10 +15,8 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* PersistentChrome's floating tab bar (45-mobile-shell.css) sits fixed over
-   this route's own content on phone. It used to sit flush against the
-   safe-area strip; now it floats clear of it, which needs more bottom
-   clearance than the flat bar did. */
+/* PersistentChrome's floating tab bar (45-mobile-shell.css) sits fixed over this route's own
+   content on phone. */
 @media (max-width: 600px) {
   .leaderboard-shell {
     padding-bottom: calc(96px + var(--safe-bottom) + 30px);
@@ -56,10 +53,8 @@
 }
 .leaderboard-back:hover { color: var(--ink); background: rgba(255,255,255,.12); }
 
-/* The two board tabs: one segmented track, the active segment carries the
-   fill so the eye finds one lit shape. Still allowed to scroll sideways so
-   the phone shell's horizontal-swipe guard (HORIZONTAL_SCROLLER in
-   mobile-shell.tsx) has something to protect on a narrow screen. */
+/* The two board tabs: one segmented track, the active segment carries the fill so the eye finds
+   one lit shape. */
 .leaderboard-game-tabs {
   display: flex;
   align-items: center;
@@ -101,10 +96,7 @@
   font-size: 13px;
 }
 .leaderboard-empty svg { color: var(--gold); flex-shrink: 0; }
-/* No plate under the standings. The zebra wash on the rows below is what
-   separates one player from the next; a translucent panel around all of them
-   as well is a box drawn around something that was already legible. The
-   radius and overflow stay because the zebra fills still need clipping. */
+/* No plate under the standings. */
 .leaderboard-table {
   border: 0;
   border-radius: 16px;
@@ -164,11 +156,6 @@
   font-size: 10px;
   font-weight: 750;
 }
-
-/* Top-3 rows swap the initials disc for ProfileAvatar's real portrait, same
-   slot/size -- .profile-avatar's own CSS (app/styles/03-profile.css) already
-   supplies the circle/border/fallback-monogram styling, this only matches its
-   footprint to what .leaderboard-avatar occupies everywhere else. */
 .profile-avatar.leaderboard-avatar-photo {
   width: 30px;
   height: 30px;

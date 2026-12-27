@@ -2,18 +2,7 @@ import { admitWithWeather, expect, test, type APIRequestContext, type BrowserCon
 import { grassRun, pickSaveOne, standAt, unlockAdmin } from "./farm";
 import { mapToSoilTile } from "@/lib/stackacres/hoeable";
 
-/**
- * Earl, end to end: hired by talking to Ray, standing on the Homestead, and his
- * first chores pass watering the seed sown before he was hired.
- *
- * The wage and the pass are held in lib/server/stackacres-hired-hand-service.test.ts.
- * What only a browser shows is that the pieces meet: Ray's Hire a hand reaches the
- * server, the map draws him, and the page keeps asking for his chores on its own.
- */
-
-/** Six grass squares in a row near the yard, by the current map, so he can walk to them. */
 const BEDS = grassRun(6).map(({ tx, ty }) => mapToSoilTile(tx, ty));
-/** The page asks every 20 seconds, and his first pass waits that long after the hire. */
 const FIRST_PASS_MS = 50_000;
 
 interface HandHandle {
@@ -33,7 +22,6 @@ async function farmAction(context: BrowserContext, data: Record<string, unknown>
 }
 
 async function admitFarmer(context: BrowserContext, admin: APIRequestContext) {
-  // Rain waters the seed by itself and leaves him nothing to do, so ask for a dry farm.
   const profile = await admitWithWeather(context, admin);
   const delta = 5_000 - profile.goldBalance;
   if (delta !== 0) expect((await admin.post("/api/admin/gold/adjust", { data: { profileId: profile.id, delta } })).ok()).toBe(true);
@@ -61,8 +49,6 @@ test("hire Earl at Ray's, see him on the farm, and watch him water the seed", as
       HTMLMediaElement.prototype.play = () => Promise.resolve();
       HTMLMediaElement.prototype.pause = () => {};
     });
-    // Hiring sits on Ray's gift card. A farmer with an empty bag only gets to it while the first-days
-    // list is out, so ask for the first run.
     await page.goto("/games/stackacres?firstrun=1");
     await pickSaveOne(page);
     await page.waitForFunction(() => Boolean((window as unknown as { __stackacres?: unknown }).__stackacres), null, {
@@ -71,13 +57,11 @@ test("hire Earl at Ray's, see him on the farm, and watch him water the seed", as
     await page.waitForTimeout(1500);
     expect((await scene(page)).drawn).toBe(false);
 
-    // Ray is out on the Homestead. Hiring is a word with him, not a shelf in the store.
     await page.waitForFunction(
       () => (window as unknown as { __stackacres: HandHandle }).__stackacres.scene.npcPoint("ray") !== null,
       null,
       { timeout: 15_000 },
     );
-    // He keeps walking his routine, so stand beside him and tap until his card is up.
     const give = page.getByRole("button", { name: "Give a gift" });
     await expect(async () => {
       const ray = await page.evaluate(() => (window as unknown as { __stackacres: HandHandle }).__stackacres.scene.npcPoint("ray"));
@@ -108,7 +92,6 @@ test("hire Earl at Ray's, see him on the farm, and watch him water the seed", as
     await page.waitForTimeout(500);
     expect((await scene(page)).drawn).toBe(true);
 
-    // The page asks for his chores by itself. His first pass waters the carrot seed.
     const watered = page.waitForResponse(
       async (response) => {
         if (!response.url().includes("/api/stackacres/actions")) return false;
@@ -125,7 +108,6 @@ test("hire Earl at Ray's, see him on the farm, and watch him water the seed", as
       { timeout: 30_000 },
     );
     await page.screenshot({ path: test.info().outputPath("earl-at-work.png") });
-    // One ask when he starts, then one every 20 seconds while the test waits for his first pass.
     expect(choresAsked).toBeLessThanOrEqual(5);
   } finally {
     await farmerContext.close();

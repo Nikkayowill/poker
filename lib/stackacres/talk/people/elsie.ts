@@ -1,6 +1,5 @@
 import { has, rainy, type Persona } from "../types";
 
-/** Elsie: soft-spoken, literal, shy. Lights up about baking science, anime, cats and video games. */
 export const ELSIE: Persona = {
   asks: { general: "How are you, Elsie?", story: "What do you like?" },
   hello: {

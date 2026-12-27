@@ -1,15 +1,11 @@
 import { useEffect, useRef } from "react";
 
-// Coordinates belong to the illustration, so cropping the lake never moves
-// the lantern light off its post or the sun's reflection onto the bank.
 const WIDTH = 480;
 const HEIGHT = 270;
 const FIREFLIES = [[21, 176], [52, 182], [107, 144], [141, 187], [154, 172],
   [288, 247], [331, 226], [356, 205], [426, 165], [450, 177], [470, 190]];
 const STARS = [[152, 37], [182, 13], [232, 23], [301, 9], [360, 31], [394, 19], [428, 29]];
 
-// The Homestead pond duck in sunset light. Anchor it at the waterline,
-// then reflect only broken rows so its wake cuts through the reflection.
 const DUCK = [
   "          pppp",
   "         pcfffp",
@@ -62,8 +58,6 @@ function paintDuck(ctx: CanvasRenderingContext2D, t: number) {
   ctx.restore();
 }
 
-// A water lily in the lee of the dock. Its pads drift together, while
-// the reflected petals break apart as the wavelets pass.
 function paintLily(ctx: CanvasRenderingContext2D, t: number) {
   ctx.save();
   ctx.translate(161 + Math.round(2 * Math.sin(t * 0.6)), 225 + Math.round(0.7 * Math.cos(1.6 * t)));
@@ -131,7 +125,6 @@ function paintLake(ctx: CanvasRenderingContext2D, t: number) {
     }
   });
 
-  // Bright wave crests break and reform along the path of the setting sun.
   for (let i = 0; i < 32; i++) {
     const phase = t * (1.8 + (i % 4) * 0.32) + i * 7;
     const x = 295 + 20 * Math.sin(i * 2.8) + 4 * Math.cos(phase);
@@ -142,7 +135,6 @@ function paintLake(ctx: CanvasRenderingContext2D, t: number) {
     if (crest > 0.96) ctx.fillRect(Math.round(x) + 4, y - 1, 1, 3);
   }
 
-  // Short horizontal steps keep the rings on the same grid as the sprites.
   for (const [x, y, delay] of [[212, 222, 0], [182, 245, 3], [246, 176, 6]]) {
     const age = (t + delay) % 9;
     if (age >= 3) continue;
@@ -158,7 +150,6 @@ function paintLake(ctx: CanvasRenderingContext2D, t: number) {
   paintDuck(ctx, t);
   paintLily(ctx, t);
 
-  // Three swallows alternating wingbeats with glides above the ridge.
   const flight = ((t + 6) % 24) / 16;
   if (flight < 1) {
     ctx.globalAlpha = Math.min(0.9, flight * 12, (1 - flight) * 12);

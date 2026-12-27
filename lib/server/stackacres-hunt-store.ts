@@ -5,15 +5,12 @@ import { NO_TAGS_BOUGHT, type TagWeek } from "@/lib/stackacres/hunting-tags";
 import { adminClient } from "./supabase-admin";
 
 /**
- * A farmer's hunting record, in `homestead_hunt`: which game week's tags have
- * been bought, the stalk the server has begun and when the woods are quiet
- * again. One row, one `version`. Every write names the version it read, so
- * two taps landing together settle once: the loser gets `false` back and
- * the service refunds or refuses.
+ * Every write names the version it read, so two taps landing together settle once: the loser gets `false` and the
+ * service refunds or refuses.
  */
 
-/** A stalk the server has begun. The browser only ever holds the `id`. */
-export interface HuntAttempt {
+/** The browser only ever holds the `id`. */
+interface HuntAttempt {
   readonly id: string;
   readonly species: QuarrySpecies;
   readonly seed: number;
@@ -28,7 +25,7 @@ export interface StoredHunt {
   readonly version: number;
 }
 
-export const NO_HUNT: StoredHunt = { tags: NO_TAGS_BOUGHT, attempt: null, quietUntilMs: 0, version: 0 };
+const NO_HUNT: StoredHunt = { tags: NO_TAGS_BOUGHT, attempt: null, quietUntilMs: 0, version: 0 };
 
 declare global {
   var __riverRoomStackAcresHunt: Map<string, StoredHunt> | undefined;
@@ -82,10 +79,6 @@ export async function readStackAcresHunt(profileId: string): Promise<StoredHunt>
   };
 }
 
-/**
- * Writes the next record if the stored one is still at `expectedVersion`.
- * True when this call wrote it; false when something else got there first.
- */
 export async function writeStackAcresHunt(
   profileId: string,
   expectedVersion: number,

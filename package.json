@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "next dev",
     "dev:network": "next dev --hostname 0.0.0.0",
+    "practice": "node scripts/practice-farm.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
@@ -15,7 +16,6 @@
     "test:acres": "vitest run --maxWorkers=2 lib/stackacres/action-retry.test.ts lib/stackacres/swing-queue.test.ts lib/server/stackacres-access.test.ts lib/server/stackacres-save-slot lib/server/stackacres-payment-backlog.test.ts lib/server/stackacres-sale-store.test.ts lib/server/stackacres-payout-store.test.ts lib/server/stackacres-bus-board-payout.test.ts lib/server/stackacres-fixture-route.test.ts",
     "test:acres:integrity": "STACKACRES_BROWSER=1 CHRONO_DELOREAN_MODE=1 playwright test --global-timeout=300000 --max-failures=1 stackacres-save-drain.spec.ts stackacres-launch-checks.spec.ts stackacres-launch-gates.spec.ts",
     "test:smoke": "playwright test --grep @smoke",
-    "test:visual": "playwright test --grep @visual",
     "test:e2e": "playwright test",
     "assets:webp": "node scripts/encode-stackacres-webp.mjs"
   },

@@ -1,31 +1,9 @@
-/**
- * Minesweeper: the board rules on their own, no wager and no storage.
- *
- * Two things here are load-bearing and easy to undo by accident:
- *
- * 1. **Mines are laid on the first reveal, not when the round is dealt.** That
- *    is what makes the opening click safe (you cannot lose before you have
- *    seen a single number), and it is why `mines` is null on a fresh round.
- *    The clock starts on that same first click, the way the real game's does.
- *
- * 2. **The layout retries until the board is solvable by logic alone.** A
- *    board that ends in a 50/50 coin flip is a slot machine, and
- *    lib/arcade/ante-up-minesweeper.ts stakes real Gold on this. See
- *    `isNoGuessBoard`.
- *
- * Mine positions must never reach the browser while a round is live;
- * `minesweeperView` is the only shape that may cross the wire. Same rule,
- * same reason as lib/pvp/word-race-words.ts being server-only: a client
- * holding the answer wins every time.
- */
-
 import { mulberry32 } from "@/lib/seeded-random";
 
 export type MinesweeperDifficulty = "beginner" | "intermediate" | "expert" | "master";
 
 export type MinesweeperRoundStatus = "active" | "cleared" | "lost";
 
-/** Why a move cannot be made, or null if it can. */
 export type MinesweeperMoveProblem =
   | "finished"
   | "out-of-bounds"
@@ -42,22 +20,13 @@ export interface MinesweeperDifficultyConfig {
   readonly mines: number;
 }
 
-/**
- * Capped at 10 columns: this is a phone-first app and the classic 30-column
- * expert board is unplayable on one. The mine densities track the classic
- * ladder (12% / 17% / 21%) rather than the classic grid sizes, so "expert"
- * still means what a Minesweeper player expects it to mean.
- */
 export const MINESWEEPER_DIFFICULTIES: readonly MinesweeperDifficultyConfig[] = [
   { id: "beginner", label: "Beginner", cols: 9, rows: 9, mines: 10 },
   { id: "intermediate", label: "Intermediate", cols: 9, rows: 14, mines: 22 },
   { id: "expert", label: "Expert", cols: 10, rows: 18, mines: 38 },
-  // The top-stakes board: a little bigger and denser than expert, so more of
-  // it is subset reasoning rather than easy openings. Still guess-free.
   { id: "master", label: "Master", cols: 10, rows: 20, mines: 46 },
 ];
 
-/** The largest board any difficulty deals; the outer bound a request may name a cell within. */
 export const MINESWEEPER_MAX_CELLS = MINESWEEPER_DIFFICULTIES.reduce(
   (most, entry) => Math.max(most, entry.cols * entry.rows),
   0,
@@ -78,23 +47,19 @@ export interface MinesweeperRound {
   cols: number;
   rows: number;
   mineCount: number;
-  /** Drives the layout, so a round is reproducible from its own stored state. */
+  /** Never sent to the client: it rebuilds the mines. */
   seed: number;
-  /** Null until the first reveal decides where they can safely go. */
+  /** Laid on the first dig, so that dig is always safe. Never sent while the round is live. */
   mines: number[] | null;
   revealed: number[];
   flags: number[];
   status: MinesweeperRoundStatus;
-  /** The mine that ended it, or null. */
   explodedAt: number | null;
-  /** Reveals, flags and chords: what the player actually did. */
   moves: number;
-  /** Null until the first reveal; the clock starts on the first click. */
   startedAt: string | null;
   endedAt: string | null;
 }
 
-/** Cell codes in a view. 0-8 are the real adjacent-mine counts. */
 export const CELL_HIDDEN = -1;
 export const CELL_MINE = 9;
 export const CELL_EXPLODED = 10;
@@ -146,7 +111,6 @@ function adjacentMines(index: number, mines: Set<number>, cols: number, rows: nu
   return total;
 }
 
-/** Lay `count` mines anywhere but `forbidden`, drawing from `random`. */
 function layMines(
   total: number,
   count: number,
@@ -157,7 +121,6 @@ function layMines(
   for (let i = 0; i < total; i += 1) {
     if (!forbidden.has(i)) pool.push(i);
   }
-  // Partial Fisher-Yates: only the first `count` slots have to be settled.
   const take = Math.min(count, pool.length);
   for (let i = 0; i < take; i += 1) {
     const j = i + Math.floor(random() * (pool.length - i));
@@ -168,18 +131,7 @@ function layMines(
   return pool.slice(0, take).sort((a, b) => a - b);
 }
 
-/**
- * Can this board be finished by logic alone, opening from `start`?
- *
- * Runs the three rules a person actually uses: a satisfied number frees its
- * neighbours, a number with only as many hidden cells as missing mines fills
- * them, and the subset rule that cracks 1-2-1 walls, plus the global
- * mine-count check that resolves most endgames. If it stalls with safe cells
- * still hidden, the board needs a guess and the caller lays another one.
- *
- * Exported so the tests can pin the no-guess guarantee directly, rather than
- * inferring it from how long generation took.
- */
+/** Whether pure deduction from `start` clears the board, so a staked round never comes down to a coin flip. */
 export function isNoGuessBoard(
   mines: Set<number>,
   start: number,
@@ -211,7 +163,6 @@ export function isNoGuessBoard(
   while (progressed) {
     progressed = false;
 
-    // The frontier: revealed numbers that still touch something hidden.
     const constraints: { cells: number[]; mines: number }[] = [];
     for (const index of revealed) {
       const count = adjacentMines(index, mines, cols, rows);
@@ -237,8 +188,6 @@ export function isNoGuessBoard(
     }
     if (progressed) continue;
 
-    // Subset rule: when one constraint's cells sit wholly inside another's,
-    // the difference between them is a constraint of its own.
     for (const a of constraints) {
       for (const b of constraints) {
         if (a === b || a.cells.length >= b.cells.length) continue;
@@ -259,8 +208,6 @@ export function isNoGuessBoard(
     }
     if (progressed) continue;
 
-    // Global count: every mine is accounted for, so whatever is left is safe,
-    // and the mirror case, where every remaining hidden cell has to be a mine.
     const hiddenLeft: number[] = [];
     for (let i = 0; i < total; i += 1) {
       if (!revealed.has(i) && !flagged.has(i)) hiddenLeft.push(i);
@@ -280,13 +227,6 @@ export function isNoGuessBoard(
   return revealed.size === total - mines.size;
 }
 
-/**
- * How many layouts to try before settling for one that needs a guess. At
- * expert density about 1 layout in 16 is guess-free, and at master's about 1
- * in 60, so this is generous on purpose; the solver is cheap enough (under
- * half a millisecond on a 200-cell board) that even the whole run stays
- * under a second, and a typical master deal takes a few tens of ms.
- */
 const MAX_LAYOUT_ATTEMPTS = 2000;
 
 function placeMines(round: MinesweeperRound, start: number): number[] {
@@ -392,7 +332,6 @@ export function minesweeperChordProblem(
   return null;
 }
 
-/** Opens a cell, laying the mines first if this is the opening click. */
 export function revealMinesweeperCell(
   round: MinesweeperRound,
   index: number,
@@ -414,7 +353,6 @@ export function revealMinesweeperCell(
   return settle(round, mines, revealed, flags, null, now);
 }
 
-/** Flags or unflags a hidden cell. Flagging never lays mines or starts the clock. */
 export function toggleMinesweeperFlag(round: MinesweeperRound, index: number): MinesweeperRound {
   if (minesweeperFlagProblem(round, index)) return round;
 
@@ -425,11 +363,6 @@ export function toggleMinesweeperFlag(round: MinesweeperRound, index: number): M
   return { ...round, flags: [...flags].sort((a, b) => a - b), moves: round.moves + 1 };
 }
 
-/**
- * Chord: tap a satisfied number to open everything still hidden around it.
- * A wrong flag makes this lose, exactly as in the real game; that risk is the
- * price of the speed, and removing it would make chording strictly free.
- */
 export function chordMinesweeperCell(
   round: MinesweeperRound,
   index: number,
@@ -458,7 +391,6 @@ export function chordMinesweeperCell(
   return settle(round, mines, revealed, flags, null, now);
 }
 
-/** Gives up. The round ends as a loss, with the board opened up. */
 export function resignMinesweeperRound(round: MinesweeperRound, now: Date): MinesweeperRound {
   if (round.status !== "active") return round;
   return {
@@ -475,32 +407,16 @@ export interface MinesweeperView {
   rows: number;
   mineCount: number;
   status: MinesweeperRoundStatus;
-  /** One code per cell, row-major. Never carries a mine position while active. */
   cells: number[];
   flags: number[];
-  /** Mines minus flags placed. Goes negative if you over-flag, as the real game's does. */
   minesLeft: number;
-  /**
-   * The mine that ended it, or null. This is also how a caller tells a board
-   * that was blown up from one that was given up on or timed out: both of
-   * those settle as the same stored status, and `ante_up_attempts.status` is
-   * a CHECK over exactly ('active','won','lost','timed-out'), so splitting
-   * them into a new status value would pass every memory-mode test and then
-   * fail against the real table. This is already public once the round is
-   * over.
-   */
   explodedAt: number | null;
   moves: number;
   startedAt: string | null;
   endedAt: string | null;
 }
 
-/**
- * The only shape the browser may see. While a round is active this carries
- * the counts under opened cells and nothing else; every hidden cell reads
- * the same whether or not a mine is under it. Mines appear only once it is
- * over.
- */
+/** What the client may see: mines stay out until the round is over. */
 export function minesweeperView(round: MinesweeperRound): MinesweeperView {
   const total = round.cols * round.rows;
   const mines = new Set(round.mines ?? []);
@@ -525,8 +441,6 @@ export function minesweeperView(round: MinesweeperRound): MinesweeperView {
     cells.push(CELL_HIDDEN);
   }
 
-  // A cleared board shows every mine flagged, which is what the real game does
-  // on the last click rather than making you place the final flags by hand.
   const shownFlags =
     round.status === "cleared" ? [...mines].sort((a, b) => a - b) : [...flags].sort((a, b) => a - b);
 
@@ -544,11 +458,4 @@ export function minesweeperView(round: MinesweeperRound): MinesweeperView {
     startedAt: round.startedAt,
     endedAt: round.endedAt,
   };
-}
-
-/** Seconds on the clock: from the first click to the last, or to `now` while live. */
-export function minesweeperElapsedMs(round: MinesweeperRound, now: Date): number {
-  if (!round.startedAt) return 0;
-  const end = round.endedAt ? Date.parse(round.endedAt) : now.getTime();
-  return Math.max(0, end - Date.parse(round.startedAt));
 }

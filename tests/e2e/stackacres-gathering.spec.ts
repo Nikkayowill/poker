@@ -1,8 +1,6 @@
 import { expect, test, type Page } from "./fixtures";
 import { admitGuest, enterFarm, grantAccess, openSave, standAt, tapSettledWorld as tapWorld, unlockAdmin } from "./farm";
 
-/** What a player sees when they gather: felled trees, mined boulders and walk-through bushes. The server rules are in the wood and mining specs. */
-
 interface Handle {
   scene: {
     farmerPoint: () => { x: number; y: number };
@@ -13,17 +11,11 @@ interface Handle {
   };
 }
 
-/** Where things stand on the Homestead (public/stackacres-td/areas/homestead/area.json).
- *  Four trees are the named wood nodes, spread over the yard. */
 const TREE_3 = { x: 744, y: 502 };
-/** A tile beside tree 3's trunk, and the tile under tree 4's trunk. */
 const TREE_3_OUTER = { x: 762, y: 500 };
 const TREE_4_FOOT = { x: 144, y: 736 };
-/** Bush 2 of the four berried ones, which are the forage nodes (lib/stackacres/forage.ts). Open grass either side. */
 const BUSH = { x: 344, y: 206 };
-/** Bush 1, picked by the forage test below so the walk-through test above keeps its own. */
 const FORAGE_BUSH = { x: 312, y: 206 };
-/** A tile inside the farmhouse's footprint, whose blocks run tiles 11 to 21 across and 15 to 20 down. */
 const HOUSE_WALL = { x: 264, y: 280 };
 
 test.use({ viewport: { width: 932, height: 430 } });
@@ -31,7 +23,6 @@ test.use({ viewport: { width: 932, height: 430 } });
 type SceneMethod = keyof Handle["scene"];
 type SceneResult<M extends SceneMethod> = ReturnType<Handle["scene"][M]>;
 
-/** Calls one of the dev-handle scene methods in the page. */
 function sceneCall<M extends SceneMethod>(page: Page, method: M, ...args: Parameters<Handle["scene"][M]>): Promise<SceneResult<M>> {
   return page.evaluate(
     ([name, list]) => {
@@ -42,7 +33,6 @@ function sceneCall<M extends SceneMethod>(page: Page, method: M, ...args: Parame
   ) as Promise<SceneResult<M>>;
 }
 
-/** How many swings a tree or boulder still owes, off the server's own snapshot. */
 async function hitsLeft(page: Page, list: "woodNodes" | "stoneNodes", nodeId: string): Promise<number> {
   const view = (await (await page.request.get("/api/stackacres")).json()) as Record<string, { nodeId: string; hitsRemaining: number; ready: boolean }[] | undefined>;
   const node = view[list]?.find((candidate) => candidate.nodeId === nodeId);
@@ -55,18 +45,14 @@ test("felling a tree in the game leaves nothing behind, and only that tree goes"
   await openSave(page);
   expect(await sceneCall(page, "nodeDrawn", "tree:homestead-3")).toBe("standing");
 
-  // Only the trunk tile blocks; the ground beside it is open.
   expect(await sceneCall(page, "isBlockedAt", TREE_3)).toBe(true);
   expect(await sceneCall(page, "isBlockedAt", TREE_3_OUTER)).toBe(false);
   await standAt(page, "homestead", { x: TREE_3.x, y: TREE_3.y + 40 });
-  // The trunk BASE, not the canopy, which sits well above where the click should land.
   await tapWorld(page, TREE_3);
 
-  // No popup: each tap is one swing. The next tap waits for the server to count this one.
   await expect.poll(() => hitsLeft(page, "woodNodes", "homestead-3"), { timeout: 10_000 }).toBe(2);
   expect(await sceneCall(page, "nodeDrawn", "tree:homestead-3")).toBe("standing");
   for (const left of [1, 0]) {
-    // A tap during a swing is ignored, so the next one waits for the blade to land.
     await expect.poll(() => sceneCall(page, "isSwinging")).toBe(false);
     await tapWorld(page, TREE_3);
     await expect.poll(() => hitsLeft(page, "woodNodes", "homestead-3"), { timeout: 10_000 }).toBe(left);
@@ -74,11 +60,9 @@ test("felling a tree in the game leaves nothing behind, and only that tree goes"
 
   await expect.poll(() => sceneCall(page, "nodeDrawn", "tree:homestead-3")).toBe("spent");
   expect(await sceneCall(page, "nodeDrawn", "tree:homestead-4")).toBe("standing");
-  // Once it is gone the trunk tile can be walked over too.
   expect(await sceneCall(page, "isBlockedAt", TREE_3)).toBe(false);
 });
 
-/** One of the yard's natural trees, on open ground with no other tree near. Its id comes from where it stands. */
 const YARD_TREE = { x: 566, y: 144, id: "homestead-tree-566-144" };
 
 test("any tree in the yard can be felled, and nothing blocks its spot", async ({ context, page }) => {
@@ -88,17 +72,14 @@ test("any tree in the yard can be felled, and nothing blocks its spot", async ({
   expect(await sceneCall(page, "nodeDrawn", tag)).toBe("standing");
   expect(await hitsLeft(page, "woodNodes", YARD_TREE.id)).toBe(3);
 
-  // One row below the trunk.
   await standAt(page, "homestead", { x: YARD_TREE.x, y: YARD_TREE.y + 20 });
   for (const left of [2, 1, 0]) {
     await expect.poll(() => sceneCall(page, "isSwinging")).toBe(false);
-    // He walks to the trunk and the camera follows, so the point is read again for every swing.
     await tapWorld(page, YARD_TREE);
     await expect.poll(() => hitsLeft(page, "woodNodes", YARD_TREE.id), { timeout: 10_000 }).toBe(left);
   }
   await expect.poll(() => sceneCall(page, "nodeDrawn", tag)).toBe("spent");
 
-  // The trunk is three tiles wide while it stands; with the tree gone none of them blocks.
   let blockedTiles = 0;
   for (const dx of [-1, 0, 1]) {
     if (await sceneCall(page, "isBlockedAt", { x: YARD_TREE.x + dx * 16, y: YARD_TREE.y })) blockedTiles++;
@@ -130,7 +111,6 @@ test("a bush is walked through, and a house wall still stops you", async ({ cont
   expect(await sceneCall(page, "isBlockedAt", BUSH)).toBe(false);
   expect(await sceneCall(page, "isBlockedAt", HOUSE_WALL)).toBe(true);
 
-  // A tap on the bush itself is a pick, from whichever side he is nearest. To cross it he is sent to bare ground past it.
   await standAt(page, "homestead", { x: BUSH.x - 40, y: BUSH.y + 10 });
   const beyond = { x: BUSH.x + 40, y: BUSH.y + 10 };
   await tapWorld(page, beyond);
@@ -143,9 +123,6 @@ test("a bush is walked through, and a house wall still stops you", async ({ cont
 });
 
 test("a farmer who is not tired leaves the berry bush alone", async ({ context, page }) => {
-  // Berries give energy up to the half-way mark and nothing past it, so a new farm, which starts full, gets
-  // "Not hungry" and the bush stays standing. The picking rules are in lib/stackacres/forage.test.ts and the
-  // service tests.
   await admitGuest(context);
   await openSave(page);
   expect(await sceneCall(page, "nodeDrawn", "forage:homestead-1")).toBe("standing");
@@ -159,6 +136,5 @@ test("a farmer who is not tired leaves the berry bush alone", async ({ context, 
     forageNodes?: { nodeId: string; ready: boolean }[];
   };
   expect(view.forageNodes?.find((node) => node.nodeId === "homestead-1")?.ready).toBe(true);
-  // And it is still walked through.
   expect(await sceneCall(page, "isBlockedAt", FORAGE_BUSH)).toBe(false);
 });

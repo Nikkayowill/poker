@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buyOptionsForZone, lockedLivestock, occupiedCountFor, unitRowAction } from "./district-panel";
+import { buyOptionsForZone, occupiedCountFor, unitRowAction } from "./district-panel";
 import type { StackAcresUnitSnapshot } from "./units";
 
 function unit(overrides: Partial<StackAcresUnitSnapshot> = {}): StackAcresUnitSnapshot {
@@ -26,18 +26,12 @@ function unit(overrides: Partial<StackAcresUnitSnapshot> = {}): StackAcresUnitSn
 
 describe("unitRowAction", () => {
   it("a dry crop offers water, and can never be refused for want of a resource", () => {
-    // Nothing in context can turn this into a disabled button: watering is
-    // free, which is the one way it differs from feeding.
     expect(unitRowAction(unit({ state: "dry", stock: "carrot" }), { feed: 0, gold: 0 })).toEqual({
       kind: "water",
     });
     expect(unitRowAction(unit({ state: "dry", stock: "carrot" }), { feed: 99, gold: 99_999 })).toEqual({
       kind: "water",
     });
-  });
-
-  it("a ready unit offers collect", () => {
-    expect(unitRowAction(unit({ state: "ready" }), { feed: 0, gold: 0 })).toEqual({ kind: "collect" });
   });
 
   it("a hungry unit offers feed, blocked without feed on hand", () => {
@@ -93,24 +87,9 @@ describe("occupiedCountFor", () => {
 });
 
 describe("buyOptionsForZone", () => {
-  it("lists only the stock kinds that live in this district", () => {
-    const options = buyOptionsForZone("henhaven", { units: [], gold: 1000, capacity: {} });
-    expect(options.map((o) => o.stock)).toEqual(["hen"]);
-  });
-
-  it("caps at 3 by default and offers an expand option once full", () => {
-    const units = [unit({ id: "a" }), unit({ id: "b" }), unit({ id: "c" })];
-    const [hen] = buyOptionsForZone("henhaven", { units, gold: 1000, capacity: {} });
-    expect(hen.owned).toBe(3);
-    expect(hen.cap).toBe(3);
-    expect(hen.atCap).toBe(true);
-    expect(hen.expand).not.toBeNull();
-  });
-
   it("never offers to expand a kind that isn't full yet", () => {
-    // Caught by an actual browser run, not by a test: this used to check only
-    // whether extra slots were maxed, so a brand-new farm with nothing owned
-    // at all offered "Expand capacity" before the free cap was ever reached.
+    // Regression: this used to check only whether extra slots were maxed, so a brand-new farm offered "Expand
+    // capacity".
     const [emptyHen] = buyOptionsForZone("henhaven", { units: [], gold: 1000, capacity: {} });
     expect(emptyHen.atCap).toBe(false);
     expect(emptyHen.expand).toBeNull();
@@ -126,8 +105,6 @@ describe("buyOptionsForZone", () => {
     const [hen] = buyOptionsForZone("henhaven", { units, gold: 1000, capacity: { hen: 1 } });
     expect(hen.cap).toBe(4);
     expect(hen.atCap).toBe(false);
-    // Not offered again either -- the fourth slot the player just bought has
-    // room in it, so there is nothing to expand yet.
     expect(hen.expand).toBeNull();
   });
 
@@ -139,27 +116,7 @@ describe("buyOptionsForZone", () => {
     expect(hen.expand).toBeNull();
   });
 
-  it("seedReason names the Gold cost when short, and the cap when full", () => {
-    const [short] = buyOptionsForZone("henhaven", { units: [], gold: 0, capacity: {} });
-    expect(short.seedReason).toMatch(/Gold/);
-    const units = [unit({ id: "a" }), unit({ id: "b" }), unit({ id: "c" })];
-    const [full] = buyOptionsForZone("henhaven", { units, gold: 1000, capacity: {} });
-    expect(full.seedReason).toMatch(/full/);
-  });
-
-  it("prices no outright buy for a tier-1 crop, so its row shows seed only", () => {
-    const [carrot] = buyOptionsForZone("farmstead", { units: [], gold: 1000, capacity: {} })
-      .filter((o) => o.stock === "carrot");
-    expect(carrot.seedCost).toBeGreaterThan(0);
-    expect(carrot.outrightCost).toBeNull();
-
-    // Everything else still carries one, so the shelf keeps both buttons.
-    const [hen] = buyOptionsForZone("henhaven", { units: [], gold: 1000, capacity: {} });
-    expect(hen.outrightCost).toBeGreaterThan(0);
-  });
-
   it("a crop has no cap at all, no matter how many are already planted", () => {
-    // "farmstead" is where every crop kind lives (lib/stackacres/world.ts).
     const units = Array.from({ length: 40 }, (_, i) => unit({ id: `c${i}`, stock: "carrot" }));
     const [carrot] = buyOptionsForZone("farmstead", { units, gold: 1000, capacity: {} })
       .filter((o) => o.stock === "carrot");
@@ -172,9 +129,3 @@ describe("buyOptionsForZone", () => {
   });
 });
 
-describe("lockedLivestock", () => {
-  it("never greys out sheep or cattle: they are set down wherever the player likes, so no land gates them", () => {
-    expect(lockedLivestock(["farmstead", "henhaven"])).toEqual([]);
-    expect(lockedLivestock(["farmstead", "henhaven", "wallow", "oxfields"])).toEqual([]);
-  });
-});

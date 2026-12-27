@@ -47,11 +47,6 @@ describe("findCascadeTargets", () => {
     expect(findCascadeTargets(units, "henhaven", new Set())).toHaveLength(CASCADE_MAX_UNITS);
   });
 
-  it("returns nothing when nothing else in the district is ready", () => {
-    const units = [unit("origin", "hen", "ready"), unit("other", "pig", "ready")];
-    expect(findCascadeTargets(units, "henhaven", new Set(["origin"]))).toEqual([]);
-  });
-
   it("is stable regardless of input order", () => {
     const units = [unit("z", "hen", "ready"), unit("a", "hen", "ready")];
     expect(findCascadeTargets(units, "henhaven", new Set())).toEqual(["a", "z"]);

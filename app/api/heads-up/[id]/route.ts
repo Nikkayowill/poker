@@ -12,14 +12,6 @@ import { readOrCreateSessionToken, withRequestSessionCookie } from "@/lib/server
 
 export const runtime = "nodejs";
 
-/**
- * One heads-up table: read it, join it (an open quick-play table, or one a
- * friend invited you to), or leave it before it deals. There's no move/act
- * action here -- once both seats fill, play happens through the ordinary
- * poker routes (app/api/games/[id]/actions, /advance) against the real
- * game_id this table dealt into, not against this table's own id.
- */
-
 const joinSchema = z.object({ action: z.literal("join") });
 const leaveSchema = z.object({ action: z.literal("leave") });
 const bodySchema = z.discriminatedUnion("action", [joinSchema, leaveSchema]);
@@ -59,10 +51,6 @@ export async function POST(
       return withRequestSessionCookie(request, NextResponse.json({ error: "Send an action." }, { status: 400 }), token);
     }
 
-    // Leaving is walking away from your own stake before anything is at
-    // risk, so a suspended account must still be able to do that -- joining
-    // (which stakes Gold) is what's gated, same posture cribbage's route
-    // takes.
     if (parsed.data.action === "join" && (await isBanned(token))) {
       return withRequestSessionCookie(
         request,

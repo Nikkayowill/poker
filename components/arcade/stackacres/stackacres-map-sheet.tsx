@@ -6,28 +6,13 @@ import clsx from "clsx";
 import { useModalDismiss } from "@/components/use-modal-dismiss";
 import { MAP_AREA_NAMES, layoutMap, mapExtent, pinPoint, type MapPin as FarmerPin } from "@/lib/stackacres/map-layout";
 
-/**
- * The world map: every outdoor place, laid out the way the gates join them, with the farmer on it.
- *
- * It is a picture and nothing else. There is nothing to tap, and nothing on it takes you anywhere: the
- * Homestead's west gate leads onto the Country Road and the road on to Town Square, the east gate to the Far
- * Field and the north trail to the Deep Woods, and you walk each of them (2026-12-18, Kayo: "a true farming
- * sim instead of a clickable menu"). The pin follows the farmer while the map is open.
- *
- * This replaced the How to Play modal and the standing hint caption (Kayo, 2026-09-17): a player who can see
- * the whole farm does not need a wall of rules.
- */
-
-export interface StackAcresMapSheetProps {
-  /** Where the farmer is right now, read fresh on every call. */
+interface StackAcresMapSheetProps {
   readPin: () => FarmerPin | null;
   onClose: () => void;
 }
 
-/** How often the pin catches up with a farmer who is walking while the map is open. */
 const PIN_REFRESH_MS = 500;
 
-/** The smallest scale the map is drawn at (screen pixels to a map tile): below it the names cannot be read. */
 const MIN_SCALE = 3;
 const MAX_SCALE = 4;
 
@@ -38,8 +23,6 @@ export function StackAcresMapSheet({ readPin, onClose }: StackAcresMapSheetProps
   const [scale, setScale] = useState(MAX_SCALE);
   const layout = useMemo(() => layoutMap(scale), [scale]);
 
-  // Fit the whole world in the box when it can be read at that size, and otherwise draw it at the smallest
-  // readable size and let it scroll.
   useLayoutEffect(() => {
     const box = scroller.current;
     if (!box) return;
@@ -49,7 +32,6 @@ export function StackAcresMapSheet({ readPin, onClose }: StackAcresMapSheetProps
       setScale(Math.max(MIN_SCALE, Math.min(MAX_SCALE, Math.floor(fit * 10) / 10)));
     };
     refit();
-    // A phone turned sideways with the map open changes the box.
     const watcher = new ResizeObserver(refit);
     watcher.observe(box);
     return () => watcher.disconnect();
@@ -60,7 +42,6 @@ export function StackAcresMapSheet({ readPin, onClose }: StackAcresMapSheetProps
     return () => window.clearInterval(timer);
   }, [readPin]);
 
-  // Open centred on the farmer: the whole world can be bigger than a phone's screen.
   const firstPin = useRef(pin);
   useEffect(() => {
     const box = scroller.current;

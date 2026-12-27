@@ -39,7 +39,6 @@ async function newFarm() {
 const NOW = "2026-12-25T12:00:00Z";
 
 describe.skipIf(!CONTAINER)("record_stackacres_payout on real Postgres", () => {
-  // The bare image has no Realtime service, which the farm revision trigger publishes to.
   beforeAll(async () => {
     await psql(`do $$ begin
       if to_regprocedure('realtime.send(jsonb,text,text,boolean)') is null then
@@ -162,13 +161,11 @@ describe.skipIf(!CONTAINER)("record_stackacres_payout on real Postgres", () => {
     expect(await value(`select influence from homestead_town_influence where profile_id = $farm`)).toBe("7");
     expect(await value(`select count(*) from stackacres_payout_receipts where profile_id = $farm`)).toBe("1");
 
-    // A reset cannot erase an obligation, even if the route's recovery raced it.
     await expect(value(`select was_reset from delete_stackacres_save($farm, 1::smallint,
       (select generation from stackacres_save_slots where owner_profile_id = $farm),
       (select rev from homestead_action_revisions where profile_id = $farm))`)).rejects.toThrow("Farm payments are still waiting");
     expect(await value(`select count(*) from stackacres_payout_receipts where profile_id = $farm and paid_at is null`)).toBe("1");
     await value(`update stackacres_payout_receipts set paid_at = now() where profile_id = $farm`);
-    // Paid receipts may be cleared with their farm.
     expect(await value(`select was_reset from delete_stackacres_save($farm, 1::smallint,
       (select generation from stackacres_save_slots where owner_profile_id = $farm),
       (select rev from homestead_action_revisions where profile_id = $farm))`)).toBe("t");
@@ -181,7 +178,6 @@ describe.skipIf(!CONTAINER)("record_stackacres_payout on real Postgres", () => {
     const farm = slot === 1 ? owner : await value(`select open_stackacres_save($farm, ${slot}::smallint, '${generation}', 'Receipt farm')`);
     await psql(`select lock_homestead_revision('${farm}')`);
     const reset = `select was_reset from delete_stackacres_save('${owner}', ${slot}::smallint, '${generation}', 0)`;
-    // More than one recovery page, including zero-net obligations.
     await psql(`insert into stackacres_payout_receipts (profile_id, kind, gross, net)
       select '${farm}', 'test', 2, case when i = 501 then 0 else 2 end from generate_series(1,501) i`);
     await expect(psql(reset)).rejects.toThrow("Farm payments are still waiting");
@@ -214,7 +210,6 @@ describe.skipIf(!CONTAINER)("record_stackacres_payout on real Postgres", () => {
     expect((await Promise.all([load(3, 1), load(3, 1)])).sort()).toEqual(["loaded", "moved"]);
     expect(await state()).toBe("7|3|2");
 
-    // The bus write failing after the barn was debited puts the goods back.
     await psql(`
       create function fail_bus_write() returns trigger language plpgsql as $$ begin raise exception 'bus write failed'; end $$;
       create trigger fail_bus_write before update on homestead_supply_bus for each row execute function fail_bus_write();

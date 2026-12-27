@@ -1,11 +1,6 @@
-/* ---- the kit ----------------------------------------------------------
-   One family of wooden plates for the Smart Action key, the small kit key, the drawer, the bag and the
-   seed wheel, cut from LimeZu's Modern User Interface (art/stackacres-td/brand/mui.py). The plates are
-   written at 2x, so every border-image below is 1:1 and nothing is scaled.
-
-   The two keys sit by the thumb; the drawer, the bag and the seed wheel open above them, right edge to
-   right edge, so a thumb that opened one is already next to its rows. Loaded after 64 so these win the
-   old belt, bag and gel-token rules without the cascade needing to be argued. */
+/* the kit  One family of wooden plates for the Smart Action key, the small kit key, the drawer,
+   the bag and the seed wheel, cut from LimeZu's Modern User Interface
+   (art/stackacres-td/brand/mui.py). */
 
 .sa-shell {
   --kit-slot: 52px;

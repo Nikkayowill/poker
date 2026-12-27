@@ -1,33 +1,6 @@
 import "server-only";
 
-/**
- * The questions Trivia Showdown actually asks, and the answers to them.
- *
- * `server-only`, for exactly the reason lib/arcade/puzzles/word-stack-answers.ts
- * is: a browser holding this file hasn't cheated one question, it's cheated
- * every match it will ever play, and this one settles real Gold. The snapshot
- * that reaches a client carries a prompt and four choices with no answerIndex,
- * which is worth nothing if the client also has the table that maps the one
- * to the other.
- *
- * That's a constraint on the import graph, not just on this file. Nothing
- * under components/ may value-import lib/pvp/trivia.ts either, since it
- * imports this; boards take their types from it with `import type`, which the
- * compiler erases. A stray value import fails the build loudly, which is the
- * behaviour we want: silence is what makes a leak expensive.
- *
- * What belongs here is facts that do not rot. No current office-holders, no
- * "largest/tallest/fastest ever", no records, nothing whose truth has a date
- * attached: a question bank is written once and read for years, and a stale
- * answer marked correct is worse than a missing question, because the player
- * who knew better is the one it punishes.
- *
- * Choices are presented in the order they are written (no per-match
- * permutation), so a bank that habitually put the answer first would teach a
- * player to tap the first button and win. trivia.test.ts asserts every
- * position carries a real share of the bank, since "vary it" is the kind of
- * discipline that decays the moment someone appends ten questions in a hurry.
- */
+/** Server-only: a browser holding the answers could win every match, and matches settle real Gold. */
 
 export interface TriviaQuestion {
   /** Stable. A live match stores ids, so renaming one orphans a match in progress. */
@@ -36,12 +9,10 @@ export interface TriviaQuestion {
   prompt: string;
   /** Exactly four, presented in this order. */
   choices: readonly [string, string, string, string];
-  /** Index into `choices`, 0-3. */
   answerIndex: number;
 }
 
 export const TRIVIA_QUESTIONS: readonly TriviaQuestion[] = [
-  /* ------------------------------------------------ general knowledge */
   {
     id: "gk-1",
     category: "General knowledge",
@@ -197,7 +168,6 @@ export const TRIVIA_QUESTIONS: readonly TriviaQuestion[] = [
     answerIndex: 1,
   },
 
-  /* ------------------------------------------------------- geography */
   {
     id: "geo-1",
     category: "Geography",
@@ -372,7 +342,6 @@ export const TRIVIA_QUESTIONS: readonly TriviaQuestion[] = [
     answerIndex: 1,
   },
 
-  /* --------------------------------------------------------- science */
   {
     id: "sci-1",
     category: "Science",
@@ -594,7 +563,6 @@ export const TRIVIA_QUESTIONS: readonly TriviaQuestion[] = [
     answerIndex: 3,
   },
 
-  /* --------------------------------------------------------- history */
   {
     id: "his-1",
     category: "History",
@@ -755,7 +723,6 @@ export const TRIVIA_QUESTIONS: readonly TriviaQuestion[] = [
     answerIndex: 2,
   },
 
-  /* ----------------------------------------------------- film and TV */
   {
     id: "flm-1",
     category: "Film & TV",
@@ -944,7 +911,6 @@ export const TRIVIA_QUESTIONS: readonly TriviaQuestion[] = [
     answerIndex: 0,
   },
 
-  /* ----------------------------------------------------------- music */
   {
     id: "mus-1",
     category: "Music",
@@ -1103,7 +1069,6 @@ export const TRIVIA_QUESTIONS: readonly TriviaQuestion[] = [
     answerIndex: 1,
   },
 
-  /* ----------------------------------------------------------- sport */
   {
     id: "spt-1",
     category: "Sport",
@@ -1266,7 +1231,6 @@ export const TRIVIA_QUESTIONS: readonly TriviaQuestion[] = [
     answerIndex: 2,
   },
 
-  /* ------------------------------------------------------------ food */
   {
     id: "fud-1",
     category: "Food & drink",
@@ -1441,7 +1405,6 @@ export const TRIVIA_QUESTIONS: readonly TriviaQuestion[] = [
     answerIndex: 1,
   },
 
-  /* -------------------------------------------------------- language */
   {
     id: "lng-1",
     category: "Language",

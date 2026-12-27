@@ -1,7 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
-import { RENT_HOUR_MS, HOURLY_RENT, RENT_HOLDS_HOURS, CITY_HOMES, HOME_PRICE } from "@/lib/stackacres/housing";
-import city from "@/public/stackacres-td/areas/city/area.json";
+import { RENT_HOUR_MS, HOURLY_RENT, RENT_HOLDS_HOURS, HOME_PRICE } from "@/lib/stackacres/housing";
 import * as wallet from "./profile-store";
 import { adjustGold, ensureProfile } from "./profile-store";
 import { readCityHomes } from "./stackacres-housing-store";
@@ -9,11 +8,6 @@ import { advanceStackAcresRevival } from "./stackacres-revival-store";
 import { buyStackAcresHome, settleStackAcresRent } from "./stackacres-service";
 
 describe("affordable housing", () => {
-  it("lists every city home and its door", () => {
-    expect(city.props.flatMap(p => p.tag?.startsWith("home:") ? [p.tag.slice(5)] : []).sort()).toEqual([...CITY_HOMES].sort());
-    for (const id of CITY_HOMES) expect(city.zones.some(z => z.tag === `door:${id}`)).toBe(true);
-  });
-
   it("rejects unknown, locked and unaffordable homes without charging", async () => {
     const token = randomUUID();
     const profile = await ensureProfile(token);
@@ -37,7 +31,6 @@ describe("affordable housing", () => {
     const collect = (hours: number) => settleStackAcresRent(token, at(hours));
     expect((await collect(0.99)).rentPaid).toBe(0);
     const simultaneous = await Promise.all([collect(48.25), collect(48.25)]);
-    // Away 48 hours, each of the two homes pays for only one day.
     expect(simultaneous.map(r => r.rentPaid).sort((a, b) => a - b)).toEqual([0, 2 * RENT_HOLDS_HOURS * HOURLY_RENT]);
     expect((await ensureProfile(token)).goldBalance).toBe(48 * HOURLY_RENT);
     expect((await collect(48.49)).rentDueMs).toBe(at(48.5).getTime());

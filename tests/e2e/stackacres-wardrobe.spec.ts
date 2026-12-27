@@ -1,12 +1,6 @@
 import { expect, test, type BrowserContext, type Page } from "./fixtures";
 import { grantAccess, pickSaveOne, unlockAdmin } from "./farm";
 
-/**
- * The farmer's wardrobe, walked in the real engine: the looking-glass in the farmhouse opens it, a new look is
- * saved and drawn on the map, it is still his look after a reload, and a first visit offers "make your farmer".
- * lib/stackacres/wardrobe/bake.test.ts pins the bake itself against build.py's own sheets.
- */
-
 interface TopdownHandle {
   scene: {
     clientPointFor: (x: number, y: number) => { x: number; y: number };
@@ -41,7 +35,6 @@ async function tapMap(page: Page, x: number, y: number) {
   await page.mouse.click(at.x, at.y);
 }
 
-/** The looking-glass prop in the farmhouse: its middle, from area.json (foot y 48, 32 tall). */
 const MIRROR = { x: 296, y: 32 };
 
 const wearingBaked = (page: Page) =>
@@ -114,8 +107,6 @@ test("a paid hat can be tried on free but not worn without buying it", async ({ 
   await expect(sheet.getByText(/Trying it on is free/)).toBeVisible();
   await expect(sheet.getByRole("button", { name: "Wear this" })).toBeDisabled();
 
-  // The server refuses it too, whatever the sheet says. Everything else in this look is the free starter set,
-  // so the only thing it can be turned down for is the hat not being owned.
   const lookWith = (hat: { item: string; colour: string }) => ({
     body: "male",
     picks: {
@@ -126,7 +117,6 @@ test("a paid hat can be tried on free but not worn without buying it", async ({ 
       hat,
     },
   });
-  // A save quotes the revision it was made from. Without it the server refuses any look, owned or not.
   const { revision: expectedRevision } = await (await context.request.get("/api/stackacres/wardrobe")).json();
   const refused = await context.request.post("/api/stackacres/wardrobe", {
     data: { action: "save-look", expectedRevision, look: lookWith({ item: "hat-bamboo-hat", colour: "cloth-brown" }) },

@@ -1,17 +1,6 @@
 /* The canvas room, and the seam between it and the DOM drawn over it. */
 
-/* The canvas host.
-   Fills .table-area and sits underneath everything in it. Nothing else in
-   this file raises a z-index: the DOM layers that have to be on top --
-   .poker-table-wrap and its seats, .table-hud, .table-feed -- already sit
-   above a z-index of 0 in their own stylesheets, so the whole HUD lands over
-   the room by being left alone.
-
-   pointer-events is the load-bearing declaration here. The canvas covers the
-   entire play area, including every seat and the felt, so without it the room
-   would swallow taps meant for the action bar's controls -- and the failure
-   would be silent, because a canvas that eats a click looks exactly like a
-   button that did not fire. */
+/* The canvas host. */
 .table-scene {
   position: absolute;
   inset: 0;
@@ -21,9 +10,9 @@
   /* Its own stacking context, so nothing inside the room can ever land
      between two DOM layers that were meant to be adjacent. */
   isolation: isolate;
-  /* Chips only live here now (see paint.ts's header); the room behind them
-     is entirely the DOM's -- .game-shell's background photo -- so the canvas
-     clears to transparent every frame and never paints its own floor at all. */
+  /* Chips only live here now (see paint.ts's header); the room behind them is entirely the DOM's --
+     .game-shell's background photo -- so the canvas clears to transparent every frame and never
+     paints its own floor at all. */
   background: transparent;
 }
 
@@ -33,51 +22,14 @@
   height: 100%;
 }
 
-/* pointer-events again, on the descendants, and this is not belt-and-braces.
-   The rule on .table-scene above is INHERITED, so it only holds while nothing
-   inside sets its own value -- and react-three-fiber's <Canvas> writes
-   `pointer-events: auto` onto both its wrapper div and the canvas element,
-   which beats an inherited `none` outright. The 2D room never tripped this
-   because it appends a bare canvas that inherits cleanly.
-
-   The symptom is the one the rule above exists to prevent, and it is quiet:
-   the room swallows taps aimed at the HUD, and a canvas that eats a click
-   looks exactly like a button that did not fire. Caught by hit-testing
-   .table-feed with elementFromPoint, which returned CANVAS under the 3D room
-   and the DOM table under the 2D one -- nothing about the screenshot differed.
-
-   Universal rather than targeted at R3F's two elements: nothing inside the
-   room may ever take input, whichever renderer built it, and naming the
-   current library's internals here would go stale the first time it changed
-   them. */
+/* pointer-events again, on the descendants, and this is not belt-and-braces. The 2D room never
+   tripped this because it appends a bare canvas that inherits cleanly. */
 .table-scene * {
   pointer-events: none;
 }
 
-/* The felt is real art again (public/pokertable/), painted by .poker-rail's
-   own CSS background -- see 06-table.css. It used to be repainted flat by
-   this canvas every frame once `.scene-lit` was applied, which is why this
-   block used to blank the CSS version out from under it: two felts stacked
-   would otherwise show as a flat green ellipse over a lit one. Now only the
-   chips are in the scene (table-scene.tsx clears to transparent and draws
-   nothing else), so there is only ever one felt, one rail and one shadow --
-   the DOM's -- and `.scene-lit` no longer needs to suppress anything here.
-
-   .poker-rail and .poker-felt still exist purely as the coordinate system
-   they always were: tests/e2e/chip-flights.spec.ts measures .pot-anchor,
-   poker-table.tsx measures .poker-table-wrap to place every seat, and
-   .poker-felt's overflow keeps the community cards clipped to the cloth. */
-
-/* This room's own "entering the room" splash -- see table-loading-splash.tsx
-   for why this exists. Full-viewport rather than scoped to .table-area:
-   nothing behind it (header, action bar) is meaningfully usable before the
-   room is seated anyway, so covering the whole screen reads as one
-   deliberate transition instead of a patch over part of it.
-
-   z-index above every other in-game layer (--z-modal tops out at 100) --
-   this is a rare, transitional, full-screen state, and nothing underneath
-   should be reachable while it's up, which pointer-events below also
-   enforces. */
+/* The felt is real art again (public/pokertable/), painted by .poker-rail's own CSS background --
+   see 06-table.css. */
 .table-loading-splash {
   position: fixed;
   inset: 0;

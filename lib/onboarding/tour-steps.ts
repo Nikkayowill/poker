@@ -1,14 +1,5 @@
 import type { DriveStep } from "driver.js";
 
-/**
- * Spotlight tour content, split by screen so the lobby half and the table
- * half can fire independently -- see useOnboardingTour. `element` selectors
- * are `data-tour` attributes rather than existing class names, so a styling
- * pass renaming a class never silently breaks a step's target.
- *
- * Copy mirrors the reviewed mockup (Artifact "Spotlight Tour"). Keep this
- * the only place tour wording lives; components just point at it.
- */
 export const LOBBY_TOUR_STEPS: DriveStep[] = [
   {
     element: '[data-tour="game-tiles"]',
@@ -59,15 +50,7 @@ export const TABLE_TOUR_STEPS: DriveStep[] = [
   },
 ];
 
-/**
- * StackAcres' half. The farm itself is a canvas (StackAcresTopdownWorld), so
- * there is no per-crop or per-NPC DOM node to point at -- `farm-world` covers
- * the whole canvas and its copy calls out what lives inside it (beds, Ray,
- * the barn) rather than inventing a selector that doesn't exist. `gold-balance`
- * is real DOM chrome pinned over that canvas. The step for the Use button points at the
- * kit key beside it, because the Use button itself fades out when there is nothing in
- * front of you to do.
- */
+/** The farm is a canvas, so `farm-world` covers all of it; there is no DOM node per bed or NPC. */
 export const STACKACRES_TOUR_STEPS: DriveStep[] = [
   {
     element: '[data-tour="sa-kit-key"]',

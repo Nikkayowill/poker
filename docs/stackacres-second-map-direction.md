@@ -462,6 +462,7 @@ Two things Kayo chose to KEEP rather than delete, both now stranded with no home
   the Oak on 2026-09-22, six days before this pass, independent of today's removal. The mechanic still compiles
   and still holds its own tests; it just has nowhere to stand a player in front of a thicket any more. Worth a
   real decision (drop it, or give it a thicket somewhere reachable) whenever that's picked back up.
+  Since then the Deep Woods and the Far Field gave it a home, and [the hunt](stackacres-hunting-design.md) replaced it.
 
 ## 8. OPEN — needs Kayo's answer before any of this is built
 

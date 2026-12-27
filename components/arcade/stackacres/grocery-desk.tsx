@@ -20,16 +20,6 @@ import { StaffPortrait } from "./grocery-art";
 import { StackAcresPixelIcon } from "./stackacres-pixel-icon";
 import type { ContractActionResult } from "./TownContractsModal";
 
-/**
- * The manager's desk at the city grocery (lib/stackacres/grocery.ts): the till, the staff, and today's Help
- * Wanted board, as one tabbed popup like the house's. The desk opens it on the till; the board on the wall opens
- * it on hiring; tapping someone at work opens it on the staff, with them picked out.
- *
- * Every number here is the server's (the view), except the till, which is worked out every second from the
- * same rates the server uses, so it climbs while the popup is open. Each press waits for the server; a refusal
- * is said under the thing that was pressed.
- */
-
 export type DeskTab = "till" | "stock" | "staff" | "hiring";
 
 const TABS: readonly { id: DeskTab; label: string; icon: LucideIcon }[] = [
@@ -39,19 +29,16 @@ const TABS: readonly { id: DeskTab; label: string; icon: LucideIcon }[] = [
   { id: "hiring", label: "Hiring", icon: UserPlus },
 ];
 
-export interface GroceryDeskProps {
+interface GroceryDeskProps {
   grocery: GroceryView;
   tab: DeskTab;
   onTab: (tab: DeskTab) => void;
-  /** Someone tapped in the shop, picked out on the staff tab. */
   focus: string | null;
   gold: number;
   inventory: StackAcresInventory;
   unlimitedGold: boolean;
   act: (action: Action) => Promise<ContractActionResult>;
-  /** The server's now in ms, which the till is read against. */
   serverNowMs: () => number;
-  /** Close the desk and start arranging the shop, with the tray open. */
   onArrange: () => void;
   onClose: () => void;
 }
@@ -93,7 +80,6 @@ export function PersonFacts({ person }: { person: StorePerson }) {
   );
 }
 
-/** The till, read again every second, against the server's clock. */
 function useTill(grocery: GroceryView, serverNowMs: () => number) {
   const [now, setNow] = useState(serverNowMs);
   useEffect(() => {
@@ -133,7 +119,6 @@ function TillTab({
   const canEmpty = till.pay > 0 || till.full;
 
   const empty = async () => {
-    // The server's own figure once it answers; the till's live estimate only stands in while waiting.
     const guess = till.pay;
     setBusy(true);
     setSaid(null);
@@ -494,7 +479,6 @@ function HiringTab({ grocery, walletGold, unlimitedGold, act }: { grocery: Groce
   );
 }
 
-/** What is still owed on the Market, with a way to pay it down from the wallet. Nothing is taken unless asked. */
 function LoanCard({
   grocery,
   walletGold,

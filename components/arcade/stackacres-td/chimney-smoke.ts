@@ -1,18 +1,15 @@
 import { inView, type CityView } from "./city-view";
 import type Phaser from "phaser";
 
-/** A chimney (or anything else that smokes), exported per area. */
 export interface Emitter {
   kind: "smoke";
   x: number;
   y: number;
 }
 
-/** Above the roofs, below the daylight tint so smoke darkens with the evening. */
 const SMOKE_DEPTH = 8_000;
 const EVERY_MS = 850;
 const LIFE_MS = 3200;
-/** Opacity in hard steps over a puff's life, the way a pixel-art animation fades. */
 const FADE = [0.9, 0.75, 0.55, 0.35, 0.15];
 
 type Keep = <T extends Phaser.GameObjects.GameObject>(object: T) => T;
@@ -24,11 +21,6 @@ interface Puff {
   y: number;
 }
 
-/**
- * Chimney smoke as a few rising, drifting, fading puffs instead of baked frames: each moves in whole art pixels,
- * up about 8px a second and east with the wind, and grows through three sizes. A small fixed pool per chimney.
- * Nothing is drawn under prefers-reduced-motion.
- */
 export class ChimneySmoke {
   private emitters: Emitter[] = [];
   private puffs: Puff[] = [];
@@ -53,7 +45,6 @@ export class ChimneySmoke {
     if (timeMs >= this.nextAt && this.emitters.length > 0) {
       this.nextAt = timeMs + EVERY_MS;
       for (const emitter of this.emitters) {
-        // Allow for the whole rise and eastward drift, including the largest puff.
         if (!view || inView(view, emitter.x - 24, emitter.y - 56, 56, 56)) this.spawn(emitter, timeMs);
       }
     }

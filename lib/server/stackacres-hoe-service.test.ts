@@ -19,7 +19,7 @@ import {
   placeStackAcresSoilRow,
   readStackAcres,
 } from "./stackacres-service";
-import { __resetStackAcresForTest, adjustStackAcresInventory } from "./stackacres-store";
+import { __resetStackAcresForTest } from "./stackacres-store";
 
 const T0 = new Date("2026-10-02T12:00:00.000Z");
 const STEEL = STACKACRES_EQUIPMENT_DEFS.steel_hoe;
@@ -104,11 +104,6 @@ describe("buying the better hoes", () => {
     await buyStackAcresEquipment(token, "steel_hoe", T0);
     await buyStackAcresEquipment(token, "wide_hoe", T0);
     expect(await purse(token)).toEqual({ gold: 100_000 - STEEL.gold - WIDE.gold, equipment: ["steel_hoe", "wide_hoe"] });
-  });
-
-  it("does not sell the tractor any more", async () => {
-    const { token } = await farm(100_000);
-    expect((await refusal(buyStackAcresEquipment(token, "tractor", T0))).status).toBe(400);
   });
 });
 

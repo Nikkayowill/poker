@@ -7,25 +7,6 @@ import type { Card as PokerCard } from "@/lib/game/types";
 import type { Card as CribCard, CribbageHandEntry } from "@/lib/cribbage/types";
 import type { CribbageBoardProps } from "./cribbage-shell";
 
-/**
- * The cribbage board: your hand, the crib/starter, the pegging pile, and the
- * reveal for the hand that just finished.
- *
- * Purely presentational, same split as every other duel board: everything on
- * screen comes out of `state` (the server's redacted, per-viewer snapshot),
- * and a click only ever emits an intent through `onMove`. There is no
- * separate "counting" UI to build; lib/cribbage/engine.ts's header explains
- * why counting has no player decisions in it at all. `lastHandSummary` is
- * just the reveal of what already happened, rendered here as a panel rather
- * than acted on.
- *
- * Card art is components/table/playing-card.tsx's, the same component the
- * poker table uses. Cribbage keeps its own {rank:1-13, suit:"S"|"H"|"D"|"C"}
- * shape in the engine (rank arithmetic is most of what scoring.ts does), so
- * `toDisplayCard` is a cosmetic adapter to the table's own card type, never
- * touched by game logic.
- */
-
 const SUITS: Record<CribCard["suit"], PokerCard["suit"]> = {
   S: "spades",
   H: "hearts",
@@ -55,7 +36,6 @@ export function CribbageBoard({ state, yourSeat, players, busy, onMove }: Cribba
         Hand {state.handNumber + 1} · {dealer ? `${dealer.displayName} deals` : "Dealing"}
         {isDealer && " (you)"}
         {state.turnRemainingMs !== null && (
-          // Re-keyed on the server's value so the countdown re-anchors to it.
           <TurnClock key={state.turnRemainingMs} ms={state.turnRemainingMs} />
         )}
       </div>
@@ -154,12 +134,6 @@ function formatClock(ms: number): string {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 }
 
-/**
- * Time left on the decision the table is waiting on. Counts down locally
- * from the last value the server sent, the same way chess-board.tsx's clock
- * does, since reads only arrive on a change or the backup poll. The server
- * alone decides when it has run out.
- */
 function TurnClock({ ms }: { ms: number }) {
   const [anchor] = useState(() => Date.now());
   const [elapsed, setElapsed] = useState(0);

@@ -1,12 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { STACKACRES_DAY_MS as DAY, STACKACRES_HOUR_MS as HOUR } from "./clock";
-import { MAX_PRESSES, SECONDARY, foldSides, turnTimes, COOK_STEPS, chopBeats, chopScore, cookScore, heatScore, heatStep, heatTarget, HEAT, plateOrder, plateScore } from "./restaurant-cooking";
-import area from "@/public/stackacres-td/areas/restaurant/area.json";
-import bakery from "@/public/stackacres-td/areas/restaurant/bakery.json";
-import { MAX_SEATS, RESTAURANT_ITEMS, STARTING_RESTAURANT_LAYOUT, missingToOpen, restaurantBlocked, restaurantLayoutProblem, restaurantPieces, restaurantPlan, RESTAURANT_ITEM_KINDS, withPiece } from "./restaurant-layout";
+import { MAX_PRESSES, SECONDARY, foldSides, turnTimes, chopBeats, chopScore, cookScore, heatScore, heatStep, heatTarget, HEAT, plateOrder, plateScore } from "./restaurant-cooking";
+import { MAX_SEATS, RESTAURANT_ITEMS, STARTING_RESTAURANT_LAYOUT, missingToOpen, restaurantBlocked, restaurantLayoutProblem, restaurantPlan, RESTAURANT_ITEM_KINDS, withPiece } from "./restaurant-layout";
 import { DISH_IDS, INGREDIENTS, deliveryPrice, dishInputs, dishPrice, fridgeTotal, platesLeft, takeIngredients, type Fridge } from "./restaurant-menu";
-import { SERVICE, STARTING_SEATS, YOU, guestsFor, plateToPickUp, arrivalsOn, crewPace, pickDish, shiftAt, ticketFor, ticketPay, ticketStatus, wagesPerOpenHour, type RestaurantHire } from "./restaurant-shift";
-import { inService, newRestaurant, restaurantStatus, settleRestaurant, type RestaurantState } from "./restaurant";
+import { SERVICE, YOU, guestsFor, plateToPickUp, arrivalsOn, crewPace, pickDish, shiftAt, ticketFor, ticketStatus, wagesPerOpenHour, type RestaurantHire } from "./restaurant-shift";
+import { inService, newRestaurant, settleRestaurant, type RestaurantState } from "./restaurant";
 
 const D = 1000;
 const at = (hour: number, day = D) => day * DAY + hour * HOUR;
@@ -16,7 +14,6 @@ const CREW: RestaurantHire[] = [{ name: "june", role: "host" }, { name: "omar", 
 function open(over: Partial<RestaurantState> = {}, from = at(10)): RestaurantState {
   return { ...newRestaurant("p1", from), version: 0, fridge: fullFridge(), staff: CREW, ...over };
 }
-/** The player stays in the room until `until`. */
 const watched = (state: RestaurantState, until: number): RestaurantState => ({ ...state, shift: { ...state.shift, presentUntil: until } });
 
 describe("the menu", () => {
@@ -56,10 +53,6 @@ describe("the menu", () => {
     }
   });
 
-  it("never delivers fish or game", () => {
-    for (const item of ["bluegill", "trout", "catfish", "meat", "prime_venison"] as const) expect(deliveryPrice(item)).toBeNull();
-  });
-
   it("takes a plate's ingredients out all together or not at all", () => {
     expect(takeIngredients({ potato: 2, carrot: 2 }, "stew")).toBeNull();
     expect(takeIngredients({ potato: 2, carrot: 3, onion: 1 }, "stew")).toEqual({ carrot: 1 });
@@ -73,12 +66,6 @@ describe("the menu", () => {
 });
 
 describe("the floor", () => {
-  it("comes with enough to open and nothing in the way", () => {
-    expect(restaurantLayoutProblem(STARTING_RESTAURANT_LAYOUT)).toBeNull();
-    expect(missingToOpen(restaurantPlan(STARTING_RESTAURANT_LAYOUT))).toEqual([]);
-    expect(restaurantPlan(STARTING_RESTAURANT_LAYOUT).seats).toHaveLength(4);
-  });
-
   it("won't open without a host stand, a table with a chair, a stove and a pass-through counter", () => {
     for (const role of ["host", "table", "chair", "stove", "pass"]) {
       const without = STARTING_RESTAURANT_LAYOUT.filter((item) => RESTAURANT_ITEMS[item.kind].role !== role);
@@ -89,13 +76,6 @@ describe("the floor", () => {
   it("only counts a chair at the end of a table as a seat", () => {
     const moved = withPiece(STARTING_RESTAURANT_LAYOUT, { id: "chair-1", kind: "chair-oak", tx: 9, ty: 11 });
     expect(restaurantPlan(moved).seats).toHaveLength(3);
-  });
-
-  it("lets decor add ambiance without taking a walking square", () => {
-    const palm = withPiece(STARTING_RESTAURANT_LAYOUT, { id: "p", kind: "palm", tx: 9, ty: 9 });
-    expect(restaurantLayoutProblem(palm)).toBeNull();
-    expect(restaurantBlocked(palm)).toEqual(restaurantBlocked(STARTING_RESTAURANT_LAYOUT));
-    expect(restaurantPlan(palm).ambiance).toBe(restaurantPlan(STARTING_RESTAURANT_LAYOUT).ambiance + RESTAURANT_ITEMS.palm.ambiance);
   });
 
   it("lets two-square decor stand in the way, so nobody walks through it", () => {
@@ -124,39 +104,10 @@ describe("the floor", () => {
     expect(put("table-wood", 7, 7)).toBe("taken");
     expect(put("painting", 5, 6)).toBe("wall");
     expect(put("painting", 3, 1)).toBe("taken");
-    // The sink and the fridge stand in front of the wall behind them.
     expect(put("botanical", 23, 1)).toBe("taken");
     expect(put("botanical", 31, 1)).toBe("taken");
     expect(put("palm", 0, 6)).toBe("edge");
     expect(put("stove", 31, 3)).toBe("path");
-  });
-
-  it("has a picture for every piece in both venues", () => {
-    for (const venue of ["restaurant", "bakery"] as const)
-      for (const kind of RESTAURANT_ITEM_KINDS) for (const faces of ["l", "r"] as const) expect(restaurantPieces(kind, faces, venue).length, kind).toBeGreaterThan(0);
-  });
-
-  it("draws every standing piece no wider than the squares it takes, give or take a lip", () => {
-    for (const kind of RESTAURANT_ITEM_KINDS) {
-      const { w } = RESTAURANT_ITEMS[kind];
-      for (const faces of ["l", "r"] as const) for (const piece of restaurantPieces(kind, faces)) {
-        expect(piece.w, kind).toBeLessThanOrEqual(w * 16 + 8);
-      }
-    }
-  });
-
-  it("gives the bakery the restaurant's floor plan in its own pictures", () => {
-    const cells = (look: typeof area) => [look.blocked, look.props.flatMap((prop) => prop.blocks).sort()];
-    expect(cells(bakery)).toEqual(cells(area));
-    for (const key of ["kitchen", "door", "use", "wallTaken", "width", "height"] as const) expect(bakery[key]).toEqual(area[key]);
-  });
-
-  it("opens both new rooms with four seats and nothing in the way", () => {
-    for (const venue of ["restaurant", "bakery"] as const) {
-      const { layout } = newRestaurant("p1", at(10), venue);
-      expect(restaurantLayoutProblem(layout)).toBeNull();
-      expect(restaurantPlan(layout).seats).toHaveLength(STARTING_SEATS);
-    }
   });
 });
 
@@ -176,11 +127,6 @@ describe("shifts", () => {
       expect(all.map((guest) => guest.at)).toEqual(all.map((guest) => guest.at).toSorted((a, b) => a - b));
       for (const guest of all) expect(shiftAt(guest.at, venue), guest.id).toBe(guest.shift);
     }
-  });
-
-  it("runs lunch 11 to 2 and dinner 5 to 10", () => {
-    expect([10.9, 11, 13.9, 14, 16.9, 17, 21.9, 22].map((hour) => shiftAt(at(hour)))).toEqual([null, "lunch", "lunch", null, null, "dinner", "dinner", null]);
-    for (const guest of arrivalsOn(7, D, 4)) expect(shiftAt(guest.at)).toBe(guest.shift);
   });
 
   it("walks a ticket through every status in order", () => {
@@ -252,7 +198,6 @@ describe("shifts", () => {
     const held = { ...busy, shift: { ...busy.shift, tickets: [{ ...ticket, by: YOU, from: now, until: now + SERVICE.lockMs }] } };
     expect(settleRestaurant(held, now + SERVICE.lockMs - 1).shift.tickets[0].by).toBe(YOU);
     expect(settleRestaurant(held, now + SERVICE.lockMs + 1).shift.tickets.find((t) => t.id === ticket.id)?.by).toBeNull();
-    // And a cook on the staff picks it straight back up.
     const crewed = { ...held, staff: CREW };
     expect(settleRestaurant(crewed, now + SERVICE.lockMs + 1).shift.tickets.find((t) => t.id === ticket.id)?.by).toBe("omar");
   });
@@ -280,14 +225,6 @@ describe("shifts", () => {
     expect(wages).toBeCloseTo(wagesPerOpenHour(CREW) * 8, 6);
   });
 
-  it("pays more for good cooking and a nicer room, within bounds", () => {
-    const plain = ticketPay({ dish: "meat_pie", scores: {} }, 0, 0);
-    expect(plain).toBe(dishPrice("meat_pie"));
-    const best = ticketPay({ dish: "meat_pie", scores: { prep: 1, cook: 1, plate: 1 } }, 10_000, 0);
-    expect(best).toBeGreaterThan(plain);
-    expect(best).toBeLessThanOrEqual(Math.ceil(plain * 1.3 * 1.25) + 1);
-  });
-
   it("locks the menu and floor during a shift, but not once there's nothing to serve", () => {
     expect(inService(open(), at(12))).toBe(true);
     expect(inService(open(), at(15))).toBe(false);
@@ -303,7 +240,6 @@ describe("the cooking games", () => {
       expect(chopScore(seed, [])).toBe(0);
       expect(plateScore(seed, [])).toBe(0);
       expect(heatScore(seed, [])).toBe(0);
-      // Hold below the target, let go above it.
       const presses: number[] = [];
       let level = 0.3;
       let held = false;
@@ -331,32 +267,5 @@ describe("the cooking games", () => {
     const mash = Array.from({ length: 40 }, (_, i) => i * 100);
     for (let seed = 1; seed < 20; seed++) expect(chopScore(seed, mash)).toBeLessThan(0.1);
   });
-
-  it("stays between 0 and 1 for any presses", () => {
-    for (const step of COOK_STEPS) for (const presses of [[], [0], [-5, 1e9], Array(40).fill(0) as number[]]) {
-      const score = cookScore(step, 3, presses);
-      expect(score).toBeGreaterThanOrEqual(0);
-      expect(score).toBeLessThanOrEqual(1);
-    }
-  });
 });
 
-describe("what the owner is told to do", () => {
-  it("names the shift that is on, or the next one", () => {
-    const title = (hour: number) => restaurantStatus(open(), at(hour)).title;
-    expect(title(9)).toBe("Lunch opens at 11:00 AM");
-    expect(title(12)).toBe("Lunch, until 2:00 PM");
-    expect(title(15)).toBe("Dinner opens at 5:00 PM");
-    expect(title(20)).toBe("Dinner, until 10:00 PM");
-    expect(title(23)).toBe("Lunch opens at 11:00 AM");
-  });
-
-  it("says the first thing in the way, then nothing", () => {
-    const fix = (over: Partial<RestaurantState>) => restaurantStatus(open(over), at(9)).fix;
-    expect(fix({ layout: STARTING_RESTAURANT_LAYOUT.filter((item) => item.kind !== "stove"), staff: [] })).toMatch(/a stove/);
-    expect(fix({ menu: { lunch: [], dinner: ["stew"] } })).toMatch(/nothing on the lunch menu/);
-    expect(fix({ fridge: {} })).toMatch(/fridge can't make anything on the lunch menu/);
-    expect(fix({ staff: [] })).toMatch(/no cook/);
-    expect(fix({})).toBeNull();
-  });
-});

@@ -1,6 +1,5 @@
 import { below, delivered, has, morning, stage, type Persona } from "../types";
 
-/** Bruno: laid-back, candid, likes simple routines and no-strings company. */
 export const BRUNO: Persona = {
   asks: { general: "How's the slow life?" },
   hello: {

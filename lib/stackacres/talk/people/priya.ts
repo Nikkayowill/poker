@@ -1,6 +1,5 @@
 import { has, type Persona } from "../types";
 
-/** Priya: cooks big suppers, tries every stall before buying, keeps a list longer than her arm. Bright and organised. */
 export const PRIYA: Persona = {
   asks: { general: "What's on the menu?", needs: "Need ingredients?" },
   hello: {

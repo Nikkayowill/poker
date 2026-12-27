@@ -6,7 +6,6 @@ import { AsyncLocalStorage } from "node:async_hooks";
 
 export const STACKACRES_SAVE_SLOT_COUNT = 3;
 
-/** One request's farm save: the generation selected by this tab, and the farm profile it resolved to once looked up. */
 interface SaveSlotScope {
   slot: number;
   generation: string;
@@ -19,10 +18,7 @@ export function currentStackAcresSaveSlot() {
   return activeSlot.getStore();
 }
 
-/**
- * The farm profile for this request's slot, looked up at most once per request. One action calls ensureProfile
- * several times (the action, then the view it answers with), and each used to look the slot up again.
- */
+/** Looked up at most once per request; one action calls ensureProfile several times. */
 export function farmProfileIdForRequest(resolve: () => Promise<string>): Promise<string> {
   const scope = activeSlot.getStore();
   if (!scope) return resolve();

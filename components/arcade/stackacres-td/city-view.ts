@@ -7,13 +7,11 @@ export function inView(view: CityView, x: number, y: number, width: number, heig
   return x <= view.right && y <= view.bottom && x + width >= view.x && y + height >= view.y;
 }
 
-/** Keep the same field of view and integer zoom while limiting touch screens to 2x. */
 export function cityResolution(dpr: number, zoom: number, maxZoom: number) {
   const scaled = Math.max(1, Math.min(zoom, maxZoom, Math.floor((zoom * 2) / dpr)));
   return { dpr: Math.min(2, (dpr * scaled) / zoom), zoom: scaled };
 }
 
-/** Only for upright, top-left anchored scenery. Keep logical visibility for taps, fades and collision. */
 export function cullScenery(image: Phaser.GameObjects.Image): void {
   const willRender = image.willRender;
   image.willRender = function (camera) {
@@ -22,8 +20,7 @@ export function cullScenery(image: Phaser.GameObjects.Image): void {
   };
 }
 
-/** One step down only after sustained misses, ignoring a lone stall or a tab resume.
- * Never oscillate between sizes during a visit. At 1x each art pixel still gets a pixel. */
+/** Steps down once after sustained misses, never back up during a visit, so the size cannot oscillate. */
 export class CityFrameBudget {
   private frames = 0;
   private slow = 0;

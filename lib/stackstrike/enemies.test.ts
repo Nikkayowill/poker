@@ -5,15 +5,15 @@ import { distance } from "./geometry";
 import { createState, NO_INPUT, step, STEP_SECONDS } from "./sim";
 import type { Arena, EnemyState, SimEvent, SimState } from "./types";
 import { roundDamage } from "./waves";
-import { DAMAGE_RAMP, OPERATORS } from "./content";
+import { DAMAGE_RAMP, PLAYER } from "./content";
 
 /** A bare field, so a scenario is about the zombie and not the map. */
 function field(): Arena {
-  return { width: 1400, height: 1000, walls: [], rooms: [], props: [], spawns: [{ x: 1300, y: 900 }], playerSpawn: { x: 100, y: 500 } };
+  return { width: 1400, height: 1000, ground: { key: "g", scale: 1 }, walls: [], rooms: [], props: [], spawns: [{ x: 1300, y: 900 }], playerSpawn: { x: 100, y: 500 } };
 }
 
 function scene(): SimState {
-  const state = createState(300, "vanguard", field());
+  const state = createState(300, field());
   state.wave.breakLeft = 1e9;
   return state;
 }
@@ -168,7 +168,7 @@ describe("the screamer", () => {
   });
 
   it("keeps coming round a wall instead of standing behind it", () => {
-    const state = createState(300, "vanguard", { ...field(), walls: [{ x: 160, y: 300, w: 30, h: 400 }] });
+    const state = createState(300, { ...field(), walls: [{ x: 160, y: 300, w: 30, h: 400 }] });
     state.wave.breakLeft = 1e9;
     const screamer = put(state, "screamer", 250, 500, { skillIn: 1e9 });
     const from = { ...screamer.pos };
@@ -177,7 +177,7 @@ describe("the screamer", () => {
   });
 
   it("does not scream through a wall", () => {
-    const state = createState(300, "vanguard", { ...field(), walls: [{ x: 250, y: 300, w: 30, h: 400 }] });
+    const state = createState(300, { ...field(), walls: [{ x: 250, y: 300, w: 30, h: 400 }] });
     state.wave.breakLeft = 1e9;
     put(state, "screamer", 100 + 300, 500, { skillIn: 0 });
     step(state, [NO_INPUT]);
@@ -219,7 +219,7 @@ describe("how hard the late bites hit", () => {
     for (const def of Object.values(ENEMIES)) {
       if (def.boss) continue;
       const blows = [def.damage, def.leap?.damage ?? 0, def.stomp?.damage ?? 0];
-      for (const blow of blows) expect(Math.round(blow * worst), def.id).toBeLessThan(OPERATORS.vanguard.maxHealth);
+      for (const blow of blows) expect(Math.round(blow * worst), def.id).toBeLessThan(PLAYER.maxHealth);
     }
   });
 });
@@ -262,7 +262,7 @@ describe("the Mayor", () => {
 
   /** The town's round 44 about to turn into round 45, with a player who cannot be hurt. */
   function finale(players = 1): SimState {
-    const state = createState(300, "vanguard", { ...field(), chapter: 2 }, undefined, players);
+    const state = createState(300, { ...field(), chapter: 2 }, undefined, players);
     for (const player of state.players) player.health = player.maxHealth = 1e9;
     state.wave.number = FINALE.round - 1;
     state.wave.breakLeft = STEP_SECONDS / 2;
@@ -280,7 +280,7 @@ describe("the Mayor", () => {
     step(town, [NO_INPUT]);
     expect(town.wave.number).toBe(FINALE.round);
     expect(town.wave.queue).toEqual([FINALE.boss]);
-    const farm = createState(300, "vanguard", field());
+    const farm = createState(300, field());
     farm.wave.number = FINALE.round - 1;
     farm.wave.breakLeft = STEP_SECONDS / 2;
     step(farm, [NO_INPUT]);

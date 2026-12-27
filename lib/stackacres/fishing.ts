@@ -123,7 +123,6 @@ export function isFishingNight(hour: number): boolean {
  */
 export type CastTier = "short" | "mid" | "long" | "perfect";
 
-/** Power at or above this is a perfect cast: the very top of the bar, a window of about 60ms. */
 export const PERFECT_CAST = 0.97;
 
 export function castTier(power: number): CastTier {
@@ -149,7 +148,6 @@ export const CAST_RARITY: Readonly<Record<CastTier, { readonly plain: RarityOdds
   perfect: { plain: { common: 41, uncommon: 40, rare: 17, legendary: 2 }, bait: { common: 17, uncommon: 45, rare: 35, legendary: 3 } },
 };
 
-/** What a cast can put on the hook. One is spent per baited cast. */
 export const FISHING_BAIT_ITEM = "radish";
 
 /** What the water is like when the float goes in. */

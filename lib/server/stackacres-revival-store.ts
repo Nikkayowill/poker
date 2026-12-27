@@ -3,11 +3,6 @@ import type { InstitutionId } from "@/lib/stackacres/institutions";
 import { FRESH_REVIVAL, REVIVAL_MAX_STAGE, revivalFromRows, type RevivalStages } from "@/lib/stackacres/revival";
 import { adminClient } from "./supabase-admin";
 
-/**
- * Town Revival stages (lib/stackacres/revival.ts), one row per farmer per institution in `homestead_revival`.
- * No row means stage 0. Memory mode keeps the same shape for tests and keyless dev.
- */
-
 declare global {
   var __riverRoomStackAcresRevival: Map<string, Record<InstitutionId, number>> | undefined;
 }
@@ -23,10 +18,7 @@ export async function readStackAcresRevival(profileId: string): Promise<RevivalS
   return revivalFromRows(((data ?? []) as { institution: string; stage: number | string }[]).map((row) => ({ institution: row.institution, stage: Number(row.stage) })));
 }
 
-/**
- * Moves `institution` from `expected` to `expected + 1`. Returns the new stage, or null when it was no longer at
- * `expected` (another request repaired it first), which the caller answers with a refund.
- */
+/** Null when it was no longer at `expected`: another request repaired it first, and the caller refunds. */
 export async function advanceStackAcresRevival(profileId: string, institution: InstitutionId, expected: number): Promise<number | null> {
   if (expected < 0 || expected >= REVIVAL_MAX_STAGE) return null;
   const supabase = adminClient();

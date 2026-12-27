@@ -7,17 +7,6 @@ import { claimCribbageSeat, createCribbageTableRow, __resetCribbageTablesForTest
 import { claimSitAndGoSeat, createSitAndGoTableRow, __resetSitAndGoTablesForTest } from "./sit-and-go-store";
 import { adjustGold, ensureProfile, spendGoldByProfile } from "./profile-store";
 
-/**
- * Covers the exact bug found live 2026-08-30: a heads-up table opened
- * 2026-08-26 sat in `waiting` with zero rows in heads_up_table_players (debris
- * from openHeadsUpQuickPlay's own create-new-table branch not cleaning up on
- * a failed seat claim, unlike its invite/cribbage/Sit & Go siblings -- fixed
- * alongside this file). Cancelling it through the admin console returned a
- * clean, empty "success" and the row never moved -- it "came back" on the
- * next page load because nothing had actually changed. See
- * admin-live-tables.ts's own comment on cancelWaitingPvpTable.
- */
-
 const STAKE = TIER_CONFIG["1k"].minBuyIn;
 
 async function funded(gold = 10_000) {
@@ -52,8 +41,6 @@ describe("cancelWaitingPvpTable", () => {
   it("cancels and refunds a heads-up table that never got a seat claimed -- the exact live repro", async () => {
     const host = await funded();
     await spendGoldByProfile(host.id, STAKE);
-    // Deliberately skips claimHeadsUpSeat, reproducing the orphaned row: a
-    // table stuck in 'waiting' with nobody in heads_up_table_players at all.
     const table = await createHeadsUpTableRow(host.id, "1k", STAKE, null);
 
     expect((await listWaitingPvpTables()).find((row) => row.id === table.id)?.seatedCount).toBe(0);
@@ -61,7 +48,6 @@ describe("cancelWaitingPvpTable", () => {
     const result = await cancelWaitingPvpTable("heads-up", table.id);
     expect(result).toEqual({ cancelledSeats: 1, refunded: STAKE, refundFailures: 0 });
 
-    // The whole point: it must not still be there to "come back" on a refresh.
     const listed = await listWaitingPvpTables();
     expect(listed.find((row) => row.id === table.id)).toBeUndefined();
     expect((await ensureProfile(host.token)).goldBalance).toBe(10_000);
@@ -129,7 +115,6 @@ describe("cancelWaitingPvpTable", () => {
     const table = await createHeadsUpTableRow(host.id, "1k", STAKE, null);
     await claimHeadsUpSeat(table.id, host.id, host.token, `test_stake:${host.id}`);
 
-    // Cancel it once for real, then try again on the now-cancelled table.
     await cancelWaitingPvpTable("heads-up", table.id);
     await expect(cancelWaitingPvpTable("heads-up", table.id)).rejects.toThrow();
   });

@@ -1,7 +1,6 @@
 import { displayName } from "@/lib/stackacres/display-names";
 import { SEED_SELLER } from "@/lib/stackacres/seed-seller";
 
-/** What a building or landmark is called, by the tag its prop carries. Tags with no entry get no label. */
 const TAG_NAMES: Readonly<Record<string, string>> = {
   barn: "Barn",
   workshop: "Workshop",
@@ -38,7 +37,6 @@ const TAG_NAMES: Readonly<Record<string, string>> = {
   policestation: "Police Station",
 };
 
-/** What the people who do a job for the farm are called, where a bare first name would not say who they are. */
 const ROLES: Readonly<Record<string, string>> = {
   earl: "Earl, hired hand",
   [SEED_SELLER]: "Cora, seed seller",
@@ -48,17 +46,14 @@ function titleCase(name: string): string {
   return displayName(name);
 }
 
-/** The name for a prop tag, or null when the thing is not a landmark. */
 export function nameOfTag(tag: string): string | null {
   const direct = TAG_NAMES[tag];
   if (direct) return direct;
-  // A townsfolk's house or its door: "home:mabel", "door:mabel".
   const [kind, who] = tag.split(":");
   if ((kind === "home" || kind === "door") && who) return who === "manager" ? "Market Manager's House" : `${titleCase(who)}'s House`;
   return null;
 }
 
-/** The name for a person standing on the map. */
 export function nameOfPerson(id: string): string {
   return ROLES[id] ?? titleCase(id);
 }

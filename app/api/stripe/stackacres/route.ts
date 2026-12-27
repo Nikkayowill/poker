@@ -12,12 +12,8 @@ import { hasPaidStackAcresPurchase } from "@/lib/server/stripe-store";
 export const runtime = "nodejs";
 
 /**
- * Starts the one-time StackAcres purchase. Deliberately outside the access
- * gate the rest of /api/stackacres sits behind: the people who need it are
- * the people who do not have access yet.
- *
- * Nothing here grants anything. Access is turned on by the webhook (or the
- * return-trip verify) after Stripe says the session is paid.
+ * Outside the StackAcres access gate on purpose: buyers do not have access yet. Access is granted only once Stripe
+ * says the session is paid.
  */
 export async function POST(request: NextRequest) {
   const limited = await enforceRateLimit(request, "stripe:stackacres", 5, 60 * 1000);

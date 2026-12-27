@@ -1,15 +1,3 @@
-/* Cribbage: narrows 36-duels.css's shared shell the same way 37-40 narrow it
- * for the 1v1 games -- .duel-shell, .duel-lobby, .duel-panel, .duel-tiers,
- * .duel-avatar, .duel-match, .duel-board, .duel-controls, .duel-resign and
- * .duel-result all come from there and are reused as-is. Cascades after 43
- * (the next free number), which is fine: CSS specificity here is purely
- * import order, not numeric proximity to 36-40.
- *
- * Two things cribbage needs that no 1v1 duel does, and this file's only real
- * additions: a waiting room (N-of-4 seated, a host-start button) and an
- * open-table lobby list, in place of duel-shell's challenge/accept list.
- */
-
 .crib-open-table .duel-challenge-identity strong {
   font-size: 13px;
 }

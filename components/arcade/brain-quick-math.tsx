@@ -6,7 +6,6 @@ import { Delete } from "lucide-react";
 import { SoundButton } from "@/components/arcade/sound-button";
 import { BrainStreak, useAnswerKeys, useBrainStreakRound } from "./brain-streak";
 
-/** Longest answer the pad accepts. The biggest product a long run deals stays well under this. */
 const MAX_DIGITS = 5;
 const PAD_KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9"] as const;
 
@@ -19,16 +18,6 @@ function Prompt() {
   );
 }
 
-/**
- * The answer readout and its keypad. There is no text box on purpose: a
- * phone's number keyboard has no Enter key, so answering meant tapping a
- * button, which blurred the box and closed the keyboard every problem. The
- * pad never loses anything to focus, and a physical keyboard drives the same
- * state through a window listener, so desktop players never click either.
- *
- * Keyed by round in Controls below, so a new problem starts from an empty
- * readout without an effect resetting it.
- */
 function AnswerPad({
   submit,
   busy,
@@ -77,17 +66,17 @@ function AnswerPad({
       </output>
       <div className="brain-keypad">
         {PAD_KEYS.map((digit) => (
-          <SoundButton key={digit} sound="tap" className="brain-key" disabled={disabled} onClick={() => press(digit)}>
+          <SoundButton key={digit} className="brain-key" disabled={disabled} onClick={() => press(digit)}>
             {digit}
           </SoundButton>
         ))}
-        <SoundButton sound="tap" className="brain-key brain-key-erase" disabled={disabled} onClick={erase} aria-label="Delete">
+        <SoundButton className="brain-key brain-key-erase" disabled={disabled} onClick={erase} aria-label="Delete">
           <Delete size={20} aria-hidden="true" />
         </SoundButton>
-        <SoundButton sound="tap" className="brain-key" disabled={disabled} onClick={() => press("0")}>
+        <SoundButton className="brain-key" disabled={disabled} onClick={() => press("0")}>
           0
         </SoundButton>
-        <SoundButton sound="tap" className="brain-key brain-key-go" disabled={disabled || !value} onClick={send}>
+        <SoundButton className="brain-key brain-key-go" disabled={disabled || !value} onClick={send}>
           Go
         </SoundButton>
       </div>
@@ -110,11 +99,9 @@ export function BrainQuickMath() {
   return (
     <BrainStreak
       gameId="quick-math"
-      apiPath="/api/brain-quick-math"
       title="Quick Math Sprint"
       lobbyBlurb="Sixty seconds, as many right answers as you can get. A wrong guess costs nothing but the miss — only the clock ends the run."
-      helpTitle="Quick Math Sprint"
-      helpBody={
+      help={
         <>
           <p>
             One arithmetic problem at a time, sixty seconds on the clock. Answer it and the next
@@ -128,8 +115,8 @@ export function BrainQuickMath() {
         </>
       }
       scoreNoun="correct"
-      promptSlot={<Prompt />}
-      controlsSlot={<Controls />}
+      prompt={<Prompt />}
+      controls={<Controls />}
       pressureRules={PRESSURE_RULES}
     />
   );

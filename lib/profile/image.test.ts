@@ -5,9 +5,9 @@ import { MAX_AVATAR_DIMENSION, MAX_AVATAR_PIXELS, readImageDimensions } from "./
 
 function png(width: number, height: number): Uint8Array {
   const bytes = new Uint8Array(24);
-  bytes.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], 0); // signature
-  bytes.set([0, 0, 0, 13], 8); // chunk length
-  bytes.set([0x49, 0x48, 0x44, 0x52], 12); // "IHDR"
+  bytes.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], 0);
+  bytes.set([0, 0, 0, 13], 8);
+  bytes.set([0x49, 0x48, 0x44, 0x52], 12);
   const view = new DataView(bytes.buffer);
   view.setUint32(16, width);
   view.setUint32(20, height);
@@ -25,9 +25,9 @@ function gif(width: number, height: number): Uint8Array {
 
 function jpeg(width: number, height: number): Uint8Array {
   const bytes = new Uint8Array(29);
-  bytes.set([0xff, 0xd8], 0); // SOI
-  bytes.set([0xff, 0xe0, 0x00, 0x10], 2); // APP0 marker, length 16
-  bytes.set([0xff, 0xc0, 0x00, 0x11, 0x08], 20); // SOF0 marker, length 17, precision 8
+  bytes.set([0xff, 0xd8], 0);
+  bytes.set([0xff, 0xe0, 0x00, 0x10], 2);
+  bytes.set([0xff, 0xc0, 0x00, 0x11, 0x08], 20);
   const view = new DataView(bytes.buffer);
   view.setUint16(25, height);
   view.setUint16(27, width);
@@ -75,13 +75,6 @@ describe("readImageDimensions", () => {
   });
 });
 
-/**
- * sharp is excluded from every function trace except the avatar route, so the
- * route gets it back through an outputFileTracingIncludes glob pinned to a
- * version string. Bump sharp in package.json without bumping the glob and the
- * pattern matches nothing: the build still succeeds, and the deployed route
- * throws MODULE_NOT_FOUND the first time somebody uploads an avatar.
- */
 describe("sharp file-tracing pin", () => {
   const root = process.cwd();
   const pinned = JSON.parse(readFileSync(join(root, "package.json"), "utf8")).dependencies.sharp;

@@ -1,19 +1,4 @@
-/**
- * Who works at the grocery and who shops there. Each name is also their character sheet
- * (public/stackacres-td/characters/<name>.png, built by art/stackacres-td/limezu/characters.py).
- *
- * Staff wear the store's colours so a player can tell them from shoppers at a glance: a forest-green
- * apron over a white shirt for the cashiers, the same apron with a straw cap for the produce clerks, who
- * work the market floor, and green overalls with a cap for the stockers, who carry the crates. Each is
- * their own person underneath (face, hair, build), and has a name.
- *
- * `STORE_PEOPLE` is everyone who works there or wants to. The store comes with a crew of four
- * (`STARTING_CREW`); the rest turn up on the Help Wanted board (lib/stackacres/grocery-crew.ts). It takes
- * nine to run the shop through a lunch or dinner rush: a cashier on each of the four lanes, a clerk at each
- * of the three places at the produce counter, and two stockers to keep up with the shelves (`STORE_STAFF`).
- *
- * Thirty shoppers, so a full shop at the height of a rush (thirty-odd people) is nearly all different faces.
- */
+/** Who works at the grocery and who shops there. */
 
 import type { Job } from "./work-board";
 import type { WorkerProfile } from "./work-crew";
@@ -21,13 +6,12 @@ import type { Post } from "./worksite";
 
 export interface StorePerson {
   name: string;
-  /** How they're introduced: first name and what they do. */
   label: string;
   job: Job;
   profile: WorkerProfile;
 }
 
-export interface StaffMember extends StorePerson {
+interface StaffMember extends StorePerson {
   post: Post;
 }
 
@@ -56,17 +40,10 @@ export function storePerson(name: string): StorePerson | undefined {
   return BY_NAME.get(name);
 }
 
-/** The crew the store comes with: two cashiers, a produce clerk and a stocker. */
 export const STARTING_CREW: readonly string[] = ["june", "omar", "rosa", "dale"];
 
-/** Most stockers the stockroom has room to wait by. */
 export const MAX_STOCKERS = 3;
 
-/**
- * Where each of `names` works in a store with this many tills and places at the produce counter: cashiers
- * take the tills in order, produce clerks the places at the counter, stockers wait by the stockroom. Anyone
- * without a post (more cashiers than tills) is left off, in the order given.
- */
 export function staffAtPosts(names: readonly string[], tills: number, counters: number): StaffMember[] {
   const out: StaffMember[] = [];
   let till = 0;
@@ -85,10 +62,8 @@ export function staffAtPosts(names: readonly string[], tills: number, counters: 
   return out;
 }
 
-/** The full rush crew the grocery was tuned with. */
 export const STORE_STAFF: readonly StaffMember[] = staffAtPosts(["june", "omar", "nell", "theo", "rosa", "ines", "kofi", "dale", "cole"], 4, 3);
 
-/** The townsfolk who come in to shop, in their own clothes. */
 export const STORE_SHOPPERS: readonly string[] = [
   "mabel", "priya", "gus", "hank", "lena", "tomas", "ada", "bruno", "cora", "dev", "elsie", "felix", "gemma", "hugo", "iris",
   "jonah", "kiko", "luis", "maya", "ned", "olive", "pablo", "quinn", "rhea", "sam", "tilly", "uma", "vince", "winnie", "yusuf",

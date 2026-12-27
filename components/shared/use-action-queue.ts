@@ -3,10 +3,6 @@
 import { useCallback, useState } from "react";
 import { createActionQueue, type RequestSequence } from "@/lib/ui/request-sequence";
 
-/**
- * createActionQueue for a component. `pending` is state so the board can paint
- * queued taps, and `queued()` reads the same list synchronously in a handler.
- */
 export function useActionQueue<T>(
   sequence: Pick<RequestSequence, "beginWrite">,
   run: (item: T) => Promise<boolean>,

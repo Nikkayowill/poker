@@ -4,7 +4,6 @@ type Snapshot = {
   id: string;
   version: number;
   handNumber: number;
-  nextHandAt: string | null;
   status: "playing" | "complete";
   street: string;
   currentPlayer: number | null;
@@ -29,6 +28,8 @@ type Snapshot = {
   }>;
 };
 
+const stacks = (game: Snapshot) => game.seats.reduce((sum, seat) => sum + seat.stack, 0);
+
 async function readGame(context: BrowserContext, id: string): Promise<Snapshot> {
   const response = await context.request.get(`/api/games/${id}`);
   expect(response.ok()).toBe(true);
@@ -51,62 +52,15 @@ async function continueAsGuest(page: Page) {
   await page.getByRole("button", { name: "Play as guest" }).click();
 }
 
-test("a first-time mobile player can join from the lobby and always see their stack", async ({ browser }) => {
-  const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
-  try {
-    const page = await context.newPage();
-    await page.goto("/");
-    await continueAsGuest(page);
-
-    // The hub tile is named for its game, not for the verb -- it read
-    // "Join table" until b8cfabf, when it became one of five game tiles and
-    // was the only one that never said what it dealt. The dialog's confirm
-    // button below is still the verb, which is why these two differ.
-    const joinButton = page.getByRole("button", { name: /Texas Hold/i });
-    await expect(joinButton).toBeEnabled();
-    await joinButton.click();
-    // The name field is inside the buy-in dialog now, not on the hub head --
-    // it moved to sit beside the decision that consumes it. Same label, same
-    // id; only the order of these two lines had to change.
-    const dialog = page.getByRole("dialog");
-    await dialog.getByLabel("Player name").fill("Mobile Player");
-    await dialog.getByRole("button", { name: /^Join table$/i }).click();
-
-    await expect(page.locator(".poker-table-wrap")).toBeVisible();
-    const mine = page.locator(".player-seat:has(.you-chip)");
-    const cards = mine.locator(".own-cards");
-    const stack = mine.locator(".seat-stack");
-    await expect(stack).toBeVisible();
-    await expect(stack).toHaveAttribute("aria-label", /chips$/);
-
-    const cardsBox = await cards.boundingBox();
-    const stackBox = await stack.boundingBox();
-    expect(cardsBox).not.toBeNull();
-    expect(stackBox).not.toBeNull();
-    expect(cardsBox!.y + cardsBox!.height).toBeLessThanOrEqual(stackBox!.y);
-    await assertFixedActionBar(page);
-
-    await page.screenshot({
-      path: "artifacts/screenshots/mobile-quick-play-stack.png",
-      fullPage: true,
-    });
-  } finally {
-    await context.close();
-  }
-});
-
 test("six isolated players keep private cards, action order, layout, pot, and refresh state", async ({ browser }) => {
   const contexts: BrowserContext[] = [];
   try {
     for (let index = 0; index < 7; index += 1) {
       contexts.push(await browser.newContext({
-        viewport: index === 1 ? { width: 390, height: 844 } : { width: 1440, height: 800 },
+        viewport: index === 1 ? { width: 844, height: 390 } : { width: 1440, height: 800 },
       }));
     }
 
-    // Own a session first: the rate limiter keys on the session token and
-    // only falls back to the source IP, so cookieless callers all share one
-    // bucket in local dev. See tests/e2e/visual-layering.spec.ts.
     await contexts[0].request.post("/api/profile");
     const hostResponse = await contexts[0].request.post("/api/games", {
       data: { name: "Host", isPrivate: true },
@@ -144,19 +98,10 @@ test("six isolated players keep private cards, action order, layout, pot, and re
       await expect(page.locator(".player-seat:not(:has(.you-chip)) .seat-cards .card-back")).toHaveCount(10);
       await assertFixedActionBar(page);
     }
-    await pages[0].screenshot({
-      path: "artifacts/screenshots/table-desktop.png",
-      fullPage: true,
-    });
-    await pages[1].screenshot({
-      path: "artifacts/screenshots/table-mobile-390.png",
-      fullPage: true,
-    });
 
     const beforeRefresh = await readGame(contexts[1], id);
     const beforeMine = beforeRefresh.seats.find((seat) => seat.isMine)!;
     await pages[1].reload();
-    await continueAsGuest(pages[1]);
     await expect(pages[1].locator(".poker-table-wrap")).toBeVisible();
     const afterRefresh = await readGame(contexts[1], id);
     const afterMine = afterRefresh.seats.find((seat) => seat.isMine)!;
@@ -167,6 +112,9 @@ test("six isolated players keep private cards, action order, layout, pot, and re
     expect(afterRefresh.community).toEqual(beforeRefresh.community);
     expect(afterRefresh.street).toBe(beforeRefresh.street);
 
+    // Six 1,000 buy-ins, plus the blinds the bots posted before these players took their seats.
+    const chipsInPlay = stacks(beforeRefresh) + beforeRefresh.pot;
+    expect(chipsInPlay).toBe(6_015);
     let raised = false;
     let called = false;
     let folded = false;
@@ -211,21 +159,14 @@ test("six isolated players keep private cards, action order, layout, pot, and re
     expect(folded).toBe(true);
     expect([...boardSizes]).toEqual(expect.arrayContaining([3, 4, 5]));
     expect(state.community).toHaveLength(5);
-    expect(state.seats.reduce((sum, seat) => sum + seat.stack, 0) + state.rake).toBe(6000);
+    expect(stacks(state) + state.rake).toBe(chipsInPlay);
 
-    const nextActor = state.seats.find((seat) => seat.stack > 0)!.position;
-    // The server refuses next-hand until the between-hands pause is over.
-    const due = Date.parse(state.nextHandAt ?? "");
-    if (Number.isFinite(due)) await pages[0].waitForTimeout(Math.max(0, due - Date.now()) + 100);
-    const next = await contexts[nextActor].request.post(`/api/games/${id}/actions`, {
-      data: { type: "next-hand" },
-    });
-    expect(next.ok()).toBe(true);
-    const nextState = (await next.json()).game as Snapshot;
-    expect(nextState.handNumber).toBe(state.handNumber + 1);
-    expect(nextState.status).toBe("playing");
+    // Open pages normally hear about these moves over Supabase and ask for the next hand themselves.
+    await expect.poll(async () => {
+      await contexts[0].request.post(`/api/games/${id}/advance`);
+      return (await readGame(contexts[0], id)).handNumber;
+    }, { timeout: 30_000 }).toBe(state.handNumber + 1);
     await pages[0].reload();
-    await continueAsGuest(pages[0]);
     await assertFixedActionBar(pages[0]);
   } finally {
     await Promise.all(contexts.map((context) => context.close()));

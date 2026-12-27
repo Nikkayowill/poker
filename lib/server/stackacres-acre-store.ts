@@ -3,15 +3,6 @@ import "server-only";
 import { isAcreId, type AcreId, type AcreSource, type OwnedAcre } from "@/lib/stackacres/acres";
 import { adminClient } from "./supabase-admin";
 
-/**
- * Persistence for the acres a farm owns (lib/stackacres/acres.ts), in
- * `homestead_acres`: one row per (profile, acre).
- *
- * The table only keeps what was bought or grandfathered. Where a bed or fence
- * may go is the pure `acreGate`'s call. Money moves in the service, before the
- * row exists (`buyStackAcresAcre`), so this file never touches a purse.
- */
-
 declare global {
   var __riverRoomStackAcresAcres: Map<string, Map<AcreId, AcreSource>> | undefined;
 }
@@ -48,14 +39,11 @@ export async function listStackAcresAcres(profileId: string): Promise<OwnedAcre[
   return stackAcresAcresFromBatchRows((data ?? []) as { acre_id: string; source: string }[]);
 }
 
-/** What `insertStackAcresAcre` did: wrote it, found it already owned, or found the farm's acre count moved. */
 export type AcreAddition = "added" | "owned" | "stale";
 
 /**
- * Writes one bought acre, under a per-farm lock (`add_homestead_acre`).
- * `expectedOwned` is the count the price was worked out from; when another
- * purchase landed since, the write is refused as "stale" so the caller can put
- * the price back instead of selling a later acre at an earlier price.
+ * Written under a per-farm lock (`add_homestead_acre`). `expectedOwned` is the count the price came from; if
+ * another purchase landed since, "stale" stops a later acre selling at an earlier price.
  */
 export async function insertStackAcresAcre(profileId: string, id: AcreId, expectedOwned: number): Promise<AcreAddition> {
   const supabase = adminClient();

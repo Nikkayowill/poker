@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useMemo, useState } from "react";
-import clsx from "clsx";
+import { BuildBar } from "./build-bar";
 import type { Action } from "@/lib/stackacres/farm-actions";
 import { GREENHOUSE_BUILD_GOLD, greenhouseBuildCheck } from "@/lib/stackacres/greenhouse";
 import {
@@ -19,20 +19,9 @@ import { machineItemNoun } from "@/lib/stackacres/machine-items";
 import type { ContractActionResult } from "./TownContractsModal";
 import type { GreenhouseGhost } from "./world-contract";
 
-/**
- * Putting the Greenhouse down on the Homestead (lib/stackacres/greenhouse-site.ts).
- *
- * The Workshop's card starts it. The glasshouse appears in front of the farmer, see-through over green or red
- * squares, each tap moves it, the tick builds it there and the cross gives up. Nothing is spent until the tick,
- * and a refusal puts it back and says why on the bar. Once built it stays where it was put.
- */
-
-export interface GreenhousePlaceProps {
-  /** The farmer is out on the Homestead. Everything here is off anywhere else. */
+interface GreenhousePlaceProps {
   active: boolean;
-  /** Null while the farm has none to put down. */
   greenhouse: GreenhouseSite | null;
-  /** What already stands on the yard, as map squares. */
   ground: GreenhouseGround;
   gold: number;
   unlimitedGold: boolean;
@@ -41,14 +30,12 @@ export interface GreenhousePlaceProps {
   farmerTile: () => Tile | null;
 }
 
-export interface GreenhousePlace {
-  /** The map takes taps as squares to place on instead of walking there. */
+interface GreenhousePlace {
   buildMode: boolean;
   cancel: () => void;
   onBuildTap: (tile: Tile) => void;
   ghost: GreenhouseGhost | null;
   controls: React.ReactNode;
-  /** Starts placing it, for the Workshop. Null where it cannot be started: off the Homestead or already built. */
   begin: (() => void) | null;
 }
 
@@ -56,7 +43,6 @@ export function useGreenhousePlace({ active, greenhouse, ground, gold, unlimited
   const [spot, setSpot] = useState<GreenhouseSite | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  // Leaving the Homestead, or the Greenhouse going up, puts it away.
   const [wasActive, setWasActive] = useState(active);
   if (active !== wasActive) {
     setWasActive(active);
@@ -75,7 +61,6 @@ export function useGreenhousePlace({ active, greenhouse, ground, gold, unlimited
     [inventory, gold, unlimitedGold],
   );
 
-  /** What is wrong with the spot, the farmer's square read now (he may have walked since the last tap). */
   const spotProblem = useCallback(
     (at: GreenhouseSite): string | null => {
       const farmer = farmerTile();
@@ -96,7 +81,6 @@ export function useGreenhousePlace({ active, greenhouse, ground, gold, unlimited
   const begin = useCallback(() => {
     setNotice(null);
     const farmer = farmerTile();
-    // The plan sitting just above the farmer, or the nearest spot that fits.
     const want = farmer
       ? { tx: farmer.tx - Math.floor(GREENHOUSE_TILES_WIDE / 2), ty: farmer.ty - GREENHOUSE_TILES_DEEP - 1 }
       : { tx: 36, ty: 18 };
@@ -134,37 +118,25 @@ export function useGreenhousePlace({ active, greenhouse, ground, gold, unlimited
     ...check.lines.map((line) => `${line.needed.toLocaleString()} ${machineItemNoun(line.item, line.needed)}`),
   ].join(", ");
 
-  let controls: React.ReactNode = null;
-  if (placing) {
-    controls = (
-      <div className="sa-build-bar" role="toolbar" aria-label="Placing the Greenhouse">
-        <p className={clsx("sa-build-say", (notice ?? problem) && "is-problem")}>
-          {notice ?? problem ?? (check.ok ? `Tap to move it. The tick builds the Greenhouse here for ${cost}.` : `The Greenhouse takes ${cost}, and you are short.`)}
-        </p>
-        <div className="sa-build-keys">
-          <button type="button" className="sa-cta" disabled={problem !== null || !check.ok} onClick={confirm} aria-label="Build it here">
-            ✓
-          </button>
-          <button
-            type="button"
-            className="sa-sheet-close"
-            onClick={() => {
-              setSpot(null);
-              setNotice(null);
-            }}
-            aria-label="Cancel"
-          >
-            ✕
-          </button>
-        </div>
-      </div>
-    );
-  }
-
   const cancel = () => {
     setSpot(null);
     setNotice(null);
   };
+
+  const controls = placing && (
+    <BuildBar
+      label="Placing the Greenhouse"
+      problem={notice ?? problem}
+      say={check.ok ? `Tap to move it. The tick builds the Greenhouse here for ${cost}.` : `The Greenhouse takes ${cost}, and you are short.`}
+    >
+      <button type="button" className="sa-cta" disabled={problem !== null || !check.ok} onClick={confirm} aria-label="Build it here">
+        ✓
+      </button>
+      <button type="button" className="sa-sheet-close" onClick={cancel} aria-label="Cancel">
+        ✕
+      </button>
+    </BuildBar>
+  );
 
   return {
     buildMode: placing !== null,

@@ -16,16 +16,9 @@ import {
 } from "./heads-up-service";
 import { __resetHeadsUpTablesForTest, claimHeadsUpSeat } from "./heads-up-store";
 import { __resetHeadToHeadMemory, getHeadToHeadRecords } from "./head-to-head-store";
-import { __resetLeaderboardMemory, getGameLeaderboard } from "./leaderboard-store";
+import { __leaderboardStatsForTest, __resetLeaderboardMemory } from "./leaderboard-store";
 import * as profileStore from "./profile-store";
 import { adjustGold, creditGoldByProfileLedgered, ensureProfile } from "./profile-store";
-
-/**
- * The heads-up money contract, in memory mode. Same conservation argument
- * cribbage-service.test.ts makes: no house, so the two seated players'
- * COMBINED balance must be exactly what it was before either staked
- * anything, whatever actually happened along the way.
- */
 
 const STAKE = TIER_CONFIG["1k"].minBuyIn;
 
@@ -52,7 +45,6 @@ async function pair(gold = 10_000) {
   };
 }
 
-/** This profile's memory-mode gold_ledger rows, keyed `${correlationId}:${kind}` like the real unique index. */
 function ledgerRows(profileId: string) {
   return [...(globalThis.__riverGoldLedger ?? new Map()).entries()]
     .filter(([, row]) => row.profileId === profileId)
@@ -97,8 +89,6 @@ describe("quick play", () => {
   it("never matches a seeker into their own open table", async () => {
     const { a } = await pair();
     const { table: opened } = await openHeadsUpQuickPlay(a.token, "1k");
-    // A second quick-play call from the SAME player must not "match" their
-    // own table -- that would seat one person in both chairs.
     await expect(openHeadsUpQuickPlay(a.token, "1k")).rejects.toBeInstanceOf(HeadsUpRequestError);
     const { table: stillWaiting } = await readMyHeadsUpTable(a.token);
     expect(stillWaiting?.id).toBe(opened.id);
@@ -146,8 +136,6 @@ describe("inviting a friend", () => {
     const pending = await readPendingHeadsUpInviteFor(b.id);
     expect(pending.map((t) => t.id)).toContain(table.id);
 
-    // Not the inviter's own read -- this is "invites addressed to me", not
-    // "tables I opened".
     const notMine = await readPendingHeadsUpInviteFor(a.id);
     expect(notMine.map((t) => t.id)).not.toContain(table.id);
   });
@@ -158,7 +146,7 @@ describe("inviting a friend", () => {
     await openHeadsUpInvite(a.token, "1k", b.id);
 
     const { table } = await openHeadsUpQuickPlay(seeker.token, "1k");
-    expect(table.status).toBe("waiting"); // opened their own, didn't match the reserved one
+    expect(table.status).toBe("waiting");
   });
 });
 
@@ -189,7 +177,6 @@ describe("refunds against the stake's own ledger entry", () => {
     const [stakeId, refundId] = rows.map((row) => row.key.replace(/:(debit|credit)$/, ""));
     expect(refundId).toBe(stakeId);
 
-    // What reconcileOrphanedGoldDebits would do if the stake's confirm had failed.
     const cron = await creditGoldByProfileLedgered(a.id, STAKE, stakeId, "reconciliation_refund:test");
     expect(cron).toMatchObject({ success: true, alreadyApplied: true });
     expect(await balance(a.token)).toBe(before);
@@ -226,7 +213,6 @@ describe("dealing", () => {
     expect(game?.seats.map((seat) => seat.profileId).sort()).toEqual([b.id, c.id].sort());
     // The refunded player is in neither the table nor the live game.
     expect(await balance(a.token)).toBe(aBefore + STAKE);
-    // The stale game can never be swept as a cash table.
     expect((await getStoredGame(written[0]))?.status).toBe("archived");
   });
 
@@ -250,7 +236,6 @@ describe("dealing", () => {
     const { a, b } = await pair();
     await openHeadsUpQuickPlay(a.token, "1k");
     const bBefore = await balance(b.token);
-    // tableView's profile read is the last step of the request.
     vi.spyOn(profileStore, "getPublicProfilesByIds").mockRejectedValueOnce(new Error("read failed"));
 
     await expect(openHeadsUpQuickPlay(b.token, "1k")).rejects.toThrow("read failed");
@@ -262,15 +247,6 @@ describe("dealing", () => {
 });
 
 describe("playing a match to completion", () => {
-  /**
-   * Forces the dealt game straight to a bust: seat 0 checks down a river
-   * where seat 1 is already covered for its whole stack, mirroring
-   * lib/game/heads-up.test.ts's own engine-level scenario. This exercises
-   * the SERVICE's settlement wiring (game_id lookup, seat-position ->
-   * profile mapping, the credit, the leaderboard write), not the betting
-   * rounds themselves -- those are the engine's own job and already tested
-   * in lib/game/heads-up.test.ts.
-   */
   async function forceLoserBust(gameId: string, winnerToken: string) {
     const state = await getStoredGame(gameId);
     if (!state) throw new Error("no such game");
@@ -298,8 +274,6 @@ describe("playing a match to completion", () => {
 
     const handOver = applyPlayerAction(state, { type: "check" }, winnerToken);
     await updateStoredGame(handOver, { type: "check" }, winnerToken);
-    // The match isn't flagged finished until the NEXT hand's setup runs
-    // (setupHand's funded<2 check) -- see heads-up.test.ts's own note.
     const finished = applyPlayerAction(handOver, { type: "next-hand" }, winnerToken);
     await updateStoredGame(finished, { type: "next-hand" }, winnerToken);
     return finished;
@@ -311,7 +285,6 @@ describe("playing a match to completion", () => {
     const aBefore = await balance(a.token);
     const bBefore = await balance(b.token);
 
-    // a opens (seat 0), b matches (seat 1) -- deterministic seat order.
     const { table: opened } = await openHeadsUpQuickPlay(a.token, "1k");
     const { table: matched } = await openHeadsUpQuickPlay(b.token, "1k");
     expect(matched.id).toBe(opened.id);
@@ -321,13 +294,10 @@ describe("playing a match to completion", () => {
     expect(finished.tournament?.winnerProfileId).toBe(finished.seats[0].profileId);
 
     await settleHeadsUpIfFinished(finished);
-    expect(await balance(a.token)).toBe(aBefore - STAKE + STAKE * 2); // net +STAKE
-    expect(await balance(b.token)).toBe(bBefore - STAKE); // lost their stake
-    expect(await total()).toBe(before); // zero-sum within the pair -- no house, no rake.
+    expect(await balance(a.token)).toBe(aBefore - STAKE + STAKE * 2);
+    expect(await balance(b.token)).toBe(bBefore - STAKE);
+    expect(await total()).toBe(before);
 
-    // A second settlement attempt (the actions route and the advance route
-    // can both discover the same finish) must be a safe no-op, not a second
-    // payout -- rule 2/3 in this file's own header.
     await settleHeadsUpIfFinished(finished);
     expect(await total()).toBe(before);
 
@@ -344,20 +314,15 @@ describe("playing a match to completion", () => {
 
     const state = await getStoredGame(matched.gameId!);
     if (!state) throw new Error("no such game");
-    // Leaving mid-hand is refused (engine.ts) -- simulate the between-hands
-    // window a real leave has to land in.
     state.status = "complete";
     const afterLeave = applyPlayerAction(state, { type: "leave-seat" }, a.token);
     await updateStoredGame(afterLeave, { type: "leave-seat" }, a.token);
     expect(afterLeave.seats[0].status).toBe("out");
-    // Forfeiting leaves exactly one funded seat, so it decides the match the
-    // same instant -- same eager detection heads-up.test.ts pins -- rather
-    // than waiting on a next-hand pass nobody has any reason left to trigger.
-    expect(afterLeave.tournament?.winnerProfileId).toBe(afterLeave.seats[1].profileId); // b's seat
+    expect(afterLeave.tournament?.winnerProfileId).toBe(afterLeave.seats[1].profileId);
 
     const finished = applyPlayerAction(afterLeave, { type: "next-hand" }, b.token);
     await updateStoredGame(finished, { type: "next-hand" }, b.token);
-    expect(finished.tournament?.winnerProfileId).toBe(finished.seats[1].profileId); // b's seat
+    expect(finished.tournament?.winnerProfileId).toBe(finished.seats[1].profileId);
 
     await settleHeadsUpIfFinished(finished);
     expect(await balance(b.token)).toBeGreaterThan(await balance(a.token));
@@ -374,8 +339,6 @@ describe("playing a match to completion", () => {
 
     const paid = await settleHeadsUpIfFinished(finished);
     expect(paid?.goldBalance).toBe(aBefore + STAKE);
-    // Every later action or reaction on the decided game settles again.
-    // A completed table must not pay a second pot, ledger row or not.
     expect(await settleHeadsUpIfFinished(finished)).toBeNull();
     expect(await settleHeadsUpIfFinished(finished)).toBeNull();
     expect(await balance(a.token)).toBe(aBefore + STAKE);
@@ -387,9 +350,6 @@ describe("playing a match to completion", () => {
     it("credits a win to the winner and a loss to the other seat, once qualified", async () => {
       const { a, b } = await pair();
 
-      // Three matches, same two players -- winLossRecordContract's minSample
-      // (3) has to clear before a ranked row shows up at all, same reasoning
-      // cribbage-service.test.ts's own leaderboard test loops for.
       for (let round = 0; round < 3; round += 1) {
         await openHeadsUpQuickPlay(a.token, "1k");
         const { table: matched } = await openHeadsUpQuickPlay(b.token, "1k");
@@ -397,11 +357,8 @@ describe("playing a match to completion", () => {
         await settleHeadsUpIfFinished(finished);
       }
 
-      const board = await getGameLeaderboard("heads-up", 10);
-      const aRow = board.find((row) => row.profileId === a.id);
-      expect(aRow?.stats.wins).toBe(3);
-      const bRow = board.find((row) => row.profileId === b.id);
-      expect(bRow?.stats.losses).toBe(3);
+      expect(__leaderboardStatsForTest(a.id, "heads-up")?.wins).toBe(3);
+      expect(__leaderboardStatsForTest(b.id, "heads-up")?.losses).toBe(3);
     });
   });
 });

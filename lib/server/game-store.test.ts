@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { applyPlayerAction, createGame, createHeadsUpGame } from "@/lib/game/engine";
 import type { Card } from "@/lib/game/types";
 import { TIER_CONFIG, type StakesTier } from "@/lib/game/tiers";
-import { getPlayerStanding } from "./stats-store";
+import { getLifetimeStats } from "./stats-store";
 import { ensureProfile } from "./profile-store";
 import { joinSitAndGoTable, openSitAndGoTable, readSitAndGoTableById } from "./sit-and-go-service";
 import { openHeadsUpQuickPlay, readHeadsUpTableById } from "./heads-up-service";
@@ -25,7 +25,6 @@ function dueGame() {
   game.turnDeadlineAt = new Date(0).toISOString();
   return game;
 }
-
 
 describe("game deadline persistence (memory mode)", () => {
   it("keeps ordinary snapshot reads strictly read-only", async () => {
@@ -77,10 +76,6 @@ describe("game deadline persistence (memory mode)", () => {
   });
 
   it("leaves no due turn behind, so the browser has nothing to poll for", async () => {
-    // The invariant that lets the client stop polling: after one request,
-    // whatever is on turn is either waiting on a clock that has not run out
-    // or is not there at all. If a due turn could survive a request, the
-    // browser would have to keep asking -- which is what it used to do.
     const game = dueGame();
     await createStoredGame(game);
 
@@ -95,9 +90,6 @@ describe("game deadline persistence (memory mode)", () => {
   });
 
   it("does not act for a human whose clock is still running", async () => {
-    // "Stops when human input is required" concretely: a seated human with
-    // time left must be left alone. (An *expired* human clock is a different
-    // thing -- that is the auto-fold, and it is meant to fire.)
     const token = randomUUID();
     const game = createGame(token);
     const human = game.seats.findIndex((seat) => seat.isHuman);
@@ -133,34 +125,12 @@ describe("game deadline persistence (memory mode)", () => {
     // retry case, not the race case the tests above cover.
     const second = await advanceStoredGameWithTimeouts((await getStoredGame(game.id))!);
 
-    // The second request found nothing due, because the seat it would have
-    // acted for now has a fresh deadline in the future.
     expect(second.version).toBe(first.version);
     expect((await getStoredGame(game.id))?.version).toBe(first.version);
   });
 });
 
 describe("stats recording through the real advance path (memory mode)", () => {
-  /**
-   * A regression test for a bug that hand-built fixtures in stats-store.test
-   * .ts could not have caught, because they construct an already-finished
-   * hand directly rather than reaching "complete" through this module's own
-   * advance loop.
-   *
-   * The bug: advanceTimedTurn mutates its input state in place (it calls
-   * applyTurnAction(state, action), which sets fields directly on the object
-   * it was given), so inside resolveTimedAdvance, `current` and
-   * `advanced.state` become the same reference the moment the call returns.
-   * The hook used to read `current.status` *after* that call, which means it
-   * was comparing that object's status to itself -- always false once a hand
-   * genuinely completes. A human's own action was immune (the /actions route
-   * captures its "was it already complete" flag as a boolean *before*
-   * calling into the engine), so this only ever failed when a bot's timed
-   * action was what closed the hand. Driving a whole hand through repeated,
-   * independent advanceStoredGameWithTimeouts calls -- one per simulated
-   * request, exactly like separate browsers hitting /advance -- is what
-   * exercises that path for real.
-   */
   it("records a stat when a bot's action closes the hand, not just a human's", async () => {
     const token = randomUUID();
     const game = createGame(token, "Hero");
@@ -169,10 +139,6 @@ describe("stats recording through the real advance path (memory mode)", () => {
     let current = (await getStoredGame(game.id))!;
     let guard = 0;
     while (current.status === "playing" && guard < 200) {
-      // Every seat here is a bot except the human's, so whichever seat is on
-      // turn when the deadline is checked, it is overwhelmingly a bot's
-      // action that ends up closing the hand -- which is exactly the path
-      // that silently never recorded anything.
       current.turnDeadlineAt = new Date(0).toISOString();
       await createStoredGame(current);
       current = await advanceStoredGameWithTimeouts((await getStoredGame(game.id))!);
@@ -182,8 +148,8 @@ describe("stats recording through the real advance path (memory mode)", () => {
 
     const { ensureProfile } = await import("./profile-store");
     const profile = await ensureProfile(token);
-    const standing = await getPlayerStanding(profile.id, "lifetime");
-    expect(standing?.stats.handsPlayed).toBe(1);
+    const stats = await getLifetimeStats(profile.id);
+    expect(stats?.handsPlayed).toBe(1);
   });
 });
 
@@ -203,12 +169,6 @@ describe("countActiveGames (memory mode)", () => {
 });
 
 describe("stale-table matchmaking and archival (memory mode)", () => {
-  // A short window so "stale" and "fresh" can both be produced deterministically
-  // within one test, by backdating a table's own updatedAt rather than waiting.
-  // beforeAll/afterAll, not beforeEach/afterEach: staleTableMs() is read fresh
-  // on every call (see its own comment), but an afterEach here would delete
-  // the override after the *first* test in this block and silently fall every
-  // later one back to the real 30-minute default.
   let originalStaleMs: string | undefined;
   beforeAll(() => {
     originalStaleMs = process.env.RIVER_STALE_TABLE_MS;
@@ -219,15 +179,6 @@ describe("stale-table matchmaking and archival (memory mode)", () => {
     else process.env.RIVER_STALE_TABLE_MS = originalStaleMs;
   });
 
-  // Every other test in this file (and shared memoryGames, a module-global
-  // with no per-test reset) creates its games at the default cheapest tier,
-  // and findOpenPublicGame ranks within one tier -- so each test below that
-  // asserts an *exact* winner uses its own tier, distinct from "1k" and from
-  // each other, rather than racing leftovers from the rest of the file or
-  // from earlier tests in this same block.
-  // Bought in at the tier's own amount. The default 1000 is far below a
-  // high tier's big blind, which rounds most bot stacks to zero and can open
-  // the table already "complete" with only the host funded.
   const tierGame = (tier: StakesTier) =>
     createGame(randomUUID(), "You", undefined, { tier, buyIn: TIER_CONFIG[tier].minBuyIn });
 
@@ -240,10 +191,6 @@ describe("stale-table matchmaking and archival (memory mode)", () => {
   }
 
   it("does not prefer a populated table whose only human seat has gone quiet", async () => {
-    // Older and "populated" -- the exact shape that used to win outright.
-    // Keep this beyond the production 30-minute default as well as the short
-    // test override. That makes the fixture stale even if another Vitest
-    // worker temporarily restores the process-level environment.
     const stale = backdatedGame(31 * 60_000, "500k");
     await createStoredGame(stale);
 
@@ -267,10 +214,6 @@ describe("stale-table matchmaking and archival (memory mode)", () => {
     const before = await ensureProfile(token, "Ghost");
     const game = createGame(token, "Ghost");
     game.updatedAt = new Date(Date.now() - 60_000).toISOString();
-    // The opening hand is live, so the seat has blinds in the pot. Those are
-    // played out, not lost: with every other seat a bot, the away human's
-    // blind comes back to them only if the hand's rules say so. Here we only
-    // check the credit matches what the archived state says they walked with.
     await createStoredGame(game);
 
     const archivedCount = await archiveStaleGames();
@@ -284,7 +227,6 @@ describe("stale-table matchmaking and archival (memory mode)", () => {
     expect(after.goldBalance).toBeGreaterThan(before.goldBalance);
   });
 
-  /** A river spot where the away human holds aces against an all-in bot. */
   function abandonedRiver(token: string) {
     const toCards = (values: string): Card[] => values.split(" ").map((value) => ({
       rank: value.slice(0, -1) as Card["rank"],
@@ -318,8 +260,6 @@ describe("stale-table matchmaking and archival (memory mode)", () => {
 
     await archiveStaleGames();
 
-    // The away human times out into a check, aces win the 400 pot less 4%
-    // rake, and they walk with 500 behind plus 384.
     expect((await ensureProfile(token)).goldBalance).toBe(before.goldBalance + 884);
   });
 
@@ -328,14 +268,12 @@ describe("stale-table matchmaking and archival (memory mode)", () => {
     const before = await ensureProfile(token, "Ghost");
     const game = abandonedRiver(token);
     await createStoredGame(game);
-    // A copy read before the sweep, like a request that was already in flight.
     const staleCopy = (await getStoredGame(game.id))!;
 
     await archiveStaleGames();
     const paid = (await ensureProfile(token)).goldBalance;
     expect(paid).toBe(before.goldBalance + 884);
 
-    // Leaving the archived table is refused outright.
     const archived = (await getStoredGame(game.id))!;
     expect(() => applyPlayerAction(archived, { type: "leave-seat" }, token)).toThrow(/closed/i);
 
@@ -344,7 +282,6 @@ describe("stale-table matchmaking and archival (memory mode)", () => {
     const left = applyPlayerAction(staleCopy, { type: "leave-seat" }, token);
     await expect(updateStoredGame(left, { type: "leave-seat" }, token)).rejects.toThrow(/changed/i);
 
-    // A second sweep finds nothing left to pay.
     await archiveStaleGames();
     expect((await ensureProfile(token)).goldBalance).toBe(paid);
     expect((await getStoredGame(game.id))?.status).toBe("archived");
@@ -362,11 +299,6 @@ describe("stale-table matchmaking and archival (memory mode)", () => {
     expect(dealt.status).toBe("active");
     const gameId = dealt.gameId!;
 
-    // Simulate chips pushed to seat 0 via soft play, then the whole table
-    // going idle -- exactly the exploit refunding a live stack here would
-    // open. Re-persisting directly (memory mode's createStoredGame is a
-    // plain overwrite) is the same shortcut engine.test.ts uses elsewhere
-    // to set up a scenario without playing real hands to reach it.
     const game = (await getStoredGame(gameId))!;
     game.seats[0].stack = 6000;
     game.seats[1].stack = 0;
@@ -420,13 +352,6 @@ describe("stale-table matchmaking and archival (memory mode)", () => {
   });
 
   it("refunds a heads-up match stuck 'complete' with no winner ever named, even though games.status already left 'playing'", async () => {
-    // The orphan sweepUndecidedTournaments exists for: both seats forfeited
-    // to zero (a double leave-seat, or the pre-fix corruption where the
-    // survivor's own post-decision leave zeroed them too) with nobody left
-    // for finalizeTournamentIfDecided to name winner. The underlying game
-    // is already "complete", so the ordinary games.status === "playing"
-    // sweep above never sees this row at all -- only the heads_up_tables
-    // row itself (still "active") says anything is wrong.
     const tokens = [randomUUID(), randomUUID()];
     const before = await Promise.all(tokens.map((token) => ensureProfile(token)));
 
@@ -463,7 +388,6 @@ describe("stale-table matchmaking and archival (memory mode)", () => {
     const before = await Promise.all(tokens.map((token) => ensureProfile(token)));
     const { table: opened } = await openHeadsUpQuickPlay(tokens[0], "1k");
     await openHeadsUpQuickPlay(tokens[1], "1k");
-    // Started well past the stale window, but the game itself is fresh.
     __backdateHeadsUpTableStartForTest(opened.id, new Date(Date.now() - 60_000).toISOString());
 
     await archiveStaleGames();

@@ -34,51 +34,15 @@ import { clampFrameMs } from "./world";
  *  and the BAR changes instead. */
 export const FISH_MARKER_SPAN = 0.12;
 
-/** Progress a fresh hook starts at. Off zero on purpose -- a player who
- *  fumbles the first half second still has a moment to recover, which is
- *  the difference between a mini-game and a coin flip for the young end
- *  of this audience. */
+/** Off zero so a player who fumbles the first half second can still recover. */
 export const START_PROGRESS = 0.34;
 
-/**
- * How long a fresh hook refuses to drain.
- *
- * The opening used to teach the wrong lesson. The bar was parked at the
- * bottom of the well and the fish started mid-track, so the first thing that
- * happened after the bite was the meter falling -- before the player had
- * pressed anything, and while the bar was still climbing out of the floor.
- * You were punished for the half second it took to read the screen, which is
- * exactly the half second this audience needs.
- *
- * Two fixes, and this is the second. The bar now starts UNDER THE FISH (see
- * `createFishingGaugeState`), so the opening frame is already the winning
- * shape and the rule reads off the picture. This grace covers the rest: for
- * its duration a miss costs nothing, so letting go to look is free. Gaining
- * is not graced -- holding correctly pays from frame one.
- */
 export const GRACE_MS = 450;
 
-/** Track fractions/second the capture bar may travel at, in either
- *  direction. Without a cap a long fall lands with an unrecoverable
- *  bounce. */
 const BAR_MAX_SPEED = 1.15;
-/** Upward acceleration while the player holds, and the downward pull when
- *  they let go, both in track fractions/second². Lift beats gravity by
- *  enough that a steady hold climbs, so "press to go up" reads correctly
- *  on the first try. */
 const BAR_LIFT = 4.6;
 const BAR_GRAVITY = 2.1;
 
-/**
- * How far below the well a released net sinks, as a share of its own length.
- *
- * It used to stop dead at the bottom of the track, which left it parked
- * across the lowest third of the water covering anything that swam past. A
- * player who never touched the screen landed 40% of bluegill that way -- the
- * most common fish in the pond, caught by doing nothing, which is the worst
- * thing a skill gate can do. Sinking the net clear of the water instead means
- * a hand off the screen earns exactly nothing, and the only way up is to hold.
- */
 const BAR_SINK = 1;
 
 /**
@@ -93,12 +57,9 @@ export type FishStyle = "steady" | "dart" | "sink" | "float" | "runner";
 export interface FishGaugeProfile {
   /** Capture bar length as a fraction of the track. */
   readonly barSpan: number;
-  /** Track fractions/second the fish swims toward its next spot at. */
   readonly fishSpeed: number;
-  /** How long the fish sits on a spot before picking another, in ms. */
   readonly restMinMs: number;
   readonly restMaxMs: number;
-  /** Progress/second gained at full overlap, and lost with none. */
   readonly gainPerSec: number;
   readonly drainPerSec: number;
   readonly style: FishStyle;
@@ -152,19 +113,14 @@ export const FISH_GAUGE_PROFILES: Readonly<Record<FishSpecies, FishGaugeProfile>
   marlin: profile(0.262, 0.44, [340, 850], 0.23, 0.193, "runner", 0.45),
 };
 
-export type FishingGaugePhase = "playing" | "landed" | "escaped";
+type FishingGaugePhase = "playing" | "landed" | "escaped";
 
 export interface FishingGaugeState {
   readonly species: FishSpecies;
-  /** Length of the capture bar as a fraction of the track: the species' own
-   *  span plus what Fishing adds. */
   readonly barSpan: number;
   readonly phase: FishingGaugePhase;
-  /** Bottom edge of the capture bar, 0..1 - barSpan. */
   readonly barPos: number;
-  /** Bar velocity in track fractions/second, signed up-positive. */
   readonly barVel: number;
-  /** Bottom edge of the fish marker, 0..1 - FISH_MARKER_SPAN. */
   readonly fishPos: number;
   /** Fish velocity in track fractions/second, up-positive. */
   readonly fishVel: number;
@@ -174,14 +130,8 @@ export interface FishingGaugeState {
   readonly bolting: boolean;
   /** Where the fish is currently headed, same units as `fishPos`. */
   readonly fishTarget: number;
-  /** Time left before the fish picks a new target regardless of whether it
-   *  reached this one. */
   readonly restMs: number;
-  /** 0..1. Full lands the fish, empty loses it. */
   readonly progress: number;
-  /** Wall-clock the hook has been live, and how much of it was spent with
-   *  the bar touching the fish. The scene shows the second as a streak, and
-   *  both are worth having when this loop gets tuned again. */
   readonly elapsedMs: number;
   readonly overlapMs: number;
 }
@@ -190,7 +140,6 @@ function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
 }
 
-/** Highest bottom-edge position a span of this length can sit at. */
 function maxPos(span: number): number {
   return Math.max(0, 1 - span);
 }
@@ -211,23 +160,10 @@ function rollRestMs(profile: FishGaugeProfile, random: () => number): number {
   return profile.restMinMs + random() * (profile.restMaxMs - profile.restMinMs);
 }
 
-/** The profile a species plays at. */
 export function fishGaugeProfile(species: FishSpecies): FishGaugeProfile {
   return FISH_GAUGE_PROFILES[species];
 }
 
-/**
- * A fresh hook. The fish starts mid-track already heading somewhere else, so
- * the first frame has motion in it -- and the bar starts CENTRED ON THE FISH
- * rather than parked at the bottom of the well.
- *
- * That centring is the whole opening. A player who has never seen this
- * screen gets one frame that already shows the answer: the fish sitting
- * inside the net, the meter climbing. Then the fish moves and the net falls,
- * and keeping the two together is obviously the job. Starting them apart
- * taught the opposite -- the meter fell first and the connection between the
- * press and the fill never landed. See `GRACE_MS` for the other half.
- */
 export function createFishingGaugeState(
   species: FishSpecies,
   random: () => number = Math.random,
@@ -255,11 +191,6 @@ export function createFishingGaugeState(
   };
 }
 
-/**
- * How much of the fish marker the capture bar currently covers, 0..1. This
- * is the whole scoring rule: partial cover earns partial progress, and
- * only a complete miss drains.
- */
 export function gaugeOverlap(state: FishingGaugeState): number {
   const barTop = state.barPos + state.barSpan;
   const fishTop = state.fishPos + FISH_MARKER_SPAN;
@@ -267,15 +198,6 @@ export function gaugeOverlap(state: FishingGaugeState): number {
   return clamp(covered / FISH_MARKER_SPAN, 0, 1);
 }
 
-/**
- * Advance one frame. `holding` is whether the player has the press down
- * this frame; the caller reads that off a pointer or a key and this module
- * stays out of input entirely.
- *
- * Returns a new state; a finished gauge returns itself untouched, so a
- * scene that keeps calling update through its own exit tween cannot flip a
- * landed fish back to escaped.
- */
 export function stepFishingGauge(
   state: FishingGaugeState,
   dtMs: number,
@@ -290,8 +212,6 @@ export function stepFishingGauge(
 
   const profile = fishGaugeProfile(state.species);
 
-  // Bar: accelerate, cap, integrate, and kill the velocity at either stop
-  // so a bar held against the top does not bank momentum for the release.
   const accel = holding ? BAR_LIFT - BAR_GRAVITY : -BAR_GRAVITY;
   let barVel = clamp(state.barVel + accel * dt, -BAR_MAX_SPEED, BAR_MAX_SPEED);
   const barLimit = maxPos(state.barSpan);
@@ -340,9 +260,6 @@ export function stepFishingGauge(
 
   const moved: FishingGaugeState = { ...state, barPos, barVel, fishPos, fishVel, fishTarget, restMs, tellMs, bolting };
   const overlap = gaugeOverlap(moved);
-  // Graced: a miss inside the opening window costs nothing, so the first read
-  // of the screen is free. A hit still pays, so holding correctly is never
-  // worth less than waiting.
   const graced = state.elapsedMs < GRACE_MS;
   const delta = overlap > 0 ? profile.gainPerSec * overlap * dt : graced ? 0 : -profile.drainPerSec * dt;
   const progress = clamp(moved.progress + delta, 0, 1);
@@ -356,11 +273,6 @@ export function stepFishingGauge(
   };
 }
 
-/**
- * How close the line is to snapping, 0..1, for whatever the scene wants to
- * redden or shake. Mirrors `progress` rather than adding a second tracked
- * value: one number decides the fight, so one number drives the tell.
- */
 export function gaugeTension(state: FishingGaugeState): number {
   return clamp(1 - state.progress / START_PROGRESS, 0, 1);
 }

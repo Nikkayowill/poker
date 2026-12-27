@@ -2,21 +2,12 @@ import { HOMESTEAD_CAT_GOLD } from "@/lib/stackacres/pets";
 import { expect, test, type BrowserContext, type Page } from "./fixtures";
 import { enterFarm, grantAccess, pickSaveOne, setGold, unlockAdmin } from "./farm";
 
-/**
- * The herd (lib/stackacres/herd.ts), from the outside: buy a sheep and a cow,
- * set them down, lift them, and get Wool back after the wait.
- *
- * Run the Wool test with CHRONO_DELOREAN_MODE=1 so the server clock can move.
- */
-
 test.use({ viewport: { width: 932, height: 430 } });
 
 const T = 16;
-// The open lawn south of the barn. The shared yard’s road no longer takes livestock.
 const GRASS_A = { tx: 40, ty: 32 };
 const GRASS_B = { tx: 41, ty: 32 };
 const GRASS_C = { tx: 42, ty: 32 };
-/** The south road out of the yard: road, not grass. */
 const ROAD = { tx: 31, ty: 36 };
 
 interface Scene {
@@ -82,7 +73,6 @@ async function openFarm(page: Page) {
     try {
       window.localStorage.setItem("sa-ray-welcomed", "1");
     } catch {
-      // Blocked storage: the welcome shows, and the test says so.
     }
     HTMLMediaElement.prototype.play = () => Promise.resolve();
     HTMLMediaElement.prototype.pause = () => {};
@@ -152,18 +142,15 @@ test("a bought sheep and cow wait unplaced, then stand where the rules allow", a
   const placed = await view(context, { action: "place-animal", unitId: sheep!.id, ...GRASS_A });
   expect(placed.units.find((unit) => unit.id === sheep!.id)).toMatchObject({ mapTx: GRASS_A.tx, mapTy: GRASS_A.ty });
 
-  // One animal to a square, nothing on the road, nothing off the map.
   expect((await act(context, { action: "place-animal", unitId: cow!.id, ...GRASS_A })).status()).toBe(409);
   expect((await act(context, { action: "place-animal", unitId: cow!.id, ...ROAD })).status()).toBe(400);
   expect((await act(context, { action: "place-animal", unitId: cow!.id, tx: 250, ty: 250 })).status()).toBe(400);
   expect((await read(context)).units.find((unit) => unit.id === cow!.id)?.mapTx).toBeNull();
 
-  // The same animal may move to another square, and the old one is free again.
   await view(context, { action: "place-animal", unitId: sheep!.id, ...GRASS_B });
   const cowDown = await view(context, { action: "place-animal", unitId: cow!.id, ...GRASS_A });
   expect(cowDown.units.find((unit) => unit.id === cow!.id)).toMatchObject({ mapTx: GRASS_A.tx, mapTy: GRASS_A.ty });
 
-  // Lifting one puts it back to unplaced and moves no Gold either way.
   const lifted = await view(context, { action: "pick-up-animal", unitId: sheep!.id });
   expect(lifted.units.find((unit) => unit.id === sheep!.id)?.mapTx).toBeNull();
   expect(lifted.profile.goldBalance).toBe(goldAfterBuying);
@@ -192,16 +179,13 @@ test("the herd bar opens on its own and a tap on grass sets the sheep down", asy
   await page.waitForTimeout(800);
   await page.screenshot({ path: testInfo.outputPath("herd-placed.png") });
 
-  // Done closes the bar and leaves no key on the map; the Animals sheet opens it again.
   await bar.getByRole("button", { name: "Done" }).click();
   await expect(bar).toBeHidden();
   await expect(page.getByRole("button", { name: "Herd" })).toHaveCount(0);
-  // A phone on its side keeps the Animals badge in the More drawer.
   await page.getByRole("button", { name: "More" }).click();
   await page.locator('[data-label="Animals"]').click();
   await page.getByRole("button", { name: "Move animals" }).click();
   await expect(bar).toBeVisible();
-  // A reload keeps the sheep where it stands.
   await page.reload();
   await pickSaveOne(page);
   await page.waitForFunction(() => Boolean((window as unknown as { __stackacres?: unknown }).__stackacres), null, { timeout: 60_000 });
@@ -217,8 +201,6 @@ test("a fed sheep gives Wool after its wait, and a second collect pays nothing",
 
   const bought = await view(context, { action: "buy-stock", stock: "pig" });
   const sheep = bought.units.find((unit) => unit.stock === "pig")!;
-  // Left unplaced on purpose. A sheep standing on open ground can be away for a night
-  // (lib/stackacres/herd-risk.ts) and this test is about the Wool, not the layout.
 
   // Each feeding of a sheep spends one Straw as bedding, and this one is fed twice.
   const strawGrant = await context.request.post("/api/admin/stackacres-items", { data: { profileId, item: "straw", delta: 2 } });
@@ -226,7 +208,6 @@ test("a fed sheep gives Wool after its wait, and a second collect pays nothing",
 
   const feedBought = await act(context, { action: "buy-feed", itemId: "feed_sack", quantity: 1 });
   expect(feedBought.ok(), `buy-feed: ${feedBought.status()} ${await feedBought.text()}`).toBe(true);
-  // Fed too early, a sheep says it is not hungry: it asks for food two hours in.
   expect((await act(context, { action: "feed", unitId: sheep.id })).status()).toBe(409);
 
   await act(context, { action: "collect", unitIds: [sheep.id] });
@@ -241,8 +222,6 @@ test("a fed sheep gives Wool after its wait, and a second collect pays nothing",
   const moved = await context.request.post("/api/dev/chrono-delorean", { data: { op: "advance", deltaMs: 5 * hour } });
   expect(moved.ok()).toBe(true);
 
-  // Fed at the two-hour mark it is hungry again by the time it finishes, and a hungry
-  // sheep is not collected: it is fed once more first.
   expect((await act(context, { action: "collect", unitIds: [sheep.id] })).status()).toBe(409);
   await act(context, { action: "buy-feed", itemId: "feed_sack", quantity: 1 });
   const fedAgain = await act(context, { action: "feed", unitId: sheep.id });
@@ -251,7 +230,6 @@ test("a fed sheep gives Wool after its wait, and a second collect pays nothing",
 
   let collected = await act(context, { action: "collect", unitIds: [sheep.id] });
   if (collected.status() === 409) {
-    // The wait it spent hungry is added back on, so it may need a little longer.
     await context.request.post("/api/dev/chrono-delorean", { data: { op: "advance", deltaMs: 4 * hour } });
     collected = await act(context, { action: "collect", unitIds: [sheep.id] });
   }

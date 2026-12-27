@@ -27,9 +27,6 @@ function profileWith(overrides: Partial<PlayerProfile>): PlayerProfile {
 
 describe("isSameUtcDay", () => {
   it("is a UTC boundary, not a local one", () => {
-    // 23:30 UTC and 00:30 UTC the next day are 60 minutes apart and still
-    // belong to different claim days -- which is the whole point of pinning
-    // this to UTC: the server credits on the same boundary.
     const late = new Date("2026-08-05T23:30:00.000Z");
     const early = new Date("2026-08-06T00:30:00.000Z");
     expect(isSameUtcDay(late, early)).toBe(false);
@@ -63,9 +60,6 @@ describe("dailyGoldState", () => {
   });
 
   it("says nothing to a profile that is never charged", () => {
-    // Checked before the guest and claimed branches: an unlimited profile that
-    // happens to be unregistered must not be offered a signup for Gold it can
-    // never spend.
     const profile = profileWith({ unlimitedGold: true, isRegistered: false });
     expect(dailyGoldState(profile, now)).toBe("unlimited");
   });

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { MAX_FRAME_MS, seededRandom } from "./world";
+import { MAX_FRAME_MS } from "./world";
+import { mulberry32 } from "@/lib/seeded-random";
 import { FISH_SPECIES, fishRarity, type FishSpecies } from "./fishing";
 import {
   FISH_GAUGE_PROFILES,
@@ -43,8 +44,8 @@ describe("FISH_GAUGE_PROFILES", () => {
   const landRate = (species: FishSpecies) => {
     let landed = 0;
     for (let seed = 1; seed <= 200; seed += 1) {
-      const random = seededRandom(seed);
-      const hands = seededRandom(seed + 5_000);
+      const random = mulberry32(seed);
+      const hands = mulberry32(seed + 5_000);
       let hold = false;
       let nextLook = 0;
       const end = playOut(
@@ -76,7 +77,7 @@ describe("FISH_GAUGE_PROFILES", () => {
   });
 
   it("shivers before every bolt", () => {
-    const random = seededRandom(8);
+    const random = mulberry32(8);
     let state = createFishingGaugeState("marlin", random);
     let bolts = 0;
     for (let i = 0; i < 6_000; i += 1) {
@@ -101,7 +102,7 @@ describe("FISH_GAUGE_PROFILES", () => {
 
 describe("createFishingGaugeState", () => {
   it("opens with the fish already inside the net, and the meter part-filled", () => {
-    const state = createFishingGaugeState("trout", seededRandom(7));
+    const state = createFishingGaugeState("trout", mulberry32(7));
     expect(state.phase).toBe("playing");
     expect(state.barVel).toBe(0);
     expect(state.progress).toBe(START_PROGRESS);
@@ -114,7 +115,7 @@ describe("createFishingGaugeState", () => {
 
   it("opens fully covered for every species, however short its net", () => {
     for (const species of FISH_SPECIES) {
-      const state = createFishingGaugeState(species, seededRandom(5));
+      const state = createFishingGaugeState(species, mulberry32(5));
       expect(gaugeOverlap(state)).toBe(1);
       expect(state.barPos).toBeGreaterThanOrEqual(0);
       expect(state.barPos).toBeLessThanOrEqual(1 - fishGaugeProfile(species).barSpan);
@@ -122,7 +123,7 @@ describe("createFishingGaugeState", () => {
   });
 
   it("refuses to drain through the opening grace, but still pays a hit", () => {
-    const random = seededRandom(31);
+    const random = mulberry32(31);
     // Parked at the floor with the fish up the track: nothing but misses.
     let missing = { ...createFishingGaugeState("catfish", random), barPos: 0, fishPos: 0.8 };
     for (let i = 0; i < 4; i += 1) missing = stepFishingGauge(missing, 100, false, random);
@@ -137,7 +138,7 @@ describe("createFishingGaugeState", () => {
   });
 
   it("starts the fish on the track and already heading somewhere", () => {
-    const state = createFishingGaugeState("catfish", seededRandom(11));
+    const state = createFishingGaugeState("catfish", mulberry32(11));
     expect(state.fishPos).toBeGreaterThanOrEqual(0);
     expect(state.fishPos).toBeLessThanOrEqual(1 - FISH_MARKER_SPAN);
     expect(state.fishTarget).toBeGreaterThanOrEqual(0);
@@ -147,7 +148,7 @@ describe("createFishingGaugeState", () => {
 });
 
 describe("gaugeOverlap", () => {
-  const base = createFishingGaugeState("bluegill", seededRandom(3));
+  const base = createFishingGaugeState("bluegill", mulberry32(3));
 
   it("is 1 when the bar swallows the fish whole", () => {
     expect(gaugeOverlap({ ...base, barPos: 0.3, fishPos: 0.4 })).toBe(1);
@@ -164,7 +165,7 @@ describe("gaugeOverlap", () => {
 });
 
 describe("stepFishingGauge: the bar", () => {
-  const random = seededRandom(21);
+  const random = mulberry32(21);
 
   it("climbs while held and falls once let go", () => {
     const start = createFishingGaugeState("bluegill", random);
@@ -212,7 +213,7 @@ describe("stepFishingGauge: the bar", () => {
 
 describe("stepFishingGauge: the fish", () => {
   it("stays on the track across a long fight", () => {
-    const random = seededRandom(99);
+    const random = mulberry32(99);
     let state = createFishingGaugeState("catfish", random);
     for (let i = 0; i < 2_000; i += 1) {
       state = stepFishingGauge({ ...state, phase: "playing", progress: START_PROGRESS }, FRAME_MS, i % 30 < 15, random);
@@ -224,7 +225,7 @@ describe("stepFishingGauge: the fish", () => {
 
 describe("stepFishingGauge: the outcome", () => {
   it("lands the fish for a player who keeps the bar on it", () => {
-    const random = seededRandom(5);
+    const random = mulberry32(5);
     const finished = playOut(createFishingGaugeState("bluegill", random), chaseFish, random);
     expect(finished.phase).toBe("landed");
     expect(finished.progress).toBe(1);
@@ -232,14 +233,14 @@ describe("stepFishingGauge: the outcome", () => {
   });
 
   it("loses the fish for a player who never presses", () => {
-    const random = seededRandom(5);
+    const random = mulberry32(5);
     const finished = playOut(createFishingGaugeState("bluegill", random), () => false, random);
     expect(finished.phase).toBe("escaped");
     expect(finished.progress).toBe(0);
   });
 
   it("gains on overlap and drains without it", () => {
-    const random = seededRandom(31);
+    const random = mulberry32(31);
     const base = createFishingGaugeState("trout", random);
     const covering = stepFishingGauge({ ...base, barPos: 0.3, fishPos: 0.4 }, FRAME_MS, false, random);
     expect(covering.progress).toBeGreaterThan(START_PROGRESS);
@@ -263,7 +264,7 @@ describe("stepFishingGauge: the outcome", () => {
   it("never lands a fish for a player who never presses, at any difficulty", () => {
     for (const species of FISH_SPECIES) {
       for (let seed = 1; seed <= 60; seed += 1) {
-        const random = seededRandom(seed);
+        const random = mulberry32(seed);
         const finished = playOut(createFishingGaugeState(species, random), () => false, random);
         expect(finished.phase).toBe("escaped");
       }
@@ -279,7 +280,7 @@ describe("stepFishingGauge: the outcome", () => {
   it("lands the rare fish for a player who tracks it properly", () => {
     let landed = 0;
     for (let seed = 1; seed <= 60; seed += 1) {
-      const random = seededRandom(seed);
+      const random = mulberry32(seed);
       const finished = playOut(createFishingGaugeState("catfish", random), chaseFish, random);
       if (finished.phase === "landed") landed += 1;
     }
@@ -287,7 +288,7 @@ describe("stepFishingGauge: the outcome", () => {
   });
 
   it("clamps a long frame so a stalled tab cannot decide the fight", () => {
-    const random = seededRandom(13);
+    const random = mulberry32(13);
     const base = { ...createFishingGaugeState("trout", random), barPos: 0, fishPos: 0.85 };
     const normal = stepFishingGauge(base, 100, false, random);
     const stalled = stepFishingGauge(base, 10_000, false, random);
@@ -297,7 +298,7 @@ describe("stepFishingGauge: the outcome", () => {
   });
 
   it("leaves a finished fight alone", () => {
-    const random = seededRandom(17);
+    const random = mulberry32(17);
     const landed: FishingGaugeState = { ...createFishingGaugeState("trout", random), phase: "landed", progress: 1 };
     expect(stepFishingGauge(landed, FRAME_MS, true, random)).toBe(landed);
     const escaped: FishingGaugeState = { ...createFishingGaugeState("trout", random), phase: "escaped", progress: 0 };
@@ -305,21 +306,21 @@ describe("stepFishingGauge: the outcome", () => {
   });
 
   it("ignores a zero-length frame", () => {
-    const random = seededRandom(19);
+    const random = mulberry32(19);
     const base = createFishingGaugeState("trout", random);
     expect(stepFishingGauge(base, 0, true, random)).toBe(base);
   });
 
   it("replays identically from the same seed", () => {
-    const first = playOut(createFishingGaugeState("catfish", seededRandom(77)), chaseFish, seededRandom(77));
-    const second = playOut(createFishingGaugeState("catfish", seededRandom(77)), chaseFish, seededRandom(77));
+    const first = playOut(createFishingGaugeState("catfish", mulberry32(77)), chaseFish, mulberry32(77));
+    const second = playOut(createFishingGaugeState("catfish", mulberry32(77)), chaseFish, mulberry32(77));
     expect(second).toEqual(first);
   });
 });
 
 describe("gaugeTension", () => {
   it("is 0 at or above the starting meter and 1 at slack", () => {
-    const base = createFishingGaugeState("bluegill", seededRandom(2));
+    const base = createFishingGaugeState("bluegill", mulberry32(2));
     expect(gaugeTension({ ...base, progress: START_PROGRESS })).toBe(0);
     expect(gaugeTension({ ...base, progress: 0.9 })).toBe(0);
     expect(gaugeTension({ ...base, progress: 0 })).toBe(1);
@@ -330,8 +331,8 @@ describe("gaugeTension", () => {
 describe("Fishing skill", () => {
   it("lengthens the bar a little, species by species, and changes nothing else", () => {
     for (const species of FISH_SPECIES) {
-      const plain = createFishingGaugeState(species, seededRandom(9));
-      const skilled = createFishingGaugeState(species, seededRandom(9), 10);
+      const plain = createFishingGaugeState(species, mulberry32(9));
+      const skilled = createFishingGaugeState(species, mulberry32(9), 10);
       expect(plain.barSpan).toBe(fishGaugeProfile(species).barSpan);
       expect(skilled.barSpan).toBeGreaterThan(plain.barSpan);
       expect(skilled.barSpan - plain.barSpan).toBeLessThanOrEqual(0.08);
@@ -343,10 +344,10 @@ describe("Fishing skill", () => {
   });
 
   it("is a bar the level raised, never a fish that stops moving", () => {
-    const plain = createFishingGaugeState("catfish", seededRandom(2));
-    const skilled = createFishingGaugeState("catfish", seededRandom(2), 10);
-    const a = stepFishingGauge(plain, FRAME_MS, false, seededRandom(4));
-    const b = stepFishingGauge(skilled, FRAME_MS, false, seededRandom(4));
+    const plain = createFishingGaugeState("catfish", mulberry32(2));
+    const skilled = createFishingGaugeState("catfish", mulberry32(2), 10);
+    const a = stepFishingGauge(plain, FRAME_MS, false, mulberry32(4));
+    const b = stepFishingGauge(skilled, FRAME_MS, false, mulberry32(4));
     expect(b.fishPos).toBe(a.fishPos);
   });
 
@@ -354,7 +355,7 @@ describe("Fishing skill", () => {
     const rate = (level: number) => {
       let landed = 0;
       for (let seed = 1; seed <= 60; seed += 1) {
-        const random = seededRandom(seed);
+        const random = mulberry32(seed);
         const end = playOut(createFishingGaugeState("catfish", random, level), (state) => {
           const centre = state.barPos + state.barSpan / 2;
           // A late, jittery reader: only looks every few frames.

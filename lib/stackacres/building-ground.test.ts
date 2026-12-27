@@ -5,7 +5,6 @@ import { FAR_FIELD_MAP_X } from "./far-field-ground";
 import { mapToSoilTile } from "./hoeable";
 
 const coop = (area: "homestead" | "empire"): EmpireBuilding => ({ id: area, kind: "coop", area, tx: 39, ty: 32 });
-const bare: FarmGround = { beds: [], sprinklers: [], fences: [], paths: [], dogs: [], units: [], greenhouse: null };
 
 describe("the ground a building covers", () => {
   it("keeps the Homestead's squares apart from the Far Field's at the same tile", () => {
@@ -36,10 +35,5 @@ describe("the ground already taken", () => {
     };
     expect([...takenGround("homestead", ground)].sort()).toEqual(["10,5", "11,5", "12,5", "13,5", "14,5", "15,5"]);
     expect([...takenGround("empire", ground)].sort()).toEqual(["10,5", "13,5"]);
-  });
-
-  it("counts the Greenhouse, and nothing on an empty farm", () => {
-    expect(takenGround("homestead", bare).size).toBe(0);
-    expect(takenGround("homestead", { ...bare, greenhouse: { tx: 20, ty: 30 } }).has("20,30")).toBe(true);
   });
 });

@@ -39,7 +39,7 @@ import fishArt from "@/lib/stackacres-td/fish-art.json";
 import { castSwishSound, floatPlopSound, perfectCastSound, reelSpeed, reelStop, underwaterStart, underwaterStop, waterSound } from "@/lib/audio/stackacres-sfx";
 import { paintDepths, paintShaft, paintSky, paintVignette, waterLight, waterPalette, type WaterLight, type WaterPalette } from "./fishing-water";
 
-export const FISHING_GAUGE_SCENE_KEY = "stackacres-fishing";
+const FISHING_GAUGE_SCENE_KEY = "stackacres-fishing";
 
 const ART = "/stackacres-td/fishing";
 const FALLBACK_FONT_STACK = 'ui-monospace, "SF Mono", Menlo, monospace';
@@ -84,7 +84,6 @@ export interface FishingGaugeSceneOptions {
 export interface FishingGaugeSceneCallbacks {
   /** The fish is in the net. The shell's cue to POST `catch-fish`. */
   onLanded?: (species: FishSpecies) => void;
-  /** The line went slack: no catch, no cost. */
   onEscaped?: (species: FishSpecies) => void;
   /** True once the water hides the farm, false when it starts to go back down. */
   onCovered?: (covered: boolean) => void;

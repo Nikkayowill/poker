@@ -1,19 +1,6 @@
 import type { CSSProperties } from "react";
 import type { RankTierId } from "@/lib/progression/rank";
 
-/**
- * One arcade jewel per rank tier. Each is its own cut and colour, drawn as flat
- * facets on a 64x64 grid: a dark outline, four tones of the gem's colour from
- * bright to deep, a glint and a twinkling star. Flat tones rather than
- * gradients, so the facets stay crisp at 20px and two jewels on one page never
- * share an SVG id.
- *
- * The geometry is computed once at module load from a few points per cut.
- * Bronze is a hexagon, Silver an octagon, Platinum a kite, Emerald a step cut,
- * Diamond a brilliant, Master a round amethyst, Grandmaster a ruby shield and
- * GOAT a crowned gold gem.
- */
-
 type Point = readonly [number, number];
 type Tone = 0 | 1 | 2 | 3;
 interface Facet {
@@ -22,7 +9,6 @@ interface Facet {
 }
 
 interface Palette {
-  /** Brightest to deepest facet tone. */
   tones: [string, string, string, string];
   edge: string;
   glow: string;
@@ -52,7 +38,6 @@ function regular(sides: number, radius: number, center: Point, turn = 0): Point[
   });
 }
 
-/** Light from the upper left: how bright the facet facing `angle` (radians, y down) is. */
 function toneFacing(angle: number): Tone {
   const lit = Math.cos(angle - (-Math.PI * 0.75));
   if (lit > 0.75) return 0;
@@ -61,7 +46,6 @@ function toneFacing(angle: number): Tone {
   return 3;
 }
 
-/** A ring of quads between two matching outlines, each lit by the way it faces, plus the flat top. */
 function ringCut(outer: readonly Point[], inner: readonly Point[], center: Point, top: Tone = 1): Facet[] {
   const facets: Facet[] = outer.map((from, index) => {
     const next = (index + 1) % outer.length;
@@ -142,14 +126,11 @@ const CUTS = buildCuts();
 
 const path = (points: readonly Point[]) => `M${points.map(([x, y]) => `${x} ${y}`).join("L")}Z`;
 
-export interface RankJewelProps {
+interface RankJewelProps {
   tier: RankTierId;
-  /** Pixel size of the square jewel. */
   size?: number;
-  /** Adds the glow and the twinkle. Off for tiny inline uses. */
   shine?: boolean;
   className?: string;
-  /** Read out by screen readers. Omit when the tier name is written beside it. */
   label?: string;
 }
 

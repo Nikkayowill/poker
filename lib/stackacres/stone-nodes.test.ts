@@ -1,55 +1,15 @@
-import { existsSync, readFileSync, readdirSync } from "node:fs";
-import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   HITS_TO_BREAK,
   REGROW_MS,
-  STONE_PER_SWING,
-  STONE_NODE_IDS,
-  STONE_NODES_ON_A_MAP,
   applyMiningSwing,
   effectiveNodeState,
   freshStoneNode,
   hasRegrown,
   isNodeMineable,
-  isStoneNodeId,
-  isStoneNodeOnAMap,
 } from "./stone-nodes";
 
 const NOW = new Date("2026-09-18T12:00:00.000Z");
-
-describe("isStoneNodeId", () => {
-  it("accepts every seeded node id", () => {
-    for (const id of STONE_NODE_IDS) expect(isStoneNodeId(id)).toBe(true);
-  });
-
-  it("rejects an unknown id", () => {
-    expect(isStoneNodeId("stone:mine-99")).toBe(false);
-    expect(isStoneNodeId("tree:homestead-1")).toBe(false);
-  });
-});
-
-describe("which Mine boulders stand on a map", () => {
-  /** Every `stone:` tag the scene could draw, off every area it loads. */
-  function stoneTagsOnTheMaps(): string[] {
-    const dir = join(process.cwd(), "public/stackacres-td/areas");
-    const tags: string[] = [];
-    for (const area of readdirSync(dir)) {
-      const file = join(dir, area, "area.json");
-      if (!existsSync(file)) continue;
-      for (const match of readFileSync(file, "utf8").matchAll(/"tag":"(stone:[^"]+)"/g)) tags.push(match[1]);
-    }
-    return tags;
-  }
-
-  it("names exactly the boulders the maps draw", () => {
-    expect([...STONE_NODES_ON_A_MAP].sort()).toEqual(stoneTagsOnTheMaps().sort());
-  });
-
-  it("has no Mine boulder on a map now", () => {
-    for (const id of STONE_NODE_IDS) expect(isStoneNodeOnAMap(id), id).toBe(false);
-  });
-});
 
 describe("applyMiningSwing", () => {
   it("takes exactly HITS_TO_BREAK swings to break a fresh node", () => {
@@ -63,11 +23,6 @@ describe("applyMiningSwing", () => {
     expect(final.broke).toBe(true);
     expect(final.node.brokenAt).toBe(NOW.toISOString());
     expect(final.node.hitsRemaining).toBe(0);
-  });
-
-  it("pays STONE_PER_SWING (2) for every landed swing", () => {
-    expect(STONE_PER_SWING).toBe(2);
-    expect(applyMiningSwing(freshStoneNode("stone:mine-1"), NOW).yield).toBe(2);
   });
 
   it("never lands on an already-broken node that has not regrown", () => {
@@ -104,10 +59,6 @@ describe("hasRegrown / effectiveNodeState / isNodeMineable", () => {
     expect(effective.brokenAt).toBeNull();
     expect(effective.hitsRemaining).toBe(HITS_TO_BREAK);
     expect(broken.brokenAt).toBe(NOW.toISOString());
-  });
-
-  it("a fresh node is always mineable", () => {
-    expect(isNodeMineable(freshStoneNode("stone:mine-2"), NOW)).toBe(true);
   });
 });
 

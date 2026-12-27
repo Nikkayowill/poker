@@ -14,34 +14,8 @@ import { readSessionToken } from "@/lib/server/session";
 export const runtime = "nodejs";
 
 /**
- * Chrono-DeLorean Mode's own control surface: read or move the time offset
- * applied to the CALLER'S OWN StackAcres farm. See
- * lib/server/chrono-delorean.ts for the full mechanism and its scope.
- *
- * THREE GATES, checked in order, and the first two are checked before either
- * cookie is even read:
- *
- *   1. `CHRONO_DELOREAN_ENABLED` -- off outside a non-production build with
- *      `CHRONO_DELOREAN_MODE=1` set. A disabled build answers 404 with no
- *      session lookup, no admin check and no store access at all, so this
- *      route costs a production deploy nothing beyond the boolean read.
- *   2. `isAdminAuthorized` -- the same short-lived signed admin cookie every
- *      /api/admin/* route requires (lib/server/admin-auth.ts). A 404 rather
- *      than 401/403, matching that convention: a prober gets no signal that
- *      this route exists at all.
- *   3. A real player session (`readSessionToken`) -- this is deliberately
- *      NOT an admin-picks-any-profileId endpoint the way /api/admin/gold/
- *      adjust is. Chrono-DeLorean Mode only ever time-shifts the browser's
- *      OWN farm, the same identity every other StackAcres route resolves
- *      from this same cookie -- there is no way to point it at another
- *      player's account, which is what keeps a "sandboxed" harness sandboxed
- *      rather than a second, wider admin power.
- *
- * Deliberately outside StackAcres's own access gate
- * (lib/server/stackacres-access.ts's `tokenHasStackAcresAccess`): a developer
- * testing time-shifted behavior does not need to already be granted the
- * floor, and this route moves no Gold and touches no unit -- it is pure
- * metadata about a clock.
+ * Reads or moves the time offset on the caller's own farm, never another player's. The flag and the admin cookie
+ * are checked before the session is read, and both answer 404 so a prober learns nothing.
  */
 const bodySchema = z.discriminatedUnion("op", [
   z.object({ op: z.literal("set"), offsetMs: z.number().int() }),

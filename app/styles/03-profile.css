@@ -8,13 +8,6 @@
 }
 .gold-balance strong { display: inline-block; font-size: 12px; font-weight: 750; }
 .gold-balance svg { color: var(--gold); }
-
-/* Where .gold-claim-button used to be. The navbar is a coin, a number and an
-   avatar now; the claim itself is a labelled row in the player menu beside it
-   (components/poker-app.tsx), so all that is left here is the signal that the
-   row is worth opening. 6px of gold, gently breathing -- loud enough to catch
-   the eye against a matte header, quiet enough to sit next to a balance
-   without competing with it. */
 .gold-badge-dot {
   width: 6px;
   height: 6px;
@@ -43,11 +36,7 @@
   100% { color: #f0dfaa; transform: scale(1); }
 }
 
-/* The heart in the header -- components/nav/donate-button.tsx. Same footprint
-   as .app-menu-fallback (34px round, quiet by default) so it sits evenly next
-   to the avatar/menu trigger; only on hover/focus does it warm toward the
-   brand red, since a red heart at rest would be exactly the "wash across a
-   surface" the chrome's borderless pass avoids. */
+/* The heart in the header -- components/nav/donate-button.tsx. */
 .donate-button {
   display: grid;
   place-items: center;

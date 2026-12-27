@@ -14,61 +14,23 @@ import {
   type VatContainer,
 } from "@/lib/stackacres/aging";
 
-/**
- * The Fermenting Vat's own sheet: what is sealed inside right now, how far
- * along the aging ladder it has climbed, and the button that cashes it in.
- * The vat takes no new batches (RETIRED_MACHINE_KINDS in
- * lib/stackacres/machines.ts), so there is no seal button any more.
- *
- * NOT TAILWIND, ON PURPOSE. This app has no Tailwind pipeline anywhere in
- * it -- every other surface, this one's sibling sheets included
- * (TownContractsModal), is styled through the
- * numbered plain-CSS system app/styles/CLAUDE.md documents, and Tailwind
- * utility classes here would compile to nothing without one. This sheet
- * reuses the same `sa-sheet`/`sa-cta` chrome every other StackAcres modal
- * already draws from (52-stackacres.css) and adds its own vat-specific rules
- * alongside them there, rather than introducing a second, unstyled system for
- * one component.
- *
- * A COUNTDOWN, PRESENTATION ONLY. `now` re-renders once a second purely so
- * the ticker and the tier bar animate -- the same posture
- * stackacres-farm.tsx's own 1s interval takes for machine/plot progress (see
- * its header: "No poll. Progress is a pure function of the timestamps the
- * server already sent"). The tier actually reached, and whether collecting is
- * legal at all, is recomputed here from `vat.manifest.sealedAt` exactly the
- * way the server itself computes it -- a fast-forwarded phone clock changes
- * what this sheet SHOWS, never what the server will actually pay when
- * `onCollect` is pressed.
- */
-
 export type VatActionResult =
   | {
       readonly ok: true;
-      readonly collected?: {
-        readonly quantity: number;
-        readonly tier: 1 | 2 | 3;
-        readonly stars: 1 | 2 | 3;
-        readonly multiplier: number;
-        readonly gold: number;
-      };
+      readonly collected?: { readonly tier: 1 | 2 | 3; readonly gold: number };
     }
   | { readonly ok: false; readonly message: string };
 
-export interface FermentingVatModalProps {
-  /** Null when the player has no Fermenting Vat. */
+interface FermentingVatModalProps {
   vat: VatContainer | null;
-  /** Something else on the page is already talking to the server. */
   busy: boolean;
-  /** Posts `collect-vat`. Resolves once this browser knows the outcome. */
   onCollect: () => Promise<VatActionResult>;
   onClose: () => void;
 }
 
 type Note = { readonly tone: "paid" | "refused"; readonly text: string };
 
-/** Stops a press from reaching the map underneath -- same wrapper, same
- *  reasoning, as every other StackAcres sheet (see TownContractsModal's own
- *  header on the Phaser-input trap this guards against). */
+/** Stops a press from reaching the map underneath. */
 function contain<E extends SyntheticEvent>(handler?: (event: E) => void) {
   return (event: E) => {
     event.stopPropagation();
@@ -83,9 +45,6 @@ function formatCountdown(ms: number): string {
   return `${minutes}:${seconds.toString().padStart(2, "0")}`;
 }
 
-/** One row of the ladder: reached, current, or still ahead. Pure derivation
- *  from `manifest`/`now` so the row list and the countdown above it can never
- *  disagree about which tier is which. */
 function tierRowState(
   tier: AgingTier,
   reached: AgingTier | null,
@@ -111,9 +70,6 @@ export function FermentingVatModal({
 
   const manifest = vat?.manifest ?? null;
 
-  // Ticks once a second only while there is something aging to animate --
-  // same "don't run a clock with nothing to show for it" guard
-  // stackacres-farm.tsx's own interval takes.
   useEffect(() => {
     if (!manifest) return;
     const id = window.setInterval(() => setNow(Date.now()), 1000);

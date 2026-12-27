@@ -1,7 +1,6 @@
-/* The dropdown behind the avatar. See components/nav/menu.tsx.
-   Last in the cascade and entirely self-contained: it introduces its own
-   selectors rather than overriding anything above, so its own responsive
-   rules live here too instead of in 12-responsive.css. */
+/* The dropdown behind the avatar. Last in the cascade and entirely self-contained: it introduces
+   its own selectors rather than overriding anything above, so its own responsive rules live here
+   too instead of in 12-responsive.css. */
 
 .app-menu { position: relative; }
 
@@ -48,8 +47,6 @@
   animation: app-menu-in .12s ease-out both;
 }
 
-.app-menu-panel-start { right: auto; left: 0; }
-
 @keyframes app-menu-in {
   from { opacity: 0; transform: translateY(-4px); }
 }
@@ -83,9 +80,8 @@
 
 .app-menu-item svg { flex-shrink: 0; opacity: .75; }
 
-/* aria-disabled, not :disabled -- the row keeps its place in the arrow-key
-   ring so it can still be read out (see components/nav/menu.tsx). It just
-   stops looking like something that will do anything. */
+/* aria-disabled, not :disabled -- the row keeps its place in the arrow-key ring so it can still be
+   read out (see components/nav/menu.tsx). */
 .app-menu-item-disabled {
   color: #6b6579;
   cursor: default;
@@ -107,11 +103,6 @@
    one hanging off a small avatar. */
 @media (max-width: 600px) {
   .app-menu-panel {
-    /* The mobile header actions are an intentional horizontal scroller. An
-       absolutely positioned panel inside that scroller is clipped by its
-       overflow, making the avatar appear not to respond even though the
-       menu state changed. Fixed positioning lets the menu escape that
-       clipping while retaining the same header-relative placement. */
     position: fixed;
     top: calc(var(--safe-top) + var(--menu-header-height, var(--lobby-header-h)) + var(--space-4));
     min-width: min(260px, calc(100vw - 24px));
@@ -120,15 +111,9 @@
   .app-menu-item { padding: var(--space-6); font-size: 14px; }
 }
 
-/* A phone in landscape is short, not narrow -- the max-width breakpoint above
-   never fires (844x390 is well over 600px wide), yet 12-responsive.css turns
-   .header-actions/.game-header-actions into the same clipping horizontal
-   scroller in landscape as it does on narrow portrait. Without this the panel
-   stays position: absolute inside that scroller and opens clipped to a 46vw
-   strip -- invisible, which reads as the trigger not responding at all.
-   The available height is tight here too (this fix doesn't apply on portrait,
-   where a whole menu fitting was never in doubt), so this caps the panel's
-   own height and scrolls internally rather than assuming every row fits. */
+/* The available height is tight here too (this fix doesn't apply on portrait, where a whole menu
+   fitting was never in doubt), so this caps the panel's own height and scrolls internally rather
+   than assuming every row fits. */
 @media (max-height: 500px) and (orientation: landscape) {
   .app-menu-panel {
     position: fixed;
@@ -145,9 +130,7 @@
   .app-menu-panel { animation: none; }
 }
 
-/* Fallback trigger when there is no profile yet (a guest whose profile is
-   still being created). Same footprint as the avatar so the header does not
-   reflow when the real one arrives. */
+/* Fallback trigger when there is no profile yet (a guest whose profile is still being created). */
 .app-menu-fallback {
   display: grid;
   place-items: center;

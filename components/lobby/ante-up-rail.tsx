@@ -5,14 +5,6 @@ import type { ArcadeGame, ArcadeWallet } from "@/lib/arcade/games";
 import { tapSound } from "@/lib/audio/ui-sounds";
 import { RailGameCard } from "./rail-game-card";
 
-/**
- * A short sideways row of the arcade on the Play tab, so the games are
- * visible without a tab change. The full catalogue is still the Ante Up tab,
- * which "All N games" switches to.
- *
- * The games and the count come from `playRailGames`, never written down here,
- * for the reason lib/arcade/games.ts gives about counts.
- */
 export function AnteUpRail({
   cards,
   total,

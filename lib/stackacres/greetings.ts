@@ -1,13 +1,8 @@
-/**
- * What each person on the personality board says when you stop to talk or give them something: the line at
- * the top of the gift card (components/arcade/stackacres/stackacres-friendship-dialogue.tsx). Written from
- * Kayo's persona list (~/Documents/CharacterPersonalities list, 2026-12-20). Ids are the stored ones: `ivy`
- * is Beara, `kiko` Kito, `maya` Mateo and `uma` Umar.
- */
+/** What each person on the personality board says when you talk to them or give them something. */
 
 import type { NpcId } from "./friendship";
 
-export const GIFT_GREETINGS: Readonly<Record<NpcId, readonly string[]>> = {
+const GIFT_GREETINGS: Readonly<Record<NpcId, readonly string[]>> = {
   ivy: ["Hey, you! Need a hand with anything?", "I fixed the coop hinge. You're welcome!", "Got a puzzle for me? Or a biscuit?"],
   ray: ["Mm. You need something?", "Chores are done. Sit a minute.", "Good work today. I noticed."],
   pierre: ["Ah, you. Bring me something good?", "Taste first, talk later.", "My kitchen is open. Mostly."],
@@ -28,7 +23,6 @@ export const GIFT_GREETINGS: Readonly<Record<NpcId, readonly string[]>> = {
   uma: ["Ah, hello. Tea?", "This well is older than the bridge, you know.", "Sit a moment. The bench is warm."],
 };
 
-/** One of `npc`'s greetings, picked by `random` (0 to 1). */
 export function giftGreeting(npc: NpcId, random: number): string {
   const lines = GIFT_GREETINGS[npc];
   return lines[Math.min(lines.length - 1, Math.floor(random * lines.length))];

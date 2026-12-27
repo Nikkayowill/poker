@@ -7,14 +7,6 @@ import { Skeleton } from "@/components/loading/skeleton";
 import { RankJewel } from "./rank-jewel";
 import { useProgression } from "./use-progression";
 
-/**
- * The phone Play tab's rank card: the tier's jewel and name, rank points, and
- * how far the next tier is. Tapping it hands off to the Ante Up tab's solo
- * wagers, since that is the only way rank points move.
- *
- * Reuses the rank strip's classes so the two read as one family. The skeleton
- * is the card's own footprint, same rule as rank-strip.tsx.
- */
 export function RankUpCard({ onRankUp }: { onRankUp: () => void }) {
   const data = useProgression();
 

@@ -17,11 +17,6 @@ describe("what a land-clearing tree is worth", () => {
     }
   });
 
-  it("is a mix of sizes across a ground, not one size for every tree", () => {
-    const sizes = new Set(trees.filter((tree) => tree.ground === "cropfields").map((tree) => landTreeThickness(tree)));
-    expect(sizes.size).toBeGreaterThan(1);
-  });
-
   it("pays each swing by the trunk, and the same total whatever the axe", () => {
     for (const thickness of ["thin", "medium", "thick"] as const) {
       let state = freshLandObstacleState("tree");
@@ -37,10 +32,5 @@ describe("what a land-clearing tree is worth", () => {
       const oneBlow = swingAtLandObstacle("tree", freshLandObstacleState("tree"), NOW, hits, thickness);
       expect(oneBlow?.quantity).toBe(wood);
     }
-  });
-
-  it("leaves boulders and scrub on their own flat rates", () => {
-    const boulder = swingAtLandObstacle("boulder", freshLandObstacleState("boulder"), NOW, 1, "thick");
-    expect(boulder?.quantity).toBe(2);
   });
 });

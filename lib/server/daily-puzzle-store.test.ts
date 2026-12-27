@@ -7,13 +7,6 @@ import {
   getPuzzleRoundsForProfile,
 } from "./daily-puzzle-store";
 
-/**
- * The store-level primitives the puzzle archive is built on, tested
- * independently of either game -- both games' services exercise these
- * through their own end-to-end tests, but the caching/backfill/race
- * behaviour belongs here and doesn't need a real word or puzzle to prove.
- */
-
 beforeEach(() => {
   __resetDailyPuzzlesForTest();
 });
@@ -25,9 +18,6 @@ describe("getOrCreateCanonicalAnswer", () => {
     expect(first).toBe("first");
     expect(compute).toHaveBeenCalledTimes(1);
 
-    // A compute that would answer differently must not be trusted on a hit --
-    // this is the whole guarantee the archive feature relies on to survive
-    // the answer pool changing size after a day has already been answered.
     const second = await getOrCreateCanonicalAnswer(
       "word-stack",
       "2026-02-01",

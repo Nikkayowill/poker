@@ -47,17 +47,10 @@ async function balance(token: string): Promise<number> {
   return (await ensureProfile(token)).goldBalance;
 }
 
-/** The pot credit for this table in the memory-mode gold ledger, if any. */
 function payoutRow(tableId: string) {
   return globalThis.__riverGoldLedger?.get(`heads_up_payout:${tableId}:credit`) ?? null;
 }
 
-/**
- * A heads-up river where b is all in for everything and a's clock has run
- * out holding the winning hand. The winner is only named when the timed
- * advance inside loadGameWithTimeouts auto-checks for a, which is the path
- * that used to skip settlement.
- */
 async function headsUpDecidedByTimeout() {
   const a = await funded();
   const b = await funded();
@@ -149,8 +142,6 @@ describe("POST /api/games/[id]/actions", () => {
   it("settles a tournament whose winner was named by the timed advance on load, even when the action is refused", async () => {
     const { a, tableId, gameId } = await headsUpDecidedByTimeout();
 
-    // The hand is over, so this check is refused, but the load before it
-    // ran a's expired clock, which ended the match.
     const response = await POST(
       actionRequest(a.token, gameId, { action: { type: "check" } }),
       { params: Promise.resolve({ id: gameId }) },
@@ -160,7 +151,6 @@ describe("POST /api/games/[id]/actions", () => {
     expect((await getHeadsUpTableById(tableId))?.status).toBe("completed");
     expect(payoutRow(tableId)).toMatchObject({ profileId: a.id, amount: STAKE * 2 });
 
-    // Another request on the finished game pays nothing more.
     const afterPayout = await balance(a.token);
     await POST(actionRequest(a.token, gameId, { action: { type: "check" } }), { params: Promise.resolve({ id: gameId }) });
     expect(await balance(a.token)).toBe(afterPayout);
@@ -177,8 +167,22 @@ describe("POST /api/games/[id]/actions", () => {
     const body = await response.json();
     expect(body.stale).toBe(true);
     expect(payoutRow(tableId)).toMatchObject({ profileId: a.id, amount: STAKE * 2 });
-    // Hand-completion rewards can land after the payout, so only the payout itself is pinned.
     expect(body.profile.id).toBe(a.id);
     expect(body.profile.goldBalance).toBeGreaterThanOrEqual(10_000 + STAKE);
+  });
+});
+
+describe("a private table and someone without a seat", () => {
+  it("answers a stale action without the table or its room code", async () => {
+    const host = await funded();
+    const game = createGame(host.token, "Host", await ensureProfile(host.token), { isPrivate: true, tier: "1k", buyIn: STAKE });
+    await createStoredGame(game);
+    const outsider = await funded();
+    const response = await POST(
+      actionRequest(outsider.token, game.id, { action: { type: "check" }, expectedVersion: 999 }),
+      { params: Promise.resolve({ id: game.id }) },
+    );
+    expect(response.status).toBe(403);
+    expect(await response.text()).not.toContain(game.roomCode!);
   });
 });

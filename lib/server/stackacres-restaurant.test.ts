@@ -34,7 +34,6 @@ import {
 
 vi.mock("server-only", () => ({}));
 
-/** Farm clocks in these tests have no offset, so a real time is a farm time. */
 const DAY0 = Math.floor(Date.parse("2026-12-20T12:00:00Z") / DAY) * DAY;
 const at = (hour: number, day = 0) => new Date(DAY0 + day * DAY + hour * HOUR);
 
@@ -129,7 +128,6 @@ describe("owning the restaurant", () => {
 });
 
 describe("working a shift", () => {
-  /** A stocked restaurant with a ticket waiting at the prep board and nobody hired. */
   async function lunch() {
     const { token, id } = await owner();
     await adjustStackAcresInventory(id, "flour", 50);

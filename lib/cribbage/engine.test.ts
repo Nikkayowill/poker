@@ -22,14 +22,12 @@ function c(rank: Rank, suit: Card["suit"]): Card {
   return { rank, suit };
 }
 
-/** Applies a move expected to succeed, failing loudly if it was rejected. */
 function play(state: CribbageState, seat: CribbageSeat, move: unknown, now = T0): CribbageState {
   const outcome = applyCribbageMove(state, seat, move, now);
   if (!("next" in outcome)) throw new Error(`Rejected: ${outcome.reject}`);
   return outcome.next;
 }
 
-/** Every seat discards its first card, in seat order. Discard order carries no rule. */
 function discardAll(state: CribbageState): CribbageState {
   let next = state;
   for (let seat = 0; seat < state.playerCount; seat += 1) {
@@ -38,13 +36,6 @@ function discardAll(state: CribbageState): CribbageState {
   return next;
 }
 
-/**
- * Plays the pegging phase to its natural end: whoever's turn it is plays the
- * lowest card that still fits under 31, or says go if none does. A generic,
- * legal-but-arbitrary strategy -- good enough to exercise the whole state
- * machine (turn order, go, 31, the automatic count) without hand-scripting
- * every play.
- */
 function playOutPegging(state: CribbageState, now = T0): CribbageState {
   let next = state;
   let guard = 0;
@@ -112,7 +103,6 @@ describe("discarding into the crib", () => {
   });
 });
 
-/** A hand-built, fully valid state -- for exercising pegging/counting logic without fighting the shuffle. */
 function craftedState(overrides: Partial<CribbageState>): CribbageState {
   const playerCount = overrides.playerCount ?? 3;
   const base: CribbageState = {
@@ -159,9 +149,6 @@ describe("pegging turn order and go/31", () => {
   });
 
   it("does not reset while another seat can still play, even after a go", () => {
-    // count is 29; seat 2 holds only a 5 (would break 31) and must say go --
-    // but seat 0 still holds an ace that fits, so play must pass to them
-    // with the count and pile untouched, not reset.
     const state = craftedState({
       hands: [[c(1, "S")], [], [c(5, "D")]],
       peggingOrder: [1, 2, 0],
@@ -176,17 +163,13 @@ describe("pegging turn order and go/31", () => {
 
     const afterGo = play(state, 2, { type: "go" });
     expect(afterGo.phase).toBe("pegging");
-    expect(afterGo.peggingCount).toBe(29); // unchanged -- nobody has actually been stuck yet.
+    expect(afterGo.peggingCount).toBe(29);
     expect(afterGo.peggingPile).toHaveLength(3);
-    expect(afterGo.scores[1]).toBe(3); // no go point yet -- seat 0 hasn't had its turn.
+    expect(afterGo.scores[1]).toBe(3);
     expect(afterGo.peggingTurn).toBe(0);
   });
 
   it("forces a go once EVERY remaining seat is stuck, and awards the point to the last player who could move", () => {
-    // Only seat 2 still holds a card (a 5, which would break 31); seats 0
-    // and 1 are already out of cards. Saying go here really does stall the
-    // whole table, so it resets -- and the point goes to seat 1, who played
-    // last, not to seat 2, who is merely passing.
     const state = craftedState({
       hands: [[], [], [c(5, "D")]],
       peggingOrder: [1, 2, 0],
@@ -197,11 +180,11 @@ describe("pegging turn order and go/31", () => {
       scores: [0, 3, 0],
     });
     const afterGo = play(state, 2, { type: "go" });
-    expect(afterGo.phase).toBe("pegging"); // seat 2 still holds the 5 -- pegging is not over.
+    expect(afterGo.phase).toBe("pegging");
     expect(afterGo.peggingCount).toBe(0);
     expect(afterGo.peggingPile).toEqual([]);
-    expect(afterGo.scores[1]).toBe(4); // the go point, credited to seat 1, not seat 2.
-    expect(afterGo.peggingTurn).toBe(2); // the reset clears "stuck", so seat 2 leads the fresh count.
+    expect(afterGo.scores[1]).toBe(4);
+    expect(afterGo.peggingTurn).toBe(2);
   });
 
   it("31 resets the count immediately, even while another seat still holds a card that would have fit", () => {
@@ -214,17 +197,14 @@ describe("pegging turn order and go/31", () => {
       scores: [0, 0, 0],
     });
     const after = play(state, 1, { type: "peg", card: c(2, "H") });
-    expect(after.phase).toBe("pegging"); // seat 0 still holds a card.
-    expect(after.peggingCount).toBe(0); // reset immediately by the 31, not carried forward.
+    expect(after.phase).toBe("pegging");
+    expect(after.peggingCount).toBe(0);
     expect(after.peggingPile).toEqual([]);
-    expect(after.scores[1]).toBe(2); // the 31 bonus, not an extra go point on top.
+    expect(after.scores[1]).toBe(2);
     expect(after.peggingTurn).toBe(0);
   });
 
   it("a 4-seat go cascade credits the go point to whoever played last, then leads the fresh count with the next seat still holding cards", () => {
-    // Seat 1 played last and is now out of cards; seats 2, 3 and 0 each hold
-    // one card too big for the current count and cascade through "go" in
-    // rotation order before the reset finally fires.
     const state = craftedState({
       playerCount: 4,
       dealerSeat: 0,
@@ -238,19 +218,19 @@ describe("pegging turn order and go/31", () => {
     });
 
     const afterSeat2 = play(state, 2, { type: "go" });
-    expect(afterSeat2.peggingCount).toBe(25); // seat 3 is still eligible -- no reset yet.
+    expect(afterSeat2.peggingCount).toBe(25);
     expect(afterSeat2.peggingTurn).toBe(3);
 
     const afterSeat3 = play(afterSeat2, 3, { type: "go" });
-    expect(afterSeat3.peggingCount).toBe(25); // seat 0 is still eligible.
+    expect(afterSeat3.peggingCount).toBe(25);
     expect(afterSeat3.peggingTurn).toBe(0);
 
-    const afterSeat0 = play(afterSeat3, 0, { type: "go" }); // nobody else can act -- full reset.
-    expect(afterSeat0.phase).toBe("pegging"); // seats 0, 2 and 3 still hold cards.
+    const afterSeat0 = play(afterSeat3, 0, { type: "go" });
+    expect(afterSeat0.phase).toBe("pegging");
     expect(afterSeat0.peggingCount).toBe(0);
     expect(afterSeat0.peggingPile).toEqual([]);
-    expect(afterSeat0.scores[1]).toBe(4); // the go point -- seat 1 played last, even though seat 0 said the final go.
-    expect(afterSeat0.peggingTurn).toBe(2); // the seat right after lastToPlaySeat (1) in rotation order, per the real rule.
+    expect(afterSeat0.scores[1]).toBe(4);
+    expect(afterSeat0.peggingTurn).toBe(2);
   });
 });
 
@@ -261,9 +241,6 @@ describe("the automatic count", () => {
     const expected = scoreHand(hand, starter, false);
     expect(expected.total).toBeGreaterThan(0);
 
-    // One card left per seat, so the very next play empties every hand and
-    // triggers the automatic count. Seat 1 counts first (left of the dealer)
-    // and is pre-set close enough to WIN_SCORE that its own hand crosses it.
     const state = craftedState({
       dealerSeat: 0,
       hands: [[c(1, "S")], [c(1, "H")], [c(1, "D")]],
@@ -286,8 +263,6 @@ describe("the automatic count", () => {
     expect(final.phase).toBe("done");
     expect(final.winner).toBe(1);
     expect(final.scores[1]).toBe(WIN_SCORE);
-    // Only seat 1's hand was counted -- seat 2, the dealer, and the crib
-    // never got their turn, because the match was already over.
     expect(final.lastHandSummary?.entries).toHaveLength(1);
     expect(final.lastHandSummary?.entries[0].subject).toBe(1);
     expect(cribbageResult(final)).toEqual({ winner: 1, reason: "121", forfeited: [] });
@@ -298,8 +273,8 @@ describe("the automatic count", () => {
       dealerSeat: 0,
       phase: "discard",
       hands: [[c(2, "S"), c(3, "S"), c(4, "S"), c(5, "S"), c(6, "S")], [], []],
-      discarded: [null, c(9, "H"), c(9, "D")], // seats 1 and 2 already discarded
-      deckRemaining: [c(2, "C"), c(11, "H")], // the 3-handed burn, then the starter -- a Jack
+      discarded: [null, c(9, "H"), c(9, "D")],
+      deckRemaining: [c(2, "C"), c(11, "H")],
       scores: [WIN_SCORE - 2, 0, 0],
       handNumber: 4,
     });
@@ -311,8 +286,6 @@ describe("the automatic count", () => {
     expect(done.phase).toBe("done");
     expect(done.winner).toBe(0);
     expect(done.scores[0]).toBe(WIN_SCORE);
-    // Without this, a match ending right at the cut would still show
-    // whatever hand the PREVIOUS deal happened to leave behind.
     expect(done.lastHandSummary?.handNumber).toBe(4);
     expect(done.lastHandSummary?.starter.rank).toBe(11);
     expect(done.lastHandSummary?.heelsPoints).toBe(2);
@@ -322,7 +295,7 @@ describe("the automatic count", () => {
   it("deals into the next hand, dealer rotated, when nobody has won yet", () => {
     const dealt = createCribbageState(555, T0, 3);
     const pegged = playOutPegging(discardAll(dealt));
-    if (pegged.phase === "done") return; // a real deal occasionally decides it outright; nothing left to check.
+    if (pegged.phase === "done") return;
     expect(pegged.phase).toBe("discard");
     expect(pegged.dealerSeat).toBe(1);
     expect(pegged.handNumber).toBe(1);
@@ -366,7 +339,6 @@ describe("dealing", () => {
       state = outcome.next;
     }
     if (state.phase === "done") return;
-    // One draw per swap of a 52-card Fisher-Yates.
     expect(draws).toBe(51);
     expect(state.handNumber).toBe(1);
   });
@@ -387,7 +359,6 @@ describe("turn clock", () => {
   it("forfeits every seat that has not discarded when the discard clock runs out", () => {
     const dealt = createCribbageState(9, T0, 3);
     const one = play(dealt, 1, { type: "discard", card: dealt.hands[1][0] }, T0 + 5_000);
-    // A discard that leaves others to go does not restart the table's clock.
     expect(one.actionStartedAt).toBe(T0);
     const ticked = tickCribbage(one, T0 + CRIBBAGE_TURN_MS);
     expect(ticked?.phase).toBe("done");
@@ -458,10 +429,8 @@ describe("cribbagePayouts", () => {
   });
 
   it("gives colluders nothing from a stranger when one of them resigns at a 3-seat table", () => {
-    // Seats 0 and 1 are friends, seat 2 a stranger. Seat 0 resigns.
     const payouts = cribbagePayouts({ winner: null, reason: "Resigned", forfeited: [0] }, 3, 1000);
     expect(payouts).toEqual([0, 1500, 1500]);
-    // The pair put in 2000 and take back 1500; the stranger ends up ahead.
     expect(payouts[0] + payouts[1]).toBeLessThan(2000);
     expect(payouts[2]).toBeGreaterThan(1000);
   });
@@ -500,9 +469,6 @@ describe("snapshot redaction", () => {
   });
 
   it("treats a seat outside 0..playerCount-1 as an unknown viewer rather than crashing", () => {
-    // Defense in depth: this should be unreachable once the table service
-    // never seats a player it does not also build state for, but a wrong
-    // seat here must degrade to the most-restrictive view, not throw.
     const dealt = createCribbageState(42, T0, 3);
     expect(() => cribbageSnapshot(dealt, 5, T0)).not.toThrow();
     const view = cribbageSnapshot(dealt, 5, T0);

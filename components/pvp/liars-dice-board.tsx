@@ -11,25 +11,11 @@ import {
   type LiarsDiceSnapshot,
 } from "@/lib/pvp/liars-dice";
 
-/**
- * The Liar's Dice table.
- *
- * Renders the seat-filtered snapshot and sends bids or a challenge; the server
- * judges both. The opponent's faces only exist here once the snapshot hands
- * them over (match over) or through `lastReveal`, so there is nothing hidden
- * in the client to peek at.
- *
- * The bid picker only offers legal raises, using the engine's own
- * isLegalEscalation so the two can't drift apart. That is a convenience for
- * the player, not the check: the server runs the same test again.
- */
-
 const FACES = [1, 2, 3, 4, 5, 6] as const;
 
 const FACE_WORDS = ["", "ones", "twos", "threes", "fours", "fives", "sixes"];
 const FACE_WORD_SINGLE = ["", "one", "two", "three", "four", "five", "six"];
 
-/** Which of a 3x3 pip grid's cells are lit for each face. */
 const PIPS: Record<number, readonly number[]> = {
   1: [4],
   2: [0, 8],
@@ -49,7 +35,6 @@ function bidWords(bid: LiarsDiceBid): string {
   return `${bid.count} ${bid.count === 1 ? FACE_WORD_SINGLE[bid.faceValue] : FACE_WORDS[bid.faceValue]}`;
 }
 
-/** The smallest count that makes `face` a legal bid over `current`. */
 function minCountFor(face: number, current: LiarsDiceBid | null): number {
   if (current === null) return 1;
   return face > current.faceValue ? current.count : current.count + 1;
@@ -130,7 +115,6 @@ function RevealPanel({
   const youLost = reveal.loser === yourSeat;
   const bidText = bidWords(reveal.bid);
   const held = reveal.trueCount >= reveal.bid.count;
-  // The losing hand shed its last die when the match ended on this call.
   const lastDie = over && reveal.dice[reveal.loser].length === 1;
   const loss = youLost
     ? lastDie ? "you lose your last die." : "you lose a die."
@@ -165,7 +149,6 @@ function RevealPanel({
   );
 }
 
-/** The picker's starting bid: the smallest raise, or for an opening bid one of whatever you hold most of. */
 function defaultDraft(bid: LiarsDiceBid | null, totalDice: number, ownDice: readonly number[]): LiarsDiceBid {
   if (bid === null) {
     let best = 1;
@@ -291,7 +274,6 @@ function BidControls({
 }
 
 const REASON_WORDS: Record<string, [string, string]> = {
-  // [what you see when you won, what you see when you lost]
   "Out of dice": ["They ran out of dice.", "You ran out of dice."],
   Resigned: ["They resigned.", "You resigned."],
   Timeout: ["They ran out of time.", "You ran out of time."],
@@ -307,9 +289,6 @@ export function LiarsDiceBoard({ state, yourSeat, busy, onMove }: DuelBoardProps
   const bid = state.bid;
   const ownDice = mine.dice ?? [];
 
-  // The picker's draft belongs to one bid in one round (the last showdown
-  // marks the round). When either changes the stored draft stops matching
-  // and the default for the new bid takes over.
   const roundKey = state.lastReveal === null ? "first" : revealKey(state.lastReveal);
   const bidKey = `${roundKey}|${bid === null ? "open" : `${bid.count}-${bid.faceValue}`}`;
   const [stored, setStored] = useState<{ key: string; draft: LiarsDiceBid } | null>(null);
@@ -318,9 +297,6 @@ export function LiarsDiceBoard({ state, yourSeat, busy, onMove }: DuelBoardProps
     setStored({ key: bidKey, draft: update(draft) });
   };
 
-  // The last showdown stays up until you make your next move, so the player
-  // who was waiting still gets to see it. It is back after a reload, which is
-  // fine: it is public and harmless.
   const [seenReveal, setSeenReveal] = useState<string | null>(null);
   const reveal = state.lastReveal;
   const showReveal = reveal !== null && (over || revealKey(reveal) !== seenReveal);
@@ -341,8 +317,6 @@ export function LiarsDiceBoard({ state, yourSeat, busy, onMove }: DuelBoardProps
     statusLine = bid === null ? "Waiting for them to open the bidding…" : "Waiting for your opponent…";
   }
 
-  // On your turn your hand lights the face you are about to bid, so the dice
-  // agree with the "You hold" line under the picker.
   const ownMatch = yourTurn ? draft.faceValue : bid?.faceValue;
 
   return (
@@ -383,7 +357,6 @@ export function LiarsDiceBoard({ state, yourSeat, busy, onMove }: DuelBoardProps
         />
       </div>
 
-      {/* Beside the table in landscape, under it on a phone held upright. */}
       <div className="ld-rail">
         {showReveal && <RevealPanel reveal={reveal} yourSeat={yourSeat} over={over} />}
 

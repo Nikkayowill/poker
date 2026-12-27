@@ -1,6 +1,5 @@
 import { below, has, stage, type Persona } from "../types";
 
-/** Vince: volunteer firefighter and safety inspector. Gruff, dry blue-collar humor, checks every smoke alarm. */
 export const VINCE: Persona = {
   asks: { general: "How's the station?", needs: "Anything need fixing?" },
   hello: {

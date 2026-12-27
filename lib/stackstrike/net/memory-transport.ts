@@ -1,18 +1,10 @@
 import type { NetTransport } from "./transport";
 
-/**
- * A room that lives in memory, for tests and for a single browser tab trying things out. It counts every
- * message it sends and every copy it delivers, the way Realtime's limit does.
- */
-export interface MemoryHub {
+/** For tests. Counts messages sent and copies delivered, the way Realtime's limit does. */
+interface MemoryHub {
   connect(): NetTransport;
-  /** Messages sent plus copies delivered. */
   readonly events: number;
-  /** Every message that was sent, in order. */
   readonly log: { topic: string; message: unknown }[];
-  /** Messages that were sent to a topic nobody had joined are dropped, like a real channel's. */
-  readonly dropped: number;
-  /** Stops delivering anything to or from the connection until `heal`. */
   cut(connection: NetTransport): void;
   heal(connection: NetTransport): void;
 }
@@ -27,15 +19,12 @@ export function createMemoryHub(): MemoryHub {
     closed: boolean;
   }
   const peers: Peer[] = [];
-  const hub = { events: 0, dropped: 0, log: [] as { topic: string; message: unknown }[] };
+  const hub = { events: 0, log: [] as { topic: string; message: unknown }[] };
   const peerOf = (transport: NetTransport) => peers.find((peer) => peer.transport === transport);
 
   return {
     get events() {
       return hub.events;
-    },
-    get dropped() {
-      return hub.dropped;
     },
     log: hub.log,
     connect() {
@@ -50,14 +39,11 @@ export function createMemoryHub(): MemoryHub {
           // A message goes through JSON, as it would on the wire, so nobody shares an object with the sender.
           const copy: unknown = JSON.parse(JSON.stringify(message));
           hub.log.push({ topic, message: copy });
-          let heard = 0;
           for (const other of peers) {
             if (other === peer || other.closed || other.cut || !other.joined.has(topic)) continue;
-            heard += 1;
             hub.events += 1;
             for (const handler of other.handlers.get(topic) ?? []) handler(JSON.parse(JSON.stringify(copy)));
           }
-          if (heard === 0) hub.dropped += 1;
         },
         on(topic, handler) {
           const set = peer.handlers.get(topic) ?? new Set();

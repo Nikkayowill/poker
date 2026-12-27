@@ -1,20 +1,6 @@
 import { expect, test, type Page } from "./fixtures";
 import { admitGuest, openSave } from "./farm";
 
-/**
- * Taking land by clearing it, from the outside.
- *
- * The arithmetic (what a swing pays, when the sector opens) is covered by
- * lib/stackacres/land-clearing.test.ts and the service tests. What only a
- * browser can say is the part this spec asserts, on the one piece of land
- * still reachable now: the Crop Fields start overgrown, the obstacles are
- * really drawn and really stop the farmer, and a swing takes one down
- * without waiting on the server. The Fold's own obstacles were the other
- * half of this spec until 2026-09-28, when its map went with the six
- * districts (lib/stackacres/story/travelers.ts's own header) -- the swing
- * mechanic itself is untouched, only the place to stand and try it is gone.
- */
-
 interface Handle {
   scene: {
     clientPointFor: (x: number, y: number) => { x: number; y: number };
@@ -39,11 +25,6 @@ function sceneCall<M extends SceneMethod>(page: Page, method: M, ...args: Parame
   ) as Promise<SceneResult<M>>;
 }
 
-/**
- * Taps an obstacle until it is down. There is no popup: each tap is one swing
- * (at most five, a boulder), and a tap mid-swing is ignored, so each waits for
- * the swing before it to play out.
- */
 async function swingUntilDown(page: Page, id: string): Promise<void> {
   for (let swing = 1; swing < 6 && (await sceneCall(page, "landObstaclePoint", id)) !== null; swing += 1) {
     await page.waitForTimeout(700);
@@ -55,7 +36,6 @@ async function swingUntilDown(page: Page, id: string): Promise<void> {
   await expect.poll(() => sceneCall(page, "landObstaclePoint", id), { timeout: 10_000 }).toBeNull();
 }
 
-/** The Crop Fields' own obstacle ids: 80 of them (lib/stackacres/land-clearing.ts). */
 const CROP_FIELD_IDS = Array.from({ length: 80 }, (_, i) => `cropfields-${String(i + 1).padStart(2, "0")}`);
 
 test("the Crop Fields start overgrown, and a swing clears a square", async ({ context, page }) => {

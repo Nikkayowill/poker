@@ -1,33 +1,14 @@
 /* A playing card, its faces, backs and deal animation. */
-
-/* Three tiers, largest to smallest: the local player's own hole cards
-   (.card-large) read as the dominant element on the felt; community cards
-   (bare .playing-card) are the next-most prominent; opponents' card backs
-   (.card-small) are smaller since their rank/suit is never shown anyway. */
 .playing-card {
   width: clamp(66px, 7vw, 88px);
   aspect-ratio: .7;
   position: relative;
   overflow: hidden;
-  /* Everything printed on the card is measured against the card.
-     The indices used to be sized in vw and fixed px, which meant they did not
-     shrink with the thing they are printed on: from desktop to a 390px phone
-     the card lost 41% of its width while the rank lost 29% and the suit glyph
-     lost nothing at all. Measured, the two corner stacks took 88% of the
-     card's height on a phone and 94% on a 320px one, and overlapped each
-     other through the middle by 16px and 21px respectively. A card is a fixed
-     shape at every size, so its contents belong in proportions, not in
-     breakpoints -- and this is what lets the whole block of per-tier and
-     per-viewport font overrides below go away. */
   container-type: inline-size;
   color: #10140f;
   background: linear-gradient(165deg, #fbfaf3 0%, #f2f0e8 55%, #e7e3d3 100%);
   border: 1px solid rgba(0,0,0,.14);
   border-radius: 7px;
-  /* A short, tight shadow plus an inset top highlight reads as stock lying
-     on cloth; the old single soft shadow was the same wide, blurred offset
-     no matter how close the card actually sat to the felt, which is what
-     made every card look like it was hovering a fixed distance above it. */
   box-shadow:
     0 1px 0 rgba(255,255,255,.45) inset,
     0 1px 2px rgba(0,0,0,.3),
@@ -36,22 +17,12 @@
 
 .card-large { width: clamp(68px, 7.4vw, 88px); border-radius: 8px; }
 .card-small { width: clamp(38px, 4.2vw, 52px); border-radius: 4px; }
-
-/* .card-large's clamp tops out at the same 88px ceiling as the bare
-   .playing-card community cards, so on any normal desktop viewport the
-   "dominant" own-hole-card tier read the same size as the cards it's
-   supposed to sit above -- the vw term only ever mattered on narrow
-   viewports. Widened past desktop only; mobile/short-viewport tiers in
-   12-responsive.css are untouched. */
 @media (min-width: 900px) {
   .card-large { width: clamp(88px, 8.4vw, 116px); }
 }
 .card-red { color: #961818; }
 
-/* One crisp corner index: rank plus one suit glyph. The previous centered
-   suit duplicated the same information and softened the face at small mobile
-   sizes, especially while the community row was tilted in the racetrack
-   renderer. */
+/* One crisp corner index: rank plus one suit glyph. */
 /* Sized and inset in cqw (the card's own width), so it holds its proportion
    at every card tier instead of needing a per-tier override. */
 .card-index {
@@ -66,18 +37,8 @@
 .card-index-rank { font: 700 36cqw Georgia, serif; }
 .card-index-glyph { width: 19cqw; height: 19cqw; margin-top: 1cqw; }
 .card-index-glyph svg { display: block; width: 100%; height: 100%; }
-/* The three size tiers used to restate every index dimension, and
-   12-responsive.css restated the widths again on top of that -- five sets of
-   numbers describing one card. The proportions above cover all of them, so a
-   tier is now only how wide the card is. */
 
-/* The white stock, and nothing else.
-   The pattern used to be painted here as two repeating gradients over a fixed
-   green, which is why all seven catalog card backs looked identical on the
-   felt: the design was in the stylesheet and the items were in TypeScript,
-   and the two never met. The artwork is an inline SVG now, drawn from the
-   equipped cosmetic, so this rule keeps only what every back shares -- the
-   border and the shape of the card it is printed on. */
+/* The white stock, and nothing else. */
 .card-back {
   display: grid;
   place-items: center;
@@ -86,10 +47,7 @@
   background: #193e31;
 }
 
-/* Fills the stock inside the border. The SVG carries its own 6px corner
-   radius for the store's larger preview; at card size that reads as a sliver
-   of green in each corner, so the art is inset past it rather than rounded
-   again here. */
+/* Fills the stock inside the border. */
 .card-back-art {
   width: 100%;
   height: 100%;
@@ -97,8 +55,6 @@
   border-radius: inherit;
 }
 
-/* Reserves the slot's footprint, so the row doesn't reflow as streets turn,
-   without drawing anything in it. A card that hasn't been dealt isn't
-   anywhere yet, so there's nothing to outline -- the old dashed box read as
-   a wireframe placeholder sitting in front of the felt. */
+/* Reserves the slot's footprint, so the row doesn't reflow as streets turn, without drawing
+   anything in it. */
 .card-ghost { box-shadow: none; border: none; background: transparent; }

@@ -10,18 +10,12 @@ export default function GlobalError({
   error: Error & { digest?: string };
 }) {
   useEffect(() => {
-    // Not `Sentry.captureException` directly: see lib/monitoring/monitor.ts
-    // for why naming the SDK from this file costs 1.7MB in every page function.
     reportFatalError(error);
   }, [error]);
 
   return (
     <html lang="en">
       <body>
-        {/* `NextError` is the default Next.js error page component. Its type
-        definition requires a `statusCode` prop. However, since the App Router
-        does not expose status codes for errors, we simply pass 0 to render a
-        generic error message. */}
         <NextError statusCode={0} />
       </body>
     </html>

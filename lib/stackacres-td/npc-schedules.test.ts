@@ -1,5 +1,59 @@
-import { describeSharedRoutineChecks } from "./npc-schedules.suite";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { tileKey } from "./movement";
+import { areaMapOf, daySeed, planDay, poseAt, type AreaMap, type AreaSpecForRoutines } from "./npc-routine";
+import { NPC_ROUTINES, NPC_STATIONS } from "./npc-schedules";
+import { cropFieldObstaclePlacements } from "@/lib/stackacres/crop-field-obstacles";
 
-// Each routine's own checks live in npc-schedules.<name>.test.ts so they run
-// on separate workers; see the header of npc-schedules.suite.ts.
-describeSharedRoutineChecks();
+const areaNames = [...new Set(Object.values(NPC_STATIONS).map((station) => station.area)), "homestead", "roadside"];
+const areas: Record<string, AreaMap> = Object.fromEntries(
+  areaNames.map((name) => {
+    const file = join(process.cwd(), "public/stackacres-td/areas", name, "area.json");
+    return [name, areaMapOf(JSON.parse(readFileSync(file, "utf8")) as AreaSpecForRoutines)];
+  }),
+);
+for (const { tx, ty } of cropFieldObstaclePlacements()) areas.homestead.grid.blocked.add(tileKey(tx, ty));
+
+const openAt = (area: string, x: number, y: number) => {
+  const { grid } = areas[area];
+  const [tx, ty] = [Math.floor(x / grid.tile), Math.floor(y / grid.tile)];
+  return tx >= 0 && ty >= 0 && tx < grid.width && ty < grid.height && !grid.blocked.has(tileKey(tx, ty));
+};
+
+describe("the townsfolk's routines", () => {
+  it.each(Object.keys(NPC_ROUTINES))("%s walks the whole day without stepping onto anything, or jumping", (name) => {
+    const routine = NPC_ROUTINES[name];
+    const plan = planDay(routine, NPC_STATIONS, areas, 3_600_000);
+    let previous = poseAt(plan, 0);
+    for (let s = 0; s < 24 * 3600; s += 10) {
+      const pose = poseAt(plan, s / 3600);
+      const when = `${name} in ${pose.area} at ${(s / 3600).toFixed(3)}h`;
+      // Ray steps round behind the barn's walled-off counter on purpose.
+      if (!(name === "ray" && pose.area === "barn")) {
+        if (pose.area === previous.area) {
+          expect(Math.hypot(pose.x - previous.x, pose.y - previous.y), when).toBeLessThanOrEqual(routine.speed * 10 + 0.5);
+        }
+        // A smoothed walk may run exactly along the edge of a blocked tile.
+        expect([[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => openAt(pose.area, pose.x + dx, pose.y + dy)), when).toBe(true);
+      }
+      previous = pose;
+    }
+  });
+
+  it("ends every weekday variant at the station the everyday routine ends at", () => {
+    const last = (steps: readonly { hour: number; station: string }[]) => [...steps].sort((a, b) => a.hour - b.hour).at(-1)!.station;
+    for (const [name, routine] of Object.entries(NPC_ROUTINES)) {
+      for (const steps of Object.values(routine.weekly ?? {})) expect(last(steps!), name).toBe(last(routine.steps));
+    }
+  });
+
+  it("is the same day on every device, and not the same as yesterday", () => {
+    const at = (day: number) => {
+      const plan = planDay(NPC_ROUTINES.ray, NPC_STATIONS, areas, 3_600_000, daySeed("ray", day));
+      return [7.5, 8, 8.5, 11, 12.4, 16.2].map((hour) => poseAt(plan, hour));
+    };
+    expect(at(4)).toEqual(at(4));
+    expect(at(4)).not.toEqual(at(5));
+  });
+});

@@ -1,12 +1,6 @@
 import { expect, test, type Page } from "./fixtures";
 import { admitGuest, openSave, standAt } from "./farm";
 
-/**
- * The City's two ways in, walked in the real engine: over the Homestead's west bridge and back, and in through
- * the grocery's front doors on the square and back out. lib/stackacres-td/city-area.test.ts pins the same
- * exits in the map data; this checks the scene actually takes the farmer through them.
- */
-
 interface TopdownHandle {
   scene: {
     clientPointFor: (x: number, y: number) => { x: number; y: number };
@@ -26,7 +20,6 @@ async function tapMap(page: Page, x: number, y: number) {
   await page.mouse.click(at.x, at.y);
 }
 
-/** Waits until he's in `name` and the door's dissolve is over, since taps are ignored until then. */
 async function arrived(page: Page, name: string) {
   const settled = () =>
     page.evaluate(() => {
@@ -36,7 +29,6 @@ async function arrived(page: Page, name: string) {
   await expect.poll(settled, { timeout: 10_000 }).toBe(name);
 }
 
-/** Whether the City's ground and one of its townsfolk are held in memory. */
 const cityLoaded = (page: Page) =>
   page.evaluate(() => {
     const { textures } = (window as unknown as Handle).__stackacres.scene;
@@ -46,7 +38,6 @@ const cityLoaded = (page: Page) =>
 test("the Country Road's west end leads to the City, and the road east leads back", async ({ context, page }) => {
   await admitGuest(context);
   await openSave(page, { hour: 11 });
-  // City art loads on approach and stays warm until the farmer leaves the bridge behind.
   expect(await cityLoaded(page)).toBe(false);
 
   await standAt(page, "roadside", { x: 60, y: 152 });
@@ -72,7 +63,6 @@ test("the grocery's front doors lead in from the square and back out onto it", a
 
   await tapMap(page, 224, 284);
   await arrived(page, "city");
-  // Out on the step in front of the doors he went in by, not somewhere else on the map.
   const pos = await page.evaluate(() => ({ ...(window as unknown as Handle).__stackacres.scene.pos }));
   expect(Math.abs(pos.x - 560)).toBeLessThan(32);
   expect(Math.abs(pos.y - 420)).toBeLessThan(32);
@@ -89,8 +79,6 @@ test.describe("mobile city rendering", () => {
     const farm = await size();
     await standAt(page, "city", { x: 494, y: 384 });
     expect((await size())[0]).toBeLessThanOrEqual(farm[0] * 2 / 3);
-    // Pan to a dormant resident without reloading the area. The same sprite must wake
-    // with the correct depth and be submitted on the new camera frame.
     const result = await page.evaluate(() => {
       type Sprite = { active: boolean; visible: boolean; cameraFilter: number; x: number; y: number; depth: number };
       const scene = (window as unknown as Handle).__stackacres.scene as TopdownHandle["scene"] & {

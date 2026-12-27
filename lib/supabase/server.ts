@@ -4,18 +4,7 @@ import { cookies } from "next/headers";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { readSupabasePublicKey, readSupabaseUrl } from "./public-env";
 
-/**
- * The server-side counterpart to lib/supabase/browser-client.ts's cookie
- * session. Both read and write the same Supabase auth cookies, which is the
- * entire point of the @supabase/ssr package: a session established by the
- * OAuth callback route handler is immediately visible to any other server
- * request, with no client-side storage or timing involved.
- *
- * Route Handlers can mutate cookies directly. Server Components cannot --
- * `cookieStore.set` throws there, which this swallows, matching Supabase's
- * documented pattern. A Component-triggered token refresh is instead
- * persisted by middleware.ts, which runs before the Component does.
- */
+/** Reads and writes the same Supabase auth cookies as the browser client. */
 export async function createServerSupabase(): Promise<SupabaseClient | null> {
   const url = readSupabaseUrl();
   const key = readSupabasePublicKey();
@@ -34,7 +23,6 @@ export async function createServerSupabase(): Promise<SupabaseClient | null> {
             cookieStore.set(name, value, options);
           });
         } catch {
-          // Called from a Server Component -- middleware.ts refreshes instead.
         }
       },
     },

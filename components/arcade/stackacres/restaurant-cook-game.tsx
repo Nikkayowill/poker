@@ -21,6 +21,7 @@ import {
   heatStep,
   heatTarget,
   plateOrder,
+  verdictWord,
   type CookStep,
 } from "@/lib/stackacres/restaurant-cooking";
 import { dishInputs, dishLabel, type DishId } from "@/lib/stackacres/restaurant-menu";
@@ -28,15 +29,6 @@ import { machineItemIcon, machineItemLabel } from "@/lib/stackacres/machine-item
 import { StackAcresIcon } from "./stackacres-icon";
 import type { PainterName } from "./stackacres-art";
 import Image from "next/image";
-
-/**
- * Cooking a guest's order by hand, one station at a time: chop to the beat, hold the heat in the band, plate in
- * order (lib/stackacres/restaurant-cooking.ts). It opens as soon as the station is tapped and the round starts
- * when the kitchen says the ticket is yours. Closing it puts the ticket straight back in the queue.
- *
- * What was pressed and when goes to the server, which works out the score that counts. The one shown here comes
- * from the same rules, so there is nothing to wait for.
- */
 
 const MOVES = {
   oven: { name: "Rotate tray", power: "Heat" },
@@ -65,11 +57,9 @@ function Ingredient({ dish, index }: { dish: DishId; index: number }) {
   return <StackAcresIcon name={machineItemIcon(item) as PainterName} size={32} />;
 }
 
-/** A breath between the round appearing and its clock starting. */
 const READY_MS = 700;
 const RESULT_MS = 900;
 
-/** Runs `frame` with the ms since the round began until `lengthMs`, then `end` once. */
 function useRound(lengthMs: number, frame: (ms: number) => void, end: () => void) {
   const began = useRef(0);
   const calls = useRef({ frame, end });
@@ -99,10 +89,8 @@ interface RoundProps {
   onEnd: (presses: number[]) => void;
 }
 
-/** How far the marks slide in a second, in px. */
 const CHOP_SPEED = 150;
 
-/** A fresh keyed burst restarts even on consecutive presses of the same button. */
 function KitchenBurst({ kind }: { kind: "flour" | "slice" | "star" }) {
   return (
     <span className={`sa-kitchen-burst is-${kind}`} aria-hidden="true">
@@ -218,7 +206,6 @@ function HeatRound({ seed, dish, onEnd }: RoundProps) {
   const clock = useRound(
     HEAT.lengthMs,
     (now) => {
-      // Stepped the way the server will step it, so the needle on screen is the needle that is scored.
       const s = sim.current;
       for (; s.ms <= now && s.ms < HEAT.lengthMs; s.ms += HEAT.stepMs) {
         while (s.next < presses.current.length && presses.current[s.next] <= s.ms) {
@@ -228,7 +215,6 @@ function HeatRound({ seed, dish, onEnd }: RoundProps) {
         s.level = heatStep(s.level, s.held);
       }
       const target = heatTarget(seed, Math.max(0, now));
-      // Schedule short grains on the round clock. Releasing or closing leaves no running loop.
       if (s.held && now - lastHiss.current >= 360 - 140 * s.level) {
         kitchenHeatSound(style, s.level);
         lastHiss.current = now;
@@ -337,7 +323,6 @@ function PlateRound({ seed, onEnd, dish }: RoundProps) {
       : <Ingredient key="garnish" dish={dish} index={1} />,
   ];
   const [order] = useState(() => plateOrder(seed));
-  /** Which part of the order is lit while it is shown, then -1 once it is the player's turn. */
   const [showing, setShowing] = useState<number | null>(null);
   const [picked, setPicked] = useState<number[]>([]);
   const ended = useRef(false);
@@ -384,8 +369,6 @@ function PlateRound({ seed, onEnd, dish }: RoundProps) {
 
 const ROUNDS: Readonly<Record<CookStep, (props: RoundProps) => ReactNode>> = { prep: ChopRound, cook: HeatRound, plate: PlateRound };
 
-const verdict = (score: number) => (score >= 0.9 ? "Perfect" : score >= 0.65 ? "Well done" : score >= 0.35 ? "Not bad" : "It'll do");
-
 export function RestaurantCookGame({
   step,
   dish,
@@ -395,11 +378,8 @@ export function RestaurantCookGame({
 }: {
   step: CookStep;
   dish: DishId;
-  /** The round to play, or null until the ticket is the player's. */
   seed: number | null;
-  /** The round is over: these are the presses to hand in. */
   onDone: (presses: number[]) => void;
-  /** Walked away before the end, or finished looking at the result. */
   onClose: () => void;
 }) {
   // The close button isn't given the focus: Space and Enter play the round, and must not put the ticket back.
@@ -414,7 +394,6 @@ export function RestaurantCookGame({
     const timer = window.setTimeout(() => close.current(), RESULT_MS);
     return () => window.clearTimeout(timer);
   }, [score]);
-  // The round being played, held so a later answer can't restart it.
   const [round, setRound] = useState(seed);
   if (round === null && seed !== null) setRound(seed);
   const Round = ROUNDS[step];
@@ -445,7 +424,7 @@ export function RestaurantCookGame({
             </div>
           )}
           <p className="sa-grocery-intro" role="status">
-            {score === null ? how : `${verdict(score)}: ${Math.round(score * 100)}%`}
+            {score === null ? how : `${verdictWord(score)}: ${Math.round(score * 100)}%`}
           </p>
           {score === null && <div className="sa-cook-round">
             {round !== null && (

@@ -13,7 +13,6 @@ const NOW = new Date("2026-10-04T12:00:00.000Z");
 const ago = (ms: number) => new Date(NOW.getTime() - ms).toISOString();
 const ahead = (ms: number) => new Date(NOW.getTime() + ms).toISOString();
 const MIN = 60_000;
-/** The farm's growing day. A carrot takes two. */
 const DAY = 100;
 
 interface RowOver {
@@ -26,7 +25,6 @@ interface RowOver {
   wateredDay?: number | null;
 }
 
-/** A carrot watered today with a day grown, unless said otherwise. */
 function row(id: string, over: RowOver = {}) {
   const lastWateredAt = over.lastWateredAt === undefined ? ago(2 * MIN) : over.lastWateredAt;
   return {
@@ -48,7 +46,6 @@ describe("hired hand wage", () => {
   it("is due once the game day moves past the last one paid", () => {
     expect(hiredHandWageDue(100, 100)).toBe(false);
     expect(hiredHandWageDue(100, 101)).toBe(true);
-    // Days away are not owed one by one: the pass pays today and moves on.
     expect(hiredHandWageDue(100, 140)).toBe(true);
   });
 });

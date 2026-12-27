@@ -2,23 +2,9 @@ import "server-only";
 import type { FarmBoardPeriodKind, StoredFarmBoard } from "@/lib/stackacres/farm-board";
 import { adminClient } from "./supabase-admin";
 
-/**
- * Persistence for the Daily Farm Board (lib/stackacres/farm-board.ts).
- *
- * Its own module rather than another thousand lines in
- * stackacres-store.ts, and deliberately outside stackacres-service.ts: that
- * file's "currency wall" tests pin every Gold credit in it to one refund
- * helper and one keyed payout helper, and a board reward is neither. A claim
- * is recorded and paid through stackacres-payout-store.ts.
- *
- * Twin branches like every other store here: a live Supabase, or the
- * in-memory mirror that runs when the env vars are absent. globalThis so
- * the maps survive Next.js' dev-mode module reloads.
- */
-
 export interface FarmBoardRow {
   readonly board: StoredFarmBoard;
-  /** 0 means "no row yet", the same convention `StoredStoryRow` uses. */
+  /** 0 means no row yet. */
   readonly version: number;
 }
 
@@ -29,7 +15,6 @@ declare global {
 const memoryBoards = globalThis.__riverRoomStackAcresFarmBoard ?? new Map<string, FarmBoardRow>();
 globalThis.__riverRoomStackAcresFarmBoard = memoryBoards;
 
-/** Test-only reset. */
 export function __resetStackAcresFarmBoardMemory(): void {
   memoryBoards.clear();
 }
@@ -38,9 +23,6 @@ function key(profileId: string, periodKind: FarmBoardPeriodKind, periodStart: st
   return `${profileId}:${periodKind}:${periodStart}`;
 }
 
-/** Same parsing both paths run, colocated with the reader the way every
- *  other `*FromBatchRow` helper here is. Null means no row for that period,
- *  which reads as "not drawn yet". */
 export function farmBoardFromBatchRow(
   row: { board: StoredFarmBoard; version: number | string } | null,
 ): FarmBoardRow | null {
@@ -67,13 +49,7 @@ export async function readStackAcresFarmBoard(
   return farmBoardFromBatchRow(data as { board: StoredFarmBoard; version: number | string } | null);
 }
 
-/**
- * Claims one period's board, or hands back the one already drawn for it.
- *
- * Never overwrites, which is what makes the draw stable for the whole
- * period even though the pool it came from is filtered by a farm that keeps
- * changing -- see the migration's own header.
- */
+/** Never overwrites: returns the board already drawn, so the draw is stable for the whole period. */
 export async function drawStackAcresFarmBoard(
   profileId: string,
   periodKind: FarmBoardPeriodKind,
@@ -97,25 +73,16 @@ export async function drawStackAcresFarmBoard(
     p_board: board,
   });
   if (error) throw new Error(`Could not open your farm board: ${error.message}`);
-  // `out_board`/`out_version`, not `board`/`version`: the RPC's OUT
-  // parameters are named apart from the table's own columns so an
-  // unqualified reference inside its body cannot be ambiguous (see the
-  // migration's own note), and PostgREST answers with the OUT names.
+  // The RPC's OUT parameters are named apart from the table's columns.
   const row = (Array.isArray(data) ? data[0] : data) as
     | { out_board: StoredFarmBoard; out_version: number | string }
     | null;
   const parsed = row ? farmBoardFromBatchRow({ board: row.out_board, version: row.out_version }) : null;
-  // The insert either landed or collided, so a row exists either way; a null
-  // here would mean the RPC answered nothing, which is a real error rather
-  // than "not drawn".
   if (!parsed) throw new Error("Could not open your farm board.");
   return parsed;
 }
 
-/** Writes the whole document if and only if it is still at
- *  `expectedVersion`. Returns the new version, or null on a lost race --
- *  the caller re-reads and retries, same contract as
- *  `writeStackAcresStory`. */
+/** Null when the row is no longer at `expectedVersion`; the caller re-reads and retries. */
 export async function writeStackAcresFarmBoard(
   profileId: string,
   periodKind: FarmBoardPeriodKind,

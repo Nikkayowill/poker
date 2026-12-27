@@ -26,7 +26,7 @@ describe("buying a crop outright", () => {
     const profile = await ensureProfile(token);
     await adjustGold(profile.id, 500_000);
     await recordStackAcresCropFieldsUnlocked(profile.id, T0);
-    await createStackAcresMachine(profile.id, "mill"); // Opens corn (seed-unlocks.ts).
+    await createStackAcresMachine(profile.id, "mill");
     const bed = soilTileAt(CROP_FIELD_BEDS.x + SOIL_TILE, CROP_FIELD_BEDS.y + SOIL_TILE);
     await soilStore.placeStackAcresSoilTile(profile.id, bed.tx, bed.ty);
     const before = (await ensureProfile(token)).goldBalance;

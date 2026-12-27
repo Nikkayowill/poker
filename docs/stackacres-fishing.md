@@ -25,7 +25,7 @@ runs, and the fish on the card can differ from the one in the fight.
 
 ## Before it goes live
 
-Apply `supabase/migrations/20261227070000_stackacres_fish_and_fish_log.sql` first. Without it the new fish are refused
+Apply `supabase/migrations/20261227100000_stackacres_fish_and_fish_log.sql` first. Without it the new fish are refused
 by the item check, and the energy and bait are handed back. It only adds, so the current code runs against it unchanged.
 
 ## Art and sound

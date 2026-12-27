@@ -20,35 +20,22 @@ import {
 } from "./stackacres-save-slot-store";
 import { markHeartbeatWritten, touchSession } from "./session-heartbeat";
 
-// isRegistered is omitted and derived from userId in publicProfile, so the
-// owning account is the single source of truth rather than a flag that can
-// drift out of sync with it.
+// isRegistered is derived from userId, so the two cannot drift.
 interface StoredProfile extends Omit<PlayerProfile, "isRegistered"> {
   avatarPath: string | null;
-  /** Last broke-player recovery grant, rate limited separately from the daily claim. */
   lastBackstopAt: string | null;
   /** Owning auth account, or null while this is still a guest profile. */
   userId: string | null;
   /** Admin-only moderation fields, never present in publicProfile()'s shape. */
   banned: boolean;
   lastSeenIp: string | null;
-  /** Admin-granted access to the StackAcres while it is unreleased. */
   stackacresAccess: boolean;
   /** Seconds the farm has been open, for the refund rule. Admin-only. */
   stackacresPlaySeconds: number;
-  /** When the farm last pinged; the next ping adds the gap if it is short. */
   stackacresLastPingAt: string | null;
-  /** Shows "Admin" above this player's seat at the table. Dashboard-granted. */
   adminBadge: boolean;
 }
 
-/**
- * The admin dashboard's view of a profile: adds the moderation fields
- * publicProfile() omits from every player-facing response. stackacresAccess
- * is NOT one of them any more -- publicProfile() now carries it too, since
- * telling a player their own access flag isn't a moderation leak the way
- * banned/lastSeenIp would be. It stays listed on StoredProfile itself only.
- */
 export type AdminProfileSummary = PlayerProfile & {
   banned: boolean;
   lastSeenIp: string | null;
@@ -58,7 +45,6 @@ export type AdminProfileSummary = PlayerProfile & {
 function adminProfileView(profile: StoredProfile): AdminProfileSummary {
   return {
     ...profileFields(profile),
-    // The dashboard shows who was actually granted or bought it, which free access would hide.
     stackacresAccess: profile.stackacresAccess,
     banned: profile.banned,
     lastSeenIp: profile.lastSeenIp,
@@ -81,9 +67,6 @@ function goldOwnerProfileId(profileId: string): string {
   return farmProfileOwners.get(profileId) ?? profileId;
 }
 
-// Memory-mode mirror of gold_ledger, keyed the same way the migration's
-// unique index is: `${correlationId}:${kind}`. Only used when adminClient()
-// is null (local dev / tests without Supabase env vars).
 const memoryGoldLedger = globalThis.__riverGoldLedger
   ?? new Map<string, { profileId: string; amount: number; kind: "debit" | "credit" }>();
 globalThis.__riverGoldLedger = memoryGoldLedger;
@@ -98,21 +81,8 @@ function initials(displayName: string) {
     .toUpperCase();
 }
 
-/**
- * A guest's starting balance. Registering (linking a real account) tops a
- * profile up to SIGNUP_GOLD_TARGET instead, see linkProfileToUser, so the
- * free-guest number and the signup number differ.
- */
 const STARTING_GOLD = 2000;
 const SIGNUP_GOLD_TARGET = 10000;
-/**
- * The base daily grant, before any streak multiplier.
- *
- * Exported because the streak lives outside this module: claimDailyGold takes
- * the already-multiplied amount, and lib/progression/streak.ts' dailyGrantFor
- * needs the base to multiply. Keeping the number here means it's defined once,
- * beside the profile it credits.
- */
 export const DAILY_GOLD_GRANT = 1000;
 
 async function publicProfile(profile: StoredProfile): Promise<PlayerProfile> {
@@ -143,7 +113,6 @@ function profileFields(profile: StoredProfile): PlayerProfile {
   };
 }
 
-/** The subset of publicProfile() safe to show about someone *else*. See PublicProfileSummary. */
 function otherPlayerSummary(profile: StoredProfile): PublicProfileSummary {
   return {
     id: profile.id,
@@ -213,28 +182,17 @@ function fromRow(row: Record<string, unknown>): StoredProfile {
   };
 }
 
-
-/**
- * The name a brand-new profile may start with: cleaned, and never one that
- * passes for the team. Anything else falls back to the default, so a guest who
- * types "Admin" into a table-join box still gets a seat, just not that name.
- */
 function startingDisplayName(name: string | undefined): string | undefined {
   if (!name) return undefined;
   const cleaned = cleanDisplayName(name);
   return cleaned && !isReservedDisplayName(cleaned) ? cleaned : undefined;
 }
 
-/**
- * Memory-mode equip. Lives here because the profile map is module-private;
- * the Supabase path writes the column directly from the cosmetics store.
- */
 export function setEquippedInMemory(token: string, equipped: EquippedCosmetics, now: string): void {
   const current = memoryProfiles.get(token);
   if (!current) return;
   memoryProfiles.set(token, { ...current, equipped, updatedAt: now });
 }
-
 
 async function ensureBaseProfile(token: string, preferredName?: string): Promise<PlayerProfile> {
   const startingName = startingDisplayName(preferredName);
@@ -247,12 +205,8 @@ async function ensureBaseProfile(token: string, preferredName?: string): Promise
     return publicProfile(created);
   }
 
-  // Read before write, and the ordering is load-bearing. An existing profile
-  // proves its `player_sessions` row exists -- profiles.session_token is a
-  // foreign key onto it -- so the upsert below has nothing to do on the path
-  // nearly every request takes. Running it first put a write that changed
-  // nothing on every authenticated request, including read-only ones that are
-  // not supposed to have one.
+  // Read before write: an existing profile proves its player_sessions row exists (profiles.session_token is a
+  // foreign key).
   const { data: existing, error: readError } = await supabase
     .from("profiles")
     .select("*")
@@ -260,24 +214,16 @@ async function ensureBaseProfile(token: string, preferredName?: string): Promise
     .maybeSingle();
   if (readError) throw new Error(`Could not load profile: ${readError.message}`);
   if (existing) {
-    // The sighting that keeps `last_seen_at` a liveness signal rather than a
-    // creation stamp. Throttled to one write per token per five minutes, so
-    // this is free on almost every request -- see session-heartbeat.ts for
-    // what was reading that column and what it was actually getting.
     await touchSession(token);
     return publicProfile(fromRow(existing));
   }
 
-  // First sight of this token. The session row has to exist before a profile
-  // is allowed to point at it, so this is where the upsert genuinely belongs.
   const displayName = startingName ?? "Player";
   const { error: sessionError } = await supabase.from("player_sessions").upsert(
     { token, display_name: displayName, last_seen_at: new Date().toISOString() },
     { onConflict: "token", ignoreDuplicates: true },
   );
   if (sessionError) throw new Error(`Could not initialize profile: ${sessionError.message}`);
-  // The upsert just stamped last_seen_at on a brand new row, so the next
-  // request through here has nothing to refresh for another five minutes.
   markHeartbeatWritten(token, Date.now());
 
   const profile = defaultProfile(displayName);
@@ -293,23 +239,7 @@ async function ensureBaseProfile(token: string, preferredName?: string): Promise
     .select("*")
     .single();
   if (error) {
-    // 23505 on profiles_session_token_key: somebody else created this
-    // session's profile between the read above and this insert. The read is a
-    // check-then-insert and can't be made safe by checking harder, since the
-    // race lives in the gap between the two statements, so the loser reads
-    // the winner's row instead of failing. Same shape the blackjack rounds,
-    // friend requests and the challenge escrow already use: detect the
-    // duplicate from the 23505, never by looking first.
-    //
-    // Not a theoretical race: a single cookieless GET of a duel lobby
-    // reproduces it in production. app/api/pvp/[game]/route.ts fans
-    // readDuelMatch and listDuelChallenges out through Promise.all and both
-    // call ensureProfile with the same brand-new token, so a first-time
-    // visitor to /games/chess had a coin-toss chance of a 500 that said
-    // "Could not create profile". Fixed here rather than by serialising that
-    // route, since the same collision is reachable any time two requests
-    // carrying one new cookie land together: two tabs, a page issuing
-    // parallel fetches, a retry overlapping its original.
+    // Somebody else created this session's profile between the read and this insert: read the winner's row.
     if (error.code === "23505") {
       const { data: raced, error: racedError } = await supabase
         .from("profiles")
@@ -324,20 +254,15 @@ async function ensureBaseProfile(token: string, preferredName?: string): Promise
   return publicProfile(fromRow(data));
 }
 
-/** The profile identity StackAcres stores under for the active farm slot.
- * Slot 1 intentionally stays the player's existing identity, preserving every
- * current save. Extra slots use private profile IDs; Gold still resolves to
- * the owning player through goldOwnerProfileId(). */
+/** Slot 1 keeps the player's own id, so farms from before save slots still load. */
 export async function ensureProfile(token: string, preferredName?: string): Promise<PlayerProfile> {
   const owner = await ensureBaseProfile(token, preferredName);
   const slot = currentStackAcresSaveSlot();
   if (!slot) return owner;
-  // A read, once per request. Picking the save on the title screen is what creates its farm and stamps it played.
   const farmProfileId = await farmProfileIdForRequest(() => farmProfileIdOf(owner.id, slot));
   return { ...owner, id: farmProfileId };
 }
 
-/** The farm profile behind one of a player's saves. Slot 1 is the player's own. */
 async function farmProfileIdOf(ownerProfileId: string, { slot, generation }: FarmTarget): Promise<string> {
   const found = await readStackAcresSaveSlotFarm(ownerProfileId, slot, generation);
   if (!found) throw new ArcadeRequestError<never, typeof SAVE_GONE_REASON>(FARM_SAVE_GONE, 409, { reason: SAVE_GONE_REASON });
@@ -345,21 +270,14 @@ async function farmProfileIdOf(ownerProfileId: string, { slot, generation }: Far
   return found;
 }
 
-/**
- * The player and the farm save that is open, for what belongs to each: a bought
- * wardrobe piece is the player's in every save, a piece Town Revival hands out
- * belongs to the save that earned it.
- */
 export async function ensurePlayerAndFarmSave(token: string, slot: FarmTarget): Promise<{ player: PlayerProfile; farmProfileId: string }> {
   const player = await ensureBaseProfile(token);
   const farmProfileId = await farmProfileIdOf(player.id, slot);
   return { player, farmProfileId };
 }
 
-/** The request names a save that has no farm: it was deleted, maybe on another device. */
 export const FARM_SAVE_GONE = "That farm save is gone. Go back to the title screen and pick a farm.";
 
-/** The playtime ping's "this save is still being played". Throttled in the store. */
 export async function touchFarmSave(token: string, { slot, generation }: FarmTarget): Promise<boolean | null> {
   const owner = await ensureBaseProfile(token);
   return touchStackAcresSaveSlot(owner.id, slot, generation);
@@ -383,13 +301,7 @@ export async function selectFarmSave(token: string, slot: number, generation: st
   return farmProfileId;
 }
 
-/**
- * Reads the profile behind a session without creating one.
- *
- * This is intentionally separate from ensureProfile: a cookie is client
- * supplied, so security-sensitive routes must not turn an unknown token into
- * a new server-side identity while trying to authenticate it.
- */
+/** Reads without creating: a cookie is client supplied, so an unknown token must not become a new identity. */
 export async function findProfileBySessionToken(token: string): Promise<PlayerProfile | null> {
   if (!token) return null;
 
@@ -491,7 +403,8 @@ export async function saveAvatar(
     .select("avatar_path")
     .eq("session_token", token)
     .single();
-  const path = `${token}/avatar-${randomUUID()}.${extension}`;
+  // This path is public, so it must never hold the session token.
+  const path = `${randomUUID()}/avatar.${extension}`;
   const { error: uploadError } = await supabase.storage
     .from("avatars")
     .upload(path, bytes, { contentType, upsert: false, cacheControl: "3600" });
@@ -516,11 +429,8 @@ export async function saveAvatar(
 }
 
 /**
- * Deducts `amount` Gold, or does nothing if the profile is flagged
- * `unlimitedGold`. Throws if the balance is insufficient. The Supabase path
- * uses the `spend_gold` RPC (a guarded single UPDATE) rather than a
- * read-then-write, so two concurrent spends can't both pass a balance check
- * against the same stale read and drive the balance negative.
+ * No-op for `unlimitedGold`; throws when the balance is short. One guarded UPDATE, so concurrent spends cannot
+ * both pass a stale balance check.
  */
 export async function spendGold(token: string, amount: number): Promise<PlayerProfile> {
   if (!Number.isInteger(amount) || amount <= 0) throw new Error("Invalid Gold amount.");
@@ -551,24 +461,7 @@ export async function spendGold(token: string, amount: number): Promise<PlayerPr
   return publicProfile(fromRow(row));
 }
 
-/**
- * Returns Gold to a player: a cash-out when they leave a table, or a refund
- * for a spend that bought nothing (a seat claim or rebuy that failed to
- * persist).
- *
- * The Supabase path uses the `credit_gold` RPC (a guarded read-lock-then-
- * write, mirroring `spend_gold`) rather than a read-then-write, for the same
- * reason `spendGold` does: two concurrent credits to the same token (a rebuy
- * refund racing a cash-out credit, or two browser tabs) could otherwise both
- * read the same stale balance and have the second write silently drop the
- * first. A lost update under-credits the player, and bot seats carry deep
- * randomized stacks (see `randomBotStack` in `lib/game/engine.ts`), so a
- * dropped credit is not a small amount.
- *
- * Mirrors spendGold's unlimited-Gold handling exactly, and must keep doing
- * so: an unlimited profile is never charged a buy-in, so paying its stack
- * back out would mint the buy-in on every sit-down/stand-up cycle.
- */
+/** Returns Gold to a player. A locked RPC, so concurrent credits cannot overwrite each other. */
 export async function creditGold(token: string, amount: number): Promise<PlayerProfile> {
   if (!Number.isInteger(amount) || amount <= 0) throw new Error("Invalid Gold amount.");
   const now = new Date().toISOString();
@@ -595,17 +488,7 @@ export async function creditGold(token: string, amount: number): Promise<PlayerP
   return publicProfile(fromRow(row));
 }
 
-/**
- * Credits the daily amount once per UTC calendar day. Throws if already
- * claimed today rather than silently no-op-ing, so the client can tell the
- * difference between "claimed" and "nothing happened."
- *
- * `amount` is a parameter rather than the constant because the streak
- * multiplier (lib/progression/streak.ts) is applied by the caller, which is the
- * only place that knows how many consecutive days this is. The once-per-day
- * rule is still decided here and inside claim_daily_gold, so a caller that
- * passes a larger amount cannot claim twice with it.
- */
+/** Once per UTC day; throws if already claimed. The caller applies the streak multiplier to `amount`. */
 export async function claimDailyGold(
   token: string,
   amount: number = DAILY_GOLD_GRANT,
@@ -616,10 +499,7 @@ export async function claimDailyGold(
   if (!supabase) {
     const current = memoryProfiles.get(token);
     if (!current) throw new Error("Profile not found.");
-    // The recurring faucet requires an identity that survives a cleared
-    // cookie. Guests keep their starter Gold and can play freely; only the
-    // repeatable reward asks them to be someone, which converts on real
-    // value and closes the obvious farming route in the same rule.
+    // Registered players only: a guest could clear the cookie and claim again.
     if (!current.userId) throw new Error("Save your progress to claim daily Gold.");
     if (current.lastDailyClaimAt && isSameUtcDay(new Date(current.lastDailyClaimAt), now)) {
       throw new Error("You already claimed your daily Gold today.");
@@ -634,8 +514,6 @@ export async function claimDailyGold(
     return publicProfile(next);
   }
 
-  // Checked here rather than inside the RPC so an unregistered player gets
-  // told what to do about it, instead of the RPC's generic "already claimed".
   const { data: gate, error: gateError } = await supabase
     .from("profiles")
     .select("user_id")
@@ -659,14 +537,11 @@ export async function claimDailyGold(
   return publicProfile(fromRow(row));
 }
 
+const BALANCE_WRITE_ATTEMPTS = 5;
+
 /**
- * Attaches an authenticated account to the profile behind a session, turning
- * a guest into a registered player without disturbing their Gold, avatar or
- * history. The session cookie stays the gameplay identity either way.
- *
- * Idempotent for the same account, and refuses to re-point a profile at a
- * different account, which would silently transfer one player's balance to
- * another.
+ * Idempotent for the same account, and refuses to re-point a profile at another one, which would hand over its
+ * balance.
  */
 export async function linkProfileToUser(token: string, userId: string): Promise<PlayerProfile> {
   const now = new Date().toISOString();
@@ -678,10 +553,7 @@ export async function linkProfileToUser(token: string, userId: string): Promise<
     if (current.userId && current.userId !== userId) {
       throw new Error("This profile already belongs to another account.");
     }
-    // The signup bonus fires exactly once, on the transition from guest
-    // (userId null) to registered. Re-linking the same account later never
-    // tops up again, and a profile that already earned or bought past
-    // SIGNUP_GOLD_TARGET is never reduced.
+    // Fires once, on the change from guest to registered.
     const isFirstLink = current.userId === null;
     const goldBalance = isFirstLink ? Math.max(current.goldBalance, SIGNUP_GOLD_TARGET) : current.goldBalance;
     const next: StoredProfile = { ...current, userId, goldBalance, updatedAt: now };
@@ -689,36 +561,33 @@ export async function linkProfileToUser(token: string, userId: string): Promise<
     return publicProfile(next);
   }
 
-  const { data: row, error: readError } = await supabase
-    .from("profiles")
-    .select("*")
-    .eq("session_token", token)
-    .single();
-  if (readError) throw new Error("Profile not found.");
-  const current = fromRow(row);
-  if (current.userId && current.userId !== userId) {
-    throw new Error("This profile already belongs to another account.");
+  for (let attempt = 0; attempt < BALANCE_WRITE_ATTEMPTS; attempt += 1) {
+    const { data: row, error: readError } = await supabase
+      .from("profiles")
+      .select("*")
+      .eq("session_token", token)
+      .single();
+    if (readError) throw new Error("Profile not found.");
+    const current = fromRow(row);
+    if (current.userId === userId) return publicProfile(current);
+    if (current.userId) throw new Error("This profile already belongs to another account.");
+
+    // Matching the balance just read stops this write from undoing a spend or a credit that landed in between.
+    const { data, error } = await supabase
+      .from("profiles")
+      .update({ user_id: userId, gold_balance: Math.max(current.goldBalance, SIGNUP_GOLD_TARGET), updated_at: now })
+      .eq("session_token", token)
+      .is("user_id", null)
+      .eq("gold_balance", current.goldBalance)
+      .select("*")
+      .maybeSingle();
+    if (error) throw new Error(`Could not link your account: ${error.message}`);
+    if (data) return publicProfile(fromRow(data));
   }
-
-  const isFirstLink = current.userId === null;
-  const goldBalance = isFirstLink ? Math.max(current.goldBalance, SIGNUP_GOLD_TARGET) : current.goldBalance;
-
-  const { data, error } = await supabase
-    .from("profiles")
-    .update({ user_id: userId, gold_balance: goldBalance, updated_at: now })
-    .eq("session_token", token)
-    .select("*")
-    .single();
-  if (error) throw new Error(`Could not link your account: ${error.message}`);
-  return publicProfile(fromRow(data));
+  throw new Error("Could not link your account. Try again.");
 }
 
-/**
- * Finds the profile an account already owns, along with the session token
- * that addresses it. Used to restore a returning player whose cookie is
- * gone: their browser gets pointed back at the profile they already have,
- * rather than starting over as a stranger.
- */
+/** Returns the session token too, so a returning player's browser can be pointed back at their profile. */
 export async function findSessionByUserId(
   userId: string,
 ): Promise<{ token: string; profile: PlayerProfile } | null> {
@@ -739,12 +608,6 @@ export async function findSessionByUserId(
   return { token: String(data.session_token), profile: await publicProfile(fromRow(data)) };
 }
 
-/**
- * Tops a stranded player back up to one Micro buy-in. Only fires when they
- * genuinely cannot afford the cheapest seat, and only once per cooldown, so
- * it is a safety net rather than an income stream. Unlimited-Gold profiles
- * never need it and are rejected outright.
- */
 export async function claimBackstopGold(token: string, threshold: number): Promise<PlayerProfile> {
   const now = new Date();
   const supabase = adminClient();
@@ -771,38 +634,36 @@ export async function claimBackstopGold(token: string, threshold: number): Promi
     return publicProfile(next);
   }
 
-  const { data: row, error: readError } = await supabase
-    .from("profiles")
-    .select("*")
-    .eq("session_token", token)
-    .single();
-  if (readError) throw new Error("Profile not found.");
-  const current = fromRow(row);
-  eligible(current.goldBalance, current.unlimitedGold, current.lastBackstopAt);
+  for (let attempt = 0; attempt < BALANCE_WRITE_ATTEMPTS; attempt += 1) {
+    const { data: row, error: readError } = await supabase
+      .from("profiles")
+      .select("*")
+      .eq("session_token", token)
+      .single();
+    if (readError) throw new Error("Profile not found.");
+    const current = fromRow(row);
+    // Rechecked on every try, so of two requests at once the second one meets the cooldown.
+    eligible(current.goldBalance, current.unlimitedGold, current.lastBackstopAt);
 
-  const { data, error } = await supabase
-    .from("profiles")
-    .update({
-      gold_balance: current.goldBalance + BACKSTOP_GRANT,
-      last_backstop_at: now.toISOString(),
-      updated_at: now.toISOString(),
-    })
-    .eq("session_token", token)
-    // Only pay out if the balance is still under the threshold, so two
-    // concurrent requests can't both pass the check above and double-grant.
-    .lt("gold_balance", threshold)
-    .select("*")
-    .single();
-  if (error) throw new Error("You've already had a top-up recently. Try again later.");
-  return publicProfile(fromRow(data));
+    const write = supabase
+      .from("profiles")
+      .update({
+        gold_balance: current.goldBalance + BACKSTOP_GRANT,
+        last_backstop_at: now.toISOString(),
+        updated_at: now.toISOString(),
+      })
+      .eq("session_token", token)
+      .eq("gold_balance", current.goldBalance);
+    const { data, error } = await (current.lastBackstopAt
+      ? write.eq("last_backstop_at", current.lastBackstopAt)
+      : write.is("last_backstop_at", null)
+    ).select("*").maybeSingle();
+    if (error) throw new Error("Could not add your top-up. Try again.");
+    if (data) return publicProfile(fromRow(data));
+  }
+  throw new Error("Could not add your top-up. Try again.");
 }
 
-/**
- * Public profile fields for a batch of ids, keyed by id. Used to decorate a
- * leaderboard (built from player_stats/season_stats, which know nothing
- * about display names or avatars) without every reader needing to know the
- * profiles table's column names.
- */
 export async function getPublicProfilesByIds(ids: string[]): Promise<Map<string, PublicProfileSummary>> {
   const unique = [...new Set(ids)];
   if (unique.length === 0) return new Map();
@@ -821,16 +682,6 @@ export async function getPublicProfilesByIds(ids: string[]): Promise<Map<string,
   return new Map((data ?? []).map((row) => [String(row.id), otherPlayerSummary(fromRow(row))]));
 }
 
-/**
- * A full profile by id rather than session token -- every other read in this
- * file is token-keyed, since the caller and the profile were always the same
- * person, but dealing a heads-up match (lib/server/heads-up-service.ts) needs
- * BOTH seated players' cosmetics (equipped avatar/card back, accent,
- * avatarPreset) to build their poker Seat, and only the caller who is
- * actually making the request has a live session token on hand -- the other
- * player is known only by the profile id their own earlier join recorded.
- * Same "id, not token" reasoning as spendGoldByProfile/creditGoldByProfile.
- */
 export async function getProfileById(profileId: string): Promise<PlayerProfile | null> {
   const supabase = adminClient();
   if (!supabase) {
@@ -843,18 +694,8 @@ export async function getProfileById(profileId: string): Promise<PlayerProfile |
 }
 
 const LIST_PROFILES_PAGE_SIZE = 1000;
-// A safety backstop on the internal drain loop below, not a visibility cap:
-// at 1000/page this is 500k profiles before the loop gives up and returns
-// what it has, far past anything this app has seen.
 const LIST_PROFILES_MAX_PAGES = 500;
 
-/**
- * Every profile, newest first: the closest thing this authless app has to a
- * "signups" list, since a profile is created the moment a new visitor's
- * session cookie is first seen (see ensureProfile). Used only by the admin
- * dashboard; drains the whole table via keyset pagination rather than a flat
- * cap, up to LIST_PROFILES_MAX_PAGES as a safety backstop.
- */
 export async function listProfiles(): Promise<AdminProfileSummary[]> {
   const supabase = adminClient();
   if (!supabase) {
@@ -863,14 +704,6 @@ export async function listProfiles(): Promise<AdminProfileSummary[]> {
       .sort((a, b) => (a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : 0));
   }
 
-  // Drains the whole table internally via a keyset cursor (created_at, id),
-  // so the dashboard's own "load everything, then search/filter client-side"
-  // behavior can see past 1000 signups instead of silently stopping there. A
-  // plain OFFSET-based page walk won't do: profiles are inserted continuously
-  // (every new visitor mints one), so paging by offset while rows keep
-  // landing at the front shifts everything underneath the walk and skips or
-  // repeats a row at each page boundary. Same keyset approach as
-  // hand-archive-store.ts.
   const all: AdminProfileSummary[] = [];
   let cursor: { createdAt: string; id: string } | null = null;
   for (let page = 0; page < LIST_PROFILES_MAX_PAGES; page += 1) {
@@ -896,7 +729,6 @@ export async function listProfiles(): Promise<AdminProfileSummary[]> {
   return all;
 }
 
-/** Read the launch setting alongside the profile on the action hot path. */
 export async function stackAcresActionGate(
   token: string,
 ): Promise<{ access: boolean; banned: boolean }> {
@@ -913,7 +745,6 @@ export async function stackAcresActionGate(
   return { access: free || Boolean(data?.homestead_access), banned: Boolean(data?.banned) };
 }
 
-/** Cheap ban check, called by every join-flow route and the actions route before letting a token do anything. */
 export async function isBanned(token: string): Promise<boolean> {
   const supabase = adminClient();
   if (!supabase) return memoryProfiles.get(token)?.banned ?? false;
@@ -926,15 +757,6 @@ export async function isBanned(token: string): Promise<boolean> {
   return Boolean(data?.banned);
 }
 
-/**
- * Sets one boolean admin flag on a profile, in whichever store is live.
- *
- * Every caller below is otherwise a byte-for-byte copy of this shape (find
- * the memory entry by id, write the field, or run the matching Supabase
- * update) differing only in which field/column and which error text to use
- * -- pulled into one place so a fix to the not-found/update-failed handling
- * lands for all four instead of needing to be repeated a fifth time.
- */
 async function setProfileFlag<K extends keyof StoredProfile>(
   profileId: string,
   memoryField: K,
@@ -960,19 +782,10 @@ async function setProfileFlag<K extends keyof StoredProfile>(
   if (!data || data.length === 0) throw new Error("Profile not found.");
 }
 
-/** Flags (or unflags) a profile so it can't join a table or act at one, for blocking toxic players. */
 export async function banProfile(profileId: string, banned: boolean): Promise<void> {
   return setProfileFlag(profileId, "banned", banned, "banned", "ban status");
 }
 
-/**
- * Whether this session's profile has been let into the StackAcres.
- *
- * Reads by session token rather than profile id, the same shape isBanned()
- * uses, because the caller of a game route holds a cookie and nothing else.
- * A token with no profile behind it is not an error here -- it is simply
- * somebody who has never played, and they are not on the list.
- */
 export async function hasStackAcresAccess(token: string): Promise<boolean> {
   if (await stackAcresFree()) return true;
   const supabase = adminClient();
@@ -998,21 +811,17 @@ export async function addMemoryPlaytime(token: string, nowMs: number, maxGapSeco
   return profile.stackacresPlaySeconds;
 }
 
-/** Lets a specific profile into (or back out of) the StackAcres while it is unreleased. */
 export async function setStackAcresAccess(profileId: string, allowed: boolean): Promise<void> {
   return setProfileFlag(profileId, "stackacresAccess", allowed, "homestead_access", "StackAcres access");
 }
 
-/** Puts the "Admin" tag above a profile's seat at the table, or takes it off. */
 export async function setAdminBadge(profileId: string, shown: boolean): Promise<void> {
   return setProfileFlag(profileId, "adminBadge", shown, "admin_badge", "the admin tag");
 }
 
 /**
- * Permanently erases up to 1,000 profiles in one atomic database operation.
- * Historical game seats and Stripe payments are retained but detached by
- * their foreign-key policies, while profile-owned cosmetics, stats and legal
- * acceptances cascade away with the profile.
+ * Up to 1,000 at once, atomically. Game seats and Stripe payments are kept but detached; cosmetics, stats and
+ * legal acceptances go with the profile.
  */
 export async function deleteProfiles(profileIds: string[]): Promise<string[]> {
   const uniqueIds = [...new Set(profileIds)];
@@ -1031,9 +840,8 @@ export async function deleteProfiles(profileIds: string[]): Promise<string[]> {
     return deleted;
   }
 
-  // Capture avatar object paths before the rows disappear. Object cleanup is
-  // best-effort after the atomic database delete: a missing image must never
-  // roll back or falsely report a profile that was already removed.
+  // Read avatar paths before the rows go. Object cleanup is best-effort: a missing image must not report a deleted
+  // profile as failed.
   const { data: candidates, error: candidateError } = await supabase
     .from("profiles")
     .select("id, avatar_path")
@@ -1056,12 +864,7 @@ export async function deleteProfiles(profileIds: string[]): Promise<string[]> {
   return deletedIds;
 }
 
-/**
- * Stamps the IP a token most recently joined/hosted a table from. An
- * admin-only signal for spotting multiple accounts played from the same
- * address (collusion/chip dumping), never surfaced to players. Best-effort:
- * callers swallow failures rather than let this block real play.
- */
+/** For spotting several accounts played from one address. */
 export async function recordSeenIp(token: string, ip: string): Promise<void> {
   const supabase = adminClient();
   const now = new Date().toISOString();
@@ -1077,12 +880,7 @@ export async function recordSeenIp(token: string, ip: string): Promise<void> {
     .eq("session_token", token);
 }
 
-/**
- * Admin override: adds (or, with a negative delta, subtracts) Gold directly
- * by profile id, clamped at 0. Bypasses spendGold's unlimited-Gold/
- * insufficient-funds guard entirely; this is a manual correction tool (bug
- * fixes, tournament prizes), not a purchase.
- */
+/** Admin correction, clamped at 0. Skips spendGold's unlimited and insufficient-funds checks. */
 export async function adjustGold(profileId: string, delta: number): Promise<PlayerProfile> {
   profileId = goldOwnerProfileId(profileId);
   if (!Number.isInteger(delta) || delta === 0) throw new Error("Invalid Gold adjustment.");
@@ -1113,26 +911,7 @@ export async function adjustGold(profileId: string, delta: number): Promise<Play
   return publicProfile(fromRow(data));
 }
 
-/**
- * Debits a player identified by profile id, with the same row-lock guard as
- * `spendGold`. Returns null when the balance will not cover it.
- *
- * Every other Gold path here keys on the session token, since the mover and
- * the moved-to were always the same person and a cookie is a better key than
- * an id the request supplied. Player-versus-player settlement (lib/pvp/) is
- * the first case where they differ: a duel's pot has to reach the *winner*,
- * and the request that ends the match came from whoever moved last, the loser
- * about half the time, and neither player on a timeout sweep.
- *
- * Not `adjustGold`, which also takes a profile id but is a plain
- * read-then-write with no lock, documented as an admin correction tool for
- * that reason. Two clients settling the same match at once is a real race
- * here, so this goes through the guarded RPC instead.
- *
- * Returns null rather than throwing on an insufficient balance because the
- * caller has to distinguish "they cannot afford the ante" (an ordinary answer
- * a challenge lobby renders) from "the database is down".
- */
+/** Null when the balance will not cover it. */
 export async function spendGoldByProfile(
   profileId: string,
   amount: number,
@@ -1155,9 +934,8 @@ export async function spendGoldByProfile(
 }
 
 /**
- * The debit half of `spendGoldByProfile` on its own: true once the Gold is gone, false when there wasn't
- * enough. A caller that must refund exactly when Gold moved uses this, because spendGoldByProfile's
- * profile read afterwards can fail with the Gold already taken.
+ * The debit alone. Use this when a refund must happen exactly when Gold moved: spendGoldByProfile's later profile
+ * read can fail with the Gold already gone.
  */
 export async function debitGoldByProfile(profileId: string, amount: number): Promise<boolean> {
   profileId = goldOwnerProfileId(profileId);
@@ -1182,15 +960,6 @@ export async function debitGoldByProfile(profileId: string, amount: number): Pro
   return Boolean((data as { success: boolean } | null)?.success);
 }
 
-/**
- * Credits a player identified by profile id, with the same row-lock guard as
- * `creditGold`. See `spendGoldByProfile` for why the id-keyed pair exists.
- *
- * Mirrors creditGold's unlimited-Gold handling exactly, and must keep doing
- * so. It bites harder here than anywhere else: an unlimited profile antes
- * nothing into a duel pot, so crediting one the pot would mint the loser's
- * stake out of nothing on every match.
- */
 export async function creditGoldByProfile(
   profileId: string,
   amount: number,
@@ -1231,17 +1000,8 @@ export async function creditGoldByProfile(
 export type LedgeredGoldResult = { success: true; goldBalance: number; alreadyApplied: boolean } | { success: false };
 
 /**
- * Same guarded debit as `spendGoldByProfile`, plus an append-only
- * `gold_ledger` row and idempotency on `correlationId`. A retry with the same
- * `correlationId` (a crashed process resubmitting, a client retry after a
- * timeout) is a no-op that returns the original result rather than debiting
+ * Adds a ledger row and idempotency on `correlationId`: a retry returns the original result instead of debiting
  * twice.
- *
- * Staked-game routes that need a crash-safe "debit before the thing it pays
- * for exists" should call this instead of `spendGoldByProfile`, using a
- * correlation id derived from the not-yet-created row (e.g. a
- * pre-generated round id) so the debit and the eventual settlement/refund
- * share a key a reconciliation sweep can join on.
  */
 export async function spendGoldByProfileLedgered(
   profileId: string,
@@ -1283,8 +1043,9 @@ export async function spendGoldByProfileLedgered(
   return { success: true, goldBalance: result.gold_balance, alreadyApplied: result.already_applied };
 }
 
-/** Confirms a purchase payment in the same transaction as the debit.
- * The caller must use a stable correlation id and grant the purchase idempotently.
+/**
+ * Confirms the purchase in the same transaction as the debit. Use a stable correlation id and grant the purchase
+ * idempotently.
  */
 export async function spendConfirmedGoldByProfile(
   profileId: string,
@@ -1309,11 +1070,6 @@ export async function spendConfirmedGoldByProfile(
   return data === true;
 }
 
-/**
- * `spendGoldByProfileLedgered` in the `PlayerProfile | null` shape the older
- * `spendGoldByProfile` call sites were written against: the caller's profile
- * with its new balance, or null when they can't afford the stake.
- */
 export async function spendStakeLedgered(
   profile: PlayerProfile,
   amount: number,
@@ -1325,11 +1081,8 @@ export async function spendStakeLedgered(
 }
 
 /**
- * Same guarded credit as `creditGoldByProfile`, plus the same ledger and
- * idempotency `spendGoldByProfileLedgered` has. A settlement, a refund on
- * failed creation, and the reconciliation sweep's own refund should all call
- * this with the same `correlationId` the original debit used -- whichever
- * fires first lands the credit, and every later call is a safe no-op.
+ * Every settlement and refund of one stake must use the debit's own `correlationId`: the first credit lands and
+ * every later one is a no-op.
  */
 export async function creditGoldByProfileLedgered(
   profileId: string,
@@ -1370,33 +1123,18 @@ export async function creditGoldByProfileLedgered(
   return { success: true, goldBalance: result.gold_balance, alreadyApplied: result.already_applied };
 }
 
-/**
- * Marks `correlationId`'s debit as backed by a real created row, so
- * `reconcileOrphanedGoldDebits` never refunds it -- the thing it paid for
- * can now legitimately sit open (an unaccepted duel challenge) for however
- * long, and that is not the failure this sweep exists to catch. Call this
- * right after the create step that follows `spendGoldByProfileLedgered`
- * succeeds. Best-effort by design: if this write itself fails, the
- * reconciliation window (currently 15 minutes) is the fallback, not a
- * second attempt here -- see the call sites' own comments.
- */
+/** Call right after creating what the debit paid for, or reconcileOrphanedGoldDebits will refund it. */
 export async function confirmGoldDebitLedgered(correlationId: string): Promise<void> {
   if (!correlationId) throw new Error("correlationId is required.");
   const supabase = adminClient();
-  // Memory mode has no reconciliation sweep to protect against (see
-  // reconcileOrphanedGoldDebits), so there is nothing for this to record.
   if (!supabase) return;
   const { error } = await supabase.rpc("confirm_gold_debit_ledgered", { p_correlation_id: correlationId });
   if (error) throw new Error(`Could not confirm Gold debit: ${error.message}`);
 }
 
 /**
- * Finds ledgered debits with no matching settlement/refund credit after
- * `olderThanMinutes`, and refunds each one through
- * `creditGoldByProfileLedgered` (same correlationId, so a debit that DID
- * settle in the gap between the query and the refund is a safe no-op, not a
- * double credit). Memory mode has no orphans to find -- there is no crash
- * boundary between two in-process Map writes -- so it always returns empty.
+ * Refunds through the debit's correlation id, so one that settles meanwhile is a no-op. Memory mode has no crash
+ * boundary and so no orphans.
  */
 export async function reconcileOrphanedGoldDebits(
   olderThanMinutes: number,
@@ -1429,18 +1167,6 @@ export async function reconcileOrphanedGoldDebits(
   return { found: orphans.length, refunded };
 }
 
-/**
- * Marks the spotlight onboarding tour done for this session's profile, so it
- * never fires again on any device. Token-keyed rather than profile-id-keyed:
- * unlike the setProfileFlag callers below (admin-granted), this is the
- * player finishing (or skipping) their own tour, the same "caller and
- * profile are always the same person" shape spendGold/recordSeenIp use.
- *
- * Idempotent and never overwrites an earlier completion: a stale client
- * finishing the tour a second time (a slow tab, a retried request) must not
- * push the timestamp forward and re-open any future "seen before date X"
- * check a v2 tour might add.
- */
 export async function completeOnboardingTour(token: string): Promise<void> {
   const supabase = adminClient();
   const now = new Date().toISOString();

@@ -89,9 +89,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Market cards have one decision, not two competing purchase keys. Keep the
-   quantity picker tactile and give the single purchase action the remaining
-   width so it survives narrow phones without wrapping. */
+/* Market cards have one decision, not two competing purchase keys. */
 .sa-store-card .sa-buy-qty-row {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
@@ -138,10 +136,6 @@
   margin: 0;
   font-size: 12px;
 }
-
-/* This is a contextual tools drawer, not a second permanent navigation rail.
-   Make the action entry feel deliberate so Build can live here without
-   needing a floating key over the map. */
 .sa-bag {
   width: min(286px, calc(100vw - var(--hud-left) - var(--hud-u) - var(--hud-gap) - var(--hud-right)));
   padding: 8px 32px 8px 8px;

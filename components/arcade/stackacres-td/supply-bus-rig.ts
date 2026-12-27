@@ -3,14 +3,7 @@ import type { Point } from "@/lib/stackacres-td/movement";
 import { BUS_ARRIVES_HOUR, BUS_LEAVES_HOUR } from "@/lib/stackacres/supply-bus";
 import { TRUCK_ROUTES, truckFootprint, truckPoseAt, type TruckFacing, type TruckPose } from "@/lib/stackacres-td/supply-truck";
 
-/**
- * The Supply Truck (lib/stackacres/supply-bus.ts) on the Homestead and in Town. It drives in from off the map along
- * a road, parks to be loaded, and drives back out the way it came (lib/stackacres-td/supply-truck.ts). It is only a
- * picture of the clock: the sheet it opens and the Gold are the server's.
- */
-
 const TEXTURE = "delivery-truck";
-/** Each facing's first frame in the sheet (six frames each) and where its path point sits in a 144px frame. */
 const FACING: Record<TruckFacing, { frame: number; ox: number; oy: number }> = {
   right: { frame: 0, ox: 76.5 / 144, oy: 131 / 144 },
   up: { frame: 6, ox: 80 / 144, oy: 67.5 / 144 },
@@ -30,17 +23,14 @@ export class SupplyBusRig {
     private readonly keep: <T extends Phaser.GameObjects.GameObject>(object: T) => T,
   ) {}
 
-  /** Where the farmer stands to load it. */
   get front(): Point {
     return TRUCK_ROUTES[this.area].stand;
   }
 
-  /** What he faces while loading: the truck itself. */
   get face(): Point {
     return this.pose?.at ?? TRUCK_ROUTES[this.area].stand;
   }
 
-  /** Draws the truck for this hour, or takes it away. Returns true when it parked or pulled out, so the walk grid can be rebuilt. */
   update(area: "homestead" | "city" | "other", isHere: boolean, hour: number, time: number): boolean {
     if (this.image && !this.image.scene) {
       this.image = null;
@@ -76,13 +66,11 @@ export class SupplyBusRig {
     return parked !== wasParked;
   }
 
-  /** Whether a map point is on the truck. Only while it is parked: nobody loads a moving truck. */
   hit(point: Point): boolean {
     if (!this.pose?.parked || !this.image?.visible) return false;
     return this.image.getBounds().contains(point.x, point.y);
   }
 
-  /** The squares it stands on while parked, as tile columns and rows, for the walk grid. A moving truck blocks nothing. */
   tiles(tile: number): { tx: number; ty: number }[] {
     if (!this.pose?.parked) return [];
     const { at, facing } = this.pose;

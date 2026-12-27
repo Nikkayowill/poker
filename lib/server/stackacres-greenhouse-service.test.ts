@@ -31,7 +31,6 @@ function openSites(): GreenhouseSite[] {
   return sites;
 }
 const SITE = openSites()[0];
-// Far enough from the first that the two plans cannot touch.
 const OTHER = openSites().find((site) => Math.abs(site.tx - SITE.tx) > 10 || Math.abs(site.ty - SITE.ty) > 8);
 if (!OTHER) throw new Error("no second yard site");
 
@@ -97,7 +96,6 @@ describe("building the Greenhouse where the player chose", () => {
     expect(await goldOf(token)).toBe(50_000 - GREENHOUSE_BUILD_GOLD);
     const stands = (await readStackAcres(token, T0)).greenhouse;
     expect(stands).not.toBeNull();
-    // Only one build's materials went.
     expect((await readStackAcres(token, T0)).inventory.flour).toBe(40 - GREENHOUSE_BUILD_COST.flour);
   });
 

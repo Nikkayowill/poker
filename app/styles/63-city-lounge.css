@@ -4,9 +4,9 @@
 .sa-lounge-header { display: flex; justify-content: space-between; gap: 16px; align-items: center; }
 .sa-lounge-kicker { margin: 0 0 4px; color: #e8ae62; font-size: .72rem; letter-spacing: .14em; text-transform: uppercase; }
 .sa-lounge h2, .sa-lounge h3 { margin: 0; color: #fff1c8; }
-.sa-lounge-wallet { color: #dab780; font-size: .8rem; text-align: right; }.sa-lounge-wallet strong { display: block; color: #ffd36e; font-size: 1.15rem; }
+.sa-lounge-wallet { color: #dab780; font-size: .8rem; text-align: right; }.sa-lounge-wallet strong { font-size: 1.15rem; }
 .sa-lounge-notice { min-height: 1.3em; margin: 0; color: #f3c995; text-align: center; }
-.sa-lounge-panel { display: grid; gap: 14px; }.sa-lounge-muted { margin: 5px 0 0; color: #cda98b; font-size: .85rem; }
+.sa-lounge-panel { display: grid; }.sa-lounge-muted { margin: 5px 0 0; color: #cda98b; font-size: .85rem; }
 .sa-lounge-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: 8px; }
 .sa-lounge-actions button, .sa-lounge-till button, .sa-lounge-stock button, .sa-lounge-cards, .sa-card-sheet button { min-height: 44px; padding: 8px 10px; color: #30191b; border: 2px solid #d99955; border-radius: 5px; background: #f0bd6a; font: inherit; cursor: pointer; }
 .sa-lounge-actions button:disabled, .sa-lounge-till button:disabled, .sa-lounge-stock button:disabled { opacity: .45; cursor: default; }

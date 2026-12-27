@@ -25,9 +25,6 @@ const bodySchema = z.object({
   buyIn: z.number().int().positive().optional(),
 });
 
-// A handful of attempts absorbs the rare case where another quick-play
-// request claims the same open seat first; each retry re-queries for a
-// still-open table rather than assuming the original one is still viable.
 const MAX_CLAIM_ATTEMPTS = 4;
 
 export async function POST(request: NextRequest) {
@@ -60,16 +57,10 @@ export async function POST(request: NextRequest) {
       if (!openGameId) break;
       const loaded = await getStoredGame(openGameId);
       if (!loaded) continue;
-      // Already sitting here: hand back the seat they have, free, the same
-      // way the join route treats alreadySeated. claimSeat would return the
-      // existing seat anyway, so charging first would take a buy-in for nothing.
       if (loaded.seats.some((seat) => seat.ownerToken === token)) {
         joined = loaded;
         break;
       }
-      // Every seat claim is a real buy-in. Inheriting an outgoing bot's chips
-      // for free used to be harmless, but those chips are now redeemable for
-      // Gold when the player stands up, so a free seat would be a faucet.
       profile = await spendGold(token, buyIn);
       try {
         const beforeVersion = loaded.version;
@@ -83,8 +74,6 @@ export async function POST(request: NextRequest) {
           console.error("games.quick_play_claim_refund_failed", { profileId: profile.id, buyIn, error });
           return profile;
         });
-        // Someone else claimed the last open seat, or the table filled between
-        // our lookup and our claim; loop around and search again.
       }
     }
 

@@ -1,19 +1,6 @@
 /**
- * Who in town buys what. The barn no longer buys anything.
- *
- * Three of the City's townsfolk (art/stackacres-td/areas/rig/city.py) stand in for the places a
- * Midwest farm sold through: Gus down by the quay is the grain elevator, Iris outside the grocery is the
- * general store, and Hank on the market square is the sale barn. Each is a building with a counter now
- * (art/stackacres-td/limezu/places.py): the elevator beside the windmill, the general store and the sale barn.
- *
- * Every item has exactly one buyer, or none (`ITEM_BUYER` below is a full Record, so a new item will not
- * compile until someone decides who takes it). The `sell` action names its buyer and the server refuses an
- * item that buyer does not take, so selling means walking to the right counter.
- *
- * NOBODY BUYS STONE, IRON ORE OR METAL. The Crop Fields' boulders are the only Stone and Ore a farm will
- * ever have and they never grow back, and the acres, the Feed Silo, the Smelter and the Far Field are all
- * built out of them. A farm that sold its Stone could never build those, so it is kept for building
- * instead. Their sell prices in ./machine-items.ts still price the recipes that use them.
+ * Who in town buys what. Stone and Ore are not sold: a farm's boulders never grow back, and later buildings need
+ * them.
  */
 
 import type { MachineItemId } from "./machine-items";
@@ -21,17 +8,12 @@ import type { MachineItemId } from "./machine-items";
 export const TOWN_BUYER_IDS = ["grain-elevator", "general-store", "sale-barn"] as const;
 export type TownBuyerId = (typeof TOWN_BUYER_IDS)[number];
 
-export interface TownBuyerDef {
-  /** The City NPC who does the buying. */
+interface TownBuyerDef {
   readonly npc: string;
   readonly name: string;
-  /** "the grain elevator". Lower case, for the middle of a sentence. */
   readonly place: string;
-  /** The sheet's title. */
   readonly title: string;
-  /** What they say when the sheet opens. */
   readonly greeting: string;
-  /** What they buy, for a line like "The elevator buys grain." */
   readonly buys: string;
 }
 
@@ -65,20 +47,15 @@ export const TOWN_BUYERS: Readonly<Record<TownBuyerId, TownBuyerDef>> = {
 const GRAIN: TownBuyerId = "grain-elevator";
 const STORE: TownBuyerId = "general-store";
 
-/** The one buyer for each item, or null for what the farm builds with. The sale barn takes no item: it
- *  buys whole animals, through `ship-livestock` (./sale-barn.ts), not anything off the shelf. */
 const ITEM_BUYER: Readonly<Record<MachineItemId, TownBuyerId | null>> = {
-  // Grain and what the feed grinder makes from it.
   wheat: GRAIN,
   straw: STORE,
   corn: GRAIN,
   flour: GRAIN,
   cattle_feed: GRAIN,
-  // Egg, cream and wool money.
   eggs: STORE,
   milk: STORE,
   wool: STORE,
-  // The kitchen garden.
   lettuce: STORE,
   spinach: STORE,
   radish: STORE,
@@ -93,7 +70,6 @@ const ITEM_BUYER: Readonly<Record<MachineItemId, TownBuyerId | null>> = {
   green_bean: STORE,
   tomato: STORE,
   eggplant: STORE,
-  // What the house and the workshop make.
   cheese: STORE,
   cloth: STORE,
   cake: STORE,
@@ -110,7 +86,6 @@ const ITEM_BUYER: Readonly<Record<MachineItemId, TownBuyerId | null>> = {
   fish_fry: STORE,
   fish_chowder: STORE,
   catfish_stew: STORE,
-  // What the pond and the woods give.
   bluegill: STORE,
   perch: STORE,
   trout: STORE,
@@ -134,10 +109,8 @@ const ITEM_BUYER: Readonly<Record<MachineItemId, TownBuyerId | null>> = {
   meat: STORE,
   prime_venison: STORE,
   pelt: STORE,
-  // A licence. Nobody buys it.
   hunting_tag: null,
   wood: STORE,
-  // Kept for building.
   stone: null,
 };
 
@@ -145,27 +118,18 @@ export function isTownBuyer(value: string): value is TownBuyerId {
   return (TOWN_BUYER_IDS as readonly string[]).includes(value);
 }
 
-/** Who buys `item`, or null when nobody in town does. */
 export function townBuyerFor(item: MachineItemId): TownBuyerId | null {
   return ITEM_BUYER[item];
 }
 
-/** Whether `buyer` takes `item`. */
 export function buyerTakes(buyer: TownBuyerId, item: MachineItemId): boolean {
   return ITEM_BUYER[item] === buyer;
 }
 
-/** Everything `buyer` takes, in catalogue order. */
 export function itemsBoughtBy(buyer: TownBuyerId): MachineItemId[] {
   return (Object.keys(ITEM_BUYER) as MachineItemId[]).filter((item) => ITEM_BUYER[item] === buyer);
 }
 
-/** The buyer a City NPC stands in for, or null for anyone else. */
-export function townBuyerOfNpc(name: string): TownBuyerId | null {
-  return TOWN_BUYER_IDS.find((id) => TOWN_BUYERS[id].npc === name) ?? null;
-}
-
-/** "The grain elevator in town buys this.", or what to do with something nobody buys. */
 const cap = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 
 export function whoBuysLine(item: MachineItemId): string {

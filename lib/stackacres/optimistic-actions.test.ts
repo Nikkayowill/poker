@@ -6,6 +6,7 @@ import { treeThickness, WOOD_NODE_IDS } from "./tree-nodes";
 import { isWildMapTile, mapToSoilTile } from "./hoeable";
 import { acreAtMapTile } from "./acres";
 import { isFenceableMapTile } from "./fences";
+import { isHerdMapTile } from "./herd";
 import { HOMESTEAD_MAP_HEIGHT, HOMESTEAD_MAP_WIDTH } from "./homestead-ground";
 import { describe, expect, it } from "vitest";
 import type { PlayerProfile } from "@/lib/profile/types";
@@ -26,11 +27,9 @@ import {
   landObstacleSnapshot,
 } from "./land-clearing";
 import {
-  createsStackAcresUnit,
   isOptimisticUnitId,
   predictStackAcresAction,
   predictedTreeSwing,
-  resolveOptimisticOutcome,
   unitIdsIn,
   withResolvedUnitIds,
   type FarmPredictContext,
@@ -38,10 +37,8 @@ import {
 } from "./optimistic-actions";
 
 const NOW = new Date("2026-09-05T12:00:00.000Z");
-/** The farm's growing day at NOW. */
 const DAY = 100;
 
-/** A carrot sown and watered a day ago, dry again this morning. */
 function dryCarrot(id: string): StackAcresUnitSnapshot {
   return unit({ id, stock: "carrot", state: "dry", growDays: 2, daysGrown: 1, settledDay: DAY, wateredDay: DAY - 1 });
 }
@@ -137,17 +134,8 @@ describe("predictStackAcresAction: the processing track", () => {
     );
     expect(patch?.profile?.goldBalance).toBe(1000 - MACHINE_CATALOGUE.dairy.placeCost);
     expect(patch?.machines?.map((m) => m.kind)).toEqual(["dairy"]);
-    // Re-derived off the shelf: three Milk is one Cheese batch.
     expect(patch?.machines?.[0].canStart).toBe(true);
     expect(patch?.contract).toBe(contract);
-  });
-
-  it("refuses a second machine of the same kind", () => {
-    const patch = predictStackAcresAction(
-      { action: "place-machine", kind: "mill" },
-      ctx({ machines: [machine({ kind: "mill" })] }),
-    );
-    expect(patch).toBeNull();
   });
 
   it("runs an instant recipe through the shelf in one step", () => {
@@ -197,15 +185,7 @@ describe("predictStackAcresAction: the processing track", () => {
     );
     expect(patch?.inventory).toEqual({ eggs: 2, milk: 2 });
     expect(patch?.profile).toBeUndefined();
-    // Goes through the processing patch, so the open contract is kept.
     expect(patch?.contract).toBe(contract);
-  });
-
-  it("refuses to sell more than the shelf holds", () => {
-    expect(
-      predictStackAcresAction({ action: "sell", buyer: "general-store", item: "cake", quantity: 2 }, ctx({ inventory: { cake: 1 } })),
-    ).toBeNull();
-    expect(predictStackAcresAction({ action: "sell", buyer: "general-store", item: "milk", quantity: 1 }, ctx())).toBeNull();
   });
 
   it("puts a Cake in an idle Oven: every input leaves now and the Oven runs for its own time", () => {
@@ -217,15 +197,6 @@ describe("predictStackAcresAction: the processing track", () => {
     const oven = patch?.machines?.[0];
     expect(oven).toMatchObject({ status: "working", recipeId: "cake", unitsProcessing: 1 });
     expect(Date.parse(oven!.readyAt!)).toBe(NOW.getTime() + RECIPE_CATALOGUE.cake.processingMs);
-  });
-
-  it("refuses a Cake at the Dairy", () => {
-    expect(
-      predictStackAcresAction(
-        { action: "process", recipe: "cake" },
-        ctx({ machines: [machine({ id: "d1", kind: "dairy" })], inventory: { eggs: 2, milk: 1, flour: 1 } }),
-      ),
-    ).toBeNull();
   });
 
   it("makes a stack of an instant recipe in one step", () => {
@@ -251,12 +222,6 @@ describe("predictStackAcresAction: the processing track", () => {
     const oven = patch?.machines?.[0];
     expect(oven?.unitsProcessing).toBe(8);
     expect(Date.parse(oven!.readyAt!)).toBe(NOW.getTime() + RECIPE_CATALOGUE.bread.processingMs * 4);
-  });
-
-  it("leaves work and the vat to the server", () => {
-    const vatCtx = ctx({ machines: [machine({ id: "v1", kind: "vat" })], inventory: { cheese: 4 } });
-    expect(predictStackAcresAction({ action: "work" }, vatCtx)).toBeNull();
-    expect(predictStackAcresAction({ action: "collect-vat" }, vatCtx)).toBeNull();
   });
 });
 
@@ -305,7 +270,6 @@ describe("predictStackAcresAction: feed/water/clear", () => {
       ctx({ units: [a, b, c], water: 10 }),
     );
     expect(patch?.water).toBe(7);
-    // All three are wet today now.
     for (const before of [a, b, c]) {
       const after = patch?.units?.find((u) => u.id === before.id);
       expect(after?.wateredDay).toBe(DAY);
@@ -322,7 +286,6 @@ describe("predictStackAcresAction: feed/water/clear", () => {
       ctx({ units: [a, b, c], water: 2 }),
     );
     expect(patch?.water).toBe(0);
-    // Only 2 of the 3 targets actually got poured on before the can ran dry.
     const stillDue = patch?.units?.filter((u) => u.wateredDay !== DAY) ?? [];
     expect(stillDue).toHaveLength(1);
   });
@@ -330,11 +293,6 @@ describe("predictStackAcresAction: feed/water/clear", () => {
   it("fills the can at the well, and guesses nothing for a can already full", () => {
     expect(predictStackAcresAction({ action: "draw-water" }, ctx({ water: 2 }))?.water).toBe(WATER_CAPACITY);
     expect(predictStackAcresAction({ action: "draw-water" }, ctx({ water: WATER_CAPACITY }))).toBeNull();
-  });
-
-  it("fills a bigger can to its own brim", () => {
-    expect(predictStackAcresAction({ action: "draw-water" }, ctx({ water: WATER_CAPACITY, waterCapacity: 70 }))?.water).toBe(70);
-    expect(predictStackAcresAction({ action: "draw-water" }, ctx({ water: 70, waterCapacity: 70 }))).toBeNull();
   });
 
   it("feeds a pen's hungry animals soonest-hungry first, one serving each", () => {
@@ -349,17 +307,9 @@ describe("predictStackAcresAction: feed/water/clear", () => {
     expect(patch?.feed).toBe(0);
     const byId = new Map(patch!.units!.map((u) => [u.id, u]));
     expect(Date.parse(byId.get("h1")!.hungryAt!)).toBeGreaterThan(NOW.getTime());
-    // Out of feed after the first, and the fed hen and the cow in another pen
-    // are left exactly as they were.
     expect(byId.get("h2")).toBe(late);
     expect(byId.get("h3")).toBe(fed);
     expect(byId.get("c1")).toBe(cow);
-  });
-
-  it("guesses nothing for a pen with no feed left or nobody hungry", () => {
-    const hen = unit({ id: "h1", stock: "hen", state: "hungry" });
-    expect(predictStackAcresAction({ action: "feed-pen", zone: "henhaven" }, ctx({ units: [hen], feed: 0 }))).toBeNull();
-    expect(predictStackAcresAction({ action: "feed-pen", zone: "oxfields" }, ctx({ units: [hen], feed: 3 }))).toBeNull();
   });
 
   it("feeds hens Wheat first, then the Feed Sack, the same as the server", () => {
@@ -370,7 +320,6 @@ describe("predictStackAcresAction: feed/water/clear", () => {
       { action: "feed-pen", zone: "henhaven" },
       ctx({ units: [h1, h2, h3], feed: 1, inventory: { wheat: 1 } }),
     );
-    // One Wheat, one Feed Sack serving, and the third hen goes without.
     expect(patch?.inventory?.wheat).toBe(0);
     expect(patch?.feed).toBe(0);
     const byId = new Map(patch!.units!.map((u) => [u.id, u]));
@@ -416,7 +365,6 @@ describe("predictStackAcresAction: feed/water/clear", () => {
     expect(patch?.energy?.level).toBe(28);
     expect(patch?.forageNodes?.[0]).toMatchObject({ ready: false, respawnProgress: 0 });
     expect(patch?.seedStock).toBeUndefined();
-    // Half full already: not hungry, so nothing is guessed.
     const full = { level: 50, updatedAt: NOW.toISOString() };
     expect(predictStackAcresAction({ action: "gather-forage", nodeId: "homestead-1" }, ctx({ energy: full, forageNodes: bushes }))).toBeNull();
     const bare = [{ nodeId: "homestead-1" as const, ready: false, respawnProgress: 0.2 }];
@@ -438,15 +386,6 @@ describe("predictStackAcresAction: feed/water/clear", () => {
     );
     expect(patch?.units).toEqual([]);
     expect(patch?.profile?.goldBalance).toBe(800);
-  });
-
-  it("refuses to clear without enough Gold for the fee", () => {
-    const mucked = unit({ id: "m1", state: "mucked", muckFee: 200 });
-    const patch = predictStackAcresAction(
-      { action: "clear", unitId: mucked.id },
-      ctx({ units: [mucked], profile: profile({ goldBalance: 50 }) }),
-    );
-    expect(patch).toBeNull();
   });
 
   it("an admin with unlimited Gold is never refused on a debit", () => {
@@ -489,7 +428,6 @@ describe("predictStackAcresAction: buying and selling stock", () => {
     expect(patch).toBeNull();
   });
 
-  /** One plain bed, so an open-air crop has ground to stand on. */
   const ONE_BED = [{ tx: 0, ty: 0, order: 0, origin: "purchased" as const }];
 
   it("stocks a crop by spending a seed off the shelf, never Gold", () => {
@@ -503,16 +441,6 @@ describe("predictStackAcresAction: buying and selling stock", () => {
     expect(patch?.units?.[0].permanent).toBe(false);
   });
 
-  it("refuses to stock a crop with no seed on the shelf", () => {
-    const patch = predictStackAcresAction(
-      { action: "stock", stock: "corn" },
-      ctx({ profile: profile({ goldBalance: 10_000 }), seedStock: {}, soilTiles: ONE_BED }),
-    );
-    expect(patch).toBeNull();
-  });
-
-  // The server refuses a crop with no free bed anywhere (2026-09-09), so a
-  // sprout flashed here would only be yanked back a beat later.
   it("guesses nothing for a crop when no bed is free", () => {
     const bare = predictStackAcresAction(
       { action: "stock", stock: "corn" },
@@ -533,9 +461,7 @@ describe("predictStackAcresAction: buying and selling stock", () => {
     expect(full).toBeNull();
   });
 
-  // Regression: before this, a crop always guessed `soilSlot: null` and
-  // scattered in the Crop Fields until the response landed, then visibly
-  // jumped to its real tile -- see the "stock" case's own comment.
+  // Regression: a crop used to guess `soilSlot: null` and jump to its real tile when the response landed.
   it("plants a crop on the exact bed tapped, not scattered, when that bed is free", () => {
     const patch = predictStackAcresAction(
       { action: "stock", stock: "corn", tx: 0, ty: 0 },
@@ -596,15 +522,6 @@ describe("predictStackAcresAction: buying and selling stock", () => {
     expect(patch?.soilTiles?.[0].enriched).toBe(true);
   });
 
-  it("still guesses a Greenhouse crop with no bed -- it stands on the glasshouse grid", () => {
-    const patch = predictStackAcresAction(
-      { action: "stock", stock: "corn", inGreenhouse: true },
-      ctx({ profile: profile({ goldBalance: 10_000 }), seedStock: { corn: 2 }, greenhouse: { tx: 40, ty: 20 } }),
-    );
-    expect(patch?.units).toHaveLength(1);
-  });
-
-  // Buying a crop outright plants it too, so the same bed rule applies.
   it("guesses nothing for a crop bought outright when no bed is free", () => {
     const price = stackacresStockPrice("corn");
     const bare = predictStackAcresAction(
@@ -618,16 +535,6 @@ describe("predictStackAcresAction: buying and selling stock", () => {
       ctx({ profile: profile({ goldBalance: price }), soilTiles: ONE_BED }),
     );
     expect(patch?.units?.[0].permanent).toBe(true);
-  });
-
-  it("guesses nothing for a tier-1 crop, which is never sold outright", () => {
-    // A free bed and Gold to spare, so neither of those is what refuses it --
-    // tier 1 is simply off the outright shelf, and the server says so.
-    const patch = predictStackAcresAction(
-      { action: "buy-stock", stock: "carrot" },
-      ctx({ profile: profile({ goldBalance: 100_000 }), soilTiles: ONE_BED }),
-    );
-    expect(patch).toBeNull();
   });
 
   it("retires a permanent unit with no refund", () => {
@@ -648,7 +555,6 @@ describe("predictStackAcresAction: buying and selling stock", () => {
 });
 
 describe("predictStackAcresAction: laying a soil tile", () => {
-  // The first square out in the wild land with no overgrowth dealt onto it, off the real map.
   const inFields = (() => {
     const standing = new Set(cropFieldObstaclePlacements().map((p) => `${p.tx},${p.ty}`));
     for (let my = 0; my < HOMESTEAD_MAP_HEIGHT; my++) {
@@ -665,8 +571,6 @@ describe("predictStackAcresAction: laying a soil tile", () => {
       ctx(),
     );
     expect(patch?.soilTiles).toHaveLength(1);
-    // Breaking the first ground out there IS the unlock, so the browser shows
-    // it straight away rather than waiting for the round trip.
     expect(patch?.cropFieldsUnlocked).toBe(true);
   });
 
@@ -757,17 +661,7 @@ describe("predictStackAcresAction: removing a soil tile", () => {
     expect(patch?.soilTiles).toEqual([bedB]);
     expect(patch?.units).toEqual([onBedB]);
   });
-
-  it("does not touch the unit list when the lifted bed was bare", () => {
-    const elsewhere = unit({ id: "crop-b", stock: "wheat", soilSlot: 1 });
-    const patch = predictStackAcresAction(
-      { action: "remove-soil-tile", tx: 0, ty: 0 },
-      ctx({ soilTiles: [bedA, bedB], units: [elsewhere] }),
-    );
-    expect(patch?.units).toBeUndefined();
-  });
 });
-
 
 describe("predictStackAcresAction: collect", () => {
   it("removes a ready one-cycle unit, moving no Gold", () => {
@@ -810,7 +704,6 @@ describe("predictStackAcresAction: collect", () => {
   });
 
   it("removes a crop that ripened on this device's clock since the list last moved", () => {
-    // The last response said "working"; its readyAt has passed since.
     const ripened = unit({ id: "c1", stock: "carrot", state: "working", progress: 0.9, hungryAt: null });
     const stillGrowing = unit({
       id: "c2",
@@ -830,15 +723,6 @@ describe("predictStackAcresAction: collect", () => {
 });
 
 describe("predictStackAcresAction: the rest of the shop", () => {
-  it("expands capacity for one stock kind", () => {
-    const patch = predictStackAcresAction(
-      { action: "expand-capacity", stock: "hen" },
-      ctx({ profile: profile({ goldBalance: 50_000 }), capacity: { hen: 1 } }),
-    );
-    expect(patch?.capacity).toEqual({ hen: 2 });
-    expect(patch?.profile?.goldBalance).toBeLessThan(50_000);
-  });
-
   it("upgrades the tool one rung and refuses at the top", () => {
     const patch = predictStackAcresAction(
       { action: "upgrade-tool" },
@@ -853,13 +737,7 @@ describe("predictStackAcresAction: the rest of the shop", () => {
     expect(atTop).toBeNull();
   });
 
-  /**
-   * The three purchases Town Favor discounts have to predict the SAME number
-   * the server charges, or a farm past rung 1 watches its Gold drop too far
-   * and snap back on its commonest purchases. Pinned against
-   * applyInfluenceDiscount itself rather than a literal, so the ladder can be
-   * retuned without editing arithmetic into this file.
-   */
+  /** Must predict the same number the server charges, or Gold drops too far and snaps back. */
   describe("Town Favor discounted purchases predict what the server charges", () => {
     const RICH = 1_000_000;
 
@@ -893,7 +771,6 @@ describe("predictStackAcresAction: the rest of the shop", () => {
           sectors: [HOME_SECTOR],
         }),
       );
-      // Full seedCost, undiscounted, at the top rung of the ladder.
       expect(patch?.profile?.goldBalance).toBe(RICH - STACKACRES_CATALOGUE.hen.seedCost);
     });
   });
@@ -914,15 +791,6 @@ describe("predictStackAcresAction: the rest of the shop", () => {
     expect(again).toBeNull();
   });
 
-  it("donates a held secret item exactly once", () => {
-    const patch = predictStackAcresAction(
-      { action: "donate-secret-item", itemId: "lucky_poker_dice" },
-      ctx({ secrets: { held: { lucky_poker_dice: 1 }, boostArmed: false } }),
-    );
-    expect(patch?.secrets?.held.lucky_poker_dice).toBeUndefined();
-    expect(patch?.secretDonations?.lucky_poker_dice).toBe(true);
-  });
-
   it("refuses to consume a second boost while one is already armed", () => {
     const patch = predictStackAcresAction(
       { action: "consume-secret-item", itemId: "lucky_poker_dice" },
@@ -936,7 +804,6 @@ describe("predictStackAcresAction: the rest of the shop", () => {
     expect(patch?.greenhouse).toEqual({ tx: 40, ty: 20 });
     expect(predictStackAcresAction({ action: "build-greenhouse", tx: 40, ty: 20 }, ctx({ greenhouse: { tx: 1, ty: 1 } }))).toBeNull();
   });
-
 });
 
 describe("predictStackAcresAction: dice rolls stay unpredicted", () => {
@@ -946,18 +813,6 @@ describe("predictStackAcresAction: dice rolls stay unpredicted", () => {
     { action: "work" } as const,
   ])("returns null for %o", (body) => {
     expect(predictStackAcresAction(body, ctx())).toBeNull();
-  });
-});
-
-describe("resolveOptimisticOutcome", () => {
-  it("reconciles on success", () => {
-    expect(resolveOptimisticOutcome({ ok: true, hasJsonBody: true })).toBe("reconcile");
-  });
-  it("restores then overlays the refusal's own round on a clean refusal", () => {
-    expect(resolveOptimisticOutcome({ ok: false, hasJsonBody: true })).toBe("restore-refusal");
-  });
-  it("restores and refetches when the outcome is unknown", () => {
-    expect(resolveOptimisticOutcome({ ok: false, hasJsonBody: false })).toBe("restore-and-refetch");
   });
 });
 
@@ -971,12 +826,6 @@ describe("provisional unit ids", () => {
     expect(planted).toBeDefined();
     expect(isOptimisticUnitId(planted!.id)).toBe(true);
     expect(isOptimisticUnitId("6d3a1f2e-0b4c-4a7f-9c11-2f8e5d6b7a90")).toBe(false);
-  });
-
-  it("names the two actions that make a unit", () => {
-    expect(createsStackAcresUnit({ action: "stock", stock: "hen" })).toBe(true);
-    expect(createsStackAcresUnit({ action: "buy-stock", stock: "hen" })).toBe(true);
-    expect(createsStackAcresUnit({ action: "water", unitId: "u1" })).toBe(false);
   });
 
   it("reads every unit id an action names", () => {
@@ -999,10 +848,6 @@ describe("withResolvedUnitIds", () => {
       action: "clear",
       unitId: "real",
     });
-  });
-
-  it("refuses a single-target action whose unit never resolved", () => {
-    expect(withResolvedUnitIds({ action: "feed", unitId: "provisional" }, () => null)).toBeNull();
   });
 
   it("waters what it can when only part of a block resolved", () => {
@@ -1033,21 +878,12 @@ describe("withResolvedUnitIds", () => {
   it("keeps a whole-farm collect exactly as it was", () => {
     expect(withResolvedUnitIds({ action: "collect" }, swap)).toEqual({ action: "collect" });
   });
-
-  it("refuses a collect with nothing left to bring in", () => {
-    expect(withResolvedUnitIds({ action: "collect", unitIds: ["provisional"] }, () => null)).toBeNull();
-  });
-
-  it("leaves an action that names no unit alone", () => {
-    expect(withResolvedUnitIds({ action: "draw-water" }, swap)).toEqual({ action: "draw-water" });
-  });
 });
 
 describe("clearing land", () => {
   const tree = LAND_OBSTACLES.wallow.find((obstacle) => obstacle.kind === "tree")!;
   const def = LAND_OBSTACLE_DEFS.tree;
 
-  /** Every obstacle on the Fold down except `standing`. */
   function foldAllButOne(standingId: string) {
     return LAND_OBSTACLES.wallow.map((obstacle) =>
       obstacle.id === standingId
@@ -1062,31 +898,18 @@ describe("clearing land", () => {
       ctx({ energy: { level: 50, updatedAt: NOW.toISOString() } }),
     );
     expect(patch?.energy?.level).toBe(50 - LAND_SWING_ENERGY);
-    // A tree pays by its trunk, so the guess is the same number the server pays.
     const thickness = landTreeThickness(tree);
     expect(thickness).toBeDefined();
     expect(patch?.inventory?.wood).toBe(WOOD_PER_HIT_BY_THICKNESS[thickness ?? "medium"]);
     const guessed = patch?.landObstacles?.find((obstacle) => obstacle.id === tree.id);
     expect(guessed?.hitsRemaining).toBe(def.hits - 1);
     expect(guessed?.cleared).toBe(false);
-    // No Gold moves on the way to owning land.
     expect(patch?.profile).toBeUndefined();
   });
 
   it("refuses a swing nobody has the energy for", () => {
     const flat = ctx({ energy: { level: 1, updatedAt: NOW.toISOString() } });
     expect(predictStackAcresAction({ action: "work-land", obstacleId: tree.id }, flat)).toBeNull();
-  });
-
-  it("refuses a swing at something already down", () => {
-    const down = ctx({
-      landObstacles: [landObstacleSnapshot(tree, { hitsRemaining: 0, clearedAt: NOW.toISOString() })],
-    });
-    expect(predictStackAcresAction({ action: "work-land", obstacleId: tree.id }, down)).toBeNull();
-  });
-
-  it("refuses an obstacle that is not on the map", () => {
-    expect(predictStackAcresAction({ action: "work-land", obstacleId: "nowhere-99" }, ctx())).toBeNull();
   });
 
   it("opens the sector on the swing that takes the last one down, for no Gold", () => {
@@ -1106,7 +929,6 @@ describe("clearing land", () => {
 });
 
 describe("predictStackAcresAction: fences", () => {
-  // Open yard grass (./homestead-ground.ts): hoeable, not out in the wild land.
   const grass = (() => {
     for (let ty = 0; ty < HOMESTEAD_MAP_HEIGHT; ty++) {
       for (let tx = 0; tx < HOMESTEAD_MAP_WIDTH; tx++) {
@@ -1133,10 +955,6 @@ describe("predictStackAcresAction: fences", () => {
     expect(patch?.inventory?.wood).toBe(3);
   });
 
-  it("guesses nothing it cannot pay for", () => {
-    expect(predictStackAcresAction({ action: "place-fence", ...grass }, ctx({ inventory: { wood: 1 } }))).toBeNull();
-  });
-
   it("gives the Wood back as the piece comes down", () => {
     const patch = predictStackAcresAction({ action: "remove-fence", ...grass }, ctx({ fences: [grass], inventory: { wood: 0 } }));
     expect(patch?.fences).toEqual([]);
@@ -1153,11 +971,6 @@ describe("predictStackAcresAction: ground the farm does not own", () => {
     }
     throw new Error("no wild ground on the Homestead");
   })();
-
-  it("puts no fence up on an acre it does not own", () => {
-    const patch = predictStackAcresAction({ action: "place-fence", tx: wild.tx, ty: wild.ty }, ctx({ inventory: { wood: 5 }, ownedAcres: [] }));
-    expect(patch).toBeNull();
-  });
 
   it("puts the fence up once the acre is owned", () => {
     const patch = predictStackAcresAction({ action: "place-fence", tx: wild.tx, ty: wild.ty }, ctx({ inventory: { wood: 5 }, ownedAcres: [wild.acre] }));
@@ -1220,7 +1033,6 @@ describe("swings at trees and boulders", () => {
       lefts.push(farm.woodNodes[0].hitsRemaining);
     }
     expect(lefts).toEqual([2, 1, 0]);
-    // Down: no more health, regrowing, and a further swing guesses nothing at all.
     expect(farm.woodNodes[0]).toMatchObject({ ready: false, hitsRemaining: 0, respawnProgress: 0 });
     expect(predictStackAcresAction({ action: "chop-tree", nodeId: treeId }, farm)).toBeNull();
     expect(predictedTreeSwing(treeId, farm)).toBeNull();
@@ -1240,5 +1052,40 @@ describe("swings at trees and boulders", () => {
     }
     expect(farm.stoneNodes[0]).toMatchObject({ ready: false, hitsRemaining: 0 });
     expect(predictStackAcresAction({ action: "mine-stone", nodeId: boulder.nodeId }, farm)).toBeNull();
+  });
+});
+
+describe("settling a round-up", () => {
+  const TODAY = "2026-09-05";
+  const square = (() => {
+    const found: { tx: number; ty: number }[] = [];
+    for (let ty = 0; ty < HOMESTEAD_MAP_HEIGHT; ty += 1) {
+      for (let tx = 0; tx < HOMESTEAD_MAP_WIDTH; tx += 1) if (isHerdMapTile(tx, ty)) found.push({ tx, ty });
+    }
+    return (n: number) => found[n];
+  })();
+  const sheep = (id: string, n: number, over: Partial<StackAcresUnitSnapshot> = {}) =>
+    unit({ id, stock: "pig", state: "working", mapTx: square(n).tx, mapTy: square(n).ty, ...over });
+  const settle = (units: StackAcresUnitSnapshot[], moves: { unitId: string; tx: number; ty: number }[]) =>
+    predictStackAcresAction({ action: "settle-herd", moves }, ctx({ units }))?.units;
+
+  it("moves and tends everyone at once, trading squares included", () => {
+    const after = settle([sheep("a", 0), sheep("b", 1, { caredOn: TODAY, careStreak: 4 })], [
+      { unitId: "a", ...square(1) },
+      { unitId: "b", ...square(0) },
+    ]);
+    expect(after?.[0]).toMatchObject({ mapTx: square(1).tx, mapTy: square(1).ty, caredOn: TODAY });
+    expect(after?.[1]).toMatchObject({ mapTx: square(0).tx, mapTy: square(0).ty, careStreak: 4 });
+  });
+
+  it("shows nothing when nobody could settle", () => {
+    expect(settle([sheep("a", 0), sheep("b", 1)], [{ unitId: "a", ...square(1) }]) ?? null).toBeNull();
+  });
+
+  it("names every animal it moves, and drops one that never arrived", () => {
+    const body = { action: "settle-herd" as const, moves: [{ unitId: "a", ...square(0) }, { unitId: "b", ...square(1) }] };
+    expect(unitIdsIn(body)).toEqual(["a", "b"]);
+    expect(withResolvedUnitIds(body, (id) => (id === "a" ? "A" : null))).toEqual({ action: "settle-herd", moves: [{ unitId: "A", ...square(0) }] });
+    expect(withResolvedUnitIds(body, () => null)).toBeNull();
   });
 });

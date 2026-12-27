@@ -95,8 +95,6 @@ export function AdminDashboard() {
   const [accountFilter, setAccountFilter] = useState<"all" | "registered" | "guest">("all");
   const [pendingTableId, setPendingTableId] = useState<string | null>(null);
   const { copiedValue: copiedId, copy: copyId } = useClipboardCopy(1500);
-  // Feedback for "Send test push" -- not a copy, so useClipboardCopy doesn't
-  // fit, but the same "which row, and clear itself after a beat" shape.
   const [testPushResult, setTestPushResult] = useState<{ profileId: string; sentTo: number } | null>(null);
 
   const lock = async () => {
@@ -373,10 +371,6 @@ export function AdminDashboard() {
   };
 
   const cancelWaitingTable = async (table: WaitingPvpTable) => {
-    // A seatless table (nobody ever successfully claimed a seat) still
-    // refunds its host directly -- see admin-live-tables.ts's own comment on
-    // cancelWaitingPvpTable -- so at least one refund always goes out even
-    // at seatedCount 0.
     const refundCount = Math.max(table.seatedCount, 1);
     const message = `Force-cancel this ${table.label} table hosted by ${table.hostName}?\n\n`
       + `Refunds ${(table.stake * refundCount).toLocaleString()} Gold to ${table.hostName}`
@@ -421,9 +415,6 @@ export function AdminDashboard() {
     };
   }, [profiles]);
 
-  // Admin-only signal for spotting multiple accounts played from the same
-  // address (collusion/chip dumping): purely a client-side grouping over
-  // data already fetched, no separate detection service.
   const ipCounts = useMemo(() => {
     const counts = new Map<string, number>();
     for (const profile of profiles ?? []) {

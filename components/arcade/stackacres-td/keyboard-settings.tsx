@@ -7,7 +7,6 @@ export function StackAcresKeyboardSettings() {
   const [bindings, setBindings] = useState(DEFAULT_BINDINGS);
   const [editing, setEditing] = useState<ControlAction | null>(null);
   const [message, setMessage] = useState("");
-  /** The key just captured, so its release does not click the row and start listening again. */
   const captured = useRef("");
   useEffect(() => {
     const refresh = () => setBindings(readBindings());

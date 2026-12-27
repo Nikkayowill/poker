@@ -1,0 +1,263 @@
+import "server-only";
+
+import { randomUUID } from "node:crypto";
+import type { CoatPair, Traits } from "@/lib/stackacres/bloodlines";
+import { createStackAcresUnit, getStackAcresUnit, listStackAcresUnits, type StoredStackAcresUnit } from "./stackacres-store";
+import { adminClient } from "./supabase-admin";
+
+/**
+ * Persistence for the herd book (lib/stackacres/bloodlines.ts): the farm's
+ * count of days its player was there, and one row per animal, kept after it
+ * has gone (20261227080000_stackacres_herd_book.sql).
+ *
+ * THE BOOK CAN BE MISSING. Until that migration is applied every read answers
+ * null, and the farm plays exactly as it did before there was one.
+ */
+
+export interface StoredHerdAnimal {
+  unitId: string;
+  stock: string;
+  name: string | null;
+  bornOn: number;
+  traits: Traits;
+  coat: CoatPair;
+  parents: [string, string] | null;
+  generation: number;
+  expecting: { withId: string; dueOn: number } | null;
+  bredYear: number | null;
+  young: number;
+  leftOn: number | null;
+}
+
+export interface StoredHerd {
+  days: number;
+  /** The last farm day the herd's count moved on, or null for a herd nobody has kept yet. */
+  lastDay: number | null;
+  animals: StoredHerdAnimal[];
+  gone: StoredHerdAnimal[];
+}
+
+/** An animal the book has not met: how old it is, and what it is made of. */
+export interface NewHerdAnimal {
+  unitId: string;
+  age: number;
+  traits: Traits;
+  coat: CoatPair;
+}
+
+interface MemoryHerd {
+  days: number;
+  lastDay: number | null;
+  book: Map<string, StoredHerdAnimal>;
+}
+
+declare global {
+  var __riverRoomStackAcresHerds: Map<string, MemoryHerd> | undefined;
+}
+
+const memoryHerds = globalThis.__riverRoomStackAcresHerds ?? new Map<string, MemoryHerd>();
+globalThis.__riverRoomStackAcresHerds = memoryHerds;
+
+/** Test seam only. */
+export function __resetStackAcresHerdsForTest(): void {
+  memoryHerds.clear();
+}
+
+/** Test seam only: moves a farm's herd days on, as if the player had been there for them. */
+export function __ageStackAcresHerdForTest(profileId: string, days: number): void {
+  const herd = memoryHerds.get(profileId);
+  if (herd) herd.days += days;
+}
+
+/** PostgREST could not find the function or table: the migration is not applied here yet. */
+function isMissing(error: { code?: string }): boolean {
+  return error.code === "PGRST202" || error.code === "PGRST205" || error.code === "42883" || error.code === "42P01";
+}
+
+type Raw = Record<string, unknown>;
+
+function animalFrom(row: Raw): StoredHerdAnimal {
+  const int = (key: string) => (row[key] === null || row[key] === undefined ? null : Number(row[key]));
+  const text = (key: string) => (row[key] === null || row[key] === undefined ? null : String(row[key]));
+  const [a, b, withId, dueOn] = [text("parent_a"), text("parent_b"), text("expecting_with"), int("due_on")];
+  return {
+    unitId: String(row.unit_id),
+    stock: String(row.stock),
+    name: text("name"),
+    bornOn: Number(row.born_on),
+    traits: { giving: Number(row.giving), hardy: Number(row.hardy), gentle: Number(row.gentle) },
+    coat: String(row.coat),
+    parents: a !== null && b !== null ? [a, b] : null,
+    generation: Number(row.generation),
+    expecting: withId !== null && dueOn !== null ? { withId, dueOn } : null,
+    bredYear: int("bred_year"),
+    young: Number(row.young),
+    leftOn: int("left_on"),
+  };
+}
+
+function herdFrom(data: unknown): StoredHerd {
+  const raw = data as { days: number; last_day: number | string | null; animals: Raw[]; gone: Raw[] };
+  return {
+    days: Number(raw.days),
+    lastDay: raw.last_day === null ? null : Number(raw.last_day),
+    animals: raw.animals.map(animalFrom),
+    gone: raw.gone.map(animalFrom),
+  };
+}
+
+const GONE_SHOWN = 24;
+const KEPT = new Set(["hen", "pig", "cattle"]);
+
+function fromMemory(herd: MemoryHerd | undefined): StoredHerd {
+  const all = [...(herd?.book.values() ?? [])].map((animal) => structuredClone(animal));
+  return {
+    days: herd?.days ?? 0,
+    lastDay: herd?.lastDay ?? null,
+    animals: all.filter((animal) => animal.leftOn === null),
+    gone: all.filter((animal) => animal.leftOn !== null && KEPT.has(animal.stock)).reverse().slice(0, GONE_SHOWN),
+  };
+}
+
+export async function readStackAcresHerd(profileId: string): Promise<StoredHerd | null> {
+  const supabase = adminClient();
+  if (!supabase) return fromMemory(memoryHerds.get(profileId));
+  const { data, error } = await supabase.rpc("read_homestead_herd", { p_profile_id: profileId });
+  if (error) {
+    if (isMissing(error)) return null;
+    throw new Error(`Could not read the herd book: ${error.message}`);
+  }
+  return herdFrom(data);
+}
+
+/** Brings the book up to date with the farm as it stands. Running it twice on one farm day changes nothing. */
+export async function keepStackAcresHerd(profileId: string, day: number, arrivals: readonly NewHerdAnimal[]): Promise<StoredHerd | null> {
+  const supabase = adminClient();
+  if (!supabase) {
+    const herd = memoryHerds.get(profileId) ?? { days: 0, lastDay: null, book: new Map<string, StoredHerdAnimal>() };
+    memoryHerds.set(profileId, herd);
+    if (herd.lastDay === null) herd.lastDay = day;
+    else if (herd.lastDay < day) {
+      herd.lastDay = day;
+      herd.days += 1;
+    }
+    const units = new Map((await listStackAcresUnits(profileId)).map((unit) => [unit.id, unit]));
+    for (const { unitId, age, traits, coat } of arrivals) {
+      const unit = units.get(unitId);
+      if (!unit || herd.book.has(unitId)) continue;
+      herd.book.set(unitId, {
+        unitId, stock: unit.stock, name: null, bornOn: herd.days - age, traits, coat, parents: null, generation: 1, expecting: null, bredYear: null, young: 0, leftOn: null,
+      });
+    }
+    for (const animal of herd.book.values()) {
+      if (animal.leftOn === null && !units.has(animal.unitId)) Object.assign(animal, { leftOn: herd.days, expecting: null });
+    }
+    return fromMemory(herd);
+  }
+  const { data, error } = await supabase.rpc("keep_homestead_herd", {
+    p_profile_id: profileId,
+    p_day: day,
+    p_new: arrivals.map(({ unitId, age, traits, coat }) => ({ unit_id: unitId, age, ...traits, coat })),
+  });
+  if (error) {
+    if (isMissing(error)) return null;
+    throw new Error(`Could not keep the herd book: ${error.message}`);
+  }
+  return herdFrom(data);
+}
+
+/** False when there is no such animal here. `name` is already cleaned, and null puts back the one it came with. */
+export async function nameStackAcresAnimal(profileId: string, unitId: string, name: string | null): Promise<boolean> {
+  const supabase = adminClient();
+  if (!supabase) {
+    const animal = memoryHerds.get(profileId)?.book.get(unitId);
+    if (!animal || animal.leftOn !== null) return false;
+    animal.name = name;
+    return true;
+  }
+  const { data, error } = await supabase.rpc("name_homestead_animal", { p_profile_id: profileId, p_unit_id: unitId, p_name: name });
+  if (error) throw new Error(`Could not name that animal: ${error.message}`);
+  return data === true;
+}
+
+/** Writes a pairing the caller has already checked and been paid for. False when either one is no longer free. */
+export async function pairStackAcresAnimals(profileId: string, carrierId: string, partnerId: string, carryDays: number, year: number): Promise<boolean> {
+  const supabase = adminClient();
+  if (!supabase) {
+    const herd = memoryHerds.get(profileId);
+    const pair = [herd?.book.get(carrierId), herd?.book.get(partnerId)];
+    const units = await Promise.all([getStackAcresUnit(profileId, carrierId), getStackAcresUnit(profileId, partnerId)]);
+    if (!herd || carrierId === partnerId || units.includes(null)) return false;
+    if (pair.some((animal) => !animal || animal.leftOn !== null || animal.expecting !== null || animal.bredYear === year)) return false;
+    for (const animal of pair) animal!.bredYear = year;
+    pair[0]!.expecting = { withId: partnerId, dueOn: herd.days + carryDays };
+    return true;
+  }
+  const { data, error } = await supabase.rpc("pair_homestead_animals", {
+    p_profile_id: profileId,
+    p_carrier: carrierId,
+    p_partner: partnerId,
+    p_carry_days: carryDays,
+    p_year: year,
+  });
+  if (error) throw new Error(`Could not pair them: ${error.message}`);
+  return data === true;
+}
+
+export interface NewYoung {
+  stake: number;
+  yieldQuantity: number;
+  startedAt: Date;
+  readyAt: Date;
+  traits: Traits;
+  coat: CoatPair;
+}
+
+/** Brings a young one onto the farm and into the book together. "not-due" and "no-room" wrote nothing. */
+export async function welcomeStackAcresYoung(
+  profileId: string,
+  carrier: StoredStackAcresUnit,
+  cap: number,
+  young: NewYoung,
+): Promise<{ unitId: string } | "not-due" | "no-room"> {
+  const supabase = adminClient();
+  if (!supabase) {
+    const herd = memoryHerds.get(profileId);
+    const parent = herd?.book.get(carrier.id);
+    if (!herd || !parent?.expecting || parent.leftOn !== null || parent.expecting.dueOn > herd.days) return "not-due";
+    const units = await listStackAcresUnits(profileId);
+    if (units.filter((unit) => unit.stock === carrier.stock).length >= cap) return "no-room";
+    const { withId } = parent.expecting;
+    const other = herd.book.get(withId);
+    const unit = await createStackAcresUnit(profileId, {
+      stock: carrier.stock, stake: young.stake, yieldQuantity: young.yieldQuantity, startedAt: young.startedAt, readyAt: young.readyAt, lastFedAt: young.startedAt, lastWateredAt: null, permanent: true,
+    });
+    herd.book.set(unit.id, {
+      unitId: unit.id, stock: unit.stock, name: null, bornOn: herd.days, traits: young.traits, coat: young.coat, parents: [carrier.id, withId],
+      generation: Math.max(parent.generation, other?.generation ?? 1) + 1, expecting: null, bredYear: null, young: 0, leftOn: null,
+    });
+    parent.expecting = null;
+    parent.young += 1;
+    if (other) other.young += 1;
+    return { unitId: unit.id };
+  }
+  const unitId = randomUUID();
+  const { data, error } = await supabase.rpc("welcome_homestead_young", {
+    p_profile_id: profileId,
+    p_carrier: carrier.id,
+    p_unit_id: unitId,
+    p_stake: young.stake,
+    p_yield: young.yieldQuantity,
+    p_started_at: young.startedAt.toISOString(),
+    p_ready_at: young.readyAt.toISOString(),
+    p_giving: young.traits.giving,
+    p_hardy: young.traits.hardy,
+    p_gentle: young.traits.gentle,
+    p_coat: young.coat,
+  });
+  if (error) {
+    if (error.code === "23514" && /cap reached/.test(error.message)) return "no-room";
+    throw new Error(`Could not bring the young one home: ${error.message}`);
+  }
+  return data === true ? { unitId } : "not-due";
+}

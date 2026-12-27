@@ -4,8 +4,7 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 import { beforeAll, describe, expect, it } from "vitest";
 
-// Adversarial tests. Run: docker run -d --rm --name sa-tester-pg -e POSTGRES_PASSWORD=test postgres:16
-// STACKACRES_PG_CONTAINER=sa-tester-pg npx vitest run lib/server/stackacres-atomic-commit.tester.sql.test.ts
+// Opt-in, like stackacres-atomic-commit.sql.test.ts.
 const CONTAINER = process.env.STACKACRES_PG_CONTAINER;
 const run = promisify(execFile);
 const MIGRATIONS = join(process.cwd(), "supabase/migrations");
@@ -159,12 +158,9 @@ describe.skipIf(!CONTAINER)("tester: atomic commits adversarial", () => {
     expect(await psql(`select count(*) from public.profiles where id='${farm2}'`)).toBe("1");
     expect(await psql(`select ok, farm_revision, was_reset from public.reset_stackacres_save_slot_if_unchanged('${owner}',2::smallint,1)`)).toBe("t|1|t");
     expect(await psql(`select count(*) from public.profiles where id='${farm2}'`)).toBe("0");
-    // second reset on now-empty slot: ok, rev 0, not reset
     expect(await psql(`select ok, farm_revision, was_reset from public.reset_stackacres_save_slot_if_unchanged('${owner}',2::smallint,5)`)).toBe("t|0|f");
-    // invalid slots
     expect(await tryPsql(`select * from public.reset_stackacres_save_slot_if_unchanged('${owner}',0::smallint,0)`)).toMatch(/Invalid save slot/);
     expect(await tryPsql(`select * from public.reset_stackacres_save_slot_if_unchanged('${owner}',4::smallint,0)`)).toMatch(/Invalid save slot/);
-    // slot 1 wipe drops the revision counter back to 0 (non-monotonic across a reset)
     await psql(`select public.bump_homestead_action_revision('${owner}'); select public.bump_homestead_action_revision('${owner}')`);
     expect(await psql(`select ok, was_reset from public.reset_stackacres_save_slot_if_unchanged('${owner}',1::smallint,2)`)).toBe("t|t");
     console.log("slot1 revision after reset:", await psql(`select coalesce((select rev from public.homestead_action_revisions where profile_id='${owner}'),0)`));

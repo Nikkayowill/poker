@@ -22,10 +22,7 @@ function sessionSignature(payload: string, secret: string): string {
     .digest("base64url");
 }
 
-/**
- * Creates a short-lived signed browser session. The cookie contains an
- * expiry, a random nonce and an HMAC — never the ADMIN_SECRET itself.
- */
+/** The cookie holds an expiry, a nonce and an HMAC, never the ADMIN_SECRET itself. */
 export function createAdminSessionToken(now = Date.now()): string {
   const secret = process.env.ADMIN_SECRET;
   if (!secret) throw new Error("Admin access is not configured.");
@@ -41,34 +38,17 @@ export function verifyAdminSessionToken(token: string, now = Date.now()): boolea
   if (!expiresRaw || !nonce || !providedSignature || extra.length > 0) return false;
   const expiresAt = Number(expiresRaw);
   if (!Number.isSafeInteger(expiresAt) || expiresAt <= Math.floor(now / 1000)) return false;
-  // Reject tokens claiming an implausibly long lifetime even when correctly
-  // signed, so changing the configured TTL also constrains old sessions.
   if (expiresAt > Math.floor(now / 1000) + ADMIN_SESSION_TTL_SECONDS) return false;
   const payload = `${expiresRaw}.${nonce}`;
   return safeTextEqual(providedSignature, sessionSignature(payload, secret));
 }
 
-/**
- * Shared gate for every /api/admin/* route.
- *
- * The raw ADMIN_SECRET is accepted exactly once by /api/admin/session, which
- * exchanges it for a short-lived signed HttpOnly cookie. Normal admin routes
- * accept only that cookie, so a proxy/debug log containing an arbitrary
- * request header can never become a reusable master credential.
- */
+/** The raw ADMIN_SECRET is accepted only by /api/admin/session, which swaps it for this short-lived cookie. */
 export function isAdminAuthorized(request: NextRequest): boolean {
   const session = request.cookies.get(ADMIN_SESSION_COOKIE)?.value ?? "";
   return verifyAdminSessionToken(session);
 }
 
-/**
- * Gate for /api/cron/* routes. Vercel Cron calls the URL in vercel.json's
- * `crons` list on schedule and, when the project has a CRON_SECRET
- * environment variable set, sends it as `Authorization: Bearer <secret>` --
- * this checks for exactly that. Unset CRON_SECRET disables every cron route,
- * same reasoning as ADMIN_SECRET: no secret configured means no default-open
- * door.
- */
 export function isCronAuthorized(request: NextRequest): boolean {
   const configured = process.env.CRON_SECRET;
   if (!configured) return false;

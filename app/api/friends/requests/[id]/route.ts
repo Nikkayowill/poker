@@ -10,16 +10,6 @@ export const runtime = "nodejs";
 const paramsSchema = z.object({ id: z.string().uuid() });
 const bodySchema = z.object({ action: z.enum(["accept", "decline", "cancel"]) });
 
-/**
- * Settles a pending friend request.
- *
- * The store enforces direction -- only the addressee may accept or decline,
- * only the requester may cancel -- and answers `not_found` for anything else,
- * including a request that exists but belongs to someone else. This route
- * passes that through as a 404 rather than a 403 for the same reason
- * app/api/history/[gameId]/[hand]/route.ts does: whether a given id exists is
- * not the caller's to learn.
- */
 export async function POST(
   request: NextRequest,
   context: { params: Promise<{ id: string }> },

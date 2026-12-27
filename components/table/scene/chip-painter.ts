@@ -1,44 +1,3 @@
-/**
- * A chip, drawn.
- *
- * THREE LAYERS, AND THE FIRST ONE IS THE WHOLE JOB.
- *
- *   1. The side wall — the band of cylinder between the chip's bottom face and
- *      its top. Shaded across its width rather than down its height, because
- *      that is what a cylinder under a lamp does, and carrying the edge
- *      inserts wrapped around it at their true foreshortening.
- *   2. The top surface — a bevelled rim, a radial fall from the lit side, the
- *      alternating edge inserts, a scored groove, the pressed inlay, the
- *      denomination.
- *   3. The rim highlights — a lit arc along the top edge and a dark contact
- *      line along the bottom, which is also the shadow the chip above casts on
- *      the chip below.
- *
- * The side wall is first in that list and first in importance. A chip without
- * one is a circle: no thickness, no weight, nothing to say the object is
- * cylindrical rather than printed. `chip-spec.ts` guarantees it 3–5 CSS pixels
- * at every breakpoint, which is why the sizing lives there and not here.
- *
- * There used to be a fourth pass here — a cloth/contact/flight shadow drawn
- * under every chip. Kayo cut it outright (2026-09-03): on a crowded pot or a
- * seat's own stack it read as a dark smear across the chips rather than a
- * depth cue, and it cost more to see everyone's chips than it bought in
- * realism. `paintWall`'s own dark contact line (layer 3's lower half, where
- * one stacked chip meets the one under it) is the only shadow left, and it's
- * load-bearing for the cylinder illusion rather than a depth effect.
- *
- * WHY THE STACK HEIGHT IS SCREEN-SPACE. The scene hands over a ground position
- * and an integer stack index rather than a world Y. The painter multiplies the
- * index by a pitch derived from this chip's own drawn size, which is what
- * pins the gap between two stacked chips at 3–4 pixels on a desktop plate, on
- * a portrait phone, and at the far rail of a perspective table — three cases
- * where a world-space thickness projects to three different and mostly
- * useless numbers.
- *
- * Everything below works in CSS pixels. Nothing here invents a coordinate: all
- * world points arrive through `SceneProjection`.
- */
-
 import type { SceneProjection } from "@/lib/scene/scene-projection";
 import type { RenderChip } from "@/lib/scene/chips/chip-scene";
 import {
@@ -57,39 +16,19 @@ import {
   type ChipMaterial,
 } from "@/lib/scene/chips/chip-spec";
 
-/**
- * The chip's placement on screen, in CSS pixels, after the projection, the
- * stack offset and every per-chip imperfection have been applied.
- */
 interface Placement {
-  /** The top face's centre. */
   x: number;
   y: number;
-  /** Half the drawn width, and the face's foreshortened half-height. */
   rx: number;
   ry: number;
-  /** The visible side wall. */
   wall: number;
-  /** Silhouette rotation: the resting tilt plus any tumble. */
   rotation: number;
-  /** Landing squash. */
   scaleX: number;
   scaleY: number;
-  /** Face pattern orientation — chips in a stack are not aligned. */
   spin: number;
 }
 
-/**
- * Everything the two passes need to agree on, worked out once per chip.
- *
- * `up` is measured rather than assumed. Under the classic room's orthographic
- * tilt, world-vertical is exactly screen-vertical; under the racetrack's
- * pinhole camera it leans slightly outward from the image centre, because a
- * vertical segment away from the principal point projects to a converging one.
- * Probing the projection with a point one chip-radius up gets both cases right
- * for the price of one extra projection, and hard-coding screen-vertical would
- * skew every stack on the perspective table by a pixel or two per chip.
- */
+/** `up` is measured rather than assumed: under a pinhole camera world-vertical leans outward from the image centre. */
 function place(
   projection: SceneProjection,
   chip: RenderChip,
@@ -112,8 +51,6 @@ function place(
     variance.sizeScale,
   );
 
-  // Chip 0 rests its bottom face on the cloth, so its *top* face is one wall
-  // up. Chip i's is (i + 1) walls up.
   const stackPx = (chip.stackIndex + 1) * metrics.pitchPx;
 
   return {
@@ -129,21 +66,11 @@ function place(
   };
 }
 
-/* ------------------------------------------------------------------ *
- * The chip itself.
- * ------------------------------------------------------------------ */
-
 export function paintChip(
   ctx: CanvasRenderingContext2D,
   projection: SceneProjection,
   chip: RenderChip,
   chipRadius: number,
-  /**
-   * A player's own chip-design assignment for this denomination, resolved by
-   * the caller (racetrack-scene.tsx knows which seat owns this chip; this
-   * module doesn't). Falls back to the house `chipMaterial` lookup, same as
-   * an unassigned or since-removed design does further up the chain.
-   */
   materialOverride?: ChipMaterial,
 ): void {
   const opacity = clamp(chip.opacity, 0, 1);
@@ -166,26 +93,6 @@ export function paintChip(
   ctx.restore();
 }
 
-/**
- * Layer 1: the side wall, plus layer 3's two rim lines.
- *
- * The fill is a *horizontal* gradient, which is the whole difference between a
- * cylinder and a ramp. A vertical shade — light at the top of the band, dark at
- * the bottom — is what the old painter used, and it describes a surface tilting
- * away from the lamp, not one curving around an axis. A cylinder's brightest
- * line runs vertically down its side, offset toward the light, and falls off
- * toward both silhouette edges; that is four stops across the width and it is
- * the reason a chip drawn this way reads as a turned object.
- *
- * A vertical darkening is then laid over it, because the wall really is in
- * shadow near the cloth. Both fills reuse the same path — the canvas keeps the
- * current path until the next `beginPath`, so the second fill is free.
- *
- * Exported alongside `paintFace` so a static preview (the store's chip-design
- * swatch, `components/store/chip-design-art.tsx`) can draw the same chip
- * outside a `RenderChip`/`SceneProjection` pair — everything below this point
- * only needs the geometry the caller already worked out, not the table.
- */
 export function paintWall(
   ctx: CanvasRenderingContext2D,
   rx: number,
@@ -195,8 +102,6 @@ export function paintWall(
   spot: number,
   spin: number,
 ): void {
-  // The visible band: the front half of the top face, down the two silhouette
-  // edges, and back along the front half of the bottom face.
   ctx.beginPath();
   ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI);
   ctx.lineTo(-rx, wall);
@@ -211,33 +116,13 @@ export function paintWall(
   ctx.fillStyle = barrel;
   ctx.fill();
 
-  // Confined to the bottom rim rather than the old span (-ry*0.2 to wall+ry,
-  // which reached almost the whole way up the face) so an opponent's chip
-  // design stays legible across nearly the entire wall — only the last sliver
-  // against the felt gets any extra shade, and even that tops out well short
-  // of black. This used to be strong enough to read as a black band wrapping
-  // every stacked chip, drowning the printed body/edge colours that are the
-  // whole point of a purchased chip design.
   const toCloth = ctx.createLinearGradient(0, wall * 0.35, 0, wall);
   toCloth.addColorStop(0, "rgba(0, 0, 0, 0)");
   toCloth.addColorStop(1, "rgba(0, 0, 0, 0.16)");
   ctx.fillStyle = toCloth;
   ctx.fill();
 
-  // The inserts, wrapped around the cylinder at their true foreshortening: a
-  // mark at azimuth a sits at x = rx*cos(a) and is squeezed by sin(a) as it
-  // turns toward the silhouette. Drawing them as evenly spaced rectangles —
-  // which is what the old painter did — puts the same width on a mark facing
-  // the viewer and one nearly edge-on, and the cylinder immediately reads as a
-  // flat strip with stripes on it.
   if (wall >= 3.2 && rx >= 7) {
-    // Deliberately dim, and it took a nine-high column to find the right
-    // value. The inserts on the face can be bright because they sit on a lit
-    // surface seen flat; the same brightness on the wall turns a stack into a
-    // black-and-white checkerboard, because nine chips' worth of unaligned
-    // marks tile the whole side of the column. On a real stack the edge spots
-    // are in the chip's own shadow — they mark the edge, they do not pattern
-    // it — so they are shaded most of the way to the wall's own value.
     ctx.fillStyle = css(shade(spot, -0.52));
     const step = (Math.PI * 2) / INSERT_COUNT;
     const half = step * 0.16;
@@ -260,34 +145,13 @@ export function paintWall(
     }
   }
 
-  // Layer 3, lower half: the contact line where this chip meets whatever is
-  // under it. This is also the "shadow between stacked chips" — a chip in a
-  // column sits on the chip below, and this dark arc is what that contact
-  // looks like from here.
   ctx.beginPath();
   ctx.ellipse(0, wall, rx * 0.995, ry * 0.995, 0, 0, Math.PI);
-  // Was 0.55 — dark enough on its own, stacked with the (now-reduced) toCloth
-  // fade above, to read as a solid black band at the base of every chip.
   ctx.strokeStyle = "rgba(12, 9, 6, 0.32)";
   ctx.lineWidth = Math.max(0.7, rx * 0.07);
   ctx.stroke();
 }
 
-/**
- * Layer 2: the top surface, and layer 3's lit upper arc.
- *
- * Radial rather than linear, offset toward the upper left. A chip's face is a
- * shallow dome under a compressed inlay, not a flat disc, and the falloff from
- * an off-centre highlight is what says so. The highlight is deliberately weak:
- * compressed clay is matte, and a bright specular is the single fastest way to
- * make a chip look like injection-moulded plastic.
- *
- * `denomination` is nullable: a chip on the table always carries one, but a
- * store swatch previewing a chip *design* doesn't belong to any single
- * denomination (a player assigns the same design to whichever of the four
- * they like) — `null` skips the numeral and leaves the rosette as the face's
- * only stamp.
- */
 export function paintFace(
   ctx: CanvasRenderingContext2D,
   rx: number,
@@ -306,8 +170,6 @@ export function paintFace(
   ctx.fillStyle = dome;
   ctx.fill();
 
-  // The inserts: true angular sectors clipped to the rim ring, so they sit
-  // flush with no bleed into the groove or off the edge.
   ctx.save();
   ctx.beginPath();
   ctx.ellipse(0, 0, rx * FACE.insertOuter, ry * FACE.insertOuter, 0, 0, Math.PI * 2);
@@ -328,23 +190,18 @@ export function paintFace(
 
   paintGrain(ctx, rx, ry);
 
-  // Layer 3, upper half: the bevel's lit arc, along the edge that faces the
-  // lamp. Paired with the wall's dark contact line, these two are the whole
-  // bevel — a rim that catches light on one side and loses it on the other.
   ctx.beginPath();
   ctx.ellipse(0, 0, rx * FACE.bevel, ry * FACE.bevel, 0, Math.PI, Math.PI * 2);
   ctx.strokeStyle = rgba(shade(material.body, 0.55), rx > 11 ? 0.5 : 0.34);
   ctx.lineWidth = Math.max(0.6, rx * 0.05);
   ctx.stroke();
 
-  // The groove scored between the inserts and the inlay.
   ctx.beginPath();
   ctx.ellipse(0, 0, rx * FACE.groove, ry * FACE.groove, 0, 0, Math.PI * 2);
   ctx.strokeStyle = "rgba(10, 8, 4, 0.42)";
   ctx.lineWidth = Math.max(0.5, rx * 0.04);
   ctx.stroke();
 
-  // The pressed inlay.
   ctx.beginPath();
   ctx.ellipse(0, 0, rx * FACE.inlay, ry * FACE.inlay, 0, 0, Math.PI * 2);
   const inlay = ctx.createRadialGradient(-rx * 0.16, -ry * 0.22, rx * 0.03, 0, 0, rx * FACE.inlay);
@@ -353,10 +210,6 @@ export function paintFace(
   ctx.fillStyle = inlay;
   ctx.fill();
 
-  // The depression it sits in: clip to the inlay, then stroke a ring just
-  // outside the clip with a blurred, downward-offset shadow. Only the shadow
-  // lands inside, pooling along the upper inner edge exactly as a pressed
-  // inlay shades under an overhead lamp.
   if (rx >= ROSETTE_MIN_RADIUS_PX) {
     ctx.save();
     ctx.beginPath();
@@ -380,7 +233,6 @@ export function paintFace(
   if (denomination !== null && rx >= NUMERAL_MIN_RADIUS_PX) {
     const label = String(denomination);
     ctx.save();
-    // Print lies on the face, so it foreshortens with it.
     ctx.scale(1, Math.max(0.15, squash));
     const size = rx * (label.length > 2 ? 0.42 : 0.56);
     ctx.font = `700 ${size.toFixed(1)}px Georgia, "Times New Roman", serif`;
@@ -392,19 +244,6 @@ export function paintFace(
   }
 }
 
-/**
- * The rosette: two thin scored rings and a five-point star, stamped behind
- * the denomination the way a real ceramic chip presses a crest into its
- * inlay instead of shipping a bare number. Faint on purpose -- the numeral
- * above it is drawn at 0.88 alpha, this is a fraction of that, in the same
- * "engraved, not printed" register as the groove and the edge inserts
- * rather than a bold logo competing with the number for attention.
- *
- * Every denomination gets one, house or bought: the emblem is table
- * furniture, like the wall's insert marks, not a thing Gold buys -- a
- * purchased design only ever changes the four material colours underneath
- * it.
- */
 function paintRosette(
   ctx: CanvasRenderingContext2D,
   rx: number,
@@ -413,8 +252,6 @@ function paintRosette(
 ): void {
   if (rx < ROSETTE_MIN_RADIUS_PX) return;
   ctx.save();
-  // Lies on the face, so it foreshortens with it -- same reasoning as the
-  // numeral's own `ctx.scale(1, squash)` just below.
   ctx.scale(1, Math.max(0.15, squash));
 
   ctx.strokeStyle = rgba(ink, 0.3);
@@ -428,24 +265,22 @@ function paintRosette(
 
   ctx.fillStyle = rgba(ink, 0.4);
   ctx.beginPath();
-  starPath(ctx, rx * FACE.rosetteInner * 0.82, rx * FACE.rosetteInner * 0.34, 5);
+  starPath(ctx, rx * FACE.rosetteInner * 0.82, rx * FACE.rosetteInner * 0.34);
   ctx.fill();
 
   ctx.restore();
 }
 
-/** A five-point (or n-point) star, traced into the current path. */
+const STAR_POINTS = 5;
+
 function starPath(
   ctx: CanvasRenderingContext2D,
   outerRadius: number,
   innerRadius: number,
-  points: number,
 ): void {
-  const step = Math.PI / points;
-  for (let index = 0; index < points * 2; index += 1) {
+  const step = Math.PI / STAR_POINTS;
+  for (let index = 0; index < STAR_POINTS * 2; index += 1) {
     const radius = index % 2 === 0 ? outerRadius : innerRadius;
-    // Starts pointing straight up, same "north" every other face marking
-    // (the numeral, the insert cadence) implicitly assumes.
     const angle = index * step - Math.PI / 2;
     const x = Math.cos(angle) * radius;
     const y = Math.sin(angle) * radius;
@@ -455,20 +290,6 @@ function starPath(
   ctx.closePath();
 }
 
-/* ------------------------------------------------------------------ *
- * Material grain.
- * ------------------------------------------------------------------ */
-
-/**
- * Compressed clay is not a flat colour, and the difference at chip scale is a
- * faint speckle rather than anything you could name. Without it a face is a
- * gradient, and a gradient is the look of a vector icon.
- *
- * One 64px tile, built once and reused by every chip on the table. Seeded from
- * `hash01` rather than `Math.random`, so the grain is identical across
- * reloads, across two tabs watching one table, and across a screenshot test —
- * a texture that changes on every refresh is a visual diff that never settles.
- */
 let grainPattern: CanvasPattern | null = null;
 let grainFailed = false;
 
@@ -487,9 +308,6 @@ function ensureGrain(ctx: CanvasRenderingContext2D): CanvasPattern | null {
   for (let index = 0; index < size * size; index += 1) {
     const noise = hash01(index, 17);
     const offset = index * 4;
-    // Signed grain around mid-grey, laid down at low alpha and composited in
-    // `overlay` so it darkens the dark colours and lightens the light ones
-    // instead of washing every denomination toward the same haze.
     const value = Math.round(110 + noise * 70);
     image.data[offset] = value;
     image.data[offset + 1] = value;
@@ -503,8 +321,6 @@ function ensureGrain(ctx: CanvasRenderingContext2D): CanvasPattern | null {
 }
 
 function paintGrain(ctx: CanvasRenderingContext2D, rx: number, ry: number): void {
-  // Below this the face is a dozen pixels across and the speckle is noise on
-  // noise; the clean gradient reads better.
   if (rx < 8) return;
   const pattern = ensureGrain(ctx);
   if (!pattern) return;
@@ -513,9 +329,6 @@ function paintGrain(ctx: CanvasRenderingContext2D, rx: number, ry: number): void
   ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
   ctx.clip();
   ctx.globalCompositeOperation = "overlay";
-  // Multiplied rather than assigned: the caller may already have dimmed the
-  // context for a payout chip's fade, and a flat assignment here would leave
-  // the grain at full strength on a chip that is otherwise nearly gone.
   ctx.globalAlpha *= 0.14;
   ctx.fillStyle = pattern;
   ctx.fillRect(-rx, -ry, rx * 2, ry * 2);

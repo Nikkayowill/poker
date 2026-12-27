@@ -4,12 +4,6 @@ import { useEffect, useRef } from "react";
 import { itemVariants, type GroceryItemKind } from "@/lib/stackacres/grocery-layout";
 import { piecesNamed } from "@/lib/stackacres/restaurant-layout";
 
-/**
- * The grocery's pictures for its sheets, drawn from the same sheets the map uses: a fixture or piece of decor
- * from the room's props and decor atlases, and a person from their character sheet. Pixel art at whole-number
- * scale, so it matches the map.
- */
-
 interface AtlasFrame {
   frame: { x: number; y: number; w: number; h: number };
 }
@@ -33,7 +27,6 @@ function loadAtlas(png: string, json: string): Promise<Atlas> {
         image.src = png;
       }),
     ]).then(([data, image]) => ({ image, frames: data.frames }));
-    // A failed load isn't kept, so the next picture tries again.
     pending.catch(() => atlases.delete(key));
     atlases.set(key, pending);
   }
@@ -73,9 +66,7 @@ interface PicturePiece {
   flat?: boolean;
 }
 
-/** Draws an item's pieces into a `width` x `height` box, at the largest whole-number scale of its map-sized picture that fits. */
 function paintPieces<P extends PicturePiece>(canvas: HTMLCanvasElement, pieces: readonly P[], atlasOf: (piece: P) => Atlas, width: number, height: number): void {
-  // The pieces' bounds in map pixels, from the item's corner.
   let x0 = Infinity;
   let y0 = Infinity;
   let x1 = -Infinity;
@@ -88,7 +79,6 @@ function paintPieces<P extends PicturePiece>(canvas: HTMLCanvasElement, pieces: 
   }
   if (!Number.isFinite(x0)) return;
   const dpr = Math.max(1, Math.round(window.devicePixelRatio || 1));
-  // The atlases hold the pack's pictures at twice map size, so a scale counts in those pixels.
   const fit = Math.max(1, Math.floor(Math.min((width * dpr) / ((x1 - x0) * 2), (height * dpr) / ((y1 - y0) * 2))));
   canvas.width = width * dpr;
   canvas.height = height * dpr;
@@ -100,7 +90,6 @@ function paintPieces<P extends PicturePiece>(canvas: HTMLCanvasElement, pieces: 
   const drawnH = (y1 - y0) * 2 * fit;
   const left = Math.round((canvas.width - drawnW) / 2);
   const top = Math.round(canvas.height - drawnH);
-  // Back to front, the way the room sorts them.
   for (const piece of [...pieces].sort((a, b) => (a.flat === b.flat ? a.y - b.y : a.flat ? -1 : 1))) {
     const atlas = atlasOf(piece);
     const frame = atlas.frames[piece.frame]?.frame;
@@ -120,7 +109,6 @@ function paintPieces<P extends PicturePiece>(canvas: HTMLCanvasElement, pieces: 
   }
 }
 
-/** A fixture or piece of decor as it stands on the floor. */
 export function GroceryItemPicture({ kind, width = 72, height = 48 }: { kind: GroceryItemKind; width?: number; height?: number }) {
   const ref = useCanvas(
     async (canvas) => {
@@ -134,7 +122,6 @@ export function GroceryItemPicture({ kind, width = 72, height = 48 }: { kind: Gr
 
 const RESTAURANT = "/stackacres-td/areas/restaurant/pieces";
 
-/** Something from the restaurant, by its name in piece-plans.json: furniture, or a dish as "plate-<dish>". */
 export function RestaurantPicture({ name, width = 72, height = 48 }: { name: string; width?: number; height?: number }) {
   const ref = useCanvas(
     async (canvas) => {
@@ -172,16 +159,9 @@ function loadSheet(name: string) {
   return pending;
 }
 
-/** The frame a character stands facing the camera in (the scene's STANDING.down). */
 const STANDING_DOWN = "1";
-/** The row of the cell just above the tallest hair on any character sheet. */
 const HEAD_TOP = 30;
 
-/**
- * Someone from the grocery as they stand in the shop, facing you, from the waist up: head and shoulders at
- * `scale` times their map size. The same sheet the map draws them from, so the face on the card is the face in
- * the aisle.
- */
 export function StaffPortrait({ name, scale = 3 }: { name: string; scale?: number }) {
   const size = 22 * scale;
   const ref = useCanvas(
@@ -197,7 +177,6 @@ export function StaffPortrait({ name, scale = 3 }: { name: string; scale?: numbe
       ctx.imageSmoothingEnabled = false;
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       const s = scale * dpr;
-      // The part of the cell from just above the hair, as wide as it is tall and centred on the figure.
       const { x: ox, y: oy } = frame.spriteSourceSize;
       const cellLeft = (frame.sourceSize.w - 22) / 2;
       ctx.drawImage(image, frame.frame.x, frame.frame.y, frame.frame.w, frame.frame.h, (ox - cellLeft) * s, (oy - HEAD_TOP) * s, frame.frame.w * s, frame.frame.h * s);

@@ -1,49 +1,12 @@
 /**
- * NPC friendship: gifting a processing-track item to someone on the farm
- * earns points toward a permanent ladder of keepsake rewards, Stardew
- * Valley's own gift-giving loop scaled down to StackAcres' own cadence.
- *
- * Talking earns nothing. Friendship only grows from gifts. `lastGreetedDay`
- * is a leftover column from the old "say hi" point and is no longer written.
- *
- * Pierre and Ivy are in `FRIENDSHIP_NPCS` for exactly this reason: they are
- * two of the eleven story travelers (lib/stackacres/story/) who stay on the
- * farm once their own quest line finishes, and until now a tap after that
- * point always showed the same static "nothing new to say" line forever.
- * Their gift preferences start empty (every gift reads
- * "neutral") rather than invented from nothing -- a later pass can give
- * them real preferences once they have items associated with their
- * personalities.
- *
- * Gifts are drawn from ./inventory.ts's processing-track items (wheat,
- * flour, milk, wool, cheese, cloth) -- NOT ./items.ts's Gold-track produce,
- * which is valued and paid the instant it is harvested and has nothing left
- * to hand an NPC. A gift is consumed the moment it counts (see the server's
- * `giveStackAcresGift`, which debits the item and advances a friendship row
- * in one transaction) -- there is no "try it and see" here the way donating
- * a secret item (`donate-secret-item`, lib/stackacres/secrets.ts) gets,
- * because unlike showing off a find, a gift is not information the player
- * already has.
- *
- * ONE COUNTED GIFT PER NPC PER UTC DAY, on the farm's own day boundary
- * (`./exchange.ts`'s `stackacresExchangeDay`) -- not to gate the item spend
- * (a player may give as many times as they like) but so the SERVER never
- * consumes an item for a gift that would have scored nothing: an
- * already-gifted-today attempt is refused before anything is touched, see
- * the server's own header for why that ordering matters.
- *
- * Pure and closed-form, same posture as every other rules module here:
- * `today` comes in as a parameter rather than from a clock, so
- * the server's one real call site controls where time enters and a lost
- * race can safely re-derive the same answer from the same stored row.
+ * NPC friendship: gifts earn points toward permanent keepsakes, one counted gift per NPC per UTC day. An
+ * already-gifted attempt is refused before any item is spent.
  */
 
 import { FISH_SPECIES } from "./fishing";
 import { displayName } from "./display-names";
 import { FRESH_SUPPLY_CROPS, type MachineItemId } from "./machine-items";
 
-/** Everyone on Kayo's personality board (2026-12-19). Ids are the stored ones: `ivy` shows as Beara, `kiko` as
- *  Kito, `maya` as Mateo and `uma` as Umar (./display-names.ts). Renaming an id would orphan its friendship row. */
 export const FRIENDSHIP_NPCS = [
   "ivy",
   "ray",
@@ -71,31 +34,22 @@ export function isNpcId(value: string): value is NpcId {
   return (FRIENDSHIP_NPCS as readonly string[]).includes(value);
 }
 
-export type GiftPreference = "loved" | "liked" | "neutral";
+type GiftPreference = "loved" | "liked" | "neutral";
 
-/** Points one gift is worth, by how much the NPC likes it. No "disliked"
- *  tier and no penalty for a wrong guess, on purpose: the worst a gift can
- *  do is score less than it might have. */
 const POINTS_BY_PREFERENCE: Readonly<Record<GiftPreference, number>> = {
   loved: 3,
   liked: 2,
   neutral: 1,
 };
 
-export interface NpcGiftDef {
+interface NpcGiftDef {
   label: string;
-  /** A missing item defaults to "neutral" -- see `giftPreference`. */
   preferences: Partial<Record<MachineItemId, GiftPreference>>;
 }
 
 const L = "loved" as const;
 const K = "liked" as const;
 
-/**
- * Who likes what, from Kayo's personality board, mapped onto items the game has. Board items the game does not
- * have (beer, coffee, tea, flowers, herbs, honey, puzzles, trinkets, berries, which are eaten off the bush) are
- * left out, and Milk stands in for Ray's and Vince's drink so the game stays right for younger players.
- */
 export const NPC_GIFT_CATALOGUE: Readonly<Record<NpcId, NpcGiftDef>> = {
   ivy: { label: displayName("ivy"), preferences: { cake: L, biscuits: L, salad: K, bread: K } },
   ray: { label: displayName("ray"), preferences: { stew: L, meat_pie: L, venison_stew: L, fish_chowder: L, milk: L, eggs: K, bread: K, biscuits: K } },
@@ -117,9 +71,6 @@ export const NPC_GIFT_CATALOGUE: Readonly<Record<NpcId, NpcGiftDef>> = {
   uma: { label: displayName("uma"), preferences: { spinach: L, lettuce: L, radish: L, bread: L, tomato: K, stew: K, wool_blanket: K } },
 };
 
-/** What can be handed to an NPC. The route's own schema and the dialogue's picker both read
- *  this list so the two can't drift apart: the processing goods, the fish and fish dishes, the seven fresh
- *  supply crops, and whatever anyone on the board likes. */
 export const GIFTABLE_ITEMS: readonly MachineItemId[] = [
   ...new Set<MachineItemId>([
     "wheat",
@@ -135,7 +86,6 @@ export const GIFTABLE_ITEMS: readonly MachineItemId[] = [
     "catfish_stew",
     "meat",
     ...FRESH_SUPPLY_CROPS,
-    // Everything someone on the board likes or loves.
     ...Object.values(NPC_GIFT_CATALOGUE).flatMap((def) => Object.keys(def.preferences) as MachineItemId[]),
   ]),
 ];
@@ -152,34 +102,12 @@ export function giftPoints(npc: NpcId, item: MachineItemId): number {
   return POINTS_BY_PREFERENCE[giftPreference(npc, item)];
 }
 
-/**
- * Every NPC's keepsakes: what their own friendship ladder grants --
- * NEVER Gold-valued, never sold, never tradeable, never swept by a
- * harvest. `stackacres-service.ts` enforces a hard, test-pinned rule that
- * Gold is credited from exactly four call sites (a refund helper, Sell, a
- * fulfilled Town Contract and the Fermenting Vat -- see "the currency wall"
- * in that file's own test suite), and a friendship reward is not a fifth: it
- * is a memento.
- *
- * One flat KEEPSAKE_ITEMS id space across all three NPCs (never reused
- * between them, so a KeepsakeId alone always says who gave it) rather than a
- * per-NPC item type.
- */
-export const KEEPSAKE_ITEMS = [
-  "pressed_seed_packet",
-  "grafted_cutting",
-  "hand_drawn_seed_chart",
-  "hyperdense_bloom",
-] as const;
+/** Never Gold-valued, sold or traded. Ids are unique across NPCs, so a KeepsakeId alone says who gave it. */
+export type KeepsakeId = "pressed_seed_packet" | "grafted_cutting" | "hand_drawn_seed_chart" | "hyperdense_bloom";
 
-export type KeepsakeId = (typeof KEEPSAKE_ITEMS)[number];
-
-export interface KeepsakeDef {
+interface KeepsakeDef {
   label: string;
-  /** The "???" caption shown before it's ever been earned. */
   blurb: string;
-  /** A plain emoji: never drawn on the map, only in a dialogue's own small
-   *  chrome. */
   icon: string;
 }
 
@@ -206,22 +134,12 @@ export const KEEPSAKE_CATALOGUE: Readonly<Record<KeepsakeId, KeepsakeDef>> = {
   },
 };
 
-/** One rung on the ladder: the point total it takes, the keepsake it grants
- *  the first time a gift reaches it, and the title the dialogue
- *  shows from then on. Short by design -- a handful of real moments, not a
- *  grind. Every `points` value in
- *  one NPC's ladder is unique and ascending; friendship.test.ts holds both. */
-export interface FriendshipRung {
+interface FriendshipRung {
   points: number;
   keepsake: KeepsakeId;
   title: string;
 }
 
-/** One ladder per NPC -- same point thresholds for all three (so the RPC takes one
- *  list whoever the npc is), but each NPC's own keepsakes and titles, since a keepsake earned
- *  from Pierre reading "Ray gives you his Carved Whistle" would be a bug,
- *  not a reuse. At one loved gift (3 points) per UTC day, the ladder takes
- *  3/8/15/25 days. */
 export const FRIENDSHIP_LADDER: Readonly<Record<NpcId, readonly FriendshipRung[]>> = {
   ivy: [
     { points: 9, keepsake: "pressed_seed_packet", title: "Greenhouse Regular" },
@@ -229,8 +147,6 @@ export const FRIENDSHIP_LADDER: Readonly<Record<NpcId, readonly FriendshipRung[]
     { points: 45, keepsake: "hand_drawn_seed_chart", title: "Fellow Botanist" },
     { points: 75, keepsake: "hyperdense_bloom", title: "Kindred Sprout" },
   ],
-  // Keepsakes and titles for everyone else are Kayo's to write. Until then their ladder is empty: gifts still build
-  // points, and nothing is granted.
   ray: [],
   pierre: [],
   ada: [],
@@ -250,21 +166,18 @@ export const FRIENDSHIP_LADDER: Readonly<Record<NpcId, readonly FriendshipRung[]
   uma: [],
 };
 
-/** The point thresholds the server's gift call check for `npc`: that NPC's own ladder, so someone
- *  with no keepsakes written yet can never be handed a rung that does not exist. */
 export function rungThresholdsFor(npc: NpcId): readonly number[] {
   return FRIENDSHIP_LADDER[npc].map((rung) => rung.points);
 }
 
-/** One player's standing with one NPC, as stored. `claimedRungs` holds
- *  indices into that NPC's own FRIENDSHIP_LADDER entry, never titles
- *  directly, so a rung's title/reward can change later without disturbing what was
- *  already claimed. */
-export interface StoredFriendship {
+/**
+ * `claimedRungs` holds indices into that NPC's own FRIENDSHIP_LADDER entry, never titles directly, so a rung's
+ * title/reward can change later without disturbing what was already claimed.
+ */
+interface StoredFriendship {
   points: number;
-  /** `YYYY-MM-DD` in UTC, or null before a first gift. */
   lastGiftedDay: string | null;
-  /** Left over from the removed "say hi" point. Still read from the table, never written. */
+  /** Left over from the removed "say hi" point. */
   lastGreetedDay: string | null;
   claimedRungs: readonly number[];
 }
@@ -275,25 +188,16 @@ export function freshFriendship(): StoredFriendship {
 
 export type GiftOutcome = "gifted" | "already-gifted-today";
 
-/** The read-only projection the client renders. Points never lapse or
- *  decay -- a missed day costs nothing at all,
- *  the same "no punishment" posture this file's own header commits to. */
 export interface StackAcresFriendshipView {
   points: number;
   giftedToday: boolean;
-  /** The highest claimed rung's title, or null before the first one. */
   title: string | null;
   nextRungPoints: number | null;
   nextRungTitle: string | null;
   keepsakesHeld: readonly KeepsakeId[];
-  /** Whether this NPC has any keepsakes written yet. False means points build with nothing to unlock so far. */
   hasLadder: boolean;
 }
 
-/** `now` rather than a pre-computed day string. The UTC-day derivation
- *  `now.toISOString().slice(0, 10)` is identical to ./exchange.ts's
- *  `stackacresExchangeDay`, restated rather than imported because this file
- *  reads no clock but the one it is handed. */
 export function friendshipView(npc: NpcId, stored: StoredFriendship, now: Date): StackAcresFriendshipView {
   const ladder = FRIENDSHIP_LADDER[npc];
   const today = now.toISOString().slice(0, 10);

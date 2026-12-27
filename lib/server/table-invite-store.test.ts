@@ -14,13 +14,11 @@ import {
   TABLE_INVITE_TTL_MS,
 } from "./table-invite-store";
 
-/** A real profile: the store looks the invitee up before it will write a row. */
 async function newPlayer(name: string) {
   const profile = await ensureProfile(randomUUID(), name);
   return profile.id;
 }
 
-/** A live private table, which is the only kind an invite can point at. */
 async function newPrivateTable() {
   const state = createGame(randomUUID(), "Host", undefined, { isPrivate: true });
   await createStoredGame(state);
@@ -66,8 +64,6 @@ describe("sending a table invite (memory mode)", () => {
     await createTableInvite(host, guest, table.id);
     const [invite] = await getPendingTableInvites(guest);
 
-    // The whole point of carrying the code in the row: the invitee can accept
-    // without ever being handed something they could pass on.
     expect(JSON.stringify(invite)).not.toContain(table.roomCode);
     expect(invite).not.toHaveProperty("roomCode");
   });
@@ -152,8 +148,6 @@ describe("invite expiry", () => {
     vi.useFakeTimers();
     vi.setSystemTime(Date.now() + TABLE_INVITE_TTL_MS + 1_000);
 
-    // This is the property the sweep must not be load-bearing for: the row is
-    // still marked `pending` here, and the read has to filter it anyway.
     expect(await getPendingTableInvites(guest)).toEqual([]);
   });
 
@@ -166,7 +160,6 @@ describe("invite expiry", () => {
     vi.setSystemTime(Date.now() + TABLE_INVITE_TTL_MS + 1_000);
 
     expect(await expireStaleTableInvites()).toBe(1);
-    // Idempotent: a second sweep finds nothing left to settle.
     expect(await expireStaleTableInvites()).toBe(0);
 
     const again = await createTableInvite(host, guest, table.id);
@@ -187,7 +180,6 @@ describe("invite expiry", () => {
   });
 });
 
-/** Sends one invite and hands back the pieces every settle test needs. */
 async function sentInvite() {
   const [host, guest] = [await newPlayer("Host"), await newPlayer("Guest")];
   const table = await newPrivateTable();
@@ -201,9 +193,6 @@ describe("settling a table invite", () => {
     const { guest, table, inviteId } = await sentInvite();
 
     const accepted = await respondToTableInvite(guest, inviteId, "accept");
-    // The one place the code is allowed to surface: a server-side return value
-    // the accept route redeems into a seat. It is still absent from the wire
-    // payload, which the read-path test above pins.
     expect(accepted).toEqual({ status: "accepted", gameId: table.id, roomCode: table.roomCode });
     expect(await getPendingTableInvites(guest)).toEqual([]);
   });
@@ -212,8 +201,6 @@ describe("settling a table invite", () => {
     const { guest, inviteId } = await sentInvite();
 
     expect((await respondToTableInvite(guest, inviteId, "accept")).status).toBe("accepted");
-    // The status predicate on the write is the whole guarantee: the second
-    // call updates zero rows rather than returning a second redeemable code.
     expect(await respondToTableInvite(guest, inviteId, "accept")).toEqual({ status: "not_found" });
   });
 
@@ -222,7 +209,6 @@ describe("settling a table invite", () => {
 
     expect(await respondToTableInvite(guest, inviteId, "decline")).toEqual({ status: "declined" });
     expect(await getPendingTableInvites(guest)).toEqual([]);
-    // Declining is terminal, not a deferral -- accepting afterwards must fail.
     expect(await respondToTableInvite(guest, inviteId, "accept")).toEqual({ status: "not_found" });
   });
 
@@ -241,8 +227,6 @@ describe("settling a table invite", () => {
     vi.useFakeTimers();
     vi.setSystemTime(Date.now() + TABLE_INVITE_TTL_MS + 1_000);
 
-    // Still marked `pending` in the row: expiry has to be a predicate on the
-    // write, exactly as it is on the read.
     expect(await respondToTableInvite(guest, inviteId, "accept")).toEqual({ status: "not_found" });
   });
 
@@ -251,8 +235,6 @@ describe("settling a table invite", () => {
     await blockProfile(guest, host);
 
     expect(await respondToTableInvite(guest, inviteId, "accept")).toEqual({ status: "not_found" });
-    // Refused without being consumed: lifting the block leaves the live invite
-    // still redeemable, rather than making the inviter send a fresh one.
     expect(await respondToTableInvite(guest, inviteId, "decline")).toEqual({ status: "declined" });
   });
 });
@@ -270,8 +252,6 @@ describe("peeking at an invite before redeeming it", () => {
     const { guest, inviteId } = await sentInvite();
 
     await findPendingTableInvite(guest, inviteId);
-    // The point of the peek: the accept route can report "that table filled
-    // up" and still leave the player something to redeem.
     expect(await getPendingTableInvites(guest)).toHaveLength(1);
     expect((await respondToTableInvite(guest, inviteId, "accept")).status).toBe("accepted");
   });

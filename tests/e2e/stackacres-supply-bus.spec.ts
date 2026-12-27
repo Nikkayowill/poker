@@ -1,12 +1,6 @@
 import { expect, test, type BrowserContext, type Page } from "./fixtures";
 import { enterFarm, grantAccess, unlockAdmin } from "./farm";
 
-/**
- * The supply bus: it parks on the street below the market square on every third game day between its arrival and departure
- * hours, and tapping it opens its load sheet. Loading and paying are the server's, and covered in
- * lib/server/stackacres-supply-bus-service.test.ts.
- */
-
 interface TopdownHandle {
   scene: {
     placeFarmer: (area: string, at: { x: number; y: number }) => Promise<void>;
@@ -26,7 +20,6 @@ async function openFarm(context: BrowserContext, page: Page, setUp?: (profileId:
   const { profile } = (await profileResponse.json()) as { profile: { id: string } };
   await unlockAdmin(context.request);
   await grantAccess(context.request, profile.id);
-  // The first-visit tour would sit over the map; it is its own spec's business.
   expect((await context.request.post("/api/profile/onboarding")).ok()).toBe(true);
   await setUp?.(profile.id);
   await page.addInitScript(() => {
@@ -34,7 +27,6 @@ async function openFarm(context: BrowserContext, page: Page, setUp?: (profileId:
     try {
       window.localStorage.setItem("sa-ray-welcomed", "1");
     } catch {
-      // Blocked storage: Ray's welcome would show, and no tap here goes near it.
     }
   });
   await enterFarm(page);
@@ -56,7 +48,6 @@ async function inTownOn(page: Page, day: number, hour: number) {
 }
 
 test("the bus is at the market square on a bus day and tapping it opens the load sheet", async ({ context, page }) => {
-  // The bus only runs once the Market is the farmer's.
   await openFarm(context, page, async (profileId) => {
     expect((await context.request.post("/api/admin/gold/adjust", { data: { profileId, delta: 1_000_000 } })).ok()).toBe(true);
     const taken = await context.request.post("/api/stackacres/actions", { data: { action: "grocery-take-over" } });

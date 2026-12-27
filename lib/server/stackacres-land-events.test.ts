@@ -11,7 +11,6 @@ import { __resetStackAcresForTest } from "./stackacres-store";
 const T0 = new Date("2026-10-01T12:00:00.000Z");
 const objectiveOf = (code: string) => farmBoardEntry(code)?.objective.kind;
 
-/** A farm whose board drew a line for `kind`, found by trying new farms: the draw depends on the profile. */
 async function farmWithLine(kind: "chop" | "mine") {
   for (let attempt = 0; attempt < 200; attempt += 1) {
     const token = randomUUID();

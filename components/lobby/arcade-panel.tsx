@@ -7,22 +7,13 @@ import type { PlayerProfile } from "@/lib/profile/types";
 import { ARCADE_GAMES, arcadeFloorSummary, arcadeBlockedReason, playRailGames, toArcadeWallet } from "@/lib/arcade/games";
 import { gameOnSound } from "@/lib/audio/ui-sounds";
 
-/**
- * The desktop hub's Ante Up tile: every game as a direct link to its own page,
- * where the stake is chosen. A game the player can't afford shows as inert
- * with the reason instead of leading to a refusal.
- */
 export function ArcadePanel({
   profile,
   style,
 }: {
   profile: PlayerProfile | null;
-  /** Carries `--tile-index` from lobby.tsx. This section shares
-   * `.hub-tile`'s entrance stagger, so it needs the same custom property
-   * every other tile sets inline. */
   style?: CSSProperties;
 }) {
-  // Counted, never written down: see lib/arcade/games.ts on counts.
   const summary = arcadeFloorSummary(ARCADE_GAMES);
   const wallet = toArcadeWallet(profile);
   const { featuredDuel, cards } = playRailGames(ARCADE_GAMES);

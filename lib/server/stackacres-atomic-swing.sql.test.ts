@@ -5,9 +5,8 @@ import { promisify } from "node:util";
 import { beforeAll, describe, expect, it } from "vitest";
 
 /**
- * Real Postgres, opt-in (run one SQL suite at a time; each resets the public schema):
- *   STACKACRES_PG_CONTAINER=<running postgres:16> pnpm vitest run lib/server/stackacres-atomic-swing.sql.test.ts
- * Covers the swing transactions that carry energy and Forestry XP.
+ * Opt-in: set STACKACRES_PG_CONTAINER to a running postgres:16. Run one SQL suite at a time; each resets the
+ * public schema.
  */
 const CONTAINER = process.env.STACKACRES_PG_CONTAINER;
 const run = promisify(execFile);
@@ -31,7 +30,6 @@ const P = "00000000-0000-0000-0000-0000000000c1";
 const T0 = "2026-12-21T00:00:00Z";
 const NODE = "stone:mine-1";
 
-/** A chop at tree `tree`: expects tree version `v`, energy version `ev`, leaves `energy` energy, pays 2 Wood and 3 XP. */
 const chop = (tree: string, v: number, ev: number, energy: number) =>
   `select status, hits_remaining, version, revision from public.chop_stackacres_wood_node_spend('${P}', '${tree}', ${v}, 2, null, 2, ${ev}, ${energy}, '${T0}', 3)`;
 const energyRow = () => psql(`select coalesce((select level || '/' || version from public.homestead_energy where profile_id = '${P}'), 'none')`);
@@ -134,7 +132,6 @@ describe.skipIf(!CONTAINER)("swing transactions with energy and XP, real Postgre
 
   it("four chops at once on four trees: each retries on the energy version and all land, energy and XP exact", async () => {
     await reset();
-    // Each racer reads the version, then commits; a loser re-reads and tries again, as the service does.
     const racer = async (tree: string) => {
       for (let attempt = 0; attempt < 10; attempt += 1) {
         const ev = Number((await psql(`select coalesce((select version from public.homestead_energy where profile_id = '${P}'), 0)`)));
@@ -170,7 +167,6 @@ describe.skipIf(!CONTAINER)("swing transactions with energy and XP, real Postgre
     await reset();
     expect(await psql(mine(1, 2))).toMatch(/^t\|f\|t\|1$/);
     expect(await xp()).toBe("1");
-    // Swing until it breaks: every landed swing is 1 XP, the one that breaks it is 3.
     let swings = 1;
     let last = "";
     while (!last.startsWith("t|t")) {
@@ -180,7 +176,6 @@ describe.skipIf(!CONTAINER)("swing transactions with energy and XP, real Postgre
     }
     expect(await xp()).toBe(String(swings + 2));
     expect(await rev()).toBe(String(swings));
-    // A swing at a broken rock does not land: no XP, no revision.
     expect(await psql(mine(1, 2))).toMatch(/^f\|/);
     expect(await xp()).toBe(String(swings + 2));
     expect(await rev()).toBe(String(swings));

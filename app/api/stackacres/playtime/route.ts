@@ -10,12 +10,7 @@ import { SAVE_GONE_REASON } from "@/lib/stackacres/save-visit";
 
 export const runtime = "nodejs";
 
-/**
- * The farm's once-a-minute "still here". It carries no time: the server adds
- * the seconds since the last ping (lib/server/stackacres-playtime.ts). It also
- * moves the open farm save's "last played" date along.
- * Limiter first, then the access gate, same order as the read route.
- */
+/** Carries no time: the server adds the seconds since the last ping (lib/server/stackacres-playtime.ts). */
 export async function POST(request: NextRequest) {
   const limited = await enforceRateLimit(request, "stackacres:playtime", 20, 60 * 1000);
   if (limited) return limited;
@@ -25,8 +20,7 @@ export async function POST(request: NextRequest) {
 
   try {
     await recordStackAcresPlaytime(token);
-    // The same ping keeps the open save's "last played" current, so playing never writes to the save per action.
-    // Best-effort: a missed stamp only leaves the date a little old.
+    // Best-effort: a missed stamp only leaves the save's "last played" a little old.
     const slot = farmTarget(request);
     if (slot.generation) {
       const touched = await touchFarmSave(token, slot).catch((error: unknown) => {

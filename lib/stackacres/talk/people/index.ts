@@ -1,6 +1,6 @@
 /**
- * Everyone with lines written (the board's people from Kayo's list, the rest of the town from what the game already says about them), by stored id (`ivy`, `kiko`, `maya` and `uma` keep their ids; the names on screen
- * are Beara, Kito, Mateo and Umar). Each person's lines are in their own file, written from the persona list.
+ * Everyone with lines written, by stored id. Some ids differ from the name on screen (ivy is Beara, kiko Kito,
+ * maya Mateo, uma Umar).
  */
 import type { Persona } from "../types";
 import { ADA } from "./ada";

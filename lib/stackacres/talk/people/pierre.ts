@@ -1,6 +1,5 @@
 import { has, type Persona } from "../types";
 
-/** Pierre: old-school Italian chef, proud of his craft, guarded but warming. Dry, self-deprecating, passionate at a stove. */
 export const PIERRE: Persona = {
   asks: { general: "How's the kitchen?", needs: "What do you need?" },
   hello: {

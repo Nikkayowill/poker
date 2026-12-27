@@ -18,17 +18,14 @@ import { OUTFIT_SLOTS, type FarmerWardrobeState } from "@/lib/stackacres/wardrob
 export const runtime = "nodejs";
 
 /**
- * Who the wardrobe is for. The look and anything bought with Gold are the
- * player's, the same in every save. A piece Town Revival hands out is earned
- * by one farm, so it comes from the save that is open (its cookie, set when
- * the save was picked on the title screen).
+ * The look and anything bought belong to the player and are the same in every save. A Town Revival piece belongs
+ * to the save that earned it.
  */
 interface WardrobeOwners {
   playerId: string;
   farmProfileId: string;
 }
 
-/** Wardrobe items this player can wear here, as player_cosmetics ids: what they bought, plus what this save's Town Revival earned. */
 async function ownedWardrobe({ playerId, farmProfileId }: WardrobeOwners): Promise<Set<string>> {
   const [bought, stages] = await Promise.all([listOwnedCosmetics(playerId), readStackAcresRevival(farmProfileId)]);
   return new Set([...bought.filter((id) => id.startsWith("farmer:")), ...earnedCosmetics(stages)]);
@@ -39,14 +36,12 @@ async function wardrobeView(owners: WardrobeOwners) {
   return {
     wardrobe: readWardrobe(raw, WARDROBE_CATALOGUE, owned),
     owned: [...owned],
-    // Never saved a look: the farm offers "make your farmer" once.
     chosen: raw !== undefined,
     // What a save must quote back, so a stale copy cannot overwrite a newer one.
     revision,
   };
 }
 
-/** The farmer's look, saved outfits and bought extras. Read-only: never mints a session. */
 export async function GET(request: NextRequest) {
   const limited = await enforceRateLimit(request, "stackacres:wardrobe:read", 60, 60 * 1000);
   if (limited) return limited;
@@ -72,11 +67,6 @@ const requestSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("buy"), item: z.string().min(1).max(64) }),
 ]);
 
-/**
- * Wearing a look, saving or clearing an outfit slot, or buying an extra. Every
- * look is checked against the catalogue and what the player owns; a paid item
- * is priced from the catalogue on the server and bought in one locked step.
- */
 export async function POST(request: NextRequest) {
   const limited = await enforceRateLimit(request, "stackacres:wardrobe:act", 30, 60 * 1000);
   if (limited) return limited;
@@ -123,7 +113,7 @@ export async function POST(request: NextRequest) {
     }
     const saved = await writeFarmerWardrobe(profile.id, next, body.expectedRevision);
     if (!saved.ok) {
-      // Another screen saved first. Send what is stored now so the client shows it instead of guessing.
+      // Another screen saved first, so send what is stored now.
       return withRequestSessionCookie(
         request,
         NextResponse.json(

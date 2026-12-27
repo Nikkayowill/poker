@@ -13,22 +13,6 @@ import {
 } from "@/lib/stackacres/soil-tiers";
 import { adminClient } from "./supabase-admin";
 
-/**
- * Persistence for placed soil tiles, in `homestead_soil_tiles`.
- *
- * ITS OWN TABLE AND RPCs, same shape as ./stackacres-sprinkler-store.ts: a small
- * per-row table, service-role only, a Supabase branch and an in-process Map
- * fallback that enforces the same rules the DB does so dev behaves like
- * prod.
- *
- * ONLY PURCHASED TILES LIVE HERE. A free starter grant USED TO exist,
- * derived fresh on every load rather than written here -- see
- * lib/stackacres/soil.ts's "starter kit" section for why it was removed
- * outright. This store's `origin` column exists only so
- * `removeStackAcresSoilTile` can refuse a row it did not create, but in
- * practice every row here reads `'purchased'`.
- */
-
 export type StoredSoilTile = SoilTile;
 
 export interface SoilTileDbRow {
@@ -55,8 +39,7 @@ function fromRow(row: SoilTileDbRow): StoredSoilTile {
     ty: Number(row.ty),
     order: Number(row.tile_order),
     origin: isSoilTileOrigin(origin) ? origin : "purchased",
-    // Degrades to the plain bed rather than throwing: a row predating the
-    // tier column reads null here, and that row IS a plain bed.
+    // A row from before the tier column is a plain bed.
     tier: toSoilTier(row.tier),
     enriched: readEnriched(row.enriched),
   };
@@ -75,8 +58,6 @@ const memorySoilTiles =
   globalThis.__riverRoomStackAcresSoilTiles ?? new Map<string, Map<string, StoredSoilTile>>();
 globalThis.__riverRoomStackAcresSoilTiles = memorySoilTiles;
 
-/** Test seam: drop every in-memory placed-soil layout. Mirrors
- *  `__resetStackAcresPipesForTest` in the sibling store. */
 export function __resetStackAcresSoilTilesForTest(): void {
   memorySoilTiles.clear();
 }
@@ -103,35 +84,12 @@ export async function listStackAcresSoilTiles(profileId: string): Promise<Stored
   return ((data ?? []) as SoilTileDbRow[]).map(fromRow);
 }
 
-/** What one call to `placeStackAcresSoilTile` actually did. A bed is one
- *  tile now (lib/stackacres/soil.ts's `plantSoilTile`, the pure version of
- *  this same decision), so the only two outcomes left are a fresh bed or a
- *  coordinate already spoken for -- plus `raced` for the one failure mode
- *  that only exists once real concurrency is involved: a second request
- *  landing on the same bare coordinate a moment before this one's insert. */
-export type PlaceSoilSlotOutcome =
+type PlaceSoilSlotOutcome =
   | { kind: "created"; tile: StoredSoilTile; /** The revision the database commit produced; null in memory mode, where nothing committed it. */ revision: number | null }
   | { kind: "occupied" }
   | { kind: "raced" };
 
-/**
- * Plants one bed at `(tx, ty)`, tiered. A bare coordinate becomes a bed;
- * anything already standing there -- another bed, purchased or starter --
- * refuses outright rather than overwriting or growing. The caller treats
- * every refusal kind exactly like a lost race and refunds the bag it already
- * spent -- see `placeStackAcresSoilTile` in stackacres-service.ts.
- *
- * `claimed` reports every slot this profile's crops are holding. The new
- * bed's order has to clear those as well as the standing beds', or a bed
- * bought after a removal can take back the removed bed's order and adopt a
- * crop still holding it (see `nextSoilOrder` in lib/stackacres/soil.ts).
- *
- * A THUNK, not a value, because only the memory path needs it:
- * `place_homestead_soil_tile` works the same greatest-of-both out in SQL, in
- * the same statement as the insert, where it cannot go stale. A soil brush
- * drag is one request per tile, so making every one of them pay for a units
- * read that the real store throws away is not a cost worth spending.
- */
+/** Refuses a taken square rather than overwriting it; the caller refunds the bag. */
 export async function placeStackAcresSoilTile(
   profileId: string,
   tx: number,
@@ -168,8 +126,7 @@ export async function placeStackAcresSoilTile(
     })
     .single();
   if (error) {
-    // ST003 is the migration's own custom SQLSTATE for a bed already
-    // standing at this coordinate.
+    // ST003: a bed already stands here.
     if (error.code === "ST003") return { kind: "occupied" };
     if (error.code === "23505") return { kind: "raced" };
     throw new Error(`Could not place that soil tile: ${error.message}`);
@@ -179,9 +136,7 @@ export async function placeStackAcresSoilTile(
   return { kind: "created", tile: fromRow(placed.tile), revision: Number(placed.revision) };
 }
 
-/** Removes one purchased tile. Returns whether a row was actually deleted --
- *  false for a missing coordinate and, deliberately, for a starter tile: a
- *  starter bed is permanent and this never removes one. */
+/** False when nothing was deleted, including for a starter tile, which is permanent. */
 export async function removeStackAcresSoilTile(
   profileId: string,
   tx: number,
@@ -204,11 +159,7 @@ export async function removeStackAcresSoilTile(
   return Boolean(data);
 }
 
-/**
- * Sets or clears the enriched flag on the bed whose order is `slot`. The write
- * is guarded on the flag's current value, so it reports true only for the
- * call that actually flipped it.
- */
+/** Guarded on the flag's current value, so it is true only for the call that flipped it. */
 export async function setStackAcresSoilTileEnriched(
   profileId: string,
   slot: number,
@@ -235,25 +186,16 @@ export async function setStackAcresSoilTileEnriched(
   return (data ?? []).length > 0;
 }
 
-/** What one call to `moveStackAcresSoilTiles` actually did. */
-export type MoveSoilGroupOutcome =
+type MoveSoilGroupOutcome =
   | { kind: "moved"; tiles: StoredSoilTile[] }
-  /** A `from` tile named in the plan no longer stands -- the plan was built
-   *  against a layout that has since changed under it. */
+  /** The plan was built against a layout that has since changed. */
   | { kind: "stale" }
   /** A `to` tile is already held by a bed outside the moving group. */
   | { kind: "blocked" };
 
 /**
- * Relocates a contiguous group of already-placed beds by writing each
- * tile's new `tx`/`ty` -- never a delete-and-reinsert, which would hand the
- * relocated tile a fresh `order` and silently reassign every crop whose
- * `soilSlot` names a tile later in the ordering (see soil.ts's own header).
- *
- * Re-validated here against the CURRENT rows, not trusted from the caller's
- * plan: `move_homestead_soil_tile_group`'s own exists-check (ST005) and
- * collision-check (ST004) are what actually make this safe against a race,
- * the same posture `place_homestead_soil_tile`'s exists-check takes.
+ * Updates positions in place: deleting and reinserting would change `order`, and crops point at their bed by it.
+ * The RPC checks the plan again against the current rows.
  */
 export async function moveStackAcresSoilTiles(
   profileId: string,
@@ -291,8 +233,7 @@ export async function moveStackAcresSoilTiles(
     })),
   });
   if (error) {
-    // ST004/ST005 are the migration's own custom SQLSTATEs, mirroring ST003
-    // above -- see move_homestead_soil_tile_group's own comment.
+    // ST004: blocked. ST005: stale.
     if (error.code === "ST004") return { kind: "blocked" };
     if (error.code === "ST005") return { kind: "stale" };
     throw new Error(`Could not move that bed: ${error.message}`);

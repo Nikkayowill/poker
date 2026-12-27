@@ -2,15 +2,6 @@ import { expect, test, type Browser, type BrowserContext } from "./fixtures";
 import { farmFixture, grantAccess, setGold, unlockAdmin } from "./farm";
 import { STACKACRES_FREE } from "../../lib/stackacres/free-access";
 
-/**
- * The StackAcres launch gates that are about who may do what, and what a
- * refusal costs: the paid-access wall, money that
- * must not move on a refused action, the daily tend, and the Farm Board
- * paying once.
- *
- * Memory mode only, like stackacres-launch-checks.spec.ts.
- */
-
 interface Farm {
   profile: { goldBalance: number };
   units: { id: string; stock: string }[];
@@ -57,7 +48,6 @@ async function read(context: BrowserContext): Promise<Farm> {
 }
 
 test("a profile without access is turned away, and so is one whose access is taken back", async ({ browser }) => {
-
   const { context, id } = await newFarmer(browser, { admitted: false });
   const launch = (free: boolean) => context.request.post("/api/admin/stackacres-launch", { data: { free } });
   try {
@@ -111,7 +101,6 @@ test("an animal is tended once a day and the tend costs nothing", async ({ brows
     expect(again.status(), "a second tend the same day is refused").toBe(409);
     expect((await read(context)).profile.goldBalance, "tending moves no Gold").toBe(bought.profile.goldBalance);
 
-    // Two taps at once on a fresh animal still tend it once.
     await must(context, { action: "buy-stock", stock: "cattle" });
     const second = (await read(context)).units.find((unit) => unit.stock === "cattle" && unit.id !== cow.id)!;
     const taps = await Promise.all([

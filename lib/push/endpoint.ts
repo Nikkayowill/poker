@@ -1,13 +1,3 @@
-/**
- * Which Web Push endpoints the server will ever POST to.
- *
- * The endpoint is a URL the browser hands us, and sending a notification is a
- * server-side POST to it. Without this check any player could register an
- * arbitrary URL and make the server hit it on demand. Real subscriptions only
- * ever point at the browser vendors' push services, so anything else is
- * refused on save and skipped on send.
- */
-
 const EXACT_HOSTS = new Set([
   "fcm.googleapis.com",
   "android.googleapis.com",
@@ -17,8 +7,8 @@ const EXACT_HOSTS = new Set([
 
 const HOST_SUFFIXES = [".push.apple.com", ".notify.windows.com"];
 
-export const MAX_PUSH_ENDPOINT_LENGTH = 1024;
-export const MAX_PUSH_KEY_LENGTH = 256;
+const MAX_PUSH_ENDPOINT_LENGTH = 1024;
+const MAX_PUSH_KEY_LENGTH = 256;
 
 export function isAllowedPushEndpoint(endpoint: string): boolean {
   if (endpoint.length > MAX_PUSH_ENDPOINT_LENGTH) return false;
@@ -33,7 +23,6 @@ export function isAllowedPushEndpoint(endpoint: string): boolean {
   return EXACT_HOSTS.has(host) || HOST_SUFFIXES.some((suffix) => host.endsWith(suffix));
 }
 
-/** p256dh and auth are base64url keys; anything else is not a real subscription. */
 export function isValidPushKey(value: string): boolean {
   return value.length > 0 && value.length <= MAX_PUSH_KEY_LENGTH && /^[A-Za-z0-9_-]+={0,2}$/.test(value);
 }

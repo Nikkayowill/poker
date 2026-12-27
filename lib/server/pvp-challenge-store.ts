@@ -2,41 +2,17 @@ import "server-only";
 import { adminClient } from "./supabase-admin";
 
 /**
- * Open duel challenges: an offer with the challenger's Gold already escrowed.
- *
- * Every write here is one half of a money movement, so the shape to keep in
- * mind is that a row in `open` status means the challenger has already been
- * debited and has not been paid back. Settling that row (accepting,
- * declining, cancelling, expiring) is what decides whether the Gold becomes a
- * pot or a refund, and it must happen exactly once. That is why every
- * terminal write below is a status-guarded UPDATE returning the row, never a
- * read followed by a write: the guard is what makes a double-tapped Decline
- * refund once.
- *
- * Freshness is a predicate on `expires_at`, never a consequence of the sweep
- * having run, the same rule table-invite-store.ts states and for the same
- * reason: a challenge one second past its window must not be acceptable even
- * though nothing has marked it expired yet. Here it matters more, because
- * accepting one debits the acceptor.
+ * Open duel challenges. An `open` row means the challenger has been debited and not paid back, so every settle is
+ * a status-guarded write that can return a row only once.
  */
 
-/**
- * How long an offer stands.
- *
- * Ten minutes rather than the table invite's five: an invite is "come sit down
- * at a hand running right now", where a duel challenge is "play me when you
- * see this". Long enough to catch a friend who is between things, short enough
- * that escrowed Gold is not locked up all evening.
- */
-export const DUEL_CHALLENGE_TTL_MS = 10 * 60 * 1000;
+const DUEL_CHALLENGE_TTL_MS = 10 * 60 * 1000;
 
-/** How many open challenges one lobby read returns. */
-export const CHALLENGE_PAGE_SIZE = 25;
+const CHALLENGE_PAGE_SIZE = 25;
 
-/** Postgres' unique_violation; here, pvp_challenges_one_open_per_challenger. */
 const UNIQUE_VIOLATION = "23505";
 
-export type PvpChallengeStatus = "open" | "accepted" | "cancelled" | "expired";
+type PvpChallengeStatus = "open" | "accepted" | "cancelled" | "expired";
 
 export interface StoredPvpChallenge {
   id: string;
@@ -51,7 +27,6 @@ export interface StoredPvpChallenge {
   matchId: string | null;
   createdAt: string;
   expiresAt: string;
-  /** When the row last left `open`. On an accepted row, when it was claimed. */
   respondedAt: string | null;
 }
 
@@ -108,18 +83,13 @@ function fromRow(row: ChallengeRow): StoredPvpChallenge {
   };
 }
 
-export function challengeExpiry(from: Date = new Date()): string {
+function challengeExpiry(from: Date = new Date()): string {
   return new Date(from.getTime() + DUEL_CHALLENGE_TTL_MS).toISOString();
 }
 
 /**
- * Settles every open challenge whose window has closed, and returns them.
- *
- * Returns the rows rather than a count, unlike expireStaleTableInvites, and
- * that difference is the whole point: each of these carries escrowed Gold
- * that has to be refunded, and the caller pays them back. Because the UPDATE
- * is guarded on `status = 'open'`, a row can only be returned to one caller
- * ever, so two concurrent sweeps cannot both refund the same challenge.
+ * Returns the rows because each holds escrow the caller must refund. The status guard returns a row to one caller
+ * only.
  */
 export async function expireStaleChallenges(now: Date = new Date()): Promise<StoredPvpChallenge[]> {
   const stamp = now.toISOString();
@@ -147,21 +117,8 @@ export async function expireStaleChallenges(now: Date = new Date()): Promise<Sto
 }
 
 /**
- * Opens a challenge for a stake that has already been debited.
- *
- * Throws OpenChallengeExists when this player already has one open for this
- * game. Caught from the partial unique index rather than by a read-first
- * check: two concurrent creates both pass that check, and each has already
- * taken the challenger's Gold by the time it arrives here.
- *
- * The caller must sweep lapsed rows (expireStaleChallenges) and refund them
- * first. A lapsed row still marked open holds the unique index's slot and
- * would turn a legitimate new challenge into OpenChallengeExists. The sweep
- * used to run in here and drop the rows it reclaimed, which kept their
- * escrow forever.
- *
- * `id` is chosen by the caller so the stake's ledger key can name the row
- * before it exists.
+ * Throws OpenChallengeExists from the unique index: two concurrent creates both pass a read-first check. Sweep
+ * lapsed rows first.
  */
 export async function createChallenge(input: {
   id: string;
@@ -222,14 +179,6 @@ export async function createChallenge(input: {
   return fromRow(data as ChallengeRow);
 }
 
-/**
- * The challenges this player could act on right now: open ones addressed to
- * them, plus every open-to-anyone challenge for the game.
- *
- * Their own challenges are included so the lobby can show what they have
- * standing (and offer to cancel it) rather than looking empty while their Gold
- * is escrowed.
- */
 export async function listOpenChallenges(
   profileId: string,
   game: string,
@@ -266,21 +215,7 @@ export async function listOpenChallenges(
   return (data ?? []).map((row) => fromRow(row as ChallengeRow));
 }
 
-/**
- * Claims an open challenge for this acceptor, exactly once.
- *
- * Returns the row on success and null on a lost race. This is the duel
- * equivalent of the match version guard, and it is what stops two players
- * accepting the same open challenge and both being debited for one escrowed
- * stake: the `status = 'open'` predicate means one UPDATE wins and the other
- * matches zero rows.
- *
- * Claiming does not create the match; it marks the row `accepted` and hands
- * the caller its terms. The service then debits the acceptor and builds the
- * match, attaching the id with `attachMatchToChallenge`. It's split that way
- * because a claim that is instantly visible to everyone else is what stops
- * the race, and the match cannot exist before the acceptor has paid.
- */
+/** Null on a lost race. The status predicate is what stops two acceptors both being debited for one stake. */
 export async function claimChallenge(
   challengeId: string,
   acceptorId: string,
@@ -305,10 +240,7 @@ export async function claimChallenge(
     return { ...challenge };
   }
 
-  // Every condition below is a predicate on the UPDATE rather than a check
-  // before it, so the whole claim is one statement and cannot be raced.
-  // `neq(challenger_id)` stops a player accepting their own challenge and
-  // being debited twice to play themselves.
+  // Every condition is a predicate on the UPDATE, so the claim cannot be raced.
   const { data, error } = await supabase
     .from("pvp_challenges")
     .update({ status: "accepted", responded_at: stamp })
@@ -324,15 +256,6 @@ export async function claimChallenge(
   return row ? fromRow(row as ChallengeRow) : null;
 }
 
-/**
- * Records which match a claimed challenge became.
- *
- * Separate from claimChallenge because the match does not exist yet at claim
- * time. The row is already `accepted` and out of everyone else's reach by
- * then, so this needs no guard of its own; the schema's
- * pvp_challenges_match_id_matches_status constraint is what keeps the pair
- * honest.
- */
 export async function attachMatchToChallenge(
   challengeId: string,
   matchId: string,
@@ -352,18 +275,7 @@ export async function attachMatchToChallenge(
   if (error) throw new Error(`Could not link that match: ${error.message}`);
 }
 
-/**
- * Withdraws a challenge and hands back its terms so the caller can refund it.
- *
- * Returns null when there was nothing to withdraw: already accepted, already
- * cancelled, someone else's. Null must never be refunded: the guard returning
- * a row exactly once is what makes the refund happen exactly once, and paying
- * out on null would turn a double-tapped Cancel into free Gold.
- *
- * `reason` separates a player pressing Cancel from the service unwinding a
- * failed accept. Both refund; they differ only in the row's final status,
- * which is history rather than logic.
- */
+/** Returns the row at most once. Null must never be refunded, or a double-tapped Cancel is free Gold. */
 export async function releaseChallenge(
   challengeId: string,
   challengerId: string | null,
@@ -386,9 +298,8 @@ export async function releaseChallenge(
     .update({ status: reason, responded_at: stamp })
     .eq("id", challengeId)
     .eq("status", "open");
-  // Null means the service is unwinding its own failed accept, where there is
-  // no caller to authorize. A player-initiated cancel always names them, so
-  // one player cannot withdraw another's escrow.
+  // Null when the service is unwinding its own failed accept. A player's cancel always names them, so nobody can
+  // withdraw another's escrow.
   if (challengerId !== null) query = query.eq("challenger_id", challengerId);
 
   const { data, error } = await query.select(CHALLENGE_COLUMNS);
@@ -399,25 +310,14 @@ export async function releaseChallenge(
 }
 
 /**
- * Reopens a claimed challenge after the accept failed downstream.
- *
- * The claim took the row out of the pool; if the acceptor then could not pay,
- * or the match would not persist, the challenger's escrow must not be left
- * stranded in an `accepted` row that never became a match. Guarded on
- * `status = 'accepted'` and a null match_id, so a challenge that did become a
- * match can never be reopened underneath it.
- *
- * Returns whether a row was reopened. Throws when the reopen itself fails,
- * most often a unique violation because the challenger has since opened
- * another challenge for this game. The caller then cancels and refunds
- * instead (cancelClaimedChallenge).
+ * Reopens a claim whose accept failed. Guarded on a null match_id, so a challenge that became a match can never
+ * reopen.
  */
 export async function reopenClaimedChallenge(challengeId: string): Promise<boolean> {
   const supabase = adminClient();
   if (!supabase) {
     const challenge = memoryChallenges.get(challengeId);
     if (!challenge || challenge.status !== "accepted" || challenge.matchId !== null) return false;
-    // Mirrors pvp_challenges_one_open_per_challenger, which the real reopen hits.
     const clash = [...memoryChallenges.values()].some(
       (other) =>
         other.id !== challenge.id
@@ -442,15 +342,7 @@ export async function reopenClaimedChallenge(challengeId: string): Promise<boole
   return (data ?? []).length > 0;
 }
 
-/**
- * Ends a claimed challenge that never became a match, and hands back its
- * terms so the caller can refund the challenger.
- *
- * Used when a failed accept cannot reopen the row, and by the stranded-claim
- * sweep. Same rule 4 shape as releaseChallenge: guarded on `accepted` with a
- * null match_id, so the row comes back at most once and a challenge that did
- * become a match is never touched.
- */
+/** Ends a claim that never became a match so the challenger can be refunded. Returns the row at most once. */
 export async function cancelClaimedChallenge(challengeId: string): Promise<StoredPvpChallenge | null> {
   const stamp = new Date().toISOString();
   const supabase = adminClient();
@@ -476,15 +368,9 @@ export async function cancelClaimedChallenge(challengeId: string): Promise<Store
   return row ? fromRow(row as ChallengeRow) : null;
 }
 
-/** How many stranded claims one sweep looks at. */
 const STRANDED_PAGE_SIZE = 100;
 
-/**
- * Claimed challenges that never got a match id, claimed at or before `cutoff`.
- *
- * A read only. The sweep decides per row whether a match exists (link it) or
- * not (cancel and refund), and the cancel is the guarded write.
- */
+/** A read only; the sweep decides per row whether to link the match or cancel and refund. */
 export async function listStrandedClaims(cutoff: Date): Promise<StoredPvpChallenge[]> {
   const stamp = cutoff.toISOString();
   const supabase = adminClient();

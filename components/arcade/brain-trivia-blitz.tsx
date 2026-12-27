@@ -34,10 +34,10 @@ function Controls() {
       className={clsx("brain-options brain-truefalse", verdict && (verdict.correct ? "brain-verdict-right" : "brain-verdict-wrong"))}
       key={verdict?.key}
     >
-      <SoundButton sound="tap" className="brain-option brain-option-true" disabled={disabled} onClick={() => answer("true")}>
+      <SoundButton className="brain-option brain-option-true" disabled={disabled} onClick={() => answer("true")}>
         True <kbd>T</kbd>
       </SoundButton>
-      <SoundButton sound="tap" className="brain-option brain-option-false" disabled={disabled} onClick={() => answer("false")}>
+      <SoundButton className="brain-option brain-option-false" disabled={disabled} onClick={() => answer("false")}>
         False <kbd>F</kbd>
       </SoundButton>
     </div>
@@ -56,11 +56,9 @@ export function BrainTriviaBlitz() {
   return (
     <BrainStreak
       gameId="trivia-blitz"
-      apiPath="/api/brain-trivia-blitz"
       title="Trivia Blitz"
       lobbyBlurb="Rapid-fire true or false, forty-five seconds on the clock. Three wrong calls and the run is over."
-      helpTitle="Trivia Blitz"
-      helpBody={
+      help={
         <>
           <p>
             One statement at a time, forty-five seconds on the clock. Some are a question with an
@@ -73,8 +71,8 @@ export function BrainTriviaBlitz() {
         </>
       }
       scoreNoun="correct"
-      promptSlot={<Prompt />}
-      controlsSlot={<Controls />}
+      prompt={<Prompt />}
+      controls={<Controls />}
       pressureRules={PRESSURE_RULES}
     />
   );

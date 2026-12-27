@@ -17,7 +17,7 @@ import {
   type CastTier,
 } from "./fishing";
 import { MACHINE_ITEM_CATALOGUE } from "./machine-items";
-import { seededRandom } from "./world";
+import { mulberry32 } from "@/lib/seeded-random";
 
 const TIERS = Object.keys(CAST_RARITY) as CastTier[];
 const NIGHTS = [false, true];
@@ -105,7 +105,7 @@ describe("what a cast is worth", () => {
 
 describe("pickCaughtFish", () => {
   it("only ever gives a fish that lives there and is about", () => {
-    const random = seededRandom(4);
+    const random = mulberry32(4);
     for (const water of FISHING_WATERS) {
       for (const night of NIGHTS) {
         const seen = new Set<string>();
@@ -122,7 +122,7 @@ describe("pickCaughtFish", () => {
 
   it("is the same fish for the same rolls", () => {
     const conditions = { water: "lake", night: false, bait: false, cast: "mid" } as const;
-    expect(pickCaughtFish(seededRandom(9), conditions)).toBe(pickCaughtFish(seededRandom(9), conditions));
+    expect(pickCaughtFish(mulberry32(9), conditions)).toBe(pickCaughtFish(mulberry32(9), conditions));
     expect(pickCaughtFish(() => 0, conditions)).toBe("bluegill");
   });
 });
@@ -140,7 +140,7 @@ describe("size", () => {
     const [min, max] = FISH.trout.length;
     expect(rollFishLength("trout", () => 0)).toBe(min);
     expect(rollFishLength("trout", () => 1)).toBe(max);
-    const random = seededRandom(2);
+    const random = mulberry32(2);
     const rolls = Array.from({ length: 2_000 }, () => rollFishLength("trout", random));
     const big = rolls.filter((mm) => mm > min + (max - min) * 0.9).length;
     expect(big).toBeGreaterThan(0);

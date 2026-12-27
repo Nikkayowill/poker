@@ -32,18 +32,14 @@ export interface Point {
 /** One fish's cell in common/fish.png, square. */
 export const FISH_CELL = 32;
 
-/** The fish's frame in common/fish.png. */
 export function fishFrame(species: FishSpecies): number {
   return FISH_SPECIES.indexOf(species);
 }
 
-/** Stardew's side-on 0.001 px/ms², over four for our 16px tiles. */
-export const FISH_GRAVITY = 0.00025;
+const FISH_GRAVITY = 0.00025;
 
-/** How far above his hands the fish's jump peaks: about two tiles of air, a little over his hat. */
-export const FISH_APEX_PX = 28;
+const FISH_APEX_PX = 28;
 
-/** Stardew turns him to face the camera this far into the flight, ready to take it. */
 export const FISH_TURN_MS = 500;
 
 /** Where the fish lands, above his feet: in his hands at his waist (the first `hold_down` frame). */
@@ -52,36 +48,25 @@ export const FISH_AT_CHEST: Point = { x: 0, y: -8 };
 /** Where he holds it once he has straightened, above his feet: out in front of his chest, under his chin. */
 export const FISH_HELD: Point = { x: 0, y: -10 };
 
-/** The `hold_down` frame holds, in order, as characters.py writes them: catch, straighten, straighten, held. */
-export const HOLD_FRAME_MS = [140, 90, 90, 600] as const;
+const HOLD_FRAME_MS = [140, 90, 90, 600] as const;
 
-/** From the catch until the fish starts up: the first frame, with it at his chest. */
-export const LIFT_START_MS = HOLD_FRAME_MS[0];
+const LIFT_START_MS = HOLD_FRAME_MS[0];
 
-/** From the catch until he holds it out: the first frame, then the two he straightens through. */
 export const LIFT_END_MS = HOLD_FRAME_MS[0] + HOLD_FRAME_MS[1] + HOLD_FRAME_MS[2];
 
 /** How long he shows it off once it is up. A tap lets go sooner. */
 export const SHOW_MS = 4200;
 
-/** Drips off the held fish: one about this often, falling this far. */
 export const DRIP_EVERY_MS = 280;
 export const DRIP_FALL_PX = 7;
 export const DRIP_MS = 420;
 
-export interface FishFlight {
-  /** Start to landing, in ms. */
+interface FishFlight {
   readonly ms: number;
-  /** Which way it travels, and so which way its head points: +1 right, -1 left. */
   readonly heading: 1 | -1;
-  /** Where it is `t` ms after leaving the water, clamped to the flight. */
   at(t: number): Point;
 }
 
-/**
- * The jump from the float to his hands: a real throw under `gravity`, peaking
- * `apex` above whichever end is higher, so it rises fast, hangs, and drops in.
- */
 export function fishFlight(from: Point, to: Point, apex = FISH_APEX_PX, gravity = FISH_GRAVITY): FishFlight {
   const top = Math.min(from.y, to.y) - apex;
   const up = Math.sqrt((2 * (from.y - top)) / gravity);
@@ -99,11 +84,6 @@ export function fishFlight(from: Point, to: Point, apex = FISH_APEX_PX, gravity 
   };
 }
 
-/**
- * Where the fish sits on him `t` ms after it lands, above his feet: at his
- * waist for the first frame, rising as he straightens through the next two,
- * then held out in front of him.
- */
 export function heldOffset(t: number): Point {
   if (t <= LIFT_START_MS) return FISH_AT_CHEST;
   if (t >= LIFT_END_MS) return FISH_HELD;

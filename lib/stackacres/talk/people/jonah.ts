@@ -1,6 +1,5 @@
 import { has, morning, type Persona } from "../types";
 
-/** Jonah: big country personality, takes a beat to say it, loyal and coachable. Fishes the quay every day. */
 export const JONAH: Persona = {
   asks: { general: "Catching anything?", needs: "Need a hand?" },
   hello: {

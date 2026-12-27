@@ -2,18 +2,12 @@ import * as Phaser from "phaser";
 import { ALL_SOUNDS, CueLimiter, MUSIC_TRACKS, MusicDirector, type Cue, type MusicInput, type MusicMix } from "@/lib/stackstrike/audio";
 
 const DIR = "/stackstrike/audio";
-/** Loudest the music gets, before the master mute. Sound effects sit above it. */
 const MUSIC_VOLUME = 0.5;
 const HEART_VOLUME = 0.55;
-/** The wind sits well under everything else. */
 const AMBIENT_VOLUME = 0.4;
-/** Most sounds that may be playing at once; a long burst of fire is cut off here rather than choking a phone. */
+/** More than this at once chokes a phone. */
 const MAX_VOICES = 24;
 
-/**
- * Plays what lib/stackstrike/audio.ts decides. Sound effects are loaded with the scene; the
- * music loads after the first frame so the game starts without waiting for it.
- */
 export class StackStrikeAudio {
   private readonly director = new MusicDirector();
   private calm: Phaser.Sound.BaseSound | null = null;
@@ -27,12 +21,10 @@ export class StackStrikeAudio {
 
   constructor(private readonly scene: Phaser.Scene) {}
 
-  /** Queues every sound effect to load. Call from the scene's preload. */
   static preload(scene: Phaser.Scene): void {
     for (const name of ALL_SOUNDS) scene.load.audio(`ss-${name}`, `${DIR}/${name}.wav`);
   }
 
-  /** Loads the music in the background, then starts the loops silent so the director can fade them in. */
   startMusic(): void {
     if (this.musicRequested) return;
     this.musicRequested = true;
@@ -54,7 +46,7 @@ export class StackStrikeAudio {
     return sound;
   }
 
-  /** Plays each cue. A cue with a delay waits on the scene's clock, so a pause holds it too. */
+  /** A delayed cue waits on the scene's clock, so a pause holds it too. */
   play(cues: readonly Cue[]): void {
     for (const cue of cues) {
       const key = `ss-${cue.name}`;
@@ -76,7 +68,6 @@ export class StackStrikeAudio {
     }
   }
 
-  /** Moves the music layers toward where the game says they should be. */
   update(dt: number, input: MusicInput): MusicMix {
     const mix = this.director.update(dt, input);
     this.set(this.calm, mix.calm * MUSIC_VOLUME);
@@ -91,7 +82,6 @@ export class StackStrikeAudio {
     if (sound && "setVolume" in sound) (sound as Phaser.Sound.WebAudioSound).setVolume(volume);
   }
 
-  /** A new run: the music starts again from calm. */
   reset(): void {
     this.director.reset();
   }

@@ -1,7 +1,6 @@
 import type Phaser from "phaser";
 import { CHUNK_ART, PICKED_ART } from "@/lib/stackacres-td/gather-nodes";
 
-/** Paints the hand-drawn pieces once: a picked-over bush, and the chunks a tree or boulder breaks into. */
 export function drawNodeTextures(textures: Phaser.Textures.TextureManager): void {
   for (const { texture, rows, colors } of [PICKED_ART, ...Object.values(CHUNK_ART)]) {
     if (textures.exists(texture)) continue;

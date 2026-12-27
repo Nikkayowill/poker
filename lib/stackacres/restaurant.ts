@@ -1,12 +1,4 @@
-/**
- * The restaurant on the City plaza: what is saved for the player who owns it, and what the browser is sent.
- *
- * WHERE GOLD LEAVES: the price of the place, furniture, hiring fees and Market deliveries, each paid once.
- * WHERE GOLD ENTERS: the till, emptied at the desk, for takings less wages. Its size is held down by the fridge
- * (./restaurant-menu.ts), the guests who come in a day and the day the till holds (./restaurant-shift.ts).
- *
- * Staff are the Market's own people (lib/stackacres-td/store-cast.ts) with a role on top. Nobody works both.
- */
+/** The restaurant on the City plaza: what is saved for the player who owns it, and what the browser is sent. */
 
 import { hashString } from "@/lib/seeded-random";
 import { STACKACRES_DAY_MS, STACKACRES_HOUR_MS, clockLabel } from "./clock";
@@ -15,14 +7,12 @@ import { STARTING_RESTAURANT_LAYOUT, missingToOpen, restaurantPlan, type Restaur
 import { STARTING_MENU, platesLeft, type Fridge, type RestaurantMenu, type Venue } from "./restaurant-menu";
 import { hoursFor, freshShift, settleShift, shiftAt, type RestaurantHire, type Shift, type ShiftInput, type ShiftTill } from "./restaurant-shift";
 
-/** What the restaurant costs, in Gold. Between the Lounge (40,000) and the Market (100,000). */
 export const RESTAURANT_PRICE = 60_000;
-export const BAKERY_PRICE = 40_000;
+const BAKERY_PRICE = 40_000;
 export const priceFor = (venue: Venue) => venue === "bakery" ? BAKERY_PRICE : RESTAURANT_PRICE;
 export const RESTAURANT_MAX_STAFF = 6;
 
 export interface RestaurantState {
-  /** Decides who comes to eat and what they order. */
   seed: number;
   layout: RestaurantPlacement[];
   staff: RestaurantHire[];
@@ -30,7 +20,6 @@ export interface RestaurantState {
   fridge: Fridge;
   shift: Shift;
   till: ShiftTill;
-  /** Everything ever collected from the till, in Gold. */
   collected: number;
   version: number;
 }
@@ -38,9 +27,7 @@ export interface RestaurantState {
 export interface RestaurantView {
   owned: boolean;
   price: number;
-  /** A worker can use a supplied kitchen before purchasing it. */
   state: RestaurantState | null;
-  /** Today's applicants, by name. */
   applicants: string[];
 }
 
@@ -67,20 +54,17 @@ export function shiftInput(state: Pick<RestaurantState, "seed" | "layout" | "sta
   return { seed: state.seed, plan: restaurantPlan(state.layout), staff: state.staff, menu: state.menu };
 }
 
-/** The restaurant as of `farmNow`. */
 export function settleRestaurant<T extends Omit<RestaurantState, "version">>(state: T, farmNow: number): T {
   return { ...state, ...settleShift(state, shiftInput(state), farmNow) };
 }
 
-/** What emptying the till pays: takings less wages, whole Gold, never below nothing. */
 export function restaurantTillPay(till: ShiftTill): number {
   return Math.max(0, Math.floor(till.takings - till.wages));
 }
 
 /**
- * Whether a shift is being worked right now, when the menu, the floor and the fridge are left alone. An open
- * hour with nothing on the menu to cook and nobody still in the room is not one, so running dry never locks
- * the owner out of their own fridge.
+ * An open hour with nothing on the menu to cook and nobody still in the room is not one, so running dry never
+ * locks the owner out of their own fridge.
  */
 export function inService(state: Pick<RestaurantState, "layout" | "menu" | "fridge" | "shift">, farmNow: number): boolean {
   if (state.shift.tickets.length + state.shift.waiting.length > 0) return true;
@@ -90,13 +74,10 @@ export function inService(state: Pick<RestaurantState, "layout" | "menu" | "frid
 }
 
 export interface RestaurantStatus {
-  /** "Lunch", "Dinner", or what is happening between them. */
   title: string;
-  /** What the owner should do about it, or nothing. */
   fix: string | null;
 }
 
-/** Where the day has got to, and the first thing standing in the way of feeding anybody. */
 export function restaurantStatus(state: Pick<RestaurantState, "layout" | "menu" | "fridge" | "staff" | "shift">, farmNow: number): RestaurantStatus {
   const now = shiftAt(farmNow, state.shift.venue);
   const SHIFTS = hoursFor(state.shift.venue);

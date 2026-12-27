@@ -10,7 +10,6 @@ import { inviteUrl, makeRoomCode, parseRoomCode } from "@/lib/stackstrike/net/ro
 import { HUD_FONT } from "./hud-style";
 import type { NetPlay } from "./stackstrike-scene";
 
-/** Why a guest could not get in or was sent away, in words for a person. */
 export function closeMessage(reason: CloseReason): string {
   switch (reason) {
     case "full":
@@ -64,17 +63,14 @@ const QUIET: React.CSSProperties = { background: "transparent", border: 0, color
 type Stage = "choose" | "hosting" | "joining";
 
 interface Props {
-  /** A code that came in on the link. */
   initialCode: string | null;
   /** Called from a tap, so the page can go fullscreen where that needs a tap. */
   onGesture: () => void;
   onBack: () => void;
   onStart: (play: NetPlay) => void;
-  /** A run that just ended: the same room and the same people, waiting for the next start. */
   resume?: NetPlay | null;
 }
 
-/** The lobby: make a room and share its code, or type a code to join one, then wait for the host to start. */
 export function PartyScreen({ initialCode, onGesture, onBack, onStart, resume = null }: Props) {
   const [stage, setStage] = useState<Stage>(resume ? (resume.role.kind === "host" ? "hosting" : "joining") : "choose");
   const [code, setCode] = useState(initialCode ?? "");
@@ -87,7 +83,6 @@ export function PartyScreen({ initialCode, onGesture, onBack, onStart, resume = 
   const hostRef = useRef<HostSession | null>(resume?.role.kind === "host" ? resume.role.host : null);
   const guestRef = useRef<GuestSession | null>(resume?.role.kind === "guest" ? resume.role.guest : null);
   const handedOver = useRef(false);
-  /** What this screen is listening to, put down when it goes away. */
   const offs = useRef<(() => void)[]>([]);
 
   // Whatever is still open when the screen goes away is closed, unless the game took it.
@@ -102,7 +97,7 @@ export function PartyScreen({ initialCode, onGesture, onBack, onStart, resume = 
     [],
   );
 
-  // While waiting, the host and the guest check in on a timer: the host drops guests who went quiet, the guest notices a silent host.
+  // The host drops guests who went quiet; a guest notices a silent host.
   useEffect(() => {
     if (stage === "choose") return;
     const timer = window.setInterval(() => {
@@ -124,36 +119,42 @@ export function PartyScreen({ initialCode, onGesture, onBack, onStart, resume = 
     setBusy(false);
   };
 
-  const listenForStart = (session: GuestSession, roomCode: string) =>
-    session.onState(() => {
-      if (handedOver.current || session.playerId === null) return;
-      handedOver.current = true;
-      onStart({ room: roomCode, role: { kind: "guest", guest: session }, localPlayer: session.playerId, names: session.roster.map((entry) => entry.name) });
-    });
+  const followGuest = (session: GuestSession, roomCode: string) => {
+    offs.current.push(
+      session.onRoster((list) => setRoster(list)),
+      session.onClose((reason) => {
+        if (!handedOver.current) reset(closeMessage(reason));
+      }),
+      session.onState(() => {
+        if (handedOver.current || session.playerId === null) return;
+        handedOver.current = true;
+        onStart({ room: roomCode, role: { kind: "guest", guest: session }, localPlayer: session.playerId, names: session.roster.map((entry) => entry.name) });
+      }),
+    );
+  };
 
-  // Coming back after a run: listen again, and hand over again when the next run starts.
   useEffect(() => {
     if (!resume) return;
-    if (resume.role.kind === "host") {
-      offs.current.push(resume.role.host.onRoster((list) => setRoster(list)));
-      return;
-    }
-    const guest = resume.role.guest;
-    offs.current.push(guest.onRoster((list) => setRoster(list)));
-    offs.current.push(guest.onClose((reason) => { if (!handedOver.current) reset(closeMessage(reason)); }));
-    offs.current.push(listenForStart(guest, resume.room));
+    if (resume.role.kind === "host") offs.current.push(resume.role.host.onRoster((list) => setRoster(list)));
+    else followGuest(resume.role.guest, resume.room);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const host = async () => {
+  const connect = () => {
     const supabase = browserSupabase();
     if (!supabase) {
       setError("Playing together needs the online connection, which is not set up here.");
-      return;
+      return null;
     }
     onGesture();
     setBusy(true);
     setError("");
+    return supabase;
+  };
+
+  const host = async () => {
+    const supabase = connect();
+    if (!supabase) return;
     const roomCode = makeRoomCode();
     const session = createHost({ transport: realtimeTransport(supabase, roomCode), hostName: name || "Host" });
     hostRef.current = session;
@@ -175,23 +176,11 @@ export function PartyScreen({ initialCode, onGesture, onBack, onStart, resume = 
       setError("Room codes are five letters and numbers.");
       return;
     }
-    const supabase = browserSupabase();
-    if (!supabase) {
-      setError("Playing together needs the online connection, which is not set up here.");
-      return;
-    }
-    onGesture();
-    setBusy(true);
-    setError("");
+    const supabase = connect();
+    if (!supabase) return;
     const session = createGuest({ transport: realtimeTransport(supabase, roomCode), name: name || "Player" });
     guestRef.current = session;
-    offs.current.push(session.onRoster((list) => setRoster(list)));
-    offs.current.push(
-      session.onClose((reason) => {
-        if (!handedOver.current) reset(closeMessage(reason));
-      }),
-    );
-    offs.current.push(listenForStart(session, roomCode));
+    followGuest(session, roomCode);
     try {
       await session.join();
       setRoom(roomCode);

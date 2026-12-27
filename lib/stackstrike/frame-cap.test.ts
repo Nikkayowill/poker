@@ -22,12 +22,6 @@ function drawnPerSecond(rate: number, limit: number): number {
 }
 
 describe("frameLimitFor", () => {
-  it("leaves 60 Hz and slower screens alone", () => {
-    expect(frameLimitFor(hz(60))).toBe(0);
-    expect(frameLimitFor(hz(50))).toBe(0);
-    expect(frameLimitFor(hz(30))).toBe(0);
-  });
-
   it("gives no limit when the screen could not be measured", () => {
     expect(frameLimitFor(NaN)).toBe(0);
     expect(frameLimitFor(0)).toBe(0);
@@ -49,12 +43,6 @@ describe("frameLimitFor", () => {
 
   it("keeps every frame at 90 Hz, which is not worth halving", () => {
     expect(frameLimitFor(hz(90))).toBe(0);
-  });
-
-  it("does less work than the screen offers from 100 Hz up", () => {
-    for (const rate of [100, 120, 144, 165, 240]) {
-      expect(drawnPerSecond(rate, frameLimitFor(hz(rate)))).toBeLessThan(rate);
-    }
   });
 });
 

@@ -2,7 +2,6 @@ import type * as Phaser from "phaser";
 import { PEOPLE_SCALE, type ArmPose, type HeldArms } from "@/lib/stackstrike/people";
 import type { Vec } from "@/lib/stackstrike/types";
 
-/** Each piece is drawn pointing down and turns about a point near its top. */
 const PIVOT = { upper: { x: 0.5, y: 1 / 10 }, fore: { x: 0.5, y: 1 / 6 }, fist: { x: 0.5, y: 0.5 } };
 
 interface ArmImages {
@@ -11,7 +10,6 @@ interface ArmImages {
   fist: Phaser.GameObjects.Image;
 }
 
-/** The survivor's two arms. The sheet has none, so they are placed every frame from shoulder to hand (people.ts works out the bend). */
 export class PlayerArms {
   private readonly arms: ArmImages[];
 
@@ -28,7 +26,6 @@ export class PlayerArms {
     for (const arm of this.arms) for (const image of [arm.upper, arm.fore, arm.fist]) image.setVisible(visible);
   }
 
-  /** Puts both arms on the body at `at`. A hurt survivor flashes like the body does. */
   place(held: HeldArms, at: Vec, depth: number, hurt: boolean): void {
     this.piece(this.arms[0], held.rear, at, depth, held.allBehind ? "back" : "near", hurt);
     this.piece(this.arms[1], held.front, at, depth, held.allBehind ? "back" : held.frontBehind ? "far" : "near", hurt);

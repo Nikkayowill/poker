@@ -14,6 +14,7 @@ function room(over: Partial<Arena> = {}): Arena {
     rooms: [],
     props: [],
     spawns: [{ x: 1100, y: 100 }],
+    ground: { key: "g", scale: 1 },
     playerSpawn: { x: 100, y: 100 },
     secret: {
       rect: { x: 600, y: 600, w: 400, h: 200 },
@@ -35,7 +36,7 @@ function run(state: SimState, seconds: number, input: PlayerInput = NO_INPUT): v
 }
 
 function quiet(guns: string[] = ["pistol"], arena: Arena = room()): SimState {
-  const state = createState(5, "vanguard", arena, guns);
+  const state = createState(5, arena, guns);
   state.wave.breakLeft = 1e9;
   return state;
 }

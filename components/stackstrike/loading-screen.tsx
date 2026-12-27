@@ -21,12 +21,10 @@ const LORE = [
   "Something the farmers called the Foreman never left the yard.",
 ];
 
-/** Picked once per mount, so a tip does not change while it is being read. */
 function pick<T>(items: readonly T[]): T {
   return items[Math.floor(Math.random() * items.length)];
 }
 
-/** Shown between tapping Play and the first frame, while the game's art and sound load. */
 export function LoadingScreen() {
   const [tip] = useState(() => pick(TIPS));
   const [lore] = useState(() => pick(LORE));

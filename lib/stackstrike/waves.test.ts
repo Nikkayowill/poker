@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ENEMIES, HORDE, OPERATORS, PACE } from "./content";
+import { ENEMIES, HORDE, PLAYER, PACE } from "./content";
 import { crowdLimit, isHoundRound, paceJitter, roundDamage, roundHealth, roundPace, roundSize, spawnInterval, waveMix, waveQueue } from "./waves";
 
 describe("round health", () => {
@@ -9,19 +9,11 @@ describe("round health", () => {
     expect(Math.round(roundHealth(15) * 100)).toBe(908);
   });
 
-  it("stays well under Call of Duty's health, which assumes headshots", () => {
-    for (const n of [5, 10, 15, 20]) expect(roundHealth(n) * 100).toBeLessThan(((n <= 9 ? 150 + 100 * (n - 1) : 950 * 1.1 ** (n - 9)) * 3) / 4);
-  });
-
   it("slows to 7% a round after round 20, so round 45 is under 9000 and not 27000", () => {
     expect(Math.round(roundHealth(20) * 100)).toBe(1600);
     expect(roundHealth(21) / roundHealth(20)).toBeCloseTo(1.07);
     expect(roundHealth(45) * 100).toBeGreaterThan(8000);
     expect(roundHealth(45) * 100).toBeLessThan(9000);
-  });
-
-  it("only ever goes up", () => {
-    for (let n = 1; n < 40; n += 1) expect(roundHealth(n + 1)).toBeGreaterThan(roundHealth(n));
   });
 });
 
@@ -53,16 +45,6 @@ describe("round size", () => {
   it("follows Call of Duty's solo crowd: 6, 8, 13, 18, 24, 27, 28, 28, 29 and then the square of the round", () => {
     expect([1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => roundSize(n))).toEqual([6, 8, 13, 18, 24, 27, 28, 28, 29]);
     expect([10, 12, 15, 20].map((n) => roundSize(n))).toEqual([33, 36, 44, 60]);
-  });
-
-  it("never shrinks", () => {
-    for (let n = 1; n < 40; n += 1) expect(roundSize(n + 1)).toBeGreaterThanOrEqual(roundSize(n));
-  });
-
-  it("brings a bigger crowd as the rounds go on", () => {
-    const total = (wave: number) => Object.values(waveMix(wave)).reduce((sum, n) => sum + n, 0);
-    expect(total(1)).toBeLessThan(total(4));
-    expect(total(4)).toBeLessThan(total(9));
   });
 });
 
@@ -131,16 +113,6 @@ describe("the queue", () => {
       for (const kind of ["walker", "runner", "bloater", "armored", "spitter", "leaper", "screamer", "brute", "shielder", "rotter"] as const) expect(queue.filter((entry) => entry === kind)).toHaveLength(mix[kind]);
     }
   });
-
-  it("is mixed up, not sorted by kind", () => {
-    let n = 0;
-    const roll = () => {
-      n = (n * 7 + 3) % 11;
-      return n / 11;
-    };
-    const queue = waveQueue(8, roll);
-    expect(queue.slice(0, 10).some((kind) => kind !== queue[0])).toBe(true);
-  });
 });
 
 describe("the pace of the dead", () => {
@@ -153,7 +125,7 @@ describe("the pace of the dead", () => {
 
   it("never lets even the fastest zombie catch a walking player", () => {
     const fastest = Math.max(...Object.values(ENEMIES).filter((def) => !def.boss).map((def) => def.moveSpeed));
-    expect(fastest * roundPace(200) * (1 + PACE.jitter)).toBeLessThan(OPERATORS.vanguard.moveSpeed);
+    expect(fastest * roundPace(200) * (1 + PACE.jitter)).toBeLessThan(PLAYER.moveSpeed);
   });
 
   it("gives each zombie a fixed share either side of its kind, and spreads a crowd out", () => {

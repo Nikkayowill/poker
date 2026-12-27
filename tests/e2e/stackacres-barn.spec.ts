@@ -63,10 +63,10 @@ test("the barn lists every animal by name, with a status and a mood", async ({ c
   expect(await sheet.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
 
   const first = cards.first();
-  await expect(first.locator(".sa-barn-who strong")).not.toHaveText("");
-  await expect(first.locator(".sa-barn-kind")).toHaveText("Cattle Pen");
+  await expect(first.locator(".sa-barn-name")).not.toHaveText("");
+  await expect(first.locator(".sa-barn-kind").first()).toHaveText("Cattle Pen");
   await expect(first.locator(".sa-barn-status")).toHaveText("Needs attention");
-  await expect(first.locator(".sa-barn-mood")).toHaveText("Restless");
+  await expect(first.locator(".sa-barn-mood").first()).toHaveText("Restless");
 });
 
 test("tending an animal answers straight away and does not charge anything", async ({
@@ -78,14 +78,14 @@ test("tending an animal answers straight away and does not charge anything", asy
   const goldBefore = await page.locator(".floor-wallet strong").textContent();
   const sheet = await openBarn(page);
   const card = sheet.locator(".sa-barn-card").first();
-  const name = await card.locator(".sa-barn-who strong").textContent();
+  const name = await card.locator(".sa-barn-name").textContent();
 
   await card.getByRole("button", { name: /^Tend/ }).click();
 
   await expect(card.getByRole("button", { name: "Tended" })).toBeVisible({ timeout: 2_000 });
   await expect(card.locator(".sa-barn-status")).toHaveText("Content");
   await expect(card.locator(".sa-barn-streak")).toHaveText("1 day streak");
-  await expect(card.locator(".sa-barn-who strong")).toHaveText(name ?? "");
+  await expect(card.locator(".sa-barn-name")).toHaveText(name ?? "");
 
   await expect(page.locator(".floor-wallet strong")).toHaveText(goldBefore ?? "");
 });

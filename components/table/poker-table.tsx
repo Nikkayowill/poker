@@ -27,7 +27,6 @@ import {
   seatArtSlotFor,
   type SeatArtBox,
 } from "@/lib/scene/seat-art";
-import { resolveTableRenderer } from "@/lib/scene/table-renderer";
 import { useDesktopViewport } from "@/components/use-desktop-viewport";
 import { useClipboardCopy } from "@/components/use-clipboard-copy";
 import type { PlayerProfile } from "@/lib/profile/types";
@@ -42,7 +41,6 @@ import { StackChipsMark } from "@/components/brand/stackchips-mark";
 import { tapSound } from "@/lib/audio/ui-sounds";
 import type { ReactionId } from "@/lib/game/reaction-channel";
 import type { SeatReaction } from "@/lib/game/use-table-reactions";
-import { ReactionButton } from "./table-reactions";
 import { ProfileAvatar } from "@/components/profile/profile-avatar";
 import { useOnboardingTour } from "@/lib/onboarding/use-onboarding-tour";
 import { TABLE_TOUR_STEPS } from "@/lib/onboarding/tour-steps";
@@ -161,7 +159,6 @@ export function PokerTable({
   const [friendsOpen, setFriendsOpen] = useState(false);
   const [pendingLeave, setPendingLeave] = useState<(() => void) | null>(null);
   useOnboardingTour(profile, TABLE_TOUR_STEPS, game.isSeated && game.status !== "complete");
-  const activeRenderer = resolveTableRenderer();
   const isDesktopViewport = useDesktopViewport();
   const historyButtonRef = useRef<HTMLButtonElement | null>(null);
   const closeHistory = useCallback(() => {
@@ -318,7 +315,6 @@ export function PokerTable({
 
   /* Null until the camera's first fit, which is why seats fall back to the ellipse: a seat at (0, 0) for
      one frame is a visible jump. */
-  const isRacetrack = activeRenderer === "racetrack_2d5";
   const [racetrackLayout, setRacetrackLayout] = useState<RacetrackLayout | null>(null);
   const onRacetrackLayout = useCallback((layout: RacetrackLayout) => {
     setRacetrackLayout(layout);
@@ -326,7 +322,7 @@ export function PokerTable({
 
   const racetrackArtBySeat = useMemo(() => {
     const map = new Map<string, { src: string; mirror: boolean; box: SeatArtBox }>();
-    if (!isRacetrack || !racetrackLayout) return map;
+    if (!racetrackLayout) return map;
     orderedSeats.forEach((seat, index) => {
       if (seat.isMine) return;
       const placed = racetrackLayout.seats[index];
@@ -342,10 +338,10 @@ export function PokerTable({
       map.set(seat.id, { src: pick.src, mirror: pick.mirror, box });
     });
     return map;
-  }, [isRacetrack, racetrackLayout, orderedSeats, isDesktopViewport]);
+  }, [racetrackLayout, orderedSeats, isDesktopViewport]);
 
   const seatStyles = useMemo(() => {
-    if (!isRacetrack || !racetrackLayout) return ringGeometry;
+    if (!racetrackLayout) return ringGeometry;
     return orderedSeats.map((seat, index) => {
       const placed = racetrackLayout.seats[index];
       if (!placed) return ringGeometry[index];
@@ -373,7 +369,7 @@ export function PokerTable({
         "--bet-y-rel-px": `${(placed.bet.y - racetrackLayout.height).toFixed(1)}px`,
       } as React.CSSProperties;
     });
-  }, [isRacetrack, racetrackLayout, orderedSeats, ringGeometry, racetrackArtBySeat]);
+  }, [racetrackLayout, orderedSeats, ringGeometry, racetrackArtBySeat]);
 
   const seatOrderKey = orderedSeats.map((seat) => seat.id).join(",");
   const measureTableVectors = useCallback(() => {
@@ -670,8 +666,7 @@ export function PokerTable({
         <div
           className={clsx(
             "table-area",
-            sceneReady && "scene-lit",
-            sceneReady && isRacetrack && "scene-room-racetrack",
+            sceneReady && "scene-lit scene-room-racetrack",
           )}
         >
           <RacetrackScene
@@ -713,9 +708,6 @@ export function PokerTable({
                   ))}
                 </ul>
               )}
-              {game.isSeated && !isRacetrack && (
-                <ReactionButton onSend={onSendReaction} disabled={reactionCooldown} />
-              )}
             </div>
             {showFunnel && (
               <div className="hand-result" key={game.handNumber} role="status" aria-live="polite">
@@ -743,7 +735,7 @@ export function PokerTable({
               <b>BB</b> {game.bigBlind.toLocaleString()}
             </span>
           </div>
-          {isRacetrack && racetrackLayout && (
+          {racetrackLayout && (
             <>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
@@ -779,7 +771,7 @@ export function PokerTable({
             ref={tableWrapRef}
             style={{
               "--seat-width": `${seatWidthFor(tableSize, orderedSeats.length)}px`,
-              ...(isRacetrack && racetrackLayout
+              ...(racetrackLayout
                 ? {
                   "--board-x": `${racetrackLayout.board.x.toFixed(1)}px`,
                   "--board-y": `${racetrackLayout.board.y.toFixed(1)}px`,
@@ -849,18 +841,15 @@ export function PokerTable({
                       </span>
                     ))}
                   </div>
-                  {isRacetrack && (
-                    <div className="board-caption" aria-hidden="true">
-                      <span className="board-caption-street">{game.street}</span>
-                      <span className="board-caption-blinds">
-                        <b>SB</b> {game.smallBlind.toLocaleString()}
-                        <i>/</i>
-                        <b>BB</b> {game.bigBlind.toLocaleString()}
-                      </span>
-                    </div>
-                  )}
+                  <div className="board-caption" aria-hidden="true">
+                    <span className="board-caption-street">{game.street}</span>
+                    <span className="board-caption-blinds">
+                      <b>SB</b> {game.smallBlind.toLocaleString()}
+                      <i>/</i>
+                      <b>BB</b> {game.bigBlind.toLocaleString()}
+                    </span>
+                  </div>
                 </div>
-                {!isRacetrack && <span className="street-label">{game.street}</span>}
               </div>
             </div>
             {dealerSeatId && (
@@ -896,9 +885,8 @@ export function PokerTable({
               <PlayerSeat
                 key={seat.id}
                 seat={seat}
-                placement={isRacetrack ? "seat-racetrack" : "seat-ring"}
                 seatStyle={seatStyles[index]}
-                isFarLeftSeat={isRacetrack && seatSlots[index] === 1}
+                isFarLeftSeat={seatSlots[index] === 1}
                 racetrackArt={racetrackArtBySeat.get(seat.id) ?? null}
                 dealSlot={index}
                 dealSeatCount={orderedSeats.length}

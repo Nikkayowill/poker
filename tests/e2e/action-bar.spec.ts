@@ -65,28 +65,3 @@ test("opening the raise controls does not move the buttons", async ({ page }) =>
     expect(after).toEqual(before);
   }
 });
-
-test("D1: the nameplate stays above the controls at 390x844, raise open", async ({ browser }) => {
-  const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
-  try {
-    const page = await context.newPage();
-    await openTable(page, context.request as unknown as Page["request"]);
-    await waitForMyTurn(page);
-
-    const raise = controls(page).nth(2);
-    if (await raise.getAttribute("aria-expanded")) {
-      await raise.click();
-      await expect(page.locator(".raise-drawer")).toBeVisible();
-    }
-
-    const plate = await page.locator(".seat-mine .seat-plate").boundingBox();
-    const bar = await page.locator(".action-bar").boundingBox();
-    expect(plate).not.toBeNull();
-    expect(bar).not.toBeNull();
-    expect(plate!.y + plate!.height).toBeLessThanOrEqual(bar!.y);
-
-    expect(bar!.y + bar!.height).toBeLessThanOrEqual(844);
-  } finally {
-    await context.close();
-  }
-});

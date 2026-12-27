@@ -17,12 +17,10 @@ export function Menu({
   label,
   trigger,
   items: allItems,
-  align = "end",
 }: {
   label: string;
   trigger: React.ReactNode;
   items: MenuItem[];
-  align?: "start" | "end";
 }) {
   const platform = useBrowserPlatform();
   const items = platform === "web" ? allItems : allItems.filter(
@@ -162,7 +160,7 @@ export function Menu({
           id={menuId}
           role="menu"
           aria-label={label}
-          className={clsx("app-menu-panel", align === "start" && "app-menu-panel-start")}
+          className="app-menu-panel"
           onKeyDown={onMenuKeyDown}
         >
           {items.map((item, index) => {

@@ -4,7 +4,6 @@ interface TtlCache<T> {
   /** The cached value if it's still within `ttlMs` of when it was set, else null. */
   read(now?: number): T | null;
   write(value: T, now?: number): void;
-  reset(): void;
 }
 
 export function createTtlCache<T>(ttlMs: number): TtlCache<T> {
@@ -16,9 +15,6 @@ export function createTtlCache<T>(ttlMs: number): TtlCache<T> {
     },
     write(value, now = Date.now()) {
       cached = { at: now, value };
-    },
-    reset() {
-      cached = null;
     },
   };
 }

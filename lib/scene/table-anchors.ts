@@ -258,16 +258,16 @@ export function dealerButtonAnchor(slot: number, count: number = SEAT_COUNT): Ve
 
 export const CHIP_RADIUS_M = 0.0195;
 
-export function feltOutline(capSegments?: number): StadiumPoint[] {
-  return stadiumOutline(FELT.halfLength, FELT.halfWidth, capSegments);
+export function feltOutline(): StadiumPoint[] {
+  return stadiumOutline(FELT.halfLength, FELT.halfWidth);
 }
 
-export function tableOutline(capSegments?: number): StadiumPoint[] {
-  return stadiumOutline(TABLE_OUTER.halfLength, TABLE_OUTER.halfWidth, capSegments);
+export function tableOutline(): StadiumPoint[] {
+  return stadiumOutline(TABLE_OUTER.halfLength, TABLE_OUTER.halfWidth);
 }
 
-export function pedestalOutline(capSegments?: number): StadiumPoint[] {
-  return stadiumOutline(PEDESTAL.halfLength, PEDESTAL.halfWidth, capSegments);
+export function pedestalOutline(): StadiumPoint[] {
+  return stadiumOutline(PEDESTAL.halfLength, PEDESTAL.halfWidth);
 }
 
 export const CAMERA_ELEVATION_DEG = 28;

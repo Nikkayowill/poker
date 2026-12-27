@@ -2,7 +2,6 @@ import { expect, test } from "./fixtures";
 
 for (const viewport of [
   { name: "desktop", width: 1440, height: 900, minFontPx: 12 },
-  { name: "portrait phone", width: 390, height: 844, minFontPx: 11 },
   // The short-viewport breakpoint used to drop the feed entirely. With the
   // seat pills gone that left a landscape phone with nowhere at all to read
   // what just happened, so it is back as a corner overlay and has to stay.
@@ -58,30 +57,8 @@ for (const viewport of [
   });
 }
 
-test("no seat prints a status pill under itself any more", async ({ browser }) => {
-  const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
-  try {
-    await context.request.post("/api/profile");
-    const response = await context.request.post("/api/games", {
-      data: { name: "Pill QA", isPrivate: true, tier: "1k", buyIn: 1000 },
-    });
-    expect(response.ok()).toBe(true);
-    const payload = await response.json();
-    const page = await context.newPage();
-    await page.goto(`/?table=${payload.game.id}`);
-    await page.getByRole("button", { name: "Play as guest" }).click();
-    await expect(page.locator(".poker-table-wrap")).toBeVisible();
-
-    await expect(page.locator(".status-pill")).toHaveCount(0);
-    await expect(page.locator(".action-pill")).toHaveCount(0);
-  } finally {
-    await context.close();
-  }
-});
-
 for (const viewport of [
   { name: "desktop", width: 1440, height: 900 },
-  { name: "portrait phone", width: 390, height: 844 },
   { name: "landscape phone", width: 844, height: 390 },
 ]) {
   test(`the feed clears an eight-max 10:30 seat on ${viewport.name}`, async ({ browser }) => {

@@ -461,10 +461,6 @@ export class ChipScene {
     return out;
   }
 
-  drawListForOwner(ownerSlot: number): RenderChip[] {
-    return this.drawList().filter((chip) => chip.ownerSlot === ownerSlot);
-  }
-
   debugChipPositions(): Vec3[] {
     return this.flights.map((flight) => ({ ...flight.chip.position }));
   }

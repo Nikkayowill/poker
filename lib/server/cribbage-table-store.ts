@@ -144,17 +144,20 @@ export async function getSeatCountsForTables(tableIds: string[]): Promise<Map<st
   return counts;
 }
 
-export async function getOpenCribbageTables(stake?: number): Promise<StoredCribbageTable[]> {
+export async function getOpenCribbageTables(): Promise<StoredCribbageTable[]> {
   const supabase = adminClient();
   if (!supabase) {
     return [...memoryTables.values()]
-      .filter((table) => table.status === "waiting" && (stake === undefined || table.stake === stake))
+      .filter((table) => table.status === "waiting")
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
       .map(cloneTable);
   }
-  let query = supabase.from("cribbage_tables").select(TABLE_COLUMNS).eq("status", "waiting");
-  if (stake !== undefined) query = query.eq("stake", stake);
-  const { data, error } = await query.order("created_at", { ascending: false }).limit(100);
+  const { data, error } = await supabase
+    .from("cribbage_tables")
+    .select(TABLE_COLUMNS)
+    .eq("status", "waiting")
+    .order("created_at", { ascending: false })
+    .limit(100);
   if (error) throw new Error(`Could not load open cribbage tables: ${error.message}`);
   return (data ?? []).map((row) => fromRow(row as TableRow));
 }

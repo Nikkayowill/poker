@@ -482,8 +482,8 @@ export async function verifiedSupportSession(
   return { session, tier, profileId: metadata.profile_id! };
 }
 
-export async function createPortalSession(customerId: string, returnUrl: string, mode: StripeMode = "live"): Promise<string> {
-  const stripe = clientFor(mode);
+export async function createPortalSession(customerId: string, returnUrl: string): Promise<string> {
+  const stripe = clientFor("live");
   if (!stripe) throw new Error("Stripe payments are not configured yet.");
   const portalSession = await stripe.billingPortal.sessions.create({
     customer: customerId,

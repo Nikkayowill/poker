@@ -265,20 +265,21 @@ function paintRosette(
 
   ctx.fillStyle = rgba(ink, 0.4);
   ctx.beginPath();
-  starPath(ctx, rx * FACE.rosetteInner * 0.82, rx * FACE.rosetteInner * 0.34, 5);
+  starPath(ctx, rx * FACE.rosetteInner * 0.82, rx * FACE.rosetteInner * 0.34);
   ctx.fill();
 
   ctx.restore();
 }
 
+const STAR_POINTS = 5;
+
 function starPath(
   ctx: CanvasRenderingContext2D,
   outerRadius: number,
   innerRadius: number,
-  points: number,
 ): void {
-  const step = Math.PI / points;
-  for (let index = 0; index < points * 2; index += 1) {
+  const step = Math.PI / STAR_POINTS;
+  for (let index = 0; index < STAR_POINTS * 2; index += 1) {
     const radius = index % 2 === 0 ? outerRadius : innerRadius;
     const angle = index * step - Math.PI / 2;
     const x = Math.cos(angle) * radius;

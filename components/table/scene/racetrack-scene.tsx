@@ -329,8 +329,8 @@ export function RacetrackScene({
       if (engine.foregroundCtx && engine.foregroundCanvas) {
         engine.foregroundCtx.setTransform(ratio, 0, 0, ratio, 0, 0);
         engine.foregroundCtx.clearRect(0, 0, engine.size.width, engine.size.height);
-        const localBetChips = engine.chips.drawListForOwner(0);
-        for (const chip of localBetChips) {
+        for (const chip of engine.chips.drawList()) {
+          if (chip.ownerSlot !== 0) continue;
           paintChip(engine.foregroundCtx, engine.chipView, chip, engine.chipRadius, materialFor(chip));
         }
       }

@@ -253,7 +253,7 @@ class Ambience {
     source.onended = () => level.disconnect();
   }
 
-  playFarmSample(name: FarmSample, gain = 1, spread = 0.06, softenHz?: number, thumpHz?: number): void {
+  playFarmSample(name: FarmSample, gain = 1, spread = 0.06): void {
     const ctx = this.ctx;
     const bus = this.sfxBus;
     if (!ctx || !bus || this.sfxMuted || ctx.state !== "running") return;
@@ -268,22 +268,7 @@ class Ambience {
     const source = ctx.createBufferSource();
     source.buffer = buffer;
     source.playbackRate.value = 1 - spread / 2 + Math.random() * spread;
-    let tail: AudioNode = source;
-    if (thumpHz) {
-      const thump = ctx.createBiquadFilter();
-      thump.type = "highpass";
-      thump.frequency.value = thumpHz;
-      tail.connect(thump);
-      tail = thump;
-    }
-    if (softenHz) {
-      const soften = ctx.createBiquadFilter();
-      soften.type = "lowpass";
-      soften.frequency.value = softenHz;
-      tail.connect(soften);
-      tail = soften;
-    }
-    tail.connect(level);
+    source.connect(level);
     source.start(ctx.currentTime + 0.005);
     source.onended = () => level.disconnect();
   }
@@ -660,8 +645,8 @@ export function playFarmVoice(voice: SynthVoice, gain?: number): void {
   ambience.playAction(voice, gain);
 }
 
-export function playFarmSample(name: FarmSample, gain?: number, spread?: number, softenHz?: number, thumpHz?: number): void {
-  ambience.playFarmSample(name, gain, spread, softenHz, thumpHz);
+export function playFarmSample(name: FarmSample, gain?: number, spread?: number): void {
+  ambience.playFarmSample(name, gain, spread);
 }
 
 export function playFarmAnimal(kind: "hen" | "pig" | "cattle", gain?: number): void {

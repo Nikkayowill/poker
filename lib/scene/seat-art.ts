@@ -24,8 +24,6 @@ const SEAT_ART_SLOT = {
 interface SeatArtOverride {
   /** Overrides `SEAT_ART_SLOT.scale` for this seat only. */
   scale?: number;
-  /** Overrides `SEAT_ART_SLOT.crown` for this seat only. */
-  crown?: number;
   offsetX?: number;
   offsetY?: number;
 }
@@ -53,7 +51,7 @@ export function seatArtSlotFor(slot: number, isDesktop?: boolean): { scale: numb
   const override = getActiveOverrides(isDesktop)[slot];
   return {
     scale: override?.scale ?? SEAT_ART_SLOT.scale,
-    crown: override?.crown ?? SEAT_ART_SLOT.crown,
+    crown: SEAT_ART_SLOT.crown,
     offsetX: override?.offsetX ?? 0,
     offsetY: override?.offsetY ?? 0,
   };

@@ -99,7 +99,7 @@ export function setStackAcresMusicMuted(muted: boolean): void {
   } else if (currentTrack) {
     const fading = currentTrack;
     currentTrack = null;
-    void fadeOut(fading, 400);
+    void fadeOut(fading);
   }
 }
 
@@ -149,17 +149,16 @@ function setLevel(audio: HTMLAudioElement, fraction: number): void {
   audio.volume = fraction * mixGain;
 }
 
-function fadeOut(
-  audio: HTMLAudioElement,
-  durationMs: number,
-): Promise<void> {
+const FADE_OUT_MS = 400;
+
+function fadeOut(audio: HTMLAudioElement): Promise<void> {
   return new Promise((resolve) => {
     const startLevel = levels.get(audio) ?? 1;
     const startTime = Date.now();
 
     const fadeInterval = setInterval(() => {
       const elapsed = Date.now() - startTime;
-      const progress = Math.min(elapsed / durationMs, 1);
+      const progress = Math.min(elapsed / FADE_OUT_MS, 1);
       setLevel(audio, startLevel * (1 - progress));
 
       if (progress >= 1) {

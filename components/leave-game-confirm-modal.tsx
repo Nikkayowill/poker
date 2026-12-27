@@ -7,14 +7,10 @@ export function LeaveGameConfirmModal({
   body,
   onConfirm,
   onCancel,
-  confirmLabel = "Leave anyway",
-  cancelLabel = "Stay",
 }: {
   body: string;
   onConfirm: () => void;
   onCancel: () => void;
-  confirmLabel?: string;
-  cancelLabel?: string;
 }) {
   const { closeButtonRef, onBackdropMouseDown } = useModalDismiss(onCancel);
 
@@ -36,10 +32,10 @@ export function LeaveGameConfirmModal({
             className="secondary-action"
             onClick={() => { tapSound(); onCancel(); }}
           >
-            {cancelLabel}
+            Stay
           </button>
           <button type="button" className="primary-action" onClick={() => { selectSound(); onConfirm(); }}>
-            {confirmLabel}
+            Leave anyway
           </button>
         </div>
       </section>

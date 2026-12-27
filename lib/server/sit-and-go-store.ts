@@ -230,17 +230,20 @@ export async function getSeatCountsForSitAndGoTables(tableIds: string[]): Promis
   return counts;
 }
 
-export async function getOpenSitAndGoTables(tier?: StakesTier): Promise<StoredSitAndGoTable[]> {
+export async function getOpenSitAndGoTables(): Promise<StoredSitAndGoTable[]> {
   const supabase = adminClient();
   if (!supabase) {
     return [...memoryTables.values()]
-      .filter((table) => table.status === "waiting" && (tier === undefined || table.tier === tier))
+      .filter((table) => table.status === "waiting")
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
       .map(cloneTable);
   }
-  let query = supabase.from("sit_and_go_tables").select(TABLE_COLUMNS).eq("status", "waiting");
-  if (tier !== undefined) query = query.eq("tier", tier);
-  const { data, error } = await query.order("created_at", { ascending: false }).limit(100);
+  const { data, error } = await supabase
+    .from("sit_and_go_tables")
+    .select(TABLE_COLUMNS)
+    .eq("status", "waiting")
+    .order("created_at", { ascending: false })
+    .limit(100);
   if (error) throw new Error(`Could not load open Sit & Go tables: ${error.message}`);
   return (data ?? []).map((row) => fromRow(row as TableRow));
 }

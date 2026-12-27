@@ -17,10 +17,9 @@ export function useStoredPreference<T>(options: {
   key: string;
   fallback: T;
   parse: (raw: string | null) => T;
-  serialize?: (value: T) => string;
   apply?: (value: T, cause: PreferenceChangeCause) => void;
 }): [T, (update: T | ((current: T) => T)) => void] {
-  const { key, fallback, parse, serialize, apply } = options;
+  const { key, fallback, parse, apply } = options;
   const [value, setValue] = useState<T>(fallback);
 
   useEffect(() => {
@@ -39,11 +38,7 @@ export function useStoredPreference<T>(options: {
         const resolved =
           typeof next === "function" ? (next as (current: T) => T)(current) : next;
         apply?.(resolved, "change");
-        writeStoredPreference(
-          browserPreferenceStorage(),
-          key,
-          serialize ? serialize(resolved) : String(resolved),
-        );
+        writeStoredPreference(browserPreferenceStorage(), key, String(resolved));
         return resolved;
       });
     },

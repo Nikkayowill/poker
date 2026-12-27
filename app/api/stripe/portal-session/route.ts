@@ -24,7 +24,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "You don't have a membership to manage yet." }, { status: 404 });
     }
 
-    const url = await createPortalSession(membership.stripeCustomerId, `${checkoutReturnOrigin(request)}/store`, "live");
+    const url = await createPortalSession(membership.stripeCustomerId, `${checkoutReturnOrigin(request)}/store`);
     return NextResponse.json({ url });
   } catch (error) {
     const message = publicErrorMessage(error, "Could not open the membership portal.");

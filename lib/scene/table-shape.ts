@@ -3,30 +3,22 @@ export interface StadiumPoint {
   z: number;
 }
 
-const STADIUM_CAP_SEGMENTS = 24;
+const CAP_SEGMENTS = 24;
 
-function stadiumStraightHalf(halfLength: number, halfWidth: number): number {
-  return Math.max(0, halfLength - halfWidth);
-}
-
-export function stadiumOutline(
-  halfLength: number,
-  halfWidth: number,
-  capSegments: number = STADIUM_CAP_SEGMENTS,
-): StadiumPoint[] {
-  const straightHalf = stadiumStraightHalf(halfLength, halfWidth);
+export function stadiumOutline(halfLength: number, halfWidth: number): StadiumPoint[] {
+  const straightHalf = Math.max(0, halfLength - halfWidth);
   const points: StadiumPoint[] = [];
 
-  for (let i = 0; i <= capSegments; i += 1) {
-    const t = -Math.PI / 2 + (i / capSegments) * Math.PI;
+  for (let i = 0; i <= CAP_SEGMENTS; i += 1) {
+    const t = -Math.PI / 2 + (i / CAP_SEGMENTS) * Math.PI;
     points.push({
       x: straightHalf + Math.cos(t) * halfWidth,
       z: Math.sin(t) * halfWidth,
     });
   }
 
-  for (let i = 0; i <= capSegments; i += 1) {
-    const t = Math.PI / 2 + (i / capSegments) * Math.PI;
+  for (let i = 0; i <= CAP_SEGMENTS; i += 1) {
+    const t = Math.PI / 2 + (i / CAP_SEGMENTS) * Math.PI;
     points.push({
       x: -straightHalf + Math.cos(t) * halfWidth,
       z: Math.sin(t) * halfWidth,

@@ -125,7 +125,6 @@ function SeatNameplate({
   stackInBigBlinds,
   turnStartedAt,
   turnDeadlineAt,
-  opponentHud,
 }: {
   seat: PublicSeat;
   isWinner: boolean;
@@ -134,7 +133,6 @@ function SeatNameplate({
   stackInBigBlinds: boolean;
   turnStartedAt: string | null;
   turnDeadlineAt: string | null;
-  opponentHud: boolean;
 }) {
   const blind = seat.isSmallBlind
     ? { abbreviation: "SB", name: "Small Blind", amount: smallBlind }
@@ -145,42 +143,6 @@ function SeatNameplate({
   const challenge = isChallengeableSeat(seat) && seat.profileId
     ? <ChallengeSeatControl profileId={seat.profileId} displayName={seat.name} />
     : null;
-  if (!seat.isMine && opponentHud) {
-    const action = seat.lastAction
-      && !/^(small blind|big blind)/i.test(seat.lastAction)
-      ? (seat.lastAction.startsWith("Timed out")
-        ? seat.lastAction.split(" · ").at(-1)
-        : seat.lastAction.split(" · ")[0].replace(/^Raise to$/, "Raise"))
-      : null;
-    const statusLabel = action ? action.toUpperCase() : seat.name;
-    const started = Date.parse(turnStartedAt ?? "");
-    const deadline = Date.parse(turnDeadlineAt ?? "");
-    const hasTurnTimer = Number.isFinite(started) && Number.isFinite(deadline) && deadline > started;
-
-    return (
-      <div className="seat-plate seat-opponent-hud">
-        {challenge}
-        {seat.adminBadge && <span className="seat-admin-tag">Admin</span>}
-        {seat.isCurrent && hasTurnTimer ? (
-          <SeatTimer
-            startedAt={turnStartedAt}
-            deadlineAt={turnDeadlineAt}
-            pill
-          >
-            <strong className="seat-status-label">{statusLabel}</strong>
-          </SeatTimer>
-        ) : (
-          <span className="seat-status-idle">{statusLabel}</span>
-        )}
-        {!away && (
-          <span className="seat-status-stack" aria-label={`${seat.stack.toLocaleString()} chips`}>
-            {formatStack(seat.stack, bigBlind, stackInBigBlinds)}
-          </span>
-        )}
-      </div>
-    );
-  }
-
   return (
     <div className="seat-plate">
       {challenge}
@@ -221,7 +183,6 @@ function SeatNameplate({
 
 export const PlayerSeat = memo(function PlayerSeat({
   seat,
-  placement,
   handNumber,
   winAmount,
   smallBlind,
@@ -240,7 +201,6 @@ export const PlayerSeat = memo(function PlayerSeat({
   isFarLeftSeat,
 }: {
   seat: PublicSeat;
-  placement: string;
   handNumber: number;
   winAmount?: number;
   smallBlind: number;
@@ -314,7 +274,6 @@ export const PlayerSeat = memo(function PlayerSeat({
       stackInBigBlinds={stackInBigBlinds}
       turnStartedAt={turnStartedAt}
       turnDeadlineAt={turnDeadlineAt}
-      opponentHud={placement === "seat-ring"}
     />
   );
   const handStrength = seat.isMine && seat.handLabel
@@ -325,8 +284,7 @@ export const PlayerSeat = memo(function PlayerSeat({
     <article
       ref={elementRef}
       className={clsx(
-        "player-seat",
-        placement,
+        "player-seat seat-racetrack",
         seat.isMine && "seat-mine",
         seat.isCurrent && "seat-current",
         seat.isSmallBlind && "seat-small-blind",
@@ -351,7 +309,6 @@ export const PlayerSeat = memo(function PlayerSeat({
   );
 }, (previous, next) => (
   previous.seat === next.seat
-  && previous.placement === next.placement
   && previous.handNumber === next.handNumber
   && previous.winAmount === next.winAmount
   && previous.smallBlind === next.smallBlind

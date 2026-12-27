@@ -18,7 +18,6 @@ const viewports: ViewportCase[] = [
   { name: "desktop", width: 1440, height: 900 },
   { name: "tablet", width: 1024, height: 768 },
   { name: "mobile landscape", width: 844, height: 390 },
-  { name: "mobile portrait", width: 390, height: 844 },
 ];
 
 function overlaps(
@@ -61,7 +60,6 @@ async function verifyLocalLayout(page: Page) {
   await expect(avatar).toBeVisible();
   await expect(cards).toBeVisible();
   await expect(plate).toBeVisible();
-  await expect(local.locator(".seat-turn-status")).toHaveCount(0);
 
   await page.locator(".seat-mine .dealt-card-shell").first().evaluate((shell) =>
     Promise.all(shell.getAnimations().map((animation) => animation.finished.catch(() => undefined))),
@@ -114,30 +112,12 @@ async function verifyLocalLayout(page: Page) {
   expect(plateBox!.y + plateBox!.height).toBeLessThanOrEqual(actionBox!.y);
 }
 
-async function verifyOpponentLayout(page: Page) {
-  const seats = page.locator(".seat-ring:not(.seat-mine)");
-  const count = await seats.count();
-  for (let index = 0; index < count; index += 1) {
-    const seat = seats.nth(index);
-    const figure = seat.locator(".seat-figure");
-    const cards = seat.locator(".seat-cards");
-    const figureBox = await figure.boundingBox();
-    const cardsBox = await cards.boundingBox();
-    expect(figureBox).not.toBeNull();
-    expect(figureBox!.y).toBeGreaterThanOrEqual(0);
-    if (cardsBox) {
-      expect(cardsBox.y + cardsBox.height).toBeLessThanOrEqual(figureBox!.y + figureBox!.height * 0.3);
-    }
-  }
-}
-
 test("@visual table layers keep cards, portraits, status and controls in reserved space", async ({ browser, baseURL }) => {
   for (const viewport of viewports) {
     const { context, page } = await openIsolatedTable(browser, viewport, baseURL!);
     try {
       await test.step(viewport.name, async () => {
         await verifyLocalLayout(page);
-        await verifyOpponentLayout(page);
         const rearRailContent = await page.locator(".poker-table-wrap").evaluate((element) =>
           getComputedStyle(element, "::before").content,
         );

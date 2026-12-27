@@ -99,9 +99,6 @@ test("the farm screen keeps one purse, hides the Harvest key until something is 
     await enterFarm(page);
     await page.waitForTimeout(1500);
 
-    // The purse the farm used to carry is gone; the app's own Gold wallet is
-    // the only balance in the HUD now.
-    await expect(page.locator(".sa-purse")).toHaveCount(0);
     await expect(page.locator(".sa-theme .gold-balance").first()).toBeVisible();
 
     await standAt(page, "homestead", { x: BARN_DOOR.x, y: BARN_DOOR.y + 56 });

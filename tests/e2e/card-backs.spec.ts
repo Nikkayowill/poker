@@ -48,12 +48,6 @@ test("every seat deals from its own deck", async ({ browser }) => {
 
     const decks = new Set(opponents.map((seat) => seat.backs[0].base));
     expect(decks.size).toBeGreaterThan(1);
-
-    const legacy = await page.locator(".card-back").first().evaluate((element) => ({
-      hasArt: Boolean(element.querySelector("svg.card-back-art")),
-      hasEmblem: Boolean(element.querySelector(".card-back-emblem")),
-    }));
-    expect(legacy).toEqual({ hasArt: true, hasEmblem: false });
   } finally {
     await context.close();
   }

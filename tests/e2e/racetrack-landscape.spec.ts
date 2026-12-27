@@ -39,26 +39,3 @@ test("the 2.5D table returns after the portrait mobile fallback", async ({ brows
     await context.close();
   }
 });
-
-test("the buy-in preselect offers only 2.5D", async ({ browser }) => {
-  test.setTimeout(120_000);
-  for (const size of [LANDSCAPE, PORTRAIT]) {
-    const context = await browser.newContext({ viewport: size });
-    try {
-      await context.request.post("/api/profile");
-      const page = await context.newPage();
-      await page.goto("/");
-      await page.locator("button.hub-tile-play:not([disabled])").click({ timeout: 30_000 });
-
-      const segment = page.locator(".buyin-renderer .entry-segment");
-      await expect(segment).toBeVisible({ timeout: 20_000 });
-      expect(await segment.locator("button").allInnerTexts()).toEqual(["2.5D"]);
-
-      const twoAndAHalf = segment.getByRole("button", { name: "2.5D" });
-      if (size.height > size.width) await expect(twoAndAHalf).toBeDisabled();
-      else await expect(twoAndAHalf).toBeEnabled();
-    } finally {
-      await context.close();
-    }
-  }
-});

@@ -3951,7 +3951,7 @@ describe("Chapter 5: the town kitchen", () => {
 
   it("still opens jars sealed in the cellar before it was retired, and pays once", async () => {
     const { token, id } = await funded();
-    const cellar = await createStackAcresMachine(id, "cellar", T0);
+    const cellar = (await createStackAcresMachine(id, "cellar", T0))!;
     __seedStackAcresVatManifestForTest(id, cellar.id, { item: "cheese", quantity: 12, baseGoldValue: 12 * 60 }, T0, hours(1));
 
     await expect(collectStackAcresCellar(token, hours(0.5))).rejects.toBeInstanceOf(StackAcresRequestError);
@@ -3967,8 +3967,8 @@ describe("Chapter 5: the town kitchen", () => {
 
   it("keeps an old Vat batch and old Cellar jars apart", async () => {
     const { token, id } = await funded();
-    const vat = await createStackAcresMachine(id, "vat", T0);
-    const cellar = await createStackAcresMachine(id, "cellar", T0);
+    const vat = (await createStackAcresMachine(id, "vat", T0))!;
+    const cellar = (await createStackAcresMachine(id, "cellar", T0))!;
     __seedStackAcresVatManifestForTest(id, vat.id, { item: "cheese", quantity: 2, baseGoldValue: 2 * 360 }, T0, hours(1));
     __seedStackAcresVatManifestForTest(id, cellar.id, { item: "flour", quantity: 3, baseGoldValue: 3 * 15 }, T0, hours(1));
 

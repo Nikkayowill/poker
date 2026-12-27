@@ -1373,14 +1373,28 @@ async function view(profile: PlayerProfile, now: Date): Promise<StackAcresView> 
   };
 }
 
+/** Nothing else would put these goods right, so it tries three times. */
+async function threeTries<T>(run: () => Promise<T>, failed: (attempt: number, error: unknown) => void): Promise<T | null> {
+  for (let attempt = 1; attempt <= 3; attempt += 1) {
+    try {
+      return await run();
+    } catch (error) {
+      failed(attempt, error);
+      if (attempt < 3) await new Promise((resolve) => setTimeout(resolve, attempt * 150));
+    }
+  }
+  return null;
+}
+
 /** Puts goods back after an action failed. Never throws, and one failure does not stop the rest. */
 async function returnItems(
   profileId: string,
   items: readonly { readonly item: MachineItemId; readonly quantity: number }[],
 ): Promise<void> {
   for (const { item, quantity } of items) {
-    await adjustStackAcresInventory(profileId, item, quantity).catch((error) =>
-      console.error("stackacres.item_refund_failed", { profileId, item, quantity, error }),
+    await threeTries(
+      () => adjustStackAcresInventory(profileId, item, quantity),
+      (attempt, error) => console.error("stackacres.item_refund_failed", { profileId, item, quantity, attempt, error }),
     );
   }
 }
@@ -1403,15 +1417,10 @@ async function creditGoods(
   profileId: string,
   credits: readonly { readonly item: MachineItemId; readonly quantity: number }[],
 ): Promise<number | null> {
-  for (let attempt = 1; attempt <= 3; attempt += 1) {
-    try {
-      return await creditStackAcresHarvest(profileId, credits);
-    } catch (error) {
-      console.error("stackacres.harvest_credit_failed", { profileId, credits, attempt, error });
-      if (attempt < 3) await new Promise((resolve) => setTimeout(resolve, attempt * 150));
-    }
-  }
-  return null;
+  return threeTries(
+    () => creditStackAcresHarvest(profileId, credits),
+    (attempt, error) => console.error("stackacres.harvest_credit_failed", { profileId, credits, attempt, error }),
+  );
 }
 
 type Shelf = Partial<Record<MachineItemId, number>>;
@@ -2364,8 +2373,11 @@ export async function runStackAcresHiredHand(
         }
       }
     } catch (error) {
-      await giveBack();
-      throw error;
+      moved = await readStackAcresHiredHand(profile.id).catch(() => null);
+      if (moved?.hiredAt !== hand.hiredAt || moved.paidThroughDay < today) {
+        await giveBack();
+        throw error;
+      }
     }
     if (!moved) {
       await giveBack();
@@ -2813,25 +2825,30 @@ function feedPushFor(
   return { pushed, newStartedAt };
 }
 
+/** Null when there is none left. */
+function takeServing(profileId: string, source: ServingSource): Promise<number | null> {
+  return source === "feed" ? adjustStackAcresFeed(profileId, -1) : adjustStackAcresInventory(profileId, source, -1);
+}
+
 /**
  * Spends one serving from the first place in `servingOrder` that has one. `planServings` in
  * lib/stackacres/feeding.ts predicts the same rule on the client.
  */
 async function spendServing(profileId: string, stock: StackAcresStock): Promise<ServingSource | null> {
   for (const source of servingOrder(stock)) {
-    const left = source === "feed"
-      ? await adjustStackAcresFeed(profileId, -1)
-      : await adjustStackAcresInventory(profileId, source, -1);
-    if (left !== null) return source;
+    if ((await takeServing(profileId, source)) !== null) return source;
   }
   return null;
 }
 
 async function refundServing(profileId: string, source: ServingSource): Promise<void> {
   if (source === "feed") {
-    await adjustStackAcresFeed(profileId, 1).catch(() => null);
+    await threeTries(
+      () => adjustStackAcresFeed(profileId, 1),
+      (attempt, error) => console.error("stackacres.feed_refund_failed", { profileId, attempt, error }),
+    );
   } else {
-    await adjustStackAcresInventory(profileId, source, 1).catch(() => null);
+    await returnItems(profileId, [{ item: source, quantity: 1 }]);
   }
 }
 
@@ -2840,7 +2857,7 @@ async function spendBedding(profileId: string, stock: StackAcresStock): Promise<
 }
 
 async function refundBedding(profileId: string, stock: StackAcresStock): Promise<void> {
-  if (requiresBedding(stock)) await adjustStackAcresInventory(profileId, "straw", 1).catch(() => null);
+  if (requiresBedding(stock)) await returnItems(profileId, [{ item: "straw", quantity: 1 }]);
 }
 
 /**
@@ -2881,19 +2898,17 @@ async function runFeedSilo(profileId: string, now: Date): Promise<number> {
     const unit = units.find((candidate) => candidate.id === feeding.unitId);
     if (!unit) continue;
     const spent: ServingSource[] = [];
-    let beddingSpent = 0;
     for (const source of feeding.sources) {
       if (!(await spendBedding(profileId, unit.stock))) break;
-      const left =
-        source === "feed"
-          ? await adjustStackAcresFeed(profileId, -1)
-          : await adjustStackAcresInventory(profileId, source, -1);
+      const left = await takeServing(profileId, source).catch((error: unknown) => {
+        console.error("stackacres.silo_feed_failed", { profileId, unitId: unit.id, error });
+        return null;
+      });
       if (left === null) {
         await refundBedding(profileId, unit.stock);
         break;
       }
       spent.push(source);
-      beddingSpent += 1;
     }
     if (spent.length === 0) continue;
 
@@ -2906,8 +2921,10 @@ async function runFeedSilo(profileId: string, now: Date): Promise<number> {
       console.error("stackacres.silo_feed_failed", { profileId, unitId: unit.id, error });
     }
     if (!written) {
-      for (const source of spent) await refundServing(profileId, source);
-      for (let i = 0; i < beddingSpent; i += 1) await refundBedding(profileId, unit.stock);
+      for (const source of spent) {
+        await refundServing(profileId, source);
+        await refundBedding(profileId, unit.stock);
+      }
       continue;
     }
     served += spent.length;
@@ -2949,6 +2966,31 @@ async function feedWithServing(
   return fresh && isStackAcresUnitHungry(fresh, now, comfort) ? feed(fresh) : null;
 }
 
+/** One meal from the stores: bedding, a serving, then the animal. Whatever left goes back unless it was fed. */
+async function serveMeal(
+  profileId: string,
+  unit: StoredStackAcresUnit,
+  now: Date,
+  comfort: number,
+): Promise<ServingSource | "no-bedding" | "no-feed" | "moved-on"> {
+  if (!(await spendBedding(profileId, unit.stock))) return "no-bedding";
+  let source: ServingSource | null = null;
+  try {
+    source = await spendServing(profileId, unit.stock);
+    if (source !== null && (await feedWithServing(profileId, unit, source, now, comfort))) return source;
+  } catch (error) {
+    // The meal can be saved and only its answer lost.
+    const after = source === null ? null : await getStackAcresUnit(profileId, unit.id).catch(() => null);
+    if (source !== null && after?.lastFedAt && Date.parse(after.lastFedAt) === now.getTime()) return source;
+    if (source !== null) await refundServing(profileId, source);
+    await refundBedding(profileId, unit.stock);
+    throw error;
+  }
+  if (source !== null) await refundServing(profileId, source);
+  await refundBedding(profileId, unit.stock);
+  return source === null ? "no-feed" : "moved-on";
+}
+
 export async function feedStackAcres(
   token: string,
   unitIdInput: string,
@@ -2984,32 +3026,13 @@ export async function feedStackAcres(
     throw await refusal(profile.id, now, "Not hungry yet.");
   }
 
-  const beddingSpent = await spendBedding(profile.id, unit.stock);
-  if (!beddingSpent) {
-    throw await refusal(profile.id, now, NEEDS_BEDDING, 400);
-  }
-  const source = await spendServing(profile.id, unit.stock);
-  if (source === null) {
-    await refundBedding(profile.id, unit.stock);
-    throw await refusal(profile.id, now, OUT_OF_FEED, 400);
-  }
-
-  let fed: StoredStackAcresUnit | null;
-  try {
-    fed = await feedWithServing(profile.id, unit, source, now, comfort);
-  } catch (error) {
-    await refundServing(profile.id, source);
-    await refundBedding(profile.id, unit.stock);
-    throw error;
-  }
-  if (!fed) {
-    await refundServing(profile.id, source);
-    await refundBedding(profile.id, unit.stock);
-    throw await refusal(profile.id, now, "That moved on.");
-  }
+  const served = await serveMeal(profile.id, unit, now, comfort);
+  if (served === "no-bedding") throw await refusal(profile.id, now, NEEDS_BEDDING, 400);
+  if (served === "no-feed") throw await refusal(profile.id, now, OUT_OF_FEED, 400);
+  if (served === "moved-on") throw await refusal(profile.id, now, "That moved on.");
 
   await Promise.all([recordStoryEvents(profile.id, [{ kind: "fed", count: 1 }], now), grantSkillXp(profile.id, "husbandry", SKILL_XP.feed)]);
-  return { ...(await view(profile, now)), ...fedResult([source]) };
+  return { ...(await view(profile, now)), ...fedResult([served]) };
 }
 
 /** Feeds a pen, soonest-hungry first, until the feed runs out. Only feeding nobody is refused. */
@@ -3037,40 +3060,26 @@ export async function feedStackAcresPen(
     throw await refusal(profile.id, now, "Nobody in this pen is hungry.");
   }
 
-  let fedCount = 0;
   let outOfBedding = false;
   const sources: ServingSource[] = [];
   for (const unit of hungry) {
-    const beddingSpent = await spendBedding(profile.id, unit.stock);
-    if (!beddingSpent) {
-      outOfBedding = true;
-      break;
-    }
-    const source = await spendServing(profile.id, unit.stock);
-    if (source === null) {
-      await refundBedding(profile.id, unit.stock);
-      break;
-    }
-
-    let fed: StoredStackAcresUnit | null;
+    let served: Awaited<ReturnType<typeof serveMeal>>;
     try {
-      fed = await feedWithServing(profile.id, unit, source, now, comfort);
+      served = await serveMeal(profile.id, unit, now, comfort);
     } catch (error) {
-      await refundServing(profile.id, source);
-      await refundBedding(profile.id, unit.stock);
       // The animals already fed stay fed. Only throw if nothing went through.
-      if (fedCount === 0) throw error;
+      if (sources.length === 0) throw error;
       break;
     }
-    if (!fed) {
-      await refundServing(profile.id, source);
-      await refundBedding(profile.id, unit.stock);
-      continue;
+    if (served === "moved-on") continue;
+    if (served === "no-bedding" || served === "no-feed") {
+      outOfBedding = served === "no-bedding";
+      break;
     }
-    fedCount += 1;
-    sources.push(source);
+    sources.push(served);
   }
 
+  const fedCount = sources.length;
   if (fedCount === 0) {
     throw await refusal(profile.id, now, outOfBedding ? NEEDS_BEDDING : OUT_OF_FEED, 400);
   }
@@ -3702,7 +3711,7 @@ export async function stockStackAcresLounge(
   try {
     await changeLounge(profile.id, now, (state) => ({ stock: fill(state.version, state.stock) }));
   } catch (error) {
-    await undoUnlessSaved(error, saved, () => adjustStackAcresInventory(profile.id, item, input.quantity));
+    await undoUnlessSaved(error, saved, () => returnItems(profile.id, [{ item, quantity: input.quantity }]));
   }
   return viewAfresh(token, now);
 }
@@ -4782,7 +4791,8 @@ export async function depositStackAcresGroceryStock(
     throw await refusal(profile.id, now, "That good does not belong in a grocery stock bin.", 400);
   }
   const item = input.item;
-  if ((await adjustStackAcresInventory(profile.id, input.item, -input.quantity)) === null) {
+  await requireGrocery(profile.id, now);
+  if ((await adjustStackAcresInventory(profile.id, item, -input.quantity)) === null) {
     throw await refusal(profile.id, now, "You do not have enough of that good.", 400);
   }
   const { fill, saved } = shelfFill(item, input.quantity, async () => {
@@ -4792,7 +4802,7 @@ export async function depositStackAcresGroceryStock(
   try {
     await changeGroceryChecked(profile.id, now, (state) => ({ stock: fill(state.version, state.stock) }));
   } catch (error) {
-    await undoUnlessSaved(error, saved, () => adjustStackAcresInventory(profile.id, item, input.quantity));
+    await undoUnlessSaved(error, saved, () => returnItems(profile.id, [{ item, quantity: input.quantity }]));
   }
   return viewAfresh(token, now);
 }
@@ -5080,7 +5090,7 @@ export async function stockStackAcresRestaurant(
   try {
     await changeRestaurant(profile.id, now, putIn, venue);
   } catch (error) {
-    await undoUnlessSaved(error, saved, () => adjustStackAcresInventory(profile.id, item, quantity));
+    await undoUnlessSaved(error, saved, () => returnItems(profile.id, [{ item, quantity }]));
   }
   return view(profile, now);
 }
@@ -5237,20 +5247,28 @@ export async function workStackAcresLand(
   const profile = await ensureProfile(token);
   await assertLandReachable(profile.id, obstacle.ground, now);
 
-  const landEnergy = await fitnessDrain(profile.id, LAND_SWING_ENERGY);
-  const spent = await moveStackAcresEnergy(profile.id, -landEnergy, now);
-  if (!spent) throw await refusal(profile.id, now, TOO_TIRED_TO_CLEAR, 400);
-
-  const [current, axe] = await Promise.all([
+  const [landEnergy, current, axe] = await Promise.all([
+    fitnessDrain(profile.id, LAND_SWING_ENERGY),
     getOrCreateStackAcresLandObstacle(profile.id, obstacle.id),
     readStackAcresAxeLevel(profile.id),
   ]);
   const swing = swingAtLandObstacle(obstacle.kind, current, now, landSwingDamage(obstacle.kind, axe), landTreeThickness(obstacle));
-  const written = swing ? await writeStackAcresLandObstacle(current, swing.nextState) : null;
-  if (!swing || !written) {
-    // Another tap got there first, so the energy goes back.
-    await moveStackAcresEnergy(profile.id, landEnergy, now).catch(() => null);
-    return { ...(await view(profile, now)), landCleared: null };
+  if (!swing) return { ...(await view(profile, now)), landCleared: null };
+  if (!(await moveStackAcresEnergy(profile.id, -landEnergy, now))) throw await refusal(profile.id, now, TOO_TIRED_TO_CLEAR, 400);
+
+  const rest = () => moveStackAcresEnergy(profile.id, landEnergy, now).catch(() => null);
+  try {
+    if (!(await writeStackAcresLandObstacle(current, swing.nextState))) {
+      // Another tap got there first, so the energy goes back.
+      await rest();
+      return { ...(await view(profile, now)), landCleared: null };
+    }
+  } catch (error) {
+    const swung = async () => {
+      const after = await getOrCreateStackAcresLandObstacle(profile.id, obstacle.id);
+      return after.version === current.version + 1 && after.hitsRemaining === swing.nextState.hitsRemaining;
+    };
+    await undoUnlessSaved(error, swung, rest);
   }
 
   const given =
@@ -6029,7 +6047,11 @@ export async function placeStackAcresMachine(
     gold: def.placeCost,
     reason: "stackacres_machine",
     short: `A ${def.label} costs ${def.placeCost.toLocaleString()} Gold.`,
-    change: () => createStackAcresMachine(profile.id, kind, now, id),
+    change: async () => {
+      if (!(await createStackAcresMachine(profile.id, kind, now, id))) {
+        throw new StackAcresRequestError(`You already have a ${def.label}.`, 409);
+      }
+    },
     landed: async () => (await listStackAcresMachines(profile.id)).some((machine) => machine.id === id),
     giveBack: refundMaterials,
   });

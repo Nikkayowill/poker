@@ -12,9 +12,9 @@ The one list of launch work. Claude and Codex both read it before starting and u
 
 ## Where it stands, 27 December
 
-- Checked against `origin/main` at `fd12c385` (through #969).
+- Rows 1 to 9 are merged, through #974. Rows 10 to 15 are in #975, waiting for Kayo.
 - Every migration on main is applied to production, through `20261227173840`. Both sides hold 272. Do not reapply them.
-- Every pull request in this file has merged. Kayo has not yet played the herds, the hunt, breeding or fishing on a real phone.
+- Kayo has not yet played the herds, the hunt, breeding or fishing on a real phone.
 - CI runs types, lint, unit tests and a build. It skips the browser and database tests.
 
 ## Verification for StackAcres
@@ -34,14 +34,15 @@ The one list of launch work. Claude and Codex both read it before starting and u
 | 4 | Check bush movement and restaurant service by hand. Their browser checks timed out in the [26 December review](stackacres-sprint-review-2026-12-26.md) | | Restaurant rules pass on a local server. Walking through bushes and a shift by hand are not done |
 | 5 | Check the farm on a real iPhone and Android, portrait and landscape, including Add to Home Screen. Do this before ads | | Not done. Needs real phones. Include item 1 |
 | 6 | Check that the live rate limit actually stops repeated requests | | Done 27 December. 45 requests on one connection to `/api/stackacres/save-slots` on the live site gave 30 answers, then 429s |
-| 7 | Run the StackAcres checks in [the launch checklist](launch-checklist.md#stackacres) on the live site before opening invitations | | The rules pass on a local server, except two entries that no longer match the game. Not done on the live site |
+| 7 | Run the StackAcres checks in [the launch checklist](launch-checklist.md#stackacres) on the live site before opening invitations | | The rules pass on a local server. The entries on hungry animals and storage limits now match the game. Not done on the live site |
 | 8 | Play the fishing overhaul by hand on a real phone: feel of the fight, sound, frame rate | #969 | Live, with its migration applied. Not on a real phone. See [fishing](stackacres-fishing.md) |
-| 9 | First days polish: a three step tour, Ray and the checklist say why each step matters, Cora's stall puts price, days and Buy first, a readable farmer creator with two darker skin tones | `claude/kind-einstein-6zwdcj` | Built. Seen in a browser at phone size, not on a real phone |
+| 9 | First days polish: a three step tour, Ray and the checklist say why each step matters, Cora's stall puts price, days and Buy first, a readable farmer creator with two darker skin tones | #971, #974 | Merged. Seen in a browser at phone size, not on a real phone |
 | 10 | One path for every farm purchase that costs Gold (`payForChange` in `stackacres-service.ts`), always on the Gold ledger. A failed purchase refunds once, and one cut off part way is refunded by the nightly sweep | `claude/practical-heisenberg-gonjyg` | Built and unit tested. No migration |
 | 11 | A farm purchase that was saved is never refunded when only its answer was lost: the Lounge, Market, restaurant and 11 more, and the Market loan. Goods stocked in those three, a hunting tag and lucky dice aren't doubled that way either | `claude/practical-heisenberg-gonjyg` | Built and unit tested. No migration |
 | 12 | Farm API routes run in Oregon (`pdx1` in `vercel.json`), next to the database. From Virginia each query took about 100 ms and a fishing cast took 2.7 seconds | `claude/practical-heisenberg-gonjyg` | Built. Time a cast on the live site after it ships |
 | 13 | An action that worked is never run again because the farm couldn't be read back after it. Before, the player was told it failed and pressing again bought it twice | `claude/practical-heisenberg-gonjyg` | Built and unit tested. No migration |
 | 14 | Crops and goods survive a database hiccup: a harvest cut short still shelves what was picked, and machine output, wheat plots and cleared land try three times | `claude/practical-heisenberg-gonjyg` | Built and unit tested. No migration |
+| 15 | A database failure part way through no longer costs a player: straw and feed go back when a meal fails, a swing at land costs no energy unless it lands, and goods being returned are tried three times. Found by running about 100,000 random farm actions on the in-memory server, many with a database call failing | `claude/practical-heisenberg-gonjyg` | Built and unit tested. No migration |
 
 Keep invitations and public release separate from the playtest.
 
@@ -81,7 +82,7 @@ Not needed for the web launch. Check landscape, background and resume on a physi
 
 | PR | What | Next step |
 |---|---|---|
-| `claude/kind-einstein-6zwdcj` | First days polish and security guards, item 9 | Review |
+| #975 | Faster actions, and nothing lost or bought twice, items 10 to 15 | Kayo to hand off |
 
 ## Proposed art edits, not scheduled
 

@@ -1822,6 +1822,7 @@ export async function listStackAcresMachines(profileId: string): Promise<StoredM
   return (data as MachineDbRow[]).map(machineFromRow);
 }
 
+/** Null when the farm already has one of that kind. */
 export async function createStackAcresMachine(
   profileId: string,
   kind: MachineKind,
@@ -1829,7 +1830,7 @@ export async function createStackAcresMachine(
    *  other clock (the Feed Silo never feeds a hunger from before it). */
   placedAt: Date = new Date(),
   id: string = randomUUID(),
-): Promise<StoredMachine> {
+): Promise<StoredMachine | null> {
   const supabase = adminClient();
   const now = placedAt.toISOString();
 
@@ -1837,7 +1838,7 @@ export async function createStackAcresMachine(
     if ([...memoryMachines.values()].some((m) => m.profileId === profileId && m.kind === kind)) {
       // Mirrors homestead_machines_one_per_kind. Memory mode has no unique
       // index, so the check lives here or the two modes disagree.
-      throw new Error("You already have one of those.");
+      return null;
     }
     const machine: StoredMachine = {
       id,
@@ -1864,6 +1865,7 @@ export async function createStackAcresMachine(
     .insert({ id, profile_id: profileId, kind, status: "idle", version: 1, created_at: now })
     .select(MACHINE_COLUMNS)
     .single();
+  if (error?.code === "23505") return null;
   if (error) throw new Error(`Could not place that: ${error.message}`);
   return machineFromRow(data as MachineDbRow);
 }

@@ -4,7 +4,11 @@ import { STACKACRES_DICE_BOOST_ARMED_KEY } from "@/lib/stackacres/secrets";
 import { stackacresExchangeDay } from "@/lib/stackacres/exchange";
 import { STACKACRES_DAY_MS as DAY, STACKACRES_HOUR_MS as HOUR } from "@/lib/stackacres/clock";
 import { applicantsFor, hiringFee } from "@/lib/stackacres/grocery-crew";
+import { energyAt } from "@/lib/stackacres/energy";
+import { servingOrder } from "@/lib/stackacres/feeding";
+import { LAND_OBSTACLES } from "@/lib/stackacres/land-clearing";
 import { SECTOR_LADDER } from "@/lib/stackacres/sectors";
+import { stockZone } from "@/lib/stackacres/world";
 import { storePerson } from "@/lib/stackacres-td/store-cast";
 import { adjustGold, ensureProfile } from "./profile-store";
 import { __resetStackAcresGroceryForTest, readGrocery } from "./stackacres-grocery-store";
@@ -16,6 +20,7 @@ import { __resetStackAcresSeedStockForTest, readStackAcresSeedStock } from "./st
 import * as farm from "./stackacres-service";
 import {
   __resetStackAcresForTest,
+  adjustStackAcresFeed,
   adjustStackAcresInventory,
   adjustStackAcresSecretLedger,
   collectStackAcresUnit,
@@ -405,5 +410,81 @@ describe("goods whose bed or machine is already used up", () => {
     Object.assign(broken, { write: "startStackAcresMachine", lands: false });
     await expect(farm.processStackAcresRecipeAction(token, "cattle_feed", NOON)).rejects.toThrow("no answer");
     expect((await readStackAcresInventory(id)).corn).toBe(1);
+  });
+
+  describe("feeding a sheep", () => {
+    async function hungrySheep(token: string, id: string) {
+      const fedAt = new Date(NOON.getTime() - 40 * DAY);
+      const unit = await createStackAcresUnit(id, { stock: "pig", stake: 100, yieldQuantity: 3, startedAt: fedAt, readyAt: NOON, lastFedAt: fedAt, lastWateredAt: null, permanent: true });
+      await adjustStackAcresInventory(id, "straw", 1);
+      await adjustStackAcresFeed(id, 1);
+      return unit.id;
+    }
+    const stores = async (id: string) => [(await readStackAcresInventory(id)).straw ?? 0, await readStackAcresFeed(id)];
+
+    it.each(["pen", "one"])("puts the straw back when the feed can't be taken (%s)", async (way) => {
+      const { token, id } = await ready(nothing);
+      const sheep = await hungrySheep(token, id);
+      Object.assign(broken, { write: "adjustStackAcresFeed", lands: false });
+      const zone = stockZone("pig");
+      await expect(way === "one" ? farm.feedStackAcres(token, sheep, NOON) : farm.feedStackAcresPen(token, zone, NOON)).rejects.toThrow("no answer");
+      expect(await stores(id)).toEqual([1, 1]);
+    });
+
+    it("keeps the meal spent when the sheep ate it and only the answer was lost", async () => {
+      const { token, id } = await ready(nothing);
+      const sheep = await hungrySheep(token, id);
+      Object.assign(broken, { write: "feedStackAcresUnit", lands: true });
+      await farm.feedStackAcres(token, sheep, NOON);
+      expect(await stores(id)).toEqual([0, 0]);
+    });
+
+    it("tries again when the straw won't go back", async () => {
+      const { token, id } = await ready(nothing);
+      const sheep = await hungrySheep(token, id);
+      await adjustStackAcresFeed(id, -1);
+      // Taking the straw and looking on every shelf go through; putting the straw back fails.
+      Object.assign(broken, { write: "adjustStackAcresInventory", lands: false, after: servingOrder("pig").length });
+      await expect(farm.feedStackAcres(token, sheep, NOON)).rejects.toThrow("out of feed");
+      expect(broken.write).toBeNull();
+      expect(await stores(id)).toEqual([1, 0]);
+    });
+  });
+
+  describe("clearing land", () => {
+    const tree = LAND_OBSTACLES.cropfields.find((obstacle) => obstacle.kind === "tree")!.id;
+    const energy = async (id: string) => energyAt(await readStackAcresEnergy(id), NOON);
+
+    it.each([["getOrCreateStackAcresLandObstacle"], ["writeStackAcresLandObstacle"]])("costs no energy when %s fails", async (write) => {
+      const { token, id } = await ready(nothing);
+      Object.assign(broken, { write, lands: false });
+      await expect(farm.workStackAcresLand(token, tree, NOON)).rejects.toThrow("no answer");
+      expect(await energy(id)).toBe(100);
+    });
+
+    it("counts a swing that landed without saying so", async () => {
+      const { token, id } = await ready(nothing);
+      Object.assign(broken, { write: "writeStackAcresLandObstacle", lands: true });
+      const { landCleared } = await farm.workStackAcresLand(token, tree, NOON);
+      expect(landCleared?.obstacleId).toBe(tree);
+      expect(await energy(id)).toBeLessThan(100);
+    });
+  });
+
+  it("doesn't touch the pack when the Market isn't yours", async () => {
+    const { token, id } = await ready(nothing);
+    await adjustStackAcresInventory(id, "eggs", 5);
+    Object.assign(broken, { write: "adjustStackAcresInventory", lands: false });
+    await expect(farm.depositStackAcresGroceryStock(token, { item: "eggs", quantity: 5 }, NOON)).rejects.toThrow("isn't yours");
+    broken.write = null;
+    expect((await readStackAcresInventory(id)).eggs).toBe(5);
+  });
+
+  it("answers plainly when two taps place the same machine", async () => {
+    const { token, id } = await ready(nothing);
+    const taps = await Promise.allSettled([1, 2].map(() => farm.placeStackAcresMachine(token, "mill", NOON)));
+    const refused = taps.find((tap) => tap.status === "rejected") as PromiseRejectedResult;
+    expect(refused.reason).toBeInstanceOf(farm.StackAcresRequestError);
+    expect((await listStackAcresMachines(id)).length).toBe(1);
   });
 });

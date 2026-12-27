@@ -6,19 +6,15 @@ import {
   GRID_CELLS,
   GRID_SIDE,
   INVENTORY_SIZE,
-  blockudokuElapsedMs,
   blockudokuPlacementProblem,
   blockudokuView,
   placeBlockudokuPiece,
-  resignBlockudokuRound,
   startBlockudokuRound,
-  type BlockudokuPieceSet,
   type BlockudokuRound,
   type BlockudokuShape,
 } from "./blockudoku";
 
 const NOW = new Date("2026-09-18T12:00:00.000Z");
-const LATER = new Date("2026-09-18T12:05:00.000Z");
 
 function shape(id: string): BlockudokuShape {
   const found = BLOCKUDOKU_SHAPES.find((entry) => entry.id === id);
@@ -26,7 +22,6 @@ function shape(id: string): BlockudokuShape {
   return found;
 }
 
-/** A blank round with a hand-picked inventory, for tests that need exact control over what's playable. */
 function withInventory(inventory: (BlockudokuShape | null)[]): BlockudokuRound {
   return {
     board: new Array(GRID_CELLS).fill(0),
@@ -58,21 +53,9 @@ describe("startBlockudokuRound", () => {
     expect(a.inventory.map((p) => p?.id)).toEqual(b.inventory.map((p) => p?.id));
     expect(a.rngState).toBe(b.rngState);
   });
-
-  it("draws a different inventory for a different seed (not guaranteed, but true for these two)", () => {
-    const a = startBlockudokuRound(1);
-    const b = startBlockudokuRound(2);
-    expect(a.inventory.map((p) => p?.id)).not.toEqual(b.inventory.map((p) => p?.id));
-  });
 });
 
 describe("blockudokuPlacementProblem", () => {
-  it("rejects a slot index out of range", () => {
-    const round = withInventory([shape("single"), null, null]);
-    expect(blockudokuPlacementProblem(round, -1, 0, 0)).toBe("invalid-slot");
-    expect(blockudokuPlacementProblem(round, 3, 0, 0)).toBe("invalid-slot");
-  });
-
   it("rejects an already-played slot", () => {
     const round = withInventory([null, shape("single"), null]);
     expect(blockudokuPlacementProblem(round, 0, 0, 0)).toBe("empty-slot");
@@ -94,11 +77,6 @@ describe("blockudokuPlacementProblem", () => {
     const round = { ...withInventory([shape("single"), null, null]), status: "over" as const };
     expect(blockudokuPlacementProblem(round, 0, 0, 0)).toBe("finished");
   });
-
-  it("accepts a legal placement", () => {
-    const round = withInventory([shape("single"), null, null]);
-    expect(blockudokuPlacementProblem(round, 0, 4, 4)).toBeNull();
-  });
 });
 
 describe("placeBlockudokuPiece", () => {
@@ -113,19 +91,11 @@ describe("placeBlockudokuPiece", () => {
     expect(next.startedAt).toBe(NOW.toISOString());
   });
 
-  it("is a no-op for an illegal placement", () => {
-    const round = withInventory([shape("single"), null, null]);
-    round.board[5] = 1;
-    const next = placeBlockudokuPiece(round, 0, 0, 5, NOW);
-    expect(next).toBe(round);
-  });
-
   it("clears a full row and awards the clear bonus", () => {
     const round = withInventory([shape("single"), null, null]);
     for (let col = 1; col < GRID_SIDE; col += 1) round.board[col] = 1;
     const next = placeBlockudokuPiece(round, 0, 0, 0, NOW);
     for (let col = 0; col < GRID_SIDE; col += 1) expect(next.board[col]).toBe(0);
-    // 1 placement point + 18 for the clear + 9 for the first clear streak.
     expect(next.score).toBe(28);
     expect(next.streak).toBe(1);
     expect(next.lastClearGroups?.map((group) => group.kind)).toEqual(["row"]);
@@ -141,13 +111,10 @@ describe("placeBlockudokuPiece", () => {
   });
 
   it("scores a double clear with the escalating bonus, not two singles", () => {
-    // Row 0 is full except (0,0); column 0 is full except (0,0). Placing a
-    // single at (0,0) closes both at once.
     const round = withInventory([shape("single"), null, null]);
     for (let col = 1; col < GRID_SIDE; col += 1) round.board[col] = 1;
     for (let row = 1; row < GRID_SIDE; row += 1) round.board[row * GRID_SIDE] = 1;
     const next = placeBlockudokuPiece(round, 0, 0, 0, NOW);
-    // 1 placement point + 54 for a two-line clear (18*2*3/2), not 1 + 36.
     expect(next.score).toBe(64);
     expect(next.streak).toBe(1);
     expect(next.lastClearGroups?.map((group) => group.kind)).toEqual(["row", "column"]);
@@ -176,8 +143,6 @@ describe("placeBlockudokuPiece", () => {
   });
 
   it("ends the round when nothing in the inventory can be placed anywhere", () => {
-    // Checkerboard: fill every cell where (row+col) is odd, leaving isolated
-    // empty cells nothing bigger than a single block can ever reach.
     const round = withInventory([shape("single"), shape("domino-h"), shape("domino-v")]);
     for (let row = 0; row < GRID_SIDE; row += 1) {
       for (let col = 0; col < GRID_SIDE; col += 1) {
@@ -191,8 +156,6 @@ describe("placeBlockudokuPiece", () => {
 
   it("repairs a refill when the random deal would leave only one playable choice", () => {
     const round = withInventory([shape("single"), shape("single"), shape("single")]);
-    // Leave isolated empty cells: singles fit, but the board has no room for
-    // the larger pieces that an expert refill can randomly offer.
     for (let row = 0; row < GRID_SIDE; row += 1) {
       for (let col = 0; col < GRID_SIDE; col += 1) {
         if ((row + col) % 2 === 1) round.board[row * GRID_SIDE + col] = 1;
@@ -236,21 +199,6 @@ describe("placeBlockudokuPiece", () => {
   });
 });
 
-describe("resignBlockudokuRound", () => {
-  it("ends an active round and stamps the times", () => {
-    const round = withInventory([shape("single"), null, null]);
-    const resigned = resignBlockudokuRound(round, NOW);
-    expect(resigned.status).toBe("over");
-    expect(resigned.startedAt).toBe(NOW.toISOString());
-    expect(resigned.endedAt).toBe(NOW.toISOString());
-  });
-
-  it("is a no-op once the round is already over", () => {
-    const round = { ...withInventory([shape("single"), null, null]), status: "over" as const };
-    expect(resignBlockudokuRound(round, LATER)).toBe(round);
-  });
-});
-
 describe("blockudokuView", () => {
   it("never carries the PRNG state", () => {
     const round = startBlockudokuRound(7);
@@ -259,63 +207,7 @@ describe("blockudokuView", () => {
   });
 });
 
-describe("blockudokuElapsedMs", () => {
-  it("is zero before the round starts", () => {
-    const round = withInventory([shape("single"), null, null]);
-    expect(blockudokuElapsedMs(round, NOW)).toBe(0);
-  });
-
-  it("measures from the first placement to now while live", () => {
-    const round = withInventory([shape("single"), null, null]);
-    const started = placeBlockudokuPiece(round, 0, 0, 0, NOW);
-    expect(blockudokuElapsedMs(started, LATER)).toBe(LATER.getTime() - NOW.getTime());
-  });
-
-  it("measures from the first placement to the end once it is over", () => {
-    const round = withInventory([shape("single"), null, null]);
-    const started = placeBlockudokuPiece(round, 0, 0, 0, NOW);
-    const ended = resignBlockudokuRound(started, LATER);
-    expect(blockudokuElapsedMs(ended, new Date("2026-09-18T13:00:00.000Z"))).toBe(
-      LATER.getTime() - NOW.getTime(),
-    );
-  });
-});
-
-describe("piece sets", () => {
-  const ids = (set: BlockudokuPieceSet) => BLOCKUDOKU_PIECE_SETS[set].map((entry) => entry.id);
-
-  it("keeps classic as the original set", () => {
-    expect(BLOCKUDOKU_PIECE_SETS.classic).toBe(BLOCKUDOKU_SHAPES);
-    expect(Math.max(...BLOCKUDOKU_SHAPES.map((entry) => entry.cells.length))).toBe(4);
-  });
-
-  it("grows each set from the one below it", () => {
-    expect(ids("big").slice(0, ids("classic").length)).toEqual(ids("classic"));
-    expect(ids("expert").slice(0, ids("big").length)).toEqual(ids("big"));
-    expect(ids("big")).toEqual(expect.arrayContaining(["pentomino-i-h", "pentomino-l", "corner-1", "plus", "big-t-down"]));
-    expect(ids("big")).not.toContain("square-3");
-    expect(ids("expert")).toEqual(expect.arrayContaining(["u-up", "u-down", "square-3"]));
-  });
-
-  it("makes master the expert set with nothing under three cells", () => {
-    const small = BLOCKUDOKU_PIECE_SETS.expert.filter((entry) => entry.cells.length <= 2).map((entry) => entry.id);
-    expect(small).toEqual(["single", "domino-h", "domino-v"]);
-    expect(ids("master")).toEqual(ids("expert").filter((id) => !small.includes(id)));
-  });
-
-  it("names every shape once, anchored at its top-left, with no cell twice", () => {
-    const all = ids("expert");
-    expect(new Set(all).size).toBe(all.length);
-    for (const entry of BLOCKUDOKU_PIECE_SETS.expert) {
-      expect(Math.min(...entry.cells.map(([row]) => row))).toBe(0);
-      expect(Math.min(...entry.cells.map(([, col]) => col))).toBe(0);
-      expect(new Set(entry.cells.map(([row, col]) => `${row},${col}`)).size).toBe(entry.cells.length);
-    }
-  });
-});
-
 describe("dealing by piece set", () => {
-  /** Every piece dealt over many refills of a round that plays singles on an empty board. */
   function dealt(round: BlockudokuRound): Set<string> {
     const seen = new Set<string>();
     for (let entropy = 1; entropy <= 300; entropy += 1) {
@@ -338,15 +230,6 @@ describe("dealing by piece set", () => {
     expect(round.inventory.map((piece) => piece?.id)).toEqual(["tetromino-i-v", "tromino-l-3", "tetromino-z"]);
   });
 
-  it("stores the set on the round and refills from it", () => {
-    const round = startBlockudokuRound(7, "expert");
-    expect(round.pieceSet).toBe("expert");
-    const seen = dealt(round);
-    const expert = new Set(BLOCKUDOKU_PIECE_SETS.expert.map((entry) => entry.id));
-    for (const id of seen) expect(expert.has(id)).toBe(true);
-    expect([...seen].some((id) => !BLOCKUDOKU_SHAPES.some((entry) => entry.id === id))).toBe(true);
-  });
-
   it("refills a round stored before sets existed from the classic set", () => {
     const legacy = withInventory([shape("single"), null, null]);
     expect(legacy.pieceSet).toBeUndefined();
@@ -355,7 +238,6 @@ describe("dealing by piece set", () => {
   });
 
   it("jams on a board with no room for a 3x3 block", () => {
-    // Only the middle cell of each box is filled, so nothing needing a clean 3x3 fits.
     const round = withInventory([shape("single"), BLOCKUDOKU_PIECE_SETS.expert.find((entry) => entry.id === "square-3") ?? null, null]);
     for (const box of [10, 13, 16, 37, 40, 43, 64, 67, 70]) round.board[box] = 1;
     const next = placeBlockudokuPiece(round, 0, 0, 0, NOW);

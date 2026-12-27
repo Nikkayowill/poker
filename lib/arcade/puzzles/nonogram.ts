@@ -1,86 +1,18 @@
-/**
- * Nonogram (Picross): the board rules on their own, no wager and no storage.
- *
- * A grid is described only by its row and column clues -- the run lengths of
- * filled cells in each line, in order. The player reconstructs the picture
- * from those numbers alone.
- *
- * Three things here are load-bearing and easy to undo by accident:
- *
- * 1. **Every puzzle is solvable by line logic alone.** `solveNonogram` is the
- *    same reasoning a person does (take one line at a time, keep the cells
- *    that every legal arrangement of that line agrees on, repeat), and
- *    ./nonogram-deal.ts does not hand back a board until that reasoning
- *    finishes it. A nonogram that needs a guess is a coin flip, and
- *    lib/arcade/ante-up-nonogram.ts stakes real Gold on this. Same guarantee,
- *    same reason, as `isNoGuessBoard` in ./minesweeper.ts.
- *
- * 2. **The solution never crosses the wire while a round is live.**
- *    `nonogramView` is the only shape that may, and it carries the clues and
- *    the player's own marks, never the answer or the drawing's name. Same rule
- *    as ./minesweeper.ts's mine list and lib/pvp/word-race-words.ts being
- *    server-only: a client holding the answer wins every time. This module is
- *    client-imported, which is why the picture library lives behind
- *    `server-only` in ./nonogram-pictures.ts and a round is *dealt* one rather
- *    than importing it -- the arrangement ./connections.ts has with
- *    ./connections-puzzles.ts.
- *
- * 3. **Only a *fill* is checked against the solution.** A cross is the
- *    player's own notation for "I have worked out this one is empty" and is
- *    never scored -- marking one wrong costs nothing but the confusion it
- *    causes you, exactly as in every paper nonogram. That is why the mistake
- *    budget can be small.
- *
- * Everything past the bare rules is here because a nonogram nobody wants to
- * play is not a cheaper nonogram, it is a worse one:
- *
- *   - **Strokes.** `markNonogramCells` puts a whole dragged line down in one
- *     call. Every good picross is played by dragging, and a 25x25 board is 625
- *     squares -- one round trip each would be a worse game and a slower one.
- *     A stroke stops at its first wrong fill, so a bad drag costs one mistake
- *     rather than the whole budget.
- *   - **Auto-cross.** Once the player's own fills satisfy a line's clue, the
- *     rest of that line is provably empty and gets crossed for them. Provably
- *     from the marks and the clues, never from the answer: fills are only ever
- *     correct (a wrong one becomes a cross), so marks matching the clue means
- *     the line is finished.
- *   - **Undo**, one stroke at a time, and **hints**, which cost a mistake.
- */
-
 export type NonogramDifficulty = "easy" | "medium" | "hard" | "expert" | "master";
 
 export type NonogramRoundStatus = "active" | "cleared" | "lost";
 
-/** What the player may put in a square. `clear` takes a mark back off. */
 export type NonogramMark = "fill" | "cross" | "clear";
 
-/** Why a mark cannot be made, or null if it can. */
 export type NonogramMoveProblem = "finished" | "out-of-bounds" | "already-known" | "no-change";
 
 export interface NonogramDifficultyConfig {
   readonly id: NonogramDifficulty;
   readonly label: string;
-  /** Boards are square, so this is both the width and the height. */
   readonly size: number;
-  /** Wrong fills allowed before the board is lost. */
   readonly mistakes: number;
 }
 
-/**
- * Five rungs, 5x5 up to 25x25.
- *
- * Square on purpose: a nonogram's difficulty is how much cross-referencing
- * between rows and columns it takes, and a square grid is the honest way to
- * scale that with one number. Unlike Minesweeper, this ladder is not capped
- * for phone width -- a 25x25 board is 625 squares and will not fit a phone at
- * a tappable size, so `.ng-frame` scrolls in both axes rather than shrinking
- * the squares to something nobody can hit. See 50-nonogram.css.
- *
- * The mistake budget grows with the board because a bigger grid has more
- * places to slip, not because a bigger grid is meant to be more forgiving:
- * three wrong squares out of 25 is a different proposition from three out of
- * 625.
- */
 export const NONOGRAM_DIFFICULTIES: readonly NonogramDifficultyConfig[] = [
   { id: "easy", label: "Easy", size: 5, mistakes: 3 },
   { id: "medium", label: "Medium", size: 10, mistakes: 3 },
@@ -89,7 +21,6 @@ export const NONOGRAM_DIFFICULTIES: readonly NonogramDifficultyConfig[] = [
   { id: "master", label: "Master", size: 25, mistakes: 6 },
 ];
 
-/** The largest board any difficulty deals; the outer bound a request may name a cell within. */
 export const NONOGRAM_MAX_CELLS = NONOGRAM_DIFFICULTIES.reduce(
   (most, entry) => Math.max(most, entry.size * entry.size),
   0,
@@ -105,30 +36,22 @@ export function isNonogramDifficulty(value: unknown): value is NonogramDifficult
   return NONOGRAM_DIFFICULTIES.some((entry) => entry.id === value);
 }
 
-/* --------------------------------------------------------------- encoding */
-
-/** A solution cell. Strings rather than numbers so a whole grid is one JSON scalar. */
 export const SOLUTION_FILLED = "#";
 export const SOLUTION_EMPTY = ".";
 
-/** A player's mark. `?` is an untouched square. */
 export const MARK_UNKNOWN = "?";
 export const MARK_FILLED = "#";
 export const MARK_CROSSED = "x";
 
-/** Line-solver cell states. Deliberately not the string encoding: this is hot code. */
 const UNKNOWN = 0;
 const FILLED = 1;
 const EMPTY = 2;
 
 export interface NonogramClues {
-  /** One run-length list per row, top to bottom. An empty list is a blank line. */
   rows: number[][];
-  /** One per column, left to right. */
   cols: number[][];
 }
 
-/** The run lengths in one line of the solution, in order. Empty for a blank line. */
 function runsOf(cells: readonly number[]): number[] {
   const runs: number[] = [];
   let run = 0;
@@ -148,7 +71,6 @@ function toCells(solution: string): number[] {
   return [...solution].map((cell) => (cell === SOLUTION_FILLED ? FILLED : EMPTY));
 }
 
-/** The clues a solution produces. This is the puzzle; the solution is the answer. */
 export function nonogramClues(solution: string, size: number): NonogramClues {
   const cells = toCells(solution);
   const rows: number[][] = [];
@@ -165,42 +87,15 @@ export function nonogramClues(solution: string, size: number): NonogramClues {
   return { rows, cols };
 }
 
-/* ----------------------------------------------------------- line solving */
-
-/**
- * Everything one line's clue proves, given what is already known about it.
- *
- * Returns the line with every cell that *every* legal arrangement agrees on
- * filled in, and null when the clue and the known cells contradict each other
- * (which can only happen on a malformed puzzle; the generator never produces
- * one).
- *
- * This is the whole solver. It is a two-pass dynamic program rather than an
- * enumeration of arrangements, because enumeration is exponential in the
- * number of runs and a 25-wide line with six runs has thousands of them:
- *
- *   - `satisfiable(i, j)` asks whether cells i.. can be completed using runs
- *     j.., memoised over the (position, run) grid, so the whole question costs
- *     O(cells x runs) rather than O(arrangements).
- *   - `walk` then visits only the states actually reachable from the start
- *     *and* satisfiable to the end, recording for each cell whether some legal
- *     arrangement fills it and whether some legal arrangement leaves it empty.
- *     A cell only one of those is true for is proven.
- *
- * Exported so the tests can pin the no-guess guarantee directly rather than
- * inferring it from how long generation took, the same way ./minesweeper.ts
- * exports `isNoGuessBoard`.
- */
+/** Every square forced by this line's clue alone, or null if the clue cannot fit. */
 export function solveNonogramLine(line: readonly number[], clue: readonly number[]): number[] | null {
   const n = line.length;
   const k = clue.length;
 
-  // -1 not computed yet, 0 no, 1 yes. Indexed [position * (k + 1) + run].
   const memo = new Int8Array((n + 2) * (k + 1)).fill(-1);
   const canFill = new Uint8Array(n);
   const canEmpty = new Uint8Array(n);
 
-  /** Whether run `j` may start at cell `i`: room for it, nothing known-empty under it, and a gap after. */
   const fits = (i: number, j: number): boolean => {
     const length = clue[j];
     if (i + length > n) return false;
@@ -210,12 +105,10 @@ export function solveNonogramLine(line: readonly number[], clue: readonly number
     return i + length >= n || line[i + length] !== FILLED;
   };
 
-  /** Where the line continues after run `j` is placed at `i`, clamped to the end. */
   const after = (i: number, j: number): number => Math.min(i + clue[j] + 1, n);
 
   const satisfiable = (i: number, j: number): boolean => {
     if (j === k) {
-      // No runs left, so everything from here on has to be empty.
       for (let cell = i; cell < n; cell += 1) {
         if (line[cell] === FILLED) return false;
       }
@@ -225,8 +118,6 @@ export function solveNonogramLine(line: readonly number[], clue: readonly number
 
     const key = i * (k + 1) + j;
     if (memo[key] !== -1) return memo[key] === 1;
-    // Set before recursing: the recursion only ever moves forward, so this can
-    // never be read back at the same key, but a cycle would otherwise hang.
     memo[key] = 0;
 
     let ok = false;
@@ -272,13 +163,6 @@ export function solveNonogramLine(line: readonly number[], clue: readonly number
   return out;
 }
 
-/**
- * How far line logic alone gets from a blank grid.
- *
- * Returns the grid it settles on: FILLED / EMPTY / UNKNOWN per cell, in
- * row-major order. Any UNKNOWN left over means the puzzle needs a guess and
- * the generator must not ship it. Null means the clues contradict themselves.
- */
 export function solveNonogram(clues: NonogramClues, size: number): number[] | null {
   const grid = new Array<number>(size * size).fill(UNKNOWN);
 
@@ -315,78 +199,44 @@ export function solveNonogram(clues: NonogramClues, size: number): number[] | nu
   return grid;
 }
 
-/** Whether line logic alone finishes this puzzle. The guarantee a wager rests on. */
 export function isNoGuessNonogram(solution: string, size: number): boolean {
   const solved = solveNonogram(nonogramClues(solution, size), size);
   if (solved === null) return false;
   return solved.every((cell) => cell !== UNKNOWN);
 }
 
-/* ------------------------------------------------------------------ deal */
-
-/**
- * A dealt board: the answer and, when it is a drawing rather than a grown
- * shape, what that drawing is of.
- *
- * Handed to `startNonogramRound` rather than made by it. The picture library
- * is `server-only` and this module is not; see the file header.
- */
 export interface NonogramDeal {
-  /** '#' / '.', row-major, `size * size` long. */
   readonly solution: string;
-  /** The drawing's name, or null for a grown shape that is not a named thing. */
   readonly title: string | null;
 }
 
-/* ------------------------------------------------------------------ round */
-
-/**
- * How many strokes back undo reaches.
- *
- * Bounded because the whole round is one stored JSON row and an unbounded
- * history on a 25x25 board is unbounded storage. Twenty is well past the
- * "that drag went sideways" case undo actually exists for.
- */
+/** Bounded because the history is stored in the row on every stroke. */
 export const NONOGRAM_UNDO_DEPTH = 20;
 
-/** One square a stroke changed, and what it read before. Undo puts these back. */
 export interface NonogramUndoCell {
   index: number;
-  /** The mark character that was there: '?', '#' or 'x'. */
   was: string;
 }
 
 export interface NonogramRound {
   difficulty: NonogramDifficulty;
   size: number;
-  /** Kept so a round is reproducible from its own stored state. */
   seed: number;
-  /** '#' / '.', row-major. Never leaves the server while the round is live. */
   solution: string;
-  /** What the drawing is of, or null for a grown shape. Redacted while the round is live. */
   title: string | null;
-  /** '?' / '#' / 'x', row-major. What the player has put down. */
   marks: string;
-  /** Wrong fills so far. A cross is never wrong; see the file header. */
   mistakes: number;
-  /** Copied from the difficulty at deal, so a retune cannot move it mid-board. */
   mistakeLimit: number;
-  /** Crosses off the rest of a line the moment the player's fills satisfy its clue. */
   autoCross: boolean;
-  /** Squares given away. Each cost a mistake; see `hintNonogramCell`. */
   hints: number;
-  /** The last NONOGRAM_UNDO_DEPTH strokes, oldest first. */
   history: NonogramUndoCell[][];
   status: NonogramRoundStatus;
-  /** Fills, crosses and clears: what the player actually did. */
   moves: number;
-  /** Null until the first mark; the clock starts on the first square, as Minesweeper's does. */
   startedAt: string | null;
   endedAt: string | null;
 }
 
 export interface NonogramRoundOptions {
-  /** Defaults on. Off is the paper experience, for players who want to cross their own. */
   autoCross?: boolean;
 }
 
@@ -420,13 +270,6 @@ function inBounds(round: NonogramRound, index: number): boolean {
   return Number.isInteger(index) && index >= 0 && index < round.size * round.size;
 }
 
-/**
- * Whether every filled square of the solution has been filled in.
- *
- * Crosses are not consulted: a player who works out the whole picture without
- * ever marking an empty square has still solved it, and a paper nonogram
- * would not care either.
- */
 function isCleared(round: NonogramRound, marks: readonly string[]): boolean {
   for (let index = 0; index < round.solution.length; index += 1) {
     if (round.solution[index] === SOLUTION_FILLED && marks[index] !== MARK_FILLED) return false;
@@ -443,21 +286,12 @@ export function nonogramMarkProblem(
   if (!inBounds(round, index)) return "out-of-bounds";
 
   const current = round.marks[index];
-  // A correct fill is settled: the board has proved that square filled, and
-  // letting it be crossed or cleared would only ever be a misclick undoing
-  // work that is already banked. A cross is not settled, whether the player
-  // put it there or a wrong fill did -- clearing one costs the player the
-  // information and can only ever cost them another mistake, so there is
-  // nothing to protect them from.
   if (current === MARK_FILLED) return "already-known";
   if (mark === "clear" && current === MARK_UNKNOWN) return "no-change";
   if (mark === "cross" && current === MARK_CROSSED) return "no-change";
   return null;
 }
 
-/* ------------------------------------------------------------ auto-cross */
-
-/** The runs the given marks spell out in one line. Only '#' counts; '?' and 'x' both break a run. */
 function markedRuns(cells: readonly string[]): number[] {
   const runs: number[] = [];
   let run = 0;
@@ -477,19 +311,6 @@ function sameRuns(a: readonly number[], b: readonly number[]): boolean {
   return a.length === b.length && a.every((run, i) => run === b[i]);
 }
 
-/**
- * Crosses off the rest of the row and column through `index`, when the
- * player's own fills already satisfy that line's clue.
- *
- * This reads nothing but the marks and the clues, both of which the player
- * already has, so it gives away nothing the board had not already told them.
- * It is sound because a mark can only ever be a *correct* fill -- a wrong one
- * is turned into a cross -- so a line whose marked runs equal its clue is a
- * line that is finished, and every remaining square in it is empty.
- *
- * Mutates `cells` and appends what it changed to `changed`, since it runs
- * inside a stroke that is already accumulating both.
- */
 function autoCrossThrough(
   round: NonogramRound,
   clues: NonogramClues,
@@ -525,21 +346,6 @@ function autoCrossThrough(
   }
 }
 
-/**
- * Which clue numbers in one line the player's marks have already pinned down.
- *
- * Worked from both ends inwards, which is how a person does it: a run closed
- * off on both sides, the right length, and the next one still unaccounted for
- * from that end is settled, and the scan stops at the first square that could
- * still be anything. Stopping there is the whole point -- a run floating in
- * the middle of a line with unknowns either side might be any of the clues,
- * and striking off the wrong one is worse than striking off none.
- *
- * Reads the marks and the clue, never the solution, so it is safe to run in
- * the browser -- which is where it does run, to dim the numbers as they are
- * accounted for. Lives here rather than in the component so it can be tested
- * and so the two cannot drift.
- */
 export function satisfiedNonogramClues(
   cells: readonly string[],
   clue: readonly number[],
@@ -556,7 +362,6 @@ export function satisfiedNonogramClues(
 
     let end = at;
     while (end < cells.length && cells[end] === MARK_FILLED) end += 1;
-    // An open right edge means the run may still grow, so its length proves nothing.
     if (end < cells.length && cells[end] === MARK_UNKNOWN) break;
     if (end - at !== clue[head]) break;
     done[head] = true;
@@ -583,7 +388,6 @@ export function satisfiedNonogramClues(
   return done;
 }
 
-/** Every clue number's state, by line. `rows[r][i]` is the i'th number of row r. */
 export function nonogramClueProgress(
   marks: string,
   size: number,
@@ -604,36 +408,15 @@ export function nonogramClueProgress(
   return { rows, cols };
 }
 
-/* ----------------------------------------------------------------- moves */
-
-/** What a stroke did, past the board it produced. */
 export interface NonogramStrokeResult {
   round: NonogramRound;
-  /** Squares the player's own marks landed on, auto-crosses excluded. */
   applied: number;
-  /** True when a wrong fill cut the stroke short. */
   aborted: boolean;
 }
 
 /**
- * Puts a whole stroke down: one mark, across a list of squares, in order.
- *
- * This is the move. `markNonogramCell` is one square through the same path,
- * because a drag and a tap should not be able to disagree about the rules.
- *
- * Two things a stroke does that a loop of taps would not:
- *
- *   - **It stops at the first wrong fill.** A player dragging along a row is
- *     asserting the whole run, and being wrong about where it ends is one
- *     mistake, not one per square past the end. Any good picross does this,
- *     and the alternative here would let a single careless drag spend a whole
- *     mistake budget.
- *   - **It is one undo step.** The stroke's squares are recorded together, so
- *     undo takes back the drag rather than the last square of it.
- *
- * Squares the board refuses (out of bounds, already settled, no change) are
- * skipped rather than failing the stroke: a drag runs over settled squares all
- * the time and stopping there would make dragging useless.
+ * One stroke. It stops at the first wrong square, so a drag costs at most one mistake, and a fill
+ * skips squares already crossed out.
  */
 export function markNonogramCells(
   round: NonogramRound,
@@ -657,12 +440,6 @@ export function markNonogramCells(
     if (current === MARK_FILLED) continue;
     if (mark === "clear" && current === MARK_UNKNOWN) continue;
     if (mark === "cross" && current === MARK_CROSSED) continue;
-    // A cross is the player's own "this is empty" note. A fill stroke that
-    // merely drags across one (rather than starting on it) must not paint
-    // over it -- the client already routes a press that starts on a crossed
-    // square to "clear" instead, so the only way past this is to clear it
-    // first, on purpose, the same two-step rub-out a filled square already
-    // gets for free.
     if (mark === "fill" && current === MARK_CROSSED) continue;
 
     changed.push({ index, was: current });
@@ -676,8 +453,6 @@ export function markNonogramCells(
       cells[index] = MARK_FILLED;
       if (clues) autoCrossThrough(round, clues, cells, index, changed);
     } else {
-      // The board has just proved this square empty; leaving it blank would
-      // only invite the same wrong fill again.
       cells[index] = MARK_CROSSED;
       mistakes += 1;
       aborted = true;
@@ -709,12 +484,6 @@ export function markNonogramCells(
   };
 }
 
-/**
- * Puts one mark down.
- *
- * A fill is the only mark checked against the solution. A wrong one costs a
- * mistake and leaves the square crossed.
- */
 export function markNonogramCell(
   round: NonogramRound,
   index: number,
@@ -725,9 +494,6 @@ export function markNonogramCell(
   return markNonogramCells(round, [index], mark, now).round;
 }
 
-/* ------------------------------------------------------------------ undo */
-
-/** Why undo cannot run, or null if it can. */
 export type NonogramUndoProblem = "finished" | "nothing-to-undo";
 
 export function nonogramUndoProblem(round: NonogramRound): NonogramUndoProblem | null {
@@ -736,22 +502,12 @@ export function nonogramUndoProblem(round: NonogramRound): NonogramUndoProblem |
   return null;
 }
 
-/**
- * Takes back the last stroke.
- *
- * Squares the board has proved filled are left alone: they are settled the
- * same way `nonogramMarkProblem` says they are, and un-filling banked work is
- * never what the player meant. So undo is in practice the way back from a
- * cross-drag that went one square too far, which is the accident it exists
- * for. A mistake already charged is never refunded -- being wrong happened,
- * and letting undo unwind it would make the budget meaningless.
- */
+/** Never takes back a filled square or a mistake, or undo would be a free answer checker. */
 export function undoNonogram(round: NonogramRound): NonogramRound {
   if (nonogramUndoProblem(round)) return round;
 
   const cells = [...round.marks];
   const stroke = round.history[round.history.length - 1];
-  // Backwards, so a square a stroke touched twice ends on what it read first.
   for (let i = stroke.length - 1; i >= 0; i -= 1) {
     const { index, was } = stroke[i];
     if (cells[index] === MARK_FILLED) continue;
@@ -761,24 +517,11 @@ export function undoNonogram(round: NonogramRound): NonogramRound {
   return { ...round, marks: cells.join(""), history: round.history.slice(0, -1) };
 }
 
-/* ------------------------------------------------------------------ hint */
-
-/** Why a hint cannot be given, or null if it can. */
 export type NonogramHintProblem = "finished" | "budget" | "nothing-left";
 
-/**
- * A hint costs one mistake, and the last one may not be spent on it.
- *
- * Costing something is not optional. Every board here is finishable by
- * reasoning alone, so a free hint is a free square, and enough free squares on
- * a board staking real Gold is a board that pays without being played. The
- * mistake budget is the natural price: it is already the thing that measures
- * how much room you have to be uncertain. Refusing the last one is the
- * difference between a hint and a trap -- nobody wants a help button that ends
- * the game.
- */
 export function nonogramHintProblem(round: NonogramRound): NonogramHintProblem | null {
   if (round.status !== "active") return "finished";
+  // A hint costs a mistake, so it may never spend the last one.
   if (round.mistakes + 1 >= round.mistakeLimit) return "budget";
   for (let index = 0; index < round.solution.length; index += 1) {
     if (round.solution[index] === SOLUTION_FILLED && round.marks[index] !== MARK_FILLED) return null;
@@ -786,15 +529,6 @@ export function nonogramHintProblem(round: NonogramRound): NonogramHintProblem |
   return "nothing-left";
 }
 
-/**
- * Fills in one square of the picture the player has not found yet.
- *
- * A filled square rather than an empty one: an empty square is a cross, which
- * is worth nothing on this board, and a hint that costs a mistake had better
- * be progress. Which square is picked from the round's own seed and move
- * count, so it is stable for a given board state rather than re-rolling if the
- * request is retried.
- */
 export function hintNonogramCell(round: NonogramRound, now: Date): NonogramRound {
   if (nonogramHintProblem(round)) return round;
 
@@ -828,7 +562,6 @@ export function hintNonogramCell(round: NonogramRound, now: Date): NonogramRound
   };
 }
 
-/** Gives up. The round ends as a loss, with the picture revealed. */
 export function resignNonogramRound(round: NonogramRound, now: Date): NonogramRound {
   if (round.status !== "active") return round;
   return {
@@ -839,35 +572,19 @@ export function resignNonogramRound(round: NonogramRound, now: Date): NonogramRo
   };
 }
 
-/* ------------------------------------------------------------------- view */
-
 export interface NonogramView {
   difficulty: NonogramDifficulty;
   size: number;
   clues: NonogramClues;
   status: NonogramRoundStatus;
-  /** '?' / '#' / 'x', row-major: the player's own marks and nothing else. */
   marks: string;
-  /**
-   * The answer, once the round is over, and null while it is live. This is
-   * the redaction boundary; see the file header.
-   */
   solution: string | null;
-  /**
-   * What the drawing is of, once the round is over. Null while it is live, and
-   * null afterwards too for a grown shape that is not a named thing. Redacted
-   * with the solution rather than alongside it: the library is small enough
-   * that "Cat" plus the clues is very nearly the answer.
-   */
   title: string | null;
   mistakes: number;
   mistakeLimit: number;
-  /** Squares given away by a hint. Each one already cost a mistake. */
   hints: number;
   autoCross: boolean;
-  /** Whether there is a stroke to take back. The history itself never leaves the server. */
   canUndo: boolean;
-  /** How many filled squares the picture has, and how many are down. Both are derivable from the clues. */
   filled: number;
   filledTotal: number;
   moves: number;
@@ -875,14 +592,7 @@ export interface NonogramView {
   endedAt: string | null;
 }
 
-/**
- * The only shape the browser may see.
- *
- * The clues are public by definition -- they are the puzzle. The solution is
- * not, until the round is over, and `filledTotal` is given rather than left
- * for the client to add up only because it is the same number either way (the
- * clues sum to it), not because it is a shortcut around the redaction.
- */
+/** What the client may see: the solution and the picture's name stay out until the round is over. */
 export function nonogramView(round: NonogramRound): NonogramView {
   const clues = nonogramClues(round.solution, round.size);
   const filledTotal = clues.rows.reduce(
@@ -913,11 +623,4 @@ export function nonogramView(round: NonogramRound): NonogramView {
     startedAt: round.startedAt,
     endedAt: round.endedAt,
   };
-}
-
-/** Seconds on the clock: from the first mark to the last, or to `now` while live. */
-export function nonogramElapsedMs(round: NonogramRound, now: Date): number {
-  if (!round.startedAt) return 0;
-  const end = round.endedAt ? Date.parse(round.endedAt) : now.getTime();
-  return Math.max(0, end - Date.parse(round.startedAt));
 }

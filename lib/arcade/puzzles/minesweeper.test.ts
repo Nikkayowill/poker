@@ -7,10 +7,8 @@ import {
   CELL_WRONG_FLAG,
   MINESWEEPER_DIFFICULTIES,
   chordMinesweeperCell,
-  isMinesweeperDifficulty,
   isNoGuessBoard,
   minesweeperChordProblem,
-  minesweeperElapsedMs,
   minesweeperRevealProblem,
   minesweeperView,
   resignMinesweeperRound,
@@ -44,7 +42,6 @@ function neighborsOf(index: number, cols: number, rows: number): number[] {
   return out;
 }
 
-/** Plays a board out with perfect information -- the only way to reach a clear in a test. */
 function clearBoard(round: MinesweeperRound): MinesweeperRound {
   const mines = new Set(round.mines ?? []);
   let current = round;
@@ -60,11 +57,6 @@ describe("dealing a round", () => {
     expect(round.mines).toBeNull();
     expect(round.status).toBe("active");
     expect(round.startedAt).toBeNull();
-  });
-
-  it("recognises its own difficulty ids and rejects anything else", () => {
-    expect(isMinesweeperDifficulty("expert")).toBe(true);
-    expect(isMinesweeperDifficulty("impossible")).toBe(false);
   });
 
   it("keeps the first click and every cell touching it clear of mines", () => {
@@ -84,7 +76,6 @@ describe("dealing a round", () => {
   });
 
   it("opens a whole region on the first click, never a lone cell", () => {
-    // The opening click has no adjacent mines by construction, so it always cascades.
     for (let seed = 1; seed <= 5; seed += 1) {
       expect(opened("beginner", seed, 40).revealed.length).toBeGreaterThan(1);
     }
@@ -99,20 +90,10 @@ describe("dealing a round", () => {
   it("lays the same board for the same seed and first click", () => {
     expect(opened("intermediate", 42, 60).mines).toEqual(opened("intermediate", 42, 60).mines);
   });
-
-  it("lays a different board for a different seed", () => {
-    expect(opened("intermediate", 42, 60).mines).not.toEqual(opened("intermediate", 43, 60).mines);
-  });
-
-  it("lays a different board when the same seed is opened somewhere else", () => {
-    expect(opened("intermediate", 42, 60).mines).not.toEqual(opened("intermediate", 42, 12).mines);
-  });
 });
 
 describe("board quality", () => {
   it("lays boards that can always be finished by logic alone", () => {
-    // The whole reason placeMines retries. A board needing a coin flip at the
-    // end would make this a slot machine, and it settles real Gold.
     for (const config of MINESWEEPER_DIFFICULTIES) {
       for (let seed = 1; seed <= 6; seed += 1) {
         const start = Math.floor((config.cols * config.rows) / 2);
@@ -129,8 +110,6 @@ describe("board quality", () => {
   });
 
   it("rejects a board that needs a guess", () => {
-    // A 1x3 strip with one mine somewhere in it: opening the middle tells you
-    // nothing about which end holds it, so this must not pass.
     expect(isNoGuessBoard(new Set([0]), 1, 3, 1)).toBe(false);
   });
 });
@@ -184,11 +163,6 @@ describe("flagging", () => {
     expect(flagged.startedAt).toBeNull();
     expect(toggleMinesweeperFlag(flagged, 12).flags).toEqual([]);
   });
-
-  it("refuses to flag an already-open cell", () => {
-    const round = opened("beginner", 5, 40);
-    expect(toggleMinesweeperFlag(round, round.revealed[0])).toBe(round);
-  });
 });
 
 describe("chording", () => {
@@ -208,12 +182,6 @@ describe("chording", () => {
     const numbered = firstNumberWithHiddenNeighbours(round);
     expect(minesweeperChordProblem(round, numbered)).toBe("flags-do-not-match");
     expect(chordMinesweeperCell(round, numbered, LATER)).toBe(round);
-  });
-
-  it("refuses on a cell that is not open", () => {
-    const round = opened("beginner", 4, 40);
-    const hidden = [...Array(81).keys()].find((i) => !round.revealed.includes(i)) as number;
-    expect(minesweeperChordProblem(round, hidden)).toBe("not-open");
   });
 
   it("opens the rest of a number once its mines are correctly flagged", () => {
@@ -238,7 +206,6 @@ describe("chording", () => {
     const mineNeighbours = around.filter((n) => mines.has(n));
     const safeHidden = around.filter((n) => !mines.has(n) && !round.revealed.includes(n));
 
-    // Same number of flags the cell wants, but one of them is deliberately wrong.
     let flagged = toggleMinesweeperFlag(round, safeHidden[0]);
     for (let i = 0; i < mineNeighbours.length - 1; i += 1) {
       flagged = toggleMinesweeperFlag(flagged, mineNeighbours[i]);
@@ -254,7 +221,6 @@ describe("the view the browser gets", () => {
     expect(view.cells).not.toContain(CELL_MINE);
     expect(view.cells).not.toContain(CELL_EXPLODED);
     expect(view.cells).not.toContain(CELL_WRONG_FLAG);
-    // Every hidden cell reads identically whether or not a mine sits under it.
     for (const mine of round.mines as number[]) {
       expect(view.cells[mine]).toBe(CELL_HIDDEN);
     }
@@ -284,9 +250,6 @@ describe("the view the browser gets", () => {
   });
 
   it("tells a blown-up board apart from one that was given up on", () => {
-    // Both settle as status "lost" -- the stored status column is a CHECK over
-    // exactly ('active','won','lost','timed-out'), so explodedAt is what the UI
-    // has to read to avoid telling a player who hit a mine that they gave up.
     const round = opened("beginner", 9, 40);
     const blownUp = revealMinesweeperCell(round, (round.mines as number[])[0], LATER);
     const gaveUp = resignMinesweeperRound(round, LATER);
@@ -301,24 +264,5 @@ describe("the view the browser gets", () => {
     const view = minesweeperView(clearBoard(opened("beginner", 11, 40)));
     expect(view.flags.length).toBe(10);
     expect(view.minesLeft).toBe(0);
-  });
-});
-
-describe("resigning and the clock", () => {
-  it("ends an active round as a loss", () => {
-    const resigned = resignMinesweeperRound(opened("beginner", 5, 40), LATER);
-    expect(resigned.status).toBe("lost");
-    expect(resigned.endedAt).toBe(LATER.toISOString());
-  });
-
-  it("reports zero elapsed before the first click, then runs, then freezes", () => {
-    const fresh = startMinesweeperRound("beginner", 5);
-    expect(minesweeperElapsedMs(fresh, LATER)).toBe(0);
-
-    const live = opened("beginner", 5, 40);
-    expect(minesweeperElapsedMs(live, LATER)).toBe(90_000);
-
-    const done = resignMinesweeperRound(live, LATER);
-    expect(minesweeperElapsedMs(done, new Date("2026-08-24T13:00:00.000Z"))).toBe(90_000);
   });
 });

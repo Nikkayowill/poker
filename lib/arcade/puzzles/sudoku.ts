@@ -1,43 +1,3 @@
-/**
- * Sudoku.
- *
- * A grid per difficulty, generated from a seed string rather than stored, so
- * there is no puzzle bank to run out. Pure and clock-free like the rest of
- * lib/arcade/puzzles: the seed comes in as a string and `now` comes in as a
- * Date, so the whole thing is reachable from `npm test`. This file has no
- * opinion on where a seed comes from; a fresh random string per attempt is
- * supplied by the caller (see lib/arcade/ante-up.ts).
- *
- * The solution never leaves the server. A sudoku's answer is the entire
- * game: if the client held it, every board would be one console command
- * from solved, and the shared result would mean nothing (the same argument
- * lib/arcade/puzzles/connections.ts makes about withholding which group
- * each word is in). So `toAnteUpSnapshot` drops `solution` outright, and a
- * fill is validated by the server one cell at a time: a correct digit is
- * written, a wrong one is refused and counted.
- *
- * A determined player can therefore find any single cell by trying digits
- * until one is accepted. That's intentional: the alternative, no feedback
- * until the grid is full, turns an honest mistake into a silent,
- * unrecoverable waste of twenty minutes. Brute force isn't free either;
- * every wrong digit is counted, the count is in the share text, and
- * "Sudoku #128 hard, 46 mistakes" tells the whole story by itself. There's
- * no Gold on this board, so the only thing at stake is a claim, and the
- * counter is what keeps the claim honest.
- *
- * Generation walks from a solved grid rather than searching for one:
- * building a full solution first and carving clues out of it is the
- * standard approach and the only one with a bounded running time. A solved
- * grid comes from shuffling a known-valid pattern, which cannot fail, and
- * carving only ever removes a clue when the board provably still has
- * exactly one solution. Searching for a puzzle directly can and does run
- * long.
- *
- * Everything random here comes from a seeded PRNG over `day:difficulty`,
- * never Math.random: two calls for the same day must return the same grid,
- * or two players wouldn't be sharing a puzzle at all.
- */
-
 import { hashString, mulberry32 } from "@/lib/seeded-random";
 
 export const SUDOKU_SIZE = 9;
@@ -47,14 +7,6 @@ export type SudokuDifficulty = "easy" | "medium" | "hard" | "expert";
 
 export const SUDOKU_DIFFICULTIES = ["easy", "medium", "hard", "expert"] as const;
 
-/**
- * How many clues each difficulty leaves on the board.
- *
- * These are targets, not guarantees: carving stops early if no further
- * clue can come out without the board admitting a second solution. 17 is
- * the proven minimum for any unique sudoku, so nothing here goes near it.
- * An "expert" that's merely a guessing exercise isn't harder, it's worse.
- */
 export const DIFFICULTY_CLUES: Record<SudokuDifficulty, number> = {
   easy: 42,
   medium: 34,
@@ -66,8 +18,6 @@ export function isSudokuDifficulty(value: string): value is SudokuDifficulty {
   return (SUDOKU_DIFFICULTIES as readonly string[]).includes(value);
 }
 
-/* ------------------------------------------------------------------ random */
-
 function shuffled<T>(items: readonly T[], random: () => number): T[] {
   const result = [...items];
   for (let index = result.length - 1; index > 0; index -= 1) {
@@ -77,20 +27,16 @@ function shuffled<T>(items: readonly T[], random: () => number): T[] {
   return result;
 }
 
-/* ------------------------------------------------------------------- rules */
-
 export function rowOf(index: number): number {
   return Math.floor(index / SUDOKU_SIZE);
 }
 export function columnOf(index: number): number {
   return index % SUDOKU_SIZE;
 }
-/** 0..8, reading left to right then top to bottom. */
 export function boxOf(index: number): number {
   return Math.floor(rowOf(index) / 3) * 3 + Math.floor(columnOf(index) / 3);
 }
 
-/** Whether `value` may go in `index` without clashing with the grid as it stands. */
 export function isPlacementLegal(grid: readonly number[], index: number, value: number): boolean {
   const row = rowOf(index);
   const column = columnOf(index);
@@ -114,30 +60,14 @@ function bitCount(mask: number): number {
   return count;
 }
 
-/**
- * How many solutions a grid has, counted up to `limit`.
- *
- * Capped rather than exhaustive because the only question ever asked of it is
- * "exactly one?", and an empty-ish grid has billions. It picks the most
- * constrained empty cell first, which is what keeps the search from walking
- * into a corner and backtracking through it.
- */
 export function countSolutions(grid: readonly number[], limit = 2): number {
   const working = [...grid];
 
-  // A grid whose filled cells already clash has no solutions; saying so
-  // here isn't just an optimisation. The search below only ever inspects
-  // empty cells, so it would never notice the contradiction on its own: it
-  // would enumerate the whole remaining space looking for a completion
-  // that can't exist, which on a nearly-empty board doesn't finish in any
-  // useful time.
   for (let index = 0; index < SUDOKU_CELLS; index += 1) {
     const value = working[index];
     if (value !== 0 && !isPlacementLegal(working, index, value)) return 0;
   }
 
-  // Bitmasks of the digits already used in each row, column and box, so a
-  // cell's options are three ORs rather than a scan of its 20 peers.
   const rows = new Array<number>(SUDOKU_SIZE).fill(0);
   const columns = new Array<number>(SUDOKU_SIZE).fill(0);
   const boxes = new Array<number>(SUDOKU_SIZE).fill(0);
@@ -154,7 +84,6 @@ export function countSolutions(grid: readonly number[], limit = 2): number {
   }
 
   const search = (depth: number): number => {
-    // No empty cell left: this is a complete, legal grid.
     if (depth === empty.length) return 1;
 
     let bestAt = -1;
@@ -164,7 +93,6 @@ export function countSolutions(grid: readonly number[], limit = 2): number {
       const index = empty[at];
       const options = ~(rows[rowOf(index)] | columns[columnOf(index)] | boxes[boxOf(index)]) & 0b1111111110;
       const count = bitCount(options);
-      // A cell with nothing legal in it kills the branch immediately.
       if (count === 0) return 0;
       if (count < bestCount) {
         bestAt = at;
@@ -174,7 +102,6 @@ export function countSolutions(grid: readonly number[], limit = 2): number {
       }
     }
 
-    // Move the chosen cell to the front of the unfilled part of the list.
     [empty[depth], empty[bestAt]] = [empty[bestAt], empty[depth]];
     const index = empty[depth];
     const row = rowOf(index);
@@ -204,17 +131,6 @@ export function hasUniqueSolution(grid: readonly number[]): boolean {
   return countSolutions(grid, 2) === 1;
 }
 
-/* ----------------------------------------------------------------- grading */
-
-/**
- * The hardest kind of step a person needs to finish a grid.
- *
- * 1: naked singles only (a cell with one digit left).
- * 2: hidden singles too (a digit with one place left in a row, column or box).
- * 3: beyond singles, but the standard expert kit is enough: locked
- *    candidates, naked and hidden pairs and triples, X-Wing and XY-Wing.
- * null: none of the above finishes it; it needs chains or trial and error.
- */
 export type SudokuLogicLevel = 1 | 2 | 3;
 
 const UNITS: readonly (readonly number[])[] = (() => {
@@ -245,7 +161,6 @@ const PEERS: readonly (readonly number[])[] = Array.from({ length: SUDOKU_CELLS 
 
 const ALL_DIGITS = 0b1111111110;
 
-/** Every k-sized subset of `items`. k is 2 or 3 here, so the count stays small. */
 function subsets<T>(items: readonly T[], k: number): T[][] {
   const out: T[][] = [];
   const pick = (start: number, chosen: T[]) => {
@@ -263,15 +178,10 @@ function subsets<T>(items: readonly T[], k: number): T[][] {
   return out;
 }
 
-/**
- * Solves the way a person does, always reaching for the easiest step first,
- * and reports the hardest step it needed. Null when it gets stuck.
- */
 export function sudokuLogicLevel(puzzle: readonly number[]): SudokuLogicLevel | null {
   return gradeSudoku(puzzle).level;
 }
 
-/** `sudokuLogicLevel` plus the grid as far as the logic got, for the tests to check it. */
 export function gradeSudoku(puzzle: readonly number[]): { level: SudokuLogicLevel | null; grid: number[] } {
   const grid = [...puzzle];
   const candidates = new Array<number>(SUDOKU_CELLS).fill(0);
@@ -318,7 +228,6 @@ export function gradeSudoku(puzzle: readonly number[]): { level: SudokuLogicLeve
     return false;
   };
 
-  // Removes `mask` from every cell of `unit` not in `keep`. True if anything went.
   const eliminate = (unit: readonly number[], keep: readonly number[], mask: number): boolean => {
     let changed = false;
     for (const cell of unit) {
@@ -334,8 +243,6 @@ export function gradeSudoku(puzzle: readonly number[]): { level: SudokuLogicLeve
       for (let value = 1; value <= SUDOKU_SIZE; value += 1) {
         const cells = unit.filter((cell) => candidates[cell] & (1 << value));
         if (cells.length < 2) continue;
-        // All of this digit's places in one unit also sit inside another unit,
-        // so it can't go anywhere else in that other unit.
         for (const other of UNITS) {
           if (other === unit || !cells.every((cell) => other.includes(cell))) continue;
           if (eliminate(other, cells, 1 << value)) return true;
@@ -375,9 +282,6 @@ export function gradeSudoku(puzzle: readonly number[]): { level: SudokuLogicLeve
     return false;
   };
 
-  // A digit with exactly two places in each of two rows, in the same two
-  // columns, can't go anywhere else in those columns. Same with rows and
-  // columns swapped.
   const xWing = (): boolean => {
     for (const lines of [ROWS, COLUMNS]) {
       const crossing = lines === ROWS ? COLUMNS : ROWS;
@@ -401,8 +305,6 @@ export function gradeSudoku(puzzle: readonly number[]): { level: SudokuLogicLeve
     return false;
   };
 
-  // A two-digit pivot {x,y} sees {x,z} and {y,z}: whichever the pivot is,
-  // one of those two holds z, so nothing that sees both can.
   const xyWing = (): boolean => {
     for (let pivot = 0; pivot < SUDOKU_CELLS; pivot += 1) {
       if (bitCount(candidates[pivot]) !== 2) continue;
@@ -448,16 +350,6 @@ export function gradeSudoku(puzzle: readonly number[]): { level: SudokuLogicLeve
   return { level, grid };
 }
 
-/* -------------------------------------------------------------- generation */
-
-/**
- * A complete, valid grid, built by permuting a known-good pattern.
- *
- * The base pattern `(row * 3 + floor(row / 3) + column) % 9` is a valid
- * sudoku for any 9x9. Relabelling the digits, and swapping rows within a
- * band, bands, columns within a stack, and stacks, all preserve validity,
- * so this always produces a legal solution and never has to backtrack.
- */
 export function solvedGrid(random: () => number): number[] {
   const digits = shuffled([1, 2, 3, 4, 5, 6, 7, 8, 9], random);
   const bands = shuffled([0, 1, 2], random);
@@ -477,14 +369,6 @@ export function solvedGrid(random: () => number): number[] {
   return grid;
 }
 
-/**
- * Removes clues from a solved grid for as long as the answer stays unique.
- *
- * Cells are tried in a seeded order and a removal is undone the moment the
- * board admits a second solution, so the result is always a puzzle with
- * exactly one answer, which is what makes "wrong digit" a fact rather than
- * an opinion.
- */
 export function carvePuzzle(solution: readonly number[], targetClues: number, random: () => number): number[] {
   const puzzle = [...solution];
   let clues = SUDOKU_CELLS;
@@ -507,15 +391,7 @@ export interface SudokuBoard {
   solution: number[];
 }
 
-/**
- * The kind of reasoning each difficulty asks for, on top of its clue count.
- *
- * Clue count alone is a poor guide: plenty of 25-clue grids fall to singles
- * alone, which is a fast fill rather than an expert test. Hard must need at
- * least one hidden single. Expert must get stuck on singles and need the
- * standard expert kit (see `sudokuLogicLevel`), and never more than that, so
- * it stays a test of skill rather than of guessing.
- */
+/** The hardest technique a puzzle may need, by difficulty. Null means it needs trial and error. */
 export const DIFFICULTY_LOGIC: Record<SudokuDifficulty, readonly (SudokuLogicLevel | null)[]> = {
   easy: [1, 2, 3, null],
   medium: [1, 2, 3, null],
@@ -523,16 +399,10 @@ export const DIFFICULTY_LOGIC: Record<SudokuDifficulty, readonly (SudokuLogicLev
   expert: [3],
 };
 
-/** New grids tried before settling. Each costs a few ms; see `generateSudoku`. */
+/** Bounds generation time; past it the closest board found is dealt. */
 const GRADED_ATTEMPTS = 14;
-/** How far below its clue target a grid may be carved to reach its grade. */
 const DEEPEN_SLACK = 3;
 
-/**
- * Carves past the target, one unique-preserving removal at a time, until the
- * grid reaches an accepted grade. A removal that overshoots into a grade
- * harder than any accepted one is put back. Null if the grid never gets there.
- */
 function deepenToGrade(
   puzzle: readonly number[],
   floor: number,
@@ -565,20 +435,7 @@ function deepenToGrade(
   return null;
 }
 
-/**
- * The board for one day and difficulty.
- *
- * Deterministic: the same arguments always produce the same grid, which is
- * the whole basis of a shared daily. The salt keeps the four difficulties
- * from being permutations of one another: solving the easy grid must not
- * hand anybody the expert one.
- *
- * Hard and expert are carved, graded, and carved a little further or started
- * again until the grade is right. That usually takes one or two grids and a
- * few tens of ms at most. If GRADED_ATTEMPTS all miss, expert settles for a
- * grid that is harder than asked (still unique, still past singles) before
- * one that is easier.
- */
+/** Deterministic: the same day and difficulty must give everyone the same board. */
 export function generateSudoku(day: string, difficulty: SudokuDifficulty): SudokuBoard {
   const random = mulberry32(hashString(`sudoku:${day}:${difficulty}`));
   const target = DIFFICULTY_CLUES[difficulty];
@@ -605,22 +462,15 @@ export function generateSudoku(day: string, difficulty: SudokuDifficulty): Sudok
   return tooHard ?? last!;
 }
 
-/* ------------------------------------------------------------------- round */
-
 export type SudokuStatus = "playing" | "solved";
 
 export interface SudokuRound {
   difficulty: SudokuDifficulty;
-  /** The givens. Non-zero cells are fixed and can never be written to. */
   puzzle: number[];
-  /** SECRET. Dropped by toAnteUpSnapshot; see the note at the top of this file. */
   solution: number[];
-  /** What the player has filled in. Zero is empty. Only ever holds correct digits. */
   entries: number[];
-  /** Wrong digits offered, cumulative. Reported in the share text. */
   mistakes: number;
   status: SudokuStatus;
-  /** ISO instants. The clock is the server's, so a paused tab cannot stop it. */
   startedAt: string;
   finishedAt: string | null;
 }
@@ -638,14 +488,12 @@ export function startSudokuRound(board: SudokuBoard, difficulty: SudokuDifficult
   };
 }
 
-/** A cell the player may write to: on the board, and not a given. */
 export function isEditable(round: Pick<SudokuRound, "puzzle">, index: number): boolean {
   return Number.isInteger(index) && index >= 0 && index < SUDOKU_CELLS && round.puzzle[index] === 0;
 }
 
 export type SudokuFillProblem = "finished" | "not-editable" | "out-of-range";
 
-/** Why a fill cannot be made, or null if it can. Checked before anything is written. */
 export function sudokuFillProblem(round: SudokuRound, index: number, value: number): SudokuFillProblem | null {
   if (round.status !== "playing") return "finished";
   if (!Number.isInteger(value) || value < 0 || value > SUDOKU_SIZE) return "out-of-range";
@@ -655,19 +503,9 @@ export function sudokuFillProblem(round: SudokuRound, index: number, value: numb
 
 export interface SudokuFillResult {
   round: SudokuRound;
-  /** False when the digit was wrong: it isn't written, and a mistake is counted. */
   correct: boolean;
 }
 
-/**
- * Writes a digit, or counts a mistake.
- *
- * `value === 0` erases and is always allowed on an editable cell: rubbing out
- * your own guess is not a mistake and must never be counted as one.
- *
- * Inert on an illegal fill rather than throwing: the service checks first,
- * and a throw there would be a 500 where a 409 belongs.
- */
 export function fillSudokuCell(round: SudokuRound, index: number, value: number, now: Date): SudokuFillResult {
   if (sudokuFillProblem(round, index, value)) return { round, correct: false };
 
@@ -696,7 +534,6 @@ export function fillSudokuCell(round: SudokuRound, index: number, value: number,
   };
 }
 
-/** "12:04". Minutes and seconds, because no daily sudoku runs to hours worth printing. */
 export function formatDuration(ms: number): string {
   const total = Math.floor(ms / 1000);
   const minutes = Math.floor(total / 60);

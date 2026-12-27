@@ -5125,8 +5125,8 @@ export async function stockStackAcresRestaurant(
     const mine = await readRestaurant(profile.id, venue);
     return mine && { version: mine.version, shelf: mine.fridge };
   });
-  const putIn = (current: RestaurantState, farmNow: number) => {
-    if (inService(current, farmNow)) throw new StackAcresRequestError(SHIFT_IS_ON, 409);
+  // Open during service too: the first dish an empty kitchen can make would otherwise shut its owner out mid-shop.
+  const putIn = (current: RestaurantState) => {
     if (fridgeTotal(current.fridge) + quantity > MENU_RULES.fridgeHolds) throw new StackAcresRequestError("The fridge can't hold that much.", 409);
     return { fridge: fill(current.version, current.fridge) };
   };

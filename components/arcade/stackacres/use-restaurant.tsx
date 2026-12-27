@@ -6,11 +6,10 @@ import { panelSound } from "@/lib/audio/stackacres-sfx";
 import type { Action } from "@/lib/stackacres/farm-actions";
 import type { Cell } from "@/lib/stackacres/grocery-layout";
 import type { StackAcresInventory } from "@/lib/stackacres/inventory";
-import { gameHourAt } from "@/lib/stackacres/clock";
 import { inService, restaurantStatus, settleRestaurant, type RestaurantState, type RestaurantView } from "@/lib/stackacres/restaurant";
 import { COOK_MIN_MS, type CookStep } from "@/lib/stackacres/restaurant-cooking";
 import { restaurantPlan } from "@/lib/stackacres/restaurant-layout";
-import { managerCanWork, managerGreeting, managerNeedsLine, managerShiftOffer } from "@/lib/stackacres/restaurant-manager";
+import { managerCanWork, managerFixLabel, managerGreeting, managerShiftOffer } from "@/lib/stackacres/restaurant-manager";
 import { dishLabel, platePicture, type Venue, type DishId } from "@/lib/stackacres/restaurant-menu";
 import { EMPLOYEE_PATIENCE, SERVICE, YOU, carriedPlate, cookSeed, plateToPickUp, shiftAt, ticketFor, ticketStatus, type TicketStatus } from "@/lib/stackacres/restaurant-shift";
 import { RestaurantPicture } from "./grocery-art";
@@ -64,6 +63,8 @@ interface RestaurantShell {
   ui: ReactNode;
 }
 
+const MANAGER_LINES = { greeting: managerGreeting, offer: managerShiftOffer };
+
 export function useRestaurant({
   view,
   businesses,
@@ -101,7 +102,7 @@ export function useRestaurant({
   const [desk, setDesk] = useState<{ tab: RestaurantTab; focus: string | null } | null>(null);
   const [cooking, setCooking] = useState<Cooking | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [managerLine, setManagerLine] = useState<string | null>(null);
+  const [managerTalk, setManagerTalk] = useState<keyof typeof MANAGER_LINES | null>(null);
   const [checkedIn, setCheckedIn] = useState(false);
   const employee = Boolean(state?.shift.employee);
   // A paid worker was taken on at the door, so there is nobody left to ask.
@@ -118,21 +119,20 @@ export function useRestaurant({
   });
 
   const managerContext = useMemo(() => ({
-    hour: gameHourAt(now, 0),
     status: state ? restaurantStatus(state, now) : { title: "Closed", fix: "The manager is still setting up." },
     staffCount: state?.staff.length ?? 0,
     hasOpenOrders: Boolean(state?.shift.tickets.length || state?.shift.waiting.length),
     employeeShift: Boolean(state?.shift.employee),
   }), [now, state]);
-  const openManager = useCallback(() => setManagerLine(managerGreeting(managerContext)), [managerContext]);
+  // Worded as the room stands now, so a clock or a fridge that moves on is not talked about as it was.
+  const managerLine = managerTalk && MANAGER_LINES[managerTalk](managerContext);
   const askManagerForShift = useCallback(() => {
     if (managerCanWork(managerContext) || !managerContext.status.fix) setCheckedIn(true);
-    setManagerLine(managerShiftOffer(managerContext));
+    setManagerTalk("offer");
     setNotice(managerContext.status.fix && !managerCanWork(managerContext) ? "Marlowe needs the room ready first." : "Marlowe put you on the floor.");
   }, [managerContext]);
-  const askManagerNeeds = useCallback(() => setManagerLine(managerNeedsLine(managerContext)), [managerContext]);
   const openManagerDesk = useCallback(() => {
-    setManagerLine(null);
+    setManagerTalk(null);
     if (employee) setSelling(true);
     else setDesk({ tab: "till", focus: null });
   }, [employee]);
@@ -146,11 +146,10 @@ export function useRestaurant({
     activeBefore.current = true;
     const timer = window.setTimeout(() => {
       setCheckedIn(false);
-      setManagerLine(null);
-      openManager();
+      setManagerTalk("greeting");
     }, 0);
     return () => window.clearTimeout(timer);
-  }, [active, openManager]);
+  }, [active]);
 
   const attendedAt = useRef(Number.NEGATIVE_INFINITY);
   useEffect(() => {
@@ -209,7 +208,7 @@ export function useRestaurant({
       const saved = stateRef.current;
       if (!saved || cookingRef.current) return;
       if (!managerApproved) {
-        openManager();
+        setManagerTalk("greeting");
         setNotice("Check in with Marlowe before taking a station.");
         return;
       }
@@ -231,7 +230,7 @@ export function useRestaurant({
         setNotice(taken.message);
       });
     },
-    [act, farmNow, managerApproved, openManager],
+    [act, farmNow, managerApproved],
   );
   const handIn = (round: Cooking, presses: number[]) => {
     round.over = true;
@@ -249,7 +248,7 @@ export function useRestaurant({
     (what: RestaurantTap) => {
       if (typeof what === "object" || what === "plate") {
         if (!managerApproved) {
-          openManager();
+          setManagerTalk("greeting");
           setNotice("Check in with Marlowe before handling an order.");
           return;
         }
@@ -284,10 +283,9 @@ export function useRestaurant({
       }
       panelSound();
       if (what === "bakery" || what === "sign" || forSale) setSelling(true);
-      else if (what === "desk") openManager();
       else setDesk({ tab: what === "fridge" ? "fridge" : "till", focus: null });
     },
-    [act, farmNow, forSale, managerApproved, openManager, startCooking],
+    [act, farmNow, forSale, managerApproved, startCooking],
   );
   const onStaffTap = useCallback((name: string) => setDesk({ tab: "staff", focus: name }), []);
 
@@ -321,14 +319,20 @@ export function useRestaurant({
             line={managerLine}
             approved={managerApproved}
             employee={employee}
+            fixLabel={managerFixLabel(managerContext)}
+            onFix={() => {
+              const { where } = managerContext.status;
+              setManagerTalk(null);
+              if (where === "arrange") openTray();
+              else if (where) setDesk({ tab: where, focus: null });
+            }}
             onShift={askManagerForShift}
-            onNeeds={askManagerNeeds}
             onDesk={openManagerDesk}
-            onClose={() => setManagerLine(null)}
+            onClose={() => setManagerTalk(null)}
           />
         </div>
       )}
-      {selling && view && !view.owned && <RestaurantSaleSheet venue={venue} state={live} onWork={() => {
+      {selling && view && !view.owned && <RestaurantSaleSheet venue={venue} state={live} onEnter={() => {
         setSelling(false);
         if (!here) onEnter();
       }} price={view.price} gold={gold} unlimitedGold={unlimitedGold} act={act} onClose={closeSale} />}

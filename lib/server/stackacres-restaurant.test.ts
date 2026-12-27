@@ -115,15 +115,21 @@ describe("owning the restaurant", () => {
     expect(await balance(token)).toBe(start - RESTAURANT_ITEMS.palm.gold);
   });
 
-  it("leaves the menu, fridge and floor alone during a shift", async () => {
+  it("leaves the menu and floor alone during a shift, and lets the fridge be filled", async () => {
     const { token, id } = await owner();
     await adjustStackAcresInventory(id, "flour", 20);
     await setStackAcresRestaurantMenu(token, { shift: "lunch", dishes: ["bread"] }, at(8));
     await stockStackAcresRestaurant(token, { item: "flour", quantity: 10, from: "pack" }, at(8));
     await expect(setStackAcresRestaurantMenu(token, { shift: "lunch", dishes: [] }, at(12))).rejects.toMatchObject({ status: 409 });
-    await expect(stockStackAcresRestaurant(token, { item: "flour", quantity: 1, from: "pack" }, at(12))).rejects.toMatchObject({ status: 409 });
     await expect(buyStackAcresRestaurantItem(token, { kind: "palm", tx: 9, ty: 9 }, at(12))).rejects.toMatchObject({ status: 409 });
-    expect((await readStackAcresInventory(id)).flour).toBe(10);
+    const before = (await readRestaurant(id))!.fridge.flour ?? 0;
+    const open = await stockStackAcresRestaurant(token, { item: "potato", quantity: 5, from: "market" }, at(12));
+    const { fridge } = (await stockStackAcresRestaurant(token, { item: "flour", quantity: 4, from: "pack" }, at(12))).restaurant.state!;
+    expect(open.restaurant.state!.fridge.potato).toBe(5);
+    expect(fridge.potato).toBe(5);
+    expect(fridge.flour).toBeLessThanOrEqual(before + 4);
+    expect(fridge.flour).toBeGreaterThan(4);
+    expect((await readStackAcresInventory(id)).flour).toBe(6);
   });
 });
 

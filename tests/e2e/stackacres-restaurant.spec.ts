@@ -67,8 +67,10 @@ test("buy the restaurant, furnish it, and serve a hand-cooked lunch order", asyn
   await sale.getByRole("button", { name: "Buy it" }).click();
   await expect(sale).toHaveCount(0);
   expect((await read(context)).restaurant.owned).toBe(true);
-  await tap(page, { x: 786, y: 560 });
+  // Buying it walks you in, to a manager who says what the room still needs.
   await expect.poll(() => areaName(page), { timeout: 15_000 }).toBe("restaurant");
+  await expect(page.getByRole("dialog", { name: "Restaurant manager" }).getByRole("button", { name: "Stock the fridge" })).toBeVisible();
+  await page.getByRole("dialog", { name: "Restaurant manager" }).getByRole("button", { name: "Close" }).click();
 
   await place(page, "restaurant", KITCHEN);
   await page.getByRole("button", { name: "Arrange", exact: true }).click();
@@ -88,7 +90,7 @@ test("buy the restaurant, furnish it, and serve a hand-cooked lunch order", asyn
   await place(page, "restaurant", KITCHEN);
   const manager = page.getByRole("dialog", { name: "Restaurant manager" });
   await expect(manager).toContainText("Marlowe, manager");
-  await manager.getByRole("button", { name: "Ask for a shift" }).click();
+  await manager.getByRole("button", { name: "Work a shift" }).click();
   await expect(manager).toContainText("You are on the floor");
   await expect.poll(async () => (await tickets(context)).length, { timeout: 45_000 }).toBeGreaterThan(0);
   const [{ id }] = await tickets(context);

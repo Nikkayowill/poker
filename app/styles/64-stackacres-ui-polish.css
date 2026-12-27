@@ -550,3 +550,15 @@
   .sa-field-guide > :is(strong, span, label, .sa-cta) { grid-column: 1 / -1; }
   .sa-field-guide > .sa-cta { min-height: 44px; }
 }
+/* The nightly recap was taller than a sideways phone, which cut its title off and pushed the page up. */
+.sa-day-summary { max-height: 100%; overflow-y: auto; }
+.sa-day-summary-scrim { grid-template-rows: minmax(0, 1fr); }
+@media (max-height: 520px) {
+  .sa-day-summary-scrim { padding: 8px; }
+  .sa-day-summary { width: min(100%, 520px); padding: 14px 20px; }
+  .sa-day-summary-kicker { display: none; }
+  .sa-day-summary h2 { font-size: 22px; }
+  .sa-day-summary-subtitle { margin: 2px 0 10px; }
+  .sa-day-summary-lines { gap: 5px; }
+  .sa-day-summary-net { margin: 10px 0; padding-top: 8px; }
+}

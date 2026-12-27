@@ -13,6 +13,7 @@ The one list of launch work. Claude and Codex both read it before starting and u
 ## Where it stands, 27 December
 
 - Checked against `origin/main` at `2d90ef26` (through #953). That commit is live on stackchips.app, `/api/health` is ok and CI passed.
+- #954 (the opening movie) has merged since. Its playback on a real phone is not recorded.
 - Every migration on main is applied to production, through `20261226180858`. That includes the two December 20 account migrations from #916. Do not reapply them.
 - CI runs types, lint, unit tests and a build. It skips the browser and database tests.
 
@@ -27,12 +28,12 @@ The one list of launch work. Claude and Codex both read it before starting and u
 
 | # | Work | Branch | State |
 |---|---|---|---|
-| 1 | On a fresh farm, follow the first-day check above. Find the Feed Grinder, make Flour and bake Bread. Record the first step that needs help and the Gold spent on equipment. Watch carrot income, bread sales and house rent, which changed in #953 | | Not done |
-| 2 | Build a coop, add four fence sections against it and buy a hen outright. Feed it, reopen the farm the next day and check progress, Straw and Gold | | Not done |
-| 3 | Check bush movement and restaurant service by hand. Their browser checks timed out in the [26 December review](stackacres-sprint-review-2026-12-26.md) | | Not done |
-| 4 | Check the farm on a real iPhone and Android, portrait and landscape, including Add to Home Screen. Do this before ads | | Not done |
-| 5 | Check that the live rate limit actually stops repeated requests. Both Upstash variables are reported set in Vercel | | Not done |
-| 6 | Run the StackAcres checks in [the launch checklist](launch-checklist.md#stackacres) on the live site before opening invitations | | Not recorded as done |
+| 1 | On a fresh farm, follow the first-day check above. Find the Feed Grinder, make Flour and bake Bread. Record the first step that needs help and the Gold spent on equipment. Watch carrot income, bread sales and house rent, which changed in #953 | | Rules pass on a local server: 700 Gold on equipment, bread on farm day 6. See the [playtest](stackacres-playtest-2026-12-27.md). Still to do: one run by hand to see whether a player finds the Feed Grinder |
+| 2 | Build a coop, add four fence sections against it and buy a hen outright. Feed it, reopen the farm the next day and check progress, Straw and Gold | `fix/stackacres-hen-feed`, `fix/stackacres-coop-fences`, `fix/stackacres-homestead-building-ground` | Done on a local server. It turned up fence, feed and placement bugs, fixed on these branches and waiting for review |
+| 3 | Check bush movement and restaurant service by hand. Their browser checks timed out in the [26 December review](stackacres-sprint-review-2026-12-26.md) | | Restaurant rules pass on a local server. Walking through bushes and a shift by hand are not done |
+| 4 | Check the farm on a real iPhone and Android, portrait and landscape, including Add to Home Screen. Do this before ads | | Not done. Needs real phones |
+| 5 | Check that the live rate limit actually stops repeated requests. Both Upstash variables are reported set in Vercel | | Not done. Send 45 quick requests to `/api/stackacres/save-slots` on the live site. After 30 in a minute they should return 429 |
+| 6 | Run the StackAcres checks in [the launch checklist](launch-checklist.md#stackacres) on the live site before opening invitations | | The rules pass on a local server, except two entries that no longer match the game. Not done on the live site |
 
 Keep invitations and public release separate from the playtest.
 
@@ -44,10 +45,13 @@ Not needed for the web launch. Check landscape, background and resume on a physi
 
 | PR | What | Next step |
 |---|---|---|
-| #954 | Opening movie with sound for new farms | Check playback on a fresh farm and a real phone before merging. It also edits this file |
+| #955 | This to-do list. No game changes | Review. The playtest update is built on it |
+| #956 | A longer opening with sound | Check playback on a real phone. It also edits this file |
+| #957 | Restaurant manager | Check it against the no new gameplay rule. It also edits this file |
 
 ## Not in a pull request
 
+- `fix/stackacres-hen-feed`, `fix/stackacres-coop-fences`, `fix/stackacres-homestead-building-ground` and `art/stackacres-launch-polish`: finished and tested on 27 December. Merge the coop fences before the building ground, which is built on it. The other two can go in any order.
 - `feat/farm-journal`: uncommitted. Milestones shipped in #940 instead, so this looks replaced.
 - `marketing/acres-beta-copy`: uncommitted Homestead yard changes and Facebook copy from 24 December. Not compared with the #929 facelift.
 

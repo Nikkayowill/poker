@@ -2678,19 +2678,14 @@ describe("a pristine farm", () => {
  * way to pay it.
  */
 describe("buying stock outright", () => {
-  it("requires the Hen Coop's one-time Straw build cost and leaves Gold untouched when short", async () => {
+  it("sells a hen without asking for Straw, which the coop already took", async () => {
     const { token, id } = await funded();
     await adjustStackAcresInventory(id, "straw", -1000);
-    const before = await balance(token);
 
-    await expect(buyStackAcresStock(token, { stock: "hen" }, T0)).rejects.toMatchObject({
-      status: 400,
-      message: expect.stringContaining("12 Straw"),
-    });
+    const view = await buyStackAcresStock(token, { stock: "hen" }, T0);
 
-    expect(await balance(token)).toBe(before);
-    expect((await readStackAcres(token, T0)).units).toEqual([]);
-    expect((await readStackAcres(token, T0)).inventory.straw ?? 0).toBe(0);
+    expect(unitOf(view, "hen").state).toBe("working");
+    expect(view.inventory.straw ?? 0).toBe(0);
   });
 
   it("charges the listed price and creates the unit already working", async () => {
@@ -4455,7 +4450,7 @@ describe("Chapter 1: the bread basket", () => {
     expect(baked.inventory.flour).toBe(1);
     expect(baked.inventory.bread ?? 0).toBe(0);
     const done = await workStackAcres(token, new Date(T0.getTime() + RECIPE_CATALOGUE.bread.processingMs));
-    expect(done.inventory.bread).toBe(1);
+    expect(done.inventory.bread).toBe(2);
   });
 
   it("marks bread as made on the first loaf collected, not on building or baking", async () => {
@@ -4594,11 +4589,11 @@ describe("Chapter 1: the bread basket", () => {
     await expect(collectStackAcresLoungeTill(token, T0)).rejects.toMatchObject({ status: 409 });
     const paid = await collectStackAcresLoungeTill(token, later);
 
-    expect(paid.loungePaid).toBe(4 * 32);
-    expect(await balance(token)).toBe(before + 4 * 32);
+    expect(paid.loungePaid).toBe(4 * 16);
+    expect(await balance(token)).toBe(before + 4 * 16);
     expect(paid.lounge.stock.bread ?? 0).toBe(0);
     await expect(collectStackAcresLoungeTill(token, later)).rejects.toMatchObject({ status: 409 });
-    expect(await balance(token)).toBe(before + 4 * 32);
+    expect(await balance(token)).toBe(before + 4 * 16);
   });
 
   it("serves and pays when a Lounge goes unstocked for more than a day after purchase", async () => {
@@ -4610,7 +4605,7 @@ describe("Chapter 1: the bread basket", () => {
     expect(stocked.lounge.till).toMatchObject({ full: false, pay: 0 });
 
     const paid = await collectStackAcresLoungeTill(token, new Date(delivery.getTime() + 3_600_000));
-    expect(paid.loungePaid).toBe(64);
+    expect(paid.loungePaid).toBe(32);
     expect(paid.lounge.stock).toEqual({});
   });
 

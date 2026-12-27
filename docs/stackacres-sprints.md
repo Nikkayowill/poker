@@ -10,31 +10,11 @@ The one list of launch work. Claude and Codex both read it before starting and u
 2. Branch off `origin/main`. Write the branch name next to the item.
 3. When it works, commit, push and open a pull request. Work left only in a folder counts as not done.
 
-## Done
+## Where it stands, 26 December
 
-| Work | Where |
-|---|---|
-| Animated pixel art prep tools, oven and stove with kitchen sound effects, individual artwork for all 12 dishes, and clearer plating cues in the kitchen mini-games | `art/kitchen-hd945` |
-| Desktop controls: mouse hover and click, number keys, any-key binding, a bag belt along the bottom, and no on-screen pad or Use button for a mouse | `feat/stackacres-desktop-controls` |
-| StackAcres starts free for everyone. Admin console → StackAcres access switches between free launch and purchase or grant. Apply 20261226045555 before deploying. Saved farms and grants persist. | `ui/mobile-core-three` |
-| One LimeZu farm menu with instant side tabs, item lookup, a farm overview and optional milestones in any order on phone and desktop, plus compact energy percentage | `fix/acres-menu` |
-| Enlarged the three featured phone lobby cards and used the lakeside scene for StackAcres. Kept the ownership badge and purchase link. | `ui/game-gloss` |
-| Save generations, so requests and deletes hit the right farm | PR #928 |
-| One save target per tab, cache cleanup, Visitor Mode removed | PR #928 |
-| Direct sales are recorded so a failed payment can be finished | PR #928 |
-| Till, upkeep and cat ledger keys after farm 1 is deleted | PR #928 |
-| Old browser tests repaired, hired hand fixes | PR #928 |
-| Save lockdown applied to production | `20261225132439` |
-| Homestead facelift, open lawns for player layouts, and dock alignment | `feat/stackacres-homestead-facelift` |
-| Tills, animal sales, vat, cellar and contract payouts are recorded so a failed payment can be finished | PR #932, `20261225162731` applied |
-| Sprint 1E: the specs share their setup steps from `tests/e2e/farm.ts`, and the 8 browser failures are fixed | `chore/stackacres-sprint-1e-1g` |
-| Sprint 1F: unused code and stale comments removed | `chore/stackacres-sprint-1e-1g` |
-| A second cat can no longer be charged, and the barn sheet no longer scrolls sideways | `chore/stackacres-sprint-1e-1g` |
-| Sprint 1G: unit tests, database tests, build and the StackAcres browser run. 5 browser tests failed in the full run and passed when run alone | `chore/stackacres-sprint-1e-1g` |
-| Reset refuses unpaid receipts under the save lock; recovery drains backlogs over 500, including zero-net and failed second-page payments | PR #950, `codex/acres-review-dec26` |
-| Sleep and voluntary exit confirm sow/tool queues; background/resume retries uncertain requests with their original keys; duplicate cleanup removed | PR #950, `codex/acres-review-dec26` |
-| First growing and trading day verified on desktop and emulated touch with ordinary funds. Future walkthroughs are manual | PR #950, `codex/acres-review-dec26` |
-| Eligible contract and Farm Board fixtures replace random acceptance skips; fixture guards reject production and real databases | PR #950, `codex/acres-review-dec26` |
+- Checked against `origin/main` at `b9db3dfd` (through #951). That commit is deployed on stackchips.app and `/api/health` is ok.
+- Every migration on main is applied to production, through `20261226180858`.
+- CI runs types, lint, unit tests and a build. It skips the browser and database tests.
 
 ## Verification for StackAcres
 
@@ -43,37 +23,45 @@ The one list of launch work. Claude and Codex both read it before starting and u
 - For serious risks, use the relevant extra checks. `pnpm test:acres:integrity` exercises save interruptions, permissions and duplicate transactions with the in-memory server. It stops at the first failure or five minutes. Investigate the specific failure. For schema or payment changes, also verify the affected SQL cases on disposable Postgres.
 - Other StackAcres browser specs are opt-in diagnostics. Run a specific one only when requested, for example `STACKACRES_BROWSER=1 pnpm exec playwright test stackacres-city.spec.ts`. A full browser run is no longer a sprint or PR requirement.
 
-## Sprint 1 closeout
+## To do, in order
 
-[PR #950](https://github.com/Nikkayowill/poker/pull/950) covers the remaining save and payment fixes. See the [26 December review](stackacres-sprint-review-2026-12-26.md) for evidence and limitations. Before deployment, verify the production migration ledger and apply outstanding migrations in order, including `20261226180858_stackacres_pending_payments_block_reset.sql`.
+| # | Work | Branch | State |
+|---|---|---|---|
+| 1 | Set researched numbers for carrots, bread, the hen coop and house rent. See [balance notes](stackacres-balance-2026-12-26.md) | `feat/stackacres-balance-numbers` | In review |
+| 2 | Check bush movement and restaurant service by hand. Their browser checks timed out in the [26 December review](stackacres-sprint-review-2026-12-26.md) | | Not done |
+| 3 | Check the farm on a real iPhone and Android, portrait and landscape, including Add to Home Screen. Do this before ads | | Not done |
+| 4 | Run the StackAcres checks in [the launch checklist](launch-checklist.md#stackacres) on the live site | | Not recorded as done |
 
-## Kitchen and business expansion
+## Open pull requests
 
-Requested gameplay exception to the launch freeze.
+| PR | What | Next step |
+|---|---|---|
+| #944 | Kitchen design doc, draft | Close. #945 already put the doc on main and this one conflicts |
+| #916 | Native app release, draft | Not needed for the web launch. Far behind main with conflicts. Leave parked |
 
-| Work | Branch |
-|---|---|
-| [Kitchen and business expansion](stackacres-kitchen-expansion.md). Paid shifts, walk-in bakery, shared cooking and table service, home practice, farm supplies, crew hiring and business overview. Apply migration 20261226081000 before deploying. | `codex/acres-kitchen-service` |
-| [New restaurant and bakery rooms](stackacres-kitchen-expansion.md#the-rooms). Bigger floor, each venue its own look, more furniture and decor, and more guests for more seats. No migration. | `feat/stackacres-kitchen-rooms` |
+## Not in a pull request
+
+- `feat/farm-journal`: uncommitted. Milestones shipped in #940 instead, so this looks replaced.
+- `marketing/acres-beta-copy`: uncommitted Homestead yard changes and Facebook copy from 24 December. Not compared with the #929 facelift.
 
 ## Waiting on Kayo
 
-- The economy questions in the launch audit (carrots, bread cost, hen requirements, house rent).
+- Confirm `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` are set in Vercel. Without them the rate limit only counts per server.
+
+## Already on main, don't rebuild
+
+- Saves and payments: each request hits the right farm, and failed sales and payouts can be finished (#928, #932, #937, #939).
+- A reset waits for unpaid receipts, and queued farm actions finish before sleeping or leaving (#950).
+- First growing and trading day checked on desktop and emulated touch (#950).
+- First morning: free access, home screen onboarding, Bread and Stew finish when the food is made (#927, #933, #936, #938).
+- Controls and menu: mouse and keyboard, one farm menu, optional milestones, Settings (#940, #941, #943, #946).
+- Cleanup: shared browser test setup, unused code removed, no double charge for the cat (#947, #948).
+- Allowed exceptions to the no new gameplay rule: [regional agriculture](regional-agriculture.md) (#942) and [kitchens](stackacres-kitchen-expansion.md) (#945, #949, #951).
 
 ## Background
 
+- [Sprint review, 26 December](stackacres-sprint-review-2026-12-26.md)
 - [Launch audit, 24 December](stackacres-launch-audit-2026-12-24.md)
 - [Phase 1 research](stackacres-phase-1-research.md)
 
-Both describe the code before #928.
-
-## Regional agriculture and economy · feat/acres-regional
-
-Requested gameplay exception to launch freeze. See [audit and verification](regional-agriculture.md).
-
-- [x] 0 Audit and transient weather notice
-- [x] 1 Regional planting calendar
-- [x] 2 Forecast, water and stress
-- [x] 3 NPC procurement
-- [x] 4 Demand and harvest planning
-- [x] 5 Owner procurement
+The audit and research describe the code before #928.

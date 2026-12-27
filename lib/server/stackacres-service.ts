@@ -10,7 +10,6 @@ import {
   STACKACRES_CROPS,
   STACKACRES_FEED,
   STACKACRES_FEED_SHIPMENTS_PER_PURCHASE,
-  STACKACRES_HEN_COOP_STRAW_COST,
   STACKACRES_MARKET_ANIMALS,
   STACKACRES_MAX_EXTRA_CAP,
   STACKACRES_MUCK_CHANCE,
@@ -1642,6 +1641,7 @@ async function view(profile: PlayerProfile, now: Date, placeholderRevision = 0):
     // Field's buildings are paid from. Workers are the city grocery's staff.
     empire: {
       wood: inventory.wood ?? 0,
+      straw: inventory.straw ?? 0,
       wheat: inventory.wheat ?? 0,
       workers: groceryState?.staff.length ?? 0,
       buildings: empireBuildings,
@@ -3051,21 +3051,6 @@ export async function buyStackAcresStock(
     });
   }
 
-  const coopStraw = stock === "hen" ? STACKACRES_HEN_COOP_STRAW_COST : 0;
-  let strawSpent = false;
-  if (coopStraw > 0) {
-    const remaining = await adjustStackAcresInventory(profile.id, "straw", -coopStraw);
-    if (remaining === null) {
-      await refundGold(profile.id, price);
-      throw new StackAcresRequestError(
-        `The ${def.label.toLowerCase()} also needs ${coopStraw} Straw.`,
-        400,
-        { round: await snapshots(profile.id, now) },
-      );
-    }
-    strawSpent = true;
-  }
-
   // Buying a crop outright puts a plant in the ground exactly like sowing
   // one does, so it needs a bed the same way (`stockStackAcres`'s own gate).
   // Without this the Buy outright button was the way around it: it never
@@ -3140,7 +3125,6 @@ export async function buyStackAcresStock(
     // any other reason, and nothing came into existence, so the player must
     // not have paid for it.
     await refundGold(profile.id, price);
-    if (strawSpent) await adjustStackAcresInventory(profile.id, "straw", coopStraw).catch(() => null);
     throw error;
   }
 
@@ -5187,7 +5171,7 @@ async function occupiedBuildingKeys(profileId: string, area: BuildingArea): Prom
   }));
 }
 
-const HEN_COOP_REQUIRED = "Build and place a Chicken Coop with a fenced yard before buying or placing Hens.";
+const HEN_COOP_REQUIRED = "Hens need a Chicken Coop with at least 4 fence pieces touching it.";
 
 /** A coop is usable only when it is placed and at least four fence pieces touch its footprint. */
 async function requireLivestockBuilding(profileId: string, stock: StackAcresStock): Promise<void> {

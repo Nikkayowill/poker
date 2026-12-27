@@ -249,7 +249,7 @@ describe("predictStackAcresAction: the processing track", () => {
     );
     expect(patch?.inventory).toEqual({ flour: 1 });
     const oven = patch?.machines?.[0];
-    expect(oven?.unitsProcessing).toBe(4);
+    expect(oven?.unitsProcessing).toBe(8);
     expect(Date.parse(oven!.readyAt!)).toBe(NOW.getTime() + RECIPE_CATALOGUE.bread.processingMs * 4);
   });
 

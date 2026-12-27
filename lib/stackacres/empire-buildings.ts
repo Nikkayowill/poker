@@ -46,9 +46,10 @@ export interface EmpireBuildingDef {
 export const EMPIRE_BUILDINGS: Readonly<Record<EmpireBuildingKind, EmpireBuildingDef>> = {
   coop: {
     label: "Chicken Coop",
-    blurb: "A proper home for hens, with room to fence a yard.",
+    blurb: "A home for hens. Needs 4 fence pieces around it.",
     gold: 2500,
-    materials: [{ item: "wood", quantity: 25 }],
+    // The Straw is the bedding laid on the floor, once per coop.
+    materials: [{ item: "wood", quantity: 25 }, { item: "straw", quantity: 12 }],
     w: 4,
     h: 3,
     doorDx: 1,
@@ -126,13 +127,14 @@ export interface EmpireBuilding {
 /** The Far Field's own HUD numbers and buildings, as the server sends them. */
 export interface EmpireSnapshot {
   wood: number;
+  straw: number;
   wheat: number;
   workers: number;
   /** Every building the player owns there, placed or in storage. */
   buildings: EmpireBuilding[];
 }
 
-export const EMPTY_EMPIRE: EmpireSnapshot = { wood: 0, wheat: 0, workers: 0, buildings: [] };
+export const EMPTY_EMPIRE: EmpireSnapshot = { wood: 0, straw: 0, wheat: 0, workers: 0, buildings: [] };
 
 export interface PlacedEmpireBuilding extends EmpireBuilding {
   tx: number;

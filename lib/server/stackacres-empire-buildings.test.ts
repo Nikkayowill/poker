@@ -39,7 +39,7 @@ async function purse(token: string, id: string) {
 }
 
 /** The first top-left tile where `kind` fits beside `placed`. */
-function spot(kind: "barn", placed: PlacedEmpireBuilding[] = []): { tx: number; ty: number } {
+function spot(kind: "barn" | "coop", placed: PlacedEmpireBuilding[] = []): { tx: number; ty: number } {
   for (let ty = 0; ty < EMPIRE_MAP.height; ty++) {
     for (let tx = 0; tx < EMPIRE_MAP.width; tx++) if (
       placementProblem(kind, tx, ty, placed, null, [], new Set(), farFieldObstacleKeys(new Set())) === null &&
@@ -80,6 +80,19 @@ describe("Far Field buildings", () => {
     expect(after.wood).toBe(before.wood - def.materials.find((m) => m.item === "wood")!.quantity);
     expect(view.empire.buildings).toEqual([expect.objectContaining({ kind: "barn", ...at })]);
     expect(view.empire.wood).toBe(after.wood);
+  });
+
+  it("a coop takes its bedding Straw, and without it nothing is taken", async () => {
+    const { token, id } = await player();
+    const at = spot("coop");
+    const before = await purse(token, id);
+    await expect(buyEmpireBuilding(token, { kind: "coop", ...at }, T0)).rejects.toThrow(/Straw/);
+    expect(await purse(token, id)).toEqual(before);
+
+    await adjustStackAcresInventory(id, "straw", 12);
+    const view = await buyEmpireBuilding(token, { kind: "coop", ...at }, T0);
+    expect(view.empire.straw).toBe(0);
+    expect(view.empire.buildings).toEqual([expect.objectContaining({ kind: "coop" })]);
   });
 
   it("short on Wood, nothing is taken", async () => {

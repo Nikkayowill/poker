@@ -149,7 +149,8 @@ export const RECIPE_CATALOGUE: Readonly<Record<RecipeId, RecipeDef>> = {
     label: "Bread",
     machine: "oven",
     inputs: [{ item: "flour", quantity: 1 }],
-    output: { item: "bread", quantity: 1 },
+    // A pound of flour makes well over a pound of bread.
+    output: { item: "bread", quantity: 2 },
     processingMs: 30 * 1000,
   },
   // The Stew Pot in Ray's kitchen, Chapter 2's kitchen garden. Instant.

@@ -46,6 +46,9 @@ import {
   feedStackAcres,
   feedStackAcresPen,
   careForStackAcresAnimal,
+  nameStackAcresAnimalFor,
+  pairStackAcresAnimalsFor,
+  welcomeStackAcresYoungFor,
   settleStackAcresHerd,
   eatStackAcresFoodAction,
   buyStackAcresLounge,
@@ -299,6 +302,10 @@ const bodySchema = z.discriminatedUnion("action", [
   // The daily tend. Takes a unit and nothing else: it spends no Gold, no
   // feed and no energy, so there is no quantity to bound here.
   z.object({ action: z.literal("care"), unitId: unitIdSchema }),
+  // Longer than any name can be: the service cleans it first and counts what is left.
+  z.object({ action: z.literal("name-animal"), unitId: unitIdSchema, name: z.string().max(80) }),
+  z.object({ action: z.literal("pair-animals"), unitId: unitIdSchema, withId: unitIdSchema }),
+  z.object({ action: z.literal("welcome-young"), unitId: unitIdSchema }),
   // A pen, not a unit: the server picks which animals in it are hungry.
   z.object({
     action: z.literal("feed-pen"),
@@ -730,6 +737,12 @@ function run(token: string, action: StackAcresAction, now: Date) {
       return feedStackAcres(token, action.unitId, now);
     case "care":
       return careForStackAcresAnimal(token, action.unitId, now);
+    case "name-animal":
+      return nameStackAcresAnimalFor(token, action, now);
+    case "pair-animals":
+      return pairStackAcresAnimalsFor(token, action, now);
+    case "welcome-young":
+      return welcomeStackAcresYoungFor(token, action, now);
     case "feed-pen":
       return feedStackAcresPen(token, action.zone, now);
     case "water":

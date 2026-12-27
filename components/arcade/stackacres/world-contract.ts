@@ -2,6 +2,7 @@ import type { Arrow, Miss, ShotResult } from "@/lib/stackacres/hunt-shot";
 import type { StalkCue } from "../stackacres-td/hunt-ground";
 import type { AimCue } from "../stackacres-td/hunt-aim-scene";
 import type { HerdMove } from "@/lib/stackacres/herd-settle";
+import type { Coat } from "@/lib/stackacres/bloodlines";
 import type { TalkSituation } from "@/lib/stackacres/talk/types";
 import type { FencePiece } from "@/lib/stackacres/fences";
 import type { NpcId } from "@/lib/stackacres/friendship";
@@ -80,6 +81,9 @@ export interface StackAcresSceneUnit {
    *  animal behaves on the map. Absent reads as looked after, by nobody in particular. */
   tended?: boolean;
   trust?: number;
+  /** Livestock: how much of its full size it has, 0 to 1, and its coat (lib/stackacres/bloodlines.ts). Absent is grown and plain. */
+  grown?: number;
+  coat?: Coat;
 }
 
 /** Where a tap landed, in CSS pixels relative to the canvas host -- which is

@@ -87,12 +87,9 @@ export function barnComfort(hasBarn: boolean): number {
 /**
  * Names, drawn from the unit's own id.
  *
- * A PURE DERIVATION, NOT A STORED COLUMN. The id never changes for the life
- * of the row, so neither does the name -- which buys a stable name with no
- * migration, no rename action, no length or charset guard, and no
- * user-authored text to moderate. A player who wants to rename an animal is
- * a later, deliberate change (it would need all four of those), not
- * something to leave a half-open door for here.
+ * The name an animal COMES with is a pure derivation, not a stored column: the
+ * id never changes for the life of the row, so neither does the name. One its
+ * player gives it lives in the herd book and wins over this (`unitName`).
  */
 const HEN_NAMES = [
   "Clover", "Pip", "Nugget", "Maple", "Biscuit", "Dot", "Poppy", "Sunny",
@@ -145,6 +142,11 @@ export function animalNameFor(unitId: string, stock: StackAcresStock): string {
   const pool = NAME_POOLS[stock];
   if (!pool || !isLivestock(stock)) return "";
   return pool[hashId(unitId) % pool.length];
+}
+
+/** What to call this animal: the name its player gave it, or the one it came with. */
+export function unitName(unit: Pick<StackAcresUnitRow, "id" | "stock" | "life">): string {
+  return unit.life?.name ?? animalNameFor(unit.id, unit.stock);
 }
 
 /** One animal's stored care, as it sits on the unit row. */

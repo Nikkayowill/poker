@@ -1,4 +1,5 @@
 import type Phaser from "phaser";
+import type { Coat } from "@/lib/stackacres/bloodlines";
 import type { StackAcresLivestock } from "@/lib/stackacres/catalogue";
 import {
   HERD_KINDS,
@@ -88,6 +89,10 @@ const BUBBLE_DEPTH = 10_001;
 const BUBBLE_MS = 1900;
 /** A fleece ready to come off is that much more sheep. */
 const FULL_FLEECE = 1.12;
+/** A new one stands this much of its full size, and grows from there. */
+const NEWBORN = 0.55;
+/** Coats are laid over the breed's own drawing, so a cow keeps her patches. */
+const COAT_TINT: Readonly<Record<Coat, number>> = { plain: 0xffffff, russet: 0xe39a6b, slate: 0xa7a4bd, honey: 0xffd873 };
 const HOP_MS = 320;
 /** Further than this from its new square, in map px, an animal is put there instead of walking. */
 const WALK_HOME_REACH = 96;
@@ -102,6 +107,8 @@ interface Resident {
   dir: Dir;
   anim: "idle" | "walk" | "eat";
   lying: boolean;
+  /** Its size beside a grown one of its breed. */
+  size: number;
   /** When its last hop began, or 0. */
   hopAt: number;
   bubble: { image: Phaser.GameObjects.Image; born: number } | null;
@@ -113,6 +120,9 @@ export interface ResidentFacts {
   ready: boolean;
   tended: boolean;
   trust: number;
+  /** How much of its full size it has reached, 0 to 1. */
+  grown: number;
+  coat: Coat;
 }
 
 /** What is going on around the herd this frame, from the scene. */
@@ -243,7 +253,7 @@ export class Livestock {
     mind.facing = { x: Math.cos(turn), y: Math.sin(turn) };
     mind.until = this.scene.time.now + Math.random() * 3500;
     mind.greetAfter = this.scene.time.now + 1500;
-    const resident: Resident = { mind, breed, meta, sprite, shadow, dir: faceOf(mind.facing.x, mind.facing.y), anim: "idle", lying: false, hopAt: 0, bubble: null };
+    const resident: Resident = { mind, breed, meta, sprite, shadow, dir: faceOf(mind.facing.x, mind.facing.y), anim: "idle", lying: false, size: 1, hopAt: 0, bubble: null };
     this.residents.set(id, resident);
     this.herd = [...this.residents.values()].map((r) => r.mind);
     sprite.play({ key: animKey(breed, "idle", resident.dir), repeat: -1 }, true);
@@ -252,11 +262,18 @@ export class Livestock {
 
   /** What the farm says of an animal now. Cheap, and pushed on every unit draw. */
   tell(id: string, facts: ResidentFacts): void {
-    const mind = this.residents.get(id)?.mind;
-    if (!mind) return;
+    const resident = this.residents.get(id);
+    if (!resident) return;
+    const { mind } = resident;
+    resident.size = facts.grown >= 1 ? 1 : NEWBORN + (0.85 - NEWBORN) * facts.grown;
+    const [w, h] = SHADOWS[resident.breed] ?? [16, 5];
+    resident.shadow.setSize(w * resident.size, h * resident.size);
+    if (facts.coat === "plain") resident.sprite.clearTint();
+    else resident.sprite.setTint(COAT_TINT[facts.coat]);
     // A meal or a visit answers the bubble it was showing.
     if ((mind.hungry && !facts.hungry) || (!mind.tended && facts.tended)) mind.cueAfter = 0;
-    Object.assign(mind, facts);
+    const { hungry, ready, tended, trust } = facts;
+    Object.assign(mind, { hungry, ready, tended, trust });
   }
 
   /** Its square moved under it (a round-up settling): it walks over rather than blinking across. */
@@ -563,12 +580,12 @@ export class Livestock {
     } else if (lying) {
       sy = 1 + Math.sin(time / 900 + mind.home.x) * 0.018;
     }
-    const bulk = mind.kind === "pig" && mind.ready ? FULL_FLEECE : 1;
+    const bulk = (mind.kind === "pig" && mind.ready ? FULL_FLEECE : 1) * r.size;
     sprite.setScale(sx * bulk, sy * bulk);
 
     const x = Math.round(mind.x);
     const y = Math.round(mind.y);
-    sortAt(sprite.setPosition(x, y + (meta.foot - foot) + legs - Math.round(lift)), mind.y);
+    sortAt(sprite.setPosition(x, y + Math.round((meta.foot - foot + legs) * r.size) - Math.round(lift)), mind.y);
     r.shadow.setPosition(x, y - 1).setVisible(sprite.visible);
 
     if (r.bubble) {
@@ -579,7 +596,7 @@ export class Livestock {
       } else {
         const rise = reducedMotion ? 0 : age < 60 ? 2 : age < 120 ? 1 : 0;
         const head = meta.w >= 48 ? 34 : meta.w >= 32 ? 24 : 17;
-        r.bubble.image.setPosition(x - 5, y + legs - head - 12 + rise).setAlpha(age > BUBBLE_MS - 180 ? 0.5 : 1);
+        r.bubble.image.setPosition(x - 5, y + legs - Math.round(head * r.size) - 12 + rise).setAlpha(age > BUBBLE_MS - 180 ? 0.5 : 1);
       }
     }
   }
@@ -686,8 +703,11 @@ function clearLine(from: { x: number; y: number }, to: { x: number; y: number },
 }
 
 /** Which livestock breed draws one of the player's animals. Hens, sheep and cattle vary by id so a flock isn't all one colour. */
-export function breedForStock(stock: string, id: string): string | null {
+/** Which drawing an animal wears. A coat is laid over the white one of its kind, where its color reads true. */
+export function breedForStock(stock: string, id: string, coat: Coat = "plain"): string | null {
   const odd = id.charCodeAt(id.length - 1) % 2 === 1;
+  if (coat !== "plain" && stock === "hen") return "hen_white";
+  if (coat !== "plain" && stock === "pig") return "sheep";
   switch (stock) {
     case "hen":
       return odd ? "hen_white" : "hen";

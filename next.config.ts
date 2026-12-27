@@ -89,7 +89,7 @@ const nextConfig: NextConfig = {
   // The dev "N" badge sits bottom-left, right on the farm's Use key, and Playwright's clicks land on it.
   devIndicators: process.env.E2E_NO_DEV_INDICATORS === "1" ? false : undefined,
   // CRITICAL FIX: Unified allowedDevOrigins configuration into the primary NextConfig object structure.
-  allowedDevOrigins: ["192.168.2.144:3000", "192.168.2.144"],
+  allowedDevOrigins: ["192.168.2.144:3000", "192.168.2.144", ...(process.env.STACKACRES_PRACTICE_HOSTS?.split(",") ?? [])],
   outputFileTracingExcludes: {
     "**": [...sharpFiles, ...ogFiles],
   },

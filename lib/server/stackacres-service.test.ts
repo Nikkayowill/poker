@@ -2505,6 +2505,10 @@ describe("the currency wall", () => {
       // Moves no Gold either way: a dog the player owns, moved to another square.
       "move-dog",
       "move-soil-tile-group",
+      // Moves no Gold either way: a name is only words.
+      "name-animal",
+      // SPENDS Gold: two animals paired to have young, refunded if it can't be written.
+      "pair-animals",
       // Moves no Gold either way: turning an order down and drawing another
       // is the release valve on a one-slot board, capped at one a UTC day.
       "pass-contract",
@@ -2592,6 +2596,8 @@ describe("the currency wall", () => {
       "upgrade-axe",
       "upgrade-tool",
       "water",
+      // Moves no Gold either way: the pairing already paid for the young one.
+      "welcome-young",
       "work",
       // Moves no Gold: a swing at what stands on wild land pays the barn.
       "work-land",

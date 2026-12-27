@@ -9,8 +9,8 @@ Every stage is its own pull request and is worth playing without the next. The t
 | # | Stage | What a player gets | Needs a database change | State |
 |---|---|---|---|---|
 | 1 | Living herds | Animals with tempers, and rounding them up on foot. [Design](stackacres-livestock-design.md) | No | #964, waiting to be played |
-| 2 | The hunt | Trail, stalk, shot and score. [Design](stackacres-hunting-design.md) | No | Its own pull request, waiting to be played |
-| 3 | Names, ages and bloodlines | Name an animal. It is born, grows, has its best years and grows old. Breeding seasons fit its life, and young take after both parents | Yes | Next |
+| 2 | The hunt | Trail, stalk, shot and score. [Design](stackacres-hunting-design.md) | No | #965, waiting to be played |
+| 3 | Names, ages and bloodlines | Name an animal. It is born, grows, has its best years and grows old. Breeding seasons fit its life, and young take after both parents. [Design](stackacres-bloodlines-design.md) | Yes | Built, with Kayo's numbers. Waiting to be played |
 | 4 | The farm fair | Judged on looks, temper and care, once a farm season. A good line wins ribbons and better prices for its milk, wool and eggs in the City | Yes | Not started |
 | 5 | Hunting journal | Each animal in the woods is one of a few you come to know: the old stag, the one-eared boar. Sightings, tracks, where they feed and when | Yes | Not started |
 | 6 | Woods that answer back | Hunt one wood too often and it goes quiet. Leave it and it fills up. A salt lick or a patch of clover draws them | Yes | Not started |

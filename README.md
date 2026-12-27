@@ -91,6 +91,12 @@ phone. Allow port 3000 through the computer firewall. PWA installation is not
 required for browser play; service workers are intentionally disabled during
 development.
 
+To try StackAcres with a stocked farm, run `pnpm practice` and open the address
+it prints. It never touches a database, even with a filled `.env.local`, and
+the farm goes away when the server stops. `pnpm practice --phone` also lets a
+phone on the same Wi-Fi in. The clock panel moves a farm through its seasons:
+one hour is four farm days.
+
 For persistent Supabase mode:
 
 1. Create a Supabase project.

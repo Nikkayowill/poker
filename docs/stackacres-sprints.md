@@ -56,6 +56,10 @@ Branch `codex/acres-launch-next`. Keep prices and rewards unchanged while checki
 - [ ] Build a coop, add four adjacent fence sections and buy a hen outright. Feed it, reopen the farm the following day and check progress, Straw and Gold.
 - [ ] Review crop returns, bread costs and offline rent before changing the economy. Keep invitations and public release separate from this preparation.
 
+## Native release preparation · #916
+
+Native background events use the same save queue as web visibility changes. Native purchases stay hidden. Verify landscape, background and resume on a physical device before store submission. The Android emulator preview runs on manual dispatch. See [native release checks](native-app-launch-readiness.md).
+
 ## Kitchen and business expansion
 
 Requested gameplay exception to the launch freeze.

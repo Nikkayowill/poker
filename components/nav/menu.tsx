@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useBrowserPlatform } from "@/components/shell/browser-only";
 import clsx from "clsx";
 import Link from "next/link";
 import { selectSound, tapSound } from "@/lib/audio/ui-sounds";
@@ -33,7 +34,7 @@ const isFocusable = (item: MenuItem) => item.kind !== "separator";
 export function Menu({
   label,
   trigger,
-  items,
+  items: allItems,
   align = "end",
 }: {
   /** Accessible name for the trigger, e.g. "Open player menu". */
@@ -42,6 +43,10 @@ export function Menu({
   items: MenuItem[];
   align?: "start" | "end";
 }) {
+  const platform = useBrowserPlatform();
+  const items = platform === "web" ? allItems : allItems.filter(
+    item => item.kind !== "link" || !/^\/store(?:[/?]|$)/.test(item.href),
+  );
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
   const rootRef = useRef<HTMLDivElement | null>(null);

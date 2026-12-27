@@ -1,5 +1,7 @@
 "use client";
 
+import { BrowserOnly } from "@/components/shell/browser-only";
+
 import { FormEvent, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { Users, X } from "lucide-react";
@@ -468,12 +470,19 @@ export function Lobby({
             </span>
           </button>
 
-          <Link className="hub-tile hub-tile-gold" href="/store/gold" style={tileIndexStyle(4)} onClick={tapSound}>
+          <BrowserOnly fallback={<Link className="hub-tile hub-tile-gold" href="/help" style={tileIndexStyle(4)} onClick={tapSound}>
             <span className="hub-tile-body">
-              <strong>Buy Gold</strong>
-              <small>Optional — never required to play</small>
+              <strong>Account help</strong>
+              <small>Support and privacy</small>
             </span>
-          </Link>
+          </Link>}>
+            <Link className="hub-tile hub-tile-gold" href="/store/gold" style={tileIndexStyle(4)} onClick={tapSound}>
+              <span className="hub-tile-body">
+                <strong>Buy Gold</strong>
+                <small>Optional — never required to play</small>
+              </span>
+            </Link>
+          </BrowserOnly>
 
           {/* Placement is by DOM order, so the order of these tiles is the
               layout. See the cell count above .hub-grid's media queries in

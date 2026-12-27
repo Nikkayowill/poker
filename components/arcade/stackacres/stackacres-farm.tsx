@@ -189,6 +189,7 @@ import { FermentingVatModal, type VatActionResult } from "./FermentingVatModal";
 import { FarmItems } from "./resource-guide-sheet";
 import { StackAcresBarnPanel, barnCardsFor } from "./stackacres-barn-panel";
 import { stackacresExchangeDay } from "@/lib/stackacres/exchange";
+import { COAT_WORDS, KIND_WORDS, coatOf, isKeptAnimal, type HerdBook } from "@/lib/stackacres/bloodlines";
 import { StackAcresLeaveFarm } from "./stackacres-leave-farm";
 import { StackAcresMenuSettings } from "./stackacres-menu-settings";
 import { useFarmSound } from "./stackacres-music-toggle";
@@ -618,6 +619,11 @@ interface StackAcresResponse {
     bonus: number;
     gift: { servings: number; line: string } | null;
   };
+  /** Names, ages and bloodlines (lib/stackacres/bloodlines.ts). Null with no book to read; absent on a predicted patch. */
+  herd?: HerdBook | null;
+  /** Only on `pair-animals` and `welcome-young`: who was paired, and who arrived. */
+  paired?: { names: [string, string]; days: number };
+  born?: { unitId: string; parentId: string };
   /** Set by a `settle-herd` response: who was settled, and how many of them that was today's visit for. */
   herdSettled?: { unitIds: string[]; tended: number; gift: { servings: number; line: string } | null };
   /** The Hunting Tag counter. Absent from a response older than the Deep Woods. */
@@ -1390,6 +1396,7 @@ function StackAcresFarmScreen({
   const [acres, setAcres] = useState<StackAcresAcresView>(() => acresView([]));
   const ownedAcres = useMemo(() => new Set(acres.owned), [acres]);
   const [guardDogs, setGuardDogs] = useState<GuardDog[]>([]);
+  const [herdBook, setHerdBook] = useState<HerdBook | null>(null);
   const [ownsCat, setOwnsCat] = useState(false);
   const [madeGoals, setMadeGoals] = useState<ChapterGoal[]>([]);
   /** Which map squares hold a piece, for the belt's "is there a fence here". */
@@ -2015,6 +2022,7 @@ function StackAcresFarmScreen({
       if (data.rainyDays) weatherDay.current = growDayAt(serverNowMs, held);
       syncClock();
     }
+    if (data.herd !== undefined) setHerdBook(data.herd);
     if (data.axe) setAxe(data.axe);
     if (data.friendship) setFriendship(data.friendship);
     if (data.empire) setEmpire(data.empire);
@@ -2762,6 +2770,20 @@ function StackAcresFarmScreen({
         // see happen, and it happens exactly three times in a farm's life.
         const careGift = body.action === "care" ? data.cared?.gift : body.action === "settle-herd" ? data.herdSettled?.gift : null;
         if (careGift) setRayLine({ text: careGift.line, mood: "happy", nonce: Date.now() });
+        if (body.action === "pair-animals" && data.paired) {
+          const { names, days } = data.paired;
+          goldSound();
+          setLastCollect({ text: `${names[0]} is expecting, in ${days} farm days`, nonce: Date.now() });
+        }
+        if (body.action === "welcome-young" && data.born) {
+          const { unitId } = data.born;
+          const baby = data.herd?.animals.find((animal) => animal.unitId === unitId);
+          const coat = baby ? coatOf(baby.coat) : "plain";
+          if (baby && isKeptAnimal(baby.stock)) {
+            tendSound(baby.stock);
+            setLastCollect({ text: `A new ${KIND_WORDS[baby.stock].young}!${coat === "plain" ? "" : ` And a ${COAT_WORDS[coat].toLowerCase()} coat!`} Tap it in Animals to name it`, nonce: Date.now() });
+          }
+        }
         if (body.action === "settle-herd" && data.herdSettled) {
           const { unitIds, tended } = data.herdSettled;
           setLastCollect({ text: `${unitIds.length} settled${tended > 0 ? ` · ${tended} looked after today` : ""}`, nonce: Date.now() });
@@ -6376,9 +6398,16 @@ function StackAcresFarmScreen({
       {showBarn && (
         <StackAcresBarnPanel
           units={liveUnits}
+          book={herdBook}
+          growDay={growDay}
+          gold={gold}
+          onName={(unitId, name) => { panelSound(); void act({ action: "name-animal", unitId, name }); }}
+          onPair={(unitId, withId) => { void act({ action: "pair-animals", unitId, withId }); }}
+          onWelcome={(unitId) => { void act({ action: "welcome-young", unitId }); }}
+          onGoodbye={(unitId) => { panelSound(); void act({ action: "retire", unitId }); }}
           now={new Date(nowMs)}
           today={barnToday}
-          busy={pendingByPrefix("care")}
+          busy={["care", "pair-animals", "welcome-young", "retire"].some(pendingByPrefix)}
           hasBarn={hasBarn}
           onTend={onTendAnimal}
           onBuyCat={onHomesteadMap && !ownsCat ? () => { void act({ action: "buy-cat" }); } : null}

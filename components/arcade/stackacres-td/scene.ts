@@ -176,7 +176,7 @@ import { SunlightLayer } from "./sunlight-layer";
 import { WaterFilm } from "./water-film";
 import { PeopleLife, greeting } from "./people-life";
 import { RainLayer } from "./rain-layer";
-import { LIVESTOCK_TEXTURE, Livestock, breedForStock, type AreaAnimal, type Roam } from "./livestock";
+import { LIVESTOCK_TEXTURE, Livestock, breedForStock, type AreaAnimal, type ResidentFacts, type Roam } from "./livestock";
 import { NpcWalkers, keepsRoutine } from "./npc-walkers";
 import { GatePointers, type GateTarget } from "./gate-pointers";
 import { SpeechBubbles } from "./npc-speech";
@@ -739,7 +739,12 @@ interface CastRun {
   fish: Phaser.GameObjects.Image | null;
   /** Water dripping off it while he holds it up. */
   drips: Phaser.Time.TimerEvent | null;
+}/** What the farm knows of an animal that changes how it looks or behaves on the map. */
+function factsOf(unit: StackAcresSceneUnit): ResidentFacts {
+  return { hungry: unit.state === "hungry", ready: unit.state === "ready", tended: unit.tended ?? true, trust: unit.trust ?? 0, grown: unit.grown ?? 1, coat: unit.coat ?? "plain" };
 }
+
+
 
 export class TopdownScene extends Phaser.Scene {
   private readonly callbacks: TopdownCallbacks;
@@ -2587,11 +2592,11 @@ export class TopdownScene extends Phaser.Scene {
         if (bedIsWet(unit)) this.wetTiles.add(key);
       }
       const animal = stockZone(unit.stock) === "henhaven" || isHerdStock(unit.stock);
-      const breed = animal ? breedForStock(unit.stock, unit.id) : null;
+      const breed = animal ? breedForStock(unit.stock, unit.id, unit.coat) : null;
       const frame = breed ? `livestock:${breed}` : this.unitFrame(unit);
       const signature = `${frame}|${at.x},${at.y}`;
       const existing = this.unitNodes.get(unit.id);
-      if (breed) this.livestock.tell(unit.id, { hungry: unit.state === "hungry", ready: unit.state === "ready", tended: unit.tended ?? true, trust: unit.trust ?? 0 });
+      if (breed) this.livestock.tell(unit.id, factsOf(unit));
       if (existing?.signature === signature) continue;
       // The same animal on a new square walks there.
       if (breed && existing?.signature.startsWith(`${frame}|`) && this.livestock.rehome(unit.id, at, this.unitRoam(unit, at))) {
@@ -2610,7 +2615,7 @@ export class TopdownScene extends Phaser.Scene {
         : this.keep(this.add.image(at.x, baseY, "common", this.unitFrame(unit)).setOrigin(0.5, 1).setDepth(baseY));
       if (walker && breed && isLivestock(unit.stock)) {
         this.livestock.own(unit.id, unit.stock, breed, walker, this.unitRoam(unit, at));
-        this.livestock.tell(unit.id, { hungry: unit.state === "hungry", ready: unit.state === "ready", tended: unit.tended ?? true, trust: unit.trust ?? 0 });
+        this.livestock.tell(unit.id, factsOf(unit));
       }
       this.unitNodes.set(unit.id, { sprite, signature });
       // A crop this small, on a bed the farmer is standing right next to, is otherwise easy to

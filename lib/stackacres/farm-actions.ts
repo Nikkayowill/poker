@@ -71,6 +71,10 @@ export type Action =
   | { action: "replant"; unitId: string }
   | { action: "feed"; unitId: string }
   | { action: "care"; unitId: string }
+  /** Blank puts back the name it came with (./bloodlines.ts). */
+  | { action: "name-animal"; unitId: string; name: string }
+  | { action: "pair-animals"; unitId: string; withId: string }
+  | { action: "welcome-young"; unitId: string }
   // Feeds the hungry animals in one pen, a serving each, as far as the feed
   // goes. What dropping the feed scoop on a trough sends.
   | { action: "feed-pen"; zone: ZoneId }
@@ -309,6 +313,9 @@ export function unitsBeingCollected(intents: Iterable<string>): Set<string> {
  */
 export function intentOf(body: Action): string {
   if ("venue" in body && body.venue === "bakery") return `bakery:${intentOf({ ...body, venue: "restaurant" })}`;
+  // A second thought about a name, or about who to pair with, is a new ask and never a retry of the last one.
+  if (body.action === "name-animal") return `${body.action}:${body.unitId}:${body.name}`;
+  if (body.action === "pair-animals") return `${body.action}:${body.unitId}:${body.withId}`;
   if ("unitId" in body) return `${body.action}:${body.unitId}`;
   if (body.action === "collect" && body.unitIds && body.unitIds.length > 0) {
     return `${COLLECT_INTENT_PREFIX}${[...body.unitIds].sort().join(",")}`;

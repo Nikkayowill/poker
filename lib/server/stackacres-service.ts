@@ -33,9 +33,23 @@ import {
   isStackAcresUnitHungry,
   isStackAcresUnitReady,
   isUnwateredSeedRow,
+  batchFor,
   toStackAcresUnitSnapshots,
   type StackAcresUnitSnapshot,
 } from "@/lib/stackacres/units";
+import {
+  LIVES,
+  animalNameFrom,
+  isKeptAnimal,
+  matchProblem,
+  pairingPrice,
+  yearOf,
+  youngOf,
+  KIND_WORDS,
+  NAME_MAX,
+  type HerdBook,
+  type HerdRecord,
+} from "@/lib/stackacres/bloodlines";
 import { STACKACRES_YIELDS, baseYieldQuantity, type StackAcresItem } from "@/lib/stackacres/items";
 import {
   MARKET_ANIMAL_NOT_COLLECTED,
@@ -46,7 +60,6 @@ import {
 } from "@/lib/stackacres/sale-barn";
 import { stackacresExchangeDay } from "@/lib/stackacres/exchange";
 import {
-  animalNameFor,
   applyCare,
   barnComfort,
   BARN_CAPACITY_BONUS,
@@ -55,6 +68,8 @@ import {
   careGiftFor,
   hasCaredToday,
   isTendable,
+  liveCareStreak,
+  unitName,
   type AnimalCare,
 } from "@/lib/stackacres/barn";
 import {
@@ -151,6 +166,8 @@ import {
   moveStackAcresGuardDog as moveGuardDogRow,
   stackAcresGuardDogFromBatchRow,
 } from "./stackacres-guard-dog-store";
+import { keepStackAcresHerd, nameStackAcresAnimal, pairStackAcresAnimals, welcomeStackAcresYoung, type StoredHerd } from "./stackacres-herd-book-store";
+import { arrivalOf, herdBookView, keepHerd, readHerd, recordsOf, withLives } from "./stackacres-herd-book-service";
 import {
   STACKACRES_EQUIPMENT_DEFS,
   HOE_NEEDED,
@@ -846,6 +863,8 @@ export class StackAcresRequestError extends ArcadeRequestError<StackAcresRoundSn
 
 export interface StackAcresView {
   units: StackAcresUnitSnapshot[];
+  /** Names, ages and bloodlines (lib/stackacres/bloodlines.ts). Null while there is no book to read. */
+  herd: HerdBook | null;
   profile: PlayerProfile;
   feed: number;
   /** Water left in the watering can (lib/stackacres/water-can.ts). */
@@ -1199,12 +1218,24 @@ async function snapshots(profileId: string, now: Date): Promise<StackAcresRoundS
   // Comfort is read here too, not just in `view`: a refusal's round repaints
   // the farm, and a Barn farm whose refusal round said an animal was hungry
   // while the next full view said it was not would flicker on every refusal.
-  const [irrigatedUnitIds, comfort, away] = await Promise.all([
+  const [irrigatedUnitIds, comfort, away, herd] = await Promise.all([
     irrigatedUnitIdsFor(profileId, rows),
     barnComfortFor(profileId),
     herdAwayFor(profileId, rows, now),
+    readHerd(profileId),
   ]);
-  return { units: toStackAcresUnitSnapshots(rows, now, day, irrigatedUnitIds, comfort, away), revision };
+  return { units: toStackAcresUnitSnapshots(withLives(rows, herd), now, day, irrigatedUnitIds, comfort, away), revision };
+}
+
+/** The farm's units with what the herd book says of each laid over them (./stackacres-herd-book-service.ts). */
+async function rowsWithLives(profileId: string): Promise<StoredStackAcresUnit[]> {
+  const [rows, herd] = await Promise.all([listStackAcresUnits(profileId), readHerd(profileId)]);
+  return withLives(rows, herd);
+}
+
+async function animalNameOf(profileId: string, unit: StoredStackAcresUnit): Promise<string> {
+  const herd = await readHerd(profileId);
+  return unitName({ ...unit, life: withLives([unit], herd)[0].life });
 }
 
 /** Whether each secret item has ever been donated (see `readStackAcresMuseum`
@@ -1312,7 +1343,7 @@ async function view(profile: PlayerProfile, now: Date, placeholderRevision = 0):
   // called a second time here, or every live-Supabase view() pays for a
   // real, wasted extra round trip whose result nothing reads.
   // Equipment, sprinklers and skills are read on their own too: their tables are newer than the batch RPC.
-  const [batch, stoneNodeRows, fallback, equipment, storedHand, sprinklers, skills, paths, storedHunt, storedLounge, storedRestaurant, storedBakery, filledSupply, revival, housing] = await Promise.all([
+  const [batch, stoneNodeRows, fallback, equipment, storedHand, sprinklers, skills, paths, storedHunt, storedLounge, storedRestaurant, storedBakery, filledSupply, revival, housing, storedHerd] = await Promise.all([
     supabase ? readStackAcresBatch(profile.id, day) : Promise.resolve(null),
     readAllStoneNodes(now),
     supabase
@@ -1375,6 +1406,7 @@ async function view(profile: PlayerProfile, now: Date, placeholderRevision = 0):
     listStackAcresFilledSupply(profile.id),
     readStackAcresRevival(profile.id),
     readCityHomes(profile.id),
+    readHerd(profile.id),
   ]);
 
   let rows: StoredStackAcresUnit[];
@@ -1528,10 +1560,13 @@ async function view(profile: PlayerProfile, now: Date, placeholderRevision = 0):
     friendship[npc] = friendshipView(npc, storedFriendships[index], now);
   });
   const comfort = farmComfort(machineRows.map((row) => row.kind));
+  const growDay = growDayAt(now.getTime(), clockOffset);
+  // Only an action keeps the book: looking at a farm is not a day spent on it.
+  const herd = scope && scope.profileId === profile.id ? await keepHerd(profile.id, storedHerd, rows, growDay) : storedHerd;
   const units = toStackAcresUnitSnapshots(
-    rows,
+    withLives(rows, herd),
     now,
-    growDayAt(now.getTime(), clockOffset),
+    growDay,
     irrigatedUnitIds,
     comfort,
     await herdAwayFor(profile.id, rows, now, fences, guardDogs),
@@ -1566,6 +1601,7 @@ async function view(profile: PlayerProfile, now: Date, placeholderRevision = 0):
   });
   return {
     units,
+    herd: herdBookView(herd, rows),
     profile,
     feed,
     water,
@@ -1917,6 +1953,12 @@ export type StackAcresActionResult = StackAcresView & {
     bonus: number;
     gift: { servings: number; line: string } | null;
   };
+  /** Set by `nameStackAcresAnimalFor`: what the animal is called now. */
+  named?: { unitId: string; name: string };
+  /** Set by `pairStackAcresAnimalsFor`: who was paired, and the farm days until their young one is due. */
+  paired?: { unitId: string; withId: string; names: [string, string]; days: number };
+  /** Set by `welcomeStackAcresYoungFor`: the new arrival. */
+  born?: { unitId: string; parentId: string };
   /** Set by `settleStackAcresHerd`: who was settled, how many of them that was today's visit for, and Ray's gift if it earned one. */
   herdSettled?: { unitIds: string[]; tended: number; gift: { servings: number; line: string } | null };
   /** Set by `startStackAcresHunt` to the animal the woods turned up. The
@@ -1965,6 +2007,7 @@ export type StackAcresActionResult = StackAcresView & {
 const VIEW_KEYS: ReadonlySet<string> = new Set(
   Object.keys({
     units: true,
+    herd: true,
     profile: true,
     feed: true,
     water: true,
@@ -3677,7 +3720,8 @@ async function runFeedSilo(profileId: string, now: Date): Promise<number> {
   if (budget === 0) return 0;
 
   const [units, inventory, feed] = await Promise.all([
-    listStackAcresUnits(profileId),
+    // One growing up or at rest eats nothing.
+    rowsWithLives(profileId).then((rows) => rows.filter((row) => !row.life?.idle)),
     readStackAcresInventory(profileId),
     readStackAcresFeed(profileId),
   ]);
@@ -3760,6 +3804,13 @@ export async function feedStackAcres(
   const unit = await getStackAcresUnit(profile.id, unitId);
   if (!unit || unit.status !== "working") {
     throw new StackAcresRequestError("Nothing here eats.", 404, {
+      round: await snapshots(profile.id, now),
+    });
+  }
+
+  const idle = withLives([unit], await readHerd(profile.id))[0].life?.idle;
+  if (idle) {
+    throw new StackAcresRequestError(idle === "young" ? "It feeds itself while it's growing up." : "It has earned its rest and looks after itself.", 409, {
       round: await snapshots(profile.id, now),
     });
   }
@@ -3870,7 +3921,7 @@ export async function feedStackAcresPen(
   }
 
   const comfort = await barnComfortFor(profile.id);
-  const hungry = (await listStackAcresUnits(profile.id))
+  const hungry = (await rowsWithLives(profile.id))
     .filter((row) => stockZone(row.stock) === zone && isStackAcresUnitHungry(row, now, comfort))
     .sort((a, b) => {
       const ea = effectiveStackAcresCycle(a, now, comfort);
@@ -4049,9 +4100,10 @@ export async function careForStackAcresAnimal(
     careStreak: unit.careStreak ?? 0,
     careBonus: unit.careBonus ?? 0,
   };
+  const name = await animalNameOf(profile.id, unit);
   if (hasCaredToday(stored, today)) {
     throw new StackAcresRequestError(
-      `${animalNameFor(unit.id, unit.stock)} has already had your time today.`,
+      `${name} has already had your time today.`,
       409,
       { round: await snapshots(profile.id, now) },
     );
@@ -4064,7 +4116,7 @@ export async function careForStackAcresAnimal(
     // the check above. Both mean the same thing to the player, and neither
     // spent anything, so there is nothing to refund.
     throw new StackAcresRequestError(
-      `${animalNameFor(unit.id, unit.stock)} has already had your time today.`,
+      `${name} has already had your time today.`,
       409,
       { round: await snapshots(profile.id, now) },
     );
@@ -4077,12 +4129,150 @@ export async function careForStackAcresAnimal(
     ...(await view(profile, now)),
     cared: {
       unitId: unit.id,
-      name: animalNameFor(unit.id, unit.stock),
+      name,
       streak: next.careStreak,
       bonus: next.careBonus,
       gift,
     },
   };
+}
+
+/** Why there is nothing to collect from one that is not at work. */
+const IDLE_MESSAGES: Readonly<Record<"young" | "resting", (name: string) => string>> = {
+  young: (name) => `${name} is still growing up.`,
+  resting: (name) => `${name} has earned a rest.`,
+};
+
+const NO_HERD_BOOK = "The herd book isn't open yet.";
+
+/** The farm's animals and its book, both brought up to this moment, for an action about them. */
+async function openHerdBook(profileId: string, now: Date): Promise<{ rows: StoredStackAcresUnit[]; herd: StoredHerd; records: Map<string, HerdRecord>; growDay: number }> {
+  const [rows, read, growDay] = await Promise.all([listStackAcresUnits(profileId), readHerd(profileId), farmGrowDay(profileId, now)]);
+  const herd = await keepHerd(profileId, read, rows, growDay);
+  if (!herd) throw new StackAcresRequestError(NO_HERD_BOOK, 503, { round: await snapshots(profileId, now) });
+  return { rows, herd, records: new Map(recordsOf(herd, rows).map((record) => [record.unitId, record])), growDay };
+}
+
+/**
+ * Names an animal. Costs nothing, and a blank puts back the name it came with.
+ *
+ * The text is the player's own, so it is cleaned and bounded here whatever the
+ * browser sent (`animalNameFrom`). Nobody but its owner is ever shown it: an
+ * animal is only drawn on the farm it lives on.
+ */
+export async function nameStackAcresAnimalFor(
+  token: string,
+  input: { unitId: string; name: string },
+  now = new Date(),
+): Promise<StackAcresActionResult> {
+  const unitId = parseUnitId(input.unitId);
+  const profile = await ensureProfile(token);
+  const name = animalNameFrom(input.name);
+  if (name === null) {
+    throw new StackAcresRequestError(`Use up to ${NAME_MAX} characters, with at least one letter or number.`, 400, { round: await snapshots(profile.id, now) });
+  }
+  const { rows, records, growDay } = await openHerdBook(profile.id, now);
+  const row = rows.find((candidate) => candidate.id === unitId);
+  if (!row || !isTendable(row)) {
+    throw new StackAcresRequestError("There is nobody here to name.", 404, { round: await snapshots(profile.id, now) });
+  }
+  // A leased animal, a hog or a steer has no page until somebody names it.
+  if (!records.has(unitId)) await keepStackAcresHerd(profile.id, growDay, [arrivalOf(row)]);
+  if (!(await nameStackAcresAnimal(profile.id, unitId, name === "" ? null : name))) {
+    throw new StackAcresRequestError("That moved on.", 409, { round: await snapshots(profile.id, now) });
+  }
+  return { ...(await view(profile, now)), named: { unitId, name: name === "" ? unitName({ ...row, life: undefined }) : name } };
+}
+
+/**
+ * Pairs two animals to have young. A SINK: the Gold leaves first and comes back
+ * if the write does not land, the order every purchase here keeps. The rules
+ * (season, age, kin, today's visit) are `matchProblem`'s; the database holds the
+ * one a race could break, a pairing each a farm year.
+ */
+export async function pairStackAcresAnimalsFor(
+  token: string,
+  input: { unitId: string; withId: string },
+  now = new Date(),
+): Promise<StackAcresActionResult> {
+  const [unitId, withId] = [parseUnitId(input.unitId), parseUnitId(input.withId)];
+  const profile = await ensureProfile(token);
+  const today = stackacresExchangeDay(now);
+  const { rows, herd, records, growDay } = await openHerdBook(profile.id, now);
+  const [a, b] = [records.get(unitId), records.get(withId)];
+  if (!a || !b || !isKeptAnimal(a.stock)) {
+    throw new StackAcresRequestError("Pick two of your own animals.", 404, { round: await snapshots(profile.id, now) });
+  }
+  const rowOf = new Map(rows.map((row) => [row.id, row]));
+  const nameOf = (record: HerdRecord) => record.name ?? unitName({ id: record.unitId, stock: rowOf.get(record.unitId)!.stock });
+  const problem = matchProblem(a, b, { days: herd.days, growDay, tended: (id) => rowOf.get(id)?.caredOn === today, nameOf });
+  if (problem) throw new StackAcresRequestError(problem, 409, { round: await snapshots(profile.id, now) });
+
+  const price = pairingPrice(a.stock);
+  const debited = await spendGoldByProfile(profile.id, price);
+  if (!debited) {
+    throw new StackAcresRequestError(`Pairing them costs ${price.toLocaleString()} Gold.`, 400, { round: await snapshots(profile.id, now) });
+  }
+  let paired = false;
+  try {
+    paired = await pairStackAcresAnimals(profile.id, unitId, withId, LIVES[a.stock].carryDays, yearOf(growDay));
+  } catch (error) {
+    // A lost answer may have landed. The book says which, and only a pairing that is not there is refunded.
+    paired = (await readHerd(profile.id))?.animals.find((animal) => animal.unitId === unitId)?.expecting?.withId === withId;
+    if (!paired) {
+      await refundGold(profile.id, price);
+      throw error;
+    }
+  }
+  if (!paired) {
+    await refundGold(profile.id, price);
+    throw new StackAcresRequestError("That moved on.", 409, { round: await snapshots(profile.id, now) });
+  }
+  return { ...(await view(debited, now)), paired: { unitId, withId, names: [nameOf(a), nameOf(b)], days: LIVES[a.stock].carryDays } };
+}
+
+/**
+ * Brings home the young one a parent is due. Free: the pairing paid for it. It
+ * takes a place in the pen like any other, so a full one keeps the parent
+ * waiting, and nothing is lost by waiting.
+ *
+ * What it is made of is rolled here, once, and written with it.
+ */
+export async function welcomeStackAcresYoungFor(token: string, input: { unitId: string }, now = new Date()): Promise<StackAcresActionResult> {
+  const unitId = parseUnitId(input.unitId);
+  const profile = await ensureProfile(token);
+  const today = stackacresExchangeDay(now);
+  const { rows, herd, records } = await openHerdBook(profile.id, now);
+  const parent = records.get(unitId);
+  const row = rows.find((candidate) => candidate.id === unitId);
+  if (!parent?.expecting || !row || !isKeptAnimal(row.stock)) {
+    throw new StackAcresRequestError("There is no young one due.", 404, { round: await snapshots(profile.id, now) });
+  }
+  if (parent.expecting.dueOn > herd.days) {
+    throw new StackAcresRequestError("Not yet. Give it a few more days.", 409, { round: await snapshots(profile.id, now) });
+  }
+  const other = [...herd.animals, ...herd.gone].find((animal) => animal.unitId === parent.expecting!.withId) ?? parent;
+  const wellCared = [unitId, other.unitId].every((id) => {
+    const cared = rows.find((candidate) => candidate.id === id);
+    return cared ? liveCareStreak({ caredOn: cared.caredOn ?? null, careStreak: cared.careStreak ?? 0, careBonus: 0 }, today) >= 7 : false;
+  });
+  const def = STACKACRES_CATALOGUE[row.stock];
+  const words = KIND_WORDS[row.stock];
+  const born = await welcomeStackAcresYoung(profile.id, row, await capacityFor(profile.id, row.stock), {
+    stake: def.seedCost,
+    yieldQuantity: baseYieldQuantity(row.stock),
+    startedAt: now,
+    readyAt: new Date(now.getTime() + def.durationMs),
+    ...youngOf(parent, other, wellCared, secureRandom),
+  });
+  if (born === "no-room") {
+    throw new StackAcresRequestError(`There's no room for a ${words.young} yet. Make a space and it will be here.`, 409, { round: await snapshots(profile.id, now) });
+  }
+  if (born === "not-due") {
+    throw new StackAcresRequestError("That moved on.", 409, { round: await snapshots(profile.id, now) });
+  }
+  await standBeside(profile.id, born.unitId, row);
+  return { ...(await view(profile, now)), born: { unitId: born.unitId, parentId: unitId } };
 }
 
 /**
@@ -5031,6 +5221,63 @@ export async function placeStackAcresAnimal(
   return view(profile, now);
 }
 
+/** The ground of one map as the herd is set down on it, and whether a square will take an animal with `held` already taken. */
+async function herdGroundFor(profileId: string, area: "homestead" | "empire") {
+  const [units, beds, fences, dogs, greenhouse, buildings, obstacleStates] = await Promise.all([
+    listStackAcresUnits(profileId),
+    listStackAcresSoilTiles(profileId),
+    listStackAcresFences(profileId),
+    listStackAcresGuardDogs(profileId),
+    readStackAcresGreenhouse(profileId),
+    listEmpireBuildings(profileId),
+    area === "empire" ? listStackAcresLandObstacleStates(profileId) : Promise.resolve({} as Record<string, LandObstacleState>),
+  ]);
+  const built = builtSquares(buildings);
+  const bedKeys = new Set(
+    beds.map((bed) => {
+      const { mx, my } = soilToMapTile(bed.tx, bed.ty);
+      return herdKey(mx, my);
+    }),
+  );
+  const fenceKeys = new Set(fences.map((piece) => herdKey(piece.tx, piece.ty)));
+  const fits = (tx: number, ty: number, held: ReadonlySet<string>): boolean => {
+    if (built.has(`${tx},${ty}`)) return false;
+    if (area === "homestead" && greenhouseCovers(greenhouse, tx, ty)) return false;
+    if (area === "empire") {
+      const obstacle = farFieldObstacleOnMapTile(tx - FAR_FIELD_MAP_X, ty);
+      if (obstacle && !obstacleStates[obstacle.id]?.clearedAt) return false;
+    }
+    return herdPlacementProblem(tx, ty, { beds: bedKeys, fences: fenceKeys, animals: held }, area) === null;
+  };
+  return { units, dogs, fits };
+}
+
+/** How far from its parent a young one may be set down, in squares. */
+const BESIDE_REACH = 4;
+
+/**
+ * Stands a new young one on the nearest open square to its parent. Best effort:
+ * it is already born, so a crowded yard only means the player sets it down
+ * themselves, like an animal just bought.
+ */
+async function standBeside(profileId: string, unitId: string, parent: StoredStackAcresUnit): Promise<void> {
+  const { mapTx, mapTy } = parent;
+  if (!isHerdStock(parent.stock) || mapTx == null || mapTy == null) return;
+  try {
+    const { units, dogs, fits } = await herdGroundFor(profileId, mapTx >= FAR_FIELD_MAP_X ? "empire" : "homestead");
+    const held = new Set([...herdSquares(units), ...dogSquares(dogs)]);
+    const near: { tx: number; ty: number; far: number }[] = [];
+    for (let dy = -BESIDE_REACH; dy <= BESIDE_REACH; dy += 1) {
+      for (let dx = -BESIDE_REACH; dx <= BESIDE_REACH; dx += 1) near.push({ tx: mapTx + dx, ty: mapTy + dy, far: Math.hypot(dx, dy) });
+    }
+    for (const { tx, ty } of near.sort((a, b) => a.far - b.far)) {
+      if (fits(tx, ty, held) && (await setStackAcresUnitPosition(profileId, unitId, { tx, ty })) === "ok") return;
+    }
+  } catch (error) {
+    console.error("stackacres.young_not_placed", { profileId, unitId, error });
+  }
+}
+
 /**
  * The end of a round-up (lib/stackacres/herd-mind.ts): each animal is set down on the square the player drove
  * it to, and counts as looked after today.
@@ -5053,23 +5300,7 @@ export async function settleStackAcresHerd(
   const profile = await ensureProfile(token);
   const area = input.area ?? "homestead";
   const offset = area === "empire" ? FAR_FIELD_MAP_X : 0;
-  const [units, beds, fences, dogs, greenhouse, buildings, obstacleStates] = await Promise.all([
-    listStackAcresUnits(profile.id),
-    listStackAcresSoilTiles(profile.id),
-    listStackAcresFences(profile.id),
-    listStackAcresGuardDogs(profile.id),
-    readStackAcresGreenhouse(profile.id),
-    listEmpireBuildings(profile.id),
-    area === "empire" ? listStackAcresLandObstacleStates(profile.id) : Promise.resolve({} as Record<string, LandObstacleState>),
-  ]);
-  const built = builtSquares(buildings);
-  const bedKeys = new Set(
-    beds.map((bed) => {
-      const { mx, my } = soilToMapTile(bed.tx, bed.ty);
-      return herdKey(mx, my);
-    }),
-  );
-  const fenceKeys = new Set(fences.map((piece) => herdKey(piece.tx, piece.ty)));
+  const { units, dogs, fits: fitsGround } = await herdGroundFor(profile.id, area);
 
   const byId = new Map(units.map((unit) => [unit.id, unit]));
   const moving = new Map<string, { unit: StoredStackAcresUnit; tx: number; ty: number }>();
@@ -5088,15 +5319,7 @@ export async function settleStackAcresHerd(
   const leaveBe = (move: { unit: StoredStackAcresUnit }) => {
     if (move.unit.mapTx != null && move.unit.mapTy != null) held.add(herdKey(move.unit.mapTx, move.unit.mapTy));
   };
-  const fits = ({ tx, ty }: { tx: number; ty: number }) => {
-    if (built.has(`${tx},${ty}`)) return false;
-    if (area === "homestead" && greenhouseCovers(greenhouse, tx, ty)) return false;
-    if (area === "empire") {
-      const obstacle = farFieldObstacleOnMapTile(tx - offset, ty);
-      if (obstacle && !obstacleStates[obstacle.id]?.clearedAt) return false;
-    }
-    return herdPlacementProblem(tx, ty, { beds: bedKeys, fences: fenceKeys, animals: held }, area) === null;
-  };
+  const fits = ({ tx, ty }: { tx: number; ty: number }) => fitsGround(tx, ty, held);
   // Whoever cannot land keeps the square they had, so nobody else may take it. That can turn down one more, so go round until it stops.
   let waiting = [...moving.values()];
   for (let turned = true; turned; ) {
@@ -7018,7 +7241,7 @@ export async function harvestStackAcres(
   // The Feed Silo settles first, so an animal it would have fed on time is
   // collected on time rather than refused as hungry.
   await runFeedSilo(profile.id, now);
-  const rows = await listStackAcresUnits(profile.id);
+  const rows = await rowsWithLives(profile.id);
   // A piped crop is never dry, so it ripens on its own clock; without this it
   // read as dry and could not be brought in.
   const irrigated = await irrigatedUnitIdsFor(profile.id, rows);
@@ -7053,6 +7276,9 @@ export async function harvestStackAcres(
       if (isMarketLivestock(row.stock)) {
         throw new StackAcresRequestError(MARKET_ANIMAL_NOT_COLLECTED, 409, { round: await roundNow() });
       }
+      if (row.life?.idle) {
+        throw new StackAcresRequestError(IDLE_MESSAGES[row.life.idle](unitName(row)), 409, { round: await roundNow() });
+      }
       const wandered = away.get(row.id);
       if (wandered) throw new StackAcresRequestError(HERD_AWAY_MESSAGES[wandered], 409, { round: await roundNow() });
       if (isStackAcresUnitHungry(row, now, comfort)) {
@@ -7084,8 +7310,9 @@ export async function harvestStackAcres(
     // catalogue, plus whatever this cycle's feeding and daily tending earned
     // on top. `careBonus` is clamped to CARE_BONUS_CAP at every write and by
     // a CHECK constraint besides, so this sum has a hard ceiling that does
-    // not depend on how often the player tended.
-    yieldQuantity: row.yieldQuantity + row.feedBonus + (row.careBonus ?? 0),
+    // not depend on how often the player tended. Its blood and its age come
+    // last (`batchFor`): at most two more, and never the last one taken away.
+    yieldQuantity: batchFor(row),
   });
 
   const planned = settleHarvest(ready.map(candidateOf));
@@ -7134,7 +7361,7 @@ export async function harvestStackAcres(
   // Silo, a pipe watering it) and still be ready. Read those again and try
   // once more; one another harvest took is no longer working and is skipped.
   if (lost.length > 0) {
-    const fresh = await listStackAcresUnits(profile.id);
+    const fresh = await rowsWithLives(profile.id);
     for (const was of lost) {
       const row = fresh.find((candidate) => candidate.id === was.id);
       if (row && isStackAcresUnitReady(row, now, day, irrigated.has(row.id), comfort)) await settle(row);

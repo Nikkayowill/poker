@@ -633,13 +633,25 @@
 }
 
 .sa-cast-meter-bar {
-  width: 58px;
-  height: 12px;
+  position: relative;
+  width: 92px;
+  height: 16px;
   padding: 2px;
   border: 2px solid var(--sa-ink);
-  border-radius: 3px;
-  background: var(--sa-cream);
-  box-shadow: 0 2px 0 rgba(20, 12, 28, .45);
+  border-radius: 4px;
+  background: #14222f;
+  box-shadow: inset 0 0 0 1px #d79c39, 0 2px 0 rgba(20, 12, 28, .45);
+}
+
+/* The gold end of the bar: let go in here for a perfect cast (PERFECT_CAST in lib/stackacres/fishing.ts). */
+.sa-cast-meter-bar::after {
+  content: "";
+  position: absolute;
+  inset: 2px 2px 2px auto;
+  width: 5px;
+  border-left: 1px solid var(--sa-ink);
+  background: #ffe07a;
+  opacity: .85;
 }
 
 .sa-cast-meter-fill {
@@ -647,6 +659,7 @@
   height: 100%;
   border-radius: 1px;
   background: hsl(0 75% 48%);
+  box-shadow: inset 0 3px 0 rgba(255, 255, 255, .35), inset 0 -2px 0 rgba(20, 12, 28, .25);
 }
 
 .sa-cast-meter.is-full .sa-cast-meter-bar {

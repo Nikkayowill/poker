@@ -50,6 +50,7 @@ import {
   castApex,
   castHeadroom,
   castPowerAt,
+  besideBoats,
   castReach,
   castSideFor,
   isCancellable,
@@ -4606,7 +4607,7 @@ export class TopdownScene extends Phaser.Scene {
     const bank = this.bankUnderFoot();
     const usual = castReach(run.power);
     const reach = bank ? bankReach(bank, usual) : run.shore ? shoreReach(run.shore, usual) : usual;
-    const spot = bobberSpot(this.pos, run.side, reach);
+    const spot = besideBoats(this.areaName, bobberSpot(this.pos, run.side, reach));
     const flight = fishFlight(tip, spot, castApex(reach), CAST_GRAVITY);
     run.bobber.setPosition(tip.x, tip.y).setDepth(this.player.depth + 0.4).setVisible(true);
     run.line = createRope(tip, tip, 0.5);

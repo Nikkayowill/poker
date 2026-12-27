@@ -11,6 +11,7 @@ import {
   CAST_MIN_REACH,
   CAST_SWEEP_MS,
   ROD_TIP,
+  besideBoats,
   bobberSpot,
   castPowerAt,
   castReach,
@@ -178,5 +179,14 @@ describe("the power bar", () => {
     expect(castReach(0)).toBe(CAST_MIN_REACH);
     expect(castReach(1)).toBe(CAST_MAX_REACH);
     expect(castReach(0.5)).toBeGreaterThan(castReach(0.4));
+  });
+});
+
+describe("besideBoats", () => {
+  it("drops the float in the water below a moored boat, and leaves any other spot alone", () => {
+    expect(besideBoats("homestead", { x: 340, y: 90 })).toEqual({ x: 340, y: 106 });
+    expect(besideBoats("homestead", { x: 300, y: 90 })).toEqual({ x: 300, y: 90 });
+    expect(besideBoats("city", { x: 880, y: 950 })).toEqual({ x: 880, y: 968 });
+    expect(besideBoats("nowhere", { x: 340, y: 90 })).toEqual({ x: 340, y: 90 });
   });
 });

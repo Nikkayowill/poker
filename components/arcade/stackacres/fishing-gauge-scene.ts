@@ -300,7 +300,7 @@ export class FishingGaugeScene extends Phaser.Scene {
     const { h } = this;
     this.surface = Math.round(Math.max(26, h * 0.12) + this.safe.top);
     this.ceilY = this.surface + 12;
-    this.floorY = Math.round(h - Math.max(26, this.safe.bottom + 20));
+    this.floorY = Math.round(h - Math.max(34, this.safe.bottom + 28));
     // Upright, the tube stands to the left of the net, so the net sits a little right of the middle.
     this.centreX = Math.round(this.w * (this.w < 260 ? 0.56 : 0.5));
     const art = fishArt[this.options.species];
@@ -510,13 +510,13 @@ export class FishingGaugeScene extends Phaser.Scene {
     const { netW, centreX } = this;
     const left = centreX - netW / 2;
     this.netGlow = this.keep(this.add.rectangle(left, 0, netW, 10, 0xfff2b0, 0).setOrigin(0, 0).setDepth(6));
-    this.netMesh = this.keep(this.add.tileSprite(left, 0, netW, 10, "sa-water", "mesh").setOrigin(0, 0).setDepth(7.6));
-    this.netFloats = this.keep(this.add.tileSprite(left, 0, netW, 9, "sa-water", "cork").setOrigin(0, 0.5).setDepth(7.8));
-    this.netLeads = this.keep(this.add.tileSprite(left, 0, netW, 7, "sa-water", "lead").setOrigin(0, 0.5).setDepth(7.8));
+    this.netMesh = this.keep(this.add.tileSprite(left, 0, netW, 10, "sa-water", "mesh").setOrigin(0, 0).setDepth(8.9));
+    this.netFloats = this.keep(this.add.tileSprite(left, 0, netW, 9, "sa-water", "cork").setOrigin(0, 0.5).setDepth(9));
+    this.netLeads = this.keep(this.add.tileSprite(left, 0, netW, 7, "sa-water", "lead").setOrigin(0, 0.5).setDepth(9));
     this.netPoles = [left, left + netW].flatMap((x) => [
-      this.keep(this.add.image(x, 0, "sa-water", "pole").setOrigin(0.5, 0).setDepth(7.9)),
-      this.keep(this.add.image(x, 0, "sa-water", "cap").setOrigin(0.5, 0.5).setDepth(7.95)),
-      this.keep(this.add.image(x, 0, "sa-water", "cap").setOrigin(0.5, 0.5).setDepth(7.95)),
+      this.keep(this.add.image(x, 0, "sa-water", "pole").setOrigin(0.5, 0).setDepth(9.05)),
+      this.keep(this.add.image(x, 0, "sa-water", "cap").setOrigin(0.5, 0.5).setDepth(9.1)),
+      this.keep(this.add.image(x, 0, "sa-water", "cap").setOrigin(0.5, 0.5).setDepth(9.1)),
     ]);
   }
 
@@ -591,7 +591,7 @@ export class FishingGaugeScene extends Phaser.Scene {
     const padW = Math.round(say.displayWidth + 16);
     const padH = Math.round(say.displayHeight + 8);
     this.plate(pad, -Math.round(padW / 2), -Math.round(padH / 2), padW, padH);
-    this.hint = this.keep(this.add.container(this.centreX, Math.round(this.h - padH / 2 - 5 - safe.bottom), [pad, say]));
+    this.hint = this.keep(this.add.container(this.centreX, Math.round((this.surface + safe.top) / 2), [pad, say]));
     this.hud.add(this.hint);
 
     this.alertMark = this.words(0, 0, "!", 34, "#ffd84a", 6).setOrigin(0.5, 1).setDepth(19).setVisible(false);
@@ -819,7 +819,7 @@ export class FishingGaugeScene extends Phaser.Scene {
     const covering = gaugeOverlap(state) > 0 && !this.outcome;
     this.glow += ((covering ? 1 : 0) - this.glow) * Math.min(1, dt * 12);
     const high = Math.round(state.barSpan * (this.floorY - this.ceilY));
-    // A dropped net sinks into the bed. Its floats stay in sight, so there is always something to raise.
+    // A dropped net sinks below the fish and lies on the bed, in front of it, so there is always something to raise.
     const top = Math.min(this.floorY - 5, Math.round(this.yFor(state.barPos + state.barSpan) + this.netLift));
     const left = Math.round(centreX - netW / 2);
     const warm = Phaser.Display.Color.Interpolate.ColorWithColor(
@@ -902,7 +902,8 @@ export class FishingGaugeScene extends Phaser.Scene {
     const wanted = !this.outcome && (this.heldMs < 900 || this.idleMs > 2_200);
     this.hint.setAlpha(Phaser.Math.Clamp(this.hint.alpha + (wanted ? delta : -delta) / 220, 0, 1));
     const nudge = !this.holding && !this.options.reducedMotion ? Math.round(Math.abs(Math.sin(time / 320)) * 2) : 0;
-    this.hint.setY(Math.round(this.h - 16 - this.safe.bottom) - nudge);
+    // Up in the sky, clear of the fish and the net it is talking about.
+    this.hint.setY(Math.round((this.surface + this.safe.top) / 2) - nudge);
   }
 
   // ------------------------------------------------------------------- effects

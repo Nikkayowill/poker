@@ -142,6 +142,21 @@ export function castSideFor(standX: number, waterX: number): CastSide {
   return waterX <= standX ? "left" : "right";
 }
 
+/** The boats moored by the fishing spots, in map px. Homestead's is painted into the ground; the City's are props. */
+const MOORED: Readonly<Record<string, readonly { left: number; right: number; top: number; bottom: number }[]>> = {
+  homestead: [{ left: 326, right: 384, top: 74, bottom: 106 }],
+  city: [
+    { left: 708, right: 764, top: 902, bottom: 936 },
+    { left: 848, right: 922, top: 934, bottom: 968 },
+  ],
+};
+
+/** The same spot, or the water just below the boat it would have landed in. */
+export function besideBoats(area: string, spot: { x: number; y: number }): { x: number; y: number } {
+  const boat = MOORED[area]?.find((b) => spot.x > b.left && spot.x < b.right && spot.y > b.top && spot.y < b.bottom);
+  return boat ? { x: spot.x, y: boat.bottom } : spot;
+}
+
 /** Where the float lands, `reach` map pixels out on the side he cast to (`castReach`). */
 export function bobberSpot(stand: { x: number; y: number }, side: CastSide, reach: number): { x: number; y: number } {
   if (side === "up" || side === "down") return { x: stand.x, y: stand.y + FLOAT_DY + (side === "up" ? -reach : reach) };

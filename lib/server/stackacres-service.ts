@@ -128,6 +128,7 @@ import { FAR_FIELD_MAP_X } from "@/lib/stackacres/far-field-ground";
 import { farFieldObstacleKeys, farFieldObstacleOnMapTile } from "@/lib/stackacres/far-field-obstacles";
 import { farFieldBedKeys, isHoeableSoilTile, isWildSoilTile, mapToSoilTile, soilToMapTile } from "@/lib/stackacres/hoeable";
 import {
+  COOP_BELT_FENCE_HINT,
   FENCE_FULL,
   FENCE_NEEDS_WOOD,
   FENCE_NOT_HERE,
@@ -205,13 +206,13 @@ import {
   stackAcresFenceFromBatchRow,
 } from "./stackacres-fence-store";
 import {
-  COOP_FENCE_COUNT,
   COOP_FENCE_HINT,
   EMPIRE_BUILDINGS,
   PLACEMENT_MESSAGES,
   placementProblemForArea,
   isEmpireBuildingKind,
   buildingTiles,
+  hasFencedCoop,
   isPlaced,
   layoutFingerprint,
   type EmpireBuilding,
@@ -5196,21 +5197,10 @@ async function requireLivestockBuilding(profileId: string, stock: StackAcresStoc
   }
   if (!needsCoop) return;
 
-  const fences = await listStackAcresFences(profileId);
-  const fenceKeys = new Set(fences.map((piece) => `${piece.tx},${piece.ty}`));
-  const coop = buildings.find((building) => building.kind === "coop");
-  if (!coop) throw new StackAcresRequestError(HEN_COOP_REQUIRED, 409);
-  for (const fence of buildings.filter((building) => building.kind === "fence" && (building.area ?? "empire") === (coop.area ?? "empire"))) {
-    fenceKeys.add(`${fence.tx},${fence.ty}`);
+  if (!buildings.some((building) => building.kind === "coop")) throw new StackAcresRequestError(HEN_COOP_REQUIRED, 409);
+  if (!hasFencedCoop(buildings, await listStackAcresFences(profileId))) {
+    throw new StackAcresRequestError(`${COOP_FENCE_HINT} ${COOP_BELT_FENCE_HINT}`, 409);
   }
-  const touching = new Set<string>();
-  for (const tile of buildingTiles(coop.kind, coop.tx, coop.ty)) {
-    for (const [tx, ty] of [[tile.tx - 1, tile.ty], [tile.tx + 1, tile.ty], [tile.tx, tile.ty - 1], [tile.tx, tile.ty + 1]]) {
-      const key = `${tx},${ty}`;
-      if (fenceKeys.has(key)) touching.add(key);
-    }
-  }
-  if (touching.size < COOP_FENCE_COUNT) throw new StackAcresRequestError(COOP_FENCE_HINT, 409);
 }
 
 /** Why a Far Field spot is refused, in the same words the build bar shows. */

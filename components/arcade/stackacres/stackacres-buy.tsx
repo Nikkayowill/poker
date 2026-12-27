@@ -3,12 +3,15 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
+import { useFarmSite } from "@/components/shell/use-farm-site";
+import { STACKACRES_SITE_SIGN_IN } from "@/lib/stackacres/site";
 import { formatStackAcresPrice, type StackAcresOffer } from "./stackacres-offer";
 import { SwipeToPay } from "./swipe-to-pay";
 
 /** Buys the farm through Stripe Checkout, and settles the return trip (?payment=success&session_id=...) in case the
  *  webhook is late. */
 export function StackAcresBuy({ offer, registered }: { offer: StackAcresOffer; registered: boolean }) {
+  const farmSite = useFarmSite();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -42,7 +45,8 @@ export function StackAcresBuy({ offer, registered }: { offer: StackAcresOffer; r
   if (!registered) {
     return (
       <p>
-        Create a free account first so your purchase stays yours. <Link href="/">Back to the lobby</Link>
+        Create a free account first so your purchase stays yours.{" "}
+        {farmSite ? <a href={STACKACRES_SITE_SIGN_IN}>Create an account</a> : <Link href="/">Back to the lobby</Link>}
       </p>
     );
   }

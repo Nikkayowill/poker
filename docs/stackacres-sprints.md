@@ -52,6 +52,7 @@ The one list of launch work. Claude and Codex both read it before starting and u
 | 17 | A tap on the world could also press whatever opened under the finger, such as a Buy button or a link out of the farm. `world-tap-guard.ts` stops it. The Lounge can be closed from the top | #977 | Built and unit tested. Try on a real phone: tap shop counters and doors |
 | 18 | Admin sign-in can ask for a code texted to the admin's phone, through Twilio Verify. Off until all four settings are in Vercel. Steps are in `SECURITY-ACTIONS.md` | #977 | Built and unit tested. No real text sent yet |
 | 19 | The farm keeps the server's time (`lib/stackacres/server-clock.ts`), so a phone with the wrong clock no longer shows crops as ready early or tended animals as untended. Animals sheet, Sale Barn, General Store and map tidied for a sideways phone | #977 | Built and unit tested. Not on a real phone |
+| 20 | StackAcres as its own site at `farm.stackchips.app`, on the same server, with its own title, icon, link preview, search listing and sign-in. An existing player keeps their farm there. See [the switch-on steps](stackacres-own-site.md) | claude/stackacres-own-site | Built and tested on a local server. Off until the address is added in Vercel |
 
 Keep invitations and public release separate from the playtest.
 

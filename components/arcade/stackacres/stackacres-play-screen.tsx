@@ -7,6 +7,7 @@ import { startAmbience, stopAmbience } from "@/lib/audio/stackacres-ambience";
 import { playStackAcresMusic, stopStackAcresMusic } from "@/lib/audio/stackacres-music";
 import { tapSound, toggleSound } from "@/lib/audio/ui-sounds";
 import { useAppShell } from "@/components/shell/app-shell";
+import { useFarmSite } from "@/components/shell/use-farm-site";
 import { useModalDismiss } from "@/components/use-modal-dismiss";
 import { useFloorBack } from "@/components/arcade/floor-back-link";
 import { StackAcresLogo } from "@/components/brand/stackacres-logo";
@@ -14,6 +15,8 @@ import { ProfileModal } from "@/components/profile/profile-modal";
 import type { PlayerProfile } from "@/lib/profile/types";
 import { HomeScreenButton } from "@/components/pwa/stackacres-home-screen";
 import { StackAcresKeyboardSettings } from "../stackacres-td/keyboard-settings";
+import { STACKCHIPS_ORIGIN } from "@/lib/stackacres/site";
+import { StackAcresAccount } from "./stackacres-account";
 import { StackAcresLake } from "./stackacres-lake";
 import { dropCachedStackAcresView } from "@/lib/stackacres/save-visit";
 import { StackAcresPixelIcon } from "./stackacres-pixel-icon";
@@ -47,6 +50,7 @@ export function StackAcresPlayScreen({ notice, onStart, onSaveChosen, willOpen, 
   const transitionTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const { soundEnabled, toggleSound: toggleAppSound, musicEnabled, toggleMenuMusic } = useAppShell();
   const leave = useFloorBack();
+  const farmSite = useFarmSite();
 
   useEffect(() => {
     return () => {
@@ -196,18 +200,27 @@ export function StackAcresPlayScreen({ notice, onStart, onSaveChosen, willOpen, 
               <path fillRule="evenodd" d="M5 0h4v2h1V1h2v1h1v2h-1v1h2v4h-2v1h1v2h-1v1h-2v-1H9v2H5v-2H4v1H2v-1H1v-2h1V9H0V5h2V4H1V2h1V1h2v1h1zM5 4v1H4v4h1v1h4V9h1V5H9V4z" />
             </svg>
           </button>
-          <button
-            type="button"
-            className="sa-play-item"
-            onClick={() => {
-              tapSound();
-              leave();
-            }}
-          >
-            <StackAcresPixelIcon name="back" />
-            Back to StackChips
-          </button>
+          {farmSite ? <StackAcresAccount className="sa-play-item" /> : (
+            <button
+              type="button"
+              className="sa-play-item"
+              onClick={() => {
+                tapSound();
+                leave();
+              }}
+            >
+              <StackAcresPixelIcon name="back" />
+              Back to StackChips
+            </button>
+          )}
         </nav>
+        {farmSite && (
+          <p className="sa-site-legal">
+            <a href={`${STACKCHIPS_ORIGIN}/legal/terms`}>Terms</a>
+            <a href={`${STACKCHIPS_ORIGIN}/legal/privacy`}>Privacy</a>
+            <a href={`${STACKCHIPS_ORIGIN}/legal/support`}>Support</a>
+          </p>
+        )}
       </div>
 
       {menu === "settings" && (

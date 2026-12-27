@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { enforceRateLimit } from "@/lib/server/rate-limit";
-import { linkAuthenticatedUser, linkResultResponse } from "@/lib/server/link-account";
+import { findRestoreConflict, linkAuthenticatedUser, linkResultResponse } from "@/lib/server/link-account";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { publicErrorMessage } from "@/lib/server/public-error";
 
@@ -26,6 +26,12 @@ export async function POST(request: NextRequest) {
     const { data, error } = await supabase.auth.getUser();
     if (error || !data.user) {
       return NextResponse.json({ error: "Sign-in could not be verified." }, { status: 401 });
+    }
+
+    // The farm asks before it lets an account take the place of a guest on this browser.
+    if (request.nextUrl.searchParams.get("ask") === "1") {
+      const check = await findRestoreConflict(data.user.id, request);
+      if (check.hasConflict) return NextResponse.json({ conflict: true });
     }
 
     const result = await linkAuthenticatedUser(data.user.id, request);

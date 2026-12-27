@@ -25,6 +25,8 @@ import { useStoredPreference } from "@/components/use-stored-preference";
 import { playSound, setSoundEnabled } from "@/lib/audio/sound-effects";
 import { setMenuMusicEnabled, startMenuMusic, stopMenuMusic } from "@/lib/audio/menu-music";
 import { MUSIC_STORAGE_KEY, SOUND_STORAGE_KEY } from "@/lib/audio/sound-preference";
+import { adoptSiblingSession } from "@/lib/auth/site-session";
+import { cameFromFarmSite } from "@/lib/stackacres-return";
 import { parseEnabledFlag } from "@/lib/profile/stored-preference";
 import type { PlayerProfile } from "@/lib/profile/types";
 import { LoadingScreen } from "@/components/loading/loading-screen";
@@ -62,6 +64,13 @@ type AppShellValue = {
 const AppShellContext = createContext<AppShellValue | null>(null);
 
 const PROFILE_REFRESH_MIN_GAP_MS = 5_000;
+
+async function readProfile(): Promise<PlayerProfile | null> {
+  const response = await fetch("/api/profile", { cache: "no-store" });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error ?? "Could not load your profile.");
+  return data.profile;
+}
 
 export function useAppShell(): AppShellValue {
   const value = useContext(AppShellContext);
@@ -164,13 +173,15 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   const loadProfile = useCallback(async () => {
     const writesAtStart = profileWritesRef.current;
-    const response = await fetch("/api/profile", { cache: "no-store" });
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.error ?? "Could not load your profile.");
+    let next = await readProfile();
+    // Sent here from the farm's own address: bring that player along rather than start a new guest.
+    if (!next && cameFromFarmSite(window.location.search) && await adoptSiblingSession() === "adopted") {
+      next = await readProfile();
+    }
     if (profileWritesRef.current !== writesAtStart) return;
-    setProfile(data.profile);
+    setProfile(next);
     // No profile means the session is gone, so this tab's cached copy must not be shown to whoever arrives next.
-    if (!data.profile) clearSessionContinuity(browserSessionStorage());
+    if (!next) clearSessionContinuity(browserSessionStorage());
   }, [setProfile]);
 
   // Deferred a tick: setting state while hydration is committing would swap markup underneath it.

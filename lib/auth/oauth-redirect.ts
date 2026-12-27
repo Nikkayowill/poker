@@ -1,6 +1,8 @@
+import { STACKACRES_SITE_ORIGIN, STACKCHIPS_ORIGIN } from "@/lib/stackacres/site";
+
 const OAUTH_CALLBACK_PATH = "/auth/callback";
 const PASSWORD_RESET_CALLBACK_PATH = "/auth/reset-password/callback";
-const PRODUCTION_SITE_ORIGIN = "https://www.stackchips.app";
+const PRODUCTION_SITE_ORIGIN = STACKCHIPS_ORIGIN;
 
 function normalizedHttpOrigin(origin: string): string {
   const parsedOrigin = new URL(origin);
@@ -20,8 +22,8 @@ function isLocalDevelopmentOrigin(origin: string): boolean {
 }
 
 /**
- * Production sign-in always returns to the canonical host, whatever NEXT_PUBLIC_SITE_URL says. Localhost only from
- * a loopback origin.
+ * Production sign-in always returns to the canonical host, whatever NEXT_PUBLIC_SITE_URL says. The
+ * farm's own address returns to itself. Localhost only from a loopback origin.
  */
 export function oauthSiteOrigin(
   browserOrigin: string | undefined =
@@ -32,6 +34,7 @@ export function oauthSiteOrigin(
     if (isLocalDevelopmentOrigin(normalizedBrowserOrigin)) {
       return normalizedBrowserOrigin;
     }
+    if (normalizedBrowserOrigin === STACKACRES_SITE_ORIGIN) return STACKACRES_SITE_ORIGIN;
   }
 
   return PRODUCTION_SITE_ORIGIN;

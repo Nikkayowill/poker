@@ -12,6 +12,8 @@ import {
   type GuideStep,
   type PhoneEnvironment,
 } from "@/lib/pwa/install-guide";
+import { useFarmSite } from "@/components/shell/use-farm-site";
+import { isStackAcresSiteHost, STACKACRES_SITE_ART } from "@/lib/stackacres/site";
 import { keptInstallPrompt, onInstallPrompt, spendInstallPrompt } from "./install-event";
 
 const NUDGE_DONE_KEY = "stackacres.homeScreenNudge";
@@ -19,6 +21,11 @@ const STAYED_KEY = "stackacres.stayedInApp";
 const NUDGE_AFTER_MS = 3 * 60 * 1000;
 const BUSY = ".driver-overlay, .profile-overlay, [aria-modal='true']";
 const ICONS = { more: Ellipsis, dots: EllipsisVertical, menu: Menu, share: Share, add: PlusSquare, check: Check, open: ExternalLink };
+
+function farmUrl(): string {
+  const { host, origin } = window.location;
+  return isStackAcresSiteHost(host) ? `${origin}/` : `${origin}/games/stackacres`;
+}
 
 function onHomeScreen(): boolean {
   return (
@@ -93,7 +100,7 @@ function Steps({ steps }: { steps: GuideStep[] }) {
 
 function CopyLink({ browser }: { browser: string }) {
   const [copied, setCopied] = useState(false);
-  const url = `${window.location.origin}/games/stackacres`;
+  const url = farmUrl();
   return (
     <div className="sa-a2hs-link">
       <p>Or copy the link and paste it into {browser}:</p>
@@ -117,9 +124,10 @@ function HomeScreenGuide({ phone, onClose }: { phone: PhoneEnvironment; onClose:
   const [added, setAdded] = useState(false);
   useEffect(() => onInstallPrompt(() => setPrompt(keptInstallPrompt())), []);
 
+  const farmSite = useFarmSite();
   const elsewhere = betterBrowser(phone);
   // Only a prompt fired on StackAcres installs StackAcres; one kept from the menu would install StackChips.
-  const oneTap = !elsewhere && prompt?.path.startsWith("/games/stackacres") ? prompt.event : null;
+  const oneTap = !elsewhere && (farmSite || prompt?.path.startsWith("/games/stackacres")) ? prompt?.event ?? null : null;
 
   const install = async () => {
     if (!oneTap) return;
@@ -140,7 +148,7 @@ function HomeScreenGuide({ phone, onClose }: { phone: PhoneEnvironment; onClose:
           <X size={18} aria-hidden="true" />
         </button>
         {/* eslint-disable-next-line @next/next/no-img-element -- the home screen icon itself */}
-        <img src="/icons/stackacres-192.png" width={64} height={64} alt="" className="sa-a2hs-icon" />
+        <img src={farmSite ? STACKACRES_SITE_ART.icon192 : "/icons/stackacres-192.png"} width={64} height={64} alt="" className="sa-a2hs-icon" />
         <h2 id="sa-a2hs-title">
           {added ? "StackAcres is on your home screen" : elsewhere ? `Open this in ${elsewhere}` : "Add StackAcres to your home screen"}
         </h2>
@@ -152,7 +160,7 @@ function HomeScreenGuide({ phone, onClose }: { phone: PhoneEnvironment; onClose:
             {phone.browser === "in-app" && (
               <>
                 {phone.os === "android" && (
-                  <a className="sa-a2hs-button is-primary" href={chromeIntentUrl(`${window.location.origin}/games/stackacres`)}>
+                  <a className="sa-a2hs-button is-primary" href={chromeIntentUrl(farmUrl())}>
                     <ExternalLink size={16} aria-hidden="true" /> Open in Chrome
                   </a>
                 )}

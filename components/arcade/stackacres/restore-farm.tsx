@@ -2,8 +2,11 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useFarmSite } from "@/components/shell/use-farm-site";
+import { STACKACRES_SITE_SIGN_IN } from "@/lib/stackacres/site";
 
 export function RestoreFarm({ registered }: { registered: boolean }) {
+  const farmSite = useFarmSite();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   async function restore() {
@@ -20,7 +23,10 @@ export function RestoreFarm({ registered }: { registered: boolean }) {
       setBusy(false);
     }
   }
-  if (!registered) return <p><Link href="/">Sign in</Link> with the account that has your farm.</p>;
+  if (!registered) {
+    const signIn = farmSite ? <a href={STACKACRES_SITE_SIGN_IN}>Sign in</a> : <Link href="/">Sign in</Link>;
+    return <p>{signIn} with the account that has your farm.</p>;
+  }
   return (
     <div className="sa-gate-buy">
       <button type="button" className="sa-cta sa-pay-button" disabled={busy} onClick={restore}>

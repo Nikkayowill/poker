@@ -143,16 +143,9 @@
 /* Seats are positioned from lib/game/table-geometry.ts rather than tuned by hand: left/top land on
    the projected ellipse and z-index provides the painter's-algorithm order. */
 /* Centred on the ellipse by margin, not by transform. */
-.seat-ring {
-  --plate-h: 38px;
-  --seat-outset: clamp(8px, calc(var(--seat-width) * .14), 14px);
-  margin-left: calc(var(--seat-width) / -2 + var(--seat-out-x) * var(--seat-outset));
-  margin-top: calc((var(--seat-width) + var(--plate-h)) / -2 + var(--seat-out-y) * var(--seat-outset));
-}
 
 /* Deal animations still need a direction to fly in from, derived from which
    side of the table the seat landed on. */
-.seat-ring { --deal-x: 0px; --deal-y: 120px; }
 
 .seat-current .seat-figure {
   translate: 0 0;
@@ -271,74 +264,6 @@
   font: 700 10px/1 Georgia, serif;
   font-variant-numeric: tabular-nums;
 }
-
-/* Opponent status HUD: a quiet name/action readout above the avatar. */
-.seat-ring .seat-opponent-hud {
-  width: max(100%, 86px);
-  max-width: 150%;
-  margin-top: 0;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: none;
-  box-shadow: none;
-  transform: translateY(calc(-100% - 5px));
-  text-shadow: 0 2px 5px rgba(0,0,0,.9);
-}
-
-.seat-ring .seat-status-idle,
-.seat-ring .seat-status-label {
-  display: block;
-  max-width: 100%;
-  overflow: hidden;
-  color: #f0ead5;
-  font: italic 10px/1 Georgia, serif;
-  letter-spacing: .08em;
-  text-overflow: ellipsis;
-  text-transform: none;
-  white-space: nowrap;
-}
-
-.seat-ring .seat-status-idle {
-  min-height: 24px;
-  padding: 0 9px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 14px;
-  background: rgba(9, 16, 13, .72);
-  box-shadow: 0 4px 12px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.08);
-}
-
-.seat-ring .seat-status-stack {
-  display: block;
-  margin-top: 3px;
-  color: rgba(239, 217, 141, .9);
-  font: 700 10px/1 ui-sans-serif, system-ui, sans-serif;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: .03em;
-  text-shadow: 0 2px 5px rgba(0,0,0,.9);
-}
-
-.seat-ring .seat-timer-pill {
-  width: max(100%, 86px);
-  height: 24px;
-  min-width: 0;
-  padding: 0 8px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 14px;
-  background: rgba(9, 16, 13, .72);
-  box-shadow: 0 4px 12px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.08);
-}
-
-.seat-ring .seat-timer-pill svg { inset: 0; width: 100%; height: 100%; transform: none; }
-.seat-ring .seat-timer-pill rect { fill: none; stroke-width: 1.5; }
-.seat-ring .seat-timer-pill .seat-timer-track { stroke: rgba(255,255,255,.14); }
-.seat-ring .seat-timer-pill .seat-timer-fuse { stroke-width: 2; stroke: var(--fuse-colour); }
-.seat-ring .seat-timer-pill b { position: absolute; right: 7px; font-size: 9px; }
-.seat-ring .seat-timer-pill .seat-status-label { padding-right: 12px; }
 
 /* The last-seconds pulse. */
 .seat-timer b {

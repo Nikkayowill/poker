@@ -170,7 +170,7 @@ export function BrainWordGuess() {
             <SoloResult
               round={attempt}
               won="You got it"
-              lost="Out of guesses"
+              lost={attempt.misses >= attempt.maxMisses ? "Out of guesses" : "You gave up"}
               detail={attempt.status === "won" && attempt.wordCount > 1 ? `All ${attempt.wordCount} words solved` : `The word was ${attempt.word}`}
               onPlayAgain={() => solo.setAttempt(null)}
             />

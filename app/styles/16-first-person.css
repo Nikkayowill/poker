@@ -7,24 +7,8 @@
 }
 
 /* The near chair owns the foreground band below the felt. */
-.seat-mine.seat-ring {
-  margin-top: calc(
-    (var(--seat-width) + var(--plate-h)) / -2
-    + var(--seat-out-y) * var(--seat-outset)
-    + 22px
-  );
-}
 
 /* Desktop has a deep enough near-field band to give the local POV a little more breathing room. */
-@media (min-width: 901px) {
-  .seat-mine.seat-ring {
-    margin-top: calc(
-      (var(--seat-width) + var(--plate-h)) / -2
-      + var(--seat-out-y) * var(--seat-outset)
-      + 100px
-    );
-  }
-}
 
 /* Beside the figure, not over it -- and small, the way a hand actually is. */
 .seat-mine .seat-cards {

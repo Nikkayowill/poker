@@ -47,8 +47,6 @@
   animation: app-menu-in .12s ease-out both;
 }
 
-.app-menu-panel-start { right: auto; left: 0; }
-
 @keyframes app-menu-in {
   from { opacity: 0; transform: translateY(-4px); }
 }

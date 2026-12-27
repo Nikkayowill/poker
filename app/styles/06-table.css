@@ -509,14 +509,3 @@
     transform: translate(0, 0) scale(1) rotateZ(0) rotateY(0);
   }
 }
-
-.street-label {
-  position: absolute;
-  left: 50%;
-  bottom: 17%;
-  transform: translateX(-50%);
-  color: rgba(222,232,225,.27);
-  font: italic 14px Georgia, serif;
-  text-transform: capitalize;
-  letter-spacing: .08em;
-}

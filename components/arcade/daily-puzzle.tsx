@@ -97,17 +97,22 @@ export function useDailyPuzzle<R extends DailyRound>(game: DailyGame, day: strin
   useEffect(() => {
     let cancelled = false;
     void (async () => {
-      const response = await fetch(day ? `${api}?day=${day}` : api, { cache: "no-store" });
-      const data = (await response.json().catch(() => ({}))) as Partial<DailyResponse<R>>;
-      if (cancelled) return;
-      applyMeta(data);
-      setRound(data.round ?? null);
-      setLoaded(true);
+      try {
+        const response = await fetch(day ? `${api}?day=${day}` : api, { cache: "no-store" });
+        const data = (await response.json().catch(() => ({}))) as Partial<DailyResponse<R>>;
+        if (cancelled) return;
+        applyMeta(data);
+        setRound(data.round ?? null);
+      } catch {
+        if (!cancelled) flash("Could not reach the puzzle. Check your connection.");
+      } finally {
+        if (!cancelled) setLoaded(true);
+      }
     })();
     return () => {
       cancelled = true;
     };
-  }, [api, applyMeta, day]);
+  }, [api, applyMeta, day, flash]);
 
   const finished = round !== null && round.status !== "active";
   return {

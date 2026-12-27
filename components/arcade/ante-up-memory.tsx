@@ -90,7 +90,7 @@ export function AnteUpMemory() {
           title="Memory Match, against yourself"
           blurb={
             <>
-              Wager on your own memory. Clear all {lobbyRules.pairs} pairs by turn {lobbyRules.maxTurns}
+              Wager on your own memory. Clear all {lobbyRules.pairs} pairs by turn {lobbyRules.maxTurns}{" "}
               and cash out -- the fewer turns it takes, the more it pays.
             </>
           }

@@ -340,6 +340,7 @@ import {
 } from "@/lib/stackacres/optimistic-actions";
 import { sendActionWithRetry } from "@/lib/stackacres/action-retry";
 import { EMPTY_EMPIRE, type EmpireSnapshot } from "@/lib/stackacres/empire-buildings";
+import { builtSquares, type FarmGround } from "@/lib/stackacres/building-ground";
 import { useEmpireBuild } from "./empire-build";
 import { useGreenhousePlace } from "./greenhouse-place";
 import { greenhouseSiteKey, type GreenhouseGround, type GreenhouseSite } from "@/lib/stackacres/greenhouse-site";
@@ -979,6 +980,7 @@ function StackAcresFarmScreen({
   /** The empire district's own resource HUD -- see StackAcresResponse's own
    *  doc comment. Honest zeros until that map's economy exists. */
   const [empire, setEmpire] = useState<EmpireSnapshot>(EMPTY_EMPIRE);
+  const built = useMemo(() => builtSquares(empire.buildings), [empire.buildings]);
   /** The city grocery as the server last said, and the manager's desk while it's open. */
   const [grocery, setGrocery] = useState<GroceryView | null>(null);
   const [lounge, setLounge] = useState<LoungeView | null>(null);
@@ -2105,6 +2107,7 @@ function StackAcresFarmScreen({
       secrets,
       secretDonations,
       greenhouse,
+      built,
       cropFieldsUnlocked,
       // This profile's placed soil.
       soilTiles,
@@ -2152,6 +2155,7 @@ function StackAcresFarmScreen({
       secrets,
       secretDonations,
       greenhouse,
+      built,
       cropFieldsUnlocked,
       soilTiles,
     ],
@@ -3441,6 +3445,10 @@ function StackAcresFarmScreen({
   }, [placeTag]);
 
   const farmerTile = useCallback(() => world.current?.farmerTile() ?? null, []);
+  const buildingGround = useMemo<FarmGround>(
+    () => ({ beds: soilTiles, sprinklers, fences, paths, dogs: guardDogs, units: liveUnits, greenhouse }),
+    [soilTiles, sprinklers, fences, paths, guardDogs, liveUnits, greenhouse],
+  );
   const build = useEmpireBuild({
     active: onEmpireMap || onHomesteadMap,
     area: onEmpireMap ? "empire" : "homestead",
@@ -3449,8 +3457,7 @@ function StackAcresFarmScreen({
     unlimitedGold: profile?.unlimitedGold ?? false,
     act,
     farmerTile,
-    soilTiles,
-    paths,
+    ground: buildingGround,
     landObstacles,
   });
   const herdPlace = useHerdPlace({ active: onHomesteadMap || onEmpireMap, area: onEmpireMap ? "empire" : "homestead", units: liveUnits, dogs: guardDogs, gold, act });
@@ -3466,8 +3473,9 @@ function StackAcresFarmScreen({
       ),
       fences: new Set(fences.map((piece) => greenhouseSiteKey(piece.tx, piece.ty))),
       animals: new Set([...herdSquares(liveUnits), ...dogSquares(guardDogs)]),
+      buildings: built,
     }),
-    [soilTiles, fences, liveUnits, guardDogs],
+    [soilTiles, fences, liveUnits, guardDogs, built],
   );
   const greenhousePlace = useGreenhousePlace({
     active: onHomesteadMap,

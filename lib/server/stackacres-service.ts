@@ -99,7 +99,6 @@ import {
   isPathableMapTile,
   type PathPiece,
 } from "@/lib/stackacres/cobblestone";
-import { farFieldPathKeys } from "@/lib/stackacres/cobblestone";
 import { listStackAcresPaths, placeStackAcresPath as placePathRow, removeStackAcresPath as removePathRow } from "./stackacres-path-store";
 import {
   listStackAcresSprinklers,
@@ -126,8 +125,9 @@ import {
 } from "@/lib/stackacres/soil";
 import { FAR_FIELD_MAP_X } from "@/lib/stackacres/far-field-ground";
 import { farFieldObstacleKeys, farFieldObstacleOnMapTile } from "@/lib/stackacres/far-field-obstacles";
-import { farFieldBedKeys, isHoeableSoilTile, isWildSoilTile, mapToSoilTile, soilToMapTile } from "@/lib/stackacres/hoeable";
+import { isHoeableSoilTile, isWildSoilTile, mapToSoilTile, soilToMapTile } from "@/lib/stackacres/hoeable";
 import {
+  COOP_BELT_FENCE_HINT,
   FENCE_FULL,
   FENCE_NEEDS_WOOD,
   FENCE_NOT_HERE,
@@ -205,13 +205,12 @@ import {
   stackAcresFenceFromBatchRow,
 } from "./stackacres-fence-store";
 import {
-  COOP_FENCE_COUNT,
   COOP_FENCE_HINT,
   EMPIRE_BUILDINGS,
   PLACEMENT_MESSAGES,
   placementProblemForArea,
   isEmpireBuildingKind,
-  buildingTiles,
+  hasFencedCoop,
   isPlaced,
   layoutFingerprint,
   type EmpireBuilding,
@@ -219,6 +218,7 @@ import {
   type BuildingArea,
   type EmpireSnapshot,
 } from "@/lib/stackacres/empire-buildings";
+import { BUILDING_IN_THE_WAY, builtSquares, takenGround } from "@/lib/stackacres/building-ground";
 import {
   listEmpireBuildings,
   pickUpEmpireBuilding as pickUpEmpireBuildingRow,
@@ -591,7 +591,7 @@ import {
 } from "@/lib/stackacres/hired-hand";
 import { isActiveStock } from "@/lib/stackacres/scope";
 import { isUnbuiltCutter } from "@/lib/stackacres/unbuilt";
-import { feedingToast, requiresBedding, servingBonus, shelfFeedOrder, type ServingSource } from "@/lib/stackacres/feeding";
+import { feedingToast, requiresBedding, servingBonus, servingOrder, type ServingSource } from "@/lib/stackacres/feeding";
 import { planSiloFeeding, siloFeedsLeft, siloFeedsUsed } from "@/lib/stackacres/feed-silo";
 import { isSeedUnlocked, seedLockedMessage } from "@/lib/stackacres/seed-unlocks";
 import { SEED_SELLER_NAME, SEED_SELLER_WHERE } from "@/lib/stackacres/seed-seller";
@@ -2357,13 +2357,14 @@ export async function buildStackAcresGreenhouse(
   // Checked here for a clean 400/409 ahead of the database's own row-locked
   // RPC, the same "checked here, enforced for real there" split every other
   // action in this file already takes.
-  const [inventory, existing, beds, fences, units, dogs] = await Promise.all([
+  const [inventory, existing, beds, fences, units, dogs, buildings] = await Promise.all([
     readStackAcresInventory(profile.id),
     readStackAcresGreenhouse(profile.id),
     listStackAcresSoilTiles(profile.id),
     listStackAcresFences(profile.id),
     listStackAcresUnits(profile.id),
     listStackAcresGuardDogs(profile.id),
+    listEmpireBuildings(profile.id),
   ]);
   const check = greenhouseBuildCheck(
     inventory,
@@ -2384,6 +2385,7 @@ export async function buildStackAcresGreenhouse(
     ),
     fences: new Set(fences.map((piece) => greenhouseSiteKey(piece.tx, piece.ty))),
     animals: new Set([...herdSquares(units), ...dogSquares(dogs)]),
+    buildings: builtSquares(buildings),
   });
   if (problem) {
     throw new StackAcresRequestError(GREENHOUSE_PROBLEM_MESSAGES[problem], problem === "ground" ? 400 : 409, {
@@ -3044,6 +3046,21 @@ export async function buyStackAcresStock(
     );
   }
 
+  // Buying a crop outright puts a plant in the ground exactly like sowing
+  // one does, so it needs a bed the same way (`stockStackAcres`'s own gate).
+  // Without this the Buy outright button was the way around it: it never
+  // asked for a slot, so a crop bought on an untilled farm stood in the
+  // grass on the rank-hash fallback. Livestock has no bed to need. Read
+  // before the Gold leaves, so a failed read here costs the player nothing.
+  let soilAssignment = await assignSoilSlot(profile.id, stock, false, null);
+  if (isStackAcresCrop(stock) && soilAssignment.slot === null) {
+    throw new StackAcresRequestError(
+      `${def.label} needs a bed to go into. Hoe a bed on the grass by the house first.`,
+      409,
+      { round: await snapshots(profile.id, now) },
+    );
+  }
+
   // Rule 1: the Gold leaves first. Null is "cannot afford", not an error --
   // spendGoldByProfile is the authority.
   const debited = await spendGoldByProfile(profile.id, price);
@@ -3051,21 +3068,6 @@ export async function buyStackAcresStock(
     throw new StackAcresRequestError(`A ${def.label} costs ${price.toLocaleString()} Gold.`, 400, {
       round: await snapshots(profile.id, now),
     });
-  }
-
-  // Buying a crop outright puts a plant in the ground exactly like sowing
-  // one does, so it needs a bed the same way (`stockStackAcres`'s own gate).
-  // Without this the Buy outright button was the way around it: it never
-  // asked for a slot, so a crop bought on an untilled farm stood in the
-  // grass on the rank-hash fallback. Livestock has no bed to need.
-  let soilAssignment = await assignSoilSlot(profile.id, stock, false, null);
-  if (isStackAcresCrop(stock) && soilAssignment.slot === null) {
-    await refundGold(profile.id, price);
-    throw new StackAcresRequestError(
-      `${def.label} needs a bed to go into. Hoe a bed on the grass by the house first.`,
-      409,
-      { round: await snapshots(profile.id, now) },
-    );
   }
 
   const baseYield = baseYieldQuantity(stock);
@@ -3619,20 +3621,19 @@ function feedPushFor(
  * fed it moves on.
  */
 /**
- * Spends one serving for `stock`: a hen or cattle eats off the shelf first,
- * in its own order (`shelfFeedOrder`: Spinach, Wheat, Lettuce, Cabbage for a
- * hen, Cattle Feed for cattle), and falls back to the bought Feed Sack, so it
- * is always feedable. Everything else eats from the Feed Sack as before. Returns where the serving came from, or null when
- * there was none. See `planServings` in lib/stackacres/feeding.ts, the same
- * rule the client predicts with.
+ * Spends one serving for `stock`, from the first place in `servingOrder` that has one: feed made for
+ * the animal, then the bought Feed Sack, then (hens only) the Wheat, Lettuce and Cabbage the farm grows
+ * for the mill and the kitchen. Returns where it came from, or null when there was none. `planServings`
+ * in lib/stackacres/feeding.ts is the same rule, which the client predicts with.
  */
 async function spendServing(profileId: string, stock: StackAcresStock): Promise<ServingSource | null> {
-  for (const item of shelfFeedOrder(stock)) {
-    const left = await adjustStackAcresInventory(profileId, item, -1);
-    if (left !== null) return item;
+  for (const source of servingOrder(stock)) {
+    const left = source === "feed"
+      ? await adjustStackAcresFeed(profileId, -1)
+      : await adjustStackAcresInventory(profileId, source, -1);
+    if (left !== null) return source;
   }
-  const feedLeft = await adjustStackAcresFeed(profileId, -1);
-  return feedLeft === null ? null : "feed";
+  return null;
 }
 
 /** Hands a serving back to wherever `spendServing` took it from. */
@@ -3737,6 +3738,9 @@ async function runFeedSilo(profileId: string, now: Date): Promise<number> {
   return served;
 }
 
+const NEEDS_BEDDING = "You need Straw bedding before this animal can eat.";
+const OUT_OF_FEED = "You are out of feed. Buy a shipment first.";
+
 /** What a feeding tells the player, when a serving earned extra eggs. */
 function fedResult(sources: readonly ServingSource[]): Pick<StackAcresActionResult, "fed"> {
   const toast = feedingToast(sources);
@@ -3786,14 +3790,14 @@ export async function feedStackAcres(
   // race because it is one.
   const beddingSpent = await spendBedding(profile.id, unit.stock);
   if (!beddingSpent) {
-    throw new StackAcresRequestError("You need Straw bedding before this animal can eat.", 400, {
+    throw new StackAcresRequestError(NEEDS_BEDDING, 400, {
       round: await snapshots(profile.id, now),
     });
   }
   const source = await spendServing(profile.id, unit.stock);
   if (source === null) {
     await refundBedding(profile.id, unit.stock);
-    throw new StackAcresRequestError("You are out of feed. Buy a shipment first.", 400, {
+    throw new StackAcresRequestError(OUT_OF_FEED, 400, {
       round: await snapshots(profile.id, now),
     });
   }
@@ -3880,10 +3884,14 @@ export async function feedStackAcresPen(
   }
 
   let fedCount = 0;
+  let outOfBedding = false;
   const sources: ServingSource[] = [];
   for (const unit of hungry) {
     const beddingSpent = await spendBedding(profile.id, unit.stock);
-    if (!beddingSpent) break;
+    if (!beddingSpent) {
+      outOfBedding = true;
+      break;
+    }
     const source = await spendServing(profile.id, unit.stock);
     if (source === null) {
       await refundBedding(profile.id, unit.stock);
@@ -3930,7 +3938,7 @@ export async function feedStackAcresPen(
   }
 
   if (fedCount === 0) {
-    throw new StackAcresRequestError("You are out of feed. Buy a shipment first.", 400, {
+    throw new StackAcresRequestError(outOfBedding ? NEEDS_BEDDING : OUT_OF_FEED, 400, {
       round: await snapshots(profile.id, now),
     });
   }
@@ -4907,15 +4915,19 @@ export async function placeStackAcresFencePiece(
   const tx = Math.trunc(input.tx);
   const ty = Math.trunc(input.ty);
   if (!isFenceableMapTile(tx, ty)) throw new StackAcresRequestError(FENCE_NOT_HERE, 400);
-  // The square is checked against four things; they are read together, then judged in this order.
-  const [ownership, greenhouse, beds, sprinklers, paths] = await Promise.all([
+  // The square is checked against five things; they are read together, then judged in this order.
+  const [ownership, greenhouse, beds, sprinklers, paths, buildings] = await Promise.all([
     requireOwnedGround(profile.id, [{ mx: tx, my: ty }], now).then(() => null, (error: unknown) => error),
     readStackAcresGreenhouse(profile.id),
     listStackAcresSoilTiles(profile.id),
     listStackAcresSprinklers(profile.id),
     listStackAcresPaths(profile.id),
+    listEmpireBuildings(profile.id),
   ]);
   if (ownership) throw ownership;
+  if (builtSquares(buildings).has(`${tx},${ty}`)) {
+    throw new StackAcresRequestError(BUILDING_IN_THE_WAY, 409, { round: await snapshots(profile.id, now) });
+  }
   if (greenhouseCovers(greenhouse, tx, ty)) {
     throw new StackAcresRequestError(GREENHOUSE_IN_THE_WAY, 409, { round: await snapshots(profile.id, now) });
   }
@@ -4964,12 +4976,13 @@ export async function placeStackAcresAnimal(
   const profile = await ensureProfile(token);
   const area = input.area ?? "homestead";
   const mapTx = area === "empire" ? FAR_FIELD_MAP_X + input.tx : input.tx;
-  const [units, beds, fences, dogs, greenhouse, obstacleStates] = await Promise.all([
+  const [units, beds, fences, dogs, greenhouse, buildings, obstacleStates] = await Promise.all([
     listStackAcresUnits(profile.id),
     listStackAcresSoilTiles(profile.id),
     listStackAcresFences(profile.id),
     listStackAcresGuardDogs(profile.id),
     readStackAcresGreenhouse(profile.id),
+    listEmpireBuildings(profile.id),
     area === "empire" ? listStackAcresLandObstacleStates(profile.id) : Promise.resolve({} as Record<string, LandObstacleState>),
   ]);
   const unit = units.find((candidate) => candidate.id === input.unitId);
@@ -4980,6 +4993,10 @@ export async function placeStackAcresAnimal(
     if (obstacle && !obstacleStates[obstacle.id]?.clearedAt) {
       throw new StackAcresRequestError(OVERGROWN_SQUARE, 409, { round: await snapshots(profile.id, now) });
     }
+  }
+
+  if (builtSquares(buildings).has(`${mapTx},${input.ty}`)) {
+    throw new StackAcresRequestError(BUILDING_IN_THE_WAY, 409, { round: await snapshots(profile.id, now) });
   }
 
   // A dog's square counts as an animal's: nothing stands on the dog.
@@ -5040,14 +5057,15 @@ async function dogSquareProblem(
   ty: number,
   exceptDogId: string | null,
 ): Promise<{ problem: ReturnType<typeof dogPlacementProblem>; dogs: GuardDog[] }> {
-  const [units, beds, fences, dogs, greenhouse] = await Promise.all([
+  const [units, beds, fences, dogs, greenhouse, buildings] = await Promise.all([
     listStackAcresUnits(profileId),
     listStackAcresSoilTiles(profileId),
     listStackAcresFences(profileId),
     listStackAcresGuardDogs(profileId),
     readStackAcresGreenhouse(profileId),
+    listEmpireBuildings(profileId),
   ]);
-  // The Greenhouse counts as something standing there: its message is the dog's own "Something is already standing there."
+  // The Greenhouse and every building count as something standing there: the message is the dog's own "Something is already standing there."
   const glass = greenhouse ? greenhouseSquares(greenhouse).map((square) => herdKey(square.tx, square.ty)) : [];
   const problem = dogPlacementProblem(tx, ty, {
     beds: new Set(
@@ -5057,7 +5075,7 @@ async function dogSquareProblem(
       }),
     ),
     fences: new Set(fences.map((piece) => herdKey(piece.tx, piece.ty))),
-    animals: new Set([...herdSquares(units), ...dogSquares(dogs, exceptDogId), ...glass]),
+    animals: new Set([...herdSquares(units), ...dogSquares(dogs, exceptDogId), ...glass, ...builtSquares(buildings)]),
   });
   return { problem, dogs };
 }
@@ -5163,14 +5181,18 @@ export async function moveStackAcresGuardDog(
   return view(profile, now);
 }
 
-/** The Far Field squares a building may not cover: where a bed is dug or a path is laid. */
+/** The squares of `area` a building may not cover: anything the player has dug, laid or set down there. */
 async function occupiedBuildingKeys(profileId: string, area: BuildingArea): Promise<Set<string>> {
-  const [soil, paths] = await Promise.all([listStackAcresSoilTiles(profileId), listStackAcresPaths(profileId)]);
-  if (area === "empire") return new Set([...farFieldBedKeys(soil), ...farFieldPathKeys(paths)]);
-  return new Set(soil.map((tile) => {
-    const { mx, my } = soilToMapTile(tile.tx, tile.ty);
-    return `${mx},${my}`;
-  }));
+  const [beds, sprinklers, fences, paths, dogs, units, greenhouse] = await Promise.all([
+    listStackAcresSoilTiles(profileId),
+    listStackAcresSprinklers(profileId),
+    listStackAcresFences(profileId),
+    listStackAcresPaths(profileId),
+    listStackAcresGuardDogs(profileId),
+    listStackAcresUnits(profileId),
+    readStackAcresGreenhouse(profileId),
+  ]);
+  return takenGround(area, { beds, sprinklers, fences, paths, dogs, units, greenhouse });
 }
 
 const HEN_COOP_REQUIRED = `Build and place a Chicken Coop first. ${COOP_FENCE_HINT}`;
@@ -5190,21 +5212,10 @@ async function requireLivestockBuilding(profileId: string, stock: StackAcresStoc
   }
   if (!needsCoop) return;
 
-  const fences = await listStackAcresFences(profileId);
-  const fenceKeys = new Set(fences.map((piece) => `${piece.tx},${piece.ty}`));
-  const coop = buildings.find((building) => building.kind === "coop");
-  if (!coop) throw new StackAcresRequestError(HEN_COOP_REQUIRED, 409);
-  for (const fence of buildings.filter((building) => building.kind === "fence" && (building.area ?? "empire") === (coop.area ?? "empire"))) {
-    fenceKeys.add(`${fence.tx},${fence.ty}`);
+  if (!buildings.some((building) => building.kind === "coop")) throw new StackAcresRequestError(HEN_COOP_REQUIRED, 409);
+  if (!hasFencedCoop(buildings, await listStackAcresFences(profileId))) {
+    throw new StackAcresRequestError(`${COOP_FENCE_HINT} ${COOP_BELT_FENCE_HINT}`, 409);
   }
-  const touching = new Set<string>();
-  for (const tile of buildingTiles(coop.kind, coop.tx, coop.ty)) {
-    for (const [tx, ty] of [[tile.tx - 1, tile.ty], [tile.tx + 1, tile.ty], [tile.tx, tile.ty - 1], [tile.tx, tile.ty + 1]]) {
-      const key = `${tx},${ty}`;
-      if (fenceKeys.has(key)) touching.add(key);
-    }
-  }
-  if (touching.size < COOP_FENCE_COUNT) throw new StackAcresRequestError(COOP_FENCE_HINT, 409);
 }
 
 /** Why a Far Field spot is refused, in the same words the build bar shows. */
@@ -8268,11 +8279,15 @@ export async function placeStackAcresSprinklerPiece(
   if (!isSprinklerSoilTile(tx, ty)) throw new StackAcresRequestError(SPRINKLER_NOT_HERE, 400);
   const { mx, my } = soilToMapTile(tx, ty);
   await requireOwnedGround(profile.id, [{ mx, my }], now);
-  const [beds, fences, paths] = await Promise.all([
+  const [beds, fences, paths, buildings] = await Promise.all([
     listStackAcresSoilTiles(profile.id),
     listStackAcresFences(profile.id),
     listStackAcresPaths(profile.id),
+    listEmpireBuildings(profile.id),
   ]);
+  if (builtSquares(buildings).has(`${mx},${my}`)) {
+    throw new StackAcresRequestError(BUILDING_IN_THE_WAY, 409, { round: await snapshots(profile.id, now) });
+  }
   if (paths.some((piece) => piece.tx === mx && piece.ty === my)) {
     throw new StackAcresRequestError(PATH_IN_THE_WAY, 409, { round: await snapshots(profile.id, now) });
   }
@@ -8336,11 +8351,9 @@ export async function placeStackAcresPathPiece(
     throw new StackAcresRequestError(GREENHOUSE_IN_THE_WAY, 409, { round: await snapshots(profile.id, now) });
   }
   const { tx: sx, ty: sy } = mapToSoilTile(tx, ty);
-  const farX = tx - FAR_FIELD_MAP_X;
-  const underBuilding = buildings
-    .filter(isPlaced)
-    .some((building) => buildingTiles(building.kind, building.tx, building.ty).some((t) => t.tx === farX && t.ty === ty));
-  if (underBuilding) throw new StackAcresRequestError("A building is in the way.", 409, { round: await snapshots(profile.id, now) });
+  if (builtSquares(buildings).has(`${tx},${ty}`)) {
+    throw new StackAcresRequestError(BUILDING_IN_THE_WAY, 409, { round: await snapshots(profile.id, now) });
+  }
   const memoryTaken =
     beds.some((bed) => bed.tx === sx && bed.ty === sy) ||
     sprinklers.some((sprinkler) => sprinkler.tx === sx && sprinkler.ty === sy) ||
@@ -8461,15 +8474,15 @@ interface GroundFacts {
   ownedAcres: ReadonlySet<string>;
   greenhouse: GreenhouseSite | null;
   cleared: ReturnType<typeof clearedObstacleIds>;
-  /** Far Field squares a building stands on, as plane map-tile keys like the fences'. */
-  farBuildings: ReadonlySet<string>;
+  /** Squares a building stands on, as map-tile keys like the fences'. */
+  built: ReadonlySet<string>;
   /** Squares with a cobblestone path laid, as map-tile keys. */
   paths: ReadonlySet<string>;
 }
 
 /** The six reads a bed's square is checked against, together: one wait, not six. */
 async function readGroundFacts(profileId: string): Promise<GroundFacts> {
-  const [fences, sprinklers, acres, greenhouse, obstacleStates, farBuildings, paths] = await Promise.all([
+  const [fences, sprinklers, acres, greenhouse, obstacleStates, buildings, paths] = await Promise.all([
     listStackAcresFences(profileId),
     listStackAcresSprinklers(profileId),
     listStackAcresAcres(profileId),
@@ -8485,12 +8498,7 @@ async function readGroundFacts(profileId: string): Promise<GroundFacts> {
     ownedAcres: new Set(acres.map((entry) => entry.id)),
     greenhouse,
     cleared: clearedObstacleIds(obstacleStates),
-    farBuildings: new Set(
-      farBuildings
-        .filter(isPlaced)
-        .flatMap((building) => buildingTiles(building.kind, building.tx, building.ty))
-        .map((t) => `${FAR_FIELD_MAP_X + t.tx},${t.ty}`),
-    ),
+    built: builtSquares(buildings),
   };
 }
 
@@ -8500,7 +8508,7 @@ function groundProblem(facts: GroundFacts, tx: number, ty: number): { message: s
   if (facts.fences.has(`${mx},${my}`)) return { message: FENCE_IN_THE_WAY, status: 409 };
   if (facts.sprinklers.has(`${tx},${ty}`)) return { message: "A sprinkler is in the way.", status: 409 };
   if (facts.paths.has(`${mx},${my}`)) return { message: PATH_IN_THE_WAY, status: 409 };
-  if (facts.farBuildings.has(`${mx},${my}`)) return { message: "A building is in the way.", status: 409 };
+  if (facts.built.has(`${mx},${my}`)) return { message: BUILDING_IN_THE_WAY, status: 409 };
   const gate = acreGate(mx, my, facts.ownedAcres);
   if (!gate.ok) return { message: acreGateMessage(gate), status: gate.reason === "treeline" ? 400 : 409 };
   if (greenhouseCovers(facts.greenhouse, mx, my)) return { message: GREENHOUSE_IN_THE_WAY, status: 409 };
@@ -8587,12 +8595,13 @@ export async function moveStackAcresSoilTileGroup(
 
   // No unlock check: a bed can only be here because this farm broke the
   // ground itself, which is what records the flag in the first place.
-  const [purchased, sprinklers, obstacleStates, fencePieces, greenhouse] = await Promise.all([
+  const [purchased, sprinklers, obstacleStates, fencePieces, greenhouse, buildings] = await Promise.all([
     listStackAcresSoilTiles(profile.id),
     listStackAcresSprinklers(profile.id),
     listStackAcresLandObstacleStates(profile.id),
     listStackAcresFences(profile.id),
     readStackAcresGreenhouse(profile.id),
+    listEmpireBuildings(profile.id),
   ]);
   const soil = soilMapFor(purchased);
   // A sprinkler's square is not open ground for a bed.
@@ -8635,6 +8644,11 @@ export async function moveStackAcresSoilTileGroup(
 
   if (plan.moves.some(({ to }) => { const { mx, my } = soilToMapTile(to.tx, to.ty); return greenhouseCovers(greenhouse, mx, my); })) {
     throw new StackAcresRequestError(GREENHOUSE_IN_THE_WAY, 409, { round: await snapshots(profile.id, now) });
+  }
+
+  const built = builtSquares(buildings);
+  if (plan.moves.some(({ to }) => { const { mx, my } = soilToMapTile(to.tx, to.ty); return built.has(`${mx},${my}`); })) {
+    throw new StackAcresRequestError(BUILDING_IN_THE_WAY, 409, { round: await snapshots(profile.id, now) });
   }
 
   // Settle crops against their old watering coverage before applying the new coverage to growth.

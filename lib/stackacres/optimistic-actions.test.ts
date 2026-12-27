@@ -1122,6 +1122,11 @@ describe("predictStackAcresAction: fences", () => {
     expect(predictStackAcresAction(body, ctx({ inventory: { wood: 5 }, greenhouse: { tx: grass.tx + 1, ty: grass.ty + 1 } }))?.fences).toEqual([grass]);
   });
 
+  it("keeps a piece from going up inside a building", () => {
+    const body = { action: "place-fence" as const, ...grass };
+    expect(predictStackAcresAction(body, ctx({ inventory: { wood: 5 }, built: new Set([`${grass.tx},${grass.ty}`]) }))).toBeNull();
+  });
+
   it("puts the piece up and takes its Wood under the finger", () => {
     const patch = predictStackAcresAction({ action: "place-fence", ...grass }, ctx({ inventory: { wood: 5 } }));
     expect(patch?.fences).toEqual([grass]);

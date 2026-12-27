@@ -2090,7 +2090,7 @@ export class TopdownScene extends Phaser.Scene {
         if ((b.area ?? "empire") !== "empire") continue;
         for (const t of buildingTiles(b.kind, b.tx, b.ty)) cultivated.add(tileKey(t.tx, t.ty));
         const door = doorTile(b.kind, b.tx, b.ty);
-        cultivated.add(tileKey(door.tx, door.ty));
+        if (door) cultivated.add(tileKey(door.tx, door.ty));
       }
     }
     for (const { spec, image, canopy, treeShade, extras, stump } of this.propImages) {
@@ -2214,17 +2214,18 @@ export class TopdownScene extends Phaser.Scene {
     if (!world) return null;
     const { tx, ty } = soilTileAt(world.x, world.y);
     if (this.hasBed(tx, ty)) return { tx, ty };
-    // Under a Far Field building is not ground for a bed, whatever the map under it says.
-    if (this.areaName === "empire" && this.builtOver(map)) return null;
+    // Under a building is not ground for a bed, whatever the map under it says.
+    if (this.builtOver(map)) return null;
     return isBedSquare(tx, ty) ? { tx, ty } : null;
   }
 
-  /** Whether a Far Field building stands on this map pixel. */
+  /** Whether one of this map's buildings stands on this map pixel. */
   private builtOver(map: { x: number; y: number }): boolean {
     const { tile } = this.area;
     const tx = Math.floor(map.x / tile);
     const ty = Math.floor(map.y / tile);
     return this.empireBuildings.some((building) =>
+      (building.area ?? "empire") === this.areaName &&
       buildingTiles(building.kind, building.tx, building.ty).some((t) => t.tx === tx && t.ty === ty),
     );
   }
@@ -5447,7 +5448,7 @@ export class TopdownScene extends Phaser.Scene {
       );
     }
     const door = doorTile(ghost.kind, ghost.tx, ghost.ty);
-    this.ghostObjects.push(
+    if (door) this.ghostObjects.push(
       this.add
         .rectangle(door.tx * tile + 0.5, door.ty * tile + 0.5, tile - 1, tile - 1, 0xf2cd5a, 0.25)
         .setOrigin(0)

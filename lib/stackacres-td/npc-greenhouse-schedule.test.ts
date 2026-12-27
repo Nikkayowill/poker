@@ -15,7 +15,7 @@ const areas: Record<string, AreaMap> = Object.fromEntries(
 // A new farm: the wild land south and east of the yard is still overgrown.
 for (const obstacle of cropFieldObstaclePlacements()) areas.homestead.grid.blocked.add(tileKey(obstacle.tx, obstacle.ty));
 
-const EMPTY: GreenhouseGround = { beds: new Set(), fences: new Set(), animals: new Set() };
+const EMPTY: GreenhouseGround = { beds: new Set(), fences: new Set(), animals: new Set(), buildings: new Set<string>() };
 const open = (x: number, y: number) => !areas.homestead.grid.blocked.has(tileKey(Math.floor(x / 16), Math.floor(y / 16)));
 const sites: GreenhouseSite[] = [];
 for (let ty = 0; ty < HOMESTEAD_MAP_HEIGHT; ty++) {

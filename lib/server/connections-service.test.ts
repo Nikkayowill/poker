@@ -20,11 +20,6 @@ import {
 } from "./connections-service";
 import { adjustGold, ensureProfile } from "./profile-store";
 
-/**
- * A switch for making the canonical-answer lookup fail, for the ordering test
- * at the bottom of this file. Everything else in daily-puzzle-store is the
- * real thing -- this only stands in for the one call, and only when asked.
- */
 const canon = vi.hoisted(() => ({ fails: false }));
 
 vi.mock("./daily-puzzle-store", async (importOriginal) => {
@@ -38,15 +33,6 @@ vi.mock("./daily-puzzle-store", async (importOriginal) => {
   };
 });
 
-/**
- * The contract, in memory mode.
- *
- * The day's puzzle is derived with the same public function the service uses
- * rather than injected, for the reason the Word Stack tests do it: a seam to
- * override the daily selection is a seam an attacker would want. It also means
- * these tests fail loudly if the selection ever stops being deterministic.
- */
-
 function today(): string {
   return puzzleDay(new Date());
 }
@@ -55,23 +41,19 @@ function tomorrow(): string {
   return puzzleDay(new Date(Date.now() + 24 * 60 * 60 * 1000));
 }
 
-/** The four words of one group of a given day's board. */
 function groupFor(day: string, level: ConnectionsLevel): string[] {
   const puzzle = pickDaily(CONNECTIONS_PUZZLES, day, CONNECTIONS_GAME);
   return puzzle.groups.find((entry) => entry.level === level)!.members;
 }
 
-/** The four words of one group of today's board. */
 function group(level: ConnectionsLevel): string[] {
   return groupFor(today(), level);
 }
 
-/** A selection guaranteed to be wrong: one word from each group. */
 function scattered(): string[] {
   return ([0, 1, 2, 3] as ConnectionsLevel[]).map((level) => group(level)[0]);
 }
 
-/** Three from one group plus a stray -- the "one away" shape. */
 function nearly(level: ConnectionsLevel): string[] {
   const other = level === 0 ? 1 : 0;
   return [...group(level).slice(0, 3), group(other as ConnectionsLevel)[3]];
@@ -83,7 +65,6 @@ async function player() {
   return token;
 }
 
-/** Plays a sequence of selections, threading the version. Returns the last view. */
 async function playAll(token: string, selections: string[][], startVersion = 1, day = today()) {
   let version = startVersion;
   let view = await readConnectionsPuzzle(token, day);
@@ -129,8 +110,6 @@ describe("startConnectionsPuzzle", () => {
     const view = await startConnectionsPuzzle(await player());
     const puzzle = pickDaily(CONNECTIONS_PUZZLES, today(), CONNECTIONS_GAME);
     const authored = puzzle.groups.flatMap((entry) => entry.members);
-    // Sixteen tiles have a 1-in-16! chance of shuffling back to authored
-    // order, which is not a flake worth engineering around.
     expect(view.round?.words).not.toEqual(authored);
     expect([...(view.round?.words ?? [])].sort()).toEqual([...authored].sort());
   });
@@ -166,8 +145,6 @@ describe("playConnectionsGuess", () => {
 
     expect(view.round?.lastVerdict).toBe("one-away");
     expect(view.round?.mistakes).toBe(1);
-    // Still no per-word colours: four wrong guesses that each reported them
-    // would be a free complete solution.
     expect(view.round?.guessRows).toBeNull();
     expect(view.round?.revealed).toEqual([]);
   });
@@ -193,8 +170,6 @@ describe("playConnectionsGuess", () => {
   it("reveals every group once the player has lost", async () => {
     const token = await player();
     await startConnectionsPuzzle(token);
-    // Four distinct scattered selections: rotating which group each word comes
-    // from keeps them wrong and keeps them from being refused as repeats.
     const wrong = ([0, 1, 2, 3] as ConnectionsLevel[]).map((offset) =>
       ([0, 1, 2, 3] as ConnectionsLevel[]).map((level) => group(level)[offset]),
     );
@@ -339,10 +314,6 @@ describe("the puzzle archive", () => {
   });
 
   it("gives a later archive opener the same puzzle a prior real attempt already recorded", async () => {
-    // The regression this guards: pickDaily is a pure function of the pool's
-    // *current* size, so recomputing it fresh for an old day would silently
-    // disagree with whatever the first real player actually saw if the pool
-    // has changed size since. A planted mismatch stands in for that drift.
     const day = previousDay(today());
     const truePuzzle = pickDaily(CONNECTIONS_PUZZLES, day, CONNECTIONS_GAME);
     const plantedGroups = truePuzzle.groups.map((group, index) => ({
@@ -405,16 +376,6 @@ describe("the puzzle archive", () => {
   });
 });
 
-/**
- * The stake must not leave before everything that can throw has thrown.
- *
- * Same bug and same fix as word-stack-service.ts -- both services shared the
- * ordering. getOrCreateCanonicalAnswer sat between the debit and the
- * try/catch that refunds a failed round creation, so a throw from it charged
- * the player and handed back no board. Not hypothetical: daily_puzzle_canon's
- * migration went unapplied while its calling code was live, so the call threw
- * on every wagered open until the table was created on 2026-09-01.
- */
 describe("a failed canon lookup does not take the stake", () => {
   async function fundedPlayer(gold: number) {
     const token = randomUUID();
@@ -436,7 +397,6 @@ describe("a failed canon lookup does not take the stake", () => {
     }
 
     expect((await ensureProfile(token)).goldBalance).toBe(before);
-    // And no half-open round was left behind to burn the day's attempt.
     expect(await getPuzzleRound<StoredConnectionsRound>(id, CONNECTIONS_GAME, today())).toBeNull();
   });
 });
@@ -450,7 +410,6 @@ describe("a big stake allows fewer mistakes", () => {
     return { token, id: profile.id };
   }
 
-  /** Two distinct wrong selections, so neither is refused as a repeat. */
   function twoWrong(): string[][] {
     return [scattered(), ([0, 1, 2, 3] as ConnectionsLevel[]).map((level) => group(level)[1])];
   }

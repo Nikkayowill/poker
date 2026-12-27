@@ -1,16 +1,6 @@
 import { randomUUID } from "crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * Duel escrow paths that only go wrong when something fails partway: a sweep
- * run by another player, an accept that throws after its claim, a challenger
- * who never makes the first move, and a payout replayed by hand.
- *
- * The match store and the block check are wrapped so a test can make them
- * throw at the exact point a real outage would. Everything else is the real
- * memory-mode code.
- */
-
 const hooks = vi.hoisted(() => ({
   beforeCreateMatch: null as null | (() => Promise<void>),
   afterCreateMatch: null as null | (() => Promise<void>),
@@ -82,7 +72,6 @@ async function balance(token: string): Promise<number> {
   return (await ensureProfile(token)).goldBalance;
 }
 
-/** Ledger rows written under this key, credit side. */
 function credits(correlationId: string): number {
   return globalThis.__riverGoldLedger?.has(`${correlationId}:credit`) ? 1 : 0;
 }
@@ -137,8 +126,6 @@ describe("a failed accept", () => {
     const b = await funded();
     const { challenge } = await openDuelChallenge(a.token, "chess", STAKE, null);
 
-    // While B's accept is in flight, A opens a second chess challenge, so
-    // reopening the first would clash with the one-open-per-game index.
     hooks.beforeCreateMatch = async () => {
       hooks.beforeCreateMatch = null;
       await openDuelChallenge(a.token, "chess", STAKE, null);
@@ -147,13 +134,11 @@ describe("a failed accept", () => {
 
     await expect(acceptDuelChallenge(b.token, challenge.id)).rejects.toBeInstanceOf(DuelRequestError);
 
-    // A holds only the second challenge's escrow, B paid nothing.
     expect(await balance(a.token)).toBe(START - STAKE);
     expect(await balance(b.token)).toBe(START);
     const { challenges } = await listDuelChallenges(b.token, "chess");
     expect(challenges.map((entry) => entry.id)).not.toContain(challenge.id);
 
-    // Nothing stranded, so a later sweep pays nothing more.
     advance(STRANDED_CLAIM_AFTER_MS + 1);
     expect(await sweepStrandedDuelClaims()).toEqual({ refunded: 0, linked: 0 });
     expect(credits(`pvp_challenge_stake:${challenge.id}`)).toBe(1);
@@ -170,7 +155,6 @@ describe("a failed accept", () => {
     await expect(acceptDuelChallenge(b.token, challenge.id)).rejects.toThrow("friends store down");
     expect(await balance(b.token)).toBe(START);
 
-    // Back in the pool, and acceptable once the outage clears.
     hooks.blocked = null;
     const { match } = await acceptDuelChallenge(b.token, challenge.id);
     expect(match.pot).toBe(STAKE * 2);
@@ -218,10 +202,8 @@ describe("stranded claims", () => {
     const a = await funded();
     const b = await funded();
     const { challenge } = await openDuelChallenge(a.token, "chess", STAKE, null);
-    // The process dies right after the claim.
     expect(await claimChallenge(challenge.id, b.id)).not.toBeNull();
 
-    // Too young to be anything but an accept still in flight.
     expect(await sweepStrandedDuelClaims()).toEqual({ refunded: 0, linked: 0 });
     expect(await balance(a.token)).toBe(START - STAKE);
 
@@ -239,7 +221,6 @@ describe("stranded claims", () => {
     const b = await funded();
     const { challenge } = await openDuelChallenge(a.token, "chess", STAKE, null);
     await claimChallenge(challenge.id, b.id);
-    // The process dies between writing the match and linking it.
     await createPvpMatch({
       id: randomUUID(),
       challengeId: challenge.id,
@@ -277,13 +258,11 @@ describe("the first move", () => {
     expect(await balance(a.token)).toBe(START);
     expect(await balance(b.token)).toBe(START);
 
-    // Reading again, or resigning, pays nothing more.
     await readDuelMatch(a.token, "chess");
     await resignDuelMatch(b.token, match.id);
     expect(await balance(a.token)).toBe(START);
     expect(await balance(b.token)).toBe(START);
 
-    // Not a draw on anybody's record.
     expect((await getHeadToHeadRecords(a.id, [b.id])).get(b.id)).toBeUndefined();
   });
 

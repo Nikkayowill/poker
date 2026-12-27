@@ -13,20 +13,20 @@ export interface Vec3 {
 
 export const FLOOR_Y = 0;
 
-export const TABLE_LENGTH_M = 2.13;
+const TABLE_LENGTH_M = 2.13;
 export const TABLE_WIDTH_M = 1.07;
 
-export const RAIL_WIDTH = 0.08;
+const RAIL_WIDTH = 0.08;
 
 export const FELT_TOP_Y = 0.75;
 
 export const RAIL_LIP_HEIGHT = 0.025;
 
-export const SLAB_THICKNESS = 0.16;
+const SLAB_THICKNESS = 0.16;
 
 export const SLAB_BOTTOM_Y = FELT_TOP_Y - SLAB_THICKNESS;
 
-export const PEDESTAL_INSET = 0.42;
+const PEDESTAL_INSET = 0.42;
 
 export const TABLE_OUTER = {
   halfLength: TABLE_LENGTH_M / 2,
@@ -35,13 +35,13 @@ export const TABLE_OUTER = {
 
 export const FELT = offsetStadium(TABLE_OUTER.halfLength, TABLE_OUTER.halfWidth, -RAIL_WIDTH);
 
-export const PEDESTAL = offsetStadium(TABLE_OUTER.halfLength, TABLE_OUTER.halfWidth, -PEDESTAL_INSET);
+const PEDESTAL = offsetStadium(TABLE_OUTER.halfLength, TABLE_OUTER.halfWidth, -PEDESTAL_INSET);
 
 export const SEAT_SETBACK = 0.16;
 
-export const DEALER_SETBACK = 0.1;
+const DEALER_SETBACK = 0.1;
 
-export const SEATED_HEAD_Y = FELT_TOP_Y + 0.35;
+const SEATED_HEAD_Y = FELT_TOP_Y + 0.35;
 
 export const DEALER_HEAD_Y = FELT_TOP_Y + 0.41;
 
@@ -68,7 +68,7 @@ export function seatAnglesDeg(count: number = SEAT_COUNT): number[] {
 
 const SEAT_ANGLES_DEG: readonly number[] = seatAnglesDeg(SEAT_COUNT);
 
-export const SEAT_LABELS: readonly string[] = [
+const SEAT_LABELS: readonly string[] = [
   "seat0 · you (camera)",
   "seat1 · far left",
   "seat2 · left of dealer",
@@ -157,7 +157,7 @@ export function dealerShoulderRoom(count: number = SEAT_COUNT): number {
   return Number.isFinite(closest) ? closest : TABLE_WIDTH_M;
 }
 
-export const BOARD_DEPTH_FRACTION = 0.12;
+const BOARD_DEPTH_FRACTION = 0.12;
 export function communityCardsAnchor(): Vec3 {
   return { x: 0, y: FELT_TOP_Y, z: -FELT.halfWidth * BOARD_DEPTH_FRACTION };
 }
@@ -169,7 +169,7 @@ export const BOARD_CARD_REVEAL_GAP_FRACTION = 0.14;
 export const BOARD_CARD_FLOP_OVERLAP_FRACTION = 0.06;
 
 /** Between the board and the dealer, never under the board. */
-export const POT_DEPTH_FRACTION = 0.74;
+const POT_DEPTH_FRACTION = 0.74;
 export function potAnchor(): Vec3 {
   return { x: 0, y: FELT_TOP_Y, z: -FELT.halfWidth * POT_DEPTH_FRACTION };
 }
@@ -178,8 +178,8 @@ export function potAnchor(): Vec3 {
 export const MOBILE_LANDSCAPE_MAX_WIDTH_PX = 900;
 
 /** The one place to change where a bet sits on screen: the chip pile and the DOM bet label both read it. */
-export const CHIP_INSET_FRACTION = 0.88;
-export const CHIP_INSET_PER_SEAT = [
+const CHIP_INSET_FRACTION = 0.88;
+const CHIP_INSET_PER_SEAT = [
   0.8,
   0.90,
   0.88,
@@ -188,7 +188,7 @@ export const CHIP_INSET_PER_SEAT = [
   0.88,
 ];
 
-export const CHIP_OFFSET_PER_SEAT: Vec3[] = [
+const CHIP_OFFSET_PER_SEAT: Vec3[] = [
   { x: 0, y: 0, z: 0 },
   { x: -0.10, y: 0, z: 0.12 },
   { x: -0.13, y: 0, z: 0 },
@@ -238,7 +238,7 @@ export function stadiumRayPoint(
   return { x: t * cx, z: t * cz };
 }
 
-export const PAYOUT_INSET_FRACTION = 0.82;
+const PAYOUT_INSET_FRACTION = 0.82;
 export function payoutAnchor(slot: number, count: number = SEAT_COUNT): Vec3 {
   const { x, z } = ringPoint(seatAngleDeg(slot, count), {
     halfLength: FELT.halfLength * PAYOUT_INSET_FRACTION,
@@ -247,7 +247,7 @@ export function payoutAnchor(slot: number, count: number = SEAT_COUNT): Vec3 {
   return { x, y: FELT_TOP_Y, z };
 }
 
-export const BUTTON_INSET_FRACTION = 0.88;
+const BUTTON_INSET_FRACTION = 0.88;
 export function dealerButtonAnchor(slot: number, count: number = SEAT_COUNT): Vec3 {
   const { x, z } = ringPoint(seatAngleDeg(slot, count), {
     halfLength: FELT.halfLength * BUTTON_INSET_FRACTION,
@@ -272,9 +272,9 @@ export function pedestalOutline(capSegments?: number): StadiumPoint[] {
 
 export const CAMERA_ELEVATION_DEG = 28;
 
-export const CAMERA_FOV_DEG = 34;
+const CAMERA_FOV_DEG = 34;
 
-export const CAMERA_AIM_DEPTH = -0.1;
+const CAMERA_AIM_DEPTH = -0.1;
 
 export interface Camera {
   position: Vec3;
@@ -290,7 +290,7 @@ export interface Frame {
   hudFraction?: number;
 }
 
-export interface ScreenPoint {
+interface ScreenPoint {
   x: number;
   y: number;
   depth: number;
@@ -443,7 +443,7 @@ export function fitCamera(frame: Frame): Camera {
 export const DESKTOP_LANDSCAPE_FRAME: Frame = { width: 1600, height: 900, hudFraction: 0.2 };
 export const MOBILE_LANDSCAPE_FRAME: Frame = { width: 844, height: 390, hudFraction: 0.24 };
 
-export interface DebugMarker {
+interface DebugMarker {
   id: string;
   label: string;
   position: Vec3;

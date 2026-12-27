@@ -58,16 +58,9 @@ test("a first-time mobile player can join from the lobby and always see their st
     await page.goto("/");
     await continueAsGuest(page);
 
-    // The hub tile is named for its game, not for the verb -- it read
-    // "Join table" until b8cfabf, when it became one of five game tiles and
-    // was the only one that never said what it dealt. The dialog's confirm
-    // button below is still the verb, which is why these two differ.
     const joinButton = page.getByRole("button", { name: /Texas Hold/i });
     await expect(joinButton).toBeEnabled();
     await joinButton.click();
-    // The name field is inside the buy-in dialog now, not on the hub head --
-    // it moved to sit beside the decision that consumes it. Same label, same
-    // id; only the order of these two lines had to change.
     const dialog = page.getByRole("dialog");
     await dialog.getByLabel("Player name").fill("Mobile Player");
     await dialog.getByRole("button", { name: /^Join table$/i }).click();
@@ -104,9 +97,6 @@ test("six isolated players keep private cards, action order, layout, pot, and re
       }));
     }
 
-    // Own a session first: the rate limiter keys on the session token and
-    // only falls back to the source IP, so cookieless callers all share one
-    // bucket in local dev. See tests/e2e/visual-layering.spec.ts.
     await contexts[0].request.post("/api/profile");
     const hostResponse = await contexts[0].request.post("/api/games", {
       data: { name: "Host", isPrivate: true },
@@ -214,7 +204,6 @@ test("six isolated players keep private cards, action order, layout, pot, and re
     expect(state.seats.reduce((sum, seat) => sum + seat.stack, 0) + state.rake).toBe(6000);
 
     const nextActor = state.seats.find((seat) => seat.stack > 0)!.position;
-    // The server refuses next-hand until the between-hands pause is over.
     const due = Date.parse(state.nextHandAt ?? "");
     if (Number.isFinite(due)) await pages[0].waitForTimeout(Math.max(0, due - Date.now()) + 100);
     const next = await contexts[nextActor].request.post(`/api/games/${id}/actions`, {

@@ -74,7 +74,7 @@ export interface RacetrackLayout {
   dealer: { x: number; y: number; shoulderPx: number };
 }
 
-export interface RacetrackSceneProps {
+interface RacetrackSceneProps {
   seats: PublicSeat[];
   slots?: number[];
   pot: number;

@@ -54,5 +54,3 @@ export const botProfiles: Array<{
   { name: "guest_zed", initials: "GZ", accent: "#65d6a2", avatarUrl: null, avatarPreset: "ace" },
   { name: "static_nx", initials: "SX", accent: "#f08ca7", avatarUrl: null, avatarPreset: "crown" },
 ];
-
-export const BOT_TAGS: readonly string[] = botProfiles.map((profile) => profile.name);

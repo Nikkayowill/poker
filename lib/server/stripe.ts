@@ -31,7 +31,7 @@ export function stripeTestClient(): Stripe | null {
   return clientFor("test");
 }
 
-export interface CheckoutSessionRequest {
+interface CheckoutSessionRequest {
   mode: "payment" | "subscription";
   priceId: string;
   profileId: string;
@@ -92,7 +92,7 @@ export function isTestPurchaseAllowed(profileId: string): boolean {
 // See lib/legal/documents.ts's gold_disclosure before changing what is sold here. Prices are read live from
 // Stripe.
 
-export interface GoldTierDef {
+interface GoldTierDef {
   key: string;
   label: string;
   description: string;
@@ -103,7 +103,7 @@ export interface GoldTierDef {
 }
 
 /** A tier whose env var is unset is skipped. */
-export const GOLD_TIERS: GoldTierDef[] = [
+const GOLD_TIERS: GoldTierDef[] = [
   {
     key: "starter",
     label: "Starter Pack",
@@ -134,7 +134,7 @@ function goldTierByKey(key: string): GoldTierDef | null {
   return GOLD_TIERS.find((tier) => tier.key === key) ?? null;
 }
 
-export interface ResolvedGoldTier {
+interface ResolvedGoldTier {
   key: string;
   label: string;
   description: string;
@@ -265,13 +265,13 @@ export async function verifiedGoldSession(sessionId: string, expectedProfileId?:
 
 // Validated on amount_subtotal, not amount_total, so turning on Stripe Tax cannot make a paid session fail.
 
-export interface ResolvedStackAcresPrice {
+interface ResolvedStackAcresPrice {
   priceId: string;
   unitAmount: number;
   currency: string;
 }
 
-export function stackAcresPriceEnvVar(mode: StripeMode): string {
+function stackAcresPriceEnvVar(mode: StripeMode): string {
   return mode === "live" ? "STACKACRES_PRICE_ID" : "STACKACRES_TEST_PRICE_ID";
 }
 
@@ -348,7 +348,7 @@ export async function enforceGoldBillingRestriction(session: Stripe.Checkout.Ses
 
 export type SupportBilling = "one_time" | "monthly";
 
-export interface SupportTierDef {
+interface SupportTierDef {
   /** Stable once shipped: becomes a DB check-constraint value and Stripe subscription metadata. */
   key: string;
   label: string;
@@ -359,7 +359,7 @@ export interface SupportTierDef {
   monthlyTestEnvVar: string;
 }
 
-export const SUPPORT_TIERS: SupportTierDef[] = [
+const SUPPORT_TIERS: SupportTierDef[] = [
   {
     key: "supporter",
     label: "Supporter",
@@ -393,7 +393,7 @@ export function supportTierByKey(key: string): SupportTierDef | null {
   return SUPPORT_TIERS.find((tier) => tier.key === key) ?? null;
 }
 
-export interface ResolvedSupportPrice {
+interface ResolvedSupportPrice {
   priceId: string;
   unitAmount: number;
   currency: string;

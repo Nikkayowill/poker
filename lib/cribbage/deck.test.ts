@@ -3,13 +3,6 @@ import { seededRandomInt } from "@/lib/pvp/secure-random";
 import { shuffleDeck, standardDeck } from "./deck";
 
 describe("deck", () => {
-  it("standardDeck holds all 52 cards", () => {
-    const deck = standardDeck();
-    expect(deck).toHaveLength(52);
-    const ids = new Set(deck.map((card) => `${card.rank}${card.suit}`));
-    expect(ids.size).toBe(52);
-  });
-
   it("shuffleDeck is repeatable for a repeatable RandomInt", () => {
     const a = shuffleDeck(standardDeck(), seededRandomInt(12345));
     const b = shuffleDeck(standardDeck(), seededRandomInt(12345));

@@ -3,21 +3,10 @@ import { enterFarm, grantAccess, grassRun, unlockAdmin } from "./farm";
 
 type Square = { tx: number; ty: number };
 
-/**
- * Fences the player builds (lib/stackacres/fences.ts), from the outside.
- *
- * The rules are covered by the unit tests. What this checks is the round
- * trip: Wood leaves when a piece goes up and comes back when it comes down,
- * the road refuses a piece, a piece is drawn and stops the farmer, and the
- * Fence on the tool belt puts one up where the player taps.
- */
-
 test.use({ viewport: { width: 932, height: 430 } });
 
 const T = 16;
-/** Open grass in the yard, south of the farm road (lib/stackacres/homestead-ground.ts). */
 const [GRASS, , BELT_GRASS] = grassRun(3, { tx: 29, ty: 31 }) as [Square, Square, Square];
-/** The south road out of the yard: road, not grass. */
 const ROAD = { tx: 31, ty: 36 };
 
 interface Scene {
@@ -34,7 +23,6 @@ async function admit(context: BrowserContext) {
   await grantAccess(context.request, profile.id);
 }
 
-/** Wood off the Homestead's choppable trees, the way a player gets it. */
 async function chopWood(context: BrowserContext): Promise<number> {
   let wood = 0;
   for (const nodeId of ["homestead-1", "homestead-2"]) {
@@ -90,7 +78,6 @@ test("a piece is drawn and stops the farmer, and the Fence on the belt puts one 
     try {
       window.localStorage.setItem("sa-ray-welcomed", "1");
     } catch {
-      // Blocked storage: the welcome shows, and the test says so.
     }
   });
   await enterFarm(page);
@@ -100,7 +87,6 @@ test("a piece is drawn and stops the farmer, and the Fence on the belt puts one 
 
   await sceneCall(page, "placeFarmer", "homestead", { x: BELT_GRASS.tx * T + T / 2, y: (BELT_GRASS.ty + 2) * T + T / 2 });
   await page.waitForTimeout(500);
-  // The Bag lives in the kit drawer: hold the small key beside the Use button to open it.
   await page.locator(".sa-kit-key").click({ delay: 600 });
   await page.getByRole("button", { name: "Bag", exact: true }).click();
   await page.getByRole("button", { name: /^Fence/ }).click();

@@ -3,7 +3,7 @@ export interface Versioned {
   readonly version: number;
 }
 
-export interface ReadTicket {
+interface ReadTicket {
   readonly id: number;
   readonly generation: number;
 }
@@ -75,7 +75,7 @@ export function createRequestSequence<S extends Versioned = Versioned>(): Reques
   };
 }
 
-export interface ActionQueue<T> {
+interface ActionQueue<T> {
   push(item: T): void;
   clear(): void;
   pending(): readonly T[];

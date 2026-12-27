@@ -1,7 +1,7 @@
 import { CAMERA_ELEVATION_DEG, type Camera, project as projectPerspective } from "./table-anchors";
 import { type Vec3 } from "./scene-config";
 
-export interface ProjectedPoint {
+interface ProjectedPoint {
   x: number;
   y: number;
   depth: number;

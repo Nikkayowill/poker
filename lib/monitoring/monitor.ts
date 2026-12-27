@@ -1,8 +1,8 @@
 "use client";
 
-export type MonitorLevel = "info" | "warning" | "error";
+type MonitorLevel = "info" | "warning" | "error";
 
-export interface Monitor {
+interface Monitor {
   captureException(error: unknown): void;
   captureMessage(
     message: string,

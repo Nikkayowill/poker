@@ -16,12 +16,12 @@ export function seatArtSrc(characterId: string, angle: number): string {
   return `/table2d5/seats/${characterId}/${angle}.webp`;
 }
 
-export const SEAT_ART_SLOT = {
+const SEAT_ART_SLOT = {
   scale: 1,
   crown: 0.02,
 } as const;
 
-export interface SeatArtOverride {
+interface SeatArtOverride {
   /** Overrides `SEAT_ART_SLOT.scale` for this seat only. */
   scale?: number;
   /** Overrides `SEAT_ART_SLOT.crown` for this seat only. */
@@ -30,13 +30,13 @@ export interface SeatArtOverride {
   offsetY?: number;
 }
 
-export const SEAT_ART_OVERRIDES: Partial<Record<number, SeatArtOverride>> = {
+const SEAT_ART_OVERRIDES: Partial<Record<number, SeatArtOverride>> = {
   1: { scale: 1.2, offsetX: 10, offsetY: 20 },
   2: { scale: 1.1, offsetX: 10, offsetY: 0 },
   5: { scale: 1.1, offsetX: 30, offsetY: 10 },
 };
 
-export const DESKTOP_SEAT_ART_OVERRIDES: Partial<Record<number, SeatArtOverride>> = {
+const DESKTOP_SEAT_ART_OVERRIDES: Partial<Record<number, SeatArtOverride>> = {
   1: { scale: 1.3, offsetX: 10, offsetY: 20 },
   2: { scale: 1.1, offsetX: 10, offsetY: 0 },
   5: { scale: 1.1, offsetX: 30, offsetY: 10 },
@@ -88,7 +88,7 @@ export function seatArtBox(
   };
 }
 
-export interface SeatArtPick {
+interface SeatArtPick {
   src: string;
   aspect: number;
   mirror: boolean;

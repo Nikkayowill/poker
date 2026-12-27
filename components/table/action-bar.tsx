@@ -13,7 +13,7 @@ import { BuyInModal } from "@/components/lobby/buy-in-modal";
 import { GoldShortfallHint } from "@/components/shared/gold-shortfall-hint";
 import { WinCelebration } from "@/components/celebration/win-celebration";
 
-export function TurnProgressBar({
+function TurnProgressBar({
   startedAt,
   deadlineAt,
 }: {

@@ -5,7 +5,7 @@ import { phaseOnDeactivate, remainingHoldMs, type FadePhase } from "@/lib/loadin
 
 export type { FadePhase };
 
-export interface MinHoldFadeOptions {
+interface MinHoldFadeOptions {
   minMs?: number;
   /** How long "hiding" lasts before settling to "hidden" -- must match the
    *  CSS transition duration the consumer applies to its own hiding class. */

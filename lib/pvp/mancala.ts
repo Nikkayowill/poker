@@ -8,7 +8,7 @@ import {
 } from "./match-contract";
 
 /** A player's claim about which pit to sow. Untrusted until checked. */
-export interface MancalaMove {
+interface MancalaMove {
   pit: number;
 }
 
@@ -44,7 +44,7 @@ export interface MancalaSnapshot {
 }
 
 export const PIT_COUNT = 14;
-export const SEEDS_PER_PIT = 4;
+const SEEDS_PER_PIT = 4;
 export const STORE_SEAT0 = 6;
 export const STORE_SEAT1 = 13;
 
@@ -254,7 +254,7 @@ export function applyMancalaMove(
 }
 
 /** Whatever ended the match, or null while it is still being played. */
-export function mancalaResult(state: MancalaState): DuelOutcome | null {
+function mancalaResult(state: MancalaState): DuelOutcome | null {
   return state.outcome;
 }
 

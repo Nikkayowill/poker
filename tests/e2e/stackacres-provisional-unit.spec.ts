@@ -1,20 +1,6 @@
 import { expect, test, type APIRequestContext, type BrowserContext } from "./fixtures";
 import { grantAccess, unlockAdmin } from "./farm";
 
-/**
- * The unit id a browser invents, arriving at the route.
- *
- * A crop sown optimistically stands on screen under this browser's own id
- * (`sa-optimistic-N`, lib/stackacres/optimistic-actions.ts) until the create
- * lands, and a finger is perfectly capable of watering that sprout first.
- * The client now waits the create out and re-points the action at the real
- * row, so such an id should never leave the browser at all -- but the route
- * is the thing that used to answer one with Postgres' own "invalid input
- * syntax for type uuid", which reached the player as "Could not load that
- * unit" on a crop standing right in front of them. This holds it to a clean
- * refusal that says nothing about the storage underneath.
- */
-
 async function admitFarmer(context: BrowserContext, admin: APIRequestContext) {
   const created = await context.request.post("/api/profile");
   expect(created.ok()).toBe(true);

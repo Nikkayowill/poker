@@ -3,9 +3,9 @@ export interface StadiumPoint {
   z: number;
 }
 
-export const STADIUM_CAP_SEGMENTS = 24;
+const STADIUM_CAP_SEGMENTS = 24;
 
-export function stadiumStraightHalf(halfLength: number, halfWidth: number): number {
+function stadiumStraightHalf(halfLength: number, halfWidth: number): number {
   return Math.max(0, halfLength - halfWidth);
 }
 

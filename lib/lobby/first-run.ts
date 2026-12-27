@@ -2,15 +2,15 @@
 
 import { ARCADE_GAMES, arcadeFloorSummary } from "@/lib/arcade/games";
 
-export const FREE_TO_PLAY_COUNT = arcadeFloorSummary(ARCADE_GAMES).free;
+const FREE_TO_PLAY_COUNT = arcadeFloorSummary(ARCADE_GAMES).free;
 
-export const ARCADE_GAME_COUNT = ARCADE_GAMES.filter((game) => game.status === "live").length;
+const ARCADE_GAME_COUNT = ARCADE_GAMES.filter((game) => game.status === "live").length;
 
-export type FirstRunAction =
+type FirstRunAction =
   | { kind: "seat" }
   | { kind: "link"; href: string };
 
-export interface FirstRunStep {
+interface FirstRunStep {
   id: string;
   body: string;
   actionLabel: string;
@@ -47,7 +47,7 @@ export const FIRST_RUN_STORAGE_KEY = "stackchips:first-run-done";
 
 export const FIRST_RUN_DONE = "done";
 
-export function isFirstRunRetired(stored: string | null): boolean {
+function isFirstRunRetired(stored: string | null): boolean {
   return stored === FIRST_RUN_DONE;
 }
 

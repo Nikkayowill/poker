@@ -1,4 +1,4 @@
-export const COME_BACK_PUSH_COPY: readonly string[] = [
+const COME_BACK_PUSH_COPY: readonly string[] = [
   "Your daily Gold is sitting there. Come claim it before someone else takes your seat.",
   "Case of the Mondays? Take a break and stack some chips — tap to play.",
   "The tables are still running. Your seat's open whenever you are.",

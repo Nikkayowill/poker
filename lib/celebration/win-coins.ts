@@ -3,8 +3,8 @@ import { clamp01, easeOutBack, easeOutCubic } from "@/lib/loading/orb-transition
 export const RING_ENTER_MS = 420;
 export const RING_HOLD_MS = 380;
 export const COIN_COUNT = 6;
-export const COIN_STAGGER_MS = 130;
-export const COIN_FLY_MS = 380;
+const COIN_STAGGER_MS = 130;
+const COIN_FLY_MS = 380;
 
 const RING_ENTER_STAGGER = 0.45;
 const HOLD_AT = RING_ENTER_MS + RING_HOLD_MS;
@@ -24,7 +24,7 @@ export interface CoinRing {
   readonly launch: readonly { readonly x: number; readonly y: number }[];
 }
 
-export interface CoinFrame {
+interface CoinFrame {
   readonly x: number;
   readonly y: number;
   readonly scale: number;

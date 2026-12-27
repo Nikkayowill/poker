@@ -5,10 +5,7 @@
 
 export const TABLE_STATE_CHANGED = "TABLE_STATE_CHANGED";
 
-/** Bump only when a field changes meaning. */
-export const TABLE_EVENT_VERSION = 1;
-
-export interface TableStateChangedEvent {
+interface TableStateChangedEvent {
   v: number;
   version: number;
   /** When the signal row was written, or null from a v0 publisher. */
@@ -17,13 +14,6 @@ export interface TableStateChangedEvent {
 
 export function tableChannelName(gameId: string): string {
   return `table:${gameId}`;
-}
-
-export function tableStateChangedPayload(
-  version: number,
-  updatedAt: string | null,
-): TableStateChangedEvent {
-  return { v: TABLE_EVENT_VERSION, version, updatedAt };
 }
 
 function finiteVersion(value: unknown): number | null {

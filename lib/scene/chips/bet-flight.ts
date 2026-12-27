@@ -7,7 +7,7 @@ export interface BetFlight {
   kind: ChipMoveKind;
 }
 
-export interface BetFlightContext {
+interface BetFlightContext {
   allIn: boolean;
   previousHighBet: number;
   streetBet: number;

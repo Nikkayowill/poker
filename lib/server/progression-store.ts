@@ -11,7 +11,7 @@ import { adminClient } from "./supabase-admin";
 
 export type { ProgressionSnapshot };
 
-export interface WagerAward {
+interface WagerAward {
   tierUps: TierReward[];
   /** Gold actually credited for those tiers. */
   goldAwarded: number;

@@ -10,7 +10,7 @@ import { adminClient } from "./supabase-admin";
 
 export const CRIBBAGE_MAX_SEATS = 4;
 
-export type CribbageTableStatus = "waiting" | "active" | "completed" | "cancelled";
+type CribbageTableStatus = "waiting" | "active" | "completed" | "cancelled";
 
 export interface StoredCribbageTable {
   id: string;

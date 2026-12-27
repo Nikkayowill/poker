@@ -13,18 +13,6 @@ import { DEADLINE_GRACE_MS, planTurnClock, type TurnClockInput } from "./turn-cl
 import type { GameState } from "./types";
 import { defaultEquipped } from "@/lib/cosmetics/catalog";
 
-/**
- * Continuous play, which is one deadline and one branch.
- *
- * The behaviour these lock down is not "a hand ends and another starts" --
- * that already worked when a player pressed Deal. It is that a finished hand
- * carries a deadline, that the deadline is honoured exactly once and only
- * when it is due, and that the one state where a table must NOT deal itself
- * at all is still respected: nobody left with chips to play. A human busting
- * is not one of these states any more -- see busted-seat.test.ts -- their
- * seat just sits out and the table keeps to the same beat regardless.
- */
-
 const profile = (name: string) => ({
   id: crypto.randomUUID(),
   isRegistered: true,
@@ -43,7 +31,6 @@ function tableWithTwoHumans() {
   return { game, tokens };
 }
 
-/** Folds every seat but one, which is the shortest route to a finished hand. */
 function foldToOneWinner(start: GameState): GameState {
   let game = start;
   for (let guard = 0; guard < 40 && game.status === "playing"; guard += 1) {
@@ -80,8 +67,6 @@ describe("a finished hand schedules the next one", () => {
     const early = dealNextHandIfDue(game, due - 1).state;
     expect(early.status).toBe("complete");
     expect(early.handNumber).toBe(handNumber);
-    // Version untouched, because a no-op that bumps the version wakes every
-    // other browser over the broadcast for nothing.
     expect(early.version).toBe(version);
   });
 
@@ -89,15 +74,12 @@ describe("a finished hand schedules the next one", () => {
     const game = foldToOneWinner(tableWithTwoHumans().game);
     const due = Date.parse(game.nextHandAt ?? "");
     const handNumber = game.handNumber;
-    // Captured, not read back off `game` afterwards: the engine mutates the
-    // state in place and returns the same object, so `game` IS `dealt`.
     const version = game.version;
 
     const dealt = dealNextHandIfDue(game, due).state;
     expect(dealt.status).toBe("playing");
     expect(dealt.handNumber).toBe(handNumber + 1);
     expect(dealt.version).toBeGreaterThan(version);
-    // Cleared, or the next call would deal again on the stale deadline.
     expect(dealt.nextHandAt).toBeNull();
     expect(dealt.turnDeadlineAt).not.toBeNull();
   });
@@ -119,21 +101,12 @@ describe("the table that must not deal itself", () => {
   it("refills busted bots and keeps dealing rather than stalling the table", () => {
     const { game: started, tokens } = tableWithTwoHumans();
     const game = foldToOneWinner(started);
-    // One human, and every other seat ground down to nothing. This used to be
-    // the state setupHand refused -- one funded seat -- because nothing ever
-    // refunded a bot, so a table walked 6 -> 5 -> 4 and stopped for good.
-    // Busted bots are now released and reseated at the head of setupHand, so
-    // the table plays on.
     const afterLeave = vacateSeat({ ...game, status: "complete" }, tokens[1]).state;
     const finished: GameState = {
       ...afterLeave,
       seats: afterLeave.seats.map((seat, index) => (index === 0 ? seat : { ...seat, stack: 0 })),
     };
 
-    // Guards the ordering, which is the part that is easy to get wrong:
-    // scheduleNextHand runs at hand end, *before* the refill, so counting only
-    // seats funded at that instant would null the deadline and leave the table
-    // stalled forever on a refill it never reached.
     scheduleNextHand(finished);
     expect(finished.nextHandAt).not.toBeNull();
 
@@ -145,12 +118,6 @@ describe("the table that must not deal itself", () => {
     expect(settled.seats.filter((seat) => seat.stack > 0).length).toBeGreaterThanOrEqual(2);
   });
 
-  /**
-   * Driven directly rather than by playing a hand out. Reaching "a human is
-   * all in, loses, and ends on nothing" through real play depends on the
-   * cards, so the test that did it that way had to bail out when the setup
-   * did not happen -- and a test that can decline to assert is not a test.
-   */
   describe("the delay itself", () => {
     const NOW = Date.parse("2026-07-31T12:00:00.000Z");
     const withStacks = (stacks: Array<{ stack: number; isHuman: boolean }>): GameState => {
@@ -177,8 +144,6 @@ describe("the table that must not deal itself", () => {
     });
 
     it("does not extend the wait when a human has just lost their last chip", () => {
-      // No grace period any more: their seat sits out, same as any other
-      // unfunded seat, and everyone else keeps to the normal beat regardless.
       const state = withStacks([
         { stack: 0, isHuman: true },
         { stack: 1_000, isHuman: false },
@@ -189,7 +154,6 @@ describe("the table that must not deal itself", () => {
     });
 
     it("does not extend the wait for a busted bot", () => {
-      // Nor a bot's -- nobody is waiting on anything, ever.
       const state = withStacks([
         { stack: 900, isHuman: true },
         { stack: 1_100, isHuman: false },
@@ -204,12 +168,6 @@ describe("the table that must not deal itself", () => {
     });
 
     it("schedules nothing when only one seat still has chips and none can refill", () => {
-      // The floor is dropped to 1 so the busted bot is not topped back up.
-      // At the shipped floor of 4 this table refills and deals, which is the
-      // point of the floor -- but the branch being locked down here is the
-      // other one: when nothing *can* be refilled, a table that cannot deal
-      // must not leave a deadline behind, or every seated browser wakes at it,
-      // asks the server to advance, and is told the same thing forever.
       vi.stubEnv("RIVER_TABLE_FUNDED_FLOOR", "1");
       const state = withStacks([
         { stack: 2_000, isHuman: true },
@@ -236,8 +194,6 @@ describe("the browser clock between hands", () => {
   });
 
   it("waits for the next hand when no turn is running", () => {
-    // Previously "no turn deadline" meant idle, which is exactly why a
-    // finished table sat there until somebody pressed Deal.
     const plan = planTurnClock(input({ nextHandAt: at(4_000) }), NOW);
     expect(plan).toEqual({ kind: "advance-at", delayMs: 4_000 + DEADLINE_GRACE_MS, rank: 0 });
   });

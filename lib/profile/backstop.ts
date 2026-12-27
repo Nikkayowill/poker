@@ -4,7 +4,7 @@ export const BACKSTOP_GRANT = 1000;
 
 export const BACKSTOP_COOLDOWN_MS = 12 * 60 * 60 * 1000;
 
-export type BackstopState = "ready" | "cooldown" | "not-needed" | "unlimited";
+type BackstopState = "ready" | "cooldown" | "not-needed" | "unlimited";
 
 export function backstopState(
   profile: PlayerProfile | null,

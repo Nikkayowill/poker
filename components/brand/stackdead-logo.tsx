@@ -6,7 +6,7 @@ const ART = {
   wordmark: { src: "/stackstrike/wordmark.webp", width: 356, height: 138 },
 } as const;
 
-export type StackDeadLogoVariant = keyof typeof ART;
+type StackDeadLogoVariant = keyof typeof ART;
 
 export function StackDeadLogo({
   variant = "wordmark",

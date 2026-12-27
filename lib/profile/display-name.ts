@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const DISPLAY_NAME_MAX = 18;
+const DISPLAY_NAME_MAX = 18;
 
 const INVISIBLE =
   /[\u0000-\u001F\u007F-\u009F­͏؜ᅟᅠ឴឵᠋-᠏​-‏‪-‮⁠-⁯ㅤ︀-︎﻿ﾠ￹-￻]/g;

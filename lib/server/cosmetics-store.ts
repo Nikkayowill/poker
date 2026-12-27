@@ -41,7 +41,7 @@ export async function listOwnedCosmetics(
   return [...new Set([...free, ...admin, ...(data ?? []).map((row) => String(row.cosmetic_id))])];
 }
 
-export interface PurchaseResult {
+interface PurchaseResult {
   profile: PlayerProfile;
   owned: string[];
 }

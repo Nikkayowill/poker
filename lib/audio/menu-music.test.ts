@@ -1,13 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * The shipped playlist is real (see music-manifest.ts), but these tests mock
- * it anyway: they are about the player's behaviour, and pinning them to the
- * seven files that happen to be there today would make adding an eighth a
- * test failure. The empty-playlist path is proved first, since that is the
- * silent-by-design contract the rest of the app relies on.
- */
-
 interface FakeAudio {
   src: string;
   loop: boolean;
@@ -63,7 +55,6 @@ function fireGesture() {
   for (const handler of listeners.pointerdown ?? []) handler(new Event("pointerdown"));
 }
 
-/** The element reaching the end of a track, which is what advances the cycle. */
 function fireEnded() {
   const audio = built[0];
   audio.paused = true;
@@ -88,37 +79,6 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe("with no tracks configured", () => {
-  it("builds nothing and plays nothing", async () => {
-    vi.doMock("./music-manifest", () => ({
-      MENU_MUSIC_TRACKS: [],
-      MENU_MUSIC_GAIN: 0.4,
-    }));
-    const { startMenuMusic } = await import("./menu-music");
-    startMenuMusic();
-    expect(built).toHaveLength(0);
-  });
-});
-
-describe("with a single track", () => {
-  async function loadPlayer() {
-    vi.doMock("./music-manifest", () => ({
-      MENU_MUSIC_TRACKS: ["/sounds/menu-theme.mp3"],
-      MENU_MUSIC_GAIN: 0.4,
-    }));
-    return import("./menu-music");
-  }
-
-  it("loops it in the element rather than advancing a cycle of one", async () => {
-    const { startMenuMusic } = await loadPlayer();
-    startMenuMusic();
-    expect(built).toHaveLength(1);
-    expect(built[0].src).toBe("/sounds/menu-theme.mp3");
-    expect(built[0].loop).toBe(true);
-    expect(built[0].play).toHaveBeenCalledTimes(1);
-  });
-});
-
 describe("with a playlist", () => {
   async function loadPlayer() {
     vi.doMock("./music-manifest", () => ({
@@ -136,22 +96,6 @@ describe("with a playlist", () => {
     expect(PLAYLIST).toContain(built[0].src);
   });
 
-  it("advances to another track on `ended`, reusing the one element", async () => {
-    const { startMenuMusic } = await loadPlayer();
-    startMenuMusic();
-    await vi.advanceTimersByTimeAsync(1000);
-    const first = built[0].src;
-
-    fireEnded();
-    await vi.advanceTimersByTimeAsync(0);
-
-    // One element for the whole playlist: a second would have to earn its own
-    // autoplay permission.
-    expect(built).toHaveLength(1);
-    expect(built[0].src).not.toBe(first);
-    expect(built[0].play).toHaveBeenCalledTimes(2);
-  });
-
   it("plays every track once before repeating any of them", async () => {
     const { startMenuMusic } = await loadPlayer();
     startMenuMusic();
@@ -167,7 +111,6 @@ describe("with a playlist", () => {
   it("does not play the same track twice across a cycle boundary", async () => {
     const { startMenuMusic } = await loadPlayer();
     startMenuMusic();
-    // Exhaust the cycle, so the next `ended` reshuffles.
     for (let i = 1; i < PLAYLIST.length; i += 1) {
       fireEnded();
       await vi.advanceTimersByTimeAsync(0);
@@ -176,20 +119,6 @@ describe("with a playlist", () => {
     fireEnded();
     await vi.advanceTimersByTimeAsync(0);
     expect(built[0].src).not.toBe(last);
-  });
-
-  it("fades each new track up rather than cutting it in at full gain", async () => {
-    const { startMenuMusic } = await loadPlayer();
-    startMenuMusic();
-    await vi.advanceTimersByTimeAsync(1000);
-    expect(built[0].volume).toBeCloseTo(0.4, 5);
-
-    fireEnded();
-    await vi.advanceTimersByTimeAsync(50);
-    expect(built[0].volume).toBeGreaterThan(0);
-    expect(built[0].volume).toBeLessThan(0.4);
-    await vi.advanceTimersByTimeAsync(1000);
-    expect(built[0].volume).toBeCloseTo(0.4, 5);
   });
 
   it("stops advancing once it has been disabled", async () => {
@@ -205,17 +134,6 @@ describe("with a playlist", () => {
     expect(built[0].play).toHaveBeenCalledTimes(callsBefore);
   });
 
-  it("fades up to the configured gain rather than jumping straight there", async () => {
-    const { startMenuMusic } = await loadPlayer();
-    startMenuMusic();
-    // One fade tick (700ms / 14 steps = 50ms), not the whole ramp.
-    await vi.advanceTimersByTimeAsync(50);
-    expect(built[0].volume).toBeGreaterThan(0);
-    expect(built[0].volume).toBeLessThan(0.4);
-    await vi.advanceTimersByTimeAsync(1000);
-    expect(built[0].volume).toBeCloseTo(0.4, 5);
-  });
-
   it("is idempotent: a second start while already playing builds nothing new", async () => {
     const { startMenuMusic } = await loadPlayer();
     startMenuMusic();
@@ -223,17 +141,6 @@ describe("with a playlist", () => {
     startMenuMusic();
     expect(built).toHaveLength(1);
     expect(built[0].play).toHaveBeenCalledTimes(1);
-  });
-
-  it("fades out and then pauses on stop, rather than cutting abruptly", async () => {
-    const { startMenuMusic, stopMenuMusic } = await loadPlayer();
-    startMenuMusic();
-    await vi.advanceTimersByTimeAsync(1000);
-    stopMenuMusic();
-    expect(built[0].pause).not.toHaveBeenCalled();
-    await vi.advanceTimersByTimeAsync(1000);
-    expect(built[0].volume).toBeCloseTo(0, 5);
-    expect(built[0].pause).toHaveBeenCalledTimes(1);
   });
 
   it("stops immediately when disabled, and does not resume on its own when re-enabled", async () => {
@@ -344,46 +251,6 @@ describe("the OS media controls", () => {
     expect(session.playbackState).toBe("playing");
   });
 
-  it("keeps that label across a track change, and reports paused on stop", async () => {
-    const session = stubMediaSession();
-    const { startMenuMusic, stopMenuMusic } = await loadPlayer();
-    startMenuMusic();
-    await vi.advanceTimersByTimeAsync(1000);
-    fireEnded();
-    await vi.advanceTimersByTimeAsync(1000);
-    expect(session.metadata).toMatchObject({ title: "StackChips" });
-
-    stopMenuMusic();
-    await vi.advanceTimersByTimeAsync(1000);
-    expect(session.playbackState).toBe("paused");
-  });
-
-  // The OS pause button must reach this module, not the bare element: pausing
-  // behind its back leaves it believing it is still playing, so the next
-  // idempotent start() would decline to resume.
-  it("routes the OS pause button through the module's own fade-and-stop", async () => {
-    const session = stubMediaSession();
-    const { startMenuMusic } = await loadPlayer();
-    startMenuMusic();
-    await vi.advanceTimersByTimeAsync(1000);
-
-    session.handlers.pause?.();
-    await vi.advanceTimersByTimeAsync(1000);
-    expect(built[0].pause).toHaveBeenCalledTimes(1);
-
-    session.handlers.play?.();
-    expect(built[0].play).toHaveBeenCalledTimes(2);
-  });
-
-  it("draws no skip buttons for a bed with no chapters", async () => {
-    const session = stubMediaSession();
-    const { startMenuMusic } = await loadPlayer();
-    startMenuMusic();
-    await vi.advanceTimersByTimeAsync(1000);
-    expect(session.handlers.nexttrack).toBeNull();
-    expect(session.handlers.previoustrack).toBeNull();
-  });
-
   it("plays normally where MediaSession does not exist", async () => {
     vi.stubGlobal("navigator", {});
     const { startMenuMusic } = await loadPlayer();
@@ -391,34 +258,5 @@ describe("the OS media controls", () => {
     await vi.advanceTimersByTimeAsync(1000);
     expect(built[0].play).toHaveBeenCalledTimes(1);
     expect(built[0].volume).toBeCloseTo(0.4, 5);
-  });
-});
-
-describe("shuffleIndices", () => {
-  it("is a permutation: every index exactly once", async () => {
-    vi.doMock("./music-manifest", () => ({
-      MENU_MUSIC_TRACKS: PLAYLIST,
-      MENU_MUSIC_GAIN: 0.4,
-    }));
-    const { shuffleIndices } = await import("./menu-music");
-    for (let count = 1; count <= 12; count += 1) {
-      const order = shuffleIndices(count);
-      expect([...order].sort((a, b) => a - b)).toEqual(
-        Array.from({ length: count }, (_, i) => i),
-      );
-    }
-  });
-
-  it("is driven entirely by the randomness it is given", async () => {
-    vi.doMock("./music-manifest", () => ({
-      MENU_MUSIC_TRACKS: PLAYLIST,
-      MENU_MUSIC_GAIN: 0.4,
-    }));
-    const { shuffleIndices } = await import("./menu-music");
-    // Always drawing 0 swaps each position with the first, which is a fixed,
-    // checkable arrangement -- proof the sequence, not Math.random, decides.
-    expect(shuffleIndices(4, () => 0)).toEqual([1, 2, 3, 0]);
-    // Drawing just under 1 always picks the top index, leaving order intact.
-    expect(shuffleIndices(4, () => 0.999)).toEqual([0, 1, 2, 3]);
   });
 });

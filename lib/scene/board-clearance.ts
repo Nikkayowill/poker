@@ -13,7 +13,7 @@ function rowWidthAt(cardPx: number, revealGapFraction: number, flopOverlapFracti
   return cardPx * 5 - flopOverlap + revealGaps;
 }
 
-export interface ClampBoardCardWidthOptions {
+interface ClampBoardCardWidthOptions {
   min: number;
   max: number;
   revealGapFraction?: number;

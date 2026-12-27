@@ -45,9 +45,9 @@ describe("recordDuelResult", () => {
     const a = await newPlayer("A");
     const b = await newPlayer("B");
 
-    await recordDuelResult("chess", [a.id, b.id], 0); // a wins
-    await recordDuelResult("chess", [a.id, b.id], 0); // a wins again
-    await recordDuelResult("chess", [b.id, a.id], 0); // b wins this one (a loses)
+    await recordDuelResult("chess", [a.id, b.id], 0);
+    await recordDuelResult("chess", [a.id, b.id], 0);
+    await recordDuelResult("chess", [b.id, a.id], 0);
 
     const rowA = __leaderboardStatsForTest(a.id, "chess")!;
     expect(rowA.wins).toBe(2);

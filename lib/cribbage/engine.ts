@@ -444,7 +444,7 @@ function actionStart(state: CribbageState, now: number): number {
 }
 
 /** Ms left on the decision now awaited, or null once the match is over. */
-export function cribbageTurnRemainingMs(state: CribbageState, now: number): number | null {
+function cribbageTurnRemainingMs(state: CribbageState, now: number): number | null {
   if (state.phase === "done") return null;
   return Math.max(0, actionStart(state, now) + CRIBBAGE_TURN_MS - now);
 }
@@ -528,7 +528,7 @@ export function resignCribbage(state: CribbageState, seat: CribbageSeat, _now: n
   return forfeit(state, [seat], REASON_RESIGNED);
 }
 
-export interface CribbagePeggingView {
+interface CribbagePeggingView {
   turn: CribbageSeat | null;
   count: number;
   pile: Card[];
@@ -538,7 +538,7 @@ export interface CribbagePeggingView {
   yourGoAvailable: boolean;
 }
 
-export interface CribbageOpponentView {
+interface CribbageOpponentView {
   seat: CribbageSeat;
   cardsInHand: number;
   discarded: boolean;

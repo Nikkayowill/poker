@@ -19,7 +19,7 @@ import { browserSupabase } from "@/lib/supabase/browser-client";
 
 const MAX_SEATS = 6;
 
-export interface SitAndGoTable {
+interface SitAndGoTable {
   id: string;
   status: "waiting" | "active" | "completed" | "cancelled";
   tier: StakesTier;
@@ -34,7 +34,7 @@ export interface SitAndGoTable {
   winnerId: string | null;
 }
 
-export interface SitAndGoOpenTable {
+interface SitAndGoOpenTable {
   id: string;
   hostName: string;
   tier: StakesTier;

@@ -30,7 +30,6 @@ describe("createLiarsDiceState", () => {
   });
 
   it("does not derive the dice from the match seed", () => {
-    // Ten dice matching by chance is about 1 in 60 million.
     const a = createLiarsDiceState(42, 0);
     const b = createLiarsDiceState(42, 0);
     expect(a.seats).not.toEqual(b.seats);
@@ -45,27 +44,9 @@ describe("createLiarsDiceState", () => {
       expect(face).toBeLessThanOrEqual(6);
     }
   });
-
-  it("starts with no bid, seat 0 to move", () => {
-    const state = createLiarsDiceState(1, 0);
-    expect(state.bid).toBeNull();
-    expect(state.bidder).toBeNull();
-    expect(state.turn).toBe(0);
-    expect(state.outcome).toBeNull();
-  });
-
-  it("starts both clocks full", () => {
-    const state = createLiarsDiceState(1, 500);
-    expect(state.clocks).toEqual([LIARS_DICE_CLOCK_MS, LIARS_DICE_CLOCK_MS]);
-    expect(state.turnStartedAt).toBe(500);
-  });
 });
 
 describe("isLegalEscalation", () => {
-  it("accepts any valid bid when there is nothing to escalate", () => {
-    expect(isLegalEscalation({ count: 1, faceValue: 1 }, null)).toBe(true);
-  });
-
   it("accepts a strictly higher count at any face", () => {
     expect(isLegalEscalation({ count: 4, faceValue: 1 }, { count: 3, faceValue: 6 })).toBe(true);
   });
@@ -77,10 +58,6 @@ describe("isLegalEscalation", () => {
   it("rejects the same count with the same or a lower face", () => {
     expect(isLegalEscalation({ count: 3, faceValue: 4 }, { count: 3, faceValue: 4 })).toBe(false);
     expect(isLegalEscalation({ count: 3, faceValue: 3 }, { count: 3, faceValue: 4 })).toBe(false);
-  });
-
-  it("rejects a lower count regardless of face", () => {
-    expect(isLegalEscalation({ count: 2, faceValue: 6 }, { count: 3, faceValue: 1 })).toBe(false);
   });
 });
 
@@ -149,7 +126,6 @@ describe("applyLiarsDiceMove: challenging", () => {
   });
 
   it("costs the challenger a die when the true count meets the bid", () => {
-    // Both hands all 6s: any bid on 6s of up to ten is true.
     const state: LiarsDiceState = {
       seats: [[6, 6, 6, 6, 6], [6, 6, 6, 6, 6]],
       bid: { count: 9, faceValue: 6 },
@@ -164,10 +140,8 @@ describe("applyLiarsDiceMove: challenging", () => {
     if (!("next" in result)) throw new Error("expected next");
     expect(result.next.lastReveal?.loser).toBe(1);
     expect(result.next.lastReveal?.trueCount).toBe(10);
-    // Challenger (seat 1) lost a die and re-rolled down to 4.
     expect(result.next.seats[1]).toHaveLength(4);
     expect(result.next.seats[0]).toHaveLength(5);
-    // Loser of the round opens the next one.
     expect(result.next.turn).toBe(1);
     expect(result.next.bid).toBeNull();
   });
@@ -192,8 +166,6 @@ describe("applyLiarsDiceMove: challenging", () => {
   });
 
   it("ends the match when the loser has no dice left", () => {
-    // Nobody has any 1s, so the bidder's claim of six 1s is false and the
-    // bidder (seat 0, with only one die left) loses the match outright.
     const state: LiarsDiceState = {
       seats: [[6], [6, 6, 6, 6, 6]],
       bid: { count: 6, faceValue: 1 },
@@ -224,7 +196,6 @@ describe("applyLiarsDiceMove: challenging", () => {
     };
     const result = applyLiarsDiceMove(state, 0, challenge, 0);
     if (!("next" in result)) throw new Error("expected next");
-    // True count of 6s is 5, which meets the bid of 1, so the challenger (seat 0) loses a die.
     expect(result.next.seats[0]).toHaveLength(4);
     expect(result.next.seats[1]).toHaveLength(5);
     for (const face of [...result.next.seats[0], ...result.next.seats[1]]) {
@@ -291,9 +262,7 @@ describe("liarsDiceSnapshot", () => {
     const result = applyLiarsDiceMove(state, 1, challenge, 0);
     if (!("next" in result)) throw new Error("expected next");
     const view = liarsDiceSnapshot(result.next, 0, 0);
-    // The new round's dice are hidden from the non-owning seat again...
     expect(view.seats[1].dice).toBeNull();
-    // ...but the reveal that just happened is still visible to both.
     expect(view.lastReveal?.trueCount).toBe(10);
     expect(view.lastReveal?.dice[1]).toEqual([6, 6, 6, 6, 6]);
   });

@@ -1,4 +1,4 @@
-export const SPRITE_PX = 128;
+const SPRITE_PX = 128;
 
 export interface CoinSprites {
   readonly face: HTMLCanvasElement;

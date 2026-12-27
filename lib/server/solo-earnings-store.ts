@@ -14,7 +14,7 @@ import { adminClient } from "./supabase-admin";
  * twice. Tier Gold pays once, ever: max_level_rewarded only moves up.
  */
 
-export interface SoloResultInput {
+interface SoloResultInput {
   game: string;
   /** Unique per settled attempt; the idempotency key. Build it from the attempt id, or the profile and day for a daily board. */
   correlationId: string;
@@ -23,7 +23,7 @@ export interface SoloResultInput {
   payout: number;
 }
 
-export interface SoloResultOutcome {
+interface SoloResultOutcome {
   /** Tiers newly reached, in order. Empty on a loss or when nothing new was crossed. */
   tierUps: TierReward[];
   /** Gold actually credited for those tiers. */

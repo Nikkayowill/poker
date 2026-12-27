@@ -10,11 +10,11 @@ import {
 export type OthelloCell = "." | "b" | "w";
 
 /** A player's claim about what they want to play. Untrusted until checked. */
-export interface OthelloMove {
+interface OthelloMove {
   square: number;
 }
 
-export interface LegalOthelloMove extends OthelloMove {
+interface LegalOthelloMove extends OthelloMove {
   flips: number[];
 }
 
@@ -79,7 +79,7 @@ export function cellOwner(cell: OthelloCell): DuelSeat | null {
   return null;
 }
 
-export function discOf(seat: DuelSeat): OthelloCell {
+function discOf(seat: DuelSeat): OthelloCell {
   return seat === 0 ? "b" : "w";
 }
 

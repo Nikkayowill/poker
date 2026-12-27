@@ -91,7 +91,7 @@ export const NEXT_HAND_DELAY_MS = 2_800;
 /** Two missed clocks is a bad connection; three is a person who has gone. */
 export const MAX_MISSED_TURNS = 3;
 
-export const TABLE_FUNDED_FLOOR = 6;
+const TABLE_FUNDED_FLOOR = 6;
 
 function fundedFloor(): number {
   const override = Number(process.env.RIVER_TABLE_FUNDED_FLOOR);
@@ -115,12 +115,12 @@ function botReentryDelayMaxMs(): number {
   return Number(process.env.RIVER_BOT_REENTRY_DELAY_MAX_MS) || 180_000;
 }
 
-export const BOT_DECISION_MIN_MS = 600;
-export const BOT_DECISION_MAX_MS = 5_000;
+const BOT_DECISION_MIN_MS = 600;
+const BOT_DECISION_MAX_MS = 5_000;
 
 const ROOM_CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 
-export function generateRoomCode(): string {
+function generateRoomCode(): string {
   let code = "";
   for (let index = 0; index < 6; index += 1) {
     code += ROOM_CODE_ALPHABET[randomInt(ROOM_CODE_ALPHABET.length)];
@@ -812,7 +812,7 @@ export function vacateSeat(state: GameState, token: string): { state: GameState;
   return { state, cashedOut };
 }
 
-export function getLegalActions(state: GameState, seatIndex: number): LegalActions {
+function getLegalActions(state: GameState, seatIndex: number): LegalActions {
   const seat = state.seats[seatIndex];
   const isTurn = state.status === "playing" && state.currentPlayer === seatIndex && canAct(seat);
   const toCall = Math.max(0, state.currentBet - seat.streetBet);
@@ -1220,7 +1220,7 @@ const personalityProfiles: Record<
   },
 };
 
-export type PreflopHandTier = "premium" | "strong" | "playable" | "speculative" | "trash";
+type PreflopHandTier = "premium" | "strong" | "playable" | "speculative" | "trash";
 
 const rankOrder: Record<Rank, number> = {
   "2": 2,
@@ -1260,7 +1260,7 @@ function preflopKey([first, second]: Card[]): string {
   return `${high.rank}${low.rank}${first.suit === second.suit ? "s" : "o"}`;
 }
 
-export function preflopHandTier(holeCards: Card[]): PreflopHandTier {
+function preflopHandTier(holeCards: Card[]): PreflopHandTier {
   const key = preflopKey(holeCards);
   if (premiumPreflopHands.has(key)) return "premium";
   if (strongPreflopHands.has(key)) return "strong";
@@ -1564,7 +1564,7 @@ export function normalizeGameState(state: GameState): GameState {
   return state;
 }
 
-export interface TimedTurnAdvance {
+interface TimedTurnAdvance {
   state: GameState;
   actorSeatId: string | null;
   action: TurnAction | null;

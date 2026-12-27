@@ -1,17 +1,6 @@
 import { expect, test, type APIRequestContext, type Browser, type BrowserContext, type Page } from "./fixtures";
 import { doorOf, enterFarm, grantAccess, propCentre, unlockAdmin } from "./farm";
 
-/**
- * The top-down map, in a real engine: a real tap walks the farmer, he holds
- * still on screen while the ground moves under him, and his action animations
- * play. Phaser is the one place tsc, eslint and the unit suite see nothing, so
- * this is what catches a scene that typechecks and then throws on the first tap.
- *
- * The on-screen check is the regression for the walk shake: Phaser's rounding
- * floored the camera and the farmer separately, so he jumped a pixel against
- * the screen as he walked (see `placeCamera` in components/arcade/stackacres-td/scene.ts).
- */
-
 const LANDSCAPE_PHONE = { width: 844, height: 390 };
 
 interface TopdownHandle {
@@ -38,7 +27,6 @@ async function admitFarmer(context: BrowserContext, admin: APIRequestContext) {
   await grantAccess(admin, profile.id);
 }
 
-/** A landscape phone on the farm with the map up, Ray's welcome out of the way, and page errors collected. */
 async function openFarm(browser: Browser): Promise<{ page: Page; errors: string[]; close: () => Promise<void> }> {
   const adminContext = await browser.newContext();
   const farmerContext = await browser.newContext({
@@ -60,14 +48,12 @@ async function openFarm(browser: Browser): Promise<{ page: Page; errors: string[
   page.on("console", (message) => {
     if (message.type() === "error") errors.push(`console: ${message.text()}`);
   });
-  // The play gate awaits `HTMLAudioElement.play()`, which never settles with no audio device.
   await page.addInitScript(() => {
     HTMLMediaElement.prototype.play = () => Promise.resolve();
     HTMLMediaElement.prototype.pause = () => {};
     try {
       window.localStorage.setItem("sa-ray-welcomed", "1");
     } catch {
-      // Blocked storage: Ray's welcome just shows, and the dismiss below handles it.
     }
   });
 
@@ -82,7 +68,6 @@ async function openFarm(browser: Browser): Promise<{ page: Page; errors: string[
   return { page, errors, close };
 }
 
-/** How many times a series turns back on itself, ignoring sub-pixel noise. */
 function reversals(values: number[]): number {
   let heading = 0;
   let turns = 0;
@@ -99,7 +84,6 @@ function reversals(values: number[]): number {
 test("a tap walks the farmer without shaking, and his actions play", async ({ browser }) => {
   const { page, errors, close } = await openFarm(browser);
   try {
-    // Open grass in the yard, then a real tap down and to the right of him.
     const start = { x: 360, y: 408 };
     await page.evaluate((at) => {
       (window as unknown as Handle).__stackacres.scene.placeFarmer("homestead", at);
@@ -110,7 +94,6 @@ test("a tap walks the farmer without shaking, and his actions play", async ({ br
       { x: start.x + 80, y: start.y + 20 },
     );
 
-    // Where he's drawn relative to the camera, every rendered frame of the walk.
     await page.evaluate(() => {
       const { scene, game } = (window as unknown as Handle).__stackacres;
       const offsets: { x: number; y: number }[] = [];
@@ -131,11 +114,6 @@ test("a tap walks the farmer without shaking, and his actions play", async ({ br
       at: (window as unknown as Handle).__stackacres.scene.pos,
     }));
     expect(walk.at.x).toBeGreaterThan(start.x + 40);
-    // He either holds still on screen while the ground moves under him, or he
-    // crosses a view that already shows the whole farm and so has nothing left
-    // to scroll -- the Homestead fits across a landscape phone at the 20x13
-    // minimum view. Both are steady. The shake was a reversal: he slid back
-    // against the screen every few frames, so that is what this counts.
     expect(reversals(walk.offsets.map((offset) => offset.x))).toBe(0);
     expect(reversals(walk.offsets.map((offset) => offset.y))).toBe(0);
 
@@ -167,7 +145,6 @@ test("the thumb stick walks him, stops him when let go, and carries him between 
     const box = (await stick.boundingBox())!;
     const centre = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 
-    // Real touches, so the stick's pointer capture and the page's touch-action are exercised too.
     const cdp = await page.context().newCDPSession(page);
     const touch = (type: "touchStart" | "touchMove" | "touchEnd", x = centre.x, y = centre.y) =>
       cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y, id: 1 }] });
@@ -180,12 +157,9 @@ test("the thumb stick walks him, stops him when let go, and carries him between 
         const s = (window as unknown as Handle).__stackacres.scene;
         return { pos: { ...s.pos }, area: s.areaName, walking: s.isWalking(), anim: s.player.anims.currentAnim?.key ?? null };
       });
-    // Which part of the one map he is standing on. The Crop Fields stopped being
-    // a scene of their own, so "am I in the fields" is this rather than `area`.
     const place = () =>
       page.evaluate(() => (window as unknown as Handle).__stackacres.scene.currentPlace());
 
-    // Open grass in the yard; push right.
     const start = { x: 456, y: 408 };
     await page.evaluate((at) => (window as unknown as Handle).__stackacres.scene.placeFarmer("homestead", at), start);
     await page.waitForTimeout(300);
@@ -194,12 +168,10 @@ test("the thumb stick walks him, stops him when let go, and carries him between 
     const pushing = await scene();
     expect(pushing.walking).toBe(true);
     expect(pushing.anim).toBe("walk_right");
-    // Phaser caps every frame at 16ms while the page lacks focus, as a headless one does, so game time runs slow here.
     expect(pushing.pos.x).toBeGreaterThan(start.x + 12);
     expect(pushing.pos.y).toBeCloseTo(start.y, 1);
     await page.screenshot({ path: test.info().outputPath("stick-held.png") });
 
-    // Let go: he stops where he is.
     await touch("touchEnd");
     await page.waitForTimeout(150);
     const stopped = await scene();
@@ -207,8 +179,6 @@ test("the thumb stick walks him, stops him when let go, and carries him between 
     await page.waitForTimeout(300);
     expect((await scene()).pos).toEqual(stopped.pos);
 
-    // Down out of the yard and into the Crop Fields. They
-    // are part of this same map, so walking out never loads anything.
     await page.evaluate(() => (window as unknown as Handle).__stackacres.scene.placeFarmer("homestead", { x: 472, y: 552 }));
     await page.waitForTimeout(200);
     await push(0, 50);
@@ -219,7 +189,6 @@ test("the thumb stick walks him, stops him when let go, and carries him between 
     expect((await scene()).area).toBe("homestead");
     await touch("touchEnd");
 
-    // And back down into the yard, still without a load.
     await page.evaluate(() => (window as unknown as Handle).__stackacres.scene.placeFarmer("homestead", { x: 208, y: 536 }));
     await page.waitForTimeout(200);
     await push(0, 50);
@@ -246,10 +215,8 @@ test("the barn and the workshop are walked into, and their menus open inside", a
       await page.touchscreen.tap(at.x, at.y);
     };
 
-    // Tapping the barn walks him through its doors, and Ray's counter inside opens the store.
     await page.evaluate(() => (window as unknown as Handle).__stackacres.scene.placeFarmer("homestead", { x: 672, y: 392 }));
     await page.waitForTimeout(300);
-    // Watch the outgoing view's opacity frame by frame: going through a door dissolves, it doesn't cut.
     await page.evaluate(() => {
       const w = window as unknown as { __veil: number[]; __stackacres: { scene: { children: { list: { texture?: { key: string }; alpha: number }[] } } } };
       w.__veil = [];
@@ -262,7 +229,6 @@ test("the barn and the workshop are walked into, and their menus open inside", a
     });
     await tapMap(doorOf("homestead", "barn").x, doorOf("homestead", "barn").y);
     await expect.poll(async () => (await scene()).area, { timeout: 15_000 }).toBe("barn");
-    // A doorway holds the farmer for the dissolve, and the room's name shows on the HUD while it clears.
     await expect(page.locator(".sa-place-tag")).toHaveText("Barn");
     await page.screenshot({ path: test.info().outputPath("barn-name-tag.png") });
     await page.waitForTimeout(600);
@@ -275,7 +241,6 @@ test("the barn and the workshop are walked into, and their menus open inside", a
     await expect(page.getByRole("dialog", { name: "Supply store" })).toBeVisible({ timeout: 15_000 });
     await page.getByRole("dialog", { name: "Supply store" }).getByRole("button", { name: "Close" }).click();
 
-    // Out through the doorway, back in front of the barn: to the mat first, since the view follows him down.
     await tapMap(208, 160);
     await expect.poll(async () => (await scene()).walking, { timeout: 15_000 }).toBe(false);
     await page.waitForTimeout(300);
@@ -283,10 +248,8 @@ test("the barn and the workshop are walked into, and their menus open inside", a
     await expect.poll(async () => (await scene()).area, { timeout: 15_000 }).toBe("homestead");
     expect((await scene()).pos.y).toBeGreaterThan(160);
 
-    // Out of the barn he stands at its own door, the far side of the house from the workshop.
     expect(Math.abs((await scene()).pos.x - 672)).toBeLessThan(24);
 
-    // The workshop: in through its doors, and the workbench opens the recipes.
     await page.evaluate(() => (window as unknown as Handle).__stackacres.scene.placeFarmer("homestead", { x: 130, y: 592 }));
     await page.waitForTimeout(1500);
     await tapMap(doorOf("homestead", "workshop").x, doorOf("homestead", "workshop").y);
@@ -316,30 +279,25 @@ test("the house is walked into as a room that floats whole on screen, and its ki
       await page.touchscreen.tap(at.x, at.y);
     };
 
-    // Tapping the house walks him in through its red door.
     await page.evaluate(() => (window as unknown as Handle).__stackacres.scene.placeFarmer("homestead", { x: 305, y: 372 }));
-    await page.waitForTimeout(1500); // the camera takes a moment to settle on him
-    await tapMap(300, 300); // the house's front wall beside its door
+    await page.waitForTimeout(1500);
+    await tapMap(300, 300);
     await expect.poll(async () => (await scene()).area, { timeout: 15_000 }).toBe("farmhouse");
     await page.waitForTimeout(700);
     await page.screenshot({ path: test.info().outputPath("inside-house.png") });
 
-    // The room floats: a whole zoom, with all of it (20 x 11 tiles) in view rather than stretched or cropped.
     const inside = await scene();
     expect(Number.isInteger(inside.zoom)).toBe(true);
     expect(inside.view.w).toBeGreaterThanOrEqual(320);
     expect(inside.view.h).toBeGreaterThanOrEqual(176);
 
-    // The stove in the kitchen run along the back wall opens the house panel.
     await tapMap(104, 38);
     await expect(page.getByRole("dialog", { name: "Your house" })).toBeVisible({ timeout: 15_000 });
     await page.getByRole("dialog", { name: "Your house" }).getByRole("button", { name: "Close" }).click();
 
-    // He can walk right up to the bed; by day it says when he can sleep.
     await tapMap(256, 44);
     await expect(page.getByText("Not sleepy yet.", { exact: false })).toBeVisible({ timeout: 15_000 });
 
-    // Out through the doorway, back in front of the house.
     await tapMap(160, 150);
     await expect.poll(async () => (await scene()).walking, { timeout: 15_000 }).toBe(false);
     await page.waitForTimeout(300);

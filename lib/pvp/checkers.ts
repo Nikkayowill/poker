@@ -10,12 +10,12 @@ import {
 export type CheckersCell = "." | "r" | "R" | "b" | "B";
 
 /** A player's claim about what they want to play. Untrusted until checked. */
-export interface CheckersMove {
+interface CheckersMove {
   from: number;
   path: number[];
 }
 
-export interface LegalCheckersMove extends CheckersMove {
+interface LegalCheckersMove extends CheckersMove {
   captures: number[];
 }
 
@@ -50,7 +50,7 @@ export const CHECKERS_INCREMENT_MS = 3 * 1000;
 
 export const CHECKERS_IDLE_PLY_LIMIT = 80;
 
-export const CHECKERS_REPETITION_LIMIT = 3;
+const CHECKERS_REPETITION_LIMIT = 3;
 
 const MAX_PATH_LENGTH = 12;
 

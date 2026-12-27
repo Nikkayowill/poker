@@ -2,7 +2,7 @@ import { DEALER_ART_SRC, DEALER_BOX } from "./dealer-art.generated";
 
 export { DEALER_ART_SRC };
 
-export const DEALER_SLOT = {
+const DEALER_SLOT = {
   height: 1.06,
   crown: 0.02,
 } as const;

@@ -1,6 +1,6 @@
 import { clamp, type FlightVariance } from "./chip-spec";
 
-export interface SpringFeel {
+interface SpringFeel {
   overshoot: number;
   decay: number;
 }
@@ -11,7 +11,7 @@ export const FEEL_THROW: SpringFeel = { overshoot: 0.12, decay: 7.2 };
 
 export const FEEL_PUSH: SpringFeel = { overshoot: 0.03, decay: 8.0 };
 
-export const FEEL_DROP: SpringFeel = { overshoot: 0.05, decay: 7.5 };
+const FEEL_DROP: SpringFeel = { overshoot: 0.05, decay: 7.5 };
 
 export function springCurve(t: number, feel: SpringFeel = FEEL_SETTLE): number {
   if (!Number.isFinite(t) || t <= 0) return 0;
@@ -22,7 +22,7 @@ export function springCurve(t: number, feel: SpringFeel = FEEL_SETTLE): number {
   return 1 - Math.exp(-decay * t) * (Math.cos(omega * t) + (decay / omega) * Math.sin(omega * t));
 }
 
-export const ARC_FRACTION = 0.72;
+const ARC_FRACTION = 0.72;
 
 export function arcLift(t: number): number {
   const local = clamp(t, 0, 1) / ARC_FRACTION;
@@ -34,12 +34,12 @@ export function hasLanded(t: number): boolean {
   return t >= ARC_FRACTION;
 }
 
-export const SQUASH_AMOUNT = 0.04;
+const SQUASH_AMOUNT = 0.04;
 
-export const STRETCH_AMOUNT = 0.02;
+const STRETCH_AMOUNT = 0.02;
 const STRETCH_FRACTION = 0.12;
 
-export interface Deformation {
+interface Deformation {
   scaleX: number;
   scaleY: number;
 }

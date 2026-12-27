@@ -2,7 +2,7 @@ import "server-only";
 import type Stripe from "stripe";
 import { adminClient } from "./supabase-admin";
 
-export type StripePaymentKind = "rebuy_gold" | "gold_purchase" | "support_one_time";
+type StripePaymentKind = "rebuy_gold" | "gold_purchase" | "support_one_time";
 
 /**
  * Applies a paid session once: the database's unique key makes webhook retries and browser checks safe. A support
@@ -113,7 +113,7 @@ export async function restoreStripeGoldPayment(stripeSessionId: string): Promise
   return typeof data === "number" ? data : null;
 }
 
-export type StripeSubscriptionStatus =
+type StripeSubscriptionStatus =
   | "active" | "trialing" | "past_due" | "canceled" | "unpaid"
   | "incomplete" | "incomplete_expired" | "paused";
 

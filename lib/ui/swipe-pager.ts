@@ -1,4 +1,4 @@
-export type SwipeAxis = "undecided" | "horizontal" | "vertical";
+type SwipeAxis = "undecided" | "horizontal" | "vertical";
 
 export interface SwipeGesture {
   readonly startX: number;
@@ -39,7 +39,7 @@ export function clampPage(page: number, pageCount: number): number {
   return Math.min(pageCount - 1, Math.max(0, page));
 }
 
-export interface SwipeMove {
+interface SwipeMove {
   readonly gesture: SwipeGesture;
   /** Px to offset the track by, or null while the gesture is not horizontal. */
   readonly offset: number | null;

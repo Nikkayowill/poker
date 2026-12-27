@@ -11,7 +11,7 @@ export type CribbageMoveResult<TState> =
   | { next: TState }
   | { reject: string };
 
-export interface CribbageGame<TState, TMove, TSnapshot> {
+interface CribbageGame<TState, TMove, TSnapshot> {
   id: string;
   label: string;
   createState(seed: number, now: number, playerCount: number): TState;

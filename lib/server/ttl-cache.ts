@@ -1,6 +1,6 @@
 import "server-only";
 
-export interface TtlCache<T> {
+interface TtlCache<T> {
   /** The cached value if it's still within `ttlMs` of when it was set, else null. */
   read(now?: number): T | null;
   write(value: T, now?: number): void;

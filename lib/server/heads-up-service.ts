@@ -59,7 +59,7 @@ interface HeadsUpPlayerView {
   accent: string;
 }
 
-export interface HeadsUpTableView {
+interface HeadsUpTableView {
   id: string;
   status: HeadsUpTableStatus;
   version: number;

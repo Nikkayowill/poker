@@ -1,7 +1,7 @@
 import { SEAT_ART_CHARACTERS, seatArtSrc } from "@/lib/scene/seat-art";
 import type { ChipMaterial } from "@/lib/scene/chips/chip-spec";
 
-export type Rarity = "standard" | "premium" | "rare" | "signature";
+type Rarity = "standard" | "premium" | "rare" | "signature";
 
 export const rarityLabels: Record<Rarity, string> = {
   standard: "Standard",

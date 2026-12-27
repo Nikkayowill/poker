@@ -69,7 +69,7 @@ export interface StoredWordStackRound extends WordStackRound {
   wagerLadder?: WagerLadder;
 }
 
-export interface WordStackView {
+interface WordStackView {
   /** Null when the player has not opened today's board yet. */
   round: (WordStackSnapshot & { wager: number; payout: number }) | null;
   profile: PlayerProfile;

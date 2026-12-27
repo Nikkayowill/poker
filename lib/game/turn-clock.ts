@@ -19,7 +19,7 @@ export interface TurnClockInput {
   myHumanRank: number;
 }
 
-export type TurnClockPlan =
+type TurnClockPlan =
   | { kind: "idle"; reason: string }
   | { kind: "advance-at"; delayMs: number; rank: number };
 
@@ -44,7 +44,7 @@ export function planTurnClock(input: TurnClockInput, now: number): TurnClockPlan
   return { kind: "advance-at", delayMs, rank };
 }
 
-export interface ClockDeadlines {
+interface ClockDeadlines {
   turnDeadlineAt: string | null;
   nextHandAt: string | null;
 }
@@ -65,7 +65,7 @@ export function classifyAdvance(
   return unchanged ? { kind: "not-due", retryAfterMs } : { kind: "moved" };
 }
 
-export type AdvanceRetryPlan =
+type AdvanceRetryPlan =
   | { kind: "stop" }
   | { kind: "retry"; delayMs: number };
 

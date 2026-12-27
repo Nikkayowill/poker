@@ -47,9 +47,6 @@ describe("rate-limit caller identity", () => {
   });
 });
 
-// UPSTASH_REDIS_REST_URL/TOKEN are read once at module load, so exercising
-// the Redis-backed branch means mocking @upstash/redis and @upstash/ratelimit
-// before importing rate-limit.ts, in an isolated module registry per test.
 describe("rate-limit with Upstash configured", () => {
   const priorUrl = process.env.UPSTASH_REDIS_REST_URL;
   const priorToken = process.env.UPSTASH_REDIS_REST_TOKEN;
@@ -71,9 +68,6 @@ describe("rate-limit with Upstash configured", () => {
     const limitSpy = vi.fn().mockResolvedValue({ success: true, reset: Date.now() + 1000 });
     vi.doMock("@upstash/redis", () => ({ Redis: vi.fn() }));
     vi.doMock("@upstash/ratelimit", () => {
-      // A vi.fn() constructed with `new` requires a real constructor as its
-      // implementation -- an arrow function has no [[Construct]] and throws
-      // "is not a constructor", so this uses a function expression instead.
       function Ratelimit() {
         return { limit: limitSpy };
       }

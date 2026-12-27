@@ -12,7 +12,7 @@ export interface ProgressionSnapshot extends RankProgress {
 }
 
 /** Derived on the server so the menu and the claim route cannot disagree. */
-export interface DailyClaimPreview {
+interface DailyClaimPreview {
   baseGrant: number;
   claimedToday: boolean;
   streak: number;

@@ -62,7 +62,7 @@ export interface StoredConnectionsRound extends ConnectionsRound {
   wagerLadder?: WagerLadder;
 }
 
-export interface ConnectionsView {
+interface ConnectionsView {
   /** Null when the player has not opened today's board yet. */
   round: (ConnectionsSnapshot & { wager: number; payout: number }) | null;
   profile: PlayerProfile;

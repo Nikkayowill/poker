@@ -9,9 +9,6 @@ for (const viewport of [
       viewport: { width: viewport.width, height: viewport.height },
     });
     try {
-      // Own a session first: the rate limiter keys on the session token and
-      // only falls back to the source IP, so cookieless callers all share one
-      // bucket in local dev. See tests/e2e/visual-layering.spec.ts.
       await context.request.post("/api/profile");
       const response = await context.request.post("/api/games/quick-play", {
         data: { name: "Blind QA", tier: "1k", buyIn: 1000 },
@@ -28,24 +25,6 @@ for (const viewport of [
       await expect(structure).toContainText("SB 5");
       await expect(structure).toContainText("BB 10");
 
-      // The stakes read in the black space around the table, not on the
-      // cloth. Asserted as an overlap and not an absence: the defect this
-      // replaced had the blinds line drawn across the top of the community
-      // card row while every element involved was perfectly visible on its
-      // own. The pot got the identical check once (it used to live in this
-      // same header band) -- it has no on-screen presence there any more
-      // (see 06-table.css/poker-table.tsx: the felt's own .center-pot-amount
-      // is the only pot readout left), so there is nothing left here for it
-      // to clear.
-      //
-      // Against the seats as well as the rail, because the rail alone is the
-      // weaker claim and it passed while the pot was unreadable. The ring
-      // overhangs the felt -- at 1440x900 the top seat begins 16px above
-      // .poker-table-wrap -- so growing the table in the Slot 0 refactor
-      // walked a player's head up into the HUD band and printed the pot
-      // across it, 20px deep on desktop and 10px on a phone, with this
-      // spec green throughout. A readout that clears the cloth but not the
-      // person sitting at it has not cleared anything.
       const overlap = await page.evaluate(() => {
         const rect = (selector: string) =>
           document.querySelector(selector)?.getBoundingClientRect() ?? null;
@@ -66,8 +45,6 @@ for (const viewport of [
           blindsOnRail: hits(rect(".blind-structure"), rail),
           blindsClearOfSeats: clearOfSeats(".blind-structure"),
           feedClearOfSeats: clearOfSeats(".table-feed"),
-          // The chip-flight target stays behind on the felt; if this ever
-          // stops overlapping the rail, chips are flying to the margin.
           anchorOnFelt: hits(rect(".pot-anchor"), rail),
         };
       });

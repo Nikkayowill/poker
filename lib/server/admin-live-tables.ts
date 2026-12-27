@@ -31,7 +31,7 @@ import { creditGoldByProfile, getPublicProfilesByIds } from "./profile-store";
 
 export type PvpTableKind = "heads-up" | "cribbage" | "sit-and-go";
 
-export interface WaitingPvpTableView {
+interface WaitingPvpTableView {
   kind: PvpTableKind;
   id: string;
   hostId: string;
@@ -93,7 +93,7 @@ export async function listWaitingPvpTables(): Promise<WaitingPvpTableView[]> {
   return rows.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 }
 
-export interface CancelWaitingTableResult {
+interface CancelWaitingTableResult {
   cancelledSeats: number;
   refunded: number;
   refundFailures: number;

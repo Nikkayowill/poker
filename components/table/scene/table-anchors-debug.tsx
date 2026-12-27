@@ -312,7 +312,7 @@ function drawSeatArt(
   return true;
 }
 
-export interface TableAnchorsDebugProps {
+interface TableAnchorsDebugProps {
   frame: Frame;
   label?: string;
   seatArt?: string;

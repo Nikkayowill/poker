@@ -2,7 +2,7 @@ import type { GameSnapshot } from "@/lib/game/types";
 import type { SoundEffect } from "./manifest";
 import { soundForSeatAction } from "./seat-action-sound";
 
-export const HUGE_POT_BIG_BLINDS = 100;
+const HUGE_POT_BIG_BLINDS = 100;
 
 export function tableSounds(
   previous: GameSnapshot | null,

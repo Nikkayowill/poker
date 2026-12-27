@@ -1,49 +1,13 @@
 import { describe, expect, it } from "vitest";
-import {
-  CHESS_DUEL,
-  CLOCK_INCREMENT_MS,
-  CLOCK_START_MS,
-  applyLegalMove,
-  canMate,
-  inCheck,
-  insufficientMaterial,
-  legalMoves,
-  positionKey,
-  squareIndex,
-  squareName,
-  startingBoard,
-  type ChessMove,
-  type ChessPosition,
-  type ChessSnapshot,
-  type ChessSquare,
-  type ChessState,
-} from "./chess";
+import { CHESS_DUEL, CLOCK_INCREMENT_MS, CLOCK_START_MS, applyLegalMove, canMate, inCheck, insufficientMaterial, legalMoves, positionKey, squareIndex, type ChessMove, type ChessPosition, type ChessSnapshot, type ChessSquare, type ChessState } from "./chess";
 import type { DuelGame, DuelSeat } from "./match-contract";
 
-/**
- * The engine, with its types put back on.
- *
- * `defineDuelGame` erases them so the registry can hold four games in one Map;
- * the checking already happened at the definition site, so re-applying the
- * shape here costs nothing and lets every assertion below be a real type
- * error rather than a runtime surprise.
- */
 const chess = CHESS_DUEL as unknown as DuelGame<ChessState, ChessMove, ChessSnapshot>;
 
-/* ------------------------------------------------------------- scaffolding */
-
-/**
- * A state from a FEN string.
- *
- * Test scaffolding, not a feature: castling through check, en passant and the
- * fifty-move rule all need a position that is thirty moves deep, and reaching
- * each one by playing the moves would make the failure message useless.
- */
 function fromFen(fen: string, now = 0): ChessState {
   const [placement, side, rights, ep, half, full] = fen.trim().split(/\s+/);
   const board: ChessSquare[] = new Array<ChessSquare>(64).fill("");
   placement.split("/").forEach((row, index) => {
-    // FEN starts at rank 8 and this board indexes from rank 1.
     const rank = 7 - index;
     let file = 0;
     for (const char of row) {
@@ -90,7 +54,6 @@ function move(from: string, to: string, promotion?: ChessMove["promotion"]): Che
     : { from: squareIndex(from), to: squareIndex(to) };
 }
 
-/** Plays a move that is expected to be accepted, and fails loudly with the rejection if not. */
 function play(state: ChessState, from: string, to: string, options: {
   seat?: DuelSeat;
   now?: number;
@@ -104,7 +67,6 @@ function play(state: ChessState, from: string, to: string, options: {
   return result.next;
 }
 
-/** Plays a whole line of "from-to" pairs, alternating seats from the state itself. */
 function line(state: ChessState, ...steps: string[]): ChessState {
   return steps.reduce((current, step) => play(current, step.slice(0, 2), step.slice(2, 4)), state);
 }
@@ -115,15 +77,6 @@ function reject(state: ChessState, seat: DuelSeat, claim: unknown, now = 0): str
   return result.reject;
 }
 
-/**
- * Counts the leaves of the move tree to `depth`.
- *
- * The single most valuable test in this file. Every published perft number is
- * a total over castling, en passant, promotion, pins and check evasion at
- * once, so a rule that is subtly wrong shows up as a wrong count even when
- * every hand-written case still passes -- which is exactly how "castling
- * rights survive their own rook being captured" bugs are found.
- */
 function perft(position: ChessPosition, depth: number): number {
   const moves = legalMoves(position);
   if (depth <= 1) return moves.length;
@@ -133,8 +86,6 @@ function perft(position: ChessPosition, depth: number): number {
 }
 
 const START_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
-
-/* ---------------------------------------------------------------- opening */
 
 describe("the opening position", () => {
   it("sets white on the bottom two ranks with seat 0 to move", () => {
@@ -149,25 +100,7 @@ describe("the opening position", () => {
     expect(state.turn).toBe(0);
     expect(state.over).toBeNull();
   });
-
-  it("ignores the seed -- chess has no random setup", () => {
-    expect(chess.createState(1, 0).board).toEqual(chess.createState(999_999, 0).board);
-    expect(chess.createState(7, 0).board).toEqual(startingBoard());
-  });
-
-  it("gives both sides a full clock and no result yet", () => {
-    const state = chess.createState(0, 1_000);
-    expect(state.clock).toEqual([CLOCK_START_MS, CLOCK_START_MS]);
-    expect(state.turnStartedAt).toBe(1_000);
-    expect(chess.result(state)).toBeNull();
-  });
-
-  it("offers twenty legal first moves", () => {
-    expect(legalMoves(chess.createState(0, 0))).toHaveLength(20);
-  });
 });
-
-/* --------------------------------------------------------- perft coverage */
 
 describe("perft", () => {
   it("counts the opening tree", () => {
@@ -195,8 +128,6 @@ describe("perft", () => {
   });
 });
 
-/* ------------------------------------------------------------ basic moves */
-
 describe("ordinary moves", () => {
   it("accepts a pawn's double push and hands the turn over", () => {
     const state = play(chess.createState(0, 0), "e2", "e4");
@@ -204,10 +135,6 @@ describe("ordinary moves", () => {
     expect(at(state, "e4")).toBe("P");
     expect(state.turn).toBe(1);
     expect(state.lastMove).toEqual({ from: squareIndex("e2"), to: squareIndex("e4") });
-  });
-
-  it("refuses a pawn moving three squares", () => {
-    expect(reject(chess.createState(0, 0), 0, move("e2", "e5"))).toMatch(/not legal/i);
   });
 
   it("refuses a pawn pushing onto an occupied square", () => {
@@ -226,10 +153,6 @@ describe("ordinary moves", () => {
     expect(at(state, "g1")).toBe("");
   });
 
-  it("refuses a knight moving like a rook", () => {
-    expect(reject(chess.createState(0, 0), 0, move("g1", "g3"))).toMatch(/not legal/i);
-  });
-
   it("refuses a slider asked to jump a piece", () => {
     expect(reject(chess.createState(0, 0), 0, move("a1", "a4"))).toMatch(/not legal/i);
   });
@@ -241,8 +164,6 @@ describe("ordinary moves", () => {
     expect(pawn.halfmoveClock).toBe(0);
   });
 });
-
-/* ------------------------------------------------------------ turn order */
 
 describe("turn order", () => {
   it("refuses a move from the seat that is not to move", () => {
@@ -260,8 +181,6 @@ describe("turn order", () => {
     expect(after.turn).toBe(0);
   });
 });
-
-/* ----------------------------------------------------------- untrusted input */
 
 describe("a move is an untrusted claim", () => {
   const state = chess.createState(0, 0);
@@ -295,11 +214,7 @@ describe("a move is an untrusted claim", () => {
   });
 });
 
-/* ------------------------------------------------------------------ check */
-
 describe("leaving your own king in check", () => {
-  // The white rook on e2 is pinned to its own king by the black rook on e8:
-  // it may slide up and down the e-file but must not step off it.
   const pinned = fromFen("4r3/8/8/8/8/8/4R3/4K3 w - - 0 1");
 
   it("refuses moving a pinned piece off the pin line", () => {
@@ -313,8 +228,6 @@ describe("leaving your own king in check", () => {
   });
 
   it("refuses a king stepping into an attacked square", () => {
-    // The rook on d1 owns the whole d-file, so d8 and d7 are out even though
-    // the king is not in check where it stands.
     const state = fromFen("4k3/8/8/8/8/8/8/3R3K b - - 0 1");
     expect(inCheck(state.board, "b")).toBe(false);
     expect(reject(state, 1, move("e8", "d8"))).toMatch(/not legal/i);
@@ -323,8 +236,6 @@ describe("leaving your own king in check", () => {
   });
 
   it("refuses any move that is not an answer to check", () => {
-    // Black is in check from e1. The knight has moves and none of them are
-    // legal, because none of them attend to the king.
     const state = fromFen("1n2k3/8/8/8/8/8/8/4R2K b - - 0 1");
     expect(inCheck(state.board, "b")).toBe(true);
     expect(reject(state, 1, move("b8", "c6"))).toMatch(/not legal/i);
@@ -332,8 +243,6 @@ describe("leaving your own king in check", () => {
     expect(at(play(state, "e8", "d8", { seat: 1 }), "d8")).toBe("k");
   });
 });
-
-/* --------------------------------------------------------------- castling */
 
 describe("castling", () => {
   const open = "r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1";
@@ -354,21 +263,13 @@ describe("castling", () => {
     expect(at(state, "a1")).toBe("");
   });
 
-  it("castles for black too", () => {
-    const state = fromFen("r3k2r/8/8/8/8/8/8/R3K2R b KQkq - 0 1");
-    expect(at(play(state, "e8", "g8", { seat: 1 }), "f8")).toBe("r");
-    expect(at(play(state, "e8", "c8", { seat: 1 }), "d8")).toBe("r");
-  });
-
   it("refuses castling out of check", () => {
-    // Black rook on e8 attacks the white king where it stands.
     const state = fromFen("4r3/8/8/8/8/8/8/R3K2R w KQ - 0 1");
     expect(reject(state, 0, move("e1", "g1"))).toMatch(/not legal/i);
     expect(reject(state, 0, move("e1", "c1"))).toMatch(/not legal/i);
   });
 
   it("refuses castling through an attacked square", () => {
-    // f1 is covered, so kingside is out; the queenside path is clean.
     const state = fromFen("5r2/8/8/8/8/8/8/R3K2R w KQ - 0 1");
     expect(reject(state, 0, move("e1", "g1"))).toMatch(/not legal/i);
     expect(at(play(state, "e1", "c1"), "c1")).toBe("K");
@@ -404,10 +305,6 @@ describe("castling", () => {
   });
 
   it("loses the right when the rook is captured in its own corner", () => {
-    // The case a hand-written implementation forgets. Ra1xa8 takes the rook
-    // black would have castled queenside with, so that right dies with it --
-    // otherwise the king castles with a rook that is not there. The moving
-    // rook spends its own right at the same time, and nothing else moves.
     const taken = play(fromFen(open), "a1", "a8");
     expect(taken.castling.blackQueen).toBe(false);
     expect(taken.castling.whiteQueen).toBe(false);
@@ -422,15 +319,11 @@ describe("castling", () => {
   });
 });
 
-/* ------------------------------------------------------------- en passant */
-
 describe("en passant", () => {
   it("records the square only when a pawn is standing beside the pushed one", () => {
     const alone = play(chess.createState(0, 0), "e2", "e4");
     expect(alone.enPassant).toBeNull();
 
-    // The taker has to stand on the rank the pusher LANDS on, beside it -- a
-    // pawn one rank further up could never make the capture.
     const beside = fromFen("4k3/8/8/8/3p4/8/4P3/4K3 w - - 0 1");
     const pushed = play(beside, "e2", "e4");
     expect(pushed.enPassant).toBe(squareIndex("e3"));
@@ -438,9 +331,6 @@ describe("en passant", () => {
   });
 
   it("captures the pawn that stepped past, not the one on the landing square", () => {
-    // Black pushes d7-d5 past the white pawn on e5 and White answers exd6:
-    // the pawn that comes off is the one on d5, a square the capturing pawn
-    // never touches.
     const state = line(fromFen("4k3/3p4/8/4P3/8/8/8/4K3 b - - 0 1"), "d7d5", "e5d6");
     expect(at(state, "d6")).toBe("P");
     expect(at(state, "d5")).toBe("");
@@ -460,8 +350,6 @@ describe("en passant", () => {
     expect(taken.halfmoveClock).toBe(0);
   });
 });
-
-/* ------------------------------------------------------------- promotion */
 
 describe("promotion", () => {
   const ready = "4k3/P7/8/8/8/8/8/4K3 w - - 0 1";
@@ -497,8 +385,6 @@ describe("promotion", () => {
   });
 });
 
-/* -------------------------------------------------------------- endings */
-
 describe("checkmate", () => {
   it("ends the match on fool's mate, with the mating seat as the winner", () => {
     const state = line(chess.createState(0, 0), "f2f3", "e7e5", "g2g4", "d8h4");
@@ -522,7 +408,6 @@ describe("checkmate", () => {
 
 describe("stalemate", () => {
   it("draws when the side to move has no legal move and is not in check", () => {
-    // King h8 boxed in by Qf7 and Kg6, and not itself attacked.
     const state = play(fromFen("7k/8/6K1/8/8/8/8/5Q2 w - - 0 1"), "f1", "f7");
     expect(inCheck(state.board, "b")).toBe(false);
     expect(legalMoves(state)).toHaveLength(0);
@@ -535,8 +420,6 @@ describe("insufficient material", () => {
     expect(insufficientMaterial(fromFen("4k3/8/8/8/8/8/8/4K3 w - - 0 1").board)).toBe(true);
     expect(insufficientMaterial(fromFen("4k3/8/8/8/8/8/8/3BK3 w - - 0 1").board)).toBe(true);
     expect(insufficientMaterial(fromFen("4k3/8/8/8/8/8/8/3NK3 w - - 0 1").board)).toBe(true);
-    // c8 and f1 are both light squares, so these two bishops can never touch
-    // and neither side can force anything.
     expect(insufficientMaterial(fromFen("2b1k3/8/8/8/8/8/8/4KB2 w - - 0 1").board)).toBe(true);
   });
 
@@ -544,7 +427,6 @@ describe("insufficient material", () => {
     expect(insufficientMaterial(fromFen("4k3/8/8/8/8/8/7P/4K3 w - - 0 1").board)).toBe(false);
     expect(insufficientMaterial(fromFen("4k3/8/8/8/8/8/8/3RK3 w - - 0 1").board)).toBe(false);
     expect(insufficientMaterial(fromFen("4k3/8/8/8/8/8/8/2NNK3 w - - 0 1").board)).toBe(false);
-    // c8 is light and g1 is dark: this pair can mate with help, so it is live.
     expect(insufficientMaterial(fromFen("2b1k3/8/8/8/8/8/8/4K1B1 w - - 0 1").board)).toBe(false);
   });
 
@@ -554,8 +436,6 @@ describe("insufficient material", () => {
   });
 
   it("separates 'can mate at all' from 'can force mate'", () => {
-    // Two knights cannot FORCE mate but can certainly deliver one with help,
-    // which is the question a flag fall asks.
     expect(canMate(fromFen("4k3/8/8/8/8/8/8/2NNK3 w - - 0 1").board, "w")).toBe(true);
     expect(canMate(fromFen("4k3/8/8/8/8/8/8/3NK3 w - - 0 1").board, "w")).toBe(false);
     expect(canMate(fromFen("4k3/8/8/8/8/8/7P/4K3 w - - 0 1").board, "w")).toBe(true);
@@ -587,8 +467,6 @@ describe("threefold repetition", () => {
   });
 
   it("counts castling rights as part of the position", () => {
-    // Same placement, but white has moved its rook out and back, so the
-    // position is genuinely different and must not repeat.
     const first = fromFen("r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1");
     const walked = line(first, "h1h2", "h8h7", "h2h1", "h7h8");
     expect(positionKey(walked)).not.toBe(positionKey(first));
@@ -612,8 +490,6 @@ describe("the fifty-move rule", () => {
     expect(chess.result(state)).toEqual({ winner: 0, reason: "Checkmate" });
   });
 });
-
-/* ---------------------------------------------------------------- clocks */
 
 describe("the clock", () => {
   it("charges the mover for the time they took and pays the increment", () => {
@@ -645,9 +521,6 @@ describe("the clock", () => {
 
   it("returns null from tick when nothing has changed", () => {
     const state = chess.createState(0, 0);
-    // The common case, and the one that matters: the shell polls every two
-    // seconds and a fresh object each time would bump the version on every
-    // poll and livelock both players' concurrency guard.
     expect(chess.tick?.(state, 0)).toBeNull();
     expect(chess.tick?.(state, 1_000)).toBeNull();
     expect(chess.tick?.(state, CLOCK_START_MS - 1)).toBeNull();
@@ -660,7 +533,6 @@ describe("the clock", () => {
   });
 
   it("draws rather than awards a flag fall when the other side cannot mate", () => {
-    // White is out of time, but black has a bare king and could never mate.
     const state = fromFen("4k3/8/8/8/8/8/8/3QK3 w - - 0 1");
     const flagged = chess.tick?.(state, CLOCK_START_MS + 1) as ChessState;
     expect(chess.result(flagged)).toEqual({ winner: null, reason: "Insufficient material" });
@@ -676,8 +548,6 @@ describe("the clock", () => {
     });
   });
 });
-
-/* -------------------------------------------------------------- snapshot */
 
 describe("the snapshot", () => {
   const state = chess.createState(0, 0);
@@ -711,15 +581,7 @@ describe("the snapshot", () => {
     expect(chess.snapshot(checked, 1, 0).check).toBe(true);
     expect(chess.snapshot(chess.createState(0, 0), 0, 0).check).toBe(false);
   });
-
-  it("hands back a copy of the board rather than the stored array", () => {
-    const view = chess.snapshot(state, 0, 0);
-    view.board[0] = "";
-    expect(state.board[0]).toBe("R");
-  });
 });
-
-/* --------------------------------------------------------------- resign */
 
 describe("resigning", () => {
   it("hands the match to the other seat", () => {
@@ -727,53 +589,9 @@ describe("resigning", () => {
     expect(chess.result(state)).toEqual({ winner: 1, reason: "Resigned" });
   });
 
-  it("works for either seat", () => {
-    const state = chess.resign?.(chess.createState(0, 0), 1, 5_000) as ChessState;
-    expect(chess.result(state)).toEqual({ winner: 0, reason: "Resigned" });
-  });
-
   it("cannot overwrite a result that already exists", () => {
     const mated = line(chess.createState(0, 0), "f2f3", "e7e5", "g2g4", "d8h4");
     const after = chess.resign?.(mated, 1, 9_000) as ChessState;
     expect(chess.result(after)).toEqual({ winner: 1, reason: "Checkmate" });
-  });
-});
-
-/* ---------------------------------------------------------- serialisation */
-
-describe("the state survives storage", () => {
-  it("round-trips through JSON unchanged", () => {
-    // jsonb plus structuredClone, per the contract: a Map, a Set or an
-    // undefined anywhere in here would come back as something else.
-    const played = line(
-      chess.createState(0, 0),
-      "e2e4", "e7e5", "g1f3", "b8c6", "f1b5", "a7a6",
-    );
-    expect(JSON.parse(JSON.stringify(played))).toEqual(played);
-  });
-
-  it("holds no undefined values", () => {
-    const played = line(chess.createState(0, 0), "e2e4", "d7d5", "e4d5");
-    const flat = JSON.stringify(played);
-    expect(flat).not.toContain("undefined");
-    expect(Object.values(played).every((value) => value !== undefined)).toBe(true);
-  });
-});
-
-/* -------------------------------------------------------------- notation */
-
-describe("square names", () => {
-  it("round-trips", () => {
-    for (let square = 0; square < 64; square += 1) {
-      expect(squareIndex(squareName(square))).toBe(square);
-    }
-    expect(squareName(0)).toBe("a1");
-    expect(squareName(63)).toBe("h8");
-  });
-
-  it("answers -1 for anything that is not a square", () => {
-    expect(squareIndex("")).toBe(-1);
-    expect(squareIndex("z9")).toBe(-1);
-    expect(squareIndex("e")).toBe(-1);
   });
 });

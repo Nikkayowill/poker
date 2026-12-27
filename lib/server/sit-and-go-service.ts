@@ -67,7 +67,7 @@ export interface SitAndGoTableView {
   winnerId: string | null;
 }
 
-export interface SitAndGoOpenTableView {
+interface SitAndGoOpenTableView {
   id: string;
   hostName: string;
   tier: StakesTier;
@@ -364,25 +364,11 @@ async function openTablesFor(profile: PlayerProfile): Promise<SitAndGoOpenTableV
   }));
 }
 
-export async function listOpenSitAndGoTables(
-  token: string,
-): Promise<{ tables: SitAndGoOpenTableView[]; profile: PlayerProfile }> {
-  const profile = await ensureProfile(token);
-  return { tables: await openTablesFor(profile), profile };
-}
-
 async function myActiveTableFor(profile: PlayerProfile): Promise<SitAndGoTableView | null> {
   const table = await activeRegistrationFor(profile.id);
   if (!table) return null;
   const seats = await getSitAndGoSeats(table.id);
   return tableView(table, seats, profile.id);
-}
-
-export async function readMySitAndGoTable(
-  token: string,
-): Promise<{ table: SitAndGoTableView | null; profile: PlayerProfile }> {
-  const profile = await ensureProfile(token);
-  return { table: await myActiveTableFor(profile), profile };
 }
 
 export async function readSitAndGoLobby(

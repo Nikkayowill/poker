@@ -1,6 +1,6 @@
 export type BetAnimationStyle = "stacked_toss" | "neat_slide" | "splash_chunk";
 
-export const BET_STYLES: readonly BetAnimationStyle[] = [
+const BET_STYLES: readonly BetAnimationStyle[] = [
   "stacked_toss",
   "neat_slide",
   "splash_chunk",
@@ -30,7 +30,7 @@ export function betStyleLabel(style: BetAnimationStyle): string {
   }
 }
 
-export interface BetStyleMotion {
+interface BetStyleMotion {
   arcScale: number;
   staggerScale: number;
   varianceScale: number;

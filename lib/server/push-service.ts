@@ -9,7 +9,7 @@ import {
 
 /** Web Push. Silently off when the VAPID keys are unset. */
 
-export interface PushPayload {
+interface PushPayload {
   title: string;
   body: string;
   url: string;
@@ -31,7 +31,7 @@ function ensureConfigured(): boolean {
   return configured;
 }
 
-export type PushSendResult = "sent" | "not-configured" | "blocked-endpoint" | "gone" | "failed";
+type PushSendResult = "sent" | "not-configured" | "blocked-endpoint" | "gone" | "failed";
 
 async function sendToSubscription(subscription: StoredPushSubscription, payload: PushPayload): Promise<PushSendResult> {
   if (!isAllowedPushEndpoint(subscription.endpoint)) return "blocked-endpoint";

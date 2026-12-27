@@ -112,7 +112,7 @@ function CopyLink({ browser }: { browser: string }) {
 }
 
 /** The guide for this phone. Full screen, because the player is reading it while using the browser's menus. */
-export function HomeScreenGuide({ phone, onClose }: { phone: PhoneEnvironment; onClose: () => void }) {
+function HomeScreenGuide({ phone, onClose }: { phone: PhoneEnvironment; onClose: () => void }) {
   const [prompt, setPrompt] = useState(keptInstallPrompt);
   const [added, setAdded] = useState(false);
   useEffect(() => onInstallPrompt(() => setPrompt(keptInstallPrompt())), []);

@@ -28,7 +28,7 @@ export async function recordAcceptance(profileId: string, slug: LegalDocumentSlu
   if (error) throw new Error(`Could not record acceptance: ${error.message}`);
 }
 
-export async function hasAcceptedCurrent(profileId: string, slug: LegalDocumentSlug): Promise<boolean> {
+async function hasAcceptedCurrent(profileId: string, slug: LegalDocumentSlug): Promise<boolean> {
   const version = currentVersion(slug);
   const supabase = adminClient();
   if (!supabase) {

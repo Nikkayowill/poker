@@ -4,17 +4,6 @@ import { STACKACRES_DAY_MS } from "../../lib/stackacres/clock";
 import { isHoeableMapTile, isWildMapTile, mapToSoilTile } from "../../lib/stackacres/hoeable";
 import { HOMESTEAD_MAP_HEIGHT, HOMESTEAD_MAP_WIDTH } from "../../lib/stackacres/homestead-ground";
 
-/**
- * The StackAcres launch-checklist items that can be run without a real
- * database: the Mill, refused actions, double taps, time passing while the
- * player is away, and a contract paying once.
- *
- * Memory mode only. What this cannot show is that the real Postgres
- * functions are atomic under two connections; that needs the live project.
- * Run with CHRONO_DELOREAN_MODE=1 so the server clock can move.
- */
-
-/** Open yard grass the hoe can break, as soil tiles, found with the game's own rules. */
 const BEDS: { tx: number; ty: number }[] = [];
 for (let my = 0; my < HOMESTEAD_MAP_HEIGHT && BEDS.length < 12; my += 1) {
   for (let mx = 0; mx < HOMESTEAD_MAP_WIDTH && BEDS.length < 12; mx += 1) {
@@ -22,7 +11,6 @@ for (let my = 0; my < HOMESTEAD_MAP_HEIGHT && BEDS.length < 12; my += 1) {
   }
 }
 
-/** Wheat's growing days, with one spare for sowing part way through a day. */
 const WHEAT_RIPENS_MS = 5 * STACKACRES_DAY_MS;
 
 interface Farm {
@@ -129,7 +117,6 @@ test("a double-tapped sale pays once and never goes negative", async ({ context 
   expect(paid).toBeGreaterThan(0);
   expect(doubled.inventory.wood ?? 0).toBe(0);
 
-  // The same two Wood sold on their own pay the same, so the double tap paid no extra.
   await grant(context, id, "wood", 2);
   await must(context, { action: "sell", buyer: "general-store", item: "wood", quantity: 2, key: crypto.randomUUID() });
   expect((await read(context)).profile.goldBalance - doubled.profile.goldBalance).toBe(paid);
@@ -155,7 +142,6 @@ test("crops ripen and the Mill finishes while the player is away, and a contract
   const sown = await read(context);
   expect(sown.inventory.wheat ?? 0, "nothing is ripe the moment it is sown").toBe(0);
 
-  // Wheat needs no water. Close the tab and come back once it has had its growing days.
   expect((await advance(context, WHEAT_RIPENS_MS)).ok()).toBe(true);
   await must(context, { action: "collect" });
   const harvested = await read(context);
@@ -169,7 +155,6 @@ test("crops ripen and the Mill finishes while the player is away, and a contract
   const milled = await read(context);
   expect(milled.inventory.flour ?? 0, "the Mill finished while away").toBeGreaterThanOrEqual(order!.quantity);
 
-  // Two tabs hand the same order in at once.
   const flourBefore = milled.inventory.flour ?? 0;
   const goldBefore = milled.profile.goldBalance;
   const handed = await Promise.all([act(context, { action: "fulfill-contract" }), act(context, { action: "fulfill-contract" })]);
@@ -204,7 +189,6 @@ test("the same intent key sent twice buys one animal", async ({ context }) => {
   const spent = before.profile.goldBalance - after.profile.goldBalance;
   expect(spent, "debited once").toBeGreaterThan(0);
 
-  // A different key is a real second purchase and costs the same again.
   await must(context, { action: "buy-stock", stock: "cattle", key: "launch-check-replay-0002" });
   expect(after.profile.goldBalance - (await read(context)).profile.goldBalance).toBe(spent);
 });
@@ -236,7 +220,6 @@ test("double taps on sowing, harvesting and milling each land once", async ({ co
   const wheat = (await read(context)).inventory.wheat ?? 0;
   expect(wheat).toBeGreaterThanOrEqual(3);
 
-  // Two simultaneous batches make only as many as the Wheat pays for.
   const batches = await Promise.all([
     act(context, { action: "process", recipe: "flour" }),
     act(context, { action: "process", recipe: "flour" }),

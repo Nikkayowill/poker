@@ -1,11 +1,11 @@
 import sharp from "sharp";
 
-export interface DetectedImage {
+interface DetectedImage {
   contentType: "image/png" | "image/jpeg" | "image/webp" | "image/gif";
   extension: "png" | "jpg" | "webp" | "gif";
 }
 
-export interface ImageDimensions {
+interface ImageDimensions {
   width: number;
   height: number;
 }
@@ -91,7 +91,7 @@ export function readImageDimensions(bytes: Uint8Array, contentType: DetectedImag
   return null;
 }
 
-export const AVATAR_STORED_DIMENSION = 256;
+const AVATAR_STORED_DIMENSION = 256;
 
 export async function resizeAvatar(bytes: Uint8Array, contentType: DetectedImage["contentType"]): Promise<Buffer> {
   const image = sharp(bytes, { animated: contentType === "image/gif" }).resize(

@@ -19,9 +19,9 @@ beforeEach(() => {
 describe("claimSitAndGoSeat", () => {
   it("assigns the lowest OPEN seat, not the seated count -- a vacated seat is a real gap, not a collision", async () => {
     const table = await createSitAndGoTableRow(randomUUID(), "1k", 1000);
-    const a = await claimSitAndGoSeat(table.id, randomUUID(), randomUUID(), randomUUID()); // seat 0
-    const b = await claimSitAndGoSeat(table.id, randomUUID(), randomUUID(), randomUUID()); // seat 1
-    const c = await claimSitAndGoSeat(table.id, randomUUID(), randomUUID(), randomUUID()); // seat 2
+    const a = await claimSitAndGoSeat(table.id, randomUUID(), randomUUID(), randomUUID());
+    const b = await claimSitAndGoSeat(table.id, randomUUID(), randomUUID(), randomUUID());
+    const c = await claimSitAndGoSeat(table.id, randomUUID(), randomUUID(), randomUUID());
     expect([a.seat, b.seat, c.seat]).toEqual([0, 1, 2]);
 
     const bPlayerId = (await getSitAndGoSeats(table.id)).find((s) => s.seat === 1)!.playerId;
@@ -60,11 +60,11 @@ describe("dealSitAndGoTable", () => {
     // exactly the race an exact-match guard, not a >=, is built to catch.
     await claimSitAndGoSeat(table.id, randomUUID(), randomUUID(), randomUUID());
 
-    const dealt = await dealSitAndGoTable(table.id, 5); // stale -- 6 are actually seated
+    const dealt = await dealSitAndGoTable(table.id, 5);
     expect(dealt).toBeNull();
 
     const stillWaiting = await getSitAndGoSeats(table.id);
-    expect(stillWaiting).toHaveLength(6); // nobody's seat or stake was touched by the failed deal
+    expect(stillWaiting).toHaveLength(6);
   });
 
   it("deals when the expected count matches, and sets the prize pool", async () => {
@@ -73,7 +73,7 @@ describe("dealSitAndGoTable", () => {
     const dealt = await dealSitAndGoTable(table.id, 6);
     expect(dealt?.status).toBe("active");
     expect(dealt?.prizePool).toBe(6000);
-    expect(dealt?.gameId).toBeNull(); // step 2 hasn't happened yet
+    expect(dealt?.gameId).toBeNull();
   });
 
   it("records the game id exactly once, idempotent against a retry", async () => {
@@ -84,8 +84,6 @@ describe("dealSitAndGoTable", () => {
     const recorded = await setSitAndGoGameId(dealt!.id, gameId);
     expect(recorded?.gameId).toBe(gameId);
 
-    // A retry with a DIFFERENT game id must not overwrite the first one --
-    // that's what makes step 2 safe to retry after a crash.
     const secondAttempt = await setSitAndGoGameId(dealt!.id, randomUUID());
     expect(secondAttempt).toBeNull();
     const reread = await getSitAndGoSeats(table.id);

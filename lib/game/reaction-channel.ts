@@ -31,7 +31,7 @@ export function reactionChannelName(gameId: string): string {
   return `table:${gameId}:reactions`;
 }
 
-export interface PlayerReactionEvent {
+interface PlayerReactionEvent {
   seatId: string;
   reactionId: ReactionId;
   sentAt: number;

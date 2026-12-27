@@ -1,7 +1,7 @@
 import "server-only";
 import { readSupabasePublicKey, readSupabaseUrl } from "@/lib/supabase/public-env";
 
-export interface SupabaseRuntimeConfig {
+interface SupabaseRuntimeConfig {
   url: string;
   publicKey: string;
   serviceKey: string;

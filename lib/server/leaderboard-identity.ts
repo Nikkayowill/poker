@@ -3,7 +3,7 @@ import type { AvatarPreset, PublicProfileSummary } from "@/lib/profile/types";
 import { DEFAULT_AVATAR_COSMETIC } from "@/lib/cosmetics/catalog";
 import { getPublicProfilesByIds } from "./profile-store";
 
-export type PublicIdentity = {
+type PublicIdentity = {
   displayName: string;
   initials: string;
   avatarUrl: string | null;

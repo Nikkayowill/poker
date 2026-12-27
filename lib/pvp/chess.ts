@@ -1,11 +1,11 @@
 import { defineDuelGame, otherSeat, remainingTime, type DuelOutcome, type DuelSeat } from "./match-contract";
 
-export type PieceLetter = "P" | "N" | "B" | "R" | "Q" | "K";
-export type ChessPiece = PieceLetter | Lowercase<PieceLetter>;
+type PieceLetter = "P" | "N" | "B" | "R" | "Q" | "K";
+type ChessPiece = PieceLetter | Lowercase<PieceLetter>;
 /** A square holds a piece or nothing. "" rather than null so the array is one type. */
 export type ChessSquare = ChessPiece | "";
-export type PieceColor = "w" | "b";
-export type PromotionPiece = "q" | "r" | "b" | "n";
+type PieceColor = "w" | "b";
+type PromotionPiece = "q" | "r" | "b" | "n";
 
 export interface ChessMove {
   from: number;
@@ -13,7 +13,7 @@ export interface ChessMove {
   promotion?: PromotionPiece;
 }
 
-export interface CastlingRights {
+interface CastlingRights {
   whiteKing: boolean;
   whiteQueen: boolean;
   blackKing: boolean;
@@ -53,8 +53,8 @@ export interface ChessSnapshot {
 export const CLOCK_START_MS = 5 * 60_000;
 export const CLOCK_INCREMENT_MS = 3_000;
 
-export const FIFTY_MOVE_PLIES = 100;
-export const REPETITION_LIMIT = 3;
+const FIFTY_MOVE_PLIES = 100;
+const REPETITION_LIMIT = 3;
 
 const PROMOTION_PIECES: readonly PromotionPiece[] = ["q", "r", "b", "n"];
 
@@ -97,11 +97,11 @@ function pieceLetter(piece: ChessPiece): PieceLetter {
 }
 
 /** The colour of any square, admitting null for an empty one. */
-export function colorOf(square: ChessSquare): PieceColor | null {
+function colorOf(square: ChessSquare): PieceColor | null {
   return square === "" ? null : pieceColor(square);
 }
 
-export function seatColor(seat: DuelSeat): PieceColor {
+function seatColor(seat: DuelSeat): PieceColor {
   return seat === 0 ? "w" : "b";
 }
 
@@ -116,7 +116,7 @@ function squareShade(square: number): number {
 
 const STARTING_BACK_RANK: readonly PieceLetter[] = ["R", "N", "B", "Q", "K", "B", "N", "R"];
 
-export function startingBoard(): ChessSquare[] {
+function startingBoard(): ChessSquare[] {
   const board: ChessSquare[] = new Array<ChessSquare>(64).fill("");
   for (let file = 0; file < 8; file += 1) {
     board[squareAt(file, 0)] = STARTING_BACK_RANK[file];
@@ -146,7 +146,7 @@ export function positionKey(position: ChessPosition): string {
   return `${placement} ${position.turn} ${rights || "-"} ${position.enPassant ?? "-"}`;
 }
 
-export function isAttacked(board: readonly ChessSquare[], target: number, color: PieceColor): boolean {
+function isAttacked(board: readonly ChessSquare[], target: number, color: PieceColor): boolean {
   const file = fileOf(target);
   const rank = rankOf(target);
 
@@ -188,7 +188,7 @@ export function isAttacked(board: readonly ChessSquare[], target: number, color:
   return false;
 }
 
-export function findKing(board: readonly ChessSquare[], color: PieceColor): number {
+function findKing(board: readonly ChessSquare[], color: PieceColor): number {
   const king = pieceFor(color, "K");
   return board.indexOf(king);
 }
@@ -279,7 +279,7 @@ function addCastlingMoves(position: ChessPosition, color: PieceColor, out: Chess
   }
 }
 
-export function pseudoLegalMoves(position: ChessPosition, color: PieceColor): ChessMove[] {
+function pseudoLegalMoves(position: ChessPosition, color: PieceColor): ChessMove[] {
   const out: ChessMove[] = [];
   const { board } = position;
 
@@ -450,7 +450,7 @@ export function insufficientMaterial(board: readonly ChessSquare[]): boolean {
   return false;
 }
 
-export function remainingClock(state: ChessState, seat: DuelSeat, now: number): number {
+function remainingClock(state: ChessState, seat: DuelSeat, now: number): number {
   return remainingTime(state.clock[seat], seat, state.turn, state.turnStartedAt, now, state.over !== null);
 }
 

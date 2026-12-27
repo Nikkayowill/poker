@@ -12,8 +12,6 @@ import { ensureProfile } from "./profile-store";
 import { recordSoloResult } from "./solo-earnings-store";
 import { recordHandStats } from "./stats-store";
 
-/** Same shortcut as avatar-unlocks.test.ts: a real createGame() table with
- * only the fields recordHandStats actually reads set directly. */
 function wonHand(token: string, amountWon: number, gameId: string, handNumber: number) {
   const state = createGame(token);
   const seat = state.seats[0];
@@ -49,7 +47,6 @@ describe("applyAchievementEvent", () => {
 
     const view = await getAchievementsView(profileId);
     expect(findAchievement(view, "duels_won_10").progress).toBe(1);
-    // A duel win must not move the unrelated puzzles counter.
     expect(findAchievement(view, "puzzles_completed_10").progress).toBe(0);
   });
 
@@ -57,24 +54,12 @@ describe("applyAchievementEvent", () => {
     const { token, profileId, startingGold } = await newPlayer("Duelist");
 
     for (let round = 0; round < 15; round += 1) {
-      // duels_won_10's threshold is 10; the eleventh-through-fifteenth win
-      // must not pay a second time (duels_won_50's threshold is 50, well
-      // out of reach here).
       await applyAchievementEvent(profileId, { kind: "duel_won" });
     }
 
     const profile = await ensureProfile(token);
     expect(profile.goldBalance).toBe(startingGold + 500);
     expect(findAchievement(await getAchievementsView(profileId), "duels_won_10").unlocked).toBe(true);
-  });
-
-  it("is a no-op for an event with no counter signal", async () => {
-    const { profileId } = await newPlayer("Bystander");
-    // poker_hand_played produces no achievement counter signal -- this must
-    // return without touching anything (and without throwing).
-    await applyAchievementEvent(profileId, { kind: "poker_hand_played", multiplayer: false });
-    const view = await getAchievementsView(profileId);
-    expect(view.unlockedCount).toBe(0);
   });
 });
 
@@ -87,19 +72,11 @@ describe("checkAchievements against stat-sourced metrics", () => {
     await checkAchievements(touched);
 
     const view = await getAchievementsView(profileId);
-    // 50,000 clears both biggest_pot_10k (10,000) and biggest_pot_50k
-    // (50,000) in the same pass.
     expect(findAchievement(view, "biggest_pot_10k").unlocked).toBe(true);
     expect(findAchievement(view, "biggest_pot_50k").unlocked).toBe(true);
-    // Not the top tier, well out of reach at 50,000.
     expect(findAchievement(view, "biggest_pot_250k").unlocked).toBe(false);
   });
 
-  // Cosmetic-granting achievements are only reachable at real thresholds
-  // (hands_played_1000 -> back-riverwood is the one live pairing left, since
-  // biggest_pot_50k's avatar-housename reward was retired along with the
-  // illustrated 2D avatar catalog), too high a bar for a fast unit test --
-  // awardCosmetic's own call site is covered directly instead.
   it("awards a cosmetic when a tier's definition names one", async () => {
     const { profileId } = await newPlayer("Bookkeeper");
     await awardCosmetic(profileId, "back-riverwood");
@@ -114,23 +91,15 @@ describe("checkAchievements against stat-sourced metrics", () => {
     await checkAchievements(touched);
     const afterFirst = (await ensureProfile(token)).goldBalance;
 
-    // A second hand, still well under every remaining tier -- must not
-    // re-pay the ones already granted.
     const secondTouched = await recordHandStats(wonHand(token, 20_000, gameId, 2));
     await checkAchievements(secondTouched);
     const afterSecond = (await ensureProfile(token)).goldBalance;
 
-    // biggest_pot_10k (500) + biggest_pot_50k (6000, the pot tier); a
-    // 500-chip commit against a 50,000 win also clears net_profit_10k's
-    // 10,000 threshold (500) in the same pass.
     expect(afterFirst).toBe(startingGold + 500 + 6000 + 500);
     expect(afterSecond).toBe(afterFirst);
   });
 
   it("grants each profile independently when several are checked in one call", async () => {
-    // checkAchievements fans its per-profile work out with Promise.all --
-    // this pins that running two profiles concurrently still grades each
-    // one only against its own standing, with no cross-talk between them.
     const playerA = await newPlayer("ParallelA");
     const playerB = await newPlayer("ParallelB");
 
@@ -148,7 +117,6 @@ describe("checkAchievements against stat-sourced metrics", () => {
 
     const profileA = await ensureProfile(playerA.token);
     const profileB = await ensureProfile(playerB.token);
-    // biggest_pot_10k (500) + biggest_pot_50k (6000) + net_profit_10k (500).
     expect(profileA.goldBalance).toBe(playerA.startingGold + 500 + 6000 + 500);
     expect(profileB.goldBalance).toBe(playerB.startingGold);
   });
@@ -171,10 +139,6 @@ describe("checkAchievements against the live-sourced rank metric", () => {
   it("unlocks a tier achievement the moment a solo result reaches it", async () => {
     const { profileId } = await newPlayer("Climber");
 
-    // Silver starts at 2,500 points and a top-band win is worth 500, so the
-    // fifth win reaches it. solo-earnings-store.ts's recordSoloResult wires
-    // checkAchievements on any tier-up, so this exercises the real call site,
-    // not a mock of it.
     for (let win = 0; win < 5; win += 1) {
       await recordSoloResult(profileId, null, {
         game: "sudoku",

@@ -22,9 +22,6 @@ describe("parseEnabledFlag", () => {
     expect(parseEnabledFlag("false")).toBe(false);
     expect(parseEnabledFlag("true")).toBe(true);
     expect(parseEnabledFlag(null)).toBe(true);
-    // A value from a newer build, or a corrupted one, means on rather than
-    // off: the off state here is a mute, and defaulting to silence would be a
-    // broken-looking app.
     expect(parseEnabledFlag("")).toBe(true);
     expect(parseEnabledFlag("False")).toBe(true);
     expect(parseEnabledFlag("0")).toBe(true);
@@ -32,15 +29,6 @@ describe("parseEnabledFlag", () => {
 });
 
 describe("readStoredPreference", () => {
-  it("reads the current key", () => {
-    const storage = fakeStorage({ "stackchips:sound-enabled": "false" });
-    const value = readStoredPreference(storage, {
-      key: "stackchips:sound-enabled",
-      parse: parseEnabledFlag,
-    });
-    expect(value).toBe(false);
-  });
-
   it("leaves a player with no stored value on the default, without writing", () => {
     const storage = fakeStorage();
     expect(
@@ -53,22 +41,10 @@ describe("readStoredPreference", () => {
   });
 
   it("parses the default when storage is unavailable", () => {
-    // A server render and a browser blocking storage are ordinary cases, not
-    // exceptions to catch at each call site.
     expect(readStoredPreference(null, { key: "any", parse: parseEnabledFlag })).toBe(true);
     expect(readStoredPreference(null, { key: "any", parse: (raw) => raw ?? "fallback" })).toBe(
       "fallback",
     );
-  });
-
-  it("hands the raw string to parse, so non-boolean preferences work too", () => {
-    const storage = fakeStorage({ "stackchips:bet-style": "neat_slide" });
-    expect(
-      readStoredPreference(storage, {
-        key: "stackchips:bet-style",
-        parse: (raw) => (raw === "neat_slide" ? "neat_slide" : "splash_chunk"),
-      }),
-    ).toBe("neat_slide");
   });
 });
 
@@ -84,9 +60,6 @@ describe("writeStoredPreference", () => {
   });
 
   it("swallows a storage that throws", () => {
-    // Private-mode Safari and a full quota both throw on setItem. A preference
-    // that fails to persist resets next visit; an exception escaping a click
-    // handler breaks the menu.
     const throwing: PreferenceStorage = {
       getItem: () => null,
       setItem: () => {

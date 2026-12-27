@@ -95,7 +95,7 @@ function RecentOpponentRow(
   );
 }
 
-export interface FriendsDrawerProps {
+interface FriendsDrawerProps {
   onClose: () => void;
   inviteGameId?: string | null;
   onJoinedTable?: (payload: { game: GameSnapshot; profile: PlayerProfile }) => void;

@@ -41,11 +41,11 @@ export interface LiarsDiceState {
   outcome: DuelOutcome | null;
 }
 
-export type LiarsDiceMove =
+type LiarsDiceMove =
   | { type: "bid"; count: number; faceValue: number }
   | { type: "challenge" };
 
-export interface LiarsDiceSeatView {
+interface LiarsDiceSeatView {
   diceCount: number;
   dice: number[] | null;
 }

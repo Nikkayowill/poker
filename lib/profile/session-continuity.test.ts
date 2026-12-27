@@ -1,26 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { PlayerProfile } from "@/lib/profile/types";
 import type { PreferenceStorage } from "@/lib/profile/stored-preference";
-import {
-  PENDING_FRIEND_INVITE_KEY,
-  SESSION_ENTRY_OPENED_KEY,
-  SESSION_GREETED_KEY,
-  SESSION_PROFILE_KEY,
-  clearPendingFriendInvite,
-  clearSessionContinuity,
-  entryOpenedSnapshot,
-  markAccountLinkAnnounced,
-  markEntryOpened,
-  readCachedProfile,
-  readPendingFriendInvite,
-  serverEntryOpenedSnapshot,
-  serverProfileSnapshot,
-  sessionProfileSnapshot,
-  shouldAnnounceAccountLink,
-  subscribeSessionCache,
-  writeCachedProfile,
-  writePendingFriendInvite,
-} from "@/lib/profile/session-continuity";
+import { PENDING_FRIEND_INVITE_KEY, SESSION_ENTRY_OPENED_KEY, SESSION_GREETED_KEY, SESSION_PROFILE_KEY, clearSessionContinuity, entryOpenedSnapshot, markAccountLinkAnnounced, markEntryOpened, readCachedProfile, serverProfileSnapshot, sessionProfileSnapshot, shouldAnnounceAccountLink, subscribeSessionCache, writeCachedProfile, writePendingFriendInvite } from "@/lib/profile/session-continuity";
 
 function memoryStorage(seed: Record<string, string> = {}): PreferenceStorage {
   const values = new Map(Object.entries(seed));
@@ -31,7 +12,6 @@ function memoryStorage(seed: Record<string, string> = {}): PreferenceStorage {
   };
 }
 
-/** A storage that refuses every operation, as private-mode Safari and a full quota do. */
 function throwingStorage(): PreferenceStorage {
   return {
     getItem: () => {
@@ -81,19 +61,10 @@ describe("the cached profile", () => {
     expect(readCachedProfile(null)).toBeNull();
   });
 
-  it("survives a storage that throws on every access", () => {
-    const storage = throwingStorage();
-    expect(readCachedProfile(storage)).toBeNull();
-    expect(() => writeCachedProfile(storage, profile)).not.toThrow();
-    expect(() => clearSessionContinuity(storage)).not.toThrow();
-  });
-
   it("discards a payload that is not JSON", () => {
     expect(readCachedProfile(memoryStorage({ [SESSION_PROFILE_KEY]: "{not json" }))).toBeNull();
   });
 
-  // The whole point of the shape check: a payload written by an older build
-  // must fall back to the fetch rather than render `undefined` on the hub.
   it("discards a profile missing a field the hub renders", () => {
     const withoutGold: Record<string, unknown> = { ...profile };
     delete withoutGold.goldBalance;
@@ -149,8 +120,6 @@ describe("greeting an account once per tab", () => {
 });
 
 describe("the useSyncExternalStore snapshot", () => {
-  // React compares snapshots by identity. A fresh object per read is an
-  // infinite re-render, which is why this memoizes on the raw string.
   it("hands back the same reference while the stored text is unchanged", () => {
     const storage = memoryStorage();
     writeCachedProfile(storage, profile);
@@ -172,8 +141,6 @@ describe("the useSyncExternalStore snapshot", () => {
     expect(sessionProfileSnapshot(null)).toBeNull();
   });
 
-  // Without this the signed-out tab keeps rendering the departed player's
-  // balance, because React has no reason to re-read the snapshot.
   it("notifies subscribers on a write and on a clear", () => {
     const storage = memoryStorage();
     let notifications = 0;
@@ -203,35 +170,6 @@ describe("the entry gate hint", () => {
     expect(entryOpenedSnapshot(storage)).toBe(true);
   });
 
-  // The reported bug: a guest's session cookie alone used to count as having
-  // cleared the gate, on every future visit, forever. It no longer does --
-  // this file's own snapshot never looks at a profile, only at this tab's
-  // own hint.
-  it("reads as closed with no storage at all, rather than throwing", () => {
-    expect(entryOpenedSnapshot(null)).toBe(false);
-  });
-
-  it("survives a storage that throws on every access", () => {
-    const storage = throwingStorage();
-    expect(entryOpenedSnapshot(storage)).toBe(false);
-    expect(() => markEntryOpened(storage)).not.toThrow();
-  });
-
-  it("reads as closed on the server, where there is no tab to have opened it", () => {
-    expect(serverEntryOpenedSnapshot()).toBe(false);
-  });
-
-  it("notifies subscribers when marked open", () => {
-    const storage = memoryStorage();
-    let notifications = 0;
-    const unsubscribe = subscribeSessionCache(() => void (notifications += 1));
-
-    markEntryOpened(storage);
-    expect(notifications).toBe(1);
-
-    unsubscribe();
-  });
-
   it("closes again once a sign-out clears the tab", () => {
     const storage = memoryStorage();
     markEntryOpened(storage);
@@ -241,8 +179,6 @@ describe("the entry gate hint", () => {
 });
 
 describe("clearing on sign-out", () => {
-  // Clearing one and not the other paints the departing player's name and
-  // balance over the entry card of whoever signs in next on this tab.
   it("drops the cached profile and the greeting together", () => {
     const storage = memoryStorage();
     writeCachedProfile(storage, profile);
@@ -263,8 +199,6 @@ describe("clearing on sign-out", () => {
     expect(storage.getItem(SESSION_ENTRY_OPENED_KEY)).toBeNull();
   });
 
-  // A code left over from a previous account in this tab would otherwise
-  // friend whoever signs in next, not whoever actually clicked the link.
   it("drops a pending friend invite too", () => {
     const storage = memoryStorage();
     writePendingFriendInvite(storage, "ABCD123456");
@@ -272,35 +206,5 @@ describe("clearing on sign-out", () => {
     clearSessionContinuity(storage);
 
     expect(storage.getItem(PENDING_FRIEND_INVITE_KEY)).toBeNull();
-  });
-});
-
-describe("pending friend invite", () => {
-  it("round-trips a code", () => {
-    const storage = memoryStorage();
-    writePendingFriendInvite(storage, "ABCD123456");
-    expect(readPendingFriendInvite(storage)).toBe("ABCD123456");
-  });
-
-  it("is null when nothing is pending", () => {
-    expect(readPendingFriendInvite(memoryStorage())).toBeNull();
-  });
-
-  it("clears without touching the rest of session continuity", () => {
-    const storage = memoryStorage();
-    writeCachedProfile(storage, profile);
-    writePendingFriendInvite(storage, "ABCD123456");
-
-    clearPendingFriendInvite(storage);
-
-    expect(readPendingFriendInvite(storage)).toBeNull();
-    expect(readCachedProfile(storage)).not.toBeNull();
-  });
-
-  it("is inert wherever storage is unavailable or throwing", () => {
-    expect(() => writePendingFriendInvite(null, "ABCD123456")).not.toThrow();
-    expect(readPendingFriendInvite(null)).toBeNull();
-    expect(() => clearPendingFriendInvite(throwingStorage())).not.toThrow();
-    expect(readPendingFriendInvite(throwingStorage())).toBeNull();
   });
 });

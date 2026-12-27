@@ -1,27 +1,6 @@
 import { expect, test } from "./fixtures";
 import { admitWithGold, unlockAdmin } from "./farm";
 
-/**
- * Mining a Stone node, from the outside.
- *
- * Unlike a harvest (stackacres-harvest.spec.ts), a mining swing is instant --
- * there is no ripening window to wait out -- so this spec runs a whole node
- * to breakage over real HTTP, the thing only a browser can answer:
- *
- *   * the route really accepts `mine-stone` and really credits Stone into the
- *     inventory the read route serves;
- *   * a broken node really refuses another swing with a real HTTP 409, not
- *     silently no-opping;
- *   * an unknown node id is a clean 400, never a 500 or a quiet accept;
- *   * and Stone really sells through the generic `sell` action, at the
- *     catalogue's own price, against the same wallet the poker tables spend.
- *
- * The exact arithmetic (swing counts, yields, the regrow window) is covered
- * against the real service with an injected clock in
- * lib/server/stackacres-service.test.ts and lib/stackacres/stone-nodes.test.ts
- * -- this only proves the wiring between the route and that service is real.
- */
-
 test("mining a Stone node credits inventory, breaks after its swing count, and refuses until it regrows", async ({
   browser,
 }) => {
@@ -33,13 +12,11 @@ test("mining a Stone node credits inventory, breaks after its swing count, and r
     await admitWithGold(farmerContext, adminContext.request, 100_000);
     const api = farmerContext.request;
 
-    // An unknown node id is refused cleanly, not accepted or crashed on.
     const bogus = await api.post("/api/stackacres/actions", {
       data: { action: "mine-stone", nodeId: "stone:mine-99" },
     });
     expect(bogus.status()).toBe(400);
 
-    // A landed swing credits Stone into the inventory the read route serves.
     const first = await api.post("/api/stackacres/actions", {
       data: { action: "mine-stone", nodeId: "stone:mine-1" },
     });
@@ -51,15 +28,12 @@ test("mining a Stone node credits inventory, breaks after its swing count, and r
     expect(firstBody.stoneMined).toMatchObject({ landed: true, amount: 2 });
     expect(firstBody.inventory?.stone).toBe(2);
 
-    // Swing the same node until it breaks -- whatever HITS_TO_BREAK is, this
-    // loop stops the moment the server itself says `broke: true`, so it never
-    // hardcodes the swing count the server owns.
     let broke = firstBody.stoneMined?.broke ?? false;
     let stoneTotal = firstBody.inventory?.stone ?? 0;
     let guard = 0;
     while (!broke) {
       guard += 1;
-      expect(guard).toBeLessThan(20); // A real node breaks well inside 20 swings.
+      expect(guard).toBeLessThan(20);
       const swing = await api.post("/api/stackacres/actions", {
         data: { action: "mine-stone", nodeId: "stone:mine-1" },
       });
@@ -73,8 +47,6 @@ test("mining a Stone node credits inventory, breaks after its swing count, and r
       stoneTotal = body.inventory?.stone ?? stoneTotal;
     }
 
-    // Broken now: another swing at the same node does not land, and pays
-    // nothing -- inventory stays exactly where it was.
     const refused = await api.post("/api/stackacres/actions", {
       data: { action: "mine-stone", nodeId: "stone:mine-1" },
     });
@@ -86,7 +58,6 @@ test("mining a Stone node credits inventory, breaks after its swing count, and r
     expect(refusedBody.stoneMined).toEqual({ landed: false, broke: false, amount: 0 });
     expect(refusedBody.inventory?.stone).toBe(stoneTotal);
 
-    // A different node is unaffected by the first one breaking.
     const otherNode = await api.post("/api/stackacres/actions", {
       data: { action: "mine-stone", nodeId: "stone:mine-2" },
     });
@@ -94,8 +65,6 @@ test("mining a Stone node credits inventory, breaks after its swing count, and r
     const otherBody = (await otherNode.json()) as { stoneMined?: { landed: boolean } };
     expect(otherBody.stoneMined?.landed).toBe(true);
 
-    // Nobody in town buys Stone: the farm keeps it for building, so the sell
-    // door refuses it and the purse does not move.
     const before = (await (await api.get("/api/profile")).json()) as {
       profile: { goldBalance: number };
     };

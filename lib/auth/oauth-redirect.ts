@@ -1,6 +1,6 @@
-export const OAUTH_CALLBACK_PATH = "/auth/callback";
-export const PASSWORD_RESET_CALLBACK_PATH = "/auth/reset-password/callback";
-export const PRODUCTION_SITE_ORIGIN = "https://www.stackchips.app";
+const OAUTH_CALLBACK_PATH = "/auth/callback";
+const PASSWORD_RESET_CALLBACK_PATH = "/auth/reset-password/callback";
+const PRODUCTION_SITE_ORIGIN = "https://www.stackchips.app";
 
 function normalizedHttpOrigin(origin: string): string {
   const parsedOrigin = new URL(origin);

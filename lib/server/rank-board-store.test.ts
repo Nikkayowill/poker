@@ -17,7 +17,6 @@ async function befriend(a: string, b: string) {
   await respondToFriendRequest(b, sent.requestId, "accept");
 }
 
-/** `wins` winning easy-band wagers, or one losing wager when `wins` is 0. Rank counts only the wins. */
 async function settle(player: { token: string; id: string }, wins: number) {
   const results = wins === 0 ? [0] : Array.from({ length: wins }, () => 2_000);
   for (const payout of results) {

@@ -1,11 +1,6 @@
 import { expect, test, type BrowserContext } from "./fixtures";
 import { admitGuest, openSave, tapCounter } from "./farm";
 
-/**
- * Hank at the sale barn (lib/stackacres/sale-barn.ts) sells feeder pigs and calves, and ships the farm's
- * ready hogs and steers back to market by weight. Cloned from stackacres-town-buyers.spec.ts.
- */
-
 const farm = async (context: BrowserContext) =>
   (await (await context.request.get("/api/stackacres")).json()) as {
     profile: { goldBalance: number };
@@ -18,7 +13,6 @@ test("Hank sells a feeder pig, and has nothing to ship until it's grown", async 
   expect(before.profile.goldBalance).toBeGreaterThanOrEqual(250);
   expect(before.units.filter((unit) => unit.stock === "hog")).toHaveLength(0);
 
-  // A hog is never bought outright, and there is nothing ready to ship yet.
   const outright = await context.request.post("/api/stackacres/actions", { data: { action: "buy-stock", stock: "hog" } });
   expect(outright.ok()).toBe(false);
   const early = await context.request.post("/api/stackacres/actions", { data: { action: "ship-livestock" } });

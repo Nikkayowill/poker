@@ -7,13 +7,6 @@ import {
   recordHandStats,
 } from "./stats-store";
 
-/**
- * A finished hand, built directly rather than played through the engine: the
- * betting rules already have their own coverage in lib/game/betting-round
- * .test.ts, so what these tests need is control over exactly what a
- * completed hand's winners/committed/vpip look like, not another path to
- * produce one.
- */
 function finishedHand(overrides: Partial<{
   winnerIndex: number;
   amount: number;
@@ -22,7 +15,7 @@ function finishedHand(overrides: Partial<{
   const token = randomUUID();
   const game = createGame(token, "Hero");
   game.seats.forEach((seat, index) => {
-    seat.isHuman = index < 2; // one real opponent, rest stay bots
+    seat.isHuman = index < 2;
     seat.ownerToken = seat.isHuman ? (index === 0 ? token : randomUUID()) : null;
     seat.holeCards = [{ rank: "A", suit: "spades" }, { rank: "K", suit: "spades" }];
     seat.committed = 100;
@@ -53,17 +46,17 @@ describe("recording a hand (memory mode)", () => {
 
     expect(winnerStanding?.handsPlayed).toBe(1);
     expect(winnerStanding?.handsWon).toBe(1);
-    expect(winnerStanding?.netProfit).toBe(150); // won 250, put in 100
+    expect(winnerStanding?.netProfit).toBe(150);
     expect(winnerStanding?.biggestPotWon).toBe(250);
 
     expect(loserStanding?.handsPlayed).toBe(1);
     expect(loserStanding?.handsWon).toBe(0);
-    expect(loserStanding?.netProfit).toBe(-100); // put in 100, won nothing
+    expect(loserStanding?.netProfit).toBe(-100);
   });
 
   it("does not record a seat that was not dealt into the hand", async () => {
     const game = finishedHand();
-    game.seats[1].holeCards = []; // busted before this hand, say
+    game.seats[1].holeCards = [];
     await recordHandStats(game);
 
     const { ensureProfile } = await import("./profile-store");
@@ -99,20 +92,12 @@ describe("recording a hand (memory mode)", () => {
 
 describe("lifetime stats", () => {
   it("keeps a lifetime leader on top even after a loss shrinks their net profit", async () => {
-    // Hero wins huge once (Gold won: 100,000), then loses a hand later (net
-    // profit drops, but total Gold won can't go backwards). A second player
-    // wins slightly less Gold overall but never loses, ending with a higher
-    // net profit than Hero -- exactly the case totalChipsWon exists to
-    // survive. The amounts are deliberately far above every other amount
-    // used elsewhere in this file (memory-mode stats are process-global and
-    // not reset between tests), so there is no tie to make the ordering
-    // ambiguous.
     const winGame = finishedHand({ winnerIndex: 0, amount: 100_000 });
     await recordHandStats(winGame);
     const heroToken = winGame.seats[0].ownerToken!;
 
     const lossGame = finishedHand({ winnerIndex: 1, amount: 99_950 });
-    lossGame.seats[0].ownerToken = heroToken; // same profile, now on the losing seat
+    lossGame.seats[0].ownerToken = heroToken;
     await recordHandStats(lossGame);
 
     const { ensureProfile } = await import("./profile-store");
@@ -120,9 +105,9 @@ describe("lifetime stats", () => {
     const rival = await ensureProfile(lossGame.seats[1].ownerToken!);
     const heroStanding = await getLifetimeStats(hero.id);
     const rivalStanding = await getLifetimeStats(rival.id);
-    expect(heroStanding?.totalChipsWon).toBe(100_000); // only the win counts
-    expect(heroStanding?.netProfit).toBe(99_800); // +99,900 then -100
-    expect(rivalStanding?.totalChipsWon).toBe(99_950); // less Gold won...
-    expect(rivalStanding?.netProfit).toBe(99_850); // ...but a higher net profit
+    expect(heroStanding?.totalChipsWon).toBe(100_000);
+    expect(heroStanding?.netProfit).toBe(99_800);
+    expect(rivalStanding?.totalChipsWon).toBe(99_950);
+    expect(rivalStanding?.netProfit).toBe(99_850);
   });
 });

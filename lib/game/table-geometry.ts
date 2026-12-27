@@ -16,7 +16,7 @@ const LANDSCAPE_RADIUS_Y = 28;
 const LANDSCAPE_CENTER_Y = 55;
 const LANDSCAPE_MAX_HEIGHT_PX = 500;
 
-export interface SeatEllipse {
+interface SeatEllipse {
   rx: number;
   ry: number;
   cy?: number;
@@ -35,7 +35,7 @@ export function radiiForTable(
     : { rx: RADIUS_X, ry: RADIUS_Y, cy: DESKTOP_CENTER_Y };
 }
 
-export function isPortrait(table: { width: number; height: number }): boolean {
+function isPortrait(table: { width: number; height: number }): boolean {
   return table.height > 0 && table.width / table.height < 1;
 }
 
@@ -45,7 +45,7 @@ export function isLandscapeBand(viewport: { width: number; height: number }): bo
     && viewport.width > viewport.height;
 }
 
-export function isNarrow(viewportWidth: number): boolean {
+function isNarrow(viewportWidth: number): boolean {
   return viewportWidth <= NARROW_BREAKPOINT_PX;
 }
 
@@ -53,15 +53,13 @@ export function seatZ(depth: number): number {
   return 4 + Math.round(depth);
 }
 
-export interface SeatGeometry {
+interface SeatGeometry {
   x: number;
   y: number;
   depth: number;
   z: number;
   towardPot: { x: number; y: number };
 }
-
-export const RAIL_Z = 1;
 
 export function seatGeometry(
   slot: number,

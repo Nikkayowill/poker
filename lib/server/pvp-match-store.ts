@@ -7,7 +7,7 @@ import { adminClient } from "./supabase-admin";
  * version that only advances from the one read.
  */
 
-export type PvpMatchStatus = "active" | "settled";
+type PvpMatchStatus = "active" | "settled";
 
 export interface StoredPvpMatch<TState = unknown> {
   id: string;

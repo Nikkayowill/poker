@@ -1,16 +1,16 @@
 /** Chips are sized in pixels, not world units, so they stay readable at every camera fit. */
 
-export const CHIP_DRAW_SCALE = 1.12;
+const CHIP_DRAW_SCALE = 1.12;
 
-export const WALL_RATIO = 0.5;
+const WALL_RATIO = 0.5;
 
-export const MIN_WALL_PX = 3;
-export const MAX_WALL_PX = 4;
+const MIN_WALL_PX = 3;
+const MAX_WALL_PX = 4;
 
-export const MIN_RADIUS_PX = MIN_WALL_PX / WALL_RATIO;
-export const MAX_RADIUS_PX = 17;
+const MIN_RADIUS_PX = MIN_WALL_PX / WALL_RATIO;
+const MAX_RADIUS_PX = 17;
 
-export function stackPitchPx(wallPx: number): number {
+function stackPitchPx(wallPx: number): number {
   return wallPx;
 }
 
@@ -24,7 +24,7 @@ export function solveChipWorldRadius(baseWorldRadius: number, pixelsPerUnit: num
   return clamp(wanted, MIN_RADIUS_PX, MAX_RADIUS_PX) / pixelsPerUnit;
 }
 
-export interface ChipMetrics {
+interface ChipMetrics {
   radiusPx: number;
   faceRadiusPx: number;
   wallPx: number;
@@ -110,16 +110,16 @@ function signed(seed: number, salt: number): number {
   return hash01(seed, salt) * 2 - 1;
 }
 
-export interface ChipVariance {
+interface ChipVariance {
   spinRad: number;
   tiltRad: number;
   slidePx: number;
   sizeScale: number;
 }
 
-export const MAX_TILT_DEG = 2;
-export const MAX_SLIDE_PX = 0.5;
-export const SIZE_VARIANCE = 0.03;
+const MAX_TILT_DEG = 2;
+const MAX_SLIDE_PX = 0.5;
+const SIZE_VARIANCE = 0.03;
 
 export function chipVariance(seed: number): ChipVariance {
   return {
@@ -137,9 +137,9 @@ export interface FlightVariance {
   driftPhase: number;
 }
 
-export const MAX_ROLL_DEG = 8;
-export const MAX_DRIFT_X_PX = 4;
-export const MAX_DRIFT_Y_PX = 3;
+const MAX_ROLL_DEG = 8;
+const MAX_DRIFT_X_PX = 4;
+const MAX_DRIFT_Y_PX = 3;
 
 export function flightVariance(seed: number): FlightVariance {
   return {

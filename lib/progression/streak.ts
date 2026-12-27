@@ -22,7 +22,7 @@ export function streakAfterClaim(
 }
 
 export const STREAK_CAP_DAYS = 7;
-export const STREAK_STEP = 0.25;
+const STREAK_STEP = 0.25;
 
 export function streakMultiplier(streak: number): number {
   const days = Math.min(Math.max(Math.floor(streak), 1), STREAK_CAP_DAYS);

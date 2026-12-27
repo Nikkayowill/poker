@@ -7,8 +7,8 @@ const EXACT_HOSTS = new Set([
 
 const HOST_SUFFIXES = [".push.apple.com", ".notify.windows.com"];
 
-export const MAX_PUSH_ENDPOINT_LENGTH = 1024;
-export const MAX_PUSH_KEY_LENGTH = 256;
+const MAX_PUSH_ENDPOINT_LENGTH = 1024;
+const MAX_PUSH_KEY_LENGTH = 256;
 
 export function isAllowedPushEndpoint(endpoint: string): boolean {
   if (endpoint.length > MAX_PUSH_ENDPOINT_LENGTH) return false;

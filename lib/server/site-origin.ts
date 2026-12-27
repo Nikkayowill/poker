@@ -1,7 +1,7 @@
 import "server-only";
 import type { NextRequest } from "next/server";
 
-export const CANONICAL_ORIGIN = "https://www.stackchips.app";
+const CANONICAL_ORIGIN = "https://www.stackchips.app";
 
 /**
  * Production always uses the canonical origin, so a forged Host cannot redirect a checkout's return. Previews use

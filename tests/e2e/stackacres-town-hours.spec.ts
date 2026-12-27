@@ -1,11 +1,6 @@
 import { expect, test, type Page } from "./fixtures";
 import { admitGuest, openSave, tapCounter } from "./farm";
 
-/**
- * The Town Square keeps hours: the four who buy and sell are out through the day and indoors at night, and a
- * stall nobody is minding says when it opens.
- */
-
 interface TopdownHandle {
   scene: {
     placeFarmer: (area: string, at: { x: number; y: number }) => Promise<void>;
@@ -51,7 +46,6 @@ test("a stall with nobody minding it says it is closed", async ({ context, page 
   await openSave(page, { hour: 11 });
   await inTown(page, 2);
 
-  // The second stall, Cora's, from the pavement in front of it.
   await tapCounter(page, "city", "stall:2");
   await expect(page.getByText("Closed for now. Opens in the morning")).toBeVisible();
 });

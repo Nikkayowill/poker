@@ -9,13 +9,13 @@ const MAX_ARCHIVED_ACTIONS = 200;
 export const HISTORY_PAGE_SIZE = 20;
 const MAX_HISTORY_PAGE_SIZE = 50;
 
-export interface ArchivedAction {
+interface ArchivedAction {
   at: string;
   text: string;
   kind: string;
 }
 
-export interface ArchivedPlayer {
+interface ArchivedPlayer {
   seatId: string;
   seatPosition: number;
   profileId: string | null;
@@ -29,7 +29,7 @@ export interface ArchivedPlayer {
   isMine: boolean;
 }
 
-export interface ArchivedHand {
+interface ArchivedHand {
   gameId: string;
   handNumber: number;
   tier: string;
@@ -42,12 +42,12 @@ export interface ArchivedHand {
   endedAt: string;
 }
 
-export interface ArchivedHandDetail extends ArchivedHand {
+interface ArchivedHandDetail extends ArchivedHand {
   actions: ArchivedAction[];
   players: ArchivedPlayer[];
 }
 
-export interface HandHistoryEntry extends ArchivedHand {
+interface HandHistoryEntry extends ArchivedHand {
   seatId: string;
   amountWon: number;
   netProfit: number;

@@ -19,7 +19,7 @@ export function makeDeck(randomInt: RandomInt): Card[] {
   return makeShoe(1, randomInt);
 }
 
-export function makeShoe(decks: number, randomInt: RandomInt): Card[] {
+function makeShoe(decks: number, randomInt: RandomInt): Card[] {
   if (!Number.isInteger(decks) || decks < 1) throw new Error("A shoe needs at least one deck.");
   const shoe: Card[] = [];
   for (let pack = 0; pack < decks; pack += 1) {

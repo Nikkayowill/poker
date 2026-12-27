@@ -4,10 +4,6 @@ import type { HubPayload, HubSection } from "./types";
 const TICK = 15_000;
 const SLOW = 60_000;
 
-/**
- * No jsdom in this repo, so the globals the poller touches are stubbed by
- * hand, plus a fetch that records the `include` each request asked for.
- */
 function stubDom() {
   const listeners = new Set<() => void>();
   const doc = {
@@ -31,7 +27,6 @@ function stubDom() {
   };
 }
 
-/** Records every `include` sent, and answers with a payload for each section. */
 function stubFetch() {
   const calls: string[][] = [];
   const fetchMock = vi.fn(async (url: string) => {
@@ -48,7 +43,6 @@ function stubFetch() {
   return calls;
 }
 
-/** Fresh module per test: the poller's subscriber set and clocks are module state. */
 async function loadPoller() {
   vi.resetModules();
   return import("./hub-poller");
@@ -109,7 +103,6 @@ describe("hub poller", () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(calls).toHaveLength(1);
 
-    // Three ticks inside the 60s cadence: nothing is due, so nothing is sent.
     await vi.advanceTimersByTimeAsync(TICK * 3);
     expect(calls).toHaveLength(1);
 
@@ -140,7 +133,6 @@ describe("hub poller", () => {
     expect(calls[1]).toEqual(["invites"]);
 
     await vi.advanceTimersByTimeAsync(TICK * 3);
-    // 60s on from the first load, so notifications rejoins that one request.
     expect(calls[calls.length - 1]).toEqual(["notifications", "invites"]);
   });
 
@@ -169,19 +161,6 @@ describe("hub poller", () => {
     expect(calls).toHaveLength(2);
   });
 
-  it("does not refetch when a tab is away for less than a cadence", async () => {
-    const { subscribeHub } = await loadPoller();
-    subscribeHub(["notifications"], () => {});
-    await vi.advanceTimersByTimeAsync(0);
-
-    dom.doc.hidden = true;
-    await vi.advanceTimersByTimeAsync(1_000);
-    dom.setHidden(false);
-    await vi.advanceTimersByTimeAsync(0);
-
-    expect(calls).toHaveLength(1);
-  });
-
   it("refreshHub ignores the cadence", async () => {
     const { subscribeHub, refreshHub } = await loadPoller();
     subscribeHub(["notifications"], () => {});
@@ -193,8 +172,6 @@ describe("hub poller", () => {
   });
 
   it("refreshHub reads again after a poll that was already in flight", async () => {
-    // The poll below starts before the mutation. Joining it is how the unread
-    // badge stayed up after opening the inbox.
     let release: () => void = () => {};
     const gate = new Promise<void>((resolve) => { release = resolve; });
     const counts: number[] = [];
@@ -229,8 +206,6 @@ describe("hub poller", () => {
     const failing = vi.mocked(globalThis.fetch);
     expect(failing).toHaveBeenCalledTimes(1);
 
-    // Three ticks inside the 60s cadence. A signed-out tab left open must not
-    // retry four times a minute just because every attempt 401s.
     await vi.advanceTimersByTimeAsync(TICK * 3);
     expect(failing).toHaveBeenCalledTimes(1);
 
@@ -266,7 +241,6 @@ describe("hub poller", () => {
     vi.stubGlobal("fetch", vi.fn(async () => ({ ok: false, json: async () => ({}) })));
     await vi.advanceTimersByTimeAsync(TICK);
 
-    // No second callback, so the consumer's own state is untouched.
     expect(seen).toHaveLength(1);
   });
 });

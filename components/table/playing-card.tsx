@@ -12,7 +12,7 @@ const suitPaths: Record<Exclude<Card["suit"], "clubs">, string> = {
     "M16 3C16 3 29 13.4 29 20.4C29 24.6 25.6 27 22.2 27C19.9 27 17.9 25.8 17 24C17.4 26.6 18.8 28.6 21 30H11C13.2 28.6 14.6 26.6 15 24C14.1 25.8 12.1 27 9.8 27C6.4 27 3 24.6 3 20.4C3 13.4 16 3 16 3Z",
 };
 
-export function SuitGlyph({ suit }: { suit: Card["suit"] }) {
+function SuitGlyph({ suit }: { suit: Card["suit"] }) {
   if (suit === "clubs") {
     return (
       <svg viewBox="0 0 32 32" fill="currentColor" aria-hidden="true">

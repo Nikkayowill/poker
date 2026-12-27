@@ -2,7 +2,7 @@ import type { DomainEvent } from "@/lib/domain-events";
 
 export type MissionEvent = DomainEvent;
 
-export interface MissionSignal {
+interface MissionSignal {
   metric: string;
   delta: number;
 }

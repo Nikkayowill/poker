@@ -1,6 +1,6 @@
 import type { DomainEvent } from "@/lib/domain-events";
 
-export interface AchievementCounterSignal {
+interface AchievementCounterSignal {
   metric: string;
   delta: number;
 }

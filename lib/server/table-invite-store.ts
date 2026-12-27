@@ -10,24 +10,24 @@ export type { PendingTableInvite };
 
 export const TABLE_INVITE_TTL_MS = 5 * 60 * 1000;
 
-export const PENDING_INVITE_LIMIT = 20;
+const PENDING_INVITE_LIMIT = 20;
 
 const SWEEP_INTERVAL_MS = 60 * 1000;
 
 const UNIQUE_VIOLATION = "23505";
 
-export function tableInviteExpiry(from: Date = new Date()): string {
+function tableInviteExpiry(from: Date = new Date()): string {
   return new Date(from.getTime() + TABLE_INVITE_TTL_MS).toISOString();
 }
 
-export type RespondInviteAction = "accept" | "decline";
+type RespondInviteAction = "accept" | "decline";
 
-export type RespondInviteResult =
+type RespondInviteResult =
   | { status: "accepted"; gameId: string; roomCode: string }
   | { status: "declined" }
   | { status: "not_found" };
 
-export type CreateInviteResult =
+type CreateInviteResult =
   | { status: "sent"; inviteId: string; expiresAt: string }
   | { status: "already_pending" }
   | { status: "blocked" }

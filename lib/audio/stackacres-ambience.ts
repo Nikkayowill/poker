@@ -72,7 +72,7 @@ type SampleName = keyof typeof SAMPLE_FILES;
 
 const CUE_AND_ANIMAL_SAMPLES = ["windmill-creak", "gate-creak", "hen", "hen-fuss", "pig", "cattle"] as const;
 
-export type FarmSample = Exclude<SampleName, (typeof CUE_AND_ANIMAL_SAMPLES)[number]>;
+type FarmSample = Exclude<SampleName, (typeof CUE_AND_ANIMAL_SAMPLES)[number]>;
 
 const FARM_SAMPLES = (Object.keys(SAMPLE_FILES) as SampleName[]).filter(
   (name): name is FarmSample => !(CUE_AND_ANIMAL_SAMPLES as readonly string[]).includes(name),

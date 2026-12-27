@@ -1,10 +1,10 @@
 /** Dev-only: speeds up or loops Phaser's update systems. Never touches Date or a stored timestamp. */
 
-export interface ChronoSimulatableClock {
+interface ChronoSimulatableClock {
   timeScale: number;
 }
 
-export interface ChronoSimulatableScene {
+interface ChronoSimulatableScene {
   time: ChronoSimulatableClock;
   tweens: ChronoSimulatableClock;
 }
@@ -14,10 +14,10 @@ export interface ChronoSimulatableGame {
   scene: { scenes: readonly ChronoSimulatableScene[] };
 }
 
-export const CHRONO_MIN_TIME_SCALE = 0.1;
-export const CHRONO_MAX_TIME_SCALE = 200;
+const CHRONO_MIN_TIME_SCALE = 0.1;
+const CHRONO_MAX_TIME_SCALE = 200;
 
-export function clampChronoTimeScale(scale: number): number {
+function clampChronoTimeScale(scale: number): number {
   if (!Number.isFinite(scale)) return 1;
   return Math.min(CHRONO_MAX_TIME_SCALE, Math.max(CHRONO_MIN_TIME_SCALE, scale));
 }
@@ -50,7 +50,7 @@ function isChronoSimulatableScene(value: unknown): value is ChronoSimulatableSce
   return isChronoSimulatableClock(candidate.time) && isChronoSimulatableClock(candidate.tweens);
 }
 
-export function isChronoSimulatableGame(value: unknown): value is ChronoSimulatableGame {
+function isChronoSimulatableGame(value: unknown): value is ChronoSimulatableGame {
   if (typeof value !== "object" || value === null) return false;
   const candidate = value as { loop?: unknown; scene?: unknown };
   if (!isChronoSimulatableClock(candidate.loop)) return false;

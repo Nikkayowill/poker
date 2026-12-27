@@ -5,7 +5,7 @@ import { listFriendIds } from "./friends-store";
 import { decorateRankedRows, type RankedIdentity } from "./leaderboard-identity";
 import { listSoloStates, type SoloState } from "./solo-earnings-store";
 
-export type RankBoardEntry = RankedIdentity & {
+type RankBoardEntry = RankedIdentity & {
   points: number;
   tierId: RankTierId;
   tierName: string;

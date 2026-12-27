@@ -126,7 +126,7 @@ const CUTS = buildCuts();
 
 const path = (points: readonly Point[]) => `M${points.map(([x, y]) => `${x} ${y}`).join("L")}Z`;
 
-export interface RankJewelProps {
+interface RankJewelProps {
   tier: RankTierId;
   size?: number;
   shine?: boolean;

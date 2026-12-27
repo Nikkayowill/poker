@@ -6,13 +6,13 @@ import { adminClient } from "./supabase-admin";
  * a status-guarded write that can return a row only once.
  */
 
-export const DUEL_CHALLENGE_TTL_MS = 10 * 60 * 1000;
+const DUEL_CHALLENGE_TTL_MS = 10 * 60 * 1000;
 
-export const CHALLENGE_PAGE_SIZE = 25;
+const CHALLENGE_PAGE_SIZE = 25;
 
 const UNIQUE_VIOLATION = "23505";
 
-export type PvpChallengeStatus = "open" | "accepted" | "cancelled" | "expired";
+type PvpChallengeStatus = "open" | "accepted" | "cancelled" | "expired";
 
 export interface StoredPvpChallenge {
   id: string;
@@ -83,7 +83,7 @@ function fromRow(row: ChallengeRow): StoredPvpChallenge {
   };
 }
 
-export function challengeExpiry(from: Date = new Date()): string {
+function challengeExpiry(from: Date = new Date()): string {
   return new Date(from.getTime() + DUEL_CHALLENGE_TTL_MS).toISOString();
 }
 

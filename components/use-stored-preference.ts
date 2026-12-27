@@ -11,7 +11,7 @@ import {
  * A localStorage preference that drives a module outside React. The stored value reaches the module synchronously
  * and React state a tick later, so hydration never sees different markup.
  */
-export type PreferenceChangeCause = "restore" | "change";
+type PreferenceChangeCause = "restore" | "change";
 
 export function useStoredPreference<T>(options: {
   key: string;

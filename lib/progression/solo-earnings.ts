@@ -15,7 +15,7 @@ export const EMPTY_BAND: BandTotals = { wins: 0, losses: 0, staked: 0, paidOut: 
 
 export type EarningsByBand = Readonly<Record<number, BandTotals>>;
 
-export const TOP_BAND_RANK_WEIGHT = 10;
+const TOP_BAND_RANK_WEIGHT = 10;
 
 export function bandRankWeight(band: number): number {
   const top = stakeBandIndexes().length - 1;
@@ -25,7 +25,7 @@ export function bandRankWeight(band: number): number {
 }
 
 /** Gold made over the stake in one band. Negative when the band is down. */
-export function bandNet(totals: BandTotals): number {
+function bandNet(totals: BandTotals): number {
   return totals.paidOut - totals.staked;
 }
 
@@ -54,7 +54,7 @@ export function withoutResult(byBand: EarningsByBand, band: number, wager: numbe
   };
 }
 
-export interface BandShare {
+interface BandShare {
   band: number;
   label: string;
   wins: number;
@@ -66,7 +66,7 @@ export interface BandShare {
   share: number;
 }
 
-export interface DifficultyGauge {
+interface DifficultyGauge {
   /** The paid-out-weighted average band, 0 (Easy) to bands-1 (the top band). Null with nothing paid yet. */
   average: number | null;
   /** `average` as 0..1 for a needle. Null with nothing paid yet. */
@@ -88,7 +88,7 @@ export interface SoloEarningsSummary {
 }
 
 /** The band indexes the app has, in order, read off the labels so a new band appears here by itself. */
-export function stakeBandIndexes(): number[] {
+function stakeBandIndexes(): number[] {
   return Object.keys(STAKE_PRESSURE_LABELS)
     .map(Number)
     .sort((a, b) => a - b);

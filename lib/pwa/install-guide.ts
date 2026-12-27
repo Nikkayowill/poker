@@ -1,4 +1,4 @@
-export type PhoneBrowser =
+type PhoneBrowser =
   | "in-app"
   | "ios-safari"
   | "ios-chrome"

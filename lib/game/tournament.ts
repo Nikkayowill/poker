@@ -13,7 +13,7 @@ const BLIND_LEVELS: ReadonlyArray<{ atHand: number; multiplier: number }> = [
   { atHand: 46, multiplier: 32 },
 ];
 
-export interface BlindLevel {
+interface BlindLevel {
   level: number;
   smallBlind: number;
   bigBlind: number;

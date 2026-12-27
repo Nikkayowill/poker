@@ -106,5 +106,3 @@ export const CHROME_EFFECTS: readonly SoundEffect[] = ["ui", "select", "toggle",
 export const SOUND_REPEAT: Partial<Record<SoundEffect, { times: number; gapMs: number }>> = {
   check: { times: 2, gapMs: 190 },
 };
-
-export const SOUND_LEVELS_FOR_TEST = { FILE_LEVEL_DB, EFFECT_TARGET_DB };

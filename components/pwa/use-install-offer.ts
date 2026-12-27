@@ -8,7 +8,7 @@ type BeforeInstallPromptEvent = Event & {
   userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
 };
 
-export interface InstallOffer {
+interface InstallOffer {
   /** Null until the platform has actually been read, so nothing renders on a
    *  guess during the first paint. */
   platform: InstallPlatform | null;

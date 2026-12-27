@@ -58,14 +58,14 @@ export interface Seat {
 }
 
 /** Keyed by `ownerToken` so it covers guests. Never sent to clients. */
-export interface OpponentRead {
+interface OpponentRead {
   hands: number;
   vpipHands: number;
   raisesFaced: number;
   foldsToRaise: number;
 }
 
-export interface TournamentState {
+interface TournamentState {
   format: "sit_and_go" | "heads_up";
   /** The Gold entry fee every seat paid; also this table's prize pool contribution per seat. */
   entryFee: number;

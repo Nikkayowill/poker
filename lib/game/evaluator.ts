@@ -112,10 +112,6 @@ export function evaluateHand(cards: Card[]): HandScore {
 }
 
 /** Derived from hole cards, so only call it on cards the reader may already see. */
-export function bestFiveCards(cards: Card[]): Card[] {
-  return searchBestFive(cards).cards;
-}
-
 export function evaluateHandDetailed(cards: Card[]): { score: HandScore; cards: Card[] } {
   return searchBestFive(cards);
 }

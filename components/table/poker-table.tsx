@@ -68,8 +68,8 @@ const RacetrackScene = dynamic(
   { ssr: false },
 );
 
-export const SEAT_WIDTH_RATIO = 0.26;
-export const SEAT_HEIGHT_RATIO = 0.30;
+const SEAT_WIDTH_RATIO = 0.26;
+const SEAT_HEIGHT_RATIO = 0.30;
 
 const RACETRACK_SEAT_MIN_PX = 86;
 const RACETRACK_SEAT_MAX_PX = 132;
@@ -97,7 +97,7 @@ function headsUpOpponentSlot(gameId: string): number {
   return 1 + ((hash >>> 0) % 5);
 }
 
-export function seatWidthFor(table: { width: number; height: number }, count = 6): number {
+function seatWidthFor(table: { width: number; height: number }, count = 6): number {
   const base = Math.min(table.width * SEAT_WIDTH_RATIO, table.height * SEAT_HEIGHT_RATIO);
   const spacingScale = count <= 6 ? 1 : Math.sin(Math.PI / count) / Math.sin(Math.PI / 6);
   return Math.round(base * spacingScale);

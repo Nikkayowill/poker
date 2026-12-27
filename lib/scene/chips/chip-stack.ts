@@ -1,6 +1,6 @@
 import { POT_CHIP_DENOMINATIONS_BB } from "@/lib/game/pot-chips";
 
-export interface ChipUnit {
+interface ChipUnit {
   denomination: number;
   denominationIndex: number;
 }
@@ -36,7 +36,7 @@ export function spraySequence(amount: number, bigBlind: number, maxChips: number
     .reverse();
 }
 
-export const COLUMN_CAP = 9;
+const COLUMN_CAP = 9;
 
 const COLUMN_TARGET = 6;
 
@@ -44,7 +44,7 @@ export const MAX_POT_COLUMNS = 6;
 
 export const MAX_POT_CHIPS = MAX_POT_COLUMNS * COLUMN_CAP;
 
-export const MAX_BET_COLUMNS = 3;
+const MAX_BET_COLUMNS = 3;
 export const MAX_BET_CHIPS = MAX_BET_COLUMNS * COLUMN_CAP;
 
 const COLUMN_SPACING = 2.3;
@@ -66,12 +66,12 @@ export interface StackSlot {
   column: number;
 }
 
-export function columnCount(chipCount: number, maxColumns: number): number {
+function columnCount(chipCount: number, maxColumns: number): number {
   if (chipCount <= 0) return 0;
   return Math.min(Math.max(1, Math.ceil(chipCount / COLUMN_TARGET)), maxColumns);
 }
 
-export function columnHeights(chipCount: number, columns: number): number[] {
+function columnHeights(chipCount: number, columns: number): number[] {
   if (columns <= 0 || chipCount <= 0) return [];
   const base = Math.floor(chipCount / columns);
   let remainder = chipCount - base * columns;

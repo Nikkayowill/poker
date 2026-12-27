@@ -17,7 +17,7 @@ import { PlayingCard } from "./playing-card";
 import { SeatTimer } from "./seat-timer";
 import { ReactionEmote } from "./table-reactions";
 
-export function SeatFigure({
+function SeatFigure({
   seat,
   active,
   turnStartedAt,

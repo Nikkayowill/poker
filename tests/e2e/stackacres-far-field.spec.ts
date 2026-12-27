@@ -1,12 +1,6 @@
 import { expect, test, type Page } from "./fixtures";
 import { admitGuest, openSave, standAt } from "./farm";
 
-/**
- * The Far Field's way in, walked in the real engine: through the gap in the Homestead's east treeline, across the
- * yard from the City's bridge, and back out over its west edge. lib/stackacres-td/empire-area.test.ts pins the
- * same exits in the map data.
- */
-
 interface TopdownHandle {
   scene: {
     clientPointFor: (x: number, y: number) => { x: number; y: number };
@@ -28,7 +22,6 @@ async function tapMap(page: Page, x: number, y: number) {
   await page.mouse.click(at.x, at.y);
 }
 
-/** Waits until he's in `name` and the door's dissolve is over, since taps are ignored until then. */
 async function arrived(page: Page, name: string) {
   const settled = () =>
     page.evaluate(() => {
@@ -38,7 +31,6 @@ async function arrived(page: Page, name: string) {
   await expect.poll(settled, { timeout: 10_000 }).toBe(name);
 }
 
-/** Whether the Far Field's ground is held in memory. */
 const farFieldLoaded = (page: Page) =>
   page.evaluate(() => (window as unknown as Handle).__stackacres.scene.textures.exists("ground:empire:0"));
 
@@ -56,11 +48,9 @@ test("the Homestead's east gate leads to the Far Field, and its west edge leads 
   await tapMap(page, 4, 240);
   await arrived(page, "homestead");
   await expect(page.locator(".sa-empire-hud")).toBeHidden();
-  // Back just inside the gate he went out by.
   const pos = await page.evaluate(() => ({ ...(window as unknown as Handle).__stackacres.scene.pos }));
   expect(Math.abs(pos.x - 1000)).toBeLessThan(32);
   expect(Math.abs(pos.y - 538)).toBeLessThan(32);
-  // Nearby gates preload their destination until the farmer walks away.
   await standAt(page, "homestead", { x: 176, y: 480 });
   await expect.poll(() => farFieldLoaded(page)).toBe(false);
 });

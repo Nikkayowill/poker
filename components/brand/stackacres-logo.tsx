@@ -10,7 +10,7 @@ const ART = {
   emblem: { src: "/brand/stackacres/emblem.webp", width: 256, height: 256 },
 } as const;
 
-export type StackAcresLogoVariant = keyof typeof ART;
+type StackAcresLogoVariant = keyof typeof ART;
 
 export function StackAcresLogo({
   variant = "wordmark",

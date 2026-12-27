@@ -18,7 +18,7 @@ let current = -1;
 const FADE_MS = 700;
 const FADE_STEPS = 14;
 
-export function shuffleIndices(
+function shuffleIndices(
   count: number,
   random: () => number = Math.random,
 ): number[] {

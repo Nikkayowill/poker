@@ -27,7 +27,6 @@ describe("recording solo results", () => {
 
     const progress = await getProgression(profileId);
     expect(progress.soloEarnings).toMatchObject({ wins: 1, losses: 0, totalStaked: 1_000, totalPaidOut: 4_000, net: 3_000 });
-    // One win at band 0's weight of 1.
     expect(progress.points).toBe(RANK_POINTS_PER_WIN);
   });
 
@@ -86,7 +85,6 @@ describe("recording solo results", () => {
 describe("tier Gold", () => {
   const silver = RANK_TIERS[1];
   const platinum = RANK_TIERS[2];
-  // A top-band win; the stake and payout do not change the points it is worth.
   const topWin = () => result(1_000_000, 1_600_000);
   const topWinPoints = RANK_POINTS_PER_WIN * bandRankWeight(3);
   const winsFor = (points: number) => Math.ceil(points / topWinPoints);

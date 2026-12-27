@@ -1,11 +1,11 @@
 import type { RealtimeChannel } from "@supabase/supabase-js";
 
-export interface InvalidationClient {
+interface InvalidationClient {
   channel(name: string): RealtimeChannel;
   removeChannel(channel: RealtimeChannel): unknown;
 }
 
-export interface WatchInvalidationsOptions {
+interface WatchInvalidationsOptions {
   supabase: InvalidationClient;
   channelName: string;
   event: string;

@@ -18,7 +18,7 @@ export const TRIVIA_REVEAL_MS = 2_500;
 export const TRIVIA_CORRECT_POINTS = 1000;
 export const TRIVIA_SPEED_BONUS = 140;
 
-export interface TriviaAnswerRecord {
+interface TriviaAnswerRecord {
   choice: number;
   /** When it was locked in, epoch ms. */
   at: number;
@@ -41,23 +41,23 @@ export interface TriviaState {
   choiceOrders?: number[][];
 }
 
-export type TriviaPhase = "question" | "reveal" | "done";
+type TriviaPhase = "question" | "reveal" | "done";
 
 /** What the board sends. Shape-checked here, never trusted from the wire. */
-export interface TriviaMove {
+interface TriviaMove {
   type: "answer";
   question: number;
   choice: number;
 }
 
-export interface TriviaQuestionView {
+interface TriviaQuestionView {
   category: string;
   prompt: string;
   choices: string[];
   answerIndex?: number;
 }
 
-export interface TriviaSeatView {
+interface TriviaSeatView {
   score: number;
   answered: boolean;
   choice?: number;
@@ -102,7 +102,7 @@ export function triviaAnswerPoints(openedAt: number, at: number): number {
   return TRIVIA_CORRECT_POINTS + Math.round(TRIVIA_SPEED_BONUS * remainingFraction);
 }
 
-export function triviaPhase(state: TriviaState): TriviaPhase {
+function triviaPhase(state: TriviaState): TriviaPhase {
   if (state.resignedBy !== null) return "done";
   if (state.index >= state.questionIds.length) return "done";
   return state.revealAt === null ? "question" : "reveal";

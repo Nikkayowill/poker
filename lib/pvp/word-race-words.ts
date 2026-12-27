@@ -2,7 +2,7 @@ import "server-only";
 
 /** Server-only: with the bank in the browser a player looks the word up instead of solving it. */
 
-export interface WordRaceWord {
+interface WordRaceWord {
   readonly word: string;
   readonly hint: string;
 }
@@ -488,5 +488,3 @@ export const WORD_RACE_WORDS: readonly WordRaceWord[] = [
   { word: "zipper", hint: "Pulled up to close a coat" },
 ];
 
-export const WORD_RACE_MIN_LENGTH = 4;
-export const WORD_RACE_MAX_LENGTH = 8;

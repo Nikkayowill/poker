@@ -1,5 +1,5 @@
-export const COVER_MS = 260;
-export const ENTER_MS = 440;
+const COVER_MS = 260;
+const ENTER_MS = 440;
 export const MIN_HOLD_MS = 480;
 export const EXIT_MS = 420;
 /** A navigation that never lands (cancelled, offline) lets go after this. */
@@ -11,7 +11,7 @@ const STAGGER = 0.45;
 
 export const clamp01 = (value: number) => Math.min(1, Math.max(0, value));
 export const easeOutCubic = (t: number) => 1 - (1 - t) ** 3;
-export const easeInOutCubic = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
+const easeInOutCubic = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 export const easeOutBack = (t: number) => {
   const s = 1.4;
   return 1 + (s + 1) * (t - 1) ** 3 + s * (t - 1) ** 2;

@@ -9,7 +9,7 @@ declare global {
 const memoryWardrobe = globalThis.__riverRoomFarmerWardrobe ?? new Map<string, { state: unknown; revision: number }>();
 globalThis.__riverRoomFarmerWardrobe = memoryWardrobe;
 
-export interface FarmerWardrobeRecord {
+interface FarmerWardrobeRecord {
   /** Raw `profiles.avatar_config.farmer`; undefined when the player has never saved a look. */
   raw: unknown;
   revision: number;
@@ -35,7 +35,7 @@ export async function readFarmerWardrobe(profileId: string): Promise<FarmerWardr
   };
 }
 
-export type FarmerWardrobeWrite =
+type FarmerWardrobeWrite =
   | { ok: true; revision: number }
   | { ok: false; revision: number; state: unknown };
 

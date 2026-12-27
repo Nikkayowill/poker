@@ -9,11 +9,11 @@ import { adminClient } from "./supabase-admin";
 
 export type { FriendSummary, FriendsOverview, PendingRequest, RecentOpponent };
 
-export const RECENT_OPPONENTS_LIMIT = 8;
+const RECENT_OPPONENTS_LIMIT = 8;
 
-export const FRIENDS_PAGE_SIZE = 100;
+const FRIENDS_PAGE_SIZE = 100;
 
-export type SendRequestResult =
+type SendRequestResult =
   | { status: "sent"; requestId: string }
   | { status: "already_pending" }
   | { status: "already_friends" }
@@ -21,9 +21,9 @@ export type SendRequestResult =
   | { status: "self" }
   | { status: "unknown_profile" };
 
-export type RespondAction = "accept" | "decline" | "cancel";
+type RespondAction = "accept" | "decline" | "cancel";
 
-export type RespondResult =
+type RespondResult =
   | { status: "accepted" }
   | { status: "declined" }
   | { status: "cancelled" }
@@ -301,7 +301,7 @@ async function blockedCounterparts(profileId: string): Promise<Set<string>> {
   return result;
 }
 
-export async function areFriends(x: string, y: string): Promise<boolean> {
+async function areFriends(x: string, y: string): Promise<boolean> {
   const [a, b] = canonicalPair(x, y);
   const supabase = adminClient();
   if (!supabase) return memoryDb.friendships.has(`${a}:${b}`);
@@ -523,7 +523,7 @@ function generateInviteCode(): string {
   return code;
 }
 
-export interface FriendInviteCode {
+interface FriendInviteCode {
   code: string;
   createdAt: string;
 }
@@ -584,7 +584,7 @@ export async function regenerateFriendInviteCode(profileId: string): Promise<Fri
   return insertFreshInviteCode(supabase, me);
 }
 
-export type RedeemInviteCodeResult =
+type RedeemInviteCodeResult =
   | { status: "friended"; profileId: string }
   | { status: "already_friends"; profileId: string }
   | { status: "blocked" }

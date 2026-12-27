@@ -51,7 +51,7 @@ export class CribbageRequestError extends ArcadeRequestError<never> {
 const MIN_SEATS_TO_START = 3;
 const MAX_SEATS = CRIBBAGE_MAX_SEATS;
 
-export interface CribbagePlayerView {
+interface CribbagePlayerView {
   profileId: string;
   seat: CribbageSeat;
   displayName: string;
@@ -60,7 +60,7 @@ export interface CribbagePlayerView {
   accent: string;
 }
 
-export interface CribbageTableView {
+interface CribbageTableView {
   id: string;
   status: "waiting" | "active" | "completed" | "cancelled";
   version: number;
@@ -82,7 +82,7 @@ export interface CribbageTableView {
   state: CribbageSnapshot | null;
 }
 
-export interface CribbageOpenTableView {
+interface CribbageOpenTableView {
   id: string;
   hostName: string;
   stake: number;

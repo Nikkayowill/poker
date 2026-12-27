@@ -67,7 +67,7 @@ function screenBounds(camera: Camera, plan: PlanPoint[], y: number): ScreenBound
   return { minX, maxX, minY, maxY };
 }
 
-export interface RoomFrame {
+interface RoomFrame {
   width: number;
   height: number;
 }

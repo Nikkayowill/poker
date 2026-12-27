@@ -16,7 +16,7 @@ export { WORD_RACE_REVEAL_MS, WORD_RACE_ROUND_MS } from "./word-race-timing";
 
 export const WORD_RACE_LOCKOUT_MS = 1_500;
 
-export interface WordRaceRound {
+interface WordRaceRound {
   /** The solution, lowercase. Never leaves the server before `endedAt`. */
   word: string;
   /** The same letters, shuffled. Seeded, and never equal to `word`. */
@@ -118,7 +118,7 @@ function advance(state: WordRaceState, now: number): WordRaceState | null {
   return next;
 }
 
-export interface WordRaceRoundView {
+interface WordRaceRoundView {
   number: number;
   scramble: string;
   hint: string;

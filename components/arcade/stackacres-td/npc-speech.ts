@@ -2,12 +2,15 @@ import type { Point } from "@/lib/stackacres-td/movement";
 
 const FADE_MS = 220;
 const ABOVE_HEAD = 34;
+/** The clock, energy and Gold keys sit in this strip. A bubble that would cover them waits until it is clear. */
+const HUD_STRIP = 50;
 
 interface Bubble {
   el: HTMLDivElement;
   anchor: () => Point | null;
   born: number;
   ms: number;
+  height: number;
 }
 
 export class SpeechBubbles {
@@ -57,7 +60,7 @@ export class SpeechBubbles {
     } satisfies Partial<CSSStyleDeclaration>);
     el.appendChild(tail);
     this.host.appendChild(el);
-    const bubble = { el, anchor, born: now, ms };
+    const bubble = { el, anchor, born: now, ms, height: el.offsetHeight };
     this.bubbles.set(name, bubble);
     this.place(bubble);
     requestAnimationFrame(() => {
@@ -83,6 +86,7 @@ export class SpeechBubbles {
     const css = this.toCss({ x: at.x, y: at.y - ABOVE_HEAD });
     bubble.el.style.left = `${Math.round(css.x)}px`;
     bubble.el.style.top = `${Math.round(css.y)}px`;
+    bubble.el.style.visibility = css.y - bubble.height < HUD_STRIP ? "hidden" : "visible";
   }
 
   private drop(name: string): void {

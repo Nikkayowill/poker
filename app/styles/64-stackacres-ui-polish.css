@@ -535,3 +535,9 @@
 .sa-letter > * { flex-shrink: 0; }
 .sa-letter > .sa-letter-body { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
 .sa-letter > .sa-letter-close { margin-top: 10px; }
+
+/* What a repair needs, ticked as you gather it. */
+.sa-revival-needs { display: grid; gap: 6px; margin: 6px 0 12px; padding: 0; list-style: none; font-size: 14px; line-height: 1.3; }
+.sa-revival-needs li { display: flex; align-items: flex-start; gap: 8px; color: var(--sa-ink); }
+.sa-revival-needs i { display: grid; flex: none; place-items: center; width: 18px; height: 18px; border: 2px solid var(--sa-ink); border-radius: 4px; }
+.sa-revival-needs .is-met i { background: #8fc06a; }

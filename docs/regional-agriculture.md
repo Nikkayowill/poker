@@ -35,7 +35,7 @@ Normal beds at catalogue prices, before weather, care, upkeep or processing. The
 
 | Crop | Seed unlock | Days | Seed G | Yield × price G | Margin G | Additional uses |
 |---|---|---|---|---|---|---|
-| Carrot | Start | 2 | 1 | 1 × 5 | 4 | Stews, slaw, pot pie |
+| Carrot | Start | 2 | 1 | 3 × 5 | 14 | Stews, slaw, pot pie |
 | Wheat | Start | 4 | 3 | 4 × 7 | 25 | No watering, feed hens, mill flour |
 | Lettuce, spinach | Counter | 2 | 1 | 1 × 2 | 1 | Salad |
 | Radish | Counter or starter pouch | 1 | 2 | 1 × 2 | 0 | Bait, gifts, salad |

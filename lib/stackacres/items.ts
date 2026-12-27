@@ -123,13 +123,13 @@ export const STACKACRES_YIELDS: Readonly<Record<StackAcresProduceStock, StackAcr
   cattle: { item: "milk", quantity: 8 },
 
   /* ---- All 16 crops: item id == stock id, always. Most tier-1 crops yield
-   * 1; potato is the deliberate bulk exception. Tier 2 yields 4 and tier 3
+   * 1; carrot and potato come up in bunches. Tier 2 yields 4 and tier 3
    * yields 5 -- see the tier comments above. ---- */
   lettuce: { item: "lettuce", quantity: 1 },
   spinach: { item: "spinach", quantity: 1 },
   radish: { item: "radish", quantity: 1 },
   onion: { item: "onion", quantity: 1 },
-  carrot: { item: "carrot", quantity: 1 },
+  carrot: { item: "carrot", quantity: 3 },
   potato: { item: "potato", quantity: 3 },
   cabbage: { item: "cabbage", quantity: 1 },
   broccoli: { item: "broccoli", quantity: 4 },

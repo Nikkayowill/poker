@@ -4567,7 +4567,7 @@
 .sa-build-pic { width: 72px; height: auto; image-rendering: pixelated; }
 .sa-build-about h3 { margin: 0; font-family: var(--sa-font-pixel); font-size: 16px; }
 .sa-build-about p { margin: 2px 0 0; font-size: 12px; line-height: 1.35; }
-.sa-build-cost { display: flex; flex-wrap: wrap; gap: 8px; font-family: var(--sa-font-pixel); font-weight: 700; font-variant-numeric: tabular-nums; }
+.sa-build-cost { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-family: var(--sa-font-pixel); font-weight: 700; font-variant-numeric: tabular-nums; }
 .sa-build-cost > span { display: inline-flex; align-items: center; gap: 2px; }
 .sa-build-cost > span.is-short { color: var(--sa-ember); }
 .sa-build-cost .sa-px { width: 18px; height: 18px; }

@@ -35,7 +35,7 @@ export const HOG_FEED_ORDER = ["corn", "cattle_feed"] as const;
 export const STEER_FEED_ORDER = ["cattle_feed"] as const;
 
 /** Sheep and cattle need one fresh Straw bedding unit when their cycle is fed.
- * Each hen bought outright costs Straw at purchase. */
+ * Coop construction consumes Straw once, regardless of hen count. */
 export function requiresBedding(stock: StackAcresStock): boolean {
   return stock === "pig" || stock === "cattle";
 }

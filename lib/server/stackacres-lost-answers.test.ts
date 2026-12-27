@@ -68,6 +68,11 @@ async function breakable<T extends object>(importOriginal: () => Promise<T>): Pr
     },
   ])) as T;
 }
+// Rain waters every bed, and it falls by profile id, which is random here.
+vi.mock("@/lib/stackacres/weather", async (original) => ({
+  ...(await original<typeof import("@/lib/stackacres/weather")>()),
+  isRainyDay: () => false,
+}));
 vi.mock("./stackacres-store", (original) => breakable(original));
 vi.mock("./profile-store", (original) => breakable(original));
 vi.mock("./stackacres-seed-store", (original) => breakable(original));

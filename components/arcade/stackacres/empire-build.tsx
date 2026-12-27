@@ -207,7 +207,7 @@ export function useEmpireBuild({ active, area, empire, gold, unlimitedGold, act,
     (kind: EmpireBuildingKind, movingIdNow: string | null): Tile => {
       const def = EMPIRE_BUILDINGS[kind];
       const farmer = farmerTile() ?? mapForArea(area).spawn;
-      return nearestFit(area, kind, { tx: farmer.tx - def.doorDx, ty: farmer.ty - def.h - 1 }, placed, movingIdNow, beds, standing);
+      return nearestFit(area, kind, { tx: farmer.tx - (def.doorDx ?? 0), ty: farmer.ty - def.h - 1 }, placed, movingIdNow, beds, standing);
     },
     [area, farmerTile, placed, beds, standing],
   );

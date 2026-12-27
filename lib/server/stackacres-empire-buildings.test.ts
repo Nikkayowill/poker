@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { EMPIRE_BUILDINGS, EMPIRE_MAP, buildingTiles, isPlaced, placementProblem, type PlacedEmpireBuilding } from "@/lib/stackacres/empire-buildings";
 import { FAR_FIELD_MAP_X, isFarFieldHoeable } from "@/lib/stackacres/far-field-ground";
 import { farFieldObstacleKeys } from "@/lib/stackacres/far-field-obstacles";
+import { isFenceableMapTile } from "@/lib/stackacres/fences";
 import { mapToSoilTile } from "@/lib/stackacres/hoeable";
 import * as profileStore from "./profile-store";
 import { adjustGold, ensureProfile, setUnlimitedGold } from "./profile-store";
@@ -16,11 +17,14 @@ import { layoutFingerprint } from "@/lib/stackacres/empire-buildings";
 import {
   StackAcresRequestError,
   buyEmpireBuilding,
+  buyStackAcresStock,
   pickUpOwnedEmpireBuilding,
   placeOwnedEmpireBuilding,
+  placeStackAcresFencePiece,
   placeStackAcresSoilTile,
   readStackAcres,
 } from "./stackacres-service";
+import { __resetStackAcresFencesForTest } from "./stackacres-fence-store";
 import { __resetStackAcresForTest, adjustStackAcresInventory, readStackAcresInventory } from "./stackacres-store";
 
 const T0 = new Date("2026-09-30T12:00:00Z");
@@ -66,6 +70,7 @@ beforeEach(() => {
   vi.mocked(buildingStore.placeEmpireBuilding).mockImplementation(REAL_BUILDINGS.placeEmpireBuilding);
   __resetStackAcresForTest();
   __resetStackAcresEmpireBuildingsForTest();
+  __resetStackAcresFencesForTest();
 });
 
 describe("Far Field buildings", () => {
@@ -197,6 +202,40 @@ describe("Far Field buildings", () => {
     await expect(
       placeOwnedEmpireBuilding(stranger.token, { id: view.empire.buildings[0].id, ...spot("barn") }, T0),
     ).rejects.toBeInstanceOf(StackAcresRequestError);
+  });
+});
+
+describe("a coop's first hen", () => {
+  /** Grass squares sharing a side with a coop at (tx, ty). */
+  const beside = (at: { tx: number; ty: number }) => {
+    const own = new Set(buildingTiles("coop", at.tx, at.ty).map((t) => `${t.tx},${t.ty}`));
+    return buildingTiles("coop", at.tx, at.ty)
+      .flatMap((t) => [{ tx: t.tx - 1, ty: t.ty }, { tx: t.tx + 1, ty: t.ty }, { tx: t.tx, ty: t.ty - 1 }])
+      .filter((t) => !own.has(`${t.tx},${t.ty}`) && isFenceableMapTile(t.tx, t.ty));
+  };
+
+  it("needs four pieces of the tool belt's fence, and says they count", async () => {
+    const { token, id } = await player();
+    await adjustStackAcresInventory(id, "straw", 12);
+    const at = { tx: 39, ty: 32 };
+    await expect(buyStackAcresStock(token, { stock: "hen" }, T0)).rejects.toThrow(/Chicken Coop first/);
+    await buyEmpireBuilding(token, { kind: "coop", area: "homestead", ...at }, T0);
+    const squares = beside(at).slice(0, 4);
+    for (const square of squares.slice(0, 3)) await placeStackAcresFencePiece(token, square, T0);
+    const { gold } = await purse(token, id);
+    await expect(buyStackAcresStock(token, { stock: "hen" }, T0)).rejects.toThrow(/Fence tool counts/);
+    expect((await purse(token, id)).gold).toBe(gold);
+    await placeStackAcresFencePiece(token, squares[3], T0);
+    expect((await buyStackAcresStock(token, { stock: "hen" }, T0)).units).toHaveLength(1);
+  });
+
+  it("isn't sold to a Far Field coop on the strength of the Homestead's fence", async () => {
+    const { token, id } = await player();
+    await adjustStackAcresInventory(id, "straw", 12);
+    const at = { tx: 14, ty: 8 };
+    await placeEmpireBuilding(id, null, "coop", "empire", at.tx, at.ty, "");
+    for (const square of beside(at).slice(0, 4)) await placeStackAcresFencePiece(token, square, T0);
+    await expect(buyStackAcresStock(token, { stock: "hen" }, T0)).rejects.toThrow(/fence sections/);
   });
 });
 

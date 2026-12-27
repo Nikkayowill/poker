@@ -2090,7 +2090,7 @@ export class TopdownScene extends Phaser.Scene {
         if ((b.area ?? "empire") !== "empire") continue;
         for (const t of buildingTiles(b.kind, b.tx, b.ty)) cultivated.add(tileKey(t.tx, t.ty));
         const door = doorTile(b.kind, b.tx, b.ty);
-        cultivated.add(tileKey(door.tx, door.ty));
+        if (door) cultivated.add(tileKey(door.tx, door.ty));
       }
     }
     for (const { spec, image, canopy, treeShade, extras, stump } of this.propImages) {
@@ -5447,7 +5447,7 @@ export class TopdownScene extends Phaser.Scene {
       );
     }
     const door = doorTile(ghost.kind, ghost.tx, ghost.ty);
-    this.ghostObjects.push(
+    if (door) this.ghostObjects.push(
       this.add
         .rectangle(door.tx * tile + 0.5, door.ty * tile + 0.5, tile - 1, tile - 1, 0xf2cd5a, 0.25)
         .setOrigin(0)

@@ -62,4 +62,6 @@ export function fenceFrame(pieces: ReadonlySet<string>, tx: number, ty: number):
 
 export const FENCE_NEEDS_WOOD = `A fence piece takes ${FENCE_WOOD_COST} Wood.`;
 export const FENCE_FULL = `That's as much fence as one farm can stand (${FENCE_CAP} pieces).`;
+/** Said wherever a coop asks for its fence: these pieces count, and cost no Gold. */
+export const COOP_BELT_FENCE_HINT = `On the Homestead, your Fence tool counts and costs ${FENCE_WOOD_COST} Wood a piece.`;
 export const FENCE_NOT_HERE = "Fences go on open grass.";

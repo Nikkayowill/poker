@@ -52,6 +52,7 @@ Not needed for the web launch. Check landscape, background and resume on a physi
 | #961 | Seed pouch, shed trim and Ray's portrait | Look at the art, then merge |
 | #956 | A longer opening with sound | Check playback on a real phone. It also edits this file |
 | #957 | Restaurant manager | Check it against the no new gameplay rule. It also edits this file |
+| `fix/city-waterfront` | Southwest city paths, workshop and both fishing docks | Walk through the pergola and check both piers at dusk |
 
 ## Proposed art edits, not scheduled
 

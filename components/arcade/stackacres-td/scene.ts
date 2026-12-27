@@ -289,7 +289,7 @@ const LOADS_WITH: Record<TopdownArea, TopdownArea> = {
   thicket: "thicket",
 };
 /** Atlases an area draws from beyond its own props sheet. */
-const AREA_ATLASES: Partial<Record<TopdownArea, readonly string[]>> = { grocery: ["decor"], restaurant: ["pieces", "bakery-props"] };
+const AREA_ATLASES: Partial<Record<TopdownArea, readonly string[]>> = { homestead: ["decor"], city: ["decor"], grocery: ["decor"], restaurant: ["pieces", "bakery-props"] };
 /** A second look's ground: the bakery is the restaurant's room in its own walls and floors (bakery.json). */
 const AREA_GROUNDS: Partial<Record<TopdownArea, readonly string[]>> = { restaurant: ["bakery"] };
 

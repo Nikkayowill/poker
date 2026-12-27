@@ -1,6 +1,6 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
-import { HOME_PRICE, HOURLY_RENT, RENT_HOUR_MS, type CityHome, type HOME_BLOCKS } from "@/lib/stackacres/housing";
+import { HOME_PRICE, HOURLY_RENT, RENT_HOLDS_HOURS, RENT_HOUR_MS, type CityHome, type HOME_BLOCKS } from "@/lib/stackacres/housing";
 import { creditGoldByProfileLedgered, spendConfirmedGoldByProfile } from "./profile-store";
 import { readStackAcresRevival } from "./stackacres-revival-store";
 import { adminClient } from "./supabase-admin";
@@ -91,7 +91,7 @@ export async function settleCityRent(profileId: string, now: Date): Promise<numb
     const through = row.pending_hours ?? Math.floor((now.getTime() - Date.parse(row.purchased_at!)) / RENT_HOUR_MS);
     if (through <= row.paid_hours) return 0;
     if (row.pending_hours === null && !await advance(profileId, row, { pending_hours: through })) return 0;
-    const amount = (through - row.paid_hours) * HOURLY_RENT;
+    const amount = Math.min(through - row.paid_hours, RENT_HOLDS_HOURS) * HOURLY_RENT;
     const key = `city-rent:${row.order_id}:${through}`;
     const paid = await creditGoldByProfileLedgered(profileId, amount, key, "stackacres_rent");
     if (!paid.success) throw new Error("Could not deposit rent");

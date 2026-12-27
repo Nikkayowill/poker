@@ -180,7 +180,7 @@ export const MACHINE_ITEM_CATALOGUE: Readonly<
   cake: { label: "Cake", plural: "Cakes", icon: "ico-cake", sellPrice: 190 },
   // The house kitchen's food is mainly for energy (./energy.ts), so it sells
   // for little more than what went in. No bread art yet: it borrows the wheat icon.
-  bread: { label: "Bread", plural: "Bread", icon: "ico-wheat", sellPrice: 26 },
+  bread: { label: "Bread", plural: "Bread", icon: "ico-wheat", sellPrice: 13 },
   // Borrows the potato icon.
   stew: { label: "Hearty Stew", plural: "Hearty Stew", icon: "ico-potato", sellPrice: 14 },
   // Borrows the lettuce icon.

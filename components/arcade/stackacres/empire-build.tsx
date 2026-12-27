@@ -20,6 +20,7 @@ import {
   type PlacedEmpireBuilding,
   type Tile,
 } from "@/lib/stackacres/empire-buildings";
+import { StackAcresIcon } from "./stackacres-icon";
 import { StackAcresPixelIcon } from "./stackacres-pixel-icon";
 import type { ContractActionResult } from "./TownContractsModal";
 import type { BuildGhost } from "./world-contract";
@@ -54,14 +55,19 @@ interface Wallet {
   gold: number;
   unlimitedGold: boolean;
   wood: number;
+  straw: number;
+}
+
+function materialHeld(wallet: Wallet, item: string): number {
+  return item === "straw" ? wallet.straw : item === "wood" ? wallet.wood : 0;
 }
 
 function shortOf(kind: EmpireBuildingKind, wallet: Wallet): string | null {
   const def = EMPIRE_BUILDINGS[kind];
   if (!wallet.unlimitedGold && wallet.gold < def.gold) return `${(def.gold - wallet.gold).toLocaleString()} more Gold`;
   for (const material of def.materials) {
-    const have = material.item === "wood" ? wallet.wood : 0;
-    if (have < material.quantity) return `${(material.quantity - have).toLocaleString()} more Wood`;
+    const have = materialHeld(wallet, material.item);
+    if (have < material.quantity) return `${(material.quantity - have).toLocaleString()} more ${material.item === "straw" ? "Straw" : "Wood"}`;
   }
   return null;
 }
@@ -142,7 +148,7 @@ export function useEmpireBuild({ active, area, empire, gold, unlimitedGold, act,
     if (!active) setMode({ at: "off" });
   }
 
-  const wallet: Wallet = { gold, unlimitedGold, wood: empire.wood };
+  const wallet: Wallet = { gold, unlimitedGold, wood: empire.wood, straw: empire.straw };
   const standing = useMemo(
     () => area === "empire"
       ? farFieldObstacleKeys(new Set(landObstacles.filter((obstacle) => !obstacle.cleared).map((obstacle) => obstacle.id)))
@@ -323,10 +329,10 @@ export function useEmpireBuild({ active, area, empire, gold, unlimitedGold, act,
                               {def.gold.toLocaleString()}
                             </span>
                             {def.materials.map((material) => {
-                              const have = wallet.wood;
+                              const have = materialHeld(wallet, material.item);
                               return (
                                 <span key={material.item} className={clsx(have < material.quantity && "is-short")}>
-                                  <StackAcresPixelIcon name="wood" />
+                                  {material.item === "straw" ? <StackAcresIcon name="ico-straw" size={24} /> : <StackAcresPixelIcon name="wood" />}
                                   {material.quantity.toLocaleString()}
                                 </span>
                               );

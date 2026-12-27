@@ -8,7 +8,7 @@
  * one-line descriptions and the "is this source open" facts are written here.
  */
 
-import { STACKACRES_HEN_COOP_STRAW_COST, STACKACRES_LIVESTOCK, isLivestock, type StackAcresStock } from "./catalogue";
+import { STACKACRES_LIVESTOCK, isLivestock, type StackAcresStock } from "./catalogue";
 import { AXE_LEVELS, AXE_LEVEL_DEFS } from "./axe";
 import { CONTRACT_RUNGS } from "./contracts";
 import { FOOD_ENERGY, isFoodItem } from "./energy";
@@ -114,7 +114,7 @@ const DESCRIPTIONS: Readonly<Record<GuideItemId, string>> = {
   corn: "A slow, valuable crop.",
   eggplant: "A slow, valuable crop.",
   wheat: `Grind ${RECIPE_CATALOGUE.flour.inputs[0].quantity} Wheat into Flour at the Feed Grinder, then bake Bread in the Oven.`,
-  straw: "Harvest Wheat for Straw to buy hens outright and provide animal bedding.",
+  straw: "Harvest Wheat for coop construction and animal bedding.",
   bluegill: "The common catch from the Homestead lake.",
   trout: "A fair catch from the Homestead lake.",
   catfish: "The rare catch from the Homestead lake.",
@@ -227,7 +227,6 @@ export function resourceUses(item: GuideItemId): ResourceUse[] {
 
   if (item === "straw") {
     uses.push(
-      { kind: "empire", label: "Buy a Hen outright", detail: `${STACKACRES_HEN_COOP_STRAW_COST} Straw per Hen` },
       { kind: "feed", label: "Sheep and cattle bedding", detail: "Takes 1 per feeding cycle" },
     );
   }
@@ -266,7 +265,7 @@ export function resourceUses(item: GuideItemId): ResourceUse[] {
   for (const kind of EMPIRE_BUILDING_KINDS) {
     const cost = EMPIRE_BUILDINGS[kind].materials.find((entry) => entry.item === item);
     if (!cost) continue;
-    uses.push({ kind: "empire", label: `Raise the ${EMPIRE_BUILDINGS[kind].label} in the Far Field`, detail: `Takes ${cost.quantity}` });
+    uses.push({ kind: "empire", label: `Build a ${EMPIRE_BUILDINGS[kind].label}`, detail: `Takes ${cost.quantity}` });
   }
 
   const rungs = CONTRACT_RUNGS.filter((rung) => rung.item === item);

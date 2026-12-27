@@ -10,6 +10,9 @@ Radish 1, carrot, lettuce and spinach 2, onion, cabbage and potato 3, wheat 4, t
 eggplant 8. Minute figures and thirst windows below are the old design and no longer apply. Wheat remains the existing inventory ID for
 compatibility, and new Wheat harvests now add Straw as a non-sale farm material.
 
+Numbers update 2026-12-26: carrot yield and the coop's Straw changed, see
+[the balance notes](stackacres-balance-2026-12-26.md).
+
 The goal: each of the four early crops has one job, a player can't win the early game by
 planting whatever pays most and selling it, and **wheat is the road into livestock**.
 

@@ -55,7 +55,7 @@ describe("the Lounge kitchen", () => {
   });
 
   it("prices a meal a little above the general store", () => {
-    expect(loungeMealPrice("bread")).toBe(32);
+    expect(loungeMealPrice("bread")).toBe(16);
     expect(loungeMealPrice("cake")).toBe(237);
   });
 

@@ -233,6 +233,25 @@ export function footClear(grid: Grid, p: Point): boolean {
   return true;
 }
 
+const CLEAR_RINGS = 8;
+
+/** Where to stand once something solid has landed on `at`: the nearest open square that still leads to `out`. */
+export function steppedClear(grid: Grid, at: Point, out: Point): Point {
+  const [tx, ty] = tileOf(at, grid.tile);
+  if (open(grid, tx, ty)) return at;
+  const spots: Point[] = [];
+  for (let dy = -CLEAR_RINGS; dy <= CLEAR_RINGS; dy++) {
+    for (let dx = -CLEAR_RINGS; dx <= CLEAR_RINGS; dx++) {
+      if (open(grid, tx + dx, ty + dy)) spots.push({ x: (tx + dx + 0.5) * grid.tile, y: (ty + dy + 0.5) * grid.tile });
+    }
+  }
+  const far = (p: Point) => Math.hypot(p.x - at.x, p.y - at.y);
+  // On a tie, the near side: nobody can see him behind a truck.
+  spots.sort((a, b) => far(a) - far(b) || b.y - a.y);
+  const goal = tileOf(out, grid.tile);
+  return spots.find((p) => tilePath(grid, tileOf(p, grid.tile), goal) !== null) ?? spots[0] ?? at;
+}
+
 export function wildlifeStep(grid: Grid, from: Point, random: () => number, near = from): Point {
   const start = random() * 2 * Math.PI;
   for (let i = 0; i < 24; i++) {

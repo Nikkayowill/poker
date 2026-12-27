@@ -238,8 +238,9 @@ export function interactWordForTag(tag: string): string | null {
       return "Fill";
     case "stall":
     case "seeds":
-    case "supply-bus":
       return "Shop";
+    case "supply-bus":
+      return "Load";
     case "bed":
       return "Sleep";
     case "mirror":

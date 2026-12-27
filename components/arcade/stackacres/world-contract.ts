@@ -347,7 +347,7 @@ export interface StackAcresWorldProps {
   onGymTap: (station: GymStationId, at: TapPoint) => void;
   onGiftTo: (npc: NpcId) => void;
   talkSituation: (npc: string) => TalkSituation;
-  onSupplyBusTap: (area: "homestead" | "city") => void;
+  onSupplyBusTap: (area: "homestead" | "city", at: TapPoint) => void;
   onSignpostTap: () => void;
   onRayLetterTap: () => void;
   onWorkshopTap: () => void;

@@ -2898,10 +2898,15 @@ function StackAcresFarmScreen({
     return cards.sort((a, b) => a.at - b.at).map((c) => c.card);
   }, [rayLine, townTalk, townChoices, onWorldGiftTo]);
 
-  const onWorldSupplyBusTap = useCallback((area: "homestead" | "city") => {
+  const loadsBus = supplyBus !== null;
+  const onWorldSupplyBusTap = useCallback((area: "homestead" | "city", at: TapPoint) => {
+    if (!loadsBus) {
+      world.current?.floatAt(at, "Only the Market's owner loads this truck", "deny");
+      return;
+    }
     panelSound();
     setBusOpen(area);
-  }, []);
+  }, [loadsBus]);
 
   const onWorldSignpostTap = useCallback(() => {
     panelSound();

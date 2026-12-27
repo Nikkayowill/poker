@@ -8,10 +8,10 @@ interface TruckRoute {
 }
 
 export const TRUCK_ROUTES: Readonly<Record<"homestead" | "city", TruckRoute>> = {
-  homestead: { path: [{ x: 1140, y: 528 }, { x: 880, y: 528 }], stand: { x: 880, y: 506 } },
+  homestead: { path: [{ x: 1140, y: 528 }, { x: 880, y: 528 }], stand: { x: 880, y: 550 } },
   city: {
     path: [{ x: 1800, y: 396 }, { x: 872, y: 396 }, { x: 872, y: 648 }, { x: 744, y: 648 }],
-    stand: { x: 744, y: 622 },
+    stand: { x: 744, y: 672 },
   },
 };
 

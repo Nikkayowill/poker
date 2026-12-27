@@ -13,7 +13,7 @@ import { GYM_STATIONS, isGymStationId, type GymStationId } from "@/lib/stackacre
 import { INSTITUTION_IDS, type InstitutionId } from "@/lib/stackacres/institutions";
 import { FRESH_REVIVAL, INSTITUTION_OF_TAG, revivalGateShows, type RevivalGate, type RevivalStages } from "@/lib/stackacres/revival";
 import { CHARACTER_ORIGIN_Y } from "@/lib/stackacres-td/character-frame";
-import { FOOTPRINT_REACH, advance, approachFootprint, approachSpot, distanceToFootprint, findPath, footClear, footprintOf, inDoorway, lineClear, steer, tileKey, type Footprint, type Grid, type Point } from "@/lib/stackacres-td/movement";
+import { FOOTPRINT_REACH, advance, approachFootprint, approachSpot, distanceToFootprint, findPath, footClear, footprintOf, inDoorway, lineClear, steer, steppedClear, tileKey, type Footprint, type Grid, type Point } from "@/lib/stackacres-td/movement";
 import {
   HUD_TOP_CSS,
   clampCentre,
@@ -490,7 +490,7 @@ interface TopdownCallbacks {
   onHomeTap?: (home: import("@/lib/stackacres/housing").CityHome) => void;
   onRevivalTap: (institution: InstitutionId) => void;
   onGymTap: (station: GymStationId, at: TapPoint) => void;
-  onSupplyBusTap: (area: "homestead" | "city") => void;
+  onSupplyBusTap: (area: "homestead" | "city", at: TapPoint) => void;
   onSignpostTap: () => void;
   onRayLetterTap: () => void;
   onWorkshopTap: () => void;
@@ -1834,11 +1834,22 @@ export class TopdownScene extends Phaser.Scene {
         for (const t of buildingTiles(building.kind, building.tx, building.ty)) blocked.add(tileKey(t.tx, t.ty));
       }
     }
+    const under = tileKey(Math.floor(this.pos.x / this.area.tile), Math.floor(this.pos.y / this.area.tile));
+    const landedOn = this.gridArea === this.areaName && blocked.has(under) && !this.grid.blocked.has(under);
+    this.gridArea = this.areaName;
     this.grid = { width: this.area.width, height: this.area.height, tile: this.area.tile, blocked };
+    // The supply truck can park right where he's standing, and nothing lets him walk out from under it.
+    if (landedOn && !this.cast) {
+      this.path = [];
+      this.pending = null;
+      this.clearMarker();
+      this.setPlayerAt(steppedClear(this.grid, this.pos, this.area.spawn));
+    }
     this.walkers.setLiveGrid(this.areaName, this.grid);
     this.drawWalls();
   }
 
+  private gridArea: TopdownArea | null = null;
   private wallsImage: Phaser.GameObjects.Graphics | null = null;
 
   private drawWalls(): void {
@@ -3508,7 +3519,7 @@ export class TopdownScene extends Phaser.Scene {
     if (this.areaName === "gym" && kind.startsWith("gym-") && isGymStationId(kind.slice(4))) return cb.onGymTap(kind.slice(4) as GymStationId, at);
     switch (kind) {
       case "supply-bus":
-        return cb.onSupplyBusTap(this.areaName === "homestead" ? "homestead" : "city");
+        return cb.onSupplyBusTap(this.areaName === "homestead" ? "homestead" : "city", at);
       case "barn":
         return cb.onBarnTap();
       case "inn":

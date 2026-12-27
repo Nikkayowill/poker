@@ -60,12 +60,6 @@ export const CHAPTERS: readonly Chapter[] = [
   },
 ];
 
-export interface Need {
-  label: "Gold" | "Wood" | "Stone";
-  have: number;
-  need: number;
-}
-
 export function isChapterDone(chapter: Chapter, built: ReadonlySet<MachineKind>, made: ReadonlySet<ChapterGoal>): boolean {
   return chapter.makes ? made.has(chapter.makes) : chapter.steps.every((step) => built.has(step));
 }

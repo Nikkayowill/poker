@@ -8,9 +8,6 @@ import { CROP_FIELD, yardRect } from "./yard";
 
 export const STACKACRES_TILE = 16;
 
-const STACKACRES_CELL_TILES = 5;
-export const STACKACRES_CELL = STACKACRES_TILE * STACKACRES_CELL_TILES;
-
 export interface WorldRect {
   x: number;
   y: number;
@@ -107,8 +104,6 @@ export function cropSpot(zone: ZoneId, unitId: string, placement?: CropPlacement
   if (zone === "farmstead") return pointWithin(CROP_FIELD_BEDS, random);
   return pointWithin(growAreaInterior(zone), random);
 }
-
-export const HUD_VIEW_EXPANSION = 1.1;
 
 /** NaN-safe: a non-finite input returns 0. */
 export function clamp01(v: number): number {

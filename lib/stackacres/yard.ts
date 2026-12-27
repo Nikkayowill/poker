@@ -17,10 +17,6 @@ interface YardRect {
 
 const YARD_DELTA: YardPoint = { x: -720, y: -175 };
 
-export function yardPoint(x: number, y: number): YardPoint {
-  return { x: x + YARD_DELTA.x, y: y + YARD_DELTA.y };
-}
-
 export function yardRect(x: number, y: number, width: number, height: number): YardRect {
   return { x: x + YARD_DELTA.x, y: y + YARD_DELTA.y, width, height };
 }

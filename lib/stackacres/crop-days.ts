@@ -27,10 +27,6 @@ export function growsByDays(stock: StackAcresStock): boolean {
   return !isLivestock(stock);
 }
 
-export function needsWater(stock: StackAcresStock): boolean {
-  return STACKACRES_CATALOGUE[stock].needsWater;
-}
-
 export function effectiveGrowDays(stock: StackAcresStock, multiplier = 1): number {
   const base = STACKACRES_CATALOGUE[stock].growDays;
   if (base === null) throw new Error(`${stock} is not grown by days`);

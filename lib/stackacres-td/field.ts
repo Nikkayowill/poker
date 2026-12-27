@@ -3,8 +3,7 @@
 import { FAR_FIELD_MAP_X } from "@/lib/stackacres/far-field-ground";
 import { SOIL_TO_MAP, isHoeableSoilTile, soilTileArea } from "@/lib/stackacres/hoeable";
 import { SOIL_TILE } from "@/lib/stackacres/soil";
-import { FISHING_SPOT } from "@/lib/stackacres/water";
-import { CROP_FIELD_BEDS, penFeedSpot, type WorldPoint } from "@/lib/stackacres/world";
+import type { WorldPoint } from "@/lib/stackacres/world";
 
 export type TopdownArea =
   | "homestead"
@@ -24,29 +23,12 @@ export type TopdownArea =
   | "roadside"
   | "thicket";
 
-interface MapPoint {
-  area: TopdownArea;
-  x: number;
-  y: number;
-}
-
 const SOIL_OFFSET = { x: SOIL_TO_MAP.tx * SOIL_TILE, y: SOIL_TO_MAP.ty * SOIL_TILE } as const;
-
-const HOMESTEAD_TROUGH = { x: 640, y: 464 } as const;
 export const HOMESTEAD_DOCK = { x: 384, y: 80, width: 32, height: 112 } as const;
 export const HOMESTEAD_DOCK_END = {
   x: HOMESTEAD_DOCK.x + HOMESTEAD_DOCK.width / 2,
   y: HOMESTEAD_DOCK.y + 16,
 } as const;
-
-function inCropField(world: WorldPoint): boolean {
-  return (
-    world.x >= CROP_FIELD_BEDS.x &&
-    world.y >= CROP_FIELD_BEDS.y &&
-    world.x < CROP_FIELD_BEDS.x + CROP_FIELD_BEDS.width &&
-    world.y < CROP_FIELD_BEDS.y + CROP_FIELD_BEDS.height
-  );
-}
 
 const FAR_FIELD_OFFSET_X = FAR_FIELD_MAP_X * SOIL_TILE;
 
@@ -71,18 +53,4 @@ export function soilTileOnArea(tx: number, ty: number, area: TopdownArea): boole
 
 export function isBedSquare(tx: number, ty: number): boolean {
   return isHoeableSoilTile(tx, ty);
-}
-
-export function worldToMap(world: WorldPoint): MapPoint | null {
-  const trough = penFeedSpot("henhaven");
-  if (world.x === trough.x && world.y === trough.y) return { area: "homestead", ...HOMESTEAD_TROUGH };
-  if (world.x === FISHING_SPOT.x && world.y === FISHING_SPOT.y) return { area: "homestead", ...HOMESTEAD_DOCK_END };
-  const tx = Math.floor(world.x / SOIL_TILE);
-  const ty = Math.floor(world.y / SOIL_TILE);
-  if (isBedSquare(tx, ty)) {
-    const area = soilTileArea(tx, ty);
-    return { area, ...soilWorldToMap(world, area) };
-  }
-  if (inCropField(world)) return { area: "homestead", ...soilWorldToMap(world) };
-  return null;
 }

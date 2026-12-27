@@ -99,11 +99,3 @@ export function twitchRope(rope: Rope, strength: number, random: () => number = 
     rope.points[i].y += (random() - 0.5) * strength * mid;
   }
 }
-
-export function sag(rope: Rope): number {
-  const a = rope.points[0];
-  const b = rope.points[rope.points.length - 1];
-  const mid = rope.points[Math.floor(rope.points.length / 2)];
-  const len = distance(a, b) || 1;
-  return ((b.x - a.x) * (mid.y - a.y) - (b.y - a.y) * (mid.x - a.x)) / len * Math.sign(b.x - a.x || 1);
-}

@@ -25,6 +25,10 @@ export function loungeSnackEnergy(item: LoungeSnack): number {
 
 export const LOUNGE_FULL_OF_ENERGY = "You're full of energy already.";
 
+/** Without a last order, Gold bought endless energy and endless casts, which paid the Gold back with more on top. */
+export const LOUNGE_SNACKS_A_DAY = 6;
+export const LOUNGE_LAST_ORDERS = "The barkeep's done serving you for today. Eat in your kitchen, or sleep once it's evening.";
+
 export const LOUNGE_PRICE = 40_000;
 
 export const LOUNGE_MEALS = ["bread", "meat_pie", "venison_stew", "cake"] as const satisfies readonly MachineItemId[];

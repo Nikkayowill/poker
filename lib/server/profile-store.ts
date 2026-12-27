@@ -54,7 +54,7 @@ function adminProfileView(profile: StoredProfile): AdminProfileSummary {
 
 declare global {
   var __riverRoomProfiles: Map<string, StoredProfile> | undefined;
-  var __riverGoldLedger: Map<string, { profileId: string; amount: number; kind: "debit" | "credit" }> | undefined;
+  var __riverGoldLedger: Map<string, { profileId: string; amount: number; kind: "debit" | "credit"; reason: string; at: string }> | undefined;
   var __riverStackAcresFarmProfileOwners: Map<string, string> | undefined;
 }
 
@@ -68,7 +68,7 @@ function goldOwnerProfileId(profileId: string): string {
 }
 
 const memoryGoldLedger = globalThis.__riverGoldLedger
-  ?? new Map<string, { profileId: string; amount: number; kind: "debit" | "credit" }>();
+  ?? new Map<string, { profileId: string; amount: number; kind: "debit" | "credit"; reason: string; at: string }>();
 globalThis.__riverGoldLedger = memoryGoldLedger;
 
 function initials(displayName: string) {
@@ -1025,7 +1025,7 @@ export async function spendGoldByProfileLedgered(
     if (!current.unlimitedGold && current.goldBalance < amount) return { success: false };
     const nextBalance = current.unlimitedGold ? current.goldBalance : current.goldBalance - amount;
     memoryProfiles.set(token, { ...current, goldBalance: nextBalance, updatedAt: new Date().toISOString() });
-    if (!current.unlimitedGold) memoryGoldLedger.set(key, { profileId, amount: -amount, kind: "debit" });
+    if (!current.unlimitedGold) memoryGoldLedger.set(key, { profileId, amount: -amount, kind: "debit", reason, at: new Date().toISOString() });
     return { success: true, goldBalance: nextBalance, alreadyApplied: false };
   }
 
@@ -1105,7 +1105,7 @@ export async function creditGoldByProfileLedgered(
     const [token, current] = entry;
     const nextBalance = current.unlimitedGold ? current.goldBalance : current.goldBalance + amount;
     memoryProfiles.set(token, { ...current, goldBalance: nextBalance, updatedAt: new Date().toISOString() });
-    if (!current.unlimitedGold) memoryGoldLedger.set(key, { profileId, amount, kind: "credit" });
+    if (!current.unlimitedGold) memoryGoldLedger.set(key, { profileId, amount, kind: "credit", reason, at: new Date().toISOString() });
     return { success: true, goldBalance: nextBalance, alreadyApplied: false };
   }
 
@@ -1121,6 +1121,29 @@ export async function creditGoldByProfileLedgered(
   const result = data as { success: boolean; gold_balance: number; already_applied: boolean } | null;
   if (!result?.success) return { success: false };
   return { success: true, goldBalance: result.gold_balance, alreadyApplied: result.already_applied };
+}
+
+/**
+ * What this player's Gold moved by since a moment, for one reason: credits positive, debits negative. The ledger
+ * belongs to the player, so it outlives any farm of theirs.
+ */
+export async function goldMovesSince(profileId: string, reason: string, since: string): Promise<number[]> {
+  profileId = goldOwnerProfileId(profileId);
+  const supabase = adminClient();
+  if (!supabase) {
+    return [...memoryGoldLedger.values()]
+      .filter((move) => move.profileId === profileId && move.reason === reason && move.at >= since)
+      .map((move) => move.amount);
+  }
+  const { data, error } = await supabase
+    .from("gold_ledger")
+    .select("amount")
+    .eq("profile_id", profileId)
+    .eq("reason", reason)
+    .neq("kind", "confirmed")
+    .gte("created_at", since);
+  if (error) throw new Error(`Could not read the Gold ledger: ${error.message}`);
+  return (data as { amount: number }[]).map((move) => move.amount);
 }
 
 /** Call right after creating what the debit paid for, or reconcileOrphanedGoldDebits will refund it. */

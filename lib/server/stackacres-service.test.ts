@@ -81,7 +81,7 @@ import { planServings } from "@/lib/stackacres/feeding";
 import { INFLUENCE_TIERS, applyInfluenceDiscount } from "@/lib/stackacres/influence-tiers";
 import { __resetStackAcresHuntForTest } from "./stackacres-hunt-store";
 import { __resetStackAcresLoungeForTest } from "./stackacres-lounge-store";
-import { LOUNGE_PRICE } from "@/lib/stackacres/lounge";
+import { LOUNGE_PRICE, LOUNGE_SNACKS_A_DAY } from "@/lib/stackacres/lounge";
 import { __resetStackAcresIntentsForTest } from "./stackacres-intent-store";
 import { __resetStackAcresRevisionsForTest } from "./stackacres-revision-store";
 import {
@@ -3487,6 +3487,17 @@ describe("Chapter 1: the bread basket", () => {
     await expect(buyStackAcresLoungeRefreshment(token, "cake", T0)).rejects.toMatchObject({ status: 409 });
     expect(await balance(token)).toBe(before);
     await expect(buyStackAcresLoungeRefreshment(token, "salad", T0)).rejects.toMatchObject({ status: 400 });
+  });
+
+  it("the barkeep stops serving after a few snacks a day, and takes no Gold for the next", async () => {
+    const { token, id } = await funded();
+    for (let served = 0; served < LOUNGE_SNACKS_A_DAY; served += 1) {
+      await writeStackAcresEnergy(id, (await readStackAcresEnergy(id))?.version ?? 0, { level: 0, updatedAt: T0.toISOString() });
+      await buyStackAcresLoungeRefreshment(token, "stew", T0);
+    }
+    const before = await balance(token);
+    await expect(buyStackAcresLoungeRefreshment(token, "stew", T0)).rejects.toMatchObject({ status: 409 });
+    expect(await balance(token)).toBe(before);
   });
 
   it("sells the Lounge once, for its price, and refuses a second sale", async () => {

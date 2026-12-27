@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { STACKACRES_DAY_MS as DAY, STACKACRES_HOUR_MS as HOUR } from "./clock";
 import { MAX_PRESSES, SECONDARY, foldSides, turnTimes, chopBeats, chopScore, cookScore, heatScore, heatStep, heatTarget, HEAT, plateOrder, plateScore } from "./restaurant-cooking";
 import { MAX_SEATS, RESTAURANT_ITEMS, STARTING_RESTAURANT_LAYOUT, missingToOpen, restaurantBlocked, restaurantLayoutProblem, restaurantPlan, RESTAURANT_ITEM_KINDS, withPiece } from "./restaurant-layout";
-import { DISH_IDS, INGREDIENTS, deliveryPrice, dishInputs, dishPrice, fridgeTotal, platesLeft, takeIngredients, type Fridge } from "./restaurant-menu";
-import { SERVICE, YOU, guestsFor, plateToPickUp, arrivalsOn, crewPace, pickDish, shiftAt, ticketFor, ticketStatus, wagesPerOpenHour, type RestaurantHire } from "./restaurant-shift";
+import { DISH_IDS, INGREDIENTS, deliveryPrice, dishInputs, fridgeTotal, platesLeft, takeIngredients, type Fridge } from "./restaurant-menu";
+import { SERVICE, YOU, guestsFor, plateToPickUp, arrivalsOn, crewPace, pickDish, shiftAt, ticketFor, ticketPay, ticketStatus, wagesPerOpenHour, type RestaurantHire } from "./restaurant-shift";
 import { inService, newRestaurant, settleRestaurant, type RestaurantState } from "./restaurant";
 
 const D = 1000;
@@ -44,12 +44,14 @@ describe("the menu", () => {
     expect(settleRestaurant(morning, at(16)).shift.served).toBeGreaterThan(morning.shift.served);
   });
 
-  it("charges more than bought ingredients cost only when it isn't cooking plain", () => {
+  it("never earns from bought ingredients nobody cooked by hand, however good the tips", () => {
     for (const dish of DISH_IDS) {
       const costs = dishInputs(dish).map(({ item, quantity }) => ({ price: deliveryPrice(item), quantity }));
       if (costs.some((cost) => cost.price === null)) continue;
       const bought = costs.reduce((sum, cost) => sum + cost.price! * cost.quantity, 0);
-      expect(bought, dish).toBeGreaterThanOrEqual(dishPrice(dish));
+      const best = { prep: 1, cook: 1, plate: 1 };
+      expect(bought, dish).toBeGreaterThanOrEqual(ticketPay({ dish, scores: {} }, 1_000, 0));
+      expect(bought, dish).toBeLessThan(ticketPay({ dish, scores: best }, 1_000, 0));
     }
   });
 

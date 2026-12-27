@@ -270,6 +270,8 @@ import { COOK_MIN_MS, MAX_PRESSES, cookScore } from "@/lib/stackacres/restaurant
 import { EMPLOYEE_PATIENCE, MAX_PAID_ORDERS, orderWage, SERVICE, YOU, advanceTicket, carriedPlate, cookSeed, isStaffRole, plateToPickUp, stationFree } from "@/lib/stackacres/restaurant-shift";
 import {
   LOUNGE_FULL_OF_ENERGY,
+  LOUNGE_LAST_ORDERS,
+  LOUNGE_SNACKS_A_DAY,
   LOUNGE_PRICE,
   LOUNGE_SNACKS,
   freshLoungeTill,
@@ -509,6 +511,7 @@ import {
   creditGoldByProfileLedgered,
   ensureProfile,
   spendConfirmedGoldByProfile,
+  goldMovesSince,
   spendGoldByProfileLedgered,
   FARM_SAVE_GONE,
 } from "./profile-store";
@@ -3664,6 +3667,8 @@ export async function eatStackAcresFoodAction(
   throw await refusal(profile.id, now, "That moved on.");
 }
 
+const LOUNGE_SNACK_SPEND = "stackacres_lounge_refreshment";
+
 /** The energy lands on the spot and nothing goes in the pack, so a snack can never be sold back. */
 export async function buyStackAcresLoungeRefreshment(
   token: string,
@@ -3678,9 +3683,11 @@ export async function buyStackAcresLoungeRefreshment(
   if (before >= ENERGY_MAX) {
     throw await refusal(profile.id, now, LOUNGE_FULL_OF_ENERGY);
   }
+  const bought = await goldMovesSince(profile.id, LOUNGE_SNACK_SPEND, `${now.toISOString().slice(0, 10)}T00:00:00.000Z`);
+  if (bought.length >= LOUNGE_SNACKS_A_DAY) throw await refusal(profile.id, now, LOUNGE_LAST_ORDERS);
   await payForChange(profile.id, now, {
     gold: price,
-    reason: "stackacres_lounge_refreshment",
+    reason: LOUNGE_SNACK_SPEND,
     short: `You need ${price.toLocaleString()} Gold.`,
     change: () => moveStackAcresEnergy(profile.id, loungeSnackEnergy(item), now),
     landed: async () => energyAt(await readStackAcresEnergy(profile.id), now) > before,
@@ -6599,11 +6606,12 @@ export async function prepareStackAcresAction(profileId: string, now = new Date(
   ]);
 }
 
-const FARM_BOARD_REFUSALS: Record<"unknown" | "unfinished" | "already-claimed" | "conflict", string> = {
+const FARM_BOARD_REFUSALS: Record<"unknown" | "unfinished" | "already-claimed" | "conflict" | "paid-out", string> = {
   unknown: "That job is not on your board.",
   unfinished: "That job is not finished yet.",
   "already-claimed": "You have already taken that reward.",
   conflict: "Your board was busy. Try that again.",
+  "paid-out": "This job has paid all it can for now. It comes back when the board changes.",
 };
 
 /**

@@ -206,6 +206,8 @@ import {
   stackAcresFenceFromBatchRow,
 } from "./stackacres-fence-store";
 import {
+  COOP_FENCE_COUNT,
+  COOP_FENCE_HINT,
   EMPIRE_BUILDINGS,
   PLACEMENT_MESSAGES,
   placementProblemForArea,
@@ -5187,7 +5189,7 @@ async function occupiedBuildingKeys(profileId: string, area: BuildingArea): Prom
   }));
 }
 
-const HEN_COOP_REQUIRED = "Build and place a Chicken Coop with a fenced yard before buying or placing Hens.";
+const HEN_COOP_REQUIRED = `Build and place a Chicken Coop first. ${COOP_FENCE_HINT}`;
 
 /** A coop is usable only when it is placed and at least four fence pieces touch its footprint. */
 async function requireLivestockBuilding(profileId: string, stock: StackAcresStock): Promise<void> {
@@ -5218,7 +5220,7 @@ async function requireLivestockBuilding(profileId: string, stock: StackAcresStoc
       if (fenceKeys.has(key)) touching.add(key);
     }
   }
-  if (touching.size < 4) throw new StackAcresRequestError(HEN_COOP_REQUIRED, 409);
+  if (touching.size < COOP_FENCE_COUNT) throw new StackAcresRequestError(COOP_FENCE_HINT, 409);
 }
 
 /** Why a Far Field spot is refused, in the same words the build bar shows. */

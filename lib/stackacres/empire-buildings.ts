@@ -43,10 +43,13 @@ export interface EmpireBuildingDef {
 }
 
 // Prices are a first pass for the economy tuning to revisit (docs/stackacres-second-map-direction.md).
+export const COOP_FENCE_COUNT = 4;
+export const COOP_FENCE_HINT = `Place at least ${COOP_FENCE_COUNT} fence sections directly against the sides of the Chicken Coop.`;
+
 export const EMPIRE_BUILDINGS: Readonly<Record<EmpireBuildingKind, EmpireBuildingDef>> = {
   coop: {
     label: "Chicken Coop",
-    blurb: "A proper home for hens, with room to fence a yard.",
+    blurb: COOP_FENCE_HINT,
     gold: 2500,
     materials: [{ item: "wood", quantity: 25 }],
     w: 4,

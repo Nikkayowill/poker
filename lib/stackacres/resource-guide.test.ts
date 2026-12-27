@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
+import { STACKACRES_HEN_COOP_STRAW_COST } from "./catalogue";
 import { LAND_OBSTACLES } from "./land-clearing";
 import { describe, expect, it } from "vitest";
 import {
@@ -25,6 +26,16 @@ function mapTags(): string[] {
   }
   return tags;
 }
+
+it("explains the first loaf and charges Straw per outright hen purchase", () => {
+  expect(resourceGuideEntry("wheat").description).toContain("3 Wheat into Flour");
+  expect(resourceUses("straw")).toContainEqual({
+    kind: "empire",
+    label: "Buy a Hen outright",
+    detail: `${STACKACRES_HEN_COOP_STRAW_COST} Straw per Hen`,
+  });
+  expect(resourceUses("straw").some((use) => /coop/i.test(use.label))).toBe(false);
+});
 
 describe("every item has a guide entry", () => {
   it("has a description, an icon and at least one source", () => {

@@ -2,8 +2,9 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { tileKey } from "./movement";
-import { areaMapOf, daySeed, planDay, poseAt, type AreaMap, type AreaSpecForRoutines } from "./npc-routine";
+import { areaMapOf, daySeed, ownStations, planDay, poseAt, type AreaMap, type AreaSpecForRoutines } from "./npc-routine";
 import { NPC_ROUTINES, NPC_STATIONS } from "./npc-schedules";
+import { STACKACRES_HOUR_MS } from "@/lib/stackacres/clock";
 import { cropFieldObstaclePlacements } from "@/lib/stackacres/crop-field-obstacles";
 
 const areaNames = [...new Set(Object.values(NPC_STATIONS).map((station) => station.area)), "homestead", "roadside"];
@@ -21,10 +22,12 @@ const openAt = (area: string, x: number, y: number) => {
   return tx >= 0 && ty >= 0 && tx < grid.width && ty < grid.height && !grid.blocked.has(tileKey(tx, ty));
 };
 
+const OWN = ownStations(NPC_ROUTINES, NPC_STATIONS, areas);
+
 describe("the townsfolk's routines", () => {
   it.each(Object.keys(NPC_ROUTINES))("%s walks the whole day without stepping onto anything, or jumping", (name) => {
     const routine = NPC_ROUTINES[name];
-    const plan = planDay(routine, NPC_STATIONS, areas, 3_600_000);
+    const plan = planDay(routine, OWN.get(name)!, areas, 3_600_000);
     let previous = poseAt(plan, 0);
     for (let s = 0; s < 24 * 3600; s += 10) {
       const pose = poseAt(plan, s / 3600);
@@ -50,10 +53,25 @@ describe("the townsfolk's routines", () => {
 
   it("is the same day on every device, and not the same as yesterday", () => {
     const at = (day: number) => {
-      const plan = planDay(NPC_ROUTINES.ray, NPC_STATIONS, areas, 3_600_000, daySeed("ray", day));
+      const plan = planDay(NPC_ROUTINES.ray, OWN.get("ray")!, areas, 3_600_000, daySeed("ray", day));
       return [7.5, 8, 8.5, 11, 12.4, 16.2].map((hour) => poseAt(plan, hour));
     };
     expect(at(4)).toEqual(at(4));
     expect(at(4)).not.toEqual(at(5));
+  });
+
+  it("never stands two people inside one another", () => {
+    const people = Object.keys(NPC_ROUTINES);
+    const fused = new Set<string>();
+    for (let day = 1; day <= 7; day++) {
+      const plans = people.map((name) => planDay(NPC_ROUTINES[name], OWN.get(name)!, areas, STACKACRES_HOUR_MS, daySeed(name, day), day));
+      for (let hour = 0; hour < 24; hour += 0.25) {
+        const standing = plans.map((plan, i) => ({ name: people[i], ...poseAt(plan, hour) })).filter((pose) => pose.doing !== "walk" && !pose.indoors);
+        standing.forEach((a, i) => {
+          for (const b of standing.slice(i + 1)) if (a.area === b.area && Math.hypot(a.x - b.x, a.y - b.y) < 12) fused.add(`${a.name} and ${b.name} at ${Math.round(a.x)},${Math.round(a.y)} in ${a.area}`);
+        });
+      }
+    }
+    expect([...fused]).toEqual([]);
   });
 });

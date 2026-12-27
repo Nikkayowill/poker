@@ -44,5 +44,14 @@ describe("answering the farmer", () => {
     expect(third?.text).toContain("stalls");
     expect(new Set([first?.text, second?.text, third?.text, fourth?.text]).size).toBe(4);
   });
-});
 
+  it("only grumbles about the heat in summer, and never says it's morning in the evening", () => {
+    const heard = (day: number, hour: number) => {
+      const t = talk(3);
+      return Array.from({ length: 400 }, () => words(t.chat("cora", "gus", moment({ day, hour, place: "stalls" })))).join(" ");
+    };
+    expect(heard(45, 12)).not.toMatch(/hot to think|shade|mind the sun/i);
+    expect(heard(17, 12)).toMatch(/hot to think|shade/i);
+    expect(heard(45, 18)).not.toMatch(/morning/i);
+  });
+});

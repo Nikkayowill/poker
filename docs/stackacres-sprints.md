@@ -12,7 +12,7 @@ The one list of launch work. Claude and Codex both read it before starting and u
 
 ## Where it stands, 27 December
 
-- Checked against `origin/main` at `2d90ef26` (through #953). That commit is live on stackchips.app, `/api/health` is ok and CI passed.
+- Checked against `origin/main` at `d63e79bc` (through #954). That commit is live on stackchips.app, `/api/health` is ok and CI passed.
 - Every migration on main is applied to production, through `20261226180858`. That includes the two December 20 account migrations from #916. Do not reapply them.
 - CI runs types, lint, unit tests and a build. It skips the browser and database tests.
 
@@ -27,12 +27,13 @@ The one list of launch work. Claude and Codex both read it before starting and u
 
 | # | Work | Branch | State |
 |---|---|---|---|
-| 1 | On a fresh farm, follow the first-day check above. Find the Feed Grinder, make Flour and bake Bread. Record the first step that needs help and the Gold spent on equipment. Watch carrot income, bread sales and house rent, which changed in #953 | | Not done |
-| 2 | Build a coop, add four fence sections against it and buy a hen outright. Feed it, reopen the farm the next day and check progress, Straw and Gold | | Not done |
-| 3 | Check bush movement and restaurant service by hand. Their browser checks timed out in the [26 December review](stackacres-sprint-review-2026-12-26.md) | | Not done |
-| 4 | Check the farm on a real iPhone and Android, portrait and landscape, including Add to Home Screen. Do this before ads | | Not done |
-| 5 | Check that the live rate limit actually stops repeated requests. Both Upstash variables are reported set in Vercel | | Not done |
-| 6 | Run the StackAcres checks in [the launch checklist](launch-checklist.md#stackacres) on the live site before opening invitations | | Not recorded as done |
+| 1 | Check the opening movie on a fresh farm, or add `?intro=1` to replay it. Try Skip, Escape, the farm mute and Play intro when the browser blocks sound. An existing save should skip the movie. Then carry on into the farm | | Full run into gameplay and real phones not tested |
+| 2 | On a fresh farm, follow the first-day check above. Find the Feed Grinder, make Flour and bake Bread. Record the first step that needs help and the Gold spent on equipment. Watch carrot income, bread sales and house rent, which changed in #953 | | Not done |
+| 3 | Build a coop, add four fence sections against it and buy a hen outright. Feed it, reopen the farm the next day and check progress, Straw and Gold | | Not done |
+| 4 | Check bush movement and restaurant service by hand. Their browser checks timed out in the [26 December review](stackacres-sprint-review-2026-12-26.md) | | Not done |
+| 5 | Check the farm on a real iPhone and Android, portrait and landscape, including Add to Home Screen. Do this before ads | | Not done |
+| 6 | Check that the live rate limit actually stops repeated requests. Both Upstash variables are reported set in Vercel | | Not done |
+| 7 | Run the StackAcres checks in [the launch checklist](launch-checklist.md#stackacres) on the live site before opening invitations | | Not recorded as done |
 
 Keep invitations and public release separate from the playtest.
 
@@ -40,11 +41,14 @@ Keep invitations and public release separate from the playtest.
 
 Not needed for the web launch. Check landscape, background and resume on a physical device. Native purchases stay hidden. See [native release checks](native-app-launch-readiness.md).
 
-## Open pull requests
+## Proposed art edits, not scheduled
 
-| PR | What | Next step |
-|---|---|---|
-| #954 | Opening movie with sound for new farms | Check playback on a fresh farm and a real phone before merging. It also edits this file |
+1. Give Ray’s starter pouch a distinct knot and orange carrot stitching on `icons/seed-carrot-{16,24,32}.png`. Keep a clear leaf silhouette at 16 px.
+2. Carry the barn’s light trim and porch shadows into `areas/homestead/props.png`. Preserve the atlas rectangles and collision footprints.
+3. Give Ray’s welcome portrait in `portraits/ray-happy.png` a warm edge light matching the sunrise, with the same treatment on the corresponding sheet frame.
+4. Reuse the amber leaf on `ui/title.png` as a small visual cue before the opening. Check the contrast at phone size.
+
+All art paths above are relative to `public/stackacres-td/`. These are proposed edits.
 
 ## Not in a pull request
 
@@ -56,6 +60,7 @@ Not needed for the web launch. Check landscape, background and resume on a physi
 - Saves and payments: each request hits the right farm, and failed sales and payouts can be finished (#928, #932, #937, #939).
 - A reset waits for unpaid receipts, and queued farm actions finish before sleeping or leaving (#950).
 - First growing and trading day checked on desktop and emulated touch (#950).
+- Opening: each new farm starts with the farmer creator, then the bus arrival with Granddaddy Ray (#954).
 - First morning: free access, home screen onboarding, Bread and Stew finish when the food is made (#927, #933, #936, #938).
 - Guidance: the first loaf in the Wheat guide and fence placement at the coop (#952).
 - Economy: carrot yield, bread per Flour, coop Straw and house rent. See [balance notes](stackacres-balance-2026-12-26.md) (#953).

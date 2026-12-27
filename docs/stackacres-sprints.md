@@ -41,6 +41,7 @@ The one list of launch work. Claude and Codex both read it before starting and u
 | 11 | A farm purchase that was saved is never refunded when only its answer was lost: the Lounge, Market, restaurant and 11 more, and the Market loan. Goods stocked in those three, a hunting tag and lucky dice aren't doubled that way either | `claude/practical-heisenberg-gonjyg` | Built and unit tested. No migration |
 | 12 | Farm API routes run in Oregon (`pdx1` in `vercel.json`), next to the database. From Virginia each query took about 100 ms and a fishing cast took 2.7 seconds | `claude/practical-heisenberg-gonjyg` | Built. Time a cast on the live site after it ships |
 | 13 | An action that worked is never run again because the farm couldn't be read back after it. Before, the player was told it failed and pressing again bought it twice | `claude/practical-heisenberg-gonjyg` | Built and unit tested. No migration |
+| 14 | Crops and goods survive a database hiccup: a harvest cut short still shelves what was picked, and machine output, wheat plots and cleared land try three times | `claude/practical-heisenberg-gonjyg` | Built and unit tested. No migration |
 
 Keep invitations and public release separate from the playtest.
 

@@ -1395,6 +1395,25 @@ async function undoUnlessSaved(error: unknown, saved: () => Promise<boolean>, un
   throw error;
 }
 
+/**
+ * Shelves goods whose source is already used up: a cleared bed, a finished machine. All of them land or none do, so
+ * it tries three times. Null when it never worked, with the goods logged for a manual credit.
+ */
+async function creditGoods(
+  profileId: string,
+  credits: readonly { readonly item: MachineItemId; readonly quantity: number }[],
+): Promise<number | null> {
+  for (let attempt = 1; attempt <= 3; attempt += 1) {
+    try {
+      return await creditStackAcresHarvest(profileId, credits);
+    } catch (error) {
+      console.error("stackacres.harvest_credit_failed", { profileId, credits, attempt, error });
+      if (attempt < 3) await new Promise((resolve) => setTimeout(resolve, attempt * 150));
+    }
+  }
+  return null;
+}
+
 type Shelf = Partial<Record<MachineItemId, number>>;
 
 /** Fills a shelf, and can tell afterwards whether that was saved. The version rules out goods that were there before. */
@@ -5234,8 +5253,9 @@ export async function workStackAcresLand(
     return { ...(await view(profile, now)), landCleared: null };
   }
 
-  if (swing.item && swing.quantity > 0) {
-    await adjustStackAcresInventory(profile.id, swing.item, swing.quantity);
+  const given =
+    swing.item && swing.quantity > 0 && (await creditGoods(profile.id, [{ item: swing.item, quantity: swing.quantity }])) !== null;
+  if (given) {
     // Clearing land counts as chopping and mining for the farm board and the travellers.
     if (swing.item === "wood") await recordStoryEvents(profile.id, [{ kind: "wood-chopped", count: swing.quantity }], now);
     if (swing.item === "stone") await recordStoryEvents(profile.id, [{ kind: "stone-mined", count: swing.quantity }], now);
@@ -5249,8 +5269,8 @@ export async function workStackAcresLand(
     landCleared: {
       obstacleId: obstacle.id,
       ground: obstacle.ground,
-      item: swing.item,
-      quantity: swing.quantity,
+      item: given ? swing.item : null,
+      quantity: given ? swing.quantity : 0,
       cleared: swing.cleared,
       sectorOpened: opened,
     },
@@ -5736,16 +5756,22 @@ export async function harvestStackAcres(
     return true;
   };
   const lost: StoredStackAcresUnit[] = [];
-  for (const row of ready) {
-    if (!(await settle(row))) lost.push(row);
-  }
-  // A guard lost to the Feed Silo or a watering can still be ready: read those again and try once more.
-  if (lost.length > 0) {
-    const fresh = await rowsWithLives(profile.id);
-    for (const was of lost) {
-      const row = fresh.find((candidate) => candidate.id === was.id);
-      if (row && isStackAcresUnitReady(row, now, day, irrigated.has(row.id), comfort)) await settle(row);
+  try {
+    for (const row of ready) {
+      if (!(await settle(row))) lost.push(row);
     }
+    // A guard lost to the Feed Silo or a watering can still be ready: read those again and try once more.
+    if (lost.length > 0) {
+      const fresh = await rowsWithLives(profile.id);
+      for (const was of lost) {
+        const row = fresh.find((candidate) => candidate.id === was.id);
+        if (row && isStackAcresUnitReady(row, now, day, irrigated.has(row.id), comfort)) await settle(row);
+      }
+    }
+  } catch (error) {
+    // What was already picked is off the beds, so it still has to reach the shelf. The rest stays ready.
+    if (settled.length === 0) throw error;
+    console.error("stackacres.harvest_cut_short", { profileId: profile.id, settled: settled.length, ready: ready.length, error });
   }
 
   if (settled.length === 0) {
@@ -5755,7 +5781,7 @@ export async function harvestStackAcres(
   // Disarmed atomically before the roll, so two harvests cannot both use one boost. A failed disarm rolls without
   // it.
   const diceBoostArmed =
-    (await readStackAcresSecretLedgerQty(profile.id, STACKACRES_DICE_BOOST_ARMED_KEY)) >= 1;
+    (await readStackAcresSecretLedgerQty(profile.id, STACKACRES_DICE_BOOST_ARMED_KEY).catch(() => 0)) >= 1;
   const diceBoost =
     diceBoostArmed &&
     (await adjustStackAcresSecretLedger(profile.id, STACKACRES_DICE_BOOST_ARMED_KEY, -1).catch(() => null)) !==
@@ -5786,21 +5812,11 @@ export async function harvestStackAcres(
   if (straw > 0) finalTally.set("straw", (finalTally.get("straw") ?? 0) + straw);
   for (const [item, bonus] of critBonusTally) finalTally.set(item, (finalTally.get(item) ?? 0) + bonus);
 
-  // One transaction pays every item and bumps the revision, so a failed call paid nothing and trying
-  // again cannot pay twice. Three tries; if all fail the units stay settled, the full tally is logged
-  // for a manual credit, and the answer reports nothing landed.
+  // If it can't be shelved the units stay settled, and the answer reports nothing landed.
   const credits = [...finalTally].map(([item, quantity]) => ({ item, quantity }));
-  let credited: { item: MachineItemId; quantity: number }[] = [];
-  for (let attempt = 1; attempt <= 3; attempt += 1) {
-    try {
-      adoptCommittedRevision(await creditStackAcresHarvest(profile.id, credits));
-      credited = credits;
-      break;
-    } catch (error) {
-      console.error("stackacres.harvest_credit_failed", { profileId: profile.id, credits, attempt, error });
-      if (attempt < 3) await new Promise((resolve) => setTimeout(resolve, attempt * 150));
-    }
-  }
+  const revision = await creditGoods(profile.id, credits);
+  adoptCommittedRevision(revision);
+  const credited = revision === null ? [] : credits;
 
   for (const line of actual.lines) {
     const row = settled.find((candidate) => candidate.id === line.unitId);
@@ -6147,8 +6163,13 @@ async function startRecipeRun(
     const readyAt = new Date(now.getTime() + def.processingMs * batches);
     if (await startStackAcresMachine(machine, now, readyAt, recipeId, def.output.quantity * batches)) return readyAt;
   } catch (error) {
-    await returnItems(profileId, taken);
-    throw error;
+    const running = async () =>
+      (await listStackAcresMachines(profileId)).some(
+        ({ id, status, version, startedAt }) =>
+          id === machine.id && status === "working" && version === machine.version + 1 && Date.parse(startedAt ?? "") === now.getTime(),
+      );
+    await undoUnlessSaved(error, running, () => returnItems(profileId, taken));
+    return new Date(now.getTime() + def.processingMs * batches);
   }
   await returnItems(profileId, taken);
   return "lost";
@@ -6167,19 +6188,11 @@ export async function workStackAcres(
     if (!isWheatPlotReady(plot, now)) continue;
     const settled = await collectStackAcresWheatPlot(plot, now);
     if (!settled) continue;
-    try {
-      await adjustStackAcresInventory(profile.id, "wheat", WHEAT_YIELD_QUANTITY);
-      wheatCollected += 1;
-    } catch (error) {
-      console.error("stackacres.wheat_credit_failed", { profileId: profile.id, plotId: plot.id, error });
-      continue;
-    }
-    try {
-      // Credited separately, so a failure here cannot make a settled plot look uncollected.
-      await adjustStackAcresInventory(profile.id, "straw", 3);
-    } catch (error) {
-      console.error("stackacres.straw_credit_failed", { profileId: profile.id, plotId: plot.id, error });
-    }
+    const shelved = await creditGoods(profile.id, [
+      { item: "wheat", quantity: WHEAT_YIELD_QUANTITY },
+      { item: "straw", quantity: 3 },
+    ]);
+    if (shelved !== null) wheatCollected += 1;
   }
 
   let machinesStarted = 0;
@@ -6209,18 +6222,10 @@ export async function workStackAcres(
       }
       const output = RECIPE_CATALOGUE[machine.recipeId].output.item;
       const credited = machine.unitsProcessing;
-      try {
-        await adjustStackAcresInventory(profile.id, output, credited);
-        machinesCollected += 1;
-        processedEvents.push({ kind: "processed", recipe: machine.recipeId, count: credited });
-        goal = (await recordChapterGoal(profile.id, output)) ?? goal;
-      } catch (error) {
-        console.error("stackacres.machine_output_credit_failed", {
-          profileId: profile.id,
-          machineId: machine.id,
-          error,
-        });
-      }
+      if ((await creditGoods(profile.id, [{ item: output, quantity: credited }])) === null) continue;
+      machinesCollected += 1;
+      processedEvents.push({ kind: "processed", recipe: machine.recipeId, count: credited });
+      goal = (await recordChapterGoal(profile.id, output)) ?? goal;
     }
   }
 

@@ -1,7 +1,7 @@
 import type { Point } from "@/lib/stackacres-td/movement";
 import type { TownTalkChoices } from "../stackacres/world-contract";
 
-export interface Choice {
+interface Choice {
   label: string;
   onPick: () => void;
 }

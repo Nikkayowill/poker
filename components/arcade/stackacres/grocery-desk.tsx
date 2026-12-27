@@ -29,7 +29,7 @@ const TABS: readonly { id: DeskTab; label: string; icon: LucideIcon }[] = [
   { id: "hiring", label: "Hiring", icon: UserPlus },
 ];
 
-export interface GroceryDeskProps {
+interface GroceryDeskProps {
   grocery: GroceryView;
   tab: DeskTab;
   onTab: (tab: DeskTab) => void;

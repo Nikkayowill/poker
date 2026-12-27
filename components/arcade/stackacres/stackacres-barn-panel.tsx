@@ -36,7 +36,7 @@ const STATUS_ORDER: Readonly<Record<BarnStatus, number>> = {
   content: 3,
 };
 
-export interface BarnAnimalCard {
+interface BarnAnimalCard {
   unitId: string;
   name: string;
   kindLabel: string;
@@ -105,7 +105,7 @@ function whenHungry(hungryAt: string | null, now: Date): string {
   return `in ${Math.round(minutes / 60)}h`;
 }
 
-export interface StackAcresBarnPanelProps {
+interface StackAcresBarnPanelProps {
   units: readonly StackAcresUnitSnapshot[];
   now: Date;
   today: string;

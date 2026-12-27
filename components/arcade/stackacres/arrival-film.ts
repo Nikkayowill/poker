@@ -1,4 +1,4 @@
-export interface ArrivalCast {
+interface ArrivalCast {
   valley: HTMLImageElement;
   coach: HTMLImageElement;
   farmer: HTMLImageElement;

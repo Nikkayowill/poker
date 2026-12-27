@@ -22,7 +22,7 @@ const BAG_WORD: Readonly<Record<string, string>> = { fence: "Fence", sprinkler: 
 
 const BAG_ICON: Readonly<Record<string, SmartIcon>> = { fence: "fence", sprinkler: "sprinkler", path: "cobble", rod: "rod" };
 
-export interface StackAcresToolbeltProps {
+interface StackAcresToolbeltProps {
   held: BeltTool;
   onPick: (tool: BeltTool) => void;
   hoeLifts: boolean;

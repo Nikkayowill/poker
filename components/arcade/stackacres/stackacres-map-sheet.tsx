@@ -6,7 +6,7 @@ import clsx from "clsx";
 import { useModalDismiss } from "@/components/use-modal-dismiss";
 import { MAP_AREA_NAMES, layoutMap, mapExtent, pinPoint, type MapPin as FarmerPin } from "@/lib/stackacres/map-layout";
 
-export interface StackAcresMapSheetProps {
+interface StackAcresMapSheetProps {
   readPin: () => FarmerPin | null;
   onClose: () => void;
 }

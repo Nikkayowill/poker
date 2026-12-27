@@ -23,7 +23,7 @@ import { seedsOpenedLine } from "@/lib/stackacres/seed-unlocks";
 import { StackAcresIcon } from "./stackacres-icon";
 import type { PainterName } from "./stackacres-art";
 
-export interface KitchenResult {
+interface KitchenResult {
   ok: boolean;
   message?: string;
   gold?: number;

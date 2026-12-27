@@ -27,7 +27,8 @@ import {
   mapToSoilWorld,
   soilTileOnArea,
   soilTileToMap,
-  soilWorldToMap, type TopdownArea,
+  soilWorldToMap,
+  type TopdownArea,
 } from "@/lib/stackacres-td/field";
 import {
   BITE_SHAKE_MS,
@@ -273,7 +274,7 @@ function shrunk(image: HTMLImageElement | HTMLCanvasElement, width: number, heig
   return canvas;
 }
 
-export const AREA_NAMES: Record<TopdownArea, string> = {
+const AREA_NAMES: Record<TopdownArea, string> = {
   homestead: "The Homestead",
   barn: "Barn",
   workshop: "Workshop",
@@ -439,7 +440,7 @@ interface AreaSpec {
   animals?: AreaAnimal[];
 }
 
-export interface TopdownCallbacks {
+interface TopdownCallbacks {
   onCityScale: (maxZoom: number | null) => number;
   onReady: () => void;
   onUseSquare: (square: UseSquare) => void;
@@ -2324,7 +2325,7 @@ export class TopdownScene extends Phaser.Scene {
       return;
     }
     if (target.kind === "nothing" && this.bedArea()) {
-      this.callbacks.onUseSquare({ tile: null, unitId: null, at: this.mapToCss(map), stroke: false, bare: true });
+      this.callbacks.onUseSquare({ tile: null, unitId: null, at: this.mapToCss(map), stroke: false });
     }
     const goal =
       target.kind === "nothing"
@@ -3503,7 +3504,7 @@ export class TopdownScene extends Phaser.Scene {
     const centre = tileCentre(square, SOIL_TILE);
     this.facing = this.headingFor(centre.x - this.pos.x, centre.y - this.pos.y);
     if (target.kind !== "nothing") this.fire(target);
-    else if (this.bedArea()) this.callbacks.onUseSquare({ tile: null, unitId: null, at: this.mapToCss(map), stroke: false, bare: true });
+    else if (this.bedArea()) this.callbacks.onUseSquare({ tile: null, unitId: null, at: this.mapToCss(map), stroke: false });
   }
 
   private frontSquare(stroke: boolean): UseSquare {

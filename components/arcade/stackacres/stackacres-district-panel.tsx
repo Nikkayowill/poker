@@ -7,7 +7,7 @@ import type { BuyOption } from "@/lib/stackacres/district-panel";
 import { StackAcresIcon } from "./stackacres-icon";
 import { STOCK_ICON } from "./stock-icon";
 
-export interface StackAcresBuySectionProps {
+interface StackAcresBuySectionProps {
   options: readonly BuyOption[];
   isPending: (intent: string) => boolean;
   onSeed: (stock: StackAcresStock) => void;

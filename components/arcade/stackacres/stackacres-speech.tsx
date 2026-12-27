@@ -13,7 +13,7 @@ import {
   type SpeakerId,
 } from "@/lib/stackacres/speech";
 
-export interface StackAcresSpeechProps {
+interface StackAcresSpeechProps {
   who?: SpeakerId;
   name: string;
   line: string;

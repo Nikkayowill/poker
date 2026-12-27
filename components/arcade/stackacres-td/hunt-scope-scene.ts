@@ -23,7 +23,8 @@ import {
   beginAim,
   createHuntProximityState,
   finishAim,
-  inFocusRange, stalkAlarm,
+  inFocusRange,
+  stalkAlarm,
   stepHuntProximity,
   type HuntProximityState,
   type QuarryWalk,
@@ -34,7 +35,7 @@ import { RAMPS, hex } from "../stackacres/art-palette";
 import type { HuntShotReport } from "../stackacres/world-contract";
 import { ensureQuarryTexture, quarrySize } from "./quarry-sprites";
 
-export const HUNT_SCOPE_SCENE_KEY = "stackacres-hunt-scope";
+const HUNT_SCOPE_SCENE_KEY = "stackacres-hunt-scope";
 
 const FALLBACK_FONT_STACK =
   '"Baloo 2", ui-rounded, "SF Pro Rounded", "Segoe UI Variable Display", Nunito, system-ui, sans-serif';
@@ -63,7 +64,7 @@ const AWARENESS_COLOUR = {
 } as const;
 const AWARENESS_LABEL = { calm: "Calm", watching: "Watching", alert: "Alert!" } as const;
 
-export interface HuntScopeSceneOptions {
+interface HuntScopeSceneOptions {
   readonly species: QuarrySpecies;
   readonly weapon: HuntingWeapon;
   readonly level: number;
@@ -78,7 +79,7 @@ export interface HuntScopeSceneOptions {
   readonly worldToScreen: (point: WorldPoint) => { x: number; y: number };
 }
 
-export interface HuntScopeSceneCallbacks {
+interface HuntScopeSceneCallbacks {
   onShot?: (report: HuntShotReport) => void;
   onLost?: () => void;
   onClosed?: () => void;

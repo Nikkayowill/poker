@@ -37,7 +37,7 @@ const TRAY_GROUPS = [
   { id: "decor", label: "Decor" },
 ] as const;
 
-export interface RestaurantArrange {
+interface RestaurantArrange {
   layout: readonly RestaurantPlacement[] | null;
   buildMode: boolean;
   cancel: () => void;

@@ -18,7 +18,7 @@ import {
 import { SEED_SELLER_NAME, SEED_SELLER_WHERE } from "@/lib/stackacres/seed-seller";
 import type { StackAcresUnitSnapshot } from "@/lib/stackacres/units";
 
-export type GreenhouseSlotView =
+type GreenhouseSlotView =
   | { readonly kind: "empty" }
   | {
       readonly kind: "growing";
@@ -52,7 +52,7 @@ export const GREENHOUSE_NO_SEED = `You're out of seed. ${SEED_SELLER_NAME} sells
 
 export const GREENHOUSE_CAN_EMPTY = "Your watering can is empty. Fill it at the well.";
 
-export interface GreenhouseSeedChoice {
+interface GreenhouseSeedChoice {
   readonly stock: StackAcresCrop;
   readonly held: number;
 }

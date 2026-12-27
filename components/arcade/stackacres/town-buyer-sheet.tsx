@@ -28,7 +28,7 @@ import { StackAcresIcon } from "./stackacres-icon";
 import { StackAcresPixelIcon } from "./stackacres-pixel-icon";
 import type { WorkshopActionResult } from "./WorkshopModal";
 
-export interface SaleBarnProps {
+interface SaleBarnProps {
   units: readonly (MarketAnimalRow & { state: string; away?: unknown })[];
   capacity: Readonly<Partial<Record<StackAcresStock, number>>>;
   hasBarn: boolean;

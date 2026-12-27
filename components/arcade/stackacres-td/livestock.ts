@@ -70,7 +70,7 @@ interface Animal {
   owned: boolean;
 }
 
-export type OpenAt = (x: number, y: number, water: boolean) => boolean;
+type OpenAt = (x: number, y: number, water: boolean) => boolean;
 
 export class Livestock {
   private animals = new Map<string, Animal>();

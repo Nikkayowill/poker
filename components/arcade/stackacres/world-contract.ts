@@ -42,7 +42,6 @@ export interface StackAcresSceneUnit {
    *  off the beds. */
   soilSlot?: number | null;
   housedIn?: "greenhouse" | null;
-  seed: boolean;
   mapTx?: number | null;
   mapTy?: number | null;
   away?: "wandered" | "predator" | null;
@@ -60,7 +59,6 @@ export interface UseSquare {
   stroke: boolean;
   picked?: boolean;
   facing?: Facing;
-  bare?: boolean;
   row?: boolean;
   world?: SmartWorldTarget | null;
 }
@@ -70,7 +68,7 @@ export interface FrontProbe {
   world: SmartWorldTarget | null;
 }
 
-export interface FishingGaugeRequest {
+interface FishingGaugeRequest {
   readonly species: FishSpecies;
   readonly title?: string;
   readonly landedHint?: string;
@@ -87,7 +85,7 @@ export interface HuntShotReport {
   readonly zone: "prime" | "clean" | "early" | "late";
 }
 
-export interface HuntScopeRequest {
+interface HuntScopeRequest {
   readonly species: QuarrySpecies;
   readonly weapon: HuntingWeapon;
   readonly level: number;
@@ -98,7 +96,7 @@ export interface HuntScopeRequest {
   readonly onClosed?: () => void;
 }
 
-export type FishingCastOutcome = "landed" | "escaped";
+type FishingCastOutcome = "landed" | "escaped";
 
 export interface RevealedFish {
   readonly species: FishSpecies;
@@ -223,7 +221,7 @@ export interface StackAcresWorldProps {
   handHired: boolean;
   greenhouse: GreenhouseSite | null;
   greenhouseGhost: GreenhouseGhost | null;
-  celebrate: { unitId: string; nonce: number } | null;
+  celebrate: { unitId: string } | null;
   onReady: () => void;
   useKeyLabel: string;
   useKeyWord: string;

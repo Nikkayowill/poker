@@ -9,7 +9,7 @@ import type { BeltTool } from "@/lib/stackacres/toolbelt";
 import { StackAcresIcon } from "./stackacres-icon";
 import { StackAcresMuiIcon } from "./stackacres-mui-icon";
 
-export interface StackAcresBagProps {
+interface StackAcresBagProps {
   held: BeltTool;
   sprinklerKind: SprinklerKind;
   nearWater: boolean;

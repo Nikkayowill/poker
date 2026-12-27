@@ -11,7 +11,7 @@ import {
 } from "@/lib/stackacres-td/see-through";
 import type { DepthStrip } from "@/lib/stackacres-td/building-depth";
 
-export interface SeeThroughProp {
+interface SeeThroughProp {
   readonly images: readonly Phaser.GameObjects.Image[];
   readonly baseY: number;
   readonly strips?: readonly DepthStrip[];

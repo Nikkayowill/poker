@@ -6,7 +6,7 @@ import clsx from "clsx";
 import { paintIcon, type PainterName } from "./stackacres-art";
 import { LIMEZU_PRODUCE_ASSET, LIMEZU_SEED_ASSET } from "./stock-icon";
 
-export interface StackAcresIconProps {
+interface StackAcresIconProps {
   name: PainterName;
   size?: number;
   className?: string;

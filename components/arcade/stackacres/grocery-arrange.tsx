@@ -47,7 +47,7 @@ function offers(kind: GroceryItemKind): string | null {
   return null;
 }
 
-export interface GroceryArrangeProps {
+interface GroceryArrangeProps {
   active: boolean;
   grocery: GroceryView | null;
   gold: number;
@@ -56,7 +56,7 @@ export interface GroceryArrangeProps {
   farmerTile: () => Cell | null;
 }
 
-export interface GroceryArrange {
+interface GroceryArrange {
   layout: readonly GroceryPlacement[] | null;
   buildMode: boolean;
   cancel: () => void;

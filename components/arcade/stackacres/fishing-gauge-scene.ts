@@ -14,7 +14,7 @@ import type { FishSpecies } from "@/lib/stackacres/fishing";
 import { reelSpeed } from "@/lib/audio/stackacres-sfx";
 import { RAMPS, hex } from "./art-palette";
 
-export const FISHING_GAUGE_SCENE_KEY = "stackacres-fishing";
+const FISHING_GAUGE_SCENE_KEY = "stackacres-fishing";
 
 const FALLBACK_FONT_STACK =
   '"Baloo 2", ui-rounded, "SF Pro Rounded", "Segoe UI Variable Display", Nunito, system-ui, sans-serif';
@@ -65,13 +65,13 @@ export interface FishingGaugeSceneOptions {
   readonly random?: () => number;
 }
 
-export interface FishingGaugeSceneCallbacks {
+interface FishingGaugeSceneCallbacks {
   onLanded?: (species: FishSpecies) => void;
   onEscaped?: (species: FishSpecies) => void;
   onClosed?: () => void;
 }
 
-export class FishingGaugeScene extends Phaser.Scene {
+class FishingGaugeScene extends Phaser.Scene {
   private readonly options: FishingGaugeSceneOptions;
   private callbacks: FishingGaugeSceneCallbacks;
 

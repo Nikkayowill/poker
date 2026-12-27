@@ -92,7 +92,7 @@ import {
   type StackAcresStock,
 } from "@/lib/stackacres/catalogue";
 import { buyOptionsForZone, lockedLivestock, type BuyOption } from "@/lib/stackacres/district-panel";
-import { STACKACRES_YIELDS, type StackAcresItem } from "@/lib/stackacres/items";
+import { STACKACRES_YIELDS } from "@/lib/stackacres/items";
 import {
   SECRET_ITEM_CATALOGUE,
   SECRET_ITEM_IDS,
@@ -140,7 +140,7 @@ import type { CityHome } from "@/lib/stackacres/housing";
 import { FRESH_REVIVAL, type RevivalStages } from "@/lib/stackacres/revival";
 import { GYM_STATIONS, drainedEnergy, workOutBlock, workOutBlockMessage, type GymStationId } from "@/lib/stackacres/fitness";
 import { RevivalSheet } from "./RevivalSheet";
-import { machineItemLabel, machineItemNoun, type MachineItemId, type MachineProcessedItem } from "@/lib/stackacres/machine-items";
+import { machineItemLabel, machineItemNoun, type MachineItemId } from "@/lib/stackacres/machine-items";
 import { FISHING_BAIT_ITEM, castTier, type FishSpecies } from "@/lib/stackacres/fishing";
 import { rollGaugeDifficulty } from "@/lib/stackacres/fishing-gauge";
 import {
@@ -178,7 +178,7 @@ import { StackAcresIcon } from "./stackacres-icon";
 import { StackAcresPixelIcon } from "./stackacres-pixel-icon";
 import { StackAcresGreenhousePanel } from "./stackacres-greenhouse-panel";
 import { TownContractsModal, type ContractActionResult } from "./TownContractsModal";
-import { WorkshopModal, type WorkshopActionResult } from "./WorkshopModal";
+import { WorkshopModal, type ProcessedBatch, type WorkshopActionResult, type WorkSummary } from "./WorkshopModal";
 import { CityLounge } from "./city-lounge";
 import { FermentingVatModal, type VatActionResult } from "./FermentingVatModal";
 import { FarmItems } from "./resource-guide-sheet";
@@ -428,7 +428,7 @@ interface StackAcresResponse {
   restaurant?: RestaurantView;
   bakery?: RestaurantView;
   restaurantPaid?: number;
-  busSettled?: { settled: number; gold: number };
+  busSettled?: { gold: number };
   shipped?: StackAcresShipment;
   capacity: Partial<Record<StackAcresStock, number>>;
   sectors: SectorId[];
@@ -443,20 +443,16 @@ interface StackAcresResponse {
   skills?: SkillXp;
   hiredHand?: true;
   handChores?: HiredHandChores;
-  collected?: { stock: StackAcresStock; item: StackAcresItem; quantity: number; mucked: boolean };
   harvest?: {
-    units: number;
     /** Produce credited to inventory. A harvest pays no Gold. */
-    tally: { item: StackAcresItem; quantity: number }[];
-    gross: number;
-    mucked: number;
+    tally: { quantity: number }[];
     crit: boolean;
-    critBonus: { item: StackAcresItem; quantity: number }[];
+    critBonus: { quantity: number }[];
     careBonus: number;
   };
   replanted?: boolean;
   replantError?: string;
-  upgraded?: { from: StackAcresToolTier; to: StackAcresToolTier };
+  upgraded?: { to: StackAcresToolTier };
   upkeepCharged?: number;
   // Not folded into `units`: the harvest sweep that pays Gold must never reach it. Optional so an older bundle still
   // reads the response.
@@ -474,48 +470,21 @@ interface StackAcresResponse {
   /** Null until one is placed; `undefined` means an old response or an optimistic patch, never "no vat". */
   vat?: VatContainer | null;
   cellar?: VatContainer | null;
-  work?: {
-    wheatCollected: number;
-    machinesStarted: number;
-    machinesCollected: number;
-    siloServings: number;
-    goal?: ChapterGoal;
-  };
-  processed?: {
-    recipe: RecipeId;
-    produced: { item: MachineProcessedItem; quantity: number } | null;
-    readyAt: string | null;
-    goal?: ChapterGoal;
-  };
+  work?: WorkSummary & { goal?: ChapterGoal };
+  processed?: ProcessedBatch & { goal?: ChapterGoal };
   sold?: { item: MachineItemId; quantity: number; gold: number; net: number };
-  vatCollected?: { quantity: number; tier: 1 | 2 | 3; stars: 1 | 2 | 3; multiplier: number; gold: number };
+  vatCollected?: { tier: 1 | 2 | 3; gold: number };
   fishCaught?: { species: FishSpecies };
   fed?: { toast: string };
-  cared?: {
-    unitId: string;
-    name: string;
-    streak: number;
-    bonus: number;
-    gift: { servings: number; line: string } | null;
-  };
+  cared?: { gift: { line: string } | null };
   hunt?: HuntView;
   huntStarted?: HuntStarted;
   shot?: ShotOutcome;
   boughtTag?: true;
-  woodChopped?: { nodeId: string; quantity: number; felled: boolean } | null;
   woodNodes?: WoodNodeSnapshot[];
-  stoneMined?: { landed: boolean; broke: boolean; amount: number };
   workedOut?: { station: GymStationId; xp: number; level: number; leveledUp: boolean };
-  landCleared?: {
-    obstacleId: string;
-    ground: ClearingGround;
-    item: MachineItemId | null;
-    quantity: number;
-    cleared: boolean;
-    sectorOpened: boolean;
-  } | null;
+  landCleared?: { ground: ClearingGround; sectorOpened: boolean } | null;
   stoneNodes?: StoneNodeSnapshot[];
-  foraged?: { nodeId: string; berries: number; energy: number } | null;
   forageNodes?: ForageNodeSnapshot[];
   landObstacles?: LandObstacleSnapshot[];
   fences?: FencePiece[];
@@ -539,7 +508,6 @@ interface StackAcresResponse {
   friendship?: Record<NpcId, StackAcresFriendshipView>;
   gift?: {
     npc: NpcId;
-    points: number;
     outcome: GiftOutcome | "insufficient-item";
     grantedKeepsake: KeepsakeId | null;
   };
@@ -864,7 +832,6 @@ function StackAcresFarmScreen({
         phase: "result";
         npc: NpcId;
         outcome: GiftOutcome | "insufficient-item";
-        points: number;
         grantedKeepsake: KeepsakeId | null;
       };
   const [giftDialogue, setGiftDialogue] = useState<GiftDialogueState | null>(null);
@@ -1007,7 +974,7 @@ function StackAcresFarmScreen({
     return delta;
   }, []);
   const [influence, setInfluence] = useState(0);
-  const [celebrate, setCelebrate] = useState<{ unitId: string; nonce: number } | null>(null);
+  const [celebrate, setCelebrate] = useState<{ unitId: string } | null>(null);
   const [lastCollect, setLastCollect] = useState<{ text: string; nonce: number } | null>(null);
   useEffect(() => {
     if (!lastCollect) return;
@@ -1886,7 +1853,7 @@ function StackAcresFarmScreen({
           }
           const sounded = single ? undefined : unitsRef.current.find((candidate) => candidate.state === "ready");
           if (sounded) collectSound(sounded.stock);
-          if (body.action === "collect" && single) setCelebrate({ unitId: single, nonce: Date.now() });
+          if (body.action === "collect" && single) setCelebrate({ unitId: single });
           // `1 + critBonus`: the label reads as a total.
           if (body.action === "collect" && single && harvest.crit && harvest.critBonus.length > 0) {
             const total = harvest.tally.reduce((sum, line) => sum + line.quantity, 0);

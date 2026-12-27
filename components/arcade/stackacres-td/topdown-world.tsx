@@ -14,8 +14,8 @@ import { useInputMode } from "./use-input-mode";
 import { cityResolution } from "./city-view";
 import type { TopdownScene } from "./scene";
 
-export const MIN_TILES_ACROSS = 20;
-export const MIN_TILES_DOWN = 13;
+const MIN_TILES_ACROSS = 20;
+const MIN_TILES_DOWN = 13;
 
 function canvasDpr(): number {
   return Math.max(1, Math.min(3, window.devicePixelRatio || 1));

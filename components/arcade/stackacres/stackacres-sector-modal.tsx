@@ -12,7 +12,7 @@ import {
 import { STACKACRES_ZONES } from "@/lib/stackacres/zones";
 import { landClearingLine } from "@/lib/stackacres/land-clearing";
 
-export interface StackAcresSectorModalProps {
+interface StackAcresSectorModalProps {
   sector: SectorId;
   unlocked: readonly SectorId[];
   unitCount: number;

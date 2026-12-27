@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 
-export type InputMode = "mouse" | "touch";
+type InputMode = "mouse" | "touch";
 
 /** The stick and the Use key themselves: a click on one must not take it away from under the pointer. */
 const TOUCH_CONTROLS = ".sa-joystick, .sa-use-key";

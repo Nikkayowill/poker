@@ -17,7 +17,7 @@ import { StackAcresIcon } from "./stackacres-icon";
 import type { PainterName } from "./stackacres-art";
 import { StackAcresSpeech } from "./stackacres-speech";
 
-export interface StackAcresFriendshipDialogueProps {
+interface StackAcresFriendshipDialogueProps {
   npc: NpcId;
   npcLabel: string;
   inventory: StackAcresInventory;
@@ -27,7 +27,6 @@ export interface StackAcresFriendshipDialogueProps {
     | {
         phase: "result";
         outcome: GiftOutcome | "insufficient-item";
-        points: number;
         grantedKeepsake: KeepsakeId | null;
       };
   busy: boolean;

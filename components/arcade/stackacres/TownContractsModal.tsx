@@ -34,18 +34,18 @@ import { ContractPayout } from "./contract-payout";
 import { StackAcresIcon } from "./stackacres-icon";
 import type { PainterName } from "./stackacres-art";
 
-export interface ContractRequirement {
+interface ContractRequirement {
   readonly item: MachineItemId;
   readonly required: number;
   readonly held: number;
 }
 
-export interface ContractReward {
+interface ContractReward {
   readonly kind: "gold" | "influence";
   readonly amount: number;
 }
 
-export type ContractStatus = "posted" | "offered";
+type ContractStatus = "posted" | "offered";
 
 export interface Contract {
   /** Never sent anywhere: the route derives the contract from the session, so a client cannot name what it settles. */
@@ -68,7 +68,7 @@ export type ContractActionResult =
     }
   | { readonly ok: false; readonly message: string };
 
-export interface TownContractsModalProps {
+interface TownContractsModalProps {
   inventory: StackAcresInventory;
   contract: StackAcresContractRow | null;
   community: CommunitySupply;

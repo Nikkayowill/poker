@@ -35,12 +35,12 @@ const TALK_REACH = 48;
 const DEFAULT_SEAT = { x: 0, y: -16 };
 const SEAT_STEP = 2;
 
-export interface WalkerNode {
+interface WalkerNode {
   sprite: Phaser.GameObjects.Sprite;
   shadow: Phaser.GameObjects.Ellipse;
 }
 
-export interface FarmerView extends Point {
+interface FarmerView extends Point {
   walking: boolean;
 }
 

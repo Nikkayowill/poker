@@ -14,7 +14,7 @@ export interface SeedWheelItem {
   qty: number;
 }
 
-export interface StackAcresSeedWheelProps {
+interface StackAcresSeedWheelProps {
   items: readonly SeedWheelItem[];
   picked: StackAcresCrop | null;
   onPick: (stock: StackAcresCrop) => void;

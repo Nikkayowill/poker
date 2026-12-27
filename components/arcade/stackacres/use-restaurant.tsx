@@ -50,7 +50,7 @@ interface Cooking {
   takenAt: number;
 }
 
-export interface RestaurantShell {
+interface RestaurantShell {
   scene: RestaurantState | null;
   ghost: RestaurantGhost | null;
   buildMode: boolean;

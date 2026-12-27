@@ -100,7 +100,7 @@ const GRIDS: Readonly<Record<QuarrySpecies, readonly string[]>> = {
   ],
 };
 
-export function quarryGrid(species: QuarrySpecies, frame = 0): readonly string[] {
+function quarryGrid(species: QuarrySpecies, frame = 0): readonly string[] {
   const rows = GRIDS[species];
   if (!frame) return rows;
   const top = { rabbit: 11, deer: 19, boar: 15 }[species];
@@ -123,7 +123,7 @@ export function quarryGrid(species: QuarrySpecies, frame = 0): readonly string[]
   return result.map((row) => row.join(""));
 }
 
-export function quarryTextureKey(species: QuarrySpecies): string {
+function quarryTextureKey(species: QuarrySpecies): string {
   return `stackacres-quarry-${species}`;
 }
 

@@ -1,14 +1,14 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import clsx from "clsx";
 import { acreById, type StackAcresAcresView } from "@/lib/stackacres/acres";
 import { affordable, buildShortfall, costLines, costSummary } from "@/lib/stackacres/build-cost";
 import type { Action } from "@/lib/stackacres/farm-actions";
 import type { StackAcresInventory } from "@/lib/stackacres/inventory";
+import { BuildBar } from "./build-bar";
 import type { ContractActionResult } from "./TownContractsModal";
 
-export interface AcreDeedProps {
+interface AcreDeedProps {
   active: boolean;
   acres: StackAcresAcresView;
   gold: number;
@@ -17,7 +17,7 @@ export interface AcreDeedProps {
   act: (action: Action) => Promise<ContractActionResult>;
 }
 
-export interface AcreDeed {
+interface AcreDeed {
   open: (acreId: string) => void;
   controls: React.ReactNode;
 }
@@ -68,23 +68,18 @@ export function useAcreDeed({ active, acres, gold, unlimitedGold, inventory, act
     };
     const short = buildShortfall(cost);
     const can = affordable(cost.lines);
+    const say = `This acre is ${acre.width} by ${acre.height} squares: ${costSummary(cost)}. ${
+      short ?? `Keeping it costs ${acres.upkeepEach} Gold a day, taken from what you sell.`
+    }`;
     controls = (
-      <div className="sa-build-bar" role="toolbar" aria-label="Buy this acre">
-        <p className={clsx("sa-build-say", (notice || short) && "is-problem")}>
-          {notice ??
-            `This acre is ${acre.width} by ${acre.height} squares: ${costSummary(cost)}. ${
-              short ?? `Keeping it costs ${acres.upkeepEach} Gold a day, taken from what you sell.`
-            }`}
-        </p>
-        <div className="sa-build-keys">
-          <button type="button" className="sa-cta" disabled={!can || buying} onClick={buy}>
-            Buy
-          </button>
-          <button type="button" className="sa-sheet-close" onClick={close}>
-            Not now
-          </button>
-        </div>
-      </div>
+      <BuildBar label="Buy this acre" problem={notice ?? (short && say)} say={say}>
+        <button type="button" className="sa-cta" disabled={!can || buying} onClick={buy}>
+          Buy
+        </button>
+        <button type="button" className="sa-sheet-close" onClick={close}>
+          Not now
+        </button>
+      </BuildBar>
     );
   }
 

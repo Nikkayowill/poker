@@ -63,7 +63,7 @@ export function ArrangeKey({ onClick }: { onClick: () => void }) {
   );
 }
 
-export interface FurnitureTrayItem<K extends string> {
+interface FurnitureTrayItem<K extends string> {
   kind: K;
   def: { label: string; blurb: string; gold: number; max: number };
   picture: ReactNode;

@@ -11,7 +11,7 @@ import type { ContractActionResult } from "./TownContractsModal";
 
 type Mode = "closed" | "open";
 
-export interface HerdPlaceProps {
+interface HerdPlaceProps {
   active: boolean;
   area: "homestead" | "empire";
   units: readonly (HerdUnit & { id: string })[];
@@ -20,7 +20,7 @@ export interface HerdPlaceProps {
   act: (action: Action) => Promise<ContractActionResult>;
 }
 
-export interface HerdPlace {
+interface HerdPlace {
   buildMode: boolean;
   cancel: () => void;
   onBuildTap: (tile: Tile) => void;

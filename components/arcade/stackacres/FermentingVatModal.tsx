@@ -17,17 +17,11 @@ import {
 export type VatActionResult =
   | {
       readonly ok: true;
-      readonly collected?: {
-        readonly quantity: number;
-        readonly tier: 1 | 2 | 3;
-        readonly stars: 1 | 2 | 3;
-        readonly multiplier: number;
-        readonly gold: number;
-      };
+      readonly collected?: { readonly tier: 1 | 2 | 3; readonly gold: number };
     }
   | { readonly ok: false; readonly message: string };
 
-export interface FermentingVatModalProps {
+interface FermentingVatModalProps {
   vat: VatContainer | null;
   busy: boolean;
   onCollect: () => Promise<VatActionResult>;

@@ -5,7 +5,7 @@ import type { TravelerId } from "@/lib/stackacres/story/travelers";
 import type { StoryChoice, StoryDialogueNode } from "@/lib/stackacres/story/dialogue";
 import { StackAcresSpeech } from "./stackacres-speech";
 
-export interface StackAcresStoryDialogueProps {
+interface StackAcresStoryDialogueProps {
   traveler: TravelerId;
   node: StoryDialogueNode;
   busy: boolean;

@@ -1,7 +1,7 @@
 import type { CSSProperties } from "react";
 import clsx from "clsx";
 
-export type PixelIconName =
+type PixelIconName =
   | "back" | "close" | "more" | "gear" | "plus" | "minus"
   | "coin" | "energy" | "water" | "map" | "journal" | "sound" | "mute"
   | "hand" | "hoe" | "can" | "pouch" | "bag" | "sack" | "build"

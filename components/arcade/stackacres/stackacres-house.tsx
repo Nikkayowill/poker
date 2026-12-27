@@ -16,7 +16,7 @@ const HOUSE_TABS: { id: KitchenTab; label: string; icon: LucideIcon }[] = [
   { id: "cellar", label: "Cellar", icon: Archive },
 ];
 
-export interface StackAcresHouseProps extends Omit<StackAcresKitchenProps, "tab"> {
+interface StackAcresHouseProps extends Omit<StackAcresKitchenProps, "tab"> {
   onClose: () => void;
 }
 

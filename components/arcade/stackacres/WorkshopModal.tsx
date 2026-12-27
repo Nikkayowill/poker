@@ -1,6 +1,5 @@
 "use client";
 
-import type { ChapterGoal } from "@/lib/stackacres/chapters";
 import {
   AXE_LEVEL_DEFS,
   AXE_SWING_ENERGY,
@@ -48,27 +47,27 @@ import { whoBuysLine } from "@/lib/stackacres/town-buyers";
 import { StackAcresIcon } from "./stackacres-icon";
 import type { PainterName } from "./stackacres-art";
 
+export interface WorkSummary {
+  readonly wheatCollected: number;
+  readonly machinesStarted: number;
+  readonly machinesCollected: number;
+  readonly siloServings: number;
+}
+
+export interface ProcessedBatch {
+  readonly produced: { readonly item: MachineProcessedItem; readonly quantity: number } | null;
+}
+
 export type WorkshopActionResult =
   | {
       readonly ok: true;
-      readonly work?: {
-        readonly wheatCollected: number;
-        readonly machinesStarted: number;
-        readonly machinesCollected: number;
-        readonly siloServings: number;
-        readonly goal?: ChapterGoal;
-      };
-      readonly processed?: {
-        readonly recipe: RecipeId;
-        readonly produced: { readonly item: MachineProcessedItem; readonly quantity: number } | null;
-        readonly readyAt: string | null;
-        readonly goal?: ChapterGoal;
-      };
+      readonly work?: WorkSummary;
+      readonly processed?: ProcessedBatch;
       readonly sold?: { readonly item: MachineItemId; readonly quantity: number; readonly gold: number; readonly net: number };
     }
   | { readonly ok: false; readonly message: string };
 
-export interface WorkshopModalProps {
+interface WorkshopModalProps {
   inventory: StackAcresInventory;
   machines: readonly MachineView[];
   vat: VatContainer | null;

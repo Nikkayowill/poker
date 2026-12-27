@@ -19,7 +19,7 @@ import { machineItemNoun } from "@/lib/stackacres/machine-items";
 import type { ContractActionResult } from "./TownContractsModal";
 import type { GreenhouseGhost } from "./world-contract";
 
-export interface GreenhousePlaceProps {
+interface GreenhousePlaceProps {
   active: boolean;
   greenhouse: GreenhouseSite | null;
   ground: GreenhouseGround;
@@ -30,7 +30,7 @@ export interface GreenhousePlaceProps {
   farmerTile: () => Tile | null;
 }
 
-export interface GreenhousePlace {
+interface GreenhousePlace {
   buildMode: boolean;
   cancel: () => void;
   onBuildTap: (tile: Tile) => void;

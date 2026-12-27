@@ -27,7 +27,7 @@ const TABS: { id: Tab; label: string }[] = [
 
 const FACINGS = ["down", "left", "up", "right"] as const;
 
-export interface WardrobeSheetProps {
+interface WardrobeSheetProps {
   catalogue: WardrobeCatalogue;
   state: FarmerWardrobeState;
   owned: ReadonlySet<string>;

@@ -6,7 +6,7 @@ import { GOLD_TICKER_DURATION_MS, goldTickerValue } from "@/lib/stackacres/juice
 
 const BURST_MOTES = 14;
 
-export interface ContractPayoutProps {
+interface ContractPayoutProps {
   gold: number;
   influence: number;
 }

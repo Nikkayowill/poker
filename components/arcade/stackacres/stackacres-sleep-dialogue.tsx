@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 import { useKeepOnScreen } from "./use-keep-on-screen";
 import type { TapPoint } from "./world-contract";
 
-export interface StackAcresSleepDialogueProps {
+interface StackAcresSleepDialogueProps {
   at: TapPoint;
   onSleep: () => void;
   onClose: () => void;

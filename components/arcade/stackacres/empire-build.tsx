@@ -80,7 +80,7 @@ function nearestFit(
   return want;
 }
 
-export interface EmpireBuildProps {
+interface EmpireBuildProps {
   active: boolean;
   area: BuildingArea;
   empire: EmpireSnapshot;
@@ -92,7 +92,7 @@ export interface EmpireBuildProps {
   landObstacles: readonly LandObstacleSnapshot[];
 }
 
-export interface EmpireBuild {
+interface EmpireBuild {
   shown: PlacedEmpireBuilding[];
   buildMode: boolean;
   cancel: () => void;

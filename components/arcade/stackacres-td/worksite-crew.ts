@@ -23,7 +23,7 @@ interface CrewNode {
   raise: number;
 }
 
-export const CART_TEXTURE = "shopping-cart";
+const CART_TEXTURE = "shopping-cart";
 const CART_FRAMES = 3;
 const CART_FACINGS: readonly Dir[] = ["down", "up", "left", "right"];
 const CART_AHEAD: Record<Dir, { x: number; y: number }> = { down: { x: 0, y: 14 }, up: { x: 0, y: 0 }, left: { x: -15, y: 3 }, right: { x: 15, y: 3 } };
@@ -33,7 +33,7 @@ function fullness(items: number): number {
   return items <= 0 ? 0 : items < 3 ? 1 : items < 5 ? 2 : 3;
 }
 
-export interface CrewSite {
+interface CrewSite {
   step(ms: number): WorksiteEvent[];
   view(): { workers: readonly WalkerView[]; customers: readonly WalkerView[] };
 }

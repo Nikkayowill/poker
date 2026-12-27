@@ -31,7 +31,7 @@ function gateLine(gate: StageGate, have: number): string {
   return `${INSTITUTION_LABELS[gate.of]} at stage ${gate.atLeast} (now ${have})`;
 }
 
-export interface RevivalSheetProps {
+interface RevivalSheetProps {
   institution: InstitutionId;
   stages: RevivalStages;
   community: CommunitySupply;

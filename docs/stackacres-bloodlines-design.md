@@ -4,7 +4,7 @@ Kayo asked on 27 December 2026: "make sure u can name ur animals", "and that the
 
 ## Kayo's choices
 
-Everything here is a proposal. The numbers sit together at the top of `lib/stackacres/bloodlines.ts`, so changing one is a one-line edit.
+The ending is settled: Kayo chose "Let it rest" on 27 December 2026. The prices, life spans and seasons are still proposals. The numbers sit together at the top of `lib/stackacres/bloodlines.ts`, so changing one is a one-line edit.
 
 ### 1. What pairing costs
 
@@ -30,12 +30,12 @@ A farm year is 56 farm days, 14 to a season. **Only days the player does somethi
 
 A farm day is 15 real minutes, and sleeping skips to the next one. So a hen's life is up to 56 real hours of play, and a cow's up to 112. Sleeping every evening roughly halves that.
 
-### 3. What happens at the end
+### 3. What happens at the end: decided, it rests
 
 | | What the player sees | What it does to the farm |
 |---|---|---|
-| **Earned its rest** (proposed, built) | It stops giving and stops eating. It stays until the player says goodbye. Then it goes to Ray's high meadow and the herd book remembers it | A bought animal stops paying one day, so a herd needs young ones. The most Gold leaves this way |
-| **Keeps giving** (one word to switch) | An old one goes on for good, giving one less in every batch | The gentlest. Breeding becomes about better animals, not needed ones |
+| **Earned its rest** (Kayo's choice, built) | It stops giving and stops eating. It stays until the player says goodbye. Then it goes to Ray's high meadow and the herd book remembers it | A bought animal stops paying one day, so a herd needs young ones. The most Gold leaves this way |
+| **Keeps giving** (not chosen) | An old one goes on for good, giving one less in every batch | The gentlest. Breeding becomes about better animals, not needed ones |
 
 No animal ever dies on its own in either. The word "dies" is not in the game.
 

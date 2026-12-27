@@ -3901,7 +3901,7 @@ function StackAcresFarmScreen({
           {placeTag.name}
         </div>
       )}
-      {catchCard && <StackAcresCatchCard fish={catchCard} run={fishingRun} derby={book.derby} onRecast={() => world.current?.castAgain()} />}
+      {catchCard && <StackAcresCatchCard fish={catchCard} run={fishingRun} derby={book.derby} onDone={() => world.current?.dismissCatch()} onRecast={() => world.current?.castAgain()} />}
       {huntGame.ui}
       {onEmpireMap && !build.buildMode && !huntGame.active && (
         <div className="sa-empire-hud" role="group" aria-label="Far Field">

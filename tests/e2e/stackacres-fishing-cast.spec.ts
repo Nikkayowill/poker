@@ -23,7 +23,7 @@ interface TopdownHandle {
       phase: string;
       side: string;
       power: number;
-      bobber: { x: number; texture: { key: string }; scaleX: number };
+      bobber: { x: number; y: number; texture: { key: string }; scaleX: number };
       gear: string;
       depth: string;
       line: { points: { x: number; y: number }[] } | null;
@@ -159,7 +159,7 @@ test("a fuller power bar throws the float farther, on a line from the rod", asyn
       });
       const cast = await page.evaluate(() => {
         const { scene } = (window as unknown as Handle).__stackacres;
-        return { power: scene.cast!.power, x: scene.cast!.bobber.x, stand: scene.pos.x, line: scene.cast!.line?.points.length ?? 0 };
+        return { power: scene.cast!.power, y: scene.cast!.bobber.y, stand: scene.pos.y, line: scene.cast!.line?.points.length ?? 0 };
       });
       await page.evaluate(() => (window as unknown as Handle).__stackacres.scene.setUseHeld(true));
       await page.evaluate(() => (window as unknown as Handle).__stackacres.scene.setUseHeld(false));
@@ -169,8 +169,8 @@ test("a fuller power bar throws the float farther, on a line from the rod", asyn
     const short = await landed(150);
     const long = await landed(900);
     expect(long.power).toBeGreaterThan(short.power);
-    expect(short.stand - short.x).toBeGreaterThan(0);
-    expect(long.stand - long.x).toBeGreaterThan(short.stand - short.x + 20);
+    expect(short.stand - short.y).toBeGreaterThan(0);
+    expect(long.stand - long.y).toBeGreaterThan(short.stand - short.y + 20);
     expect(long.line).toBeGreaterThan(2);
     expect(errors).toEqual([]);
   } finally {
@@ -178,16 +178,16 @@ test("a fuller power bar throws the float farther, on a line from the rod", asyn
   }
 });
 
-test("a tap on the dock casts side-on, waits for a bite, and opens the gauge", async ({ browser }) => {
+test("a tap on the dock casts north, waits for a bite, and opens the gauge", async ({ browser }) => {
   const { page, errors, close } = await openFarm(browser);
   try {
     await castFromDock(page);
 
     const swinging = await read(page);
     expect(swinging.phase).toBe("cast");
-    expect(swinging.side).toBe("left");
-    expect(swinging.facing).toBe("left");
-    expect(swinging.anim).toBe("cast_left");
+    expect(swinging.side).toBe("up");
+    expect(swinging.facing).toBe("up");
+    expect(swinging.anim).toBe("cast_up");
     expect(swinging.pos.x).toBeGreaterThan(MOORING_POST_X);
 
     await page.waitForFunction(() => (window as unknown as Handle).__stackacres.scene.cast?.phase === "nibble", null, {
@@ -195,13 +195,13 @@ test("a tap on the dock casts side-on, waits for a bite, and opens the gauge", a
     });
     const waiting = await read(page);
     expect(waiting.walking).toBe(false);
-    expect(waiting.anim).toBe("nibble_left");
+    expect(waiting.anim).toBe("nibble_up");
 
     await page.waitForFunction(() => (window as unknown as Handle).__stackacres.scene.cast?.phase === "tension", null, {
       timeout: 15_000,
     });
     const fighting = await read(page);
-    expect(fighting.anim).toBe("tension_left");
+    expect(fighting.anim).toBe("tension_up");
     await expect.poll(() => page.evaluate((key) => (window as unknown as Handle).__stackacres.game.scene.isActive(key), GAUGE_SCENE_KEY)).toBe(true);
 
     await expect(page.locator(".sa-joystick")).toHaveClass(/is-away/);
@@ -247,7 +247,7 @@ test("a landed fish jumps into his hands and is held up, losing one snaps the ro
       return { phase, anim };
     }, GAUGE_SCENE_KEY);
     expect(landing.phase).toBe("landing");
-    expect(landing.anim).toBe("tension_left");
+    expect(landing.anim).toBe("tension_up");
 
     await page.evaluate(() =>
       (window as unknown as Handle).__stackacres.scene.revealCatch({ species: "trout", noun: "Trout" }),
@@ -346,7 +346,9 @@ test("a derby starts from the dock without charging a cast, and Back releases th
   try {
     await aimFromDock(page);
     const setup = page.locator(".sa-cast-gear");
-    await expect(page.locator(".sa-cast-mark")).toBeVisible();
+    await expect(setup.getByRole("button", { name: "Cast North" })).toHaveAttribute("aria-pressed", "true");
+    await setup.getByRole("button", { name: "Cast East" }).click();
+    await expect(setup.getByRole("button", { name: "Cast East" })).toHaveAttribute("aria-pressed", "true");
     await setup.getByRole("button", { name: "Trips & records" }).click();
     const trips = page.getByRole("dialog", { name: "Fishing trips" });
     const bounds = await trips.boundingBox();
@@ -358,6 +360,32 @@ test("a derby starts from the dock without charging a cast, and Back releases th
     await setup.getByRole("button", { name: "Back", exact: true }).click();
     await expect(page.locator(".sa-cast-meter")).toHaveCount(0);
     await expect.poll(() => page.evaluate(() => (window as unknown as Handle).__stackacres.scene.cast)).toBeNull();
+    expect(errors).toEqual([]);
+  } finally {
+    await close();
+  }
+});
+
+test("hold to cast shows the meter and releases a north-facing net beyond the dock", async ({ browser }) => {
+  const { page, errors, close } = await openFarm(browser);
+  try {
+    await aimFromDock(page);
+    const panel = page.locator(".sa-cast-gear");
+    await panel.getByRole("button", { name: "Cast net" }).click();
+    const trigger = panel.getByRole("button", { name: "Hold to cast" });
+    await trigger.hover();
+    await page.mouse.down();
+    await expect(page.locator(".sa-cast-meter.is-charging")).toBeVisible();
+    await page.mouse.up();
+    await page.waitForFunction(() => (window as unknown as Handle).__stackacres.scene.cast?.phase === "nibble");
+    const landing = await page.evaluate(() => {
+      const { scene } = (window as unknown as Handle).__stackacres;
+      const { x, y } = scene.cast!.bobber;
+      return { x, y, from: scene.pos.x, screen: scene.clientPointFor(x, y) };
+    });
+    expect(landing.x).toBeCloseTo(landing.from);
+    expect(landing.y + 12).toBeLessThan(80);
+    expect(landing.screen.y).toBeGreaterThan(0);
     expect(errors).toEqual([]);
   } finally {
     await close();

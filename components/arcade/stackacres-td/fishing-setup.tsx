@@ -1,4 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, BookOpen, Check, CloudRain, Moon, Sailboat, Sun, Waves, X } from "lucide-react";
+import { clockLabel } from "@/lib/stackacres/clock";
+import type { CastSide } from "@/lib/stackacres-td/fishing-cast";
 import { kindsCaught } from "@/lib/stackacres/fish-log";
 import { BANKS, HEIRLOOM_UNLOCK, LEGENDS, LEGEND_UNLOCK, SIGNS, derbyLine, derbyOf, speciesHint, tagLine, waterCount, type Angler } from "@/lib/stackacres/fishing-trips";
 import { HarbourSkiff } from "./harbour-skiff";
@@ -9,8 +12,16 @@ import { StackAcresIcon } from "../stackacres/stackacres-icon";
 import { StackAcresMuiIcon } from "../stackacres/stackacres-mui-icon";
 import type { CastOut } from "../stackacres/world-contract";
 
-export function FishingSetup({ cast, angler, onTrack, onBack, gear, depth, run, baitHeld, baitOn, onToggleBait, onGear, onDepth }: {
+const bearings = {
+  left: ["West", ArrowLeft], up: ["North", ArrowUp], right: ["East", ArrowRight], down: ["South", ArrowDown],
+} as const;
+
+export function FishingSetup({ onHeight, onSide, onAbort, onCast, cast, angler, onTrack, onBack, gear, depth, run, baitHeld, baitOn, onToggleBait, onGear, onDepth }: {
   cast: CastOut;
+  onSide: (side: CastSide) => void;
+  onHeight: (height: number) => void;
+  onCast: (down: boolean) => void;
+  onAbort: () => void;
   angler: Angler;
   onTrack: (track: boolean) => void;
   onBack: () => void;
@@ -35,10 +46,20 @@ export function FishingSetup({ cast, angler, onTrack, onBack, gear, depth, run, 
   const rule = derbyOf(active ? derby.day : cast.day);
   const matched = depth === cast.spot.depth;
   const tag = cast.legend;
-  useEffect(() => {
-    const panel = dialog.current;
-    return () => panel?.close();
-  }, []);
+  const panel = useRef<HTMLDivElement>(null);
+  const Weather = cast.rain ? CloudRain : night ? Moon : Sun;
+  const blocked = !cast.directions.length;
+  const advice = blocked ? "Too shallow · Try the rod" : tag ? legend.name
+    : matched ? `${SIGNS[depth]} · Depth matched` : `${SIGNS[cast.spot.depth]} · Try ${DEPTH_LABEL[cast.spot.depth]}`;
+  useLayoutEffect(() => {
+    const box = panel.current;
+    if (!box) return;
+    const measure = () => onHeight(box.offsetHeight + parseFloat(getComputedStyle(box).bottom));
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, [onHeight]);
   function track(on: boolean) {
     if (on) onDepth(legend.depth);
     onTrack(on);
@@ -46,55 +67,73 @@ export function FishingSetup({ cast, angler, onTrack, onBack, gear, depth, run, 
   }
   return (
     <>
-      <div className="sa-cast-gear">
-        <div role="group" aria-label="Fishing gear">
+      <div ref={panel} className="sa-cast-gear" role="region" aria-label="Fishing">
+        <header>
+          <strong>{BANKS[cast.bank]}</strong>
+          <span><Weather size={16} aria-hidden />{clockLabel(cast.hour)}</span>
+          {tag ? <button type="button" onClick={() => track(false)}>Stop tracking</button> : <>
+            {cast.water === "harbour" && <button type="button" onClick={() => { setSkiff(true); dialog.current?.showModal(); }}>
+              <Sailboat size={16} aria-hidden /> Skiff
+            </button>}
+            <button type="button" onClick={() => dialog.current?.showModal()} aria-label="Trips & records">
+              <BookOpen size={16} aria-hidden /> Trips
+            </button>
+          </>}
+          <button type="button" aria-label="Back" onClick={onBack}><X size={18} aria-hidden /></button>
+        </header>
+        <div className="sa-tackle" role="group" aria-label="Fishing gear">
           {WATER_TOOLS.map((tool) => (
-            <button
-              key={tool}
-              type="button"
-              className={`sa-belt-slot${gear === tool ? " is-held" : ""}`}
-              aria-pressed={gear === tool}
-              onClick={() => onGear(tool)}
-            >
+            <button key={tool} type="button" aria-pressed={gear === tool} onClick={() => onGear(tool)}>
               <StackAcresMuiIcon name={tool} />
               {BELT_TOOL_DEFS[tool].label}
             </button>
           ))}
           {!tag && baitHeld > 0 && (
-            <button
-              className="sa-cast-bait"
-              type="button"
-              aria-pressed={baitOn}
-              aria-label={`Radish bait, ${baitHeld} left`}
-              title="Use one radish per catch for a better chance at rare fish."
-              onClick={onToggleBait}
-            >
-              <StackAcresIcon name="ico-radish" size={18} />
-              {baitOn ? "Bait on" : "Bait off"}
+            <button type="button" aria-pressed={baitOn} aria-label={`Radish bait, ${baitHeld} left`}
+              title="Use one radish per catch for a better chance at rare fish" onClick={onToggleBait}>
+              <StackAcresIcon name="ico-radish" size={20} />{baitOn ? "Bait on" : "Bait off"}
             </button>
           )}
         </div>
-        <div role="group" aria-label="Fishing depth">
+        <div className="sa-depths" role="group" aria-label="Fishing depth">
           {FISHING_DEPTHS.map((layer) => (
             <button type="button" key={layer} disabled={tag && layer !== depth} aria-pressed={depth === layer} onClick={() => onDepth(layer)}>
-              {DEPTH_LABEL[layer]}
+              {layer === cast.spot.depth && (matched ? <Check size={14} aria-hidden /> : <Waves size={14} aria-hidden />)}{DEPTH_LABEL[layer]}
             </button>
           ))}
         </div>
-        <span aria-live="polite">
-          {tag ? legend.tell : `${night ? "Night" : "Day"} · ${speciesHint(cast.water, depth, night) || "Few feeding here"}`}
-        </span>
-        <strong>{tag ? `${legend.name} · Release in gold` :
-          `${matched ? "✓ " : ""}${SIGNS[cast.spot.depth]} · ${DEPTH_LABEL[cast.spot.depth]}`}</strong>
-        <div className="sa-trip-controls">
-          <button type="button" onClick={onBack}>Back</button>
-          {tag ? <button type="button" onClick={() => track(false)}>Stop tracking</button>
-            : <button type="button" onClick={() => dialog.current?.showModal()}>Trips & records</button>}
-          {cast.water === "harbour" && !tag && <button type="button" onClick={() => { setSkiff(true); dialog.current?.showModal(); }}>Skiff</button>}
+        <div className="sa-water-reading" aria-live="polite">
+          <strong>{advice}</strong>
+          <span>{tag ? legend.tell : active ? derbyLine(derby) : speciesHint(cast.water, depth, night) || "Few feeding here"}</span>
         </div>
-        {!tag && (active || run.best > 0 || (heirloom && gear === "rod")) && <small>
-          {active ? derbyLine(derby) : [heirloom && gear === "rod" && "Jonah’s cane rod", run.best > 0 && `${run.catches} in a row · ${run.score} pts`].filter(Boolean).join(" · ")}
-        </small>}
+        <div className="sa-cast-actions">
+          {cast.directions.length > 1 && <div role="group" aria-label="Cast direction">
+            {(["left", "up", "down", "right"] as const).filter((side) => cast.directions.includes(side)).map((side) => {
+              const [name, Arrow] = bearings[side];
+              return <button type="button" key={side} aria-label={`Cast ${name}`} title={name} aria-pressed={side === cast.side} onClick={() => onSide(side)}>
+                <Arrow size={18} aria-hidden />
+              </button>;
+            })}
+          </div>}
+          <button type="button" className="sa-cast-trigger" disabled={blocked}
+            onPointerDown={(e) => {
+              if (!e.isPrimary || e.button !== 0) return;
+              e.currentTarget.setPointerCapture(e.pointerId);
+              onCast(true);
+            }}
+            onPointerUp={(e) => { if (e.currentTarget.hasPointerCapture(e.pointerId)) onCast(false); }}
+            onPointerCancel={onAbort}
+            onLostPointerCapture={onAbort}
+            onContextMenu={(e) => e.preventDefault()}
+            onKeyDown={(e) => {
+              if (e.key !== " " && e.key !== "Enter") return;
+              e.preventDefault();
+              if (!e.repeat) onCast(true);
+            }}
+            onKeyUp={(e) => { if (e.key === " " || e.key === "Enter") onCast(false); }}
+            onBlur={onAbort}
+          >Hold to cast</button>
+        </div>
       </div>
       <dialog ref={dialog} className="sa-trip-panel" aria-label="Fishing trips" onClose={() => setSkiff(false)}>
         {skiff ? <HarbourSkiff angler={angler} onBack={() => dialog.current?.close()} /> : (

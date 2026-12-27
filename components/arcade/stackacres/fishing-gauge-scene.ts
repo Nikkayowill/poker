@@ -197,7 +197,6 @@ export class FishingGaugeScene extends Phaser.Scene {
   private driftV = 0;
 
   private rodZone!: Phaser.GameObjects.Graphics;
-  private netStatus!: Phaser.GameObjects.Text;
   private netMesh!: Phaser.GameObjects.TileSprite;
   private netGlow!: Phaser.GameObjects.Rectangle;
   private netFloats!: Phaser.GameObjects.TileSprite;
@@ -214,10 +213,10 @@ export class FishingGaugeScene extends Phaser.Scene {
   private tubeX = 0;
   private tubeTop = 0;
   private tubeH = 0;
-  private hintY = 0;
-  private hint!: Phaser.GameObjects.Container;
-  private heldMs = 0;
-  private idleMs = 0;
+  private guide!: Phaser.GameObjects.Container;
+  private cue!: Phaser.GameObjects.Text;
+  private counter!: Phaser.GameObjects.Text;
+  private cueWidth = 0;
   private alertMark!: Phaser.GameObjects.Text;
   private banner!: Phaser.GameObjects.Text;
   private sparks: Phaser.GameObjects.Image[] = [];
@@ -310,7 +309,7 @@ export class FishingGaugeScene extends Phaser.Scene {
     const { h } = this;
     this.surface = Math.round(Math.max(26, h * 0.12) + this.safe.top);
     this.ceilY = this.surface + 12;
-    this.floorY = Math.round(h - Math.max(34, this.safe.bottom + 28));
+    this.floorY = Math.round(h - this.safe.bottom - Math.max(34, 54 * this.options.dpr / this.zoomBy));
     // Upright, the tube stands to the left of the net, so the net sits a little right of the middle.
     this.centreX = Math.round(this.w * (this.w < 260 ? 0.56 : 0.5));
     const art = fishArt[this.options.species];
@@ -597,23 +596,23 @@ export class FishingGaugeScene extends Phaser.Scene {
     this.tubeCap = this.keep(this.add.image(this.tubeX, 0, "sa-water", "bubble1").setOrigin(0.5, 0.5));
     this.hud.add([middle, upper, lower, this.tubeFill, this.tubeShade, this.tubeLid, this.tubeShine, this.tubeCap]);
 
-    // What to do, until they are doing it.
-    const instruction = this.state.net ? "Hold to lift · Release on gold" : "Hold to reel · Follow the fish";
-    const say = this.words(0, 0, instruction, 16, "#3a2230").setOrigin(0.5, 0.5);
-    if (this.state.net) {
-      this.netStatus = this.words(this.centreX, this.h - safe.bottom - 14, "", 17, "#fff2b0", 4).setOrigin(0.5);
-      this.hud.add(this.netStatus);
-    }
-    const pad = this.keep(this.add.graphics());
-    const padW = Math.round(say.displayWidth + 16);
-    const padH = Math.round(say.displayHeight + 8);
-    this.plate(pad, -Math.round(padW / 2), -Math.round(padH / 2), padW, padH);
-    // Reserve the left plate for the name. On narrow screens put the hint on the lake bed.
-    const beside = this.w - x - plateW - safe.right - 10 >= padW;
-    const hintX = beside ? Math.max(this.centreX, x + plateW + padW / 2 + 4) : this.w / 2;
-    this.hint = this.keep(this.add.container(hintX, 0, [pad, say]));
-    this.hintY = beside ? Math.round((this.surface + safe.top) / 2) : this.floorY - (this.state.net ? 12 : -14);
-    this.hud.add(this.hint);
+    // A fixed readout below the playable water. Keeping the instruction
+    // and progress together prevents the net timer hiding a low fish.
+    const unit = options.dpr / this.zoomBy;
+    const w = Math.min(this.w - safe.left - safe.right - 12, 390 * unit);
+    const h = 38 * unit;
+    const countW = (this.state.net ? 98 : 68) * unit;
+    const base = this.keep(this.add.graphics());
+    base.fillStyle(0x141e2e, 0.97).fillRoundedRect(0, 0, w, h, 5);
+    base.lineStyle(1, 0xe7b973).strokeRoundedRect(0, 0, w, h, 5);
+    base.lineStyle(1, 0x658793).lineBetween(w - countW, 6 * unit, w - countW, h - 6 * unit);
+    this.cueWidth = w - countW - 12 * unit;
+    this.cue = this.words((w - countW) / 2, h / 2, "", 17, "#fff4dc").setOrigin(.5);
+    this.counter = this.words(w - countW / 2, h / 2, "", 16, "#ffdf90").setOrigin(.5);
+    this.guide = this.keep(this.add.container((this.w + safe.left - safe.right - w) / 2,
+      this.h - safe.bottom - h - 6 * unit, [base, this.cue, this.counter]));
+    this.hud.add(this.guide);
+    this.updateGuide();
 
     this.alertMark = this.words(0, 0, "!", 34, "#ffd84a", 6).setOrigin(0.5, 1).setDepth(19).setVisible(false);
     this.banner = this.words(this.centreX, Math.round(this.surface + (this.floorY - this.surface) * 0.42), "", 44, "#ffe07a", 8)
@@ -664,7 +663,7 @@ export class FishingGaugeScene extends Phaser.Scene {
     if (!this.state.net) this.drawLine(time);
     this.drawTube(time);
     this.moveBubbles(time, dt);
-    this.moveHint(time, delta);
+    this.updateGuide();
     if (this.started && !this.closing && !this.options.reducedMotion) {
       this.jolt = Math.max(0, this.jolt - dt * 5);
       const kick = Math.round(this.jolt * BLEED);
@@ -854,11 +853,6 @@ export class FishingGaugeScene extends Phaser.Scene {
       }
       return;
     }
-    const { pulls, needed, remainingMs, resetMs } = state.net;
-    const cue = resetMs ? (state.net.missed ? "Miss −1s" : "Got it!") : covering ? "Release!" : "Hold to lift";
-    this.netStatus.setVisible(!this.outcome).setText(`${cue}   ${pulls}/${needed}   ${Math.ceil(remainingMs / 1000)}s`);
-    const textColour = covering ? "#ffe147" : remainingMs < 3000 ? "#ff977f" : "#ffffff";
-    if (this.netStatus.style.color !== textColour) this.netStatus.setColor(textColour);
     this.netFloats.setTint(covering ? 0xffdf40 : 0xffffff);
     const warm = Phaser.Display.Color.Interpolate.ColorWithColor(
       Phaser.Display.Color.ValueToColor(0xd8e6e2),
@@ -935,15 +929,30 @@ export class FishingGaugeScene extends Phaser.Scene {
     this.tubeCap.setPosition(this.tubeX + Math.round(Math.sin(time / 260)), foot - high).setVisible(high > 3);
   }
 
-  private moveHint(time: number, delta: number): void {
-    if (this.holding) {
-      this.heldMs += delta;
-      this.idleMs = 0;
-    } else this.idleMs += delta;
-    const wanted = !this.outcome && (this.heldMs < 900 || this.idleMs > 2_200);
-    this.hint.setAlpha(Phaser.Math.Clamp(this.hint.alpha + (wanted ? delta : -delta) / 220, 0, 1));
-    const nudge = !this.holding && !this.options.reducedMotion ? Math.round(Math.abs(Math.sin(time / 320)) * 2) : 0;
-    this.hint.setY(this.hintY - nudge);
+  private updateGuide(): void {
+    this.guide.setVisible(!this.outcome);
+    if (this.outcome) return;
+    const state = this.state;
+    const net = state.net;
+    const above = state.fishPos + FISH_MARKER_SPAN / 2 > state.barPos + state.barSpan / 2;
+    const ready = net ? netReady(state) : gaugeOverlap(state) >= .5;
+    let cue: string;
+    if (net) {
+      cue = net.resetMs ? (net.missed ? "Missed! −1 sec" : "Good pull!")
+        : ready ? "Release now!" : this.holding ? (above ? "Lift to the fish" : "Let the net fall") : "Hold to lift the net";
+    } else {
+      cue = state.elapsedMs < 1400 ? "Hold to lift · Let go to drop" : ready ? "Keep fish in gold" : above ? "Hold to reel up" : "Let go to drop";
+    }
+    if (cue !== this.cue.text) {
+      this.cue.setText(cue).setScale(1 / this.zoomBy);
+      if (this.cue.displayWidth > this.cueWidth) this.cue.setScale(this.cueWidth / this.cue.width);
+    }
+    const ink = ready ? "#ffdf70" : "#fff4dc";
+    if (this.cue.style.color !== ink) this.cue.setColor(ink);
+    const score = net ? `${net.pulls}/${net.needed} · ${Math.ceil(net.remainingMs / 1000)}s` : `${Math.round(state.progress * 100)}%`;
+    if (this.counter.text !== score) this.counter.setText(score);
+    const tint = net && net.remainingMs < 3000 ? "#ff9987" : "#96f3cf";
+    if (this.counter.style.color !== tint) this.counter.setColor(tint);
   }
 
   // ------------------------------------------------------------------- effects

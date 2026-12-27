@@ -6,11 +6,17 @@ An exception to the no new gameplay rule, asked for by Kayo on 27 December 2026.
 
 - Twenty fish in two waters: eleven in the Homestead lake, nine in the City harbour. Four rarities. Some only bite
   by day or by night. The list is `lib/stackacres/fishing.ts`.
-- Pick Rod or Cast net while aiming, or open the bag by water. The keyboard shortcuts are 8 and 9. Pick a depth and, if available, toggle radish bait. Hold over the water and let go to cast.
+- Pick Rod or Cast net while aiming, or open the bag by water. The keyboard shortcuts are 8 and 9. Pick a depth and, if available, toggle radish bait. At the Homestead dock, the farmer starts facing north. The arrows show directions with room for the selected tool. Choose one, then hold the cast button or the water. Watch the landing ring move outward. Release near the end of the first sweep for distance. The meter takes a second to fill, then comes back down.
 - The rod uses a hook and a moving depth band. Hold to lift it and release to let it fall. Follow the fish until the tube fills.
 - The net opens in flight. Hold to lift, then release when the mesh turns gold. Make two to five pulls depending on rarity. A miss costs a second.
-- The catch card shows size, records, points and Cast again. An escape ends the streak and offers a retry. The personal best is local to the save on this device.
+- The catch card stays open to show size, records and points. Choose Done, tap the map or select Cast again. An escape ends the streak and offers a retry. The personal best is local to the save on this device.
 - Jonah's notebook in the Fish Log groups catches into four sets. The log shows time, preferred depth and trophy sizes. Old catches count.
+
+## How the landing works
+
+The renderer draws the Homestead dock over pond tiles. The fishing mask removes those tiles before looking for any shore or landing. The City map already excludes its pier. At aim time the game checks the entire tool footprint, including the float bob and the bite dip, against open water and moored boats. A place too small for the net can still fit a rod. A blocked direction has no throw.
+
+The landing ring and splash use the same list of clear positions. A full north throw from the dock reaches the farthest valid point along the centre of the throw. The camera accounts for the actual height of the tackle panel. Check the near and far ends of the power bar with both tools in portrait and landscape.
 
 ## Plan an outing
 

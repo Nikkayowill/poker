@@ -387,73 +387,6 @@
   .sa-use-key.is-held { transform: none; }
 }
 
-/* the cast's power bar  Over the farmer's head while he aims at the dock (stackacres-td/scene.ts
-   `showMeter`): hold anywhere to fill it, let go to throw. */
-.sa-cast-meter {
-  position: absolute;
-  left: 0;
-  top: 0;
-  z-index: 4;
-  display: grid;
-  justify-items: center;
-  gap: 4px;
-  pointer-events: none;
-  will-change: transform;
-}
-
-.sa-cast-meter-bar {
-  position: relative;
-  width: 92px;
-  height: 16px;
-  padding: 2px;
-  border: 2px solid var(--sa-ink);
-  border-radius: 4px;
-  background: #14222f;
-  box-shadow: inset 0 0 0 1px #d79c39, 0 2px 0 rgba(20, 12, 28, .45);
-}
-
-/* The gold end of the bar: let go in here for a perfect cast (PERFECT_CAST in lib/stackacres/fishing.ts). */
-.sa-cast-meter-bar::after {
-  content: "";
-  position: absolute;
-  inset: 2px 2px 2px auto;
-  width: 5px;
-  border-left: 1px solid var(--sa-ink);
-  background: #ffe07a;
-  opacity: .85;
-}
-
-.sa-cast-meter-fill {
-  width: 0;
-  height: 100%;
-  border-radius: 1px;
-  background: hsl(0 75% 48%);
-  box-shadow: inset 0 3px 0 rgba(255, 255, 255, .35), inset 0 -2px 0 rgba(20, 12, 28, .25);
-}
-
-.sa-cast-meter.is-full .sa-cast-meter-bar {
-  border-color: var(--sa-corn);
-  box-shadow: 0 0 0 2px var(--sa-ink), 0 0 10px 2px color-mix(in srgb, var(--sa-corn) 70%, transparent);
-}
-
-.sa-cast-meter-hint {
-  font: 700 12px/1 var(--sa-font);
-  color: var(--sa-cream);
-  white-space: nowrap;
-  text-shadow: 0 1px 0 #140c1c, 0 0 3px #140c1c;
-}
-
-.sa-cast-meter-hint.is-away { visibility: hidden; }
-
-.sa-cast-meter.is-thrown {
-  opacity: 0;
-  transition: opacity 240ms ease-out;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .sa-cast-meter.is-thrown { transition: none; }
-}
-
 /* Every icon on this screen -- tool, HUD purse/feed, unit row, barn row -- is a <StackAcresIcon>:
    a vector painter drawn into a small DOM canvas rather than a pixel-art PNG. */
 .sa-ico {
@@ -5508,28 +5441,6 @@
   transition: opacity 160ms ease-out;
 }
 
-.sa-catch-card {
-  position: absolute;
-  top: 50%;
-  left: calc(50% + clamp(56px, 9vw, 110px));
-  z-index: 30;
-  display: grid;
-  justify-items: center;
-  gap: 5px;
-  width: 250px;
-  padding: 12px 12px 11px;
-  pointer-events: none;
-  color: var(--sa-ink);
-  background: var(--sa-paint-fill-open);
-  border: 3px solid var(--sa-ink);
-  border-radius: 8px;
-  box-shadow: inset 0 0 0 2px #bc7656, 0 6px 0 rgb(20 12 28 / .35);
-  transform: translateY(-50%);
-  animation: sa-catch-in 260ms cubic-bezier(.2, 1.5, .4, 1);
-}
-@keyframes sa-catch-in {
-  from { opacity: 0; transform: translateY(-40%) scale(.86); }
-}
 .sa-catch-window {
   position: relative;
   display: grid;
@@ -5552,26 +5463,6 @@
 }
 /* The pixel font joins "fi" into something like an A. Spaced letters are never joined. */
 .sa-catch-card, .sa-fish-tile { letter-spacing: .03em; }
-.sa-catch-name { font: 700 25px/1 var(--sa-font-pixel); text-align: center; }
-.sa-catch-news {
-  position: absolute;
-  top: -15px;
-  left: 50%;
-  z-index: 1;
-  padding: 5px 12px 6px;
-  font: 700 18px/1 var(--sa-font-pixel);
-  white-space: nowrap;
-  color: var(--sa-ink);
-  background: var(--sa-corn);
-  border: 2px solid var(--sa-ink);
-  border-radius: 4px;
-  box-shadow: 0 2px 0 rgb(20 12 28 / .4);
-  transform: translateX(-50%);
-  animation: sa-catch-news 420ms 180ms cubic-bezier(.2, 1.8, .4, 1) backwards;
-}
-@keyframes sa-catch-news {
-  from { opacity: 0; transform: translateX(-50%) scale(.3); }
-}
 .sa-fish-stars { display: inline-flex; gap: 2px; }
 .sa-fish-stars > i {
   width: 14px;
@@ -5605,40 +5496,6 @@
 @keyframes sa-catch-rule {
   from { transform: scaleX(0); }
 }
-.sa-catch-score { color: #165559; font: 700 13px/1.15 var(--sa-font); }
-.sa-fish-recast {
-  pointer-events: auto;
-  padding: 9px 20px;
-  min-height: 42px;
-  color: #fff4c4;
-  background: #17615d;
-  border: 2px solid #173244;
-  border-radius: 6px;
-  box-shadow: 0 2px 0 #102030;
-  font: 700 16px/1 var(--sa-font-pixel);
-}
-.sa-fish-retry {
-  position: absolute;
-  z-index: 5;
-  bottom: var(--hud-bottom);
-  left: 50%;
-  transform: translateX(-50%);
-}
-@media (max-height: 380px), (max-height: 800px) and (orientation: portrait) {
-  .sa-catch-card .sa-catch-window { height: 62px; }
-  .sa-catch-card .sa-catch-window img { max-height: 58px; object-fit: contain; }
-}
-.sa-catch-worth { font: 700 12px/1 var(--sa-font); color: var(--sa-ink-soft); }
-@media (orientation: portrait) {
-  .sa-catch-card { top: auto; bottom: min(calc(50% + 60px), calc(100% - 310px)); left: 50%; transform: translateX(-50%); }
-  @keyframes sa-catch-in {
-    from { opacity: 0; transform: translateX(-50%) scale(.86); }
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .sa-catch-card, .sa-catch-news, .sa-catch-rule > i { animation: none; }
-}
-
 .sa-fish-tally { margin: 0; font: 700 14px/1.2 var(--sa-font); }
 .sa-fish-tally strong { font: 700 24px/1 var(--sa-font-pixel); }
 .sa-fish-page {

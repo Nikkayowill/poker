@@ -1,3 +1,4 @@
+import type { CastSide } from "@/lib/stackacres-td/fishing-cast";
 import type { Angler, FeedingSpot, FishingBank } from "@/lib/stackacres/fishing-trips";
 import type { FishingRun } from "@/lib/stackacres/fishing-score";
 import type { FishingGear } from "@/lib/stackacres/toolbelt";
@@ -85,6 +86,8 @@ export interface FrontProbe {
 
 /** What a cast went into, said by the map when the float lands. */
 export interface CastOut {
+  readonly side: CastSide;
+  readonly directions: CastSide[];
   readonly bank: FishingBank;
   readonly day: number;
   readonly rain: boolean;
@@ -216,6 +219,7 @@ export interface StackAcresWorldApi {
   /** Escaped takes the cast's input lock off; landed keeps it until `revealCatch`. */
   endFishingCast: (outcome: FishingCastOutcome) => void;
   castAgain: () => void;
+  dismissCatch: () => void;
   /** A landed fish jumping into his hands. Null brings the line in empty and gives him his controls back. */
   revealCatch: (fish: RevealedFish | null) => void;
   floatAt: (at: TapPoint, text: string, tone: "gain" | "deny" | "hint") => void;

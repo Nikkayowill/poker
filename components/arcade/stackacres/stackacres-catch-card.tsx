@@ -4,7 +4,7 @@ import { FISH, FISH_RARITIES, RARITY_LABEL, fishLengthLabel, fishSizeShare, rari
 import { derbyLine, type Derby } from "@/lib/stackacres/fishing-trips";
 import { isTrophy } from "@/lib/stackacres/fish-log";
 import type { FishingRun } from "@/lib/stackacres/fishing-score";
-import fishArt from "@/lib/stackacres-td/fish-art.json";
+import { RotateCw, Trophy } from "lucide-react";
 import { MACHINE_ITEM_CATALOGUE } from "@/lib/stackacres/machine-items";
 
 /** A landed fish as the server settled it, and whether it goes down as a first or a best. */
@@ -23,27 +23,43 @@ export function RarityStars({ rarity }: { rarity: FishRarity }) {
   );
 }
 
-/** What he has just pulled out, up beside him while he holds it. Taps go through it to the map, which puts the fish away. */
-export function StackAcresCatchCard({ fish, run, derby, onRecast }: { derby: Derby | null; fish: LandedFish; run: FishingRun; onRecast: () => void }) {
+export function StackAcresCatchCard({ fish, run, derby, onRecast, onDone }: {
+  fish: LandedFish;
+  run: FishingRun;
+  derby: Derby | null;
+  onRecast: () => void;
+  onDone: () => void;
+}) {
   const def = FISH[fish.species];
+  const trophy = isTrophy(fish.species, fish.length);
   return (
-    <div className="sa-catch-card" data-rarity={def.rarity} role="status">
-      {fish.news && <span className="sa-catch-news">{fish.news === "new" ? "New fish!" : "New record!"}</span>}
+    <section className="sa-catch-card" data-rarity={def.rarity} aria-label="Catch">
+      <header>
+        <strong>{fish.news === "new" ? "First catch!" : fish.news === "record" ? "Personal best!" : "Landed"}</strong>
+        <RarityStars rarity={def.rarity} />
+      </header>
       <div className="sa-catch-window">
-        <img src={`/stackacres-td/fishing/portraits/${fish.species}.png`} alt="" style={{ width: fishArt[fish.species].w * (fishArt[fish.species].w > 110 ? 1.5 : 2) }} />
+        <div style={{ backgroundImage: `url(/stackacres-td/fishing/portraits/${fish.species}.png)` }} />
       </div>
-      <strong className="sa-catch-name">{def.label}</strong>
-      <RarityStars rarity={def.rarity} />
-      <div className="sa-catch-size">
-        <span>{isTrophy(fish.species, fish.length) && "Trophy · "}{fishLengthLabel(fish.length)}</span>
-        <span className="sa-catch-rule" aria-hidden="true">
-          <i style={{ width: `${Math.round(fishSizeShare(fish.species, fish.length) * 100)}%` }} />
-        </span>
+      <div className="sa-catch-details" role="status">
+        <strong className="sa-catch-name">{def.label}</strong>
+        <div className="sa-catch-size">
+          <span>{trophy && <Trophy aria-label="Trophy" size={16} />} {fishLengthLabel(fish.length)}</span>
+          <span className="sa-catch-rule" aria-hidden>
+            <i style={{ width: `${Math.round(fishSizeShare(fish.species, fish.length) * 100)}%` }} />
+          </span>
+        </div>
+        <span>Worth {MACHINE_ITEM_CATALOGUE[fish.species].sellPrice} Gold</span>
       </div>
-      <span className="sa-catch-worth">Sells for {MACHINE_ITEM_CATALOGUE[fish.species].sellPrice} Gold</span>
-      <strong className="sa-catch-score">+{run.gained} · {run.catches} in a row · {run.score} pts</strong>
-      {derby && <span>{derbyLine(derby)}</span>}
-      <button className="sa-fish-recast" type="button" onClick={onRecast}>Cast again</button>
-    </div>
+      <div className="sa-catch-score">
+        <b>+{run.gained} pts</b>
+        <span>{run.catches} in a row · {run.score} total</span>
+      </div>
+      {derby && <strong className="sa-derby-result">{derbyLine(derby)}</strong>}
+      <footer>
+        <button type="button" onClick={onDone}>Done</button>
+        <button className="sa-fish-recast" type="button" onClick={onRecast}><RotateCw size={16} aria-hidden /> Cast again</button>
+      </footer>
+    </section>
   );
 }

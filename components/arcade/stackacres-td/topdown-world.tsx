@@ -428,6 +428,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
       },
       endFishingCast: (outcome) => sceneRef.current?.endFishingCast(outcome),
       castAgain: () => sceneRef.current?.castAgain(),
+      dismissCatch: () => sceneRef.current?.dismissCatch(),
       revealCatch: (fish) => sceneRef.current?.revealCatch(fish),
       startFishingGauge: (request) => {
         const game = gameRef.current;
@@ -659,6 +660,10 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
           angler={props.angler}
           onTrack={(track) => sceneRef.current?.trackLegend(track)}
           onBack={() => sceneRef.current?.cancelAim()}
+          onSide={(side) => sceneRef.current?.setCastSide(side)}
+          onHeight={(height) => sceneRef.current?.setCastPanelHeight(height)}
+          onCast={onUseHeld}
+          onAbort={() => sceneRef.current?.abortCharge()}
           gear={fishingGear ?? "rod"}
           depth={depth}
           run={props.fishingRun}

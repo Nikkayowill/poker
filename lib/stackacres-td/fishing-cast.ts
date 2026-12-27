@@ -30,6 +30,7 @@ export const FLOAT_DY = -2;
 export const BOBBER_BOB_PX = 1.5;
 export const BOBBER_BOB_MS = 900;
 
+export const BITE_DIP_PX = 4;
 export const BITE_SHAKE_PX = 2;
 export const BITE_SHAKE_MS = 220;
 
@@ -86,10 +87,10 @@ const MOORED: Readonly<Record<string, readonly { left: number; right: number; to
   ],
 };
 
-/** The same spot, or the water just below the boat it would have landed in. */
-export function besideBoats(area: string, spot: { x: number; y: number }, clearance = 0): { x: number; y: number } {
-  const boat = MOORED[area]?.find((b) => spot.x > b.left - clearance && spot.x < b.right + clearance && spot.y > b.top - clearance && spot.y < b.bottom + clearance);
-  return boat ? { x: spot.x, y: boat.bottom + clearance } : spot;
+export function clearOfBoats(area: string, spot: { x: number; y: number }, halfWidth: number, above: number, below: number): boolean {
+  return !MOORED[area]?.some((boat) =>
+    spot.x + halfWidth >= boat.left && spot.x - halfWidth <= boat.right &&
+    spot.y + below >= boat.top && spot.y - above <= boat.bottom);
 }
 
 /** Where the float lands, `reach` map pixels out on the side he cast to (`castReach`). */
@@ -133,8 +134,8 @@ export function castPowerAt(heldMs: number): number {
 export const CAST_MIN_REACH = 24;
 export const CAST_MAX_REACH = 88;
 
-export function castReach(power: number): number {
-  return CAST_MIN_REACH + (CAST_MAX_REACH - CAST_MIN_REACH) * Math.min(1, Math.max(0, power));
+export function castReach(power: number, near = CAST_MIN_REACH, far = CAST_MAX_REACH): number {
+  return near + (far - near) * Math.min(1, Math.max(0, power));
 }
 
 export const CAST_RELEASE_FRAME = 4;

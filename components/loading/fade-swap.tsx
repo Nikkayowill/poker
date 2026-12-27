@@ -20,7 +20,7 @@ export function FadeSwap({
   const revealing = phase !== "visible";
 
   return (
-    <div className={"fade-swap"} style={{ "--fade-ms": `${FADE_MS}ms` } as CSSProperties}>
+    <div className="fade-swap" style={{ "--fade-ms": `${FADE_MS}ms` } as CSSProperties}>
       {showSkeleton && (
         <div className={clsx("fade-swap-layer", "fade-swap-skeleton", revealing && "fade-swap-hidden")} aria-hidden="true">
           {skeleton}

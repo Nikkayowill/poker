@@ -27,6 +27,20 @@ The one list of launch work. Claude and Codex both read it before starting and u
 
 [PR #950](https://github.com/Nikkayowill/poker/pull/950) covers the remaining save and payment fixes. See the [26 December review](stackacres-sprint-review-2026-12-26.md) for evidence and limitations. Production has the reset guard `20261226180858`. Both receipt checks and service-only execution were verified. The two December 20 account migrations from #916 match the production ledger and are included for fresh installs. Do not reapply them.
 
+## Homecoming · art/acres-films
+
+- [x] Add the 19-second opening with an original score, coach sounds and footsteps. The saved farmer steps off a bus, meets Granddaddy Ray and turns toward the farm. The soundtrack drives the camera and sprite animation. Each empty slot opens the farmer creator before the movie, even if the account already has a look. Appearance remains shared across slots.
+- Check playback on a fresh farm or append `?intro=1` to replay. Try Skip, Escape and the farm mute. Browsers that block sound offer Play intro. Returning to an existing save skips the movie even if the pouch is unclaimed.
+
+### Pixel art priorities
+
+1. Give Ray’s starter pouch a distinct knot and orange carrot stitching on `icons/seed-carrot-{16,24,32}.png`. Keep a clear leaf silhouette at 16 px.
+2. Carry the barn’s light trim and porch shadows into `areas/homestead/props.png`. Preserve the atlas rectangles and collision footprints.
+3. Give Ray’s welcome portrait in `portraits/ray-happy.png` a warm edge light matching the sunrise, with the same treatment on the corresponding sheet frame.
+4. Reuse the amber leaf on `ui/title.png` as a small visual cue before the opening. Check the contrast at phone size.
+
+All art paths above are relative to `public/stackacres-td/`. These are proposed edits.
+
 ## Sprint 2 · Invite playtest preparation
 
 Branches `codex/acres-launch-next` and `feat/stackacres-balance-numbers`. See [balance notes](stackacres-balance-2026-12-26.md) for the four changes in #953.

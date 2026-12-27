@@ -14,7 +14,7 @@ import {
   startCribbageTableAsHost,
 } from "./cribbage-service";
 import { __resetCribbageTablesForTest } from "./cribbage-table-store";
-import { __resetLeaderboardMemory, getGameLeaderboard } from "./leaderboard-store";
+import { __leaderboardStatsForTest, __resetLeaderboardMemory } from "./leaderboard-store";
 import { adjustGold, ensureProfile } from "./profile-store";
 
 /**
@@ -408,12 +408,11 @@ describe("per-game leaderboard stats", () => {
       await playFullTable(tokens, table.id);
     }
 
-    const board = await getGameLeaderboard("cribbage", 10);
-    expect(board).toHaveLength(3);
-    const total = board.reduce((sum, row) => sum + row.stats.wins + row.stats.losses, 0);
+    const board = players.map((p) => __leaderboardStatsForTest(p.id, "cribbage")!);
+    const total = board.reduce((sum, row) => sum + row.wins + row.losses, 0);
     // Every one of the 3 tables produced exactly one win and two losses.
     expect(total).toBe(3 * 3);
-    expect(board.reduce((sum, row) => sum + row.stats.wins, 0)).toBe(3);
+    expect(board.reduce((sum, row) => sum + row.wins, 0)).toBe(3);
   });
 
   it("records nothing for a table that ended on a forfeit, since nobody won it", async () => {
@@ -423,7 +422,7 @@ describe("per-game leaderboard stats", () => {
       const table = await startedTable(tokens);
       await resignCribbageTable(tokens[0], table.id);
     }
-    expect(await getGameLeaderboard("cribbage", 10)).toHaveLength(0);
+    for (const p of players) expect(__leaderboardStatsForTest(p.id, "cribbage")).toBeNull();
   });
 });
 

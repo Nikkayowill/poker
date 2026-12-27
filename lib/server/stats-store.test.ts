@@ -1,12 +1,10 @@
 import { randomUUID } from "crypto";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { createGame } from "@/lib/game/engine";
 import type { GameState } from "@/lib/game/types";
 import {
-  getActiveSeason,
-  getPlayerStanding,
+  getLifetimeStats,
   recordHandStats,
-  rolloverSeasonIfDue,
 } from "./stats-store";
 
 /**
@@ -50,26 +48,17 @@ describe("recording a hand (memory mode)", () => {
     const winner = await ensureProfile(winnerToken);
     const loser = await ensureProfile(loserToken);
 
-    const winnerStanding = await getPlayerStanding(winner.id, "lifetime");
-    const loserStanding = await getPlayerStanding(loser.id, "lifetime");
+    const winnerStanding = await getLifetimeStats(winner.id);
+    const loserStanding = await getLifetimeStats(loser.id);
 
-    expect(winnerStanding?.stats.handsPlayed).toBe(1);
-    expect(winnerStanding?.stats.handsWon).toBe(1);
-    expect(winnerStanding?.stats.netProfit).toBe(150); // won 250, put in 100
-    expect(winnerStanding?.stats.biggestPotWon).toBe(250);
+    expect(winnerStanding?.handsPlayed).toBe(1);
+    expect(winnerStanding?.handsWon).toBe(1);
+    expect(winnerStanding?.netProfit).toBe(150); // won 250, put in 100
+    expect(winnerStanding?.biggestPotWon).toBe(250);
 
-    expect(loserStanding?.stats.handsPlayed).toBe(1);
-    expect(loserStanding?.stats.handsWon).toBe(0);
-    expect(loserStanding?.stats.netProfit).toBe(-100); // put in 100, won nothing
-  });
-
-  it("never records a bot seat, only human ones", async () => {
-    const game = finishedHand();
-    await recordHandStats(game);
-    // Every bot seat has ownerToken === null and is skipped outright; if one
-    // slipped through, ensureProfile(null) would have thrown before this
-    // test could even reach an assertion.
-    expect(game.seats.filter((seat) => !seat.isHuman).every((seat) => seat.ownerToken === null)).toBe(true);
+    expect(loserStanding?.handsPlayed).toBe(1);
+    expect(loserStanding?.handsWon).toBe(0);
+    expect(loserStanding?.netProfit).toBe(-100); // put in 100, won nothing
   });
 
   it("does not record a seat that was not dealt into the hand", async () => {
@@ -79,8 +68,8 @@ describe("recording a hand (memory mode)", () => {
 
     const { ensureProfile } = await import("./profile-store");
     const profile = await ensureProfile(game.seats[1].ownerToken!);
-    const standing = await getPlayerStanding(profile.id, "lifetime");
-    expect(standing).toBeNull();
+    const stats = await getLifetimeStats(profile.id);
+    expect(stats).toBeNull();
   });
 
   it("is idempotent: recording the same hand twice counts it once", async () => {
@@ -90,11 +79,11 @@ describe("recording a hand (memory mode)", () => {
 
     const { ensureProfile } = await import("./profile-store");
     const winner = await ensureProfile(game.seats[0].ownerToken!);
-    const standing = await getPlayerStanding(winner.id, "lifetime");
+    const stats = await getLifetimeStats(winner.id);
     // This is the exact scenario the turn-flow fixes in this release make
     // possible: the same completed-hand transition reaching the recorder
     // twice, from a retried request or two racing callers.
-    expect(standing?.stats.handsPlayed).toBe(1);
+    expect(stats?.handsPlayed).toBe(1);
   });
 
   it("carries VPIP through to the aggregate", async () => {
@@ -103,12 +92,12 @@ describe("recording a hand (memory mode)", () => {
     const { ensureProfile } = await import("./profile-store");
     const winner = await ensureProfile(game.seats[0].ownerToken!);
     const loser = await ensureProfile(game.seats[1].ownerToken!);
-    expect((await getPlayerStanding(winner.id, "lifetime"))?.stats.vpipHands).toBe(1);
-    expect((await getPlayerStanding(loser.id, "lifetime"))?.stats.vpipHands).toBe(0);
+    expect((await getLifetimeStats(winner.id))?.vpipHands).toBe(1);
+    expect((await getLifetimeStats(loser.id))?.vpipHands).toBe(0);
   });
 });
 
-describe("leaderboard reads", () => {
+describe("lifetime stats", () => {
   it("keeps a lifetime leader on top even after a loss shrinks their net profit", async () => {
     // Hero wins huge once (Gold won: 100,000), then loses a hand later (net
     // profit drops, but total Gold won can't go backwards). A second player
@@ -129,67 +118,11 @@ describe("leaderboard reads", () => {
     const { ensureProfile } = await import("./profile-store");
     const hero = await ensureProfile(heroToken);
     const rival = await ensureProfile(lossGame.seats[1].ownerToken!);
-    const heroStanding = await getPlayerStanding(hero.id, "lifetime");
-    const rivalStanding = await getPlayerStanding(rival.id, "lifetime");
-    expect(heroStanding?.stats.totalChipsWon).toBe(100_000); // only the win counts
-    expect(heroStanding?.stats.netProfit).toBe(99_800); // +99,900 then -100
-    expect(rivalStanding?.stats.totalChipsWon).toBe(99_950); // less Gold won...
-    expect(rivalStanding?.stats.netProfit).toBe(99_850); // ...but a higher net profit
-    expect(heroStanding?.rank).toBe(1); // ranked by Gold won, not net profit
-  });
-
-  it("returns an empty season board when no season is active", async () => {
-    // Not exercised further here (a real "no active season" state should not
-    // occur once the bootstrap row exists), but the function must degrade to
-    // an empty list rather than throwing.
-    const season = await getActiveSeason();
-    expect(season).not.toBeNull();
-  });
-});
-
-describe("season rollover (memory mode)", () => {
-  afterEach(() => vi.useRealTimers());
-
-  it("does nothing while the season's window has not elapsed", async () => {
-    const before = await getActiveSeason();
-    const result = await rolloverSeasonIfDue();
-    const after = await getActiveSeason();
-    expect(result).toBeNull();
-    expect(after?.id).toBe(before?.id);
-  });
-
-  it("closes the season and opens the next one once 30 days have passed", async () => {
-    const before = await getActiveSeason();
-    expect(before).not.toBeNull();
-
-    // A win recorded in the season now closing -- confirms this player would
-    // have been a rollover candidate, even though season_results/badges
-    // themselves are Supabase-only (see rolloverSeasonIfDue's memory branch).
-    await recordHandStats(finishedHand({ winnerIndex: 0, amount: 500 }));
-
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date(before!.endsAt).getTime() + 1000);
-
-    const closedId = await rolloverSeasonIfDue();
-    expect(closedId).toBe(before!.id);
-
-    const after = await getActiveSeason();
-    expect(after).not.toBeNull();
-    expect(after!.id).not.toBe(before!.id);
-    // The next season starts exactly where the closed one ended, not at
-    // "now" -- so a late rollover does not shrink the season after it.
-    expect(after!.startsAt).toBe(before!.endsAt);
-
-    // Rolling over again immediately is a no-op: nothing is due yet.
-    expect(await rolloverSeasonIfDue()).toBeNull();
-
-    // The closed season's stats are pruned, not left to accumulate forever --
-    // nothing ever reads a closed season's season_stats again (every query
-    // filters to the active season), so a leftover row here would just be
-    // the memory-mode mirror of the same unbounded-growth problem the
-    // matching DB migration (rollover_season_prunes_season_stats) fixes.
-    const remaining = [...globalThis.__riverRoomSeasonStats!.values()]
-      .filter((row) => row.seasonId === closedId);
-    expect(remaining).toHaveLength(0);
+    const heroStanding = await getLifetimeStats(hero.id);
+    const rivalStanding = await getLifetimeStats(rival.id);
+    expect(heroStanding?.totalChipsWon).toBe(100_000); // only the win counts
+    expect(heroStanding?.netProfit).toBe(99_800); // +99,900 then -100
+    expect(rivalStanding?.totalChipsWon).toBe(99_950); // less Gold won...
+    expect(rivalStanding?.netProfit).toBe(99_850); // ...but a higher net profit
   });
 });

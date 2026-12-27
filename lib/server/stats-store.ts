@@ -1,5 +1,4 @@
 import "server-only";
-import { randomUUID } from "crypto";
 import { ensureProfile } from "./profile-store";
 import { adminClient } from "./supabase-admin";
 import type { GameState } from "@/lib/game/types";
@@ -20,14 +19,6 @@ export interface PlayerStats {
   totalChipsWon: number;
 }
 
-export interface SeasonInfo {
-  id: string;
-  startsAt: string;
-  endsAt: string;
-}
-
-export type LeaderboardScope = "lifetime" | "season";
-
 const emptyStats = (profileId: string): PlayerStats => ({
   profileId,
   handsPlayed: 0,
@@ -46,15 +37,9 @@ const emptyStats = (profileId: string): PlayerStats => ({
 // project. globalThis, not module scope, so it survives Next.js's dev-mode
 // module reloads the same way lib/server/game-store.ts's maps do.
 
-interface MemorySeasonStats extends PlayerStats {
-  seasonId: string;
-}
-
 declare global {
   var __riverRoomHandResults: Set<string> | undefined;
   var __riverRoomPlayerStats: Map<string, PlayerStats> | undefined;
-  var __riverRoomSeasons: { id: string; startsAt: number; endsAt: number; archived: boolean }[] | undefined;
-  var __riverRoomSeasonStats: Map<string, MemorySeasonStats> | undefined;
 }
 
 const handResultKeys = globalThis.__riverRoomHandResults ?? new Set<string>();
@@ -62,25 +47,6 @@ globalThis.__riverRoomHandResults = handResultKeys;
 
 const memoryPlayerStats = globalThis.__riverRoomPlayerStats ?? new Map<string, PlayerStats>();
 globalThis.__riverRoomPlayerStats = memoryPlayerStats;
-
-const SEASON_LENGTH_MS = 30 * 24 * 60 * 60 * 1000;
-
-const memorySeasons = globalThis.__riverRoomSeasons ?? [
-  { id: randomUUID(), startsAt: Date.now(), endsAt: Date.now() + SEASON_LENGTH_MS, archived: false },
-];
-globalThis.__riverRoomSeasons = memorySeasons;
-
-const memorySeasonStats = globalThis.__riverRoomSeasonStats ?? new Map<string, MemorySeasonStats>();
-globalThis.__riverRoomSeasonStats = memorySeasonStats;
-
-function memoryActiveSeason() {
-  const now = Date.now();
-  return memorySeasons.find((season) => !season.archived && now >= season.startsAt && now < season.endsAt) ?? null;
-}
-
-function seasonStatsKey(seasonId: string, profileId: string) {
-  return `${seasonId}:${profileId}`;
-}
 
 // ---- recording ------------------------------------------------------------
 
@@ -146,20 +112,6 @@ export async function recordHandStats(state: GameState): Promise<string[]> {
         biggestPotWon: Math.max(current.biggestPotWon, outcome.amountWon),
         totalChipsWon: current.totalChipsWon + outcome.amountWon,
       });
-
-      const season = memoryActiveSeason();
-      if (season) {
-        const sKey = seasonStatsKey(season.id, outcome.profileId);
-        const currentSeason = memorySeasonStats.get(sKey) ?? { ...emptyStats(outcome.profileId), seasonId: season.id };
-        memorySeasonStats.set(sKey, {
-          ...currentSeason,
-          handsPlayed: currentSeason.handsPlayed + 1,
-          handsWon: currentSeason.handsWon + (outcome.won ? 1 : 0),
-          vpipHands: currentSeason.vpipHands + (outcome.vpip ? 1 : 0),
-          netProfit: currentSeason.netProfit + outcome.netProfit,
-          biggestPotWon: Math.max(currentSeason.biggestPotWon, outcome.amountWon),
-        });
-      }
     }
     return outcomes.map((outcome) => outcome.profileId);
   }
@@ -185,21 +137,6 @@ export async function recordHandStats(state: GameState): Promise<string[]> {
 
 // ---- reading ---------------------------------------------------------------
 
-export async function getActiveSeason(): Promise<SeasonInfo | null> {
-  const supabase = adminClient();
-  if (!supabase) {
-    const season = memoryActiveSeason();
-    return season ? { id: season.id, startsAt: new Date(season.startsAt).toISOString(), endsAt: new Date(season.endsAt).toISOString() } : null;
-  }
-  const { data, error } = await supabase
-    .from("seasons")
-    .select("id, starts_at, ends_at")
-    .eq("status", "active")
-    .maybeSingle();
-  if (error) throw new Error(`Could not load the active season: ${error.message}`);
-  return data ? { id: String(data.id), startsAt: String(data.starts_at), endsAt: String(data.ends_at) } : null;
-}
-
 function rowToPlayerStats(row: Record<string, unknown>): PlayerStats {
   return {
     profileId: String(row.profile_id),
@@ -208,88 +145,20 @@ function rowToPlayerStats(row: Record<string, unknown>): PlayerStats {
     vpipHands: Number(row.vpip_hands ?? 0),
     netProfit: Number(row.net_profit),
     biggestPotWon: Number(row.biggest_pot_won),
-    // season_stats has no total_chips_won column; unlock progress is
-    // lifetime-only, so this is 0 for any season-scoped row.
-    totalChipsWon: Number(row.total_chips_won ?? 0),
+    totalChipsWon: Number(row.total_chips_won),
   };
 }
 
-/**
- * Every lifetime player_stats row with at least `minHands` played, for the
- * Global leaderboard's percentile blend (lib/server/leaderboard-store.ts) in
- * memory mode only. Production computes the same filter directly in SQL,
- * inside get_global_leaderboard() (supabase/migrations/
- * 20260820184750_game_leaderboard_stats.sql). Exported rather than read off
- * this module's private global directly, to keep that global an
- * implementation detail of this file alone.
- */
-export function __memoryPlayerStatsForGlobalBlend(minHands: number): PlayerStats[] {
-  return [...memoryPlayerStats.values()].filter((row) => row.handsPlayed >= minHands);
-}
-
-/**
- * A profile's own stats and rank, even when they are well outside the top of
- * the board: "you are #482" is still worth showing on their own profile.
- */
-export async function getPlayerStanding(
-  profileId: string,
-  scope: LeaderboardScope,
-): Promise<{ stats: PlayerStats; rank: number | null } | null> {
+export async function getLifetimeStats(profileId: string): Promise<PlayerStats | null> {
   const supabase = adminClient();
-  if (!supabase) {
-    const stats = scope === "lifetime"
-      ? memoryPlayerStats.get(profileId)
-      : (() => {
-        const season = memoryActiveSeason();
-        return season ? memorySeasonStats.get(seasonStatsKey(season.id, profileId)) : undefined;
-      })();
-    if (!stats) return null;
-    const all = scope === "lifetime"
-      ? [...memoryPlayerStats.values()]
-      : [...memorySeasonStats.values()].filter((row) => row.seasonId === memoryActiveSeason()?.id);
-    // Rank on the same field the board is sorted by: total_chips_won for
-    // lifetime, net_profit for a season.
-    const rank = scope === "lifetime"
-      ? 1 + all.filter((row) => row.totalChipsWon > stats.totalChipsWon).length
-      : 1 + all.filter((row) => row.netProfit > stats.netProfit).length;
-    return { stats, rank };
-  }
-
-  if (scope === "lifetime") {
-    const { data, error } = await supabase
-      .from("player_stats")
-      .select("*")
-      .eq("profile_id", profileId)
-      .maybeSingle();
-    if (error) throw new Error(`Could not load player stats: ${error.message}`);
-    if (!data) return null;
-    const stats = rowToPlayerStats(data);
-    const { count, error: rankError } = await supabase
-      .from("player_stats")
-      .select("profile_id", { count: "exact", head: true })
-      .gt("total_chips_won", stats.totalChipsWon);
-    if (rankError) throw new Error(`Could not compute rank: ${rankError.message}`);
-    return { stats, rank: (count ?? 0) + 1 };
-  }
-
-  const season = await getActiveSeason();
-  if (!season) return null;
+  if (!supabase) return memoryPlayerStats.get(profileId) ?? null;
   const { data, error } = await supabase
-    .from("season_stats")
+    .from("player_stats")
     .select("*")
-    .eq("season_id", season.id)
     .eq("profile_id", profileId)
     .maybeSingle();
-  if (error) throw new Error(`Could not load season stats: ${error.message}`);
-  if (!data) return null;
-  const stats = rowToPlayerStats(data);
-  const { count, error: rankError } = await supabase
-    .from("season_stats")
-    .select("profile_id", { count: "exact", head: true })
-    .eq("season_id", season.id)
-    .gt("net_profit", stats.netProfit);
-  if (rankError) throw new Error(`Could not compute season rank: ${rankError.message}`);
-  return { stats, rank: (count ?? 0) + 1 };
+  if (error) throw new Error(`Could not load player stats: ${error.message}`);
+  return data ? rowToPlayerStats(data) : null;
 }
 
 /**
@@ -300,29 +169,7 @@ export async function getPlayerStanding(
  */
 export async function rolloverSeasonIfDue(): Promise<string | null> {
   const supabase = adminClient();
-  if (!supabase) {
-    const due = memorySeasons.find((season) => !season.archived && Date.now() >= season.endsAt);
-    if (!due) return null;
-    const rows = [...memorySeasonStats.values()]
-      .filter((row) => row.seasonId === due.id)
-      .sort((a, b) => b.netProfit - a.netProfit)
-      .slice(0, 10);
-    // Memory mode has no profile_badges table to mirror; the archive itself
-    // (visible via a future season-results read, once one exists) is enough
-    // for local/dev parity. What matters here is the rollover mechanics: the
-    // season closes and exactly one new one opens.
-    void rows;
-    // Mirrors rollover_season()'s prune: a closed season is never read again
-    // (every query above filters to the active season), so its rows would
-    // otherwise sit in this Map forever, the memory-mode version of the
-    // same unbounded-growth problem the DB migration fixes.
-    for (const [key, row] of memorySeasonStats) {
-      if (row.seasonId === due.id) memorySeasonStats.delete(key);
-    }
-    due.archived = true;
-    memorySeasons.push({ id: randomUUID(), startsAt: due.endsAt, endsAt: due.endsAt + SEASON_LENGTH_MS, archived: false });
-    return due.id;
-  }
+  if (!supabase) return null;
   const { data, error } = await supabase.rpc("rollover_season");
   if (error) throw new Error(`Could not roll over the season: ${error.message}`);
   return (data as string | null) ?? null;

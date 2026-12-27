@@ -6,7 +6,7 @@ import { createGame } from "@/lib/game/engine";
 import { listOwnedCosmetics } from "./cosmetics-store";
 import { onHandCompleted } from "./hand-completion";
 import { ensureProfile } from "./profile-store";
-import { getPlayerStanding } from "./stats-store";
+import { getLifetimeStats } from "./stats-store";
 
 /**
  * Same shortcut as avatar-unlocks.test.ts: a real createGame() table, with
@@ -53,8 +53,8 @@ describe("onHandCompleted", () => {
     await onHandCompleted(twoFiftieth);
 
     expect(await listOwnedCosmetics(profile.id)).toContain("character1");
-    const standing = await getPlayerStanding(profile.id, "lifetime");
-    expect(standing?.stats.handsWon).toBe(250);
+    const stats = await getLifetimeStats(profile.id);
+    expect(stats?.handsWon).toBe(250);
   }, 20_000);
 
   it("is safe to run twice for the same hand", async () => {
@@ -77,8 +77,8 @@ describe("onHandCompleted", () => {
     // stats nor the award may be applied a second time.
     await onHandCompleted(state);
 
-    const standing = await getPlayerStanding(profile.id, "lifetime");
-    expect(standing?.stats.handsPlayed).toBe(250);
+    const stats = await getLifetimeStats(profile.id);
+    expect(stats?.handsPlayed).toBe(250);
     const owned = await listOwnedCosmetics(profile.id);
     expect(owned.filter((id) => id === "character1")).toHaveLength(1);
   }, 20_000);
@@ -101,8 +101,8 @@ describe("onHandCompleted", () => {
 
     // The stats half ran before the unlock half failed, and a best-effort
     // sibling failing must not roll it back -- the hand really was played.
-    const standing = await getPlayerStanding(profile.id, "lifetime");
-    expect(standing?.stats.handsPlayed).toBe(1);
+    const stats = await getLifetimeStats(profile.id);
+    expect(stats?.handsPlayed).toBe(1);
   });
 
   it("keeps the stats it already wrote when the achievement check fails, and still reports the failure", async () => {
@@ -124,8 +124,8 @@ describe("onHandCompleted", () => {
     // Same isolation guarantee as the avatar-unlock sibling above: a
     // best-effort achievement check failing must not roll back the stats
     // write, and must not skip the avatar-unlock sibling either.
-    const standing = await getPlayerStanding(profile.id, "lifetime");
-    expect(standing?.stats.handsPlayed).toBe(1);
+    const stats = await getLifetimeStats(profile.id);
+    expect(stats?.handsPlayed).toBe(1);
   });
 });
 

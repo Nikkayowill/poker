@@ -1,5 +1,5 @@
 import "server-only";
-import { isHeadToHeadGame, leaderboardGame } from "@/lib/leaderboard/contract";
+import { HEAD_TO_HEAD_GAMES } from "@/lib/leaderboard/contract";
 import { adminClient } from "./supabase-admin";
 
 /**
@@ -32,13 +32,6 @@ export interface HeadToHeadRecord {
   /** Positive is an active win streak against this opponent, negative a losing one. */
   currentStreak: number;
   bestStreak: number;
-}
-
-/** One opponent's totals, plus the per-game split behind them. */
-export interface HeadToHeadSummary extends HeadToHeadRecord {
-  opponentId: string;
-  /** Only games the two have actually finished together, most played first. */
-  games: (HeadToHeadRecord & { gameId: string; label: string })[];
 }
 
 type Outcome = "win" | "loss" | "draw";
@@ -148,7 +141,7 @@ export async function recordHeadToHeadDuel(
   players: [string, string],
   winnerSeat: 0 | 1 | null,
 ): Promise<void> {
-  if (!isHeadToHeadGame(gameId)) return;
+  if (!HEAD_TO_HEAD_GAMES.has(gameId)) return;
   if (players[0] === players[1]) return;
   try {
     await applyResult(
@@ -175,7 +168,7 @@ export async function recordHeadToHeadTable(
   participantIds: string[],
   winnerId: string,
 ): Promise<void> {
-  if (!isHeadToHeadGame(gameId)) return;
+  if (!HEAD_TO_HEAD_GAMES.has(gameId)) return;
   const opponents = [...new Set(participantIds)].filter((id) => id !== winnerId);
   if (opponents.length === 0) return;
   try {
@@ -287,65 +280,25 @@ export async function listRecentOpponentIds(profileId: string, limit: number): P
 }
 
 /**
- * The caller's record against each of `opponentIds`, totalled across games
- * and split per game.
- *
- * Opponents with no shared history are simply absent from the map: a
- * friend you have never played is not an 0-0 record, it is no record. The
- * friends board fills that in as "No games yet"; the drawer's badge just
- * doesn't draw.
- *
- * The overall `currentStreak` is not the sum or the max of the per-game
- * streaks: "you have lost 5 straight to her" has to mean five results in a
- * row across whatever you played, and that ordering is not recoverable from
- * per-game counters. It is only reported when a single game accounts for
- * every result the two of you have; otherwise it is 0 and the per-game rows
- * carry the streaks, which is the honest answer rather than a
- * plausible-looking wrong one.
+ * Totals across games against each opponent; an opponent never played is absent.
+ * `currentStreak` is 0 once two games are in play: the order of results across
+ * games is not recoverable from per-game counters.
  */
-export async function getHeadToHeadSummaries(
-  profileId: string,
-  opponentIds: string[],
-): Promise<Map<string, HeadToHeadSummary>> {
-  const summaries = new Map<string, HeadToHeadSummary>();
-  const rows = await rowsFor(profileId, opponentIds);
-
-  for (const row of rows) {
-    const contract = leaderboardGame(row.gameId);
-    if (!contract || played(row.record) === 0) continue;
-    const summary = summaries.get(row.opponentId) ?? {
-      opponentId: row.opponentId,
-      ...emptyRecord(),
-      games: [],
-    };
-    summary.wins += row.record.wins;
-    summary.losses += row.record.losses;
-    summary.draws += row.record.draws;
-    summary.bestStreak = Math.max(summary.bestStreak, row.record.bestStreak);
-    summary.games.push({ ...row.record, gameId: row.gameId, label: contract.label });
-    summaries.set(row.opponentId, summary);
-  }
-
-  for (const summary of summaries.values()) {
-    summary.games.sort((a, b) => played(b) - played(a) || a.label.localeCompare(b.label));
-    summary.currentStreak = summary.games.length === 1 ? summary.games[0].currentStreak : 0;
-  }
-  return summaries;
-}
-
-/** Totals only, flattened for callers that show a badge rather than a board (the friends drawer). */
 export async function getHeadToHeadRecords(
   profileId: string,
   opponentIds: string[],
 ): Promise<Map<string, HeadToHeadRecord>> {
-  const summaries = await getHeadToHeadSummaries(profileId, opponentIds);
-  return new Map(
-    [...summaries].map(([opponentId, summary]) => [opponentId, {
-      wins: summary.wins,
-      losses: summary.losses,
-      draws: summary.draws,
-      currentStreak: summary.currentStreak,
-      bestStreak: summary.bestStreak,
-    }]),
-  );
+  const totals = new Map<string, HeadToHeadRecord>();
+  for (const { opponentId, gameId, record } of await rowsFor(profileId, opponentIds)) {
+    if (!HEAD_TO_HEAD_GAMES.has(gameId) || played(record) === 0) continue;
+    const total = totals.get(opponentId);
+    totals.set(opponentId, total ? {
+      wins: total.wins + record.wins,
+      losses: total.losses + record.losses,
+      draws: total.draws + record.draws,
+      currentStreak: 0,
+      bestStreak: Math.max(total.bestStreak, record.bestStreak),
+    } : { ...record });
+  }
+  return totals;
 }

@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { applyPlayerAction, createGame, createHeadsUpGame } from "@/lib/game/engine";
 import type { Card } from "@/lib/game/types";
 import { TIER_CONFIG, type StakesTier } from "@/lib/game/tiers";
-import { getPlayerStanding } from "./stats-store";
+import { getLifetimeStats } from "./stats-store";
 import { ensureProfile } from "./profile-store";
 import { joinSitAndGoTable, openSitAndGoTable, readSitAndGoTableById } from "./sit-and-go-service";
 import { openHeadsUpQuickPlay, readHeadsUpTableById } from "./heads-up-service";
@@ -182,8 +182,8 @@ describe("stats recording through the real advance path (memory mode)", () => {
 
     const { ensureProfile } = await import("./profile-store");
     const profile = await ensureProfile(token);
-    const standing = await getPlayerStanding(profile.id, "lifetime");
-    expect(standing?.stats.handsPlayed).toBe(1);
+    const stats = await getLifetimeStats(profile.id);
+    expect(stats?.handsPlayed).toBe(1);
   });
 });
 

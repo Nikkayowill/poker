@@ -2,7 +2,7 @@ import { randomUUID } from "crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as gameStore from "./game-store";
 import { createStoredGame, getStoredGame } from "./game-store";
-import { __resetLeaderboardMemory, getGameLeaderboard } from "./leaderboard-store";
+import { __leaderboardStatsForTest, __resetLeaderboardMemory } from "./leaderboard-store";
 import { adjustGold, creditGoldByProfileLedgered, ensureProfile } from "./profile-store";
 import {
   joinSitAndGoTable,
@@ -449,11 +449,10 @@ describe("per-game leaderboard stats", () => {
       await settleSitAndGoIfFinished(game);
     }
 
-    const board = await getGameLeaderboard("sit-and-go", 10);
-    expect(board).toHaveLength(6);
-    const totalRecords = board.reduce((sum, row) => sum + row.stats.wins + row.stats.losses, 0);
+    const board = players.map((p) => __leaderboardStatsForTest(p.id, "sit-and-go")!);
+    const totalRecords = board.reduce((sum, row) => sum + row.wins + row.losses, 0);
     expect(totalRecords).toBe(3 * 6);
-    expect(board.reduce((sum, row) => sum + row.stats.wins, 0)).toBe(3);
+    expect(board.reduce((sum, row) => sum + row.wins, 0)).toBe(3);
   });
 });
 

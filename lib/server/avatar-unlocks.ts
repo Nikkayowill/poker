@@ -1,7 +1,7 @@
 import "server-only";
 import { avatarCosmetics } from "@/lib/cosmetics/catalog";
 import { awardCosmetic, listOwnedCosmetics } from "./cosmetics-store";
-import { getPlayerStanding } from "./stats-store";
+import { getLifetimeStats } from "./stats-store";
 
 const unlockable = avatarCosmetics.filter((item) => item.unlock);
 
@@ -22,15 +22,15 @@ export async function checkAvatarUnlocks(profileIds: string[]): Promise<void> {
   // mirrors this exactly: every profile's reads and grants are independent
   // of every other profile's, so there is nothing to serialize between them.
   await Promise.all(profileIds.map(async (profileId) => {
-    const standing = await getPlayerStanding(profileId, "lifetime");
-    if (!standing) return;
+    const stats = await getLifetimeStats(profileId);
+    if (!stats) return;
     const owned = await listOwnedCosmetics(profileId);
     for (const item of unlockable) {
       if (owned.includes(item.id)) continue;
       const unlock = item.unlock!;
       const met = "handsWon" in unlock
-        ? standing.stats.handsWon >= unlock.handsWon
-        : standing.stats.totalChipsWon >= unlock.chipsWon;
+        ? stats.handsWon >= unlock.handsWon
+        : stats.totalChipsWon >= unlock.chipsWon;
       if (met) await awardCosmetic(profileId, item.id);
     }
   }));

@@ -4,7 +4,7 @@ import { listOwnedCosmetics } from "@/lib/server/cosmetics-store";
 import { ensureProfile } from "@/lib/server/profile-store";
 import { enforceRateLimit } from "@/lib/server/rate-limit";
 import { readSessionToken } from "@/lib/server/session";
-import { getPlayerStanding } from "@/lib/server/stats-store";
+import { getLifetimeStats } from "@/lib/server/stats-store";
 import { publicErrorMessage } from "@/lib/server/public-error";
 
 export const runtime = "nodejs";
@@ -37,16 +37,16 @@ export async function GET(request: NextRequest) {
       });
     }
     const profile = await ensureProfile(token);
-    const [owned, standing] = await Promise.all([
+    const [owned, stats] = await Promise.all([
       listOwnedCosmetics(profile.id, { adminBadge: profile.adminBadge }),
-      getPlayerStanding(profile.id, "lifetime"),
+      getLifetimeStats(profile.id),
     ]);
     return NextResponse.json({
       cosmetics: profile.adminBadge ? cosmetics : cosmetics.filter((item) => !item.adminOnly),
       owned,
       equipped: profile.equipped,
       profile,
-      stats: standing?.stats ?? { handsWon: 0, totalChipsWon: 0 },
+      stats: stats ?? { handsWon: 0, totalChipsWon: 0 },
     });
   } catch (error) {
     const message = publicErrorMessage(error, "Could not load the collection.");

@@ -11,7 +11,7 @@ import {
   resignDuelMatch,
 } from "./pvp-match-service";
 import { __resetHeadToHeadMemory, getHeadToHeadRecords } from "./head-to-head-store";
-import { __resetLeaderboardMemory, getGameLeaderboard } from "./leaderboard-store";
+import { __leaderboardStatsForTest, __resetLeaderboardMemory } from "./leaderboard-store";
 import { __resetPvpChallengesForTest } from "./pvp-challenge-store";
 import { __resetPvpMatchesForTest } from "./pvp-match-store";
 import { adjustGold, ensureProfile, setUnlimitedGold } from "./profile-store";
@@ -496,11 +496,8 @@ describe("per-game leaderboard stats", () => {
     await resignDuelMatch(t.a.token, match.id); // this time b wins
 
     // Below chess's minSample (3) until this third result lands.
-    const board = await getGameLeaderboard("chess", 10);
-    const rowA = board.find((row) => row.profileId === t.a.id)!;
-    const rowB = board.find((row) => row.profileId === t.b.id)!;
-    expect(rowA.stats).toMatchObject({ wins: 2, losses: 1 });
-    expect(rowB.stats).toMatchObject({ wins: 1, losses: 2 });
+    expect(__leaderboardStatsForTest(t.a.id, "chess")).toMatchObject({ wins: 2, losses: 1 });
+    expect(__leaderboardStatsForTest(t.b.id, "chess")).toMatchObject({ wins: 1, losses: 2 });
   });
 });
 

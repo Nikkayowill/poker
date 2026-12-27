@@ -16,7 +16,7 @@ import {
 } from "./heads-up-service";
 import { __resetHeadsUpTablesForTest, claimHeadsUpSeat } from "./heads-up-store";
 import { __resetHeadToHeadMemory, getHeadToHeadRecords } from "./head-to-head-store";
-import { __resetLeaderboardMemory, getGameLeaderboard } from "./leaderboard-store";
+import { __leaderboardStatsForTest, __resetLeaderboardMemory } from "./leaderboard-store";
 import * as profileStore from "./profile-store";
 import { adjustGold, creditGoldByProfileLedgered, ensureProfile } from "./profile-store";
 
@@ -397,11 +397,8 @@ describe("playing a match to completion", () => {
         await settleHeadsUpIfFinished(finished);
       }
 
-      const board = await getGameLeaderboard("heads-up", 10);
-      const aRow = board.find((row) => row.profileId === a.id);
-      expect(aRow?.stats.wins).toBe(3);
-      const bRow = board.find((row) => row.profileId === b.id);
-      expect(bRow?.stats.losses).toBe(3);
+      expect(__leaderboardStatsForTest(a.id, "heads-up")?.wins).toBe(3);
+      expect(__leaderboardStatsForTest(b.id, "heads-up")?.losses).toBe(3);
     });
   });
 });

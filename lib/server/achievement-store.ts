@@ -12,7 +12,7 @@ import { awardCosmetic } from "./cosmetics-store";
 import { createNotification } from "./notifications-store";
 import { creditGoldByProfile } from "./profile-store";
 import { getProgression } from "./progression-store";
-import { getPlayerStanding, type PlayerStats } from "./stats-store";
+import { getLifetimeStats, type PlayerStats } from "./stats-store";
 import { adminClient } from "./supabase-admin";
 import { createTtlCache } from "./ttl-cache";
 
@@ -216,18 +216,18 @@ async function readCounters(profileId: string, metrics: string[]): Promise<Map<s
 /** What this profile currently stands at against one definition's metric. */
 function currentValueFor(
   definition: AchievementDefinition,
-  standing: { stats: PlayerStats } | null,
+  stats: PlayerStats | null,
   tier: number | null,
   counters: Map<string, number>,
 ): number {
   if (definition.sourceKind === "stat") {
-    if (!standing) return 0;
+    if (!stats) return 0;
     switch (definition.metric) {
-      case "hands_played": return standing.stats.handsPlayed;
-      case "hands_won": return standing.stats.handsWon;
-      case "net_profit": return standing.stats.netProfit;
-      case "biggest_pot_won": return standing.stats.biggestPotWon;
-      case "total_chips_won": return standing.stats.totalChipsWon;
+      case "hands_played": return stats.handsPlayed;
+      case "hands_won": return stats.handsWon;
+      case "net_profit": return stats.netProfit;
+      case "biggest_pot_won": return stats.biggestPotWon;
+      case "total_chips_won": return stats.totalChipsWon;
       default: return 0;
     }
   }
@@ -239,20 +239,20 @@ function currentValueFor(
 async function readSources(
   profileId: string,
   definitions: AchievementDefinition[],
-): Promise<{ standing: { stats: PlayerStats } | null; tier: number | null; counters: Map<string, number> }> {
+): Promise<{ stats: PlayerStats | null; tier: number | null; counters: Map<string, number> }> {
   const needsStat = definitions.some((definition) => definition.sourceKind === "stat");
   const needsLive = definitions.some((definition) => definition.sourceKind === "live");
   const counterMetrics = [...new Set(
     definitions.filter((definition) => definition.sourceKind === "counter").map((definition) => definition.metric),
   )];
 
-  const [standing, tier, counters] = await Promise.all([
-    needsStat ? getPlayerStanding(profileId, "lifetime") : Promise.resolve(null),
+  const [stats, tier, counters] = await Promise.all([
+    needsStat ? getLifetimeStats(profileId) : Promise.resolve(null),
     needsLive ? getProgression(profileId).then((progression) => progression.tier.number) : Promise.resolve(null),
     readCounters(profileId, counterMetrics),
   ]);
 
-  return { standing, tier, counters };
+  return { stats, tier, counters };
 }
 
 /** Where the player stands on every achievement, unlocked or not. */
@@ -261,7 +261,7 @@ export async function getAchievementsView(profileId: string, now: Date = new Dat
   const [granted, sources] = await Promise.all([grantedCodes(profileId), readSources(profileId, catalog)]);
 
   const achievements: AchievementView[] = catalog.map((definition) => {
-    const current = currentValueFor(definition, sources.standing, sources.tier, sources.counters);
+    const current = currentValueFor(definition, sources.stats, sources.tier, sources.counters);
     const unlockedAt = granted.get(definition.code) ?? null;
     return {
       code: definition.code,
@@ -353,7 +353,7 @@ export async function checkAchievements(profileIds: string[], now: Date = new Da
 
     const sources = await readSources(profileId, remaining);
     for (const definition of remaining) {
-      const current = currentValueFor(definition, sources.standing, sources.tier, sources.counters);
+      const current = currentValueFor(definition, sources.stats, sources.tier, sources.counters);
       if (current >= definition.threshold) await grantOne(profileId, definition, now);
     }
   }));

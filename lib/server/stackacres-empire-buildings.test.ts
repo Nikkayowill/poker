@@ -1,10 +1,11 @@
 import { randomUUID } from "crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { EMPIRE_BUILDINGS, EMPIRE_MAP, buildingTiles, isPlaced, placementProblem, type PlacedEmpireBuilding } from "@/lib/stackacres/empire-buildings";
+import { EMPIRE_BUILDINGS, EMPIRE_MAP, buildingTiles, isPlaced, placementProblem, placementProblemForArea, type PlacedEmpireBuilding } from "@/lib/stackacres/empire-buildings";
 import { FAR_FIELD_MAP_X, isFarFieldHoeable } from "@/lib/stackacres/far-field-ground";
 import { farFieldObstacleKeys } from "@/lib/stackacres/far-field-obstacles";
 import { isFenceableMapTile } from "@/lib/stackacres/fences";
 import { mapToSoilTile } from "@/lib/stackacres/hoeable";
+import { SPRINKLER_KINDS } from "@/lib/stackacres/sprinklers";
 import * as profileStore from "./profile-store";
 import { adjustGold, ensureProfile, setUnlimitedGold } from "./profile-store";
 import * as buildingStore from "./stackacres-empire-building-store";
@@ -17,11 +18,14 @@ import { layoutFingerprint } from "@/lib/stackacres/empire-buildings";
 import {
   StackAcresRequestError,
   buyEmpireBuilding,
+  buyStackAcresGuardDog,
   buyStackAcresStock,
   pickUpOwnedEmpireBuilding,
   placeOwnedEmpireBuilding,
+  placeStackAcresAnimal,
   placeStackAcresFencePiece,
   placeStackAcresSoilTile,
+  placeStackAcresSprinklerPiece,
   readStackAcres,
 } from "./stackacres-service";
 import { __resetStackAcresFencesForTest } from "./stackacres-fence-store";
@@ -239,6 +243,52 @@ describe("a coop's first hen", () => {
   });
 });
 
+describe("buildings on the Homestead", () => {
+  // Open lawn south of the barn.
+  const at = { tx: 39, ty: 32 };
+  const inside = { tx: 40, ty: 33 };
+  const sheepOf = (view: { units: { id: string; stock: string }[] }) => view.units.find((unit) => unit.stock === "pig")!;
+
+  it("lets nothing be dug, laid or set down inside one", async () => {
+    const { token, id } = await player();
+    await adjustStackAcresInventory(id, "stone", 50);
+    await buyEmpireBuilding(token, { kind: "doghouse", area: "homestead", ...inside }, T0);
+    const sheep = sheepOf(await buyStackAcresStock(token, { stock: "pig" }, T0));
+    const { gold } = await purse(token, id);
+
+    await expect(placeStackAcresSoilTile(token, mapToSoilTile(inside.tx, inside.ty), T0)).rejects.toThrow("A building is in the way.");
+    await expect(placeStackAcresFencePiece(token, inside, T0)).rejects.toThrow("A building is in the way.");
+    await expect(placeStackAcresAnimal(token, { unitId: sheep.id, ...inside }, T0)).rejects.toThrow("A building is in the way.");
+    await expect(placeStackAcresSprinklerPiece(token, { ...mapToSoilTile(inside.tx, inside.ty), kind: SPRINKLER_KINDS[0] }, T0)).rejects.toThrow("A building is in the way.");
+    await expect(buyStackAcresGuardDog(token, inside, T0)).rejects.toThrow(/already standing/);
+    expect((await purse(token, id)).gold).toBe(gold);
+  });
+
+  it("won't go down on a fence or on an animal, and takes nothing for trying", async () => {
+    const { token, id } = await player();
+    await adjustStackAcresInventory(id, "straw", 12);
+    const sheep = sheepOf(await buyStackAcresStock(token, { stock: "pig" }, T0));
+    await placeStackAcresAnimal(token, { unitId: sheep.id, ...inside }, T0);
+    const before = await purse(token, id);
+    await expect(buyEmpireBuilding(token, { kind: "coop", area: "homestead", ...at }, T0)).rejects.toThrow(/standing there/);
+    expect(await purse(token, id)).toEqual(before);
+    await placeStackAcresAnimal(token, { unitId: sheep.id, tx: 45, ty: 33 }, T0);
+    await placeStackAcresFencePiece(token, inside, T0);
+    await expect(buyEmpireBuilding(token, { kind: "coop", area: "homestead", ...at }, T0)).rejects.toThrow(/standing there/);
+  });
+
+  it("doesn't get in the way on the Far Field at the same tile", async () => {
+    const { token } = await player();
+    let open: { fx: number; fy: number } | null = null;
+    for (let fy = 20; fy < 40 && !open; fy++) for (let fx = 30; fx < 60 && !open; fx++) {
+      if (isFarFieldHoeable(fx, fy) && placementProblemForArea("homestead", "doghouse", fx, fy, []) === null) open = { fx, fy };
+    }
+    await buyEmpireBuilding(token, { kind: "doghouse", area: "homestead", tx: open!.fx, ty: open!.fy }, T0);
+    const view = await placeStackAcresSoilTile(token, mapToSoilTile(FAR_FIELD_MAP_X + open!.fx, open!.fy), T0);
+    expect(view.soilTiles).toHaveLength(1);
+  });
+});
+
 describe("the Far Field's counts", () => {
   it("shows the Wood and Wheat the barn really holds", async () => {
     const { token, id } = await player();
@@ -289,7 +339,7 @@ describe("beds on the Far Field", () => {
     const [under] = buildingTiles("barn", at.tx, at.ty);
     await placeStackAcresSoilTile(token, bedAt(under.tx, under.ty), T0);
     const before = await purse(token, id);
-    await expect(buyEmpireBuilding(token, { kind: "barn", ...at }, T0)).rejects.toThrow("Clear the beds and paths there first.");
+    await expect(buyEmpireBuilding(token, { kind: "barn", ...at }, T0)).rejects.toThrow("Something is standing there. Clear it first.");
     // Refused up front: nothing was taken.
     expect(await purse(token, id)).toEqual(before);
   });

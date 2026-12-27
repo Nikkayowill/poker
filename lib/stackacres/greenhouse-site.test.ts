@@ -16,7 +16,7 @@ import {
   type GreenhouseSite,
 } from "./greenhouse-site";
 
-const EMPTY: GreenhouseGround = { beds: new Set(), fences: new Set(), animals: new Set() };
+const EMPTY: GreenhouseGround = { beds: new Set(), fences: new Set(), animals: new Set(), buildings: new Set<string>() };
 const sitesWhereItMayStand = (ground: GreenhouseGround = EMPTY): GreenhouseSite[] => {
   const sites: GreenhouseSite[] = [];
   for (let ty = 0; ty < HOMESTEAD_MAP_HEIGHT; ty++) {

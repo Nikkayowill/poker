@@ -39,11 +39,12 @@ Keep invitations and public release separate from the playtest.
 
 ## Livestock and hunting, asked for on 27 December
 
-Kayo asked for big upgrades to both, so they are an exception to the no new gameplay rule. Each is its own pull request with no database change, so either can go out before or after the playtest. Which one is Kayo's choice.
+Kayo asked for big upgrades to both, so they are an exception to the no new gameplay rule. Neither changes the database, a price or a yield, so either can go out before or after the playtest. Which one is Kayo's choice. #965 includes #964, so one preview plays both. Merge #964 first. What comes after them is in the [roadmap](stackacres-living-world-roadmap.md).
 
 | Work | Branch | State |
 |---|---|---|
 | Animals that behave like animals, and rounding them up on foot. [Design](stackacres-livestock-design.md) | `feat/stackacres-living-herd` | Built, waiting for Kayo to play it |
+| The hunt as a full mini game: trail, stalk, shot and score. [Design](stackacres-hunting-design.md) | `feat/stackacres-big-hunt` | Built, waiting for Kayo to play it |
 
 ## Homecoming · art/acres-homecoming-sound
 

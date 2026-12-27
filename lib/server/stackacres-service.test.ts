@@ -125,7 +125,7 @@ import {
 import { HUNTING_TAG_PRICE } from "@/lib/stackacres/hunting-tags";
 import { HOMESTEAD_CAT_GOLD } from "@/lib/stackacres/pets";
 import { withStackAcresSaveSlot } from "./stackacres-save-slot-context";
-import { sweetSpotMs } from "@/lib/stackacres/hunt-aim";
+import { DRAW_MS, driftFor, flightMsFor, markFor, quarryAt, quarryBeats, swayAt } from "@/lib/stackacres/hunt-shot";
 import { STACKACRES_DAY_MS, STACKACRES_HOUR_MS, WAKE_HOUR, growDayAt } from "@/lib/stackacres/clock";
 import { sownCrop } from "@/lib/stackacres/crop-days";
 import { ENERGY_MAX, ENERGY_REGEN_CAP, FISHING_CAST_ENERGY, HUNTING_STALK_ENERGY, TOO_TIRED_TO_FISH, TOO_TIRED_TO_HUNT, energyAt } from "@/lib/stackacres/energy";
@@ -5794,25 +5794,29 @@ describe("the guard dog", () => {
 });
 
 describe("hunting", () => {
-  /** Forces what the woods roll: the species roll first, then grown or young. */
-  function woodsRoll(species: "rabbit" | "deer", mature: boolean) {
-    const speciesRoll = species === "rabbit" ? 0.1 : 0.8;
-    randomSpy = vi.spyOn(Math, "random").mockReturnValueOnce(speciesRoll).mockReturnValueOnce(mature ? 0.1 : 0.95);
+  /** Forces whose trail he picks up. */
+  function woodsRoll(species: "rabbit" | "deer") {
+    randomSpy = vi.spyOn(Math, "random").mockReturnValueOnce(species === "rabbit" ? 0.1 : 0.9);
     return randomSpy;
   }
   let randomSpy: ReturnType<typeof vi.spyOn> | null = null;
   const hasTags = async (id: string) => (await readStackAcresInventory(id)).hunting_tag ?? 0;
 
-  /** A started stalk, its own hand steady on the sweet spot, a day on the clock. */
-  async function cleanShotFor(token: string, id: string, hold: boolean) {
-    woodsRoll("deer", true);
+  /** A started hunt on a deer, the arrow a steady hand would loose, and when it would be reported. */
+  async function deerInSight(token: string) {
+    woodsRoll("deer");
     const started = await startStackAcresHunt(token, { assist: false }, T0);
     randomSpy?.mockRestore();
     const info = started.huntStarted!;
-    const releaseMs = sweetSpotMs();
-    const holdStartMs = hold ? releaseMs - 1_400 : null;
-    const later = new Date(T0.getTime() + releaseMs + 5_000);
-    return { info, releaseMs, holdStartMs, later, id };
+    const stalk = 80;
+    const params = { ...info, stalk };
+    const releaseMs = 3_000;
+    const pressMs = releaseMs - DRAW_MS - 200;
+    const at = quarryAt(params, quarryBeats(params), releaseMs + flightMsFor(params), null);
+    const mark = markFor(params);
+    const sway = swayAt(params, releaseMs, releaseMs - pressMs);
+    const arrow = { pressMs, releaseMs, x: at.x + mark.x * at.facing - driftFor(params) - sway.x, y: mark.y - sway.y };
+    return { shot: { attemptId: info.attemptId, stalk, arrows: [arrow] }, arrow, later: new Date(T0.getTime() + releaseMs + 5_000) };
   }
 
   afterEach(() => {
@@ -5863,73 +5867,60 @@ describe("hunting", () => {
 
   it("spends energy on a real stalk and refuses a tired hunter with nothing charged", async () => {
     const { token, id } = await funded();
-    woodsRoll("rabbit", true);
+    woodsRoll("rabbit");
     const started = await startStackAcresHunt(token, { assist: false }, T0);
     expect(started.energy.level).toBe(ENERGY_MAX - HUNTING_STALK_ENERGY);
-    expect(started.huntStarted).toMatchObject({ species: "rabbit", mature: true, weapon: "bow", assist: false });
+    expect(started.huntStarted).toMatchObject({ species: "rabbit", weapon: "bow", assist: false });
     expect(started.huntStarted?.attemptId).toBeDefined();
 
     await writeStackAcresEnergy(id, (await readStackAcresEnergy(id))!.version, {
       level: HUNTING_STALK_ENERGY - 1,
       updatedAt: T0.toISOString(),
     });
-    woodsRoll("rabbit", true);
+    woodsRoll("rabbit");
     await expect(startStackAcresHunt(token, { assist: false }, T0)).rejects.toThrow(TOO_TIRED_TO_HUNT);
   });
 
-  it("shows a young animal and charges nothing, then keeps the woods quiet for a moment", async () => {
+  it("trails only rabbits with no tag in the pack", async () => {
     const { token } = await funded();
-    woodsRoll("rabbit", false);
+    woodsRoll("deer");
     const started = await startStackAcresHunt(token, { assist: false }, T0);
-    expect(started.huntStarted?.blocked).toMatch(/too young/i);
-    expect(started.huntStarted?.attemptId).toBeUndefined();
-    expect(started.energy.level).toBe(ENERGY_MAX);
-    await expect(startStackAcresHunt(token, { assist: false }, T0)).rejects.toMatchObject({ status: 409 });
-    const later = new Date(T0.getTime() + 30_000);
-    woodsRoll("rabbit", true);
-    await expect(startStackAcresHunt(token, { assist: false }, later)).resolves.toBeDefined();
-  });
-
-  it("refuses grown big game with no tag, and charges nothing for the sighting", async () => {
-    const { token } = await funded();
-    woodsRoll("deer", true);
-    const deer = await startStackAcresHunt(token, { assist: false }, T0);
-    expect(deer.huntStarted?.blocked).toMatch(/Hunting Tag/);
-    expect(deer.energy.level).toBe(ENERGY_MAX);
+    expect(started.huntStarted?.species).toBe("rabbit");
   });
 
   it("lands a clean deer shot: game meat, a pelt, Hunting XP, and the tag used once", async () => {
     const { token, id } = await funded();
     await buyStackAcresHuntingTag(token, T0);
-    const { info, releaseMs, holdStartMs, later } = await cleanShotFor(token, id, true);
-    const shot = await takeStackAcresShot(token, { attemptId: info.attemptId!, releaseMs, holdStartMs }, later);
-    expect(shot.shot?.species).toBe("deer");
-    expect(shot.shot?.harvest?.pelts).toBe(1);
+    const gold = await balance(token);
+    const { shot, later } = await deerInSight(token);
+    const result = await takeStackAcresShot(token, shot, later);
+    expect(result.shot).toMatchObject({ species: "deer", zone: "prime", stalk: 80, harvest: { item: "prime_venison", quantity: 3, pelts: 1 } });
+    expect(result.shot!.shot).toBeGreaterThan(90);
     const shelf = await readStackAcresInventory(id);
-    expect((shelf.meat ?? 0) + (shelf.prime_venison ?? 0)).toBe(3);
+    expect(shelf.prime_venison ?? 0).toBe(3);
     expect(shelf.pelt ?? 0).toBe(1);
     expect(shelf.hunting_tag ?? 0).toBe(0);
-    expect(shot.shot!.xp).toBeGreaterThan(0);
-    expect((await readStackAcresSkillXp(id)).hunting).toBe(shot.shot!.xp);
+    expect(result.shot!.xp).toBeGreaterThan(0);
+    expect((await readStackAcresSkillXp(id)).hunting).toBe(result.shot!.xp);
+    expect(await balance(token)).toBe(gold);
   });
 
   it("settles a shot once: a replay of the same attempt finds the hunt over", async () => {
     const { token, id } = await funded();
     await buyStackAcresHuntingTag(token, T0);
-    const { info, releaseMs, holdStartMs, later } = await cleanShotFor(token, id, true);
-    await takeStackAcresShot(token, { attemptId: info.attemptId!, releaseMs, holdStartMs }, later);
+    const { shot, later } = await deerInSight(token);
+    await takeStackAcresShot(token, shot, later);
     const shelf = await readStackAcresInventory(id);
-    await expect(
-      takeStackAcresShot(token, { attemptId: info.attemptId!, releaseMs, holdStartMs }, later),
-    ).rejects.toMatchObject({ status: 409 });
+    await expect(takeStackAcresShot(token, shot, later)).rejects.toMatchObject({ status: 409 });
     expect(await readStackAcresInventory(id)).toEqual(shelf);
   });
 
-  it("spooks on a release in the red: nothing credited, the tag kept, the woods quiet", async () => {
+  it("goes wide without hurting it: nothing credited, the tag kept, the woods quiet", async () => {
     const { token, id } = await funded();
     await buyStackAcresHuntingTag(token, T0);
-    const { info, later } = await cleanShotFor(token, id, false);
-    const result = await takeStackAcresShot(token, { attemptId: info.attemptId!, releaseMs: 800, holdStartMs: null }, later);
+    const { shot, arrow, later } = await deerInSight(token);
+    const result = await takeStackAcresShot(token, { ...shot, arrows: [{ ...arrow, y: arrow.y + 60 }] }, later);
+    expect(result.shot).toMatchObject({ zone: "miss", shot: 0, xp: 0 });
     expect(result.shot?.spooked).toBeDefined();
     expect(result.shot?.harvest).toBeUndefined();
     const shelf = await readStackAcresInventory(id);
@@ -5940,38 +5931,32 @@ describe("hunting", () => {
     await expect(startStackAcresHunt(token, { assist: false }, later)).rejects.toMatchObject({ status: 409 });
   });
 
-  it("will not take a shot reported faster than the stalk could have gone", async () => {
+  it("will not take a shot faster than hands, or than the stalk could have gone", async () => {
     const { token, id } = await funded();
     await buyStackAcresHuntingTag(token, T0);
-    const { info, releaseMs, holdStartMs } = await cleanShotFor(token, id, true);
-    await expect(
-      takeStackAcresShot(token, { attemptId: info.attemptId!, releaseMs, holdStartMs }, T0),
-    ).rejects.toMatchObject({ status: 400 });
+    const { shot, arrow, later } = await deerInSight(token);
+    await expect(takeStackAcresShot(token, shot, T0)).rejects.toMatchObject({ status: 400 });
+    await expect(takeStackAcresShot(token, { ...shot, arrows: [{ ...arrow, pressMs: arrow.releaseMs - 10 }] }, later)).rejects.toMatchObject({ status: 400 });
     expect(await hasTags(id)).toBe(1);
   });
 
   it("will not take a shot for an attempt it never issued, or one that has gone stale", async () => {
     const { token, id } = await funded();
     await buyStackAcresHuntingTag(token, T0);
-    const { info, releaseMs, holdStartMs } = await cleanShotFor(token, id, true);
+    const { shot } = await deerInSight(token);
     await expect(
-      takeStackAcresShot(token, { attemptId: randomUUID(), releaseMs, holdStartMs }, new Date(T0.getTime() + 20_000)),
+      takeStackAcresShot(token, { ...shot, attemptId: randomUUID() }, new Date(T0.getTime() + 20_000)),
     ).rejects.toMatchObject({ status: 409 });
-    const stale = new Date(T0.getTime() + 11 * 60_000);
-    await expect(
-      takeStackAcresShot(token, { attemptId: info.attemptId!, releaseMs, holdStartMs }, stale),
-    ).rejects.toMatchObject({ status: 409 });
+    await expect(takeStackAcresShot(token, shot, new Date(T0.getTime() + 11 * 60_000))).rejects.toMatchObject({ status: 409 });
     expect(await hasTags(id)).toBe(1);
   });
 
   it("lets a stalk be given up for free", async () => {
     const { token, id } = await funded();
     await buyStackAcresHuntingTag(token, T0);
-    const { info, releaseMs, holdStartMs, later } = await cleanShotFor(token, id, true);
+    const { shot, later } = await deerInSight(token);
     await abandonStackAcresHunt(token, later);
-    await expect(
-      takeStackAcresShot(token, { attemptId: info.attemptId!, releaseMs, holdStartMs }, later),
-    ).rejects.toMatchObject({ status: 409 });
+    await expect(takeStackAcresShot(token, shot, later)).rejects.toMatchObject({ status: 409 });
     expect(await hasTags(id)).toBe(1);
   });
 });

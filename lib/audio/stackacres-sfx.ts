@@ -196,6 +196,16 @@ export function storeChimeSound() {
   playFarmVoice("store-chime", 1);
 }
 
+/** The bow coming back. */
+export function bowDrawSound() {
+  playFarmVoice("bow-draw", 0.8);
+}
+
+/** An arrow let go. */
+export function bowLooseSound() {
+  playFarmVoice("bow-loose", 1);
+}
+
 /** The hand bell that calls the herd in. */
 export function herdBellSound() {
   playFarmVoice("farm-bell", 1.3);

@@ -603,10 +603,9 @@ import {
   harvestYield,
   huntingXp,
   isBigGame,
-  rollSighting,
-  whyNotTakeable,
+  rollTrail,
 } from "@/lib/stackacres/hunting";
-import { resolveAim, isCleanShot } from "@/lib/stackacres/hunt-aim";
+import { MISS_WORDS, arrowsProblem, resolveArrows, type Arrow, type ShotParams } from "@/lib/stackacres/hunt-shot";
 import {
   HUNTING_TAG_PRICE,
   HUNTING_TAGS_PER_WEEK,
@@ -4679,12 +4678,11 @@ function huntView(hunt: StoredHunt, gameDay: number, now: Date): HuntView {
   };
 }
 
-/** How long the woods stay quiet after a refused sighting or a spooked shot. */
-const HUNT_REFUSED_QUIET_MS = 20_000;
+/** How long the woods stay quiet after the arrows go wide. */
 const HUNT_SPOOKED_QUIET_MS = 60_000;
 /** A stalk older than this is dropped. */
 const HUNT_ATTEMPT_LIFETIME_MS = 10 * 60_000;
-/** The least a stalk can take on top of the ring's own time. */
+/** The least a stalk can take on top of the shot's own time. */
 const HUNT_MIN_STALK_MS = 2_000;
 
 const WOODS_ARE_STILL = "The woods are still. Give it a moment.";
@@ -4747,11 +4745,9 @@ export async function buyStackAcresHuntingTag(
 }
 
 /**
- * The woods turn up an animal. WHICH one, and whether it is grown, is rolled
- * here and nowhere else, so the browser only ever plays the stalk it is
- * handed. A young animal, or a deer or boar with no tag in the pack, is a
- * sighting and nothing more: it costs no energy, and the woods go quiet
- * for a moment so it cannot be rerolled for free.
+ * He picks up a trail. WHOSE it is is rolled here and nowhere else, by the bow
+ * he carries, the hour, and whether there is a tag in the pack, so the browser
+ * only ever plays the hunt it is handed. It costs a stalk's energy.
  */
 export async function startStackAcresHunt(
   token: string,
@@ -4764,22 +4760,14 @@ export async function startStackAcresHunt(
     throw new StackAcresRequestError(WOODS_ARE_STILL, 409, { round: await snapshots(profile.id, now) });
   }
 
-  const [skills, inventory] = await Promise.all([readStackAcresSkillXp(profile.id), readStackAcresInventory(profile.id)]);
+  const [skills, inventory, clockOffset] = await Promise.all([
+    readStackAcresSkillXp(profile.id),
+    readStackAcresInventory(profile.id),
+    readStackAcresClockOffset(profile.id),
+  ]);
   const level = levelForXp(skills.hunting);
   const weapon = bestWeapon(skills);
-  const sighting = rollSighting(weapon);
-  const blocked = whyNotTakeable(sighting, (inventory.hunting_tag ?? 0) >= 1);
-  const base = { species: sighting.species, mature: sighting.mature, weapon, level, assist: input.assist };
-
-  if (blocked) {
-    await writeStackAcresHunt(
-      profile.id,
-      hunt.version,
-      { ...hunt, attempt: null, quietUntilMs: now.getTime() + HUNT_REFUSED_QUIET_MS },
-      now,
-    ).catch(() => false);
-    return { ...(await view(profile, now)), huntStarted: { ...base, blocked } };
-  }
+  const species = rollTrail({ weapon, tag: (inventory.hunting_tag ?? 0) >= 1, hour: gameHourAt(now.getTime(), clockOffset) });
 
   const stalkEnergy = drainedEnergy(HUNTING_STALK_ENERGY, levelForXp(skills.fitness));
   const spent = await moveStackAcresEnergy(profile.id, -stalkEnergy, now);
@@ -4788,7 +4776,7 @@ export async function startStackAcresHunt(
   }
   const attempt = {
     id: randomUUID(),
-    species: sighting.species,
+    species,
     seed: randomInt(1, 2 ** 31 - 1),
     assist: input.assist,
     startedAtMs: now.getTime(),
@@ -4806,24 +4794,26 @@ export async function startStackAcresHunt(
   }
   return {
     ...(await view(profile, now)),
-    huntStarted: { ...base, attemptId: attempt.id, seed: attempt.seed },
+    huntStarted: { attemptId: attempt.id, species, weapon, level, seed: attempt.seed, assist: attempt.assist },
   };
 }
 
 /**
- * Settles a shot. The browser reports only when the finger came up and when
- * the breath was caught; the zone it landed in is replayed here from the
- * attempt's own seed (lib/stackacres/hunt-aim.ts), so a client cannot claim
- * a clean shot it did not make. The attempt is cleared by one version-guarded
+ * Settles a shot. The browser reports only what the hands did: when each arrow
+ * was drawn and loosed, and where it was aimed. Where the animal stood, the
+ * shake, the wind and what was hit are replayed here from the attempt's own seed
+ * (lib/stackacres/hunt-shot.ts), so a client cannot claim a shot it did not
+ * make. `stalk` is how well the approach went, which the map scores as it is
+ * played: it only sets how close and calm the animal is, and even a perfect one
+ * leaves the arrow to be earned. The attempt is cleared by one version-guarded
  * write, and only after that write is confirmed does anything go on the
  * shelf (money-ordering rule 2).
  *
- * A release in the red, or a ring left to close, spooks the animal and
- * keeps the tag. Nothing is ever wounded.
+ * Arrows that go wide leave the animal unhurt and keep the tag.
  */
 export async function takeStackAcresShot(
   token: string,
-  input: { attemptId: string; releaseMs: number; holdStartMs: number | null },
+  input: { attemptId: string; stalk: number; arrows: readonly Arrow[] },
   now = new Date(),
 ): Promise<StackAcresActionResult> {
   const profile = await ensureProfile(token);
@@ -4839,17 +4829,20 @@ export async function takeStackAcresShot(
   }
 
   const skills = await readStackAcresSkillXp(profile.id);
-  const level = levelForXp(skills.hunting);
-  const aimed = resolveAim(
-    { species: attempt.species, level, assist: attempt.assist, seed: attempt.seed },
-    { releaseMs: input.releaseMs, holdStartMs: input.holdStartMs },
-  );
-  if (!aimed.ok) {
-    throw new StackAcresRequestError(aimed.reason, 400, { round: await snapshots(profile.id, now) });
-  }
-  if (elapsed < input.releaseMs + HUNT_MIN_STALK_MS) {
+  const params: ShotParams = {
+    species: attempt.species,
+    weapon: bestWeapon(skills),
+    level: levelForXp(skills.hunting),
+    assist: attempt.assist,
+    seed: attempt.seed,
+    stalk: input.stalk,
+  };
+  const problem = arrowsProblem(params, input.arrows);
+  if (problem) throw new StackAcresRequestError(problem, 400, { round: await snapshots(profile.id, now) });
+  if (elapsed < input.arrows[input.arrows.length - 1].releaseMs + HUNT_MIN_STALK_MS) {
     throw new StackAcresRequestError("That shot came too fast.", 400, { round: await snapshots(profile.id, now) });
   }
+  const landed = resolveArrows(params, input.arrows);
 
   const species = attempt.species;
   const settle = (quietMs: number) =>
@@ -4863,11 +4856,12 @@ export async function takeStackAcresShot(
     round: await snapshots(profile.id, now),
   });
 
-  if (!isCleanShot(aimed.zone) || !aimed.quality) {
+  const scored = { zone: landed.zone, species, stalk: input.stalk, shot: landed.score };
+  if (landed.zone === "miss") {
     if (!(await settle(HUNT_SPOOKED_QUIET_MS))) throw await lost();
     return {
       ...(await view(profile, now)),
-      shot: { zone: aimed.zone, species, spooked: "The shot was off and it bolted.", xp: 0 },
+      shot: { ...scored, spooked: landed.miss ? MISS_WORDS[landed.miss] : "It got away.", xp: 0 },
     };
   }
 
@@ -4878,12 +4872,12 @@ export async function takeStackAcresShot(
     if (left === null) {
       return {
         ...(await view(profile, now)),
-        shot: { zone: aimed.zone, species, spooked: "You had no tag left, so you let it go.", xp: 0 },
+        shot: { ...scored, spooked: "You had no tag left, so you let it go.", xp: 0 },
       };
     }
   }
 
-  const harvest = harvestYield(species, aimed.quality);
+  const harvest = harvestYield(species, landed.zone);
   try {
     await adjustStackAcresInventory(profile.id, harvest.item, harvest.quantity);
     if (harvest.pelts > 0) await adjustStackAcresInventory(profile.id, "pelt", harvest.pelts);
@@ -4891,9 +4885,9 @@ export async function takeStackAcresShot(
     if (isBigGame(species)) await adjustStackAcresInventory(profile.id, "hunting_tag", 1).catch(() => null);
     throw error;
   }
-  const xp = huntingXp(species, aimed.quality);
+  const xp = huntingXp(species, landed.zone);
   await grantSkillXp(profile.id, "hunting", xp);
-  return { ...(await view(profile, now)), shot: { zone: aimed.zone, species, harvest, xp } };
+  return { ...(await view(profile, now)), shot: { ...scored, harvest, xp } };
 }
 
 /** Gives the stalk up. No cost and no cooldown: walking away is allowed. */

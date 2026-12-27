@@ -1,3 +1,6 @@
+import type { Arrow, Miss, ShotResult } from "@/lib/stackacres/hunt-shot";
+import type { StalkCue } from "../stackacres-td/hunt-ground";
+import type { AimCue } from "../stackacres-td/hunt-aim-scene";
 import type { HerdMove } from "@/lib/stackacres/herd-settle";
 import type { TalkSituation } from "@/lib/stackacres/talk/types";
 import type { FencePiece } from "@/lib/stackacres/fences";
@@ -143,39 +146,35 @@ export interface FishingGaugeRequest {
   readonly onClosed?: () => void;
 }
 
-/** How a shot went, as the browser saw it. The server replays the timing and decides. */
-export interface HuntShotReport {
-  /** Milliseconds after the ring opened that the finger came up. */
-  readonly releaseMs: number;
-  /** Milliseconds after the ring opened that the hold began, or null if it never did. */
-  readonly holdStartMs: number | null;
-  readonly zone: "prime" | "clean" | "early" | "late";
-}
+/** What a hunt is asking of the player now: the stalk's cues, then the shot's. The shell owns the words. */
+export type HuntCue = StalkCue | AimCue;
 
 /**
- * One hunt, played on the open map, as the shell asks for it.
+ * One hunt, played on the open map and then up close, as the shell asks for it.
  *
- * Everything here is what the SERVER turned up (`start-hunt`): the animal,
- * the seed the ring sways on, the Hunting level. The map draws and plays it
- * and reports only what the player did. It decides nothing: whether a shot
- * counts, and what it brings home, is replayed and rolled server-side inside
- * `take-shot`.
- *
- * `weapon` is the real progression input: the Hunting Bow until the farmer's
- * Hunting level reaches `LONGBOW_HUNTING_LEVEL`, the Longbow after (see
- * `bestWeapon` in lib/stackacres/hunting.ts).
+ * Everything here is what the SERVER turned up (`start-hunt`): whose trail it
+ * is, the seed the shot is played on, the Hunting level. The map draws and plays
+ * it and reports only what the player did. It decides nothing: whether an arrow
+ * landed, and what it brings home, is replayed server-side in `take-shot`.
  */
-export interface HuntScopeRequest {
+export interface HuntRequest {
   readonly species: QuarrySpecies;
   readonly weapon: HuntingWeapon;
   readonly level: number;
-  /** Assist mode: a wider green band, no prime cut. */
+  /** Easy aim: a wider mark, no prime cut. */
   readonly assist: boolean;
   readonly seed: number;
-  /** The shot was taken, clean or not. */
-  readonly onShot?: (report: HuntShotReport) => void;
-  /** The animal was startled off before a shot, or the player gave up. */
-  readonly onLost?: () => void;
+  /** A free round at the shot alone, with no stalk and nothing hunted. */
+  readonly practice?: boolean;
+  readonly onCue?: (cue: HuntCue, miss: Miss | null) => void;
+  /** He settled to aim: the map has given way to the shot. */
+  readonly onAim?: () => void;
+  readonly onSound?: (sound: "draw" | "loose" | "hit" | "miss") => void;
+  /** The arrows are spent, or one landed. */
+  readonly onShot?: (shot: { stalk: number; arrows: Arrow[]; result: ShotResult }) => void;
+  /** They got away before an arrow was loosed, or he gave up. */
+  readonly onLost?: (why: "gone" | "charged" | "left" | "nowhere") => void;
+  /** It is all off the screen. */
   readonly onClosed?: () => void;
 }
 
@@ -273,18 +272,11 @@ export interface StackAcresWorldApi {
    */
   startFishingGauge: (request: FishingGaugeRequest) => void;
   /**
-   * Starts a stalk on the open map: the skill half is proximity and
-   * patience, not a minigame overlay (see lib/stackacres/hunt-proximity.ts).
-   * The world owns it for the same reason it owns the fishing gauge -- the
-   * floating alert gauge is a Phaser scene layered on the same game, and the
-   * world is what holds that game and the farmer's live position.
-   *
-   * The shell decides what each outcome MEANS -- a shot is what sends
-   * `take-shot` -- so this only reports which way the stalk went. Exactly
-   * one of `onShot`/`onLost` fires, always followed by `onClosed`, and
-   * `onClosed` fires on its own if there is no map to stalk on.
+   * Starts a hunt: the stalk on this map (lib/stackacres/hunt-band.ts), then the
+   * shot up close (lib/stackacres/hunt-shot.ts). Exactly one of `onShot` and
+   * `onLost` fires, always followed by `onClosed`.
    */
-  startHuntScope: (request: HuntScopeRequest) => void;
+  startHunt: (request: HuntRequest) => void;
   /**
    * Rounding up the herd on foot (lib/stackacres/herd-mind.ts). Starts moving every animal set down on the map
    * he is on and answers how many that is; the bell calls the ones that trust him; `settleMoves` reads the free

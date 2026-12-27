@@ -13,6 +13,7 @@
 
 import type { HerdMove } from "./herd-settle";
 import type { GymStationId } from "./fitness";
+import type { Arrow } from "./hunt-shot";
 import type { InstitutionId } from "./institutions";
 import type { AxePayment } from "./axe";
 import {
@@ -118,7 +119,7 @@ export type Action =
   // names the intent and reports the shot timing.
   | { action: "buy-hunting-tag" }
   | { action: "start-hunt"; assist: boolean }
-  | { action: "take-shot"; attemptId: string; releaseMs: number; holdStartMs: number | null }
+  | { action: "take-shot"; attemptId: string; stalk: number; arrows: Arrow[] }
   | { action: "abandon-hunt" }
   // A completed stalk at the Oak's treeline: which quarry it was, and so how
   // much meat and how many pelts it gives, is the server's own dice roll --

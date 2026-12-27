@@ -4,8 +4,7 @@
  * drift. Types only.
  */
 
-import type { AimZone } from "./hunt-aim";
-import type { HarvestYield, HuntingWeapon, QuarrySpecies } from "./hunting";
+import type { HarvestYield, HuntingWeapon, QuarrySpecies, ShotQuality } from "./hunting";
 
 /** The Hunting Tag counter, as the browser is told it. */
 export interface HuntView {
@@ -19,26 +18,26 @@ export interface HuntView {
   quietMs: number;
 }
 
-/** What a started hunt tells the browser. `blocked` is why there is nothing to stalk. */
+/** A hunt the server has begun: whose trail it is, and what the shot will be played with. */
 export interface HuntStarted {
+  attemptId: string;
   species: QuarrySpecies;
-  mature: boolean;
   weapon: HuntingWeapon;
-  /** Hunting level, for the stalk and the ring. */
+  /** Hunting level, for the shot. */
   level: number;
-  /** Absent when `blocked`: there is no shot to take. */
-  attemptId?: string;
-  seed?: number;
+  seed: number;
   assist: boolean;
-  blocked?: string;
 }
 
 export interface ShotOutcome {
-  zone: AimZone;
+  zone: ShotQuality | "miss";
   species: QuarrySpecies;
+  /** The stalk and the arrow, 0 to 100 each, as the server scored them. */
+  stalk: number;
+  shot: number;
   /** Set on a clean harvest. */
   harvest?: HarvestYield;
-  /** Set when the shot was spooked or the tag was already spent. */
+  /** Set when it got away: the arrows went wide, or there was no tag left for it. */
   spooked?: string;
   xp: number;
 }

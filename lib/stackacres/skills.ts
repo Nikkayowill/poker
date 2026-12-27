@@ -15,7 +15,7 @@
  *
  * Farming and Husbandry only count XP for now. Their effects come with the
  * wider hoe and watering rows. Hunting steadies the bow and quiets the
- * farmer (./hunt-aim.ts, ./hunt-proximity.ts).
+ * farmer (./hunt-shot.ts).
  */
 
 export const SKILL_IDS = ["farming", "forestry", "fishing", "husbandry", "hunting", "fitness"] as const;

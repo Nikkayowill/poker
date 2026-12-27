@@ -476,7 +476,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
         if (!started) endHunt("nowhere");
       },
     }),
-    [[endHunt, openShot],
+    [endHunt, openShot],
   );
 
   useInputMode();

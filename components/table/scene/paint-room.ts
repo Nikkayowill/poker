@@ -52,7 +52,7 @@ function traceSideWall(
   ctx.closePath();
 }
 
-function screenBounds(camera: Camera, plan: PlanPoint[], y: number): ScreenBounds {
+export function screenBounds(camera: Camera, plan: PlanPoint[], y: number): ScreenBounds {
   let minX = Infinity;
   let maxX = -Infinity;
   let minY = Infinity;
@@ -67,16 +67,7 @@ function screenBounds(camera: Camera, plan: PlanPoint[], y: number): ScreenBound
   return { minX, maxX, minY, maxY };
 }
 
-interface RoomFrame {
-  width: number;
-  height: number;
-}
-
-function paintFloor(ctx: CanvasRenderingContext2D, frame: RoomFrame): void {
-  ctx.clearRect(0, 0, frame.width, frame.height);
-}
-
-function paintContactShadow(ctx: CanvasRenderingContext2D, camera: Camera): void {
+export function paintContactShadow(ctx: CanvasRenderingContext2D, camera: Camera): void {
   const plan = tableOutline().map((point) => ({ x: point.x * 0.72, z: point.z * 0.72 }));
   const bounds = screenBounds(camera, plan, FLOOR_Y);
   const width = bounds.maxX - bounds.minX;
@@ -95,7 +86,7 @@ function paintContactShadow(ctx: CanvasRenderingContext2D, camera: Camera): void
   ctx.restore();
 }
 
-function paintTable(ctx: CanvasRenderingContext2D, camera: Camera): void {
+export function paintTable(ctx: CanvasRenderingContext2D, camera: Camera): void {
   const outer = tableOutline();
 
   traceSideWall(ctx, camera, pedestalOutline(), SLAB_BOTTOM_Y, FLOOR_Y);
@@ -138,8 +129,8 @@ function paintTable(ctx: CanvasRenderingContext2D, camera: Camera): void {
 }
 
 /** Clears to transparent so the DOM's room photograph shows through. */
-export function paintRoom(ctx: CanvasRenderingContext2D, camera: Camera, frame: RoomFrame): void {
-  paintFloor(ctx, frame);
+export function paintRoom(ctx: CanvasRenderingContext2D, camera: Camera, frame: { width: number; height: number }): void {
+  ctx.clearRect(0, 0, frame.width, frame.height);
   paintContactShadow(ctx, camera);
   paintTable(ctx, camera);
 }

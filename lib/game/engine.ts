@@ -548,19 +548,16 @@ export function createGame(
 /** A heads-up match is always exactly two human seats, never bot-fillable. */
 export const HEADS_UP_SEAT_COUNT = 2;
 
-export function createHeadsUpGame(
-  entrants: Array<{
-    token: string;
-    profile: Pick<
-      PlayerProfile,
-      "id" | "isRegistered" | "displayName" | "initials" | "accent" | "avatarUrl" | "avatarPreset" | "equipped"
-    > & { adminBadge?: boolean };
-  }>,
-  tier: StakesTier,
-): GameState {
-  if (entrants.length !== HEADS_UP_SEAT_COUNT) {
-    throw new Error(`A heads-up match needs exactly ${HEADS_UP_SEAT_COUNT} entrants.`);
-  }
+interface Entrant {
+  token: string;
+  profile: Pick<
+    PlayerProfile,
+    "id" | "isRegistered" | "displayName" | "initials" | "accent" | "avatarUrl" | "avatarPreset" | "equipped"
+  > & { adminBadge?: boolean };
+}
+
+/** Every seat is human and starts on the tier's minimum buy-in, which is also the entry fee. */
+function createMatch(format: "heads_up" | "sit_and_go", entrants: Entrant[], tier: StakesTier): GameState {
   const now = new Date().toISOString();
   const config = TIER_CONFIG[tier];
   const startingStack = config.minBuyIn;
@@ -599,8 +596,7 @@ export function createHeadsUpGame(
   const state: GameState = {
     id: randomUUID(),
     hostToken: entrants[0].token,
-    // Never surfaced by findOpenPublicGame's cash-table matchmaking; heads-up
-    // has its own quick-play/invite matchmaking that never reads this flag.
+    // Keeps the table out of cash-table quick play.
     isPrivate: true,
     roomCode: null,
     tier,
@@ -628,7 +624,7 @@ export function createHeadsUpGame(
     createdAt: now,
     updatedAt: now,
     tournament: {
-      format: "heads_up",
+      format,
       entryFee: startingStack,
       startingStack,
       blindLevel: 0,
@@ -640,94 +636,18 @@ export function createHeadsUpGame(
   return state;
 }
 
-export function createTournamentGame(
-  entrants: Array<{
-    token: string;
-    profile: Pick<
-      PlayerProfile,
-      "id" | "isRegistered" | "displayName" | "initials" | "accent" | "avatarUrl" | "avatarPreset" | "equipped"
-    > & { adminBadge?: boolean };
-  }>,
-  tier: StakesTier,
-): GameState {
+export function createHeadsUpGame(entrants: Entrant[], tier: StakesTier): GameState {
+  if (entrants.length !== HEADS_UP_SEAT_COUNT) {
+    throw new Error(`A heads-up match needs exactly ${HEADS_UP_SEAT_COUNT} entrants.`);
+  }
+  return createMatch("heads_up", entrants, tier);
+}
+
+export function createTournamentGame(entrants: Entrant[], tier: StakesTier): GameState {
   if (entrants.length !== SEAT_COUNT) {
     throw new Error(`A Sit & Go needs exactly ${SEAT_COUNT} entrants.`);
   }
-  const now = new Date().toISOString();
-  const config = TIER_CONFIG[tier];
-  const startingStack = config.minBuyIn;
-
-  const seats: Seat[] = entrants.map(({ token, profile }, position) => ({
-    id: randomUUID(),
-    name: profile.displayName.slice(0, 18) || "Player",
-    initials: profile.initials,
-    accent: profile.accent,
-    avatarUrl: profile.avatarUrl,
-    avatarPreset: profile.avatarPreset,
-    avatarCosmetic: profile.equipped.avatar2d,
-    cardBackCosmetic: profile.equipped.cardBack,
-    chipDesigns: profile.equipped.chipDesigns,
-    adminBadge: profile.adminBadge ?? false,
-    position,
-    isHuman: true,
-    ownerToken: token,
-    profileId: profile.id,
-    botIdentity: null,
-    personality: null,
-    stack: startingStack,
-    status: "active",
-    holeCards: [],
-    streetBet: 0,
-    committed: 0,
-    acted: false,
-    actedAtBet: null,
-    lastAction: null,
-    missedTurns: 0,
-    vpip: false,
-    reseatEligibleAt: null,
-  }));
-
-  const state: GameState = {
-    id: randomUUID(),
-    hostToken: entrants[0].token,
-    // Keeps the table invisible to quick play.
-    isPrivate: true,
-    roomCode: null,
-    tier,
-    version: 1,
-    status: "playing",
-    street: "preflop",
-    handNumber: 1,
-    buttonPosition: 0,
-    smallBlind: config.smallBlind,
-    bigBlind: config.bigBlind,
-    currentPlayer: null,
-    turnStartedAt: null,
-    turnDeadlineAt: null,
-    nextHandAt: null,
-    currentBet: 0,
-    minRaise: config.bigBlind,
-    pot: 0,
-    rake: 0,
-    deck: [],
-    community: [],
-    seats,
-    winners: [],
-    log: [],
-    message: "",
-    createdAt: now,
-    updatedAt: now,
-    tournament: {
-      format: "sit_and_go",
-      entryFee: startingStack,
-      startingStack,
-      blindLevel: 0,
-      finishedAtHand: null,
-      winnerProfileId: null,
-    },
-  };
-  setupHand(state, true);
-  return state;
+  return createMatch("sit_and_go", entrants, tier);
 }
 
 export function claimSeat(

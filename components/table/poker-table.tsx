@@ -27,7 +27,7 @@ import {
   seatArtSlotFor,
   type SeatArtBox,
 } from "@/lib/scene/seat-art";
-import { useDesktopViewport } from "@/components/use-desktop-viewport";
+import { useDesktopViewport } from "@/components/use-media-query";
 import { useClipboardCopy } from "@/components/use-clipboard-copy";
 import type { PlayerProfile } from "@/lib/profile/types";
 import {

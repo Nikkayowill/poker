@@ -2,7 +2,7 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import { navigateWithOrb } from "@/lib/loading/orb-transition";
-import { usePhoneViewport } from "@/components/use-phone-viewport";
+import { usePhoneViewport } from "@/components/use-media-query";
 import { browserSessionStorage } from "@/lib/profile/session-continuity";
 import { useAppShell } from "./app-shell";
 import { LOBBY_PANE_STORAGE_KEY, TabBar } from "./tab-bar";

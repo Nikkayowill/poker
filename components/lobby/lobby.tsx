@@ -12,7 +12,7 @@ import type { DailyGoldState } from "@/lib/profile/daily-gold";
 import { backstopState } from "@/lib/profile/backstop";
 import { accountsEnabled } from "@/lib/auth/client";
 import { selectSound, tapSound } from "@/lib/audio/ui-sounds";
-import { usePhoneViewport } from "@/components/use-phone-viewport";
+import { usePhoneViewport } from "@/components/use-media-query";
 import { StackAcresLogo } from "@/components/brand/stackacres-logo";
 import { StackDeadLogo } from "@/components/brand/stackdead-logo";
 import { STACKACRES_TILE_ADVERTISED } from "@/lib/stackacres/tile-advertised";

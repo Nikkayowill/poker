@@ -40,8 +40,7 @@ import {
 import { StackAcresLoading } from "./stackacres-loading";
 import { StackAcresLogo } from "@/components/brand/stackacres-logo";
 import { useMinHoldFade } from "@/components/loading/use-min-hold-fade";
-import { useLandscape } from "@/components/use-landscape";
-import { useTightLandscape } from "@/components/use-tight-landscape";
+import { useLandscape, useTightLandscape } from "@/components/use-media-query";
 import { useLandscapeLock } from "./use-landscape-lock";
 import { useBackgroundSaveFlush } from "./use-background-save-flush";
 import { useAppShell } from "@/components/shell/app-shell";

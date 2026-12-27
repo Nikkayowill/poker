@@ -34,6 +34,7 @@ The one list of launch work. Claude and Codex both read it before starting and u
 | 5 | Check the farm on a real iPhone and Android, portrait and landscape, including Add to Home Screen. Do this before ads | | Not done. Needs real phones. Include item 1 |
 | 6 | Check that the live rate limit actually stops repeated requests. Both Upstash variables are reported set in Vercel | | Not done. Send 45 quick requests to `/api/stackacres/save-slots` on the live site. After 30 in a minute they should return 429 |
 | 7 | Run the StackAcres checks in [the launch checklist](launch-checklist.md#stackacres) on the live site before opening invitations | | The rules pass on a local server, except two entries that no longer match the game. Not done on the live site |
+| 8 | Fishing overhaul: apply `20261227164815_stackacres_fish_and_fish_log.sql` **before** its code goes live. Then play it by hand on a real phone: feel of the fight, sound, frame rate | `claude/kind-einstein-6zwdcj` | Built and unit tested. The migration ran on a throwaway Postgres only. Not on a real phone. See [fishing](stackacres-fishing.md) |
 
 Keep invitations and public release separate from the playtest.
 
@@ -112,7 +113,7 @@ The other three edits on this list (seed pouch, shed trim and Ray's portrait) ar
 - Native app preparation (#916, #920).
 - Cleanup: shared browser test setup, unused code removed, no double charge for the cat (#947, #948).
 - Repository cleanup: dead code, duplicate tests and comments removed, and materials or Gold returned when a save fails. Merge #956, #963, #964 and #965 first, because they edit the same files.
-- Allowed exceptions to the no new gameplay rule: [regional agriculture](regional-agriculture.md) (#942) and [kitchens](stackacres-kitchen-expansion.md) (#945, #949, #951).
+- Allowed exceptions to the no new gameplay rule: the [fishing overhaul](stackacres-fishing.md) (asked for by Kayo on 27 December), [regional agriculture](regional-agriculture.md) (#942) and [kitchens](stackacres-kitchen-expansion.md) (#945, #949, #951).
 
 ## Background
 

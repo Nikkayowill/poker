@@ -1,4 +1,5 @@
 import { expect, test, type APIRequestContext, type Browser, type BrowserContext, type Page } from "./fixtures";
+import { fishFrame } from "../../lib/stackacres-td/fish-catch";
 import { enterFarm, grantAccess, unlockAdmin } from "./farm";
 
 const LANDSCAPE_PHONE = { width: 844, height: 390 };
@@ -244,7 +245,7 @@ test("a landed fish jumps into his hands and is held up, losing one snaps the ro
     expect(held.anim).toBe("hold_down");
     expect(
       await page.evaluate(() => String((window as unknown as Handle).__stackacres.scene.cast?.fish?.frame.name)),
-    ).toBe("1");
+    ).toBe(String(fishFrame("trout")));
 
     await page.evaluate(() => (window as unknown as Handle).__stackacres.scene.setUseHeld(true));
     await page.waitForFunction(() => (window as unknown as Handle).__stackacres.scene.cast === null, null, { timeout: 10_000 });

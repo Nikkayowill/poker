@@ -28,7 +28,7 @@ import type { QuestPlaceId } from "@/lib/stackacres/story/places";
 import type { ZoneId } from "@/lib/stackacres/zones";
 import type { StackAcresStock } from "@/lib/stackacres/catalogue";
 import type { TravelerId } from "@/lib/stackacres/story/travelers";
-import type { FishSpecies } from "@/lib/stackacres/fishing";
+import type { FishSpecies, FishingWater } from "@/lib/stackacres/fishing";
 import type { HuntingWeapon, QuarrySpecies } from "@/lib/stackacres/hunting";
 import type { WorldPoint } from "@/lib/stackacres/world";
 import type { SoilTile } from "@/lib/stackacres/soil";
@@ -80,10 +80,29 @@ export interface FrontProbe {
   world: SmartWorldTarget | null;
 }
 
-interface FishingGaugeRequest {
+/** What a cast went into, said by the map when the float lands. */
+export interface CastOut {
+  readonly water: FishingWater;
+  /** The farm clock's hour, 0 to 24. */
+  readonly hour: number;
+  /** The power bar the cast was thrown on, 0 to 1: how far out it landed. */
+  readonly power: number;
+}
+
+/**
+ * One fishing fight, as the shell asks for it.
+ *
+ * `species` is the fish the server says is on the line (`/api/stackacres/bite`), so the one
+ * the player fights is the one `catch-fish` hands over.
+ */
+export interface FishingGaugeRequest {
   readonly species: FishSpecies;
-  readonly title?: string;
-  readonly landedHint?: string;
+  readonly water: FishingWater;
+  readonly hour: number;
+  /** Whether the farmer has landed one of these before. If not, the fight doesn't name it. */
+  readonly known: boolean;
+  readonly raining: boolean;
+  /** The farmer's Fishing level, which lengthens the net a little. */
   readonly fishingLevel?: number;
   readonly onLanded?: () => void;
   readonly onEscaped?: () => void;
@@ -123,9 +142,13 @@ export interface HuntRequest {
 
 type FishingCastOutcome = "landed" | "escaped";
 
+/** The fish a landed cast gave, as the server settled it. */
 export interface RevealedFish {
   readonly species: FishSpecies;
-  readonly noun: string;
+  /** He is holding it up: the moment for the catch card. */
+  readonly onShown?: () => void;
+  /** He has put it away, or the catch was cut short. */
+  readonly onDone?: () => void;
 }
 
 export type TravelerUnlocks = Readonly<Record<TravelerId, boolean>>;
@@ -178,6 +201,7 @@ export interface StackAcresWorldApi {
   endHunt: () => void;
   /** Escaped takes the cast's input lock off; landed keeps it until `revealCatch`. */
   endFishingCast: (outcome: FishingCastOutcome) => void;
+/** A landed fish jumping into his hands. Null brings the line in empty and gives him his controls back. */
   revealCatch: (fish: RevealedFish | null) => void;
   floatAt: (at: TapPoint, text: string, tone: "gain" | "deny" | "hint") => void;
   setTravelerUnlocks: (unlocked: TravelerUnlocks) => void;
@@ -298,8 +322,10 @@ export interface StackAcresWorldProps {
   onRayLetterTap: () => void;
   onWorkshopTap: () => void;
   onWellTap: (at: TapPoint) => void;
-  /** Called on the bite, not on the tap on the dock. `castPower` is 0 to 1. */
-  onDockTap: (at: TapPoint, castPower: number) => void;
+  /** Called on the bite, not on the tap on the dock. */
+  onDockTap: (at: TapPoint, cast: CastOut) => void;
+  /** The float has landed and nothing has bitten yet: the cue to ask the server what is down there. */
+  onCastOut: (cast: CastOut) => void;
   onThicketTap: (at: TapPoint) => void;
   onTreeTap: (nodeId: string, at: TapPoint) => void;
   /** Asked before the swing. False once the shell has said why. */

@@ -16,6 +16,7 @@ import {
 } from "@/lib/stackacres-td/ambient";
 import { footClear, wildlifeStep, type Grid, type Point } from "@/lib/stackacres-td/movement";
 import { gustAt } from "@/lib/stackacres-td/wind";
+import { fishFrame as catchFrame } from "@/lib/stackacres-td/fish-catch";
 import { DAYLIGHT_DEPTH } from "./daylight-layer";
 import { SHADOW_SMOOTHNESS, sortAt } from "./depth";
 import { ensureQuarrySheet, quarryFrame } from "./quarry-frames";
@@ -39,6 +40,15 @@ const BUTTERFLY_FRAMES = 4;
 const BIRD_FRAMES = 6;
 const LEAF_FRAMES = 15;
 const MAX_LEAVES = 6;
+/** The fish shadows in the water: how big, and how many swim together. */
+const SHOALS = [
+  { size: 0.55, count: 3 },
+  { size: 0.8, count: 1 },
+  { size: 0.6, count: 2 },
+  { size: 1, count: 1 },
+] as const;
+/** Their outlines, out of common/fish.png: a trout's and a bass's. */
+const SHADOW_SHAPES = [catchFrame("trout"), catchFrame("bass")] as const;
 
 type Keep = <T extends Phaser.GameObjects.GameObject>(object: T) => T;
 
@@ -77,6 +87,7 @@ export class AmbientLife {
   private nextFish = 0;
   private leaves: { image: Phaser.GameObjects.Image; x: number; y: number; drop: number; born: number }[] = [];
   private nextLeaf = 0;
+  private shoals: { swimmer: Wanderer; dx: number; dy: number }[][] = [];
   private wildlife: Wildlife[] = [];
   private wildlifeShown = true;
   private lastTime = 0;
@@ -97,6 +108,7 @@ export class AmbientLife {
     this.dragonfly = null;
     this.bird = null;
     this.fish = null;
+    this.shoals = [];
     this.leaves = [];
     this.wildlife = [];
   }
@@ -116,6 +128,7 @@ export class AmbientLife {
     this.updateFireflies(time, delta, active.has("fireflies"), view);
     this.updateBird(time, delta, active.has("birds"), view);
     this.updateFish(time, active.has("fish"));
+    this.updateShoals(time, delta, !reducedMotion, view);
     this.updateLeaves(time, active.has("leaves"), view);
     if (field) this.updateWildlife(time, delta, reducedMotion, field);
   }
@@ -303,6 +316,45 @@ export class AmbientLife {
     const image = this.keep(this.scene.add.image(x, y, CRITTERS, "bird_0").setOrigin(0, 0).setDepth(BIRD_DEPTH).setFlipX(!east));
     const shadow = this.keep(this.scene.add.image(x, y, "common", "bird_shadow").setOrigin(0, 0).setDepth(GROUND_SHADOW_DEPTH));
     this.bird = { image, shadow, x, y, vx: east ? 46 : -46, born: time };
+  }
+
+  /**
+   * Dark shapes under the water, in ones, twos and threes: there are fish down there, and this is the
+   * first place it shows. They keep to the pond's own tiles and never leave the player's view empty for long.
+   */
+  private updateShoals(time: number, delta: number, on: boolean, view: Phaser.Geom.Rectangle): void {
+    if (on && this.shoals.length === 0 && this.pondTiles.length > 0) {
+      this.shoals = SHOALS.map(({ size, count }) => {
+        const [x, y] = this.tileNear(this.pondTiles, view, false);
+        return Array.from({ length: count }, (_, i) => {
+          const image = this.keep(
+            this.scene.add
+              .image(x, y, "fish", i % 2 === 0 ? SHADOW_SHAPES[0] : SHADOW_SHAPES[1])
+              .setTintFill(0x0c3350)
+              .setAlpha(0.3)
+              .setScale(size)
+              .setDepth(WATER_DEPTH),
+          );
+          return { swimmer: { image, x, y, target: null, restUntil: 0, seed: i * 1.7 }, dx: -i * 9, dy: (i % 2) * 7 - i };
+        });
+      });
+    }
+    this.shoals.forEach((shoal, n) => {
+      const lead = shoal[0].swimmer;
+      if (on) {
+        this.recall(lead, this.pondTiles, view);
+        if (time >= lead.restUntil && this.stepToward(lead, this.pond, 4, 9 + n * 2, delta) && Math.random() < 0.4) {
+          lead.restUntil = time + 500 + Math.random() * 1800;
+        }
+      }
+      const heading = lead.image.flipX ? -1 : 1;
+      for (const { swimmer, dx, dy } of shoal) {
+        const x = lead.x + dx * heading;
+        const y = lead.y + dy + Math.sin(time / 800 + swimmer.seed) * 1.5;
+        const wet = this.pond.has(tileId([Math.floor(x / TILE), Math.floor(y / TILE)]));
+        swimmer.image.setVisible(on && wet).setFlipX(heading < 0).setPosition(Math.round(x), Math.round(y));
+      }
+    });
   }
 
   private updateFish(time: number, on: boolean): void {

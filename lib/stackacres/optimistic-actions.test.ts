@@ -341,6 +341,14 @@ describe("predictStackAcresAction: feed/water/clear", () => {
     expect(patch?.feed).toBe(0);
   });
 
+  it("spends a Radish on a baited cast and never guesses the fish", () => {
+    const patch = predictStackAcresAction({ action: "catch-fish", bait: true, cast: 0.5, water: "lake", night: false }, ctx({ inventory: { radish: 2 } }));
+    expect(patch?.inventory?.radish).toBe(1);
+    expect(patch?.energy?.level).toBe(95);
+    expect(patch?.inventory?.bluegill ?? 0).toBe(0);
+    expect(predictStackAcresAction({ action: "catch-fish", bait: true, cast: 0.5, water: "lake", night: false }, ctx({ inventory: {} }))).toBeNull();
+  });
+
   it("eats Bread for 20 energy and refuses when there is none or energy is full", () => {
     const hungry = { level: 30, updatedAt: NOW.toISOString() };
     const patch = predictStackAcresAction({ action: "eat", item: "bread" }, ctx({ energy: hungry, inventory: { bread: 2 } }));
@@ -364,9 +372,9 @@ describe("predictStackAcresAction: feed/water/clear", () => {
   });
 
   it("spends 5 energy on a landed cast and guesses nothing when too tired", () => {
-    expect(predictStackAcresAction({ action: "catch-fish", bait: false, cast: 0.5 }, ctx())?.energy?.level).toBe(95);
+    expect(predictStackAcresAction({ action: "catch-fish", bait: false, cast: 0.5, water: "lake", night: false }, ctx())?.energy?.level).toBe(95);
     expect(
-      predictStackAcresAction({ action: "catch-fish", bait: false, cast: 0.5 }, ctx({ energy: { level: 4, updatedAt: NOW.toISOString() } })),
+      predictStackAcresAction({ action: "catch-fish", bait: false, cast: 0.5, water: "lake", night: false }, ctx({ energy: { level: 4, updatedAt: NOW.toISOString() } })),
     ).toBeNull();
   });
 

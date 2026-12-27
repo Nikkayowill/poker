@@ -141,9 +141,10 @@ import type { CityHome } from "@/lib/stackacres/housing";
 import { FRESH_REVIVAL, type RevivalStages } from "@/lib/stackacres/revival";
 import { GYM_STATIONS, drainedEnergy, workOutBlock, workOutBlockMessage, type GymStationId } from "@/lib/stackacres/fitness";
 import { RevivalSheet } from "./RevivalSheet";
-import { machineItemLabel, machineItemNoun, type MachineItemId } from "@/lib/stackacres/machine-items";
-import { FISHING_BAIT_ITEM, castTier, type FishSpecies } from "@/lib/stackacres/fishing";
-import { rollGaugeDifficulty } from "@/lib/stackacres/fishing-gauge";
+import { type MachineItemId } from "@/lib/stackacres/machine-items";
+import { FISHING_BAIT_ITEM, castTier, isFishingNight, rollBite, type Bite } from "@/lib/stackacres/fishing";
+import { EMPTY_FISH_LOG, type FishLog } from "@/lib/stackacres/fish-log";
+import { StackAcresCatchCard, type LandedFish } from "./stackacres-catch-card";
 import {
   NO_SKILL_XP,
   levelForXp,
@@ -215,7 +216,7 @@ import type { QuestPlaceId } from "@/lib/stackacres/story/places";
 import { TRAVELER_CATALOGUE, type TravelerId } from "@/lib/stackacres/story/travelers";
 import { StackAcresMapSheet } from "./stackacres-map-sheet";
 import { STORY_ITEM_CATALOGUE, isStoryItemId } from "@/lib/stackacres/story/items";
-import type { StackAcresWorldApi, TapPoint, TravelerUnlocks } from "./world-contract";
+import type { CastOut, StackAcresWorldApi, TapPoint, TravelerUnlocks } from "./world-contract";
 import { StackAcresToolbelt } from "./stackacres-toolbelt";
 import { StackAcresKitButton } from "./stackacres-kit-button";
 import { NO_PLAN, liveTools, nextSeed, resolveSmartAction } from "@/lib/stackacres/smart-action";
@@ -405,6 +406,8 @@ const NOTICE_MS = 3200;
  *  taps forever. */
 const BATCH_FLUSH_ATTEMPTS = 3;
 const RAIN_RETRY_MS = 20_000;
+/** How long past the bite a slow answer about the fish is still waited for. */
+const BITE_PATIENCE_MS = 1_500;
 
 interface FarmProcessing {
   contract: StackAcresContractRow | null;
@@ -445,6 +448,7 @@ interface StackAcresResponse {
   boughtEquipment?: StackAcresBuyableEquipment;
   hand?: HiredHandView | null;
   skills?: SkillXp;
+  fishLog?: FishLog;
   hiredHand?: true;
   handChores?: HiredHandChores;
   harvest?: {
@@ -478,7 +482,7 @@ interface StackAcresResponse {
   processed?: ProcessedBatch & { goal?: ChapterGoal };
   sold?: { item: MachineItemId; quantity: number; gold: number; net: number };
   vatCollected?: { tier: 1 | 2 | 3; gold: number };
-  fishCaught?: { species: FishSpecies };
+  fishCaught?: LandedFish;
   fed?: { toast: string };
   cared?: { gift: { line: string } | null };
   /** Names, ages and bloodlines (lib/stackacres/bloodlines.ts). Null with no book to read; absent on a predicted patch. */
@@ -810,6 +814,7 @@ function StackAcresFarmScreen({
     }
   }, []);
   const [skills, setSkills] = useState<SkillXp>(NO_SKILL_XP);
+  const [fishLog, setFishLog] = useState<FishLog>(EMPTY_FISH_LOG);
   const skillXpSeen = useRef<SkillXp | null>(null);
   const cutter = heldStackAcresCutter(pickedCutter, cutters);
   const visibleCutters = useMemo(
@@ -1156,7 +1161,16 @@ function StackAcresFarmScreen({
   const [useBait, setUseBait] = useState(false);
   const baitOnHook = useRef(false);
 
-  const landedFish = useRef<FishSpecies | null>(null);
+  /** The fish `catch-fish` just landed, kept until the gauge is off the
+   *  screen and the map can show it jumping out (see `onWorldFishHooked`). */
+  const landedFish = useRef<LandedFish | null>(null);
+  /** Whether the cast in the water went in baited, whatever the toggle says since. */
+  const baitOnCast = useRef(false);
+  /** What is under the float, on its way from the server (`onWorldCastOut`). */
+  const biteAsked = useRef<Promise<{ bite: Bite; hookedAt: number } | null> | null>(null);
+  /** A fight has the screen: everything pinned over the map steps aside. */
+  const [fighting, setFighting] = useState(false);
+  const [catchCard, setCatchCard] = useState<LandedFish | null>(null);
   /** What each solo collect's response said, by crop, for `triggerCascade` to read once `act` has resolved. */
   const lastHarvests = useRef(new Map<string, { crit: boolean; units: StackAcresUnitSnapshot[] }>());
   /** The idempotency key of each action whose fate is unknown (a dropped connection). Pressing again reuses it, so it
@@ -1365,6 +1379,7 @@ function StackAcresFarmScreen({
       skillXpSeen.current = merged;
       setSkills(merged);
     }
+    if (data.fishLog) setFishLog(data.fishLog);
     if (data.grocery !== undefined) setGrocery(data.grocery);
     if (data.lounge) setLounge(data.lounge);
     if (data.restaurant) setRestaurantView(data.restaurant);
@@ -1971,7 +1986,7 @@ function StackAcresFarmScreen({
           setLastCollect({ text: `${unitIds.length} settled${tended > 0 ? ` · ${tended} looked after today` : ""}`, nonce: Date.now() });
         }
         if (body.action === "catch-fish" && data.fishCaught) {
-          landedFish.current = data.fishCaught.species;
+          landedFish.current = data.fishCaught;
         }
         // A hunt moves no Gold either. `start-hunt` says whose trail it is and the map plays the hunt against exactly
         // that; `take-shot` says how the arrows were settled.
@@ -2833,8 +2848,11 @@ function StackAcresFarmScreen({
   );
 
   const onWorldFishHooked = useCallback(
-    (at: TapPoint, castPower: number) => {
+    (at: TapPoint, cast: CastOut) => {
       tapAnchor.current = at;
+      const conditions = { water: cast.water, night: isFishingNight(cast.hour), bait: baitOnCast.current };
+      const asked = biteAsked.current;
+      biteAsked.current = null;
       // Checked before the fight, so a tired player never lands a fish the server would refuse.
       if (energyAt(energy, new Date()) < drainedEnergy(FISHING_CAST_ENERGY, levelForXp(skills.fitness))) {
         world.current?.endFishingCast("escaped");
@@ -2844,42 +2862,80 @@ function StackAcresFarmScreen({
       }
       panelSound();
       let landing: Promise<unknown> | null = null;
-      world.current?.startFishingGauge({
-        species: rollGaugeDifficulty(castTier(castPower)),
-        title: "Something's on the line!",
-        landedHint: "Reeling it in...",
-        fishingLevel: levelForXp(skills.fishing),
-        onLanded: () => {
-          world.current?.endFishingCast("landed");
-          landedFish.current = null;
-          landing = act({ action: "catch-fish", bait: baitOnHook.current, cast: castPower });
-        },
-        onEscaped: () => {
-          world.current?.endFishingCast("escaped");
-          world.current?.floatAt(at, "It got away.", "deny");
-        },
-        // `startFishingGauge` answers a missing map with `onClosed` alone, and the cast is still holding input then.
-        onClosed: () => {
-          if (!landing) {
-            world.current?.endFishingCast("escaped");
-            return;
-          }
-          // `act` never rejects. A refusal leaves no fish, and the line comes in empty.
-          void landing.then(() => {
-            const species = landedFish.current;
+      const fight = (known: { bite: Bite; hookedAt?: number }) => {
+        if (!mounted.current) return;
+        setFighting(true);
+        world.current?.startFishingGauge({
+          species: known.bite.species,
+          water: cast.water,
+          hour: cast.hour,
+          known: known.hookedAt !== undefined && fishLog[known.bite.species] !== undefined,
+          raining: rainy,
+          fishingLevel: levelForXp(skills.fishing),
+          onLanded: () => {
+            world.current?.endFishingCast("landed");
             landedFish.current = null;
-            if (!mounted.current) return;
-            if (!species) {
-              world.current?.revealCatch(null);
+            landing = act({ action: "catch-fish", ...conditions, cast: cast.power, hookedAt: known.hookedAt });
+          },
+          onEscaped: () => {
+            world.current?.endFishingCast("escaped");
+            // No catch, no cost: the line just went slack.
+          },
+          // After a landed fight, the reveal. Otherwise a no-op after the
+          // escape above, and the thing that saves the player from a farmer
+          // stuck mid-fight when there was no gauge to fight on:
+          // `startFishingGauge` answers a missing map with `onClosed` alone,
+          // and the cast is still holding input at that point.
+          onClosed: () => {
+            setFighting(false);
+            if (!landing) {
+              world.current?.endFishingCast("escaped");
               return;
             }
-            setLastCollect({ text: `Caught ${machineItemLabel(species, 1)}!`, nonce: Date.now() });
-            world.current?.revealCatch({ species, noun: machineItemNoun(species, 1) });
-          });
-        },
-      });
+            // `act` never rejects. A refusal or a lost connection leaves no
+            // fish, and the line comes in empty.
+            void landing.then(() => {
+              const caught = landedFish.current;
+              landedFish.current = null;
+              if (!mounted.current) return;
+              world.current?.revealCatch(
+                caught && {
+                  species: caught.species,
+                  onShown: () => setCatchCard(caught),
+                  onDone: () => setCatchCard(null),
+                },
+              );
+            });
+          },
+        });
+      };
+      const guess = () => fight({ bite: rollBite(Math.random, { ...conditions, cast: castTier(cast.power) }) });
+      if (!asked) {
+        guess();
+        return;
+      }
+      // Nearly always in long before the bite. A slow line gets a little longer, then the fight goes ahead without it.
+      void Promise.race([asked, new Promise<null>((resolve) => window.setTimeout(() => resolve(null), BITE_PATIENCE_MS))])
+        .then((answer) => (answer ? fight(answer) : guess()));
     },
-    [act, energy, skills.fishing, skills.fitness],
+    [act, energy, fishLog, rainy, skills.fishing, skills.fitness],
+  );
+
+  /** The float is down: ask what is under it. The hook is baited, or not, from here on. */
+  const onWorldCastOut = useCallback(
+    (cast: CastOut) => {
+      baitOnCast.current = baitOnHook.current;
+      const query = new URLSearchParams({
+        water: cast.water,
+        night: isFishingNight(cast.hour) ? "1" : "0",
+        bait: baitOnCast.current ? "1" : "0",
+        cast: String(cast.power),
+      });
+      biteAsked.current = farmFetch(`/api/stackacres/bite?${query}`)
+        .then(async (response) => (response.ok ? ((await response.json()) as { bite: Bite; hookedAt: number }) : null))
+        .catch(() => null);
+    },
+    [farmFetch],
   );
 
   const onWorldGreenhouseTap = useCallback(() => {
@@ -3730,13 +3786,14 @@ function StackAcresFarmScreen({
   );
 
   return (
-    <main className="duel-shell ante-shell sa-shell">
+    <main className={clsx("duel-shell ante-shell sa-shell", fighting && "is-fishing")}>
       <HomeScreenNudge />
       {placeTag && (
         <div key={placeTag.n} className="sa-place-tag" role="status">
           {placeTag.name}
         </div>
       )}
+      {catchCard && <StackAcresCatchCard fish={catchCard} />}
       {huntGame.ui}
       {onEmpireMap && !build.buildMode && !huntGame.active && (
         <div className="sa-empire-hud" role="group" aria-label="Far Field">
@@ -3950,6 +4007,7 @@ function StackAcresFarmScreen({
               onWorkshopTap={onWorldWorkshopTap}
               onWellTap={onWorldWellTap}
               onDockTap={onWorldFishHooked}
+              onCastOut={onWorldCastOut}
               onThicketTap={onWorldThicketTap}
               onTreeTap={onWorldTreeTap}
               maySwing={onWorldMaySwing}
@@ -4779,6 +4837,7 @@ function StackAcresFarmScreen({
           settings={<StackAcresMenuSettings soundEnabled={soundEnabled} onToggleSound={toggleAppSound}
             musicOn={!farmSound.muted} onToggleMusic={farmSound.toggle} />}
           view={journal}
+          fishLog={fishLog}
           onClaimBoard={onClaimBoard}
           firstDays={{
             state: firstDays.state ?? { done: [], hidden: true },

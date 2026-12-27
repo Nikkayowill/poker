@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   CAST_SWEEP_MS,
+  besideBoats,
   castPowerAt,
   castSideFor,
   isCancellable,
@@ -31,5 +32,14 @@ describe("the power bar", () => {
     expect(castPowerAt(CAST_SWEEP_MS * 1.5)).toBeCloseTo(0.5);
     expect(castPowerAt(CAST_SWEEP_MS * 2)).toBeCloseTo(0);
     expect(castPowerAt(CAST_SWEEP_MS * 2.25)).toBeCloseTo(0.25);
+  });
+});
+
+describe("besideBoats", () => {
+  it("drops the float in the water below a moored boat, and leaves any other spot alone", () => {
+    expect(besideBoats("homestead", { x: 340, y: 90 })).toEqual({ x: 340, y: 106 });
+    expect(besideBoats("homestead", { x: 300, y: 90 })).toEqual({ x: 300, y: 90 });
+    expect(besideBoats("city", { x: 880, y: 950 })).toEqual({ x: 880, y: 968 });
+    expect(besideBoats("nowhere", { x: 340, y: 90 })).toEqual({ x: 340, y: 90 });
   });
 });

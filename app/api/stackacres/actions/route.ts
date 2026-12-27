@@ -163,6 +163,7 @@ import { enforceRateLimit } from "@/lib/server/rate-limit";
 import { stackacresLocked } from "@/lib/server/stackacres-access";
 import { readSessionToken, withRequestSessionCookie } from "@/lib/server/session";
 import { resolveChronoNow } from "@/lib/server/chrono-delorean";
+import { FISHING_WATERS } from "@/lib/stackacres/fishing";
 import { farmTarget, withStackAcresSaveSlot } from "@/lib/server/stackacres-save-slot-context";
 
 export const runtime = "nodejs";
@@ -223,7 +224,16 @@ const bodySchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("draw-water") }),
   z.object({ action: z.literal("claim-starter-seeds") }),
   z.object({ action: z.literal("pay-upkeep") }),
-  z.object({ action: z.literal("catch-fish"), bait: z.boolean(), cast: z.number().min(0).max(1) }),
+  // `water` and `night` have defaults for a page opened before there were two waters.
+  z.object({
+    action: z.literal("catch-fish"),
+    bait: z.boolean(),
+    cast: z.number().min(0).max(1),
+    // Left out by a page opened before there were two waters.
+    water: z.enum(FISHING_WATERS).default("lake"),
+    night: z.boolean().default(false),
+    hookedAt: z.number().int().positive().optional(),
+  }),
   z.object({ action: z.literal("buy-hunting-tag") }),
   z.object({ action: z.literal("start-hunt"), assist: z.boolean() }),
   z.object({
@@ -459,7 +469,7 @@ function run(token: string, action: StackAcresAction, now: Date) {
     case "pay-upkeep":
       return payStackAcresUpkeep(token, now);
     case "catch-fish":
-      return catchStackAcresFish(token, action.bait, action.cast, now);
+      return catchStackAcresFish(token, action, now);
     case "eat":
       return eatStackAcresFoodAction(token, action.item, now);
     case "buy-lounge-refreshment":

@@ -1,5 +1,6 @@
 /** Active scope: what the shop and plant UI show while the gather-craft-sell loop is being mastered at small scale. */
 
+import { FISH_SPECIES } from "./fishing";
 import type { MachineKind } from "./machines";
 import type { MachineItemId } from "./machine-items";
 import { type StackAcresLivestock, type StackAcresStock, isStackAcresCrop } from "./catalogue";
@@ -24,9 +25,8 @@ export const STACKACRES_WORKSHOP_SHELF_ITEMS: readonly MachineItemId[] = [
   "fish_fry",
   "fish_chowder",
   "catfish_stew",
-  "bluegill",
-  "trout",
-  "catfish",
+  // What the pond and the Vat and Loom give: held goods that sell, so each needs a row.
+  ...FISH_SPECIES,
   "cheese",
   "cloth",
   "wool_blanket",

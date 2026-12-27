@@ -251,7 +251,13 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
           onRayLetterTap: () => p().onRayLetterTap(),
           onWorkshopTap: () => p().onWorkshopTap(),
           onWellTap: (at) => p().onWellTap(at),
-          onDockTap: (at, castPower) => p().onDockTap(at, castPower),
+          onDockTap: (at, cast) => p().onDockTap(at, cast),
+          onCastOut: (cast) => {
+            p().onCastOut(cast);
+            void import("../stackacres/fishing-gauge-scene")
+              .then(({ warmFishingArt }) => sceneRef.current && warmFishingArt(sceneRef.current))
+              .catch(() => {});
+          },
           onThicketTap: (at) => p().onThicketTap(at),
           onTreeTap: (nodeId, at) => p().onTreeTap(nodeId, at),
           maySwing: (at) => p().maySwing(at),
@@ -420,7 +426,13 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
           return;
         }
         void (async () => {
-          const { launchFishingGauge } = await import("../stackacres/fishing-gauge-scene");
+          const fontFamily = getComputedStyle(host).getPropertyValue("--sa-font-pixel") || undefined;
+          const [{ launchFishingGauge }] = await Promise.all([
+            import("../stackacres/fishing-gauge-scene"),
+            // Canvas words don't wait for a web font, so ask for it first. Never worth holding the fish for.
+            fontFamily ? document.fonts.load(`700 20px ${fontFamily}`).catch(() => null) : null,
+          ]);
+          // Booted away while the chunk was in the air.
           if (gameRef.current !== game) {
             request.onClosed?.();
             return;
@@ -429,15 +441,23 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
             game,
             {
               species: request.species,
-              title: request.title,
-              landedHint: request.landedHint,
+              water: request.water,
+              hour: request.hour,
+              known: request.known,
+              raining: request.raining,
               fishingLevel: request.fishingLevel,
               host,
               dpr: host.clientWidth ? game.canvas.width / host.clientWidth : canvasDpr(),
+              reducedMotion: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+              fontFamily,
             },
             {
               onLanded: () => request.onLanded?.(),
               onEscaped: () => request.onEscaped?.(),
+              // The water hides the whole farm, so the farm needn't be drawn under it.
+              onCovered: (covered) => {
+                if (gameRef.current === game) sceneRef.current?.sys.setVisible(!covered);
+              },
               onClosed: () => request.onClosed?.(),
             },
           );

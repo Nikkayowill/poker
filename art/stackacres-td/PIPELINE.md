@@ -12,6 +12,7 @@ Runtime asset ownership is visible in `components/arcade/stackacres-td/scene.ts`
 area sheets are loaded from `public/stackacres-td/areas/`, while the shared
 sprites, critters, buildings, forest, bus, fence, sprinkler, waterfall,
 water-film, and fish assets are loaded from `public/stackacres-td/common/`.
+The fishing art, underwater scene and water masks come from `fishing/` (see `docs/stackacres-fishing.md`).
 
 Most of the old `rich/` and `pixellab/` generators are retired. The retained
 `rich/` modules are still dependencies of `areas/rig/homestead.py`, which produces live Homestead/common art.

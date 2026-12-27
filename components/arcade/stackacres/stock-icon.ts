@@ -1,4 +1,5 @@
 import type { StackAcresStock } from "@/lib/stackacres/catalogue";
+import { FISH_SPECIES, type FishSpecies } from "@/lib/stackacres/fishing";
 import type { PainterName } from "./stackacres-art";
 
 export const STOCK_ICON: Readonly<Record<StackAcresStock, PainterName>> = {
@@ -25,6 +26,9 @@ export const STOCK_ICON: Readonly<Record<StackAcresStock, PainterName>> = {
   steer: "ox",
 };
 
+/** Every fish's own picture (art/stackacres-td/fishing/fish_art.py). */
+const FISH_ASSET = Object.fromEntries(FISH_SPECIES.map((species) => [`ico-fish-${species}`, `fish-${species}`])) as Record<`ico-fish-${FishSpecies}`, `fish-${FishSpecies}`>;
+
 /** LimeZu Farm assets. Crops missing here keep their icon in stackacres-art.ts. */
 export const LIMEZU_PRODUCE_ASSET = {
   "ico-carrot": "crop-carrot",
@@ -42,6 +46,7 @@ export const LIMEZU_PRODUCE_ASSET = {
   "ico-cloth": "product-wool",
   "ico-fleece": "product-wool",
   "ico-milk": "tool-milk",
+  ...FISH_ASSET,
 } as const;
 
 export type LimezuIconName = keyof typeof LIMEZU_PRODUCE_ASSET;

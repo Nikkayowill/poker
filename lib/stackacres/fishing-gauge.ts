@@ -1,9 +1,37 @@
-/** The fishing gauge: the skill half of a cast. */
+/**
+ * The fishing gauge: the skill half of a cast.
+ *
+ * Pure and renderer-free, the same split ./wildlife.ts and ./world.ts keep
+ * against their Phaser managers -- every number a frame needs comes out of
+ * this file, and components/arcade/stackacres/fishing-gauge-scene.ts owns
+ * only textures and GameObjects.
+ *
+ * WHAT IT ADDS. ./fishing.ts decides WHICH fish a landed cast gives (the
+ * server's roll, via `pickCaughtFish`); the world plays the cast itself and
+ * says when a fish is on (lib/stackacres-td/fishing-cast.ts), and nothing in
+ * either of those can be failed. This module is the part that can be missed:
+ * once a fish is on the line, the player holds a capture bar over a fish that
+ * darts up and down a track, and the overlap between the two is integrated
+ * every frame into a progress value. Full progress lands the fish, empty
+ * progress loses it.
+ *
+ * The species drives the difficulty, so the rare catch is the hard one, and
+ * the way it moves: a flounder hugs the sand, a tuna makes long runs, a trout
+ * bolts without much warning. Nothing here knows about pixels -- the track is a normalised
+ * 0..1 axis with 0 at the bottom, and the scene scales it to whatever the
+ * panel ended up being.
+ *
+ * Every function takes its RNG as a parameter (same reason `pickCaughtFish`
+ * does): a test hands it a fixed sequence instead of patching Math.random.
+ */
 
-import { pickCaughtFish, type CastTier, type FishSpecies } from "./fishing";
+import type { FishSpecies } from "./fishing";
 import { fishingBarBonus } from "./skills";
 import { clampFrameMs } from "./world";
 
+/** Length of the fish marker as a fraction of the track. Shared by every
+ *  species: the fish is what the eye tracks, so it keeps one size
+ *  and the BAR changes instead. */
 export const FISH_MARKER_SPAN = 0.12;
 
 /** Off zero so a player who fumbles the first half second can still recover. */
@@ -17,40 +45,72 @@ const BAR_GRAVITY = 2.1;
 
 const BAR_SINK = 1;
 
-interface FishGaugeProfile {
+/**
+ * How a fish moves about the water.
+ * - steady: anywhere, one spot after another.
+ * - dart: short moves, broken up by bolts.
+ * - sink: keeps to the bottom. float: keeps to the top.
+ * - runner: from one end of the water to the other and back.
+ */
+export type FishStyle = "steady" | "dart" | "sink" | "float" | "runner";
+
+export interface FishGaugeProfile {
+  /** Capture bar length as a fraction of the track. */
   readonly barSpan: number;
   readonly fishSpeed: number;
   readonly restMinMs: number;
   readonly restMaxMs: number;
   readonly gainPerSec: number;
   readonly drainPerSec: number;
+  readonly style: FishStyle;
+  /** Chance that its next move is a bolt: `BOLT_TELL_MS` of shivering in place, then off at speed. */
+  readonly boltChance: number;
 }
 
-const FISH_GAUGE_PROFILES: Readonly<Record<FishSpecies, FishGaugeProfile>> = {
-  bluegill: {
-    barSpan: 0.34,
-    fishSpeed: 0.28,
-    restMinMs: 520,
-    restMaxMs: 1200,
-    gainPerSec: 0.62,
-    drainPerSec: 0.22,
-  },
-  trout: {
-    barSpan: 0.26,
-    fishSpeed: 0.46,
-    restMinMs: 320,
-    restMaxMs: 900,
-    gainPerSec: 0.55,
-    drainPerSec: 0.3,
-  },
-  catfish: {
-    barSpan: 0.24,
-    fishSpeed: 0.5,
-    restMinMs: 260,
-    restMaxMs: 720,
-    gainPerSec: 0.58,
-    drainPerSec: 0.32,
-  },
+/** The warning before a bolt. Long enough to see and get ready for, short enough to matter. */
+export const BOLT_TELL_MS = 420;
+/** How much faster than its usual swim a bolt is. */
+const BOLT_SPEED = 1.55;
+/** A fish gets up to speed, and stops, over about a seventh of a second. */
+const FISH_ACCEL = 7;
+
+const profile = (
+  barSpan: number,
+  fishSpeed: number,
+  [restMinMs, restMaxMs]: readonly [number, number],
+  gainPerSec: number,
+  drainPerSec: number,
+  style: FishStyle,
+  boltChance: number,
+): FishGaugeProfile => ({ barSpan, fishSpeed, restMinMs, restMaxMs, gainPerSec, drainPerSec, style, boltChance });
+
+/**
+ * Per-species difficulty: net, speed, rest, gain, drain, style, bolts. The rarer the fish
+ * (./fishing.ts), the harder the fight, and the two legendary fish are also twice as long a
+ * one: they gain slowly, and drain slowly to match. Tuned with a simulated player reacting
+ * every 180ms (fishing-gauge.test.ts holds each rarity to its band).
+ */
+export const FISH_GAUGE_PROFILES: Readonly<Record<FishSpecies, FishGaugeProfile>> = {
+  bluegill: profile(0.32, 0.3, [560, 1200], 0.24, 0.13, "steady", 0),
+  perch: profile(0.31, 0.34, [460, 1000], 0.24, 0.13, "steady", 0),
+  herring: profile(0.31, 0.36, [420, 900], 0.24, 0.13, "float", 0),
+  mackerel: profile(0.31, 0.42, [380, 850], 0.23, 0.14, "dart", 0.15),
+  trout: profile(0.265, 0.46, [330, 880], 0.29, 0.221, "dart", 0.35),
+  bass: profile(0.265, 0.45, [360, 920], 0.275, 0.221, "dart", 0.4),
+  carp: profile(0.26, 0.41, [440, 1000], 0.246, 0.195, "sink", 0.2),
+  walleye: profile(0.265, 0.44, [340, 880], 0.275, 0.221, "steady", 0.25),
+  flounder: profile(0.26, 0.45, [360, 900], 0.275, 0.221, "sink", 0.3),
+  striped_bass: profile(0.265, 0.42, [380, 950], 0.261, 0.208, "runner", 0.25),
+  pufferfish: profile(0.255, 0.42, [370, 880], 0.261, 0.208, "float", 0.25),
+  squid: profile(0.26, 0.46, [290, 800], 0.275, 0.221, "dart", 0.45),
+  catfish: profile(0.245, 0.44, [340, 850], 0.271, 0.225, "sink", 0.35),
+  pike: profile(0.255, 0.47, [350, 900], 0.289, 0.24, "dart", 0.5),
+  eel: profile(0.255, 0.46, [250, 680], 0.289, 0.232, "steady", 0.2),
+  koi: profile(0.25, 0.45, [340, 820], 0.28, 0.225, "float", 0.35),
+  snapper: profile(0.255, 0.45, [320, 820], 0.289, 0.232, "steady", 0.3),
+  tuna: profile(0.262, 0.43, [360, 900], 0.271, 0.21, "runner", 0.35),
+  sturgeon: profile(0.242, 0.455, [340, 850], 0.23, 0.201, "sink", 0.4),
+  marlin: profile(0.262, 0.44, [340, 850], 0.23, 0.193, "runner", 0.45),
 };
 
 type FishingGaugePhase = "playing" | "landed" | "escaped";
@@ -62,6 +122,13 @@ export interface FishingGaugeState {
   readonly barPos: number;
   readonly barVel: number;
   readonly fishPos: number;
+  /** Fish velocity in track fractions/second, up-positive. */
+  readonly fishVel: number;
+  /** Over 0 while it shivers before a bolt, counting down. */
+  readonly tellMs: number;
+  /** It is on a bolt: faster than its usual swim until it gets where it is going. */
+  readonly bolting: boolean;
+  /** Where the fish is currently headed, same units as `fishPos`. */
   readonly fishTarget: number;
   readonly restMs: number;
   readonly progress: number;
@@ -77,8 +144,16 @@ function maxPos(span: number): number {
   return Math.max(0, 1 - span);
 }
 
-function rollFishTarget(random: () => number): number {
-  return random() * maxPos(FISH_MARKER_SPAN);
+function rollFishTarget(profile: FishGaugeProfile, random: () => number, from: number, bolt: boolean): number {
+  const top = maxPos(FISH_MARKER_SPAN);
+  const roll = random();
+  const up = from < top / 2;
+  // A bolt always crosses the middle, so the shiver says which way it is about to go.
+  if (bolt || profile.style === "runner") return top * (up ? 0.68 + roll * 0.32 : roll * 0.32);
+  if (profile.style === "sink") return top * roll ** 2;
+  if (profile.style === "float") return top * (1 - roll ** 2);
+  if (profile.style === "dart") return clamp(from + (roll - 0.5) * 0.7, 0, top);
+  return top * roll;
 }
 
 function rollRestMs(profile: FishGaugeProfile, random: () => number): number {
@@ -105,7 +180,10 @@ export function createFishingGaugeState(
     barPos: clamp(centred, 0, maxPos(barSpan)),
     barVel: 0,
     fishPos,
-    fishTarget: rollFishTarget(random),
+    fishVel: 0,
+    tellMs: 0,
+    bolting: false,
+    fishTarget: rollFishTarget(profile, random, fishPos, false),
     restMs: rollRestMs(profile, random),
     progress: START_PROGRESS,
     elapsedMs: 0,
@@ -147,24 +225,40 @@ export function stepFishingGauge(
     barVel = Math.min(0, barVel);
   }
 
-  let restMs = state.restMs - frameMs;
-  let fishTarget = state.fishTarget;
-  let fishPos = state.fishPos;
-  const step = profile.fishSpeed * dt;
-  const toTarget = fishTarget - fishPos;
-  if (Math.abs(toTarget) <= step) {
-    fishPos = fishTarget;
-    restMs = Math.min(restMs, 0);
+  // Fish: swim toward the target, then pick another once it arrives or its
+  // rest timer runs out. All of it rolls from the same RNG, so a seeded
+  // sequence replays a whole fight exactly.
+  let { restMs, fishTarget, tellMs, bolting } = state;
+  let want = 0;
+  if (tellMs > 0) {
+    tellMs -= frameMs;
+    if (tellMs <= 0) {
+      tellMs = 0;
+      bolting = true;
+    }
   } else {
-    fishPos += Math.sign(toTarget) * step;
+    restMs -= frameMs;
+    const speed = profile.fishSpeed * (bolting ? BOLT_SPEED : 1);
+    const toTarget = fishTarget - state.fishPos;
+    want = clamp(toTarget * 8, -speed, speed);
+    const there = Math.abs(toTarget) < 0.02;
+    if (there) bolting = false;
+    if (there || (restMs <= 0 && !bolting)) {
+      const bolt = random() < profile.boltChance;
+      fishTarget = rollFishTarget(profile, random, state.fishPos, bolt);
+      restMs = rollRestMs(profile, random);
+      if (bolt) tellMs = BOLT_TELL_MS;
+    }
   }
-  if (restMs <= 0) {
-    fishTarget = rollFishTarget(random);
-    restMs = rollRestMs(profile, random);
+  const ramp = profile.fishSpeed * FISH_ACCEL * (bolting ? 1.6 : 1) * dt;
+  let fishVel = state.fishVel + clamp(want - state.fishVel, -ramp, ramp);
+  let fishPos = state.fishPos + fishVel * dt;
+  if (fishPos < 0 || fishPos > maxPos(FISH_MARKER_SPAN)) {
+    fishPos = clamp(fishPos, 0, maxPos(FISH_MARKER_SPAN));
+    fishVel = 0;
   }
-  fishPos = clamp(fishPos, 0, maxPos(FISH_MARKER_SPAN));
 
-  const moved: FishingGaugeState = { ...state, barPos, barVel, fishPos, fishTarget, restMs };
+  const moved: FishingGaugeState = { ...state, barPos, barVel, fishPos, fishVel, fishTarget, restMs, tellMs, bolting };
   const overlap = gaugeOverlap(moved);
   const graced = state.elapsedMs < GRACE_MS;
   const delta = overlap > 0 ? profile.gainPerSec * overlap * dt : graced ? 0 : -profile.drainPerSec * dt;
@@ -183,10 +277,9 @@ export function gaugeTension(state: FishingGaugeState): number {
   return clamp(1 - state.progress / START_PROGRESS, 0, 1);
 }
 
-/**
- * This roll only sets the fight's difficulty; the server rolls which fish is landed, so the gauge must not name a
- * species.
- */
-export function rollGaugeDifficulty(cast: CastTier, random: () => number = Math.random): FishSpecies {
-  return pickCaughtFish(random, false, cast);
+/** Share of the fight the net spent on the fish, 0..1. From `PERFECT_FIGHT` up the scene calls it a perfect catch. */
+export function gaugeAccuracy(state: FishingGaugeState): number {
+  return state.elapsedMs > 0 ? state.overlapMs / state.elapsedMs : 0;
 }
+
+export const PERFECT_FIGHT = 0.96;

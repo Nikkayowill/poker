@@ -65,6 +65,8 @@ const SAMPLE_FILES = {
   "reel-slow": "/audio/stackacres/sfx/reel-slow.wav",
   "reel-fast": "/audio/stackacres/sfx/reel-fast.wav",
   "line-out": "/audio/stackacres/sfx/line-out.wav",
+  // Synthesized by art/stackacres-td/audio/underwater.py.
+  underwater: "/audio/stackacres/sfx/underwater.wav",
   "rod-swish": "/audio/stackacres/sfx/rod-swish.mp3",
 } as const;
 

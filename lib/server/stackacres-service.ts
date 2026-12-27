@@ -535,7 +535,10 @@ import {
   machineItemNoun,
   type MachineRawItem,
 } from "@/lib/stackacres/machine-items";
-import { FISHING_BAIT_ITEM, castTier, pickCaughtFish, type FishSpecies } from "@/lib/stackacres/fishing";
+import { FISHING_BAIT_ITEM, type Bite } from "@/lib/stackacres/fishing";
+import { EMPTY_FISH_LOG, catchNews, type FishLog } from "@/lib/stackacres/fish-log";
+import { readStackAcresFishLog, recordStackAcresCatch } from "./stackacres-fish-log-store";
+import { biteFor, settledHookedAt, type CastReport } from "./stackacres-fishing";
 import {
   ENERGY_MAX,
   FISHING_CAST_ENERGY,
@@ -801,6 +804,8 @@ export interface StackAcresView {
   equipment: StackAcresEquipment[];
   hand: HiredHandView | null;
   skills: SkillXp;
+  /** Every kind of fish landed, how many and the longest (lib/stackacres/fish-log.ts). */
+  fishLog: FishLog;
   hunt: HuntView;
   clock: { offsetMs: number; serverNowMs: number; fresh: boolean };
   /** Higher than any response for an action that finished earlier, so the client can drop stale answers. */
@@ -1046,7 +1051,7 @@ async function view(profile: PlayerProfile, now: Date): Promise<StackAcresView> 
   // called a second time here, or every live-Supabase view() pays for a
   // real, wasted extra round trip whose result nothing reads.
   // Equipment, sprinklers and skills are read on their own too: their tables are newer than the batch RPC.
-  const [batch, stoneNodeRows, fallback, equipment, storedHand, sprinklers, skills, paths, storedHunt, storedLounge, storedRestaurant, storedBakery, filledSupply, revival, housing, storedHerd] = await Promise.all([
+  const [batch, stoneNodeRows, fallback, equipment, storedHand, sprinklers, skills, paths, storedHunt, storedLounge, storedRestaurant, storedBakery, filledSupply, revival, housing, storedHerd, fishLog] = await Promise.all([
     supabase ? readStackAcresBatch(profile.id, day) : Promise.resolve(null),
     readAllStoneNodes(now),
     supabase
@@ -1101,6 +1106,7 @@ async function view(profile: PlayerProfile, now: Date): Promise<StackAcresView> 
     readStackAcresRevival(profile.id),
     readCityHomes(profile.id),
     readHerd(profile.id),
+    fishLogOrEmpty(profile.id),
   ]);
 
   let rows: StoredStackAcresUnit[];
@@ -1339,6 +1345,7 @@ async function view(profile: PlayerProfile, now: Date): Promise<StackAcresView> 
     equipment,
     hand: storedHand ? handView(storedHand) : null,
     skills,
+    fishLog,
     hunt: huntView(storedHunt, gameDayAt(now.getTime(), clockOffset), now),
     clock: { offsetMs: clockOffset, serverNowMs: now.getTime(), fresh: clockOffset === 0 && !storedHand },
     revision,
@@ -1547,7 +1554,7 @@ export type StackAcresActionResult = StackAcresView & {
     cleared: boolean;
     sectorOpened: boolean;
   } | null;
-  fishCaught?: { species: FishSpecies };
+  fishCaught?: Bite & { news: "new" | "record" | null };
   fed?: { toast: string };
   cared?: {
     unitId: string;
@@ -1636,6 +1643,7 @@ const VIEW_KEYS: ReadonlySet<string> = new Set(
     equipment: true,
     hand: true,
     skills: true,
+    fishLog: true,
     hunt: true,
     clock: true,
     revision: true,
@@ -3471,15 +3479,15 @@ async function restStackAcresEnergy(profileId: string, now: Date): Promise<Stack
 }
 
 /**
- * The fish is decided here, never by the client. `cast` (0 to 1) is the player's own reported skill and only moves
- * the odds.
+ * The fish was settled at the bite and is worked out again here (./stackacres-fishing.ts), never taken from the
+ * client. `report.cast` (0 to 1) is the player's own reported skill and only moves the odds.
  */
 export async function catchStackAcresFish(
   token: string,
-  bait: boolean,
-  cast: number,
+  report: CastReport & { hookedAt?: number },
   now = new Date(),
 ): Promise<StackAcresActionResult> {
+  const { bait } = report;
   const profile = await ensureProfile(token);
   const castEnergy = await fitnessDrain(profile.id, FISHING_CAST_ENERGY);
   const spent = await moveStackAcresEnergy(profile.id, -castEnergy, now);
@@ -3500,7 +3508,18 @@ export async function catchStackAcresFish(
       throw await refusal(profile.id, now, "You have no radishes for bait.");
     }
   }
-  const species: FishSpecies = pickCaughtFish(secureRandom, bait, castTier(cast));
+  let bite: Bite;
+  let news: "new" | "record" | null;
+  try {
+    const [skills, log] = await Promise.all([readStackAcresSkillXp(profile.id), fishLogOrEmpty(profile.id)]);
+    bite = biteFor(profile.id, skills.fishing, report, settledHookedAt(report.hookedAt, now.getTime()));
+    news = catchNews(log, bite.species, bite.length);
+  } catch (error) {
+    if (bait) await adjustStackAcresInventory(profile.id, FISHING_BAIT_ITEM, 1).catch(() => null);
+    await refundEnergy();
+    throw error;
+  }
+  const { species } = bite;
   try {
     await adjustStackAcresInventory(profile.id, species, 1);
   } catch (error) {
@@ -3508,8 +3527,23 @@ export async function catchStackAcresFish(
     await refundEnergy();
     throw error;
   }
-  await Promise.all([recordStoryEvents(profile.id, [{ kind: "fish-caught", species }], now), grantSkillXp(profile.id, "fishing", SKILL_XP.fish)]);
-  return { ...(await view(profile, now)), fishCaught: { species } };
+  await Promise.all([
+    recordStoryEvents(profile.id, [{ kind: "fish-caught", species }], now),
+    grantSkillXp(profile.id, "fishing", SKILL_XP.fish),
+    // The fish is in the bag either way. A hiccup here only costs a line in the log.
+    recordStackAcresCatch(profile.id, species, bite.length).catch((error) => console.error("stackacres.fish_log_failed", { profileId: profile.id, species, error })),
+  ]);
+  return { ...(await view(profile, now)), fishCaught: { ...bite, news } };
+}
+
+/** The Fish Log, or an empty one if it can't be read: it is a record, and never a reason the farm won't open. */
+async function fishLogOrEmpty(profileId: string): Promise<FishLog> {
+  try {
+    return await readStackAcresFishLog(profileId);
+  } catch (error) {
+    console.error("stackacres.fish_log_unread", { profileId, error });
+    return EMPTY_FISH_LOG;
+  }
 }
 
 /** The food debit and the energy credit are one transaction (`eat_homestead_food`). */

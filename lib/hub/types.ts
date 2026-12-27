@@ -3,7 +3,7 @@
 import type { AchievementsPayload } from "@/lib/achievements/types";
 import type { MissionsPayload } from "@/lib/missions/types";
 import type { NotificationsPayload } from "@/lib/notifications/types";
-import type { HeadsUpTable } from "@/components/heads-up/heads-up-shell";
+import type { HeadsUpTableView } from "@/lib/server/heads-up-service";
 import type { PendingTableInvite } from "@/lib/social/types";
 
 export const HUB_SECTIONS = [
@@ -21,5 +21,5 @@ export interface HubPayload {
   missions?: MissionsPayload;
   achievements?: AchievementsPayload;
   invites?: { invites: PendingTableInvite[]; ttlMs: number };
-  headsUp?: { invites: HeadsUpTable[] };
+  headsUp?: { invites: HeadsUpTableView[] };
 }

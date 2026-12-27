@@ -1,117 +1,47 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { navigateWithOrb } from "@/lib/loading/orb-transition";
-import clsx from "clsx";
-import { Coins } from "lucide-react";
 import { FloorBackLink } from "@/components/arcade/floor-back-link";
+import { spendableGold, TableShellFrame, TierPicker, useTableRequests, WaitingSeats } from "@/components/pvp/table-kit";
 import { useAppShell } from "@/components/shell/app-shell";
 import { GoldShortfallHint } from "@/components/shared/gold-shortfall-hint";
 import { selectSound, tapSound } from "@/lib/audio/ui-sounds";
-import { CHEAPEST_TIER, isStakesTier, STAKES_TIERS, TIER_CONFIG, type StakesTier } from "@/lib/game/tiers";
-import type { PlayerProfile } from "@/lib/profile/types";
-import { createRequestSequence } from "@/lib/ui/request-sequence";
+import { CHEAPEST_TIER, isStakesTier, TIER_CONFIG, type StakesTier } from "@/lib/game/tiers";
 import { HEADS_UP_STATE_CHANGED, headsUpChannelName } from "@/lib/heads-up/heads-up-channel";
 import { watchInvalidations } from "@/lib/realtime/watch-invalidations";
+import type { HeadsUpTableView } from "@/lib/server/heads-up-service";
 import { hasStackAcresReturn, keepStackAcresReturn } from "@/lib/stackacres-return";
 import { browserSupabase } from "@/lib/supabase/browser-client";
 
-interface HeadsUpPlayer {
-  profileId: string;
-  seat: 0 | 1;
-  displayName: string;
-  initials: string;
-  avatarUrl: string | null;
-  accent: string;
-}
-
-export interface HeadsUpTable {
-  id: string;
-  status: "waiting" | "active" | "completed" | "cancelled";
-  version: number;
-  tier: StakesTier;
-  stake: number;
-  pot: number;
-  hostId: string;
-  yourSeat: 0 | 1 | null;
-  isHost: boolean;
-  players: HeadsUpPlayer[];
-  winnerId: string | null;
-  gameId: string | null;
-}
-
 interface LobbyResponse {
-  table: HeadsUpTable | null;
-  invites: HeadsUpTable[];
-  profile: PlayerProfile;
-  error?: string;
+  table: HeadsUpTableView | null;
+  invites: HeadsUpTableView[];
 }
 
 export function HeadsUpShell() {
   const router = useRouter();
-  const [table, setTable] = useState<HeadsUpTable | null>(null);
-  const [invites, setInvites] = useState<HeadsUpTable[]>([]);
-  const { profile, setProfile } = useAppShell();
+  const [table, setTable] = useState<HeadsUpTableView | null>(null);
+  const [invites, setInvites] = useState<HeadsUpTableView[]>([]);
+  const { profile } = useAppShell();
   const [tier, setTier] = useState<StakesTier>(CHEAPEST_TIER);
   const [inviteTarget, setInviteTarget] = useState<{ id: string; name: string } | null>(null);
-  const [loaded, setLoaded] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const fromStackAcres = useSyncExternalStore(
     () => () => undefined,
     () => hasStackAcresReturn(window.location.search),
     () => false,
   );
 
-  const [sequence] = useState(() => createRequestSequence<HeadsUpTable>());
-  const mounted = useRef(true);
-
-  const refresh = useCallback(async () => {
-    const ticket = sequence.beginRead();
-    if (!ticket) return;
-    try {
-      const response = await fetch("/api/heads-up", { cache: "no-store" });
-      const data = (await response.json()) as Partial<LobbyResponse>;
-      if (!mounted.current || !sequence.acceptRead(ticket)) return;
-      if (response.ok) {
-        if (data.profile) setProfile(data.profile);
-        if (data.table !== undefined && sequence.admit(data.table)) setTable(data.table ?? null);
-        if (data.invites) setInvites(data.invites);
-      }
-    } catch {
-    } finally {
-      if (mounted.current) setLoaded(true);
-    }
-  }, [sequence, setProfile]);
-
-  const send = useCallback(async (url: string, body: unknown) => {
-    const done = sequence.beginWrite();
-    setBusy(true);
-    setError(null);
-    try {
-      const response = await fetch(url, {
-        method: "POST",
-        cache: "no-store",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      });
-      const data = (await response.json()) as Partial<LobbyResponse>;
-      if (!mounted.current) return;
-      if (data.profile) setProfile(data.profile);
-      if (!response.ok) {
-        setError(data.error ?? "That did not go through.");
-        return;
-      }
-      if (data.table !== undefined && sequence.admit(data.table)) setTable(data.table ?? null);
+  const { loaded, busy, error, setError, refresh, send } = useTableRequests<LobbyResponse, HeadsUpTableView>(
+    "/api/heads-up",
+    useCallback((data, source, admit) => {
+      if (source === "refused") return;
+      if (data.table !== undefined && admit(data.table)) setTable(data.table);
       if (data.invites) setInvites(data.invites);
-    } catch {
-      if (mounted.current) setError("Could not reach the match. Check your connection.");
-    } finally {
-      done();
-      if (mounted.current) setBusy(false);
-    }
-  }, [sequence, setProfile]);
+    }, []),
+    "Could not reach the match. Check your connection.",
+  );
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -124,15 +54,6 @@ export function HeadsUpShell() {
     }, 0);
     return () => window.clearTimeout(timer);
   }, []);
-
-  useEffect(() => {
-    mounted.current = true;
-    const first = window.setTimeout(() => void refresh(), 0);
-    return () => {
-      mounted.current = false;
-      window.clearTimeout(first);
-    };
-  }, [refresh]);
 
   const profileId = profile?.id;
   useEffect(() => {
@@ -150,30 +71,17 @@ export function HeadsUpShell() {
     if (table?.gameId) navigateWithOrb(() => router.push(keepStackAcresReturn(`/?table=${table.gameId}`, window.location.search)));
   }, [table?.gameId, router]);
 
-  const balance = profile?.unlimitedGold ? Infinity : profile?.goldBalance ?? 0;
+  const balance = spendableGold(profile);
 
   return (
-    <main className="duel-shell">
-      <header className="floor-bar">
+    <TableShellFrame
+      back={<>
         <FloorBackLink />
         {fromStackAcres && <a className="sa-return-lounge" href="/games/stackacres?lounge=1">← Return to Lounge</a>}
-        <span className="gold-balance floor-wallet">
-          <Coins size={13} aria-hidden="true" />
-          <strong>
-            {/* profile null means "we don't know yet" (still loading, or the
-                fetch that would have set it failed) -- never "zero". */}
-            {profile ? (profile.unlimitedGold ? "Unlimited" : profile.goldBalance.toLocaleString()) : "—"}
-          </strong>
-        </span>
-      </header>
-
-      {error && (
-        <div className="duel-error" role="alert">
-          <span>{error}</span>
-          <button type="button" onClick={() => setError(null)} aria-label="Dismiss">×</button>
-        </div>
-      )}
-
+      </>}
+      error={error}
+      onDismissError={() => setError(null)}
+    >
       {table && table.status === "waiting" ? (
         <HeadsUpWaitingRoom
           table={table}
@@ -198,7 +106,7 @@ export function HeadsUpShell() {
           onAcceptInvite={(id) => { selectSound(); void send(`/api/heads-up/${id}`, { action: "join" }); }}
         />
       )}
-    </main>
+    </TableShellFrame>
   );
 }
 
@@ -219,7 +127,7 @@ function HeadsUpLobby({
   balance: number;
   tier: StakesTier;
   onTier: (tier: StakesTier) => void;
-  invites: HeadsUpTable[];
+  invites: HeadsUpTableView[];
   inviteTarget: { id: string; name: string } | null;
   onQuickPlay: () => void;
   onInviteFriend: () => void;
@@ -268,29 +176,7 @@ function HeadsUpLobby({
 
       <section className="duel-panel">
         <h2 className="floor-section-head">Choose stakes</h2>
-        <div className="tier-grid">
-          {STAKES_TIERS.map((candidate) => {
-            const candidateConfig = TIER_CONFIG[candidate];
-            const affordable = balance >= candidateConfig.minBuyIn;
-            return (
-              <button
-                type="button"
-                key={candidate}
-                className={clsx("tier-card", tier === candidate && "selected", !affordable && "unaffordable")}
-                disabled={!affordable}
-                onClick={() => { selectSound(); onTier(candidate); }}
-              >
-                <strong>{candidateConfig.label}</strong>
-                <span>{candidateConfig.smallBlind} / {candidateConfig.bigBlind} blinds</span>
-                <small>
-                  {affordable
-                    ? `${candidateConfig.minBuyIn.toLocaleString()} Gold entry`
-                    : `Need ${candidateConfig.minBuyIn.toLocaleString()} Gold`}
-                </small>
-              </button>
-            );
-          })}
-        </div>
+        <TierPicker tier={tier} balance={balance} onTier={onTier} />
 
         {inviteTarget ? (
           <>
@@ -327,7 +213,7 @@ function HeadsUpWaitingRoom({
   busy,
   onLeave,
 }: {
-  table: HeadsUpTable;
+  table: HeadsUpTableView;
   busy: boolean;
   onLeave: () => void;
 }) {
@@ -339,28 +225,7 @@ function HeadsUpWaitingRoom({
         <p>{table.players.length} of 2 seated — the match deals the instant the seat fills.</p>
       </div>
 
-      <ol className="crib-seats" aria-label="Seated players">
-        {[0, 1].map((seat) => {
-          const player = table.players.find((p) => p.seat === seat);
-          return (
-            <li key={seat} className={clsx("crib-seat", !player && "crib-seat-open")}>
-              {player ? (
-                <>
-                  <span className="duel-avatar" style={{ background: player.accent }} aria-hidden="true">
-                    {player.initials}
-                  </span>
-                  <span className="duel-player-identity">
-                    <strong>{player.displayName}</strong>
-                    <small>{player.profileId === table.hostId ? "Host" : "Opponent"}</small>
-                  </span>
-                </>
-              ) : (
-                <span className="crib-seat-empty">Open seat</span>
-              )}
-            </li>
-          );
-        })}
-      </ol>
+      <WaitingSeats table={table} maxSeats={2} guestLabel={() => "Opponent"} />
 
       <div className="duel-controls crib-waiting-controls">
         <button type="button" className="duel-resign" disabled={busy} onClick={onLeave}>

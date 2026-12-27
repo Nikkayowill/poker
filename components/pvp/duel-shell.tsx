@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useRef, useState, type ComponentType } from "react";
 import clsx from "clsx";
 import { Coins } from "lucide-react";
-import type { RealtimeChannel } from "@supabase/supabase-js";
 import { FloorBackLink } from "@/components/arcade/floor-back-link";
 import { useArcadeSound } from "@/components/arcade/use-arcade-sound";
 import { useAppShell } from "@/components/shell/app-shell";
@@ -12,44 +11,19 @@ import { GoldShortfallHint } from "@/components/shared/gold-shortfall-hint";
 import type { SoundEffect } from "@/lib/audio/sound-effects";
 import { MIN_DUEL_STAKE, type DuelSeat } from "@/lib/pvp/match-contract";
 import { PVP_STATE_CHANGED, pvpChannelName } from "@/lib/pvp/duel-channel";
-import { browserSupabase } from "@/lib/supabase/browser-client";
-import type { PlayerProfile } from "@/lib/profile/types";
-import { createRequestSequence } from "@/lib/ui/request-sequence";
+import type { DuelChallengeView, DuelMatchView } from "@/lib/server/pvp-match-service";
 import { StakePicker } from "./stake-picker";
+import {
+  PlayerAvatar,
+  PlayerIdentity,
+  spendableGold,
+  STAKE_QUICK_PICKS,
+  TableShellFrame,
+  useBackedUpInvalidations,
+  useTableRequests,
+} from "./table-kit";
 
-const STAKE_QUICK_PICKS = [MIN_DUEL_STAKE, 1000, 5000, 10_000, 25_000] as const;
-
-interface DuelPlayer {
-  profileId: string;
-  displayName: string;
-  initials: string;
-  avatarUrl: string | null;
-  accent: string;
-}
-
-interface DuelMatch<TSnapshot = unknown> {
-  id: string;
-  game: string;
-  version: number;
-  status: "active" | "settled";
-  yourSeat: DuelSeat;
-  players: [DuelPlayer, DuelPlayer];
-  stake: number;
-  pot: number;
-  winnerSeat: DuelSeat | null;
-  outcome: { winner: DuelSeat | null; reason: string } | null;
-  state: TSnapshot;
-}
-
-interface DuelChallenge {
-  id: string;
-  game: string;
-  challenger: DuelPlayer;
-  opponentId: string | null;
-  stake: number;
-  expiresAt: string;
-  mine: boolean;
-}
+type DuelMatch<TSnapshot = unknown> = Omit<DuelMatchView, "state"> & { state: TSnapshot };
 
 /**
  * What a board receives. The shell stamps the version on each move. A board must disable its controls while
@@ -63,16 +37,11 @@ export interface DuelBoardProps<TSnapshot = unknown> {
   onMove: (move: unknown) => void;
 }
 
-/** Safety net for a realtime socket that went stale without reporting an error. */
-const BACKUP_POLL_MS = 15_000;
-
-const DEFAULT_RETRY_AFTER_SECONDS = 5;
-
-interface LobbyResponse {
-  match: DuelMatch | null;
-  challenges: DuelChallenge[];
-  profile: PlayerProfile;
-  error?: string;
+interface LobbyResponse<TSnapshot> {
+  match: DuelMatch<TSnapshot> | null;
+  challenges: DuelChallengeView[];
+  /** Where the match really stands, sent with a refused move. */
+  round: DuelMatch<TSnapshot>;
 }
 
 export function DuelShell<TSnapshot>({
@@ -88,12 +57,9 @@ export function DuelShell<TSnapshot>({
   Board: ComponentType<DuelBoardProps<TSnapshot>>;
 }) {
   const [match, setMatch] = useState<DuelMatch<TSnapshot> | null>(null);
-  const [challenges, setChallenges] = useState<DuelChallenge[]>([]);
-  const { profile, setProfile, setImmersive } = useAppShell();
+  const [challenges, setChallenges] = useState<DuelChallengeView[]>([]);
+  const { profile, setImmersive } = useAppShell();
   const [stake, setStake] = useState<number>(MIN_DUEL_STAKE);
-  const [loaded, setLoaded] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [challengeTarget, setChallengeTarget] = useState<string | null>(null);
   const [challengeName, setChallengeName] = useState<string | null>(null);
 
@@ -101,87 +67,29 @@ export function DuelShell<TSnapshot>({
     setImmersive(Boolean(match));
   }, [match, setImmersive]);
 
-  const [sequence] = useState(() => createRequestSequence<DuelMatch<TSnapshot>>());
   // The result card the player closed with Play again. The server keeps
   // listing a settled match for a short grace window, and it must not come back.
   const dismissedMatch = useRef<string | null>(null);
-  const mounted = useRef(true);
-  const pausedUntil = useRef(0);
   const play = useArcadeSound({ gameSounds: true });
 
-  const applyResponse = useCallback((data: Partial<LobbyResponse>) => {
-    if (data.profile) setProfile(data.profile);
-    if (data.challenges) setChallenges(data.challenges);
-    const next = (data.match as DuelMatch<TSnapshot> | null | undefined);
-    if (next?.status === "settled" && next.id === dismissedMatch.current) return;
-    if (data.match !== undefined && sequence.admit(next)) {
-      setMatch((current) => {
-        if (!next && current?.status === "settled") return current;
-        return next ?? null;
-      });
-    }
-  }, [sequence, setProfile]);
-
-  const refresh = useCallback(async () => {
-    const ticket = sequence.beginRead();
-    if (!ticket) return;
-    try {
-      const response = await fetch(`/api/pvp/${game}`, { cache: "no-store" });
-      if (response.status === 429) {
-        const header = Number(response.headers.get("Retry-After"));
-        const seconds = Number.isFinite(header) && header > 0 ? header : DEFAULT_RETRY_AFTER_SECONDS;
-        pausedUntil.current = Date.now() + seconds * 1000;
+  const { loaded, busy, error, setError, refresh, send, pausedUntil } = useTableRequests<
+    LobbyResponse<TSnapshot>,
+    DuelMatch<TSnapshot>
+  >(
+    `/api/pvp/${game}`,
+    useCallback((data, source, admit) => {
+      if (source === "refused") {
+        if (data.round && admit(data.round)) setMatch(data.round);
         return;
       }
-      const data = (await response.json()) as Partial<LobbyResponse>;
-      if (!mounted.current || !sequence.acceptRead(ticket)) return;
-      if (response.ok) applyResponse(data);
-    } catch {
-      // A dropped poll isn't worth a banner: the next one is two seconds
-      // away, and the player is looking at a board that is still correct.
-    } finally {
-      if (mounted.current) setLoaded(true);
-    }
-  }, [game, applyResponse, sequence]);
-
-  const send = useCallback(
-    async (url: string, body: unknown) => {
-      const done = sequence.beginWrite();
-      setBusy(true);
-      setError(null);
-      let reread = false;
-      try {
-        const response = await fetch(url, {
-          method: "POST",
-          cache: "no-store",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(body),
-        });
-        const data = (await response.json()) as Partial<LobbyResponse> & {
-          round?: DuelMatch<TSnapshot>;
-        };
-        if (!mounted.current) return;
-        if (data.profile) setProfile(data.profile);
-        if (!response.ok) {
-          setError(data.error ?? "That did not go through.");
-          if (data.round && sequence.admit(data.round)) setMatch(data.round);
-          return;
-        }
-        if (data.match !== undefined) {
-          const next = (data.match as DuelMatch<TSnapshot>) ?? null;
-          if (sequence.admit(next)) setMatch(next);
-        }
-        if (data.challenges) setChallenges(data.challenges);
-        reread = data.match === undefined && !data.challenges;
-      } catch {
-        if (mounted.current) setError("Could not reach the table. Check your connection.");
-      } finally {
-        done();
-        if (mounted.current) setBusy(false);
-      }
-      if (reread && mounted.current) void refresh();
-    },
-    [refresh, sequence, setProfile],
+      if (data.challenges) setChallenges(data.challenges);
+      const next = data.match;
+      if (next === undefined) return !data.challenges;
+      if (source === "read" && next?.status === "settled" && next.id === dismissedMatch.current) return;
+      if (!admit(next)) return;
+      // A poll drops a settled match from the lobby; keep its result card up until the player leaves it.
+      setMatch((current) => (source === "read" && next === null && current?.status === "settled" ? current : next));
+    }, []),
   );
 
   useEffect(() => {
@@ -195,59 +103,7 @@ export function DuelShell<TSnapshot>({
     return () => window.clearTimeout(timer);
   }, []);
 
-  useEffect(() => {
-    mounted.current = true;
-    const first = window.setTimeout(() => void refresh(), 0);
-    return () => {
-      mounted.current = false;
-      window.clearTimeout(first);
-    };
-  }, [refresh]);
-
-  useEffect(() => {
-    const supabase = browserSupabase();
-    const profileId = profile?.id;
-    if (!supabase || !profileId) return;
-
-    const resyncOnReturn = () => {
-      if (!document.hidden && Date.now() >= pausedUntil.current) void refresh();
-    };
-    document.addEventListener("visibilitychange", resyncOnReturn);
-
-    let refreshRunning = false;
-    let refreshQueued = false;
-    const refreshLatest = () => {
-      if (Date.now() < pausedUntil.current) return;
-      if (refreshRunning) {
-        refreshQueued = true;
-        return;
-      }
-      refreshRunning = true;
-      refreshQueued = false;
-      void refresh().finally(() => {
-        refreshRunning = false;
-        if (refreshQueued) refreshLatest();
-      });
-    };
-
-    let channel: RealtimeChannel | null = supabase
-      .channel(pvpChannelName(profileId))
-      .on("broadcast", { event: PVP_STATE_CHANGED }, () => {
-        if (!document.hidden) refreshLatest();
-      })
-      .subscribe();
-
-    const backupTimer = window.setInterval(() => {
-      if (!document.hidden) refreshLatest();
-    }, BACKUP_POLL_MS);
-
-    return () => {
-      window.clearInterval(backupTimer);
-      document.removeEventListener("visibilitychange", resyncOnReturn);
-      if (channel) void supabase.removeChannel(channel);
-      channel = null;
-    };
-  }, [profile?.id, refresh]);
+  useBackedUpInvalidations(profile ? pvpChannelName(profile.id) : null, PVP_STATE_CHANGED, refresh, pausedUntil);
 
   /** The match is a parameter, so a move is stamped with the version of the board the player acted on. */
   const onMove = useCallback(
@@ -262,36 +118,19 @@ export function DuelShell<TSnapshot>({
     [send],
   );
 
-  const balance = profile?.unlimitedGold ? Infinity : profile?.goldBalance ?? 0;
+  const balance = spendableGold(profile);
 
   return (
-    <main className="duel-shell">
-      <header className="floor-bar">
+    <TableShellFrame
+      back={
         <FloorBackLink
           confirmLeave={match?.status === "active"}
           confirmMessage="You have Gold staked on this match. Leaving won't resign it — you'll need to come back to finish, or use Resign to settle it now."
         />
-        <span className="gold-balance floor-wallet">
-          <Coins size={13} aria-hidden="true" />
-          <strong>
-            {/* profile null means "we don't know yet" (still loading, or the
-                fetch that would have set it failed) -- never "zero". */}
-            {profile
-              ? profile.unlimitedGold
-                ? "Unlimited"
-                : profile.goldBalance.toLocaleString()
-              : "—"}
-          </strong>
-        </span>
-      </header>
-
-      {error && (
-        <div className="duel-error" role="alert">
-          <span>{error}</span>
-          <button type="button" onClick={() => setError(null)} aria-label="Dismiss">×</button>
-        </div>
-      )}
-
+      }
+      error={error}
+      onDismissError={() => setError(null)}
+    >
       {match ? (
         <DuelMatchFrame
           match={match}
@@ -321,7 +160,7 @@ export function DuelShell<TSnapshot>({
           onCancel={(id) => void send(`/api/pvp/challenges/${id}`, { action: "cancel" })}
         />
       )}
-    </main>
+    </TableShellFrame>
   );
 }
 
@@ -346,7 +185,7 @@ function DuelLobby({
   balance: number;
   stake: number;
   onStake: (stake: number) => void;
-  challenges: DuelChallenge[];
+  challenges: DuelChallengeView[];
   /** The friend this lobby was opened to challenge, from the friends drawer's picker. Null for an ordinary visit. */
   challengeName: string | null;
   onOpen: () => void;
@@ -427,13 +266,7 @@ function DuelLobby({
           <ul className="duel-challenge-list">
             {others.map((challenge) => (
               <li key={challenge.id} className="duel-challenge">
-                <span
-                  className="duel-avatar"
-                  style={{ background: challenge.challenger.accent }}
-                  aria-hidden="true"
-                >
-                  {challenge.challenger.initials}
-                </span>
+                <PlayerAvatar player={challenge.challenger} />
                 <span className="duel-challenge-identity">
                   <strong>{challenge.challenger.displayName}</strong>
                   <small>
@@ -495,12 +328,12 @@ function DuelMatchFrame<TSnapshot>({
   return (
     <div className="duel-match">
       <div className="duel-scoreline">
-        <PlayerChip player={you} label="You" />
+        <span className="duel-player"><PlayerIdentity player={you} label="You" /></span>
         <span className="duel-pot">
           <Coins size={12} aria-hidden="true" />
           <strong>{match.pot.toLocaleString()}</strong>
         </span>
-        <PlayerChip player={them} label="Opponent" />
+        <span className="duel-player"><PlayerIdentity player={them} label="Opponent" /></span>
       </div>
 
       <div className="duel-board">
@@ -537,19 +370,5 @@ function DuelMatchFrame<TSnapshot>({
         </div>
       )}
     </div>
-  );
-}
-
-function PlayerChip({ player, label }: { player: DuelPlayer; label: string }) {
-  return (
-    <span className="duel-player">
-      <span className="duel-avatar" style={{ background: player.accent }} aria-hidden="true">
-        {player.initials}
-      </span>
-      <span className="duel-player-identity">
-        <strong>{player.displayName}</strong>
-        <small>{label}</small>
-      </span>
-    </span>
   );
 }

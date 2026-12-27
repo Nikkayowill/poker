@@ -4,114 +4,41 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { navigateWithOrb } from "@/lib/loading/orb-transition";
 import clsx from "clsx";
-import { Coins } from "lucide-react";
 import { FloorBackLink } from "@/components/arcade/floor-back-link";
 import { useArcadeSound } from "@/components/arcade/use-arcade-sound";
+import { OpenTableList, spendableGold, TableShellFrame, TierPicker, useTableRequests } from "@/components/pvp/table-kit";
 import { useAppShell } from "@/components/shell/app-shell";
 import { GoldShortfallHint } from "@/components/shared/gold-shortfall-hint";
-import { selectSound } from "@/lib/audio/ui-sounds";
 import { isStakesTier, STAKES_TIERS, TIER_CONFIG, type StakesTier } from "@/lib/game/tiers";
-import type { PlayerProfile } from "@/lib/profile/types";
-import { createRequestSequence } from "@/lib/ui/request-sequence";
 import { watchInvalidations } from "@/lib/realtime/watch-invalidations";
+import type { SitAndGoOpenTableView, SitAndGoTableView } from "@/lib/server/sit-and-go-service";
 import { SNG_STATE_CHANGED, sitAndGoLobbyChannelName, sitAndGoTableChannelName } from "@/lib/sit-and-go/sit-and-go-channel";
 import { browserSupabase } from "@/lib/supabase/browser-client";
 
 const MAX_SEATS = 6;
 
-interface SitAndGoTable {
-  id: string;
-  status: "waiting" | "active" | "completed" | "cancelled";
-  tier: StakesTier;
-  entryFee: number;
-  prizePool: number;
-  hostId: string;
-  seatedCount: number;
-  maxSeats: number;
-  yourSeat: number | null;
-  isHost: boolean;
-  gameId: string | null;
-  winnerId: string | null;
-}
-
-interface SitAndGoOpenTable {
-  id: string;
-  hostName: string;
-  tier: StakesTier;
-  entryFee: number;
-  seatedCount: number;
-  maxSeats: number;
-  createdAt: string;
-  mine: boolean;
-}
-
 interface LobbyResponse {
-  table: SitAndGoTable | null;
-  tables: SitAndGoOpenTable[];
-  profile: PlayerProfile;
-  error?: string;
+  table: SitAndGoTableView | null;
+  tables: SitAndGoOpenTableView[];
 }
 
 export function SitAndGoShell() {
   const router = useRouter();
-  const [table, setTable] = useState<SitAndGoTable | null>(null);
-  const [openTables, setOpenTables] = useState<SitAndGoOpenTable[]>([]);
-  const { profile, setProfile } = useAppShell();
+  const [table, setTable] = useState<SitAndGoTableView | null>(null);
+  const [openTables, setOpenTables] = useState<SitAndGoOpenTableView[]>([]);
+  const { profile } = useAppShell();
   const [tier, setTier] = useState<StakesTier>(STAKES_TIERS[0]);
-  const [loaded, setLoaded] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const [sequence] = useState(() => createRequestSequence());
-  const mounted = useRef(true);
   const redirected = useRef(false);
   useArcadeSound();
 
-  const refresh = useCallback(async () => {
-    const ticket = sequence.beginRead();
-    if (!ticket) return;
-    try {
-      const response = await fetch("/api/sit-and-go", { cache: "no-store" });
-      const data = (await response.json()) as Partial<LobbyResponse>;
-      if (!mounted.current || !sequence.acceptRead(ticket)) return;
-      if (response.ok) {
-        if (data.profile) setProfile(data.profile);
-        if (data.tables) setOpenTables(data.tables);
-        if (data.table !== undefined) setTable(data.table ?? null);
-      }
-    } catch {
-    } finally {
-      if (mounted.current) setLoaded(true);
-    }
-  }, [sequence, setProfile]);
-
-  const send = useCallback(async (url: string, body: unknown) => {
-    const done = sequence.beginWrite();
-    setBusy(true);
-    setError(null);
-    try {
-      const response = await fetch(url, {
-        method: "POST",
-        cache: "no-store",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      });
-      const data = (await response.json()) as Partial<LobbyResponse>;
-      if (!mounted.current) return;
-      if (data.profile) setProfile(data.profile);
-      if (!response.ok) {
-        setError(data.error ?? "That did not go through.");
-        return;
-      }
-      if (data.table !== undefined) setTable(data.table ?? null);
+  const { loaded, busy, error, setError, refresh, send } = useTableRequests<LobbyResponse>(
+    "/api/sit-and-go",
+    useCallback((data, source) => {
+      if (source === "refused") return;
+      if (data.table !== undefined) setTable(data.table);
       if (data.tables) setOpenTables(data.tables);
-    } catch {
-      if (mounted.current) setError("Could not reach the table. Check your connection.");
-    } finally {
-      done();
-      if (mounted.current) setBusy(false);
-    }
-  }, [sequence, setProfile]);
+    }, []),
+  );
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -120,15 +47,6 @@ export function SitAndGoShell() {
     }, 0);
     return () => window.clearTimeout(timer);
   }, []);
-
-  useEffect(() => {
-    mounted.current = true;
-    const first = window.setTimeout(() => void refresh(), 0);
-    return () => {
-      mounted.current = false;
-      window.clearTimeout(first);
-    };
-  }, [refresh]);
 
   const tableId = table?.id ?? null;
   useEffect(() => {
@@ -148,29 +66,10 @@ export function SitAndGoShell() {
     navigateWithOrb(() => router.push(`/?table=${table.gameId}`));
   }, [table, router]);
 
-  const balance = profile?.unlimitedGold ? Infinity : profile?.goldBalance ?? 0;
+  const balance = spendableGold(profile);
 
   return (
-    <main className="duel-shell">
-      <header className="floor-bar">
-        <FloorBackLink />
-        <span className="gold-balance floor-wallet">
-          <Coins size={13} aria-hidden="true" />
-          <strong>
-            {/* profile null means "we don't know yet" (still loading, or the
-                fetch that would have set it failed) -- never "zero". */}
-            {profile ? (profile.unlimitedGold ? "Unlimited" : profile.goldBalance.toLocaleString()) : "—"}
-          </strong>
-        </span>
-      </header>
-
-      {error && (
-        <div className="duel-error" role="alert">
-          <span>{error}</span>
-          <button type="button" onClick={() => setError(null)} aria-label="Dismiss">×</button>
-        </div>
-      )}
-
+    <TableShellFrame back={<FloorBackLink />} error={error} onDismissError={() => setError(null)}>
       {table ? (
         table.status === "waiting" ? (
           <SitAndGoWaitingRoom
@@ -198,7 +97,7 @@ export function SitAndGoShell() {
           onJoin={(id) => void send(`/api/sit-and-go/${id}`, { action: "join" })}
         />
       )}
-    </main>
+    </TableShellFrame>
   );
 }
 
@@ -217,7 +116,7 @@ function SitAndGoLobby({
   balance: number;
   tier: StakesTier;
   onTier: (tier: StakesTier) => void;
-  openTables: SitAndGoOpenTable[];
+  openTables: SitAndGoOpenTableView[];
   onOpen: () => void;
   onJoin: (id: string) => void;
 }) {
@@ -234,25 +133,7 @@ function SitAndGoLobby({
 
       <section className="duel-panel">
         <h2 className="floor-section-head">Open a table</h2>
-        <div className="tier-grid">
-          {STAKES_TIERS.map((candidate) => {
-            const config = TIER_CONFIG[candidate];
-            const affordable = balance >= config.minBuyIn;
-            return (
-              <button
-                type="button"
-                key={candidate}
-                className={clsx("tier-card", tier === candidate && "selected", !affordable && "unaffordable")}
-                disabled={!affordable}
-                onClick={() => { selectSound(); onTier(candidate); }}
-              >
-                <strong>{config.label}</strong>
-                <span>{config.smallBlind} / {config.bigBlind} blinds</span>
-                <small>{affordable ? `${config.minBuyIn.toLocaleString()} Gold entry` : `Need ${config.minBuyIn.toLocaleString()} Gold`}</small>
-              </button>
-            );
-          })}
-        </div>
+        <TierPicker tier={tier} balance={balance} onTier={onTier} />
         <p className="duel-pot-note">
           Every seat pays {entryFee.toLocaleString()} Gold. The winner takes all 6:{" "}
           {(entryFee * MAX_SEATS).toLocaleString()} Gold.
@@ -263,32 +144,13 @@ function SitAndGoLobby({
         {loaded && !canAfford && <GoldShortfallHint needed={entryFee} />}
       </section>
 
-      <section className="duel-panel">
-        <h2 className="floor-section-head">Open tables</h2>
-        {openTables.length === 0 ? (
-          <p className="duel-empty">{loaded ? "No tables open right now. Open one and others can join." : "Looking…"}</p>
-        ) : (
-          <ul className="duel-challenge-list">
-            {openTables.map((t) => (
-              <li key={t.id} className="duel-challenge crib-open-table">
-                <span className="duel-challenge-identity">
-                  <strong>{t.hostName}&rsquo;s table</strong>
-                  <small>{t.seatedCount} of {t.maxSeats} seated · {TIER_CONFIG[t.tier].label}</small>
-                </span>
-                <span className="duel-challenge-stake">{t.entryFee.toLocaleString()}</span>
-                <button
-                  type="button"
-                  className="floor-play"
-                  disabled={busy || balance < t.entryFee || t.seatedCount >= t.maxSeats}
-                  onClick={() => onJoin(t.id)}
-                >
-                  {t.seatedCount >= t.maxSeats ? "Full" : balance < t.entryFee ? "Low Gold" : "Join"}
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+      <OpenTableList
+        tables={openTables.map((t) => ({ ...t, price: t.entryFee, tierLabel: TIER_CONFIG[t.tier].label }))}
+        loaded={loaded}
+        busy={busy}
+        balance={balance}
+        onJoin={onJoin}
+      />
 
       <p className="duel-footnote">No house cut. Every Gold staked at this table goes to whoever wins it.</p>
     </div>
@@ -300,7 +162,7 @@ function SitAndGoWaitingRoom({
   busy,
   onLeave,
 }: {
-  table: SitAndGoTable;
+  table: SitAndGoTableView;
   busy: boolean;
   onLeave: () => void;
 }) {

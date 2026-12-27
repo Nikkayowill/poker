@@ -76,7 +76,7 @@ export class DuelRequestError extends ArcadeRequestError<never> {
   readonly name = "DuelRequestError";
 }
 
-interface DuelPlayerView {
+export interface DuelPlayerView {
   profileId: string;
   displayName: string;
   initials: string;
@@ -84,7 +84,7 @@ interface DuelPlayerView {
   accent: string;
 }
 
-interface DuelMatchView {
+export interface DuelMatchView {
   id: string;
   game: string;
   version: number;
@@ -99,7 +99,7 @@ interface DuelMatchView {
   state: unknown;
 }
 
-interface DuelChallengeView {
+export interface DuelChallengeView {
   id: string;
   game: string;
   challenger: DuelPlayerView;

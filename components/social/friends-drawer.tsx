@@ -11,7 +11,7 @@ import { selectSound, tapSound } from "@/lib/audio/ui-sounds";
 import { subscribeHub } from "@/lib/hub/hub-poller";
 import type { GameSnapshot, PublicSeat } from "@/lib/game/types";
 import { TIER_CONFIG } from "@/lib/game/tiers";
-import type { HeadsUpTable } from "@/components/heads-up/heads-up-shell";
+import type { HeadsUpTableView } from "@/lib/server/heads-up-service";
 import { formatRecord } from "@/lib/leaderboard/contract";
 import { CHALLENGEABLE_DUELS } from "@/lib/pvp/duel-list";
 import { MIN_DUEL_STAKE } from "@/lib/pvp/match-contract";
@@ -106,7 +106,7 @@ export function FriendsDrawer({ onClose, inviteGameId, onJoinedTable, tableSeats
   const router = useRouter();
   const [overview, setOverview] = useState<FriendsOverview>(EMPTY);
   const [invites, setInvites] = useState<PendingTableInvite[]>([]);
-  const [headsUpInvites, setHeadsUpInvites] = useState<HeadsUpTable[]>([]);
+  const [headsUpInvites, setHeadsUpInvites] = useState<HeadsUpTableView[]>([]);
   const [invited, setInvited] = useState<ReadonlySet<string>>(new Set());
   const [now, setNow] = useState(() => Date.now());
   const [loading, setLoading] = useState(true);

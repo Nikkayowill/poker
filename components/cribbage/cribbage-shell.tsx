@@ -3,252 +3,103 @@
 import { useCallback, useEffect, useRef, useState, type ComponentType } from "react";
 import clsx from "clsx";
 import { Coins } from "lucide-react";
-import type { RealtimeChannel } from "@supabase/supabase-js";
 import { FloorBackLink } from "@/components/arcade/floor-back-link";
 import { useArcadeSound } from "@/components/arcade/use-arcade-sound";
 import { WinCelebration } from "@/components/celebration/win-celebration";
+import {
+  OpenTableList,
+  PlayerAvatar,
+  spendableGold,
+  STAKE_QUICK_PICKS,
+  TableShellFrame,
+  useBackedUpInvalidations,
+  useTableRequests,
+  WaitingSeats,
+} from "@/components/pvp/table-kit";
 import { useAppShell } from "@/components/shell/app-shell";
 import { StakePicker } from "@/components/pvp/stake-picker";
 import { GoldShortfallHint } from "@/components/shared/gold-shortfall-hint";
 import type { SoundEffect } from "@/lib/audio/sound-effects";
 import { CRIB_STATE_CHANGED, cribLobbyChannelName, cribTableChannelName } from "@/lib/cribbage/crib-channel";
 import type { CribbageSeat, CribbageSnapshot } from "@/lib/cribbage/engine";
-import type { PlayerProfile } from "@/lib/profile/types";
 import { MIN_DUEL_STAKE } from "@/lib/pvp/match-contract";
-import { browserSupabase } from "@/lib/supabase/browser-client";
-import { createRequestSequence } from "@/lib/ui/request-sequence";
-
-const STAKE_QUICK_PICKS = [MIN_DUEL_STAKE, 1000, 5000, 10_000, 25_000] as const;
-
-/** Safety net for a realtime socket that went stale without reporting an error. */
-const BACKUP_POLL_MS = 15_000;
-
-const DEFAULT_RETRY_AFTER_SECONDS = 5;
-
-interface CribbagePlayer {
-  profileId: string;
-  seat: CribbageSeat;
-  displayName: string;
-  initials: string;
-  avatarUrl: string | null;
-  accent: string;
-}
-
-interface CribbageTable {
-  id: string;
-  status: "waiting" | "active" | "completed" | "cancelled";
-  version: number;
-  stake: number;
-  pot: number;
-  hostId: string;
-  minSeatsToStart: number;
-  maxSeats: number;
-  yourSeat: CribbageSeat | null;
-  isHost: boolean;
-  canStart: boolean;
-  players: CribbagePlayer[];
-  winnerId: string | null;
-  forfeitedIds: string[];
-  yourPayout: number | null;
-  state: CribbageSnapshot | null;
-}
-
-interface CribbageOpenTable {
-  id: string;
-  hostName: string;
-  stake: number;
-  seatedCount: number;
-  maxSeats: number;
-  createdAt: string;
-  mine: boolean;
-}
+import type { CribbageOpenTableView, CribbagePlayerView, CribbageTableView } from "@/lib/server/cribbage-service";
 
 /** `onMove` carries no version: the shell stamps it, so no board can forget the concurrency guard. */
 export interface CribbageBoardProps {
   state: CribbageSnapshot;
   yourSeat: CribbageSeat | null;
-  players: CribbagePlayer[];
+  players: CribbagePlayerView[];
   busy: boolean;
   onMove: (move: unknown) => void;
 }
 
 interface LobbyResponse {
-  table: CribbageTable | null;
-  tables: CribbageOpenTable[];
-  profile: PlayerProfile;
-  error?: string;
+  table: CribbageTableView | null;
+  tables: CribbageOpenTableView[];
+  /** Where the table really stands, sent with a refused move. */
+  round: CribbageTableView;
 }
 
 export function CribbageShell({ Board }: { Board: ComponentType<CribbageBoardProps> }) {
-  const [table, setTable] = useState<CribbageTable | null>(null);
+  const [table, setTable] = useState<CribbageTableView | null>(null);
   // A primitive, not `table` itself, so the realtime effect below only
   // resubscribes on join/leave -- not on every version bump a move causes.
   const tableId = table?.id ?? null;
-  const [openTables, setOpenTables] = useState<CribbageOpenTable[]>([]);
-  const { profile, setProfile, setImmersive } = useAppShell();
+  const [openTables, setOpenTables] = useState<CribbageOpenTableView[]>([]);
+  const { profile, setImmersive } = useAppShell();
   const [stake, setStake] = useState<number>(MIN_DUEL_STAKE);
-  const [loaded, setLoaded] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     setImmersive(Boolean(table));
   }, [table, setImmersive]);
 
-  const [sequence] = useState(() => createRequestSequence<CribbageTable>());
-  const mounted = useRef(true);
-  const pausedUntil = useRef(0);
   const play = useArcadeSound({ gameSounds: true });
 
-  const applyResponse = useCallback((data: Partial<LobbyResponse>) => {
-    if (data.profile) setProfile(data.profile);
-    if (data.tables) setOpenTables(data.tables);
-    if (data.table !== undefined && sequence.admit(data.table)) {
-      setTable((current) => {
-        if (data.table === null && current?.status === "completed") return current;
-        return data.table ?? null;
-      });
-    }
-  }, [sequence, setProfile]);
-
-  const refresh = useCallback(async () => {
-    const ticket = sequence.beginRead();
-    if (!ticket) return;
-    try {
-      const response = await fetch("/api/cribbage", { cache: "no-store" });
-      if (response.status === 429) {
-        const header = Number(response.headers.get("Retry-After"));
-        const seconds = Number.isFinite(header) && header > 0 ? header : DEFAULT_RETRY_AFTER_SECONDS;
-        pausedUntil.current = Date.now() + seconds * 1000;
+  const { loaded, busy, error, setError, refresh, send, pausedUntil } = useTableRequests<LobbyResponse, CribbageTableView>(
+    "/api/cribbage",
+    useCallback((data, source, admit) => {
+      if (source === "refused") {
+        if (data.round && admit(data.round)) setTable(data.round);
         return;
       }
-      const data = (await response.json()) as Partial<LobbyResponse>;
-      if (!mounted.current || !sequence.acceptRead(ticket)) return;
-      if (response.ok) applyResponse(data);
-    } catch {
-      // A dropped poll is not worth a banner; the next one is two seconds away.
-    } finally {
-      if (mounted.current) setLoaded(true);
-    }
-  }, [applyResponse, sequence]);
-
-  const send = useCallback(async (url: string, body: unknown) => {
-    const done = sequence.beginWrite();
-    setBusy(true);
-    setError(null);
-    try {
-      const response = await fetch(url, {
-        method: "POST",
-        cache: "no-store",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      });
-      const data = (await response.json()) as Partial<LobbyResponse> & { round?: CribbageTable };
-      if (!mounted.current) return;
-      if (data.profile) setProfile(data.profile);
-      if (!response.ok) {
-        setError(data.error ?? "That did not go through.");
-        if (data.round && sequence.admit(data.round)) setTable(data.round);
-        return;
-      }
-      if (data.table !== undefined && sequence.admit(data.table)) setTable(data.table);
       if (data.tables) setOpenTables(data.tables);
-    } catch {
-      if (mounted.current) setError("Could not reach the table. Check your connection.");
-    } finally {
-      done();
-      if (mounted.current) setBusy(false);
-    }
-  }, [sequence, setProfile]);
+      const next = data.table;
+      if (next === undefined || !admit(next)) return;
+      // A poll drops a finished table from the lobby; keep its result card up until the player leaves it.
+      setTable((current) => (source === "read" && next === null && current?.status === "completed" ? current : next));
+    }, []),
+  );
 
-  useEffect(() => {
-    mounted.current = true;
-    const first = window.setTimeout(() => void refresh(), 0);
-    return () => {
-      mounted.current = false;
-      window.clearTimeout(first);
-    };
-  }, [refresh]);
-
-  useEffect(() => {
-    const supabase = browserSupabase();
-    if (!supabase) return;
-
-    const resyncOnReturn = () => {
-      if (!document.hidden && Date.now() >= pausedUntil.current) void refresh();
-    };
-    document.addEventListener("visibilitychange", resyncOnReturn);
-
-    let refreshRunning = false;
-    let refreshQueued = false;
-    const refreshLatest = () => {
-      if (Date.now() < pausedUntil.current) return;
-      if (refreshRunning) {
-        refreshQueued = true;
-        return;
-      }
-      refreshRunning = true;
-      refreshQueued = false;
-      void refresh().finally(() => {
-        refreshRunning = false;
-        if (refreshQueued) refreshLatest();
-      });
-    };
-
-    const channelName = tableId ? cribTableChannelName(tableId) : cribLobbyChannelName();
-    let channel: RealtimeChannel | null = supabase
-      .channel(channelName)
-      .on("broadcast", { event: CRIB_STATE_CHANGED }, () => {
-        if (!document.hidden) refreshLatest();
-      })
-      .subscribe();
-
-    const backupTimer = window.setInterval(() => {
-      if (!document.hidden) refreshLatest();
-    }, BACKUP_POLL_MS);
-
-    return () => {
-      window.clearInterval(backupTimer);
-      document.removeEventListener("visibilitychange", resyncOnReturn);
-      if (channel) void supabase.removeChannel(channel);
-      channel = null;
-    };
-  }, [tableId, refresh]);
+  useBackedUpInvalidations(
+    tableId ? cribTableChannelName(tableId) : cribLobbyChannelName(),
+    CRIB_STATE_CHANGED,
+    refresh,
+    pausedUntil,
+  );
 
   const onMove = useCallback(
-    (current: CribbageTable, move: unknown) => {
+    (current: CribbageTableView, move: unknown) => {
       if (current.status !== "active") return;
       void send(`/api/cribbage/${current.id}`, { action: "move", version: current.version, move });
     },
     [send],
   );
 
-  const balance = profile?.unlimitedGold ? Infinity : profile?.goldBalance ?? 0;
+  const balance = spendableGold(profile);
 
   return (
-    <main className="duel-shell crib-shell">
-      <header className="floor-bar">
+    <TableShellFrame
+      className="crib-shell"
+      back={
         <FloorBackLink
           confirmLeave={table?.status === "active"}
           confirmMessage="You have Gold staked on this table. Leaving won't end it, and if the table waits on you past your turn clock you forfeit your stake."
         />
-        <span className="gold-balance floor-wallet">
-          <Coins size={13} aria-hidden="true" />
-          <strong>
-            {/* profile null means "we don't know yet" (still loading, or the
-                fetch that would have set it failed) -- never "zero". */}
-            {profile ? (profile.unlimitedGold ? "Unlimited" : profile.goldBalance.toLocaleString()) : "—"}
-          </strong>
-        </span>
-      </header>
-
-      {error && (
-        <div className="duel-error" role="alert">
-          <span>{error}</span>
-          <button type="button" onClick={() => setError(null)} aria-label="Dismiss">×</button>
-        </div>
-      )}
-
+      }
+      error={error}
+      onDismissError={() => setError(null)}
+    >
       {table ? (
         table.status === "waiting" ? (
           <CribbageWaitingRoom
@@ -280,7 +131,7 @@ export function CribbageShell({ Board }: { Board: ComponentType<CribbageBoardPro
           onJoin={(id) => void send(`/api/cribbage/${id}`, { action: "join" })}
         />
       )}
-    </main>
+    </TableShellFrame>
   );
 }
 
@@ -299,7 +150,7 @@ function CribbageLobby({
   balance: number;
   stake: number;
   onStake: (stake: number) => void;
-  openTables: CribbageOpenTable[];
+  openTables: CribbageOpenTableView[];
   onOpen: () => void;
   onJoin: (id: string) => void;
 }) {
@@ -327,32 +178,13 @@ function CribbageLobby({
         {loaded && stake >= MIN_DUEL_STAKE && balance < stake && <GoldShortfallHint needed={stake} />}
       </section>
 
-      <section className="duel-panel">
-        <h2 className="floor-section-head">Open tables</h2>
-        {openTables.length === 0 ? (
-          <p className="duel-empty">{loaded ? "No tables open right now. Open one and others can join." : "Looking…"}</p>
-        ) : (
-          <ul className="duel-challenge-list">
-            {openTables.map((t) => (
-              <li key={t.id} className="duel-challenge crib-open-table">
-                <span className="duel-challenge-identity">
-                  <strong>{t.hostName}&rsquo;s table</strong>
-                  <small>{t.seatedCount} of {t.maxSeats} seated</small>
-                </span>
-                <span className="duel-challenge-stake">{t.stake.toLocaleString()}</span>
-                <button
-                  type="button"
-                  className="floor-play"
-                  disabled={busy || balance < t.stake || t.seatedCount >= t.maxSeats}
-                  onClick={() => onJoin(t.id)}
-                >
-                  {t.seatedCount >= t.maxSeats ? "Full" : balance < t.stake ? "Low Gold" : "Join"}
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+      <OpenTableList
+        tables={openTables.map((t) => ({ ...t, price: t.stake }))}
+        loaded={loaded}
+        busy={busy}
+        balance={balance}
+        onJoin={onJoin}
+      />
 
       <p className="duel-footnote">No house cut. Every Gold staked at this table goes to whoever wins it.</p>
     </div>
@@ -365,7 +197,7 @@ function CribbageWaitingRoom({
   onStart,
   onLeave,
 }: {
-  table: CribbageTable;
+  table: CribbageTableView;
   busy: boolean;
   onStart: () => void;
   onLeave: () => void;
@@ -381,28 +213,7 @@ function CribbageWaitingRoom({
         </p>
       </div>
 
-      <ol className="crib-seats" aria-label="Seated players">
-        {Array.from({ length: table.maxSeats }, (_, seat) => {
-          const player = table.players.find((p) => p.seat === seat);
-          return (
-            <li key={seat} className={clsx("crib-seat", !player && "crib-seat-open")}>
-              {player ? (
-                <>
-                  <span className="duel-avatar" style={{ background: player.accent }} aria-hidden="true">
-                    {player.initials}
-                  </span>
-                  <span className="duel-player-identity">
-                    <strong>{player.displayName}</strong>
-                    <small>{player.profileId === table.hostId ? "Host" : `Seat ${seat + 1}`}</small>
-                  </span>
-                </>
-              ) : (
-                <span className="crib-seat-empty">Open seat</span>
-              )}
-            </li>
-          );
-        })}
-      </ol>
+      <WaitingSeats table={table} maxSeats={table.maxSeats} guestLabel={(seat) => `Seat ${seat + 1}`} />
 
       <div className="duel-controls crib-waiting-controls">
         {table.canStart && (
@@ -427,7 +238,7 @@ function CribbageMatchFrame({
   onResign,
   onLeave,
 }: {
-  table: CribbageTable;
+  table: CribbageTableView;
   busy: boolean;
   Board: ComponentType<CribbageBoardProps>;
   play: (effect: SoundEffect) => void;
@@ -468,9 +279,7 @@ function CribbageMatchFrame({
             className={clsx("crib-score-chip", player.seat === table.yourSeat && "crib-score-chip-you")}
             role="listitem"
           >
-            <span className="duel-avatar" style={{ background: player.accent }} aria-hidden="true">
-              {player.initials}
-            </span>
+            <PlayerAvatar player={player} />
             <strong>{table.state?.scores[player.seat] ?? 0}</strong>
           </span>
         ))}

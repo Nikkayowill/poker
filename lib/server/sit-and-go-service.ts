@@ -67,7 +67,7 @@ export interface SitAndGoTableView {
   winnerId: string | null;
 }
 
-interface SitAndGoOpenTableView {
+export interface SitAndGoOpenTableView {
   id: string;
   hostName: string;
   tier: StakesTier;

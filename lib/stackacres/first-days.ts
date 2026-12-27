@@ -67,6 +67,13 @@ export function firstDaysNext(state: FirstDaysState): FirstDaysItem | null {
   return FIRST_DAYS_ITEMS.find((item) => !state.done.includes(item.id)) ?? null;
 }
 
+/** Ray's words for the next step while a new player is still finding the yard. After that his usual tips know more. */
+export function firstDaysTip(state: FirstDaysState): string | null {
+  if (state.hidden) return null;
+  const next = firstDaysNext(state);
+  return next && ["letter", "clear", "dig", "plant"].includes(next.id) ? `${next.label}. ${next.hint}` : null;
+}
+
 export function firstDaysTaskFor(action: string): FirstDaysTask | null {
   switch (action) {
     case "work-land":

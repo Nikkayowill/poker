@@ -207,7 +207,7 @@ import { StackAcresRayLetter } from "./stackacres-first-days";
 import { useStackAcresFirstDays } from "./use-stackacres-first-days";
 import { StackAcresIntro } from "./stackacres-intro";
 import { introOwed, openingStep } from "@/lib/stackacres/intro";
-import { firstDaysComplete, firstDaysNext, rayAfterList, rayGreeting } from "@/lib/stackacres/first-days";
+import { firstDaysComplete, firstDaysNext, firstDaysTip, rayAfterList, rayGreeting } from "@/lib/stackacres/first-days";
 import { rayMoodGesture, rayPortrait, type RayMood } from "@/lib/stackacres/ray-portrait";
 import { StackAcresMillCard } from "./stackacres-mill-card";
 import { StackAcresStoryDialogue } from "./stackacres-story-dialogue";
@@ -5005,7 +5005,12 @@ function StackAcresFarmScreen({
       )}
 
       {step === "movie" && <StackAcresIntro look={wornLook} muted={farmSound.muted} onDone={() => setMoviePending(false)} />}
-      {firstDays.letterOpen && <StackAcresRayLetter onClose={() => { panelSound(); firstDays.closeLetter(); }} />}
+      {firstDays.letterOpen && <StackAcresRayLetter onClose={() => {
+        panelSound();
+        firstDays.closeLetter();
+        const tip = firstDays.state && firstDaysTip(firstDays.state);
+        if (tip) setLastCollect({ text: tip, nonce: Date.now() });
+      }} />}
       {showGreenhouse && greenhouse && (
         <StackAcresGreenhousePanel
           units={liveUnits}

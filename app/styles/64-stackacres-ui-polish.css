@@ -530,3 +530,8 @@
 .sa-theme:has(.sa-story-dialogue-card) .sa-build-open { display: none; }
 /* Stock bins are named by their ids, which are lowercase. */
 .sa-grocery-card .sa-stock-card h3::first-letter { text-transform: uppercase; }
+/* Ray's words scroll and the way out stays in view under them. */
+.sa-letter { display: flex; flex-direction: column; overflow: hidden; }
+.sa-letter > * { flex-shrink: 0; }
+.sa-letter > .sa-letter-body { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
+.sa-letter > .sa-letter-close { margin-top: 10px; }

@@ -43,6 +43,10 @@ No animal ever dies on its own in either. The word "dies" is not in the game.
 
 They start as young adults, with their whole best years ahead. That was already the plan told to Kayo. Nothing they give today changes.
 
+## Trying it
+
+`pnpm practice` opens a farm on your own computer on the first day of spring, with two hens, two sheep and two cows. No database is used, so the migration isn't needed. Hens can pair straight away. Move the clock 14 farm days for summer and cows, and 14 more for autumn and sheep.
+
 ## How it plays
 
 **Names.** Tap a name in the Animals sheet to open that animal's page, then **Rename**. Any animal can be named, hogs and steers too. A blank goes back to the name it came with.

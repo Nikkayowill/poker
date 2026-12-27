@@ -2,14 +2,7 @@ import { wallsWithDoors } from "../sim";
 import { TOWN_ARENA } from "../town";
 import type { Arena, EnemyState, GrenadeState, ProjectileState, SimEvent, SimState, SpitState, Vec, Wall } from "../types";
 
-/**
- * The state of a run, small enough to send fifteen times a second.
- *
- * A guest never steps the sim, so a snapshot leaves out what only stepping needs (the random seed, the id
- * counter, each zombie's bite cooldown, the pierce list on a bullet) and what the guest already has (the map and
- * its walls). Zombies are the bulk of it, so each is one short row of numbers. Everything else is sent as it is,
- * rounded to two places.
- */
+/** A guest never steps the sim, so a snapshot leaves out what only stepping needs and the map it already has. */
 
 type ExtraEnemy = Partial<Pick<EnemyState, "frozen" | "burning" | "pace" | "spitWind" | "act" | "guard" | "breaching" | "move" | "haste">>;
 
@@ -23,7 +16,7 @@ type Dropped = "arena" | "walls" | "enemies" | "projectiles" | "grenades" | "spi
 const NOT_SENT: readonly Dropped[] = ["arena", "walls", "enemies", "projectiles", "grenades", "spits", "wave", "events", "rng", "nextId"];
 
 export interface SnapshotBody {
-  /** Which map the run is on: 2 is the Town Square the bus goes to, anything else the farm. A host from before the town leaves it out. */
+  /** 2 is the Town Square. A host from before the town leaves it out. */
   chapter?: number;
   rest: Omit<SimState, Dropped>;
   wave: { number: number; left: number; spawnIn: number; breakLeft: number };
@@ -36,7 +29,6 @@ export interface SnapshotBody {
 const r1 = (n: number): number => Math.round(n * 10) / 10;
 const r2 = (n: number): number => Math.round(n * 100) / 100;
 
-/** A copy with every number rounded to two places and nothing left undefined. */
 function tidy<T>(value: T): T {
   if (typeof value === "number") return r2(value) as T;
   if (Array.isArray(value)) return value.map(tidy) as T;
@@ -111,10 +103,7 @@ function bulletFromRow(row: BulletRow): ProjectileState {
   return { ...row, damage: 0, precision: 0, knockback: 0, stagger: 0 };
 }
 
-/**
- * Turns snapshots back into a sim state the scene can draw. The walls only change when a door opens or the bus
- * changes the map, so they are rebuilt then and not on every snapshot. `farm` is the map a run starts on.
- */
+/** The walls are rebuilt only when a door opens or the map changes. `farm` is the map a run starts on. */
 export function snapshotDecoder(farm: Arena): (body: unknown, events: readonly unknown[]) => SimState {
   let arena = farm;
   let doorKey = "";

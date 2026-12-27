@@ -1,15 +1,10 @@
 import { cellOf, nearestOpen, type NavGrid } from "./pathfinding";
 import type { Vec } from "./types";
 
-/**
- * One map of "how far to the player" for the whole crowd. It is built once from
- * the player's cell and every zombie reads its own cell off it, so forty
- * zombies cost the same to steer as one. The grid is the one the A* uses.
- */
+/** Walking distance to the nearest player, built once and read by every zombie, so a crowd costs the same to steer as one. */
 
 export interface FlowField {
   grid: NavGrid;
-  /** Walking distance in cells from each cell to the goal. Infinity where it cannot be reached. */
   dist: Float32Array;
   goal: number;
 }
@@ -25,10 +20,6 @@ const STEPS: [number, number, number][] = [
   [-1, -1, Math.SQRT2],
 ];
 
-/**
- * Fills `into` (or a fresh field) with the walking distance from every open cell to the nearest goal. With more
- * than one goal (a player each) every zombie heads for whichever of them it could reach soonest.
- */
 export function buildFlow(grid: NavGrid, goals: Vec | readonly Vec[], into?: FlowField): FlowField {
   const size = grid.cols * grid.rows;
   const dist = into && into.dist.length === size ? into.dist : new Float32Array(size);
@@ -41,7 +32,6 @@ export function buildFlow(grid: NavGrid, goals: Vec | readonly Vec[], into?: Flo
   const field: FlowField = { grid, dist, goal: starts[0] ?? -1 };
   if (starts.length === 0) return field;
 
-  // Queue-based relaxation. On a grid this settles in a few passes over each cell.
   const queue = new Int32Array(size + 1);
   const queued = new Uint8Array(size);
   let head = 0;
@@ -79,17 +69,11 @@ export function buildFlow(grid: NavGrid, goals: Vec | readonly Vec[], into?: Flo
   return field;
 }
 
-/**
- * A unit vector from `from` toward the goal, or null when there is no way
- * there. It steers to the centre of the best neighbouring cell, or out to the
- * nearest open cell when it starts inside the margin kept clear of walls.
- */
 export function flowDirection(field: FlowField, from: Vec): Vec | null {
   const { grid, dist } = field;
   const index = cellOf(grid, from);
   if (!Number.isFinite(dist[index])) {
-    // Standing in the margin the grid keeps clear of walls (a room corner, say) where every neighbour is
-    // blocked too. Head for the nearest open cell, or the zombie would press into the wall for good.
+    // Every neighbour is blocked too (a room corner, say): head for the nearest open cell or it would press into the wall for good.
     const open = nearestOpen(grid, index);
     if (open === null || open === index) return null;
     const dx = ((open % grid.cols) + 0.5) * grid.cell - from.x;

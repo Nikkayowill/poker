@@ -1,9 +1,5 @@
 import type { Disc, Poly, Rect, Vec, Wall } from "./types";
 
-/**
- * Fraction (0..1) along a→b where the segment first enters the rect, or null
- * if it never does. A segment that starts inside returns 0.
- */
 export function segmentRectHit(a: Vec, b: Vec, rect: Rect): number | null {
   const dx = b.x - a.x;
   const dy = b.y - a.y;
@@ -29,7 +25,6 @@ export function segmentRectHit(a: Vec, b: Vec, rect: Rect): number | null {
   return tMin;
 }
 
-/** Fraction along a→b of the first contact with a circle, or null. */
 export function segmentCircleHit(a: Vec, b: Vec, center: Vec, radius: number): number | null {
   const dx = b.x - a.x;
   const dy = b.y - a.y;
@@ -54,7 +49,7 @@ export function isPoly(wall: Wall): wall is Poly {
   return "points" in wall;
 }
 
-/** Shoelace area, positive when the points run the way `poly()` winds them. */
+/** Positive when the points run the way `poly()` winds them. */
 function area(points: readonly Vec[]): number {
   let sum = 0;
   for (let i = 0; i < points.length; i += 1) {
@@ -65,7 +60,6 @@ function area(points: readonly Vec[]): number {
   return sum / 2;
 }
 
-/** A convex shape wound the way every routine here expects, with its bounds worked out once. */
 export function poly(points: readonly Vec[], style?: Poly["style"]): Poly {
   const wound = area(points) < 0 ? [...points].reverse() : [...points];
   const shape: Poly = { points: wound.map((p) => ({ x: p.x, y: p.y })), style };
@@ -95,7 +89,6 @@ function polyBounds(shape: Poly): Bounds {
   return bounds;
 }
 
-/** The smallest block that holds a wall. */
 export function wallBounds(wall: Wall): Rect {
   if (isDisc(wall)) return { x: wall.x - wall.r, y: wall.y - wall.r, w: wall.r * 2, h: wall.r * 2 };
   if (isPoly(wall)) {
@@ -105,7 +98,6 @@ export function wallBounds(wall: Wall): Rect {
   return wall;
 }
 
-/** Fraction along a→b where the segment first enters a convex polygon, or null. Starting inside gives 0. */
 export function segmentPolyHit(a: Vec, b: Vec, shape: Poly): number | null {
   const bounds = polyBounds(shape);
   if (Math.max(a.x, b.x) < bounds.x0 || Math.min(a.x, b.x) > bounds.x1 || Math.max(a.y, b.y) < bounds.y0 || Math.min(a.y, b.y) > bounds.y1) return null;
@@ -117,7 +109,6 @@ export function segmentPolyHit(a: Vec, b: Vec, shape: Poly): number | null {
   for (let i = 0; i < pts.length; i += 1) {
     const p = pts[i];
     const q = pts[(i + 1) % pts.length];
-    // Inward normal of the edge: the inside is on its left.
     const nx = -(q.y - p.y);
     const ny = q.x - p.x;
     const start = (a.x - p.x) * nx + (a.y - p.y) * ny;
@@ -134,7 +125,6 @@ export function segmentPolyHit(a: Vec, b: Vec, shape: Poly): number | null {
   return tMin;
 }
 
-/** Fraction along a→b of the first contact with this wall, or null. */
 export function segmentWallHit(a: Vec, b: Vec, wall: Wall): number | null {
   if (isDisc(wall)) return segmentCircleHit(a, b, wall, wall.r);
   if (isPoly(wall)) return segmentPolyHit(a, b, wall);
@@ -161,13 +151,11 @@ function crosses(a: Vec, b: Vec, c: Vec, d: Vec): boolean {
   return side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0;
 }
 
-/** Shortest gap between two segments, zero when they cross. */
 function segmentGap(a: Vec, b: Vec, c: Vec, d: Vec): number {
   if (crosses(a, b, c, d)) return 0;
   return Math.min(pointSegmentDistance(a, c, d), pointSegmentDistance(b, c, d), pointSegmentDistance(c, a, b), pointSegmentDistance(d, a, b));
 }
 
-/** Distance from a point to the nearest part of a wall, zero inside it. */
 export function distanceToWall(x: number, y: number, wall: Wall): number {
   if (isDisc(wall)) return Math.max(0, Math.hypot(x - wall.x, y - wall.y) - wall.r);
   if (isPoly(wall)) {
@@ -188,7 +176,6 @@ export function distanceToWall(x: number, y: number, wall: Wall): number {
   return Math.hypot(x - nx, y - ny);
 }
 
-/** True when a circle of this radius can travel a→b without touching a wall. */
 export function segmentClear(a: Vec, b: Vec, radius: number, walls: readonly Wall[]): boolean {
   for (const wall of walls) {
     if (isDisc(wall)) {
@@ -234,7 +221,6 @@ function pushOutOfPoly(pos: Vec, radius: number, shape: Poly): void {
     const ex = q.x - p.x;
     const ey = q.y - p.y;
     const length = Math.hypot(ex, ey) || 1;
-    // Signed distance in from this edge: negative means outside it.
     const depth = (-ey * (pos.x - p.x) + ex * (pos.y - p.y)) / length;
     if (depth < 0) inside = false;
     if (depth > shallow) {
@@ -251,7 +237,6 @@ function pushOutOfPoly(pos: Vec, radius: number, shape: Poly): void {
     }
   }
   if (inside) {
-    // Centre is in the shape: leave by the nearest face.
     const p = pts[shallowEdge];
     const q = pts[(shallowEdge + 1) % pts.length];
     const length = Math.hypot(q.x - p.x, q.y - p.y) || 1;
@@ -266,7 +251,6 @@ function pushOutOfPoly(pos: Vec, radius: number, shape: Poly): void {
   pos.y += ((pos.y - nearestPoint.y) / nearest) * (radius - nearest);
 }
 
-/** Pushes a circle out of every wall it overlaps. Mutates and returns `pos`. */
 export function resolveCircleAgainstWalls(pos: Vec, radius: number, walls: readonly Wall[]): Vec {
   // Two passes: pushing out of one wall can press into the next at a corner.
   for (let pass = 0; pass < 2; pass += 1) {
@@ -276,7 +260,6 @@ export function resolveCircleAgainstWalls(pos: Vec, radius: number, walls: reado
         continue;
       }
       if (isPoly(wall)) {
-        // Most pieces are nowhere near: a look at the bounds saves the work of the edges.
         const b = polyBounds(wall);
         if (pos.x + radius < b.x0 || pos.x - radius > b.x1 || pos.y + radius < b.y0 || pos.y - radius > b.y1) continue;
         pushOutOfPoly(pos, radius, wall);
@@ -303,7 +286,6 @@ function pushOutOfRect(pos: Vec, radius: number, rect: Rect): void {
     pos.y += (dy / dist) * push;
     return;
   }
-  // Centre is inside the rect: leave by the nearest face.
   const left = pos.x - rect.x;
   const right = rect.x + rect.w - pos.x;
   const top = pos.y - rect.y;

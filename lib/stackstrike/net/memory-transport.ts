@@ -1,18 +1,11 @@
 import type { NetTransport } from "./transport";
 
-/**
- * A room that lives in memory, for tests and for a single browser tab trying things out. It counts every
- * message it sends and every copy it delivers, the way Realtime's limit does.
- */
+/** For tests. Counts messages sent and copies delivered, the way Realtime's limit does. */
 export interface MemoryHub {
   connect(): NetTransport;
-  /** Messages sent plus copies delivered. */
   readonly events: number;
-  /** Every message that was sent, in order. */
   readonly log: { topic: string; message: unknown }[];
-  /** Messages that were sent to a topic nobody had joined are dropped, like a real channel's. */
   readonly dropped: number;
-  /** Stops delivering anything to or from the connection until `heal`. */
   cut(connection: NetTransport): void;
   heal(connection: NetTransport): void;
 }

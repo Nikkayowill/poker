@@ -23,9 +23,7 @@ import {
 import { FEET, LOOKS, PEOPLE_SCALE } from "@/lib/stackstrike/people";
 import type { EnemyDefinition, EnemyState, Vec } from "@/lib/stackstrike/types";
 
-/** How long the cracks a slam leaves stay on the ground, in seconds. */
 const CRACK_LIFE = 7;
-/** Most slam cracks kept on the ground at once. */
 const CRACK_CAP = { normal: 4, low: 2 } as const;
 const DUST = 0xe2d2a4;
 const DUST_DARK = 0xb09468;
@@ -39,25 +37,17 @@ interface Crack {
   age: number;
 }
 
-/** What the scene gives it: how hard to draw, and where to put a speck of dust or an ember. */
 export interface BossFxOptions {
   lowQuality: () => boolean;
   reducedMotion: () => boolean;
   emit: (x: number, y: number, vx: number, vy: number, life: number, color: number, size: number) => void;
 }
 
-/**
- * The extra a boss gets: the way it crouches, rises and slumps, the rings and cracks a slam leaves, dust off a
- * lunge, the arrows marching down its lane, dizzy dots when it is winded, and embers once it is angry. The
- * numbers are in lib/stackstrike/bossfx.ts; this keeps what is alive and draws it.
- */
 export class BossFx {
   private rings: Ring[] = [];
   private cracks: Crack[] = [];
   private clock = 0;
-  /** What each boss was doing last frame, so a change of mode can set something off. */
   private modes = new Map<number, string>();
-  /** Part-way to the next ember or puff of dust, per boss. */
   private embers = new Map<number, number>();
   private puffs = new Map<number, number>();
 
@@ -71,7 +61,6 @@ export class BossFx {
     this.puffs.clear();
   }
 
-  /** How the boss's body is stretched and moved this frame. Anything that is not a boss stands as it is. */
   poseFor(enemy: EnemyState, def: EnemyDefinition): Pose {
     const act = enemy.act;
     const traits = def.boss;
@@ -93,7 +82,6 @@ export class BossFx {
     }
   }
 
-  /** Called every frame: ages what is on the ground, notices a boss changing what it is doing, and throws dust and embers. */
   update(dt: number, enemies: EnemyState[], defOf: (id: string) => EnemyDefinition): void {
     this.clock += dt;
     for (const ring of this.rings) ring.age += dt;
@@ -120,7 +108,6 @@ export class BossFx {
     }
   }
 
-  /** The ground-shaking ring and the dust of a slam landing, and the cracks it leaves. `pos` and `radius` are the slam's own. */
   slam(pos: Vec, radius: number): void {
     this.rings.push(ring(pos, radius * 0.25, radius * 1.15, 0.4, 0, 0xffc890, 7));
     this.rings.push(ring(pos, radius * 0.1, radius * 0.9, 0.5, 0.08, 0xff6a5a, 4));
@@ -130,21 +117,18 @@ export class BossFx {
     if (this.cracks.length > cap) this.cracks.splice(0, this.cracks.length - cap);
   }
 
-  /** It has just got angrier: a ring of heat goes out, and a second one in the last phase. */
   rage(pos: Vec, phase: number): void {
     this.rings.push(ring(pos, 20, 220, 0.7, 0, 0xff3b30, 8));
     if (phase >= 2) this.rings.push(ring(pos, 20, 300, 0.8, 0.15, 0xffb347, 6));
     for (let n = 0; n < (this.low() ? 8 : 18); n += 1) this.ember(pos, 2, 24);
   }
 
-  /** It is dead: three rings one after another. */
   down(pos: Vec): void {
     this.rings.push(ring(pos, 20, 260, 0.8, 0, 0xffe9a8, 8));
     this.rings.push(ring(pos, 20, 260, 0.8, 0.18, 0xff8a3d, 6));
     this.rings.push(ring(pos, 20, 260, 0.8, 0.36, 0xb0262d, 4));
   }
 
-  /** Cracks a slam has left, drawn flat on the ground under everyone. */
   drawGround(g: Phaser.GameObjects.Graphics): void {
     for (const crack of this.cracks) {
       const alpha = Math.min(1, (CRACK_LIFE - crack.age) / 1.5) * 0.85;
@@ -156,7 +140,6 @@ export class BossFx {
     }
   }
 
-  /** What shows over the ground: the rings, the arrows in a lunge's lane, the cracks opening under a slam, dizzy dots and the heat round an angry boss. */
   drawOver(fx: Phaser.GameObjects.Graphics, enemies: EnemyState[], defOf: (id: string) => EnemyDefinition): void {
     for (const r of this.rings) {
       const look = ringLook(r);
@@ -185,7 +168,6 @@ export class BossFx {
     }
   }
 
-  /** Arrows marching down the lane, faster the closer the lunge is. */
   private drawLane(fx: Phaser.GameObjects.Graphics, enemy: EnemyState, def: EnemyDefinition, ready: number): void {
     const traits = def.boss;
     const act = enemy.act;
@@ -206,14 +188,11 @@ export class BossFx {
     }
   }
 
-  /** A few dots circling over the head of a boss that has run out of breath. */
   private drawDizzy(fx: Phaser.GameObjects.Graphics, enemy: EnemyState, def: EnemyDefinition): void {
-    // Above the head, whatever size it is drawn: the head's top is about 18 picture pixels over the middle of the body.
     const scale = LOOKS[def.id]?.scale ?? PEOPLE_SCALE;
     const top = enemy.pos.y - 18 * scale - 14;
     for (const dot of dizzyDots(this.clock, 4, def.radius * 0.9)) {
       const size = dot.front ? 4.5 : 3.2;
-      // A dark edge so the dots show against a pale head.
       fx.fillStyle(0x16161c, dot.front ? 0.9 : 0.5);
       fx.fillCircle(enemy.pos.x + dot.x, top + dot.y, size + 1.6);
       fx.fillStyle(0xffe066, dot.front ? 1 : 0.7);
@@ -221,7 +200,6 @@ export class BossFx {
     }
   }
 
-  /** A mode change that sets something off: waking, roaring, breaking into a run, and skidding to a stop. */
   private noticeChange(enemy: EnemyState, def: EnemyDefinition, before: string | undefined, now: string): void {
     if (before === undefined || before === now) return;
     const at = enemy.pos;
@@ -239,13 +217,11 @@ export class BossFx {
       this.throw(at, dustBehind(heading, this.low() ? 5 : 10, 170, Math.random), 0.5, this.feetOf(def));
     }
     if (before === "charge" && now !== "charge") {
-      // Pulled up, or hit a wall: it skids and the dust rolls on past it.
       this.rings.push(ring(at, 10, 70, 0.35, 0, 0xd8c8b0, 3));
       this.throw(at, dustBehind(heading + Math.PI, this.low() ? 6 : 14, 130, Math.random), 0.55, this.feetOf(def));
     }
   }
 
-  /** Puffs of dirt behind a run. */
   private dustTrail(enemy: EnemyState, dt: number): void {
     const owed = (this.puffs.get(enemy.id) ?? 0) + dt * (this.low() ? 30 : 70);
     const count = Math.floor(owed);
@@ -256,7 +232,6 @@ export class BossFx {
     this.throw(enemy.pos, dustBehind(heading, count, 90, Math.random), 0.45, FEET * ((def?.scale ?? PEOPLE_SCALE) / PEOPLE_SCALE));
   }
 
-  /** Sparks coming off a boss that has been hurt enough to be angry. */
   private embersOff(enemy: EnemyState, def: EnemyDefinition, dt: number): void {
     const phase = enemy.act?.phase ?? 0;
     const rate = emberRate(phase) * (this.low() ? 0.5 : 1);
@@ -276,7 +251,6 @@ export class BossFx {
     specks.forEach((speck, n) => this.options.emit(at.x, at.y + drop, speck.vx, speck.vy, life, n % 2 === 0 ? DUST : DUST_DARK, speck.size));
   }
 
-  /** How far below its middle a boss's feet are, which grows with how big it is drawn. */
   private feetOf(def: EnemyDefinition): number {
     return FEET * ((LOOKS[def.id]?.scale ?? PEOPLE_SCALE) / PEOPLE_SCALE);
   }

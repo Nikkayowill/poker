@@ -8,10 +8,7 @@ export function roomChannelName(code: string, topic: string): string {
   return `stackdead:${code}:${topic}`;
 }
 
-/**
- * A room's topics as public Supabase Realtime broadcast channels. Public because a guest has no account: the
- * room code is what keeps strangers out, and nothing sent here is worth reading anyway (positions and zombies).
- */
+/** Public channels because a guest has no account: the room code is what keeps strangers out. */
 export function realtimeTransport(supabase: Pick<SupabaseClient, "channel" | "removeChannel">, code: string): NetTransport {
   const channels = new Map<string, RealtimeChannel>();
   const handlers = new Map<string, Set<(message: unknown) => void>>();

@@ -3,11 +3,6 @@ import type { HeldWeapon, PerkId, WeaponDefinition } from "./types";
 
 const cache = new Map<string, HeldWeapon>();
 
-/**
- * A gun as the player has it: the base gun, or its upgraded self at tier 1, with the perks that change a
- * gun folded in (Speed Reload, Double Tap). Pure and cached, so the sim can ask for it every step. Everything the
- * sim reads about the gun in hand comes from here, never from the table directly.
- */
 export function resolveWeapon(base: WeaponDefinition, tier: number, perks: readonly PerkId[] = []): HeldWeapon {
   const key = `${base.id}:${tier}:${[...perks].sort().join(",")}`;
   const known = cache.get(key);
@@ -26,7 +21,6 @@ function withPerks(weapon: HeldWeapon, perks: readonly PerkId[]): HeldWeapon {
   return { ...weapon, fireRate, reloadDuration };
 }
 
-/** A mystery box gun is already top grade: Chop Shop will not take it. */
 export function isSpecial(weapon: WeaponDefinition): boolean {
   return weapon.special === true;
 }
@@ -49,7 +43,6 @@ function upgraded(base: WeaponDefinition): HeldWeapon {
   };
 }
 
-/** The gun with this id at this tier, with these perks. */
 export function weaponAt(id: string, tier: number, perks: readonly PerkId[] = []): HeldWeapon {
   const base = WEAPONS[id];
   if (!base) throw new Error(`Unknown weapon ${id}`);

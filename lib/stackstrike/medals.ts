@@ -1,14 +1,8 @@
 import type { SimState } from "./types";
 
-/**
- * Medals are small goals that live on the player's own device: a round reached, a way of killing, a thing found.
- * Each one is a plain check on the run so far, so the same list works live (a toast when it is earned) and at
- * the end of the run (the card lists them). They carry no reward; they are for the player.
- */
 export interface Medal {
   id: string;
   name: string;
-  /** What it takes, in a line. */
   blurb: string;
   earned: (state: SimState) => boolean;
 }
@@ -36,12 +30,11 @@ export function medalById(id: string): Medal | undefined {
   return BY_ID.get(id);
 }
 
-/** Every medal the run has earned so far. */
 export function earnedMedals(state: SimState): string[] {
   return MEDALS.filter((medal) => medal.earned(state)).map((medal) => medal.id);
 }
 
-/** Adds what a run earned to what was already kept: no repeats, the order they were first earned in, unknown ids left alone. */
+/** Unknown ids are kept. */
 export function mergeMedals(kept: readonly string[], earned: readonly string[]): string[] {
   const out = [...kept];
   for (const id of earned) if (!out.includes(id)) out.push(id);

@@ -22,36 +22,27 @@ import {
 import { biteWindup } from "@/lib/stackstrike/sim";
 import type { EnemyDefinition, EnemyState, PlayerState, Vec } from "@/lib/stackstrike/types";
 
-/** The last share of a bite's wind-up, when the body snaps forward and flashes. */
 const STRIKE_SHARE = 0.7;
 const DUST = 0xd6c595;
 const DUST_DARK = 0xa88f62;
 
-/** A bite that has just come down, so the body can be thrown forward and settle. */
 interface Snap {
   age: number;
   angle: number;
   hit: boolean;
 }
 
-/** What the scene gives it: how hard to draw, whether to hold back motion, and where to put a speck of dust. */
 export interface PersonFxOptions {
   lowQuality: () => boolean;
   reducedMotion: () => boolean;
   emit: (x: number, y: number, vx: number, vy: number, life: number, color: number, size: number) => void;
 }
 
-/**
- * The motion and ground marks for the people. It holds the bits that live for a moment (a bite coming down,
- * a flinch) and draws the bite warning and the knife. The numbers are in lib/stackstrike/personfx.ts.
- */
 export class PersonFx {
   private clock = 0;
   private snaps = new Map<number, Snap>();
-  /** Seconds since each zombie was first seen, so it can rise into view. */
   private ages = new Map<number, number>();
   private recoil: { age: number; angle: number } | null = null;
-  /** Which way the next knife swing goes: it alternates, so a second swing comes back the way the first went. */
   private knifeDir: 1 | -1 = 1;
 
   constructor(private readonly options: PersonFxOptions) {}
@@ -62,11 +53,9 @@ export class PersonFx {
     this.recoil = null;
   }
 
-  /** Called every frame. */
   update(dt: number, enemies: readonly EnemyState[]): void {
     this.clock += dt;
     for (const enemy of enemies) this.ages.set(enemy.id, (this.ages.get(enemy.id) ?? 0) + dt);
-    // Something is only forgotten once a zombie has gone, so the lookup is built only then.
     if (this.ages.size !== enemies.length) {
       const present = new Set(enemies.map((enemy) => enemy.id));
       for (const id of this.ages.keys()) if (!present.has(id)) this.ages.delete(id);
@@ -81,7 +70,6 @@ export class PersonFx {
     }
   }
 
-  /** A bite has come down. The zombie is thrown forward by it, and a miss kicks up dirt where it clawed at nothing. */
   bite(id: number, at: Vec, angle: number, hit: boolean): void {
     this.snaps.set(id, { age: 0, angle, hit });
     if (hit || this.options.lowQuality()) return;
@@ -92,17 +80,14 @@ export class PersonFx {
     }
   }
 
-  /** The player has been hit by something at `from`: they are thrown back, away from it. */
   hurt(player: Vec, from: Vec): void {
     this.recoil = { age: 0, angle: Math.atan2(player.y - from.y, player.x - from.x) };
   }
 
-  /** The knife has swung. The next one sweeps back the other way. */
   knife(): void {
     this.knifeDir = this.knifeDir === 1 ? -1 : 1;
   }
 
-  /** A zombie tore a board: whichever one is at the window lunges at it. */
   tear(gate: Vec, enemies: readonly EnemyState[]): void {
     let best: EnemyState | null = null;
     let nearest = Infinity;
@@ -117,7 +102,6 @@ export class PersonFx {
     if (best) this.snaps.set(best.id, { age: 0, angle: Math.atan2(gate.y - best.pos.y, gate.x - best.pos.x), hit: true });
   }
 
-  /** Dust kicked up by a footfall, behind someone walking along `heading`. */
   footDust(feet: Vec, heading: number): void {
     if (this.options.lowQuality()) return;
     for (let n = 0; n < 2; n += 1) {
@@ -127,7 +111,6 @@ export class PersonFx {
     }
   }
 
-  /** How a zombie is drawn this frame, from what it is doing. */
   zombieLook(enemy: EnemyState, def: EnemyDefinition, walked: number, moving: boolean, target: Vec): Look {
     const still = this.options.reducedMotion();
     const looks: Look[] = [];
@@ -153,7 +136,6 @@ export class PersonFx {
     return blend(...looks);
   }
 
-  /** What to tint a zombie in the last moment of its wind-up, so the strike flashes. Nothing before that. */
   strikeTint(enemy: EnemyState, def: EnemyDefinition): number | null {
     if (enemy.strike <= 0) return null;
     const progress = 1 - enemy.strike / biteWindup(def);
@@ -161,19 +143,16 @@ export class PersonFx {
     return Math.sin(this.clock * 120) > 0 ? 0xff6a5a : 0xffd0c0;
   }
 
-  /** How the player is drawn this frame: flinching from a hit, lunging with the knife, bobbing as they walk. */
   playerLook(player: PlayerState, walked: number, local = true): Look {
     if (this.options.reducedMotion()) return NEUTRAL;
     const swing = player.meleeSwing > 0 ? 1 - player.meleeSwing / MELEE.swingSeconds : 0;
     return blend(local && this.recoil ? recoilLook(this.recoil.age, this.recoil.angle) : NEUTRAL, knifeLook(swing, player.aim), stepLook(walked, player.moving, this.clock));
   }
 
-  /** What shows over the ground: the red wedge under every bite being wound up, and the knife in the middle of its swing. */
   drawOver(fx: Phaser.GameObjects.Graphics, enemies: readonly EnemyState[], defOf: (id: string) => EnemyDefinition, players: readonly PlayerState[]): void {
     const low = this.options.lowQuality();
     for (const enemy of enemies) {
       if (enemy.strike <= 0) continue;
-      // A zombie bites whoever on their feet is nearest.
       let player: PlayerState | null = null;
       for (const candidate of players) {
         if (candidate.health <= 0) continue;
@@ -197,7 +176,6 @@ export class PersonFx {
     for (const player of players) if (player.meleeSwing > 0) this.drawKnife(fx, player);
   }
 
-  /** The blade sweeping across the front of the player, with a pale trail behind it. */
   private drawKnife(fx: Phaser.GameObjects.Graphics, player: PlayerState): void {
     const progress = 1 - player.meleeSwing / MELEE.swingSeconds;
     const swing = slash(player.aim, MELEE.cone, this.knifeDir, progress);

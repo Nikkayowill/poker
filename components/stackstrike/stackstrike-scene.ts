@@ -51,31 +51,8 @@ import { sensedEnemies } from "@/lib/stackstrike/vision";
 import { isHoundRound } from "@/lib/stackstrike/waves";
 
 /**
- * The Phaser side of StackStrike: reads input, runs lib/stackstrike/sim.ts at
- * a fixed 60 Hz and draws what it says. No game rules in here, and no art yet:
- * everything is drawn with shapes so the feel can be judged before any sprites
- * exist.
- *
- * Built for a phone held sideways, laid out like StackAcres: fixed controls in
- * the bottom corners. Left thumb: a move stick. A touch anywhere but on the stick's
- * circle is the trigger. Touch where you want to shoot and the gun fires from the player toward that
- * spot; hold and slide to keep firing and aiming (an automatic gun sprays, any other fires once
- * per tap). A thumb that lands on a zombie locks on to it. The reload and
- * weapon buttons sit in the bottom right corner and win over a touch that lands on them.
- * There is no hide button: pressing into a corner is hiding. Desktop is the
- * same game with WASD, mouse, R and 1-3.
- *
- * The world is an abandoned farm at dusk, in the open: grass, a fenced lot, a
- * farmhouse and a barn, with people drawn as small pixel characters that face
- * the way they are heading and are sorted by how far down the map they stand.
- * It plays like Call of Duty's zombies: rounds of zombies come out of the country
- * and tear the boards off the gaps in the fence, and the player shoots them,
- * holds the use control to put the boards back, and spends points on guns, ammo
- * and a gate. Power-ups drop and sit for a while. Zombies just off screen get an
- * arrow on the edge.
- *
- * The canvas is drawn at device resolution, so every screen size below is in
- * device pixels: `u` is one CSS pixel's worth.
+ * The Phaser side of StackDead: reads input, runs lib/stackstrike/sim.ts at a fixed 60 Hz and draws the result.
+ * No game rules in here.
  */
 
 export interface Insets {
@@ -86,32 +63,22 @@ export interface Insets {
 }
 
 export interface SceneOptions {
-  /** True on a coarse-pointer device, so the touch controls show from the start. */
   touch: boolean;
   /** Device pixels per CSS pixel the canvas is drawn at. */
   pixelRatio: () => number;
-  /** Safe-area insets in CSS pixels, for notches and rounded corners. */
   insets: () => Insets;
-  /** Called once the art and sound have loaded and the first frame is set up. */
   onReady?: () => void;
-  /** Set when this screen is one of several in a shared run. */
   net?: NetPlay;
-  /** Called once when a shared run ends, so the page can offer a rematch. */
   onRunEnd?: () => void;
 }
 
-/** One screen in a party: the host runs the game, a guest draws what the host sends. */
 export interface NetPlay {
-  /** The room's code, so a rematch can show it again. */
   room: string;
   role: { kind: "host"; host: HostSession } | { kind: "guest"; guest: GuestSession };
-  /** Which player in the run this screen plays. */
   localPlayer: number;
-  /** Everyone's name, by player number. */
   names: string[];
 }
 
-/** The body, gun, arms and name of one player. The one this screen plays and each teammate get one. */
 interface Rig {
   sprite: Phaser.GameObjects.Image;
   gun: Phaser.GameObjects.Image;
@@ -134,46 +101,28 @@ const COLORS = {
 };
 
 const ART = "/stackstrike/art";
-/** What a zombie leaves where it falls. A bloater leaks something else. */
 const KILL_COLOR: Record<string, number> = { walker: 0x8f1d22, runner: 0x8f1d22, armored: 0x8f1d22, bloater: 0x9fb23a, spitter: 0x6fa83a };
 const PICKUP_COLORS: Record<PickupKind, number> = { instakill: 0xff4d4d, nuke: 0xff9f43, double: 0xffe066, maxammo: 0x7ee787, carpenter: 0x63b3ff };
 const PICKUP_NAMES: Record<PickupKind, string> = { instakill: "INSTA-KILL", nuke: "KABOOM", double: "DOUBLE POINTS", maxammo: "MAX AMMO", carpenter: "CARPENTER" };
 const POINTER = 0xff6b5a;
 
-/** What is drawn in front of what: the ground, then marks lying on it, then everything standing up sorted by how far down the map it is, then effects. */
 const DEPTH = { ground: -1000, decals: -900, flat: -500, effects: 100000 };
-/** How big a puff of flame is at the nozzle and at the end of its range. */
 const FLAME_SCALE = { from: 0.6, to: 2.5 };
-/** The four flame pictures flip this many times a second, each puff on its own beat. */
 const FLAME_FLICKER = 14;
-/** The grass tile and the fence are drawn at twice their pixel size, like the rest of the farm art. */
 const GROUND_SCALE = 2;
-/** The water picture is drawn at twice its size too. */
 const WATER_SCALE = 2;
-/** How tall the black strip under the map is: the secret room's. */
 const SECRET_VOID = 924;
 const FENCE_SCALE = 2;
-/** How thick a boarded gap is drawn, across the fence. */
 const PLANK_THICKNESS = 32;
 /** Pictures taller than this go see-through while someone stands behind them. */
 const TALL_PROP = 110;
-/** How much closer to the world the camera sits in the Town Square: below 1 shows more of it. */
 const TOWN_VIEW = 0.8;
-/** Milliseconds to wait before trying the town's pictures again. */
 const TOWN_RETRY_MS = 2000;
 const ROOF_FADE = 0.4;
-/** How wide each picture's shadow is, as a share of the picture. */
 const SHADOW_SPREAD: Partial<Record<PropArt, number>> = { barn: 0.95, farmhouse: 0.95, workshop: 0.95, pine: 0.5, tree: 0.6, well: 0.8, bus: 0.95, "tractor-left": 0.95, "tractor-right": 0.95 };
-/**
- * Night: a dark blue sheet over the whole screen with a soft hole cut for every light. It is a small canvas
- * drawn every frame and stretched to the screen, since light is soft anyway. How far you see is the player's
- * own light; the rest of the farm is lit by what still works.
- */
 const NIGHT = { color: "6, 9, 22", alpha: 0.78, scale: 0.4, playerLight: 380, zombieLight: 54, zombiePeak: 0.7, muzzleLight: 300, warm: "255, 176, 90" };
-/** How far the light round something to take or read reaches. */
 const GLOW = { machine: 120, note: 80, fuse: 100, window: 110, pickup: 70 };
 
-/** A zombie that has died and is lying where it fell, drawn from the picture it died in. */
 interface Corpse {
   image: Phaser.GameObjects.Image;
   age: number;
@@ -183,46 +132,33 @@ interface Corpse {
 interface EnemySprite {
   body: Phaser.GameObjects.Image;
   last: Point;
-  /** How far it has walked, which picks the step of its walk. */
   walked: number;
 }
 
 interface Roof {
   sprite: Phaser.GameObjects.Image;
   box: { x: number; y: number; w: number; h: number };
-  /** Where its base meets the ground. */
   base: number;
 }
 
 /** Sizes below are CSS pixels; multiply by `u` for the canvas. */
 const STICK_RADIUS = 54;
-/** How big the knob is drawn. Small and faint: the thumb is the control, the glass only hints where. */
 const KNOB_RADIUS = 15;
-/** How far the reload and weapon buttons sit above the bottom corner, so they clear the thumb. */
 const BUTTON_RISE = 70;
-/** A thumb landing within this many stick radii of the move stick's base moves the player. A touch anywhere else fires. */
 const PAD_GRAB = 1.5;
-/** A thumb this close (CSS pixels) to the player on screen gives no direction, so the gun keeps its aim. */
 const AIM_MIN_REACH = 30;
-/** A touch this close (CSS pixels) to a zombie's edge counts as on it, since a thumb covers what it shoots at. */
 const LOCK_SLACK = 20;
-/** A locked thumb that slides this far (CSS pixels) lets go of its zombie. */
 const LOCK_BREAK = 28;
-/** How much of each step's change a zombie's measured speed takes up, so a shove does not read as a sprint. */
 const VELOCITY_BLEND = 0.25;
 const BUTTON_RADIUS = 30;
-/** The pause button is small to look at and generous to hit. */
 const PAUSE_RADIUS = 24;
-/** How tall a tappable row on the pause card is, in CSS pixels. */
 const PAUSE_ROW = 38;
-/** The compass: the map's top edge is north, so a note that says "north" means up the screen. dx, dy point from the middle to the letter. */
 const COMPASS_LETTERS = [
   { letter: "N", dx: 0, dy: -1 },
   { letter: "E", dx: 1, dy: 0 },
   { letter: "S", dx: 0, dy: 1 },
   { letter: "W", dx: -1, dy: 0 },
 ];
-/** Buttons are drawn smaller than they are to touch. */
 const BUTTON_DRAW_RADIUS = 18;
 const MAX_FRAME_SECONDS = 0.1;
 const RESTART_LOCKOUT_MS = 700;
@@ -231,9 +167,7 @@ const PREDICTION_PULL = 3;
 const PREDICTION_SNAP = 140;
 /** A guessed shot the host never confirmed (a dry gun, a blocked trigger) is forgotten after this long. */
 const GUESS_LIFE_MS = 700;
-/** Each player's colour: the ring under their feet and their name. */
 const TEAM_COLORS = ["#7dff3c", "#ffd34d", "#6ec8ff", "#ff8fd0"];
-/** World units the phone view fits top to bottom: a whole room, so everyone in it is on screen. */
 const PHONE_VIEW_HEIGHT = 520;
 const CAMERA_FOLLOW_RATE = 12;
 interface Particle {
@@ -247,7 +181,6 @@ interface Particle {
   size: number;
 }
 
-/** A thumb on the move stick. */
 interface Pad {
   id: number;
   originX: number;
@@ -256,7 +189,6 @@ interface Pad {
   y: number;
 }
 
-/** A thumb off the move stick's side of the screen: the trigger. */
 interface FireTouch {
   id: number;
   x: number;
@@ -264,7 +196,6 @@ interface FireTouch {
   lock: Lock | null;
 }
 
-/** A stain on the ground that fades out over `max` seconds. */
 interface Splat {
   x: number;
   y: number;
@@ -296,29 +227,27 @@ interface Layout {
 export class StackStrikeScene extends Phaser.Scene {
   private sim: SimState;
   private readonly net: NetPlay | null;
-  /** Which of the run's players this screen belongs to. */
   private localPlayer = 0;
   private lastStatus: SimState["status"] = "playing";
-  /** A guest draws between its last two pictures of the run. `at` is when the newer one came in, in ms. */
   private picture: { older: SimState | null; newer: SimState | null; at: number; gap: number } = { older: null, newer: null, at: 0, gap: 1000 / 15 };
   /** Pictures from the host that have not had their events played yet. */
   private incoming: SimState[] = [];
   private rigs = new Map<number, Rig>();
-  /** Where a guest thinks its own player is: it walks at once instead of waiting a round trip, and is eased back to the host's word. */
   private predicted: Point | null = null;
-  /** A guest hears and sees its own shots at once. The host's report of each is then skipped: when each guess was made (scene ms), and when the gun can next fire. */
+  /**
+   * A guest shows its own shots at once and then skips the host's report of each: when each guess was made
+   * (scene ms), and when the gun can next fire.
+   */
   private guessedShots: number[] = [];
   private nextGuessAt = 0;
-  /** The player this screen is playing: its camera, HUD and controls. */
   private get me(): PlayerState {
     return this.sim.players[this.localPlayer];
   }
   private accumulator = 0;
   private diedAt = 0;
   private paused = false;
-  /** Paused by the player (button, P, or the tab going to the background). Separate from `paused`, which the page controls for a phone held upright. */
+  /** Paused by the player. `paused` is separate: the page sets it for a phone held upright. */
   private manualPause = false;
-  /** The flash, smoke, cases, magazines and streaks a gun throws off, and the camera nudge from a shot. */
   private gunFx!: GunFx;
   private touch: boolean;
 
@@ -332,29 +261,21 @@ export class StackStrikeScene extends Phaser.Scene {
     buttons: { reload: { x: 0, y: 0 }, swap: { x: 0, y: 0 }, use: { x: 0, y: 0 }, melee: { x: 0, y: 0 }, grenade: { x: 0, y: 0 } },
   };
 
-  /** Where the camera looks, in world units. Smoothed, and shared by the world and the dark. */
   private cam = { x: 0, y: 0 };
 
   private worldLayer!: Phaser.GameObjects.Layer;
   private hudLayer!: Phaser.GameObjects.Layer;
   private hudCamera!: Phaser.Cameras.Scene2D.Camera;
-  /** What lies on the ground: blood and power-ups. */
   private world!: Phaser.GameObjects.Graphics;
-  /** Flashes, bullets, sparks and health bars, over everything. */
   private fx!: Phaser.GameObjects.Graphics;
   private shadowGfx!: Phaser.GameObjects.Graphics;
   private roofs: Roof[] = [];
-  /** What `buildWorld` drew, so a change of map can take it down. */
   private worldObjects: Phaser.GameObjects.GameObject[] = [];
-  /** The map the world was drawn for. */
   private builtArena: Arena | null = null;
   private boardGfx = new Map<string, Phaser.GameObjects.Graphics>();
   private gateGfx = new Map<string, Phaser.GameObjects.Graphics>();
-  /** Pictures that belong to a gate and go when it opens: the rockfall, the plant's steel gate. */
   private doorProps = new Map<string, Phaser.GameObjects.Image[]>();
-  /** Pictures that only show once a gate is open: the mended bridge. */
   private openedProps = new Map<string, Phaser.GameObjects.Image[]>();
-  /** The moving water under the ground: the water, a layer of ripples over it, and how far each slides every second. */
   private waters: { base: Phaser.GameObjects.TileSprite; ripples: Phaser.GameObjects.TileSprite; flow: Vec }[] = [];
   private barrelGfx = new Map<number, Phaser.GameObjects.Graphics>();
   private buyBoards = new Map<string, Phaser.GameObjects.Graphics>();
@@ -364,114 +285,81 @@ export class StackStrikeScene extends Phaser.Scene {
   private muted = false;
   private playerSteps = new StepCounter(PLAYER_STRIDE);
   private groaner = new Groaner();
-  /** Lets one sound through per beat for the guns that fire in a stream. */
   private streamGate = new StreamGate();
-  /** One picture for every puff of flame in the air, reused each frame. */
   private flameImages: Phaser.GameObjects.Image[] = [];
-  /** Seconds until the next spark leaves the fire. */
   private sparkWait = 0;
   private lastPlayerPos: Point | null = null;
   private lastWeapon = 0;
-  /** The names of the last sounds played, for tests. */
   private heard: string[] = [];
   private enemySprites = new Map<number, EnemySprite>();
   private corpses: Corpse[] = [];
   private bossFx!: BossFx;
   private personFx!: PersonFx;
-  /** The warm light of the end of the day, multiplied over the screen, and the dark edges. */
   private dark!: Phaser.GameObjects.Image;
   private night!: Phaser.Textures.CanvasTexture;
   private vignette!: Phaser.GameObjects.Image;
   private hud!: Phaser.GameObjects.Graphics;
   private healthText!: Phaser.GameObjects.Text;
   private statusText!: Phaser.GameObjects.Text;
-  /** Rounds in the magazine, big, with what is left in reserve beside it. */
   private ammoText!: Phaser.GameObjects.Text;
   private reserveText!: Phaser.GameObjects.Text;
   private hudGun!: Phaser.GameObjects.Image;
-  /** The gun in hand, drawn on the swap button in place of a word. */
   private swapIcon!: Phaser.GameObjects.Image;
-  /** The round card, top right: the round in a badge, the points and the zombies still to come. */
   private roundText!: Phaser.GameObjects.Text;
   private pointsText!: Phaser.GameObjects.Text;
   private leftText!: Phaser.GameObjects.Text;
   private leftIcon!: Phaser.GameObjects.Image;
-  /** The boss's name, over its health bar at the top of the screen. */
   private bossText!: Phaser.GameObjects.Text;
   private promptText!: Phaser.GameObjects.Text;
-  /** The note being read, shown in a panel near the top for a few seconds. */
   private logText!: Phaser.GameObjects.Text;
   private reading: { title: string; text: string; left: number } = { title: "", text: "", left: 0 };
-  /** Where the open note sits on screen, so a tap on it can close it. Null while none is showing. */
   private noteBox: Phaser.Geom.Rectangle | null = null;
-  /** The pause card: the plain card, the list of notes found so far, or one note in full. */
   private pauseView: "menu" | "list" | "note" = "menu";
   private pauseNoteId = "";
-  /** What can be tapped on the pause card right now, rebuilt every time it is drawn. */
   private pauseButtons: { id: string; rect: Phaser.Geom.Rectangle }[] = [];
   private pauseLabels: Phaser.GameObjects.Text[] = [];
-  /** N, E, S and W of the small compass under the pause button. */
   private compassLabels: Phaser.GameObjects.Text[] = [];
-  /** The generator's sign: dead until the fuses are in hand, red and pulsing during the lockdown. */
   private generatorBoard: Phaser.GameObjects.Graphics | null = null;
-  /** Prices hung over the wall guns and the door. */
   private priceTags: { text: Phaser.GameObjects.Text; id: string }[] = [];
-  /** The portal in the lair, the one back in the secret room, and the gun the mystery box is showing. */
   private portalIn?: Phaser.GameObjects.Image;
   private portalBack?: Phaser.GameObjects.Image;
   private portalGlow: Phaser.GameObjects.Image[] = [];
   private boxGun?: Phaser.GameObjects.Image;
-  /** The thumb on the use button, if there is one. */
   private usePointer: number | null = null;
-  /** A tap on the use button that was over before the next step ran. */
+  /** Set by a tap that was over before the next step ran. */
   private useQueued = false;
   private bannerText!: Phaser.GameObjects.Text;
-  /** The lines under a banner's title on the pause and end cards. */
   private bannerBody!: Phaser.GameObjects.Text;
   private buttonLabels!: Record<ButtonName, Phaser.GameObjects.Text>;
 
   private keys!: Record<string, Phaser.Input.Keyboard.Key>;
   private reloadQueued = false;
-  /** A knife press that was over before the next step ran. */
   private meleeQueued = false;
   private grenadeQueued = false;
   private selectQueued: number | null = null;
-  /** What the use control would do right now, worked out once a frame. */
   private nearby: Interaction | null = null;
   private moveStick: Pad | null = null;
   private fireTouch: FireTouch | null = null;
-  /** A tap on the screen that was over before the next step ran. */
   private fireTapped = false;
   private trigger = newTrigger();
-  /** Where the gun points. Stays where the thumb left it. */
   private aimAngle = 0;
-  /** How fast each zombie is moving, measured between steps, so a shot can lead it. */
   private motion = new Map<number, { x: number; y: number; vx: number; vy: number }>();
   private hint = { text: "", left: 0 };
-  /** `?fps` in the address shows the frame rate, for checking a real phone. */
   private showFps = typeof window !== "undefined" && new URLSearchParams(window.location.search).has("fps");
 
   private particles: Particle[] = [];
-  /** Small crosses where a shot landed: white for a hit, gold for a precision hit, red and bigger for a kill. */
   private hitMarks: { x: number; y: number; life: number; max: number; color: number; size: number }[] = [];
-  /** Stains left where zombies fell and barrels went off. They fade. */
   private splats: Splat[] = [];
-  /** Drops from bullets that land. Kept apart so a spray of fire cannot push the pools left by kills off the ground. */
   private drops: Splat[] = [];
-  /** A few text objects reused for the "+100" that floats up from a kill. */
   private popups: { text: Phaser.GameObjects.Text; x: number; y: number; life: number }[] = [];
-  /** Who can be made out this frame, worked out once and shared by everything that draws zombies. */
   private sensed: { enemy: EnemyState; strength: number }[] = [];
-  /** Set when frames have been slow for a while: the scene then draws cheaper (fewer particles) for the rest of the session. */
   private lowQuality = false;
   private nightFrame = 0;
   private nightStale = true;
   private slowFor = 0;
   private banner: { text: string; left: number; size?: number } = { text: "", left: 0 };
   private progress: Progress;
-  /** What the run that just ended earned. Null while playing. */
   private result: RunResult | null = null;
-  /** Medals already known (kept from earlier runs or toasted this run), and the names earned this run for the end card. */
   private medalsSeen = new Set<string>();
   private runMedals: string[] = [];
   private medalClock = 0;
@@ -493,14 +381,10 @@ export class StackStrikeScene extends Phaser.Scene {
     this.lastStatus = this.sim.status;
   }
 
-  /** The town's pictures are being fetched. */
   private townLoading = false;
-  /** The bus has arrived but the town's pictures have not, so the world is held still. */
   private townWait = false;
-  /** When to try the town's pictures again after a failed download. */
   private townRetryAt = 0;
 
-  /** A fresh run: a pistol, no points and every window boarded. */
   private newRun(): SimState {
     const seed = (Math.random() * 2 ** 31) >>> 0;
     return createState(seed, "vanguard", ARENA);
@@ -510,7 +394,6 @@ export class StackStrikeScene extends Phaser.Scene {
     return this.textures.exists("town-ground") && this.textures.exists("town-props");
   }
 
-  /** Fetches the town's ground and props. They are only needed after the bus, so they are not part of the first load. */
   private prefetchTown(): void {
     if (this.townLoaded || this.townLoading || this.time.now < this.townRetryAt) return;
     this.townLoading = true;
@@ -518,15 +401,14 @@ export class StackStrikeScene extends Phaser.Scene {
     this.load.atlas("town-props", `${ART}/world/town-props.png`, `${ART}/world/town-props.json`);
     this.load.once(Phaser.Loader.Events.COMPLETE, () => {
       this.townLoading = false;
-      // A file that fails to download still ends the load, so check that both arrived.
       if (!this.townLoaded) this.townRetryAt = this.time.now + TOWN_RETRY_MS;
     });
     this.load.start();
   }
 
   /**
-   * Keeps the drawn world on the map the run is on. The bus changes the map in the sim; this follows, once the
-   * town's pictures are in. Until then a solo run is held still, with a banner, and a failed download is retried.
+   * The bus moves the run to the town; the world follows once its pictures are in. Until then a solo run is
+   * held still and a failed download is retried.
    */
   private syncWorld(): void {
     const arena = this.sim.arena;
@@ -544,7 +426,6 @@ export class StackStrikeScene extends Phaser.Scene {
     this.rebuildWorld();
   }
 
-  /** Takes down everything the old map drew, draws the new one, and clears what was lying about on the old ground. */
   private rebuildWorld(): void {
     for (const object of this.worldObjects) object.destroy();
     this.worldObjects = [];
@@ -592,7 +473,6 @@ export class StackStrikeScene extends Phaser.Scene {
     for (let frame = 0; frame < 4; frame += 1) this.load.image(`flame-${frame}`, `${ART}/flame-${frame}.png`);
     for (const art of WORLD_ART) this.load.image(`world-${art}`, `${ART}/world/${art}.png`);
     for (const name of ["grass", "fence", "post", "fence-rail", "mud-0", "mud-1", "mud-2", "water", "water-glint"]) this.load.image(`world-${name}`, `${ART}/world/${name}.png`);
-    // The painted ground, half size: it is drawn at twice that, like the rest of the farm art.
     this.load.image("world-ground", `${ART}/world/ground.webp`);
     StackStrikeAudio.preload(this);
   }
@@ -606,7 +486,6 @@ export class StackStrikeScene extends Phaser.Scene {
     this.hudLayer = this.add.layer();
     this.hudLayer.setDepth(100);
 
-    // Pixel art is drawn with hard edges at any zoom.
     for (const key of this.textures.getTextureKeys()) {
       if (key.startsWith("sheet-") || key.startsWith("gun-") || key.startsWith("arm-") || key.startsWith("flash-") || key.startsWith("flame-") || key.startsWith("world-")) this.textures.get(key).setFilter(Phaser.Textures.FilterMode.NEAREST);
     }
@@ -733,7 +612,6 @@ export class StackStrikeScene extends Phaser.Scene {
     this.options.onReady?.();
   }
 
-  /** On a player's very first run, the quiet before wave 1 says how the controls work. */
   private showFirstRunHint(): void {
     if (this.progress.runs > 0) return;
     this.banner = {
@@ -743,13 +621,12 @@ export class StackStrikeScene extends Phaser.Scene {
     };
   }
 
-  /** Mutes or unmutes all sound. Can be called before the scene has started. */
+  /** Can be called before the scene has started. */
   setMuted(muted: boolean): void {
     this.muted = muted;
     this.audio?.setMuted(muted);
   }
 
-  /** Freezes the fight, for a portrait phone or a menu. Held sticks are let go. */
   setPaused(paused: boolean): void {
     this.paused = paused;
     this.audio?.setPaused(paused);
@@ -764,7 +641,6 @@ export class StackStrikeScene extends Phaser.Scene {
     }
   }
 
-  /** A small fixed compass under the pause button, so a note that points south can be followed without a map. North is the top of the screen. */
   private drawCompass(g: Phaser.GameObjects.Graphics): void {
     const { u, pauseHome } = this.layoutNow;
     const cx = pauseHome.x;
@@ -774,7 +650,6 @@ export class StackStrikeScene extends Phaser.Scene {
     g.fillCircle(cx, cy, plate);
     g.lineStyle(1.2 * u, SLIME.glow, 0.45);
     g.strokeCircle(cx, cy, plate);
-    // A tick on north, so the eye finds it first.
     g.fillStyle(HOT.mid, 0.95);
     g.fillTriangle(cx, cy - plate - 1 * u, cx - 3 * u, cy - plate + 4 * u, cx + 3 * u, cy - plate + 4 * u);
     COMPASS_LETTERS.forEach((entry, index) => {
@@ -787,7 +662,6 @@ export class StackStrikeScene extends Phaser.Scene {
     });
   }
 
-  /** One tappable pill on the pause card. `slot` picks which of the spare labels carries its words. */
   private pauseButton(g: Phaser.GameObjects.Graphics, slot: number, id: string, label: string, x: number, y: number, w: number, h: number): void {
     const { u } = this.layoutNow;
     g.fillStyle(SLIME.deep, 0.95);
@@ -804,7 +678,6 @@ export class StackStrikeScene extends Phaser.Scene {
     this.pauseButtons.push({ id, rect: new Phaser.Geom.Rectangle(x, y, w, h) });
   }
 
-  /** The pause card's notes: the list of what has been found, or one note in full, each with a way back. */
   private drawPauseNotes(g: Phaser.GameObjects.Graphics, found: LoreLog[], open: LoreLog | undefined): void {
     const { u, width, height } = this.layoutNow;
     const tb = this.bannerText.getBounds();
@@ -835,7 +708,7 @@ export class StackStrikeScene extends Phaser.Scene {
     this.pauseButton(g, shown.length, "back", "BACK", width / 2 - 70 * u, top + total - row, 140 * u, row);
   }
 
-  /** A tap on the pause card. Frames are stopped while it is up, so the card is drawn again by hand. */
+  /** Frames are stopped while the card is up, so it is drawn again by hand. */
   private pausePress(id: string): void {
     if (id === "notes") this.pauseView = "list";
     else if (id === "back") this.pauseView = this.pauseView === "note" ? "list" : "menu";
@@ -846,7 +719,6 @@ export class StackStrikeScene extends Phaser.Scene {
     this.drawHud();
   }
 
-  /** Pauses or resumes from inside the game. Draws the paused screen once, since frames stop while it is up. */
   private setManualPause(on: boolean): void {
     // The world cannot be stopped for one person while others are in it.
     if (this.net && on) return;
@@ -856,7 +728,6 @@ export class StackStrikeScene extends Phaser.Scene {
     this.accumulator = 0;
     this.pauseView = "menu";
     if (on) {
-      // A note on screen is in the pause notes now, so it does not sit twice.
       this.reading.left = 0;
       this.moveStick = null;
       this.fireTouch = null;
@@ -886,12 +757,10 @@ export class StackStrikeScene extends Phaser.Scene {
   update(_time: number, deltaMs: number): void {
     if (this.paused || this.manualPause) return;
     const frame = Math.min(deltaMs / 1000, MAX_FRAME_SECONDS);
-    // Frames slower than about 30 fps for two seconds' worth: draw cheaper.
     this.slowFor = deltaMs > 34 ? this.slowFor + frame : Math.max(0, this.slowFor - frame * 2);
     if (this.slowFor > 2) this.lowQuality = true;
     this.accumulator += frame;
     for (const { base, ripples, flow } of this.waters) {
-      // A tile position counts in the picture's own pixels, which are drawn WATER_SCALE times as big.
       base.tilePositionX += (flow.x * frame) / WATER_SCALE;
       base.tilePositionY += (flow.y * frame) / WATER_SCALE;
       ripples.tilePositionX += (flow.x * 1.7 * frame + 5 * frame) / WATER_SCALE;
@@ -904,7 +773,6 @@ export class StackStrikeScene extends Phaser.Scene {
     } else {
       while (this.accumulator >= STEP_SECONDS) {
         this.accumulator -= STEP_SECONDS;
-        // The bus has come but the town's pictures have not: a solo run waits for them. A shared run goes on, since the others are playing.
         if (this.townWait) continue;
         step(this.sim, [this.takeInput()]);
         this.stepDone(this.sim.events, STEP_SECONDS);
@@ -929,7 +797,7 @@ export class StackStrikeScene extends Phaser.Scene {
     this.syncBarrels();
     this.drawWorld();
     this.syncPeople();
-    // The night sheet is soft and low resolution, so it is redrawn every other frame; a resize clears it, so that redraws at once.
+    // Redrawn every other frame; a resize clears it, so that redraws at once.
     this.nightFrame += 1;
     if (this.nightFrame % 2 === 0 || this.nightStale) {
       this.drawNight();
@@ -943,7 +811,7 @@ export class StackStrikeScene extends Phaser.Scene {
     if (this.reading.left > 0) this.reading.left -= frame;
   }
 
-  /** What the person is doing this frame. The one-press buttons are used up by reading them. */
+  /** Reading the one-press buttons uses them up. */
   private takeInput(): PlayerInput {
     const input = this.readInput();
     this.reloadQueued = false;
@@ -954,7 +822,6 @@ export class StackStrikeScene extends Phaser.Scene {
     return input;
   }
 
-  /** After a step, or after a picture from the host: the sights and sounds of what happened, and the end of the run. */
   private stepDone(events: readonly SimEvent[], dt: number): void {
     this.trackMotion(dt);
     const now = this.time.now;
@@ -982,7 +849,6 @@ export class StackStrikeScene extends Phaser.Scene {
     this.lastStatus = this.sim.status;
   }
 
-  /** The player an event is about, or this screen's own when it is not about anyone. */
   private playerOf(event: SimEvent): PlayerState {
     const who = "player" in event ? event.player : "by" in event ? event.by : undefined;
     return (typeof who === "number" ? this.sim.players[who] : undefined) ?? this.me;
@@ -1004,7 +870,6 @@ export class StackStrikeScene extends Phaser.Scene {
     this.events.once("destroy", once);
   }
 
-  /** Listens to the host (a guest) or to every step the host takes (the host). */
   private joinParty(): void {
     const net = this.net;
     if (!net) return;
@@ -1026,9 +891,8 @@ export class StackStrikeScene extends Phaser.Scene {
   }
 
   /**
-   * A browser slows a hidden tab to a crawl, and the host's tab is where the game runs. A timer in a worker is
-   * not slowed, so it keeps the run going while the host looks at another tab. The frame loop and the timer both
-   * report the time, and each covers only what the other has not.
+   * A browser slows a hidden tab to a crawl, and the host's tab is where the game runs. A worker's timer is
+   * not slowed. The frame loop and the timer both report the time; each covers only what the other has not.
    */
   private keepRunning(host: HostSession): void {
     let worker: Worker | null = null;
@@ -1040,7 +904,6 @@ export class StackStrikeScene extends Phaser.Scene {
     } catch {
       // No workers (or the page forbids them): the run then only moves while this tab is showing.
     }
-    // Nobody is at the controls of a tab that is hidden: let go of whatever was held.
     const onHidden = () => {
       if (document.hidden) host.setLocalInput(NO_INPUT);
     };
@@ -1052,7 +915,6 @@ export class StackStrikeScene extends Phaser.Scene {
     });
   }
 
-  /** Keeps a phone's screen from going to sleep in the middle of a run. */
   private keepAwake(): void {
     type Lock = { release: () => Promise<void> };
     const wake = (navigator as Navigator & { wakeLock?: { request: (type: "screen") => Promise<Lock> } }).wakeLock;
@@ -1070,7 +932,6 @@ export class StackStrikeScene extends Phaser.Scene {
     });
   }
 
-  /** One frame of a shared run: send what this person is doing, then show what the host says happened. */
   private playParty(frame: number): void {
     const net = this.net;
     if (!net) return;
@@ -1096,7 +957,6 @@ export class StackStrikeScene extends Phaser.Scene {
     this.guessShot(input);
   }
 
-  /** When the trigger goes down on a gun that can fire, the flash and the sound come now, not a round trip later. */
   private guessShot(input: PlayerInput): void {
     const me = this.me;
     const now = this.time.now;
@@ -1110,7 +970,6 @@ export class StackStrikeScene extends Phaser.Scene {
     this.hear(this.cueContext(me), event);
   }
 
-  /** Moves this guest's own player by its own input now, and pulls it toward where the host says it is. */
   private predictSelf(input: PlayerInput, frame: number, host: SimState): void {
     const me = this.sim.players[this.localPlayer];
     const said = host.players[this.localPlayer];
@@ -1138,8 +997,6 @@ export class StackStrikeScene extends Phaser.Scene {
     me.moving = length > 0.1;
   }
 
-  /* ----------------------------------------------------------------- sound */
-
   private cueContext(owner: PlayerState = this.me): CueContext {
     const listener = this.me;
     const held = currentWeapon(owner);
@@ -1165,7 +1022,6 @@ export class StackStrikeScene extends Phaser.Scene {
     if (this.heard.length > 80) this.heard.splice(0, this.heard.length - 80);
   }
 
-  /** Footsteps, the weapon swap click and the music, once per frame. */
   private updateAudio(frame: number): void {
     const { enemies, status } = this.sim;
     const player = this.me;
@@ -1190,8 +1046,6 @@ export class StackStrikeScene extends Phaser.Scene {
     });
   }
 
-  /* ----------------------------------------------------------------- input */
-
   private setupInput(): void {
     this.input.addPointer(2);
     this.input.mouse?.disableContextMenu();
@@ -1204,7 +1058,6 @@ export class StackStrikeScene extends Phaser.Scene {
         else this.reloadQueued = true;
       });
       const togglePause = (): void => {
-        // Inside the notes, the key steps back one screen; from the plain card it resumes.
         if (this.manualPause && this.pauseView !== "menu") {
           this.pausePress("back");
           return;
@@ -1252,7 +1105,6 @@ export class StackStrikeScene extends Phaser.Scene {
         return;
       }
 
-      // Only the circle round the move stick's base moves the player.
       const { moveHome, u } = this.layoutNow;
       if (Math.hypot(pointer.x - moveHome.x, pointer.y - moveHome.y) <= STICK_RADIUS * PAD_GRAB * u) {
         if (this.moveStick) return;
@@ -1260,7 +1112,6 @@ export class StackStrikeScene extends Phaser.Scene {
         return;
       }
 
-      // Everywhere else, the left side included, is the trigger, aimed at the touch.
       if (!this.fireTouch) {
         this.fireTouch = { id: pointer.id, x: pointer.x, y: pointer.y, lock: null };
         // Aimed now, not on the next step: a quick tap can be over before one runs.
@@ -1289,7 +1140,7 @@ export class StackStrikeScene extends Phaser.Scene {
     this.input.on("pointerupoutside", release);
   }
 
-  /** Twice a second, looks for a medal the run has just earned: a toast, and it is kept at once so quitting does not lose it. */
+  /** Kept as soon as it is earned, so quitting does not lose it. */
   private checkMedals(): void {
     if (this.sim.status !== "playing" || this.sim.time < this.medalClock) return;
     this.medalClock = this.sim.time + 0.5;
@@ -1320,7 +1171,6 @@ export class StackStrikeScene extends Phaser.Scene {
         this.grenadeQueued = true;
         return;
       case "use":
-        // Held: it rebuilds a window while it is down, and buys on the touch.
         this.usePointer = pointerId;
         this.useQueued = true;
         return;
@@ -1336,7 +1186,7 @@ export class StackStrikeScene extends Phaser.Scene {
     return length > 1 ? { x: dx / length, y: dy / length } : { x: dx, y: dy };
   }
 
-  /** Reads the controls for one step. Exposed so tests can check where a thumb or the mouse points. */
+  /** Exposed for tests. */
   readInput(): PlayerInput {
     const key = (name: string): number => (this.keys?.[name]?.isDown ? 1 : 0);
     let move = { x: key("D") + key("RIGHT") - key("A") - key("LEFT"), y: key("S") + key("DOWN") - key("W") - key("UP") };
@@ -1369,10 +1219,6 @@ export class StackStrikeScene extends Phaser.Scene {
     };
   }
 
-  /**
-   * Points the gun where the thumb is: at the zombie it is locked on to (led, since bullets take time to arrive),
-   * otherwise at the spot it is touching.
-   */
   private aimFromTouch(touch: FireTouch): void {
     const { walls } = this.sim;
     const player = this.me;
@@ -1391,16 +1237,13 @@ export class StackStrikeScene extends Phaser.Scene {
     this.aimAngle = aimToward(me, thumb, AIM_MIN_REACH * u, this.aimAngle);
   }
 
-  /** Every zombie as aiming sees it. */
   private targets(): Target[] {
-    // A sleeping guardian cannot be hit, so aim and tap-lock leave it alone.
     return this.sim.enemies.filter((enemy) => !isDormant(enemy)).map((enemy) => {
       const seen = this.motion.get(enemy.id);
       return { id: enemy.id, pos: enemy.pos, radius: enemyDef(enemy.defId).radius, vel: { x: seen?.vx ?? 0, y: seen?.vy ?? 0 } };
     });
   }
 
-  /** After a step: how far each zombie moved, as a speed, kept smooth. Zombies that are gone are forgotten. */
   private trackMotion(dt: number = STEP_SECONDS): void {
     const live = new Set<number>();
     for (const enemy of this.sim.enemies) {
@@ -1425,7 +1268,6 @@ export class StackStrikeScene extends Phaser.Scene {
     this.selectQueued = (this.me.weaponIndex + direction + count) % count;
   }
 
-  /** The button under a touch, preferring the nearest when two are close. */
   private buttonAt(x: number, y: number): ButtonName | null {
     const { buttons, u } = this.layoutNow;
     const reach = (BUTTON_RADIUS + 6) * u;
@@ -1444,11 +1286,9 @@ export class StackStrikeScene extends Phaser.Scene {
   }
 
   private restart(): void {
-    // A shared run ends for everyone; a new one starts from the lobby.
     if (this.net) return;
     this.sim = this.newRun();
     this.lastStatus = "playing";
-    // Died in the town: the next run is back on the farm, so the world is drawn again.
     if (this.sim.arena !== this.builtArena) this.rebuildWorld();
     for (const sprite of this.enemySprites.values()) sprite.body.destroy();
     this.enemySprites.clear();
@@ -1493,13 +1333,10 @@ export class StackStrikeScene extends Phaser.Scene {
     this.cam = { x: this.me.pos.x, y: this.me.pos.y };
   }
 
-  /* ------------------------------------------------------------------ camera */
-
   private get zoom(): number {
     return this.cameras.main.zoom;
   }
 
-  /** The camera centre for a target, kept inside the arena (or centred when the view is bigger). */
   private clampCamera(x: number, y: number): Point {
     const { width, height } = this.layoutNow;
     const arena = this.sim.arena;
@@ -1512,7 +1349,6 @@ export class StackStrikeScene extends Phaser.Scene {
   }
 
   private updateCamera(frame: number): void {
-    // Down or sitting out, the camera follows whoever is still up.
     const watching = isDown(this.me) ? livePlayers(this.sim)[0] ?? this.me : this.me;
     const target = this.clampCamera(watching.pos.x, watching.pos.y);
     const blend = Math.min(1, CAMERA_FOLLOW_RATE * frame);
@@ -1534,28 +1370,23 @@ export class StackStrikeScene extends Phaser.Scene {
     return { x: (x - width / 2) / this.zoom + this.cam.x + kick.x, y: (y - height / 2) / this.zoom + this.cam.y + kick.y };
   }
 
-  /* --------------------------------------------------------------- reactions */
-
   private react(event: SimEvent): void {
     switch (event.type) {
       case "shot":
         this.burst(event.pos.x, event.pos.y, 3, 0xffe066, 60, 0.08);
         if (event.player !== this.localPlayer) break;
         this.gunFx.shot();
-        // A phone's thumb feels the pistol and the shotgun, not every round of a spray.
         this.buzz(currentWeapon(this.me).id === "shotgun" ? 30 : currentWeapon(this.me).id === "pistol" ? 14 : 0);
         break;
       case "hit":
         if (event.target === "enemy") this.markHit(event.pos, event.precision ? 0xffd34d : 0xffffff, event.precision ? 7 : 5, 0.14);
         if (event.target === "enemy" && event.angle !== undefined) {
-          // A thick red spray out the far side, drops that stay on the ground, and a puff at the wound.
           const blood = event.precision ? 0x9c1f26 : 0x8f1d22;
           this.sprayAt(event.pos, event.angle, event.precision ? 18 : 12, blood, event.precision ? 280 : 230, 0.55, 1.7);
           this.burst(event.pos.x, event.pos.y, event.precision ? 7 : 4, blood, 90, 0.3);
           for (const spot of bloodSpots(event.angle, this.lowQuality ? 1 : event.precision ? 3 : 2, event.precision ? 70 : 50, Math.random)) this.addDrop(event.pos.x + spot.dx, event.pos.y + spot.dy, spot.r, blood);
           if (event.precision) this.burst(event.pos.x, event.pos.y, 3, 0xffd34d, 120, 0.18);
         } else if (event.target === "player") {
-          // Whatever hit the player throws them back the way the blow was going, with blood along it.
           const at = (this.sim.players[event.player ?? this.localPlayer] ?? this.me).pos;
           if (event.player === undefined || event.player === this.localPlayer) this.personFx.hurt(at, event.pos);
           this.sprayAt({ x: at.x, y: at.y }, Math.atan2(at.y - event.pos.y, at.x - event.pos.x), 9, 0xc01820, 200, 0.35);
@@ -1571,7 +1402,6 @@ export class StackStrikeScene extends Phaser.Scene {
         this.burst(event.pos.x, event.pos.y, 3, 0x9fb0c8, 80, 0.2);
         break;
       case "melee":
-        // The blade is drawn sweeping across by PersonFx. Sparks and a thump if it landed.
         if (event.player === this.localPlayer) this.personFx.knife();
         if (event.hit) {
           this.burst(event.pos.x + Math.cos(event.aim) * 26, event.pos.y + Math.sin(event.aim) * 26, 9, 0xe8eef7, 140, 0.18);
@@ -1587,7 +1417,6 @@ export class StackStrikeScene extends Phaser.Scene {
         const def = enemyDef(event.defId);
         if (event.angle !== undefined) {
           this.sprayAt(event.pos, event.angle, 14, color, 260, 0.55);
-          // The pool is thrown ahead of the body, a little way along the blow.
           const ahead = def.radius * 0.8;
           this.addSplat(event.pos.x + Math.cos(event.angle) * ahead, event.pos.y + Math.sin(event.angle) * ahead, def.radius * 1.2, color, 0.3, 7);
         } else {
@@ -1641,7 +1470,6 @@ export class StackStrikeScene extends Phaser.Scene {
         break;
       case "board":
         if (event.kind !== "fix") this.personFx.tear(event.pos, this.sim.enemies);
-        // Splinters, and a bigger crash when the last board goes.
         this.burst(event.pos.x, event.pos.y, event.kind === "gone" ? 18 : 7, COLORS.wood, event.kind === "gone" ? 240 : 130, 0.45);
         if (event.kind === "gone") this.cameras.main.shake(100, 0.004);
         break;
@@ -1821,7 +1649,6 @@ export class StackStrikeScene extends Phaser.Scene {
     }
   }
 
-  /** A short buzz on phones that can do it, for hits and blasts. Not on desktop, and not for anyone who asked for less motion. */
   private buzz(ms: number): void {
     if (ms <= 0) return;
     if (!this.touch || typeof navigator === "undefined" || typeof navigator.vibrate !== "function") return;
@@ -1839,7 +1666,6 @@ export class StackStrikeScene extends Phaser.Scene {
     if (this.splats.length > 70) this.splats.splice(0, this.splats.length - 70);
   }
 
-  /** A short "+100" that floats up from where something fell. */
   private popup(at: Point, label: string, color: string, size: number): void {
     const free = this.popups.find((entry) => entry.life <= 0) ?? this.popups.reduce((oldest, entry) => (entry.life < oldest.life ? entry : oldest));
     free.x = at.x;
@@ -1866,20 +1692,17 @@ export class StackStrikeScene extends Phaser.Scene {
     this.drops = this.drops.filter((drop) => drop.life > 0);
   }
 
-  /** Blood thrown along the way a blow was heading. */
   private sprayAt(at: Point, angle: number, count: number, color: number, speed: number, life: number, bigger = 1): void {
     const flecks = spray(angle, this.lowQuality ? Math.ceil(count / 2) : count, speed, Math.random, bigger);
     for (const fleck of flecks) this.addParticle({ x: at.x, y: at.y, vx: fleck.vx, vy: fleck.vy, life, max: life, color, size: fleck.size });
   }
 
-  /** Adds one particle, dropping the oldest when there are too many. */
   private addParticle(particle: (typeof this.particles)[number]): void {
     this.particles.push(particle);
     const cap = this.lowQuality ? 120 : 400;
     if (this.particles.length > cap) this.particles.splice(0, this.particles.length - cap);
   }
 
-  /** Leave the body where it fell: the picture it died in, tipping over about its feet. */
   private dropCorpse(id: number, defId: string, pos: Point, angle: number | undefined): void {
     const sprite = this.enemySprites.get(id);
     if (!sprite) return;
@@ -1929,7 +1752,6 @@ export class StackStrikeScene extends Phaser.Scene {
         size: 2 + Math.random() * 2,
       });
     }
-    // The pool is capped so a long fight cannot grow it without bound.
     const cap = this.lowQuality ? 120 : 400;
     if (this.particles.length > cap) this.particles.splice(0, this.particles.length - cap);
   }
@@ -1950,8 +1772,6 @@ export class StackStrikeScene extends Phaser.Scene {
     this.particles = this.particles.filter((particle) => particle.life > 0);
   }
 
-  /* ------------------------------------------------------------------ layout */
-
   private onResize(): void {
     const width = this.scale.width;
     const height = this.scale.height;
@@ -1959,8 +1779,6 @@ export class StackStrikeScene extends Phaser.Scene {
     const css = this.options.insets();
     const insets: Insets = { top: css.top * u, right: css.right * u, bottom: css.bottom * u, left: css.left * u };
 
-    // Fixed controls in the bottom corners, like StackAcres: the two pads at the
-    // bottom, the buttons stacked toward the right thumb's reach.
     const right = width - insets.right;
     const bottom = height - insets.bottom;
     const padY = bottom - 86 * u;
@@ -1986,11 +1804,9 @@ export class StackStrikeScene extends Phaser.Scene {
     this.nightStale = true;
     this.dark.setDisplaySize(width, height);
 
-    // A phone shows about one room, so everyone in it is on screen; a desktop window shows more.
     const zoom = this.touch
       ? Phaser.Math.Clamp(height / PHONE_VIEW_HEIGHT, 0.6 * u, 3 * u)
       : Phaser.Math.Clamp(Math.min(width / 1500, height / 880), 0.4 * u, 2 * u);
-    // The square is wide open, so the camera sits back and shows more of it.
     this.cameras.main.setZoom(this.sim.arena === TOWN_ARENA ? zoom * TOWN_VIEW : zoom);
 
     const box = this.hudBoxes();
@@ -2012,9 +1828,6 @@ export class StackStrikeScene extends Phaser.Scene {
     }
   }
 
-  /* ------------------------------------------------------------------ draw */
-
-  /** The Town Square's buildings, trees and rubbish, each standing on its base like the farm's. */
   private buildTownProps(place: <T extends Phaser.GameObjects.GameObject>(object: T) => T, shadows: Phaser.GameObjects.Graphics): void {
     // These came in after the first load, so they are not covered by the pixel filter set in create.
     for (const key of ["town-ground", "town-props"]) this.textures.get(key).setFilter(Phaser.Textures.FilterMode.NEAREST);
@@ -2029,7 +1842,6 @@ export class StackStrikeScene extends Phaser.Scene {
     }
   }
 
-  /** Everything that never changes: the ground, the fence, the farm, the signs on the walls and the shadows under them. */
   private buildWorld(): void {
     const arena = this.sim.arena;
     this.builtArena = arena;
@@ -2054,7 +1866,6 @@ export class StackStrikeScene extends Phaser.Scene {
       place(this.add.tileSprite(0, 0, arena.width, arena.height, "world-grass").setOrigin(0, 0).setTileScale(GROUND_SCALE).setTint(0xa8ad8c).setDepth(DEPTH.ground));
     }
 
-    // The country outside the fence is duller than the lot.
     if (fences.length > 0) {
       const left = Math.min(...fences.map((rect) => rect.x));
       const top = Math.min(...fences.map((rect) => rect.y));
@@ -2068,18 +1879,15 @@ export class StackStrikeScene extends Phaser.Scene {
       outside.fillRect(right, top, arena.width - right, bottom - top);
     }
 
-    // Trampled earth where the crowd stands at each gap. A painted ground has it already.
     (arena.ground ? [] : arena.barricades ?? []).forEach((barricade, index) => {
       const centre = rectCentre(barricade.rect);
       place(this.add.image(centre.x + barricade.normal.x * 70, centre.y + barricade.normal.y * 70, `world-mud-${index % 3}`).setScale(1.5).setDepth(DEPTH.decals));
     });
 
-    // The farm, each picture standing on its base, and its shadow on the grass.
     const shadows = place(this.add.graphics().setDepth(DEPTH.decals + 1));
     shadows.fillStyle(0x000000, 0.24);
     for (const prop of arena.props) {
       if (prop.flat) {
-        // Lies on the ground and is walked over: under everyone, no shadow, never see-through.
         const flat = place(this.add.image(prop.x, prop.y, `world-${prop.art}`).setOrigin(0.5, 1).setScale(prop.scale).setDepth(DEPTH.decals + 2));
         if (prop.door) this.doorProps.set(prop.door, [...(this.doorProps.get(prop.door) ?? []), flat]);
         if (prop.opens) {
@@ -2102,13 +1910,11 @@ export class StackStrikeScene extends Phaser.Scene {
     if (arena.secret) this.buildSecret(arena.secret, place);
     for (const rect of fences) this.buildFence(rect, place);
     for (const piece of arena.fencePieces ?? []) {
-      // A section of fence picture, turned to the way the run goes there.
       const rail = this.add.image(piece.x, piece.y, "world-fence-rail").setScale(FENCE_SCALE).setOrigin(0.5, 0.5).setAngle(piece.angle).setDepth(piece.y);
       rail.setY(piece.y + 12 - (rail.height * FENCE_SCALE * Math.cos((piece.angle * Math.PI) / 180)) / 2);
       place(rail);
     }
 
-    // The wooden gate, planks for each window, and the sign hung on the wall for each gun.
     for (const barricade of arena.barricades ?? []) {
       const horizontal = barricade.rect.w >= barricade.rect.h;
       const depth = horizontal ? barricade.rect.y + barricade.rect.h + 3 : barricade.rect.y + barricade.rect.h / 2;
@@ -2120,7 +1926,6 @@ export class StackStrikeScene extends Phaser.Scene {
       this.addPriceTag(door.id, centre.x, centre.y - 52, door.cost > 0 ? String(door.cost) : door.needsPower ? "NEEDS POWER" : "FREE");
     }
     for (const buy of arena.buys ?? []) {
-      // Over the building it hangs on, which is sorted at the foot of its wall.
       const depth = buy.face.y + 40;
       const board = place(this.add.graphics().setDepth(depth));
       board.fillStyle(0x1b2820, 0.94);
@@ -2134,7 +1939,6 @@ export class StackStrikeScene extends Phaser.Scene {
       this.addPriceTag(buy.id, buy.face.x, buy.face.y + 12, String(buy.cost));
     }
     for (const crate of arena.grenadeBuys ?? []) {
-      // The same board as a wall gun, with a frag drawn on it.
       const depth = crate.face.y + 40;
       const board = place(this.add.graphics().setDepth(depth));
       board.fillStyle(0x1b2820, 0.94);
@@ -2167,7 +1971,6 @@ export class StackStrikeScene extends Phaser.Scene {
       this.addPriceTag("generator", face.x, face.y - 2, "GENERATOR");
     }
     for (const machine of arena.packs ?? []) {
-      // The upgrade machine's panel: the same board as a wall gun, in purple, with its name and price.
       const depth = machine.face.y + 40;
       const board = place(this.add.graphics().setDepth(depth));
       board.fillStyle(0x24153a, 0.96);
@@ -2180,7 +1983,6 @@ export class StackStrikeScene extends Phaser.Scene {
     }
   }
 
-  /** One run of fence: a row of the fence picture when it runs across the screen, posts and two rails when it runs down it. */
   private buildFence(rect: Rect, place: <T extends Phaser.GameObjects.GameObject>(object: T) => T): void {
     if (rect.w >= rect.h) {
       const count = Math.max(1, Math.round(rect.w / (32 * FENCE_SCALE)));
@@ -2203,9 +2005,7 @@ export class StackStrikeScene extends Phaser.Scene {
     }
   }
 
-  /** The secret room's floor, its mystery box and its two portals. */
   private buildSecret(secret: SecretRoom, place: <T extends Phaser.GameObjects.GameObject>(object: T) => T): void {
-    // Everything below the map is black, so the forest never shows beside the room.
     place(this.add.rectangle(0, this.sim.arena.height - SECRET_VOID, this.sim.arena.width, SECRET_VOID, 0x07060c).setOrigin(0, 0).setDepth(DEPTH.ground + 1));
     place(this.add.image(secret.rect.x, secret.rect.y, "world-secret-room").setOrigin(0, 0).setScale(2).setDepth(DEPTH.ground + 2));
     place(this.add.image(secret.box.pos.x, secret.box.pos.y, "world-mystery-box").setOrigin(0.5, 1).setScale(1.9).setDepth(secret.box.pos.y));
@@ -2220,7 +2020,6 @@ export class StackStrikeScene extends Phaser.Scene {
     this.addPriceTag("back", secret.back.x, secret.back.y - 52, "BACK");
   }
 
-  /** The portals turn, the box spins through its guns and holds the one it landed on out to be taken. */
   private updateSecret(): void {
     const secret = this.sim.arena.secret;
     if (!secret) return;
@@ -2241,7 +2040,6 @@ export class StackStrikeScene extends Phaser.Scene {
       this.boxGun.setVisible(false);
       return;
     }
-    // While it spins the picture flicks through the guns it could give; once it lands it bobs and blinks as the time runs out.
     const spinning = box.rolling > 0;
     const id = spinning ? secret.guns[Math.floor(now / 110) % secret.guns.length] : box.gun;
     const art = GUN_ART[id];
@@ -2253,7 +2051,6 @@ export class StackStrikeScene extends Phaser.Scene {
       .setVisible(true);
   }
 
-  /** A price hung in the world, over a wall gun or a gate. */
   private addPriceTag(id: string, x: number, y: number, label: string): void {
     const text = this.add
       .text(x, y, label, { fontFamily: HUD_FONT, fontStyle: HUD_WEIGHT, fontSize: "12px", color: INK.gold, stroke: INK.stroke, strokeThickness: 4 })
@@ -2263,7 +2060,6 @@ export class StackStrikeScene extends Phaser.Scene {
     this.worldLayer.add(text);
   }
 
-  /** Planks across every gap (a few crooked, as nailed by hand, none where a zombie has torn them off), the gate while it is shut, and a bar over a window being rebuilt. */
   private drawBarricades(): void {
     const { arena, barricades } = this.sim;
     for (const barricade of arena.barricades ?? []) {
@@ -2308,12 +2104,10 @@ export class StackStrikeScene extends Phaser.Scene {
       g.clear();
       for (const sprite of this.doorProps.get(door.id) ?? []) sprite.setVisible(!open);
       for (const sprite of this.openedProps.get(door.id) ?? []) sprite.setVisible(open);
-      // A gate with its own picture (the broken bridge, the rockfall, the plant's steel gate) is not drawn over again with a bar.
       if (open || this.doorProps.has(door.id)) continue;
       const { rect } = door;
       const x = rect.x + rect.w / 2;
       if (rect.w > rect.h) {
-        // A gate across a doorway in a wall that runs across the map: a bar with a brace over it.
         const y = rect.y + rect.h / 2;
         g.fillStyle(COLORS.door, 1);
         g.fillRect(rect.x, y - 5, rect.w, 10);
@@ -2324,7 +2118,6 @@ export class StackStrikeScene extends Phaser.Scene {
         g.lineBetween(rect.x + rect.w - 12, y - 8, rect.x + 12, y + 8);
         continue;
       }
-      // A gate: two posts, a rail between them top and bottom, and a brace across.
       g.fillStyle(COLORS.door, 1);
       g.fillRect(x - 5, rect.y - 6, 10, rect.h);
       g.lineStyle(2, COLORS.doorEdge, 0.9);
@@ -2333,7 +2126,6 @@ export class StackStrikeScene extends Phaser.Scene {
       g.lineBetween(x - 8, rect.y + 2, x + 8, rect.y + rect.h - 12);
       g.lineBetween(x + 8, rect.y + 2, x - 8, rect.y + rect.h - 12);
     }
-    // The machines are dim until the power is on, and each one's price only shows where the player can reach it.
     const live = this.sim.power;
     for (const machine of arena.perks ?? []) {
       const here = roomOpen(this.sim, machine.room);
@@ -2342,7 +2134,6 @@ export class StackStrikeScene extends Phaser.Scene {
       const perk = PERKS[machine.perk];
       const tag = this.priceTags.find((entry) => entry.id === `${machine.id}-price`)?.text;
       tag?.setVisible(here && !owned);
-      // Before the generator is on, a perk with an early price shows that one.
       tag?.setText(String(this.sim.power ? perk.cost : perk.earlyCost ?? perk.cost));
       this.buyBoards.get(machine.id)?.setAlpha(here ? (live || PERKS[machine.perk].earlyCost !== undefined ? 1 : 0.5) : 0.4);
     }
@@ -2367,7 +2158,6 @@ export class StackStrikeScene extends Phaser.Scene {
       this.priceTags.find((entry) => entry.id === `${machine.id}-price`)?.text.setVisible(here);
       this.buyBoards.get(machine.id)?.setAlpha(here ? (live ? 1 : 0.5) : 0.45);
     }
-    // A wall gun's sign is bright while it is in a half of the lot the player can reach, and dim while it is behind the gate.
     for (const buy of arena.buys ?? []) {
       const here = roomOpen(this.sim, buy.room);
       this.priceTags.find((entry) => entry.id === buy.id)?.text.setVisible(here);
@@ -2381,7 +2171,6 @@ export class StackStrikeScene extends Phaser.Scene {
     }
   }
 
-  /** The pictures that are tall enough to hide someone go see-through while anyone stands behind them. */
   private updateRoofs(frame: number): void {
     const behind = [this.me.pos, ...this.sim.enemies.map((enemy) => enemy.pos)];
     for (const roof of this.roofs) {
@@ -2392,8 +2181,6 @@ export class StackStrikeScene extends Phaser.Scene {
     }
   }
 
-  /** What lies on the ground (blood, the power-ups waiting to be picked up), then what flies and flashes over everything. */
-  /** A frag on the ground: olive, spinning while it rolls, and blinking red with its blast ring marked once the fuse is short. */
   private drawGrenades(fx: Phaser.GameObjects.Graphics): void {
     for (const grenade of this.sim.grenades) {
       const { x, y } = grenade.pos;
@@ -2406,7 +2193,6 @@ export class StackStrikeScene extends Phaser.Scene {
       fx.fillCircle(x, y, r);
       fx.fillStyle(blink ? 0xffb0a0 : 0xa9c76a, 0.9);
       fx.fillCircle(x - r * 0.3, y - r * 0.35, r * 0.4);
-      // The lever goes round with it, so a roll reads as a roll.
       fx.lineStyle(2, 0x2a3414, 1);
       fx.lineBetween(x, y, x + Math.cos(grenade.spin) * r * 1.25, y + Math.sin(grenade.spin) * r * 1.25);
       fx.lineStyle(1.5, 0x1a2008, 1);
@@ -2421,7 +2207,6 @@ export class StackStrikeScene extends Phaser.Scene {
     }
   }
 
-  /** Globs in the air, and a line along the aim from every spitter that is rearing back: the cue to step aside. */
   private drawSpits(fx: Phaser.GameObjects.Graphics): void {
     for (const enemy of this.sim.enemies) {
       const wind = enemy.spitWind ?? 0;
@@ -2431,7 +2216,6 @@ export class StackStrikeScene extends Phaser.Scene {
       const reach = spit.range;
       const ex = enemy.pos.x + Math.cos(enemy.facing) * reach;
       const ey = enemy.pos.y + Math.sin(enemy.facing) * reach;
-      // The lane the glob will fly down, as wide as the glob, with a brighter line down the middle.
       fx.lineStyle(spit.radius * 2.4, 0xb6ff5a, 0.1 + 0.18 * ready);
       fx.lineBetween(enemy.pos.x, enemy.pos.y, ex, ey);
       fx.lineStyle(2.5, 0xd9ff8a, 0.3 + 0.55 * ready);
@@ -2453,14 +2237,12 @@ export class StackStrikeScene extends Phaser.Scene {
     }
   }
 
-  /** A shot in flight: a bolt, or what the mystery box guns throw. */
   private drawShot(fx: Phaser.GameObjects.Graphics, shot: ProjectileState, pellets: boolean): void {
     const speed = Math.hypot(shot.vel.x, shot.vel.y) || 1;
     const ux = shot.vel.x / speed;
     const uy = shot.vel.y / speed;
     switch (shot.shape) {
       case "wave": {
-        // A crescent of sound that spreads as it goes.
         const angle = Math.atan2(uy, ux);
         const width = 0.7 + shot.travelled / 500;
         for (const [reach, alpha, thick] of [[24, 0.4, 14], [17, 0.8, 8], [10, 1, 3]] as const) {
@@ -2472,7 +2254,6 @@ export class StackStrikeScene extends Phaser.Scene {
         return;
       }
       case "beam": {
-        // A shot that has only gone a little way is only a little long, so the beam starts at the muzzle.
         const reach = beamReach(shot.travelled);
         const tail = { x: shot.pos.x - ux * reach, y: shot.pos.y - uy * reach };
         fx.lineStyle(26, 0xff6a10, 0.22);
@@ -2481,7 +2262,6 @@ export class StackStrikeScene extends Phaser.Scene {
         fx.lineBetween(tail.x, tail.y, shot.pos.x, shot.pos.y);
         fx.lineStyle(7, 0xffffff, 1);
         fx.lineBetween(tail.x, tail.y, shot.pos.x, shot.pos.y);
-        // A bloom where it leaves the barrel.
         if (shot.travelled < 60) {
           fx.fillStyle(shot.tint, 0.9);
           fx.fillCircle(tail.x, tail.y, 11);
@@ -2491,10 +2271,8 @@ export class StackStrikeScene extends Phaser.Scene {
         return;
       }
       case "flame":
-        // Drawn as pictures by `drawFlames`, since fire is not a shape you can stroke.
         return;
       case "ice": {
-        // A shard with a short frosty tail.
         fx.lineStyle(3, shot.tint, 0.5);
         fx.lineBetween(shot.pos.x - ux * 30, shot.pos.y - uy * 30, shot.pos.x, shot.pos.y);
         fx.fillStyle(0xe8fbff, 1);
@@ -2506,10 +2284,6 @@ export class StackStrikeScene extends Phaser.Scene {
     }
   }
 
-  /**
-   * The Flamethrower's fire. Each puff in the air is a pixel flame along its heading. It starts small and white-hot
-   * and gets bigger, redder and fainter as it goes. The four pictures flip out of step, so the stream flickers.
-   */
   private drawFlames(projectiles: readonly ProjectileState[]): void {
     const now = this.time.now / 1000;
     let used = 0;
@@ -2526,7 +2300,6 @@ export class StackStrikeScene extends Phaser.Scene {
       const age = Math.min(1, shot.travelled / shot.maxRange);
       const heading = Math.atan2(shot.vel.y, shot.vel.x) + Math.sin(now * 17 + shot.id * 1.7) * 0.14 * age;
       const grow = FLAME_SCALE.from + (FLAME_SCALE.to - FLAME_SCALE.from) * Math.sqrt(age);
-      // White-hot, then orange, then a dull red as it dies.
       const tint = age < 0.35 ? 0xffffff : age < 0.65 ? 0xffc890 : 0xd8603c;
       image
         .setTexture(`flame-${(Math.floor(now * FLAME_FLICKER) + shot.id) % 4}`)
@@ -2539,7 +2312,6 @@ export class StackStrikeScene extends Phaser.Scene {
       flames.push(shot);
     }
     for (let n = used; n < this.flameImages.length; n += 1) this.flameImages[n].setVisible(false);
-    // A spark leaves the fire about 25 times a second, whatever the frame rate, and smoke comes off the far end.
     this.sparkWait -= this.game.loop.delta / 1000;
     if (this.sparkWait <= 0 && flames.length > 0 && !this.lowQuality && !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
       const shot = flames[Math.floor(Math.random() * flames.length)];
@@ -2571,7 +2343,6 @@ export class StackStrikeScene extends Phaser.Scene {
     fx.clear();
     this.gunFx.drawDebris(g, fx);
     this.gunFx.drawSmoke(fx);
-    // While Insta-Kill lasts a red ring pulses round the player.
     if (this.sim.instaLeft > 0) {
       fx.lineStyle(3, PICKUP_COLORS.instakill, 0.5 + 0.35 * Math.sin(this.time.now / 110) ** 2);
       fx.strokeCircle(player.pos.x, player.pos.y + 6, player.radius + 11);
@@ -2584,7 +2355,6 @@ export class StackStrikeScene extends Phaser.Scene {
     this.drawSpits(fx);
 
     for (const mark of this.hitMarks) {
-      // The cross opens as it fades.
       const reach = mark.size * (1.4 - 0.4 * (mark.life / mark.max));
       fx.lineStyle(2, mark.color, Math.min(1, (mark.life / mark.max) * 1.4));
       fx.lineBetween(mark.x - reach, mark.y - reach, mark.x + reach, mark.y + reach);
@@ -2603,7 +2373,6 @@ export class StackStrikeScene extends Phaser.Scene {
       fx.lineStyle(2, 0xb6ff6a, 0.55 * fade);
       fx.strokeCircle(puddle.pos.x, puddle.pos.y, puddle.radius);
     }
-    // A bloater's burst, while it is near enough to matter; a brute's health.
     for (const enemy of this.sim.enemies) {
       const def = enemyDef(enemy.defId);
       const { x, y } = enemy.pos;
@@ -2611,7 +2380,6 @@ export class StackStrikeScene extends Phaser.Scene {
         fx.lineStyle(2, 0xd2f06a, 0.25 + 0.2 * (0.5 + 0.5 * Math.sin(this.time.now / 220)));
         fx.strokeCircle(x, y, def.burst.radius);
       }
-      // The lane a charge will run down, drawn from the moment it winds up so a sidestep is fair.
       if (def.boss && enemy.act?.mode === "windup") {
         const length = def.boss.chargeSpeed * (enemy.act.pounce ? (enemy.act.landIn ?? def.boss.chargeSeconds) : def.boss.chargeSeconds);
         const half = def.radius + 4;
@@ -2629,7 +2397,6 @@ export class StackStrikeScene extends Phaser.Scene {
         fx.lineStyle(2, 0xff6a5a, 0.55 + 0.4 * ready);
         fx.strokePoints(lane, true);
       }
-      // Where a pounce will come down, and the ring it makes there.
       if (def.boss?.pounce && enemy.act?.mode === "windup" && enemy.act.pounce) {
         const landIn = enemy.act.landIn ?? def.boss.chargeSeconds;
         const landX = x + Math.cos(enemy.act.heading) * def.boss.chargeSpeed * landIn;
@@ -2641,14 +2408,12 @@ export class StackStrikeScene extends Phaser.Scene {
         fx.lineStyle(3, 0xff6a5a, 0.5 + 0.4 * ready);
         fx.strokeCircle(landX, landY, reach);
       }
-      // The second ring of a quake, drawn with the first so the whole reach shows from the start.
       if (def.boss?.quake && enemy.act?.mode === "slam") {
         const outer = enemy.act.echoOuter ?? def.boss.quake.outer * (1 + 0.2 * enemy.act.phase);
         const soon = enemy.act.echoIn === undefined ? 0.35 : 0.55 + 0.4 * (1 - enemy.act.echoIn / def.boss.quake.echo);
         fx.lineStyle(3, 0xff9a5a, soon);
         fx.strokeCircle(x, y, outer);
       }
-      // The ring a slam will fill, drawn from the moment it winds up so stepping out is fair.
       if (def.boss?.slam && enemy.act?.mode === "slam") {
         const radius = enemy.act.slamRadius ?? def.boss.slam.radius;
         // Past 1 once the first ring has landed and a quake is waiting on its echo: the ring stays full, it does not grow.
@@ -2659,7 +2424,6 @@ export class StackStrikeScene extends Phaser.Scene {
         fx.strokeCircle(x, y, radius);
         fx.strokeCircle(x, y, radius * ready);
       }
-      // A leaper's lane, a brute's ring and a scream's reach, drawn while each is winding up so the answer is fair.
       if (enemy.move?.mode === "wind") {
         if (def.leap) {
           const length = def.leap.speed * def.leap.seconds;
@@ -2690,7 +2454,6 @@ export class StackStrikeScene extends Phaser.Scene {
           fx.strokeCircle(x, y, def.scream.radius * ready);
         }
       }
-      // The shield: an arc across the front where its armor counts. Shoot round the side.
       if (def.shield) {
         fx.lineStyle(3, 0xbfe0ff, 0.85);
         fx.beginPath();
@@ -2712,8 +2475,6 @@ export class StackStrikeScene extends Phaser.Scene {
     this.drawTeam(fx);
   }
 
-  /** The power-ups on the ground, each in its own colour with a ring for how long it has left. */
-  /** The night: a sheet over the screen with a soft hole for every light: the player's, the lamps still on, and a glow on everything there is to use. */
   private drawNight(): void {
     const { arena } = this.sim;
     const player = this.me;
@@ -2744,7 +2505,6 @@ export class StackStrikeScene extends Phaser.Scene {
     const open = (room: string): boolean => roomOpen(this.sim, room);
     const lamps = (arena.lamps ?? []).map((lamp) => ({
       ...lamp,
-      // A lamp on its last legs: mostly steady, now and then it drops.
       r: lamp.r * (lamp.flicker && Math.sin(now / 37 + lamp.x) + Math.sin(now / 91 + lamp.y) > 1.7 ? 0.55 : 1),
     }));
     const glows: { x: number; y: number; r: number }[] = [];
@@ -2760,19 +2520,16 @@ export class StackStrikeScene extends Phaser.Scene {
     for (const log of arena.logs ?? []) if (open(log.room) && !this.sim.logs.includes(log.id)) glows.push({ x: log.pos.x, y: log.pos.y, r: GLOW.note });
     for (const fuse of arena.egg?.fuses ?? []) if (open(fuse.room) && !this.sim.egg.fuses.includes(fuse.id) && !fuseGuarded(this.sim, fuse.id)) glows.push({ x: fuse.pos.x, y: fuse.pos.y, r: GLOW.fuse });
     for (const pickup of this.sim.pickups) glows.push({ x: pickup.pos.x, y: pickup.pos.y, r: GLOW.pickup + PICKUPS.radius });
-    // A spitter rearing back glows green, so a shot from the dark can be seen coming; a glob in flight glows too, and a frag with a lit fuse.
     for (const enemy of this.sim.enemies) if ((enemy.spitWind ?? 0) > 0) glows.push({ x: enemy.pos.x, y: enemy.pos.y, r: 90 });
     for (const glob of this.sim.spits) glows.push({ x: glob.pos.x, y: glob.pos.y, r: 46 });
     for (const grenade of this.sim.grenades) glows.push({ x: grenade.pos.x, y: grenade.pos.y, r: 60 });
 
-    // Cut every light out of the sheet, then lay a little warm colour back over the lamps.
     ctx.globalCompositeOperation = "destination-out";
     pool(player.pos.x, player.pos.y, NIGHT.playerLight * (1 + 0.015 * Math.sin(now / 410)), "0, 0, 0", 1);
     const flash = this.gunFx.flashAt();
     if (flash && this.sim.status === "playing") pool(flash.x, flash.y, NIGHT.muzzleLight, "0, 0, 0", 1);
     for (const lamp of lamps) pool(lamp.x, lamp.y, lamp.r, "0, 0, 0", 1);
     for (const glow of glows) pool(glow.x, glow.y, glow.r, "0, 0, 0", 1);
-    // Every zombie wakes a faint patch of the night round itself, so one on screen but past the player's light still shows as a shape.
     for (const enemy of this.sim.enemies) {
       if (enemy.health > 0 && !isSleepingGuardian(enemy)) pool(enemy.pos.x, enemy.pos.y, NIGHT.zombieLight, "0, 0, 0", NIGHT.zombiePeak);
     }
@@ -2781,7 +2538,6 @@ export class StackStrikeScene extends Phaser.Scene {
     this.night.refresh();
   }
 
-  /** Notes lying about and the fuses still to be found: a small paper or a fuse, with a soft glow while there is something to take. */
   private drawFinds(g: Phaser.GameObjects.Graphics): void {
     const { arena, logs, egg } = this.sim;
     const pulse = 0.5 + 0.5 * Math.sin(this.time.now / 300);
@@ -2817,7 +2573,6 @@ export class StackStrikeScene extends Phaser.Scene {
   private drawPickups(g: Phaser.GameObjects.Graphics): void {
     const pulse = 0.5 + 0.5 * Math.sin(this.time.now / 220);
     for (const pickup of this.sim.pickups) {
-      // Sits for a while, then blinks, faster as it runs out.
       if (pickup.left < 8 && Math.floor(pickup.left * (pickup.left < 3 ? 8 : 4)) % 2 === 0) continue;
       const color = PICKUP_COLORS[pickup.kind];
       const { x, y } = pickup.pos;
@@ -2834,7 +2589,6 @@ export class StackStrikeScene extends Phaser.Scene {
       g.fillStyle(0x10141a, 1);
       const r = PICKUPS.radius * 0.38;
       if (pickup.kind === "instakill") {
-        // A skull's two eyes and jaw.
         g.fillCircle(x - r * 0.5, y - r * 0.2, r * 0.32);
         g.fillCircle(x + r * 0.5, y - r * 0.2, r * 0.32);
         g.fillRect(x - r * 0.55, y + r * 0.35, r * 1.1, r * 0.5);
@@ -2844,17 +2598,14 @@ export class StackStrikeScene extends Phaser.Scene {
           g.fillTriangle(x + Math.cos(a - 0.5) * r * 1.1, y + Math.sin(a - 0.5) * r * 1.1, x + Math.cos(a + 0.5) * r * 1.1, y + Math.sin(a + 0.5) * r * 1.1, x, y);
         }
       } else if (pickup.kind === "double") {
-        // Two stacked bars: x2.
         g.fillRect(x - r, y - r * 0.9, r * 2, r * 0.6);
         g.fillRect(x - r, y + r * 0.3, r * 2, r * 0.6);
       } else if (pickup.kind === "maxammo") {
-        // Three rounds standing up.
         for (const dx of [-0.8, 0, 0.8]) {
           g.fillRect(x + dx * r - r * 0.25, y - r * 0.5, r * 0.5, r * 1.3);
           g.fillCircle(x + dx * r, y - r * 0.5, r * 0.25);
         }
       } else {
-        // A board with its nails.
         g.fillRect(x - r, y - r * 0.5, r * 2, r);
         g.fillStyle(color, 1);
         g.fillCircle(x - r * 0.6, y, r * 0.15);
@@ -2863,7 +2614,6 @@ export class StackStrikeScene extends Phaser.Scene {
     }
   }
 
-  /** The barrels stand up, so each is drawn at its own depth: people walk in front of one and behind it. */
   private syncBarrels(): void {
     const live = new Set<number>();
     for (const barrel of this.sim.barrels) {
@@ -2900,11 +2650,6 @@ export class StackStrikeScene extends Phaser.Scene {
     }
   }
 
-  /**
-   * The survivor and every zombie: a picture of a person facing the nearest of four ways, walking when they
-   * move. Each is sorted by how far down the map it stands, so whoever is lower is drawn in front. The gun
-   * is a small drawing held in the hands, turned to the exact aim.
-   */
   private syncPeople(): void {
     const { enemies } = this.sim;
     const player = this.me;
@@ -2928,7 +2673,6 @@ export class StackStrikeScene extends Phaser.Scene {
       const scale = LOOKS[enemy.defId]?.scale ?? PEOPLE_SCALE;
       const def = enemyDef(enemy.defId);
       const moving = step > 0.05 && !enemy.breaching;
-      // A hit squashes it for a moment, and the bosses shrug it off.
       const squash = def.boss ? { x: 1, y: 1 } : hitSquash(enemy.hurt, ENEMY_HURT_FLASH);
       const pose = this.bossFx.poseFor(enemy, def);
       const look = blend(this.personFx.zombieLook(enemy, def, sprite.walked, moving, (nearestPlayer(this.sim, enemy.pos) ?? player).pos), { x: pose.x, y: pose.y, dx: pose.dx, dy: pose.dy, tilt: 0, alpha: 1 });
@@ -2972,7 +2716,6 @@ export class StackStrikeScene extends Phaser.Scene {
     }
   }
 
-  /** The picture of one player, made the first time it is needed. */
   private rigFor(id: number): Rig {
     const found = this.rigs.get(id);
     if (found) return found;
@@ -2989,7 +2732,6 @@ export class StackStrikeScene extends Phaser.Scene {
     return rig;
   }
 
-  /** Puts one player's body, gun and arms where they are. A player who is down lies flat; one who has bled out is not there. */
   private drawRig(rig: Rig, player: PlayerState, local: boolean): void {
     const shadows = this.shadowGfx;
     if (player.out) {
@@ -3008,11 +2750,9 @@ export class StackStrikeScene extends Phaser.Scene {
     rig.strideAt = { x: player.pos.x, y: player.pos.y };
     const walkedBefore = rig.walked;
     rig.walked += moved;
-    // Dust off a boot on each step.
     if (!down && moved > 0.2 && stridesCrossed(walkedBefore, rig.walked, STRIDE_PER_FRAME) > 0) this.personFx.footDust({ x: player.pos.x, y: player.pos.y + FEET - 2 }, Math.atan2(stepY, stepX));
     const look = this.personFx.playerLook(player, rig.walked, local);
     const depth = player.pos.y + FEET;
-    // Flat on the ground, face up, head toward the way they were looking.
     const lying = (Math.cos(player.aim) >= 0 ? -1 : 1) * (Math.PI / 2);
     rig.sprite
       .setFrame(frameFor(facingFor(player.aim), rig.walked, player.moving && !down))
@@ -3024,7 +2764,6 @@ export class StackStrikeScene extends Phaser.Scene {
     if (player.hurt > 0) rig.sprite.setTintFill(0xff8080);
     else if (down) rig.sprite.setTint(0x8c8ca0);
     else rig.sprite.clearTint();
-    // Facing away, the head is drawn again over the arms.
     const headOver = !down && gunHidden(player.aim);
     rig.head.setVisible(headOver);
     if (headOver) {
@@ -3040,7 +2779,6 @@ export class StackStrikeScene extends Phaser.Scene {
     }
     shadows.fillEllipse(player.pos.x, player.pos.y + FEET - 2, down ? 44 : 30, 11);
 
-    // The name over a teammate's head, and over anyone who is down: that is where help is wanted.
     const label = local && !down ? "" : `${this.net?.names[player.id] ?? `Player ${player.id + 1}`}${down ? `\nDOWN ${Math.ceil(player.bleedLeft)}` : ""}`;
     rig.tag.setVisible(label !== "").setText(label).setPosition(player.pos.x, player.pos.y - (down ? 24 : 64));
 
@@ -3056,7 +2794,6 @@ export class StackStrikeScene extends Phaser.Scene {
     const gunId = GUN_ART[weapon.id] ? weapon.id : "smg";
     const art = GUN_ART[gunId];
     const pose = holdPose({ weaponId: gunId, sinceShot: player.sinceShot, reloadLeft: player.reloadLeft, reloadDuration: weapon.reloadDuration, sinceSwap: (this.time.now - rig.swapAt) / 1000 });
-    // The hand moves with the pose: pulled back along the aim by a kick, lowered by a reload.
     const knifeOut = player.meleeSwing > 0;
     const { hand, rotation, arms } = holdAt(player.aim, gunId, pose, knifeOut);
     const shown = gunProjection(rotation);
@@ -3074,11 +2811,9 @@ export class StackStrikeScene extends Phaser.Scene {
     else if (gunTint !== null) rig.gun.setTint(gunTint);
     else rig.gun.clearTint();
     rig.arms.place(arms, { x: player.pos.x + look.dx, y: player.pos.y + look.dy }, depth, player.hurt > 0);
-    // The gun is put away for the length of a knife swing, which is drawn in its place.
     rig.gun.setVisible(!knifeOut);
   }
 
-  /** A ring in each player's colour under their feet, a small health bar over a teammate, and how long a downed player has and how far a revive has got. */
   private drawTeam(fx: Phaser.GameObjects.Graphics): void {
     const { players } = this.sim;
     if (players.length < 2) return;
@@ -3094,7 +2829,6 @@ export class StackStrikeScene extends Phaser.Scene {
         const y = player.pos.y + FEET + 8;
         fx.fillStyle(0x000000, 0.7);
         fx.fillRect(x - 1, y - 1, w + 2, 12);
-        // Red is the time left before they bleed out; green over it is how far the revive has got.
         fx.fillStyle(0xd33a3a, 1);
         fx.fillRect(x, y, w * Math.max(0, Math.min(1, player.bleedLeft / REVIVE.bleedSeconds)), 4);
         if (player.revive > 0) {
@@ -3115,7 +2849,6 @@ export class StackStrikeScene extends Phaser.Scene {
     return currentWeapon(this.me).id;
   }
 
-  /** Where the HUD sits, from the screen's size and safe area. The text is placed from the same boxes the bars are drawn in. */
   private hudBoxes(): {
     bar: { x: number; y: number; w: number; h: number };
     gun: { x: number; y: number };
@@ -3138,7 +2871,6 @@ export class StackStrikeScene extends Phaser.Scene {
     const box = this.hudBoxes();
     g.clear();
 
-    // Health, with the gun in hand under it. No card behind them: the map shows through.
     const ratio = Math.max(0, player.health / player.maxHealth);
     drawGlossBar(g, box.bar.x, box.bar.y, box.bar.w, box.bar.h, ratio, healthTone(ratio), u);
     this.healthText.setText(`HP ${Math.ceil(player.health)}`);
@@ -3148,14 +2880,12 @@ export class StackStrikeScene extends Phaser.Scene {
     const gunId = this.currentGunId();
     const art = GUN_ART[gunId];
     this.hudGun.setTexture(`gun-${gunId}`).setScale(Math.min((30 * u) / (art?.w ?? 30), (16 * u) / (art?.h ?? 12)));
-    // A gun with no reload shows its charge, and says so while it cools.
     const charged = weapon.trait?.cooldown !== undefined;
     const empty = charged ? player.reloadLeft > 0 : ammo <= 0 && reserve <= 0;
     const ammoShown = charged ? `${Math.round((Math.max(0, ammo) / weapon.magazineSize) * 100)}` : String(ammo);
     const reserveShown = charged ? (empty ? "COOLING" : "% CHARGE") : empty ? "NO AMMO" : `/ ${reserve}`;
     this.ammoText.setText(ammoShown).setColor(empty ? INK.hot : COLORS.hud).setAlpha(player.reloadLeft > 0 ? 0.45 : 1);
     this.reserveText.setText(reserveShown).setColor(empty ? INK.hot : INK.muted).setPosition(this.ammoText.x + this.ammoText.width + 4 * u, this.ammoText.y + 2 * u);
-    // Frags in the pack, one dot each.
     const pipX = this.reserveText.x + this.reserveText.width + 14 * u;
     for (let n = 0; n < GRENADES.carry; n += 1) {
       const have = n < player.grenades;
@@ -3169,7 +2899,6 @@ export class StackStrikeScene extends Phaser.Scene {
       drawGlossBar(g, box.bar.x, box.gun.y + 25 * u, box.bar.w, 4 * u, Math.max(0, ammo) / weapon.magazineSize, { light: 0xfff0d0, mid: 0xff9a2a, deep: 0xd05a10 }, u);
     }
 
-    // Power-ups running, then the other state worth a line, in coloured type under the gun.
     const boss = status === "playing" ? this.sim.enemies.find((enemy) => enemyDef(enemy.defId).boss && enemy.act?.mode !== "dormant") : undefined;
     const sleeping = this.sim.enemies.some((enemy) => enemy.guard === undefined && enemy.act?.mode === "dormant");
     const parts: string[] = [];
@@ -3191,7 +2920,6 @@ export class StackStrikeScene extends Phaser.Scene {
     const alarm = this.hint.left > 0 && this.hint.text === "NOT ENOUGH POINTS" ? true : this.sim.egg.stage === "lockdown" || this.sim.instaLeft > 0;
     this.statusText.setColor(alarm ? INK.hot : this.sim.doubleLeft > 0 ? "#ffe066" : INK.slime);
 
-    // The round, the points and the zombies still to come, top right beside the pause button.
     drawBadge(g, box.badge.x, box.badge.y, box.badge.r, u);
     const number = Math.max(1, wave.number);
     this.roundText.setText(String(number)).setFontSize(Math.round((number > 99 ? 11 : number > 9 ? 15 : 18) * u));
@@ -3203,7 +2931,6 @@ export class StackStrikeScene extends Phaser.Scene {
     const left = wave.queue.length + this.sim.enemies.filter((enemy) => enemy.act?.mode !== "dormant").length;
     this.leftText.setText(left === 0 && wave.breakLeft > 0 ? `Next in ${Math.ceil(wave.breakLeft)}s` : `${left} left`);
 
-    // The boss: its name and a wide bar across the top while it is up.
     if (boss) {
       const barWidth = Math.min(width * 0.3, 260 * u);
       const x = width / 2 - barWidth / 2;
@@ -3213,7 +2940,6 @@ export class StackStrikeScene extends Phaser.Scene {
       this.bossText.setText(enemyDef(boss.defId).boss?.title ?? "").setColor(INK.hot).setVisible(true);
     } else this.bossText.setVisible(false);
 
-    // A note being read: its title and words on a dark panel.
     if (this.reading.left > 0 && status === "playing") {
       const fade = Math.min(1, this.reading.left);
       this.logText.setText(`${this.reading.title.toUpperCase()}\n\n${this.reading.text}`).setVisible(true).setAlpha(fade);
@@ -3222,7 +2948,6 @@ export class StackStrikeScene extends Phaser.Scene {
       g.fillRoundedRect(b.x - 14 * u, b.y - 10 * u, b.width + 28 * u, b.height + 20 * u, 12 * u);
       g.lineStyle(1.5 * u, SLIME.glow, 0.7 * fade);
       g.strokeRoundedRect(b.x - 14 * u, b.y - 10 * u, b.width + 28 * u, b.height + 20 * u, 12 * u);
-      // An X in the corner: tapping the note anywhere closes it.
       const cx = b.x + b.width;
       const cy = b.y - 10 * u + 14 * u;
       g.fillStyle(HOT.mid, 0.95 * fade);
@@ -3236,10 +2961,8 @@ export class StackStrikeScene extends Phaser.Scene {
       this.noteBox = null;
     }
 
-    // The prompt for whatever the use control would do, low and in the middle where a thumb is not.
     this.drawPrompt();
 
-    // Banner: wave starts flash briefly; pause and the end of a run get a card.
     const ended = status !== "playing";
     const card = ended || this.manualPause;
     let title = "";
@@ -3315,7 +3038,6 @@ export class StackStrikeScene extends Phaser.Scene {
     this.drawVignette(g);
     this.drawPointers(g);
 
-    // Touch controls.
     const playing = status === "playing";
     const showControls = this.touch && playing;
     for (const label of Object.values(this.buttonLabels)) label.setVisible(false);
@@ -3325,7 +3047,6 @@ export class StackStrikeScene extends Phaser.Scene {
     this.drawPad(g, this.layoutNow.moveHome, this.moveStick);
     this.drawTouch(g);
 
-    // Buttons are soft glass discs with a picture on them: no rings, no words.
     const disc = (at: Point, radius: number, lit: boolean): void => {
       g.fillStyle(0xffffff, lit ? 0.3 : 0.13);
       g.fillCircle(at.x, at.y, radius);
@@ -3342,14 +3063,12 @@ export class StackStrikeScene extends Phaser.Scene {
         .setAlpha(0.95)
         .setVisible(true);
     }
-    // Knife: a blade over a short grip.
     const k = buttons.melee;
     disc(k, BUTTON_DRAW_RADIUS * u, false);
     g.fillStyle(0xe9f3d8, 0.95);
     g.fillTriangle(k.x - 7 * u, k.y + 3 * u, k.x + 8 * u, k.y - 8 * u, k.x + 3 * u, k.y + 4 * u);
     g.fillStyle(SLIME.mid, 0.95);
     g.fillRoundedRect(k.x - 9 * u, k.y + 2 * u, 7 * u, 4 * u, 1.5 * u);
-    // Grenade: a round body with a lever and a pin, and how many are left in the corner.
     const gr = buttons.grenade;
     const haveGrenade = this.me.grenades > 0;
     disc(gr, BUTTON_DRAW_RADIUS * u, false);
@@ -3359,7 +3078,6 @@ export class StackStrikeScene extends Phaser.Scene {
     g.lineStyle(1.5 * u, 0xcfe3a8, haveGrenade ? 0.95 : 0.35);
     g.lineBetween(gr.x + 2 * u, gr.y - 7 * u, gr.x + 8 * u, gr.y - 4 * u);
     this.buttonLabels.grenade.setVisible(true).setText(String(this.me.grenades)).setFontSize(Math.round(10 * u)).setAlpha(0.95).setPosition(gr.x + 12 * u, gr.y + 11 * u);
-    // Reload is an arrow chasing its tail.
     const r = buttons.reload;
     disc(r, BUTTON_DRAW_RADIUS * u, this.me.reloadLeft > 0);
     const arrow = 7 * u;
@@ -3373,7 +3091,6 @@ export class StackStrikeScene extends Phaser.Scene {
     g.fillStyle(0xe9f3d8, 0.95);
     g.fillTriangle(tx - 4 * u, ty - 3 * u, tx + 3 * u, ty - 4 * u, tx + 1 * u, ty + 4 * u);
 
-    // Use only shows up when there is something in reach: slime green to act, red when it cannot be afforded.
     if (this.nearby) {
       const use = buttons.use;
       const held = this.usePointer !== null;
@@ -3389,7 +3106,6 @@ export class StackStrikeScene extends Phaser.Scene {
     }
   }
 
-  /** A red edge that pulses when health is low and flashes when something bites, so a close call is felt without reading the bar. */
   private drawVignette(g: Phaser.GameObjects.Graphics): void {
     const { status } = this.sim;
     const player = this.me;
@@ -3410,7 +3126,6 @@ export class StackStrikeScene extends Phaser.Scene {
     }
   }
 
-  /** The words for what the use control would do here, with the price, on a pill that is red when you cannot afford it. */
   private drawPrompt(): void {
     const near = this.nearby;
     if (!near || this.sim.status !== "playing") {
@@ -3429,7 +3144,6 @@ export class StackStrikeScene extends Phaser.Scene {
     drawPanel(this.hud, b.x - 16 * u, b.y - 2 * u, b.width + 32 * u, b.height + 4 * u, (b.height + 4 * u) / 2, u, near.affordable ? GOLD : HOT.mid, 0.86);
   }
 
-  /** Arrows on the screen edge for the zombies and pickups just out of view. */
   private drawPointers(g: Phaser.GameObjects.Graphics): void {
     if (this.sim.status !== "playing" || this.sim.secret) return;
     const { u, width, height, insets } = this.layoutNow;
@@ -3467,7 +3181,6 @@ export class StackStrikeScene extends Phaser.Scene {
     for (const pickup of this.sim.pickups) point(pickup.pos, PICKUP_COLORS[pickup.kind], 0.9);
   }
 
-  /** The move stick is only a soft knob: a dot where the thumb goes, and a bigger one that follows it while held. No ring. */
   private drawPad(g: Phaser.GameObjects.Graphics, home: Point, pad: Pad | null): void {
     const { u } = this.layoutNow;
     const vector = this.padVector(pad);
@@ -3484,7 +3197,6 @@ export class StackStrikeScene extends Phaser.Scene {
     g.fillCircle(kx, ky, KNOB_RADIUS * 1.5 * u);
   }
 
-  /** A faint ring under the firing thumb, and a red one round the zombie it is locked on to. */
   private drawTouch(g: Phaser.GameObjects.Graphics): void {
     const touch = this.fireTouch;
     if (!touch) return;

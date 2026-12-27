@@ -1,13 +1,6 @@
 import { distanceToWall, segmentClear, wallBounds } from "./geometry";
 import type { Arena, Vec, Wall } from "./types";
 
-/**
- * Grid A* for enemies. The arena is cut into square cells; a cell is blocked
- * when its centre is too close to a wall for the widest enemy to stand in it.
- * Paths come back as world positions with unneeded corners pulled out, so
- * enemies walk straight lines between a few waypoints rather than a staircase.
- */
-
 export interface NavGrid {
   cell: number;
   cols: number;
@@ -30,7 +23,6 @@ export function buildNavGrid(arena: Arena, cell = 20, clearance = 18, walls: rea
   const cols = Math.ceil(arena.width / cell);
   const rows = Math.ceil(arena.height / cell);
   const blocked = new Uint8Array(cols * rows);
-  // A wall only matters to a cell within `clearance` of its bounds, so most pairs are settled by four comparisons.
   const bounds = walls.map(wallBounds);
   for (let row = 0; row < rows; row += 1) {
     for (let col = 0; col < cols; col += 1) {
@@ -49,7 +41,7 @@ export function buildNavGrid(arena: Arena, cell = 20, clearance = 18, walls: rea
 
 const gridCache = new WeakMap<readonly Wall[], NavGrid>();
 
-/** The map for these walls (the arena's own unless a door has changed them). Cached by the wall list, so opening a door builds it once. */
+/** Cached by the wall list's identity, so opening a door builds it once. */
 export function navGridFor(arena: Arena, walls: readonly Wall[] = arena.walls): NavGrid {
   let grid = gridCache.get(walls);
   if (!grid) {
@@ -65,7 +57,6 @@ export function cellOf(grid: NavGrid, p: Vec): number {
   return row * grid.cols + col;
 }
 
-/** The point itself if its cell is open, else the nearest open cell within a few steps. */
 export function nearestOpen(grid: NavGrid, index: number): number | null {
   if (!grid.blocked[index]) return index;
   const col0 = index % grid.cols;
@@ -91,7 +82,6 @@ export function nearestOpen(grid: NavGrid, index: number): number | null {
   return null;
 }
 
-/** Binary min-heap keyed on score, holding cell indices. */
 class Heap {
   private items: number[] = [];
   constructor(private readonly score: Float32Array) {}
@@ -131,11 +121,6 @@ class Heap {
   }
 }
 
-/**
- * Waypoints from `from` to `to`, or null if no route exists. `radius` is the
- * body size used to pull corners straight, so a smoothed path never grazes a
- * wall the enemy would catch on.
- */
 export function findPath(grid: NavGrid, walls: readonly Wall[], from: Vec, to: Vec, radius: number): Vec[] | null {
   const start = nearestOpen(grid, cellOf(grid, from));
   const goal = nearestOpen(grid, cellOf(grid, to));
@@ -176,7 +161,6 @@ export function findPath(grid: NavGrid, walls: readonly Wall[], from: Vec, to: V
       if (nc < 0 || nr < 0 || nc >= grid.cols || nr >= grid.rows) continue;
       const next = nr * grid.cols + nc;
       if (grid.blocked[next] || closed[next]) continue;
-      // No squeezing diagonally between two blocked corners.
       if (dc !== 0 && dr !== 0 && (grid.blocked[row * grid.cols + nc] || grid.blocked[nr * grid.cols + col])) continue;
       const tentative = g[current] + cost;
       if (tentative < g[next]) {
@@ -194,10 +178,8 @@ export function findPath(grid: NavGrid, walls: readonly Wall[], from: Vec, to: V
     cells.push({ x: ((at % grid.cols) + 0.5) * grid.cell, y: (Math.floor(at / grid.cols) + 0.5) * grid.cell });
   }
   cells.reverse();
-  // The real end point replaces the last cell centre when it is reachable from there.
   cells.push({ x: to.x, y: to.y });
 
-  // String-pull: from each anchor, jump to the farthest waypoint still in the clear.
   const route: Vec[] = [];
   let anchor: Vec = from;
   let i = 0;

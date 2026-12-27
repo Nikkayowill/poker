@@ -13,28 +13,16 @@ import { roomCodeFromSearch } from "@/lib/stackstrike/net/room";
 import type { Insets, NetPlay, StackStrikeScene } from "./stackstrike-scene";
 
 /**
- * Mounts StackStrike full screen. It is a phone game played sideways, so:
- *
- * - A title screen comes first. On a touch device its Play button is the
- *   user gesture browsers require before they
- *   will go fullscreen and lock the screen to landscape. Where locking is not
- *   possible (iPhone Safari), the game pauses behind a "rotate your phone"
- *   screen while held upright.
- * - The canvas is drawn at the device's pixel ratio (capped) so shapes are
- *   sharp on a phone, and the scene is told the safe-area insets so the HUD
- *   keeps clear of a notch.
- *
- * Phaser and the scene are imported at runtime so none of it lands in any
- * other page's bundle.
+ * Mounts StackDead full screen. The title screen's Play tap is the user gesture browsers require before
+ * fullscreen and a landscape lock. iPhone Safari allows neither, so an upright phone pauses behind a rotate screen.
  */
 
-/** A phone draws at 1.5x: about 40% fewer pixels than 2x, which is most of the battery a frame costs. A desktop keeps 2x. */
+/** 1.5x is about 40% fewer pixels than 2x, which is most of the battery a frame costs on a phone. */
 const MAX_PIXEL_RATIO = 2;
 const PHONE_PIXEL_RATIO = 1.5;
 
 const MUTE_KEY = "stackstrike:muted";
 
-/** Whether sound was turned off last time, if the browser lets us remember. */
 function rememberedMuted(): boolean {
   try {
     return window.localStorage.getItem(MUTE_KEY) === "1";
@@ -48,7 +36,6 @@ function pixelRatio(): number {
   return Math.min(phone ? PHONE_PIXEL_RATIO : MAX_PIXEL_RATIO, window.devicePixelRatio || 1);
 }
 
-/** A media query as live state. null on the server, where there is no screen to ask. */
 function useMedia(query: string): boolean | null {
   return useSyncExternalStore<boolean | null>(
     (notify) => {
@@ -84,7 +71,6 @@ const PAGE: React.CSSProperties = {
   fontFamily: "system-ui, sans-serif",
 };
 
-/** The small Exit and Sound buttons over the game: a plum pill with a slime edge, like the HUD cards. */
 const PILL: React.CSSProperties = {
   background: "rgba(10,6,24,.45)",
   border: 0,
@@ -121,16 +107,12 @@ export function StackStrikeGame() {
   const portrait = useMedia("(orientation: portrait)") === true;
   const [begun, setBegun] = useState(false);
   const started = begun;
-  // Playing together: the lobby, the run's session once it has started, and why it ended early if it did.
   const [lobby, setLobby] = useState(false);
   const [net, setNet] = useState<NetPlay | null>(null);
   const netRef = useRef<NetPlay | null>(null);
   const [lost, setLost] = useState("");
-  // The shared run is over and the host can start another.
   const [ended, setEnded] = useState(false);
-  // A link to a friend's room carries its code.
   const [inviteCode] = useState<string | null>(() => (typeof window === "undefined" ? null : roomCodeFromSearch(window.location.search)));
-  // The loading screen stays until the scene says it is ready and the tip has had a moment to be read.
   const [sceneReady, setSceneReady] = useState(false);
   const [minShown, setMinShown] = useState(false);
   useEffect(() => {
@@ -138,10 +120,8 @@ export function StackStrikeGame() {
     const timer = window.setTimeout(() => setMinShown(true), 1800);
     return () => window.clearTimeout(timer);
   }, [begun]);
-  // Only shown once play has started, which is on the client, so reading storage here is safe.
   const [muted, setMuted] = useState<boolean>(() => (typeof window === "undefined" ? false : rememberedMuted()));
   const mutedRef = useRef(muted);
-  // Read on the client only; the title screen does not render until the screen has been asked.
   const [progress] = useState<Progress>(() => (typeof window === "undefined" ? NEW_PROGRESS : loadProgress()));
 
   useEffect(() => {
@@ -171,7 +151,6 @@ export function StackStrikeGame() {
 
   const uprightPhone = touch === true && portrait;
 
-  // Leaving the page ends the host's run and tells the host a guest went.
   useEffect(
     () => () => {
       const play = netRef.current;
@@ -182,7 +161,6 @@ export function StackStrikeGame() {
     [],
   );
 
-  // Back from the run to the lobby, keeping the room and the people.
   const toLobby = () => {
     setEnded(false);
     setBegun(false);
@@ -191,7 +169,6 @@ export function StackStrikeGame() {
     setLobby(true);
   };
 
-  // A guest whose host is gone has nothing left to play, and one whose host starts over goes back to the lobby.
   useEffect(() => {
     if (!net || net.role.kind !== "guest") return;
     const guest = net.role.guest;
@@ -258,9 +235,8 @@ export function StackStrikeGame() {
         type: Phaser.AUTO,
         parent: host,
         backgroundColor: "#000000",
-        // Drawn at device resolution; the canvas is then stretched back to the host in CSS.
         scale: { mode: Phaser.Scale.NONE, width: first.width, height: first.height },
-        // A 144 Hz screen would draw the scene more than twice as often as a phone does, so draw about 60 to 72 a second.
+        // Draw 50 to 90 frames a second, not every refresh of a 144 Hz screen.
         fps: { limit: refresh === null ? 0 : frameLimitFor(refresh) },
         scene,
       });
@@ -294,7 +270,6 @@ export function StackStrikeGame() {
   }, [touch, started]);
 
   const goFullscreen = () => {
-    // A desktop has nothing to unlock. A phone goes fullscreen and locks to landscape.
     if (touch) {
       const page = pageRef.current;
       try {

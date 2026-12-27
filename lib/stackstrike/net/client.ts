@@ -5,7 +5,6 @@ import { cleanName, HOST_SILENCE_MS, INPUT_HZ, INPUT_KEEPALIVE_MS, inputTopic, M
 import { snapshotDecoder } from "./snapshot";
 import type { NetTransport } from "./transport";
 
-/** The hello is sent again this often until the host answers, and then as a heartbeat while in the lobby. */
 const HELLO_EVERY_MS = 1000;
 const JOIN_GIVE_UP_MS = 6000;
 
@@ -17,24 +16,17 @@ export interface GuestOptions {
   name?: string;
   arena?: Arena;
   now?: () => number;
-  /** For the client id. In [0, 1). Tests pass their own. */
   random?: () => number;
 }
 
 export interface GuestSession {
   readonly status: GuestStatus;
   readonly roster: RosterEntry[];
-  /** Which player in `SimState.players` is this person. Null until the run starts. */
   readonly playerId: number | null;
-  /** The latest picture of the run from the host. Null until the first one. */
   readonly state: SimState | null;
-  /** Why the session closed, once it has. */
   readonly closeReason: CloseReason | null;
-  /** Finds the room and takes a seat. Rejects if there is no room, it is full, or it has started. */
   join(): Promise<void>;
-  /** What this person is doing right now. Call it every frame; it decides what is worth sending. */
   setInput(input: PlayerInput): void;
-  /** Call now and then, with real time, so a silent host is noticed and the input goes out on time. */
   tick(): void;
   onState(handler: (state: SimState) => void): () => void;
   onRoster(handler: (roster: RosterEntry[], phase: Phase) => void): () => void;
@@ -75,9 +67,7 @@ export function createGuest(options: GuestOptions): GuestSession {
   let seq = 0;
   let lastSent: PlayerInput | null = null;
   let lastSentAt = 0;
-  /** What the person wants now, plus any one-press button since the last send. */
   let wanted: PlayerInput = NO_INPUT;
-  /** A one-frame tap of fire or use, kept until a send has carried it. */
   let firedSince = false;
   let usedSince = false;
   let settleJoin: { resolve: () => void; reject: (error: Error) => void } | null = null;
@@ -125,7 +115,6 @@ export function createGuest(options: GuestOptions): GuestSession {
         return;
       case "roster":
         roster = message.players;
-        // The host started over: everyone is back in the lobby, waiting for the next start.
         if (message.phase === "lobby" && (status === "playing" || status === "ended")) {
           status = "lobby";
           playerId = null;
@@ -153,7 +142,6 @@ export function createGuest(options: GuestOptions): GuestSession {
         }
         seed = message.seed;
         playerId = mine.playerId;
-        // Once the run is over a repeat of the same start changes nothing.
         if (status === "lobby" || status === "playing") status = "playing";
         else if (status === "ended" && state === null) status = "playing";
         return;

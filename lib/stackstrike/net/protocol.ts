@@ -2,35 +2,21 @@ import { MAX_PLAYERS, NO_INPUT } from "../sim";
 import type { PlayerInput } from "../types";
 
 /**
- * What the host and its guests say to each other.
- *
- * The host's browser runs the game. A guest only sends what its player is doing and draws what the host
- * sends back, so a guest cannot give itself points or health.
- *
- * The channels are public and nothing signs a message, so the room code is the only lock. Someone who is in the
- * room can pose as the host or as another guest. That is fine for friends sharing a code; strangers would need
- * private channels with real accounts.
- *
- * Everything crosses Supabase Realtime, whose message limit is shared by the whole project and counts every
- * message sent and every copy delivered. So the host sends one snapshot to everyone, and each guest sends its
- * inputs on a channel of its own that only the host listens to, which keeps a four-player room near 150
- * messages a second instead of 240.
+ * The host's browser runs the game; a guest only sends its input, so it cannot give itself points or health.
+ * The channels are public and nothing signs a message: the room code is the only lock, and anyone in the room
+ * can pose as anyone else. Realtime's message limit counts every copy delivered, so each guest sends input on a
+ * channel only the host hears (about 150 messages a second for four players instead of 240).
  */
 
 export const PROTOCOL_VERSION = 1;
 
-/** Snapshots go out this often. The sim itself runs at 60 steps a second. */
 export const SNAPSHOT_HZ = 15;
-/** A guest sends its input at most this often, and when nothing has changed, once in a while to say it is there. */
 export const INPUT_HZ = 15;
 export const INPUT_KEEPALIVE_MS = 500;
-/** A guest hears nothing from the host for this long and tells the player the host is gone. */
 export const HOST_SILENCE_MS = 6000;
-/** The host hears nothing from a guest for this long and stops reading its last input. */
 export const GUEST_SILENCE_MS = 3000;
 
 export const MAIN_TOPIC = "main";
-/** Seats 1 to 3 are guests. Seat 0 is the host. */
 export function inputTopic(seat: number): string {
   return `in:${seat}`;
 }
@@ -41,16 +27,14 @@ export type RejectReason = "full" | "started" | "version";
 export type ByeReason = "host-left" | "closed";
 
 export interface RosterEntry {
-  /** Public id for the person. Not a secret: everyone sees it. */
+  /** Public: everyone in the room sees it. */
   pid: string;
   seat: number;
   name: string;
 }
 
-/** A person's place in the run, once it has started. */
 export interface Seating {
   pid: string;
-  /** Index into `SimState.players`. */
   playerId: number;
 }
 
@@ -91,7 +75,7 @@ export function cleanName(raw: unknown, fallback: string): string {
   return name.length > 0 ? name : fallback;
 }
 
-/** An input from the network, made safe to hand to the sim. Null when it is not an input at all. */
+/** Untrusted network input, made safe for the sim. Null when it is not an input at all. */
 export function sanitizeInput(raw: unknown): PlayerInput | null {
   if (!isRecord(raw)) return null;
   const move = isRecord(raw.move) ? raw.move : null;
@@ -152,7 +136,6 @@ function parseRoster(raw: unknown): RosterEntry[] | null {
   return players;
 }
 
-/** What a guest reads off the main channel. A message that does not fit is dropped, not guessed at. */
 export function parseHostMessage(raw: unknown): HostMessage | null {
   if (!isRecord(raw)) return null;
   switch (raw.t) {

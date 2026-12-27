@@ -341,9 +341,9 @@ export async function playWordStackGuess(
   return view(stored, profile, clock, current.day);
 }
 
-export type WordStackArchiveStatus = "not-started" | "active" | "won" | "lost";
+type WordStackArchiveStatus = "not-started" | "active" | "won" | "lost";
 
-export interface WordStackArchiveDay {
+interface WordStackArchiveDay {
   day: string;
   puzzleNumber: number;
   status: WordStackArchiveStatus;

@@ -48,7 +48,7 @@ const HOPS: readonly { ms: number; height: number }[] = [
   { ms: 130, height: 1.8 },
 ];
 
-export const SETTLE_MS = HOPS.reduce((sum, hop) => sum + hop.ms, 0);
+const SETTLE_MS = HOPS.reduce((sum, hop) => sum + hop.ms, 0);
 
 export const MAGNET_DELAY_MS = SETTLE_MS + 250;
 

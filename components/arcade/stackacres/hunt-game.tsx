@@ -62,7 +62,7 @@ interface Verdict {
   readonly haul: string | null;
 }
 
-export interface HuntGameProps {
+interface HuntGameProps {
   readonly world: RefObject<StackAcresWorldApi | null>;
   readonly act: (action: Action) => Promise<ContractActionResult>;
   readonly weapon: HuntingWeapon;
@@ -71,7 +71,7 @@ export interface HuntGameProps {
   readonly toast: (text: string) => void;
 }
 
-export interface HuntGame {
+interface HuntGame {
   readonly active: boolean;
   /** The server found a trail: play it. */
   readonly begin: (started: HuntStarted) => void;

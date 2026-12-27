@@ -2,7 +2,7 @@ import type { RandomInt } from "@/lib/game/deck";
 
 export type ConnectionsLevel = 0 | 1 | 2 | 3;
 
-export const CONNECTIONS_LEVELS: readonly ConnectionsLevel[] = [0, 1, 2, 3];
+const CONNECTIONS_LEVELS: readonly ConnectionsLevel[] = [0, 1, 2, 3];
 export const CONNECTIONS_GROUP_SIZE = 4;
 export const CONNECTIONS_MAX_MISTAKES = 4;
 
@@ -32,11 +32,11 @@ export interface ConnectionsRound {
   maxMistakes?: number;
 }
 
-export function connectionsMistakesAllowed(round: Pick<ConnectionsRound, "maxMistakes">): number {
+function connectionsMistakesAllowed(round: Pick<ConnectionsRound, "maxMistakes">): number {
   return round.maxMistakes ?? CONNECTIONS_MAX_MISTAKES;
 }
 
-export type ConnectionsGuessProblem = "finished" | "size" | "unknown-word" | "solved-word" | "repeat";
+type ConnectionsGuessProblem = "finished" | "size" | "unknown-word" | "solved-word" | "repeat";
 
 export function normalizeWord(word: string): string {
   return word.trim().toUpperCase();

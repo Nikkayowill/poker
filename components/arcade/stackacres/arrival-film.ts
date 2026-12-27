@@ -148,7 +148,7 @@ function place(c: Context, draw: () => void) {
 }
 
 /** Render one independent frame. Seeking and replay never accumulate simulation time. */
-export function drawArrivalPlate(c: Context, cast: ArrivalCast, frame: number) {
+function drawArrivalPlate(c: Context, cast: ArrivalCast, frame: number) {
   const t = frame / ARRIVAL_FPS;
   const window = (on: Context) => place(on, () => ride(on, cast, t));
   const road = (on: Context) => place(on, () => roadside(on, cast, frame));

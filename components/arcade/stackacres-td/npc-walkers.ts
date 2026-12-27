@@ -44,7 +44,7 @@ interface FarmerView extends Point {
   walking: boolean;
 }
 
-export type Says = "greet";
+type Says = "greet";
 
 interface Conversation {
   a: string;

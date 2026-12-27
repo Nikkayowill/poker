@@ -6,7 +6,7 @@ import type { Cell } from "./grocery-layout";
 import type { Venue } from "./restaurant-menu";
 
 export const RESTAURANT_ROOM = { width: room.width, height: room.height, tile: room.tile } as const;
-export const KITCHEN = room.kitchen;
+const KITCHEN = room.kitchen;
 export const RESTAURANT_DOOR: Cell = room.door;
 const DOORSTEP: readonly Cell[] = [-1, 0].flatMap((dy) => [-1, 0].map((dx) => ({ tx: room.door.tx + dx, ty: room.door.ty + dy })));
 const FIXED_USE: readonly Cell[] = room.use;

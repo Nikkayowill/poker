@@ -24,7 +24,7 @@
  */
 import { FISH_SPECIES, type FishSpecies } from "@/lib/stackacres/fishing";
 
-export interface Point {
+interface Point {
   x: number;
   y: number;
 }

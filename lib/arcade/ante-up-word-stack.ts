@@ -15,7 +15,7 @@ export const WORD_STACK_LADDER_BY_PRESSURE: Readonly<Record<StakePressure, Wager
   3: { 1: 2, 2: 2, 3: 1.7, 4: 0.3, 5: 0, 6: 0 },
 };
 
-export interface WordStackStakeRules {
+interface WordStackStakeRules {
   wordTier: WordStackWordTier | null;
   ladder: WagerLadder;
 }
@@ -49,7 +49,7 @@ export const WORD_STACK_PRESSURE_RULES = {
   ],
 } as const;
 
-export const WORD_STACK_LADDER_FLOOR = 0.7;
+const WORD_STACK_LADDER_FLOOR = 0.7;
 
 const DAILY_BONUS_MULTIPLIER_BY_GUESSES: Readonly<Record<number, number>> = {
   1: 3.0, 2: 3.0, 3: 2.2, 4: 1.6, 5: 1.2, 6: 1.0,

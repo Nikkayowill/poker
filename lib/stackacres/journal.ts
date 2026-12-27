@@ -7,7 +7,7 @@ import type { CommunitySupply } from "./institutions";
 import type { RevivalStages } from "./revival";
 import { CHAPTERS, chapterGoalCue, isChapterDone, type ChapterGoal, type GoalCue } from "./chapters";
 import type { FarmBoardLine, FarmBoardView } from "./farm-board";
-import { buildCost, buildPlace, costLines, costSummary, type BuildCost, type BuildLine, type BuildPlace } from "./build-cost";
+import { buildCost, buildPlace, costLines, costSummary, type BuildCost, type BuildLine } from "./build-cost";
 import { STACKACRES_CATALOGUE, isLivestock, isMarketLivestock, type SeedStock } from "./catalogue";
 import { SEED_SELLER_WHERE } from "./seed-seller";
 import { canFulfillContract, type StackAcresContractRow } from "./contracts";
@@ -587,4 +587,3 @@ export function journalView(input: JournalInput): JournalView {
   };
 }
 
-export type { BuildPlace };

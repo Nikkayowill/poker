@@ -15,7 +15,7 @@ export function offer(profile: string, crop: StackAcresCrop, region: Region, dep
   return { crop, region, condition, quantity, wholesale, freight: supplier.freight, arrival: departure + (delayed ? 2 : 1) };
 }
 
-export function demand(crop: StackAcresCrop, day: number) {
+function demand(crop: StackAcresCrop, day: number) {
   const households = 1 + ((day + STACKACRES_CROPS.indexOf(crop)) % 3 + 3) % 3;
   const winter = calendar(day).season === 3;
   const business = ["wheat", "corn"].includes(crop) ? 2 :

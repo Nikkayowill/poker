@@ -2126,7 +2126,7 @@ export interface StoredContract {
 const CONTRACT_COLUMNS =
   "id, profile_id, item, quantity, gold_reward, influence_reward, status, created_at, resolved_at";
 
-export interface ContractDbRow {
+interface ContractDbRow {
   id: string;
   profile_id: string;
   item: string;
@@ -2138,7 +2138,7 @@ export interface ContractDbRow {
   resolved_at?: string | null;
 }
 
-export function contractFromRow(row: ContractDbRow): StoredContract {
+function contractFromRow(row: ContractDbRow): StoredContract {
   return {
     id: String(row.id),
     profileId: String(row.profile_id),
@@ -2871,7 +2871,7 @@ export async function listStackAcresWoodNodeStates(
 
 // --- Land obstacles ---
 
-export interface StoredLandObstacle extends LandObstacleState {
+interface StoredLandObstacle extends LandObstacleState {
   profileId: string;
   obstacleId: string;
   version: number;

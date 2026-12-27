@@ -69,7 +69,7 @@ type SoundName = (typeof SINGLE_SOUNDS)[number] | (typeof SOUND_GROUPS)[SoundGro
 
 export const ALL_SOUNDS: readonly SoundName[] = [...SINGLE_SOUNDS, ...Object.values(SOUND_GROUPS).flat()];
 
-export function pick<G extends SoundGroup>(group: G, roll: number): (typeof SOUND_GROUPS)[G][number] {
+function pick<G extends SoundGroup>(group: G, roll: number): (typeof SOUND_GROUPS)[G][number] {
   const takes = SOUND_GROUPS[group];
   return takes[Math.min(takes.length - 1, Math.floor(roll * takes.length))];
 }

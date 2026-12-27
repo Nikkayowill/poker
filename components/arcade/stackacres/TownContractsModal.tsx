@@ -47,7 +47,7 @@ interface ContractReward {
 
 type ContractStatus = "posted" | "offered";
 
-export interface Contract {
+interface Contract {
   /** Never sent anywhere: the route derives the contract from the session, so a client cannot name what it settles. */
   readonly id: string;
   readonly title: string;

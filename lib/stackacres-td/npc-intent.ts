@@ -2,7 +2,7 @@ import type { Doing } from "./npc-routine";
 
 export type Motive = "work" | "rest" | "social" | "observe";
 
-export interface Needs {
+interface Needs {
   energy: number;
   social: number;
 }

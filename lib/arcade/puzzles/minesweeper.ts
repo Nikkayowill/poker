@@ -12,7 +12,7 @@ export type MinesweeperMoveProblem =
   | "not-open"
   | "flags-do-not-match";
 
-export interface MinesweeperDifficultyConfig {
+interface MinesweeperDifficultyConfig {
   readonly id: MinesweeperDifficulty;
   readonly label: string;
   readonly cols: number;

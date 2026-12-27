@@ -8,7 +8,7 @@ import { RIG_BOX, RigCanvas, drawQuarry, type QuarryPose } from "./quarry-rig";
  */
 
 export type QuarryLook = "antlers" | "plain" | "young";
-export type QuarryAnim = "graze" | "look" | "alert" | "walk" | "run";
+type QuarryAnim = "graze" | "look" | "alert" | "walk" | "run";
 
 /** Map px per rig unit: a grown deer comes out about as long as the farm's own cows. */
 const MAP_SCALE: Readonly<Record<QuarrySpecies, number>> = { deer: 0.4, boar: 0.4, rabbit: 0.42 };
@@ -21,7 +21,7 @@ const FRAMES: Readonly<Record<QuarryAnim, readonly QuarryPose[]>> = {
   run: Array.from({ length: 6 }, (_, i) => ({ stride: null, bound: i / 6, head: 0.9, alarm: 1, t: 1 })),
 };
 
-export function quarrySheetKey(species: QuarrySpecies, look: QuarryLook): string {
+function quarrySheetKey(species: QuarrySpecies, look: QuarryLook): string {
   return `quarry:${species}:${look}`;
 }
 

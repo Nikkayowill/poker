@@ -18,7 +18,7 @@ export function sprite(width: number, height: number, paint: (g: CanvasRendering
   return canvas;
 }
 
-export function glow(rgb: string, strength: number): HTMLCanvasElement {
+function glow(rgb: string, strength: number): HTMLCanvasElement {
   return sprite(SPRITE_PX, SPRITE_PX, (g) => {
     const half = SPRITE_PX / 2;
     const fill = g.createRadialGradient(half, half, 0, half, half, half);

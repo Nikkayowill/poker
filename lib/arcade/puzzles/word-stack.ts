@@ -15,9 +15,9 @@ export interface WordStackRound {
   wordTier?: WordStackWordTier;
 }
 
-export type WordStackGuessProblem = "finished" | "length" | "letters";
+type WordStackGuessProblem = "finished" | "length" | "letters";
 
-export function normalizeGuess(guess: string): string {
+function normalizeGuess(guess: string): string {
   return guess.trim().toLowerCase();
 }
 

@@ -38,7 +38,7 @@ export class SoloWagerError<TSnapshot> extends ArcadeRequestError<TSnapshot, nev
 /** Wagered attempts per game in a rolling day, so a strong player can't farm the house. Free play is uncapped. */
 export const SOLO_DAILY_WAGERED_LIMIT = 10;
 
-export interface SoloAttemptMeta {
+interface SoloAttemptMeta {
   id: string;
   version: number;
 }

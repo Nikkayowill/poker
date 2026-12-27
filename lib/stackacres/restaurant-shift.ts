@@ -27,7 +27,7 @@ export const ROLE_LABELS: Readonly<Record<StaffRole, { one: string; does: string
   server: { one: "Server", does: "Takes plates out and clears them away." },
 };
 
-export const SHIFTS: Readonly<Record<ShiftId, { label: string; opens: number; closes: number; guests: number }>> = {
+const SHIFTS: Readonly<Record<ShiftId, { label: string; opens: number; closes: number; guests: number }>> = {
   lunch: { label: "Lunch", opens: 11, closes: 14, guests: 10 },
   dinner: { label: "Dinner", opens: 17, closes: 22, guests: 18 },
 };

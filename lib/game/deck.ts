@@ -2,8 +2,8 @@
 
 import type { Card, Rank, Suit } from "./types";
 
-export const SUITS: readonly Suit[] = ["clubs", "diamonds", "hearts", "spades"];
-export const RANKS: readonly Rank[] = [
+const SUITS: readonly Suit[] = ["clubs", "diamonds", "hearts", "spades"];
+const RANKS: readonly Rank[] = [
   "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K", "A",
 ];
 

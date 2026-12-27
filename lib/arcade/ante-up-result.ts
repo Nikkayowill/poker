@@ -1,4 +1,4 @@
-export interface AnteUpResultLine {
+interface AnteUpResultLine {
   net: number;
   profited: boolean;
   label: string;

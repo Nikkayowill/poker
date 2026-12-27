@@ -1,7 +1,7 @@
 import type Phaser from "phaser";
 import type { EmoteKind } from "../stackacres/world-contract";
 
-export type Dir = "down" | "up" | "left" | "right";
+type Dir = "down" | "up" | "left" | "right";
 
 const GREET_REACH = 40;
 const GREET_COOLDOWN_MS = 90_000;

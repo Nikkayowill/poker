@@ -29,7 +29,7 @@ function canvasDpr(): number {
   return Math.max(1, Math.min(3, window.devicePixelRatio || 1));
 }
 
-export function pickZoom(hostWidth: number, hostHeight: number, dpr: number): number {
+function pickZoom(hostWidth: number, hostHeight: number, dpr: number): number {
   const across = Math.floor((hostWidth * dpr) / (MIN_TILES_ACROSS * 16));
   const down = Math.floor((hostHeight * dpr) / (MIN_TILES_DOWN * 16));
   return Math.max(1, Math.min(across, down));

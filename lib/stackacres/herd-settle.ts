@@ -20,7 +20,7 @@ export interface HerdMove {
   ty: number;
 }
 
-export interface SettlingAnimal {
+interface SettlingAnimal {
   id: string;
   x: number;
   y: number;

@@ -24,7 +24,7 @@ import { stakePressure } from "./stake-pressure";
 
 export type AnteUpWordFillInTier = "quick" | "marathon";
 
-export interface AnteUpWordFillInTierConfig {
+interface AnteUpWordFillInTierConfig {
   readonly timeLimitMs: number;
   readonly multiplier: number;
   readonly grid: WordFillInGridKind;

@@ -4,8 +4,6 @@ import type { NotificationKind, NotificationPayloadMap, NotificationsPayload, St
 import { sendPushToProfile } from "./push-service";
 import { adminClient } from "./supabase-admin";
 
-export type { NotificationKind, NotificationPayloadMap, NotificationsPayload, StoredNotification };
-
 const NOTIFICATIONS_PAGE_SIZE = 30;
 
 interface MemoryRow {

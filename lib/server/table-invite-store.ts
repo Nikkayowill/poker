@@ -6,8 +6,6 @@ import { getStoredGame } from "./game-store";
 import { getPublicProfilesByIds } from "./profile-store";
 import { adminClient } from "./supabase-admin";
 
-export type { PendingTableInvite };
-
 export const TABLE_INVITE_TTL_MS = 5 * 60 * 1000;
 
 const PENDING_INVITE_LIMIT = 20;

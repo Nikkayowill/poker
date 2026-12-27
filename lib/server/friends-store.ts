@@ -1,13 +1,11 @@
 import "server-only";
 import { randomInt, randomUUID } from "crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { FriendSummary, FriendsOverview, PendingRequest, RecentOpponent } from "@/lib/social/types";
+import type { FriendSummary, FriendsOverview, RecentOpponent } from "@/lib/social/types";
 import { getHeadToHeadRecords, listRecentOpponentIds } from "./head-to-head-store";
 import { createNotification } from "./notifications-store";
 import { getPublicProfilesByIds } from "./profile-store";
 import { adminClient } from "./supabase-admin";
-
-export type { FriendSummary, FriendsOverview, PendingRequest, RecentOpponent };
 
 const RECENT_OPPONENTS_LIMIT = 8;
 

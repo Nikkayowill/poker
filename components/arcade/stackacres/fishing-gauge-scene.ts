@@ -60,7 +60,7 @@ const PAPER_LIGHT = 0xfff0cc;
 const PAPER_EDGE = 0xb9854e;
 const WOOD_INK = 0x3a2230;
 
-export interface FishingGaugeSceneOptions {
+interface FishingGaugeSceneOptions {
   /** The fish on the line: what is drawn, how it swims and how hard it is to land. */
   readonly species: FishSpecies;
   readonly water: FishingWater;

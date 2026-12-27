@@ -5,7 +5,6 @@
 
 import { SEAT_ART_CHARACTERS, type SeatArtCharacter } from "./seat-art.generated";
 
-export type { SeatArtCharacter };
 export { SEAT_ART_CHARACTERS };
 
 export function seatArtCharacter(id: string): SeatArtCharacter | null {

@@ -65,7 +65,7 @@ const REFUSALS: Record<NonogramMoveProblem | NonogramUndoProblem | NonogramHintP
   "nothing-left": "The picture is already finished.",
 };
 
-export type NonogramMove = { version: number } & (
+type NonogramMove = { version: number } & (
   | { action: "mark"; index: number; mark: NonogramMark }
   | { action: "stroke"; indexes: readonly number[]; mark: NonogramMark }
   | { action: "undo" }

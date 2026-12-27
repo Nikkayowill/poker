@@ -5,7 +5,7 @@ import { stakePressure, type StakePressure } from "./stake-pressure";
 export { MIN_ANTE_UP_WAGER } from "./ante-up-stakes";
 
 /** For wagers opened before ladders were stored on them. */
-export const WAGER_MULTIPLIER_BY_MISTAKES: WagerLadder = {
+const WAGER_MULTIPLIER_BY_MISTAKES: WagerLadder = {
   0: 4, 1: 2.2, 2: 1.2, 3: 0.6,
 };
 
@@ -23,7 +23,7 @@ export const CONNECTIONS_LADDER_BY_PRESSURE: Readonly<Record<StakePressure, Wage
   3: { 0: 1.6, 1: 0.2 },
 };
 
-export interface ConnectionsStakeRules {
+interface ConnectionsStakeRules {
   maxMistakes: number;
   ladder: WagerLadder;
 }
@@ -42,7 +42,7 @@ export const CONNECTIONS_PRESSURE_RULES = {
   3: ["2 mistakes end the board instead of 4.", "Only a clean solve profits: 1.6x. One mistake pays back 0.2x."],
 } as const;
 
-export const CONNECTIONS_LADDER_FLOOR = 0.6;
+const CONNECTIONS_LADDER_FLOOR = 0.6;
 
 const DAILY_BONUS_MULTIPLIER_BY_MISTAKES: Readonly<Record<number, number>> = {
   0: 3.0, 1: 2.0, 2: 1.5, 3: 1.1,

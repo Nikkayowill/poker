@@ -1393,7 +1393,7 @@ function ledgerScope(farmProfileId: string): string {
 }
 
 /** Finishes any sale or payout an earlier request recorded but could not pay. Never blocks the action. */
-export async function finishPendingPayments(farmProfileId: string): Promise<void> {
+async function finishPendingPayments(farmProfileId: string): Promise<void> {
   for (const settle of [settlePendingStackAcresSales, settlePendingStackAcresPayouts]) {
     await settle(farmProfileId).catch((error: unknown) => console.error("stackacres.pending_payments_failed", { farmProfileId, error }));
   }
@@ -5683,7 +5683,7 @@ function rollMuck(stock: StackAcresStock): number | null {
   return secureRandom() < STACKACRES_MUCK_CHANCE ? STACKACRES_CATALOGUE[stock].muckFee : null;
 }
 
-export interface StackAcresHarvestResult {
+interface StackAcresHarvestResult {
   units: number;
   tally: { item: MachineItemId; quantity: number }[];
   /** Every settled yield at today's sell price: a production figure, not Gold paid. */
@@ -6172,7 +6172,7 @@ async function collectStackAcresAging(
  * Settles everything that became possible since the last call: ripe wheat plots, finished machines, idle queued
  * machines with enough input, the Feed Silo. Polled by the client, idempotent, and moves no Gold.
  */
-export interface StackAcresWorkResult {
+interface StackAcresWorkResult {
   wheatCollected: number;
   machinesStarted: number;
   machinesCollected: number;
@@ -6313,7 +6313,7 @@ export async function workStackAcres(
  * version guard. A null from the store is a refusal with nothing written, answered 409 so the client can tell it
  * from an ambiguous failure.
  */
-export interface ProcessRecipeResult {
+interface ProcessRecipeResult {
   recipe: RecipeId;
   produced: { item: MachineProcessedItem; quantity: number } | null;
   readyAt: string | null;

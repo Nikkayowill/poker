@@ -7,7 +7,7 @@ export type HandJobKind = "water" | "harvest";
 
 type Dir = "down" | "up" | "left" | "right";
 
-export const HAND_HOME: Point = { x: 716, y: 392 };
+const HAND_HOME: Point = { x: 716, y: 392 };
 const SPEED = 46;
 const WORK_MS = 1_100;
 const MAX_QUEUE = 8;
